@@ -1,0 +1,256 @@
+{
+  "date": "2026-11-02",
+  "scope": "调查与方案；未修改生成器源码、默认或正式数据",
+  "main_before": "6f7bf7f",
+  "generator": "239b0ad",
+  "environment": {
+    "python": "C:\\Users\\15357\\AppData\\Local\\venvs\\skyisle\\Scripts\\python.exe",
+    "numpy": "2.5.2",
+    "extension": "D:\\Project\\My\\Zhouzhu\\extern\\skyisle-gen\\skyisle_gen\\_core.cp312-win_amd64.pyd"
+  },
+  "batch_reanalysis": [
+    {
+      "climate": "dry",
+      "groups": 14,
+      "water_components": 2109,
+      "land_area_km2": 44441.47,
+      "components_per_km2": 0.047455675971114365,
+      "median_age": 0.42517685890197754,
+      "median_main_area_km2": 1232.405,
+      "median_slides_per_main_km2": 11.069451338528328,
+      "median_dams_per_main_km2": 1.4862131374373861,
+      "median_export_m_myr": 25.299999999999997
+    },
+    {
+      "climate": "middle",
+      "groups": 5,
+      "water_components": 389,
+      "land_area_km2": 12765.9,
+      "components_per_km2": 0.030471803789783723,
+      "median_age": 0.38406625390052795,
+      "median_main_area_km2": 1523.93,
+      "median_slides_per_main_km2": 10.20978653875178,
+      "median_dams_per_main_km2": 1.209493958849401,
+      "median_export_m_myr": 26.7
+    },
+    {
+      "climate": "wet",
+      "groups": 11,
+      "water_components": 165,
+      "land_area_km2": 27237.32,
+      "components_per_km2": 0.00605786472384214,
+      "median_age": 0.3775376081466675,
+      "median_main_area_km2": 825.3,
+      "median_slides_per_main_km2": 8.954105430577009,
+      "median_dams_per_main_km2": 1.0763116809386384,
+      "median_export_m_myr": 94.9
+    }
+  ],
+  "historical_batch_failures": [
+    {
+      "node": 7993,
+      "fails": [
+        "SET-water"
+      ]
+    }
+  ],
+  "probes": {
+    "6068": {
+      "seconds": 147.4389550999622,
+      "all_components": 120,
+      "main_components": 42,
+      "size_bins": {
+        "one_cell": 90,
+        "two_to_seven_cells": 30,
+        "eight_or_more": 0
+      },
+      "main_surface": {
+        "window_yr": 200000.0,
+        "steps": 400,
+        "rock_fluvial_m3": 4296835477.4,
+        "rock_weather_m3": 7292021211.9,
+        "rock_slide_m3": 2167216124.7,
+        "dissolved_m3": 5715325860.3,
+        "fines_out_m3": 3079958677.4,
+        "bed_out_m3": 1459540755.9,
+        "store0_m3": 121544199.9,
+        "store1_m3": 3622791720.2,
+        "lake_trap_m3": 518126950.1,
+        "pumice_cells": 0,
+        "slides": 10829,
+        "dams": 1138,
+        "dams_breached": 218,
+        "init_cut_m3": 4515631991.2,
+        "init_cut_cells": 17987,
+        "closed_basins": 364,
+        "max_gs_dz_m": 3.56528,
+        "gs_passes": 2262,
+        "karst_cells": 54468,
+        "karst_springs": 8627,
+        "karst_sunk_m3_yr": 3240984421.4,
+        "karst_cliff_m3_yr": 143367333.1
+      },
+      "comparison_to_recorded_karst5": {
+        "height": true,
+        "island_id": true,
+        "lake": true,
+        "river": true,
+        "stream": true
+      },
+      "surface_parameters": {
+        "enabled": true,
+        "window_yr": 200000.0,
+        "dt_yr": 500.0,
+        "gs_iters": 6,
+        "gs_tol_m": 0.001,
+        "karst": true,
+        "slide_return_yr": 20000.0
+      },
+      "extension_sha256": "c4c7665a6f7c2f59b45c7c3406024be1af285dda7b7226edfb4f51f76f2bfc1c",
+      "exit_code": 0
+    },
+    "833": {
+      "seconds": 260.1955026999931,
+      "all_components": 330,
+      "main_components": 194,
+      "size_bins": {
+        "one_cell": 252,
+        "two_to_seven_cells": 77,
+        "eight_or_more": 1
+      },
+      "main_surface": {
+        "window_yr": 200000.0,
+        "steps": 400,
+        "rock_fluvial_m3": 6308625939.9,
+        "rock_weather_m3": 5125967402.6,
+        "rock_slide_m3": 2993996717.2,
+        "dissolved_m3": 2588508419.0,
+        "fines_out_m3": 4135629522.3,
+        "bed_out_m3": 2005274717.5,
+        "store0_m3": 601547871.8,
+        "store1_m3": 6300725272.7,
+        "lake_trap_m3": 1498424879.4,
+        "pumice_cells": 0,
+        "slides": 21086,
+        "dams": 2028,
+        "dams_breached": 600,
+        "init_cut_m3": 8404985348.4,
+        "init_cut_cells": 32238,
+        "closed_basins": 2648,
+        "max_gs_dz_m": 5.34279,
+        "gs_passes": 2400,
+        "karst_cells": 210780,
+        "karst_springs": 23799,
+        "karst_sunk_m3_yr": 86377342.0,
+        "karst_cliff_m3_yr": 1224447.9
+      },
+      "surface_parameters": {
+        "enabled": true,
+        "window_yr": 200000.0,
+        "dt_yr": 500.0,
+        "gs_iters": 6,
+        "gs_tol_m": 0.001,
+        "karst": true,
+        "slide_return_yr": 20000.0
+      },
+      "extension_sha256": "c4c7665a6f7c2f59b45c7c3406024be1af285dda7b7226edfb4f51f76f2bfc1c",
+      "exit_code": 0
+    }
+  },
+  "raw_files": {
+    "build\\water-investigation-20261102\\analyze_probes.py": {
+      "bytes": 2427,
+      "sha256": "a7ebdccea140a056edfe401f782bac15f04ac270b020aa00ed0a47faf2569af1"
+    },
+    "build\\water-investigation-20261102\\export_evidence.py": {
+      "bytes": 2061,
+      "sha256": "8e1fe44619e333d07287ce6377a4b0292bcf257c6a28b6faf136c47ac243978a"
+    },
+    "build\\water-investigation-20261102\\inspect_existing.py": {
+      "bytes": 2801,
+      "sha256": "88d422ba6ad5ef482a31657f1466c4e705882aef93c916107a3e8a09de1fff35"
+    },
+    "build\\water-investigation-20261102\\probe_groups.py": {
+      "bytes": 1686,
+      "sha256": "34e474dfe2d067d40c904f98b658d9aac47f8d94eaa65cfa0b6f21ec030e321b"
+    },
+    "build\\water-investigation-20261102\\probe-6068.npz": {
+      "bytes": 14110131,
+      "sha256": "f5ffc5577871d8f0e91699414e337684d4fbeefaa1075788aa27473add0ee761"
+    },
+    "build\\water-investigation-20261102\\probe-833.npz": {
+      "bytes": 27242999,
+      "sha256": "a6bd30336f3001e2d8f38cdc9d1232d6aa6344c348d67fdd4eaa69a64a7538ba"
+    },
+    "build\\water-investigation-20261102\\existing-audit.json": {
+      "bytes": 15766,
+      "sha256": "35a0a1c05db5c833bd1fb5e4efe1341a25446d2bb8e30e2888df0a21fd720e00"
+    },
+    "build\\water-investigation-20261102\\probe-6068.json": {
+      "bytes": 129520,
+      "sha256": "9c6008dff4d1e023633355a658c84c5f02fa2e41536abca91feb8d1d37ca7f81"
+    },
+    "build\\water-investigation-20261102\\probe-833.json": {
+      "bytes": 147944,
+      "sha256": "6de0aa61da15ad5e28c1ba854443192e5c89a1ec28f29d7b9741fc0eff2d3567"
+    },
+    "build\\water-investigation-20261102\\probe-analysis.json": {
+      "bytes": 4748,
+      "sha256": "775d7e3bd391c1b6dbeb72c46fbf1c6ac5e7cd2629c447be08f77bad20485a94"
+    },
+    "build\\water-w1\\surface\\batch\\surf30b.jsonl": {
+      "bytes": 29364,
+      "sha256": "516daf9209b22fff609e77712889002321236d607c7cab1bab0e9f1ab6cb146a"
+    },
+    "build\\water-w1\\surface\\karst5\\6068\\terrain.npz": {
+      "bytes": 17637576,
+      "sha256": "4b854abd1b037663ac725d8d6f8fc19020e190da20b4ed3e8d1bb80e8bf6f4d6"
+    },
+    "build\\water-w1\\surface\\sens6\\c100000\\6068\\terrain.npz": {
+      "bytes": 17607051,
+      "sha256": "7aae3fd5d2a9242e44367463d97a4587d94d7ac962cf0ab50e134366e7160f6b"
+    },
+    "build\\water-w1\\surface\\sens6\\c400000\\6068\\terrain.npz": {
+      "bytes": 17664818,
+      "sha256": "04ac73baa60876db11aa5b7f27237128cd211251657d17c3d7844dc62e51b121"
+    },
+    "build\\water-w1\\surface\\sens6\\nokarst\\6068\\terrain.npz": {
+      "bytes": 17804637,
+      "sha256": "327c5dcf3ed5c953125033c9e7c6979a9a357f16348d256d446ac31d6a026212"
+    }
+  },
+  "historical_windows": [
+    {
+      "path": "build\\water-w1\\surface\\karst5\\6068",
+      "window_yr": 200000.0,
+      "slides": 10829,
+      "dams": 1138,
+      "initial_cut_m3": 4515631991.2,
+      "main_components": 42
+    },
+    {
+      "path": "build\\water-w1\\surface\\sens6\\c100000\\6068",
+      "window_yr": 100000.0,
+      "slides": 7935,
+      "dams": 889,
+      "initial_cut_m3": 4515631991.2,
+      "main_components": 78
+    },
+    {
+      "path": "build\\water-w1\\surface\\sens6\\c400000\\6068",
+      "window_yr": 400000.0,
+      "slides": 14760,
+      "dams": 1530,
+      "initial_cut_m3": 4515631991.2,
+      "main_components": 24
+    },
+    {
+      "path": "build\\water-w1\\surface\\sens6\\nokarst\\6068",
+      "window_yr": 200000.0,
+      "slides": 9431,
+      "dams": 1685,
+      "initial_cut_m3": 4515631991.2,
+      "main_components": 6
+    }
+  ]
+}
