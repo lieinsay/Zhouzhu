@@ -1,0 +1,213 @@
+{
+  "fixed-250\\probe-6068.json": {
+    "solid_closure_rel_from_rounded_metadata": 1.266606678246197e-09,
+    "seconds": 65.61,
+    "sets": [
+      "island.surface.enabled=true",
+      "engine.threads=4",
+      "island.surface.window_yr=1000",
+      "island.surface.dt_yr=250",
+      "island.surface.slide_return_yr=0"
+    ],
+    "extension_sha256": "766151722625ff996fa0fcfd90a58b7babbc6d988e0961023fb326e96099eebb",
+    "residual_max_m": 0.000997766168,
+    "main_residual_m": 0.00043296568,
+    "retries": 0,
+    "minimum_step_yr": 250.0,
+    "main_steps": 4,
+    "wet_components": 182,
+    "main_wet_components": 71,
+    "water_budget": {
+      "id": "IS-water",
+      "name": "水账闭合（C6）：陆地径流 = 出口的径流累计，补给 = 出口的补给累计；雨产的径流不超过局地雨；逐日径流指数年均 = 1",
+      "value": {
+        "runoff_mm_km2": 2445876.1,
+        "outflow_mm_km2": 2445636.7,
+        "err": 0.0,
+        "karst_cliff_mm_km2": 1215789.1,
+        "lake_adjustment_mm_km2": -239.4,
+        "rain_runoff_over_rain": 0,
+        "recharge_err": 0.0,
+        "recharge_outlets": 16181
+      },
+      "threshold": "相对误差 < 1e−4（径流权重取整到 1/16 mm、float32）、超出 0 格",
+      "pass": true,
+      "hard": true,
+      "note": null
+    }
+  },
+  "fixed-500\\probe-6068.json": {
+    "solid_closure_rel_from_rounded_metadata": 8.168153410693818e-11,
+    "seconds": 55.37,
+    "sets": [
+      "island.surface.enabled=true",
+      "engine.threads=4",
+      "island.surface.window_yr=1000",
+      "island.surface.dt_yr=500",
+      "island.surface.slide_return_yr=0"
+    ],
+    "extension_sha256": "766151722625ff996fa0fcfd90a58b7babbc6d988e0961023fb326e96099eebb",
+    "residual_max_m": 0.000998584048,
+    "main_residual_m": 0.000984916767,
+    "retries": 0,
+    "minimum_step_yr": 500.0,
+    "main_steps": 2,
+    "wet_components": 182,
+    "main_wet_components": 71,
+    "water_budget": {
+      "id": "IS-water",
+      "name": "水账闭合（C6）：陆地径流 = 出口的径流累计，补给 = 出口的补给累计；雨产的径流不超过局地雨；逐日径流指数年均 = 1",
+      "value": {
+        "runoff_mm_km2": 2445876.1,
+        "outflow_mm_km2": 2445643.3,
+        "err": 0.0,
+        "karst_cliff_mm_km2": 1215825.9,
+        "lake_adjustment_mm_km2": -232.8,
+        "rain_runoff_over_rain": 0,
+        "recharge_err": 0.0,
+        "recharge_outlets": 16180
+      },
+      "threshold": "相对误差 < 1e−4（径流权重取整到 1/16 mm、float32）、超出 0 格",
+      "pass": true,
+      "hard": true,
+      "note": null
+    }
+  },
+  "full\\probe-6068.json": {
+    "solid_closure_rel_from_rounded_metadata": 2.1874147577328153e-12,
+    "seconds": 185.53,
+    "sets": [
+      "island.surface.enabled=true",
+      "engine.threads=4"
+    ],
+    "extension_sha256": "766151722625ff996fa0fcfd90a58b7babbc6d988e0961023fb326e96099eebb",
+    "residual_max_m": 0.00099908001,
+    "main_residual_m": 0.000995297694,
+    "retries": 0,
+    "minimum_step_yr": 500.0,
+    "main_steps": 400,
+    "wet_components": 288,
+    "main_wet_components": 76,
+    "water_budget": {
+      "id": "IS-water",
+      "name": "水账闭合（C6）：陆地径流 = 出口的径流累计，补给 = 出口的补给累计；雨产的径流不超过局地雨；逐日径流指数年均 = 1",
+      "value": {
+        "runoff_mm_km2": 2445876.1,
+        "outflow_mm_km2": 2445423.1,
+        "err": 0.0,
+        "karst_cliff_mm_km2": 1135655.6,
+        "lake_adjustment_mm_km2": -453.1,
+        "rain_runoff_over_rain": 0,
+        "recharge_err": 0.0,
+        "recharge_outlets": 16617
+      },
+      "threshold": "相对误差 < 1e−4（径流权重取整到 1/16 mm、float32）、超出 0 格",
+      "pass": true,
+      "hard": true,
+      "note": null
+    }
+  },
+  "full\\probe-833.json": {
+    "solid_closure_rel_from_rounded_metadata": 7.43166006520143e-12,
+    "seconds": 371.42,
+    "sets": [
+      "island.surface.enabled=true",
+      "engine.threads=4"
+    ],
+    "extension_sha256": "766151722625ff996fa0fcfd90a58b7babbc6d988e0961023fb326e96099eebb",
+    "residual_max_m": 0.000999882694,
+    "main_residual_m": 0.00098393255,
+    "retries": 0,
+    "minimum_step_yr": 500.0,
+    "main_steps": 400,
+    "wet_components": 684,
+    "main_wet_components": 360,
+    "water_budget": {
+      "id": "IS-water",
+      "name": "水账闭合（C6）：陆地径流 = 出口的径流累计，补给 = 出口的补给累计；雨产的径流不超过局地雨；逐日径流指数年均 = 1",
+      "value": {
+        "runoff_mm_km2": 19143.4,
+        "outflow_mm_km2": 15858.5,
+        "err": 0.0,
+        "karst_cliff_mm_km2": 7328.1,
+        "lake_adjustment_mm_km2": -3284.9,
+        "rain_runoff_over_rain": 0,
+        "recharge_err": 0.0,
+        "recharge_outlets": 26124
+      },
+      "threshold": "相对误差 < 1e−4（径流权重取整到 1/16 mm、float32）、超出 0 格",
+      "pass": true,
+      "hard": true,
+      "note": null
+    }
+  },
+  "legacy\\probe-6068.json": {
+    "solid_closure_rel_from_rounded_metadata": null,
+    "seconds": 57.32,
+    "sets": [
+      "island.surface.enabled=true",
+      "engine.threads=4",
+      "island.surface.enabled=false"
+    ],
+    "extension_sha256": "766151722625ff996fa0fcfd90a58b7babbc6d988e0961023fb326e96099eebb",
+    "residual_max_m": null,
+    "main_residual_m": null,
+    "retries": 0,
+    "minimum_step_yr": null,
+    "main_steps": null,
+    "wet_components": 0,
+    "main_wet_components": 0,
+    "water_budget": {
+      "id": "IS-water",
+      "name": "水账闭合（C6）：陆地径流 = 出口的径流累计，补给 = 出口的补给累计；雨产的径流不超过局地雨；逐日径流指数年均 = 1",
+      "value": {
+        "runoff_mm_km2": 2445820.5,
+        "outflow_mm_km2": 2445820.5,
+        "err": 0.0,
+        "rain_runoff_over_rain": 0,
+        "recharge_err": 0.0,
+        "recharge_outlets": 15417
+      },
+      "threshold": "相对误差 < 1e−4（径流权重取整到 1/16 mm、float32）、超出 0 格",
+      "pass": true,
+      "hard": true,
+      "note": null
+    }
+  },
+  "step_comparison": {
+    "main_cells": 98724,
+    "height_absolute_m_quantiles_50_95_99_100": [
+      0.025353648823625008,
+      0.179972932959481,
+      0.39370084089982754,
+      11.488413134114467
+    ],
+    "lake_cells_500_250_shared": [
+      103,
+      106,
+      99
+    ],
+    "route_receiver_changed_cells": 106,
+    "wet_receiver_changed_cells": 0,
+    "wet_height_abs_max_m": 0.06546299524961796
+  },
+  "legacy_against_saved_old": {
+    "height": true,
+    "island_id": true,
+    "lake": true,
+    "river": true,
+    "stream": true
+  },
+  "seed42": {
+    "exit_code": 0,
+    "failed": []
+  },
+  "seed7": {
+    "exit_code": 0,
+    "failed": []
+  },
+  "seed2026": {
+    "exit_code": 0,
+    "failed": []
+  }
+}
