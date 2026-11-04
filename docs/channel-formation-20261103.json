@@ -1,0 +1,605 @@
+{
+  "generator": "d3885db",
+  "island_version": 14,
+  "source_verification": {
+    "4398": {
+      "unchanged_fields": {
+        "height": true,
+        "island_id": true,
+        "bed_m": true,
+        "w_ch_m": true,
+        "d_ch_m": true,
+        "loose_m": true,
+        "lith": true
+      },
+      "minimum_bed_flux": -5.551115123125783e-17,
+      "maximum_bed_flux": 9334.047525388894
+    },
+    "6068": {
+      "unchanged_fields": {
+        "height": true,
+        "island_id": true,
+        "bed_m": true,
+        "w_ch_m": true,
+        "d_ch_m": true,
+        "loose_m": true,
+        "lith": true
+      },
+      "minimum_bed_flux": 0.0,
+      "maximum_bed_flux": 2296.365914122774
+    }
+  },
+  "bed_inventory": {
+    "4398": {
+      "source_length_m": 6142.640687119289,
+      "fraction_length_initial_mobile_thickness_le_1mm": 0.9377074605842303,
+      "maximum_initial_mobile_thickness_m": 5.294778694035017
+    },
+    "6068": {
+      "source_length_m": 1148.5281374238584,
+      "fraction_length_initial_mobile_thickness_le_1mm": 0.0,
+      "maximum_initial_mobile_thickness_m": 1.5602358413370894
+    }
+  },
+  "cases": {
+    "4398": {
+      "kernel_sha256": "ba8f846d9979a2f3b76317f5019a3a3206ffd257aec5bd097dc9c098bf065b9e",
+      "source_start_rowcol": [
+        219,
+        638
+      ],
+      "source_end_rowcol": [
+        184,
+        644
+      ],
+      "source_length_m": 6142.640687119289,
+      "source_sediment_m3_y": 8279.310501825828,
+      "forming_days_per_year": 30.0,
+      "forming_flow_ratio": 5.0,
+      "roughness": 0.035,
+      "porosity": 0.4,
+      "assumptions": [
+        "source bankfull edges held fixed; bank slopes from lithology repose angles",
+        "noncohesive representative grain from existing lith table",
+        "source loose layer is a maximal mobile noncohesive inventory; underlying floor is fixed",
+        "annual equivalent sediment boundary during existing transport-day assumption"
+      ],
+      "cases": {
+        "10m-0y": {
+          "status": "complete",
+          "elapsed_seconds": 0.0,
+          "steps": 0,
+          "supply_m3": 0.0,
+          "export_m3": 0.0,
+          "stored_change_m3": 0.0,
+          "residual_m3": 0.0,
+          "seconds": 0.00033850001636892557,
+          "normal": {
+            "first": 0,
+            "max_depth_m": 0.725103689950231,
+            "continuous_gt_3_m": 0.0
+          },
+          "dry": {
+            "first": 0,
+            "max_depth_m": 0.46612310562244375,
+            "continuous_gt_3_m": 0.0
+          }
+        },
+        "10m-1y": {
+          "status": "complete",
+          "elapsed_seconds": 2592000.0,
+          "steps": 684,
+          "supply_m3": 8279.310501825834,
+          "export_m3": 11113.1887625501,
+          "stored_change_m3": -2833.8782607242774,
+          "residual_m3": 1.0913936421275139e-11,
+          "seconds": 4.201626199996099,
+          "normal": {
+            "first": 0,
+            "max_depth_m": 1.0244521830611006,
+            "continuous_gt_3_m": 0.0
+          },
+          "dry": {
+            "first": 591,
+            "max_depth_m": 0.8494895927019002,
+            "continuous_gt_3_m": 0.0
+          }
+        },
+        "10m-10y": {
+          "status": "complete",
+          "elapsed_seconds": 25920000.0,
+          "steps": 6504,
+          "supply_m3": 82793.1050182586,
+          "export_m3": 85640.92352564535,
+          "stored_change_m3": -2847.818507386907,
+          "residual_m3": 1.5734258340671659e-10,
+          "seconds": 38.36204330000328,
+          "normal": {
+            "first": 0,
+            "max_depth_m": 1.049842907704999,
+            "continuous_gt_3_m": 0.0
+          },
+          "dry": {
+            "first": 591,
+            "max_depth_m": 0.874440749765256,
+            "continuous_gt_3_m": 0.0
+          }
+        },
+        "5m-0y": {
+          "status": "complete",
+          "elapsed_seconds": 0.0,
+          "steps": 0,
+          "supply_m3": 0.0,
+          "export_m3": 0.0,
+          "stored_change_m3": 0.0,
+          "residual_m3": 0.0,
+          "seconds": 0.0006730000022798777,
+          "normal": {
+            "first": 0,
+            "max_depth_m": 0.7251013916784927,
+            "continuous_gt_3_m": 0.0
+          },
+          "dry": {
+            "first": 0,
+            "max_depth_m": 0.4661191326713947,
+            "continuous_gt_3_m": 0.0
+          }
+        },
+        "5m-1y": {
+          "status": "complete",
+          "elapsed_seconds": 2592000.0,
+          "steps": 1386,
+          "supply_m3": 8279.310501825821,
+          "export_m3": 11131.650918709209,
+          "stored_change_m3": -2852.3404168833945,
+          "residual_m3": 6.821210263296962e-12,
+          "seconds": 16.71768840000732,
+          "normal": {
+            "first": 1181,
+            "max_depth_m": 1.0750688641560942,
+            "continuous_gt_3_m": 0.0
+          },
+          "dry": {
+            "first": 1181,
+            "max_depth_m": 0.8992569524968417,
+            "continuous_gt_3_m": 0.0
+          }
+        },
+        "5m-10y": {
+          "status": "complete",
+          "elapsed_seconds": 25920000.0,
+          "steps": 13135,
+          "supply_m3": 82793.10501825856,
+          "export_m3": 85644.92599775651,
+          "stored_change_m3": -2851.8209794976387,
+          "residual_m3": -3.0968294595368207e-10,
+          "seconds": 158.45601620001253,
+          "normal": {
+            "first": 1181,
+            "max_depth_m": 1.0697301038970295,
+            "continuous_gt_3_m": 0.0
+          },
+          "dry": {
+            "first": 1181,
+            "max_depth_m": 0.8929045450882427,
+            "continuous_gt_3_m": 0.0
+          }
+        }
+      }
+    },
+    "6068": {
+      "kernel_sha256": "ba8f846d9979a2f3b76317f5019a3a3206ffd257aec5bd097dc9c098bf065b9e",
+      "source_start_rowcol": [
+        739,
+        712
+      ],
+      "source_end_rowcol": [
+        748,
+        708
+      ],
+      "source_length_m": 1148.5281374238584,
+      "source_sediment_m3_y": 1650.2775256970294,
+      "forming_days_per_year": 30.0,
+      "forming_flow_ratio": 5.0,
+      "roughness": 0.035,
+      "porosity": 0.4,
+      "assumptions": [
+        "source bankfull edges held fixed; bank slopes from lithology repose angles",
+        "noncohesive representative grain from existing lith table",
+        "source loose layer is a maximal mobile noncohesive inventory; underlying floor is fixed",
+        "annual equivalent sediment boundary during existing transport-day assumption"
+      ],
+      "cases": {
+        "10m-0y": {
+          "status": "complete",
+          "elapsed_seconds": 0.0,
+          "steps": 0,
+          "supply_m3": 0.0,
+          "export_m3": 0.0,
+          "stored_change_m3": 0.0,
+          "residual_m3": 0.0,
+          "seconds": 0.00014910002937540412,
+          "normal": {
+            "first": 0,
+            "max_depth_m": 0.27183895052087337,
+            "continuous_gt_3_m": 0.0
+          },
+          "dry": {
+            "first": 0,
+            "max_depth_m": 0.18685420435224387,
+            "continuous_gt_3_m": 0.0
+          }
+        },
+        "10m-1y": {
+          "status": "complete",
+          "elapsed_seconds": 2592000.0,
+          "steps": 908,
+          "supply_m3": 1650.2775256970347,
+          "export_m3": 64.12427488920889,
+          "stored_change_m3": 1586.1532508078224,
+          "residual_m3": 3.410605131648481e-12,
+          "seconds": 0.9838726000161842,
+          "normal": {
+            "first": 0,
+            "max_depth_m": 0.638813584424156,
+            "continuous_gt_3_m": 0.0
+          },
+          "dry": {
+            "first": 0,
+            "max_depth_m": 0.4939611600838134,
+            "continuous_gt_3_m": 0.0
+          }
+        },
+        "10m-10y": {
+          "status": "bank_deposition_requires_lateral_geometry",
+          "elapsed_seconds": 3862012.5897409543,
+          "steps": 1526,
+          "supply_m3": 2458.8705944477206,
+          "export_m3": 73.35360444271855,
+          "stored_change_m3": 2385.516990005001,
+          "residual_m3": 9.094947017729282e-13,
+          "seconds": 1.664772999996785,
+          "normal": {
+            "first": 0,
+            "max_depth_m": 0.8716865912773528,
+            "continuous_gt_3_m": 0.0
+          },
+          "dry": {
+            "first": 0,
+            "max_depth_m": 0.7368323990414183,
+            "continuous_gt_3_m": 0.0
+          }
+        },
+        "5m-0y": {
+          "status": "complete",
+          "elapsed_seconds": 0.0,
+          "steps": 0,
+          "supply_m3": 0.0,
+          "export_m3": 0.0,
+          "stored_change_m3": 0.0,
+          "residual_m3": 0.0,
+          "seconds": 0.0002340999781154096,
+          "normal": {
+            "first": 0,
+            "max_depth_m": 0.2536133899069455,
+            "continuous_gt_3_m": 0.0
+          },
+          "dry": {
+            "first": 0,
+            "max_depth_m": 0.11102013802826605,
+            "continuous_gt_3_m": 0.0
+          }
+        },
+        "5m-1y": {
+          "status": "unsupported_flow_transition",
+          "elapsed_seconds": 25448.026468903387,
+          "steps": 68,
+          "supply_m3": 16.20227860917223,
+          "export_m3": 37.132408268917736,
+          "stored_change_m3": -20.93012965974544,
+          "residual_m3": -6.750155989720952e-14,
+          "seconds": 0.5335549000301398,
+          "normal": {
+            "first": 1,
+            "max_depth_m": 0.36700696398918353,
+            "continuous_gt_3_m": 0.0
+          },
+          "dry": {
+            "first": 1,
+            "max_depth_m": 0.2546192262915383,
+            "continuous_gt_3_m": 0.0
+          }
+        },
+        "5m-10y": {
+          "status": "unsupported_flow_transition",
+          "elapsed_seconds": 25448.026468903387,
+          "steps": 68,
+          "supply_m3": 16.20227860917223,
+          "export_m3": 37.132408268917736,
+          "stored_change_m3": -20.93012965974544,
+          "residual_m3": -6.750155989720952e-14,
+          "seconds": 0.5330578999710269,
+          "normal": {
+            "first": 1,
+            "max_depth_m": 0.36700696398918353,
+            "continuous_gt_3_m": 0.0
+          },
+          "dry": {
+            "first": 1,
+            "max_depth_m": 0.2546192262915383,
+            "continuous_gt_3_m": 0.0
+          }
+        }
+      }
+    }
+  },
+  "flow": {
+    "4398\\flow-10-0-1.json": {
+      "status": "steady",
+      "steps": 45295,
+      "elapsed_seconds": 7049.032810852813,
+      "residual_m3": 7.188646122813225e-09,
+      "storage_change_m3": -1481.7350744509604,
+      "inflow_m3": 117437.00227523994,
+      "outflow_m3": 153320.98011875254,
+      "lateral_m3": 34402.24276906883,
+      "max_stage_rate": 6.426639155115391e-09,
+      "node": 4398,
+      "spacing_m": 10,
+      "forming_years": 0,
+      "initial_scale": 1,
+      "seconds": 1.9118511999840848,
+      "depth_max_m": 0.7164371411484391,
+      "continuous_gt_3_m": 0.0,
+      "source_length_m": 6142.640687119289,
+      "kernel_sha256": "9a8fe3e7d8826accee7a49dd56e867e4c5ac8bd8ad4d0e44f4259b4a6f2295cb"
+    },
+    "4398\\flow-10-10-1.json": {
+      "status": "steady",
+      "steps": 43141,
+      "elapsed_seconds": 7047.42301654967,
+      "residual_m3": -6.984919309616089e-10,
+      "storage_change_m3": 396.4152096848702,
+      "inflow_m3": 117410.18307574054,
+      "outflow_m3": 151408.15416233212,
+      "lateral_m3": 34394.38629627576,
+      "max_stage_rate": 5.934160393744472e-09,
+      "node": 4398,
+      "spacing_m": 10,
+      "forming_years": 10,
+      "initial_scale": 1,
+      "seconds": 1.864454599970486,
+      "depth_max_m": 1.1134462957049813,
+      "continuous_gt_3_m": 0.0,
+      "source_length_m": 6142.640687119289,
+      "kernel_sha256": "9a8fe3e7d8826accee7a49dd56e867e4c5ac8bd8ad4d0e44f4259b4a6f2295cb"
+    },
+    "4398\\flow-5-10-1.json": {
+      "status": "steady",
+      "steps": 43023,
+      "elapsed_seconds": 7047.383106515806,
+      "residual_m3": -1.1874362826347351e-08,
+      "storage_change_m3": 1099.730815198156,
+      "inflow_m3": 117409.51817391958,
+      "outflow_m3": 150703.97887725983,
+      "lateral_m3": 34394.191518526524,
+      "max_stage_rate": 2.058087671182386e-09,
+      "node": 4398,
+      "spacing_m": 5,
+      "forming_years": 10,
+      "initial_scale": 1,
+      "seconds": 3.830788900027983,
+      "depth_max_m": 1.1209560594775312,
+      "continuous_gt_3_m": 0.0,
+      "source_length_m": 6142.640687119289,
+      "kernel_sha256": "9a8fe3e7d8826accee7a49dd56e867e4c5ac8bd8ad4d0e44f4259b4a6f2295cb"
+    },
+    "4398\\flow-5-10-2.json": {
+      "status": "steady",
+      "steps": 57656,
+      "elapsed_seconds": 7787.796278167178,
+      "residual_m3": -4.5693013817071915e-09,
+      "storage_change_m3": -144223.65108364707,
+      "inflow_m3": 129744.8137608513,
+      "outflow_m3": 311976.18383042637,
+      "lateral_m3": 38007.71898592342,
+      "max_stage_rate": 7.493800838722132e-08,
+      "node": 4398,
+      "spacing_m": 5,
+      "forming_years": 10,
+      "initial_scale": 2,
+      "seconds": 5.221450900018681,
+      "depth_max_m": 1.120978313875772,
+      "continuous_gt_3_m": 0.0,
+      "source_length_m": 6142.640687119289,
+      "kernel_sha256": "9a8fe3e7d8826accee7a49dd56e867e4c5ac8bd8ad4d0e44f4259b4a6f2295cb"
+    }
+  },
+  "verification": {
+    "4398": {
+      "10m-0y-normal": {
+        "energy_residual_max_m": 1.1361744878257696e-13,
+        "stored_change_recomputed_m3": 0.0,
+        "status": "complete",
+        "first": 0
+      },
+      "10m-0y-dry": {
+        "energy_residual_max_m": 1.1329825966299722e-13,
+        "stored_change_recomputed_m3": 0.0,
+        "status": "complete",
+        "first": 0
+      },
+      "10m-1y-normal": {
+        "energy_residual_max_m": 1.1361744878257696e-13,
+        "stored_change_recomputed_m3": -2833.8782607243124,
+        "status": "complete",
+        "first": 0
+      },
+      "10m-1y-dry": {
+        "energy_residual_max_m": 1.1309442965456995e-13,
+        "stored_change_recomputed_m3": -2833.8782607243124,
+        "status": "complete",
+        "first": 591
+      },
+      "10m-10y-normal": {
+        "energy_residual_max_m": 1.1364173491124063e-13,
+        "stored_change_recomputed_m3": -2847.81850738691,
+        "status": "complete",
+        "first": 0
+      },
+      "10m-10y-dry": {
+        "energy_residual_max_m": 9.833626968269726e-14,
+        "stored_change_recomputed_m3": -2847.81850738691,
+        "status": "complete",
+        "first": 591
+      },
+      "5m-0y-normal": {
+        "energy_residual_max_m": 1.1352203899139823e-13,
+        "stored_change_recomputed_m3": 0.0,
+        "status": "complete",
+        "first": 0
+      },
+      "5m-0y-dry": {
+        "energy_residual_max_m": 1.1365040852862052e-13,
+        "stored_change_recomputed_m3": 0.0,
+        "status": "complete",
+        "first": 0
+      },
+      "5m-1y-normal": {
+        "energy_residual_max_m": 1.0630558933133472e-13,
+        "stored_change_recomputed_m3": -2852.340416883386,
+        "status": "complete",
+        "first": 1181
+      },
+      "5m-1y-dry": {
+        "energy_residual_max_m": 1.1265944774296877e-13,
+        "stored_change_recomputed_m3": -2852.340416883386,
+        "status": "complete",
+        "first": 1181
+      },
+      "5m-10y-normal": {
+        "energy_residual_max_m": 1.1272558407549038e-13,
+        "stored_change_recomputed_m3": -2851.8209794976033,
+        "status": "complete",
+        "first": 1181
+      },
+      "5m-10y-dry": {
+        "energy_residual_max_m": 1.1249508269361996e-13,
+        "stored_change_recomputed_m3": -2851.8209794976033,
+        "status": "complete",
+        "first": 1181
+      }
+    },
+    "6068": {
+      "10m-0y-normal": {
+        "energy_residual_max_m": 2.2517404607569347e-13,
+        "stored_change_recomputed_m3": 0.0,
+        "status": "complete",
+        "first": 0
+      },
+      "10m-0y-dry": {
+        "energy_residual_max_m": 2.2725571424686564e-13,
+        "stored_change_recomputed_m3": 0.0,
+        "status": "complete",
+        "first": 0
+      },
+      "10m-1y-normal": {
+        "energy_residual_max_m": 2.1668083993731102e-13,
+        "stored_change_recomputed_m3": 1586.1532508078517,
+        "status": "complete",
+        "first": 0
+      },
+      "10m-1y-dry": {
+        "energy_residual_max_m": 2.2497281815248016e-13,
+        "stored_change_recomputed_m3": 1586.1532508078517,
+        "status": "complete",
+        "first": 0
+      },
+      "10m-10y-normal": {
+        "energy_residual_max_m": 2.2830348722635563e-13,
+        "stored_change_recomputed_m3": 2385.516990005014,
+        "status": "bank_deposition_requires_lateral_geometry",
+        "first": 0
+      },
+      "10m-10y-dry": {
+        "energy_residual_max_m": 2.264577414479163e-13,
+        "stored_change_recomputed_m3": 2385.516990005014,
+        "status": "bank_deposition_requires_lateral_geometry",
+        "first": 0
+      },
+      "5m-0y-normal": {
+        "energy_residual_max_m": 2.26929586233382e-13,
+        "stored_change_recomputed_m3": 0.0,
+        "status": "complete",
+        "first": 0
+      },
+      "5m-0y-dry": {
+        "energy_residual_max_m": 2.268324417187273e-13,
+        "stored_change_recomputed_m3": 0.0,
+        "status": "complete",
+        "first": 0
+      },
+      "5m-1y-normal": {
+        "energy_residual_max_m": 2.2622181905518346e-13,
+        "stored_change_recomputed_m3": -20.93012965973526,
+        "status": "unsupported_flow_transition",
+        "first": 1
+      },
+      "5m-1y-dry": {
+        "energy_residual_max_m": 2.258523229548004e-13,
+        "stored_change_recomputed_m3": -20.93012965973526,
+        "status": "unsupported_flow_transition",
+        "first": 1
+      },
+      "5m-10y-normal": {
+        "energy_residual_max_m": 2.2622181905518346e-13,
+        "stored_change_recomputed_m3": -20.93012965973526,
+        "status": "unsupported_flow_transition",
+        "first": 1
+      },
+      "5m-10y-dry": {
+        "energy_residual_max_m": 2.258523229548004e-13,
+        "stored_change_recomputed_m3": -20.93012965973526,
+        "status": "unsupported_flow_transition",
+        "first": 1
+      }
+    }
+  },
+  "checks": {
+    "spacing_depth_max_difference_m": 0.16539828430786363,
+    "initial_depth_max_difference_m": 2.4566127978076224e-05,
+    "planet_seeds": [
+      42,
+      7,
+      2026
+    ],
+    "cpp_selftest": "passed",
+    "targeted_pytest": "3 passed, 16 deselected"
+  },
+  "files": {
+    "trial.py": {
+      "sha256": "9e4266abe4fe7deddd0fa6bf58e92711e6bf5b6ee47354dcccf91248b35dd0e2",
+      "bytes": 5076
+    },
+    "source.py": {
+      "sha256": "254b0d6b1cb0875a3d3481e20ac09e2c959aa0ca3c0087745b0484b7fe3c88f3",
+      "bytes": 1290
+    },
+    "flow_check.py": {
+      "sha256": "e8c701d8db3dca1e6d247772307260d29214252de560af3e98afe2344a1cc7dc",
+      "bytes": 1744
+    },
+    "verify_trials.py": {
+      "sha256": "bd8de428f5e0db8705f7db4718f7162020c8e4803534506c48225d805f8c5aab",
+      "bytes": 1766
+    },
+    "4398\\fields.npz": {
+      "sha256": "a976d4069c4d896eb6f6a933e648f028cc99a56557b0fcd5a5f10ccf8ae86651",
+      "bytes": 6830707
+    },
+    "6068\\fields.npz": {
+      "sha256": "1c217fd119049593ca88a8b347a4f63a98655f2437e7e81c02c426e8e87c0227",
+      "bytes": 5998570
+    }
+  }
+}
