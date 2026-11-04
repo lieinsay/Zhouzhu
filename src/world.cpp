@@ -1,4 +1,5 @@
 #include "world.h"
+#include "watershed_view.h"
 #include "art_surface.h"
 
 #include <algorithm>
@@ -362,13 +363,14 @@ void GroupWorld::install() {
         m->set_flag(BaseMaterial3D::FLAG_SRGB_VERTEX_COLOR, true);
         ground_material = m;
     }
-    if (terrain.has_rivers()) {
+    if (terrain.has_rivers() || terrain.get_watershed()) {
         const Ref<Shader> shader = ResourceLoader::get_singleton()->load(RIVER_SHADER);
         if (shader.is_valid()) {
             const RiverRules &rr = terrain.get_rivers().get_rules();
             river_material.instantiate();
             river_material->set_shader(shader);
             river_material->set_shader_parameter("source_rivers",grid.source_rivers);
+            river_material->set_shader_parameter("source_snapshot",bool(terrain.get_watershed()));
             river_material->set_shader_parameter("station_width_exp",grid.station_width_exp);
             river_material->set_shader_parameter("station_depth_exp",grid.station_depth_exp);
             river_material->set_shader_parameter("bankfull_ratio", rr.bankfull_ratio);
@@ -382,7 +384,7 @@ void GroupWorld::install() {
             ERR_PRINT(String("World: 读不了水面着色器 ") + RIVER_SHADER + String(U"，河只凿河道、不画水"));
         }
     }
-    if (!lakes.empty()) {
+    if (!lakes.empty() || terrain.get_watershed()) {
         const Ref<Shader> shader = ResourceLoader::get_singleton()->load(LAKE_SHADER);
         if (shader.is_valid()) {
             lake_material.instantiate();
@@ -540,6 +542,12 @@ bool GroupWorld::load_data(std::string &r_error) {
         regime = RiverRegime::steady();
     }
     terrain = WorldTerrain(grid, islands, uint64_t(terrain_seed), river_rules);
+    if(int(Dictionary(info.get("hydro",Dictionary())).get("watershed_snapshot",0))==1) {
+        const auto bytes=FileAccess::get_file_as_bytes(data_dir.path_join("watershed.bin"));
+        std::shared_ptr<const skyisle::island::WatershedGeometry> source;
+        if(!parse_watershed_view(bytes.ptr(),size_t(bytes.size()),grid,source,r_error)) return false;
+        terrain.set_watershed(std::move(source));
+    }
     if (!lakes.empty()) {
         // 要画的湖塘的范围格与外面一圈塘岸（见 WorldTerrain::set_calm_cells）
         auto calm = std::make_shared<std::vector<uint8_t>>(grid.height.size(), 0);
@@ -598,7 +606,9 @@ bool GroupWorld::load_data(std::string &r_error) {
             resource_data = ResourceData();
         }
     }
-    if (terrain.has_rivers()) {
+    if(terrain.get_watershed()) {
+        river_chunk_keys=watershed_chunks(*terrain.get_watershed(),river_mesh_rules.chunk_m);
+    } else if (terrain.has_rivers()) {
         river_chunk_keys = river_chunks(terrain, river_mesh_rules);
     }
     {
@@ -656,14 +666,15 @@ JobPool::Work GroupWorld::river_job(const RiverChunkKey &p_key) const {
     const RiverMeshRules rules = river_mesh_rules;
     const LakeMeshRules lake_rules = lake_mesh_rules;
     return [t, lk, rules, lake_rules, p_key]() -> std::unique_ptr<JobResult> {
-        const RiverMesh m = build_river_mesh(*t, p_key, rules);
+        const auto& source=t->get_watershed();
+        const RiverMesh m = source ? watershed_river_mesh(*source,p_key,rules.chunk_m) : build_river_mesh(*t, p_key, rules);
         std::unique_ptr<RiverArrays> out = std::make_unique<RiverArrays>();
         out->key = p_key;
         out->origin_x = m.origin_x;
         out->origin_z = m.origin_z;
         out->min_y = m.min_y;
         out->max_y = m.max_y;
-        const LakeMesh lm = build_lake_mesh(*t, *lk, p_key, rules.chunk_m, lake_rules);
+        const LakeMesh lm = source ? watershed_lake_mesh(*source,p_key,rules.chunk_m) : build_lake_mesh(*t, *lk, p_key, rules.chunk_m, lake_rules);
         if (!lm.empty()) {
             out->lake_vertices = vec3s(lm.positions);
             out->lake_uvs.resize(int64_t(lm.uvs.size() / 2));
@@ -740,6 +751,10 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
         // 顶点的 y 是河床；着色器往上抬到水位，跌水帘往下垂：包围盒两头放宽
         box = AABB(Vector3(-40.0f, real_t(m.min_y - river_mesh_rules.fall_m - 5.0), -40.0f),
                 Vector3(real_t(chunk + 80.0), real_t(m.max_y - m.min_y + river_mesh_rules.fall_m + 30.0), real_t(chunk + 80.0)));
+        if(terrain.get_watershed()) {
+            box=mesh->get_aabb().grow(5.0);
+            box.position.y-=30.0f;box.size.y+=30.0f;
+        }
     }
     if (draw_lake) {
         Array arrays;
@@ -864,6 +879,13 @@ double GroupWorld::get_snow_line() const {
 
 Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
     Dictionary out;
+    if(loaded && terrain.get_watershed()) {
+        const int island=grid.island[grid.nearest_cell(p_x,p_z)];
+        const double bed=terrain.get_watershed()->ground(p_x,p_z,island),level=terrain.get_watershed()->stage(p_x,p_z,island);
+        if(level<-1e90)return out;
+        out["source_snapshot"]=true;out["bed"]=bed;out["level"]=level;
+        out["depth"]=std::max(0.0,level-bed);out["wet"]=level>bed;return out;
+    }
     RiverHit hit;
     if (!loaded || !terrain.has_rivers() || !terrain.get_rivers().nearest(p_x, p_z, 1e9, hit) || hit.distance > hit.at.core()) {
         return out;

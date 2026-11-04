@@ -1,0 +1,23 @@
+"""把生产GroupWorld的床面、水位、碰撞回读与原生样板逐点对照。"""
+from pathlib import Path
+import argparse,json,sys,struct
+import numpy as np
+ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'extern/skyisle-gen'))
+from skyisle_gen import _core
+def main():
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--source',type=Path,required=True);p.add_argument('--package',type=Path,required=True);p.add_argument('--game',type=Path,required=True);a=p.parse_args()
+ report=json.loads((a.game/'game-report.json').read_text(encoding='utf-8'));meta=json.loads((a.package/'view.json').read_text(encoding='utf-8'));g=dict(np.load(a.source/str(int(meta['node']))/'fields.npz'));j=json.loads((a.source/str(int(meta['node']))/'island.json').read_text(encoding='utf-8'));island=1 if int(meta['node'])==6068 else 0
+ data=(a.package/'watershed.bin').read_bytes();count=struct.unpack_from('<I',data,4)[0];faces=np.frombuffer(data,dtype='<f8',offset=8).reshape(count,14).copy();x0=j['raster']['origin_km'][0]*1000+50;z0=-j['raster']['origin_km'][1]*1000+50
+ valid=[r for r in report['readings'] if r['bed'] is not None]
+ q=np.array([[r['x'],r['z'],island] for r in valid],dtype=np.float64)
+ native=_core.watershed_geometry_probe(np.ascontiguousarray(g['surface_ground_m']),g['island_id'],x0,z0,100.,faces,q)
+ ground_error=np.array([abs(r['bed']-native[n,0]) for n,r in enumerate(valid)])
+ water_error=[abs(r['water']['level']-native[n,1]) for n,r in enumerate(valid) if r['water']]
+ collision=[abs(p['bed']-p['collision_y']) for shot in report['shots'] for p in shot['probes'] if p['collision_y'] is not None]
+ missing_collision=sum(p['collision_y'] is None for shot in report['shots'] for p in shot['probes'])
+ out=dict(node=int(meta['node']),label=meta['label'],native_vs_game_ground_probes=len(valid),outside_land_probes=len(report['readings'])-len(valid),
+     maximum_ground_error_m=float(max(ground_error)),maximum_stage_error_m=float(max(water_error,default=0)),maximum_collision_error_m=float(max(collision,default=0)),
+     missing_collision_probes=missing_collision,images=[s.get('image') for s in report['shots']],all_visible_queues_empty=all(s['pending']==0 for s in report['shots']))
+ out['accepted_source_readback']=out['maximum_ground_error_m']<.001 and out['maximum_stage_error_m']<.001 and out['maximum_collision_error_m']<.01 and missing_collision==0 and out['all_visible_queues_empty']
+ (a.game/'source-check.json').write_text(json.dumps(out,ensure_ascii=False,indent=2),encoding='utf-8');print(json.dumps(out,ensure_ascii=False));return 0 if out['accepted_source_readback'] else 1
+if __name__=='__main__':sys.exit(main())

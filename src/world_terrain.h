@@ -14,6 +14,7 @@
 #include "world_grid.h"
 #include "world_river.h"
 #include "yard_site.h"
+namespace skyisle::island {class WatershedGeometry;}
 
 // 岛群的连续地形：在任意 (x, z) 上给出有没有地、顶面多高、岛底多深、是什么地表。
 // 大形全听栅格（Catmull-Rom 双三次），栅格量不到的 100 m 以下细节由确定性噪声补上：
@@ -71,6 +72,7 @@ class WorldTerrain {
     std::vector<IslandBody> bodies; // 同上
     uint64_t seed = 0;
     std::shared_ptr<const WorldRivers> rivers; // 建好就不再变，可以在拷贝之间共用
+    std::shared_ptr<const skyisle::island::WatershedGeometry> watershed;
     std::shared_ptr<const std::vector<uint8_t>> calm; // 按格：CALM_POND / CALM_RIM（要画的湖塘的范围格 / 外面一圈，set_calm_cells），0 = 照常
     CoverBlend cover_blend;
     std::vector<DockPlan> pads;
@@ -122,6 +124,8 @@ public:
     TerrainSample sample(double p_x, double p_z) const;
     // 不算停机坪的原地形（码头选址就在它上面量）
     TerrainSample sample_raw(double p_x, double p_z) const;
+    void set_watershed(std::shared_ptr<const skyisle::island::WatershedGeometry> source) {watershed=std::move(source);}
+    const std::shared_ptr<const skyisle::island::WatershedGeometry>& get_watershed() const {return watershed;}
 
     // 停机坪：只收 ok 的；建地面之前调
     void set_pads(const std::vector<DockPlan> &p_pads);

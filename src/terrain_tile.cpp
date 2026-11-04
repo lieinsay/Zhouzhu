@@ -1,4 +1,5 @@
 #include "terrain_tile.h"
+#include "skyisle/island/watershed_geometry.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -504,6 +505,85 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
     // 近处网格沿源河心与河岸切分；亚格细河无需放宽，也不会被一张跨河三角形盖住。
     struct RiverCut { RiverVertex a,b; int stem; };
     std::vector<RiverCut> river_cuts;
+    std::vector<std::vector<const skyisle::island::WaterBedFace*>> watershed_quads;
+    if(p_terrain.get_watershed() && step<=32)watershed_quads.resize(size_t(N)*N);
+    if(!watershed_quads.empty()) for(const auto& f:p_terrain.get_watershed()->faces) {
+        double xmin=1e100,xmax=-1e100,zmin=1e100,zmax=-1e100;
+        for(const auto&v:f.v) {xmin=std::min(xmin,v.x);xmax=std::max(xmax,v.x);zmin=std::min(zmin,v.z);zmax=std::max(zmax,v.z);}
+        if(xmax>=mesh.origin_x && xmin<=mesh.origin_x+N*step && zmax>=mesh.origin_z && zmin<=mesh.origin_z+N*step) {
+            for(int r=std::max(0,int(std::floor((zmin-mesh.origin_z)/step)));r<=std::min(N-1,int(std::floor((zmax-mesh.origin_z)/step)));++r)
+            for(int c=std::max(0,int(std::floor((xmin-mesh.origin_x)/step)));c<=std::min(N-1,int(std::floor((xmax-mesh.origin_x)/step)));++c) {
+                const double x=mesh.origin_x+c*step,z=mesh.origin_z+r*step;
+                const auto&a=f.v[0];const auto&b_=f.v[1];const auto&c_=f.v[2];
+                const double orientation=(b_.x-a.x)*(c_.z-a.z)-(b_.z-a.z)*(c_.x-a.x)>=0 ? 1:-1;
+                bool intersects=true;
+                for(int e=0;e<3;++e) {
+                    const auto&u=f.v[e];const auto&v=f.v[(e+1)%3];double high=-1e100;
+                    for(int corner=0;corner<4;++corner)high=std::max(high,orientation*((v.x-u.x)*(z+(corner/2)*step-u.z)-(v.z-u.z)*(x+(corner%2)*step-u.x)));
+                    if(high<-1e-8) {intersects=false;break;}
+                }
+                if(intersects)watershed_quads[size_t(r)*N+c].push_back(&f);
+            }
+        }
+    }
+    auto watershed_quad=[&](int i,int j) {
+        if(watershed_quads.empty() || watershed_quads[size_t(i)*N+j].empty())return false;
+        struct P {double x,z;};
+        const double x=mesh.origin_x+j*step,z=mesh.origin_z+i*step;
+        std::vector<std::vector<P>> polygons{{{x,z},{x+step,z},{x+step,z+step},{x,z+step}}};bool changed=false;
+        auto area=[](const std::vector<P>& poly) {
+            double value=0;for(size_t n=1;n+1<poly.size();++n)value+=(poly[n].x-poly[0].x)*(poly[n+1].z-poly[0].z)-(poly[n].z-poly[0].z)*(poly[n+1].x-poly[0].x);
+            return std::fabs(value)*.5;
+        };
+        for(const auto* f:watershed_quads[size_t(i)*N+j]) {
+            double xmin=1e100,xmax=-1e100,zmin=1e100,zmax=-1e100;
+            for(const auto&v:f->v) {xmin=std::min(xmin,v.x);xmax=std::max(xmax,v.x);zmin=std::min(zmin,v.z);zmax=std::max(zmax,v.z);}
+            if(xmax<x || xmin>x+step || zmax<z || zmin>z+step)continue;
+            const auto&v0=f->v[0];const auto&v1=f->v[1];const auto&v2=f->v[2];
+            const double sign=(v1.x-v0.x)*(v2.z-v0.z)-(v1.z-v0.z)*(v2.x-v0.x)>=0 ? 1:-1;
+            std::vector<std::vector<P>> next;
+            for(const auto& poly:polygons) {
+                auto inside=poly;std::vector<std::vector<P>> outside;
+                // Partition only the actual triangle footprint. Extending
+                // every section edge as an infinite line creates quadratic
+                // fragments in coarse tiles around curved corridors.
+                for(int e=0;e<3 && inside.size()>=3;++e) {
+                    const auto&a=f->v[e];const auto&b_=f->v[(e+1)%3];
+                    auto side=[&](P p) {return sign*((b_.x-a.x)*(p.z-a.z)-(b_.z-a.z)*(p.x-a.x));};
+                    double low=1e100,high=-1e100;
+                    for(const auto&p:inside) {const double s_=side(p);low=std::min(low,s_);high=std::max(high,s_);}
+                    const double tolerance=1e-8*std::max(1.0,std::hypot(b_.x-a.x,b_.z-a.z));
+                    if(low>=-tolerance)continue;
+                    if(high<=tolerance) {inside.clear();break;}
+                    std::vector<P> lo,hi;
+                    for(size_t k=0;k<inside.size();++k) {
+                        const P p=inside[k],q=inside[(k+1)%inside.size()];const double a_=side(p),b__=side(q);
+                        if(a_<=0)lo.push_back(p);if(a_>=0)hi.push_back(p);
+                        if((a_<0 && b__>0)||(a_>0 && b__<0)) {const double t=a_/(a_-b__);P v{p.x+t*(q.x-p.x),p.z+t*(q.z-p.z)};lo.push_back(v);hi.push_back(v);}
+                    }
+                    if(lo.size()>=3 && area(lo)>1e-10)outside.push_back(std::move(lo));inside=std::move(hi);
+                }
+                const double inside_area=inside.size()>=3 ? area(inside):0;
+                if(inside_area<1e-10 || inside_area>=area(poly)-1e-10) {next.push_back(poly);continue;}
+                for(auto&piece:outside)next.push_back(std::move(piece));next.push_back(std::move(inside));changed=true;
+            }
+            polygons=std::move(next);
+        }
+        if(!changed)return false;
+        for(const auto&poly:polygons) {
+            std::vector<int> ids;
+            for(const auto&p:poly) {
+                const auto sample=p_terrain.sample(p.x,p.z);GroundSeason season;const double e=.1;
+                const float nx=float(-(p_terrain.sample(p.x+e,p.z).top-p_terrain.sample(p.x-e,p.z).top)/(2*e));
+                const float nz=float(-(p_terrain.sample(p.x,p.z+e).top-p_terrain.sample(p.x,p.z-e).top)/(2*e));
+                const float inv=1/std::sqrt(1+nx*nx+nz*nz);
+                const auto color=ground_color(p_terrain,sample,p.x,p.z,inv,step,season);
+                ids.push_back(b.vertex(float(p.x-mesh.origin_x),float(sample.top),float(p.z-mesh.origin_z),nx*inv,inv,nz*inv,color,season));
+            }
+            for(size_t k=1;k+1<ids.size();++k)b.triangle(ids[0],ids[k],ids[k+1],true);
+        }
+        return true;
+    };
     if(p_terrain.get_grid().source_rivers && p_terrain.has_rivers() && step<=32) {
         p_terrain.get_rivers().segments_in(mesh.origin_x,mesh.origin_z,mesh.origin_x+N*step,mesh.origin_z+N*step,
             [&](int si,int vi) { const auto &v=p_terrain.get_rivers().get_stems()[size_t(si)].v; river_cuts.push_back({v[size_t(vi)],v[size_t(vi)+1],si}); });
@@ -591,7 +671,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             const bool hole = holed(i, j);
             // 从上往下看：x 向右、z 向下，(i,j) → (i,j+1) → (i+1,j) 是顺时针
             if (!hole) {
-                if(!river_quad(i,j)) {
+                if((!p_terrain.get_watershed() || !watershed_quad(i,j)) && !river_quad(i,j)) {
                     b.triangle(top_id[k00], top_id[k01], top_id[k10], true);
                     b.triangle(top_id[k01], top_id[k11], top_id[k10], true);
                 }

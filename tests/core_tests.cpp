@@ -7557,6 +7557,7 @@ void test_dev_manual() {
     check(manual_text.find("furniture_models_e2e.tscn")!=std::string::npos && studio_text.find("/api/art/models/apply")!=std::string::npos && manual_text.find("--model-bindings=")!=std::string::npos,"实体工坊应用、家具与独立试接入验收有文档");
     check(manual_text.find("tools/observe-npc-visuals.py")!=std::string::npos && studio_text.find("npc_visual_observer.tscn")!=std::string::npos,"真实NPC连续动作观察有手册与正常时间说明");
     check(manual_text.find("fit_workwear.py")!=std::string::npos && studio_text.find("publish_workwear.py")!=std::string::npos,"作者工作服余量精修有版本登记操作说明");
+    check(manual_text.find("tools/watershed-sample.py --help")!=std::string::npos && manual_text.find("res://tests/watershed_view.gd")!=std::string::npos,"完整流域样板有源输入与同版游戏验收入口");
     // input_actions.h 里注释写着「开发者：」的动作，说明里都得有一条
     std::ifstream in(std::string(ZHOUZHU_SOURCE_DIR) + "/src/input_actions.h", std::ios::binary);
     check(bool(in), "读得到 src/input_actions.h");
@@ -7618,6 +7619,7 @@ void test_dev_manual() {
 #include "terrain_seam_checks.inc"
 #include "far_island_checks.inc"
 #include "story_lod_checks.inc"
+#include "watershed_checks.inc"
 
 int main(int argc, char **argv) {
 #ifdef _WIN32
@@ -7634,6 +7636,8 @@ int main(int argc, char **argv) {
             { "terrain_seams", test_terrain_seams },
             { "far_islands", test_far_islands },
             { "story_lods", test_story_lods },
+            { "watershed_view", test_watershed_view },
+            { "watershed_tiles", test_watershed_tiles },
             { "gen_format", test_gen_format }, { "gen_seed42", test_gen_seed42 }, { "island_floor", test_island_floor },
             { "scene_shapes", test_scene_shapes }, { "art_uv", test_art_uv }, { "building_mesh", test_building_mesh }, { "terrain_tiles", test_terrain_tiles }, { "terrain_edits", test_terrain_edits }, { "edit_patch", test_edit_patch }, { "earthworks", test_earthworks }, { "build_pieces", test_build_pieces },
             { "structure_styles", test_structure_styles_repo }, { "god_works", test_god_works }, { "dev_manual", test_dev_manual },
@@ -7721,6 +7725,7 @@ int main(int argc, char **argv) {
     test_terrain_edits();
     test_god_works();
     test_dev_manual();
+    test_watershed_view();
     test_edit_patch();
     test_earthworks();
     test_build_pieces();

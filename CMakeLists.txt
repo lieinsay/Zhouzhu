@@ -213,6 +213,7 @@ set(ZHOUZHU_CORE_SOURCES
     src/world_grid.cpp
     src/world_grid.h
     src/world_lakes.cpp
+    src/watershed_view.cpp
     src/world_lakes.h
     src/world_ledger.cpp
     src/world_ledger.h

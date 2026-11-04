@@ -1,0 +1,61 @@
+#include "watershed_view.h"
+#include <sstream>
+void test_watershed_view() {
+    std::printf("watershed_view\n");
+    WorldGrid g;g.rows=g.cols=129;g.res=2;g.x0=g.z0=0;const size_t N=129*129;
+    g.height.assign(N,20);g.shore.assign(N,1000);g.island.assign(N,0);g.landcover.assign(N,6);g.stream.assign(N,0);g.source_landscape=true;
+    const double values[2][14]={{0,1,20,20,20,20.5,20,24,10,20.5,40,20,20,20.5},
+                              {0,1,20,24,10,20.5,40,24,10,20.5,40,20,20,20.5}};
+    std::string bytes="ZWS1";const uint32_t count=2;bytes.append(reinterpret_cast<const char*>(&count),4);
+    bytes.append(reinterpret_cast<const char*>(values),sizeof(values));
+    std::shared_ptr<const skyisle::island::WatershedGeometry> source;std::string error;
+    check(parse_watershed_view(reinterpret_cast<const uint8_t*>(bytes.data()),bytes.size(),g,source,error),"接受有限原生床面/水位包");
+    WorldIsland island;island.rim_m=20;island.max_shore_m=1000;
+    WorldTerrain terrain(g,{island},42);terrain.set_watershed(source);
+    check(std::fabs(terrain.sample_raw(30,22).top-15)<1e-10,"生产地形查询直接读取源三角面");
+    check(std::fabs(source->stage(30,22,0)-20.5)<1e-10,"生产查询不按旧日指数重算水位");
+    const auto keys=watershed_chunks(*source,512);const auto water=watershed_river_mesh(*source,keys[0],512);
+    check(!water.empty() && water.positions.size()/3==water.custom0.size()/4,"生产水面有对应源深度属性");
+    bool levels=true;for(size_t k=1;k<water.positions.size();k+=3)levels&=std::fabs(water.positions[k]-20.5)<1e-6;
+    check(levels,"生产水面顶点等于接受水位");
+    const TileLayout layout(g);const auto mesh=build_tile_mesh(terrain,layout,layout.leaf_at(30,22));
+    bool bed_vertex=false;for(size_t k=0;k+2<mesh.positions.size();k+=3) {
+        const double x=mesh.positions[k]+mesh.origin_x,z=mesh.positions[k+2]+mesh.origin_z;
+        if(x>=20-1e-4 && x<=40+1e-4 && std::fabs(z-24)<1e-4 && std::fabs(mesh.positions[k+1]-10)<1e-4)bed_vertex=true;
+    }
+    check(bed_vertex,"生产地面与碰撞切分保留原生窄槽最低点");
+    auto duplicate=std::make_shared<skyisle::island::WatershedGeometry>(*source);
+    for(int repeat=0;repeat<8;++repeat)duplicate->faces.insert(duplicate->faces.end(),source->faces.begin(),source->faces.end());
+    duplicate->index();terrain.set_watershed(duplicate);
+    const auto repeated_mesh=build_tile_mesh(terrain,layout,layout.leaf_at(30,22));
+    check(repeated_mesh.positions.size()<mesh.positions.size()*2,"重合源边不指数复制退化地面多边形");
+    auto invalid=bytes;double nan=std::numeric_limits<double>::quiet_NaN();std::memcpy(invalid.data()+8+2*sizeof(double),&nan,sizeof(double));
+    std::shared_ptr<const skyisle::island::WatershedGeometry> rejected;
+    check(!parse_watershed_view(reinterpret_cast<const uint8_t*>(invalid.data()),invalid.size(),g,rejected,error),"损坏流域数据拒绝加载");
+}
+
+// Explicit real-package performance/finite-value check, never part of the
+// default suite. The package is isolated under build and made by the exporter.
+void test_watershed_tiles() {
+    const auto root=std::filesystem::path(ZHOUZHU_SOURCE_DIR)/"build/watershed-20261104/packages/4398/normal";
+    auto read=[&](const char*name) {std::ifstream input(root/name,std::ios::binary);return std::string(std::istreambuf_iterator<char>(input),{});};
+    const auto terrain_bytes=read("terrain.bin"),source_bytes=read("watershed.bin");WorldGrid grid;std::string error;
+    check(parse_world_grid(reinterpret_cast<const uint8_t*>(terrain_bytes.data()),terrain_bytes.size(),grid,error),"实际4398源栅格加载");
+    std::shared_ptr<const skyisle::island::WatershedGeometry> source;
+    check(parse_watershed_view(reinterpret_cast<const uint8_t*>(source_bytes.data()),source_bytes.size(),grid,source,error),"实际4398源水域面加载");
+    if(!source)return;
+    std::vector<WorldIsland> islands;std::istringstream sites(read("sites.tsv"));std::string kind;
+    while(sites>>kind) {WorldIsland island;sites>>island.id>>island.rim_m>>island.cliff_m>>island.keel_m>>island.max_shore_m;islands.push_back(island);}
+    WorldTerrain terrain(grid,islands,42);terrain.set_watershed(source);TileLayout layout(grid);std::istringstream focus(read("focus.tsv"));double x,y,z;
+    while(focus>>x>>y>>z) {
+        const auto all=layout.select(x,z);size_t vertices=0;double max_seconds=0;bool finite=true;
+        for(const auto&key:all) {
+            const auto before=std::chrono::steady_clock::now();const auto mesh=build_tile_mesh(terrain,layout,key);
+            const double seconds=std::chrono::duration<double>(std::chrono::steady_clock::now()-before).count();max_seconds=std::max(max_seconds,seconds);vertices+=mesh.positions.size()/3;
+            for(float v:mesh.positions)finite&=std::isfinite(v);
+            if(seconds>1)std::printf("watershed tile %d/%d/%d %.3fs %zu vertices\n",key.level,key.ix,key.iz,seconds,mesh.positions.size()/3);
+        }
+        std::printf("watershed actual tiles=%zu vertices=%zu slowest=%.3fs\n",all.size(),vertices,max_seconds);
+        check(finite && vertices>0,"实际样板全部目标地块均为有限值");
+    }
+}

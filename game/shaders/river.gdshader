@@ -19,6 +19,7 @@ render_mode blend_mix, cull_disabled, depth_draw_always, specular_schlick_ggx;
 
 uniform float runoff = 1.0;
 uniform bool source_rivers = false;
+uniform bool source_snapshot = false;
 uniform float basin_runoff[256];
 uniform float stream_threshold = 0.3;
 uniform float station_width_exp = 0.26;
@@ -60,10 +61,13 @@ void vertex() {
 		depth = CUSTOM2.y * pow(flow, station_depth_exp);
 		half_w = 0.5 * CUSTOM2.x * pow(flow, station_width_exp);
 	}
+	if(source_snapshot) {
+		bed=VERTEX.y;depth=0.0;half_w=1e12;
+	}
 	VERTEX.y = bed + depth - CUSTOM1.y * fall_length;
-	v_depth = depth;
+	v_depth = source_snapshot ? CUSTOM0.y : depth;
 	v_half = half_w;
-	v_lateral = UV.y;
+	v_lateral = source_snapshot ? 0.0 : UV.y;
 	v_along = UV.x;
 	v_fall = CUSTOM1.y;
 	float ice_index = wx_elev_row(bed, 0).g;
@@ -78,7 +82,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (v_depth <= (source_rivers ? 0.0 : wet_depth) || abs(v_lateral) > v_half) {
+	if (v_depth <= ((source_rivers || source_snapshot) ? 0.0 : wet_depth) || abs(v_lateral) > v_half) {
 		discard;
 	}
 	float ripple = water_ripple_fade(v_along, v_lateral) * (1.0 - v_ice);
