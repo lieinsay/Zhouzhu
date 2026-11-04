@@ -19,6 +19,7 @@
 // 完整流域样板：专用venv运行 python tools/watershed-sample.py --help；输入为已捕获的原生源数组与逐日水账。
 // res://tests/watershed_view.gd -- --package=<隔离包> --output=<目录>：同版GroupWorld网格/碰撞及实际水位回读；离屏GPU检查不覆盖故事包。
 // python tools/watershed-view.py --help：默认无头，--pixels只在屏幕外渲染；zhouzhu_core_tests.exe watershed_tiles仅显式检查实际4398包的全部目标地块。
+// python tools/watershed-volume-audit.py --help：独立量测河床重建的体积偏差和采样收敛，不修改地形或水量；结果见docs/WATERSHED-RESULT-20261104.md。
 #include "dev_manual.h"
 
 #include "input_actions.h"

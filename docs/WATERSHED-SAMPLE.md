@@ -44,6 +44,7 @@ $sampleRoot = 'build/watershed-20261104'
 & $watershedPython tools/watershed-view.py --package "$sampleRoot/packages/4398/normal" --output "$sampleRoot/game/4398-normal-gpu" --pixels
 & $watershedPython tools/watershed-check-game.py --source "$sampleRoot/budget" --package "$sampleRoot/packages/4398/normal" --game "$sampleRoot/game/4398-normal-gpu"
 & $watershedPython tools/watershed-report.py --input "$sampleRoot/budget" --output "$sampleRoot/report"
+& $watershedPython tools/watershed-volume-audit.py --input "$sampleRoot/budget" --node 4398 --spacings 10 5 2.5
 ```
 
 游戏入口为 `res://tests/watershed_view.gd`，实际使用生产地形、网格、碰撞、水面着色器及 `Atmosphere`；使用该次天气数据和当天正午，不覆盖晴天、不固定有利流量。相机只用于观察源位置。等待全部目标地形/水面任务完成后才截图，缺块画面拒绝验收。每次保留退出码、超时、DLL及包文件SHA和床面/水位/碰撞回读。图上明确标注诊断样板尚未通过生成验收。
@@ -59,3 +60,5 @@ $sampleRoot = 'build/watershed-20261104'
 `watershed.bin`：`ZWS1`，小端u32面数，其后每面14个小端float64：岛号、类别（1河/2湖），再依次为3个顶点的 `(x,z,bed,stage)`。有限值、长度、类别和范围在读取时核对。源 `WatershedGeometry` 同时供量测与生产地形查询，湿面按同一床面裁切。10m查询桶只用于加速，不增加地貌分辨率。
 
 游戏经 `FileAccess` 读取包，保留PCK路径能力；没有在游戏端添加水量、放宽河道或另挖湖盆。
+
+首轮实测、失败边界、连通图、沿程剖面及8张同版GPU画面见 [结果记录](WATERSHED-RESULT-20261104.md)。
