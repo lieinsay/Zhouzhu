@@ -1,0 +1,487 @@
+{
+  "date": "2026-11-04",
+  "generator_core_commit": "1dd33f9",
+  "generator_island_version": "15",
+  "outcome": "未形成连续超过3米的平水河段；完整拔蚀与水力侧蚀样本验证尚未完成",
+  "source": "seed42 y0, surface 200000 years, no capture_topographic_v1 or reach_geometry_v1",
+  "scenario": {
+    "forming_flow_mean_ratio": 5,
+    "transport_days_per_year": 30,
+    "equivalent_years": 10,
+    "young_pa": 50000000000.0,
+    "wear_coefficient_reference": 3300000.0,
+    "wear_coefficient_envelope": [
+      1300000.0,
+      9100000.0
+    ],
+    "normal_day": "source 336-day P50 actual day (sorted index 167)"
+  },
+  "limitations": [
+    "source geometry is 100m, finer sections are interpolated",
+    "material strength, source corridor, grain and flood duration remain conditional priors",
+    "missing joint geometry, block clearance time and export routing; no site plucking rate inferred",
+    "bank response is gravity relaxation after incision, not full hydraulic toe erosion",
+    "10 equivalent transport years are not a geological channel history",
+    "6068 forming-stage computation incomplete; cannot use its partial end states as full 10-year control"
+  ],
+  "results": {
+    "4398": {
+      "source_sha256": {
+        "source.json": "5aff988a4daafdfe12db0180f795a8562c3d7c8df322dd1f32489545493c8c07",
+        "fields.npz": "656bca1d81f171b84bea331abaf36a1648db3933c9f68b833ddb554e38c942bb",
+        "rivers.json": "e9ea8a43eb4c256a7ecaa04b95414e68a3214bd0220b905cf590cd53c94e88c3"
+      },
+      "source_kernel_sha256": "9a8fe3e7d8826accee7a49dd56e867e4c5ac8bd8ad4d0e44f4259b4a6f2295cb",
+      "cases": {
+        "rock-10m-10y-k1.3e+06": {
+          "status": "complete",
+          "steps": 6552,
+          "elapsed_seconds": 25920000.0,
+          "supply_m3": 82793.1050182581,
+          "export_m3": 86026.73163650668,
+          "abrasion_m3": 5439.298939095318,
+          "plucked_m3": 0.0,
+          "bank_eroded_m3": 1289.3696109188722,
+          "fines_export_m3": 6341.857666738527,
+          "bank_eroded_bulk_m3": 1769.0901786206448,
+          "missing_joints": 614,
+          "stored_change_m3": -2846.815734973103,
+          "residual_m3": 1.8144419300369918e-10,
+          "wall_seconds": 47.59907799994107,
+          "node": 4398,
+          "spacing_m": 10.0,
+          "requested_years": 10.0,
+          "source_length_m": 6142.640687119289,
+          "source_sediment_m3_y": 8279.310501825828,
+          "forming_flow_ratio": 5.0,
+          "transport_days": 30.0,
+          "source_start_rowcol": [
+            219,
+            638
+          ],
+          "source_end_rowcol": [
+            184,
+            644
+          ],
+          "kernel_sha256": "71d346aab3f520703e1e5209b00303891e1c389767bdb8f8d5fd090db86b85a8",
+          "wear_coefficient": 1300000.0,
+          "max_rock_cut_m": 0.05166751250874313,
+          "max_bed_cut_m": 0.5491841229181773,
+          "max_top_width_change_m": 0.13625607904346637,
+          "heterogeneous_bank_sections": 45,
+          "normal": {
+            "status": "steady",
+            "steps": 43185,
+            "elapsed_seconds": 7047.274977659781,
+            "residual_m3": -7.159542292356491e-09,
+            "storage_change_m3": 299.18329878148506,
+            "inflow_m3": 117407.71674540611,
+            "outflow_m3": 151502.1972508993,
+            "lateral_m3": 34393.66380426753,
+            "max_stage_rate": 7.468862238111584e-09,
+            "depth_max_m": 1.0661935765942427,
+            "continuous_gt_3_m": 0.0,
+            "initial_scale": 1.0
+          }
+        },
+        "rock-10m-10y-k3.3e+06": {
+          "status": "complete",
+          "steps": 6514,
+          "elapsed_seconds": 25920000.0,
+          "supply_m3": 82793.10501825865,
+          "export_m3": 85784.78528697694,
+          "abrasion_m3": 2104.79247118925,
+          "plucked_m3": 0.0,
+          "bank_eroded_m3": 496.22061938441436,
+          "fines_export_m3": 2452.1469047583255,
+          "bank_eroded_bulk_m3": 681.749022934074,
+          "missing_joints": 614,
+          "stored_change_m3": -2842.814082903133,
+          "residual_m3": 1.8735590856522322e-10,
+          "wall_seconds": 47.153244699933566,
+          "node": 4398,
+          "spacing_m": 10.0,
+          "requested_years": 10.0,
+          "source_length_m": 6142.640687119289,
+          "source_sediment_m3_y": 8279.310501825828,
+          "forming_flow_ratio": 5.0,
+          "transport_days": 30.0,
+          "source_start_rowcol": [
+            219,
+            638
+          ],
+          "source_end_rowcol": [
+            184,
+            644
+          ],
+          "kernel_sha256": "71d346aab3f520703e1e5209b00303891e1c389767bdb8f8d5fd090db86b85a8",
+          "wear_coefficient": 3300000.0,
+          "max_rock_cut_m": 0.020952428567056813,
+          "max_bed_cut_m": 0.599491300618979,
+          "max_top_width_change_m": 0.05269347517733891,
+          "heterogeneous_bank_sections": 45,
+          "normal": {
+            "status": "steady",
+            "steps": 43130,
+            "elapsed_seconds": 7047.426582003219,
+            "residual_m3": -1.7724232748150826e-08,
+            "storage_change_m3": 377.7701093504147,
+            "inflow_m3": 117410.24247625472,
+            "outflow_m3": 151426.87606409262,
+            "lateral_m3": 34394.40369717061,
+            "max_stage_rate": 6.568670061392863e-09,
+            "depth_max_m": 1.0933235902994953,
+            "continuous_gt_3_m": 0.0,
+            "initial_scale": 1.0
+          }
+        },
+        "rock-10m-10y-k9.1e+06": {
+          "status": "complete",
+          "steps": 6550,
+          "elapsed_seconds": 25920000.0,
+          "supply_m3": 82793.10501825824,
+          "export_m3": 85697.89932802493,
+          "abrasion_m3": 752.5904064322423,
+          "plucked_m3": 0.0,
+          "bank_eroded_m3": 176.9624171140109,
+          "fines_export_m3": 876.4640984120463,
+          "bank_eroded_bulk_m3": 243.2573868605434,
+          "missing_joints": 614,
+          "stored_change_m3": -2851.7055846325356,
+          "residual_m3": 5.820766091346741e-11,
+          "wall_seconds": 46.85255019995384,
+          "node": 4398,
+          "spacing_m": 10.0,
+          "requested_years": 10.0,
+          "source_length_m": 6142.640687119289,
+          "source_sediment_m3_y": 8279.310501825828,
+          "forming_flow_ratio": 5.0,
+          "transport_days": 30.0,
+          "source_start_rowcol": [
+            219,
+            638
+          ],
+          "source_end_rowcol": [
+            184,
+            644
+          ],
+          "kernel_sha256": "71d346aab3f520703e1e5209b00303891e1c389767bdb8f8d5fd090db86b85a8",
+          "wear_coefficient": 9100000.0,
+          "max_rock_cut_m": 0.007646948129831799,
+          "max_bed_cut_m": 0.5400339544768258,
+          "max_top_width_change_m": 0.018828580032863584,
+          "heterogeneous_bank_sections": 45,
+          "normal": {
+            "status": "steady",
+            "steps": 43218,
+            "elapsed_seconds": 7047.446049234113,
+            "residual_m3": 8.294591680169106e-09,
+            "storage_change_m3": 280.5002252177801,
+            "inflow_m3": 117410.56680063906,
+            "outflow_m3": 151524.5652808788,
+            "lateral_m3": 34394.498705465805,
+            "max_stage_rate": 6.043380910546498e-09,
+            "depth_max_m": 1.0488243285836714,
+            "continuous_gt_3_m": 0.0,
+            "initial_scale": 1.0
+          }
+        },
+        "rock-5m-10y-k3.3e+06": {
+          "status": "complete",
+          "steps": 13226,
+          "elapsed_seconds": 25920000.0,
+          "supply_m3": 82793.10501825852,
+          "export_m3": 85771.46455145592,
+          "abrasion_m3": 2022.4726728987469,
+          "plucked_m3": 0.0,
+          "bank_eroded_m3": 476.2172451955288,
+          "fines_export_m3": 2355.824744535616,
+          "bank_eroded_bulk_m3": 654.3364548335577,
+          "missing_joints": 1228,
+          "stored_change_m3": -2835.4943596394387,
+          "residual_m3": 6.871232471894473e-10,
+          "wall_seconds": 171.65958949993365,
+          "node": 4398,
+          "spacing_m": 5.0,
+          "requested_years": 10.0,
+          "source_length_m": 6142.640687119289,
+          "source_sediment_m3_y": 8279.310501825828,
+          "forming_flow_ratio": 5.0,
+          "transport_days": 30.0,
+          "source_start_rowcol": [
+            219,
+            638
+          ],
+          "source_end_rowcol": [
+            184,
+            644
+          ],
+          "kernel_sha256": "71d346aab3f520703e1e5209b00303891e1c389767bdb8f8d5fd090db86b85a8",
+          "wear_coefficient": 3300000.0,
+          "max_rock_cut_m": 0.020956430150363303,
+          "max_bed_cut_m": 0.5727542836503972,
+          "max_top_width_change_m": 0.05059495389180135,
+          "heterogeneous_bank_sections": 88,
+          "normal": {
+            "status": "steady",
+            "steps": 43180,
+            "elapsed_seconds": 7047.428383774802,
+            "residual_m3": -8.603092283010483e-08,
+            "storage_change_m3": 973.597179832228,
+            "inflow_m3": 117410.27249379746,
+            "outflow_m3": 150831.0878045569,
+            "lateral_m3": 34394.41249050566,
+            "max_stage_rate": 2.592959290157621e-09,
+            "depth_max_m": 1.042105709006487,
+            "continuous_gt_3_m": 0.0,
+            "initial_scale": 1.0
+          }
+        }
+      }
+    },
+    "6068": {
+      "source_sha256": {
+        "source.json": "adeafe4592e52277216db1cbfc371af55b8b9e33ec468b86f38d0fe15508355c",
+        "fields.npz": "0bf6dc2edf6e7b9e489fbfa489f21d4eed66287a594bc5eac9798f32c7d289fd",
+        "rivers.json": "78d44756af25be12550880d55333ed0dffe3f535e6ff297bb8db04718571bb17"
+      },
+      "source_kernel_sha256": "9a8fe3e7d8826accee7a49dd56e867e4c5ac8bd8ad4d0e44f4259b4a6f2295cb",
+      "cases": {
+        "rock-10m-10y-k3.3e+06": {
+          "status": "bank_deposition_requires_lateral_geometry",
+          "steps": 1526,
+          "elapsed_seconds": 3862012.5897409543,
+          "supply_m3": 2458.8705944477206,
+          "export_m3": 73.35360444271855,
+          "abrasion_m3": 0.0,
+          "plucked_m3": 0.0,
+          "bank_eroded_m3": 0.0,
+          "fines_export_m3": 0.0,
+          "bank_eroded_bulk_m3": 0.0,
+          "missing_joints": 114,
+          "stored_change_m3": 2385.516990005001,
+          "residual_m3": 9.094947017729282e-13,
+          "wall_seconds": 1.7102125000674278,
+          "node": 6068,
+          "spacing_m": 10.0,
+          "requested_years": 10.0,
+          "source_length_m": 1148.5281374238584,
+          "source_sediment_m3_y": 1650.2775256970294,
+          "forming_flow_ratio": 5.0,
+          "transport_days": 30.0,
+          "source_start_rowcol": [
+            739,
+            712
+          ],
+          "source_end_rowcol": [
+            748,
+            708
+          ],
+          "kernel_sha256": "71d346aab3f520703e1e5209b00303891e1c389767bdb8f8d5fd090db86b85a8",
+          "wear_coefficient": 3300000.0,
+          "max_rock_cut_m": 0.0,
+          "max_bed_cut_m": 0.14213960207735,
+          "max_top_width_change_m": 4.60964599824365e-13,
+          "heterogeneous_bank_sections": 0,
+          "normal": {
+            "status": "steady",
+            "steps": 3515,
+            "elapsed_seconds": 2294.733616897377,
+            "residual_m3": 4.8203219193965197e-11,
+            "storage_change_m3": -509.2306085574669,
+            "inflow_m3": 2542.9996261112733,
+            "outflow_m3": 3074.7217633098617,
+            "lateral_m3": 22.491528641169893,
+            "max_stage_rate": 1.642065894227128e-08,
+            "depth_max_m": 0.8757340976393146,
+            "continuous_gt_3_m": 0.0,
+            "initial_scale": 1.0
+          }
+        },
+        "rock-5m-10y-k3.3e+06": {
+          "status": "unsupported_flow_transition",
+          "steps": 68,
+          "elapsed_seconds": 25448.026468903387,
+          "supply_m3": 16.20227860917223,
+          "export_m3": 37.132408268917736,
+          "abrasion_m3": 0.0,
+          "plucked_m3": 0.0,
+          "bank_eroded_m3": 0.0,
+          "fines_export_m3": 0.0,
+          "bank_eroded_bulk_m3": 0.0,
+          "missing_joints": 229,
+          "stored_change_m3": -20.93012965974544,
+          "residual_m3": -6.750155989720952e-14,
+          "wall_seconds": 0.42388750007376075,
+          "node": 6068,
+          "spacing_m": 5.0,
+          "requested_years": 10.0,
+          "source_length_m": 1148.5281374238584,
+          "source_sediment_m3_y": 1650.2775256970294,
+          "forming_flow_ratio": 5.0,
+          "transport_days": 30.0,
+          "source_start_rowcol": [
+            739,
+            712
+          ],
+          "source_end_rowcol": [
+            748,
+            708
+          ],
+          "kernel_sha256": "71d346aab3f520703e1e5209b00303891e1c389767bdb8f8d5fd090db86b85a8",
+          "wear_coefficient": 3300000.0,
+          "max_rock_cut_m": 0.0,
+          "max_bed_cut_m": 0.2092367129291688,
+          "max_top_width_change_m": 4.614086890342151e-13,
+          "heterogeneous_bank_sections": 0,
+          "normal": {
+            "status": "steady",
+            "steps": 6759,
+            "elapsed_seconds": 2329.663383590131,
+            "residual_m3": 4.092726157978177e-12,
+            "storage_change_m3": -24.143157144662837,
+            "inflow_m3": 2581.708425679829,
+            "outflow_m3": 2628.685470963182,
+            "lateral_m3": 22.83388813869458,
+            "max_stage_rate": 5.006013634620889e-08,
+            "depth_max_m": 0.35415777900383794,
+            "continuous_gt_3_m": 0.0,
+            "initial_scale": 1.0
+          }
+        }
+      }
+    }
+  },
+  "verification": {
+    "4398": {
+      "unchanged_source_fields": {
+        "height": true,
+        "island_id": true,
+        "bed_m": true,
+        "w_ch_m": true,
+        "d_ch_m": true,
+        "floor_w_m": true,
+        "lith": true,
+        "loose_m": true,
+        "slide_m": true,
+        "surface_bed_flux_m3_y": true
+      },
+      "cases": {
+        "rock-10m-10y-k1.3e+06": {
+          "independent_volume_errors": {
+            "storage_m3": -6.821210263296962e-12,
+            "rock_m3": 6.957634468562901e-09,
+            "bank_bulk_m3": 3.129343895125203e-09,
+            "bank_solid_m3": 2.5293047656305134e-09
+          },
+          "npz_sha256": "fcbab51bb5e8ea31a51b58b69fdbbf8a74c12fbdb23ce5d8cbe5fd6a77dc5544",
+          "json_sha256": "438ef3879ccc1df8417eea2d744de92c8046e16aea6aa5d70698b3644ce1d15a"
+        },
+        "rock-10m-10y-k3.3e+06": {
+          "independent_volume_errors": {
+            "storage_m3": -4.638422979041934e-11,
+            "rock_m3": -3.377408575033769e-09,
+            "bank_bulk_m3": -2.6103634809260257e-09,
+            "bank_solid_m3": -2.0786501409020275e-09
+          },
+          "npz_sha256": "c1049d58693165318d956d69afbc2f541fc963ee3b4397459222cedba937cbc6",
+          "json_sha256": "762d14cfa791866868f1a5b4554e00043099eb6ace53f8366fbb11bca069d424"
+        },
+        "rock-10m-10y-k9.1e+06": {
+          "independent_volume_errors": {
+            "storage_m3": -7.275957614183426e-12,
+            "rock_m3": -2.745730398601154e-08,
+            "bank_bulk_m3": -6.918611461514956e-09,
+            "bank_solid_m3": -5.0117989758291515e-09
+          },
+          "npz_sha256": "93fbf14d1acd0ec688926ec9da5ad1e2c06c3dc4a796f227ce0f3255eeeded58",
+          "json_sha256": "7751ec93e3ace2c6962c644cd5c34331aeb5ee7e907e08ec99350defcaa13a1f"
+        },
+        "rock-5m-10y-k3.3e+06": {
+          "independent_volume_errors": {
+            "storage_m3": -1.5006662579253316e-11,
+            "rock_m3": -2.1756704882136546e-08,
+            "bank_bulk_m3": -5.852029971720185e-09,
+            "bank_solid_m3": -3.9182168620754965e-09
+          },
+          "npz_sha256": "7a8f3a2629fc70868fd5a01f59b66d86f9f3518b051fc5bcd3945a6ddbe2e7fa",
+          "json_sha256": "f31badd7991f0b4f8cb3318d728646f1416524de8a282a4019a2dbddf4852cc2"
+        }
+      }
+    },
+    "6068": {
+      "unchanged_source_fields": {
+        "height": true,
+        "island_id": true,
+        "bed_m": true,
+        "w_ch_m": true,
+        "d_ch_m": true,
+        "floor_w_m": true,
+        "lith": true,
+        "loose_m": true,
+        "slide_m": true,
+        "surface_bed_flux_m3_y": true
+      },
+      "cases": {
+        "rock-10m-10y-k3.3e+06": {
+          "independent_volume_errors": {
+            "storage_m3": 7.73070496506989e-12,
+            "rock_m3": 0.0,
+            "bank_bulk_m3": 0.0,
+            "bank_solid_m3": 0.0
+          },
+          "npz_sha256": "ec7584ed64d8222b0eb3148a4ca50a55ef00513ebcbbd3ea18b3554377e8ce34",
+          "json_sha256": "2bdb95087ef5c3be4fc3b9fcc0284ad59cb73cff46e52df762dc8a847ed5bd94"
+        },
+        "rock-5m-10y-k3.3e+06": {
+          "independent_volume_errors": {
+            "storage_m3": 3.936406756110955e-12,
+            "rock_m3": 0.0,
+            "bank_bulk_m3": 0.0,
+            "bank_solid_m3": 0.0
+          },
+          "npz_sha256": "99d04546dfca3a4a488bb0a39b16c23cfc412e9d0761680a01eb2d76ce4b4d12",
+          "json_sha256": "c758557a66421093069665923216e79b986723e95704341d0ca90fc1d54a9e3e"
+        }
+      }
+    },
+    "resolution": {
+      "depth_max_pointwise_difference_m": 0.12458446588354166,
+      "rock_cut_max_pointwise_difference_m": 0.010476214283528407
+    },
+    "double_depth_restart": {
+      "status": "steady",
+      "steps": 57926,
+      "elapsed_seconds": 7781.722003022075,
+      "residual_m3": 2.759043127298355e-08,
+      "storage_change_m3": -146276.37551609383,
+      "inflow_m3": 129643.61623727952,
+      "outflow_m3": 313898.065723626,
+      "lateral_m3": 37978.073970280246,
+      "max_stage_rate": 7.493276969791254e-08,
+      "max_pointwise_difference_m": 2.4373888898976404e-05
+    }
+  },
+  "tests": {
+    "core_selftest": "passed",
+    "python_contract_tests": "2 passed",
+    "planet_checks": {
+      "42": {
+        "summary": "check 完成：硬项失败 0，软项失败 0，报警 0 → exit 0",
+        "log_sha256": "b3fa831f1c705bb54dd10b9bbf0e105902eb2bde5cce90a4b4f952f6a0dbef94"
+      },
+      "7": {
+        "summary": "check 完成：硬项失败 0，软项失败 0，报警 0 → exit 0",
+        "log_sha256": "b3fa831f1c705bb54dd10b9bbf0e105902eb2bde5cce90a4b4f952f6a0dbef94"
+      },
+      "2026": {
+        "summary": "check 完成：硬项失败 0，软项失败 0，报警 0 → exit 0",
+        "log_sha256": "b3fa831f1c705bb54dd10b9bbf0e105902eb2bde5cce90a4b4f952f6a0dbef94"
+      }
+    }
+  },
+  "chart": {
+    "path": "docs/river-water/channel-rock-20261104.png",
+    "sha256": "d0d0bf93dbb9d19c07c26e01beb7b2ffc63a628caf4ece0b9e2468919efe77f9"
+  }
+}
