@@ -105,3 +105,14 @@ python tools/local-watershed.py evolve --output build/local-watershed-refined-20
 新目录须先放入逐SHA核对相同的`initial.npz / source.json / weather.npz / weather-source.json / appearance.npz`。`evolve`仍从该原始PL初态及R/S库存开始，只执行相同20万年窗口；不得把旧末态加密后再累加一次窗口。来源清单另存`refinement-source.json`，网格提示不导入任何目标深度或末态高程。
 
 本轮4398的完整选定加密范围在25m档超过当前游戏400万面上限，因此两岛共同采用50m和约33.33m两档，原岛形、求解流域及源输入不变。实际几何覆盖、离散误差与河槽充分解析程度仍须分别实测，不能从档名推定通过。新批次沿用共同冻结水文核和游戏，原基线及其图像保留。
+
+上述50/33m批次现仅保留作诊断。6068在70375个相同源四边形内部地理点的床面差RMS为4.505m、95%分位7.278m、最大117.193m；关闭随机岸坡的独立诊断仍为RMS 4.352m、最大141.070m。不能把差异全部归于随机岸坡，也不能把单点差等同于已知真值误差。相同50°平坡的8个随机种子隔离试验中，100m档有17–25次邻边失稳，50/33/25m档均为0；这是当前简化邻边松弛的尺度诊断，未证明所有实岛差异的成因，亦不是已实现完整滑坡或水力侧蚀。HyLands原框架及其有效内聚力的尺度问题见[原论文](https://gmd.copernicus.org/articles/13/3863/2020/)。
+
+详细解析改为`--focus-only --inspect-waterbodies 1`：只对选定地表主干、最大库存水体实测湿区和固定旧探针安排局部加密，不预先细化全部上游支流和未淹没的潜在干洼地。外围仍参与原有全岛R/S演化和完整三角网水量求解；该参数不裁剪物理域、不改变水量或分配湖数。新生成的水路或湿区可能移动，必须再实测实际几何覆盖，不能用本轮网格提示代替覆盖验收。
+
+```text
+python tools/local-watershed-refinement.py --input build/local-watershed-20261105-v4 --node 4398 --output build/local-watershed-focused-20261106/4398 --focus-only --inspect-waterbodies 1
+python tools/local-watershed.py evolve --output build/local-watershed-focused-20261106 --node 4398 --refinement 8 --refinement-mask build/local-watershed-focused-20261106/4398/refinement.npy
+```
+
+当前目标网格为12.5m和6.25m（8/16档），初态、材料、200000年窗口与六个气象年逐字节沿用；非平面PL及固体初态性质检查已扩到8/16档。4398两档1707387/3790563面，6068两档718993/2045065面，均在冻结游戏快照容量内。产物目录`build/local-watershed-focused-20261106`；50/33m水文在4398第0日、6068第220/100日检查点保留后停止，没有完整量测期。目标网格的完整天气、水量账、时间步对照、实际水路覆盖与同版游戏验收仍在进行。
