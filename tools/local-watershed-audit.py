@@ -64,6 +64,12 @@ def compare_steps(a):
  if last-first<336:raise ValueError('time comparison needs one complete shared weather year')
  if reference[1]['evaluation_start_day']>first or reference[1]['days']<last:raise ValueError('reference gauge series does not cover the shared comparison period')
  gauge,fallback=gauge_and_stem(reference[3],state['faces'],state['face_metrics']);curves=[]
+ outlet=surface_outlet_stem(reference[3],state['faces']);regions={'transport_path':np.array(gauge['cells'],dtype=np.int32)}
+ if outlet:regions['surface_outlet_path']=np.array(outlet['cells'],dtype=np.int32)
+ reference_audit=reference[0]/'audit.json'
+ if reference_audit.exists():
+  audited=json.loads(reference_audit.read_text(encoding='utf-8'))
+  if audited['water']['run_id']==reference[1]['run_id'] and 'normal_near_level_core' in audited:regions['normal_near_level_core']=np.array(audited['normal_near_level_core']['normal_cells'],dtype=np.int32)
  if gauge['mode']=='underground_exit':raise ValueError('time comparison requires a physical surface gauge')
  for folder,water,_,daily in runs:curves.append(instant_gauge_curve(mesh,state,folder,water,gauge,daily,fallback))
  def arrays(frame):
@@ -71,7 +77,8 @@ def compare_steps(a):
  rows=[]
  for day in range(first,last):
   frames=[read_frame(run[0],'normal',day,run[1]) for run in runs];values=[arrays(frame) for frame in frames];vb,hb,lb=values[0];vo,ho,lo=values[1];vsum=float(np.sum(vb))
-  rows.append(dict(day=day,base_stock_m3=vsum,other_stock_m3=float(np.sum(vo)),relative_stock_difference=float((np.sum(vo)-vsum)/max(1.,vsum)),relative_cell_volume_l1=float(np.sum(abs(vo-vb))/max(1.,vsum)),maximum_head_difference_m=float(np.max(abs((ho-hb)+(lo-lb)))),base_gauge_m3s=float(curves[0][day-base[1].get('start_day',0)]),other_gauge_m3s=float(curves[1][day-other[1].get('start_day',0)])))
+  region_error={key:float(np.max(abs((ho[cells]-hb[cells])+(lo[cells]-lb[cells])))) if len(cells) else 0. for key,cells in regions.items()}
+  rows.append(dict(day=day,base_stock_m3=vsum,other_stock_m3=float(np.sum(vo)),relative_stock_difference=float((np.sum(vo)-vsum)/max(1.,vsum)),relative_cell_volume_l1=float(np.sum(abs(vo-vb))/max(1.,vsum)),maximum_head_difference_m=float(np.max(abs((ho-hb)+(lo-lb)))),region_maximum_head_difference_m=region_error,base_gauge_m3s=float(curves[0][day-base[1].get('start_day',0)]),other_gauge_m3s=float(curves[1][day-other[1].get('start_day',0)])))
  def budget(run):
   _,water,_,daily=run;lo=first-water.get('start_day',0);hi=last-water.get('start_day',0)
   b=dict(initial=float(daily['total_storage'][lo-1]) if lo else water['initial'],final=float(daily['total_storage'][hi-1]))
@@ -84,10 +91,14 @@ def compare_steps(a):
   case=[]
   for run in runs:
    fr=read_frame(run[0],label,day,run[1]);_,stage,_=arrays(fr);distance,depth,_,_=bed_profile(state,gauge['cells'],gauge['links'],gauge['end_face'],stage)
-   case.append(dict(maximum_sample_depth_m=float(max(0.,max(depth))),continuous_gt3_m=longest(distance,depth,3),continuous_gt1_5_m=longest(distance,depth,1.5)))
+   measured=dict(maximum_sample_depth_m=float(max(0.,max(depth))),continuous_gt3_m=longest(distance,depth,3),continuous_gt1_5_m=longest(distance,depth,1.5))
+   if outlet:
+    d_,h_,_,_=bed_profile(state,outlet['cells'],outlet['links'],outlet['end_face'],stage);measured['surface_outlet_main']=dict(maximum_sample_depth_m=float(max(0.,max(h_))),continuous_gt3_m=longest(d_,h_,3),continuous_gt1_5_m=longest(d_,h_,1.5))
+   case.append(measured)
   cases[label]=dict(day=int(day),base=case[0],other=case[1])
  qbase=np.array([r['base_gauge_m3s'] for r in rows]);qother=np.array([r['other_gauge_m3s'] for r in rows]);qscale=float(np.sqrt(np.mean(qbase*qbase)))
  report=dict(node=a.node,refinement=a.refinement,first_day=first,end_day_exclusive=last,shared_days=last-first,source_inputs_identical=True,kernel_sha256=base[1]['kernel_sha256'],base=dict(maximum_step_s=a.step,run_id=base[1]['run_id'],budget=budget(base)),other=dict(maximum_step_s=a.compare_step,run_id=other[1]['run_id'],resume_checkpoint=other[1].get('resume_checkpoint'),budget=budget(other)),gauge_face=gauge['face'],gauge_and_dates_reference_run=reference[1]['run_id'],maximum_relative_stock_difference=max(abs(r['relative_stock_difference']) for r in rows),maximum_relative_cell_volume_l1=max(r['relative_cell_volume_l1'] for r in rows),maximum_head_difference_m=max(r['maximum_head_difference_m'] for r in rows),maximum_gauge_difference_m3s=float(np.max(abs(qother-qbase))),relative_gauge_rms_difference=float(np.sqrt(np.mean((qother-qbase)**2))/qscale) if qscale>0 else None,cases_on_same_dates=cases,daily=rows,definition='same geometry, forcing history and numerical kernel; same reference physical gauge and calendar instants; comparison starts after a shared actual prewarm checkpoint')
+ report['region_maximum_head_difference_m']={key:max(row['region_maximum_head_difference_m'][key] for row in rows) for key in regions}
  output=md/f'time-step-comparison-{a.compare_step:g}-{a.compare_tag}.json';write(output,report);print(json.dumps({k:v for k,v in report.items() if k!='daily'},ensure_ascii=False),flush=True)
 
 def main():
