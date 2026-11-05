@@ -44,6 +44,7 @@ def main():
  if run['days']!=water['days'] or run['run_id']!=water['run_id'] or run['attempt']!=water['attempt']:raise ValueError('batch is still running or ledger belongs to a different run')
  n=s['nodes'];tri=s['triangles'];cm=s['cell_metrics'];faces=s['faces'];face_lo=np.minimum(n[faces[:,2],2]+n[faces[:,2],3],n[faces[:,3],2]+n[faces[:,3],3])
  ground=n[:,2]+n[:,3];center=np.full(len(cm),-1,dtype=int);center[tri[:,3]]=tri[:,0]
+ floor_tri=np.all(n[tri[:,:3],2]<=n[tri[:,:3],5],axis=1)
  measured_rock=float(np.dot(s['triangle_area'],np.mean(n[tri[:,:3],2],axis=1)))
  measured_soil=float(np.dot(s['triangle_area'],np.mean(n[tri[:,:3],3],axis=1))*(1-s['porosity']))
  ds=np.load(wd/'daily-summary.npz');first=water['evaluation_start_day'];start_day=water.get('start_day',0)
@@ -67,6 +68,7 @@ def main():
   day=dates[label]
   fr=read_frame(wd,label,day,water);stage=dry_level.copy();stage[fr['cells']]=fr['stage'];volume=np.zeros(len(cm));volume[fr['cells']]=fr['volume']
   geom=mesh.geometry(stage.tolist());all_wet=wet_measure(geom,tri[:,3],volume);all_wet['inventory_m3']=float(sum(fr['volume']));all_wet['volume_error_m3']=all_wet['volume_m3']-all_wet['inventory_m3']
+  floor_wet=wet_measure(geom[floor_tri]);all_wet.update(fixed_floor_wet_area_m2=floor_wet['area_m2'],fixed_floor_water_column_volume_m3=floor_wet['volume_m3'])
   distance,depth,points,beds=bed_profile(s,path,links,mouth_face,stage)
   np.savez_compressed(wd/f'profile-{label}.npz',distance=distance,depth=depth,position=points,bed=beds)
   stem=dict(length_m=float(distance[-1]),maximum_sample_depth_m=float(max(depth)),continuous_gt3_m=longest(distance,depth,3),continuous_gt1_5_m=longest(distance,depth,1.5),definition='least-saddle terrain path through the mean-flow stem; boundary depth uses the lower of adjoining stages, so continuous-depth lengths are conservative mesh-path measurements')
@@ -90,9 +92,11 @@ def main():
   components=[]
   for members in ranked[:5]:
    member_mask=np.zeros(len(cm),dtype=bool);member_mask[members]=True;geometry=wet_measure(geom[member_mask[tri[:,3]]])
-   components.append(dict(**geometry,inventory_m3=float(sum(volume[members])),cells=len(members),stage_range_m=[float(min(stage[members])),float(max(stage[members]))]))
+   floor=wet_measure(geom[member_mask[tri[:,3]]&floor_tri])
+   components.append(dict(**geometry,inventory_m3=float(sum(volume[members])),cells=len(members),stage_range_m=[float(min(stage[members])),float(max(stage[members]))],fixed_floor_wet_area_m2=floor['area_m2'],fixed_floor_water_column_volume_m3=floor['volume_m3']))
   normal_mask=np.zeros(len(cm),dtype=bool);normal_mask[normal_region]=True
   tracked=dict(**wet_measure(geom[normal_mask[tri[:,3]]]),inventory_m3=float(sum(volume[normal_region])),anchor_wet=bool(normal_anchor is not None and volume[normal_anchor]>0),surface_path_to_main=measured_connection(normal_region,surface_links,ds),path_to_main_including_underground=measured_connection(normal_region,all_links,ds))
+  floor=wet_measure(geom[normal_mask[tri[:,3]]&floor_tri]);tracked.update(fixed_floor_wet_area_m2=floor['area_m2'],fixed_floor_water_column_volume_m3=floor['volume_m3'])
   lake=dict(x=float(tx),z=float(tz),wet=bool(np.any(volume[region]>0)),region_inventory_m3=float(sum(volume[region])))
   lake['region_geometry']=wet_measure(geom[region[tri[:,3]]])
   if lake['wet']:
@@ -101,6 +105,7 @@ def main():
    r=max(overlap,key=overlap.get);component=np.array(groups[r],dtype=np.int32)
    mask=np.zeros(len(cm),dtype=bool);mask[component]=True
    lake.update(wet_measure(geom[mask[tri[:,3]]]),inventory_m3=float(sum(volume[component])),cells=len(component),stage_range_m=[float(min(stage[component])),float(max(stage[component]))],touches_measured_main=bool(path_set&set(map(int,component))))
+   floor=wet_measure(geom[mask[tri[:,3]]&floor_tri]);lake.update(fixed_floor_wet_area_m2=floor['area_m2'],fixed_floor_water_column_volume_m3=floor['volume_m3'])
    outgoing=underground=0.
    for fi,(q_,ca,cb) in enumerate(zip(ds['mean_transfer_m3s'],ds['face_from'],ds['face_to'])):
     ca=int(ca);cb=int(cb);q_=float(q_)
