@@ -7559,8 +7559,8 @@ void test_dev_manual() {
     check(manual_text.find("fit_workwear.py")!=std::string::npos && studio_text.find("publish_workwear.py")!=std::string::npos,"作者工作服余量精修有版本登记操作说明");
     check(manual_text.find("tools/watershed-sample.py --help")!=std::string::npos && manual_text.find("res://tests/watershed_view.gd")!=std::string::npos,"完整流域样板有源输入与同版游戏验收入口");
     check(manual_text.find("tools/watershed-volume-audit.py --help")!=std::string::npos,"三维河床体积独立量测有操作手册入口");
-    check(manual_text.find("tools/local-watershed.py --help")!=std::string::npos && manual_text.find("tools/local-watershed-package.py --help")!=std::string::npos,"局部守恒演化与河湖库存样板有操作手册入口");
-    check(manual_text.find("tools/local-watershed-audit.py --help")!=std::string::npos,"河湖库存与实际连通路径有量测入口");
+    check(manual_text.find("tools/local-watershed.py --help")!=std::string::npos && manual_text.find("tools/local-watershed-package.py --help")!=std::string::npos && manual_text.find("--loose-repose")!=std::string::npos,"局部守恒演化与河湖库存样板有操作手册入口");
+    check(manual_text.find("tools/local-watershed-audit.py --help")!=std::string::npos && manual_text.find("--case-gauge surface-outlet")!=std::string::npos,"河湖库存与实际连通路径有量测入口");
     check(manual_text.find("tools/local-watershed-refinement.py --help")!=std::string::npos && manual_text.find("--refinement-mask")!=std::string::npos && manual_text.find("--focus-only")!=std::string::npos,"真实水路覆盖与同源初态加密有操作入口");
     // input_actions.h 里注释写着「开发者：」的动作，说明里都得有一条
     std::ifstream in(std::string(ZHOUZHU_SOURCE_DIR) + "/src/input_actions.h", std::ios::binary);

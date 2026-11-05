@@ -251,10 +251,19 @@ def read_frame(folder,label,day,ledger):
     return frame
 
 
-def instant_gauge_curve(mesh,state,folder,ledger,gauge,daily,fallback):
+def select_case_gauge(transport,outlet,preference):
+    if preference not in ('transport','surface-outlet'):raise ValueError('unknown representative gauge preference')
+    available=preference!='surface-outlet' or outlet is not None
+    gauge=dict(outlet,mode='surface_outlet') if preference=='surface-outlet' and outlet else transport
+    selection=dict(requested=preference,requested_gauge_available=available,actual='surface-outlet' if preference=='surface-outlet' and outlet else 'transport',face=int(gauge['face']),sampling='daily outward transfer' if gauge['mode']=='underground_exit' else 'instantaneous physical face flow at noon',normal='closest evaluated magnitude to its median',dry='center of the lowest30 evaluated-sample mean magnitudes',selection_independent_of_depth=True)
+    if not available:selection['fallback_reason']='no resolved surface coast outlet; dates describe transport/waterbody states only, not a main river'
+    return gauge,selection
+
+
+def instant_gauge_curve(mesh,state,folder,ledger,gauge,daily,fallback,cache_name='gauge-curve.npz'):
     if gauge['mode']=='underground_exit':gauge['curve_kind']='daily outward transfer';return fallback
     gauge['curve_kind']='instantaneous physical face flow at 12:00'
-    cache=folder/'gauge-curve.npz'
+    cache=folder/cache_name
     if cache.exists():
         with np.load(cache) as old:
             if str(old['run_id'].item())==ledger['run_id'] and int(old['attempt'])==ledger['attempt'] and int(old['face'])==gauge['face']:return old['curve'].copy()

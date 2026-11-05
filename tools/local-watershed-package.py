@@ -62,8 +62,10 @@ def main():
  if not a.preflight and a.snapshot_day is None:
   audit=json.loads((wd/'audit.json').read_text(encoding='utf-8'))
   if audit['water']['run_id']!=ledger['run_id'] or audit['water']['attempt']!=ledger['attempt']:raise ValueError('waterbody measurement belongs to a different run')
+  cases=[(label,int(audit['cases'][label]['day'])) for label in ('opening','normal','dry') if label in audit['cases']]
  wx=np.load(d/'weather.npz');wc=json.loads((d/'weather-source.json').read_text(encoding='utf-8'))
- dry_level=mesh.dry_levels();report=dict(node=a.node,refinement=a.refinement,cases={},selection='before hydrologic warmup; empty initialized inventory' if a.preflight else 'actual opening date/time; largest mean physical surface-flow face: noon magnitude P50 / lowest 30-noon mean')
+ dry_level=mesh.dry_levels();report=dict(node=a.node,refinement=a.refinement,cases={},selection='before hydrologic warmup; empty initialized inventory' if a.preflight else 'actual opening date/time; normal/dry dates from completed audit' if audit else 'accepted specified diagnostic noon snapshot')
+ if audit:report['case_selection']=audit.get('case_selection',dict(actual='transport',legacy=True))
  # Fixed geographic controls from the preceding failed sample, chosen before
  # this evolution. Horizontal poses stay fixed; elevation follows the source
  # surface while keeping the observer above the actual terrain.

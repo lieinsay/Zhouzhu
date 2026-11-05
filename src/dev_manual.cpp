@@ -21,8 +21,9 @@
 // python tools/watershed-view.py --help：默认无头，--pixels只在屏幕外渲染；zhouzhu_core_tests.exe watershed_tiles仅显式检查实际4398包的全部目标地块。
 // python tools/watershed-volume-audit.py --help：独立量测河床重建的体积偏差和采样收敛，不修改地形或水量；结果见docs/WATERSHED-RESULT-20261104.md。
 // 局部守恒样板：专用venv运行 python tools/local-watershed.py --help；原生共享网格演化与河湖库存，见docs/LOCAL-WATERSHED.md。
+// evolve --loose-repose：显式条件试验，按既有摩擦先验守恒搬运砂砾，不切岩床；evolve-info.json/solid-progress.json记录来源、进程与接受年数。
 // python tools/local-watershed-package.py --help：封装同一演化网格和实际库存；随后沿用watershed-view.py与watershed-check-game.py逐点核对。
-// python tools/local-watershed-audit.py --help：量测真实出口、谷底路径、原湖盆源格区域与实际水面体积；命令与口径见docs/LOCAL-WATERSHED.md。
+// python tools/local-watershed-audit.py --help：量测真实出口、谷底路径、原湖盆源格区域与实际水面体积；--case-gauge surface-outlet按主河地表出口选平枯水日，封包共用审计日期。
 // python tools/local-watershed-refinement.py --help：按实际水路、蓄水范围和只读地形汇流生成加密提示；--focus-only 仅加密目标水路与实测湿区，仍须复查覆盖；evolve --refinement-mask 从同一初态重算，不导入末态高程。
 #include "dev_manual.h"
 
