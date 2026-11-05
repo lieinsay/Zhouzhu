@@ -193,5 +193,21 @@ def main():
   normal_mask=np.zeros(len(cm),dtype=bool);normal_mask[normal_region]=True
   report['accepted_substep_minimum']=dict(available=True,sampled_states=water['minimum_sampled_states'],definition='pointwise lower envelope at accepted substep boundaries, including evaluation start; not one simultaneous snapshot or a continuous-time/biological guarantee',whole_domain=dict(**measure,inventory_lower_bound_m3=float(sum(minimum_volume))),old_lake_region=dict(**wet_measure(minimum_geometry[region[tri[:,3]]]),inventory_lower_bound_m3=float(sum(minimum_volume[region]))),normal_waterbody_region=dict(**wet_measure(minimum_geometry[normal_mask[tri[:,3]]]),inventory_lower_bound_m3=float(sum(minimum_volume[normal_region]))),main=dict(continuous_gt3_m=longest(distance,depth,3),continuous_gt1_5_m=longest(distance,depth,1.5),includes_lake_and_backwater=True))
   report['accepted_substep_minimum']['normal_near_level_core']=dict(**wet_measure(minimum_geometry[core_mask[tri[:,3]]]),inventory_lower_bound_m3=float(sum(minimum_volume[normal_core])))
+ # The pointwise envelope is a lower bound, not a simultaneous lake stock.
+ # Actual noon snapshots give an observed upper bound on the sampled minimum.
+ normal_mask=np.zeros(len(cm),dtype=bool);normal_mask[normal_region]=True
+ regions=dict(old_lake_region=region,normal_waterbody_region=normal_mask,normal_near_level_core=core_mask)
+ days=np.arange(first,water['days']);series={key:np.zeros(len(days)) for key in regions}
+ for index,day in enumerate(days):
+  frame=read_frame(wd,'normal',int(day),water)
+  for key,mask in regions.items():series[key][index]=float(np.sum(frame['volume'][mask[frame['cells']]]))
+ np.savez_compressed(wd/'region-noon-inventory.npz',days=days,run_id=water['run_id'],attempt=water['attempt'],**series)
+ report['sampled_noon_inventory_minima']={}
+ for key,values in series.items():
+  index=int(np.argmin(values));item=dict(minimum_observed_stock_m3=float(values[index]),day=int(days[index]),hour=12,sampled_days=len(days),definition='minimum actual simultaneous stock over the saved noon snapshots in a fixed geographic footprint')
+  minimum=report['accepted_substep_minimum']
+  if minimum['available']:
+   lower=minimum[key]['inventory_lower_bound_m3'];item.update(accepted_boundary_minimum_lower_bound_m3=lower,accepted_boundary_minimum_upper_bound_m3=float(values[index]),bound_definition='bounds the simultaneous minimum at all accepted substep boundaries, not continuous time; lower is the pointwise envelope sum, upper is an actual observed noon stock')
+  report['sampled_noon_inventory_minima'][key]=item
  write(wd/'audit.json',report)
 if __name__=='__main__':main()

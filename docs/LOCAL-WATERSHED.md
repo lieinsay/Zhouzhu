@@ -15,10 +15,10 @@ python tools/local-watershed.py --help
 python tools/local-watershed.py prepare --node 4398
 python tools/local-watershed.py evolve --node 4398 --refinement 2
 python tools/local-watershed.py hydraulic --node 4398 --refinement 2
-python tools/local-watershed.py water --node 4398 --refinement 2 --days 2016 --warmup 3 --step 10800 --run-tag closed-armijo-v4 --whole-island
+python tools/local-watershed.py water --node 4398 --refinement 2 --days 2016 --warmup 3 --step 10800 --run-tag closed-blocks-v4 --whole-island
 python tools/local-watershed.py appearance --node 4398
-python tools/local-watershed-audit.py --node 4398 --refinement 2 --run-tag closed-armijo-v4
-python tools/local-watershed-package.py --node 4398 --refinement 2 --run-tag closed-armijo-v4
+python tools/local-watershed-audit.py --node 4398 --refinement 2 --run-tag closed-blocks-v4
+python tools/local-watershed-package.py --node 4398 --refinement 2 --run-tag closed-blocks-v4
 ```
 
 6068使用相同命令；`--refinement 4`是同一初态和窗口的离散对照，不能接在2档末态继续侵蚀。初始源数组重新捕获自窗口开始前；上一轮粗版水系仅作固定加密域参考，其预算和重建断面不得进入新地形。
@@ -69,12 +69,18 @@ python tools/watershed-check-game.py --source build/local-watershed-20261105-v4 
 
 V4在全部接受子步边界保存逐单元最低库存与水位包络，包含量测期初态。这是不同日期逐点极值形成的保守包络，不是同一时刻的快照，不能当作某天水面展示；可用于永久湿区、深水路径及库存下界。源数据缺少这些字段时明确记录，不以正午抽样冒充全天最小值。
 
+固定旧湖盆、平水连通范围和近等水面范围还逐日统计同一正午的真实库存，保存`region-noon-inventory.npz`与最低样本日期。逐单元包络和最低正午实测值分别给出全部接受子步边界上“同时最低库存”的下界、上界；这对界限不等于连续时间或生物存活保证。
+
 时间步对照使用同一真实预热检查点、网格、气象史、内核、测站与物理时刻：
 
 ```text
-python tools/local-watershed-audit.py --node 4398 --refinement 2 --run-tag closed-armijo-v4 --compare-step 5400 --compare-tag dt1p5h-v4
+python tools/local-watershed-audit.py --node 4398 --refinement 2 --run-tag closed-blocks-v4 --compare-step 5400 --compare-tag dt1p5h-blocks-v4
 ```
 
 `--gauge-run <已完成运行目录>`可让多档对照保持同一测站和选日参考。年度蓄量趋势与初态记忆另行报告，不能仅因预热三年便宣称已消除初态影响。
 
 完整V4第一次演算在6068第174日触发近静水Newton迭代停机，原目录与检查点保留。生成器`189d494`以Armijo充分下降修正数值迭代，不变更水文固定点和守恒接受阈值；同一第160日检查点到第174日日末重放通过，零重试、水账差5.67e-7m³。四个完整样本统一使用该内核从空库重算，运行标签为`closed-armijo-v4`；前三日`smoke-v4`只作启动预验。
+
+2026-11-06，`dce63e5`按实际Jacobian依赖块预测水位，全部行仍进入原全局方程和原接受检查。4398同一实际检查点的一日重放1119s→258.5s，水账差-7.46e-8m³；自适应子步不同，不能称时间步收敛。6068原故障区间14日重放通过。当前完整运行标签为`closed-blocks-v4`，半步长对照为`dt1p5h-blocks-v4`。
+
+为保留已完成的真实预热，当前四样本分别从4398的第20/0日日末、6068的第1000/300日日末检查点接续（依次为2/4档），物理V4模型、地形、材料与气象史相同。`run-info.json`及最终账本保存检查点路径、SHA、生产内核、日期和初始库存；原冷启动记录及检查点保留。续算预算从各自`start_day`起算，量测期统一从第1008日开始，完整后3年预算单列，不将续算账冒充从空库开始的六年总账。来源清单见试验目录`block-continuations.json`，固定内核见`solver-freeze-blocks.json`。

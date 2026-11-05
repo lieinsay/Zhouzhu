@@ -91,12 +91,14 @@ def hydro(a):
   hints=json.loads(a.domain_hints.read_text(encoding='utf-8'))
   if any(hints.get(k)!=v for k,v in dict(model_id=model_id,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha).items()):raise ValueError('domain hints belong to different source inputs or water model')
   w['extra_basins']=hints['extra_basins']
+ checkpoint_source=None
  if a.resume_checkpoint:
   with np.load(a.resume_checkpoint) as archive:cp={k:archive[k] for k in archive.files}
   start_day=int(cp['day'])+1
   if 'model_id' not in cp or str(cp['model_id'].item())!=model_id:raise ValueError('checkpoint belongs to a different water model')
   if str(cp['mesh_sha'].item())!=mesh_sha or str(cp['weather_sha'].item())!=weather_sha or str(cp['parameters_sha'].item())!=parameters_sha:raise ValueError('checkpoint source geometry/weather/parameters changed')
   if start_day>w['evaluation_start_day']:raise ValueError('resume must precede the evaluated period; keep its complete transfer history')
+  checkpoint_source=dict(path=str(a.resume_checkpoint.resolve()),sha256=hashlib.sha256(a.resume_checkpoint.read_bytes()).hexdigest(),day=int(cp['day']),producer_kernel_sha256=str(cp['kernel_sha'].item()) if 'kernel_sha' in cp else None,initial_inventory_m3=float(np.sum(cp['volume'])))
   initial=np.zeros(len(mesh.dry_levels()));initial[cp['cells']]=cp['volume']
   w.update(start_day=start_day,initial_volumes=initial,initial_active=cp['active'].tolist(),initial_step_seconds=float(cp['next_step']),extra_basins=cp['extra_basins'].tolist())
   if 'active_head_hi' in cp:
@@ -118,7 +120,7 @@ def hydro(a):
    write(out/'latest-checkpoint.json',dict(day=day,path=str(cp_path),run_id=run_id,attempt=attempt))
  flat=flat_config(s['config']);flat['num']['local.water_trace']=float(a.trace)
  while True:
-  write(out/'run-info.json',dict(run_id=run_id,attempt=attempt,pid=os.getpid(),node=a.node,days=days,refinement=a.refinement,step=a.step,start_day=w.get('start_day',0),study_points=w['study_points'],extra_basins=w['extra_basins'],model_id=model_id,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha,command=sys.argv))
+  write(out/'run-info.json',dict(run_id=run_id,attempt=attempt,pid=os.getpid(),node=a.node,days=days,refinement=a.refinement,step=a.step,start_day=w.get('start_day',0),initial_checkpoint=checkpoint_source if w.get('start_day',0)>0 else None,study_points=w['study_points'],extra_basins=w['extra_basins'],model_id=model_id,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha,command=sys.argv))
   try:
    r=mesh.water(w,_core.make_config(flat),[],initial_depth=a.initial_depth,max_step_seconds=a.step,progress=progress,day_frame=frame);break
   except RuntimeError as error:
@@ -140,7 +142,7 @@ def hydro(a):
  faces=r.pop('outlet_faces');volumes=r.pop('outlet_volumes');offsets=np.r_[0,np.cumsum([len(v) for v in faces])].astype(np.int64)
  arrays.update(outlet_offsets=offsets,outlet_faces=np.array([x for row in faces for x in row],dtype=np.int32),outlet_m3=np.array([x for row in volumes for x in row]))
  np.savez_compressed(out/'daily-summary.npz',**arrays)
- write(out/'water-ledger.json',dict(**r,run_id=run_id,attempt=attempt,model_id=model_id,seconds=time.monotonic()-start,days=days,start_day=w.get('start_day',0),resume_checkpoint=str(a.resume_checkpoint) if a.resume_checkpoint and w.get('start_day',0)>0 else None,evaluation_start_day=w['evaluation_start_day'],kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),manning_n=s['config']['hydro']['reach_manning_n'],seep_m_day=w['seep_m_day'],local_coefficient_bound=mesh.coefficient_bound(_core.make_config(flat_config(s['config'])))))
+ write(out/'water-ledger.json',dict(**r,run_id=run_id,attempt=attempt,model_id=model_id,seconds=time.monotonic()-start,days=days,start_day=w.get('start_day',0),resume_checkpoint=str(a.resume_checkpoint) if a.resume_checkpoint and w.get('start_day',0)>0 else None,initial_checkpoint=checkpoint_source if w.get('start_day',0)>0 else None,evaluation_start_day=w['evaluation_start_day'],kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),manning_n=s['config']['hydro']['reach_manning_n'],seep_m_day=w['seep_m_day'],local_coefficient_bound=mesh.coefficient_bound(_core.make_config(flat_config(s['config'])))))
  print('water complete',a.node,a.refinement,json.dumps({k:v for k,v in r.items() if k not in ('selected_basins','stages','volumes','stages_low')}),flush=True)
 
 def main():
