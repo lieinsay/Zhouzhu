@@ -18,11 +18,23 @@ def longest(distance,depth,threshold):
   best=max(best,run)
  return float(best)
 
-def wet_measure(faces):
- wet=_core.watershed_wet_faces(np.ascontiguousarray(faces))[:,2:].reshape(-1,3,4)
- if not len(wet):return dict(volume_m3=0.,area_m2=0.,maximum_depth_m=0.,x_span_m=0.,z_span_m=0.)
+def wet_measure(faces,owners=None,inventory=None):
+ # Clipping preserves the face's integer metadata. In this measurement-only
+ # copy, carry the hydraulic cell ID through clipping; coordinates stay exact.
+ raw=np.ascontiguousarray(faces)
+ if owners is not None:raw=raw.copy();raw[:,0]=owners
+ clipped=_core.watershed_wet_faces(raw);wet=clipped[:,2:].reshape(-1,3,4)
+ if not len(wet):
+  result=dict(volume_m3=0.,area_m2=0.,maximum_depth_m=0.,x_span_m=0.,z_span_m=0.)
+  if inventory is not None:result.update(maximum_cell_volume_error_m3=float(np.max(abs(inventory))),sum_absolute_cell_volume_error_m3=float(np.sum(abs(inventory))))
+  return result
  a,b,c=wet[:,0],wet[:,1],wet[:,2];area=abs((b[:,0]-a[:,0])*(c[:,1]-a[:,1])-(b[:,1]-a[:,1])*(c[:,0]-a[:,0]))*.5
- return dict(volume_m3=float(np.sum(area*np.mean(wet[:,:,3]-wet[:,:,2],axis=1))),area_m2=float(sum(area)),maximum_depth_m=float(np.max(wet[:,:,3]-wet[:,:,2])),x_span_m=float(np.ptp(wet[:,:,0])),z_span_m=float(np.ptp(wet[:,:,1])))
+ triangle_volume=area*np.mean(wet[:,:,3]-wet[:,:,2],axis=1)
+ result=dict(volume_m3=float(np.sum(triangle_volume)),area_m2=float(sum(area)),maximum_depth_m=float(np.max(wet[:,:,3]-wet[:,:,2])),x_span_m=float(np.ptp(wet[:,:,0])),z_span_m=float(np.ptp(wet[:,:,1])))
+ if inventory is not None:
+  measured=np.bincount(clipped[:,0].astype(np.int64),weights=triangle_volume,minlength=len(inventory));error=measured-inventory
+  result.update(maximum_cell_volume_error_m3=float(np.max(abs(error))),sum_absolute_cell_volume_error_m3=float(np.sum(abs(error))))
+ return result
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--input',type=Path,default=ROOT/'build/local-watershed-20261105');p.add_argument('--node',type=int,required=True);p.add_argument('--refinement',type=int,default=2);p.add_argument('--step',type=float,default=21600);p.add_argument('--run-tag',default='');p.add_argument('--initial-depth',type=float,default=0)
@@ -51,7 +63,7 @@ def main():
  dry_level=np.load(wd/'dry-levels.npy')
  for label,day in dates.items():
   fr=read_frame(wd,label,day,water);stage=dry_level.copy();stage[fr['cells']]=fr['stage'];volume=np.zeros(len(cm));volume[fr['cells']]=fr['volume']
-  geom=mesh.geometry(stage.tolist());all_wet=wet_measure(geom);all_wet['inventory_m3']=float(sum(fr['volume']));all_wet['volume_error_m3']=all_wet['volume_m3']-all_wet['inventory_m3']
+  geom=mesh.geometry(stage.tolist());all_wet=wet_measure(geom,tri[:,3],volume);all_wet['inventory_m3']=float(sum(fr['volume']));all_wet['volume_error_m3']=all_wet['volume_m3']-all_wet['inventory_m3']
   distance,depth,points,beds=bed_profile(s,path,links,mouth_face,stage)
   np.savez_compressed(wd/f'profile-{label}.npz',distance=distance,depth=depth,position=points,bed=beds)
   stem=dict(length_m=float(distance[-1]),maximum_sample_depth_m=float(max(depth)),continuous_gt3_m=longest(distance,depth,3),continuous_gt1_5_m=longest(distance,depth,1.5),definition='least-saddle terrain path through the mean-flow stem; boundary depth uses the lower of adjoining stages, so continuous-depth lengths are conservative mesh-path measurements')
