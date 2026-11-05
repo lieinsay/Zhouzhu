@@ -4,7 +4,7 @@ import argparse,json,sys
 import numpy as np
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'extern/skyisle-gen'))
 from local_watershed_kernel import core as _core
-from local_watershed_metrics import gauge_and_stem,sample_dates,bed_profile,read_frame,instant_gauge_curve,frame_gauge_flow,upstream_links,measured_connection,gauge_section,outlet_partition,directed_transfers
+from local_watershed_metrics import gauge_and_stem,sample_dates,bed_profile,read_frame,instant_gauge_curve,frame_gauge_flow,upstream_links,measured_connection,gauge_section,outlet_partition,directed_transfers,connected_level_region
 
 def write(path,value):path.write_text(json.dumps(value,ensure_ascii=False,indent=2),encoding='utf-8')
 
@@ -121,7 +121,7 @@ def main():
  eval_budget['outlet_partition']=outlet_partition(ds,faces,ix,len(ds['exit_m3']))
  report=dict(node=a.node,refinement=a.refinement,solid=solid,water=water,evaluation_budget=eval_budget,geometry=dict(rock_m3=measured_rock,solid_soil_m3=measured_soil,rock_ledger_difference_m3=measured_rock-solid['rock1'],soil_ledger_difference_m3=measured_soil-solid['soil1'],minimum_loose_m=float(min(n[:,3])),minimum_rock_above_floor_m=float(min(n[:,2]-n[:,5]))),main=gauge,control_region=dict(source_lake_id=old_lake['source_id'],original_source_quads=control_quads,definition='source grid quads intersected by the preceding basin triangles; geographic control region, not a new lake quota'),cases={})
  dry_level=np.load(wd/'dry-levels.npy')
- normal_region=None;normal_anchor=None
+ normal_region=None;normal_anchor=None;normal_core=np.empty(0,dtype=np.int32)
  for label in ['normal']+[key for key in dates if key!='normal']:
   day=dates[label]
   fr=read_frame(wd,label,day,water);stage=dry_level.copy();stage[fr['cells']]=fr['stage'];volume=np.zeros(len(cm));volume[fr['cells']]=fr['volume']
@@ -147,6 +147,12 @@ def main():
    if len(normal_region):
     normal_anchor=int(normal_region[np.argmax(volume[normal_region])]);local=tri[tri[:,3]==normal_anchor,:3].ravel();bottom_node=int(local[np.argmin(ground[local])]);point=n[bottom_node,:2]*.99+cm[normal_anchor,:2]*.01
    report['normal_waterbody_control']=dict(normal_day=int(day),anchor_cell=normal_anchor,anchor_x=float(point[0]) if normal_anchor is not None else None,anchor_z=float(point[1]) if normal_anchor is not None else None,normal_cells=normal_region.tolist(),definition='largest normal-time connected surface-water inventory; anchor in its largest-stock cell; fixed normal footprint may contain river reaches and is not automatically a lake')
+   sensitivity=[]
+   for tolerance in (.001,.01,.1):
+    core=connected_level_region(faces,face_lo,volume,stage,normal_anchor,tolerance);mask=np.zeros(len(cm),dtype=bool);mask[core]=True
+    sensitivity.append(dict(tolerance_m=tolerance,cells=len(core),inventory_m3=float(sum(volume[core])),**wet_measure(geom[mask[tri[:,3]]])))
+    if tolerance==.01:normal_core=core
+   report['normal_near_level_core']=dict(normal_day=int(day),anchor_cell=normal_anchor,anchor_stage_m=float(stage[normal_anchor]) if normal_anchor is not None else None,tolerance_m=.01,normal_cells=normal_core.tolist(),sensitivity=sensitivity,mean_surface_path_to_main=measured_connection(normal_core,surface_links,ds),mean_path_to_main_including_underground=measured_connection(normal_core,all_links,ds),definition='physically connected wet cells within 1 cm of the normal anchor stage; 1/10/100 mm sensitivity reported; can include backwater and is not a lake classification or generation target')
   components=[]
   for members in ranked[:5]:
    member_mask=np.zeros(len(cm),dtype=bool);member_mask[members]=True;geometry=wet_measure(geom[member_mask[tri[:,3]]])
@@ -176,7 +182,9 @@ def main():
    instant=float(fr['flow'][gauge['face']]*gauge['orientation'])
    if gauge['mode']!='underground_exit' and abs(instant-frame_gauge_flow(mesh,s,fr,water,gauge,dry_level))>1e-8*max(1.,abs(instant)):raise ValueError('opening face-flow serialization mismatch')
   flow=instant if label=='opening' else float(curve[day-start_day]);head_low=np.zeros(len(cm));head_low[fr['cells']]=fr['head_lo'];section=gauge_section(s,gauge,stage,head_low,flow) if gauge['mode']!='underground_exit' else None
-  report['cases'][label]=dict(day=int(day),hour=float(fr['seconds']/3600),whole_domain_outlet_m3_day=float(ds['exit_m3'][day-start_day]),main_gauge_m3s=flow,gauge_section=section,main=stem,water_geometry=all_wet,fixed_lake_component=lake,surface_components_count=len(groups),largest_surface_components=components,fixed_normal_waterbody_region=tracked)
+  core_mask=np.zeros(len(cm),dtype=bool);core_mask[normal_core]=True;core_roots={root(int(k)) for k in normal_core if volume[k]>0}
+  core_state=dict(**wet_measure(geom[core_mask[tri[:,3]]]),inventory_m3=float(sum(volume[normal_core])),wet_components_in_region=len(core_roots),surface_connected_to_measured_main=any(path_set&set(groups[k]) for k in core_roots),definition='fixed normal 1 cm near-level footprint; physical wet connection at this actual instant; no depth or biological-passage guarantee')
+  report['cases'][label]=dict(day=int(day),hour=float(fr['seconds']/3600),whole_domain_outlet_m3_day=float(ds['exit_m3'][day-start_day]),main_gauge_m3s=flow,gauge_section=section,main=stem,water_geometry=all_wet,fixed_lake_component=lake,surface_components_count=len(groups),largest_surface_components=components,fixed_normal_waterbody_region=tracked,fixed_normal_near_level_core=core_state)
   print(a.node,label,report['cases'][label],flush=True)
  report['accepted_substep_minimum']=dict(available=False)
  if 'minimum_volume' in ds and len(ds['minimum_volume'])==len(cm):
@@ -184,5 +192,6 @@ def main():
   distance,depth,points,beds=bed_profile(s,path,links,mouth_face,minimum_stage);np.savez_compressed(wd/'profile-minimum-envelope.npz',distance=distance,depth=depth,position=points,bed=beds)
   normal_mask=np.zeros(len(cm),dtype=bool);normal_mask[normal_region]=True
   report['accepted_substep_minimum']=dict(available=True,sampled_states=water['minimum_sampled_states'],definition='pointwise lower envelope at accepted substep boundaries, including evaluation start; not one simultaneous snapshot or a continuous-time/biological guarantee',whole_domain=dict(**measure,inventory_lower_bound_m3=float(sum(minimum_volume))),old_lake_region=dict(**wet_measure(minimum_geometry[region[tri[:,3]]]),inventory_lower_bound_m3=float(sum(minimum_volume[region]))),normal_waterbody_region=dict(**wet_measure(minimum_geometry[normal_mask[tri[:,3]]]),inventory_lower_bound_m3=float(sum(minimum_volume[normal_region]))),main=dict(continuous_gt3_m=longest(distance,depth,3),continuous_gt1_5_m=longest(distance,depth,1.5),includes_lake_and_backwater=True))
+  report['accepted_substep_minimum']['normal_near_level_core']=dict(**wet_measure(minimum_geometry[core_mask[tri[:,3]]]),inventory_lower_bound_m3=float(sum(minimum_volume[normal_core])))
  write(wd/'audit.json',report)
 if __name__=='__main__':main()

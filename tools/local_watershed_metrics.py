@@ -4,6 +4,22 @@ from collections import deque
 import numpy as np
 
 
+def connected_level_region(faces,face_lo,volume,stage,anchor,tolerance):
+    """实际湿面连接且贴近锚点水位的区域；用于量测，不改任何源状态。"""
+    if anchor is None or volume[anchor]<=0:return np.empty(0,dtype=np.int32)
+    selected=(volume>0)&(np.abs(stage-stage[anchor])<=tolerance)
+    a,b=faces[:,0],faces[:,1];safe_b=np.maximum(0,b)
+    connected=(b>=0)&selected[a]&selected[safe_b]&(np.minimum(stage[a],stage[safe_b])>face_lo+1e-9)
+    adjacent={}
+    for u,v in faces[connected,:2]:
+        u,v=int(u),int(v);adjacent.setdefault(u,[]).append(v);adjacent.setdefault(v,[]).append(u)
+    seen={int(anchor)};queue=deque(seen)
+    while queue:
+        for neighbour in adjacent.get(queue.popleft(),[]):
+            if neighbour not in seen:seen.add(neighbour);queue.append(neighbour)
+    return np.array(sorted(seen),dtype=np.int32)
+
+
 def directed_transfers(daily,faces):
     mean=daily['mean_transfer_m3s'];source=daily['face_from'];target=daily['face_to']
     for fi,q in enumerate(mean):
