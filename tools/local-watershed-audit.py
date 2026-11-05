@@ -4,7 +4,7 @@ import argparse,json,sys
 import numpy as np
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'extern/skyisle-gen'))
 from local_watershed_kernel import core as _core
-from local_watershed_metrics import gauge_and_stem,sample_dates,bed_profile,read_frame,instant_gauge_curve,frame_gauge_flow
+from local_watershed_metrics import gauge_and_stem,sample_dates,bed_profile,read_frame,instant_gauge_curve,frame_gauge_flow,upstream_links,measured_connection
 
 def write(path,value):path.write_text(json.dumps(value,ensure_ascii=False,indent=2),encoding='utf-8')
 
@@ -48,6 +48,7 @@ def main():
  measured_soil=float(np.dot(s['triangle_area'],np.mean(n[tri[:,:3],3],axis=1))*(1-s['porosity']))
  ds=np.load(wd/'daily-summary.npz');first=water['evaluation_start_day'];start_day=water.get('start_day',0)
  gauge,curve=gauge_and_stem(ds,faces);curve=instant_gauge_curve(mesh,s,wd,water,gauge,ds,curve);dates=sample_dates(water,curve);path=gauge['cells'];links=gauge['links'];mouth_face=gauge['end_face'];path_set=set(path)
+ surface_links=upstream_links(ds,faces,path,False);all_links=upstream_links(ds,faces,path,True)
  gauge['face_length_m']=float(s['face_metrics'][gauge['face'],0])
  prior=json.loads((ROOT/f'build/watershed-20261104/packages/{a.node}/normal/view.json').read_text(encoding='utf-8'))
  lake_target=next(m['target'] for m in prior['moments'] if m['name']=='lake');tx,tz=lake_target[0],lake_target[2]
@@ -61,7 +62,9 @@ def main():
  eval_budget['residual']=eval_budget['initial']+eval_budget['input']-eval_budget['evap']-eval_budget['seep']-eval_budget['outlet']-eval_budget['final']
  report=dict(node=a.node,refinement=a.refinement,solid=solid,water=water,evaluation_budget=eval_budget,geometry=dict(rock_m3=measured_rock,solid_soil_m3=measured_soil,rock_ledger_difference_m3=measured_rock-solid['rock1'],soil_ledger_difference_m3=measured_soil-solid['soil1'],minimum_loose_m=float(min(n[:,3])),minimum_rock_above_floor_m=float(min(n[:,2]-n[:,5]))),main=gauge,control_region=dict(source_lake_id=old_lake['source_id'],original_source_quads=control_quads,definition='source grid quads intersected by the preceding basin triangles; geographic control region, not a new lake quota'),cases={})
  dry_level=np.load(wd/'dry-levels.npy')
- for label,day in dates.items():
+ normal_region=None;normal_anchor=None
+ for label in ['normal']+[key for key in dates if key!='normal']:
+  day=dates[label]
   fr=read_frame(wd,label,day,water);stage=dry_level.copy();stage[fr['cells']]=fr['stage'];volume=np.zeros(len(cm));volume[fr['cells']]=fr['volume']
   geom=mesh.geometry(stage.tolist());all_wet=wet_measure(geom,tri[:,3],volume);all_wet['inventory_m3']=float(sum(fr['volume']));all_wet['volume_error_m3']=all_wet['volume_m3']-all_wet['inventory_m3']
   distance,depth,points,beds=bed_profile(s,path,links,mouth_face,stage)
@@ -76,12 +79,26 @@ def main():
    if cb>=0 and volume[ca]>0 and volume[cb]>0 and min(stage[ca],stage[cb])>face_lo[fi]+1e-9:
     ra,rb=root(ca),root(cb)
     if ra!=rb:parent[rb]=ra
+  groups={}
+  for k in fr['cells']:groups.setdefault(root(int(k)),[]).append(int(k))
+  ranked=sorted(groups.values(),key=lambda members:float(sum(volume[members])),reverse=True)
+  if label=='normal':
+   normal_region=np.array(ranked[0] if ranked else [],dtype=np.int32)
+   if len(normal_region):
+    normal_anchor=int(normal_region[np.argmax(volume[normal_region])]);local=tri[tri[:,3]==normal_anchor,:3].ravel();bottom_node=int(local[np.argmin(ground[local])]);point=n[bottom_node,:2]*.99+cm[normal_anchor,:2]*.01
+   report['normal_waterbody_control']=dict(normal_day=int(day),anchor_cell=normal_anchor,anchor_x=float(point[0]) if normal_anchor is not None else None,anchor_z=float(point[1]) if normal_anchor is not None else None,normal_cells=normal_region.tolist(),definition='largest normal-time connected surface-water inventory; anchor in its largest-stock cell; fixed normal footprint may contain river reaches and is not automatically a lake')
+  components=[]
+  for members in ranked[:5]:
+   member_mask=np.zeros(len(cm),dtype=bool);member_mask[members]=True;geometry=wet_measure(geom[member_mask[tri[:,3]]])
+   components.append(dict(**geometry,inventory_m3=float(sum(volume[members])),cells=len(members),stage_range_m=[float(min(stage[members])),float(max(stage[members]))]))
+  normal_mask=np.zeros(len(cm),dtype=bool);normal_mask[normal_region]=True
+  tracked=dict(**wet_measure(geom[normal_mask[tri[:,3]]]),inventory_m3=float(sum(volume[normal_region])),anchor_wet=bool(normal_anchor is not None and volume[normal_anchor]>0),surface_path_to_main=measured_connection(normal_region,surface_links,ds),path_to_main_including_underground=measured_connection(normal_region,all_links,ds))
   lake=dict(x=float(tx),z=float(tz),wet=bool(np.any(volume[region]>0)),region_inventory_m3=float(sum(volume[region])))
   lake['region_geometry']=wet_measure(geom[region[tri[:,3]]])
   if lake['wet']:
    overlap={}
    for k in fr['cells'][region[fr['cells']]]:r=root(int(k));overlap[r]=overlap.get(r,0.)+volume[k]
-   r=max(overlap,key=overlap.get);component=np.array([k for k in fr['cells'] if root(int(k))==r],dtype=np.int32)
+   r=max(overlap,key=overlap.get);component=np.array(groups[r],dtype=np.int32)
    mask=np.zeros(len(cm),dtype=bool);mask[component]=True
    lake.update(wet_measure(geom[mask[tri[:,3]]]),inventory_m3=float(sum(volume[component])),cells=len(component),stage_range_m=[float(min(stage[component])),float(max(stage[component]))],touches_measured_main=bool(path_set&set(map(int,component))))
    outgoing=underground=0.
@@ -92,11 +109,12 @@ def main():
      outgoing+=q_
      if set(map(int,faces[fi,:2]))!={ca,cb}:underground+=q_
    lake.update(evaluation_mean_outgoing_m3s=float(outgoing),evaluation_mean_underground_outgoing_m3s=float(underground))
+   lake.update(surface_path_to_main=measured_connection(component,surface_links,ds),path_to_main_including_underground=measured_connection(component,all_links,ds))
   instant=None
   if label=='opening':
    instant=float(fr['flow'][gauge['face']]*gauge['orientation'])
    if gauge['mode']!='underground_exit' and abs(instant-frame_gauge_flow(mesh,s,fr,water,gauge,dry_level))>1e-8*max(1.,abs(instant)):raise ValueError('opening face-flow serialization mismatch')
-  report['cases'][label]=dict(day=int(day),hour=float(fr['seconds']/3600),whole_domain_outlet_m3_day=float(ds['exit_m3'][day-start_day]),main_gauge_m3s=instant if label=='opening' else float(curve[day-start_day]),main=stem,water_geometry=all_wet,fixed_lake_component=lake)
+  report['cases'][label]=dict(day=int(day),hour=float(fr['seconds']/3600),whole_domain_outlet_m3_day=float(ds['exit_m3'][day-start_day]),main_gauge_m3s=instant if label=='opening' else float(curve[day-start_day]),main=stem,water_geometry=all_wet,fixed_lake_component=lake,surface_components_count=len(groups),largest_surface_components=components,fixed_normal_waterbody_region=tracked)
   print(a.node,label,report['cases'][label],flush=True)
  write(wd/'audit.json',report)
 if __name__=='__main__':main()

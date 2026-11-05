@@ -1,6 +1,34 @@
 """量测已接受的原生流量和P1地形；不修改生成规则或水面。"""
 import heapq
+from collections import deque
 import numpy as np
+
+
+def upstream_links(daily,faces,targets,include_underground):
+    """时均净流量图上的反向可达性，保留每一步的实际源面。"""
+    reverse={};mean=daily['mean_transfer_m3s'];source=daily['face_from'];target=daily['face_to']
+    for fi,q in enumerate(mean):
+        a,b=int(source[fi]),int(target[fi]);q=float(q)
+        if q<0:a,b,q=b,a,-q
+        if q<=1e-12 or a<0 or b<0:continue
+        underground=set(map(int,faces[fi,:2]))!={a,b}
+        if include_underground or not underground:reverse.setdefault(b,[]).append((a,fi,underground))
+    links={int(k):(-1,-1,0,False) for k in targets};queue=deque(sorted(links))
+    while queue:
+        k=queue.popleft()
+        for before,fi,underground in reverse.get(k,[]):
+            if before not in links:links[before]=(k,fi,links[k][2]+1,underground);queue.append(before)
+    return links
+
+
+def measured_connection(members,links,daily):
+    candidates=[int(k) for k in members if int(k) in links]
+    if not candidates:return dict(reachable=False)
+    k=min(candidates,key=lambda cell:(links[cell][2],cell));path=[k];faces=[];underground=0
+    while links[k][0]>=0:
+        after,fi,_,below=links[k];faces.append(int(fi));underground+=int(below);path.append(int(after));k=after
+    mean=daily['mean_transfer_m3s']
+    return dict(reachable=True,cells=path,faces=faces,underground_transfers=underground,minimum_mean_flow_m3s=float(min(abs(mean[fi]) for fi in faces)) if faces else None,definition='fewest-face path with nonzero evaluation-mean net flow; not instantaneous passage or biological connectivity')
 
 
 def gauge_and_stem(daily,faces):

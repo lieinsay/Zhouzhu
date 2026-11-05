@@ -58,10 +58,15 @@ def main():
   daily=np.load(wd/'daily-summary.npz');start_day=ledger.get('start_day',0);gauge,curve=gauge_and_stem(daily,state['faces']);curve=instant_gauge_curve(mesh,state,wd,ledger,gauge,daily,curve)
   cases=[('diagnostic',a.snapshot_day)] if a.snapshot_day is not None else list(sample_dates(ledger,curve).items())
   if a.snapshot_day is not None and not ledger['evaluation_start_day']<=a.snapshot_day<ledger['days']:raise ValueError('requested day is outside accepted snapshot period')
+ audit=None
+ if not a.preflight and a.snapshot_day is None:
+  audit=json.loads((wd/'audit.json').read_text(encoding='utf-8'))
+  if audit['water']['run_id']!=ledger['run_id'] or audit['water']['attempt']!=ledger['attempt']:raise ValueError('waterbody measurement belongs to a different run')
  wx=np.load(d/'weather.npz');wc=json.loads((d/'weather-source.json').read_text(encoding='utf-8'))
  dry_level=mesh.dry_levels();report=dict(node=a.node,refinement=a.refinement,cases={},selection='before hydrologic warmup; empty initialized inventory' if a.preflight else 'actual opening date/time; largest mean physical surface-flow face: noon magnitude P50 / lowest 30-noon mean')
  # Fixed geographic controls from the preceding failed sample, chosen before
- # this evolution. Camera scale/coordinates are held between normal/dry cases.
+ # this evolution. Horizontal poses stay fixed; elevation follows the source
+ # surface while keeping the observer above the actual terrain.
  prior=json.loads((ROOT/f'build/watershed-20261104/packages/{a.node}/normal/view.json').read_text(encoding='utf-8'))
  for label,day in cases:
   out=a.input/'packages'/f'refine-{a.refinement}'/str(a.node)/label;out.mkdir(parents=True,exist_ok=True)
@@ -96,6 +101,10 @@ def main():
    before=state['cell_metrics'][path[max(0,at-1)],:2];after=state['cell_metrics'][path[min(len(path)-1,at+1)],:2];direction=after-before;length=max(1e-9,float(np.linalg.norm(direction)));normal=np.array([-direction[1],direction[0]])/length;eye=point+normal*120
    query=np.array([[point[0],point[1],source['island']],[eye[0],eye[1],source['island']]],dtype=np.float64);sample=_core.watershed_geometry_probe(np.ascontiguousarray(background),g['island_id'],x0,z0,res,faces,query)
    y=float(max(sample[0,0],sample[0,1]));moments.insert(0,dict(name='current_main',target=[float(point[0]),y,float(point[1])],eye=[float(eye[0]),float(max(y+80,sample[1,0]+35)),float(eye[1])],height_probes=[[float(point[0]),float(point[1])]]))
+  if audit is not None and audit['normal_waterbody_control']['anchor_cell'] is not None:
+   control=audit['normal_waterbody_control'];x,z=control['anchor_x'],control['anchor_z'];eye_x,eye_z=x+300,z+240
+   query=np.array([[x,z,source['island']],[eye_x,eye_z,source['island']]],dtype=np.float64);sample=_core.watershed_geometry_probe(np.ascontiguousarray(background),g['island_id'],x0,z0,res,faces,query);y=float(max(sample[0,0],sample[0,1]))
+   moments.append(dict(name='largest_waterbody',target=[x,y,z],eye=[eye_x,float(max(y+240,sample[1,0]+35)),eye_z],height_probes=[[x,z]]))
   # Interior triangle centroids avoid assigning an ambiguous two-sided cell
   # stage to a shared edge. A deterministic sample covers all wet positions.
   centroids=wet.mean(axis=1) if len(wet) else faces[:,2:].reshape(-1,3,4).mean(axis=1);take=np.linspace(0,len(centroids)-1,min(1500,len(centroids)),dtype=int)
