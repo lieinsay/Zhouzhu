@@ -6,7 +6,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'extern/skyisle-gen'))
 from local_watershed_kernel import core as _core
 from skyisle_gen.island.weather import TYPES
-from local_watershed_metrics import gauge_and_stem,sample_dates,read_frame,instant_gauge_curve
+from local_watershed_metrics import gauge_and_stem,sample_dates,read_frame,instant_gauge_curve,surface_outlet_stem
 
 def write(path,value):path.write_text(json.dumps(value,ensure_ascii=False,indent=2),encoding='utf-8')
 
@@ -55,7 +55,7 @@ def main():
   islands.append(dict(id=b['id'],rim_m=b['rim_m'],cliff_m=b['cliff_m'],keel_m=b['keel_m'],max_shore_m=float(max(shore))))
  if a.preflight:cases=[('initial',0)]
  else:
-  daily=np.load(wd/'daily-summary.npz');start_day=ledger.get('start_day',0);gauge,curve=gauge_and_stem(daily,state['faces'],state['face_metrics']);curve=instant_gauge_curve(mesh,state,wd,ledger,gauge,daily,curve)
+  daily=np.load(wd/'daily-summary.npz');start_day=ledger.get('start_day',0);gauge,curve=gauge_and_stem(daily,state['faces'],state['face_metrics']);curve=instant_gauge_curve(mesh,state,wd,ledger,gauge,daily,curve);outlet_main=surface_outlet_stem(daily,state['faces'])
   cases=[('diagnostic',a.snapshot_day)] if a.snapshot_day is not None else list(sample_dates(ledger,curve).items())
   if a.snapshot_day is not None and not ledger['evaluation_start_day']<=a.snapshot_day<ledger['days']:raise ValueError('requested day is outside accepted snapshot period')
  audit=None
@@ -97,10 +97,13 @@ def main():
    eye_sample=_core.watershed_geometry_probe(np.ascontiguousarray(background),g['island_id'],x0,z0,res,faces,np.array([[old['eye'][0],old['eye'][2],source['island']]],dtype=np.float64))[0]
    moments.append(dict(name='previous_main' if old['name']=='main' else old['name'],target=[x,y,z],eye=[old['eye'][0],max(old['eye'][1]+dy,float(eye_sample[0])+35),old['eye'][2]],height_probes=old['height_probes']))
   if not a.preflight:
-   path=gauge['cells'];at=len(path)//2;cell=path[at];local=state['triangles'][state['triangles'][:,3]==cell,:3].ravel();bottom=int(local[np.argmin(n[local,2]+n[local,3])]);center=state['cell_metrics'][cell,:2];point=n[bottom,:2]*.99+center*.01
-   before=state['cell_metrics'][path[max(0,at-1)],:2];after=state['cell_metrics'][path[min(len(path)-1,at+1)],:2];direction=after-before;length=max(1e-9,float(np.linalg.norm(direction)));normal=np.array([-direction[1],direction[0]])/length;eye=point+normal*120
-   query=np.array([[point[0],point[1],source['island']],[eye[0],eye[1],source['island']]],dtype=np.float64);sample=_core.watershed_geometry_probe(np.ascontiguousarray(background),g['island_id'],x0,z0,res,faces,query)
-   y=float(max(sample[0,0],sample[0,1]));moments.insert(0,dict(name='current_main',target=[float(point[0]),y,float(point[1])],eye=[float(eye[0]),float(max(y+80,sample[1,0]+35)),float(eye[1])],height_probes=[[float(point[0]),float(point[1])]]))
+   routes=[('current_main',gauge['cells'])]
+   if outlet_main and outlet_main['cells'][len(outlet_main['cells'])//2]!=gauge['cells'][len(gauge['cells'])//2]:routes.append(('surface_outlet_main',outlet_main['cells']))
+   for name,path in routes:
+    at=len(path)//2;cell=path[at];local=state['triangles'][state['triangles'][:,3]==cell,:3].ravel();bottom=int(local[np.argmin(n[local,2]+n[local,3])]);center=state['cell_metrics'][cell,:2];point=n[bottom,:2]*.99+center*.01
+    before=state['cell_metrics'][path[max(0,at-1)],:2];after=state['cell_metrics'][path[min(len(path)-1,at+1)],:2];direction=after-before;length=float(np.linalg.norm(direction));normal=np.array([-direction[1],direction[0]])/length if length>1e-9 else np.array([1.,0.]);eye=point+normal*120
+    query=np.array([[point[0],point[1],source['island']],[eye[0],eye[1],source['island']]],dtype=np.float64);sample=_core.watershed_geometry_probe(np.ascontiguousarray(background),g['island_id'],x0,z0,res,faces,query)
+    y=float(max(sample[0,0],sample[0,1]));moments.insert(0,dict(name=name,target=[float(point[0]),y,float(point[1])],eye=[float(eye[0]),float(max(y+80,sample[1,0]+35)),float(eye[1])],height_probes=[[float(point[0]),float(point[1])]]))
   if audit is not None and audit['normal_waterbody_control']['anchor_cell'] is not None:
    control=audit['normal_waterbody_control'];x,z=control['anchor_x'],control['anchor_z'];eye_x,eye_z=x+300,z+240
    query=np.array([[x,z,source['island']],[eye_x,eye_z,source['island']]],dtype=np.float64);sample=_core.watershed_geometry_probe(np.ascontiguousarray(background),g['island_id'],x0,z0,res,faces,query);y=float(max(sample[0,0],sample[0,1]))

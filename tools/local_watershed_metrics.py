@@ -78,6 +78,58 @@ def outlet_partition(daily,faces,first,last):
     return dict(resolved_surface_outlet_m3=actual_surface,resolved_conceptual_underground_outlet_m3=underground,conceptual_bypass_or_roundoff_m3=total-actual_surface-underground,total_outlet_m3=total,definition='bypass is explicit zero-stock source-to-exterior transfer without a resolved hydraulic face; residual differences also include summation roundoff; wet-bed seep is recorded separately')
 
 
+def surface_outlet_stem(daily,faces):
+    """最大已解析地表出口的上游主支；地下入流处中断几何路径。"""
+    incoming={};exits=[]
+    for a,b,fi,below,q in directed_transfers(daily,faces):
+        if b>=0:incoming.setdefault(b,[]).append((q,a,fi,below))
+        elif not below and fi>=0 and int(faces[fi,1])<0:exits.append((q,a,fi))
+    if not exits:return None
+    q,cell,face=max(exits);path=[int(cell)];links=[];seen=set(path);termination='source or loss'
+    while incoming.get(path[-1]):
+        _,before,fi,below=max(incoming[path[-1]])
+        if below:termination='dominant conceptual underground inflow';break
+        if before in seen:termination='cycle in evaluation-mean flow';break
+        path.append(int(before));links.append(int(fi));seen.add(int(before))
+    return dict(face=int(face),orientation=1 if daily['mean_transfer_m3s'][face]>=0 else -1,mean_m3s=float(q),cells=path[::-1],links=links[::-1],end_face=int(face),upstream_termination=termination,downstream_termination='resolved surface coast outlet',definition='largest evaluation-mean resolved surface outlet, traced through dominant incoming transfers; stops at dominant underground supply; selection is independent of depth')
+
+
+def surface_witness_at_time(mesh,state,connection,stage,head_low,manning_n,coast_faces):
+    """核对已找到的平均地表路径在此刻是否同向通流；失败不排除其他路径。"""
+    if not connection.get('reachable') or connection['underground_transfers']:
+        return dict(available=False,definition='no entirely surface evaluation-mean witness found; not a proof that all instantaneous alternatives are disconnected')
+    cells=connection['cells'];faces=connection['faces'];flows=[];free_faces=0
+    if len(faces)!=len(cells)-1:raise ValueError('surface witness has inconsistent edges')
+    bed=state['nodes'][:,2]+state['nodes'][:,3]
+    for before,after,fi in zip(cells[:-1],cells[1:],faces):
+        a,b,u,v=map(int,state['faces'][fi])
+        if (a,b)==(before,after):orientation=1
+        elif (b,a)==(before,after):orientation=-1
+        else:raise ValueError('witness does not follow its physical face')
+        q=float(mesh.face_flux(fi,float(stage[a]),float(head_low[a]),float(stage[b]),float(head_low[b]),manning_n)[0])*orientation;flows.append(q)
+        if q>1e-12 and stage[after]+head_low[after]<=min(bed[u],bed[v])+1e-9:free_faces+=1
+    target=cells[-1];exits=[]
+    for fi in coast_faces.get(target,[]):
+        q=float(mesh.face_flux(int(fi),float(stage[target]),float(head_low[target]),0.,0.,manning_n)[0]);exits.append((q,int(fi)))
+    if not exits:return dict(available=False,definition='mean witness target has no recorded physical coast outlet')
+    exit_flow,exit_face=max(exits);flows.append(exit_flow)
+    return dict(available=True,same_direction_flow_at_this_time=all(q>1e-12 for q in flows),minimum_path_flow_m3s=float(min(flows)),coast_outlet_face=exit_face,coast_outlet_m3s=exit_flow,free_outflow_interfaces=free_faces,definition='actual constitutive surface flow along this one mean witness at the recorded instant; free-outflow faces do not provide a continuous submerged surface or biological passage; a failed witness does not rule out alternatives')
+
+
+def region_boundary_transfers(daily,faces,mask):
+    values=dict(surface_in_m3s=0.,surface_out_m3s=0.,ground_in_m3s=0.,ground_out_m3s=0.);strongest_in=None;strongest_out=None
+    for a,b,fi,below,q in directed_transfers(daily,faces):
+        inside_a=0<=a<len(mask) and bool(mask[a]);inside_b=0<=b<len(mask) and bool(mask[b])
+        if inside_a==inside_b:continue
+        direction='out' if inside_a else 'in';values[('ground_' if below else 'surface_')+direction+'_m3s']+=q
+        if not below:
+            item=dict(face=int(fi),source_cell=a,target_cell=b,mean_m3s=float(q),orientation=1 if int(faces[fi,0])==a else -1)
+            if direction=='in' and (strongest_in is None or q>strongest_in['mean_m3s']):strongest_in=item
+            if direction=='out' and (strongest_out is None or q>strongest_out['mean_m3s']):strongest_out=item
+    values.update(strongest_surface_inlet=strongest_in,strongest_surface_outlet=strongest_out,net_outward_m3s=values['surface_out_m3s']+values['ground_out_m3s']-values['surface_in_m3s']-values['ground_in_m3s'],definition='evaluation-mean directed crossings of a fixed geographic footprint; groundwater may leave and re-enter; direct rain and unresolved hillslope supply are excluded, so these are not total water-source fractions or a complete lake budget')
+    return values
+
+
 def gauge_and_stem(daily,faces,face_metrics=None):
     mean=daily['mean_transfer_m3s'];source=daily['face_from'];target=daily['face_to'];physical=[];exits=[];incoming={};outgoing={}
     physical_ids=set()
