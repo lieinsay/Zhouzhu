@@ -5,6 +5,9 @@ ROOT=Path(__file__).resolve().parents[1]
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--package',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--pixels',action='store_true');p.add_argument('--timeout',type=int,default=300)
  a=p.parse_args();out=a.output.resolve();package=a.package.resolve();out.mkdir(parents=True,exist_ok=True)
+ manifest=json.loads((package/'manifest.json').read_text(encoding='utf-8'))
+ for name,expected in manifest.items():
+  if Path(name).name!=name or hashlib.sha256((package/name).read_bytes()).hexdigest()!=expected:raise ValueError(f'package manifest mismatch: {name}')
  rider=(ROOT/'.run/zhouzhu.run.xml').read_text(encoding='utf-8');exe=re.search('RUN_PATH="([^"]+)"',rider).group(1)
  command=[exe,'--path',str(ROOT/'game')]
  command+=['--position','-4000,-4000','--resolution','1600x900'] if a.pixels else ['--headless']

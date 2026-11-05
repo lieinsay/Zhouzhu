@@ -47,7 +47,8 @@ func run() -> void:
 	require(not view.is_empty(), "view.json无效")
 	var clock = root.get_node("GameClock")
 	clock.set_paused(true)
-	clock.set_date(int(view.day), 12.0)
+	var source_hour := float(view.get("hour", 12.0))
+	clock.set_date(int(view.day), source_hour)
 	var scene := Node3D.new()
 	root.add_child(scene)
 	current_scene = scene
@@ -56,7 +57,8 @@ func run() -> void:
 	var caption := Label.new()
 	caption.position = Vector2(24, 20)
 	caption.add_theme_font_size_override("font_size", 22)
-	caption.text = "#%d · %s · 第%d年第%d日正午\n诊断样板：尚未通过生成验收" % [int(view.node), "平水" if view.label == "normal" else "枯水", int(view.year) + 1, int(view.day) + 1]
+	var water_label: String = {"opening":"开局时刻", "normal":"平水代表日", "dry":"枯水代表日", "initial":"预热前空库", "diagnostic":"水面回读预验"}.get(view.label, str(view.label))
+	caption.text = "#%d · %s · 第%d年第%d日 %02d:%02d\n诊断样板：尚未通过生成验收" % [int(view.node), water_label, int(view.year) + 1, int(view.day) + 1, int(source_hour), int(round(fmod(source_hour, 1.0) * 60))]
 	overlay.add_child(caption)
 	camera = Camera3D.new()
 	camera.far = 40000
@@ -140,7 +142,7 @@ func run() -> void:
 			shot["image"] = filename
 		shots.append(shot)
 		print("watershed_view: shot ", moment.name, " tiles=", world.get_tile_count(), " water_chunks=", world.get_river_chunk_count(), " pending=", world.get_pending_count())
-	var report := {"done":true,"node":view.node,"label":view.label,"source_year":view.year,"source_day":view.day,"hour":12,"production_group_world":true,"readings":readings,"shots":shots,"pixels":pixels}
+	var report := {"done":true,"node":view.node,"label":view.label,"source_year":view.year,"source_day":view.day,"hour":source_hour,"production_group_world":true,"readings":readings,"shots":shots,"pixels":pixels}
 	var file := FileAccess.open(output.path_join("game-report.json"), FileAccess.WRITE)
 	require(file != null, "写报告失败")
 	file.store_string(JSON.stringify(json_safe(report), "\t"))

@@ -1,0 +1,90 @@
+"""独立量测已接受的局部网格、实际库存和实际通量主干；不重算地貌或水文。"""
+from pathlib import Path
+import argparse,json,sys
+import numpy as np
+ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'extern/skyisle-gen'))
+from local_watershed_kernel import core as _core
+from local_watershed_metrics import gauge_and_stem,sample_dates,bed_profile,read_frame,instant_gauge_curve,frame_gauge_flow
+
+def write(path,value):path.write_text(json.dumps(value,ensure_ascii=False,indent=2),encoding='utf-8')
+
+def longest(distance,depth,threshold):
+ best=run=0.
+ for length,a,b in zip(np.diff(distance),depth[:-1],depth[1:]):
+  if min(a,b)>threshold:run+=length
+  elif max(a,b)<=threshold:run=0.
+  elif a>threshold:run+=length*(a-threshold)/(a-b);best=max(best,run);run=0.
+  else:run=length*(b-threshold)/(b-a)
+  best=max(best,run)
+ return float(best)
+
+def wet_measure(faces):
+ wet=_core.watershed_wet_faces(np.ascontiguousarray(faces))[:,2:].reshape(-1,3,4)
+ if not len(wet):return dict(volume_m3=0.,area_m2=0.,maximum_depth_m=0.,x_span_m=0.,z_span_m=0.)
+ a,b,c=wet[:,0],wet[:,1],wet[:,2];area=abs((b[:,0]-a[:,0])*(c[:,1]-a[:,1])-(b[:,1]-a[:,1])*(c[:,0]-a[:,0]))*.5
+ return dict(volume_m3=float(np.sum(area*np.mean(wet[:,:,3]-wet[:,:,2],axis=1))),area_m2=float(sum(area)),maximum_depth_m=float(np.max(wet[:,:,3]-wet[:,:,2])),x_span_m=float(np.ptp(wet[:,:,0])),z_span_m=float(np.ptp(wet[:,:,1])))
+
+def main():
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--input',type=Path,default=ROOT/'build/local-watershed-20261105');p.add_argument('--node',type=int,required=True);p.add_argument('--refinement',type=int,default=2);p.add_argument('--step',type=float,default=21600);p.add_argument('--run-tag',default='');p.add_argument('--initial-depth',type=float,default=0)
+ a=p.parse_args();d=a.input/str(a.node);md=d/f'refine-{a.refinement}';wd=md/(f'water-step-{a.step:g}-init-{a.initial_depth:g}'+('-'+a.run_tag if a.run_tag else ''))
+ hm=md/'hydraulic';s=dict(np.load(hm/'mesh.npz'));s.update(json.loads((hm/'mesh.json').read_text(encoding='utf-8')));mesh=_core.local_mesh_restore(s)
+ solid=json.loads((md/'solid-ledger.json').read_text(encoding='utf-8'));water=json.loads((wd/'water-ledger.json').read_text(encoding='utf-8'));run=json.loads((wd/'run-info.json').read_text(encoding='utf-8'))
+ if run['days']!=water['days'] or run['run_id']!=water['run_id'] or run['attempt']!=water['attempt']:raise ValueError('batch is still running or ledger belongs to a different run')
+ n=s['nodes'];tri=s['triangles'];cm=s['cell_metrics'];faces=s['faces'];face_lo=np.minimum(n[faces[:,2],2]+n[faces[:,2],3],n[faces[:,3],2]+n[faces[:,3],3])
+ ground=n[:,2]+n[:,3];center=np.full(len(cm),-1,dtype=int);center[tri[:,3]]=tri[:,0]
+ measured_rock=float(np.dot(s['triangle_area'],np.mean(n[tri[:,:3],2],axis=1)))
+ measured_soil=float(np.dot(s['triangle_area'],np.mean(n[tri[:,:3],3],axis=1))*(1-s['porosity']))
+ ds=np.load(wd/'daily-summary.npz');first=water['evaluation_start_day'];start_day=water.get('start_day',0)
+ gauge,curve=gauge_and_stem(ds,faces);curve=instant_gauge_curve(mesh,s,wd,water,gauge,ds,curve);dates=sample_dates(water,curve);path=gauge['cells'];links=gauge['links'];mouth_face=gauge['end_face'];path_set=set(path)
+ gauge['face_length_m']=float(s['face_metrics'][gauge['face'],0])
+ prior=json.loads((ROOT/f'build/watershed-20261104/packages/{a.node}/normal/view.json').read_text(encoding='utf-8'))
+ lake_target=next(m['target'] for m in prior['moments'] if m['name']=='lake');tx,tz=lake_target[0],lake_target[2]
+ old=json.loads((ROOT/f'build/watershed-20261104/budget/{a.node}/seasons-k1-init0.json').read_text(encoding='utf-8'))
+ old_lake=next(l for l in old['lakes'] if l['source_id']==(13 if a.node==4398 else 121))
+ with np.load(d/'initial.npz') as initial:width=initial['height'].shape[1]
+ control_quads=sorted({min(int(k)//width for k in t)*width+min(int(k)%width for k in t) for t in old_lake['triangles']})
+ region=np.isin(cm[:,3].astype(np.int64),control_quads)
+ ix=first-start_day;initial_eval=float(ds['total_storage'][ix-1]) if ix else water['initial']
+ eval_budget=dict(initial=initial_eval,final=float(ds['total_storage'][-1]),input=float(sum(ds['input_m3'][ix:])),evap=float(sum(ds['evap_m3'][ix:])),seep=float(sum(ds['seep_m3'][ix:])),outlet=float(sum(ds['exit_m3'][ix:])))
+ eval_budget['residual']=eval_budget['initial']+eval_budget['input']-eval_budget['evap']-eval_budget['seep']-eval_budget['outlet']-eval_budget['final']
+ report=dict(node=a.node,refinement=a.refinement,solid=solid,water=water,evaluation_budget=eval_budget,geometry=dict(rock_m3=measured_rock,solid_soil_m3=measured_soil,rock_ledger_difference_m3=measured_rock-solid['rock1'],soil_ledger_difference_m3=measured_soil-solid['soil1'],minimum_loose_m=float(min(n[:,3])),minimum_rock_above_floor_m=float(min(n[:,2]-n[:,5]))),main=gauge,control_region=dict(source_lake_id=old_lake['source_id'],original_source_quads=control_quads,definition='source grid quads intersected by the preceding basin triangles; geographic control region, not a new lake quota'),cases={})
+ dry_level=np.load(wd/'dry-levels.npy')
+ for label,day in dates.items():
+  fr=read_frame(wd,label,day,water);stage=dry_level.copy();stage[fr['cells']]=fr['stage'];volume=np.zeros(len(cm));volume[fr['cells']]=fr['volume']
+  geom=mesh.geometry(stage.tolist());all_wet=wet_measure(geom);all_wet['inventory_m3']=float(sum(fr['volume']));all_wet['volume_error_m3']=all_wet['volume_m3']-all_wet['inventory_m3']
+  distance,depth,points,beds=bed_profile(s,path,links,mouth_face,stage)
+  np.savez_compressed(wd/f'profile-{label}.npz',distance=distance,depth=depth,position=points,bed=beds)
+  stem=dict(length_m=float(distance[-1]),maximum_sample_depth_m=float(max(depth)),continuous_gt3_m=longest(distance,depth,3),continuous_gt1_5_m=longest(distance,depth,1.5),definition='least-saddle terrain path through the mean-flow stem; boundary depth uses the lower of adjoining stages, so continuous-depth lengths are conservative mesh-path measurements')
+  parent=np.arange(len(cm))
+  def root(k):
+   while parent[k]!=k:parent[k]=parent[parent[k]];k=int(parent[k])
+   return k
+  for fi,(ca,cb,_,_) in enumerate(faces):
+   ca=int(ca);cb=int(cb)
+   if cb>=0 and volume[ca]>0 and volume[cb]>0 and min(stage[ca],stage[cb])>face_lo[fi]+1e-9:
+    ra,rb=root(ca),root(cb)
+    if ra!=rb:parent[rb]=ra
+  lake=dict(x=float(tx),z=float(tz),wet=bool(np.any(volume[region]>0)),region_inventory_m3=float(sum(volume[region])))
+  lake['region_geometry']=wet_measure(geom[region[tri[:,3]]])
+  if lake['wet']:
+   overlap={}
+   for k in fr['cells'][region[fr['cells']]]:r=root(int(k));overlap[r]=overlap.get(r,0.)+volume[k]
+   r=max(overlap,key=overlap.get);component=np.array([k for k in fr['cells'] if root(int(k))==r],dtype=np.int32)
+   mask=np.zeros(len(cm),dtype=bool);mask[component]=True
+   lake.update(wet_measure(geom[mask[tri[:,3]]]),inventory_m3=float(sum(volume[component])),cells=len(component),stage_range_m=[float(min(stage[component])),float(max(stage[component]))],touches_measured_main=bool(path_set&set(map(int,component))))
+   outgoing=underground=0.
+   for fi,(q_,ca,cb) in enumerate(zip(ds['mean_transfer_m3s'],ds['face_from'],ds['face_to'])):
+    ca=int(ca);cb=int(cb);q_=float(q_)
+    if q_<0:ca,cb,q_=cb,ca,-q_
+    if ca>=0 and mask[ca] and (cb<0 or not mask[cb]):
+     outgoing+=q_
+     if set(map(int,faces[fi,:2]))!={ca,cb}:underground+=q_
+   lake.update(evaluation_mean_outgoing_m3s=float(outgoing),evaluation_mean_underground_outgoing_m3s=float(underground))
+  instant=None
+  if label=='opening':
+   instant=float(fr['flow'][gauge['face']]*gauge['orientation'])
+   if gauge['mode']!='underground_exit' and abs(instant-frame_gauge_flow(mesh,s,fr,water,gauge,dry_level))>1e-8*max(1.,abs(instant)):raise ValueError('opening face-flow serialization mismatch')
+  report['cases'][label]=dict(day=int(day),hour=float(fr['seconds']/3600),whole_domain_outlet_m3_day=float(ds['exit_m3'][day-start_day]),main_gauge_m3s=instant if label=='opening' else float(curve[day-start_day]),main=stem,water_geometry=all_wet,fixed_lake_component=lake)
+  print(a.node,label,report['cases'][label],flush=True)
+ write(wd/'audit.json',report)
+if __name__=='__main__':main()

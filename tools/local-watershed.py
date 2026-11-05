@@ -1,12 +1,9 @@
 """局部共享网格的源输入、演化和产物编排；过程算法全部在生成器C++。"""
 from pathlib import Path
-import argparse,copy,json,sys,time,hashlib,os
+import argparse,copy,json,sys,time,hashlib,os,re,uuid
 import numpy as np
 ROOT=Path(__file__).resolve().parents[1];GEN=ROOT/'extern/skyisle-gen';sys.path.insert(0,str(GEN))
-if os.environ.get('SKYISLE_LOCAL_KERNEL'):
- import importlib.util
- spec=importlib.util.spec_from_file_location('skyisle_gen._core',os.environ['SKYISLE_LOCAL_KERNEL']);module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module);sys.modules['skyisle_gen._core']=module
-from skyisle_gen import _core
+from local_watershed_kernel import core as _core
 from skyisle_gen.cli import _ctx_from_run
 from skyisle_gen.island import generate,island_config,_node_inputs
 from skyisle_gen.island.engine import flat_config,build_hydro_cpp,inputs,planet_obj
@@ -16,7 +13,20 @@ def save_mesh(mesh,d):
  state=mesh.state();np.savez_compressed(d/'mesh.npz',**{k:v for k,v in state.items() if isinstance(v,np.ndarray)})
  write(d/'mesh.json',{k:v for k,v in state.items() if not isinstance(v,np.ndarray)})
 def load_mesh(d):
- state=dict(np.load(d/'mesh.npz'));state.update(json.loads((d/'mesh.json').read_text(encoding='utf-8')));return _core.local_mesh_restore(state)
+ with np.load(d/'mesh.npz') as archive:state={k:archive[k] for k in archive.files}
+ state.update(json.loads((d/'mesh.json').read_text(encoding='utf-8')));return _core.local_mesh_restore(state)
+
+def hydraulic(a):
+ md=a.output/str(a.node)/f'refine-{a.refinement}';solid=load_mesh(md);mesh=solid.hydraulic_mesh();out=md/'hydraulic';out.mkdir(exist_ok=True)
+ before=solid.state();after=mesh.state()
+ assert np.array_equal(before['nodes'],after['nodes']) and np.array_equal(before['triangles'][:,:3],after['triangles'][:,:3])
+ save_mesh(mesh,out);write(out/'source.json',dict(model_id=_core.local_water_model_id(),source_mesh_sha=hashlib.sha256((md/'mesh.npz').read_bytes()+(md/'mesh.json').read_bytes()).hexdigest(),kernel_sha=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),terrain_vertices_unchanged=True,split_cells=after['hydraulic_split_cells'],old_cells=len(before['cell_metrics']),new_cells=len(after['cell_metrics'])))
+ print(a.node,a.refinement,'connectivity-safe hydraulic cells',len(after['cell_metrics']),'split original cells',after['hydraulic_split_cells'],flush=True)
+
+def water_mesh_dir(md):
+ out=md/'hydraulic';metadata=json.loads((out/'source.json').read_text(encoding='utf-8'))
+ if metadata['model_id']!=_core.local_water_model_id() or metadata['source_mesh_sha']!=hashlib.sha256((md/'mesh.npz').read_bytes()+(md/'mesh.json').read_bytes()).hexdigest():raise ValueError('hydraulic mesh source changed; rerun hydraulic action')
+ return out
 
 def prepare(a):
  ctx=_ctx_from_run(str(GEN/'out/seed42'));sets=['island.surface.enabled=true','island.watershed.enabled=true','island.hydro.capture_topographic_v1=false','island.hydro.reach_geometry_v1=false','engine.threads=4']
@@ -64,27 +74,76 @@ def appearance(a):
  print('appearance is the native pre-window coarse classification; not an ecology update',flush=True)
 
 def hydro(a):
- d=a.output/str(a.node);md=d/f'refine-{a.refinement}';mesh=load_mesh(md);s=json.loads((d/'source.json').read_text(encoding='utf-8'));wx=np.load(d/'weather.npz');w=json.loads((d/'weather-source.json').read_text(encoding='utf-8'))
+ d=a.output/str(a.node);md=d/f'refine-{a.refinement}';hm=water_mesh_dir(md);mesh=load_mesh(hm);s=json.loads((d/'source.json').read_text(encoding='utf-8'));wx=np.load(d/'weather.npz');w=json.loads((d/'weather-source.json').read_text(encoding='utf-8'))
  days=a.days or 6*336
  w.update(rain_mm=np.concatenate([wx[f'precip_mm_{y}'] for y in range(6)])[:days].tolist(),temp_c=np.concatenate([wx[f'temp_c_{y}'] for y in range(6)])[:days].tolist(),reference_temp_c=wx['reference_temp_c'].tolist(),evaluation_start_day=min(a.warmup*336,days-1))
+ opening_day=int(re.search(r'CALENDAR_START\s*=\s*(\d+)',(ROOT/'src/story_start.h').read_text(encoding='utf-8')).group(1));opening_hour=float(re.search(r'start_hour\s*=\s*([0-9.]+)',(ROOT/'src/world_clock.h').read_text(encoding='utf-8')).group(1))
+ if a.warmup*336+opening_day<days:w.update(moment_day=a.warmup*336+opening_day,moment_seconds=opening_hour/24*w['day_seconds'])
  K=np.array([0.,np.sqrt(1e-9*6e-6),np.sqrt(1.66e-10*1.06e-8),.03/86400,.03/86400,0.]);w['seep_m_day']=(K*86400).tolist()
- out=md/f'water-step-{a.step:g}-init-{a.initial_depth:g}';out.mkdir(parents=True,exist_ok=True);frame_dir=out/'daily';frame_dir.mkdir(exist_ok=True)
- write(out/'run-info.json',dict(pid=os.getpid(),node=a.node,days=days,refinement=a.refinement,step=a.step,command=sys.argv))
+ if not hasattr(_core,'local_water_model_id'):raise RuntimeError('请重编支持完整流域边界与泉库存的当前原生内核')
+ model_id=_core.local_water_model_id();w['study_points']=[];w['extra_basins']=[]
+ if not a.whole_island:
+  controls=json.loads((ROOT/f'build/watershed-20261104/packages/{a.node}/normal/view.json').read_text(encoding='utf-8'))
+  w['study_points']=[coordinate for moment in controls['moments'] for coordinate in (moment['target'][0],moment['target'][2])]
+ mesh_sha=hashlib.sha256((hm/'mesh.npz').read_bytes()).hexdigest();weather_sha=hashlib.sha256((d/'weather.npz').read_bytes()).hexdigest()
+ parameters_sha=hashlib.sha256((hm/'mesh.json').read_bytes()+(d/'source.json').read_bytes()+(d/'weather-source.json').read_bytes()+K.tobytes()+model_id.encode()+np.array(w['study_points'],dtype='<f8').tobytes()).hexdigest()
+ if a.domain_hints:
+  hints=json.loads(a.domain_hints.read_text(encoding='utf-8'))
+  if any(hints.get(k)!=v for k,v in dict(model_id=model_id,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha).items()):raise ValueError('domain hints belong to different source inputs or water model')
+  w['extra_basins']=hints['extra_basins']
+ if a.resume_checkpoint:
+  with np.load(a.resume_checkpoint) as archive:cp={k:archive[k] for k in archive.files}
+  start_day=int(cp['day'])+1
+  if 'model_id' not in cp or str(cp['model_id'].item())!=model_id:raise ValueError('checkpoint belongs to a different water model')
+  if str(cp['mesh_sha'].item())!=mesh_sha or str(cp['weather_sha'].item())!=weather_sha or str(cp['parameters_sha'].item())!=parameters_sha:raise ValueError('checkpoint source geometry/weather/parameters changed')
+  if start_day>w['evaluation_start_day']:raise ValueError('resume must precede the evaluated period; keep its complete transfer history')
+  initial=np.zeros(len(mesh.dry_levels()));initial[cp['cells']]=cp['volume']
+  w.update(start_day=start_day,initial_volumes=initial,initial_active=cp['active'].tolist(),initial_step_seconds=float(cp['next_step']),extra_basins=cp['extra_basins'].tolist())
+  if 'active_head_hi' in cp:
+   high=mesh.dry_levels();low=np.zeros_like(high);high[cp['active']]=cp['active_head_hi'];low[cp['active']]=cp['active_head_lo'];w.update(initial_head_hi=high,initial_head_lo=low)
+ out=md/(f'water-step-{a.step:g}-init-{a.initial_depth:g}'+('-'+a.run_tag if a.run_tag else ''));out.mkdir(parents=True,exist_ok=True);frame_dir=out/'daily';frame_dir.mkdir(exist_ok=True)
+ run_id=uuid.uuid4().hex;attempt=0
  np.save(out/'dry-levels.npy',mesh.dry_levels())
  start=time.monotonic()
- def progress(day,storage):print(a.node,a.refinement,'water day',day,'storage',storage,'seconds',time.monotonic()-start,flush=True)
- def frame(day,level,volume):
-  index=np.flatnonzero(volume>1e-10).astype(np.int32);np.savez_compressed(frame_dir/f'{day:04}.npz',cells=index,stage=level[index],volume=volume[index])
+ def progress(day,storage,elapsed=86400.):
+  seconds=time.monotonic()-start;complete=elapsed>=w['day_seconds']-1e-6;write(out/'progress.json',dict(run_id=run_id,attempt=attempt,day=day,elapsed_in_day_s=elapsed,completed_day=complete,storage_m3=storage,seconds=seconds))
+  if complete and (day%20==0 or day+1==days):print(a.node,a.refinement,'water day',day,'storage',storage,'seconds',seconds,flush=True)
+ def frame(day,level,volume,active=None,next_step=None,head_lo=None,seconds=86400.):
+  index=np.flatnonzero(volume>0).astype(np.int32)
+  if day>=w['evaluation_start_day'] and abs(seconds-w['day_seconds']*.5)<1e-6:np.savez_compressed(frame_dir/f'{day:04}.npz',cells=index,stage=level[index],head_lo=head_lo[index] if head_lo is not None else np.zeros(len(index)),volume=volume[index],seconds=seconds,run_id=run_id,attempt=attempt)
+  if abs(seconds-w['day_seconds'])<1e-6 and active is not None and (day%20==0 or day+1==days):
+   cp_dir=out/'checkpoints'/run_id/f'attempt-{attempt}';cp_dir.mkdir(parents=True,exist_ok=True);cp_path=cp_dir/f'{day:04}.npz'
+   heads=dict(active_head_hi=level[active],active_head_lo=head_lo[active]) if head_lo is not None else {}
+   np.savez_compressed(cp_path,day=day,cells=index,volume=volume[index],active=active,next_step=next_step,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha,model_id=model_id,extra_basins=np.array(w['extra_basins'],dtype=np.int32),kernel_sha=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),**heads)
+   write(out/'latest-checkpoint.json',dict(day=day,path=str(cp_path),run_id=run_id,attempt=attempt))
  flat=flat_config(s['config']);flat['num']['local.water_trace']=float(a.trace)
- r=mesh.water(w,_core.make_config(flat),[],initial_depth=a.initial_depth,max_step_seconds=a.step,progress=progress,day_frame=frame)
- arrays={k:r.pop(k) for k in ('total_storage','exit_m3','input_m3','evap_m3','seep_m3','mean_transfer_m3s','face_from','face_to')}
+ while True:
+  write(out/'run-info.json',dict(run_id=run_id,attempt=attempt,pid=os.getpid(),node=a.node,days=days,refinement=a.refinement,step=a.step,start_day=w.get('start_day',0),study_points=w['study_points'],extra_basins=w['extra_basins'],model_id=model_id,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha,command=sys.argv))
+  try:
+   r=mesh.water(w,_core.make_config(flat),[],initial_depth=a.initial_depth,max_step_seconds=a.step,progress=progress,day_frame=frame);break
+  except RuntimeError as error:
+   match=re.search(r'expand_basins=([0-9,]+)',str(error))
+   if not match:raise
+   extra=set(w['extra_basins'])|{int(x) for x in match[1].split(',') if x}
+   if len(extra)==len(w['extra_basins']):raise RuntimeError('native basin expansion made no progress') from error
+   w['extra_basins']=sorted(extra);attempt+=1
+   for key in ('start_day','initial_volumes','initial_active','initial_step_seconds','initial_head_hi','initial_head_lo'):w.pop(key,None)
+   print(a.node,'divide overtopped; restarting from initial state; added basin roots',sorted(extra),flush=True)
+ arrays={k:r.pop(k) for k in ('total_storage','exit_m3','input_m3','evap_m3','seep_m3','mean_transfer_m3s','face_from','face_to','model_cells')}
+ if 'moment_stage' in r:
+  moment={key:r.pop('moment_'+key) for key in ('stage','low','volume','flow')}
+  if r['moment_day']>=0:
+   index=np.flatnonzero(moment['volume']>0).astype(np.int32);np.savez_compressed(out/'opening-state.npz',cells=index,stage=moment['stage'][index],head_lo=moment['low'][index],volume=moment['volume'][index],flow=moment['flow'],day=r['moment_day'],seconds=r['moment_seconds'],run_id=run_id,attempt=attempt)
+ if 'mean_absolute_transfer_m3s' in r:arrays['mean_absolute_transfer_m3s']=r.pop('mean_absolute_transfer_m3s')
  faces=r.pop('outlet_faces');volumes=r.pop('outlet_volumes');offsets=np.r_[0,np.cumsum([len(v) for v in faces])].astype(np.int64)
  arrays.update(outlet_offsets=offsets,outlet_faces=np.array([x for row in faces for x in row],dtype=np.int32),outlet_m3=np.array([x for row in volumes for x in row]))
  np.savez_compressed(out/'daily-summary.npz',**arrays)
- write(out/'water-ledger.json',dict(**r,seconds=time.monotonic()-start,days=days,evaluation_start_day=w['evaluation_start_day'],kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),manning_n=s['config']['hydro']['reach_manning_n'],seep_m_day=w['seep_m_day'],local_coefficient_bound=mesh.coefficient_bound(_core.make_config(flat_config(s['config'])))))
- print('water complete',a.node,a.refinement,json.dumps(r),flush=True)
+ write(out/'water-ledger.json',dict(**r,run_id=run_id,attempt=attempt,model_id=model_id,seconds=time.monotonic()-start,days=days,start_day=w.get('start_day',0),resume_checkpoint=str(a.resume_checkpoint) if a.resume_checkpoint and w.get('start_day',0)>0 else None,evaluation_start_day=w['evaluation_start_day'],kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),manning_n=s['config']['hydro']['reach_manning_n'],seep_m_day=w['seep_m_day'],local_coefficient_bound=mesh.coefficient_bound(_core.make_config(flat_config(s['config'])))))
+ print('water complete',a.node,a.refinement,json.dumps({k:v for k,v in r.items() if k not in ('selected_basins','stages','volumes','stages_low')}),flush=True)
 
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['prepare','evolve','water','appearance']);p.add_argument('--node',type=int,required=True);p.add_argument('--output',type=Path,default=ROOT/'build/local-watershed-20261105');p.add_argument('--refinement',type=int,default=2);p.add_argument('--days',type=int,default=0);p.add_argument('--warmup',type=int,default=3);p.add_argument('--step',type=float,default=21600.);p.add_argument('--initial-depth',type=float,default=0.);p.add_argument('--trace',action='store_true')
- a=p.parse_args();{'prepare':prepare,'evolve':evolve,'water':hydro,'appearance':appearance}[a.action](a)
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['prepare','evolve','hydraulic','water','appearance']);p.add_argument('--node',type=int,required=True);p.add_argument('--output',type=Path,default=ROOT/'build/local-watershed-20261105');p.add_argument('--refinement',type=int,default=2);p.add_argument('--days',type=int,default=0);p.add_argument('--warmup',type=int,default=3);p.add_argument('--step',type=float,default=21600.);p.add_argument('--initial-depth',type=float,default=0.);p.add_argument('--trace',action='store_true');p.add_argument('--run-tag',default='')
+ restart=p.add_mutually_exclusive_group();restart.add_argument('--resume-checkpoint',type=Path);restart.add_argument('--domain-hints',type=Path,help='复用同一输入已发现的分水岭扩域范围，仍从初态重算')
+ p.add_argument('--whole-island',action='store_true',help='诊断全岛；默认求解源径流最大流域与既定河谷、湖盆所在完整流域')
+ a=p.parse_args();{'prepare':prepare,'evolve':evolve,'hydraulic':hydraulic,'water':hydro,'appearance':appearance}[a.action](a)
 if __name__=='__main__':main()

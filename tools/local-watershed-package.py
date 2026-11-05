@@ -4,8 +4,9 @@ import argparse,hashlib,json,struct,sys
 import numpy as np
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'extern/skyisle-gen'))
-from skyisle_gen import _core
+from local_watershed_kernel import core as _core
 from skyisle_gen.island.weather import TYPES
+from local_watershed_metrics import gauge_and_stem,sample_dates,read_frame,instant_gauge_curve
 
 def write(path,value):path.write_text(json.dumps(value,ensure_ascii=False,indent=2),encoding='utf-8')
 
@@ -14,11 +15,17 @@ def main():
  p.add_argument('--input',type=Path,default=ROOT/'build/local-watershed-20261105')
  p.add_argument('--node',type=int,required=True);p.add_argument('--refinement',type=int,default=2)
  p.add_argument('--step',type=float,default=21600);p.add_argument('--initial-depth',type=float,default=0)
+ p.add_argument('--run-tag',default='')
+ p.add_argument('--preflight',action='store_true',help='仅封装预热前的实际干地形与零初始库存，供游戏网格预验')
+ p.add_argument('--snapshot-day',type=int,help='只封装已接受的指定日正午水面，供同源水面预验')
  a=p.parse_args();d=a.input/str(a.node);md=d/f'refine-{a.refinement}'
- wd=md/f'water-step-{a.step:g}-init-{a.initial_depth:g}'
+ wd=md/(f'water-step-{a.step:g}-init-{a.initial_depth:g}'+('-'+a.run_tag if a.run_tag else ''))
  source=json.loads((d/'source.json').read_text(encoding='utf-8'));j=source['island_metadata']
- ledger=json.loads((wd/'water-ledger.json').read_text(encoding='utf-8'))
- state=dict(np.load(md/'mesh.npz'));state.update(json.loads((md/'mesh.json').read_text(encoding='utf-8')))
+ if a.preflight:ledger=dict(kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest())
+ else:
+  ledger=json.loads((wd/'water-ledger.json').read_text(encoding='utf-8'));run=json.loads((wd/'run-info.json').read_text(encoding='utf-8'))
+  if run['days']!=ledger['days'] or run['run_id']!=ledger['run_id'] or run['attempt']!=ledger['attempt']:raise ValueError('batch still running or ledger belongs to an earlier run')
+ hm=md/'hydraulic';state=dict(np.load(hm/'mesh.npz'));state.update(json.loads((hm/'mesh.json').read_text(encoding='utf-8')))
  mesh=_core.local_mesh_restore(state);g=dict(np.load(d/'initial.npz'));app=np.load(d/'appearance.npz')
  H,W=g['height'].shape;land=g['island_id']>=0;res=j['raster']['res_m'];origin=j['raster']['origin_km']
  x0=origin[0]*1000+res*.5;z0=-origin[1]*1000+res*.5
@@ -27,6 +34,7 @@ def main():
  background=g['height'].copy();n=state['nodes'];rr=(n[:,1]-z0)/res;cc=(n[:,0]-x0)/res
  exact=(abs(rr-np.rint(rr))<1e-7)&(abs(cc-np.rint(cc))<1e-7)
  background[np.rint(rr[exact]).astype(int),np.rint(cc[exact]).astype(int)]=n[exact,2]+n[exact,3]
+ lith=app['lith'].copy();lith[np.rint(rr[exact]).astype(int),np.rint(cc[exact]).astype(int)]=mesh.node_lith()[exact]
  nearest_file=d/'void-source-index.npy'
  if nearest_file.exists():nearest=np.load(nearest_file)
  else:
@@ -40,23 +48,24 @@ def main():
  for value,typ in [(height,'<f4'),(g['coast_dist_m'],'<f4'),(island,'u1'),(app['landcover'],'u1'),(zero,'u1'),(zero,'u1'),(zero,'<f4'),(zero,'<u2'),(zero,'<u2'),(zero,'u1')]:raw.extend(np.asarray(value,dtype=typ).tobytes())
  for _ in range(7):raw.extend(zero.astype('u1').tobytes())
  raw.extend(zero.astype('<u2').tobytes())
- for value,typ in [(app['lith'],'u1'),(zero,'u1'),(zero,'<f4')]:raw.extend(np.asarray(value,dtype=typ).tobytes())
+ for value,typ in [(lith,'u1'),(zero,'u1'),(zero,'<f4')]:raw.extend(np.asarray(value,dtype=typ).tobytes())
  islands=[]
  for b in j['islands']:
   shore=g['coast_dist_m'][g['island_id']==b['id']]
   islands.append(dict(id=b['id'],rim_m=b['rim_m'],cliff_m=b['cliff_m'],keel_m=b['keel_m'],max_shore_m=float(max(shore))))
- daily=np.load(wd/'daily-summary.npz');first=ledger['evaluation_start_day'];exit_=daily['exit_m3'][first:ledger['days']]
- if len(exit_)<30:raise ValueError('need at least 30 evaluated days for dry-period selection')
- normal=first+int(np.argmin(abs(exit_-np.median(exit_))))
- dry=first+int(np.argmin(np.convolve(exit_,np.ones(30)/30,mode='valid')))+15
+ if a.preflight:cases=[('initial',0)]
+ else:
+  daily=np.load(wd/'daily-summary.npz');start_day=ledger.get('start_day',0);gauge,curve=gauge_and_stem(daily,state['faces']);curve=instant_gauge_curve(mesh,state,wd,ledger,gauge,daily,curve)
+  cases=[('diagnostic',a.snapshot_day)] if a.snapshot_day is not None else list(sample_dates(ledger,curve).items())
+  if a.snapshot_day is not None and not ledger['evaluation_start_day']<=a.snapshot_day<ledger['days']:raise ValueError('requested day is outside accepted snapshot period')
  wx=np.load(d/'weather.npz');wc=json.loads((d/'weather-source.json').read_text(encoding='utf-8'))
- dry_level=np.load(wd/'dry-levels.npy');report=dict(node=a.node,refinement=a.refinement,cases={},selection='whole modeled island boundary outflow P50 / lowest 30-day mean; not a single main-river gauge')
+ dry_level=mesh.dry_levels();report=dict(node=a.node,refinement=a.refinement,cases={},selection='before hydrologic warmup; empty initialized inventory' if a.preflight else 'actual opening date/time; largest mean physical surface-flow face: noon magnitude P50 / lowest 30-noon mean')
  # Fixed geographic controls from the preceding failed sample, chosen before
  # this evolution. Camera scale/coordinates are held between normal/dry cases.
  prior=json.loads((ROOT/f'build/watershed-20261104/packages/{a.node}/normal/view.json').read_text(encoding='utf-8'))
- for label,day in [('normal',normal),('dry',dry)]:
-  out=a.input/'packages'/str(a.node)/label;out.mkdir(parents=True,exist_ok=True)
-  frame=np.load(wd/'daily'/f'{day:04}.npz');stage=dry_level.copy();stage[frame['cells']]=frame['stage']
+ for label,day in cases:
+  out=a.input/'packages'/f'refine-{a.refinement}'/str(a.node)/label;out.mkdir(parents=True,exist_ok=True)
+  frame=dict(cells=np.array([],dtype=np.int32),stage=np.array([]),volume=np.array([]),seconds=27000.) if a.preflight else read_frame(wd,label,day,ledger);stage=dry_level.copy();stage[frame['cells']]=frame['stage'];hour=float(frame['seconds']/3600)
   faces=mesh.geometry(stage.tolist());wet=_core.watershed_wet_faces(faces)[:,2:].reshape(-1,3,4)
   A,B,C=wet[:,0],wet[:,1],wet[:,2]
   area=abs((B[:,0]-A[:,0])*(C[:,1]-A[:,1])-(B[:,1]-A[:,1])*(C[:,0]-A[:,0]))*.5
@@ -66,7 +75,8 @@ def main():
   (out/'terrain.bin').write_bytes(raw)
   (out/'watershed.bin').write_bytes(b'ZWS1'+struct.pack('<I',len(faces))+faces.astype('<f8').tobytes())
   year=day//336;doy=day%336
-  info=dict(source=dict(node=a.node,seed=42,lat=j['meta']['lat'],lon=j['meta']['lon'],generator_kernel_sha256=ledger['kernel_sha256']),islands=islands,hydro=dict(watershed_snapshot=1,year=year,day_of_year=doy,scope='accepted conservative local river/lake inventory snapshot'),villages=[],docks=[],missing_products=['updated landcover/lithology','resources','settlements','rockwall survey'])
+  solid=json.loads((md/'solid-ledger.json').read_text(encoding='utf-8'))
+  info=dict(source=dict(node=a.node,seed=42,lat=j['meta']['lat'],lon=j['meta']['lon'],geometry_kernel_sha256=solid['kernel_sha256'],water_kernel_sha256=None if a.preflight else ledger['kernel_sha256']),islands=islands,hydro=dict(watershed_snapshot=1,year=year,day_of_year=doy,hour=hour,scope='before hydrologic warmup; initialized empty inventory' if a.preflight else 'accepted conservative river/lake inventory at recorded source time'),villages=[],docks=[],missing_products=['updated landcover','resources','settlements','rockwall survey'])
   write(out/'world.json',info)
   (out/'sites.tsv').write_text(''.join(f"island\t{b['id']}\t{b['rim_m']}\t{b['cliff_m']}\t{b['keel_m']}\t{b['max_shore_m']}\n" for b in islands),encoding='utf-8')
   P=wx[f'precip_mm_{year}'];T=wx[f'temp_c_{year}']
@@ -79,16 +89,23 @@ def main():
    query=np.array([[x,z,source['island']]],dtype=np.float64)
    sampled=_core.watershed_geometry_probe(np.ascontiguousarray(background),g['island_id'],x0,z0,res,faces,query)[0]
    y=float(max(sampled[0],sampled[1]));dy=y-old['target'][1]
-   moments.append(dict(name=old['name'],target=[x,y,z],eye=[old['eye'][0],old['eye'][1]+dy,old['eye'][2]],height_probes=old['height_probes']))
+   eye_sample=_core.watershed_geometry_probe(np.ascontiguousarray(background),g['island_id'],x0,z0,res,faces,np.array([[old['eye'][0],old['eye'][2],source['island']]],dtype=np.float64))[0]
+   moments.append(dict(name='previous_main' if old['name']=='main' else old['name'],target=[x,y,z],eye=[old['eye'][0],max(old['eye'][1]+dy,float(eye_sample[0])+35),old['eye'][2]],height_probes=old['height_probes']))
+  if not a.preflight:
+   path=gauge['cells'];at=len(path)//2;cell=path[at];local=state['triangles'][state['triangles'][:,3]==cell,:3].ravel();bottom=int(local[np.argmin(n[local,2]+n[local,3])]);center=state['cell_metrics'][cell,:2];point=n[bottom,:2]*.99+center*.01
+   before=state['cell_metrics'][path[max(0,at-1)],:2];after=state['cell_metrics'][path[min(len(path)-1,at+1)],:2];direction=after-before;length=max(1e-9,float(np.linalg.norm(direction)));normal=np.array([-direction[1],direction[0]])/length;eye=point+normal*120
+   query=np.array([[point[0],point[1],source['island']],[eye[0],eye[1],source['island']]],dtype=np.float64);sample=_core.watershed_geometry_probe(np.ascontiguousarray(background),g['island_id'],x0,z0,res,faces,query)
+   y=float(max(sample[0,0],sample[0,1]));moments.insert(0,dict(name='current_main',target=[float(point[0]),y,float(point[1])],eye=[float(eye[0]),float(max(y+80,sample[1,0]+35)),float(eye[1])],height_probes=[[float(point[0]),float(point[1])]]))
   # Interior triangle centroids avoid assigning an ambiguous two-sided cell
   # stage to a shared edge. A deterministic sample covers all wet positions.
-  centroids=wet.mean(axis=1);take=np.linspace(0,len(centroids)-1,min(1500,len(centroids)),dtype=int)
+  centroids=wet.mean(axis=1) if len(wet) else faces[:,2:].reshape(-1,3,4).mean(axis=1);take=np.linspace(0,len(centroids)-1,min(1500,len(centroids)),dtype=int)
   queries=centroids[take][:,[0,1]].tolist()
   queries.extend([[m['target'][0],m['target'][2]] for m in moments])
-  write(out/'view.json',dict(node=a.node,label=label,day=doy,year=year,moments=moments,queries=queries,diagnostic_sample=True))
+  write(out/'view.json',dict(node=a.node,label=label,day=doy,year=year,hour=hour,moments=moments,queries=queries,diagnostic_sample=True))
   (out/'focus.tsv').write_text(''.join(' '.join(map(str,m['target']))+'\n' for m in moments),encoding='utf-8')
   write(out/'manifest.json',{f.name:hashlib.sha256(f.read_bytes()).hexdigest() for f in out.iterdir() if f.is_file() and f.name!='manifest.json'})
-  report['cases'][label]=dict(day=day,year=year,day_of_year=doy,inventory_m3=inventory,mesh_volume_m3=actual_volume,volume_error_m3=volume_error,wet_area_m2=float(sum(area)),maximum_depth_m=float(np.max(wet[:,:,3]-wet[:,:,2])),faces=len(faces),outlet_m3_day=float(daily['exit_m3'][day]))
+  gauge_flow=None if a.preflight else (float(frame['flow'][gauge['face']]*gauge['orientation']) if label=='opening' else float(curve[day-start_day]))
+  report['cases'][label]=dict(day=day,year=year,day_of_year=doy,hour=hour,inventory_m3=inventory,mesh_volume_m3=actual_volume,volume_error_m3=volume_error,wet_area_m2=float(sum(area)),maximum_depth_m=float(np.max(wet[:,:,3]-wet[:,:,2])) if len(wet) else 0.,faces=len(faces),outlet_m3_day=None if a.preflight else float(daily['exit_m3'][day-start_day]),gauge_m3s=gauge_flow)
   print(a.node,label,report['cases'][label],flush=True)
- write(md/'package-report.json',report)
+ write(md/('preflight-report.json' if a.preflight else 'package-report.json'),report)
 if __name__=='__main__':main()
