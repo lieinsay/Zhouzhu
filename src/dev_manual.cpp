@@ -25,6 +25,7 @@
 // python tools/local-watershed-package.py --help：封装同一演化网格和实际库存；随后沿用watershed-view.py与watershed-check-game.py逐点核对。
 // python tools/local-watershed-audit.py --help：量测真实出口、谷底路径、原湖盆源格区域与实际水面体积；--case-gauge surface-outlet按主河地表出口选平枯水日，封包共用审计日期。
 // python tools/local-watershed-refinement.py --help：按实际水路、蓄水范围和只读地形汇流生成加密提示；--focus-only 仅加密目标水路与实测湿区，仍须复查覆盖；evolve --refinement-mask 从同一初态重算，不导入末态高程。
+// python tools/local-watershed-retention.py --help：按源三角网的真实出流坎量测深水洼地库存、枯水连通与最低库存界；只读量测，不改写游戏水面。
 #include "dev_manual.h"
 
 #include "input_actions.h"
