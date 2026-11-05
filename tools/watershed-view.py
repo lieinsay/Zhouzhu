@@ -3,7 +3,7 @@ from pathlib import Path
 import argparse,json,re,subprocess,time,sys,hashlib
 ROOT=Path(__file__).resolve().parents[1]
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--package',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--pixels',action='store_true');p.add_argument('--timeout',type=int,default=300)
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--package',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--pixels',action='store_true');p.add_argument('--timeout',type=int,default=300);p.add_argument('--render-freeze',type=Path,help='核对本轮共同冻结的DLL、取景脚本与水文内核版本')
  a=p.parse_args();out=a.output.resolve();package=a.package.resolve();out.mkdir(parents=True,exist_ok=True)
  manifest=json.loads((package/'manifest.json').read_text(encoding='utf-8'))
  for name,expected in manifest.items():
@@ -15,6 +15,13 @@ def main():
  if a.pixels:command+=['--pixels']
  started=time.monotonic();timed_out=False
  extension_sha256=hashlib.sha256((ROOT/'game/bin/zhouzhu.windows.template_debug.x86_64.dll').read_bytes()).hexdigest()
+ view_script_sha256=hashlib.sha256((ROOT/'game/tests/watershed_view.gd').read_bytes()).hexdigest()
+ render_freeze_sha256=None
+ if a.render_freeze:
+  frozen=a.render_freeze.read_bytes();freeze=json.loads(frozen);render_freeze_sha256=hashlib.sha256(frozen).hexdigest()
+  if extension_sha256!=freeze['render_dll_sha256'] or view_script_sha256!=freeze['view_script_sha256']:raise ValueError('game DLL/view script differs from the shared render freeze')
+  source=json.loads((package/'world.json').read_text(encoding='utf-8'))['source']
+  if source.get('water_kernel_sha256')!=freeze['water_kernel_sha256']:raise ValueError('package water kernel differs from the shared render freeze')
  package_sha256={name:hashlib.sha256((package/name).read_bytes()).hexdigest() for name in ('terrain.bin','watershed.bin','weather.tsv','world.json','view.json')}
  with (out/'engine.log').open('wb') as log:
   proc=subprocess.Popen(command,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW)
@@ -33,6 +40,8 @@ def main():
    (out/'game-report.json').write_text(normalized,encoding='utf-8')
   report=json.loads(normalized)
  checked=code or (2 if 'ERROR:' in log or not report.get('done') else 0)
- result=dict(command=command,engine_exit=code,checked_exit=checked,timed_out=timed_out,wall_seconds=time.monotonic()-started,pixels=a.pixels,production_group_world=True,nonfinite_metadata_normalized=metadata_normalized,extension_sha256=extension_sha256,package_sha256=package_sha256)
+ render_unchanged=extension_sha256==hashlib.sha256((ROOT/'game/bin/zhouzhu.windows.template_debug.x86_64.dll').read_bytes()).hexdigest() and view_script_sha256==hashlib.sha256((ROOT/'game/tests/watershed_view.gd').read_bytes()).hexdigest()
+ if not render_unchanged:checked=checked or 3
+ result=dict(command=command,engine_exit=code,checked_exit=checked,timed_out=timed_out,wall_seconds=time.monotonic()-started,pixels=a.pixels,production_group_world=True,nonfinite_metadata_normalized=metadata_normalized,extension_sha256=extension_sha256,view_script_sha256=view_script_sha256,render_freeze_sha256=render_freeze_sha256,render_unchanged=render_unchanged,package_sha256=package_sha256)
  (out/'run.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8');print(json.dumps(result,ensure_ascii=False));print(log[-2000:]);return checked
 if __name__=='__main__':sys.exit(main())

@@ -58,6 +58,8 @@ python tools/watershed-check-game.py --source build/local-watershed-20261105-v4 
 
 启动前核对隔离包清单，游戏回读核对该次运行记录的包哈希，避免把后来重封的包与旧画面混用。每次游戏记录DLL哈希；同轮比较必须相同。
 
+最终批次给`watershed-view.py`传入`--render-freeze build/local-watershed-20261105-v4/render-freeze.json`，启动前同时核对共同DLL、取景脚本和包内水文内核；运行结束再次核对DLL与脚本未变。冻结清单的哈希随每次运行保存，拒绝把不同版本拼成同轮比较。
+
 `--preflight`仅封装预热前的零初始库存地形；`--snapshot-day`封装已接受的指定日正午状态，用于水面读入预验。这两种结果均有独立标签。完整样板按`opening / normal / dry`输出，运行标识、域重算次数和快照时刻逐份核对，拒绝复用旧批次残留水面。
 
 
