@@ -92,7 +92,7 @@ def compare_steps(a):
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--input',type=Path,default=ROOT/'build/local-watershed-20261105-v4');p.add_argument('--node',type=int,required=True);p.add_argument('--refinement',type=int,default=2);p.add_argument('--step',type=float,default=10800);p.add_argument('--run-tag',default='');p.add_argument('--initial-depth',type=float,default=0)
- p.add_argument('--compare-step',type=float);p.add_argument('--compare-tag',default='dt1p5h-v4');p.add_argument('--gauge-run',type=Path)
+ p.add_argument('--compare-step',type=float);p.add_argument('--compare-tag',default='dt1p5h-blocks-v4');p.add_argument('--gauge-run',type=Path)
  a=p.parse_args()
  if a.compare_step is not None:compare_steps(a);return
  d=a.input/str(a.node);md=d/f'refine-{a.refinement}';wd=md/(f'water-step-{a.step:g}-init-{a.initial_depth:g}'+('-'+a.run_tag if a.run_tag else ''))
@@ -184,6 +184,7 @@ def main():
   flow=instant if label=='opening' else float(curve[day-start_day]);head_low=np.zeros(len(cm));head_low[fr['cells']]=fr['head_lo'];section=gauge_section(s,gauge,stage,head_low,flow) if gauge['mode']!='underground_exit' else None
   core_mask=np.zeros(len(cm),dtype=bool);core_mask[normal_core]=True;core_roots={root(int(k)) for k in normal_core if volume[k]>0}
   core_state=dict(**wet_measure(geom[core_mask[tri[:,3]]]),inventory_m3=float(sum(volume[normal_core])),wet_components_in_region=len(core_roots),surface_connected_to_measured_main=any(path_set&set(groups[k]) for k in core_roots),definition='fixed normal 1 cm near-level footprint; physical wet connection at this actual instant; no depth or biological-passage guarantee')
+  core_floor=wet_measure(geom[core_mask[tri[:,3]]&floor_tri]);core_state.update(fixed_floor_wet_area_m2=core_floor['area_m2'],fixed_floor_water_column_volume_m3=core_floor['volume_m3'])
   report['cases'][label]=dict(day=int(day),hour=float(fr['seconds']/3600),whole_domain_outlet_m3_day=float(ds['exit_m3'][day-start_day]),main_gauge_m3s=flow,gauge_section=section,main=stem,water_geometry=all_wet,fixed_lake_component=lake,surface_components_count=len(groups),largest_surface_components=components,fixed_normal_waterbody_region=tracked,fixed_normal_near_level_core=core_state)
   print(a.node,label,report['cases'][label],flush=True)
  report['accepted_substep_minimum']=dict(available=False)
@@ -193,6 +194,7 @@ def main():
   normal_mask=np.zeros(len(cm),dtype=bool);normal_mask[normal_region]=True
   report['accepted_substep_minimum']=dict(available=True,sampled_states=water['minimum_sampled_states'],definition='pointwise lower envelope at accepted substep boundaries, including evaluation start; not one simultaneous snapshot or a continuous-time/biological guarantee',whole_domain=dict(**measure,inventory_lower_bound_m3=float(sum(minimum_volume))),old_lake_region=dict(**wet_measure(minimum_geometry[region[tri[:,3]]]),inventory_lower_bound_m3=float(sum(minimum_volume[region]))),normal_waterbody_region=dict(**wet_measure(minimum_geometry[normal_mask[tri[:,3]]]),inventory_lower_bound_m3=float(sum(minimum_volume[normal_region]))),main=dict(continuous_gt3_m=longest(distance,depth,3),continuous_gt1_5_m=longest(distance,depth,1.5),includes_lake_and_backwater=True))
   report['accepted_substep_minimum']['normal_near_level_core']=dict(**wet_measure(minimum_geometry[core_mask[tri[:,3]]]),inventory_lower_bound_m3=float(sum(minimum_volume[normal_core])))
+  core_floor=wet_measure(minimum_geometry[core_mask[tri[:,3]]&floor_tri]);report['accepted_substep_minimum']['normal_near_level_core'].update(fixed_floor_wet_area_m2=core_floor['area_m2'],fixed_floor_water_column_volume_m3=core_floor['volume_m3'])
  # The pointwise envelope is a lower bound, not a simultaneous lake stock.
  # Actual noon snapshots give an observed upper bound on the sampled minimum.
  normal_mask=np.zeros(len(cm),dtype=bool);normal_mask[normal_region]=True
