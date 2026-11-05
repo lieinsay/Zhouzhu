@@ -90,3 +90,18 @@ python tools/local-watershed-audit.py --node 4398 --refinement 2 --run-tag close
 2026-11-06，`dce63e5`按实际Jacobian依赖块预测水位，全部行仍进入原全局方程和原接受检查。4398同一实际检查点的一日重放1119s→258.5s，水账差-7.46e-8m³；自适应子步不同，不能称时间步收敛。6068原故障区间14日重放通过。当前完整运行标签为`closed-blocks-v4`，半步长对照为`dt1p5h-blocks-v4`。
 
 为保留已完成的真实预热，当前四样本分别从4398的第20/0日日末、6068的第1000/300日日末检查点接续（依次为2/4档），物理V4模型、地形、材料与气象史相同。`run-info.json`及最终账本保存检查点路径、SHA、生产内核、日期和初始库存；原冷启动记录及检查点保留。续算预算从各自`start_day`起算，量测期统一从第1008日开始，完整后3年预算单列，不将续算账冒充从空库开始的六年总账。来源清单见试验目录`block-continuations.json`，固定内核见`solver-freeze-blocks.json`。
+
+### 按本轮实际水路重选加密域
+
+6068基线已完成，但旧加密域沿用前一预算样板，其新主河和最深保水点仍有100m基础格。旧结果可核对库存和求解，不能冒充目标河槽的50/25m空间对照。4398旧长序列分别在第320/120日检查点停止；它们没有完整量测期，不出具平枯水结论。
+
+`local-watershed-refinement.py`使用当前C++只读汇流、已接受水面的真实湿区、两条不依赖深度的实测地表主干及显著支流，连同触及洼地的完整潜在蓄水范围生成0/1网格提示。选择五个实际大水体仅限定详细解析样本，不改变生成规则或水体数量。未完成运行只读检查点零时刻；工具用零强迫的一秒探针恢复原生水头和流量，仅采用推进前的库存，后续一步丢弃，不能充当真实气象量测。
+
+```text
+python tools/local-watershed-refinement.py --input build/local-watershed-20261105-v4 --node 4398 --output build/local-watershed-refined-20261106/4398
+python tools/local-watershed.py evolve --output build/local-watershed-refined-20261106 --node 4398 --refinement 2 --refinement-mask build/local-watershed-refined-20261106/4398/refinement.npy
+```
+
+新目录须先放入逐SHA核对相同的`initial.npz / source.json / weather.npz / weather-source.json / appearance.npz`。`evolve`仍从该原始PL初态及R/S库存开始，只执行相同20万年窗口；不得把旧末态加密后再累加一次窗口。来源清单另存`refinement-source.json`，网格提示不导入任何目标深度或末态高程。
+
+本轮4398的完整选定加密范围在25m档超过当前游戏400万面上限，因此两岛共同采用50m和约33.33m两档，原岛形、求解流域及源输入不变。实际几何覆盖、离散误差与河槽充分解析程度仍须分别实测，不能从档名推定通过。新批次沿用共同冻结水文核和游戏，原基线及其图像保留。

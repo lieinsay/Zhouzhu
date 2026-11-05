@@ -51,15 +51,22 @@ def prepare(a):
  print('prepared',a.node,sorted(initial),flush=True)
 
 def evolve(a):
- d=a.output/str(a.node);s=json.loads((d/'source.json').read_text(encoding='utf-8'));fields=dict(np.load(d/'initial.npz'));pilot=ROOT/'build/watershed-20261104/budget'/str(a.node)
- old=np.load(pilot/'fields.npz');assert np.array_equal(old['island_id'],fields['island_id'])
- refine=np.zeros(fields['height'].shape,dtype=np.uint8);refine.ravel()[np.load(pilot/'watershed-shapes.npz')['cells']]=1
- for b in json.loads((pilot/'source.json').read_text(encoding='utf-8'))['basins']:
-  if b['island']==s['island']:refine.ravel()[b['cells']]=1
+ d=a.output/str(a.node);s=json.loads((d/'source.json').read_text(encoding='utf-8'));fields=dict(np.load(d/'initial.npz'))
+ if a.refinement_mask:
+  refine=np.load(a.refinement_mask,allow_pickle=False)
+  if refine.shape!=fields['height'].shape or refine.dtype!=np.uint8 or not np.all((refine==0)|(refine==1)):raise ValueError('refinement mask must be a same-source uint8 0/1 raster')
+  refinement_source=dict(path=str(a.refinement_mask.resolve()),sha256=hashlib.sha256(a.refinement_mask.read_bytes()).hexdigest(),scope='mesh selection only; heights and inventories restart from the unchanged pre-window source')
+ else:
+  pilot=ROOT/'build/watershed-20261104/budget'/str(a.node);old=np.load(pilot/'fields.npz');assert np.array_equal(old['island_id'],fields['island_id'])
+  refine=np.zeros(fields['height'].shape,dtype=np.uint8);refine.ravel()[np.load(pilot/'watershed-shapes.npz')['cells']]=1
+  for b in json.loads((pilot/'source.json').read_text(encoding='utf-8'))['basins']:
+   if b['island']==s['island']:refine.ravel()[b['cells']]=1
+  refinement_source=dict(scope='legacy pilot river/basin footprints; inspect actual feature coverage before treating this as a spatial control')
  meta=s['island_metadata'];origin=dict(res_m=meta['raster']['res_m'],x0_km=meta['raster']['origin_km'][0],y0_km=meta['raster']['origin_km'][1])
  start=time.monotonic();mesh=_core.local_mesh_create(fields,dict(refine=refine),s['strat_raw'][s['island']],s['island'],a.refinement,origin)
  md=mesh.state();print('mesh',a.node,a.refinement,'nodes',len(md['nodes']),'triangles',len(md['triangles']),'cells',len(md['cell_metrics']),flush=True)
  out=d/f'refine-{a.refinement}';out.mkdir(parents=True,exist_ok=True)
+ write(out/'refinement-source.json',refinement_source)
  def progress(step,years):print(a.node,a.refinement,'accepted step',step,'years',years,'seconds',time.monotonic()-start,flush=True)
  ledger=mesh.evolve(_core.make_config(flat_config(s['config'])),42,progress);save_mesh(mesh,out)
  write(out/'solid-ledger.json',dict(**ledger,seconds=time.monotonic()-start,kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest()))
@@ -149,5 +156,6 @@ def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['prepare','evolve','hydraulic','water','appearance']);p.add_argument('--node',type=int,required=True);p.add_argument('--output',type=Path,default=ROOT/'build/local-watershed-20261105-v4');p.add_argument('--refinement',type=int,default=2);p.add_argument('--days',type=int,default=0);p.add_argument('--warmup',type=int,default=3);p.add_argument('--step',type=float,default=10800.);p.add_argument('--initial-depth',type=float,default=0.);p.add_argument('--trace',action='store_true');p.add_argument('--run-tag',default='')
  restart=p.add_mutually_exclusive_group();restart.add_argument('--resume-checkpoint',type=Path);restart.add_argument('--domain-hints',type=Path,help='复用同一输入已发现的分水岭扩域范围，仍从初态重算')
  p.add_argument('--whole-island',action='store_true',help='诊断全岛；默认求解源径流最大流域与既定河谷、湖盆所在完整流域')
+ p.add_argument('--refinement-mask',type=Path,help='evolve使用同源0/1栅格选数值加密域；不导入任何末态高程或剥蚀量')
  a=p.parse_args();{'prepare':prepare,'evolve':evolve,'hydraulic':hydraulic,'water':hydro,'appearance':appearance}[a.action](a)
 if __name__=='__main__':main()

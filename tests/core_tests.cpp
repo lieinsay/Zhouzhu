@@ -7561,6 +7561,7 @@ void test_dev_manual() {
     check(manual_text.find("tools/watershed-volume-audit.py --help")!=std::string::npos,"三维河床体积独立量测有操作手册入口");
     check(manual_text.find("tools/local-watershed.py --help")!=std::string::npos && manual_text.find("tools/local-watershed-package.py --help")!=std::string::npos,"局部守恒演化与河湖库存样板有操作手册入口");
     check(manual_text.find("tools/local-watershed-audit.py --help")!=std::string::npos,"河湖库存与实际连通路径有量测入口");
+    check(manual_text.find("tools/local-watershed-refinement.py --help")!=std::string::npos && manual_text.find("--refinement-mask")!=std::string::npos,"真实水路覆盖与同源初态加密有操作入口");
     // input_actions.h 里注释写着「开发者：」的动作，说明里都得有一条
     std::ifstream in(std::string(ZHOUZHU_SOURCE_DIR) + "/src/input_actions.h", std::ios::binary);
     check(bool(in), "读得到 src/input_actions.h");
