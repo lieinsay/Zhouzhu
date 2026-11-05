@@ -507,7 +507,10 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
     std::vector<RiverCut> river_cuts;
     std::vector<std::vector<const skyisle::island::WaterBedFace*>> watershed_quads;
     if(p_terrain.get_watershed() && step<=32)watershed_quads.resize(size_t(N)*N);
-    if(!watershed_quads.empty()) for(const auto& f:p_terrain.get_watershed()->faces) {
+    if(!watershed_quads.empty()) {
+    const auto&source=*p_terrain.get_watershed();
+    for(size_t index:source.query_faces(mesh.origin_x,mesh.origin_z,mesh.origin_x+N*step,mesh.origin_z+N*step)) {
+        const auto&f=source.faces[index];
         double xmin=1e100,xmax=-1e100,zmin=1e100,zmax=-1e100;
         for(const auto&v:f.v) {xmin=std::min(xmin,v.x);xmax=std::max(xmax,v.x);zmin=std::min(zmin,v.z);zmax=std::max(zmax,v.z);}
         if(xmax>=mesh.origin_x && xmin<=mesh.origin_x+N*step && zmax>=mesh.origin_z && zmin<=mesh.origin_z+N*step) {
@@ -525,6 +528,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                 if(intersects)watershed_quads[size_t(r)*N+c].push_back(&f);
             }
         }
+    }
     }
     auto watershed_quad=[&](int i,int j) {
         if(watershed_quads.empty() || watershed_quads[size_t(i)*N+j].empty())return false;

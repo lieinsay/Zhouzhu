@@ -14,6 +14,9 @@ void test_watershed_view() {
     WorldTerrain terrain(g,{island},42);terrain.set_watershed(source);
     check(std::fabs(terrain.sample_raw(30,22).top-15)<1e-10,"生产地形查询直接读取源三角面");
     check(std::fabs(source->stage(30,22,0)-20.5)<1e-10,"生产查询不按旧日指数重算水位");
+    auto spatial=*source;auto far=source->faces.front();for(auto&v:far.v){v.x+=200;v.z+=200;}spatial.faces.push_back(far);spatial.index();
+    const auto nearby=spatial.query_faces(20,20,40,24);
+    check(nearby.size()==2 && nearby[0]==0 && nearby[1]==1,"地形与水面按原顺序查询局部源面并排除远处面");
     const auto keys=watershed_chunks(*source,512);const auto water=watershed_river_mesh(*source,keys[0],512);
     check(!water.empty() && water.positions.size()/3==water.custom0.size()/4,"生产水面有对应源深度属性");
     bool levels=true;for(size_t k=1;k<water.positions.size();k+=3)levels&=std::fabs(water.positions[k]-20.5)<1e-6;

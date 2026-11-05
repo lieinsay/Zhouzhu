@@ -42,7 +42,7 @@ std::vector<RiverChunkKey> watershed_chunks(const WatershedGeometry& source,doub
 RiverMesh watershed_river_mesh(const WatershedGeometry& source,const RiverChunkKey& key,double chunk) {
     RiverMesh m;m.key=key;m.origin_x=key.ix*chunk;m.origin_z=key.iz*chunk;
     std::vector<WaterBedFace> selected;
-    for(const auto& f:source.faces)if(f.kind==1 && chunk_of(f,chunk).packed()==key.packed())selected.push_back(f);
+    for(size_t index:source.query_faces(m.origin_x,m.origin_z,m.origin_x+chunk,m.origin_z+chunk)){const auto&f=source.faces[index];if(f.kind==1 && chunk_of(f,chunk).packed()==key.packed())selected.push_back(f);}
     for(const auto& f:skyisle::island::wet_faces(selected)) {
         int base=int(m.positions.size()/3);
         const auto&a=f.v[0];const auto&b=f.v[1];
@@ -63,7 +63,8 @@ RiverMesh watershed_river_mesh(const WatershedGeometry& source,const RiverChunkK
 }
 LakeMesh watershed_lake_mesh(const WatershedGeometry& source,const RiverChunkKey& key,double chunk) {
     LakeMesh m;std::vector<WaterBedFace> selected;
-    for(const auto& f:source.faces)if(f.kind==2 && chunk_of(f,chunk).packed()==key.packed())selected.push_back(f);
+    const double x0=key.ix*chunk,z0=key.iz*chunk;
+    for(size_t index:source.query_faces(x0,z0,x0+chunk,z0+chunk)){const auto&f=source.faces[index];if(f.kind==2 && chunk_of(f,chunk).packed()==key.packed())selected.push_back(f);}
     for(const auto& f:skyisle::island::wet_faces(selected)) {
         const int base=int(m.positions.size()/3);
         for(const auto& v:f.v) {
