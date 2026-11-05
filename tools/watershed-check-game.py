@@ -6,7 +6,13 @@ ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT/'extern/skyi
 from skyisle_gen import _core
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('--source',type=Path,required=True);p.add_argument('--package',type=Path,required=True);p.add_argument('--game',type=Path,required=True);a=p.parse_args()
- report=json.loads((a.game/'game-report.json').read_text(encoding='utf-8'));meta=json.loads((a.package/'view.json').read_text(encoding='utf-8'));g=dict(np.load(a.source/str(int(meta['node']))/'fields.npz'));j=json.loads((a.source/str(int(meta['node']))/'island.json').read_text(encoding='utf-8'));island=1 if int(meta['node'])==6068 else 0
+ report=json.loads((a.game/'game-report.json').read_text(encoding='utf-8'));meta=json.loads((a.package/'view.json').read_text(encoding='utf-8'));d=a.source/str(int(meta['node']));island=1 if int(meta['node'])==6068 else 0
+ if (d/'initial.npz').exists():
+  j=json.loads((d/'source.json').read_text(encoding='utf-8'))['island_metadata']
+  terrain=(a.package/'terrain.bin').read_bytes();version,H,W,res,x,z=struct.unpack_from('<IIIddd',terrain,4);assert version==8
+  g=dict(surface_ground_m=np.frombuffer(terrain,dtype='<f4',count=H*W,offset=40).astype(np.float64).reshape(H,W),island_id=np.frombuffer(terrain,dtype='u1',count=H*W,offset=40+8*H*W).astype(np.int16).reshape(H,W))
+ else:
+  g=dict(np.load(d/'fields.npz'));j=json.loads((d/'island.json').read_text(encoding='utf-8'))
  data=(a.package/'watershed.bin').read_bytes();count=struct.unpack_from('<I',data,4)[0];faces=np.frombuffer(data,dtype='<f8',offset=8).reshape(count,14).copy();x0=j['raster']['origin_km'][0]*1000+50;z0=-j['raster']['origin_km'][1]*1000+50
  valid=[r for r in report['readings'] if r['bed'] is not None]
  q=np.array([[r['x'],r['z'],island] for r in valid],dtype=np.float64)
