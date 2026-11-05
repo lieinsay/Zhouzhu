@@ -135,6 +135,8 @@ def hydro(a):
   if r['moment_day']>=0:
    index=np.flatnonzero(moment['volume']>0).astype(np.int32);np.savez_compressed(out/'opening-state.npz',cells=index,stage=moment['stage'][index],head_lo=moment['low'][index],volume=moment['volume'][index],flow=moment['flow'],day=r['moment_day'],seconds=r['moment_seconds'],run_id=run_id,attempt=attempt)
  if 'mean_absolute_transfer_m3s' in r:arrays['mean_absolute_transfer_m3s']=r.pop('mean_absolute_transfer_m3s')
+ for key in ('conduit_return','ground_from','ground_to','mean_ground_transfer_m3s','ground_external_m3','direct_runoff_outlet_m3','minimum_volume','minimum_stage','minimum_low'):
+  if key in r:arrays[key]=r.pop(key)
  faces=r.pop('outlet_faces');volumes=r.pop('outlet_volumes');offsets=np.r_[0,np.cumsum([len(v) for v in faces])].astype(np.int64)
  arrays.update(outlet_offsets=offsets,outlet_faces=np.array([x for row in faces for x in row],dtype=np.int32),outlet_m3=np.array([x for row in volumes for x in row]))
  np.savez_compressed(out/'daily-summary.npz',**arrays)
@@ -142,7 +144,7 @@ def hydro(a):
  print('water complete',a.node,a.refinement,json.dumps({k:v for k,v in r.items() if k not in ('selected_basins','stages','volumes','stages_low')}),flush=True)
 
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['prepare','evolve','hydraulic','water','appearance']);p.add_argument('--node',type=int,required=True);p.add_argument('--output',type=Path,default=ROOT/'build/local-watershed-20261105');p.add_argument('--refinement',type=int,default=2);p.add_argument('--days',type=int,default=0);p.add_argument('--warmup',type=int,default=3);p.add_argument('--step',type=float,default=21600.);p.add_argument('--initial-depth',type=float,default=0.);p.add_argument('--trace',action='store_true');p.add_argument('--run-tag',default='')
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['prepare','evolve','hydraulic','water','appearance']);p.add_argument('--node',type=int,required=True);p.add_argument('--output',type=Path,default=ROOT/'build/local-watershed-20261105-v4');p.add_argument('--refinement',type=int,default=2);p.add_argument('--days',type=int,default=0);p.add_argument('--warmup',type=int,default=3);p.add_argument('--step',type=float,default=10800.);p.add_argument('--initial-depth',type=float,default=0.);p.add_argument('--trace',action='store_true');p.add_argument('--run-tag',default='')
  restart=p.add_mutually_exclusive_group();restart.add_argument('--resume-checkpoint',type=Path);restart.add_argument('--domain-hints',type=Path,help='复用同一输入已发现的分水岭扩域范围，仍从初态重算')
  p.add_argument('--whole-island',action='store_true',help='诊断全岛；默认求解源径流最大流域与既定河谷、湖盆所在完整流域')
  a=p.parse_args();{'prepare':prepare,'evolve':evolve,'hydraulic':hydraulic,'water':hydro,'appearance':appearance}[a.action](a)

@@ -1,5 +1,11 @@
 # 局部守恒水域样板
 
+当前为V4验证。V3虽然在其定义的库存内收支闭合，却漏掉回压下的石灰岩地表容量；6068一个真实量测日对应约1.178亿m³容量缺口。这不是可以补加的水。原V3保留在`build/local-watershed-20261105/`作诊断，同一份初态、20万年R/S末态和气象逐字节复制到V4目录后，从空库重新求水位。两档地形已完成，不在末态追加侵蚀窗口。
+
+V4沿用已有概念地下快通路，零阻力通道的地下容积仍未解析，但每片开口的实际地表容积必须记入。返回泉满足`q_s≥0, H_g≤h_s, q_s(H_g-h_s)=0`：流出时同头，阻断时地下与地表各自持有水头，不能让泉口反向吞水。饱和开口允许实际地表漫溢。地下结点编号可大于地表单元数，并非额外地形；有限管道容量、真实含水层储量和管道三维位置尚未标定。材料基质渗漏仍用原单位梯度筛选先验作为外部交换，不新增浮石物性。
+
+V4检查点保留实际物理库存和水头、控制体代表与下一步步长，不能用V3检查点冒充V4初态。默认最大步长3小时，仍自适应细分；完整时序、离散/步长与同版游戏尚在验收中。
+
 2026-11-05用户授权：保持岛屿尺度，4398先做对局部守恒演化和河湖库存闭合，6068固定对照，不再事后拼接断面加深。生成器方案和模型边界见 [原生方案](../extern/skyisle-gen/docs/PLAN-LOCAL-CONSERVATIVE.md)。本工具不切换默认或正式故事包。
 
 所有过程算法在生成器C++中，Python只组织输入、文件和量测。专用解释器为`%LOCALAPPDATA%\venvs\skyisle\Scripts\python.exe`，NumPy2.5.2；在项目根使用：
@@ -9,15 +15,15 @@ python tools/local-watershed.py --help
 python tools/local-watershed.py prepare --node 4398
 python tools/local-watershed.py evolve --node 4398 --refinement 2
 python tools/local-watershed.py hydraulic --node 4398 --refinement 2
-python tools/local-watershed.py water --node 4398 --refinement 2 --days 2016 --warmup 3 --step 21600 --run-tag closed-v3 --whole-island
+python tools/local-watershed.py water --node 4398 --refinement 2 --days 2016 --warmup 3 --step 10800 --run-tag closed-armijo-v4 --whole-island
 python tools/local-watershed.py appearance --node 4398
-python tools/local-watershed-audit.py --node 4398 --refinement 2 --run-tag closed-v3
-python tools/local-watershed-package.py --node 4398 --refinement 2 --run-tag closed-v3
+python tools/local-watershed-audit.py --node 4398 --refinement 2 --run-tag closed-armijo-v4
+python tools/local-watershed-package.py --node 4398 --refinement 2 --run-tag closed-armijo-v4
 ```
 
 6068使用相同命令；`--refinement 4`是同一初态和窗口的离散对照，不能接在2档末态继续侵蚀。初始源数组重新捕获自窗口开始前；上一轮粗版水系仅作固定加密域参考，其预算和重建断面不得进入新地形。
 
-默认原始目录为`build/local-watershed-20261105/`。`solid-ledger.json`记固体去向及实际网格体积，`water-ledger.json`和`daily-summary.npz`记天气史、各日输入/出口/蒸发/渗漏/期末库存。逐日稀疏快照与干床基准共同恢复完整水面；不得逐日重置为定常河深。
+默认原始目录为`build/local-watershed-20261105-v4/`。`solid-ledger.json`记固体去向及实际网格体积，`water-ledger.json`和`daily-summary.npz`记天气史、各日输入/出口/蒸发/渗漏/期末库存。逐日稀疏快照与干床基准共同恢复完整水面；不得逐日重置为定常河深。
 
 `hydraulic/`沿用同一份演化地形，按下水平集连通性拆开含有多个隔绝湿区的控制体，保留原顶点和三角面。水头以高/低位保存；渗漏对实际湿床与源岩层的相交面积积分。检查点按运行、重算次数和日期单独保存，`latest-checkpoint.json`指向最新文件。重启保留库存、补偿水头、激活单元与步长，并回放完整天气史。
 
@@ -27,7 +33,9 @@ python tools/local-watershed-package.py --node 4398 --refinement 2 --run-tag clo
 
 独立量测还按每个水力控制体汇总裁剪湿面的三维体积，报告最大单元误差及绝对误差总和，避免全岛正负误差抵消。用于携带控制体编号的临时面副本只改整数标签，不改任何坐标、水位或封包。
 
-主河测站取量测期平均过流最大的实际地表水力面，沿实际通量主干追踪，地下段明确中断。该站流量由源高/低位水头调用同一原生通量公式读取，平水取逐日12点流量幅值中位日，枯水取最低30个正午样本均值的中间日。开局另按当前`StoryStart`和`WorldClock`的第85日7:30截取；水文步精确落到采样时刻。测站为一个离散过流面，报告同时给出其长度。
+地表输水主干按时均净通量与物理距离选取：沿各处最大地表出流，取累计`|Q|×距离`最大的路径；地下段、储水终点和时均环流明确中断。最大单个过流面另列，它可能在深湖内，不能直接称为主河。测站取选中路径的实际过流面。该站流量由源高/低位水头调用同一原生通量公式读取，平水取逐日12点流量幅值中位日，枯水取最低30个正午样本均值的中间日。开局另按当前`StoryStart`和`WorldClock`的历日索引85（四月初二）7:30截取；水文步精确落到采样时刻。测站为一个离散过流面，报告同时给出其长度。
+
+测站还量测模型上风水头下的实际PL过水面积、湿宽、最大/平均深度和法向平均流速。这是该离散过流面的断面量，不冒充完整两岸河宽；主干连续深水路径也可能包含湖段和回水，不能直接称为独立成槽长度。
 
 连续深水量测使用各控制体内地形最低通行鞍部路径，规则独立于1.5m/3m阈值；接边采用两侧较低水位，给出可核对的保守网格路径。旧湖盆对应源格区域作为固定地理对照，记录区域库存、连通明水分量及与主干的关系；分量可能包括相连河段，不能将其面积自动算作独立湖面积。
 
@@ -37,11 +45,13 @@ python tools/local-watershed-package.py --node 4398 --refinement 2 --run-tag clo
 
 库存还单列下伏基岩已达到固定下界的实际湿床面积及其上方水柱体积。该处当前使用零渗漏数值边界，不能当作已标定的浮石物性；床上可能仍有松散层。这部分体积是边界条件下的实测库存，不能据此宣称已证明自然留水能力。
 
+V4外排区分地表海岸过流面、显式概念地下出口及未解析沿岸坡面径流；基质渗漏另列。地下结点与泉口交换单独记账，不把入渗面和最后地下出域重复相加，也不补造地下管道几何。V3诊断中的旁路仍由总外排减已解析面通量得到并保留求和舍入差。时间步对照使用同一真实预热检查点、同一源网格与气象史、同一内核、测站和物理时刻。
+
 相机包含当前通量主干，以及上一轮固定河谷和湖盆位置。原生体积通过后，再用同一DLL顺序运行生产GroupWorld：
 
 ```text
-python tools/watershed-view.py --package build/local-watershed-20261105/packages/refine-2/4398/normal --output build/local-watershed-20261105/game/refine-2/4398-normal
-python tools/watershed-check-game.py --source build/local-watershed-20261105 --package build/local-watershed-20261105/packages/refine-2/4398/normal --game build/local-watershed-20261105/game/refine-2/4398-normal
+python tools/watershed-view.py --package build/local-watershed-20261105-v4/packages/refine-2/4398/normal --output build/local-watershed-20261105-v4/game/refine-2/4398-normal
+python tools/watershed-check-game.py --source build/local-watershed-20261105-v4 --package build/local-watershed-20261105-v4/packages/refine-2/4398/normal --game build/local-watershed-20261105-v4/game/refine-2/4398-normal
 ```
 
 实际像素使用既有屏外`--pixels`流程，不能新开可见窗口或固定有利天气；等待地形队列归零再保存。库存闭合、几何还原、流态适用性和目标河湖环境分别核对，不以其中一项代替另一项。
@@ -49,3 +59,18 @@ python tools/watershed-check-game.py --source build/local-watershed-20261105 --p
 启动前核对隔离包清单，游戏回读核对该次运行记录的包哈希，避免把后来重封的包与旧画面混用。每次游戏记录DLL哈希；同轮比较必须相同。
 
 `--preflight`仅封装预热前的零初始库存地形；`--snapshot-day`封装已接受的指定日正午状态，用于水面读入预验。这两种结果均有独立标签。完整样板按`opening / normal / dry`输出，运行标识、域重算次数和快照时刻逐份核对，拒绝复用旧批次残留水面。
+
+
+开局历日样板位于三年预热后的第4个源气象年，不是正式故事第0气象年的替换。游戏读取同一源年份、历日和钟点的天气，并记录/核对实际游戏日期。默认世界、正式开局和存档保持原状。
+
+V4在全部接受子步边界保存逐单元最低库存与水位包络，包含量测期初态。这是不同日期逐点极值形成的保守包络，不是同一时刻的快照，不能当作某天水面展示；可用于永久湿区、深水路径及库存下界。源数据缺少这些字段时明确记录，不以正午抽样冒充全天最小值。
+
+时间步对照使用同一真实预热检查点、网格、气象史、内核、测站与物理时刻：
+
+```text
+python tools/local-watershed-audit.py --node 4398 --refinement 2 --run-tag closed-armijo-v4 --compare-step 5400 --compare-tag dt1p5h-v4
+```
+
+`--gauge-run <已完成运行目录>`可让多档对照保持同一测站和选日参考。年度蓄量趋势与初态记忆另行报告，不能仅因预热三年便宣称已消除初态影响。
+
+完整V4第一次演算在6068第174日触发近静水Newton迭代停机，原目录与检查点保留。生成器`189d494`以Armijo充分下降修正数值迭代，不变更水文固定点和守恒接受阈值；同一第160日检查点到第174日日末重放通过，零重试、水账差5.67e-7m³。四个完整样本统一使用该内核从空库重算，运行标签为`closed-armijo-v4`；前三日`smoke-v4`只作启动预验。

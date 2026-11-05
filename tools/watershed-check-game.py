@@ -11,6 +11,7 @@ def main():
  if run['checked_exit']!=0 or not report.get('done'):raise ValueError('game execution did not complete successfully')
  for name,expected in run['package_sha256'].items():
   if Path(name).name!=name or hashlib.sha256((a.package/name).read_bytes()).hexdigest()!=expected:raise ValueError(f'game readback belongs to a different package: {name}')
+ if 'clock_date' in report and (int(report['clock_date']['day_of_year'])!=int(meta['day']) or abs(float(report['hour'])-float(meta.get('hour',12)))>1e-6):raise ValueError('observed game calendar/time differs from source snapshot')
  if (d/'initial.npz').exists():
   j=json.loads((d/'source.json').read_text(encoding='utf-8'))['island_metadata']
   terrain=(a.package/'terrain.bin').read_bytes();version,H,W,res,x,z=struct.unpack_from('<IIIddd',terrain,4);assert version==8
@@ -29,7 +30,7 @@ def main():
  missing_collision=sum(p['collision_y'] is None for shot in report['shots'] for p in shot['probes'])
  out=dict(node=int(meta['node']),label=meta['label'],native_vs_game_ground_probes=len(valid),outside_land_probes=len(report['readings'])-len(valid),
      maximum_ground_error_m=float(max(ground_error)),maximum_stage_error_m=float(max(water_error,default=0)),maximum_collision_error_m=float(max(collision,default=0)),
-     missing_collision_probes=missing_collision,images=[s.get('image') for s in report['shots']],all_visible_queues_empty=all(s['pending']==0 for s in report['shots']))
+     collision_probes=len(collision),missing_collision_probes=missing_collision,source_time_verified='clock_date' in report,images=[s.get('image') for s in report['shots']],all_visible_queues_empty=all(s['pending']==0 for s in report['shots']))
  out.update(missing_wet_probes=int(missing_wet),unexpected_wet_probes=int(unexpected_wet))
  out['accepted_source_readback']=out['maximum_ground_error_m']<.001 and out['maximum_stage_error_m']<.001 and out['maximum_collision_error_m']<.01 and missing_collision==0 and missing_wet==0 and unexpected_wet==0 and out['all_visible_queues_empty']
  (a.game/'source-check.json').write_text(json.dumps(out,ensure_ascii=False,indent=2),encoding='utf-8');print(json.dumps(out,ensure_ascii=False));return 0 if out['accepted_source_readback'] else 1

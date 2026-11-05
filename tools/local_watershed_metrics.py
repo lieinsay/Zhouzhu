@@ -4,45 +4,103 @@ from collections import deque
 import numpy as np
 
 
-def upstream_links(daily,faces,targets,include_underground):
-    """时均净流量图上的反向可达性，保留每一步的实际源面。"""
-    reverse={};mean=daily['mean_transfer_m3s'];source=daily['face_from'];target=daily['face_to']
+def directed_transfers(daily,faces):
+    mean=daily['mean_transfer_m3s'];source=daily['face_from'];target=daily['face_to']
     for fi,q in enumerate(mean):
         a,b=int(source[fi]),int(target[fi]);q=float(q)
         if q<0:a,b,q=b,a,-q
-        if q<=1e-12 or a<0 or b<0:continue
-        underground=set(map(int,faces[fi,:2]))!={a,b}
-        if include_underground or not underground:reverse.setdefault(b,[]).append((a,fi,underground))
-    links={int(k):(-1,-1,0,False) for k in targets};queue=deque(sorted(links))
+        if q<=1e-12 or a<0:continue
+        yield a,b,fi,set(map(int,faces[fi,:2]))!={a,b},q
+    if 'ground_from' in daily:
+        source=daily['ground_from'];target=daily['ground_to'];mean=daily['mean_ground_transfer_m3s']
+        for gi,q in enumerate(mean):
+            a,b=int(source[gi]),int(target[gi]);q=float(q)
+            if q<0:a,b,q=b,a,-q
+            if q>1e-12 and a>=0:yield a,b,-gi-1,True,q
+
+
+def upstream_links(daily,faces,targets,include_underground):
+    """时均净流量图上的反向可达性，保留每一步的实际源面。"""
+    reverse={}
+    for a,b,fi,underground,q in directed_transfers(daily,faces):
+        if b>=0 and (include_underground or not underground):reverse.setdefault(b,[]).append((a,fi,underground,q))
+    links={int(k):(-1,-1,0,False,0.) for k in targets};queue=deque(sorted(links))
     while queue:
         k=queue.popleft()
-        for before,fi,underground in reverse.get(k,[]):
-            if before not in links:links[before]=(k,fi,links[k][2]+1,underground);queue.append(before)
+        for before,fi,underground,q in reverse.get(k,[]):
+            if before not in links:links[before]=(k,fi,links[k][2]+1,underground,q);queue.append(before)
     return links
 
 
 def measured_connection(members,links,daily):
     candidates=[int(k) for k in members if int(k) in links]
     if not candidates:return dict(reachable=False)
-    k=min(candidates,key=lambda cell:(links[cell][2],cell));path=[k];faces=[];underground=0
+    k=min(candidates,key=lambda cell:(links[cell][2],cell));path=[k];faces=[];ground=[];rates=[];underground=0
     while links[k][0]>=0:
-        after,fi,_,below=links[k];faces.append(int(fi));underground+=int(below);path.append(int(after));k=after
-    mean=daily['mean_transfer_m3s']
-    return dict(reachable=True,cells=path,faces=faces,underground_transfers=underground,minimum_mean_flow_m3s=float(min(abs(mean[fi]) for fi in faces)) if faces else None,definition='fewest-face path with nonzero evaluation-mean net flow; not instantaneous passage or biological connectivity')
+        after,fi,_,below,q=links[k]
+        if fi>=0:faces.append(int(fi))
+        else:ground.append(-int(fi)-1)
+        rates.append(q);underground+=int(below);path.append(int(after));k=after
+    return dict(reachable=True,cells=path,faces=faces,ground_edges=ground,underground_transfers=underground,minimum_mean_flow_m3s=float(min(rates)) if rates else None,definition='fewest-edge path with nonzero evaluation-mean net flow; conduit junction IDs may exceed the physical-cell count; not instantaneous or biological passage')
 
 
-def gauge_and_stem(daily,faces):
+def gauge_section(state,gauge,stage,head_lo,oriented_flow):
+    a,b,u,v=map(int,state['faces'][gauge['face']]);raw_flow=oriented_flow*gauge['orientation'];up=a if raw_flow>=0 or b<0 else b
+    bed=state['nodes'][:,2]+state['nodes'][:,3];low,high=sorted((float(bed[u]),float(bed[v])));length=float(state['face_metrics'][gauge['face'],0]);depth=max(0.,float(stage[up]-low+head_lo[up]));span=high-low
+    width=length*min(1.,depth/span) if span>0 else (length if depth>0 else 0.)
+    area=.5*width*depth if span>0 and depth<span else length*max(0.,depth-span*.5)
+    mean_depth=area/width if width>0 else 0.;velocity=abs(oriented_flow)/area if area>0 else None
+    return dict(wet_width_m=width,area_m2=area,maximum_depth_m=depth,mean_depth_m=mean_depth,normal_velocity_ms=velocity,froude=velocity/(9.81*mean_depth)**.5 if mean_depth>0 and velocity is not None else None,definition='actual PL face section at the model upwind head; one grid flow face, not a full bank-to-bank river transect')
+
+
+def outlet_partition(daily,faces,first,last):
+    offsets=daily['outlet_offsets'];indices=daily['outlet_faces'][offsets[first]:offsets[last]];values=daily['outlet_m3'][offsets[first]:offsets[last]];surface=faces[indices,1]<0
+    actual_surface=float(np.sum(values[surface]));underground=float(np.sum(values[~surface]));total=float(np.sum(daily['exit_m3'][first:last]))
+    if 'ground_external_m3' in daily:
+        underground=float(np.sum(daily['ground_external_m3'][first:last]));direct=float(np.sum(daily['direct_runoff_outlet_m3'][first:last]));reconciliation=total-actual_surface-underground-direct
+        return dict(resolved_surface_outlet_m3=actual_surface,resolved_conceptual_underground_outlet_m3=underground,direct_unmodeled_runoff_m3=direct,arithmetic_reconciliation_m3=reconciliation,conceptual_bypass_or_roundoff_m3=direct+reconciliation,total_outlet_m3=total,definition='surface coast faces, explicit conduit export, and unmodeled coastal runoff are disjoint; matrix seep is separate')
+    return dict(resolved_surface_outlet_m3=actual_surface,resolved_conceptual_underground_outlet_m3=underground,conceptual_bypass_or_roundoff_m3=total-actual_surface-underground,total_outlet_m3=total,definition='bypass is explicit zero-stock source-to-exterior transfer without a resolved hydraulic face; residual differences also include summation roundoff; wet-bed seep is recorded separately')
+
+
+def gauge_and_stem(daily,faces,face_metrics=None):
     mean=daily['mean_transfer_m3s'];source=daily['face_from'];target=daily['face_to'];physical=[];exits=[];incoming={};outgoing={}
-    for k,q in enumerate(mean):
-        a,b=int(source[k]),int(target[k]);q=float(q)
-        if q<0:a,b,q=b,a,-q
-        if q<=1e-12 or a<0:continue
+    physical_ids=set()
+    for a,b,k,underground,q in directed_transfers(daily,faces):
         outgoing.setdefault(a,[]).append((q,b,k))
         if b>=0:incoming.setdefault(b,[]).append((q,a,k))
         else:exits.append((q,a,b,k))
-        if b>=0 and int(source[k])==int(faces[k,0]) and int(target[k])==int(faces[k,1]):physical.append((q,a,b,k))
-    surface_exits=[entry for entry in exits if faces[entry[3],1]<0]
+        if not underground:
+            physical_ids.add(k)
+            if b>=0:physical.append((q,a,b,k))
+    surface_exits=[entry for entry in exits if entry[3]>=0 and faces[entry[3],1]<0]
     if not (physical or exits):raise ValueError('no measured hydraulic flow face')
+    if face_metrics is not None and physical_ids:
+        successor={k:max(entry for entry in choices if entry[2] in physical_ids) for k,choices in outgoing.items() if any(entry[2] in physical_ids for entry in choices)}
+        score={};cycles=set()
+        for start in successor:
+            route=[];position={};k=start
+            while k in successor and k not in score and k not in position:
+                position[k]=len(route);route.append(k);k=successor[k][1]
+            if k in position:
+                for node in route[position[k]:]:cycles.add(node);score[node]=0.
+            for node in reversed(route):
+                if node in cycles:continue
+                q,after,fi=successor[node];score[node]=q*max(1e-3,float(face_metrics[fi,1]))+score.get(after,0.)
+        start=max(score,key=lambda k:(score[k],k))
+        if score[start]>0:
+            path=[start];links=[];end_face=-1;end_reason='storage or loss';k=start
+            while k in successor and k not in cycles:
+                q,after,fi=successor[k]
+                if after<0:end_face=int(fi);end_reason='surface boundary';break
+                links.append(int(fi));path.append(int(after));k=after
+            else:
+                if k in cycles:end_reason='mean-flow cycle'
+                elif outgoing.get(k):
+                    _,_,fi=max(outgoing[k]);end_face=int(fi) if fi>=0 else -1;end_reason='conceptual underground transfer'
+            candidates=links+([end_face] if end_face>=0 and end_face in physical_ids else [])
+            face=max(candidates,key=lambda fi:abs(mean[fi]));kind='surface_exit' if faces[face,1]<0 else 'interior'
+            largest=max(physical+surface_exits,key=lambda entry:entry[0])
+            return dict(face=int(face),mode=kind,orientation=1 if mean[face]>=0 else -1,mean_m3s=float(abs(mean[face])),scope='maximum evaluation-mean transport-distance path along dominant physical surface outflows',transport_m4s=float(score[start]),largest_single_face=int(largest[-1]),largest_single_face_mean_m3s=float(largest[0]),cells=path,links=links,end_face=end_face,upstream_termination='selected transport-distance head or branch',downstream_termination=end_reason),np.zeros(len(daily['exit_m3']))
     q,up,down,face=max(physical or surface_exits or exits)
     kind='interior' if physical else ('surface_exit' if surface_exits else 'underground_exit')
     count=len(daily['exit_m3']);curve=np.zeros(count)
@@ -52,15 +110,15 @@ def gauge_and_stem(daily,faces):
     while incoming.get(path[-1]):
         _,before,fi=max(incoming[path[-1]])
         if before in seen:termination='cycle in time-mean flow';break
-        if set(map(int,faces[fi,:2]))!={before,path[-1]}:termination='underground transfer';break
+        if fi<0 or set(map(int,faces[fi,:2]))!={before,path[-1]}:termination='underground transfer';break
         path.append(before);links.append(fi);seen.add(before)
     path=path[::-1];links=links[::-1];end_face=int(face);end_reason='model boundary'
     if down>=0:
         path.append(down);links.append(int(face));seen=set(path);end_face=-1
         while outgoing.get(path[-1]):
             _,after,fi=max(outgoing[path[-1]])
-            if after<0:end_face=fi;end_reason='surface boundary' if faces[fi,1]<0 else 'underground exit';break
-            if set(map(int,faces[fi,:2]))!={after,path[-1]}:end_face=fi;end_reason='underground transfer';break
+            if after<0:end_face=fi if fi>=0 else -1;end_reason='surface boundary' if fi>=0 and faces[fi,1]<0 else 'underground exit';break
+            if fi<0 or set(map(int,faces[fi,:2]))!={after,path[-1]}:end_face=fi if fi>=0 else -1;end_reason='underground transfer';break
             if after in seen:end_reason='cycle in time-mean flow';break
             path.append(after);links.append(fi);seen.add(after)
         else:end_reason='storage or loss'

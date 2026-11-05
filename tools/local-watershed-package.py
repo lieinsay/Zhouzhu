@@ -12,9 +12,9 @@ def write(path,value):path.write_text(json.dumps(value,ensure_ascii=False,indent
 
 def main():
  p=argparse.ArgumentParser(description=__doc__)
- p.add_argument('--input',type=Path,default=ROOT/'build/local-watershed-20261105')
+ p.add_argument('--input',type=Path,default=ROOT/'build/local-watershed-20261105-v4')
  p.add_argument('--node',type=int,required=True);p.add_argument('--refinement',type=int,default=2)
- p.add_argument('--step',type=float,default=21600);p.add_argument('--initial-depth',type=float,default=0)
+ p.add_argument('--step',type=float,default=10800);p.add_argument('--initial-depth',type=float,default=0)
  p.add_argument('--run-tag',default='')
  p.add_argument('--preflight',action='store_true',help='仅封装预热前的实际干地形与零初始库存，供游戏网格预验')
  p.add_argument('--snapshot-day',type=int,help='只封装已接受的指定日正午水面，供同源水面预验')
@@ -55,7 +55,7 @@ def main():
   islands.append(dict(id=b['id'],rim_m=b['rim_m'],cliff_m=b['cliff_m'],keel_m=b['keel_m'],max_shore_m=float(max(shore))))
  if a.preflight:cases=[('initial',0)]
  else:
-  daily=np.load(wd/'daily-summary.npz');start_day=ledger.get('start_day',0);gauge,curve=gauge_and_stem(daily,state['faces']);curve=instant_gauge_curve(mesh,state,wd,ledger,gauge,daily,curve)
+  daily=np.load(wd/'daily-summary.npz');start_day=ledger.get('start_day',0);gauge,curve=gauge_and_stem(daily,state['faces'],state['face_metrics']);curve=instant_gauge_curve(mesh,state,wd,ledger,gauge,daily,curve)
   cases=[('diagnostic',a.snapshot_day)] if a.snapshot_day is not None else list(sample_dates(ledger,curve).items())
   if a.snapshot_day is not None and not ledger['evaluation_start_day']<=a.snapshot_day<ledger['days']:raise ValueError('requested day is outside accepted snapshot period')
  audit=None
@@ -81,7 +81,7 @@ def main():
   (out/'watershed.bin').write_bytes(b'ZWS1'+struct.pack('<I',len(faces))+faces.astype('<f8').tobytes())
   year=day//336;doy=day%336
   solid=json.loads((md/'solid-ledger.json').read_text(encoding='utf-8'))
-  info=dict(source=dict(node=a.node,seed=42,lat=j['meta']['lat'],lon=j['meta']['lon'],geometry_kernel_sha256=solid['kernel_sha256'],water_kernel_sha256=None if a.preflight else ledger['kernel_sha256']),islands=islands,hydro=dict(watershed_snapshot=1,year=year,day_of_year=doy,hour=hour,scope='before hydrologic warmup; initialized empty inventory' if a.preflight else 'accepted conservative river/lake inventory at recorded source time'),villages=[],docks=[],missing_products=['updated landcover','resources','settlements','rockwall survey'])
+  info=dict(source=dict(node=a.node,seed=42,lat=j['meta']['lat'],lon=j['meta']['lon'],geometry_kernel_sha256=solid['kernel_sha256'],water_kernel_sha256=None if a.preflight else ledger['kernel_sha256'],water_model_id=None if a.preflight else ledger['model_id'],water_run_id=None if a.preflight else ledger['run_id']),islands=islands,hydro=dict(watershed_snapshot=1,year=year,day_of_year=doy,hour=hour,scope='before hydrologic warmup; initialized empty inventory' if a.preflight else 'accepted conservative river/lake inventory at recorded source time'),villages=[],docks=[],missing_products=['updated landcover','resources','settlements','rockwall survey','resolved conduit geometry'])
   write(out/'world.json',info)
   (out/'sites.tsv').write_text(''.join(f"island\t{b['id']}\t{b['rim_m']}\t{b['cliff_m']}\t{b['keel_m']}\t{b['max_shore_m']}\n" for b in islands),encoding='utf-8')
   P=wx[f'precip_mm_{year}'];T=wx[f'temp_c_{year}']
