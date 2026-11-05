@@ -1,0 +1,3 @@
+interface:
+  display_name: "州渚编码设计"
+  short_description: "面向州渚的 Godot 与 C++17 编码设计及按需案例参考"
