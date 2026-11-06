@@ -11,3 +11,6 @@ output/scene-art-20261027/*.log -text -whitespace
 output/model-upgrade-20261027/*.log -text -whitespace
 output/npc-visual-20261028/**/*.log -text -whitespace
 assets/art/external/quaternius/** -text -whitespace
+
+# 水域验收证据按原始字节保存，确保跨检出后仍符合来源SHA。
+docs/water-evidence/** -text
