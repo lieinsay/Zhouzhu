@@ -1,0 +1,18 @@
+{
+  "node": 6068,
+  "day": 86,
+  "hour": 12.0,
+  "water_run_id": "e3dae2cd41b746d7842c787e375d49db",
+  "witness_lattice_m": 6.25,
+  "fully_wet_native_square_fans": 4057,
+  "scope": "actual clipped source snapshot; native triangle fan centers identify the original squares even after hydraulic split. Only full native squares with all actual vertices wet count; mixed numerical sizes may tile a smaller witness lattice. This is a width lower bound, not a new bathymetry or generated quota",
+  "guaranteed_fully_wet_square_side_m": 150.0,
+  "square_lower_corner_xz_m": [
+    26068.75,
+    -28825.0
+  ],
+  "square_upper_corner_xz_m": [
+    26218.75,
+    -28675.0
+  ]
+}

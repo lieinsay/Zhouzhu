@@ -1,0 +1,26 @@
+{
+  "node": 6068,
+  "solid_kernel_sha256": "f81fefa6138afe887dc22bf7994dcb485691439c825aa47f9c311ea4764d0ec9",
+  "physical_files_sha256": {
+    "initial.npz": "e23189e3d6a8673a0c86408edf5dad31822e30ddd19952b7c3bdd7e38da347b1",
+    "source.json": "5bf2ab4b67a86f859638dde6f3b49295b2ea98309952d630b6da5338efd984c9",
+    "weather.npz": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+    "weather-source.json": "6b2f3268d9bde7bf8941aad4fcf2777cba6315353f977cd98927097df3abfb8e",
+    "appearance.npz": "71ff6ec2a1283a91f977aace6a93b676933ce4ba65f03f7c08f11e6cc7b8bf52"
+  },
+  "numerical_levels_sha256": "122466eae2f1da1bd8b88cdbbaf12652e4cce6d675811e6fef494f93a70f8f72",
+  "prior_levels_sha256": "36e6a01d14371d6a0420292bb7e2df67979465e3bdf8e06333a12e3a37b3427f",
+  "focus_provenance": "D:\\Project\\My\\Zhouzhu\\build\\local-watershed-source-cap-20261106\\6068\\observed-systems-v5-focus\\refinement-source.json",
+  "broad_provenance": "D:\\Project\\My\\Zhouzhu\\build\\local-watershed-source-cap-20261106\\6068\\observed-systems-v5-broad\\refinement-source.json",
+  "no_evolved_state_copied": true,
+  "window_yr": 200000,
+  "changed_source_area_m2": 26540000.0,
+  "ordinary_triangle_lower_bound": 1859582,
+  "level_counts": {
+    "1": 54111,
+    "4": 11766,
+    "8": 2417,
+    "16": 2081
+  },
+  "scope": "retain prior numerical levels; source-forming and actual selected main paths6.25m, sampled actual water systems and one-source-quad buffer12.5m, upstream/potential basins25m. Sample5 controls verification only, no generated water count, width, depth or physical parameter altered; rerun from original R/S for same200000yr then recheck actual feature coverage"
+}

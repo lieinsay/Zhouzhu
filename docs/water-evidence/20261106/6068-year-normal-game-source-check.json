@@ -1,0 +1,22 @@
+{
+  "node": 6068,
+  "label": "diagnostic",
+  "native_vs_game_ground_probes": 1521,
+  "outside_land_probes": 0,
+  "maximum_ground_error_m": 2.2873791749589145e-10,
+  "maximum_stage_error_m": 5.4569682106375694e-12,
+  "maximum_collision_error_m": 7.604059010191122e-05,
+  "collision_probes": 4,
+  "missing_collision_probes": 0,
+  "source_time_verified": true,
+  "images": [
+    "6068.0-diagnostic-surface_outlet_main.png",
+    "6068.0-diagnostic-current_main.png",
+    "6068.0-diagnostic-current_lake.png",
+    "6068.0-diagnostic-current_lake_close.png"
+  ],
+  "all_visible_queues_empty": true,
+  "missing_wet_probes": 0,
+  "unexpected_wet_probes": 0,
+  "accepted_source_readback": true
+}

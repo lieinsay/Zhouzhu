@@ -1,0 +1,36 @@
+{
+  "node": 6068,
+  "refinement": 16,
+  "years": 200000.0,
+  "unchanged_island_mask": true,
+  "identical_initial_final_xy_and_topology": true,
+  "rock_change_m3": -7592197604.13486,
+  "solid_soil_change_m3": 582839109.4411819,
+  "solid_export_m3": 7009358493.873011,
+  "whole_solid_budget_residual_m3": -0.8206672668457031,
+  "rock_conversion_residual_m3": 0.8785638809204102,
+  "soil_budget_residual_m3": 0.05789661407470703,
+  "relative_to_export": 1.1708165127565685e-10,
+  "maximum_boundary_rock_change_m": 0.0,
+  "maximum_boundary_soil_change_m": 0.0,
+  "actual_level_sizes": {
+    "1": {
+      "triangles": 232787,
+      "maximum_horizontal_edge_m": 100.0
+    },
+    "4": {
+      "triangles": 760576,
+      "maximum_horizontal_edge_m": 25.0
+    },
+    "8": {
+      "triangles": 637832,
+      "maximum_horizontal_edge_m": 12.5
+    },
+    "16": {
+      "triangles": 2130944,
+      "maximum_horizontal_edge_m": 6.25
+    }
+  },
+  "definition": "actual initial-to-final PL triangle increments and requested numerical quad sizes; not a claim that all new features stayed in these quads or that morphology converged in time",
+  "fixed_floor_triangles": 0
+}

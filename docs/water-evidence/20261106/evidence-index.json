@@ -120,6 +120,139 @@
     "render-freeze-exact-cache.json": {
       "source": "build\\local-watershed-source-cap-20261106\\render-freeze-v5-exact-cache.json",
       "sha256": "71d5ba4ee697c48bf1d44b152bd9eda9e20b1b3170c5fb9484e46e1091908b5a"
+    },
+    "6068-fine-game-run.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\observed-fine\\observed-coverage-cold-start-v5\\refine-16\\6068\\run.json",
+      "sha256": "54a23faed01e32fce395b888176d68a3237bbaf00c00a811c2859db837adb44b"
+    },
+    "6068-fine-game-source-check.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\observed-fine\\observed-coverage-cold-start-v5\\refine-16\\6068\\source-check.json",
+      "sha256": "cce4500b5d1c449685dab3dbba0703e37f2e6d0dde76161bc7bf5e17508e528c"
+    },
+    "6068-fine-surface_outlet_main.png": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\observed-fine\\observed-coverage-cold-start-v5\\refine-16\\6068\\6068.0-diagnostic-surface_outlet_main.png",
+      "sha256": "4a029a09497c9ce2101a6c917bc5d5c53911e418e4a0e8a5a291f20f71faa733"
+    },
+    "6068-fine-current_main.png": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\observed-fine\\observed-coverage-cold-start-v5\\refine-16\\6068\\6068.0-diagnostic-current_main.png",
+      "sha256": "96db4a9dc67f7d7f5b1d009307d7c34c5799041986565b5d12438c20930d768d"
+    },
+    "6068-fine-current_lake.png": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\observed-fine\\observed-coverage-cold-start-v5\\refine-16\\6068\\6068.0-diagnostic-current_lake.png",
+      "sha256": "f845c9afddb6d2f6c5940bec7fc1f841391728438e529a47194217c55625284f"
+    },
+    "6068-fine-current_lake_close.png": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\observed-fine\\observed-coverage-cold-start-v5\\refine-16\\6068\\6068.0-diagnostic-current_lake_close.png",
+      "sha256": "47fa58a6f99c0a428b6371d6a9126eaa94de275405e7a906eaa613729541e65a"
+    },
+    "6068-fine-snapshot-0086-audit.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\observed-fine\\6068\\refine-16\\water-step-5400-init-0-observed-coverage-cold-start-v5\\snapshot-0086-audit.json",
+      "sha256": "bbaf34cc679355cd48f0cdb13dd9047c9c6dc08f7f0b9b73eb1588b8cf231db8"
+    },
+    "6068-fine-snapshot-0086-controls.npz": {
+      "source": "build\\local-watershed-source-cap-20261106\\observed-fine\\6068\\refine-16\\water-step-5400-init-0-observed-coverage-cold-start-v5\\snapshot-0086-controls.npz",
+      "sha256": "6827ad7ca3c35e869508a882883cdd2f91b0d5b97e4eea828e0e58ddcb1dd99d"
+    },
+    "6068-fine-snapshot-0086-native-width.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\observed-fine\\6068\\refine-16\\water-step-5400-init-0-observed-coverage-cold-start-v5\\snapshot-0086-native-width.json",
+      "sha256": "b4ad31ba83943198f367f376dfcf43b64a56eb4c183fe551a26c14212689ffbd"
+    },
+    "6068-fine-water-ledger.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\observed-fine\\6068\\refine-16\\water-step-5400-init-0-observed-coverage-cold-start-v5\\water-ledger.json",
+      "sha256": "1ed02f749179c40288f05cb6aaf16b8ad7f082f55ceac75927607b2de075cb50"
+    },
+    "6068-fine-solid-budget.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\observed-fine\\6068\\refine-16\\geometry-solid-increments.json",
+      "sha256": "1be29b085817b684d52a606014e5873068fb7da16268d3db513a535aedc90d2a"
+    },
+    "6068-fine-input-manifest.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\observed-fine\\6068\\input-manifest.json",
+      "sha256": "15d1e0ff762298652a4aa4db0390a9a8c0c43e294585952756ec28a73c3b8d87"
+    },
+    "6068-year-audit.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-year3-samekernel-v5\\audit.json",
+      "sha256": "8afcac38616299133b2121e05baf20654e465cddf0914274cc061e9f34c667b4"
+    },
+    "6068-year-time-step-comparison.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-year3-samekernel-v5\\time-step-comparison.json",
+      "sha256": "b4d4d1268df1e8cfffaf1cebcbe734d25dcfc422b3f2e5e9ab5170896392b161"
+    },
+    "6068-year-water-ledger.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-year3-samekernel-v5\\water-ledger.json",
+      "sha256": "8a1b2286c884fbfd9628095e3feea7d5383fa67d06528640bd3ab395a13a9d18"
+    },
+    "6068-year-main-replay-comparison.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-year3-samekernel-v5\\main-replay-comparison.json",
+      "sha256": "291833f451f51f14084014820fcd526bd465d7c5a819c581c015fae15e79f6d1"
+    },
+    "6068-year-normal-game-run.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\year3-samekernel-v5\\6068\\normal\\run.json",
+      "sha256": "7fe56dea91c5f3c6dd808167ee92f0ade28fe8d8b82d210936bf6f3c52633987"
+    },
+    "6068-year-normal-game-source-check.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\year3-samekernel-v5\\6068\\normal\\source-check.json",
+      "sha256": "87eb2f25b96d4320e04ec31676252773131c197d596c2b813fbd6053eba7b195"
+    },
+    "6068-year-normal-surface_outlet_main.png": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\year3-samekernel-v5\\6068\\normal\\6068.0-diagnostic-surface_outlet_main.png",
+      "sha256": "a6ca580f0ed0c25643e563d5f7ae2bc21d50a14fdd23911a0637248a9143c13e"
+    },
+    "6068-year-normal-current_main.png": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\year3-samekernel-v5\\6068\\normal\\6068.0-diagnostic-current_main.png",
+      "sha256": "d75f0b5f1bb5ab0dcf69d4628c76909ce1eb8b19fc0685de3e9cb397f75d351d"
+    },
+    "6068-year-normal-current_lake.png": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\year3-samekernel-v5\\6068\\normal\\6068.0-diagnostic-current_lake.png",
+      "sha256": "2df426cae1491ee83defdd4f7fb4f41575f6c1256186d03c770d45aa97ca90f3"
+    },
+    "6068-year-normal-current_lake_close.png": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\year3-samekernel-v5\\6068\\normal\\6068.0-diagnostic-current_lake_close.png",
+      "sha256": "5fafb12a1c1f5ba5b26c155f043230b0f694c6611fcfe950f6d6b3394c5503cd"
+    },
+    "6068-year-snapshot-1288-audit.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-year3-samekernel-v5\\snapshot-1288-audit.json",
+      "sha256": "9c55e36edcd3d39d2888c0ff81cd2021387b12082dc00aae4e7d69301465f35c"
+    },
+    "6068-year-snapshot-1288-native-width.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-year3-samekernel-v5\\snapshot-1288-native-width.json",
+      "sha256": "1104aded460c59b190c704a95dc8416235ed872e54e18e1c5bb0ff3246d6464a"
+    },
+    "6068-year-dry-game-run.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\year3-samekernel-v5\\6068\\dry\\run.json",
+      "sha256": "4b7b7144ee03f527da0320479f2cc14edef390e0aee4381da34aa1358e54501b"
+    },
+    "6068-year-dry-game-source-check.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\year3-samekernel-v5\\6068\\dry\\source-check.json",
+      "sha256": "8925eef81ea924c314a96d11a4cf6dbe8f110cd4afe8633fcd5bdd4af602f605"
+    },
+    "6068-year-dry-surface_outlet_main.png": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\year3-samekernel-v5\\6068\\dry\\6068.0-diagnostic-surface_outlet_main.png",
+      "sha256": "48b8b03956fc6889b824fdfe1bb1b196c591b42e4d5aaf734ea8417d8e14f4fc"
+    },
+    "6068-year-dry-current_main.png": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\year3-samekernel-v5\\6068\\dry\\6068.0-diagnostic-current_main.png",
+      "sha256": "ea3b87544feced158260892fde2ecb02197f73fbaa8583c06bc7ff6d0da256d8"
+    },
+    "6068-year-dry-current_lake.png": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\year3-samekernel-v5\\6068\\dry\\6068.0-diagnostic-current_lake.png",
+      "sha256": "a438bea03f9ec820049b3ce9ff6c215919ca5fe4dbb021673ab803bc60196c43"
+    },
+    "6068-year-dry-current_lake_close.png": {
+      "source": "build\\local-watershed-source-cap-20261106\\game\\year3-samekernel-v5\\6068\\dry\\6068.0-diagnostic-current_lake_close.png",
+      "sha256": "64be21e45ccb2e6d0eadc95ab85e2b70f99ae8473242ba043fac5e507a766e49"
+    },
+    "6068-year-snapshot-1045-audit.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-year3-samekernel-v5\\snapshot-1045-audit.json",
+      "sha256": "ac59c63b7beb477507a7d266a0d47a75099116d0e326013e7b4c57f398c9a0e5"
+    },
+    "6068-year-snapshot-1045-native-width.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-year3-samekernel-v5\\snapshot-1045-native-width.json",
+      "sha256": "766d752d8a153254cca3d0b106e79f9f1b6e3978ce7887309d6f0a857fd93ba4"
+    },
+    "render-freeze-year.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\render-freeze-v5-year3-samekernel.json",
+      "sha256": "c9a395bb1f57a1775480efe22ce3d55f01bb5c661604903bac352c4aeda365d7"
     }
-  }
+  },
+  "additional_scope": "fine cold startup coverage and actual sourceyear3 annual controls are separate datasets; no assertion of natural morphology or continuous3m main river; raw game PNGs unchanged"
 }
