@@ -18,7 +18,9 @@ def main():
  p.add_argument('--run-tag',default='')
  p.add_argument('--preflight',action='store_true',help='仅封装预热前的实际干地形与零初始库存，供游戏网格预验')
  p.add_argument('--snapshot-day',type=int,help='只封装已接受的指定日正午水面，供同源水面预验')
+ p.add_argument('--opening-only',action='store_true',help='从已完成的真实续算只封装开局日期/时刻，单独放入previews；不作为完整平枯水验收')
  a=p.parse_args();d=a.input/str(a.node);md=d/f'refine-{a.refinement}'
+ if sum((a.preflight,a.snapshot_day is not None,a.opening_only))>1:raise ValueError('choose one preflight/specified-day/opening-only mode')
  wd=md/(f'water-step-{a.step:g}-init-{a.initial_depth:g}'+('-'+a.run_tag if a.run_tag else ''))
  source=json.loads((d/'source.json').read_text(encoding='utf-8'));j=source['island_metadata']
  if a.preflight:ledger=dict(kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest())
@@ -56,22 +58,26 @@ def main():
  if a.preflight:cases=[('initial',0)]
  else:
   daily=np.load(wd/'daily-summary.npz');start_day=ledger.get('start_day',0);gauge,curve=gauge_and_stem(daily,state['faces'],state['face_metrics']);curve=instant_gauge_curve(mesh,state,wd,ledger,gauge,daily,curve);outlet_main=surface_outlet_stem(daily,state['faces'])
-  cases=[('diagnostic',a.snapshot_day)] if a.snapshot_day is not None else list(sample_dates(ledger,curve).items())
+  if a.opening_only:
+   if ledger.get('moment_day',-1)<0:raise ValueError('completed run has no accepted opening moment')
+   cases=[('opening',int(ledger['moment_day']))]
+  else:cases=[('diagnostic',a.snapshot_day)] if a.snapshot_day is not None else list(sample_dates(ledger,curve).items())
   if a.snapshot_day is not None and not ledger['evaluation_start_day']<=a.snapshot_day<ledger['days']:raise ValueError('requested day is outside accepted snapshot period')
  audit=None
- if not a.preflight and a.snapshot_day is None:
+ if not a.preflight and a.snapshot_day is None and not a.opening_only:
   audit=json.loads((wd/'audit.json').read_text(encoding='utf-8'))
   if audit['water']['run_id']!=ledger['run_id'] or audit['water']['attempt']!=ledger['attempt']:raise ValueError('waterbody measurement belongs to a different run')
   cases=[(label,int(audit['cases'][label]['day'])) for label in ('opening','normal','dry') if label in audit['cases']]
  wx=np.load(d/'weather.npz');wc=json.loads((d/'weather-source.json').read_text(encoding='utf-8'))
- dry_level=mesh.dry_levels();report=dict(node=a.node,refinement=a.refinement,cases={},selection='before hydrologic warmup; empty initialized inventory' if a.preflight else 'actual opening date/time; normal/dry dates from completed audit' if audit else 'accepted specified diagnostic noon snapshot')
+ dry_level=mesh.dry_levels();report=dict(node=a.node,refinement=a.refinement,cases={},selection='before hydrologic warmup; empty initialized inventory' if a.preflight else 'accepted actual opening date/time from a completed continuation; opening preflight only, not complete seasonal acceptance' if a.opening_only else 'actual opening date/time; normal/dry dates from completed audit' if audit else 'accepted specified diagnostic noon snapshot')
+ package_root=a.input/'previews'/(a.run_tag or ledger['run_id']) if a.opening_only else a.input/'packages'
  if audit:report['case_selection']=audit.get('case_selection',dict(actual='transport',legacy=True))
  # Fixed geographic controls from the preceding failed sample, chosen before
  # this evolution. Horizontal poses stay fixed; elevation follows the source
  # surface while keeping the observer above the actual terrain.
  prior=json.loads((ROOT/f'build/watershed-20261104/packages/{a.node}/normal/view.json').read_text(encoding='utf-8'))
  for label,day in cases:
-  out=a.input/'packages'/f'refine-{a.refinement}'/str(a.node)/label;out.mkdir(parents=True,exist_ok=True)
+  out=package_root/f'refine-{a.refinement}'/str(a.node)/label;out.mkdir(parents=True,exist_ok=True)
   frame=dict(cells=np.array([],dtype=np.int32),stage=np.array([]),volume=np.array([]),seconds=27000.) if a.preflight else read_frame(wd,label,day,ledger);stage=dry_level.copy();stage[frame['cells']]=frame['stage'];hour=float(frame['seconds']/3600)
   faces=mesh.geometry(stage.tolist());wet=_core.watershed_wet_faces(faces)[:,2:].reshape(-1,3,4)
   A,B,C=wet[:,0],wet[:,1],wet[:,2]
@@ -121,5 +127,6 @@ def main():
   gauge_flow=None if a.preflight else (float(frame['flow'][gauge['face']]*gauge['orientation']) if label=='opening' else float(curve[day-start_day]))
   report['cases'][label]=dict(day=day,year=year,day_of_year=doy,hour=hour,inventory_m3=inventory,mesh_volume_m3=actual_volume,volume_error_m3=volume_error,wet_area_m2=float(sum(area)),maximum_depth_m=float(np.max(wet[:,:,3]-wet[:,:,2])) if len(wet) else 0.,faces=len(faces),outlet_m3_day=None if a.preflight else float(daily['exit_m3'][day-start_day]),gauge_m3s=gauge_flow)
   print(a.node,label,report['cases'][label],flush=True)
- write(md/('preflight-report.json' if a.preflight else 'package-report.json'),report)
+ report_path=package_root/f'opening-{a.node}-r{a.refinement}.json' if a.opening_only else md/('preflight-report.json' if a.preflight else 'package-report.json')
+ write(report_path,report)
 if __name__=='__main__':main()

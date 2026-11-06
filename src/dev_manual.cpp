@@ -25,6 +25,7 @@
 // evolve --refinement-levels：同源四边形档位1/2/4/8/16；过渡共享边不留裂缝，初态与库存同源，不在旧末态追加侵蚀；本档位原文件随evolve-info记录SHA并复制。
 // water --water-threads 4：并行计算独立面通量及各格残差，保持原逐格求和顺序、方程和接受阈值；默认单线程，旧内核不静默忽略此选项。
 // python tools/local-watershed-package.py --help：封装同一演化网格和实际库存；随后沿用watershed-view.py与watershed-check-game.py逐点核对。
+// package --opening-only：只从已完成续算取实际开局时刻，独立写入previews，不替代完整平枯水审计或覆盖已拍正式样板包。
 // python tools/local-watershed-audit.py --help：量测真实出口、谷底路径、原湖盆源格区域与实际水面体积；--case-gauge surface-outlet按主河地表出口选平枯水日，封包共用审计日期。
 // python tools/local-watershed-refinement.py --help：按实际水路、蓄水范围和只读地形汇流生成加密提示；--refinements 8 16选择已有数据档，--focus-only仅加密目标水路与实测湿区，仍须复查覆盖；evolve --refinement-mask从同一初态重算，不导入末态高程。
 // python tools/local-watershed-retention.py --help：按源三角网的真实出流坎量测深水洼地库存、枯水连通与最低库存界；只读量测，不改写游戏水面。
