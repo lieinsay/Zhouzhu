@@ -52,6 +52,8 @@ def prepare(a):
 
 def evolve(a):
  if a.loose_repose and not hasattr(_core,'local_loose_repose_model_id'):raise RuntimeError('请重编支持显式松散砂砾守恒搬运的原生内核；旧内核不能静默忽略该试验')
+ if not hasattr(_core,'local_solid_model_id'):raise RuntimeError('请重编包含岩溶送沙点上限及有限岩石供沙的原生内核；旧演化核只能保留作诊断，不能静默生成本批样板')
+ model_id=_core.local_solid_model_id()
  d=a.output/str(a.node);s=json.loads((d/'source.json').read_text(encoding='utf-8'));fields=dict(np.load(d/'initial.npz'))
  if a.refinement_levels:
   if a.refinement_mask:raise ValueError('choose --refinement-mask or --refinement-levels, not both')
@@ -78,12 +80,12 @@ def evolve(a):
  if a.refinement_levels:(out/'refinement-levels.npy').write_bytes(a.refinement_levels.read_bytes())
  write(out/'refinement-source.json',refinement_source)
  kernel_sha=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest()
- write(out/'evolve-info.json',dict(pid=os.getpid(),node=a.node,refinement=a.refinement,kernel_sha256=kernel_sha,initial_sha256=hashlib.sha256((d/'initial.npz').read_bytes()).hexdigest(),source_sha256=hashlib.sha256((d/'source.json').read_bytes()).hexdigest(),refinement_source=refinement_source,window_yr=s['config']['surface']['window_yr'],loose_repose=a.loose_repose,command=sys.argv))
+ write(out/'evolve-info.json',dict(pid=os.getpid(),node=a.node,refinement=a.refinement,model_id=model_id,kernel_sha256=kernel_sha,initial_sha256=hashlib.sha256((d/'initial.npz').read_bytes()).hexdigest(),source_sha256=hashlib.sha256((d/'source.json').read_bytes()).hexdigest(),refinement_source=refinement_source,window_yr=s['config']['surface']['window_yr'],loose_repose=a.loose_repose,command=sys.argv))
  def progress(step,years):
   seconds=time.monotonic()-start;write(out/'solid-progress.json',dict(pid=os.getpid(),step=step,years=years,seconds=seconds));print(a.node,a.refinement,'accepted step',step,'years',years,'seconds',seconds,flush=True)
  flat=flat_config(s['config']);flat['num']['local.loose_repose']=float(a.loose_repose)
  ledger=mesh.evolve(_core.make_config(flat),42,progress);save_mesh(mesh,out)
- write(out/'solid-ledger.json',dict(**ledger,seconds=time.monotonic()-start,kernel_sha256=kernel_sha,loose_repose=a.loose_repose,loose_repose_model_id=_core.local_loose_repose_model_id() if a.loose_repose else None,loose_friction_deg=s['config']['surface']['slide_friction_deg'] if a.loose_repose else None))
+ write(out/'solid-ledger.json',dict(**ledger,model_id=model_id,seconds=time.monotonic()-start,kernel_sha256=kernel_sha,loose_repose=a.loose_repose,loose_repose_model_id=_core.local_loose_repose_model_id() if a.loose_repose else None,loose_friction_deg=s['config']['surface']['slide_friction_deg'] if a.loose_repose else None))
  print('evolved',a.node,a.refinement,json.dumps(ledger),flush=True)
 
 def appearance(a):

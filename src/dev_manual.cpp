@@ -23,6 +23,7 @@
 // 局部守恒样板：专用venv运行 python tools/local-watershed.py --help；原生共享网格演化与河湖库存，见docs/LOCAL-WATERSHED.md。
 // evolve --loose-repose：显式条件试验，按既有摩擦先验守恒搬运砂砾，不切岩床；evolve-info.json/solid-progress.json记录来源、进程与接受年数。
 // evolve --refinement-levels：同源四边形档位1/2/4/8/16；过渡共享边不留裂缝，初态与库存同源，不在旧末态追加侵蚀；本档位原文件随evolve-info记录SHA并复制。
+// evolve使用带岩溶送沙点新高程上限和有限岩石供沙的原生核；model_id写入来源/固体账，旧无上限核显式拒绝；karst_cap_bypass是转出子项，不再额外加到外排。
 // water --water-threads 4：并行计算独立面通量及各格残差，保持原逐格求和顺序、方程和接受阈值；默认单线程，旧内核不静默忽略此选项。
 // python tools/local-watershed-package.py --help：封装同一演化网格和实际库存；随后沿用watershed-view.py与watershed-check-game.py逐点核对。
 // package --opening-only：只从已完成续算取实际开局时刻，独立写入previews，不替代完整平枯水审计或覆盖已拍正式样板包。
