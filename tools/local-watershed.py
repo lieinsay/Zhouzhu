@@ -76,6 +76,7 @@ def evolve(a):
  meta=s['island_metadata'];origin=dict(res_m=meta['raster']['res_m'],x0_km=meta['raster']['origin_km'][0],y0_km=meta['raster']['origin_km'][1])
  start=time.monotonic();mesh=_core.local_mesh_create(fields,pilot,s['strat_raw'][s['island']],s['island'],a.refinement,origin)
  md=mesh.state();print('mesh',a.node,a.refinement,'nodes',len(md['nodes']),'triangles',len(md['triangles']),'cells',len(md['cell_metrics']),flush=True)
+ del md  # The detached inspection arrays are not the native mesh's live stock.
  out=d/f'refine-{a.refinement}';out.mkdir(parents=True,exist_ok=True)
  if a.refinement_levels:(out/'refinement-levels.npy').write_bytes(a.refinement_levels.read_bytes())
  write(out/'refinement-source.json',refinement_source)
