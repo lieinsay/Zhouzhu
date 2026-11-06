@@ -15,7 +15,7 @@ bool parse_watershed_view(const uint8_t* data,size_t size,const WorldGrid& grid,
     out.reset();
     if(size<8 || std::memcmp(data,"ZWS1",4)!=0) {error="流域快照头无效";return false;}
     uint32_t count;std::memcpy(&count,data+4,4);
-    if(count>4000000 || size!=8+size_t(count)*14*sizeof(double)) {error="流域快照长度无效";return false;}
+    if(count>16000000 || size!=8+size_t(count)*14*sizeof(double)) {error="流域快照长度无效";return false;}
     auto g=std::make_shared<WatershedGeometry>();g->x0=grid.x0;g->z0=grid.z0;g->res=grid.res;
     g->background=skyisle::GridD(grid.rows,grid.cols);g->islands=skyisle::Grid<int16_t>(grid.rows,grid.cols);
     for(size_t k=0;k<grid.height.size();++k) {g->background.v[k]=grid.height[k];g->islands.v[k]=grid.island[k];}

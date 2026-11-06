@@ -18,9 +18,11 @@ def main():
  p.add_argument('--run-tag',default='')
  p.add_argument('--preflight',action='store_true',help='仅封装预热前的实际干地形与零初始库存，供游戏网格预验')
  p.add_argument('--snapshot-day',type=int,help='只封装已接受的指定日正午水面，供同源水面预验')
+ p.add_argument('--preview-output',action='store_true',help='将指定日诊断独立放入previews/<run-tag>，保留已拍的诊断包')
  p.add_argument('--opening-only',action='store_true',help='从已完成的真实续算只封装开局日期/时刻，单独放入previews；不作为完整平枯水验收')
  a=p.parse_args();d=a.input/str(a.node);md=d/f'refine-{a.refinement}'
  if sum((a.preflight,a.snapshot_day is not None,a.opening_only))>1:raise ValueError('choose one preflight/specified-day/opening-only mode')
+ if a.preview_output and a.snapshot_day is None:raise ValueError('preview-output requires a specified snapshot day')
  wd=md/(f'water-step-{a.step:g}-init-{a.initial_depth:g}'+('-'+a.run_tag if a.run_tag else ''))
  source=json.loads((d/'source.json').read_text(encoding='utf-8'));j=source['island_metadata']
  if a.preflight:ledger=dict(kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest())
@@ -57,7 +59,11 @@ def main():
   islands.append(dict(id=b['id'],rim_m=b['rim_m'],cliff_m=b['cliff_m'],keel_m=b['keel_m'],max_shore_m=float(max(shore))))
  if a.preflight:cases=[('initial',0)]
  else:
-  daily=np.load(wd/'daily-summary.npz');start_day=ledger.get('start_day',0);gauge,curve=gauge_and_stem(daily,state['faces'],state['face_metrics']);curve=instant_gauge_curve(mesh,state,wd,ledger,gauge,daily,curve);outlet_main=surface_outlet_stem(daily,state['faces'])
+  daily=np.load(wd/'daily-summary.npz');start_day=ledger.get('start_day',0)
+  has_flow=any(np.any(np.abs(daily[key])>1e-12) for key in ('mean_transfer_m3s','mean_ground_transfer_m3s') if key in daily)
+  if not has_flow and (a.snapshot_day is not None or a.opening_only):gauge=None;curve=None;outlet_main=None
+  else:
+   gauge,curve=gauge_and_stem(daily,state['faces'],state['face_metrics']);curve=instant_gauge_curve(mesh,state,wd,ledger,gauge,daily,curve);outlet_main=surface_outlet_stem(daily,state['faces'])
   if a.opening_only:
    if ledger.get('moment_day',-1)<0:raise ValueError('completed run has no accepted opening moment')
    cases=[('opening',int(ledger['moment_day']))]
@@ -70,7 +76,8 @@ def main():
   cases=[(label,int(audit['cases'][label]['day'])) for label in ('opening','normal','dry') if label in audit['cases']]
  wx=np.load(d/'weather.npz');wc=json.loads((d/'weather-source.json').read_text(encoding='utf-8'))
  dry_level=mesh.dry_levels();report=dict(node=a.node,refinement=a.refinement,cases={},selection='before hydrologic warmup; empty initialized inventory' if a.preflight else 'accepted actual opening date/time from a completed continuation; opening preflight only, not complete seasonal acceptance' if a.opening_only else 'actual opening date/time; normal/dry dates from completed audit' if audit else 'accepted specified diagnostic noon snapshot')
- package_root=a.input/'previews'/(a.run_tag or ledger['run_id']) if a.opening_only else a.input/'packages'
+ if not a.preflight:report['hydraulic_flow_available']=has_flow
+ package_root=a.input/'previews'/(a.run_tag or ledger['run_id']) if a.opening_only or a.preview_output else a.input/'packages'
  if audit:report['case_selection']=audit.get('case_selection',dict(actual='transport',legacy=True))
  # Fixed geographic controls from the preceding failed sample, chosen before
  # this evolution. Horizontal poses stay fixed; elevation follows the source
@@ -104,7 +111,7 @@ def main():
    y=float(max(sampled[0],sampled[1]));dy=y-old['target'][1]
    eye_sample=_core.watershed_geometry_probe(np.ascontiguousarray(background),g['island_id'],x0,z0,res,faces,np.array([[old['eye'][0],old['eye'][2],source['island']]],dtype=np.float64))[0]
    moments.append(dict(name='previous_main' if old['name']=='main' else old['name'],target=[x,y,z],eye=[old['eye'][0],max(old['eye'][1]+dy,float(eye_sample[0])+35),old['eye'][2]],height_probes=old['height_probes']))
-  if not a.preflight:
+  if not a.preflight and gauge is not None:
    routes=[('current_main',gauge['cells'])]
    if outlet_main and outlet_main['cells'][len(outlet_main['cells'])//2]!=gauge['cells'][len(gauge['cells'])//2]:routes.append(('surface_outlet_main',outlet_main['cells']))
    for name,path in routes:
@@ -124,9 +131,9 @@ def main():
   write(out/'view.json',dict(node=a.node,label=label,day=doy,year=year,hour=hour,moments=moments,queries=queries,diagnostic_sample=True))
   (out/'focus.tsv').write_text(''.join(' '.join(map(str,m['target']))+'\n' for m in moments),encoding='utf-8')
   write(out/'manifest.json',{f.name:hashlib.sha256(f.read_bytes()).hexdigest() for f in out.iterdir() if f.is_file() and f.name!='manifest.json'})
-  gauge_flow=None if a.preflight else (float(frame['flow'][gauge['face']]*gauge['orientation']) if label=='opening' else float(curve[day-start_day]))
+  gauge_flow=None if a.preflight or gauge is None else (float(frame['flow'][gauge['face']]*gauge['orientation']) if label=='opening' else float(curve[day-start_day]))
   report['cases'][label]=dict(day=day,year=year,day_of_year=doy,hour=hour,inventory_m3=inventory,mesh_volume_m3=actual_volume,volume_error_m3=volume_error,wet_area_m2=float(sum(area)),maximum_depth_m=float(np.max(wet[:,:,3]-wet[:,:,2])) if len(wet) else 0.,faces=len(faces),outlet_m3_day=None if a.preflight else float(daily['exit_m3'][day-start_day]),gauge_m3s=gauge_flow)
   print(a.node,label,report['cases'][label],flush=True)
- report_path=package_root/f'opening-{a.node}-r{a.refinement}.json' if a.opening_only else md/('preflight-report.json' if a.preflight else 'package-report.json')
+ report_path=package_root/f'opening-{a.node}-r{a.refinement}.json' if a.opening_only else package_root/f'snapshot-{a.node}-r{a.refinement}.json' if a.preview_output else md/('preflight-report.json' if a.preflight else 'package-report.json')
  write(report_path,report)
 if __name__=='__main__':main()
