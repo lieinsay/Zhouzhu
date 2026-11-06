@@ -54,10 +54,19 @@ def main():
             np.savez_compressed(folder/'retention-depression-noon.npz',days=days,below_spill_inventory=np.array(series),region_cells=np.flatnonzero(region),capacity_m3=capacity[region],water_run_id=water['run_id'])
             source_dir=a.input/str(a.node);mask_path=source_dir/'refinement.npy'
             provenance_path=md/'evolve-info.json'
-            if mask_path.exists() and provenance_path.exists():
+            levels_path=md/'refinement-levels.npy'
+            if (mask_path.exists() or levels_path.exists()) and provenance_path.exists():
                 provenance=json.loads(provenance_path.read_text(encoding='utf-8'))
                 if any(hashlib.sha256((source_dir/name).read_bytes()).hexdigest()!=provenance[key] for name,key in (('initial.npz','initial_sha256'),('source.json','source_sha256'))):raise ValueError('初态或配置来源已改变，不能推断地形形成过程')
-                source=json.loads((source_dir/'source.json').read_text(encoding='utf-8'));fields=dict(np.load(source_dir/'initial.npz'));raster=source['island_metadata']['raster'];initial_mesh=study._core.local_mesh_create(fields,dict(refine=np.load(mask_path)),source['strat_raw'][source['island']],source['island'],a.refinement,dict(res_m=raster['res_m'],x0_km=raster['origin_km'][0],y0_km=raster['origin_km'][1]));initial=initial_mesh.state();assert np.array_equal(initial['nodes'][:,:2],n[:,:2]) and np.array_equal(initial['triangles'][:,:3],tri[:,:3]);initial_depression=initial_mesh.depression_at(node);selected=region[owners];vertices=tri[selected,:3];weights=state['triangle_area'][selected];delta_rock=n[:,2]-initial['nodes'][:,2];delta_soil=n[:,3]-initial['nodes'][:,3]
+                hint=provenance.get('refinement_source',{})
+                if hint.get('kind')=='quad_levels':
+                    if hashlib.sha256(levels_path.read_bytes()).hexdigest()!=hint['sha256']:raise ValueError('源四边形档位已经改变，不能重建初态')
+                    if not hasattr(study._core,'local_mesh_levels_model_id'):raise ValueError('只读量测需使用支持原分档网格的内核')
+                    pilot=dict(levels=np.load(levels_path,allow_pickle=False))
+                else:
+                    if 'sha256' in hint and hashlib.sha256(mask_path.read_bytes()).hexdigest()!=hint['sha256']:raise ValueError('数值加密提示已经改变，不能重建初态')
+                    pilot=dict(refine=np.load(mask_path,allow_pickle=False))
+                source=json.loads((source_dir/'source.json').read_text(encoding='utf-8'));fields=dict(np.load(source_dir/'initial.npz'));raster=source['island_metadata']['raster'];initial_mesh=study._core.local_mesh_create(fields,pilot,source['strat_raw'][source['island']],source['island'],a.refinement,dict(res_m=raster['res_m'],x0_km=raster['origin_km'][0],y0_km=raster['origin_km'][1]));initial=initial_mesh.state();assert np.array_equal(initial['nodes'][:,:2],n[:,:2]) and np.array_equal(initial['triangles'][:,:3],tri[:,:3]);initial_depression=initial_mesh.depression_at(node);selected=region[owners];vertices=tri[selected,:3];weights=state['triangle_area'][selected];delta_rock=n[:,2]-initial['nodes'][:,2];delta_soil=n[:,3]-initial['nodes'][:,3]
                 report['initial_geometry_comparison']=dict(initial_point_bed_m=float(initial_depression['bottom_m']),initial_escape_saddle_m=float(initial_depression['spill_level_m']),initial_point_below_escape_m=float(initial_depression['spill_level_m']-initial_depression['bottom_m']),point_rock_change_m=float(delta_rock[node]),point_loose_change_m=float(delta_soil[node]),fixed_normal_region_rock_change_m3=float(np.dot(weights,np.mean(delta_rock[vertices],axis=1))),fixed_normal_region_bulk_loose_change_m3=float(np.dot(weights,np.mean(delta_soil[vertices],axis=1))),definition='net R/S change in this final fixed geographic footprint; does not separate local fluvial/weathering/rock-failure causes')
     (folder/'retention-depression.json').write_text(json.dumps(report,indent=2),encoding='utf-8');print(json.dumps(report),flush=True)
 if __name__=='__main__':main()

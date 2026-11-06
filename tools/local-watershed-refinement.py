@@ -58,13 +58,13 @@ def water_focus(mesh,state,stage,volume,flow,qmin,area_min,waterbodies,focus_onl
  return np.array(sorted(chosen),dtype=np.int32),dict(eligible_large_connected_water_components=len(eligible),inspected_water_components=min(waterbodies,len(eligible)),waterbody_samples=samples,selected_physical_controls=len(chosen),surface_paths=len(routes))
 
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--input',type=Path,default=ROOT/'build/local-watershed-20261105-v4');p.add_argument('--node',type=int,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--run-tag',default='closed-blocks-v4');p.add_argument('--inspect-waterbodies',type=int,default=5,help='按实际库存排序需解析的水体样本数，仅控制数值验证范围，不生成或分配水体');p.add_argument('--focus-only',action='store_true',help='只细化选定主干与已量测水体，潜在干洼地及其他上游支流保留原格；须复查新水路覆盖，岩土演化与水量域不裁剪');a=p.parse_args()
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--input',type=Path,default=ROOT/'build/local-watershed-20261105-v4');p.add_argument('--node',type=int,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--run-tag',default='closed-blocks-v4');p.add_argument('--refinements',type=int,nargs='+',default=[2,4],choices=(1,2,3,4,8,16),help='读取哪些已有网格的实际水路与库存，默认2/4；不是输出网格档位');p.add_argument('--inspect-waterbodies',type=int,default=5,help='按实际库存排序需解析的水体样本数，仅控制数值验证范围，不生成或分配水体');p.add_argument('--focus-only',action='store_true',help='只细化选定主干与已量测水体，潜在干洼地及其他上游支流保留原格；须复查新水路覆盖，岩土演化与水量域不裁剪');a=p.parse_args()
  if a.inspect_waterbodies<1:raise ValueError('inspect-waterbodies must be positive')
  if not hasattr(core.LocalWatershed,'routing'):raise RuntimeError('请编译带只读routing输出的当前原生内核')
  d=a.input/str(a.node);source=read(d/'source.json')
  with np.load(d/'initial.npz') as initial:shape=initial['height'].shape;islands=initial['island_id'].copy()
- selected=np.zeros(shape,dtype=np.uint8);source_records=[];refined=[];res=float(source['island_metadata']['raster']['res_m']);minimum_area=4*res*res
- for refinement in (2,4):
+ selected=np.zeros(shape,dtype=np.uint8);measured=np.zeros_like(selected);paths=np.zeros_like(selected);source_records=[];refined=[];res=float(source['island_metadata']['raster']['res_m']);minimum_area=4*res*res
+ for refinement in dict.fromkeys(a.refinements):
   folder=d/f'refine-{refinement}';mesh,state=load_mesh(folder/'hydraulic');solid,solid_state=load_mesh(folder);nodes=solid_state['nodes'];route=solid.routing();ground=nodes[:,2]+nodes[:,3];node_area=nodes[:,6]
   rbar=float(np.dot(node_area,nodes[:,7])/np.sum(node_area)/1000);qmin=rbar*source['config']['hydro']['stream_min_km2']*1e6/(336*86400)
   run=folder/f'water-step-10800-init-0-{a.run_tag}';info=read(run/'run-info.json');mesh_hash=sha(folder/'hydraulic/mesh.npz');assert info['mesh_sha']==mesh_hash
@@ -81,7 +81,13 @@ def main():
    stage,low,volume,flow,record=checkpoint_moment(mesh,state,source,folder,checkpoint);snapshots=[(stage,volume,flow,record)]
   local_focus=set()
   for stage,volume,flow,record in snapshots:
-   controls,stats=water_focus(mesh,state,stage,volume,flow,qmin,minimum_area,a.inspect_waterbodies,a.focus_only);quads=np.unique(state['cell_metrics'][controls,3].astype(np.int64));selected.ravel()[quads]=1;local_focus.update(map(int,quads));source_records.append(dict(refinement=refinement,mesh_sha256=mesh_hash,source=record,selection=stats,channel_minimum_flow_m3s=qmin))
+   controls,stats=water_focus(mesh,state,stage,volume,flow,qmin,minimum_area,a.inspect_waterbodies,a.focus_only);quads=np.unique(state['cell_metrics'][controls,3].astype(np.int64));selected.ravel()[quads]=1;measured.ravel()[quads]=1;local_focus.update(map(int,quads));source_records.append(dict(refinement=refinement,mesh_sha256=mesh_hash,source=record,selection=stats,channel_minimum_flow_m3s=qmin))
+   pilot=dict(mean_transfer_m3s=flow,face_from=state['faces'][:,0],face_to=state['faces'][:,1],exit_m3=np.zeros(1));routes=[]
+   try:route_sample,_=gauge_and_stem(pilot,state['faces'],state['face_metrics']);routes.append(route_sample)
+   except ValueError:pass
+   route_sample=surface_outlet_stem(pilot,state['faces'])
+   if route_sample:routes.append(route_sample)
+   for route_sample in routes:paths.ravel()[state['cell_metrics'][route_sample['cells'],3].astype(np.int64)]=1
   # Cover the actual terrain routes feeding the selected water features, and
   # the full potential fill extent of geometrical basins large enough to see.
   receiver=np.asarray(route['receiver']);order=np.asarray(route['order']);filled=np.asarray(route['filled']);water=np.asarray(route['annual_water_m3']);node_quads=nodes[:,11].astype(np.int64);relevant=np.isin(node_quads,list(local_focus));potential=filled-ground>source['config']['surface']['lake_tol_m'];labels=np.full(len(nodes),-1,dtype=np.int64)
@@ -101,6 +107,7 @@ def main():
  # its existing one-source-cell halo. No height or water field is changed.
  flags=selected.copy();selected[1:,:]|=flags[:-1,:];selected[:,1:]|=flags[:,:-1];selected[1:,1:]|=flags[:-1,:-1];selected[islands!=source['island']]=0
  a.output.mkdir(parents=True,exist_ok=True);np.save(a.output/'refinement.npy',selected)
- report=dict(node=a.node,source_island=source['island'],initial_sha256=sha(d/'initial.npz'),weather_sha256=sha(d/'weather.npz'),native_inspection_kernel_sha256=sha(Path(core.__file__)),source_records=source_records,terrain_routes=refined,minimum_visible_area_m2=minimum_area,inspected_waterbody_sample_count=a.inspect_waterbodies,focus_only=a.focus_only,flagged_source_vertices=int(np.count_nonzero(selected)),mask_sha256=sha(a.output/'refinement.npy'),scope='mesh hint from selected actual water systems plus fixed probes; broad mode additionally covers terrain routes and full potential basins; verify coverage of newly generated routes and waterbodies; sample count controls verification scope only; same unchanged pre-window heights/soil/layers and same evolution duration must be used; physics and water domains remain unchanged',native_halo='quad corners plus existing one-source-cell native halo',no_depth_target_used=True)
+ np.save(a.output/'measured-feature-quads.npy',np.ascontiguousarray(measured[:-1,:-1]));np.save(a.output/'measured-path-quads.npy',np.ascontiguousarray(paths[:-1,:-1]))
+ report=dict(node=a.node,source_island=source['island'],input_refinements=list(dict.fromkeys(a.refinements)),initial_sha256=sha(d/'initial.npz'),weather_sha256=sha(d/'weather.npz'),native_inspection_kernel_sha256=sha(Path(core.__file__)),source_records=source_records,terrain_routes=refined,minimum_visible_area_m2=minimum_area,inspected_waterbody_sample_count=a.inspect_waterbodies,focus_only=a.focus_only,flagged_source_vertices=int(np.count_nonzero(selected)),mask_sha256=sha(a.output/'refinement.npy'),scope='mesh hint from selected actual water systems plus fixed probes; broad mode additionally covers terrain routes and full potential basins; verify coverage of newly generated routes and waterbodies; sample count controls verification scope only; same unchanged pre-window heights/soil/layers and same evolution duration must be used; physics and water domains remain unchanged',native_halo='quad corners plus existing one-source-cell native halo',no_depth_target_used=True)
  (a.output/'refinement-source.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8');print(json.dumps(report,ensure_ascii=False))
 if __name__=='__main__':main()

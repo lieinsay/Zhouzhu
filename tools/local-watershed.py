@@ -53,20 +53,29 @@ def prepare(a):
 def evolve(a):
  if a.loose_repose and not hasattr(_core,'local_loose_repose_model_id'):raise RuntimeError('请重编支持显式松散砂砾守恒搬运的原生内核；旧内核不能静默忽略该试验')
  d=a.output/str(a.node);s=json.loads((d/'source.json').read_text(encoding='utf-8'));fields=dict(np.load(d/'initial.npz'))
- if a.refinement_mask:
+ if a.refinement_levels:
+  if a.refinement_mask:raise ValueError('choose --refinement-mask or --refinement-levels, not both')
+  if not hasattr(_core,'local_mesh_levels_model_id'):raise RuntimeError('请重编支持共享边分档网格的内核；旧内核不能静默忽略数值档位')
+  levels=np.load(a.refinement_levels,allow_pickle=False);shape=fields['height'].shape
+  if levels.shape!=(shape[0]-1,shape[1]-1) or levels.dtype!=np.uint8 or not np.all(np.isin(levels,(1,2,4,8,16))) or np.max(levels)>a.refinement:raise ValueError('levels must be a uint8 source-quad raster of power-of-two subdivisions up to --refinement')
+  pilot=dict(levels=levels);refinement_source=dict(kind='quad_levels',path=str(a.refinement_levels.resolve()),sha256=hashlib.sha256(a.refinement_levels.read_bytes()).hexdigest(),scope='explicit numerical quad subdivisions; same original PL heights and stocks, no automatic native-cell halo')
+ elif a.refinement_mask:
   refine=np.load(a.refinement_mask,allow_pickle=False)
   if refine.shape!=fields['height'].shape or refine.dtype!=np.uint8 or not np.all((refine==0)|(refine==1)):raise ValueError('refinement mask must be a same-source uint8 0/1 raster')
   refinement_source=dict(path=str(a.refinement_mask.resolve()),sha256=hashlib.sha256(a.refinement_mask.read_bytes()).hexdigest(),scope='mesh selection only; heights and inventories restart from the unchanged pre-window source')
+  pilot=dict(refine=refine)
  else:
   pilot=ROOT/'build/watershed-20261104/budget'/str(a.node);old=np.load(pilot/'fields.npz');assert np.array_equal(old['island_id'],fields['island_id'])
   refine=np.zeros(fields['height'].shape,dtype=np.uint8);refine.ravel()[np.load(pilot/'watershed-shapes.npz')['cells']]=1
   for b in json.loads((pilot/'source.json').read_text(encoding='utf-8'))['basins']:
    if b['island']==s['island']:refine.ravel()[b['cells']]=1
   refinement_source=dict(scope='legacy pilot river/basin footprints; inspect actual feature coverage before treating this as a spatial control')
+  pilot=dict(refine=refine)
  meta=s['island_metadata'];origin=dict(res_m=meta['raster']['res_m'],x0_km=meta['raster']['origin_km'][0],y0_km=meta['raster']['origin_km'][1])
- start=time.monotonic();mesh=_core.local_mesh_create(fields,dict(refine=refine),s['strat_raw'][s['island']],s['island'],a.refinement,origin)
+ start=time.monotonic();mesh=_core.local_mesh_create(fields,pilot,s['strat_raw'][s['island']],s['island'],a.refinement,origin)
  md=mesh.state();print('mesh',a.node,a.refinement,'nodes',len(md['nodes']),'triangles',len(md['triangles']),'cells',len(md['cell_metrics']),flush=True)
  out=d/f'refine-{a.refinement}';out.mkdir(parents=True,exist_ok=True)
+ if a.refinement_levels:(out/'refinement-levels.npy').write_bytes(a.refinement_levels.read_bytes())
  write(out/'refinement-source.json',refinement_source)
  kernel_sha=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest()
  write(out/'evolve-info.json',dict(pid=os.getpid(),node=a.node,refinement=a.refinement,kernel_sha256=kernel_sha,initial_sha256=hashlib.sha256((d/'initial.npz').read_bytes()).hexdigest(),source_sha256=hashlib.sha256((d/'source.json').read_bytes()).hexdigest(),refinement_source=refinement_source,window_yr=s['config']['surface']['window_yr'],loose_repose=a.loose_repose,command=sys.argv))
@@ -163,6 +172,7 @@ def main():
  restart=p.add_mutually_exclusive_group();restart.add_argument('--resume-checkpoint',type=Path);restart.add_argument('--domain-hints',type=Path,help='复用同一输入已发现的分水岭扩域范围，仍从初态重算')
  p.add_argument('--whole-island',action='store_true',help='诊断全岛；默认求解源径流最大流域与既定河谷、湖盆所在完整流域')
  p.add_argument('--refinement-mask',type=Path,help='evolve使用同源0/1栅格选数值加密域；不导入任何末态高程或剥蚀量')
+ p.add_argument('--refinement-levels',type=Path,help='evolve使用同源四边形uint8档位1/2/4/8/16；共享边一致，不叠加旧二值提示的整格halo')
  p.add_argument('--loose-repose',action='store_true',help='evolve条件试验：按现有摩擦角逐步守恒搬运松散砂砾，不移动岩床；未标定，不用于事后拼断面')
  p.add_argument('--water-threads',type=int,choices=range(1,33),default=1,help='water残差计算线程数；保持每格原有求和顺序及原接受阈值')
  a=p.parse_args();{'prepare':prepare,'evolve':evolve,'hydraulic':hydraulic,'water':hydro,'appearance':appearance}[a.action](a)

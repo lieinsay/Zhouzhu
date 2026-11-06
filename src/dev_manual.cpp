@@ -22,10 +22,11 @@
 // python tools/watershed-volume-audit.py --help：独立量测河床重建的体积偏差和采样收敛，不修改地形或水量；结果见docs/WATERSHED-RESULT-20261104.md。
 // 局部守恒样板：专用venv运行 python tools/local-watershed.py --help；原生共享网格演化与河湖库存，见docs/LOCAL-WATERSHED.md。
 // evolve --loose-repose：显式条件试验，按既有摩擦先验守恒搬运砂砾，不切岩床；evolve-info.json/solid-progress.json记录来源、进程与接受年数。
+// evolve --refinement-levels：同源四边形档位1/2/4/8/16；过渡共享边不留裂缝，初态与库存同源，不在旧末态追加侵蚀；本档位原文件随evolve-info记录SHA并复制。
 // water --water-threads 4：并行计算独立面通量及各格残差，保持原逐格求和顺序、方程和接受阈值；默认单线程，旧内核不静默忽略此选项。
 // python tools/local-watershed-package.py --help：封装同一演化网格和实际库存；随后沿用watershed-view.py与watershed-check-game.py逐点核对。
 // python tools/local-watershed-audit.py --help：量测真实出口、谷底路径、原湖盆源格区域与实际水面体积；--case-gauge surface-outlet按主河地表出口选平枯水日，封包共用审计日期。
-// python tools/local-watershed-refinement.py --help：按实际水路、蓄水范围和只读地形汇流生成加密提示；--focus-only 仅加密目标水路与实测湿区，仍须复查覆盖；evolve --refinement-mask 从同一初态重算，不导入末态高程。
+// python tools/local-watershed-refinement.py --help：按实际水路、蓄水范围和只读地形汇流生成加密提示；--refinements 8 16选择已有数据档，--focus-only仅加密目标水路与实测湿区，仍须复查覆盖；evolve --refinement-mask从同一初态重算，不导入末态高程。
 // python tools/local-watershed-retention.py --help：按源三角网的真实出流坎量测深水洼地库存、枯水连通与最低库存界；只读量测，不改写游戏水面。
 #include "dev_manual.h"
 
