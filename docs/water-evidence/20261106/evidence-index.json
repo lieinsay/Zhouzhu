@@ -252,6 +252,14 @@
     "render-freeze-year.json": {
       "source": "build\\local-watershed-source-cap-20261106\\render-freeze-v5-year3-samekernel.json",
       "sha256": "c9a395bb1f57a1775480efe22ce3d55f01bb5c661604903bac352c4aeda365d7"
+    },
+    "6068-actual-year-series.png": {
+      "source": "build\\local-watershed-source-cap-20261106\\measured\\6068-actual-year-series.png",
+      "sha256": "e0dbce29ca85865031b332c7b1a640104567af2e73646afaaf7296d6448f1a3e"
+    },
+    "6068-actual-year-series-source.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\measured\\6068-actual-year-series-source.json",
+      "sha256": "63e521063345e1748b3b3a6bfa862dc7986d65dda81439521606fb0bb49ffc69"
     }
   },
   "additional_scope": "fine cold startup coverage and actual sourceyear3 annual controls are separate datasets; no assertion of natural morphology or continuous3m main river; raw game PNGs unchanged"

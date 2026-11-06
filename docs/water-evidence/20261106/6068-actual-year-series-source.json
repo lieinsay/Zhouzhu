@@ -1,0 +1,15 @@
+{
+  "run_id": "25ccff9cd9fc417ab5ba668437ff7d97",
+  "water_kernel_sha256": "acff49025615fd943c5aa78274f9e63a1393a9d975883bb7f90379b4a33b32b9",
+  "evaluation_start_day": 1008,
+  "end_day_exclusive": 1344,
+  "actual_noon_samples": 336,
+  "source_files": {
+    "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-year3-samekernel-v5\\outlet-gauge-curve.npz": "a73ec147b5c080b8121ec715126529707770795e0af090fb858f7dbb27ec6101",
+    "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-year3-samekernel-v5\\region-noon-inventory.npz": "08199b8bf3085fa251091a712a0a14ccc1891a59d1f681a904b5847ee31929ed",
+    "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-year3-samekernel-v5\\audit.json": "8afcac38616299133b2121e05baf20654e465cddf0914274cc061e9f34c667b4",
+    "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-year3-samekernel-v5\\run-info.json": "25ca9b03f9ff49b5b5498a2d60840790fafcdc636dfac30f66002e8f84c38d66"
+  },
+  "figure_sha256": "e0dbce29ca85865031b332c7b1a640104567af2e73646afaaf7296d6448f1a3e",
+  "scope": "directly plotted saved actual noon values; fixed normal near-level footprint; no fabricated intermediate stocks or weather override"
+}
