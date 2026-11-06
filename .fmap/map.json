@@ -1181,13 +1181,16 @@
     {
       "id": "world-river-water",
       "label": "河的水面",
-      "detail": "水面按 512 m 块切成带子（river_mesh 纯算法），焦点 4 km 内挂上，共用 river.gdshader 材质；每帧由 GameClock 算径流设进去；河口挂跌水帘；runoff_override / calendar_offset 调试用。",
+      "detail": "水面按 512 m 块切成带子（river_mesh 纯算法），焦点 4 km 内挂上，共用 river.gdshader 材质；每帧由 GameClock 算径流设进去；河口挂跌水帘；runoff_override / calendar_offset 调试用。局部守恒诊断样板另按源PL床面和接受水位生成真实湿面：世界x/z光学UV使用一致切线，波纹二维采样与旧条带裁切坐标分开；不修改源库存、几何或推定流向。",
       "tag": "场景角色",
-      "evidence": "river_e2e：年均 / 枯水 / 大水三档水深水面宽涨落、小溪断流、换日子水情变；开窗截图目视",
+      "evidence": "历史river_e2e：年均 / 枯水 / 大水三档水深水面宽涨落、小溪断流、换日子水情变；开窗截图目视。2026-11-06源快照光学接缝先复现后修复，手册/水域38项通过；同f92a5ebc DLL、674f06a6水文核两岛冷启动屏外图逐图检查及3008源点/18碰撞回读通过，4398实际湖位另17点/2碰撞通过。角岸、分段水面和季节验收仍未通过，不能据此认定自然河湖已完成；冻结证据见docs/LOCAL-WATERSHED.md。",
       "sources": [
         "src/river_mesh.h",
         "src/river_mesh.cpp",
         "src/world.cpp",
+        "src/watershed_view.cpp",
+        "tests/watershed_checks.inc",
+        "tools/watershed-view.py",
         "game/shaders/river.gdshader"
       ],
       "since": "e24",

@@ -45,11 +45,11 @@ RiverMesh watershed_river_mesh(const WatershedGeometry& source,const RiverChunkK
     for(size_t index:source.query_faces(m.origin_x,m.origin_z,m.origin_x+chunk,m.origin_z+chunk)){const auto&f=source.faces[index];if(f.kind==1 && chunk_of(f,chunk).packed()==key.packed())selected.push_back(f);}
     for(const auto& f:skyisle::island::wet_faces(selected)) {
         int base=int(m.positions.size()/3);
-        const auto&a=f.v[0];const auto&b=f.v[1];
-        const double len=std::max(1e-9,std::hypot(b.x-a.x,b.z-a.z));
         for(const auto& v:f.v) {
             m.positions.insert(m.positions.end(),{float(v.x-m.origin_x),float(v.stage),float(v.z-m.origin_z)});
-            m.normals.insert(m.normals.end(),{0,1,0});m.tangents.insert(m.tangents.end(),{float((b.x-a.x)/len),0,float((b.z-a.z)/len),1});
+            // UV is world x/z, so its optical basis must be the same on both
+            // sides of a source triangle edge. It is not a flow direction.
+            m.normals.insert(m.normals.end(),{0,1,0});m.tangents.insert(m.tangents.end(),{1,0,0,1});
             m.uvs.insert(m.uvs.end(),{float(v.x),float(v.z)});
             m.custom0.insert(m.custom0.end(),{float(v.bed),float(std::max(0.0,v.stage-v.bed)),0,1e12f});
             // Snapshot water has no invented current speed; the surface optical

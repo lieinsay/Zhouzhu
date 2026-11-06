@@ -42,6 +42,7 @@ varying float v_along;
 varying float v_fall;
 varying float v_speed;
 varying float v_ice;
+varying vec2 v_ripple_uv;
 
 void vertex() {
 	float bed = CUSTOM0.x;
@@ -69,6 +70,9 @@ void vertex() {
 	v_half = half_w;
 	v_lateral = source_snapshot ? 0.0 : UV.y;
 	v_along = UV.x;
+	// Snapshot UV is world x/z. Keep the strip clipping coordinate separate
+	// from the optical map, whose lateral coordinate must not be forced to 0.
+	v_ripple_uv = source_snapshot ? UV : vec2(v_along, v_lateral);
 	v_fall = CUSTOM1.y;
 	float ice_index = wx_elev_row(bed, 0).g;
 	float freeze = bank_depth < ice_small_depth ? 8.0 : 20.0;
@@ -85,8 +89,8 @@ void fragment() {
 	if (v_depth <= ((source_rivers || source_snapshot) ? 0.0 : wet_depth) || abs(v_lateral) > v_half) {
 		discard;
 	}
-	float ripple = water_ripple_fade(v_along, v_lateral) * (1.0 - v_ice);
-	NORMAL_MAP = water_ripple_map(v_along, v_lateral, water_time * v_speed, ripple);
+	float ripple = water_ripple_fade(v_ripple_uv.x, v_ripple_uv.y) * (1.0 - v_ice);
+	NORMAL_MAP = water_ripple_map(v_ripple_uv.x, v_ripple_uv.y, water_time * v_speed, ripple);
 	vec4 trans = water_transmit(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
 	vec3 albedo;
 	vec3 emission;

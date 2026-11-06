@@ -21,6 +21,9 @@ void test_watershed_view() {
     check(!water.empty() && water.positions.size()/3==water.custom0.size()/4,"生产水面有对应源深度属性");
     bool levels=true;for(size_t k=1;k<water.positions.size();k+=3)levels&=std::fabs(water.positions[k]-20.5)<1e-6;
     check(levels,"生产水面顶点等于接受水位");
+    std::map<std::pair<float,float>,std::array<float,4>> optical_basis;bool continuous_basis=true;
+    for(size_t k=0;k<water.positions.size()/3;++k){const auto uv=std::make_pair(water.uvs[k*2],water.uvs[k*2+1]);std::array<float,4>t{};for(int j=0;j<4;++j)t[j]=water.tangents[k*4+j];const auto inserted=optical_basis.emplace(uv,t);if(!inserted.second)continuous_basis&=inserted.first->second==t;}
+    check(continuous_basis,"共享源水面顶点的世界光学基准不随三角面旋转");
     const TileLayout layout(g);const auto mesh=build_tile_mesh(terrain,layout,layout.leaf_at(30,22));
     bool bed_vertex=false;for(size_t k=0;k+2<mesh.positions.size();k+=3) {
         const double x=mesh.positions[k]+mesh.origin_x,z=mesh.positions[k+2]+mesh.origin_z;

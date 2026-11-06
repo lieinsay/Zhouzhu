@@ -16,10 +16,13 @@ def main():
  started=time.monotonic();timed_out=False
  extension_sha256=hashlib.sha256((ROOT/'game/bin/zhouzhu.windows.template_debug.x86_64.dll').read_bytes()).hexdigest()
  view_script_sha256=hashlib.sha256((ROOT/'game/tests/watershed_view.gd').read_bytes()).hexdigest()
+ render_assets={name:ROOT/'game/shaders'/name for name in ('river.gdshader','lake.gdshader','water_optics.gdshaderinc')}
+ render_asset_sha256={name:hashlib.sha256(path.read_bytes()).hexdigest() for name,path in render_assets.items()}
  render_freeze_sha256=None
  if a.render_freeze:
   frozen=a.render_freeze.read_bytes();freeze=json.loads(frozen);render_freeze_sha256=hashlib.sha256(frozen).hexdigest()
   if extension_sha256!=freeze['render_dll_sha256'] or view_script_sha256!=freeze['view_script_sha256']:raise ValueError('game DLL/view script differs from the shared render freeze')
+  if 'render_asset_sha256' in freeze and render_asset_sha256!=freeze['render_asset_sha256']:raise ValueError('water optical shader differs from the shared render freeze')
   source=json.loads((package/'world.json').read_text(encoding='utf-8'))['source']
   if source.get('water_kernel_sha256')!=freeze['water_kernel_sha256']:raise ValueError('package water kernel differs from the shared render freeze')
  package_sha256={name:hashlib.sha256((package/name).read_bytes()).hexdigest() for name in ('terrain.bin','watershed.bin','weather.tsv','world.json','view.json')}
@@ -40,8 +43,8 @@ def main():
    (out/'game-report.json').write_text(normalized,encoding='utf-8')
   report=json.loads(normalized)
  checked=code or (2 if 'ERROR:' in log or not report.get('done') else 0)
- render_unchanged=extension_sha256==hashlib.sha256((ROOT/'game/bin/zhouzhu.windows.template_debug.x86_64.dll').read_bytes()).hexdigest() and view_script_sha256==hashlib.sha256((ROOT/'game/tests/watershed_view.gd').read_bytes()).hexdigest()
+ render_unchanged=extension_sha256==hashlib.sha256((ROOT/'game/bin/zhouzhu.windows.template_debug.x86_64.dll').read_bytes()).hexdigest() and view_script_sha256==hashlib.sha256((ROOT/'game/tests/watershed_view.gd').read_bytes()).hexdigest() and all(render_asset_sha256[name]==hashlib.sha256(path.read_bytes()).hexdigest() for name,path in render_assets.items())
  if not render_unchanged:checked=checked or 3
- result=dict(command=command,engine_exit=code,checked_exit=checked,timed_out=timed_out,wall_seconds=time.monotonic()-started,pixels=a.pixels,production_group_world=True,nonfinite_metadata_normalized=metadata_normalized,extension_sha256=extension_sha256,view_script_sha256=view_script_sha256,render_freeze_sha256=render_freeze_sha256,render_unchanged=render_unchanged,package_sha256=package_sha256)
+ result=dict(command=command,engine_exit=code,checked_exit=checked,timed_out=timed_out,wall_seconds=time.monotonic()-started,pixels=a.pixels,production_group_world=True,nonfinite_metadata_normalized=metadata_normalized,extension_sha256=extension_sha256,view_script_sha256=view_script_sha256,render_asset_sha256=render_asset_sha256,render_freeze_sha256=render_freeze_sha256,render_unchanged=render_unchanged,package_sha256=package_sha256)
  (out/'run.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8');print(json.dumps(result,ensure_ascii=False));print(log[-2000:]);return checked
 if __name__=='__main__':sys.exit(main())
