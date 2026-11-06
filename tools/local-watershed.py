@@ -86,6 +86,7 @@ def appearance(a):
  print('appearance is the native pre-window coarse classification; not an ecology update',flush=True)
 
 def hydro(a):
+ if a.water_threads>1 and not hasattr(_core,'local_water_parallel_model_id'):raise RuntimeError('请重编支持保持求和顺序的并行水文量测内核；旧内核不能静默忽略线程数')
  d=a.output/str(a.node);md=d/f'refine-{a.refinement}';hm=water_mesh_dir(md);mesh=load_mesh(hm);s=json.loads((d/'source.json').read_text(encoding='utf-8'));wx=np.load(d/'weather.npz');w=json.loads((d/'weather-source.json').read_text(encoding='utf-8'))
  days=a.days or 6*336
  w.update(rain_mm=np.concatenate([wx[f'precip_mm_{y}'] for y in range(6)])[:days].tolist(),temp_c=np.concatenate([wx[f'temp_c_{y}'] for y in range(6)])[:days].tolist(),reference_temp_c=wx['reference_temp_c'].tolist(),evaluation_start_day=min(a.warmup*336,days-1))
@@ -130,9 +131,9 @@ def hydro(a):
    heads=dict(active_head_hi=level[active],active_head_lo=head_lo[active]) if head_lo is not None else {}
    np.savez_compressed(cp_path,day=day,cells=index,volume=volume[index],active=active,next_step=next_step,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha,model_id=model_id,extra_basins=np.array(w['extra_basins'],dtype=np.int32),kernel_sha=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),**heads)
    write(out/'latest-checkpoint.json',dict(day=day,path=str(cp_path),run_id=run_id,attempt=attempt))
- flat=flat_config(s['config']);flat['num']['local.water_trace']=float(a.trace)
+ flat=flat_config(s['config']);flat['num']['local.water_trace']=float(a.trace);flat['num']['local.water_threads']=float(a.water_threads)
  while True:
-  write(out/'run-info.json',dict(run_id=run_id,attempt=attempt,pid=os.getpid(),node=a.node,days=days,refinement=a.refinement,step=a.step,start_day=w.get('start_day',0),initial_checkpoint=checkpoint_source if w.get('start_day',0)>0 else None,study_points=w['study_points'],extra_basins=w['extra_basins'],model_id=model_id,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha,command=sys.argv))
+  write(out/'run-info.json',dict(run_id=run_id,attempt=attempt,pid=os.getpid(),node=a.node,days=days,refinement=a.refinement,step=a.step,water_threads=a.water_threads,start_day=w.get('start_day',0),initial_checkpoint=checkpoint_source if w.get('start_day',0)>0 else None,study_points=w['study_points'],extra_basins=w['extra_basins'],model_id=model_id,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha,command=sys.argv))
   try:
    r=mesh.water(w,_core.make_config(flat),[],initial_depth=a.initial_depth,max_step_seconds=a.step,progress=progress,day_frame=frame);break
   except RuntimeError as error:
@@ -154,7 +155,7 @@ def hydro(a):
  faces=r.pop('outlet_faces');volumes=r.pop('outlet_volumes');offsets=np.r_[0,np.cumsum([len(v) for v in faces])].astype(np.int64)
  arrays.update(outlet_offsets=offsets,outlet_faces=np.array([x for row in faces for x in row],dtype=np.int32),outlet_m3=np.array([x for row in volumes for x in row]))
  np.savez_compressed(out/'daily-summary.npz',**arrays)
- write(out/'water-ledger.json',dict(**r,run_id=run_id,attempt=attempt,model_id=model_id,seconds=time.monotonic()-start,days=days,start_day=w.get('start_day',0),resume_checkpoint=str(a.resume_checkpoint) if a.resume_checkpoint and w.get('start_day',0)>0 else None,initial_checkpoint=checkpoint_source if w.get('start_day',0)>0 else None,evaluation_start_day=w['evaluation_start_day'],kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),manning_n=s['config']['hydro']['reach_manning_n'],seep_m_day=w['seep_m_day'],local_coefficient_bound=mesh.coefficient_bound(_core.make_config(flat_config(s['config'])))))
+ write(out/'water-ledger.json',dict(**r,run_id=run_id,attempt=attempt,model_id=model_id,water_threads=a.water_threads,seconds=time.monotonic()-start,days=days,start_day=w.get('start_day',0),resume_checkpoint=str(a.resume_checkpoint) if a.resume_checkpoint and w.get('start_day',0)>0 else None,initial_checkpoint=checkpoint_source if w.get('start_day',0)>0 else None,evaluation_start_day=w['evaluation_start_day'],kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),manning_n=s['config']['hydro']['reach_manning_n'],seep_m_day=w['seep_m_day'],local_coefficient_bound=mesh.coefficient_bound(_core.make_config(flat_config(s['config'])))))
  print('water complete',a.node,a.refinement,json.dumps({k:v for k,v in r.items() if k not in ('selected_basins','stages','volumes','stages_low')}),flush=True)
 
 def main():
@@ -163,5 +164,6 @@ def main():
  p.add_argument('--whole-island',action='store_true',help='诊断全岛；默认求解源径流最大流域与既定河谷、湖盆所在完整流域')
  p.add_argument('--refinement-mask',type=Path,help='evolve使用同源0/1栅格选数值加密域；不导入任何末态高程或剥蚀量')
  p.add_argument('--loose-repose',action='store_true',help='evolve条件试验：按现有摩擦角逐步守恒搬运松散砂砾，不移动岩床；未标定，不用于事后拼断面')
+ p.add_argument('--water-threads',type=int,choices=range(1,33),default=1,help='water残差计算线程数；保持每格原有求和顺序及原接受阈值')
  a=p.parse_args();{'prepare':prepare,'evolve':evolve,'hydraulic':hydraulic,'water':hydro,'appearance':appearance}[a.action](a)
 if __name__=='__main__':main()
