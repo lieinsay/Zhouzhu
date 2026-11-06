@@ -126,6 +126,8 @@ def appearance(a):
  print('appearance is the native pre-window coarse classification; not an ecology update',flush=True)
 
 def hydro(a):
+ audit_path=getattr(a,'water_audit_region',None)
+ if audit_path and not hasattr(_core,'local_water_region_audit_model_id'):raise RuntimeError('旧内核不能记录接受子步的指定水域收支，不能静默忽略区域审计')
  if a.water_threads>1 and not hasattr(_core,'local_water_parallel_model_id'):raise RuntimeError('请重编支持保持求和顺序的并行水文量测内核；旧内核不能静默忽略线程数')
  fixed_sources=hasattr(_core,'local_fixed_runoff_model_id')
  if a.water_active_set is not None and not fixed_sources:raise RuntimeError('水面控制体集合核对需要固定集水交接的新内核；旧内核不能静默忽略此选项')
@@ -145,6 +147,12 @@ def hydro(a):
   w['study_points']=[coordinate for moment in controls['moments'] for coordinate in (moment['target'][0],moment['target'][2])]
  mesh_sha=hashlib.sha256((hm/'mesh.npz').read_bytes()).hexdigest();weather_sha=hashlib.sha256((d/'weather.npz').read_bytes()).hexdigest()
  parameters_sha=hashlib.sha256((hm/'mesh.json').read_bytes()+(d/'source.json').read_bytes()+(d/'weather-source.json').read_bytes()+K.tobytes()+model_id.encode()+np.array(w['study_points'],dtype='<f8').tobytes()).hexdigest()
+ audit_source=None
+ if audit_path:
+  region=json.loads(audit_path.read_text(encoding='utf-8'));cells=region.get('cells')
+  if region.get('mesh_sha')!=mesh_sha:raise ValueError('audit region belongs to different physical hydraulic geometry')
+  if not isinstance(cells,list) or not cells or any(type(k) is not int or k<0 for k in cells) or len(set(cells))!=len(cells):raise ValueError('audit region must contain unique nonnegative integer physical cells')
+  w['audit_cells']=cells;audit_source=dict(path=str(audit_path.resolve()),sha256=hashlib.sha256(audit_path.read_bytes()).hexdigest(),physical_cells=len(cells),name=region.get('name'),model_id=_core.local_water_region_audit_model_id())
  if a.domain_hints:
   hints=json.loads(a.domain_hints.read_text(encoding='utf-8'))
   if any(hints.get(k)!=v for k,v in dict(model_id=model_id,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha).items()):raise ValueError('domain hints belong to different source inputs or water model')
@@ -174,14 +182,15 @@ def hydro(a):
   if abs(seconds-w['day_seconds'])<1e-6 and active is not None and (day%20==0 or day+1==days):
    cp_dir=out/'checkpoints'/run_id/f'attempt-{attempt}';cp_dir.mkdir(parents=True,exist_ok=True);cp_path=cp_dir/f'{day:04}.npz'
    heads=dict(active_head_hi=level[active],active_head_lo=head_lo[active]) if head_lo is not None else {}
-   np.savez_compressed(cp_path,day=day,cells=index,volume=volume[index],active=active,next_step=next_step,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha,model_id=model_id,extra_basins=np.array(w['extra_basins'],dtype=np.int32),kernel_sha=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),**heads)
+   physical_heads=dict(stage=level[index],head_lo=head_lo[index] if head_lo is not None else np.zeros(len(index)),checkpoint_heads='physical-positive-and-active-controls-v1')
+   np.savez_compressed(cp_path,day=day,cells=index,volume=volume[index],active=active,next_step=next_step,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha,model_id=model_id,extra_basins=np.array(w['extra_basins'],dtype=np.int32),kernel_sha=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),**heads,**physical_heads)
    write(out/'latest-checkpoint.json',dict(day=day,path=str(cp_path),run_id=run_id,attempt=attempt))
  flat=flat_config(s['config']);flat['num']['local.water_trace']=float(a.trace);flat['num']['local.water_threads']=float(a.water_threads)
  if a.water_linear_solver is not None:flat['num']['local.water_scc_linear']=float(a.water_linear_solver=='blocks')
  default_linear=_core.local_water_default_linear_solver() if hasattr(_core,'local_water_default_linear_solver') else 'global'
  linear_solver='jacobian-scc-blocks-with-global-fallback' if hasattr(_core,'local_scc_linear_model_id') and flat['num'].get('local.water_scc_linear',float(default_linear=='blocks')) else 'global-sparse-newton'
  while True:
-  write(out/'run-info.json',dict(run_id=run_id,attempt=attempt,pid=os.getpid(),node=a.node,days=days,refinement=a.refinement,step=a.step,water_threads=a.water_threads,surface_controls=surface_controls,linear_solver=linear_solver,start_day=w.get('start_day',0),initial_checkpoint=checkpoint_source if w.get('start_day',0)>0 else None,study_points=w['study_points'],extra_basins=w['extra_basins'],model_id=model_id,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha,command=sys.argv))
+  write(out/'run-info.json',dict(run_id=run_id,attempt=attempt,pid=os.getpid(),node=a.node,days=days,refinement=a.refinement,step=a.step,water_threads=a.water_threads,surface_controls=surface_controls,linear_solver=linear_solver,start_day=w.get('start_day',0),initial_checkpoint=checkpoint_source if w.get('start_day',0)>0 else None,audit_region=audit_source,study_points=w['study_points'],extra_basins=w['extra_basins'],model_id=model_id,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha,command=sys.argv))
   try:
    r=mesh.water(w,_core.make_config(flat),[],initial_depth=a.initial_depth,max_step_seconds=a.step,progress=progress,day_frame=frame);break
   except RuntimeError as error:
@@ -206,8 +215,10 @@ def hydro(a):
  np.savez_compressed(out/'daily-summary.npz',**arrays)
  r.setdefault('surface_controls',surface_controls)
  r.setdefault('linear_solver',linear_solver)
- write(out/'water-ledger.json',dict(**r,run_id=run_id,attempt=attempt,model_id=model_id,water_threads=a.water_threads,seconds=time.monotonic()-start,days=days,start_day=w.get('start_day',0),resume_checkpoint=str(a.resume_checkpoint) if a.resume_checkpoint and w.get('start_day',0)>0 else None,initial_checkpoint=checkpoint_source if w.get('start_day',0)>0 else None,evaluation_start_day=w['evaluation_start_day'],kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),manning_n=s['config']['hydro']['reach_manning_n'],seep_m_day=w['seep_m_day'],local_coefficient_bound=mesh.coefficient_bound(_core.make_config(flat_config(s['config'])))))
- print('water complete',a.node,a.refinement,json.dumps({k:v for k,v in r.items() if k not in ('selected_basins','stages','volumes','stages_low')}),flush=True)
+ write(out/'water-ledger.json',dict(**r,run_id=run_id,attempt=attempt,model_id=model_id,water_threads=a.water_threads,seconds=time.monotonic()-start,days=days,start_day=w.get('start_day',0),resume_checkpoint=str(a.resume_checkpoint) if a.resume_checkpoint and w.get('start_day',0)>0 else None,initial_checkpoint=checkpoint_source if w.get('start_day',0)>0 else None,audit_region=audit_source,evaluation_start_day=w['evaluation_start_day'],kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),manning_n=s['config']['hydro']['reach_manning_n'],seep_m_day=w['seep_m_day'],local_coefficient_bound=mesh.coefficient_bound(_core.make_config(flat_config(s['config'])))))
+ summary={k:v for k,v in r.items() if k not in ('selected_basins','stages','volumes','stages_low')}
+ if 'region_audit' in summary:summary['region_audit']={**{k:v for k,v in summary['region_audit'].items() if k!='cells'},'physical_cells':len(summary['region_audit']['cells'])}
+ print('water complete',a.node,a.refinement,json.dumps(summary),flush=True)
 
 def main():
  p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',choices=['prepare','evolve','hydraulic','water','appearance']);p.add_argument('--node',type=int,required=True);p.add_argument('--output',type=Path,default=ROOT/'build/local-watershed-20261105-v4');p.add_argument('--refinement',type=int,default=2);p.add_argument('--days',type=int,default=0);p.add_argument('--warmup',type=int,default=3);p.add_argument('--step',type=float,default=10800.);p.add_argument('--initial-depth',type=float,default=0.);p.add_argument('--trace',action='store_true');p.add_argument('--run-tag',default='')
@@ -219,5 +230,8 @@ def main():
  p.add_argument('--water-threads',type=int,choices=range(1,33),default=1,help='water残差计算线程数；保持每格原有求和顺序及原接受阈值')
  p.add_argument('--water-active-set',choices=('full','front'),help='固定集水交接内核的数值控制体集合；默认full，front用于同一方程的干湿前缘核对；旧内核拒绝此显式选项')
  p.add_argument('--water-linear-solver',choices=('blocks','global'),help='同一方程的线性求解；新核默认按Jacobian实际依赖分块，global保留原方法核对；旧核拒绝显式选项')
- a=p.parse_args();{'prepare':prepare,'evolve':evolve,'hydraulic':hydraulic,'water':hydro,'appearance':appearance}[a.action](a)
+ p.add_argument('--water-audit-region',type=Path,help='water被动核对指定水域库存与接受通量；JSON需含同水力网格mesh_sha及唯一cells，不能据此裁剪求解域')
+ a=p.parse_args()
+ if a.water_audit_region and a.action!='water':p.error('--water-audit-region only applies to water')
+ {'prepare':prepare,'evolve':evolve,'hydraulic':hydraulic,'water':hydro,'appearance':appearance}[a.action](a)
 if __name__=='__main__':main()

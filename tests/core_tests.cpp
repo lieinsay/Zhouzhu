@@ -7565,6 +7565,7 @@ void test_dev_manual() {
     check(manual_text.find("tools/local-watershed-retention.py --help")!=std::string::npos,"出流坎以下实际库存和保水界有只读量测入口");
     check(manual_text.find("--water-active-set")!=std::string::npos && manual_text.find("runoff_inlet")!=std::string::npos,"固定集水交接和数值控制体核对有操作入口");
     check(manual_text.find("--water-linear-solver")!=std::string::npos,"同方程线性求解核对有操作入口");
+    check(manual_text.find("--water-audit-region")!=std::string::npos && manual_text.find("region_audit")!=std::string::npos,"指定水域库存和接受通量的被动审计有操作入口");
     // input_actions.h 里注释写着「开发者：」的动作，说明里都得有一条
     std::ifstream in(std::string(ZHOUZHU_SOURCE_DIR) + "/src/input_actions.h", std::ios::binary);
     check(bool(in), "读得到 src/input_actions.h");
