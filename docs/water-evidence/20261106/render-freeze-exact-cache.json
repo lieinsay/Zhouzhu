@@ -1,0 +1,12 @@
+{
+  "render_dll_sha256": "f92a5ebc96fbc339ebc1edcaffbb411a41952386968d6d0cec4e5aa3a24c18f1",
+  "view_script_sha256": "827394a16e262eea3dfca315770df25b4a8b99204c53420e6aff7ea84ba35447",
+  "water_kernel_sha256": "2409c07dfacb153d73238b043799fedb2834b9c34c2e43a638dc2df7c9448dc3",
+  "source_face_limit": 16000000,
+  "scope": "same F92 production DLL, source observer and optical shaders; native V5 exact query reuse; actual source times, no render weather override",
+  "render_asset_sha256": {
+    "river.gdshader": "a2a961a4367de499dca72140a8d27157b8312dddc5ae2aea348a9c84e80280d8",
+    "lake.gdshader": "d839c9f2a23577bdca88f5747cc41a8b8962546def365462005b5adba4a0a9b5",
+    "water_optics.gdshaderinc": "d9c6632d91054cfe4f7901e42861b146114f19576ad97256f0749564d64f6dc4"
+  }
+}

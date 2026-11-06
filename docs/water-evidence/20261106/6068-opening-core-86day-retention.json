@@ -1,0 +1,26 @@
+{
+  "node": 6068,
+  "water_run_id": "f2cc7f964ab042d4bdb00d8cca2a5143",
+  "opening_source_day": 1093,
+  "opening_hour": 7.5,
+  "observed_source_days": [
+    1008,
+    1093
+  ],
+  "observed_days": 86,
+  "accepted_boundary_states": 690,
+  "fixed_opening_core_cells": 1307,
+  "sum_per_cell_minimum_stock_lower_bound_m3": 1483979.0419863763,
+  "opening_anchor_persistently_wet_connected_cells": 1265,
+  "connected_component_sum_minimum_stock_lower_bound_m3": 1483978.28538849,
+  "greatest_persistent_vertex_water_column_lower_bound_m": 29.559981948334098,
+  "lowest_actual_recorded_noon": {
+    "source_day": 1057,
+    "inventory_m3": 1483999.7289199722
+  },
+  "greatest_actual_recorded_noon": {
+    "source_day": 1081,
+    "inventory_m3": 1524935.9692053357
+  },
+  "scope": "fixed geography selected from actual opening; sums of per-cell minima and minimum-head wet-contact graph are conservative lower bounds only across the modeled accepted states of these86 evaluated days. They are not a simultaneous source snapshot, annual drought day, continuous-time proof, or fish-survival claim. No lower-bound geometry is packaged or rendered"
+}
