@@ -16,16 +16,44 @@ def load_mesh(d):
  with np.load(d/'mesh.npz') as archive:state={k:archive[k] for k in archive.files}
  state.update(json.loads((d/'mesh.json').read_text(encoding='utf-8')));return _core.local_mesh_restore(state)
 
+def mesh_digest(d):
+ digest=hashlib.sha256()
+ for name in ('mesh.npz','mesh.json'):
+  with (d/name).open('rb') as stream:
+   while block:=stream.read(1024*1024):digest.update(block)
+ return digest.hexdigest()
+
 def hydraulic(a):
  md=a.output/str(a.node)/f'refine-{a.refinement}';solid=load_mesh(md);mesh=solid.hydraulic_mesh();out=md/'hydraulic';out.mkdir(exist_ok=True)
  before=solid.state();after=mesh.state()
  assert np.array_equal(before['nodes'],after['nodes']) and np.array_equal(before['triangles'][:,:3],after['triangles'][:,:3])
- save_mesh(mesh,out);write(out/'source.json',dict(model_id=_core.local_water_model_id(),source_mesh_sha=hashlib.sha256((md/'mesh.npz').read_bytes()+(md/'mesh.json').read_bytes()).hexdigest(),kernel_sha=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),terrain_vertices_unchanged=True,split_cells=after['hydraulic_split_cells'],old_cells=len(before['cell_metrics']),new_cells=len(after['cell_metrics'])))
+ save_mesh(mesh,out);write(out/'source.json',dict(model_id=_core.local_water_model_id(),geometry_model_id=_core.local_hydraulic_geometry_model_id() if hasattr(_core,'local_hydraulic_geometry_model_id') else None,source_mesh_sha=mesh_digest(md),kernel_sha=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),terrain_vertices_unchanged=True,split_cells=after['hydraulic_split_cells'],old_cells=len(before['cell_metrics']),new_cells=len(after['cell_metrics'])))
  print(a.node,a.refinement,'connectivity-safe hydraulic cells',len(after['cell_metrics']),'split original cells',after['hydraulic_split_cells'],flush=True)
 
 def water_mesh_dir(md):
  out=md/'hydraulic';metadata=json.loads((out/'source.json').read_text(encoding='utf-8'))
- if metadata['model_id']!=_core.local_water_model_id() or metadata['source_mesh_sha']!=hashlib.sha256((md/'mesh.npz').read_bytes()+(md/'mesh.json').read_bytes()).hexdigest():raise ValueError('hydraulic mesh source changed; rerun hydraulic action')
+ source_sha=mesh_digest(md)
+ if metadata['source_mesh_sha']!=source_sha:raise ValueError('hydraulic mesh source changed; rerun hydraulic action')
+ if hasattr(_core,'local_hydraulic_geometry_model_id'):
+  native_geometry=_core.local_hydraulic_geometry_model_id()
+  if metadata.get('geometry_model_id'):compatible=metadata['geometry_model_id']==native_geometry
+  else:
+   # Legacy metadata coupled topology to the water model. Verify every array
+   # against a native rebuild instead of relabelling its producer or trusting
+   # a different model's version string. Keep the original files untouched.
+   expected=dict(geometry_model_id=native_geometry,source_mesh_sha=source_sha,hydraulic_mesh_sha=mesh_digest(out))
+   certificate=out/'geometry-contract.json';proof=json.loads(certificate.read_text(encoding='utf-8')) if certificate.exists() else {}
+   if not all(proof.get(key)==value for key,value in expected.items()):
+    rebuilt=load_mesh(md).hydraulic_mesh().state()
+    with np.load(out/'mesh.npz') as archive:stored={key:archive[key] for key in archive.files}
+    stored.update(json.loads((out/'mesh.json').read_text(encoding='utf-8')))
+    same=rebuilt.keys()==stored.keys() and all(np.array_equal(value,stored[key]) if isinstance(value,np.ndarray) else value==stored[key] for key,value in rebuilt.items())
+    if not same:raise ValueError('legacy hydraulic geometry differs from the current native contract; regenerate in a separate output')
+    write(certificate,dict(**expected,verified_by_kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),verification='all serialized arrays and scalar fields equal a native hydraulic rebuild; original files and producer retained'))
+    print('verified existing hydraulic geometry',md,flush=True)
+   compatible=True
+ else:compatible=metadata['model_id']==_core.local_water_model_id()
+ if not compatible:raise ValueError('hydraulic geometry contract changed; rerun hydraulic action')
  return out
 
 def prepare(a):
@@ -99,8 +127,12 @@ def appearance(a):
 
 def hydro(a):
  if a.water_threads>1 and not hasattr(_core,'local_water_parallel_model_id'):raise RuntimeError('请重编支持保持求和顺序的并行水文量测内核；旧内核不能静默忽略线程数')
+ fixed_sources=hasattr(_core,'local_fixed_runoff_model_id')
+ if a.water_active_set is not None and not fixed_sources:raise RuntimeError('水面控制体集合核对需要固定集水交接的新内核；旧内核不能静默忽略此选项')
+ surface_controls=('wet_front' if a.water_active_set=='front' else 'all_included') if fixed_sources else 'legacy_activation_dependent_inlets'
  d=a.output/str(a.node);md=d/f'refine-{a.refinement}';hm=water_mesh_dir(md);mesh=load_mesh(hm);s=json.loads((d/'source.json').read_text(encoding='utf-8'));wx=np.load(d/'weather.npz');w=json.loads((d/'weather-source.json').read_text(encoding='utf-8'))
  days=a.days or 6*336
+ if fixed_sources:w['resolve_surface']=surface_controls=='all_included'
  w.update(rain_mm=np.concatenate([wx[f'precip_mm_{y}'] for y in range(6)])[:days].tolist(),temp_c=np.concatenate([wx[f'temp_c_{y}'] for y in range(6)])[:days].tolist(),reference_temp_c=wx['reference_temp_c'].tolist(),evaluation_start_day=min(a.warmup*336,days-1))
  opening_day=int(re.search(r'CALENDAR_START\s*=\s*(\d+)',(ROOT/'src/story_start.h').read_text(encoding='utf-8')).group(1));opening_hour=float(re.search(r'start_hour\s*=\s*([0-9.]+)',(ROOT/'src/world_clock.h').read_text(encoding='utf-8')).group(1))
  if a.warmup*336+opening_day<days:w.update(moment_day=a.warmup*336+opening_day,moment_seconds=opening_hour/24*w['day_seconds'])
@@ -145,7 +177,7 @@ def hydro(a):
    write(out/'latest-checkpoint.json',dict(day=day,path=str(cp_path),run_id=run_id,attempt=attempt))
  flat=flat_config(s['config']);flat['num']['local.water_trace']=float(a.trace);flat['num']['local.water_threads']=float(a.water_threads)
  while True:
-  write(out/'run-info.json',dict(run_id=run_id,attempt=attempt,pid=os.getpid(),node=a.node,days=days,refinement=a.refinement,step=a.step,water_threads=a.water_threads,start_day=w.get('start_day',0),initial_checkpoint=checkpoint_source if w.get('start_day',0)>0 else None,study_points=w['study_points'],extra_basins=w['extra_basins'],model_id=model_id,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha,command=sys.argv))
+  write(out/'run-info.json',dict(run_id=run_id,attempt=attempt,pid=os.getpid(),node=a.node,days=days,refinement=a.refinement,step=a.step,water_threads=a.water_threads,surface_controls=surface_controls,start_day=w.get('start_day',0),initial_checkpoint=checkpoint_source if w.get('start_day',0)>0 else None,study_points=w['study_points'],extra_basins=w['extra_basins'],model_id=model_id,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha,command=sys.argv))
   try:
    r=mesh.water(w,_core.make_config(flat),[],initial_depth=a.initial_depth,max_step_seconds=a.step,progress=progress,day_frame=frame);break
   except RuntimeError as error:
@@ -162,11 +194,12 @@ def hydro(a):
   if r['moment_day']>=0:
    index=np.flatnonzero(moment['volume']>0).astype(np.int32);np.savez_compressed(out/'opening-state.npz',cells=index,stage=moment['stage'][index],head_lo=moment['low'][index],volume=moment['volume'][index],flow=moment['flow'],day=r['moment_day'],seconds=r['moment_seconds'],run_id=run_id,attempt=attempt)
  if 'mean_absolute_transfer_m3s' in r:arrays['mean_absolute_transfer_m3s']=r.pop('mean_absolute_transfer_m3s')
- for key in ('conduit_return','ground_from','ground_to','mean_ground_transfer_m3s','ground_external_m3','direct_runoff_outlet_m3','minimum_volume','minimum_stage','minimum_low'):
+ for key in ('conduit_return','ground_from','ground_to','mean_ground_transfer_m3s','ground_external_m3','direct_runoff_outlet_m3','minimum_volume','minimum_stage','minimum_low','runoff_inlet'):
   if key in r:arrays[key]=r.pop(key)
  faces=r.pop('outlet_faces');volumes=r.pop('outlet_volumes');offsets=np.r_[0,np.cumsum([len(v) for v in faces])].astype(np.int64)
  arrays.update(outlet_offsets=offsets,outlet_faces=np.array([x for row in faces for x in row],dtype=np.int32),outlet_m3=np.array([x for row in volumes for x in row]))
  np.savez_compressed(out/'daily-summary.npz',**arrays)
+ r.setdefault('surface_controls',surface_controls)
  write(out/'water-ledger.json',dict(**r,run_id=run_id,attempt=attempt,model_id=model_id,water_threads=a.water_threads,seconds=time.monotonic()-start,days=days,start_day=w.get('start_day',0),resume_checkpoint=str(a.resume_checkpoint) if a.resume_checkpoint and w.get('start_day',0)>0 else None,initial_checkpoint=checkpoint_source if w.get('start_day',0)>0 else None,evaluation_start_day=w['evaluation_start_day'],kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),manning_n=s['config']['hydro']['reach_manning_n'],seep_m_day=w['seep_m_day'],local_coefficient_bound=mesh.coefficient_bound(_core.make_config(flat_config(s['config'])))))
  print('water complete',a.node,a.refinement,json.dumps({k:v for k,v in r.items() if k not in ('selected_basins','stages','volumes','stages_low')}),flush=True)
 
@@ -178,5 +211,6 @@ def main():
  p.add_argument('--refinement-levels',type=Path,help='evolve使用同源四边形uint8档位1/2/4/8/16；共享边一致，不叠加旧二值提示的整格halo')
  p.add_argument('--loose-repose',action='store_true',help='evolve条件试验：按现有摩擦角逐步守恒搬运松散砂砾，不移动岩床；未标定，不用于事后拼断面')
  p.add_argument('--water-threads',type=int,choices=range(1,33),default=1,help='water残差计算线程数；保持每格原有求和顺序及原接受阈值')
+ p.add_argument('--water-active-set',choices=('full','front'),help='固定集水交接内核的数值控制体集合；默认full，front用于同一方程的干湿前缘核对；旧内核拒绝此显式选项')
  a=p.parse_args();{'prepare':prepare,'evolve':evolve,'hydraulic':hydraulic,'water':hydro,'appearance':appearance}[a.action](a)
 if __name__=='__main__':main()
