@@ -26,6 +26,7 @@
 // evolve使用带岩溶送沙点新高程上限和有限岩石供沙的原生核；model_id写入来源/固体账，旧无上限核显式拒绝；karst_cap_bypass是转出子项，不再额外加到外排。
 // water --water-threads 4：并行计算独立面通量及各格残差，保持原逐格求和顺序、方程和接受阈值；默认单线程，旧内核不静默忽略此选项。
 // water --water-active-set full/front：V5固定原几何的集水交接，默认全域可存水单元；front核对同一来源方程，旧内核拒绝显式选项。runoff_inlet和来源分账随产物保存，V4库存不能静默迁入。
+// water --water-linear-solver blocks/global：新核默认按实际Jacobian依赖解同一线性系统，global保留核对；不足按原阈值回退。未完成的真实局部时段不能写成完整逐日水账。
 // hydraulic几何契约独立于水文版本；旧产物需逐数组与原生重建一致后写geometry-contract.json证明，保留旧生产者和源文件。
 // python tools/local-watershed-package.py --help：封装同一演化网格和实际库存；随后沿用watershed-view.py与watershed-check-game.py逐点核对。
 // package --snapshot-day：完成时序中的干态也可封包；无实际过流面不造测站，gauge_m3s为空；--preview-output按run-tag独立留包，完整平枯水审计仍要求可测水路。

@@ -129,6 +129,7 @@ def hydro(a):
  if a.water_threads>1 and not hasattr(_core,'local_water_parallel_model_id'):raise RuntimeError('请重编支持保持求和顺序的并行水文量测内核；旧内核不能静默忽略线程数')
  fixed_sources=hasattr(_core,'local_fixed_runoff_model_id')
  if a.water_active_set is not None and not fixed_sources:raise RuntimeError('水面控制体集合核对需要固定集水交接的新内核；旧内核不能静默忽略此选项')
+ if a.water_linear_solver is not None and not hasattr(_core,'local_scc_linear_model_id'):raise RuntimeError('旧内核不支持线性求解选择，不能静默忽略此选项')
  surface_controls=('wet_front' if a.water_active_set=='front' else 'all_included') if fixed_sources else 'legacy_activation_dependent_inlets'
  d=a.output/str(a.node);md=d/f'refine-{a.refinement}';hm=water_mesh_dir(md);mesh=load_mesh(hm);s=json.loads((d/'source.json').read_text(encoding='utf-8'));wx=np.load(d/'weather.npz');w=json.loads((d/'weather-source.json').read_text(encoding='utf-8'))
  days=a.days or 6*336
@@ -176,8 +177,11 @@ def hydro(a):
    np.savez_compressed(cp_path,day=day,cells=index,volume=volume[index],active=active,next_step=next_step,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha,model_id=model_id,extra_basins=np.array(w['extra_basins'],dtype=np.int32),kernel_sha=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),**heads)
    write(out/'latest-checkpoint.json',dict(day=day,path=str(cp_path),run_id=run_id,attempt=attempt))
  flat=flat_config(s['config']);flat['num']['local.water_trace']=float(a.trace);flat['num']['local.water_threads']=float(a.water_threads)
+ if a.water_linear_solver is not None:flat['num']['local.water_scc_linear']=float(a.water_linear_solver=='blocks')
+ default_linear=_core.local_water_default_linear_solver() if hasattr(_core,'local_water_default_linear_solver') else 'global'
+ linear_solver='jacobian-scc-blocks-with-global-fallback' if hasattr(_core,'local_scc_linear_model_id') and flat['num'].get('local.water_scc_linear',float(default_linear=='blocks')) else 'global-sparse-newton'
  while True:
-  write(out/'run-info.json',dict(run_id=run_id,attempt=attempt,pid=os.getpid(),node=a.node,days=days,refinement=a.refinement,step=a.step,water_threads=a.water_threads,surface_controls=surface_controls,start_day=w.get('start_day',0),initial_checkpoint=checkpoint_source if w.get('start_day',0)>0 else None,study_points=w['study_points'],extra_basins=w['extra_basins'],model_id=model_id,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha,command=sys.argv))
+  write(out/'run-info.json',dict(run_id=run_id,attempt=attempt,pid=os.getpid(),node=a.node,days=days,refinement=a.refinement,step=a.step,water_threads=a.water_threads,surface_controls=surface_controls,linear_solver=linear_solver,start_day=w.get('start_day',0),initial_checkpoint=checkpoint_source if w.get('start_day',0)>0 else None,study_points=w['study_points'],extra_basins=w['extra_basins'],model_id=model_id,mesh_sha=mesh_sha,weather_sha=weather_sha,parameters_sha=parameters_sha,command=sys.argv))
   try:
    r=mesh.water(w,_core.make_config(flat),[],initial_depth=a.initial_depth,max_step_seconds=a.step,progress=progress,day_frame=frame);break
   except RuntimeError as error:
@@ -188,6 +192,7 @@ def hydro(a):
    w['extra_basins']=sorted(extra);attempt+=1
    for key in ('start_day','initial_volumes','initial_active','initial_step_seconds','initial_head_hi','initial_head_lo'):w.pop(key,None)
    print(a.node,'divide overtopped; restarting from initial state; added basin roots',sorted(extra),flush=True)
+ if not r.get('complete_forcing_interval',True):raise RuntimeError('原生求解只完成部分实际时段，不能写成逐日完成水账')
  arrays={k:r.pop(k) for k in ('total_storage','exit_m3','input_m3','evap_m3','seep_m3','mean_transfer_m3s','face_from','face_to','model_cells')}
  if 'moment_stage' in r:
   moment={key:r.pop('moment_'+key) for key in ('stage','low','volume','flow')}
@@ -200,6 +205,7 @@ def hydro(a):
  arrays.update(outlet_offsets=offsets,outlet_faces=np.array([x for row in faces for x in row],dtype=np.int32),outlet_m3=np.array([x for row in volumes for x in row]))
  np.savez_compressed(out/'daily-summary.npz',**arrays)
  r.setdefault('surface_controls',surface_controls)
+ r.setdefault('linear_solver',linear_solver)
  write(out/'water-ledger.json',dict(**r,run_id=run_id,attempt=attempt,model_id=model_id,water_threads=a.water_threads,seconds=time.monotonic()-start,days=days,start_day=w.get('start_day',0),resume_checkpoint=str(a.resume_checkpoint) if a.resume_checkpoint and w.get('start_day',0)>0 else None,initial_checkpoint=checkpoint_source if w.get('start_day',0)>0 else None,evaluation_start_day=w['evaluation_start_day'],kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),manning_n=s['config']['hydro']['reach_manning_n'],seep_m_day=w['seep_m_day'],local_coefficient_bound=mesh.coefficient_bound(_core.make_config(flat_config(s['config'])))))
  print('water complete',a.node,a.refinement,json.dumps({k:v for k,v in r.items() if k not in ('selected_basins','stages','volumes','stages_low')}),flush=True)
 
@@ -212,5 +218,6 @@ def main():
  p.add_argument('--loose-repose',action='store_true',help='evolve条件试验：按现有摩擦角逐步守恒搬运松散砂砾，不移动岩床；未标定，不用于事后拼断面')
  p.add_argument('--water-threads',type=int,choices=range(1,33),default=1,help='water残差计算线程数；保持每格原有求和顺序及原接受阈值')
  p.add_argument('--water-active-set',choices=('full','front'),help='固定集水交接内核的数值控制体集合；默认full，front用于同一方程的干湿前缘核对；旧内核拒绝此显式选项')
+ p.add_argument('--water-linear-solver',choices=('blocks','global'),help='同一方程的线性求解；新核默认按Jacobian实际依赖分块，global保留原方法核对；旧核拒绝显式选项')
  a=p.parse_args();{'prepare':prepare,'evolve':evolve,'hydraulic':hydraulic,'water':hydro,'appearance':appearance}[a.action](a)
 if __name__=='__main__':main()
