@@ -1,0 +1,68 @@
+[
+  {
+    "node": 4398,
+    "day": 1,
+    "actual_interval_seconds": 86400.0,
+    "water_run_id": "0eef4f3e7168472a818d5c0f0a827bc1",
+    "region_physical_cells": 3256,
+    "ledger": {
+      "model_id": "accepted-physical-surface-region-ledger-v1",
+      "initial": 1012826.1042945067,
+      "final": 2362537.751995493,
+      "input": 19220.883089054892,
+      "evap": 547.6682758474778,
+      "seep": 2669.9698019544694,
+      "surface_in": 4382597.575889995,
+      "surface_out": 3130604.6013076375,
+      "ground_in": 13003779.911259528,
+      "ground_out": 12922064.48315215,
+      "residual": 3.259629011154175e-09,
+      "max_step_residual": 5.587935447692871e-09
+    },
+    "independent_errors_m3": {
+      "initial": 0.0,
+      "final": 4.656612873077393e-10,
+      "surface_in": -9.313225746154785e-10,
+      "surface_out": 4.656612873077393e-10,
+      "ground_net": -4.656612873077393e-10
+    },
+    "independent_budget_residual_m3": 4.656612873077393e-10,
+    "checkpoint_contains_physical_heads": false,
+    "scope": "one full actual day, fixed physical-surface region, separately verified initial/final stock and mean signed/absolute physical face integrals; conceptual ground throughput can cycle and is not all external island export",
+    "observer_vs_previous_kernel_physical_arrays_bitwise_equal": {
+      "daily/0001.npz": true,
+      "daily-summary.npz": true
+    }
+  },
+  {
+    "node": 6068,
+    "day": 86,
+    "actual_interval_seconds": 86400.0,
+    "water_run_id": "ea919f1154694bbf8df43f64d09931ed",
+    "region_physical_cells": 1077,
+    "ledger": {
+      "model_id": "accepted-physical-surface-region-ledger-v1",
+      "initial": 1533926.1764764655,
+      "final": 1539410.1420376985,
+      "input": 7055.268917292218,
+      "evap": 133.45161117085027,
+      "seep": 1074.4602311386388,
+      "surface_in": 998.458196944435,
+      "surface_out": 298362.84711386834,
+      "ground_in": 1253949.5711722325,
+      "ground_out": 956948.5737690587,
+      "residual": 0.0,
+      "max_step_residual": 6.984919309616089e-10
+    },
+    "independent_errors_m3": {
+      "initial": 0.0,
+      "final": 0.0,
+      "surface_in": 0.0,
+      "surface_out": 5.820766091346741e-11,
+      "ground_net": 2.9103830456733704e-10
+    },
+    "independent_budget_residual_m3": -2.3283064365386963e-10,
+    "checkpoint_contains_physical_heads": true,
+    "scope": "one full actual day, fixed physical-surface region, separately verified initial/final stock and mean signed/absolute physical face integrals; conceptual ground throughput can cycle and is not all external island export"
+  }
+]

@@ -1,0 +1,107 @@
+{
+  "node": 4398,
+  "window_yr": 200000,
+  "geomorphic_steps_yr": [
+    500,
+    250
+  ],
+  "deterministic_controls_only": true,
+  "regions": {
+    "actual_near_level_core_1cm": {
+      "terrain_support_area_m2": 508750.0,
+      "bed_difference_pl_rms_m": 0.12671791435847127,
+      "maximum_absolute_vertex_bed_difference_m": 2.7615920585859612,
+      "minimum_signed_bed_difference_m": -1.2680431232981846,
+      "maximum_signed_bed_difference_m": 2.7615920585859612,
+      "fixed_observed_head_m": 912.058211580057,
+      "fixed_region_capacity_by_geomorphic_step": {
+        "500": {
+          "geometric_water_column_m3": 2364824.0492423433,
+          "wet_area_m2": 449079.51499500585
+        },
+        "250": {
+          "geometric_water_column_m3": 2409736.5542688994,
+          "wet_area_m2": 451259.0879560273
+        }
+      },
+      "scope": "geometry sensitivity at one unchanged observed head and geographic region; not recomputed hydraulic stock or river-stage sensitivity"
+    },
+    "actual_transport_main": {
+      "terrain_support_area_m2": 554960.9375,
+      "bed_difference_pl_rms_m": 2.378088075126418,
+      "maximum_absolute_vertex_bed_difference_m": 24.784094061809583,
+      "minimum_signed_bed_difference_m": -24.77577615567361,
+      "maximum_signed_bed_difference_m": 24.784094061809583,
+      "fixed_observed_low_passage_path": {
+        "length_m": 26733.12588140128,
+        "bed_difference_pl_line_rms_m": 2.6511070546713573,
+        "maximum_absolute_sample_bed_difference_m": 24.77577615567361,
+        "scope": "same actual low-saddle passage samples and geography in both time controls; no river route moved to favour either result, no new hydraulic level computed"
+      }
+    },
+    "actual_surface_outlet_main": {
+      "terrain_support_area_m2": 696875.0,
+      "bed_difference_pl_rms_m": 1.3026507297151186,
+      "maximum_absolute_vertex_bed_difference_m": 10.14165981386111,
+      "minimum_signed_bed_difference_m": -10.14165981386111,
+      "maximum_signed_bed_difference_m": 9.266509833977466,
+      "fixed_observed_low_passage_path": {
+        "length_m": 7263.187047497449,
+        "bed_difference_pl_line_rms_m": 1.4301338739313143,
+        "maximum_absolute_sample_bed_difference_m": 10.14165981386111,
+        "scope": "same actual low-saddle passage samples and geography in both time controls; no river route moved to favour either result, no new hydraulic level computed"
+      }
+    }
+  },
+  "provenance": {
+    "500": {
+      "folder": "D:\\Project\\My\\Zhouzhu\\build\\local-watershed-source-cap-20261106\\4398\\diagnostics\\solid-time\\step-500",
+      "kernel_sha256": "f81fefa6138afe887dc22bf7994dcb485691439c825aa47f9c311ea4764d0ec9",
+      "evolve_info": {
+        "pid": 27608,
+        "command": [
+          "D:\\Project\\My\\Zhouzhu\\build\\local-source-cap-solid-time.py",
+          "--step",
+          "500"
+        ],
+        "node": 4398,
+        "refinement": 8,
+        "initial_sha256": "f00dba33545791d9855480a86dd66bdbde26b475c3dc0bd41284864ce8b6538a",
+        "source_sha256": "c8b9390fb8991daec1bfc43ebabbde02bf1098db0816b35134719cd101cb9e98",
+        "refinement_source": {
+          "kind": "quad_levels",
+          "sha256": "879d4d26be245f5f0efd90464104fa70189e538c59ddb101d917a260f9150fcd"
+        },
+        "maximum_dt_yr": 500.0,
+        "rock_banks_disabled": true,
+        "loose_repose": true,
+        "kernel_sha256": "f81fefa6138afe887dc22bf7994dcb485691439c825aa47f9c311ea4764d0ec9"
+      }
+    },
+    "250": {
+      "folder": "D:\\Project\\My\\Zhouzhu\\build\\local-watershed-source-cap-20261106\\4398\\diagnostics\\solid-time\\step-250",
+      "kernel_sha256": "f81fefa6138afe887dc22bf7994dcb485691439c825aa47f9c311ea4764d0ec9",
+      "evolve_info": {
+        "pid": 26128,
+        "command": [
+          "D:\\Project\\My\\Zhouzhu\\build\\local-source-cap-solid-time.py",
+          "--step",
+          "250"
+        ],
+        "node": 4398,
+        "refinement": 8,
+        "initial_sha256": "f00dba33545791d9855480a86dd66bdbde26b475c3dc0bd41284864ce8b6538a",
+        "source_sha256": "c8b9390fb8991daec1bfc43ebabbde02bf1098db0816b35134719cd101cb9e98",
+        "refinement_source": {
+          "kind": "quad_levels",
+          "sha256": "879d4d26be245f5f0efd90464104fa70189e538c59ddb101d917a260f9150fcd"
+        },
+        "maximum_dt_yr": 250.0,
+        "rock_banks_disabled": true,
+        "loose_repose": true,
+        "kernel_sha256": "f81fefa6138afe887dc22bf7994dcb485691439c825aa47f9c311ea4764d0ec9"
+      }
+    }
+  },
+  "scope": "both deterministic complete-window controls disable random rockbank events to isolate step dependence; geographic regions selected from actual separate full-process cold snapshot, so absolute shape difference from that snapshot is not attributed to step; no source geometry or water edited"
+}

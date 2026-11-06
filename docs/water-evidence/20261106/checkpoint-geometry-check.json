@@ -1,0 +1,21 @@
+{
+  "node": 4398,
+  "day": 1,
+  "records": [
+    {
+      "maximum_step_seconds": 10800,
+      "inactive_positive_physical_cells": 9836,
+      "maximum_cell_volume_error_m3": 1.4842953532934189e-09,
+      "sum_absolute_cell_volume_error_m3": 1.5358661827995032e-07,
+      "definition": "reconstruct shared group heads from actual checkpoint active controls and native conduit-return map, then independently clip every actual PL triangle of every inactive positive-stock cell; no physical state edited"
+    },
+    {
+      "maximum_step_seconds": 5400,
+      "inactive_positive_physical_cells": 9841,
+      "maximum_cell_volume_error_m3": 3.1350282370112836e-09,
+      "sum_absolute_cell_volume_error_m3": 1.416483638634739e-07,
+      "definition": "reconstruct shared group heads from actual checkpoint active controls and native conduit-return map, then independently clip every actual PL triangle of every inactive positive-stock cell; no physical state edited"
+    }
+  ],
+  "scope": "checkpoint interpretation check, not a solver change; old control-only checkpoints cannot be read as physical surface heads by filling all non-active cells with dry levels"
+}

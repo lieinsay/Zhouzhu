@@ -1,0 +1,529 @@
+{
+  "node": 4398,
+  "day": 1,
+  "hour": 12.0,
+  "water_run_id": "0eef4f3e7168472a818d5c0f0a827bc1",
+  "water_model": "pl-fv-dwe-v5-geometry-anchored-catchment-input",
+  "inspection_kernel_sha256": "ff2750b34eacc289092bc8b935049aec7c50b99793d75b64f92da43f0628b9bc",
+  "fixed_core_inventory_m3": 2344058.8311076956,
+  "instantaneous_surface_inflow_m3s": 52.13735901096995,
+  "instantaneous_surface_outflow_m3s": 48.63332998951486,
+  "instantaneous_surface_net_outflow_m3s": -3.5040290214550893,
+  "core_boundary_nonzero_faces": [
+    {
+      "face": 42299,
+      "inside": 20622,
+      "outside": 20611,
+      "outward_flow_m3s": -1.4271620354934873e-05
+    },
+    {
+      "face": 42301,
+      "inside": 20622,
+      "outside": 20619,
+      "outward_flow_m3s": 2.6175234037038346
+    },
+    {
+      "face": 42303,
+      "inside": 20679,
+      "outside": 20671,
+      "outward_flow_m3s": -2.966833681358339e-06
+    },
+    {
+      "face": 42308,
+      "inside": 21578,
+      "outside": 20615,
+      "outward_flow_m3s": 0.382341630256524
+    },
+    {
+      "face": 42310,
+      "inside": 21579,
+      "outside": 20616,
+      "outward_flow_m3s": 9.826035766907404
+    },
+    {
+      "face": 42312,
+      "inside": 21580,
+      "outside": 20617,
+      "outward_flow_m3s": 19.267586447770416
+    },
+    {
+      "face": 42315,
+      "inside": 21581,
+      "outside": 20620,
+      "outward_flow_m3s": 16.539842740876683
+    },
+    {
+      "face": 42419,
+      "inside": 20679,
+      "outside": 20680,
+      "outward_flow_m3s": -4.080118099207245e-05
+    },
+    {
+      "face": 42434,
+      "inside": 21640,
+      "outside": 20680,
+      "outward_flow_m3s": -5.169051141029454e-05
+    },
+    {
+      "face": 42437,
+      "inside": 21640,
+      "outside": 21641,
+      "outward_flow_m3s": -5.887944409209229e-05
+    },
+    {
+      "face": 44247,
+      "inside": 21594,
+      "outside": 21593,
+      "outward_flow_m3s": -0.0011715134540704903
+    },
+    {
+      "face": 44263,
+      "inside": 21602,
+      "outside": 21601,
+      "outward_flow_m3s": -0.0003463074147811344
+    },
+    {
+      "face": 44279,
+      "inside": 21610,
+      "outside": 21609,
+      "outward_flow_m3s": -0.0011520720098631304
+    },
+    {
+      "face": 44295,
+      "inside": 21618,
+      "outside": 21617,
+      "outward_flow_m3s": -0.0003702786656201284
+    },
+    {
+      "face": 44308,
+      "inside": 21625,
+      "outside": 21617,
+      "outward_flow_m3s": -1.4581713478995458e-05
+    },
+    {
+      "face": 44356,
+      "inside": 21649,
+      "outside": 21641,
+      "outward_flow_m3s": -9.155953474565177e-05
+    },
+    {
+      "face": 44358,
+      "inside": 21650,
+      "outside": 21642,
+      "outward_flow_m3s": -3.2262731544578867e-06
+    },
+    {
+      "face": 44361,
+      "inside": 21650,
+      "outside": 21651,
+      "outward_flow_m3s": -8.768494481777241e-05
+    },
+    {
+      "face": 44376,
+      "inside": 21659,
+      "outside": 21651,
+      "outward_flow_m3s": -0.0001204178614164291
+    },
+    {
+      "face": 44379,
+      "inside": 21659,
+      "outside": 21660,
+      "outward_flow_m3s": -0.00013195526148119648
+    },
+    {
+      "face": 44394,
+      "inside": 21668,
+      "outside": 21660,
+      "outward_flow_m3s": -0.00020655260101764894
+    },
+    {
+      "face": 44396,
+      "inside": 21669,
+      "outside": 21661,
+      "outward_flow_m3s": -0.00016331719063234518
+    },
+    {
+      "face": 44399,
+      "inside": 21669,
+      "outside": 21670,
+      "outward_flow_m3s": -0.00011424953215243258
+    },
+    {
+      "face": 44414,
+      "inside": 21678,
+      "outside": 21670,
+      "outward_flow_m3s": -0.00021096304723298553
+    },
+    {
+      "face": 44417,
+      "inside": 21735,
+      "outside": 21727,
+      "outward_flow_m3s": -1.3743574558033234e-06
+    },
+    {
+      "face": 44529,
+      "inside": 21735,
+      "outside": 21736,
+      "outward_flow_m3s": -0.00012759594667580395
+    },
+    {
+      "face": 44544,
+      "inside": 21744,
+      "outside": 21736,
+      "outward_flow_m3s": -0.0002563842072164843
+    },
+    {
+      "face": 44546,
+      "inside": 21745,
+      "outside": 21737,
+      "outward_flow_m3s": -7.284430424014164e-07
+    },
+    {
+      "face": 44549,
+      "inside": 21745,
+      "outside": 21746,
+      "outward_flow_m3s": -0.0001258370249074416
+    },
+    {
+      "face": 44563,
+      "inside": 21754,
+      "outside": 21746,
+      "outward_flow_m3s": -0.000292753648034451
+    },
+    {
+      "face": 44565,
+      "inside": 21755,
+      "outside": 21747,
+      "outward_flow_m3s": -1.1837359726240019e-05
+    },
+    {
+      "face": 44568,
+      "inside": 21755,
+      "outside": 21756,
+      "outward_flow_m3s": -0.00021289124512748078
+    },
+    {
+      "face": 44583,
+      "inside": 21764,
+      "outside": 21756,
+      "outward_flow_m3s": -0.00022778379578105182
+    },
+    {
+      "face": 44586,
+      "inside": 21764,
+      "outside": 21765,
+      "outward_flow_m3s": -0.029145987782448493
+    },
+    {
+      "face": 46353,
+      "inside": 22632,
+      "outside": 22631,
+      "outward_flow_m3s": -0.0002943276355527176
+    },
+    {
+      "face": 46369,
+      "inside": 22640,
+      "outside": 22639,
+      "outward_flow_m3s": -0.0014336396230009275
+    },
+    {
+      "face": 46415,
+      "inside": 23732,
+      "outside": 23731,
+      "outward_flow_m3s": -0.00041409174569722565
+    },
+    {
+      "face": 46569,
+      "inside": 22739,
+      "outside": 22740,
+      "outward_flow_m3s": -0.0017975015334292595
+    },
+    {
+      "face": 46582,
+      "inside": 22739,
+      "outside": 22747,
+      "outward_flow_m3s": -0.0002540513835035546
+    },
+    {
+      "face": 46583,
+      "inside": 22746,
+      "outside": 22747,
+      "outward_flow_m3s": -0.0005293869906879882
+    },
+    {
+      "face": 46612,
+      "inside": 22754,
+      "outside": 22762,
+      "outward_flow_m3s": -0.00018688368812504503
+    },
+    {
+      "face": 46613,
+      "inside": 22761,
+      "outside": 22762,
+      "outward_flow_m3s": -0.00022199335449315296
+    },
+    {
+      "face": 46626,
+      "inside": 22761,
+      "outside": 22769,
+      "outward_flow_m3s": -0.00014123425802726555
+    },
+    {
+      "face": 46627,
+      "inside": 22768,
+      "outside": 22769,
+      "outward_flow_m3s": -0.0001504304509660886
+    },
+    {
+      "face": 46640,
+      "inside": 22768,
+      "outside": 22776,
+      "outward_flow_m3s": -5.267951176951355e-05
+    },
+    {
+      "face": 46641,
+      "inside": 22775,
+      "outside": 22776,
+      "outward_flow_m3s": -6.370492303428735e-05
+    },
+    {
+      "face": 46670,
+      "inside": 22783,
+      "outside": 23860,
+      "outward_flow_m3s": -1.3343399960729638e-05
+    },
+    {
+      "face": 46671,
+      "inside": 23859,
+      "outside": 23860,
+      "outward_flow_m3s": -3.0490287034297397e-05
+    },
+    {
+      "face": 48500,
+      "inside": 23747,
+      "outside": 23690,
+      "outward_flow_m3s": -0.00038536760527395754
+    },
+    {
+      "face": 48501,
+      "inside": 23747,
+      "outside": 23739,
+      "outward_flow_m3s": -0.00035949195434055843
+    },
+    {
+      "face": 48516,
+      "inside": 23755,
+      "outside": 23698,
+      "outward_flow_m3s": -7.163327919223253e-05
+    },
+    {
+      "face": 48530,
+      "inside": 23706,
+      "outside": 23698,
+      "outward_flow_m3s": -2.891444359720354e-05
+    },
+    {
+      "face": 48599,
+      "inside": 23740,
+      "outside": 23739,
+      "outward_flow_m3s": -0.000888343841352993
+    },
+    {
+      "face": 48855,
+      "inside": 23867,
+      "outside": 23868,
+      "outward_flow_m3s": -0.0001611668350067327
+    },
+    {
+      "face": 81620,
+      "inside": 40193,
+      "outside": 40136,
+      "outward_flow_m3s": -0.0017518641772443114
+    },
+    {
+      "face": 81637,
+      "inside": 41772,
+      "outside": 41715,
+      "outward_flow_m3s": -0.006667643682364912
+    },
+    {
+      "face": 88531,
+      "inside": 43565,
+      "outside": 43573,
+      "outward_flow_m3s": -0.00032887312755602784
+    },
+    {
+      "face": 88534,
+      "inside": 43574,
+      "outside": 43573,
+      "outward_flow_m3s": -0.0005455782472885976
+    },
+    {
+      "face": 88537,
+      "inside": 43575,
+      "outside": 43632,
+      "outward_flow_m3s": -1.6834608202568841
+    },
+    {
+      "face": 88538,
+      "inside": 43624,
+      "outside": 43632,
+      "outward_flow_m3s": -5.985518690219996
+    },
+    {
+      "face": 88549,
+      "inside": 43574,
+      "outside": 43582,
+      "outward_flow_m3s": -0.00040803849682086277
+    },
+    {
+      "face": 88551,
+      "inside": 43575,
+      "outside": 43583,
+      "outward_flow_m3s": -0.009634385094569417
+    },
+    {
+      "face": 88635,
+      "inside": 43617,
+      "outside": 43625,
+      "outward_flow_m3s": -7.972399748855247
+    },
+    {
+      "face": 88636,
+      "inside": 43624,
+      "outside": 43625,
+      "outward_flow_m3s": -5.739638636695045
+    },
+    {
+      "face": 88637,
+      "inside": 43618,
+      "outside": 43626,
+      "outward_flow_m3s": -8.67976197373354
+    },
+    {
+      "face": 88639,
+      "inside": 43619,
+      "outside": 43627,
+      "outward_flow_m3s": -0.6047543316488868
+    },
+    {
+      "face": 91233,
+      "inside": 44917,
+      "outside": 44925,
+      "outward_flow_m3s": -0.0005019853158099227
+    },
+    {
+      "face": 91236,
+      "inside": 44926,
+      "outside": 44925,
+      "outward_flow_m3s": -0.0018975328079986553
+    },
+    {
+      "face": 91252,
+      "inside": 46735,
+      "outside": 46734,
+      "outward_flow_m3s": -0.005942113905595822
+    },
+    {
+      "face": 94886,
+      "inside": 46743,
+      "outside": 46742,
+      "outward_flow_m3s": -0.0005382331755974169
+    },
+    {
+      "face": 94901,
+      "inside": 46743,
+      "outside": 46751,
+      "outward_flow_m3s": -0.0017773768739668928
+    },
+    {
+      "face": 94903,
+      "inside": 46808,
+      "outside": 46751,
+      "outward_flow_m3s": -0.0029684543231662196
+    },
+    {
+      "face": 94920,
+      "inside": 46808,
+      "outside": 46816,
+      "outward_flow_m3s": -0.006065442933802856
+    },
+    {
+      "face": 95034,
+      "inside": 46817,
+      "outside": 46816,
+      "outward_flow_m3s": -0.007781787886543825
+    },
+    {
+      "face": 95049,
+      "inside": 46817,
+      "outside": 46825,
+      "outward_flow_m3s": -0.011695399248969044
+    },
+    {
+      "face": 95051,
+      "inside": 46818,
+      "outside": 46826,
+      "outward_flow_m3s": -0.01118895643778007
+    },
+    {
+      "face": 95054,
+      "inside": 46827,
+      "outside": 46826,
+      "outward_flow_m3s": -0.008441672479412516
+    },
+    {
+      "face": 95070,
+      "inside": 46835,
+      "outside": 46834,
+      "outward_flow_m3s": -0.004415871745370791
+    },
+    {
+      "face": 95297,
+      "inside": 46941,
+      "outside": 46949,
+      "outward_flow_m3s": -0.10462092294485778
+    },
+    {
+      "face": 95298,
+      "inside": 46948,
+      "outside": 46949,
+      "outward_flow_m3s": -2.340174485824465
+    },
+    {
+      "face": 95311,
+      "inside": 46948,
+      "outside": 46956,
+      "outward_flow_m3s": -4.656325828411123
+    },
+    {
+      "face": 95312,
+      "inside": 46955,
+      "outside": 46956,
+      "outward_flow_m3s": -6.685130975030509
+    },
+    {
+      "face": 95328,
+      "inside": 46963,
+      "outside": 46964,
+      "outward_flow_m3s": -6.056231036212553
+    },
+    {
+      "face": 95344,
+      "inside": 46971,
+      "outside": 46972,
+      "outward_flow_m3s": -1.5042912042151422
+    },
+    {
+      "face": 95357,
+      "inside": 46971,
+      "outside": 46979,
+      "outward_flow_m3s": -0.000264007312284374
+    }
+  ],
+  "wet_surface_path_to_domain_outlet": {
+    "reachable": false,
+    "definition": "fewest-edge positive instantaneous physical surface-flow path from any fixed near-level-core cell through actual wet contact to a physical domain outlet; threshold1e-9m3/s is an observation filter, not a physical change or biological-passage guarantee"
+  },
+  "scope": "actual cold-start noon; face rates are reconstructed by the same native face law from accepted compensated heads; these surface rates omit rainfall, seepage, conceptual ground exchange and dV/dt, so are not a complete local budget or maturity/retention claim"
+}

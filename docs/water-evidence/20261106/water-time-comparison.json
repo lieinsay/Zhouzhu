@@ -1,0 +1,150 @@
+{
+  "node": 4398,
+  "day": 1,
+  "actual_interval_seconds": 86400.0,
+  "same_physical_checkpoint_and_source": true,
+  "records": {
+    "10800": {
+      "input": 47481412.26542112,
+      "final": 28886810.310068864,
+      "residual": -8.717179298400879e-07,
+      "substeps": 9,
+      "retries": 1,
+      "iterations": 267,
+      "max_surface_balance_error": 1.6873400454642251e-09,
+      "max_junction_balance_error": 7.60337570682168e-10,
+      "kernel_sha256": "ff2750b34eacc289092bc8b935049aec7c50b99793d75b64f92da43f0628b9bc",
+      "observed_core_noon_inventory_m3": 2344058.8311076956,
+      "observed_core_end_inventory_m3": 2362537.7519954937
+    },
+    "5400": {
+      "input": 47486603.398352,
+      "final": 28907281.476246558,
+      "residual": -1.218169927597046e-06,
+      "substeps": 16,
+      "retries": 0,
+      "iterations": 301,
+      "max_surface_balance_error": 8.587051070207963e-10,
+      "max_junction_balance_error": 8.277538654510863e-10,
+      "kernel_sha256": "acff49025615fd943c5aa78274f9e63a1393a9d975883bb7f90379b4a33b32b9",
+      "observed_core_noon_inventory_m3": 2350036.582281312,
+      "observed_core_end_inventory_m3": 2362619.4343134137
+    },
+    "2700": {
+      "input": 47489583.66080116,
+      "final": 28916736.198664673,
+      "residual": -1.2740492820739746e-06,
+      "substeps": 32,
+      "retries": 0,
+      "iterations": 336,
+      "max_surface_balance_error": 8.351364044756338e-10,
+      "max_junction_balance_error": 7.322569217649288e-10,
+      "kernel_sha256": "ff2750b34eacc289092bc8b935049aec7c50b99793d75b64f92da43f0628b9bc",
+      "observed_core_noon_inventory_m3": 2356088.944872573,
+      "observed_core_end_inventory_m3": 2362630.3936118064
+    }
+  },
+  "time_comparisons": {
+    "noon": {
+      "10800-5400": {
+        "inventory_l1_difference_m3": 61674.47278492755,
+        "inventory_l1_relative": 0.002991522896766901,
+        "both_stock_gt1m3_maximum_head_difference_m": 0.4399997095177732,
+        "both_stock_gt1m3_inventory_weighted_head_rms_m": 0.041192468064510684,
+        "three_cases_common_wet_head_rms_m": 0.009842680020582356,
+        "maximum_difference_cell": 1511703,
+        "fixed_observed_core_volume_difference_m3": 5977.75117361642,
+        "fixed_observed_core_maximum_head_difference_m": 0.013386333569898871
+      },
+      "5400-2700": {
+        "inventory_l1_difference_m3": 56130.98302169336,
+        "inventory_l1_relative": 0.0027188082482391823,
+        "both_stock_gt1m3_maximum_head_difference_m": 0.41910468386174765,
+        "both_stock_gt1m3_inventory_weighted_head_rms_m": 0.03775089784474999,
+        "three_cases_common_wet_head_rms_m": 0.009646626394337124,
+        "maximum_difference_cell": 1511703,
+        "fixed_observed_core_volume_difference_m3": 6052.3625912607895,
+        "fixed_observed_core_maximum_head_difference_m": 0.013540968505627676
+      },
+      "10800-2700": {
+        "inventory_l1_difference_m3": 117712.06610087768,
+        "inventory_l1_relative": 0.005709628717775965,
+        "both_stock_gt1m3_maximum_head_difference_m": 0.8591043933795208,
+        "both_stock_gt1m3_inventory_weighted_head_rms_m": 0.0788438244397934,
+        "three_cases_common_wet_head_rms_m": 0.019416553045620105,
+        "maximum_difference_cell": 1511703,
+        "fixed_observed_core_volume_difference_m3": 12030.11376487721,
+        "fixed_observed_core_maximum_head_difference_m": 0.026927301853219437
+      }
+    },
+    "end": {
+      "10800-5400": {
+        "inventory_l1_difference_m3": 105252.83739352878,
+        "inventory_l1_relative": 0.003643629610322146,
+        "both_stock_gt1m3_maximum_head_difference_m": 1.0046370110034104,
+        "both_stock_gt1m3_inventory_weighted_head_rms_m": 0.09299670905134533,
+        "three_cases_common_wet_head_rms_m": 0.02255619010620227,
+        "maximum_difference_cell": 773337,
+        "fixed_observed_core_volume_difference_m3": 81.68231792024388,
+        "fixed_observed_core_maximum_head_difference_m": 0.00018248492540321617
+      },
+      "5400-2700": {
+        "inventory_l1_difference_m3": 58097.46362814616,
+        "inventory_l1_relative": 0.0020097864849686364,
+        "both_stock_gt1m3_maximum_head_difference_m": 0.6270971833680564,
+        "both_stock_gt1m3_inventory_weighted_head_rms_m": 0.055221728573092224,
+        "three_cases_common_wet_head_rms_m": 0.01527964549570274,
+        "maximum_difference_cell": 773337,
+        "fixed_observed_core_volume_difference_m3": 10.959298392760523,
+        "fixed_observed_core_maximum_head_difference_m": 2.4483792436420027e-05
+      },
+      "10800-2700": {
+        "inventory_l1_difference_m3": 163213.26702807238,
+        "inventory_l1_relative": 0.0056500965415062785,
+        "both_stock_gt1m3_maximum_head_difference_m": 1.6317341943714667,
+        "both_stock_gt1m3_inventory_weighted_head_rms_m": 0.1482448071696359,
+        "three_cases_common_wet_head_rms_m": 0.03776205919819001,
+        "maximum_difference_cell": 773337,
+        "fixed_observed_core_volume_difference_m3": 92.64161631300439,
+        "fixed_observed_core_maximum_head_difference_m": 0.00020696871783963618
+      }
+    }
+  },
+  "unchanged_observed_physical_paths": {
+    "transport": {
+      "10800": {
+        "maximum_sample_water_column_m": 2.3164983596184356,
+        "continuous_gt1p5_m": 848.8086324851309,
+        "continuous_gt3_m": 0.0
+      },
+      "5400": {
+        "maximum_sample_water_column_m": 2.316513219913304,
+        "continuous_gt1p5_m": 848.8125518717499,
+        "continuous_gt3_m": 0.0
+      },
+      "2700": {
+        "maximum_sample_water_column_m": 2.316513313235305,
+        "continuous_gt1p5_m": 848.8125832553228,
+        "continuous_gt3_m": 0.0
+      }
+    },
+    "surface_outlet": {
+      "10800": {
+        "maximum_sample_water_column_m": 4.6302807731756275,
+        "continuous_gt1p5_m": 5666.9232634505315,
+        "continuous_gt3_m": 1399.0139636688448
+      },
+      "5400": {
+        "maximum_sample_water_column_m": 4.643667010254944,
+        "continuous_gt1p5_m": 5670.533234511972,
+        "continuous_gt3_m": 1464.0703521320875
+      },
+      "2700": {
+        "maximum_sample_water_column_m": 4.6572078797123595,
+        "continuous_gt1p5_m": 5674.396212171866,
+        "continuous_gt3_m": 1504.1872824576826
+      }
+    }
+  },
+  "scope": "same actual cold-start day; region_audit is passive and its3h full-day arrays match the previous kernel bitwise.0.75h is another numerical test, not a proof of temporal convergence or a mature-flow scene; path can include lake/backwater; physical heads recovered for all conduit members"
+}
