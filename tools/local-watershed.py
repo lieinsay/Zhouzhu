@@ -25,10 +25,13 @@ def mesh_digest(d):
 
 def hydraulic(a):
  md=a.output/str(a.node)/f'refine-{a.refinement}';solid=load_mesh(md);mesh=solid.hydraulic_mesh();out=md/'hydraulic';out.mkdir(exist_ok=True)
- before=solid.state();after=mesh.state()
- assert np.array_equal(before['nodes'],after['nodes']) and np.array_equal(before['triangles'][:,:3],after['triangles'][:,:3])
- save_mesh(mesh,out);write(out/'source.json',dict(model_id=_core.local_water_model_id(),geometry_model_id=_core.local_hydraulic_geometry_model_id() if hasattr(_core,'local_hydraulic_geometry_model_id') else None,source_mesh_sha=mesh_digest(md),kernel_sha=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),terrain_vertices_unchanged=True,split_cells=after['hydraulic_split_cells'],old_cells=len(before['cell_metrics']),new_cells=len(after['cell_metrics'])))
- print(a.node,a.refinement,'connectivity-safe hydraulic cells',len(after['cell_metrics']),'split original cells',after['hydraulic_split_cells'],flush=True)
+ before=solid.state();before_nodes=before['nodes'];before_triangles=before['triangles'][:,:3];old_cells=len(before['cell_metrics'])
+ del before,solid  # The hydraulic mesh owns its vectors; retain only comparison arrays.
+ after=mesh.state();new_cells=len(after['cell_metrics']);split_cells=after['hydraulic_split_cells']
+ assert np.array_equal(before_nodes,after['nodes']) and np.array_equal(before_triangles,after['triangles'][:,:3])
+ del before_nodes,before_triangles,after
+ save_mesh(mesh,out);write(out/'source.json',dict(model_id=_core.local_water_model_id(),geometry_model_id=_core.local_hydraulic_geometry_model_id() if hasattr(_core,'local_hydraulic_geometry_model_id') else None,source_mesh_sha=mesh_digest(md),kernel_sha=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest(),terrain_vertices_unchanged=True,split_cells=split_cells,old_cells=old_cells,new_cells=new_cells))
+ print(a.node,a.refinement,'connectivity-safe hydraulic cells',new_cells,'split original cells',split_cells,flush=True)
 
 def water_mesh_dir(md):
  out=md/'hydraulic';metadata=json.loads((out/'source.json').read_text(encoding='utf-8'))
