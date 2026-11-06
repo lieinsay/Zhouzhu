@@ -260,6 +260,22 @@
     "6068-actual-year-series-source.json": {
       "source": "build\\local-watershed-source-cap-20261106\\measured\\6068-actual-year-series-source.json",
       "sha256": "63e521063345e1748b3b3a6bfa862dc7986d65dda81439521606fb0bb49ffc69"
+    },
+    "6068-dry-region-water-ledger.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-dry-season-region-v5\\water-ledger.json",
+      "sha256": "aae8a1602bed5589f1c5161a17d91d48dc0145390f2a8db2123f8d603aaf7888"
+    },
+    "6068-dry-region-independent-region-budget.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-dry-season-region-v5\\independent-region-budget.json",
+      "sha256": "60b17ec42a6b4e28706fc3f055adfa921a4b8a0b96461b0426c6dca0f514603d"
+    },
+    "6068-dry-region-reference-replay-comparison.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-dry-season-region-v5\\reference-replay-comparison.json",
+      "sha256": "e9ff5e1a9e59c74905505683a4d9c909c12d611d7d1dacce23fae8b945695ea7"
+    },
+    "6068-dry-region-fixed-cells.json": {
+      "source": "build\\local-watershed-source-cap-20261106\\6068\\audit-regions\\actual-year3-normal-core.json",
+      "sha256": "8fc8b48bb80a796b0387c5fc358558d991e938d15071b9cba8ffc9ee4fbeaaba"
     }
   },
   "additional_scope": "fine cold startup coverage and actual sourceyear3 annual controls are separate datasets; no assertion of natural morphology or continuous3m main river; raw game PNGs unchanged"
