@@ -1,0 +1,22 @@
+[
+  {
+    "node": 4398,
+    "run_id": "b66125b30d5a42b9a271d00f0778107c",
+    "snapshot": "D:\\Project\\My\\Zhouzhu\\build\\local-watershed-source-cap-20261106\\observed-fine\\4398\\refine-16\\water-step-5400-init-0-observed-coverage-cold-start-v5\\daily\\0001.npz",
+    "snapshot_sha256": "f3ab4fa8c3887bac4282e1eaa5f5a3733eb50f2fe009818a3687b48cb2499f41",
+    "geometry_inventory_m3": 2213968.223077462,
+    "geometry_wet_area_m2": 336342.8480190932,
+    "minimum_fully_wet_square_side_m": 175.0,
+    "method": "actual native clipped triangles with piecewise-linear per-vertex depth; no generated shoreline interpolation or altered stock"
+  },
+  {
+    "node": 6068,
+    "run_id": "e3dae2cd41b746d7842c787e375d49db",
+    "snapshot": "D:\\Project\\My\\Zhouzhu\\build\\local-watershed-source-cap-20261106\\observed-fine\\6068\\refine-16\\water-step-5400-init-0-observed-coverage-cold-start-v5\\daily\\0086.npz",
+    "snapshot_sha256": "83033c6a1048f6d4decdbf1f2e856a25bf78235fe460e1ee1ecc835d61708de4",
+    "geometry_inventory_m3": 1486853.5706642705,
+    "geometry_wet_area_m2": 173474.5107657853,
+    "minimum_fully_wet_square_side_m": 150.0,
+    "method": "actual native clipped triangles with piecewise-linear per-vertex depth; no generated shoreline interpolation or altered stock"
+  }
+]

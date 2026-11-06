@@ -1,0 +1,6 @@
+{
+  "kind": "quad_levels",
+  "path": "D:\\Project\\My\\Zhouzhu\\build\\local-watershed-source-cap-20261106\\observed-fine\\4398\\refinement-levels-16.npy",
+  "sha256": "82581b8969a1a785700771c4a2965e4ee811cd85a20a91461ac67d57f3ed8ddc",
+  "scope": "explicit numerical quad subdivisions; same original PL heights and stocks, no automatic native-cell halo"
+}

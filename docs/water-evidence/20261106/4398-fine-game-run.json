@@ -1,0 +1,40 @@
+{
+  "command": [
+    "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+    "--path",
+    "D:\\Project\\My\\Zhouzhu\\game",
+    "--position",
+    "-4000,-4000",
+    "--resolution",
+    "1600x900",
+    "--script",
+    "res://tests/watershed_view.gd",
+    "--",
+    "--package=D:/Project/My/Zhouzhu/build/local-watershed-source-cap-20261106/observed-fine/previews/observed-coverage-cold-start-v5-current-lake/refine-16/4398/diagnostic",
+    "--output=D:/Project/My/Zhouzhu/build/local-watershed-source-cap-20261106/game/observed-fine/observed-coverage-cold-start-v5/refine-16/4398",
+    "--pixels"
+  ],
+  "engine_exit": 0,
+  "checked_exit": 0,
+  "timed_out": false,
+  "wall_seconds": 115.875,
+  "pixels": true,
+  "production_group_world": true,
+  "nonfinite_metadata_normalized": false,
+  "extension_sha256": "f92a5ebc96fbc339ebc1edcaffbb411a41952386968d6d0cec4e5aa3a24c18f1",
+  "view_script_sha256": "827394a16e262eea3dfca315770df25b4a8b99204c53420e6aff7ea84ba35447",
+  "render_asset_sha256": {
+    "river.gdshader": "a2a961a4367de499dca72140a8d27157b8312dddc5ae2aea348a9c84e80280d8",
+    "lake.gdshader": "d839c9f2a23577bdca88f5747cc41a8b8962546def365462005b5adba4a0a9b5",
+    "water_optics.gdshaderinc": "d9c6632d91054cfe4f7901e42861b146114f19576ad97256f0749564d64f6dc4"
+  },
+  "render_freeze_sha256": "71d5ba4ee697c48bf1d44b152bd9eda9e20b1b3170c5fb9484e46e1091908b5a",
+  "render_unchanged": true,
+  "package_sha256": {
+    "terrain.bin": "4085fa98226d5ec03c5bfd0c13aed6a35dce5699b629d367d67c94935db66f36",
+    "watershed.bin": "30e3cbb6af910a011d63f631a299696221dcc6fc02da8f2fa6ad37f226cf4ac0",
+    "weather.tsv": "37cfa2db65f4c4ffead3fb3dc5ffd3653bcc797764848787b6411589dae6389f",
+    "world.json": "6eab4fa27da14d21963e13cfad76611bd347bad4bba7f0b74e07ddc0938ab421",
+    "view.json": "34adb96fb0e55d18b7ca26f5ff4da4c4f91496c332e60f8681262fc3d0c76b50"
+  }
+}

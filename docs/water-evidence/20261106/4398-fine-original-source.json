@@ -1,0 +1,2885 @@
+{
+  "config": {
+    "res_m": 100.0,
+    "grid_max": 2048,
+    "margin_km": 1.0,
+    "layout": {
+      "n0": 30,
+      "n_exp": 0.35,
+      "n_sigma": 0.25,
+      "n_min": 12,
+      "n_max": 80,
+      "zipf_exp": 1.1,
+      "min_islet_km2": 0.3,
+      "gap_min_km": 1.0,
+      "gap_max_km": 15.0,
+      "main_gravity": 3.0,
+      "arc_elongation": 2.5,
+      "divergent_spread": 1.6,
+      "place_attempts": 240,
+      "surface_lo": 0.6,
+      "surface_hi": 1.0,
+      "layered_spread_m": 400.0,
+      "age_jitter": 0.08,
+      "ferry_max_km": 20.0
+    },
+    "territory": {
+      "enabled": true,
+      "gap_km": 3.0,
+      "reach": 3.0,
+      "reach_km": 40.0,
+      "turns": 8,
+      "stretch": [
+        1.0,
+        1.6,
+        2.4
+      ],
+      "inner_gap_min_km": 0.3
+    },
+    "terrain": {
+      "age_young": 0.3,
+      "age_old": 0.65,
+      "relief_young_m": 3000.0,
+      "relief_old_m": 450.0,
+      "relief_area_exp": 0.3,
+      "relief_sigma": 0.25,
+      "relief_min_m": 30.0,
+      "relief_max_m": 4500.0,
+      "median_frac_arch": 0.35,
+      "median_frac_arch_min": 0.3,
+      "median_frac_mid": 0.2,
+      "median_frac_old": 0.38,
+      "median_frac_min": 0.12,
+      "cliff_min_m": 25.0,
+      "keel_surface_frac": 0.5,
+      "elongation_max": 2.2,
+      "shape_pad": 1.35,
+      "warp_amp": 0.18,
+      "shape_noise_amp": 0.45,
+      "shape_octaves": 5,
+      "arch_radius_rel": 1.1,
+      "arch_inside_mix": 0.4,
+      "arch_noise_amp": 0.03,
+      "multicore_frac": 0.3,
+      "multicore_min_km2": 300.0,
+      "multicore_kernel_full": 0.5,
+      "multicore_three_frac": 0.3,
+      "core_low_min": 0.25,
+      "core_low_max": 0.55,
+      "core_inside_min": 0.35,
+      "core_seam_warp": 0.3,
+      "core_radius_rel": 1.2,
+      "core_ridge_w": 0.3,
+      "core_trough_w": 0.5,
+      "core_trough_amp": 0.2,
+      "core_blend": 0.15,
+      "core_seam_amp": 0.12,
+      "core_seam_w": 0.08,
+      "core_root_ratio": 5.0,
+      "plateau_rise": 0.3,
+      "plateau_valley_depth": 0.5,
+      "mound_amp": 0.15,
+      "carve_rounds_main": 15,
+      "carve_rounds_small": 8,
+      "carve_k": 0.3,
+      "carve_a0_km2": 0.3,
+      "carve_m": 0.5,
+      "uplift_rel": 0.0,
+      "carve_jitter_rel": 0.02,
+      "carve_route_p": 1.5,
+      "carve_smooth_coarse": 0,
+      "carve_smooth_fine": 2,
+      "erosion_max_cells": 2048,
+      "talus_deg": 38.0,
+      "diffusion_k": 0.04,
+      "pit_keep_m": 2.0,
+      "cliff_cells": 2
+    },
+    "strat": {
+      "enabled": true,
+      "sed_thick_m": 400.0,
+      "sed_thick_sigma": 0.35,
+      "gabbro_thick_m": 900.0,
+      "gabbro_thick_sigma": 0.3,
+      "bed_lime_m": [
+        60.0,
+        160.0
+      ],
+      "bed_marl_m": [
+        40.0,
+        120.0
+      ],
+      "cap_old_m": [
+        80.0,
+        200.0
+      ],
+      "exhume_age": [
+        0.0,
+        0.3,
+        0.65,
+        1.0
+      ],
+      "exhume_m": [
+        0.0,
+        400.0,
+        1400.0,
+        2500.0
+      ],
+      "exhume_exp": 2.0,
+      "struct_smooth_rel": 0.25,
+      "skel_edge_frac": 0.4,
+      "skel_rise": 0.1,
+      "rock_min_m": 300.0,
+      "skel_below_rim_m": 20.0,
+      "erod": [
+        1.0,
+        2.0,
+        0.6,
+        1.4,
+        0.7
+      ],
+      "talus_deg": [
+        55.0,
+        26.0,
+        45.0,
+        30.0,
+        60.0
+      ],
+      "diffuse": [
+        0.4,
+        1.6,
+        0.4,
+        1.3,
+        0.3
+      ]
+    },
+    "landform": {
+      "enabled": true,
+      "fold_amp_m": 250.0,
+      "fold_topo_m": 150.0,
+      "fold_wave_km": 3.0,
+      "fold_width_rel": 0.35,
+      "tilt_old_strength": 0.32,
+      "tilt_rel": 0.5,
+      "karst_temp_c": 16.0,
+      "karst_low_frac": 0.35,
+      "karst_merge_km": 1.0,
+      "karst_rain_mm": 1100.0,
+      "karst_min_km2": 3.0,
+      "karst_window_km": 1.5,
+      "karst_keep": 0.15,
+      "karst_tower_m": [
+        50.0,
+        250.0
+      ],
+      "karst_density_km2": 8.0,
+      "glacier_summer_c": 1.0,
+      "ice_cap_frac": 0.5,
+      "glacier_wet_c": 1.5,
+      "cirque_min_above_m": 100.0,
+      "cirque_band_below_m": 300.0,
+      "cirque_band_above_m": 400.0,
+      "cirque_acc_min_km2": 0.3,
+      "cirque_acc_max_km2": 3.0,
+      "cirque_slope_min_deg": 10.0,
+      "cirque_sep_km": 1.5,
+      "cirque_radius_km": 0.7,
+      "cirque_depth_m": 120.0,
+      "horn_radius_km": 1.5,
+      "horn_min_cirques": 3,
+      "horn_above_ela_m": 200.0,
+      "collapse_p": 0.5,
+      "collapse_relief_m": [
+        600.0,
+        1500.0
+      ],
+      "collapse_min_km2": 100.0,
+      "collapse_radius_max_km": 3.0,
+      "collapse_radius_min_km": 1.0,
+      "collapse_max_loss": 0.01,
+      "sky_float_m": 1000.0,
+      "crag_peak_frac": 0.5,
+      "crag_min_km2": 0.5,
+      "crag_slope_deg": 28.0,
+      "serp_min_km2": 0.5,
+      "mesa_top_slope_deg": 8.0,
+      "mesa_min_km2": 0.5,
+      "mesa_max_km2": 50.0,
+      "mesa_big_km2": 2.0,
+      "mesa_drop_m": 25.0,
+      "mesa_rise_m": 100.0,
+      "mesa_steep_frac": 0.7,
+      "arch_reach_km": 1.0,
+      "arch_spur_cells": 1,
+      "arch_fin_m": 100.0,
+      "arch_sep_km": 1.0,
+      "arch_open_min_m": 10.0,
+      "arch_open_max_m": 80.0,
+      "rockwall_deg": 40.0
+    },
+    "float": {
+      "enabled": true,
+      "age_scale": 0.08,
+      "age_gain": 0.75,
+      "bias": 0.65,
+      "up_max_m": 1500.0,
+      "up_scale_m": 550.0,
+      "down_max_m": 500.0,
+      "down_scale_m": 450.0,
+      "rim_floor_m": 20.0
+    },
+    "watershed": {
+      "enabled": true,
+      "extension_prior": true
+    },
+    "surface": {
+      "enabled": true,
+      "window_yr": 200000.0,
+      "dt_yr": 500.0,
+      "spl_m": 0.5,
+      "k_ref": 5e-07,
+      "tensile_ref_mpa": 15.0,
+      "tensile_mpa": [
+        8.0,
+        2.0,
+        15.0,
+        10.0,
+        0.0
+      ],
+      "k_sed_ratio": 2.0,
+      "h_star_m": 0.1,
+      "deposit_g": 1.0,
+      "trap_coef": 0.05,
+      "porosity": 0.4,
+      "fines": [
+        0.3,
+        0.8,
+        0.3,
+        0.5,
+        0.3
+      ],
+      "weather_cdf": [
+        0.99,
+        0.5,
+        0.3,
+        0.3,
+        0.0
+      ],
+      "soil_p0_m_yr": 0.00012,
+      "soil_h0_m": 0.5,
+      "creep_d_m2_yr": 0.0032,
+      "creep_sc": 1.25,
+      "creep_h_m": 0.5,
+      "creep_smax": 0.9,
+      "lime_c_kg_m3": 0.15,
+      "lime_residue": 0.01,
+      "rho_rock": 2700.0,
+      "lake_tol_m": 0.001,
+      "route_eps_m": 1e-06,
+      "gs_iters": 48,
+      "gs_tol_m": 0.001,
+      "slide_return_yr": 20000.0,
+      "slide_cohesion_kpa": 15.0,
+      "slide_friction_deg": 38.0,
+      "slide_max_km2": 2.0,
+      "runout_a": 0.624,
+      "runout_b": 0.157,
+      "dbi_unstable": 3.08,
+      "breach_frac": 0.5,
+      "karst": true,
+      "karst_bed_pass": 0.5
+    },
+    "hydro": {
+      "fill_eps_m": 0.001,
+      "lake_min_km2": 1.0,
+      "lake_min_depth_m": 5.0,
+      "lake_max_per_island": 2,
+      "lake_max_per_islet": 1,
+      "pit_keep_m": 2.0,
+      "stream_min_km2": 0.3,
+      "river_min_q_m3s": 0.3,
+      "river_medium_q_m3s": 1.2,
+      "river_large_q_m3s": 4.8,
+      "basin_mouth_km2": 5.0,
+      "basin_mouth_frac": 0.02,
+      "basin_large_frac": 0.1,
+      "meander_m": 6.0,
+      "meander_km": 0.8,
+      "edge_tilt_m_per_km": 1.5,
+      "edge_tilt_km": 4.0,
+      "budyko_w": 2.6,
+      "oro_rise_per_km": 0.4,
+      "oro_rise_max_km": 2.0,
+      "windward_gain": 0.3,
+      "windward_smooth_km": 3.0,
+      "windward_ref_m_per_km": 50.0,
+      "width_a": 5.0,
+      "width_b": 0.5,
+      "reach_geometry_v1": false,
+      "reach_source_mm_y": 0.05,
+      "reach_lith_grain_mm": [
+        40,
+        30,
+        80,
+        65,
+        30
+      ],
+      "reach_lith_coarse": [
+        0.5,
+        0.3,
+        0.7,
+        0.6,
+        0.3
+      ],
+      "reach_abrasion_km": 20.0,
+      "reach_transport_days": 30.0,
+      "reach_manning_n": 0.035,
+      "reach_lake_trap": 0.8,
+      "at_station_width_b": 0.26,
+      "at_station_depth_f": 0.4,
+      "bf_ratio_channel": 5.0,
+      "depth_c": 0.35,
+      "depth_f": 0.4,
+      "river_water_min_cells": 1.0,
+      "incise_m": 25.0,
+      "stream_incise_m": 3.0,
+      "stream_grade_max": 0.12,
+      "notch_m": 12.0,
+      "min_grade": 0.001,
+      "valley_floor_k_m": 50.0,
+      "valley_floor_exp": 0.4,
+      "valley_floor_max_m": 3000.0,
+      "valley_lith": [
+        1.0,
+        1.6,
+        0.6,
+        1.3,
+        0.5
+      ],
+      "valley_age": [
+        0.0,
+        0.3,
+        0.65,
+        1.0
+      ],
+      "valley_age_mult": [
+        0.5,
+        0.8,
+        1.2,
+        1.6
+      ],
+      "confine_gorge_ratio": 3.0,
+      "confine_open_ratio": 15.0,
+      "valley_side_open_deg": 15.0,
+      "valley_slope_ref": 0.02,
+      "valley_slope_exp": 3.0,
+      "valley_slope_len_m": 500.0,
+      "valley_max_km": 2.0,
+      "stream_valley_cells": 3,
+      "capture_reach_km": 3.0,
+      "capture_topographic_v1": false,
+      "capture_topographic_passes": 3,
+      "capture_young": 0.1,
+      "capture_min_island_km2": 30.0,
+      "capture_km2_per_valley": 150.0,
+      "capture_min_n": 2,
+      "capture_max_n": 16,
+      "capture_win_min_km2": 5.0,
+      "capture_loser_min_km2": 1.0,
+      "capture_head_km2": 0.3,
+      "capture_chan_km2": 1.0,
+      "capture_s_min": 0.3,
+      "capture_margin_m": 5.0,
+      "capture_max_frac": 0.2
+    },
+    "water": {
+      "bfi": [
+        0.55,
+        0.25,
+        0.4,
+        0.2,
+        0.0
+      ],
+      "bfi_default": 0.4,
+      "recession_days": [
+        60.0,
+        15.0,
+        30.0,
+        15.0,
+        30.0
+      ],
+      "gw_r_over_t": 8e-05,
+      "gw_min_thick_m": 5.0,
+      "gw_coarse": 4,
+      "gw_iters": 300,
+      "gw_sor_omega": 1.85,
+      "gw_tol_m": 0.05,
+      "gw_tie_m_per_km": 1.0,
+      "gw_tie_km": 2.0,
+      "springline_seg_km": 1.0,
+      "springline_min_ls": 0.5,
+      "spring_min_aquifer_m": 20.0,
+      "spring_pct": 0.85,
+      "spring_fall_pct": 0.97,
+      "spring_lith_mult": [
+        1.5,
+        0.5,
+        1.2,
+        0.3,
+        0.0
+      ]
+    },
+    "rivers": {
+      "shields_gravel": 0.05,
+      "shields_sand": 1.0,
+      "d50_lith": [
+        1.0,
+        0.4,
+        1.3,
+        0.6,
+        0.3
+      ],
+      "low_energy_w_m2": 10.0,
+      "bqart_lith": [
+        1.0,
+        1.75,
+        0.6,
+        1.5,
+        1.0
+      ],
+      "bqart_farm": 1.0,
+      "bqart_forest": 0.3,
+      "floor_tol_m": 0.5,
+      "fall_step_m": 3.0,
+      "fall_grad": 0.15,
+      "fall_min_m": 5.0,
+      "fall_wall_grad": 0.25,
+      "fall_wall_m": 20.0,
+      "snow_t_c": 0.5,
+      "melt_t_c": 0.0,
+      "ddf_mm": 3.0,
+      "bands": 8,
+      "quick_k_days": 0.25,
+      "quick_exp": 0.3,
+      "quick_min_days": 0.5,
+      "quick_max_days": 5.0
+    },
+    "landcover": {
+      "rock_temp_c": -6.0,
+      "alpine_temp_c": 2.0,
+      "rock_slope_deg": 35.0,
+      "forest_wet_min": 0.5,
+      "aspect_wet_gain": 0.2,
+      "forest_soil_min": 0.2,
+      "soil_slope_zero_deg": 60.0,
+      "forest_temp_min_c": 5.0,
+      "shrub_wet_min": 0.25,
+      "serp_soil_mult": 0.4,
+      "serp_bare_slope_deg": 30.0,
+      "wet_slope_max_deg": 2.5,
+      "wet_slope_floor_deg": 0.3,
+      "wet_flat_cells": 1,
+      "wet_spread_cells": 4,
+      "wet_edge_near_km": 2.0,
+      "wet_edge_far_km": 6.0,
+      "wet_ref_mm": 1000.0,
+      "wet_rain_exp": 3.0,
+      "wet_pit_gain": 2.0,
+      "wet_pit_ref_m": 1.0,
+      "wet_index_min": 500000.0,
+      "water_near_cells": 15,
+      "arable_slope_max_deg": 25.0,
+      "arable_temp_min_c": 2.0,
+      "terrace_slope_deg": 8.0,
+      "arable_patch_km": 2.0,
+      "arable_patch_amp": 0.35,
+      "cultivable_slope_max_deg": 25.0,
+      "cultivable_summer_min_c": 10.0,
+      "cultivable_soil_min": 0.2,
+      "cultivable_wet_min": 0.25
+    },
+    "resources": {
+      "relief_km": 2.0,
+      "mountain_relief_m": 300.0,
+      "mountain_slope_deg": 25.0,
+      "mountain_peak_frac": 0.65,
+      "hill_relief_m": 100.0,
+      "hill_slope_deg": 8.0,
+      "hill_peak_frac": 0.45,
+      "high_peak_frac": 0.85,
+      "valley_slope_deg": 5.0,
+      "min_island_km2": 3.0,
+      "patch_km": 1.5,
+      "patch_sep_km": 1.5,
+      "density_per_100km2": {
+        "spring": 1.5,
+        "peat": 0.6,
+        "ore": 0.25,
+        "hotspring": 0.8,
+        "sulfur": 0.4,
+        "karst": 1.2,
+        "gorge_cave": 1.0,
+        "fracture_cave": 0.3,
+        "cliff_cave": 0.25,
+        "underside_cave": 0.1,
+        "salt": 0.05
+      },
+      "rock_hill_slope_deg": 8.0,
+      "stone_slope_lo_deg": 12.0,
+      "stone_slope_hi_deg": 30.0,
+      "stone_exposed_grade": 0.6,
+      "stone_forest_mult": 0.8,
+      "stone_slope_max_deg": 40.0,
+      "stone_marl_mult": 0.5,
+      "occ_thr": {
+        "ore": 0.15,
+        "sulfur": 0.15,
+        "placer": 0.15,
+        "clay": 0.3,
+        "gravel": 0.3,
+        "stone": 0.4,
+        "salt": 0.15
+      },
+      "occ_min_cells": 3,
+      "occ_min_km2": 0.05,
+      "occ_merge_cells": 1,
+      "gravel_bank_cells": 1,
+      "placer_gain": 8.0,
+      "ore_gain": {
+        "汇聚": 4.0,
+        "走滑": 2.0,
+        "离散": 1.2
+      },
+      "ore_floor": 0.03,
+      "ore_layered_gain": 1.5,
+      "ore_elongation": 3.0,
+      "ore_pits_max": 5,
+      "ore_slope_max_deg": 40.0,
+      "ore_serp_min": 0.2,
+      "ore_km2": 2.0,
+      "ore_sep_km": 3.0,
+      "floatstone_expose": 0.35,
+      "floatstone_convergent_gain": 1.0,
+      "floatstone_layered_gain": 1.4,
+      "floatstone_patch_km": 1.0,
+      "floatstone_min_cells": 2,
+      "floatstone_skel_band_m": 80.0,
+      "gorge_cut_m": 10.0,
+      "gorge_slope_deg": 15.0,
+      "skeleton_void_per_km2": 0.15,
+      "waterfall_cave_p": 0.5,
+      "fossil_per_km2": 0.1,
+      "fossil_sep_km": 1.0,
+      "salt_km2": 2.0,
+      "salt_sep_km": 3.0,
+      "clay_slope_max_deg": 5.0,
+      "clay_stream_cells": 3,
+      "peat_km2": 0.4,
+      "peat_temp_max_c": 12.0,
+      "gravel_acc_km2": 10.0,
+      "gravel_slope_max_deg": 6.0,
+      "sulfur_peak_frac": 0.8,
+      "sulfur_km2": 0.1,
+      "spring_sep_km": 1.0,
+      "cave_sep_km": 1.0,
+      "timber_min_km2": 2.0,
+      "timber_max_per_island": 6,
+      "conifer_temp_c": 8.0,
+      "guano_max_island_km2": 5.0,
+      "guano_p": 0.35,
+      "guano_km2": 0.3
+    },
+    "climate": {
+      "four_season_range_c": 20.0,
+      "two_season_range_c": 8.0,
+      "wet_dry_ratio": 2.5,
+      "storm_season_diff": 0.25,
+      "window_season_diff": 0.25,
+      "cold_mean_temp_c": 5.0
+    },
+    "weather": {
+      "wet_frac_base": 0.12,
+      "wet_frac_k": 0.3,
+      "wet_frac_min": 0.06,
+      "wet_frac_max": 0.7,
+      "wet_persistence": 0.45,
+      "rain_gamma_shape": 0.8,
+      "heavy_rain_mm": 15.0,
+      "snow_temp_c": 0.5,
+      "storm_day_k": 0.35,
+      "storm_day_exp": 1.2,
+      "storm_days_min": 1,
+      "storm_days_max": 4,
+      "storm_rain_mult": 3.0,
+      "storm_wind_mult": 1.8,
+      "storm_wind_add": 12.0,
+      "wind_ar1": 0.6,
+      "wind_sigma_rel": 0.5,
+      "wind_sigma_min": 1.0,
+      "temp_ar1": 0.7,
+      "temp_sigma_c": 1.5,
+      "rain_cool_c": 1.5,
+      "storm_cool_c": 2.5,
+      "cloudy_k": 1.2,
+      "fog_surface_max_m": 800.0,
+      "fog_p0": 0.45,
+      "fog_calm_ms": 6.0,
+      "sail_wind_max_ms": 14.0
+    },
+    "settle": {
+      "household_size": 5.0,
+      "village_min_hh": 8,
+      "village_max_hh": 80,
+      "seat_max_hh": 300,
+      "site_reach_cells": 8,
+      "site_slope_max_deg": 15.0,
+      "village_min_sep_km": 1.0,
+      "water_near_cells": 10,
+      "shore_near_cells": 20,
+      "site_weights": {
+        "field": 1.0,
+        "water": 0.8,
+        "slope": 0.5,
+        "lee": 0.3,
+        "shore": 0.0
+      },
+      "cistern_basin_min_frac": 0.05,
+      "cistern_catch_coef": 0.3,
+      "village_water_km": 1.0,
+      "landing_reach_cells": 6,
+      "landing_slope_max_deg": 4.0,
+      "nonfarm_share": 0.1,
+      "special_cap_frac": 0.4,
+      "special_min_hh": 3,
+      "ore_hh_per_km2": 25.0,
+      "mine_town_hh": 80,
+      "floatstone_hh_per_km2": 15.0,
+      "floatstone_sites_main": 3,
+      "floatstone_site_min_km2": 0.1,
+      "kiln_hh": 15,
+      "kiln_forest_km": 2.0,
+      "charcoal_min_km2": 8.0,
+      "charcoal_far_km": 3.0,
+      "hotspring_hh": 8,
+      "salt_hh_per_km2": 20.0,
+      "salt_hh_max": 80,
+      "quarry_reach_km": 5.0,
+      "clay_reach_km": 2.0,
+      "gravel_reach_km": 2.0,
+      "working_share_km": 1.5,
+      "working_decay_km": 1.0,
+      "placer_link_km": 3.0,
+      "clear_base_km": 1.5,
+      "clear_min_km": 0.3,
+      "clear_max_km": 2.5,
+      "clear_inner_frac": 0.6,
+      "town_clear_mult": 1.5,
+      "city_urban_rate": 0.3,
+      "city_gather_rate": 0.05,
+      "city_gather_rate_reformer": 0.1,
+      "city_guo_km": 5.0,
+      "city_guo_ferry_km": 3.0,
+      "settle_min_hh": 20,
+      "settle_water_km": 1.0,
+      "settle_rain_mm": 400.0,
+      "island_floor_km2": 30.0,
+      "island_floor_hh": 20,
+      "fallow_frac": 0.08,
+      "fallow_ring_cells": 2,
+      "fallow_years_max": 25,
+      "fallow_grass_years": 2,
+      "fallow_shrub_years": 9,
+      "ruin_max": 3,
+      "ruin_min_hh": 8,
+      "ruin_years": [
+        5,
+        60
+      ],
+      "graze_min_km2": 0.5,
+      "graze_reach_km": 10.0,
+      "graze_max": 4,
+      "shieling_min_km2": 3.0,
+      "shrine_p": 0.5,
+      "tomb_p": 0.35,
+      "tomb_max_km2": 5.0
+    },
+    "works": {
+      "works_src_min_km2": 10.0,
+      "works_stream_min_km2": 30.0,
+      "canal_grad_m_per_km": 0.5,
+      "canal_cut_m": 3.0,
+      "canal_reach_km": 6.0,
+      "canal_slope_cost": 100.0,
+      "canal_try_sep_km": 1.0,
+      "canal_min_cmd_km2": 0.5,
+      "canal_lateral_km": 0.8,
+      "canal_base_km": 0.5,
+      "canal_km_per_km2": 3.0,
+      "canal_q_per_km2": 0.1,
+      "canal_width_min_m": 1.5,
+      "pond_near_cells": 2,
+      "pond_reach_cells": 5,
+      "pond_m2_per_hh": 40.0,
+      "pond_min_m2": 400.0,
+      "hill_pond_ratio": 0.03,
+      "hill_pond_min_m2": 1000.0,
+      "polder_patch_min_km2": 0.3,
+      "polder_ring_km": 2.0,
+      "polder_flat_deg": 5.0,
+      "polder_pressure_min": 0.5,
+      "polder_spacing_km": 0.6,
+      "polder_block_min_km2": 0.1,
+      "polder_pond_frac": 0.05,
+      "polder_paddy_mm": 800.0,
+      "polder_drain_max_cells": 30,
+      "manage_walk_km": 2.0,
+      "polder_village_blocks": 3,
+      "village_head_sep_km": 1.5,
+      "village_works": false,
+      "big_max": 2,
+      "big_src_min_km2": 30.0,
+      "big_weir_m": 2.0,
+      "big_grad_m_per_km": 0.3,
+      "big_reach_km": 25.0,
+      "big_cmd_slope_deg": 5.0,
+      "big_duty_mm": 600.0,
+      "big_try": 10,
+      "big_try_sep_km": 1.0,
+      "big_min_cmd_km2": 20.0,
+      "big_min_quota_frac": 0.1,
+      "big_suit_gain": 1.0,
+      "big_lateral_km": 1.5
+    },
+    "market": {
+      "harbor_slope_max_deg": 4.0,
+      "harbor_open_cells": 1,
+      "harbor_window_km": 0.5,
+      "harbor_min_km2": 0.5,
+      "harbor_sep_km": 5.0,
+      "harbor_use_frac": 0.5,
+      "ship_m2": 2000.0,
+      "landing_ships_max": 10,
+      "walk_km": 6.0,
+      "walk_max_km": 10.0,
+      "boat_reach_km": 40.0,
+      "boat_weight": 1.0,
+      "tailwind_factor": 0.7,
+      "headwind_factor": 1.5,
+      "wind_ref_ms": 5.0,
+      "boat_kmh": 30.0,
+      "town_harbor_km": 2.0,
+      "harbor_bonus": 0.3,
+      "harbor_ref_ships": 150.0,
+      "town_spacing_km": 10.0,
+      "town_min_served_hh": 150,
+      "town_min_village_hh": 8,
+      "line_max_stops": 6,
+      "line_max_km": 60.0,
+      "line_daily_hh": 400,
+      "line_interval_days": 3,
+      "seat_boat_weight": 2.0,
+      "seat_harbor_weight": 1.0,
+      "relay_flow_min": 100.0,
+      "relay_max_gates": 4,
+      "relay_gate_sep_deg": 60.0,
+      "relay_sector_deg": 60.0,
+      "relay_relief_ref_m": 300.0,
+      "relay_lee_km": 2.0,
+      "relay_overnight_days": 0.4,
+      "relay_headwind_ratio": 1.5,
+      "relay_storm_min": 0.15,
+      "relay_flow_ref": 1000.0,
+      "relay_hh_gate": 4.0,
+      "relay_hh_post": 2.0,
+      "relay_hh_inn": 4.0,
+      "relay_hh_wait": 3.0,
+      "relay_hh_shelter": 3.0,
+      "relay_hh_repair": 4.0,
+      "relay_hh_porter": 12.0,
+      "relay_cap_frac": 0.25,
+      "beacon_max": 2,
+      "beacon_sep_deg": 90.0
+    }
+  },
+  "sets": [
+    "island.surface.enabled=true",
+    "island.watershed.enabled=true",
+    "island.hydro.capture_topographic_v1=false",
+    "island.hydro.reach_geometry_v1=false",
+    "engine.threads=4"
+  ],
+  "strat_raw": [
+    {
+      "t_cap": 0.0,
+      "t_sed": 442.3723654650541,
+      "t_gab": 580.5234653071907,
+      "bed_lime": 88.86666074134808,
+      "bed_marl": 111.89759549322845,
+      "bed_phase": 175.3363650867617,
+      "exhume": 517.4193109784808,
+      "scale": 1.0023445624895333
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 378.96365640505746,
+      "t_gab": 750.237338892403,
+      "bed_lime": 156.421471354222,
+      "bed_marl": 41.04902329267526,
+      "bed_phase": 60.62168984845734,
+      "exhume": 714.3647100183664,
+      "scale": 0.7003335789294662
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 441.63993873051146,
+      "t_gab": 704.3227799771845,
+      "bed_lime": 77.50492723432355,
+      "bed_marl": 97.37772657523267,
+      "bed_phase": 121.18732403295266,
+      "exhume": 333.66727574884965,
+      "scale": 1.005488115966966
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 441.960813186668,
+      "t_gab": 679.5470757722844,
+      "bed_lime": 125.02791841063556,
+      "bed_marl": 110.38193800109309,
+      "bed_phase": 58.30403299041904,
+      "exhume": 559.1369891177211,
+      "scale": 1.0308806631502276
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 399.4211619927357,
+      "t_gab": 1223.602763367795,
+      "bed_lime": 133.10661288707982,
+      "bed_marl": 78.35528133108356,
+      "bed_phase": 165.74459033078605,
+      "exhume": 476.0178561255206,
+      "scale": 1.010212092918656
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 460.0995406973215,
+      "t_gab": 1265.2360701734644,
+      "bed_lime": 82.00246373214661,
+      "bed_marl": 44.60520878134406,
+      "bed_phase": 18.86128131611897,
+      "exhume": 1048.745172806561,
+      "scale": 1.0149667591666358
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 451.9003045477315,
+      "t_gab": 537.870535668286,
+      "bed_lime": 137.50263263836854,
+      "bed_marl": 79.22671015924513,
+      "bed_phase": 42.29108274370948,
+      "exhume": 287.33534535277033,
+      "scale": 1.0050627326085317
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 405.16137257363624,
+      "t_gab": 787.2028950592843,
+      "bed_lime": 83.40217486194874,
+      "bed_marl": 107.06803974637627,
+      "bed_phase": 113.26439832868441,
+      "exhume": 710.5947906156657,
+      "scale": 1.0243410727237068
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 349.3033473584521,
+      "t_gab": 708.1276218766619,
+      "bed_lime": 157.52826749327738,
+      "bed_marl": 51.9386640479498,
+      "bed_phase": 80.80051927982248,
+      "exhume": 537.4899991876177,
+      "scale": 1.0221366617387762
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 522.5969233922508,
+      "t_gab": 593.7333655599173,
+      "bed_lime": 123.69594136043142,
+      "bed_marl": 52.33602425250613,
+      "bed_phase": 143.89065014361287,
+      "exhume": 585.6040380511035,
+      "scale": 1.0237151652197214
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 266.61797757019394,
+      "t_gab": 1526.5036696721509,
+      "bed_lime": 132.0618299541805,
+      "bed_marl": 119.8367343867013,
+      "bed_phase": 223.0085500298358,
+      "exhume": 422.9381714250257,
+      "scale": 1.0207870356078266
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 325.1598228164836,
+      "t_gab": 893.8912502889324,
+      "bed_lime": 95.8817118170307,
+      "bed_marl": 69.18312908691115,
+      "bed_phase": 153.10084159178595,
+      "exhume": 633.8041221575853,
+      "scale": 1.014305238084011
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 360.47929591096363,
+      "t_gab": 1716.7791796403412,
+      "bed_lime": 107.80321542400807,
+      "bed_marl": 63.675526420733924,
+      "bed_phase": 154.0383028317427,
+      "exhume": 885.505177240504,
+      "scale": 1.0346479048454509
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 349.32271710480387,
+      "t_gab": 1088.9062381788021,
+      "bed_lime": 100.12812753786578,
+      "bed_marl": 52.12750365606024,
+      "bed_phase": 131.40889409539093,
+      "exhume": 695.0034054607071,
+      "scale": 1.0263111195721668
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 475.7475628270948,
+      "t_gab": 1176.046985641066,
+      "bed_lime": 67.04190616204158,
+      "bed_marl": 114.51819417682177,
+      "bed_phase": 45.46425894934415,
+      "exhume": 449.907045666337,
+      "scale": 1.0246054099891855
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 436.8582315759786,
+      "t_gab": 696.2257438185801,
+      "bed_lime": 115.7983251597961,
+      "bed_marl": 77.26090679709596,
+      "bed_phase": 153.21735385375771,
+      "exhume": 758.3581219842733,
+      "scale": 1.0296047575079503
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 178.1889299603161,
+      "t_gab": 1098.7583302657654,
+      "bed_lime": 124.420092023204,
+      "bed_marl": 60.96986597998633,
+      "bed_phase": 62.91366749547869,
+      "exhume": 371.88246977559845,
+      "scale": 1.0054590101973953
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 320.8219205590436,
+      "t_gab": 1103.8784926019155,
+      "bed_lime": 132.63069603276904,
+      "bed_marl": 110.69929212229044,
+      "bed_phase": 142.951343672453,
+      "exhume": 778.8380538494066,
+      "scale": 1.0231018944739458
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 282.84209454254864,
+      "t_gab": 1076.8351500495428,
+      "bed_lime": 145.28240618696876,
+      "bed_marl": 62.60827425067774,
+      "bed_phase": 142.51836781847626,
+      "exhume": 614.6916988035407,
+      "scale": 1.0323153153967048
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 429.0002258215544,
+      "t_gab": 1048.2627484122354,
+      "bed_lime": 70.69305148058938,
+      "bed_marl": 42.693414463633545,
+      "bed_phase": 38.739036351318376,
+      "exhume": 582.4138587541381,
+      "scale": 1.0223778795858913
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 345.3772603402182,
+      "t_gab": 834.2470946178536,
+      "bed_lime": 157.5588165638282,
+      "bed_marl": 40.8781456192665,
+      "bed_phase": 181.59555451496036,
+      "exhume": 713.9546176334229,
+      "scale": 1.0320990944012256
+    },
+    {
+      "t_cap": 0.0,
+      "t_sed": 523.5309341041285,
+      "t_gab": 732.9701233098081,
+      "bed_lime": 159.45528652910173,
+      "bed_marl": 117.03698879163171,
+      "bed_phase": 195.1185199647464,
+      "exhume": 829.9391577742888,
+      "scale": 1.0321764031898917
+    }
+  ],
+  "island": 0,
+  "island_metadata": {
+    "meta": {
+      "node": 4398,
+      "seed": 42,
+      "run": "seed42",
+      "lat": 11.92978960437615,
+      "lon": 122.98239642018962,
+      "cls": "medium",
+      "cls_zh": "中疏诸岛",
+      "age": 0.34109675884246826,
+      "age_zh": "中年",
+      "layered": false,
+      "plate": 16,
+      "boundary_type": "汇聚",
+      "boundary_kernel": 0.841,
+      "boundary_axis_deg": -19.5,
+      "res_m": 100.0,
+      "generator": "skyisle_gen.island",
+      "layer": "第三层（按需生成，不回灌）",
+      "engine": "cpp",
+      "capture_model": "legacy",
+      "channel_model": "mean-flow-v1",
+      "capture_passes": 1
+    },
+    "raster": {
+      "res_m": 100.0,
+      "rows": 855,
+      "cols": 1350,
+      "origin_km": [
+        -58.0,
+        37.5
+      ],
+      "origin_note": "origin_km = 栅格左上角相对群心（节点经纬度）的平面坐标（km，x 东 y 北）；行 r 列 c 的格心 = origin + ((c+0.5)·res, −(r+0.5)·res)",
+      "km_per_deg_lat": 111.195,
+      "km_per_deg_lon": 108.793,
+      "height_note": "height.png 16 位灰度 = 零点（浮层基准，planet.json 的 vertical）以上的高度 / height_png_scale_m_per_unit；0 = 虚空",
+      "void_value": 0
+    },
+    "constraints": {
+      "area_km2": {
+        "target": 3813.47,
+        "actual": 3813.43
+      },
+      "main_area_km2": {
+        "target": 2563.65,
+        "actual": 2563.65
+      },
+      "height_m": {
+        "target": 1283.3,
+        "actual": 1283.3,
+        "note": "③ 的 height_m = 主岛台面高度 = 陆地高程中位数（④ 的岛上气温在这个高度）；峰高见 peak_m"
+      },
+      "peak_m": {
+        "actual": 3090.1,
+        "relief_m": 2233.0,
+        "relief_target_m": 2233.0
+      },
+      "arable_frac": {
+        "target": 0.1585
+      },
+      "has_river": {
+        "target": true
+      },
+      "n_islands": 22,
+      "territory": {
+        "neighbours": 5,
+        "gap_km": 3.0,
+        "constrained": true,
+        "main_offset_km": [
+          0.0,
+          0.0
+        ],
+        "main_turn_deg": 0.0,
+        "main_stretch": 1.0,
+        "before_km": -14.298,
+        "after_km": -11.175,
+        "violation_km": -11.245,
+        "note": "共同球面群界（C++ 的 territory.cpp）：等效半径分界加成对容量压力、各退 gap/2，实际可用域满足 A/land_frac_cap；violation_km ≤ 0 = 原生掩膜未越界（负值是最小余量）"
+      }
+    },
+    "islands": [
+      {
+        "id": 0,
+        "is_main": true,
+        "area_km2": 2563.65,
+        "area_target_km2": 2563.65,
+        "center_km": [
+          0.0,
+          0.0
+        ],
+        "surface_m": 1283.3,
+        "relief_m": 2233.0,
+        "relief_target_m": 2233.0,
+        "peak_m": 3090.1,
+        "rim_m": 857.1,
+        "keel_m": 300.0,
+        "cliff_m": 557.1,
+        "float_m": 0.0,
+        "age": 0.341,
+        "age_zh": "中年",
+        "bbox_cells": [
+          -141,
+          83,
+          1035,
+          1035
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 443.4,
+          "gabbro_m": 581.9,
+          "bed_lime_m": 89.1,
+          "bed_marl_m": 112.2,
+          "crown_exhumed_m": 518.6
+        }
+      },
+      {
+        "id": 1,
+        "is_main": false,
+        "area_km2": 387.22,
+        "area_target_km2": 387.351,
+        "center_km": [
+          34.846,
+          -36.783
+        ],
+        "surface_m": 663.3,
+        "relief_m": 1040.3,
+        "relief_target_m": 1040.3,
+        "peak_m": 1388.6,
+        "rim_m": 348.3,
+        "keel_m": -162.0,
+        "cliff_m": 510.3,
+        "float_m": -462.0,
+        "age": 0.41,
+        "age_zh": "中年",
+        "bbox_cells": [
+          551,
+          736,
+          387,
+          387
+        ],
+        "cores": [
+          {
+            "id": 0,
+            "primary": true,
+            "strength": 1.0,
+            "seed_km": [
+              46.237,
+              -39.347
+            ],
+            "center_km": [
+              41.676,
+              -37.619
+            ],
+            "area_km2": 194.02,
+            "peak_m": 1388.6,
+            "mean_above_rim_m": 494.0,
+            "root_depth_m": 2470.0
+          },
+          {
+            "id": 1,
+            "primary": false,
+            "strength": 0.289,
+            "seed_km": [
+              23.237,
+              -38.647
+            ],
+            "center_km": [
+              30.985,
+              -36.13
+            ],
+            "area_km2": 193.2,
+            "peak_m": 917.0,
+            "mean_above_rim_m": 191.7,
+            "root_depth_m": 958.3
+          }
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 265.4,
+          "gabbro_m": 525.4,
+          "bed_lime_m": 109.5,
+          "bed_marl_m": 28.7,
+          "crown_exhumed_m": 500.3
+        }
+      },
+      {
+        "id": 2,
+        "is_main": false,
+        "area_km2": 180.73,
+        "area_target_km2": 180.706,
+        "center_km": [
+          53.225,
+          -28.054
+        ],
+        "surface_m": 1933.1,
+        "relief_m": 1216.5,
+        "relief_target_m": 1216.5,
+        "peak_m": 2791.6,
+        "rim_m": 1575.1,
+        "keel_m": 1193.2,
+        "cliff_m": 381.9,
+        "float_m": 893.2,
+        "age": 0.25,
+        "age_zh": "新岛",
+        "bbox_cells": [
+          522,
+          976,
+          265,
+          265
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 444.1,
+          "gabbro_m": 708.2,
+          "bed_lime_m": 77.9,
+          "bed_marl_m": 97.9,
+          "crown_exhumed_m": 335.5
+        }
+      },
+      {
+        "id": 3,
+        "is_main": false,
+        "area_km2": 115.68,
+        "area_target_km2": 115.684,
+        "center_km": [
+          -34.094,
+          -21.807
+        ],
+        "surface_m": 1715.8,
+        "relief_m": 635.9,
+        "relief_target_m": 635.9,
+        "peak_m": 2233.8,
+        "rim_m": 1598.0,
+        "keel_m": 1136.2,
+        "cliff_m": 461.8,
+        "float_m": 836.2,
+        "age": 0.356,
+        "age_zh": "中年",
+        "bbox_cells": [
+          495,
+          139,
+          202,
+          202
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 455.6,
+          "gabbro_m": 700.5,
+          "bed_lime_m": 128.9,
+          "bed_marl_m": 113.8,
+          "crown_exhumed_m": 576.4
+        }
+      },
+      {
+        "id": 4,
+        "is_main": false,
+        "area_km2": 84.42,
+        "area_target_km2": 84.302,
+        "center_km": [
+          -25.712,
+          29.86
+        ],
+        "surface_m": 525.4,
+        "relief_m": 864.6,
+        "relief_target_m": 864.6,
+        "peak_m": 1236.2,
+        "rim_m": 371.6,
+        "keel_m": -136.0,
+        "cliff_m": 507.6,
+        "float_m": -436.0,
+        "age": 0.327,
+        "age_zh": "中年",
+        "bbox_cells": [
+          -7,
+          237,
+          174,
+          174
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 403.5,
+          "gabbro_m": 1236.1,
+          "bed_lime_m": 134.5,
+          "bed_marl_m": 79.2,
+          "crown_exhumed_m": 480.9
+        }
+      },
+      {
+        "id": 5,
+        "is_main": false,
+        "area_km2": 66.01,
+        "area_target_km2": 65.954,
+        "center_km": [
+          9.634,
+          27.429
+        ],
+        "surface_m": 356.2,
+        "relief_m": 687.6,
+        "relief_target_m": 687.6,
+        "peak_m": 919.4,
+        "rim_m": 231.8,
+        "keel_m": -198.8,
+        "cliff_m": 430.6,
+        "float_m": -498.8,
+        "age": 0.527,
+        "age_zh": "中年",
+        "bbox_cells": [
+          36,
+          610,
+          132,
+          132
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 467.0,
+          "gabbro_m": 1284.2,
+          "bed_lime_m": 83.2,
+          "bed_marl_m": 45.3,
+          "crown_exhumed_m": 1064.4
+        }
+      },
+      {
+        "id": 6,
+        "is_main": false,
+        "area_km2": 53.89,
+        "area_target_km2": 53.968,
+        "center_km": [
+          70.192,
+          -34.81
+        ],
+        "surface_m": 2398.3,
+        "relief_m": 554.9,
+        "relief_target_m": 554.9,
+        "peak_m": 2784.4,
+        "rim_m": 2229.6,
+        "keel_m": 1507.2,
+        "cliff_m": 722.3,
+        "float_m": 1207.2,
+        "age": 0.216,
+        "age_zh": "新岛",
+        "bbox_cells": [
+          650,
+          1210,
+          148,
+          148
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 454.2,
+          "gabbro_m": 540.6,
+          "bed_lime_m": 138.2,
+          "bed_marl_m": 79.6,
+          "crown_exhumed_m": 288.8
+        }
+      },
+      {
+        "id": 7,
+        "is_main": false,
+        "area_km2": 45.46,
+        "area_target_km2": 45.551,
+        "center_km": [
+          -45.163,
+          11.616
+        ],
+        "surface_m": 1691.4,
+        "relief_m": 414.5,
+        "relief_target_m": 414.5,
+        "peak_m": 2031.6,
+        "rim_m": 1617.0,
+        "keel_m": 1091.1,
+        "cliff_m": 525.9,
+        "float_m": 791.1,
+        "age": 0.409,
+        "age_zh": "中年",
+        "bbox_cells": [
+          202,
+          72,
+          117,
+          117
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 415.0,
+          "gabbro_m": 806.4,
+          "bed_lime_m": 85.4,
+          "bed_marl_m": 109.7,
+          "crown_exhumed_m": 727.9
+        }
+      },
+      {
+        "id": 8,
+        "is_main": false,
+        "area_km2": 39.29,
+        "area_target_km2": 39.328,
+        "center_km": [
+          14.005,
+          -32.001
+        ],
+        "surface_m": 500.7,
+        "relief_m": 392.1,
+        "relief_target_m": 392.1,
+        "peak_m": 817.9,
+        "rim_m": 425.8,
+        "keel_m": 19.5,
+        "cliff_m": 406.3,
+        "float_m": -280.5,
+        "age": 0.348,
+        "age_zh": "中年",
+        "bbox_cells": [
+          632,
+          656,
+          129,
+          129
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 357.0,
+          "gabbro_m": 723.8,
+          "bed_lime_m": 161.0,
+          "bed_marl_m": 53.1,
+          "crown_exhumed_m": 549.4
+        }
+      },
+      {
+        "id": 9,
+        "is_main": false,
+        "area_km2": 34.53,
+        "area_target_km2": 34.549,
+        "center_km": [
+          -34.521,
+          -42.42
+        ],
+        "surface_m": 1101.0,
+        "relief_m": 348.0,
+        "relief_target_m": 348.0,
+        "peak_m": 1385.3,
+        "rim_m": 1037.3,
+        "keel_m": 187.5,
+        "cliff_m": 849.8,
+        "float_m": -112.5,
+        "age": 0.365,
+        "age_zh": "中年",
+        "bbox_cells": [
+          750,
+          185,
+          101,
+          101
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 535.0,
+          "gabbro_m": 607.8,
+          "bed_lime_m": 126.6,
+          "bed_marl_m": 53.6,
+          "crown_exhumed_m": 599.5
+        }
+      },
+      {
+        "id": 10,
+        "is_main": false,
+        "area_km2": 30.77,
+        "area_target_km2": 30.768,
+        "center_km": [
+          34.397,
+          21.325
+        ],
+        "surface_m": 840.9,
+        "relief_m": 886.3,
+        "relief_target_m": 886.3,
+        "peak_m": 1564.7,
+        "rim_m": 678.3,
+        "keel_m": 158.4,
+        "cliff_m": 520.0,
+        "float_m": -141.6,
+        "age": 0.308,
+        "age_zh": "中年",
+        "bbox_cells": [
+          113,
+          875,
+          98,
+          98
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 272.2,
+          "gabbro_m": 1558.2,
+          "bed_lime_m": 134.8,
+          "bed_marl_m": 122.3,
+          "crown_exhumed_m": 431.7
+        }
+      },
+      {
+        "id": 11,
+        "is_main": false,
+        "area_km2": 27.68,
+        "area_target_km2": 27.706,
+        "center_km": [
+          -46.484,
+          1.017
+        ],
+        "surface_m": 1343.9,
+        "relief_m": 579.1,
+        "relief_target_m": 579.1,
+        "peak_m": 1818.6,
+        "rim_m": 1239.5,
+        "keel_m": 444.5,
+        "cliff_m": 795.0,
+        "float_m": 144.5,
+        "age": 0.382,
+        "age_zh": "中年",
+        "bbox_cells": [
+          323,
+          70,
+          87,
+          87
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 329.8,
+          "gabbro_m": 906.7,
+          "bed_lime_m": 97.3,
+          "bed_marl_m": 70.2,
+          "crown_exhumed_m": 642.9
+        }
+      },
+      {
+        "id": 12,
+        "is_main": false,
+        "area_km2": 25.2,
+        "area_target_km2": 25.177,
+        "center_km": [
+          -49.09,
+          -7.867
+        ],
+        "surface_m": 629.6,
+        "relief_m": 556.7,
+        "relief_target_m": 556.7,
+        "peak_m": 1084.3,
+        "rim_m": 527.6,
+        "keel_m": -129.0,
+        "cliff_m": 656.7,
+        "float_m": -429.0,
+        "age": 0.47,
+        "age_zh": "中年",
+        "bbox_cells": [
+          407,
+          42,
+          94,
+          94
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 373.0,
+          "gabbro_m": 1776.3,
+          "bed_lime_m": 111.5,
+          "bed_marl_m": 65.9,
+          "crown_exhumed_m": 916.2
+        }
+      },
+      {
+        "id": 13,
+        "is_main": false,
+        "area_km2": 23.1,
+        "area_target_km2": 23.055,
+        "center_km": [
+          -10.475,
+          34.007
+        ],
+        "surface_m": 604.3,
+        "relief_m": 260.3,
+        "relief_target_m": 260.3,
+        "peak_m": 815.3,
+        "rim_m": 555.0,
+        "keel_m": 20.9,
+        "cliff_m": 534.2,
+        "float_m": -279.1,
+        "age": 0.403,
+        "age_zh": "中年",
+        "bbox_cells": [
+          -7,
+          433,
+          89,
+          89
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 358.5,
+          "gabbro_m": 1117.6,
+          "bed_lime_m": 102.8,
+          "bed_marl_m": 53.5,
+          "crown_exhumed_m": 713.3
+        }
+      },
+      {
+        "id": 14,
+        "is_main": false,
+        "area_km2": 21.24,
+        "area_target_km2": 21.25,
+        "center_km": [
+          71.538,
+          -42.247
+        ],
+        "surface_m": 1352.5,
+        "relief_m": 604.0,
+        "relief_target_m": 604.0,
+        "peak_m": 1835.6,
+        "rim_m": 1231.6,
+        "keel_m": 582.7,
+        "cliff_m": 648.9,
+        "float_m": 282.7,
+        "age": 0.317,
+        "age_zh": "中年",
+        "bbox_cells": [
+          746,
+          1244,
+          104,
+          104
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 487.5,
+          "gabbro_m": 1205.0,
+          "bed_lime_m": 68.7,
+          "bed_marl_m": 117.3,
+          "crown_exhumed_m": 461.0
+        }
+      },
+      {
+        "id": 15,
+        "is_main": false,
+        "area_km2": 19.7,
+        "area_target_km2": 19.697,
+        "center_km": [
+          31.683,
+          -22.449
+        ],
+        "surface_m": 629.6,
+        "relief_m": 314.7,
+        "relief_target_m": 314.7,
+        "peak_m": 885.6,
+        "rim_m": 570.9,
+        "keel_m": 93.9,
+        "cliff_m": 477.1,
+        "float_m": -206.1,
+        "age": 0.425,
+        "age_zh": "中年",
+        "bbox_cells": [
+          551,
+          851,
+          97,
+          97
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 449.8,
+          "gabbro_m": 716.8,
+          "bed_lime_m": 119.2,
+          "bed_marl_m": 79.5,
+          "crown_exhumed_m": 780.8
+        }
+      },
+      {
+        "id": 16,
+        "is_main": false,
+        "area_km2": 18.38,
+        "area_target_km2": 18.347,
+        "center_km": [
+          -53.657,
+          6.927
+        ],
+        "surface_m": 2121.0,
+        "relief_m": 487.3,
+        "relief_target_m": 487.3,
+        "peak_m": 2455.8,
+        "rim_m": 1968.5,
+        "keel_m": 1258.1,
+        "cliff_m": 710.5,
+        "float_m": 958.1,
+        "age": 0.279,
+        "age_zh": "新岛",
+        "bbox_cells": [
+          260,
+          -1,
+          92,
+          92
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 179.2,
+          "gabbro_m": 1104.8,
+          "bed_lime_m": 125.1,
+          "bed_marl_m": 61.3,
+          "crown_exhumed_m": 373.9
+        }
+      },
+      {
+        "id": 17,
+        "is_main": false,
+        "area_km2": 17.18,
+        "area_target_km2": 17.164,
+        "center_km": [
+          42.875,
+          -17.468
+        ],
+        "surface_m": 496.4,
+        "relief_m": 514.5,
+        "relief_target_m": 514.5,
+        "peak_m": 916.4,
+        "rim_m": 401.9,
+        "keel_m": -134.6,
+        "cliff_m": 536.6,
+        "float_m": -434.6,
+        "age": 0.433,
+        "age_zh": "中年",
+        "bbox_cells": [
+          507,
+          965,
+          89,
+          89
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 328.2,
+          "gabbro_m": 1129.4,
+          "bed_lime_m": 135.7,
+          "bed_marl_m": 113.3,
+          "crown_exhumed_m": 796.8
+        }
+      },
+      {
+        "id": 18,
+        "is_main": false,
+        "area_km2": 16.14,
+        "area_target_km2": 16.118,
+        "center_km": [
+          0.247,
+          22.906
+        ],
+        "surface_m": 803.1,
+        "relief_m": 325.3,
+        "relief_target_m": 325.3,
+        "peak_m": 1068.2,
+        "rim_m": 742.9,
+        "keel_m": -15.3,
+        "cliff_m": 758.2,
+        "float_m": -315.3,
+        "age": 0.375,
+        "age_zh": "中年",
+        "bbox_cells": [
+          102,
+          540,
+          88,
+          88
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 292.0,
+          "gabbro_m": 1111.6,
+          "bed_lime_m": 150.0,
+          "bed_marl_m": 64.6,
+          "crown_exhumed_m": 634.6
+        }
+      },
+      {
+        "id": 19,
+        "is_main": false,
+        "area_km2": 15.19,
+        "area_target_km2": 15.187,
+        "center_km": [
+          -10.153,
+          -22.594
+        ],
+        "surface_m": 954.7,
+        "relief_m": 298.6,
+        "relief_target_m": 298.6,
+        "peak_m": 1195.7,
+        "rim_m": 897.2,
+        "keel_m": 257.8,
+        "cliff_m": 639.4,
+        "float_m": -42.2,
+        "age": 0.364,
+        "age_zh": "中年",
+        "bbox_cells": [
+          560,
+          438,
+          81,
+          81
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 438.6,
+          "gabbro_m": 1071.7,
+          "bed_lime_m": 72.3,
+          "bed_marl_m": 43.6,
+          "crown_exhumed_m": 595.4
+        }
+      },
+      {
+        "id": 20,
+        "is_main": false,
+        "area_km2": 14.34,
+        "area_target_km2": 14.354,
+        "center_km": [
+          47.079,
+          1.585
+        ],
+        "surface_m": 2109.6,
+        "relief_m": 377.4,
+        "relief_target_m": 377.4,
+        "peak_m": 2416.1,
+        "rim_m": 2038.7,
+        "keel_m": 1312.5,
+        "cliff_m": 726.2,
+        "float_m": 1012.5,
+        "age": 0.41,
+        "age_zh": "中年",
+        "bbox_cells": [
+          329,
+          1020,
+          62,
+          62
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 356.5,
+          "gabbro_m": 861.0,
+          "bed_lime_m": 162.6,
+          "bed_marl_m": 42.2,
+          "crown_exhumed_m": 736.9
+        }
+      },
+      {
+        "id": 21,
+        "is_main": false,
+        "area_km2": 13.63,
+        "area_target_km2": 13.604,
+        "center_km": [
+          -7.291,
+          27.326
+        ],
+        "surface_m": 1508.6,
+        "relief_m": 309.4,
+        "relief_target_m": 309.4,
+        "peak_m": 1761.7,
+        "rim_m": 1452.3,
+        "keel_m": 829.7,
+        "cliff_m": 622.5,
+        "float_m": 529.7,
+        "age": 0.45,
+        "age_zh": "中年",
+        "bbox_cells": [
+          62,
+          467,
+          80,
+          80
+        ],
+        "strat": {
+          "cap_m": 0.0,
+          "sediment_m": 540.4,
+          "gabbro_m": 756.6,
+          "bed_lime_m": 164.6,
+          "bed_marl_m": 120.8,
+          "crown_exhumed_m": 856.6
+        }
+      }
+    ],
+    "links": [
+      {
+        "a": 0,
+        "b": 1,
+        "gap_km": 10.022,
+        "kind": "ferry",
+        "dh_m": 508.8
+      },
+      {
+        "a": 0,
+        "b": 2,
+        "gap_km": 16.919,
+        "kind": "ferry",
+        "dh_m": 718.0
+      },
+      {
+        "a": 0,
+        "b": 3,
+        "gap_km": 4.482,
+        "kind": "ferry",
+        "dh_m": 740.9
+      },
+      {
+        "a": 0,
+        "b": 4,
+        "gap_km": 5.314,
+        "kind": "ferry",
+        "dh_m": 485.5
+      },
+      {
+        "a": 0,
+        "b": 5,
+        "gap_km": 3.766,
+        "kind": "ferry",
+        "dh_m": 625.3
+      },
+      {
+        "a": 0,
+        "b": 7,
+        "gap_km": 2.657,
+        "kind": "ferry",
+        "dh_m": 759.9
+      },
+      {
+        "a": 0,
+        "b": 8,
+        "gap_km": 7.301,
+        "kind": "ferry",
+        "dh_m": 431.3
+      },
+      {
+        "a": 0,
+        "b": 10,
+        "gap_km": 5.413,
+        "kind": "ferry",
+        "dh_m": 178.8
+      },
+      {
+        "a": 0,
+        "b": 11,
+        "gap_km": 4.851,
+        "kind": "ferry",
+        "dh_m": 382.4
+      },
+      {
+        "a": 0,
+        "b": 12,
+        "gap_km": 9.972,
+        "kind": "ferry",
+        "dh_m": 329.5
+      },
+      {
+        "a": 0,
+        "b": 13,
+        "gap_km": 10.475,
+        "kind": "ferry",
+        "dh_m": 302.1
+      },
+      {
+        "a": 0,
+        "b": 15,
+        "gap_km": 4.168,
+        "kind": "ferry",
+        "dh_m": 286.2
+      },
+      {
+        "a": 0,
+        "b": 16,
+        "gap_km": 12.12,
+        "kind": "ferry",
+        "dh_m": 1111.4
+      },
+      {
+        "a": 0,
+        "b": 17,
+        "gap_km": 9.415,
+        "kind": "ferry",
+        "dh_m": 455.2
+      },
+      {
+        "a": 0,
+        "b": 18,
+        "gap_km": 1.838,
+        "kind": "ferry",
+        "dh_m": 114.2
+      },
+      {
+        "a": 0,
+        "b": 19,
+        "gap_km": 1.334,
+        "kind": "ferry",
+        "dh_m": 40.1
+      },
+      {
+        "a": 0,
+        "b": 20,
+        "gap_km": 5.59,
+        "kind": "ferry",
+        "dh_m": 1181.6
+      },
+      {
+        "a": 0,
+        "b": 21,
+        "gap_km": 6.512,
+        "kind": "ferry",
+        "dh_m": 595.2
+      },
+      {
+        "a": 1,
+        "b": 2,
+        "gap_km": 1.421,
+        "kind": "ferry",
+        "dh_m": 1226.7
+      },
+      {
+        "a": 1,
+        "b": 6,
+        "gap_km": 14.385,
+        "kind": "ferry",
+        "dh_m": 1881.2
+      },
+      {
+        "a": 1,
+        "b": 8,
+        "gap_km": 2.154,
+        "kind": "ferry",
+        "dh_m": 77.5
+      },
+      {
+        "a": 1,
+        "b": 14,
+        "gap_km": 18.754,
+        "kind": "ferry",
+        "dh_m": 883.3
+      },
+      {
+        "a": 1,
+        "b": 15,
+        "gap_km": 3.384,
+        "kind": "ferry",
+        "dh_m": 222.6
+      },
+      {
+        "a": 1,
+        "b": 17,
+        "gap_km": 9.27,
+        "kind": "ferry",
+        "dh_m": 53.6
+      },
+      {
+        "a": 2,
+        "b": 6,
+        "gap_km": 3.413,
+        "kind": "ferry",
+        "dh_m": 654.5
+      },
+      {
+        "a": 2,
+        "b": 14,
+        "gap_km": 10.323,
+        "kind": "ferry",
+        "dh_m": 343.4
+      },
+      {
+        "a": 2,
+        "b": 15,
+        "gap_km": 9.168,
+        "kind": "ferry",
+        "dh_m": 1004.1
+      },
+      {
+        "a": 2,
+        "b": 17,
+        "gap_km": 3.225,
+        "kind": "ferry",
+        "dh_m": 1173.1
+      },
+      {
+        "a": 3,
+        "b": 9,
+        "gap_km": 11.229,
+        "kind": "ferry",
+        "dh_m": 560.7
+      },
+      {
+        "a": 3,
+        "b": 11,
+        "gap_km": 17.091,
+        "kind": "ferry",
+        "dh_m": 358.5
+      },
+      {
+        "a": 3,
+        "b": 12,
+        "gap_km": 10.889,
+        "kind": "ferry",
+        "dh_m": 1070.3
+      },
+      {
+        "a": 3,
+        "b": 19,
+        "gap_km": 13.3,
+        "kind": "ferry",
+        "dh_m": 700.8
+      },
+      {
+        "a": 4,
+        "b": 7,
+        "gap_km": 18.668,
+        "kind": "ferry",
+        "dh_m": 1245.5
+      },
+      {
+        "a": 4,
+        "b": 13,
+        "gap_km": 7.577,
+        "kind": "ferry",
+        "dh_m": 183.5
+      },
+      {
+        "a": 4,
+        "b": 18,
+        "gap_km": 17.826,
+        "kind": "ferry",
+        "dh_m": 371.4
+      },
+      {
+        "a": 4,
+        "b": 21,
+        "gap_km": 10.1,
+        "kind": "ferry",
+        "dh_m": 1080.7
+      },
+      {
+        "a": 5,
+        "b": 10,
+        "gap_km": 16.769,
+        "kind": "ferry",
+        "dh_m": 446.5
+      },
+      {
+        "a": 5,
+        "b": 13,
+        "gap_km": 12.587,
+        "kind": "ferry",
+        "dh_m": 323.2
+      },
+      {
+        "a": 5,
+        "b": 18,
+        "gap_km": 3.176,
+        "kind": "ferry",
+        "dh_m": 511.1
+      },
+      {
+        "a": 5,
+        "b": 21,
+        "gap_km": 9.026,
+        "kind": "ferry",
+        "dh_m": 1220.5
+      },
+      {
+        "a": 6,
+        "b": 14,
+        "gap_km": 2.0,
+        "kind": "ferry",
+        "dh_m": 997.9
+      },
+      {
+        "a": 7,
+        "b": 11,
+        "gap_km": 4.554,
+        "kind": "ferry",
+        "dh_m": 377.5
+      },
+      {
+        "a": 7,
+        "b": 12,
+        "gap_km": 13.872,
+        "kind": "ferry",
+        "dh_m": 1089.4
+      },
+      {
+        "a": 7,
+        "b": 16,
+        "gap_km": 3.688,
+        "kind": "ferry",
+        "dh_m": 351.5
+      },
+      {
+        "a": 8,
+        "b": 15,
+        "gap_km": 13.01,
+        "kind": "ferry",
+        "dh_m": 145.2
+      },
+      {
+        "a": 8,
+        "b": 19,
+        "gap_km": 18.278,
+        "kind": "ferry",
+        "dh_m": 471.4
+      },
+      {
+        "a": 10,
+        "b": 20,
+        "gap_km": 17.535,
+        "kind": "ferry",
+        "dh_m": 1360.4
+      },
+      {
+        "a": 11,
+        "b": 12,
+        "gap_km": 3.585,
+        "kind": "ferry",
+        "dh_m": 711.9
+      },
+      {
+        "a": 11,
+        "b": 16,
+        "gap_km": 3.124,
+        "kind": "ferry",
+        "dh_m": 729.0
+      },
+      {
+        "a": 12,
+        "b": 16,
+        "gap_km": 9.708,
+        "kind": "ferry",
+        "dh_m": 1440.9
+      },
+      {
+        "a": 13,
+        "b": 18,
+        "gap_km": 8.987,
+        "kind": "ferry",
+        "dh_m": 187.9
+      },
+      {
+        "a": 13,
+        "b": 21,
+        "gap_km": 2.1,
+        "kind": "ferry",
+        "dh_m": 897.2
+      },
+      {
+        "a": 15,
+        "b": 17,
+        "gap_km": 5.749,
+        "kind": "ferry",
+        "dh_m": 169.0
+      },
+      {
+        "a": 17,
+        "b": 20,
+        "gap_km": 15.635,
+        "kind": "ferry",
+        "dh_m": 1636.8
+      },
+      {
+        "a": 18,
+        "b": 21,
+        "gap_km": 2.404,
+        "kind": "ferry",
+        "dh_m": 709.3
+      }
+    ],
+    "layout": {
+      "n_ferries": 55,
+      "gap_median_km": 8.99
+    },
+    "landforms": [
+      {
+        "id": 0,
+        "kind": "distributed_extension_prior",
+        "island": 0,
+        "cell": [
+          376,
+          600
+        ],
+        "km": [
+          2.05,
+          -0.15
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 231.88779889752416,
+        "mechanical_cover_m": 1025.2940739677733,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1000.1386654750798,
+        "trace_length_m": 2281.488352508513,
+        "throw_budget_per_pair_m": 4.098624524956561,
+        "blocks": 58,
+        "max_up_m": 2.014703091772931,
+        "max_down_m": 1.9914848568392838,
+        "mean_displacement_residual_m": 8.914333748412247e-17,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 1,
+        "kind": "distributed_extension_prior",
+        "island": 1,
+        "cell": [
+          744,
+          929
+        ],
+        "km": [
+          34.95,
+          -36.95
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 129.268101881715,
+        "mechanical_cover_m": 790.8173743673858,
+        "dip_deg": 64.0,
+        "block_spacing_m": 771.414810166126,
+        "trace_length_m": 1759.7298905652947,
+        "throw_budget_per_pair_m": 4.569635963478347,
+        "blocks": 29,
+        "max_up_m": 2.196342502870003,
+        "max_down_m": 2.2090165147286847,
+        "mean_displacement_residual_m": -2.1311268803940387e-17,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 2,
+        "kind": "fold_ridges",
+        "island": 1,
+        "cell": [
+          732,
+          928
+        ],
+        "km": [
+          34.855,
+          -35.794
+        ],
+        "area_km2": 121.99,
+        "strike_deg": 1.7,
+        "length_km": 19.34,
+        "wave_km": 3.0,
+        "n_ridges": 2,
+        "fold_amp_m": 250.0,
+        "name": "平行岭谷"
+      },
+      {
+        "id": 3,
+        "kind": "tilted_block",
+        "island": 1,
+        "cell": [
+          760,
+          1065
+        ],
+        "km": [
+          48.55,
+          -38.55
+        ],
+        "dip_to_deg": 271.7,
+        "tilt_deg": 0.69,
+        "scarp_m": 345.0,
+        "scarp_max_m": 489.0,
+        "span_km": 30.23,
+        "name": "掀斜断块山"
+      },
+      {
+        "id": 4,
+        "kind": "distributed_extension_prior",
+        "island": 2,
+        "cell": [
+          654,
+          1108
+        ],
+        "km": [
+          52.85,
+          -27.95
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 256.2999553503958,
+        "mechanical_cover_m": 1152.2518950017834,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1123.9815988582782,
+        "trace_length_m": 2563.9953885903956,
+        "throw_budget_per_pair_m": 18.767599394697093,
+        "blocks": 14,
+        "max_up_m": 8.795612325486209,
+        "max_down_m": 8.723349381397632,
+        "mean_displacement_residual_m": -3.8310772384633367e-17,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 5,
+        "kind": "distributed_extension_prior",
+        "island": 3,
+        "cell": [
+          596,
+          240
+        ],
+        "km": [
+          -34.0,
+          -22.1
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 88.26348603751671,
+        "mechanical_cover_m": 1156.1407962982169,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1127.7750866502513,
+        "trace_length_m": 2572.6489868478525,
+        "throw_budget_per_pair_m": 8.22577111335914,
+        "blocks": 11,
+        "max_up_m": 4.002924241501942,
+        "max_down_m": 4.055718781637269,
+        "mean_displacement_residual_m": -6.698156033973435e-16,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 6,
+        "kind": "distributed_extension_prior",
+        "island": 4,
+        "cell": [
+          80,
+          324
+        ],
+        "km": [
+          -25.6,
+          29.5
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 189.31644444706754,
+        "mechanical_cover_m": 1639.5983964955142,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1599.3711402623856,
+        "trace_length_m": 3648.4407150818342,
+        "throw_budget_per_pair_m": 27.725445237425426,
+        "blocks": 7,
+        "max_up_m": 12.88950228578075,
+        "max_down_m": 12.407368776754446,
+        "mean_displacement_residual_m": 4.580667822728895e-15,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 7,
+        "kind": "distributed_extension_prior",
+        "island": 5,
+        "cell": [
+          102,
+          676
+        ],
+        "km": [
+          9.6,
+          27.3
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 135.7951396993091,
+        "mechanical_cover_m": 1751.1582934403095,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1708.1939348964372,
+        "trace_length_m": 3896.684230721817,
+        "throw_budget_per_pair_m": 23.20177471610755,
+        "blocks": 6,
+        "max_up_m": 10.078559111860752,
+        "max_down_m": 10.986353328693813,
+        "mean_displacement_residual_m": 7.527853679165695e-16,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 8,
+        "kind": "distributed_extension_prior",
+        "island": 6,
+        "cell": [
+          724,
+          1284
+        ],
+        "km": [
+          70.4,
+          -34.9
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 98.01141176382252,
+        "mechanical_cover_m": 994.781785323753,
+        "dip_deg": 64.0,
+        "block_spacing_m": 970.3749904282463,
+        "trace_length_m": 2213.5922894011605,
+        "throw_budget_per_pair_m": 11.164065225443085,
+        "blocks": 9,
+        "max_up_m": 4.922543186989036,
+        "max_down_m": 4.974944739571763,
+        "mean_displacement_residual_m": 1.699057670757e-16,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 9,
+        "kind": "distributed_extension_prior",
+        "island": 7,
+        "cell": [
+          260,
+          130
+        ],
+        "km": [
+          -44.95,
+          11.45
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 59.744330126239134,
+        "mechanical_cover_m": 1221.3876929845228,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1191.421162283654,
+        "trace_length_m": 2717.836634574189,
+        "throw_budget_per_pair_m": 8.749573540743555,
+        "blocks": 7,
+        "max_up_m": 4.270727985226602,
+        "max_down_m": 4.049490880303844,
+        "mean_displacement_residual_m": 3.190780759080411e-16,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 10,
+        "kind": "distributed_extension_prior",
+        "island": 8,
+        "cell": [
+          696,
+          720
+        ],
+        "km": [
+          14.05,
+          -32.15
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 57.52478765214372,
+        "mechanical_cover_m": 1080.838960913178,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1054.3207684580404,
+        "trace_length_m": 2405.087050506377,
+        "throw_budget_per_pair_m": 8.42452093637311,
+        "blocks": 7,
+        "max_up_m": 3.934999163767719,
+        "max_down_m": 4.100614660966276,
+        "mean_displacement_residual_m": -2.004093491933399e-16,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 11,
+        "kind": "distributed_extension_prior",
+        "island": 9,
+        "cell": [
+          800,
+          235
+        ],
+        "km": [
+          -34.45,
+          -42.55
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 48.386341464889966,
+        "mechanical_cover_m": 1142.804246194448,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1114.7657464409524,
+        "trace_length_m": 2542.972443798457,
+        "throw_budget_per_pair_m": 8.267225148785956,
+        "blocks": 6,
+        "max_up_m": 3.7737605624040205,
+        "max_down_m": 3.749495932071406,
+        "mean_displacement_residual_m": 7.677193822903903e-17,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 12,
+        "kind": "distributed_extension_prior",
+        "island": 10,
+        "cell": [
+          162,
+          924
+        ],
+        "km": [
+          34.4,
+          21.3
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 320.19469162662915,
+        "mechanical_cover_m": 1830.395330772736,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1785.4869055533056,
+        "trace_length_m": 4073.0027937089426,
+        "throw_budget_per_pair_m": 82.06205078692197,
+        "blocks": 4,
+        "max_up_m": 39.46726559084279,
+        "max_down_m": 40.28873239184566,
+        "mean_displacement_residual_m": -1.6204132608357419e-16,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 13,
+        "kind": "distributed_extension_prior",
+        "island": 11,
+        "cell": [
+          366,
+          113
+        ],
+        "km": [
+          -46.65,
+          0.85
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 147.31340950781131,
+        "mechanical_cover_m": 1236.489888942758,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1206.1528285391319,
+        "trace_length_m": 2751.4420996313265,
+        "throw_budget_per_pair_m": 30.203724943000953,
+        "blocks": 5,
+        "max_up_m": 13.932939759688189,
+        "max_down_m": 13.877333142613635,
+        "mean_displacement_residual_m": 4.945746766526524e-15,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 14,
+        "kind": "distributed_extension_prior",
+        "island": 12,
+        "cell": [
+          454,
+          89
+        ],
+        "km": [
+          -49.1,
+          -7.9
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 142.75667776167768,
+        "mechanical_cover_m": 2149.231129551613,
+        "dip_deg": 64.0,
+        "block_spacing_m": 2096.500124485077,
+        "trace_length_m": 4782.477450537613,
+        "throw_budget_per_pair_m": 48.782427470977574,
+        "blocks": 3,
+        "max_up_m": 22.35472347600734,
+        "max_down_m": 23.993774228837374,
+        "mean_displacement_residual_m": 2.3885655358364084e-15,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 15,
+        "kind": "distributed_extension_prior",
+        "island": 13,
+        "cell": [
+          37,
+          477
+        ],
+        "km": [
+          -10.25,
+          33.75
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 33.162895383098935,
+        "mechanical_cover_m": 1476.0703692982254,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1439.855244246381,
+        "trace_length_m": 3284.5575143182687,
+        "throw_budget_per_pair_m": 8.499251475232505,
+        "blocks": 4,
+        "max_up_m": 3.8009788457776414,
+        "max_down_m": 3.9910342276179462,
+        "mean_displacement_residual_m": -6.988224633403729e-16,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 16,
+        "kind": "distributed_extension_prior",
+        "island": 14,
+        "cell": [
+          798,
+          1296
+        ],
+        "km": [
+          71.6,
+          -42.3
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 181.38040395093782,
+        "mechanical_cover_m": 1692.4376305511212,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1650.9139730699428,
+        "trace_length_m": 3766.0187837688163,
+        "throw_budget_per_pair_m": 46.48561737597654,
+        "blocks": 4,
+        "max_up_m": 21.999507266804,
+        "max_down_m": 20.870298763918488,
+        "mean_displacement_residual_m": -3.192257088507889e-15,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 17,
+        "kind": "distributed_extension_prior",
+        "island": 15,
+        "cell": [
+          599,
+          899
+        ],
+        "km": [
+          31.95,
+          -22.45
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 52.23333343006647,
+        "mechanical_cover_m": 1166.628651722259,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1138.0056243991964,
+        "trace_length_m": 2595.9866034402776,
+        "throw_budget_per_pair_m": 10.709420419015755,
+        "blocks": 5,
+        "max_up_m": 4.815750380575936,
+        "max_down_m": 5.30825757662482,
+        "mean_displacement_residual_m": 4.2852424936205956e-16,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 18,
+        "kind": "distributed_extension_prior",
+        "island": 16,
+        "cell": [
+          306,
+          45
+        ],
+        "km": [
+          -53.5,
+          6.9
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 127.98424205329923,
+        "mechanical_cover_m": 1283.9181283411915,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1252.4174244849705,
+        "trace_length_m": 2856.9796020073645,
+        "throw_budget_per_pair_m": 32.800822892936736,
+        "blocks": 4,
+        "max_up_m": 15.384979470520662,
+        "max_down_m": 13.659325815966271,
+        "mean_displacement_residual_m": -1.7697426162666021e-15,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 19,
+        "kind": "distributed_extension_prior",
+        "island": 17,
+        "cell": [
+          551,
+          1009
+        ],
+        "km": [
+          42.95,
+          -17.65
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 146.8706362903104,
+        "mechanical_cover_m": 1457.6136917627905,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1421.851398025015,
+        "trace_length_m": 3243.4876438369693,
+        "throw_budget_per_pair_m": 37.64117872515237,
+        "blocks": 4,
+        "max_up_m": 15.370853172287047,
+        "max_down_m": 15.637388039692679,
+        "mean_displacement_residual_m": 1.3692319817088368e-15,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 20,
+        "kind": "distributed_extension_prior",
+        "island": 18,
+        "cell": [
+          146,
+          584
+        ],
+        "km": [
+          0.4,
+          22.9
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 61.53355947835884,
+        "mechanical_cover_m": 1403.6156435888074,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1369.1781823982133,
+        "trace_length_m": 3123.3309774764766,
+        "throw_budget_per_pair_m": 15.770311673065903,
+        "blocks": 4,
+        "max_up_m": 6.7116010129979555,
+        "max_down_m": 7.583299156295031,
+        "mean_displacement_residual_m": -4.881731120128041e-16,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 21,
+        "kind": "distributed_extension_prior",
+        "island": 19,
+        "cell": [
+          600,
+          478
+        ],
+        "km": [
+          -10.15,
+          -22.55
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 53.47199649050406,
+        "mechanical_cover_m": 1510.3209871878894,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1473.2655292929933,
+        "trace_length_m": 3360.7721221712973,
+        "throw_budget_per_pair_m": 18.272306636899184,
+        "blocks": 3,
+        "max_up_m": 7.505623973049027,
+        "max_down_m": 8.259716938932527,
+        "mean_displacement_residual_m": 5.252363535689619e-16,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 22,
+        "kind": "distributed_extension_prior",
+        "island": 20,
+        "cell": [
+          360,
+          1051
+        ],
+        "km": [
+          47.1,
+          1.5
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 87.2347503613488,
+        "mechanical_cover_m": 1217.4892284858558,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1187.61834592092,
+        "trace_length_m": 2709.1617562420074,
+        "throw_budget_per_pair_m": 22.35721797313554,
+        "blocks": 4,
+        "max_up_m": 9.766586392455295,
+        "max_down_m": 10.048407719781236,
+        "mean_displacement_residual_m": -3.0765332943544046e-17,
+        "name": "分散断块初态（运动学先验）"
+      },
+      {
+        "id": 23,
+        "kind": "distributed_extension_prior",
+        "island": 21,
+        "cell": [
+          102,
+          507
+        ],
+        "km": [
+          -7.3,
+          27.3
+        ],
+        "source": "kinematic_initial_condition_not_measured_fault_history",
+        "extension_m": 60.54994417926739,
+        "mechanical_cover_m": 1296.9307420458124,
+        "dip_deg": 64.0,
+        "block_spacing_m": 1265.1107760172952,
+        "trace_length_m": 2885.935320524195,
+        "throw_budget_per_pair_m": 15.518222894770483,
+        "blocks": 4,
+        "max_up_m": 6.901853905218373,
+        "max_down_m": 6.810369605281402,
+        "mean_displacement_residual_m": -6.107041179110133e-17,
+        "name": "分散断块初态（运动学先验）"
+      }
+    ],
+    "landforms_note": "特殊的山（spec 13 第二节第 8、9 条）：按成因条件出，不设配额。cell = 群栅格 [行, 列]，km = 相对群心（x 东 y 北）。公里级的形状已在高程里（平行岭谷、掀斜断块山、临空断山、冰斗、峰林的平地、方山）；100 m 以下的只记位置与尺寸，游戏建几何（峰林的石柱：tower_h_m / density_per_km2；穿山天窗：opening_m、spur_strike_deg；岩壁看 terrain.npz 的 rockwall_m / rockwall_dir）"
+  },
+  "kernel_sha256": "b103ec09cbe4ab9d344cfb48cd0dc2f8afcfeafa597b866b5706fd2655397db3"
+}

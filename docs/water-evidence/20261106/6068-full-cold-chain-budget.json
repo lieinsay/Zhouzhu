@@ -1,0 +1,21 @@
+{
+  "scope": "actual cold0..85 plus inherited physical CP85 through86..2015; all2016 weather days; no synthetic initial stock",
+  "days": 2016,
+  "initial_m3": 0.0,
+  "final_m3": 6643710.128208397,
+  "handoff_arithmetic_difference_m3": 0.0,
+  "run_ids": [
+    "08b775370c4b4d0499bbae5cc75d91ff",
+    "8a136e68b5e346d18696a679fea0c5b7"
+  ],
+  "source_ledger_sha256": {
+    "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-calendar85-v5\\water-ledger.json": "a40200effaf0f93e1f580ac6c556064e58bb659c8fe537407b979460e55f1bd1",
+    "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-years-v5\\water-ledger.json": "68b891e887f13e486320b55517e6e51fb2c1f52c03d7acf3ed86dc068ba55e7e"
+  },
+  "input_m3": 2929692903.126797,
+  "evap_m3": 4861704.69723232,
+  "seep_m3": 21329755.985649828,
+  "outlet_m3": 2896857732.3157043,
+  "independent_cold_chain_residual_m3": 2.098146069329232e-06,
+  "same_fixed_lake_core_as_one_year_audit": true
+}

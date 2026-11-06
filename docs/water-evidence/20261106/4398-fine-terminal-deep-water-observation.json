@@ -1,0 +1,22 @@
+{
+  "water_run_id": "b66125b30d5a42b9a271d00f0778107c",
+  "snapshot_day": 1,
+  "hour": 12,
+  "downstream_termination": "storage or loss",
+  "gauge_mode": "interior",
+  "gauge_mean_m3s": 26.078692361747553,
+  "maximum_sample_depth_m": 16.942526873490465,
+  "continuous_gt3_m": 127.48979179883509,
+  "terminal_deep_sample_count": 17,
+  "terminal_deep_sample_start_m": 22182.014325159944,
+  "terminal_deep_sample_end_m": 22303.353159924773,
+  "terminal_deep_sample_surface_min_m": 1000.8699328189501,
+  "terminal_deep_sample_surface_max_m": 1000.8699480647413,
+  "terminal_deep_sample_surface_range_m": 1.524579113265645e-05,
+  "maximum_depth_xz_m": [
+    10062.5,
+    -11125.0
+  ],
+  "scope": "actual first-year day1 noon along the evaluation-mean physical path; near-static terminal deep water is not proof of a mature flowing3m channel; discrete above3m sample span differs from interpolated continuous-threshold length",
+  "profile_sha256": "d27f7ffcca8c84c52be9e9d5b92450e575955d78b7ef1df09ab0798175f7b52d"
+}
