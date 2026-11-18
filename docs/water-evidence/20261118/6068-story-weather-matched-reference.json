@@ -1,0 +1,131 @@
+{
+  "story_spawn_xz_m": [
+    24790.0,
+    -32330.0
+  ],
+  "day_index": 85,
+  "hour": 7.5,
+  "shipped_year0_section": {
+    "stem": 285,
+    "distance_m": 39.34710985113585,
+    "crossing_xz_m": [
+      24765.838600305608,
+      -32361.05514157825
+    ],
+    "tangent": [
+      -0.7892610587090818,
+      0.6140577995640307
+    ],
+    "day_index": 6.2,
+    "stage_width_m": 16.578600797164352,
+    "stage_maximum_depth_m": 0.9369524967184553,
+    "stage_flow_m3s": 22.178997106779843,
+    "bed_m": 1227.7219831051646,
+    "level": 34.0
+  },
+  "trial_year0_section": {
+    "center_xz_m": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "normal_xz": [
+      -0.6140577995640307,
+      -0.7892610587090818
+    ],
+    "radius_m": 200.0,
+    "wet_intervals_m": [],
+    "central_wet_interval_m": null,
+    "total_wet_width_m": 0.0,
+    "total_wet_area_m2": 0.0,
+    "maximum_depth_m": 0.0,
+    "wet_at_window_edge": false
+  },
+  "trial_wet_surface_at_shipped_center": false,
+  "trial_nearest_wet_joining_faces_by_flow": {
+    "0.1": {
+      "distance_to_face_midpoint_m": 162.78820596099706,
+      "midpoint_xz_m": [
+        24900.0,
+        -32450.0
+      ],
+      "face_flow_m3s": 0.19103304035610166
+    },
+    "1.0": {
+      "distance_to_face_midpoint_m": 174.64249196572982,
+      "midpoint_xz_m": [
+        24950.0,
+        -32400.0
+      ],
+      "face_flow_m3s": 3.701815998031066
+    },
+    "5.0": {
+      "distance_to_face_midpoint_m": 828.5529554590944,
+      "midpoint_xz_m": [
+        25550.0,
+        -32000.0
+      ],
+      "face_flow_m3s": 5.249916768648994
+    }
+  },
+  "trial_native_geometry_at_old_center": [
+    {
+      "hydraulic_cell": 47292,
+      "rock_m": 1246.5374694535471,
+      "loose_m": 0.5206077480485106,
+      "bed_m": 1247.0580772015956,
+      "longest_native_triangle_edge_m": 100.0,
+      "storage_m3": 0.0,
+      "physical_head_m": null,
+      "conceptual_loss_cell": true,
+      "modeled_return": {
+        "cell": 49343,
+        "xz_m": [
+          24500.0,
+          -32300.0
+        ],
+        "actual_opening_storage_m3": 54.63721607473216,
+        "actual_opening_surface_m": 1232.6236613817969
+      }
+    }
+  ],
+  "replay": {
+    "day": 85,
+    "hour": 7.5,
+    "year": 0,
+    "weather_tsv_precision_matches_full_year": true,
+    "window": {
+      "start_day": 81,
+      "solver_end_day": 85,
+      "solver_elapsed_on_end_day_s": 86400.0,
+      "snapshot_elapsed_on_end_day_s": 27000.0
+    },
+    "start_checkpoint": "build/local-watershed-source-cap-20261106/6068/refine-8/water-step-10800-init-0-fixed-source-calendar85-v5/checkpoints/08b775370c4b4d0499bbae5cc75d91ff/attempt-0/0080.npz",
+    "mesh_sha256": "be51b0310c75a4ca4cbfee561f36d59aa6db2dd4e47a5777bb686da31d0752d4",
+    "ledger": {
+      "substeps": 41,
+      "retries": 0,
+      "initial": 2740050.0180062107,
+      "final": 5365882.064180261,
+      "input": 12573394.879340934,
+      "outlet": 9902122.999921681,
+      "evap": 4081.879480083293,
+      "seep": 41357.95376508335,
+      "residual": 3.632158041000366e-08
+    },
+    "provenance": {
+      "build\\local-watershed-source-cap-20261106\\kernel-fixed-source-probe\\_core.cp312-win_amd64.pyd": "674f06a649d3bacf2aed7b6df3fe4cdeb761f51b4ec296e7004da4d7f83cebb2",
+      "build\\local-watershed-source-cap-20261106\\6068\\weather.npz": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+      "game\\planet\\seed42\\groups\\6068\\weather.tsv": "4e50013a8ab7b30803cca4f1d8afb0211be805093d1d06db6a438610cc088aae",
+      "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\hydraulic\\mesh.npz": "be51b0310c75a4ca4cbfee561f36d59aa6db2dd4e47a5777bb686da31d0752d4",
+      "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-calendar85-v5\\checkpoints\\08b775370c4b4d0499bbae5cc75d91ff\\attempt-0\\0080.npz": "06230db142cc2671c881fbb67668723cf89e739a4456b6414838911224a1bed2",
+      "build\\local-watershed-source-cap-20261106\\6068\\refine-8\\water-step-10800-init-0-fixed-source-calendar85-v5\\water-ledger.json": "a40200effaf0f93e1f580ac6c556064e58bb659c8fe537407b979460e55f1bd1",
+      "build/local-watershed-source-cap-20261106/6068/refine-8/water-step-10800-init-0-fixed-source-calendar85-v5/daily-summary.npz": "ced2ca749b0f36d86ff3947e7dd7a8a550ed06ee3a5c29e163ab0a116fd0b97d",
+      "build/local-watershed-source-cap-20261106/6068/refine-8/hydraulic/mesh.json": "4a50b2cf4cf4bd61a29f24ae3d963d5194ad24fcb87dcdba5ba15888f1588332"
+    },
+    "snapshot_inventory_m3": 4003571.6484954227,
+    "eod_inventory_matches_original_days_81_to_84": true,
+    "ledger_scope": "complete days 81 to 85 after the accepted day 80 checkpoint; 07:30 moment is a separate output"
+  },
+  "snapshot_sha256": "e6a1527804636133b350cceb0908f0a789989a406df58c219ab906a903291f0c",
+  "shipped_river_sha256": "ec101372f66b8a31f544d560fbbad0d658e568a5fba2bb54bc2ad432cbfe59e7"
+}

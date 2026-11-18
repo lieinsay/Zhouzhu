@@ -79,6 +79,22 @@
     "6068-fixed-story-opening-section.npz": {
       "source": "build/water-profiles-20261118/6068-fixed-story-opening-section.npz",
       "sha256": "48d2edf7c2ed433c1c64525d636bcf936d067a47b5e1c74c73a61172c929ca56"
+    },
+    "6068-story-weather-matched-reference.json": {
+      "source": "build/water-profiles-20261118/opening-weather-match/reconciled-fixed-reach.json",
+      "sha256": "85e15057755483b1877c8d4ee6bdba384db0691694af6c0234578d3a41bd49a6"
+    },
+    "6068-story-weather-matched-reference-section.npz": {
+      "source": "build/water-profiles-20261118/opening-weather-match/fixed-reach-section.npz",
+      "sha256": "48d2edf7c2ed433c1c64525d636bcf936d067a47b5e1c74c73a61172c929ca56"
+    },
+    "6068-story-weather-matched-fine.json": {
+      "source": "build/water-profiles-20261118/opening-weather-match-fine/reconciled-fixed-reach.json",
+      "sha256": "b4d51634d104ee1127921d886a9ff2794b4aed3d3c062c5d952a4a6773819f33"
+    },
+    "6068-story-weather-matched-fine-section.npz": {
+      "source": "build/water-profiles-20261118/opening-weather-match-fine/fixed-reach-section.npz",
+      "sha256": "46904fb26f1678a08189751e4624acf24f8bd6b9a2d7f5186ff886e84d221e6a"
     }
   },
   "scope": "reedits no prior measurements; fixed-coordinate bed, stage, and flow diagnostics; one mesh preflight and first-500-year timestep control"

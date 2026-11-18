@@ -1,0 +1,130 @@
+{
+  "story_spawn_xz_m": [
+    24790.0,
+    -32330.0
+  ],
+  "day_index": 85,
+  "hour": 7.5,
+  "shipped_year0_section": {
+    "stem": 285,
+    "distance_m": 39.34710985113585,
+    "crossing_xz_m": [
+      24765.838600305608,
+      -32361.05514157825
+    ],
+    "tangent": [
+      -0.7892610587090818,
+      0.6140577995640307
+    ],
+    "day_index": 6.2,
+    "stage_width_m": 16.578600797164352,
+    "stage_maximum_depth_m": 0.9369524967184553,
+    "stage_flow_m3s": 22.178997106779843,
+    "bed_m": 1227.7219831051646,
+    "level": 34.0
+  },
+  "trial_year0_section": {
+    "center_xz_m": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "normal_xz": [
+      -0.6140577995640307,
+      -0.7892610587090818
+    ],
+    "radius_m": 200.0,
+    "wet_intervals_m": [],
+    "central_wet_interval_m": null,
+    "total_wet_width_m": 0.0,
+    "total_wet_area_m2": 0.0,
+    "maximum_depth_m": 0.0,
+    "wet_at_window_edge": false
+  },
+  "trial_wet_surface_at_shipped_center": false,
+  "trial_nearest_wet_joining_faces_by_flow": {
+    "0.1": {
+      "distance_to_face_midpoint_m": 285.0609857995303,
+      "midpoint_xz_m": [
+        25050.0,
+        -32446.875
+      ],
+      "face_flow_m3s": 6.476033637412396
+    },
+    "1.0": {
+      "distance_to_face_midpoint_m": 285.0609857995303,
+      "midpoint_xz_m": [
+        25050.0,
+        -32446.875
+      ],
+      "face_flow_m3s": 6.476033637412396
+    },
+    "5.0": {
+      "distance_to_face_midpoint_m": 285.0609857995303,
+      "midpoint_xz_m": [
+        25050.0,
+        -32446.875
+      ],
+      "face_flow_m3s": 6.476033637412396
+    }
+  },
+  "trial_native_geometry_at_old_center": [
+    {
+      "hydraulic_cell": 97867,
+      "rock_m": 1246.21314091941,
+      "loose_m": 1.9472685794083793,
+      "bed_m": 1248.1604094988184,
+      "longest_native_triangle_edge_m": 6.25,
+      "storage_m3": 0.0,
+      "physical_head_m": null,
+      "conceptual_loss_cell": true,
+      "modeled_return": {
+        "cell": 103995,
+        "xz_m": [
+          24500.0,
+          -32300.0
+        ],
+        "actual_opening_storage_m3": 63.914025743918174,
+        "actual_opening_surface_m": 1232.6977432674921
+      }
+    }
+  ],
+  "replay": {
+    "day": 85,
+    "hour": 7.5,
+    "year": 0,
+    "weather_tsv_precision_matches_full_year": true,
+    "window": {
+      "start_day": 81,
+      "solver_end_day": 85,
+      "solver_elapsed_on_end_day_s": 27000.0,
+      "snapshot_elapsed_on_end_day_s": 27000.0
+    },
+    "snapshot_inventory_m3": 3881624.20374675,
+    "start_checkpoint": "build/local-watershed-source-cap-20261106/observed-fine/6068/refine-16/water-step-5400-init-0-observed-coverage-cold-start-v5/checkpoints/e3dae2cd41b746d7842c787e375d49db/attempt-0/0080.npz",
+    "mesh_sha256": "0324fdfbf2a595364d74f509668ccf19a4f6f1da0d94d6661d5e022358b563c0",
+    "ledger": {
+      "substeps": 70,
+      "retries": 1,
+      "initial": 2726721.75027059,
+      "final": 3881624.2037464366,
+      "input": 4556887.976416652,
+      "outlet": 3360691.4541914994,
+      "evap": 3432.8766800472154,
+      "seep": 37861.192069049495,
+      "residual": 2.0908191800117493e-07
+    },
+    "provenance": {
+      "build\\local-watershed-source-cap-20261106\\kernel-water-exact-cache\\_core.cp312-win_amd64.pyd": "2409c07dfacb153d73238b043799fedb2834b9c34c2e43a638dc2df7c9448dc3",
+      "build\\local-watershed-source-cap-20261106\\observed-fine\\6068\\weather.npz": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+      "game\\planet\\seed42\\groups\\6068\\weather.tsv": "4e50013a8ab7b30803cca4f1d8afb0211be805093d1d06db6a438610cc088aae",
+      "build\\local-watershed-source-cap-20261106\\observed-fine\\6068\\refine-16\\hydraulic\\mesh.npz": "0324fdfbf2a595364d74f509668ccf19a4f6f1da0d94d6661d5e022358b563c0",
+      "build\\local-watershed-source-cap-20261106\\observed-fine\\6068\\refine-16\\water-step-5400-init-0-observed-coverage-cold-start-v5\\checkpoints\\e3dae2cd41b746d7842c787e375d49db\\attempt-0\\0080.npz": "362fa10884fcd1018e3bec4abb8ddfb186d460ba9682802a8e3de437b6065373",
+      "build\\local-watershed-source-cap-20261106\\observed-fine\\6068\\refine-16\\water-step-5400-init-0-observed-coverage-cold-start-v5\\water-ledger.json": "1ed02f749179c40288f05cb6aaf16b8ad7f082f55ceac75927607b2de075cb50",
+      "build/local-watershed-source-cap-20261106/observed-fine/6068/refine-16/water-step-5400-init-0-observed-coverage-cold-start-v5/daily-summary.npz": "afc1c612f461c90edd350f3b8c75157717a994dd03be1f809620ebe71140c96b",
+      "build/local-watershed-source-cap-20261106/observed-fine/6068/refine-16/hydraulic/mesh.json": "0aecdef896cbd5acfb238b1e97976848dbbcafbb437c6cbfa11468f7a078e789"
+    },
+    "eod_inventory_matches_original_days_81_to_84": true
+  },
+  "snapshot_sha256": "d0042b9d5993541d51294b15c50d60859d765f32b2871d57b6832b0ea60134a7",
+  "shipped_river_sha256": "ec101372f66b8a31f544d560fbbad0d658e568a5fba2bb54bc2ad432cbfe59e7"
+}
