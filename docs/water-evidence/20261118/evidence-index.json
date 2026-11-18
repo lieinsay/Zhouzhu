@@ -1,0 +1,77 @@
+{
+  "files": {
+    "4398-1.json": {
+      "source": "build/water-profiles-20261118/4398-1.json",
+      "sha256": "72df603a1ed935271efb40459c331a2f0085d23b4c6545e1291b4bdb903f2312"
+    },
+    "6068-86.json": {
+      "source": "build/water-profiles-20261118/6068-86.json",
+      "sha256": "1394a18e556e9417ad5156c11e328970437c58527f30556a5c85daa8cc7bcacc"
+    },
+    "6068-1415.json": {
+      "source": "build/water-profiles-20261118/6068-1415.json",
+      "sha256": "4ad057b321b1bb1aa5234244b4392141e20bc631cc7dfe7ab2a6afd846ed3f00"
+    },
+    "6068-1045.json": {
+      "source": "build/water-profiles-20261118/6068-1045.json",
+      "sha256": "a2b1f06dafaecb1d789c272f6dff9718926e2c10ded2cac6848c4c49f545606f"
+    },
+    "4398-outlet-time-control.json": {
+      "source": "build/water-profiles-20261118/4398-outlet-time-control.json",
+      "sha256": "f0ce7aac36830084501d17769e286a26dfb84a8d0606c9e1da1819941bd6e2d4"
+    },
+    "bed-and-water-profiles.png": {
+      "source": "build/water-profiles-20261118/bed-and-water-profiles.png",
+      "sha256": "21bcd73e738c748b7c57885f77d5ebe28899d4d500681ee4c39ee984163f7612"
+    },
+    "4398-1-transport.npz": {
+      "source": "build/water-profiles-20261118/4398-1-transport.npz",
+      "sha256": "73f3b9a6a879c05dffdd6ab6a0dc28d3f0dc78eb0d09fe53e3dfb140878185a1"
+    },
+    "4398-1-transport-cross.npz": {
+      "source": "build/water-profiles-20261118/4398-1-transport-cross.npz",
+      "sha256": "e6036c1dc1bd1ae468f13a20d9301393e5311bd92c0ae254531033cc55f67573"
+    },
+    "4398-1-surface_outlet.npz": {
+      "source": "build/water-profiles-20261118/4398-1-surface_outlet.npz",
+      "sha256": "723e1751585469b896b54c208eff2a8d2ea9dadf570bcb9e9d0103c34a9d5ffc"
+    },
+    "4398-1-surface_outlet-cross.npz": {
+      "source": "build/water-profiles-20261118/4398-1-surface_outlet-cross.npz",
+      "sha256": "92a89a0ca3e098eb0a7bd035abaa4fd435ff4bf20b8ee14a472343ffd60f6717"
+    },
+    "6068-86-surface_outlet.npz": {
+      "source": "build/water-profiles-20261118/6068-86-surface_outlet.npz",
+      "sha256": "d0c78769dde2c11f56018a9908a52a488dbd66bfdc259a011b12186359ed5a68"
+    },
+    "6068-86-surface_outlet-cross.npz": {
+      "source": "build/water-profiles-20261118/6068-86-surface_outlet-cross.npz",
+      "sha256": "8169d48387f422ea05062576f08c18d4009165deb7edc2b56b306c8fcf76eadc"
+    },
+    "4398-outlet-first500-125.json": {
+      "source": "build/water-profiles-20261118/4398-outlet-first500-125.json",
+      "sha256": "181ceb90dbbc978257c0d0d80d60abb7f99aaa2fceb1d55b89f1bad04b4b2eeb"
+    },
+    "4398-outlet-first500-250.json": {
+      "source": "build/water-profiles-20261118/4398-outlet-first500-250.json",
+      "sha256": "b2bec5e0aef68c18e928206448e9e11ce7be30e47bc651b8e549d83d8942f958"
+    },
+    "4398-outlet-first500-500.json": {
+      "source": "build/water-profiles-20261118/4398-outlet-first500-500.json",
+      "sha256": "3e532e9335f3823ba570d08fc5b853bd3e06f12acc9723e4eed0f3f048074d9e"
+    },
+    "4398-outlet-first500-comparison.json": {
+      "source": "build/water-profiles-20261118/4398-outlet-first500-comparison.json",
+      "sha256": "326ddf4d0512948849bb7e8ea3c237fc6c4433884db14afe65a269fc8e48e13a"
+    },
+    "4398-outlet-native-preflight.json": {
+      "source": "build/water-profiles-20261118/4398-outlet-native-preflight.json",
+      "sha256": "02eba7a951593943b5e1fbe2bc95d2ab39b2b3a7584771619aab85d19f89058d"
+    },
+    "4398-outlet-refinement-levels.npy": {
+      "source": "build/water-profiles-20261118/outlet-coverage/4398/refinement-levels-16.npy",
+      "sha256": "91476ac6a15faf28402fc90c41350e0b8b42f363aca3b18f7b4ac43839e0274c"
+    }
+  },
+  "scope": "reedits no prior measurements; fixed-coordinate bed, stage, and flow diagnostics; one mesh preflight and first-500-year timestep control"
+}

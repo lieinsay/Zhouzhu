@@ -1,0 +1,48 @@
+{
+  "comparison": "250 yr minus 500 yr; existing same-grid deterministic coarse controls with random rock bank events disabled",
+  "fixed_geographic_path_m": 5169.848480983504,
+  "path_source": "4398 observed fine day 1 selected surface outlet",
+  "shared_path_points": 65,
+  "window_yr": 200000,
+  "changes": {
+    "bed": {
+      "distance_weighted_rms_m": 2.924829713621235,
+      "min_m": -5.8020757818189495,
+      "max_m": 13.545213830805274,
+      "maximum_abs_sample_xz_m": [
+        34600.0,
+        2000.0
+      ]
+    },
+    "rock": {
+      "distance_weighted_rms_m": 3.434345837973077,
+      "min_m": -26.477957780306042,
+      "max_m": 26.19513731970096,
+      "maximum_abs_sample_xz_m": [
+        34600.0,
+        2000.0
+      ]
+    },
+    "loose": {
+      "distance_weighted_rms_m": 4.6063253204170875,
+      "min_m": -14.446104482389469,
+      "max_m": 40.023171611111316,
+      "maximum_abs_sample_xz_m": [
+        34600.0,
+        2000.0
+      ]
+    }
+  },
+  "source_hashes": {
+    "500": {
+      "build/local-watershed-source-cap-20261106/4398/diagnostics/solid-time/step-500/evolve-info.json": "0387fc351838a7b1026fce17906e3c4da1a6207320361888fd3b1cce55a1055a",
+      "build/local-watershed-source-cap-20261106/4398/diagnostics/solid-time/step-500/solid-ledger.json": "d4360dd964a639ea458a660faa699e3efcc7ca35b3b6b04cbe3307bc8270c04b",
+      "build/local-watershed-source-cap-20261106/4398/diagnostics/solid-time/step-500/mesh.npz": "83179bb043e9c4910349ab909c9a1314decd6c4a097646a361729dc449875389"
+    },
+    "250": {
+      "build/local-watershed-source-cap-20261106/4398/diagnostics/solid-time/step-250/evolve-info.json": "d13def55122e7359a9de8e7cdbfda2a8ee6ed9bdd464c9ff2e36205cb7b53ed7",
+      "build/local-watershed-source-cap-20261106/4398/diagnostics/solid-time/step-250/solid-ledger.json": "9833ae23f3f0c34f38ab966d05569f6d5a7a915b82a37439a371625fb805c2a0",
+      "build/local-watershed-source-cap-20261106/4398/diagnostics/solid-time/step-250/mesh.npz": "aa527731487230c277335ea2f86a85e82628c636ea38fa7ffcb4de781435c21d"
+    }
+  }
+}

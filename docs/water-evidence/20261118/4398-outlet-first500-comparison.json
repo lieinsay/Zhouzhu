@@ -1,0 +1,181 @@
+{
+  "window_yr": 500,
+  "fixed_path_points": 65,
+  "scope": "same initial fields and same original coarse control mesh as the 200000-year deterministic archived comparison, with the window truncated to its first 500 years; no water solve",
+  "paired_changes": {
+    "500-to-250": {
+      "bed_rms_m": 0.5801021972826822,
+      "max_abs_bed_difference_m": 2.8866747347266655,
+      "max_abs_bed_difference_xz_m": [
+        34600.0,
+        2000.0
+      ],
+      "difference_at_full_window_hotspot_m": -2.8866747347266655
+    },
+    "250-to-125": {
+      "bed_rms_m": 0.30745071245209005,
+      "max_abs_bed_difference_m": 1.4327062131130366,
+      "max_abs_bed_difference_xz_m": [
+        34100.0,
+        1800.0
+      ],
+      "difference_at_full_window_hotspot_m": 0.8785126120516851
+    }
+  },
+  "full_window_hotspot": {
+    "xz_m": [
+      34600.0,
+      2000.0
+    ],
+    "initial_rock_m": 919.5271084050378,
+    "initial_lith_id": 2,
+    "archives": {
+      "500": {
+        "rock_m": 919.5271084050378,
+        "loose_m": 1.8589136212489445,
+        "lith_id": 2
+      },
+      "250": {
+        "rock_m": 918.4742079408664,
+        "loose_m": 0.02513935069360879,
+        "lith_id": 2
+      },
+      "125": {
+        "rock_m": 919.2396949513889,
+        "loose_m": 0.1381649522228876,
+        "lith_id": 2
+      }
+    }
+  },
+  "source": {
+    "kernel_sha256": "f81fefa6138afe887dc22bf7994dcb485691439c825aa47f9c311ea4764d0ec9",
+    "initial_sha256": "f00dba33545791d9855480a86dd66bdbde26b475c3dc0bd41284864ce8b6538a",
+    "source_sha256": "c8b9390fb8991daec1bfc43ebabbde02bf1098db0816b35134719cd101cb9e98",
+    "refinement_source": {
+      "kind": "quad_levels",
+      "sha256": "879d4d26be245f5f0efd90464104fa70189e538c59ddb101d917a260f9150fcd"
+    }
+  },
+  "ledgers": {
+    "500": {
+      "years": 500.0,
+      "rock0": 3525756926674.655,
+      "rock1": 3525101494543.5166,
+      "soil0": 0.0,
+      "soil1": 115346242.9296693,
+      "fluvial": 485982681.4663693,
+      "weather": 169449449.30500314,
+      "failed": 0.0,
+      "bed_out": 4874765.587174293,
+      "fines_out": 387903622.82573926,
+      "dissolved": 147307499.42882296,
+      "residual": -3.33935022354126e-05,
+      "geometry_rock_error": 0.31396484375,
+      "geometry_soil_error": -1.068413257598877e-05,
+      "max_iteration_error": 0.0008291879719308781,
+      "steps": 1,
+      "retries": 0,
+      "bank_events": 0,
+      "max_local_fluvial_residual_m3": 3.289182259891277e-10,
+      "max_step_solid_residual_m3": 2.3264033131908946e-05,
+      "gravity_out": 0.0,
+      "loose_face_transfer": 34688508.28665417,
+      "max_loose_slope_excess_m": 0.0009998789201670633,
+      "loose_transfers": 3160784,
+      "max_loose_transfer_residual_m3": 6.650680006714538e-12,
+      "max_fluvial_intermediate_reversal_m": 0.0025457583535626327,
+      "fluvial_reversal_before_drop_m": 0.01621743258169772,
+      "fluvial_reversal_x_m": -10487.5,
+      "fluvial_reversal_z_m": 3887.5,
+      "fluvial_reversal_receiver_soil_m": 0.034665041299677464,
+      "fluvial_reversal_time_yr": 0.0,
+      "fluvial_reversal_step_yr": 500.0,
+      "fluvial_intermediate_reversal_observations": 1,
+      "karst_in_solid_m3": 62984213.85305171,
+      "karst_deposited_solid_m3": 24234763.33375828,
+      "karst_out_solid_m3": 38749450.51929372,
+      "karst_cap_bypass_solid_m3": 7257343.59276744,
+      "fluvial_losing_layer_stop_events": 4495
+    },
+    "250": {
+      "years": 500.0,
+      "rock0": 3525756926674.655,
+      "rock1": 3525174950181.9814,
+      "soil0": 0.0,
+      "soil1": 102326662.23947097,
+      "fluvial": 411056390.12189996,
+      "weather": 170920102.13188043,
+      "failed": 0.0,
+      "bed_out": 3567524.4313194645,
+      "fines_out": 328129604.0487213,
+      "dissolved": 147952701.53424126,
+      "residual": 2.734363079071045e-05,
+      "geometry_rock_error": -0.27001953125,
+      "geometry_soil_error": 2.7000904083251953e-05,
+      "max_iteration_error": 0.0009835297591962444,
+      "steps": 2,
+      "retries": 0,
+      "bank_events": 0,
+      "max_local_fluvial_residual_m3": 9.817435753234349e-11,
+      "max_step_solid_residual_m3": 7.510559876777734e-05,
+      "gravity_out": 0.0,
+      "loose_face_transfer": 37289080.96061261,
+      "max_loose_slope_excess_m": 0.0009999732612815393,
+      "loose_transfers": 5921008,
+      "max_loose_transfer_residual_m3": 6.679101716144942e-12,
+      "max_fluvial_intermediate_reversal_m": 0.0,
+      "fluvial_reversal_before_drop_m": 0.0,
+      "fluvial_reversal_x_m": 0.0,
+      "fluvial_reversal_z_m": 0.0,
+      "fluvial_reversal_receiver_soil_m": 0.0,
+      "fluvial_reversal_time_yr": 0.0,
+      "fluvial_reversal_step_yr": 0.0,
+      "fluvial_intermediate_reversal_observations": 0,
+      "karst_in_solid_m3": 52575472.884146206,
+      "karst_deposited_solid_m3": 21646411.989487484,
+      "karst_out_solid_m3": 30929060.89465854,
+      "karst_cap_bypass_solid_m3": 4641324.452585374,
+      "fluvial_losing_layer_stop_events": 4106
+    },
+    "125": {
+      "years": 500.0,
+      "rock0": 3525756926674.655,
+      "rock1": 3525195973120.8013,
+      "soil0": 0.0,
+      "soil1": 98605380.75197703,
+      "fluvial": 389336356.74776894,
+      "weather": 171617196.6468582,
+      "failed": 0.0,
+      "bed_out": 3289540.406565044,
+      "fines_out": 310788971.858117,
+      "dissolved": 148269660.37796426,
+      "residual": 3.7550926208496094e-06,
+      "geometry_rock_error": -1.7705078125,
+      "geometry_soil_error": -4.9620866775512695e-06,
+      "max_iteration_error": 0.0007251827557865909,
+      "steps": 4,
+      "retries": 0,
+      "bank_events": 0,
+      "max_local_fluvial_residual_m3": 5.3646975750609727e-11,
+      "max_step_solid_residual_m3": 7.893504381684124e-06,
+      "gravity_out": 0.0,
+      "loose_face_transfer": 39815511.12219849,
+      "max_loose_slope_excess_m": 0.0009999951970183218,
+      "loose_transfers": 11431195,
+      "max_loose_transfer_residual_m3": 6.991740519879386e-12,
+      "max_fluvial_intermediate_reversal_m": 0.006727523985091466,
+      "fluvial_reversal_before_drop_m": 0.0041865816669997,
+      "fluvial_reversal_x_m": -18462.5,
+      "fluvial_reversal_z_m": -1700.0,
+      "fluvial_reversal_receiver_soil_m": 0.7653731141049374,
+      "fluvial_reversal_time_yr": 125.0,
+      "fluvial_reversal_step_yr": 125.0,
+      "fluvial_intermediate_reversal_observations": 4,
+      "karst_in_solid_m3": 49714010.048333116,
+      "karst_deposited_solid_m3": 21014242.98507428,
+      "karst_out_solid_m3": 28699767.06325907,
+      "karst_cap_bypass_solid_m3": 3842762.0390924076,
+      "fluvial_losing_layer_stop_events": 3955
+    }
+  }
+}

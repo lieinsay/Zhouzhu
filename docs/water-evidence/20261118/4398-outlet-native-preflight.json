@@ -1,0 +1,33 @@
+{
+  "node": 4398,
+  "scope": "initial geometry preflight only; no erosion or hydrology run",
+  "physical_files_sha256": {
+    "initial.npz": "f00dba33545791d9855480a86dd66bdbde26b475c3dc0bd41284864ce8b6538a",
+    "source.json": "c8b9390fb8991daec1bfc43ebabbde02bf1098db0816b35134719cd101cb9e98",
+    "weather.npz": "fd6b208cedf5db9ffbe6f81a207620a4446a576632b4b8d9f263dc759e2dcec9",
+    "weather-source.json": "35a0c4cdb51aa54d000d0ac69f97a25bdd51ab3a3dc5572a37a1459fe705ed0c",
+    "appearance.npz": "69b9359809ca559a3f26bf94c0e8636137de13787cfc53cb8fcbbf1df9ad9419"
+  },
+  "solid_kernel_sha256": "f81fefa6138afe887dc22bf7994dcb485691439c825aa47f9c311ea4764d0ec9",
+  "source_levels_sha256": "82581b8969a1a785700771c4a2965e4ee811cd85a20a91461ac67d57f3ed8ddc",
+  "candidate_levels_sha256": "91476ac6a15faf28402fc90c41350e0b8b42f363aca3b18f7b4ac43839e0274c",
+  "fixed_route_quads": 61,
+  "buffer_quads": 123,
+  "upgraded_quads": 184,
+  "old_triangles": 10676614,
+  "candidate_triangles": 10771565,
+  "candidate_vertices": 5387192,
+  "candidate_cells": 2656530,
+  "initial_area_m2": 2550720000.0,
+  "initial_rock_m3": 3525756926674.3867,
+  "initial_loose_solids_m3": 0.0,
+  "initial_rock_difference_m3": -0.341796875,
+  "initial_loose_solids_difference_m3": 0.0,
+  "comparison_window_yr": 200000,
+  "old_route_level": 1,
+  "new_route_level": 16,
+  "buffer_minimum_level": 8,
+  "old_same_integral_preflight_sha256": "cd8f4f72ca711239ab262c5d49936a72ae5780b54b88b0f3a615602ea0e5b349",
+  "initial_rock_difference_from_old_same_integral_m3": -0.001953125,
+  "initial_loose_difference_from_old_same_integral_m3": 0.0
+}
