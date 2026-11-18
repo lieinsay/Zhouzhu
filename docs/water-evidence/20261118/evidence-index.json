@@ -95,6 +95,10 @@
     "6068-story-weather-matched-fine-section.npz": {
       "source": "build/water-profiles-20261118/opening-weather-match-fine/fixed-reach-section.npz",
       "sha256": "46904fb26f1678a08189751e4624acf24f8bd6b9a2d7f5186ff886e84d221e6a"
+    },
+    "6068-fixed-story-reach-seasonal-reference.json": {
+      "source": "build/water-profiles-20261118/6068-fixed-story-reach-seasonal-reference.json",
+      "sha256": "bfa6d8fc8b601e948d82ddf50cdd84381870c656956371693c8f3cd0c41bc315"
     }
   },
   "scope": "reedits no prior measurements; fixed-coordinate bed, stage, and flow diagnostics; one mesh preflight and first-500-year timestep control"

@@ -1,0 +1,47 @@
+{
+  "scope": "Two existing actual flow-selected noon states on the V5 reference mesh, sampled at the fixed story crossing; same cut as the matched opening test",
+  "run_id": "8a136e68b5e346d18696a679fea0c5b7",
+  "kernel_sha256": "acff49025615fd943c5aa78274f9e63a1393a9d975883bb7f90379b4a33b32b9",
+  "crossing": {
+    "stem": 285,
+    "distance_m": 39.34710985113585,
+    "crossing_xz_m": [
+      24765.838600305608,
+      -32361.05514157825
+    ],
+    "tangent": [
+      -0.7892610587090818,
+      0.6140577995640307
+    ],
+    "day_index": 6.2,
+    "stage_width_m": 16.578600797164352,
+    "stage_maximum_depth_m": 0.9369524967184553,
+    "stage_flow_m3s": 22.178997106779843,
+    "bed_m": 1227.7219831051646,
+    "level": 34.0
+  },
+  "cross_section_window_radius_m": 200.0,
+  "actual_states": {
+    "normal": {
+      "source_day": 1415,
+      "hour": 12.0,
+      "wet_intervals_m": [],
+      "total_wet_width_m": 0.0
+    },
+    "dry": {
+      "source_day": 1045,
+      "hour": 12.0,
+      "wet_intervals_m": [],
+      "total_wet_width_m": 0.0
+    }
+  },
+  "provenance": {
+    "build/local-watershed-source-cap-20261106/6068/refine-8/water-step-10800-init-0-fixed-source-years-v5/daily/1415.npz": "65b5027fc4f228ca12cfb44aa7534ee2142fb58fcaa236d115234d743a624837",
+    "build/local-watershed-source-cap-20261106/6068/refine-8/water-step-10800-init-0-fixed-source-years-v5/daily/1045.npz": "1502312fa490ae1545d171753ca950b3f198c2009e709efb8bd822079dbeae3c",
+    "build/local-watershed-source-cap-20261106/6068/refine-8/water-step-10800-init-0-fixed-source-years-v5/run-info.json": "d97c6eb97281bf85428bd8d2b5d43ea9a25baf3aead38ccd0466f652f4f6ba03",
+    "build/local-watershed-source-cap-20261106/6068/refine-8/water-step-10800-init-0-fixed-source-years-v5/water-ledger.json": "68b891e887f13e486320b55517e6e51fb2c1f52c03d7acf3ed86dc068ba55e7e",
+    "build/local-watershed-source-cap-20261106/6068/refine-8/hydraulic/mesh.npz": "be51b0310c75a4ca4cbfee561f36d59aa6db2dd4e47a5777bb686da31d0752d4",
+    "build/local-watershed-source-cap-20261106/6068/refine-8/hydraulic/mesh.json": "4a50b2cf4cf4bd61a29f24ae3d963d5194ad24fcb87dcdba5ba15888f1588332",
+    "build/water-profiles-20261118/opening-weather-match/fixed-reach.json": "c389a3a1ee3ec2dbb14ebf9f6a62483cb40192bc346d15cc854faddaa33d67ee"
+  }
+}
