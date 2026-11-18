@@ -1,0 +1,109 @@
+{
+  "story_spawn_xz_m": [
+    24790.0,
+    -32330.0
+  ],
+  "day_index": 85,
+  "hour": 7.5,
+  "shipped_year0_section": {
+    "stem": 285,
+    "distance_m": 39.34710985113585,
+    "crossing_xz_m": [
+      24765.838600305608,
+      -32361.05514157825
+    ],
+    "tangent": [
+      -0.7892610587090818,
+      0.6140577995640307
+    ],
+    "day_index": 6.2,
+    "stage_width_m": 16.578600797164352,
+    "stage_maximum_depth_m": 0.9369524967184553,
+    "stage_flow_m3s": 22.178997106779843,
+    "bed_m": 1227.7219831051646,
+    "level": 34.0
+  },
+  "trial_year3_section": {
+    "center_xz_m": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "normal_xz": [
+      -0.6140577995640307,
+      -0.7892610587090818
+    ],
+    "radius_m": 200.0,
+    "wet_intervals_m": [],
+    "central_wet_interval_m": null,
+    "total_wet_width_m": 0.0,
+    "total_wet_area_m2": 0.0,
+    "maximum_depth_m": 0.0,
+    "wet_at_window_edge": false
+  },
+  "trial_wet_surface_at_shipped_center": false,
+  "trial_nearest_wet_joining_faces_by_flow": {
+    "0.1": {
+      "distance_to_face_midpoint_m": 174.64249196572982,
+      "midpoint_xz_m": [
+        24950.0,
+        -32400.0
+      ],
+      "face_flow_m3s": 0.8188417978616243
+    },
+    "1.0": {
+      "distance_to_face_midpoint_m": 269.2582403567252,
+      "midpoint_xz_m": [
+        25050.0,
+        -32400.0
+      ],
+      "face_flow_m3s": 1.0614884620996856
+    },
+    "5.0": null
+  },
+  "trial_opening_run": "f2cc7f964ab042d4bdb00d8cca2a5143",
+  "prior_trial_camera_targets": {
+    "surface_outlet_main": {
+      "target_xz_m": [
+        34924.875,
+        -13325.125
+      ],
+      "target_distance_from_actual_spawn_m": 21538.360314361213
+    },
+    "current_main": {
+      "target_xz_m": [
+        25350.0625,
+        -29737.4375
+      ],
+      "target_distance_from_actual_spawn_m": 2652.366927917874
+    },
+    "current_lake": {
+      "target_xz_m": [
+        26168.75,
+        -28731.25
+      ],
+      "target_distance_from_actual_spawn_m": 3853.823182892542
+    },
+    "current_lake_close": {
+      "target_xz_m": [
+        26168.75,
+        -28731.25
+      ],
+      "target_distance_from_actual_spawn_m": 3853.823182892542
+    }
+  },
+  "archived_lake_core": {
+    "nearest_cell_center_m": 3428.640856811923,
+    "inventory_m3": 1507136.7613575556
+  },
+  "provenance": {
+    "src/story_start.h": "79777d16d95ecc2af41bdf28ddde85f69292203faba6eda1841de252b20cb607",
+    "game/planet/seed42/groups/6068/rivers.tsv": "ec101372f66b8a31f544d560fbbad0d658e568a5fba2bb54bc2ad432cbfe59e7",
+    "build/local-watershed-source-cap-20261106/6068/refine-8/hydraulic/mesh.npz": "be51b0310c75a4ca4cbfee561f36d59aa6db2dd4e47a5777bb686da31d0752d4",
+    "build/local-watershed-source-cap-20261106/6068/refine-8/hydraulic/mesh.json": "4a50b2cf4cf4bd61a29f24ae3d963d5194ad24fcb87dcdba5ba15888f1588332",
+    "build/local-watershed-source-cap-20261106/6068/refine-8/water-step-10800-init-0-fixed-source-mature-opening-v5/opening-state.npz": "413084e46ae01dde7a295024d93e6879dbf6b513d809b85e8b804427635a242f",
+    "build/local-watershed-source-cap-20261106/6068/refine-8/water-step-10800-init-0-fixed-source-mature-opening-v5/opening-controls.npz": "68d0662641d862ea6a44b7e495fe34157767420c8567824f249d6194e4aded51",
+    "build/local-watershed-source-cap-20261106/6068/refine-8/water-step-10800-init-0-fixed-source-mature-opening-v5/run-info.json": "88f6ba04b63249f1e4e63d4e66a1e09c6d3e62aa0d30fd032bc64bf4ecb2f04c",
+    "build/local-watershed-source-cap-20261106/6068/refine-8/water-step-10800-init-0-fixed-source-mature-opening-v5/water-ledger.json": "48e71ad6c49d30aa6e084cc84026c3c8983d14352b64a144ee6c0d42e3fe598f",
+    "build/local-watershed-source-cap-20261106/previews/fixed-source-mature-opening-v5-current-lake/refine-8/6068/opening/view.json": "15b0def6bbee2854e3b1b771639425d5c829de496ba57a856d51d22abf849009"
+  }
+}

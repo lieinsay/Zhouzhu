@@ -71,6 +71,14 @@
     "4398-outlet-refinement-levels.npy": {
       "source": "build/water-profiles-20261118/outlet-coverage/4398/refinement-levels-16.npy",
       "sha256": "91476ac6a15faf28402fc90c41350e0b8b42f363aca3b18f7b4ac43839e0274c"
+    },
+    "6068-fixed-story-opening.json": {
+      "source": "build/water-profiles-20261118/6068-fixed-story-opening.json",
+      "sha256": "322ec108a965def425ddd6ae766a3442b231f7f3467c12107c7e742a23903c2f"
+    },
+    "6068-fixed-story-opening-section.npz": {
+      "source": "build/water-profiles-20261118/6068-fixed-story-opening-section.npz",
+      "sha256": "48d2edf7c2ed433c1c64525d636bcf936d067a47b5e1c74c73a61172c929ca56"
     }
   },
   "scope": "reedits no prior measurements; fixed-coordinate bed, stage, and flow diagnostics; one mesh preflight and first-500-year timestep control"
