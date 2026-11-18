@@ -111,6 +111,22 @@
     "4398-candidate-geomorphic-step-control.json": {
       "source": "build/water-profiles-20261118/outlet-coverage/4398-candidate-geomorphic-step-control.json",
       "sha256": "95f3a424b72706dc6a1f14c8fa6a71a054b23202647fb53d0571c26a5be7185f"
+    },
+    "4398-candidate-short-water.json": {
+      "source": "build/water-profiles-20261118/outlet-coverage/4398-candidate-short-water.json",
+      "sha256": "40d6f369da5654c76a77e0844a2c685a60174adee04dede64ed8ff0c6ffa7cb2"
+    },
+    "4398-candidate-short-snapshot-audit.json": {
+      "source": "build/water-profiles-20261118/outlet-coverage/4398/refine-16/water-step-5400-init-0-outlet-coverage-short-v5/snapshot-0001-audit.json",
+      "sha256": "23ee83218baa440bb1bf2e2fe77b8fd57fb982a6515bd35cb1e2796fbf36c073"
+    },
+    "4398-candidate-short-outlet-profile.npz": {
+      "source": "build/water-profiles-20261118/outlet-coverage/4398-short-strongest_source_mouth.npz",
+      "sha256": "891d34c47d37ac896c3e25f8f3f87235131015e74ef1c554a1bdab3086f9059c"
+    },
+    "4398-outlet-route-coverage.png": {
+      "source": "build/water-profiles-20261118/outlet-coverage/4398-outlet-route-coverage.png",
+      "sha256": "475d7357302ec24e50a1102157bbbac4f051c0b106744179e4c3cdc3319357eb"
     }
   },
   "scope": "reedits no prior measurements; fixed-coordinate bed, stage, and flow diagnostics; one mesh preflight and first-500-year timestep control"
