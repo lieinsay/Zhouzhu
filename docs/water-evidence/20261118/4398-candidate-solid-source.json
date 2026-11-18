@@ -1,0 +1,135 @@
+{
+  "evolution": {
+    "pid": 52348,
+    "node": 4398,
+    "refinement": 16,
+    "model_id": "layer-bounded-source-sediment-and-karst-ceiling-v1",
+    "kernel_sha256": "f81fefa6138afe887dc22bf7994dcb485691439c825aa47f9c311ea4764d0ec9",
+    "initial_sha256": "f00dba33545791d9855480a86dd66bdbde26b475c3dc0bd41284864ce8b6538a",
+    "source_sha256": "c8b9390fb8991daec1bfc43ebabbde02bf1098db0816b35134719cd101cb9e98",
+    "refinement_source": {
+      "kind": "quad_levels",
+      "path": "D:\\Project\\My\\Zhouzhu\\build\\water-profiles-20261118\\outlet-coverage\\4398\\refinement-levels-16.npy",
+      "sha256": "91476ac6a15faf28402fc90c41350e0b8b42f363aca3b18f7b4ac43839e0274c",
+      "scope": "explicit numerical quad subdivisions; same original PL heights and stocks, no automatic native-cell halo"
+    },
+    "window_yr": 200000.0,
+    "loose_repose": true,
+    "command": [
+      "D:/Project/My/Zhouzhu/tools/local-watershed.py",
+      "evolve",
+      "--output",
+      "D:/Project/My/Zhouzhu/build/water-profiles-20261118/outlet-coverage",
+      "--node",
+      "4398",
+      "--refinement",
+      "16",
+      "--refinement-levels",
+      "D:/Project/My/Zhouzhu/build/water-profiles-20261118/outlet-coverage/4398/refinement-levels-16.npy",
+      "--loose-repose"
+    ]
+  },
+  "solid": {
+    "years": 200000.0,
+    "rock0": 3525756926674.7266,
+    "rock1": 3457907550877.5737,
+    "soil0": 0.0,
+    "soil1": 3610978729.359671,
+    "fluvial": 12666091678.739613,
+    "weather": 53000182436.002464,
+    "failed": 2183101652.4127607,
+    "bed_out": 5151364805.653184,
+    "fines_out": 10076961836.854897,
+    "dissolved": 49010070397.25737,
+    "residual": -1.9702820777893066,
+    "geometry_rock_error": -1.21435546875,
+    "geometry_soil_error": 0.0007405281066894531,
+    "max_iteration_error": 0.0009941119883478677,
+    "steps": 400,
+    "retries": 0,
+    "bank_events": 196302,
+    "max_local_fluvial_residual_m3": 1.0358215951633554e-09,
+    "max_step_solid_residual_m3": 0.14768111163675357,
+    "gravity_out": 300.14298145321754,
+    "loose_face_transfer": 7785752683.856088,
+    "max_loose_slope_excess_m": 0.000999999996834866,
+    "loose_transfers": 18308929254,
+    "max_loose_transfer_residual_m3": 1.1368683772161603e-10,
+    "max_fluvial_intermediate_reversal_m": 0.08002637815570779,
+    "fluvial_reversal_before_drop_m": 0.009607654433011703,
+    "fluvial_reversal_x_m": 4925.0,
+    "fluvial_reversal_z_m": 14600.0,
+    "fluvial_reversal_receiver_soil_m": 39.08786726233491,
+    "fluvial_reversal_time_yr": 61500.0,
+    "fluvial_reversal_step_yr": 500.0,
+    "fluvial_intermediate_reversal_observations": 1046,
+    "karst_in_solid_m3": 26418613806.286186,
+    "karst_deposited_solid_m3": 1766665532.761025,
+    "karst_out_solid_m3": 24651948273.53543,
+    "karst_cap_bypass_solid_m3": 11442641370.325605,
+    "fluvial_losing_layer_stop_events": 106091,
+    "model_id": "layer-bounded-source-sediment-and-karst-ceiling-v1",
+    "seconds": 14162.67200000002,
+    "kernel_sha256": "f81fefa6138afe887dc22bf7994dcb485691439c825aa47f9c311ea4764d0ec9",
+    "loose_repose": true,
+    "loose_repose_model_id": "pl-fv-loose-repose-v1",
+    "loose_friction_deg": 38.0
+  },
+  "independent_budget": {
+    "node": 4398,
+    "refinement": 16,
+    "years": 200000.0,
+    "unchanged_island_mask": true,
+    "identical_initial_final_xy_and_topology": true,
+    "rock_change_m3": -67849375796.64611,
+    "solid_soil_change_m3": 3610978729.3599787,
+    "solid_export_m3": 64238397039.76545,
+    "whole_solid_budget_residual_m3": -27.52068328857422,
+    "rock_conversion_residual_m3": 29.49127197265625,
+    "soil_budget_residual_m3": 1.9705886840820312,
+    "relative_to_export": 4.284148508802004e-10,
+    "maximum_boundary_rock_change_m": 0.0,
+    "maximum_boundary_soil_change_m": 0.0,
+    "actual_level_sizes": {
+      "1": {
+        "triangles": 831901,
+        "maximum_horizontal_edge_m": 100.0
+      },
+      "4": {
+        "triangles": 3604952,
+        "maximum_horizontal_edge_m": 25.0
+      },
+      "8": {
+        "triangles": 1631480,
+        "maximum_horizontal_edge_m": 12.5
+      },
+      "16": {
+        "triangles": 4703232,
+        "maximum_horizontal_edge_m": 6.25
+      }
+    },
+    "definition": "actual initial-to-final PL triangle increments and requested numerical quad sizes; not a claim that all new features stayed in these quads or that morphology converged in time",
+    "fixed_floor_triangles": 0
+  },
+  "hydraulic": {
+    "model_id": "pl-fv-dwe-v5-geometry-anchored-catchment-input",
+    "geometry_model_id": "connected-pl-sublevel-storage-v1",
+    "source_mesh_sha": "e92f0bb45859963df7e6062c86873e5914ec92f82c4491651dc032bee1296cf8",
+    "kernel_sha": "2409c07dfacb153d73238b043799fedb2834b9c34c2e43a638dc2df7c9448dc3",
+    "terrain_vertices_unchanged": true,
+    "split_cells": 9458,
+    "old_cells": 2656530,
+    "new_cells": 2700011
+  },
+  "provenance": {
+    "build/water-profiles-20261118/outlet-coverage/4398/refine-16/evolve-info.json": "239fe099c8f2a37b52c6ae70cc89be70d1c23d1b55731881bca783f437cd64b6",
+    "build/water-profiles-20261118/outlet-coverage/4398/refine-16/solid-ledger.json": "6292bd871a7ac1b804e38655293dd71ec4906197bf47f87d627f6f1ba10db58a",
+    "build/water-profiles-20261118/outlet-coverage/4398/refine-16/geometry-solid-increments.json": "26050e91a9ea3ec180fdab3e42d36db1caf5c49d25c6e60c16720e8a0a966ff8",
+    "build/water-profiles-20261118/outlet-coverage/4398/refine-16/refinement-levels.npy": "91476ac6a15faf28402fc90c41350e0b8b42f363aca3b18f7b4ac43839e0274c",
+    "build/water-profiles-20261118/outlet-coverage/4398/refine-16/mesh.npz": "6da2d0d8f55bdcec0e48911e83db3f362c1ca71245f8cd60531324627e4e679f",
+    "build/water-profiles-20261118/outlet-coverage/4398/refine-16/mesh.json": "0604d144e991fe42b8c807e3b29ff0c6a0c7b46678493ab30605898b1d0cd080",
+    "build/water-profiles-20261118/outlet-coverage/4398/refine-16/hydraulic/source.json": "d53580198ad16e3a495ed928977c064f508529d665a65cb8cfbbd114653b8933",
+    "build/water-profiles-20261118/outlet-coverage/4398/refine-16/hydraulic/mesh.npz": "e23d7f9f7fbe69677dce29bf3be7067805cfc4b267b74f65e6ec61c47bae30ce",
+    "build/water-profiles-20261118/outlet-coverage/4398/refine-16/hydraulic/mesh.json": "45ba995feee3303cd4c4a9c88dd178259e3e1e77f064c5b369c6d5a0df2fb39a"
+  }
+}

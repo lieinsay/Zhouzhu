@@ -99,6 +99,14 @@
     "6068-fixed-story-reach-seasonal-reference.json": {
       "source": "build/water-profiles-20261118/6068-fixed-story-reach-seasonal-reference.json",
       "sha256": "bfa6d8fc8b601e948d82ddf50cdd84381870c656956371693c8f3cd0c41bc315"
+    },
+    "4398-candidate-solid-source.json": {
+      "source": "build/water-profiles-20261118/outlet-coverage/4398-candidate-solid-source.json",
+      "sha256": "fff0331bf3d4f4e49a1a696daff069da40bda0d8705b3e1a6d64a06f56f896b3"
+    },
+    "4398-candidate-fixed-outlet-bed-layout-comparison.json": {
+      "source": "build/water-profiles-20261118/outlet-coverage/4398-candidate-fixed-outlet-bed-layout-comparison.json",
+      "sha256": "883c5c30939cf6b859d278a1972214fe5d1edb9435aa76e3073b981810c36dbd"
     }
   },
   "scope": "reedits no prior measurements; fixed-coordinate bed, stage, and flow diagnostics; one mesh preflight and first-500-year timestep control"

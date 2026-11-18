@@ -1,0 +1,45 @@
+{
+  "scope": "full original process at the same nominal 500-year step and same 200000-year window, with two numerical layouts. Old observed outlet geography is fixed. Stochastic events can differ across meshes.",
+  "length_m": 5169.848480983504,
+  "fixed_points": 65,
+  "measurements": {
+    "bed": {
+      "rms_m": 29.681561143685492,
+      "max_abs_delta_m": 54.782985429072056,
+      "delta_m": 54.782985429072056,
+      "xz_m": [
+        35050.0,
+        2350.0
+      ]
+    },
+    "rock": {
+      "rms_m": 19.735510121286158,
+      "max_abs_delta_m": 35.29137847744096,
+      "delta_m": 35.29137847744096,
+      "xz_m": [
+        34950.0,
+        2250.0
+      ]
+    },
+    "loose": {
+      "rms_m": 13.746526777094141,
+      "max_abs_delta_m": 46.69318544321615,
+      "delta_m": -46.69318544321615,
+      "xz_m": [
+        33900.0,
+        1700.0
+      ]
+    }
+  },
+  "provenance": {
+    "build/water-profiles-20261118/4398-1-surface_outlet.npz": "723e1751585469b896b54c208eff2a8d2ea9dadf570bcb9e9d0103c34a9d5ffc",
+    "build/local-watershed-source-cap-20261106/observed-fine/4398/refine-16/evolve-info.json": "5c2a7bd495b4a126cc92985383daa3bb661e76353313a8de9b065bd34dc4e973",
+    "build/local-watershed-source-cap-20261106/observed-fine/4398/refine-16/solid-ledger.json": "4f9897f7e6302575b32e514f9c41d314912d263662111f19aea0f36ea8c287cd",
+    "build/local-watershed-source-cap-20261106/observed-fine/4398/refine-16/mesh.npz": "2a8a088d5f63e5009a4cf1e5d65b0f254d5653f34d493d0db86845073ad3942f",
+    "build/local-watershed-source-cap-20261106/observed-fine/4398/refine-16/geometry-solid-increments.json": "9af9a3a9857d506db41c4d1d50c916425b4987e3f9a1318e9743120e154d2092",
+    "build/water-profiles-20261118/outlet-coverage/4398/refine-16/evolve-info.json": "239fe099c8f2a37b52c6ae70cc89be70d1c23d1b55731881bca783f437cd64b6",
+    "build/water-profiles-20261118/outlet-coverage/4398/refine-16/solid-ledger.json": "6292bd871a7ac1b804e38655293dd71ec4906197bf47f87d627f6f1ba10db58a",
+    "build/water-profiles-20261118/outlet-coverage/4398/refine-16/mesh.npz": "6da2d0d8f55bdcec0e48911e83db3f362c1ca71245f8cd60531324627e4e679f",
+    "build/water-profiles-20261118/outlet-coverage/4398/refine-16/geometry-solid-increments.json": "26050e91a9ea3ec180fdab3e42d36db1caf5c49d25c6e60c16720e8a0a966ff8"
+  }
+}
