@@ -1,0 +1,277 @@
+{
+  "comparison": {
+    "steps_yr": [
+      500,
+      250
+    ],
+    "years": 200000,
+    "path_source": "D:\\Project\\My\\Zhouzhu\\build\\water-profiles-20261118\\4398-1-surface_outlet.npz",
+    "measurement_scope": "deterministic full-window comparison on the same candidate grid; smaller step minus larger step",
+    "fixed_path_length_m": 5169.848480983504,
+    "fixed_path": {
+      "bed": {
+        "rms_m": 0.2571719451378437,
+        "min_m": -1.866193850957535,
+        "max_m": 0.4037188327829,
+        "max_abs_m": 1.866193850957535
+      },
+      "rock": {
+        "rms_m": 0.6646542482090174,
+        "min_m": -1.3836153564722053,
+        "max_m": 3.1237840264971055,
+        "max_abs_m": 3.1237840264971055
+      },
+      "loose": {
+        "rms_m": 0.7202809259708226,
+        "min_m": -3.09093948368994,
+        "max_m": 1.7873341892551053,
+        "max_abs_m": 3.09093948368994
+      },
+      "largest_bed_difference_point": {
+        "xz_m": [
+          36750.0,
+          3650.0
+        ],
+        "bed_delta_m": -1.866193850957535,
+        "rock_delta_m": -0.22780214982105917,
+        "loose_delta_m": -1.638391701136476
+      }
+    },
+    "target_band_native_area_m2": 1840000.0,
+    "target_band_pl_rms_m": {
+      "bed": 0.18289113388467507,
+      "rock": 0.3620887378770802,
+      "loose": 0.36377315573299807
+    },
+    "input_sha": {
+      "path": "723e1751585469b896b54c208eff2a8d2ea9dadf570bcb9e9d0103c34a9d5ffc",
+      "meshes": [
+        "e98eff66c57a3580155231c9a7acfecf490949d533e44ab99daf89d876405c91",
+        "59ae69be8e570b14a910e672713de767c8eff127fb033d069576e50f19bfdd1e"
+      ]
+    },
+    "priors": [
+      {
+        "pid": 56132,
+        "node": 4398,
+        "refinement": 16,
+        "model_id": "layer-bounded-source-sediment-and-karst-ceiling-v1",
+        "kernel_sha256": "f81fefa6138afe887dc22bf7994dcb485691439c825aa47f9c311ea4764d0ec9",
+        "window_yr": 200000,
+        "initial_sha256": "f00dba33545791d9855480a86dd66bdbde26b475c3dc0bd41284864ce8b6538a",
+        "source_sha256": "c8b9390fb8991daec1bfc43ebabbde02bf1098db0816b35134719cd101cb9e98",
+        "refinement_source": {
+          "kind": "quad_levels",
+          "sha256": "91476ac6a15faf28402fc90c41350e0b8b42f363aca3b18f7b4ac43839e0274c"
+        },
+        "maximum_dt_yr": 500,
+        "rock_banks_disabled": true,
+        "loose_repose": true,
+        "seed": 42
+      },
+      {
+        "pid": 51164,
+        "node": 4398,
+        "refinement": 16,
+        "model_id": "layer-bounded-source-sediment-and-karst-ceiling-v1",
+        "kernel_sha256": "f81fefa6138afe887dc22bf7994dcb485691439c825aa47f9c311ea4764d0ec9",
+        "window_yr": 200000,
+        "initial_sha256": "f00dba33545791d9855480a86dd66bdbde26b475c3dc0bd41284864ce8b6538a",
+        "source_sha256": "c8b9390fb8991daec1bfc43ebabbde02bf1098db0816b35134719cd101cb9e98",
+        "refinement_source": {
+          "kind": "quad_levels",
+          "sha256": "91476ac6a15faf28402fc90c41350e0b8b42f363aca3b18f7b4ac43839e0274c"
+        },
+        "maximum_dt_yr": 250,
+        "rock_banks_disabled": true,
+        "loose_repose": true,
+        "seed": 42
+      }
+    ]
+  },
+  "cases": {
+    "500": {
+      "ledger": {
+        "years": 200000.0,
+        "rock0": 3525756926674.7266,
+        "rock1": 3456386629334.6055,
+        "soil0": 0.0,
+        "soil1": 2703902059.7412133,
+        "fluvial": 14562474019.839643,
+        "weather": 54807823289.79848,
+        "failed": 0.0,
+        "bed_out": 4635083270.095743,
+        "fines_out": 11575177824.020477,
+        "dissolved": 50456134157.2525,
+        "residual": -1.4718117713928223,
+        "geometry_rock_error": -0.60986328125,
+        "geometry_soil_error": -0.0008602142333984375,
+        "max_iteration_error": 0.0009941015964614053,
+        "steps": 400,
+        "retries": 0,
+        "bank_events": 0,
+        "max_local_fluvial_residual_m3": 9.46536474200066e-10,
+        "max_step_solid_residual_m3": 0.14502507144052856,
+        "gravity_out": 299.98500725678565,
+        "loose_face_transfer": 5263845162.59126,
+        "max_loose_slope_excess_m": 0.0009999999979273255,
+        "loose_transfers": 15620507312,
+        "max_loose_transfer_residual_m3": 7.867129170335829e-11,
+        "max_fluvial_intermediate_reversal_m": 0.036536295585847256,
+        "fluvial_reversal_before_drop_m": 0.005668987615990773,
+        "fluvial_reversal_x_m": 11703.125,
+        "fluvial_reversal_z_m": 17121.875,
+        "fluvial_reversal_receiver_soil_m": 0.344914049398703,
+        "fluvial_reversal_time_yr": 3000.0,
+        "fluvial_reversal_step_yr": 500.0,
+        "fluvial_intermediate_reversal_observations": 899,
+        "karst_in_solid_m3": 27178561257.278423,
+        "karst_deposited_solid_m3": 1684840036.6940856,
+        "karst_out_solid_m3": 25493721220.587208,
+        "karst_cap_bypass_solid_m3": 11904440591.907286,
+        "fluvial_losing_layer_stop_events": 111365,
+        "diagnostic_only": true,
+        "model_id": "layer-bounded-source-sediment-and-karst-ceiling-v1",
+        "kernel_sha256": "f81fefa6138afe887dc22bf7994dcb485691439c825aa47f9c311ea4764d0ec9",
+        "maximum_dt_yr": 500,
+        "seconds": 13296.0,
+        "loose_repose": true
+      },
+      "independent_solid_audit": {
+        "node": 4398,
+        "refinement": 16,
+        "years": 200000.0,
+        "unchanged_island_mask": true,
+        "identical_initial_final_xy_and_topology": true,
+        "rock_change_m3": -69370297339.4378,
+        "solid_soil_change_m3": 2703902059.741185,
+        "solid_export_m3": 66666395251.36872,
+        "whole_solid_budget_residual_m3": -28.327896118164062,
+        "rock_conversion_residual_m3": 29.7996826171875,
+        "soil_budget_residual_m3": 1.4717864990234375,
+        "relative_to_export": 4.249201717199861e-10,
+        "maximum_boundary_rock_change_m": 0.0,
+        "maximum_boundary_soil_change_m": 0.0,
+        "actual_level_sizes": {
+          "1": {
+            "triangles": 831901,
+            "maximum_horizontal_edge_m": 100.0
+          },
+          "4": {
+            "triangles": 3604952,
+            "maximum_horizontal_edge_m": 25.0
+          },
+          "8": {
+            "triangles": 1631480,
+            "maximum_horizontal_edge_m": 12.5
+          },
+          "16": {
+            "triangles": 4703232,
+            "maximum_horizontal_edge_m": 6.25
+          }
+        },
+        "definition": "actual initial-to-final PL triangle increments and requested numerical quad sizes; not a claim that all new features stayed in these quads or that morphology converged in time",
+        "fixed_floor_triangles": 0
+      },
+      "source_sha256": {
+        "build/water-profiles-20261118/outlet-coverage/4398/diagnostics/solid-time/step-500/evolve-info.json": "a7d7a782f72a6b36391178963624eaf480d78dcc3b87bb2822affa2d1906ef99",
+        "build/water-profiles-20261118/outlet-coverage/4398/diagnostics/solid-time/step-500/mesh.json": "0604d144e991fe42b8c807e3b29ff0c6a0c7b46678493ab30605898b1d0cd080",
+        "build/water-profiles-20261118/outlet-coverage/4398/diagnostics/solid-time/step-500/mesh.npz": "e98eff66c57a3580155231c9a7acfecf490949d533e44ab99daf89d876405c91",
+        "build/water-profiles-20261118/outlet-coverage/4398/diagnostics/solid-time/step-500/solid-ledger.json": "ed964893651e2058847dcd9df9a30753d913525533358266d879d82da9964e28",
+        "build/water-profiles-20261118/outlet-coverage/4398/diagnostics/solid-time/step-500/geometry-solid-increments.json": "100f6ca2f06ccf2eab155d0474860c06c1a7b3bd70bac9b731dd1d2f0f0acc54"
+      }
+    },
+    "250": {
+      "ledger": {
+        "years": 200000.0,
+        "rock0": 3525756926674.7266,
+        "rock1": 3456275270105.1953,
+        "soil0": 0.0,
+        "soil1": 2722186225.2733645,
+        "fluvial": 14665756585.56986,
+        "weather": 54815899922.06702,
+        "failed": 0.0,
+        "bed_out": 4653922020.213937,
+        "fines_out": 11646803281.62493,
+        "dissolved": 50458744981.96677,
+        "residual": -1.442126750946045,
+        "geometry_rock_error": -0.0537109375,
+        "geometry_soil_error": 0.0008778572082519531,
+        "max_iteration_error": 0.0009969961477054312,
+        "steps": 800,
+        "retries": 0,
+        "bank_events": 0,
+        "max_local_fluvial_residual_m3": 4.887872329106813e-10,
+        "max_step_solid_residual_m3": 0.1545225356009423,
+        "gravity_out": 0.0,
+        "loose_face_transfer": 5558581585.396787,
+        "max_loose_slope_excess_m": 0.000999999999064194,
+        "loose_transfers": 24172291899,
+        "max_loose_transfer_residual_m3": 7.844391802791506e-11,
+        "max_fluvial_intermediate_reversal_m": 0.031530893771787305,
+        "fluvial_reversal_before_drop_m": 0.006049068546190028,
+        "fluvial_reversal_x_m": 20615.625,
+        "fluvial_reversal_z_m": 4696.875,
+        "fluvial_reversal_receiver_soil_m": 1.6596935905397632,
+        "fluvial_reversal_time_yr": 750.0,
+        "fluvial_reversal_step_yr": 250.0,
+        "fluvial_intermediate_reversal_observations": 935,
+        "karst_in_solid_m3": 27629165409.599644,
+        "karst_deposited_solid_m3": 1699819314.5961297,
+        "karst_out_solid_m3": 25929346095.000244,
+        "karst_cap_bypass_solid_m3": 12114763390.069292,
+        "fluvial_losing_layer_stop_events": 111229,
+        "diagnostic_only": true,
+        "model_id": "layer-bounded-source-sediment-and-karst-ceiling-v1",
+        "kernel_sha256": "f81fefa6138afe887dc22bf7994dcb485691439c825aa47f9c311ea4764d0ec9",
+        "maximum_dt_yr": 250,
+        "seconds": 25125.436999999976,
+        "loose_repose": true
+      },
+      "independent_solid_audit": {
+        "node": 4398,
+        "refinement": 16,
+        "years": 200000.0,
+        "unchanged_island_mask": true,
+        "identical_initial_final_xy_and_topology": true,
+        "rock_change_m3": -69481656569.50674,
+        "solid_soil_change_m3": 2722186225.2733626,
+        "solid_export_m3": 66759470283.80563,
+        "whole_solid_budget_residual_m3": -60.42774963378906,
+        "rock_conversion_residual_m3": 61.869873046875,
+        "soil_budget_residual_m3": 1.4421234130859375,
+        "relative_to_export": 9.051562179403256e-10,
+        "maximum_boundary_rock_change_m": 0.0,
+        "maximum_boundary_soil_change_m": 0.0,
+        "actual_level_sizes": {
+          "1": {
+            "triangles": 831901,
+            "maximum_horizontal_edge_m": 100.0
+          },
+          "4": {
+            "triangles": 3604952,
+            "maximum_horizontal_edge_m": 25.0
+          },
+          "8": {
+            "triangles": 1631480,
+            "maximum_horizontal_edge_m": 12.5
+          },
+          "16": {
+            "triangles": 4703232,
+            "maximum_horizontal_edge_m": 6.25
+          }
+        },
+        "definition": "actual initial-to-final PL triangle increments and requested numerical quad sizes; not a claim that all new features stayed in these quads or that morphology converged in time",
+        "fixed_floor_triangles": 0
+      },
+      "source_sha256": {
+        "build/water-profiles-20261118/outlet-coverage/4398/diagnostics/solid-time/step-250/evolve-info.json": "82efefc1c3fb6171020e2e398d37f049e469c75a792e873dcb77ba20de964ea2",
+        "build/water-profiles-20261118/outlet-coverage/4398/diagnostics/solid-time/step-250/mesh.json": "0604d144e991fe42b8c807e3b29ff0c6a0c7b46678493ab30605898b1d0cd080",
+        "build/water-profiles-20261118/outlet-coverage/4398/diagnostics/solid-time/step-250/mesh.npz": "59ae69be8e570b14a910e672713de767c8eff127fb033d069576e50f19bfdd1e",
+        "build/water-profiles-20261118/outlet-coverage/4398/diagnostics/solid-time/step-250/solid-ledger.json": "37cf6bd6c44b00ac8e2fefa169de97b63f79af4cdf8882aa3c3ec0dbd22ad3aa",
+        "build/water-profiles-20261118/outlet-coverage/4398/diagnostics/solid-time/step-250/geometry-solid-increments.json": "cd07f5a8b9c6bbf998cb327fe5103d080cf73a914378f352b0da3f9bd1b4b7d2"
+      }
+    }
+  },
+  "fixed_comparison_sha256": "6da080f8503a864a868fa41af1672e0908a6fc70c3771025b43b48f7ac97c361"
+}
