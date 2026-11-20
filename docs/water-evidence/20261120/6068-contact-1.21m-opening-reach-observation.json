@@ -1,0 +1,11 @@
+{
+  "gauge": 75711,
+  "gauge_q_m3s": 2.7209103428430543,
+  "length_m": 3119.207249080744,
+  "longest_depth_gt3_m": 0.0,
+  "maximum_depth_m": 1.4581221345802078,
+  "length_on_over_12p5m_support_m": 1461.916485072176,
+  "submersed_links": 287,
+  "links": 287,
+  "section_q_m3s": 6.687919771078131
+}

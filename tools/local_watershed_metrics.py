@@ -204,7 +204,7 @@ def sample_dates(ledger,curve):
     return out
 
 
-def bed_profile(state,path,links,mouth_face,stage):
+def bed_profile(state,path,links,mouth_face,stage,with_support=False):
     """各控制体内取地形最低通行鞍部路径，固定规则与深度阈值无关。"""
     n=state['nodes'];tri=state['triangles'];faces=state['faces'];bed=n[:,2]+n[:,3]
     by_cell={};path_set=set(path)
@@ -212,7 +212,7 @@ def bed_profile(state,path,links,mouth_face,stage):
         if int(cell) in path_set:by_cell.setdefault(int(cell),[]).append(ti)
     def port(fi):
         a,b=map(int,faces[fi,2:]);return a if bed[a]<=bed[b] else b
-    points=[];depth=[];beds=[]
+    points=[];depth=[];beds=[];support=[]
     for j,cell in enumerate(path):
         local_tri=tri[by_cell[cell],:3];vertices=set(map(int,local_tri.ravel()))
         entry=port(links[j-1]) if j else min(vertices,key=lambda k:bed[k])
@@ -233,13 +233,22 @@ def bed_profile(state,path,links,mouth_face,stage):
         while route[-1]!=entry:route.append(previous[route[-1]])
         for k in route[::-1]:
             eta=float(stage[cell])
+            owners=[cell] if with_support else None
             if k==entry and j:eta=min(eta,float(stage[path[j-1]]))
             if k==exit_ and j+1<len(path):eta=min(eta,float(stage[path[j+1]]))
+            if with_support:
+                if k==entry and j:owners.append(path[j-1])
+                if k==exit_ and j+1<len(path):owners.append(path[j+1])
             point=n[k,:2].tolist();d=eta-float(bed[k])
-            if points and point==points[-1]:depth[-1]=min(depth[-1],d)
-            else:points.append(point);depth.append(d);beds.append(float(bed[k]))
+            if points and point==points[-1]:
+                depth[-1]=min(depth[-1],d)
+                if with_support:support[-1].update(owners)
+            else:
+                points.append(point);depth.append(d);beds.append(float(bed[k]))
+                if with_support:support.append(set(owners))
     p=np.asarray(points);distance=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]
-    return distance,np.array(depth),p,np.array(beds)
+    profile=distance,np.array(depth),p,np.array(beds)
+    return (*profile,support) if with_support else profile
 
 
 def read_frame(folder,label,day,ledger):

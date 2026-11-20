@@ -1,0 +1,109 @@
+{
+  "story": {
+    "node": 6068,
+    "year": 0,
+    "day": 85,
+    "hour": 7.5,
+    "spawn": [
+      24790.0,
+      -32330.0
+    ]
+  },
+  "mode": "passage",
+  "resolution": "fine",
+  "return_cell": 103995,
+  "affected_cells": 2316,
+  "source_inlets_identical": true,
+  "other_returns_identical": true,
+  "initial_surface_stock_m3": 2726721.7502706675,
+  "checkpoint": "build/local-watershed-source-cap-20261106/observed-fine/6068/refine-16/water-step-5400-init-0-observed-coverage-cold-start-v5/checkpoints/e3dae2cd41b746d7842c787e375d49db/attempt-0/0080.npz",
+  "checkpoint_sha256": "362fa10884fcd1018e3bec4abb8ddfb186d460ba9682802a8e3de437b6065373",
+  "mesh_sha256": "0324fdfbf2a595364d74f509668ccf19a4f6f1da0d94d6661d5e022358b563c0",
+  "weather_sha256": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+  "kernel_sha256": "9b79e004d5d6e7f89dcfbceac608a062daf352204429637376a2de2fb37dcf50",
+  "control_id": "mapped-return-closure-v1",
+  "start_day": 81,
+  "duration_seconds": 372600.0,
+  "maximum_step_seconds": 5400.0,
+  "wall_seconds": 272.45300000000134,
+  "section": {
+    "center_xz_m": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "normal_xz": [
+      -0.6140577995640307,
+      -0.7892610587090818
+    ],
+    "radius_m": 200,
+    "wet_intervals_m": [
+      [
+        -141.18849609428608,
+        -140.5233523888241
+      ],
+      [
+        -2.34250486732674,
+        12.493388897338784
+      ]
+    ],
+    "central_wet_interval_m": [
+      -2.34250486732674,
+      12.493388897338784
+    ],
+    "total_wet_width_m": 15.501037470127516,
+    "total_wet_area_m2": 10.113600986502163,
+    "maximum_depth_m": 0.8743132685490309,
+    "wet_at_window_edge": false
+  },
+  "group_budget": {
+    "model_id": "accepted-physical-surface-region-ledger-v1",
+    "initial": 0.0,
+    "final": 4682.976657851987,
+    "input": 2596.74857239054,
+    "evap": 20.62138647113938,
+    "seep": 145.07365489206217,
+    "surface_in": 259421.13718592114,
+    "surface_out": 131122.7542513222,
+    "ground_in": 0.0,
+    "ground_out": 126046.4598077743,
+    "residual": -2.3646862246096134e-11,
+    "max_step_residual": 1.1823431123048067e-11
+  },
+  "whole_budget": {
+    "initial": 2726721.75027059,
+    "final": 3887496.301747283,
+    "input": 4556999.531366565,
+    "evap": 3453.558140826439,
+    "seep": 38006.663266707284,
+    "outlet": 3354764.758482135,
+    "residual": 2.039596438407898e-07,
+    "substeps": 70,
+    "retries": 1
+  },
+  "passages": [
+    {
+      "inlet": 98196,
+      "spring": 103995,
+      "inlet_z": 1249.7194065436527,
+      "spring_z": 1230.34010525203,
+      "length_m": 764.0874249775792,
+      "side_m": 1.21,
+      "capacity_m3": 1118.7003989096736,
+      "initial_m3": 0.0,
+      "final_m3": 1102.7845741796216,
+      "intake_m3": 126046.4598077743,
+      "return_m3": 124943.67523359465,
+      "moment_m3": 1102.7845741796216,
+      "moment_return_m3s": 2.845864429316022,
+      "day_end_m3": [
+        9.836462022263163,
+        21.761001811625192,
+        8.763239744436135,
+        7.870090595692261,
+        1102.7845741796216
+      ]
+    }
+  ],
+  "snapshot_surface_m3": 3886393.5171734146,
+  "passage_model": "bounded-sloping-passage-v1"
+}

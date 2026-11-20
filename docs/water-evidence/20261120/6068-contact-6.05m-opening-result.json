@@ -1,0 +1,53 @@
+{
+  "node": 6068,
+  "day": 85,
+  "hour": 7.5,
+  "initial_state": "empty surface on new bed at weather year 0 day 0",
+  "hydro": "mapped",
+  "source_rock_sha256": "e23189e3d6a8673a0c86408edf5dad31822e30ddd19952b7c3bdd7e38da347b1",
+  "bed_sha256": "473e07db067ca78419e291b7c554a4acf5978ce0236653ebcd304dbc7da55df0",
+  "weather_sha256": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+  "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+  "step": 5400.0,
+  "source_cells": 119136,
+  "seconds": 183.81300000000192,
+  "budget": {
+    "initial": 0.0,
+    "input": 13791564.115011815,
+    "final": 921608.0408994178,
+    "outlet": 12635827.42212461,
+    "evap": 13187.871066010846,
+    "seep": 220940.78092177052,
+    "residual": 6.05359673500061e-09,
+    "substeps": 1425,
+    "retries": 4,
+    "maximum_surface_froude": 2.5070177011221393
+  },
+  "section": {
+    "center_xz_m": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "normal_xz": [
+      -0.6140577995640307,
+      -0.7892610587090818
+    ],
+    "radius_m": 200,
+    "wet_intervals_m": [
+      [
+        -6.352983982469159,
+        13.498655835239537
+      ]
+    ],
+    "central_wet_interval_m": [
+      -6.352983982469159,
+      13.498655835239537
+    ],
+    "total_wet_width_m": 19.851639817708698,
+    "total_wet_area_m2": 3.968166384883788,
+    "maximum_depth_m": 0.3392653094444995,
+    "wet_at_window_edge": false
+  },
+  "passage_count": 158,
+  "total_passage_capacity_m3": 4463239.291157006
+}

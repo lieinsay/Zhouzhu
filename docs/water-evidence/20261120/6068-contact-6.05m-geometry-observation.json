@@ -1,0 +1,103 @@
+{
+  "cross": {
+    "200": {
+      "max_single_crossing_m3s": 3.295217628412389,
+      "crossing_xz_m": [
+        24763.576591125217,
+        -32363.576591125217
+      ],
+      "offset_m": 3.379086318824519,
+      "upstream_node": 72335,
+      "downstream_node": 72334,
+      "directed_downstream_sum_m3s": 3.2956112721687383,
+      "directed_upstream_sum_m3s": 5.6202719814979305e-05,
+      "topographic_area_km2": 79.93519531249996
+    },
+    "500": {
+      "max_single_crossing_m3s": 3.295217628412389,
+      "crossing_xz_m": [
+        24763.576591125217,
+        -32363.576591125217
+      ],
+      "offset_m": 3.379086318824519,
+      "upstream_node": 72335,
+      "downstream_node": 72334,
+      "directed_downstream_sum_m3s": 3.331127093873378,
+      "directed_upstream_sum_m3s": 0.0026865234243787753,
+      "topographic_area_km2": 79.93519531249996
+    },
+    "1000": {
+      "max_single_crossing_m3s": 3.295217628412389,
+      "crossing_xz_m": [
+        24763.576591125217,
+        -32363.576591125217
+      ],
+      "offset_m": 3.379086318824519,
+      "upstream_node": 72335,
+      "downstream_node": 72334,
+      "directed_downstream_sum_m3s": 3.334339870364418,
+      "directed_upstream_sum_m3s": 0.014294948573309625,
+      "topographic_area_km2": 79.93519531249996
+    },
+    "2000": {
+      "max_single_crossing_m3s": 3.295217628412389,
+      "crossing_xz_m": [
+        24763.576591125217,
+        -32363.576591125217
+      ],
+      "offset_m": 3.379086318824519,
+      "upstream_node": 72335,
+      "downstream_node": 72334,
+      "directed_downstream_sum_m3s": 3.33522546329544,
+      "directed_upstream_sum_m3s": 1.9466843780004284,
+      "topographic_area_km2": 79.93519531249996
+    },
+    "nearest_0.1m3s": {
+      "distance_m": 3.530096225530828,
+      "xz_m": [
+        24762.5,
+        -32362.5
+      ],
+      "annual_mean_m3s": 3.295233430200182
+    },
+    "nearest_1m3s": {
+      "distance_m": 3.530096225530828,
+      "xz_m": [
+        24762.5,
+        -32362.5
+      ],
+      "annual_mean_m3s": 3.295233430200182
+    },
+    "nearest_3m3s": {
+      "distance_m": 3.530096225530828,
+      "xz_m": [
+        24762.5,
+        -32362.5
+      ],
+      "annual_mean_m3s": 3.295233430200182
+    }
+  },
+  "nearest_node_xz": [
+    24765.625,
+    -32359.375
+  ],
+  "nearby_bed_z": 1252.610582928551,
+  "nearby_rock_z": 1246.9410476533587,
+  "nearby_cover_m": 5.6695352751921355,
+  "branch_length_m": 3206.307716974935,
+  "deepest_geometric_depression_on_branch": {
+    "xz": [
+      24843.75,
+      -32431.25
+    ],
+    "distance_to_story_m": 105.10537135540741,
+    "bottom": 1252.6199997263998,
+    "spill": 1252.6341510422267,
+    "relative_depth_m": 0.014151315826893551,
+    "bounding_box_m": [
+      37.5,
+      31.25
+    ],
+    "nodes": 39
+  }
+}

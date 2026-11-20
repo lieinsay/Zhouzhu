@@ -1,0 +1,13 @@
+{
+  "scope": "same stage, currently wet path, removal of every loose grain down to intact rock; potential only",
+  "median_loose_m": 7.21603333024424,
+  "max_loose_m": 18.09659091269191,
+  "largest_fixed_head_depth_to_rock_m": 18.55807689744256,
+  "location_xz_m": [
+    25150.0,
+    -32350.0
+  ],
+  "actual_depth_at_bound_max_m": 0.4614859847506523,
+  "measured_gt3_m": 0.0,
+  "maximum_continuous_gt3_m_with_all_loose_removed": 946.7396973023057
+}

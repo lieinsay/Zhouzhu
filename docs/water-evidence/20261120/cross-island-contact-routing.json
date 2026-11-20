@@ -1,0 +1,4279 @@
+[
+  {
+    "seed": 7,
+    "node": 1217,
+    "island": 0,
+    "rain_mm": 417.9052710533142,
+    "native_land_km2": 1271.22,
+    "limestone_area_fraction": 0.7290293314034287,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.22920501598495877,
+        0.449044398999098,
+        0.747193000557371,
+        1.626953769945674,
+        2.910675959651639,
+        4.765512385024925,
+        9.107327150129015,
+        14.593277295569107
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.017920111197946,
+      "minimum": 0.11253319935314364,
+      "maximum": 15.595695618821942
+    },
+    "main_mouth_xz_m": [
+      -8049.999999999993,
+      -17950.0
+    ],
+    "topographic_trunk_m": 27791.883092036784,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "4ef14d5648c37da53d6f198ffdf11b44e1fc15cab36cd11c3538063d1da282b7",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 5.096096478753065,
+        "max_class_budget_error_m3yr": 2.193450927734375e-05,
+        "island_exit_m3s": 5.096096478753114,
+        "main_mouth_m3s": 0.761708991055716,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 517,
+        "depressions": 53,
+        "eligible_on_fixed_trunk": 7,
+        "dry_inlets_on_main": 3,
+        "captured_at_any_inlet_m3s": 20.81632134463218,
+        "island_input_m3s": 5.096096478753065,
+        "max_class_budget_error_m3yr": 2.1457672119140625e-05,
+        "island_exit_m3s": 5.096096478753114,
+        "main_mouth_m3s": 0.7617089910557161,
+        "separate_rim_returns": 59,
+        "finite_capacity_m3s_percentiles": [
+          0.16915788382088917,
+          6.066067863011328,
+          15.361668391421672
+        ]
+      },
+      "6.05": {
+        "contacts": 517,
+        "depressions": 53,
+        "eligible_on_fixed_trunk": 7,
+        "dry_inlets_on_main": 7,
+        "captured_at_any_inlet_m3s": 21.212317394947927,
+        "island_input_m3s": 5.096096478753065,
+        "max_class_budget_error_m3yr": 2.2172927856445312e-05,
+        "island_exit_m3s": 5.096096478753115,
+        "main_mouth_m3s": 0.7617089910557161,
+        "separate_rim_returns": 59,
+        "finite_capacity_m3s_percentiles": [
+          12.365516321270778,
+          443.43225081620346,
+          1122.9447716265217
+        ]
+      }
+    }
+  },
+  {
+    "seed": 7,
+    "node": 1345,
+    "island": 0,
+    "rain_mm": 413.83108496665955,
+    "native_land_km2": 1398.5999999999997,
+    "limestone_area_fraction": 0.4898326898326899,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.18850307425488544,
+        0.3497360320168543,
+        0.5280056183228307,
+        1.0235386984351669,
+        2.6320739715300165,
+        5.774050143584441,
+        9.136025030019741,
+        15.790942360515741
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.8433433924529098,
+      "minimum": 0.09122009110592054,
+      "maximum": 17.17271092880928
+    },
+    "main_mouth_xz_m": [
+      -14699.999999999996,
+      -15100.0
+    ],
+    "topographic_trunk_m": 33675.945135393384,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "22f2c0033b6a888070002796e9720f688f459201b7fec3e9e1124ab4b6ec2dfc",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 4.005952029851686,
+        "max_class_budget_error_m3yr": 1.33514404296875e-05,
+        "island_exit_m3s": 4.00595202985166,
+        "main_mouth_m3s": 0.6186477623852105,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 215,
+        "depressions": 3,
+        "eligible_on_fixed_trunk": 3,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 7.591883839875406,
+        "island_input_m3s": 4.005952029851686,
+        "max_class_budget_error_m3yr": 1.2874603271484375e-05,
+        "island_exit_m3s": 4.00595202985166,
+        "main_mouth_m3s": 0.6186477623852104,
+        "separate_rim_returns": 22,
+        "finite_capacity_m3s_percentiles": [
+          0.30934620200409735,
+          3.2691550679948556,
+          13.222411503581212
+        ]
+      },
+      "6.05": {
+        "contacts": 215,
+        "depressions": 3,
+        "eligible_on_fixed_trunk": 3,
+        "dry_inlets_on_main": 3,
+        "captured_at_any_inlet_m3s": 8.19908047363933,
+        "island_input_m3s": 4.005952029851686,
+        "max_class_budget_error_m3yr": 1.2874603271484375e-05,
+        "island_exit_m3s": 4.00595202985166,
+        "main_mouth_m3s": 0.6186477623852104,
+        "separate_rim_returns": 22,
+        "finite_capacity_m3s_percentiles": [
+          22.613344547719027,
+          238.97668519463616,
+          966.5641444605328
+        ]
+      }
+    }
+  },
+  {
+    "seed": 7,
+    "node": 1594,
+    "island": 0,
+    "rain_mm": 508.125901222229,
+    "native_land_km2": 5564.959999999999,
+    "limestone_area_fraction": 0.8082094630209983,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.281265917095219,
+        0.44236002071263314,
+        0.6619968428393909,
+        1.2817171003127363,
+        3.196899191140453,
+        6.635464739884109,
+        10.479947249412419,
+        15.708847416648657
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.0271859935122258,
+      "minimum": 0.15844331545004958,
+      "maximum": 19.216775501892236
+    },
+    "main_mouth_xz_m": [
+      -21100.0,
+      38300.0
+    ],
+    "topographic_trunk_m": 68254.83399593904,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "f7301458f34a0c086d76fc680f32ae6c1c59add4651f9b6dbc2bfe8610f8b2da",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 21.098195307411114,
+        "max_class_budget_error_m3yr": 5.7220458984375e-06,
+        "island_exit_m3s": 21.098195307411107,
+        "main_mouth_m3s": 2.182204867002808,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 273,
+        "depressions": 62,
+        "eligible_on_fixed_trunk": 5,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 30.53689141027782,
+        "island_input_m3s": 21.098195307411114,
+        "max_class_budget_error_m3yr": 7.62939453125e-06,
+        "island_exit_m3s": 21.098195307411103,
+        "main_mouth_m3s": 2.182204867002808,
+        "separate_rim_returns": 96,
+        "finite_capacity_m3s_percentiles": [
+          0.0206768486456429,
+          2.6559704063720853,
+          6.229303698894757
+        ]
+      },
+      "6.05": {
+        "contacts": 273,
+        "depressions": 62,
+        "eligible_on_fixed_trunk": 5,
+        "dry_inlets_on_main": 5,
+        "captured_at_any_inlet_m3s": 35.88248810001926,
+        "island_input_m3s": 21.098195307411114,
+        "max_class_budget_error_m3yr": 5.7220458984375e-06,
+        "island_exit_m3s": 21.098195307411103,
+        "main_mouth_m3s": 2.1822048670028074,
+        "separate_rim_returns": 96,
+        "finite_capacity_m3s_percentiles": [
+          1.511486805255063,
+          194.1526145100103,
+          455.3648628070822
+        ]
+      }
+    }
+  },
+  {
+    "seed": 7,
+    "node": 3109,
+    "island": 0,
+    "rain_mm": 2251.0056495666504,
+    "native_land_km2": 935.98,
+    "limestone_area_fraction": 0.7200136042792936,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.16753649883673521,
+        0.43354962288315085,
+        0.8315783363741958,
+        1.6188208239199917,
+        3.13792536435878,
+        5.744366927310027,
+        7.948164014387589,
+        9.904870021807756
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.0270556846139747,
+      "minimum": 0.08506214662999327,
+      "maximum": 11.295284145960876
+    },
+    "main_mouth_xz_m": [
+      14049.999999999993,
+      -12450.000000000004
+    ],
+    "topographic_trunk_m": 28079.75105768082,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "8bd036d17603019cd7041ee8c96f611c2065c61b26a2fb087af0e1f0c7b34096",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 43.49672692139382,
+        "max_class_budget_error_m3yr": 0.0001316070556640625,
+        "island_exit_m3s": 43.49672692139336,
+        "main_mouth_m3s": 5.58207356622157,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 226,
+        "depressions": 27,
+        "eligible_on_fixed_trunk": 6,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 68.1547567350646,
+        "island_input_m3s": 43.49672692139382,
+        "max_class_budget_error_m3yr": 0.0001277923583984375,
+        "island_exit_m3s": 43.49672692139337,
+        "main_mouth_m3s": 5.58207356622157,
+        "separate_rim_returns": 45,
+        "finite_capacity_m3s_percentiles": [
+          0.42682005715066135,
+          3.198111879324909,
+          9.188599754659645
+        ]
+      },
+      "6.05": {
+        "contacts": 226,
+        "depressions": 27,
+        "eligible_on_fixed_trunk": 6,
+        "dry_inlets_on_main": 6,
+        "captured_at_any_inlet_m3s": 107.5428287368154,
+        "island_input_m3s": 43.49672692139382,
+        "max_class_budget_error_m3yr": 0.0001277923583984375,
+        "island_exit_m3s": 43.49672692139336,
+        "main_mouth_m3s": 5.5820735662215695,
+        "separate_rim_returns": 45,
+        "finite_capacity_m3s_percentiles": [
+          31.200735453339078,
+          233.783396598383,
+          671.6907167990798
+        ]
+      }
+    }
+  },
+  {
+    "seed": 7,
+    "node": 4354,
+    "island": 0,
+    "rain_mm": 2174.278497695923,
+    "native_land_km2": 4317.64,
+    "limestone_area_fraction": 0.6316224449776575,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.2182937804038875,
+        0.44247825623327913,
+        0.8087027131881879,
+        1.6845496420411503,
+        3.2916054887470687,
+        5.682611546383492,
+        9.161976901419616,
+        12.063352267621474
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.0725461264132845,
+      "minimum": 0.1281333586428119,
+      "maximum": 12.85032621827922
+    },
+    "main_mouth_xz_m": [
+      11450.0,
+      -35050.0
+    ],
+    "topographic_trunk_m": 53275.44007200505,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "27244aa741aeb7605d4fa1a2b327b971de8674f930c45506ee277797962de9d4",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 219.53374998747807,
+        "max_class_budget_error_m3yr": 0.0027923583984375,
+        "island_exit_m3s": 219.53374998746963,
+        "main_mouth_m3s": 27.410844012241874,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 2081,
+        "depressions": 139,
+        "eligible_on_fixed_trunk": 16,
+        "dry_inlets_on_main": 4,
+        "captured_at_any_inlet_m3s": 736.967252939553,
+        "island_input_m3s": 219.53374998747807,
+        "max_class_budget_error_m3yr": 0.0028076171875,
+        "island_exit_m3s": 219.53374998746958,
+        "main_mouth_m3s": 27.41084401224188,
+        "separate_rim_returns": 120,
+        "finite_capacity_m3s_percentiles": [
+          0.30435283849407546,
+          5.864412468100843,
+          17.757358539873167
+        ]
+      },
+      "6.05": {
+        "contacts": 2081,
+        "depressions": 139,
+        "eligible_on_fixed_trunk": 16,
+        "dry_inlets_on_main": 11,
+        "captured_at_any_inlet_m3s": 1381.9087564599533,
+        "island_input_m3s": 219.53374998747807,
+        "max_class_budget_error_m3yr": 0.0028076171875,
+        "island_exit_m3s": 219.53374998746958,
+        "main_mouth_m3s": 27.410844012241867,
+        "separate_rim_returns": 120,
+        "finite_capacity_m3s_percentiles": [
+          22.24832746080281,
+          428.691152023089,
+          1298.0707838598717
+        ]
+      }
+    }
+  },
+  {
+    "seed": 7,
+    "node": 6846,
+    "island": 0,
+    "rain_mm": 583.7746262550354,
+    "native_land_km2": 599.7,
+    "limestone_area_fraction": 0.627252515146462,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.09976314447793763,
+        0.3056591920658949,
+        0.704556366645312,
+        1.5887493137690003,
+        3.9122507410386267,
+        8.279423753793669,
+        14.914873977600902,
+        23.969844190785444
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.1501441479540764,
+      "minimum": 0.04804568572896409,
+      "maximum": 32.76158699743909
+    },
+    "main_mouth_xz_m": [
+      -11850.0,
+      6750.000000000002
+    ],
+    "topographic_trunk_m": 17189.444430272833,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "a3f61a177ed53e99e2a3cec78949066263e5e9dfceb1e5d489d246597cfb2dee",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 4.667981458259371,
+        "max_class_budget_error_m3yr": 1.8596649169921875e-05,
+        "island_exit_m3s": 4.6679814582593995,
+        "main_mouth_m3s": 0.5218810987475676,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 213,
+        "depressions": 13,
+        "eligible_on_fixed_trunk": 5,
+        "dry_inlets_on_main": 2,
+        "captured_at_any_inlet_m3s": 8.683773106695831,
+        "island_input_m3s": 4.667981458259371,
+        "max_class_budget_error_m3yr": 1.8596649169921875e-05,
+        "island_exit_m3s": 4.6679814582594,
+        "main_mouth_m3s": 0.5218810987475679,
+        "separate_rim_returns": 24,
+        "finite_capacity_m3s_percentiles": [
+          0.7403441172726416,
+          3.5470395896539206,
+          11.456711723734932
+        ]
+      },
+      "6.05": {
+        "contacts": 213,
+        "depressions": 13,
+        "eligible_on_fixed_trunk": 5,
+        "dry_inlets_on_main": 5,
+        "captured_at_any_inlet_m3s": 9.297944396796304,
+        "island_input_m3s": 4.667981458259371,
+        "max_class_budget_error_m3yr": 1.8596649169921875e-05,
+        "island_exit_m3s": 4.6679814582594,
+        "main_mouth_m3s": 0.5218810987475678,
+        "separate_rim_returns": 24,
+        "finite_capacity_m3s_percentiles": [
+          54.119483282168765,
+          259.29016695728376,
+          837.490707544806
+        ]
+      }
+    }
+  },
+  {
+    "seed": 7,
+    "node": 7227,
+    "island": 0,
+    "rain_mm": 2376.437187194824,
+    "native_land_km2": 553.56,
+    "limestone_area_fraction": 0.8733049112411783,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.06913725655736655,
+        0.23766206236502863,
+        0.7162185959023042,
+        1.8598734342883338,
+        3.4428359270568936,
+        4.588857504265849,
+        5.3212313927234955,
+        7.495506016929114
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.9311981268942888,
+      "minimum": 0.02788189724157073,
+      "maximum": 9.202049120796733
+    },
+    "main_mouth_xz_m": [
+      8350.000000000002,
+      9050.000000000004
+    ],
+    "topographic_trunk_m": 25758.430714121176,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "7088805ee4263d9dfdcfc2328bb2ae8207c8d3f1cc4af5bbfcecd965f4a8783d",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 34.27806176292728,
+        "max_class_budget_error_m3yr": 1.71661376953125e-05,
+        "island_exit_m3s": 34.27806176292721,
+        "main_mouth_m3s": 5.87831302889857,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 217,
+        "depressions": 19,
+        "eligible_on_fixed_trunk": 16,
+        "dry_inlets_on_main": 1,
+        "captured_at_any_inlet_m3s": 69.08200050327608,
+        "island_input_m3s": 34.27806176292728,
+        "max_class_budget_error_m3yr": 1.52587890625e-05,
+        "island_exit_m3s": 34.27806176292721,
+        "main_mouth_m3s": 5.878313028898569,
+        "separate_rim_returns": 40,
+        "finite_capacity_m3s_percentiles": [
+          0.1701039670525278,
+          5.00921901287637,
+          16.00770164629311
+        ]
+      },
+      "6.05": {
+        "contacts": 217,
+        "depressions": 19,
+        "eligible_on_fixed_trunk": 16,
+        "dry_inlets_on_main": 16,
+        "captured_at_any_inlet_m3s": 92.46502512491955,
+        "island_input_m3s": 34.27806176292728,
+        "max_class_budget_error_m3yr": 1.811981201171875e-05,
+        "island_exit_m3s": 34.27806176292721,
+        "main_mouth_m3s": 5.878313028898571,
+        "separate_rim_returns": 40,
+        "finite_capacity_m3s_percentiles": [
+          12.434675425049207,
+          366.1761312060912,
+          1170.1700890445088
+        ]
+      }
+    }
+  },
+  {
+    "seed": 7,
+    "node": 7271,
+    "island": 0,
+    "rain_mm": 97.96725958585739,
+    "native_land_km2": 737.3299999999999,
+    "limestone_area_fraction": 0.6039064371900417,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.0391376879685731,
+        0.1617554934144318,
+        0.3666984343755169,
+        0.8134765022146783,
+        2.4064477981820778,
+        5.460129800926213,
+        8.675282147312865,
+        16.786509404585086
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.6660664618515515,
+      "minimum": 0.008827561610570479,
+      "maximum": 25.878329239873946
+    },
+    "main_mouth_xz_m": [
+      -18350.0,
+      -7550.0
+    ],
+    "topographic_trunk_m": 20905.73952066306,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "733c72d904fcdff72be10025965b907150cde15596c214fa831856f0026665d0",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 0.05249034543996457,
+        "max_class_budget_error_m3yr": 4.470348358154297e-08,
+        "island_exit_m3s": 0.052490345439964496,
+        "main_mouth_m3s": 0.00810861276140151,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 180,
+        "depressions": 19,
+        "eligible_on_fixed_trunk": 5,
+        "dry_inlets_on_main": 5,
+        "captured_at_any_inlet_m3s": 0.09646862808398327,
+        "island_input_m3s": 0.05249034543996457,
+        "max_class_budget_error_m3yr": 4.470348358154297e-08,
+        "island_exit_m3s": 0.052490345439964496,
+        "main_mouth_m3s": 0.008108612761401509,
+        "separate_rim_returns": 56,
+        "finite_capacity_m3s_percentiles": [
+          0.4608321500438078,
+          3.36020081500647,
+          10.2521721121894
+        ]
+      },
+      "6.05": {
+        "contacts": 180,
+        "depressions": 19,
+        "eligible_on_fixed_trunk": 5,
+        "dry_inlets_on_main": 5,
+        "captured_at_any_inlet_m3s": 0.09646862808398327,
+        "island_input_m3s": 0.05249034543996457,
+        "max_class_budget_error_m3yr": 4.470348358154297e-08,
+        "island_exit_m3s": 0.052490345439964496,
+        "main_mouth_m3s": 0.008108612761401509,
+        "separate_rim_returns": 56,
+        "finite_capacity_m3s_percentiles": [
+          33.687034526671674,
+          245.63216967590617,
+          749.4383277813267
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 175,
+    "island": 0,
+    "rain_mm": 597.1719026565552,
+    "native_land_km2": 1513.1199999999997,
+    "limestone_area_fraction": 0.5738154717845687,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.049295942948126725,
+        0.2224880215837351,
+        0.6362491086437042,
+        1.880275378046158,
+        3.639180643720751,
+        5.576645113200236,
+        7.556275754513918,
+        12.370526922962782
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.9736086327610303,
+      "minimum": 0.017976345390937926,
+      "maximum": 16.022085360163096
+    },
+    "main_mouth_xz_m": [
+      -12850.0,
+      -17950.0
+    ],
+    "topographic_trunk_m": 38048.737341529166,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "472e5c50e4d01984affa0e27c85c33fbe35b3a451b39c054f4499733cf31d4d7",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 13.091063887073167,
+        "max_class_budget_error_m3yr": 1.430511474609375e-05,
+        "island_exit_m3s": 13.091063887073215,
+        "main_mouth_m3s": 2.1801043153688573,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 459,
+        "depressions": 43,
+        "eligible_on_fixed_trunk": 6,
+        "dry_inlets_on_main": 3,
+        "captured_at_any_inlet_m3s": 26.110323495584257,
+        "island_input_m3s": 13.091063887073167,
+        "max_class_budget_error_m3yr": 1.430511474609375e-05,
+        "island_exit_m3s": 13.091063887073213,
+        "main_mouth_m3s": 2.1801043153688586,
+        "separate_rim_returns": 15,
+        "finite_capacity_m3s_percentiles": [
+          0.4980460802143868,
+          4.462914686158802,
+          15.922585160694455
+        ]
+      },
+      "6.05": {
+        "contacts": 459,
+        "depressions": 43,
+        "eligible_on_fixed_trunk": 6,
+        "dry_inlets_on_main": 6,
+        "captured_at_any_inlet_m3s": 29.961002291370743,
+        "island_input_m3s": 13.091063887073167,
+        "max_class_budget_error_m3yr": 1.52587890625e-05,
+        "island_exit_m3s": 13.091063887073213,
+        "main_mouth_m3s": 2.1801043153688577,
+        "separate_rim_returns": 15,
+        "finite_capacity_m3s_percentiles": [
+          36.407389324856375,
+          326.24104266147606,
+          1163.9480362018885
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 262,
+    "island": 0,
+    "rain_mm": 266.09423756599426,
+    "native_land_km2": 1404.18,
+    "limestone_area_fraction": 0.7812531156974177,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.051159903614390365,
+        0.20107825247318406,
+        0.6002543781190816,
+        1.6980161845979183,
+        3.2228850871747152,
+        4.613098310740422,
+        5.523404871593385,
+        7.446946457101355
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.8507381991477783,
+      "minimum": 0.021762403517318812,
+      "maximum": 9.5053100344946
+    },
+    "main_mouth_xz_m": [
+      -12550.000000000002,
+      -7149.999999999993
+    ],
+    "topographic_trunk_m": 30057.568516986023,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "e8a6fbf4699b79de29e022b73b4b98891b7f6b9f282f96d1ee7ec7e24bb739fd",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 2.5492618620694936,
+        "max_class_budget_error_m3yr": 1.1324882507324219e-06,
+        "island_exit_m3s": 2.5492618620694896,
+        "main_mouth_m3s": 0.5153550839968624,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 565,
+        "depressions": 41,
+        "eligible_on_fixed_trunk": 10,
+        "dry_inlets_on_main": 8,
+        "captured_at_any_inlet_m3s": 10.861248648911456,
+        "island_input_m3s": 2.5492618620694936,
+        "max_class_budget_error_m3yr": 1.1920928955078125e-06,
+        "island_exit_m3s": 2.549261862069489,
+        "main_mouth_m3s": 0.5153550839968625,
+        "separate_rim_returns": 50,
+        "finite_capacity_m3s_percentiles": [
+          0.4736999266940448,
+          6.079135188125061,
+          17.984089774886247
+        ]
+      },
+      "6.05": {
+        "contacts": 565,
+        "depressions": 41,
+        "eligible_on_fixed_trunk": 10,
+        "dry_inlets_on_main": 10,
+        "captured_at_any_inlet_m3s": 10.887915871374918,
+        "island_input_m3s": 2.5492618620694936,
+        "max_class_budget_error_m3yr": 1.1920928955078125e-06,
+        "island_exit_m3s": 2.549261862069489,
+        "main_mouth_m3s": 0.5153550839968625,
+        "separate_rim_returns": 50,
+        "finite_capacity_m3s_percentiles": [
+          34.62767470608804,
+          444.38747807679215,
+          1314.6449376845003
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 518,
+    "island": 0,
+    "rain_mm": 1675.1186847686768,
+    "native_land_km2": 400.3299999999999,
+    "limestone_area_fraction": 0.7773836584817526,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.09262648577977876,
+        0.2795687961351434,
+        0.7614417691250315,
+        2.099924718870312,
+        3.9176884637063436,
+        5.431657690854689,
+        6.628623694325554,
+        12.972397683719224
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.0753238812333126,
+      "minimum": 0.02905743675558928,
+      "maximum": 16.545972644993277
+    },
+    "main_mouth_xz_m": [
+      -4050.0,
+      6250.000000000002
+    ],
+    "topographic_trunk_m": 15418.733752154178,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "310e1e53c1399613f74591369dc5c33e124e532ad5fa55276ed6be4b7b60e473",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 18.511975460061684,
+        "max_class_budget_error_m3yr": 2.86102294921875e-05,
+        "island_exit_m3s": 18.51197546006176,
+        "main_mouth_m3s": 3.521777593361533,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 131,
+        "depressions": 14,
+        "eligible_on_fixed_trunk": 8,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 26.74226572455215,
+        "island_input_m3s": 18.511975460061684,
+        "max_class_budget_error_m3yr": 2.765655517578125e-05,
+        "island_exit_m3s": 18.51197546006176,
+        "main_mouth_m3s": 3.521777593361533,
+        "separate_rim_returns": 33,
+        "finite_capacity_m3s_percentiles": [
+          0.4650562651797231,
+          4.03468458391578,
+          16.05384571804809
+        ]
+      },
+      "6.05": {
+        "contacts": 131,
+        "depressions": 14,
+        "eligible_on_fixed_trunk": 8,
+        "dry_inlets_on_main": 8,
+        "captured_at_any_inlet_m3s": 37.54782310033847,
+        "island_input_m3s": 18.511975460061684,
+        "max_class_budget_error_m3yr": 2.765655517578125e-05,
+        "island_exit_m3s": 18.51197546006176,
+        "main_mouth_m3s": 3.521777593361534,
+        "separate_rim_returns": 33,
+        "finite_capacity_m3s_percentiles": [
+          33.995819216313414,
+          294.9372322865934,
+          1173.5432411526324
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 591,
+    "island": 0,
+    "rain_mm": 2713.0119800567627,
+    "native_land_km2": 417.16999999999996,
+    "limestone_area_fraction": 0.7588393220989046,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.0861368691742501,
+        0.3273270340147143,
+        0.7865146612721635,
+        1.8232646793380567,
+        3.1186670107847796,
+        4.307172899521112,
+        5.7430168792740215,
+        8.563521225382773
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.9490207506210883,
+      "minimum": 0.034417768730654476,
+      "maximum": 10.646431486862904
+    },
+    "main_mouth_xz_m": [
+      -5350.000000000002,
+      -13050.0
+    ],
+    "topographic_trunk_m": 19322.896808188438,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "f2e7b8ad2c936bf63884684d01010b8e23fcee973a82b57f6c99f8a9439f28f5",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 31.6013218392748,
+        "max_class_budget_error_m3yr": 3.0517578125e-05,
+        "island_exit_m3s": 31.60132183927468,
+        "main_mouth_m3s": 3.8456972342948834,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 143,
+        "depressions": 15,
+        "eligible_on_fixed_trunk": 7,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 46.55916873870631,
+        "island_input_m3s": 31.6013218392748,
+        "max_class_budget_error_m3yr": 3.147125244140625e-05,
+        "island_exit_m3s": 31.60132183927468,
+        "main_mouth_m3s": 3.8456972342948843,
+        "separate_rim_returns": 38,
+        "finite_capacity_m3s_percentiles": [
+          0.7450029872040105,
+          3.869844581192762,
+          16.432738968397803
+        ]
+      },
+      "6.05": {
+        "contacts": 143,
+        "depressions": 15,
+        "eligible_on_fixed_trunk": 7,
+        "dry_inlets_on_main": 7,
+        "captured_at_any_inlet_m3s": 61.233626924905124,
+        "island_input_m3s": 31.6013218392748,
+        "max_class_budget_error_m3yr": 3.24249267578125e-05,
+        "island_exit_m3s": 31.60132183927468,
+        "main_mouth_m3s": 3.845697234294883,
+        "separate_rim_returns": 38,
+        "finite_capacity_m3s_percentiles": [
+          54.460048740152494,
+          282.88735498836445,
+          1201.2405057754243
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 804,
+    "island": 0,
+    "rain_mm": 906.1823487281799,
+    "native_land_km2": 2102.24,
+    "limestone_area_fraction": 0.5370715681051322,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.08420219425988384,
+        0.28880750879228356,
+        0.6125923484107145,
+        1.6189993586451858,
+        3.2812083578363063,
+        5.912974039152207,
+        8.546853152650623,
+        12.323406666415236
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.9423673459224902,
+      "minimum": 0.025596772888102668,
+      "maximum": 14.511828504408875
+    },
+    "main_mouth_xz_m": [
+      18700.000000000007,
+      20100.0
+    ],
+    "topographic_trunk_m": 50941.125496954286,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "1ff60fa303560333ca9a64a8558368e562a2ddd221d0a9d93e3bd15f5409c152",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 31.833331604052383,
+        "max_class_budget_error_m3yr": 1.9073486328125e-05,
+        "island_exit_m3s": 31.83333160405232,
+        "main_mouth_m3s": 4.256964261020042,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 222,
+        "depressions": 16,
+        "eligible_on_fixed_trunk": 5,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 33.542266535645965,
+        "island_input_m3s": 31.833331604052383,
+        "max_class_budget_error_m3yr": 1.9073486328125e-05,
+        "island_exit_m3s": 31.83333160405232,
+        "main_mouth_m3s": 4.256964261020041,
+        "separate_rim_returns": 17,
+        "finite_capacity_m3s_percentiles": [
+          0.6039824708219056,
+          3.5250314404965257,
+          13.241611756154487
+        ]
+      },
+      "6.05": {
+        "contacts": 222,
+        "depressions": 16,
+        "eligible_on_fixed_trunk": 5,
+        "dry_inlets_on_main": 5,
+        "captured_at_any_inlet_m3s": 46.78373993155113,
+        "island_input_m3s": 31.833331604052383,
+        "max_class_budget_error_m3yr": 2.09808349609375e-05,
+        "island_exit_m3s": 31.83333160405232,
+        "main_mouth_m3s": 4.256964261020039,
+        "separate_rim_returns": 17,
+        "finite_capacity_m3s_percentiles": [
+          44.15138645632218,
+          257.6813614942473,
+          967.9676914380938
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 833,
+    "island": 0,
+    "rain_mm": 92.22190827131271,
+    "native_land_km2": 2806.5299999999997,
+    "limestone_area_fraction": 0.6781654451107477,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.08467418340743389,
+        0.2571659519570497,
+        0.5408140048500899,
+        1.20403827874896,
+        3.2662570851794537,
+        7.609781395283358,
+        12.553898901160244,
+        30.389164142333875
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.9866132898520353,
+      "minimum": 0.022440610357156335,
+      "maximum": 60.42866428854321
+    },
+    "main_mouth_xz_m": [
+      -21549.999999999993,
+      -20650.000000000004
+    ],
+    "topographic_trunk_m": 52243.207024971416,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "73b3ed36def0b293ef83a27920907ab0455c280282c5af99a3942a2e4a68cb92",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 0.28476911570317337,
+        "max_class_budget_error_m3yr": 2.5331974029541016e-06,
+        "island_exit_m3s": 0.2847691157031704,
+        "main_mouth_m3s": 0.05626252612720907,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 1033,
+        "depressions": 147,
+        "eligible_on_fixed_trunk": 17,
+        "dry_inlets_on_main": 16,
+        "captured_at_any_inlet_m3s": 2.003352597212892,
+        "island_input_m3s": 0.28476911570317337,
+        "max_class_budget_error_m3yr": 2.6226043701171875e-06,
+        "island_exit_m3s": 0.2847691157031703,
+        "main_mouth_m3s": 0.05626252612720904,
+        "separate_rim_returns": 50,
+        "finite_capacity_m3s_percentiles": [
+          0.1749190090346817,
+          5.467765302848931,
+          14.927420711317101
+        ]
+      },
+      "6.05": {
+        "contacts": 1033,
+        "depressions": 147,
+        "eligible_on_fixed_trunk": 17,
+        "dry_inlets_on_main": 17,
+        "captured_at_any_inlet_m3s": 2.005326317008066,
+        "island_input_m3s": 0.28476911570317337,
+        "max_class_budget_error_m3yr": 2.6226043701171875e-06,
+        "island_exit_m3s": 0.2847691157031703,
+        "main_mouth_m3s": 0.05626252612720904,
+        "separate_rim_returns": 50,
+        "finite_capacity_m3s_percentiles": [
+          12.786657129200647,
+          399.69606834787794,
+          1091.201073641433
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 931,
+    "island": 0,
+    "rain_mm": 351.0536253452301,
+    "native_land_km2": 302.79,
+    "limestone_area_fraction": 0.5322280568490813,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.09673100361604477,
+        0.31228112811696684,
+        0.6842977323782774,
+        1.402888830564202,
+        3.321835263233021,
+        7.3204502933832005,
+        12.633644303354279,
+        23.311041981818352
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.0396502495198097,
+      "minimum": 0.0361780130213812,
+      "maximum": 33.044313605663476
+    },
+    "main_mouth_xz_m": [
+      -8050.0,
+      850.0000000000018
+    ],
+    "topographic_trunk_m": 13250.966799187809,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "24d6d0814b2daafe50da0b6bb82d4c75d6364e608f3f77c114223548435b8287",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 0.8820118690699156,
+        "max_class_budget_error_m3yr": 4.0531158447265625e-06,
+        "island_exit_m3s": 0.8820118690699219,
+        "main_mouth_m3s": 0.16240073944993255,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 73,
+        "depressions": 12,
+        "eligible_on_fixed_trunk": 1,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.9970664857609524,
+        "island_input_m3s": 0.8820118690699156,
+        "max_class_budget_error_m3yr": 4.0531158447265625e-06,
+        "island_exit_m3s": 0.8820118690699218,
+        "main_mouth_m3s": 0.16240073944993255,
+        "separate_rim_returns": 34,
+        "finite_capacity_m3s_percentiles": [
+          1.147927284552099,
+          3.278239042412964,
+          9.562063188052196
+        ]
+      },
+      "6.05": {
+        "contacts": 73,
+        "depressions": 12,
+        "eligible_on_fixed_trunk": 1,
+        "dry_inlets_on_main": 1,
+        "captured_at_any_inlet_m3s": 1.0142456523416663,
+        "island_input_m3s": 0.8820118690699156,
+        "max_class_budget_error_m3yr": 3.933906555175781e-06,
+        "island_exit_m3s": 0.8820118690699218,
+        "main_mouth_m3s": 0.16240073944993255,
+        "separate_rim_returns": 34,
+        "finite_capacity_m3s_percentiles": [
+          83.91399355522165,
+          239.64072775293667,
+          698.9910593944223
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 1021,
+    "island": 0,
+    "rain_mm": 202.53820717334747,
+    "native_land_km2": 1146.73,
+    "limestone_area_fraction": 0.41296992317284803,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.13922847574234762,
+        0.369384461969584,
+        0.7275592423226463,
+        1.5442364986532928,
+        4.7251891663161985,
+        10.161549253268387,
+        15.843205676337297,
+        29.548791971546247
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.2974076736045719,
+      "minimum": 0.0379422401388999,
+      "maximum": 45.29726886294601
+    },
+    "main_mouth_xz_m": [
+      -14950.000000000004,
+      13650.0
+    ],
+    "topographic_trunk_m": 23651.323932934632,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "bd5686ae7da38716d5d7875072893d99d960bf7506f067d467145e5815dc773c",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 0.8674074984489926,
+        "max_class_budget_error_m3yr": 1.7642974853515625e-05,
+        "island_exit_m3s": 0.8674074984489664,
+        "main_mouth_m3s": 0.11479699998404354,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 260,
+        "depressions": 25,
+        "eligible_on_fixed_trunk": 6,
+        "dry_inlets_on_main": 4,
+        "captured_at_any_inlet_m3s": 1.5652362730483667,
+        "island_input_m3s": 0.8674074984489926,
+        "max_class_budget_error_m3yr": 1.7642974853515625e-05,
+        "island_exit_m3s": 0.8674074984489664,
+        "main_mouth_m3s": 0.11479699998404352,
+        "separate_rim_returns": 5,
+        "finite_capacity_m3s_percentiles": [
+          0.23935907714755494,
+          4.307836858714013,
+          14.269897554003277
+        ]
+      },
+      "6.05": {
+        "contacts": 260,
+        "depressions": 25,
+        "eligible_on_fixed_trunk": 6,
+        "dry_inlets_on_main": 6,
+        "captured_at_any_inlet_m3s": 1.5696574808248505,
+        "island_input_m3s": 0.8674074984489926,
+        "max_class_budget_error_m3yr": 1.7642974853515625e-05,
+        "island_exit_m3s": 0.8674074984489664,
+        "main_mouth_m3s": 0.11479699998404352,
+        "separate_rim_returns": 5,
+        "finite_capacity_m3s_percentiles": [
+          17.497254684542817,
+          314.90478470517417,
+          1043.1358392596494
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 1114,
+    "island": 0,
+    "rain_mm": 3408.3282947540283,
+    "native_land_km2": 690.1899999999998,
+    "limestone_area_fraction": 0.5897265004322482,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.09809549256687201,
+        0.38415057768176114,
+        1.1233564267518712,
+        2.462131386351525,
+        3.923383274273887,
+        6.31828509874495,
+        9.259723037993739,
+        12.543128016111782
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.2821297352060332,
+      "minimum": 0.03151825423170909,
+      "maximum": 14.943523363588499
+    },
+    "main_mouth_xz_m": [
+      -7250.000000000004,
+      -10250.0
+    ],
+    "topographic_trunk_m": 20637.11037056154,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "67c95d443d881545b62da817c2608d4a7a8a9d4aa6db2dc3cf6f7c6d23563cab",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 94.20985930207362,
+        "max_class_budget_error_m3yr": 7.62939453125e-05,
+        "island_exit_m3s": 94.20985930207394,
+        "main_mouth_m3s": 13.55150004951244,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 336,
+        "depressions": 44,
+        "eligible_on_fixed_trunk": 3,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 193.44329426965004,
+        "island_input_m3s": 94.20985930207362,
+        "max_class_budget_error_m3yr": 8.0108642578125e-05,
+        "island_exit_m3s": 94.20985930207394,
+        "main_mouth_m3s": 13.55150004951244,
+        "separate_rim_returns": 39,
+        "finite_capacity_m3s_percentiles": [
+          0.07449491011076724,
+          6.324095787395252,
+          17.11523945059673
+        ]
+      },
+      "6.05": {
+        "contacts": 336,
+        "depressions": 44,
+        "eligible_on_fixed_trunk": 3,
+        "dry_inlets_on_main": 3,
+        "captured_at_any_inlet_m3s": 248.54559675510905,
+        "island_input_m3s": 94.20985930207362,
+        "max_class_budget_error_m3yr": 8.0108642578125e-05,
+        "island_exit_m3s": 94.20985930207394,
+        "main_mouth_m3s": 13.55150004951244,
+        "separate_rim_returns": 39,
+        "finite_capacity_m3s_percentiles": [
+          5.445610964261411,
+          462.2942065125245,
+          1251.1315936826365
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 1176,
+    "island": 0,
+    "rain_mm": 339.7076725959778,
+    "native_land_km2": 1299.2200000000003,
+    "limestone_area_fraction": 0.718987802938173,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.11329659299469702,
+        0.24582615576020003,
+        0.5029197652632841,
+        1.0919582551841305,
+        2.7489351215057587,
+        6.326375654094246,
+        10.939543107639155,
+        16.929872152907777
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.8386603889065264,
+      "minimum": 0.0600603903802031,
+      "maximum": 22.15181890966521
+    },
+    "main_mouth_xz_m": [
+      -19850.0,
+      -3650.0000000000036
+    ],
+    "topographic_trunk_m": 24602.79579551077,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "10ad7fc585b568543aeaf196ce1f863d96a9fd303637621738686e3a3bf4c22f",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 2.3564376985725795,
+        "max_class_budget_error_m3yr": 4.220008850097656e-05,
+        "island_exit_m3s": 2.356437698572508,
+        "main_mouth_m3s": 0.5092033261436477,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 401,
+        "depressions": 32,
+        "eligible_on_fixed_trunk": 8,
+        "dry_inlets_on_main": 4,
+        "captured_at_any_inlet_m3s": 6.248769898318792,
+        "island_input_m3s": 2.3564376985725795,
+        "max_class_budget_error_m3yr": 4.220008850097656e-05,
+        "island_exit_m3s": 2.356437698572507,
+        "main_mouth_m3s": 0.5092033261436475,
+        "separate_rim_returns": 61,
+        "finite_capacity_m3s_percentiles": [
+          0.47783131969072773,
+          4.316011756023331,
+          16.375268153179434
+        ]
+      },
+      "6.05": {
+        "contacts": 401,
+        "depressions": 32,
+        "eligible_on_fixed_trunk": 8,
+        "dry_inlets_on_main": 8,
+        "captured_at_any_inlet_m3s": 6.3858722887018375,
+        "island_input_m3s": 2.3564376985725795,
+        "max_class_budget_error_m3yr": 4.1961669921875e-05,
+        "island_exit_m3s": 2.3564376985725075,
+        "main_mouth_m3s": 0.5092033261436476,
+        "separate_rim_returns": 61,
+        "finite_capacity_m3s_percentiles": [
+          34.92968136623376,
+          315.502373323687,
+          1197.0393636972226
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 2051,
+    "island": 0,
+    "rain_mm": 299.2788255214691,
+    "native_land_km2": 1782.28,
+    "limestone_area_fraction": 0.6372034697129519,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.18141062039645767,
+        0.29979228447609174,
+        0.5413705302744137,
+        1.1387803083006172,
+        2.800959031988602,
+        5.789370740561819,
+        10.084155809093804,
+        18.186526071620218
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.8778115815585354,
+      "minimum": 0.09029146803024794,
+      "maximum": 22.83400940677993
+    },
+    "main_mouth_xz_m": [
+      -16049.999999999996,
+      -12250.0
+    ],
+    "topographic_trunk_m": 29813.203435596424,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "8342540f5fdd8bcfebdc22d2dc1223c1f30221b357eefcb10034d38222840e47",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 1.831012886255057,
+        "max_class_budget_error_m3yr": 4.76837158203125e-06,
+        "island_exit_m3s": 1.83101288625505,
+        "main_mouth_m3s": 0.18177272849837547,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 300,
+        "depressions": 52,
+        "eligible_on_fixed_trunk": 6,
+        "dry_inlets_on_main": 5,
+        "captured_at_any_inlet_m3s": 3.9676037093501813,
+        "island_input_m3s": 1.831012886255057,
+        "max_class_budget_error_m3yr": 4.5299530029296875e-06,
+        "island_exit_m3s": 1.83101288625505,
+        "main_mouth_m3s": 0.18177272849837553,
+        "separate_rim_returns": 38,
+        "finite_capacity_m3s_percentiles": [
+          0.23081657668142389,
+          3.539549345129033,
+          17.246513578564294
+        ]
+      },
+      "6.05": {
+        "contacts": 300,
+        "depressions": 52,
+        "eligible_on_fixed_trunk": 6,
+        "dry_inlets_on_main": 6,
+        "captured_at_any_inlet_m3s": 4.0265482168567805,
+        "island_input_m3s": 1.831012886255057,
+        "max_class_budget_error_m3yr": 4.76837158203125e-06,
+        "island_exit_m3s": 1.83101288625505,
+        "main_mouth_m3s": 0.18177272849837553,
+        "separate_rim_returns": 38,
+        "finite_capacity_m3s_percentiles": [
+          16.87279411225134,
+          258.74262676092565,
+          1260.727790651276
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 2162,
+    "island": 0,
+    "rain_mm": 334.7001075744629,
+    "native_land_km2": 1526.4499999999996,
+    "limestone_area_fraction": 0.6383624313494275,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.2565537462655194,
+        0.42382079281612467,
+        0.6899877840778705,
+        1.372833977995553,
+        3.58438323019517,
+        7.779351569842793,
+        12.679964270836324,
+        21.55063648959411
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.1250847117840024,
+      "minimum": 0.10499892472434999,
+      "maximum": 31.618379661934906
+    },
+    "main_mouth_xz_m": [
+      3150.0,
+      14450.0
+    ],
+    "topographic_trunk_m": 19789.444430272833,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "efc5622f0f94fd73a6a24383d4318117dae66b446fa767d81b4e2a5194388600",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 2.977002703982974,
+        "max_class_budget_error_m3yr": 2.6226043701171875e-05,
+        "island_exit_m3s": 2.977002703982925,
+        "main_mouth_m3s": 0.37322681260068874,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 499,
+        "depressions": 65,
+        "eligible_on_fixed_trunk": 3,
+        "dry_inlets_on_main": 2,
+        "captured_at_any_inlet_m3s": 9.050830002508123,
+        "island_input_m3s": 2.977002703982974,
+        "max_class_budget_error_m3yr": 2.6464462280273438e-05,
+        "island_exit_m3s": 2.977002703982925,
+        "main_mouth_m3s": 0.3732268126006887,
+        "separate_rim_returns": 34,
+        "finite_capacity_m3s_percentiles": [
+          0.5105789234950864,
+          5.159963173023436,
+          16.954074654686064
+        ]
+      },
+      "6.05": {
+        "contacts": 499,
+        "depressions": 65,
+        "eligible_on_fixed_trunk": 3,
+        "dry_inlets_on_main": 3,
+        "captured_at_any_inlet_m3s": 9.207368748664312,
+        "island_input_m3s": 2.977002703982974,
+        "max_class_budget_error_m3yr": 2.6464462280273438e-05,
+        "island_exit_m3s": 2.977002703982925,
+        "main_mouth_m3s": 0.3732268126006887,
+        "separate_rim_returns": 34,
+        "finite_capacity_m3s_percentiles": [
+          37.32354572643156,
+          377.1955961611418,
+          1239.3503756321807
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 2611,
+    "island": 0,
+    "rain_mm": 628.2781958580017,
+    "native_land_km2": 573.82,
+    "limestone_area_fraction": 0.6914247208764652,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.1346169801217745,
+        0.2593181676840427,
+        0.5095578469652884,
+        1.1121876372292039,
+        2.945951910513043,
+        7.336235872137341,
+        13.065922379485107,
+        17.266629457787705
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.9018748944148163,
+      "minimum": 0.06145381879200374,
+      "maximum": 19.634609416939217
+    },
+    "main_mouth_xz_m": [
+      13150.0,
+      -5450.0
+    ],
+    "topographic_trunk_m": 23660.512242138306,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "4f755c1c64b7c08c35db63e6717cd228c28a0239378cebaa8adb3aea00f45f56",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 3.0816637899631707,
+        "max_class_budget_error_m3yr": 4.410743713378906e-05,
+        "island_exit_m3s": 3.0816637899630916,
+        "main_mouth_m3s": 0.5622489681642332,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 192,
+        "depressions": 45,
+        "eligible_on_fixed_trunk": 8,
+        "dry_inlets_on_main": 4,
+        "captured_at_any_inlet_m3s": 7.714428828297352,
+        "island_input_m3s": 3.0816637899631707,
+        "max_class_budget_error_m3yr": 4.4345855712890625e-05,
+        "island_exit_m3s": 3.081663789963091,
+        "main_mouth_m3s": 0.5622489681642332,
+        "separate_rim_returns": 37,
+        "finite_capacity_m3s_percentiles": [
+          0.9828083309898348,
+          5.657532251164378,
+          15.678541183576273
+        ]
+      },
+      "6.05": {
+        "contacts": 192,
+        "depressions": 45,
+        "eligible_on_fixed_trunk": 8,
+        "dry_inlets_on_main": 8,
+        "captured_at_any_inlet_m3s": 8.096189528152697,
+        "island_input_m3s": 3.0816637899631707,
+        "max_class_budget_error_m3yr": 4.4345855712890625e-05,
+        "island_exit_m3s": 3.081663789963091,
+        "main_mouth_m3s": 0.5622489681642333,
+        "separate_rim_returns": 37,
+        "finite_capacity_m3s_percentiles": [
+          71.84372482694147,
+          413.56811642290023,
+          1146.108313251949
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 2670,
+    "island": 0,
+    "rain_mm": 1723.958969116211,
+    "native_land_km2": 816.8699999999999,
+    "limestone_area_fraction": 0.6457616675031931,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.13500063811913443,
+        0.34388981963770326,
+        0.6811688980922627,
+        1.5400803541249377,
+        3.757628483661211,
+        7.318922105305335,
+        12.66493747687439,
+        26.137474081280708
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.1185555414409463,
+      "minimum": 0.0561212886659829,
+      "maximum": 46.23959817809364
+    },
+    "main_mouth_xz_m": [
+      -9250.0,
+      7650.0
+    ],
+    "topographic_trunk_m": 27669.700551341986,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "cf456ee02255d67c8960f063ad7d504cdbccdc03f45079e2dce39a031eae186f",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 33.52424370366419,
+        "max_class_budget_error_m3yr": 0.00025177001953125,
+        "island_exit_m3s": 33.524243703663835,
+        "main_mouth_m3s": 6.014874694845563,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 269,
+        "depressions": 35,
+        "eligible_on_fixed_trunk": 13,
+        "dry_inlets_on_main": 1,
+        "captured_at_any_inlet_m3s": 56.979418886861986,
+        "island_input_m3s": 33.52424370366419,
+        "max_class_budget_error_m3yr": 0.00025177001953125,
+        "island_exit_m3s": 33.52424370366384,
+        "main_mouth_m3s": 6.014874694845564,
+        "separate_rim_returns": 43,
+        "finite_capacity_m3s_percentiles": [
+          0.6014036881596498,
+          4.184280821786686,
+          14.441976013405935
+        ]
+      },
+      "6.05": {
+        "contacts": 269,
+        "depressions": 35,
+        "eligible_on_fixed_trunk": 13,
+        "dry_inlets_on_main": 13,
+        "captured_at_any_inlet_m3s": 77.02720871161519,
+        "island_input_m3s": 33.52424370366419,
+        "max_class_budget_error_m3yr": 0.000255584716796875,
+        "island_exit_m3s": 33.52424370366384,
+        "main_mouth_m3s": 6.014874694845564,
+        "separate_rim_returns": 43,
+        "finite_capacity_m3s_percentiles": [
+          43.96287630013638,
+          305.8727836142044,
+          1055.714850951092
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 3035,
+    "island": 0,
+    "rain_mm": 2146.9547748565674,
+    "native_land_km2": 751.8299999999999,
+    "limestone_area_fraction": 0.4180333320032455,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.1537845111379441,
+        0.42248291910450925,
+        0.7613677069040521,
+        1.5877581578683513,
+        3.658472180299433,
+        7.422222416479231,
+        10.01016781631087,
+        14.528539549795521
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.100752351451333,
+      "minimum": 0.06955206775374097,
+      "maximum": 17.186660720600173
+    },
+    "main_mouth_xz_m": [
+      -2450.0,
+      -650.0
+    ],
+    "topographic_trunk_m": 38670.0576850888,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "84d87cf30c8dc486558042b33fc61bf4b05fffeab1b27a1cb77255f26c76aa29",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 37.49545176271359,
+        "max_class_budget_error_m3yr": 7.2479248046875e-05,
+        "island_exit_m3s": 37.495451762713785,
+        "main_mouth_m3s": 8.303350328007522,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 142,
+        "depressions": 22,
+        "eligible_on_fixed_trunk": 7,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 51.073643832378856,
+        "island_input_m3s": 37.49545176271359,
+        "max_class_budget_error_m3yr": 7.2479248046875e-05,
+        "island_exit_m3s": 37.495451762713785,
+        "main_mouth_m3s": 8.303350328007522,
+        "separate_rim_returns": 33,
+        "finite_capacity_m3s_percentiles": [
+          0.558368892630464,
+          4.140138071549306,
+          11.870802550859356
+        ]
+      },
+      "6.05": {
+        "contacts": 142,
+        "depressions": 22,
+        "eligible_on_fixed_trunk": 7,
+        "dry_inlets_on_main": 6,
+        "captured_at_any_inlet_m3s": 76.02323545731873,
+        "island_input_m3s": 37.49545176271359,
+        "max_class_budget_error_m3yr": 7.05718994140625e-05,
+        "island_exit_m3s": 37.495451762713785,
+        "main_mouth_m3s": 8.303350328007523,
+        "separate_rim_returns": 33,
+        "finite_capacity_m3s_percentiles": [
+          40.8170136629438,
+          302.6459289965145,
+          867.7609306383824
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 3485,
+    "island": 0,
+    "rain_mm": 2579.030990600586,
+    "native_land_km2": 2875.29,
+    "limestone_area_fraction": 0.7361871903935486,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.24689286316571027,
+        0.4102370826514865,
+        0.6502782953664621,
+        1.393809308188932,
+        2.567183676068463,
+        4.5155569228042065,
+        7.164585563194911,
+        8.795842781761895
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.8881761390526777,
+      "minimum": 0.12376040781603508,
+      "maximum": 9.188753245768897
+    },
+    "main_mouth_xz_m": [
+      -18449.999999999996,
+      36550.0
+    ],
+    "topographic_trunk_m": 45427.774131716345,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "80d539cb256cca845fa2953b807beff876cc1f1cfe872f6a023364f5cc085557",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 145.89417774051898,
+        "max_class_budget_error_m3yr": 0.00089263916015625,
+        "island_exit_m3s": 145.89417774052214,
+        "main_mouth_m3s": 14.075755357264754,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 696,
+        "depressions": 109,
+        "eligible_on_fixed_trunk": 14,
+        "dry_inlets_on_main": 5,
+        "captured_at_any_inlet_m3s": 215.8219868888844,
+        "island_input_m3s": 145.89417774051898,
+        "max_class_budget_error_m3yr": 0.000885009765625,
+        "island_exit_m3s": 145.89417774052214,
+        "main_mouth_m3s": 14.07575535726475,
+        "separate_rim_returns": 87,
+        "finite_capacity_m3s_percentiles": [
+          0.32757283190181236,
+          4.156397959038431,
+          12.706864632269445
+        ]
+      },
+      "6.05": {
+        "contacts": 696,
+        "depressions": 109,
+        "eligible_on_fixed_trunk": 14,
+        "dry_inlets_on_main": 12,
+        "captured_at_any_inlet_m3s": 370.1474724171131,
+        "island_input_m3s": 145.89417774051898,
+        "max_class_budget_error_m3yr": 0.000885009765625,
+        "island_exit_m3s": 145.89417774052214,
+        "main_mouth_m3s": 14.075755357264754,
+        "separate_rim_returns": 87,
+        "finite_capacity_m3s_percentiles": [
+          23.94571927593802,
+          303.8345339825031,
+          928.8774395456393
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 3717,
+    "island": 0,
+    "rain_mm": 2994.06361579895,
+    "native_land_km2": 1037.69,
+    "limestone_area_fraction": 0.5283723141464856,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.21570791234367057,
+        0.3789162590955329,
+        0.6824594081612362,
+        1.484189319957508,
+        2.8789047131998884,
+        5.006072237984939,
+        6.963346202560943,
+        8.350483707063605
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.9223489903797286,
+      "minimum": 0.11435779559554941,
+      "maximum": 9.342079467509356
+    },
+    "main_mouth_xz_m": [
+      -5550.0,
+      17350.0
+    ],
+    "topographic_trunk_m": 29657.56851698602,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "0a2b56c455c1e6175a67215cd796b10da25552aa3604a979cfb2fc4a489b3f8f",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 78.77176247781405,
+        "max_class_budget_error_m3yr": 0.00037384033203125,
+        "island_exit_m3s": 78.77176247781551,
+        "main_mouth_m3s": 9.542184030982453,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 440,
+        "depressions": 37,
+        "eligible_on_fixed_trunk": 11,
+        "dry_inlets_on_main": 3,
+        "captured_at_any_inlet_m3s": 160.0815833556077,
+        "island_input_m3s": 78.77176247781405,
+        "max_class_budget_error_m3yr": 0.000377655029296875,
+        "island_exit_m3s": 78.77176247781551,
+        "main_mouth_m3s": 9.542184030982451,
+        "separate_rim_returns": 49,
+        "finite_capacity_m3s_percentiles": [
+          0.6478300559764245,
+          4.934950578202564,
+          16.68537516419854
+        ]
+      },
+      "6.05": {
+        "contacts": 440,
+        "depressions": 37,
+        "eligible_on_fixed_trunk": 11,
+        "dry_inlets_on_main": 11,
+        "captured_at_any_inlet_m3s": 228.4987417771528,
+        "island_input_m3s": 78.77176247781405,
+        "max_class_budget_error_m3yr": 0.000377655029296875,
+        "island_exit_m3s": 78.77176247781551,
+        "main_mouth_m3s": 9.542184030982455,
+        "separate_rim_returns": 49,
+        "finite_capacity_m3s_percentiles": [
+          47.35666437556248,
+          360.74707569670346,
+          1219.7083237213235
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 3773,
+    "island": 0,
+    "rain_mm": 3187.5240802764893,
+    "native_land_km2": 1251.42,
+    "limestone_area_fraction": 0.6309672212366751,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.35685425253862657,
+        0.5272602127397261,
+        0.8422289574113151,
+        1.4956013012561866,
+        2.834567728887511,
+        4.288636916636802,
+        5.644095687249573,
+        7.75844622106934
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.0075488820013558,
+      "minimum": 0.208509565614568,
+      "maximum": 9.322065709492243
+    },
+    "main_mouth_xz_m": [
+      19149.999999999996,
+      4049.9999999999964
+    ],
+    "topographic_trunk_m": 23156.349186104046,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "51dc366d5bebe30ffb7e8b8adbe276d8de0b3f273c0fe9b5c51a4942284e541a",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 94.22937149928504,
+        "max_class_budget_error_m3yr": 0.000377655029296875,
+        "island_exit_m3s": 94.22937149928676,
+        "main_mouth_m3s": 9.660548512095009,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 216,
+        "depressions": 30,
+        "eligible_on_fixed_trunk": 2,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 84.16947550969941,
+        "island_input_m3s": 94.22937149928504,
+        "max_class_budget_error_m3yr": 0.00037384033203125,
+        "island_exit_m3s": 94.22937149928676,
+        "main_mouth_m3s": 9.660548512095005,
+        "separate_rim_returns": 53,
+        "finite_capacity_m3s_percentiles": [
+          0.03293384530574715,
+          3.610881856919979,
+          10.633446069191423
+        ]
+      },
+      "6.05": {
+        "contacts": 216,
+        "depressions": 30,
+        "eligible_on_fixed_trunk": 2,
+        "dry_inlets_on_main": 2,
+        "captured_at_any_inlet_m3s": 148.8254700766057,
+        "island_input_m3s": 94.22937149928504,
+        "max_class_budget_error_m3yr": 0.000377655029296875,
+        "island_exit_m3s": 94.22937149928677,
+        "main_mouth_m3s": 9.660548512095007,
+        "separate_rim_returns": 53,
+        "finite_capacity_m3s_percentiles": [
+          2.4074786965390804,
+          263.9570650056258,
+          777.30962311614
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 3813,
+    "island": 0,
+    "rain_mm": 3342.2398567199707,
+    "native_land_km2": 646.93,
+    "limestone_area_fraction": 0.6072733268411316,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.3100114452605953,
+        0.5082074025110537,
+        0.867578382492314,
+        1.6526731640510375,
+        2.9410879259836458,
+        4.815105334912055,
+        5.945256108183152,
+        7.34428288007458
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.039232872612006,
+      "minimum": 0.19608864089829364,
+      "maximum": 8.53287842827604
+    },
+    "main_mouth_xz_m": [
+      12549.999999999998,
+      1250.0
+    ],
+    "topographic_trunk_m": 20764.31816442575,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "22428ed4a28534a35f48e14f3d36e496c65fbe691b06526687d4175874ebf971",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 53.96327475478088,
+        "max_class_budget_error_m3yr": 0.0001201629638671875,
+        "island_exit_m3s": 53.96327475478147,
+        "main_mouth_m3s": 10.370082156603683,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 118,
+        "depressions": 12,
+        "eligible_on_fixed_trunk": 2,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 57.91800739288856,
+        "island_input_m3s": 53.96327475478088,
+        "max_class_budget_error_m3yr": 0.0001201629638671875,
+        "island_exit_m3s": 53.96327475478147,
+        "main_mouth_m3s": 10.370082156603681,
+        "separate_rim_returns": 23,
+        "finite_capacity_m3s_percentiles": [
+          0.5919505689827363,
+          3.6993493061691716,
+          15.959374184203524
+        ]
+      },
+      "6.05": {
+        "contacts": 118,
+        "depressions": 12,
+        "eligible_on_fixed_trunk": 2,
+        "dry_inlets_on_main": 2,
+        "captured_at_any_inlet_m3s": 81.11465541183038,
+        "island_input_m3s": 53.96327475478088,
+        "max_class_budget_error_m3yr": 0.0001201629638671875,
+        "island_exit_m3s": 53.96327475478147,
+        "main_mouth_m3s": 10.370082156603683,
+        "separate_rim_returns": 23,
+        "finite_capacity_m3s_percentiles": [
+          43.271849096268,
+          270.42407477710293,
+          1166.6373301346898
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 4398,
+    "island": 0,
+    "rain_mm": 3373.7924098968506,
+    "native_land_km2": 2550.72,
+    "limestone_area_fraction": 0.6875816762848659,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.2692833368277076,
+        0.4753020385539467,
+        0.7591602857810482,
+        1.490041820819064,
+        2.834709650660082,
+        4.872664882074928,
+        7.161807240745026,
+        10.142304102966786
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.9826637518268515,
+      "minimum": 0.09521702476058427,
+      "maximum": 10.741583751444452
+    },
+    "main_mouth_xz_m": [
+      -32650.0,
+      9050.0
+    ],
+    "topographic_trunk_m": 66664.88450227788,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "f00dba33545791d9855480a86dd66bdbde26b475c3dc0bd41284864ce8b6538a",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 237.56099022599156,
+        "max_class_budget_error_m3yr": 0.0004119873046875,
+        "island_exit_m3s": 237.56099022599295,
+        "main_mouth_m3s": 38.23582053675001,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 1010,
+        "depressions": 121,
+        "eligible_on_fixed_trunk": 11,
+        "dry_inlets_on_main": 1,
+        "captured_at_any_inlet_m3s": 487.7505080171576,
+        "island_input_m3s": 237.56099022599156,
+        "max_class_budget_error_m3yr": 0.0004119873046875,
+        "island_exit_m3s": 237.56099022599295,
+        "main_mouth_m3s": 38.23582053675001,
+        "separate_rim_returns": 71,
+        "finite_capacity_m3s_percentiles": [
+          0.43306373317269714,
+          5.848201204943802,
+          16.533225938148046
+        ]
+      },
+      "6.05": {
+        "contacts": 1010,
+        "depressions": 121,
+        "eligible_on_fixed_trunk": 11,
+        "dry_inlets_on_main": 7,
+        "captured_at_any_inlet_m3s": 924.5828085692676,
+        "island_input_m3s": 237.56099022599156,
+        "max_class_budget_error_m3yr": 0.0003662109375,
+        "island_exit_m3s": 237.56099022599292,
+        "main_mouth_m3s": 38.23582053675,
+        "separate_rim_returns": 71,
+        "finite_capacity_m3s_percentiles": [
+          31.657150939341253,
+          427.50610149733836,
+          1208.5861478256484
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 5342,
+    "island": 0,
+    "rain_mm": 224.51938688755035,
+    "native_land_km2": 798.5599999999998,
+    "limestone_area_fraction": 0.731266279302745,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.21124913868637032,
+        0.40098413374520986,
+        0.6693492460056665,
+        1.40036585720048,
+        3.7288063105248788,
+        9.392139123899614,
+        14.896523175164802,
+        24.72558159020775
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.1770349721083109,
+      "minimum": 0.0861349975678787,
+      "maximum": 32.75428186802114
+    },
+    "main_mouth_xz_m": [
+      14450.0,
+      3150.0000000000036
+    ],
+    "topographic_trunk_m": 28250.461735799472,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "dc989248df85fe761f15211c978ea43bbda5c0dbdeced54cedb0268fbd862e46",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 0.6434321148052651,
+        "max_class_budget_error_m3yr": 8.285045623779297e-06,
+        "island_exit_m3s": 0.6434321148052519,
+        "main_mouth_m3s": 0.11990106593966665,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 296,
+        "depressions": 38,
+        "eligible_on_fixed_trunk": 7,
+        "dry_inlets_on_main": 5,
+        "captured_at_any_inlet_m3s": 2.037563494172327,
+        "island_input_m3s": 0.6434321148052651,
+        "max_class_budget_error_m3yr": 8.106231689453125e-06,
+        "island_exit_m3s": 0.6434321148052519,
+        "main_mouth_m3s": 0.11990106593966668,
+        "separate_rim_returns": 57,
+        "finite_capacity_m3s_percentiles": [
+          0.4133318662630617,
+          4.9344619602138415,
+          16.93234682514017
+        ]
+      },
+      "6.05": {
+        "contacts": 296,
+        "depressions": 38,
+        "eligible_on_fixed_trunk": 7,
+        "dry_inlets_on_main": 7,
+        "captured_at_any_inlet_m3s": 2.0448591425926828,
+        "island_input_m3s": 0.6434321148052651,
+        "max_class_budget_error_m3yr": 8.106231689453125e-06,
+        "island_exit_m3s": 0.6434321148052519,
+        "main_mouth_m3s": 0.11990106593966668,
+        "separate_rim_returns": 57,
+        "finite_capacity_m3s_percentiles": [
+          30.214742718045507,
+          360.71135750504754,
+          1237.7620616570541
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 5576,
+    "island": 0,
+    "rain_mm": 238.2989525794983,
+    "native_land_km2": 358.2099999999999,
+    "limestone_area_fraction": 0.5491704121418535,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.15229927562474346,
+        0.3102959887001297,
+        0.5680160095514205,
+        1.054621279755328,
+        2.7501097774321184,
+        6.6584125522984134,
+        10.625225276013039,
+        32.004438363139755
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.9395159921733605,
+      "minimum": 0.04940647809858892,
+      "maximum": 48.34630180918427
+    },
+    "main_mouth_xz_m": [
+      -150.0,
+      -11049.999999999998
+    ],
+    "topographic_trunk_m": 20966.399692442883,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "a899a92bfccc12bb9751fd1c0249ddc0e8aed2deede9c5e5bc9552fb782c6b78",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 0.20572507122334394,
+        "max_class_budget_error_m3yr": 8.642673492431641e-07,
+        "island_exit_m3s": 0.20572507122334305,
+        "main_mouth_m3s": 0.04290372043591828,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 84,
+        "depressions": 18,
+        "eligible_on_fixed_trunk": 2,
+        "dry_inlets_on_main": 1,
+        "captured_at_any_inlet_m3s": 0.2661544016607745,
+        "island_input_m3s": 0.20572507122334394,
+        "max_class_budget_error_m3yr": 8.642673492431641e-07,
+        "island_exit_m3s": 0.20572507122334305,
+        "main_mouth_m3s": 0.04290372043591827,
+        "separate_rim_returns": 28,
+        "finite_capacity_m3s_percentiles": [
+          0.3827557928529519,
+          2.7255765860282555,
+          11.056196561933808
+        ]
+      },
+      "6.05": {
+        "contacts": 84,
+        "depressions": 18,
+        "eligible_on_fixed_trunk": 2,
+        "dry_inlets_on_main": 2,
+        "captured_at_any_inlet_m3s": 0.26617705249563567,
+        "island_input_m3s": 0.20572507122334394,
+        "max_class_budget_error_m3yr": 8.642673492431641e-07,
+        "island_exit_m3s": 0.20572507122334305,
+        "main_mouth_m3s": 0.04290372043591827,
+        "separate_rim_returns": 28,
+        "finite_capacity_m3s_percentiles": [
+          27.97961819264402,
+          199.24085711010713,
+          808.2128716065641
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 6068,
+    "island": 1,
+    "rain_mm": 1182.5162172317505,
+    "native_land_km2": 703.7499999999999,
+    "limestone_area_fraction": 0.7815748963883957,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.12291511450557462,
+        0.29945061315236443,
+        0.5407984281093783,
+        1.0527900665191852,
+        2.793079113705953,
+        6.208130050691833,
+        9.79370551768337,
+        19.44361393329193
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.860810714908696,
+      "minimum": 0.05096524318493538,
+      "maximum": 30.966717007720387
+    },
+    "main_mouth_xz_m": [
+      20550.0,
+      -34250.0
+    ],
+    "topographic_trunk_m": 20317.871555019025,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "e23189e3d6a8673a0c86408edf5dad31822e30ddd19952b7c3bdd7e38da347b1",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 16.847813740389046,
+        "max_class_budget_error_m3yr": 2.6702880859375e-05,
+        "island_exit_m3s": 16.84781374038907,
+        "main_mouth_m3s": 3.184744223670603,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 179,
+        "depressions": 14,
+        "eligible_on_fixed_trunk": 2,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 26.239144075543063,
+        "island_input_m3s": 16.847813740389046,
+        "max_class_budget_error_m3yr": 2.47955322265625e-05,
+        "island_exit_m3s": 16.84781374038907,
+        "main_mouth_m3s": 3.184744223670603,
+        "separate_rim_returns": 29,
+        "finite_capacity_m3s_percentiles": [
+          0.5669653931006746,
+          5.028003346364488,
+          14.922479940185108
+        ]
+      },
+      "6.05": {
+        "contacts": 179,
+        "depressions": 14,
+        "eligible_on_fixed_trunk": 2,
+        "dry_inlets_on_main": 2,
+        "captured_at_any_inlet_m3s": 32.337577960106,
+        "island_input_m3s": 16.847813740389046,
+        "max_class_budget_error_m3yr": 2.47955322265625e-05,
+        "island_exit_m3s": 16.84781374038907,
+        "main_mouth_m3s": 3.1847442236706036,
+        "separate_rim_returns": 29,
+        "finite_capacity_m3s_percentiles": [
+          41.445421659480076,
+          367.5492743140854,
+          1090.8399010806731
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 6239,
+    "island": 0,
+    "rain_mm": 459.36328172683716,
+    "native_land_km2": 2264.26,
+    "limestone_area_fraction": 0.5399460898188959,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.12844796428245744,
+        0.2813771654889069,
+        0.5749410971024655,
+        1.257888169855077,
+        2.5626948287390325,
+        6.144352167933563,
+        11.507153549978986,
+        21.937123936818743
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.9014647368927114,
+      "minimum": 0.05324979841608389,
+      "maximum": 26.923034701729755
+    },
+    "main_mouth_xz_m": [
+      2850.0000000000036,
+      -23549.999999999996
+    ],
+    "topographic_trunk_m": 37875.08293825823,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "0ccb6ea86300d64ef736669b23ef6dcc5586a1a5d7b185371f554e277b894613",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 8.055323338770949,
+        "max_class_budget_error_m3yr": 1.049041748046875e-05,
+        "island_exit_m3s": 8.055323338770933,
+        "main_mouth_m3s": 0.9609210071296383,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 488,
+        "depressions": 51,
+        "eligible_on_fixed_trunk": 5,
+        "dry_inlets_on_main": 2,
+        "captured_at_any_inlet_m3s": 16.554108061444026,
+        "island_input_m3s": 8.055323338770949,
+        "max_class_budget_error_m3yr": 1.1444091796875e-05,
+        "island_exit_m3s": 8.055323338770933,
+        "main_mouth_m3s": 0.9609210071296383,
+        "separate_rim_returns": 68,
+        "finite_capacity_m3s_percentiles": [
+          0.46508713027561016,
+          4.324511752459933,
+          16.5830777415263
+        ]
+      },
+      "6.05": {
+        "contacts": 488,
+        "depressions": 51,
+        "eligible_on_fixed_trunk": 5,
+        "dry_inlets_on_main": 5,
+        "captured_at_any_inlet_m3s": 18.81144144052749,
+        "island_input_m3s": 8.055323338770949,
+        "max_class_budget_error_m3yr": 9.5367431640625e-06,
+        "island_exit_m3s": 8.055323338770934,
+        "main_mouth_m3s": 0.9609210071296383,
+        "separate_rim_returns": 68,
+        "finite_capacity_m3s_percentiles": [
+          33.99807546851006,
+          316.12372683257126,
+          1212.2303367596464
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 6250,
+    "island": 0,
+    "rain_mm": 376.70207023620605,
+    "native_land_km2": 3925.48,
+    "limestone_area_fraction": 0.6632713281772759,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.12695219039637273,
+        0.27502011703909834,
+        0.5284098347199233,
+        1.088109356011374,
+        2.582948599075818,
+        6.0047963821175445,
+        10.547899000613787,
+        21.38036174265948
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.8522022640212991,
+      "minimum": 0.07072989709544224,
+      "maximum": 33.719214219862785
+    },
+    "main_mouth_xz_m": [
+      3550.0,
+      -43550.0
+    ],
+    "topographic_trunk_m": 72924.68247692255,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "07d91fc0068acf583eadc7d1dc5bd362630c00fc865d6b7517072f4972857809",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 9.1738273793046,
+        "max_class_budget_error_m3yr": 0.00025081634521484375,
+        "island_exit_m3s": 9.173827379304942,
+        "main_mouth_m3s": 1.628377325751706,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 1310,
+        "depressions": 114,
+        "eligible_on_fixed_trunk": 29,
+        "dry_inlets_on_main": 14,
+        "captured_at_any_inlet_m3s": 58.418316176390455,
+        "island_input_m3s": 9.1738273793046,
+        "max_class_budget_error_m3yr": 0.00025081634521484375,
+        "island_exit_m3s": 9.173827379304944,
+        "main_mouth_m3s": 1.6283773257517062,
+        "separate_rim_returns": 112,
+        "finite_capacity_m3s_percentiles": [
+          0.14767207344895925,
+          6.332073625932452,
+          17.25364188238272
+        ]
+      },
+      "6.05": {
+        "contacts": 1310,
+        "depressions": 114,
+        "eligible_on_fixed_trunk": 29,
+        "dry_inlets_on_main": 29,
+        "captured_at_any_inlet_m3s": 71.14909991759687,
+        "island_input_m3s": 9.1738273793046,
+        "max_class_budget_error_m3yr": 0.0002498626708984375,
+        "island_exit_m3s": 9.173827379304942,
+        "main_mouth_m3s": 1.6283773257517058,
+        "separate_rim_returns": 112,
+        "finite_capacity_m3s_percentiles": [
+          10.794894055085752,
+          462.87739004740877,
+          1261.2488728214873
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 6820,
+    "island": 0,
+    "rain_mm": 79.99999821186066,
+    "native_land_km2": 990.66,
+    "limestone_area_fraction": 0.6951274907637333,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.12388730236539564,
+        0.2728059844603709,
+        0.4836501897096679,
+        0.9714738566002622,
+        2.1993911179938865,
+        6.675238464380425,
+        11.97056498028372,
+        20.819068655093474
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.8165391720864182,
+      "minimum": 0.0507855757267044,
+      "maximum": 26.553883656803652
+    },
+    "main_mouth_xz_m": [
+      -1750.0000000000036,
+      -17650.0
+    ],
+    "topographic_trunk_m": 33715.28496361355,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "9b6b6237a252e7f9a521227faa2f67535849270dfb7d7917e8a48ec774f33ee0",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 0.05376644429017549,
+        "max_class_budget_error_m3yr": 6.631016731262207e-07,
+        "island_exit_m3s": 0.05376644429017637,
+        "main_mouth_m3s": 0.016909702318378905,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 252,
+        "depressions": 16,
+        "eligible_on_fixed_trunk": 4,
+        "dry_inlets_on_main": 4,
+        "captured_at_any_inlet_m3s": 0.12173353591898076,
+        "island_input_m3s": 0.05376644429017549,
+        "max_class_budget_error_m3yr": 6.556510925292969e-07,
+        "island_exit_m3s": 0.05376644429017637,
+        "main_mouth_m3s": 0.016909702318378905,
+        "separate_rim_returns": 52,
+        "finite_capacity_m3s_percentiles": [
+          0.6958694650881775,
+          4.290823163020822,
+          14.99099656262383
+        ]
+      },
+      "6.05": {
+        "contacts": 252,
+        "depressions": 16,
+        "eligible_on_fixed_trunk": 4,
+        "dry_inlets_on_main": 4,
+        "captured_at_any_inlet_m3s": 0.12173353591898076,
+        "island_input_m3s": 0.05376644429017549,
+        "max_class_budget_error_m3yr": 6.556510925292969e-07,
+        "island_exit_m3s": 0.05376644429017637,
+        "main_mouth_m3s": 0.016909702318378905,
+        "separate_rim_returns": 52,
+        "finite_capacity_m3s_percentiles": [
+          50.868366484963246,
+          313.6610760051881,
+          1095.8484965650046
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 6944,
+    "island": 0,
+    "rain_mm": 560.3688359260559,
+    "native_land_km2": 662.64,
+    "limestone_area_fraction": 0.35684031550565415,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.17861006705396085,
+        0.33735995400294205,
+        0.5702842394430716,
+        1.1969906707474052,
+        2.9581662638493764,
+        6.318521705551371,
+        10.968470650216418,
+        20.048598377406364
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.93739823965325,
+      "minimum": 0.08354132105248198,
+      "maximum": 22.224803539353598
+    },
+    "main_mouth_xz_m": [
+      -11950.0,
+      -7650.0
+    ],
+    "topographic_trunk_m": 26172.644276494273,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "0836e87857f8a8be09ba198cf4494860226528f834e94d9183c38566338d0934",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 3.400454198263923,
+        "max_class_budget_error_m3yr": 2.4557113647460938e-05,
+        "island_exit_m3s": 3.400454198263963,
+        "main_mouth_m3s": 0.606583410230115,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 53,
+        "depressions": 8,
+        "eligible_on_fixed_trunk": 2,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 1.896379825038902,
+        "island_input_m3s": 3.400454198263923,
+        "max_class_budget_error_m3yr": 2.4557113647460938e-05,
+        "island_exit_m3s": 3.400454198263963,
+        "main_mouth_m3s": 0.606583410230115,
+        "separate_rim_returns": 4,
+        "finite_capacity_m3s_percentiles": [
+          0.2892130222566944,
+          2.189673204937904,
+          9.920195916721697
+        ]
+      },
+      "6.05": {
+        "contacts": 53,
+        "depressions": 8,
+        "eligible_on_fixed_trunk": 2,
+        "dry_inlets_on_main": 2,
+        "captured_at_any_inlet_m3s": 1.9982008326323217,
+        "island_input_m3s": 3.400454198263923,
+        "max_class_budget_error_m3yr": 2.47955322265625e-05,
+        "island_exit_m3s": 3.400454198263963,
+        "main_mouth_m3s": 0.606583410230115,
+        "separate_rim_returns": 4,
+        "finite_capacity_m3s_percentiles": [
+          21.14160018001817,
+          160.0660823031962,
+          725.1707206760271
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 7091,
+    "island": 0,
+    "rain_mm": 344.23932433128357,
+    "native_land_km2": 420.48,
+    "limestone_area_fraction": 0.6319365169964484,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.12035937550583155,
+        0.3605624626687035,
+        0.6878933867942905,
+        1.433291679831454,
+        3.380828441194497,
+        6.198077089362228,
+        9.368047567357987,
+        16.49096752633582
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.9951668810460338,
+      "minimum": 0.037326666094038174,
+      "maximum": 20.290854858176367
+    },
+    "main_mouth_xz_m": [
+      -13050.0,
+      7750.0
+    ],
+    "topographic_trunk_m": 16430.86578651014,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "0b436b0229c5a72c1b3f7fc20377592720740347f4d878defc6710f881c19a39",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 0.8834213366775463,
+        "max_class_budget_error_m3yr": 3.5762786865234375e-07,
+        "island_exit_m3s": 0.883421336677547,
+        "main_mouth_m3s": 0.16626433479566954,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 101,
+        "depressions": 16,
+        "eligible_on_fixed_trunk": 4,
+        "dry_inlets_on_main": 3,
+        "captured_at_any_inlet_m3s": 1.2540816701458595,
+        "island_input_m3s": 0.8834213366775463,
+        "max_class_budget_error_m3yr": 5.364418029785156e-07,
+        "island_exit_m3s": 0.883421336677547,
+        "main_mouth_m3s": 0.16626433479566957,
+        "separate_rim_returns": 39,
+        "finite_capacity_m3s_percentiles": [
+          0.7923141394778236,
+          3.7315611732547973,
+          8.774934491903245
+        ]
+      },
+      "6.05": {
+        "contacts": 101,
+        "depressions": 16,
+        "eligible_on_fixed_trunk": 4,
+        "dry_inlets_on_main": 4,
+        "captured_at_any_inlet_m3s": 1.2595262727732737,
+        "island_input_m3s": 0.8834213366775463,
+        "max_class_budget_error_m3yr": 5.364418029785156e-07,
+        "island_exit_m3s": 0.883421336677547,
+        "main_mouth_m3s": 0.16626433479566957,
+        "separate_rim_returns": 39,
+        "finite_capacity_m3s_percentiles": [
+          57.91851495175048,
+          272.778776545586,
+          641.4516026495248
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 7369,
+    "island": 0,
+    "rain_mm": 249.26194548606873,
+    "native_land_km2": 707.45,
+    "limestone_area_fraction": 0.8507291445803,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.13114203415545397,
+        0.3824743142084392,
+        0.7581003930652114,
+        1.784391799488651,
+        4.488084559630825,
+        7.337305105233412,
+        9.525704496455967,
+        12.774627672198179
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.1593315912755269,
+      "minimum": 0.058746681923134696,
+      "maximum": 16.599057627924726
+    },
+    "main_mouth_xz_m": [
+      -7650.0,
+      -8149.999999999998
+    ],
+    "topographic_trunk_m": 23934.16664540925,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "96e901a19c1e752e8320fa211fa6b94d943d280834a39ccb597167bd7515f205",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 0.9323599763194078,
+        "max_class_budget_error_m3yr": 5.245208740234375e-06,
+        "island_exit_m3s": 0.932359976319424,
+        "main_mouth_m3s": 0.12323907617409664,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 172,
+        "depressions": 50,
+        "eligible_on_fixed_trunk": 9,
+        "dry_inlets_on_main": 9,
+        "captured_at_any_inlet_m3s": 2.2184154237416736,
+        "island_input_m3s": 0.9323599763194078,
+        "max_class_budget_error_m3yr": 5.125999450683594e-06,
+        "island_exit_m3s": 0.9323599763194241,
+        "main_mouth_m3s": 0.12323907617409662,
+        "separate_rim_returns": 60,
+        "finite_capacity_m3s_percentiles": [
+          0.206042869448428,
+          3.5324418433372253,
+          12.063843028570735
+        ]
+      },
+      "6.05": {
+        "contacts": 172,
+        "depressions": 50,
+        "eligible_on_fixed_trunk": 9,
+        "dry_inlets_on_main": 9,
+        "captured_at_any_inlet_m3s": 2.2184830243355678,
+        "island_input_m3s": 0.9323599763194078,
+        "max_class_budget_error_m3yr": 5.125999450683594e-06,
+        "island_exit_m3s": 0.9323599763194241,
+        "main_mouth_m3s": 0.12323907617409662,
+        "separate_rim_returns": 60,
+        "finite_capacity_m3s_percentiles": [
+          15.061825127487031,
+          258.223065228085,
+          881.8722751639114
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 7591,
+    "island": 0,
+    "rain_mm": 623.7795948982239,
+    "native_land_km2": 1572.7399999999998,
+    "limestone_area_fraction": 0.5158131668298639,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.060222043861029424,
+        0.2685490169107208,
+        0.6029616900595377,
+        1.3096578473702583,
+        3.3062889204728494,
+        6.2012641462719795,
+        10.077580058178938,
+        20.13591238027508
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.9316539736600055,
+      "minimum": 0.013818429094153458,
+      "maximum": 31.5739089740168
+    },
+    "main_mouth_xz_m": [
+      -17650.000000000004,
+      14150.0
+    ],
+    "topographic_trunk_m": 38187.21497261419,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "49f3b2eff6f194dec5fec0d54abc1845f2448d118e647c78308fa123a155b163",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 12.507476705283944,
+        "max_class_budget_error_m3yr": 9.441375732421875e-05,
+        "island_exit_m3s": 12.507476705283793,
+        "main_mouth_m3s": 3.019395865090594,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 417,
+        "depressions": 40,
+        "eligible_on_fixed_trunk": 7,
+        "dry_inlets_on_main": 1,
+        "captured_at_any_inlet_m3s": 25.71849966483094,
+        "island_input_m3s": 12.507476705283944,
+        "max_class_budget_error_m3yr": 9.250640869140625e-05,
+        "island_exit_m3s": 12.507476705283791,
+        "main_mouth_m3s": 3.0193958650905937,
+        "separate_rim_returns": 26,
+        "finite_capacity_m3s_percentiles": [
+          0.11832158679327755,
+          4.308129077160857,
+          13.95615683561877
+        ]
+      },
+      "6.05": {
+        "contacts": 417,
+        "depressions": 40,
+        "eligible_on_fixed_trunk": 7,
+        "dry_inlets_on_main": 6,
+        "captured_at_any_inlet_m3s": 33.56485489222966,
+        "island_input_m3s": 12.507476705283944,
+        "max_class_budget_error_m3yr": 9.250640869140625e-05,
+        "island_exit_m3s": 12.507476705283791,
+        "main_mouth_m3s": 3.019395865090595,
+        "separate_rim_returns": 26,
+        "finite_capacity_m3s_percentiles": [
+          8.649360464925918,
+          314.92614600322435,
+          1020.2012536157508
+        ]
+      }
+    }
+  },
+  {
+    "seed": 42,
+    "node": 7993,
+    "island": 0,
+    "rain_mm": 80.39122819900513,
+    "native_land_km2": 2086.32,
+    "limestone_area_fraction": 0.8124257065071512,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.03170527683772789,
+        0.159548274216973,
+        0.6748578998607918,
+        2.2461786505514767,
+        4.62164859243258,
+        8.75440258871321,
+        12.329840810003148,
+        16.494174425980084
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.1987322405580003,
+      "minimum": 0.010143924308088057,
+      "maximum": 17.112306216331806
+    },
+    "main_mouth_xz_m": [
+      4700.0,
+      -18099.999999999993
+    ],
+    "topographic_trunk_m": 42415.64209736038,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "e57a8e4db14c93add4302fe74ec1e3d3e7715b91aae814fdee947447c5788bcb",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 0.5828380876493316,
+        "max_class_budget_error_m3yr": 1.1026859283447266e-06,
+        "island_exit_m3s": 0.582838087649329,
+        "main_mouth_m3s": 0.17284978498280593,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 274,
+        "depressions": 44,
+        "eligible_on_fixed_trunk": 4,
+        "dry_inlets_on_main": 3,
+        "captured_at_any_inlet_m3s": 1.221143531090896,
+        "island_input_m3s": 0.5828380876493316,
+        "max_class_budget_error_m3yr": 1.043081283569336e-06,
+        "island_exit_m3s": 0.5828380876493289,
+        "main_mouth_m3s": 0.17284978498280584,
+        "separate_rim_returns": 50,
+        "finite_capacity_m3s_percentiles": [
+          0.8445498502735408,
+          4.32512218607399,
+          14.61946716508783
+        ]
+      },
+      "6.05": {
+        "contacts": 274,
+        "depressions": 44,
+        "eligible_on_fixed_trunk": 4,
+        "dry_inlets_on_main": 4,
+        "captured_at_any_inlet_m3s": 1.2397160890135823,
+        "island_input_m3s": 0.5828380876493316,
+        "max_class_budget_error_m3yr": 9.834766387939453e-07,
+        "island_exit_m3s": 0.5828380876493289,
+        "main_mouth_m3s": 0.17284978498280584,
+        "separate_rim_returns": 50,
+        "finite_capacity_m3s_percentiles": [
+          61.73696857512134,
+          316.16834980045894,
+          1068.6895328484345
+        ]
+      }
+    }
+  },
+  {
+    "seed": 2026,
+    "node": 370,
+    "island": 0,
+    "rain_mm": 1155.3943157196045,
+    "native_land_km2": 506.32,
+    "limestone_area_fraction": 0.6735759993679886,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.07312743835294018,
+        0.29835948550235114,
+        0.8588510883276349,
+        1.9779490988396127,
+        3.8063311812303597,
+        5.868782006639956,
+        8.29936210036944,
+        12.267450789746634
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.090971878646206,
+      "minimum": 0.030381724725947,
+      "maximum": 15.790237681460368
+    },
+    "main_mouth_xz_m": [
+      -550.0000000000036,
+      9849.999999999996
+    ],
+    "topographic_trunk_m": 18737.972567696692,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "e4b23bba63fc0f6ce2157b7dfd78a13f2d11acdf6dce5990f4142e157b1d139d",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 15.18173634698834,
+        "max_class_budget_error_m3yr": 4.1961669921875e-05,
+        "island_exit_m3s": 15.18173634698847,
+        "main_mouth_m3s": 3.1707861360609595,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 148,
+        "depressions": 29,
+        "eligible_on_fixed_trunk": 2,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 19.725402334416408,
+        "island_input_m3s": 15.18173634698834,
+        "max_class_budget_error_m3yr": 4.1961669921875e-05,
+        "island_exit_m3s": 15.181736346988473,
+        "main_mouth_m3s": 3.1707861360609595,
+        "separate_rim_returns": 50,
+        "finite_capacity_m3s_percentiles": [
+          0.7396721070556506,
+          4.291581056386672,
+          14.561213538567994
+        ]
+      },
+      "6.05": {
+        "contacts": 148,
+        "depressions": 29,
+        "eligible_on_fixed_trunk": 2,
+        "dry_inlets_on_main": 2,
+        "captured_at_any_inlet_m3s": 24.96428828902155,
+        "island_input_m3s": 15.18173634698834,
+        "max_class_budget_error_m3yr": 4.1961669921875e-05,
+        "island_exit_m3s": 15.18173634698847,
+        "main_mouth_m3s": 3.1707861360609604,
+        "separate_rim_returns": 50,
+        "finite_capacity_m3s_percentiles": [
+          54.07035903730021,
+          313.7164783463234,
+          1064.4311669169538
+        ]
+      }
+    }
+  },
+  {
+    "seed": 2026,
+    "node": 1796,
+    "island": 0,
+    "rain_mm": 79.99999821186066,
+    "native_land_km2": 1049.19,
+    "limestone_area_fraction": 0.46925564800782826,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.12678356840577493,
+        0.2652436413016741,
+        0.4476854760807323,
+        0.9545673692295925,
+        3.2140670017743336,
+        7.545038677941659,
+        10.178303956851707,
+        15.27652609317548
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.8571299259186416,
+      "minimum": 0.03267193456602271,
+      "maximum": 22.119883105970384
+    },
+    "main_mouth_xz_m": [
+      -1750.0000000000036,
+      12050.000000000002
+    ],
+    "topographic_trunk_m": 21676.450198781713,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "2f971b742cfeaa2d3533bb4d11fe4e2b319939816f58f307205d0bca0e2985c7",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 0.03897243345641883,
+        "max_class_budget_error_m3yr": 7.82310962677002e-08,
+        "island_exit_m3s": 0.038972433456418674,
+        "main_mouth_m3s": 0.0068206559323205655,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 190,
+        "depressions": 29,
+        "eligible_on_fixed_trunk": 1,
+        "dry_inlets_on_main": 1,
+        "captured_at_any_inlet_m3s": 0.05327563895952283,
+        "island_input_m3s": 0.03897243345641883,
+        "max_class_budget_error_m3yr": 8.195638656616211e-08,
+        "island_exit_m3s": 0.038972433456418674,
+        "main_mouth_m3s": 0.0068206559323205655,
+        "separate_rim_returns": 12,
+        "finite_capacity_m3s_percentiles": [
+          0.6150750596371417,
+          4.109691398361727,
+          10.581019674508042
+        ]
+      },
+      "6.05": {
+        "contacts": 190,
+        "depressions": 29,
+        "eligible_on_fixed_trunk": 1,
+        "dry_inlets_on_main": 1,
+        "captured_at_any_inlet_m3s": 0.05327563895952283,
+        "island_input_m3s": 0.03897243345641883,
+        "max_class_budget_error_m3yr": 8.195638656616211e-08,
+        "island_exit_m3s": 0.038972433456418674,
+        "main_mouth_m3s": 0.0068206559323205655,
+        "separate_rim_returns": 12,
+        "finite_capacity_m3s_percentiles": [
+          44.962259617783474,
+          300.4202636847632,
+          773.477230416021
+        ]
+      }
+    }
+  },
+  {
+    "seed": 2026,
+    "node": 2844,
+    "island": 0,
+    "rain_mm": 767.1360373497009,
+    "native_land_km2": 2801.74,
+    "limestone_area_fraction": 0.6368691122897437,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.1434439618785886,
+        0.270277066440479,
+        0.5321511377977747,
+        1.1102680005248082,
+        3.2106934204953568,
+        7.320982599943815,
+        11.163645792408431,
+        15.245670386922512
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.9090343724888796,
+      "minimum": 0.08414146151490622,
+      "maximum": 16.520137051026918
+    },
+    "main_mouth_xz_m": [
+      5050.0,
+      24650.0
+    ],
+    "topographic_trunk_m": 48207.67311903868,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "f7a445334ddf8373098d027e779e5b7cb8a41411d82d0f5b921c5ae004cc90ab",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 28.982621821471565,
+        "max_class_budget_error_m3yr": 0.0001068115234375,
+        "island_exit_m3s": 28.982621821471326,
+        "main_mouth_m3s": 4.280209124755955,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 991,
+        "depressions": 93,
+        "eligible_on_fixed_trunk": 10,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 103.2896076626431,
+        "island_input_m3s": 28.982621821471565,
+        "max_class_budget_error_m3yr": 0.0001087188720703125,
+        "island_exit_m3s": 28.98262182147132,
+        "main_mouth_m3s": 4.280209124755954,
+        "separate_rim_returns": 99,
+        "finite_capacity_m3s_percentiles": [
+          0.06820817552963855,
+          4.396115996656,
+          15.957399501428267
+        ]
+      },
+      "6.05": {
+        "contacts": 991,
+        "depressions": 93,
+        "eligible_on_fixed_trunk": 10,
+        "dry_inlets_on_main": 9,
+        "captured_at_any_inlet_m3s": 131.4110663187176,
+        "island_input_m3s": 28.982621821471565,
+        "max_class_budget_error_m3yr": 0.000110626220703125,
+        "island_exit_m3s": 28.982621821471316,
+        "main_mouth_m3s": 4.280209124755954,
+        "separate_rim_returns": 99,
+        "finite_capacity_m3s_percentiles": [
+          4.986047878494997,
+          321.3580288365869,
+          1166.492979948135
+        ]
+      }
+    }
+  },
+  {
+    "seed": 2026,
+    "node": 3176,
+    "island": 0,
+    "rain_mm": 1851.8511056900024,
+    "native_land_km2": 2086.69,
+    "limestone_area_fraction": 0.6781545573771538,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.11317776115546298,
+        0.259963403166472,
+        0.4393392433451882,
+        0.9071254241271739,
+        2.5296581804074383,
+        5.135521031216981,
+        8.365653843976443,
+        12.253192324685786
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.7232934932884492,
+      "minimum": 0.04174690261278139,
+      "maximum": 13.74080049862978
+    },
+    "main_mouth_xz_m": [
+      16350.0,
+      4950.0
+    ],
+    "topographic_trunk_m": 28976.807332528537,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "e1cebfef38da72a27d718052c26cc1088d54c26a7b4cadc372ecd51dd90923d9",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 55.87015602626235,
+        "max_class_budget_error_m3yr": 0.0003509521484375,
+        "island_exit_m3s": 55.87015602626165,
+        "main_mouth_m3s": 4.9452690714743595,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 677,
+        "depressions": 60,
+        "eligible_on_fixed_trunk": 2,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 106.91453237724878,
+        "island_input_m3s": 55.87015602626235,
+        "max_class_budget_error_m3yr": 0.00034332275390625,
+        "island_exit_m3s": 55.87015602626165,
+        "main_mouth_m3s": 4.945269071474358,
+        "separate_rim_returns": 60,
+        "finite_capacity_m3s_percentiles": [
+          0.25023876065752443,
+          4.580983865401548,
+          14.273630989136645
+        ]
+      },
+      "6.05": {
+        "contacts": 677,
+        "depressions": 60,
+        "eligible_on_fixed_trunk": 2,
+        "dry_inlets_on_main": 2,
+        "captured_at_any_inlet_m3s": 149.45851694852394,
+        "island_input_m3s": 55.87015602626235,
+        "max_class_budget_error_m3yr": 0.00034332275390625,
+        "island_exit_m3s": 55.87015602626165,
+        "main_mouth_m3s": 4.945269071474358,
+        "separate_rim_returns": 60,
+        "finite_capacity_m3s_percentiles": [
+          18.292564373775136,
+          334.87195202252667,
+          1043.4087550235101
+        ]
+      }
+    }
+  },
+  {
+    "seed": 2026,
+    "node": 4407,
+    "island": 0,
+    "rain_mm": 2160.7701778411865,
+    "native_land_km2": 411.81999999999994,
+    "limestone_area_fraction": 0.5089238016609198,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.2360608295224659,
+        0.5049104856225549,
+        0.8659978579191464,
+        1.7449329683131438,
+        3.2476474000292743,
+        5.748078918868889,
+        8.429208849201947,
+        10.666084072635265
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.1035781790097585,
+      "minimum": 0.12433866483732833,
+      "maximum": 11.388825374178571
+    },
+    "main_mouth_xz_m": [
+      5550.000000000002,
+      7149.999999999998
+    ],
+    "topographic_trunk_m": 19550.104602052652,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "f22b0bcd0e451e563f1bcf0af5bbad1df048fae98b341e4435fceb4b305f3e6c",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 22.580838071775513,
+        "max_class_budget_error_m3yr": 0.00010776519775390625,
+        "island_exit_m3s": 22.58083807177513,
+        "main_mouth_m3s": 4.1255204402390495,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 105,
+        "depressions": 10,
+        "eligible_on_fixed_trunk": 3,
+        "dry_inlets_on_main": 1,
+        "captured_at_any_inlet_m3s": 19.915327632581928,
+        "island_input_m3s": 22.580838071775513,
+        "max_class_budget_error_m3yr": 0.00010776519775390625,
+        "island_exit_m3s": 22.580838071775126,
+        "main_mouth_m3s": 4.125520440239049,
+        "separate_rim_returns": 21,
+        "finite_capacity_m3s_percentiles": [
+          0.11736674672261384,
+          3.8617676269801064,
+          17.901068869735965
+        ]
+      },
+      "6.05": {
+        "contacts": 105,
+        "depressions": 10,
+        "eligible_on_fixed_trunk": 3,
+        "dry_inlets_on_main": 3,
+        "captured_at_any_inlet_m3s": 24.491631878189867,
+        "island_input_m3s": 22.580838071775513,
+        "max_class_budget_error_m3yr": 0.00010776519775390625,
+        "island_exit_m3s": 22.580838071775126,
+        "main_mouth_m3s": 4.125520440239049,
+        "separate_rim_returns": 21,
+        "finite_capacity_m3s_percentiles": [
+          8.579561232331493,
+          282.29692605365096,
+          1308.5760727019526
+        ]
+      }
+    }
+  },
+  {
+    "seed": 2026,
+    "node": 5341,
+    "island": 0,
+    "rain_mm": 97.9398563504219,
+    "native_land_km2": 1846.76,
+    "limestone_area_fraction": 0.44761907340423224,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.1259913207236004,
+        0.27880404667413583,
+        0.5499766376263755,
+        1.1465439389223275,
+        3.4595439193195427,
+        8.36301103670527,
+        12.762025725505337,
+        18.07151223351871
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.9769634961730489,
+      "minimum": 0.06438996247938042,
+      "maximum": 19.509311134458073
+    },
+    "main_mouth_xz_m": [
+      -23949.999999999993,
+      6049.999999999993
+    ],
+    "topographic_trunk_m": 34785.99564173221,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "538d1174c1f421014ffdc3d9cedce1db6a8a92e18eeecb1f3a5114a2f0b55476",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 0.0808939439897017,
+        "max_class_budget_error_m3yr": 7.450580596923828e-09,
+        "island_exit_m3s": 0.08089394398970166,
+        "main_mouth_m3s": 0.0052916772515237435,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 136,
+        "depressions": 43,
+        "eligible_on_fixed_trunk": 3,
+        "dry_inlets_on_main": 3,
+        "captured_at_any_inlet_m3s": 0.09046714805595966,
+        "island_input_m3s": 0.0808939439897017,
+        "max_class_budget_error_m3yr": 7.450580596923828e-09,
+        "island_exit_m3s": 0.08089394398970166,
+        "main_mouth_m3s": 0.005291677251523744,
+        "separate_rim_returns": 37,
+        "finite_capacity_m3s_percentiles": [
+          0.15663992196578072,
+          3.563879454552987,
+          8.64415969576558
+        ]
+      },
+      "6.05": {
+        "contacts": 136,
+        "depressions": 43,
+        "eligible_on_fixed_trunk": 3,
+        "dry_inlets_on_main": 3,
+        "captured_at_any_inlet_m3s": 0.09046714805595966,
+        "island_input_m3s": 0.0808939439897017,
+        "max_class_budget_error_m3yr": 7.450580596923828e-09,
+        "island_exit_m3s": 0.08089394398970166,
+        "main_mouth_m3s": 0.005291677251523744,
+        "separate_rim_returns": 37,
+        "finite_capacity_m3s_percentiles": [
+          11.450447758505549,
+          260.52116854913317,
+          631.8919070590822
+        ]
+      }
+    }
+  },
+  {
+    "seed": 2026,
+    "node": 5470,
+    "island": 0,
+    "rain_mm": 464.5789563655853,
+    "native_land_km2": 1141.67,
+    "limestone_area_fraction": 0.5512465657034578,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.18009173129945327,
+        0.3093395088813602,
+        0.5160922019602537,
+        1.1699326086131674,
+        3.101827716312895,
+        5.493709988127144,
+        8.482460031808827,
+        19.6705484632077
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 0.8880092116072176,
+      "minimum": 0.08332376077066897,
+      "maximum": 34.190853706592996
+    },
+    "main_mouth_xz_m": [
+      -9150.0,
+      1450.0000000000036
+    ],
+    "topographic_trunk_m": 13968.12408671319,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "78b600731ba416dae6e7179808484ec67461196722c7d870e9d92357bb192634",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 3.5770405404177548,
+        "max_class_budget_error_m3yr": 3.0994415283203125e-05,
+        "island_exit_m3s": 3.5770405404177086,
+        "main_mouth_m3s": 0.31639702620788773,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 237,
+        "depressions": 27,
+        "eligible_on_fixed_trunk": 1,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 5.124260351240021,
+        "island_input_m3s": 3.5770405404177548,
+        "max_class_budget_error_m3yr": 3.0994415283203125e-05,
+        "island_exit_m3s": 3.5770405404177086,
+        "main_mouth_m3s": 0.31639702620788773,
+        "separate_rim_returns": 37,
+        "finite_capacity_m3s_percentiles": [
+          0.7657950977434541,
+          3.4900135486392827,
+          14.760082508288976
+        ]
+      },
+      "6.05": {
+        "contacts": 237,
+        "depressions": 27,
+        "eligible_on_fixed_trunk": 1,
+        "dry_inlets_on_main": 1,
+        "captured_at_any_inlet_m3s": 5.272756641695243,
+        "island_input_m3s": 3.5770405404177548,
+        "max_class_budget_error_m3yr": 3.0994415283203125e-05,
+        "island_exit_m3s": 3.5770405404177086,
+        "main_mouth_m3s": 0.31639702620788773,
+        "separate_rim_returns": 37,
+        "finite_capacity_m3s_percentiles": [
+          55.979961240957884,
+          255.12153807061236,
+          1078.9685767930603
+        ]
+      }
+    }
+  },
+  {
+    "seed": 2026,
+    "node": 6312,
+    "island": 0,
+    "rain_mm": 328.07835936546326,
+    "native_land_km2": 1290.48,
+    "limestone_area_fraction": 0.6747502221395655,
+    "geom_stage": "unaltered pre-window source",
+    "regimes": {
+      "factors": [
+        0.16039374094521022,
+        0.390209732303022,
+        0.6732777699125416,
+        1.3050929016169406,
+        3.1621627619448245,
+        7.628833811441839,
+        14.11324438962306,
+        24.97638242202862
+      ],
+      "weights": [
+        0.25,
+        0.25,
+        0.25,
+        0.1498015873015873,
+        0.06944444444444445,
+        0.01984126984126984,
+        0.006944444444444444,
+        0.003968253968253968
+      ],
+      "days": 1008,
+      "factor_mean": 1.0695569557550828,
+      "minimum": 0.07229099210733221,
+      "maximum": 31.566974224982346
+    },
+    "main_mouth_xz_m": [
+      -5649.999999999996,
+      -17350.000000000004
+    ],
+    "topographic_trunk_m": 35417.36649163069,
+    "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+    "physical_input_sha256": "06e3d31fd1e6d5103f004967546cbc50f20bcfcfe4b124b3ce65f7be2c75d036",
+    "scenarios": {
+      "0": {
+        "contacts": 0,
+        "depressions": 0,
+        "eligible_on_fixed_trunk": 0,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 0.0,
+        "island_input_m3s": 3.0125026211347246,
+        "max_class_budget_error_m3yr": 1.3113021850585938e-05,
+        "island_exit_m3s": 3.0125026211347437,
+        "main_mouth_m3s": 0.460287886235784,
+        "separate_rim_returns": 0,
+        "finite_capacity_m3s_percentiles": []
+      },
+      "1.21": {
+        "contacts": 391,
+        "depressions": 67,
+        "eligible_on_fixed_trunk": 6,
+        "dry_inlets_on_main": 0,
+        "captured_at_any_inlet_m3s": 7.912583004106326,
+        "island_input_m3s": 3.0125026211347246,
+        "max_class_budget_error_m3yr": 1.3589859008789062e-05,
+        "island_exit_m3s": 3.0125026211347437,
+        "main_mouth_m3s": 0.4602878862357841,
+        "separate_rim_returns": 65,
+        "finite_capacity_m3s_percentiles": [
+          0.296712828784808,
+          5.177550285649465,
+          13.643384225965072
+        ]
+      },
+      "6.05": {
+        "contacts": 391,
+        "depressions": 67,
+        "eligible_on_fixed_trunk": 6,
+        "dry_inlets_on_main": 6,
+        "captured_at_any_inlet_m3s": 8.438490444778418,
+        "island_input_m3s": 3.0125026211347246,
+        "max_class_budget_error_m3yr": 1.3113021850585938e-05,
+        "island_exit_m3s": 3.0125026211347437,
+        "main_mouth_m3s": 0.46028788623578404,
+        "separate_rim_returns": 65,
+        "finite_capacity_m3s_percentiles": [
+          21.689839363052393,
+          378.48122189320316,
+          997.3374371493873
+        ]
+      }
+    }
+  }
+]
