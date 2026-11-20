@@ -1,0 +1,45 @@
+{
+  "node": 4398,
+  "days": 1008,
+  "evaluation_start": 1008,
+  "evaluation_end": 2015,
+  "normal": {
+    "day": 1326,
+    "gauge_m3s": 10.713136007090453,
+    "width_m": null,
+    "area_m2": null,
+    "section_max_depth_m": null,
+    "path_max_depth_m": 2.258399001820976,
+    "path_gt3_m": 0.0,
+    "joined_links": 206,
+    "links": 415,
+    "observed_region_m3": 132911.17274440642
+  },
+  "dry": {
+    "day": 1434,
+    "gauge_m3s": 5.926741328481708,
+    "width_m": null,
+    "area_m2": null,
+    "section_max_depth_m": null,
+    "path_max_depth_m": 1.7559866930467933,
+    "path_gt3_m": 0.0,
+    "joined_links": 201,
+    "links": 415,
+    "observed_region_m3": 83234.52751544608
+  },
+  "peak": {
+    "day": 1516,
+    "gauge_m3s": 211.3916960070914,
+    "width_m": null,
+    "area_m2": null,
+    "section_max_depth_m": null,
+    "path_max_depth_m": 6.530826222590235,
+    "path_gt3_m": 7289.885164525105,
+    "joined_links": 270,
+    "links": 415,
+    "observed_region_m3": 1371335.054342027
+  },
+  "dry_30day_mean_m3s": 1.5662744649445728,
+  "positive_throughflow_days": 1008,
+  "days_with_gt3m_path_water": 227
+}

@@ -1,0 +1,14 @@
+{
+  "duration_seconds": 7371000.0,
+  "observations": 172,
+  "interval_days": [
+    0,
+    85
+  ],
+  "min_section_signed_q": 0.0,
+  "max_section_signed_q": 18.113940663782437,
+  "maximum_inlet_flow_m3s": 18.07270012073189,
+  "peak_day": 85.3125,
+  "water_budget_m3": 8.381903171539307e-09,
+  "interior": "actual wetted cells and face transfers of the entire island, true formal weather; half-day snapshots include exact last 07:30"
+}

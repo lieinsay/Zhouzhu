@@ -1,0 +1,41 @@
+{
+  "normal": {
+    "gauge": 3946,
+    "gauge_q_m3s": 10.713136007090453,
+    "length_m": 34730.360723121856,
+    "longest_depth_gt3_m": 0.0,
+    "maximum_depth_m": 2.258399001820976,
+    "length_on_over_12p5m_support_m": 34730.360723121856,
+    "submersed_links": 208,
+    "links": 417,
+    "touches_observation_boundary": false,
+    "day": 1326,
+    "previously_registered_path_max_m": 2.258399001820976
+  },
+  "dry": {
+    "gauge": 3946,
+    "gauge_q_m3s": 5.926741328481708,
+    "length_m": 34730.360723121856,
+    "longest_depth_gt3_m": 0.0,
+    "maximum_depth_m": 1.7559866930467933,
+    "length_on_over_12p5m_support_m": 34730.360723121856,
+    "submersed_links": 204,
+    "links": 417,
+    "touches_observation_boundary": false,
+    "day": 1434,
+    "previously_registered_path_max_m": 1.7559866930467933
+  },
+  "peak": {
+    "gauge": 3946,
+    "gauge_q_m3s": 211.3916960070914,
+    "length_m": 34730.360723121856,
+    "longest_depth_gt3_m": 7289.885164525105,
+    "maximum_depth_m": 6.530826222590235,
+    "length_on_over_12p5m_support_m": 34730.360723121856,
+    "submersed_links": 268,
+    "links": 413,
+    "touches_observation_boundary": false,
+    "day": 1516,
+    "previously_registered_path_max_m": 6.530826222590235
+  }
+}

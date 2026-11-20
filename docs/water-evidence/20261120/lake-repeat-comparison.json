@@ -1,0 +1,726 @@
+[
+  {
+    "seed": 2026,
+    "node": 6312,
+    "original_basin_id": 6,
+    "years": 200000.0,
+    "step": 250,
+    "refinement": 2,
+    "original_mouth": [
+      9050.000000000004,
+      16649.999999999996
+    ],
+    "same_coordinate": {
+      "probe_xz_m": [
+        8500.000000000004,
+        16899.999999999996
+      ],
+      "bed_m": 556.4804100812229,
+      "depth_to_escape_m": 43.288432238689325,
+      "spill_m": 599.7688418663586,
+      "capacity_m3": 2264504.615060949,
+      "area_at_spill_m2": 267169.22886215325,
+      "rim_xz_m": [
+        8850.000000000004,
+        16649.999999999996
+      ],
+      "rim_from_raw_rock_m": 0.0,
+      "rim_from_raw_soil_m": 101.58598724363713
+    },
+    "largest_relief_within_400m": {
+      "probe_xz_m": [
+        8450.000000000004,
+        16899.999999999996
+      ],
+      "bed_m": 545.1167668650005,
+      "depth_to_escape_m": 54.65207550491175,
+      "spill_m": 599.7688418663586,
+      "capacity_m3": 2264504.615060949,
+      "area_at_spill_m2": 267169.22886215325,
+      "rim_xz_m": [
+        8850.000000000004,
+        16649.999999999996
+      ],
+      "rim_from_raw_rock_m": 0.0,
+      "rim_from_raw_soil_m": 101.58598724363713
+    },
+    "run_seconds": 722.875,
+    "solid_residual_m3": -0.1495218276977539,
+    "accepted": 800,
+    "retries": 0,
+    "scope": "geometric capacity, not actual water; same raw lithology and climate",
+    "folder": "lake-repeat-2026-6312-r2-t250",
+    "lake-water-336": {
+      "seed": 2026,
+      "node": 6312,
+      "original_basin": 6,
+      "anchor_xz": [
+        8500.000000000004,
+        16899.999999999996
+      ],
+      "step": 250,
+      "refinement": 2,
+      "raw_start": "empty, actual weather day zero",
+      "minimum_search_from_day": 28,
+      "days": 336,
+      "capacity_m3": 2264504.615060949,
+      "potential_area_m2": 267169.22886215325,
+      "water": {
+        "max": {
+          "day": 280,
+          "stock_m3": 2264504.615060949,
+          "full_square_by_depth_m": {
+            "0.0": 210.0,
+            "1.0": 160.0,
+            "3.0": 160.0
+          }
+        },
+        "min": {
+          "day": 28,
+          "stock_m3": 7.054317716647593,
+          "full_square_by_depth_m": {
+            "0.0": 0.0,
+            "1.0": 0.0,
+            "3.0": 0.0
+          }
+        },
+        "end": {
+          "day": 335,
+          "stock_m3": 2237623.9802352656,
+          "full_square_by_depth_m": {
+            "0.0": 160.0,
+            "1.0": 160.0,
+            "3.0": 160.0
+          }
+        }
+      },
+      "covered_scenario": false,
+      "modeled_area_km2": 189.29749999999999,
+      "full_area_km2": 1290.48,
+      "freeboard_m": 4.826872681483283,
+      "regional": {
+        "model_id": "accepted-physical-surface-region-ledger-v1",
+        "initial": 0.0,
+        "final": 2237239.200397735,
+        "input": 27125.882154858045,
+        "evap": 114053.45866848736,
+        "seep": 680000.4847411783,
+        "surface_in": 3085002.0854340657,
+        "surface_out": 80834.62460212637,
+        "ground_in": 60592.15610544823,
+        "ground_out": 60592.35528484032,
+        "residual": 4.190951585769653e-09,
+        "max_step_residual": 9.313225746154785e-10
+      },
+      "global_residual_m3": -9.313225746154785e-10,
+      "seconds": 172.31199999999808
+    }
+  },
+  {
+    "seed": 2026,
+    "node": 6312,
+    "original_basin_id": 6,
+    "years": 200000.0,
+    "step": 250,
+    "refinement": 2,
+    "original_mouth": [
+      9050.000000000004,
+      16649.999999999996
+    ],
+    "same_coordinate": {
+      "probe_xz_m": [
+        8500.000000000004,
+        16899.999999999996
+      ],
+      "bed_m": 521.0940236333798,
+      "depth_to_escape_m": 0.0,
+      "spill_m": 521.0940236333798,
+      "capacity_m3": 0.0,
+      "area_at_spill_m2": 0.0,
+      "rim_xz_m": [
+        8500.000000000004,
+        16899.999999999996
+      ],
+      "rim_from_raw_rock_m": 0.0,
+      "rim_from_raw_soil_m": 16.187834452605355
+    },
+    "largest_relief_within_400m": {
+      "probe_xz_m": [
+        8350.000000000004,
+        16549.999999999996
+      ],
+      "bed_m": 731.1983435956672,
+      "depth_to_escape_m": 0.0,
+      "spill_m": 731.1983435956672,
+      "capacity_m3": 0.0,
+      "area_at_spill_m2": 0.0,
+      "rim_xz_m": [
+        8350.000000000004,
+        16549.999999999996
+      ],
+      "rim_from_raw_rock_m": -2.5214036196709912,
+      "rim_from_raw_soil_m": 0.11935163822698565
+    },
+    "run_seconds": 754.0160000000033,
+    "solid_residual_m3": -0.15597152709960938,
+    "accepted": 800,
+    "retries": 0,
+    "scope": "geometric capacity, not actual water; same raw lithology and climate",
+    "folder": "lake-repeat-2026-6312-r2-t250-covered"
+  },
+  {
+    "seed": 42,
+    "node": 3773,
+    "original_basin_id": 0,
+    "years": 200000.0,
+    "step": 250,
+    "refinement": 1,
+    "original_mouth": [
+      -11350.000000000004,
+      -6350.000000000004
+    ],
+    "same_coordinate": {
+      "probe_xz_m": [
+        -10800.000000000004,
+        -6600.000000000004
+      ],
+      "bed_m": 321.27106741310155,
+      "depth_to_escape_m": 35.31130537635801,
+      "spill_m": 356.5823722773275,
+      "capacity_m3": 6634702.6147151,
+      "area_at_spill_m2": 692527.9169547539,
+      "rim_xz_m": [
+        -11250.000000000004,
+        -6450.000000000004
+      ],
+      "rim_from_raw_rock_m": -0.017489077576215095,
+      "rim_from_raw_soil_m": 39.837392364153736
+    },
+    "largest_relief_within_400m": {
+      "probe_xz_m": [
+        -10800.000000000004,
+        -6600.000000000004
+      ],
+      "bed_m": 321.27106741310155,
+      "depth_to_escape_m": 35.31130537635801,
+      "spill_m": 356.5823722773275,
+      "capacity_m3": 6634702.6147151,
+      "area_at_spill_m2": 692527.9169547539,
+      "rim_xz_m": [
+        -11250.000000000004,
+        -6450.000000000004
+      ],
+      "rim_from_raw_rock_m": -0.017489077576215095,
+      "rim_from_raw_soil_m": 39.837392364153736
+    },
+    "run_seconds": 613.0780000000013,
+    "solid_residual_m3": -0.10561680793762207,
+    "accepted": 800,
+    "retries": 0,
+    "scope": "geometric capacity, not actual water; same raw lithology and climate",
+    "folder": "lake-repeat-42-3773-r1-t250",
+    "lake-water-336": {
+      "seed": 42,
+      "node": 3773,
+      "original_basin": 0,
+      "anchor_xz": [
+        -10800.000000000004,
+        -6600.000000000004
+      ],
+      "step": 250,
+      "refinement": 1,
+      "raw_start": "empty, actual weather day zero",
+      "minimum_search_from_day": 28,
+      "days": 336,
+      "capacity_m3": 6634702.6147151,
+      "potential_area_m2": 692527.9169547539,
+      "water": {
+        "max": {
+          "day": 47,
+          "stock_m3": 6634702.6147151,
+          "full_square_by_depth_m": {
+            "0.0": 370.0,
+            "1.0": 320.0,
+            "3.0": 310.0
+          }
+        },
+        "min": {
+          "day": 28,
+          "stock_m3": 4403040.191429818,
+          "full_square_by_depth_m": {
+            "0.0": 300.0,
+            "1.0": 290.0,
+            "3.0": 270.0
+          }
+        },
+        "end": {
+          "day": 335,
+          "stock_m3": 6634702.6147151,
+          "full_square_by_depth_m": {
+            "0.0": 370.0,
+            "1.0": 320.0,
+            "3.0": 310.0
+          }
+        }
+      },
+      "covered_scenario": false,
+      "modeled_area_km2": 152.0875,
+      "full_area_km2": 1251.4199999999998,
+      "freeboard_m": 0.7513701129381481,
+      "regional": {
+        "model_id": "accepted-physical-surface-region-ledger-v1",
+        "initial": 0.0,
+        "final": 6712889.792598659,
+        "input": 2129912.851374373,
+        "evap": 869767.8388066177,
+        "seep": 887969.6160650661,
+        "surface_in": 9831287.629502535,
+        "surface_out": 30731479.59402856,
+        "ground_in": 27401255.572935876,
+        "ground_out": 160349.2123139866,
+        "residual": -1.0523945093154907e-07,
+        "max_step_residual": 2.7939677238464355e-09
+      },
+      "global_residual_m3": -1.4435499906539917e-07,
+      "seconds": 179.54699999999866
+    }
+  },
+  {
+    "seed": 42,
+    "node": 3773,
+    "original_basin_id": 0,
+    "years": 200000.0,
+    "step": 250,
+    "refinement": 2,
+    "original_mouth": [
+      -11350.000000000004,
+      -6350.000000000004
+    ],
+    "same_coordinate": {
+      "probe_xz_m": [
+        -10800.000000000004,
+        -6600.000000000004
+      ],
+      "bed_m": 325.9320275959156,
+      "depth_to_escape_m": 0.009315594372822034,
+      "spill_m": 325.94134285493317,
+      "capacity_m3": 254117.59336893787,
+      "area_at_spill_m2": 157815.1139013408,
+      "rim_xz_m": [
+        -11125.000000000004,
+        -6575.000000000004
+      ],
+      "rim_from_raw_rock_m": -2.177102942368947e-11,
+      "rim_from_raw_soil_m": 13.940744462177422
+    },
+    "largest_relief_within_400m": {
+      "probe_xz_m": [
+        -10825.000000000004,
+        -6525.000000000004
+      ],
+      "bed_m": 312.5488383605497,
+      "depth_to_escape_m": 13.3925048358048,
+      "spill_m": 325.94134285493317,
+      "capacity_m3": 254117.59336893787,
+      "area_at_spill_m2": 157815.1139013408,
+      "rim_xz_m": [
+        -11125.000000000004,
+        -6575.000000000004
+      ],
+      "rim_from_raw_rock_m": -2.177102942368947e-11,
+      "rim_from_raw_soil_m": 13.940744462177422
+    },
+    "run_seconds": 558.7339999999967,
+    "solid_residual_m3": -0.10876119136810303,
+    "accepted": 800,
+    "retries": 0,
+    "scope": "geometric capacity, not actual water; same raw lithology and climate",
+    "folder": "lake-repeat-42-3773-r2-t250-covered",
+    "lake-water-336": {
+      "seed": 42,
+      "node": 3773,
+      "original_basin": 0,
+      "anchor_xz": [
+        -10800.000000000004,
+        -6600.000000000004
+      ],
+      "step": 250,
+      "refinement": 2,
+      "raw_start": "empty, actual weather day zero",
+      "minimum_search_from_day": 28,
+      "days": 336,
+      "capacity_m3": 254117.59336893787,
+      "potential_area_m2": 157815.1139013408,
+      "water": {
+        "max": {
+          "day": 1,
+          "stock_m3": 254117.59336893787,
+          "full_square_by_depth_m": {
+            "0.0": 150.0,
+            "1.0": 110.0,
+            "3.0": 90.0
+          }
+        },
+        "min": {
+          "day": 28,
+          "stock_m3": 254117.59336893787,
+          "full_square_by_depth_m": {
+            "0.0": 150.0,
+            "1.0": 110.0,
+            "3.0": 90.0
+          }
+        },
+        "end": {
+          "day": 335,
+          "stock_m3": 254117.59336893787,
+          "full_square_by_depth_m": {
+            "0.0": 150.0,
+            "1.0": 110.0,
+            "3.0": 90.0
+          }
+        }
+      },
+      "covered_scenario": true,
+      "modeled_area_km2": 152.0725,
+      "full_area_km2": 1251.4199999999998,
+      "freeboard_m": 0.7510879025709593,
+      "regional": {
+        "model_id": "accepted-physical-surface-region-ledger-v1",
+        "initial": 0.0,
+        "final": 290797.3650147126,
+        "input": 477650.3853904407,
+        "evap": 222945.04188235092,
+        "seep": 383556.6762354839,
+        "surface_in": 39602379.19347263,
+        "surface_out": 38930520.94517323,
+        "ground_in": 145.43228691260234,
+        "ground_out": 252354.98284421355,
+        "residual": -3.6088749766349792e-09,
+        "max_step_residual": 1.7462298274040222e-10
+      },
+      "global_residual_m3": -4.6566128730773926e-09,
+      "seconds": 155.96800000000076
+    }
+  },
+  {
+    "seed": 42,
+    "node": 3773,
+    "original_basin_id": 0,
+    "years": 200000.0,
+    "step": 500,
+    "refinement": 2,
+    "original_mouth": [
+      -11350.000000000004,
+      -6350.000000000004
+    ],
+    "same_coordinate": {
+      "probe_xz_m": [
+        -10800.000000000004,
+        -6600.000000000004
+      ],
+      "bed_m": 320.53871512100307,
+      "depth_to_escape_m": 32.965769695030815,
+      "spill_m": 353.504484021059,
+      "capacity_m3": 7888914.348722627,
+      "area_at_spill_m2": 677061.292063521,
+      "rim_xz_m": [
+        -11450.000000000004,
+        -6250.000000000004
+      ],
+      "rim_from_raw_rock_m": -3.7744475010747465,
+      "rim_from_raw_soil_m": 36.571073179711526
+    },
+    "largest_relief_within_400m": {
+      "probe_xz_m": [
+        -10825.000000000004,
+        -6525.000000000004
+      ],
+      "bed_m": 312.322619029158,
+      "depth_to_escape_m": 41.18186573080982,
+      "spill_m": 353.504484021059,
+      "capacity_m3": 7888914.348722627,
+      "area_at_spill_m2": 677061.292063521,
+      "rim_xz_m": [
+        -11450.000000000004,
+        -6250.000000000004
+      ],
+      "rim_from_raw_rock_m": -3.7744475010747465,
+      "rim_from_raw_soil_m": 36.571073179711526
+    },
+    "run_seconds": 323.76600000000326,
+    "solid_residual_m3": 0.03007197380065918,
+    "accepted": 400,
+    "retries": 0,
+    "scope": "geometric capacity, not actual water; same raw lithology and climate",
+    "folder": "lake-repeat-42-3773-r2-t500",
+    "lake-water-336": {
+      "seed": 42,
+      "node": 3773,
+      "original_basin": 0,
+      "anchor_xz": [
+        -10800.000000000004,
+        -6600.000000000004
+      ],
+      "step": 500,
+      "refinement": 2,
+      "raw_start": "empty, actual weather day zero",
+      "minimum_search_from_day": 28,
+      "days": 336,
+      "capacity_m3": 7888914.348722627,
+      "potential_area_m2": 677061.292063521,
+      "water": {
+        "max": {
+          "day": 50,
+          "stock_m3": 7888914.348722627,
+          "full_square_by_depth_m": {
+            "0.0": 370.0,
+            "1.0": 260.0,
+            "3.0": 250.0
+          }
+        },
+        "min": {
+          "day": 28,
+          "stock_m3": 4872969.317458233,
+          "full_square_by_depth_m": {
+            "0.0": 230.0,
+            "1.0": 220.0,
+            "3.0": 210.0
+          }
+        },
+        "end": {
+          "day": 335,
+          "stock_m3": 7888914.348722627,
+          "full_square_by_depth_m": {
+            "0.0": 370.0,
+            "1.0": 260.0,
+            "3.0": 250.0
+          }
+        }
+      },
+      "covered_scenario": false,
+      "modeled_area_km2": 155.79,
+      "full_area_km2": 1251.4199999999998,
+      "freeboard_m": 0.7594935212780181,
+      "regional": {
+        "model_id": "accepted-physical-surface-region-ledger-v1",
+        "initial": 0.0,
+        "final": 7956204.682248688,
+        "input": 1627416.240561999,
+        "evap": 843945.6593095543,
+        "seep": 786057.2786116179,
+        "surface_in": 8014808.449446311,
+        "surface_out": 30831321.054078344,
+        "ground_in": 30786450.26179212,
+        "ground_out": 11146.277552198226,
+        "residual": 2.7008354663848877e-08,
+        "max_step_residual": 2.7939677238464355e-09
+      },
+      "global_residual_m3": 1.601874828338623e-07,
+      "seconds": 209.53199999999924
+    }
+  },
+  {
+    "seed": 42,
+    "node": 3813,
+    "years": 200000.0,
+    "step": 250,
+    "refinement": 1,
+    "original_mouth": [
+      -8250.000000000002,
+      1850.0
+    ],
+    "same_coordinate": {
+      "probe_xz_m": [
+        -8600.000000000002,
+        1100.0
+      ],
+      "bed_m": 363.2080383182783,
+      "depth_to_escape_m": 0.0,
+      "spill_m": 363.2080383182783,
+      "capacity_m3": 0.0,
+      "area_at_spill_m2": 0.0,
+      "rim_xz_m": [
+        -8600.000000000002,
+        1100.0
+      ],
+      "rim_from_raw_rock_m": -1.2664290174344046,
+      "rim_from_raw_soil_m": 49.2272234824026
+    },
+    "largest_relief_within_400m": {
+      "probe_xz_m": [
+        -8450.000000000002,
+        1450.0
+      ],
+      "bed_m": 363.1909308688935,
+      "depth_to_escape_m": 0.008459686429262092,
+      "spill_m": 363.1993904846121,
+      "capacity_m3": 12.144312500334372,
+      "area_at_spill_m2": 5483.563469942917,
+      "rim_xz_m": [
+        -8400.000000000002,
+        1500.0
+      ],
+      "rim_from_raw_rock_m": -11.120774410169588,
+      "rim_from_raw_soil_m": 4.312698385008442
+    },
+    "run_seconds": 307.9850000000006,
+    "solid_residual_m3": -0.013960480690002441,
+    "accepted": 800,
+    "retries": 0,
+    "scope": "geometric capacity, not actual water; same raw lithology and climate",
+    "folder": "lake-repeat-42-3813-r1-t250"
+  },
+  {
+    "seed": 42,
+    "node": 3813,
+    "years": 200000.0,
+    "step": 250,
+    "refinement": 2,
+    "original_mouth": [
+      -8250.000000000002,
+      1850.0
+    ],
+    "same_coordinate": {
+      "probe_xz_m": [
+        -8600.000000000002,
+        1100.0
+      ],
+      "bed_m": 352.69780152592546,
+      "depth_to_escape_m": 0.0,
+      "spill_m": 352.69780152592546,
+      "capacity_m3": 0.0,
+      "area_at_spill_m2": 0.0,
+      "rim_xz_m": [
+        -8600.000000000002,
+        1100.0
+      ],
+      "rim_from_raw_rock_m": -3.7602869226814732,
+      "rim_from_raw_soil_m": 41.210844595296855
+    },
+    "largest_relief_within_400m": {
+      "probe_xz_m": [
+        -8500.000000000002,
+        1250.0
+      ],
+      "bed_m": 352.65194342200164,
+      "depth_to_escape_m": 0.004559200125413554,
+      "spill_m": 352.65650257212707,
+      "capacity_m3": 0.902552464928052,
+      "area_at_spill_m2": 593.8952042294064,
+      "rim_xz_m": [
+        -8500.000000000002,
+        1300.0
+      ],
+      "rim_from_raw_rock_m": -3.3304593485856913,
+      "rim_from_raw_soil_m": 47.88302123701977
+    },
+    "run_seconds": 333.21800000000076,
+    "solid_residual_m3": -0.020375967025756836,
+    "accepted": 800,
+    "retries": 0,
+    "scope": "geometric capacity, not actual water; same raw lithology and climate",
+    "folder": "lake-repeat-42-3813-r2-t250"
+  },
+  {
+    "seed": 42,
+    "node": 3813,
+    "years": 200000.0,
+    "step": 500,
+    "refinement": 2,
+    "original_mouth": [
+      -8250.000000000002,
+      1850.0
+    ],
+    "same_coordinate": {
+      "probe_xz_m": [
+        -8600.000000000002,
+        1100.0
+      ],
+      "bed_m": 342.9867993115763,
+      "depth_to_escape_m": 16.941899580660333,
+      "spill_m": 359.9286980472618,
+      "capacity_m3": 1183439.9253657514,
+      "area_at_spill_m2": 155603.18178319448,
+      "rim_xz_m": [
+        -8250.000000000002,
+        1800.0
+      ],
+      "rim_from_raw_rock_m": -2.6668968073402084,
+      "rim_from_raw_soil_m": 75.84822028520972
+    },
+    "largest_relief_within_400m": {
+      "probe_xz_m": [
+        -8625.000000000002,
+        1125.0
+      ],
+      "bed_m": 333.73700442165926,
+      "depth_to_escape_m": 26.191694455932748,
+      "spill_m": 359.9286980472618,
+      "capacity_m3": 1183439.9253657514,
+      "area_at_spill_m2": 155603.18178319448,
+      "rim_xz_m": [
+        -8250.000000000002,
+        1800.0
+      ],
+      "rim_from_raw_rock_m": -2.6668968073402084,
+      "rim_from_raw_soil_m": 75.84822028520972
+    },
+    "run_seconds": 169.32800000000134,
+    "solid_residual_m3": -0.030353069305419922,
+    "accepted": 400,
+    "retries": 0,
+    "scope": "geometric capacity, not actual water; same raw lithology and climate",
+    "folder": "lake-repeat-42-3813-r2-t500"
+  },
+  {
+    "seed": 42,
+    "node": 3813,
+    "years": 200000.0,
+    "step": 500,
+    "refinement": 4,
+    "original_mouth": [
+      -8250.000000000002,
+      1850.0
+    ],
+    "same_coordinate": {
+      "probe_xz_m": [
+        -8600.000000000002,
+        1100.0
+      ],
+      "bed_m": 330.56230568080724,
+      "depth_to_escape_m": 5.164171783995869,
+      "spill_m": 335.72647640215,
+      "capacity_m3": 462989.5656884749,
+      "area_at_spill_m2": 231587.99047389024,
+      "rim_xz_m": [
+        -8312.500000000002,
+        2012.5
+      ],
+      "rim_from_raw_rock_m": -17.814270622683296,
+      "rim_from_raw_soil_m": 8.503527631182946
+    },
+    "largest_relief_within_400m": {
+      "probe_xz_m": [
+        -8637.500000000002,
+        1112.5
+      ],
+      "bed_m": 327.1109272752415,
+      "depth_to_escape_m": 8.615550192594583,
+      "spill_m": 335.72647640215,
+      "capacity_m3": 462989.5656884749,
+      "area_at_spill_m2": 231587.99047389024,
+      "rim_xz_m": [
+        -8312.500000000002,
+        2012.5
+      ],
+      "rim_from_raw_rock_m": -17.814270622683296,
+      "rim_from_raw_soil_m": 8.503527631182946
+    },
+    "run_seconds": 195.90600000000268,
+    "solid_residual_m3": -0.03210556507110596,
+    "accepted": 400,
+    "retries": 0,
+    "scope": "geometric capacity, not actual water; same raw lithology and climate",
+    "folder": "lake-repeat-42-3813-r4-t500"
+  }
+]

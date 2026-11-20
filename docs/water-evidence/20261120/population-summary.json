@@ -1,0 +1,1014 @@
+{
+  "main": [
+    {
+      "seed": 7,
+      "node": 1217,
+      "island": 0,
+      "area_km2": 1271.22,
+      "rain_mm": 417.9052710533142,
+      "limestone_area_fraction": 0.7290293314034287
+    },
+    {
+      "seed": 7,
+      "node": 1345,
+      "island": 0,
+      "area_km2": 1398.5999999999997,
+      "rain_mm": 413.83108496665955,
+      "limestone_area_fraction": 0.4898326898326899
+    },
+    {
+      "seed": 7,
+      "node": 1594,
+      "island": 0,
+      "area_km2": 5564.959999999999,
+      "rain_mm": 508.125901222229,
+      "limestone_area_fraction": 0.8082094630209983
+    },
+    {
+      "seed": 7,
+      "node": 3109,
+      "island": 0,
+      "area_km2": 935.98,
+      "rain_mm": 2251.0056495666504,
+      "limestone_area_fraction": 0.7200136042792936
+    },
+    {
+      "seed": 7,
+      "node": 4354,
+      "island": 0,
+      "area_km2": 4317.64,
+      "rain_mm": 2174.278497695923,
+      "limestone_area_fraction": 0.6316224449776575
+    },
+    {
+      "seed": 7,
+      "node": 6846,
+      "island": 0,
+      "area_km2": 599.7,
+      "rain_mm": 583.7746262550354,
+      "limestone_area_fraction": 0.627252515146462
+    },
+    {
+      "seed": 7,
+      "node": 7227,
+      "island": 0,
+      "area_km2": 553.56,
+      "rain_mm": 2376.437187194824,
+      "limestone_area_fraction": 0.8733049112411783
+    },
+    {
+      "seed": 7,
+      "node": 7271,
+      "island": 0,
+      "area_km2": 737.3299999999999,
+      "rain_mm": 97.96725958585739,
+      "limestone_area_fraction": 0.6039064371900417
+    },
+    {
+      "seed": 42,
+      "node": 175,
+      "island": 0,
+      "area_km2": 1513.1199999999997,
+      "rain_mm": 597.1719026565552,
+      "limestone_area_fraction": 0.5738154717845687
+    },
+    {
+      "seed": 42,
+      "node": 262,
+      "island": 0,
+      "area_km2": 1404.18,
+      "rain_mm": 266.09423756599426,
+      "limestone_area_fraction": 0.7812531156974177
+    },
+    {
+      "seed": 42,
+      "node": 518,
+      "island": 0,
+      "area_km2": 400.3299999999999,
+      "rain_mm": 1675.1186847686768,
+      "limestone_area_fraction": 0.7773836584817526
+    },
+    {
+      "seed": 42,
+      "node": 591,
+      "island": 0,
+      "area_km2": 417.16999999999996,
+      "rain_mm": 2713.0119800567627,
+      "limestone_area_fraction": 0.7588393220989046
+    },
+    {
+      "seed": 42,
+      "node": 804,
+      "island": 0,
+      "area_km2": 2102.24,
+      "rain_mm": 906.1823487281799,
+      "limestone_area_fraction": 0.5370715681051322
+    },
+    {
+      "seed": 42,
+      "node": 833,
+      "island": 0,
+      "area_km2": 2806.5299999999997,
+      "rain_mm": 92.22190827131271,
+      "limestone_area_fraction": 0.6781654451107477
+    },
+    {
+      "seed": 42,
+      "node": 931,
+      "island": 0,
+      "area_km2": 302.79,
+      "rain_mm": 351.0536253452301,
+      "limestone_area_fraction": 0.5322280568490813
+    },
+    {
+      "seed": 42,
+      "node": 1021,
+      "island": 0,
+      "area_km2": 1146.73,
+      "rain_mm": 202.53820717334747,
+      "limestone_area_fraction": 0.41296992317284803
+    },
+    {
+      "seed": 42,
+      "node": 1114,
+      "island": 0,
+      "area_km2": 690.1899999999998,
+      "rain_mm": 3408.3282947540283,
+      "limestone_area_fraction": 0.5897265004322482
+    },
+    {
+      "seed": 42,
+      "node": 1176,
+      "island": 0,
+      "area_km2": 1299.2200000000003,
+      "rain_mm": 339.7076725959778,
+      "limestone_area_fraction": 0.718987802938173
+    },
+    {
+      "seed": 42,
+      "node": 2051,
+      "island": 0,
+      "area_km2": 1782.28,
+      "rain_mm": 299.2788255214691,
+      "limestone_area_fraction": 0.6372034697129519
+    },
+    {
+      "seed": 42,
+      "node": 2162,
+      "island": 0,
+      "area_km2": 1526.4499999999996,
+      "rain_mm": 334.7001075744629,
+      "limestone_area_fraction": 0.6383624313494275
+    },
+    {
+      "seed": 42,
+      "node": 2611,
+      "island": 0,
+      "area_km2": 573.82,
+      "rain_mm": 628.2781958580017,
+      "limestone_area_fraction": 0.6914247208764652
+    },
+    {
+      "seed": 42,
+      "node": 2670,
+      "island": 0,
+      "area_km2": 816.8699999999999,
+      "rain_mm": 1723.958969116211,
+      "limestone_area_fraction": 0.6457616675031931
+    },
+    {
+      "seed": 42,
+      "node": 3035,
+      "island": 0,
+      "area_km2": 751.8299999999999,
+      "rain_mm": 2146.9547748565674,
+      "limestone_area_fraction": 0.4180333320032455
+    },
+    {
+      "seed": 42,
+      "node": 3485,
+      "island": 0,
+      "area_km2": 2875.29,
+      "rain_mm": 2579.030990600586,
+      "limestone_area_fraction": 0.7361871903935486
+    },
+    {
+      "seed": 42,
+      "node": 3717,
+      "island": 0,
+      "area_km2": 1037.69,
+      "rain_mm": 2994.06361579895,
+      "limestone_area_fraction": 0.5283723141464856
+    },
+    {
+      "seed": 42,
+      "node": 3773,
+      "island": 0,
+      "area_km2": 1251.42,
+      "rain_mm": 3187.5240802764893,
+      "limestone_area_fraction": 0.6309672212366751
+    },
+    {
+      "seed": 42,
+      "node": 3813,
+      "island": 0,
+      "area_km2": 646.93,
+      "rain_mm": 3342.2398567199707,
+      "limestone_area_fraction": 0.6072733268411316
+    },
+    {
+      "seed": 42,
+      "node": 4398,
+      "island": 0,
+      "area_km2": 2550.72,
+      "rain_mm": 3373.7924098968506,
+      "limestone_area_fraction": 0.6875816762848659
+    },
+    {
+      "seed": 42,
+      "node": 5342,
+      "island": 0,
+      "area_km2": 798.5599999999998,
+      "rain_mm": 224.51938688755035,
+      "limestone_area_fraction": 0.731266279302745
+    },
+    {
+      "seed": 42,
+      "node": 5576,
+      "island": 0,
+      "area_km2": 358.2099999999999,
+      "rain_mm": 238.2989525794983,
+      "limestone_area_fraction": 0.5491704121418535
+    },
+    {
+      "seed": 42,
+      "node": 6068,
+      "island": 1,
+      "area_km2": 703.7499999999999,
+      "rain_mm": 1182.5162172317505,
+      "limestone_area_fraction": 0.7815748963883957
+    },
+    {
+      "seed": 42,
+      "node": 6239,
+      "island": 0,
+      "area_km2": 2264.26,
+      "rain_mm": 459.36328172683716,
+      "limestone_area_fraction": 0.5399460898188959
+    },
+    {
+      "seed": 42,
+      "node": 6250,
+      "island": 0,
+      "area_km2": 3925.48,
+      "rain_mm": 376.70207023620605,
+      "limestone_area_fraction": 0.6632713281772759
+    },
+    {
+      "seed": 42,
+      "node": 6820,
+      "island": 0,
+      "area_km2": 990.66,
+      "rain_mm": 79.99999821186066,
+      "limestone_area_fraction": 0.6951274907637333
+    },
+    {
+      "seed": 42,
+      "node": 6944,
+      "island": 0,
+      "area_km2": 662.64,
+      "rain_mm": 560.3688359260559,
+      "limestone_area_fraction": 0.35684031550565415
+    },
+    {
+      "seed": 42,
+      "node": 7091,
+      "island": 0,
+      "area_km2": 420.48,
+      "rain_mm": 344.23932433128357,
+      "limestone_area_fraction": 0.6319365169964484
+    },
+    {
+      "seed": 42,
+      "node": 7369,
+      "island": 0,
+      "area_km2": 707.45,
+      "rain_mm": 249.26194548606873,
+      "limestone_area_fraction": 0.8507291445803
+    },
+    {
+      "seed": 42,
+      "node": 7591,
+      "island": 0,
+      "area_km2": 1572.7399999999998,
+      "rain_mm": 623.7795948982239,
+      "limestone_area_fraction": 0.5158131668298639
+    },
+    {
+      "seed": 42,
+      "node": 7993,
+      "island": 0,
+      "area_km2": 2086.32,
+      "rain_mm": 80.39122819900513,
+      "limestone_area_fraction": 0.8124257065071512
+    },
+    {
+      "seed": 2026,
+      "node": 370,
+      "island": 0,
+      "area_km2": 506.32,
+      "rain_mm": 1155.3943157196045,
+      "limestone_area_fraction": 0.6735759993679886
+    },
+    {
+      "seed": 2026,
+      "node": 1796,
+      "island": 0,
+      "area_km2": 1049.19,
+      "rain_mm": 79.99999821186066,
+      "limestone_area_fraction": 0.46925564800782826
+    },
+    {
+      "seed": 2026,
+      "node": 2844,
+      "island": 0,
+      "area_km2": 2801.74,
+      "rain_mm": 767.1360373497009,
+      "limestone_area_fraction": 0.6368691122897437
+    },
+    {
+      "seed": 2026,
+      "node": 3176,
+      "island": 0,
+      "area_km2": 2086.69,
+      "rain_mm": 1851.8511056900024,
+      "limestone_area_fraction": 0.6781545573771538
+    },
+    {
+      "seed": 2026,
+      "node": 4407,
+      "island": 0,
+      "area_km2": 411.81999999999994,
+      "rain_mm": 2160.7701778411865,
+      "limestone_area_fraction": 0.5089238016609198
+    },
+    {
+      "seed": 2026,
+      "node": 5341,
+      "island": 0,
+      "area_km2": 1846.76,
+      "rain_mm": 97.9398563504219,
+      "limestone_area_fraction": 0.44761907340423224
+    },
+    {
+      "seed": 2026,
+      "node": 5470,
+      "island": 0,
+      "area_km2": 1141.67,
+      "rain_mm": 464.5789563655853,
+      "limestone_area_fraction": 0.5512465657034578
+    },
+    {
+      "seed": 2026,
+      "node": 6312,
+      "island": 0,
+      "area_km2": 1290.48,
+      "rain_mm": 328.07835936546326,
+      "limestone_area_fraction": 0.6747502221395655
+    }
+  ],
+  "secondary": [
+    {
+      "seed": 42,
+      "node": 6944,
+      "island": 6,
+      "area_km2": 17.46,
+      "rain_mm": 560.3688359260559,
+      "limestone_area_fraction": 0.6996945399007254
+    },
+    {
+      "seed": 42,
+      "node": 6820,
+      "island": 7,
+      "area_km2": 17.33,
+      "rain_mm": 79.99999821186066,
+      "limestone_area_fraction": 0.664358530486632
+    },
+    {
+      "seed": 42,
+      "node": 1114,
+      "island": 12,
+      "area_km2": 18.6,
+      "rain_mm": 3408.3282947540283,
+      "limestone_area_fraction": 0.7197132616487454
+    },
+    {
+      "seed": 7,
+      "node": 7271,
+      "island": 15,
+      "area_km2": 18.409999999999982,
+      "rain_mm": 97.96725958585739,
+      "limestone_area_fraction": 0.3386746333514395
+    },
+    {
+      "seed": 7,
+      "node": 6846,
+      "island": 8,
+      "area_km2": 17.599999999999994,
+      "rain_mm": 583.7746262550354,
+      "limestone_area_fraction": 0.588352272727273
+    },
+    {
+      "seed": 7,
+      "node": 7227,
+      "island": 12,
+      "area_km2": 18.47,
+      "rain_mm": 2376.437187194824,
+      "limestone_area_fraction": 0.735607291102689
+    },
+    {
+      "seed": 2026,
+      "node": 2844,
+      "island": 14,
+      "area_km2": 19.5,
+      "rain_mm": 767.1360373497009,
+      "limestone_area_fraction": 0.7524786324786324
+    },
+    {
+      "seed": 2026,
+      "node": 1796,
+      "island": 4,
+      "area_km2": 20.8,
+      "rain_mm": 79.99999821186066,
+      "limestone_area_fraction": 0.7002403846153846
+    },
+    {
+      "seed": 2026,
+      "node": 4407,
+      "island": 6,
+      "area_km2": 19.15,
+      "rain_mm": 2160.7701778411865,
+      "limestone_area_fraction": 0.8313315926892949
+    }
+  ],
+  "process_comparisons": [
+    {
+      "seed": 42,
+      "node": 5576,
+      "process": {
+        "area_km2": 358.2099999999999,
+        "rain_mm": 238.2989525794983,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.04290244890362461,
+        "main_geometric_basin": {
+          "xz_m": [
+            850.0,
+            -9649.999999999998
+          ],
+          "depth_to_geometric_spill_m": 0.021764145857105177
+        },
+        "solid_residual_m3": -0.0011005401611328125,
+        "solid_exports_m3": 3249575808.6066794
+      },
+      "process-cover": {
+        "area_km2": 358.2099999999999,
+        "rain_mm": 238.2989525794983,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.04284246075330748,
+        "main_geometric_basin": {
+          "xz_m": [
+            1850.0,
+            -5949.999999999998
+          ],
+          "depth_to_geometric_spill_m": 0.035498464146826336
+        },
+        "solid_residual_m3": 0.0013053417205810547,
+        "solid_exports_m3": 1863787092.6394095
+      },
+      "first_year": {
+        "basin": {
+          "id": 0,
+          "bottom_xz_m": [
+            -5550.0,
+            2550.000000000002
+          ],
+          "bottom_node": 45226,
+          "rim_node": 45224,
+          "rim_xz_m": [
+            -5650.0,
+            2550.000000000002
+          ],
+          "spill_z_m": 379.8413573456827,
+          "depth_m": 14.861775877221874,
+          "area_at_spill_m2": 20633.507949277522,
+          "capacity_m3": 119683.28664383265,
+          "square_at_spill_m": 0.0
+        },
+        "days": 336,
+        "last_noon": {
+          "day": 335,
+          "volume_below_sill_m3": 1960.4626655889047,
+          "area_below_sill_m2": 1738.0120662190175,
+          "full_wet_square_m": 0.0
+        },
+        "maximum_full_wet_square_m": 0.0,
+        "regional_budget": {
+          "model_id": "accepted-physical-surface-region-ledger-v1",
+          "initial": 0.0,
+          "final": 1958.7464757607256,
+          "input": 285.01478778584226,
+          "evap": 1163.299767319702,
+          "seep": 3024.648448233055,
+          "surface_in": 11614.613238285408,
+          "surface_out": 0.0,
+          "ground_in": 0.0,
+          "ground_out": 5752.93333475777,
+          "residual": -2.5011104298755527e-12,
+          "max_step_residual": 9.094947017729282e-13
+        }
+      }
+    },
+    {
+      "seed": 42,
+      "node": 3813,
+      "process": {
+        "area_km2": 646.93,
+        "rain_mm": 3342.2398567199707,
+        "years": 200000.0,
+        "main_mouth_m3s": 10.285550601003216,
+        "main_geometric_basin": {
+          "xz_m": [
+            8649.999999999998,
+            1550.0
+          ],
+          "depth_to_geometric_spill_m": 0.03558503522128831
+        },
+        "solid_residual_m3": -0.03131973743438721,
+        "solid_exports_m3": 16933559025.254774
+      },
+      "process-cover": {
+        "area_km2": 646.93,
+        "rain_mm": 3342.2398567199707,
+        "years": 200000.0,
+        "main_mouth_m3s": 10.283310285315016,
+        "main_geometric_basin": {
+          "xz_m": [
+            7749.999999999998,
+            1550.0
+          ],
+          "depth_to_geometric_spill_m": 0.026619824652300395
+        },
+        "solid_residual_m3": -0.03143143653869629,
+        "solid_exports_m3": 16840812900.00943
+      },
+      "first_year": {
+        "basin": {
+          "id": 0,
+          "bottom_xz_m": [
+            -8600.000000000002,
+            1100.0
+          ],
+          "bottom_node": 71594,
+          "rim_node": 75190,
+          "rim_xz_m": [
+            -8250.000000000002,
+            1850.0
+          ],
+          "spill_z_m": 371.18197320763727,
+          "depth_m": 47.05930745949263,
+          "area_at_spill_m2": 215627.21812366022,
+          "capacity_m3": 2847604.8808732685,
+          "square_at_spill_m": 200.0
+        },
+        "days": 336,
+        "last_noon": {
+          "day": 335,
+          "volume_below_sill_m3": 2847604.8808732685,
+          "area_below_sill_m2": 215627.21812366022,
+          "full_wet_square_m": 200.0
+        },
+        "maximum_full_wet_square_m": 200.0,
+        "regional_budget": {
+          "model_id": "accepted-physical-surface-region-ledger-v1",
+          "initial": 0.0,
+          "final": 2874478.1339387405,
+          "input": 756179.5327419831,
+          "evap": 233579.4293695403,
+          "seep": 386105.2762430874,
+          "surface_in": 16517845.674749311,
+          "surface_out": 14008115.398028586,
+          "ground_in": 228253.03008862303,
+          "ground_out": 0.0,
+          "residual": -3.771856427192688e-08,
+          "max_step_residual": 1.3969838619232178e-09
+        }
+      }
+    },
+    {
+      "seed": 42,
+      "node": 6820,
+      "process": {
+        "area_km2": 990.66,
+        "rain_mm": 79.99999821186066,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.016937164129612926,
+        "main_geometric_basin": null,
+        "solid_residual_m3": -0.020244836807250977,
+        "solid_exports_m3": 7630725586.165867
+      },
+      "process-cover": {
+        "area_km2": 990.66,
+        "rain_mm": 79.99999821186066,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.013157858766821243,
+        "main_geometric_basin": null,
+        "solid_residual_m3": -0.007422447204589844,
+        "solid_exports_m3": 2954370005.256323
+      }
+    },
+    {
+      "seed": 42,
+      "node": 1114,
+      "process": {
+        "area_km2": 690.1899999999998,
+        "rain_mm": 3408.3282947540283,
+        "years": 200000.0,
+        "main_mouth_m3s": 13.728923174431495,
+        "main_geometric_basin": {
+          "xz_m": [
+            -6100.000000000004,
+            -9300.0
+          ],
+          "depth_to_geometric_spill_m": 0.06194423535248461
+        },
+        "solid_residual_m3": -0.024044275283813477,
+        "solid_exports_m3": 23529753448.943695
+      },
+      "process-cover": {
+        "area_km2": 690.1899999999998,
+        "rain_mm": 3408.3282947540283,
+        "years": 200000.0,
+        "main_mouth_m3s": 13.732323023262062,
+        "main_geometric_basin": {
+          "xz_m": [
+            -6100.000000000004,
+            -9300.0
+          ],
+          "depth_to_geometric_spill_m": 0.06083156973357973
+        },
+        "solid_residual_m3": -0.024037837982177734,
+        "solid_exports_m3": 24004835492.5231
+      },
+      "first_year": {
+        "basin": {
+          "id": 1,
+          "bottom_xz_m": [
+            2649.9999999999964,
+            -15850.0
+          ],
+          "bottom_node": 1698,
+          "rim_node": 7481,
+          "rim_xz_m": [
+            9849.999999999996,
+            -13650.0
+          ],
+          "spill_z_m": 325.00581145204484,
+          "depth_m": 0.06698945663134737,
+          "area_at_spill_m2": 14197039.136619737,
+          "capacity_m3": 683573.6643896331,
+          "square_at_spill_m": 1200.0
+        },
+        "days": 336,
+        "last_noon": {
+          "day": 335,
+          "volume_below_sill_m3": 683573.6643896331,
+          "area_below_sill_m2": 14197039.136619737,
+          "full_wet_square_m": 1200.0
+        },
+        "maximum_full_wet_square_m": 1200.0,
+        "regional_budget": {
+          "model_id": "accepted-physical-surface-region-ledger-v1",
+          "initial": 0.0,
+          "final": 2297910.6038610535,
+          "input": 45135552.226373516,
+          "evap": 8348968.070984147,
+          "seep": 31937033.83509873,
+          "surface_in": 231663714.9385463,
+          "surface_out": 234329984.2763439,
+          "ground_in": 120464.4692667446,
+          "ground_out": 5834.847898662209,
+          "residual": 4.237517714500427e-08,
+          "max_step_residual": 1.3969838619232178e-09
+        }
+      }
+    },
+    {
+      "seed": 42,
+      "node": 1021,
+      "process": {
+        "area_km2": 1146.73,
+        "rain_mm": 202.53820717334747,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.11431142546124982,
+        "main_geometric_basin": {
+          "xz_m": [
+            -10950.000000000004,
+            10650.0
+          ],
+          "depth_to_geometric_spill_m": 0.007833029760945465
+        },
+        "solid_residual_m3": -0.024493694305419922,
+        "solid_exports_m3": 11322689711.05571
+      },
+      "process-cover": {
+        "area_km2": 1146.73,
+        "rain_mm": 202.53820717334747,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.11430743658286584,
+        "main_geometric_basin": {
+          "xz_m": [
+            -6600.000000000004,
+            9400.0
+          ],
+          "depth_to_geometric_spill_m": 1.9745396755280353
+        },
+        "solid_residual_m3": -0.012880325317382812,
+        "solid_exports_m3": 6774006532.622855
+      }
+    },
+    {
+      "seed": 42,
+      "node": 3773,
+      "process": {
+        "area_km2": 1251.42,
+        "rain_mm": 3187.5240802764893,
+        "years": 200000.0,
+        "main_mouth_m3s": 12.855075357669785,
+        "main_geometric_basin": {
+          "xz_m": [
+            18849.999999999996,
+            4349.999999999996
+          ],
+          "depth_to_geometric_spill_m": 0.05273333615929232
+        },
+        "solid_residual_m3": 0.03214526176452637,
+        "solid_exports_m3": 25981118162.649097
+      },
+      "process-cover": {
+        "area_km2": 1251.42,
+        "rain_mm": 3187.5240802764893,
+        "years": 200000.0,
+        "main_mouth_m3s": 12.848998864978483,
+        "main_geometric_basin": {
+          "xz_m": [
+            18849.999999999996,
+            4349.999999999996
+          ],
+          "depth_to_geometric_spill_m": 0.03624810530089917
+        },
+        "solid_residual_m3": 0.0325474739074707,
+        "solid_exports_m3": 24820522663.240944
+      }
+    },
+    {
+      "seed": 42,
+      "node": 7993,
+      "process": {
+        "area_km2": 2086.32,
+        "rain_mm": 80.39122819900513,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.17501423353828957,
+        "main_geometric_basin": {
+          "xz_m": [
+            7900.0,
+            -13299.999999999993
+          ],
+          "depth_to_geometric_spill_m": 0.02064695083367951
+        },
+        "solid_residual_m3": -0.020055770874023438,
+        "solid_exports_m3": 34866314631.697296
+      },
+      "process-cover": {
+        "area_km2": 2086.32,
+        "rain_mm": 80.39122819900513,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.1858532924204452,
+        "main_geometric_basin": {
+          "xz_m": [
+            -2400.0,
+            -14799.999999999993
+          ],
+          "depth_to_geometric_spill_m": 6.305404192214326
+        },
+        "solid_residual_m3": -0.020570755004882812,
+        "solid_exports_m3": 13736198408.396801
+      },
+      "first_year": {
+        "basin": {
+          "id": 0,
+          "bottom_xz_m": [
+            300.0,
+            -10899.999999999993
+          ],
+          "bottom_node": 17473,
+          "rim_node": 15917,
+          "rim_xz_m": [
+            3100.0,
+            -11499.999999999993
+          ],
+          "spill_z_m": 506.88020039782725,
+          "depth_m": 68.39534544265109,
+          "area_at_spill_m2": 4306990.7222681455,
+          "capacity_m3": 45781362.41527434,
+          "square_at_spill_m": 600.0
+        },
+        "days": 336,
+        "last_noon": {
+          "day": 335,
+          "volume_below_sill_m3": 300205.2719331277,
+          "area_below_sill_m2": 592917.7657341043,
+          "full_wet_square_m": 200.0
+        },
+        "maximum_full_wet_square_m": 300.0,
+        "regional_budget": {
+          "model_id": "accepted-physical-surface-region-ledger-v1",
+          "initial": 0.0,
+          "final": 300167.02075024525,
+          "input": 48088.51981386706,
+          "evap": 184598.62274321087,
+          "seep": 87138.00500479173,
+          "surface_in": 523912.53352886107,
+          "surface_out": 0.0,
+          "ground_in": 18283.433034710633,
+          "ground_out": 18380.83787919073,
+          "residual": 1.7462298274040222e-10,
+          "max_step_residual": 1.7462298274040222e-10
+        }
+      }
+    },
+    {
+      "seed": 42,
+      "node": 3485,
+      "process": {
+        "area_km2": 2875.29,
+        "rain_mm": 2579.030990600586,
+        "years": 200000.0,
+        "main_mouth_m3s": 14.065854558328997,
+        "main_geometric_basin": {
+          "xz_m": [
+            -2149.9999999999964,
+            15750.0
+          ],
+          "depth_to_geometric_spill_m": 0.041522081138055
+        },
+        "solid_residual_m3": -0.30530452728271484,
+        "solid_exports_m3": 59348612435.75191
+      },
+      "process-cover": {
+        "area_km2": 2875.29,
+        "rain_mm": 2579.030990600586,
+        "years": 200000.0,
+        "main_mouth_m3s": 14.065858847212787,
+        "main_geometric_basin": {
+          "xz_m": [
+            -18299.999999999996,
+            36500.0
+          ],
+          "depth_to_geometric_spill_m": 0.00575719821159737
+        },
+        "solid_residual_m3": -0.2741246223449707,
+        "solid_exports_m3": 56307470810.50769
+      }
+    },
+    {
+      "seed": 7,
+      "node": 1217,
+      "process": {
+        "area_km2": 1271.22,
+        "rain_mm": 417.9052710533142,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.4854860985158675,
+        "main_geometric_basin": {
+          "xz_m": [
+            -6449.999999999993,
+            -15750.0
+          ],
+          "depth_to_geometric_spill_m": 0.03686908685102708
+        },
+        "solid_residual_m3": -0.1364421844482422,
+        "solid_exports_m3": 15065291059.952621
+      },
+      "process-cover": {
+        "area_km2": 1271.22,
+        "rain_mm": 417.9052710533142,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.7520467997268415,
+        "main_geometric_basin": {
+          "xz_m": [
+            -15199.999999999993,
+            -6300.0
+          ],
+          "depth_to_geometric_spill_m": 7.852360023241317
+        },
+        "solid_residual_m3": -0.13098716735839844,
+        "solid_exports_m3": 11352835010.888573
+      }
+    },
+    {
+      "seed": 7,
+      "node": 3109,
+      "process": {
+        "area_km2": 935.98,
+        "rain_mm": 2251.0056495666504,
+        "years": 200000.0,
+        "main_mouth_m3s": 5.660236342095873,
+        "main_geometric_basin": {
+          "xz_m": [
+            13799.999999999993,
+            -12500.000000000004
+          ],
+          "depth_to_geometric_spill_m": 0.03134498004476427
+        },
+        "solid_residual_m3": -0.02928292751312256,
+        "solid_exports_m3": 15384678230.952978
+      },
+      "process-cover": {
+        "area_km2": 935.98,
+        "rain_mm": 2251.0056495666504,
+        "years": 200000.0,
+        "main_mouth_m3s": 5.661370166749715,
+        "main_geometric_basin": {
+          "xz_m": [
+            13699.999999999993,
+            -12500.000000000004
+          ],
+          "depth_to_geometric_spill_m": 0.03139566859584875
+        },
+        "solid_residual_m3": -0.02619194984436035,
+        "solid_exports_m3": 14305546663.921898
+      }
+    },
+    {
+      "seed": 2026,
+      "node": 6312,
+      "process": {
+        "area_km2": 1290.48,
+        "rain_mm": 328.07835936546326,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.46458429875793544,
+        "main_geometric_basin": {
+          "xz_m": [
+            -4999.999999999996,
+            -15900.000000000004
+          ],
+          "depth_to_geometric_spill_m": 2.9563703493017783
+        },
+        "solid_residual_m3": -0.022840261459350586,
+        "solid_exports_m3": 18092233675.566498
+      },
+      "process-cover": {
+        "area_km2": 1290.48,
+        "rain_mm": 328.07835936546326,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.46158670201365554,
+        "main_geometric_basin": {
+          "xz_m": [
+            -4899.999999999996,
+            -15400.000000000004
+          ],
+          "depth_to_geometric_spill_m": 0.08110729206634915
+        },
+        "solid_residual_m3": -0.024307727813720703,
+        "solid_exports_m3": 14891414293.053572
+      }
+    },
+    {
+      "seed": 2026,
+      "node": 3176,
+      "process": {
+        "area_km2": 2086.69,
+        "rain_mm": 1851.8511056900024,
+        "years": 200000.0,
+        "main_mouth_m3s": 4.926945352293011,
+        "main_geometric_basin": {
+          "xz_m": [
+            12100.0,
+            4500.0
+          ],
+          "depth_to_geometric_spill_m": 0.007405478435373425
+        },
+        "solid_residual_m3": -0.04283475875854492,
+        "solid_exports_m3": 29906719406.74463
+      },
+      "process-cover": {
+        "area_km2": 2086.69,
+        "rain_mm": 1851.8511056900024,
+        "years": 200000.0,
+        "main_mouth_m3s": 4.924852653846653,
+        "main_geometric_basin": null,
+        "solid_residual_m3": -0.050127506256103516,
+        "solid_exports_m3": 28810544915.782906
+      }
+    }
+  ]
+}

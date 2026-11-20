@@ -1,0 +1,578 @@
+[
+  {
+    "folder": "formation-4398-contact-1.21m-r16-200000y-500dt-ranked",
+    "geomorph_seconds": 2910.4839999999967,
+    "geomorph_steps": 400
+  },
+  {
+    "folder": "formation-4398-contact-1.21m-r8-200000y-500dt",
+    "geomorph_seconds": 674.984000000004,
+    "geomorph_steps": 400,
+    "result.json": {
+      "node": 4398,
+      "day": 1,
+      "hour": 12.0,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "f00dba33545791d9855480a86dd66bdbde26b475c3dc0bd41284864ce8b6538a",
+      "bed_sha256": "4a406bef1ea2f2f8e9668cf8222ae1bc45cc113a560a0fa66e215e948620749c",
+      "weather_sha256": "fd6b208cedf5db9ffbe6f81a207620a4446a576632b4b8d9f263dc759e2dcec9",
+      "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+      "step": 5400.0,
+      "source_cells": 310964,
+      "seconds": 112.875,
+      "budget": {
+        "initial": 0.0,
+        "input": 35082464.972461075,
+        "final": 7025220.242327895,
+        "outlet": 27952583.844450332,
+        "evap": 17751.28539602471,
+        "seep": 86909.60028708725,
+        "residual": -2.644956111907959e-07,
+        "substeps": 46,
+        "retries": 0,
+        "maximum_surface_froude": 1.8821159692020484
+      },
+      "passage_count": 870,
+      "total_passage_capacity_m3": 655104.0862223521
+    },
+    "reach-observation.json": {
+      "gauge": 395447,
+      "gauge_q_m3s": 8.15510791142997,
+      "length_m": 18826.119215548224,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 2.162530960982963,
+      "length_on_over_12p5m_support_m": 13382.787238859026,
+      "submersed_links": 612,
+      "links": 713
+    },
+    "ranked-main.json": {
+      "gauge": 3946,
+      "gauge_q_m3s": 44.20324885691747,
+      "length_m": 34730.360723121856,
+      "longest_depth_gt3_m": 847.1408336129498,
+      "maximum_depth_m": 3.807370539130602,
+      "length_on_over_12p5m_support_m": 34730.360723121856,
+      "submersed_links": 232,
+      "links": 415,
+      "mouths_ranked_at_this_time": [
+        [
+          [
+            6350.0,
+            -19050.0,
+            1.0
+          ],
+          44.20324885691747
+        ],
+        [
+          [
+            -32750.0,
+            9050.0,
+            1.0
+          ],
+          40.03543462597995
+        ],
+        [
+          [
+            -32650.0,
+            9050.0,
+            0.0
+          ],
+          37.9018579644929
+        ],
+        [
+          [
+            6450.0,
+            -19050.0,
+            1.0
+          ],
+          25.87469003354067
+        ],
+        [
+          [
+            38050.0,
+            2750.0,
+            1.0
+          ],
+          21.484390148390595
+        ],
+        [
+          [
+            -3250.0,
+            21050.0,
+            1.0
+          ],
+          18.031569406414718
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            1.0
+          ],
+          16.45088933512245
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            0.0
+          ],
+          12.689482188391223
+        ],
+        [
+          [
+            38050.0,
+            2750.0,
+            0.0
+          ],
+          12.35335981510796
+        ],
+        [
+          [
+            25650.0,
+            17650.0,
+            1.0
+          ],
+          11.63011873573227
+        ],
+        [
+          [
+            -36450.0,
+            3550.0,
+            0.0
+          ],
+          10.471312228695957
+        ],
+        [
+          [
+            -3450.0,
+            -17750.0,
+            1.0
+          ],
+          9.0838685984107
+        ]
+      ],
+      "ranking_domain": "whole island"
+    },
+    "deep-segment.json": {
+      "start_m": 27187.720036002556,
+      "end_m": 27929.141392239868,
+      "head_range_m": 0.7329386708472612,
+      "head_drop_m": 0.7329386708472612,
+      "bed_drop_m": 0.8756769704027647,
+      "mean_depth_m": 3.548740914314875,
+      "max_depth_m": 3.807370539130602,
+      "sampling_points": 9,
+      "xz_middle": [
+        6450.0,
+        -14750.0
+      ],
+      "positive_wet_joins": 10,
+      "faces": 10,
+      "face_velocity_ms": [
+        0.058012993125615475,
+        0.9131090410838183,
+        2.2234628941489736
+      ],
+      "face_flow_m3s": [
+        17.0742946106718,
+        24.012892901786227,
+        41.06289943351775
+      ],
+      "face_froude": [
+        0.009483244373381562,
+        0.22296424144129554,
+        0.5317014796611186
+      ]
+    }
+  },
+  {
+    "folder": "formation-4398-contact-1.21m-r8-200000y-500dt-ranked",
+    "geomorph_seconds": 1462.2649999999994,
+    "geomorph_steps": 400
+  },
+  {
+    "folder": "formation-4398-width-1.21m-r16-200000y-500dt-ranked-j6.5e-06",
+    "geomorph_seconds": 3138.7810000000027,
+    "geomorph_steps": 400
+  },
+  {
+    "folder": "formation-4398-width-1.21m-r8-200000y-500dt-j6.5e-06",
+    "geomorph_seconds": 716.5310000000027,
+    "geomorph_steps": 400,
+    "result.json": {
+      "node": 4398,
+      "day": 1,
+      "hour": 12.0,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "f00dba33545791d9855480a86dd66bdbde26b475c3dc0bd41284864ce8b6538a",
+      "bed_sha256": "e7e72c2e470625d2506518a965644c6a27d656072e598386d6aef93df2f4a158",
+      "weather_sha256": "fd6b208cedf5db9ffbe6f81a207620a4446a576632b4b8d9f263dc759e2dcec9",
+      "kernel_sha256": "4743d6321ac3c1d049bfa223ad59bd4a65568ef868bd74534220dc6a1c23ba82",
+      "step": 5400.0,
+      "source_cells": 307337,
+      "seconds": 145.53100000000268,
+      "budget": {
+        "initial": 0.0,
+        "input": 34978922.76253438,
+        "final": 5726495.81360032,
+        "outlet": 29203127.157083757,
+        "evap": 8991.530736341352,
+        "seep": 40308.2611141104,
+        "residual": -1.5273690223693848e-07,
+        "substeps": 46,
+        "retries": 2,
+        "maximum_surface_froude": 1.9455816927148355
+      },
+      "study_points": [],
+      "extra_basins": [],
+      "include_largest_surface_basin": true,
+      "included_area_m2": 2550720000.0,
+      "full_area_m2": 2550720000.0,
+      "minimum_divide_freeboard_m": 1e+100,
+      "passage_count": 662,
+      "total_passage_capacity_m3": 86349969.30317481
+    },
+    "reach-observation.json": {
+      "gauge": 392232,
+      "gauge_q_m3s": 7.990284665182357,
+      "length_m": 22212.66773497636,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 2.108526968900378,
+      "length_on_over_12p5m_support_m": 16730.319253992668,
+      "submersed_links": 622,
+      "links": 752
+    },
+    "ranked-main.json": {
+      "gauge": 3935,
+      "gauge_q_m3s": 43.5613324225325,
+      "length_m": 35596.04614807107,
+      "longest_depth_gt3_m": 982.3612946198955,
+      "maximum_depth_m": 3.9304023238638592,
+      "length_on_over_12p5m_support_m": 35596.04614807108,
+      "submersed_links": 255,
+      "links": 439,
+      "mouths_ranked_at_this_time": [
+        [
+          [
+            6350.0,
+            -19050.0,
+            1.0
+          ],
+          43.5613324225325
+        ],
+        [
+          [
+            -32750.0,
+            9050.0,
+            1.0
+          ],
+          41.67219692014788
+        ],
+        [
+          [
+            -32650.0,
+            9050.0,
+            0.0
+          ],
+          39.44946060883957
+        ],
+        [
+          [
+            6450.0,
+            -19050.0,
+            1.0
+          ],
+          25.896220185266696
+        ],
+        [
+          [
+            38050.0,
+            2750.0,
+            1.0
+          ],
+          23.316808767700994
+        ],
+        [
+          [
+            -3250.0,
+            21050.0,
+            1.0
+          ],
+          17.8914686184521
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            1.0
+          ],
+          16.382269008702803
+        ],
+        [
+          [
+            38050.0,
+            2750.0,
+            0.0
+          ],
+          13.420165416671052
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            0.0
+          ],
+          12.635779478102647
+        ],
+        [
+          [
+            25650.0,
+            17650.0,
+            1.0
+          ],
+          11.580187273390095
+        ],
+        [
+          [
+            -36450.0,
+            3550.0,
+            0.0
+          ],
+          10.200876436132216
+        ],
+        [
+          [
+            -3450.0,
+            -17750.0,
+            1.0
+          ],
+          8.938540916777425
+        ]
+      ],
+      "ranking_domain": "whole island"
+    },
+    "deep-segment.json": {
+      "start_m": 28582.694782833158,
+      "end_m": 29448.380207782404,
+      "head_range_m": 1.94597799445296,
+      "head_drop_m": 1.94597799445296,
+      "bed_drop_m": 1.8979912471395437,
+      "mean_depth_m": 3.493215625956831,
+      "max_depth_m": 3.9304023238638592,
+      "sampling_points": 12,
+      "xz_middle": [
+        6200.0,
+        -15300.0
+      ],
+      "positive_wet_joins": 16,
+      "faces": 16,
+      "face_velocity_ms": [
+        0.3196831407549938,
+        1.7612696957091951,
+        2.1888376556704516
+      ],
+      "face_flow_m3s": [
+        16.13826843576198,
+        26.182602391861398,
+        33.54453173134404
+      ],
+      "face_froude": [
+        0.07841561023444649,
+        0.40819596279134385,
+        0.5317228258619396
+      ]
+    }
+  },
+  {
+    "folder": "formation-4398-width-1.21m-r8-200000y-500dt-ranked-j6.5e-06",
+    "geomorph_seconds": 1603.671000000002,
+    "geomorph_steps": 400,
+    "result.json": {
+      "node": 4398,
+      "day": 1,
+      "hour": 12.0,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "f00dba33545791d9855480a86dd66bdbde26b475c3dc0bd41284864ce8b6538a",
+      "bed_sha256": "2fc3dde6de3757c7cc2aad18a69633204f06ce4be61ad0f3e5ad8511fca10729",
+      "weather_sha256": "fd6b208cedf5db9ffbe6f81a207620a4446a576632b4b8d9f263dc759e2dcec9",
+      "kernel_sha256": "4743d6321ac3c1d049bfa223ad59bd4a65568ef868bd74534220dc6a1c23ba82",
+      "step": 5400.0,
+      "source_cells": 499883,
+      "seconds": 1237.8280000000013,
+      "budget": {
+        "initial": 0.0,
+        "input": 35007705.76822528,
+        "final": 12244118.12259062,
+        "outlet": 22694012.990730543,
+        "evap": 11561.279423955344,
+        "seep": 58013.37548024266,
+        "residual": -7.450580596923828e-08,
+        "substeps": 167,
+        "retries": 80,
+        "maximum_surface_froude": 3.875307810802371
+      },
+      "study_points": [],
+      "extra_basins": [],
+      "include_largest_surface_basin": true,
+      "included_area_m2": 2550720000.0,
+      "full_area_m2": 2550720000.0,
+      "minimum_divide_freeboard_m": 1e+100,
+      "passage_count": 696,
+      "total_passage_capacity_m3": 85482941.89979663
+    },
+    "reach-observation.json": {
+      "gauge": 729662,
+      "gauge_q_m3s": 7.877143039144912,
+      "length_m": 22526.57646462924,
+      "longest_depth_gt3_m": 63.16797260006206,
+      "maximum_depth_m": 3.3636905800368595,
+      "length_on_over_12p5m_support_m": 3540.1019100214135,
+      "submersed_links": 1517,
+      "links": 1887
+    },
+    "ranked-main.json": {
+      "gauge": 4153,
+      "gauge_q_m3s": 21.55609631279771,
+      "length_m": 33468.13940532931,
+      "longest_depth_gt3_m": 391.7959941539266,
+      "maximum_depth_m": 23.12480165842578,
+      "length_on_over_12p5m_support_m": 25672.09774397686,
+      "submersed_links": 886,
+      "links": 1055,
+      "mouths_ranked_at_this_time": [
+        [
+          [
+            6350.0,
+            -19050.0,
+            1.0
+          ],
+          25.250575077048925
+        ],
+        [
+          [
+            38050.0,
+            2750.0,
+            1.0
+          ],
+          23.30989554022592
+        ],
+        [
+          [
+            -32750.0,
+            9050.0,
+            1.0
+          ],
+          19.879453184643207
+        ],
+        [
+          [
+            -32650.0,
+            9050.0,
+            0.0
+          ],
+          18.82285295436975
+        ],
+        [
+          [
+            -3250.0,
+            21050.0,
+            1.0
+          ],
+          17.894015058788884
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            1.0
+          ],
+          16.383879813236714
+        ],
+        [
+          [
+            6450.0,
+            -19050.0,
+            1.0
+          ],
+          14.933103866391198
+        ],
+        [
+          [
+            38050.0,
+            2750.0,
+            0.0
+          ],
+          13.416136282963045
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            0.0
+          ],
+          12.637021577055881
+        ],
+        [
+          [
+            25650.0,
+            17650.0,
+            1.0
+          ],
+          11.574131685106291
+        ],
+        [
+          [
+            -36450.0,
+            3550.0,
+            0.0
+          ],
+          10.210685681567012
+        ],
+        [
+          [
+            -3450.0,
+            -17750.0,
+            1.0
+          ],
+          8.941704295028684
+        ]
+      ],
+      "ranking_domain": "whole island"
+    },
+    "deep-segment.json": {
+      "start_m": 25609.59774397686,
+      "end_m": 25977.275413506526,
+      "head_range_m": 1.8287655620952137e-05,
+      "head_drop_m": 1.8287655620952137e-05,
+      "bed_drop_m": -3.5145965584571286,
+      "mean_depth_m": 16.535023916370957,
+      "max_depth_m": 23.12480165842578,
+      "sampling_points": 29,
+      "xz_middle": [
+        6387.5,
+        -14487.5
+      ],
+      "positive_wet_joins": 29,
+      "faces": 29,
+      "face_velocity_ms": [
+        0.004589104610112879,
+        0.00871766269943513,
+        0.017196297946750934
+      ],
+      "face_flow_m3s": [
+        0.15524400994096238,
+        1.8784410763826702,
+        2.9907153639818063
+      ],
+      "face_froude": [
+        0.0005681140579966854,
+        0.0007325546743495924,
+        0.0025174575473315866
+      ]
+    }
+  }
+]

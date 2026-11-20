@@ -1,0 +1,7 @@
+{
+  "events": 4372,
+  "distance_to_nearest_deposition_center_m": 4088.275920238261,
+  "distance_between_deposition_center_and_nearest_surveyed_channel_vertex_m": 3360.0595232822884,
+  "maximum_event_travel_m": 806.2257748298549,
+  "events_with_centers_within_100m_of_path": 0
+}

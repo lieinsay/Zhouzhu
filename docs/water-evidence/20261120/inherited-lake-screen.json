@@ -1,0 +1,2090 @@
+[
+  {
+    "seed": 42,
+    "node": 5576,
+    "basins": [
+      {
+        "basin": 0,
+        "bottom": [
+          -5550.0,
+          2550.000000000002
+        ],
+        "crest": [
+          -5650.0,
+          2550.000000000002
+        ],
+        "final_depth_m": 14.861775877221874,
+        "final_area_m2": 20633.507949277522,
+        "final_capacity_m3": 119683.28664383265,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.5247009794721293,
+        "initial_max_depth_in_same_footprint_m": 0.5247009794721293,
+        "fraction_of_final_footprint_initially_enclosed": 0.18181818181818182,
+        "source_cover_change_at_final_crest_m": 26.870837888725468,
+        "final_crest_cover_m": 26.870837888725468,
+        "final_crest_rock_m": 352.9705194569572
+      },
+      {
+        "basin": 1,
+        "bottom": [
+          7650.0,
+          -3049.999999999998
+        ],
+        "crest": [
+          7700.0,
+          -3099.999999999998
+        ],
+        "final_depth_m": 2.9967487969755666,
+        "final_area_m2": 5653.580672886005,
+        "final_capacity_m3": 7517.692931808247,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 5.559885336244122,
+        "fraction_of_final_footprint_initially_enclosed": 0.5000000000000001,
+        "source_cover_change_at_final_crest_m": 32.941436501843995,
+        "final_crest_cover_m": 32.941436501843995,
+        "final_crest_rock_m": 362.0903017394209
+      },
+      {
+        "basin": 2,
+        "bottom": [
+          -5600.0,
+          5300.000000000002
+        ],
+        "crest": [
+          -5650.0,
+          5450.000000000002
+        ],
+        "final_depth_m": 2.876427209675228,
+        "final_area_m2": 8737.120563642122,
+        "final_capacity_m3": 3631.8121020169715,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.31075450180844655,
+        "fraction_of_final_footprint_initially_enclosed": 0.37500000000000006,
+        "source_cover_change_at_final_crest_m": 22.874929966360074,
+        "final_crest_cover_m": 22.874929966360074,
+        "final_crest_rock_m": 414.7846118808537
+      },
+      {
+        "basin": 3,
+        "bottom": [
+          800.0,
+          -9599.999999999998
+        ],
+        "crest": [
+          850.0,
+          -9749.999999999998
+        ],
+        "final_depth_m": 1.3381375813455065,
+        "final_area_m2": 9920.86646288239,
+        "final_capacity_m3": 2141.632784802436,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 1.6163442049353307,
+        "fraction_of_final_footprint_initially_enclosed": 0.7142857142857142,
+        "source_cover_change_at_final_crest_m": 8.010615171528071,
+        "final_crest_cover_m": 8.010615171528071,
+        "final_crest_rock_m": 276.7968895200529
+      },
+      {
+        "basin": 4,
+        "bottom": [
+          400.0,
+          8300.000000000002
+        ],
+        "crest": [
+          450.0,
+          8150.000000000002
+        ],
+        "final_depth_m": 0.4737958053333955,
+        "final_area_m2": 543.2106245596069,
+        "final_capacity_m3": 72.60294218809558,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 3.4185082491156322,
+        "fraction_of_final_footprint_initially_enclosed": 0.75,
+        "source_cover_change_at_final_crest_m": 11.926398217124392,
+        "final_crest_cover_m": 11.926398217124392,
+        "final_crest_rock_m": 282.4737775273523
+      },
+      {
+        "basin": 5,
+        "bottom": [
+          1100.0,
+          9000.000000000002
+        ],
+        "crest": [
+          1150.0,
+          8950.000000000002
+        ],
+        "final_depth_m": 0.3808739845560467,
+        "final_area_m2": 709.398841306962,
+        "final_capacity_m3": 90.06385444267613,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.0,
+        "fraction_of_final_footprint_initially_enclosed": 0.0,
+        "source_cover_change_at_final_crest_m": 3.6419450360082206,
+        "final_crest_cover_m": 3.6419450360082206,
+        "final_crest_rock_m": 276.44468034219227
+      },
+      {
+        "basin": 6,
+        "bottom": [
+          2150.0,
+          -7349.999999999998
+        ],
+        "crest": [
+          1900.0,
+          -7499.999999999998
+        ],
+        "final_depth_m": 0.03241838407302566,
+        "final_area_m2": 256.75891134190215,
+        "final_capacity_m3": 4.040688329182189,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 5.945271568976352,
+        "fraction_of_final_footprint_initially_enclosed": 0.2,
+        "source_cover_change_at_final_crest_m": 16.7524117873058,
+        "final_crest_cover_m": 16.7524117873058,
+        "final_crest_rock_m": 313.70494540885795
+      },
+      {
+        "basin": 7,
+        "bottom": [
+          -4550.0,
+          450.0000000000018
+        ],
+        "crest": [
+          -4950.0,
+          450.0000000000018
+        ],
+        "final_depth_m": 0.03199971138968749,
+        "final_area_m2": 2685.8761967879936,
+        "final_capacity_m3": 67.2476866781664,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 2.3349396982216604,
+        "initial_max_depth_in_same_footprint_m": 4.935129990931387,
+        "fraction_of_final_footprint_initially_enclosed": 0.3999999999999999,
+        "source_cover_change_at_final_crest_m": 52.76763116601847,
+        "final_crest_cover_m": 52.76763116601847,
+        "final_crest_rock_m": 326.3961514289486
+      }
+    ]
+  },
+  {
+    "seed": 42,
+    "node": 3813,
+    "basins": [
+      {
+        "basin": 0,
+        "bottom": [
+          -8600.000000000002,
+          1100.0
+        ],
+        "crest": [
+          -8250.000000000002,
+          1850.0
+        ],
+        "final_depth_m": 47.05930745949263,
+        "final_area_m2": 215627.21812366022,
+        "final_capacity_m3": 2847604.8808732685,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 6.154538556189607,
+        "fraction_of_final_footprint_initially_enclosed": 0.04597701149425289,
+        "source_cover_change_at_final_crest_m": 89.43715532309548,
+        "final_crest_cover_m": 89.43715532309548,
+        "final_crest_rock_m": 281.74481788454176
+      },
+      {
+        "basin": 1,
+        "bottom": [
+          -7300.000000000002,
+          1900.0
+        ],
+        "crest": [
+          -7550.000000000002,
+          1850.0
+        ],
+        "final_depth_m": 33.11329811542879,
+        "final_area_m2": 131396.38820211284,
+        "final_capacity_m3": 799738.5992522637,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 9.055519406875305,
+        "fraction_of_final_footprint_initially_enclosed": 0.07017543859649122,
+        "source_cover_change_at_final_crest_m": 68.68590796324138,
+        "final_crest_cover_m": 68.68590796324138,
+        "final_crest_rock_m": 303.8530079017374
+      },
+      {
+        "basin": 2,
+        "bottom": [
+          -7600.000000000002,
+          -300.0
+        ],
+        "crest": [
+          -8050.000000000002,
+          -250.0
+        ],
+        "final_depth_m": 16.08598070602244,
+        "final_area_m2": 68239.47433773139,
+        "final_capacity_m3": 155419.50593889138,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 4.826488312906861,
+        "fraction_of_final_footprint_initially_enclosed": 0.1842105263157895,
+        "source_cover_change_at_final_crest_m": 14.18529748605376,
+        "final_crest_cover_m": 14.18529748605376,
+        "final_crest_rock_m": 412.4330337990897
+      },
+      {
+        "basin": 3,
+        "bottom": [
+          14299.999999999998,
+          7800.0
+        ],
+        "crest": [
+          15849.999999999998,
+          9150.0
+        ],
+        "final_depth_m": 0.05752446234737363,
+        "final_area_m2": 5611724.794556251,
+        "final_capacity_m3": 195915.44151951998,
+        "width_of_guaranteed_surface_square_m": 700.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.009185625237648765,
+        "fraction_of_final_footprint_initially_enclosed": 0.0010157440325038092,
+        "source_cover_change_at_final_crest_m": 0.0,
+        "final_crest_cover_m": 0.0,
+        "final_crest_rock_m": 248.09031717886384
+      },
+      {
+        "basin": 4,
+        "bottom": [
+          -8400.000000000002,
+          -10300.0
+        ],
+        "crest": [
+          -8650.000000000002,
+          -10250.0
+        ],
+        "final_depth_m": 13.172790497930691,
+        "final_area_m2": 53898.126467711845,
+        "final_capacity_m3": 157667.84528641557,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 3.9617075616013153,
+        "initial_max_depth_in_same_footprint_m": 4.27579725521025,
+        "fraction_of_final_footprint_initially_enclosed": 0.5,
+        "source_cover_change_at_final_crest_m": 6.151639388017902,
+        "final_crest_cover_m": 6.151639388017902,
+        "final_crest_rock_m": 317.98209638763205
+      },
+      {
+        "basin": 5,
+        "bottom": [
+          -8600.000000000002,
+          -6300.0
+        ],
+        "crest": [
+          -8650.000000000002,
+          -6250.0
+        ],
+        "final_depth_m": 12.075507143952848,
+        "final_area_m2": 26797.532379092783,
+        "final_capacity_m3": 72862.95121832742,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 2.3532355268879996,
+        "fraction_of_final_footprint_initially_enclosed": 0.14814814814814814,
+        "source_cover_change_at_final_crest_m": 55.54122181700198,
+        "final_crest_cover_m": 55.54122181700198,
+        "final_crest_rock_m": 294.2873962430727
+      },
+      {
+        "basin": 6,
+        "bottom": [
+          -8800.000000000002,
+          -100.0
+        ],
+        "crest": [
+          -8850.000000000002,
+          -250.0
+        ],
+        "final_depth_m": 5.269716875495021,
+        "final_area_m2": 35519.993536075366,
+        "final_capacity_m3": 84578.19508656807,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.0,
+        "fraction_of_final_footprint_initially_enclosed": 0.0,
+        "source_cover_change_at_final_crest_m": 30.712663135293074,
+        "final_crest_cover_m": 30.712663135293074,
+        "final_crest_rock_m": 373.9845654100902
+      },
+      {
+        "basin": 7,
+        "bottom": [
+          -7700.000000000002,
+          1900.0
+        ],
+        "crest": [
+          -7750.000000000002,
+          1850.0
+        ],
+        "final_depth_m": 19.21556828828352,
+        "final_area_m2": 16191.385244384697,
+        "final_capacity_m3": 80693.28618055474,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 2.2400538622426893,
+        "fraction_of_final_footprint_initially_enclosed": 0.3333333333333333,
+        "source_cover_change_at_final_crest_m": 73.30790348432635,
+        "final_crest_cover_m": 73.30790348432635,
+        "final_crest_rock_m": 298.5872903473124
+      }
+    ]
+  },
+  {
+    "seed": 42,
+    "node": 6820,
+    "basins": [
+      {
+        "basin": 0,
+        "bottom": [
+          3249.9999999999964,
+          12750.0
+        ],
+        "crest": [
+          3349.9999999999964,
+          12750.0
+        ],
+        "final_depth_m": 11.94349517767921,
+        "final_area_m2": 7085.555591083739,
+        "final_capacity_m3": 28220.565235462986,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 13.172583134015326,
+        "initial_max_depth_in_same_footprint_m": 13.172583134015326,
+        "fraction_of_final_footprint_initially_enclosed": 0.6666666666666666,
+        "source_cover_change_at_final_crest_m": 38.40355790062137,
+        "final_crest_cover_m": 38.40355790062137,
+        "final_crest_rock_m": 742.7397303453048
+      },
+      {
+        "basin": 1,
+        "bottom": [
+          12699.999999999996,
+          5500.0
+        ],
+        "crest": [
+          12849.999999999996,
+          5850.0
+        ],
+        "final_depth_m": 5.759417047601573,
+        "final_area_m2": 23418.168128455545,
+        "final_capacity_m3": 18246.76092970369,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 24.574958897952115,
+        "fraction_of_final_footprint_initially_enclosed": 0.823529411764706,
+        "source_cover_change_at_final_crest_m": 40.116975506782005,
+        "final_crest_cover_m": 40.116975506782005,
+        "final_crest_rock_m": 603.8074077046006
+      },
+      {
+        "basin": 2,
+        "bottom": [
+          4049.9999999999964,
+          -8350.0
+        ],
+        "crest": [
+          3999.9999999999964,
+          -8400.0
+        ],
+        "final_depth_m": 7.3323129856268,
+        "final_area_m2": 2717.6846669956494,
+        "final_capacity_m3": 6642.30485821729,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 1.0780242379711353,
+        "initial_max_depth_in_same_footprint_m": 1.0780242379711353,
+        "fraction_of_final_footprint_initially_enclosed": 1.0,
+        "source_cover_change_at_final_crest_m": 40.59536807524185,
+        "final_crest_cover_m": 40.59536807524185,
+        "final_crest_rock_m": 626.7192389124324
+      },
+      {
+        "basin": 3,
+        "bottom": [
+          9899.999999999996,
+          9700.0
+        ],
+        "crest": [
+          9849.999999999996,
+          9750.0
+        ],
+        "final_depth_m": 5.983389076050571,
+        "final_area_m2": 21775.790032646662,
+        "final_capacity_m3": 21967.0556234791,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 17.668679778835894,
+        "fraction_of_final_footprint_initially_enclosed": 0.7142857142857144,
+        "source_cover_change_at_final_crest_m": 19.02392892050795,
+        "final_crest_cover_m": 19.02392892050795,
+        "final_crest_rock_m": 623.9632909331997
+      },
+      {
+        "basin": 4,
+        "bottom": [
+          -2900.0000000000036,
+          11100.0
+        ],
+        "crest": [
+          -2550.0000000000036,
+          11450.0
+        ],
+        "final_depth_m": 6.745791091052638,
+        "final_area_m2": 7087.72390632036,
+        "final_capacity_m3": 15033.463751099196,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 1.5181177745782861,
+        "initial_max_depth_in_same_footprint_m": 3.2562975199579114,
+        "fraction_of_final_footprint_initially_enclosed": 0.8055555555555555,
+        "source_cover_change_at_final_crest_m": 15.208792771931986,
+        "final_crest_cover_m": 15.208792771931986,
+        "final_crest_rock_m": 596.575631511566
+      },
+      {
+        "basin": 5,
+        "bottom": [
+          -3.637978807091713e-12,
+          12300.0
+        ],
+        "crest": [
+          -100.00000000000364,
+          12300.0
+        ],
+        "final_depth_m": 5.537043596873673,
+        "final_area_m2": 8384.865262832456,
+        "final_capacity_m3": 10724.125165618567,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.0,
+        "fraction_of_final_footprint_initially_enclosed": 0.0,
+        "source_cover_change_at_final_crest_m": 51.93249785009453,
+        "final_crest_cover_m": 51.93249785009453,
+        "final_crest_rock_m": 659.7637130321787
+      },
+      {
+        "basin": 6,
+        "bottom": [
+          -6000.000000000004,
+          -11600.0
+        ],
+        "crest": [
+          -6050.000000000004,
+          -11650.0
+        ],
+        "final_depth_m": 5.011835781143077,
+        "final_area_m2": 8191.811358469706,
+        "final_capacity_m3": 9460.540671091947,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.6827626555730149,
+        "initial_max_depth_in_same_footprint_m": 4.254270577707302,
+        "fraction_of_final_footprint_initially_enclosed": 0.5000000000000001,
+        "source_cover_change_at_final_crest_m": 11.964693333807224,
+        "final_crest_cover_m": 11.964693333807224,
+        "final_crest_rock_m": 619.0197612727497
+      },
+      {
+        "basin": 7,
+        "bottom": [
+          -8500.000000000004,
+          8700.0
+        ],
+        "crest": [
+          -8850.000000000004,
+          8650.0
+        ],
+        "final_depth_m": 3.676585717523153,
+        "final_area_m2": 2146.311744243347,
+        "final_capacity_m3": 2536.5592915903644,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 4.162105939885237,
+        "initial_max_depth_in_same_footprint_m": 9.055596108251734,
+        "fraction_of_final_footprint_initially_enclosed": 0.6428571428571427,
+        "source_cover_change_at_final_crest_m": 30.03598006079883,
+        "final_crest_cover_m": 30.03598006079883,
+        "final_crest_rock_m": 654.0448658827681
+      }
+    ]
+  },
+  {
+    "seed": 42,
+    "node": 1114,
+    "basins": [
+      {
+        "basin": 0,
+        "bottom": [
+          -11500.000000000004,
+          11400.0
+        ],
+        "crest": [
+          -8650.000000000004,
+          14150.0
+        ],
+        "final_depth_m": 0.07205544726093649,
+        "final_area_m2": 12607816.779551754,
+        "final_capacity_m3": 620992.6037183085,
+        "width_of_guaranteed_surface_square_m": 1600.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.4240843984748608,
+        "fraction_of_final_footprint_initially_enclosed": 0.02811142346026067,
+        "source_cover_change_at_final_crest_m": 6.239984135110075,
+        "final_crest_cover_m": 6.239984135110075,
+        "final_crest_rock_m": 318.7669828370166
+      },
+      {
+        "basin": 1,
+        "bottom": [
+          2649.9999999999964,
+          -15850.0
+        ],
+        "crest": [
+          9849.999999999996,
+          -13650.0
+        ],
+        "final_depth_m": 0.06698945663134737,
+        "final_area_m2": 14197039.136619737,
+        "final_capacity_m3": 683573.6643896331,
+        "width_of_guaranteed_surface_square_m": 1200.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.6622337952422868,
+        "fraction_of_final_footprint_initially_enclosed": 0.00904977375565611,
+        "source_cover_change_at_final_crest_m": 0.0,
+        "final_crest_cover_m": 0.0,
+        "final_crest_rock_m": 325.00581145204484
+      },
+      {
+        "basin": 2,
+        "bottom": [
+          -7150.000000000004,
+          10250.0
+        ],
+        "crest": [
+          -7150.000000000004,
+          10350.0
+        ],
+        "final_depth_m": 19.37164239735671,
+        "final_area_m2": 43847.955848587684,
+        "final_capacity_m3": 356462.80986053415,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 1.7375960202442684,
+        "initial_max_depth_in_same_footprint_m": 1.7375960202442684,
+        "fraction_of_final_footprint_initially_enclosed": 0.125,
+        "source_cover_change_at_final_crest_m": 87.13463409764101,
+        "final_crest_cover_m": 87.13463409764101,
+        "final_crest_rock_m": 392.5464784039545
+      },
+      {
+        "basin": 3,
+        "bottom": [
+          2099.9999999999964,
+          -12100.0
+        ],
+        "crest": [
+          2049.9999999999964,
+          -12150.0
+        ],
+        "final_depth_m": 10.758481736372062,
+        "final_area_m2": 11021.561447512915,
+        "final_capacity_m3": 37606.61130630278,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 9.355350362420097,
+        "fraction_of_final_footprint_initially_enclosed": 0.25000000000000006,
+        "source_cover_change_at_final_crest_m": 41.029681670241814,
+        "final_crest_cover_m": 41.029681670241814,
+        "final_crest_rock_m": 387.69034850036286
+      },
+      {
+        "basin": 4,
+        "bottom": [
+          7349.999999999996,
+          8950.0
+        ],
+        "crest": [
+          7399.999999999996,
+          9100.0
+        ],
+        "final_depth_m": 5.531016635282981,
+        "final_area_m2": 20713.799464345895,
+        "final_capacity_m3": 43398.998202711664,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.0,
+        "fraction_of_final_footprint_initially_enclosed": 0.0,
+        "source_cover_change_at_final_crest_m": 83.91926149792336,
+        "final_crest_cover_m": 83.91926149792336,
+        "final_crest_rock_m": 481.0234252665376
+      },
+      {
+        "basin": 5,
+        "bottom": [
+          6299.999999999996,
+          -7700.0
+        ],
+        "crest": [
+          6349.999999999996,
+          -7850.0
+        ],
+        "final_depth_m": 24.00009932802925,
+        "final_area_m2": 23479.12164854604,
+        "final_capacity_m3": 66761.27098116977,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 17.587733265224188,
+        "fraction_of_final_footprint_initially_enclosed": 0.3157894736842105,
+        "source_cover_change_at_final_crest_m": 120.65652016138826,
+        "final_crest_cover_m": 120.65652016138826,
+        "final_crest_rock_m": 573.7938826201015
+      },
+      {
+        "basin": 6,
+        "bottom": [
+          -1500.0000000000036,
+          9300.0
+        ],
+        "crest": [
+          -1350.0000000000036,
+          9250.0
+        ],
+        "final_depth_m": 4.684746685821892,
+        "final_area_m2": 47147.180718733536,
+        "final_capacity_m3": 52917.38041036473,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 19.929296059632406,
+        "fraction_of_final_footprint_initially_enclosed": 0.42105263157894723,
+        "source_cover_change_at_final_crest_m": 82.59790914766415,
+        "final_crest_cover_m": 82.59790914766415,
+        "final_crest_rock_m": 587.2734381955921
+      },
+      {
+        "basin": 7,
+        "bottom": [
+          11599.999999999996,
+          -3800.0
+        ],
+        "crest": [
+          12149.999999999996,
+          -3950.0
+        ],
+        "final_depth_m": 6.433250648784053,
+        "final_area_m2": 94042.92679243752,
+        "final_capacity_m3": 41073.01396165648,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 8.35852439621749,
+        "fraction_of_final_footprint_initially_enclosed": 0.27083333333333337,
+        "source_cover_change_at_final_crest_m": 21.193338554273346,
+        "final_crest_cover_m": 21.193338554273346,
+        "final_crest_rock_m": 388.0938914341337
+      }
+    ]
+  },
+  {
+    "seed": 42,
+    "node": 1021,
+    "basins": [
+      {
+        "basin": 0,
+        "bottom": [
+          5999.999999999996,
+          1300.0
+        ],
+        "crest": [
+          6049.999999999996,
+          1250.0
+        ],
+        "final_depth_m": 19.179336561401726,
+        "final_area_m2": 15696.556393633697,
+        "final_capacity_m3": 48271.44501977341,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.6154421990984815,
+        "fraction_of_final_footprint_initially_enclosed": 0.18181818181818182,
+        "source_cover_change_at_final_crest_m": 52.33797275247296,
+        "final_crest_cover_m": 52.33797275247296,
+        "final_crest_rock_m": 465.1349836681929
+      },
+      {
+        "basin": 1,
+        "bottom": [
+          4299.999999999996,
+          -9700.0
+        ],
+        "crest": [
+          4449.999999999996,
+          -9850.0
+        ],
+        "final_depth_m": 14.138688286864863,
+        "final_area_m2": 16252.658582380616,
+        "final_capacity_m3": 39454.89670407646,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 7.484978715272916,
+        "fraction_of_final_footprint_initially_enclosed": 0.35714285714285704,
+        "source_cover_change_at_final_crest_m": 38.13396790137019,
+        "final_crest_cover_m": 38.13396790137019,
+        "final_crest_rock_m": 394.4230556491774
+      },
+      {
+        "basin": 2,
+        "bottom": [
+          6799.999999999996,
+          10700.0
+        ],
+        "crest": [
+          6749.999999999996,
+          10750.0
+        ],
+        "final_depth_m": 12.682150031259368,
+        "final_area_m2": 7332.783906383838,
+        "final_capacity_m3": 30883.40788339683,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 2.5173706528383377,
+        "initial_max_depth_in_same_footprint_m": 5.034741305676675,
+        "fraction_of_final_footprint_initially_enclosed": 0.6000000000000001,
+        "source_cover_change_at_final_crest_m": 25.550607365473596,
+        "final_crest_cover_m": 25.550607365473596,
+        "final_crest_rock_m": 453.02851498334627
+      },
+      {
+        "basin": 3,
+        "bottom": [
+          4899.999999999996,
+          -2100.0
+        ],
+        "crest": [
+          5049.999999999996,
+          -2050.0
+        ],
+        "final_depth_m": 7.59167523524269,
+        "final_area_m2": 7672.525855222351,
+        "final_capacity_m3": 15486.515907395742,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 22.359409472771688,
+        "fraction_of_final_footprint_initially_enclosed": 0.8666666666666666,
+        "source_cover_change_at_final_crest_m": 38.89557876348741,
+        "final_crest_cover_m": 38.89557876348741,
+        "final_crest_rock_m": 456.61221248665566
+      },
+      {
+        "basin": 4,
+        "bottom": [
+          2499.9999999999964,
+          -12100.0
+        ],
+        "crest": [
+          2949.9999999999964,
+          -12050.0
+        ],
+        "final_depth_m": 9.451168278339878,
+        "final_area_m2": 17575.309059554493,
+        "final_capacity_m3": 23351.47233988165,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 12.09610441382398,
+        "initial_max_depth_in_same_footprint_m": 21.283658482496662,
+        "fraction_of_final_footprint_initially_enclosed": 0.6842105263157894,
+        "source_cover_change_at_final_crest_m": 42.92816377916934,
+        "final_crest_cover_m": 42.92816377916934,
+        "final_crest_rock_m": 439.0478205216945
+      },
+      {
+        "basin": 5,
+        "bottom": [
+          5599.999999999996,
+          -7100.0
+        ],
+        "crest": [
+          5749.999999999996,
+          -7350.0
+        ],
+        "final_depth_m": 3.8042798330316714,
+        "final_area_m2": 27971.230035481978,
+        "final_capacity_m3": 10487.327151700409,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 19.340379873273832,
+        "fraction_of_final_footprint_initially_enclosed": 0.7872340425531915,
+        "source_cover_change_at_final_crest_m": 40.378077044016074,
+        "final_crest_cover_m": 40.378077044016074,
+        "final_crest_rock_m": 366.3807197464778
+      },
+      {
+        "basin": 6,
+        "bottom": [
+          8649.999999999996,
+          4450.0
+        ],
+        "crest": [
+          8749.999999999996,
+          4450.0
+        ],
+        "final_depth_m": 1.8495763749574508,
+        "final_area_m2": 18064.160654221,
+        "final_capacity_m3": 8957.478910308402,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 25.169316855835234,
+        "fraction_of_final_footprint_initially_enclosed": 0.7499999999999998,
+        "source_cover_change_at_final_crest_m": 29.54668926611379,
+        "final_crest_cover_m": 29.54668926611379,
+        "final_crest_rock_m": 349.97666333327015
+      },
+      {
+        "basin": 7,
+        "bottom": [
+          5399.999999999996,
+          -1200.0
+        ],
+        "crest": [
+          5449.999999999996,
+          -1350.0
+        ],
+        "final_depth_m": 5.335500036833025,
+        "final_area_m2": 7598.905983094054,
+        "final_capacity_m3": 9064.75346444213,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 13.88782743089348,
+        "initial_max_depth_in_same_footprint_m": 26.471413239723006,
+        "fraction_of_final_footprint_initially_enclosed": 1.0,
+        "source_cover_change_at_final_crest_m": 21.978764502369785,
+        "final_crest_cover_m": 21.978764502369785,
+        "final_crest_rock_m": 440.77918446752534
+      }
+    ]
+  },
+  {
+    "seed": 42,
+    "node": 3773,
+    "basins": [
+      {
+        "basin": 0,
+        "bottom": [
+          -10800.000000000004,
+          -6600.000000000004
+        ],
+        "crest": [
+          -11350.000000000004,
+          -6350.000000000004
+        ],
+        "final_depth_m": 33.88981775115195,
+        "final_area_m2": 513289.1853427741,
+        "final_capacity_m3": 6265045.405806584,
+        "width_of_guaranteed_surface_square_m": 300.0,
+        "source_depth_at_final_bottom_m": 9.691667160161103,
+        "initial_max_depth_in_same_footprint_m": 14.211232357425502,
+        "fraction_of_final_footprint_initially_enclosed": 0.2878048780487805,
+        "source_cover_change_at_final_crest_m": 38.542174894840635,
+        "final_crest_cover_m": 38.542174894840635,
+        "final_crest_rock_m": 316.6404536243136
+      },
+      {
+        "basin": 1,
+        "bottom": [
+          -8700.000000000004,
+          199.99999999999636
+        ],
+        "crest": [
+          -8650.000000000004,
+          -450.00000000000364
+        ],
+        "final_depth_m": 25.368587702124728,
+        "final_area_m2": 401710.10076053883,
+        "final_capacity_m3": 474123.0330969416,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 16.373393570788267,
+        "fraction_of_final_footprint_initially_enclosed": 0.2974358974358974,
+        "source_cover_change_at_final_crest_m": 59.64814087913935,
+        "final_crest_cover_m": 59.64814087913935,
+        "final_crest_rock_m": 313.25230257966933
+      },
+      {
+        "basin": 2,
+        "bottom": [
+          -9650.000000000004,
+          -7550.000000000004
+        ],
+        "crest": [
+          -9750.000000000004,
+          -7450.000000000004
+        ],
+        "final_depth_m": 32.848906295146094,
+        "final_area_m2": 31982.369120418884,
+        "final_capacity_m3": 322603.84028269723,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.0,
+        "fraction_of_final_footprint_initially_enclosed": 0.0,
+        "source_cover_change_at_final_crest_m": 7.676102278559863,
+        "final_crest_cover_m": 7.676102278559863,
+        "final_crest_rock_m": 361.22663876943494
+      },
+      {
+        "basin": 3,
+        "bottom": [
+          -10750.000000000004,
+          -7250.000000000004
+        ],
+        "crest": [
+          -11100.000000000004,
+          -7200.000000000004
+        ],
+        "final_depth_m": 13.27866988021708,
+        "final_area_m2": 143934.0126975007,
+        "final_capacity_m3": 251621.340601407,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 11.309268763429714,
+        "initial_max_depth_in_same_footprint_m": 12.236959629311855,
+        "fraction_of_final_footprint_initially_enclosed": 0.3114754098360656,
+        "source_cover_change_at_final_crest_m": 33.84784676148931,
+        "final_crest_cover_m": 33.84784676148931,
+        "final_crest_rock_m": 321.3786982048508
+      },
+      {
+        "basin": 4,
+        "bottom": [
+          -8050.000000000004,
+          849.9999999999964
+        ],
+        "crest": [
+          -8250.000000000004,
+          749.9999999999964
+        ],
+        "final_depth_m": 24.964134808432277,
+        "final_area_m2": 26662.779799230102,
+        "final_capacity_m3": 168640.43628747226,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.7756991219562792,
+        "fraction_of_final_footprint_initially_enclosed": 0.16666666666666663,
+        "source_cover_change_at_final_crest_m": 48.699942782498866,
+        "final_crest_cover_m": 48.699942782498866,
+        "final_crest_rock_m": 324.60454865540294
+      },
+      {
+        "basin": 5,
+        "bottom": [
+          13349.999999999996,
+          -6550.000000000004
+        ],
+        "crest": [
+          16449.999999999996,
+          -5950.000000000004
+        ],
+        "final_depth_m": 0.05640925059890378,
+        "final_area_m2": 5920840.815933851,
+        "final_capacity_m3": 208164.20773230624,
+        "width_of_guaranteed_surface_square_m": 1400.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.159213188600404,
+        "fraction_of_final_footprint_initially_enclosed": 0.007150153217568948,
+        "source_cover_change_at_final_crest_m": 0.0,
+        "final_crest_cover_m": 0.0,
+        "final_crest_rock_m": 264.9702304113903
+      },
+      {
+        "basin": 6,
+        "bottom": [
+          -3400.0000000000036,
+          -18500.000000000004
+        ],
+        "crest": [
+          -3550.0000000000036,
+          -18850.000000000004
+        ],
+        "final_depth_m": 7.927371940689454,
+        "final_area_m2": 142653.68877225637,
+        "final_capacity_m3": 124372.52341179046,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 10.40226391551289,
+        "initial_max_depth_in_same_footprint_m": 12.055124690002174,
+        "fraction_of_final_footprint_initially_enclosed": 0.3404255319148936,
+        "source_cover_change_at_final_crest_m": 21.38183174820571,
+        "final_crest_cover_m": 21.38183174820571,
+        "final_crest_rock_m": 301.2091201813458
+      },
+      {
+        "basin": 7,
+        "bottom": [
+          -2600.0000000000036,
+          11199.999999999996
+        ],
+        "crest": [
+          -2650.0000000000036,
+          11549.999999999996
+        ],
+        "final_depth_m": 3.125871713100082,
+        "final_area_m2": 247597.35428628334,
+        "final_capacity_m3": 90644.13475800144,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 17.447769440300704,
+        "fraction_of_final_footprint_initially_enclosed": 0.23387096774193553,
+        "source_cover_change_at_final_crest_m": 50.469857969259195,
+        "final_crest_cover_m": 50.469857969259195,
+        "final_crest_rock_m": 346.5271143321709
+      }
+    ]
+  },
+  {
+    "seed": 42,
+    "node": 7993,
+    "basins": [
+      {
+        "basin": 0,
+        "bottom": [
+          300.0,
+          -10899.999999999993
+        ],
+        "crest": [
+          3100.0,
+          -11499.999999999993
+        ],
+        "final_depth_m": 68.39534544265109,
+        "final_area_m2": 4306990.7222681455,
+        "final_capacity_m3": 45781362.41527434,
+        "width_of_guaranteed_surface_square_m": 600.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 9.473431065656541,
+        "fraction_of_final_footprint_initially_enclosed": 0.13314447592067993,
+        "source_cover_change_at_final_crest_m": 55.012841139825944,
+        "final_crest_cover_m": 55.012841139825944,
+        "final_crest_rock_m": 451.86735925800133
+      },
+      {
+        "basin": 1,
+        "bottom": [
+          4900.0,
+          -11299.999999999993
+        ],
+        "crest": [
+          5000.0,
+          -12599.999999999993
+        ],
+        "final_depth_m": 78.89152459247669,
+        "final_area_m2": 3397485.915189991,
+        "final_capacity_m3": 16723858.73724405,
+        "width_of_guaranteed_surface_square_m": 600.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 6.031156572400448,
+        "fraction_of_final_footprint_initially_enclosed": 0.09698996655518395,
+        "source_cover_change_at_final_crest_m": 91.01620253436248,
+        "final_crest_cover_m": 91.01620253436248,
+        "final_crest_rock_m": 415.78852774292847
+      },
+      {
+        "basin": 2,
+        "bottom": [
+          5700.0,
+          -15699.999999999993
+        ],
+        "crest": [
+          5500.0,
+          -15699.999999999993
+        ],
+        "final_depth_m": 52.48699985560637,
+        "final_area_m2": 501461.6910691119,
+        "final_capacity_m3": 10556675.287258703,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.0,
+        "fraction_of_final_footprint_initially_enclosed": 0.0,
+        "source_cover_change_at_final_crest_m": 6.722921406386313,
+        "final_crest_cover_m": 6.722921406386313,
+        "final_crest_rock_m": 460.672981313614
+      },
+      {
+        "basin": 3,
+        "bottom": [
+          5900.0,
+          -12499.999999999993
+        ],
+        "crest": [
+          5100.0,
+          -13299.999999999993
+        ],
+        "final_depth_m": 70.28599845942864,
+        "final_area_m2": 574103.9124219408,
+        "final_capacity_m3": 8608504.509512732,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 3.2393490521293415,
+        "fraction_of_final_footprint_initially_enclosed": 0.12195121951219512,
+        "source_cover_change_at_final_crest_m": 33.91773683303364,
+        "final_crest_cover_m": 33.91773683303364,
+        "final_crest_rock_m": 471.4370480370447
+      },
+      {
+        "basin": 4,
+        "bottom": [
+          5700.0,
+          -12099.999999999993
+        ],
+        "crest": [
+          5500.0,
+          -12499.999999999993
+        ],
+        "final_depth_m": 62.95196204580327,
+        "final_area_m2": 248812.26386996883,
+        "final_capacity_m3": 5385789.710931521,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 2.9231387675755514,
+        "fraction_of_final_footprint_initially_enclosed": 0.10526315789473682,
+        "source_cover_change_at_final_crest_m": 88.4807226695178,
+        "final_crest_cover_m": 88.4807226695178,
+        "final_crest_rock_m": 417.4767493870941
+      },
+      {
+        "basin": 5,
+        "bottom": [
+          -1700.0,
+          -11299.999999999993
+        ],
+        "crest": [
+          -1000.0,
+          -11799.999999999993
+        ],
+        "final_depth_m": 35.853312649993825,
+        "final_area_m2": 565110.6210870349,
+        "final_capacity_m3": 3666601.916278368,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 14.675961137228796,
+        "fraction_of_final_footprint_initially_enclosed": 0.390625,
+        "source_cover_change_at_final_crest_m": 67.64143946282697,
+        "final_crest_cover_m": 67.64143946282697,
+        "final_crest_rock_m": 442.34526787281806
+      },
+      {
+        "basin": 6,
+        "bottom": [
+          3700.0,
+          -14099.999999999993
+        ],
+        "crest": [
+          3900.0,
+          -14299.999999999993
+        ],
+        "final_depth_m": 61.961916003375336,
+        "final_area_m2": 161468.92197327252,
+        "final_capacity_m3": 3422919.580621965,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.0,
+        "fraction_of_final_footprint_initially_enclosed": 0.0,
+        "source_cover_change_at_final_crest_m": 9.745550577069023,
+        "final_crest_cover_m": 9.745550577069023,
+        "final_crest_rock_m": 477.007538020225
+      },
+      {
+        "basin": 7,
+        "bottom": [
+          4600.0,
+          -9599.999999999993
+        ],
+        "crest": [
+          4500.0,
+          -9899.999999999993
+        ],
+        "final_depth_m": 59.616591155866104,
+        "final_area_m2": 393037.6186085695,
+        "final_capacity_m3": 2877308.9312470113,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 9.190049277700439,
+        "fraction_of_final_footprint_initially_enclosed": 0.276595744680851,
+        "source_cover_change_at_final_crest_m": 84.96885823439526,
+        "final_crest_cover_m": 84.96885823439526,
+        "final_crest_rock_m": 422.6730141829843
+      }
+    ]
+  },
+  {
+    "seed": 42,
+    "node": 3485,
+    "basins": [
+      {
+        "basin": 0,
+        "bottom": [
+          -4599.999999999996,
+          -15500.0
+        ],
+        "crest": [
+          -5149.999999999996,
+          -15150.0
+        ],
+        "final_depth_m": 21.412478657945258,
+        "final_area_m2": 87252.67649516447,
+        "final_capacity_m3": 271227.3260002755,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 1.212050922587082,
+        "initial_max_depth_in_same_footprint_m": 12.683391165355488,
+        "fraction_of_final_footprint_initially_enclosed": 0.47761194029850734,
+        "source_cover_change_at_final_crest_m": 54.81692420297253,
+        "final_crest_cover_m": 54.81692420297253,
+        "final_crest_rock_m": 544.0271915307803
+      },
+      {
+        "basin": 1,
+        "bottom": [
+          -13949.999999999996,
+          12850.0
+        ],
+        "crest": [
+          -14149.999999999996,
+          13550.0
+        ],
+        "final_depth_m": 48.08185094552891,
+        "final_area_m2": 193859.137497337,
+        "final_capacity_m3": 646922.4991386188,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 3.4548202810607336,
+        "initial_max_depth_in_same_footprint_m": 11.703490546493867,
+        "fraction_of_final_footprint_initially_enclosed": 0.1022727272727273,
+        "source_cover_change_at_final_crest_m": 122.49589821272318,
+        "final_crest_cover_m": 122.49589821272318,
+        "final_crest_rock_m": 590.3770036655669
+      },
+      {
+        "basin": 2,
+        "bottom": [
+          -5999.999999999996,
+          38600.0
+        ],
+        "crest": [
+          -6099.999999999996,
+          38800.0
+        ],
+        "final_depth_m": 10.097135108535724,
+        "final_area_m2": 79938.36521773506,
+        "final_capacity_m3": 372615.76670914586,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.6345656770677692,
+        "fraction_of_final_footprint_initially_enclosed": 0.17391304347826084,
+        "source_cover_change_at_final_crest_m": 0.6304974110718465,
+        "final_crest_cover_m": 0.6304974110718465,
+        "final_crest_rock_m": 426.11080175398644
+      },
+      {
+        "basin": 3,
+        "bottom": [
+          -13999.999999999996,
+          13900.0
+        ],
+        "crest": [
+          -14149.999999999996,
+          13950.0
+        ],
+        "final_depth_m": 39.49644380281279,
+        "final_area_m2": 80642.04269079996,
+        "final_capacity_m3": 345557.46689370455,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.0,
+        "fraction_of_final_footprint_initially_enclosed": 0.0,
+        "source_cover_change_at_final_crest_m": 28.59371581082228,
+        "final_crest_cover_m": 28.59371581082228,
+        "final_crest_rock_m": 654.1919527155815
+      },
+      {
+        "basin": 4,
+        "bottom": [
+          -11999.999999999996,
+          -25100.0
+        ],
+        "crest": [
+          -12199.999999999996,
+          -24900.0
+        ],
+        "final_depth_m": 23.499866340906067,
+        "final_area_m2": 59959.64321512283,
+        "final_capacity_m3": 310965.5547616396,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 1.6647584592365092,
+        "fraction_of_final_footprint_initially_enclosed": 0.12000000000000001,
+        "source_cover_change_at_final_crest_m": 16.140325607081177,
+        "final_crest_cover_m": 16.140325607081177,
+        "final_crest_rock_m": 391.4225740753577
+      },
+      {
+        "basin": 5,
+        "bottom": [
+          -17099.999999999996,
+          19300.0
+        ],
+        "crest": [
+          -16949.999999999996,
+          19450.0
+        ],
+        "final_depth_m": 16.844515197809812,
+        "final_area_m2": 61915.41381416273,
+        "final_capacity_m3": 204040.92463986756,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 2.22687598849501,
+        "fraction_of_final_footprint_initially_enclosed": 0.06896551724137931,
+        "source_cover_change_at_final_crest_m": 78.8141809832535,
+        "final_crest_cover_m": 78.8141809832535,
+        "final_crest_rock_m": 437.02205676011664
+      },
+      {
+        "basin": 6,
+        "bottom": [
+          -10499.999999999996,
+          38700.0
+        ],
+        "crest": [
+          -10849.999999999996,
+          38750.0
+        ],
+        "final_depth_m": 8.494619781027552,
+        "final_area_m2": 133598.81833837467,
+        "final_capacity_m3": 96180.96477592223,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.19486060036604158,
+        "fraction_of_final_footprint_initially_enclosed": 0.07142857142857141,
+        "source_cover_change_at_final_crest_m": 34.2995757046546,
+        "final_crest_cover_m": 34.2995757046546,
+        "final_crest_rock_m": 371.16958103288664
+      },
+      {
+        "basin": 7,
+        "bottom": [
+          -17499.999999999996,
+          3000.0
+        ],
+        "crest": [
+          -17949.999999999996,
+          2850.0
+        ],
+        "final_depth_m": 18.753689662579916,
+        "final_area_m2": 127047.85406296713,
+        "final_capacity_m3": 138463.77661919035,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 13.330740023552892,
+        "fraction_of_final_footprint_initially_enclosed": 0.2079207920792079,
+        "source_cover_change_at_final_crest_m": 17.27795652623249,
+        "final_crest_cover_m": 17.27795652623249,
+        "final_crest_rock_m": 438.23586350301935
+      }
+    ]
+  },
+  {
+    "seed": 7,
+    "node": 1217,
+    "basins": [
+      {
+        "basin": 0,
+        "bottom": [
+          -5399.999999999993,
+          -9400.0
+        ],
+        "crest": [
+          -5949.999999999993,
+          -9850.0
+        ],
+        "final_depth_m": 20.345865023735087,
+        "final_area_m2": 494455.67282592587,
+        "final_capacity_m3": 1658559.0576210697,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 74.41220433370029,
+        "fraction_of_final_footprint_initially_enclosed": 0.2525252525252526,
+        "source_cover_change_at_final_crest_m": 207.82735882907878,
+        "final_crest_cover_m": 207.82735882907878,
+        "final_crest_rock_m": 401.5709510244301
+      },
+      {
+        "basin": 1,
+        "bottom": [
+          -7549.999999999993,
+          11250.0
+        ],
+        "crest": [
+          -8349.999999999993,
+          11250.0
+        ],
+        "final_depth_m": 37.51157736694978,
+        "final_area_m2": 494902.41840522573,
+        "final_capacity_m3": 888828.3286011944,
+        "width_of_guaranteed_surface_square_m": 300.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 19.973962168080845,
+        "fraction_of_final_footprint_initially_enclosed": 0.12980769230769232,
+        "source_cover_change_at_final_crest_m": 6.123675924240084,
+        "final_crest_cover_m": 6.123675924240084,
+        "final_crest_rock_m": 460.48667810059186
+      },
+      {
+        "basin": 2,
+        "bottom": [
+          -6199.999999999993,
+          -11300.0
+        ],
+        "crest": [
+          -6049.999999999993,
+          -11550.0
+        ],
+        "final_depth_m": 44.238305464532004,
+        "final_area_m2": 71708.40508399396,
+        "final_capacity_m3": 848010.1307676766,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 27.97248314221889,
+        "fraction_of_final_footprint_initially_enclosed": 0.23809523809523805,
+        "source_cover_change_at_final_crest_m": 37.50718825880372,
+        "final_crest_cover_m": 37.50718825880372,
+        "final_crest_rock_m": 493.7339466551285
+      },
+      {
+        "basin": 3,
+        "bottom": [
+          -12499.999999999993,
+          1400.0
+        ],
+        "crest": [
+          -12849.999999999993,
+          1550.0
+        ],
+        "final_depth_m": 6.663269409151383,
+        "final_area_m2": 182108.9149019634,
+        "final_capacity_m3": 486782.46503185097,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.5407748356076922,
+        "fraction_of_final_footprint_initially_enclosed": 0.025974025974025972,
+        "source_cover_change_at_final_crest_m": 0.06989929942365936,
+        "final_crest_cover_m": 0.06989929942365936,
+        "final_crest_rock_m": 395.5407096087038
+      },
+      {
+        "basin": 4,
+        "bottom": [
+          -2799.9999999999927,
+          14800.0
+        ],
+        "crest": [
+          -3449.9999999999927,
+          15750.0
+        ],
+        "final_depth_m": 30.64664416184388,
+        "final_area_m2": 422365.075551993,
+        "final_capacity_m3": 452578.6052213631,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 21.06513564321989,
+        "fraction_of_final_footprint_initially_enclosed": 0.1741573033707865,
+        "source_cover_change_at_final_crest_m": 133.4840795553916,
+        "final_crest_cover_m": 133.4840795553916,
+        "final_crest_rock_m": 346.8478682882746
+      },
+      {
+        "basin": 5,
+        "bottom": [
+          -5199.999999999993,
+          -10300.0
+        ],
+        "crest": [
+          -5549.999999999993,
+          -10450.0
+        ],
+        "final_depth_m": 31.76824460990406,
+        "final_area_m2": 92164.0257205081,
+        "final_capacity_m3": 587832.9860970668,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 2.519667658382275,
+        "fraction_of_final_footprint_initially_enclosed": 0.09756097560975607,
+        "source_cover_change_at_final_crest_m": 129.6933856988518,
+        "final_crest_cover_m": 129.6933856988518,
+        "final_crest_rock_m": 404.17912874121515
+      },
+      {
+        "basin": 6,
+        "bottom": [
+          -4149.999999999993,
+          15550.0
+        ],
+        "crest": [
+          -3949.9999999999927,
+          16050.0
+        ],
+        "final_depth_m": 16.402284792144485,
+        "final_area_m2": 73199.24770653894,
+        "final_capacity_m3": 419058.4605780926,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.0,
+        "fraction_of_final_footprint_initially_enclosed": 0.0,
+        "source_cover_change_at_final_crest_m": 1.4065191145447713,
+        "final_crest_cover_m": 1.4065191145447713,
+        "final_crest_rock_m": 430.4698071249392
+      },
+      {
+        "basin": 7,
+        "bottom": [
+          -10399.999999999993,
+          8200.0
+        ],
+        "crest": [
+          -10299.999999999993,
+          8300.0
+        ],
+        "final_depth_m": 19.706734928941955,
+        "final_area_m2": 120926.73583940457,
+        "final_capacity_m3": 377313.26952960255,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 17.79498714059355,
+        "fraction_of_final_footprint_initially_enclosed": 0.16279069767441856,
+        "source_cover_change_at_final_crest_m": 105.76020541243646,
+        "final_crest_cover_m": 105.76020541243646,
+        "final_crest_rock_m": 357.13941373248343
+      }
+    ]
+  },
+  {
+    "seed": 7,
+    "node": 3109,
+    "basins": [
+      {
+        "basin": 0,
+        "bottom": [
+          -4700.000000000007,
+          -7200.000000000004
+        ],
+        "crest": [
+          -4850.000000000007,
+          -8250.000000000004
+        ],
+        "final_depth_m": 52.8450488360254,
+        "final_area_m2": 900757.8865697149,
+        "final_capacity_m3": 8816215.056916445,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 21.432966657361987,
+        "fraction_of_final_footprint_initially_enclosed": 0.15263157894736842,
+        "source_cover_change_at_final_crest_m": 36.21889954430678,
+        "final_crest_cover_m": 36.21889954430678,
+        "final_crest_rock_m": 462.96811859152234
+      },
+      {
+        "basin": 1,
+        "bottom": [
+          -12900.000000000007,
+          -7600.000000000004
+        ],
+        "crest": [
+          -13500.000000000007,
+          -7600.000000000004
+        ],
+        "final_depth_m": 36.93333194815983,
+        "final_area_m2": 475700.9234936917,
+        "final_capacity_m3": 2620214.043841719,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 11.597797798623048,
+        "fraction_of_final_footprint_initially_enclosed": 0.15463917525773196,
+        "source_cover_change_at_final_crest_m": 72.5043002964255,
+        "final_crest_cover_m": 72.5043002964255,
+        "final_crest_rock_m": 331.81611761604404
+      },
+      {
+        "basin": 2,
+        "bottom": [
+          4499.999999999993,
+          6499.999999999996
+        ],
+        "crest": [
+          4249.999999999993,
+          7149.999999999996
+        ],
+        "final_depth_m": 27.11016700080137,
+        "final_area_m2": 261126.21096725782,
+        "final_capacity_m3": 1110354.6676608277,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 5.2680656773902115,
+        "initial_max_depth_in_same_footprint_m": 12.460022935501001,
+        "fraction_of_final_footprint_initially_enclosed": 0.25000000000000006,
+        "source_cover_change_at_final_crest_m": 48.75789186092919,
+        "final_crest_cover_m": 48.75789186092919,
+        "final_crest_rock_m": 405.80338311375687
+      },
+      {
+        "basin": 3,
+        "bottom": [
+          3999.9999999999927,
+          7699.999999999996
+        ],
+        "crest": [
+          3749.9999999999927,
+          7749.999999999996
+        ],
+        "final_depth_m": 15.752340307486008,
+        "final_area_m2": 132050.4958583992,
+        "final_capacity_m3": 860783.1213178568,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 2.66554113239431,
+        "fraction_of_final_footprint_initially_enclosed": 0.16216216216216217,
+        "source_cover_change_at_final_crest_m": 21.617618525312462,
+        "final_crest_cover_m": 21.617618525312462,
+        "final_crest_rock_m": 432.89639449420474
+      },
+      {
+        "basin": 4,
+        "bottom": [
+          6799.999999999993,
+          5999.999999999996
+        ],
+        "crest": [
+          6949.999999999993,
+          5849.999999999996
+        ],
+        "final_depth_m": 14.763179509127212,
+        "final_area_m2": 287052.3331418551,
+        "final_capacity_m3": 785423.6328442962,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 16.282825613855834,
+        "fraction_of_final_footprint_initially_enclosed": 0.2765957446808511,
+        "source_cover_change_at_final_crest_m": 10.764139258106901,
+        "final_crest_cover_m": 10.764139258106901,
+        "final_crest_rock_m": 471.20070244488585
+      },
+      {
+        "basin": 5,
+        "bottom": [
+          9349.999999999993,
+          -6450.000000000004
+        ],
+        "crest": [
+          9349.999999999993,
+          -6150.000000000004
+        ],
+        "final_depth_m": 38.3850928429635,
+        "final_area_m2": 199566.72931174084,
+        "final_capacity_m3": 645457.2960166613,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 14.808497650085656,
+        "fraction_of_final_footprint_initially_enclosed": 0.05128205128205129,
+        "source_cover_change_at_final_crest_m": 97.65594894452703,
+        "final_crest_cover_m": 97.65594894452703,
+        "final_crest_rock_m": 390.36602539231103
+      },
+      {
+        "basin": 6,
+        "bottom": [
+          -11400.000000000007,
+          -6700.000000000004
+        ],
+        "crest": [
+          -11750.000000000007,
+          -7650.000000000004
+        ],
+        "final_depth_m": 26.877095468658638,
+        "final_area_m2": 247914.3318194537,
+        "final_capacity_m3": 562764.9433627335,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 2.035064581249287,
+        "initial_max_depth_in_same_footprint_m": 15.036727295954393,
+        "fraction_of_final_footprint_initially_enclosed": 0.313953488372093,
+        "source_cover_change_at_final_crest_m": 42.27651046195208,
+        "final_crest_cover_m": 42.27651046195208,
+        "final_crest_rock_m": 363.3270741115834
+      },
+      {
+        "basin": 7,
+        "bottom": [
+          -15850.000000000007,
+          2449.9999999999964
+        ],
+        "crest": [
+          -15950.000000000007,
+          2449.9999999999964
+        ],
+        "final_depth_m": 15.657680709175281,
+        "final_area_m2": 55726.69215870924,
+        "final_capacity_m3": 327039.97558560385,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.4995552522996718,
+        "fraction_of_final_footprint_initially_enclosed": 0.12499999999999999,
+        "source_cover_change_at_final_crest_m": 0.0987283149865362,
+        "final_crest_cover_m": 0.0987283149865362,
+        "final_crest_rock_m": 352.5685189933907
+      }
+    ]
+  },
+  {
+    "seed": 2026,
+    "node": 6312,
+    "basins": [
+      {
+        "basin": 0,
+        "bottom": [
+          12150.000000000004,
+          16649.999999999996
+        ],
+        "crest": [
+          12450.000000000004,
+          16749.999999999996
+        ],
+        "final_depth_m": 62.09795830788448,
+        "final_area_m2": 642340.3427025373,
+        "final_capacity_m3": 8138180.10810471,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 9.224288500392959,
+        "initial_max_depth_in_same_footprint_m": 16.835484495954802,
+        "fraction_of_final_footprint_initially_enclosed": 0.18777292576419213,
+        "source_cover_change_at_final_crest_m": 121.19054121605568,
+        "final_crest_cover_m": 121.19054121605568,
+        "final_crest_rock_m": 441.0245239105328
+      },
+      {
+        "basin": 1,
+        "bottom": [
+          9900.000000000004,
+          -7300.000000000004
+        ],
+        "crest": [
+          10250.000000000004,
+          -7650.000000000004
+        ],
+        "final_depth_m": 78.62568136911409,
+        "final_area_m2": 942476.3498220856,
+        "final_capacity_m3": 6661118.648469796,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 59.54041086279972,
+        "fraction_of_final_footprint_initially_enclosed": 0.3341404358353511,
+        "source_cover_change_at_final_crest_m": 34.02715385223719,
+        "final_crest_cover_m": 34.02715385223719,
+        "final_crest_rock_m": 602.7783587444991
+      },
+      {
+        "basin": 2,
+        "bottom": [
+          10650.000000000004,
+          17149.999999999996
+        ],
+        "crest": [
+          10950.000000000004,
+          16849.999999999996
+        ],
+        "final_depth_m": 50.24762678065406,
+        "final_area_m2": 439901.6584633609,
+        "final_capacity_m3": 4749470.726187085,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 5.097533619972069,
+        "initial_max_depth_in_same_footprint_m": 36.98564843307366,
+        "fraction_of_final_footprint_initially_enclosed": 0.3699421965317919,
+        "source_cover_change_at_final_crest_m": 7.2556099781566745,
+        "final_crest_cover_m": 7.2556099781566745,
+        "final_crest_rock_m": 564.1796139877247
+      },
+      {
+        "basin": 3,
+        "bottom": [
+          -12449.999999999996,
+          -6850.000000000004
+        ],
+        "crest": [
+          -12699.999999999996,
+          -7000.000000000004
+        ],
+        "final_depth_m": 75.6193047222365,
+        "final_area_m2": 196370.68074919502,
+        "final_capacity_m3": 4765714.444131648,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 1.748804143990526,
+        "fraction_of_final_footprint_initially_enclosed": 0.08064516129032258,
+        "source_cover_change_at_final_crest_m": 1.6320070901625259,
+        "final_crest_cover_m": 1.6320070901625259,
+        "final_crest_rock_m": 613.9828083068523
+      },
+      {
+        "basin": 4,
+        "bottom": [
+          -11899.999999999996,
+          -7100.000000000004
+        ],
+        "crest": [
+          -12149.999999999996,
+          -6850.000000000004
+        ],
+        "final_depth_m": 52.508348792090715,
+        "final_area_m2": 594407.9222027238,
+        "final_capacity_m3": 3169265.907611064,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 49.90369832489313,
+        "fraction_of_final_footprint_initially_enclosed": 0.25910931174089075,
+        "source_cover_change_at_final_crest_m": 17.686700366280878,
+        "final_crest_cover_m": 17.686700366280878,
+        "final_crest_rock_m": 600.7693950269894
+      },
+      {
+        "basin": 5,
+        "bottom": [
+          450.00000000000364,
+          -8450.000000000004
+        ],
+        "crest": [
+          350.00000000000364,
+          -8550.000000000004
+        ],
+        "final_depth_m": 51.1718517770031,
+        "final_area_m2": 681708.9356741707,
+        "final_capacity_m3": 2008314.5924926265,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 16.750381920666996,
+        "initial_max_depth_in_same_footprint_m": 44.29584887751389,
+        "fraction_of_final_footprint_initially_enclosed": 0.44392523364485986,
+        "source_cover_change_at_final_crest_m": 97.25094503457618,
+        "final_crest_cover_m": 97.25094503457618,
+        "final_crest_rock_m": 573.9961829339483
+      },
+      {
+        "basin": 6,
+        "bottom": [
+          8500.000000000004,
+          16899.999999999996
+        ],
+        "crest": [
+          9050.000000000004,
+          16649.999999999996
+        ],
+        "final_depth_m": 45.706720044942244,
+        "final_area_m2": 226035.05105661455,
+        "final_capacity_m3": 1337115.004828503,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 25.73130546240418,
+        "initial_max_depth_in_same_footprint_m": 42.81835204041175,
+        "fraction_of_final_footprint_initially_enclosed": 0.48979591836734687,
+        "source_cover_change_at_final_crest_m": 27.30464944941675,
+        "final_crest_cover_m": 27.30464944941675,
+        "final_crest_rock_m": 570.902530727136
+      },
+      {
+        "basin": 7,
+        "bottom": [
+          -14799.999999999996,
+          -6800.000000000004
+        ],
+        "crest": [
+          -15349.999999999996,
+          -6850.000000000004
+        ],
+        "final_depth_m": 47.370279804135464,
+        "final_area_m2": 417348.3068853575,
+        "final_capacity_m3": 1115495.9598885595,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 6.9130444598573035,
+        "initial_max_depth_in_same_footprint_m": 12.027153752568324,
+        "fraction_of_final_footprint_initially_enclosed": 0.17204301075268816,
+        "source_cover_change_at_final_crest_m": 30.887615201415542,
+        "final_crest_cover_m": 30.887615201415542,
+        "final_crest_rock_m": 495.5892074823557
+      }
+    ]
+  },
+  {
+    "seed": 2026,
+    "node": 3176,
+    "basins": [
+      {
+        "basin": 0,
+        "bottom": [
+          -10700.0,
+          10800.0
+        ],
+        "crest": [
+          -11000.0,
+          11000.0
+        ],
+        "final_depth_m": 51.91631848888744,
+        "final_area_m2": 321015.2414465867,
+        "final_capacity_m3": 2453716.5667253956,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 6.490638858718739,
+        "initial_max_depth_in_same_footprint_m": 12.981277717437479,
+        "fraction_of_final_footprint_initially_enclosed": 0.09821428571428571,
+        "source_cover_change_at_final_crest_m": 95.20578021949039,
+        "final_crest_cover_m": 95.20578021949039,
+        "final_crest_rock_m": 472.5696728663291
+      },
+      {
+        "basin": 1,
+        "bottom": [
+          -10100.0,
+          -6900.0
+        ],
+        "crest": [
+          -10700.0,
+          -6900.0
+        ],
+        "final_depth_m": 26.790103788725673,
+        "final_area_m2": 245031.21839822212,
+        "final_capacity_m3": 1213456.4260302444,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 16.59007068598055,
+        "initial_max_depth_in_same_footprint_m": 41.17760286474061,
+        "fraction_of_final_footprint_initially_enclosed": 0.4206349206349207,
+        "source_cover_change_at_final_crest_m": 81.10857086009338,
+        "final_crest_cover_m": 81.10857086009338,
+        "final_crest_rock_m": 494.7343478703687
+      },
+      {
+        "basin": 2,
+        "bottom": [
+          -2900.0,
+          -25600.0
+        ],
+        "crest": [
+          -2950.0,
+          -25850.0
+        ],
+        "final_depth_m": 52.00499852900441,
+        "final_area_m2": 328976.12864610925,
+        "final_capacity_m3": 1040804.2571676185,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 55.59665263761383,
+        "fraction_of_final_footprint_initially_enclosed": 0.381578947368421,
+        "source_cover_change_at_final_crest_m": 26.69192361997756,
+        "final_crest_cover_m": 26.69192361997756,
+        "final_crest_rock_m": 632.8604627918406
+      },
+      {
+        "basin": 3,
+        "bottom": [
+          1500.0,
+          14400.0
+        ],
+        "crest": [
+          550.0,
+          14550.0
+        ],
+        "final_depth_m": 21.197995753809323,
+        "final_area_m2": 628928.7630312492,
+        "final_capacity_m3": 675729.9209169452,
+        "width_of_guaranteed_surface_square_m": 200.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 15.524815720496122,
+        "fraction_of_final_footprint_initially_enclosed": 0.25700934579439255,
+        "source_cover_change_at_final_crest_m": 68.58572750843567,
+        "final_crest_cover_m": 68.58572750843567,
+        "final_crest_rock_m": 776.919854700835
+      },
+      {
+        "basin": 4,
+        "bottom": [
+          -1100.0,
+          -23200.0
+        ],
+        "crest": [
+          -1500.0,
+          -24500.0
+        ],
+        "final_depth_m": 24.575966172758058,
+        "final_area_m2": 256977.32317016058,
+        "final_capacity_m3": 546467.5873677289,
+        "width_of_guaranteed_surface_square_m": 300.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 35.09580479123599,
+        "fraction_of_final_footprint_initially_enclosed": 0.23684210526315794,
+        "source_cover_change_at_final_crest_m": 31.894579943782976,
+        "final_crest_cover_m": 31.894579943782976,
+        "final_crest_rock_m": 679.8183956705053
+      },
+      {
+        "basin": 5,
+        "bottom": [
+          10000.0,
+          26000.0
+        ],
+        "crest": [
+          10350.0,
+          26650.0
+        ],
+        "final_depth_m": 21.607429234086908,
+        "final_area_m2": 154459.680918832,
+        "final_capacity_m3": 357488.0813175733,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 1.919763322272388,
+        "initial_max_depth_in_same_footprint_m": 9.262540556144131,
+        "fraction_of_final_footprint_initially_enclosed": 0.24193548387096775,
+        "source_cover_change_at_final_crest_m": 54.42655973621765,
+        "final_crest_cover_m": 54.42655973621765,
+        "final_crest_rock_m": 439.05756399737163
+      },
+      {
+        "basin": 6,
+        "bottom": [
+          -11500.0,
+          -12300.0
+        ],
+        "crest": [
+          -11650.0,
+          -12450.0
+        ],
+        "final_depth_m": 19.60916697865912,
+        "final_area_m2": 137798.2162353246,
+        "final_capacity_m3": 315902.48284061585,
+        "width_of_guaranteed_surface_square_m": 0.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 6.951506856024594,
+        "fraction_of_final_footprint_initially_enclosed": 0.20588235294117643,
+        "source_cover_change_at_final_crest_m": 103.28487212727876,
+        "final_crest_cover_m": 103.28487212727876,
+        "final_crest_rock_m": 473.11846024961864
+      },
+      {
+        "basin": 7,
+        "bottom": [
+          -1250.0,
+          34150.0
+        ],
+        "crest": [
+          -1250.0,
+          34350.0
+        ],
+        "final_depth_m": 16.72704616845749,
+        "final_area_m2": 48746.94732353099,
+        "final_capacity_m3": 290487.02403487265,
+        "width_of_guaranteed_surface_square_m": 100.0,
+        "source_depth_at_final_bottom_m": 0.0,
+        "initial_max_depth_in_same_footprint_m": 0.0,
+        "fraction_of_final_footprint_initially_enclosed": 0.0,
+        "source_cover_change_at_final_crest_m": 0.9857847019799038,
+        "final_crest_cover_m": 0.9857847019799038,
+        "final_crest_rock_m": 454.12339188460686
+      }
+    ]
+  }
+]

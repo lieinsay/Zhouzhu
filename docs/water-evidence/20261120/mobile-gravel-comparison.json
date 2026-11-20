@@ -1,0 +1,541 @@
+[
+  {
+    "selection": {
+      "days": [
+        1159,
+        1160,
+        1161,
+        1162,
+        1163,
+        1164
+      ],
+      "peak_day": 1160,
+      "peak_gauge_m3s": 107.39994857810399,
+      "exceedance_threshold_m3s": 2.3998186794229657,
+      "normal_day": 1096,
+      "dry_day": 1045,
+      "gauge_p50_m3s": 0.5985155314725001,
+      "dry_gauge_m3s": 0.09893494110628079,
+      "forcing": "interpolate between recorded noon samples; actual annual largest daily gauge selected before examining depths"
+    },
+    "grain_m": 0.03,
+    "skin_fraction": 0.5697348063590002,
+    "forcing_span_days": 5,
+    "station_step_m": 10.0,
+    "geometry_tolerance_m": 0.01,
+    "feed_fraction": 1,
+    "physical_inflow_sediment_override_m3s": null,
+    "evaluated_m": 340.0,
+    "max_scour_m": 2.4025854786248146,
+    "max_fill_m": 0.4662840267451429,
+    "water_residual_m3": -8.859615263645537e-08,
+    "sediment_residual_m3": -5.52084732362981e-11,
+    "sediment_in_m3": 184.75900527658342,
+    "sediment_out_m3": 1277.4182054712285,
+    "largest_single_update_m": 0.3341484691459229,
+    "steady_controls": {
+      "normal": {
+        "before": {
+          "status": "steady",
+          "max_depth_m": 0.1687560835421209,
+          "continuous_gt3_m": 0.0,
+          "source_discharge_range_m3s": [
+            0.5983245964574879,
+            0.5986883277708894
+          ],
+          "water_residual_m3": 1.5916157281026244e-12
+        },
+        "after": {
+          "status": "steady",
+          "max_depth_m": 1.8904744964024758,
+          "continuous_gt3_m": 0.0,
+          "source_discharge_range_m3s": [
+            0.5983245964574879,
+            0.5986883277708894
+          ],
+          "water_residual_m3": 2.5579538487363607e-12
+        }
+      },
+      "dry": {
+        "before": {
+          "status": "steady",
+          "max_depth_m": 0.07732227075211995,
+          "continuous_gt3_m": 0.0,
+          "source_discharge_range_m3s": [
+            0.09857490377024171,
+            0.0991836591465529
+          ],
+          "water_residual_m3": -3.979039320256561e-13
+        },
+        "after": {
+          "status": "steady",
+          "max_depth_m": 1.782457868088386,
+          "continuous_gt3_m": 0.0,
+          "source_discharge_range_m3s": [
+            0.09857490377024171,
+            0.0991836591465529
+          ],
+          "water_residual_m3": -4.661160346586257e-12
+        }
+      }
+    },
+    "seconds": 63.26600000000326,
+    "scope": "single shared native rock/soil inventory, local moving control volume with explicit upstream/downstream mass transfers",
+    "physical_native_vertices": 2740,
+    "owned_area_m2": 49065.09088010189,
+    "nominal_strip_area_m2": 60000.0,
+    "ownership_quadrature_m": 1.0,
+    "source_solid_change_m3": -1092.6592001945908,
+    "independent_solid_residual_m3": -5.434230843093246e-11
+  },
+  {
+    "selection": {
+      "days": [
+        1159,
+        1160,
+        1161,
+        1162,
+        1163,
+        1164
+      ],
+      "peak_day": 1160,
+      "peak_gauge_m3s": 107.39994857810399,
+      "exceedance_threshold_m3s": 2.3998186794229657,
+      "normal_day": 1096,
+      "dry_day": 1045,
+      "gauge_p50_m3s": 0.5985155314725001,
+      "dry_gauge_m3s": 0.09893494110628079,
+      "forcing": "interpolate between recorded noon samples; actual annual largest daily gauge selected before examining depths"
+    },
+    "grain_m": 0.03,
+    "skin_fraction": 0.5697348063590002,
+    "forcing_span_days": 5,
+    "station_step_m": 20.0,
+    "geometry_tolerance_m": 0.01,
+    "feed_fraction": 1,
+    "physical_inflow_sediment_override_m3s": null,
+    "evaluated_m": 340.0,
+    "max_scour_m": 1.6104054163520232,
+    "max_fill_m": 0.368931714327573,
+    "water_residual_m3": 9.706695891509298e-08,
+    "sediment_residual_m3": -1.0218051688923096e-11,
+    "sediment_in_m3": 62.66473987694344,
+    "sediment_out_m3": 1293.374095085728,
+    "largest_single_update_m": 0.3178100581550556,
+    "steady_controls": {
+      "normal": {
+        "before": {
+          "status": "steady",
+          "max_depth_m": 0.16011823772350908,
+          "continuous_gt3_m": 0.0,
+          "source_discharge_range_m3s": [
+            0.5983578774662441,
+            0.5986883277708894
+          ],
+          "water_residual_m3": 1.5916157281026244e-12
+        },
+        "after": {
+          "status": "steady",
+          "max_depth_m": 0.8554430840731584,
+          "continuous_gt3_m": 0.0,
+          "source_discharge_range_m3s": [
+            0.5983578774662441,
+            0.5986883277708894
+          ],
+          "water_residual_m3": 1.1368683772161603e-13
+        }
+      },
+      "dry": {
+        "before": {
+          "status": "steady",
+          "max_depth_m": 0.06834382498163905,
+          "continuous_gt3_m": 0.0,
+          "source_discharge_range_m3s": [
+            0.09857490377024171,
+            0.0991836591465529
+          ],
+          "water_residual_m3": -2.8421709430404007e-13
+        },
+        "after": {
+          "status": "steady",
+          "max_depth_m": 0.7417501427237312,
+          "continuous_gt3_m": 0.0,
+          "source_discharge_range_m3s": [
+            0.09857490377024171,
+            0.0991836591465529
+          ],
+          "water_residual_m3": -1.0800249583553523e-12
+        }
+      }
+    },
+    "seconds": 20.139999999999418,
+    "scope": "single shared native rock/soil inventory, local moving control volume with explicit upstream/downstream mass transfers",
+    "physical_native_vertices": 2717,
+    "owned_area_m2": 48628.62723214261,
+    "nominal_strip_area_m2": 60000.0,
+    "ownership_quadrature_m": 1.0,
+    "source_solid_change_m3": -1230.7093552087742,
+    "independent_solid_residual_m3": -1.0231815394945443e-11
+  },
+  {
+    "selection": {
+      "days": [
+        1159,
+        1160,
+        1161,
+        1162,
+        1163,
+        1164
+      ],
+      "peak_day": 1160,
+      "peak_gauge_m3s": 107.39994857810399,
+      "exceedance_threshold_m3s": 2.3998186794229657,
+      "normal_day": 1096,
+      "dry_day": 1045,
+      "gauge_p50_m3s": 0.5985155314725001,
+      "dry_gauge_m3s": 0.09893494110628079,
+      "forcing": "interpolate between recorded noon samples; actual annual largest daily gauge selected before examining depths"
+    },
+    "grain_m": 0.08,
+    "skin_fraction": 0.7900641027579768,
+    "forcing_span_days": 5,
+    "station_step_m": 10.0,
+    "geometry_tolerance_m": 0.01,
+    "feed_fraction": 1,
+    "physical_inflow_sediment_override_m3s": null,
+    "evaluated_m": 340.0,
+    "max_scour_m": 1.6275773097629553,
+    "max_fill_m": 0.7503542795377598,
+    "water_residual_m3": 5.175229489395861e-07,
+    "sediment_residual_m3": -1.7552242665989318e-11,
+    "sediment_in_m3": 54.61310109585335,
+    "sediment_out_m3": 0.0,
+    "largest_single_update_m": 0.5342177976581031,
+    "steady_controls": {
+      "normal": {
+        "before": {
+          "status": "steady",
+          "max_depth_m": 0.1687560835421209,
+          "continuous_gt3_m": 0.0,
+          "source_discharge_range_m3s": [
+            0.5983245964574879,
+            0.5986883277708894
+          ],
+          "water_residual_m3": 1.5916157281026244e-12
+        },
+        "after": {
+          "status": "steady",
+          "max_depth_m": 1.5592922054945575,
+          "continuous_gt3_m": 0.0,
+          "source_discharge_range_m3s": [
+            0.5983245964574879,
+            0.5986883277708894
+          ],
+          "water_residual_m3": 1.1368683772161603e-13
+        }
+      },
+      "dry": {
+        "before": {
+          "status": "steady",
+          "max_depth_m": 0.07732227075211995,
+          "continuous_gt3_m": 0.0,
+          "source_discharge_range_m3s": [
+            0.09857490377024171,
+            0.0991836591465529
+          ],
+          "water_residual_m3": -3.979039320256561e-13
+        },
+        "after": {
+          "status": "steady",
+          "max_depth_m": 1.4930301290910393,
+          "continuous_gt3_m": 0.0,
+          "source_discharge_range_m3s": [
+            0.09857490377024171,
+            0.0991836591465529
+          ],
+          "water_residual_m3": 0.0
+        }
+      }
+    },
+    "seconds": 38.57800000000134,
+    "scope": "single shared native rock/soil inventory, local moving control volume with explicit upstream/downstream mass transfers",
+    "physical_native_vertices": 2740,
+    "owned_area_m2": 49065.09088010189,
+    "nominal_strip_area_m2": 60000.0,
+    "ownership_quadrature_m": 1.0,
+    "source_solid_change_m3": 54.613101095870945,
+    "independent_solid_residual_m3": -1.759303813742008e-11
+  },
+  {
+    "scenario": "chronology-dx10-dt3h-source-native-donor",
+    "observation": "year zero, dry source initial condition through true day 85 07:30; half-day boundary observations interpolated; no post-opening storm",
+    "span_m": 500.0,
+    "inner_span_m": 340.0,
+    "actual_grain_m": 0.04,
+    "upstream_epoch_delivery": {
+      "m3yr": 4061.6976481374704,
+      "total_downstream_m3yr": 4061.6976481374704,
+      "nonadjacent_m3yr": 0.0,
+      "mesh_edges": 14
+    },
+    "modeled_upstream_solid_feed_m3yr": 4061.697648137471,
+    "initial_external_inlet_stock_m3": 0.0,
+    "final_external_inlet_stock_m3": 1031.2904184757856,
+    "solid_in_m3": 0.0,
+    "solid_out_m3": 0.0,
+    "net_native_solid_change_m3": -9.618972285352356e-13,
+    "independent_solid_residual_m3": 9.618972285352356e-13,
+    "water_residual_m3": -1.1502336860758078e-08,
+    "unavailable_lateral_water_m3": 0.9269013209528764,
+    "maximum_spatial_flux_range_m3s": 0.04124054305054514,
+    "maximum_inner_scour_m": 0.2996362963028787,
+    "maximum_inner_fill_m": 0.10668055693986389,
+    "opening_inner_max_depth_m": 1.2122530056792584,
+    "opening_inner_continuous_gt3_m": 0.0,
+    "first_to_last_stations_xz": [
+      [
+        24970.7645654396,
+        -32443.75
+      ],
+      [
+        24564.292478527525,
+        -32251.792478527525
+      ]
+    ],
+    "scope": "native shared soil and immobile rock on a 500 m throughflow reach. Incoming and outgoing solid are separate boundaries. Outside terrain and the head at the control are held at the full-island reference.",
+    "sediment_boundary": "two fixed native wet transects 100 m apart; actual wetted area, wetted perimeter and area-weighted water level, same supplied rate at both station spacings"
+  },
+  {
+    "scenario": "chronology-dx10-dt6h-source-measured-grade",
+    "observation": "year zero, dry source initial condition through true day 85 07:30; half-day boundary observations interpolated; no post-opening storm",
+    "span_m": 500.0,
+    "inner_span_m": 340.0,
+    "actual_grain_m": 0.04,
+    "upstream_epoch_delivery": {
+      "m3yr": 4061.6976481374704,
+      "total_downstream_m3yr": 4061.6976481374704,
+      "nonadjacent_m3yr": 0.0,
+      "mesh_edges": 14
+    },
+    "modeled_upstream_solid_feed_m3yr": 4061.697648137471,
+    "initial_external_inlet_stock_m3": 0.0,
+    "final_external_inlet_stock_m3": 435.9374149889313,
+    "solid_in_m3": 595.353003486126,
+    "solid_out_m3": 0.0,
+    "net_native_solid_change_m3": 595.3530034859278,
+    "independent_solid_residual_m3": 1.9815615814877674e-10,
+    "water_residual_m3": -6.660603801833531e-08,
+    "unavailable_lateral_water_m3": 1.4953918926612568,
+    "maximum_spatial_flux_range_m3s": 0.04124054305054514,
+    "maximum_inner_scour_m": 0.2768958053013648,
+    "maximum_inner_fill_m": 0.10077357670047604,
+    "opening_inner_max_depth_m": 1.1643016962111687,
+    "opening_inner_continuous_gt3_m": 0.0,
+    "first_to_last_stations_xz": [
+      [
+        24970.7645654396,
+        -32443.75
+      ],
+      [
+        24564.292478527525,
+        -32251.792478527525
+      ]
+    ],
+    "scope": "native shared soil and immobile rock on a 500 m throughflow reach. Incoming and outgoing solid are separate boundaries. Outside terrain and the head at the control are held at the full-island reference.",
+    "sediment_boundary": "grain stress from observed 100 m reference energy grade and finite source yield"
+  },
+  {
+    "scenario": "chronology-dx10-dt6h-source-native-donor",
+    "observation": "year zero, dry source initial condition through true day 85 07:30; half-day boundary observations interpolated; no post-opening storm",
+    "span_m": 500.0,
+    "inner_span_m": 340.0,
+    "actual_grain_m": 0.04,
+    "upstream_epoch_delivery": {
+      "m3yr": 4061.6976481374704,
+      "total_downstream_m3yr": 4061.6976481374704,
+      "nonadjacent_m3yr": 0.0,
+      "mesh_edges": 14
+    },
+    "modeled_upstream_solid_feed_m3yr": 4061.697648137471,
+    "initial_external_inlet_stock_m3": 0.0,
+    "final_external_inlet_stock_m3": 1031.290418467287,
+    "solid_in_m3": 0.0,
+    "solid_out_m3": 0.0,
+    "net_native_solid_change_m3": -1.5624834759364603e-12,
+    "independent_solid_residual_m3": 1.5624834759364603e-12,
+    "water_residual_m3": -6.24996765452579e-08,
+    "unavailable_lateral_water_m3": 1.4953918926612568,
+    "maximum_spatial_flux_range_m3s": 0.04124054305054514,
+    "maximum_inner_scour_m": 0.2768803243900493,
+    "maximum_inner_fill_m": 0.10076155934393682,
+    "opening_inner_max_depth_m": 1.1643020896005964,
+    "opening_inner_continuous_gt3_m": 0.0,
+    "first_to_last_stations_xz": [
+      [
+        24970.7645654396,
+        -32443.75
+      ],
+      [
+        24564.292478527525,
+        -32251.792478527525
+      ]
+    ],
+    "scope": "native shared soil and immobile rock on a 500 m throughflow reach. Incoming and outgoing solid are separate boundaries. Outside terrain and the head at the control are held at the full-island reference.",
+    "sediment_boundary": "two fixed native wet transects 100 m apart; actual wetted area, wetted perimeter and area-weighted water level, same supplied rate at both station spacings"
+  },
+  {
+    "scenario": "chronology-dx20-dt6h-none",
+    "observation": "year zero, dry source initial condition through true day 85 07:30; half-day boundary observations interpolated; no post-opening storm",
+    "span_m": 500.0,
+    "inner_span_m": 340.0,
+    "actual_grain_m": 0.04,
+    "upstream_epoch_delivery": {
+      "m3yr": 4061.6976481374704,
+      "total_downstream_m3yr": 4061.6976481374704,
+      "nonadjacent_m3yr": 0.0,
+      "mesh_edges": 14
+    },
+    "modeled_upstream_solid_feed_m3yr": 0.0,
+    "initial_external_inlet_stock_m3": 0.0,
+    "final_external_inlet_stock_m3": 0.0,
+    "solid_in_m3": 0.0,
+    "solid_out_m3": 0.0,
+    "net_native_solid_change_m3": 1.8212098495951066e-13,
+    "independent_solid_residual_m3": -1.8212098495951066e-13,
+    "water_residual_m3": -1.0343896406084241e-08,
+    "unavailable_lateral_water_m3": 1.3899933762897663,
+    "maximum_spatial_flux_range_m3s": 0.04124054305054514,
+    "maximum_inner_scour_m": 0.11679746775644162,
+    "maximum_inner_fill_m": 0.05530667540870127,
+    "opening_inner_max_depth_m": 1.1337458503821836,
+    "opening_inner_continuous_gt3_m": 0.0,
+    "first_to_last_stations_xz": [
+      [
+        24970.7645654396,
+        -32443.75
+      ],
+      [
+        24564.292478527525,
+        -32251.792478527525
+      ]
+    ],
+    "scope": "native shared soil and immobile rock on a 500 m throughflow reach. Incoming and outgoing solid are separate boundaries. Outside terrain and the head at the control are held at the full-island reference."
+  },
+  {
+    "scenario": "chronology-dx20-dt6h-none-measured-grade",
+    "observation": "year zero, dry source initial condition through true day 85 07:30; half-day boundary observations interpolated; no post-opening storm",
+    "span_m": 500.0,
+    "inner_span_m": 340.0,
+    "actual_grain_m": 0.04,
+    "upstream_epoch_delivery": {
+      "m3yr": 4061.6976481374704,
+      "total_downstream_m3yr": 4061.6976481374704,
+      "nonadjacent_m3yr": 0.0,
+      "mesh_edges": 14
+    },
+    "modeled_upstream_solid_feed_m3yr": 0.0,
+    "initial_external_inlet_stock_m3": 0.0,
+    "final_external_inlet_stock_m3": 0.0,
+    "solid_in_m3": 0.0,
+    "solid_out_m3": 0.0,
+    "net_native_solid_change_m3": 2.510791574650284e-12,
+    "independent_solid_residual_m3": -2.510791574650284e-12,
+    "water_residual_m3": 1.7411053931937204e-08,
+    "unavailable_lateral_water_m3": 1.3899933762897663,
+    "maximum_spatial_flux_range_m3s": 0.04124054305054514,
+    "maximum_inner_scour_m": 0.11680556892406457,
+    "maximum_inner_fill_m": 0.05531011721768664,
+    "opening_inner_max_depth_m": 1.133745958795771,
+    "opening_inner_continuous_gt3_m": 0.0,
+    "first_to_last_stations_xz": [
+      [
+        24970.7645654396,
+        -32443.75
+      ],
+      [
+        24564.292478527525,
+        -32251.792478527525
+      ]
+    ],
+    "scope": "native shared soil and immobile rock on a 500 m throughflow reach. Incoming and outgoing solid are separate boundaries. Outside terrain and the head at the control are held at the full-island reference.",
+    "sediment_boundary": "grain stress from observed 100 m reference energy grade and finite source yield"
+  },
+  {
+    "scenario": "chronology-dx20-dt6h-source-measured-grade",
+    "observation": "year zero, dry source initial condition through true day 85 07:30; half-day boundary observations interpolated; no post-opening storm",
+    "span_m": 500.0,
+    "inner_span_m": 340.0,
+    "actual_grain_m": 0.04,
+    "upstream_epoch_delivery": {
+      "m3yr": 4061.6976481374704,
+      "total_downstream_m3yr": 4061.6976481374704,
+      "nonadjacent_m3yr": 0.0,
+      "mesh_edges": 14
+    },
+    "modeled_upstream_solid_feed_m3yr": 4061.697648137471,
+    "initial_external_inlet_stock_m3": 0.0,
+    "final_external_inlet_stock_m3": 1031.2904184690692,
+    "solid_in_m3": 0.0,
+    "solid_out_m3": 0.0,
+    "net_native_solid_change_m3": 2.510791574650284e-12,
+    "independent_solid_residual_m3": -2.510791574650284e-12,
+    "water_residual_m3": 1.7411053931937204e-08,
+    "unavailable_lateral_water_m3": 1.3899933762897663,
+    "maximum_spatial_flux_range_m3s": 0.04124054305054514,
+    "maximum_inner_scour_m": 0.11680556892406457,
+    "maximum_inner_fill_m": 0.05531011721768664,
+    "opening_inner_max_depth_m": 1.133745958795771,
+    "opening_inner_continuous_gt3_m": 0.0,
+    "first_to_last_stations_xz": [
+      [
+        24970.7645654396,
+        -32443.75
+      ],
+      [
+        24564.292478527525,
+        -32251.792478527525
+      ]
+    ],
+    "scope": "native shared soil and immobile rock on a 500 m throughflow reach. Incoming and outgoing solid are separate boundaries. Outside terrain and the head at the control are held at the full-island reference.",
+    "sediment_boundary": "grain stress from observed 100 m reference energy grade and finite source yield"
+  },
+  {
+    "scenario": "chronology-dx20-dt6h-source-native-donor",
+    "observation": "year zero, dry source initial condition through true day 85 07:30; half-day boundary observations interpolated; no post-opening storm",
+    "span_m": 500.0,
+    "inner_span_m": 340.0,
+    "actual_grain_m": 0.04,
+    "upstream_epoch_delivery": {
+      "m3yr": 4061.6976481374704,
+      "total_downstream_m3yr": 4061.6976481374704,
+      "nonadjacent_m3yr": 0.0,
+      "mesh_edges": 14
+    },
+    "modeled_upstream_solid_feed_m3yr": 4061.697648137471,
+    "initial_external_inlet_stock_m3": 0.0,
+    "final_external_inlet_stock_m3": 1031.2904184690692,
+    "solid_in_m3": 0.0,
+    "solid_out_m3": 0.0,
+    "net_native_solid_change_m3": 2.510791574650284e-12,
+    "independent_solid_residual_m3": -2.510791574650284e-12,
+    "water_residual_m3": 1.7411053931937204e-08,
+    "unavailable_lateral_water_m3": 1.3899933762897663,
+    "maximum_spatial_flux_range_m3s": 0.04124054305054514,
+    "maximum_inner_scour_m": 0.11680556892406457,
+    "maximum_inner_fill_m": 0.05531011721768664,
+    "opening_inner_max_depth_m": 1.133745958795771,
+    "opening_inner_continuous_gt3_m": 0.0,
+    "first_to_last_stations_xz": [
+      [
+        24970.7645654396,
+        -32443.75
+      ],
+      [
+        24564.292478527525,
+        -32251.792478527525
+      ]
+    ],
+    "scope": "native shared soil and immobile rock on a 500 m throughflow reach. Incoming and outgoing solid are separate boundaries. Outside terrain and the head at the control are held at the full-island reference.",
+    "sediment_boundary": "two fixed native wet transects 100 m apart; actual wetted area, wetted perimeter and area-weighted water level, same supplied rate at both station spacings"
+  }
+]

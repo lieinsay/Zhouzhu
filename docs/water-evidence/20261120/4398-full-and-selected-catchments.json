@@ -1,0 +1,28 @@
+{
+  "whole_max_step_s": 21600,
+  "selected_max_step_s": 5400,
+  "scope": "same saved end-of-day states along original independently ranked outlet; scope and numerical time step both differ",
+  "same_step_5400_cold_noon": {
+    "whole_q_m3s": 44.20324885691747,
+    "selected_q_m3s": 44.19971948116066,
+    "mainline_volume_relative_l1": 7.926003944788705e-05
+  },
+  "checkpoints": [
+    {
+      "day": 168,
+      "whole_q_m3s": 63.51762954664275,
+      "selected_q_m3s": 63.51333782050244,
+      "along_mainline_storage_relative_l1": 7.669139481930358e-05,
+      "common_wet_head_p50_m": 0.00012049946224124142,
+      "common_wet_head_p95_m": 0.0001999780688777264
+    },
+    {
+      "day": 84,
+      "whole_q_m3s": 6.5394080236919825,
+      "selected_q_m3s": 6.538664782006501,
+      "along_mainline_storage_relative_l1": 8.999471968298066e-05,
+      "common_wet_head_p50_m": 5.5745351232872054e-05,
+      "common_wet_head_p95_m": 9.241531215593566e-05
+    }
+  ]
+}

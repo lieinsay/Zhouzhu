@@ -90,7 +90,7 @@ def evolve(a):
   if a.refinement_mask:raise ValueError('choose --refinement-mask or --refinement-levels, not both')
   if not hasattr(_core,'local_mesh_levels_model_id'):raise RuntimeError('请重编支持共享边分档网格的内核；旧内核不能静默忽略数值档位')
   levels=np.load(a.refinement_levels,allow_pickle=False);shape=fields['height'].shape
-  if levels.shape!=(shape[0]-1,shape[1]-1) or levels.dtype!=np.uint8 or not np.all(np.isin(levels,(1,2,4,8,16))) or np.max(levels)>a.refinement:raise ValueError('levels must be a uint8 source-quad raster of power-of-two subdivisions up to --refinement')
+  if levels.shape!=(shape[0]-1,shape[1]-1) or levels.dtype!=np.uint8 or not np.all(np.isin(levels,(1,2,4,8,16,32,64))) or np.max(levels)>a.refinement:raise ValueError('levels must be a uint8 source-quad raster of power-of-two subdivisions up to --refinement')
   pilot=dict(levels=levels);refinement_source=dict(kind='quad_levels',path=str(a.refinement_levels.resolve()),sha256=hashlib.sha256(a.refinement_levels.read_bytes()).hexdigest(),scope='explicit numerical quad subdivisions; same original PL heights and stocks, no automatic native-cell halo')
  elif a.refinement_mask:
   refine=np.load(a.refinement_mask,allow_pickle=False)

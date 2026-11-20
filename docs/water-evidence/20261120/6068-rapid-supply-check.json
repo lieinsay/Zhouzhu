@@ -1,0 +1,30 @@
+{
+  "node": 6068,
+  "elapsed_seconds": 0.28100000000267755,
+  "graph_nodes": 1691,
+  "days": 2016,
+  "input_m3": 2924939402.3087215,
+  "exit_m3": 2924931218.6297317,
+  "final_pipe_m3": 8183.6789895654265,
+  "max_day_residual_m3": 5.702895577996969e-08,
+  "excluded_processes": [
+    "surface pond and channel storage",
+    "lake rain evaporation and bed loss",
+    "local backwater above static passage head"
+  ],
+  "story": {
+    "average_m3s": 1.679816967792532,
+    "normal_day": 1640,
+    "p50_m3s": 0.0020310901407131258,
+    "dry_day": 1381,
+    "dry_m3s": 0.00045131798650468763,
+    "minimum_30d_mean_m3s": 0.0004825874520937356,
+    "peak_m3s": 105.20490291637863
+  },
+  "potential_geometric_storage_m3": 1082770.079575365,
+  "catchment_km2": 79.92082031249998,
+  "rank_correlation": 0.9235239818978227,
+  "actual_noon_p50_m3s": 0.6739640221780653,
+  "actual_noon_dry_m3s": 0.09893494110628079,
+  "support": "daily-mean source delivery versus noon at a physical crossing; neither quantity is used as section geometry"
+}

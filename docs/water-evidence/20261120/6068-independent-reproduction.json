@@ -1,0 +1,14 @@
+{
+  "node": 6068,
+  "day": 85,
+  "seconds": 27000.0,
+  "formation_years": 200000.0,
+  "solid_residual_m3": -0.02780473232269287,
+  "water_residual_m3": -9.313225746154785e-10,
+  "water_inventory_m3": 1070726.9974795626,
+  "outlet_m3": 12634754.47112632,
+  "section": {
+    "total_wet_width_m": 11.673280504426705,
+    "maximum_depth_m": 0.9569950098964455
+  }
+}

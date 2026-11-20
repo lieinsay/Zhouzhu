@@ -1,0 +1,35 @@
+{
+  "source_epoch": "actual last accepted sediment step before the separate weather sequence",
+  "station_xz": [
+    24918.30582617584,
+    -32437.5
+  ],
+  "weather_days": [
+    1008,
+    1343
+  ],
+  "signed_solid_m3yr": {
+    "year_200000": {
+      "m3yr": 3817.830397469616,
+      "total_downstream_m3yr": 3817.830410467768,
+      "nonadjacent_m3yr": 0.0,
+      "mesh_edges": 9
+    },
+    "year_199999": {
+      "m3yr": 3818.3962687255207,
+      "total_downstream_m3yr": 3818.396281723692,
+      "nonadjacent_m3yr": 0.0,
+      "mesh_edges": 9
+    }
+  },
+  "0.03": {
+    "annual_potential_capacity_m3": 901674.4197268678,
+    "days_potentially_mobile": 103,
+    "maximum_feed_fraction_if_all_solid_is_this_class": 0.004234156269650081
+  },
+  "0.08": {
+    "annual_potential_capacity_m3": 1255336.7371297092,
+    "days_potentially_mobile": 53,
+    "maximum_feed_fraction_if_all_solid_is_this_class": 0.0030412799088465887
+  }
+}

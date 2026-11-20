@@ -1,0 +1,136 @@
+{
+  "node": 4398,
+  "elapsed_seconds": 1.0779999999940628,
+  "graph_nodes": 4329,
+  "days": 2016,
+  "input_m3": 41669749088.10325,
+  "exit_m3": 41669606256.97671,
+  "final_pipe_m3": 142831.12651334202,
+  "max_day_residual_m3": 7.674098014831543e-07,
+  "excluded_processes": [
+    "surface pond and channel storage",
+    "lake rain evaporation and bed loss",
+    "local backwater above static passage head"
+  ],
+  "mouths": [
+    {
+      "xz_m": [
+        37500.0,
+        3850.0
+      ],
+      "radius_m": 125,
+      "terminal_nodes": 28,
+      "area_km2": 50.027942708333775,
+      "potential_geometric_storage_m3": 51621.36795677639,
+      "average_m3s": 6.851833599021456,
+      "normal_day": 1326,
+      "p50_m3s": 3.905650025004904,
+      "dry_day": 1434,
+      "dry_m3s": 2.1925076949700437,
+      "minimum_30d_mean_m3s": 0.6009240278276504,
+      "peak_m3s": 77.54241505926655
+    },
+    {
+      "xz_m": [
+        6400.0,
+        -19050.0
+      ],
+      "radius_m": 125,
+      "terminal_nodes": 2,
+      "area_km2": 255.93666666666684,
+      "potential_geometric_storage_m3": 5945.052524407782,
+      "average_m3s": 29.550177612743195,
+      "normal_day": 1202,
+      "p50_m3s": 16.963491521298646,
+      "dry_day": 1434,
+      "dry_m3s": 9.254163212051111,
+      "minimum_30d_mean_m3s": 2.4491745251372907,
+      "peak_m3s": 333.926153262331
+    },
+    {
+      "xz_m": [
+        -32650.0,
+        9050.0
+      ],
+      "radius_m": 125,
+      "terminal_nodes": 3,
+      "area_km2": 478.2483333333323,
+      "potential_geometric_storage_m3": 1137473.0058823999,
+      "average_m3s": 38.19314791712869,
+      "normal_day": 1317,
+      "p50_m3s": 22.402178706761855,
+      "dry_day": 1434,
+      "dry_m3s": 12.704792453206903,
+      "minimum_30d_mean_m3s": 4.240828784499509,
+      "peak_m3s": 417.99034974992657
+    },
+    {
+      "xz_m": [
+        6450.0,
+        -19050.0
+      ],
+      "radius_m": 125,
+      "terminal_nodes": 3,
+      "area_km2": 255.94000000000017,
+      "potential_geometric_storage_m3": 5945.052524407782,
+      "average_m3s": 29.55042120124147,
+      "normal_day": 1326,
+      "p50_m3s": 16.964543319617757,
+      "dry_day": 1434,
+      "dry_m3s": 9.254258505742412,
+      "minimum_30d_mean_m3s": 2.449219482823163,
+      "peak_m3s": 333.928604382125
+    },
+    {
+      "xz_m": [
+        38050.0,
+        2750.0
+      ],
+      "radius_m": 125,
+      "terminal_nodes": 3,
+      "area_km2": 115.22385416666651,
+      "potential_geometric_storage_m3": 367655.1869406437,
+      "average_m3s": 15.724231754091544,
+      "normal_day": 1544,
+      "p50_m3s": 9.018949731709876,
+      "dry_day": 1434,
+      "dry_m3s": 5.089582644568412,
+      "minimum_30d_mean_m3s": 1.511513743643039,
+      "peak_m3s": 176.60925114774233
+    },
+    {
+      "xz_m": [
+        29950.0,
+        14650.0
+      ],
+      "radius_m": 125,
+      "terminal_nodes": 3,
+      "area_km2": 77.24000000000002,
+      "potential_geometric_storage_m3": 4689.3024269509915,
+      "average_m3s": 12.460060447958327,
+      "normal_day": 1202,
+      "p50_m3s": 7.2055956472641896,
+      "dry_day": 1434,
+      "dry_m3s": 3.9020510207273413,
+      "minimum_30d_mean_m3s": 1.0710559169170382,
+      "peak_m3s": 139.25350039090472
+    },
+    {
+      "xz_m": [
+        -3150.0,
+        21050.0
+      ],
+      "radius_m": 125,
+      "terminal_nodes": 3,
+      "area_km2": 130.95999999999984,
+      "potential_geometric_storage_m3": 170738.1080779203,
+      "average_m3s": 10.505541658213966,
+      "normal_day": 1154,
+      "p50_m3s": 6.036727919560081,
+      "dry_day": 1434,
+      "dry_m3s": 3.39075677286969,
+      "minimum_30d_mean_m3s": 0.9933287561695433,
+      "peak_m3s": 117.70389099245997
+    }
+  ]
+}
