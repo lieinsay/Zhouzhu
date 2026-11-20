@@ -1,0 +1,83 @@
+{
+  "story": {
+    "node": 6068,
+    "year": 0,
+    "day": 85,
+    "hour": 7.5,
+    "spawn": [
+      24790.0,
+      -32330.0
+    ]
+  },
+  "mode": "closed",
+  "resolution": "fine",
+  "return_cell": 103995,
+  "affected_cells": 2316,
+  "source_inlets_identical": true,
+  "other_returns_identical": true,
+  "initial_surface_stock_m3": 2726721.7502706675,
+  "checkpoint": "build/local-watershed-source-cap-20261106/observed-fine/6068/refine-16/water-step-5400-init-0-observed-coverage-cold-start-v5/checkpoints/e3dae2cd41b746d7842c787e375d49db/attempt-0/0080.npz",
+  "checkpoint_sha256": "362fa10884fcd1018e3bec4abb8ddfb186d460ba9682802a8e3de437b6065373",
+  "mesh_sha256": "0324fdfbf2a595364d74f509668ccf19a4f6f1da0d94d6661d5e022358b563c0",
+  "weather_sha256": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+  "kernel_sha256": "b0a14c56e3f5edc67ab2ff220e105d7bdaabe3ffa3f90394019ded439e02bf01",
+  "control_id": "mapped-return-closure-v1",
+  "start_day": 81,
+  "duration_seconds": 372600.0,
+  "maximum_step_seconds": 5400.0,
+  "wall_seconds": 290.48399999999674,
+  "section": {
+    "center_xz_m": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "normal_xz": [
+      -0.6140577995640307,
+      -0.7892610587090818
+    ],
+    "radius_m": 200,
+    "wet_intervals_m": [
+      [
+        -141.18849606761418,
+        -140.5233523888241
+      ],
+      [
+        -2.5996625246920995,
+        12.750182613732479
+      ]
+    ],
+    "central_wet_interval_m": [
+      -2.5996625246920995,
+      12.750182613732479
+    ],
+    "total_wet_width_m": 16.014988817214665,
+    "total_wet_area_m2": 12.471224751574654,
+    "maximum_depth_m": 1.0307399581506616,
+    "wet_at_window_edge": false
+  },
+  "group_budget": {
+    "model_id": "accepted-physical-surface-region-ledger-v1",
+    "initial": 0.0,
+    "final": 6011.745926668552,
+    "input": 2606.8267298388473,
+    "evap": 23.685701820521793,
+    "seep": 166.26425417920922,
+    "surface_in": 278212.9838376156,
+    "surface_out": 274618.1146847862,
+    "ground_in": 0.0,
+    "ground_out": 0.0,
+    "residual": -3.3651303965598345e-11,
+    "max_step_residual": 1.9099388737231493e-11
+  },
+  "whole_budget": {
+    "initial": 2726721.75027059,
+    "final": 3886460.5506710694,
+    "input": 4556998.177334969,
+    "evap": 3456.004362730706,
+    "seep": 38008.318502231734,
+    "outlet": 3355795.054069346,
+    "residual": 1.8207356333732605e-07,
+    "substeps": 70,
+    "retries": 1
+  }
+}

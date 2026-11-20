@@ -1,0 +1,71 @@
+{
+  "story": {
+    "node": 6068,
+    "year": 0,
+    "day": 85,
+    "hour": 7.5,
+    "spawn": [
+      24790.0,
+      -32330.0
+    ]
+  },
+  "mode": "control",
+  "resolution": "fine",
+  "return_cell": 103995,
+  "affected_cells": 2316,
+  "source_inlets_identical": true,
+  "other_returns_identical": true,
+  "initial_surface_stock_m3": 2726721.7502706675,
+  "checkpoint": "build/local-watershed-source-cap-20261106/observed-fine/6068/refine-16/water-step-5400-init-0-observed-coverage-cold-start-v5/checkpoints/e3dae2cd41b746d7842c787e375d49db/attempt-0/0080.npz",
+  "checkpoint_sha256": "362fa10884fcd1018e3bec4abb8ddfb186d460ba9682802a8e3de437b6065373",
+  "mesh_sha256": "0324fdfbf2a595364d74f509668ccf19a4f6f1da0d94d6661d5e022358b563c0",
+  "weather_sha256": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+  "kernel_sha256": "b0a14c56e3f5edc67ab2ff220e105d7bdaabe3ffa3f90394019ded439e02bf01",
+  "control_id": "mapped-return-closure-v1",
+  "start_day": 81,
+  "duration_seconds": 372600.0,
+  "maximum_step_seconds": 5400.0,
+  "wall_seconds": 267.8119999999981,
+  "section": {
+    "center_xz_m": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "normal_xz": [
+      -0.6140577995640307,
+      -0.7892610587090818
+    ],
+    "radius_m": 200,
+    "wet_intervals_m": [],
+    "central_wet_interval_m": null,
+    "total_wet_width_m": 0.0,
+    "total_wet_area_m2": 0.0,
+    "maximum_depth_m": 0.0,
+    "wet_at_window_edge": false
+  },
+  "group_budget": {
+    "model_id": "accepted-physical-surface-region-ledger-v1",
+    "initial": 0.0,
+    "final": 0.0,
+    "input": 2486.7973674671807,
+    "evap": 0.0,
+    "seep": 0.0,
+    "surface_in": 252992.73032502146,
+    "surface_out": 0.0,
+    "ground_in": 0.0,
+    "ground_out": 255479.52769248802,
+    "residual": 6.111804395914078e-10,
+    "max_step_residual": 1.7462298274040222e-10
+  },
+  "whole_budget": {
+    "initial": 2726721.75027059,
+    "final": 3881624.20374644,
+    "input": 4556887.976416651,
+    "evap": 3432.876680047164,
+    "seep": 37861.192069049925,
+    "outlet": 3360691.4541914994,
+    "residual": 2.0489096641540527e-07,
+    "substeps": 70,
+    "retries": 1
+  }
+}

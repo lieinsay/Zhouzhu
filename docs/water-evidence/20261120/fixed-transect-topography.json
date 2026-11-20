@@ -1,0 +1,160 @@
+{
+  "coarse": {
+    "200": {
+      "max_single_crossing_m3s": 3.287695170485506,
+      "crossing_xz_m": [
+        24763.576591125217,
+        -32363.576591125217
+      ],
+      "offset_m": 3.3790863188245197,
+      "upstream_node": 95098,
+      "downstream_node": 95097,
+      "directed_downstream_sum_m3s": 3.287773112816367,
+      "directed_upstream_sum_m3s": 0.0,
+      "topographic_area_km2": 79.8760677083335
+    },
+    "500": {
+      "max_single_crossing_m3s": 3.287695170485506,
+      "crossing_xz_m": [
+        24763.576591125217,
+        -32363.576591125217
+      ],
+      "offset_m": 3.3790863188245197,
+      "upstream_node": 95098,
+      "downstream_node": 95097,
+      "directed_downstream_sum_m3s": 3.3228842217800287,
+      "directed_upstream_sum_m3s": 0.002503485083229608,
+      "topographic_area_km2": 79.8760677083335
+    },
+    "1000": {
+      "max_single_crossing_m3s": 3.287695170485506,
+      "crossing_xz_m": [
+        24763.576591125217,
+        -32363.576591125217
+      ],
+      "offset_m": 3.3790863188245197,
+      "upstream_node": 95098,
+      "downstream_node": 95097,
+      "directed_downstream_sum_m3s": 3.3263333485024194,
+      "directed_upstream_sum_m3s": 0.014033315796350324,
+      "topographic_area_km2": 79.8760677083335
+    },
+    "2000": {
+      "max_single_crossing_m3s": 3.287695170485506,
+      "crossing_xz_m": [
+        24763.576591125217,
+        -32363.576591125217
+      ],
+      "offset_m": 3.3790863188245197,
+      "upstream_node": 95098,
+      "downstream_node": 95097,
+      "directed_downstream_sum_m3s": 3.327522369333888,
+      "directed_upstream_sum_m3s": 1.937664141293837,
+      "topographic_area_km2": 79.8760677083335
+    },
+    "nearest_0.1m3s": {
+      "distance_m": 19.078534069016385,
+      "xz_m": [
+        24750.0,
+        -32350.0
+      ],
+      "annual_mean_m3s": 3.2890056568333033
+    },
+    "nearest_1m3s": {
+      "distance_m": 19.078534069016385,
+      "xz_m": [
+        24750.0,
+        -32350.0
+      ],
+      "annual_mean_m3s": 3.2890056568333033
+    },
+    "nearest_3m3s": {
+      "distance_m": 19.078534069016385,
+      "xz_m": [
+        24750.0,
+        -32350.0
+      ],
+      "annual_mean_m3s": 3.2890056568333033
+    },
+    "terrain_sha256": "d755226ac7b419f81bd3ba0050ecd2cdc8c7d3910f4578610f50140aa2950d46"
+  },
+  "fine": {
+    "200": {
+      "max_single_crossing_m3s": 3.288028953380635,
+      "crossing_xz_m": [
+        24763.576591125217,
+        -32363.576591125217
+      ],
+      "offset_m": 3.379086318824519,
+      "upstream_node": 197237,
+      "downstream_node": 197236,
+      "directed_downstream_sum_m3s": 3.2881528208073743,
+      "directed_upstream_sum_m3s": 5.754951457041308e-05,
+      "topographic_area_km2": 79.88289713541702
+    },
+    "500": {
+      "max_single_crossing_m3s": 3.288028953380635,
+      "crossing_xz_m": [
+        24763.576591125217,
+        -32363.576591125217
+      ],
+      "offset_m": 3.379086318824519,
+      "upstream_node": 197237,
+      "downstream_node": 197236,
+      "directed_downstream_sum_m3s": 3.323316230471085,
+      "directed_upstream_sum_m3s": 0.0024165961869922785,
+      "topographic_area_km2": 79.88289713541702
+    },
+    "1000": {
+      "max_single_crossing_m3s": 3.288028953380635,
+      "crossing_xz_m": [
+        24763.576591125217,
+        -32363.576591125217
+      ],
+      "offset_m": 3.379086318824519,
+      "upstream_node": 197237,
+      "downstream_node": 197236,
+      "directed_downstream_sum_m3s": 3.3266550289830956,
+      "directed_upstream_sum_m3s": 0.013980537100540672,
+      "topographic_area_km2": 79.88289713541702
+    },
+    "2000": {
+      "max_single_crossing_m3s": 3.288028953380635,
+      "crossing_xz_m": [
+        24763.576591125217,
+        -32363.576591125217
+      ],
+      "offset_m": 3.379086318824519,
+      "upstream_node": 197237,
+      "downstream_node": 197236,
+      "directed_downstream_sum_m3s": 3.3279261237128606,
+      "directed_upstream_sum_m3s": 1.9372616070793267,
+      "topographic_area_km2": 79.88289713541702
+    },
+    "nearest_0.1m3s": {
+      "distance_m": 3.530096225530828,
+      "xz_m": [
+        24762.5,
+        -32362.5
+      ],
+      "annual_mean_m3s": 3.288166934228846
+    },
+    "nearest_1m3s": {
+      "distance_m": 3.530096225530828,
+      "xz_m": [
+        24762.5,
+        -32362.5
+      ],
+      "annual_mean_m3s": 3.288166934228846
+    },
+    "nearest_3m3s": {
+      "distance_m": 3.530096225530828,
+      "xz_m": [
+        24762.5,
+        -32362.5
+      ],
+      "annual_mean_m3s": 3.288166934228846
+    },
+    "terrain_sha256": "bda1f5eb49b0ec1afb9e11a149661c6397eca23c1fe5eb83509d701fa8e86492"
+  }
+}
