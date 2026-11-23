@@ -1,0 +1,281 @@
+{
+  "source_min_stream_km2": 0.3,
+  "tributaries": [
+    {
+      "xz": [
+        24343.75,
+        -32437.5
+      ],
+      "distance_m": 459.0155906938238,
+      "source_areas_km2": [
+        80.15988281250009,
+        1.6224674479166654
+      ],
+      "potential_m3s": [
+        3.3003675910561396,
+        0.03925664787762322
+      ],
+      "minor_to_major": 0.011894628944971803,
+      "entry_angle_deg": 87.5383327569378
+    },
+    {
+      "xz": [
+        24156.25,
+        -32231.25
+      ],
+      "distance_m": 641.3974002130037,
+      "source_areas_km2": [
+        81.86738932291678,
+        0.4612304687499995
+      ],
+      "potential_m3s": [
+        3.341531449269257,
+        0.010538743506325162
+      ],
+      "minor_to_major": 0.0031538663233679357,
+      "entry_angle_deg": 99.86580694308438
+    },
+    {
+      "xz": [
+        25487.5,
+        -32037.5
+      ],
+      "distance_m": 756.3481341287224,
+      "source_areas_km2": [
+        78.28772786458339,
+        1.0118294270833335
+      ],
+      "potential_m3s": [
+        3.255164801115798,
+        0.025095418359296597
+      ],
+      "minor_to_major": 0.0077094156187405465,
+      "entry_angle_deg": 9.920960893171678
+    },
+    {
+      "xz": [
+        25631.25,
+        -31868.75
+      ],
+      "distance_m": 959.4024833196962,
+      "source_areas_km2": [
+        77.58945963541667,
+        0.6614778645833339
+      ],
+      "potential_m3s": [
+        3.2389795158035843,
+        0.015327413988082449
+      ],
+      "minor_to_major": 0.004732173795263953,
+      "entry_angle_deg": 74.74488129694222
+    },
+    {
+      "xz": [
+        23650.0,
+        -31850.0
+      ],
+      "distance_m": 1236.9316876852981,
+      "source_areas_km2": [
+        3.359062500000002,
+        0.45708333333333323
+      ],
+      "potential_m3s": [
+        0.07843415696296553,
+        0.010464258333323175
+      ],
+      "minor_to_major": 0.13341455736260557,
+      "entry_angle_deg": 90.0
+    }
+  ],
+  "springs": [
+    {
+      "xz": [
+        24525.0,
+        -32275.0
+      ],
+      "distance_m": 270.64737205448716,
+      "actual_return_m3s": 0.0017381986254348559,
+      "covered": true,
+      "source_mapped_length_m": 450.6660823879916
+    },
+    {
+      "xz": [
+        25040.625,
+        -32446.875
+      ],
+      "distance_m": 276.5368985325467,
+      "actual_return_m3s": 0.0,
+      "covered": true,
+      "source_mapped_length_m": 23.93046752474933
+    },
+    {
+      "xz": [
+        25087.5,
+        -32406.25
+      ],
+      "distance_m": 307.1161221753101,
+      "actual_return_m3s": 0.0,
+      "covered": true,
+      "source_mapped_length_m": 10.669533113939988
+    },
+    {
+      "xz": [
+        24300.0,
+        -32400.0
+      ],
+      "distance_m": 494.9747468305833,
+      "actual_return_m3s": 0.0,
+      "covered": true,
+      "source_mapped_length_m": 133.65512502210206
+    },
+    {
+      "xz": [
+        24106.25,
+        -32206.25
+      ],
+      "distance_m": 694.8583488740709,
+      "actual_return_m3s": 1.0067736407256782e-05,
+      "covered": true,
+      "source_mapped_length_m": 124.81992342093164
+    },
+    {
+      "xz": [
+        25537.5,
+        -31750.0
+      ],
+      "distance_m": 946.126973508313,
+      "actual_return_m3s": 2.7972481959582394e-05,
+      "covered": true,
+      "source_mapped_length_m": 83.25294412111411
+    },
+    {
+      "xz": [
+        25450.0,
+        -31650.0
+      ],
+      "distance_m": 947.6286192385706,
+      "actual_return_m3s": 0.0,
+      "covered": true,
+      "source_mapped_length_m": 25.00000812919354
+    }
+  ],
+  "steps": [
+    {
+      "near_spawn_m": 100.0,
+      "windows": [
+        {
+          "span_m": 12.5,
+          "max_bed_drop_m": 0.16673208022530162,
+          "upstream_xz": [
+            24762.5,
+            -32362.5
+          ]
+        },
+        {
+          "span_m": 25.0,
+          "max_bed_drop_m": 0.2983463655034484,
+          "upstream_xz": [
+            24768.75,
+            -32368.75
+          ]
+        },
+        {
+          "span_m": 100.0,
+          "max_bed_drop_m": 1.0737582333117643,
+          "upstream_xz": [
+            24768.75,
+            -32368.75
+          ]
+        }
+      ]
+    },
+    {
+      "near_spawn_m": 250.0,
+      "windows": [
+        {
+          "span_m": 12.5,
+          "max_bed_drop_m": 0.4532540831633014,
+          "upstream_xz": [
+            24962.5,
+            -32443.75
+          ]
+        },
+        {
+          "span_m": 25.0,
+          "max_bed_drop_m": 0.658589959992014,
+          "upstream_xz": [
+            24975.0,
+            -32443.75
+          ]
+        },
+        {
+          "span_m": 100.0,
+          "max_bed_drop_m": 1.4865654716056724,
+          "upstream_xz": [
+            24987.5,
+            -32443.75
+          ]
+        }
+      ]
+    },
+    {
+      "near_spawn_m": 500.0,
+      "windows": [
+        {
+          "span_m": 12.5,
+          "max_bed_drop_m": 0.4532540831633014,
+          "upstream_xz": [
+            24962.5,
+            -32443.75
+          ]
+        },
+        {
+          "span_m": 25.0,
+          "max_bed_drop_m": 0.7676331684574507,
+          "upstream_xz": [
+            25112.5,
+            -32387.5
+          ]
+        },
+        {
+          "span_m": 100.0,
+          "max_bed_drop_m": 2.9403548980508276,
+          "upstream_xz": [
+            25165.625,
+            -32334.375
+          ]
+        }
+      ]
+    },
+    {
+      "near_spawn_m": 1250.0,
+      "windows": [
+        {
+          "span_m": 12.5,
+          "max_bed_drop_m": 0.482300486998156,
+          "upstream_xz": [
+            23568.75,
+            -32343.75
+          ]
+        },
+        {
+          "span_m": 25.0,
+          "max_bed_drop_m": 0.7676331684574507,
+          "upstream_xz": [
+            25112.5,
+            -32387.5
+          ]
+        },
+        {
+          "span_m": 100.0,
+          "max_bed_drop_m": 2.9403548980508276,
+          "upstream_xz": [
+            25165.625,
+            -32334.375
+          ]
+        }
+      ]
+    }
+  ],
+  "scope": "separate pre-diversion source tributaries and measured opening spring returns. A sloping bed alone does not establish a free-falling jet."
+}

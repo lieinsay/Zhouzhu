@@ -1,0 +1,303 @@
+[
+  {
+    "bed": "formation-6068-width-1.21m-r1-200000y-250dt-j6.5e-06",
+    "exact_story_xz": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "exact_story_ground_m": 1242.7038453268042,
+    "exact_story_rock_m": 1241.6680608504264,
+    "fixed_section_lowest_m": 1240.4250850334463,
+    "fixed_section_lowest_lateral_m": 3.379086318824518,
+    "fixed_pond_xz": [
+      25575.0,
+      -31950.0
+    ],
+    "fixed_pond_bed_m": 1249.332550631278,
+    "fixed_pond_sill_m": 1249.332550631278,
+    "fixed_pond_point_relief_m": 0.0,
+    "fixed_pond_whole_basin_max_depth_m": 0.0,
+    "fixed_pond_whole_basin_bottom_xz": [],
+    "fixed_pond_whole_basin_capacity_m3": 0.0,
+    "fixed_pond_whole_basin_area_m2": 0.0
+  },
+  {
+    "bed": "formation-6068-width-1.21m-r1-200000y-500dt-j6.5e-06",
+    "exact_story_xz": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "exact_story_ground_m": 1242.5051653930755,
+    "exact_story_rock_m": 1241.5243390196383,
+    "fixed_section_lowest_m": 1240.2193347277148,
+    "fixed_section_lowest_lateral_m": 3.379086318824518,
+    "fixed_pond_xz": [
+      25575.0,
+      -31950.0
+    ],
+    "fixed_pond_bed_m": 1249.1984697241046,
+    "fixed_pond_sill_m": 1249.1984697241046,
+    "fixed_pond_point_relief_m": 0.0,
+    "fixed_pond_whole_basin_max_depth_m": 0.0,
+    "fixed_pond_whole_basin_bottom_xz": [],
+    "fixed_pond_whole_basin_capacity_m3": 0.0,
+    "fixed_pond_whole_basin_area_m2": 0.0
+  },
+  {
+    "bed": "formation-6068-width-1.21m-r16-200000y-250dt-actual-j6.5e-06",
+    "exact_story_xz": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "exact_story_ground_m": 1246.2302814762586,
+    "exact_story_rock_m": 1244.0788584853385,
+    "fixed_section_lowest_m": 1245.9832768455337,
+    "fixed_section_lowest_lateral_m": 3.379086318824519,
+    "fixed_pond_xz": [
+      25575.0,
+      -31950.0
+    ],
+    "fixed_pond_bed_m": 1260.1361206413849,
+    "fixed_pond_sill_m": 1260.4309954278556,
+    "fixed_pond_point_relief_m": 0.2948747864707002,
+    "fixed_pond_whole_basin_max_depth_m": 0.3043222002800121,
+    "fixed_pond_whole_basin_bottom_xz": [
+      25581.25,
+      -31950.0
+    ],
+    "fixed_pond_whole_basin_capacity_m3": 218.75378834675578,
+    "fixed_pond_whole_basin_area_m2": 7185.328280287332
+  },
+  {
+    "bed": "formation-6068-width-1.21m-r16-200000y-500dt-actual-j6.5e-06",
+    "exact_story_xz": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "exact_story_ground_m": 1246.0506701475215,
+    "exact_story_rock_m": 1244.7479705865821,
+    "fixed_section_lowest_m": 1245.683158301364,
+    "fixed_section_lowest_lateral_m": 3.379086318824519,
+    "fixed_pond_xz": [
+      25575.0,
+      -31950.0
+    ],
+    "fixed_pond_bed_m": 1260.0638593883111,
+    "fixed_pond_sill_m": 1260.4014823572845,
+    "fixed_pond_point_relief_m": 0.33762296897339183,
+    "fixed_pond_whole_basin_max_depth_m": 0.33762296897339183,
+    "fixed_pond_whole_basin_bottom_xz": [
+      25575.0,
+      -31950.0
+    ],
+    "fixed_pond_whole_basin_capacity_m3": 278.46639228154237,
+    "fixed_pond_whole_basin_area_m2": 7556.103637257274
+  },
+  {
+    "bed": "formation-6068-width-1.21m-r2-200000y-500dt-actual-j6.5e-06",
+    "exact_story_xz": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "exact_story_ground_m": 1243.1265330648764,
+    "exact_story_rock_m": 1241.775734234455,
+    "fixed_section_lowest_m": 1240.8479420451627,
+    "fixed_section_lowest_lateral_m": 3.3790863188245184,
+    "fixed_pond_xz": [
+      25575.0,
+      -31950.0
+    ],
+    "fixed_pond_bed_m": 1252.930775818341,
+    "fixed_pond_sill_m": 1252.930775818341,
+    "fixed_pond_point_relief_m": 0.0,
+    "fixed_pond_whole_basin_max_depth_m": 0.0,
+    "fixed_pond_whole_basin_bottom_xz": [],
+    "fixed_pond_whole_basin_capacity_m3": 0.0,
+    "fixed_pond_whole_basin_area_m2": 0.0
+  },
+  {
+    "bed": "formation-6068-width-1.21m-r32-200000y-250dt-actual-j6.5e-06",
+    "exact_story_xz": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "exact_story_ground_m": 1246.084852094251,
+    "exact_story_rock_m": 1245.3921802763987,
+    "fixed_section_lowest_m": 1245.8102709237155,
+    "fixed_section_lowest_lateral_m": 3.379086318824519,
+    "fixed_pond_xz": [
+      25575.0,
+      -31950.0
+    ],
+    "fixed_pond_bed_m": 1259.3065543997814,
+    "fixed_pond_sill_m": 1259.3139113793216,
+    "fixed_pond_point_relief_m": 0.007356979540190878,
+    "fixed_pond_whole_basin_max_depth_m": 0.2691851129964107,
+    "fixed_pond_whole_basin_bottom_xz": [
+      25523.4375,
+      -32001.5625
+    ],
+    "fixed_pond_whole_basin_capacity_m3": 264.65506958869406,
+    "fixed_pond_whole_basin_area_m2": 7391.131625603411
+  },
+  {
+    "bed": "formation-6068-width-1.21m-r32-200000y-500dt-actual-j6.5e-06",
+    "exact_story_xz": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "exact_story_ground_m": 1246.1486198858543,
+    "exact_story_rock_m": 1245.5190918038766,
+    "fixed_section_lowest_m": 1245.7846057131205,
+    "fixed_section_lowest_lateral_m": 5.605950143519031,
+    "fixed_pond_xz": [
+      25575.0,
+      -31950.0
+    ],
+    "fixed_pond_bed_m": 1267.186507401096,
+    "fixed_pond_sill_m": 1267.186507401096,
+    "fixed_pond_point_relief_m": 0.0,
+    "fixed_pond_whole_basin_max_depth_m": 0.0,
+    "fixed_pond_whole_basin_bottom_xz": [],
+    "fixed_pond_whole_basin_capacity_m3": 0.0,
+    "fixed_pond_whole_basin_area_m2": 0.0
+  },
+  {
+    "bed": "formation-6068-width-1.21m-r4-200000y-500dt-actual-j6.5e-06",
+    "exact_story_xz": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "exact_story_ground_m": 1245.5050658672844,
+    "exact_story_rock_m": 1242.466111560143,
+    "fixed_section_lowest_m": 1243.6364213784889,
+    "fixed_section_lowest_lateral_m": 3.379086318824519,
+    "fixed_pond_xz": [
+      25575.0,
+      -31950.0
+    ],
+    "fixed_pond_bed_m": 1253.7789572730426,
+    "fixed_pond_sill_m": 1253.7789572730426,
+    "fixed_pond_point_relief_m": 0.0,
+    "fixed_pond_whole_basin_max_depth_m": 0.0,
+    "fixed_pond_whole_basin_bottom_xz": [],
+    "fixed_pond_whole_basin_capacity_m3": 0.0,
+    "fixed_pond_whole_basin_area_m2": 0.0
+  },
+  {
+    "bed": "formation-6068-width-1.21m-r4-200000y-500dt-inherited-j6.5e-06",
+    "exact_story_xz": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "exact_story_ground_m": 1242.9739961133487,
+    "exact_story_rock_m": 1241.9263885019877,
+    "fixed_section_lowest_m": 1240.4217237150285,
+    "fixed_section_lowest_lateral_m": 3.379086318824519,
+    "fixed_pond_xz": [
+      25575.0,
+      -31950.0
+    ],
+    "fixed_pond_bed_m": 1252.1094746872204,
+    "fixed_pond_sill_m": 1252.1094746872204,
+    "fixed_pond_point_relief_m": 0.0,
+    "fixed_pond_whole_basin_max_depth_m": 0.0,
+    "fixed_pond_whole_basin_bottom_xz": [],
+    "fixed_pond_whole_basin_capacity_m3": 0.0,
+    "fixed_pond_whole_basin_area_m2": 0.0
+  },
+  {
+    "bed": "formation-6068-width-1.21m-r64-200000y-250dt-actual-j6.5e-06",
+    "exact_story_xz": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "exact_story_ground_m": 1264.7322606010762,
+    "exact_story_rock_m": 1249.0085597561845,
+    "fixed_section_lowest_m": 1264.0080378608877,
+    "fixed_section_lowest_lateral_m": 18.967133091686108,
+    "fixed_pond_xz": [
+      25575.0,
+      -31950.0
+    ],
+    "fixed_pond_bed_m": 1269.9429633658053,
+    "fixed_pond_sill_m": 1270.3171380314982,
+    "fixed_pond_point_relief_m": 0.3741746656928626,
+    "fixed_pond_whole_basin_max_depth_m": 6.082826786539954,
+    "fixed_pond_whole_basin_bottom_xz": [
+      25667.96875,
+      -31946.09375
+    ],
+    "fixed_pond_whole_basin_capacity_m3": 32009.21178876171,
+    "fixed_pond_whole_basin_area_m2": 30022.965929451326
+  },
+  {
+    "bed": "formation-6068-width-1.21m-r64-200000y-500dt-actual-j6.5e-06",
+    "exact_story_xz": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "exact_story_ground_m": 1261.67333412855,
+    "exact_story_rock_m": 1248.8974035875372,
+    "fixed_section_lowest_m": 1261.6707107655361,
+    "fixed_section_lowest_lateral_m": 0.03533700280733211,
+    "fixed_pond_xz": [
+      25575.0,
+      -31950.0
+    ],
+    "fixed_pond_bed_m": 1266.971677302778,
+    "fixed_pond_sill_m": 1267.8081014590932,
+    "fixed_pond_point_relief_m": 0.8364241563151609,
+    "fixed_pond_whole_basin_max_depth_m": 5.210080945595564,
+    "fixed_pond_whole_basin_bottom_xz": [
+      25648.4375,
+      -31925.0
+    ],
+    "fixed_pond_whole_basin_capacity_m3": 35289.28742217265,
+    "fixed_pond_whole_basin_area_m2": 28915.378719523687
+  },
+  {
+    "bed": "formation-6068-width-1.21m-r8-200000y-250dt-inherited-j6.5e-06",
+    "exact_story_xz": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "exact_story_ground_m": 1243.7529532502115,
+    "exact_story_rock_m": 1242.410218915272,
+    "fixed_section_lowest_m": 1241.8547158766676,
+    "fixed_section_lowest_lateral_m": 3.379086318824519,
+    "fixed_pond_xz": [
+      25575.0,
+      -31950.0
+    ],
+    "fixed_pond_bed_m": 1258.8917860510974,
+    "fixed_pond_sill_m": 1258.8917860510974,
+    "fixed_pond_point_relief_m": 0.0,
+    "fixed_pond_whole_basin_max_depth_m": 0.0,
+    "fixed_pond_whole_basin_bottom_xz": [],
+    "fixed_pond_whole_basin_capacity_m3": 0.0,
+    "fixed_pond_whole_basin_area_m2": 0.0
+  },
+  {
+    "bed": "formation-6068-width-1.21m-r8-200000y-500dt-inherited-j6.5e-06",
+    "exact_story_xz": [
+      24765.65154543469,
+      -32360.909609879753
+    ],
+    "exact_story_ground_m": 1243.665071907376,
+    "exact_story_rock_m": 1242.392711727808,
+    "fixed_section_lowest_m": 1241.7647930789856,
+    "fixed_section_lowest_lateral_m": 3.379086318824519,
+    "fixed_pond_xz": [
+      25575.0,
+      -31950.0
+    ],
+    "fixed_pond_bed_m": 1259.04907293025,
+    "fixed_pond_sill_m": 1259.04907293025,
+    "fixed_pond_point_relief_m": 0.0,
+    "fixed_pond_whole_basin_max_depth_m": 0.0,
+    "fixed_pond_whole_basin_bottom_xz": [],
+    "fixed_pond_whole_basin_capacity_m3": 0.0,
+    "fixed_pond_whole_basin_area_m2": 0.0
+  }
+]

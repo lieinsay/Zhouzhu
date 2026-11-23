@@ -485,6 +485,21 @@
         "solid_residual_m3": 0.0013053417205810547,
         "solid_exports_m3": 1863787092.6394095
       },
+      "process-width": {
+        "area_km2": 358.2099999999999,
+        "rain_mm": 238.2989525794983,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.04290386052812556,
+        "main_geometric_basin": {
+          "xz_m": [
+            1750.0,
+            -8449.999999999998
+          ],
+          "depth_to_geometric_spill_m": 0.14961632451849027
+        },
+        "solid_residual_m3": -0.00028526782989501953,
+        "solid_exports_m3": 2879300628.819456
+      },
       "first_year": {
         "basin": {
           "id": 0,
@@ -526,6 +541,66 @@
           "residual": -2.5011104298755527e-12,
           "max_step_residual": 9.094947017729282e-13
         }
+      },
+      "covered_first_year_river": {
+        "seed": 42,
+        "node": 5576,
+        "cohort": "process-width",
+        "source_area_km2": 358.2099999999999,
+        "rain_mm": 238.2989525794983,
+        "start": "empty, first 336 days of actual weather; ranks from this single year",
+        "annual_rim_xz_orientation": [
+          6150.0,
+          6550.000000000002,
+          1.0
+        ],
+        "annual_mean_m3s": 0.004786995369992455,
+        "flowing_days": 336,
+        "annual_volume_m3": 138968.390389029,
+        "whole_out_m3": 1209105.148782357,
+        "whole_budget_residual_m3": 9.313225746154785e-10,
+        "seconds": 1040.8129999999946,
+        "rivers": {
+          "normal": {
+            "gauge": 66540,
+            "gauge_q_m3s": 0.002147079734781615,
+            "length_m": 8632.590180780457,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.06955461747560321,
+            "length_on_over_12p5m_support_m": 8632.590180780457,
+            "submersed_links": 38,
+            "links": 111,
+            "day": 172,
+            "day_mean_mouth_m3s": 0.0021468211534849285,
+            "noon_mouth_m3s": 0.002147079734781615
+          },
+          "dry": {
+            "gauge": 66540,
+            "gauge_q_m3s": 1.041664892968407e-05,
+            "length_m": 8632.590180780457,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.0054252542238941714,
+            "length_on_over_12p5m_support_m": 8632.590180780457,
+            "submersed_links": 37,
+            "links": 111,
+            "day": 15,
+            "day_mean_mouth_m3s": 1.0415085823530834e-05,
+            "noon_mouth_m3s": 1.041664892968407e-05
+          },
+          "peak": {
+            "gauge": 66540,
+            "gauge_q_m3s": 0.07475891563175105,
+            "length_m": 8632.590180780457,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.28908989473535485,
+            "length_on_over_12p5m_support_m": 8632.590180780457,
+            "submersed_links": 38,
+            "links": 111,
+            "day": 160,
+            "day_mean_mouth_m3s": 0.0743600072565331,
+            "noon_mouth_m3s": 0.07475891563175105
+          }
+        }
       }
     },
     {
@@ -560,6 +635,21 @@
         },
         "solid_residual_m3": -0.03143143653869629,
         "solid_exports_m3": 16840812900.00943
+      },
+      "process-width": {
+        "area_km2": 646.93,
+        "rain_mm": 3342.2398567199707,
+        "years": 200000.0,
+        "main_mouth_m3s": 10.283348034791322,
+        "main_geometric_basin": {
+          "xz_m": [
+            8649.999999999998,
+            1550.0
+          ],
+          "depth_to_geometric_spill_m": 0.037040722508777435
+        },
+        "solid_residual_m3": -0.030985772609710693,
+        "solid_exports_m3": 17574915396.24782
       },
       "first_year": {
         "basin": {
@@ -602,6 +692,66 @@
           "residual": -3.771856427192688e-08,
           "max_step_residual": 1.3969838619232178e-09
         }
+      },
+      "covered_first_year_river": {
+        "seed": 42,
+        "node": 3813,
+        "cohort": "process-width",
+        "source_area_km2": 646.93,
+        "rain_mm": 3342.2398567199707,
+        "start": "empty, first 336 days of actual weather; ranks from this single year",
+        "annual_rim_xz_orientation": [
+          12549.999999999998,
+          1150.0,
+          0.0
+        ],
+        "annual_mean_m3s": 6.47270914853733,
+        "flowing_days": 336,
+        "annual_volume_m3": 187905335.6656981,
+        "whole_out_m3": 1462946928.9985068,
+        "whole_budget_residual_m3": 5.774199962615967e-08,
+        "seconds": 945.1719999999987,
+        "rivers": {
+          "normal": {
+            "gauge": 76017,
+            "gauge_q_m3s": 4.216158315120026,
+            "length_m": 20352.186130069753,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 2.0694146694461324,
+            "length_on_over_12p5m_support_m": 20352.186130069753,
+            "submersed_links": 158,
+            "links": 261,
+            "day": 122,
+            "day_mean_mouth_m3s": 4.258342563474518,
+            "noon_mouth_m3s": 4.216158315120026
+          },
+          "dry": {
+            "gauge": 76017,
+            "gauge_q_m3s": 5.56573984277685,
+            "length_m": 20352.186130069753,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 2.2957754097479324,
+            "length_on_over_12p5m_support_m": 20352.186130069753,
+            "submersed_links": 159,
+            "links": 261,
+            "day": 34,
+            "day_mean_mouth_m3s": 5.169720463069368,
+            "noon_mouth_m3s": 5.56573984277685
+          },
+          "peak": {
+            "gauge": 76017,
+            "gauge_q_m3s": 49.304513021023936,
+            "length_m": 20352.186130069753,
+            "longest_depth_gt3_m": 3123.748915504244,
+            "maximum_depth_m": 4.8027919337779394,
+            "length_on_over_12p5m_support_m": 20352.186130069753,
+            "submersed_links": 184,
+            "links": 263,
+            "day": 80,
+            "day_mean_mouth_m3s": 47.67245504063399,
+            "noon_mouth_m3s": 49.304513021023936
+          }
+        }
       }
     },
     {
@@ -624,6 +774,84 @@
         "main_geometric_basin": null,
         "solid_residual_m3": -0.007422447204589844,
         "solid_exports_m3": 2954370005.256323
+      },
+      "process-width": {
+        "area_km2": 990.66,
+        "rain_mm": 79.99999821186066,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.013485338408111587,
+        "main_geometric_basin": null,
+        "solid_residual_m3": -0.014414787292480469,
+        "solid_exports_m3": 3732671194.5792212
+      },
+      "covered_first_year_river": {
+        "seed": 42,
+        "node": 6820,
+        "cohort": "process-width",
+        "source_area_km2": 990.66,
+        "rain_mm": 79.99999821186066,
+        "start": "empty, first 336 days of actual weather; ranks from this single year",
+        "annual_rim_xz_orientation": [
+          -13550.000000000004,
+          -11350.0,
+          1.0
+        ],
+        "annual_mean_m3s": 0.0006136076415352863,
+        "flowing_days": 310,
+        "annual_volume_m3": 17813.275276825978,
+        "whole_out_m3": 330187.8776452419,
+        "whole_budget_residual_m3": 1.280568540096283e-09,
+        "seconds": 5223.796000000002,
+        "rivers": {
+          "normal": {
+            "gauge": 29086,
+            "gauge_q_m3s": 0.00035615628491924233,
+            "length_m": 1941.4213562373095,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.016332907664150298,
+            "length_on_over_12p5m_support_m": 1941.4213562373095,
+            "submersed_links": 3,
+            "links": 22,
+            "day": 281,
+            "day_mean_mouth_m3s": 0.0003740646386401905,
+            "noon_mouth_m3s": 0.00035615628491924233,
+            "midstream_width_m": 0.0,
+            "midstream_area_m2": 0.0,
+            "midstream_max_depth_m": 0.0,
+            "midstream_net_m3s": 7.862126864177766e-06,
+            "midstream_xz_m": [
+              -13250.000000000004,
+              -10679.289321881346
+            ]
+          },
+          "dry": {
+            "reason": "registered physical rim currently dry",
+            "day": 15,
+            "day_mean_mouth_m3s": 0.0,
+            "noon_mouth_m3s": 0.0
+          },
+          "peak": {
+            "gauge": 29086,
+            "gauge_q_m3s": 0.005168729886603466,
+            "length_m": 1941.4213562373095,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.04761686474500948,
+            "length_on_over_12p5m_support_m": 1941.4213562373095,
+            "submersed_links": 3,
+            "links": 22,
+            "day": 145,
+            "day_mean_mouth_m3s": 0.005069861791729884,
+            "noon_mouth_m3s": 0.005168729886603466,
+            "midstream_width_m": 0.0,
+            "midstream_area_m2": 0.0,
+            "midstream_max_depth_m": 0.0,
+            "midstream_net_m3s": 2.0807115561980882e-05,
+            "midstream_xz_m": [
+              -13250.000000000004,
+              -10679.289321881346
+            ]
+          }
+        }
       }
     },
     {
@@ -658,6 +886,21 @@
         },
         "solid_residual_m3": -0.024037837982177734,
         "solid_exports_m3": 24004835492.5231
+      },
+      "process-width": {
+        "area_km2": 690.1899999999998,
+        "rain_mm": 3408.3282947540283,
+        "years": 200000.0,
+        "main_mouth_m3s": 13.73668406317672,
+        "main_geometric_basin": {
+          "xz_m": [
+            -6100.000000000004,
+            -9300.0
+          ],
+          "depth_to_geometric_spill_m": 0.06057016555979544
+        },
+        "solid_residual_m3": -0.015562295913696289,
+        "solid_exports_m3": 25709520640.32515
       },
       "first_year": {
         "basin": {
@@ -700,6 +943,66 @@
           "residual": 4.237517714500427e-08,
           "max_step_residual": 1.3969838619232178e-09
         }
+      },
+      "covered_first_year_river": {
+        "seed": 42,
+        "node": 1114,
+        "cohort": "process-width",
+        "source_area_km2": 690.1899999999998,
+        "rain_mm": 3408.3282947540283,
+        "start": "empty, first 336 days of actual weather; ranks from this single year",
+        "annual_rim_xz_orientation": [
+          -7350.000000000004,
+          -10250.0,
+          1.0
+        ],
+        "annual_mean_m3s": 6.268157742068486,
+        "flowing_days": 336,
+        "annual_volume_m3": 181967126.515345,
+        "whole_out_m3": 1859118359.3838205,
+        "whole_budget_residual_m3": 4.246830940246582e-07,
+        "seconds": 2113.3440000000046,
+        "rivers": {
+          "normal": {
+            "gauge": 20591,
+            "gauge_q_m3s": 1.9216134841089842,
+            "length_m": 17572.287142747406,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 1.3395222691930257,
+            "length_on_over_12p5m_support_m": 17572.287142747406,
+            "submersed_links": 119,
+            "links": 244,
+            "day": 41,
+            "day_mean_mouth_m3s": 1.9347271696908763,
+            "noon_mouth_m3s": 1.9216134841089842
+          },
+          "dry": {
+            "gauge": 20591,
+            "gauge_q_m3s": 0.18277347636826824,
+            "length_m": 17572.287142747406,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.6333973080031683,
+            "length_on_over_12p5m_support_m": 17572.287142747406,
+            "submersed_links": 103,
+            "links": 244,
+            "day": 210,
+            "day_mean_mouth_m3s": 0.18342843274066684,
+            "noon_mouth_m3s": 0.18277347636826824
+          },
+          "peak": {
+            "gauge": 20591,
+            "gauge_q_m3s": 47.97100215287149,
+            "length_m": 17572.287142747406,
+            "longest_depth_gt3_m": 1167.059131799344,
+            "maximum_depth_m": 3.846820546134097,
+            "length_on_over_12p5m_support_m": 17572.287142747406,
+            "submersed_links": 130,
+            "links": 244,
+            "day": 304,
+            "day_mean_mouth_m3s": 47.35353275796744,
+            "noon_mouth_m3s": 47.97100215287149
+          }
+        }
       }
     },
     {
@@ -734,6 +1037,99 @@
         },
         "solid_residual_m3": -0.012880325317382812,
         "solid_exports_m3": 6774006532.622855
+      },
+      "process-width": {
+        "area_km2": 1146.73,
+        "rain_mm": 202.53820717334747,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.11432534455882036,
+        "main_geometric_basin": null,
+        "solid_residual_m3": -0.024076461791992188,
+        "solid_exports_m3": 11204450519.80145
+      },
+      "covered_first_year_river": {
+        "seed": 42,
+        "node": 1021,
+        "cohort": "process-width",
+        "source_area_km2": 1146.73,
+        "rain_mm": 202.53820717334747,
+        "start": "empty, first 336 days of actual weather; ranks from this single year",
+        "annual_rim_xz_orientation": [
+          -14950.000000000004,
+          -3350.0,
+          0.0
+        ],
+        "annual_mean_m3s": 0.03344291757638425,
+        "flowing_days": 309,
+        "annual_volume_m3": 970861.2744094653,
+        "whole_out_m3": 8830130.453386057,
+        "whole_budget_residual_m3": -4.6566128730773926e-09,
+        "seconds": 1470.3439999999973,
+        "rivers": {
+          "normal": {
+            "gauge": 96308,
+            "gauge_q_m3s": 0.010650996141083054,
+            "length_m": 17730.86578651009,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.046059970129306294,
+            "length_on_over_12p5m_support_m": 17730.86578651009,
+            "submersed_links": 66,
+            "links": 215,
+            "day": 102,
+            "day_mean_mouth_m3s": 0.010653463891186243,
+            "noon_mouth_m3s": 0.010650996141083054,
+            "midstream_width_m": 0.0,
+            "midstream_area_m2": 0.0,
+            "midstream_max_depth_m": 0.0,
+            "midstream_net_m3s": 0.0077208884894249125,
+            "midstream_xz_m": [
+              -10441.421356237288,
+              1950.0
+            ]
+          },
+          "dry": {
+            "gauge": 96308,
+            "gauge_q_m3s": 0.003163930926359107,
+            "length_m": 17730.86578651009,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.028343818510336405,
+            "length_on_over_12p5m_support_m": 17730.86578651009,
+            "submersed_links": 66,
+            "links": 217,
+            "day": 155,
+            "day_mean_mouth_m3s": 0.003164182643699046,
+            "noon_mouth_m3s": 0.003163930926359107,
+            "midstream_width_m": 0.0,
+            "midstream_area_m2": 0.0,
+            "midstream_max_depth_m": 0.0,
+            "midstream_net_m3s": 0.0020854517294077854,
+            "midstream_xz_m": [
+              -10441.421356237288,
+              1950.0
+            ]
+          },
+          "peak": {
+            "gauge": 96308,
+            "gauge_q_m3s": 0.48025554123593717,
+            "length_m": 17730.86578651009,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.5942541536868475,
+            "length_on_over_12p5m_support_m": 17730.86578651009,
+            "submersed_links": 96,
+            "links": 215,
+            "day": 299,
+            "day_mean_mouth_m3s": 0.4623157067524244,
+            "noon_mouth_m3s": 0.48025554123593717,
+            "midstream_width_m": 1.553464194523388,
+            "midstream_area_m2": 0.24490517363891334,
+            "midstream_max_depth_m": 0.31571793541428406,
+            "midstream_net_m3s": 0.39878935845264996,
+            "midstream_xz_m": [
+              -10441.421356237288,
+              1950.0
+            ]
+          }
+        }
       }
     },
     {
@@ -768,6 +1164,147 @@
         },
         "solid_residual_m3": 0.0325474739074707,
         "solid_exports_m3": 24820522663.240944
+      },
+      "process-width": {
+        "area_km2": 1251.42,
+        "rain_mm": 3187.5240802764893,
+        "years": 200000.0,
+        "main_mouth_m3s": 12.855621027543394,
+        "main_geometric_basin": {
+          "xz_m": [
+            18599.999999999996,
+            4499.999999999996
+          ],
+          "depth_to_geometric_spill_m": 0.05224884066302593
+        },
+        "solid_residual_m3": 0.030737757682800293,
+        "solid_exports_m3": 26646371512.81362
+      },
+      "first_year": {
+        "basin": {
+          "id": 0,
+          "bottom_xz_m": [
+            -10800.000000000004,
+            -6600.000000000004
+          ],
+          "bottom_node": 78065,
+          "rim_node": 79420,
+          "rim_xz_m": [
+            -11350.000000000004,
+            -6350.000000000004
+          ],
+          "spill_z_m": 355.1826285191542,
+          "depth_m": 33.88981775115195,
+          "area_at_spill_m2": 513289.1853427741,
+          "capacity_m3": 6265045.405806584,
+          "square_at_spill_m": 300.0
+        },
+        "days": 336,
+        "last_noon": {
+          "day": 335,
+          "volume_below_sill_m3": 6265045.405806584,
+          "area_below_sill_m2": 513289.1853427741,
+          "full_wet_square_m": 300.0
+        },
+        "maximum_full_wet_square_m": 300.0,
+        "regional_budget": {
+          "model_id": "accepted-physical-surface-region-ledger-v1",
+          "initial": 0.0,
+          "final": 6319563.35248623,
+          "input": 1567411.7188502238,
+          "evap": 636603.6689776104,
+          "seep": 595052.6561823899,
+          "surface_in": 37211433.29954557,
+          "surface_out": 31227625.340749457,
+          "ground_in": 0.0,
+          "ground_out": 0.0,
+          "residual": 1.043081283569336e-07,
+          "max_step_residual": 1.862645149230957e-09
+        }
+      },
+      "covered_first_year_river": {
+        "seed": 42,
+        "node": 3773,
+        "cohort": "process-width",
+        "source_area_km2": 1251.42,
+        "rain_mm": 3187.5240802764893,
+        "start": "empty, first 336 days of actual weather; ranks from this single year",
+        "annual_rim_xz_orientation": [
+          14549.999999999996,
+          15449.999999999996,
+          1.0
+        ],
+        "annual_mean_m3s": 2.62416076360121,
+        "flowing_days": 336,
+        "annual_volume_m3": 76180436.63164857,
+        "whole_out_m3": 1844509092.163095,
+        "whole_budget_residual_m3": 7.301568984985352e-07,
+        "seconds": 1596.827999999994,
+        "rivers": {
+          "normal": {
+            "gauge": 238443,
+            "gauge_q_m3s": 1.968780432729349,
+            "length_m": 19469.34341759514,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 1.3856866467405666,
+            "length_on_over_12p5m_support_m": 19469.34341759514,
+            "submersed_links": 119,
+            "links": 235,
+            "day": 295,
+            "day_mean_mouth_m3s": 2.0040353441836496,
+            "noon_mouth_m3s": 1.968780432729349,
+            "midstream_width_m": 0.0,
+            "midstream_area_m2": 0.0,
+            "midstream_max_depth_m": 0.0,
+            "midstream_net_m3s": 1.57637588376907,
+            "midstream_xz_m": [
+              8649.999999999996,
+              11320.710678118641
+            ]
+          },
+          "dry": {
+            "gauge": 238443,
+            "gauge_q_m3s": 0.5938761951210944,
+            "length_m": 19410.764773832452,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.730648335991475,
+            "length_on_over_12p5m_support_m": 19410.764773832452,
+            "submersed_links": 100,
+            "links": 236,
+            "day": 233,
+            "day_mean_mouth_m3s": 0.593142662109908,
+            "noon_mouth_m3s": 0.5938761951210944,
+            "midstream_width_m": 0.0,
+            "midstream_area_m2": 0.0,
+            "midstream_max_depth_m": 0.0,
+            "midstream_net_m3s": 0.23453276949107107,
+            "midstream_xz_m": [
+              8649.999999999996,
+              11291.421356237297
+            ]
+          },
+          "peak": {
+            "gauge": 238443,
+            "gauge_q_m3s": 14.00498155819574,
+            "length_m": 19469.34341759514,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 2.685277814243136,
+            "length_on_over_12p5m_support_m": 19469.34341759514,
+            "submersed_links": 132,
+            "links": 235,
+            "day": 7,
+            "day_mean_mouth_m3s": 13.281880774017905,
+            "noon_mouth_m3s": 14.00498155819574,
+            "midstream_width_m": 0.779643242041052,
+            "midstream_area_m2": 0.1388496000340372,
+            "midstream_max_depth_m": 0.35679522355820836,
+            "midstream_net_m3s": 11.181425124305502,
+            "midstream_xz_m": [
+              8649.999999999996,
+              11320.710678118641
+            ]
+          }
+        }
       }
     },
     {
@@ -802,6 +1339,15 @@
         },
         "solid_residual_m3": -0.020570755004882812,
         "solid_exports_m3": 13736198408.396801
+      },
+      "process-width": {
+        "area_km2": 2086.32,
+        "rain_mm": 80.39122819900513,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.17923328437527752,
+        "main_geometric_basin": null,
+        "solid_residual_m3": -0.019117355346679688,
+        "solid_exports_m3": 23428246509.35869
       },
       "first_year": {
         "basin": {
@@ -844,6 +1390,45 @@
           "residual": 1.7462298274040222e-10,
           "max_step_residual": 1.7462298274040222e-10
         }
+      },
+      "covered_first_year_river": {
+        "seed": 42,
+        "node": 7993,
+        "cohort": "process-width",
+        "source_area_km2": 2086.32,
+        "rain_mm": 80.39122819900513,
+        "start": "empty, first 336 days of actual weather; ranks from this single year",
+        "annual_rim_xz_orientation": [
+          -2700.0,
+          19100.000000000007,
+          1.0
+        ],
+        "annual_mean_m3s": 0.012507865439532286,
+        "flowing_days": 212,
+        "annual_volume_m3": 363108.336855798,
+        "whole_out_m3": 2238306.6260300768,
+        "whole_budget_residual_m3": 6.51925802230835e-09,
+        "seconds": 1221.672000000006,
+        "rivers": {
+          "normal": {
+            "reason": "registered physical rim currently dry",
+            "day": 292,
+            "day_mean_mouth_m3s": 0.0028508694925967627,
+            "noon_mouth_m3s": 0.0028519266665220015
+          },
+          "dry": {
+            "reason": "registered physical rim currently dry",
+            "day": 15,
+            "day_mean_mouth_m3s": 0.0,
+            "noon_mouth_m3s": 0.0
+          },
+          "peak": {
+            "reason": "registered physical rim currently dry",
+            "day": 150,
+            "day_mean_mouth_m3s": 0.17630359681462873,
+            "noon_mouth_m3s": 0.17750035143120002
+          }
+        }
       }
     },
     {
@@ -878,6 +1463,113 @@
         },
         "solid_residual_m3": -0.2741246223449707,
         "solid_exports_m3": 56307470810.50769
+      },
+      "process-width": {
+        "area_km2": 2875.29,
+        "rain_mm": 2579.030990600586,
+        "years": 200000.0,
+        "main_mouth_m3s": 14.060313976850107,
+        "main_geometric_basin": {
+          "xz_m": [
+            -18299.999999999996,
+            36500.0
+          ],
+          "depth_to_geometric_spill_m": 0.0277555040589732
+        },
+        "solid_residual_m3": -0.33097386360168457,
+        "solid_exports_m3": 60999659340.43358
+      },
+      "covered_first_year_river": {
+        "seed": 42,
+        "node": 3485,
+        "cohort": "process-width",
+        "source_area_km2": 2875.29,
+        "rain_mm": 2579.030990600586,
+        "start": "empty, first 336 days of actual weather; ranks from this single year",
+        "annual_rim_xz_orientation": [
+          14050.000000000004,
+          8650.0,
+          1.0
+        ],
+        "annual_mean_m3s": 5.373537311546533,
+        "flowing_days": 334,
+        "annual_volume_m3": 155995937.56912047,
+        "whole_out_m3": 3166204652.145445,
+        "whole_budget_residual_m3": 2.25752592086792e-06,
+        "seconds": 2947.4850000000006,
+        "rivers": {
+          "normal": {
+            "gauge": 374814,
+            "gauge_q_m3s": 2.5795180830854365,
+            "length_m": 19720.81528017128,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 1.8084244484497844,
+            "length_on_over_12p5m_support_m": 19720.81528017128,
+            "submersed_links": 119,
+            "links": 243,
+            "day": 224,
+            "day_mean_mouth_m3s": 2.3731552192262284,
+            "noon_mouth_m3s": 2.5795180830854365,
+            "midstream_width_m": 0.0,
+            "midstream_area_m2": 0.0,
+            "midstream_max_depth_m": 0.0,
+            "midstream_net_m3s": 1.6242836992447365,
+            "midstream_xz_m": [
+              8887.867965644027,
+              3550.0
+            ]
+          },
+          "dry": {
+            "gauge": 374814,
+            "gauge_q_m3s": 1.191102307199428,
+            "length_m": 19720.81528017128,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 1.395022381977867,
+            "length_on_over_12p5m_support_m": 19720.81528017128,
+            "submersed_links": 116,
+            "links": 243,
+            "day": 111,
+            "day_mean_mouth_m3s": 1.1941909441801768,
+            "noon_mouth_m3s": 1.191102307199428,
+            "midstream_width_m": 0.0,
+            "midstream_area_m2": 0.0,
+            "midstream_max_depth_m": 0.0,
+            "midstream_net_m3s": 0.7029560181556764,
+            "midstream_xz_m": [
+              8887.867965644027,
+              3550.0
+            ]
+          },
+          "peak": {
+            "gauge": 374814,
+            "gauge_q_m3s": 80.39091466602594,
+            "length_m": 19720.81528017128,
+            "longest_depth_gt3_m": 3237.097331578296,
+            "maximum_depth_m": 5.330265195243612,
+            "length_on_over_12p5m_support_m": 19720.81528017128,
+            "submersed_links": 133,
+            "links": 243,
+            "day": 11,
+            "day_mean_mouth_m3s": 76.8456871783013,
+            "noon_mouth_m3s": 80.39091466602594,
+            "midstream_width_m": 1.6661352818625714,
+            "midstream_area_m2": 0.5010147076286997,
+            "midstream_max_depth_m": 0.6020212373603044,
+            "midstream_net_m3s": 49.81653830503706,
+            "midstream_xz_m": [
+              8887.867965644027,
+              3550.0
+            ],
+            "deep_segment": {
+              "sampled_span_m": 3126.3455967290593,
+              "head_drop_m": 10.62108414119291,
+              "median_speed_ms": 2.1646036044245793,
+              "median_face_m3s": 62.43428683586191,
+              "wet_links": 42,
+              "links": 42
+            }
+          }
+        }
       }
     },
     {
@@ -912,6 +1604,81 @@
         },
         "solid_residual_m3": -0.13098716735839844,
         "solid_exports_m3": 11352835010.888573
+      },
+      "process-width": {
+        "area_km2": 1271.22,
+        "rain_mm": 417.9052710533142,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.4928720672673958,
+        "main_geometric_basin": {
+          "xz_m": [
+            -6999.999999999993,
+            -17300.0
+          ],
+          "depth_to_geometric_spill_m": 1.821837394245108
+        },
+        "solid_residual_m3": -0.13311052322387695,
+        "solid_exports_m3": 16036261401.727291
+      },
+      "covered_first_year_river": {
+        "seed": 7,
+        "node": 1217,
+        "cohort": "process-width",
+        "source_area_km2": 1271.22,
+        "rain_mm": 417.9052710533142,
+        "start": "empty, first 336 days of actual weather; ranks from this single year",
+        "annual_rim_xz_orientation": [
+          -7049.999999999993,
+          -17850.0,
+          1.0
+        ],
+        "annual_mean_m3s": 0.3431888676766733,
+        "flowing_days": 336,
+        "annual_volume_m3": 9962910.104200896,
+        "whole_out_m3": 125477505.89420976,
+        "whole_budget_residual_m3": -6.705522537231445e-08,
+        "seconds": 7060.983999999997,
+        "rivers": {
+          "normal": {
+            "gauge": 899,
+            "gauge_q_m3s": 0.2329115302886684,
+            "length_m": 70.71067811865476,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.11214026436186941,
+            "length_on_over_12p5m_support_m": 70.71067811865476,
+            "submersed_links": 1,
+            "links": 2,
+            "day": 127,
+            "day_mean_mouth_m3s": 0.23144971390267036,
+            "noon_mouth_m3s": 0.2329115302886684
+          },
+          "dry": {
+            "gauge": 899,
+            "gauge_q_m3s": 0.05283515159455481,
+            "length_m": 70.71067811865476,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.061951861899956384,
+            "length_on_over_12p5m_support_m": 70.71067811865476,
+            "submersed_links": 1,
+            "links": 2,
+            "day": 198,
+            "day_mean_mouth_m3s": 0.05275775266955237,
+            "noon_mouth_m3s": 0.05283515159455481
+          },
+          "peak": {
+            "gauge": 899,
+            "gauge_q_m3s": 2.0913533720051056,
+            "length_m": 70.71067811865476,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.26980882363386627,
+            "length_on_over_12p5m_support_m": 70.71067811865476,
+            "submersed_links": 1,
+            "links": 2,
+            "day": 333,
+            "day_mean_mouth_m3s": 2.0823540228202653,
+            "noon_mouth_m3s": 2.0913533720051056
+          }
+        }
       }
     },
     {
@@ -946,6 +1713,81 @@
         },
         "solid_residual_m3": -0.02619194984436035,
         "solid_exports_m3": 14305546663.921898
+      },
+      "process-width": {
+        "area_km2": 935.98,
+        "rain_mm": 2251.0056495666504,
+        "years": 200000.0,
+        "main_mouth_m3s": 5.660773178480152,
+        "main_geometric_basin": {
+          "xz_m": [
+            7949.999999999993,
+            -7150.000000000004
+          ],
+          "depth_to_geometric_spill_m": 0.0796604110392991
+        },
+        "solid_residual_m3": -0.028576254844665527,
+        "solid_exports_m3": 16097084594.185472
+      },
+      "covered_first_year_river": {
+        "seed": 7,
+        "node": 3109,
+        "cohort": "process-width",
+        "source_area_km2": 935.98,
+        "rain_mm": 2251.0056495666504,
+        "start": "empty, first 336 days of actual weather; ranks from this single year",
+        "annual_rim_xz_orientation": [
+          6249.999999999993,
+          14149.999999999996,
+          0.0
+        ],
+        "annual_mean_m3s": 2.616227866990231,
+        "flowing_days": 336,
+        "annual_volume_m3": 75950141.4698732,
+        "whole_out_m3": 845674000.4089649,
+        "whole_budget_residual_m3": 2.812594175338745e-07,
+        "seconds": 1060.7969999999914,
+        "rivers": {
+          "normal": {
+            "gauge": 185607,
+            "gauge_q_m3s": 1.5065728672063625,
+            "length_m": 24132.085117392136,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.879640492789008,
+            "length_on_over_12p5m_support_m": 24132.085117392136,
+            "submersed_links": 188,
+            "links": 297,
+            "day": 109,
+            "day_mean_mouth_m3s": 1.5046416742909439,
+            "noon_mouth_m3s": 1.5065728672063625
+          },
+          "dry": {
+            "gauge": 185607,
+            "gauge_q_m3s": 1.8206021478733458,
+            "length_m": 24132.085117392136,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.8411856619943023,
+            "length_on_over_12p5m_support_m": 24132.085117392136,
+            "submersed_links": 179,
+            "links": 297,
+            "day": 209,
+            "day_mean_mouth_m3s": 1.7598424518632305,
+            "noon_mouth_m3s": 1.8206021478733458
+          },
+          "peak": {
+            "gauge": 185607,
+            "gauge_q_m3s": 30.94189809549365,
+            "length_m": 24132.085117392136,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 2.5976149029760904,
+            "length_on_over_12p5m_support_m": 24132.085117392136,
+            "submersed_links": 231,
+            "links": 297,
+            "day": 27,
+            "day_mean_mouth_m3s": 29.48698473934972,
+            "noon_mouth_m3s": 30.94189809549365
+          }
+        }
       }
     },
     {
@@ -980,6 +1822,102 @@
         },
         "solid_residual_m3": -0.024307727813720703,
         "solid_exports_m3": 14891414293.053572
+      },
+      "process-width": {
+        "area_km2": 1290.48,
+        "rain_mm": 328.07835936546326,
+        "years": 200000.0,
+        "main_mouth_m3s": 0.46243466921085863,
+        "main_geometric_basin": null,
+        "solid_residual_m3": -0.02376079559326172,
+        "solid_exports_m3": 18891210230.22555
+      },
+      "covered_first_year_river": {
+        "seed": 2026,
+        "node": 6312,
+        "cohort": "process-width",
+        "source_area_km2": 1290.48,
+        "rain_mm": 328.07835936546326,
+        "start": "empty, first 336 days of actual weather; ranks from this single year",
+        "annual_rim_xz_orientation": [
+          -8849.999999999996,
+          21249.999999999996,
+          0.0
+        ],
+        "annual_mean_m3s": 0.1581350669887821,
+        "flowing_days": 322,
+        "annual_volume_m3": 4590724.24871114,
+        "whole_out_m3": 40272614.542839,
+        "whole_budget_residual_m3": 1.6298145055770874e-08,
+        "seconds": 1590.6719999999914,
+        "rivers": {
+          "normal": {
+            "gauge": 262755,
+            "gauge_q_m3s": 0.07696404738456315,
+            "length_m": 24124.978336205593,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.04560504531366405,
+            "length_on_over_12p5m_support_m": 24124.978336205593,
+            "submersed_links": 73,
+            "links": 273,
+            "day": 268,
+            "day_mean_mouth_m3s": 0.07696528850559242,
+            "noon_mouth_m3s": 0.07696404738456315,
+            "midstream_width_m": 0.4665665198816382,
+            "midstream_area_m2": 0.049411538759105186,
+            "midstream_max_depth_m": 0.211813395609056,
+            "midstream_net_m3s": 0.030476586161160314,
+            "midstream_xz_m": [
+              -2849.9999999999964,
+              14948.528137423882
+            ]
+          },
+          "dry": {
+            "gauge": 262755,
+            "gauge_q_m3s": 0.003571682106059831,
+            "length_m": 10063.961030678925,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.013355090995730734,
+            "length_on_over_12p5m_support_m": 10063.961030678927,
+            "submersed_links": 40,
+            "links": 124,
+            "day": 15,
+            "day_mean_mouth_m3s": 0.0035969604375446153,
+            "noon_mouth_m3s": 0.003571682106059831,
+            "midstream_width_m": 0.0,
+            "midstream_area_m2": 0.0,
+            "midstream_max_depth_m": 0.0,
+            "midstream_net_m3s": 0.00033053952595458417,
+            "midstream_xz_m": [
+              -5935.355339059328,
+              18964.644660940667
+            ]
+          },
+          "peak": {
+            "gauge": 262755,
+            "gauge_q_m3s": 4.989579829985896,
+            "length_m": 23866.399692442898,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 1.0474592659463156,
+            "length_on_over_12p5m_support_m": 23866.399692442898,
+            "submersed_links": 109,
+            "links": 272,
+            "day": 160,
+            "day_mean_mouth_m3s": 4.910002379280976,
+            "noon_mouth_m3s": 4.989579829985896,
+            "midstream_width_m": 0.0,
+            "midstream_area_m2": 0.0,
+            "midstream_max_depth_m": 0.0,
+            "midstream_net_m3s": 2.0231714805924885,
+            "midstream_xz_m": [
+              -2869.669914110103,
+              15069.669914110103
+            ]
+          }
+        },
+        "full_island": true,
+        "modeled_area_km2": 1290.48,
+        "minimum_divide_freeboard_m": 1e+100
       }
     },
     {
@@ -1008,6 +1946,107 @@
         "main_geometric_basin": null,
         "solid_residual_m3": -0.050127506256103516,
         "solid_exports_m3": 28810544915.782906
+      },
+      "process-width": {
+        "area_km2": 2086.69,
+        "rain_mm": 1851.8511056900024,
+        "years": 200000.0,
+        "main_mouth_m3s": 4.92110380951349,
+        "main_geometric_basin": null,
+        "solid_residual_m3": -0.048709869384765625,
+        "solid_exports_m3": 31101084907.186832
+      },
+      "covered_first_year_river": {
+        "seed": 2026,
+        "node": 3176,
+        "cohort": "process-width",
+        "source_area_km2": 2086.69,
+        "rain_mm": 1851.8511056900024,
+        "start": "empty, first 336 days of actual weather; ranks from this single year",
+        "annual_rim_xz_orientation": [
+          16350.0,
+          4850.0,
+          0.0
+        ],
+        "annual_mean_m3s": 5.796277905474289,
+        "flowing_days": 336,
+        "annual_volume_m3": 168268266.10708076,
+        "whole_out_m3": 2118663501.5117898,
+        "whole_budget_residual_m3": 5.5301934480667114e-06,
+        "seconds": 2510.3439999999973,
+        "rivers": {
+          "normal": {
+            "gauge": 256770,
+            "gauge_q_m3s": 2.9204643974440057,
+            "length_m": 29206.096654409954,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.9395559980404187,
+            "length_on_over_12p5m_support_m": 29206.096654409954,
+            "submersed_links": 142,
+            "links": 349,
+            "day": 85,
+            "day_mean_mouth_m3s": 2.9236314779845793,
+            "noon_mouth_m3s": 2.9204643974440057,
+            "midstream_width_m": 0.0,
+            "midstream_area_m2": 0.0,
+            "midstream_max_depth_m": 0.0,
+            "midstream_net_m3s": 1.6007561992557968,
+            "midstream_xz_m": [
+              6012.132034356046,
+              1750.0
+            ]
+          },
+          "dry": {
+            "gauge": 256770,
+            "gauge_q_m3s": 0.4958427395044034,
+            "length_m": 29206.096654409954,
+            "longest_depth_gt3_m": 0.0,
+            "maximum_depth_m": 0.3081477717832968,
+            "length_on_over_12p5m_support_m": 29206.096654409954,
+            "submersed_links": 118,
+            "links": 349,
+            "day": 201,
+            "day_mean_mouth_m3s": 0.49626344238692116,
+            "noon_mouth_m3s": 0.4958427395044034,
+            "midstream_width_m": 0.0,
+            "midstream_area_m2": 0.0,
+            "midstream_max_depth_m": 0.0,
+            "midstream_net_m3s": 0.22730057235296214,
+            "midstream_xz_m": [
+              6012.132034356046,
+              1750.0
+            ]
+          },
+          "peak": {
+            "gauge": 256770,
+            "gauge_q_m3s": 131.8484211700666,
+            "length_m": 29206.096654409954,
+            "longest_depth_gt3_m": 2455.228657850883,
+            "maximum_depth_m": 4.993960095058583,
+            "length_on_over_12p5m_support_m": 29206.096654409954,
+            "submersed_links": 233,
+            "links": 351,
+            "day": 21,
+            "day_mean_mouth_m3s": 128.84363485550304,
+            "noon_mouth_m3s": 131.8484211700666,
+            "midstream_width_m": 4.117566698757191,
+            "midstream_area_m2": 2.775413140549061,
+            "midstream_max_depth_m": 1.3490751906091418,
+            "midstream_net_m3s": 80.88002194254327,
+            "midstream_xz_m": [
+              6012.132034356046,
+              1750.0
+            ],
+            "deep_segment": {
+              "sampled_span_m": 2355.634918610427,
+              "head_drop_m": 17.37133600547628,
+              "median_speed_ms": 3.6914541770917637,
+              "median_face_m3s": 83.31564136709662,
+              "wet_links": 33,
+              "links": 33
+            }
+          }
+        }
       }
     }
   ]

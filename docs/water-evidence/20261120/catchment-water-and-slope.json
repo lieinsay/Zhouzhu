@@ -1,0 +1,30 @@
+[
+  {
+    "node": 6068,
+    "formation": "formation-6068-width-1.21m-r16-200000y-500dt-actual-j6.5e-06",
+    "area_km2": 79.94288411458332,
+    "catchment_weighted_rain_mm": 1645.7075514269702,
+    "catchment_weighted_runoff_mm": 1196.6897844993503,
+    "native_rain_input_m3yr": 131562608.07022095,
+    "native_runoff_m3yr": 95666832.76333725,
+    "annual_equivalent_surface_potential_m3s": 3.2954018120086963,
+    "bed_gradient_measured_length_m": 500.0,
+    "along_path_net_bed_drop_m": 4.651751823553241,
+    "mean_bed_gradient": 0.00930350364710648,
+    "scope": "topographic catchment before surface/subsurface exchange; 4398 includes all native rim vertices within 125 m of the registered outlet midpoint"
+  },
+  {
+    "node": 4398,
+    "formation": "formation-4398-width-1.21m-r8-200000y-500dt-ranked-j6.5e-06",
+    "area_km2": 255.9686458333333,
+    "catchment_weighted_rain_mm": 4092.969950696487,
+    "catchment_weighted_runoff_mm": 3400.4559477097037,
+    "native_rain_input_m3yr": 1047671975.7163048,
+    "native_runoff_m3yr": 870410104.1511569,
+    "annual_equivalent_surface_potential_m3s": 29.982711369845298,
+    "bed_gradient_measured_length_m": 33468.13940532931,
+    "along_path_net_bed_drop_m": 1895.7765810447186,
+    "mean_bed_gradient": 0.05664421789586677,
+    "scope": "topographic catchment before surface/subsurface exchange; 4398 includes all native rim vertices within 125 m of the registered outlet midpoint"
+  }
+]

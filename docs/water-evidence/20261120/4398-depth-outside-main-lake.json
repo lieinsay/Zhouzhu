@@ -1,0 +1,346 @@
+[
+  {
+    "bed": "formation-4398-anchored-r8-200000y-500dt",
+    "measurements": [
+      {
+        "label": "opening",
+        "perimeter_probe_xz": [
+          6387.5,
+          -14487.5
+        ],
+        "full_path": {
+          "continuous_gt3_m": 4770.373464761138,
+          "total_gt3_m": 4778.626892659762,
+          "maximum_depth_m": 4.187920601627752,
+          "real_interfaces": 484,
+          "water_continuous_interfaces": 484,
+          "median_face_discharge_m3s": 34.57378072025844,
+          "median_section_normal_velocity_ms": 2.003644783359963,
+          "start_xz": [
+            6450.0,
+            -14837.5
+          ],
+          "end_xz": [
+            5493.75,
+            -17706.25
+          ],
+          "sampled_length_m": 4761.897993867187,
+          "endpoint_head_drop_m": 18.80897365260921
+        },
+        "outside_registered_lake": {
+          "continuous_gt3_m": 4770.373464761138,
+          "total_gt3_m": 4778.626892659762,
+          "maximum_depth_m": 4.187920601627752,
+          "real_interfaces": 484,
+          "water_continuous_interfaces": 484,
+          "median_face_discharge_m3s": 34.57378072025844,
+          "median_section_normal_velocity_ms": 2.003644783359963,
+          "start_xz": [
+            6450.0,
+            -14837.5
+          ],
+          "end_xz": [
+            5493.75,
+            -17706.25
+          ],
+          "sampled_length_m": 4761.897993867187,
+          "endpoint_head_drop_m": 18.80897365260921
+        },
+        "source_main": {
+          "gauge": 4152,
+          "gauge_q_m3s": 33.02285791381171,
+          "length_m": 32957.93648263038,
+          "longest_depth_gt3_m": 4770.373464761138,
+          "maximum_depth_m": 4.187920601627752,
+          "length_on_over_12p5m_support_m": 25340.923952156998,
+          "submersed_links": 885,
+          "links": 1063
+        }
+      }
+    ]
+  },
+  {
+    "bed": "formation-4398-width-1.21m-r16-200000y-500dt-ranked-j6.5e-06",
+    "measurements": [
+      {
+        "label": "opening",
+        "perimeter_probe_xz": [
+          6387.5,
+          -14487.5
+        ],
+        "full_path": {
+          "continuous_gt3_m": 0.0,
+          "total_gt3_m": 0.0,
+          "maximum_depth_m": 2.8504065223041835
+        },
+        "outside_registered_lake": {
+          "continuous_gt3_m": 0.0,
+          "total_gt3_m": 0.0,
+          "maximum_depth_m": 2.8504065223041835
+        },
+        "source_main": {
+          "gauge": 1044016,
+          "gauge_q_m3s": 23.317000763832002,
+          "length_m": 28367.61902332493,
+          "longest_depth_gt3_m": 0.0,
+          "maximum_depth_m": 2.8504065223041835,
+          "length_on_over_12p5m_support_m": 28367.61902332493,
+          "submersed_links": 241,
+          "links": 387
+        }
+      }
+    ]
+  },
+  {
+    "bed": "formation-4398-width-1.21m-r8-200000y-500dt-ranked-j6.5e-06",
+    "measurements": [
+      {
+        "label": "opening",
+        "perimeter_probe_xz": [
+          6387.5,
+          -14487.5
+        ],
+        "full_path": {
+          "continuous_gt3_m": 391.7959941539266,
+          "total_gt3_m": 911.9506159294906,
+          "maximum_depth_m": 23.12480165842578,
+          "real_interfaces": 29,
+          "water_continuous_interfaces": 29,
+          "median_face_discharge_m3s": 1.8784410763826702,
+          "median_section_normal_velocity_ms": 0.00871766269943513,
+          "start_xz": [
+            6350.0,
+            -14325.0
+          ],
+          "end_xz": [
+            6387.5,
+            -14662.5
+          ],
+          "sampled_length_m": 367.67766952966485,
+          "endpoint_head_drop_m": 1.8287655620952137e-05
+        },
+        "outside_registered_lake": {
+          "continuous_gt3_m": 39.955508581362665,
+          "total_gt3_m": 39.955508581362665,
+          "maximum_depth_m": 4.536297157598597,
+          "real_interfaces": 4,
+          "water_continuous_interfaces": 4,
+          "median_face_discharge_m3s": 8.490077288139453,
+          "median_section_normal_velocity_ms": 0.22709109854421702,
+          "start_xz": [
+            5687.5,
+            -15750.0
+          ],
+          "end_xz": [
+            5662.5,
+            -15762.5
+          ],
+          "sampled_length_m": 30.177669529664854,
+          "endpoint_head_drop_m": 0.0004090983604783105
+        },
+        "source_main": {
+          "gauge": 4153,
+          "gauge_q_m3s": 21.55609631279771,
+          "length_m": 33468.13940532931,
+          "longest_depth_gt3_m": 391.7959941539266,
+          "maximum_depth_m": 23.12480165842578,
+          "length_on_over_12p5m_support_m": 25672.09774397686,
+          "submersed_links": 886,
+          "links": 1055
+        }
+      },
+      {
+        "label": "antecedent-dry-empty-7d-10800s",
+        "perimeter_probe_xz": [
+          6387.5,
+          -14487.5
+        ],
+        "full_path": {
+          "continuous_gt3_m": 0.0,
+          "total_gt3_m": 0.0,
+          "maximum_depth_m": 0.2438734498221038
+        },
+        "outside_registered_lake": {
+          "continuous_gt3_m": 0.0,
+          "total_gt3_m": 0.0,
+          "maximum_depth_m": 0.2438734498221038
+        },
+        "source_main": {
+          "gauge": 4153,
+          "gauge_q_m3s": 0.17414581906395502,
+          "length_m": 10680.166837632485,
+          "longest_depth_gt3_m": 0.0,
+          "maximum_depth_m": 0.2438734498221038,
+          "length_on_over_12p5m_support_m": 5560.318356648954,
+          "submersed_links": 508,
+          "links": 568
+        }
+      },
+      {
+        "label": "antecedent-dry-observed-7d-10800s",
+        "perimeter_probe_xz": [
+          6387.5,
+          -14487.5
+        ],
+        "full_path": {
+          "continuous_gt3_m": 609.7839102702455,
+          "total_gt3_m": 1135.740632194127,
+          "maximum_depth_m": 26.057532753134524,
+          "real_interfaces": 45,
+          "water_continuous_interfaces": 45,
+          "median_face_discharge_m3s": 0.34829185513958755,
+          "median_section_normal_velocity_ms": 0.0016125867438285466,
+          "start_xz": [
+            6350.0,
+            -14350.0
+          ],
+          "end_xz": [
+            6425.0,
+            -14862.5
+          ],
+          "sampled_length_m": 580.1776695296649,
+          "endpoint_head_drop_m": 1.728598931549641e-05
+        },
+        "outside_registered_lake": {
+          "continuous_gt3_m": 96.56212716466325,
+          "total_gt3_m": 118.7498330614726,
+          "maximum_depth_m": 6.7395882831690415,
+          "real_interfaces": 8,
+          "water_continuous_interfaces": 8,
+          "median_face_discharge_m3s": 0.544016264258099,
+          "median_section_normal_velocity_ms": 0.014225486237313345,
+          "start_xz": [
+            5362.5,
+            -15712.5
+          ],
+          "end_xz": [
+            5275.0,
+            -15712.5
+          ],
+          "sampled_length_m": 87.5,
+          "endpoint_head_drop_m": 2.3498169525737467e-05
+        },
+        "source_main": {
+          "gauge": 4153,
+          "gauge_q_m3s": 2.205604593659257,
+          "length_m": 33635.817074858925,
+          "longest_depth_gt3_m": 609.7839102702455,
+          "maximum_depth_m": 26.057532753134524,
+          "length_on_over_12p5m_support_m": 25709.59774397686,
+          "submersed_links": 886,
+          "links": 1067
+        }
+      },
+      {
+        "label": "antecedent-normal-empty-7d-10800s",
+        "perimeter_probe_xz": [
+          6387.5,
+          -14487.5
+        ],
+        "full_path": {
+          "continuous_gt3_m": 626.0999149304953,
+          "total_gt3_m": 1055.5031901650073,
+          "maximum_depth_m": 26.44781875780086,
+          "real_interfaces": 46,
+          "water_continuous_interfaces": 46,
+          "median_face_discharge_m3s": 1.0835419596685958,
+          "median_section_normal_velocity_ms": 0.0049129224645071915,
+          "start_xz": [
+            6350.0,
+            -14325.0
+          ],
+          "end_xz": [
+            6412.5,
+            -14850.0
+          ],
+          "sampled_length_m": 605.1776695296649,
+          "endpoint_head_drop_m": 4.0208695054388954e-05
+        },
+        "outside_registered_lake": {
+          "continuous_gt3_m": 31.438504393470794,
+          "total_gt3_m": 31.438504393470794,
+          "maximum_depth_m": 4.06703392405916,
+          "real_interfaces": 2,
+          "water_continuous_interfaces": 2,
+          "median_face_discharge_m3s": 3.4963761250339465,
+          "median_section_normal_velocity_ms": 0.1073766586697612,
+          "start_xz": [
+            5681.25,
+            -15756.25
+          ],
+          "end_xz": [
+            5662.5,
+            -15762.5
+          ],
+          "sampled_length_m": 21.338834764832427,
+          "endpoint_head_drop_m": 0.00012338468593497964
+        },
+        "source_main": {
+          "gauge": 4153,
+          "gauge_q_m3s": 10.44519847013917,
+          "length_m": 33560.81707485893,
+          "longest_depth_gt3_m": 626.0999149304953,
+          "maximum_depth_m": 26.44781875780086,
+          "length_on_over_12p5m_support_m": 25709.59774397686,
+          "submersed_links": 882,
+          "links": 1061
+        }
+      },
+      {
+        "label": "antecedent-normal-observed-7d-10800s",
+        "perimeter_probe_xz": [
+          6387.5,
+          -14487.5
+        ],
+        "full_path": {
+          "continuous_gt3_m": 626.133566711469,
+          "total_gt3_m": 1055.8483770838757,
+          "maximum_depth_m": 26.451841433151117,
+          "real_interfaces": 46,
+          "water_continuous_interfaces": 46,
+          "median_face_discharge_m3s": 1.0945446738485387,
+          "median_section_normal_velocity_ms": 0.004960104189243596,
+          "start_xz": [
+            6350.0,
+            -14325.0
+          ],
+          "end_xz": [
+            6412.5,
+            -14850.0
+          ],
+          "sampled_length_m": 605.1776695296649,
+          "endpoint_head_drop_m": 4.0619668993713276e-05
+        },
+        "outside_registered_lake": {
+          "continuous_gt3_m": 31.526064829355164,
+          "total_gt3_m": 31.526064829355164,
+          "maximum_depth_m": 4.070976967833076,
+          "real_interfaces": 2,
+          "water_continuous_interfaces": 2,
+          "median_face_discharge_m3s": 3.5296936770066623,
+          "median_section_normal_velocity_ms": 0.10823147995036789,
+          "start_xz": [
+            5681.25,
+            -15756.25
+          ],
+          "end_xz": [
+            5662.5,
+            -15762.5
+          ],
+          "sampled_length_m": 21.338834764832427,
+          "endpoint_head_drop_m": 0.00012498813202910242
+        },
+        "source_main": {
+          "gauge": 4153,
+          "gauge_q_m3s": 10.559397086080041,
+          "length_m": 33560.81707485893,
+          "longest_depth_gt3_m": 626.133566711469,
+          "maximum_depth_m": 26.451841433151117,
+          "length_on_over_12p5m_support_m": 25709.59774397686,
+          "submersed_links": 882,
+          "links": 1061
+        }
+      }
+    ]
+  }
+]

@@ -1,0 +1,128 @@
+[
+  {
+    "folder": "formation-4398-anchored-r8-200000y-500dt",
+    "source_sha": "38e9961735f8a2a8e80dfca74303732ff5bfe1249acf456f305b93912ab197e3",
+    "anchor_xz_m": [
+      6387.5,
+      -14487.5
+    ],
+    "exact_floor_m": 896.8756707599239,
+    "geometric_depth_to_spill_m": 0.0,
+    "natural_basin_capacity_m3": 0.0,
+    "actual_storage_below_sill_m3": 0.0,
+    "actual_max_point_water_depth_m": 0.0,
+    "distance_to_flow_selected_noon_main_m": 62.5
+  },
+  {
+    "folder": "formation-4398-anchored-r8-200000y-500dt-parent4-inherited",
+    "source_sha": "dd7424b2c7c4e59b027924d17d64b042bf20fcaa017ac17639e11b977611e984",
+    "anchor_xz_m": [
+      6387.5,
+      -14487.5
+    ],
+    "exact_floor_m": 911.0840289330057,
+    "geometric_depth_to_spill_m": 0.034045104811752935,
+    "natural_basin_capacity_m3": 6.858076976559754,
+    "actual_storage_below_sill_m3": 6.858076976559754,
+    "actual_max_point_water_depth_m": 1.9023538526446373,
+    "distance_to_flow_selected_noon_main_m": 50.0
+  },
+  {
+    "folder": "formation-4398-contact-1.21m-r16-200000y-500dt-ranked",
+    "source_sha": "91042d303953f2ee147587feca51bced86584877b9d5be19575ea5c2c34d1191",
+    "anchor_xz_m": [
+      6387.5,
+      -14487.5
+    ],
+    "exact_floor_m": 906.6595076739071,
+    "geometric_depth_to_spill_m": 14.244162307310035,
+    "natural_basin_capacity_m3": 2095307.3712408172,
+    "actual_storage_below_sill_m3": 2028043.74139346,
+    "actual_max_point_water_depth_m": 14.323496144261185,
+    "distance_to_flow_selected_noon_main_m": 16643.326365243218
+  },
+  {
+    "folder": "formation-4398-contact-1.21m-r8-200000y-500dt",
+    "source_sha": "4a406bef1ea2f2f8e9668cf8222ae1bc45cc113a560a0fa66e215e948620749c",
+    "anchor_xz_m": [
+      6387.5,
+      -14487.5
+    ],
+    "exact_floor_m": 896.5945824988152,
+    "geometric_depth_to_spill_m": 0.0,
+    "natural_basin_capacity_m3": 0.0,
+    "actual_storage_below_sill_m3": 0.0,
+    "actual_max_point_water_depth_m": 0.0,
+    "distance_to_flow_selected_noon_main_m": 72.88689868556625
+  },
+  {
+    "folder": "formation-4398-width-1.21m-r1-200000y-500dt-j6.5e-06",
+    "source_sha": "34ea68b68d5d521c2273599982f8f1a8fda5b1cdfb440c4e21d5697933d624e9",
+    "anchor_xz_m": [
+      6387.5,
+      -14487.5
+    ],
+    "exact_floor_m": 896.8756707599239,
+    "geometric_depth_to_spill_m": 0.0,
+    "natural_basin_capacity_m3": 0.0,
+    "actual_storage_below_sill_m3": 0.0,
+    "actual_max_point_water_depth_m": 0.0,
+    "distance_to_flow_selected_noon_main_m": 72.88689868556625
+  },
+  {
+    "folder": "formation-4398-width-1.21m-r1-200000y-500dt-j6.5e-06-facets",
+    "source_sha": "433d6e7de412b1c8f303802ef42b932261c06962256e7882c8989f510176e715",
+    "anchor_xz_m": [
+      6387.5,
+      -14487.5
+    ],
+    "exact_floor_m": 897.4097937083698,
+    "geometric_depth_to_spill_m": 0.0,
+    "natural_basin_capacity_m3": 0.0,
+    "actual_storage_below_sill_m3": 0.0,
+    "actual_max_point_water_depth_m": 0.0,
+    "distance_to_flow_selected_noon_main_m": 72.88689868556625
+  },
+  {
+    "folder": "formation-4398-width-1.21m-r16-200000y-500dt-ranked-j6.5e-06",
+    "source_sha": "0b24000d177887f9a6be7146e22556f53065fabe132252ad707990ac68b0f4b4",
+    "anchor_xz_m": [
+      6387.5,
+      -14487.5
+    ],
+    "exact_floor_m": 906.5772189327158,
+    "geometric_depth_to_spill_m": 14.38350666084898,
+    "natural_basin_capacity_m3": 2100873.8133283155,
+    "actual_storage_below_sill_m3": 1877724.1207723557,
+    "actual_max_point_water_depth_m": 14.24946852719006,
+    "distance_to_flow_selected_noon_main_m": 15950.401640711121
+  },
+  {
+    "folder": "formation-4398-width-1.21m-r8-200000y-500dt-j6.5e-06",
+    "source_sha": "e7e72c2e470625d2506518a965644c6a27d656072e598386d6aef93df2f4a158",
+    "anchor_xz_m": [
+      6387.5,
+      -14487.5
+    ],
+    "exact_floor_m": 896.9687124926872,
+    "geometric_depth_to_spill_m": 0.0,
+    "natural_basin_capacity_m3": 0.0,
+    "actual_storage_below_sill_m3": 0.0,
+    "actual_max_point_water_depth_m": 0.0,
+    "distance_to_flow_selected_noon_main_m": 72.88689868556625
+  },
+  {
+    "folder": "formation-4398-width-1.21m-r8-200000y-500dt-ranked-j6.5e-06",
+    "source_sha": "2fc3dde6de3757c7cc2aad18a69633204f06ce4be61ad0f3e5ad8511fca10729",
+    "anchor_xz_m": [
+      6387.5,
+      -14487.5
+    ],
+    "exact_floor_m": 896.3102740714348,
+    "geometric_depth_to_spill_m": 21.575833673415445,
+    "natural_basin_capacity_m3": 1623350.1507170154,
+    "actual_storage_below_sill_m3": 1623350.1507170154,
+    "actual_max_point_water_depth_m": 23.018047708313702,
+    "distance_to_flow_selected_noon_main_m": 0.0
+  }
+]

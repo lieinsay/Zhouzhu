@@ -1,0 +1,1314 @@
+[
+  {
+    "folder": "formation-4398-anchored-r16-200000y-500dt-parent8",
+    "parent": "formation-4398-width-1.21m-r8-200000y-500dt-ranked-j6.5e-06",
+    "source": {
+      "years": 200000,
+      "number_of_parent_quads": 461733,
+      "target_vertices": 1293462,
+      "max_quad_rock_error_m3": 1.862645149230957e-08,
+      "max_quad_bulk_soil_error_m3": 5.820766091346741e-11,
+      "max_portal_area_difference_m2": 1.1641532182693481e-09,
+      "max_portal_bulk_soil_difference_m3": 8.847564458847046e-09,
+      "extra_erosion_years": 0,
+      "held_parent_fan_quads": 0
+    }
+  },
+  {
+    "folder": "formation-4398-anchored-r16-200000y-500dt-parent8-inherited",
+    "parent": "formation-4398-width-1.21m-r8-200000y-500dt-inherited-j6.5e-06",
+    "source": {
+      "years": 200000,
+      "number_of_parent_quads": 352467,
+      "target_vertices": 1453550,
+      "max_quad_rock_error_m3": 2.0302832126617432e-07,
+      "max_quad_bulk_soil_error_m3": 1.0186340659856796e-09,
+      "max_portal_area_difference_m2": 2.270098775625229e-09,
+      "max_portal_bulk_soil_difference_m3": 1.955777406692505e-08,
+      "extra_erosion_years": 0,
+      "held_parent_fan_quads": 135
+    }
+  },
+  {
+    "folder": "formation-4398-anchored-r8-200000y-500dt",
+    "parent": "formation-4398-width-1.21m-r1-200000y-500dt-j6.5e-06",
+    "source": {
+      "years": 200000,
+      "number_of_parent_quads": 255072,
+      "target_vertices": 934410,
+      "max_quad_rock_error_m3": 2.7567148208618164e-07,
+      "max_quad_bulk_soil_error_m3": 1.6880221664905548e-09,
+      "max_portal_area_difference_m2": 5.238689482212067e-09,
+      "max_portal_bulk_soil_difference_m3": 4.0978193283081055e-08,
+      "extra_erosion_years": 0
+    },
+    "opening": {
+      "day": 1,
+      "hour": 12.0,
+      "source_cells": 489502,
+      "budget": {
+        "initial": 0.0,
+        "input": 34979212.74439132,
+        "final": 5738967.821533856,
+        "outlet": 29189156.68264347,
+        "evap": 9088.904760845688,
+        "seep": 41999.33545318361,
+        "residual": -3.073364496231079e-08,
+        "substeps": 47,
+        "retries": 4,
+        "maximum_surface_froude": 2.9799061201503063
+      },
+      "seconds": 524.2030000000086
+    },
+    "reach-observation": {
+      "gauge": 719448,
+      "gauge_q_m3s": 8.920312247233095,
+      "length_m": 21165.18036156132,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 2.009142655082087,
+      "length_on_over_12p5m_support_m": 3290.469875665451,
+      "submersed_links": 1517,
+      "links": 1787
+    },
+    "ranked-main": {
+      "gauge": 4152,
+      "gauge_q_m3s": 33.02285791381171,
+      "length_m": 32957.93648263038,
+      "longest_depth_gt3_m": 4770.373464761138,
+      "maximum_depth_m": 4.187920601627752,
+      "length_on_over_12p5m_support_m": 25340.923952156998,
+      "submersed_links": 885,
+      "links": 1063,
+      "mouths_ranked_at_this_time": [
+        [
+          [
+            6350.0,
+            -19050.0,
+            1.0
+          ],
+          43.628715097090854
+        ],
+        [
+          [
+            -32750.0,
+            9050.0,
+            1.0
+          ],
+          42.04481324479223
+        ],
+        [
+          [
+            -32650.0,
+            9050.0,
+            0.0
+          ],
+          39.79921963868718
+        ],
+        [
+          [
+            6450.0,
+            -19050.0,
+            1.0
+          ],
+          25.849512991263573
+        ],
+        [
+          [
+            38050.0,
+            2750.0,
+            1.0
+          ],
+          23.306904514744442
+        ],
+        [
+          [
+            -3250.0,
+            21050.0,
+            1.0
+          ],
+          17.908274787024265
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            1.0
+          ],
+          16.387178383391678
+        ],
+        [
+          [
+            38050.0,
+            2750.0,
+            0.0
+          ],
+          13.414388424567571
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            0.0
+          ],
+          12.639599496918564
+        ],
+        [
+          [
+            25650.0,
+            17650.0,
+            1.0
+          ],
+          11.573095673860653
+        ],
+        [
+          [
+            -36450.0,
+            3550.0,
+            0.0
+          ],
+          10.19698675580103
+        ],
+        [
+          [
+            -3450.0,
+            -17750.0,
+            1.0
+          ],
+          8.955756436308368
+        ]
+      ],
+      "ranking_domain": "whole island"
+    }
+  },
+  {
+    "folder": "formation-4398-anchored-r8-200000y-500dt-parent4-inherited",
+    "parent": "formation-4398-width-1.21m-r4-200000y-500dt-inherited-j6.5e-06",
+    "source": {
+      "years": 200000,
+      "number_of_parent_quads": 332247,
+      "target_vertices": 1088926,
+      "max_quad_rock_error_m3": 1.210719347000122e-07,
+      "max_quad_bulk_soil_error_m3": 9.458744898438454e-10,
+      "max_portal_area_difference_m2": 1.9208528101444244e-09,
+      "max_portal_bulk_soil_difference_m3": 2.2351741790771484e-08,
+      "extra_erosion_years": 0,
+      "held_parent_fan_quads": 0
+    },
+    "opening": {
+      "day": 1,
+      "hour": 12.0,
+      "source_cells": 587309,
+      "budget": {
+        "initial": 0.0,
+        "input": 35027596.30539397,
+        "final": 8941789.251418334,
+        "outlet": 26009012.19379659,
+        "evap": 13444.363108863305,
+        "seep": 63350.49707012996,
+        "residual": 4.842877388000488e-08,
+        "substeps": 47,
+        "retries": 3,
+        "maximum_surface_froude": 3.415585087871587
+      },
+      "seconds": 1008.5779999999795
+    },
+    "reach-observation": {
+      "gauge": 843895,
+      "gauge_q_m3s": 8.893692681783518,
+      "length_m": 22508.315280171806,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 1.96572902700359,
+      "length_on_over_12p5m_support_m": 3904.7912126804404,
+      "submersed_links": 1579,
+      "links": 1885
+    },
+    "ranked-main": {
+      "gauge": 4364,
+      "gauge_q_m3s": 31.59909680553402,
+      "length_m": 36374.29470594397,
+      "longest_depth_gt3_m": 1350.2422366302198,
+      "maximum_depth_m": 3.622095645096465,
+      "length_on_over_12p5m_support_m": 988.0203820042835,
+      "submersed_links": 2945,
+      "links": 3473,
+      "mouths_ranked_at_this_time": [
+        [
+          [
+            6350.0,
+            -19050.0,
+            1.0
+          ],
+          41.16960016841554
+        ],
+        [
+          [
+            -32750.0,
+            9050.0,
+            1.0
+          ],
+          38.95408979038605
+        ],
+        [
+          [
+            -32650.0,
+            9050.0,
+            0.0
+          ],
+          36.87381064052308
+        ],
+        [
+          [
+            6450.0,
+            -19050.0,
+            1.0
+          ],
+          24.386146014918126
+        ],
+        [
+          [
+            38050.0,
+            2750.0,
+            1.0
+          ],
+          23.188253841221652
+        ],
+        [
+          [
+            -3250.0,
+            21050.0,
+            1.0
+          ],
+          17.84766126466425
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            1.0
+          ],
+          16.363957701646573
+        ],
+        [
+          [
+            38050.0,
+            2750.0,
+            0.0
+          ],
+          13.345174455862363
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            0.0
+          ],
+          12.62169005180564
+        ],
+        [
+          [
+            25650.0,
+            17650.0,
+            1.0
+          ],
+          11.45084201395881
+        ],
+        [
+          [
+            -36450.0,
+            3550.0,
+            0.0
+          ],
+          10.141790952712899
+        ],
+        [
+          [
+            37450.0,
+            3850.0,
+            1.0
+          ],
+          8.893692681783518
+        ]
+      ],
+      "ranking_domain": "whole island"
+    }
+  },
+  {
+    "folder": "formation-6068-anchored-r16-200000y-250dt",
+    "parent": "formation-6068-width-1.21m-r1-200000y-250dt-j6.5e-06",
+    "source": {
+      "years": 200000,
+      "number_of_parent_quads": 70375,
+      "target_vertices": 188300,
+      "max_quad_rock_error_m3": 4.3958425521850586e-07,
+      "max_quad_bulk_soil_error_m3": 1.8189894035458565e-10,
+      "max_portal_area_difference_m2": 3.4924596548080444e-09,
+      "max_portal_bulk_soil_difference_m3": 4.6566128730773926e-09,
+      "extra_erosion_years": 0
+    },
+    "opening": {
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            0.44121074268963767,
+            7.604803694303962
+          ]
+        ],
+        "central_wet_interval_m": null,
+        "total_wet_width_m": 7.163592951614325,
+        "total_wet_area_m2": 7.177132922276601,
+        "maximum_depth_m": 2.0071691024613756,
+        "wet_at_window_edge": false
+      },
+      "day": 85,
+      "hour": 7.5,
+      "source_cells": 98506,
+      "budget": {
+        "initial": 0.0,
+        "input": 13786921.44798335,
+        "final": 1064677.0195464105,
+        "outlet": 12647960.033786075,
+        "evap": 5813.874442986654,
+        "seep": 68470.52020789203,
+        "residual": -1.3504177331924438e-08,
+        "substeps": 1410,
+        "retries": 1,
+        "maximum_surface_froude": 1.8553049321241204
+      },
+      "seconds": 284.6560000000027
+    },
+    "reach-observation": {
+      "gauge": 49486,
+      "gauge_q_m3s": 10.795116679565266,
+      "length_m": 2995.3242212694113,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 2.2665116969412793,
+      "length_on_over_12p5m_support_m": 0.0,
+      "submersed_links": 642,
+      "links": 642,
+      "section_q_m3s": 18.022099688889224
+    },
+    "largest_same_valley_basins": [
+      {
+        "spill": 1278.3959436250436,
+        "bottom": 86488,
+        "rim_depth_m": 0.0035624814177026565,
+        "max_volume_m3": 0.0023120887746181473,
+        "full_area_m2": 1.6809411571920778,
+        "distance_m": 1075.6393447619885,
+        "xz_m": [
+          25100.0,
+          -31300.0
+        ],
+        "actual_below_sill_m3": 0.0023120887746181473,
+        "wet_below_sill_m2": 1.6809411571920778,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1274.0917444650127,
+        "bottom": 84988,
+        "rim_depth_m": 0.0030895811228219827,
+        "max_volume_m3": 0.00046923825760991503,
+        "full_area_m2": 0.45563271261250426,
+        "distance_m": 992.9753269845128,
+        "xz_m": [
+          25250.0,
+          -31450.0
+        ],
+        "actual_below_sill_m3": 0.00046923825760991503,
+        "wet_below_sill_m2": 0.45563271261250426,
+        "with_surface_contact_to_story_m3": 0.0
+      }
+    ]
+  },
+  {
+    "folder": "formation-6068-anchored-r16-200000y-250dt-parent8-inherited",
+    "parent": "formation-6068-width-1.21m-r8-200000y-250dt-inherited-j6.5e-06",
+    "source": {
+      "years": 200000,
+      "number_of_parent_quads": 92293,
+      "target_vertices": 224336,
+      "max_quad_rock_error_m3": 6.705522537231445e-08,
+      "max_quad_bulk_soil_error_m3": 1.964508555829525e-10,
+      "max_portal_area_difference_m2": 1.1641532182693481e-09,
+      "max_portal_bulk_soil_difference_m3": 5.587935447692871e-09,
+      "extra_erosion_years": 0,
+      "held_parent_fan_quads": 46
+    },
+    "opening": {
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            0.024535816928907384,
+            8.274453889292728
+          ]
+        ],
+        "central_wet_interval_m": null,
+        "total_wet_width_m": 8.249918072363819,
+        "total_wet_area_m2": 7.424870391825608,
+        "maximum_depth_m": 1.9132263742001214,
+        "wet_at_window_edge": false
+      },
+      "day": 85,
+      "hour": 7.5,
+      "source_cells": 120517,
+      "budget": {
+        "initial": 0.0,
+        "input": 13793671.63266089,
+        "final": 2170837.6376701496,
+        "outlet": 11487615.045767765,
+        "evap": 12259.061027207568,
+        "seep": 122959.8881957833,
+        "residual": -1.6298145055770874e-08,
+        "substeps": 1414,
+        "retries": 5,
+        "maximum_surface_froude": 1.9852071065114845
+      },
+      "seconds": 399.42200000000594
+    },
+    "reach-observation": {
+      "gauge": 60208,
+      "gauge_q_m3s": 9.702234159934582,
+      "length_m": 3024.613543150761,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 2.216176737659225,
+      "length_on_over_12p5m_support_m": 259.0990257669732,
+      "submersed_links": 633,
+      "links": 633,
+      "section_q_m3s": 16.91879997640645
+    },
+    "largest_same_valley_basins": [
+      {
+        "spill": 1280.6415935964505,
+        "bottom": 58844,
+        "rim_depth_m": 0.7731161983535912,
+        "max_volume_m3": 1809.0931094822906,
+        "full_area_m2": 11170.968308586347,
+        "distance_m": 1316.820270576057,
+        "xz_m": [
+          26106.25,
+          -32368.75
+        ],
+        "actual_below_sill_m3": 1809.0931094822906,
+        "wet_below_sill_m2": 11170.968308586347,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1274.867489180177,
+        "bottom": 94256,
+        "rim_depth_m": 0.008068805785342192,
+        "max_volume_m3": 0.9517569698676798,
+        "full_area_m2": 388.6422270124867,
+        "distance_m": 959.7037303251457,
+        "xz_m": [
+          25312.5,
+          -31525.0
+        ],
+        "actual_below_sill_m3": 0.9517569698676798,
+        "wet_below_sill_m2": 388.6422270124867,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1274.6859792818839,
+        "bottom": 92590,
+        "rim_depth_m": 0.00774997952294143,
+        "max_volume_m3": 0.3944695591500995,
+        "full_area_m2": 197.59766216296572,
+        "distance_m": 968.1893538972632,
+        "xz_m": [
+          25418.75,
+          -31593.75
+        ],
+        "actual_below_sill_m3": 0.3944695591500995,
+        "wet_below_sill_m2": 197.59766216296572,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1278.8295626903728,
+        "bottom": 98947,
+        "rim_depth_m": 0.002286089658809942,
+        "max_volume_m3": 0.15926288499733238,
+        "full_area_m2": 167.7321329960799,
+        "distance_m": 1118.4042761899652,
+        "xz_m": [
+          25056.25,
+          -31243.75
+        ],
+        "actual_below_sill_m3": 0.15926288499733238,
+        "wet_below_sill_m2": 167.7321329960799,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1274.8626120091526,
+        "bottom": 94275,
+        "rim_depth_m": 0.004152895703555259,
+        "max_volume_m3": 0.05920782298970045,
+        "full_area_m2": 42.77099201122668,
+        "distance_m": 975.232344110879,
+        "xz_m": [
+          25331.25,
+          -31518.75
+        ],
+        "actual_below_sill_m3": 0.05920782298970045,
+        "wet_below_sill_m2": 42.77099201122668,
+        "with_surface_contact_to_story_m3": 0.0
+      }
+    ]
+  },
+  {
+    "folder": "formation-6068-anchored-r16-200000y-500dt",
+    "parent": "formation-6068-width-1.21m-r1-200000y-500dt-j6.5e-06",
+    "source": {
+      "years": 200000,
+      "number_of_parent_quads": 70375,
+      "target_vertices": 188300,
+      "max_quad_rock_error_m3": 1.8440186977386475e-07,
+      "max_quad_bulk_soil_error_m3": 3.055902197957039e-10,
+      "max_portal_area_difference_m2": 3.026798367500305e-09,
+      "max_portal_bulk_soil_difference_m3": 2.8870999813079834e-08,
+      "extra_erosion_years": 0
+    },
+    "opening": {
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            0.4378168575027781,
+            7.597746703986096
+          ]
+        ],
+        "central_wet_interval_m": null,
+        "total_wet_width_m": 7.159929846483317,
+        "total_wet_area_m2": 7.203057660084547,
+        "maximum_depth_m": 2.0153954884910945,
+        "wet_at_window_edge": false
+      },
+      "day": 85,
+      "hour": 7.5,
+      "source_cells": 98719,
+      "budget": {
+        "initial": 0.0,
+        "input": 13785051.911077496,
+        "final": 1025799.7534806007,
+        "outlet": 12685408.422982875,
+        "evap": 5756.603647493054,
+        "seep": 68087.13096652785,
+        "residual": -4.656612873077393e-10,
+        "substeps": 1410,
+        "retries": 1,
+        "maximum_surface_froude": 1.8286638410802942
+      },
+      "seconds": 256.7649999999994
+    },
+    "reach-observation": {
+      "gauge": 49530,
+      "gauge_q_m3s": 10.798572997408284,
+      "length_m": 2995.3242212694113,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 2.2624164179133004,
+      "length_on_over_12p5m_support_m": 0.0,
+      "submersed_links": 642,
+      "links": 642,
+      "section_q_m3s": 18.048679029739194
+    },
+    "largest_same_valley_basins": [
+      {
+        "spill": 1274.0021291860508,
+        "bottom": 84988,
+        "rim_depth_m": 0.006248747806694155,
+        "max_volume_m3": 0.0019191194477818827,
+        "full_area_m2": 0.9213621122519131,
+        "distance_m": 992.9753269845128,
+        "xz_m": [
+          25250.0,
+          -31450.0
+        ],
+        "actual_below_sill_m3": 0.0019191194477818827,
+        "wet_below_sill_m2": 0.9213621122519131,
+        "with_surface_contact_to_story_m3": 0.0
+      }
+    ]
+  },
+  {
+    "folder": "formation-6068-anchored-r16-200000y-500dt-parent2",
+    "parent": "formation-6068-width-1.21m-r2-200000y-500dt-actual-j6.5e-06",
+    "source": {
+      "years": 200000,
+      "number_of_parent_quads": 71158,
+      "target_vertices": 188300,
+      "max_quad_rock_error_m3": 3.4924596548080444e-08,
+      "max_quad_bulk_soil_error_m3": 5.547917680814862e-11,
+      "max_portal_area_difference_m2": 1.1641532182693481e-09,
+      "max_portal_bulk_soil_difference_m3": 9.313225746154785e-10,
+      "extra_erosion_years": 0
+    },
+    "opening": {
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            0.3961109389881925,
+            6.969864108072018
+          ]
+        ],
+        "central_wet_interval_m": null,
+        "total_wet_width_m": 6.573753169083825,
+        "total_wet_area_m2": 6.704048038137763,
+        "maximum_depth_m": 2.041174342289196,
+        "wet_at_window_edge": false
+      },
+      "day": 85,
+      "hour": 7.5,
+      "source_cells": 98641,
+      "budget": {
+        "initial": 0.0,
+        "input": 13784740.069569089,
+        "final": 1003095.1057423861,
+        "outlet": 12706267.525706328,
+        "evap": 5944.4254344383835,
+        "seep": 69433.01268593517,
+        "residual": -4.656612873077393e-10,
+        "substeps": 1411,
+        "retries": 2,
+        "maximum_surface_froude": 1.5167318701590287
+      },
+      "seconds": 253.93700000000536
+    },
+    "reach-observation": {
+      "gauge": 49517,
+      "gauge_q_m3s": 9.959730876732769,
+      "length_m": 2995.3242212694113,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 2.1320831409123002,
+      "length_on_over_12p5m_support_m": 0.0,
+      "submersed_links": 636,
+      "links": 636,
+      "section_q_m3s": 18.042593801856697
+    },
+    "largest_same_valley_basins": [
+      {
+        "spill": 1274.220500678602,
+        "bottom": 84988,
+        "rim_depth_m": 0.006268773467354549,
+        "max_volume_m3": 0.0019417626339866274,
+        "full_area_m2": 0.9292549008744674,
+        "distance_m": 992.9753269845128,
+        "xz_m": [
+          25250.0,
+          -31450.0
+        ],
+        "actual_below_sill_m3": 0.0019417626339866274,
+        "wet_below_sill_m2": 0.9292549008744674,
+        "with_surface_contact_to_story_m3": 0.0
+      }
+    ]
+  },
+  {
+    "folder": "formation-6068-anchored-r16-200000y-500dt-parent4",
+    "parent": "formation-6068-width-1.21m-r4-200000y-500dt-actual-j6.5e-06",
+    "source": {
+      "years": 200000,
+      "number_of_parent_quads": 74443,
+      "target_vertices": 188300,
+      "max_quad_rock_error_m3": 1.1175870895385742e-08,
+      "max_quad_bulk_soil_error_m3": 1.4551915228366852e-11,
+      "max_portal_area_difference_m2": 2.561137080192566e-09,
+      "max_portal_bulk_soil_difference_m3": 9.313225746154785e-09,
+      "extra_erosion_years": 0
+    },
+    "opening": {
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            0.22593909163362214,
+            8.076296311327823
+          ]
+        ],
+        "central_wet_interval_m": null,
+        "total_wet_width_m": 7.850357219694201,
+        "total_wet_area_m2": 6.937279947096332,
+        "maximum_depth_m": 1.7736645616305395,
+        "wet_at_window_edge": false
+      },
+      "day": 85,
+      "hour": 7.5,
+      "source_cells": 98999,
+      "budget": {
+        "initial": 0.0,
+        "input": 13785191.09406969,
+        "final": 1031608.2300052671,
+        "outlet": 12677012.865003746,
+        "evap": 6160.998472104668,
+        "seep": 70409.00058857021,
+        "residual": 2.7939677238464355e-09,
+        "substeps": 1411,
+        "retries": 2,
+        "maximum_surface_froude": 1.5487685717118242
+      },
+      "seconds": 282.9850000000006
+    },
+    "reach-observation": {
+      "gauge": 49765,
+      "gauge_q_m3s": 11.10816733355287,
+      "length_m": 3024.6135431507555,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 1.8123360799793318,
+      "length_on_over_12p5m_support_m": 0.0,
+      "submersed_links": 639,
+      "links": 639,
+      "section_q_m3s": 18.069014877073716
+    },
+    "largest_same_valley_basins": [
+      {
+        "spill": 1243.8672530873976,
+        "bottom": 34726,
+        "rim_depth_m": 0.013047123256455961,
+        "max_volume_m3": 0.7843690385306983,
+        "full_area_m2": 202.17962959072068,
+        "distance_m": 422.27064780777744,
+        "xz_m": [
+          24437.5,
+          -32562.5
+        ],
+        "actual_below_sill_m3": 0.7843690385306983,
+        "wet_below_sill_m2": 202.17962959072068,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1275.5066697715765,
+        "bottom": 84988,
+        "rim_depth_m": 0.008142207614810104,
+        "max_volume_m3": 0.003407371281530498,
+        "full_area_m2": 1.255447593880799,
+        "distance_m": 992.9753269845128,
+        "xz_m": [
+          25250.0,
+          -31450.0
+        ],
+        "actual_below_sill_m3": 0.003407371281530498,
+        "wet_below_sill_m2": 1.255447593880799,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1278.6666385788355,
+        "bottom": 86488,
+        "rim_depth_m": 0.00246355978720203,
+        "max_volume_m3": 0.0009205324536343586,
+        "full_area_m2": 1.055628515183849,
+        "distance_m": 1075.6393447619885,
+        "xz_m": [
+          25100.0,
+          -31300.0
+        ],
+        "actual_below_sill_m3": 0.0009205324536343586,
+        "wet_below_sill_m2": 1.055628515183849,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1274.869736897625,
+        "bottom": 83638,
+        "rim_depth_m": 0.002533526760089444,
+        "max_volume_m3": 0.000544815541306996,
+        "full_area_m2": 0.645127273115889,
+        "distance_m": 960.2083107326243,
+        "xz_m": [
+          25350.0,
+          -31550.0
+        ],
+        "actual_below_sill_m3": 0.000544815541306996,
+        "wet_below_sill_m2": 0.645127273115889,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1267.2646201629532,
+        "bottom": 83620,
+        "rim_depth_m": 0.0016377380020458077,
+        "max_volume_m3": 0.00018589551025971688,
+        "full_area_m2": 0.3722804803017331,
+        "distance_m": 850.8818954473059,
+        "xz_m": [
+          24450.0,
+          -31550.0
+        ],
+        "actual_below_sill_m3": 0.00018589551025971688,
+        "wet_below_sill_m2": 0.3722804803017331,
+        "with_surface_contact_to_story_m3": 0.0
+      }
+    ]
+  },
+  {
+    "folder": "formation-6068-anchored-r16-200000y-500dt-parent4-inherited",
+    "parent": "formation-6068-width-1.21m-r4-200000y-500dt-inherited-j6.5e-06",
+    "source": {
+      "years": 200000,
+      "number_of_parent_quads": 83689,
+      "target_vertices": 216376,
+      "max_quad_rock_error_m3": 1.0058283805847168e-07,
+      "max_quad_bulk_soil_error_m3": 9.313225746154785e-10,
+      "max_portal_area_difference_m2": 6.984919309616089e-10,
+      "max_portal_bulk_soil_difference_m3": 1.0244548320770264e-08,
+      "extra_erosion_years": 0
+    },
+    "opening": {
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            0.6732886664825459,
+            6.702767102866441
+          ]
+        ],
+        "central_wet_interval_m": null,
+        "total_wet_width_m": 6.0294784363838945,
+        "total_wet_area_m2": 6.263533105107793,
+        "maximum_depth_m": 2.0765166741607572,
+        "wet_at_window_edge": false
+      },
+      "day": 85,
+      "hour": 7.5,
+      "source_cells": 115755,
+      "budget": {
+        "initial": 0.0,
+        "input": 13789923.826087521,
+        "final": 1914666.7148800478,
+        "outlet": 11745944.064533569,
+        "evap": 11510.038850565934,
+        "seep": 117803.0078233336,
+        "residual": 5.122274160385132e-09,
+        "substeps": 1412,
+        "retries": 3,
+        "maximum_surface_froude": 1.909407393125409
+      },
+      "seconds": 306.01600000000326
+    },
+    "reach-observation": {
+      "gauge": 58034,
+      "gauge_q_m3s": 9.907311138066909,
+      "length_m": 3024.6135431507555,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 2.2317826015912487,
+      "length_on_over_12p5m_support_m": 0.0,
+      "submersed_links": 638,
+      "links": 638,
+      "section_q_m3s": 17.734625544987022
+    },
+    "largest_same_valley_basins": [
+      {
+        "spill": 1283.0313366062935,
+        "bottom": 56899,
+        "rim_depth_m": 0.15963358633166536,
+        "max_volume_m3": 93.42239598260072,
+        "full_area_m2": 7335.519556241302,
+        "distance_m": 1300.1201867519787,
+        "xz_m": [
+          26087.5,
+          -32412.5
+        ],
+        "actual_below_sill_m3": 93.42239598260072,
+        "wet_below_sill_m2": 7335.519556241302,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1283.0264878976334,
+        "bottom": 56887,
+        "rim_depth_m": 0.009976162805514832,
+        "max_volume_m3": 2.0499984840950756,
+        "full_area_m2": 690.6021268594111,
+        "distance_m": 1247.9232748851189,
+        "xz_m": [
+          26037.5,
+          -32362.5
+        ],
+        "actual_below_sill_m3": 2.0499984840950756,
+        "wet_below_sill_m2": 690.6021268594111,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1273.523533396702,
+        "bottom": 91911,
+        "rim_depth_m": 0.008112485397077762,
+        "max_volume_m3": 0.4847080365682038,
+        "full_area_m2": 179.2452052116436,
+        "distance_m": 942.7685293856599,
+        "xz_m": [
+          25337.5,
+          -31562.5
+        ],
+        "actual_below_sill_m3": 0.4847080365682038,
+        "wet_below_sill_m2": 179.2452052116436,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1273.5202687961616,
+        "bottom": 91929,
+        "rim_depth_m": 0.003801320331149327,
+        "max_volume_m3": 0.11944888869016025,
+        "full_area_m2": 94.26899996841799,
+        "distance_m": 937.5833296299588,
+        "xz_m": [
+          25362.5,
+          -31587.5
+        ],
+        "actual_below_sill_m3": 0.11944888869016025,
+        "wet_below_sill_m2": 94.26899996841799,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1276.3347703841603,
+        "bottom": 93451,
+        "rim_depth_m": 0.0021167044628782605,
+        "max_volume_m3": 0.0005511005697136076,
+        "full_area_m2": 0.688937960899412,
+        "distance_m": 992.9753269845128,
+        "xz_m": [
+          25250.0,
+          -31450.0
+        ],
+        "actual_below_sill_m3": 0.0005511005697136076,
+        "wet_below_sill_m2": 0.688937960899412,
+        "with_surface_contact_to_story_m3": 0.0
+      }
+    ]
+  },
+  {
+    "folder": "formation-6068-anchored-r16-200000y-500dt-parent8-inherited",
+    "parent": "formation-6068-width-1.21m-r8-200000y-500dt-inherited-j6.5e-06",
+    "source": {
+      "years": 200000,
+      "number_of_parent_quads": 92293,
+      "target_vertices": 224336,
+      "max_quad_rock_error_m3": 2.123415470123291e-07,
+      "max_quad_bulk_soil_error_m3": 5.602487362921238e-10,
+      "max_portal_area_difference_m2": 9.313225746154785e-10,
+      "max_portal_bulk_soil_difference_m3": 3.5390257835388184e-08,
+      "extra_erosion_years": 0,
+      "held_parent_fan_quads": 46
+    },
+    "opening": {
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            0.059004865021224706,
+            8.008431074116894
+          ]
+        ],
+        "central_wet_interval_m": null,
+        "total_wet_width_m": 7.9494262090956695,
+        "total_wet_area_m2": 7.084659101813152,
+        "maximum_depth_m": 1.8984845897559808,
+        "wet_at_window_edge": false
+      },
+      "day": 85,
+      "hour": 7.5,
+      "source_cells": 120272,
+      "budget": {
+        "initial": 0.0,
+        "input": 13789792.219213098,
+        "final": 2112061.006876221,
+        "outlet": 11541676.839938207,
+        "evap": 12474.37577353601,
+        "seep": 123579.99662515815,
+        "residual": -2.421438694000244e-08,
+        "substeps": 1411,
+        "retries": 2,
+        "maximum_surface_froude": 2.0139886320203577
+      },
+      "seconds": 395.5
+    },
+    "reach-observation": {
+      "gauge": 60082,
+      "gauge_q_m3s": 9.368329278455493,
+      "length_m": 3028.274708385929,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 2.199102473650555,
+      "length_on_over_12p5m_support_m": 259.0990257669732,
+      "submersed_links": 633,
+      "links": 633,
+      "section_q_m3s": 16.412084361057342
+    },
+    "largest_same_valley_basins": [
+      {
+        "spill": 1280.8251327223877,
+        "bottom": 58829,
+        "rim_depth_m": 0.9723121410154363,
+        "max_volume_m3": 2643.288771609777,
+        "full_area_m2": 11209.581522533743,
+        "distance_m": 1323.265373989662,
+        "xz_m": [
+          26112.5,
+          -32375.0
+        ],
+        "actual_below_sill_m3": 2643.288771609777,
+        "wet_below_sill_m2": 11209.581522533743,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1278.8518268925864,
+        "bottom": 97618,
+        "rim_depth_m": 0.016757950481405715,
+        "max_volume_m3": 2.594885970463434,
+        "full_area_m2": 547.9000178607236,
+        "distance_m": 1106.2676552263472,
+        "xz_m": [
+          25056.25,
+          -31256.25
+        ],
+        "actual_below_sill_m3": 2.594885970463434,
+        "wet_below_sill_m2": 547.9000178607236,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1274.6305919950407,
+        "bottom": 92603,
+        "rim_depth_m": 0.014087992032273178,
+        "max_volume_m3": 0.5089366943031395,
+        "full_area_m2": 129.58570434394525,
+        "distance_m": 970.6312379065491,
+        "xz_m": [
+          25400.0,
+          -31575.0
+        ],
+        "actual_below_sill_m3": 0.5089366943031395,
+        "wet_below_sill_m2": 129.58570434394525,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1274.5478510527066,
+        "bottom": 92554,
+        "rim_depth_m": 0.013105152237358197,
+        "max_volume_m3": 0.23754585360193742,
+        "full_area_m2": 54.378426736868725,
+        "distance_m": 932.9472787891071,
+        "xz_m": [
+          25393.75,
+          -31618.75
+        ],
+        "actual_below_sill_m3": 0.23754585360193742,
+        "wet_below_sill_m2": 54.378426736868725,
+        "with_surface_contact_to_story_m3": 0.0
+      },
+      {
+        "spill": 1274.6294189462133,
+        "bottom": 92590,
+        "rim_depth_m": 0.009619715238159188,
+        "max_volume_m3": 0.17448529258373788,
+        "full_area_m2": 54.41490364511315,
+        "distance_m": 968.1893538972632,
+        "xz_m": [
+          25418.75,
+          -31593.75
+        ],
+        "actual_below_sill_m3": 0.17448529258373788,
+        "wet_below_sill_m2": 54.41490364511315,
+        "with_surface_contact_to_story_m3": 0.0
+      }
+    ]
+  },
+  {
+    "folder": "formation-6068-anchored-r32-200000y-500dt",
+    "parent": "formation-6068-width-1.21m-r1-200000y-500dt-j6.5e-06",
+    "source": {
+      "years": 200000,
+      "number_of_parent_quads": 70375,
+      "target_vertices": 311796,
+      "max_quad_rock_error_m3": 2.421438694000244e-07,
+      "max_quad_bulk_soil_error_m3": 1.0331859812140465e-09,
+      "max_portal_area_difference_m2": 1.1641532182693481e-09,
+      "max_portal_bulk_soil_difference_m3": 4.470348358154297e-08,
+      "extra_erosion_years": 0
+    },
+    "opening": {
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            0.5480613504072266,
+            7.4676021985638465
+          ]
+        ],
+        "central_wet_interval_m": null,
+        "total_wet_width_m": 6.919540848156618,
+        "total_wet_area_m2": 6.658757933131312,
+        "maximum_depth_m": 1.9279633411358645,
+        "wet_at_window_edge": false
+      },
+      "day": 85,
+      "hour": 7.5,
+      "source_cells": 160279,
+      "budget": {
+        "initial": 0.0,
+        "input": 13785232.132839989,
+        "final": 1025773.4509139005,
+        "outlet": 12685554.064552391,
+        "evap": 5763.0141903529875,
+        "seep": 68141.6031833496,
+        "residual": -5.587935447692871e-09,
+        "substeps": 1412,
+        "retries": 3,
+        "maximum_surface_froude": 2.0537345180357023
+      },
+      "seconds": 417.68700000000536
+    },
+    "reach-observation": {
+      "gauge": 83038,
+      "gauge_q_m3s": 9.759768440470166,
+      "length_m": 3009.654803887036,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 2.1710323021245586,
+      "length_on_over_12p5m_support_m": 0.0,
+      "submersed_links": 1283,
+      "links": 1283,
+      "section_q_m3s": 18.060802419367253
+    },
+    "largest_same_valley_basins": [
+      {
+        "spill": 1274.0021291860508,
+        "bottom": 208484,
+        "rim_depth_m": 0.006248747806694155,
+        "max_volume_m3": 0.0019191194477818827,
+        "full_area_m2": 0.9213621122519131,
+        "distance_m": 992.9753269845128,
+        "xz_m": [
+          25250.0,
+          -31450.0
+        ],
+        "actual_below_sill_m3": 0.0019191194477818827,
+        "wet_below_sill_m2": 0.9213621122519131,
+        "with_surface_contact_to_story_m3": 0.0
+      }
+    ]
+  },
+  {
+    "folder": "formation-6068-anchored-r32-200000y-500dt-parent8-inherited",
+    "parent": "formation-6068-width-1.21m-r8-200000y-500dt-inherited-j6.5e-06",
+    "source": {
+      "years": 200000,
+      "number_of_parent_quads": 92293,
+      "target_vertices": 337176,
+      "max_quad_rock_error_m3": 2.9616057872772217e-07,
+      "max_quad_bulk_soil_error_m3": 1.2369127944111824e-09,
+      "max_portal_area_difference_m2": 4.656612873077393e-10,
+      "max_portal_bulk_soil_difference_m3": 8.475035429000854e-08,
+      "extra_erosion_years": 0,
+      "held_parent_fan_quads": 46
+    },
+    "opening": {
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            0.17837504797976422,
+            7.846213407877862
+          ]
+        ],
+        "central_wet_interval_m": null,
+        "total_wet_width_m": 7.667838359898097,
+        "total_wet_area_m2": 6.561153074579343,
+        "maximum_depth_m": 1.8216760320574394,
+        "wet_at_window_edge": false
+      },
+      "day": 85,
+      "hour": 7.5,
+      "source_cells": 177134,
+      "budget": {
+        "initial": 0.0,
+        "input": 13789784.581597794,
+        "final": 2110870.857803951,
+        "outlet": 11542727.740998046,
+        "evap": 12487.205289364745,
+        "seep": 123698.77750644831,
+        "residual": -1.5832483768463135e-08,
+        "substeps": 1414,
+        "retries": 5,
+        "maximum_surface_froude": 2.0139886346683005
+      },
+      "seconds": 562.2649999999994
+    },
+    "reach-observation": {
+      "gauge": 92334,
+      "gauge_q_m3s": 8.5577513920065,
+      "length_m": 3836.377611862753,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 2.117798886652281,
+      "length_on_over_12p5m_support_m": 309.85727791422175,
+      "submersed_links": 1249,
+      "links": 1313,
+      "section_q_m3s": 16.417900387221618
+    }
+  }
+]

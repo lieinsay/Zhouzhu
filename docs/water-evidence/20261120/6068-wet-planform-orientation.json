@@ -1,0 +1,282 @@
+[
+  {
+    "case": "formation-6068-anchored-r16-200000y-500dt",
+    "reference": "eight directions of physical source raster, axial directions modulo 45 deg",
+    "observable": "principal axis of actual contiguous wet polygons in circular physical neighbourhoods, sampled every 10 m, variance anisotropy at least four; overlapping windows are not independent",
+    "results": [
+      {
+        "radius_m": 35.0,
+        "sampled_windows": 286,
+        "fraction_within_3deg_of_grid": 0.8286713286713286,
+        "median_angle_to_grid_deg": 0.08017437403182726,
+        "maximum_angle_to_grid_deg": 19.84988092698819
+      },
+      {
+        "radius_m": 60.0,
+        "sampled_windows": 279,
+        "fraction_within_3deg_of_grid": 0.7168458781362007,
+        "median_angle_to_grid_deg": 0.39156144945576443,
+        "maximum_angle_to_grid_deg": 22.17588732604284
+      },
+      {
+        "radius_m": 90.0,
+        "sampled_windows": 270,
+        "fraction_within_3deg_of_grid": 0.6888888888888889,
+        "median_angle_to_grid_deg": 0.9456839219893283,
+        "maximum_angle_to_grid_deg": 22.394887560065456
+      }
+    ]
+  },
+  {
+    "case": "formation-6068-anchored-r16-200000y-500dt-parent8-inherited",
+    "reference": "eight directions of physical source raster, axial directions modulo 45 deg",
+    "observable": "principal axis of actual contiguous wet polygons in circular physical neighbourhoods, sampled every 10 m, variance anisotropy at least four; overlapping windows are not independent",
+    "results": [
+      {
+        "radius_m": 35.0,
+        "sampled_windows": 288,
+        "fraction_within_3deg_of_grid": 0.7361111111111112,
+        "median_angle_to_grid_deg": 0.6897411481514695,
+        "maximum_angle_to_grid_deg": 22.450274041922
+      },
+      {
+        "radius_m": 60.0,
+        "sampled_windows": 279,
+        "fraction_within_3deg_of_grid": 0.6487455197132617,
+        "median_angle_to_grid_deg": 0.7760901628257386,
+        "maximum_angle_to_grid_deg": 22.246364435526516
+      },
+      {
+        "radius_m": 90.0,
+        "sampled_windows": 274,
+        "fraction_within_3deg_of_grid": 0.5255474452554745,
+        "median_angle_to_grid_deg": 2.5352260560867848,
+        "maximum_angle_to_grid_deg": 22.320521121964504
+      }
+    ]
+  },
+  {
+    "case": "formation-6068-contact-1.21m-r16-200000y-500dt",
+    "reference": "eight directions of physical source raster, axial directions modulo 45 deg",
+    "observable": "principal axis of actual contiguous wet polygons in circular physical neighbourhoods, sampled every 10 m, variance anisotropy at least four; overlapping windows are not independent",
+    "results": [
+      {
+        "radius_m": 35.0,
+        "sampled_windows": 234,
+        "fraction_within_3deg_of_grid": 0.6196581196581197,
+        "median_angle_to_grid_deg": 1.4593693533146848,
+        "maximum_angle_to_grid_deg": 20.986322752470443
+      },
+      {
+        "radius_m": 60.0,
+        "sampled_windows": 272,
+        "fraction_within_3deg_of_grid": 0.5772058823529411,
+        "median_angle_to_grid_deg": 2.0653324322886846,
+        "maximum_angle_to_grid_deg": 22.47017759459885
+      },
+      {
+        "radius_m": 90.0,
+        "sampled_windows": 265,
+        "fraction_within_3deg_of_grid": 0.4981132075471698,
+        "median_angle_to_grid_deg": 3.0167033850842415,
+        "maximum_angle_to_grid_deg": 22.486273348104618
+      }
+    ]
+  },
+  {
+    "case": "formation-6068-width-1.21m-r16-0y-500dt-actual-j6.5e-06",
+    "reference": "eight directions of physical source raster, axial directions modulo 45 deg",
+    "observable": "principal axis of actual contiguous wet polygons in circular physical neighbourhoods, sampled every 10 m, variance anisotropy at least four; overlapping windows are not independent",
+    "results": [
+      {
+        "radius_m": 35.0,
+        "sampled_windows": 274,
+        "fraction_within_3deg_of_grid": 0.8284671532846716,
+        "median_angle_to_grid_deg": 0.10488156588156983,
+        "maximum_angle_to_grid_deg": 21.96593664192622
+      },
+      {
+        "radius_m": 60.0,
+        "sampled_windows": 269,
+        "fraction_within_3deg_of_grid": 0.7026022304832714,
+        "median_angle_to_grid_deg": 0.23332953343813756,
+        "maximum_angle_to_grid_deg": 22.26755793254881
+      },
+      {
+        "radius_m": 90.0,
+        "sampled_windows": 260,
+        "fraction_within_3deg_of_grid": 0.5769230769230769,
+        "median_angle_to_grid_deg": 0.8569217271862755,
+        "maximum_angle_to_grid_deg": 22.270531846391037
+      }
+    ]
+  },
+  {
+    "case": "formation-6068-width-1.21m-r16-200000y-500dt-actual-j6.5e-06",
+    "reference": "eight directions of physical source raster, axial directions modulo 45 deg",
+    "observable": "principal axis of actual contiguous wet polygons in circular physical neighbourhoods, sampled every 10 m, variance anisotropy at least four; overlapping windows are not independent",
+    "results": [
+      {
+        "radius_m": 35.0,
+        "sampled_windows": 256,
+        "fraction_within_3deg_of_grid": 0.62890625,
+        "median_angle_to_grid_deg": 1.729189646316314,
+        "maximum_angle_to_grid_deg": 22.066256192266138
+      },
+      {
+        "radius_m": 60.0,
+        "sampled_windows": 271,
+        "fraction_within_3deg_of_grid": 0.5719557195571956,
+        "median_angle_to_grid_deg": 2.2189119002364066,
+        "maximum_angle_to_grid_deg": 22.37764716156036
+      },
+      {
+        "radius_m": 90.0,
+        "sampled_windows": 269,
+        "fraction_within_3deg_of_grid": 0.5204460966542751,
+        "median_angle_to_grid_deg": 2.7900063417792467,
+        "maximum_angle_to_grid_deg": 22.299809990484505
+      }
+    ]
+  },
+  {
+    "case": "formation-6068-width-1.21m-r16-200000y-500dt-actual-j6.5e-06-facets",
+    "reference": "eight directions of physical source raster, axial directions modulo 45 deg",
+    "observable": "principal axis of actual contiguous wet polygons in circular physical neighbourhoods, sampled every 10 m, variance anisotropy at least four; overlapping windows are not independent",
+    "results": [
+      {
+        "radius_m": 35.0,
+        "sampled_windows": 240,
+        "fraction_within_3deg_of_grid": 0.5791666666666667,
+        "median_angle_to_grid_deg": 2.367095543588718,
+        "maximum_angle_to_grid_deg": 22.305517064004533
+      },
+      {
+        "radius_m": 60.0,
+        "sampled_windows": 257,
+        "fraction_within_3deg_of_grid": 0.5369649805447471,
+        "median_angle_to_grid_deg": 2.462822740283144,
+        "maximum_angle_to_grid_deg": 22.104282751379344
+      },
+      {
+        "radius_m": 90.0,
+        "sampled_windows": 255,
+        "fraction_within_3deg_of_grid": 0.5254901960784314,
+        "median_angle_to_grid_deg": 2.5090229644961255,
+        "maximum_angle_to_grid_deg": 22.391126606460176
+      }
+    ]
+  },
+  {
+    "case": "formation-6068-width-1.21m-r16-200000y-500dt-actual-j6.5e-06-facets-no-precut",
+    "reference": "eight directions of physical source raster, axial directions modulo 45 deg",
+    "observable": "principal axis of actual contiguous wet polygons in circular physical neighbourhoods, sampled every 10 m, variance anisotropy at least four; overlapping windows are not independent",
+    "results": [
+      {
+        "radius_m": 35.0,
+        "sampled_windows": 60,
+        "fraction_within_3deg_of_grid": 0.21666666666666667,
+        "median_angle_to_grid_deg": 5.354906608452552,
+        "maximum_angle_to_grid_deg": 21.27030560794026
+      },
+      {
+        "radius_m": 60.0,
+        "sampled_windows": 68,
+        "fraction_within_3deg_of_grid": 0.25,
+        "median_angle_to_grid_deg": 4.8609180051860434,
+        "maximum_angle_to_grid_deg": 22.32515346165502
+      },
+      {
+        "radius_m": 90.0,
+        "sampled_windows": 70,
+        "fraction_within_3deg_of_grid": 0.32857142857142857,
+        "median_angle_to_grid_deg": 4.311058405760242,
+        "maximum_angle_to_grid_deg": 22.192263525661446
+      }
+    ]
+  },
+  {
+    "case": "formation-6068-width-1.21m-r16-200000y-500dt-actual-j6.5e-06-no-precut",
+    "reference": "eight directions of physical source raster, axial directions modulo 45 deg",
+    "observable": "principal axis of actual contiguous wet polygons in circular physical neighbourhoods, sampled every 10 m, variance anisotropy at least four; overlapping windows are not independent",
+    "results": [
+      {
+        "radius_m": 35.0,
+        "sampled_windows": 83,
+        "fraction_within_3deg_of_grid": 0.40963855421686746,
+        "median_angle_to_grid_deg": 3.873298272060623,
+        "maximum_angle_to_grid_deg": 22.396292170150375
+      },
+      {
+        "radius_m": 60.0,
+        "sampled_windows": 91,
+        "fraction_within_3deg_of_grid": 0.2857142857142857,
+        "median_angle_to_grid_deg": 10.21088475524121,
+        "maximum_angle_to_grid_deg": 22.02452433560417
+      },
+      {
+        "radius_m": 90.0,
+        "sampled_windows": 92,
+        "fraction_within_3deg_of_grid": 0.22826086956521738,
+        "median_angle_to_grid_deg": 9.787853562525612,
+        "maximum_angle_to_grid_deg": 22.240523028721697
+      }
+    ]
+  },
+  {
+    "case": "formation-6068-width-1.21m-r8-200000y-500dt-inherited-j6.5e-06",
+    "reference": "eight directions of physical source raster, axial directions modulo 45 deg",
+    "observable": "principal axis of actual contiguous wet polygons in circular physical neighbourhoods, sampled every 10 m, variance anisotropy at least four; overlapping windows are not independent",
+    "results": [
+      {
+        "radius_m": 35.0,
+        "sampled_windows": 286,
+        "fraction_within_3deg_of_grid": 0.7727272727272727,
+        "median_angle_to_grid_deg": 0.5463835068699154,
+        "maximum_angle_to_grid_deg": 22.496508705004402
+      },
+      {
+        "radius_m": 60.0,
+        "sampled_windows": 272,
+        "fraction_within_3deg_of_grid": 0.6617647058823529,
+        "median_angle_to_grid_deg": 0.624728478493239,
+        "maximum_angle_to_grid_deg": 22.279289062560863
+      },
+      {
+        "radius_m": 90.0,
+        "sampled_windows": 277,
+        "fraction_within_3deg_of_grid": 0.49458483754512633,
+        "median_angle_to_grid_deg": 3.0252965794682325,
+        "maximum_angle_to_grid_deg": 22.119250471599287
+      }
+    ]
+  },
+  {
+    "case": "formation-6068-width-1.21m-r8-200000y-500dt-inherited-j6.5e-06-facets",
+    "reference": "eight directions of physical source raster, axial directions modulo 45 deg",
+    "observable": "principal axis of actual contiguous wet polygons in circular physical neighbourhoods, sampled every 10 m, variance anisotropy at least four; overlapping windows are not independent",
+    "results": [
+      {
+        "radius_m": 35.0,
+        "sampled_windows": 286,
+        "fraction_within_3deg_of_grid": 0.7622377622377622,
+        "median_angle_to_grid_deg": 0.6330296956723274,
+        "maximum_angle_to_grid_deg": 22.08723855686381
+      },
+      {
+        "radius_m": 60.0,
+        "sampled_windows": 272,
+        "fraction_within_3deg_of_grid": 0.6654411764705882,
+        "median_angle_to_grid_deg": 0.6270163872084993,
+        "maximum_angle_to_grid_deg": 21.805428211234243
+      },
+      {
+        "radius_m": 90.0,
+        "sampled_windows": 276,
+        "fraction_within_3deg_of_grid": 0.5108695652173914,
+        "median_angle_to_grid_deg": 2.7319715418713315,
+        "maximum_angle_to_grid_deg": 22.380871552167747
+      }
+    ]
+  }
+]

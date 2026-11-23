@@ -1,5 +1,1569 @@
 [
   {
+    "folder": "formation-6068-width-1.21m-r1-200000y-250dt-j6.5e-06",
+    "geometry": {
+      "cross": {
+        "200": {
+          "max_single_crossing_m3s": 3.296495644714044,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.3790863188245197,
+          "upstream_node": 33406,
+          "downstream_node": 33405,
+          "directed_downstream_sum_m3s": 3.296573587044905,
+          "directed_upstream_sum_m3s": 0.0,
+          "topographic_area_km2": 79.98000000000002
+        },
+        "500": {
+          "max_single_crossing_m3s": 3.296495644714044,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.3790863188245197,
+          "upstream_node": 33406,
+          "downstream_node": 33405,
+          "directed_downstream_sum_m3s": 3.331469856595935,
+          "directed_upstream_sum_m3s": 0.0027379123727270327,
+          "topographic_area_km2": 79.98000000000002
+        },
+        "1000": {
+          "max_single_crossing_m3s": 3.296495644714044,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.3790863188245197,
+          "upstream_node": 33406,
+          "downstream_node": 33405,
+          "directed_downstream_sum_m3s": 3.3346826330869748,
+          "directed_upstream_sum_m3s": 0.014346337521657884,
+          "topographic_area_km2": 79.98000000000002
+        },
+        "2000": {
+          "max_single_crossing_m3s": 3.296495644714044,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.3790863188245197,
+          "upstream_node": 33406,
+          "downstream_node": 33405,
+          "directed_downstream_sum_m3s": 3.3355682260179975,
+          "directed_upstream_sum_m3s": 1.9467865382727974,
+          "topographic_area_km2": 79.98000000000002
+        },
+        "nearest_0.1m3s": {
+          "distance_m": 19.078534069016385,
+          "xz_m": [
+            24750.0,
+            -32350.0
+          ],
+          "annual_mean_m3s": 3.2977280797536457
+        },
+        "nearest_1m3s": {
+          "distance_m": 19.078534069016385,
+          "xz_m": [
+            24750.0,
+            -32350.0
+          ],
+          "annual_mean_m3s": 3.2977280797536457
+        },
+        "nearest_3m3s": {
+          "distance_m": 19.078534069016385,
+          "xz_m": [
+            24750.0,
+            -32350.0
+          ],
+          "annual_mean_m3s": 3.2977280797536457
+        }
+      },
+      "nearest_node_xz": [
+        24750.0,
+        -32350.0
+      ],
+      "nearby_bed_z": 1240.2779428571835,
+      "nearby_rock_z": 1239.1913571297703,
+      "nearby_cover_m": 1.0865857274131108,
+      "branch_length_m": 3074.8737341529168,
+      "deepest_geometric_depression_on_branch": {
+        "xz": [
+          25850.0,
+          -31650.0
+        ],
+        "distance_to_story_m": 1296.6125266777099,
+        "bottom": 1250.8575566023924,
+        "spill": 1250.8575566023924,
+        "relative_depth_m": 0.0,
+        "bounding_box_m": [],
+        "nodes": 0
+      }
+    },
+    "solid": {
+      "years": 200000.0,
+      "rock0": 1166936985023.3506,
+      "rock1": 1154132133752.9995,
+      "soil0": 0.0,
+      "soil1": 614986081.4927346,
+      "fluvial": 6390612713.162814,
+      "weather": 5997582066.501672,
+      "failed": 416656490.6675456,
+      "bed_out": 4416039828.187766,
+      "fines_out": 2693332944.6386523,
+      "dissolved": 5080492416.002139,
+      "residual": 0.010739684104919434,
+      "geometry_rock_error": 0.01318359375,
+      "geometry_soil_error": 3.62396240234375e-05,
+      "max_iteration_error": 0.0009846843406648986,
+      "steps": 800,
+      "retries": 0,
+      "bank_events": 16262,
+      "max_local_fluvial_residual_m3": 4.799129982302475e-10,
+      "max_step_solid_residual_m3": 0.00023274015764584988,
+      "gravity_out": 23849.940966244056,
+      "loose_face_transfer": 1441803817.6559105,
+      "max_loose_slope_excess_m": 0.0009999967187042103,
+      "loose_transfers": 22439720,
+      "max_loose_transfer_residual_m3": 1.1368683772161603e-10,
+      "max_fluvial_intermediate_reversal_m": 1.7819999717980863,
+      "fluvial_reversal_before_drop_m": 0.1367990544576969,
+      "fluvial_reversal_x_m": 47150.0,
+      "fluvial_reversal_z_m": -24650.0,
+      "fluvial_reversal_receiver_soil_m": 4.1585925072548235,
+      "fluvial_reversal_time_yr": 13000.0,
+      "fluvial_reversal_step_yr": 250.0,
+      "fluvial_intermediate_reversal_observations": 1042,
+      "karst_in_solid_m3": 2266370.244618209,
+      "karst_deposited_solid_m3": 907615.555239077,
+      "karst_out_solid_m3": 1358754.6893791321,
+      "karst_cap_bypass_solid_m3": 225569.56707002773,
+      "fluvial_losing_layer_stop_events": 2251,
+      "max_forming_water_error_m3yr": 2.86102294921875e-05,
+      "last_passage_contacts": 120,
+      "last_passage_depressions": 4,
+      "bounded_bank_sections": 1443,
+      "unconfined_bank_sections": 18,
+      "unresolved_open_candidates": 0,
+      "seconds": 370.7659999999887,
+      "nodes": 141422,
+      "triangles": 281500
+    }
+  },
+  {
+    "folder": "formation-6068-width-1.21m-r1-200000y-500dt-j6.5e-06",
+    "geometry": {
+      "cross": {
+        "200": {
+          "max_single_crossing_m3s": 3.296235907351108,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.3790863188245197,
+          "upstream_node": 33406,
+          "downstream_node": 33405,
+          "directed_downstream_sum_m3s": 3.296313849681969,
+          "directed_upstream_sum_m3s": 0.0,
+          "topographic_area_km2": 79.97666666666667
+        },
+        "500": {
+          "max_single_crossing_m3s": 3.296235907351108,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.3790863188245197,
+          "upstream_node": 33406,
+          "downstream_node": 33405,
+          "directed_downstream_sum_m3s": 3.3312101192329986,
+          "directed_upstream_sum_m3s": 0.0027379123727270327,
+          "topographic_area_km2": 79.97666666666667
+        },
+        "1000": {
+          "max_single_crossing_m3s": 3.296235907351108,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.3790863188245197,
+          "upstream_node": 33406,
+          "downstream_node": 33405,
+          "directed_downstream_sum_m3s": 3.3344228957240385,
+          "directed_upstream_sum_m3s": 0.014346337521657884,
+          "topographic_area_km2": 79.97666666666667
+        },
+        "2000": {
+          "max_single_crossing_m3s": 3.296235907351108,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.3790863188245197,
+          "upstream_node": 33406,
+          "downstream_node": 33405,
+          "directed_downstream_sum_m3s": 3.3353084886550612,
+          "directed_upstream_sum_m3s": 1.9473371799170167,
+          "topographic_area_km2": 79.97666666666667
+        },
+        "nearest_0.1m3s": {
+          "distance_m": 19.078534069016385,
+          "xz_m": [
+            24750.0,
+            -32350.0
+          ],
+          "annual_mean_m3s": 3.2974683423907094
+        },
+        "nearest_1m3s": {
+          "distance_m": 19.078534069016385,
+          "xz_m": [
+            24750.0,
+            -32350.0
+          ],
+          "annual_mean_m3s": 3.2974683423907094
+        },
+        "nearest_3m3s": {
+          "distance_m": 19.078534069016385,
+          "xz_m": [
+            24750.0,
+            -32350.0
+          ],
+          "annual_mean_m3s": 3.2974683423907094
+        }
+      },
+      "nearest_node_xz": [
+        24750.0,
+        -32350.0
+      ],
+      "nearby_bed_z": 1240.0730130089887,
+      "nearby_rock_z": 1239.0586016947182,
+      "nearby_cover_m": 1.014411314270444,
+      "branch_length_m": 3074.8737341529168,
+      "deepest_geometric_depression_on_branch": {
+        "xz": [
+          25850.0,
+          -31650.0
+        ],
+        "distance_to_story_m": 1296.6125266777099,
+        "bottom": 1250.6383190332674,
+        "spill": 1250.6383190332674,
+        "relative_depth_m": 0.0,
+        "bounding_box_m": [],
+        "nodes": 0
+      }
+    },
+    "solid": {
+      "years": 200000.0,
+      "rock0": 1166936985023.3506,
+      "rock1": 1154172047838.844,
+      "soil0": 0.0,
+      "soil1": 614594033.9676533,
+      "fluvial": 6360096014.93434,
+      "weather": 5990871037.746211,
+      "failed": 413970131.8019911,
+      "bed_out": 4394061212.946141,
+      "fines_out": 2676837465.4073052,
+      "dissolved": 5079444472.184802,
+      "residual": -0.023362159729003906,
+      "geometry_rock_error": -0.02294921875,
+      "geometry_soil_error": -2.3603439331054688e-05,
+      "max_iteration_error": 0.000989537437362742,
+      "steps": 400,
+      "retries": 0,
+      "bank_events": 16154,
+      "max_local_fluvial_residual_m3": 1.0587086762825493e-09,
+      "max_step_solid_residual_m3": 0.0003646233619463146,
+      "gravity_out": 23373.121829536147,
+      "loose_face_transfer": 1363113553.5623484,
+      "max_loose_slope_excess_m": 0.000999998234149757,
+      "loose_transfers": 11692132,
+      "max_loose_transfer_residual_m3": 1.1368683772161603e-10,
+      "max_fluvial_intermediate_reversal_m": 3.5224107318185816,
+      "fluvial_reversal_before_drop_m": 0.2783770240478134,
+      "fluvial_reversal_x_m": 47150.0,
+      "fluvial_reversal_z_m": -24650.0,
+      "fluvial_reversal_receiver_soil_m": 6.228013595863397,
+      "fluvial_reversal_time_yr": 12000.0,
+      "fluvial_reversal_step_yr": 500.0,
+      "fluvial_intermediate_reversal_observations": 483,
+      "karst_in_solid_m3": 3356130.096196368,
+      "karst_deposited_solid_m3": 1074278.1407123927,
+      "karst_out_solid_m3": 2281851.9554839763,
+      "karst_cap_bypass_solid_m3": 603786.9073857907,
+      "fluvial_losing_layer_stop_events": 2194,
+      "max_forming_water_error_m3yr": 2.6702880859375e-05,
+      "last_passage_contacts": 132,
+      "last_passage_depressions": 2,
+      "bounded_bank_sections": 1432,
+      "unconfined_bank_sections": 17,
+      "unresolved_open_candidates": 0,
+      "seconds": 193.56299999999464,
+      "nodes": 141422,
+      "triangles": 281500
+    },
+    "opening": {
+      "node": 6068,
+      "day": 85,
+      "hour": 7.5,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "e23189e3d6a8673a0c86408edf5dad31822e30ddd19952b7c3bdd7e38da347b1",
+      "bed_sha256": "efd32a9c06ca5d89a81b2c340be14a1a5460251b8e9750ab3805690d4b9caa41",
+      "weather_sha256": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+      "kernel_sha256": "4743d6321ac3c1d049bfa223ad59bd4a65568ef868bd74534220dc6a1c23ba82",
+      "step": 5400.0,
+      "source_cells": 75394,
+      "seconds": 220.07799999999406,
+      "budget": {
+        "initial": 0.0,
+        "input": 13784971.300148454,
+        "final": 1020548.7571784491,
+        "outlet": 12690964.363231294,
+        "evap": 5693.45020721675,
+        "seep": 67764.72953150245,
+        "residual": -8.381903171539307e-09,
+        "substeps": 1411,
+        "retries": 2,
+        "maximum_surface_froude": 1.5345731787689478
+      },
+      "study_points": [],
+      "extra_basins": [],
+      "include_largest_surface_basin": true,
+      "included_area_m2": 703750000.0,
+      "full_area_m2": 703750000.0,
+      "minimum_divide_freeboard_m": 1e+100,
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            0.38488417960602606,
+            7.674164172763255
+          ]
+        ],
+        "central_wet_interval_m": null,
+        "total_wet_width_m": 7.289279993157226,
+        "total_wet_area_m2": 7.382110162392336,
+        "maximum_depth_m": 2.025470326101413,
+        "wet_at_window_edge": false
+      },
+      "passage_count": 137,
+      "total_passage_capacity_m3": 23244298.217771158
+    },
+    "path": {
+      "gauge": 34641,
+      "gauge_q_m3s": 9.78198092637683,
+      "length_m": 2862.741699796954,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 2.1808967657314042,
+      "length_on_over_12p5m_support_m": 2862.741699796954,
+      "submersed_links": 39,
+      "links": 39,
+      "section_q_m3s": 18.044986475017577
+    },
+    "valley": {
+      "terrain_basins_within_1250m_in_same_topographic_valley": [
+        {
+          "spill": 1274.0021291860508,
+          "bottom": 38476,
+          "rim_depth_m": 0.006248747806694155,
+          "max_volume_m3": 0.0019191194477818827,
+          "full_area_m2": 0.9213621122519131,
+          "distance_m": 992.9753269845128,
+          "xz_m": [
+            25250.0,
+            -31450.0
+          ],
+          "actual_below_sill_m3": 0.0019191194477818827,
+          "wet_below_sill_m2": 0.9213621122519131,
+          "with_surface_contact_to_story_m3": 0.0
+        }
+      ],
+      "connected_sections_25m": [
+        {
+          "along_m": -500.0,
+          "center_xz_m": [
+            25162.132034355964,
+            -32337.867965644036
+          ],
+          "width_m": 6.1829327267771035,
+          "area_m2": 6.208622717578526,
+          "max_depth_m": 2.008309969374295,
+          "signed_flow_m3s": 17.97421495478649,
+          "mean_speed_ms": 2.8950406188953863,
+          "froude": 0.922401039162124
+        },
+        {
+          "along_m": -475.0,
+          "center_xz_m": [
+            25144.4543648263,
+            -32355.5456351737
+          ],
+          "width_m": 4.869408626974602,
+          "area_m2": 2.407902389293642,
+          "max_depth_m": 0.9889917128559773,
+          "signed_flow_m3s": 17.99344565208358,
+          "mean_speed_ms": 7.472664063164934,
+          "froude": 3.392810681216348
+        },
+        {
+          "along_m": -450.0,
+          "center_xz_m": [
+            25126.776695296638,
+            -32373.223304703362
+          ],
+          "width_m": 5.696588322887107,
+          "area_m2": 3.2954604704819035,
+          "max_depth_m": 1.156994426731444,
+          "signed_flow_m3s": 17.99344565208358,
+          "mean_speed_ms": 5.460070243067535,
+          "froude": 2.2919919636740227
+        },
+        {
+          "along_m": -425.0,
+          "center_xz_m": [
+            25109.099025766973,
+            -32390.900974233027
+          ],
+          "width_m": 6.523768018798702,
+          "area_m2": 4.321986985444804,
+          "max_depth_m": 1.3249971406066834,
+          "signed_flow_m3s": 17.99344565208358,
+          "mean_speed_ms": 4.1632345753655144,
+          "froude": 1.6330666328224717
+        },
+        {
+          "along_m": -400.0,
+          "center_xz_m": [
+            25091.421356237308,
+            -32408.578643762692
+          ],
+          "width_m": 7.335975219886395,
+          "area_m2": 5.465150766963516,
+          "max_depth_m": 1.4899588952123395,
+          "signed_flow_m3s": 17.99515348353407,
+          "mean_speed_ms": 3.292709433070651,
+          "froude": 1.2179985136919727
+        },
+        {
+          "along_m": -375.0,
+          "center_xz_m": [
+            25073.743686707647,
+            -32426.256313292353
+          ],
+          "width_m": 8.179248161316275,
+          "area_m2": 6.754812567853057,
+          "max_depth_m": 1.6516952254364696,
+          "signed_flow_m3s": 17.99515348353407,
+          "mean_speed_ms": 2.6640492689871382,
+          "froude": 0.9359610800061514
+        },
+        {
+          "along_m": -350.0,
+          "center_xz_m": [
+            25056.066017177982,
+            -32443.933982822018
+          ],
+          "width_m": 9.369995944536797,
+          "area_m2": 8.495923161118503,
+          "max_depth_m": 1.8134315556608271,
+          "signed_flow_m3s": 18.01674313180697,
+          "mean_speed_ms": 2.12063395467845,
+          "froude": 0.7110425995250387
+        },
+        {
+          "along_m": -325.0,
+          "center_xz_m": [
+            25033.578643762692,
+            -32450.0
+          ],
+          "width_m": 5.214168944381397,
+          "area_m2": 4.148800593792119,
+          "max_depth_m": 1.5913785685931998,
+          "signed_flow_m3s": 18.01674313180697,
+          "mean_speed_ms": 4.342638968661341,
+          "froude": 1.554355985937315
+        },
+        {
+          "along_m": -300.0,
+          "center_xz_m": [
+            25008.578643762692,
+            -32450.0
+          ],
+          "width_m": 5.587062584137358,
+          "area_m2": 4.918683215051441,
+          "max_depth_m": 1.7607625410987566,
+          "signed_flow_m3s": 18.01674313180697,
+          "mean_speed_ms": 3.662920001978323,
+          "froude": 1.2464081259305244
+        },
+        {
+          "along_m": -275.0,
+          "center_xz_m": [
+            24983.578643762692,
+            -32450.0
+          ],
+          "width_m": 6.111817800781845,
+          "area_m2": 5.898283991022354,
+          "max_depth_m": 1.9301465136043134,
+          "signed_flow_m3s": 18.03038292938197,
+          "mean_speed_ms": 3.056886198905582,
+          "froude": 0.9934982980129372
+        },
+        {
+          "along_m": -250.0,
+          "center_xz_m": [
+            24958.578643762692,
+            -32450.0
+          ],
+          "width_m": 6.648179103964745,
+          "area_m2": 6.978953473464649,
+          "max_depth_m": 2.0995304861098703,
+          "signed_flow_m3s": 18.03038292938197,
+          "mean_speed_ms": 2.583536772087252,
+          "froude": 0.8050750128185983
+        },
+        {
+          "along_m": -225.0,
+          "center_xz_m": [
+            24933.578643762692,
+            -32450.0
+          ],
+          "width_m": 5.066129011568307,
+          "area_m2": 3.636555602988135,
+          "max_depth_m": 1.4356449998488188,
+          "signed_flow_m3s": 18.03038292938197,
+          "mean_speed_ms": 4.958093563746562,
+          "froude": 1.8684144644694212
+        },
+        {
+          "along_m": -200.0,
+          "center_xz_m": [
+            24908.578643762692,
+            -32450.0
+          ],
+          "width_m": 5.709170582452059,
+          "area_m2": 4.618317439198737,
+          "max_depth_m": 1.6178695083451657,
+          "signed_flow_m3s": 18.03038292938197,
+          "mean_speed_ms": 3.904102125234203,
+          "froude": 1.3858980548235433
+        },
+        {
+          "along_m": -175.0,
+          "center_xz_m": [
+            24883.578643762692,
+            -32450.0
+          ],
+          "width_m": 6.397777718614231,
+          "area_m2": 5.758268175554569,
+          "max_depth_m": 1.8000940168415127,
+          "signed_flow_m3s": 18.037056583710157,
+          "mean_speed_ms": 3.132375227031353,
+          "froude": 1.0541633350840744
+        },
+        {
+          "along_m": -150.0,
+          "center_xz_m": [
+            24858.578643762692,
+            -32450.0
+          ],
+          "width_m": 7.368945026469721,
+          "area_m2": 7.303760756047729,
+          "max_depth_m": 1.9823185253376323,
+          "signed_flow_m3s": 18.037056583710157,
+          "mean_speed_ms": 2.469557422013713,
+          "froude": 0.7919796344870893
+        },
+        {
+          "along_m": -125.0,
+          "center_xz_m": [
+            24838.388347648317,
+            -32438.388347648317
+          ],
+          "width_m": 4.50619070228778,
+          "area_m2": 2.751173489778754,
+          "max_depth_m": 1.2210639413826812,
+          "signed_flow_m3s": 18.037056583710157,
+          "mean_speed_ms": 6.5561320108390095,
+          "froude": 2.6789152875769213
+        },
+        {
+          "along_m": -100.0,
+          "center_xz_m": [
+            24820.710678118656,
+            -32420.710678118656
+          ],
+          "width_m": 5.049091447777129,
+          "area_m2": 3.561428447890324,
+          "max_depth_m": 1.410720516641959,
+          "signed_flow_m3s": 18.041490692923837,
+          "mean_speed_ms": 5.065801814328472,
+          "froude": 1.9257867668142579
+        },
+        {
+          "along_m": -75.0,
+          "center_xz_m": [
+            24803.03300858899,
+            -32403.03300858899
+          ],
+          "width_m": 5.718565186952843,
+          "area_m2": 4.575930361871622,
+          "max_depth_m": 1.6003770919012368,
+          "signed_flow_m3s": 18.041490692923837,
+          "mean_speed_ms": 3.9426934560133047,
+          "froude": 1.4072211153622796
+        },
+        {
+          "along_m": -50.0,
+          "center_xz_m": [
+            24785.355339059326,
+            -32385.355339059326
+          ],
+          "width_m": 6.398816782679647,
+          "area_m2": 5.729340121230468,
+          "max_depth_m": 1.7907498576107628,
+          "signed_flow_m3s": 18.043121480277208,
+          "mean_speed_ms": 3.149249494443028,
+          "froude": 1.062600705221349
+        },
+        {
+          "along_m": -25.0,
+          "center_xz_m": [
+            24767.677669529665,
+            -32367.677669529665
+          ],
+          "width_m": 7.079598392715424,
+          "area_m2": 7.013301320892357,
+          "max_depth_m": 1.9812709512191304,
+          "signed_flow_m3s": 18.043121480277208,
+          "mean_speed_ms": 2.5727001671135157,
+          "froude": 0.8252731825198131
+        },
+        {
+          "along_m": 0.0,
+          "center_xz_m": [
+            24750.0,
+            -32350.0
+          ],
+          "width_m": 6.759554569126237,
+          "area_m2": 6.306255695165688,
+          "max_depth_m": 1.935870425574194,
+          "signed_flow_m3s": 18.04581466724201,
+          "mean_speed_ms": 2.8615735770238033,
+          "froude": 0.9458966004600716
+        },
+        {
+          "along_m": 25.0,
+          "center_xz_m": [
+            24732.322330470335,
+            -32332.322330470335
+          ],
+          "width_m": 3.6934881008053644,
+          "area_m2": 2.2293529029933943,
+          "max_depth_m": 1.2071802275509071,
+          "signed_flow_m3s": 18.048541590714716,
+          "mean_speed_ms": 8.095865650736856,
+          "froude": 3.327037760181345
+        },
+        {
+          "along_m": 50.0,
+          "center_xz_m": [
+            24714.644660940674,
+            -32314.644660940674
+          ],
+          "width_m": 4.269842836665925,
+          "area_m2": 2.9794026071131583,
+          "max_depth_m": 1.39555609940885,
+          "signed_flow_m3s": 18.048541590714716,
+          "mean_speed_ms": 6.057771966643523,
+          "froude": 2.315366608016422
+        },
+        {
+          "along_m": 75.0,
+          "center_xz_m": [
+            24696.96699141101,
+            -32296.96699141101
+          ],
+          "width_m": 4.848011675905454,
+          "area_m2": 3.8408975912520207,
+          "max_depth_m": 1.5845248930984326,
+          "signed_flow_m3s": 18.05017066169154,
+          "mean_speed_ms": 4.699466786826698,
+          "froude": 1.6856971227702262
+        },
+        {
+          "along_m": 100.0,
+          "center_xz_m": [
+            24679.289321881344,
+            -32279.289321881344
+          ],
+          "width_m": 5.445811424822809,
+          "area_m2": 4.836851442588065,
+          "max_depth_m": 1.7763565666416525,
+          "signed_flow_m3s": 18.05017066169154,
+          "mean_speed_ms": 3.7318017466406603,
+          "froude": 1.2642529767746136
+        },
+        {
+          "along_m": 125.0,
+          "center_xz_m": [
+            24661.611652351683,
+            -32261.611652351683
+          ],
+          "width_m": 6.228953724845442,
+          "area_m2": 6.129876734948986,
+          "max_depth_m": 1.9681882401850999,
+          "signed_flow_m3s": 18.07390919547409,
+          "mean_speed_ms": 2.9484947213419788,
+          "froude": 0.9489591822585174
+        },
+        {
+          "along_m": 150.0,
+          "center_xz_m": [
+            24641.42135623731,
+            -32250.0
+          ],
+          "width_m": 4.298492805004447,
+          "area_m2": 2.7152383085276046,
+          "max_depth_m": 1.2633476700439132,
+          "signed_flow_m3s": 18.07390919547409,
+          "mean_speed_ms": 6.656472523502016,
+          "froude": 2.6740145489596046
+        },
+        {
+          "along_m": 175.0,
+          "center_xz_m": [
+            24616.42135623731,
+            -32250.0
+          ],
+          "width_m": 4.8272156420799135,
+          "area_m2": 3.5858921969000557,
+          "max_depth_m": 1.4857012592008232,
+          "signed_flow_m3s": 18.07390919547409,
+          "mean_speed_ms": 5.0402823629496405,
+          "froude": 1.8671108325411678
+        },
+        {
+          "along_m": 200.0,
+          "center_xz_m": [
+            24591.42135623731,
+            -32250.0
+          ],
+          "width_m": 5.51562208284433,
+          "area_m2": 4.710483420671574,
+          "max_depth_m": 1.7080548483577331,
+          "signed_flow_m3s": 18.081145051585015,
+          "mean_speed_ms": 3.8384903282404896,
+          "froude": 1.3261433078704583
+        },
+        {
+          "along_m": 225.0,
+          "center_xz_m": [
+            24566.42135623731,
+            -32250.0
+          ],
+          "width_m": 6.4288992327450085,
+          "area_m2": 6.205190081786895,
+          "max_depth_m": 1.930408437514643,
+          "signed_flow_m3s": 18.081145051585015,
+          "mean_speed_ms": 2.9138744846279114,
+          "froude": 0.9469501155315844
+        },
+        {
+          "along_m": 250.0,
+          "center_xz_m": [
+            24543.933982822018,
+            -32256.066017177982
+          ],
+          "width_m": 3.642329558833002,
+          "area_m2": 2.0738337810110155,
+          "max_depth_m": 1.138740329513439,
+          "signed_flow_m3s": 18.081145051585015,
+          "mean_speed_ms": 8.71870504625027,
+          "froude": 3.6890974617856145
+        },
+        {
+          "along_m": 275.0,
+          "center_xz_m": [
+            24526.256313292353,
+            -32273.743686707647
+          ],
+          "width_m": 4.1814243714124615,
+          "area_m2": 2.8596431758676073,
+          "max_depth_m": 1.3677842389872694,
+          "signed_flow_m3s": 18.083826741365108,
+          "mean_speed_ms": 6.323805324375314,
+          "froude": 2.44146323339127
+        },
+        {
+          "along_m": 300.0,
+          "center_xz_m": [
+            24508.578643762692,
+            -32291.421356237308
+          ],
+          "width_m": 4.845900248557953,
+          "area_m2": 3.8690349607659895,
+          "max_depth_m": 1.5968281484610998,
+          "signed_flow_m3s": 18.083826741365108,
+          "mean_speed_ms": 4.673988972636443,
+          "froude": 1.6700869702626358
+        },
+        {
+          "along_m": 325.0,
+          "center_xz_m": [
+            24490.900974233027,
+            -32309.099025766973
+          ],
+          "width_m": 5.475811805288668,
+          "area_m2": 4.940270640892386,
+          "max_depth_m": 1.8043975273660635,
+          "signed_flow_m3s": 18.085392374330073,
+          "mean_speed_ms": 3.6608100423954135,
+          "froude": 1.2305282163264986
+        },
+        {
+          "along_m": 350.0,
+          "center_xz_m": [
+            24473.223304703362,
+            -32326.776695296638
+          ],
+          "width_m": 6.0442815934446585,
+          "area_m2": 6.019259853325175,
+          "max_depth_m": 1.991720524686798,
+          "signed_flow_m3s": 18.085392374330073,
+          "mean_speed_ms": 3.0045874102509953,
+          "froude": 0.9612827252550916
+        },
+        {
+          "along_m": 375.0,
+          "center_xz_m": [
+            24455.5456351737,
+            -32344.4543648263
+          ],
+          "width_m": 6.612751381601202,
+          "area_m2": 7.204736530362981,
+          "max_depth_m": 2.1790435220077597,
+          "signed_flow_m3s": 18.085392374330073,
+          "mean_speed_ms": 2.5102087075790567,
+          "froude": 0.7678163815325986
+        },
+        {
+          "along_m": 400.0,
+          "center_xz_m": [
+            24437.867965644036,
+            -32362.132034355964
+          ],
+          "width_m": 3.725550891847305,
+          "area_m2": 2.2618274850457847,
+          "max_depth_m": 1.2142244466424472,
+          "signed_flow_m3s": 18.08959109082199,
+          "mean_speed_ms": 7.997776669716177,
+          "froude": 3.2771798854057406
+        },
+        {
+          "along_m": 425.0,
+          "center_xz_m": [
+            24420.19029611437,
+            -32379.80970388563
+          ],
+          "width_m": 4.292569518005245,
+          "area_m2": 3.0027083458147867,
+          "max_depth_m": 1.3990260766749998,
+          "signed_flow_m3s": 18.08959109082199,
+          "mean_speed_ms": 6.024424954902961,
+          "froude": 2.299763559960016
+        },
+        {
+          "along_m": 450.0,
+          "center_xz_m": [
+            24402.51262658471,
+            -32397.48737341529
+          ],
+          "width_m": 4.8595881441625455,
+          "area_m2": 3.8483751729555347,
+          "max_depth_m": 1.583827706707325,
+          "signed_flow_m3s": 18.08959109082199,
+          "mean_speed_ms": 4.700578887928244,
+          "froude": 1.6864670942074884
+        },
+        {
+          "along_m": 475.0,
+          "center_xz_m": [
+            24384.834957055045,
+            -32415.165042944955
+          ],
+          "width_m": 5.433306205117194,
+          "area_m2": 4.8105696009042,
+          "max_depth_m": 1.7707706576056808,
+          "signed_flow_m3s": 18.091134560688346,
+          "mean_speed_ms": 3.7607052930463607,
+          "froude": 1.2760527771096895
+        },
+        {
+          "along_m": 500.0,
+          "center_xz_m": [
+            24367.15728752538,
+            -32432.84271247462
+          ],
+          "width_m": 6.357387559180571,
+          "area_m2": 6.224099824534225,
+          "max_depth_m": 1.958068394161728,
+          "signed_flow_m3s": 18.39399025410593,
+          "mean_speed_ms": 2.9552852256000617,
+          "froude": 0.9535993976558835
+        }
+      ],
+      "definition": "actual water clipped below each natural spill in the registered drainage; widths and speeds use physical surface component",
+      "time": 85,
+      "total_measured_basins": 1
+    }
+  },
+  {
+    "folder": "formation-6068-width-1.21m-r1-200000y-500dt-j6.5e-06-facets",
+    "geometry": {
+      "cross": {
+        "200": {
+          "max_single_crossing_m3s": 3.289981639998439,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.3790863188245197,
+          "upstream_node": 33406,
+          "downstream_node": 33405,
+          "directed_downstream_sum_m3s": 3.2900595823293,
+          "directed_upstream_sum_m3s": 0.00015394739513184167,
+          "topographic_area_km2": 79.8566666666667
+        },
+        "500": {
+          "max_single_crossing_m3s": 3.289981639998439,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.3790863188245197,
+          "upstream_node": 33406,
+          "downstream_node": 33405,
+          "directed_downstream_sum_m3s": 3.322908606699534,
+          "directed_upstream_sum_m3s": 0.002422183419170974,
+          "topographic_area_km2": 79.8566666666667
+        },
+        "1000": {
+          "max_single_crossing_m3s": 3.289981639998439,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.3790863188245197,
+          "upstream_node": 33406,
+          "downstream_node": 33405,
+          "directed_downstream_sum_m3s": 3.3250196749746337,
+          "directed_upstream_sum_m3s": 0.014185496111745906,
+          "topographic_area_km2": 79.8566666666667
+        },
+        "2000": {
+          "max_single_crossing_m3s": 3.289981639998439,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.3790863188245197,
+          "upstream_node": 33406,
+          "downstream_node": 33405,
+          "directed_downstream_sum_m3s": 3.325827678584267,
+          "directed_upstream_sum_m3s": 1.9313460436833036,
+          "topographic_area_km2": 79.8566666666667
+        },
+        "nearest_0.1m3s": {
+          "distance_m": 19.078534069016385,
+          "xz_m": [
+            24750.0,
+            -32350.0
+          ],
+          "annual_mean_m3s": 3.291294656610712
+        },
+        "nearest_1m3s": {
+          "distance_m": 19.078534069016385,
+          "xz_m": [
+            24750.0,
+            -32350.0
+          ],
+          "annual_mean_m3s": 3.291294656610712
+        },
+        "nearest_3m3s": {
+          "distance_m": 19.078534069016385,
+          "xz_m": [
+            24750.0,
+            -32350.0
+          ],
+          "annual_mean_m3s": 3.291294656610712
+        }
+      },
+      "nearest_node_xz": [
+        24750.0,
+        -32350.0
+      ],
+      "nearby_bed_z": 1240.3696275454727,
+      "nearby_rock_z": 1239.2978221663432,
+      "nearby_cover_m": 1.0718053791295505,
+      "branch_length_m": 3074.8737341529168,
+      "deepest_geometric_depression_on_branch": {
+        "xz": [
+          25850.0,
+          -31650.0
+        ],
+        "distance_to_story_m": 1296.6125266777099,
+        "bottom": 1250.9504656226059,
+        "spill": 1250.9504656226059,
+        "relative_depth_m": 0.0,
+        "bounding_box_m": [],
+        "nodes": 0
+      }
+    },
+    "solid": {
+      "years": 200000.0,
+      "rock0": 1166936985023.3506,
+      "rock1": 1153854701500.386,
+      "soil0": 0.0,
+      "soil1": 615970190.8112468,
+      "fluvial": 6667527735.9522085,
+      "weather": 6013130394.279643,
+      "failed": 401625392.701469,
+      "bed_out": 4567612716.670289,
+      "fines_out": 2813005220.649051,
+      "dissolved": 5085695394.823182,
+      "residual": -0.020447611808776855,
+      "geometry_rock_error": 0.045654296875,
+      "geometry_soil_error": -2.8371810913085938e-05,
+      "max_iteration_error": 0.000999947595573758,
+      "steps": 400,
+      "retries": 0,
+      "bank_events": 15113,
+      "max_local_fluvial_residual_m3": 9.77880887376159e-10,
+      "max_step_solid_residual_m3": 0.0003971995827711794,
+      "gravity_out": 27653.97354030209,
+      "loose_face_transfer": 1366573729.189444,
+      "max_loose_slope_excess_m": 0.0009999988021291983,
+      "loose_transfers": 11395135,
+      "max_loose_transfer_residual_m3": 1.1368683772161603e-10,
+      "max_fluvial_intermediate_reversal_m": 4.570828077206443,
+      "fluvial_reversal_before_drop_m": 0.08328147227030058,
+      "fluvial_reversal_x_m": 33850.0,
+      "fluvial_reversal_z_m": -40650.0,
+      "fluvial_reversal_receiver_soil_m": 11.70019448438219,
+      "fluvial_reversal_time_yr": 39500.0,
+      "fluvial_reversal_step_yr": 500.0,
+      "fluvial_intermediate_reversal_observations": 401,
+      "karst_in_solid_m3": 4195952.29470823,
+      "karst_deposited_solid_m3": 1223551.5366351623,
+      "karst_out_solid_m3": 2972400.758073068,
+      "karst_cap_bypass_solid_m3": 874424.6107189531,
+      "fluvial_losing_layer_stop_events": 2346,
+      "max_forming_water_error_m3yr": 3.24249267578125e-05,
+      "last_passage_contacts": 131,
+      "last_passage_depressions": 2,
+      "bounded_bank_sections": 1390,
+      "unconfined_bank_sections": 13,
+      "unresolved_open_candidates": 0,
+      "seconds": 408.7189999999973,
+      "nodes": 141422,
+      "triangles": 281500
+    },
+    "opening": {
+      "node": 6068,
+      "day": 85,
+      "hour": 7.5,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "e23189e3d6a8673a0c86408edf5dad31822e30ddd19952b7c3bdd7e38da347b1",
+      "bed_sha256": "3d40f3d749e95934ae594e21af2e30f1184119d6fb2ac4c8b24c2dea3e856e98",
+      "weather_sha256": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+      "kernel_sha256": "4743d6321ac3c1d049bfa223ad59bd4a65568ef868bd74534220dc6a1c23ba82",
+      "step": 5400.0,
+      "source_cells": 74851,
+      "seconds": 228.125,
+      "budget": {
+        "initial": 0.0,
+        "input": 13791858.256496202,
+        "final": 971190.075587943,
+        "outlet": 12749910.986771796,
+        "evap": 5463.768812381068,
+        "seep": 65293.42532408711,
+        "residual": -5.3551048040390015e-09,
+        "substeps": 1421,
+        "retries": 9,
+        "maximum_surface_froude": 1.5680152211128824
+      },
+      "study_points": [],
+      "extra_basins": [],
+      "include_largest_surface_basin": true,
+      "included_area_m2": 703750000.0,
+      "full_area_m2": 703750000.0,
+      "minimum_divide_freeboard_m": 1e+100,
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            0.45093739597431703,
+            7.89717454524577
+          ]
+        ],
+        "central_wet_interval_m": null,
+        "total_wet_width_m": 7.446237149271451,
+        "total_wet_area_m2": 7.500418105670539,
+        "maximum_depth_m": 2.0145525734174043,
+        "wet_at_window_edge": false
+      },
+      "passage_count": 133,
+      "total_passage_capacity_m3": 22615487.85264165
+    },
+    "path": {
+      "gauge": 34541,
+      "gauge_q_m3s": 10.167363372980702,
+      "length_m": 2862.741699796954,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 2.1665052346800167,
+      "length_on_over_12p5m_support_m": 2862.741699796954,
+      "submersed_links": 39,
+      "links": 39,
+      "section_q_m3s": 18.01071909941767
+    }
+  },
+  {
+    "folder": "formation-6068-width-1.21m-r16-0y-500dt-actual-j6.5e-06",
+    "geometry": {
+      "cross": {
+        "200": {
+          "max_single_crossing_m3s": 3.2863682399528606,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 47347,
+          "downstream_node": 47346,
+          "directed_downstream_sum_m3s": 3.286813916427396,
+          "directed_upstream_sum_m3s": 4.810201074332075e-05,
+          "topographic_area_km2": 79.81486328125025
+        },
+        "500": {
+          "max_single_crossing_m3s": 3.2863682399528606,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 47347,
+          "downstream_node": 47346,
+          "directed_downstream_sum_m3s": 3.3229048919762953,
+          "directed_upstream_sum_m3s": 0.0027748630328515494,
+          "topographic_area_km2": 79.81486328125025
+        },
+        "1000": {
+          "max_single_crossing_m3s": 3.2863682399528606,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 47347,
+          "downstream_node": 47346,
+          "directed_downstream_sum_m3s": 3.326218559160033,
+          "directed_upstream_sum_m3s": 0.01479848941901105,
+          "topographic_area_km2": 79.81486328125025
+        },
+        "2000": {
+          "max_single_crossing_m3s": 3.2863682399528606,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 47347,
+          "downstream_node": 47346,
+          "directed_downstream_sum_m3s": 3.327407579991501,
+          "directed_upstream_sum_m3s": 1.9405452606759817,
+          "topographic_area_km2": 79.81486328125025
+        },
+        "nearest_0.1m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.286415450046201
+        },
+        "nearest_1m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.286415450046201
+        },
+        "nearest_3m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.286415450046201
+        }
+      },
+      "nearest_node_xz": [
+        24765.625,
+        -32359.375
+      ],
+      "nearby_bed_z": 1254.1057954902774,
+      "nearby_rock_z": 1254.1057954902774,
+      "nearby_cover_m": 0.0,
+      "branch_length_m": 3026.8882995925183,
+      "deepest_geometric_depression_on_branch": {
+        "xz": [
+          25150.0,
+          -32350.0
+        ],
+        "distance_to_story_m": 384.5032563119189,
+        "bottom": 1239.5867343464797,
+        "spill": 1250.7681047265369,
+        "relative_depth_m": 11.18137038005716,
+        "bounding_box_m": [
+          765.625,
+          475.0
+        ],
+        "nodes": 614
+      }
+    },
+    "solid": {
+      "years": 0,
+      "steps": 0,
+      "residual": 0.0,
+      "retries": 0,
+      "scope": "unaltered pre-erosion rock and soil control",
+      "bounded_bank_sections": 0,
+      "unconfined_bank_sections": 0,
+      "unresolved_open_candidates": 0,
+      "seconds": 1.8429999999934807,
+      "nodes": 188300,
+      "triangles": 375256
+    },
+    "opening": {
+      "node": 6068,
+      "day": 85,
+      "hour": 7.5,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "e23189e3d6a8673a0c86408edf5dad31822e30ddd19952b7c3bdd7e38da347b1",
+      "bed_sha256": "38b166fba5dc1c8e2ffbb39fa86dbcaaf41350c08d784d46f9b917e07b7d201f",
+      "weather_sha256": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+      "kernel_sha256": "4743d6321ac3c1d049bfa223ad59bd4a65568ef868bd74534220dc6a1c23ba82",
+      "step": 5400.0,
+      "source_cells": 96718,
+      "seconds": 600.5,
+      "budget": {
+        "initial": 0.0,
+        "input": 13592769.912452355,
+        "final": 7238409.478269653,
+        "outlet": 6011980.872004188,
+        "evap": 22552.413365467826,
+        "seep": 319827.14881305903,
+        "residual": -1.3969838619232178e-08,
+        "substeps": 1419,
+        "retries": 9,
+        "maximum_surface_froude": 3.4465521543980073
+      },
+      "study_points": [],
+      "extra_basins": [],
+      "include_largest_surface_basin": true,
+      "included_area_m2": 703750000.0,
+      "full_area_m2": 703750000.0,
+      "minimum_divide_freeboard_m": 1e+100,
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            1.1838759290270642,
+            6.3997464109954825
+          ]
+        ],
+        "central_wet_interval_m": null,
+        "total_wet_width_m": 5.215870481968418,
+        "total_wet_area_m2": 4.994313710304539,
+        "maximum_depth_m": 1.9131877177590013,
+        "wet_at_window_edge": false
+      },
+      "passage_count": 193,
+      "total_passage_capacity_m3": 204161.3066042017
+    },
+    "path": {
+      "gauge": 48969,
+      "gauge_q_m3s": 4.052020545062405,
+      "length_m": 3059.0805345617628,
+      "longest_depth_gt3_m": 626.2378718675795,
+      "maximum_depth_m": 12.678896319228443,
+      "length_on_over_12p5m_support_m": 0.0,
+      "submersed_links": 636,
+      "links": 636,
+      "section_q_m3s": 6.89616801886173
+    }
+  },
+  {
+    "folder": "formation-6068-width-1.21m-r16-0y-500dt-actual-j6.5e-06-no-precut",
+    "geometry": null,
+    "solid": {
+      "years": 0,
+      "steps": 0,
+      "residual": 0.0,
+      "retries": 0,
+      "scope": "unaltered pre-erosion rock and soil control",
+      "bounded_bank_sections": 0,
+      "unconfined_bank_sections": 0,
+      "unresolved_open_candidates": 0,
+      "seconds": 1.3589999999967404,
+      "nodes": 188300,
+      "triangles": 375256
+    },
+    "opening": {
+      "node": 6068,
+      "day": 85,
+      "hour": 7.5,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "0351dae3d7978a27b54d07f8602a2d76d371b2073c95307f572b0ad5071b2af3",
+      "bed_sha256": "5bcff8a74ba62c9ee296ce4161e40d79d395f247051a1b61fbdbbb388157fb59",
+      "weather_sha256": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+      "kernel_sha256": "4743d6321ac3c1d049bfa223ad59bd4a65568ef868bd74534220dc6a1c23ba82",
+      "step": 5400.0,
+      "source_cells": 94876,
+      "seconds": 630.9220000000205,
+      "budget": {
+        "initial": 0.0,
+        "input": 13570553.879310003,
+        "final": 5074664.684158002,
+        "outlet": 7280549.562494055,
+        "evap": 76113.95785295781,
+        "seep": 1139225.674804977,
+        "residual": 1.1175870895385742e-08,
+        "substeps": 1410,
+        "retries": 1,
+        "maximum_surface_froude": 1.090673739762391
+      },
+      "study_points": [],
+      "extra_basins": [],
+      "include_largest_surface_basin": true,
+      "included_area_m2": 703750000.0,
+      "full_area_m2": 703750000.0,
+      "minimum_divide_freeboard_m": 1e+100,
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            -189.54389191110184,
+            -188.03614880289666
+          ],
+          [
+            -179.3898199835633,
+            -178.0751822433385
+          ],
+          [
+            -161.85600351099362,
+            -157.718792325525
+          ],
+          [
+            -144.81558080766922,
+            -76.29323265427082
+          ],
+          [
+            -75.81421015110583,
+            -69.2541577677152
+          ],
+          [
+            -66.9611691698475,
+            -66.11503769536407
+          ],
+          [
+            -62.39380054127907,
+            -61.33535836536977
+          ],
+          [
+            -58.00607956898472,
+            -55.9368427364573
+          ],
+          [
+            -53.44019526048078,
+            -53.416558963024336
+          ],
+          [
+            -49.05203612817826,
+            -45.75864777755053
+          ],
+          [
+            -40.09878402799616,
+            -37.578960158333466
+          ],
+          [
+            -35.68974477989892,
+            -35.58045281864376
+          ],
+          [
+            -31.146344054124903,
+            -29.660160755988038
+          ],
+          [
+            -26.737739031221842,
+            -25.402257859736995
+          ],
+          [
+            -22.19464549936889,
+            -21.741361353642606
+          ],
+          [
+            -18.117843102686276,
+            -15.224062900830226
+          ],
+          [
+            -10.640204732988092,
+            -5.045867941923456
+          ],
+          [
+            -0.5948975020583842,
+            2.01503685339369
+          ],
+          [
+            2.362325974716913,
+            5.132327016983311
+          ],
+          [
+            9.44340720911128,
+            9.933836255739124
+          ],
+          [
+            12.372635439486098,
+            15.310521975890081
+          ],
+          [
+            22.168410788835924,
+            25.771435060429987
+          ],
+          [
+            29.51475044159114,
+            33.69023446277542
+          ],
+          [
+            33.99996489576927,
+            35.66691189370362
+          ],
+          [
+            38.83714088117703,
+            41.60903386512085
+          ],
+          [
+            43.25049721584598,
+            45.845106852610385
+          ],
+          [
+            48.204865248964566,
+            49.52783326746628
+          ],
+          [
+            52.533571681066626,
+            56.02330181151714
+          ],
+          [
+            61.82079073712366,
+            65.36543207215715
+          ],
+          [
+            65.87630100038616,
+            66.20149677042392
+          ],
+          [
+            71.10525987918632,
+            73.28423147450258
+          ],
+          [
+            76.16490425480148,
+            76.37969172933069
+          ],
+          [
+            81.00709976605202,
+            81.20303087684802
+          ],
+          [
+            85.21281188888867,
+            86.55788668823746
+          ],
+          [
+            94.27318572187492,
+            96.73608164714422
+          ],
+          [
+            103.34911365338111,
+            104.95942908388432
+          ],
+          [
+            112.19753671703967,
+            112.87822848622976
+          ]
+        ],
+        "central_wet_interval_m": [
+          -0.5948975020583842,
+          2.01503685339369
+        ],
+        "total_wet_width_m": 144.7164213920261,
+        "total_wet_area_m2": 8.39680286810852,
+        "maximum_depth_m": 0.16270279474156268,
+        "wet_at_window_edge": false
+      },
+      "passage_count": 79,
+      "total_passage_capacity_m3": 256777.52960861762
+    },
+    "path": {
+      "gauge": 48147,
+      "gauge_q_m3s": 0.9800529114269446,
+      "length_m": 3157.4628454503422,
+      "longest_depth_gt3_m": 37.19947233598441,
+      "maximum_depth_m": 3.13256303629214,
+      "length_on_over_12p5m_support_m": 2334.6075063910152,
+      "submersed_links": 60,
+      "links": 129,
+      "section_q_m3s": 5.324867031709541
+    }
+  },
+  {
     "folder": "formation-6068-width-1.21m-r16-200000y-250dt-actual-j6.5e-06",
     "geometry": {
       "cross": {
@@ -222,6 +1786,55 @@
       "submersed_links": 681,
       "links": 681,
       "section_q_m3s": 18.078395494957874
+    },
+    "sill": {
+      "bed": "formation-6068-width-1.21m-r16-200000y-250dt-actual-j6.5e-06",
+      "anchor_xz": [
+        25575.0,
+        -31950.0
+      ],
+      "time": "opening",
+      "basin_bottom_xz_m": [
+        25581.25,
+        -31950.0
+      ],
+      "spill_xz_m": [
+        25490.625,
+        -32034.375
+      ],
+      "bottom_elevation_m": 1260.1266732275756,
+      "spill_elevation_m": 1260.4309954278556,
+      "initial_escape_relief_at_final_bottom_m": 0.6539782767540601,
+      "initial_pairwise_sill_minus_floor_m": 4.315486437271602,
+      "final_pairwise_sill_minus_floor_m": 0.3043222002800121,
+      "relative_bedrock_change_m": -2.458418926295053,
+      "relative_regolith_change_m": -1.5527453106964968,
+      "raw_and_final_rock_soil_at_floor": [
+        [
+          1253.2184582415666,
+          0.0
+        ],
+        [
+          1252.9440156965138,
+          7.182657531061639
+        ]
+      ],
+      "raw_and_final_rock_soil_at_sill": [
+        [
+          1257.5339446788382,
+          0.0
+        ],
+        [
+          1254.8010832074904,
+          5.629912220365142
+        ]
+      ],
+      "outlet_crossing_radius_m": 100.0,
+      "outlet_signed_valley_discharge_m3s": 17.963401707222445,
+      "outlet_total_wet_width_m": 40.71842137550915,
+      "outlet_area_m2": 18.344136959164864,
+      "outlet_maximum_depth_m": 0.6102463976540093,
+      "scope": "physical valley-wide transect through the lowest outlet; discharge may include branches beside the pond and is distinct from the below-sill stock"
     },
     "pond_paths": {
       "time": "opening",
@@ -1262,6 +2875,55 @@
       "links": 641,
       "section_q_m3s": 18.071713448945722
     },
+    "sill": {
+      "bed": "formation-6068-width-1.21m-r16-200000y-500dt-actual-j6.5e-06",
+      "anchor_xz": [
+        25575.0,
+        -31950.0
+      ],
+      "time": "opening",
+      "basin_bottom_xz_m": [
+        25575.0,
+        -31950.0
+      ],
+      "spill_xz_m": [
+        25481.25,
+        -32043.75
+      ],
+      "bottom_elevation_m": 1260.0638593883111,
+      "spill_elevation_m": 1260.4014823572845,
+      "initial_escape_relief_at_final_bottom_m": 0.5231826214030662,
+      "initial_pairwise_sill_minus_floor_m": 3.228511571764102,
+      "final_pairwise_sill_minus_floor_m": 0.33762296897339183,
+      "relative_bedrock_change_m": -1.7498094473887704,
+      "relative_regolith_change_m": -1.1410791554020223,
+      "raw_and_final_rock_soil_at_floor": [
+        [
+          1253.3492538969176,
+          0.0
+        ],
+        [
+          1253.0162381216082,
+          7.0476212667029525
+        ]
+      ],
+      "raw_and_final_rock_soil_at_sill": [
+        [
+          1256.5777654686817,
+          0.0
+        ],
+        [
+          1254.4949402459836,
+          5.90654211130093
+        ]
+      ],
+      "outlet_crossing_radius_m": 100.0,
+      "outlet_signed_valley_discharge_m3s": 17.959223272282202,
+      "outlet_total_wet_width_m": 36.210468619998856,
+      "outlet_area_m2": 15.162288120252398,
+      "outlet_maximum_depth_m": 0.6177322472588003,
+      "scope": "physical valley-wide transect through the lowest outlet; discharge may include branches beside the pond and is distinct from the below-sill stock"
+    },
     "pond_paths": {
       "time": "opening",
       "scope": "directed surface transfers along actually wetted controls within 1500m; path value is its weakest face, not total lake discharge; inflow/outflow refer to the native cells encompassing the surveyed basin",
@@ -2076,6 +3738,933 @@
       "definition": "actual water clipped below each natural spill in the registered drainage; widths and speeds use physical surface component",
       "time": 85,
       "total_measured_basins": 16
+    },
+    "evaluation-three.json": {
+      "node": 6068,
+      "days": 1008,
+      "evaluation_start": 1008,
+      "evaluation_end": 2015,
+      "normal": {
+        "day": 1861,
+        "gauge_m3s": 1.265072738804374,
+        "width_m": 6.459117278990746,
+        "area_m2": 1.1045047019031597,
+        "section_max_depth_m": 0.34029869142455027,
+        "path_max_depth_m": 0.4589020214266384,
+        "path_gt3_m": 0.0,
+        "joined_links": 591,
+        "links": 641,
+        "observed_region_m3": 8106.987338867071
+      },
+      "dry": {
+        "day": 1045,
+        "gauge_m3s": 0.14087740179094782,
+        "width_m": 3.11729016358962,
+        "area_m2": 0.23375090063608175,
+        "section_max_depth_m": 0.14599905730915452,
+        "path_max_depth_m": 0.22253024632755114,
+        "path_gt3_m": 0.0,
+        "joined_links": 491,
+        "links": 641,
+        "observed_region_m3": 2388.5103173858174
+      },
+      "peak": {
+        "day": 1160,
+        "gauge_m3s": 107.22545599113779,
+        "width_m": 17.688590520236247,
+        "area_m2": 24.09503663622835,
+        "section_max_depth_m": 2.097235674057856,
+        "path_max_depth_m": 2.11546772402221,
+        "path_gt3_m": 0.0,
+        "joined_links": 641,
+        "links": 641,
+        "observed_region_m3": 152834.89140866054
+      },
+      "dry_30day_mean_m3s": 0.15334979824949654,
+      "positive_throughflow_days": 1008,
+      "days_with_gt3m_path_water": 0,
+      "surveyed_same_valley_basins": 16,
+      "observed_largest_by_source_capacity": 12,
+      "same_valley_basins": [
+        {
+          "full_observational_coverage": true,
+          "capacity_m3": 278.46639228154237,
+          "distance_m": 872.1381771256204,
+          "depth_m": 0.33762296897339183,
+          "normal_m3": 278.46639228154237,
+          "dry_m3": 278.46639228154237,
+          "minimum_m3": 278.46639228154237,
+          "wet_noons": 1008,
+          "surface_connected_noons": 677,
+          "connected_to_any_crossing_noons": 677,
+          "minimum_day": 1008,
+          "dry_surface_connected": false,
+          "normal_surface_connected": true
+        },
+        {
+          "full_observational_coverage": true,
+          "capacity_m3": 2.088069171787969,
+          "distance_m": 455.25147583505975,
+          "depth_m": 0.006775844937465081,
+          "normal_m3": 2.088069171787969,
+          "dry_m3": 2.088069171787969,
+          "minimum_m3": 2.088069171787969,
+          "wet_noons": 1008,
+          "surface_connected_noons": 1001,
+          "connected_to_any_crossing_noons": 1001,
+          "minimum_day": 1008,
+          "dry_surface_connected": true,
+          "normal_surface_connected": true
+        },
+        {
+          "full_observational_coverage": true,
+          "capacity_m3": 0.576234455092768,
+          "distance_m": 425.73465914816,
+          "depth_m": 0.010728284500146401,
+          "normal_m3": 0.576234455092768,
+          "dry_m3": 0.576234455092768,
+          "minimum_m3": 0.576234455092768,
+          "wet_noons": 1008,
+          "surface_connected_noons": 1001,
+          "connected_to_any_crossing_noons": 1001,
+          "minimum_day": 1008,
+          "dry_surface_connected": true,
+          "normal_surface_connected": true
+        },
+        {
+          "full_observational_coverage": true,
+          "capacity_m3": 0.5145244573181931,
+          "distance_m": 676.9878137751077,
+          "depth_m": 0.009585109940871916,
+          "normal_m3": 0.5145244573181931,
+          "dry_m3": 0.5145244573181931,
+          "minimum_m3": 0.5145244573181931,
+          "wet_noons": 1008,
+          "surface_connected_noons": 0,
+          "connected_to_any_crossing_noons": 0,
+          "minimum_day": 1008,
+          "dry_surface_connected": false,
+          "normal_surface_connected": false
+        },
+        {
+          "full_observational_coverage": true,
+          "capacity_m3": 0.5090202594820421,
+          "distance_m": 444.0316007898537,
+          "depth_m": 0.009262151367238403,
+          "normal_m3": 0.5090202594820421,
+          "dry_m3": 0.5090202594820421,
+          "minimum_m3": 0.5090202594820421,
+          "wet_noons": 1008,
+          "surface_connected_noons": 1001,
+          "connected_to_any_crossing_noons": 1001,
+          "minimum_day": 1008,
+          "dry_surface_connected": true,
+          "normal_surface_connected": true
+        },
+        {
+          "full_observational_coverage": true,
+          "capacity_m3": 0.0992566484905872,
+          "distance_m": 433.77881748651583,
+          "depth_m": 0.0071341046627821925,
+          "normal_m3": 0.0992566484905872,
+          "dry_m3": 0.0992566484905872,
+          "minimum_m3": 0.0992566484905872,
+          "wet_noons": 1008,
+          "surface_connected_noons": 1001,
+          "connected_to_any_crossing_noons": 1001,
+          "minimum_day": 1008,
+          "dry_surface_connected": true,
+          "normal_surface_connected": true
+        },
+        {
+          "full_observational_coverage": true,
+          "capacity_m3": 0.03622645038196915,
+          "distance_m": 715.8910531638177,
+          "depth_m": 0.0013542218059683364,
+          "normal_m3": 0.03622645038196915,
+          "dry_m3": 0.03622645038196915,
+          "minimum_m3": 0.03622645038196915,
+          "wet_noons": 1008,
+          "surface_connected_noons": 0,
+          "connected_to_any_crossing_noons": 0,
+          "minimum_day": 1008,
+          "dry_surface_connected": false,
+          "normal_surface_connected": false
+        },
+        {
+          "full_observational_coverage": true,
+          "capacity_m3": 0.02156187488566106,
+          "distance_m": 458.67080379069256,
+          "depth_m": 0.0067729189422607305,
+          "normal_m3": 0.02156187488566106,
+          "dry_m3": 0.02156187488566106,
+          "minimum_m3": 0.02156187488566106,
+          "wet_noons": 1008,
+          "surface_connected_noons": 1001,
+          "connected_to_any_crossing_noons": 1001,
+          "minimum_day": 1008,
+          "dry_surface_connected": true,
+          "normal_surface_connected": true
+        }
+      ],
+      "total_measured_basins": 12
+    },
+    "active-path-three.json": {
+      "normal": {
+        "gauge": 49898,
+        "gauge_q_m3s": 0.7119449451702113,
+        "length_m": 3149.7975259727737,
+        "longest_depth_gt3_m": 0.0,
+        "maximum_depth_m": 0.5642382158830515,
+        "length_on_over_12p5m_support_m": 0.0,
+        "submersed_links": 669,
+        "links": 669,
+        "section_q_m3s": 1.265072738804374,
+        "touches_observation_boundary": false,
+        "day": 1861,
+        "previously_registered_path_max_m": 0.4589020214266384
+      },
+      "dry": {
+        "gauge": 49898,
+        "gauge_q_m3s": 0.07933217806730423,
+        "length_m": 3171.7645173837823,
+        "longest_depth_gt3_m": 0.0,
+        "maximum_depth_m": 0.4226126041155567,
+        "length_on_over_12p5m_support_m": 0.0,
+        "submersed_links": 599,
+        "links": 660,
+        "section_q_m3s": 0.14087740179094782,
+        "touches_observation_boundary": false,
+        "day": 1045,
+        "previously_registered_path_max_m": 0.22253024632755114
+      },
+      "peak": {
+        "gauge": 49898,
+        "gauge_q_m3s": 42.38755982580472,
+        "length_m": 3165.882483027819,
+        "longest_depth_gt3_m": 0.0,
+        "maximum_depth_m": 2.11546772402221,
+        "length_on_over_12p5m_support_m": 0.0,
+        "submersed_links": 637,
+        "links": 637,
+        "section_q_m3s": 107.22545599113778,
+        "touches_observation_boundary": false,
+        "day": 1160,
+        "previously_registered_path_max_m": 2.11546772402221
+      }
+    }
+  },
+  {
+    "folder": "formation-6068-width-1.21m-r16-200000y-500dt-actual-j6.5e-06-facets",
+    "geometry": {
+      "cross": {
+        "200": {
+          "max_single_crossing_m3s": 3.2866018297207944,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 47347,
+          "downstream_node": 47346,
+          "directed_downstream_sum_m3s": 3.2869443585189333,
+          "directed_upstream_sum_m3s": 6.16733357938226e-05,
+          "topographic_area_km2": 79.7231575520831
+        },
+        "500": {
+          "max_single_crossing_m3s": 3.2866018297207944,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 47347,
+          "downstream_node": 47346,
+          "directed_downstream_sum_m3s": 3.3231031226592105,
+          "directed_upstream_sum_m3s": 0.003089795888843242,
+          "topographic_area_km2": 79.7231575520831
+        },
+        "1000": {
+          "max_single_crossing_m3s": 3.2866018297207944,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 47347,
+          "downstream_node": 47346,
+          "directed_downstream_sum_m3s": 3.325286580856107,
+          "directed_upstream_sum_m3s": 0.014763449981216079,
+          "topographic_area_km2": 79.7231575520831
+        },
+        "2000": {
+          "max_single_crossing_m3s": 3.2866018297207944,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 47347,
+          "downstream_node": 47346,
+          "directed_downstream_sum_m3s": 3.32609458446574,
+          "directed_upstream_sum_m3s": 1.9347785642782476,
+          "topographic_area_km2": 79.7231575520831
+        },
+        "nearest_0.1m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.2866546329943778
+        },
+        "nearest_1m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.2866546329943778
+        },
+        "nearest_3m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.2866546329943778
+        }
+      },
+      "nearest_node_xz": [
+        24765.625,
+        -32359.375
+      ],
+      "nearby_bed_z": 1246.3517257262963,
+      "nearby_rock_z": 1245.3852562246236,
+      "nearby_cover_m": 0.9664695016726161,
+      "branch_length_m": 3042.6052910035273,
+      "deepest_geometric_depression_on_branch": {
+        "xz": [
+          24337.5,
+          -32425.0
+        ],
+        "distance_to_story_m": 432.92184509895134,
+        "bottom": 1240.805328435706,
+        "spill": 1240.8132181786766,
+        "relative_depth_m": 0.007889742970519364,
+        "bounding_box_m": [
+          37.5,
+          18.75
+        ],
+        "nodes": 29
+      }
+    },
+    "solid": {
+      "years": 200000.0,
+      "rock0": 1166936985023.354,
+      "rock1": 1153865103130.0317,
+      "soil0": 0.0,
+      "soil1": 616386204.1736225,
+      "fluvial": 6656351755.682916,
+      "weather": 6013503984.096989,
+      "failed": 402026153.4711366,
+      "bed_out": 4559590188.740413,
+      "fines_out": 2809532734.073234,
+      "dissolved": 5086372766.289704,
+      "residual": -0.02593362331390381,
+      "geometry_rock_error": -0.0849609375,
+      "geometry_soil_error": -2.0503997802734375e-05,
+      "max_iteration_error": 0.0009999524022532569,
+      "steps": 400,
+      "retries": 0,
+      "bank_events": 15214,
+      "max_local_fluvial_residual_m3": 1.0371081771154422e-09,
+      "max_step_solid_residual_m3": 0.00041537236026556457,
+      "gravity_out": 27747.69405359472,
+      "loose_face_transfer": 1368877442.9805977,
+      "max_loose_slope_excess_m": 0.0009999974695320546,
+      "loose_transfers": 28685258,
+      "max_loose_transfer_residual_m3": 1.1368683772161603e-10,
+      "max_fluvial_intermediate_reversal_m": 4.614823453756344,
+      "fluvial_reversal_before_drop_m": 0.08251987588187149,
+      "fluvial_reversal_x_m": 33850.0,
+      "fluvial_reversal_z_m": -40650.0,
+      "fluvial_reversal_receiver_soil_m": 11.654739157461254,
+      "fluvial_reversal_time_yr": 38500.0,
+      "fluvial_reversal_step_yr": 500.0,
+      "fluvial_intermediate_reversal_observations": 4718,
+      "karst_in_solid_m3": 4530809.244711255,
+      "karst_deposited_solid_m3": 1346406.0361132305,
+      "karst_out_solid_m3": 3184403.2085980256,
+      "karst_cap_bypass_solid_m3": 918998.5862423959,
+      "fluvial_losing_layer_stop_events": 2340,
+      "max_forming_water_error_m3yr": 4.9591064453125e-05,
+      "last_passage_contacts": 139,
+      "last_passage_depressions": 3,
+      "bounded_bank_sections": 1716,
+      "unconfined_bank_sections": 17,
+      "unresolved_open_candidates": 0,
+      "seconds": 561.0,
+      "nodes": 188300,
+      "triangles": 375256
+    },
+    "opening": {
+      "node": 6068,
+      "day": 85,
+      "hour": 7.5,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "e23189e3d6a8673a0c86408edf5dad31822e30ddd19952b7c3bdd7e38da347b1",
+      "bed_sha256": "286ee1e782e65a6b572d1ae6c4202fe136901fc5ba83468e0c6ed5a63f0d9467",
+      "weather_sha256": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+      "kernel_sha256": "4743d6321ac3c1d049bfa223ad59bd4a65568ef868bd74534220dc6a1c23ba82",
+      "step": 5400.0,
+      "source_cells": 99813,
+      "seconds": 290.60899999999674,
+      "budget": {
+        "initial": 0.0,
+        "input": 13792549.522792771,
+        "final": 1043238.5873734783,
+        "outlet": 12673384.320114765,
+        "evap": 6293.433648379139,
+        "seep": 69633.18165616249,
+        "residual": -1.4901161193847656e-08,
+        "substeps": 1414,
+        "retries": 4,
+        "maximum_surface_froude": 1.7371778371859838
+      },
+      "study_points": [],
+      "extra_basins": [],
+      "include_largest_surface_basin": true,
+      "included_area_m2": 703750000.0,
+      "full_area_m2": 703750000.0,
+      "minimum_divide_freeboard_m": 1e+100,
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            -2.3377822111611977,
+            9.782136654840297
+          ],
+          [
+            9.933836255739124,
+            9.935234168297857
+          ]
+        ],
+        "central_wet_interval_m": [
+          -2.3377822111611977,
+          9.782136654840297
+        ],
+        "total_wet_width_m": 12.121316778560228,
+        "total_wet_area_m2": 7.350087945992898,
+        "maximum_depth_m": 0.9749118577224181,
+        "wet_at_window_edge": false
+      },
+      "passage_count": 140,
+      "total_passage_capacity_m3": 23018865.039848797
+    },
+    "path": {
+      "gauge": 49784,
+      "gauge_q_m3s": 9.179229717824528,
+      "length_m": 3493.9916997969294,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 1.1037674420665553,
+      "length_on_over_12p5m_support_m": 536.7640687119288,
+      "submersed_links": 600,
+      "links": 619,
+      "section_q_m3s": 18.042516094447336
+    }
+  },
+  {
+    "folder": "formation-6068-width-1.21m-r16-200000y-500dt-actual-j6.5e-06-facets-no-precut",
+    "geometry": null,
+    "solid": {
+      "years": 200000.0,
+      "rock0": 1160491957037.073,
+      "rock1": 1150099209400.6052,
+      "soil0": 0.0,
+      "soil1": 594486609.2701914,
+      "fluvial": 4447252085.291902,
+      "weather": 5927644454.98298,
+      "failed": 17851096.13476605,
+      "bed_out": 2432150578.2274895,
+      "fines_out": 2106734292.3171344,
+      "dissolved": 5259376156.625009,
+      "residual": -0.03017735481262207,
+      "geometry_rock_error": 0.11376953125,
+      "geometry_soil_error": -1.9073486328125e-06,
+      "max_iteration_error": 0.0009982163896893326,
+      "steps": 698,
+      "retries": 354,
+      "bank_events": 936,
+      "max_local_fluvial_residual_m3": 7.795506462571211e-10,
+      "max_step_solid_residual_m3": 0.00031120521926020217,
+      "gravity_out": 0.0,
+      "loose_face_transfer": 47708814.22741155,
+      "max_loose_slope_excess_m": 0.0009999842622647748,
+      "loose_transfers": 1135217,
+      "max_loose_transfer_residual_m3": 1.4239276424632408e-11,
+      "max_fluvial_intermediate_reversal_m": 580.5450805310888,
+      "fluvial_reversal_before_drop_m": 0.0367973864592841,
+      "fluvial_reversal_x_m": 24393.75,
+      "fluvial_reversal_z_m": -32406.25,
+      "fluvial_reversal_receiver_soil_m": 588.5946541126892,
+      "fluvial_reversal_time_yr": 92152.34375,
+      "fluvial_reversal_step_yr": 500.0,
+      "fluvial_intermediate_reversal_observations": 107043,
+      "karst_in_solid_m3": 53791233.28639444,
+      "karst_deposited_solid_m3": 10513432.794092726,
+      "karst_out_solid_m3": 43277800.492301755,
+      "karst_cap_bypass_solid_m3": 16382183.849104496,
+      "fluvial_losing_layer_stop_events": 2287,
+      "max_forming_water_error_m3yr": 6.4849853515625e-05,
+      "last_passage_contacts": 93,
+      "last_passage_depressions": 13,
+      "bounded_bank_sections": 1292,
+      "unconfined_bank_sections": 635,
+      "unresolved_open_candidates": 0,
+      "seconds": 3065.7969999999623,
+      "nodes": 188300,
+      "triangles": 375256
+    },
+    "opening": {
+      "node": 6068,
+      "day": 85,
+      "hour": 7.5,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "0351dae3d7978a27b54d07f8602a2d76d371b2073c95307f572b0ad5071b2af3",
+      "bed_sha256": "4cc2d37b757d548c118e6fdae471746cf51bbc4e6dd58a83a9d87e9aa7876b47",
+      "weather_sha256": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+      "kernel_sha256": "4743d6321ac3c1d049bfa223ad59bd4a65568ef868bd74534220dc6a1c23ba82",
+      "step": 5400.0,
+      "source_cells": 97818,
+      "seconds": 1404.1089999999967,
+      "budget": {
+        "initial": 0.0,
+        "input": 13782962.96994653,
+        "final": 1992455.5385951032,
+        "outlet": 11545988.783412999,
+        "evap": 18374.503900203068,
+        "seep": 226144.144038214,
+        "residual": 1.0710209608078003e-08,
+        "substeps": 1471,
+        "retries": 59,
+        "maximum_surface_froude": 1.4961712537207934
+      },
+      "study_points": [],
+      "extra_basins": [],
+      "include_largest_surface_basin": true,
+      "included_area_m2": 703750000.0,
+      "full_area_m2": 703750000.0,
+      "minimum_divide_freeboard_m": 1e+100,
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            -189.01230582677877,
+            -188.03614880289666
+          ],
+          [
+            -158.92072573569843,
+            -157.718792325525
+          ],
+          [
+            -141.84227259923526,
+            -140.5233523888241
+          ],
+          [
+            -117.86066648267898,
+            -117.0060124898979
+          ],
+          [
+            -109.03847526701541,
+            -108.84815477944237
+          ],
+          [
+            -77.52203618371416,
+            -77.17295717006063
+          ],
+          [
+            -46.11206473219368,
+            -45.75864777755053
+          ],
+          [
+            -37.68484964982618,
+            -37.578960158333466
+          ],
+          [
+            -6.111215386770814,
+            -5.903762548951741
+          ],
+          [
+            25.30585025197556,
+            25.488716934796848
+          ],
+          [
+            65.32056197121736,
+            65.36543207215715
+          ],
+          [
+            96.49675928263956,
+            96.73608164714422
+          ],
+          [
+            126.20597003633642,
+            128.71582729092063
+          ],
+          [
+            143.37658766397422,
+            144.55342609561146
+          ],
+          [
+            156.82881579820926,
+            160.39102490030234
+          ],
+          [
+            171.54888793009206,
+            176.2286237049932
+          ],
+          [
+            179.26512536228216,
+            200.0
+          ]
+        ],
+        "central_wet_interval_m": null,
+        "total_wet_width_m": 38.68839777162853,
+        "total_wet_area_m2": 1.572321130014826,
+        "maximum_depth_m": 0.10291184498555594,
+        "wet_at_window_edge": true
+      },
+      "passage_count": 108,
+      "total_passage_capacity_m3": 35618144.30013641
+    },
+    "path": {
+      "gauge": 39545,
+      "gauge_q_m3s": 0.515609568973476,
+      "length_m": 3281.89123190276,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 0.706917748142132,
+      "length_on_over_12p5m_support_m": 716.0533905932743,
+      "submersed_links": 252,
+      "links": 312,
+      "section_q_m3s": 0.6236257802342449
+    }
+  },
+  {
+    "folder": "formation-6068-width-1.21m-r16-200000y-500dt-actual-j6.5e-06-no-precut",
+    "geometry": null,
+    "solid": {
+      "years": 200000.0,
+      "rock0": 1160491957037.073,
+      "rock1": 1150172576342.3174,
+      "soil0": 0.0,
+      "soil1": 394102330.7631303,
+      "fluvial": 4385498914.411623,
+      "weather": 5913751261.162499,
+      "failed": 20130519.151090164,
+      "bed_out": 2608967752.220456,
+      "fines_out": 2068874472.5799186,
+      "dissolved": 5247436139.174958,
+      "residual": -0.013249516487121582,
+      "geometry_rock_error": 0.05859375,
+      "geometry_soil_error": 7.62939453125e-06,
+      "max_iteration_error": 0.0009990616867980862,
+      "steps": 400,
+      "retries": 0,
+      "bank_events": 1109,
+      "max_local_fluvial_residual_m3": 7.895522013967593e-10,
+      "max_step_solid_residual_m3": 0.00026921792120049304,
+      "gravity_out": 0.0,
+      "loose_face_transfer": 52069199.69161205,
+      "max_loose_slope_excess_m": 0.0009999752187042077,
+      "loose_transfers": 872410,
+      "max_loose_transfer_residual_m3": 3.8198777474462986e-11,
+      "max_fluvial_intermediate_reversal_m": 98.06135613776655,
+      "fluvial_reversal_before_drop_m": 7.334128089271417,
+      "fluvial_reversal_x_m": 29650.0,
+      "fluvial_reversal_z_m": -37350.0,
+      "fluvial_reversal_receiver_soil_m": 111.22514080180733,
+      "fluvial_reversal_time_yr": 165000.0,
+      "fluvial_reversal_step_yr": 500.0,
+      "fluvial_intermediate_reversal_observations": 38200,
+      "karst_in_solid_m3": 52133502.01304887,
+      "karst_deposited_solid_m3": 13146813.959665304,
+      "karst_out_solid_m3": 38986688.053383626,
+      "karst_cap_bypass_solid_m3": 12919937.046859138,
+      "fluvial_losing_layer_stop_events": 2261,
+      "max_forming_water_error_m3yr": 5.7220458984375e-05,
+      "last_passage_contacts": 105,
+      "last_passage_depressions": 6,
+      "bounded_bank_sections": 1390,
+      "unconfined_bank_sections": 716,
+      "unresolved_open_candidates": 0,
+      "seconds": 623.7029999999795,
+      "nodes": 188300,
+      "triangles": 375256
+    },
+    "opening": {
+      "node": 6068,
+      "day": 85,
+      "hour": 7.5,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "0351dae3d7978a27b54d07f8602a2d76d371b2073c95307f572b0ad5071b2af3",
+      "bed_sha256": "7b3d73d060bc6c86569d1eeb02fa9f39f3ff8a26dc54936dcead395338b8785c",
+      "weather_sha256": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+      "kernel_sha256": "4743d6321ac3c1d049bfa223ad59bd4a65568ef868bd74534220dc6a1c23ba82",
+      "step": 5400.0,
+      "source_cells": 98285,
+      "seconds": 1322.1869999999763,
+      "budget": {
+        "initial": 0.0,
+        "input": 13779143.624891823,
+        "final": 1974017.6988824764,
+        "outlet": 11495864.934636222,
+        "evap": 24032.176549874355,
+        "seep": 285228.81482322974,
+        "residual": 2.1420419216156006e-08,
+        "substeps": 1426,
+        "retries": 23,
+        "maximum_surface_froude": 1.5535763167844878
+      },
+      "study_points": [],
+      "extra_basins": [],
+      "include_largest_surface_basin": true,
+      "included_area_m2": 703750000.0,
+      "full_area_m2": 703750000.0,
+      "minimum_divide_freeboard_m": 1e+100,
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            -117.57375556142098,
+            -117.0060124898979
+          ],
+          [
+            -77.39586096933863,
+            -77.17295717006063
+          ],
+          [
+            -22.87640126146025,
+            -21.05038251278203
+          ],
+          [
+            -17.88874865443224,
+            -10.54038389477779
+          ],
+          [
+            -6.004233763015156,
+            -5.903762548951741
+          ],
+          [
+            0.9804234100736255,
+            3.11969518444661
+          ],
+          [
+            3.461741518544759,
+            7.522639827393242
+          ],
+          [
+            7.975357378098497,
+            200.0
+          ]
+        ],
+        "central_wet_interval_m": null,
+        "total_wet_width_m": 208.2903142983201,
+        "total_wet_area_m2": 33.84886402510328,
+        "maximum_depth_m": 0.6801558744969043,
+        "wet_at_window_edge": true
+      },
+      "passage_count": 112,
+      "total_passage_capacity_m3": 23814566.95881332
+    },
+    "path": {
+      "gauge": 49378,
+      "gauge_q_m3s": 6.761971640805595,
+      "length_m": 3319.6788516877214,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 1.270198837069529,
+      "length_on_over_12p5m_support_m": 1709.171096268147,
+      "submersed_links": 176,
+      "links": 215,
+      "section_q_m3s": 9.194315591119542
+    }
+  },
+  {
+    "folder": "formation-6068-width-1.21m-r2-200000y-500dt-actual-j6.5e-06",
+    "geometry": {
+      "cross": {
+        "200": {
+          "max_single_crossing_m3s": 3.295172236201903,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.3790863188245193,
+          "upstream_node": 34036,
+          "downstream_node": 34031,
+          "directed_downstream_sum_m3s": 3.295327603917289,
+          "directed_upstream_sum_m3s": 5.772990655856998e-05,
+          "topographic_area_km2": 79.93416666666666
+        },
+        "500": {
+          "max_single_crossing_m3s": 3.295172236201903,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.3790863188245193,
+          "upstream_node": 34036,
+          "downstream_node": 34031,
+          "directed_downstream_sum_m3s": 3.3313710148328526,
+          "directed_upstream_sum_m3s": 0.003080298112095419,
+          "topographic_area_km2": 79.93416666666666
+        },
+        "1000": {
+          "max_single_crossing_m3s": 3.295172236201903,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.3790863188245193,
+          "upstream_node": 34036,
+          "downstream_node": 34031,
+          "directed_downstream_sum_m3s": 3.3346132428772397,
+          "directed_upstream_sum_m3s": 0.014521312563385002,
+          "topographic_area_km2": 79.93416666666666
+        },
+        "2000": {
+          "max_single_crossing_m3s": 3.295172236201903,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.3790863188245193,
+          "upstream_node": 34036,
+          "downstream_node": 34031,
+          "directed_downstream_sum_m3s": 3.3354988358082616,
+          "directed_upstream_sum_m3s": 1.9470605807719439,
+          "topographic_area_km2": 79.93416666666666
+        },
+        "nearest_0.1m3s": {
+          "distance_m": 16.909544538526017,
+          "xz_m": [
+            24775.0,
+            -32375.0
+          ],
+          "annual_mean_m3s": 3.295172236201903
+        },
+        "nearest_1m3s": {
+          "distance_m": 16.909544538526017,
+          "xz_m": [
+            24775.0,
+            -32375.0
+          ],
+          "annual_mean_m3s": 3.295172236201903
+        },
+        "nearest_3m3s": {
+          "distance_m": 16.909544538526017,
+          "xz_m": [
+            24775.0,
+            -32375.0
+          ],
+          "annual_mean_m3s": 3.295172236201903
+        }
+      },
+      "nearest_node_xz": [
+        24775.0,
+        -32375.0
+      ],
+      "nearby_bed_z": 1240.9690197798118,
+      "nearby_rock_z": 1239.4933482461254,
+      "nearby_cover_m": 1.475671533686476,
+      "branch_length_m": 3039.5183950935893,
+      "deepest_geometric_depression_on_branch": {
+        "xz": [
+          25825.0,
+          -31675.0
+        ],
+        "distance_to_story_m": 1262.018677007318,
+        "bottom": 1252.7397057221983,
+        "spill": 1252.7397057221983,
+        "relative_depth_m": 0.0,
+        "bounding_box_m": [],
+        "nodes": 0
+      }
+    },
+    "solid": {
+      "years": 200000.0,
+      "rock0": 1166936985023.3496,
+      "rock1": 1154173731049.1406,
+      "soil0": 0.0,
+      "soil1": 613417332.3854569,
+      "fluvial": 6357836722.363902,
+      "weather": 5991374218.936651,
+      "failed": 414043032.87969214,
+      "bed_out": 4394139897.780179,
+      "fines_out": 2675765902.9166493,
+      "dissolved": 5079930841.116826,
+      "residual": -0.0188673734664917,
+      "geometry_rock_error": 0.03125,
+      "geometry_soil_error": -3.4809112548828125e-05,
+      "max_iteration_error": 0.0009907312964969606,
+      "steps": 400,
+      "retries": 0,
+      "bank_events": 16082,
+      "max_local_fluvial_residual_m3": 1.077875566579678e-09,
+      "max_step_solid_residual_m3": 0.00032914378724058224,
+      "gravity_out": 23367.512006177545,
+      "loose_face_transfer": 1366231837.7548752,
+      "max_loose_slope_excess_m": 0.0009999994098990328,
+      "loose_transfers": 11770238,
+      "max_loose_transfer_residual_m3": 1.1368683772161603e-10,
+      "max_fluvial_intermediate_reversal_m": 4.96447405433878,
+      "fluvial_reversal_before_drop_m": 1.336205959941708,
+      "fluvial_reversal_x_m": 41300.0,
+      "fluvial_reversal_z_m": -32700.0,
+      "fluvial_reversal_receiver_soil_m": 6.354382490022184,
+      "fluvial_reversal_time_yr": 7500.0,
+      "fluvial_reversal_step_yr": 500.0,
+      "fluvial_intermediate_reversal_observations": 548,
+      "karst_in_solid_m3": 3971429.757044302,
+      "karst_deposited_solid_m3": 1359011.1766387052,
+      "karst_out_solid_m3": 2612418.580405595,
+      "karst_cap_bypass_solid_m3": 626703.7018834455,
+      "fluvial_losing_layer_stop_events": 2236,
+      "max_forming_water_error_m3yr": 1.52587890625e-05,
+      "last_passage_contacts": 126,
+      "last_passage_depressions": 2,
+      "bounded_bank_sections": 1433,
+      "unconfined_bank_sections": 12,
+      "unresolved_open_candidates": 0,
+      "seconds": 198.48399999999674,
+      "nodes": 143048,
+      "triangles": 284752
     }
   },
   {
@@ -2290,6 +4879,66 @@
       },
       "passage_count": 141,
       "total_passage_capacity_m3": 23235292.99930609
+    },
+    "path": {
+      "gauge": 85626,
+      "gauge_q_m3s": 5.472216647958975,
+      "length_m": 3561.148987322366,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 0.9496117671510547,
+      "length_on_over_12p5m_support_m": 538.9087296526013,
+      "submersed_links": 1131,
+      "links": 1168,
+      "section_q_m3s": 18.057155110663885
+    },
+    "sill": {
+      "bed": "formation-6068-width-1.21m-r32-200000y-250dt-actual-j6.5e-06",
+      "anchor_xz": [
+        25575.0,
+        -31950.0
+      ],
+      "time": "opening",
+      "basin_bottom_xz_m": [
+        25523.4375,
+        -32001.5625
+      ],
+      "spill_xz_m": [
+        25440.625,
+        -32071.875
+      ],
+      "bottom_elevation_m": 1259.0447262663251,
+      "spill_elevation_m": 1259.3139113793216,
+      "initial_escape_relief_at_final_bottom_m": 0.0,
+      "initial_pairwise_sill_minus_floor_m": -7.269365425667729,
+      "final_pairwise_sill_minus_floor_m": 0.2691851129964107,
+      "relative_bedrock_change_m": 3.804380634175004,
+      "relative_regolith_change_m": 3.7341699044890158,
+      "raw_and_final_rock_soil_at_floor": [
+        [
+          1260.880571914386,
+          0.0
+        ],
+        [
+          1255.5817885461518,
+          3.462937720173489
+        ]
+      ],
+      "raw_and_final_rock_soil_at_sill": [
+        [
+          1253.6112064887184,
+          0.0
+        ],
+        [
+          1252.116803754659,
+          7.197107624662505
+        ]
+      ],
+      "outlet_crossing_radius_m": 100.0,
+      "outlet_signed_valley_discharge_m3s": 17.948772955071917,
+      "outlet_total_wet_width_m": 30.57186751494882,
+      "outlet_area_m2": 13.09547894722347,
+      "outlet_maximum_depth_m": 0.6005159739172541,
+      "scope": "physical valley-wide transect through the lowest outlet; discharge may include branches beside the pond and is distinct from the below-sill stock"
     }
   },
   {
@@ -3330,6 +5979,679 @@
       "definition": "actual water clipped below each natural spill in the registered drainage; widths and speeds use physical surface component",
       "time": 85,
       "total_measured_basins": 2100
+    },
+    "evaluation-three.json": {
+      "node": 6068,
+      "days": 1008,
+      "evaluation_start": 1008,
+      "evaluation_end": 2015,
+      "normal": {
+        "day": 1861,
+        "gauge_m3s": 1.2588967235070168,
+        "width_m": 6.888075725987926,
+        "area_m2": 0.9272534950515652,
+        "section_max_depth_m": 0.2039252792883417,
+        "path_max_depth_m": 1.7419394383473445,
+        "path_gt3_m": 0.0,
+        "joined_links": 1047,
+        "links": 1166,
+        "observed_region_m3": 38019.364966563604
+      },
+      "dry": {
+        "day": 1045,
+        "gauge_m3s": 0.14206804896872047,
+        "width_m": 4.111041826760363,
+        "area_m2": 0.16507454926827356,
+        "section_max_depth_m": 0.06644205615202736,
+        "path_max_depth_m": 1.6941717358336064,
+        "path_gt3_m": 0.0,
+        "joined_links": 904,
+        "links": 1166,
+        "observed_region_m3": 29457.304976889103
+      },
+      "peak": {
+        "day": 1160,
+        "gauge_m3s": 107.32091123369,
+        "width_m": 15.93125502967327,
+        "area_m2": 21.319040207368754,
+        "section_max_depth_m": 1.8809153752852126,
+        "path_max_depth_m": 2.4956211332839757,
+        "path_gt3_m": 0.0,
+        "joined_links": 1152,
+        "links": 1166,
+        "observed_region_m3": 204087.58703578258
+      },
+      "dry_30day_mean_m3s": 0.15214659630444996,
+      "positive_throughflow_days": 1008,
+      "days_with_gt3m_path_water": 0,
+      "surveyed_same_valley_basins": 2100,
+      "observed_largest_by_source_capacity": 12,
+      "same_valley_basins": [
+        {
+          "full_observational_coverage": true,
+          "capacity_m3": 6296.0819401543395,
+          "distance_m": 992.4898653449817,
+          "depth_m": 1.9006976647895044,
+          "normal_m3": 6296.0819401543395,
+          "dry_m3": 6296.0819401543395,
+          "minimum_m3": 6296.0819401543395,
+          "wet_noons": 1008,
+          "surface_connected_noons": 7,
+          "connected_to_any_crossing_noons": 7,
+          "minimum_day": 1008,
+          "dry_surface_connected": false,
+          "normal_surface_connected": false
+        },
+        {
+          "full_observational_coverage": true,
+          "capacity_m3": 4077.4539188392423,
+          "distance_m": 892.5303084839752,
+          "depth_m": 1.913178698445563,
+          "normal_m3": 4077.4539188392423,
+          "dry_m3": 4077.4539188392423,
+          "minimum_m3": 4077.4539188392423,
+          "wet_noons": 1008,
+          "surface_connected_noons": 7,
+          "connected_to_any_crossing_noons": 7,
+          "minimum_day": 1008,
+          "dry_surface_connected": false,
+          "normal_surface_connected": false
+        },
+        {
+          "full_observational_coverage": true,
+          "capacity_m3": 1442.473212839614,
+          "distance_m": 796.1583787554458,
+          "depth_m": 1.7052092852063652,
+          "normal_m3": 1442.473212839614,
+          "dry_m3": 1442.473212839614,
+          "minimum_m3": 1442.473212839614,
+          "wet_noons": 1008,
+          "surface_connected_noons": 7,
+          "connected_to_any_crossing_noons": 7,
+          "minimum_day": 1008,
+          "dry_surface_connected": false,
+          "normal_surface_connected": false
+        },
+        {
+          "full_observational_coverage": true,
+          "capacity_m3": 799.4125830953701,
+          "distance_m": 930.7470327981175,
+          "depth_m": 1.3288302688961267,
+          "normal_m3": 799.4125830953701,
+          "dry_m3": 799.4125830953701,
+          "minimum_m3": 799.4125830953701,
+          "wet_noons": 1008,
+          "surface_connected_noons": 7,
+          "connected_to_any_crossing_noons": 7,
+          "minimum_day": 1008,
+          "dry_surface_connected": false,
+          "normal_surface_connected": false
+        },
+        {
+          "full_observational_coverage": true,
+          "capacity_m3": 394.5772139362048,
+          "distance_m": 594.1224160999988,
+          "depth_m": 1.64338994457421,
+          "normal_m3": 394.5772139362048,
+          "dry_m3": 394.5772139362048,
+          "minimum_m3": 394.5772139362048,
+          "wet_noons": 1008,
+          "surface_connected_noons": 7,
+          "connected_to_any_crossing_noons": 7,
+          "minimum_day": 1008,
+          "dry_surface_connected": false,
+          "normal_surface_connected": false
+        },
+        {
+          "full_observational_coverage": true,
+          "capacity_m3": 294.4094069164536,
+          "distance_m": 646.9829318169839,
+          "depth_m": 1.609189996154555,
+          "normal_m3": 294.4094069164536,
+          "dry_m3": 294.4094069164536,
+          "minimum_m3": 294.4094069164536,
+          "wet_noons": 1008,
+          "surface_connected_noons": 7,
+          "connected_to_any_crossing_noons": 7,
+          "minimum_day": 1008,
+          "dry_surface_connected": false,
+          "normal_surface_connected": false
+        },
+        {
+          "full_observational_coverage": true,
+          "capacity_m3": 177.71406424224287,
+          "distance_m": 918.1784999729083,
+          "depth_m": 1.565331424451415,
+          "normal_m3": 177.71406424224287,
+          "dry_m3": 177.71406424224287,
+          "minimum_m3": 177.71406424224287,
+          "wet_noons": 1008,
+          "surface_connected_noons": 7,
+          "connected_to_any_crossing_noons": 7,
+          "minimum_day": 1008,
+          "dry_surface_connected": false,
+          "normal_surface_connected": false
+        },
+        {
+          "full_observational_coverage": true,
+          "capacity_m3": 162.71420627230927,
+          "distance_m": 655.3870814736129,
+          "depth_m": 1.4221465744724355,
+          "normal_m3": 162.71420627230927,
+          "dry_m3": 162.71420627230927,
+          "minimum_m3": 162.71420627230927,
+          "wet_noons": 1008,
+          "surface_connected_noons": 7,
+          "connected_to_any_crossing_noons": 7,
+          "minimum_day": 1008,
+          "dry_surface_connected": false,
+          "normal_surface_connected": false
+        }
+      ],
+      "total_measured_basins": 12
+    },
+    "active-path-three.json": {
+      "normal": {
+        "gauge": 85759,
+        "gauge_q_m3s": 0.6595300039571678,
+        "length_m": 3576.4264277105085,
+        "longest_depth_gt3_m": 0.0,
+        "maximum_depth_m": 1.9648041271534566,
+        "length_on_over_12p5m_support_m": 0.0,
+        "submersed_links": 1280,
+        "links": 1306,
+        "section_q_m3s": 1.2588967235070165,
+        "touches_observation_boundary": false,
+        "day": 1861,
+        "previously_registered_path_max_m": 1.7419394383473445
+      },
+      "dry": {
+        "gauge": 85759,
+        "gauge_q_m3s": 0.10588086485724661,
+        "length_m": 3734.72909724017,
+        "longest_depth_gt3_m": 0.0,
+        "maximum_depth_m": 1.9928638621549908,
+        "length_on_over_12p5m_support_m": 0.0,
+        "submersed_links": 1275,
+        "links": 1362,
+        "section_q_m3s": 0.1420680489687205,
+        "touches_observation_boundary": false,
+        "day": 1045,
+        "previously_registered_path_max_m": 1.6941717358336064
+      },
+      "peak": {
+        "gauge": 85759,
+        "gauge_q_m3s": 24.173042851325008,
+        "length_m": 3502.4718145203788,
+        "longest_depth_gt3_m": 0.0,
+        "maximum_depth_m": 2.5738031898767986,
+        "length_on_over_12p5m_support_m": 0.0,
+        "submersed_links": 1263,
+        "links": 1263,
+        "section_q_m3s": 107.32091123369,
+        "touches_observation_boundary": false,
+        "day": 1160,
+        "previously_registered_path_max_m": 2.4956211332839757
+      }
+    }
+  },
+  {
+    "folder": "formation-6068-width-1.21m-r4-200000y-500dt-actual-j6.5e-06",
+    "geometry": {
+      "cross": {
+        "200": {
+          "max_single_crossing_m3s": 3.2951477407434524,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 36634,
+          "downstream_node": 36641,
+          "directed_downstream_sum_m3s": 3.2955904163175993,
+          "directed_upstream_sum_m3s": 4.3396908145995784e-05,
+          "topographic_area_km2": 79.94000000000003
+        },
+        "500": {
+          "max_single_crossing_m3s": 3.2951477407434524,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 36634,
+          "downstream_node": 36641,
+          "directed_downstream_sum_m3s": 3.3308531364118843,
+          "directed_upstream_sum_m3s": 0.0027600438305577027,
+          "topographic_area_km2": 79.94000000000003
+        },
+        "1000": {
+          "max_single_crossing_m3s": 3.2951477407434524,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 36634,
+          "downstream_node": 36641,
+          "directed_downstream_sum_m3s": 3.3340489776265176,
+          "directed_upstream_sum_m3s": 0.01420352556510034,
+          "topographic_area_km2": 79.94000000000003
+        },
+        "2000": {
+          "max_single_crossing_m3s": 3.2951477407434524,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 36634,
+          "downstream_node": 36641,
+          "directed_downstream_sum_m3s": 3.3349345705575395,
+          "directed_upstream_sum_m3s": 1.9460532294533732,
+          "topographic_area_km2": 79.94000000000003
+        },
+        "nearest_0.1m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.295218156413642
+        },
+        "nearest_1m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.295218156413642
+        },
+        "nearest_3m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.295218156413642
+        }
+      },
+      "nearest_node_xz": [
+        24762.5,
+        -32362.5
+      ],
+      "nearby_bed_z": 1243.622979631027,
+      "nearby_rock_z": 1239.8807533848005,
+      "nearby_cover_m": 3.7422262462263634,
+      "branch_length_m": 3051.130047445271,
+      "deepest_geometric_depression_on_branch": {
+        "xz": [
+          25825.0,
+          -31675.0
+        ],
+        "distance_to_story_m": 1262.018677007318,
+        "bottom": 1259.0091204811526,
+        "spill": 1259.0091204811526,
+        "relative_depth_m": 0.0,
+        "bounding_box_m": [],
+        "nodes": 0
+      }
+    },
+    "solid": {
+      "years": 200000.0,
+      "rock0": 1166936985023.3513,
+      "rock1": 1154179719745.4854,
+      "soil0": 0.0,
+      "soil1": 615804184.859682,
+      "fluvial": 6350501697.542793,
+      "weather": 5991992422.11541,
+      "failed": 414771158.1968972,
+      "bed_out": 4388468225.451197,
+      "fines_out": 2672883865.9079337,
+      "dissolved": 5080109001.661015,
+      "residual": -0.0247267484664917,
+      "geometry_rock_error": 0.013671875,
+      "geometry_soil_error": -6.079673767089844e-06,
+      "max_iteration_error": 0.0009935930327173992,
+      "steps": 400,
+      "retries": 0,
+      "bank_events": 16160,
+      "max_local_fluvial_residual_m3": 1.0362128932683845e-09,
+      "max_step_solid_residual_m3": 0.0003226046703304064,
+      "gravity_out": 23367.14452334906,
+      "loose_face_transfer": 1369699386.230289,
+      "max_loose_slope_excess_m": 0.0009999994837954773,
+      "loose_transfers": 12342251,
+      "max_loose_transfer_residual_m3": 1.1368683772161603e-10,
+      "max_fluvial_intermediate_reversal_m": 6.819581813258765,
+      "fluvial_reversal_before_drop_m": 0.9482572958665969,
+      "fluvial_reversal_x_m": 41300.0,
+      "fluvial_reversal_z_m": -32700.0,
+      "fluvial_reversal_receiver_soil_m": 7.827206010225631,
+      "fluvial_reversal_time_yr": 8500.0,
+      "fluvial_reversal_step_yr": 500.0,
+      "fluvial_intermediate_reversal_observations": 630,
+      "karst_in_solid_m3": 4173486.529476567,
+      "karst_deposited_solid_m3": 1471472.7333357465,
+      "karst_out_solid_m3": 2702013.7961408217,
+      "karst_cap_bypass_solid_m3": 615270.5314025377,
+      "fluvial_losing_layer_stop_events": 2219,
+      "max_forming_water_error_m3yr": 2.86102294921875e-05,
+      "last_passage_contacts": 128,
+      "last_passage_depressions": 3,
+      "bounded_bank_sections": 1469,
+      "unconfined_bank_sections": 15,
+      "unresolved_open_candidates": 0,
+      "seconds": 206.98399999999674,
+      "nodes": 149740,
+      "triangles": 298136
+    }
+  },
+  {
+    "folder": "formation-6068-width-1.21m-r4-200000y-500dt-inherited-j6.5e-06",
+    "geometry": {
+      "cross": {
+        "200": {
+          "max_single_crossing_m3s": 3.2958172299163855,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 40848,
+          "downstream_node": 40855,
+          "directed_downstream_sum_m3s": 3.29600134341781,
+          "directed_upstream_sum_m3s": 5.772990655856998e-05,
+          "topographic_area_km2": 79.9694791666666
+        },
+        "500": {
+          "max_single_crossing_m3s": 3.2958172299163855,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 40848,
+          "downstream_node": 40855,
+          "directed_downstream_sum_m3s": 3.33056445711559,
+          "directed_upstream_sum_m3s": 0.0025704625895414408,
+          "topographic_area_km2": 79.9694791666666
+        },
+        "1000": {
+          "max_single_crossing_m3s": 3.2958172299163855,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 40848,
+          "downstream_node": 40855,
+          "directed_downstream_sum_m3s": 3.3336686040047585,
+          "directed_upstream_sum_m3s": 0.014097353643674773,
+          "topographic_area_km2": 79.9694791666666
+        },
+        "2000": {
+          "max_single_crossing_m3s": 3.2958172299163855,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 40848,
+          "downstream_node": 40855,
+          "directed_downstream_sum_m3s": 3.33435548188823,
+          "directed_upstream_sum_m3s": 1.9459689592586709,
+          "topographic_area_km2": 79.9694791666666
+        },
+        "nearest_0.1m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.2958402063301184
+        },
+        "nearest_1m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.2958402063301184
+        },
+        "nearest_3m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.2958402063301184
+        }
+      },
+      "nearest_node_xz": [
+        24762.5,
+        -32362.5
+      ],
+      "nearby_bed_z": 1240.4075441482394,
+      "nearby_rock_z": 1239.1213105285433,
+      "nearby_cover_m": 1.2862336196961421,
+      "branch_length_m": 3051.13004744527,
+      "deepest_geometric_depression_on_branch": {
+        "xz": [
+          25825.0,
+          -31675.0
+        ],
+        "distance_to_story_m": 1262.018677007318,
+        "bottom": 1257.4507486913021,
+        "spill": 1257.4507486913021,
+        "relative_depth_m": 0.0,
+        "bounding_box_m": [],
+        "nodes": 0
+      }
+    },
+    "solid": {
+      "years": 200000.0,
+      "rock0": 1166936985023.3408,
+      "rock1": 1154327776979.0652,
+      "soil0": 0.0,
+      "soil1": 592769721.7184905,
+      "fluvial": 6242404707.297731,
+      "weather": 5988135908.215117,
+      "failed": 378667428.7324154,
+      "bed_out": 4303110316.806235,
+      "fines_out": 2633368835.4966984,
+      "dissolved": 5079959170.261599,
+      "residual": -0.037758708000183105,
+      "geometry_rock_error": 0.0361328125,
+      "geometry_soil_error": -6.103515625e-05,
+      "max_iteration_error": 0.0009930895205343404,
+      "steps": 400,
+      "retries": 0,
+      "bank_events": 17083,
+      "max_local_fluvial_residual_m3": 1.0117844340129523e-09,
+      "max_step_solid_residual_m3": 0.0003483145886846728,
+      "gravity_out": 23373.752292267935,
+      "loose_face_transfer": 1401482108.8001785,
+      "max_loose_slope_excess_m": 0.0009999999401557602,
+      "loose_transfers": 16852640,
+      "max_loose_transfer_residual_m3": 1.1368683772161603e-10,
+      "max_fluvial_intermediate_reversal_m": 3.3982325621848304,
+      "fluvial_reversal_before_drop_m": 0.26399790204345663,
+      "fluvial_reversal_x_m": 47150.0,
+      "fluvial_reversal_z_m": -24650.0,
+      "fluvial_reversal_receiver_soil_m": 6.197810994884435,
+      "fluvial_reversal_time_yr": 16500.0,
+      "fluvial_reversal_step_yr": 500.0,
+      "fluvial_intermediate_reversal_observations": 2310,
+      "karst_in_solid_m3": 29954305.995579638,
+      "karst_deposited_solid_m3": 1785621.0213575158,
+      "karst_out_solid_m3": 28168684.97422212,
+      "karst_cap_bypass_solid_m3": 13191531.976432305,
+      "fluvial_losing_layer_stop_events": 2309,
+      "max_forming_water_error_m3yr": 2.6702880859375e-05,
+      "last_passage_contacts": 154,
+      "last_passage_depressions": 5,
+      "bounded_bank_sections": 2232,
+      "unconfined_bank_sections": 16,
+      "unresolved_open_candidates": 0,
+      "seconds": 274.625,
+      "nodes": 171252,
+      "triangles": 341158
+    }
+  },
+  {
+    "folder": "formation-6068-width-1.21m-r64-200000y-250dt-actual-j6.5e-06",
+    "geometry": {
+      "cross": {
+        "200": {
+          "max_single_crossing_m3s": 3.2954796775622683,
+          "crossing_xz_m": [
+            24751.5625,
+            -32379.018548360593
+          ],
+          "offset_m": 22.944168195070155,
+          "upstream_node": 211104,
+          "downstream_node": 211232,
+          "directed_downstream_sum_m3s": 3.2963237273565236,
+          "directed_upstream_sum_m3s": 0.00018205402791725945,
+          "topographic_area_km2": 79.93732218424427
+        },
+        "500": {
+          "max_single_crossing_m3s": 3.2954796775622683,
+          "crossing_xz_m": [
+            24751.5625,
+            -32379.018548360593
+          ],
+          "offset_m": 22.944168195070155,
+          "upstream_node": 211104,
+          "downstream_node": 211232,
+          "directed_downstream_sum_m3s": 3.331537248936406,
+          "directed_upstream_sum_m3s": 0.0028737663994170518,
+          "topographic_area_km2": 79.93732218424427
+        },
+        "1000": {
+          "max_single_crossing_m3s": 3.2954796775622683,
+          "crossing_xz_m": [
+            24751.5625,
+            -32379.018548360593
+          ],
+          "offset_m": 22.944168195070155,
+          "upstream_node": 211104,
+          "downstream_node": 211232,
+          "directed_downstream_sum_m3s": 3.3346297169168255,
+          "directed_upstream_sum_m3s": 0.014237635172956986,
+          "topographic_area_km2": 79.93732218424427
+        },
+        "2000": {
+          "max_single_crossing_m3s": 3.2954796775622683,
+          "crossing_xz_m": [
+            24751.5625,
+            -32379.018548360593
+          ],
+          "offset_m": 22.944168195070155,
+          "upstream_node": 211104,
+          "downstream_node": 211232,
+          "directed_downstream_sum_m3s": 3.3355153098478474,
+          "directed_upstream_sum_m3s": 1.9468149445200098,
+          "topographic_area_km2": 79.93732218424427
+        },
+        "nearest_0.1m3s": {
+          "distance_m": 13.384664527492797,
+          "xz_m": [
+            24753.125,
+            -32365.625
+          ],
+          "annual_mean_m3s": 3.29580027570582
+        },
+        "nearest_1m3s": {
+          "distance_m": 13.384664527492797,
+          "xz_m": [
+            24753.125,
+            -32365.625
+          ],
+          "annual_mean_m3s": 3.29580027570582
+        },
+        "nearest_3m3s": {
+          "distance_m": 13.384664527492797,
+          "xz_m": [
+            24753.125,
+            -32365.625
+          ],
+          "annual_mean_m3s": 3.29580027570582
+        }
+      },
+      "nearest_node_xz": [
+        24765.625,
+        -32360.9375
+      ],
+      "nearby_bed_z": 1264.7290220890568,
+      "nearby_rock_z": 1248.9679307470153,
+      "nearby_cover_m": 15.76109134204147,
+      "branch_length_m": 4399.312936657923,
+      "deepest_geometric_depression_on_branch": {
+        "xz": [
+          25603.90625,
+          -31892.96875
+        ],
+        "distance_to_story_m": 960.0206237737159,
+        "bottom": 1269.4285463369647,
+        "spill": 1270.3171380314982,
+        "relative_depth_m": 0.8885916945334884,
+        "bounding_box_m": [
+          333.59375,
+          325.0
+        ],
+        "nodes": 20395
+      }
+    },
+    "solid": {
+      "years": 200000.0,
+      "rock0": 1166936985023.3574,
+      "rock1": 1154149696346.4763,
+      "soil0": 0.0,
+      "soil1": 618119324.1774297,
+      "fluvial": 6371765587.724955,
+      "weather": 5998045048.097334,
+      "failed": 417478040.79562557,
+      "bed_out": 4403228221.5692,
+      "fines_out": 2685430112.2425838,
+      "dissolved": 5080511018.732895,
+      "residual": -0.10419321060180664,
+      "geometry_rock_error": 0.16552734375,
+      "geometry_soil_error": 2.6941299438476562e-05,
+      "max_iteration_error": 0.0009933918011029164,
+      "steps": 800,
+      "retries": 0,
+      "bank_events": 16217,
+      "max_local_fluvial_residual_m3": 5.228103644450144e-10,
+      "max_step_solid_residual_m3": 0.0005936610979517809,
+      "gravity_out": 23840.363126412194,
+      "loose_face_transfer": 1457139554.0815215,
+      "max_loose_slope_excess_m": 0.0009999999956555872,
+      "loose_transfers": 1673726617,
+      "max_loose_transfer_residual_m3": 1.1368683772161603e-10,
+      "max_fluvial_intermediate_reversal_m": 1.7383501091924245,
+      "fluvial_reversal_before_drop_m": 1.3330473766995965,
+      "fluvial_reversal_x_m": 41300.0,
+      "fluvial_reversal_z_m": -32700.0,
+      "fluvial_reversal_receiver_soil_m": 3.0953371624701824,
+      "fluvial_reversal_time_yr": 4250.0,
+      "fluvial_reversal_step_yr": 250.0,
+      "fluvial_intermediate_reversal_observations": 15715,
+      "karst_in_solid_m3": 2312050.735472593,
+      "karst_deposited_solid_m3": 861267.6093487203,
+      "karst_out_solid_m3": 1450783.1261238721,
+      "karst_cap_bypass_solid_m3": 294757.7583875762,
+      "fluvial_losing_layer_stop_events": 2237,
+      "max_forming_water_error_m3yr": 0.0003108978271484375,
+      "last_passage_contacts": 161,
+      "last_passage_depressions": 4,
+      "bounded_bank_sections": 4047,
+      "unconfined_bank_sections": 63,
+      "unresolved_open_candidates": 0,
+      "seconds": 3142.7660000000033,
+      "nodes": 804548,
+      "triangles": 1607752
     }
   },
   {
@@ -3485,6 +6807,1258 @@
       "seconds": 1420.9059999999954,
       "nodes": 804548,
       "triangles": 1607752
+    }
+  },
+  {
+    "folder": "formation-6068-width-1.21m-r8-200000y-250dt-inherited-j6.5e-06",
+    "geometry": {
+      "cross": {
+        "200": {
+          "max_single_crossing_m3s": 3.2961421462008205,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 44745,
+          "downstream_node": 44744,
+          "directed_downstream_sum_m3s": 3.296287196182959,
+          "directed_upstream_sum_m3s": 4.329747574591132e-05,
+          "topographic_area_km2": 79.96528645833335
+        },
+        "500": {
+          "max_single_crossing_m3s": 3.2961421462008205,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 44745,
+          "downstream_node": 44744,
+          "directed_downstream_sum_m3s": 3.3310043855788325,
+          "directed_upstream_sum_m3s": 0.002421391537322114,
+          "topographic_area_km2": 79.96528645833335
+        },
+        "1000": {
+          "max_single_crossing_m3s": 3.2961421462008205,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 44745,
+          "downstream_node": 44744,
+          "directed_downstream_sum_m3s": 3.334050585702515,
+          "directed_upstream_sum_m3s": 0.013625270922338133,
+          "topographic_area_km2": 79.96528645833335
+        },
+        "2000": {
+          "max_single_crossing_m3s": 3.2961421462008205,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 44745,
+          "downstream_node": 44744,
+          "directed_downstream_sum_m3s": 3.334833944515589,
+          "directed_upstream_sum_m3s": 1.9465385509905175,
+          "topographic_area_km2": 79.96528645833335
+        },
+        "nearest_0.1m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.296203363373391
+        },
+        "nearest_1m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.296203363373391
+        },
+        "nearest_3m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.296203363373391
+        }
+      },
+      "nearest_node_xz": [
+        24762.5,
+        -32362.5
+      ],
+      "nearby_bed_z": 1241.844946975944,
+      "nearby_rock_z": 1239.775051534024,
+      "nearby_cover_m": 2.069895441919954,
+      "branch_length_m": 3042.2912126804395,
+      "deepest_geometric_depression_on_branch": {
+        "xz": [
+          25818.75,
+          -31681.25
+        ],
+        "distance_to_story_m": 1253.3768548643852,
+        "bottom": 1263.2614485549957,
+        "spill": 1263.2614485549957,
+        "relative_depth_m": 0.0,
+        "bounding_box_m": [],
+        "nodes": 0
+      }
+    },
+    "solid": {
+      "years": 200000.0,
+      "rock0": 1166936985023.3413,
+      "rock1": 1154297203674.9019,
+      "soil0": 0.0,
+      "soil1": 591857745.4869828,
+      "fluvial": 6263783064.321364,
+      "weather": 5995278278.306164,
+      "failed": 380720005.7724619,
+      "bed_out": 4319205143.623587,
+      "fines_out": 2647105076.691521,
+      "dissolved": 5081613382.588589,
+      "residual": 0.009311199188232422,
+      "geometry_rock_error": 0.02490234375,
+      "geometry_soil_error": 1.3470649719238281e-05,
+      "max_iteration_error": 0.0009952096797860577,
+      "steps": 800,
+      "retries": 0,
+      "bank_events": 17140,
+      "max_local_fluvial_residual_m3": 5.013026938005538e-10,
+      "max_step_solid_residual_m3": 0.0003306102511402287,
+      "gravity_out": 23836.8518234843,
+      "loose_face_transfer": 1485678593.8406243,
+      "max_loose_slope_excess_m": 0.0009999997141463268,
+      "loose_transfers": 38054689,
+      "max_loose_transfer_residual_m3": 1.1368683772161603e-10,
+      "max_fluvial_intermediate_reversal_m": 1.5705666651631418,
+      "fluvial_reversal_before_drop_m": 0.13612604877289414,
+      "fluvial_reversal_x_m": 47150.0,
+      "fluvial_reversal_z_m": -24650.0,
+      "fluvial_reversal_receiver_soil_m": 3.8716010409292867,
+      "fluvial_reversal_time_yr": 12750.0,
+      "fluvial_reversal_step_yr": 250.0,
+      "fluvial_intermediate_reversal_observations": 4995,
+      "karst_in_solid_m3": 12845758.69085541,
+      "karst_deposited_solid_m3": 1256952.0556932031,
+      "karst_out_solid_m3": 11588806.635162205,
+      "karst_cap_bypass_solid_m3": 5165927.289734501,
+      "fluvial_losing_layer_stop_events": 2328,
+      "max_forming_water_error_m3yr": 2.09808349609375e-05,
+      "last_passage_contacts": 152,
+      "last_passage_depressions": 3,
+      "bounded_bank_sections": 2338,
+      "unconfined_bank_sections": 16,
+      "unresolved_open_candidates": 0,
+      "seconds": 528.9529999999941,
+      "nodes": 188862,
+      "triangles": 376378
+    }
+  },
+  {
+    "folder": "formation-6068-width-1.21m-r8-200000y-500dt-inherited-j6.5e-06",
+    "geometry": {
+      "cross": {
+        "200": {
+          "max_single_crossing_m3s": 3.2958607054867004,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 44745,
+          "downstream_node": 44744,
+          "directed_downstream_sum_m3s": 3.296005755468839,
+          "directed_upstream_sum_m3s": 4.329747574591132e-05,
+          "topographic_area_km2": 79.96195312499997
+        },
+        "500": {
+          "max_single_crossing_m3s": 3.2958607054867004,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 44745,
+          "downstream_node": 44744,
+          "directed_downstream_sum_m3s": 3.3307229448647124,
+          "directed_upstream_sum_m3s": 0.002421391537322114,
+          "topographic_area_km2": 79.96195312499997
+        },
+        "1000": {
+          "max_single_crossing_m3s": 3.2958607054867004,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 44745,
+          "downstream_node": 44744,
+          "directed_downstream_sum_m3s": 3.333769144988395,
+          "directed_upstream_sum_m3s": 0.013624163770954836,
+          "topographic_area_km2": 79.96195312499997
+        },
+        "2000": {
+          "max_single_crossing_m3s": 3.2958607054867004,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 44745,
+          "downstream_node": 44744,
+          "directed_downstream_sum_m3s": 3.3345525038014694,
+          "directed_upstream_sum_m3s": 1.9463391179173521,
+          "topographic_area_km2": 79.96195312499997
+        },
+        "nearest_0.1m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.2959219226592706
+        },
+        "nearest_1m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.2959219226592706
+        },
+        "nearest_3m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.2959219226592706
+        }
+      },
+      "nearest_node_xz": [
+        24762.5,
+        -32362.5
+      ],
+      "nearby_bed_z": 1241.7559844149353,
+      "nearby_rock_z": 1239.7866561336207,
+      "nearby_cover_m": 1.9693282813146222,
+      "branch_length_m": 3042.2912126804395,
+      "deepest_geometric_depression_on_branch": {
+        "xz": [
+          25818.75,
+          -31681.25
+        ],
+        "distance_to_story_m": 1253.3768548643852,
+        "bottom": 1263.3025811826578,
+        "spill": 1263.3025811826578,
+        "relative_depth_m": 0.0,
+        "bounding_box_m": [],
+        "nodes": 0
+      }
+    },
+    "solid": {
+      "years": 200000.0,
+      "rock0": 1166936985023.3413,
+      "rock1": 1154335237536.65,
+      "soil0": 0.0,
+      "soil1": 594588919.2277642,
+      "fluvial": 6236045351.037646,
+      "weather": 5988166073.61302,
+      "failed": 377536061.98707634,
+      "bed_out": 4295647301.40407,
+      "fines_out": 2631606357.731277,
+      "dissolved": 5079904908.308836,
+      "residual": -0.034206509590148926,
+      "geometry_rock_error": -0.013427734375,
+      "geometry_soil_error": 4.649162292480469e-06,
+      "max_iteration_error": 0.0009984629302834946,
+      "steps": 400,
+      "retries": 0,
+      "bank_events": 17013,
+      "max_local_fluvial_residual_m3": 1.02325348194654e-09,
+      "max_step_solid_residual_m3": 0.00042559340130310375,
+      "gravity_out": 23366.515681574452,
+      "loose_face_transfer": 1400253454.6497018,
+      "max_loose_slope_excess_m": 0.0009999999026177875,
+      "loose_transfers": 19705494,
+      "max_loose_transfer_residual_m3": 1.1368683772161603e-10,
+      "max_fluvial_intermediate_reversal_m": 3.4993845388366935,
+      "fluvial_reversal_before_drop_m": 0.2694950756947492,
+      "fluvial_reversal_x_m": 47150.0,
+      "fluvial_reversal_z_m": -24650.0,
+      "fluvial_reversal_receiver_soil_m": 6.303868726670372,
+      "fluvial_reversal_time_yr": 15500.0,
+      "fluvial_reversal_step_yr": 500.0,
+      "fluvial_intermediate_reversal_observations": 3331,
+      "karst_in_solid_m3": 29918598.70448894,
+      "karst_deposited_solid_m3": 1710578.3320198006,
+      "karst_out_solid_m3": 28208020.37246913,
+      "karst_cap_bypass_solid_m3": 13248721.020224668,
+      "fluvial_losing_layer_stop_events": 2338,
+      "max_forming_water_error_m3yr": 1.9073486328125e-05,
+      "last_passage_contacts": 147,
+      "last_passage_depressions": 4,
+      "bounded_bank_sections": 2259,
+      "unconfined_bank_sections": 20,
+      "unresolved_open_candidates": 0,
+      "seconds": 300.3429999999935,
+      "nodes": 188862,
+      "triangles": 376378
+    },
+    "opening": {
+      "node": 6068,
+      "day": 85,
+      "hour": 7.5,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "e23189e3d6a8673a0c86408edf5dad31822e30ddd19952b7c3bdd7e38da347b1",
+      "bed_sha256": "536d7877fb5a03c9872b5c7ba2016bb5db9f27b3cdb701c11faf58141cc4e4d9",
+      "weather_sha256": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+      "kernel_sha256": "4743d6321ac3c1d049bfa223ad59bd4a65568ef868bd74534220dc6a1c23ba82",
+      "step": 5400.0,
+      "source_cells": 102321,
+      "seconds": 322.125,
+      "budget": {
+        "initial": 0.0,
+        "input": 13789783.071961397,
+        "final": 2111880.5915196277,
+        "outlet": 11542098.071321052,
+        "evap": 12444.888890280987,
+        "seep": 123359.52023044933,
+        "residual": -1.30385160446167e-08,
+        "substeps": 1412,
+        "retries": 3,
+        "maximum_surface_froude": 2.0139886231754813
+      },
+      "study_points": [],
+      "extra_basins": [],
+      "include_largest_surface_basin": true,
+      "included_area_m2": 703750000.0,
+      "full_area_m2": 703750000.0,
+      "minimum_divide_freeboard_m": 1e+100,
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            0.061481922718848114,
+            8.008365335562424
+          ]
+        ],
+        "central_wet_interval_m": null,
+        "total_wet_width_m": 7.946883412843574,
+        "total_wet_area_m2": 7.155708148961902,
+        "maximum_depth_m": 1.9220994781933314,
+        "wet_at_window_edge": false
+      },
+      "passage_count": 149,
+      "total_passage_capacity_m3": 16539652.940415945
+    },
+    "path": {
+      "gauge": 48305,
+      "gauge_q_m3s": 9.363381578657155,
+      "length_m": 3033.4523779156066,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 1.9411106417560404,
+      "length_on_over_12p5m_support_m": 1402.9698756654493,
+      "submersed_links": 213,
+      "links": 213,
+      "section_q_m3s": 16.40003641661744
+    },
+    "valley": {
+      "terrain_basins_within_1250m_in_same_topographic_valley": [
+        {
+          "spill": 1280.8251327223877,
+          "bottom": 45656,
+          "rim_depth_m": 0.9723121410154363,
+          "max_volume_m3": 2643.288771609777,
+          "full_area_m2": 11209.581522533743,
+          "distance_m": 1323.265373989662,
+          "xz_m": [
+            26112.5,
+            -32375.0
+          ],
+          "actual_below_sill_m3": 2643.288771609777,
+          "wet_below_sill_m2": 11209.581522533743,
+          "with_surface_contact_to_story_m3": 0.0
+        },
+        {
+          "spill": 1278.8518268925864,
+          "bottom": 62144,
+          "rim_depth_m": 0.016757950481405715,
+          "max_volume_m3": 2.594885970463434,
+          "full_area_m2": 547.9000178607236,
+          "distance_m": 1106.2676552263472,
+          "xz_m": [
+            25056.25,
+            -31256.25
+          ],
+          "actual_below_sill_m3": 2.594885970463434,
+          "wet_below_sill_m2": 547.9000178607236,
+          "with_surface_contact_to_story_m3": 0.0
+        },
+        {
+          "spill": 1274.6305919950407,
+          "bottom": 57834,
+          "rim_depth_m": 0.014087992032273178,
+          "max_volume_m3": 0.5089366943031395,
+          "full_area_m2": 129.58570434394525,
+          "distance_m": 970.6312379065491,
+          "xz_m": [
+            25400.0,
+            -31575.0
+          ],
+          "actual_below_sill_m3": 0.5089366943031395,
+          "wet_below_sill_m2": 129.58570434394525,
+          "with_surface_contact_to_story_m3": 0.0
+        },
+        {
+          "spill": 1274.5478510527066,
+          "bottom": 57785,
+          "rim_depth_m": 0.013105152237358197,
+          "max_volume_m3": 0.23754585360193742,
+          "full_area_m2": 54.378426736868725,
+          "distance_m": 932.9472787891071,
+          "xz_m": [
+            25393.75,
+            -31618.75
+          ],
+          "actual_below_sill_m3": 0.23754585360193742,
+          "wet_below_sill_m2": 54.378426736868725,
+          "with_surface_contact_to_story_m3": 0.0
+        },
+        {
+          "spill": 1274.6294189462133,
+          "bottom": 57821,
+          "rim_depth_m": 0.009619715238159188,
+          "max_volume_m3": 0.17448529258373788,
+          "full_area_m2": 54.41490364511315,
+          "distance_m": 968.1893538972632,
+          "xz_m": [
+            25418.75,
+            -31593.75
+          ],
+          "actual_below_sill_m3": 0.17448529258373788,
+          "wet_below_sill_m2": 54.41490364511315,
+          "with_surface_contact_to_story_m3": 0.0
+        },
+        {
+          "spill": 1274.813109879484,
+          "bottom": 59165,
+          "rim_depth_m": 0.007826652261655909,
+          "max_volume_m3": 0.16714993319466523,
+          "full_area_m2": 74.36410031587735,
+          "distance_m": 968.3507241697091,
+          "xz_m": [
+            25318.75,
+            -31518.75
+          ],
+          "actual_below_sill_m3": 0.16714993319466523,
+          "wet_below_sill_m2": 74.36410031587735,
+          "with_surface_contact_to_story_m3": 0.0
+        },
+        {
+          "spill": 1274.8089633673244,
+          "bottom": 59253,
+          "rim_depth_m": 0.010270438005591132,
+          "max_volume_m3": 0.13487786653902994,
+          "full_area_m2": 39.39789125093365,
+          "distance_m": 976.2892117605315,
+          "xz_m": [
+            25368.75,
+            -31543.75
+          ],
+          "actual_below_sill_m3": 0.13487786653902994,
+          "wet_below_sill_m2": 39.39789125093365,
+          "with_surface_contact_to_story_m3": 0.0
+        },
+        {
+          "spill": 1274.8143277916554,
+          "bottom": 59177,
+          "rim_depth_m": 0.008525469101641647,
+          "max_volume_m3": 0.1114899408192884,
+          "full_area_m2": 39.23183797307967,
+          "distance_m": 965.571398188658,
+          "xz_m": [
+            25293.75,
+            -31506.25
+          ],
+          "actual_below_sill_m3": 0.1114899408192884,
+          "wet_below_sill_m2": 39.23183797307967,
+          "with_surface_contact_to_story_m3": 0.0
+        }
+      ],
+      "connected_sections_25m": [
+        {
+          "along_m": -500.0,
+          "center_xz_m": [
+            25169.454364826302,
+            -32330.545635173698
+          ],
+          "width_m": 6.869095221635664,
+          "area_m2": 3.772741992090756,
+          "max_depth_m": 1.0984683922295062,
+          "signed_flow_m3s": 16.404258452652464,
+          "mean_speed_ms": 4.348099734103908,
+          "froude": 1.8732088839695928
+        },
+        {
+          "along_m": -475.0,
+          "center_xz_m": [
+            25151.776695296638,
+            -32348.223304703362
+          ],
+          "width_m": 9.228914095150087,
+          "area_m2": 5.470008597273161,
+          "max_depth_m": 1.2214985189152685,
+          "signed_flow_m3s": 16.402552826537658,
+          "mean_speed_ms": 2.998633829335195,
+          "froude": 1.2435699807404654
+        },
+        {
+          "along_m": -450.0,
+          "center_xz_m": [
+            25134.099025766976,
+            -32365.900974233024
+          ],
+          "width_m": 8.152219911472498,
+          "area_m2": 4.427677693711193,
+          "max_depth_m": 1.087472661748052,
+          "signed_flow_m3s": 16.40359684805038,
+          "mean_speed_ms": 3.7047856648077757,
+          "froude": 1.6050129001374744
+        },
+        {
+          "along_m": -425.0,
+          "center_xz_m": [
+            25116.42135623731,
+            -32383.57864376269
+          ],
+          "width_m": 10.89305644411744,
+          "area_m2": 7.1949640664950145,
+          "max_depth_m": 1.2846033811053985,
+          "signed_flow_m3s": 16.404209122393297,
+          "mean_speed_ms": 2.279957060353258,
+          "froude": 0.8956796899308412
+        },
+        {
+          "along_m": -400.0,
+          "center_xz_m": [
+            25100.0,
+            -32394.4543648263
+          ],
+          "width_m": 19.61512162604375,
+          "area_m2": 22.461458758215556,
+          "max_depth_m": 1.5192992350105214,
+          "signed_flow_m3s": 16.40882945331701,
+          "mean_speed_ms": 0.7305326706492418,
+          "froude": 0.21796244102175819
+        },
+        {
+          "along_m": -375.0,
+          "center_xz_m": [
+            25086.243686707647,
+            -32413.756313292353
+          ],
+          "width_m": 7.932084353751852,
+          "area_m2": 5.994489856548488,
+          "max_depth_m": 1.5630177668886063,
+          "signed_flow_m3s": 16.40594311669213,
+          "mean_speed_ms": 2.7368372470878373,
+          "froude": 1.0051526345069444
+        },
+        {
+          "along_m": -350.0,
+          "center_xz_m": [
+            25068.566017177982,
+            -32431.433982822018
+          ],
+          "width_m": 6.388102006189783,
+          "area_m2": 5.282874437404962,
+          "max_depth_m": 1.6537982861732416,
+          "signed_flow_m3s": 16.40386527103043,
+          "mean_speed_ms": 3.1051022441275906,
+          "froude": 1.0901648582791248
+        },
+        {
+          "along_m": -325.0,
+          "center_xz_m": [
+            25050.88834764832,
+            -32449.11165235168
+          ],
+          "width_m": 5.266975609889837,
+          "area_m2": 4.4437153147018815,
+          "max_depth_m": 1.6185323186789446,
+          "signed_flow_m3s": 16.406590632187573,
+          "mean_speed_ms": 3.692088594853708,
+          "froude": 1.283350102352877
+        },
+        {
+          "along_m": -300.0,
+          "center_xz_m": [
+            25026.256313292357,
+            -32450.0
+          ],
+          "width_m": 8.358304523331466,
+          "area_m2": 6.217967064581728,
+          "max_depth_m": 1.5029967677282912,
+          "signed_flow_m3s": 16.405807847443867,
+          "mean_speed_ms": 2.638452033767319,
+          "froude": 0.9766739086096999
+        },
+        {
+          "along_m": -275.0,
+          "center_xz_m": [
+            25001.256313292357,
+            -32450.0
+          ],
+          "width_m": 9.798433590668479,
+          "area_m2": 7.30497809236147,
+          "max_depth_m": 1.3947647394270462,
+          "signed_flow_m3s": 16.40458678927804,
+          "mean_speed_ms": 2.2456722774338878,
+          "froude": 0.8303873830643144
+        },
+        {
+          "along_m": -250.0,
+          "center_xz_m": [
+            24976.256313292357,
+            -32450.0
+          ],
+          "width_m": 12.042359592992852,
+          "area_m2": 8.406287047852521,
+          "max_depth_m": 1.2809248460091567,
+          "signed_flow_m3s": 16.402948694982577,
+          "mean_speed_ms": 1.951271542550155,
+          "froude": 0.7456532154373439
+        },
+        {
+          "along_m": -225.0,
+          "center_xz_m": [
+            24951.256313292357,
+            -32450.0
+          ],
+          "width_m": 20.748161169526057,
+          "area_m2": 18.783082830335264,
+          "max_depth_m": 1.2273524341990196,
+          "signed_flow_m3s": 16.418003066496443,
+          "mean_speed_ms": 0.8740845799807078,
+          "froude": 0.29330895640490867
+        },
+        {
+          "along_m": -200.0,
+          "center_xz_m": [
+            24926.256313292357,
+            -32450.0
+          ],
+          "width_m": 16.20997726355001,
+          "area_m2": 11.667563930551408,
+          "max_depth_m": 1.3312692454369426,
+          "signed_flow_m3s": 16.41478515544195,
+          "mean_speed_ms": 1.406873384465457,
+          "froude": 0.5294459349760519
+        },
+        {
+          "along_m": -175.0,
+          "center_xz_m": [
+            24901.256313292357,
+            -32450.0
+          ],
+          "width_m": 18.124518907215865,
+          "area_m2": 13.702528565083105,
+          "max_depth_m": 1.4013641363835632,
+          "signed_flow_m3s": 16.412167355194637,
+          "mean_speed_ms": 1.1977473556972729,
+          "froude": 0.4398084840421933
+        },
+        {
+          "along_m": -150.0,
+          "center_xz_m": [
+            24876.256313292357,
+            -32450.0
+          ],
+          "width_m": 16.671436458082866,
+          "area_m2": 13.260290673885423,
+          "max_depth_m": 1.4824072149876883,
+          "signed_flow_m3s": 16.408704911815335,
+          "mean_speed_ms": 1.2374317664189927,
+          "froude": 0.44299287957635014
+        },
+        {
+          "along_m": -125.0,
+          "center_xz_m": [
+            24851.256313292357,
+            -32450.0
+          ],
+          "width_m": 15.428973829014115,
+          "area_m2": 12.555422267028693,
+          "max_depth_m": 1.561971883375918,
+          "signed_flow_m3s": 16.406645322450554,
+          "mean_speed_ms": 1.3067378359336754,
+          "froude": 0.46249476549051277
+        },
+        {
+          "along_m": -100.0,
+          "center_xz_m": [
+            24833.210678118656,
+            -32433.210678118656
+          ],
+          "width_m": 9.800198020965926,
+          "area_m2": 7.644899120070544,
+          "max_depth_m": 1.5873755749769316,
+          "signed_flow_m3s": 16.40676168088771,
+          "mean_speed_ms": 2.1461057135226542,
+          "froude": 0.775797102301231
+        },
+        {
+          "along_m": -75.0,
+          "center_xz_m": [
+            24815.53300858899,
+            -32415.53300858899
+          ],
+          "width_m": 9.193770900260313,
+          "area_m2": 7.780131376136888,
+          "max_depth_m": 1.6903554697696563,
+          "signed_flow_m3s": 16.40387516531126,
+          "mean_speed_ms": 2.108431641093491,
+          "froude": 0.731776392345605
+        },
+        {
+          "along_m": -50.0,
+          "center_xz_m": [
+            24797.855339059326,
+            -32397.855339059326
+          ],
+          "width_m": 13.098643568270173,
+          "area_m2": 8.049371904031393,
+          "max_depth_m": 1.7114751313888519,
+          "signed_flow_m3s": 16.404379399930644,
+          "mean_speed_ms": 2.0379701168627564,
+          "froude": 0.8300332183620363
+        },
+        {
+          "along_m": -25.0,
+          "center_xz_m": [
+            24780.177669529665,
+            -32380.177669529665
+          ],
+          "width_m": 7.694021818827605,
+          "area_m2": 6.983630372098376,
+          "max_depth_m": 1.8153393729685376,
+          "signed_flow_m3s": 16.401481594596138,
+          "mean_speed_ms": 2.3485609519262076,
+          "froude": 0.7870519810718353
+        },
+        {
+          "along_m": 0.0,
+          "center_xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "width_m": 8.928716989892898,
+          "area_m2": 8.388735615656383,
+          "max_depth_m": 1.880129156025987,
+          "signed_flow_m3s": 16.400205841184135,
+          "mean_speed_ms": 1.9550271450414387,
+          "froude": 0.6439684097976385
+        },
+        {
+          "along_m": 25.0,
+          "center_xz_m": [
+            24744.822330470335,
+            -32344.822330470335
+          ],
+          "width_m": 5.878305523753815,
+          "area_m2": 5.108608281964248,
+          "max_depth_m": 1.7381227502792171,
+          "signed_flow_m3s": 16.403303343409764,
+          "mean_speed_ms": 3.2109142917301017,
+          "froude": 1.099686732192552
+        },
+        {
+          "along_m": 50.0,
+          "center_xz_m": [
+            24727.144660940674,
+            -32327.144660940674
+          ],
+          "width_m": 6.215216344423276,
+          "area_m2": 6.081101876437105,
+          "max_depth_m": 1.9034397151829126,
+          "signed_flow_m3s": 16.400898643669176,
+          "mean_speed_ms": 2.697027442874942,
+          "froude": 0.8705382288535205
+        },
+        {
+          "along_m": 75.0,
+          "center_xz_m": [
+            24709.46699141101,
+            -32309.46699141101
+          ],
+          "width_m": 6.360629128333799,
+          "area_m2": 5.769567122513587,
+          "max_depth_m": 1.8141498289257925,
+          "signed_flow_m3s": 16.39860650582065,
+          "mean_speed_ms": 2.84225942043922,
+          "froude": 0.9528129093872022
+        },
+        {
+          "along_m": 100.0,
+          "center_xz_m": [
+            24691.789321881344,
+            -32291.789321881344
+          ],
+          "width_m": 6.081377386454134,
+          "area_m2": 5.281225099796825,
+          "max_depth_m": 1.736851625607187,
+          "signed_flow_m3s": 16.398899222426323,
+          "mean_speed_ms": 3.1051316527025534,
+          "froude": 1.063846949753847
+        },
+        {
+          "along_m": 125.0,
+          "center_xz_m": [
+            24674.111652351683,
+            -32274.111652351683
+          ],
+          "width_m": 6.239446122243887,
+          "area_m2": 5.323153229200955,
+          "max_depth_m": 1.6593367452023813,
+          "signed_flow_m3s": 16.396935117131893,
+          "mean_speed_ms": 3.0803049266333438,
+          "froude": 1.0647502295675089
+        },
+        {
+          "along_m": 150.0,
+          "center_xz_m": [
+            24656.433982822018,
+            -32256.433982822018
+          ],
+          "width_m": 6.878573695343375,
+          "area_m2": 6.4208615210512345,
+          "max_depth_m": 1.8669165456199153,
+          "signed_flow_m3s": 16.429723284195603,
+          "mean_speed_ms": 2.5588035546833754,
+          "froude": 0.8455805546285853
+        },
+        {
+          "along_m": 175.0,
+          "center_xz_m": [
+            24634.099025766973,
+            -32250.0
+          ],
+          "width_m": 5.053595442855308,
+          "area_m2": 3.6302177524518457,
+          "max_depth_m": 1.4366871737247493,
+          "signed_flow_m3s": 16.429723284195603,
+          "mean_speed_ms": 4.525823078546455,
+          "froude": 1.7048923695240332
+        },
+        {
+          "along_m": 200.0,
+          "center_xz_m": [
+            24609.099025766973,
+            -32250.0
+          ],
+          "width_m": 5.5481925981553,
+          "area_m2": 4.52338150034138,
+          "max_depth_m": 1.6305784478238365,
+          "signed_flow_m3s": 16.429723284195603,
+          "mean_speed_ms": 3.632177229127291,
+          "froude": 1.2843301660063378
+        },
+        {
+          "along_m": 225.0,
+          "center_xz_m": [
+            24584.099025766973,
+            -32250.0
+          ],
+          "width_m": 6.233120886195108,
+          "area_m2": 5.686070010498067,
+          "max_depth_m": 1.8244697219229238,
+          "signed_flow_m3s": 16.428748095606768,
+          "mean_speed_ms": 2.8892975403529553,
+          "froude": 0.9658383322361972
+        },
+        {
+          "along_m": 250.0,
+          "center_xz_m": [
+            24559.099025766973,
+            -32250.0
+          ],
+          "width_m": 7.202805006192245,
+          "area_m2": 7.268930164154232,
+          "max_depth_m": 2.018360996022011,
+          "signed_flow_m3s": 16.428748095606768,
+          "mean_speed_ms": 2.2601328840140695,
+          "froude": 0.7183151911471417
+        },
+        {
+          "along_m": 275.0,
+          "center_xz_m": [
+            24538.756313292353,
+            -32261.243686707647
+          ],
+          "width_m": 4.752416366368441,
+          "area_m2": 3.478006946471002,
+          "max_depth_m": 1.4636793910078723,
+          "signed_flow_m3s": 16.428748095606768,
+          "mean_speed_ms": 4.723609914659997,
+          "froude": 1.762915680564107
+        },
+        {
+          "along_m": 300.0,
+          "center_xz_m": [
+            24521.078643762692,
+            -32278.921356237308
+          ],
+          "width_m": 5.130594669059677,
+          "area_m2": 4.187150060226762,
+          "max_depth_m": 1.6322279697819795,
+          "signed_flow_m3s": 16.431367520857393,
+          "mean_speed_ms": 3.924236601151936,
+          "froude": 1.3869003904545372
+        },
+        {
+          "along_m": 325.0,
+          "center_xz_m": [
+            24503.400974233027,
+            -32296.599025766973
+          ],
+          "width_m": 5.648161868237526,
+          "area_m2": 5.085538717385436,
+          "max_depth_m": 1.8007765485560867,
+          "signed_flow_m3s": 16.431367520857393,
+          "mean_speed_ms": 3.230998412161346,
+          "froude": 1.0871446315894848
+        },
+        {
+          "along_m": 350.0,
+          "center_xz_m": [
+            24485.723304703362,
+            -32314.276695296638
+          ],
+          "width_m": 6.0851409894434845,
+          "area_m2": 5.902880430540485,
+          "max_depth_m": 1.9400965206166347,
+          "signed_flow_m3s": 16.421819231289028,
+          "mean_speed_ms": 2.782000995026999,
+          "froude": 0.9018329661606787
+        },
+        {
+          "along_m": 375.0,
+          "center_xz_m": [
+            24468.0456351737,
+            -32331.9543648263
+          ],
+          "width_m": 6.5002811948992365,
+          "area_m2": 6.735765891033827,
+          "max_depth_m": 2.0724536951784103,
+          "signed_flow_m3s": 16.421819231289028,
+          "mean_speed_ms": 2.438003264506058,
+          "froude": 0.7646670190856563
+        },
+        {
+          "along_m": 400.0,
+          "center_xz_m": [
+            24450.367965644036,
+            -32349.632034355964
+          ],
+          "width_m": 5.903585661774667,
+          "area_m2": 5.981223473850609,
+          "max_depth_m": 2.204810869740413,
+          "signed_flow_m3s": 16.421819231289028,
+          "mean_speed_ms": 2.7455618909883235,
+          "froude": 0.8708826821647508
+        },
+        {
+          "along_m": 425.0,
+          "center_xz_m": [
+            24432.69029611437,
+            -32367.30970388563
+          ],
+          "width_m": 4.806311076776778,
+          "area_m2": 3.6116183719246573,
+          "max_depth_m": 1.5028650098722665,
+          "signed_flow_m3s": 16.42593169396539,
+          "mean_speed_ms": 4.548080667009093,
+          "froude": 1.675130578510979
+        },
+        {
+          "along_m": 450.0,
+          "center_xz_m": [
+            24415.01262658471,
+            -32384.98737341529
+          ],
+          "width_m": 5.240785851115735,
+          "area_m2": 4.294087891812072,
+          "max_depth_m": 1.6387190829016163,
+          "signed_flow_m3s": 16.42593169396539,
+          "mean_speed_ms": 3.8252434761026213,
+          "froude": 1.3492341400454226
+        },
+        {
+          "along_m": 475.0,
+          "center_xz_m": [
+            24397.334957055045,
+            -32402.665042944955
+          ],
+          "width_m": 5.678034692227819,
+          "area_m2": 5.040506566978524,
+          "max_depth_m": 1.7754405670955293,
+          "signed_flow_m3s": 16.41626025794521,
+          "mean_speed_ms": 3.256867150117762,
+          "froude": 1.1036400913016642
+        },
+        {
+          "along_m": 500.0,
+          "center_xz_m": [
+            24379.65728752538,
+            -32420.34271247462
+          ],
+          "width_m": 6.1541949943941905,
+          "area_m2": 5.89894459204327,
+          "max_depth_m": 1.9170483214836622,
+          "signed_flow_m3s": 16.41626025794521,
+          "mean_speed_ms": 2.7829148081994384,
+          "froude": 0.9075360299404955
+        }
+      ],
+      "definition": "actual water clipped below each natural spill in the registered drainage; widths and speeds use physical surface component",
+      "time": 85,
+      "total_measured_basins": 14
+    }
+  },
+  {
+    "folder": "formation-6068-width-1.21m-r8-200000y-500dt-inherited-j6.5e-06-facets",
+    "geometry": {
+      "cross": {
+        "200": {
+          "max_single_crossing_m3s": 3.2835773405587623,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 44745,
+          "downstream_node": 44744,
+          "directed_downstream_sum_m3s": 3.2867220838886135,
+          "directed_upstream_sum_m3s": 4.329747574591132e-05,
+          "topographic_area_km2": 79.59226562499994
+        },
+        "500": {
+          "max_single_crossing_m3s": 3.2835773405587623,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 44745,
+          "downstream_node": 44744,
+          "directed_downstream_sum_m3s": 3.3222026248156027,
+          "directed_upstream_sum_m3s": 0.002216436664329109,
+          "topographic_area_km2": 79.59226562499994
+        },
+        "1000": {
+          "max_single_crossing_m3s": 3.2835773405587623,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 44745,
+          "downstream_node": 44744,
+          "directed_downstream_sum_m3s": 3.324098171629266,
+          "directed_upstream_sum_m3s": 0.013697145835337434,
+          "topographic_area_km2": 79.59226562499994
+        },
+        "2000": {
+          "max_single_crossing_m3s": 3.2835773405587623,
+          "crossing_xz_m": [
+            24763.576591125217,
+            -32363.576591125217
+          ],
+          "offset_m": 3.379086318824519,
+          "upstream_node": 44745,
+          "downstream_node": 44744,
+          "directed_downstream_sum_m3s": 3.3248215297114254,
+          "directed_upstream_sum_m3s": 1.9300384909608745,
+          "topographic_area_km2": 79.59226562499994
+        },
+        "nearest_0.1m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.283640867312793
+        },
+        "nearest_1m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.283640867312793
+        },
+        "nearest_3m3s": {
+          "distance_m": 3.530096225530828,
+          "xz_m": [
+            24762.5,
+            -32362.5
+          ],
+          "annual_mean_m3s": 3.283640867312793
+        }
+      },
+      "nearest_node_xz": [
+        24762.5,
+        -32362.5
+      ],
+      "nearby_bed_z": 1242.0777011362943,
+      "nearby_rock_z": 1239.8542840778894,
+      "nearby_cover_m": 2.2234170584050004,
+      "branch_length_m": 3034.9688822101034,
+      "deepest_geometric_depression_on_branch": {
+        "xz": [
+          25818.75,
+          -31681.25
+        ],
+        "distance_to_story_m": 1253.3768548643852,
+        "bottom": 1263.7542103707485,
+        "spill": 1263.7542103707485,
+        "relative_depth_m": 0.0,
+        "bounding_box_m": [],
+        "nodes": 0
+      }
+    },
+    "solid": {
+      "years": 200000.0,
+      "rock0": 1166936985023.3413,
+      "rock1": 1154030426337.0715,
+      "soil0": 0.0,
+      "soil1": 597399780.4511037,
+      "fluvial": 6534536249.951526,
+      "weather": 6006459903.51253,
+      "failed": 365562532.7618685,
+      "bed_out": 4459066665.739323,
+      "fines_out": 2764590887.30634,
+      "dissolved": 5085501352.766413,
+      "residual": -0.03725385665893555,
+      "geometry_rock_error": 0.055419921875,
+      "geometry_soil_error": -5.7220458984375e-06,
+      "max_iteration_error": 0.0009999383332797152,
+      "steps": 400,
+      "retries": 0,
+      "bank_events": 15902,
+      "max_local_fluvial_residual_m3": 9.854153049104752e-10,
+      "max_step_solid_residual_m3": 0.0005325482877367449,
+      "gravity_out": 27000.441796917996,
+      "loose_face_transfer": 1404480924.911362,
+      "max_loose_slope_excess_m": 0.0009999996129650413,
+      "loose_transfers": 19275572,
+      "max_loose_transfer_residual_m3": 1.1368683772161603e-10,
+      "max_fluvial_intermediate_reversal_m": 2.934835061752892,
+      "fluvial_reversal_before_drop_m": 0.23699532039654514,
+      "fluvial_reversal_x_m": 47150.0,
+      "fluvial_reversal_z_m": -24650.0,
+      "fluvial_reversal_receiver_soil_m": 5.675711253676121,
+      "fluvial_reversal_time_yr": 17500.0,
+      "fluvial_reversal_step_yr": 500.0,
+      "fluvial_intermediate_reversal_observations": 3170,
+      "karst_in_solid_m3": 22534688.959472995,
+      "karst_deposited_solid_m3": 1589741.9674253324,
+      "karst_out_solid_m3": 20944946.992047668,
+      "karst_cap_bypass_solid_m3": 9677602.512311166,
+      "fluvial_losing_layer_stop_events": 2438,
+      "max_forming_water_error_m3yr": 2.288818359375e-05,
+      "last_passage_contacts": 146,
+      "last_passage_depressions": 7,
+      "bounded_bank_sections": 2238,
+      "unconfined_bank_sections": 17,
+      "unresolved_open_candidates": 0,
+      "seconds": 568.1870000000054,
+      "nodes": 188862,
+      "triangles": 376378
+    },
+    "opening": {
+      "node": 6068,
+      "day": 85,
+      "hour": 7.5,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "e23189e3d6a8673a0c86408edf5dad31822e30ddd19952b7c3bdd7e38da347b1",
+      "bed_sha256": "087a3be55dc08c29ab9b390c93f3eebadcec2eb8353b404fea0251cfc82a9780",
+      "weather_sha256": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+      "kernel_sha256": "4743d6321ac3c1d049bfa223ad59bd4a65568ef868bd74534220dc6a1c23ba82",
+      "step": 5400.0,
+      "source_cells": 102172,
+      "seconds": 329.9210000000021,
+      "budget": {
+        "initial": 0.0,
+        "input": 13795718.375418233,
+        "final": 1929016.0515525076,
+        "outlet": 11735886.903315153,
+        "evap": 11884.912775293784,
+        "seep": 118930.50777527872,
+        "residual": 4.656612873077393e-10,
+        "substeps": 1424,
+        "retries": 3,
+        "maximum_surface_froude": 1.75621861657984
+      },
+      "study_points": [],
+      "extra_basins": [],
+      "include_largest_surface_basin": true,
+      "included_area_m2": 703750000.0,
+      "full_area_m2": 703750000.0,
+      "minimum_divide_freeboard_m": 1e+100,
+      "section": {
+        "center_xz_m": [
+          24765.65154543469,
+          -32360.909609879753
+        ],
+        "normal_xz": [
+          -0.6140577995640307,
+          -0.7892610587090818
+        ],
+        "radius_m": 200,
+        "wet_intervals_m": [
+          [
+            0.04688209569657564,
+            8.392721547511162
+          ]
+        ],
+        "central_wet_interval_m": null,
+        "total_wet_width_m": 8.345839451814586,
+        "total_wet_area_m2": 7.535017481712422,
+        "maximum_depth_m": 1.9330673258559727,
+        "wet_at_window_edge": false
+      },
+      "passage_count": 150,
+      "total_passage_capacity_m3": 16659366.8028757
+    },
+    "path": {
+      "gauge": 48622,
+      "gauge_q_m3s": 9.643933133866517,
+      "length_m": 3026.1300474452705,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 1.9480506018583128,
+      "length_on_over_12p5m_support_m": 1402.9698756654493,
+      "submersed_links": 205,
+      "links": 205,
+      "section_q_m3s": 16.88181369038121
     }
   }
 ]

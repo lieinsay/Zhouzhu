@@ -2,7 +2,160 @@
   {
     "folder": "formation-4398-contact-1.21m-r16-200000y-500dt-ranked",
     "geomorph_seconds": 2910.4839999999967,
-    "geomorph_steps": 400
+    "geomorph_steps": 400,
+    "result.json": {
+      "node": 4398,
+      "day": 1,
+      "hour": 12.0,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "f00dba33545791d9855480a86dd66bdbde26b475c3dc0bd41284864ce8b6538a",
+      "bed_sha256": "91042d303953f2ee147587feca51bced86584877b9d5be19575ea5c2c34d1191",
+      "weather_sha256": "fd6b208cedf5db9ffbe6f81a207620a4446a576632b4b8d9f263dc759e2dcec9",
+      "kernel_sha256": "0f72c7a437a3135c46205cffe6c8fa6560d961ee58ed7256a4ed43a1689fc0ff",
+      "step": 5400.0,
+      "source_cells": 687879,
+      "seconds": 3298.5939999999973,
+      "budget": {
+        "initial": 0.0,
+        "input": 35116463.45279475,
+        "final": 13670077.981897224,
+        "outlet": 21318954.4549461,
+        "evap": 20572.615129806465,
+        "seep": 106858.40082165974,
+        "residual": -4.0978193283081055e-08,
+        "substeps": 60,
+        "retries": 12,
+        "maximum_surface_froude": 3.8339127967276982
+      },
+      "study_points": [],
+      "extra_basins": [],
+      "include_largest_surface_basin": true,
+      "included_area_m2": 2550720000.0,
+      "full_area_m2": 2550720000.0,
+      "minimum_divide_freeboard_m": 1e+100,
+      "passage_count": 882,
+      "total_passage_capacity_m3": 648308.0297776065
+    },
+    "reach-observation.json": {
+      "gauge": 1100451,
+      "gauge_q_m3s": 8.126936337684832,
+      "length_m": 12949.989168102893,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 1.4262507645345295,
+      "length_on_over_12p5m_support_m": 4095.8446032737133,
+      "submersed_links": 880,
+      "links": 939
+    },
+    "ranked-main.json": {
+      "gauge": 1047002,
+      "gauge_q_m3s": 23.45998930114862,
+      "length_m": 26636.248173426433,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 2.5663571300599415,
+      "length_on_over_12p5m_support_m": 26636.24817342643,
+      "submersed_links": 249,
+      "links": 371,
+      "mouths_ranked_at_this_time": [
+        [
+          [
+            38050.0,
+            2750.0,
+            1.0
+          ],
+          23.45998930114862
+        ],
+        [
+          [
+            -32750.0,
+            9050.0,
+            1.0
+          ],
+          22.461541280383578
+        ],
+        [
+          [
+            -32650.0,
+            9050.0,
+            0.0
+          ],
+          21.261743801738323
+        ],
+        [
+          [
+            -3250.0,
+            21050.0,
+            1.0
+          ],
+          18.03521271528211
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            1.0
+          ],
+          16.473963255083387
+        ],
+        [
+          [
+            38050.0,
+            2750.0,
+            0.0
+          ],
+          13.503890200150513
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            0.0
+          ],
+          12.707445322633664
+        ],
+        [
+          [
+            25650.0,
+            17650.0,
+            1.0
+          ],
+          11.631558904515654
+        ],
+        [
+          [
+            -36450.0,
+            3550.0,
+            0.0
+          ],
+          10.47910956656489
+        ],
+        [
+          [
+            -3450.0,
+            -17750.0,
+            1.0
+          ],
+          9.090185545612457
+        ],
+        [
+          [
+            6350.0,
+            -19050.0,
+            1.0
+          ],
+          8.58451465493039
+        ],
+        [
+          [
+            -18450.0,
+            -19350.0,
+            1.0
+          ],
+          8.49091191802147
+        ]
+      ],
+      "ranking_domain": "whole island"
+    }
   },
   {
     "folder": "formation-4398-contact-1.21m-r8-200000y-500dt",
@@ -185,6 +338,27 @@
         0.22296424144129554,
         0.5317014796611186
       ]
+    },
+    "local-lakes-and-river.json": {
+      "fixed_flow_probe_xz_m": [
+        6450.0,
+        -14750.0
+      ],
+      "nearest_terrain_node_offset_m": 0.0,
+      "bed_m": 883.250276230468,
+      "exact_geometric_relief_at_probe_m": 0.0,
+      "registered_mouth_xz": [
+        6400.0,
+        -19050.0
+      ],
+      "basins": [],
+      "observations": {
+        "opening": [],
+        "normal": [],
+        "dry": [],
+        "peak": []
+      },
+      "definition": "closed basins within 1250 m of the registered deep reach in the same pre-diversion watershed; water clipped below their actual sill; connectivity tested against the local main channel"
     }
   },
   {
@@ -193,8 +367,674 @@
     "geomorph_steps": 400
   },
   {
+    "folder": "formation-4398-width-1.21m-r1-200000y-500dt-j6.5e-06",
+    "geomorph_seconds": 772.468000000008,
+    "geomorph_steps": 400,
+    "result.json": {
+      "node": 4398,
+      "day": 1,
+      "hour": 12.0,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "f00dba33545791d9855480a86dd66bdbde26b475c3dc0bd41284864ce8b6538a",
+      "bed_sha256": "34ea68b68d5d521c2273599982f8f1a8fda5b1cdfb440c4e21d5697933d624e9",
+      "weather_sha256": "fd6b208cedf5db9ffbe6f81a207620a4446a576632b4b8d9f263dc759e2dcec9",
+      "kernel_sha256": "4743d6321ac3c1d049bfa223ad59bd4a65568ef868bd74534220dc6a1c23ba82",
+      "step": 5400.0,
+      "source_cells": 281067,
+      "seconds": 119.35899999999674,
+      "budget": {
+        "initial": 0.0,
+        "input": 34977915.75468371,
+        "final": 5508398.304930789,
+        "outlet": 29420525.841781422,
+        "evap": 8869.25515342768,
+        "seep": 40122.35281804658,
+        "residual": 2.421438694000244e-08,
+        "substeps": 46,
+        "retries": 0,
+        "maximum_surface_froude": 1.949655947355163
+      },
+      "study_points": [],
+      "extra_basins": [],
+      "include_largest_surface_basin": true,
+      "included_area_m2": 2550720000.0,
+      "full_area_m2": 2550720000.0,
+      "minimum_divide_freeboard_m": 1e+100,
+      "passage_count": 667,
+      "total_passage_capacity_m3": 87924102.81653614
+    },
+    "reach-observation.json": {
+      "gauge": 340818,
+      "gauge_q_m3s": 8.343492171363431,
+      "length_m": 22279.39392393401,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 1.269509770735226,
+      "length_on_over_12p5m_support_m": 22279.39392393401,
+      "submersed_links": 122,
+      "links": 270
+    },
+    "ranked-main.json": {
+      "gauge": 3935,
+      "gauge_q_m3s": 43.558859877088906,
+      "length_m": 35496.04614807107,
+      "longest_depth_gt3_m": 1076.185676670284,
+      "maximum_depth_m": 3.8702583196818523,
+      "length_on_over_12p5m_support_m": 35496.04614807107,
+      "submersed_links": 245,
+      "links": 429,
+      "mouths_ranked_at_this_time": [
+        [
+          [
+            6350.0,
+            -19050.0,
+            1.0
+          ],
+          43.558859877088906
+        ],
+        [
+          [
+            -32750.0,
+            9050.0,
+            1.0
+          ],
+          42.01240172105543
+        ],
+        [
+          [
+            -32650.0,
+            9050.0,
+            0.0
+          ],
+          39.77151645861976
+        ],
+        [
+          [
+            6450.0,
+            -19050.0,
+            1.0
+          ],
+          25.895324840694027
+        ],
+        [
+          [
+            38050.0,
+            2750.0,
+            1.0
+          ],
+          23.292006906129014
+        ],
+        [
+          [
+            -3250.0,
+            21050.0,
+            1.0
+          ],
+          17.908068559150614
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            1.0
+          ],
+          16.387572595205135
+        ],
+        [
+          [
+            38050.0,
+            2750.0,
+            0.0
+          ],
+          13.405710430049064
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            0.0
+          ],
+          12.63990635579867
+        ],
+        [
+          [
+            25650.0,
+            17650.0,
+            1.0
+          ],
+          11.573824792193149
+        ],
+        [
+          [
+            -36450.0,
+            3550.0,
+            0.0
+          ],
+          10.1947285906111
+        ],
+        [
+          [
+            -3450.0,
+            -17750.0,
+            1.0
+          ],
+          8.955336673994397
+        ]
+      ],
+      "ranking_domain": "whole island"
+    },
+    "deep-segment.json": {
+      "start_m": 28482.694782833154,
+      "end_m": 29489.80156401971,
+      "head_range_m": 2.4860497291349475,
+      "head_drop_m": 2.4860497291349475,
+      "bed_drop_m": 2.491413708711775,
+      "mean_depth_m": 3.421711196546864,
+      "max_depth_m": 3.8702583196818523,
+      "sampling_points": 14,
+      "xz_middle": [
+        6150.0,
+        -15350.0
+      ],
+      "positive_wet_joins": 17,
+      "faces": 17,
+      "face_velocity_ms": [
+        0.3184814109057344,
+        1.7828561582677842,
+        2.2151755203576173
+      ],
+      "face_flow_m3s": [
+        19.81990384428083,
+        27.01612896855779,
+        35.832392083389244
+      ],
+      "face_froude": [
+        0.07786920806248157,
+        0.40947263660571004,
+        0.5466580343349569
+      ]
+    }
+  },
+  {
+    "folder": "formation-4398-width-1.21m-r1-200000y-500dt-j6.5e-06-facets",
+    "geomorph_seconds": 1177.0,
+    "geomorph_steps": 400,
+    "result.json": {
+      "node": 4398,
+      "day": 1,
+      "hour": 12.0,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "f00dba33545791d9855480a86dd66bdbde26b475c3dc0bd41284864ce8b6538a",
+      "bed_sha256": "433d6e7de412b1c8f303802ef42b932261c06962256e7882c8989f510176e715",
+      "weather_sha256": "fd6b208cedf5db9ffbe6f81a207620a4446a576632b4b8d9f263dc759e2dcec9",
+      "kernel_sha256": "4743d6321ac3c1d049bfa223ad59bd4a65568ef868bd74534220dc6a1c23ba82",
+      "step": 5400.0,
+      "source_cells": 279585,
+      "seconds": 50.67200000002049,
+      "budget": {
+        "initial": 0.0,
+        "input": 34981922.88167104,
+        "final": 5651173.689419005,
+        "outlet": 29280054.77181465,
+        "evap": 9180.555733525798,
+        "seep": 41513.86470386389,
+        "residual": -3.725290298461914e-09,
+        "substeps": 46,
+        "retries": 0,
+        "maximum_surface_froude": 1.9089846797218373
+      },
+      "study_points": [],
+      "extra_basins": [],
+      "include_largest_surface_basin": true,
+      "included_area_m2": 2550720000.0,
+      "full_area_m2": 2550720000.0,
+      "minimum_divide_freeboard_m": 1e+100,
+      "passage_count": 647,
+      "total_passage_capacity_m3": 84244304.81929132
+    },
+    "reach-observation.json": {
+      "gauge": 339500,
+      "gauge_q_m3s": 8.358339827203565,
+      "length_m": 22137.9725676967,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 1.732284109235252,
+      "length_on_over_12p5m_support_m": 22137.9725676967,
+      "submersed_links": 126,
+      "links": 271
+    },
+    "ranked-main.json": {
+      "gauge": 3875,
+      "gauge_q_m3s": 43.616155613463604,
+      "length_m": 35613.20343559646,
+      "longest_depth_gt3_m": 1285.5803580676657,
+      "maximum_depth_m": 3.759312671462567,
+      "length_on_over_12p5m_support_m": 35613.20343559646,
+      "submersed_links": 239,
+      "links": 426,
+      "mouths_ranked_at_this_time": [
+        [
+          [
+            6350.0,
+            -19050.0,
+            1.0
+          ],
+          43.616155613463604
+        ],
+        [
+          [
+            -32750.0,
+            9050.0,
+            1.0
+          ],
+          41.83689471568521
+        ],
+        [
+          [
+            -32650.0,
+            9050.0,
+            0.0
+          ],
+          39.5972412533074
+        ],
+        [
+          [
+            6450.0,
+            -19050.0,
+            1.0
+          ],
+          25.841583424547284
+        ],
+        [
+          [
+            38050.0,
+            2750.0,
+            1.0
+          ],
+          23.236801948248708
+        ],
+        [
+          [
+            -3250.0,
+            21050.0,
+            1.0
+          ],
+          17.827325147234205
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            1.0
+          ],
+          16.40968241701512
+        ],
+        [
+          [
+            38050.0,
+            2750.0,
+            0.0
+          ],
+          13.33720169034804
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            0.0
+          ],
+          12.629895225329868
+        ],
+        [
+          [
+            25650.0,
+            17650.0,
+            1.0
+          ],
+          11.59143017013581
+        ],
+        [
+          [
+            -36450.0,
+            3550.0,
+            0.0
+          ],
+          10.170757546759521
+        ],
+        [
+          [
+            -3450.0,
+            -17750.0,
+            1.0
+          ],
+          8.942760909913297
+        ]
+      ],
+      "ranking_domain": "whole island"
+    }
+  },
+  {
+    "folder": "formation-4398-width-1.21m-r1-200000y-500dt-j6.5e-06-facets-no-precut",
+    "geomorph_seconds": 2672.8589999999967,
+    "geomorph_steps": 400,
+    "result.json": {
+      "node": 4398,
+      "day": 1,
+      "hour": 12.0,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "cd6815a0451df81210803d1b66c6e64d86b2aed9b8d8d841f42eb2e6b7045d6e",
+      "bed_sha256": "587fd5d4cdc1be763140f92655260d0fdaec7f83a2e3d1998795c5a064107e56",
+      "weather_sha256": "fd6b208cedf5db9ffbe6f81a207620a4446a576632b4b8d9f263dc759e2dcec9",
+      "kernel_sha256": "4743d6321ac3c1d049bfa223ad59bd4a65568ef868bd74534220dc6a1c23ba82",
+      "step": 5400.0,
+      "source_cells": 277590,
+      "seconds": 507.98500000004424,
+      "budget": {
+        "initial": 0.0,
+        "input": 35544847.39299196,
+        "final": 9873996.755867248,
+        "outlet": 25460119.129460767,
+        "evap": 30347.801699532243,
+        "seep": 180383.7059640901,
+        "residual": 3.2223761081695557e-07,
+        "substeps": 48,
+        "retries": 5,
+        "maximum_surface_froude": 1.908648176750875
+      },
+      "study_points": [],
+      "extra_basins": [],
+      "include_largest_surface_basin": true,
+      "included_area_m2": 2550720000.0,
+      "full_area_m2": 2550720000.0,
+      "minimum_divide_freeboard_m": 1e+100,
+      "passage_count": 619,
+      "total_passage_capacity_m3": 48095071.778205805
+    },
+    "reach-observation.json": {
+      "reason": "registered physical rim currently dry"
+    },
+    "ranked-main.json": {
+      "gauge": 3468,
+      "gauge_q_m3s": 32.08316680447345,
+      "length_m": 33914.92782986679,
+      "longest_depth_gt3_m": 1369.5028064959588,
+      "maximum_depth_m": 4.136015393692105,
+      "length_on_over_12p5m_support_m": 33914.92782986679,
+      "submersed_links": 222,
+      "links": 440,
+      "mouths_ranked_at_this_time": [
+        [
+          [
+            5950.0,
+            -19150.0,
+            1.0
+          ],
+          32.08316680447345
+        ],
+        [
+          [
+            39050.0,
+            -1050.0,
+            0.0
+          ],
+          23.953265998273135
+        ],
+        [
+          [
+            6350.0,
+            -19050.0,
+            1.0
+          ],
+          22.508166440859434
+        ],
+        [
+          [
+            -950.0,
+            21550.0,
+            1.0
+          ],
+          17.11507673827093
+        ],
+        [
+          [
+            21850.0,
+            19450.0,
+            1.0
+          ],
+          15.36588974825565
+        ],
+        [
+          [
+            31350.0,
+            12950.0,
+            0.0
+          ],
+          15.074596599494894
+        ],
+        [
+          [
+            31250.0,
+            13050.0,
+            1.0
+          ],
+          13.90485441038713
+        ],
+        [
+          [
+            6450.0,
+            -19050.0,
+            1.0
+          ],
+          13.30232256619883
+        ],
+        [
+          [
+            6050.0,
+            -19150.0,
+            0.0
+          ],
+          10.083710713947692
+        ],
+        [
+          [
+            37750.0,
+            3450.0,
+            0.0
+          ],
+          9.714953214688427
+        ],
+        [
+          [
+            -36950.0,
+            1150.0,
+            0.0
+          ],
+          9.475491115485601
+        ],
+        [
+          [
+            -32950.0,
+            8850.0,
+            1.0
+          ],
+          8.309798080976504
+        ]
+      ],
+      "ranking_domain": "whole island"
+    }
+  },
+  {
     "folder": "formation-4398-width-1.21m-r16-200000y-500dt-ranked-j6.5e-06",
     "geomorph_seconds": 3138.7810000000027,
+    "geomorph_steps": 400,
+    "result.json": {
+      "node": 4398,
+      "day": 1,
+      "hour": 12.0,
+      "initial_state": "empty surface on new bed at weather year 0 day 0",
+      "hydro": "mapped",
+      "source_rock_sha256": "f00dba33545791d9855480a86dd66bdbde26b475c3dc0bd41284864ce8b6538a",
+      "bed_sha256": "0b24000d177887f9a6be7146e22556f53065fabe132252ad707990ac68b0f4b4",
+      "weather_sha256": "fd6b208cedf5db9ffbe6f81a207620a4446a576632b4b8d9f263dc759e2dcec9",
+      "kernel_sha256": "4743d6321ac3c1d049bfa223ad59bd4a65568ef868bd74534220dc6a1c23ba82",
+      "step": 5400.0,
+      "source_cells": 684763,
+      "seconds": 2750.2659999999887,
+      "budget": {
+        "initial": 0.0,
+        "input": 35007547.93745078,
+        "final": 12744764.439019466,
+        "outlet": 22191558.64775269,
+        "evap": 11405.168987003472,
+        "seep": 59819.68169198458,
+        "residual": -3.632158041000366e-07,
+        "substeps": 112,
+        "retries": 48,
+        "maximum_surface_froude": 3.7660089736946625
+      },
+      "study_points": [],
+      "extra_basins": [],
+      "include_largest_surface_basin": true,
+      "included_area_m2": 2550720000.0,
+      "full_area_m2": 2550720000.0,
+      "minimum_divide_freeboard_m": 1e+100,
+      "passage_count": 687,
+      "total_passage_capacity_m3": 83929262.07832754
+    },
+    "reach-observation.json": {
+      "gauge": 1097496,
+      "gauge_q_m3s": 7.857469374999879,
+      "length_m": 13593.18721963687,
+      "longest_depth_gt3_m": 65.54999452089396,
+      "maximum_depth_m": 3.3996607773653977,
+      "length_on_over_12p5m_support_m": 4678.687315748337,
+      "submersed_links": 905,
+      "links": 957
+    },
+    "ranked-main.json": {
+      "gauge": 1044016,
+      "gauge_q_m3s": 23.317000763832002,
+      "length_m": 28367.61902332493,
+      "longest_depth_gt3_m": 0.0,
+      "maximum_depth_m": 2.8504065223041835,
+      "length_on_over_12p5m_support_m": 28367.61902332493,
+      "submersed_links": 241,
+      "links": 387,
+      "mouths_ranked_at_this_time": [
+        [
+          [
+            38050.0,
+            2750.0,
+            1.0
+          ],
+          23.317000763832002
+        ],
+        [
+          [
+            -32750.0,
+            9050.0,
+            1.0
+          ],
+          22.614102285340877
+        ],
+        [
+          [
+            -32650.0,
+            9050.0,
+            0.0
+          ],
+          21.410155986395466
+        ],
+        [
+          [
+            -3250.0,
+            21050.0,
+            1.0
+          ],
+          17.903737566216147
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            1.0
+          ],
+          16.390093504708968
+        ],
+        [
+          [
+            38050.0,
+            2750.0,
+            0.0
+          ],
+          13.420268636310949
+        ],
+        [
+          [
+            29950.0,
+            14650.0,
+            0.0
+          ],
+          12.64186484599195
+        ],
+        [
+          [
+            25650.0,
+            17650.0,
+            1.0
+          ],
+          11.576643799567242
+        ],
+        [
+          [
+            -36450.0,
+            3550.0,
+            0.0
+          ],
+          10.21625645303642
+        ],
+        [
+          [
+            -3450.0,
+            -17750.0,
+            1.0
+          ],
+          8.94282004241045
+        ],
+        [
+          [
+            -18450.0,
+            -19350.0,
+            1.0
+          ],
+          8.290773336284321
+        ],
+        [
+          [
+            37450.0,
+            3850.0,
+            1.0
+          ],
+          7.8616792550951
+        ]
+      ],
+      "ranking_domain": "whole island"
+    }
+  },
+  {
+    "folder": "formation-4398-width-1.21m-r4-200000y-500dt-inherited-j6.5e-06",
+    "geomorph_seconds": 1062.625,
+    "geomorph_steps": 400
+  },
+  {
+    "folder": "formation-4398-width-1.21m-r8-200000y-250dt-ranked-j6.5e-06",
+    "geomorph_seconds": 2970.8280000000377,
+    "geomorph_steps": 800
+  },
+  {
+    "folder": "formation-4398-width-1.21m-r8-200000y-500dt-inherited-j6.5e-06",
+    "geomorph_seconds": 828.0619999999763,
     "geomorph_steps": 400
   },
   {
@@ -573,6 +1413,107 @@
         0.0007325546743495924,
         0.0025174575473315866
       ]
+    },
+    "local-lakes-and-river.json": {
+      "fixed_flow_probe_xz_m": [
+        6387.5,
+        -14487.5
+      ],
+      "nearest_terrain_node_offset_m": 0.0,
+      "bed_m": 896.3102740714348,
+      "exact_geometric_relief_at_probe_m": 21.575833673415445,
+      "registered_mouth_xz": [
+        6400.0,
+        -19050.0
+      ],
+      "basins": [
+        {
+          "bottom_xz": [
+            6437.5,
+            -14525.0
+          ],
+          "spill_xz": [
+            5975.0,
+            -15425.0
+          ],
+          "probe_within": true,
+          "distance_m": 62.5,
+          "depth_m": 25.88726505467298,
+          "capacity_m3": 1623350.1507170154,
+          "area_m2": 490994.1011706282,
+          "sill_z_m": 917.8861077448503
+        },
+        {
+          "bottom_xz": [
+            5100.0,
+            -14200.0
+          ],
+          "spill_xz": [
+            5350.0,
+            -15050.0
+          ],
+          "probe_within": false,
+          "distance_m": 1319.209043328615,
+          "depth_m": 2.0905753103228335,
+          "capacity_m3": 25294.14592876502,
+          "area_m2": 135819.3985565828,
+          "sill_z_m": 916.1126386249053
+        },
+        {
+          "bottom_xz": [
+            5350.0,
+            -15150.0
+          ],
+          "spill_xz": [
+            5400.0,
+            -15300.0
+          ],
+          "probe_within": false,
+          "distance_m": 1230.9803004110179,
+          "depth_m": 0.0069246172504335846,
+          "capacity_m3": 14.736984349672966,
+          "area_m2": 2652.967743594613,
+          "sill_z_m": 915.8733422811895
+        }
+      ],
+      "observations": {
+        "opening": [
+          {
+            "bottom_xz": [
+              6437.5,
+              -14525.0
+            ],
+            "full_coverage": true,
+            "below_sill_m3": 1623350.1507170154,
+            "continuous_surface": true,
+            "upstream_path_m3s": "contains registered main control",
+            "downstream_path_m3s": "contains registered main control"
+          },
+          {
+            "bottom_xz": [
+              5100.0,
+              -14200.0
+            ],
+            "full_coverage": true,
+            "below_sill_m3": 25294.14592876502,
+            "continuous_surface": true,
+            "upstream_path_m3s": 0.0,
+            "downstream_path_m3s": 0.0
+          },
+          {
+            "bottom_xz": [
+              5350.0,
+              -15150.0
+            ],
+            "full_coverage": true,
+            "below_sill_m3": 14.736984349672966,
+            "continuous_surface": true,
+            "upstream_path_m3s": 0.0,
+            "downstream_path_m3s": 0.0
+          }
+        ]
+      },
+      "definition": "closed basins within 1250 m of the registered deep reach in the same pre-diversion watershed; water clipped below their actual sill; connectivity tested against the local main channel"
     }
   }
 ]

@@ -1,0 +1,270 @@
+[
+  {
+    "case": "formation-4398-width-1.21m-r8-200000y-500dt-ranked-j6.5e-06",
+    "fast_conduit_side_m": 0.0,
+    "climate_days": 2016,
+    "elapsed_seconds": 122.71899999999732,
+    "raw_basin_capacity_m3": 1623350.1507170186,
+    "sill_z_m": 917.8861077448503,
+    "land_runoff_excluded_from_surface_graph_m3": 10489216.843261095,
+    "internal_open_intakes": 0,
+    "seep_rate_m_per_day": 0.0060758333347254775,
+    "source_graph_residual_m3": 1.3485550880432129e-06,
+    "storage_residual_m3": 0.0034683672711253166,
+    "independent_comparison": {
+      "native_cold_noon_m3": 1623350.1507170154,
+      "forecast_cold_noon_m3": 1623350.1507170186
+    },
+    "forecast_normal": {
+      "day": 1326,
+      "stock_m3": 1623350.1507170186,
+      "spill_m3s": 12.899840194538147
+    },
+    "forecast_dry": {
+      "day": 1434,
+      "stock_m3": 1623350.1507170186,
+      "spill_m3s": 6.847391334815631
+    },
+    "minimum_mature_storage_m3": 1623350.1507170186,
+    "scope": "forecast based on native precipitation, snow, lithology and surface route. Directional channel detention, inside-basin conduit uptake and downstream backpressure are excluded. Side=0 is a no-fast-capture endmember."
+  },
+  {
+    "case": "formation-4398-width-1.21m-r8-200000y-500dt-ranked-j6.5e-06",
+    "fast_conduit_side_m": 1.21,
+    "climate_days": 2016,
+    "elapsed_seconds": 120.79700000000594,
+    "raw_basin_capacity_m3": 1623350.1507170186,
+    "sill_z_m": 917.8861077448503,
+    "land_runoff_excluded_from_surface_graph_m3": 10489216.843261095,
+    "internal_open_intakes": 2,
+    "seep_rate_m_per_day": 0.0060758333347254775,
+    "source_graph_residual_m3": 4.6237255446612835e-07,
+    "storage_residual_m3": 0.003305939957499504,
+    "independent_comparison": {
+      "native_cold_noon_m3": 1623350.1507170154,
+      "forecast_cold_noon_m3": 1623350.1507170186
+    },
+    "forecast_normal": {
+      "day": 1326,
+      "stock_m3": 1623350.1507170186,
+      "spill_m3s": 12.900319425931192
+    },
+    "forecast_dry": {
+      "day": 1434,
+      "stock_m3": 1623350.1507170186,
+      "spill_m3s": 6.846667200580648
+    },
+    "minimum_mature_storage_m3": 1623350.1507170186,
+    "scope": "forecast based on native precipitation, snow, lithology and surface route. Directional channel detention, inside-basin conduit uptake and downstream backpressure are excluded. Side=0 is a no-fast-capture endmember."
+  },
+  {
+    "case": "lake-repeat-2026-6312-r2-t250",
+    "fast_conduit_side_m": 0.0,
+    "climate_days": 2016,
+    "elapsed_seconds": 14.73399999999674,
+    "raw_basin_capacity_m3": 2264504.615060947,
+    "sill_z_m": 599.7688418663586,
+    "land_runoff_excluded_from_surface_graph_m3": 44362.93815338536,
+    "internal_open_intakes": 0,
+    "seep_rate_m_per_day": 0.009966520856849858,
+    "source_graph_residual_m3": 1.9674189388751984e-08,
+    "storage_residual_m3": 0.0007062233053147793,
+    "independent_comparison": {
+      "native_day335_m3": 2237623.9802352656,
+      "forecast_day335_m3": 2256811.3174125603,
+      "firstyear_max_error_over_capacity": 0.1956436448901598,
+      "firstyear_median_error_over_capacity": 0.055595851040493714,
+      "native_region_surface_out_m3": 80834.62460212637,
+      "forecast_year_spill_m3": 619732.8835198825,
+      "complete_boundary_input_m3": 3172720.123694372,
+      "graph_external_delivery_m3": 3397889.2649338245
+    },
+    "forecast_normal": {
+      "day": 1465,
+      "stock_m3": 2264504.615060947,
+      "spill_m3s": 0.07373914626454817
+    },
+    "forecast_dry": {
+      "day": 1041,
+      "stock_m3": 2237558.834784969,
+      "spill_m3s": 0.0
+    },
+    "minimum_mature_storage_m3": 2226464.75211492,
+    "scope": "forecast based on native precipitation, snow, lithology and surface route. Directional channel detention, inside-basin conduit uptake and downstream backpressure are excluded. Side=0 is a no-fast-capture endmember."
+  },
+  {
+    "case": "lake-repeat-2026-6312-r2-t250",
+    "fast_conduit_side_m": 1.21,
+    "climate_days": 2016,
+    "elapsed_seconds": 14.89100000000326,
+    "raw_basin_capacity_m3": 2264504.615060947,
+    "sill_z_m": 599.7688418663586,
+    "land_runoff_excluded_from_surface_graph_m3": 44362.93815338536,
+    "internal_open_intakes": 3,
+    "seep_rate_m_per_day": 0.009966520856849858,
+    "source_graph_residual_m3": 1.3606040738523006e-08,
+    "storage_residual_m3": 0.0007041292265057564,
+    "independent_comparison": {
+      "native_day335_m3": 2237623.9802352656,
+      "forecast_day335_m3": 2256811.460246391,
+      "firstyear_max_error_over_capacity": 0.19564235763927532,
+      "firstyear_median_error_over_capacity": 0.055595737266044845,
+      "native_region_surface_out_m3": 80834.62460212637,
+      "forecast_year_spill_m3": 619732.673824098,
+      "complete_boundary_input_m3": 3172720.123694372,
+      "graph_external_delivery_m3": 3397888.897630544
+    },
+    "forecast_normal": {
+      "day": 1465,
+      "stock_m3": 2264504.615060947,
+      "spill_m3s": 0.07373938786885204
+    },
+    "forecast_dry": {
+      "day": 1041,
+      "stock_m3": 2237559.029098918,
+      "spill_m3s": 0.0
+    },
+    "minimum_mature_storage_m3": 2226464.8392090877,
+    "scope": "forecast based on native precipitation, snow, lithology and surface route. Directional channel detention, inside-basin conduit uptake and downstream backpressure are excluded. Side=0 is a no-fast-capture endmember."
+  },
+  {
+    "case": "lake-repeat-42-3773-r2-t250-covered",
+    "fast_conduit_side_m": 0.0,
+    "climate_days": 2016,
+    "elapsed_seconds": 15.968999999997322,
+    "raw_basin_capacity_m3": 254117.5933689379,
+    "sill_z_m": 325.94134285493317,
+    "land_runoff_excluded_from_surface_graph_m3": 1989031.2868622243,
+    "internal_open_intakes": 0,
+    "seep_rate_m_per_day": 0.005953017962451101,
+    "source_graph_residual_m3": 2.473825588822365e-07,
+    "storage_residual_m3": 0.0004033719887956977,
+    "independent_comparison": {
+      "native_day335_m3": 254117.59336893787,
+      "forecast_day335_m3": 254117.5933689379,
+      "firstyear_max_error_over_capacity": 1.145289866431232e-16,
+      "firstyear_median_error_over_capacity": 1.145289866431232e-16,
+      "native_region_surface_out_m3": 38930520.94517323,
+      "forecast_year_spill_m3": 39681956.750488944,
+      "complete_boundary_input_m3": 40080175.01114998,
+      "graph_external_delivery_m3": 40076748.18455965
+    },
+    "forecast_normal": {
+      "day": 1799,
+      "stock_m3": 254117.5933689379,
+      "spill_m3s": 1.1554762731260388
+    },
+    "forecast_dry": {
+      "day": 1902,
+      "stock_m3": 254117.5933689379,
+      "spill_m3s": 0.3437957041273491
+    },
+    "minimum_mature_storage_m3": 254117.5933689379,
+    "scope": "forecast based on native precipitation, snow, lithology and surface route. Directional channel detention, inside-basin conduit uptake and downstream backpressure are excluded. Side=0 is a no-fast-capture endmember."
+  },
+  {
+    "case": "lake-repeat-42-3773-r2-t250-covered",
+    "fast_conduit_side_m": 1.21,
+    "climate_days": 2016,
+    "elapsed_seconds": 15.89100000000326,
+    "raw_basin_capacity_m3": 254117.5933689379,
+    "sill_z_m": 325.94134285493317,
+    "land_runoff_excluded_from_surface_graph_m3": 1989031.2868622243,
+    "internal_open_intakes": 0,
+    "seep_rate_m_per_day": 0.005953017962451101,
+    "source_graph_residual_m3": 1.0011717677116394e-07,
+    "storage_residual_m3": 0.0004060225619468838,
+    "independent_comparison": {
+      "native_day335_m3": 254117.59336893787,
+      "forecast_day335_m3": 254117.5933689379,
+      "firstyear_max_error_over_capacity": 1.145289866431232e-16,
+      "firstyear_median_error_over_capacity": 1.145289866431232e-16,
+      "native_region_surface_out_m3": 38930520.94517323,
+      "forecast_year_spill_m3": 39679817.86262074,
+      "complete_boundary_input_m3": 40080175.01114998,
+      "graph_external_delivery_m3": 40074611.585266545
+    },
+    "forecast_normal": {
+      "day": 1685,
+      "stock_m3": 254117.5933689379,
+      "spill_m3s": 1.1421060845266056
+    },
+    "forecast_dry": {
+      "day": 1902,
+      "stock_m3": 254117.5933689379,
+      "spill_m3s": 0.3437962949532757
+    },
+    "minimum_mature_storage_m3": 254117.5933689379,
+    "scope": "forecast based on native precipitation, snow, lithology and surface route. Directional channel detention, inside-basin conduit uptake and downstream backpressure are excluded. Side=0 is a no-fast-capture endmember."
+  },
+  {
+    "case": "lake-repeat-42-3773-r2-t500",
+    "fast_conduit_side_m": 0.0,
+    "climate_days": 2016,
+    "elapsed_seconds": 30.78200000000652,
+    "raw_basin_capacity_m3": 7888914.348722623,
+    "sill_z_m": 353.504484021059,
+    "land_runoff_excluded_from_surface_graph_m3": 7349908.099150453,
+    "internal_open_intakes": 0,
+    "seep_rate_m_per_day": 0.0031217779270199635,
+    "source_graph_residual_m3": 2.869637683033943e-07,
+    "storage_residual_m3": 0.0011419551447033882,
+    "independent_comparison": {
+      "native_day335_m3": 7888914.348722627,
+      "forecast_day335_m3": 7888914.348722623,
+      "firstyear_max_error_over_capacity": 0.040075991055202334,
+      "firstyear_median_error_over_capacity": 5.902729662455258e-16,
+      "native_region_surface_out_m3": 30831321.054078344,
+      "forecast_year_spill_m3": 31977109.30761849,
+      "complete_boundary_input_m3": 40428674.95180043,
+      "graph_external_delivery_m3": 39899930.82637051
+    },
+    "forecast_normal": {
+      "day": 1120,
+      "stock_m3": 7888914.348722623,
+      "spill_m3s": 1.1390478170289047
+    },
+    "forecast_dry": {
+      "day": 1902,
+      "stock_m3": 7888914.348722623,
+      "spill_m3s": 0.3096472787366471
+    },
+    "minimum_mature_storage_m3": 7888914.348722623,
+    "scope": "forecast based on native precipitation, snow, lithology and surface route. Directional channel detention, inside-basin conduit uptake and downstream backpressure are excluded. Side=0 is a no-fast-capture endmember."
+  },
+  {
+    "case": "lake-repeat-42-3773-r2-t500",
+    "fast_conduit_side_m": 1.21,
+    "climate_days": 2016,
+    "elapsed_seconds": 30.85899999999674,
+    "raw_basin_capacity_m3": 7888914.348722623,
+    "sill_z_m": 353.504484021059,
+    "land_runoff_excluded_from_surface_graph_m3": 7349908.099150453,
+    "internal_open_intakes": 1,
+    "seep_rate_m_per_day": 0.0031217779270199635,
+    "source_graph_residual_m3": 9.65374056249857e-08,
+    "storage_residual_m3": 0.0011360403150320053,
+    "independent_comparison": {
+      "native_day335_m3": 7888914.348722627,
+      "forecast_day335_m3": 7888914.348722623,
+      "firstyear_max_error_over_capacity": 0.03973254121884415,
+      "firstyear_median_error_over_capacity": 5.902729662455258e-16,
+      "native_region_surface_out_m3": 30831321.054078344,
+      "forecast_year_spill_m3": 31975805.650676474,
+      "complete_boundary_input_m3": 40428674.95180043,
+      "graph_external_delivery_m3": 39898857.889249906
+    },
+    "forecast_normal": {
+      "day": 1400,
+      "stock_m3": 7888914.348722623,
+      "spill_m3s": 1.067472425596787
+    },
+    "forecast_dry": {
+      "day": 1902,
+      "stock_m3": 7888914.348722623,
+      "spill_m3s": 0.309763903896387
+    },
+    "minimum_mature_storage_m3": 7888914.348722623,
+    "scope": "forecast based on native precipitation, snow, lithology and surface route. Directional channel detention, inside-basin conduit uptake and downstream backpressure are excluded. Side=0 is a no-fast-capture endmember."
+  }
+]

@@ -114,6 +114,26 @@
       },
       "global_residual_m3": -9.313225746154785e-10,
       "seconds": 172.31199999999808
+    },
+    "levelpool": {
+      "scope": "Exact daily exterior supplies from local water. Forecast variables are lake level, storage, and surface outflow. Effective evaporation and bed/groundwater loss use measured daily volumes per observed wet area; this experiment isolates the constant-level and free-outlet hypotheses.",
+      "depth_at_native_spill_m": 54.65207500135807,
+      "native_spill_z_m": 599.7688418663586,
+      "minimum_mesh_perimeter_m": 599.7688418663586,
+      "site": "lake-repeat-2026-6312-r2-t250",
+      "unrepresented_loss_m3": 0.0,
+      "status": "evaluated",
+      "capacity_m3": 2264504.615060949,
+      "model_seconds": 1.0,
+      "median_absolute_store_error_over_capacity": 0.024252433972575326,
+      "maximum_absolute_store_error_over_capacity": 0.11330143991305013,
+      "native_end_m3": 2236663.4092178578,
+      "model_end_m3": 2236950.7319071735,
+      "predicted_year_surface_out_m3": 315189.7361239934,
+      "native_year_region_surface_out_m3": 80834.62460212637,
+      "model_lake_residual_m3": 2.6759225875139236e-05,
+      "modeled_loss_m3": 620579.6556364939,
+      "native_boundary_loss_m3": 854646.298694506
     }
   },
   {
@@ -400,6 +420,26 @@
       },
       "global_residual_m3": -4.6566128730773926e-09,
       "seconds": 155.96800000000076
+    },
+    "levelpool": {
+      "scope": "Exact daily exterior supplies from local water. Forecast variables are lake level, storage, and surface outflow. Effective evaporation and bed/groundwater loss use measured daily volumes per observed wet area; this experiment isolates the constant-level and free-outlet hypotheses.",
+      "depth_at_native_spill_m": 13.392504494383445,
+      "native_spill_z_m": 325.94134285493317,
+      "minimum_mesh_perimeter_m": 325.94134285493317,
+      "site": "lake-repeat-42-3773-r2-t250-covered",
+      "unrepresented_loss_m3": 0.0,
+      "status": "evaluated",
+      "capacity_m3": 254117.59336893787,
+      "model_seconds": 1.4060000000026776,
+      "median_absolute_store_error_over_capacity": 0.0,
+      "maximum_absolute_store_error_over_capacity": 0.0,
+      "native_end_m3": 254117.59336893787,
+      "model_end_m3": 254117.59336893787,
+      "predicted_year_surface_out_m3": 38945689.01385312,
+      "native_year_region_surface_out_m3": 38930520.94517323,
+      "model_lake_residual_m3": 4.3635256588459015e-05,
+      "modeled_loss_m3": 876438.2358906461,
+      "native_boundary_loss_m3": 858856.7009620483
     }
   },
   {
@@ -517,6 +557,26 @@
       },
       "global_residual_m3": 1.601874828338623e-07,
       "seconds": 209.53199999999924
+    },
+    "levelpool": {
+      "scope": "Exact daily exterior supplies from local water. Forecast variables are lake level, storage, and surface outflow. Effective evaporation and bed/groundwater loss use measured daily volumes per observed wet area; this experiment isolates the constant-level and free-outlet hypotheses.",
+      "depth_at_native_spill_m": 41.18186499190102,
+      "native_spill_z_m": 353.504484021059,
+      "minimum_mesh_perimeter_m": 353.504484021059,
+      "site": "lake-repeat-42-3773-r2-t500",
+      "unrepresented_loss_m3": 0.0,
+      "status": "evaluated",
+      "capacity_m3": 7888914.348722627,
+      "model_seconds": 2.5,
+      "median_absolute_store_error_over_capacity": 0.0,
+      "maximum_absolute_store_error_over_capacity": 0.011080667071609124,
+      "native_end_m3": 7888914.348722627,
+      "model_end_m3": 7888914.348722627,
+      "predicted_year_surface_out_m3": 30898638.912016526,
+      "native_year_region_surface_out_m3": 30831321.054078344,
+      "model_lake_residual_m3": 9.372923523187637e-05,
+      "modeled_loss_m3": 1622086.9467220986,
+      "native_boundary_loss_m3": 1641149.2154733704
     }
   },
   {

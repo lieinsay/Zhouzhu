@@ -1,0 +1,477 @@
+[
+  {
+    "bed": "formation-6068-anchored-r16-200000y-250dt-parent8-inherited",
+    "resolved_cells": 521,
+    "criteria": [
+      {
+        "min_depth_m": 0.3,
+        "max_speed_ms": 0.3,
+        "count": 6,
+        "largest": [
+          {
+            "area_m2": 156.60445448884394,
+            "volume_m3": 136.01596763984455,
+            "distance_m": 428.1728987803875,
+            "mean_speed_ms": 0.10052656757687761,
+            "through_in_m3s": 0.29925069881365496,
+            "through_out_m3s": 0.2974377358254372,
+            "cells": 17
+          },
+          {
+            "area_m2": 13.047644071684408,
+            "volume_m3": 7.829416930342066,
+            "distance_m": 73.12767089139378,
+            "mean_speed_ms": 0.006656537715312064,
+            "through_in_m3s": 0.009830223921792032,
+            "through_out_m3s": 0.009624568951015275,
+            "cells": 2
+          },
+          {
+            "area_m2": 4.111285806173863,
+            "volume_m3": 1.8910951189636178,
+            "distance_m": 32.41575619972485,
+            "mean_speed_ms": 7.694708243008327e-05,
+            "through_in_m3s": 0.00010528768533385027,
+            "through_out_m3s": 0.0,
+            "cells": 3
+          },
+          {
+            "area_m2": 1.2732285312240665,
+            "volume_m3": 0.5301180778090019,
+            "distance_m": 207.37383212449924,
+            "mean_speed_ms": 0.2787790324093543,
+            "through_in_m3s": 0.38981121843999167,
+            "through_out_m3s": 0.3897848278606402,
+            "cells": 1
+          },
+          {
+            "area_m2": 0.45207872407973143,
+            "volume_m3": 0.17008278239860014,
+            "distance_m": 299.354774890931,
+            "mean_speed_ms": 0.0030008644842657267,
+            "through_in_m3s": 0.0002673185688477976,
+            "through_out_m3s": 0.00024969445008664716,
+            "cells": 1
+          }
+        ],
+        "closest": {
+          "area_m2": 4.111285806173863,
+          "volume_m3": 1.8910951189636178,
+          "distance_m": 32.41575619972485,
+          "mean_speed_ms": 7.694708243008327e-05,
+          "through_in_m3s": 0.00010528768533385027,
+          "through_out_m3s": 0.0,
+          "cells": 3
+        }
+      }
+    ],
+    "camera": {
+      "checked": 15,
+      "in_view_and_resident_and_unobstructed": 3
+    }
+  },
+  {
+    "bed": "formation-6068-anchored-r16-200000y-500dt",
+    "resolved_cells": 487,
+    "criteria": [
+      {
+        "min_depth_m": 0.3,
+        "max_speed_ms": 0.3,
+        "count": 3,
+        "largest": [
+          {
+            "area_m2": 42.528444451562606,
+            "volume_m3": 37.80727492398448,
+            "distance_m": 443.65756079435863,
+            "mean_speed_ms": 0.07989793208698613,
+            "through_in_m3s": 0.3073520362318568,
+            "through_out_m3s": 0.3075522949633025,
+            "cells": 5
+          },
+          {
+            "area_m2": 1.2539789217985646,
+            "volume_m3": 0.6721187017906961,
+            "distance_m": 439.57099113795033,
+            "mean_speed_ms": 0.19221722230472502,
+            "through_in_m3s": 0.15386767057792092,
+            "through_out_m3s": 0.15395433555947985,
+            "cells": 1
+          },
+          {
+            "area_m2": 1.2430582163364345,
+            "volume_m3": 0.6662654126532856,
+            "distance_m": 447.4624635095105,
+            "mean_speed_ms": 0.1921239400477138,
+            "through_in_m3s": 0.1532095867249531,
+            "through_out_m3s": 0.15321549003199258,
+            "cells": 1
+          }
+        ],
+        "closest": {
+          "area_m2": 1.2539789217985646,
+          "volume_m3": 0.6721187017906961,
+          "distance_m": 439.57099113795033,
+          "mean_speed_ms": 0.19221722230472502,
+          "through_in_m3s": 0.15386767057792092,
+          "through_out_m3s": 0.15395433555947985,
+          "cells": 1
+        }
+      }
+    ]
+  },
+  {
+    "bed": "formation-6068-anchored-r16-200000y-500dt-parent4-inherited",
+    "resolved_cells": 487,
+    "criteria": [
+      {
+        "min_depth_m": 0.3,
+        "max_speed_ms": 0.3,
+        "count": 5,
+        "largest": [
+          {
+            "area_m2": 110.99835290613039,
+            "volume_m3": 102.16049324714857,
+            "distance_m": 435.625448349841,
+            "mean_speed_ms": 0.08261555599629286,
+            "through_in_m3s": 0.30823440182769696,
+            "through_out_m3s": 0.3079302876125881,
+            "cells": 11
+          },
+          {
+            "area_m2": 29.908278171318216,
+            "volume_m3": 19.002585711948168,
+            "distance_m": 299.354774890931,
+            "mean_speed_ms": 4.475320268857071e-05,
+            "through_in_m3s": 0.00019514198260736052,
+            "through_out_m3s": 0.0,
+            "cells": 6
+          },
+          {
+            "area_m2": 6.964367288271442,
+            "volume_m3": 2.9592129546269663,
+            "distance_m": 207.37383212449924,
+            "mean_speed_ms": 0.07545622566388435,
+            "through_in_m3s": 0.06558396367128032,
+            "through_out_m3s": 0.06550628055578402,
+            "cells": 2
+          },
+          {
+            "area_m2": 0.8513626216160061,
+            "volume_m3": 0.4204022337777894,
+            "distance_m": 431.824798095246,
+            "mean_speed_ms": 0.2506867808324524,
+            "through_in_m3s": 0.15434867783077116,
+            "through_out_m3s": 0.15441267749973195,
+            "cells": 1
+          },
+          {
+            "area_m2": 0.8431529305774906,
+            "volume_m3": 0.41634839263656376,
+            "distance_m": 439.855267389172,
+            "mean_speed_ms": 0.2505523965605453,
+            "through_in_m3s": 0.15359213259782933,
+            "through_out_m3s": 0.15358909463054432,
+            "cells": 1
+          }
+        ],
+        "closest": {
+          "area_m2": 6.964367288271442,
+          "volume_m3": 2.9592129546269663,
+          "distance_m": 207.37383212449924,
+          "mean_speed_ms": 0.07545622566388435,
+          "through_in_m3s": 0.06558396367128032,
+          "through_out_m3s": 0.06550628055578402,
+          "cells": 2
+        }
+      }
+    ],
+    "camera": {
+      "checked": 13,
+      "in_view_and_resident_and_unobstructed": 0
+    }
+  },
+  {
+    "bed": "formation-6068-anchored-r16-200000y-500dt-parent8-inherited",
+    "resolved_cells": 508,
+    "criteria": [
+      {
+        "min_depth_m": 0.3,
+        "max_speed_ms": 0.3,
+        "count": 5,
+        "largest": [
+          {
+            "area_m2": 134.93334106836556,
+            "volume_m3": 119.06932619032845,
+            "distance_m": 431.824798095246,
+            "mean_speed_ms": 0.09093934808573784,
+            "through_in_m3s": 0.2990585379546119,
+            "through_out_m3s": 0.2970746076712295,
+            "cells": 14
+          },
+          {
+            "area_m2": 11.170810405732897,
+            "volume_m3": 6.675992088790528,
+            "distance_m": 73.12767089139378,
+            "mean_speed_ms": 0.0014772827653557015,
+            "through_in_m3s": 0.0020848288183360204,
+            "through_out_m3s": 0.0018610375711843312,
+            "cells": 2
+          },
+          {
+            "area_m2": 4.209700349325892,
+            "volume_m3": 1.946543851250552,
+            "distance_m": 32.41575619972485,
+            "mean_speed_ms": 9.41689928506135e-05,
+            "through_in_m3s": 0.00012834370477518385,
+            "through_out_m3s": 0.0,
+            "cells": 3
+          },
+          {
+            "area_m2": 2.6282734300770505,
+            "volume_m3": 1.2734996585845308,
+            "distance_m": 207.37383212449924,
+            "mean_speed_ms": 0.2749914924876479,
+            "through_in_m3s": 0.550604099959423,
+            "through_out_m3s": 0.5505491164104813,
+            "cells": 3
+          },
+          {
+            "area_m2": 1.7247479216867652,
+            "volume_m3": 0.8103787891947212,
+            "distance_m": 299.354774890931,
+            "mean_speed_ms": 0.002721405408058718,
+            "through_in_m3s": 0.0005512197062973343,
+            "through_out_m3s": 0.0005085331572264724,
+            "cells": 1
+          }
+        ],
+        "closest": {
+          "area_m2": 4.209700349325892,
+          "volume_m3": 1.946543851250552,
+          "distance_m": 32.41575619972485,
+          "mean_speed_ms": 9.41689928506135e-05,
+          "through_in_m3s": 0.00012834370477518385,
+          "through_out_m3s": 0.0,
+          "cells": 3
+        }
+      }
+    ],
+    "camera": {
+      "checked": 15,
+      "in_view_and_resident_and_unobstructed": 3
+    }
+  },
+  {
+    "bed": "formation-6068-anchored-r32-200000y-500dt-parent8-inherited",
+    "resolved_cells": 1606,
+    "criteria": [
+      {
+        "min_depth_m": 0.3,
+        "max_speed_ms": 0.3,
+        "count": 10,
+        "largest": [
+          {
+            "area_m2": 129.85956002252752,
+            "volume_m3": 107.81015788526858,
+            "distance_m": 433.82946858471934,
+            "mean_speed_ms": 0.11338151740707203,
+            "through_in_m3s": 0.3013067968974145,
+            "through_out_m3s": 0.2996376509408485,
+            "cells": 31
+          },
+          {
+            "area_m2": 18.234663042608073,
+            "volume_m3": 17.61982150694647,
+            "distance_m": 202.46768646502582,
+            "mean_speed_ms": 1.036511674386343e-05,
+            "through_in_m3s": 0.00014545137681522258,
+            "through_out_m3s": 2.246128267183218e-05,
+            "cells": 3
+          },
+          {
+            "area_m2": 4.501214786283903,
+            "volume_m3": 2.5766862642500197,
+            "distance_m": 77.8432419192572,
+            "mean_speed_ms": 0.011181293280587628,
+            "through_in_m3s": 0.011957583760049479,
+            "through_out_m3s": 0.011868366623939154,
+            "cells": 1
+          },
+          {
+            "area_m2": 3.0922769393344773,
+            "volume_m3": 1.3580751809358436,
+            "distance_m": 34.41758725564591,
+            "mean_speed_ms": 8.424625987970534e-05,
+            "through_in_m3s": 9.552774802022947e-05,
+            "through_out_m3s": 3.969471978644107e-06,
+            "cells": 3
+          },
+          {
+            "area_m2": 3.035605541231203,
+            "volume_m3": 1.2674425682984451,
+            "distance_m": 306.1112568372813,
+            "mean_speed_ms": 0.25758712475452167,
+            "through_in_m3s": 0.25147420338534004,
+            "through_out_m3s": 0.25138254760464696,
+            "cells": 2
+          }
+        ],
+        "closest": {
+          "area_m2": 3.0922769393344773,
+          "volume_m3": 1.3580751809358436,
+          "distance_m": 34.41758725564591,
+          "mean_speed_ms": 8.424625987970534e-05,
+          "through_in_m3s": 9.552774802022947e-05,
+          "through_out_m3s": 3.969471978644107e-06,
+          "cells": 3
+        }
+      }
+    ],
+    "camera": {
+      "checked": 27,
+      "in_view_and_resident_and_unobstructed": 3
+    }
+  },
+  {
+    "bed": "formation-6068-width-1.21m-r16-200000y-500dt-actual-j6.5e-06",
+    "resolved_cells": 965,
+    "criteria": [
+      {
+        "min_depth_m": 0.3,
+        "max_speed_ms": 0.3,
+        "count": 7,
+        "largest": [
+          {
+            "area_m2": 175.39653553408039,
+            "volume_m3": 73.76862407417347,
+            "distance_m": 434.0083884557993,
+            "mean_speed_ms": 0.07665801245723446,
+            "through_in_m3s": 0.8465486891047129,
+            "through_out_m3s": 0.84670700537185,
+            "cells": 10
+          },
+          {
+            "area_m2": 93.55686859482682,
+            "volume_m3": 65.5869967922707,
+            "distance_m": 425.7575968200685,
+            "mean_speed_ms": 0.14297615305186717,
+            "through_in_m3s": 0.9296995586771174,
+            "through_out_m3s": 0.9297516671116327,
+            "cells": 8
+          },
+          {
+            "area_m2": 21.37621454433645,
+            "volume_m3": 9.340910192518368,
+            "distance_m": 421.77545121782515,
+            "mean_speed_ms": 0.019668631166555643,
+            "through_in_m3s": 0.04121784296790816,
+            "through_out_m3s": 0.041293649932327564,
+            "cells": 2
+          },
+          {
+            "area_m2": 1.9510975653347629,
+            "volume_m3": 0.8051365963784889,
+            "distance_m": 469.3953890378558,
+            "mean_speed_ms": 0.248830889808467,
+            "through_in_m3s": 0.19691789490709088,
+            "through_out_m3s": 0.19691917541026124,
+            "cells": 2
+          },
+          {
+            "area_m2": 0.9745409705904786,
+            "volume_m3": 0.36710939080738925,
+            "distance_m": 299.354774890931,
+            "mean_speed_ms": 0.006508890582818676,
+            "through_in_m3s": 0.0005764463779661038,
+            "through_out_m3s": 0.0005776746909095371,
+            "cells": 2
+          }
+        ],
+        "closest": {
+          "area_m2": 0.03140199762896658,
+          "volume_m3": 0.010193299514382274,
+          "distance_m": 24.764515945198685,
+          "mean_speed_ms": 3.222486150458988e-06,
+          "through_in_m3s": 0.0,
+          "through_out_m3s": 1.67405594975967e-07,
+          "cells": 3
+        }
+      }
+    ],
+    "camera": {
+      "checked": 20,
+      "in_view_and_resident_and_unobstructed": 0
+    }
+  },
+  {
+    "bed": "formation-6068-width-1.21m-r32-200000y-500dt-actual-j6.5e-06",
+    "resolved_cells": 3927,
+    "criteria": [
+      {
+        "min_depth_m": 0.3,
+        "max_speed_ms": 0.3,
+        "count": 26,
+        "largest": [
+          {
+            "area_m2": 2618.927507242656,
+            "volume_m3": 1441.948700404154,
+            "distance_m": 402.2361810087452,
+            "mean_speed_ms": 0.04014902692563906,
+            "through_in_m3s": 4.261977337759479,
+            "through_out_m3s": 4.263299019084616,
+            "cells": 377
+          },
+          {
+            "area_m2": 29.296875,
+            "volume_m3": 23.061591482920416,
+            "distance_m": 440.550500991218,
+            "mean_speed_ms": 0.09718145293336238,
+            "through_in_m3s": 0.6491915835012385,
+            "through_out_m3s": 0.6491787592070403,
+            "cells": 9
+          },
+          {
+            "area_m2": 19.12700816959184,
+            "volume_m3": 8.593074871423378,
+            "distance_m": 424.54594311157894,
+            "mean_speed_ms": 0.21688012164601447,
+            "through_in_m3s": 1.570887079026718,
+            "through_out_m3s": 1.5710022985024499,
+            "cells": 8
+          },
+          {
+            "area_m2": 6.1985028112675815,
+            "volume_m3": 4.417523635786448,
+            "distance_m": 364.70370036853205,
+            "mean_speed_ms": 0.20134676309140162,
+            "through_in_m3s": 0.009224202506715393,
+            "through_out_m3s": 0.009228736191930232,
+            "cells": 1
+          },
+          {
+            "area_m2": 5.960810938546533,
+            "volume_m3": 4.125757608405758,
+            "distance_m": 361.6220510595282,
+            "mean_speed_ms": 0.1636112235911112,
+            "through_in_m3s": 0.0016929737937924076,
+            "through_out_m3s": 0.0016986322317901182,
+            "cells": 1
+          }
+        ],
+        "closest": {
+          "area_m2": 0.39595011742286107,
+          "volume_m3": 0.15288139521054636,
+          "distance_m": 34.41758725564591,
+          "mean_speed_ms": 5.063135129693537e-06,
+          "through_in_m3s": 6.975616032812664e-07,
+          "through_out_m3s": 5.544158064964112e-08,
+          "cells": 3
+        }
+      }
+    ],
+    "camera": {
+      "checked": 66,
+      "in_view_and_resident_and_unobstructed": 0
+    }
+  }
+]
