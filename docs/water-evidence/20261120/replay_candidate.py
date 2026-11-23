@@ -176,7 +176,8 @@ def western_lake(mesh, head, volume):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('case', choices=['6068-covered', '4398-covered', '6068-valley', '6068-inherited', '4398-main'])
+    parser.add_argument('case', choices=['6068-covered', '4398-covered', '6068-valley', '6068-inherited', '4398-main',
+                                         '4398-inherited'])
     parser.add_argument('--source', type=Path, required=True, help='含 initial.npz、source.json 与六年天气的岛群目录')
     parser.add_argument('--save-bed', type=Path, help='可选的新文件，保存原生顶点与三角面')
     args = parser.parse_args()
@@ -201,7 +202,7 @@ def main():
                   water_residual_m3=result['residual'], water_inventory_m3=result['final'], outlet_m3=result['outlet'])
     if node == 6068:
         output['section'] = story_section(mesh.state(), result['moment_stage'], result['moment_volume'])
-    if args.case == '4398-main':
+    if args.case in ('4398-main', '4398-inherited'):
         output['western_lake'] = western_lake(mesh, result['moment_stage'], result['moment_volume'])
     print(json.dumps(output, ensure_ascii=False, indent=2))
 
