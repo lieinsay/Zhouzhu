@@ -40,8 +40,73 @@ def deep_length(gates):
     return longest
 
 
+def transverse_widths(xy,bed,head,center,axis,stations,depth):
+    along=(xy-center)@axis;across=(xy-center)@np.array([-axis[1],axis[0]])
+    widths=[]
+    for at in stations:
+        idx=np.flatnonzero((along.min(axis=1)<at)&(at<along.max(axis=1)))
+        wetted=[]
+        for i in idx:
+            ends=[]
+            for a,b in ((0,1),(1,2),(2,0)):
+                if (along[i,a]<=at<along[i,b]) or (along[i,b]<=at<along[i,a]):
+                    t=(at-along[i,a])/(along[i,b]-along[i,a]);point=across[i,a]+t*(across[i,b]-across[i,a]);z=bed[i,a]+t*(bed[i,b]-bed[i,a]);ends.append((point,head[i]-depth-.01-z))
+            if len(ends)!=2:continue
+            (a,da),(b,db)=sorted(ends)
+            if max(da,db)<=0:continue
+            wet_a=a if da>=0 else a+(b-a)*(-da)/(db-da)
+            wet_b=b if db>=0 else a+(b-a)*da/(da-db)
+            wetted.append((wet_a,wet_b))
+        left=0.;right=-np.inf;longest=0.
+        for a,b in sorted(wetted):
+            if a>right+1e-6:left,right=a,b
+            else:right=max(right,b)
+            longest=max(longest,right-left)
+        widths.append(longest)
+    return np.asarray(widths)
+
+
+def verify_lake():
+    lake=json.loads((HERE/'6320-lake.json').read_text(encoding='utf8'))
+    with np.load(HERE/'6320-lake-geometry.npz') as data:
+        for key,item in (lake['cases']|lake.get('retention_cases',{})).items():
+            def f(k):return data[key+'_'+k]
+            obs=item['report'];v=triangle_volume(f('bed'),f('head'),f('area'))
+            np.testing.assert_allclose(v.sum(),obs['actual_stock_m3'],atol=1e-5)
+            for d in (0.,1.,3.):
+                widths=transverse_widths(f('xy'),f('bed'),f('head'),f('center'),f('axis'),f('station'),d);saved=obs['cuts'][str(d)]
+                np.testing.assert_allclose([widths.max(),np.median(widths[f('middle')])],
+                                           [saved['max_contiguous_cut_m'],saved['central_median_contiguous_m']],atol=1e-5)
+                np.testing.assert_allclose(np.median(widths[f('wet_middle')]),saved['actual_waterbody_middle_median_m'],atol=1e-5)
+            q=f('envelope_outflow_m3s');np.testing.assert_allclose([-q[q<0].sum(),q[q>0].sum()],[obs['incoming_m3s'],obs['outgoing_m3s']],atol=1e-9)
+            if key in lake.get('retention_cases',{}):
+                registered=item['registration'];upper=max(x['received_solid_m3yr'] for x in lake['fine_sediment_upper_bound']['routes'].values());np.testing.assert_allclose(registered['solid_import_m3'],registered['elapsed_sediment_years']*upper,atol=1e-6)
+                b=item['water_budget'];assert abs(b['initial']+b['surface_in']+b['ground_in']+b['input']-b['evap']-b['seep']-b['surface_out']-b['ground_out']-b['final'])<1e-5
+    b=lake['regional_water_ledger']['budget_m3']
+    net=b['initial']+b['surface_in']+b['ground_in']+b['input']-b['evap']-b['seep']-b['surface_out']-b['ground_out']-b['final']
+    assert abs(net)<1e-5
+
+
+def verify_original_bed_paths():
+    result=json.loads((HERE/'selected-tests.json').read_text(encoding='utf8'))['measured']
+    with np.load(HERE/'triangle-witnesses.npz') as data:
+        for key,item in result.items():
+            proof=item.get('original_triangle_proof')
+            if not proof:continue
+            def values(field):return data[key+'_'+field]
+            xy=values('triangle_xy');z=values('triangle_bed');h=values('head');segments=values('chords');gates=values('gate_xy');widths=values('gate_width');assert len(segments)==proof['number_of_original_triangles']
+            if not len(segments):assert proof['certified_horizontal_lower_bound_m']==0.;continue
+            np.testing.assert_allclose(segments[:-1,1],segments[1:,0],atol=1e-7,rtol=0.);np.testing.assert_allclose([segments[0,0],segments[-1,1]],gates[[0,-1]],atol=1e-7,rtol=0.)
+            horizontal=np.linalg.norm(np.diff(gates,axis=0),axis=1).sum();walked=np.linalg.norm(segments[:,1]-segments[:,0],axis=1).sum();np.testing.assert_allclose([horizontal,walked],[proof['certified_horizontal_lower_bound_m'],proof['constructed_deep_path_m']],atol=1e-6);assert walked+1e-6>=horizontal and np.all(widths>0.)
+            basis=np.stack([xy[:,1]-xy[:,0],xy[:,2]-xy[:,0]],axis=2)
+            for endpoint in (segments[:,0],segments[:,1]):
+                bc=np.linalg.solve(basis,(endpoint-xy[:,0])[:,:,None])[:,:,0];w=np.c_[1-bc.sum(axis=1),bc];assert w.min()>-2e-7;assert np.all(h-(w*z).sum(axis=1)>3.-1e-8)
+    return len(result)
+
+
 def main():
     facts = json.loads((HERE/'observations.json').read_text(encoding='utf8'))
+    assert {name+'_'+phase for name in ('wider','deep') for phase in ('normal','dry','opening')} <= set(facts['surveys'])
     with np.load(HERE/'6068-surveys.npz') as data:
         for case, observation in facts['surveys'].items():
             def field(name): return data[case+'_'+name]
@@ -53,17 +118,29 @@ def main():
             np.testing.assert_allclose([width,depth,field('cut_flow').sum(),deep_length(field('gates'))],
                                        [observation['width_sum_m'],observation['section_max_m'],observation['q_m3s'],
                                         observation['strict_length_gt3_m']],atol=1e-7,rtol=1e-10)
+            if 'largest_contiguous_main_water_width_m' in observation:
+                good=(wet>0)&(connected>0)&(fraction>0);starts=np.where(z0>z1,x1-(x1-x0)*fraction,x0)[good];ends=np.where(z1>z0,x0+(x1-x0)*fraction,x1)[good];chain=[]
+                for left,right in sorted(zip(starts,ends)):
+                    if chain and left<=chain[-1][1]+1e-7:chain[-1]=(chain[-1][0],max(chain[-1][1],right))
+                    else:chain.append((left,right))
+                np.testing.assert_allclose(max((b-a for a,b in chain),default=0.),observation['largest_contiguous_main_water_width_m'],atol=1e-7)
+            if 'pond' not in observation: continue
             pool = observation['pond'];tri = field('pond_triangles');level = np.minimum(tri[:,3],pool['sill_m'])
             volume = triangle_volume(tri[:,:3],level,tri[:,5])*(tri[:,4]>0)
             np.testing.assert_allclose([volume.sum(),volume @ tri[:,6]],[pool['below_sill_m3'],pool['connected_volume_m3']],atol=1e-6)
             flux=field('pond_envelope_outflow')
-            assert flux[flux>0].sum()>0 and -flux[flux<0].sum()>0
+            if case.startswith(('wider_','deep_')): assert flux[flux>0].sum()>0 and -flux[flux<0].sum()>0
     for name in ('normal','opening'):
         image=HERE/('6068-'+name+'.png');meta=facts['graphics']['wider_'+name]
         assert hashlib.sha256(image.read_bytes()).hexdigest()==meta['source_image_sha256']
         assert meta['missing_in_view']==0 and meta['maximum_readback_error_m']<.001
+    for key in ('stable-wide-six_opening','stable-wide-six_normal','opening_storm_opening','chosen_flow_normal','after_storm_normal'):
+        if key not in facts['graphics']:continue
+        meta=facts['graphics'][key];assert hashlib.sha256((HERE/(key+'.png')).read_bytes()).hexdigest()==meta['source_image_sha256']
+        assert meta['missing_in_view']==0 and meta['maximum_readback_error_m']<.001 and any(p['water_verified_pixels']>0 for p in meta['verified_patches'])
     assert len(facts['registrations'])==5
-    print('已复算六个同谷状态的河宽、水深、深槽长度、潭内水量、连通水量及两幅原镜头图。')
+    verify_lake()
+    count=verify_original_bed_paths();print(f"已复算 6068 的 {len(facts['surveys'])} 个同谷状态、原镜头、{count} 份河谷观测中的深水路径，以及 6320 的三档湖盆和两档细泥实体回填。")
 
 
 if __name__=='__main__': main()

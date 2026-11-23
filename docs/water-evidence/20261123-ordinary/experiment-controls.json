@@ -1,0 +1,1612 @@
+{
+  "6068": {
+    "ice-balance.json": {
+      "node": 6068,
+      "degree_day_factor_mm_c_day": 3.0,
+      "diagnostic": "annual snowfall minus potential melt for a continuously snow-covered surface; a mass-balance screen, not an ice-flow or paleoclimate simulation",
+      "basin": {
+        "area_km2": 79.94666666666666,
+        "positive_last_three_years_km2": 0.0,
+        "positive_six_year_mean_km2": 0.0,
+        "positive_all_individual_years_km2": 0.0,
+        "best_six_year_mean_mmwe": -2163.184685959211,
+        "best_site_height_m": 3164.8544793808132,
+        "height_max_m": 3164.8544793808132,
+        "snow_at_best_mmwe": 657.1957072995051,
+        "potential_melt_at_best_mmwe": 2820.380393258716
+      },
+      "island": {
+        "area_km2": 703.75,
+        "positive_last_three_years_km2": 0.0,
+        "positive_six_year_mean_km2": 0.0,
+        "positive_all_individual_years_km2": 0.0,
+        "best_six_year_mean_mmwe": -2163.184685959211,
+        "best_site_height_m": 3164.8544793808132,
+        "height_max_m": 3166.042601432826,
+        "snow_at_best_mmwe": 657.1957072995051,
+        "potential_melt_at_best_mmwe": 2820.380393258716
+      }
+    },
+    "forest-supply.json": {
+      "source": "published 100 m landcover, centres of forest-class cells; sparse timber-deposit centroids are not individual trees",
+      "nearest_forest_cell_center_to_player_m": 63.245553203367585,
+      "nearest_cell_center_to_registered_2km_m": 70.84865030471646,
+      "raw_surface_catchment_km2": 79.94666666666669,
+      "forest_in_raw_catchment_km2": 35.44666666666667,
+      "forest_fraction": 0.4433789192795196,
+      "forest_cells_within50m_of_player": 0,
+      "catalog_has_log_positions": false
+    },
+    "wood-backwater-screen.json": {
+      "cases": [
+        {
+          "phase": "opening",
+          "Q_m3s": 17.69414732180192,
+          "W_m": 13.08046683335576,
+          "unobstructed_hydraulic_depth_m": 0.7300976377207473,
+          "conditional_rises": [
+            {
+              "C_A": 4.0,
+              "upstream_equivalent_depth_m": 1.246986976067913,
+              "rise_m": 0.5168893383471658
+            },
+            {
+              "C_A": 20.0,
+              "upstream_equivalent_depth_m": 2.132104834229707,
+              "rise_m": 1.4020071965089598
+            },
+            {
+              "C_A": 40.0,
+              "upstream_equivalent_depth_m": 2.686283761228627,
+              "rise_m": 1.95618612350788
+            }
+          ]
+        },
+        {
+          "phase": "normal",
+          "Q_m3s": 1.0518500550810523,
+          "W_m": 7.872834767911179,
+          "unobstructed_hydraulic_depth_m": 0.23051255278048274,
+          "conditional_rises": [
+            {
+              "C_A": 4.0,
+              "upstream_equivalent_depth_m": 0.29105141040789967,
+              "rise_m": 0.060538857627416925
+            },
+            {
+              "C_A": 20.0,
+              "upstream_equivalent_depth_m": 0.4555675234040254,
+              "rise_m": 0.22505497062354266
+            },
+            {
+              "C_A": 40.0,
+              "upstream_equivalent_depth_m": 0.5739791123852069,
+              "rise_m": 0.34346655960472416
+            }
+          ]
+        },
+        {
+          "phase": "dry",
+          "Q_m3s": 0.11030411774675215,
+          "W_m": 5.728348758478839,
+          "unobstructed_hydraulic_depth_m": 0.1320701986523845,
+          "conditional_rises": [
+            {
+              "C_A": 4.0,
+              "upstream_equivalent_depth_m": 0.13633520272094532,
+              "rise_m": 0.004265004068560813
+            },
+            {
+              "C_A": 20.0,
+              "upstream_equivalent_depth_m": 0.15220475687863713,
+              "rise_m": 0.020134558226252625
+            },
+            {
+              "C_A": 40.0,
+              "upstream_equivalent_depth_m": 0.16997069941872264,
+              "rise_m": 0.037900500766338135
+            }
+          ]
+        }
+      ],
+      "reference": "Follett, Schalko & Nepf (2020), eqs 3 and 7; 2024 clarification",
+      "scope": "full-width rectangular equivalent for an already lodged permeable jam, no bypass, topography and sediment unchanged; C_A are dimensionless experimental illustration cases, not measured island stocks or a universal upper bound"
+    },
+    "common-250-traced/tracer.json": {
+      "added_solid_m3": 893770887.6116993,
+      "removed_solid_m3": 807630944.215193,
+      "stored_solid_m3": 86139943.39391361,
+      "projection_error_m3": -2.9802322387695312e-08
+    },
+    "runout-common/runout-sites.json": {
+      "deposited": 5234,
+      "nearest_m": 3365.6068626009323,
+      "within_500m": 0,
+      "closest_events": [
+        [
+          292.03467109610415,
+          26050.0,
+          -29250.0,
+          26050.0,
+          -29250.0,
+          0.0,
+          13333.333333333332,
+          123662.43141265385,
+          24.31706633203198,
+          123686.74847898635,
+          0.0
+        ],
+        [
+          4426.852906702514,
+          27750.0,
+          -35150.0,
+          27775.0,
+          -35125.0,
+          35.35533905932738,
+          12083.333333333332,
+          40197.51463614787,
+          27.500335006300944,
+          40225.014971154,
+          0.0
+        ],
+        [
+          14721.542258495965,
+          28750.0,
+          -33350.0,
+          28725.0,
+          -33375.0,
+          35.35533905932738,
+          10000.0,
+          97790.16629389388,
+          74.89294048320146,
+          97865.05923437713,
+          0.0
+        ],
+        [
+          1018.9180774910346,
+          25450.0,
+          -36450.0,
+          25450.0,
+          -36450.0,
+          0.0,
+          10000.0,
+          135005.65557294522,
+          104.2634782940498,
+          135109.91905123863,
+          0.0
+        ],
+        [
+          1650.0279287529972,
+          28850.0,
+          -33250.0,
+          28850.0,
+          -33250.0,
+          0.0,
+          10000.0,
+          137805.4342188572,
+          103.23728935308057,
+          137908.6715082103,
+          0.0
+        ],
+        [
+          2630.453912404556,
+          27750.0,
+          -35250.0,
+          27775.0,
+          -35275.0,
+          35.35533905932738,
+          15833.333333333334,
+          33045.758164793704,
+          24.062618874784018,
+          33069.820783668096,
+          0.0
+        ],
+        [
+          91838.5539605304,
+          25250.0,
+          -28050.0,
+          25250.0,
+          -28050.0,
+          0.0,
+          16666.666666666664,
+          98856.03459331303,
+          230.94635510700263,
+          99086.98094842018,
+          0.0
+        ],
+        [
+          83834.34537258085,
+          25250.0,
+          -28050.0,
+          25250.0,
+          -28050.0,
+          0.0,
+          10000.0,
+          137282.07643406902,
+          171.11635353450438,
+          137453.19278760414,
+          0.0
+        ]
+      ]
+    },
+    "runout-50/runout-sites.json": {
+      "deposited": 5262,
+      "nearest_m": 3365.6068626009323,
+      "within_500m": 0,
+      "closest_events": [
+        [
+          300.1784118703601,
+          26050.0,
+          -29250.0,
+          26050.0,
+          -29250.0,
+          0.0,
+          13333.333333333332,
+          121805.48649617776,
+          64.41427100876207,
+          121869.90076718574,
+          0.0
+        ],
+        [
+          2290.110509159595,
+          27850.0,
+          -34950.0,
+          27850.0,
+          -34950.0,
+          0.0,
+          14166.666666666668,
+          28065.069539056632,
+          21.332124811397108,
+          28086.40166386794,
+          0.0
+        ],
+        [
+          4535.906104189681,
+          27750.0,
+          -35150.0,
+          27775.0,
+          -35125.0,
+          35.35533905932738,
+          12083.333333333332,
+          37909.81307292261,
+          29.836333214160053,
+          37939.64940613682,
+          0.0
+        ],
+        [
+          14823.84319532775,
+          28750.0,
+          -33350.0,
+          28725.0,
+          -33375.0,
+          35.35533905932738,
+          10000.0,
+          96687.82560901338,
+          73.33665448204749,
+          96761.1622634957,
+          0.0
+        ],
+        [
+          1020.2652474143689,
+          25450.0,
+          -36450.0,
+          25450.0,
+          -36450.0,
+          0.0,
+          10000.0,
+          134819.04240901256,
+          103.70378126518222,
+          134922.74619027736,
+          0.0
+        ],
+        [
+          1649.1343926795694,
+          28850.0,
+          -33250.0,
+          28850.0,
+          -33250.0,
+          0.0,
+          10000.0,
+          137880.21117514744,
+          102.49361662294763,
+          137982.7047917706,
+          0.0
+        ],
+        [
+          1705.7837962490162,
+          27750.0,
+          -35250.0,
+          27775.0,
+          -35275.0,
+          35.35533905932738,
+          17500.0,
+          48718.2150660207,
+          26.435599954987513,
+          48744.650665975314,
+          0.0
+        ],
+        [
+          103798.20983196054,
+          25250.0,
+          -28050.0,
+          25250.0,
+          -28050.0,
+          0.0,
+          20000.0,
+          92265.60361832828,
+          286.870032637284,
+          92552.47365096418,
+          0.0
+        ]
+      ]
+    },
+    "strip-1000-12.5-100-1-conditioned-50-face-load-before-wide-history-0.04-0.035-0.62707429-50.json": {
+      "days": 2016,
+      "max_solid_water_ratio": 0.00048783481288344494,
+      "annual_net_potential_m3": 1416.3421658051536,
+      "nonzero_net_forward_noons": 31,
+      "annual_forward_m3": 1416.3421658051536,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 2.3455073133866112e-06,
+      "supercritical_share_on_joined": 0.0
+    },
+    "strip-1000-12.5-100-1-conditioned-50-face-load-conditioned-50-weather-0.04-0.035-0.62707429-100.json": {
+      "days": 1008,
+      "max_solid_water_ratio": 0.0003568460275540972,
+      "annual_net_potential_m3": 894.5806581748046,
+      "nonzero_net_forward_noons": 7,
+      "annual_forward_m3": 894.5806581748046,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 5.623766666827737e-11,
+      "supercritical_share_on_joined": 0.0
+    },
+    "strip-1000-12.5-100-1-conditioned-50-face-load-conditioned-50-weather-0.04-0.035-0.62707429-150.json": {
+      "days": 1008,
+      "max_solid_water_ratio": 0.00046082203397989393,
+      "annual_net_potential_m3": 3313.6453889484474,
+      "nonzero_net_forward_noons": 32,
+      "annual_forward_m3": 3313.6453889484474,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 0.0028347999774551535,
+      "supercritical_share_on_joined": 0.0
+    },
+    "strip-1000-12.5-100-1-conditioned-50-face-load-conditioned-50-weather-0.04-0.035-0.62707429-50.json": {
+      "days": 1008,
+      "max_solid_water_ratio": 0.00046587757673020267,
+      "annual_net_potential_m3": 2003.8328347956394,
+      "nonzero_net_forward_noons": 22,
+      "annual_forward_m3": 2003.8328347956394,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 2.6089978975860112e-05,
+      "supercritical_share_on_joined": 0.0
+    },
+    "strip-1000-12.5-100-1-conditioned-50-face-load-year0-wide-weather-0.04-0.035-0.62707429-50.json": {
+      "days": 86,
+      "max_solid_water_ratio": 0.0,
+      "annual_net_potential_m3": 0.0,
+      "nonzero_net_forward_noons": 0,
+      "annual_forward_m3": 0.0,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 0.028861354376772938,
+      "supercritical_share_on_joined": 0.0
+    },
+    "strip-1150-6.25-100-1-face-load-home-archive-0.04-0.035-0.62707429-100.json": {
+      "days": 1008,
+      "max_solid_water_ratio": 0.0012588583140483495,
+      "annual_net_potential_m3": 16657.894520592577,
+      "nonzero_net_forward_noons": 64,
+      "annual_forward_m3": 16657.894520592577,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 0.00022028237986327167,
+      "supercritical_share_on_joined": 0.15463749664686172
+    },
+    "strip-1150-6.25-100-1-face-load-home-archive-0.04-0.035-0.62707429-150.json": {
+      "days": 1008,
+      "max_solid_water_ratio": 0.0008439502462266506,
+      "annual_net_potential_m3": 8756.163915648467,
+      "nonzero_net_forward_noons": 52,
+      "annual_forward_m3": 8756.163915648467,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 2.6279294056949184e-05,
+      "supercritical_share_on_joined": 0.030133334956381357
+    },
+    "strip-1150-6.25-100-1-face-load-home-archive-0.04-0.035-0.62707429-50.json": {
+      "days": 1008,
+      "max_solid_water_ratio": 0.00019482495699080416,
+      "annual_net_potential_m3": 237.35177180819062,
+      "nonzero_net_forward_noons": 3,
+      "annual_forward_m3": 237.35177180819062,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 0.00033957129810552225,
+      "supercritical_share_on_joined": 0.0
+    },
+    "strip-1150-6.25-100-1-face-load-pre-opening-history-0.04-0.035-0.62707429-50.json": {
+      "days": 2016,
+      "max_solid_water_ratio": 0.00021747205995830362,
+      "annual_net_potential_m3": 191.6958518649748,
+      "nonzero_net_forward_noons": 4,
+      "annual_forward_m3": 191.6958518649748,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 0.0003017420331051618,
+      "supercritical_share_on_joined": 0.0
+    },
+    "strip-1150-6.25-100-1-face-load-year0-old-weather-0.04-0.035-0.62707429-50.json": {
+      "days": 86,
+      "max_solid_water_ratio": 0.0,
+      "annual_net_potential_m3": 0.0,
+      "nonzero_net_forward_noons": 0,
+      "annual_forward_m3": 0.0,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 0.003870475744093917,
+      "supercritical_share_on_joined": 0.0
+    },
+    "strip-1150-6.25-100-1-up1250-face-load-pre-opening-history-0.04-0.035-0.62707429-50.json": {
+      "days": 2016,
+      "max_solid_water_ratio": 0.0008616902944551002,
+      "annual_net_potential_m3": 6538.92125917505,
+      "nonzero_net_forward_noons": 97,
+      "annual_forward_m3": 6538.92125917505,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 3.647750534992967e-05,
+      "supercritical_share_on_joined": 0.022773845378581466
+    },
+    "strip-1150-6.25-100-1-up1250-face-load-year0-old-weather-0.04-0.035-0.62707429-50.json": {
+      "days": 86,
+      "max_solid_water_ratio": 0.00014008365040291975,
+      "annual_net_potential_m3": 492.63677713461317,
+      "nonzero_net_forward_noons": 1,
+      "annual_forward_m3": 492.63677713461317,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 6.865171810766658e-07,
+      "supercritical_share_on_joined": 0.0
+    },
+    "strip-1150-6.25-100-1-up1350-face-load-pre-opening-history-0.04-0.035-0.62707429-50.json": {
+      "days": 2016,
+      "max_solid_water_ratio": 0.0005447980080045299,
+      "annual_net_potential_m3": 3147.331591629849,
+      "nonzero_net_forward_noons": 59,
+      "annual_forward_m3": 3147.331591629849,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 4.199047188621268e-05,
+      "supercritical_share_on_joined": 0.0
+    },
+    "strip-1150-6.25-100-1-up1350-face-load-year0-old-weather-0.04-0.035-0.62707429-50.json": {
+      "days": 86,
+      "max_solid_water_ratio": 1.8492159818323975e-05,
+      "annual_net_potential_m3": 51.79245935457466,
+      "nonzero_net_forward_noons": 1,
+      "annual_forward_m3": 51.79245935457466,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 2.0013787720918045e-06,
+      "supercritical_share_on_joined": 0.0
+    },
+    "transport-audits/strip-1000-12.5-100-1-conditioned-50-year0-wide-weather-0-85-7.5h-10800s.json": {
+      "node": 6068,
+      "source_series": "year0-wide-weather",
+      "start_day": 0,
+      "end_day": 85,
+      "last_hour": 7.5,
+      "first_weather_day": 0,
+      "headstep_s": 10800.0,
+      "accepted_water_m3": 1598153.2433967185,
+      "accepted_solid_m3": 0.0,
+      "noon_rectangle_solid_m3": 0.0,
+      "water_budget_error_m3": -2.3283064365386963e-09,
+      "max_solid_per_water": 0.0,
+      "free_overfall_m3": 80052.11264439173,
+      "substeps": 725,
+      "elapsed_s": 159.78100000001723
+    },
+    "transport-audits/strip-1150-6.25-100-1-home-archive-1158-1162-24h-10800s.json": {
+      "node": 6068,
+      "source_series": "home-archive",
+      "start_day": 1158,
+      "end_day": 1162,
+      "last_hour": 24.0,
+      "first_weather_day": 1118,
+      "headstep_s": 10800.0,
+      "accepted_water_m3": 12310377.312926132,
+      "accepted_solid_m3": 503.2345219362261,
+      "noon_rectangle_solid_m3": 590.068515288159,
+      "water_budget_error_m3": -2.468004822731018e-08,
+      "max_solid_per_water": 0.00019468567290095923,
+      "free_overfall_m3": 241.8212306296732,
+      "substeps": 386,
+      "elapsed_s": 188.03100000001723
+    },
+    "transport-audits/strip-1150-6.25-100-1-pre-opening-history-1580-1584-24h-10800s.json": {
+      "node": 6068,
+      "source_series": "pre-opening-history",
+      "start_day": 1580,
+      "end_day": 1584,
+      "last_hour": 24.0,
+      "first_weather_day": 1540,
+      "headstep_s": 10800.0,
+      "accepted_water_m3": 15568483.87145405,
+      "accepted_solid_m3": 632.0506312888496,
+      "noon_rectangle_solid_m3": 691.8487315059666,
+      "water_budget_error_m3": -1.1874362826347351e-08,
+      "max_solid_per_water": 0.00021754079684854893,
+      "free_overfall_m3": 103.90524762623971,
+      "substeps": 396,
+      "elapsed_s": 113.82799999997951
+    },
+    "transport-audits/strip-1150-6.25-100-1-pre-opening-history-1580-1584-24h-5400s.json": {
+      "node": 6068,
+      "source_series": "pre-opening-history",
+      "start_day": 1580,
+      "end_day": 1584,
+      "last_hour": 24.0,
+      "first_weather_day": 1540,
+      "headstep_s": 5400.0,
+      "accepted_water_m3": 15570104.28185039,
+      "accepted_solid_m3": 644.1485536171459,
+      "noon_rectangle_solid_m3": 691.8487315059666,
+      "water_budget_error_m3": -1.1874362826347351e-08,
+      "max_solid_per_water": 0.00021754443244796046,
+      "free_overfall_m3": 101.02191918241631,
+      "substeps": 803,
+      "elapsed_s": 137.54699999996228
+    },
+    "transport-audits/strip-1150-6.25-100-1-year0-old-weather-0-85-7.5h-10800s.json": {
+      "node": 6068,
+      "source_series": "year0-old-weather",
+      "start_day": 0,
+      "end_day": 85,
+      "last_hour": 7.5,
+      "first_weather_day": 0,
+      "headstep_s": 10800.0,
+      "accepted_water_m3": 1131968.290236609,
+      "accepted_solid_m3": 0.0,
+      "noon_rectangle_solid_m3": 0.0,
+      "water_budget_error_m3": 6.984919309616089e-10,
+      "max_solid_per_water": 0.0,
+      "free_overfall_m3": 8633.391116350755,
+      "substeps": 704,
+      "elapsed_s": 54.21799999999348
+    },
+    "contact-low/ledger.json": {
+      "years": 200000.0,
+      "residual": -0.03515362739562988,
+      "contact_solution_dissolved_m3": 91579.2536728598,
+      "contact_solution_captured_m3": 345977852922.49963,
+      "max_contact_solute_error_kg": 0.000737607479095459
+    },
+    "contact-soil/ledger.json": {
+      "years": 200000.0,
+      "residual": -0.03707480430603027,
+      "contact_solution_dissolved_m3": 4756259.08754582,
+      "contact_solution_captured_m3": 9201569269529.854,
+      "max_contact_solute_error_kg": 0.0007525086402893066
+    },
+    "contact-soil-250/ledger.json": {
+      "years": 200000.0,
+      "residual": -0.006397366523742676,
+      "contact_solution_dissolved_m3": 4832140.804771546,
+      "contact_solution_captured_m3": 9405473268915.037,
+      "max_contact_solute_error_kg": 0.00035762786865234375
+    },
+    "calendar-wide/migration.json": {
+      "formation_year": 0.4553571428571418,
+      "original_archive_day": 1161,
+      "station_m": -450.0,
+      "requested_years": 6,
+      "partial_actual_day_seconds": 0.0
+    },
+    "before-birth-six/reached-unowned-channel.json": {
+      "accepted_year": 0.5687948725884043,
+      "original_day": 1199,
+      "station_m": -393.75,
+      "unspent_day_seconds": 76457.33080958595
+    },
+    "before-wide-six/reached-unowned-channel.json": {
+      "accepted_year": 0.7261904761904762,
+      "original_day": 1252,
+      "station_m": -450.0,
+      "unspent_day_seconds": 86399.9999999997
+    },
+    "calendar-widedt250/reached-unowned-channel.json": {
+      "accepted_year": 0.45535714285714285,
+      "original_day": 1161,
+      "station_m": -450.0,
+      "unspent_day_seconds": 86399.9999999997
+    },
+    "calendar-wider32/reached-unowned-channel.json": {
+      "accepted_year": 0.46130952380952384,
+      "original_day": 1163,
+      "station_m": -450.0,
+      "unspent_day_seconds": 86399.9999999997
+    },
+    "face-calendar-wide/reached-unowned-channel.json": {
+      "accepted_year": 0.46068198570400287,
+      "original_day": 1162,
+      "station_m": -450.0,
+      "unspent_day_seconds": 18217.68221851579
+    },
+    "past-up1250/reached-unowned-channel.json": {
+      "accepted_year": 0.5665242574405238,
+      "original_day": 1198,
+      "station_m": -393.75,
+      "unspent_day_seconds": 55974.196798616824
+    },
+    "past-up1350/reached-unowned-channel.json": {
+      "accepted_year": 0.5062172104322373,
+      "original_day": 1178,
+      "station_m": -393.75,
+      "unspent_day_seconds": 78711.89426797649
+    },
+    "stable-reference-r24/reached-unowned-channel.json": {
+      "accepted_year": 0.5308033572528496,
+      "original_day": 1186,
+      "station_m": -450.0,
+      "unspent_day_seconds": 56166.217606876264
+    },
+    "stable-wide-grid32-r96/reached-unowned-channel.json": {
+      "accepted_year": 1.6062895646620297,
+      "original_day": 1547,
+      "station_m": -450.0,
+      "unspent_day_seconds": 24771.422035416104
+    },
+    "stable-wide-six-r24/reached-unowned-channel.json": {
+      "accepted_year": 1.6041666666666667,
+      "original_day": 1547,
+      "station_m": -450.0,
+      "unspent_day_seconds": 86399.9999999997
+    },
+    "stable-wide-step250-r24/reached-unowned-channel.json": {
+      "accepted_year": 1.6041666666666667,
+      "original_day": 1547,
+      "station_m": -450.0,
+      "unspent_day_seconds": 86399.9999999997
+    },
+    "stable-wide-three-r24/reached-unowned-channel.json": {
+      "accepted_year": 0.3607256942907827,
+      "original_day": 2137,
+      "station_m": -450.0,
+      "unspent_day_seconds": 68788.80446086104
+    },
+    "true-old-six/reached-unowned-channel.json": {
+      "accepted_year": 0.5687948725884043,
+      "original_day": 1199,
+      "station_m": -393.75,
+      "unspent_day_seconds": 76457.33080958595
+    },
+    "true-wide-six/reached-unowned-channel.json": {
+      "accepted_year": 1.6041666666666667,
+      "original_day": 1547,
+      "station_m": -450.0,
+      "unspent_day_seconds": 86399.9999999997
+    },
+    "true-wide-three/reached-unowned-channel.json": {
+      "accepted_year": 0.360655794209571,
+      "original_day": 2137,
+      "station_m": -450.0,
+      "unspent_day_seconds": 70818.03177846962
+    },
+    "common-traced/native-1/test-ordinary-normal/normal-escape-bound.json": {
+      "node": 6068,
+      "study": "remove all mobile material from the complete surveyed strip with the observed floor held fixed, then separately remove all loose material, allowing every alternate exit",
+      "cases": [
+        {
+          "floor_xz": [
+            24765.625,
+            -32359.375
+          ],
+          "real_retained_m3": 155.4942016524282,
+          "formed_relief_m": 0.715834670387494,
+          "retained_matrix_escape_relief_m": 0.0,
+          "retained_matrix_escape_m": 1242.4309900452413,
+          "exposed_rock_escape_relief_m": 0.0,
+          "exposed_rock_escape_m": 1242.4309900452413
+        },
+        {
+          "floor_xz": [
+            24753.125,
+            -32340.625
+          ],
+          "real_retained_m3": 17.614242854770556,
+          "formed_relief_m": 0.5625283120696167,
+          "retained_matrix_escape_relief_m": 0.0,
+          "retained_matrix_escape_m": 1242.3851637054297,
+          "exposed_rock_escape_relief_m": 0.0,
+          "exposed_rock_escape_m": 1242.3851637054297
+        },
+        {
+          "floor_xz": [
+            24828.125,
+            -32446.875
+          ],
+          "real_retained_m3": 3.485798634606004,
+          "formed_relief_m": 0.14503159823789247,
+          "retained_matrix_escape_relief_m": 0.0,
+          "retained_matrix_escape_m": 1243.8593831863736,
+          "exposed_rock_escape_relief_m": 0.0,
+          "exposed_rock_escape_m": 1243.8593831863736
+        },
+        {
+          "floor_xz": [
+            24803.125,
+            -32428.125
+          ],
+          "real_retained_m3": 0.35450203365748484,
+          "formed_relief_m": 0.11242945394178605,
+          "retained_matrix_escape_relief_m": 0.0,
+          "retained_matrix_escape_m": 1243.3250544947584,
+          "exposed_rock_escape_relief_m": 0.0,
+          "exposed_rock_escape_m": 1243.3250544947584
+        }
+      ]
+    },
+    "coupled-50/native-1/test-ordinary-normal/normal-escape-bound.json": {
+      "node": 6068,
+      "study": "remove all mobile material from the complete surveyed strip with the observed floor held fixed, then separately remove all loose material, allowing every alternate exit",
+      "cases": [
+        {
+          "floor_xz": [
+            24659.375,
+            -32259.375
+          ],
+          "real_retained_m3": 330.82367160840204,
+          "formed_relief_m": 0.8905702979634498,
+          "retained_matrix_escape_relief_m": 0.0,
+          "retained_matrix_escape_m": 1243.9613605744585,
+          "exposed_rock_escape_relief_m": 0.0,
+          "exposed_rock_escape_m": 1243.9613605744585
+        },
+        {
+          "floor_xz": [
+            24734.375,
+            -32334.375
+          ],
+          "real_retained_m3": 285.25691834961617,
+          "formed_relief_m": 1.1959080568112768,
+          "retained_matrix_escape_relief_m": 0.0,
+          "retained_matrix_escape_m": 1243.7995745285948,
+          "exposed_rock_escape_relief_m": 0.0,
+          "exposed_rock_escape_m": 1243.7995745285948
+        },
+        {
+          "floor_xz": [
+            24706.25,
+            -32281.25
+          ],
+          "real_retained_m3": 8.402243500837214,
+          "formed_relief_m": 0.23897778847958762,
+          "retained_matrix_escape_relief_m": 0.0,
+          "retained_matrix_escape_m": 1244.7142050126035,
+          "exposed_rock_escape_relief_m": 0.0,
+          "exposed_rock_escape_m": 1244.7142050126035
+        }
+      ]
+    },
+    "geodt-250/native-1/test-ordinary-normal/normal-escape-bound.json": {
+      "node": 6068,
+      "study": "remove all mobile material from the complete surveyed strip with the observed floor held fixed, then separately remove all loose material, allowing every alternate exit",
+      "cases": [
+        {
+          "floor_xz": [
+            24756.25,
+            -32356.25
+          ],
+          "real_retained_m3": 3.007880937458213,
+          "formed_relief_m": 0.4656627251363261,
+          "retained_matrix_escape_relief_m": 0.0,
+          "retained_matrix_escape_m": 1241.6035279505356,
+          "exposed_rock_escape_relief_m": 0.0,
+          "exposed_rock_escape_m": 1241.6035279505356
+        },
+        {
+          "floor_xz": [
+            24725.0,
+            -32325.0
+          ],
+          "real_retained_m3": 0.46530966653882755,
+          "formed_relief_m": 0.20382857441950364,
+          "retained_matrix_escape_relief_m": 0.0,
+          "retained_matrix_escape_m": 1241.5786192931364,
+          "exposed_rock_escape_relief_m": 0.0,
+          "exposed_rock_escape_m": 1241.5786192931364
+        },
+        {
+          "floor_xz": [
+            24768.75,
+            -32368.75
+          ],
+          "real_retained_m3": 0.41362862329749955,
+          "formed_relief_m": 0.1932767730897922,
+          "retained_matrix_escape_relief_m": 0.0,
+          "retained_matrix_escape_m": 1242.0101907412547,
+          "exposed_rock_escape_relief_m": 0.0,
+          "exposed_rock_escape_m": 1242.0101907412547
+        },
+        {
+          "floor_xz": [
+            24706.25,
+            -32306.25
+          ],
+          "real_retained_m3": 0.40125393641215834,
+          "formed_relief_m": 0.2249348186937823,
+          "retained_matrix_escape_relief_m": 0.0,
+          "retained_matrix_escape_m": 1241.3584794608466,
+          "exposed_rock_escape_relief_m": 0.0,
+          "exposed_rock_escape_m": 1241.3584794608466
+        }
+      ]
+    },
+    "network-feed-old/native-6/test-ordinary-normal/normal-escape-bound.json": {
+      "node": 6068,
+      "study": "remove all mobile material from the complete surveyed strip with the observed floor held fixed, then separately remove all loose material, allowing every alternate exit",
+      "cases": [
+        {
+          "floor_xz": [
+            24375.0,
+            -32425.0
+          ],
+          "real_retained_m3": 6147.848210618258,
+          "formed_relief_m": 3.938706223348845,
+          "retained_matrix_escape_relief_m": 0.0,
+          "retained_matrix_escape_m": 1238.011980227558,
+          "exposed_rock_escape_relief_m": 0.0,
+          "exposed_rock_escape_m": 1238.011980227558
+        },
+        {
+          "floor_xz": [
+            24828.125,
+            -32428.125
+          ],
+          "real_retained_m3": 0.17672767003426648,
+          "formed_relief_m": 0.10556001905820267,
+          "retained_matrix_escape_relief_m": 0.0,
+          "retained_matrix_escape_m": 1242.1246570864657,
+          "exposed_rock_escape_relief_m": 0.0,
+          "exposed_rock_escape_m": 1242.1246570864657
+        }
+      ]
+    },
+    "network-feed-old/cement-reference/result.json": {
+      "chemistry": {
+        "marl_budget": {
+          "max_marl_kg_m3": 0.014469170379817032,
+          "marl_dissolved_kgyr": 1177045.1521954518,
+          "annual_water_m3": 81348489.32578096,
+          "world_marl_chemical_fraction": 0.5
+        },
+        "dissolved_carbonate_kg_m3": 0.07357281911254951,
+        "equilibrium_kg_m3": 0.06162945415144347,
+        "assumptions": "fixed gravel with zero abrasion, field transfer-rate analogue, whole available calcite assigned either to surface growth or to pore filling as separate upper-screen interpretations"
+      },
+      "times": [
+        {
+          "year": 6.0,
+          "newly_bound_calcite_solid_m3": 7.927478571125333,
+          "maximum_bulk_growth_anywhere_m": 0.002558142746305171,
+          "runtime_s": 0.0470000000204891,
+          "at_controls": {
+            "outlet_xz": {
+              "xz": [
+                24356.25,
+                -32437.5
+              ],
+              "actual_bulk_carbonate_m": 4.7882266892791396e-05,
+              "maximum_fully_cemented_gravel_thickness_m": 7.182340033918709e-05
+            },
+            "former_exit_path_barrier_xz": {
+              "xz": [
+                24359.375,
+                -32440.625
+              ],
+              "actual_bulk_carbonate_m": 0.0001953991663712923,
+              "maximum_fully_cemented_gravel_thickness_m": 0.00029309874955693843
+            },
+            "study_floor_xz": {
+              "xz": [
+                24375.0,
+                -32425.0
+              ],
+              "actual_bulk_carbonate_m": 0.000258820165549849,
+              "maximum_fully_cemented_gravel_thickness_m": 0.00038823024832477344
+            }
+          }
+        },
+        {
+          "year": 30.0,
+          "newly_bound_calcite_solid_m3": 31.724878838158485,
+          "maximum_bulk_growth_anywhere_m": 0.01279567239248325,
+          "runtime_s": 0.046999999962281436,
+          "at_controls": {
+            "outlet_xz": {
+              "xz": [
+                24356.25,
+                -32437.5
+              ],
+              "actual_bulk_carbonate_m": 0.0002392661324038441,
+              "maximum_fully_cemented_gravel_thickness_m": 0.0003588991986057661
+            },
+            "former_exit_path_barrier_xz": {
+              "xz": [
+                24359.375,
+                -32440.625
+              ],
+              "actual_bulk_carbonate_m": 0.0009763089593799023,
+              "maximum_fully_cemented_gravel_thickness_m": 0.0014644634390698532
+            },
+            "study_floor_xz": {
+              "xz": [
+                24375.0,
+                -32425.0
+              ],
+              "actual_bulk_carbonate_m": 0.0012942773478003804,
+              "maximum_fully_cemented_gravel_thickness_m": 0.0019414160217005704
+            }
+          }
+        },
+        {
+          "year": 100.0,
+          "newly_bound_calcite_solid_m3": 92.7061314042944,
+          "maximum_bulk_growth_anywhere_m": 0.04270939838512034,
+          "runtime_s": 0.0470000000204891,
+          "at_controls": {
+            "outlet_xz": {
+              "xz": [
+                24356.25,
+                -32437.5
+              ],
+              "actual_bulk_carbonate_m": 0.0007957550640948517,
+              "maximum_fully_cemented_gravel_thickness_m": 0.0011936325961422773
+            },
+            "former_exit_path_barrier_xz": {
+              "xz": [
+                24359.375,
+                -32440.625
+              ],
+              "actual_bulk_carbonate_m": 0.0032458636134242154,
+              "maximum_fully_cemented_gravel_thickness_m": 0.004868795420136322
+            },
+            "study_floor_xz": {
+              "xz": [
+                24375.0,
+                -32425.0
+              ],
+              "actual_bulk_carbonate_m": 0.004316380598200591,
+              "maximum_fully_cemented_gravel_thickness_m": 0.006474570897300886
+            }
+          }
+        },
+        {
+          "year": 1000.0,
+          "newly_bound_calcite_solid_m3": 1227.5630327135104,
+          "maximum_bulk_growth_anywhere_m": 0.43312562228270324,
+          "runtime_s": 0.5310000000172295,
+          "at_controls": {
+            "outlet_xz": {
+              "xz": [
+                24356.25,
+                -32437.5
+              ],
+              "actual_bulk_carbonate_m": 0.007678310241363519,
+              "maximum_fully_cemented_gravel_thickness_m": 0.011517465362045277
+            },
+            "former_exit_path_barrier_xz": {
+              "xz": [
+                24359.375,
+                -32440.625
+              ],
+              "actual_bulk_carbonate_m": 0.0313598581016475,
+              "maximum_fully_cemented_gravel_thickness_m": 0.047039787152471244
+            },
+            "study_floor_xz": {
+              "xz": [
+                24375.0,
+                -32425.0
+              ],
+              "actual_bulk_carbonate_m": 0.04350136790109533,
+              "maximum_fully_cemented_gravel_thickness_m": 0.06525205185164298
+            }
+          }
+        },
+        {
+          "year": 5000.0,
+          "newly_bound_calcite_solid_m3": 5712.47590289715,
+          "maximum_bulk_growth_anywhere_m": 2.3187032943376025,
+          "runtime_s": 2.202999999979511,
+          "at_controls": {
+            "outlet_xz": {
+              "xz": [
+                24356.25,
+                -32437.5
+              ],
+              "actual_bulk_carbonate_m": 0.03282446117701032,
+              "maximum_fully_cemented_gravel_thickness_m": 0.049236691765515476
+            },
+            "former_exit_path_barrier_xz": {
+              "xz": [
+                24359.375,
+                -32440.625
+              ],
+              "actual_bulk_carbonate_m": 0.12616177669266768,
+              "maximum_fully_cemented_gravel_thickness_m": 0.18924266503900147
+            },
+            "study_floor_xz": {
+              "xz": [
+                24375.0,
+                -32425.0
+              ],
+              "actual_bulk_carbonate_m": 0.21781339544261635,
+              "maximum_fully_cemented_gravel_thickness_m": 0.3267200931639245
+            }
+          }
+        }
+      ]
+    },
+    "network-feed-old/cement-upper/result.json": {
+      "chemistry": {
+        "marl_budget": {
+          "max_marl_kg_m3": 0.014469170379817032,
+          "marl_dissolved_kgyr": 1177045.1521954518,
+          "annual_water_m3": 81348489.32578096,
+          "world_marl_chemical_fraction": 0.5
+        },
+        "dissolved_carbonate_kg_m3": 0.08804198949236654,
+        "equilibrium_kg_m3": 0.06162945415144347,
+        "assumptions": "fixed gravel with zero abrasion, field transfer-rate analogue, whole available calcite assigned either to surface growth or to pore filling as separate upper-screen interpretations"
+      },
+      "times": [
+        {
+          "year": 6.0,
+          "newly_bound_calcite_solid_m3": 34.51243699422996,
+          "maximum_bulk_growth_anywhere_m": 0.008931830985940758,
+          "runtime_s": 0.0470000000204891,
+          "at_controls": {
+            "outlet_xz": {
+              "xz": [
+                24356.25,
+                -32437.5
+              ],
+              "actual_bulk_carbonate_m": 0.00017779045465826727,
+              "maximum_fully_cemented_gravel_thickness_m": 0.00026668568198740086
+            },
+            "former_exit_path_barrier_xz": {
+              "xz": [
+                24359.375,
+                -32440.625
+              ],
+              "actual_bulk_carbonate_m": 0.0006811409558293319,
+              "maximum_fully_cemented_gravel_thickness_m": 0.0010217114337439978
+            },
+            "study_floor_xz": {
+              "xz": [
+                24375.0,
+                -32425.0
+              ],
+              "actual_bulk_carbonate_m": 0.0009581654547920242,
+              "maximum_fully_cemented_gravel_thickness_m": 0.001437248182188036
+            }
+          }
+        },
+        {
+          "year": 30.0,
+          "newly_bound_calcite_solid_m3": 138.23918236948447,
+          "maximum_bulk_growth_anywhere_m": 0.04466641773225696,
+          "runtime_s": 0.046999999962281436,
+          "at_controls": {
+            "outlet_xz": {
+              "xz": [
+                24356.25,
+                -32437.5
+              ],
+              "actual_bulk_carbonate_m": 0.0008870936832080269,
+              "maximum_fully_cemented_gravel_thickness_m": 0.00133064052481204
+            },
+            "former_exit_path_barrier_xz": {
+              "xz": [
+                24359.375,
+                -32440.625
+              ],
+              "actual_bulk_carbonate_m": 0.003396681260830022,
+              "maximum_fully_cemented_gravel_thickness_m": 0.0050950218912450326
+            },
+            "study_floor_xz": {
+              "xz": [
+                24375.0,
+                -32425.0
+              ],
+              "actual_bulk_carbonate_m": 0.004791615774585972,
+              "maximum_fully_cemented_gravel_thickness_m": 0.007187423661878956
+            }
+          }
+        },
+        {
+          "year": 100.0,
+          "newly_bound_calcite_solid_m3": 407.2803205437996,
+          "maximum_bulk_growth_anywhere_m": 0.14891779776407835,
+          "runtime_s": 0.10899999999674037,
+          "at_controls": {
+            "outlet_xz": {
+              "xz": [
+                24356.25,
+                -32437.5
+              ],
+              "actual_bulk_carbonate_m": 0.002915384520251623,
+              "maximum_fully_cemented_gravel_thickness_m": 0.004373076780377434
+            },
+            "former_exit_path_barrier_xz": {
+              "xz": [
+                24359.375,
+                -32440.625
+              ],
+              "actual_bulk_carbonate_m": 0.011123516485643616,
+              "maximum_fully_cemented_gravel_thickness_m": 0.01668527472846542
+            },
+            "study_floor_xz": {
+              "xz": [
+                24375.0,
+                -32425.0
+              ],
+              "actual_bulk_carbonate_m": 0.01598996313722319,
+              "maximum_fully_cemented_gravel_thickness_m": 0.02398494470583478
+            }
+          }
+        },
+        {
+          "year": 1000.0,
+          "newly_bound_calcite_solid_m3": 5563.362611179863,
+          "maximum_bulk_growth_anywhere_m": 1.398108728661766,
+          "runtime_s": 1.5780000000377186,
+          "at_controls": {
+            "outlet_xz": {
+              "xz": [
+                24356.25,
+                -32437.5
+              ],
+              "actual_bulk_carbonate_m": 0.02600922939751865,
+              "maximum_fully_cemented_gravel_thickness_m": 0.03901384409627797
+            },
+            "former_exit_path_barrier_xz": {
+              "xz": [
+                24359.375,
+                -32440.625
+              ],
+              "actual_bulk_carbonate_m": 0.09526300633088917,
+              "maximum_fully_cemented_gravel_thickness_m": 0.14289450949633373
+            },
+            "study_floor_xz": {
+              "xz": [
+                24375.0,
+                -32425.0
+              ],
+              "actual_bulk_carbonate_m": 0.16255631220500028,
+              "maximum_fully_cemented_gravel_thickness_m": 0.24383446830750038
+            }
+          }
+        },
+        {
+          "year": 5000.0,
+          "newly_bound_calcite_solid_m3": 25259.198120860925,
+          "maximum_bulk_growth_anywhere_m": 5.565753458845854,
+          "runtime_s": 6.39100000000326,
+          "at_controls": {
+            "outlet_xz": {
+              "xz": [
+                24356.25,
+                -32437.5
+              ],
+              "actual_bulk_carbonate_m": 0.10995357514372167,
+              "maximum_fully_cemented_gravel_thickness_m": 0.16493036271558248
+            },
+            "former_exit_path_barrier_xz": {
+              "xz": [
+                24359.375,
+                -32440.625
+              ],
+              "actual_bulk_carbonate_m": 0.29574409414930536,
+              "maximum_fully_cemented_gravel_thickness_m": 0.443616141223958
+            },
+            "study_floor_xz": {
+              "xz": [
+                24375.0,
+                -32425.0
+              ],
+              "actual_bulk_carbonate_m": 0.8945723562081997,
+              "maximum_fully_cemented_gravel_thickness_m": 1.3418585343122995
+            }
+          }
+        }
+      ]
+    }
+  },
+  "6067": {
+    "ice-balance.json": {
+      "node": 6067,
+      "degree_day_factor_mm_c_day": 3.0,
+      "diagnostic": "annual snowfall minus potential melt for a continuously snow-covered surface; a mass-balance screen, not an ice-flow or paleoclimate simulation",
+      "basin": {
+        "area_km2": 90.44333333333334,
+        "positive_last_three_years_km2": 0.0,
+        "positive_six_year_mean_km2": 0.0,
+        "positive_all_individual_years_km2": 0.0,
+        "best_six_year_mean_mmwe": -8852.149059393238,
+        "best_site_height_m": 1451.988849799447,
+        "height_max_m": 1451.988849799447,
+        "snow_at_best_mmwe": 63.85999592700731,
+        "potential_melt_at_best_mmwe": 8916.009055320246
+      },
+      "island": {
+        "area_km2": 1003.35,
+        "positive_last_three_years_km2": 0.0,
+        "positive_six_year_mean_km2": 0.0,
+        "positive_all_individual_years_km2": 0.0,
+        "best_six_year_mean_mmwe": -8823.238065715035,
+        "best_site_height_m": 1459.8315460441252,
+        "height_max_m": 1459.8315460441252,
+        "snow_at_best_mmwe": 55.34810626005096,
+        "potential_melt_at_best_mmwe": 8878.586171975086
+      }
+    },
+    "runout-common/runout-sites.json": {
+      "deposited": 3654,
+      "nearest_m": 638.8466169590318,
+      "within_500m": 0,
+      "closest_events": [
+        [
+          147347.5382436671,
+          11750.0,
+          8750.0,
+          11750.0,
+          8675.0,
+          75.0,
+          18958.33333333334,
+          17719.488005051433,
+          13.554175743879748,
+          17733.042180795317,
+          0.0
+        ],
+        [
+          27562.569642585466,
+          11750.0,
+          8650.0,
+          11768.75,
+          8631.25,
+          26.516504294495533,
+          22760.416666666668,
+          14422.595119294705,
+          10.702812530855326,
+          14433.29793182539,
+          0.0
+        ],
+        [
+          2595.9270395431176,
+          12050.0,
+          8350.0,
+          12068.75,
+          8343.75,
+          19.764235376052373,
+          11927.08333333333,
+          8847.886273875336,
+          7.309296026654486,
+          8855.195569901996,
+          0.0
+        ],
+        [
+          9269.109421596304,
+          11650.0,
+          8550.0,
+          11662.5,
+          8537.5,
+          17.67766952966369,
+          20703.125,
+          17110.20603103833,
+          10.868195812062474,
+          17121.074226850393,
+          0.0
+        ],
+        [
+          26826.868264421268,
+          11650.0,
+          8550.0,
+          11662.5,
+          8537.5,
+          17.67766952966369,
+          15390.624999999996,
+          7776.073392960273,
+          7.790038084542681,
+          7783.863431044628,
+          0.0
+        ],
+        [
+          14740.100558668792,
+          11550.0,
+          8450.0,
+          11568.75,
+          8431.25,
+          26.516504294495533,
+          15598.958333333328,
+          13263.684291530675,
+          10.240286472988778,
+          13273.924578003667,
+          0.0
+        ],
+        [
+          594.4554587779087,
+          11450.0,
+          8350.0,
+          11468.75,
+          8331.25,
+          26.516504294495533,
+          20677.083333333336,
+          19913.124001436892,
+          20.68479146556653,
+          19933.808792902393,
+          0.0
+        ],
+        [
+          840.259141521314,
+          11450.0,
+          8250.0,
+          11431.25,
+          8268.75,
+          26.516504294495533,
+          26041.666666666675,
+          18188.081107129008,
+          8.661800279583417,
+          18196.742907408545,
+          0.0
+        ]
+      ]
+    },
+    "strip-1000-12.5-100-1-conditioned-50-face-load-conditioned-50-weather-0.03-0.035-0.56973481-50.json": {
+      "days": 1008,
+      "max_solid_water_ratio": 0.003578737087427987,
+      "annual_net_potential_m3": 208708.12985326163,
+      "nonzero_net_forward_noons": 734,
+      "annual_forward_m3": 208708.12985326163,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 8.092140119809553e-07,
+      "supercritical_share_on_joined": 0.9430921838325599
+    },
+    "contact-soil/ledger.json": {
+      "years": 200000.0,
+      "residual": -0.07265186309814453,
+      "contact_solution_dissolved_m3": 34013605.35606634,
+      "contact_solution_captured_m3": 75357920114579.12,
+      "max_contact_solute_error_kg": 0.001735985279083252
+    },
+    "network-feed-old/station-support.json": {
+      "station": -518.75,
+      "plan_center": [
+        12025.0,
+        8613.464555828443
+      ],
+      "actual_owned_area_m2": 4167.336973851707,
+      "geometric_floor_m": 527.1738609923709,
+      "axis_z": 527.1738609923709,
+      "lower_owned_m": -100.0,
+      "upper_owned_m": 62.0,
+      "rows": [
+        {
+          "q": 0.40469496505793123,
+          "height": 527.2866472341098,
+          "wet_points": 11,
+          "wet_owned_area_m2": 20.751953124956344,
+          "wet_offset_min": -1.0,
+          "wet_offset_max": 9.0
+        },
+        {
+          "q": 1.018895285747492,
+          "height": 527.3920639102275,
+          "wet_points": 13,
+          "wet_owned_area_m2": 20.751953124956344,
+          "wet_offset_min": -1.0,
+          "wet_offset_max": 11.0
+        },
+        {
+          "q": 2.0833434154120707,
+          "height": 527.5147348165422,
+          "wet_points": 15,
+          "wet_owned_area_m2": 29.296874999956344,
+          "wet_offset_min": -2.0,
+          "wet_offset_max": 12.0
+        },
+        {
+          "q": 4.759503150148693,
+          "height": 527.7581784035128,
+          "wet_points": 17,
+          "wet_owned_area_m2": 39.062499999956344,
+          "wet_offset_min": -3.0,
+          "wet_offset_max": 13.0
+        },
+        {
+          "q": 12.341948158933828,
+          "height": 528.2145372777424,
+          "wet_points": 20,
+          "wet_owned_area_m2": 50.048828124956344,
+          "wet_offset_min": -4.0,
+          "wet_offset_max": 15.0
+        },
+        {
+          "q": 26.89996990252794,
+          "height": 528.7584767255396,
+          "wet_points": 24,
+          "wet_owned_area_m2": 76.90429687494179,
+          "wet_offset_min": -6.0,
+          "wet_offset_max": 17.0
+        },
+        {
+          "q": 38.25921290335731,
+          "height": 529.0714327930407,
+          "wet_points": 26,
+          "wet_owned_area_m2": 93.38378906242724,
+          "wet_offset_min": -7.0,
+          "wet_offset_max": 18.0
+        },
+        {
+          "q": 52.75526824081572,
+          "height": 529.4023008866452,
+          "wet_points": 30,
+          "wet_owned_area_m2": 130.61523437492724,
+          "wet_offset_min": -9.0,
+          "wet_offset_max": 20.0
+        }
+      ]
+    },
+    "calendar-reference/migration.json": {
+      "formation_year": 0.44537537205659955,
+      "original_archive_day": 1157,
+      "station_m": -525.0,
+      "requested_years": 6,
+      "partial_actual_day_seconds": 55825.20095193696
+    },
+    "moving-network/migration.json": {
+      "formation_year": 0.49768607525297653,
+      "station_m": -518.75
+    },
+    "stable-reference-r48/reached-unowned-channel.json": {
+      "accepted_year": 1.6488095238095237,
+      "original_day": 1562,
+      "station_m": 275.0,
+      "unspent_day_seconds": 86399.9999999997
+    }
+  },
+  "6070": {
+    "ice-balance.json": {
+      "node": 6070,
+      "degree_day_factor_mm_c_day": 3.0,
+      "diagnostic": "annual snowfall minus potential melt for a continuously snow-covered surface; a mass-balance screen, not an ice-flow or paleoclimate simulation",
+      "basin": {
+        "area_km2": 47.83,
+        "positive_last_three_years_km2": 0.0,
+        "positive_six_year_mean_km2": 0.0,
+        "positive_all_individual_years_km2": 0.0,
+        "best_six_year_mean_mmwe": -9959.790067046124,
+        "best_site_height_m": 1297.2976931065139,
+        "height_max_m": 1297.2976931065139,
+        "snow_at_best_mmwe": 39.64280318703563,
+        "potential_melt_at_best_mmwe": 9999.432870233162
+      },
+      "island": {
+        "area_km2": 646.6,
+        "positive_last_three_years_km2": 0.0,
+        "positive_six_year_mean_km2": 0.0,
+        "positive_all_individual_years_km2": 0.0,
+        "best_six_year_mean_mmwe": -9959.790067046124,
+        "best_site_height_m": 1297.2976931065139,
+        "height_max_m": 1297.2976931065139,
+        "snow_at_best_mmwe": 39.64280318703563,
+        "potential_melt_at_best_mmwe": 9999.432870233162
+      }
+    },
+    "strip-1000-12.5-100-1-conditioned-50-face-load-conditioned-50-weather-0.03-0.035-0.56973481-50.json": {
+      "days": 1008,
+      "max_solid_water_ratio": 0.0011774279363027298,
+      "annual_net_potential_m3": 9880.640364510959,
+      "nonzero_net_forward_noons": 92,
+      "annual_forward_m3": 9880.640364510959,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 0.09159094491926116,
+      "supercritical_share_on_joined": 0.5514462187130145
+    },
+    "contact-soil/ledger.json": {
+      "years": 200000.0,
+      "residual": -0.005311131477355957,
+      "contact_solution_dissolved_m3": 6707310.976114764,
+      "contact_solution_captured_m3": 11892106622199.771,
+      "max_contact_solute_error_kg": 0.00035762786865234375
+    },
+    "calendar-reference/migration.json": {
+      "formation_year": 1.3422619047619007,
+      "original_archive_day": 1459,
+      "station_m": 68.75,
+      "requested_years": 6,
+      "partial_actual_day_seconds": 0.0
+    },
+    "face-calendar-wide/reached-unowned-channel.json": {
+      "accepted_year": 2.4238445101918584,
+      "original_day": 1822,
+      "station_m": 662.5,
+      "unspent_day_seconds": 50824.33132627439
+    },
+    "stable-reference-r12/reached-unowned-channel.json": {
+      "accepted_year": 2.386904761904762,
+      "original_day": 1810,
+      "station_m": 662.5,
+      "unspent_day_seconds": 86400.00000000614
+    }
+  },
+  "6062": {
+    "ice-balance.json": {
+      "node": 6062,
+      "degree_day_factor_mm_c_day": 3.0,
+      "diagnostic": "annual snowfall minus potential melt for a continuously snow-covered surface; a mass-balance screen, not an ice-flow or paleoclimate simulation",
+      "basin": {
+        "area_km2": 45.92666666666666,
+        "positive_last_three_years_km2": 0.0,
+        "positive_six_year_mean_km2": 0.0,
+        "positive_all_individual_years_km2": 0.0,
+        "best_six_year_mean_mmwe": -6020.8667145234385,
+        "best_site_height_m": 2125.13553129418,
+        "height_max_m": 2125.13553129418,
+        "snow_at_best_mmwe": 106.04202840550717,
+        "potential_melt_at_best_mmwe": 6126.908742928947
+      },
+      "island": {
+        "area_km2": 631.74,
+        "positive_last_three_years_km2": 0.0,
+        "positive_six_year_mean_km2": 0.0,
+        "positive_all_individual_years_km2": 0.0,
+        "best_six_year_mean_mmwe": -6020.8667145234385,
+        "best_site_height_m": 2125.13553129418,
+        "height_max_m": 2125.13553129418,
+        "snow_at_best_mmwe": 106.04202840550717,
+        "potential_melt_at_best_mmwe": 6126.908742928947
+      }
+    },
+    "strip-1000-12.5-100-1-conditioned-50-face-load-conditioned-50-weather-0.04-0.035-0.62707429-50.json": {
+      "days": 1008,
+      "max_solid_water_ratio": 0.0,
+      "annual_net_potential_m3": 0.0,
+      "nonzero_net_forward_noons": 0,
+      "annual_forward_m3": 0.0,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 0.022086301114944227,
+      "supercritical_share_on_joined": 0.0
+    }
+  },
+  "6320": {
+    "ice-balance.json": {
+      "node": 6320,
+      "degree_day_factor_mm_c_day": 3.0,
+      "diagnostic": "annual snowfall minus potential melt for a continuously snow-covered surface; a mass-balance screen, not an ice-flow or paleoclimate simulation",
+      "basin": {
+        "area_km2": 74.29666666666667,
+        "positive_last_three_years_km2": 0.0,
+        "positive_six_year_mean_km2": 0.0,
+        "positive_all_individual_years_km2": 0.0,
+        "best_six_year_mean_mmwe": -7571.281309467539,
+        "best_site_height_m": 1487.749856918319,
+        "height_max_m": 1487.749856918319,
+        "snow_at_best_mmwe": 42.2044528690582,
+        "potential_melt_at_best_mmwe": 7613.485762336598
+      },
+      "island": {
+        "area_km2": 739.99,
+        "positive_last_three_years_km2": 0.0,
+        "positive_six_year_mean_km2": 0.0,
+        "positive_all_individual_years_km2": 0.0,
+        "best_six_year_mean_mmwe": -7529.988678751681,
+        "best_site_height_m": 1497.6589366115388,
+        "height_max_m": 1497.6589366115388,
+        "snow_at_best_mmwe": 43.10138374959132,
+        "potential_melt_at_best_mmwe": 7573.090062501273
+      }
+    },
+    "strip-1000-12.5-100-1-conditioned-50-face-load-conditioned-50-weather-0.03-0.035-0.56973481-50.json": {
+      "days": 1008,
+      "max_solid_water_ratio": 0.00013031661197317307,
+      "annual_net_potential_m3": 133.07380205445781,
+      "nonzero_net_forward_noons": 7,
+      "annual_forward_m3": 133.07380205445781,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 1.2530899305675594e-05,
+      "supercritical_share_on_joined": 0.0
+    }
+  }
+}

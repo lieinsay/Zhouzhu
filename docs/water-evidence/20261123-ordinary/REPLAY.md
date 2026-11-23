@@ -1,0 +1,15 @@
+# 复核普通河谷试验
+
+在生成器专用 Python 环境运行本目录的 `verify.py`，即可用保存的原生断面、过水面和潭底三角形重新计算结论。项目环境为 numpy 2.5.2，复核这些观测不需要启动游戏。
+
+`replay-inputs.json` 登记五座岛的原始岩土、逐日天气和参考床面文件散列。`replay-drivers.zip` 保留本次用到的测量脚本。解压时以主项目根目录为基准。完整的大型网格、逐日状态和原生内核存放在本机 `build/ordinary-valleys-20261123` 和 `build/river-trial-20261120`。单独下载这份小证据包，可以复算观测，重新演化整个世界还需要相应的大型源数据或重新从种子生成。
+
+完整试验从 `extern/skyisle-gen` 工作目录运行。`prepare_peers.py` 和 `register_valleys.py` 先登记对照岛与固定河谷，`independent_rock.py` 生成独立分辨率的早期岩面，`long_bank.py` 演化 20 万年地形并保存水沙来源。`strip_inputs.py` 量取同一地形上的横断面，`run_landform.py` 根据天气分布、真实出口与有限松散料更新河床，`formed_case.py` 将新床面和覆土孔隙转回原生网格。每份试验目录的 `setup.json` 记录它的起点、参数和所用断面。
+
+`water_trial.py` 连续回放天气，`observe_noons.py` 从完整流量序列选平水、枯水和洪峰。`coupled_flood.py` 可在一场雨内交替解水流和搬沙，`observe_flood.py` 复核实际钟点的原生水面。`pond_flux.py` 和 `pool_origin.py` 分别追踪水从哪里进出和出口地形怎样形成。`fixed_lake.py` 在同一处湖底只统计实际连通的水体，再量各条横截线的连续湿宽。
+
+画面验证使用独立游戏副本。`story_capture.py` 加载正式角色、相机和渲染材质，将源网格水面显示、隐藏、再显示。每幅原图对应的日期、天气、角色眼位、像素信号和源数据读回误差见 `observations.json`。
+
+六年前史试验使用 `stable_study.py`、`calendar_reach.py` 和 `birth_year_bed.py`。其中 `face_feeder.py` 在原生过水面量砂砾通量，`gravity_strip.py` 扩展砂砾可滑到的地形。`selected-tests.json` 汇总所选方案与同一批普通岛的结果。`triangle-witnesses.npz` 给出深水路线依次穿过的真实床面三角形、两端的世界坐标和当地水位。`verify.py` 在原三角形中分别计算两端深度，逐段验证相接并重算长度。`6068-fixed-sites.json` 单独追踪登记潭底和深段的固定坐标，`6068-pool-paths.json` 追踪枯水时经过跌水面的实际流量。
+
+`6320-lake.json` 与 `6320-lake-geometry.npz` 同时保存三档地形试验和两档实体回填压力试验。`fines_budget.py` 追踪成熟地貌年的真实细泥来源，`lake_fill_trial.py` 将有限来沙全数回填到原湖最低处，在新床面上解同一段枯水天气。复算脚本检查三角形积分得到的水量、水宽、细料与水的局部收支。

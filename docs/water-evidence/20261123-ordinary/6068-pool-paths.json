@@ -1,0 +1,72 @@
+{
+  "fixed_underwater_xz": [
+    24746.875,
+    -32353.125
+  ],
+  "definition": "least number of unjoined interfaces on a directed path carrying the strongest bottleneck flow to the fixed reservoir",
+  "cases": [
+    {
+      "bed": "stable-wide-six-birth/native-85",
+      "window": "test-ordinary-normal-whole",
+      "phase": "normal",
+      "actual_retained_m3": 121.87755602379492,
+      "paths": {
+        "from_registered_river": {
+          "positive_bottleneck_m3s": 0.8317580615853656,
+          "crossed_interfaces": 2,
+          "free_overfalls": 0,
+          "max_surface_break_m": 0.0,
+          "free_overfall_xyz": []
+        },
+        "toward_registered_river": {
+          "positive_bottleneck_m3s": 0.0
+        }
+      }
+    },
+    {
+      "bed": "stable-wide-six-birth/native-85",
+      "window": "test-ordinary-dry-whole",
+      "phase": "dry",
+      "actual_retained_m3": 121.87755602379492,
+      "paths": {
+        "from_registered_river": {
+          "positive_bottleneck_m3s": 0.08713057099865086,
+          "crossed_interfaces": 2,
+          "free_overfalls": 1,
+          "max_surface_break_m": 0.14638487537014191,
+          "free_overfall_xyz": [
+            [
+              24753.125,
+              -32362.5
+            ]
+          ]
+        },
+        "toward_registered_river": {
+          "positive_bottleneck_m3s": 0.0
+        }
+      }
+    },
+    {
+      "bed": "stable-wide-step250-birth/native-85",
+      "window": "test-ordinary-normal-whole",
+      "phase": "normal",
+      "actual_retained_m3": 59.172273781892116,
+      "paths": {
+        "from_registered_river": {
+          "positive_bottleneck_m3s": 0.871101583155214,
+          "crossed_interfaces": 0,
+          "free_overfalls": 0,
+          "max_surface_break_m": 0.0,
+          "free_overfall_xyz": []
+        },
+        "toward_registered_river": {
+          "positive_bottleneck_m3s": 0.871101583155214,
+          "crossed_interfaces": 0,
+          "free_overfalls": 0,
+          "max_surface_break_m": 0.0,
+          "free_overfall_xyz": []
+        }
+      }
+    }
+  ]
+}

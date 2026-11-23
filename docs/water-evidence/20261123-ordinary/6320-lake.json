@@ -1,0 +1,651 @@
+{
+  "fixed_world_xz": [
+    -8706.25,
+    -6056.25
+  ],
+  "registered_terrain_basin_probe_xz": [
+    -9275.0,
+    -6475.0
+  ],
+  "cases": {
+    "lake-r8-500": {
+      "registration": {
+        "fixed_xz_m": [
+          -9275.0,
+          -6475.0
+        ],
+        "reference": "common-geology",
+        "surveyed_quads": 51,
+        "halo_quads": 186,
+        "physical_m": 12.5
+      },
+      "report": {
+        "node": 6320,
+        "source": "lake-r8-500",
+        "anchor_xz": [
+          -8706.25,
+          -6056.25
+        ],
+        "fixed_floor_vertex_xz": [
+          -8706.249999999996,
+          -6056.249999999998
+        ],
+        "floor_height_m": 461.66108771341203,
+        "sill_m": 475.1331218542558,
+        "anchor_relief_m": 13.472034140843789,
+        "terrain_basin_cells_sha256": "4fc77ae4897795af7d5fb0b94c338895a80a2a0f29f2cfa674e108db04817621",
+        "capacity_m3": 309110.6041745943,
+        "all_wet_stock_m3": 192992.20854837346,
+        "actual_stock_m3": 169993.46662888437,
+        "component_area_m2": 83420.32163520725,
+        "deepest_m": 13.472034140843789,
+        "positive_stock_components": 731,
+        "volume_fraction_on_support_up_to25m": 1.0,
+        "stage_range_m": [
+          475.1212147174405,
+          475.1331218542558
+        ],
+        "incoming_m3s": 0.04936348729377281,
+        "outgoing_m3s": 0.007834227673572475,
+        "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+        "cuts": {
+          "0.0": {
+            "max_contiguous_cut_m": 243.40026561694967,
+            "central_median_contiguous_m": 83.45959416532841,
+            "actual_waterbody_middle_median_m": 101.9696463999156,
+            "inscribed_square_m": 90.0
+          },
+          "1.0": {
+            "max_contiguous_cut_m": 196.49480978568073,
+            "central_median_contiguous_m": 37.60503406051705,
+            "actual_waterbody_middle_median_m": 50.56680243896765,
+            "inscribed_square_m": 80.0
+          },
+          "3.0": {
+            "max_contiguous_cut_m": 143.7813856889777,
+            "central_median_contiguous_m": 0.0,
+            "actual_waterbody_middle_median_m": 0.0,
+            "inscribed_square_m": 70.0
+          }
+        }
+      }
+    },
+    "lake-r8-250": {
+      "registration": {
+        "fixed_xz_m": [
+          -9275.0,
+          -6475.0
+        ],
+        "reference": "common-geology",
+        "surveyed_quads": 51,
+        "halo_quads": 186,
+        "physical_m": 12.5
+      },
+      "report": {
+        "node": 6320,
+        "source": "lake-r8-250",
+        "anchor_xz": [
+          -8706.25,
+          -6056.25
+        ],
+        "fixed_floor_vertex_xz": [
+          -8706.249999999996,
+          -6056.249999999998
+        ],
+        "floor_height_m": 461.71525658544596,
+        "sill_m": 474.9358216911373,
+        "anchor_relief_m": 13.220565105691321,
+        "terrain_basin_cells_sha256": "039db84cd8ee885e12dece15934814e90bdc6f12e922c63faad5b6e482980710",
+        "capacity_m3": 275020.4462799195,
+        "all_wet_stock_m3": 179671.50864835962,
+        "actual_stock_m3": 151653.83418384637,
+        "component_area_m2": 67810.67762448457,
+        "deepest_m": 13.220565105691321,
+        "positive_stock_components": 585,
+        "volume_fraction_on_support_up_to25m": 1.0,
+        "stage_range_m": [
+          474.9291433808968,
+          474.9358216911373
+        ],
+        "incoming_m3s": 0.03676783704230336,
+        "outgoing_m3s": 0.005351786339495839,
+        "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+        "cuts": {
+          "0.0": {
+            "max_contiguous_cut_m": 298.32884195894,
+            "central_median_contiguous_m": 0.0,
+            "actual_waterbody_middle_median_m": 116.6526634831296,
+            "inscribed_square_m": 90.0
+          },
+          "1.0": {
+            "max_contiguous_cut_m": 220.77941388871196,
+            "central_median_contiguous_m": 0.0,
+            "actual_waterbody_middle_median_m": 73.85674415344954,
+            "inscribed_square_m": 80.0
+          },
+          "3.0": {
+            "max_contiguous_cut_m": 177.74977120986256,
+            "central_median_contiguous_m": 0.0,
+            "actual_waterbody_middle_median_m": 47.576883006173205,
+            "inscribed_square_m": 70.0
+          }
+        }
+      }
+    },
+    "lake-r16-250": {
+      "registration": {
+        "fixed_xz_m": [
+          -9275.0,
+          -6475.0
+        ],
+        "reference": "common-geology",
+        "surveyed_quads": 51,
+        "halo_quads": 186,
+        "physical_m": 6.25
+      },
+      "report": {
+        "node": 6320,
+        "source": "lake-r16-250",
+        "anchor_xz": [
+          -8706.25,
+          -6056.25
+        ],
+        "fixed_floor_vertex_xz": [
+          -8706.249999999996,
+          -6056.249999999998
+        ],
+        "floor_height_m": 459.97144976610554,
+        "sill_m": 475.2237093179488,
+        "anchor_relief_m": 15.25225955184328,
+        "terrain_basin_cells_sha256": "54f756cf5a1ced8a54bc514475c00ea314d592f18eb31bbe2f9aea873c497dbd",
+        "capacity_m3": 369356.0802822639,
+        "all_wet_stock_m3": 225652.4340535789,
+        "actual_stock_m3": 197658.39024844568,
+        "component_area_m2": 60462.891174668825,
+        "deepest_m": 15.35016368787501,
+        "positive_stock_components": 1191,
+        "volume_fraction_on_support_up_to25m": 1.0,
+        "stage_range_m": [
+          475.20456951705444,
+          475.2237093179488
+        ],
+        "incoming_m3s": 0.03502449758213233,
+        "outgoing_m3s": 0.009465281110286368,
+        "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+        "cuts": {
+          "0.0": {
+            "max_contiguous_cut_m": 279.315509939828,
+            "central_median_contiguous_m": 0.0,
+            "actual_waterbody_middle_median_m": 131.40119379464088,
+            "inscribed_square_m": 90.0
+          },
+          "1.0": {
+            "max_contiguous_cut_m": 226.96676262826398,
+            "central_median_contiguous_m": 0.0,
+            "actual_waterbody_middle_median_m": 108.0804700048713,
+            "inscribed_square_m": 80.0
+          },
+          "3.0": {
+            "max_contiguous_cut_m": 187.79595960280827,
+            "central_median_contiguous_m": 0.0,
+            "actual_waterbody_middle_median_m": 79.54342091841556,
+            "inscribed_square_m": 80.0
+          }
+        }
+      }
+    }
+  },
+  "initial_rock_and_outlet": {
+    "node": 6320,
+    "fixed_xz": [
+      -8706.25,
+      -6056.25
+    ],
+    "native_probe": [
+      -8706.249999999996,
+      -6056.249999999998
+    ],
+    "states": [
+      {
+        "stage": "original 100 m initial field on conforming support",
+        "fixed_relief_m": 0.0,
+        "capacity_m3": 0.0,
+        "wet_area_at_spill_m2": 0.0,
+        "fixed_rock_m": 468.75349617293404,
+        "fixed_soil_m": 0.0,
+        "spill_m": 468.75349617293404
+      },
+      {
+        "stage": "independent 50 m initial erosion detail",
+        "fixed_relief_m": 29.899075233552026,
+        "capacity_m3": 3203855.7842991296,
+        "wet_area_at_spill_m2": 252559.1111800003,
+        "fixed_rock_m": 453.3648943284673,
+        "fixed_soil_m": 0.0,
+        "spill_m": 483.2639695620193
+      },
+      {
+        "stage": "independent 25 m initial erosion detail",
+        "fixed_relief_m": 30.28253296599985,
+        "capacity_m3": 6024200.037925226,
+        "wet_area_at_spill_m2": 441412.9867443877,
+        "fixed_rock_m": 452.29705785933555,
+        "fixed_soil_m": 0.0,
+        "spill_m": 482.5795908253354
+      },
+      {
+        "stage": "conditioned initial rock, before 200 kyr",
+        "fixed_relief_m": 14.347486686518323,
+        "capacity_m3": 257745.09094320197,
+        "wet_area_at_spill_m2": 43834.31160948449,
+        "fixed_rock_m": 453.3648943284673,
+        "fixed_soil_m": 0.0,
+        "spill_m": 467.7123810149856
+      },
+      {
+        "stage": "same original vertices after 200 kyr",
+        "fixed_relief_m": 15.25225955184328,
+        "capacity_m3": 369356.0802822639,
+        "wet_area_at_spill_m2": 132992.96159318642,
+        "fixed_rock_m": 453.3648943284673,
+        "fixed_soil_m": 6.606555437638255,
+        "spill_m": 475.2237093179488
+      }
+    ],
+    "final_lowest_outlet_vertices": [
+      {
+        "xz": [
+          -9462.499999999996,
+          -6562.499999999998
+        ],
+        "initial_rock_m": 456.9431820907323,
+        "final_rock_m": 456.1038746922584,
+        "original_loose_m": 0.0,
+        "final_loose_m": 19.11983462569041
+      }
+    ]
+  },
+  "regional_water_ledger": {
+    "node": 6320,
+    "phase": "dry",
+    "from_day": 1387,
+    "through_noon_day": 1427,
+    "covered_native_area_m2": 160625.0,
+    "whole_island": true,
+    "budget_m3": {
+      "model_id": "accepted-physical-surface-region-ledger-v1",
+      "initial": 0.0,
+      "final": 225673.4897556954,
+      "input": 747.6036935721684,
+      "evap": 1422.6835716324797,
+      "seep": 13493.093850002417,
+      "surface_in": 395523.64144116075,
+      "surface_out": 566.7688414033571,
+      "ground_in": 0.0,
+      "ground_out": 155115.20911599902,
+      "residual": 2.6193447411060333e-10,
+      "max_step_residual": 5.820766091346741e-11
+    },
+    "recomputed_residual_m3": 2.6193447411060333e-10,
+    "time_s": 537.0469999999623
+  },
+  "fine_sediment_upper_bound": {
+    "node": 6320,
+    "case": "lake-r16-250",
+    "reference_years": 200000,
+    "current_known_fine_production_island_m3yr": 6983.308050282101,
+    "local_generation_in_basin_m3yr": 4.884981308350688e-12,
+    "routes": {
+      "water_transports_particles": {
+        "received_solid_m3yr": 1042.0433412965529,
+        "filtered_m3yr": 0.0,
+        "exported_elsewhere_m3yr": 5941.264708985547,
+        "residual_m3yr": 9.094947017729282e-13
+      },
+      "captured_fines_retained_underground": {
+        "received_solid_m3yr": 1037.3631911591144,
+        "filtered_m3yr": 1401.3851896013628,
+        "exported_elsewhere_m3yr": 4544.5596695216245,
+        "residual_m3yr": -9.094947017729282e-13
+      },
+      "particles_follow_surface": {
+        "received_solid_m3yr": 1107.6505023671832,
+        "filtered_m3yr": 0.0,
+        "exported_elsewhere_m3yr": 5875.657547914918,
+        "residual_m3yr": 0.0
+      }
+    },
+    "minimum_time_if_all_maximum_input_stays_yr": 107.0690022670648,
+    "solid_fraction": 0.6,
+    "component_water_m3": 197658.39024844568,
+    "representative_gross_incoming_m3s": 0.11303259071821009,
+    "settling_sensitivity": [
+      {
+        "grain_um": 2.0,
+        "settling_m_s": 2.7669230769230766e-06,
+        "conditional_well_mixed_capture_fraction": 0.5967856067400372
+      },
+      {
+        "grain_um": 10.0,
+        "settling_m_s": 6.91730769230769e-05,
+        "conditional_well_mixed_capture_fraction": 0.9736854258040007
+      },
+      {
+        "grain_um": 40.0,
+        "settling_m_s": 0.0011067692307692304,
+        "conditional_well_mixed_capture_fraction": 0.9983137392051246
+      }
+    ],
+    "scope": "one native additional mature formation year; erosional washload at its recorded entry sites; no retention before the lake. A conditional fastest fill at constant supply, no additional accommodation, and no flushing. Particle-size distribution and long-term deposition remain uncalibrated."
+  },
+  "retention_cases": {
+    "lake-fines-retained-6": {
+      "registration": {
+        "full_native_change": true,
+        "base_bed": "D:\\Project\\My\\Zhouzhu\\build\\ordinary-valleys-20261123\\6320\\lake-r16-250",
+        "forcing": {
+          "mineral_porosity": 0.0
+        },
+        "method": "deposit the entire largest recorded incoming fine supply below spill, lowest wet native ground first",
+        "elapsed_sediment_years": 6,
+        "solid_import_m3": 6645.903014203163,
+        "bulk_deposit_m3": 11076.505023671833,
+        "spatial_assumption": "level infill only in the single original lake body; fixed outlet; no flushing or storage upstream"
+      },
+      "report": {
+        "node": 6320,
+        "source": "native-6",
+        "anchor_xz": [
+          -8706.25,
+          -6056.25
+        ],
+        "fixed_floor_vertex_xz": [
+          -8706.249999999996,
+          -6056.249999999998
+        ],
+        "floor_height_m": 465.029030527048,
+        "sill_m": 475.2237093179488,
+        "anchor_relief_m": 10.19467879090081,
+        "terrain_basin_cells_sha256": "54f756cf5a1ced8a54bc514475c00ea314d592f18eb31bbe2f9aea873c497dbd",
+        "capacity_m3": 358279.5752585919,
+        "all_wet_stock_m3": 215094.69835601666,
+        "actual_stock_m3": 187604.49023509698,
+        "component_area_m2": 67401.04462268058,
+        "deepest_m": 10.18819924037922,
+        "positive_stock_components": 1069,
+        "volume_fraction_on_support_up_to25m": 1.0,
+        "stage_range_m": [
+          475.2137143018428,
+          475.2237093179488
+        ],
+        "incoming_m3s": 0.03509854781311903,
+        "outgoing_m3s": 0.0003520786431646217,
+        "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+        "cuts": {
+          "0.0": {
+            "max_contiguous_cut_m": 287.18692240396376,
+            "central_median_contiguous_m": 11.19900249070811,
+            "actual_waterbody_middle_median_m": 130.5479938173865,
+            "inscribed_square_m": 90.0
+          },
+          "1.0": {
+            "max_contiguous_cut_m": 227.04765491393866,
+            "central_median_contiguous_m": 0.0,
+            "actual_waterbody_middle_median_m": 100.27075807835887,
+            "inscribed_square_m": 80.0
+          },
+          "3.0": {
+            "max_contiguous_cut_m": 187.8748942765212,
+            "central_median_contiguous_m": 0.0,
+            "actual_waterbody_middle_median_m": 73.57720901776429,
+            "inscribed_square_m": 80.0
+          }
+        }
+      },
+      "water_budget": {
+        "model_id": "accepted-physical-surface-region-ledger-v1",
+        "initial": 0.0,
+        "final": 215115.7961140217,
+        "input": 739.3651698113788,
+        "evap": 1483.0966950707605,
+        "seep": 14113.885831283775,
+        "surface_in": 395505.15850254905,
+        "surface_out": 566.7708639391291,
+        "ground_in": 0.0,
+        "ground_out": 164964.97416804498,
+        "residual": 8.731149137020111e-11,
+        "max_step_residual": 5.820766091346741e-11
+      }
+    },
+    "lake-fines-retained-30": {
+      "registration": {
+        "full_native_change": true,
+        "base_bed": "D:\\Project\\My\\Zhouzhu\\build\\ordinary-valleys-20261123\\6320\\lake-r16-250",
+        "forcing": {
+          "mineral_porosity": 0.0
+        },
+        "method": "deposit the entire largest recorded incoming fine supply below spill, lowest wet native ground first",
+        "elapsed_sediment_years": 30,
+        "solid_import_m3": 33229.51507101509,
+        "bulk_deposit_m3": 55382.52511835917,
+        "spatial_assumption": "level infill only in the single original lake body; fixed outlet; no flushing or storage upstream"
+      },
+      "report": {
+        "node": 6320,
+        "source": "native-30",
+        "anchor_xz": [
+          -8706.25,
+          -6056.25
+        ],
+        "fixed_floor_vertex_xz": [
+          -8706.249999999996,
+          -6056.249999999998
+        ],
+        "floor_height_m": 470.3586737045,
+        "sill_m": 475.2237093179488,
+        "anchor_relief_m": 4.865035613448811,
+        "terrain_basin_cells_sha256": "54f756cf5a1ced8a54bc514475c00ea314d592f18eb31bbe2f9aea873c497dbd",
+        "capacity_m3": 313973.5551639055,
+        "all_wet_stock_m3": 176791.48194974358,
+        "actual_stock_m3": 143851.2170504477,
+        "component_area_m2": 71822.91560184554,
+        "deepest_m": 4.865035613448811,
+        "positive_stock_components": 815,
+        "volume_fraction_on_support_up_to25m": 1.0,
+        "stage_range_m": [
+          475.20876949606566,
+          475.2237093179488
+        ],
+        "incoming_m3s": 0.03516116932301142,
+        "outgoing_m3s": 0.0027712907848595255,
+        "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+        "cuts": {
+          "0.0": {
+            "max_contiguous_cut_m": 291.4510523756288,
+            "central_median_contiguous_m": 12.340728125820547,
+            "actual_waterbody_middle_median_m": 143.5384989985783,
+            "inscribed_square_m": 90.0
+          },
+          "1.0": {
+            "max_contiguous_cut_m": 227.1966822412675,
+            "central_median_contiguous_m": 0.0,
+            "actual_waterbody_middle_median_m": 90.81620888055627,
+            "inscribed_square_m": 80.0
+          },
+          "3.0": {
+            "max_contiguous_cut_m": 188.00258082989964,
+            "central_median_contiguous_m": 0.0,
+            "actual_waterbody_middle_median_m": 62.02752706307621,
+            "inscribed_square_m": 80.0
+          }
+        }
+      },
+      "water_budget": {
+        "model_id": "accepted-physical-surface-region-ledger-v1",
+        "initial": 0.0,
+        "final": 177041.9194152296,
+        "input": 713.0558373423855,
+        "evap": 1737.1407507627987,
+        "seep": 16678.56321206423,
+        "surface_in": 395958.6092338206,
+        "surface_out": 794.0797797995839,
+        "ground_in": 0.0,
+        "ground_out": 200419.96191330696,
+        "residual": -2.0372681319713593e-10,
+        "max_step_residual": 5.820766091346741e-11
+      }
+    }
+  },
+  "aquifer_sensitivity": {
+    "aquifer-high": {
+      "node": 6320,
+      "source": "lake-r16-250",
+      "anchor_xz": [
+        -8706.25,
+        -6056.25
+      ],
+      "fixed_floor_vertex_xz": [
+        -8706.249999999996,
+        -6056.249999999998
+      ],
+      "floor_height_m": 459.97144976610554,
+      "sill_m": 475.2237093179488,
+      "anchor_relief_m": 15.25225955184328,
+      "terrain_basin_cells_sha256": "54f756cf5a1ced8a54bc514475c00ea314d592f18eb31bbe2f9aea873c497dbd",
+      "capacity_m3": 369356.0802822639,
+      "all_wet_stock_m3": 99554.72763494536,
+      "actual_stock_m3": 90346.61740546885,
+      "component_area_m2": 19523.173248852487,
+      "deepest_m": 12.735312546043701,
+      "positive_stock_components": 2406,
+      "volume_fraction_on_support_up_to25m": 1.0,
+      "stage_range_m": [
+        472.5983728594389,
+        472.60072453817656
+      ],
+      "incoming_m3s": 0.0001297782277180894,
+      "outgoing_m3s": 0.0,
+      "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+      "cuts": {
+        "0.0": {
+          "max_contiguous_cut_m": 195.06576257076526,
+          "central_median_contiguous_m": 0.0,
+          "actual_waterbody_middle_median_m": 98.14771451853625,
+          "inscribed_square_m": 80.0
+        },
+        "1.0": {
+          "max_contiguous_cut_m": 175.54116889305774,
+          "central_median_contiguous_m": 0.0,
+          "actual_waterbody_middle_median_m": 89.52300150221413,
+          "inscribed_square_m": 60.0
+        },
+        "3.0": {
+          "max_contiguous_cut_m": 134.73667293616322,
+          "central_median_contiguous_m": 0.0,
+          "actual_waterbody_middle_median_m": 75.36628656082655,
+          "inscribed_square_m": 60.0
+        }
+      }
+    },
+    "aquifer-large-open": {
+      "node": 6320,
+      "source": "lake-r16-250",
+      "anchor_xz": [
+        -8706.25,
+        -6056.25
+      ],
+      "fixed_floor_vertex_xz": [
+        -8706.249999999996,
+        -6056.249999999998
+      ],
+      "floor_height_m": 459.97144976610554,
+      "sill_m": 475.2237093179488,
+      "anchor_relief_m": 15.25225955184328,
+      "terrain_basin_cells_sha256": "54f756cf5a1ced8a54bc514475c00ea314d592f18eb31bbe2f9aea873c497dbd",
+      "capacity_m3": 369356.0802822639,
+      "all_wet_stock_m3": 225652.4340535789,
+      "actual_stock_m3": 197658.39024844568,
+      "component_area_m2": 60462.891174668825,
+      "deepest_m": 15.35016368787501,
+      "positive_stock_components": 1191,
+      "volume_fraction_on_support_up_to25m": 1.0,
+      "stage_range_m": [
+        475.20456951705444,
+        475.2237093179488
+      ],
+      "incoming_m3s": 0.03502449758213233,
+      "outgoing_m3s": 0.009465281110286368,
+      "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+      "cuts": {
+        "0.0": {
+          "max_contiguous_cut_m": 279.315509939828,
+          "central_median_contiguous_m": 0.0,
+          "actual_waterbody_middle_median_m": 131.40119379464088,
+          "inscribed_square_m": 90.0
+        },
+        "1.0": {
+          "max_contiguous_cut_m": 226.96676262826398,
+          "central_median_contiguous_m": 0.0,
+          "actual_waterbody_middle_median_m": 108.0804700048713,
+          "inscribed_square_m": 80.0
+        },
+        "3.0": {
+          "max_contiguous_cut_m": 187.79595960280827,
+          "central_median_contiguous_m": 0.0,
+          "actual_waterbody_middle_median_m": 79.54342091841556,
+          "inscribed_square_m": 80.0
+        }
+      }
+    },
+    "aquifer-low": {
+      "node": 6320,
+      "source": "lake-r16-250",
+      "anchor_xz": [
+        -8706.25,
+        -6056.25
+      ],
+      "fixed_floor_vertex_xz": [
+        -8706.249999999996,
+        -6056.249999999998
+      ],
+      "floor_height_m": 459.97144976610554,
+      "sill_m": 475.2237093179488,
+      "anchor_relief_m": 15.25225955184328,
+      "terrain_basin_cells_sha256": "54f756cf5a1ced8a54bc514475c00ea314d592f18eb31bbe2f9aea873c497dbd",
+      "capacity_m3": 369356.0802822639,
+      "all_wet_stock_m3": 291929.56891236943,
+      "actual_stock_m3": 246222.10499726143,
+      "component_area_m2": 108934.67543114875,
+      "deepest_m": 15.36064894741122,
+      "positive_stock_components": 316,
+      "volume_fraction_on_support_up_to25m": 1.0,
+      "stage_range_m": [
+        475.2119901524143,
+        475.2237093179488
+      ],
+      "incoming_m3s": 0.06278767387854135,
+      "outgoing_m3s": 0.02033860391110581,
+      "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+      "cuts": {
+        "0.0": {
+          "max_contiguous_cut_m": 291.4510523756288,
+          "central_median_contiguous_m": 86.34482020232993,
+          "actual_waterbody_middle_median_m": 45.87707289263197,
+          "inscribed_square_m": 90.0
+        },
+        "1.0": {
+          "max_contiguous_cut_m": 227.1966822412675,
+          "central_median_contiguous_m": 27.184609758773313,
+          "actual_waterbody_middle_median_m": 0.0,
+          "inscribed_square_m": 80.0
+        },
+        "3.0": {
+          "max_contiguous_cut_m": 188.00258082989964,
+          "central_median_contiguous_m": 0.0,
+          "actual_waterbody_middle_median_m": 0.0,
+          "inscribed_square_m": 80.0
+        }
+      }
+    }
+  }
+}
