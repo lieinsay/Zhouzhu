@@ -19,7 +19,42 @@ def read(path):
     return json.loads(path.read_text(encoding='utf8'))
 
 
-def evolve(case, source, levels, beds):
+def projected_cover(parent, finer, mapping, owners):
+    source = parent.state()['nodes']
+    target = finer.state()['nodes']
+    vertices, basis = mapping['vertices'], mapping['weights']
+    node_map = np.full(len(source), -1, dtype=int)
+    child, corner = np.where(basis == 1.)
+    node_map[vertices[child, corner]] = child
+    if np.any(node_map < 0):
+        raise ValueError('细分遗漏母地形顶点')
+    np.testing.assert_allclose(target[node_map, :2], source[:, :2], rtol=0., atol=1e-7)
+    patch = owners[vertices]
+    node, corner = np.where((patch >= 0) & (basis > 0))
+    if not len(node):
+        return node_map, {}
+    portal = patch[node, corner]
+    weight = basis[node, corner]
+    soil = weight * source[vertices[node, corner], 3]
+    order = np.lexsort((node, portal))
+    node, portal = node[order], portal[order]
+    boundary = np.flatnonzero(np.r_[True, (node[1:] != node[:-1]) | (portal[1:] != portal[:-1])])
+    weight = np.add.reduceat(weight[order], boundary)
+    soil = np.add.reduceat(soil[order], boundary)
+    node, portal = node[boundary], portal[boundary]
+    material = {}
+    for key in np.unique(portal):
+        selected = portal == key
+        raw = owners == key
+        affected = node[selected]
+        np.testing.assert_allclose(target[affected, 6] @ weight[selected], source[raw, 6].sum(), rtol=1e-11, atol=1e-6)
+        np.testing.assert_allclose(target[affected, 6] @ soil[selected], source[raw, 6] @ source[raw, 3], rtol=1e-11, atol=1e-6)
+        material[int(key)] = dict(covered_nodes=affected.tolist(), covered_weights=weight[selected].tolist(),
+                                  covered_soil_per_area=soil[selected].tolist())
+    return node_map, material
+
+
+def evolve(case, source, levels, beds, water_levels=None):
     meta = read(source / 'source.json')
     raster = meta['island_metadata']['raster']
     with np.load(source / 'initial.npz') as archive:
@@ -49,14 +84,23 @@ def evolve(case, source, levels, beds):
     ledger = mesh.evolve(cfg, 42)
     routing = mesh.passage_routing(cfg)
     entrances = np.flatnonzero(routing['destination'] >= 0)
-    portals = np.unique(np.r_[entrances, routing['destination'][entrances]])
+    node_map = np.arange(len(routing['destination']))
+    material = {}
+    if water_levels is not None:
+        fine = core.local_mesh_create(fields, dict(levels=water_levels), meta['strat_raw'][island], island,
+                                      int(water_levels.max()), origin)
+        mapping = fine.project_terrain(mesh)
+        node_map, material = projected_cover(mesh, fine, mapping, routing['cover_owner'])
+        mesh = fine
+    portals = node_map[np.unique(np.r_[entrances, routing['destination'][entrances]])]
     pipes = []
     for i in entrances:
-        pipe = dict(inlet_node=int(i), spring_node=int(routing['destination'][i]),
+        pipe = dict(inlet_node=int(node_map[i]), spring_node=int(node_map[routing['destination'][i]]),
                     mapped_length_m=float(routing['length_m'][i]), side_m=case['side_m'], manning_n=case['manning_n'])
         if 'covered_flux_m_s' in case and routing['covered_inlet'][i]:
+            footprint = material[int(i)] if water_levels is not None else dict(covered_nodes=np.flatnonzero(routing['cover_owner'] == i).tolist())
             pipe.update(covered_flux_m_s=case['covered_flux_m_s'], specific_yield=case['specific_yield'],
-                        ground_speed_m_s=case['ground_speed_m_s'], covered_nodes=np.flatnonzero(routing['cover_owner'] == i).tolist())
+                        ground_speed_m_s=case['ground_speed_m_s'], **footprint)
         pipes.append(pipe)
     if beds:
         state = mesh.state()
@@ -105,7 +149,7 @@ def story_section(state, head, volume):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('case', choices=['6068-covered', '4398-covered'])
+    parser.add_argument('case', choices=['6068-covered', '4398-covered', '6068-valley', '6068-inherited'])
     parser.add_argument('--source', type=Path, required=True, help='含 initial.npz、source.json 与六年天气的岛群目录')
     parser.add_argument('--save-bed', type=Path, help='可选的新文件，保存原生顶点与三角面')
     args = parser.parse_args()
@@ -113,11 +157,12 @@ def main():
         parser.error('请选择尚不存在的床面文件名')
     with np.load(EVIDENCE / 'trial-layouts.npz') as layouts:
         levels = layouts[args.case]
+        water_levels = layouts[args.case+'-water'] if args.case+'-water' in layouts else None
     case = read(EVIDENCE / f'{args.case}-formation.json')
     initial_hash = hashlib.sha256((args.source / 'initial.npz').read_bytes()).hexdigest()
     if initial_hash != case['initial_sha256']:
         parser.error('原始岩土文件指纹与该次实验不同')
-    mesh, weather, cfg, pipes, ledger = evolve(case, args.source, levels, args.save_bed)
+    mesh, weather, cfg, pipes, ledger = evolve(case, args.source, levels, args.save_bed, water_levels)
     node = case['node']
     day, seconds = (85, 27000.) if node == 6068 else (1, 43200.)
     weather.update(rain_mm=weather['rain_mm'][:day+1], temp_c=weather['temp_c'][:day+1], evaluation_start_day=day,

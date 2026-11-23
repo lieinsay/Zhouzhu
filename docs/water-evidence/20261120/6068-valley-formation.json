@@ -1,0 +1,56 @@
+{
+  "node": 6068,
+  "island": 1,
+  "mode": "anchored",
+  "years": 200000,
+  "step": 500,
+  "initial_sha256": "e23189e3d6a8673a0c86408edf5dad31822e30ddd19952b7c3bdd7e38da347b1",
+  "source_sha256": "5bf2ab4b67a86f859638dde6f3b49295b2ea98309952d630b6da5338efd984c9",
+  "support_sha256": "261108550a69658334806aff831d071d8d50d11fcbe479eb9233743e18072fb4",
+  "kernel_sha256": "b9cf928d3c95712a3a8fef8d4a68364b2011986c464f4c19eca454a17f1cd6bf",
+  "origin": {
+    "res_m": 100.0,
+    "x0_km": -36.3,
+    "y0_km": 87.3
+  },
+  "model": "layer-bounded-source-sediment-and-karst-ceiling-v1",
+  "chemistry": 0.15,
+  "scope": "mapped contact or enclosed-floor passage; actual 6-year forcing, years 3 to 5 for formation",
+  "regimes": {
+    "factors": [
+      0.12291511450557462,
+      0.29945061315236443,
+      0.5407984281093783,
+      1.0527900665191852,
+      2.793079113705953,
+      6.208130050691833,
+      9.79370551768337,
+      19.44361393329193
+    ],
+    "weights": [
+      0.25,
+      0.25,
+      0.25,
+      0.1498015873015873,
+      0.06944444444444445,
+      0.01984126984126984,
+      0.006944444444444444,
+      0.003968253968253968
+    ],
+    "days": 1008,
+    "factor_mean": 0.860810714908696,
+    "minimum": 0.05096524318493538,
+    "maximum": 30.966717007720387
+  },
+  "side_m": 1.21,
+  "manning_n": 0.035,
+  "covered_flux_m_s": 6.5e-06,
+  "specific_yield": 0.2,
+  "ground_speed_m_s": 0.06388888888888888,
+  "survey_wetted_width": true,
+  "parent_bed": "formation-6068-width-1.21m-r1-200000y-500dt-j6.5e-06",
+  "parent_bed_sha256": "efd32a9c06ca5d89a81b2c340be14a1a5460251b8e9750ab3805690d4b9caa41",
+  "hydraulic_subdivision": 16,
+  "additional_geomorph_years": 0,
+  "projection_kernel_sha256": "fb8e2c71b463c8d591c685be641e0c7612a216ec658e46abb7b4b505669ea90b"
+}
