@@ -2218,6 +2218,38 @@
       "source_clock": "opening day 85",
       "native_water_residual_m3": 1.862645149230957e-09
     },
+    "grain-bound-30-birth/native-85/test-ordinary-dry-whole": {
+      "records": {
+        "dry": {
+          "day": 1045,
+          "W": 6.35422909998828,
+          "D": 0.38522933734270737,
+          "deepest_on_primary_m": 5.85044170769379,
+          "L3": 12.60034935776789,
+          "Q": 0.11036127971850934,
+          "nearby_connected_pool": {
+            "floor_xz": [
+              24759.375,
+              -32371.875
+            ],
+            "radius_m": 51.87876492361783,
+            "nearest_m": 46.97905118241534,
+            "sill_m": 1245.2355910930874,
+            "relief_m": 0.35156040782931086,
+            "capacity_m3": 15.638114098699734,
+            "below_sill_m3": 15.638114098699734,
+            "wet_area_m2": 136.65675644549813,
+            "connected_volume_m3": 15.638114098699734
+          },
+          "slow_near_100m_m2": 3.4667525758956996,
+          "slow_readback": null,
+          "pond_readback": null
+        }
+      },
+      "warmup": 1005,
+      "source_clock": "registered 6068 control dates",
+      "native_water_residual_m3": 3.725290298461914e-09
+    },
     "grain-bound-30-birth/native-85/test-ordinary-normal-whole": {
       "records": {
         "normal": {
@@ -2281,6 +2313,38 @@
       "warmup": 0,
       "source_clock": "opening day 85",
       "native_water_residual_m3": 0.0
+    },
+    "grain-bound-80-birth/native-85/test-ordinary-dry-whole": {
+      "records": {
+        "dry": {
+          "day": 1045,
+          "W": 6.286043335235166,
+          "D": 0.3366019839836554,
+          "deepest_on_primary_m": 3.920261472606171,
+          "L3": 0.0,
+          "Q": 0.11035742559841986,
+          "nearby_connected_pool": {
+            "floor_xz": [
+              24759.375,
+              -32371.875
+            ],
+            "radius_m": 51.87876492361783,
+            "nearest_m": 51.27286075498421,
+            "sill_m": 1245.0955794759739,
+            "relief_m": 0.2439065400292293,
+            "capacity_m3": 10.542257242907636,
+            "below_sill_m3": 10.542257242907636,
+            "wet_area_m2": 108.25283588324794,
+            "connected_volume_m3": 10.542257242907636
+          },
+          "slow_near_100m_m2": 2.5930425072118313,
+          "slow_readback": null,
+          "pond_readback": null
+        }
+      },
+      "warmup": 1005,
+      "source_clock": "registered 6068 control dates",
+      "native_water_residual_m3": -1.7462298274040222e-09
     },
     "grain-bound-80-birth/native-85/test-ordinary-normal-whole": {
       "records": {
@@ -3693,6 +3757,129 @@
       "source_clock": "registered 6068 control dates",
       "native_water_residual_m3": -1.0244548320770264e-08
     },
+    "stable-storm/native-0.3125/test-ordinary-normal-whole-after-storm-own-weather": {
+      "records": {
+        "normal": {
+          "day": 1964,
+          "W": 6.91684077646494,
+          "D": 0.31858375334081757,
+          "deepest_on_primary_m": 5.047100867875088,
+          "L3": 3.3125420074285543,
+          "Q": 1.2230879303655036,
+          "nearby_connected_pool": {
+            "floor_xz": [
+              24709.375,
+              -32309.375
+            ],
+            "radius_m": 83.22127882939554,
+            "nearest_m": 53.033008588991066,
+            "sill_m": 1244.8633861556227,
+            "relief_m": 1.0395201106098284,
+            "capacity_m3": 38.49442210007708,
+            "below_sill_m3": 38.49442210007708,
+            "wet_area_m2": 168.41979291572096,
+            "connected_volume_m3": 38.49442210007708
+          },
+          "slow_near_100m_m2": null,
+          "slow_readback": null,
+          "pond_readback": [
+            {
+              "feature": 1,
+              "physical_qualified_area_m2": 48.06658532406992,
+              "nearest_m": 55.05626287484141,
+              "visible_area_sample_estimate_m2": 48.06658532406994,
+              "triangles_with_clear_ray": 28,
+              "screen_pixels": 1225,
+              "water_verified_pixels": 1204,
+              "verified_pixel_span_xy": [
+                256,
+                106
+              ]
+            },
+            {
+              "feature": 0,
+              "physical_qualified_area_m2": 9.086877972756552,
+              "nearest_m": 50.816460656065104,
+              "visible_area_sample_estimate_m2": 9.086877972756557,
+              "triangles_with_clear_ray": 12,
+              "screen_pixels": 771,
+              "water_verified_pixels": 771,
+              "verified_pixel_span_xy": [
+                164,
+                72
+              ]
+            }
+          ]
+        }
+      },
+      "warmup": 1924,
+      "source_clock": "after-storm-own-weather",
+      "native_water_residual_m3": 5.960464477539063e-08
+    },
+    "stable-storm-half/native-0.3125/test-ordinary-dry-whole": {
+      "records": {
+        "dry": {
+          "day": 1045,
+          "W": 6.3915068577864185,
+          "D": 0.29908478415677564,
+          "deepest_on_primary_m": 4.968933288970675,
+          "L3": 3.2938060612428863,
+          "Q": 0.11033846252666431,
+          "nearby_connected_pool": {
+            "floor_xz": [
+              24746.875,
+              -32359.375
+            ],
+            "radius_m": 52.179078661854504,
+            "nearest_m": 46.85416203497828,
+            "sill_m": 1245.3709811759438,
+            "relief_m": 0.65013688374097,
+            "capacity_m3": 27.02287207433484,
+            "below_sill_m3": 27.02287207433484,
+            "wet_area_m2": 135.59663254239106,
+            "connected_volume_m3": 27.02287207433484
+          },
+          "slow_near_100m_m2": 59.28632426243261,
+          "slow_readback": null,
+          "pond_readback": null
+        }
+      },
+      "warmup": 1005,
+      "source_clock": "registered 6068 control dates",
+      "native_water_residual_m3": 4.540197551250458e-09
+    },
+    "stable-storm-half/native-0.3125/test-ordinary-normal-whole": {
+      "records": {
+        "normal": {
+          "day": 1087,
+          "W": 7.38394950017358,
+          "D": 0.4182647699285553,
+          "deepest_on_primary_m": 5.048139840494514,
+          "L3": 3.3112899627746493,
+          "Q": 1.0516679524115895,
+          "nearby_connected_pool": {
+            "floor_xz": [
+              24709.375,
+              -32309.375
+            ],
+            "radius_m": 83.22127882939554,
+            "nearest_m": 53.033008588991066,
+            "sill_m": 1244.85987789204,
+            "relief_m": 1.0287556677210432,
+            "capacity_m3": 37.58748016956676,
+            "below_sill_m3": 37.58748016956676,
+            "wet_area_m2": 165.5633890116488,
+            "connected_volume_m3": 37.58748016956676
+          },
+          "slow_near_100m_m2": 29.190113527550846,
+          "slow_readback": null,
+          "pond_readback": null
+        }
+      },
+      "warmup": 1047,
+      "source_clock": "registered 6068 control dates",
+      "native_water_residual_m3": 2.421438694000244e-08
+    },
     "stable-wide-equilibrated/native-0/test-ordinary-dry-whole": {
       "records": {
         "dry": {
@@ -4593,6 +4780,38 @@
       "source_clock": null,
       "native_water_residual_m3": -7.916241884231567e-09
     },
+    "stable-storm-half-hydraulic-end/native-0.3125/chronological": {
+      "records": {
+        "opening": {
+          "day": 85,
+          "W": 11.441216980231111,
+          "D": 1.0678597396520217,
+          "deepest_on_primary_m": 5.329342872170855,
+          "L3": 8.930939798534299,
+          "Q": 17.940461520224336,
+          "nearby_connected_pool": {
+            "floor_xz": [
+              24709.375,
+              -32309.375
+            ],
+            "radius_m": 83.22127882939554,
+            "nearest_m": 53.033008588991066,
+            "sill_m": 1244.8597011707052,
+            "relief_m": 1.0276367609951649,
+            "capacity_m3": 37.5481105813733,
+            "below_sill_m3": 37.5481105813733,
+            "wet_area_m2": 165.43730926575623,
+            "connected_volume_m3": 37.5481105813733
+          },
+          "slow_near_100m_m2": null,
+          "slow_readback": null,
+          "pond_readback": null
+        }
+      },
+      "warmup": 0,
+      "source_clock": null,
+      "native_water_residual_m3": -6.05359673500061e-09
+    },
     "stable-storm-hydraulic-end/native-0.3125/chronological": {
       "records": {
         "opening": {
@@ -4920,6 +5139,88 @@
             "below_sill_m3": 6147.848210618258,
             "wet_area_m2": 4504.067301188091,
             "connected_volume_m3": 6147.848210618258
+          },
+          "slow_near_100m_m2": null,
+          "slow_readback": null,
+          "pond_readback": null
+        }
+      },
+      "warmup": null,
+      "source_clock": null,
+      "native_water_residual_m3": null
+    },
+    "stable-storm/native-0.3125/mature-three": {
+      "records": {
+        "normal": {
+          "day": 1964,
+          "W": 6.9361202370452695,
+          "D": 0.32074066693985515,
+          "deepest_on_primary_m": 5.04824771354788,
+          "L3": 3.312802551827711,
+          "Q": 1.247280779184722,
+          "nearby_connected_pool": {
+            "floor_xz": [
+              24709.375,
+              -32309.375
+            ],
+            "radius_m": 83.22127882939554,
+            "nearest_m": 53.033008588991066,
+            "sill_m": 1244.8633861556227,
+            "relief_m": 1.0395201106098284,
+            "capacity_m3": 38.49442210007708,
+            "below_sill_m3": 38.49442210007708,
+            "wet_area_m2": 168.41979291572096,
+            "connected_volume_m3": 38.49442210007708
+          },
+          "slow_near_100m_m2": 9.760980293511057,
+          "slow_readback": null,
+          "pond_readback": null
+        },
+        "dry": {
+          "day": 1045,
+          "W": 5.348825441765373,
+          "D": 0.1608661184684479,
+          "deepest_on_primary_m": 4.957666388797406,
+          "L3": 3.2927348428012655,
+          "Q": 0.1409629618658202,
+          "nearby_connected_pool": {
+            "floor_xz": [
+              24746.875,
+              -32359.375
+            ],
+            "radius_m": 52.179078661854504,
+            "nearest_m": 46.85416203497828,
+            "sill_m": 1245.2545963159685,
+            "relief_m": 0.5383669952207129,
+            "capacity_m3": 14.5610044469531,
+            "below_sill_m3": 14.5610044469531,
+            "wet_area_m2": 96.18925706803253,
+            "connected_volume_m3": 14.5610044469531
+          },
+          "slow_near_100m_m2": 41.464551136185975,
+          "slow_readback": null,
+          "pond_readback": null
+        },
+        "peak": {
+          "day": 1160,
+          "W": 19.021582804124712,
+          "D": 2.2576612461805325,
+          "deepest_on_primary_m": 6.0377295675484675,
+          "L3": 265.63976371898275,
+          "Q": 107.11450024051021,
+          "nearby_connected_pool": {
+            "floor_xz": [
+              24834.375,
+              -32421.875
+            ],
+            "radius_m": 102.03017323321568,
+            "nearest_m": 68.49384096398741,
+            "sill_m": 1247.2966119966763,
+            "relief_m": 4.866248399996948,
+            "capacity_m3": 1878.4817200225457,
+            "below_sill_m3": 1878.4817200225457,
+            "wet_area_m2": 2446.475048341691,
+            "connected_volume_m3": 1878.4817200225457
           },
           "slow_near_100m_m2": null,
           "slow_readback": null,

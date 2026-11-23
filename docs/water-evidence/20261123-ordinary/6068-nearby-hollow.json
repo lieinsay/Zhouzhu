@@ -151,6 +151,67 @@
         }
       ]
     },
+    "stable-storm-half-hydraulic-end_chronological_opening": {
+      "node": 6068,
+      "source": "native-0.3125",
+      "anchor_xz": [
+        24834.375,
+        -32421.875
+      ],
+      "fixed_floor_vertex_xz": [
+        24834.375,
+        -32421.875
+      ],
+      "floor_height_m": 1242.427836911132,
+      "sill_m": 1247.3187453110315,
+      "anchor_relief_m": 4.890908399899445,
+      "terrain_basin_cells_sha256": "b478452e0d4352d803eae727639a0e5556bb19dff41fcd09f15d850d9bf627eb",
+      "capacity_m3": 1934.3015841605156,
+      "all_wet_stock_m3": 1934.3015841605156,
+      "actual_stock_m3": 1934.3015841605156,
+      "component_area_m2": 2511.1035411294024,
+      "deepest_m": 4.890908399899445,
+      "positive_stock_components": 1,
+      "volume_fraction_on_support_up_to25m": 1.0,
+      "stage_range_m": [
+        1247.3187453110315,
+        1247.3187453110315
+      ],
+      "incoming_m3s": 36.78541033523357,
+      "outgoing_m3s": 36.80547281926149,
+      "strongest_positive_surface_path_to_island_edge_m3s": 1.9771401446532773,
+      "cuts": {
+        "0.0": {
+          "max_contiguous_cut_m": 33.102773125654565,
+          "central_median_contiguous_m": 12.216626536819543,
+          "actual_waterbody_middle_median_m": 12.216626536819543,
+          "inscribed_square_m": 10.0
+        },
+        "1.0": {
+          "max_contiguous_cut_m": 13.847585843663728,
+          "central_median_contiguous_m": 3.0568974404428184,
+          "actual_waterbody_middle_median_m": 3.0568974404428184,
+          "inscribed_square_m": 0.0
+        },
+        "3.0": {
+          "max_contiguous_cut_m": 6.221037482405336,
+          "central_median_contiguous_m": 0.0,
+          "actual_waterbody_middle_median_m": 0.0,
+          "inscribed_square_m": 0.0
+        }
+      },
+      "actual_shore_distance_to_spawn_m": 68.17695189928199,
+      "deep_water_patches": [
+        {
+          "area_gt3_m2": 49.13525828096487,
+          "diameter_gt3_m": 11.877896431148752
+        },
+        {
+          "area_gt3_m2": 6.879487156787614,
+          "diameter_gt3_m": 3.4655237525694247
+        }
+      ]
+    },
     "stable-wide-three-birth_test-ordinary-dry-whole_dry": {
       "node": 6068,
       "source": "native-85",
@@ -514,6 +575,372 @@
         {
           "area_gt3_m2": 6.570388747800809,
           "diameter_gt3_m": 3.3897424303395383
+        }
+      ]
+    },
+    "stable-storm-half_test-ordinary-normal-whole_normal": {
+      "node": 6068,
+      "source": "native-0.3125",
+      "anchor_xz": [
+        24834.375,
+        -32421.875
+      ],
+      "fixed_floor_vertex_xz": [
+        24834.375,
+        -32421.875
+      ],
+      "floor_height_m": 1242.427836911132,
+      "sill_m": 1247.3187566730694,
+      "anchor_relief_m": 4.890919761937312,
+      "terrain_basin_cells_sha256": "eced5e72fc69557f5bffc07acace29b8489c72c0293ed5aa275d8945d0957e7d",
+      "capacity_m3": 1934.291331503869,
+      "all_wet_stock_m3": 1934.291331503869,
+      "actual_stock_m3": 1934.291331503869,
+      "component_area_m2": 2511.016736677623,
+      "deepest_m": 4.890919761937312,
+      "positive_stock_components": 1,
+      "volume_fraction_on_support_up_to25m": 1.0,
+      "stage_range_m": [
+        1247.3187566730694,
+        1247.3187566730694
+      ],
+      "incoming_m3s": 1.0625039679761332,
+      "outgoing_m3s": 1.0629706989018484,
+      "strongest_positive_surface_path_to_island_edge_m3s": 0.16476066942635018,
+      "cuts": {
+        "0.0": {
+          "max_contiguous_cut_m": 33.10189445797113,
+          "central_median_contiguous_m": 12.21790581654981,
+          "actual_waterbody_middle_median_m": 12.21790581654981,
+          "inscribed_square_m": 10.0
+        },
+        "1.0": {
+          "max_contiguous_cut_m": 13.844787302639919,
+          "central_median_contiguous_m": 3.056155090166837,
+          "actual_waterbody_middle_median_m": 3.056155090166837,
+          "inscribed_square_m": 0.0
+        },
+        "3.0": {
+          "max_contiguous_cut_m": 6.221169754012496,
+          "central_median_contiguous_m": 0.0,
+          "actual_waterbody_middle_median_m": 0.0,
+          "inscribed_square_m": 0.0
+        }
+      },
+      "actual_shore_distance_to_spawn_m": 68.17693340032451,
+      "deep_water_patches": [
+        {
+          "area_gt3_m2": 49.13520503006678,
+          "diameter_gt3_m": 11.878172476661218
+        },
+        {
+          "area_gt3_m2": 6.879592829172122,
+          "diameter_gt3_m": 3.4655621292804426
+        }
+      ]
+    },
+    "stable-storm-half_test-ordinary-dry-whole_dry": {
+      "node": 6068,
+      "source": "native-0.3125",
+      "anchor_xz": [
+        24834.375,
+        -32421.875
+      ],
+      "fixed_floor_vertex_xz": [
+        24834.375,
+        -32421.875
+      ],
+      "floor_height_m": 1242.427836911132,
+      "sill_m": 1247.3187566730694,
+      "anchor_relief_m": 4.890919761937312,
+      "terrain_basin_cells_sha256": "eced5e72fc69557f5bffc07acace29b8489c72c0293ed5aa275d8945d0957e7d",
+      "capacity_m3": 1934.291331503869,
+      "all_wet_stock_m3": 1934.291331503869,
+      "actual_stock_m3": 1934.291331503869,
+      "component_area_m2": 2511.016736677623,
+      "deepest_m": 4.890919761937312,
+      "positive_stock_components": 1,
+      "volume_fraction_on_support_up_to25m": 1.0,
+      "stage_range_m": [
+        1247.3187566730694,
+        1247.3187566730694
+      ],
+      "incoming_m3s": 0.1102664304297089,
+      "outgoing_m3s": 0.11034205888084135,
+      "strongest_positive_surface_path_to_island_edge_m3s": 0.015412314061871834,
+      "cuts": {
+        "0.0": {
+          "max_contiguous_cut_m": 33.10189445797113,
+          "central_median_contiguous_m": 12.21790581654981,
+          "actual_waterbody_middle_median_m": 12.21790581654981,
+          "inscribed_square_m": 10.0
+        },
+        "1.0": {
+          "max_contiguous_cut_m": 13.844787302639919,
+          "central_median_contiguous_m": 3.056155090166837,
+          "actual_waterbody_middle_median_m": 3.056155090166837,
+          "inscribed_square_m": 0.0
+        },
+        "3.0": {
+          "max_contiguous_cut_m": 6.221169754012496,
+          "central_median_contiguous_m": 0.0,
+          "actual_waterbody_middle_median_m": 0.0,
+          "inscribed_square_m": 0.0
+        }
+      },
+      "actual_shore_distance_to_spawn_m": 68.17693340032451,
+      "deep_water_patches": [
+        {
+          "area_gt3_m2": 49.13520503006678,
+          "diameter_gt3_m": 11.878172476661218
+        },
+        {
+          "area_gt3_m2": 6.879592829172122,
+          "diameter_gt3_m": 3.4655621292804426
+        }
+      ]
+    },
+    "stable-storm_mature-three_normal": {
+      "node": 6068,
+      "source": "native-0.3125",
+      "anchor_xz": [
+        24834.375,
+        -32421.875
+      ],
+      "fixed_floor_vertex_xz": [
+        24834.375,
+        -32421.875
+      ],
+      "floor_height_m": 1242.4303635966794,
+      "sill_m": 1247.2966119966763,
+      "anchor_relief_m": 4.866248399996948,
+      "terrain_basin_cells_sha256": "4d4e28d799829fe62d41c2ac362cdfacd86e6a9f319f69d93cc93654325cfacf",
+      "capacity_m3": 1878.4817200225457,
+      "all_wet_stock_m3": 1878.4817200225457,
+      "actual_stock_m3": 1878.4817200225457,
+      "component_area_m2": 2446.475048341691,
+      "deepest_m": 4.866248399996948,
+      "positive_stock_components": 1,
+      "volume_fraction_on_support_up_to25m": 1.0,
+      "stage_range_m": [
+        1247.2966119966763,
+        1247.2966119966763
+      ],
+      "incoming_m3s": 1.2785852070248038,
+      "outgoing_m3s": 1.2785085516239691,
+      "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+      "cuts": {
+        "0.0": {
+          "max_contiguous_cut_m": 32.53790488637002,
+          "central_median_contiguous_m": 12.215709155477077,
+          "actual_waterbody_middle_median_m": 12.215709155477077,
+          "inscribed_square_m": 10.0
+        },
+        "1.0": {
+          "max_contiguous_cut_m": 14.914199647755035,
+          "central_median_contiguous_m": 2.4958534118320563,
+          "actual_waterbody_middle_median_m": 2.4958534118320563,
+          "inscribed_square_m": 0.0
+        },
+        "3.0": {
+          "max_contiguous_cut_m": 6.201416658666481,
+          "central_median_contiguous_m": 0.0,
+          "actual_waterbody_middle_median_m": 0.0,
+          "inscribed_square_m": 0.0
+        }
+      },
+      "actual_shore_distance_to_spawn_m": 68.21298797659337,
+      "deep_water_patches": [
+        {
+          "area_gt3_m2": 48.36655579158678,
+          "diameter_gt3_m": 11.8329406738714
+        },
+        {
+          "area_gt3_m2": 6.570388747800809,
+          "diameter_gt3_m": 3.3897424303395383
+        }
+      ]
+    },
+    "stable-storm_mature-three_dry": {
+      "node": 6068,
+      "source": "native-0.3125",
+      "anchor_xz": [
+        24834.375,
+        -32421.875
+      ],
+      "fixed_floor_vertex_xz": [
+        24834.375,
+        -32421.875
+      ],
+      "floor_height_m": 1242.4303635966794,
+      "sill_m": 1247.2966119966763,
+      "anchor_relief_m": 4.866248399996948,
+      "terrain_basin_cells_sha256": "4d4e28d799829fe62d41c2ac362cdfacd86e6a9f319f69d93cc93654325cfacf",
+      "capacity_m3": 1878.4817200225457,
+      "all_wet_stock_m3": 1878.4817200225457,
+      "actual_stock_m3": 1878.4817200225457,
+      "component_area_m2": 2446.475048341691,
+      "deepest_m": 4.866248399996948,
+      "positive_stock_components": 1,
+      "volume_fraction_on_support_up_to25m": 1.0,
+      "stage_range_m": [
+        1247.2966119966763,
+        1247.2966119966763
+      ],
+      "incoming_m3s": 0.14087675181955417,
+      "outgoing_m3s": 0.1409614056855165,
+      "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+      "cuts": {
+        "0.0": {
+          "max_contiguous_cut_m": 32.53790488637002,
+          "central_median_contiguous_m": 12.215709155477077,
+          "actual_waterbody_middle_median_m": 12.215709155477077,
+          "inscribed_square_m": 10.0
+        },
+        "1.0": {
+          "max_contiguous_cut_m": 14.914199647755035,
+          "central_median_contiguous_m": 2.4958534118320563,
+          "actual_waterbody_middle_median_m": 2.4958534118320563,
+          "inscribed_square_m": 0.0
+        },
+        "3.0": {
+          "max_contiguous_cut_m": 6.201416658666481,
+          "central_median_contiguous_m": 0.0,
+          "actual_waterbody_middle_median_m": 0.0,
+          "inscribed_square_m": 0.0
+        }
+      },
+      "actual_shore_distance_to_spawn_m": 68.21298797659337,
+      "deep_water_patches": [
+        {
+          "area_gt3_m2": 48.36655579158678,
+          "diameter_gt3_m": 11.8329406738714
+        },
+        {
+          "area_gt3_m2": 6.570388747800809,
+          "diameter_gt3_m": 3.3897424303395383
+        }
+      ]
+    },
+    "actual-moving-dry-321_actual-low_dry": {
+      "node": 6068,
+      "source": "native-236.188",
+      "anchor_xz": [
+        24834.375,
+        -32421.875
+      ],
+      "fixed_floor_vertex_xz": [
+        24834.375,
+        -32421.875
+      ],
+      "floor_height_m": 1242.4003219027604,
+      "sill_m": 1247.2755568761027,
+      "anchor_relief_m": 4.875234973342231,
+      "terrain_basin_cells_sha256": "564d1dffc6f460edff974d33d6f7ee637f27747e4529c7391d0ea47b2edc6ea9",
+      "capacity_m3": 1444.2743399281485,
+      "all_wet_stock_m3": 1444.2743399281485,
+      "actual_stock_m3": 1444.2743399281485,
+      "component_area_m2": 1868.1445263512423,
+      "deepest_m": 4.875234973342231,
+      "positive_stock_components": 1,
+      "volume_fraction_on_support_up_to25m": 1.0,
+      "stage_range_m": [
+        1247.2755568761027,
+        1247.2755568761027
+      ],
+      "incoming_m3s": 0.3611098460472707,
+      "outgoing_m3s": 0.3610713867895321,
+      "strongest_positive_surface_path_to_island_edge_m3s": 0.05152725514171352,
+      "cuts": {
+        "0.0": {
+          "max_contiguous_cut_m": 46.403369587986255,
+          "central_median_contiguous_m": 12.070400117833179,
+          "actual_waterbody_middle_median_m": 12.070400117833179,
+          "inscribed_square_m": 10.0
+        },
+        "1.0": {
+          "max_contiguous_cut_m": 21.658313229869663,
+          "central_median_contiguous_m": 1.7881633896216957,
+          "actual_waterbody_middle_median_m": 1.7881633896216957,
+          "inscribed_square_m": 0.0
+        },
+        "3.0": {
+          "max_contiguous_cut_m": 6.641575247596505,
+          "central_median_contiguous_m": 0.0,
+          "actual_waterbody_middle_median_m": 0.0,
+          "inscribed_square_m": 0.0
+        }
+      },
+      "actual_shore_distance_to_spawn_m": 68.19551873497615,
+      "deep_water_patches": [
+        {
+          "area_gt3_m2": 31.377510457784883,
+          "diameter_gt3_m": 8.322898941241021
+        },
+        {
+          "area_gt3_m2": 10.262481983235087,
+          "diameter_gt3_m": 4.728578965810839
+        }
+      ]
+    },
+    "actual-moving-dry-1045_actual-low_dry": {
+      "node": 6068,
+      "source": "native-960.188",
+      "anchor_xz": [
+        24834.375,
+        -32421.875
+      ],
+      "fixed_floor_vertex_xz": [
+        24834.375,
+        -32421.875
+      ],
+      "floor_height_m": 1242.5827436339362,
+      "sill_m": 1247.4185771322302,
+      "anchor_relief_m": 4.8358334982940505,
+      "terrain_basin_cells_sha256": "0d3b89e3e8f3cf88ae95bbd1ec125ae098dbc2ab9f37188492e72539cb3e43f0",
+      "capacity_m3": 1150.1610989258606,
+      "all_wet_stock_m3": 1150.1610989258606,
+      "actual_stock_m3": 1150.1610989258606,
+      "component_area_m2": 1442.7812774456813,
+      "deepest_m": 4.8358334982940505,
+      "positive_stock_components": 1,
+      "volume_fraction_on_support_up_to25m": 1.0,
+      "stage_range_m": [
+        1247.4185771322302,
+        1247.4185771322302
+      ],
+      "incoming_m3s": 0.11046956252494203,
+      "outgoing_m3s": 0.11051582176162117,
+      "strongest_positive_surface_path_to_island_edge_m3s": 0.01535827445502286,
+      "cuts": {
+        "0.0": {
+          "max_contiguous_cut_m": 46.877799435782094,
+          "central_median_contiguous_m": 10.245018553690212,
+          "actual_waterbody_middle_median_m": 10.367466181766332,
+          "inscribed_square_m": 0.0
+        },
+        "1.0": {
+          "max_contiguous_cut_m": 17.156586378510415,
+          "central_median_contiguous_m": 2.5920114140618837,
+          "actual_waterbody_middle_median_m": 2.493899290620316,
+          "inscribed_square_m": 0.0
+        },
+        "3.0": {
+          "max_contiguous_cut_m": 4.759902152901552,
+          "central_median_contiguous_m": 0.0,
+          "actual_waterbody_middle_median_m": 0.0,
+          "inscribed_square_m": 0.0
+        }
+      },
+      "actual_shore_distance_to_spawn_m": 70.75470677252986,
+      "deep_water_patches": [
+        {
+          "area_gt3_m2": 24.712432257139234,
+          "diameter_gt3_m": 7.706301281137694
+        },
+        {
+          "area_gt3_m2": 9.738327180775109,
+          "diameter_gt3_m": 5.648258186025487
         }
       ]
     }

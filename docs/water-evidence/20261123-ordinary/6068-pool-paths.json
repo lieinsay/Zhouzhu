@@ -190,6 +190,20 @@
           "positive_bottleneck_m3s": 0.0
         }
       }
+    },
+    {
+      "bed": "stable-storm/native-0.3125",
+      "window": "mature-three",
+      "phase": "dry",
+      "actual_retained_m3": 0.0,
+      "paths": {
+        "from_registered_river": {
+          "positive_bottleneck_m3s": 0.0
+        },
+        "toward_registered_river": {
+          "positive_bottleneck_m3s": 0.0
+        }
+      }
     }
   ]
 }

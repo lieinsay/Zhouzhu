@@ -25,3 +25,9 @@ $trial = '../../build/ordinary-valleys-20261123'
 `6320-lake.json` 与 `6320-lake-geometry.npz` 同时保存三档地形试验和两档实体回填压力试验。`fines_budget.py` 追踪成熟地貌年的真实细泥来源，`lake_fill_trial.py` 将有限来沙全数回填到原湖最低处，在新床面上解同一段枯水天气。复算脚本检查三角形积分得到的水量、水宽、细料与水的局部收支。
 
 `6068-valley-map.png` 从真正的 7:30 水面和岩土三角形生成。`6068-flood-locations.json` 分别登记雨前潭底、雨后最近的小洼和原镜头中能看见的小潭。`6068-nearby-hollow.json` 及同名 `.npz` 另外保存原镜头之外深潭的单一连通水体和横截线。`grain-conditions.json` 检验岩性供料和同一水流面在不同砂砾粒径下的活动情况。
+
+`post_storm_study.py` 在洪水后的同一张床面回放实际开局和六年水情，`season_pool.py` 逐个正午复核固定潭的水量和局地通流。`moving_lowflows.py` 从 7:30 接手同一份砂砾及外部库存，把河床继续演化到第 321、1045 天的实际枯水，`measure_moving_dry.py` 检验三个先前登记的固定坐标。`moving-dry-321.json`、`moving-dry-1045.json` 是动床档案。两种试验的水量按各自真实床面解释。
+
+第 1045 天的离屏相机第一次在 Godot 载入阶段以异常信号退出。同一数据、时钟和相机再次启动成功，截图由成功运行的地形读回与水面开关证实，首次失败日志的散列保存在 `observations.json`。对应日期是小雪天气，雪地和水面的颜色接近。
+
+`wet_control.py` 对 4398 原登记西侧湖盆执行当前的全岛岩土地貌演化，`wet_certificate.py` 在包含所有湖盆单元和地下通路、遇到真实跨界水位便扩展的水文域复算。`--warm 7` 与 `--warm 40` 都从空水量起算到第 1434 天正午，分别建立 7.5、40.5 天窗口。`4398-wet-control-geometry.npz` 可复算各自单一连通湖体的体积、深度和最大连续横宽。

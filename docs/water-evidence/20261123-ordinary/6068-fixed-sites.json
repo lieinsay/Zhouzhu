@@ -742,6 +742,82 @@
           -32415.97316869502
         ]
       ]
+    },
+    {
+      "phase": "normal",
+      "day": 1964,
+      "bed": "stable-storm/native-0.3125",
+      "window": "mature-three",
+      "anchor_native_xz": [
+        24746.875,
+        -32353.125
+      ],
+      "floor_xz": [
+        24746.875,
+        -32353.125
+      ],
+      "anchor_floor_offset_m": 0.0,
+      "height_at_anchor_m": 1245.579022314763,
+      "closed_relief_at_anchor_m": 0.0,
+      "retained_m3": 0.0,
+      "in_same_surface_network_m3": 0.0,
+      "max_water_depth_at_fixed_anchor_m": 0.0,
+      "max_connected_water_depth_at_fixed_anchor_m": 0.0,
+      "center_cut_connected_continuous_width_m": 6.9361202370452695,
+      "whole_cut_wet_width_m": 6.9361202370452695,
+      "original_deep_line_length_m": 12.670776651879173,
+      "continuous_gt3_along_original_line_m": 0.0,
+      "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+      "minimum_depth_on_original_line_m": 1.077536960010093,
+      "longest_gt3_on_own_primary_m": 3.312802551827711,
+      "own_longest_endpoints": [
+        [
+          24834.375,
+          -32418.75
+        ],
+        [
+          24831.25,
+          -32417.650438383993
+        ]
+      ]
+    },
+    {
+      "phase": "dry",
+      "day": 1045,
+      "bed": "stable-storm/native-0.3125",
+      "window": "mature-three",
+      "anchor_native_xz": [
+        24746.875,
+        -32353.125
+      ],
+      "floor_xz": [
+        24746.875,
+        -32353.125
+      ],
+      "anchor_floor_offset_m": 0.0,
+      "height_at_anchor_m": 1245.579022314763,
+      "closed_relief_at_anchor_m": 0.0,
+      "retained_m3": 0.0,
+      "in_same_surface_network_m3": 0.0,
+      "max_water_depth_at_fixed_anchor_m": 0.0,
+      "max_connected_water_depth_at_fixed_anchor_m": 0.0,
+      "center_cut_connected_continuous_width_m": 5.348825441765374,
+      "whole_cut_wet_width_m": 5.348825441765373,
+      "original_deep_line_length_m": 12.670776651879173,
+      "continuous_gt3_along_original_line_m": 0.0,
+      "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+      "minimum_depth_on_original_line_m": 0.9638763925911462,
+      "longest_gt3_on_own_primary_m": 3.2927348428012655,
+      "own_longest_endpoints": [
+        [
+          24834.375,
+          -32418.75
+        ],
+        [
+          24831.25,
+          -32417.71246554515
+        ]
+      ]
     }
   ]
 }

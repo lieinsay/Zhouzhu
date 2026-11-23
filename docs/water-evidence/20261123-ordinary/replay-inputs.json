@@ -39,9 +39,19 @@
       "weather-source.json": "7fdb705c7d983e4aba7e33772096b77282d6eb916672ce45d7ecb92a38b410e3",
       "baseline_path": "build/ordinary-valleys-20261123/6320/baseline",
       "baseline_mesh_sha256": "7daeef09a2d2a6893ca4b64088919d2ea6980909b971be2ca125ab01dae56c9f"
+    },
+    "4398": {
+      "initial.npz": "f00dba33545791d9855480a86dd66bdbde26b475c3dc0bd41284864ce8b6538a",
+      "source.json": "c8b9390fb8991daec1bfc43ebabbde02bf1098db0816b35134719cd101cb9e98",
+      "weather.npz": "fd6b208cedf5db9ffbe6f81a207620a4446a576632b4b8d9f263dc759e2dcec9",
+      "weather-source.json": "35a0c4cdb51aa54d000d0ac69f97a25bdd51ab3a3dc5572a37a1459fe705ed0c",
+      "baseline_path": "build/river-trial-20261120/formation-4398-anchored-r16-200000y-500dt-parent8-inherited",
+      "baseline_mesh_sha256": "54e824d87a954777a0018ba94f8b75e19cd5255fe6b4afd139ab5c6839c6e67e",
+      "role": "wet large extreme, separate from ordinary cohort; full basin and spill registration predates the new rock run"
     }
   },
   "drivers": {
+    "build/ordinary-valleys-20261123/archive_wet_control.py": "e5349de639b9a3ee3a1e51355b7b3cbb42534b263ac85d9beb70a8c65400eac1",
     "build/ordinary-valleys-20261123/birth_year_bed.py": "fa963fe430d26525fe83781be982dd158b2abd245003d96610043b0d69390b2a",
     "build/ordinary-valleys-20261123/branch_deep_water.py": "e14ec4292c99ca72405211d7fa82e5dedfe3e927cae66955c032a2c1810acc91",
     "build/ordinary-valleys-20261123/calendar_reach.py": "f0d12927231b6d2a2a0a291b87cdac395e0ea6314c2cb1fc32c0e7795759e09e",
@@ -52,12 +62,13 @@
     "build/ordinary-valleys-20261123/crossing.py": "b3e2df230457e8672aa334422ae75b1af10b818bbf63ae0eaea3ed3b830abfe1",
     "build/ordinary-valleys-20261123/deep_arms.py": "f5bde33bda5c191447160afbdd32f1b27a73140e96b9082671a49f12836af4ad",
     "build/ordinary-valleys-20261123/deep_triangle_path.py": "ce8d5c84f3e4da207cb717792d4e2c22cbc5558cc94def0a1ca8edcdca5d9da8",
-    "build/ordinary-valleys-20261123/export_evidence.py": "6062a0493d32f7698c3e55369692be4dd6e7433b3f88f9c8478383613a8e9d0e",
-    "build/ordinary-valleys-20261123/export_final.py": "6cbbba4263a698eaac7fd43145ce5de7ceb7a37b89080d31f5400c5fd1b2aa04",
+    "build/ordinary-valleys-20261123/export_evidence.py": "5f9f5dcbd9408dc888afe9bea4b385b0dbbb4892baf9749eb5fed1a63acad72a",
+    "build/ordinary-valleys-20261123/export_final.py": "2a9ceb6cac772eca774bf792a35fe0be068564e6752146d1c20066d975d3b1c6",
     "build/ordinary-valleys-20261123/export_lakes.py": "27cbe8ad30ac25649599d8ad91ed0e0dce326103e58ff929d95f930b68f37928",
     "build/ordinary-valleys-20261123/export_study.py": "85e7f59596b613f86b6d2719abb555b3fbf53b3956817df6db87f91c70d32815",
-    "build/ordinary-valleys-20261123/face_feeder.py": "3586e6a02206e6118b2afeadab0bb6d077703cb9f75df2dfd5296350a02b907e",
+    "build/ordinary-valleys-20261123/face_feeder.py": "dbe137fb6aeb840a6f944c83684f82638a7a192f5588398e6da669688195515f",
     "build/ordinary-valleys-20261123/fines_budget.py": "406db5442c94a57b1d4e70f28f4463ec38bc6e1f0e1883957c751cd3dba53988",
+    "build/ordinary-valleys-20261123/first_year_forcing.py": "09707a11a866783d83536ac5079cf2105de0a486c4a809f672b2ccc8ae8b8f67",
     "build/ordinary-valleys-20261123/fixed_birth_water.py": "8099617e2d7b1210703c0cb0f8c53ca5e1d6f9cfc30894341c4f082815b54159",
     "build/ordinary-valleys-20261123/fixed_lake.py": "228c21df39178ef0f981136658fb66f4b2100d832813d1359e83d174b2286a96",
     "build/ordinary-valleys-20261123/fixed_pool_connection.py": "3cd22b1b89105bd20d4539cfaafafabdb8616d6be0e299c26d1034639d367c6d",
@@ -76,18 +87,20 @@
     "build/ordinary-valleys-20261123/hydraulic_audit.py": "91c4b36afff47d5327e040996485b5544767fdc5c3a4390a605a1c30ce63013b",
     "build/ordinary-valleys-20261123/ice_balance.py": "2c69fee0d6909ce644224ff0e64989095a56c64bc1f927d64bbb6d412863a0ac",
     "build/ordinary-valleys-20261123/independent_rock.py": "c084dbd4427423fb2ed973c28a0b6d9f30baf51745427eee4c5be1f9d713209c",
-    "build/ordinary-valleys-20261123/lake_aquifer.py": "9037552ffc319b69d19793ba82881230f26e9de3913b110df0ac2856f00c0eb0",
+    "build/ordinary-valleys-20261123/lake_aquifer.py": "25c91b6fefa122f6eca9a3e297e5ea52b70b806f590d2864e6a9d058a45d5904",
     "build/ordinary-valleys-20261123/lake_budget.py": "3bdfa4426cd4364be90b3b6ba616a59d212e5fdf7d1569ad5d660c4f2c5d602f",
     "build/ordinary-valleys-20261123/lake_cause.py": "67df1e0b3a1e8d0cc2c459f3d5db4e9b995d3ff6675a1fd8abb70b5f2f097b1d",
     "build/ordinary-valleys-20261123/lake_figure.py": "0c15128bd82dbf011fa294d0be2ff1a2d4aed598e812cd755f1921533ec40887",
     "build/ordinary-valleys-20261123/lake_fill_trial.py": "361b2c5c9f3359386e15add751c93c484b216f44addfc36f61af1cb4a0a721ad",
     "build/ordinary-valleys-20261123/long_bank.py": "8ae65bd34bf2c5e67d435fb444e9731812466823c4b72e4a33cf62d695055894",
     "build/ordinary-valleys-20261123/material_stock.py": "5de6b3796f437f7c26b1e8e735664f04f8d6a9ebf140cca851730e4ac4d5a909",
+    "build/ordinary-valleys-20261123/measure_moving_dry.py": "46691d88b5e026405a1bece50bba08e89511e15ff66ee65d1dd781a194a398cc",
     "build/ordinary-valleys-20261123/measured_boundaries.py": "351f0c37aa6daeda75ad10b1278841e46813929f0883d92b428ebd8b83b8be14",
-    "build/ordinary-valleys-20261123/nearby_body.py": "55a4148fff2e308f2940e03cd34ff3f9366e276a8b0c6d8c99c7e05a7dcb71f3",
+    "build/ordinary-valleys-20261123/moving_lowflows.py": "d4ff0a222915ff94bb117a151a52b75ddf82016d84bd746548dbb807dd7e270d",
+    "build/ordinary-valleys-20261123/nearby_body.py": "9e6ca7d45c4b64e27a9f48a2c505225b40a7244f24a8d02defbc8a6c5cb120c3",
     "build/ordinary-valleys-20261123/observe_flood.py": "10941d4829acf9e6b2d3a40821fb43bfe38b9e816bfc30dc319909b762abeb43",
     "build/ordinary-valleys-20261123/observe_noons.py": "ac971744c4c466c7f76469b2d226be2892ff1db90ef29371879d3f038ed04b8d",
-    "build/ordinary-valleys-20261123/ordinary.py": "5e72148a6d1649bbbfb6e6f18d2148e61824f31309e98915e4e5c333306be43b",
+    "build/ordinary-valleys-20261123/ordinary.py": "f502340cf25ff818af70ca9b9ce3478cc347262a8c3bded2842fded19d1ea5eb",
     "build/ordinary-valleys-20261123/ordinary_lakes.py": "4335e82bba286ef27de6585c134d39600185bd83320dddd2f0b9bf5f8cbcecfc",
     "build/ordinary-valleys-20261123/ordinary_once.py": "c870900e6051332bb4b58691efd9cbe0510eb82705bd9d0b9d62dac3ad1455f2",
     "build/ordinary-valleys-20261123/outlet_bound.py": "c46bce393fbb2c2a806671f8a2cfd434e140944bd8a597aa540d50e4d8e1d7b8",
@@ -99,13 +112,14 @@
     "build/ordinary-valleys-20261123/prepare_peers.py": "da6d7b7f7d3887ae71121c7be6b9d9def5968d708669700eec12b15fc472ad18",
     "build/ordinary-valleys-20261123/prepare_sequence.py": "7b74cc05a28b4c9d9dbc9fa99908c9c86d7ef3b6127fab30e93964addbe549e0",
     "build/ordinary-valleys-20261123/prior_water.py": "29ba7ffbc8df1d9943c4313f894a1059805c093745af0f050a12f077a5bd1d9f",
+    "build/ordinary-valleys-20261123/publish_wet_domain.py": "2279d4ad8738a8dded5fe713f223b5ca92a545cdb82eb51dee1dcd66a91bf7e7",
     "build/ordinary-valleys-20261123/register_valleys.py": "03a066963831c5b7e7a8e6a7c642c74e6924e12444764dd690e266b1176f94b3",
     "build/ordinary-valleys-20261123/repose_check.py": "bca607923f2eb5b6055e8d482d80acf4983e40315cf0edf90ffca9a9b337846c",
     "build/ordinary-valleys-20261123/rock_pools.py": "64475c2e8c0cee3053d9443dd86abdfe4ec1efbe293741a2309f87ae3bf0c263",
     "build/ordinary-valleys-20261123/run_landform.py": "bf27126b85b48d0bedf1a9db6435e4258946b087d87a8d84800c760db40e16c2",
     "build/ordinary-valleys-20261123/screen_shape.py": "2dde2e575ab1dd20101f402f5e13981b1ad8ab152654b56d3f59ca674954d333",
     "build/ordinary-valleys-20261123/season_pool.py": "e27051a3d9599b32746b0a88101c4a4cf07041e72a9a80f4cf2770b66d04de70",
-    "build/ordinary-valleys-20261123/sequence_forcing.py": "42866c1f2575f8c3df80251ce61518e2e362e157883e3f84bfef02c469097030",
+    "build/ordinary-valleys-20261123/sequence_forcing.py": "506dbc02cf72cf903f09ac5a80a3f70ebc88d3358bd216f8611c467d8a9a31ec",
     "build/ordinary-valleys-20261123/settle_case.py": "c723eeb5fe7dce820360e0326620ab4549aa02bf7a0a628a2669b511526f222f",
     "build/ordinary-valleys-20261123/slope_inventory.py": "3971fb8b422d623dca8639942d0df5f274ab8bb0c1edfea456caaf56467e50e7",
     "build/ordinary-valleys-20261123/slow_patches.py": "137a96053f01b3b4d098fe7c6cd475ccea08b5cab55975da889d8bc410ca8bde",
@@ -121,8 +135,10 @@
     "build/ordinary-valleys-20261123/tributary_supply.py": "e6d8195812aeca30c0b9591e61a29dad0dcd3e7af960b8f084933fdae54b822e",
     "build/ordinary-valleys-20261123/valley_path.py": "4338dbe0a6939ca4f09da7f6e7a01b3be13a053b427b966e362fe956c3a3a0c7",
     "build/ordinary-valleys-20261123/water_refine.py": "8d94ccd486c2bc5e97bc80cee9c93cdb463b8a7971a98afcf530e1131d988621",
-    "build/ordinary-valleys-20261123/water_trial.py": "682cb2c223399300424347c90f2dc7cd90ea21d12096e09ea2fb31b2c776abdf",
+    "build/ordinary-valleys-20261123/water_trial.py": "6b14a25d178736a4e8bbcf7132f093b6135892c0029c2b7a67a5c418d74a5ef0",
     "build/ordinary-valleys-20261123/water_window.py": "31146cdfe67f15bfd265120f19a8c3fe408dfc707eb70bf4550ba1118fd4048c",
+    "build/ordinary-valleys-20261123/wet_certificate.py": "3107cca194d13b86d840bcd7a71b16e49868bafdcc0440441c97491044508d82",
+    "build/ordinary-valleys-20261123/wet_control.py": "0555f1078ef5709e1693d3ad3b4aac9bd08ecda9b06fc85cdd1e6a3e56fb332e",
     "build/ordinary-valleys-20261123/whole_trunk.py": "570f705dee8a1fb7a995f8b23b3440b059909bf691783d506c126d33ce316105",
     "build/ordinary-valleys-20261123/wood_backwater.py": "326d9a486a7df4585c8c97f0d3e0e5efa97af84d74371993de6b17ce8d4841e2",
     "build/river-trial-20261120/basin_survey.py": "eb6160f1f6faa895884a12eccbb40ef74ae037328d0b3b4376ce654d9f5c538c",
@@ -141,5 +157,32 @@
     "build/river-trial-20261120/regimes.py": "48634b5cf590854fd2a75be8f9410674da5bb7112dac099354ae79eaed335fc9",
     "build/river-trial-20261120/valley_features.py": "d5667d2e9790275deb52010c8748828e392f196d4274d263cdd9c7ebb6e75968",
     "build/river-trial-20261120/warm_patch.py": "10020a69558daa6677eb55a572a07a48bf3bcbdde21ed1bda4070b072d49d3d4"
+  },
+  "validation": {
+    "python": "3.12.4",
+    "numpy": "2.5.2",
+    "native_extension_sha256": "0d2f3bba96acde1fe1713d1cf6db11603b876b03e22bbe8c2adb4cc440db349a",
+    "runs": {
+      "final-build.log": {
+        "sha256": "efeb25e3bb90094dcef48f88f83a4b6128db0ec86138dc66c61e038ff6961549",
+        "summary": "100% tests passed, 0 tests failed out of 1"
+      },
+      "final-research-tests.log": {
+        "sha256": "d171cd6b85a5bb78485809d71c6fb6f3f943d4a4f9e81a27cc78300cd028c60d",
+        "summary": "93 passed in 1.67s"
+      },
+      "seed42.log": {
+        "sha256": "b3fa831f1c705bb54dd10b9bbf0e105902eb2bde5cce90a4b4f952f6a0dbef94",
+        "summary": "check 完成：硬项失败 0，软项失败 0，报警 0 → exit 0"
+      },
+      "seed7.log": {
+        "sha256": "b3fa831f1c705bb54dd10b9bbf0e105902eb2bde5cce90a4b4f952f6a0dbef94",
+        "summary": "check 完成：硬项失败 0，软项失败 0，报警 0 → exit 0"
+      },
+      "seed2026.log": {
+        "sha256": "b3fa831f1c705bb54dd10b9bbf0e105902eb2bde5cce90a4b4f952f6a0dbef94",
+        "summary": "check 完成：硬项失败 0，软项失败 0，报警 0 → exit 0"
+      }
+    }
   }
 }

@@ -1302,6 +1302,37 @@
         "connected_volume_m3": 38.36123914678613
       }
     },
+    "finer_storm_opening": {
+      "node": 6068,
+      "source_directory": "6068/stable-storm-half-hydraulic-end/native-0.3125",
+      "phase": "opening",
+      "day": 85,
+      "window": "chronological",
+      "mesh_sha256": "da50c00281b9106a3ae1c9a1f6374f57108cf893fc03b44cec49b70b25b78d3e",
+      "q_m3s": 17.940461520224336,
+      "width_sum_m": 11.441216980231111,
+      "section_max_m": 1.0678597396520217,
+      "maximum_primary_depth_m": 5.329342872170855,
+      "strict_length_gt3_m": 8.930939798534299,
+      "terrain_water_residual_m3": -6.05359673500061e-09,
+      "warmup_start_day": 0,
+      "observed_area_km2": 703.75,
+      "largest_contiguous_main_water_width_m": 11.441216980231111,
+      "pond": {
+        "floor_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "radius_m": 83.22127882939554,
+        "nearest_m": 53.033008588991066,
+        "sill_m": 1244.8597011707052,
+        "relief_m": 1.0276367609951649,
+        "capacity_m3": 37.5481105813733,
+        "below_sill_m3": 37.5481105813733,
+        "wet_area_m2": 165.43730926575623,
+        "connected_volume_m3": 37.5481105813733
+      }
+    },
     "preseason_opening": {
       "node": 6068,
       "source_directory": "6068/stable-wide-six-birth/native-85",
@@ -1331,6 +1362,161 @@
         "below_sill_m3": 121.87755602379492,
         "wet_area_m2": 439.6613611285464,
         "connected_volume_m3": 121.87755602379492
+      }
+    },
+    "selected_normal_normal": {
+      "node": 6068,
+      "source_directory": "6068/stable-storm/native-0.3125",
+      "phase": "normal",
+      "day": 1964,
+      "window": "test-ordinary-normal-whole-after-storm-own-weather",
+      "mesh_sha256": "268f13520c8d08b251983941536eb5b9f0621488c085738c238c36ab8d755b19",
+      "q_m3s": 1.2230879303655036,
+      "width_sum_m": 6.91684077646494,
+      "section_max_m": 0.31858375334081757,
+      "maximum_primary_depth_m": 5.047100867875088,
+      "strict_length_gt3_m": 3.3125420074285543,
+      "terrain_water_residual_m3": 5.960464477539063e-08,
+      "warmup_start_day": 1924,
+      "observed_area_km2": 703.75,
+      "largest_contiguous_main_water_width_m": 6.916840776464941,
+      "pond": {
+        "floor_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "radius_m": 83.22127882939554,
+        "nearest_m": 53.033008588991066,
+        "sill_m": 1244.8633861556227,
+        "relief_m": 1.0395201106098284,
+        "capacity_m3": 38.49442210007708,
+        "below_sill_m3": 38.49442210007708,
+        "wet_area_m2": 168.41979291572096,
+        "connected_volume_m3": 38.49442210007708
+      }
+    },
+    "after_storm_normal": {
+      "node": 6068,
+      "source_directory": "6068/stable-storm/native-0.3125",
+      "phase": "normal",
+      "day": 1964,
+      "window": "mature-three",
+      "mesh_sha256": "268f13520c8d08b251983941536eb5b9f0621488c085738c238c36ab8d755b19",
+      "q_m3s": 1.247280779184722,
+      "width_sum_m": 6.9361202370452695,
+      "section_max_m": 0.32074066693985515,
+      "maximum_primary_depth_m": 5.04824771354788,
+      "strict_length_gt3_m": 3.312802551827711,
+      "terrain_water_residual_m3": null,
+      "warmup_start_day": null,
+      "observed_area_km2": null,
+      "largest_contiguous_main_water_width_m": 6.9361202370452695,
+      "pond": {
+        "floor_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "radius_m": 83.22127882939554,
+        "nearest_m": 53.033008588991066,
+        "sill_m": 1244.8633861556227,
+        "relief_m": 1.0395201106098284,
+        "capacity_m3": 38.49442210007708,
+        "below_sill_m3": 38.49442210007708,
+        "wet_area_m2": 168.41979291572096,
+        "connected_volume_m3": 38.49442210007708
+      }
+    },
+    "after_storm_dry": {
+      "node": 6068,
+      "source_directory": "6068/stable-storm/native-0.3125",
+      "phase": "dry",
+      "day": 1045,
+      "window": "mature-three",
+      "mesh_sha256": "268f13520c8d08b251983941536eb5b9f0621488c085738c238c36ab8d755b19",
+      "q_m3s": 0.1409629618658202,
+      "width_sum_m": 5.348825441765373,
+      "section_max_m": 0.1608661184684479,
+      "maximum_primary_depth_m": 4.957666388797406,
+      "strict_length_gt3_m": 3.2927348428012655,
+      "terrain_water_residual_m3": null,
+      "warmup_start_day": null,
+      "observed_area_km2": null,
+      "largest_contiguous_main_water_width_m": 5.348825441765374,
+      "pond": {
+        "floor_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "radius_m": 52.179078661854504,
+        "nearest_m": 46.85416203497828,
+        "sill_m": 1245.2545963159685,
+        "relief_m": 0.5383669952207129,
+        "capacity_m3": 14.5610044469531,
+        "below_sill_m3": 14.5610044469531,
+        "wet_area_m2": 96.18925706803253,
+        "connected_volume_m3": 14.5610044469531
+      }
+    },
+    "finer_storm_bed_normal": {
+      "node": 6068,
+      "source_directory": "6068/stable-storm-half/native-0.3125",
+      "phase": "normal",
+      "day": 1087,
+      "window": "test-ordinary-normal-whole",
+      "mesh_sha256": "c2e66c7092aa8b19fff77bbbcbb2243b5eebddc7c3f3b2281eac7162777a984c",
+      "q_m3s": 1.0516679524115895,
+      "width_sum_m": 7.38394950017358,
+      "section_max_m": 0.4182647699285553,
+      "maximum_primary_depth_m": 5.048139840494514,
+      "strict_length_gt3_m": 3.3112899627746493,
+      "terrain_water_residual_m3": 2.421438694000244e-08,
+      "warmup_start_day": 1047,
+      "observed_area_km2": 703.75,
+      "largest_contiguous_main_water_width_m": 7.383949500173579,
+      "pond": {
+        "floor_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "radius_m": 83.22127882939554,
+        "nearest_m": 53.033008588991066,
+        "sill_m": 1244.85987789204,
+        "relief_m": 1.0287556677210432,
+        "capacity_m3": 37.58748016956676,
+        "below_sill_m3": 37.58748016956676,
+        "wet_area_m2": 165.5633890116488,
+        "connected_volume_m3": 37.58748016956676
+      }
+    },
+    "finer_storm_bed_dry": {
+      "node": 6068,
+      "source_directory": "6068/stable-storm-half/native-0.3125",
+      "phase": "dry",
+      "day": 1045,
+      "window": "test-ordinary-dry-whole",
+      "mesh_sha256": "c2e66c7092aa8b19fff77bbbcbb2243b5eebddc7c3f3b2281eac7162777a984c",
+      "q_m3s": 0.11033846252666431,
+      "width_sum_m": 6.3915068577864185,
+      "section_max_m": 0.29908478415677564,
+      "maximum_primary_depth_m": 4.968933288970675,
+      "strict_length_gt3_m": 3.2938060612428863,
+      "terrain_water_residual_m3": 4.540197551250458e-09,
+      "warmup_start_day": 1005,
+      "observed_area_km2": 703.75,
+      "largest_contiguous_main_water_width_m": 6.3915068577864185,
+      "pond": {
+        "floor_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "radius_m": 52.179078661854504,
+        "nearest_m": 46.85416203497828,
+        "sill_m": 1245.3709811759438,
+        "relief_m": 0.65013688374097,
+        "capacity_m3": 27.02287207433484,
+        "below_sill_m3": 27.02287207433484,
+        "wet_area_m2": 135.59663254239106,
+        "connected_volume_m3": 27.02287207433484
       }
     },
     "same_final_bed_opening": {
@@ -1424,6 +1610,68 @@
         "below_sill_m3": 14.5610044469531,
         "wet_area_m2": 96.18925706803253,
         "connected_volume_m3": 14.5610044469531
+      }
+    },
+    "moving_321_dry": {
+      "node": 6068,
+      "source_directory": "6068/actual-moving-dry-321/native-236.188",
+      "phase": "dry",
+      "day": 321,
+      "window": "actual-low",
+      "mesh_sha256": "6b017e0e710943034f20884a97368c41d0545cbc7c43e92825da352eeee9000c",
+      "q_m3s": 0.3610619663272436,
+      "width_sum_m": 3.9950283491866587,
+      "section_max_m": 0.13757894566469986,
+      "maximum_primary_depth_m": 4.999359754388934,
+      "strict_length_gt3_m": 3.1490962423459825,
+      "terrain_water_residual_m3": 2.537854015827179e-08,
+      "warmup_start_day": 281,
+      "observed_area_km2": 703.75,
+      "largest_contiguous_main_water_width_m": 3.995028349186658,
+      "pond": {
+        "floor_xz": [
+          24715.625,
+          -32315.625
+        ],
+        "radius_m": 75.75144388062844,
+        "nearest_m": 53.033008588991066,
+        "sill_m": 1244.940861793099,
+        "relief_m": 0.7356009683683169,
+        "capacity_m3": 33.13260434371274,
+        "below_sill_m3": 33.13260434371274,
+        "wet_area_m2": 165.71301753550694,
+        "connected_volume_m3": 33.13260434371274
+      }
+    },
+    "moving_1045_dry": {
+      "node": 6068,
+      "source_directory": "6068/actual-moving-dry-1045/native-960.188",
+      "phase": "dry",
+      "day": 1045,
+      "window": "actual-low",
+      "mesh_sha256": "098fcc1aa115b22881957e1236a84aad39f81d4700eaa18cc5d1396ccb9f029d",
+      "q_m3s": 0.11038476373182804,
+      "width_sum_m": 6.235235430136731,
+      "section_max_m": 0.3485418450168254,
+      "maximum_primary_depth_m": 4.945847462387064,
+      "strict_length_gt3_m": 12.708669658289063,
+      "terrain_water_residual_m3": 6.28642737865448e-09,
+      "warmup_start_day": 1005,
+      "observed_area_km2": 703.75,
+      "largest_contiguous_main_water_width_m": 6.235235430136733,
+      "pond": {
+        "floor_xz": [
+          24759.375,
+          -32371.875
+        ],
+        "radius_m": 51.87876492361783,
+        "nearest_m": 46.97905118241534,
+        "sill_m": 1245.6390798066234,
+        "relief_m": 0.2807866898724569,
+        "capacity_m3": 9.403474125322614,
+        "below_sill_m3": 9.403474125322614,
+        "wet_area_m2": 97.71064485831242,
+        "connected_volume_m3": 9.403474125322614
       }
     }
   },
@@ -2413,6 +2661,195 @@
       "adapter": "NVIDIA GeForce RTX 4070",
       "source_image_sha256": "bcd52256c96ccc03417e346f65afd1fdd94d25e03669e2aeac17af79e31000fa"
     },
+    "selected_normal_normal": {
+      "case": "ordinary-valleys-20261123/6068/stable-storm/native-0.3125/test-ordinary-normal-whole-after-storm-own-weather/normal/pond",
+      "day": 1964,
+      "hour": 12.0,
+      "gpu": true,
+      "weather_row": "284\t0.0\t6.9\t多云\t358\t3.7\t1\t0",
+      "missing_in_view": 0,
+      "maximum_readback_error_m": 6.07680892699136e-05,
+      "eye": [
+        24794.1328125,
+        1281.87231445313,
+        -32330.013671875
+      ],
+      "direction": [
+        -0.968912422657013,
+        -0.247403964400291,
+        4.23525072790198e-08
+      ],
+      "verified_patches": [
+        {
+          "feature": 1,
+          "physical_qualified_area_m2": 48.06658532406992,
+          "nearest_m": 55.05626287484141,
+          "visible_area_sample_estimate_m2": 48.06658532406994,
+          "triangles_with_clear_ray": 28,
+          "screen_pixels": 1225,
+          "water_verified_pixels": 1204,
+          "verified_pixel_span_xy": [
+            256,
+            106
+          ]
+        },
+        {
+          "feature": 0,
+          "physical_qualified_area_m2": 9.086877972756552,
+          "nearest_m": 50.816460656065104,
+          "visible_area_sample_estimate_m2": 9.086877972756557,
+          "triangles_with_clear_ray": 12,
+          "screen_pixels": 771,
+          "water_verified_pixels": 771,
+          "verified_pixel_span_xy": [
+            164,
+            72
+          ]
+        },
+        {
+          "feature": 14,
+          "physical_qualified_area_m2": 224.5835746524878,
+          "nearest_m": 174.89437508867655,
+          "visible_area_sample_estimate_m2": 217.52883971426,
+          "triangles_with_clear_ray": 80,
+          "screen_pixels": 419,
+          "water_verified_pixels": 405,
+          "verified_pixel_span_xy": [
+            93,
+            38
+          ]
+        },
+        {
+          "feature": 13,
+          "physical_qualified_area_m2": 23.47925060327814,
+          "nearest_m": 142.2665420919178,
+          "visible_area_sample_estimate_m2": 13.169119844160532,
+          "triangles_with_clear_ray": 26,
+          "screen_pixels": 68,
+          "water_verified_pixels": 48,
+          "verified_pixel_span_xy": [
+            18,
+            17
+          ]
+        },
+        {
+          "feature": 20,
+          "physical_qualified_area_m2": 19.69725243672405,
+          "nearest_m": 237.94924426098743,
+          "visible_area_sample_estimate_m2": 19.69725243672405,
+          "triangles_with_clear_ray": 4,
+          "screen_pixels": 22,
+          "water_verified_pixels": 22,
+          "verified_pixel_span_xy": [
+            13,
+            2
+          ]
+        },
+        {
+          "feature": 18,
+          "physical_qualified_area_m2": 12.399299104737024,
+          "nearest_m": 228.8076079723658,
+          "visible_area_sample_estimate_m2": 12.399299104737029,
+          "triangles_with_clear_ray": 4,
+          "screen_pixels": 18,
+          "water_verified_pixels": 18,
+          "verified_pixel_span_xy": [
+            11,
+            2
+          ]
+        },
+        {
+          "feature": 4,
+          "physical_qualified_area_m2": 15.972376337513925,
+          "nearest_m": 81.48081664397982,
+          "visible_area_sample_estimate_m2": 0.009067357535157826,
+          "triangles_with_clear_ray": 2,
+          "screen_pixels": 0,
+          "water_verified_pixels": 0,
+          "verified_pixel_span_xy": [
+            0,
+            0
+          ]
+        },
+        {
+          "feature": 21,
+          "physical_qualified_area_m2": 2.2066501490509207,
+          "nearest_m": 252.59639253072598,
+          "visible_area_sample_estimate_m2": 1.5641074638913106,
+          "triangles_with_clear_ray": 8,
+          "screen_pixels": 0,
+          "water_verified_pixels": 0,
+          "verified_pixel_span_xy": [
+            0,
+            0
+          ]
+        }
+      ],
+      "production_weather": {
+        "above_clouds": 0.0,
+        "altitude_band": 0,
+        "autumn": 0.932691155591386,
+        "cloud": 0.0,
+        "cloud_cover": 0.62,
+        "coverage": 0.0,
+        "crop": 0.44005789247702,
+        "date": "十一月初五",
+        "day_kind": "cloudy",
+        "day_kind_name": "多云",
+        "day_length": 8.90718507032028,
+        "fog": 0.0,
+        "fog_top": -1000000000.0,
+        "front": 0.0,
+        "green": 0.43334926860619,
+        "has_data": true,
+        "ice": 0.0,
+        "ice_line": 2465.66631041182,
+        "kind": "clear",
+        "kind_name": "晴",
+        "latitude": 31.7975,
+        "leaf": 0.998405772296865,
+        "local_hour": 12.0175268158782,
+        "local_offset_h": 0.0175268158780208,
+        "moon_lit": 0.234053343924207,
+        "moon_phase": 0.160740367285532,
+        "night": false,
+        "override": {
+          "active": false,
+          "blend": 0.0,
+          "fresh_snow_mm": 0.0,
+          "kind": "",
+          "kind_name": "自动",
+          "temp_offset": 0.0
+        },
+        "planet": true,
+        "precip": 0.0,
+        "precip_mm_h": 0.0,
+        "sailable": true,
+        "sea_fog": 0.0,
+        "sea_height": 8081.87231445313,
+        "season": 3,
+        "season_name": "凉季",
+        "snow_frac": 0.0,
+        "snow_line": 2861.78363475538,
+        "snow_mm": 0.0,
+        "spring": 0.0,
+        "storm": 0.0,
+        "sun_altitude": 24.4469146631574,
+        "sun_azimuth": 180.240918493325,
+        "sun_latitude": 32.0876348611031,
+        "sun_longitude": 23.3002824566762,
+        "sunrise": 7.52888064896184,
+        "sunset": 16.4360657192821,
+        "temp_c": 7.21592458926951,
+        "wet": 0.0215052206608239,
+        "wind_ms": 3.90971913452148,
+        "wind_name": "北风",
+        "wind_x": 0.136447230042937,
+        "wind_z": 3.90733743926181
+      },
+      "adapter": "NVIDIA GeForce RTX 4070",
+      "source_image_sha256": "f6d96f0fe7fbdb7ffc6ae78122a655609b8a77d39ba19ab34bd33ae0da3a032e"
+    },
     "same_final_bed_opening": {
       "case": "ordinary-valleys-20261123/6068/stable-storm/native-0.3125/test-opening-whole/opening/pond",
       "day": 85,
@@ -2803,6 +3240,170 @@
       },
       "adapter": "NVIDIA GeForce RTX 4070",
       "source_image_sha256": "8c46f165d9aaa820debb058a8cdf2cdff32195c8f6e8ecbca1a1331aed349ab9"
+    },
+    "moving_1045_dry": {
+      "case": "ordinary-valleys-20261123/6068/actual-moving-dry-1045/native-960.188/actual-low/dry/pond",
+      "day": 1045,
+      "hour": 12.0,
+      "gpu": true,
+      "weather_row": "37\t5.5\t-1.4\t小雪\t251\t2.6\t1\t0",
+      "missing_in_view": 0,
+      "maximum_readback_error_m": 6.03360581408197e-05,
+      "eye": [
+        24794.1328125,
+        1281.87231445313,
+        -32330.013671875
+      ],
+      "direction": [
+        -0.968912422657013,
+        -0.247403964400291,
+        4.23525072790198e-08
+      ],
+      "verified_patches": [
+        {
+          "feature": 0,
+          "physical_qualified_area_m2": 43.9105250535598,
+          "nearest_m": 47.616975747145204,
+          "visible_area_sample_estimate_m2": 43.91052505355981,
+          "triangles_with_clear_ray": 18,
+          "screen_pixels": 3189,
+          "water_verified_pixels": 2443,
+          "verified_pixel_span_xy": [
+            85,
+            56
+          ]
+        },
+        {
+          "feature": 1,
+          "physical_qualified_area_m2": 3.0993195169536065,
+          "nearest_m": 55.90738498316261,
+          "visible_area_sample_estimate_m2": 3.099319516953611,
+          "triangles_with_clear_ray": 8,
+          "screen_pixels": 111,
+          "water_verified_pixels": 67,
+          "verified_pixel_span_xy": [
+            165,
+            56
+          ]
+        },
+        {
+          "feature": 4,
+          "physical_qualified_area_m2": 47.63322303533995,
+          "nearest_m": 89.10011303493455,
+          "visible_area_sample_estimate_m2": 0.16762651132912149,
+          "triangles_with_clear_ray": 2,
+          "screen_pixels": 2,
+          "water_verified_pixels": 1,
+          "verified_pixel_span_xy": [
+            1,
+            1
+          ]
+        },
+        {
+          "feature": 11,
+          "physical_qualified_area_m2": 273.978340979651,
+          "nearest_m": 147.3315982316668,
+          "visible_area_sample_estimate_m2": 250.43364913367998,
+          "triangles_with_clear_ray": 123,
+          "screen_pixels": 580,
+          "water_verified_pixels": 0,
+          "verified_pixel_span_xy": [
+            0,
+            0
+          ]
+        },
+        {
+          "feature": 17,
+          "physical_qualified_area_m2": 6.59293698082714,
+          "nearest_m": 229.05854082512735,
+          "visible_area_sample_estimate_m2": 6.59293698082714,
+          "triangles_with_clear_ray": 4,
+          "screen_pixels": 2,
+          "water_verified_pixels": 0,
+          "verified_pixel_span_xy": [
+            0,
+            0
+          ]
+        },
+        {
+          "feature": 18,
+          "physical_qualified_area_m2": 20.05958299367513,
+          "nearest_m": 237.88519478378797,
+          "visible_area_sample_estimate_m2": 20.05958299367513,
+          "triangles_with_clear_ray": 4,
+          "screen_pixels": 11,
+          "water_verified_pixels": 0,
+          "verified_pixel_span_xy": [
+            0,
+            0
+          ]
+        }
+      ],
+      "production_weather": {
+        "above_clouds": 0.0,
+        "altitude_band": 0,
+        "autumn": 0.0,
+        "cloud": 1.0,
+        "cloud_cover": 0.85,
+        "coverage": 0.5,
+        "crop": 0.0,
+        "date": "二月初十",
+        "day_kind": "snow",
+        "day_kind_name": "小雪",
+        "day_length": 11.8921450805985,
+        "fog": 0.0461204547208977,
+        "fog_top": -1000000000.0,
+        "front": 0.0,
+        "green": 0.0,
+        "has_data": true,
+        "ice": 59.9981141312126,
+        "ice_line": 1019.31387264171,
+        "kind": "snow",
+        "kind_name": "小雪",
+        "latitude": 31.7975,
+        "leaf": 0.0,
+        "local_hour": 12.0175268158782,
+        "local_offset_h": 0.0175268158780208,
+        "moon_lit": 0.766085413295649,
+        "moon_phase": 0.339311795856961,
+        "night": false,
+        "override": {
+          "active": false,
+          "blend": 0.0,
+          "fresh_snow_mm": 0.0,
+          "kind": "",
+          "kind_name": "自动",
+          "temp_offset": 0.0
+        },
+        "planet": true,
+        "precip": 0.0922409094417953,
+        "precip_mm_h": 0.290328763057776,
+        "sailable": true,
+        "sea_fog": 0.0,
+        "sea_height": 8081.87231445313,
+        "season": 0,
+        "season_name": "冷季",
+        "snow_frac": 1.0,
+        "snow_line": 599.763334465262,
+        "snow_mm": 43.1876495365479,
+        "spring": 0.0,
+        "storm": 0.0,
+        "sun_altitude": 55.0542189149143,
+        "sun_azimuth": 180.458409249173,
+        "sun_latitude": 32.0876348611031,
+        "sun_longitude": 23.3002824566762,
+        "sunrise": 6.03640064382272,
+        "sunset": 17.9285457244212,
+        "temp_c": -2.50674182839944,
+        "wet": 0.0737927275534362,
+        "wind_ms": 2.74737020263672,
+        "wind_name": "西风",
+        "wind_x": 2.59768956064108,
+        "wind_z": -0.894456246483021
+      },
+      "adapter": "NVIDIA GeForce RTX 4070",
+      "source_image_sha256": "2be72df1a449a2b297a9178ee7e09f7fd8bdb2aeebe376e1521045cf508f6257",
+      "prior_failed_load_log_sha256": "73bf8152418e73c671206ef3ed73e3f75a8376396395e35052a0e43d8a9cd69b"
     }
   },
   "registrations": {

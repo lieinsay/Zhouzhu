@@ -130,11 +130,32 @@ def verify_nearby_basin():
         report=json.loads(path.read_text(encoding='utf8'))
         with np.load(path.with_suffix('.npz')) as n:daily=n['daily']
         assert np.array_equal(daily[:,0],np.arange(1008,2016));assert np.all(daily[:,2]<=daily[:,1]+1e-6);np.testing.assert_allclose([daily[:,1].min(),np.median(daily[:,1]),daily[:,1].max()],[report['min_retained_m3'],report['median_retained_m3'],report['max_retained_m3']],atol=1e-7);assert int(daily[:,3].sum())==report['days_with_positive_discharge_connection_in_studied_reach']
+    for path in HERE.glob('moving-dry-*.json'):
+        data=json.loads(path.read_text(encoding='utf8'));budget=data['solid_ledger'];assert abs(budget['gravel_residual_m3'])<1e-5 and abs(budget['external_residual_m3'])<1e-5
+        np.testing.assert_allclose(budget['elapsed_days'],data['clock']-85.3125,atol=1e-8);assert data['larger_single_body']['actual_stock_m3']<=data['fixed_locations']['larger_nearby']['retained_m3']+1e-5
+
+
+def verify_wet_extreme():
+    source=json.loads((HERE/'4398-wet-control.json').read_text(encoding='utf8'));assert source['registration']['node']==4398
+    cases={'registered':source['current_fixed_anchor']}
+    if 'secondary_island_search' in source and 'observed_single_waterbody' in source['secondary_island_search']:cases['secondary']=source['secondary_island_search']['observed_single_waterbody']
+    for key,c in source.get('local_domain_crosschecks',{}).items():
+        if 'lake' in c:cases[c.get('geometry_key',key)]=c['lake'];assert c['domain']['modeled_area_km2']<=c['domain']['full_domain_area_km2'] and c['domain']['minimum_divide_freeboard_m']>=-1.1e-7
+    with np.load(HERE/'4398-wet-control-geometry.npz') as pack:
+        for key,report in cases.items():
+            if not report['actual_stock_m3']:continue
+            def f(k):return pack[key+'_'+k]
+            np.testing.assert_allclose(triangle_volume(f('bed'),f('head'),f('area')).sum(),report['actual_stock_m3'],atol=1e-5)
+            for depth in (0.,1.,3.):
+                widths=transverse_widths(f('xy'),f('bed'),f('head'),f('center'),f('axis'),f('station'),depth);np.testing.assert_allclose(widths.max(),report['cuts'][str(depth)]['max_contiguous_cut_m'],atol=1e-5)
+    b=source['clock']['region_budget_m3'];assert abs(b['initial']+b['surface_in']+b['ground_in']+b['input']-b['evap']-b['seep']-b['surface_out']-b['ground_out']-b['final'])<1e-4
 
 
 def main():
     facts = json.loads((HERE/'observations.json').read_text(encoding='utf8'))
     assert {name+'_'+phase for name in ('wider','deep') for phase in ('normal','dry','opening')} <= set(facts['surveys'])
+    assert {'opening_storm_opening','finer_storm_opening','after_storm_normal','after_storm_dry','same_final_bed_opening','same_final_bed_normal','same_final_bed_dry','selected_normal_normal','moving_321_dry','moving_1045_dry','preseason_opening'}<=set(facts['surveys'])
+    assert {'opening_storm_opening','same_final_bed_opening','same_final_bed_normal','selected_normal_normal','moving_1045_dry'}<=set(facts['graphics'])
     with np.load(HERE/'6068-surveys.npz') as data:
         for case, observation in facts['surveys'].items():
             def field(name): return data[case+'_'+name]
@@ -162,13 +183,13 @@ def main():
         image=HERE/('6068-'+name+'.png');meta=facts['graphics']['wider_'+name]
         assert hashlib.sha256(image.read_bytes()).hexdigest()==meta['source_image_sha256']
         assert meta['missing_in_view']==0 and meta['maximum_readback_error_m']<.001
-    for key in ('stable-wide-six_opening','stable-wide-six_normal','opening_storm_opening','chosen_flow_normal','after_storm_normal','same_final_bed_opening','same_final_bed_normal'):
+    for key in ('stable-wide-six_opening','stable-wide-six_normal','opening_storm_opening','chosen_flow_normal','after_storm_normal','same_final_bed_opening','same_final_bed_normal','selected_normal_normal','moving_1045_dry'):
         if key not in facts['graphics']:continue
         meta=facts['graphics'][key];assert hashlib.sha256((HERE/(key+'.png')).read_bytes()).hexdigest()==meta['source_image_sha256']
         assert meta['missing_in_view']==0 and meta['maximum_readback_error_m']<.001 and any(p['water_verified_pixels']>0 for p in meta['verified_patches'])
     assert len(facts['registrations'])==5
-    verify_lake();verify_nearby_basin()
-    count=verify_original_bed_paths();print(f"已复算 6068 的 {len(facts['surveys'])} 个同谷状态、原镜头、{count} 份河谷观测中的深水路径，以及 6320 的三档湖盆和两档细泥实体回填。")
+    verify_lake();verify_nearby_basin();verify_wet_extreme()
+    count=verify_original_bed_paths();print(f"已复算 6068 的 {len(facts['surveys'])} 个同谷状态、原镜头及两次动床枯水、{count} 份河谷观测中的深水路径、6320 的三档湖盆和两档细泥实体回填，以及 4398 湿润对照。")
 
 
 if __name__=='__main__': main()

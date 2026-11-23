@@ -340,6 +340,26 @@
         ]
       ]
     },
+    "after-rain-measured-strip-face-load-actual-first-year-forcing-0.04-0.035-0.62707429-50.json": {
+      "days": 336,
+      "max_solid_water_ratio": 0.0005066874882628189,
+      "annual_net_potential_m3": 3748.3876554144927,
+      "nonzero_net_forward_noons": 5,
+      "annual_forward_m3": 3748.3876554144927,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 6.073360566949761e-06,
+      "supercritical_share_on_joined": 0.0
+    },
+    "after-rain-measured-strip-face-load-actual-through-dry-0.04-0.035-0.62707429-50.json": {
+      "days": 1046,
+      "max_solid_water_ratio": 0.0006795630275750828,
+      "annual_net_potential_m3": 4214.760402929656,
+      "nonzero_net_forward_noons": 23,
+      "annual_forward_m3": 4214.760402929656,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 1.648236916351483e-05,
+      "supercritical_share_on_joined": 0.0
+    },
     "strip-1000-12.5-100-1-conditioned-50-face-load-before-wide-history-0.03-0.035-0.56973481-50.json": {
       "days": 2016,
       "max_solid_water_ratio": 0.0005056330259211914,
