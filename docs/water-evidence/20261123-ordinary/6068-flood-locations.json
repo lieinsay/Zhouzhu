@@ -1,0 +1,784 @@
+{
+  "points_xz": {
+    "prior_floor": [
+      24746.875,
+      -32353.125
+    ],
+    "closest_after_rain": [
+      24746.875,
+      -32359.375
+    ],
+    "visible_after_rain": [
+      24709.375,
+      -32309.375
+    ]
+  },
+  "definition": "pre-rain floor and two independent sites recorded at the first full coupled opening before comparing the shorter bed step and later weather; zero is retained when the registered point drains",
+  "measurements": {
+    "before_rain_test-opening-whole_opening": {
+      "prior_floor": {
+        "phase": "opening",
+        "day": 85,
+        "bed": "stable-wide-six-birth/native-85",
+        "window": "test-opening-whole",
+        "anchor_native_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "anchor_floor_offset_m": 0.0,
+        "height_at_anchor_m": 1243.978644208046,
+        "closed_relief_at_anchor_m": 1.0988365473074282,
+        "retained_m3": 121.87755602379492,
+        "in_same_surface_network_m3": 121.87755602379492,
+        "max_water_depth_at_fixed_anchor_m": 2.1598078765596256,
+        "max_connected_water_depth_at_fixed_anchor_m": 2.1598078765596256,
+        "center_cut_connected_continuous_width_m": 11.744745979845813,
+        "whole_cut_wet_width_m": 11.744745979845812,
+        "original_deep_line_length_m": 12.670776651879173,
+        "continuous_gt3_along_original_line_m": 12.670776651879173,
+        "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+        "minimum_depth_on_original_line_m": 3.228927100329429,
+        "longest_gt3_on_own_primary_m": 12.729935789563147,
+        "own_longest_endpoints": [
+          [
+            25037.5,
+            -32449.01067831109
+          ],
+          [
+            25025.0,
+            -32447.729272145876
+          ]
+        ],
+        "directional_water_paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 11.034547430586105,
+            "crossed_interfaces": 2,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.0
+          }
+        }
+      },
+      "closest_after_rain": {
+        "phase": "opening",
+        "day": 85,
+        "bed": "stable-wide-six-birth/native-85",
+        "window": "test-opening-whole",
+        "anchor_native_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "anchor_floor_offset_m": 0.0,
+        "height_at_anchor_m": 1244.9377221138625,
+        "closed_relief_at_anchor_m": 0.13975864149097106,
+        "retained_m3": 121.87755602379492,
+        "in_same_surface_network_m3": 121.87755602379492,
+        "max_water_depth_at_fixed_anchor_m": 1.202973815028372,
+        "max_connected_water_depth_at_fixed_anchor_m": 1.202973815028372,
+        "center_cut_connected_continuous_width_m": 11.744745979845813,
+        "whole_cut_wet_width_m": 11.744745979845812,
+        "original_deep_line_length_m": 12.670776651879173,
+        "continuous_gt3_along_original_line_m": 12.670776651879173,
+        "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+        "minimum_depth_on_original_line_m": 3.228927100329429,
+        "longest_gt3_on_own_primary_m": 12.729935789563147,
+        "own_longest_endpoints": [
+          [
+            25037.5,
+            -32449.01067831109
+          ],
+          [
+            25025.0,
+            -32447.729272145876
+          ]
+        ],
+        "directional_water_paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 11.034547430586105,
+            "crossed_interfaces": 2,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.0
+          }
+        }
+      },
+      "visible_after_rain": {
+        "phase": "opening",
+        "day": 85,
+        "bed": "stable-wide-six-birth/native-85",
+        "window": "test-opening-whole",
+        "anchor_native_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "floor_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "anchor_floor_offset_m": 0.0,
+        "height_at_anchor_m": 1245.519326077564,
+        "closed_relief_at_anchor_m": 0.0,
+        "retained_m3": 0.0,
+        "in_same_surface_network_m3": 0.0,
+        "max_water_depth_at_fixed_anchor_m": 0.2940227937835971,
+        "max_connected_water_depth_at_fixed_anchor_m": 0.2940227937835971,
+        "center_cut_connected_continuous_width_m": 11.744745979845813,
+        "whole_cut_wet_width_m": 11.744745979845812,
+        "original_deep_line_length_m": 12.670776651879173,
+        "continuous_gt3_along_original_line_m": 12.670776651879173,
+        "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+        "minimum_depth_on_original_line_m": 3.228927100329429,
+        "longest_gt3_on_own_primary_m": 12.729935789563147,
+        "own_longest_endpoints": [
+          [
+            25037.5,
+            -32449.01067831109
+          ],
+          [
+            25025.0,
+            -32447.729272145876
+          ]
+        ],
+        "directional_water_paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 0.0
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.0
+          }
+        }
+      }
+    },
+    "stable-storm_chronological_opening": {
+      "prior_floor": {
+        "phase": "opening",
+        "day": 85,
+        "bed": "stable-storm-hydraulic-end/native-0.3125",
+        "window": "chronological",
+        "anchor_native_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "anchor_floor_offset_m": 0.0,
+        "height_at_anchor_m": 1245.5826235632446,
+        "closed_relief_at_anchor_m": 0.0,
+        "retained_m3": 0.0,
+        "in_same_surface_network_m3": 0.0,
+        "max_water_depth_at_fixed_anchor_m": 0.5337525675297456,
+        "max_connected_water_depth_at_fixed_anchor_m": 0.5337525675297456,
+        "center_cut_connected_continuous_width_m": 11.452111942871525,
+        "whole_cut_wet_width_m": 11.452111942871525,
+        "original_deep_line_length_m": 12.670776651879173,
+        "continuous_gt3_along_original_line_m": 0.5601360079870172,
+        "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+        "minimum_depth_on_original_line_m": 1.7310435535803208,
+        "longest_gt3_on_own_primary_m": 8.928676794869983,
+        "own_longest_endpoints": [
+          [
+            24833.308071596053,
+            -32422.941928403947
+          ],
+          [
+            24827.77683130498,
+            -32415.97316869502
+          ]
+        ],
+        "directional_water_paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 0.0
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.0
+          }
+        }
+      },
+      "closest_after_rain": {
+        "phase": "opening",
+        "day": 85,
+        "bed": "stable-storm-hydraulic-end/native-0.3125",
+        "window": "chronological",
+        "anchor_native_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "floor_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "anchor_floor_offset_m": 0.0,
+        "height_at_anchor_m": 1244.7154879232817,
+        "closed_relief_at_anchor_m": 0.5383969963122581,
+        "retained_m3": 14.540128462047592,
+        "in_same_surface_network_m3": 14.540128462047592,
+        "max_water_depth_at_fixed_anchor_m": 1.428489118990683,
+        "max_connected_water_depth_at_fixed_anchor_m": 1.428489118990683,
+        "center_cut_connected_continuous_width_m": 11.452111942871525,
+        "whole_cut_wet_width_m": 11.452111942871525,
+        "original_deep_line_length_m": 12.670776651879173,
+        "continuous_gt3_along_original_line_m": 0.5601360079870172,
+        "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+        "minimum_depth_on_original_line_m": 1.7310435535803208,
+        "longest_gt3_on_own_primary_m": 8.928676794869983,
+        "own_longest_endpoints": [
+          [
+            24833.308071596053,
+            -32422.941928403947
+          ],
+          [
+            24827.77683130498,
+            -32415.97316869502
+          ]
+        ],
+        "directional_water_paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 11.799213033989782,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 11.799213033989782,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          }
+        }
+      },
+      "visible_after_rain": {
+        "phase": "opening",
+        "day": 85,
+        "bed": "stable-storm-hydraulic-end/native-0.3125",
+        "window": "chronological",
+        "anchor_native_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "floor_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "anchor_floor_offset_m": 0.0,
+        "height_at_anchor_m": 1243.8270246629525,
+        "closed_relief_at_anchor_m": 1.0357668569104135,
+        "retained_m3": 38.36123914678613,
+        "in_same_surface_network_m3": 38.36123914678613,
+        "max_water_depth_at_fixed_anchor_m": 1.9069467535200602,
+        "max_connected_water_depth_at_fixed_anchor_m": 1.9069467535200602,
+        "center_cut_connected_continuous_width_m": 11.452111942871525,
+        "whole_cut_wet_width_m": 11.452111942871525,
+        "original_deep_line_length_m": 12.670776651879173,
+        "continuous_gt3_along_original_line_m": 0.5601360079870172,
+        "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+        "minimum_depth_on_original_line_m": 1.7310435535803208,
+        "longest_gt3_on_own_primary_m": 8.928676794869983,
+        "own_longest_endpoints": [
+          [
+            24833.308071596053,
+            -32422.941928403947
+          ],
+          [
+            24827.77683130498,
+            -32415.97316869502
+          ]
+        ],
+        "directional_water_paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 3.904847796414884,
+            "crossed_interfaces": 16,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.0
+          }
+        }
+      }
+    },
+    "stable-storm_test-opening-whole_opening": {
+      "prior_floor": {
+        "phase": "opening",
+        "day": 85,
+        "bed": "stable-storm/native-0.3125",
+        "window": "test-opening-whole",
+        "anchor_native_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "anchor_floor_offset_m": 0.0,
+        "height_at_anchor_m": 1245.579022314763,
+        "closed_relief_at_anchor_m": 0.0,
+        "retained_m3": 0.0,
+        "in_same_surface_network_m3": 0.0,
+        "max_water_depth_at_fixed_anchor_m": 0.5438762680341824,
+        "max_connected_water_depth_at_fixed_anchor_m": 0.5438762680341824,
+        "center_cut_connected_continuous_width_m": 11.420391373100397,
+        "whole_cut_wet_width_m": 11.420391373100397,
+        "original_deep_line_length_m": 12.670776651879173,
+        "continuous_gt3_along_original_line_m": 0.5108625313060582,
+        "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+        "minimum_depth_on_original_line_m": 1.697420707334004,
+        "longest_gt3_on_own_primary_m": 6.448388215618918,
+        "own_longest_endpoints": [
+          [
+            25025.0,
+            -32448.100314794898
+          ],
+          [
+            25018.75,
+            -32449.687516917922
+          ]
+        ],
+        "directional_water_paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 0.0
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.0
+          }
+        }
+      },
+      "closest_after_rain": {
+        "phase": "opening",
+        "day": 85,
+        "bed": "stable-storm/native-0.3125",
+        "window": "test-opening-whole",
+        "anchor_native_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "floor_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "anchor_floor_offset_m": 0.0,
+        "height_at_anchor_m": 1244.7162293207477,
+        "closed_relief_at_anchor_m": 0.5383669952207129,
+        "retained_m3": 14.5610044469531,
+        "in_same_surface_network_m3": 14.561004446953103,
+        "max_water_depth_at_fixed_anchor_m": 1.4340563836772162,
+        "max_connected_water_depth_at_fixed_anchor_m": 1.4340563836772162,
+        "center_cut_connected_continuous_width_m": 11.420391373100397,
+        "whole_cut_wet_width_m": 11.420391373100397,
+        "original_deep_line_length_m": 12.670776651879173,
+        "continuous_gt3_along_original_line_m": 0.5108625313060582,
+        "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+        "minimum_depth_on_original_line_m": 1.697420707334004,
+        "longest_gt3_on_own_primary_m": 6.448388215618918,
+        "own_longest_endpoints": [
+          [
+            25025.0,
+            -32448.100314794898
+          ],
+          [
+            25018.75,
+            -32449.687516917922
+          ]
+        ],
+        "directional_water_paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 12.283200776619562,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 12.283200776619562,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          }
+        }
+      },
+      "visible_after_rain": {
+        "phase": "opening",
+        "day": 85,
+        "bed": "stable-storm/native-0.3125",
+        "window": "test-opening-whole",
+        "anchor_native_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "floor_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "anchor_floor_offset_m": 0.0,
+        "height_at_anchor_m": 1243.823866045013,
+        "closed_relief_at_anchor_m": 1.0395201106098284,
+        "retained_m3": 38.49442210007708,
+        "in_same_surface_network_m3": 38.49442210007708,
+        "max_water_depth_at_fixed_anchor_m": 1.9146221869748388,
+        "max_connected_water_depth_at_fixed_anchor_m": 1.9146221869748388,
+        "center_cut_connected_continuous_width_m": 11.420391373100397,
+        "whole_cut_wet_width_m": 11.420391373100397,
+        "original_deep_line_length_m": 12.670776651879173,
+        "continuous_gt3_along_original_line_m": 0.5108625313060582,
+        "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+        "minimum_depth_on_original_line_m": 1.697420707334004,
+        "longest_gt3_on_own_primary_m": 6.448388215618918,
+        "own_longest_endpoints": [
+          [
+            25025.0,
+            -32448.100314794898
+          ],
+          [
+            25018.75,
+            -32449.687516917922
+          ]
+        ],
+        "directional_water_paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 4.629893656897218,
+            "crossed_interfaces": 9,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.0
+          }
+        }
+      }
+    },
+    "stable-storm_test-ordinary-normal-whole_normal": {
+      "prior_floor": {
+        "phase": "normal",
+        "day": 1087,
+        "bed": "stable-storm/native-0.3125",
+        "window": "test-ordinary-normal-whole",
+        "anchor_native_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "anchor_floor_offset_m": 0.0,
+        "height_at_anchor_m": 1245.579022314763,
+        "closed_relief_at_anchor_m": 0.0,
+        "retained_m3": 0.0,
+        "in_same_surface_network_m3": 0.0,
+        "max_water_depth_at_fixed_anchor_m": 0.0,
+        "max_connected_water_depth_at_fixed_anchor_m": 0.0,
+        "center_cut_connected_continuous_width_m": 6.777353859844503,
+        "whole_cut_wet_width_m": 6.777353859844503,
+        "original_deep_line_length_m": 12.670776651879173,
+        "continuous_gt3_along_original_line_m": 0.0,
+        "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+        "minimum_depth_on_original_line_m": 1.0622240020336449,
+        "longest_gt3_on_own_primary_m": 3.310610422705208,
+        "own_longest_endpoints": [
+          [
+            24834.375,
+            -32418.75
+          ],
+          [
+            24831.25,
+            -32417.657060673722
+          ]
+        ],
+        "directional_water_paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 0.0
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.0
+          }
+        }
+      },
+      "closest_after_rain": {
+        "phase": "normal",
+        "day": 1087,
+        "bed": "stable-storm/native-0.3125",
+        "window": "test-ordinary-normal-whole",
+        "anchor_native_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "floor_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "anchor_floor_offset_m": 0.0,
+        "height_at_anchor_m": 1244.7162293207477,
+        "closed_relief_at_anchor_m": 0.5383669952207129,
+        "retained_m3": 14.5610044469531,
+        "in_same_surface_network_m3": 14.561004446953103,
+        "max_water_depth_at_fixed_anchor_m": 0.8190279072680369,
+        "max_connected_water_depth_at_fixed_anchor_m": 0.8190279072680369,
+        "center_cut_connected_continuous_width_m": 6.777353859844503,
+        "whole_cut_wet_width_m": 6.777353859844503,
+        "original_deep_line_length_m": 12.670776651879173,
+        "continuous_gt3_along_original_line_m": 0.0,
+        "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+        "minimum_depth_on_original_line_m": 1.0622240020336449,
+        "longest_gt3_on_own_primary_m": 3.310610422705208,
+        "own_longest_endpoints": [
+          [
+            24834.375,
+            -32418.75
+          ],
+          [
+            24831.25,
+            -32417.657060673722
+          ]
+        ],
+        "directional_water_paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 0.8482942372773686,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.8482942372773686,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          }
+        }
+      },
+      "visible_after_rain": {
+        "phase": "normal",
+        "day": 1087,
+        "bed": "stable-storm/native-0.3125",
+        "window": "test-ordinary-normal-whole",
+        "anchor_native_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "floor_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "anchor_floor_offset_m": 0.0,
+        "height_at_anchor_m": 1243.823866045013,
+        "closed_relief_at_anchor_m": 1.0395201106098284,
+        "retained_m3": 38.49442210007708,
+        "in_same_surface_network_m3": 38.49442210007708,
+        "max_water_depth_at_fixed_anchor_m": 1.3754996050033697,
+        "max_connected_water_depth_at_fixed_anchor_m": 1.3754996050033697,
+        "center_cut_connected_continuous_width_m": 6.777353859844503,
+        "whole_cut_wet_width_m": 6.777353859844503,
+        "original_deep_line_length_m": 12.670776651879173,
+        "continuous_gt3_along_original_line_m": 0.0,
+        "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+        "minimum_depth_on_original_line_m": 1.0622240020336449,
+        "longest_gt3_on_own_primary_m": 3.310610422705208,
+        "own_longest_endpoints": [
+          [
+            24834.375,
+            -32418.75
+          ],
+          [
+            24831.25,
+            -32417.657060673722
+          ]
+        ],
+        "directional_water_paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 0.49919752197210104,
+            "crossed_interfaces": 11,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.0
+          }
+        }
+      }
+    },
+    "stable-storm_test-ordinary-dry-whole_dry": {
+      "prior_floor": {
+        "phase": "dry",
+        "day": 1045,
+        "bed": "stable-storm/native-0.3125",
+        "window": "test-ordinary-dry-whole",
+        "anchor_native_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "anchor_floor_offset_m": 0.0,
+        "height_at_anchor_m": 1245.579022314763,
+        "closed_relief_at_anchor_m": 0.0,
+        "retained_m3": 0.0,
+        "in_same_surface_network_m3": 0.0,
+        "max_water_depth_at_fixed_anchor_m": 0.0,
+        "max_connected_water_depth_at_fixed_anchor_m": 0.0,
+        "center_cut_connected_continuous_width_m": 5.107413651399979,
+        "whole_cut_wet_width_m": 5.107413651399978,
+        "original_deep_line_length_m": 12.670776651879173,
+        "continuous_gt3_along_original_line_m": 0.0,
+        "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+        "minimum_depth_on_original_line_m": 0.9575235727363633,
+        "longest_gt3_on_own_primary_m": 3.291264348314105,
+        "own_longest_endpoints": [
+          [
+            24834.375,
+            -32418.75
+          ],
+          [
+            24831.25,
+            -32417.717141824603
+          ]
+        ],
+        "directional_water_paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 0.0
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.0
+          }
+        }
+      },
+      "closest_after_rain": {
+        "phase": "dry",
+        "day": 1045,
+        "bed": "stable-storm/native-0.3125",
+        "window": "test-ordinary-dry-whole",
+        "anchor_native_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "floor_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "anchor_floor_offset_m": 0.0,
+        "height_at_anchor_m": 1244.7162293207477,
+        "closed_relief_at_anchor_m": 0.5383669952207129,
+        "retained_m3": 14.5610044469531,
+        "in_same_surface_network_m3": 14.561004446953103,
+        "max_water_depth_at_fixed_anchor_m": 0.6762268791312636,
+        "max_connected_water_depth_at_fixed_anchor_m": 0.6762268791312636,
+        "center_cut_connected_continuous_width_m": 5.107413651399979,
+        "whole_cut_wet_width_m": 5.107413651399978,
+        "original_deep_line_length_m": 12.670776651879173,
+        "continuous_gt3_along_original_line_m": 0.0,
+        "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+        "minimum_depth_on_original_line_m": 0.9575235727363633,
+        "longest_gt3_on_own_primary_m": 3.291264348314105,
+        "own_longest_endpoints": [
+          [
+            24834.375,
+            -32418.75
+          ],
+          [
+            24831.25,
+            -32417.717141824603
+          ]
+        ],
+        "directional_water_paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 0.08961063192039531,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.08961063192039531,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          }
+        }
+      },
+      "visible_after_rain": {
+        "phase": "dry",
+        "day": 1045,
+        "bed": "stable-storm/native-0.3125",
+        "window": "test-ordinary-dry-whole",
+        "anchor_native_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "floor_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "anchor_floor_offset_m": 0.0,
+        "height_at_anchor_m": 1243.823866045013,
+        "closed_relief_at_anchor_m": 1.0395201106098284,
+        "retained_m3": 38.49442210007708,
+        "in_same_surface_network_m3": 0.0,
+        "max_water_depth_at_fixed_anchor_m": 1.1913179179864528,
+        "max_connected_water_depth_at_fixed_anchor_m": 0.0,
+        "center_cut_connected_continuous_width_m": 5.107413651399979,
+        "whole_cut_wet_width_m": 5.107413651399978,
+        "original_deep_line_length_m": 12.670776651879173,
+        "continuous_gt3_along_original_line_m": 0.0,
+        "continuous_gt3_with_fully_wet_route_to_cross_section_m": 0.0,
+        "minimum_depth_on_original_line_m": 0.9575235727363633,
+        "longest_gt3_on_own_primary_m": 3.291264348314105,
+        "own_longest_endpoints": [
+          [
+            24834.375,
+            -32418.75
+          ],
+          [
+            24831.25,
+            -32417.717141824603
+          ]
+        ],
+        "directional_water_paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 0.07176114056031974,
+            "crossed_interfaces": 11,
+            "free_overfalls": 2,
+            "max_surface_break_m": 0.04931570936083665,
+            "free_overfall_xyz": [
+              [
+                24748.4375,
+                -32351.5625
+              ],
+              [
+                24745.3125,
+                -32348.4375
+              ]
+            ]
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.0
+          }
+        }
+      }
+    }
+  }
+}

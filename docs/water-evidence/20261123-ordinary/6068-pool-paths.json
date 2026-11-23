@@ -47,6 +47,47 @@
       }
     },
     {
+      "bed": "stable-wide-six-birth/native-85",
+      "window": "mature-three",
+      "phase": "normal",
+      "actual_retained_m3": 121.87755602379492,
+      "paths": {
+        "from_registered_river": {
+          "positive_bottleneck_m3s": 0.9823255528154878,
+          "crossed_interfaces": 2,
+          "free_overfalls": 0,
+          "max_surface_break_m": 0.0,
+          "free_overfall_xyz": []
+        },
+        "toward_registered_river": {
+          "positive_bottleneck_m3s": 0.0
+        }
+      }
+    },
+    {
+      "bed": "stable-wide-six-birth/native-85",
+      "window": "mature-three",
+      "phase": "dry",
+      "actual_retained_m3": 121.87755602379492,
+      "paths": {
+        "from_registered_river": {
+          "positive_bottleneck_m3s": 0.11233556715957352,
+          "crossed_interfaces": 2,
+          "free_overfalls": 1,
+          "max_surface_break_m": 0.1359726030184553,
+          "free_overfall_xyz": [
+            [
+              24753.125,
+              -32362.5
+            ]
+          ]
+        },
+        "toward_registered_river": {
+          "positive_bottleneck_m3s": 0.0
+        }
+      }
+    },
+    {
       "bed": "stable-wide-step250-birth/native-85",
       "window": "test-ordinary-normal-whole",
       "phase": "normal",
@@ -65,6 +106,88 @@
           "free_overfalls": 0,
           "max_surface_break_m": 0.0,
           "free_overfall_xyz": []
+        }
+      }
+    },
+    {
+      "bed": "stable-wide-step250-birth/native-85",
+      "window": "test-ordinary-dry-whole",
+      "phase": "dry",
+      "actual_retained_m3": 59.172273781892116,
+      "paths": {
+        "from_registered_river": {
+          "positive_bottleneck_m3s": 0.09479237420575289,
+          "crossed_interfaces": 0,
+          "free_overfalls": 0,
+          "max_surface_break_m": 0.0,
+          "free_overfall_xyz": []
+        },
+        "toward_registered_river": {
+          "positive_bottleneck_m3s": 0.09479237420575289,
+          "crossed_interfaces": 0,
+          "free_overfalls": 0,
+          "max_surface_break_m": 0.0,
+          "free_overfall_xyz": []
+        }
+      }
+    },
+    {
+      "bed": "stable-wide-grid32-birth/native-85",
+      "window": "test-ordinary-normal-whole",
+      "phase": "normal",
+      "actual_retained_m3": 121.46466315453858,
+      "paths": {
+        "from_registered_river": {
+          "positive_bottleneck_m3s": 0.45891427284992087,
+          "crossed_interfaces": 5,
+          "free_overfalls": 1,
+          "max_surface_break_m": 0.05741350796075642,
+          "free_overfall_xyz": [
+            [
+              24754.6875,
+              -32362.5
+            ]
+          ]
+        },
+        "toward_registered_river": {
+          "positive_bottleneck_m3s": 0.0
+        }
+      }
+    },
+    {
+      "bed": "stable-wide-grid32-birth/native-85",
+      "window": "test-ordinary-dry-whole",
+      "phase": "dry",
+      "actual_retained_m3": 121.46466315453858,
+      "paths": {
+        "from_registered_river": {
+          "positive_bottleneck_m3s": 0.053789066085289626,
+          "crossed_interfaces": 6,
+          "free_overfalls": 1,
+          "max_surface_break_m": 0.20737908425395438,
+          "free_overfall_xyz": [
+            [
+              24751.5625,
+              -32362.5
+            ]
+          ]
+        },
+        "toward_registered_river": {
+          "positive_bottleneck_m3s": 0.0
+        }
+      }
+    },
+    {
+      "bed": "stable-storm-hydraulic-end/native-0.3125",
+      "window": "chronological",
+      "phase": "opening",
+      "actual_retained_m3": 0.0,
+      "paths": {
+        "from_registered_river": {
+          "positive_bottleneck_m3s": 0.0
+        },
+        "toward_registered_river": {
+          "positive_bottleneck_m3s": 0.0
         }
       }
     }

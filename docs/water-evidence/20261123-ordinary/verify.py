@@ -91,6 +91,14 @@ def verify_original_bed_paths():
     result=json.loads((HERE/'selected-tests.json').read_text(encoding='utf8'))['measured']
     with np.load(HERE/'triangle-witnesses.npz') as data:
         for key,item in result.items():
+            for frac,route in item.get('transporting_branches',{}).get('all_transport_lanes',{}).items():
+                prefix=key+'_branch_'+frac;line=data[prefix+'_line'];xy=data[prefix+'_xy'];bed=data[prefix+'_bed'];head=data[prefix+'_head']
+                if not len(line):assert route['span_lower_bound_m']==0.;continue
+                np.testing.assert_allclose(line[:-1,1],line[1:,0],atol=1e-7,rtol=0.);ep=[line[0,0],line[-1,1]];np.testing.assert_allclose(ep,route['endpoints'],atol=1e-7,rtol=0.);np.testing.assert_allclose(np.linalg.norm(ep[1]-ep[0]),route['span_lower_bound_m'],atol=1e-7)
+                assert route['weakest_connection_to_registered_cut_m3s']>=route['minimum_connection_m3s']-1e-9
+                basis=np.stack([xy[:,1]-xy[:,0],xy[:,2]-xy[:,0]],axis=2)
+                for x in (line[:,0],line[:,1]):
+                    b=np.linalg.solve(basis,(x-xy[:,0])[:,:,None])[:,:,0];w=np.c_[1-b.sum(axis=1),b];assert w.min()>-2e-7 and np.all(head-(bed*w).sum(axis=1)>3.-1e-8)
             proof=item.get('original_triangle_proof')
             if not proof:continue
             def values(field):return data[key+'_'+field]
@@ -102,6 +110,26 @@ def verify_original_bed_paths():
             for endpoint in (segments[:,0],segments[:,1]):
                 bc=np.linalg.solve(basis,(endpoint-xy[:,0])[:,:,None])[:,:,0];w=np.c_[1-bc.sum(axis=1),bc];assert w.min()>-2e-7;assert np.all(h-(w*z).sum(axis=1)>3.-1e-8)
     return len(result)
+
+
+def verify_nearby_basin():
+    facts=json.loads((HERE/'6068-nearby-hollow.json').read_text(encoding='utf8'));assert facts['coordinate_xz']==[24834.375,-32421.875]
+    with np.load(HERE/'6068-nearby-hollow.npz') as pack:
+        for key,r in facts['cases'].items():
+            if r['actual_stock_m3']==0:continue
+            def f(k):return pack[key+'_'+k]
+            np.testing.assert_allclose(triangle_volume(f('bed'),f('head'),f('area')).sum(),r['actual_stock_m3'],atol=1e-5)
+            for threshold in (0.,1.,3.):
+                widths=transverse_widths(f('xy'),f('bed'),f('head'),f('center'),f('axis'),f('station'),threshold);np.testing.assert_allclose(widths.max(),r['cuts'][str(threshold)]['max_contiguous_cut_m'],atol=1e-5)
+            np.testing.assert_allclose(np.max(f('head')[:,None]-f('bed')),r['deepest_m'],atol=1e-7)
+    map_key=json.loads((HERE/'6068-valley-map.json').read_text(encoding='utf8'));assert hashlib.sha256((HERE/'6068-valley-map.png').read_bytes()).hexdigest()==map_key['png_sha256'];rain=facts['cases']['stable-storm-hydraulic-end_chronological_opening'];np.testing.assert_allclose(rain['actual_stock_m3'],map_key['larger_pool']['below_sill_m3'],atol=1e-6)
+    region=facts.get('regional_water_budget')
+    if region:
+        b=region['budget_m3'];assert abs(b['initial']+b['surface_in']+b['ground_in']+b['input']-b['evap']-b['seep']-b['surface_out']-b['ground_out']-b['final'])<1e-5
+    for path in HERE.glob('*-pool-calendar.json'):
+        report=json.loads(path.read_text(encoding='utf8'))
+        with np.load(path.with_suffix('.npz')) as n:daily=n['daily']
+        assert np.array_equal(daily[:,0],np.arange(1008,2016));assert np.all(daily[:,2]<=daily[:,1]+1e-6);np.testing.assert_allclose([daily[:,1].min(),np.median(daily[:,1]),daily[:,1].max()],[report['min_retained_m3'],report['median_retained_m3'],report['max_retained_m3']],atol=1e-7);assert int(daily[:,3].sum())==report['days_with_positive_discharge_connection_in_studied_reach']
 
 
 def main():
@@ -134,12 +162,12 @@ def main():
         image=HERE/('6068-'+name+'.png');meta=facts['graphics']['wider_'+name]
         assert hashlib.sha256(image.read_bytes()).hexdigest()==meta['source_image_sha256']
         assert meta['missing_in_view']==0 and meta['maximum_readback_error_m']<.001
-    for key in ('stable-wide-six_opening','stable-wide-six_normal','opening_storm_opening','chosen_flow_normal','after_storm_normal'):
+    for key in ('stable-wide-six_opening','stable-wide-six_normal','opening_storm_opening','chosen_flow_normal','after_storm_normal','same_final_bed_opening','same_final_bed_normal'):
         if key not in facts['graphics']:continue
         meta=facts['graphics'][key];assert hashlib.sha256((HERE/(key+'.png')).read_bytes()).hexdigest()==meta['source_image_sha256']
         assert meta['missing_in_view']==0 and meta['maximum_readback_error_m']<.001 and any(p['water_verified_pixels']>0 for p in meta['verified_patches'])
     assert len(facts['registrations'])==5
-    verify_lake()
+    verify_lake();verify_nearby_basin()
     count=verify_original_bed_paths();print(f"已复算 6068 的 {len(facts['surveys'])} 个同谷状态、原镜头、{count} 份河谷观测中的深水路径，以及 6320 的三档湖盆和两档细泥实体回填。")
 
 

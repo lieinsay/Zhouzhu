@@ -1,0 +1,46 @@
+{
+  "anchor": [
+    24746.875,
+    -32353.125
+  ],
+  "bed": "6068/stable-wide-six-birth/native-85",
+  "finite_weather_series": "stable-wide-own-weather",
+  "sample_days": 1008,
+  "days_with_retained_pool": 1008,
+  "days_with_complete_wet_path_in_studied_reach": 643,
+  "days_with_positive_discharge_connection_in_studied_reach": 1008,
+  "min_retained_m3": 121.87755602379492,
+  "median_retained_m3": 121.87755602379492,
+  "max_retained_m3": 121.87755602379492,
+  "domain_for_connection_m": 500.0,
+  "selected": {
+    "normal": [
+      1872.0,
+      121.87755602379492,
+      121.87755602379492,
+      1.0,
+      1.2482842526816624
+    ],
+    "dry": [
+      1045.0,
+      121.87755602379492,
+      0.0,
+      1.0,
+      0.14099893406539377
+    ],
+    "peak": [
+      1160.0,
+      121.87755602379492,
+      121.87755602379492,
+      1.0,
+      107.12149141141414
+    ]
+  },
+  "fields": [
+    "day",
+    "retained_m3",
+    "connected_by_submerged_faces_m3",
+    "positive_flow_path_within_reach",
+    "registered_q_m3s"
+  ]
+}

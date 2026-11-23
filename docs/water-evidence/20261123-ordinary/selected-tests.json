@@ -135,6 +135,29 @@
         "connected_volume_m3": 22.600465893945234
       },
       "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6068,
+        "phase": "normal",
+        "day": 1872,
+        "certified_horizontal_lower_bound_m": 12.605463332754255,
+        "constructed_deep_path_m": 12.957816716890122,
+        "original_gate_chord_m": 12.605463332754255,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 6,
+        "deepest_route_endpoints": [
+          [
+            25037.5,
+            -32449.498983803067
+          ],
+          [
+            25025.0,
+            -32448.766260879023
+          ]
+        ],
+        "minimum_verified_width_at_gates_m": 0.2794274617614658,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
       "near_reference_floor": {
         "floor_xz": [
           24746.875,
@@ -262,6 +285,101 @@
         "weakest_face_toward_gauge_m3s": 0.0
       }
     },
+    "peer_6068_once_dry": {
+      "node": 6068,
+      "bed": "stable-reference-r24/native-3",
+      "clock": "water-once-dry",
+      "phase": "dry",
+      "day": 1045,
+      "flux_m3s": 0.10941448741506318,
+      "wet_width_m": 6.818754362952102,
+      "largest_continuous_registered_water_width_m": 6.818754362952102,
+      "section_depth_m": 0.4890998439479972,
+      "max_depth_on_route_m": 5.638976342615251,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          24834.375,
+          -32421.875
+        ],
+        "radius_m": 102.03017323321568,
+        "nearest_m": 68.49384096398741,
+        "sill_m": 1247.1019633475464,
+        "relief_m": 5.480396110691345,
+        "capacity_m3": 1014.9763943411255,
+        "below_sill_m3": 1014.9763943411255,
+        "wet_area_m2": 999.0057888193528,
+        "connected_volume_m3": 0.0
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          24759.375,
+          -32371.875
+        ],
+        "radius_m": 51.87876492361783,
+        "nearest_m": 46.97905118241534,
+        "sill_m": 1245.3532372626275,
+        "relief_m": 0.47285881319135115,
+        "capacity_m3": 20.795752643650545,
+        "below_sill_m3": 20.795752643650545,
+        "wet_area_m2": 144.9903201505266,
+        "connected_volume_m3": 20.795752643650545
+      },
+      "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6068,
+        "phase": "dry",
+        "day": 1045,
+        "certified_horizontal_lower_bound_m": 12.59256714404659,
+        "constructed_deep_path_m": 12.897994280231886,
+        "original_gate_chord_m": 12.59256714404659,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 6,
+        "deepest_route_endpoints": [
+          [
+            25037.5,
+            -32449.601045686995
+          ],
+          [
+            25025.0,
+            -32448.933233005973
+          ]
+        ],
+        "minimum_verified_width_at_gates_m": 0.09383695710061625,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
+      "near_reference_floor": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "radius_m": 48.93394782765846,
+        "nearest_m": 47.8441480225116,
+        "sill_m": 1244.974113271705,
+        "relief_m": 0.996763650781304,
+        "capacity_m3": 28.4999194045764,
+        "below_sill_m3": 28.4999194045764,
+        "wet_area_m2": 69.99899313957107,
+        "connected_volume_m3": 0.0
+      },
+      "near_reference_flux": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "nearest_m": 47.8441480225116,
+        "retained_m3": 28.4999194045764,
+        "connected_retained_m3": 0.0,
+        "wet_area_m2": 69.99899313957107,
+        "rim_to_floor_m": 0.996763650781304,
+        "surface_in_m3s": 0.10943427403240127,
+        "surface_out_m3s": 0.10943333026343731,
+        "submerged_in_m3s": 1.801251077293651e-05,
+        "submerged_out_m3s": 0.10943333026343731,
+        "weakest_face_from_gauge_m3s": 0.08606163035355956,
+        "weakest_face_toward_gauge_m3s": 0.0
+      }
+    },
     "peer_6067_twice_normal": {
       "node": 6067,
       "bed": "stable-reference-r48/native-6",
@@ -323,6 +441,167 @@
           ]
         ],
         "minimum_verified_width_at_gates_m": 2.76086392129164,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
+      "transporting_branches": {
+        "node": 6067,
+        "phase": "normal",
+        "day": 1586,
+        "total_q_m3s": 1.464616687155617,
+        "fixed_primary_m": 3.416316349223709,
+        "all_transport_lanes": {
+          "0": {
+            "minimum_connection_m3s": 1e-09,
+            "span_lower_bound_m": 21.234417200729844,
+            "constructed_path_m": 27.922755638629187,
+            "minimum_whole_face_flow_on_path_m3s": 0.011420043782404908,
+            "weakest_connection_to_registered_cut_m3s": 0.011420043782404908,
+            "minimum_deep_width_m": 0.6056346938180781,
+            "endpoints": [
+              [
+                12050.0,
+                8609.375
+              ],
+              [
+                12069.052817346908,
+                8618.75
+              ]
+            ],
+            "gates": 7
+          },
+          "0.05": {
+            "minimum_connection_m3s": 0.07323083435778086,
+            "span_lower_bound_m": 18.221724671391563,
+            "constructed_path_m": 21.573865690450788,
+            "minimum_whole_face_flow_on_path_m3s": 0.125788115164059,
+            "weakest_connection_to_registered_cut_m3s": 0.125788115164059,
+            "minimum_deep_width_m": 1.1542526934489794,
+            "endpoints": [
+              [
+                12050.0,
+                8609.375
+              ],
+              [
+                12065.625,
+                8618.75
+              ]
+            ],
+            "gates": 6
+          },
+          "0.1": {
+            "minimum_connection_m3s": 0.1464616687155617,
+            "span_lower_bound_m": 14.831270406133747,
+            "constructed_path_m": 16.45206629269978,
+            "minimum_whole_face_flow_on_path_m3s": 0.20256630881342622,
+            "weakest_connection_to_registered_cut_m3s": 0.20256630881342622,
+            "minimum_deep_width_m": 1.1542526934489794,
+            "endpoints": [
+              [
+                12050.0,
+                8609.375
+              ],
+              [
+                12061.492430415707,
+                8618.75
+              ]
+            ],
+            "gates": 5
+          },
+          "0.25": {
+            "minimum_connection_m3s": 0.36615417178890425,
+            "span_lower_bound_m": 0.41494578737183474,
+            "constructed_path_m": 0.8204151211305616,
+            "minimum_whole_face_flow_on_path_m3s": 0.40714480132822983,
+            "weakest_connection_to_registered_cut_m3s": 0.40714480132822983,
+            "minimum_deep_width_m": 0.3251092535837923,
+            "endpoints": [
+              [
+                12312.5,
+                9037.24760883942
+              ],
+              [
+                12312.5,
+                9037.662554626791
+              ]
+            ],
+            "gates": 3
+          },
+          "0.5": {
+            "minimum_connection_m3s": 0.7323083435778085,
+            "span_lower_bound_m": 0.0,
+            "constructed_path_m": 0.0,
+            "minimum_whole_face_flow_on_path_m3s": 0.0,
+            "weakest_connection_to_registered_cut_m3s": 0.0,
+            "minimum_deep_width_m": 0.0,
+            "endpoints": [],
+            "gates": 0
+          }
+        },
+        "flowing_deep_interfaces": 60,
+        "scope": "within the same 1250 m registered valley radius, actual positive transfer linked to any observed forward crossing of the original transect; discharge thresholds use whole measured faces, not unmeasured flow confined below 3 m; span is a lower bound between two distinct gates, no stagnant pond diameter counted"
+      }
+    },
+    "peer_6067_once_normal": {
+      "node": 6067,
+      "bed": "stable-reference-r48/native-3",
+      "clock": "water-once-normal",
+      "phase": "normal",
+      "day": 1586,
+      "flux_m3s": 1.4643523045269866,
+      "wet_width_m": 20.46386740759971,
+      "largest_continuous_registered_water_width_m": 14.926270753803633,
+      "section_depth_m": 1.1511635182138207,
+      "max_depth_on_route_m": 4.462196442480206,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          12296.875,
+          8996.875
+        ],
+        "radius_m": 4.419417382415922,
+        "nearest_m": 0.0,
+        "sill_m": 516.4778333450838,
+        "relief_m": 0.9308276380791085,
+        "capacity_m3": 532.7589903856214,
+        "below_sill_m3": 532.7589903856214,
+        "wet_area_m2": 978.7580651624546,
+        "connected_volume_m3": 532.7589903856214
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          12296.875,
+          8996.875
+        ],
+        "radius_m": 4.419417382415922,
+        "nearest_m": 0.0,
+        "sill_m": 516.4778333450838,
+        "relief_m": 0.9308276380791085,
+        "capacity_m3": 532.7589903856214,
+        "below_sill_m3": 532.7589903856214,
+        "wet_area_m2": 978.7580651624546,
+        "connected_volume_m3": 532.7589903856214
+      },
+      "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6067,
+        "phase": "normal",
+        "day": 1586,
+        "certified_horizontal_lower_bound_m": 14.704782784344332,
+        "constructed_deep_path_m": 17.009201073508027,
+        "original_gate_chord_m": 14.704782784344332,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 7,
+        "deepest_route_endpoints": [
+          [
+            12050.0,
+            8612.71566506286
+          ],
+          [
+            12062.172963246863,
+            8618.75
+          ]
+        ],
+        "minimum_verified_width_at_gates_m": 0.4313301257223285,
         "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
       }
     },
@@ -390,6 +669,47 @@
         "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
       }
     },
+    "peer_6067_once_dry": {
+      "node": 6067,
+      "bed": "stable-reference-r48/native-3",
+      "clock": "water-once-dry",
+      "phase": "dry",
+      "day": 1080,
+      "flux_m3s": 0.1574833469238161,
+      "wet_width_m": 19.68936581994862,
+      "largest_continuous_registered_water_width_m": 14.17950030653658,
+      "section_depth_m": 1.013185589637942,
+      "max_depth_on_route_m": 4.310740141197698,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          12296.875,
+          8996.875
+        ],
+        "radius_m": 4.419417382415922,
+        "nearest_m": 0.0,
+        "sill_m": 516.4778333450838,
+        "relief_m": 0.9308276380791085,
+        "capacity_m3": 532.7589903856214,
+        "below_sill_m3": 532.7589903856214,
+        "wet_area_m2": 978.7580651624546,
+        "connected_volume_m3": 532.7589903856214
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          12296.875,
+          8996.875
+        ],
+        "radius_m": 4.419417382415922,
+        "nearest_m": 0.0,
+        "sill_m": 516.4778333450838,
+        "relief_m": 0.9308276380791085,
+        "capacity_m3": 532.7589903856214,
+        "below_sill_m3": 532.7589903856214,
+        "wet_area_m2": 978.7580651624546,
+        "connected_volume_m3": 532.7589903856214
+      },
+      "actual_world_day_rain": null
+    },
     "peer_6070_twice_normal": {
       "node": 6070,
       "bed": "stable-reference-r12/native-6",
@@ -443,6 +763,94 @@
         "deepest_route_endpoints": [],
         "minimum_verified_width_at_gates_m": null,
         "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
+      "transporting_branches": {
+        "node": 6070,
+        "phase": "normal",
+        "day": 1186,
+        "total_q_m3s": 0.4907570095367805,
+        "fixed_primary_m": 0.0,
+        "all_transport_lanes": {
+          "0": {
+            "minimum_connection_m3s": 1e-09,
+            "span_lower_bound_m": 0.7831394784784607,
+            "constructed_path_m": 1.1351860679084393,
+            "minimum_whole_face_flow_on_path_m3s": 0.08139817996562738,
+            "weakest_connection_to_registered_cut_m3s": 0.08139817996562738,
+            "minimum_deep_width_m": 0.6620511610267221,
+            "endpoints": [
+              [
+                -19956.250000000004,
+                3543.3544955882285
+              ],
+              [
+                -19956.250000000004,
+                3544.137635066707
+              ]
+            ],
+            "gates": 3
+          },
+          "0.05": {
+            "minimum_connection_m3s": 0.024537850476839027,
+            "span_lower_bound_m": 0.7831394784784607,
+            "constructed_path_m": 1.1351860679084393,
+            "minimum_whole_face_flow_on_path_m3s": 0.08139817996562738,
+            "weakest_connection_to_registered_cut_m3s": 0.08139817996562738,
+            "minimum_deep_width_m": 0.6620511610267221,
+            "endpoints": [
+              [
+                -19956.250000000004,
+                3543.3544955882285
+              ],
+              [
+                -19956.250000000004,
+                3544.137635066707
+              ]
+            ],
+            "gates": 3
+          },
+          "0.1": {
+            "minimum_connection_m3s": 0.04907570095367805,
+            "span_lower_bound_m": 0.7831394784784607,
+            "constructed_path_m": 1.1351860679084393,
+            "minimum_whole_face_flow_on_path_m3s": 0.08139817996562738,
+            "weakest_connection_to_registered_cut_m3s": 0.08139817996562738,
+            "minimum_deep_width_m": 0.6620511610267221,
+            "endpoints": [
+              [
+                -19956.250000000004,
+                3543.3544955882285
+              ],
+              [
+                -19956.250000000004,
+                3544.137635066707
+              ]
+            ],
+            "gates": 3
+          },
+          "0.25": {
+            "minimum_connection_m3s": 0.12268925238419512,
+            "span_lower_bound_m": 0.0,
+            "constructed_path_m": 0.0,
+            "minimum_whole_face_flow_on_path_m3s": 0.0,
+            "weakest_connection_to_registered_cut_m3s": 0.0,
+            "minimum_deep_width_m": 0.0,
+            "endpoints": [],
+            "gates": 0
+          },
+          "0.5": {
+            "minimum_connection_m3s": 0.24537850476839024,
+            "span_lower_bound_m": 0.0,
+            "constructed_path_m": 0.0,
+            "minimum_whole_face_flow_on_path_m3s": 0.0,
+            "weakest_connection_to_registered_cut_m3s": 0.0,
+            "minimum_deep_width_m": 0.0,
+            "endpoints": [],
+            "gates": 0
+          }
+        },
+        "flowing_deep_interfaces": 4,
+        "scope": "within the same 1250 m registered valley radius, actual positive transfer linked to any observed forward crossing of the original transect; discharge thresholds use whole measured faces, not unmeasured flow confined below 3 m; span is a lower bound between two distinct gates, no stagnant pond diameter counted"
       }
     },
     "peer_6070_once_normal": {
@@ -484,7 +892,21 @@
         "wet_area_m2": 185.25382426807127,
         "connected_volume_m3": 46.627305059876605
       },
-      "actual_world_day_rain": null
+      "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6070,
+        "phase": "normal",
+        "day": 1186,
+        "certified_horizontal_lower_bound_m": 0.0,
+        "constructed_deep_path_m": 0.0,
+        "original_gate_chord_m": 0.0,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 0,
+        "deepest_route_endpoints": [],
+        "minimum_verified_width_at_gates_m": null,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      }
     },
     "peer_6070_twice_dry": {
       "node": 6070,
@@ -580,7 +1002,21 @@
         "wet_area_m2": 185.25382426807127,
         "connected_volume_m3": 46.627305059876605
       },
-      "actual_world_day_rain": null
+      "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6070,
+        "phase": "dry",
+        "day": 1749,
+        "certified_horizontal_lower_bound_m": 0.0,
+        "constructed_deep_path_m": 0.0,
+        "original_gate_chord_m": 0.0,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 0,
+        "deepest_route_endpoints": [],
+        "minimum_verified_width_at_gates_m": null,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      }
     },
     "peer_6062_twice_normal": {
       "node": 6062,
@@ -635,6 +1071,103 @@
         "deepest_route_endpoints": [],
         "minimum_verified_width_at_gates_m": null,
         "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
+      "transporting_branches": {
+        "node": 6062,
+        "phase": "normal",
+        "day": 1624,
+        "total_q_m3s": 0.5426378686445982,
+        "fixed_primary_m": 0.0,
+        "all_transport_lanes": {
+          "0": {
+            "minimum_connection_m3s": 1e-09,
+            "span_lower_bound_m": 1.2741062257409794,
+            "constructed_path_m": 1.2994732579307926,
+            "minimum_whole_face_flow_on_path_m3s": 0.018828527485904783,
+            "weakest_connection_to_registered_cut_m3s": 0.018828527485904783,
+            "minimum_deep_width_m": 0.19205047718001625,
+            "endpoints": [
+              [
+                -7043.3154239988835,
+                -11350.0
+              ],
+              [
+                -7044.5895302246245,
+                -11350.0
+              ]
+            ],
+            "gates": 3
+          },
+          "0.05": {
+            "minimum_connection_m3s": 0.02713189343222991,
+            "span_lower_bound_m": 0.3897447692443103,
+            "constructed_path_m": 0.5034264324758971,
+            "minimum_whole_face_flow_on_path_m3s": 0.17131779988669701,
+            "weakest_connection_to_registered_cut_m3s": 0.17131779988669701,
+            "minimum_deep_width_m": 0.5192493259846485,
+            "endpoints": [
+              [
+                -7137.500000000002,
+                -11356.509624662993
+              ],
+              [
+                -7137.790681990361,
+                -11356.25
+              ]
+            ],
+            "gates": 2
+          },
+          "0.1": {
+            "minimum_connection_m3s": 0.05426378686445982,
+            "span_lower_bound_m": 0.3897447692443103,
+            "constructed_path_m": 0.5034264324758971,
+            "minimum_whole_face_flow_on_path_m3s": 0.17131779988669701,
+            "weakest_connection_to_registered_cut_m3s": 0.17131779988669701,
+            "minimum_deep_width_m": 0.5192493259846485,
+            "endpoints": [
+              [
+                -7137.500000000002,
+                -11356.509624662993
+              ],
+              [
+                -7137.790681990361,
+                -11356.25
+              ]
+            ],
+            "gates": 2
+          },
+          "0.25": {
+            "minimum_connection_m3s": 0.13565946716114954,
+            "span_lower_bound_m": 0.3897447692443103,
+            "constructed_path_m": 0.5034264324758971,
+            "minimum_whole_face_flow_on_path_m3s": 0.17131779988669701,
+            "weakest_connection_to_registered_cut_m3s": 0.17131779988669701,
+            "minimum_deep_width_m": 0.5192493259846485,
+            "endpoints": [
+              [
+                -7137.500000000002,
+                -11356.509624662993
+              ],
+              [
+                -7137.790681990361,
+                -11356.25
+              ]
+            ],
+            "gates": 2
+          },
+          "0.5": {
+            "minimum_connection_m3s": 0.2713189343222991,
+            "span_lower_bound_m": 0.0,
+            "constructed_path_m": 0.0,
+            "minimum_whole_face_flow_on_path_m3s": 0.0,
+            "weakest_connection_to_registered_cut_m3s": 0.0,
+            "minimum_deep_width_m": 0.0,
+            "endpoints": [],
+            "gates": 0
+          }
+        },
+        "flowing_deep_interfaces": 8,
+        "scope": "within the same 1250 m registered valley radius, actual positive transfer linked to any observed forward crossing of the original transect; discharge thresholds use whole measured faces, not unmeasured flow confined below 3 m; span is a lower bound between two distinct gates, no stagnant pond diameter counted"
       }
     },
     "peer_6062_once_normal": {
@@ -676,7 +1209,21 @@
         "wet_area_m2": 42.140892328203066,
         "connected_volume_m3": 27.36661033357899
       },
-      "actual_world_day_rain": null
+      "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6062,
+        "phase": "normal",
+        "day": 1624,
+        "certified_horizontal_lower_bound_m": 0.0,
+        "constructed_deep_path_m": 0.0,
+        "original_gate_chord_m": 0.0,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 0,
+        "deepest_route_endpoints": [],
+        "minimum_verified_width_at_gates_m": null,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      }
     },
     "peer_6062_twice_dry": {
       "node": 6062,
@@ -772,7 +1319,21 @@
         "wet_area_m2": 42.140892328203066,
         "connected_volume_m3": 27.36661033357899
       },
-      "actual_world_day_rain": null
+      "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6062,
+        "phase": "dry",
+        "day": 1036,
+        "certified_horizontal_lower_bound_m": 0.0,
+        "constructed_deep_path_m": 0.0,
+        "original_gate_chord_m": 0.0,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 0,
+        "deepest_route_endpoints": [],
+        "minimum_verified_width_at_gates_m": null,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      }
     },
     "peer_6320_twice_normal": {
       "node": 6320,
@@ -836,6 +1397,103 @@
         ],
         "minimum_verified_width_at_gates_m": 2.044651935196381,
         "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
+      "transporting_branches": {
+        "node": 6320,
+        "phase": "normal",
+        "day": 1166,
+        "total_q_m3s": 0.4526817912149518,
+        "fixed_primary_m": 6.460431051519077,
+        "all_transport_lanes": {
+          "0": {
+            "minimum_connection_m3s": 1e-09,
+            "span_lower_bound_m": 7.679028249201708,
+            "constructed_path_m": 9.762477307361882,
+            "minimum_whole_face_flow_on_path_m3s": 0.11636843986559399,
+            "weakest_connection_to_registered_cut_m3s": 0.11636843986559399,
+            "minimum_deep_width_m": 2.044651935196381,
+            "endpoints": [
+              [
+                -9593.749999999996,
+                -8298.9776740324
+              ],
+              [
+                -9601.360671748798,
+                -8299.999999999998
+              ]
+            ],
+            "gates": 3
+          },
+          "0.05": {
+            "minimum_connection_m3s": 0.02263408956074759,
+            "span_lower_bound_m": 7.679028249201708,
+            "constructed_path_m": 9.762477307361882,
+            "minimum_whole_face_flow_on_path_m3s": 0.11636843986559399,
+            "weakest_connection_to_registered_cut_m3s": 0.11636843986559399,
+            "minimum_deep_width_m": 2.044651935196381,
+            "endpoints": [
+              [
+                -9593.749999999996,
+                -8298.9776740324
+              ],
+              [
+                -9601.360671748798,
+                -8299.999999999998
+              ]
+            ],
+            "gates": 3
+          },
+          "0.1": {
+            "minimum_connection_m3s": 0.04526817912149518,
+            "span_lower_bound_m": 7.679028249201708,
+            "constructed_path_m": 9.762477307361882,
+            "minimum_whole_face_flow_on_path_m3s": 0.11636843986559399,
+            "weakest_connection_to_registered_cut_m3s": 0.11636843986559399,
+            "minimum_deep_width_m": 2.044651935196381,
+            "endpoints": [
+              [
+                -9593.749999999996,
+                -8298.9776740324
+              ],
+              [
+                -9601.360671748798,
+                -8299.999999999998
+              ]
+            ],
+            "gates": 3
+          },
+          "0.25": {
+            "minimum_connection_m3s": 0.11317044780373794,
+            "span_lower_bound_m": 7.679028249201708,
+            "constructed_path_m": 9.762477307361882,
+            "minimum_whole_face_flow_on_path_m3s": 0.11636843986559399,
+            "weakest_connection_to_registered_cut_m3s": 0.11636843986559399,
+            "minimum_deep_width_m": 2.044651935196381,
+            "endpoints": [
+              [
+                -9593.749999999996,
+                -8298.9776740324
+              ],
+              [
+                -9601.360671748798,
+                -8299.999999999998
+              ]
+            ],
+            "gates": 3
+          },
+          "0.5": {
+            "minimum_connection_m3s": 0.2263408956074759,
+            "span_lower_bound_m": 0.0,
+            "constructed_path_m": 0.0,
+            "minimum_whole_face_flow_on_path_m3s": 0.0,
+            "weakest_connection_to_registered_cut_m3s": 0.0,
+            "minimum_deep_width_m": 0.0,
+            "endpoints": [],
+            "gates": 0
+          }
+        },
+        "flowing_deep_interfaces": 11,
+        "scope": "within the same 1250 m registered valley radius, actual positive transfer linked to any observed forward crossing of the original transect; discharge thresholds use whole measured faces, not unmeasured flow confined below 3 m; span is a lower bound between two distinct gates, no stagnant pond diameter counted"
       }
     },
     "peer_6320_once_normal": {
@@ -877,7 +1535,30 @@
         "wet_area_m2": 1549.2883990493706,
         "connected_volume_m3": 1152.6632015438531
       },
-      "actual_world_day_rain": null
+      "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6320,
+        "phase": "normal",
+        "day": 1166,
+        "certified_horizontal_lower_bound_m": 6.453100168616928,
+        "constructed_deep_path_m": 6.640194778479542,
+        "original_gate_chord_m": 6.453100168616928,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 3,
+        "deepest_route_endpoints": [
+          [
+            -9593.749999999996,
+            -8299.181751054359
+          ],
+          [
+            -9599.999999999996,
+            -8297.575512657917
+          ]
+        ],
+        "minimum_verified_width_at_gates_m": 1.636497891279017,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      }
     },
     "peer_6320_twice_dry": {
       "node": 6320,
@@ -940,6 +1621,70 @@
           ]
         ],
         "minimum_verified_width_at_gates_m": 1.4196680076999673,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      }
+    },
+    "peer_6320_once_dry": {
+      "node": 6320,
+      "bed": "stable-reference-r12/native-3",
+      "clock": "water-once-dry",
+      "phase": "dry",
+      "day": 1427,
+      "flux_m3s": 0.06397377620712638,
+      "wet_width_m": 1.557386013412508,
+      "largest_continuous_registered_water_width_m": 0.0,
+      "section_depth_m": 0.10979318273592753,
+      "max_depth_on_route_m": 4.019606891997796,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          -9596.874999999996,
+          -8296.874999999998
+        ],
+        "radius_m": 207.71261697354834,
+        "nearest_m": 44.19417382415922,
+        "sill_m": 461.07823347026056,
+        "relief_m": 4.288198819486752,
+        "capacity_m3": 1152.6632015438531,
+        "below_sill_m3": 1152.6632015438531,
+        "wet_area_m2": 1549.2883990493706,
+        "connected_volume_m3": 1152.6632015438531
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          -9596.874999999996,
+          -8296.874999999998
+        ],
+        "radius_m": 207.71261697354834,
+        "nearest_m": 44.19417382415922,
+        "sill_m": 461.07823347026056,
+        "relief_m": 4.288198819486752,
+        "capacity_m3": 1152.6632015438531,
+        "below_sill_m3": 1152.6632015438531,
+        "wet_area_m2": 1549.2883990493706,
+        "connected_volume_m3": 1152.6632015438531
+      },
+      "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6320,
+        "phase": "dry",
+        "day": 1427,
+        "certified_horizontal_lower_bound_m": 6.493348930386925,
+        "constructed_deep_path_m": 6.742077106451814,
+        "original_gate_chord_m": 6.493348930386925,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 3,
+        "deepest_route_endpoints": [
+          [
+            -9593.749999999996,
+            -8299.58436458786
+          ],
+          [
+            -9599.999999999996,
+            -8297.823376134815
+          ]
+        ],
+        "minimum_verified_width_at_gates_m": 0.8312708242759883,
         "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
       }
     },
@@ -1083,6 +1828,103 @@
         ],
         "minimum_verified_width_at_gates_m": 0.7080910732953785,
         "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
+      "transporting_branches": {
+        "node": 6068,
+        "phase": "normal",
+        "day": 1087,
+        "total_q_m3s": 1.0525658293258906,
+        "fixed_primary_m": 12.670776651879173,
+        "all_transport_lanes": {
+          "0": {
+            "minimum_connection_m3s": 1e-09,
+            "span_lower_bound_m": 16.612758304228418,
+            "constructed_path_m": 20.65181946223311,
+            "minimum_whole_face_flow_on_path_m3s": 0.03880594751020781,
+            "weakest_connection_to_registered_cut_m3s": 0.03880594751020781,
+            "minimum_deep_width_m": 0.05556385468356369,
+            "endpoints": [
+              [
+                25037.527781927343,
+                -32456.25
+              ],
+              [
+                25022.135535876987,
+                -32450.0
+              ]
+            ],
+            "gates": 7
+          },
+          "0.05": {
+            "minimum_connection_m3s": 0.05262829146629453,
+            "span_lower_bound_m": 16.37617975435569,
+            "constructed_path_m": 20.759307380529076,
+            "minimum_whole_face_flow_on_path_m3s": 0.07512374549328757,
+            "weakest_connection_to_registered_cut_m3s": 0.07512374549328757,
+            "minimum_deep_width_m": 0.7078003104566265,
+            "endpoints": [
+              [
+                25038.511715631343,
+                -32450.0
+              ],
+              [
+                25022.135535876987,
+                -32450.0
+              ]
+            ],
+            "gates": 5
+          },
+          "0.1": {
+            "minimum_connection_m3s": 0.10525658293258906,
+            "span_lower_bound_m": 15.679042789257077,
+            "constructed_path_m": 17.473211458722748,
+            "minimum_whole_face_flow_on_path_m3s": 0.22511979971593205,
+            "weakest_connection_to_registered_cut_m3s": 0.22511979971593205,
+            "minimum_deep_width_m": 0.7078003104566265,
+            "endpoints": [
+              [
+                25037.5,
+                -32453.125
+              ],
+              [
+                25022.135535876987,
+                -32450.0
+              ]
+            ],
+            "gates": 4
+          },
+          "0.25": {
+            "minimum_connection_m3s": 0.26314145733147265,
+            "span_lower_bound_m": 12.548029599624758,
+            "constructed_path_m": 13.187232760250481,
+            "minimum_whole_face_flow_on_path_m3s": 0.315400972563719,
+            "weakest_connection_to_registered_cut_m3s": 0.315400972563719,
+            "minimum_deep_width_m": 0.7080910732953785,
+            "endpoints": [
+              [
+                25037.5,
+                -32449.311350803382
+              ],
+              [
+                25025.0,
+                -32448.214515887335
+              ]
+            ],
+            "gates": 3
+          },
+          "0.5": {
+            "minimum_connection_m3s": 0.5262829146629453,
+            "span_lower_bound_m": 0.0,
+            "constructed_path_m": 0.0,
+            "minimum_whole_face_flow_on_path_m3s": 0.0,
+            "weakest_connection_to_registered_cut_m3s": 0.0,
+            "minimum_deep_width_m": 0.0,
+            "endpoints": [],
+            "gates": 0
+          }
+        },
+        "flowing_deep_interfaces": 41,
+        "scope": "within the same 1250 m registered valley radius, actual positive transfer linked to any observed forward crossing of the original transect; discharge thresholds use whole measured faces, not unmeasured flow confined below 3 m; span is a lower bound between two distinct gates, no stagnant pond diameter counted"
       },
       "near_reference_floor": {
         "floor_xz": [
@@ -1519,6 +2361,29 @@
         "connected_volume_m3": 121.46466315453858
       },
       "actual_world_day_rain": 63.2,
+      "original_triangle_proof": {
+        "node": 6068,
+        "phase": "opening",
+        "day": 85,
+        "certified_horizontal_lower_bound_m": 20.699090377394175,
+        "constructed_deep_path_m": 22.120737493861927,
+        "original_gate_chord_m": 20.699090377394175,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 20,
+        "deepest_route_endpoints": [
+          [
+            25040.625,
+            -32449.900013325507
+          ],
+          [
+            25021.386976377282,
+            -32446.875
+          ]
+        ],
+        "minimum_verified_width_at_gates_m": 0.19997334898697677,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
       "near_reference_floor": {
         "floor_xz": [
           24745.3125,
@@ -1532,6 +2397,293 @@
         "below_sill_m3": 121.46466315453858,
         "wet_area_m2": 436.94844402584624,
         "connected_volume_m3": 121.46466315453858
+      }
+    },
+    "stable-wide-grid32_normal": {
+      "node": 6068,
+      "bed": "stable-wide-grid32-birth/native-85",
+      "clock": "test-ordinary-normal-whole",
+      "phase": "normal",
+      "day": 1087,
+      "flux_m3s": 1.051966356538861,
+      "wet_width_m": 8.051218329474295,
+      "largest_continuous_registered_water_width_m": 8.051218329474295,
+      "section_depth_m": 0.5880242858811471,
+      "max_depth_on_route_m": 5.417056330269816,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          24835.9375,
+          -32420.3125
+        ],
+        "radius_m": 101.32423975781906,
+        "nearest_m": 68.49384096398741,
+        "sill_m": 1247.167771008965,
+        "relief_m": 5.596593063434739,
+        "capacity_m3": 1217.7750919964942,
+        "below_sill_m3": 1217.7750919964942,
+        "wet_area_m2": 1072.7611058713633,
+        "connected_volume_m3": 0.0
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          24759.375,
+          -32371.875
+        ],
+        "radius_m": 51.87876492361783,
+        "nearest_m": 46.86458217566865,
+        "sill_m": 1245.2030904327626,
+        "relief_m": 0.44625355879907147,
+        "capacity_m3": 27.285613920524394,
+        "below_sill_m3": 27.285613920524394,
+        "wet_area_m2": 169.6205336967055,
+        "connected_volume_m3": 27.285613920524394
+      },
+      "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6068,
+        "phase": "normal",
+        "day": 1087,
+        "certified_horizontal_lower_bound_m": 17.382126254357186,
+        "constructed_deep_path_m": 18.80513128795914,
+        "original_gate_chord_m": 17.382126254357186,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 17,
+        "deepest_route_endpoints": [
+          [
+            25037.5,
+            -32449.044048405874
+          ],
+          [
+            25021.716752527125,
+            -32446.875
+          ]
+        ],
+        "minimum_verified_width_at_gates_m": 0.316494945748998,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
+      "transporting_branches": {
+        "node": 6068,
+        "phase": "normal",
+        "day": 1087,
+        "total_q_m3s": 1.051966356538861,
+        "fixed_primary_m": 17.382126254357186,
+        "all_transport_lanes": {
+          "0": {
+            "minimum_connection_m3s": 1e-09,
+            "span_lower_bound_m": 20.1191193398663,
+            "constructed_path_m": 23.396893275833722,
+            "minimum_whole_face_flow_on_path_m3s": 0.07121874567614178,
+            "weakest_connection_to_registered_cut_m3s": 0.07121874567614178,
+            "minimum_deep_width_m": 0.01764820203484438,
+            "endpoints": [
+              [
+                25038.854165250068,
+                -32450.0
+              ],
+              [
+                25018.7350459102,
+                -32450.0
+              ]
+            ],
+            "gates": 9
+          },
+          "0.05": {
+            "minimum_connection_m3s": 0.052598317826943054,
+            "span_lower_bound_m": 20.1191193398663,
+            "constructed_path_m": 23.396893275833722,
+            "minimum_whole_face_flow_on_path_m3s": 0.07121874567614178,
+            "weakest_connection_to_registered_cut_m3s": 0.07121874567614178,
+            "minimum_deep_width_m": 0.01764820203484438,
+            "endpoints": [
+              [
+                25038.854165250068,
+                -32450.0
+              ],
+              [
+                25018.7350459102,
+                -32450.0
+              ]
+            ],
+            "gates": 9
+          },
+          "0.1": {
+            "minimum_connection_m3s": 0.10519663565388611,
+            "span_lower_bound_m": 18.816269486167435,
+            "constructed_path_m": 21.99647810890318,
+            "minimum_whole_face_flow_on_path_m3s": 0.12457818480804901,
+            "weakest_connection_to_registered_cut_m3s": 0.12457818480804901,
+            "minimum_deep_width_m": 0.030628226568172223,
+            "endpoints": [
+              [
+                25037.5,
+                -32451.5625
+              ],
+              [
+                25018.75,
+                -32449.984685886717
+              ]
+            ],
+            "gates": 8
+          },
+          "0.25": {
+            "minimum_connection_m3s": 0.26299158913471526,
+            "span_lower_bound_m": 5.815657759430174,
+            "constructed_path_m": 7.564152793881227,
+            "minimum_whole_face_flow_on_path_m3s": 0.3329555827273977,
+            "weakest_connection_to_registered_cut_m3s": 0.2963252509246819,
+            "minimum_deep_width_m": 0.4344342700932362,
+            "endpoints": [
+              [
+                24835.9375,
+                -32421.875
+              ],
+              [
+                24831.032782864953,
+                -32418.75
+              ]
+            ],
+            "gates": 4
+          },
+          "0.5": {
+            "minimum_connection_m3s": 0.5259831782694305,
+            "span_lower_bound_m": 0.0,
+            "constructed_path_m": 0.0,
+            "minimum_whole_face_flow_on_path_m3s": 0.0,
+            "weakest_connection_to_registered_cut_m3s": 0.0,
+            "minimum_deep_width_m": 0.0,
+            "endpoints": [],
+            "gates": 0
+          }
+        },
+        "flowing_deep_interfaces": 83,
+        "scope": "within the same 1250 m registered valley radius, actual positive transfer linked to any observed forward crossing of the original transect; discharge thresholds use whole measured faces, not unmeasured flow confined below 3 m; span is a lower bound between two distinct gates, no stagnant pond diameter counted"
+      },
+      "near_reference_floor": {
+        "floor_xz": [
+          24745.3125,
+          -32354.6875
+        ],
+        "radius_m": 51.05335750467348,
+        "nearest_m": 44.95005909339831,
+        "sill_m": 1244.8370169387963,
+        "relief_m": 1.0425817263414956,
+        "capacity_m3": 121.46466315453858,
+        "below_sill_m3": 121.46466315453858,
+        "wet_area_m2": 436.94844402584624,
+        "connected_volume_m3": 0.0
+      },
+      "near_reference_flux": {
+        "floor_xz": [
+          24745.3125,
+          -32354.6875
+        ],
+        "nearest_m": 44.95005909339831,
+        "retained_m3": 121.46466315453858,
+        "connected_retained_m3": 0.0,
+        "wet_area_m2": 436.94844402584624,
+        "rim_to_floor_m": 1.0425817263414956,
+        "surface_in_m3s": 1.1071199668477754,
+        "surface_out_m3s": 1.1072586797234207,
+        "submerged_in_m3s": 1.1034298675368395,
+        "submerged_out_m3s": 1.0859332739834262,
+        "weakest_face_from_gauge_m3s": 0.45891427284992087,
+        "weakest_face_toward_gauge_m3s": 0.0
+      }
+    },
+    "stable-wide-grid32_dry": {
+      "node": 6068,
+      "bed": "stable-wide-grid32-birth/native-85",
+      "clock": "test-ordinary-dry-whole",
+      "phase": "dry",
+      "day": 1045,
+      "flux_m3s": 0.11053649292241906,
+      "wet_width_m": 7.474401234031703,
+      "largest_continuous_registered_water_width_m": 7.474401234031702,
+      "section_depth_m": 0.4895814037395212,
+      "max_depth_on_route_m": 5.2921037742464705,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          24835.9375,
+          -32420.3125
+        ],
+        "radius_m": 101.32423975781906,
+        "nearest_m": 68.49384096398741,
+        "sill_m": 1247.167771008965,
+        "relief_m": 5.596593063434739,
+        "capacity_m3": 1217.7750919964942,
+        "below_sill_m3": 1217.7750919964942,
+        "wet_area_m2": 1072.7611058713633,
+        "connected_volume_m3": 0.0
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          24759.375,
+          -32371.875
+        ],
+        "radius_m": 51.87876492361783,
+        "nearest_m": 46.86458217566865,
+        "sill_m": 1245.2030904327626,
+        "relief_m": 0.44625355879907147,
+        "capacity_m3": 27.285613920524394,
+        "below_sill_m3": 27.285613920524394,
+        "wet_area_m2": 169.6205336967055,
+        "connected_volume_m3": 27.285613920524394
+      },
+      "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6068,
+        "phase": "dry",
+        "day": 1045,
+        "certified_horizontal_lower_bound_m": 17.399195946054885,
+        "constructed_deep_path_m": 18.930592161267047,
+        "original_gate_chord_m": 17.399195946054885,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 17,
+        "deepest_route_endpoints": [
+          [
+            25037.5,
+            -32449.12886978204
+          ],
+          [
+            25021.836982016084,
+            -32446.875
+          ]
+        ],
+        "minimum_verified_width_at_gates_m": 0.07603596782888682,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
+      "near_reference_floor": {
+        "floor_xz": [
+          24745.3125,
+          -32354.6875
+        ],
+        "radius_m": 51.05335750467348,
+        "nearest_m": 44.95005909339831,
+        "sill_m": 1244.8370169387963,
+        "relief_m": 1.0425817263414956,
+        "capacity_m3": 121.46466315453858,
+        "below_sill_m3": 121.46466315453858,
+        "wet_area_m2": 436.94844402584624,
+        "connected_volume_m3": 0.0
+      },
+      "near_reference_flux": {
+        "floor_xz": [
+          24745.3125,
+          -32354.6875
+        ],
+        "nearest_m": 44.95005909339831,
+        "retained_m3": 121.46466315453858,
+        "connected_retained_m3": 0.0,
+        "wet_area_m2": 436.94844402584624,
+        "rim_to_floor_m": 1.0425817263414956,
+        "surface_in_m3s": 0.11076168501974913,
+        "surface_out_m3s": 0.11075149628524271,
+        "submerged_in_m3s": 0.10929103369236505,
+        "submerged_out_m3s": 0.11075149628524271,
+        "weakest_face_from_gauge_m3s": 0.053789066085289626,
+        "weakest_face_toward_gauge_m3s": 0.0
       }
     },
     "stable-wide-step250_opening": {
@@ -2133,6 +3285,1252 @@
         "connected_volume_m3": 1.9565243034838036
       },
       "near_reference_flux": null
+    },
+    "grain-bound-30_opening": {
+      "node": 6068,
+      "bed": "grain-bound-30-birth/native-85",
+      "clock": "test-opening-whole",
+      "phase": "opening",
+      "day": 85,
+      "flux_m3s": 17.828604246195887,
+      "wet_width_m": 11.603686671289044,
+      "largest_continuous_registered_water_width_m": 11.603686671289045,
+      "section_depth_m": 1.2721321335059201,
+      "max_depth_on_route_m": 6.4655414535361615,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          24834.375,
+          -32421.875
+        ],
+        "radius_m": 102.03017323321568,
+        "nearest_m": 68.49384096398741,
+        "sill_m": 1247.517438488742,
+        "relief_m": 5.802254857472008,
+        "capacity_m3": 1776.6321976673341,
+        "below_sill_m3": 1776.6321976673341,
+        "wet_area_m2": 1987.3417947984335,
+        "connected_volume_m3": 0.0
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "radius_m": 48.93394782765846,
+        "nearest_m": 47.14505541411528,
+        "sill_m": 1244.9490826009896,
+        "relief_m": 1.0801180911955726,
+        "capacity_m3": 102.73571036466309,
+        "below_sill_m3": 102.73571036466309,
+        "wet_area_m2": 392.5850570091613,
+        "connected_volume_m3": 102.73571036466309
+      },
+      "actual_world_day_rain": 63.2,
+      "near_reference_floor": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "radius_m": 48.93394782765846,
+        "nearest_m": 47.14505541411528,
+        "sill_m": 1244.9490826009896,
+        "relief_m": 1.0801180911955726,
+        "capacity_m3": 102.73571036466309,
+        "below_sill_m3": 102.73571036466309,
+        "wet_area_m2": 392.5850570091613,
+        "connected_volume_m3": 102.73571036466309
+      }
+    },
+    "grain-bound-30_normal": {
+      "node": 6068,
+      "bed": "grain-bound-30-birth/native-85",
+      "clock": "test-ordinary-normal-whole",
+      "phase": "normal",
+      "day": 1087,
+      "flux_m3s": 1.0522428844924747,
+      "wet_width_m": 7.063404271627622,
+      "largest_continuous_registered_water_width_m": 7.063404271627622,
+      "section_depth_m": 0.4979903864236803,
+      "max_depth_on_route_m": 5.952108221799108,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          24834.375,
+          -32421.875
+        ],
+        "radius_m": 102.03017323321568,
+        "nearest_m": 68.49384096398741,
+        "sill_m": 1247.517438488742,
+        "relief_m": 5.802254857472008,
+        "capacity_m3": 1776.6321976673341,
+        "below_sill_m3": 1776.6321976673341,
+        "wet_area_m2": 1987.3417947984335,
+        "connected_volume_m3": 0.0
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "radius_m": 48.93394782765846,
+        "nearest_m": 47.14505541411528,
+        "sill_m": 1244.9490826009896,
+        "relief_m": 1.0801180911955726,
+        "capacity_m3": 102.73571036466309,
+        "below_sill_m3": 102.73571036466309,
+        "wet_area_m2": 392.5850570091613,
+        "connected_volume_m3": 102.73571036466309
+      },
+      "actual_world_day_rain": null,
+      "near_reference_floor": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "radius_m": 48.93394782765846,
+        "nearest_m": 47.14505541411528,
+        "sill_m": 1244.9490826009896,
+        "relief_m": 1.0801180911955726,
+        "capacity_m3": 102.73571036466309,
+        "below_sill_m3": 102.73571036466309,
+        "wet_area_m2": 392.5850570091613,
+        "connected_volume_m3": 102.73571036466309
+      },
+      "near_reference_flux": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "nearest_m": 47.14505541411528,
+        "retained_m3": 102.73571036466309,
+        "connected_retained_m3": 102.73571036466309,
+        "wet_area_m2": 392.5850570091613,
+        "rim_to_floor_m": 1.0801180911955726,
+        "surface_in_m3s": 1.0889355783258496,
+        "surface_out_m3s": 1.0890954944006173,
+        "submerged_in_m3s": 1.076579850958918,
+        "submerged_out_m3s": 1.0890954944006173,
+        "weakest_face_from_gauge_m3s": 0.8645764848537292,
+        "weakest_face_toward_gauge_m3s": 0.0
+      }
+    },
+    "grain-bound-80_opening": {
+      "node": 6068,
+      "bed": "grain-bound-80-birth/native-85",
+      "clock": "test-opening-whole",
+      "phase": "opening",
+      "day": 85,
+      "flux_m3s": 17.828918206293185,
+      "wet_width_m": 13.413457638597441,
+      "largest_continuous_registered_water_width_m": 13.41345763859744,
+      "section_depth_m": 1.095159758184991,
+      "max_depth_on_route_m": 4.684881259878921,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          24825.0,
+          -32406.25
+        ],
+        "radius_m": 83.89912097274917,
+        "nearest_m": 75.13009550107067,
+        "sill_m": 1246.3272695567616,
+        "relief_m": 1.4785356432830667,
+        "capacity_m3": 176.67413551038672,
+        "below_sill_m3": 176.67413551038672,
+        "wet_area_m2": 476.66951165623647,
+        "connected_volume_m3": 176.67413551038672
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          24825.0,
+          -32406.25
+        ],
+        "radius_m": 83.89912097274917,
+        "nearest_m": 75.13009550107067,
+        "sill_m": 1246.3272695567616,
+        "relief_m": 1.4785356432830667,
+        "capacity_m3": 176.67413551038672,
+        "below_sill_m3": 176.67413551038672,
+        "wet_area_m2": 476.66951165623647,
+        "connected_volume_m3": 176.67413551038672
+      },
+      "actual_world_day_rain": 63.2,
+      "near_reference_floor": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "radius_m": 48.93394782765846,
+        "nearest_m": 44.721359549995796,
+        "sill_m": 1244.9171119321336,
+        "relief_m": 1.4773731158616101,
+        "capacity_m3": 101.4600378317487,
+        "below_sill_m3": 101.4600378317487,
+        "wet_area_m2": 193.60498416451873,
+        "connected_volume_m3": 101.4600378317487
+      }
+    },
+    "grain-bound-80_normal": {
+      "node": 6068,
+      "bed": "grain-bound-80-birth/native-85",
+      "clock": "test-ordinary-normal-whole",
+      "phase": "normal",
+      "day": 1087,
+      "flux_m3s": 1.0463350214240124,
+      "wet_width_m": 7.8698425581505305,
+      "largest_continuous_registered_water_width_m": 7.8698425581505305,
+      "section_depth_m": 0.4606069878702783,
+      "max_depth_on_route_m": 4.0967749836020175,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          24825.0,
+          -32406.25
+        ],
+        "radius_m": 83.89912097274917,
+        "nearest_m": 75.13009550107067,
+        "sill_m": 1246.3272695567616,
+        "relief_m": 1.4785356432830667,
+        "capacity_m3": 176.67413551038672,
+        "below_sill_m3": 176.67413551038672,
+        "wet_area_m2": 476.66951165623647,
+        "connected_volume_m3": 0.0
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          24759.375,
+          -32371.875
+        ],
+        "radius_m": 51.87876492361783,
+        "nearest_m": 51.27286075498421,
+        "sill_m": 1245.0955794759739,
+        "relief_m": 0.2439065400292293,
+        "capacity_m3": 10.542257242907636,
+        "below_sill_m3": 10.542257242907636,
+        "wet_area_m2": 108.25283588324794,
+        "connected_volume_m3": 10.542257242907636
+      },
+      "actual_world_day_rain": null,
+      "near_reference_floor": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "radius_m": 48.93394782765846,
+        "nearest_m": 44.721359549995796,
+        "sill_m": 1244.9171119321336,
+        "relief_m": 1.4773731158616101,
+        "capacity_m3": 101.4600378317487,
+        "below_sill_m3": 101.4600378317487,
+        "wet_area_m2": 193.60498416451873,
+        "connected_volume_m3": 0.0
+      },
+      "near_reference_flux": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "nearest_m": 44.721359549995796,
+        "retained_m3": 101.4600378317487,
+        "connected_retained_m3": 0.0,
+        "wet_area_m2": 193.60498416451873,
+        "rim_to_floor_m": 1.4773731158616101,
+        "surface_in_m3s": 1.0463463338197088,
+        "surface_out_m3s": 1.046422594893023,
+        "submerged_in_m3s": 0.0,
+        "submerged_out_m3s": 1.046422594893023,
+        "weakest_face_from_gauge_m3s": 0.6922263175215596,
+        "weakest_face_toward_gauge_m3s": 0.0
+      }
+    },
+    "prior_water_opening": {
+      "node": 6068,
+      "bed": "stable-wide-six-birth/native-85",
+      "clock": "preceding-year-opening",
+      "phase": "opening",
+      "day": 85,
+      "flux_m3s": 18.394564915361354,
+      "wet_width_m": 11.830243979005147,
+      "largest_continuous_registered_water_width_m": 11.830243979005147,
+      "section_depth_m": 1.3453379625018442,
+      "max_depth_on_route_m": 6.514878606431239,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          24834.375,
+          -32421.875
+        ],
+        "radius_m": 102.03017323321568,
+        "nearest_m": 68.49384096398741,
+        "sill_m": 1247.3017841540393,
+        "relief_m": 5.76124229158745,
+        "capacity_m3": 1673.942773772548,
+        "below_sill_m3": 1673.942773772548,
+        "wet_area_m2": 1864.6985796169806,
+        "connected_volume_m3": 0.0
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "radius_m": 48.93394782765846,
+        "nearest_m": 47.14505541411528,
+        "sill_m": 1245.0774807553535,
+        "relief_m": 1.0988365473074282,
+        "capacity_m3": 121.87755602379492,
+        "below_sill_m3": 121.87755602379492,
+        "wet_area_m2": 439.6613611285464,
+        "connected_volume_m3": 121.87755602379492
+      },
+      "actual_world_day_rain": 63.2,
+      "near_reference_floor": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "radius_m": 48.93394782765846,
+        "nearest_m": 47.14505541411528,
+        "sill_m": 1245.0774807553535,
+        "relief_m": 1.0988365473074282,
+        "capacity_m3": 121.87755602379492,
+        "below_sill_m3": 121.87755602379492,
+        "wet_area_m2": 439.6613611285464,
+        "connected_volume_m3": 121.87755602379492
+      },
+      "near_reference_flux": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "nearest_m": 47.14505541411528,
+        "retained_m3": 121.87755602379492,
+        "connected_retained_m3": 121.87755602379492,
+        "wet_area_m2": 439.6613611285464,
+        "rim_to_floor_m": 1.0988365473074282,
+        "surface_in_m3s": 20.368873138041156,
+        "surface_out_m3s": 20.369205706912556,
+        "submerged_in_m3s": 20.367725303797588,
+        "submerged_out_m3s": 20.369205706912556,
+        "weakest_face_from_gauge_m3s": 11.325507760248993,
+        "weakest_face_toward_gauge_m3s": 0.0
+      }
+    },
+    "storm_opening": {
+      "node": 6068,
+      "bed": "stable-storm-hydraulic-end/native-0.3125",
+      "clock": "chronological",
+      "phase": "opening",
+      "day": 85,
+      "flux_m3s": 17.953126771335516,
+      "wet_width_m": 11.452111942871525,
+      "largest_continuous_registered_water_width_m": 11.452111942871525,
+      "section_depth_m": 0.9929826267316457,
+      "max_depth_on_route_m": 5.324166434946392,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          24834.375,
+          -32421.875
+        ],
+        "radius_m": 102.03017323321568,
+        "nearest_m": 68.49384096398741,
+        "sill_m": 1247.296585528333,
+        "relief_m": 4.866221931653627,
+        "capacity_m3": 1878.576728593008,
+        "below_sill_m3": 1878.576728593008,
+        "wet_area_m2": 2446.748745870419,
+        "connected_volume_m3": 0.0
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "radius_m": 83.22127882939554,
+        "nearest_m": 53.033008588991066,
+        "sill_m": 1244.8627915198629,
+        "relief_m": 1.0357668569104135,
+        "capacity_m3": 38.36123914678613,
+        "below_sill_m3": 38.36123914678613,
+        "wet_area_m2": 167.98362177435476,
+        "connected_volume_m3": 38.36123914678613
+      },
+      "actual_world_day_rain": 63.2,
+      "original_triangle_proof": {
+        "node": 6068,
+        "phase": "opening",
+        "day": 85,
+        "certified_horizontal_lower_bound_m": 8.928676794869983,
+        "constructed_deep_path_m": 8.928676794869983,
+        "original_gate_chord_m": 8.928676794869983,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 4,
+        "deepest_route_endpoints": [
+          [
+            24833.308071596053,
+            -32422.941928403947
+          ],
+          [
+            24827.77683130498,
+            -32415.97316869502
+          ]
+        ],
+        "minimum_verified_width_at_gates_m": 0.984769780990279,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
+      "near_reference_floor": {
+        "floor_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "radius_m": 52.179078661854504,
+        "nearest_m": 46.85416203497828,
+        "sill_m": 1245.253884919594,
+        "relief_m": 0.5383969963122581,
+        "capacity_m3": 14.540128462047592,
+        "below_sill_m3": 14.540128462047592,
+        "wet_area_m2": 95.81113438978028,
+        "connected_volume_m3": 14.540128462047592
+      },
+      "near_reference_flux": {
+        "floor_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "nearest_m": 46.85416203497828,
+        "retained_m3": 14.540128462047592,
+        "connected_retained_m3": 14.540128462047592,
+        "wet_area_m2": 95.81113438978028,
+        "rim_to_floor_m": 0.5383969963122581,
+        "surface_in_m3s": 17.963627660515254,
+        "surface_out_m3s": 17.966326936373775,
+        "submerged_in_m3s": 17.96326980432432,
+        "submerged_out_m3s": 17.966326936373775,
+        "weakest_face_from_gauge_m3s": 11.799213033989782,
+        "weakest_face_toward_gauge_m3s": 11.799213033989782
+      }
+    },
+    "own_weather_normal": {
+      "node": 6068,
+      "bed": "stable-wide-six-birth/native-85",
+      "clock": "mature-three",
+      "phase": "normal",
+      "day": 1872,
+      "flux_m3s": 1.2482842526816624,
+      "wet_width_m": 7.363188368455158,
+      "largest_continuous_registered_water_width_m": 7.363188368455158,
+      "section_depth_m": 0.5903028803456891,
+      "max_depth_on_route_m": 5.994892853514784,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          24834.375,
+          -32421.875
+        ],
+        "radius_m": 102.03017323321568,
+        "nearest_m": 68.49384096398741,
+        "sill_m": 1247.3017841540393,
+        "relief_m": 5.76124229158745,
+        "capacity_m3": 1673.942773772548,
+        "below_sill_m3": 1673.942773772548,
+        "wet_area_m2": 1864.6985796169806,
+        "connected_volume_m3": 0.0
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "radius_m": 48.93394782765846,
+        "nearest_m": 47.14505541411528,
+        "sill_m": 1245.0774807553535,
+        "relief_m": 1.0988365473074282,
+        "capacity_m3": 121.87755602379492,
+        "below_sill_m3": 121.87755602379492,
+        "wet_area_m2": 439.6613611285464,
+        "connected_volume_m3": 121.87755602379492
+      },
+      "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6068,
+        "phase": "normal",
+        "day": 1872,
+        "certified_horizontal_lower_bound_m": 12.673069989862771,
+        "constructed_deep_path_m": 13.194880756794852,
+        "original_gate_chord_m": 12.673069989862771,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 6,
+        "deepest_route_endpoints": [
+          [
+            25037.5,
+            -32449.298927132906
+          ],
+          [
+            25025.0,
+            -32448.19428957821
+          ]
+        ],
+        "minimum_verified_width_at_gates_m": 0.7290063174742267,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
+      "near_reference_floor": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "radius_m": 48.93394782765846,
+        "nearest_m": 47.14505541411528,
+        "sill_m": 1245.0774807553535,
+        "relief_m": 1.0988365473074282,
+        "capacity_m3": 121.87755602379492,
+        "below_sill_m3": 121.87755602379492,
+        "wet_area_m2": 439.6613611285464,
+        "connected_volume_m3": 121.87755602379492
+      }
+    },
+    "gravity_all_normal": {
+      "node": 6068,
+      "bed": "stable-wide-equilibrated/native-0",
+      "clock": "test-ordinary-normal-whole",
+      "phase": "normal",
+      "day": 1087,
+      "flux_m3s": 1.0525558940381523,
+      "wet_width_m": 7.242114276608314,
+      "largest_continuous_registered_water_width_m": 7.242114276608314,
+      "section_depth_m": 0.570399993699084,
+      "max_depth_on_route_m": 5.978236426588637,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          24834.375,
+          -32421.875
+        ],
+        "radius_m": 102.03017323321568,
+        "nearest_m": 68.49384096398741,
+        "sill_m": 1247.3017841540393,
+        "relief_m": 5.76124229158745,
+        "capacity_m3": 1673.942773772548,
+        "below_sill_m3": 1673.942773772548,
+        "wet_area_m2": 1864.6985796169806,
+        "connected_volume_m3": 0.0
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "radius_m": 48.93394782765846,
+        "nearest_m": 47.14505541411528,
+        "sill_m": 1245.0774807553535,
+        "relief_m": 1.0988365473074282,
+        "capacity_m3": 121.87755602379492,
+        "below_sill_m3": 121.87755602379492,
+        "wet_area_m2": 439.6613611285464,
+        "connected_volume_m3": 121.87755602379492
+      },
+      "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6068,
+        "phase": "normal",
+        "day": 1087,
+        "certified_horizontal_lower_bound_m": 12.670776527918061,
+        "constructed_deep_path_m": 13.187232345534312,
+        "original_gate_chord_m": 12.670776527918061,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 6,
+        "deepest_route_endpoints": [
+          [
+            25037.5,
+            -32449.311351477052
+          ],
+          [
+            25025.0,
+            -32448.214516984168
+          ]
+        ],
+        "minimum_verified_width_at_gates_m": 0.7080899391061815,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
+      "near_reference_floor": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "radius_m": 48.93394782765846,
+        "nearest_m": 47.14505541411528,
+        "sill_m": 1245.0774807553535,
+        "relief_m": 1.0988365473074282,
+        "capacity_m3": 121.87755602379492,
+        "below_sill_m3": 121.87755602379492,
+        "wet_area_m2": 439.6613611285464,
+        "connected_volume_m3": 121.87755602379492
+      },
+      "near_reference_flux": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "nearest_m": 47.14505541411528,
+        "retained_m3": 121.87755602379492,
+        "connected_retained_m3": 121.87755602379492,
+        "wet_area_m2": 439.6613611285464,
+        "rim_to_floor_m": 1.0988365473074282,
+        "surface_in_m3s": 1.0835740830299938,
+        "surface_out_m3s": 1.0837428496098698,
+        "submerged_in_m3s": 1.0835272282681008,
+        "submerged_out_m3s": 1.0837428496098698,
+        "weakest_face_from_gauge_m3s": 0.8317503793245011,
+        "weakest_face_toward_gauge_m3s": 0.0
+      }
+    },
+    "own_weather_dry": {
+      "node": 6068,
+      "bed": "stable-wide-six-birth/native-85",
+      "clock": "mature-three",
+      "phase": "dry",
+      "day": 1045,
+      "flux_m3s": 0.14099893406539377,
+      "wet_width_m": 6.618181898535842,
+      "largest_continuous_registered_water_width_m": 6.618181898535842,
+      "section_depth_m": 0.4676670153830855,
+      "max_depth_on_route_m": 4.302299382536603,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          24834.375,
+          -32421.875
+        ],
+        "radius_m": 102.03017323321568,
+        "nearest_m": 68.49384096398741,
+        "sill_m": 1247.3017841540393,
+        "relief_m": 5.76124229158745,
+        "capacity_m3": 1673.942773772548,
+        "below_sill_m3": 1673.942773772548,
+        "wet_area_m2": 1864.6985796169806,
+        "connected_volume_m3": 0.0
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          24759.375,
+          -32371.875
+        ],
+        "radius_m": 51.87876492361783,
+        "nearest_m": 46.97905118241534,
+        "sill_m": 1245.3256463405107,
+        "relief_m": 0.43884130894730333,
+        "capacity_m3": 17.576452088941636,
+        "below_sill_m3": 17.576452088941636,
+        "wet_area_m2": 131.7104073604235,
+        "connected_volume_m3": 17.576452088941636
+      },
+      "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6068,
+        "phase": "dry",
+        "day": 1045,
+        "certified_horizontal_lower_bound_m": 12.65176744693127,
+        "constructed_deep_path_m": 13.121844665612723,
+        "original_gate_chord_m": 12.65176744693127,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 6,
+        "deepest_route_endpoints": [
+          [
+            25037.5,
+            -32449.41757547349
+          ],
+          [
+            25025.0,
+            -32448.387509952045
+          ]
+        ],
+        "minimum_verified_width_at_gates_m": 0.5292086154509896,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
+      "near_reference_floor": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "radius_m": 48.93394782765846,
+        "nearest_m": 47.14505541411528,
+        "sill_m": 1245.0774807553535,
+        "relief_m": 1.0988365473074282,
+        "capacity_m3": 121.87755602379492,
+        "below_sill_m3": 121.87755602379492,
+        "wet_area_m2": 439.6613611285464,
+        "connected_volume_m3": 0.0
+      }
+    },
+    "gravity_all_dry": {
+      "node": 6068,
+      "bed": "stable-wide-equilibrated/native-0",
+      "clock": "test-ordinary-dry-whole",
+      "phase": "dry",
+      "day": 1045,
+      "flux_m3s": 0.11033449371989433,
+      "wet_width_m": 6.580338024502906,
+      "largest_continuous_registered_water_width_m": 6.580338024502906,
+      "section_depth_m": 0.4614967589279786,
+      "max_depth_on_route_m": 4.2905385944432055,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          24834.375,
+          -32421.875
+        ],
+        "radius_m": 102.03017323321568,
+        "nearest_m": 68.49384096398741,
+        "sill_m": 1247.3017841540393,
+        "relief_m": 5.76124229158745,
+        "capacity_m3": 1673.942773772548,
+        "below_sill_m3": 1673.942773772548,
+        "wet_area_m2": 1864.6985796169806,
+        "connected_volume_m3": 0.0
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          24759.375,
+          -32371.875
+        ],
+        "radius_m": 51.87876492361783,
+        "nearest_m": 46.97905118241534,
+        "sill_m": 1245.3256463405107,
+        "relief_m": 0.43884130894730333,
+        "capacity_m3": 17.576452088941636,
+        "below_sill_m3": 17.576452088941636,
+        "wet_area_m2": 131.7104073604235,
+        "connected_volume_m3": 17.576452088941636
+      },
+      "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6068,
+        "phase": "dry",
+        "day": 1045,
+        "certified_horizontal_lower_bound_m": 12.650216877966052,
+        "constructed_deep_path_m": 13.116342359032584,
+        "original_gate_chord_m": 12.650216877966052,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 6,
+        "deepest_route_endpoints": [
+          [
+            25037.5,
+            -32449.4265160203
+          ],
+          [
+            25025.0,
+            -32448.40207200591
+          ]
+        ],
+        "minimum_verified_width_at_gates_m": 0.5141511209741468,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
+      "near_reference_floor": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "radius_m": 48.93394782765846,
+        "nearest_m": 47.14505541411528,
+        "sill_m": 1245.0774807553535,
+        "relief_m": 1.0988365473074282,
+        "capacity_m3": 121.87755602379492,
+        "below_sill_m3": 121.87755602379492,
+        "wet_area_m2": 439.6613611285464,
+        "connected_volume_m3": 0.0
+      },
+      "near_reference_flux": {
+        "floor_xz": [
+          24746.875,
+          -32353.125
+        ],
+        "nearest_m": 47.14505541411528,
+        "retained_m3": 121.87755602379492,
+        "connected_retained_m3": 0.0,
+        "wet_area_m2": 439.6613611285464,
+        "rim_to_floor_m": 1.0988365473074282,
+        "surface_in_m3s": 0.11114572006786577,
+        "surface_out_m3s": 0.1111370396144001,
+        "submerged_in_m3s": 0.0007833193776648137,
+        "submerged_out_m3s": 0.0044599077863352096,
+        "weakest_face_from_gauge_m3s": 0.08784694751877063,
+        "weakest_face_toward_gauge_m3s": 0.0
+      }
+    },
+    "same_final_bed_opening": {
+      "node": 6068,
+      "bed": "stable-storm/native-0.3125",
+      "clock": "test-opening-whole",
+      "phase": "opening",
+      "day": 85,
+      "flux_m3s": 17.850441213872926,
+      "wet_width_m": 11.420391373100397,
+      "largest_continuous_registered_water_width_m": 11.420391373100397,
+      "section_depth_m": 0.9900070095354749,
+      "max_depth_on_route_m": 5.3460879575864055,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          24834.375,
+          -32421.875
+        ],
+        "radius_m": 102.03017323321568,
+        "nearest_m": 68.49384096398741,
+        "sill_m": 1247.2966119966763,
+        "relief_m": 4.866248399996948,
+        "capacity_m3": 1878.4817200225457,
+        "below_sill_m3": 1878.4817200225457,
+        "wet_area_m2": 2446.475048341691,
+        "connected_volume_m3": 0.0
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "radius_m": 83.22127882939554,
+        "nearest_m": 53.033008588991066,
+        "sill_m": 1244.8633861556227,
+        "relief_m": 1.0395201106098284,
+        "capacity_m3": 38.49442210007708,
+        "below_sill_m3": 38.49442210007708,
+        "wet_area_m2": 168.41979291572096,
+        "connected_volume_m3": 38.49442210007708
+      },
+      "actual_world_day_rain": 63.2,
+      "original_triangle_proof": {
+        "node": 6068,
+        "phase": "opening",
+        "day": 85,
+        "certified_horizontal_lower_bound_m": 6.448388215618918,
+        "constructed_deep_path_m": 6.552336410617999,
+        "original_gate_chord_m": 6.448388215618918,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 3,
+        "deepest_route_endpoints": [
+          [
+            25025.0,
+            -32448.100314794898
+          ],
+          [
+            25018.75,
+            -32449.687516917922
+          ]
+        ],
+        "minimum_verified_width_at_gates_m": 0.6249661641537055,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
+      "near_reference_floor": {
+        "floor_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "radius_m": 52.179078661854504,
+        "nearest_m": 46.85416203497828,
+        "sill_m": 1245.2545963159685,
+        "relief_m": 0.5383669952207129,
+        "capacity_m3": 14.5610044469531,
+        "below_sill_m3": 14.5610044469531,
+        "wet_area_m2": 96.18925706803253,
+        "connected_volume_m3": 14.5610044469531
+      },
+      "near_reference_flux": {
+        "floor_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "nearest_m": 46.85416203497828,
+        "retained_m3": 14.5610044469531,
+        "connected_retained_m3": 14.5610044469531,
+        "wet_area_m2": 96.18925706803253,
+        "rim_to_floor_m": 0.5383669952207129,
+        "surface_in_m3s": 17.850559276314108,
+        "surface_out_m3s": 17.850303225140596,
+        "submerged_in_m3s": 17.850463566470168,
+        "submerged_out_m3s": 17.850303225140596,
+        "weakest_face_from_gauge_m3s": 12.283200776619562,
+        "weakest_face_toward_gauge_m3s": 12.283200776619562
+      }
+    },
+    "same_final_bed_normal": {
+      "node": 6068,
+      "bed": "stable-storm/native-0.3125",
+      "clock": "test-ordinary-normal-whole",
+      "phase": "normal",
+      "day": 1087,
+      "flux_m3s": 1.0520196741894727,
+      "wet_width_m": 6.777353859844503,
+      "largest_continuous_registered_water_width_m": 6.777353859844503,
+      "section_depth_m": 0.30297124966409683,
+      "max_depth_on_route_m": 5.0385758677211925,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          24834.375,
+          -32421.875
+        ],
+        "radius_m": 102.03017323321568,
+        "nearest_m": 68.49384096398741,
+        "sill_m": 1247.2966119966763,
+        "relief_m": 4.866248399996948,
+        "capacity_m3": 1878.4817200225457,
+        "below_sill_m3": 1878.4817200225457,
+        "wet_area_m2": 2446.475048341691,
+        "connected_volume_m3": 0.0
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          24709.375,
+          -32309.375
+        ],
+        "radius_m": 83.22127882939554,
+        "nearest_m": 53.033008588991066,
+        "sill_m": 1244.8633861556227,
+        "relief_m": 1.0395201106098284,
+        "capacity_m3": 38.49442210007708,
+        "below_sill_m3": 38.49442210007708,
+        "wet_area_m2": 168.41979291572096,
+        "connected_volume_m3": 38.49442210007708
+      },
+      "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6068,
+        "phase": "normal",
+        "day": 1087,
+        "certified_horizontal_lower_bound_m": 3.3106104227052082,
+        "constructed_deep_path_m": 3.3188967523625923,
+        "original_gate_chord_m": 3.310610422705208,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 2,
+        "deepest_route_endpoints": [
+          [
+            24834.375,
+            -32418.75
+          ],
+          [
+            24831.25,
+            -32417.657060673722
+          ]
+        ],
+        "minimum_verified_width_at_gates_m": 2.1858786525565894,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
+      "transporting_branches": {
+        "node": 6068,
+        "phase": "normal",
+        "day": 1087,
+        "total_q_m3s": 1.0520196741894727,
+        "fixed_primary_m": 3.310610422705208,
+        "all_transport_lanes": {
+          "0": {
+            "minimum_connection_m3s": 1e-09,
+            "span_lower_bound_m": 7.476395155036523,
+            "constructed_path_m": 10.58227753246139,
+            "minimum_whole_face_flow_on_path_m3s": 0.1119335893481572,
+            "weakest_connection_to_registered_cut_m3s": 0.1119335893481572,
+            "minimum_deep_width_m": 2.1861099910713486,
+            "endpoints": [
+              [
+                24837.5,
+                -32420.155712576157
+              ],
+              [
+                24830.156945004463,
+                -32418.75
+              ]
+            ],
+            "gates": 3
+          },
+          "0.05": {
+            "minimum_connection_m3s": 0.05260098370947364,
+            "span_lower_bound_m": 7.476395155036523,
+            "constructed_path_m": 10.58227753246139,
+            "minimum_whole_face_flow_on_path_m3s": 0.1119335893481572,
+            "weakest_connection_to_registered_cut_m3s": 0.1119335893481572,
+            "minimum_deep_width_m": 2.1861099910713486,
+            "endpoints": [
+              [
+                24837.5,
+                -32420.155712576157
+              ],
+              [
+                24830.156945004463,
+                -32418.75
+              ]
+            ],
+            "gates": 3
+          },
+          "0.1": {
+            "minimum_connection_m3s": 0.10520196741894727,
+            "span_lower_bound_m": 7.476395155036523,
+            "constructed_path_m": 10.58227753246139,
+            "minimum_whole_face_flow_on_path_m3s": 0.1119335893481572,
+            "weakest_connection_to_registered_cut_m3s": 0.1119335893481572,
+            "minimum_deep_width_m": 2.1861099910713486,
+            "endpoints": [
+              [
+                24837.5,
+                -32420.155712576157
+              ],
+              [
+                24830.156945004463,
+                -32418.75
+              ]
+            ],
+            "gates": 3
+          },
+          "0.25": {
+            "minimum_connection_m3s": 0.2630049185473682,
+            "span_lower_bound_m": 3.3106104227052082,
+            "constructed_path_m": 3.3188967523625923,
+            "minimum_whole_face_flow_on_path_m3s": 0.48839021045470754,
+            "weakest_connection_to_registered_cut_m3s": 0.28972323034419745,
+            "minimum_deep_width_m": 2.1858786525565894,
+            "endpoints": [
+              [
+                24834.375,
+                -32418.75
+              ],
+              [
+                24831.25,
+                -32417.657060673722
+              ]
+            ],
+            "gates": 2
+          },
+          "0.5": {
+            "minimum_connection_m3s": 0.5260098370947364,
+            "span_lower_bound_m": 0.0,
+            "constructed_path_m": 0.0,
+            "minimum_whole_face_flow_on_path_m3s": 0.0,
+            "weakest_connection_to_registered_cut_m3s": 0.0,
+            "minimum_deep_width_m": 0.0,
+            "endpoints": [],
+            "gates": 0
+          }
+        },
+        "flowing_deep_interfaces": 19,
+        "scope": "within the same 1250 m registered valley radius, actual positive transfer linked to any observed forward crossing of the original transect; discharge thresholds use whole measured faces, not unmeasured flow confined below 3 m; span is a lower bound between two distinct gates, no stagnant pond diameter counted"
+      },
+      "near_reference_floor": {
+        "floor_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "radius_m": 52.179078661854504,
+        "nearest_m": 46.85416203497828,
+        "sill_m": 1245.2545963159685,
+        "relief_m": 0.5383669952207129,
+        "capacity_m3": 14.5610044469531,
+        "below_sill_m3": 14.5610044469531,
+        "wet_area_m2": 96.18925706803253,
+        "connected_volume_m3": 14.5610044469531
+      },
+      "near_reference_flux": {
+        "floor_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "nearest_m": 46.85416203497828,
+        "retained_m3": 14.5610044469531,
+        "connected_retained_m3": 14.5610044469531,
+        "wet_area_m2": 96.18925706803253,
+        "rim_to_floor_m": 0.5383669952207129,
+        "surface_in_m3s": 1.0520200698359903,
+        "surface_out_m3s": 1.0520547505595477,
+        "submerged_in_m3s": 1.0520160441373005,
+        "submerged_out_m3s": 0.7713957232036687,
+        "weakest_face_from_gauge_m3s": 0.8482942372773686,
+        "weakest_face_toward_gauge_m3s": 0.8482942372773686
+      }
+    },
+    "same_final_bed_dry": {
+      "node": 6068,
+      "bed": "stable-storm/native-0.3125",
+      "clock": "test-ordinary-dry-whole",
+      "phase": "dry",
+      "day": 1045,
+      "flux_m3s": 0.11034897118432013,
+      "wet_width_m": 5.107413651399978,
+      "largest_continuous_registered_water_width_m": 5.107413651399979,
+      "section_depth_m": 0.1486703458415377,
+      "max_depth_on_route_m": 4.950837921226139,
+      "largest_retained_within100m": {
+        "floor_xz": [
+          24834.375,
+          -32421.875
+        ],
+        "radius_m": 102.03017323321568,
+        "nearest_m": 68.49384096398741,
+        "sill_m": 1247.2966119966763,
+        "relief_m": 4.866248399996948,
+        "capacity_m3": 1878.4817200225457,
+        "below_sill_m3": 1878.4817200225457,
+        "wet_area_m2": 2446.475048341691,
+        "connected_volume_m3": 0.0
+      },
+      "largest_fully_joined_within100m": {
+        "floor_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "radius_m": 52.179078661854504,
+        "nearest_m": 46.85416203497828,
+        "sill_m": 1245.2545963159685,
+        "relief_m": 0.5383669952207129,
+        "capacity_m3": 14.5610044469531,
+        "below_sill_m3": 14.5610044469531,
+        "wet_area_m2": 96.18925706803253,
+        "connected_volume_m3": 14.5610044469531
+      },
+      "actual_world_day_rain": null,
+      "original_triangle_proof": {
+        "node": 6068,
+        "phase": "dry",
+        "day": 1045,
+        "certified_horizontal_lower_bound_m": 3.291264348314105,
+        "constructed_deep_path_m": 3.301256329423703,
+        "original_gate_chord_m": 3.291264348314105,
+        "failed_internal_connections": 0,
+        "extra_face_components": 0,
+        "number_of_original_triangles": 2,
+        "deepest_route_endpoints": [
+          [
+            24834.375,
+            -32418.75
+          ],
+          [
+            24831.25,
+            -32417.717141824603
+          ]
+        ],
+        "minimum_verified_width_at_gates_m": 2.0657163507900504,
+        "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+      },
+      "transporting_branches": {
+        "node": 6068,
+        "phase": "dry",
+        "day": 1045,
+        "total_q_m3s": 0.11034897118432013,
+        "fixed_primary_m": 3.291264348314105,
+        "all_transport_lanes": {
+          "0": {
+            "minimum_connection_m3s": 1e-09,
+            "span_lower_bound_m": 7.39625920456208,
+            "constructed_path_m": 10.539996868803204,
+            "minimum_whole_face_flow_on_path_m3s": 0.014153795731002027,
+            "weakest_connection_to_registered_cut_m3s": 0.014153795731002027,
+            "minimum_deep_width_m": 2.0659349721448756,
+            "endpoints": [
+              [
+                24837.5,
+                -32420.03958707262
+              ],
+              [
+                24830.217032513927,
+                -32418.75
+              ]
+            ],
+            "gates": 3
+          },
+          "0.05": {
+            "minimum_connection_m3s": 0.005517448559216007,
+            "span_lower_bound_m": 7.39625920456208,
+            "constructed_path_m": 10.539996868803204,
+            "minimum_whole_face_flow_on_path_m3s": 0.014153795731002027,
+            "weakest_connection_to_registered_cut_m3s": 0.014153795731002027,
+            "minimum_deep_width_m": 2.0659349721448756,
+            "endpoints": [
+              [
+                24837.5,
+                -32420.03958707262
+              ],
+              [
+                24830.217032513927,
+                -32418.75
+              ]
+            ],
+            "gates": 3
+          },
+          "0.1": {
+            "minimum_connection_m3s": 0.011034897118432014,
+            "span_lower_bound_m": 7.39625920456208,
+            "constructed_path_m": 10.539996868803204,
+            "minimum_whole_face_flow_on_path_m3s": 0.014153795731002027,
+            "weakest_connection_to_registered_cut_m3s": 0.014153795731002027,
+            "minimum_deep_width_m": 2.0659349721448756,
+            "endpoints": [
+              [
+                24837.5,
+                -32420.03958707262
+              ],
+              [
+                24830.217032513927,
+                -32418.75
+              ]
+            ],
+            "gates": 3
+          },
+          "0.25": {
+            "minimum_connection_m3s": 0.027587242796080033,
+            "span_lower_bound_m": 3.291264348314105,
+            "constructed_path_m": 3.301256329423703,
+            "minimum_whole_face_flow_on_path_m3s": 0.05182326786035397,
+            "weakest_connection_to_registered_cut_m3s": 0.03005670070200707,
+            "minimum_deep_width_m": 2.0657163507900504,
+            "endpoints": [
+              [
+                24834.375,
+                -32418.75
+              ],
+              [
+                24831.25,
+                -32417.717141824603
+              ]
+            ],
+            "gates": 2
+          },
+          "0.5": {
+            "minimum_connection_m3s": 0.055174485592160066,
+            "span_lower_bound_m": 0.0,
+            "constructed_path_m": 0.0,
+            "minimum_whole_face_flow_on_path_m3s": 0.0,
+            "weakest_connection_to_registered_cut_m3s": 0.0,
+            "minimum_deep_width_m": 0.0,
+            "endpoints": [],
+            "gates": 0
+          }
+        },
+        "flowing_deep_interfaces": 19,
+        "scope": "within the same 1250 m registered valley radius, actual positive transfer linked to any observed forward crossing of the original transect; discharge thresholds use whole measured faces, not unmeasured flow confined below 3 m; span is a lower bound between two distinct gates, no stagnant pond diameter counted"
+      },
+      "near_reference_floor": {
+        "floor_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "radius_m": 52.179078661854504,
+        "nearest_m": 46.85416203497828,
+        "sill_m": 1245.2545963159685,
+        "relief_m": 0.5383669952207129,
+        "capacity_m3": 14.5610044469531,
+        "below_sill_m3": 14.5610044469531,
+        "wet_area_m2": 96.18925706803253,
+        "connected_volume_m3": 14.5610044469531
+      },
+      "near_reference_flux": {
+        "floor_xz": [
+          24746.875,
+          -32359.375
+        ],
+        "nearest_m": 46.85416203497828,
+        "retained_m3": 14.5610044469531,
+        "connected_retained_m3": 14.5610044469531,
+        "wet_area_m2": 96.18925706803253,
+        "rim_to_floor_m": 0.5383669952207129,
+        "surface_in_m3s": 0.11035157650928108,
+        "surface_out_m3s": 0.11034756031674588,
+        "submerged_in_m3s": 0.0,
+        "submerged_out_m3s": 0.007948161524571942,
+        "weakest_face_from_gauge_m3s": 0.08961063192039531,
+        "weakest_face_toward_gauge_m3s": 0.08961063192039531
+      }
     }
   },
   "formation": {
@@ -2444,6 +4842,55 @@
         "runtime_s": 130.84399999998277
       },
       "birth_series": "year0-wide-weather"
+    },
+    "stable-wide-grid32": {
+      "ledger": {
+        "years": 6,
+        "gravel_in": 8627.950050260886,
+        "gravel_out": 4852.060052963311,
+        "gravel_residual": -9.094947017729282e-13,
+        "external_source_residual_m3": 3.128661774098873e-10,
+        "upstream_buffer_m3": 15217.84169752638,
+        "tributary_buffers_m3": 69.77057499590433,
+        "steps": 7416,
+        "days_completed": 2016,
+        "last_forcing_day": 3023,
+        "small_reverse_roundoff_days": 0
+      },
+      "checkpoint": {
+        "completed_days": 2016,
+        "years": 6.0,
+        "steps": 7416,
+        "runtime_s": 719.1410000000033
+      },
+      "birth_series": "year0-wide-weather"
+    },
+    "stable-storm": {
+      "days": 0.3125,
+      "retries": 51,
+      "steps": 189,
+      "sediment_in_m3": 0.0,
+      "sediment_out_m3": 0.0,
+      "change_within100_m": 3.1104976676862393,
+      "water_residual_m3": -6.984919309616089e-09,
+      "sediment_residual_m3": -8.403944207202585e-12,
+      "seconds": 2710.1720000000205,
+      "worst_accepted_change_m": 0.1996944174574562,
+      "last_interval_s": 45.863119542598724,
+      "external_sediment_source": 0.0
+    },
+    "all_gravel_repose": {
+      "transferred_m3": 5778.640668950765,
+      "export_m3": 0.0,
+      "residual_m3": 5.487277299209836e-13,
+      "remaining_excess_m": 0.0009989760862909591,
+      "seeds": 2065,
+      "max_changes_m": {
+        "100": 0.0,
+        "500": 0.2844330000452757,
+        "1250": 5.185703766131238
+      },
+      "anchor_change_m": 0.0
     }
   }
 }

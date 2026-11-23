@@ -340,12 +340,32 @@
         ]
       ]
     },
+    "strip-1000-12.5-100-1-conditioned-50-face-load-before-wide-history-0.03-0.035-0.56973481-50.json": {
+      "days": 2016,
+      "max_solid_water_ratio": 0.0005056330259211914,
+      "annual_net_potential_m3": 2478.5081015022424,
+      "nonzero_net_forward_noons": 66,
+      "annual_forward_m3": 2478.5081015022424,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 2.3455073133866112e-06,
+      "supercritical_share_on_joined": 0.0
+    },
     "strip-1000-12.5-100-1-conditioned-50-face-load-before-wide-history-0.04-0.035-0.62707429-50.json": {
       "days": 2016,
       "max_solid_water_ratio": 0.00048783481288344494,
       "annual_net_potential_m3": 1416.3421658051536,
       "nonzero_net_forward_noons": 31,
       "annual_forward_m3": 1416.3421658051536,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 2.3455073133866112e-06,
+      "supercritical_share_on_joined": 0.0
+    },
+    "strip-1000-12.5-100-1-conditioned-50-face-load-before-wide-history-0.08-0.035-0.7900641-50.json": {
+      "days": 2016,
+      "max_solid_water_ratio": 0.00029821188523180756,
+      "annual_net_potential_m3": 387.33711099401717,
+      "nonzero_net_forward_noons": 2,
+      "annual_forward_m3": 387.33711099401717,
       "annual_reverse_m3": 0.0,
       "free_overfall_share": 2.3455073133866112e-06,
       "supercritical_share_on_joined": 0.0
@@ -380,7 +400,27 @@
       "free_overfall_share": 2.6089978975860112e-05,
       "supercritical_share_on_joined": 0.0
     },
+    "strip-1000-12.5-100-1-conditioned-50-face-load-year0-wide-weather-0.03-0.035-0.56973481-50.json": {
+      "days": 86,
+      "max_solid_water_ratio": 3.2901878995505196e-05,
+      "annual_net_potential_m3": 145.83103734965508,
+      "nonzero_net_forward_noons": 1,
+      "annual_forward_m3": 145.83103734965508,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 0.028861354376772938,
+      "supercritical_share_on_joined": 0.0
+    },
     "strip-1000-12.5-100-1-conditioned-50-face-load-year0-wide-weather-0.04-0.035-0.62707429-50.json": {
+      "days": 86,
+      "max_solid_water_ratio": 0.0,
+      "annual_net_potential_m3": 0.0,
+      "nonzero_net_forward_noons": 0,
+      "annual_forward_m3": 0.0,
+      "annual_reverse_m3": 0.0,
+      "free_overfall_share": 0.028861354376772938,
+      "supercritical_share_on_joined": 0.0
+    },
+    "strip-1000-12.5-100-1-conditioned-50-face-load-year0-wide-weather-0.08-0.035-0.7900641-50.json": {
       "days": 86,
       "max_solid_water_ratio": 0.0,
       "annual_net_potential_m3": 0.0,
@@ -622,6 +662,18 @@
       "original_day": 1162,
       "station_m": -450.0,
       "unspent_day_seconds": 18217.68221851579
+    },
+    "grain-bound-30-r24/reached-unowned-channel.json": {
+      "accepted_year": 0.7261904761904762,
+      "original_day": 1252,
+      "station_m": -450.0,
+      "unspent_day_seconds": 86399.9999999997
+    },
+    "grain-bound-80-r24/reached-unowned-channel.json": {
+      "accepted_year": 1.6994594431176364,
+      "original_day": 1579,
+      "station_m": -450.0,
+      "unspent_day_seconds": 84812.58251776629
     },
     "past-up1250/reached-unowned-channel.json": {
       "accepted_year": 0.5665242574405238,

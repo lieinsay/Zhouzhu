@@ -1,0 +1,48 @@
+{
+  "snapshot": "6068/stable-storm-hydraulic-end/native-0.3125",
+  "clock": "original day 85, 07:30",
+  "spawn_xz": [
+    24790.0,
+    -32330.0
+  ],
+  "eye_direction_xz": [
+    -1.0,
+    0.0
+  ],
+  "near_pool": {
+    "floor_xz": [
+      24709.375,
+      -32309.375
+    ],
+    "radius_m": 83.22127882939554,
+    "nearest_m": 53.033008588991066,
+    "sill_m": 1244.8627915198629,
+    "relief_m": 1.0357668569104135,
+    "capacity_m3": 38.36123914678613,
+    "below_sill_m3": 38.36123914678613,
+    "wet_area_m2": 167.98362177435476,
+    "connected_volume_m3": 38.36123914678613
+  },
+  "larger_pool": {
+    "floor_xz": [
+      24834.375,
+      -32421.875
+    ],
+    "radius_m": 102.03017323321568,
+    "nearest_m": 68.49384096398741,
+    "sill_m": 1247.296585528333,
+    "relief_m": 4.866221931653627,
+    "capacity_m3": 1878.576728593008,
+    "below_sill_m3": 1878.576728593008,
+    "wet_area_m2": 2446.748745870419,
+    "connected_volume_m3": 0.0
+  },
+  "water_depth_bands_m": [
+    0.01,
+    0.5,
+    1.0,
+    3.0
+  ],
+  "contour_interval_m": 5.0,
+  "png_sha256": "c873d3f4882fa99658c299ffced014a948b453c68f4a3e43d5baeb6e5b1fb231"
+}

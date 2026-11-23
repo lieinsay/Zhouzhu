@@ -12,4 +12,16 @@
 
 六年前史试验使用 `stable_study.py`、`calendar_reach.py` 和 `birth_year_bed.py`。其中 `face_feeder.py` 在原生过水面量砂砾通量，`gravity_strip.py` 扩展砂砾可滑到的地形。`selected-tests.json` 汇总所选方案与同一批普通岛的结果。`triangle-witnesses.npz` 给出深水路线依次穿过的真实床面三角形、两端的世界坐标和当地水位。`verify.py` 在原三角形中分别计算两端深度，逐段验证相接并重算长度。`6068-fixed-sites.json` 单独追踪登记潭底和深段的固定坐标，`6068-pool-paths.json` 追踪枯水时经过跌水面的实际流量。
 
+本机的原始输入、来沙记录和区域地貌已生成后，可在生成器根目录重放下列两个试验。驱动默认使用生成器当前编译的 `_core`。需要指定相同版本的隔离内核时，将 `SKYISLE_LOCAL_KERNEL` 设为对应扩展的完整路径。
+
+```powershell
+$python = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
+$trial = '../../build/ordinary-valleys-20261123'
+& $python -B "$trial/stable_study.py" 6068 network-feed-50 before-wide-history stable-wide-six --years 6 --rings 24 --birth-series year0-wide-weather
+& $python -B "$trial/lake_fill_trial.py" 30
+& $python -B '../../docs/water-evidence/20261123-ordinary/verify.py'
+```
+
 `6320-lake.json` 与 `6320-lake-geometry.npz` 同时保存三档地形试验和两档实体回填压力试验。`fines_budget.py` 追踪成熟地貌年的真实细泥来源，`lake_fill_trial.py` 将有限来沙全数回填到原湖最低处，在新床面上解同一段枯水天气。复算脚本检查三角形积分得到的水量、水宽、细料与水的局部收支。
+
+`6068-valley-map.png` 从真正的 7:30 水面和岩土三角形生成。`6068-flood-locations.json` 分别登记雨前潭底、雨后最近的小洼和原镜头中能看见的小潭。`6068-nearby-hollow.json` 及同名 `.npz` 另外保存原镜头之外深潭的单一连通水体和横截线。`grain-conditions.json` 检验岩性供料和同一水流面在不同砂砾粒径下的活动情况。

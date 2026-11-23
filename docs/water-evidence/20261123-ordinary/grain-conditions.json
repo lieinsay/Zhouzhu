@@ -1,0 +1,309 @@
+{
+  "regional": {
+    "6068": {
+      "node": 6068,
+      "known_source_diameter_mm": [
+        40,
+        30,
+        80,
+        65,
+        30
+      ],
+      "net_coarse_import_at_registered_upstream_cut_m3yr": 3952.6491153929273,
+      "net_by_last_positive_erosion_site_lithology_m3yr": [
+        67.24392622547504,
+        1680.6450876145348,
+        664.9280917953882,
+        1539.8320097575306,
+        0.0,
+        0.0
+      ],
+      "unlabelled_new_bank_or_external_islandwide_m3yr": 996.1386363772552,
+      "maximum_local_label_error_m3yr": 1.8189894035458565e-12,
+      "source_scope": "class zero keeps unlabelled incoming bank and lateral material; other classes describe the last net addition in that lithology, with proportional removal during net deposition. Grain provenance inside inherited colluvium is unknown"
+    },
+    "6067": {
+      "node": 6067,
+      "known_source_diameter_mm": [
+        40,
+        30,
+        80,
+        65,
+        30
+      ],
+      "net_coarse_import_at_registered_upstream_cut_m3yr": 4272.948607139796,
+      "net_by_last_positive_erosion_site_lithology_m3yr": [
+        101.39729294520532,
+        2010.7302950069582,
+        997.880337258645,
+        1162.9406819289868,
+        0.0,
+        0.0
+      ],
+      "unlabelled_new_bank_or_external_islandwide_m3yr": 1183.8924188995677,
+      "maximum_local_label_error_m3yr": 1.8189894035458565e-12,
+      "source_scope": "class zero keeps unlabelled incoming bank and lateral material; other classes describe the last net addition in that lithology, with proportional removal during net deposition. Grain provenance inside inherited colluvium is unknown"
+    },
+    "6070": {
+      "node": 6070,
+      "known_source_diameter_mm": [
+        40,
+        30,
+        80,
+        65,
+        30
+      ],
+      "net_coarse_import_at_registered_upstream_cut_m3yr": 2097.5847930180685,
+      "net_by_last_positive_erosion_site_lithology_m3yr": [
+        81.11541795904803,
+        504.44838058671473,
+        496.74646356479917,
+        1015.2745309075066,
+        0.0,
+        0.0
+      ],
+      "unlabelled_new_bank_or_external_islandwide_m3yr": 870.3213403062482,
+      "maximum_local_label_error_m3yr": 9.094947017729282e-13,
+      "source_scope": "class zero keeps unlabelled incoming bank and lateral material; other classes describe the last net addition in that lithology, with proportional removal during net deposition. Grain provenance inside inherited colluvium is unknown"
+    },
+    "6062": {
+      "node": 6062,
+      "known_source_diameter_mm": [
+        40,
+        30,
+        80,
+        65,
+        30
+      ],
+      "net_coarse_import_at_registered_upstream_cut_m3yr": 1447.366239499647,
+      "net_by_last_positive_erosion_site_lithology_m3yr": [
+        23.072809435845276,
+        403.91903399936496,
+        118.7516758690381,
+        901.6227201953989,
+        0.0,
+        0.0
+      ],
+      "unlabelled_new_bank_or_external_islandwide_m3yr": 339.0400126218803,
+      "maximum_local_label_error_m3yr": 2.2737367544323206e-13,
+      "source_scope": "class zero keeps unlabelled incoming bank and lateral material; other classes describe the last net addition in that lithology, with proportional removal during net deposition. Grain provenance inside inherited colluvium is unknown"
+    },
+    "6320": {
+      "node": 6320,
+      "known_source_diameter_mm": [
+        40,
+        30,
+        80,
+        65,
+        30
+      ],
+      "net_coarse_import_at_registered_upstream_cut_m3yr": 2459.4109065981042,
+      "net_by_last_positive_erosion_site_lithology_m3yr": [
+        42.39437036286993,
+        1304.7939373761455,
+        479.24011350763266,
+        632.9824853514561,
+        0.0,
+        0.0
+      ],
+      "unlabelled_new_bank_or_external_islandwide_m3yr": 622.7580366273614,
+      "maximum_local_label_error_m3yr": 4.547473508864641e-13,
+      "source_scope": "class zero keeps unlabelled incoming bank and lateral material; other classes describe the last net addition in that lithology, with proportional removal during net deposition. Grain provenance inside inherited colluvium is unknown"
+    }
+  },
+  "observed_water_probes": {
+    "opening": {
+      "pre_rain_floor": {
+        "xz": [
+          24746.875,
+          -32353.125
+        ],
+        "lith_at_anchor": 1,
+        "rates_by_source_median_mm": {
+          "30": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          },
+          "40": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          },
+          "65": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          },
+          "80": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          }
+        },
+        "water_in_m3s": -0.0,
+        "water_out_m3s": 0.0
+      },
+      "visible_after_rain": {
+        "xz": [
+          24709.375,
+          -32309.375
+        ],
+        "lith_at_anchor": 2,
+        "rates_by_source_median_mm": {
+          "30": {
+            "potential_in_solid_m3s": 0.0037252846011992693,
+            "potential_out_solid_m3s": 0.011401564713945305,
+            "mobile_faces": 4
+          },
+          "40": {
+            "potential_in_solid_m3s": 0.0019440307827021197,
+            "potential_out_solid_m3s": 0.006729406316968338,
+            "mobile_faces": 3
+          },
+          "65": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.00041531221928709503,
+            "mobile_faces": 1
+          },
+          "80": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          }
+        },
+        "water_in_m3s": 18.979445599423673,
+        "water_out_m3s": 18.98087665120343
+      }
+    },
+    "normal": {
+      "pre_rain_floor": {
+        "xz": [
+          24746.875,
+          -32353.125
+        ],
+        "lith_at_anchor": 1,
+        "rates_by_source_median_mm": {
+          "30": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          },
+          "40": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          },
+          "65": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          },
+          "80": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          }
+        },
+        "water_in_m3s": -0.0,
+        "water_out_m3s": 0.0
+      },
+      "visible_after_rain": {
+        "xz": [
+          24709.375,
+          -32309.375
+        ],
+        "lith_at_anchor": 2,
+        "rates_by_source_median_mm": {
+          "30": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          },
+          "40": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          },
+          "65": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          },
+          "80": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          }
+        },
+        "water_in_m3s": 1.0807620217636045,
+        "water_out_m3s": 1.0808728755388806
+      }
+    },
+    "dry": {
+      "pre_rain_floor": {
+        "xz": [
+          24746.875,
+          -32353.125
+        ],
+        "lith_at_anchor": 1,
+        "rates_by_source_median_mm": {
+          "30": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          },
+          "40": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          },
+          "65": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          },
+          "80": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          }
+        },
+        "water_in_m3s": -0.0,
+        "water_out_m3s": 0.0
+      },
+      "visible_after_rain": {
+        "xz": [
+          24709.375,
+          -32309.375
+        ],
+        "lith_at_anchor": 2,
+        "rates_by_source_median_mm": {
+          "30": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          },
+          "40": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          },
+          "65": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          },
+          "80": {
+            "potential_in_solid_m3s": -0.0,
+            "potential_out_solid_m3s": 0.0,
+            "mobile_faces": 0
+          }
+        },
+        "water_in_m3s": 0.11059381653392958,
+        "water_out_m3s": 0.11058874996144483
+      }
+    }
+  },
+  "boundary": "four separate uniform-grain endmembers on the exact same wet faces; capacities are conditional, cannot all be added or interpreted as actual delivered sediment"
+}
