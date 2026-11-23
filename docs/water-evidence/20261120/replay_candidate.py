@@ -147,9 +147,36 @@ def story_section(state, head, volume):
     return dict(total_wet_width_m=float(sum(widths)), maximum_depth_m=float(deepest))
 
 
+def western_lake(mesh, head, volume):
+    """在固定湖址寻找真实溢口，积分有水且低于该溢口的原生面。"""
+    state = mesh.state()
+    nodes = state['nodes']
+    position = np.array([6387.5, -14487.5])
+    probe = int(np.linalg.norm(nodes[:, :2] - position, axis=1).argmin())
+    np.testing.assert_allclose(nodes[probe, :2], position, atol=1e-6, rtol=0.)
+    basin = mesh.depression_at(probe)
+    inside = np.zeros(len(nodes), dtype=bool)
+    inside[np.asarray(basin['nodes'], dtype=int)] = True
+    triangles = state['triangles']
+    selected = triangles[inside[triangles[:, :3]].any(axis=1) & (volume[triangles[:, 3]] > 0)]
+    vertices = selected[:, :3]
+    surfaces = np.zeros((len(selected), 14))
+    surfaces[:, 1] = 1.
+    surfaces[:, 2::4] = nodes[vertices, 0]
+    surfaces[:, 3::4] = nodes[vertices, 1]
+    surfaces[:, 4::4] = nodes[vertices, 2] + nodes[vertices, 3]
+    surfaces[:, 5::4] = np.minimum(head[selected[:, 3]], basin['spill_level_m'])[:, None]
+    wet = core.watershed_wet_faces(surfaces)[:, 2:].reshape(-1, 3, 4)
+    sides = wet[:, 1:, :2] - wet[:, :1, :2]
+    area = .5 * abs(sides[:, 0, 0] * sides[:, 1, 1] - sides[:, 0, 1] * sides[:, 1, 0])
+    depth = (wet[:, :, 3] - wet[:, :, 2]).mean(axis=1)
+    return dict(probe_xz_m=position.tolist(), sill_m=basin['spill_level_m'],
+                actual_wet_area_m2=float(area.sum()), actual_below_sill_m3=float(area @ depth))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('case', choices=['6068-covered', '4398-covered', '6068-valley', '6068-inherited'])
+    parser.add_argument('case', choices=['6068-covered', '4398-covered', '6068-valley', '6068-inherited', '4398-main'])
     parser.add_argument('--source', type=Path, required=True, help='含 initial.npz、source.json 与六年天气的岛群目录')
     parser.add_argument('--save-bed', type=Path, help='可选的新文件，保存原生顶点与三角面')
     args = parser.parse_args()
@@ -174,6 +201,8 @@ def main():
                   water_residual_m3=result['residual'], water_inventory_m3=result['final'], outlet_m3=result['outlet'])
     if node == 6068:
         output['section'] = story_section(mesh.state(), result['moment_stage'], result['moment_volume'])
+    if args.case == '4398-main':
+        output['western_lake'] = western_lake(mesh, result['moment_stage'], result['moment_volume'])
     print(json.dumps(output, ensure_ascii=False, indent=2))
 
 
