@@ -40,6 +40,12 @@ func source_check(session, selected: String) -> void:
 		worst_ground=maxf(worst_ground,absf(ground-float(check_point.bed)))
 		worst_water=maxf(worst_water,absf(float(water.get("depth",0.))-float(check_point.depth)))
 	check(worst_ground<.015 and worst_water<.015,"床面/水深回读超差 %s %.5f %.5f"%[selected,worst_ground,worst_water])
+	for sample in data.current_probes:
+		var river: Dictionary=world.get_river_at(sample.x,sample.z)
+		check(absf(float(river.get("depth",0.))-sample.depth_m)<.001,"现场水深与源值不符 "+selected)
+		check(river.has("current_speed_m_s")==bool(sample.current_known),"流速观测标志与源值不符 "+selected)
+		if sample.current_known and river.has("current_speed_m_s"):
+			check(absf(float(river.current_x_m_s)-sample.x_m_s)<.0001 and absf(float(river.current_z_m_s)-sample.z_m_s)<.0001,"现场流速与源值不符 "+selected)
 	var weather: Dictionary=world.get_weather_at(24790.,-32330.,float(data.probes[0].bed))
 	var weather_file:=FileAccess.get_file_as_string("res://planet/seed42/groups/6068/weather.tsv")
 	var weather_row:=PackedStringArray()

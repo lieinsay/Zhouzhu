@@ -45,6 +45,7 @@ varying float v_fall;
 varying float v_speed;
 varying float v_ice;
 varying vec2 v_ripple_uv;
+varying flat vec2 v_current;
 
 void vertex() {
 	bool snapshot_face = source_snapshot || CUSTOM1.w > 0.5;
@@ -61,7 +62,7 @@ void vertex() {
 	float half_w = depth <= 0.0 ? 0.0
 			: depth <= bank_depth ? flat_half + (half_bank - flat_half) * sqrt(depth / bank_depth)
 								  : min(half_bank + (depth - bank_depth) / floodplain_slope, half_bank + floodplain);
-	if (source_rivers) {
+	if (source_rivers && !snapshot_face) {
 		float wet = CUSTOM2.w > 0.5 ? round(4.0 * smoothstep(0.75, 1.25, CUSTOM0.z / max(stream_threshold, 1e-6))) / 4.0 : 1.0;
 		flow = max(0.0, basin_runoff[clamp(int(CUSTOM2.z), 0, 255)]) * wet;
 		depth = CUSTOM2.y * pow(flow, station_depth_exp);
@@ -78,6 +79,7 @@ void vertex() {
 	// Snapshot UV is world x/z. Keep the strip clipping coordinate separate
 	// from the optical map, whose lateral coordinate must not be forced to 0.
 	v_ripple_uv = snapshot_face ? UV : vec2(v_along, v_lateral);
+	v_current = snapshot_face && CUSTOM2.z > 0.5 ? CUSTOM2.xy : vec2(0.0);
 	v_fall = CUSTOM1.y;
 	float ice_index = wx_elev_row(bed, 0).g;
 	float freeze = bank_depth < ice_small_depth ? 8.0 : 20.0;
@@ -95,7 +97,22 @@ void fragment() {
 		discard;
 	}
 	float ripple = water_ripple_fade(v_ripple_uv.x, v_ripple_uv.y) * (1.0 - v_ice);
-	NORMAL_MAP = water_ripple_map(v_ripple_uv.x, v_ripple_uv.y, water_time * v_speed, ripple);
+	if (v_snapshot > 0.5) {
+		// Finite depth bounds wave steepness (Miche). The longest resolved
+		// ripple has k = 0.9 rad/m. A millimetre film cannot carry lake waves.
+		float max_slope = 0.446 * tanh(0.9 * v_depth);
+		vec2 current = v_current * (1.0 - v_ice);
+		float a = fract(TIME * 0.5), b = fract(a + 0.5);
+		vec2 uv_a = v_ripple_uv - current * (2.0 * a);
+		vec2 uv_b = v_ripple_uv - current * (2.0 * b);
+		vec2 slope_a = 2.0 * water_ripple_map(uv_a.x, uv_a.y, 0.0, ripple).xy - vec2(1.0);
+		vec2 slope_b = 2.0 * water_ripple_map(uv_b.x, uv_b.y, 0.0, ripple).xy - vec2(1.0);
+		vec2 slope = mix(slope_a, slope_b, abs(2.0 * a - 1.0));
+		slope *= min(1.0, max_slope / max(length(slope), 1e-8));
+		NORMAL_MAP = vec3(0.5 + 0.5 * slope, 1.0);
+	} else {
+		NORMAL_MAP = water_ripple_map(v_ripple_uv.x, v_ripple_uv.y, water_time * v_speed, ripple);
+	}
 	vec4 trans = water_transmit(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
 	vec3 albedo;
 	vec3 emission;

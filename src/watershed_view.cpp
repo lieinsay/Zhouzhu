@@ -13,18 +13,28 @@ RiverChunkKey chunk_of(const WaterBedFace& f,double chunk) {
 bool parse_watershed_view(const uint8_t* data,size_t size,const WorldGrid& grid,
     std::shared_ptr<const WatershedGeometry>& out,std::string& error) {
     out.reset();
-    if(size<8 || std::memcmp(data,"ZWS1",4)!=0) {error="流域快照头无效";return false;}
+    if(size<8) {error="流域快照头无效";return false;}
+    const bool with_current=std::memcmp(data,"ZWS2",4)==0;
+    if(!with_current && std::memcmp(data,"ZWS1",4)!=0) {error="流域快照头无效";return false;}
+    const size_t columns=with_current?17:14, stride=columns*sizeof(double);
     uint32_t count;std::memcpy(&count,data+4,4);
-    if(count>16000000 || size!=8+size_t(count)*14*sizeof(double)) {error="流域快照长度无效";return false;}
+    if(count>16000000 || size!=8+size_t(count)*stride) {error="流域快照长度无效";return false;}
     auto g=std::make_shared<WatershedGeometry>();g->x0=grid.x0;g->z0=grid.z0;g->res=grid.res;
     g->background=skyisle::GridD(grid.rows,grid.cols);g->islands=skyisle::Grid<int16_t>(grid.rows,grid.cols);
     for(size_t k=0;k<grid.height.size();++k) {g->background.v[k]=grid.height[k];g->islands.v[k]=grid.island[k];}
     g->faces.reserve(count);
     for(size_t k=0;k<count;++k) {
-        double a[14];std::memcpy(a,data+8+k*sizeof(a),sizeof(a));
+        double a[17]{};std::memcpy(a,data+8+k*stride,stride);
         for(double v:a)if(!std::isfinite(v)) {error="流域快照含非有限数";return false;}
         if(a[0]<0 || a[0]>255 || a[0]!=std::floor(a[0]) || (a[1]!=1 && a[1]!=2 && a[1]!=3)) {error="流域快照岛号或水域类别无效";return false;}
         WaterBedFace f;f.island=int(a[0]);f.kind=int(a[1]);
+        if(with_current) {
+            if((a[16]!=0 && a[16]!=1) || (a[16]==0 && (a[14]!=0 || a[15]!=0)) ||
+               !std::isfinite(static_cast<float>(a[14])) || !std::isfinite(static_cast<float>(a[15]))) {
+                error="流域快照的流速或有效标志无效";return false;
+            }
+            f.flow_x=a[14];f.flow_z=a[15];f.current_known=a[16]==1;
+        }
         for(int j=0;j<3;++j) f.v[j]={a[2+j*4],a[3+j*4],a[4+j*4],a[5+j*4]};
         for(const auto& v:f.v) if(v.x<grid.min_x() || v.x>grid.max_x() || v.z<grid.min_z() || v.z>grid.max_z()) {error="流域快照超出原生栅格";return false;}
         g->faces.push_back(f);
@@ -59,9 +69,8 @@ RiverMesh watershed_river_mesh(const WatershedGeometry& source,const RiverChunkK
             m.tangents.insert(m.tangents.end(),{float(tangent_scale),float(gx*tangent_scale),0,1});
             m.uvs.insert(m.uvs.end(),{float(v.x),float(v.z)});
             m.custom0.insert(m.custom0.end(),{float(v.bed),float(std::max(0.0,v.stage-v.bed)),0,1e12f});
-            // Snapshot water has no invented current speed; the surface optical
-            // renderer remains shared. A future velocity export can animate it.
-            m.custom1.insert(m.custom1.end(),{0,0,0,f.kind==3?2.f:1.f});m.custom2.insert(m.custom2.end(),{0,0,0,0});
+            m.custom1.insert(m.custom1.end(),{0,0,0,f.kind==3?2.f:1.f});
+            m.custom2.insert(m.custom2.end(),{float(f.flow_x),float(f.flow_z),f.current_known?1.f:0.f,0});
             if(m.positions.size()==3)m.min_y=m.max_y=v.stage;else {m.min_y=std::min(m.min_y,v.stage);m.max_y=std::max(m.max_y,v.stage);}
         }
         m.indices.insert(m.indices.end(),{base,base+1,base+2});

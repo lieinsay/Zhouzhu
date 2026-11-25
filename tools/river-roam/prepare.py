@@ -166,17 +166,25 @@ def weather_tsv(base, yearly, year):
     return ('\n'.join(header)+'\n').encode('utf-8')
 
 
-def export_moment(phase, evidence, game, weather, stations, source_ids, source_height, nearest):
-    stored = evidence['water']
-    prefix = '6068/marker/weather/6068/storm-half-hour'
-    if phase == 'opening':
-        key = prefix+'-hydraulic-end/native-85.3125/chronological/opening-acceptance.json'
+def export_moment(phase, evidence, game, weather, stations, source_ids, source_height, nearest, water_sources=None):
+    if water_sources is not None:
+        proof=water_sources['snapshots'][phase]
+        bed=ROOT/proof['source_bed_directory']
     else:
-        key = prefix+f'/native-85.3125/first-playable-year/{phase}-acceptance.json'
-    proof = stored[key]
-    window = ROOT/proof['native_window']; bed = (STUDY/key).parent.parent
+        prefix = '6068/marker/weather/6068/storm-half-hour'
+        if phase == 'opening':
+            key = prefix+'-hydraulic-end/native-85.3125/chronological/opening-acceptance.json'
+        else:
+            key = prefix+f'/native-85.3125/first-playable-year/{phase}-acceptance.json'
+        proof = evidence['water'][key]
+        bed = (STUDY/key).parent.parent
+    window = ROOT/proof['native_window']
     if digest(bed/'mesh.npz') != proof['source_bed_sha256'] or digest(window/(phase+'.npz')) != proof['source_water_sha256']:
         raise ValueError(f'{phase} 床面或水面与归档实测不一致')
+    if water_sources is not None:
+        for path in (bed/'mesh.json',bed/'final-passage-map.npz',window/'water-subdivision.npy'):
+            if digest(path)!=proof['hydraulic_inputs_sha256'][path.name]:
+                raise ValueError(f'{phase} {path.name} 与建立水力网格时的来源不一致')
     mesh = mesh_at(bed, window)
     state = mesh.state(); nodes = state['nodes']
     with np.load(window/(phase+'.npz')) as frame:
@@ -185,6 +193,7 @@ def export_moment(phase, evidence, game, weather, stations, source_ids, source_h
         flux = frame['flow']
         inventory = float(frame['volume'].sum())
     faces = mesh.flow_surface_geometry(stage,volume,flux)
+    current = mesh.surface_current(stage,volume,flux)[state['triangles'][:,3]]
     clipped_faces = core.watershed_wet_faces(faces)
     wet = clipped_faces[:,2:].reshape(-1,3,4)
     u,v,w = wet[:,0],wet[:,1],wet[:,2]
@@ -199,10 +208,13 @@ def export_moment(phase, evidence, game, weather, stations, source_ids, source_h
     day = int(proof['day']); hour = 7.5 if phase=='opening' else 12.
     world = read(original/'world.json')
     world['hydro'].update(watershed_snapshot=1,watershed_island=ISLAND,year=day//336,day_of_year=day%336,hour=hour)
-    geometry_bytes = b'ZWS1'+struct.pack('<I',len(faces))+faces.astype('<f8',copy=False).tobytes()
+    records = np.column_stack((faces,current)).astype('<f8',copy=False)
+    geometry_bytes = b'ZWS2'+struct.pack('<I',len(faces))+records.tobytes()
     surface_sha = hashlib.sha256(geometry_bytes).hexdigest()
     world['source'].update(river_roam=phase,bed_sha256=proof['source_bed_sha256'],water_sha256=proof['source_water_sha256'],
-                           water_surface_model='conservative-slope-runoff-v1',surface_geometry_sha256=surface_sha)
+                           water_surface_model='conservative-slope-runoff-v1',surface_geometry_sha256=surface_sha,
+                           current_model='signed-face-discharge-v1')
+    if water_sources is not None:world['source']['terrain_model']=water_sources['terrain_model']
     weather_bytes = weather_tsv((original/'weather.tsv').read_bytes(),weather,day//336)
     path = game/'roam'/(phase+'.zip')
     with zipfile.ZipFile(path,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=1) as pack:
@@ -223,11 +235,20 @@ def export_moment(phase, evidence, game, weather, stations, source_ids, source_h
     queries = np.c_[points,np.full(len(points),ISLAND)]
     samples=core.watershed_geometry_probe(np.ascontiguousarray(height,dtype=np.float64),np.ascontiguousarray(ids),*grid,faces,queries)
     probes = [dict(x=float(x),z=float(z),bed=float(result[0]),depth=max(0.,float(result[1]-result[0]))) for (x,z),result in zip(points,samples)]
+    vertices=faces[:,2:].reshape(-1,3,4)
+    centres=vertices.mean(axis=1)
+    current_probes=[]
+    for target in [[24140.,-32210.],[24110.,-32250.],[24071.,-32302.],[24167.,-32174.]]:
+        idx=int(np.argmin(np.sum((centres[:,:2]-target)**2,axis=1)))
+        x,z,bed_z,stage_z=centres[idx]
+        current_probes.append(dict(x=float(x),z=float(z),depth_m=max(0.,float(stage_z-bed_z)),
+                              current_known=bool(current[idx,2] and stage_z>bed_z),
+                              x_m_s=float(current[idx,0]),z_m_s=float(current[idx,1])))
     np.testing.assert_allclose(probes[0]['depth'],proof['player_footprint']['depth_at_original_player_m'],atol=1e-6)
     print(phase,day,hour,round(inventory),probes[0],flush=True)
     return dict(day=day,hour=hour,inventory_m3=inventory,wet_area_m2=float(area.sum()),triangles=len(faces),
                 bed_sha256=proof['source_bed_sha256'],water_sha256=proof['source_water_sha256'],surface_geometry_sha256=surface_sha,
-                runoff_triangles=int(np.count_nonzero(faces[:,1]==3)),weather_label=WEATHER_TYPES[int(weather[f'type_{day//336}'][day%336])],
+                current_probes=current_probes,runoff_triangles=int(np.count_nonzero(faces[:,1]==3)),weather_label=WEATHER_TYPES[int(weather[f'type_{day//336}'][day%336])],
                 rain_mm=float(weather[f'precip_mm_{day//336}'][day%336]),probes=probes)
 
 
@@ -238,9 +259,13 @@ def write_launchers(directory, game, exe):
         (directory/('6068-'+name+'.cmd')).write_bytes(cmd.replace('\n','\r\n').encode('ascii'))
 
 
-def prepare(out):
+def prepare(out, water_sources_path=None):
     import xml.etree.ElementTree as ET
     evidence = read(EVIDENCE)
+    water_sources=read(water_sources_path) if water_sources_path is not None else None
+    if water_sources is not None and (set(water_sources['snapshots'])!={'opening','normal','dry'} or
+            water_sources['weather_sha256']!=evidence['input_receipts']['6068']['weather_sha256']):
+        raise ValueError('三份水情须来自同一岛群的真实天气')
     original = ROOT/'game'
     game = out/'game'
     if game.resolve() == original.resolve() or original.resolve() in game.resolve().parents:
@@ -270,7 +295,7 @@ def prepare(out):
     _,nearest=core.nearest_propagate((source_ids>=0).astype(np.uint8),max(source_ids.shape),100.,None)
     with np.load(source) as weather:
         for phase in ('opening','normal','dry'):
-            result[phase]=export_moment(phase,evidence,game,weather,stations,source_ids,source_height,nearest)
+            result[phase]=export_moment(phase,evidence,game,weather,stations,source_ids,source_height,nearest,water_sources)
             result[phase]['neighbor_river_xz'] = [float(preserved_point[1]),float(preserved_point[2])]
     (roam/'moments.json').write_bytes(encode(result))
     exe=ET.parse(RIDER).find('.//configuration').get('RUN_PATH')
@@ -285,4 +310,6 @@ def prepare(out):
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,default=PLAYABLE)
-    prepare(parser.parse_args().output.resolve())
+    parser.add_argument('--water-sources',type=Path,help='通过原位复核的地形和三份真实水情来源')
+    options=parser.parse_args()
+    prepare(options.output.resolve(),options.water_sources)

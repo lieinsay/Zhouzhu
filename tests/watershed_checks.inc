@@ -10,6 +10,24 @@ void test_watershed_view() {
     bytes.append(reinterpret_cast<const char*>(values),sizeof(values));
     std::shared_ptr<const skyisle::island::WatershedGeometry> source;std::string error;
     check(parse_watershed_view(reinterpret_cast<const uint8_t*>(bytes.data()),bytes.size(),g,source,error),"接受有限原生床面/水位包");
+    std::string moving_bytes="ZWS2";
+    moving_bytes.append(reinterpret_cast<const char*>(&count),sizeof(count));
+    const double measured[3]={.35,-.12,1.};
+    for(const auto& row:values) {
+        moving_bytes.append(reinterpret_cast<const char*>(row),sizeof(row));
+        moving_bytes.append(reinterpret_cast<const char*>(measured),sizeof(measured));
+    }
+    std::shared_ptr<const skyisle::island::WatershedGeometry> moving;
+    check(parse_watershed_view(reinterpret_cast<const uint8_t*>(moving_bytes.data()),moving_bytes.size(),g,moving,error),"读取有符号流速和观测标志");
+    if(moving) {
+        const skyisle::island::WaterBedFace* picked=nullptr;
+        const double level=moving->stage(30,22,0,nullptr,&picked);
+        check(level==20.5 && picked && picked->current_known && picked->flow_z==-.12,"脚下水面和流向取同一个源面");
+        const auto current_mesh=watershed_river_mesh(*moving,watershed_chunks(*moving,512).front(),512);
+        check(!current_mesh.empty() && current_mesh.custom2[0]==.35f && current_mesh.custom2[1]==-.12f && current_mesh.custom2[2]==1.f,"裁切后的湿区网格保留源流向与流速");
+    }
+    moving_bytes.resize(moving_bytes.size()-sizeof(double));
+    check(!parse_watershed_view(reinterpret_cast<const uint8_t*>(moving_bytes.data()),moving_bytes.size(),g,moving,error),"截断的流速快照解析失败");
     WorldIsland island;island.rim_m=20;island.max_shore_m=1000;
     WorldTerrain terrain(g,{island},42);terrain.set_watershed(source);
     check(std::fabs(terrain.sample_raw(30,22).top-15)<1e-10,"生产地形查询直接读取源三角面");
