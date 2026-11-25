@@ -2460,7 +2460,7 @@ String GroupWorld::map_location_text(const Vector3 &p_global) const {
             text += vformat(String(U" · 脚下径流水深 %s mm"), String::num(depth*1000.,1));
         else text += vformat(String(U" · 脚下水深 %s m"), String::num(depth, 2));
         if(river.has("current_speed_m_s"))
-            text += vformat(String(U" · 流速 %s m/s"),String::num(double(river["current_speed_m_s"]),2));
+            text += vformat(String(U" · 平均流速 %s m/s"),String::num(double(river["current_speed_m_s"]),2));
     } else if (!river.is_empty()) {
         const double flow = river["flow"];
         const String state = !bool(river["wet"]) ? String(U"断流了，河床是干的")

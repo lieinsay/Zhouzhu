@@ -82,6 +82,8 @@ def prepare(a):
  print('prepared',a.node,sorted(initial),flush=True)
 
 def evolve(a):
+ if a.submerged_bedload and not hasattr(_core,'local_submerged_bedload_model_id'):
+  raise RuntimeError('请重编支持过水洼地来沙计算的生成器内核')
  if a.loose_repose and not hasattr(_core,'local_loose_repose_model_id'):raise RuntimeError('请重编支持显式松散砂砾守恒搬运的原生内核；旧内核不能静默忽略该试验')
  if not hasattr(_core,'local_solid_model_id'):raise RuntimeError('请重编包含岩溶送沙点上限及有限岩石供沙的原生内核；旧演化核只能保留作诊断，不能静默生成本批样板')
  model_id=_core.local_solid_model_id()
@@ -116,8 +118,9 @@ def evolve(a):
  def progress(step,years):
   seconds=time.monotonic()-start;write(out/'solid-progress.json',dict(pid=os.getpid(),step=step,years=years,seconds=seconds));print(a.node,a.refinement,'accepted step',step,'years',years,'seconds',seconds,flush=True)
  flat=flat_config(s['config']);flat['num']['local.loose_repose']=float(a.loose_repose)
+ flat['num']['local.submerged_bedload']=float(a.submerged_bedload)
  ledger=mesh.evolve(_core.make_config(flat),42,progress);save_mesh(mesh,out)
- write(out/'solid-ledger.json',dict(**ledger,model_id=model_id,seconds=time.monotonic()-start,kernel_sha256=kernel_sha,loose_repose=a.loose_repose,loose_repose_model_id=_core.local_loose_repose_model_id() if a.loose_repose else None,loose_friction_deg=s['config']['surface']['slide_friction_deg'] if a.loose_repose else None))
+ write(out/'solid-ledger.json',dict(**ledger,model_id=model_id,seconds=time.monotonic()-start,kernel_sha256=kernel_sha,loose_repose=a.loose_repose,loose_repose_model_id=_core.local_loose_repose_model_id() if a.loose_repose else None,loose_friction_deg=s['config']['surface']['slide_friction_deg'] if a.loose_repose else None,submerged_bedload_model=_core.local_submerged_bedload_model_id() if a.submerged_bedload else None))
  print('evolved',a.node,a.refinement,json.dumps(ledger),flush=True)
 
 def appearance(a):
@@ -230,11 +233,13 @@ def main():
  p.add_argument('--refinement-mask',type=Path,help='evolve使用同源0/1栅格选数值加密域；不导入任何末态高程或剥蚀量')
  p.add_argument('--refinement-levels',type=Path,help='evolve使用同源四边形uint8档位1/2/4/8/16；共享边一致，不叠加旧二值提示的整格halo')
  p.add_argument('--loose-repose',action='store_true',help='evolve条件试验：按现有摩擦角逐步守恒搬运松散砂砾，不移动岩床；未标定，不用于事后拼断面')
+ p.add_argument('--submerged-bedload',action='store_true',help='evolve按来水、粗粒粒径和输沙能力分配过水洼地的来沙')
  p.add_argument('--water-threads',type=int,choices=range(1,33),default=1,help='water残差计算线程数；保持每格原有求和顺序及原接受阈值')
  p.add_argument('--water-active-set',choices=('full','front'),help='固定集水交接内核的数值控制体集合；默认full，front用于同一方程的干湿前缘核对；旧内核拒绝此显式选项')
  p.add_argument('--water-linear-solver',choices=('blocks','global'),help='同一方程的线性求解；新核默认按Jacobian实际依赖分块，global保留原方法核对；旧核拒绝显式选项')
  p.add_argument('--water-audit-region',type=Path,help='water被动核对指定水域库存与接受通量；JSON需含同水力网格mesh_sha及唯一cells，不能据此裁剪求解域')
  a=p.parse_args()
  if a.water_audit_region and a.action!='water':p.error('--water-audit-region only applies to water')
+ if a.submerged_bedload and a.action!='evolve':p.error('--submerged-bedload only applies to evolve')
  {'prepare':prepare,'evolve':evolve,'hydraulic':hydraulic,'water':hydro,'appearance':appearance}[a.action](a)
 if __name__=='__main__':main()
