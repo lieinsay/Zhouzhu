@@ -1,0 +1,66 @@
+{
+  "terrain_model": "delivered-gravel-through-pools-v1",
+  "weather_sha256": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+  "snapshots": {
+    "opening": {
+      "day": 85,
+      "native_window": "build/river-process-20261125/incoming/6068/bed-250/actual-weather",
+      "source_bed_directory": "build/river-process-20261125/incoming/6068/bed-250",
+      "source_bed_sha256": "36c24831a1f304ef10d1d73a26db11d6e570263dcd68815c071fbab2233d2da0",
+      "source_water_sha256": "702d8ccafd7d8781cb4b8ed2aa4cdef2c002ec04841af30f4e4e7f6b70192f95",
+      "player_footprint": {
+        "depth_at_original_player_m": 0.0
+      },
+      "hydraulic_inputs_sha256": {
+        "mesh.json": "3e0a7f3c9b6407689dbd7e73a25491a6abfbaa20b3dad1d055dfc848b150f770",
+        "final-passage-map.npz": "e78389cc4196ce15f59a8ee01a9f34952f75f3cb454cb6021116a80899724a89",
+        "water-subdivision.npy": "29273a394d0adf5455e1513312dc7b4a002cd145eea326ea9d0c16393047aa5e"
+      },
+      "ground_material": {
+        "configuration": "build/valley-network-20261124/6068/marker/common-input/source.json",
+        "configuration_sha256": "77221508028c7c1df1b2b2c63104e94bb2b64dd122965c2e7fbf6beadfd4cd25",
+        "alluvium_sha256": "abcb00965d80b108d76f67b5c48184d3499f650777e894b687957b1b26658b2e"
+      }
+    },
+    "normal": {
+      "day": 152,
+      "native_window": "build/river-process-20261125/incoming/6068/bed-250/actual-weather",
+      "source_bed_directory": "build/river-process-20261125/incoming/6068/bed-250",
+      "source_bed_sha256": "36c24831a1f304ef10d1d73a26db11d6e570263dcd68815c071fbab2233d2da0",
+      "source_water_sha256": "1433f2d79c05eadbe49e873da5d5004d2ab0a6fb9841a29ae4dc1e395b519541",
+      "player_footprint": {
+        "depth_at_original_player_m": 0.0
+      },
+      "hydraulic_inputs_sha256": {
+        "mesh.json": "3e0a7f3c9b6407689dbd7e73a25491a6abfbaa20b3dad1d055dfc848b150f770",
+        "final-passage-map.npz": "e78389cc4196ce15f59a8ee01a9f34952f75f3cb454cb6021116a80899724a89",
+        "water-subdivision.npy": "29273a394d0adf5455e1513312dc7b4a002cd145eea326ea9d0c16393047aa5e"
+      },
+      "ground_material": {
+        "configuration": "build/valley-network-20261124/6068/marker/common-input/source.json",
+        "configuration_sha256": "77221508028c7c1df1b2b2c63104e94bb2b64dd122965c2e7fbf6beadfd4cd25",
+        "alluvium_sha256": "abcb00965d80b108d76f67b5c48184d3499f650777e894b687957b1b26658b2e"
+      }
+    },
+    "dry": {
+      "day": 371,
+      "native_window": "build/river-process-20261125/incoming/6068/bed-250/actual-weather",
+      "source_bed_directory": "build/river-process-20261125/incoming/6068/bed-250",
+      "source_bed_sha256": "36c24831a1f304ef10d1d73a26db11d6e570263dcd68815c071fbab2233d2da0",
+      "source_water_sha256": "342395410514e0cee107361fa1777b4e0675c4eb2646ec7ddb39cfbd058dc969",
+      "player_footprint": {
+        "depth_at_original_player_m": 0.0
+      },
+      "hydraulic_inputs_sha256": {
+        "mesh.json": "3e0a7f3c9b6407689dbd7e73a25491a6abfbaa20b3dad1d055dfc848b150f770",
+        "final-passage-map.npz": "e78389cc4196ce15f59a8ee01a9f34952f75f3cb454cb6021116a80899724a89",
+        "water-subdivision.npy": "29273a394d0adf5455e1513312dc7b4a002cd145eea326ea9d0c16393047aa5e"
+      },
+      "ground_material": {
+        "configuration": "build/valley-network-20261124/6068/marker/common-input/source.json",
+        "configuration_sha256": "77221508028c7c1df1b2b2c63104e94bb2b64dd122965c2e7fbf6beadfd4cd25",
+        "alluvium_sha256": "abcb00965d80b108d76f67b5c48184d3499f650777e894b687957b1b26658b2e"
+      }
+    }
+  }
+}

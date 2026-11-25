@@ -20,7 +20,8 @@ EVIDENCE = ROOT / 'docs/water-evidence/20261124-regional-valley/observations.jso
 GROUP = 'planet/seed42/groups/6068/'
 ISLAND = 1
 RIDER = ROOT / '.run/zhouzhu.run.xml'
-PLAYABLE = ROOT / 'build/river-roam-fixed-20261125'
+PLAYABLE = ROOT / 'build/river-roam-alluvium-6068'
+DEFAULT_WATER_SOURCES = ROOT / 'docs/water-evidence/20261125-terrace-repair/playable-sources.json'
 sys.path.insert(0, str(TOOLS))
 from local_watershed_kernel import core
 from export_planet import WEATHER_TYPES
@@ -319,7 +320,18 @@ def write_launchers(directory, game, exe):
         (directory/('6068-'+name+'.cmd')).write_bytes(cmd.replace('\n','\r\n').encode('ascii'))
 
 
-def prepare(out, water_sources_path=None):
+def write_playable_launchers(out, game, exe):
+    write_launchers(out, game, exe)
+    if out != PLAYABLE:
+        return
+    for folder in ('river-roam-20261125', 'river-roam-fixed-20261125'):
+        previous = ROOT / 'build' / folder
+        marker = previous / 'game/roam/preview.id'
+        if marker.is_file() and marker.read_text('ascii') == '6068-regional-valley':
+            write_launchers(previous, game, exe)
+
+
+def prepare(out, water_sources_path=DEFAULT_WATER_SOURCES):
     import xml.etree.ElementTree as ET
     evidence = read(EVIDENCE)
     water_sources=read(water_sources_path) if water_sources_path is not None else None
@@ -361,17 +373,14 @@ def prepare(out, water_sources_path=None):
             result[phase]['neighbor_river_xz'] = [float(preserved_point[1]),float(preserved_point[2])]
     publish_bytes(roam/'moments.json',encode(result))
     exe=ET.parse(RIDER).find('.//configuration').get('RUN_PATH')
-    write_launchers(out,game,exe)
-    previous = ROOT/'build/river-roam-20261125'
-    marker = previous/'game/roam/preview.id'
-    if out==PLAYABLE and marker.is_file() and marker.read_text('ascii')=='6068-regional-valley':
-        write_launchers(previous,game,exe)
+    write_playable_launchers(out, game, exe)
     print('可玩项目',game,flush=True)
 
 
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,default=PLAYABLE)
-    parser.add_argument('--water-sources',type=Path,help='通过原位复核的地形和三份真实水情来源')
+    parser.add_argument('--water-sources',type=Path,default=DEFAULT_WATER_SOURCES,
+                        help='通过原位复核的地形和三份真实水情来源')
     options=parser.parse_args()
     prepare(options.output.resolve(),options.water_sources)

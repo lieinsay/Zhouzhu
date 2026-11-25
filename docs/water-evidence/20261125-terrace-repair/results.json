@@ -1,0 +1,2901 @@
+{
+  "trial": "6068 原剧情开局，岛形与实际天气固定，岩土从原始初态演化，水文从第 0 天空库存起算，首年在同一床面上连续求解。",
+  "generator_commit": "23ffc4b",
+  "game_geometry_commit": "eb509a9",
+  "source_inputs": {
+    "island_id": 1,
+    "raw_land_cells": 71048,
+    "mask_sha256": "1f8556b64a8b9628ea0851297e6e92bf70624f59ed7143859f4ecbda8c7e833e",
+    "spatial_rain_sha256": "2959bb3c63718a348f0551184412ba84ed257a894f0ba1bcce9ad19bfcfa807f",
+    "weather_sha256": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+    "source_island_area_km2": 710.48
+  },
+  "geological_run": {
+    "method": "marker",
+    "source_hash": "c528c23a553130963a394644172105ef2aec6597a9c3dca861cd1b08fbb47fc4",
+    "weather_hash": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+    "input_50m_hash": "18addfc9daa9e1d2b6cad390443e7523b8e2cb967abfedeb3931cd9a800febaa",
+    "variant": "incoming",
+    "years": 200000,
+    "step_yr": 250,
+    "kernel_sha256": "9b1b5e2206118253b322174c2d1ffa220042173011f1ca01a979833fd1265e09"
+  },
+  "original_rectangle_xz_m": [
+    [
+      24050,
+      -32345
+    ],
+    [
+      24200,
+      -32265
+    ]
+  ],
+  "original_published_site": {
+    "opening": {
+      "polygon_area_m2": 12000.0,
+      "wet_area_m2": 11683.443646557762,
+      "depth_5_to_20cm_area_m2": 9764.103720231991,
+      "stock_m3": 1862.3419174516953,
+      "points": {
+        "upper": {
+          "xz": [
+            24071.0,
+            -32302.0
+          ],
+          "ground_m": 1147.718030421948,
+          "depth_m": 0.12395623440056625
+        },
+        "bank_shot": {
+          "xz": [
+            24140.0,
+            -32210.0
+          ],
+          "ground_m": 1131.182032176036,
+          "depth_m": 0.0010432167814542481
+        },
+        "upper_shot": {
+          "xz": [
+            24110.0,
+            -32250.0
+          ],
+          "ground_m": 1147.69828219759,
+          "depth_m": 0.043996478597591704
+        },
+        "lower": {
+          "xz": [
+            24167.0,
+            -32174.0
+          ],
+          "ground_m": 1120.0174820771576,
+          "depth_m": 2.9255619591640425
+        },
+        "spawn": {
+          "xz": [
+            24790.0,
+            -32330.0
+          ],
+          "ground_m": 1147.9267410934922,
+          "depth_m": 0.2518640402026904
+        }
+      }
+    },
+    "normal": {
+      "polygon_area_m2": 12000.0,
+      "wet_area_m2": 11657.709219091113,
+      "depth_5_to_20cm_area_m2": 11507.815905427922,
+      "stock_m3": 813.042627196325,
+      "points": {
+        "upper": {
+          "xz": [
+            24071.0,
+            -32302.0
+          ],
+          "ground_m": 1147.718030421948,
+          "depth_m": 0.06910824091733048
+        },
+        "bank_shot": {
+          "xz": [
+            24140.0,
+            -32210.0
+          ],
+          "ground_m": 1131.182032176036,
+          "depth_m": 16.60476805082544
+        },
+        "upper_shot": {
+          "xz": [
+            24110.0,
+            -32250.0
+          ],
+          "ground_m": 1147.69828219759,
+          "depth_m": 0.08853178553840735
+        },
+        "lower": {
+          "xz": [
+            24167.0,
+            -32174.0
+          ],
+          "ground_m": 1120.0174820771576,
+          "depth_m": 27.76931817884588
+        },
+        "spawn": {
+          "xz": [
+            24790.0,
+            -32330.0
+          ],
+          "ground_m": 1147.9267410934922,
+          "depth_m": 0.0
+        }
+      }
+    },
+    "dry": {
+      "polygon_area_m2": 12000.0,
+      "wet_area_m2": 8571.297774013652,
+      "depth_5_to_20cm_area_m2": 0.0,
+      "stock_m3": 0.07375400387934954,
+      "points": {
+        "upper": {
+          "xz": [
+            24071.0,
+            -32302.0
+          ],
+          "ground_m": 1147.718030421948,
+          "depth_m": 2.3350846731773345e-06
+        },
+        "bank_shot": {
+          "xz": [
+            24140.0,
+            -32210.0
+          ],
+          "ground_m": 1131.182032176036,
+          "depth_m": 13.660920619011677
+        },
+        "upper_shot": {
+          "xz": [
+            24110.0,
+            -32250.0
+          ],
+          "ground_m": 1147.69828219759,
+          "depth_m": 1.138844254455762e-07
+        },
+        "lower": {
+          "xz": [
+            24167.0,
+            -32174.0
+          ],
+          "ground_m": 1120.0174820771576,
+          "depth_m": 24.825470718863926
+        },
+        "spawn": {
+          "xz": [
+            24790.0,
+            -32330.0
+          ],
+          "ground_m": 1147.9267410934922,
+          "depth_m": 0.0
+        }
+      }
+    }
+  },
+  "published_site": {
+    "opening": {
+      "polygon_area_m2": 12000.0,
+      "wet_area_m2": 7001.362774564472,
+      "depth_5_to_20cm_area_m2": 3301.387477759388,
+      "stock_m3": 1329.7081031547377,
+      "points": {
+        "upper": {
+          "xz": [
+            24071.0,
+            -32302.0
+          ],
+          "ground_m": 1144.8343422758799,
+          "depth_m": 0.0
+        },
+        "bank_shot": {
+          "xz": [
+            24140.0,
+            -32210.0
+          ],
+          "ground_m": 1128.4637284197158,
+          "depth_m": 2.241469657229345
+        },
+        "upper_shot": {
+          "xz": [
+            24110.0,
+            -32250.0
+          ],
+          "ground_m": 1142.1254527045012,
+          "depth_m": 0.02718042192464054
+        },
+        "lower": {
+          "xz": [
+            24167.0,
+            -32174.0
+          ],
+          "ground_m": 1120.851033626084,
+          "depth_m": 9.85417237048705
+        },
+        "spawn": {
+          "xz": [
+            24790.0,
+            -32330.0
+          ],
+          "ground_m": 1145.9164560445106,
+          "depth_m": 0.0
+        }
+      }
+    },
+    "normal": {
+      "polygon_area_m2": 12000.0,
+      "wet_area_m2": 6675.443909015834,
+      "depth_5_to_20cm_area_m2": 6468.326749950381,
+      "stock_m3": 416.9211842940958,
+      "points": {
+        "upper": {
+          "xz": [
+            24071.0,
+            -32302.0
+          ],
+          "ground_m": 1144.8343422758799,
+          "depth_m": 0.0
+        },
+        "bank_shot": {
+          "xz": [
+            24140.0,
+            -32210.0
+          ],
+          "ground_m": 1128.4637284197158,
+          "depth_m": 13.794976744734186
+        },
+        "upper_shot": {
+          "xz": [
+            24110.0,
+            -32250.0
+          ],
+          "ground_m": 1142.1254527045012,
+          "depth_m": 0.1332646383775682
+        },
+        "lower": {
+          "xz": [
+            24167.0,
+            -32174.0
+          ],
+          "ground_m": 1120.851033626084,
+          "depth_m": 21.40767162203815
+        },
+        "spawn": {
+          "xz": [
+            24790.0,
+            -32330.0
+          ],
+          "ground_m": 1145.9164560445106,
+          "depth_m": 0.0
+        }
+      }
+    },
+    "dry": {
+      "polygon_area_m2": 12000.0,
+      "wet_area_m2": 6579.670703167632,
+      "depth_5_to_20cm_area_m2": 0.0,
+      "stock_m3": 62.5064395054104,
+      "points": {
+        "upper": {
+          "xz": [
+            24071.0,
+            -32302.0
+          ],
+          "ground_m": 1144.8343422758799,
+          "depth_m": 0.0
+        },
+        "bank_shot": {
+          "xz": [
+            24140.0,
+            -32210.0
+          ],
+          "ground_m": 1128.4637284197158,
+          "depth_m": 12.963350739399857
+        },
+        "upper_shot": {
+          "xz": [
+            24110.0,
+            -32250.0
+          ],
+          "ground_m": 1142.1254527045012,
+          "depth_m": 4.5214293777462444e-05
+        },
+        "lower": {
+          "xz": [
+            24167.0,
+            -32174.0
+          ],
+          "ground_m": 1120.851033626084,
+          "depth_m": 20.576045535621006
+        },
+        "spawn": {
+          "xz": [
+            24790.0,
+            -32330.0
+          ],
+          "ground_m": 1145.9164560445106,
+          "depth_m": 0.0
+        }
+      }
+    }
+  },
+  "original_control_volume": {
+    "opening": {
+      "cells": 1248,
+      "area_m2": 12187.5,
+      "storage_m3": 1884.7763921445453,
+      "area_mean_depth_m": 0.15464831935544987,
+      "in_m3s": 9.59926059940651,
+      "out_m3s": 9.570414267503553,
+      "soil_mean_m": 17.380933356982478,
+      "direct_alluvium_mean_m": 3.628482291452631,
+      "lithology_area_fraction": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "5": 0.0
+      },
+      "mapped_pore_area_m2": 8149.4140625,
+      "mapped_vertical_rate_bound_m3s": 0.05297119140625,
+      "basal_rate_area_weighted_bound_m3s": 0.0009440396906380576,
+      "sediment_water_slots_upper_m3": 42366.025057644794
+    },
+    "normal": {
+      "cells": 1248,
+      "area_m2": 12187.5,
+      "storage_m3": 824.7200676038146,
+      "area_mean_depth_m": 0.067669338880313,
+      "in_m3s": 0.41441337906465725,
+      "out_m3s": 0.39579419833744345,
+      "soil_mean_m": 17.380933356982478,
+      "direct_alluvium_mean_m": 3.628482291452631,
+      "lithology_area_fraction": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "5": 0.0
+      },
+      "mapped_pore_area_m2": 8149.4140625,
+      "mapped_vertical_rate_bound_m3s": 0.05297119140625,
+      "basal_rate_area_weighted_bound_m3s": 0.0009440396906380576,
+      "sediment_water_slots_upper_m3": 42366.025057644794
+    },
+    "dry": {
+      "cells": 1248,
+      "area_m2": 12187.5,
+      "storage_m3": 0.07406849356557459,
+      "area_mean_depth_m": 6.07741485666253e-06,
+      "in_m3s": 4.564334229971737e-06,
+      "out_m3s": 8.513910366585342e-07,
+      "soil_mean_m": 17.380933356982478,
+      "direct_alluvium_mean_m": 3.628482291452631,
+      "lithology_area_fraction": {
+        "1": 1.0,
+        "2": 0.0,
+        "3": 0.0,
+        "5": 0.0
+      },
+      "mapped_pore_area_m2": 8149.4140625,
+      "mapped_vertical_rate_bound_m3s": 0.05297119140625,
+      "basal_rate_area_weighted_bound_m3s": 0.0009440396906380576,
+      "sediment_water_slots_upper_m3": 42366.025057644794
+    }
+  },
+  "original_drainable_storage": {
+    "day": 85.3125,
+    "store_type": "mapped drainable pores / specific yield",
+    "covered_capacity_m3": 23192.963266809038,
+    "water_in_covered_pores_m3": 3087.4818841018464,
+    "remaining_capacity_m3": 20105.481382707192,
+    "occupied_fraction": 0.13312149243647003
+  },
+  "original_one_hour": {
+    "recorded": {
+      "initial": 1884.7763921445453,
+      "final": 1887.7787098907183,
+      "input": 30.681057176221426,
+      "evap": 0.3302941124719056,
+      "seep": 3.295436110415539,
+      "surface_in": 34629.474724461026,
+      "surface_out": 34526.987674698714,
+      "ground_in": 0.0,
+      "ground_out": 126.54005896947729,
+      "residual": -5.4569682106375694e-12,
+      "max_step_residual": 1.1368683772161603e-12,
+      "altered_initial_pore_water_m3": 3.6511507428560463e-09,
+      "area_m2": 12187.5,
+      "global_residual_m3": 3.3527612686157227e-08,
+      "mean_final_depth_m": 0.1548946633756487
+    },
+    "empty": {
+      "initial": 1884.7763921445453,
+      "final": 1886.4391192904948,
+      "input": 30.680859801531213,
+      "evap": 0.3302909514387919,
+      "seep": 3.295404330123636,
+      "surface_in": 34637.402310524936,
+      "surface_out": 34475.15388228809,
+      "ground_in": 0.0,
+      "ground_out": 187.64086561086964,
+      "residual": -7.958078640513122e-12,
+      "max_step_residual": 1.5916157281026244e-12,
+      "altered_initial_pore_water_m3": -3087.4818840981625,
+      "area_m2": 12187.5,
+      "global_residual_m3": 4.842877388000488e-08,
+      "mean_final_depth_m": 0.1547847482494765
+    },
+    "saturated": {
+      "initial": 1884.7763921445453,
+      "final": 1889.773876911172,
+      "input": 30.681255266894265,
+      "evap": 0.33029753167647313,
+      "seep": 3.295470486459823,
+      "surface_in": 34616.67550026544,
+      "surface_out": 34621.6997358408,
+      "ground_in": 0.0,
+      "ground_out": 17.033766906782414,
+      "residual": -5.6843418860808015e-12,
+      "max_step_residual": 1.5916157281026244e-12,
+      "altered_initial_pore_water_m3": 20105.48138271091,
+      "area_m2": 12187.5,
+      "global_residual_m3": 3.166496753692627e-08,
+      "mean_final_depth_m": 0.15505836938758336
+    },
+    "lakebed_0.05_ft_day": {
+      "initial": 1884.7763921445453,
+      "final": 1910.714377487948,
+      "input": 30.682299555315772,
+      "evap": 0.3303167200422687,
+      "seep": 3.2956634002834044,
+      "surface_in": 35192.2306402938,
+      "surface_out": 35191.236358734765,
+      "ground_in": 0.0,
+      "ground_out": 2.112615650623667,
+      "residual": -5.9117155615240335e-12,
+      "max_step_residual": 1.3642420526593924e-12,
+      "altered_initial_pore_water_m3": 3.6511507428560463e-09,
+      "area_m2": 12187.5,
+      "global_residual_m3": -8.009374141693115e-08,
+      "varied_material_units": 1,
+      "conductivity_m_s": 1.7638888888888892e-07,
+      "mean_final_depth_m": 0.15677656430670342
+    },
+    "sand_15_m_day": {
+      "initial": 1884.7763921445453,
+      "final": 1404.9671062325494,
+      "input": 30.654093549394027,
+      "evap": 0.3298023112653093,
+      "seep": 3.290491765830769,
+      "surface_in": 23312.192327755118,
+      "surface_out": 21305.110856028004,
+      "ground_in": 0.0,
+      "ground_out": 2513.924557111405,
+      "residual": 3.865352482534945e-12,
+      "max_step_residual": 6.821210263296962e-13,
+      "altered_initial_pore_water_m3": 3.6511507428560463e-09,
+      "area_m2": 12187.5,
+      "global_residual_m3": 3.3527612686157227e-08,
+      "varied_material_units": 1,
+      "conductivity_m_s": 0.00017361111111111112,
+      "mean_final_depth_m": 0.11527935230626046
+    },
+    "sand_47_m_day": {
+      "initial": 1884.7763921445453,
+      "final": 230.9453217190402,
+      "input": 30.412929021281585,
+      "evap": 0.28229652922689363,
+      "seep": 2.818704042608373,
+      "surface_in": 7704.393972229786,
+      "surface_out": 4830.046414867895,
+      "ground_in": 0.0,
+      "ground_out": 4555.490556236841,
+      "residual": 9.947598300641403e-13,
+      "max_step_residual": 6.821210263296962e-13,
+      "altered_initial_pore_water_m3": 3.6511507428560463e-09,
+      "area_m2": 12187.5,
+      "global_residual_m3": 5.960464477539063e-08,
+      "varied_material_units": 1,
+      "conductivity_m_s": 0.0005439814814814814,
+      "mean_final_depth_m": 0.018949359730793043
+    }
+  },
+  "repaired_opening_control_volume": {
+    "day": 85.3125,
+    "area_m2": 12187.5,
+    "stock_m3": 1347.2391251620359,
+    "surface_in_m3s": 8.976608636262979,
+    "surface_out_m3s": 8.973895021750147,
+    "pore_capacity_m3": 8341.544590963502,
+    "pore_water_m3": 4111.220774170099
+  },
+  "remaining_shallow_flow": {
+    "opening": {
+      "area_5_20_m2": 3301.387477759388,
+      "largest_contiguous_m2": [
+        3201.9644207072065,
+        79.95077055440402,
+        12.332975620689005,
+        7.139310877088096
+      ],
+      "known_current_area_m2": 3301.387477759388,
+      "speed_p10_p50_p90_m_s": [
+        0.3533412079016921,
+        0.4239087449691857,
+        0.5864027690679091
+      ],
+      "in_m3s": 8.976608636262979,
+      "out_m3s": 8.973895021750147,
+      "full_cell_m3": 1347.2391251620359,
+      "full_cell_area_m2": 12187.5
+    },
+    "normal": {
+      "area_5_20_m2": 6468.326749950381,
+      "largest_contiguous_m2": [
+        6468.326749950381
+      ],
+      "known_current_area_m2": 6468.32674995038,
+      "speed_p10_p50_p90_m_s": [
+        0.04363841079709789,
+        0.07705069821084282,
+        0.09900706889613027
+      ],
+      "in_m3s": 0.45767409542793075,
+      "out_m3s": 0.45504435296141577,
+      "full_cell_m3": 424.831683512284,
+      "full_cell_area_m2": 12187.5
+    },
+    "dry": {
+      "area_5_20_m2": 0,
+      "largest_contiguous_m2": [],
+      "known_current_area_m2": 0,
+      "speed_p10_p50_p90_m_s": [],
+      "in_m3s": 0.02301901035126324,
+      "out_m3s": 0.021040500666127553,
+      "full_cell_m3": 63.315187353418864,
+      "full_cell_area_m2": 12187.5
+    }
+  },
+  "year": {
+    "days": 336,
+    "calendar": [
+      85.3125,
+      421.3125
+    ],
+    "selected": {
+      "normal": {
+        "day": 152,
+        "q_m3s": 1.1218699899547806,
+        "width_m": 65.7742333422945,
+        "depth_m": 6.024070047104942
+      },
+      "dry": {
+        "day": 371,
+        "q_m3s": 0.14287972850382621,
+        "width_m": 63.491129757779234,
+        "depth_m": 5.948197401115522
+      }
+    },
+    "bed_sha256": "36c24831a1f304ef10d1d73a26db11d6e570263dcd68815c071fbab2233d2da0",
+    "whole_area_m2": 703750000.0,
+    "water_residual_m3": -4.282337613403797e-07
+  },
+  "original_gauge": {
+    "opening": {
+      "day": 85,
+      "q": 19.94735420102344,
+      "width": 77.06136980785175,
+      "depth": 6.399568053616804,
+      "continuous_deep_m": 407.47361985470576,
+      "minimum_deep_width_m": 3.7728813315869947,
+      "endpoints": [
+        [
+          24236.166085012912,
+          -32213.833914987088
+        ],
+        [
+          24450.0,
+          -31939.352930695375
+        ]
+      ],
+      "orientation": {
+        "original_positive_m3s": 19.94735420102344,
+        "original_reverse_m3s": -0.0,
+        "dominant_net_sign": 1
+      },
+      "native_window": "build/river-process-20261125/incoming/6068/bed-250/actual-weather",
+      "nearest_deep_path_point_to_player_m": 500.95219018354635,
+      "deep_length_on_this_path_at_least_1m_wide": 407.47361985470576,
+      "fixed_ponds": {
+        "front": {
+          "bed": "build/river-process-20261125/incoming/6068/bed-250",
+          "window": "actual-weather",
+          "phase": "opening",
+          "actual_retained_m3": 0.0,
+          "paths": {
+            "from_registered_river": {
+              "positive_bottleneck_m3s": 0.0
+            },
+            "toward_registered_river": {
+              "positive_bottleneck_m3s": 0.0
+            }
+          }
+        },
+        "nearby": {
+          "bed": "build/river-process-20261125/incoming/6068/bed-250",
+          "window": "actual-weather",
+          "phase": "opening",
+          "actual_retained_m3": 169840.00263929035,
+          "paths": {
+            "from_registered_river": {
+              "positive_bottleneck_m3s": 2.738260241613824,
+              "crossed_interfaces": 0,
+              "free_overfalls": 0,
+              "max_surface_break_m": 0.0,
+              "free_overfall_xyz": []
+            },
+            "toward_registered_river": {
+              "positive_bottleneck_m3s": 2.738260241613824,
+              "crossed_interfaces": 0,
+              "free_overfalls": 0,
+              "max_surface_break_m": 0.0,
+              "free_overfall_xyz": []
+            }
+          }
+        }
+      }
+    },
+    "normal": {
+      "day": 152,
+      "q": 1.1218699899547806,
+      "width": 65.7742333422945,
+      "depth": 6.024070047104942,
+      "continuous_deep_m": 418.50918700783234,
+      "minimum_deep_width_m": 4.419417382415922,
+      "endpoints": [
+        [
+          23906.25,
+          -32347.303238131073
+        ],
+        [
+          23525.0,
+          -32390.625
+        ]
+      ],
+      "orientation": {
+        "original_positive_m3s": 1.1218699899547806,
+        "original_reverse_m3s": -0.0,
+        "dominant_net_sign": 1
+      },
+      "native_window": "build/river-process-20261125/incoming/6068/bed-250/actual-weather",
+      "nearest_deep_path_point_to_player_m": 883.919376724948,
+      "deep_length_on_this_path_at_least_1m_wide": 418.50918700783234,
+      "fixed_ponds": {
+        "front": {
+          "bed": "build/river-process-20261125/incoming/6068/bed-250",
+          "window": "actual-weather",
+          "phase": "normal",
+          "actual_retained_m3": 0.0,
+          "paths": {
+            "from_registered_river": {
+              "positive_bottleneck_m3s": 0.0
+            },
+            "toward_registered_river": {
+              "positive_bottleneck_m3s": 0.0
+            }
+          }
+        },
+        "nearby": {
+          "bed": "build/river-process-20261125/incoming/6068/bed-250",
+          "window": "actual-weather",
+          "phase": "normal",
+          "actual_retained_m3": 169840.00263929035,
+          "paths": {
+            "from_registered_river": {
+              "positive_bottleneck_m3s": 0.16315752640503267,
+              "crossed_interfaces": 0,
+              "free_overfalls": 0,
+              "max_surface_break_m": 0.0,
+              "free_overfall_xyz": []
+            },
+            "toward_registered_river": {
+              "positive_bottleneck_m3s": 0.16315752640503267,
+              "crossed_interfaces": 0,
+              "free_overfalls": 0,
+              "max_surface_break_m": 0.0,
+              "free_overfall_xyz": []
+            }
+          }
+        }
+      }
+    },
+    "dry": {
+      "day": 371,
+      "q": 0.14287972850382621,
+      "width": 63.491129757779234,
+      "depth": 5.948197401115522,
+      "continuous_deep_m": 492.5011693904866,
+      "minimum_deep_width_m": 3.2870994569707426,
+      "endpoints": [
+        [
+          24239.021009341268,
+          -32239.021009341268
+        ],
+        [
+          24500.0,
+          -31895.867138403333
+        ]
+      ],
+      "orientation": {
+        "original_positive_m3s": 0.14288021950220794,
+        "original_reverse_m3s": 4.909983817271011e-07,
+        "dominant_net_sign": 1
+      },
+      "native_window": "build/river-process-20261125/incoming/6068/bed-250/actual-weather",
+      "nearest_deep_path_point_to_player_m": 500.88983319688174,
+      "deep_length_on_this_path_at_least_1m_wide": 492.5011693904866,
+      "fixed_ponds": {
+        "front": {
+          "bed": "build/river-process-20261125/incoming/6068/bed-250",
+          "window": "actual-weather",
+          "phase": "dry",
+          "actual_retained_m3": 0.0,
+          "paths": {
+            "from_registered_river": {
+              "positive_bottleneck_m3s": 0.0
+            },
+            "toward_registered_river": {
+              "positive_bottleneck_m3s": 0.0
+            }
+          }
+        },
+        "nearby": {
+          "bed": "build/river-process-20261125/incoming/6068/bed-250",
+          "window": "actual-weather",
+          "phase": "dry",
+          "actual_retained_m3": 169840.00263929035,
+          "paths": {
+            "from_registered_river": {
+              "positive_bottleneck_m3s": 0.021168962829940678,
+              "crossed_interfaces": 0,
+              "free_overfalls": 0,
+              "max_surface_break_m": 0.0,
+              "free_overfall_xyz": []
+            },
+            "toward_registered_river": {
+              "positive_bottleneck_m3s": 0.021168962829940678,
+              "crossed_interfaces": 0,
+              "free_overfalls": 0,
+              "max_surface_break_m": 0.0,
+              "free_overfall_xyz": []
+            }
+          }
+        }
+      },
+      "anchored_connectivity": {
+        "front": {
+          "anchor": [
+            24709.375,
+            -32309.375
+          ],
+          "nearest_vertex_m": 0.0,
+          "actual_point_elevation_m": 1142.2952384496396,
+          "retained_m3": 0.0,
+          "surface_connected": false,
+          "directed_exchange": {},
+          "point_wet": true,
+          "point_depth_m": 0.036300923003182106,
+          "point_surface_to_gauge": true
+        },
+        "nearby": {
+          "anchor": [
+            24834.375,
+            -32421.875
+          ],
+          "nearest_vertex_m": 0.0,
+          "actual_point_elevation_m": 1124.0386659844949,
+          "retained_m3": 169840.00263929035,
+          "surface_connected": true,
+          "directed_exchange": {
+            "from_registered_river": {
+              "bottleneck_m3s": 0.021168962829940678,
+              "free_overfalls": 0
+            },
+            "toward_registered_river": {
+              "bottleneck_m3s": 0.021168962829940678,
+              "free_overfalls": 0
+            }
+          },
+          "point_wet": true,
+          "point_depth_m": 18.301668242849473,
+          "point_surface_to_gauge": true,
+          "area_m2": 21696.565451011895,
+          "maximum_depth_m": 27.525781155502273,
+          "connected_portions_at_anchor": 1,
+          "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+        }
+      }
+    }
+  },
+  "published_deep_route": {
+    "maximum_stage_difference_m": 0.0,
+    "length_m": 418.50918700783217,
+    "identical_source_route": true
+  },
+  "normal_deep_geometry": {
+    "node": 6068,
+    "phase": "normal",
+    "day": 152,
+    "certified_horizontal_lower_bound_m": 418.50918700783234,
+    "constructed_deep_path_m": 468.9914649220532,
+    "original_gate_chord_m": 418.50918700783217,
+    "failed_internal_connections": 0,
+    "extra_face_components": 0,
+    "number_of_original_triangles": 190,
+    "deepest_route_endpoints": [
+      [
+        23906.25,
+        -32347.303238131073
+      ],
+      [
+        23525.0,
+        -32390.625
+      ]
+    ],
+    "minimum_verified_width_at_gates_m": 4.419417382415922,
+    "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+  },
+  "above_spill": {
+    "day": 152,
+    "gauged": true,
+    "continuous_m": 0.0,
+    "minimum_width_m": null,
+    "witness": {
+      "node": 6068,
+      "phase": "normal",
+      "day": 152,
+      "certified_horizontal_lower_bound_m": 0.0,
+      "constructed_deep_path_m": 0.0,
+      "original_gate_chord_m": 418.50918700783217,
+      "failed_internal_connections": 0,
+      "extra_face_components": 0,
+      "number_of_original_triangles": 0,
+      "deepest_route_endpoints": [],
+      "minimum_verified_width_at_gates_m": null,
+      "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+    },
+    "contiguous_wet_transect_width_m": 65.7742333422945,
+    "total_wet_transect_width_m": 65.7742333422945,
+    "wet_spans_m": [
+      [
+        -24.678501085639578,
+        41.09573225665492
+      ]
+    ],
+    "rule": "Measured water surface exceeds both the actual bed and the lowest terrain-only escape by more than 3 m along the usual witnessed throughflow branch. This removes static impoundment only as a diagnostic; no water or land surface is altered."
+  },
+  "driest_month": {
+    "first_day": 356,
+    "last_day": 385,
+    "mean_gauge_m3s": 0.16554638851524034,
+    "summary": {
+      "front": {
+        "retained_days": 0,
+        "storage_range_m3": [
+          0.0,
+          0.0
+        ],
+        "days_with_joined_surface": 0,
+        "days_with_flow": 0,
+        "days_with_wet_anchor": 30,
+        "days_with_surface_from_exact_point": 30,
+        "point_depth_range_m": [
+          0.03425298360025408,
+          0.05435513545512549
+        ]
+      },
+      "nearby": {
+        "retained_days": 30,
+        "storage_range_m3": [
+          169840.00263929035,
+          169840.00263929035
+        ],
+        "days_with_joined_surface": 30,
+        "days_with_flow": 30,
+        "days_with_wet_anchor": 30,
+        "days_with_surface_from_exact_point": 30,
+        "point_depth_range_m": [
+          18.299548089399195,
+          18.320375035956886
+        ]
+      }
+    }
+  },
+  "published_dry_connections": {
+    "days": [
+      {
+        "day": 356,
+        "depth_m": {
+          "front": 0.044301052062337476,
+          "nearby": 18.309927696236855
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 357,
+        "depth_m": {
+          "front": 0.04257050353226077,
+          "nearby": 18.308122995787926
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 358,
+        "depth_m": {
+          "front": 0.04150313886202639,
+          "nearby": 18.30702903330689
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 359,
+        "depth_m": {
+          "front": 0.04094807699948433,
+          "nearby": 18.30645792304358
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 360,
+        "depth_m": {
+          "front": 0.05435513545512549,
+          "nearby": 18.320375035956886
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 361,
+        "depth_m": {
+          "front": 0.045987960693992136,
+          "nearby": 18.31160470443524
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 362,
+        "depth_m": {
+          "front": 0.04138025409793045,
+          "nearby": 18.306890827379902
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 363,
+        "depth_m": {
+          "front": 0.040099173576663816,
+          "nearby": 18.305579889789897
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 364,
+        "depth_m": {
+          "front": 0.03947130498409024,
+          "nearby": 18.304934180787768
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 365,
+        "depth_m": {
+          "front": 0.03896332520253054,
+          "nearby": 18.304410888775465
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 366,
+        "depth_m": {
+          "front": 0.038489976780510915,
+          "nearby": 18.303923090585613
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 367,
+        "depth_m": {
+          "front": 0.03803300828280953,
+          "nearby": 18.30345219629703
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 368,
+        "depth_m": {
+          "front": 0.03758429309186795,
+          "nearby": 18.302989974176626
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 369,
+        "depth_m": {
+          "front": 0.0371505504358538,
+          "nearby": 18.30254313446676
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 370,
+        "depth_m": {
+          "front": 0.036722585156667265,
+          "nearby": 18.302102417676906
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 371,
+        "depth_m": {
+          "front": 0.036300923003182106,
+          "nearby": 18.301668242849473
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 372,
+        "depth_m": {
+          "front": 0.03588376652055558,
+          "nearby": 18.301238791068272
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 373,
+        "depth_m": {
+          "front": 0.035474415971748385,
+          "nearby": 18.300817357994674
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 374,
+        "depth_m": {
+          "front": 0.03506993461633101,
+          "nearby": 18.300401017988634
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 375,
+        "depth_m": {
+          "front": 0.03466932900755637,
+          "nearby": 18.299988752311947
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 376,
+        "depth_m": {
+          "front": 0.03429770776051555,
+          "nearby": 18.299606822934038
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 377,
+        "depth_m": {
+          "front": 0.03433160097938526,
+          "nearby": 18.299633658161383
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 378,
+        "depth_m": {
+          "front": 0.04280836881594041,
+          "nearby": 18.308411055822035
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 379,
+        "depth_m": {
+          "front": 0.037282095457840114,
+          "nearby": 18.302637695376006
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 380,
+        "depth_m": {
+          "front": 0.03425298360025408,
+          "nearby": 18.299548089399195
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 381,
+        "depth_m": {
+          "front": 0.04247255251607385,
+          "nearby": 18.30807934744007
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 382,
+        "depth_m": {
+          "front": 0.038335863388510916,
+          "nearby": 18.303702765702155
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 383,
+        "depth_m": {
+          "front": 0.0405529538375049,
+          "nearby": 18.30605860030505
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 384,
+        "depth_m": {
+          "front": 0.040201312844374115,
+          "nearby": 18.305673737924735
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 385,
+        "depth_m": {
+          "front": 0.03505517543885617,
+          "nearby": 18.300359184714125
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      }
+    ],
+    "days_joined": {
+      "front": 30,
+      "nearby": 30
+    },
+    "days_sharing_water": 30
+  },
+  "lower_lake": {
+    "opening": {
+      "node": 6068,
+      "source": "bed-250",
+      "anchor_xz": [
+        24167.0,
+        -32174.0
+      ],
+      "fixed_floor_vertex_xz": [
+        24168.75,
+        -32175.0
+      ],
+      "floor_height_m": 1119.8503407748044,
+      "sill_m": 1142.1952774405756,
+      "anchor_relief_m": 22.34493666577123,
+      "terrain_basin_cells_sha256": "d28cc4d85ded97a29a7bb64e37352bbbf94f2df6beb7330a81e6bdc254896273",
+      "capacity_m3": 2131417.419685659,
+      "all_wet_stock_m3": 687073.4564827072,
+      "actual_stock_m3": 685785.0694784501,
+      "component_area_m2": 57577.011893840434,
+      "deepest_m": 37.2500714384787,
+      "positive_stock_components": 3108,
+      "volume_fraction_on_support_up_to25m": 1.0,
+      "stage_range_m": [
+        1130.7051699856568,
+        1130.9020883385072
+      ],
+      "incoming_m3s": 20.314890178973904,
+      "outgoing_m3s": 0.0,
+      "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+      "cuts": {
+        "0.0": {
+          "max_contiguous_cut_m": 188.32144855147027,
+          "central_median_contiguous_m": 79.78776954270883,
+          "actual_waterbody_middle_median_m": 88.488301329385,
+          "inscribed_square_m": 90.0
+        },
+        "1.0": {
+          "max_contiguous_cut_m": 184.5334966795525,
+          "central_median_contiguous_m": 77.14429001185115,
+          "actual_waterbody_middle_median_m": 85.74305731462583,
+          "inscribed_square_m": 80.0
+        },
+        "3.0": {
+          "max_contiguous_cut_m": 176.0272074625062,
+          "central_median_contiguous_m": 71.10053815510057,
+          "actual_waterbody_middle_median_m": 75.80063840553903,
+          "inscribed_square_m": 80.0
+        }
+      }
+    },
+    "normal": {
+      "node": 6068,
+      "source": "bed-250",
+      "anchor_xz": [
+        24167.0,
+        -32174.0
+      ],
+      "fixed_floor_vertex_xz": [
+        24168.75,
+        -32175.0
+      ],
+      "floor_height_m": 1119.8503407748044,
+      "sill_m": 1142.1952774405756,
+      "anchor_relief_m": 22.34493666577123,
+      "terrain_basin_cells_sha256": "d28cc4d85ded97a29a7bb64e37352bbbf94f2df6beb7330a81e6bdc254896273",
+      "capacity_m3": 2131417.419685659,
+      "all_wet_stock_m3": 2131417.419685659,
+      "actual_stock_m3": 2131417.4196849745,
+      "component_area_m2": 193952.86837343784,
+      "deepest_m": 48.740144347527576,
+      "positive_stock_components": 1,
+      "volume_fraction_on_support_up_to25m": 0.9860039747497978,
+      "stage_range_m": [
+        1142.1952774405756,
+        1142.1952774405756
+      ],
+      "incoming_m3s": 1.1065161658534972,
+      "outgoing_m3s": 0.9141533692957309,
+      "strongest_positive_surface_path_to_island_edge_m3s": 0.050068933095454134,
+      "cuts": {
+        "0.0": {
+          "max_contiguous_cut_m": 264.33047524044525,
+          "central_median_contiguous_m": 139.28933685315823,
+          "actual_waterbody_middle_median_m": 139.28933685315823,
+          "inscribed_square_m": 150.0
+        },
+        "1.0": {
+          "max_contiguous_cut_m": 246.1113900216052,
+          "central_median_contiguous_m": 125.91961037645876,
+          "actual_waterbody_middle_median_m": 125.91961037645876,
+          "inscribed_square_m": 120.0
+        },
+        "3.0": {
+          "max_contiguous_cut_m": 230.66131756221046,
+          "central_median_contiguous_m": 113.3199791718805,
+          "actual_waterbody_middle_median_m": 113.3199791718805,
+          "inscribed_square_m": 120.0
+        }
+      }
+    },
+    "dry": {
+      "node": 6068,
+      "source": "bed-250",
+      "anchor_xz": [
+        24167.0,
+        -32174.0
+      ],
+      "fixed_floor_vertex_xz": [
+        24168.75,
+        -32175.0
+      ],
+      "floor_height_m": 1119.8503407748044,
+      "sill_m": 1142.1952774405756,
+      "anchor_relief_m": 22.34493666577123,
+      "terrain_basin_cells_sha256": "d28cc4d85ded97a29a7bb64e37352bbbf94f2df6beb7330a81e6bdc254896273",
+      "capacity_m3": 2131417.419685659,
+      "all_wet_stock_m3": 1979607.7614153372,
+      "actual_stock_m3": 1481384.8089019894,
+      "component_area_m2": 96801.8221553276,
+      "deepest_m": 47.97194606739458,
+      "positive_stock_components": 897,
+      "volume_fraction_on_support_up_to25m": 1.0,
+      "stage_range_m": [
+        1141.427078342747,
+        1141.4280302871593
+      ],
+      "incoming_m3s": 0.05072012147079216,
+      "outgoing_m3s": 0.0,
+      "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+      "cuts": {
+        "0.0": {
+          "max_contiguous_cut_m": 249.95648465151578,
+          "central_median_contiguous_m": 128.26119543252833,
+          "actual_waterbody_middle_median_m": 149.68441363481358,
+          "inscribed_square_m": 120.0
+        },
+        "1.0": {
+          "max_contiguous_cut_m": 240.32228379627963,
+          "central_median_contiguous_m": 118.978629117174,
+          "actual_waterbody_middle_median_m": 144.01936548555852,
+          "inscribed_square_m": 120.0
+        },
+        "3.0": {
+          "max_contiguous_cut_m": 225.74497445152457,
+          "central_median_contiguous_m": 109.41649872277821,
+          "actual_waterbody_middle_median_m": 127.09471707775464,
+          "inscribed_square_m": 110.0
+        }
+      }
+    }
+  },
+  "ordinary_island_controls": {
+    "6067": {
+      "before": {
+        "day": 1586,
+        "q": 0.007378510227280326,
+        "width": 0.2557970017986738,
+        "depth": 0.0327804836776977,
+        "continuous_deep_m": 0.0,
+        "minimum_deep_width_m": null
+      },
+      "after": {
+        "day": 1586,
+        "q": 0.007382609559829552,
+        "width": 0.25586272130904647,
+        "depth": 0.032789857799343736,
+        "continuous_deep_m": 0.0,
+        "minimum_deep_width_m": null
+      }
+    },
+    "6070": {
+      "before": {
+        "day": 1186,
+        "q": 0.05309413880032709,
+        "width": 211.45775894001218,
+        "depth": 39.7551184673147,
+        "continuous_deep_m": 570.0802884510573,
+        "minimum_deep_width_m": 0.3571380157817147
+      },
+      "after": {
+        "day": 1186,
+        "q": 0.054156892132966525,
+        "width": 164.3067168790917,
+        "depth": 34.373533360034855,
+        "continuous_deep_m": 376.96838239926524,
+        "minimum_deep_width_m": 3.5356228632953366
+      }
+    },
+    "6320": {
+      "before": {
+        "node": 6320,
+        "source": "lake-r8-500",
+        "anchor_xz": [
+          -8706.25,
+          -6056.25
+        ],
+        "fixed_floor_vertex_xz": [
+          -8706.249999999996,
+          -6056.249999999998
+        ],
+        "floor_height_m": 461.66108771341203,
+        "sill_m": 475.1331218542558,
+        "anchor_relief_m": 13.472034140843789,
+        "terrain_basin_cells_sha256": "4fc77ae4897795af7d5fb0b94c338895a80a2a0f29f2cfa674e108db04817621",
+        "capacity_m3": 309110.6041745943,
+        "all_wet_stock_m3": 192992.20854837346,
+        "actual_stock_m3": 169993.46662888437,
+        "component_area_m2": 83420.32163520725,
+        "deepest_m": 13.472034140843789,
+        "positive_stock_components": 731,
+        "volume_fraction_on_support_up_to25m": 1.0,
+        "stage_range_m": [
+          475.1212147174405,
+          475.1331218542558
+        ],
+        "incoming_m3s": 0.04936348729377281,
+        "outgoing_m3s": 0.007834227673572475,
+        "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+        "cuts": {
+          "0.0": {
+            "max_contiguous_cut_m": 243.40026561694967,
+            "central_median_contiguous_m": 83.45959416532841,
+            "actual_waterbody_middle_median_m": 101.9696463999156,
+            "inscribed_square_m": 90.0
+          },
+          "1.0": {
+            "max_contiguous_cut_m": 196.49480978568073,
+            "central_median_contiguous_m": 37.60503406051705,
+            "actual_waterbody_middle_median_m": 50.56680243896765,
+            "inscribed_square_m": 80.0
+          },
+          "3.0": {
+            "max_contiguous_cut_m": 143.7813856889777,
+            "central_median_contiguous_m": 0.0,
+            "actual_waterbody_middle_median_m": 0.0,
+            "inscribed_square_m": 70.0
+          }
+        }
+      },
+      "unrestricted_scour": {
+        "node": 6320,
+        "source": "retained-lake",
+        "anchor_xz": [
+          -8706.25,
+          -6056.25
+        ],
+        "fixed_floor_vertex_xz": [
+          -8706.249999999996,
+          -6056.249999999998
+        ],
+        "floor_height_m": 462.21104999038283,
+        "sill_m": 465.29618861236025,
+        "anchor_relief_m": 3.0851386219774213,
+        "terrain_basin_cells_sha256": "12bc9c3137b5002b916f056b31175ee2bed9d14b1961745ac634a64992daea97",
+        "capacity_m3": 9830.772111774257,
+        "all_wet_stock_m3": 9830.772111774257,
+        "actual_stock_m3": 9830.772111774257,
+        "component_area_m2": 10238.952301787123,
+        "deepest_m": 3.3792958733660043,
+        "positive_stock_components": 1,
+        "volume_fraction_on_support_up_to25m": 1.0,
+        "stage_range_m": [
+          465.29618861236025,
+          465.29618861236025
+        ],
+        "incoming_m3s": 0.04214435021076967,
+        "outgoing_m3s": 0.030840436818048534,
+        "strongest_positive_surface_path_to_island_edge_m3s": 0.002508694550788396,
+        "cuts": {
+          "0.0": {
+            "max_contiguous_cut_m": 86.95954669793853,
+            "central_median_contiguous_m": 60.800172097939395,
+            "actual_waterbody_middle_median_m": 60.800172097939395,
+            "inscribed_square_m": 50.0
+          },
+          "1.0": {
+            "max_contiguous_cut_m": 63.580782788809415,
+            "central_median_contiguous_m": 34.07804937923534,
+            "actual_waterbody_middle_median_m": 34.07804937923534,
+            "inscribed_square_m": 30.0
+          },
+          "3.0": {
+            "max_contiguous_cut_m": 22.245141710425706,
+            "central_median_contiguous_m": 0.0,
+            "actual_waterbody_middle_median_m": 0.0,
+            "inscribed_square_m": 10.0
+          }
+        }
+      },
+      "after": {
+        "node": 6320,
+        "source": "retained-lake",
+        "anchor_xz": [
+          -8706.25,
+          -6056.25
+        ],
+        "fixed_floor_vertex_xz": [
+          -8706.249999999996,
+          -6056.249999999998
+        ],
+        "floor_height_m": 461.7608822556232,
+        "sill_m": 475.04176536241295,
+        "anchor_relief_m": 13.280883106789759,
+        "terrain_basin_cells_sha256": "47573e2c64d44b09ae5f51b9f1d8fdd8af20df6c72b0a5680ffe06fb5b07daf6",
+        "capacity_m3": 343354.5225660111,
+        "all_wet_stock_m3": 258811.12592891618,
+        "actual_stock_m3": 180067.5115398633,
+        "component_area_m2": 68971.72910609987,
+        "deepest_m": 13.157888784298052,
+        "positive_stock_components": 1027,
+        "volume_fraction_on_support_up_to25m": 1.0,
+        "stage_range_m": [
+          474.853571891546,
+          474.9284796940881
+        ],
+        "incoming_m3s": 0.04870536575889176,
+        "outgoing_m3s": 0.03485615572073169,
+        "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+        "cuts": {
+          "0.0": {
+            "max_contiguous_cut_m": 231.07019170620714,
+            "central_median_contiguous_m": 75.33454139423245,
+            "actual_waterbody_middle_median_m": 86.85573187123279,
+            "inscribed_square_m": 90.0
+          },
+          "1.0": {
+            "max_contiguous_cut_m": 200.0551911069486,
+            "central_median_contiguous_m": 48.636804056283886,
+            "actual_waterbody_middle_median_m": 53.32599394889475,
+            "inscribed_square_m": 80.0
+          },
+          "3.0": {
+            "max_contiguous_cut_m": 144.31374376331496,
+            "central_median_contiguous_m": 0.0,
+            "actual_waterbody_middle_median_m": 0.0,
+            "inscribed_square_m": 70.0
+          }
+        }
+      }
+    }
+  },
+  "bank_centres_by_formation": {
+    "original": {
+      "500": 1131.1820321760351,
+      "250": 1147.3661711214718
+    },
+    "transport": {
+      "500": 1127.054607858767,
+      "250": 1128.3020064098437,
+      "125": 1128.368064862536
+    },
+    "incoming": {
+      "500": 1128.2351587705507,
+      "250": 1128.4637284197142,
+      "125": 1128.4726443135023,
+      "250-fine": 1126.5049579319148,
+      "250-finer": 1111.0469956739012
+    },
+    "legacy": {
+      "250-finer": 1113.9039730286695
+    },
+    "facet": {
+      "250": 1147.309736522765,
+      "250-finer": 1144.0907643276587
+    },
+    "width": {
+      "250": 1128.4668885093743,
+      "250-finer": 1111.0469956739012
+    },
+    "confirmed": {
+      "250": 1124.2825257153308,
+      "250-finer": 1109.212688321103
+    },
+    "flat": {
+      "250": 1144.6771793312914,
+      "250-finer": 1143.8649116598817
+    },
+    "fan": {
+      "250": 1144.7439153701544,
+      "250-finer": 1144.6443190774223
+    }
+  },
+  "opening_by_resolution": {
+    "12.5": {
+      "polygon_area_m2": 12000.0,
+      "wet_area_m2": 7001.362774564472,
+      "depth_5_to_20cm_area_m2": 3301.387477759388,
+      "stock_m3": 1329.7081031547377,
+      "points": {
+        "upper": {
+          "xz": [
+            24071.0,
+            -32302.0
+          ],
+          "ground_m": 1144.8343422758799,
+          "depth_m": 0.0
+        },
+        "bank_shot": {
+          "xz": [
+            24140.0,
+            -32210.0
+          ],
+          "ground_m": 1128.4637284197158,
+          "depth_m": 2.241469657229345
+        },
+        "upper_shot": {
+          "xz": [
+            24110.0,
+            -32250.0
+          ],
+          "ground_m": 1142.1254527045012,
+          "depth_m": 0.02718042192464054
+        },
+        "lower": {
+          "xz": [
+            24167.0,
+            -32174.0
+          ],
+          "ground_m": 1120.851033626084,
+          "depth_m": 9.85417237048705
+        },
+        "spawn": {
+          "xz": [
+            24790.0,
+            -32330.0
+          ],
+          "ground_m": 1145.9164560445106,
+          "depth_m": 0.0
+        }
+      }
+    },
+    "6.25": {
+      "polygon_area_m2": 12000.0,
+      "wet_area_m2": 5884.977643560797,
+      "depth_5_to_20cm_area_m2": 173.13654735992498,
+      "stock_m3": 31.68059300802999,
+      "points": {
+        "upper": {
+          "xz": [
+            24071.0,
+            -32302.0
+          ],
+          "ground_m": 1144.9602063771495,
+          "depth_m": 0.0
+        },
+        "bank_shot": {
+          "xz": [
+            24140.0,
+            -32210.0
+          ],
+          "ground_m": 1126.504957931916,
+          "depth_m": 4.1085519120331355
+        },
+        "upper_shot": {
+          "xz": [
+            24110.0,
+            -32250.0
+          ],
+          "ground_m": 1140.8396289952368,
+          "depth_m": 5.980099103908287e-06
+        },
+        "lower": {
+          "xz": [
+            24167.0,
+            -32174.0
+          ],
+          "ground_m": 1120.0512347730005,
+          "depth_m": 10.56229198619576
+        },
+        "spawn": {
+          "xz": [
+            24790.0,
+            -32330.0
+          ],
+          "ground_m": 1145.8600052077581,
+          "depth_m": 0.0
+        }
+      }
+    },
+    "3.125": {
+      "polygon_area_m2": 12000.0,
+      "wet_area_m2": 6185.366677907266,
+      "depth_5_to_20cm_area_m2": 43.667429060798135,
+      "stock_m3": 21142.17157314118,
+      "points": {
+        "upper": {
+          "xz": [
+            24071.0,
+            -32302.0
+          ],
+          "ground_m": 1145.0060772052575,
+          "depth_m": 0.0
+        },
+        "bank_shot": {
+          "xz": [
+            24140.0,
+            -32210.0
+          ],
+          "ground_m": 1111.0469956738998,
+          "depth_m": 13.458754712894915
+        },
+        "upper_shot": {
+          "xz": [
+            24110.0,
+            -32250.0
+          ],
+          "ground_m": 1118.4425767384068,
+          "depth_m": 6.063173881025477
+        },
+        "lower": {
+          "xz": [
+            24167.0,
+            -32174.0
+          ],
+          "ground_m": 1120.0512347730005,
+          "depth_m": 4.454514722733393
+        },
+        "spawn": {
+          "xz": [
+            24790.0,
+            -32330.0
+          ],
+          "ground_m": 1145.8529241280114,
+          "depth_m": 0.0
+        }
+      }
+    }
+  },
+  "single_receiver_sediment": {
+    "original-250": {
+      "upper": {
+        "area_m2": 12499.999999999996,
+        "final_in_m3yr": 27.494243808451227,
+        "final_out_m3yr": 27.4836220626947,
+        "direct_m3": 42324.20524733357
+      },
+      "lower": {
+        "area_m2": 23359.375,
+        "final_in_m3yr": 9.907388987410392e-05,
+        "final_out_m3yr": 0.0,
+        "direct_m3": 9825.538359467177
+      },
+      "both": {
+        "area_m2": 556588.5416666666,
+        "final_in_m3yr": 3725.4176055951034,
+        "final_out_m3yr": 3724.8795644229226,
+        "direct_m3": 1106441.5307304757
+      }
+    },
+    "incoming-250": {
+      "upper": {
+        "area_m2": 12499.999999999996,
+        "final_in_m3yr": 28.035107460323655,
+        "final_out_m3yr": 28.02217904645158,
+        "direct_m3": 27656.19073251527
+      },
+      "lower": {
+        "area_m2": 23359.375,
+        "final_in_m3yr": 0.0010935461547034169,
+        "final_out_m3yr": 0.00041146053850859367,
+        "direct_m3": 0.0
+      },
+      "both": {
+        "area_m2": 556588.5416666666,
+        "final_in_m3yr": 3741.824491497865,
+        "final_out_m3yr": 3738.8109926170296,
+        "direct_m3": 715279.8740204317
+      }
+    },
+    "incoming-250-fine": {
+      "upper": {
+        "area_m2": 12526.041666666664,
+        "final_in_m3yr": 27.739398629931134,
+        "final_out_m3yr": 27.72815755654963,
+        "direct_m3": 4647.787884264762
+      },
+      "lower": {
+        "area_m2": 22552.08333333333,
+        "final_in_m3yr": 2.7207643421734007,
+        "final_out_m3yr": 2.623751113268905,
+        "direct_m3": 884.5228041651409
+      },
+      "both": {
+        "area_m2": 531067.7083333334,
+        "final_in_m3yr": 3728.0902445811366,
+        "final_out_m3yr": 3726.2033331792627,
+        "direct_m3": 66077.05493551391
+      }
+    },
+    "incoming-250-finer": {
+      "upper": {
+        "area_m2": 12200.520833333332,
+        "final_in_m3yr": 3722.8785928382663,
+        "final_out_m3yr": 3722.874347563432,
+        "direct_m3": 0.0
+      },
+      "lower": {
+        "area_m2": 22102.86458333333,
+        "final_in_m3yr": 3.6644360883950067,
+        "final_out_m3yr": 2.573159834803343,
+        "direct_m3": 326.31511015303465
+      },
+      "both": {
+        "area_m2": 531067.7083333333,
+        "final_in_m3yr": 3729.0549774813167,
+        "final_out_m3yr": 3726.4807896653506,
+        "direct_m3": 11534.884005557917
+      }
+    },
+    "legacy-250-finer": {
+      "upper": {
+        "area_m2": 12200.520833333332,
+        "final_in_m3yr": 3685.084450098485,
+        "final_out_m3yr": 3684.896061678795,
+        "direct_m3": 210.11886828087574
+      },
+      "lower": {
+        "area_m2": 22102.86458333333,
+        "final_in_m3yr": 2.2834225408269155,
+        "final_out_m3yr": 0.00011045568275307893,
+        "direct_m3": 30.537962256978396
+      },
+      "both": {
+        "area_m2": 531067.7083333333,
+        "final_in_m3yr": 7346.788984290217,
+        "final_out_m3yr": 7342.890765760644,
+        "direct_m3": 92920.537854218
+      }
+    },
+    "width-250": {
+      "upper": {
+        "area_m2": 12499.999999999996,
+        "final_in_m3yr": 0.02994491889601542,
+        "final_out_m3yr": 0.03119149300308229,
+        "direct_m3": 26332.06222444992
+      },
+      "lower": {
+        "area_m2": 23359.375,
+        "final_in_m3yr": 0.0016364536046686697,
+        "final_out_m3yr": 0.0004857545717561127,
+        "direct_m3": 0.0
+      },
+      "both": {
+        "area_m2": 556588.5416666666,
+        "final_in_m3yr": 3712.3866163402718,
+        "final_out_m3yr": 3709.3058725338915,
+        "direct_m3": 689325.5651191585
+      }
+    },
+    "width-250-finer": {
+      "upper": {
+        "area_m2": 12200.520833333332,
+        "final_in_m3yr": 3750.8173994030826,
+        "final_out_m3yr": 3750.8100785113097,
+        "direct_m3": 0.24704813613129303
+      },
+      "lower": {
+        "area_m2": 22102.86458333333,
+        "final_in_m3yr": 2.7064656019806965,
+        "final_out_m3yr": 2.6540476100022237,
+        "direct_m3": 76.24845355918143
+      },
+      "both": {
+        "area_m2": 531067.7083333333,
+        "final_in_m3yr": 3754.3828642239905,
+        "final_out_m3yr": 3753.401562956902,
+        "direct_m3": 11332.206456828084
+      }
+    }
+  },
+  "ridge_material": {
+    "bed-500": {
+      "(288.0, 370.0)": {
+        "bed": 1141.0022220814947,
+        "rock": 1122.1283104283866,
+        "soil": 18.873911653106916
+      },
+      "(334.0, 447.0)": {
+        "bed": 1141.6934825632707,
+        "rock": 1110.300422685821,
+        "soil": 31.393059877453197
+      },
+      "(402.0, 525.0)": {
+        "bed": 1141.7180347328595,
+        "rock": 1098.3569461067036,
+        "soil": 43.36108862615765
+      },
+      "(670.0, 302.0)": {
+        "bed": 1134.6405260058382,
+        "rock": 1134.6405260058382,
+        "soil": 0.0
+      },
+      "(690.0, 278.0)": {
+        "bed": 1138.0662651461134,
+        "rock": 1138.0661578320578,
+        "soil": 0.00010731405638236824
+      },
+      "(705.0, 261.0)": {
+        "bed": 1135.418402870404,
+        "rock": 1135.4183736521045,
+        "soil": 2.921830532968961e-05
+      },
+      "(730.0, 228.0)": {
+        "bed": 1132.5630846492277,
+        "rock": 1132.563084639536,
+        "soil": 9.693000828278056e-09
+      },
+      "(791.0, 478.0)": {
+        "bed": 1111.2539750406886,
+        "rock": 1094.24958764057,
+        "soil": 17.004387400113046
+      }
+    },
+    "bed-250": {
+      "(288.0, 370.0)": {
+        "bed": 1141.9279098489844,
+        "rock": 1122.1274293687093,
+        "soil": 19.80048048026947
+      },
+      "(334.0, 447.0)": {
+        "bed": 1141.9947175134691,
+        "rock": 1110.44017533031,
+        "soil": 31.554542183159356
+      },
+      "(402.0, 525.0)": {
+        "bed": 1142.0801673740232,
+        "rock": 1098.429405808216,
+        "soil": 43.65076156580653
+      },
+      "(670.0, 302.0)": {
+        "bed": 1134.6405260058382,
+        "rock": 1134.6405260058382,
+        "soil": 0.0
+      },
+      "(690.0, 278.0)": {
+        "bed": 1138.0662687580043,
+        "rock": 1138.0661578320578,
+        "soil": 0.00011092594096551167
+      },
+      "(705.0, 261.0)": {
+        "bed": 1135.4184060178814,
+        "rock": 1135.4183736521045,
+        "soil": 3.236577576974653e-05
+      },
+      "(730.0, 228.0)": {
+        "bed": 1132.5630846528838,
+        "rock": 1132.563084639536,
+        "soil": 1.3346522832334735e-08
+      },
+      "(791.0, 478.0)": {
+        "bed": 1111.4297480357618,
+        "rock": 1094.24958764057,
+        "soil": 17.18016039518261
+      }
+    },
+    "bed-125": {
+      "(288.0, 370.0)": {
+        "bed": 1141.795534344658,
+        "rock": 1122.0961517498145,
+        "soil": 19.699382594844792
+      },
+      "(334.0, 447.0)": {
+        "bed": 1142.0368667628604,
+        "rock": 1109.786958443765,
+        "soil": 32.24990831908872
+      },
+      "(402.0, 525.0)": {
+        "bed": 1142.0489698950823,
+        "rock": 1098.0423099018353,
+        "soil": 44.00665999324701
+      },
+      "(670.0, 302.0)": {
+        "bed": 1134.6405260058382,
+        "rock": 1134.6405260058382,
+        "soil": 0.0
+      },
+      "(690.0, 278.0)": {
+        "bed": 1138.0662668084296,
+        "rock": 1138.0661578320578,
+        "soil": 0.00010897636752288387
+      },
+      "(705.0, 261.0)": {
+        "bed": 1135.4184041663175,
+        "rock": 1135.4183736521045,
+        "soil": 3.051421178135172e-05
+      },
+      "(730.0, 228.0)": {
+        "bed": 1132.5630846514105,
+        "rock": 1132.563084639536,
+        "soil": 1.1878702053174056e-08
+      },
+      "(791.0, 478.0)": {
+        "bed": 1111.5645445238242,
+        "rock": 1094.24958764057,
+        "soil": 17.314956883252307
+      }
+    },
+    "bed-250-fine": {
+      "(288.0, 370.0)": {
+        "bed": 1138.9234364100262,
+        "rock": 1122.1283104283866,
+        "soil": 16.79512598162546
+      },
+      "(334.0, 447.0)": {
+        "bed": 1140.7430383364756,
+        "rock": 1110.6157196609838,
+        "soil": 30.12731867549337
+      },
+      "(402.0, 525.0)": {
+        "bed": 1140.8668555868614,
+        "rock": 1098.8867138634905,
+        "soil": 41.98014172337207
+      },
+      "(670.0, 302.0)": {
+        "bed": 1134.6301351746752,
+        "rock": 1134.6301351746752,
+        "soil": 0.0
+      },
+      "(690.0, 278.0)": {
+        "bed": 1138.1000020895517,
+        "rock": 1138.099899683577,
+        "soil": 0.00010240597557542586
+      },
+      "(705.0, 261.0)": {
+        "bed": 1135.4242779272172,
+        "rock": 1135.424195691674,
+        "soil": 8.22355421527532e-05
+      },
+      "(730.0, 228.0)": {
+        "bed": 1132.6094522786989,
+        "rock": 1132.6094522781532,
+        "soil": 5.472157138676126e-10
+      },
+      "(791.0, 478.0)": {
+        "bed": 1110.3836232460035,
+        "rock": 1094.24958764057,
+        "soil": 16.134035605431563
+      }
+    },
+    "bed-250-finer": {
+      "(288.0, 370.0)": {
+        "bed": 1122.128310428394,
+        "rock": 1122.128310428394,
+        "soil": 0.0
+      },
+      "(334.0, 447.0)": {
+        "bed": 1110.6157196609856,
+        "rock": 1110.6157196609856,
+        "soil": 0.0
+      },
+      "(402.0, 525.0)": {
+        "bed": 1102.931369976979,
+        "rock": 1099.4349949795946,
+        "soil": 3.496374997388557
+      },
+      "(670.0, 302.0)": {
+        "bed": 1134.6585377383326,
+        "rock": 1134.6585377383326,
+        "soil": 0.0
+      },
+      "(690.0, 278.0)": {
+        "bed": 1138.1113095109904,
+        "rock": 1138.1107778975893,
+        "soil": 0.000531613400881259
+      },
+      "(705.0, 261.0)": {
+        "bed": 1135.4588338032263,
+        "rock": 1135.4584704570007,
+        "soil": 0.00036334622289291296
+      },
+      "(730.0, 228.0)": {
+        "bed": 1132.610493762866,
+        "rock": 1132.6104937628406,
+        "soil": 2.297085362998062e-11
+      },
+      "(791.0, 478.0)": {
+        "bed": 1094.919184213486,
+        "rock": 1094.24958764057,
+        "soil": 0.6695965729145428
+      }
+    }
+  },
+  "independent_ridge": {
+    "incomingbed-250": {
+      "bed": [
+        1134.6405260058382,
+        1138.0662687580043,
+        1135.4184060178814,
+        1132.5630846528838
+      ],
+      "rock": [
+        1134.6405260058382,
+        1138.0661578320578,
+        1135.4183736521045,
+        1132.563084639536
+      ],
+      "soil": [
+        0.0,
+        0.00011092594096551167,
+        3.236577576974653e-05,
+        1.3346522832334735e-08
+      ]
+    },
+    "incomingbed-250-finer": {
+      "bed": [
+        1134.6585377383326,
+        1138.1113095109904,
+        1135.4588338032263,
+        1132.610493762866
+      ],
+      "rock": [
+        1134.6585377383326,
+        1138.1107778975893,
+        1135.4584704570007,
+        1132.6104937628406
+      ],
+      "soil": [
+        0.0,
+        0.000531613400881259,
+        0.00036334622289291296,
+        2.297085362998062e-11
+      ]
+    },
+    "confirmedbed-250": {
+      "bed": [
+        1134.5717468420498,
+        1137.670106740261,
+        1134.6322284095913,
+        1131.8048685402027
+      ],
+      "rock": [
+        1134.5717468420498,
+        1137.670106740261,
+        1134.6322284095913,
+        1131.8048685402027
+      ],
+      "soil": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "confirmedbed-250-finer": {
+      "bed": [
+        1134.5820689263128,
+        1137.7031357198139,
+        1134.6400371032942,
+        1131.8004659264443
+      ],
+      "rock": [
+        1134.5820689263128,
+        1137.7031357198139,
+        1134.6400371032942,
+        1131.8004659264443
+      ],
+      "soil": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  },
+  "matched_6320_sills": {
+    "source": {
+      "sill_m": 475.1331218542558,
+      "point": [
+        -9456.249999999996,
+        -6556.249999999998
+      ],
+      "soil_m": 19.129304590388625,
+      "rock_m": 456.0038172638672,
+      "substrate": 1,
+      "equal_saddles": 6,
+      "control_nodes": 7759,
+      "sill_floor_difference_m": 13.472034140843789,
+      "all_versions": {
+        "source": {
+          "bed": 475.1331218542557,
+          "rock": 456.00381726386695,
+          "soil": 19.129304590388642
+        },
+        "transport": {
+          "bed": 462.56394944538454,
+          "rock": 456.4232329069241,
+          "soil": 6.140716538460879
+        },
+        "incoming": {
+          "bed": 474.7600437116189,
+          "rock": 456.42323290692343,
+          "soil": 18.33681080469495
+        }
+      }
+    },
+    "transport": {
+      "sill_m": 465.29618861236025,
+      "point": [
+        -8849.999999999996,
+        -6074.999999999998
+      ],
+      "soil_m": 0.2849046438041708,
+      "rock_m": 465.0112839685561,
+      "substrate": 1,
+      "equal_saddles": 2,
+      "control_nodes": 532,
+      "sill_floor_difference_m": 3.0851386219774213,
+      "all_versions": {
+        "source": {
+          "bed": 473.282479905261,
+          "rock": 467.4643763966494,
+          "soil": 5.818103508611102
+        },
+        "transport": {
+          "bed": 465.2961886123601,
+          "rock": 465.011283968556,
+          "soil": 0.28490464380416824
+        },
+        "incoming": {
+          "bed": 471.9559329047581,
+          "rock": 467.155194573867,
+          "soil": 4.800738330891363
+        }
+      }
+    },
+    "incoming": {
+      "sill_m": 475.04176536241295,
+      "point": [
+        -9481.249999999996,
+        -6581.249999999998
+      ],
+      "soil_m": 16.960050683283136,
+      "rock_m": 458.0817146791298,
+      "substrate": 1,
+      "equal_saddles": 2,
+      "control_nodes": 8038,
+      "sill_floor_difference_m": 13.280883106789759,
+      "all_versions": {
+        "source": {
+          "bed": 474.91652307363205,
+          "rock": 456.3101643791688,
+          "soil": 18.606358694462983
+        },
+        "transport": {
+          "bed": 462.58282432290616,
+          "rock": 458.4720562706467,
+          "soil": 4.110768052259402
+        },
+        "incoming": {
+          "bed": 475.041765362413,
+          "rock": 458.08171467912973,
+          "soil": 16.960050683283384
+        }
+      }
+    }
+  },
+  "rejected_routing": {
+    "flat_outlets": {
+      "bed-250": {
+        "front": {
+          "xz": [
+            24709.375,
+            -32309.375
+          ],
+          "height_m": 1144.9668306103672,
+          "escape_m": 1144.9668306103672,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        },
+        "nearby": {
+          "xz": [
+            24834.375,
+            -32421.875
+          ],
+          "height_m": 1147.2372717960498,
+          "escape_m": 1147.2372717960498,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        },
+        "upper": {
+          "xz": [
+            24071.875,
+            -32303.125
+          ],
+          "height_m": 1145.1100335715737,
+          "escape_m": 1145.1100335715737,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        },
+        "bank": {
+          "xz": [
+            24140.625,
+            -32209.375
+          ],
+          "height_m": 1144.6774488265528,
+          "escape_m": 1144.6774488265528,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        },
+        "lower": {
+          "xz": [
+            24168.75,
+            -32175.0
+          ],
+          "height_m": 1144.6797093128123,
+          "escape_m": 1144.6797093128123,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        }
+      },
+      "bed-250-finer": {
+        "front": {
+          "xz": [
+            24709.375,
+            -32309.375
+          ],
+          "height_m": 1144.2667503545704,
+          "escape_m": 1144.2667503545704,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        },
+        "nearby": {
+          "xz": [
+            24834.375,
+            -32421.875
+          ],
+          "height_m": 1147.1286103447526,
+          "escape_m": 1147.1286103447526,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        },
+        "upper": {
+          "xz": [
+            24070.3125,
+            -32301.5625
+          ],
+          "height_m": 1145.0251421577746,
+          "escape_m": 1145.0251421577746,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        },
+        "bank": {
+          "xz": [
+            24140.625,
+            -32209.375
+          ],
+          "height_m": 1143.8645030805085,
+          "escape_m": 1143.8664761711807,
+          "anchor_relief_m": 0.001973090672208855,
+          "static_capacity_m3": 1.4964174163855546
+        },
+        "lower": {
+          "xz": [
+            24167.1875,
+            -32173.4375
+          ],
+          "height_m": 1143.8681666635002,
+          "escape_m": 1143.8681666635002,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        }
+      }
+    },
+    "delta_spread": {
+      "bed-250": {
+        "front": {
+          "xz": [
+            24709.375,
+            -32309.375
+          ],
+          "height_m": 1144.833644534285,
+          "escape_m": 1144.833644534285,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        },
+        "nearby": {
+          "xz": [
+            24834.375,
+            -32421.875
+          ],
+          "height_m": 1146.4135770276698,
+          "escape_m": 1146.4135770276698,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        },
+        "upper": {
+          "xz": [
+            24071.875,
+            -32303.125
+          ],
+          "height_m": 1145.1437307207407,
+          "escape_m": 1145.1437307207407,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        },
+        "bank": {
+          "xz": [
+            24140.625,
+            -32209.375
+          ],
+          "height_m": 1144.7431364402112,
+          "escape_m": 1144.7464493873867,
+          "anchor_relief_m": 0.0033129471755728446,
+          "static_capacity_m3": 0.3540800736358433
+        },
+        "lower": {
+          "xz": [
+            24168.75,
+            -32175.0
+          ],
+          "height_m": 1144.7464146253285,
+          "escape_m": 1144.7464146253285,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        }
+      },
+      "bed-250-finer": {
+        "front": {
+          "xz": [
+            24709.375,
+            -32309.375
+          ],
+          "height_m": 1144.8173820717775,
+          "escape_m": 1144.8173820717775,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        },
+        "nearby": {
+          "xz": [
+            24834.375,
+            -32421.875
+          ],
+          "height_m": 1147.4984650559734,
+          "escape_m": 1147.4984650559734,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        },
+        "upper": {
+          "xz": [
+            24070.3125,
+            -32301.5625
+          ],
+          "height_m": 1145.0323408493666,
+          "escape_m": 1145.0323408493666,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        },
+        "bank": {
+          "xz": [
+            24140.625,
+            -32209.375
+          ],
+          "height_m": 1144.644043137454,
+          "escape_m": 1144.6448603721935,
+          "anchor_relief_m": 0.0008172347395429824,
+          "static_capacity_m3": 0.034729554785712394
+        },
+        "lower": {
+          "xz": [
+            24167.1875,
+            -32173.4375
+          ],
+          "height_m": 1144.6429844147106,
+          "escape_m": 1144.6429844147106,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        }
+      }
+    }
+  },
+  "storm_moving_sediment": {
+    "no_external_gravel": {
+      "residual": 4.190951585769653e-08,
+      "sediment_in_m3": 0.0,
+      "sediment_out_m3": 0.0,
+      "sediment_residual_m3": -4.882205750789126e-14,
+      "sediment_max_change_m": 4.549434985868524,
+      "sediment_feed_water_m3": 461150.05892369157,
+      "sediment_free_overfall_water_m3": 5935506.558811055,
+      "grain_m": 0.04,
+      "skin": 0.6270742939201621,
+      "seconds": 254.76600000000326,
+      "water_stock_replay_max_error_m3": 0.0,
+      "areas": {
+        "upper_patch": {
+          "nodes": 637,
+          "maximum_m": 0.0,
+          "mean_abs_m": 0.0
+        },
+        "first_camera_10m": {
+          "nodes": 17,
+          "maximum_m": 0.130620893790602,
+          "mean_abs_m": 0.0176350365700138
+        },
+        "second_camera_10m": {
+          "nodes": 15,
+          "maximum_m": 0.0,
+          "mean_abs_m": 0.0
+        },
+        "registered_spawn_100m": {
+          "nodes": 1445,
+          "maximum_m": 0.0,
+          "mean_abs_m": 0.0
+        }
+      }
+    },
+    "capacity_limited": {
+      "residual": 4.190951585769653e-08,
+      "sediment_in_m3": 167.74925670393068,
+      "sediment_out_m3": 0.0,
+      "sediment_residual_m3": -1.7053025658242404e-13,
+      "sediment_max_change_m": 4.578274403982,
+      "sediment_feed_water_m3": 461150.05892369157,
+      "sediment_free_overfall_water_m3": 5935506.558811055,
+      "grain_m": 0.04,
+      "skin": 0.6270742939201621,
+      "seconds": 265.4529999999795,
+      "water_stock_replay_max_error_m3": 0.0,
+      "areas": {
+        "upper_patch": {
+          "nodes": 637,
+          "maximum_m": 0.0,
+          "mean_abs_m": 0.0
+        },
+        "first_camera_10m": {
+          "nodes": 17,
+          "maximum_m": 0.130620893790602,
+          "mean_abs_m": 0.0176350365700138
+        },
+        "second_camera_10m": {
+          "nodes": 15,
+          "maximum_m": 0.0,
+          "mean_abs_m": 0.0
+        },
+        "registered_spawn_100m": {
+          "nodes": 1445,
+          "maximum_m": 0.0,
+          "mean_abs_m": 0.0
+        }
+      }
+    }
+  },
+  "sensitivity_to_water_already_present": {
+    "scope": "controlled sensitivity only; the later inventory is not a historical predecessor and must not be published as the opening",
+    "day": 85.3125,
+    "initial_whole_water_m3": 97531012.06731662,
+    "water_residual_m3": 1.1920928955078125e-07,
+    "original_floodplain": {
+      "polygon_area_m2": 12000.0,
+      "wet_area_m2": 7001.362774564472,
+      "depth_5_to_20cm_area_m2": 3301.387477759388,
+      "stock_m3": 1329.7081031547377,
+      "points": {
+        "upper": {
+          "xz": [
+            24071.0,
+            -32302.0
+          ],
+          "ground_m": 1144.8343422758799,
+          "depth_m": 0.0
+        },
+        "bank_shot": {
+          "xz": [
+            24140.0,
+            -32210.0
+          ],
+          "ground_m": 1128.4637284197158,
+          "depth_m": 2.241469657229345
+        },
+        "upper_shot": {
+          "xz": [
+            24110.0,
+            -32250.0
+          ],
+          "ground_m": 1142.1254527045012,
+          "depth_m": 0.02718042192464054
+        },
+        "lower": {
+          "xz": [
+            24167.0,
+            -32174.0
+          ],
+          "ground_m": 1120.851033626084,
+          "depth_m": 9.85417237048705
+        },
+        "spawn": {
+          "xz": [
+            24790.0,
+            -32330.0
+          ],
+          "ground_m": 1145.9164560445106,
+          "depth_m": 0.0
+        }
+      }
+    },
+    "counterfactual_floodplain": {
+      "polygon_area_m2": 12000.0,
+      "wet_area_m2": 7366.5977277318925,
+      "depth_5_to_20cm_area_m2": 207.71243128691688,
+      "stock_m3": 1963.6398044437067,
+      "points": {
+        "upper": {
+          "xz": [
+            24071.0,
+            -32302.0
+          ],
+          "ground_m": 1144.8343422758799,
+          "depth_m": 0.0
+        },
+        "bank_shot": {
+          "xz": [
+            24140.0,
+            -32210.0
+          ],
+          "ground_m": 1128.4637284197158,
+          "depth_m": 14.004529835594212
+        },
+        "upper_shot": {
+          "xz": [
+            24110.0,
+            -32250.0
+          ],
+          "ground_m": 1142.1254527045012,
+          "depth_m": 0.3430267310684485
+        },
+        "lower": {
+          "xz": [
+            24167.0,
+            -32174.0
+          ],
+          "ground_m": 1120.851033626084,
+          "depth_m": 21.617226171267248
+        },
+        "spawn": {
+          "xz": [
+            24790.0,
+            -32330.0
+          ],
+          "ground_m": 1145.9164560445106,
+          "depth_m": 0.0
+        }
+      }
+    },
+    "counterfactual_gauge_m3s": 19.982610643850826,
+    "region_balance": {
+      "initial": 178.95342641236599,
+      "final": 2000.6982564353123,
+      "input": 194.36890503891084,
+      "evap": 8.552733680702694,
+      "seep": 58.033448088227416,
+      "surface_in": 179722.2840857516,
+      "surface_out": 177800.75800503098,
+      "ground_in": 0.0,
+      "ground_out": 227.5639739676642,
+      "residual": -1.1823431123048067e-11,
+      "max_step_residual": 8.86757334228605e-12
+    }
+  },
+  "packs": {
+    "opening": {
+      "day": 85,
+      "hour": 7.5,
+      "pack_file": "opening-7978d2d6282ee5f2328e2a5e.zip",
+      "bed_sha256": "36c24831a1f304ef10d1d73a26db11d6e570263dcd68815c071fbab2233d2da0",
+      "water_sha256": "702d8ccafd7d8781cb4b8ed2aa4cdef2c002ec04841af30f4e4e7f6b70192f95",
+      "surface_geometry_sha256": "720fd89ac2eb001d2da9e4836811d21e4d98c0532ac1badb1b0cde86d21a67ac",
+      "inventory_m3": 5057979.125771881,
+      "wet_area_m2": 106446705.08151527,
+      "weather_label": "大雨",
+      "rain_mm": 63.16057484545881,
+      "pack_sha256": "1e5ac3bf73576264ecea225b54c7fdf9080b90d535c40469cb4b25d2fc4637ed",
+      "entries_bytes": {
+        "terrain.bin": 51589192,
+        "watershed.bin": 72207148,
+        "world.json": 282547,
+        "weather.tsv": 10598
+      },
+      "triangles": 456922,
+      "vertices": 229134
+    },
+    "normal": {
+      "day": 152,
+      "hour": 12.0,
+      "pack_file": "normal-b8118754e76c383409078638.zip",
+      "bed_sha256": "36c24831a1f304ef10d1d73a26db11d6e570263dcd68815c071fbab2233d2da0",
+      "water_sha256": "1433f2d79c05eadbe49e873da5d5004d2ab0a6fb9841a29ae4dc1e395b519541",
+      "surface_geometry_sha256": "813d08fa5361173e645c849ca3058402bdb5b262dd2c5cff68bc9a19ff5ffc95",
+      "inventory_m3": 33417924.99575354,
+      "wet_area_m2": 106359563.72054647,
+      "weather_label": "晴",
+      "rain_mm": 0.0,
+      "pack_sha256": "6b243651b0d14e98b3f231187ba4dd7e4a51dc0577e6cdc39c0c9dc4e965a467",
+      "entries_bytes": {
+        "terrain.bin": 51589192,
+        "watershed.bin": 72207148,
+        "world.json": 282548,
+        "weather.tsv": 10598
+      },
+      "triangles": 456922,
+      "vertices": 229134
+    },
+    "dry": {
+      "day": 371,
+      "hour": 12.0,
+      "pack_file": "dry-5e43e90eebfb6ba086af6f40.zip",
+      "bed_sha256": "36c24831a1f304ef10d1d73a26db11d6e570263dcd68815c071fbab2233d2da0",
+      "water_sha256": "342395410514e0cee107361fa1777b4e0675c4eb2646ec7ddb39cfbd058dc969",
+      "surface_geometry_sha256": "e75c6933fae3869631c1834562eac618faf34ac1c270f7310b0f0fc1132f2196",
+      "inventory_m3": 67597563.1125337,
+      "wet_area_m2": 106458783.34915403,
+      "weather_label": "晴",
+      "rain_mm": 0.0,
+      "pack_sha256": "2db44fbba1bf50084dceff4c56f34ea4419d153583072c373bec3ba38b6afed7",
+      "entries_bytes": {
+        "terrain.bin": 51589192,
+        "watershed.bin": 72207148,
+        "world.json": 282544,
+        "weather.tsv": 10282
+      },
+      "triangles": 456922,
+      "vertices": 229134
+    }
+  },
+  "dll_sha256": "476fe02059b561bc35303854af8a63023118cb36871d7333c9afb27d13b61de5",
+  "game_readbacks": {
+    "dry": {
+      "day": 371.0,
+      "ground_error_m": 2.27373675443232e-13,
+      "hour": 12.0,
+      "local_rain_mm_h": 0.0,
+      "local_weather": "晴",
+      "points": 20,
+      "source_weather": "晴",
+      "water_error_m": 1.77635683940025e-15
+    },
+    "failures": [],
+    "flight_m": 240.4140625,
+    "normal": {
+      "day": 152.0,
+      "ground_error_m": 2.27373675443232e-13,
+      "hour": 12.0,
+      "local_rain_mm_h": 0.0,
+      "local_weather": "晴",
+      "points": 20,
+      "source_weather": "晴",
+      "water_error_m": 4.44089209850063e-16
+    },
+    "opening": {
+      "day": 85.0,
+      "ground_error_m": 2.27373675443232e-13,
+      "hour": 7.5,
+      "local_rain_mm_h": 6.01698333409768,
+      "local_weather": "大雨",
+      "points": 20,
+      "source_weather": "大雨",
+      "water_error_m": 7.80625564189563e-18
+    },
+    "same_story_instance": true,
+    "visited_xzy": [
+      [
+        26050.0,
+        -29150.0,
+        1181.43198551541
+      ],
+      [
+        29250.0,
+        -24650.0,
+        2068.9904153816
+      ],
+      [
+        22100.0,
+        -35300.0,
+        1125.27881051348
+      ]
+    ],
+    "walk_m": 3.54492664337158,
+    "weather_panel": {
+      "manual_day": 86,
+      "manual_weather": "clear",
+      "restored_day": 85.3125
+    }
+  },
+  "gallery_completed": true,
+  "default_rebuild_all_entries_identical": true,
+  "optics": {
+    "before_format": "ZWS2",
+    "after_format": "ZWS3",
+    "identical_geometry_and_velocity_sha256": "596d7ff489b8799e311ed476c18df2e94ef63a6780acd7e2384ba73a178cbe6e",
+    "same_raster_sha256": "ba5bf4f4256c7159e2abcbebca31776efc51c1eeff54f39eddee607004f9a978",
+    "same_weather_sha256": "4e50013a8ab7b30803cca4f1d8afb0211be805093d1d06db6a438610cc088aae",
+    "gpu_region_pixels": [
+      745,
+      355,
+      950,
+      510
+    ],
+    "filter_sigma_px": 3,
+    "water_banding": {
+      "shore-controls": {
+        "mean_change_255": 0.704253868345135,
+        "p95_change_255": 1.6666666666666667,
+        "fraction_change_above_5": 0.0
+      },
+      "verified-shore": {
+        "mean_change_255": 0.0018882769472856019,
+        "p95_change_255": 0.0,
+        "fraction_change_above_5": 0.0
+      }
+    },
+    "clean_weather": 0.0
+  },
+  "clear_weather": {
+    "blend": 1.0,
+    "rain_ratio": 0.0
+  }
+}
