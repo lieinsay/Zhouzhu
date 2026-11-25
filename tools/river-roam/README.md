@@ -20,3 +20,5 @@
 ```
 
 试验范围和源数据说明见[整岛汇流和原出生谷实测](../../docs/REGIONAL-RIVER-VALLEYS-20261124.md)。
+
+实机核对覆盖三种水情各 18 处源地面与水深、上游与下游三处地块碰撞、角色步行和约 240 米的连续飞行。切换前后保留同一剧情场景及角色位置。[开局实景](../../docs/water-evidence/20261125-regional-roam/opening-game.png) · [平水实景](../../docs/water-evidence/20261125-regional-roam/normal-game.png) · [枯水实景](../../docs/water-evidence/20261125-regional-roam/dry-game.png) · [实机回读及来源散列](../../docs/water-evidence/20261125-regional-roam/game-readback.json)

@@ -1,0 +1,96 @@
+{
+  "game_commit": "b5ba58c",
+  "generator_commit": "aa5447c",
+  "engine": "Godot 4.4.1 · Vulkan Forward+ · NVIDIA GeForce RTX 4070",
+  "extension_sha256": "e492828de138b03ea092c4fb672bfdb04a7217c558f0671886e8db23249cbc1f",
+  "source_report": "../20261124-regional-valley/observations.json",
+  "cases": {
+    "opening": {
+      "source_bed_sha256": "b4d53b3d19828381eaa82f56c6fc37a4d96bbb8af198b915ab07aa74788f20d9",
+      "source_water_sha256": "569586b568bdefb3eaacf5705a9e4492cb5ca20b0a0a1330f0de5e453313cac6",
+      "package_sha256": "bc17db98f246d79c145bd2d5b8f60bbedfe23c0def2f3ac51d8c04140c5705df",
+      "png_sha256": "0bae757f3dd9b559b26aaf7d74ada38d49097891ece0410597da3ae939f0b288",
+      "source_surface_water_m3": 5013826.307799239,
+      "screenshot": "(24790.0, 1147.935, -32330.0) camera=(24794.84, 1150.671, -32330.0)",
+      "game_day": 85,
+      "hour": 7.5,
+      "native_triangle_count": 456922
+    },
+    "normal": {
+      "source_bed_sha256": "2c207d13d43721c458d9af2c2c886dec15c1b7cf064dc706264003a649af064c",
+      "source_water_sha256": "dd0b4c0adfd22d16c75aff7eaca2b573e5381fb2d41b7f9b5fc0e85efd2e618c",
+      "package_sha256": "26fe224d093650445057a3396afaf1c96ff278047170e018fb3720a609a9d0e5",
+      "png_sha256": "a1797f1183297a0f05d26a296593c2b4bfa6b681f7efdfdae3a7baff3f02c27b",
+      "source_surface_water_m3": 30704983.06116227,
+      "screenshot": "(24790.0, 1147.935, -32330.0) camera=(24794.84, 1150.671, -32330.0)",
+      "game_day": 152,
+      "hour": 12.0,
+      "native_triangle_count": 456922
+    },
+    "dry": {
+      "source_bed_sha256": "2c207d13d43721c458d9af2c2c886dec15c1b7cf064dc706264003a649af064c",
+      "source_water_sha256": "12a0bbb85ed25200e744556b30df4d80ee735ca1a74382e3354dd5456f672865",
+      "package_sha256": "e730aceed8a1390630fa68b97558872e1b6461b73f90ff54f748631ea47198c3",
+      "png_sha256": "a147d606372de4e1cafd44d736bc9b0c1b4b6c9243e90387727ed800919de57f",
+      "source_surface_water_m3": 57334948.62357711,
+      "screenshot": "(24790.0, 1147.935, -32330.0) camera=(24794.84, 1150.671, -32330.0)",
+      "game_day": 371,
+      "hour": 12.0,
+      "native_triangle_count": 456922
+    }
+  },
+  "story_readback": {
+    "dry": {
+      "day": 371.0,
+      "ground_error_m": 2.27373675443232e-13,
+      "hour": 12.0,
+      "local_rain_mm_h": 0.0,
+      "local_weather": "晴",
+      "points": 18,
+      "source_weather": "晴",
+      "water_error_m": 3.5527136788005e-15
+    },
+    "failures": [],
+    "flight_m": 240.419921875,
+    "normal": {
+      "day": 152.0,
+      "ground_error_m": 2.27373675443232e-13,
+      "hour": 12.0,
+      "local_rain_mm_h": 0.0,
+      "local_weather": "晴",
+      "points": 18,
+      "source_weather": "晴",
+      "water_error_m": 5.55111512312578e-17
+    },
+    "opening": {
+      "day": 85.0,
+      "ground_error_m": 2.27373675443232e-13,
+      "hour": 7.5,
+      "local_rain_mm_h": 6.02139479295516,
+      "local_weather": "大雨",
+      "points": 18,
+      "source_weather": "大雨",
+      "water_error_m": 6.93889390390723e-18
+    },
+    "same_story_instance": true,
+    "visited_xzy": [
+      [
+        26050.0,
+        -29150.0,
+        1184.41684546948
+      ],
+      [
+        29250.0,
+        -24650.0,
+        2077.54120667573
+      ],
+      [
+        22100.0,
+        -35300.0,
+        1125.24504496374
+      ]
+    ],
+    "walk_m": 3.658203125
+  },
+  "archive_scope": "原出生点实机视角，三个源时刻，正常帧率的独立窗口检查，人物输入、异地碰撞与同场景切换另由剧情入口检查。"
+}
