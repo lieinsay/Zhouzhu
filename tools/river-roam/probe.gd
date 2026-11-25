@@ -49,15 +49,53 @@ func source_check(session, selected: String) -> void:
 	report[selected]={"day":data.day,"hour":data.hour,"points":data.probes.size(),"ground_error_m":worst_ground,"water_error_m":worst_water,"source_weather":data.weather_label,"local_weather":weather.get("kind_name",""),"local_rain_mm_h":weather.get("precip_mm_h",0.)}
 
 func switch_to(session, index: int) -> bool:
-	var key:=InputEventKey.new();key.keycode=KEY_1+index;key.alt_pressed=true;key.pressed=true
+	var key:=InputEventKey.new();key.keycode=KEY_1+index;key.physical_keycode=key.keycode;key.alt_pressed=true;key.pressed=true
 	Input.parse_input_event(key)
 	var release:=key.duplicate() as InputEventKey;release.pressed=false;Input.parse_input_event(release)
 	var deadline:=Time.get_ticks_msec()+120000
 	while Time.get_ticks_msec()<deadline:
 		await physics_frame
 		if session.phase==session.PHASES[index] and not session.switching and current_scene and current_scene.scene_file_path==session.WORLD:
-			return true
+			var expected: Dictionary = session.moments[session.phase]
+			var clock = root.get_node("GameClock")
+			if clock.is_paused() and absf(clock.get_date().calendar_day-(expected.day+expected.hour/24.))<.00001:
+				return true
 	return false
+
+func tap_key(code: Key) -> void:
+	var key := InputEventKey.new()
+	key.keycode = code
+	key.physical_keycode = code
+	key.pressed = true
+	Input.parse_input_event(key)
+	var release := key.duplicate() as InputEventKey
+	release.pressed = false
+	Input.parse_input_event(release)
+	for i in 3: await process_frame
+
+func check_weather_controls(session) -> void:
+	var controls = root.get_node("DeveloperTools")
+	var clock = root.get_node("GameClock")
+	var before: Dictionary = current_scene.get_node("World").get_river_at(24790., -32330.)
+	await tap_key(KEY_F6)
+	check(controls.is_weather_open(), "F6 没有打开天气面板")
+	if not controls.is_weather_open(): return
+	await tap_key(KEY_1)
+	check(controls.get_weather() == "clear", "天气面板数字键未切换到晴天")
+	await tap_key(KEY_UP)
+	check(clock.get_date().day_of_year == 86, "天气面板没有拨动日期")
+	await tap_key(KEY_P)
+	check(not clock.is_paused(), "天气面板未恢复走时")
+	await tap_key(KEY_F6)
+	check(not controls.is_weather_open(), "天气面板没有关闭")
+	await tap_key(KEY_F4)
+	check(clock.is_fast_forward(), "F4 未开启快进")
+	var now: Dictionary = current_scene.get_node("World").get_river_at(24790., -32330.)
+	check(now.get("depth",0.) == before.get("depth",0.), "手工调天气改写了选定的水量快照")
+	await switch_to(session,0)
+	check(controls.get_weather() == "" and clock.is_paused() and not clock.is_fast_forward(), "重选当前水情没有回到记录的天气和时钟")
+	check(absf(float(clock.get_date().calendar_day)-85.3125)<.00001, "重选当前水情没有恢复开局日期")
+	report["weather_panel"] = {"manual_weather":"clear", "manual_day":86, "restored_day":clock.get_date().calendar_day}
 
 func finish() -> void:
 	report["failures"]=failures
@@ -79,6 +117,7 @@ func run() -> void:
 	check(Vector2(initial.x-24790.,initial.z+32330.).length()<1.,"出生坐标不符")
 	check(player.is_physics_processing() and player.is_controlled(),"角色未接受玩家输入")
 	source_check(session,"opening")
+	await check_weather_controls(session)
 	Input.action_press("move_forward")
 	for i in 45: await physics_frame
 	Input.action_release("move_forward")

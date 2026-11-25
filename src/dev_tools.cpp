@@ -941,9 +941,10 @@ void DevTools::_process(double p_delta) {
     if (making) {
         lines.push_back(vformat(String(U"新建世界 seed%d：%s · %d%% · %d s"), maker.get_seed(), maker.get_text(), int(std::lround(maker.get_progress() * 100.0)), int(maker.elapsed_s())));
     }
-    if (WorldClock::get_singleton() && WorldClock::get_singleton()->is_paused()) {
-        const String hint = WorldClock::get_singleton()->get_meta("observation_clock_hint", String());
-        lines.push_back(hint.is_empty() ? String(U"时间停着 · F6 面板里 P 继续") : hint);
+    if (const WorldClock *clock = WorldClock::get_singleton()) {
+        const String hint = clock->get_meta("observation_clock_hint", String());
+        if (!hint.is_empty()) lines.push_back(hint);
+        else if (clock->is_paused()) lines.push_back(String(U"时间停着 · F6 面板里 P 继续"));
     }
     // 天气覆盖：换了地图也接着推给新场景的天与光
     push_weather();

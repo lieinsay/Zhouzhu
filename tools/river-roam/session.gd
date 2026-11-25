@@ -73,16 +73,23 @@ func mount_moment(selected: String) -> bool:
 		push_error("当前水面包与实测记录不一致")
 		return false
 	phase = selected
+	restore_observation()
+	print("RIVER_ROAM moment=",phase," day=",moments[phase].day," hour=",moments[phase].hour)
+	return true
+
+func restore_observation() -> void:
+	var controls = get_node("/root/DeveloperTools")
+	if controls.get_weather() != "": controls.set_weather("")
+	if controls.get_weather_temp() != 0.: controls.set_weather_temp(0.)
 	var clock = get_node("/root/GameClock")
 	var day := int(moments[phase].day)
+	clock.set_fast_forward(false)
 	clock.set_paused(true)
-	clock.set_meta("observation_clock_hint", "%s · Alt+1 暴雨 / Alt+2 平水 / Alt+3 枯水" % NAMES[phase])
+	clock.set_meta("observation_clock_hint", "%s水位 · Alt+1/2/3 切换 · F6 天气" % NAMES[phase])
 	clock.set_date(day % 336, float(moments[phase].hour))
 	clock.calendar_shift += day - floori(float(clock.get_date().calendar_day))
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_title("舟渚 · 6068 河谷漫游 · %s    Alt+1 暴雨  /  Alt+2 平水  /  Alt+3 枯水" % NAMES[phase])
-	print("RIVER_ROAM moment=",phase," day=",day," hour=",moments[phase].hour)
-	return true
 
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
@@ -90,17 +97,18 @@ func _input(event: InputEvent) -> void:
 	if event.alt_pressed and event.keycode >= KEY_1 and event.keycode <= KEY_3:
 		get_viewport().set_input_as_handled()
 		change_moment.call_deferred(PHASES[event.keycode - KEY_1])
-	elif event.keycode == KEY_F4 or event.keycode == KEY_F6:
-		# The climate and water inventory in this review move together via the three source dates.
-		get_viewport().set_input_as_handled()
 
 func change_moment(selected: String) -> void:
 	var scene := get_tree().current_scene
-	if switching or selected == phase or not scene or scene.scene_file_path != WORLD:
+	if switching or not scene or scene.scene_file_path != WORLD:
 		return
 	var player = scene.get_node("Player")
 	var world = scene.get_node("World")
 	if int(world.get_info().get("source", {}).get("node", -1)) != 6068:
+		return
+	if selected == phase:
+		restore_observation()
+		scene.get_node("Atmosphere").snap()
 		return
 	var position: Vector3 = player.global_position
 	var ground := float(world.get_surface_height(position.x,position.z))
