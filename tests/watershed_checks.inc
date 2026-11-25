@@ -29,6 +29,43 @@ void test_watershed_view() {
     moving_bytes.resize(moving_bytes.size()-sizeof(double));
     check(!parse_watershed_view(reinterpret_cast<const uint8_t*>(moving_bytes.data()),moving_bytes.size(),g,moving,error),"截断的流速快照解析失败");
     WorldIsland island;island.rim_m=20;island.max_shore_m=1000;
+    const uint32_t terrain_nodes=4;
+    const uint32_t corners[6]={0,1,2,1,3,2};
+    const float substrate[5]={0.f,0.37139067f,0.92847669f,.20f,.30f};
+    auto grounded_pack=[&](bool wet) {
+        std::string pack="ZWS3";pack.append(reinterpret_cast<const char*>(&count),4);
+        pack.append(reinterpret_cast<const char*>(&terrain_nodes),4);
+        for(const auto& row:values) {
+            double copy[14];std::copy_n(row,14,copy);
+            if(!wet)for(int j=0;j<3;++j)copy[5+j*4]=copy[4+j*4];
+            pack.append(reinterpret_cast<const char*>(copy),sizeof(copy));
+            pack.append(reinterpret_cast<const char*>(measured),sizeof(measured));
+        }
+        pack.append(reinterpret_cast<const char*>(corners),sizeof(corners));
+        for(uint32_t j=0;j<terrain_nodes;++j)pack.append(reinterpret_cast<const char*>(substrate),sizeof(substrate));
+        return pack;
+    };
+    TileMesh dry_ground;
+    for(bool wet:{false,true}) {
+        auto pack=grounded_pack(wet);
+        std::shared_ptr<const skyisle::island::WatershedGeometry> field;
+        check(parse_watershed_view(reinterpret_cast<const uint8_t*>(pack.data()),pack.size(),g,field,error),"读取源岩土和共享法线的快照");
+        if(field) {
+            WorldTerrain land(g,{island},42);land.set_watershed(field);
+            const auto spot=land.sample_raw(30,22);
+            check(std::abs(spot.top-15)<1e-8 && spot.stream==wet && std::abs(spot.source_surface[3]-.2)<1e-6 &&
+                  std::abs(spot.source_surface[4]-.3)<1e-6 && std::abs(spot.source_surface[2]-.92847669)<1e-6,
+                  "晴雨水位共同使用原生岩土份额、地面法线和高程");
+            const TileLayout tiles(g);auto visible_bed=build_tile_mesh(land,tiles,tiles.leaf_at(30,22));
+            if(!wet)dry_ground=std::move(visible_bed);
+            else check(!dry_ground.empty() && dry_ground.colors==visible_bed.colors && dry_ground.surface==visible_bed.surface &&
+                       dry_ground.normals==visible_bed.normals && dry_ground.collision==visible_bed.collision,
+                       "只涨水时真实地块材质、光照法线和碰撞保持同一份床面");
+        }
+        const uint32_t bad=terrain_nodes;
+        std::memcpy(pack.data()+12+count*17*sizeof(double),&bad,sizeof(bad));
+        check(!parse_watershed_view(reinterpret_cast<const uint8_t*>(pack.data()),pack.size(),g,field,error),"拒绝越界的源地表顶点");
+    }
     WorldTerrain terrain(g,{island},42);terrain.set_watershed(source);
     check(std::fabs(terrain.sample_raw(30,22).top-15)<1e-10,"生产地形查询直接读取源三角面");
     check(std::fabs(source->stage(30,22,0)-20.5)<1e-10,"生产查询不按旧日指数重算水位");

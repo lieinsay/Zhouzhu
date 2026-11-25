@@ -113,7 +113,7 @@ void fragment() {
 	} else {
 		NORMAL_MAP = water_ripple_map(v_ripple_uv.x, v_ripple_uv.y, water_time * v_speed, ripple);
 	}
-	vec4 trans = water_transmit(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
+	vec4 trans = water_transmit(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, v_snapshot > 0.5 ? 0.0 : water_band_mix);
 	vec3 albedo;
 	vec3 emission;
 	water_surface(trans, SCREEN_UV, albedo, emission);

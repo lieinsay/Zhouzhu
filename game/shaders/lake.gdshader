@@ -32,7 +32,7 @@ void vertex() {
 void fragment() {
 	float ripple = water_ripple_fade(v_world.x, v_world.y) * ripple_amp * (1.0 - v_ice);
 	NORMAL_MAP = water_ripple_map(v_world.x, v_world.y, water_time * ripple_speed, ripple);
-	vec4 trans = water_transmit(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX);
+	vec4 trans = water_transmit(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, water_band_mix);
 	vec3 albedo;
 	vec3 emission;
 	water_surface(trans, SCREEN_UV, albedo, emission);

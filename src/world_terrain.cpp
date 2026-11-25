@@ -206,7 +206,7 @@ TerrainSample WorldTerrain::sample_raw(double p_x, double p_z) const {
     if (!g.rockwall.empty()) s.rockwall = g.rockwall[cell];
     s.land = s.shore > 0.0;
     if(has_watershed_at(s.island)) {
-        s.top=watershed->ground(p_x,p_z,s.island);
+        s.top=watershed->ground(p_x,p_z,s.island,&s.source_surface);
         int kind=0;
         const double level=watershed->stage(p_x,p_z,s.island,&kind);
         // A passing rain film does not turn the underlying soil into a gravel bed.
@@ -282,6 +282,7 @@ void WorldTerrain::set_pads(const std::vector<DockPlan> &p_pads) {
 
 TerrainSample WorldTerrain::sample(double p_x, double p_z) const {
     TerrainSample s = sample_raw(p_x, p_z);
+    const double source_top=s.top;
     if (!pad_buckets.empty()) {
         const auto found = pad_buckets.find(pad_key(int(std::floor(p_z / PAD_BUCKET_M)), int(std::floor(p_x / PAD_BUCKET_M))));
         if (found != pad_buckets.end()) {
@@ -301,6 +302,7 @@ TerrainSample WorldTerrain::sample(double p_x, double p_z) const {
             s.top = yard_carve(yard, yard_rules, p_x, p_z, s.top);
         }
     }
+    if(s.top!=source_top)s.source_surface={0,0,0,-1,0};
     s.bottom = std::min(s.bottom, s.top - MIN_THICKNESS_M);
     return s;
 }

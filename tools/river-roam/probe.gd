@@ -29,6 +29,8 @@ func source_check(session, selected: String) -> void:
 	var data: Dictionary=session.moments[selected]
 	check(world.get_info().source.water_sha256==data.water_sha256,"实际场景没有加载当前水情 "+selected)
 	check(world.get_info().source.surface_geometry_sha256==data.surface_geometry_sha256,"实际场景没有加载修正后的水面几何 "+selected)
+	if data.get("ground_material_model","")!="":
+		check(world.get_info().source.get("ground_material_model","")==data.ground_material_model,"地表岩土层与该水情包不一致 "+selected)
 	var adjacent:Dictionary=world.get_river_at(data.neighbor_river_xz[0],data.neighbor_river_xz[1])
 	check(adjacent.get("source_rivers",false) and not adjacent.get("source_snapshot",false),"邻岛没有使用原河网 "+selected)
 	check(absf(float(clock.get_date().calendar_day)-(float(data.day)+float(data.hour)/24.))<.00001,"世界钟与源天气日期不符 "+selected)
@@ -40,8 +42,10 @@ func source_check(session, selected: String) -> void:
 		worst_ground=maxf(worst_ground,absf(ground-float(check_point.bed)))
 		worst_water=maxf(worst_water,absf(float(water.get("depth",0.))-float(check_point.depth)))
 	check(worst_ground<.015 and worst_water<.015,"床面/水深回读超差 %s %.5f %.5f"%[selected,worst_ground,worst_water])
-	for sample in data.current_probes:
+	for sample in data.get("current_probes",[]):
 		var river: Dictionary=world.get_river_at(sample.x,sample.z)
+		if data.get("ground_material_model","")!="":
+			check(river.has("ground_rock_fraction") and river.has("ground_fluvial_fraction"),"现场没有从床面读到岩土记录 "+selected)
 		check(absf(float(river.get("depth",0.))-sample.depth_m)<.001,"现场水深与源值不符 "+selected)
 		check(river.has("current_speed_m_s")==bool(sample.current_known),"流速观测标志与源值不符 "+selected)
 		if sample.current_known and river.has("current_speed_m_s"):

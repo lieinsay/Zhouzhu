@@ -14,17 +14,25 @@ bool parse_watershed_view(const uint8_t* data,size_t size,const WorldGrid& grid,
     std::shared_ptr<const WatershedGeometry>& out,std::string& error) {
     out.reset();
     if(size<8) {error="流域快照头无效";return false;}
-    const bool with_current=std::memcmp(data,"ZWS2",4)==0;
+    const bool with_ground=std::memcmp(data,"ZWS3",4)==0;
+    const bool with_current=with_ground || std::memcmp(data,"ZWS2",4)==0;
     if(!with_current && std::memcmp(data,"ZWS1",4)!=0) {error="流域快照头无效";return false;}
     const size_t columns=with_current?17:14, stride=columns*sizeof(double);
     uint32_t count;std::memcpy(&count,data+4,4);
-    if(count>16000000 || size!=8+size_t(count)*stride) {error="流域快照长度无效";return false;}
+    const size_t header=with_ground?12:8;
+    uint32_t node_count=0;
+    if(size<header) {error="流域快照头无效";return false;}
+    if(with_ground)std::memcpy(&node_count,data+8,4);
+    const size_t face_end=header+size_t(count)*stride;
+    const size_t index_bytes=with_ground?size_t(count)*3*sizeof(uint32_t):0;
+    if(count>16000000 || node_count>48000000 || (with_ground && node_count==0) ||
+       size!=face_end+index_bytes+size_t(node_count)*5*sizeof(float)) {error="流域快照长度无效";return false;}
     auto g=std::make_shared<WatershedGeometry>();g->x0=grid.x0;g->z0=grid.z0;g->res=grid.res;
     g->background=skyisle::GridD(grid.rows,grid.cols);g->islands=skyisle::Grid<int16_t>(grid.rows,grid.cols);
     for(size_t k=0;k<grid.height.size();++k) {g->background.v[k]=grid.height[k];g->islands.v[k]=grid.island[k];}
     g->faces.reserve(count);
     for(size_t k=0;k<count;++k) {
-        double a[17]{};std::memcpy(a,data+8+k*stride,stride);
+        double a[17]{};std::memcpy(a,data+header+k*stride,stride);
         for(double v:a)if(!std::isfinite(v)) {error="流域快照含非有限数";return false;}
         if(a[0]<0 || a[0]>255 || a[0]!=std::floor(a[0]) || (a[1]!=1 && a[1]!=2 && a[1]!=3)) {error="流域快照岛号或水域类别无效";return false;}
         WaterBedFace f;f.island=int(a[0]);f.kind=int(a[1]);
@@ -39,7 +47,17 @@ bool parse_watershed_view(const uint8_t* data,size_t size,const WorldGrid& grid,
         for(const auto& v:f.v) if(v.x<grid.min_x() || v.x>grid.max_x() || v.z<grid.min_z() || v.z>grid.max_z()) {error="流域快照超出原生栅格";return false;}
         g->faces.push_back(f);
     }
-    g->index();out=std::move(g);return true;
+    g->index();
+    if(with_ground) {
+        std::vector<std::array<uint32_t,3>> indices(count);
+        std::vector<std::array<float,5>> vertices(node_count);
+        std::memcpy(indices.data(),data+face_end,index_bytes);
+        std::memcpy(vertices.data(),data+face_end+index_bytes,vertices.size()*sizeof(vertices[0]));
+        if(!g->set_terrain_appearance(std::move(vertices),std::move(indices))) {
+            error="流域地表的岩土份额、法线或顶点索引无效";return false;
+        }
+    }
+    out=std::move(g);error.clear();return true;
 }
 std::vector<RiverChunkKey> watershed_chunks(const WatershedGeometry& source,double chunk) {
     std::set<std::pair<int,int>> have;std::vector<RiverChunkKey> out;

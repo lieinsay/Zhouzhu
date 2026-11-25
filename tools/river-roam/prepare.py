@@ -6,6 +6,7 @@ import os
 import shutil
 import struct
 import sys
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -36,6 +37,51 @@ def encode(value):
 def digest(path):
     with path.open('rb') as source:
         return hashlib.file_digest(source, 'sha256').hexdigest()
+
+
+def publish_bytes(path, content):
+    temporary=None
+    try:
+        with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as writer:
+            temporary=Path(writer.name)
+            writer.write(content)
+        os.replace(temporary,path)
+    finally:
+        if temporary is not None:temporary.unlink(missing_ok=True)
+
+
+def publish_pack(folder, phase, terrain, payload, world, weather):
+    # An already running game keeps its old moment table while a new release
+    # is being prepared. Select immutable pack files from that table.
+    identity=hashlib.sha256()
+    for entry in (terrain,world,weather,*payload):
+        identity.update(struct.pack('<Q',len(entry)))
+        identity.update(entry)
+    path=folder/(phase+'-'+identity.hexdigest()[:24]+'.zip')
+    if not path.is_file():
+        with tempfile.NamedTemporaryFile(dir=folder,delete=False) as temporary:
+            work=Path(temporary.name)
+        try:
+            with zipfile.ZipFile(work,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=1) as pack:
+                pack.writestr(GROUP+'terrain.bin',terrain)
+                with pack.open(GROUP+'watershed.bin','w',force_zip64=sum(map(len,payload))>=2**31) as stream:
+                    for chunk in payload:stream.write(chunk)
+                pack.writestr(GROUP+'world.json',world)
+                pack.writestr(GROUP+'weather.tsv',weather)
+            try:os.replace(work,path)
+            except PermissionError:
+                if not path.is_file():raise
+        finally:work.unlink(missing_ok=True)
+    # The original phase filenames are also consumed by offline readers.
+    with tempfile.NamedTemporaryFile(dir=folder,delete=False) as temporary:
+        alias=Path(temporary.name)
+    try:
+        alias.unlink()
+        try:os.link(path,alias)
+        except OSError:shutil.copyfile(path,alias)
+        os.replace(alias,folder/(phase+'.zip'))
+    finally:alias.unlink(missing_ok=True)
+    return path.name
 
 
 def other_islands(text, record, island_field, downstream_field):
@@ -209,19 +255,32 @@ def export_moment(phase, evidence, game, weather, stations, source_ids, source_h
     world = read(original/'world.json')
     world['hydro'].update(watershed_snapshot=1,watershed_island=ISLAND,year=day//336,day_of_year=day%336,hour=hour)
     records = np.column_stack((faces,current)).astype('<f8',copy=False)
-    geometry_bytes = b'ZWS2'+struct.pack('<I',len(faces))+records.tobytes()
-    surface_sha = hashlib.sha256(geometry_bytes).hexdigest()
+    material=proof.get('ground_material')
+    if material is None:
+        payload=[b'ZWS2'+struct.pack('<I',len(faces)),memoryview(records).cast('B')]
+    else:
+        stock_file=bed/'alluvium.npz'
+        config_file=ROOT/material['configuration']
+        if digest(stock_file)!=material['alluvium_sha256'] or digest(config_file)!=material['configuration_sha256']:
+            raise ValueError(f'{phase} 地表岩土来源与该床面不一致')
+        cover_scale=read(config_file)['config']['surface']['h_star_m']
+        with np.load(stock_file) as stock:
+            appearance=mesh.terrain_appearance(stock['thickness'],cover_scale)
+        corners=state['triangles'][:,:3].astype('<u4')
+        if len(appearance)!=len(nodes) or len(corners)!=len(faces):
+            raise ValueError('岩土顶点和地貌三角网不对应')
+        payload=[b'ZWS3'+struct.pack('<II',len(faces),len(nodes)),memoryview(records).cast('B'),
+                 memoryview(np.ascontiguousarray(corners)).cast('B'),memoryview(np.ascontiguousarray(appearance,dtype='<f4')).cast('B')]
+        world['source']['ground_material_model']='geological-cover-and-source-normals-v1'
+    checksum=hashlib.sha256()
+    for block in payload:checksum.update(block)
+    surface_sha=checksum.hexdigest()
     world['source'].update(river_roam=phase,bed_sha256=proof['source_bed_sha256'],water_sha256=proof['source_water_sha256'],
                            water_surface_model='conservative-slope-runoff-v1',surface_geometry_sha256=surface_sha,
                            current_model='signed-face-discharge-v1')
     if water_sources is not None:world['source']['terrain_model']=water_sources['terrain_model']
     weather_bytes = weather_tsv((original/'weather.tsv').read_bytes(),weather,day//336)
-    path = game/'roam'/(phase+'.zip')
-    with zipfile.ZipFile(path,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=1) as pack:
-        pack.writestr(GROUP+'terrain.bin',terrain)
-        pack.writestr(GROUP+'watershed.bin',geometry_bytes)
-        pack.writestr(GROUP+'world.json',encode(world))
-        pack.writestr(GROUP+'weather.tsv',weather_bytes)
+    pack_file=publish_pack(game/'roam',phase,terrain,payload,encode(world),weather_bytes)
     # Independent readback points include both banks, the registered deep water,
     # the upper/lower trunk and dry interior ground well away from the valley.
     points = [[24790.,-32330.],[24709.375,-32309.375],[24834.375,-32421.875],*stations]
@@ -246,9 +305,10 @@ def export_moment(phase, evidence, game, weather, stations, source_ids, source_h
                               x_m_s=float(current[idx,0]),z_m_s=float(current[idx,1])))
     np.testing.assert_allclose(probes[0]['depth'],proof['player_footprint']['depth_at_original_player_m'],atol=1e-6)
     print(phase,day,hour,round(inventory),probes[0],flush=True)
-    return dict(day=day,hour=hour,inventory_m3=inventory,wet_area_m2=float(area.sum()),triangles=len(faces),
+    return dict(day=day,hour=hour,pack_file=pack_file,inventory_m3=inventory,wet_area_m2=float(area.sum()),triangles=len(faces),
                 bed_sha256=proof['source_bed_sha256'],water_sha256=proof['source_water_sha256'],surface_geometry_sha256=surface_sha,
-                current_probes=current_probes,runoff_triangles=int(np.count_nonzero(faces[:,1]==3)),weather_label=WEATHER_TYPES[int(weather[f'type_{day//336}'][day%336])],
+                current_probes=current_probes,ground_material_model=world['source'].get('ground_material_model',''),
+                runoff_triangles=int(np.count_nonzero(faces[:,1]==3)),weather_label=WEATHER_TYPES[int(weather[f'type_{day//336}'][day%336])],
                 rain_mm=float(weather[f'precip_mm_{day//336}'][day%336]),probes=probes)
 
 
@@ -276,7 +336,9 @@ def prepare(out, water_sources_path=None):
     shutil.copytree(original,game,dirs_exist_ok=True,ignore=shutil.ignore_patterns('*.pdb','*.ilk','editor','shader_cache'))
     roam = game/'roam';roam.mkdir(exist_ok=True);(roam/'preview.id').write_text('6068-regional-valley',encoding='ascii')
     project=(original/'project.godot').read_text(encoding='utf-8')
-    project=project.replace('config/name="州渚"','config/name="ZhouzhuRiverRoam6068"')
+    app_name='ZhouzhuRiverRoam6068'
+    if water_sources is not None:app_name+='-'+water_sources['snapshots']['opening']['source_bed_sha256'][:10]
+    project=project.replace('config/name="州渚"',f'config/name="{app_name}"')
     project=project.replace('DeveloperTools="*res://dev_tools.tscn"','DeveloperTools="*res://dev_tools.tscn"\nRiverRoam="*res://roam/session.gd"')
     if 'ZhouzhuRiverRoam6068' not in project or 'RiverRoam="' not in project: raise ValueError('游戏入口配置与预期不符')
     (game/'project.godot').write_text(project,encoding='utf-8')
@@ -297,7 +359,7 @@ def prepare(out, water_sources_path=None):
         for phase in ('opening','normal','dry'):
             result[phase]=export_moment(phase,evidence,game,weather,stations,source_ids,source_height,nearest,water_sources)
             result[phase]['neighbor_river_xz'] = [float(preserved_point[1]),float(preserved_point[2])]
-    (roam/'moments.json').write_bytes(encode(result))
+    publish_bytes(roam/'moments.json',encode(result))
     exe=ET.parse(RIDER).find('.//configuration').get('RUN_PATH')
     write_launchers(out,game,exe)
     previous = ROOT/'build/river-roam-20261125'

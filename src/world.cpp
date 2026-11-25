@@ -989,9 +989,11 @@ Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
         const int island=grid.island[grid.nearest_cell(p_x,p_z)];
         int kind=0;
         const skyisle::island::WaterBedFace* face=nullptr;
-        const double bed=terrain.get_watershed()->ground(p_x,p_z,island),level=terrain.get_watershed()->stage(p_x,p_z,island,&kind,&face);
+        std::array<float,5> surface;
+        const double bed=terrain.get_watershed()->ground(p_x,p_z,island,&surface),level=terrain.get_watershed()->stage(p_x,p_z,island,&kind,&face);
         if(level<-1e90)return out;
         out["source_snapshot"]=true;out["slope_runoff"]=kind==3;out["bed"]=bed;out["level"]=level;
+        if(surface[3]>=0){out["ground_rock_fraction"]=surface[3];out["ground_fluvial_fraction"]=surface[4];}
         if(level>bed && face && face->current_known) {
             out["current_x_m_s"]=face->flow_x;out["current_z_m_s"]=face->flow_z;
             out["current_speed_m_s"]=std::hypot(face->flow_x,face->flow_z);

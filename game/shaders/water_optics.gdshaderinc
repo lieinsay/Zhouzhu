@@ -23,13 +23,16 @@ vec3 water_bed_view(vec2 p_uv, mat4 p_inv_projection) {
 }
 
 // 输出：rgb = 透射率（已分阶），a = 垂直水深（米）
-vec4 water_transmit(vec2 p_uv, vec3 p_vertex, mat4 p_inv_projection, mat4 p_inv_view) {
+vec4 water_transmit(vec2 p_uv, vec3 p_vertex, mat4 p_inv_projection, mat4 p_inv_view, float band_mix) {
 	vec3 bed = water_bed_view(p_uv, p_inv_projection);
 	float path = max(length(bed) - length(p_vertex), 0.0);
 	float vertical = max((p_inv_view * vec4(p_vertex, 1.0)).y - (p_inv_view * vec4(bed, 1.0)).y, 0.0);
 	vec3 trans = exp(-water_absorb * path);
+	if (band_mix <= 0.0) {
+		return vec4(trans, vertical);
+	}
 	float t = max((trans.r + trans.g + trans.b) / 3.0, 1e-4);
-	float banded = mix(t, floor(t * water_bands + 0.5) / water_bands, water_band_mix);
+	float banded = mix(t, floor(t * water_bands + 0.5) / water_bands, band_mix);
 	return vec4(trans * (banded / t), vertical);
 }
 

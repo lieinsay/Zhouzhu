@@ -100,9 +100,16 @@ GroundColor ground_color(const WorldTerrain &p_terrain, const TerrainSample &p_s
     }
     // 约 30° 起露岩、45° 全岩；门槛按细噪声进退（远处退掉）
     const double breakup = ROCK_BREAKUP * (1.0 - cover_ramp(p_footprint, 0.0, 0.75 * ROCK_BREAKUP_FEATURE_M));
-    const double rock = (0.86 - p_normal_y) / 0.16 + breakup * hash_fbm(COLOR_SEED + 3, p_x, p_z, ROCK_BREAKUP_FEATURE_M, 2);
+    const bool measured_cover=p_sample.source_surface[3]>=0;
+    const double rock = measured_cover?p_sample.source_surface[3]:(0.86 - p_normal_y) / 0.16 + breakup * hash_fbm(COLOR_SEED + 3, p_x, p_z, ROCK_BREAKUP_FEATURE_M, 2);
+    const double bed=measured_cover?p_sample.source_surface[4]:(p_terrain.has_rivers()?std::clamp(double(p_sample.bed),0.0,1.0):0.);
     double bare = std::clamp(rock, 0.0, 1.0); // 露岩、河床不换季
-    if (p_terrain.has_rivers()) {
+    if (measured_cover) {
+        const double soil=std::max(0.,1.-rock-bed);
+        out={float(soil*out.r+rock*exposed.r+bed*GRAVEL.r),float(soil*out.g+rock*exposed.g+bed*GRAVEL.g),
+             float(soil*out.b+rock*exposed.b+bed*GRAVEL.b)};
+        bare=rock+bed;
+    } else if (p_terrain.has_rivers()) {
         out = lerp(out, MEADOW, 0.45 * p_sample.bank);
         out = lerp(out, exposed, rock);
         out = lerp(out, GRAVEL, p_sample.bed); // 河床不论坡度都是卵石
@@ -118,8 +125,7 @@ GroundColor ground_color(const WorldTerrain &p_terrain, const TerrainSample &p_s
     for (int k = 0; k < 4; k++) {
         r_season.v[k] = uint8_t(std::lround(std::clamp(shares[k] * keep, 0.0, 1.0) * 255.0));
     }
-    const double bed = p_terrain.has_rivers() ? std::clamp(double(p_sample.bed),0.0,1.0) : 0.0;
-    const double rock_share = (1.0-bed) * (std::clamp(rock,0.0,1.0) + (1.0-std::clamp(rock,0.0,1.0)) * (mix.w[2]+0.5*mix.w[COVER_CLIFF_EDGE]));
+    const double rock_share = measured_cover?rock:(1.0-bed) * (std::clamp(rock,0.0,1.0) + (1.0-std::clamp(rock,0.0,1.0)) * (mix.w[2]+0.5*mix.w[COVER_CLIFF_EDGE]));
     double detail[4] = { rock_share, bed, herb*keep + 0.35*shrub*keep, forest*keep };
     double sum=0;for(double value:detail)sum+=std::max(0.0,value);
     const double normalizer=std::max(1.0,sum);
@@ -352,7 +358,9 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             float nx = float(-(at(i, j + 1).top - at(i, j - 1).top) / (2.0 * step));
             float nz = float(-(at(i + 1, j).top - at(i - 1, j).top) / (2.0 * step));
             float len = std::sqrt(nx * nx + 1.0f + nz * nz);
-            const float ux = nx / len, uy = 1.0f / len, uz = nz / len;
+            const float ux = c.source_surface[3]>=0?c.source_surface[0]:nx/len;
+            const float uy = c.source_surface[3]>=0?c.source_surface[1]:1.f/len;
+            const float uz = c.source_surface[3]>=0?c.source_surface[2]:nz/len;
             top_color[k] = ground_color(p_terrain, c, mesh.origin_x + x, mesh.origin_z + z, uy, step, top_season[k]);
             top_id[k] = b.vertex(x, float(c.top), z, ux, uy, uz, top_color[k], top_season[k]);
             top_pos[k * 3] = x, top_pos[k * 3 + 1] = float(c.top), top_pos[k * 3 + 2] = z;
@@ -578,11 +586,15 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             std::vector<int> ids;
             for(const auto&p:poly) {
                 const auto sample=p_terrain.sample(p.x,p.z);GroundSeason season;const double e=.1;
-                const float nx=float(-(p_terrain.sample(p.x+e,p.z).top-p_terrain.sample(p.x-e,p.z).top)/(2*e));
-                const float nz=float(-(p_terrain.sample(p.x,p.z+e).top-p_terrain.sample(p.x,p.z-e).top)/(2*e));
-                const float inv=1/std::sqrt(1+nx*nx+nz*nz);
-                const auto color=ground_color(p_terrain,sample,p.x,p.z,inv,step,season);
-                ids.push_back(b.vertex(float(p.x-mesh.origin_x),float(sample.top),float(p.z-mesh.origin_z),nx*inv,inv,nz*inv,color,season));
+                std::array<float,3> normal{sample.source_surface[0],sample.source_surface[1],sample.source_surface[2]};
+                if(sample.source_surface[3]<0) {
+                    const float nx=float(-(p_terrain.sample(p.x+e,p.z).top-p_terrain.sample(p.x-e,p.z).top)/(2*e));
+                    const float nz=float(-(p_terrain.sample(p.x,p.z+e).top-p_terrain.sample(p.x,p.z-e).top)/(2*e));
+                    const float inv=1/std::sqrt(1+nx*nx+nz*nz);
+                    normal={nx*inv,inv,nz*inv};
+                }
+                const auto color=ground_color(p_terrain,sample,p.x,p.z,normal[1],step,season);
+                ids.push_back(b.vertex(float(p.x-mesh.origin_x),float(sample.top),float(p.z-mesh.origin_z),normal[0],normal[1],normal[2],color,season));
             }
             for(size_t k=1;k+1<ids.size();++k)b.triangle(ids[0],ids[k],ids[k+1],true);
         }

@@ -64,7 +64,10 @@ func mount_moment(selected: String) -> bool:
 	if not selected in PHASES or not moments.has(selected):
 		push_error("未知的河谷水情 " + selected)
 		return false
-	var pack := ProjectSettings.globalize_path("res://roam/" + selected + ".zip")
+	var filename:String=moments[selected].get("pack_file",selected+".zip")
+	if filename!=filename.get_file() or filename.get_extension()!="zip":
+		push_error("水情包名称无效");return false
+	var pack := ProjectSettings.globalize_path("res://roam/" + filename)
 	if not ProjectSettings.load_resource_pack(pack, true):
 		push_error("无法加载河谷水情包 " + pack)
 		return false
@@ -86,18 +89,22 @@ func restore_observation() -> void:
 	var day := int(moments[phase].day)
 	clock.set_fast_forward(false)
 	clock.set_paused(true)
-	clock.set_meta("observation_clock_hint", "%s水位 · Alt+1/2/3 切换 · F6 天气" % NAMES[phase])
+	var hint := "%s水位 · F6 天气" % NAMES[phase]
+	if moments.size() == PHASES.size():
+		hint = "%s水位 · Alt+1/2/3 切换 · F6 天气" % NAMES[phase]
+	clock.set_meta("observation_clock_hint", hint)
 	clock.set_date(day % 336, float(moments[phase].hour))
 	clock.calendar_shift += day - floori(float(clock.get_date().calendar_day))
 	if DisplayServer.get_name() != "headless":
-		DisplayServer.window_set_title("舟渚 · 6068 河谷漫游 · %s    Alt+1 暴雨  /  Alt+2 平水  /  Alt+3 枯水" % NAMES[phase])
+		DisplayServer.window_set_title("舟渚 · 6068 河谷漫游 · " + hint)
 
 func _input(event: InputEvent) -> void:
 	if not event is InputEventKey or not event.pressed or event.echo:
 		return
 	if event.alt_pressed and event.keycode >= KEY_1 and event.keycode <= KEY_3:
 		get_viewport().set_input_as_handled()
-		change_moment.call_deferred(PHASES[event.keycode - KEY_1])
+		var selected: String = PHASES[event.keycode - KEY_1]
+		if moments.has(selected):change_moment.call_deferred(selected)
 
 func change_moment(selected: String) -> void:
 	var scene := get_tree().current_scene
