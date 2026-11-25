@@ -28,6 +28,22 @@ void test_watershed_view() {
     check(joined.indices.size()==2*water.indices.size() && joined.indices[water.indices.size()]==int(water.positions.size()/3) && joined.custom1[3]==1.0f, "共享分块保留已有水面并标识实测水位顶点");
     bool levels=true;for(size_t k=1;k<water.positions.size();k+=3)levels&=std::fabs(water.positions[k]-20.5)<1e-6;
     check(levels,"生产水面顶点等于接受水位");
+    auto sheet=*source;
+    for (auto& f:sheet.faces) {
+        f.kind=3;
+        for (auto& p:f.v) p.stage=p.bed+.003;
+    }
+    sheet.index();
+    int kind=0;
+    check(std::fabs(sheet.stage(30,22,0,&kind)-15.003)<1e-9 && kind==3,"沿坡三毫米存水查询保留真实坡面类别");
+    scoped.set_watershed(std::make_shared<skyisle::island::WatershedGeometry>(sheet),0);
+    check(scoped.sample_raw(30,22).bed==0 && std::fabs(playable.water_depth(30,22)-.003)<1e-9,"雨水薄膜保留原有土石材质与实际水量");
+    const auto film=watershed_river_mesh(sheet,keys[0],512);
+    bool follows_bed=!film.empty();
+    for(size_t k=0;k<film.positions.size()/3;++k) {
+        follows_bed &= film.custom1[4*k+3]==2.f && std::fabs(film.custom0[4*k+1]-.003)<1e-7 && film.normals[3*k+1]<.99f;
+    }
+    check(follows_bed,"有坡度的三毫米漫流水面使用实际法线、厚度与独立光学标识");
     std::map<std::pair<float,float>,std::array<float,4>> optical_basis;bool continuous_basis=true;
     for(size_t k=0;k<water.positions.size()/3;++k){const auto uv=std::make_pair(water.uvs[k*2],water.uvs[k*2+1]);std::array<float,4>t{};for(int j=0;j<4;++j)t[j]=water.tangents[k*4+j];const auto inserted=optical_basis.emplace(uv,t);if(!inserted.second)continuous_basis&=inserted.first->second==t;}
     check(continuous_basis,"共享源水面顶点的世界光学基准不随三角面旋转");

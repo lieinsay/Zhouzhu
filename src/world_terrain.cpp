@@ -207,9 +207,11 @@ TerrainSample WorldTerrain::sample_raw(double p_x, double p_z) const {
     s.land = s.shore > 0.0;
     if(has_watershed_at(s.island)) {
         s.top=watershed->ground(p_x,p_z,s.island);
-        const double level=watershed->stage(p_x,p_z,s.island);
-        s.bed=level>s.top ? 1.0f:0.0f;s.bank=s.bed;
-        s.stream = level > s.top;
+        int kind=0;
+        const double level=watershed->stage(p_x,p_z,s.island,&kind);
+        // A passing rain film does not turn the underlying soil into a gravel bed.
+        s.stream = level>s.top && kind!=3;
+        s.bed=s.stream ? 1.0f:0.0f;s.bank=s.bed;
     } else if (rivers && rivers->from_source()) {
         const RiverGround ground = rivers->ground(p_x, p_z, base_height(p_x, p_z), detail(p_x, p_z));
         s.top = ground.top;

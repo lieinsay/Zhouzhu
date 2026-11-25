@@ -28,6 +28,7 @@ func source_check(session, selected: String) -> void:
 	var clock=root.get_node("GameClock")
 	var data: Dictionary=session.moments[selected]
 	check(world.get_info().source.water_sha256==data.water_sha256,"实际场景没有加载当前水情 "+selected)
+	check(world.get_info().source.surface_geometry_sha256==data.surface_geometry_sha256,"实际场景没有加载修正后的水面几何 "+selected)
 	var adjacent:Dictionary=world.get_river_at(data.neighbor_river_xz[0],data.neighbor_river_xz[1])
 	check(adjacent.get("source_rivers",false) and not adjacent.get("source_snapshot",false),"邻岛没有使用原河网 "+selected)
 	check(absf(float(clock.get_date().calendar_day)-(float(data.day)+float(data.hour)/24.))<.00001,"世界钟与源天气日期不符 "+selected)
@@ -82,6 +83,10 @@ func check_weather_controls(session) -> void:
 	if not controls.is_weather_open(): return
 	await tap_key(KEY_1)
 	check(controls.get_weather() == "clear", "天气面板数字键未切换到晴天")
+	check(current_scene.get_node("Atmosphere").get_override().get("kind","")=="clear", "晴天天气没有传到实际大气节点")
+	await tap_key(KEY_0)
+	check(controls.get_weather()=="", "面板的自动天气没有恢复")
+	await tap_key(KEY_1)
 	await tap_key(KEY_UP)
 	check(clock.get_date().day_of_year == 86, "天气面板没有拨动日期")
 	await tap_key(KEY_P)

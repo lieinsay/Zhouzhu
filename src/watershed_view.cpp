@@ -23,7 +23,7 @@ bool parse_watershed_view(const uint8_t* data,size_t size,const WorldGrid& grid,
     for(size_t k=0;k<count;++k) {
         double a[14];std::memcpy(a,data+8+k*sizeof(a),sizeof(a));
         for(double v:a)if(!std::isfinite(v)) {error="流域快照含非有限数";return false;}
-        if(a[0]<0 || a[0]>255 || a[0]!=std::floor(a[0]) || (a[1]!=1 && a[1]!=2)) {error="流域快照岛号或水域类别无效";return false;}
+        if(a[0]<0 || a[0]>255 || a[0]!=std::floor(a[0]) || (a[1]!=1 && a[1]!=2 && a[1]!=3)) {error="流域快照岛号或水域类别无效";return false;}
         WaterBedFace f;f.island=int(a[0]);f.kind=int(a[1]);
         for(int j=0;j<3;++j) f.v[j]={a[2+j*4],a[3+j*4],a[4+j*4],a[5+j*4]};
         for(const auto& v:f.v) if(v.x<grid.min_x() || v.x>grid.max_x() || v.z<grid.min_z() || v.z>grid.max_z()) {error="流域快照超出原生栅格";return false;}
@@ -42,19 +42,26 @@ std::vector<RiverChunkKey> watershed_chunks(const WatershedGeometry& source,doub
 RiverMesh watershed_river_mesh(const WatershedGeometry& source,const RiverChunkKey& key,double chunk,RiverMesh m) {
     m.key=key;m.origin_x=key.ix*chunk;m.origin_z=key.iz*chunk;
     std::vector<WaterBedFace> selected;
-    for(size_t index:source.query_faces(m.origin_x,m.origin_z,m.origin_x+chunk,m.origin_z+chunk)){const auto&f=source.faces[index];if(f.kind==1 && chunk_of(f,chunk).packed()==key.packed())selected.push_back(f);}
+    for(size_t index:source.query_faces(m.origin_x,m.origin_z,m.origin_x+chunk,m.origin_z+chunk)){const auto&f=source.faces[index];if(f.kind!=2 && chunk_of(f,chunk).packed()==key.packed())selected.push_back(f);}
     for(const auto& f:skyisle::island::wet_faces(selected)) {
         int base=int(m.positions.size()/3);
+        const auto &a=f.v[0], &b=f.v[1], &c=f.v[2];
+        const double dx1=b.x-a.x,dz1=b.z-a.z,ds1=b.stage-a.stage;
+        const double dx2=c.x-a.x,dz2=c.z-a.z,ds2=c.stage-a.stage;
+        const double det=dx1*dz2-dx2*dz1;
+        if (det==0) continue;
+        const double gx=(ds1*dz2-ds2*dz1)/det, gz=(dx1*ds2-dx2*ds1)/det;
+        const double normal_scale=1/std::sqrt(1+gx*gx+gz*gz), tangent_scale=1/std::hypot(1.,gx);
         for(const auto& v:f.v) {
             m.positions.insert(m.positions.end(),{float(v.x-m.origin_x),float(v.stage),float(v.z-m.origin_z)});
-            // UV is world x/z, so its optical basis must be the same on both
-            // sides of a source triangle edge. It is not a flow direction.
-            m.normals.insert(m.normals.end(),{0,1,0});m.tangents.insert(m.tangents.end(),{1,0,0,1});
+            // World x/z UVs share the same basis on a plane, including a sloping sheet.
+            m.normals.insert(m.normals.end(),{float(-gx*normal_scale),float(normal_scale),float(-gz*normal_scale)});
+            m.tangents.insert(m.tangents.end(),{float(tangent_scale),float(gx*tangent_scale),0,1});
             m.uvs.insert(m.uvs.end(),{float(v.x),float(v.z)});
             m.custom0.insert(m.custom0.end(),{float(v.bed),float(std::max(0.0,v.stage-v.bed)),0,1e12f});
             // Snapshot water has no invented current speed; the surface optical
             // renderer remains shared. A future velocity export can animate it.
-            m.custom1.insert(m.custom1.end(),{0,0,0,1});m.custom2.insert(m.custom2.end(),{0,0,0,0});
+            m.custom1.insert(m.custom1.end(),{0,0,0,f.kind==3?2.f:1.f});m.custom2.insert(m.custom2.end(),{0,0,0,0});
             if(m.positions.size()==3)m.min_y=m.max_y=v.stage;else {m.min_y=std::min(m.min_y,v.stage);m.max_y=std::max(m.max_y,v.stage);}
         }
         m.indices.insert(m.indices.end(),{base,base+1,base+2});

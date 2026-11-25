@@ -987,9 +987,10 @@ Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
     Dictionary out;
     if(loaded && terrain.has_watershed_at(grid.island[grid.nearest_cell(p_x,p_z)])) {
         const int island=grid.island[grid.nearest_cell(p_x,p_z)];
-        const double bed=terrain.get_watershed()->ground(p_x,p_z,island),level=terrain.get_watershed()->stage(p_x,p_z,island);
+        int kind=0;
+        const double bed=terrain.get_watershed()->ground(p_x,p_z,island),level=terrain.get_watershed()->stage(p_x,p_z,island,&kind);
         if(level<-1e90)return out;
-        out["source_snapshot"]=true;out["bed"]=bed;out["level"]=level;
+        out["source_snapshot"]=true;out["slope_runoff"]=kind==3;out["bed"]=bed;out["level"]=level;
         out["depth"]=std::max(0.0,level-bed);out["wet"]=level>bed;return out;
     }
     RiverHit hit;
@@ -2449,7 +2450,10 @@ String GroupWorld::map_location_text(const Vector3 &p_global) const {
     // 站在河边：这条河此刻的水情
     const Dictionary river = get_river_at(p_global.x, p_global.z);
     if (bool(river.get("source_snapshot", false))) {
-        text += vformat(String(U" · 脚下水深 %s m"), String::num(double(river["depth"]), 2));
+        const double depth=river["depth"];
+        if (bool(river.get("slope_runoff",false)) && depth>0 && depth<.01)
+            text += vformat(String(U" · 脚下径流水深 %s mm"), String::num(depth*1000.,1));
+        else text += vformat(String(U" · 脚下水深 %s m"), String::num(depth, 2));
     } else if (!river.is_empty()) {
         const double flow = river["flow"];
         const String state = !bool(river["wet"]) ? String(U"断流了，河床是干的")

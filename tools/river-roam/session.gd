@@ -69,7 +69,8 @@ func mount_moment(selected: String) -> bool:
 		push_error("无法加载河谷水情包 " + pack)
 		return false
 	var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://planet/seed42/groups/6068/world.json"))
-	if meta.get("source", {}).get("water_sha256", "") != moments[selected].water_sha256:
+	var source: Dictionary = meta.get("source", {})
+	if source.get("water_sha256", "") != moments[selected].water_sha256 or source.get("surface_geometry_sha256", "") != moments[selected].surface_geometry_sha256:
 		push_error("当前水面包与实测记录不一致")
 		return false
 	phase = selected

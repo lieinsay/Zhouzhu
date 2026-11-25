@@ -37,6 +37,7 @@ uniform float ice_small_depth = 1.2;
 
 varying float v_depth;
 varying flat float v_snapshot;
+varying flat float v_slope_runoff;
 varying float v_half;
 varying float v_lateral;
 varying float v_along;
@@ -48,6 +49,7 @@ varying vec2 v_ripple_uv;
 void vertex() {
 	bool snapshot_face = source_snapshot || CUSTOM1.w > 0.5;
 	v_snapshot = snapshot_face ? 1.0 : 0.0;
+	v_slope_runoff = CUSTOM1.w > 1.5 ? 1.0 : 0.0;
 	float bed = CUSTOM0.x;
 	float bank_depth = max(CUSTOM0.y, 1e-4);
 	float dry = clamp(CUSTOM0.z, 0.0, 0.999);
@@ -98,14 +100,26 @@ void fragment() {
 	vec3 albedo;
 	vec3 emission;
 	water_surface(trans, SCREEN_UV, albedo, emission);
-	float keep = 1.0 - water_fresnel(NORMAL, VIEW);
+	float fresnel = water_fresnel(NORMAL, VIEW);
+	float keep = 1.0 - fresnel;
+	float sheet_alpha = 1.0;
+	if (v_snapshot > 0.5) {
+		// Optical thickness, rather than a white contact outline on each clipped
+		// storage cell, controls the transition from wet soil to open water.
+		float ray_cos = max(abs(dot(normalize(NORMAL),normalize(VIEW))), 0.001);
+		vec3 transmission = v_slope_runoff > 0.5 ? exp(-water_absorb * v_depth / ray_cos) : trans.rgb;
+		float through = min(transmission.r,min(transmission.g,transmission.b));
+		sheet_alpha = max(0.000001, 1.0-keep*through);
+		albedo = water_scatter * (vec3(1.0)-transmission) / sheet_alpha;
+		emission = textureLod(water_screen,SCREEN_UV,0.0).rgb * (transmission-vec3(through)) / sheet_alpha;
+	}
 	// 跌水帘越往下越白、越散。平水面上不再按正弦条纹加白：陡段碎浪要等 W2 按坡降与流态判定
 	float foam = clamp(v_fall * 0.7, 0.0, 1.0);
 	albedo = mix(albedo * keep, foam_color, foam);
 	emission *= keep * (1.0 - foam);
 	ALBEDO = mix(albedo, ice_color, v_ice);
 	EMISSION = emission * (1.0 - v_ice);
-	ALPHA = mix(1.0 - v_fall * v_fall, 1.0, v_ice);
+	ALPHA = v_slope_runoff > 0.5 ? sheet_alpha : mix(sheet_alpha * (1.0 - v_fall * v_fall), 1.0, v_ice);
 	ROUGHNESS = mix(0.1, 0.3, v_ice);
 	SPECULAR = 0.5;
 }

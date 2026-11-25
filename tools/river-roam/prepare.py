@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 import shutil
 import struct
 import sys
@@ -18,6 +19,7 @@ EVIDENCE = ROOT / 'docs/water-evidence/20261124-regional-valley/observations.jso
 GROUP = 'planet/seed42/groups/6068/'
 ISLAND = 1
 RIDER = ROOT / '.run/zhouzhu.run.xml'
+PLAYABLE = ROOT / 'build/river-roam-fixed-20261125'
 sys.path.insert(0, str(TOOLS))
 from local_watershed_kernel import core
 from export_planet import WEATHER_TYPES
@@ -179,27 +181,33 @@ def export_moment(phase, evidence, game, weather, stations, source_ids, source_h
     state = mesh.state(); nodes = state['nodes']
     with np.load(window/(phase+'.npz')) as frame:
         stage = mesh.dry_levels(); stage[frame['cells']] = frame['stage']
+        volume = np.zeros_like(stage); volume[frame['cells']] = frame['volume']
+        flux = frame['flow']
         inventory = float(frame['volume'].sum())
-    faces = mesh.geometry(stage.tolist())
-    wet = core.watershed_wet_faces(faces)[:,2:].reshape(-1,3,4)
+    faces = mesh.flow_surface_geometry(stage,volume,flux)
+    clipped_faces = core.watershed_wet_faces(faces)
+    wet = clipped_faces[:,2:].reshape(-1,3,4)
     u,v,w = wet[:,0],wet[:,1],wet[:,2]
     area = .5*np.abs((v[:,0]-u[:,0])*(w[:,1]-u[:,1])-(v[:,1]-u[:,1])*(w[:,0]-u[:,0]))
     clipped = float(area @ (wet[:,:,3]-wet[:,:,2]).mean(axis=1))
     np.testing.assert_allclose(clipped,inventory,rtol=1e-9,atol=1e-5)
     original = ROOT/'game'/GROUP
-    terrain,height,shore,grid,land_cells = update_raster((original/'terrain.bin').read_bytes(),state,wet,np.asarray(mesh.node_lith()),source_ids,source_height,nearest)
+    terrain,height,shore,grid,land_cells = update_raster((original/'terrain.bin').read_bytes(),state,wet[clipped_faces[:,1]!=3],np.asarray(mesh.node_lith()),source_ids,source_height,nearest)
     if phase == 'opening':
         lods = update_far_lods(ROOT/'game/planet/seed42/lods.bin',game/'planet/seed42/lods.bin',nodes,height,shore,grid)
         print(f'{lods} 个远景档，{land_cells} 个原生陆地格，{len(faces)} 个地形三角面',flush=True)
     day = int(proof['day']); hour = 7.5 if phase=='opening' else 12.
     world = read(original/'world.json')
     world['hydro'].update(watershed_snapshot=1,watershed_island=ISLAND,year=day//336,day_of_year=day%336,hour=hour)
-    world['source'].update(river_roam=phase,bed_sha256=proof['source_bed_sha256'],water_sha256=proof['source_water_sha256'])
+    geometry_bytes = b'ZWS1'+struct.pack('<I',len(faces))+faces.astype('<f8',copy=False).tobytes()
+    surface_sha = hashlib.sha256(geometry_bytes).hexdigest()
+    world['source'].update(river_roam=phase,bed_sha256=proof['source_bed_sha256'],water_sha256=proof['source_water_sha256'],
+                           water_surface_model='conservative-slope-runoff-v1',surface_geometry_sha256=surface_sha)
     weather_bytes = weather_tsv((original/'weather.tsv').read_bytes(),weather,day//336)
     path = game/'roam'/(phase+'.zip')
     with zipfile.ZipFile(path,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=1) as pack:
         pack.writestr(GROUP+'terrain.bin',terrain)
-        pack.writestr(GROUP+'watershed.bin',b'ZWS1'+struct.pack('<I',len(faces))+faces.astype('<f8',copy=False).tobytes())
+        pack.writestr(GROUP+'watershed.bin',geometry_bytes)
         pack.writestr(GROUP+'world.json',encode(world))
         pack.writestr(GROUP+'weather.tsv',weather_bytes)
     # Independent readback points include both banks, the registered deep water,
@@ -217,7 +225,17 @@ def export_moment(phase, evidence, game, weather, stations, source_ids, source_h
     probes = [dict(x=float(x),z=float(z),bed=float(result[0]),depth=max(0.,float(result[1]-result[0]))) for (x,z),result in zip(points,samples)]
     np.testing.assert_allclose(probes[0]['depth'],proof['player_footprint']['depth_at_original_player_m'],atol=1e-6)
     print(phase,day,hour,round(inventory),probes[0],flush=True)
-    return dict(day=day,hour=hour,inventory_m3=inventory,wet_area_m2=float(area.sum()),triangles=len(faces),bed_sha256=proof['source_bed_sha256'],water_sha256=proof['source_water_sha256'],weather_label=WEATHER_TYPES[int(weather[f'type_{day//336}'][day%336])],rain_mm=float(weather[f'precip_mm_{day//336}'][day%336]),probes=probes)
+    return dict(day=day,hour=hour,inventory_m3=inventory,wet_area_m2=float(area.sum()),triangles=len(faces),
+                bed_sha256=proof['source_bed_sha256'],water_sha256=proof['source_water_sha256'],surface_geometry_sha256=surface_sha,
+                runoff_triangles=int(np.count_nonzero(faces[:,1]==3)),weather_label=WEATHER_TYPES[int(weather[f'type_{day//336}'][day%336])],
+                rain_mm=float(weather[f'precip_mm_{day//336}'][day%336]),probes=probes)
+
+
+def write_launchers(directory, game, exe):
+    relative = os.path.relpath(game,directory)
+    for phase,name in [('opening','开局暴雨'),('normal','平水'),('dry','枯水')]:
+        cmd=f'@echo off\nstart "" "{exe}" --path "%~dp0{relative}" -- --river-phase={phase}\n'
+        (directory/('6068-'+name+'.cmd')).write_bytes(cmd.replace('\n','\r\n').encode('ascii'))
 
 
 def prepare(out):
@@ -245,7 +263,8 @@ def prepare(out):
     result={}
     source=ROOT/'build/local-watershed-source-cap-20261106/6068/weather.npz'
     if digest(source)!=evidence['input_receipts']['6068']['weather_sha256']:raise ValueError('源天气与归档不符')
-    stations=[[24765.65154543469,-32360.909609879753],[26050.,-29150.],[28850.,-27550.],[22050.,-35450.]]
+    stations=[[24765.65154543469,-32360.909609879753],[26050.,-29150.],[28850.,-27550.],[22050.,-35450.],
+              [24210.,-32230.],[23930.,-32230.]]
     with np.load(STUDY/'6068/marker/input/initial.npz') as condition:
         source_ids=condition['island_id'];source_height=condition['height']
     _,nearest=core.nearest_propagate((source_ids>=0).astype(np.uint8),max(source_ids.shape),100.,None)
@@ -255,13 +274,15 @@ def prepare(out):
             result[phase]['neighbor_river_xz'] = [float(preserved_point[1]),float(preserved_point[2])]
     (roam/'moments.json').write_bytes(encode(result))
     exe=ET.parse(RIDER).find('.//configuration').get('RUN_PATH')
-    for phase,name in [('opening','开局暴雨'),('normal','平水'),('dry','枯水')]:
-        cmd=f'@echo off\nstart "" "{exe}" --path "%~dp0game" -- --river-phase={phase}\n'
-        (out/('6068-'+name+'.cmd')).write_bytes(cmd.replace('\n','\r\n').encode('ascii'))
+    write_launchers(out,game,exe)
+    previous = ROOT/'build/river-roam-20261125'
+    marker = previous/'game/roam/preview.id'
+    if out==PLAYABLE and marker.is_file() and marker.read_text('ascii')=='6068-regional-valley':
+        write_launchers(previous,game,exe)
     print('可玩项目',game,flush=True)
 
 
 if __name__ == '__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output',type=Path,default=ROOT/'build/river-roam-20261125')
+    parser.add_argument('--output',type=Path,default=PLAYABLE)
     prepare(parser.parse_args().output.resolve())

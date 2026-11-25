@@ -1,0 +1,282 @@
+{
+  "generator": "809827a",
+  "baseline_game": "445b411",
+  "physical_input_archive": "../20261124-regional-valley/observations.json",
+  "godot": "4.4.1.stable.official.49a5bc7b6",
+  "game_dll_sha256": "0099e39612588228a3eb50cf7e969c7f05ad160442f94e58f15000653a149c82",
+  "source_surface_model": "conservative-slope-runoff-v1",
+  "phases": {
+    "opening": {
+      "day": 85,
+      "hour": 7.5,
+      "inventory_m3": 5013826.307799239,
+      "triangles": 456922,
+      "runoff_triangles": 64474,
+      "bed_sha256": "b4d53b3d19828381eaa82f56c6fc37a4d96bbb8af198b915ab07aa74788f20d9",
+      "water_sha256": "569586b568bdefb3eaacf5705a9e4492cb5ca20b0a0a1330f0de5e453313cac6",
+      "published_payload_sha256": {
+        "terrain.bin": "a19e6b3b405b46fc0baebfd70997df050fb7bfa4283edf03b834c16e328e7605",
+        "watershed.bin": "dfa5746d2961b3d165a188a044fd2ed38d8fba5311ed939ffdb48348e5dfd1e7",
+        "weather.tsv": "4e50013a8ab7b30803cca4f1d8afb0211be805093d1d06db6a438610cc088aae"
+      },
+      "max_cell_volume_error_m3": 4.146684773331799e-09,
+      "reconstructed_volume_m3": 5013826.3077991875,
+      "bed_vertices_identical": true,
+      "spawn": {
+        "x": 24790.0,
+        "z": -32330.0,
+        "bed": 1147.9267410934922,
+        "depth": 0.25186404020291775
+      }
+    },
+    "normal": {
+      "day": 152,
+      "hour": 12.0,
+      "inventory_m3": 30704983.06116227,
+      "triangles": 456922,
+      "runoff_triangles": 55710,
+      "bed_sha256": "2c207d13d43721c458d9af2c2c886dec15c1b7cf064dc706264003a649af064c",
+      "water_sha256": "dd0b4c0adfd22d16c75aff7eaca2b573e5381fb2d41b7f9b5fc0e85efd2e618c",
+      "published_payload_sha256": {
+        "terrain.bin": "56088380568f3281afdbfddd4d9c4a78d87d50b81efc52851099ef6efb23cd8a",
+        "watershed.bin": "3e2ff8cec0bf02ec52a9be2aa87271fe490589ffb201aa6ec31247590ebeabaa",
+        "weather.tsv": "4e50013a8ab7b30803cca4f1d8afb0211be805093d1d06db6a438610cc088aae"
+      },
+      "max_cell_volume_error_m3": 4.2637111619114876e-09,
+      "reconstructed_volume_m3": 30704983.06116224,
+      "bed_vertices_identical": true,
+      "spawn": {
+        "x": 24790.0,
+        "z": -32330.0,
+        "bed": 1147.9267410934922,
+        "depth": 0.0
+      }
+    },
+    "dry": {
+      "day": 371,
+      "hour": 12.0,
+      "inventory_m3": 57334948.62357711,
+      "triangles": 456922,
+      "runoff_triangles": 69662,
+      "bed_sha256": "2c207d13d43721c458d9af2c2c886dec15c1b7cf064dc706264003a649af064c",
+      "water_sha256": "12a0bbb85ed25200e744556b30df4d80ee735ca1a74382e3354dd5456f672865",
+      "published_payload_sha256": {
+        "terrain.bin": "ecb96ce47a2442fcffa4cea9fee1cef4dafd1be27f07d23e735b10bb65a85849",
+        "watershed.bin": "4aebd01a324f4bcad4fd329bc22b44c4c551ab98c9fea88054016b244567754d",
+        "weather.tsv": "e3c3af6cd38c82c72706b42243c84ea7bef3eb15d15ca185d52f3b35a22a3486"
+      },
+      "max_cell_volume_error_m3": 3.733276798811858e-09,
+      "reconstructed_volume_m3": 57334948.6235771,
+      "bed_vertices_identical": true,
+      "spawn": {
+        "x": 24790.0,
+        "z": -32330.0,
+        "bed": 1147.9267410934922,
+        "depth": 0.0
+      }
+    }
+  },
+  "normal_deep_reach": {
+    "length_m": 269.4862551639192,
+    "max_stage_change_m": 0.0
+  },
+  "opening_site_protocol": {
+    "day": 85,
+    "hour": 7.5,
+    "character_y_m": [
+      1139,
+      1168
+    ],
+    "yaw_deg": 90,
+    "pitch_rad": -0.68,
+    "physics_rays_per_site": 256,
+    "physics_step_m": 3,
+    "comparison": "同一坐标、朝向、开局天气，地块与碰撞加载完毕后取图。",
+    "brightness_metric": "为排除雨滴，将摄影机垂直俯视，临时调晴，保持水量。比较同一地块显示水面和关闭水面的差值。取脚下左右、前后各 24 米，先做 3×3 中值滤波，再计平均 RGB 增亮超过 12/255、至少 9 像素、四邻接且不触边的亮斑。"
+  },
+  "sites": {
+    "A": {
+      "before": {
+        "depth": 0.0,
+        "ground": 1137.2541292088,
+        "maximum_collision_difference_m": 0.000906810406149816,
+        "no_collision": 0,
+        "pending": 0,
+        "site": "A",
+        "water_meshes": 246,
+        "xz": [
+          24210.0,
+          -32230.0
+        ]
+      },
+      "after": {
+        "depth": 0.00168259414681415,
+        "ground": 1137.2541292088,
+        "maximum_collision_difference_m": 0.000906810406149816,
+        "no_collision": 0,
+        "pending": 0,
+        "site": "A",
+        "water_meshes": 246,
+        "xz": [
+          24210.0,
+          -32230.0
+        ]
+      },
+      "bright_patches_at_12": {
+        "baseline": 78,
+        "fixed": 0
+      },
+      "source_within_30m": {
+        "old": {
+          "through_faces": 542,
+          "dry_breaks": 247,
+          "disconnected_flow_m3s": 145.17548276235473,
+          "corner_wedges": 256,
+          "triangles": 371,
+          "slope_faces": 282
+        },
+        "new": {
+          "through_faces": 542,
+          "dry_breaks": 1,
+          "disconnected_flow_m3s": 0.3622402241404911,
+          "corner_wedges": 2,
+          "triangles": 371,
+          "slope_faces": 282
+        }
+      }
+    },
+    "B": {
+      "before": {
+        "depth": 0.0130514916463653,
+        "ground": 1144.3603148621,
+        "maximum_collision_difference_m": 0.000525055866773982,
+        "no_collision": 0,
+        "pending": 0,
+        "site": "B",
+        "water_meshes": 255,
+        "xz": [
+          23930.0,
+          -32230.0
+        ]
+      },
+      "after": {
+        "depth": 0.000170836121242246,
+        "ground": 1144.3603148621,
+        "maximum_collision_difference_m": 0.000525055866773982,
+        "no_collision": 0,
+        "pending": 0,
+        "site": "B",
+        "water_meshes": 255,
+        "xz": [
+          23930.0,
+          -32230.0
+        ]
+      },
+      "bright_patches_at_12": {
+        "baseline": 15,
+        "fixed": 0
+      },
+      "source_within_30m": {
+        "old": {
+          "through_faces": 530,
+          "dry_breaks": 252,
+          "disconnected_flow_m3s": 2.19663276187644,
+          "corner_wedges": 297,
+          "triangles": 380,
+          "slope_faces": 279
+        },
+        "new": {
+          "through_faces": 530,
+          "dry_breaks": 0,
+          "disconnected_flow_m3s": 0.0,
+          "corner_wedges": 19,
+          "triangles": 380,
+          "slope_faces": 279
+        }
+      }
+    }
+  },
+  "measured_story": {
+    "dry": {
+      "day": 371.0,
+      "ground_error_m": 2.27373675443232e-13,
+      "hour": 12.0,
+      "local_rain_mm_h": 0.0,
+      "local_weather": "晴",
+      "points": 20,
+      "source_weather": "晴",
+      "water_error_m": 3.5527136788005e-15
+    },
+    "failures": [],
+    "flight_m": 240.419921875,
+    "normal": {
+      "day": 152.0,
+      "ground_error_m": 2.27373675443232e-13,
+      "hour": 12.0,
+      "local_rain_mm_h": 0.0,
+      "local_weather": "晴",
+      "points": 20,
+      "source_weather": "晴",
+      "water_error_m": 5.55111512312578e-17
+    },
+    "opening": {
+      "day": 85.0,
+      "ground_error_m": 2.27373675443232e-13,
+      "hour": 7.5,
+      "local_rain_mm_h": 6.02139479295516,
+      "local_weather": "大雨",
+      "points": 20,
+      "source_weather": "大雨",
+      "water_error_m": 8.67361737988404e-18
+    },
+    "same_story_instance": true,
+    "visited_xzy": [
+      [
+        26050.0,
+        -29150.0,
+        1184.41684546948
+      ],
+      [
+        29250.0,
+        -24650.0,
+        2077.54120667573
+      ],
+      [
+        22100.0,
+        -35300.0,
+        1125.24504496374
+      ]
+    ],
+    "walk_m": 3.658203125,
+    "weather_panel": {
+      "manual_day": 86,
+      "manual_weather": "clear",
+      "restored_day": 85.3125
+    }
+  },
+  "f6_open_at_actual_sites": {
+    "baseline": false,
+    "fixed": true
+  },
+  "gallery_exit_code": 0,
+  "image_sha256": {
+    "A-baseline.png": "b7962230e8e771bd94f83521d627007c2d2f65f4941e059e66340f12b0d4135e",
+    "A-fixed.png": "29dc7f809da989e34e48c8fe1d3701bbcad2208f56497b23b568851fdbc37f88",
+    "B-baseline.png": "0c4db246ccf647d718a011c44d8ab366640804ecbea99984e3dd7ffb072fbf1e",
+    "B-fixed.png": "aef80a99d843926db4e946109c8f1b5dfb4907632b9aa0ac2c6ead0b3732bf77",
+    "B-baseline-ground.png": "ce093f0eec2aba74f0558b149750f7c92d4de0f4fa4a64d9630abcff238cb0b1",
+    "opening-game.png": "50d9328de9e94fbf91a5e08ffc8883c28a9936d8a1aee4614f9302983c842dc8",
+    "normal-game.png": "8dace4e55e9b5c676377beb1b162edbccfb97b4e4c0ef9765fe6ee1e4bb9ecc2",
+    "dry-game.png": "ef718e13ae0162f2b185fbf76be0dd38b93709c30c50ae7ded497fbd49c6301f"
+  },
+  "startup_observations": {
+    "old_graphics_probe_signal": 11,
+    "updated_headless_probe_signal": 11,
+    "updated_sequential_debugged_story_probe_exit_codes": [
+      0,
+      0,
+      0
+    ],
+    "notes": "两次退出都发生在首次剧情场景准备期间，未得到故障调用栈。修正版另一次完整图形启动和连续三次剧情回读均通过。原因尚未定位。"
+  }
+}
