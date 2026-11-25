@@ -1,4 +1,5 @@
 #include "world_ground.h"
+#include "skyisle/island/watershed_geometry.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -131,7 +132,11 @@ double WorldGround::stream_distance(double p_wx, double p_wz) const {
 WaterKind WorldGround::water_at(double p_x, double p_z) const {
     const double wx = origin_x + p_x, wz = origin_z + p_z;
     const WorldGrid &g = terrain.get_grid();
-    const int cover = g.landcover[g.nearest_cell(wx, wz)];
+    const size_t cell = g.nearest_cell(wx, wz);
+    if (terrain.has_watershed_at(g.island[cell])) {
+        return water_depth(p_x, p_z) > 0.0 ? WaterKind::STREAM : WaterKind::NONE;
+    }
+    const int cover = g.landcover[cell];
     if (terrain.has_rivers()) {
         if (cover == LANDCOVER_LAKE) {
             return WaterKind::POND;
@@ -157,10 +162,19 @@ bool WorldGround::on_floodplain(double p_x, double p_z) const {
 }
 
 double WorldGround::water_depth(double p_x, double p_z) const {
+    const double wx = origin_x + p_x, wz = origin_z + p_z;
+    if (terrain.get_watershed()) {
+        const WorldGrid &g = terrain.get_grid();
+        const int island = g.island[g.nearest_cell(wx, wz)];
+        if (terrain.has_watershed_at(island)) {
+            const double level = terrain.get_watershed()->stage(wx, wz, island);
+            double bed;
+            return terrain.surface(wx, wz, bed) ? std::max(0.0, level - bed) : 0.0;
+        }
+    }
     if (!terrain.has_rivers()) {
         return 0.0;
     }
-    const double wx = origin_x + p_x, wz = origin_z + p_z;
     RiverHit hit;
     if (!terrain.get_rivers().nearest(wx, wz, 1e9, hit)) {
         return 0.0;

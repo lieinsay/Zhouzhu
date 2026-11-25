@@ -36,6 +36,7 @@ uniform vec3 ice_color : source_color = vec3(0.80, 0.87, 0.92);
 uniform float ice_small_depth = 1.2;
 
 varying float v_depth;
+varying flat float v_snapshot;
 varying float v_half;
 varying float v_lateral;
 varying float v_along;
@@ -45,6 +46,8 @@ varying float v_ice;
 varying vec2 v_ripple_uv;
 
 void vertex() {
+	bool snapshot_face = source_snapshot || CUSTOM1.w > 0.5;
+	v_snapshot = snapshot_face ? 1.0 : 0.0;
 	float bed = CUSTOM0.x;
 	float bank_depth = max(CUSTOM0.y, 1e-4);
 	float dry = clamp(CUSTOM0.z, 0.0, 0.999);
@@ -62,17 +65,17 @@ void vertex() {
 		depth = CUSTOM2.y * pow(flow, station_depth_exp);
 		half_w = 0.5 * CUSTOM2.x * pow(flow, station_width_exp);
 	}
-	if(source_snapshot) {
+	if(snapshot_face) {
 		bed=VERTEX.y;depth=0.0;half_w=1e12;
 	}
 	VERTEX.y = bed + depth - CUSTOM1.y * fall_length;
-	v_depth = source_snapshot ? CUSTOM0.y : depth;
+	v_depth = snapshot_face ? CUSTOM0.y : depth;
 	v_half = half_w;
-	v_lateral = source_snapshot ? 0.0 : UV.y;
+	v_lateral = snapshot_face ? 0.0 : UV.y;
 	v_along = UV.x;
 	// Snapshot UV is world x/z. Keep the strip clipping coordinate separate
 	// from the optical map, whose lateral coordinate must not be forced to 0.
-	v_ripple_uv = source_snapshot ? UV : vec2(v_along, v_lateral);
+	v_ripple_uv = snapshot_face ? UV : vec2(v_along, v_lateral);
 	v_fall = CUSTOM1.y;
 	float ice_index = wx_elev_row(bed, 0).g;
 	float freeze = bank_depth < ice_small_depth ? 8.0 : 20.0;
@@ -86,7 +89,7 @@ void vertex() {
 }
 
 void fragment() {
-	if (v_depth <= ((source_rivers || source_snapshot) ? 0.0 : wet_depth) || abs(v_lateral) > v_half) {
+	if (v_depth <= ((source_rivers || v_snapshot > 0.5) ? 0.0 : wet_depth) || abs(v_lateral) > v_half) {
 		discard;
 	}
 	float ripple = water_ripple_fade(v_ripple_uv.x, v_ripple_uv.y) * (1.0 - v_ice);

@@ -141,6 +141,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
 
     struct Tile {
         TileKey key;
+        bool needs_surface_refresh = false; // 水情切换时保留旧的可见地面，待同一块的新网格就绪再交换。
         godot::Node3D *node = nullptr;
         godot::GeometryInstance3D *view = nullptr; // 画出来的网格（剔除余量按真球面的下弯放，见 update_cull_margins）
         bool far_mode = false; // 离相机远（着色器压近了）：引擎不剔，这里按视锥的四个侧面自己剔；不投影
@@ -236,6 +237,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     bool target_has(const TileKey &p_key) const;
     void update_runoff();
     void stream_rivers(bool p_all);
+    void index_water_chunks();
     void adopt_ready_rivers();
     double river_distance(const RiverChunkKey &p_key) const;
     void adopt_river(std::unique_ptr<RiverArrays> p_river);
@@ -252,6 +254,7 @@ public:
     godot::Vector3 get_focus() const { return focus; }
     // 焦点挪到该处，并同步建好它周围 p_radius 以内的叶块（瞬移用）
     void prepare_at(const godot::Vector3 &p_point, double p_radius = 160.0);
+    bool apply_watershed_moment(WorldMap *p_panel);
     // 该处（世界 xz）脚下的叶块已经挂上、碰撞也挂齐了
     bool is_ready_at(const godot::Vector3 &p_point) const;
     // 地面高度；没有地返回 NAN

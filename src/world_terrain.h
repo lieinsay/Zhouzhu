@@ -73,6 +73,7 @@ class WorldTerrain {
     uint64_t seed = 0;
     std::shared_ptr<const WorldRivers> rivers; // 建好就不再变，可以在拷贝之间共用
     std::shared_ptr<const skyisle::island::WatershedGeometry> watershed;
+    int watershed_island = -1; // 旧快照覆盖整群；指定岛时其余岛沿用各自的源河网。
     std::shared_ptr<const std::vector<uint8_t>> calm; // 按格：CALM_POND / CALM_RIM（要画的湖塘的范围格 / 外面一圈，set_calm_cells），0 = 照常
     CoverBlend cover_blend;
     std::vector<DockPlan> pads;
@@ -124,7 +125,12 @@ public:
     TerrainSample sample(double p_x, double p_z) const;
     // 不算停机坪的原地形（码头选址就在它上面量）
     TerrainSample sample_raw(double p_x, double p_z) const;
-    void set_watershed(std::shared_ptr<const skyisle::island::WatershedGeometry> source) {watershed=std::move(source);}
+    void set_watershed(std::shared_ptr<const skyisle::island::WatershedGeometry> source, int island = -1) {
+        watershed = std::move(source);
+        watershed_island = island;
+    }
+    bool has_watershed_at(int island) const { return watershed && (watershed_island < 0 || watershed_island == island); }
+    bool uses_group_rivers() const { return !watershed || watershed_island >= 0; }
     const std::shared_ptr<const skyisle::island::WatershedGeometry>& get_watershed() const {return watershed;}
 
     // 停机坪：只收 ok 的；建地面之前调

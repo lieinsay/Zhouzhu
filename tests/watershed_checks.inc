@@ -14,11 +14,18 @@ void test_watershed_view() {
     WorldTerrain terrain(g,{island},42);terrain.set_watershed(source);
     check(std::fabs(terrain.sample_raw(30,22).top-15)<1e-10,"生产地形查询直接读取源三角面");
     check(std::fabs(source->stage(30,22,0)-20.5)<1e-10,"生产查询不按旧日指数重算水位");
+    WorldTerrain scoped(g, {island}, 42);
+    scoped.set_watershed(source, 0);
+    check(scoped.uses_group_rivers() && scoped.has_watershed_at(0) && !scoped.has_watershed_at(1), "局部水域只替换指定岛，邻岛保留源河网");
+    WorldGround playable(scoped, 0, 0);
+    check(playable.water_at(30,22)!=WaterKind::NONE && std::abs(playable.water_depth(30,22)-5.5)<1e-8 && playable.water_at(80,80)==WaterKind::NONE, "涉水查询和可见床面水位一致");
     auto spatial=*source;auto far=source->faces.front();for(auto&v:far.v){v.x+=200;v.z+=200;}spatial.faces.push_back(far);spatial.index();
     const auto nearby=spatial.query_faces(20,20,40,24);
     check(nearby.size()==2 && nearby[0]==0 && nearby[1]==1,"地形与水面按原顺序查询局部源面并排除远处面");
     const auto keys=watershed_chunks(*source,512);const auto water=watershed_river_mesh(*source,keys[0],512);
     check(!water.empty() && water.positions.size()/3==water.custom0.size()/4,"生产水面有对应源深度属性");
+    const auto joined=watershed_river_mesh(*source,keys[0],512,water);
+    check(joined.indices.size()==2*water.indices.size() && joined.indices[water.indices.size()]==int(water.positions.size()/3) && joined.custom1[3]==1.0f, "共享分块保留已有水面并标识实测水位顶点");
     bool levels=true;for(size_t k=1;k<water.positions.size();k+=3)levels&=std::fabs(water.positions[k]-20.5)<1e-6;
     check(levels,"生产水面顶点等于接受水位");
     std::map<std::pair<float,float>,std::array<float,4>> optical_basis;bool continuous_basis=true;

@@ -120,6 +120,7 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_focus", "focus"), &GroupWorld::set_focus);
     ClassDB::bind_method(D_METHOD("get_focus"), &GroupWorld::get_focus);
     ClassDB::bind_method(D_METHOD("prepare_at", "point", "radius"), &GroupWorld::prepare_at, DEFVAL(160.0));
+    ClassDB::bind_method(D_METHOD("apply_watershed_moment", "map_panel"), &GroupWorld::apply_watershed_moment, DEFVAL(Variant()));
     ClassDB::bind_method(D_METHOD("is_ready_at", "point"), &GroupWorld::is_ready_at);
     ClassDB::bind_method(D_METHOD("get_surface_height", "x", "z"), &GroupWorld::get_surface_height);
     ClassDB::bind_method(D_METHOD("get_landscape_at", "x", "z"), &GroupWorld::get_landscape_at);
@@ -370,7 +371,7 @@ void GroupWorld::install() {
             river_material.instantiate();
             river_material->set_shader(shader);
             river_material->set_shader_parameter("source_rivers",grid.source_rivers);
-            river_material->set_shader_parameter("source_snapshot",bool(terrain.get_watershed()));
+            river_material->set_shader_parameter("source_snapshot",!terrain.uses_group_rivers());
             river_material->set_shader_parameter("station_width_exp",grid.station_width_exp);
             river_material->set_shader_parameter("station_depth_exp",grid.station_depth_exp);
             river_material->set_shader_parameter("bankfull_ratio", rr.bankfull_ratio);
@@ -546,7 +547,22 @@ bool GroupWorld::load_data(std::string &r_error) {
         const auto bytes=FileAccess::get_file_as_bytes(data_dir.path_join("watershed.bin"));
         std::shared_ptr<const skyisle::island::WatershedGeometry> source;
         if(!parse_watershed_view(bytes.ptr(),size_t(bytes.size()),grid,source,r_error)) return false;
-        terrain.set_watershed(std::move(source));
+        const Dictionary hydro = info["hydro"];
+        int island = -1;
+        if (hydro.has("watershed_island")) {
+            const Variant field = hydro["watershed_island"];
+            const double value = field;
+            if ((field.get_type() != Variant::INT && field.get_type() != Variant::FLOAT) || !(value >= 0 && value <= 255) || value != std::floor(value)) {
+                r_error = "流域快照岛号无效"; return false;
+            }
+            island = int(value);
+            if (source->faces.empty() || std::any_of(source->faces.begin(), source->faces.end(), [island](const auto &f) { return f.island != island; }) ||
+                    std::any_of(grid.source_stems.begin(), grid.source_stems.end(), [island](const auto &s) { return s.island == island; }) ||
+                    std::any_of(lakes.lakes.begin(), lakes.lakes.end(), [island](const auto &l) { return l.island == island; })) {
+                r_error = "岛级快照的源面与独立河湖范围不一致"; return false;
+            }
+        }
+        terrain.set_watershed(std::move(source), island);
     }
     if (!lakes.empty()) {
         // 要画的湖塘的范围格与外面一圈塘岸（见 WorldTerrain::set_calm_cells）
@@ -606,9 +622,13 @@ bool GroupWorld::load_data(std::string &r_error) {
             resource_data = ResourceData();
         }
     }
-    if(terrain.get_watershed()) {
-        river_chunk_keys=watershed_chunks(*terrain.get_watershed(),river_mesh_rules.chunk_m);
-    } else if (terrain.has_rivers()) {
+    index_water_chunks();
+    return true;
+}
+
+void GroupWorld::index_water_chunks() {
+    river_chunk_keys.clear();
+    if (terrain.uses_group_rivers() && terrain.has_rivers()) {
         river_chunk_keys = river_chunks(terrain, river_mesh_rules);
     }
     {
@@ -616,12 +636,88 @@ bool GroupWorld::load_data(std::string &r_error) {
         for (const RiverChunkKey &key : river_chunk_keys) {
             have.insert(key.packed());
         }
+        if (terrain.get_watershed()) {
+            for (const auto &key : watershed_chunks(*terrain.get_watershed(), river_mesh_rules.chunk_m)) {
+                if (have.insert(key.packed()).second) river_chunk_keys.push_back(key);
+            }
+        }
         for (const RiverChunkKey &key : lake_chunks(lakes, river_mesh_rules.chunk_m)) {
             if (have.insert(key.packed()).second) {
                 river_chunk_keys.push_back(key);
             }
         }
     }
+}
+
+bool GroupWorld::apply_watershed_moment(WorldMap *p_panel) {
+    if (!loaded || !terrain.get_watershed() || !terrain.uses_group_rivers()) return false;
+    const Variant meta = JSON::parse_string(FileAccess::get_file_as_string(data_dir.path_join("world.json")));
+    if (meta.get_type() != Variant::DICTIONARY) return false;
+    const Dictionary next_info = meta;
+    const Dictionary source_info = next_info.get("source", Dictionary());
+    const Dictionary hydro = next_info.get("hydro", Dictionary());
+    const int island = int(hydro.get("watershed_island", -1));
+    if (int(source_info.get("node", -1)) != node_id || int(hydro.get("watershed_snapshot", 0)) != 1 ||
+            island < 0 || !terrain.has_watershed_at(island)) return false;
+
+    // Build the replacement before touching the running world. Only this island's
+    // measured surface and climate vary between the observation packages.
+    WorldGrid next_grid;
+    std::string error;
+    {
+        const PackedByteArray raw = FileAccess::get_file_as_bytes(data_dir.path_join("terrain.bin"));
+        if (!parse_world_grid(raw.ptr(), size_t(raw.size()), next_grid, error) || next_grid.rows != grid.rows || next_grid.cols != grid.cols ||
+                next_grid.x0 != grid.x0 || next_grid.z0 != grid.z0 || next_grid.res != grid.res || next_grid.island != grid.island || next_grid.shore != grid.shore) return false;
+    }
+    std::shared_ptr<const skyisle::island::WatershedGeometry> source;
+    {
+        const PackedByteArray raw = FileAccess::get_file_as_bytes(data_dir.path_join("watershed.bin"));
+        if (!parse_watershed_view(raw.ptr(), size_t(raw.size()), next_grid, source, error) || source->faces.empty() ||
+                std::any_of(source->faces.begin(), source->faces.end(), [island](const auto &f) { return f.island != island; })) return false;
+    }
+    const CharString bytes = FileAccess::get_file_as_string(data_dir.path_join("weather.tsv")).utf8();
+    const std::string text(bytes.get_data(), size_t(bytes.length()));
+    Climate climate;
+    RiverRegime next_regime;
+    if (!parse_climate(text, climate, error) || !RiverRegime::parse(text, next_regime, error) || climate.days.empty()) return false;
+    double low = INFINITY, high = -INFINITY;
+    for (size_t k = 0; k < next_grid.height.size(); ++k) {
+        if (next_grid.shore[k] <= 0) continue;
+        low = std::min(low, double(next_grid.height[k]));
+        high = std::max(high, double(next_grid.height[k]));
+    }
+    if (low > high) return false;
+    WeatherModel next_weather(climate, low, high);
+
+    // Scenery jobs borrow the terrain as well. Let them finish, keep their
+    // results, and discard only obsolete bed/collision and water mesh work.
+    pool->cancel_kind(JobKind::TILE, lane);
+    pool->cancel_kind(JobKind::RIVER, lane);
+    pool->wait_lane_idle(lane);
+    {
+        std::vector<JobPool::Done> obsolete;
+        pool->collect(JobKind::TILE, obsolete, lane);
+        pool->collect(JobKind::RIVER, obsolete, lane);
+    }
+    tile_ready.clear(); river_ready.clear(); collision_ready.clear();
+    for (auto &entry : tiles) entry.second.needs_surface_refresh = true;
+    for (auto &entry : river_nodes) if (entry.second) {
+        remove_child(entry.second);
+        entry.second->queue_free();
+    }
+    river_nodes.clear();
+    grid.height.swap(next_grid.height);
+    grid.stream.swap(next_grid.stream);
+    terrain.set_watershed(std::move(source), island);
+    info = next_info;
+    regime = std::move(next_regime);
+    weather = std::move(next_weather);
+    attach_planet_weather();
+    update_runoff();
+    update_shading();
+    index_water_chunks();
+    if (p_panel) map_fill_panel(p_panel);
+    prepare_at(focus, 0.0);
     return true;
 }
 
@@ -667,14 +763,22 @@ JobPool::Work GroupWorld::river_job(const RiverChunkKey &p_key) const {
     const LakeMeshRules lake_rules = lake_mesh_rules;
     return [t, lk, rules, lake_rules, p_key]() -> std::unique_ptr<JobResult> {
         const auto& source=t->get_watershed();
-        const RiverMesh m = source ? watershed_river_mesh(*source,p_key,rules.chunk_m) : build_river_mesh(*t, p_key, rules);
+        RiverMesh m;
+        LakeMesh lm;
+        if (t->uses_group_rivers()) {
+            m = build_river_mesh(*t, p_key, rules);
+            lm = build_lake_mesh(*t, *lk, p_key, rules.chunk_m, lake_rules);
+        }
+        if (source) {
+            m = watershed_river_mesh(*source, p_key, rules.chunk_m, std::move(m));
+            lm = watershed_lake_mesh(*source, p_key, rules.chunk_m, std::move(lm));
+        }
         std::unique_ptr<RiverArrays> out = std::make_unique<RiverArrays>();
         out->key = p_key;
         out->origin_x = m.origin_x;
         out->origin_z = m.origin_z;
         out->min_y = m.min_y;
         out->max_y = m.max_y;
-        const LakeMesh lm = source ? watershed_lake_mesh(*source,p_key,rules.chunk_m) : build_lake_mesh(*t, *lk, p_key, rules.chunk_m, lake_rules);
         if (!lm.empty()) {
             out->lake_vertices = vec3s(lm.positions);
             out->lake_uvs.resize(int64_t(lm.uvs.size() / 2));
@@ -752,8 +856,10 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
         box = AABB(Vector3(-40.0f, real_t(m.min_y - river_mesh_rules.fall_m - 5.0), -40.0f),
                 Vector3(real_t(chunk + 80.0), real_t(m.max_y - m.min_y + river_mesh_rules.fall_m + 30.0), real_t(chunk + 80.0)));
         if(terrain.get_watershed()) {
-            box=mesh->get_aabb().grow(5.0);
-            box.position.y-=30.0f;box.size.y+=30.0f;
+            AABB source_box = mesh->get_aabb().grow(5.0);
+            source_box.position.y -= 30.0f;
+            source_box.size.y += 30.0f;
+            box = terrain.uses_group_rivers() ? box.merge(source_box) : source_box;
         }
     }
     if (draw_lake) {
@@ -879,7 +985,7 @@ double GroupWorld::get_snow_line() const {
 
 Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
     Dictionary out;
-    if(loaded && terrain.get_watershed()) {
+    if(loaded && terrain.has_watershed_at(grid.island[grid.nearest_cell(p_x,p_z)])) {
         const int island=grid.island[grid.nearest_cell(p_x,p_z)];
         const double bed=terrain.get_watershed()->ground(p_x,p_z,island),level=terrain.get_watershed()->stage(p_x,p_z,island);
         if(level<-1e90)return out;
@@ -1028,7 +1134,8 @@ void GroupWorld::retarget() {
     pool->cancel_kind(JobKind::TILE, lane);
     const double fx = focus.x, fz = focus.z;
     for (const TileKey &key : target) {
-        if (tiles.find(key.packed()) == tiles.end()) {
+        const auto existing = tiles.find(key.packed());
+        if (existing == tiles.end() || existing->second.needs_surface_refresh) {
             pool->submit(job_key(JobKind::TILE, key.packed()), tile_distance(layout, key, fx, fz) - 1e-3 * key.level, tile_job(key));
         }
     }
@@ -1045,7 +1152,7 @@ void GroupWorld::adopt(std::unique_ptr<TileArrays> p_tile) {
     const std::vector<int64_t> want = leaf ? wanted_holes(key) : std::vector<int64_t>();
     const auto existing = tiles.find(key.packed());
     if (existing != tiles.end()) {
-        if (existing->second.holes == want || m.holes != want) {
+        if ((!existing->second.needs_surface_refresh && existing->second.holes == want) || m.holes != want) {
             return;
         }
         if (existing->second.node) {
@@ -1395,7 +1502,8 @@ void GroupWorld::prepare_at(const Vector3 &p_point, double p_radius) {
         tile_ready.emplace_back(static_cast<TileArrays *>(d.result.release()));
     }
     for (const TileKey &key : target) {
-        if (key.level != layout.get_max_level() || tiles.find(key.packed()) != tiles.end() || tile_distance(layout, key, p_point.x, p_point.z) > p_radius) {
+        const auto existing = tiles.find(key.packed());
+        if (key.level != layout.get_max_level() || (existing != tiles.end() && !existing->second.needs_surface_refresh) || tile_distance(layout, key, p_point.x, p_point.z) > p_radius) {
             continue;
         }
         auto ready = std::find_if(tile_ready.begin(), tile_ready.end(), [&](const std::unique_ptr<TileArrays> &t) { return t->key == key; });
@@ -1426,7 +1534,7 @@ bool GroupWorld::is_ready_at(const Vector3 &p_point) const {
         return false;
     }
     const auto found = tiles.find(layout.leaf_at(p_point.x, p_point.z).packed());
-    return found != tiles.end() && found->second.parts_left == 0;
+    return found != tiles.end() && !found->second.needs_surface_refresh && found->second.parts_left == 0;
 }
 
 Dictionary GroupWorld::get_landscape_at(double p_x, double p_z) const {
@@ -1516,7 +1624,7 @@ int GroupWorld::get_pending_count() const {
     int missing = 0;
     for (const TileKey &key : target) {
         const auto found = tiles.find(key.packed());
-        missing += found == tiles.end() || found->second.parts_left > 0 ? 1 : 0; // 没挂上的，或碰撞还没挂齐的
+        missing += found == tiles.end() || found->second.needs_surface_refresh || found->second.parts_left > 0 ? 1 : 0;
     }
     return missing;
 }
@@ -2340,7 +2448,9 @@ String GroupWorld::map_location_text(const Vector3 &p_global) const {
     }
     // 站在河边：这条河此刻的水情
     const Dictionary river = get_river_at(p_global.x, p_global.z);
-    if (!river.is_empty()) {
+    if (bool(river.get("source_snapshot", false))) {
+        text += vformat(String(U" · 脚下水深 %s m"), String::num(double(river["depth"]), 2));
+    } else if (!river.is_empty()) {
         const double flow = river["flow"];
         const String state = !bool(river["wet"]) ? String(U"断流了，河床是干的")
                 : flow > 1.0                     ? String(U"涨水漫滩")

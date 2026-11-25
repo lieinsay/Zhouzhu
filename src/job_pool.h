@@ -114,6 +114,8 @@ public:
     void reprioritize(JobKind p_kind, const std::function<double(uint64_t)> &p_priority, int p_lane = 0);
     // 一个群要拆了：撤掉这条通道排着的（各种都撤）、等它正在做的做完、丢掉它做完没取的
     void drain_lane(int p_lane);
+    // 等这一群已提交的读取结束，保留各消费者尚未领取的结果。
+    void wait_lane_idle(int p_lane);
 
     State state(uint64_t p_key) const;
     bool busy(uint64_t p_key) const { return state(p_key) != State::NONE; }

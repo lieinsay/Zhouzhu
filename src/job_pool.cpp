@@ -37,6 +37,7 @@ void JobPool::stop() {
         joining.swap(threads);
     }
     wake.notify_all();
+    finished.notify_all();
     for (std::thread &t : joining) {
         if (t.joinable()) {
             t.join();
@@ -182,6 +183,16 @@ size_t JobPool::queued_in_lane(int p_lane) const {
         n += lane_of(entry.first) == (p_lane & 0xF) ? 1 : 0;
     }
     return n;
+}
+
+void JobPool::wait_lane_idle(int p_lane) {
+    const int lane = p_lane & 0xF;
+    std::unique_lock<std::mutex> lock(mutex);
+    finished.wait(lock, [&]() {
+        for (const auto &entry : queued) if (lane_of(entry.first) == lane) return false;
+        for (uint64_t key : running) if (lane_of(key) == lane) return false;
+        return true;
+    });
 }
 
 void JobPool::drain_lane(int p_lane) {

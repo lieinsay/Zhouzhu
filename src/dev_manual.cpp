@@ -36,6 +36,7 @@
 // python tools/local-watershed-audit.py --help：量测真实出口、谷底路径、原湖盆源格区域与实际水面体积；--case-gauge surface-outlet按主河地表出口选平枯水日，封包共用审计日期。
 // python tools/local-watershed-refinement.py --help：按实际水路、蓄水范围和只读地形汇流生成加密提示；--refinements 8 16选择已有数据档，--focus-only仅加密目标水路与实测湿区，仍须复查覆盖；evolve --refinement-mask从同一初态重算，不导入末态高程。
 // python tools/local-watershed-retention.py --help：按源三角网的真实出流坎量测深水洼地库存、枯水连通与最低库存界；只读量测，不改写游戏水面。
+// python tools/river-roam/prepare.py --help：用已验收的 6068 整岛源面准备可步行的剧情试玩副本；Alt+1/2/3 在当前位置切换开局暴雨、平水、枯水，F3 可飞行。
 #include "dev_manual.h"
 
 #include "input_actions.h"

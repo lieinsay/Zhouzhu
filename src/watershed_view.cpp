@@ -39,8 +39,8 @@ std::vector<RiverChunkKey> watershed_chunks(const WatershedGeometry& source,doub
     }
     return out;
 }
-RiverMesh watershed_river_mesh(const WatershedGeometry& source,const RiverChunkKey& key,double chunk) {
-    RiverMesh m;m.key=key;m.origin_x=key.ix*chunk;m.origin_z=key.iz*chunk;
+RiverMesh watershed_river_mesh(const WatershedGeometry& source,const RiverChunkKey& key,double chunk,RiverMesh m) {
+    m.key=key;m.origin_x=key.ix*chunk;m.origin_z=key.iz*chunk;
     std::vector<WaterBedFace> selected;
     for(size_t index:source.query_faces(m.origin_x,m.origin_z,m.origin_x+chunk,m.origin_z+chunk)){const auto&f=source.faces[index];if(f.kind==1 && chunk_of(f,chunk).packed()==key.packed())selected.push_back(f);}
     for(const auto& f:skyisle::island::wet_faces(selected)) {
@@ -54,15 +54,15 @@ RiverMesh watershed_river_mesh(const WatershedGeometry& source,const RiverChunkK
             m.custom0.insert(m.custom0.end(),{float(v.bed),float(std::max(0.0,v.stage-v.bed)),0,1e12f});
             // Snapshot water has no invented current speed; the surface optical
             // renderer remains shared. A future velocity export can animate it.
-            m.custom1.insert(m.custom1.end(),{0,0,0,0});m.custom2.insert(m.custom2.end(),{0,0,0,0});
+            m.custom1.insert(m.custom1.end(),{0,0,0,1});m.custom2.insert(m.custom2.end(),{0,0,0,0});
             if(m.positions.size()==3)m.min_y=m.max_y=v.stage;else {m.min_y=std::min(m.min_y,v.stage);m.max_y=std::max(m.max_y,v.stage);}
         }
         m.indices.insert(m.indices.end(),{base,base+1,base+2});
     }
     return m;
 }
-LakeMesh watershed_lake_mesh(const WatershedGeometry& source,const RiverChunkKey& key,double chunk) {
-    LakeMesh m;std::vector<WaterBedFace> selected;
+LakeMesh watershed_lake_mesh(const WatershedGeometry& source,const RiverChunkKey& key,double chunk,LakeMesh m) {
+    std::vector<WaterBedFace> selected;
     const double x0=key.ix*chunk,z0=key.iz*chunk;
     for(size_t index:source.query_faces(x0,z0,x0+chunk,z0+chunk)){const auto&f=source.faces[index];if(f.kind==2 && chunk_of(f,chunk).packed()==key.packed())selected.push_back(f);}
     for(const auto& f:skyisle::island::wet_faces(selected)) {

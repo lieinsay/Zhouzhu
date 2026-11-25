@@ -4462,10 +4462,8 @@ void test_job_pool() {
         pool.drain_lane(3);
         check(finished && pool.queued_in_lane(3) == 0 && pool.state(lane_key(7, 3)) == JobPool::State::NONE, "拆 3 号：等正在做的做完、排着的撤、做完的丢");
         std::vector<JobPool::Done> done4;
-        for (int spin = 0; spin < 2000 && done4.empty(); spin++) {
-            pool.collect(JobKind::TEST, done4, 4);
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        }
+        pool.wait_lane_idle(4);
+        pool.collect(JobKind::TEST, done4, 4);
         check(done4.size() == 1, "拆 3 号不碰 4 号");
     }
     {
@@ -7563,6 +7561,7 @@ void test_dev_manual() {
     check(manual_text.find("tools/local-watershed-audit.py --help")!=std::string::npos && manual_text.find("--case-gauge surface-outlet")!=std::string::npos,"河湖库存与实际连通路径有量测入口");
     check(manual_text.find("tools/local-watershed-refinement.py --help")!=std::string::npos && manual_text.find("--refinement-mask")!=std::string::npos && manual_text.find("--focus-only")!=std::string::npos,"真实水路覆盖与同源初态加密有操作入口");
     check(manual_text.find("tools/local-watershed-retention.py --help")!=std::string::npos,"出流坎以下实际库存和保水界有只读量测入口");
+    check(manual_text.find("tools/river-roam/prepare.py --help")!=std::string::npos && manual_text.find("Alt+1/2/3")!=std::string::npos,"可玩河谷实测入口及原地切换水情有说明");
     check(manual_text.find("--water-active-set")!=std::string::npos && manual_text.find("runoff_inlet")!=std::string::npos,"固定集水交接和数值控制体核对有操作入口");
     check(manual_text.find("--water-linear-solver")!=std::string::npos,"同方程线性求解核对有操作入口");
     check(manual_text.find("--water-audit-region")!=std::string::npos && manual_text.find("region_audit")!=std::string::npos,"指定水域库存和接受通量的被动审计有操作入口");
@@ -7644,7 +7643,7 @@ int main(int argc, char **argv) {
             { "terrain_seams", test_terrain_seams },
             { "far_islands", test_far_islands },
             { "story_lods", test_story_lods },
-            { "watershed_view", test_watershed_view },
+            { "watershed_view", test_watershed_view }, { "job_pool", test_job_pool },
             { "watershed_tiles", test_watershed_tiles },
             { "gen_format", test_gen_format }, { "gen_seed42", test_gen_seed42 }, { "island_floor", test_island_floor },
             { "scene_shapes", test_scene_shapes }, { "art_uv", test_art_uv }, { "building_mesh", test_building_mesh }, { "terrain_tiles", test_terrain_tiles }, { "terrain_edits", test_terrain_edits }, { "edit_patch", test_edit_patch }, { "earthworks", test_earthworks }, { "build_pieces", test_build_pieces },
