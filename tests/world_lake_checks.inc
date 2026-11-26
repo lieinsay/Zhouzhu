@@ -47,6 +47,24 @@ void test_world_lakes() {
           "同一洪泛滩内源塘底与河心各自保留真实高程");
     check(std::abs(beside_river.sample_raw(199.999,200).top-beside_river.sample_raw(200.001,200).top)<.001,
           "经过源塘格心时岸坡连续");
+    WorldGrid lower_flat=g;lower_flat.source_landscape=true;
+    const std::string lower_river="rivers 1\nexponents .26 .4\nbasin 0 1\nthreshold .3\n"
+        "stem 0 -1 -1 0 0 1\npoint 100 100 96 94 20 2 13 1 30 1 160 160 2\n"
+        "point 100 300 96 94 20 2 13 1 30 1 160 160 2\n";
+    check(parse_source_rivers(lower_river,lower_flat,error),"较低的洪泛滩源断面可读");
+    WorldTerrain above_flat(lower_flat,{},42);above_flat.set_calm_cells(calm);
+    check(std::abs(above_flat.sample_raw(200,200).top-99.)<1e-6 && std::abs(above_flat.sample_raw(100,200).top-94.)<1e-6,
+          "低处河谷的宽滩面不会挖深另一座源湖");
+    WorldGrid ledge=g;
+    for(int row=0;row<5;++row)for(int col=0;col<5;++col)
+        if(row<2 || col<2)ledge.height[ledge.index(row,col)]=230.f;
+    WorldTerrain terrace(ledge,{},42);terrace.set_calm_cells(calm);
+    double low=1e9,high=-1e9;
+    for(int x=200;x<=300;++x)for(int z=200;z<=300;++z) {
+        const double h=terrace.base_height(x,z);
+        low=std::min(low,h);high=std::max(high,h);
+    }
+    check(low>=99.-1e-8 && high<=100.+1e-8,"陡坡旁的一米浅洼在相邻岩点之间不会凭空多出陡坑");
     const RiverMeshRules rules;
     const std::vector<RiverChunkKey> keys = lake_chunks(lakes, rules.chunk_m);
     check(keys.size() == 1 && keys[0].ix == 0 && keys[0].iz == 0, "要画的湖塘落在一块里");
@@ -140,6 +158,32 @@ static double common_lake_footprint(const WorldTerrain& terrain,const WorldLakes
     return overlap;
 }
 
+static void check_lake_interpolation(const WorldTerrain& terrain,const WorldLakes& lakes,int node) {
+    const auto& grid=terrain.get_grid();
+    std::set<size_t> quads;
+    for(const auto& lake:lakes.lakes)if(lake.drawn())for(size_t j=0;j<lake.cell_x.size();++j) {
+        const size_t centre=grid.nearest_cell(lake.cell_x[j],lake.cell_z[j]);
+        const int row=int(centre/grid.cols),col=int(centre%grid.cols);
+        for(int r=std::max(0,row-1);r<=std::min(grid.rows-2,row);++r)
+            for(int c=std::max(0,col-1);c<=std::min(grid.cols-2,col);++c) {
+                const auto same=[&](int y,int x) {return grid.island[grid.index(y,x)]==lake.island;};
+                if(same(r,c) && same(r+1,c) && same(r,c+1) && same(r+1,c+1))quads.insert(grid.index(r,c));
+            }
+    }
+    double worst=0.;
+    for(size_t cell:quads) {
+        const int r=int(cell/grid.cols),c=int(cell%grid.cols);
+        const std::array<double,4> corners{grid.height[cell],grid.height[cell+1],grid.height[cell+grid.cols],grid.height[cell+grid.cols+1]};
+        const auto bounds=std::minmax_element(corners.begin(),corners.end());
+        for(double dr:{.125,.5,.875})for(double dc:{.125,.5,.875}) {
+            const double bed=terrain.base_height(grid.x0+(c+dc)*grid.res,grid.z0+(r+dr)*grid.res);
+            worst=std::max({worst,bed-*bounds.second,*bounds.first-bed});
+        }
+    }
+    std::printf("LAKE_INTERPOLATION node=%d quads=%zu samples=%zu excess_m=%.9g\n",node,quads.size(),9*quads.size(),worst);
+    check(worst<1e-7,"湖岸插值保持原生测点间的高程范围 "+std::to_string(node));
+}
+
 // Explicit full-package check. Use the same terrain, source rivers, lake rim
 // mask and dock earthworks that GroupWorld loads when the player arrives.
 void test_shipped_lake_shores() {
@@ -165,10 +209,11 @@ void test_shipped_lake_shores() {
         if(!loaded)continue;
         WorldTerrain terrain(grid,sites.terrain_islands(),uint64_t(node));
         terrain.set_calm_cells(lake_ground_mask(grid,lakes));lay_world_works(terrain,sites);
+        check_lake_interpolation(terrain,lakes,node);
         const double chunk=RiverMeshRules().chunk_m;
         size_t vertices=0,tris=0,drawn=0,on_dry_land=0,candidates=0,wet_seeds=0;
-        double deepest_unresolved_source=0.,greatest_floodplain_fill=0.;
-        size_t raised_source_beds=0;
+        double deepest_unresolved_source=0.,greatest_floodplain_fill=0.,greatest_floodplain_cut=0.;
+        size_t raised_source_beds=0,lowered_source_beds=0;
         const WorldLake* unresolved=nullptr;
         for(const auto& lake:lakes.lakes) {
             if(!lake.drawn())continue;
@@ -184,6 +229,10 @@ void test_shipped_lake_shores() {
                 if(before_works.land && before_works.bed==0.f && before_works.top-lake.cell_h[j]>tolerance) {
                     greatest_floodplain_fill=std::max(greatest_floodplain_fill,before_works.top-lake.cell_h[j]);
                     ++raised_source_beds;
+                }
+                if(before_works.land && before_works.bed==0.f && lake.cell_h[j]-before_works.top>tolerance) {
+                    greatest_floodplain_cut=std::max(greatest_floodplain_cut,lake.cell_h[j]-before_works.top);
+                    ++lowered_source_beds;
                 }
                 if(terrain.surface(x,z,bed) && lake.level_z-bed>tolerance)resolved=true;
             }
@@ -215,7 +264,8 @@ void test_shipped_lake_shores() {
                     node,lakes.lakes.size(),drawn,vertices,tris,on_dry_land,maximum_overshoot,overlap);
         std::printf("LAKE_SEEDS node=%d source_wet=%zu resolvable=%zu drawn=%zu deepest_unresolved_source_m=%.8g\n",
                     node,candidates,wet_seeds,drawn,deepest_unresolved_source);
-        std::printf("LAKE_BED node=%d raised_source_centres=%zu max_fill_m=%.8g\n",node,raised_source_beds,greatest_floodplain_fill);
+        std::printf("LAKE_BED node=%d raised_source_centres=%zu max_fill_m=%.8g lowered_source_centres=%zu max_cut_m=%.8g\n",
+                    node,raised_source_beds,greatest_floodplain_fill,lowered_source_beds,greatest_floodplain_cut);
         if(unresolved) {
             const size_t k=size_t(std::min_element(unresolved->cell_h.begin(),unresolved->cell_h.end())-unresolved->cell_h.begin());
             const double x=unresolved->cell_x[k],z=unresolved->cell_z[k];
@@ -227,7 +277,7 @@ void test_shipped_lake_shores() {
         check(on_dry_land==0 && (!drawn || vertices>0),"正式岛群湖岸顶点与实际地面相符 "+std::to_string(node));
         check(overlap<1e-5,"不同湖塘网格的湿面没有重叠 "+std::to_string(node));
         check(drawn==wet_seeds,"所有能在实际湖底上分辨的有水塘位都已绘制 "+std::to_string(node));
-        check(raised_source_beds==0,"源河床以外的洪泛滩保留实测湖底 "+std::to_string(node));
+        check(raised_source_beds==0 && !lowered_source_beds,"源河床以外的洪泛滩保留实测湖底 "+std::to_string(node));
         ++checked_groups;
     }
     check(checked_groups>0,"已在实际岛群包上验证湖岸");

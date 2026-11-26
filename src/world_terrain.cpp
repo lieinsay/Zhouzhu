@@ -8,6 +8,16 @@
 
 namespace {
 
+// Equal-spacing Fritsch–Butland slopes. Both ends of an interval stay within
+// the surveyed height range even where an adjacent steep hillside turns flat.
+double lake_profile(double a, double b, double c, double d, double t) {
+    auto tangent=[](double left,double right) {
+        return left*right>0.0 ? 2.0*left*right/(left+right) : 0.0;
+    };
+    const double rise=c-b, m0=tangent(b-a,rise), m1=tangent(rise,d-c);
+    return b+t*(m0+t*(3.0*rise-2.0*m0-m1+t*(m0+m1-2.0*rise)));
+}
+
 // 地表类（world.json landcover.classes 的下标）→ 细节噪声幅度（米）
 constexpr double DETAIL_AMP[] = {
     0.0, // 虚空
@@ -171,10 +181,9 @@ double WorldTerrain::detail(double p_x, double p_z) const {
 
 double WorldTerrain::base_height(double p_x, double p_z, double *r_pond) const {
     const WorldGrid &g = *grid;
-    const double h = g.height_at(p_x, p_z);
     if (r_pond) *r_pond = 0.0;
     if (!calm) {
-        return h;
+        return g.height_at(p_x, p_z);
     }
     const double fc = g.col_of(p_x), fr = g.row_of(p_z);
     const int c = int(std::floor(fc)), r = int(std::floor(fr));
@@ -186,18 +195,42 @@ double WorldTerrain::base_height(double p_x, double p_z, double *r_pond) const {
         const double a = a00 + (a01 - a00) * tc, b = a10 + (a11 - a10) * tc;
         return a + (b - a) * tr;
     };
-    auto rim = [&](size_t k) { return m[k] == CALM_RIM ? 1.0 : 0.0; };
-    if (r_pond && (m[k00] == CALM_POND || m[k01] == CALM_POND || m[k10] == CALM_POND || m[k11] == CALM_POND)) {
-        const auto island = g.island[g.nearest_cell(p_x,p_z)];
-        auto pond = [&](size_t k) { return m[k] == CALM_POND && g.island[k] == island ? 1.0 : 0.0; };
-        *r_pond = lerp2(pond(k00),pond(k01),pond(k10),pond(k11));
+    if (!(m[k00] || m[k01] || m[k10] || m[k11])) return g.height_at(p_x,p_z);
+    const size_t nearest=g.nearest_cell(p_x,p_z);
+    auto same_island=[&](size_t k) { return g.island.empty() || g.island[k]==g.island[nearest]; };
+    auto coverage=[&](uint8_t type) {
+        auto is=[&](size_t k) { return m[k]==type && same_island(k) ? 1.0 : 0.0; };
+        return lerp2(is(k00),is(k01),is(k10),is(k11));
+    };
+    const double pond=coverage(CALM_POND),rim=coverage(CALM_RIM),support=pond+rim;
+    if (r_pond) *r_pond=pond;
+    if (support<=0.0) return g.height_at(p_x,p_z);
+    auto altitude=[&](int rr,int cc) {
+        rr=std::clamp(rr,0,g.rows-1); cc=std::clamp(cc,0,g.cols-1);
+        size_t k=g.index(rr,cc);
+        if (same_island(k)) return double(g.height[k]);
+        // Extend this island's heights across its own edge. The centre of the
+        // query is always within two grid intervals of every stencil sample.
+        int best=9; k=nearest;
+        for (int y=std::max(0,rr-2);y<=std::min(g.rows-1,rr+2);++y)
+            for (int x=std::max(0,cc-2);x<=std::min(g.cols-1,cc+2);++x) {
+                const int distance=(rr-y)*(rr-y)+(cc-x)*(cc-x);
+                const size_t cell=g.index(y,x);
+                if (distance<best && same_island(cell)) { best=distance; k=cell; }
+            }
+        return double(g.height[k]);
+    };
+    double h[4][4],row[4];
+    for (int i=0;i<4;++i) {
+        for (int j=0;j<4;++j) h[i][j]=altitude(r+i-1,c+j-1);
+        row[i]=lake_profile(h[i][0],h[i][1],h[i][2],h[i][3],tc);
     }
-    const double w = lerp2(rim(k00), rim(k01), rim(k10), rim(k11));
-    if (w <= 0.0) {
-        return h;
-    }
-    // 塘岸那一圈：不低于格高的线性内插（两个塘岸格之间的连线不会被曲线冲到水位以下），塘里照旧是光滑的曲面
-    return h + std::max(0.0, lerp2(g.height[k00], g.height[k01], g.height[k10], g.height[k11]) - h) * w;
+    const double bounded=lake_profile(row[0],row[1],row[2],row[3],tr);
+    const double linear=lerp2(h[1][1],h[1][2],h[2][1],h[2][2]);
+    const double bed=bounded+std::max(0.0,linear-bounded)*rim;
+    if (support>=1.0) return bed;
+    const double outer=g.height_at(p_x,p_z);
+    return outer+support*(bed-outer);
 }
 
 TerrainSample WorldTerrain::sample_raw(double p_x, double p_z) const {
@@ -229,7 +262,7 @@ TerrainSample WorldTerrain::sample_raw(double p_x, double p_z) const {
         // Preserve its measured bed outside the river's own channel. Bilinear
         // lake membership joins the two surfaces continuously between samples.
         const double keep_bed = pond * (1.0 - ground.bed);
-        s.top = ground.top - keep_bed * std::max(0.0,ground.top - (base + detail_m));
+        s.top = ground.top + keep_bed * (base + detail_m - ground.top);
         s.bed = ground.bed;
         s.bank = float(ground.bank * (1.0 - keep_bed));
     } else {
