@@ -26,13 +26,14 @@ class FreightHand {
     double pile_range = 2.5; // 离堆场多近
     double slot_range = 1.6; // 离货位中心多近
 
-    void look_around(MapHost *p_map, Ship *p_ship, Player *p_player);
+    bool has_slot_action() const;
     void sync_player(Player *p_player) const;
     bool unpack_here(Player *p_player, PackHand &p_pack, const Say &p_say);
 
 public:
-    // 每个物理帧（步行、没开面板时）。按了 E 且被它用了返回 true（编排就别再拿这一下 E 干别的）
-    bool step(MapHost *p_map, Ship *p_ship, Player *p_player, PackHand &p_pack, bool p_interact, const Say &p_say);
+    void look_around(MapHost *p_map, Ship *p_ship, Player *p_player);
+    bool takes_interact() const;
+    bool interact(MapHost *p_map, Ship *p_ship, Player *p_player, PackHand &p_pack, const Say &p_say);
 
     bool is_holding() const { return book.is_holding(); }
     bool is_holding_goods() const { return book.is_holding_goods(); }

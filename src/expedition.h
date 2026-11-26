@@ -115,7 +115,7 @@ private:
     int god_brush = 3;
     bool aim_override = false; // 测试另给一条准星射线
     godot::Vector3 aim_from, aim_to;
-    AimHit aim; // 这一帧的准星
+    godot::String walk_prompt;
     int origin_index = -1; // 地图的码头下标
     int destination_index = -1;
     bool arrived = false;
@@ -177,6 +177,7 @@ private:
     void refresh_map_browser();
     void on_map_group_jump(int p_node);
     void on_foot(double p_delta, bool p_interact);
+    bool step_walking_actions(double p_delta, bool p_aboard, bool p_interact, bool p_remove); // 是否上舵
     void toggle_interior(const godot::Vector3 &p_at);
     std::vector<Berth> berths();
     // 野泊：船原点在 p_at、偏航 p_yaw 时落不落得下（地面 + 船身与舷梯压不压着实物）；落得下给出泊位，否则 r_why 说为什么

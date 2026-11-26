@@ -71,26 +71,27 @@ void FreightHand::sync_player(Player *p_player) const {
     p_player->set_carrying(book.is_holding(), Color(r, g, b));
 }
 
-bool FreightHand::step(MapHost *p_map, Ship *p_ship, Player *p_player, PackHand &p_pack, bool p_interact, const Say &p_say) {
-    look_around(p_map, p_ship, p_player);
-    if (!p_interact) {
-        return false;
-    }
+bool FreightHand::has_slot_action() const {
+    return slot >= 0 && (book.is_holding() || !book.get_slots()[size_t(slot)].empty());
+}
+
+bool FreightHand::takes_interact() const {
+    return has_slot_action() || post.port >= 0 || pile.site >= 0;
+}
+
+bool FreightHand::interact(MapHost *p_map, Ship *p_ship, Player *p_player, PackHand &p_pack, const Say &p_say) {
     // 货位：抱着就放上去，空手就抱起来
-    if (slot >= 0) {
-        const bool filled = !book.get_slots()[size_t(slot)].empty();
-        if (book.is_holding() || filled) {
-            const std::string problem = book.is_holding() ? book.stow(slot) : book.lift(slot);
-            if (!problem.empty()) {
-                p_say(utf8(problem));
-                return true;
-            }
-            const Crate &crate = book.get_slots()[size_t(slot)];
-            p_ship->set_cargo(slot, utf8(crate.item));
-            sync_player(p_player);
-            p_say(book.is_holding() ? String(U"抱起一箱") : vformat(String(U"放上货位（船上 %d 箱）"), book.aboard()));
+    if (has_slot_action()) {
+        const std::string problem = book.is_holding() ? book.stow(slot) : book.lift(slot);
+        if (!problem.empty()) {
+            p_say(utf8(problem));
             return true;
         }
+        const Crate &crate = book.get_slots()[size_t(slot)];
+        p_ship->set_cargo(slot, utf8(crate.item));
+        sync_player(p_player);
+        p_say(book.is_holding() ? String(U"抱起一箱") : vformat(String(U"放上货位（船上 %d 箱）"), book.aboard()));
+        return true;
     }
     if (post.port < 0) {
         if (pile.site < 0) {
@@ -155,14 +156,12 @@ bool FreightHand::step(MapHost *p_map, Ship *p_ship, Player *p_player, PackHand 
 }
 
 String FreightHand::prompt(const MapHost *p_map, const PackHand &p_pack) const {
-    if (slot >= 0) {
+    if (has_slot_action()) {
         const bool filled = !book.get_slots()[size_t(slot)].empty();
         if (book.is_holding()) {
             return filled ? String(U"这个货位上已经有一箱了") : String(U"按 E 把货箱放上货位");
         }
-        if (filled) {
-            return String(U"按 E 抱起这箱");
-        }
+        return String(U"按 E 抱起这箱");
     }
     if (post.port < 0 && pile.site >= 0) {
         const String here = String(U"堆场 · ") + pile.name + String(U" · ");

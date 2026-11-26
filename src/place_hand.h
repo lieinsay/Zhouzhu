@@ -52,7 +52,6 @@ public:
     // 做：收回、打开、摆下
     Step act(PackHand &p_pack, bool p_interact, bool p_remove, const Say &p_say);
     // 虚影亮着，或看着能打开的那件：底部提示、E 都先归它
-    bool engaged() const;
     // 收起虚影（开面板、上舵、抱起货箱时）
     void stand_down();
 

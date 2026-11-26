@@ -35,6 +35,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall SetErrorMode(unsigned l
 #include "structure_styles.h"
 #include "dev_manual.h"
 #include "input_actions.h"
+#include "interaction/walking_actions.h"
 #include "god_works.h"
 #include "terrain_edits.h"
 #include "group_memory.h"
@@ -7619,6 +7620,30 @@ void test_dev_manual() {
             "M 地图说明含当前岛群、开发者权限与无行星数据及掌舵限制");
 }
 
+void test_walking_actions() {
+    WalkingTargets targets;
+    targets.helm = true;
+    check(targets.action_for(true, false) == WalkingAction::HELM, "船上摆放不可用时 E 留给舵");
+    check(targets.action_for(false, false) == WalkingAction::NONE, "无新按键不执行即时交互");
+    targets.place_interact = true;
+    check(targets.action_for(true, false) == WalkingAction::PLACE, "可用摆件优先于舵");
+    targets.piece_remove = true;
+    check(targets.action_for(true, true) == WalkingAction::PIECE, "同时按 E 和 X 时保留搭建优先级");
+    check(targets.action_for(true, false) == WalkingAction::PLACE, "只有 X 的搭建候选让 E 归摆放");
+    check(targets.action_for(false, true) == WalkingAction::PIECE, "只有 X 时选择拆除目标");
+    targets = {};
+    targets.freight = targets.refit = targets.helm = targets.dig = targets.gather = targets.farm = true;
+    check(targets.action_for(true, false) == WalkingAction::FREIGHT, "货位优先于画样台、舵和挖垒");
+    targets.freight = false;
+    check(targets.action_for(true, false) == WalkingAction::REFIT, "画样台优先于掌舵");
+    targets.refit = targets.helm = false;
+    check(targets.action_for(true, false) == WalkingAction::DIG, "符合挖垒条件时 E 优先挖垒");
+    targets.dig = false;
+    check(targets.action_for(true, false) == WalkingAction::GATHER, "采集候选优先于农事后备项");
+    targets.gather = false;
+    check(targets.action_for(true, false) == WalkingAction::FARM, "无其他候选时交给农事");
+}
+
 #include "nonriver_restore_checks.inc"
 #include "source_river_checks.inc"
 #include "world_lake_checks.inc"
@@ -7657,7 +7682,7 @@ int main(int argc, char **argv) {
             { "world_sites", test_world_sites }, { "world_rivers", test_world_rivers }, { "map_grounds", test_map_grounds }, { "freight", test_freight },
             { "gather", test_gather }, { "scatter", test_scatter }, { "goldens", test_goldens }, { "planet_data", test_planet_data },
             { "planet_add_lods", test_planet_add_lods }, { "planet_frame", test_planet_frame }, { "far_group_mesh", test_far_group_mesh },
-            { "planet_surface", test_planet_surface } };
+            { "planet_surface", test_planet_surface }, { "walking_actions", test_walking_actions } };
         for (int k = 1; k < argc; k++) {
             const auto it = only.find(argv[k]);
             if (it != only.end()) {
@@ -7730,6 +7755,7 @@ int main(int argc, char **argv) {
     test_wild_landing();
     test_item_slots();
     test_recipes();
+    test_walking_actions();
     test_placeables();
     test_ship_bay();
     test_terrain_edits();

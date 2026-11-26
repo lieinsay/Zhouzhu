@@ -139,10 +139,6 @@ bool PlaceHand::claims(const PackHand &p_pack, bool p_interact, bool p_remove) c
     return (p_remove && facing_id >= 0) || (p_interact && ((facing_id >= 0 && is_openable(facing_id)) || holding));
 }
 
-bool PlaceHand::engaged() const {
-    return (ghost_on && (!deck || ghost.ok)) || (facing_id >= 0 && is_openable(facing_id));
-}
-
 PlaceHand::Step PlaceHand::act(PackHand &p_pack, bool p_interact, bool p_remove, const Say &p_say) {
     Step out;
     Placements *list = placed();

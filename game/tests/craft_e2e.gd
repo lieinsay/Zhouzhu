@@ -1,4 +1,5 @@
 extends Node
+## -- --actions-only 验证地面采集、合成与摆放。
 ## 合成与摆放（world_seed42.tscn）：背包、配方、摆放、船舱，只通过输入（动作、鼠标事件、转视角）操作；去林子那一下用开发者瞬移。
 ## 行李里带着石料 12、黏土 8（开局的粟、菽照旧）：
 ## 主码头出生：背包 36 格、快捷栏空着，开局的东西在主区 → 瞬移到最近的一片林子边上，走到树跟前按住 E 伐 6 份木料（空手 4 秒一份；一棵伐倒了换下一棵）
@@ -33,6 +34,7 @@ var scatter: ScatterStream
 var elapsed := 0.0
 var stage := "开局"
 var shots_dir := ""
+var actions_only := false
 var pending_shot := ""
 var shot_wait := 0
 var done := false
@@ -43,6 +45,7 @@ var felled := 0
 
 
 func _ready() -> void:
+	actions_only = "--actions-only" in OS.get_cmdline_user_args()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			shots_dir = arg.trim_prefix("--shots=")
@@ -619,6 +622,9 @@ func _run() -> void:
 		await _frames(10)
 	await _shot("6_props")
 	_log("摆了 %d 件：%s" % [_props().size(), ", ".join(_props().map(func(p): return p["item"]))])
+	if actions_only:
+		_finish(true, "采集、合成、地面摆放、开木箱、拆除、窑和火把")
+		return
 
 	# 回主码头上船：船舱
 	stage = "船舱"

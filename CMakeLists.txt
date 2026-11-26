@@ -129,6 +129,7 @@ set(ZHOUZHU_CORE_SOURCES
     src/interior_rules.h
     src/inventory.cpp
     src/inventory.h
+    src/interaction/walking_actions.h
     src/item_slots.cpp
     src/item_slots.h
     src/island_field.cpp
@@ -271,6 +272,7 @@ target_sources(
         src/dock_builder.h
         src/expedition.cpp
         src/expedition.h
+        src/interaction/walking_interaction.cpp
         src/farm.cpp
         src/farm.h
         src/farm_hand.cpp

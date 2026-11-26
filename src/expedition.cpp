@@ -1258,6 +1258,7 @@ void Expedition::_physics_process(double p_delta) {
 }
 
 void Expedition::on_foot(double p_delta, bool p_interact) {
+    walk_prompt = String();
     Input *input = Input::get_singleton();
     const Vector3 at = player->get_global_position();
     if (!map_open) {
@@ -1363,93 +1364,23 @@ void Expedition::on_foot(double p_delta, bool p_interact) {
         if (dev_tools && input->is_action_just_pressed(input_actions::EDIT_INTERIOR)) {
             toggle_interior(at);
         }
-        Shipyard *bench = RefitBench::bench_near(map->map_shipyards(), at, helm_range);
-        // 摆放、搭建先看一眼（看着哪件、手上能摆的出虚影）；看着木箱 / 工作台 / 窑按 E、手上拿着能摆的 / 搭建件按 E、看着摆出来的 / 搭好的按 X、
-        // 看着门按 E，都先归摆放与搭建，堆场、村仓往后排（船上：摆放照船上的规矩、虚影绿着才抢 E；搭建、挖垒不行）
-        const bool panel_open = refit.is_open() || interior.is_open() || build.is_open() || pack.is_open() || dev_works_open;
-        const WorksSite site = works_at(at);
-        const bool free = player->is_god_mode(); // god 模式：搭建、挖垒不扣料不给料
-        const bool god_hand = god_tool_on(); // 拿着开发者工具：挖垒、搭建用它，摆放、采集让开
-        const std::string held = held_now();
-        aim = compute_aim();
-        if (panel_open || freight.is_holding()) {
-            place.stand_down(); // 抱着货箱腾不出手
+        if (dev_works_open || refit.is_open() || interior.is_open() || build.is_open() || pack.is_open()) {
+            place.stand_down();
             piece.stand_down();
             dig.stand_down();
-        } else {
-            if (god_hand) {
-                place.stand_down();
-            } else {
-                place.look(site, map, player, pack, aboard ? &ship->get_layout_model() : nullptr);
-            }
-            if (aboard) {
-                piece.stand_down();
-            } else {
-                piece.look(site, map, player, held, aim, free);
-            }
         }
-        const bool remove = input->is_action_just_pressed(input_actions::REMOVE);
-        const bool piece_first = !aboard && !panel_open && !freight.is_holding() && piece.claims(held, p_interact, remove);
-        const bool placing_first = piece_first || (!god_hand && !panel_open && !freight.is_holding() && place.claims(pack, p_interact, remove));
         if (dev_works_open) {
-            dev_works_browse(p_interact); // 开着开发者营造面板：W/S 选、A/D 换笔刷、E 拿起
+            dev_works_browse(p_interact);
         } else if (refit.is_open()) {
-            refit.browse(ship, say_fn(), bay_in_use()); // 开着改装：放、选靠鼠标，X 拆选中的
+            refit.browse(ship, say_fn(), bay_in_use());
         } else if (interior.is_open()) {
-            interior.browse(p_delta, p_interact, say_fn()); // 开着室内编辑：E 是放家具、开门窗……
+            interior.browse(p_delta, p_interact, say_fn());
         } else if (build.is_open()) {
-            build.browse(p_delta, p_interact, say_fn()); // 开着布置模式：E 是放一座
+            build.browse(p_delta, p_interact, say_fn());
         } else if (pack.is_open()) {
-            pack.browse(p_interact, say_fn()); // 开着背包：E 是拿放东西、合成，不是上舵、不是干活
-        } else if (placing_first) {
-            if (piece_first) {
-                piece.act(player, pack, held, p_interact, remove, free, say_fn()); // 这一下 E / X 是搭建的事（摆、拆、开关门、摆整座）
-            } else {
-                place_act(p_interact, remove); // 这一下 E / X 是摆放的事（摆、收、打开木箱 / 工作台 / 窑）
-            }
-            farm_hand.stand_down();
-            gather.stand_down();
-            dig.stand_down();
-        } else if (freight.step(map, ship, player, pack, p_interact, say_fn())) {
-            farm_hand.stand_down(); // 这一下 E 是村仓前 / 货位前 / 堆场的事
-            gather.stand_down();
-        } else if (p_interact && bench) {
-            if (freight.is_holding()) {
-                say(String(U"抱着货箱改不了船，先放下"));
-            } else if (freight.cargo_aboard() > 0) {
-                say(String(U"船上有货，卸了再改船"));
-            } else {
-                close_panels();
-                farm_hand.stand_down();
-                const bool opened = refit.open_at(bench, ship, say_fn());
-                player->set_input_blocked(opened || map_open);
-                if (opened) {
-                    Input::get_singleton()->set_mouse_mode(Input::MOUSE_MODE_VISIBLE); // 拖节点、点选要用鼠标
-                    status_label->set_visible(false); // 左上让给节点卡片（面板右上自己有标题与船况）
-                }
-            }
-        } else if (p_interact && ship && helm.near_helm()) {
-            if (freight.is_holding()) {
-                say(String(U"抱着货箱掌不了舵：先放到货位上"));
-            } else if (!ship->can_fly()) {
-                say(String(U"没有帆也没有浮石舱，飞不起来：去船坞的画样台加一节帆"));
-            } else {
-                board();
-                return;
-            }
-        } else if (!aboard && !freight.is_holding() && DigHand::holds(held) && (god_hand || !gather.prefers(map, player, pack)) &&
-                dig.step(map, site, player, pack, held, aim, free, god_hand ? god_brush : 0, p_interact, p_delta, say_fn())) {
-            farm_hand.stand_down(); // 这一下 E 是挖垒的事（手上的锹镐、土；面前是对口的资源才让给采集）
-            gather.stand_down();
-        } else if (gather.step(map, player, pack, freight.is_holding(), p_interact, p_delta, say_fn())) {
-            farm_hand.stand_down(); // 这一下 E 是采掘面前的事
-        } else if (freight.is_holding()) {
-            farm_hand.stand_down(); // 抱着货箱腾不出手干农活
-        } else {
-            const FarmHand::Worked worked = farm_hand.step(map->map_farm_at(at), player, pack, reach, p_delta, p_interact, say_fn());
-            if (worked.done) {
-                emit_signal("farm_worked", worked.cell, int(worked.action));
-            }
+            pack.browse(p_interact, say_fn());
+        } else if (step_walking_actions(p_delta, aboard, p_interact, input->is_action_just_pressed(input_actions::REMOVE))) {
+            return;
         }
     }
     track_footing();
@@ -1951,8 +1882,7 @@ void Expedition::update_hud() {
             if (!freight_line.is_empty()) {
                 lines.push_back(freight_line);
             }
-            const bool near_helm = ship && helm.near_helm();
-            prompt = near_helm ? (ship->can_fly() ? String(U"按 E 掌舵") : String(U"没有帆也没有浮石舱，飞不起来")) : String(U"WASD 移动 · 空格 跳 · Shift 疾跑");
+            prompt = walk_prompt.is_empty() ? String(U"WASD 移动 · 空格 跳 · Shift 疾跑") : walk_prompt;
             if (refit.is_open()) {
                 refit.refresh(ship, get_physics_process_delta_time());
                 prompt = String(U"拖节点到船上亮着的地方 · 点船上的节点选中、X 拆 · 右键拖着转 · 滚轮远近 · Tab 合上");
@@ -1971,10 +1901,6 @@ void Expedition::update_hud() {
                 lines.push_back(String(U"开发者布置模式 · ") + String(build.get_target()->get_host()->host_node()->get_name()));
                 prompt = String(U"WASD 挪光标 · Q/R 转向 · 1-5 选建筑 · V/Z 换模板 · E 放 · X 拆 · T 改屋里 · F5 存盘 · Tab 合上");
                 break;
-            }
-            Shipyard *bench = RefitBench::bench_near(map->map_shipyards(), at, helm_range);
-            if (bench) {
-                prompt = RefitBench::ship_in(ship, bench) ? String(U"按 E 改装空艇") : String(U"画样台 · 空艇不在船坞里");
             }
             if (piece.inside_house(at)) {
                 lines.push_back(String(U"在自己盖的屋里（一座完整的屋）"));
@@ -2002,49 +1928,6 @@ void Expedition::update_hud() {
                 pack.refresh_panel();
                 prompt = String(U"左键拿 / 放 · 右键拿一半 · Shift+左键搬过去 · 点配方合成 · Tab 合上");
                 break;
-            }
-            const bool aboard = ship && ship->is_aboard(at);
-            const std::string held = held_now();
-            if (!aboard && !freight.is_holding() && piece.holds(held)) {
-                prompt = piece.prompt(held); // 手上拿着搭建件 / 样式：先说这个
-                break;
-            }
-            if (!freight.is_holding() && !god_tool_on() && place.engaged()) {
-                prompt = place.prompt(pack); // 看着木箱 / 工作台、手上拿着能摆的：先说这个
-                break;
-            }
-            if (!aboard && !freight.is_holding() && piece.get_look_piece() >= 0) {
-                prompt = piece.prompt(held); // 准星对着搭好的一件：拆、开关门、这座还缺什么
-                break;
-            }
-            if (!aboard && !freight.is_holding() && DigHand::holds(held) && (god_tool_on() || !gather.prefers(map, player, pack))) {
-                const String digging = dig.prompt(held);
-                if (!digging.is_empty()) {
-                    prompt = digging; // 手上的锹镐、土：挖垒的事
-                    break;
-                }
-            }
-            const String cargo = freight.prompt(map, pack);
-            if (!cargo.is_empty()) {
-                prompt = cargo; // 村仓 / 货位前、抱着货箱：先说这个
-                break;
-            }
-            if (near_helm || bench) {
-                break;
-            }
-            const String placing = freight.is_holding() ? String() : place.prompt(pack);
-            if (!placing.is_empty()) {
-                prompt = placing; // 看着摆出来的东西、手上拿着能摆的：摆放的事
-                break;
-            }
-            const String gathering = gather.prompt(pack);
-            if (!gathering.is_empty()) {
-                prompt = gathering; // 采掘面前：采集的事
-                break;
-            }
-            const String work = farm_hand.prompt(pack);
-            if (!work.is_empty()) {
-                prompt = work;
             }
         } break;
         case Helm::PILOTING:

@@ -1,4 +1,5 @@
 extends Node
+## -- --actions-only 验证搭建与开关门的按键和提示。
 ## 搭建件拼一座完整的屋（world_seed42.tscn，开局那群，切片十一）：只经输入动作与背包里的点击操作，准星用测试给的射线（set_aim_ray，不靠相机）。
 ## 行李：地基 8、土 18、夯土墙 6、门墙 2、窗墙 2、草顶 8、山墙 8（开局的粟照旧）。
 ## 在主码头附近找一块 7 × 7 m 能盖、够平的地，瞬移过去 → 背包里点配方「夯土墙」6 回（随身：土 3 → 1）
@@ -28,6 +29,7 @@ var atmosphere: Atmosphere
 var elapsed := 0.0
 var stage := "开局"
 var shots_dir := ""
+var actions_only := false
 var pending_shot := ""
 var shot_wait := 0
 var done := false
@@ -36,6 +38,7 @@ var sid := -1  # 这一座的 id
 
 
 func _ready() -> void:
+	actions_only = "--actions-only" in OS.get_cmdline_user_args()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shots="):
 			shots_dir = arg.trim_prefix("--shots=")
@@ -402,6 +405,15 @@ func _run() -> void:
 	await _tap("interact")
 	if not main.get_notice().contains("开了门"):
 		_finish(false, "对着门按 E 该开门（%s）" % main.get_notice())
+		return
+	if actions_only:
+		_aim_local(s, Vector3(3.0, 2.6, 6.0), Vector3(3.0, 2.6, 2.2))
+		await _frames(3)
+		if not main.get_prompt().contains("E 关门"):
+			_finish(false, "门打开后提示应切换为 E 关门（%s）" % main.get_prompt())
+			return
+		await _tap("interact")
+		_finish(main.get_notice().contains("关上了门"), "完整搭建、E 开门与 E 关门，提示随门状态切换")
 		return
 	main.clear_aim_ray()
 	atmosphere.set_weather_override("rain", 0.0)

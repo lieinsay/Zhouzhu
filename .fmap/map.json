@@ -825,12 +825,14 @@
       "id": "expedition",
       "since": "e15",
       "label": "Expedition 玩家编排",
-      "detail": "哪张地图都是它：只认地图宿主（map 属性）。持有 Helm 与背包、农事、改装、布置四个部件并按优先级调度；开局、HUD、M 地图与瞬移、站稳与坠落回位、到达判定只写一份。",
+      "detail": "通过地图宿主接入不同地图。步行 E/X 的动作归属由 WalkingTargets 判定，走路交互与 HUD 共用优先级，搭建、摆放、货运、挖垒、采集和农事各自执行。Expedition 负责输入、场景编排、HUD、瞬移、落脚与坠落回位。",
       "tag": "切片编排（状态在此）",
-      "evidence": "旧 9 条 e2e 最终位置逐位一样；world_features_e2e、flat_map_e2e 通过",
+      "evidence": "步行优先级 11 项、挖垒与搭建核心 97 项通过。完整农事及搭建开关门、采集合成摆放定向无头退出 0。旧全流程的进屋、登船及村仓查找问题在重构前编译的同源场景复现。挖垒全流程在新版被停机坪断言挡住，重构前对照退出 0xC0000005。",
       "sources": [
         "src/expedition.h",
-        "src/expedition.cpp"
+        "src/expedition.cpp",
+        "src/interaction/walking_actions.h",
+        "src/interaction/walking_interaction.cpp"
       ],
       "mergedFrom": [
         {

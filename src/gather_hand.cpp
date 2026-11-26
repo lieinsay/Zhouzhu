@@ -37,12 +37,12 @@ double GatherHand::stock_now() const {
     return spot.stock ? stock_amount(*spot.stock, spot.cap, spot.refill_hours, clock_hours()) : 0.0;
 }
 
-bool GatherHand::prefers(MapHost *p_map, Player *p_player, const PackHand &p_pack) const {
-    const ResourceSpot near = p_map->map_gather_near(p_player->get_global_position(), face_range, p_player->get_look_yaw());
-    if (near.site < 0 || !near.stock) {
-        return false;
-    }
-    return !near.scatter || catalog::tool_speed(p_pack.held_item(), near.item) > 1.0;
+ResourceSpot GatherHand::look(MapHost *p_map, Player *p_player) const {
+    return p_map->map_gather_near(p_player->get_global_position(), face_range, p_player->get_look_yaw());
+}
+
+bool GatherHand::prefers(const ResourceSpot &p_near, const PackHand &p_pack) {
+    return has_target(p_near) && (!p_near.scatter || catalog::tool_speed(p_pack.held_item(), p_near.item) > 1.0);
 }
 
 void GatherHand::stand_down() {
@@ -51,21 +51,14 @@ void GatherHand::stand_down() {
     gathered = 0;
 }
 
-bool GatherHand::step(MapHost *p_map, Player *p_player, PackHand &p_pack, bool p_hands_full, bool p_interact, double p_delta, const Say &p_say) {
+bool GatherHand::step(MapHost *p_map, Player *p_player, PackHand &p_pack, const ResourceSpot &p_near, bool p_hands_full, bool p_interact, double p_delta, const Say &p_say) {
     const Vector3 at = p_player->get_global_position();
-    if (!working) {
-        spot = p_map->map_gather_near(at, face_range, p_player->get_look_yaw());
-    } else {
-        // 干着活不换对象（一株采空了、倒了才停）
-        const ResourceSpot again = p_map->map_gather_near(at, face_range, p_player->get_look_yaw());
-        if (again.site < 0 || again.scatter != spot.scatter || again.scatter_key != spot.scatter_key || (!again.scatter && again.site != spot.site)) {
-            stand_down();
-            spot = again;
-        } else {
-            spot = again;
-        }
+    // 干着活时换目标就结束上一份的进度。
+    if (working && (p_near.site < 0 || p_near.scatter != spot.scatter || p_near.scatter_key != spot.scatter_key || (!p_near.scatter && p_near.site != spot.site))) {
+        stand_down();
     }
-    if (spot.site < 0 || !spot.stock) {
+    spot = p_near;
+    if (!has_target(spot)) {
         stand_down();
         return false;
     }
