@@ -1939,17 +1939,17 @@ void test_world_start() {
     std::string err;
     check(parse_world_grid(bin.data(), bin.size(), g, err), "开局那群的 terrain.bin 能解析：" + err);
     check(parse_world_sites(tsv, sites, err), "sites.tsv 能解析：" + err);
-    check(g.rows == 1312 && g.cols == 1243 && g.res == 100.0, "1312 × 1243 格、100 m");
-    check(g.land_count() == 513994, "陆地格数与生成器一致（" + std::to_string(g.land_count()) + "）");
-    // 邑治（村001，主岛东岸的海岸平原，主码头 #1 往西南 1.2 km）
-    const SiteSettlement *seat = sites.village_by_id(1);
-    check(seat && seat->seat, "村001 是邑治");
-    const double sx = seat ? seat->x : 0.0, sz = seat ? seat->z : 0.0;
-    check(g.shore[g.nearest_cell(sx, sz)] > 0 && std::abs(g.height_at(sx, sz) - 621.0) < 8.0, "邑治在陆地上、高约 621 m（" + std::to_string(g.height_at(sx, sz)) + "）");
-    check(g.island[g.nearest_cell(sx, sz)] == 0, "邑治在主岛");
-    const WorldTerrain t(g, { sites.terrain_islands().front() }, START);
+    check(g.rows == 1394 && g.cols == 1028 && g.res == 100.0, "6068 源数据为 1394 × 1028 格、100 m");
+    check(g.land_count() == 357219, "陆地格数与原生 6068 一致（" + std::to_string(g.land_count()) + "）");
+    const SiteSettlement *seat = sites.village_by_id(62);
+    check(seat && seat->seat && seat->island==1, "6068 第 1 岛的村062是邑治");
+    if(seat)check(g.shore[g.nearest_cell(seat->x,seat->z)]>0 && std::abs(g.height_at(seat->x,seat->z)-1400.0)<1.0,
+                  "邑治地面与源聚落高程一致");
+    const double sx=story_start::SPAWN_X,sz=story_start::SPAWN_Z;
+    check(g.island[g.nearest_cell(sx,sz)]==1,"剧情出生坐标落在实际出生岛");
+    const WorldTerrain t(g, sites.terrain_islands(), START);
     double y = 0.0;
-    check(t.surface(sx, sz, y), "邑治处连续地形有地");
+    check(t.surface(sx, sz, y), "剧情出生点处连续地形有地");
     const TileLayout layout(g);
     const auto started = std::chrono::steady_clock::now();
     const std::vector<TileKey> tiles = layout.select(sx, sz);
@@ -1958,7 +1958,7 @@ void test_world_start() {
         tris += build_tile_mesh(t, layout, key).indices.size() / 3;
     }
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
-    std::printf("  站在邑治：%zu 块、%zu 个三角面，建完 %.0f ms（%.1f ms/块）\n", tiles.size(), tris, ms, ms / double(tiles.size()));
+    std::printf("  剧情出生点：%zu 块、%zu 个三角面，建完 %.0f ms（%.1f ms/块）\n", tiles.size(), tris, ms, ms / double(tiles.size()));
     check(tiles.size() > 20 && tiles.size() < 600, "块数在几十到几百之间（" + std::to_string(tiles.size()) + "）");
 }
 
