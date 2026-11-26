@@ -1,3 +1,4 @@
+#include "skyisle/island/watershed_geometry.hpp"
 // 湖塘（lakes.tsv v1，复核稿 W1a）：契约读取、哪些画、湖面网格只盖从格心连通的湿区；开局那群的包每处年水账闭合
 void test_world_lakes() {
     std::printf("[world_lakes]\n");
@@ -82,6 +83,52 @@ void test_world_lakes() {
     check(worst < 1e-9, "每处洼地年水账闭合");
 }
 
+static double common_lake_footprint(const WorldTerrain& terrain,const WorldLakes& lakes,const WorldLake& a,const WorldLake& b) {
+    const double margin=2*lakes.cell_m;
+    if(a.island!=b.island || std::max(a.min_x,b.min_x)-std::min(a.max_x,b.max_x)>=margin ||
+       std::max(a.min_z,b.min_z)-std::min(a.max_z,b.max_z)>=margin)return 0.;
+    const double chunk=RiverMeshRules().chunk_m;
+    std::vector<skyisle::island::WaterBedFace> faces;
+    for(const auto* item:{&a,&b}) {
+        WorldLakes source;source.cell_m=lakes.cell_m;source.lakes.push_back(*item);
+        const auto key=lake_chunks(source,chunk).front();const auto mesh=build_lake_mesh(terrain,source,key,chunk);
+        for(size_t i=0;i<mesh.indices.size();i+=3) {
+            skyisle::island::WaterBedFace f;f.island=item->island;f.kind=item==&a?1:2;
+            double xmin=1e100,xmax=-1e100,zmin=1e100,zmax=-1e100;
+            for(int j=0;j<3;++j) {
+                const size_t k=size_t(mesh.indices[i+j])*3;
+                const double x=key.ix*chunk+mesh.positions[k],z=key.iz*chunk+mesh.positions[k+2];
+                f.v[j]={x,z,item->level_z,item->level_z};xmin=std::min(xmin,x);xmax=std::max(xmax,x);
+                zmin=std::min(zmin,z);zmax=std::max(zmax,z);
+            }
+            if(xmax>std::max(a.min_x,b.min_x)-lakes.cell_m && xmin<std::min(a.max_x,b.max_x)+lakes.cell_m &&
+               zmax>std::max(a.min_z,b.min_z)-lakes.cell_m && zmin<std::min(a.max_z,b.max_z)+lakes.cell_m)faces.push_back(f);
+        }
+    }
+    auto area=[](const auto& mesh) {
+        double sum=0.;
+        for(const auto& f:mesh)if(f.kind==1) {
+            const auto& v=f.v;
+            sum+=.5*std::abs((v[1].x-v[0].x)*(v[2].z-v[0].z)-(v[1].z-v[0].z)*(v[2].x-v[0].x));
+        }
+        return sum;
+    };
+    skyisle::island::WatershedGeometry index;index.res=LakeMeshRules().step_m;
+    for(const auto& f:faces)if(f.kind==2)index.faces.push_back(f);
+    if(index.faces.empty())return 0.;
+    index.index();double overlap=0.;
+    for(const auto& f:faces)if(f.kind==1) {
+        const auto& v=f.v;
+        const auto nearby=index.query_faces(std::min({v[0].x,v[1].x,v[2].x}),std::min({v[0].z,v[1].z,v[2].z}),
+                                            std::max({v[0].x,v[1].x,v[2].x}),std::max({v[0].z,v[1].z,v[2].z}));
+        if(nearby.empty())continue;
+        std::vector<skyisle::island::WaterBedFace> selected{f};
+        for(size_t k:nearby)selected.push_back(index.faces[k]);
+        overlap+=std::max(0.,area(selected)-area(skyisle::island::protect_lake_geometry(selected)));
+    }
+    return overlap;
+}
+
 // Explicit full-package check. Use the same terrain, source rivers, lake rim
 // mask and dock earthworks that GroupWorld loads when the player arrives.
 void test_shipped_lake_shores() {
@@ -108,7 +155,7 @@ void test_shipped_lake_shores() {
         terrain.set_calm_cells(lake_ground_mask(grid,lakes));lay_world_works(terrain,sites);
         const double chunk=RiverMeshRules().chunk_m;
         size_t vertices=0,tris=0,drawn=0,on_dry_land=0;
-        double maximum_overshoot=0.;
+        double maximum_overshoot=0.,overlap=0.;
         for(const auto& key:lake_chunks(lakes,chunk)) {
             const auto mesh=build_lake_mesh(terrain,lakes,key,chunk);
             drawn+=size_t(mesh.lakes);tris+=mesh.indices.size()/3;
@@ -124,10 +171,14 @@ void test_shipped_lake_shores() {
                 ++vertices;
             }
         }
-        std::printf("LAKE_SHORES node=%d basins=%zu drawn=%zu vertices=%zu triangles=%zu dry_vertices=%zu max_roundoff_m=%.8g\n",
-                    node,lakes.lakes.size(),drawn,vertices,tris,on_dry_land,maximum_overshoot);
+        for(size_t i=0;i<lakes.lakes.size();++i)if(lakes.lakes[i].drawn())
+            for(size_t j=i+1;j<lakes.lakes.size();++j)if(lakes.lakes[j].drawn())
+                overlap+=common_lake_footprint(terrain,lakes,lakes.lakes[i],lakes.lakes[j]);
+        std::printf("LAKE_SHORES node=%d basins=%zu drawn=%zu vertices=%zu triangles=%zu dry_vertices=%zu max_roundoff_m=%.8g overlap_m2=%.8g\n",
+                    node,lakes.lakes.size(),drawn,vertices,tris,on_dry_land,maximum_overshoot,overlap);
         std::fflush(stdout);
         check(on_dry_land==0 && (!drawn || vertices>0),"正式岛群湖岸顶点与实际地面相符 "+std::to_string(node));
+        check(overlap<1e-5,"不同湖塘网格的湿面没有重叠 "+std::to_string(node));
         ++checked_groups;
     }
     check(checked_groups>0,"已在实际随游戏交付的细版上验证湖岸");
