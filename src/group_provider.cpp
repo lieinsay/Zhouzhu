@@ -12,17 +12,15 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
-#include "expedition.h"
 #include "gen_core.h"
 #include "farm.h"
 #include "group_stream.h"
 #include "hinterland.h"
 #include "planet_jobs.h"
 #include "planet_view.h"
-#include "site_stream.h"
 #include "world.h"
 #include "world_clock.h"
-#include "world_sites.h"
+#include "world_session.h"
 
 using namespace godot;
 
@@ -133,11 +131,11 @@ String GroupProvider::run_dir() {
 }
 
 String GroupProvider::planet_dir() const {
-    return config.planet_dir; // 没配世界（测试直接开场景）时是 WorldConfig 的默认：res://planet/seed42
+    return planet_package_dir;
 }
 
 uint64_t GroupProvider::world_seed() const {
-    return uint64_t(config.seed);
+    return uint64_t(seed);
 }
 
 const std::shared_ptr<const GenConfig> &GroupProvider::gen_cfg() {
@@ -182,71 +180,17 @@ void GroupProvider::warm_up(double p_delta) {
 
 // ---------------------------------------------------------------- 世界的配置
 
-void GroupProvider::_enter_tree() {
-    if (Engine::get_singleton()->is_editor_hint()) {
-        return;
-    }
-    if (WorldSession::take_pending(config)) {
-        configured = true;
-        apply_config();
-    }
-}
-
-void GroupProvider::apply_config() {
-    world_dir = config.world_dir;
-    world_name = config.name;
-    mode = config.mode;
-    story = config.story;
-    gen_run = config.gen_run;
-    full_lods = config.full_lods;
-    Node *root = get_parent();
-    if (!root) {
-        return;
-    }
-    PlanetView *pv = view();
-    GroupStream *gs = stream();
-    if (pv) {
-        pv->set_planet_dir(config.planet_dir);
-        pv->set_extra_lods_dir(world_dir.is_empty() ? String() : world_dir.path_join("lods"));
-        if (config.clock_node >= 0) {
-            pv->set_clock_node(config.clock_node);
-        }
-    }
-    if (config.spawn_node < 0) {
-        return; // 剧情：场景里配的（各节点的缺省就是开局配置 story_start.h）
-    }
-    // 生存：出生的那一群换进场景里的 World
-    if (GroupWorld *w = Object::cast_to<GroupWorld>(get_node_or_null(world_path))) {
-        w->set_data_dir(config.spawn_dir);
-        w->set_terrain_seed(config.spawn_node);
-    }
-    if (SiteStream *s = Object::cast_to<SiteStream>(root->get_node_or_null("SiteStream"))) {
-        s->set_seed(config.spawn_node);
-        s->set_layout_dir(world_dir.path_join("settlements").path_join(itos(config.spawn_node)));
-    }
-    if (gs) {
-        gs->set_settlements_dir(world_dir.path_join("settlements"));
-    }
-    // 出发码头：出生群的主码头（没有标主码头的取第一个）；没有目的码头
-    WorldSites sites;
-    std::string error;
-    const PackedByteArray bytes = FileAccess::get_file_as_bytes(config.spawn_dir.path_join("sites.tsv"));
-    int origin = -1;
-    if (!bytes.is_empty() && parse_world_sites(std::string(reinterpret_cast<const char *>(bytes.ptr()), size_t(bytes.size())), sites, error)) {
-        for (const SiteDock &d : sites.docks) {
-            if (d.main) {
-                origin = d.id;
-                break;
-            }
-        }
-        if (origin < 0 && !sites.docks.empty()) {
-            origin = sites.docks.front().id;
-        }
-    }
-    if (Expedition *e = Object::cast_to<Expedition>(root)) {
-        e->set_origin_dock(origin);
-        e->set_destination_dock(-1);
-    }
+void GroupProvider::configure_world(const WorldConfig &p_config) {
+    world_dir = p_config.world_dir;
+    world_name = p_config.name;
+    mode = p_config.mode;
+    story = p_config.story;
+    gen_run = p_config.gen_run;
+    full_lods = p_config.full_lods;
+    planet_package_dir = p_config.planet_dir;
+    seed = p_config.seed;
+    spawn_node = p_config.spawn_node;
+    configured = true;
 }
 
 void GroupProvider::_ready() {
@@ -463,8 +407,8 @@ Dictionary GroupProvider::get_world() const {
     d["name"] = world_name;
     d["mode"] = mode;
     d["world_dir"] = world_dir;
-    d["seed"] = configured ? config.seed : 42;
-    d["spawn"] = configured ? config.spawn_node : -1;
+    d["seed"] = seed;
+    d["spawn"] = spawn_node;
     d["story"] = story;
     d["full_lods"] = full_lods;
     d["configured"] = configured;

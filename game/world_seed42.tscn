@@ -31,7 +31,7 @@ roughness = 1.0
 material = SubResource("cloud_material")
 size = Vector2(240000, 240000)
 
-[node name="WorldSeed42" type="Expedition"]
+[node name="WorldSeed42" type="PlanetScene"]
 map = NodePath("PlanetHost")
 origin_dock = 1
 story_land_spawn = true

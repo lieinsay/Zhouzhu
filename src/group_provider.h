@@ -13,10 +13,11 @@
 #include "gen_job.h"
 #include "ground_works.h"
 #include "group_memory.h"
-#include "world_session.h"
+#include "story_start.h"
 
 class GroupStream;
 class PlanetView;
+struct WorldConfig;
 
 // 岛群包从哪来（行星计划 P4，docs/PLAN-PLANET.md 第五节 P4 第 1–3 条、第 4.7 节）：一个场景一个（world_seed42.tscn，挂在 World 后面）。按这个次序找：
 //   仓库里的 res://planet/seed42/groups/<节点>/（story_start::GROUPS_DIR；只有剧情模式 seed42 的世界算：仓库里带的开局那群与它最近的邻群是 seed42 生成的）；
@@ -31,8 +32,7 @@ class PlanetView;
 // 缓存键（4.7）：包里的 stamp.json 记着生成器的提交号、run 的配置哈希、[island] 段哈希、导出版本；已经生成过的不因换版本重生成，只读出来给地图看。
 // 生存模式（行星包里没有粗版，full_lods = false）：另有一条粗版的活——相机 600 km 内还没有粗版的群由近及远一批批生成（进程内 make_lod / zhouzhu_gen.py lods），
 //   存进存档目录的 lods/<节点>.bin，加进行星包（PlanetView::add_lod_file），远处的替身陆续换成粗版。
-// 进树时（_enter_tree，比场景里谁都早）把「这一回用哪个世界」（WorldSession 的 pending）配到场景的各节点上：World 的包、SiteStream、PlanetView 的行星包与钟、
-// GroupStream 的村落改动目录、编排的出发码头。没有 pending（测试、工具直接实例化场景）就照场景里配的：没有存档目录，只有仓库里的包。
+// 行星场景在子节点进树前交齐包与缓存配置。直接打开场景时可沿用场景属性和仓库里的包。
 // _ready（World 已经读完、账房还没开账）：这个世界存着场景里那一群上回离开时的账，交给它的账房、农田。
 class GroupProvider : public godot::Node {
     GDCLASS(GroupProvider, godot::Node)
@@ -73,7 +73,9 @@ private:
     godot::NodePath hinterland_path = "../Hinterland";
 
     bool configured = false;
-    WorldConfig config;
+    godot::String planet_package_dir = story_start::PLANET_DIR;
+    int seed = story_start::SEED;
+    int spawn_node = -1;
     GenSettings settings;
     bool settings_read = false;
     std::shared_ptr<const GenConfig> gen_config; // 行星包里的 config.tsv（进程内生成读它）
@@ -120,7 +122,6 @@ private:
     uint64_t world_seed() const;
     PlanetJobs *jobs() const;
     void warm_up(double p_delta);
-    void apply_config();
     void restore_home();
     void start_next_group();
     void poll_group_job();
@@ -135,7 +136,7 @@ protected:
 public:
     static constexpr const char *GROUP = "group_provider";
 
-    void _enter_tree() override;
+    void configure_world(const WorldConfig &p_config);
     void _ready() override;
     void _process(double p_delta) override;
 

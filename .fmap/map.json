@@ -2600,14 +2600,16 @@
     {
       "id": "world-session",
       "label": "世界与存档目录",
-      "detail": "世界 = 种子 + 生成器版本 + user://worlds/<世界>/（world.json、planet/、gen/、groups/、lods/、memory/、settlements/、logs/）；剧情 seed42 只在 F2 进去时有存档目录；WorldMaker 新建世界。当前故事key为seed42-valley-v3-6d4b081，隔离历史细/粗缓存混用，保留用户旧世界目录。",
+      "detail": "默认启动、F2 与生存读档共用场景交接。WorldSession 在换场景成功后按路径登记待用配置，PlanetScene 根节点在子节点进树前装配出生群、聚落、泊位和行星时钟。GroupProvider 负责包发现、生成及缓存。当前故事 key 为 seed42-valley-v3-6d4b081，WorldMaker 负责新建世界。",
       "tag": "引擎构件",
       "sources": [
         "src/world_session.h",
-        "src/world_session.cpp"
+        "src/world_session.cpp",
+        "src/world/planet_scene.cpp",
+        "game/tests/world_entry_e2e.gd"
       ],
       "since": "e81",
-      "evidence": "44b39dd新key与45安装资产同次提交；缓存加载/重入无头25项通过，未删除用户世界。"
+      "evidence": "Rider Debug 构建通过。剧情默认启动、换场景失败、重试与落地无头退出 0。以现有 6067 真实岛群包验证待用配置清理、生存读档、时钟、落地与重进，无头退出 0。种子 2027 新建世界用例在生成出生群 #7552 时超过本轮 300 秒上限，尚未到达装配阶段。"
     },
     {
       "id": "map-browser",

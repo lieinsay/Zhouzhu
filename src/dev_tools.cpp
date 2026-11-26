@@ -1,5 +1,7 @@
 #include "dev_tools.h"
 
+#include <utility>
+
 #include <godot_cpp/classes/canvas_layer.hpp>
 #include <godot_cpp/classes/h_box_container.hpp>
 #include <godot_cpp/classes/engine.hpp>
@@ -641,19 +643,24 @@ void DevTools::save_scene_world() {
     get_tree()->call_group(GroupStream::GROUP, "save_world");
 }
 
-void DevTools::switch_to(const String &p_path) {
+Error DevTools::change_map(const String &p_path, std::optional<WorldConfig> p_config) {
     set_menu_open(false);
     set_planet_open(false);
     save_scene_world();
-    if (p_path == planet_scene) {
-        WorldSession::set_pending(WorldSession::story_config()); // 剧情模式：seed42，存档目录 user://worlds/seed42
+    if (!p_config && p_path == planet_scene) {
+        p_config = WorldSession::story_config();
     }
-    const Error err = get_tree()->change_scene_to_file(p_path);
+    const Error err = world_session.change_scene(*get_tree(), p_path, std::move(p_config));
     if (err != OK) {
         show_notice(vformat(String(U"换不过去：%s（错误 %d）"), p_path, int(err)));
-        return;
     }
-    show_notice(vformat(String(U"换到「%s」"), maps.get(p_path, p_path)));
+    return err;
+}
+
+void DevTools::switch_to(const String &p_path) {
+    if (change_map(p_path) == OK) {
+        show_notice(vformat(String(U"换到「%s」"), maps.get(p_path, p_path)));
+    }
 }
 
 void DevTools::open_planet_map() {
@@ -785,8 +792,12 @@ bool DevTools::prepare_world(const String &p_world_dir) {
         show_notice(String(U"进不了这个世界：") + error);
         return false;
     }
-    WorldSession::set_pending(config);
+    world_session.prepare_scene(planet_scene, std::move(config));
     return true;
+}
+
+std::optional<WorldConfig> DevTools::take_world_config(const String &p_scene_path) {
+    return world_session.take_scene_config(p_scene_path);
 }
 
 bool DevTools::enter_world(const String &p_world_dir) {
@@ -796,15 +807,7 @@ bool DevTools::enter_world(const String &p_world_dir) {
         show_notice(String(U"进不了这个世界：") + error);
         return false;
     }
-    set_menu_open(false);
-    set_planet_open(false);
-    save_scene_world();
-    WorldSession::set_pending(config);
-    const Error err = get_tree()->change_scene_to_file(planet_scene);
-    if (err != OK) {
-        WorldConfig dropped;
-        WorldSession::take_pending(dropped);
-        show_notice(vformat(String(U"换不过去：%s（错误 %d）"), planet_scene, int(err)));
+    if (change_map(planet_scene, config) != OK) {
         return false;
     }
     show_notice(vformat(String(U"进入世界 %s（%s，种子 %d，出生在群 #%d）"), config.name, config.mode == "story" ? String(U"剧情") : String(U"生存"), config.seed, config.spawn_node));

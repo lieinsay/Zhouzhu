@@ -84,6 +84,7 @@ class DevTools : public godot::Node {
     PlanetMap *planet_map = nullptr;
     bool planet_open = false;
     bool blocked_before_planet = false;
+    WorldSession world_session;
     WorldMaker maker;
     bool making = false;
     bool maker_enter = true;
@@ -94,6 +95,7 @@ class DevTools : public godot::Node {
     void on_planet_course(int p_node);
     void poll_maker();
     void save_scene_world();
+    godot::Error change_map(const godot::String &p_path, std::optional<WorldConfig> p_config = std::nullopt);
 
     void build_ui();
     void build_weather_panel(godot::Node *p_layer);
@@ -143,6 +145,7 @@ public:
     bool new_world(int p_seed, bool p_enter = true, const godot::String &p_name = godot::String());
     // 下一个实例化的行星场景用这个世界（不换场景；测试用）
     bool prepare_world(const godot::String &p_world_dir);
+    std::optional<WorldConfig> take_world_config(const godot::String &p_scene_path);
     // { making, seed, world_dir, progress, text, error, elapsed_s }
     godot::Dictionary get_new_world_state() const;
     // 换进一个世界（存档目录；剧情的也行）

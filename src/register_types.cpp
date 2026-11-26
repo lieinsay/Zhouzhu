@@ -43,6 +43,7 @@
 #include "shipyard.h"
 #include "villagers.h"
 #include "world.h"
+#include "world/planet_scene.h"
 #include "world_map.h"
 #include "map_browser.h"
 #include "world_resource.h"
@@ -101,6 +102,7 @@ void initialize_zhouzhu_module(ModuleInitializationLevel p_level) {
     GDREGISTER_CLASS(ScatterStream);
     GDREGISTER_CLASS(Hinterland);
     GDREGISTER_CLASS(Expedition);
+    GDREGISTER_CLASS(PlanetScene);
     GDREGISTER_CLASS(DevTools);
     GDREGISTER_CLASS(Atmosphere);
     GDREGISTER_CLASS(PlanetView);

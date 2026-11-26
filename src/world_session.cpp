@@ -1,19 +1,18 @@
 #include "world_session.h"
 
 #include <algorithm>
+#include <utility>
 
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/json.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/time.hpp>
 
 using namespace godot;
 
 namespace {
-
-// 堆上的：godot::String 不能做静态全局（扩展载入时 godot-cpp 还没接上，构造就崩）
-WorldConfig *g_pending = nullptr;
 
 Dictionary read_json(const String &p_path) {
     if (!FileAccess::file_exists(p_path)) {
@@ -25,23 +24,29 @@ Dictionary read_json(const String &p_path) {
 
 } // namespace
 
-void WorldSession::set_pending(const WorldConfig &p_config) {
-    delete g_pending;
-    g_pending = new WorldConfig(p_config);
-}
-
-bool WorldSession::take_pending(WorldConfig &r_config) {
-    if (!g_pending) {
-        return false;
+Error WorldSession::change_scene(SceneTree &p_tree, const String &p_path, std::optional<WorldConfig> p_config) {
+    const Error error = p_tree.change_scene_to_file(p_path);
+    if (error == OK) {
+        // Godot 4.4 把新场景进树推迟到换场景请求返回以后。
+        pending_scene.reset();
+        if (p_config) {
+            prepare_scene(p_path, std::move(*p_config));
+        }
     }
-    r_config = *g_pending;
-    delete g_pending;
-    g_pending = nullptr;
-    return true;
+    return error;
 }
 
-bool WorldSession::has_pending() {
-    return g_pending != nullptr;
+void WorldSession::prepare_scene(const String &p_path, WorldConfig p_config) {
+    pending_scene = SceneEntry{p_path, std::move(p_config)};
+}
+
+std::optional<WorldConfig> WorldSession::take_scene_config(const String &p_path) {
+    if (!pending_scene || pending_scene->path != p_path) {
+        return std::nullopt;
+    }
+    WorldConfig config = std::move(pending_scene->config);
+    pending_scene.reset();
+    return config;
 }
 
 WorldConfig WorldSession::story_config() {

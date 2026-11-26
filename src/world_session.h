@@ -1,5 +1,8 @@
 #pragma once
 
+#include <optional>
+
+#include <godot_cpp/classes/global_constants.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/string.hpp>
@@ -8,6 +11,7 @@
 #include "story_start.h"
 
 class PlanetJobs;
+namespace godot { class SceneTree; }
 
 // 世界（行星计划 P4，docs/PLAN-PLANET.md 第 4.8 节、D15）：一个世界 = 种子 + 生成器版本 + 存档目录 user://worlds/<世界>/——
 //   world.json    这个世界是什么：名字、模式（story 剧情 / survival 生存）、种子、出生的岛群、生成器版本、run 与行星包在哪；
@@ -19,8 +23,8 @@ class PlanetJobs;
 //   lods/<节点>.bin 生成过的粗版（lods.bin 同格式、一条）；
 //   memory/<节点>.txt 离开的岛群的账（模拟分级，4.6）；
 //   settlements/<节点>/ 布置模式的改动（生存模式；剧情模式照旧 res://settlements）。
-// 两种世界都用 world_seed42.tscn：场景里的 GroupProvider 进树时（_enter_tree，比谁都早）把「下一个场景用哪个世界」（pending）配到各节点上。
-// 直接实例化场景（测试、工具）不走这里：没有存档目录，只有仓库里的岛群包，一切照 P3。
+// 两种世界共用 world_seed42.tscn。行星场景进树时取走这一轮进入配置，再装配子节点。
+// 直接实例化场景可使用场景默认设置，也可由测试预先准备某个存档。
 // 剧情世界的开局（出生的群、钟的群、开局是一年里哪天、仓库里带哪几群）在 story_start.h 一处（PLAN-LAND P0）：场景里各节点的缺省就是它，
 // 所以剧情世界不另配出生群（spawn_node = −1）；存档目录里旧的 world.json 记着别的出生群（2026-09-29 以前是 2051）也不管，照开局配置走。
 struct WorldConfig {
@@ -38,14 +42,20 @@ struct WorldConfig {
 };
 
 class WorldSession {
+    struct SceneEntry {
+        godot::String path;
+        WorldConfig config;
+    };
+    std::optional<SceneEntry> pending_scene;
+
 public:
     static constexpr const char *WORLDS_DIR = "user://worlds";
     static constexpr const char *STORY_NAME = "seed42";
 
-    // 下一个行星场景用哪个世界（DevTools 换场景前设，GroupProvider 进树时取走）
-    static void set_pending(const WorldConfig &p_config);
-    static bool take_pending(WorldConfig &r_config);
-    static bool has_pending();
+    // 换场景成功才交接配置，行星场景进树时按资源路径取一次。
+    godot::Error change_scene(godot::SceneTree &p_tree, const godot::String &p_path, std::optional<WorldConfig> p_config);
+    void prepare_scene(const godot::String &p_path, WorldConfig p_config);
+    std::optional<WorldConfig> take_scene_config(const godot::String &p_path);
 
     // 剧情模式：seed42，存档目录 user://worlds/seed42（没有 world.json 就写一份）
     static WorldConfig story_config();

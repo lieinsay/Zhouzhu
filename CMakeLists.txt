@@ -290,6 +290,8 @@ target_sources(
         src/planet_map.h
         src/world_session.cpp
         src/world_session.h
+        src/world/planet_scene.cpp
+        src/world/planet_scene.h
         src/story_start_api.cpp
         src/story_start_api.h
         src/group_stream.h
