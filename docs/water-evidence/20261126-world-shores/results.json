@@ -1,0 +1,5636 @@
+{
+  "seed": 42,
+  "source_code": {
+    "generator_commit": "1a3cda0",
+    "game_lake_geometry_commit": "a41184d",
+    "game_files_sha256": {
+      "bin/zhouzhu.windows.template_debug.x86_64.dll": "f840373cdb2a0567ab098815d710b3dc497bb4ec7f28f8fc97fa98949599e1e8",
+      "shaders/river.gdshader": "0389b4d10cf5f0e8a35114f160bd29bb0d529726b3dbc439fb5db9e872d1367b",
+      "shaders/lake.gdshader": "2ea0d535c525c6a1a0752d8f05f12b58d58c8484386bca10a0f3814e9dcb5a6c",
+      "shaders/ground.gdshader": "25dba6321215b1413fe31630cd8adac1194ce247706c157c9b3f87f027a2b72b",
+      "shaders/water_optics.gdshaderinc": "be582f93af26a91831c1ccf08af66ede51ed1d2768d4ac3317be0f192c3667ca",
+      "roam/session.gd": "8fc995c2fd1955657d1d8dd0eddf0cd6b4f928366fb52612e5a4908e71079af4",
+      "roam/probe.gd": "f809d27e9ceadf6dc78de0cd0ac5750c73dc298e9f4095270c17d3fd2c3ad57d",
+      "roam/moments.json": "7ccd3beeab1a6a1d2f3d21d7c9f437f2dcd7ecc71d1597a7ca95e76020d1c068"
+    }
+  },
+  "world": {
+    "seed": 42,
+    "lods": {
+      "groups": 8000,
+      "entries": 16026,
+      "raster_cells": 117666863,
+      "land_cell_records": 37794168,
+      "resolutions": {
+        "2000.0": 8000,
+        "1000.0": 7996,
+        "800.0": 4,
+        "500.0": 25,
+        "400.0": 1
+      }
+    },
+    "matched_planet_columns": [
+      "s03.lat",
+      "s03.lon",
+      "s03.area_km2",
+      "s03.height_m",
+      "s03.territory_km2",
+      "s03.land_frac",
+      "s03.arable_frac",
+      "s03.main_frac",
+      "s03.main_area_km2",
+      "s03.wall_m",
+      "s03.age",
+      "s03.plate",
+      "s03.cls",
+      "s03.layered",
+      "s03.density_at",
+      "s03.mean_nn_days",
+      "s04.precip",
+      "s04.temp",
+      "s04.storm",
+      "s04.stability",
+      "s04.window",
+      "s04.catch",
+      "s04.has_river",
+      "s04.river_size",
+      "s04.temp_sea",
+      "s04.season_range_sea",
+      "s04.season_range",
+      "s04.temp_winter",
+      "s04.temp_summer",
+      "s04.precip_mm",
+      "s04.precip_eff_mm",
+      "s04.arable_frac_eff"
+    ],
+    "near": {
+      "groups": 8000,
+      "missing": [],
+      "islands": 254092,
+      "land_cells": 2107010488,
+      "river_stems": 18069018,
+      "river_points": 221301824,
+      "basins": 3664705,
+      "drawn_lakes": 1184667,
+      "wet_basin_cells": 6566180,
+      "invalid_ground": 0,
+      "invalid_river": 0,
+      "invalid_lake": 0,
+      "cycles_cut": 0,
+      "flow_basins": 286686,
+      "daily_flow_samples": 96326496,
+      "invalid_basin_references": 0,
+      "invalid_daily_flow": 0,
+      "groups_over_256_flow_basins": 56,
+      "maximum_flow_basins_per_group": 982,
+      "maximum_relative_water_residual": 1.199564811483155e-15,
+      "violations": []
+    },
+    "installed_group_counts": {
+      "6067": {
+        "shipped": [
+          1720,
+          18624,
+          287
+        ],
+        "regenerated": [
+          1720,
+          18624,
+          287
+        ],
+        "match": true
+      },
+      "6068": {
+        "shipped": [
+          2727,
+          34734,
+          576
+        ],
+        "regenerated": [
+          2727,
+          34734,
+          576
+        ],
+        "match": true
+      },
+      "6070": {
+        "shipped": [
+          2439,
+          29704,
+          560
+        ],
+        "regenerated": [
+          2439,
+          29704,
+          560
+        ],
+        "match": true
+      },
+      "6071": {
+        "shipped": [
+          1538,
+          20647,
+          339
+        ],
+        "regenerated": [
+          1538,
+          20647,
+          339
+        ],
+        "match": true
+      },
+      "6327": {
+        "shipped": [
+          3144,
+          40020,
+          735
+        ],
+        "regenerated": [
+          3144,
+          40020,
+          735
+        ],
+        "match": true
+      },
+      "6329": {
+        "shipped": [
+          3839,
+          53655,
+          795
+        ],
+        "regenerated": [
+          3839,
+          53655,
+          795
+        ],
+        "match": true
+      }
+    },
+    "inputs": {
+      "planet.bin": "ef15d1220502c3e5c7bccd6b1081e54b74c9bfbf74fac27f47196181250d22ef",
+      "lods.bin": "02746a6f458dbdae46a2ca42a38168faccf422d3877952208bb116ab703bcdb9",
+      "config.tsv": "b7ad5e06e31fdc195bcb1bd9eb3dfc8239543bdc5548effbd1f470446dc3b058",
+      "kernel": "ed6d0f2054e4f58ad77f93be262215bc97360bca2013a0da65c465ea75cc61af",
+      "run_config": "b821ad3fa764b6946d827be83cf511ecc5bde585f8761965007bf101c0d8075d"
+    },
+    "per_group_table_sha256": "789b0c461131c6df4d183833fc309367c649f7ef44e86f9b0874007103c23065",
+    "installed_source_fields": {
+      "6067": {
+        "native_spacing_m": 100.0,
+        "compared_land_cells": 206462,
+        "mask_differences": 0,
+        "land_id_differences": 0,
+        "max_height_difference_m": 0.0,
+        "identical_height_fraction": 1.0,
+        "river_point_count": 18624,
+        "section_max_differences": {
+          "surface": 0.0,
+          "bed": 0.0,
+          "bank_width": 0.0,
+          "bank_depth": 0.0,
+          "mean_width": 0.0,
+          "mean_depth": 0.0
+        },
+        "river_source_keys": [
+          "cell",
+          "level",
+          "d50c",
+          "planform",
+          "confine",
+          "acc",
+          "q_mean",
+          "q_bf",
+          "w",
+          "d",
+          "w_mean",
+          "d_mean",
+          "surf",
+          "bed",
+          "slope",
+          "d50_mm",
+          "ssc",
+          "fp_l",
+          "fp_r",
+          "segs",
+          "falls",
+          "basins"
+        ]
+      },
+      "6068": {
+        "native_spacing_m": 100.0,
+        "compared_land_cells": 357219,
+        "mask_differences": 0,
+        "land_id_differences": 0,
+        "max_height_difference_m": 0.0,
+        "identical_height_fraction": 1.0,
+        "river_point_count": 34734,
+        "section_max_differences": {
+          "surface": 0.0,
+          "bed": 0.0,
+          "bank_width": 0.0,
+          "bank_depth": 0.0,
+          "mean_width": 0.0,
+          "mean_depth": 0.0
+        },
+        "river_source_keys": [
+          "cell",
+          "level",
+          "d50c",
+          "planform",
+          "confine",
+          "acc",
+          "q_mean",
+          "q_bf",
+          "w",
+          "d",
+          "w_mean",
+          "d_mean",
+          "surf",
+          "bed",
+          "slope",
+          "d50_mm",
+          "ssc",
+          "fp_l",
+          "fp_r",
+          "segs",
+          "falls",
+          "basins"
+        ]
+      },
+      "6070": {
+        "native_spacing_m": 100.0,
+        "compared_land_cells": 309128,
+        "mask_differences": 0,
+        "land_id_differences": 0,
+        "max_height_difference_m": 0.0,
+        "identical_height_fraction": 1.0,
+        "river_point_count": 29704,
+        "section_max_differences": {
+          "surface": 0.0,
+          "bed": 0.0,
+          "bank_width": 0.0,
+          "bank_depth": 0.0,
+          "mean_width": 0.0,
+          "mean_depth": 0.0
+        },
+        "river_source_keys": [
+          "cell",
+          "level",
+          "d50c",
+          "planform",
+          "confine",
+          "acc",
+          "q_mean",
+          "q_bf",
+          "w",
+          "d",
+          "w_mean",
+          "d_mean",
+          "surf",
+          "bed",
+          "slope",
+          "d50_mm",
+          "ssc",
+          "fp_l",
+          "fp_r",
+          "segs",
+          "falls",
+          "basins"
+        ]
+      },
+      "6071": {
+        "native_spacing_m": 100.0,
+        "compared_land_cells": 207253,
+        "mask_differences": 0,
+        "land_id_differences": 0,
+        "max_height_difference_m": 0.0,
+        "identical_height_fraction": 1.0,
+        "river_point_count": 20647,
+        "section_max_differences": {
+          "surface": 0.0,
+          "bed": 0.0,
+          "bank_width": 0.0,
+          "bank_depth": 0.0,
+          "mean_width": 0.0,
+          "mean_depth": 0.0
+        },
+        "river_source_keys": [
+          "cell",
+          "level",
+          "d50c",
+          "planform",
+          "confine",
+          "acc",
+          "q_mean",
+          "q_bf",
+          "w",
+          "d",
+          "w_mean",
+          "d_mean",
+          "surf",
+          "bed",
+          "slope",
+          "d50_mm",
+          "ssc",
+          "fp_l",
+          "fp_r",
+          "segs",
+          "falls",
+          "basins"
+        ]
+      },
+      "6327": {
+        "native_spacing_m": 100.0,
+        "compared_land_cells": 398936,
+        "mask_differences": 0,
+        "land_id_differences": 0,
+        "max_height_difference_m": 0.0,
+        "identical_height_fraction": 1.0,
+        "river_point_count": 40020,
+        "section_max_differences": {
+          "surface": 0.0,
+          "bed": 0.0,
+          "bank_width": 0.0,
+          "bank_depth": 0.0,
+          "mean_width": 0.0,
+          "mean_depth": 0.0
+        },
+        "river_source_keys": [
+          "cell",
+          "level",
+          "d50c",
+          "planform",
+          "confine",
+          "acc",
+          "q_mean",
+          "q_bf",
+          "w",
+          "d",
+          "w_mean",
+          "d_mean",
+          "surf",
+          "bed",
+          "slope",
+          "d50_mm",
+          "ssc",
+          "fp_l",
+          "fp_r",
+          "segs",
+          "falls",
+          "basins"
+        ]
+      },
+      "6329": {
+        "native_spacing_m": 100.0,
+        "compared_land_cells": 513545,
+        "mask_differences": 0,
+        "land_id_differences": 0,
+        "max_height_difference_m": 0.0,
+        "identical_height_fraction": 1.0,
+        "river_point_count": 53655,
+        "section_max_differences": {
+          "surface": 0.0,
+          "bed": 0.0,
+          "bank_width": 0.0,
+          "bank_depth": 0.0,
+          "mean_width": 0.0,
+          "mean_depth": 0.0
+        },
+        "river_source_keys": [
+          "cell",
+          "level",
+          "d50c",
+          "planform",
+          "confine",
+          "acc",
+          "q_mean",
+          "q_bf",
+          "w",
+          "d",
+          "w_mean",
+          "d_mean",
+          "surf",
+          "bed",
+          "slope",
+          "d50_mm",
+          "ssc",
+          "fp_l",
+          "fp_r",
+          "segs",
+          "falls",
+          "basins"
+        ]
+      }
+    }
+  },
+  "actual_ordinary_lake_meshes": [
+    {
+      "node": 6067,
+      "basins": 287,
+      "drawn": 86,
+      "vertices": 35228,
+      "triangles": 52762,
+      "dry_vertices": 0,
+      "maximum_vertex_excess_m": 0.0,
+      "overlap_m2": 0.0,
+      "source_candidates": 93,
+      "actual_resolvable": 86,
+      "deepest_unresolved_source_m": 0.005,
+      "raised_source_centres": 0,
+      "largest_spurious_fill_m": 0.0,
+      "lowered_source_centres": 0,
+      "largest_spurious_cut_m": 0.0,
+      "shore_quads": 497,
+      "interpolation_samples": 4473,
+      "largest_interpolation_excess_m": 0.0
+    },
+    {
+      "node": 6068,
+      "basins": 576,
+      "drawn": 207,
+      "vertices": 89306,
+      "triangles": 132948,
+      "dry_vertices": 0,
+      "maximum_vertex_excess_m": 0.0,
+      "overlap_m2": 0.0,
+      "source_candidates": 215,
+      "actual_resolvable": 207,
+      "deepest_unresolved_source_m": 0.003,
+      "raised_source_centres": 0,
+      "largest_spurious_fill_m": 0.0,
+      "lowered_source_centres": 0,
+      "largest_spurious_cut_m": 0.0,
+      "shore_quads": 1201,
+      "interpolation_samples": 10809,
+      "largest_interpolation_excess_m": 0.0
+    },
+    {
+      "node": 6070,
+      "basins": 560,
+      "drawn": 241,
+      "vertices": 105537,
+      "triangles": 155068,
+      "dry_vertices": 0,
+      "maximum_vertex_excess_m": 0.0,
+      "overlap_m2": 0.0,
+      "source_candidates": 255,
+      "actual_resolvable": 241,
+      "deepest_unresolved_source_m": 0.0059661752,
+      "raised_source_centres": 0,
+      "largest_spurious_fill_m": 0.0,
+      "lowered_source_centres": 0,
+      "largest_spurious_cut_m": 0.0,
+      "shore_quads": 1475,
+      "interpolation_samples": 13275,
+      "largest_interpolation_excess_m": 0.0
+    },
+    {
+      "node": 6071,
+      "basins": 339,
+      "drawn": 111,
+      "vertices": 42443,
+      "triangles": 61854,
+      "dry_vertices": 0,
+      "maximum_vertex_excess_m": 0.0,
+      "overlap_m2": 0.0,
+      "source_candidates": 116,
+      "actual_resolvable": 111,
+      "deepest_unresolved_source_m": 0.002,
+      "raised_source_centres": 0,
+      "largest_spurious_fill_m": 0.0,
+      "lowered_source_centres": 0,
+      "largest_spurious_cut_m": 0.0,
+      "shore_quads": 623,
+      "interpolation_samples": 5607,
+      "largest_interpolation_excess_m": 0.0
+    },
+    {
+      "node": 6327,
+      "basins": 735,
+      "drawn": 291,
+      "vertices": 145506,
+      "triangles": 215650,
+      "dry_vertices": 0,
+      "maximum_vertex_excess_m": 0.0,
+      "overlap_m2": 0.0,
+      "source_candidates": 313,
+      "actual_resolvable": 291,
+      "deepest_unresolved_source_m": 0.010000354,
+      "raised_source_centres": 0,
+      "largest_spurious_fill_m": 0.0,
+      "lowered_source_centres": 0,
+      "largest_spurious_cut_m": 0.0,
+      "shore_quads": 1974,
+      "interpolation_samples": 17766,
+      "largest_interpolation_excess_m": 0.0
+    },
+    {
+      "node": 6329,
+      "basins": 795,
+      "drawn": 324,
+      "vertices": 135908,
+      "triangles": 201944,
+      "dry_vertices": 0,
+      "maximum_vertex_excess_m": 0.0,
+      "overlap_m2": 0.0,
+      "source_candidates": 343,
+      "actual_resolvable": 324,
+      "deepest_unresolved_source_m": 0.0091280347,
+      "raised_source_centres": 0,
+      "largest_spurious_fill_m": 0.0,
+      "lowered_source_centres": 0,
+      "largest_spurious_cut_m": 0.0,
+      "shore_quads": 1993,
+      "interpolation_samples": 17937,
+      "largest_interpolation_excess_m": 0.0
+    },
+    {
+      "node": 2361,
+      "basins": 880,
+      "drawn": 63,
+      "vertices": 3466,
+      "triangles": 4222,
+      "dry_vertices": 0,
+      "maximum_vertex_excess_m": 0.0,
+      "overlap_m2": 0.0,
+      "source_candidates": 128,
+      "actual_resolvable": 63,
+      "deepest_unresolved_source_m": 0.033166652,
+      "raised_source_centres": 0,
+      "largest_spurious_fill_m": 0.0,
+      "lowered_source_centres": 0,
+      "largest_spurious_cut_m": 0.0,
+      "shore_quads": 548,
+      "interpolation_samples": 4932,
+      "largest_interpolation_excess_m": 0.0
+    },
+    {
+      "node": 4398,
+      "basins": 1089,
+      "drawn": 205,
+      "vertices": 120259,
+      "triangles": 193374,
+      "dry_vertices": 0,
+      "maximum_vertex_excess_m": 0.0,
+      "overlap_m2": 0.0,
+      "source_candidates": 219,
+      "actual_resolvable": 205,
+      "deepest_unresolved_source_m": 0.006,
+      "raised_source_centres": 0,
+      "largest_spurious_fill_m": 0.0,
+      "lowered_source_centres": 0,
+      "largest_spurious_cut_m": 0.0,
+      "shore_quads": 1207,
+      "interpolation_samples": 10863,
+      "largest_interpolation_excess_m": 0.0
+    },
+    {
+      "node": 4854,
+      "basins": 4534,
+      "drawn": 433,
+      "vertices": 312763,
+      "triangles": 520710,
+      "dry_vertices": 0,
+      "maximum_vertex_excess_m": 0.0,
+      "overlap_m2": 0.0,
+      "source_candidates": 1320,
+      "actual_resolvable": 433,
+      "deepest_unresolved_source_m": 0.013775911,
+      "raised_source_centres": 0,
+      "largest_spurious_fill_m": 0.0,
+      "lowered_source_centres": 0,
+      "largest_spurious_cut_m": 0.0,
+      "shore_quads": 7791,
+      "interpolation_samples": 70119,
+      "largest_interpolation_excess_m": 0.0
+    },
+    {
+      "node": 7624,
+      "basins": 5920,
+      "drawn": 340,
+      "vertices": 214191,
+      "triangles": 347464,
+      "dry_vertices": 0,
+      "maximum_vertex_excess_m": 0.0,
+      "overlap_m2": 0.0,
+      "source_candidates": 2447,
+      "actual_resolvable": 340,
+      "deepest_unresolved_source_m": 0.018779333,
+      "raised_source_centres": 0,
+      "largest_spurious_fill_m": 0.0,
+      "lowered_source_centres": 0,
+      "largest_spurious_cut_m": 0.0,
+      "shore_quads": 14597,
+      "interpolation_samples": 131373,
+      "largest_interpolation_excess_m": 0.0
+    }
+  ],
+  "large_basin_gpu": {
+    "basins": 982.0,
+    "cpu_high_basin_error": 2.2506713825976e-07,
+    "day_entries": 329952,
+    "days": 336.0,
+    "real_section": {
+      "basin": 330.0,
+      "bed": 2445.44604492188,
+      "day": 234.0,
+      "height_control_difference_m": 0.0711994493716629,
+      "legacy_255": 7.315,
+      "mean_depth": 0.41085758805275,
+      "mean_width": 6.1094069480896,
+      "true_index": 5.968,
+      "x": 116999.99,
+      "z": -33799.99
+    },
+    "texture_error": 0.0
+  },
+  "large_basin_pixels": {
+    "visible_pixels": 374002,
+    "different_from_same_index": 0,
+    "different_from_wrong_index": 3829
+  },
+  "fixed_original_bed_shared_edges": {
+    "matched": {
+      "opening": {
+        "wet_equilevel_edges": 26347,
+        "jumps_over_5cm": 289,
+        "max_m": 1.7693946910889053
+      },
+      "normal": {
+        "wet_equilevel_edges": 40485,
+        "jumps_over_5cm": 167,
+        "max_m": 4.424758851068191
+      },
+      "dry": {
+        "wet_equilevel_edges": 31606,
+        "jumps_over_5cm": 93,
+        "max_m": 4.731844336220547
+      }
+    },
+    "connected": {
+      "opening": {
+        "wet_equilevel_edges": 26347,
+        "jumps_over_5cm": 0,
+        "max_m": 0.0009998368273045344
+      },
+      "normal": {
+        "wet_equilevel_edges": 40485,
+        "jumps_over_5cm": 0,
+        "max_m": 0.0009994437707518955
+      },
+      "dry": {
+        "wet_equilevel_edges": 31606,
+        "jumps_over_5cm": 0,
+        "max_m": 0.0009989623006276815
+      }
+    }
+  },
+  "fixed_original_bed_geometry": {
+    "6062": {
+      "maximum_control_volume_error_m3": 9.022187441587448e-10,
+      "protected_shared_edges": 89267,
+      "maximum_excess_step_m": 5.070432962384075e-11,
+      "volume_m3": 14993613.460010864,
+      "triangles": 390811,
+      "source": "build\\valley-network-20261124\\6062\\marker\\regional-500\\matched-normal\\normal.npz"
+    },
+    "6067": {
+      "maximum_control_volume_error_m3": 3.491004463285208e-08,
+      "protected_shared_edges": 110070,
+      "maximum_excess_step_m": 2.9103830456733704e-11,
+      "volume_m3": 9695483.294675207,
+      "triangles": 615124,
+      "source": "build\\river-process-20261125\\incoming\\6067\\bed-500\\matched-normal\\normal.npz"
+    },
+    "6070": {
+      "maximum_control_volume_error_m3": 4.2147402430803223e-10,
+      "protected_shared_edges": 109582,
+      "maximum_excess_step_m": 2.660272002685815e-11,
+      "volume_m3": 10901169.508889645,
+      "triangles": 413131,
+      "source": "build\\river-process-20261125\\incoming\\6070\\bed-500\\matched-normal\\normal.npz"
+    },
+    "6320": {
+      "maximum_control_volume_error_m3": 8.041044956558529e-10,
+      "protected_shared_edges": 91695,
+      "maximum_excess_step_m": 2.887645678129047e-11,
+      "volume_m3": 433064.1409762318,
+      "triangles": 560232,
+      "source": "build\\river-process-20261125\\incoming\\6320\\retained-lake\\matched-dry\\dry.npz"
+    },
+    "4398": {
+      "maximum_control_volume_error_m3": 1.5503992800963012e-09,
+      "protected_shared_edges": 219486,
+      "maximum_excess_step_m": 6.275513442233205e-11,
+      "volume_m3": 1684983.1810953957,
+      "triangles": 2996354,
+      "source": "build\\ordinary-valleys-20261123\\4398\\registered-west-with-lateral\\certified-40day-window\\dry.npz"
+    },
+    "6068-opening": {
+      "maximum_control_volume_error_m3": 4.180570556400198e-09,
+      "protected_shared_edges": 136376,
+      "maximum_excess_step_m": 6.912159733474255e-11,
+      "volume_m3": 5057979.125771881,
+      "triangles": 456922,
+      "source": "build\\river-process-20261125\\incoming\\6068\\bed-250\\actual-weather\\opening.npz"
+    },
+    "6068-normal": {
+      "maximum_control_volume_error_m3": 1.4726382682739292e-09,
+      "protected_shared_edges": 147060,
+      "maximum_excess_step_m": 5.3432813729159534e-11,
+      "volume_m3": 33417924.99575354,
+      "triangles": 456922,
+      "source": "build\\river-process-20261125\\incoming\\6068\\bed-250\\actual-weather\\normal.npz"
+    },
+    "6068-dry": {
+      "maximum_control_volume_error_m3": 1.6729397581051898e-09,
+      "protected_shared_edges": 139649,
+      "maximum_excess_step_m": 7.003109203651547e-11,
+      "volume_m3": 67597563.1125337,
+      "triangles": 456922,
+      "source": "build\\river-process-20261125\\incoming\\6068\\bed-250\\actual-weather\\dry.npz"
+    }
+  },
+  "fixed_original_lighting": {
+    "old_fan": {
+      "centres": 112186,
+      "max_degrees": 62.73364109634936,
+      "near_ridge_max_degrees": 17.70120498580593,
+      "near_ridge_rms_degrees": 9.515784252425528
+    },
+    "corrected_fan": {
+      "centres": 112186,
+      "max_degrees": 4.192344015222283e-06,
+      "near_ridge_max_degrees": 3.393685376060604e-06,
+      "near_ridge_rms_degrees": 1.0047366852423063e-06
+    },
+    "old_film_1": {
+      "pixels": 81900,
+      "fraction_over_5_of_255": 0.2919536019536019,
+      "p95": 8.666666666666666
+    },
+    "new_film_1": {
+      "pixels": 81900,
+      "fraction_over_5_of_255": 0.0,
+      "p95": 0.0
+    },
+    "turned_film_1": {
+      "pixels": 81900,
+      "fraction_over_5_of_255": 1.221001221001221e-05,
+      "p95": 0.0
+    },
+    "old_film_4": {
+      "pixels": 17666,
+      "fraction_over_5_of_255": 0.19240348692403486,
+      "p95": 14.333333333333334
+    },
+    "new_film_4": {
+      "pixels": 17666,
+      "fraction_over_5_of_255": 0.0,
+      "p95": 0.0
+    },
+    "turned_film_4": {
+      "pixels": 17666,
+      "fraction_over_5_of_255": 0.0,
+      "p95": 0.0
+    }
+  },
+  "original_islet": {
+    "crest_xz": [
+      24150.0,
+      -32150.0
+    ],
+    "probe_order_xz": [
+      [
+        24150.0,
+        -32150.0
+      ],
+      [
+        24125.0,
+        -32150.0
+      ],
+      [
+        24175.0,
+        -32150.0
+      ],
+      [
+        24150.0,
+        -32175.0
+      ],
+      [
+        24150.0,
+        -32125.0
+      ]
+    ],
+    "current_bed_m": [
+      1142.1972118785918,
+      1132.5028681151537,
+      1133.082046169462,
+      1131.5285400526357,
+      1139.84363924977
+    ],
+    "crest_lithology": 1,
+    "crest_loose_m": 0.0002442282516737873,
+    "independent_early_inputs": {
+      "50": {
+        "ground": [
+          1287.516311012316,
+          1285.1028019760129,
+          1289.3476176254962,
+          1288.4163066752778,
+          1288.0535454320736
+        ],
+        "contact": [
+          1352.208542150872,
+          1350.6399433278636,
+          1353.9429840528176,
+          1351.69797396997,
+          1352.3638868391326
+        ],
+        "origin_xz": [
+          18441.000000000004,
+          -42009.0
+        ],
+        "rock_sha256": "18addfc9daa9e1d2b6cad390443e7523b8e2cb967abfedeb3931cd9a800febaa"
+      },
+      "25": {
+        "ground": [
+          1220.9105325883784,
+          1219.8154496719897,
+          1221.8628486304747,
+          1220.0935963134732,
+          1221.6570594365523
+        ],
+        "contact": [
+          1251.9474964646668,
+          1250.8340868596551,
+          1253.1189055101804,
+          1251.8412552458467,
+          1252.0731138055348
+        ],
+        "origin_xz": [
+          18465.500000000007,
+          -41986.5
+        ],
+        "rock_sha256": "0c05551a3913c87832f85d6bce7def00ee89740df15f73336f4d13a0b38afe34"
+      },
+      "100": {
+        "ground": [
+          1143.409466567393,
+          1132.2821882196863,
+          1133.2307271757086,
+          1132.4705996602543,
+          1139.8218725552092
+        ],
+        "contact": [
+          1198.382908200747,
+          1201.9284477589526,
+          1203.0638829991024,
+          1202.269327542987,
+          1200.0279546478866
+        ]
+      }
+    },
+    "year": {
+      "noons": 336,
+      "first_day": 85,
+      "last_day": 420,
+      "crest_m": 1142.1972118785918,
+      "deep_lake_gauge_xz": [
+        24167.0,
+        -32174.0
+      ],
+      "lake_level_min_median_max": [
+        1135.8233882259085,
+        1142.2582595809586,
+        1142.7210705343098
+      ],
+      "crest_above_lake_noons": 81,
+      "crest_at_least_1m_above_lake_noons": 1,
+      "crest_local_depth_over_1cm_noons": 252,
+      "local_max_depth_on_crest_m": 0.5238570102742415
+    },
+    "rock_exposure": {
+      "area_samples": 58056,
+      "dry": 25531,
+      "cover_scale_m": 0.1,
+      "area_p50_p90_p99_max_difference": [
+        0.00020301622607353238,
+        0.13213060260926016,
+        0.6303847772922407,
+        0.8387620467280493
+      ],
+      "dry_area_error_above_10_percent_m2": 2361
+    }
+  },
+  "exposure": {
+    "old": {
+      "crest_xz_m": [
+        24150.0,
+        -32150.0
+      ],
+      "gauge_xz_m": [
+        24167.0,
+        -32174.0
+      ],
+      "lith": 1,
+      "bare_rock_m": 1142.1969676503402,
+      "loose_m": 0.0002442282516737873,
+      "ground_m": 1142.1972118785918,
+      "noons": 336,
+      "local_noons_wet_over_1cm": 252,
+      "local_depth_min_median_max_m": [
+        0.0,
+        0.06104768673469607,
+        0.5238570102742415
+      ],
+      "noon_current_count": 252,
+      "median_and_max_local_current_m_s": [
+        0.0006189576277453998,
+        0.02611049724230919
+      ],
+      "wind_fetch_count": 336,
+      "median_and_max_upwind_distance_m": [
+        157.58173371637884,
+        709.4703228375179
+      ],
+      "median_and_max_daily_group_wind_m_s": [
+        2.0222178895738905,
+        6.782504020946535
+      ]
+    },
+    "final": {
+      "crest_xz_m": [
+        24150.0,
+        -32150.0
+      ],
+      "gauge_xz_m": [
+        24167.0,
+        -32174.0
+      ],
+      "lith": 1,
+      "bare_rock_m": 1124.5438998924046,
+      "loose_m": 0.0,
+      "ground_m": 1124.5438998924046,
+      "noons": 336,
+      "local_noons_wet_over_1cm": 336,
+      "local_depth_min_median_max_m": [
+        10.882580793247598,
+        17.39044537291386,
+        17.864230653692175
+      ],
+      "noon_current_count": 336,
+      "median_and_max_local_current_m_s": [
+        0.0003144849256864462,
+        0.020315143315756908
+      ],
+      "wind_fetch_count": 336,
+      "median_and_max_upwind_distance_m": [
+        157.25465851635562,
+        708.5585987839515
+      ],
+      "median_and_max_daily_group_wind_m_s": [
+        2.0222178895738905,
+        6.782504020946535
+      ]
+    }
+  },
+  "source_column_budget": {
+    "native_columns": 71047,
+    "changed_columns": 211,
+    "maximum_column_rock_error_m3": 7.60337570682168e-10,
+    "maximum_initial_soil_change_m": 0.0,
+    "maximum_boundary_change_m": 0.0,
+    "formation_ledger": {
+      "redistributed_m3": 483196.6580605391,
+      "residual_m3": 1.049362197136361e-08,
+      "maximum_cut_m": 26.222127589554248,
+      "maximum_rise_m": 22.68873821719444,
+      "area_weighted_rms_m": 0.40076527333437884,
+      "changed_nodes": 1301,
+      "unused_positive_m3": 1576765.828125367,
+      "unused_negative_m3": 12846402.448335934
+    }
+  },
+  "rejected_ungated_geometry": {
+    "original": {
+      "front": {
+        "xz": [
+          24709.375,
+          -32309.375
+        ],
+        "height_m": 1142.2952384496396,
+        "escape_m": 1142.2952384496396,
+        "anchor_relief_m": 0.0,
+        "static_capacity_m3": 0.0
+      },
+      "nearby": {
+        "xz": [
+          24834.375,
+          -32421.875
+        ],
+        "height_m": 1124.0386659844949,
+        "escape_m": 1142.3004940224196,
+        "anchor_relief_m": 18.261828037924715,
+        "static_capacity_m3": 169840.00263929038
+      },
+      "lower": {
+        "xz": [
+          24168.75,
+          -32175.0
+        ],
+        "height_m": 1119.8503407748044,
+        "escape_m": 1142.1952774405756,
+        "anchor_relief_m": 22.34493666577123,
+        "static_capacity_m3": 2131417.419685659
+      },
+      "crest": {
+        "xz": [
+          24150.0,
+          -32150.0
+        ],
+        "height_m": 1142.1972118785918,
+        "escape_m": 1142.1972118785918,
+        "anchor_relief_m": 0.0,
+        "static_capacity_m3": 0.0
+      }
+    },
+    "observed": {
+      "front": {
+        "xz": [
+          24709.375,
+          -32309.375
+        ],
+        "height_m": 1144.5616978572996,
+        "escape_m": 1144.5629559231054,
+        "anchor_relief_m": 0.0012580658058141125,
+        "static_capacity_m3": 0.08396542925307242
+      },
+      "nearby": {
+        "xz": [
+          24834.375,
+          -32421.875
+        ],
+        "height_m": 1142.9303827963843,
+        "escape_m": 1144.6252094652655,
+        "anchor_relief_m": 1.6948266688812055,
+        "static_capacity_m3": 4778.731724169147
+      },
+      "lower": {
+        "xz": [
+          24168.75,
+          -32175.0
+        ],
+        "height_m": 1142.8169885039965,
+        "escape_m": 1144.4525978437505,
+        "anchor_relief_m": 1.6356093397539553,
+        "static_capacity_m3": 179176.17683830037
+      },
+      "crest": {
+        "xz": [
+          24150.0,
+          -32150.0
+        ],
+        "height_m": 1144.445996456726,
+        "escape_m": 1144.4525978437505,
+        "anchor_relief_m": 0.006601387024375072,
+        "static_capacity_m3": 179176.17683830037
+      }
+    }
+  },
+  "registered_source": {
+    "group_1042": [
+      {
+        "mesh": "455ab6781eb4962f9b6d33c54058c62dc96376d01319c8fb6420a9faa72a3bbe",
+        "registration": "29eb9535db945d64137bc05dfe9cb7ab7657d4f03c0ad9c319e293937bba15e3",
+        "transfer": {
+          "max_native_volume_error_m3": 2.2737367544323206e-13,
+          "maximum_redistribution_m": 0.0,
+          "adjusted_quads": 0
+        }
+      },
+      {
+        "mesh": "455ab6781eb4962f9b6d33c54058c62dc96376d01319c8fb6420a9faa72a3bbe",
+        "registration": "29eb9535db945d64137bc05dfe9cb7ab7657d4f03c0ad9c319e293937bba15e3",
+        "transfer": {
+          "max_native_volume_error_m3": 2.2737367544323206e-13,
+          "maximum_redistribution_m": 0.0,
+          "adjusted_quads": 0
+        }
+      }
+    ],
+    "wrong_input_rejected": true,
+    "group_6068": [
+      {
+        "layout": "bed-250",
+        "initial_peak_m": 1124.5438998924046,
+        "max_native_volume_error_m3": 0.0,
+        "maximum_redistribution_m": 0.0,
+        "adjusted_quads": 0
+      },
+      {
+        "layout": "bed-250-fine",
+        "initial_peak_m": 1124.5438998924046,
+        "max_native_volume_error_m3": 1.2660166248679161e-09,
+        "maximum_redistribution_m": 0.002436426562877709,
+        "adjusted_quads": 4
+      },
+      {
+        "layout": "bed-250-finer",
+        "initial_peak_m": 1124.5438998924046,
+        "max_native_volume_error_m3": 1.2660166248679161e-09,
+        "maximum_redistribution_m": 0.002436426562877709,
+        "adjusted_quads": 4
+      }
+    ]
+  },
+  "mobile_bank_source": {
+    "slope_prior_deg": 38.0,
+    "tolerance_m": 0.001,
+    "edges": {
+      "6068": {
+        "all_edges": 579418,
+        "mobile_upper_edges": 532937,
+        "maximum_height_excess_m": 0.0009996185703977645,
+        "above_solver_tolerance": 0
+      },
+      "6068_fine": {
+        "all_edges": 826786,
+        "mobile_upper_edges": 760509,
+        "maximum_height_excess_m": 0.0009998953955303591,
+        "above_solver_tolerance": 0
+      },
+      "6068_finer": {
+        "all_edges": 993250,
+        "mobile_upper_edges": 897312,
+        "maximum_height_excess_m": 0.0009996302669108559,
+        "above_solver_tolerance": 0
+      },
+      "6067": {
+        "all_edges": 833838,
+        "mobile_upper_edges": 798175,
+        "maximum_height_excess_m": 0.000998737149277673,
+        "above_solver_tolerance": 0
+      },
+      "6070": {
+        "all_edges": 525423,
+        "mobile_upper_edges": 501609,
+        "maximum_height_excess_m": 0.0009988464632648686,
+        "above_solver_tolerance": 0
+      },
+      "6320": {
+        "all_edges": 653779,
+        "mobile_upper_edges": 605495,
+        "maximum_height_excess_m": 0.0009995952199872704,
+        "above_solver_tolerance": 0
+      }
+    },
+    "points": 14514,
+    "points_over_10m": 1742,
+    "largest_difference": {
+      "xz_m": [
+        24115.0,
+        -32215.0
+      ],
+      "ground_change_m": -39.650150902421515,
+      "rock_change_m": -2.2737367544323206e-13,
+      "loose_change_m": -39.65015090242129,
+      "direct_alluvium_change_m": 0.0
+    },
+    "columns": [
+      "rock_m",
+      "all_loose_m",
+      "direct_alluvium_m"
+    ],
+    "stocks_at_major_difference": {
+      "6068": [
+        1087.7336699097705,
+        41.02572243237687,
+        0.0
+      ],
+      "6068_fine": [
+        1087.7336699097705,
+        38.061388909127324,
+        0.0
+      ],
+      "6068_finer": [
+        1087.7336699097702,
+        1.3755715299555782,
+        0.0
+      ]
+    }
+  },
+  "game_pond_6329": {
+    "old": {
+      "level": 499.050254591482,
+      "materials": 0,
+      "pixel": "(576.0, 324.0)",
+      "surface": 499.275098532438,
+      "central_lake_pixels": 0
+    },
+    "new": {
+      "level": 499.050254591482,
+      "materials": 1,
+      "pixel": "(576.0, 324.0)",
+      "surface": 498.711791992188,
+      "central_lake_pixels": 6664
+    }
+  },
+  "pond_6329_floor": {
+    "before": {
+      "at": "(18666.0, -19340.0)",
+      "level_m": 499.050254591482,
+      "registered_centre_m": 498.711791992188,
+      "sample_min_m": 492.883966173801,
+      "source_min_m": 498.711791992188,
+      "wet_samples_m2": 3250
+    },
+    "after": {
+      "at": "(18650.0, -19350.0)",
+      "level_m": 499.050254591482,
+      "registered_centre_m": 498.711791992188,
+      "sample_min_m": 498.711791992188,
+      "source_min_m": 498.711791992188,
+      "wet_samples_m2": 1060
+    }
+  },
+  "independent_meshes": {
+    "500": {
+      "sites": {
+        "front": {
+          "xz": [
+            24709.375,
+            -32309.375
+          ],
+          "height_m": 1141.6442099904227,
+          "escape_m": 1141.6442099904227,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        },
+        "nearby": {
+          "xz": [
+            24834.375,
+            -32421.875
+          ],
+          "height_m": 1124.1239855196814,
+          "escape_m": 1141.650137793227,
+          "anchor_relief_m": 17.526152273545677,
+          "static_capacity_m3": 159085.72734892296
+        },
+        "crest": {
+          "xz": [
+            24150.0,
+            -32150.0
+          ],
+          "height_m": 1124.496569722792,
+          "escape_m": 1141.5108502108271,
+          "anchor_relief_m": 17.014280488035183,
+          "static_capacity_m3": 2081520.543901086
+        },
+        "lower": {
+          "xz": [
+            24168.75,
+            -32175.0
+          ],
+          "height_m": 1119.8242639169864,
+          "escape_m": 1141.5108502108271,
+          "anchor_relief_m": 21.68658629384072,
+          "static_capacity_m3": 2081520.543901086
+        },
+        "bank": {
+          "xz": [
+            24140.625,
+            -32209.375
+          ],
+          "height_m": 1127.39169942854,
+          "escape_m": 1141.5108502108271,
+          "anchor_relief_m": 14.119150782287079,
+          "static_capacity_m3": 2081520.543901086
+        }
+      },
+      "source_folder": "build/river-bank-repair-20261126/shore/6068/bed-500",
+      "reference_folder": "build/river-bank-repair-20261126/shore/6068/bed-250",
+      "exact_bed_points": {
+        "front": {
+          "xz": [
+            24709.375,
+            -32309.375
+          ],
+          "rock_m": 1102.9981510914477,
+          "loose_m": 38.646058898975056,
+          "ground_m": 1141.6442099904227,
+          "reference_ground_m": 1141.9653700446406
+        },
+        "nearby": {
+          "xz": [
+            24834.375,
+            -32421.875
+          ],
+          "rock_m": 1084.3549426657075,
+          "loose_m": 39.76904285397393,
+          "ground_m": 1124.1239855196814,
+          "reference_ground_m": 1124.3038314643638
+        },
+        "crest": {
+          "xz": [
+            24150.0,
+            -32150.0
+          ],
+          "rock_m": 1124.496569722792,
+          "loose_m": 0.0,
+          "ground_m": 1124.496569722792,
+          "reference_ground_m": 1124.5438998924046
+        },
+        "lower": {
+          "xz": [
+            24167.0,
+            -32174.0
+          ],
+          "rock_m": 1120.4712096319877,
+          "loose_m": 0.6026578785616273,
+          "ground_m": 1121.0738675105492,
+          "reference_ground_m": 1121.1345346068827
+        },
+        "bank": {
+          "xz": [
+            24140.0,
+            -32210.0
+          ],
+          "rock_m": 1110.755677973934,
+          "loose_m": 16.856107744313366,
+          "ground_m": 1127.6117857182476,
+          "reference_ground_m": 1127.8151610788643
+        }
+      },
+      "region": {
+        "grid_step_m": 2.0,
+        "points": 14514,
+        "xmin": 24065.0,
+        "xmax": 24299.0,
+        "zmin": -32215.0,
+        "zmax": -31971.0,
+        "absolute_ground_change_median_p95_max_m": [
+          0.05843764372033572,
+          0.3762781105204971,
+          3.668388731181312
+        ],
+        "abs_rock_change_median_p95_max_m": [
+          0.012582776124872908,
+          0.15545750140387327,
+          0.8489164049487954
+        ],
+        "abs_loose_change_median_p95_max_m": [
+          0.019021539125787967,
+          0.38071997601019963,
+          3.6683887311838133
+        ]
+      }
+    },
+    "fine": {
+      "sites": {
+        "front": {
+          "xz": [
+            24709.375,
+            -32309.375
+          ],
+          "height_m": 1140.923717941747,
+          "escape_m": 1140.923717941747,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        },
+        "nearby": {
+          "xz": [
+            24834.375,
+            -32421.875
+          ],
+          "height_m": 1120.0694151537252,
+          "escape_m": 1140.9257559681323,
+          "anchor_relief_m": 20.856340814407076,
+          "static_capacity_m3": 196460.75753904926
+        },
+        "crest": {
+          "xz": [
+            24150.0,
+            -32150.0
+          ],
+          "height_m": 1124.5438998924046,
+          "escape_m": 1140.9132897709112,
+          "anchor_relief_m": 16.36938987850658,
+          "static_capacity_m3": 4910540.725991858
+        },
+        "lower": {
+          "xz": [
+            24168.75,
+            -32175.0
+          ],
+          "height_m": 1118.74807672179,
+          "escape_m": 1140.9132897709112,
+          "anchor_relief_m": 22.16521304912112,
+          "static_capacity_m3": 4910540.725991858
+        },
+        "bank": {
+          "xz": [
+            24140.625,
+            -32209.375
+          ],
+          "height_m": 1124.8418134342676,
+          "escape_m": 1140.9132897709112,
+          "anchor_relief_m": 16.071476336643627,
+          "static_capacity_m3": 4910540.725991858
+        }
+      },
+      "source_folder": "build/river-bank-repair-20261126/fixed-survey/6068/bed-250-fine",
+      "reference_folder": "build/river-bank-repair-20261126/shore/6068/bed-250",
+      "exact_bed_points": {
+        "front": {
+          "xz": [
+            24709.375,
+            -32309.375
+          ],
+          "rock_m": 1105.3899151324865,
+          "loose_m": 35.533802809260486,
+          "ground_m": 1140.923717941747,
+          "reference_ground_m": 1141.9653700446406
+        },
+        "nearby": {
+          "xz": [
+            24834.375,
+            -32421.875
+          ],
+          "rock_m": 1084.3549426657073,
+          "loose_m": 35.71447248801794,
+          "ground_m": 1120.0694151537252,
+          "reference_ground_m": 1124.3038314643638
+        },
+        "crest": {
+          "xz": [
+            24150.0,
+            -32150.0
+          ],
+          "rock_m": 1124.5438998924046,
+          "loose_m": 0.0,
+          "ground_m": 1124.5438998924046,
+          "reference_ground_m": 1124.5438998924046
+        },
+        "lower": {
+          "xz": [
+            24167.0,
+            -32174.0
+          ],
+          "rock_m": 1120.471193454895,
+          "loose_m": 0.0,
+          "ground_m": 1120.471193454895,
+          "reference_ground_m": 1121.1345346068827
+        },
+        "bank": {
+          "xz": [
+            24140.0,
+            -32210.0
+          ],
+          "rock_m": 1110.755677973934,
+          "loose_m": 14.309006559978593,
+          "ground_m": 1125.0646845339127,
+          "reference_ground_m": 1127.8151610788643
+        }
+      },
+      "region": {
+        "grid_step_m": 2.0,
+        "points": 14514,
+        "xmin": 24065.0,
+        "xmax": 24299.0,
+        "zmin": -32215.0,
+        "zmax": -31971.0,
+        "absolute_ground_change_median_p95_max_m": [
+          1.1645152157456118,
+          4.64709420388099,
+          11.71433660483216
+        ],
+        "abs_rock_change_median_p95_max_m": [
+          2.2737367544323206e-13,
+          2.112336717244191,
+          4.862423559212175
+        ],
+        "abs_loose_change_median_p95_max_m": [
+          0.2621731202013852,
+          5.038575463248411,
+          11.71433660483216
+        ]
+      }
+    },
+    "finer": {
+      "sites": {
+        "front": {
+          "xz": [
+            24709.375,
+            -32309.375
+          ],
+          "height_m": 1140.5340901030463,
+          "escape_m": 1140.5340901030463,
+          "anchor_relief_m": 0.0,
+          "static_capacity_m3": 0.0
+        },
+        "nearby": {
+          "xz": [
+            24834.375,
+            -32421.875
+          ],
+          "height_m": 1119.9887735204582,
+          "escape_m": 1140.345263947281,
+          "anchor_relief_m": 20.356490426822802,
+          "static_capacity_m3": 188180.9516110919
+        },
+        "crest": {
+          "xz": [
+            24150.0,
+            -32150.0
+          ],
+          "height_m": 1124.5438998924046,
+          "escape_m": 1139.743985335281,
+          "anchor_relief_m": 15.200085442876343,
+          "static_capacity_m3": 2718248.0099193836
+        },
+        "lower": {
+          "xz": [
+            24167.1875,
+            -32173.4375
+          ],
+          "height_m": 1120.5810464856427,
+          "escape_m": 1139.743985335281,
+          "anchor_relief_m": 19.162938849638294,
+          "static_capacity_m3": 2718248.0099193836
+        },
+        "bank": {
+          "xz": [
+            24140.625,
+            -32209.375
+          ],
+          "height_m": 1111.5004757692602,
+          "escape_m": 1139.743985335281,
+          "anchor_relief_m": 28.243509566020748,
+          "static_capacity_m3": 2718248.0099193836
+        }
+      },
+      "source_folder": "build/river-bank-repair-20261126/fixed-survey/6068/bed-250-finer",
+      "reference_folder": "build/river-bank-repair-20261126/shore/6068/bed-250",
+      "exact_bed_points": {
+        "front": {
+          "xz": [
+            24709.375,
+            -32309.375
+          ],
+          "rock_m": 1105.5481957296945,
+          "loose_m": 34.98589437335186,
+          "ground_m": 1140.5340901030463,
+          "reference_ground_m": 1141.9653700446406
+        },
+        "nearby": {
+          "xz": [
+            24834.375,
+            -32421.875
+          ],
+          "rock_m": 1084.3549426657073,
+          "loose_m": 35.63383085475081,
+          "ground_m": 1119.9887735204582,
+          "reference_ground_m": 1124.3038314643638
+        },
+        "crest": {
+          "xz": [
+            24150.0,
+            -32150.0
+          ],
+          "rock_m": 1124.5438998924046,
+          "loose_m": 0.0,
+          "ground_m": 1124.5438998924046,
+          "reference_ground_m": 1124.5438998924046
+        },
+        "lower": {
+          "xz": [
+            24167.0,
+            -32174.0
+          ],
+          "rock_m": 1120.4711934548955,
+          "loose_m": 0.0,
+          "ground_m": 1120.4711934548955,
+          "reference_ground_m": 1121.1345346068827
+        },
+        "bank": {
+          "xz": [
+            24140.0,
+            -32210.0
+          ],
+          "rock_m": 1110.7556779739339,
+          "loose_m": 0.0,
+          "ground_m": 1110.7556779739339,
+          "reference_ground_m": 1127.8151610788643
+        }
+      },
+      "region": {
+        "grid_step_m": 2.0,
+        "points": 14514,
+        "xmin": 24065.0,
+        "xmax": 24299.0,
+        "zmin": -32215.0,
+        "zmax": -31971.0,
+        "absolute_ground_change_median_p95_max_m": [
+          1.3838963538372824,
+          20.221454810058958,
+          39.650150902421515
+        ],
+        "abs_rock_change_median_p95_max_m": [
+          2.2737367544323206e-13,
+          2.2296884541575297,
+          4.649365205349113
+        ],
+        "abs_loose_change_median_p95_max_m": [
+          0.4412684878508549,
+          20.221454810059253,
+          39.65015090242129
+        ]
+      }
+    },
+    "finest_opening": {
+      "polygon_area_m2": 12000.0,
+      "wet_area_m2": 6025.879957034827,
+      "depth_5_to_20cm_area_m2": 26.7440854764992,
+      "stock_m3": 19872.734858069267,
+      "points": {
+        "upper": {
+          "xz": [
+            24071.0,
+            -32302.0
+          ],
+          "ground_m": 1145.0372884376459,
+          "depth_m": 0.0
+        },
+        "bank_shot": {
+          "xz": [
+            24140.0,
+            -32210.0
+          ],
+          "ground_m": 1110.7556779739339,
+          "depth_m": 13.159969264305346
+        },
+        "upper_shot": {
+          "xz": [
+            24110.0,
+            -32250.0
+          ],
+          "ground_m": 1118.4418725675696,
+          "depth_m": 5.47377489138762
+        },
+        "lower": {
+          "xz": [
+            24167.0,
+            -32174.0
+          ],
+          "ground_m": 1120.4711934548952,
+          "depth_m": 3.4444532757886464
+        },
+        "spawn": {
+          "xz": [
+            24790.0,
+            -32330.0
+          ],
+          "ground_m": 1145.7613651384618,
+          "depth_m": 0.0
+        }
+      }
+    },
+    "finest_crest": {
+      "playable": {
+        "source_bed_sha256": "f110f7ab4861bea1c8dafe307ea9540bb1caebfcee6bbe46404163beff70b5f8",
+        "source_frame_sha256": "4c4c86c6e44096d2bedd833507463fc6b865722974d6220ae1d2bbb90c972d35",
+        "ground_m": 1124.5438998924046,
+        "adjacent_corners": 8,
+        "local_depth_range_m": [
+          5.748982838177881,
+          5.748984253713843
+        ],
+        "calendar": 85.3125,
+        "retained_lake": {
+          "node": 6068,
+          "source": "bed-250",
+          "anchor_xz": [
+            24167.0,
+            -32174.0
+          ],
+          "fixed_floor_vertex_xz": [
+            24168.75,
+            -32175.0
+          ],
+          "floor_height_m": 1119.932614493197,
+          "sill_m": 1141.8669366756276,
+          "anchor_relief_m": 21.934322182430606,
+          "terrain_basin_cells_sha256": "0aca640e20ba11433da19e3c431e26ed5c767b258d93a7c9d3fda7b4d519fa31",
+          "capacity_m3": 2083056.53429536,
+          "all_wet_stock_m3": 650177.6618629947,
+          "actual_stock_m3": 648837.7376464345,
+          "component_area_m2": 57322.07960082961,
+          "deepest_m": 37.40903945865648,
+          "positive_stock_components": 3074,
+          "volume_fraction_on_support_up_to25m": 1.0,
+          "stage_range_m": [
+            1130.2928690632862,
+            1130.8450352626562
+          ],
+          "incoming_m3s": 19.963809114697398,
+          "outgoing_m3s": 0.0,
+          "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+          "cuts": {
+            "0.0": {
+              "max_contiguous_cut_m": 187.82676814210006,
+              "central_median_contiguous_m": 84.00592177004518,
+              "actual_waterbody_middle_median_m": 102.74581749101532,
+              "inscribed_square_m": 90.0
+            },
+            "1.0": {
+              "max_contiguous_cut_m": 184.00165434981272,
+              "central_median_contiguous_m": 80.67201716891061,
+              "actual_waterbody_middle_median_m": 94.8555738555185,
+              "inscribed_square_m": 80.0
+            },
+            "3.0": {
+              "max_contiguous_cut_m": 175.98452738056875,
+              "central_median_contiguous_m": 68.22796149201409,
+              "actual_waterbody_middle_median_m": 73.5613649681613,
+              "inscribed_square_m": 70.0
+            }
+          }
+        }
+      },
+      "finest": {
+        "source_bed_sha256": "59d4f18d6e0658a03730c92e729179f195308a2ac8ae72ec67110b48ccc3931c",
+        "source_frame_sha256": "76daaaf596b59b5e42c82dab06c9bb5f9d54a231876e7be5b2a344b5c090df85",
+        "ground_m": 1124.5438998924046,
+        "adjacent_corners": 8,
+        "local_depth_range_m": [
+          3.8040677736717043e-06,
+          1.0415874612590414e-05
+        ],
+        "calendar": 85.3125,
+        "retained_lake": {
+          "node": 6068,
+          "source": "bed-250-finer",
+          "anchor_xz": [
+            24167.0,
+            -32174.0
+          ],
+          "fixed_floor_vertex_xz": [
+            24167.1875,
+            -32173.4375
+          ],
+          "floor_height_m": 1120.5810464856427,
+          "sill_m": 1139.743985335281,
+          "anchor_relief_m": 19.162938849638294,
+          "terrain_basin_cells_sha256": "0eed8016481a1fa4bd2b6b18c63cd2854c779bdd8b5711581f6e430461d77cbb",
+          "capacity_m3": 2718248.0099193836,
+          "all_wet_stock_m3": 912335.8562514532,
+          "actual_stock_m3": 606720.8361668544,
+          "component_area_m2": 49280.03965300938,
+          "deepest_m": 37.31073054374019,
+          "positive_stock_components": 12517,
+          "volume_fraction_on_support_up_to25m": 1.0,
+          "stage_range_m": [
+            1123.915555049253,
+            1124.5030949487957
+          ],
+          "incoming_m3s": 19.936953288680144,
+          "outgoing_m3s": 0.0,
+          "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+          "cuts": {
+            "0.0": {
+              "max_contiguous_cut_m": 191.93636437921958,
+              "central_median_contiguous_m": 64.50297784913589,
+              "actual_waterbody_middle_median_m": 77.60577126430536,
+              "inscribed_square_m": 70.0
+            },
+            "1.0": {
+              "max_contiguous_cut_m": 187.87819022252043,
+              "central_median_contiguous_m": 61.649819508134385,
+              "actual_waterbody_middle_median_m": 73.50141639656974,
+              "inscribed_square_m": 70.0
+            },
+            "3.0": {
+              "max_contiguous_cut_m": 170.70519743515823,
+              "central_median_contiguous_m": 56.27219746639488,
+              "actual_waterbody_middle_median_m": 65.45453085108606,
+              "inscribed_square_m": 50.0
+            }
+          }
+        }
+      }
+    }
+  },
+  "equal_lake_stock": {
+    "observed_connected_storage_m3": {
+      "playable": 648837.7376464345,
+      "finest": 606720.8361668544
+    },
+    "observed_gauge_level_m": {
+      "playable": 1130.292889203886,
+      "finest": 1123.9156467306839
+    },
+    "static_connected_fill": {
+      "playable": {
+        "source_bed_sha256": "f110f7ab4861bea1c8dafe307ea9540bb1caebfcee6bbe46404163beff70b5f8",
+        "fixed_vertex": [
+          24168.75,
+          -32175.0
+        ],
+        "sill_m": 1141.8669366756276,
+        "volume_at_observed_levels_m3": {
+          "playable": 648837.3697604303,
+          "finest": 191621.5338049545
+        },
+        "level_at_equal_stocks": {
+          "playable": {
+            "level_m": 1130.2928956223127,
+            "low_connected_m3": 648837.7376464279,
+            "high_connected_m3": 648837.7376464409
+          },
+          "finest": {
+            "level_m": 1129.542924161528,
+            "low_connected_m3": 606720.8361668505,
+            "high_connected_m3": 606720.8361668631
+          }
+        }
+      },
+      "finest": {
+        "source_bed_sha256": "59d4f18d6e0658a03730c92e729179f195308a2ac8ae72ec67110b48ccc3931c",
+        "fixed_vertex": [
+          24167.1875,
+          -32173.4375
+        ],
+        "sill_m": 1139.743985335281,
+        "volume_at_observed_levels_m3": {
+          "playable": 989083.9813761901,
+          "finest": 606718.483268528
+        },
+        "level_at_equal_stocks": {
+          "playable": {
+            "level_m": 1124.749316490137,
+            "low_connected_m3": 648837.7376464251,
+            "high_connected_m3": 648837.7376464369
+          },
+          "finest": {
+            "level_m": 1123.9156944876718,
+            "low_connected_m3": 606720.8361668439,
+            "high_connected_m3": 606720.8361668551
+          }
+        }
+      }
+    }
+  },
+  "closed_basin_capacity": {
+    "front": {
+      "xz": [
+        24709.375,
+        -32309.375
+      ],
+      "height_m": 1141.9653700446406,
+      "escape_m": 1141.9660821052692,
+      "anchor_relief_m": 0.0007120606285297981,
+      "static_capacity_m3": 163456.79385916263
+    },
+    "nearby": {
+      "xz": [
+        24834.375,
+        -32421.875
+      ],
+      "height_m": 1124.3038314643638,
+      "escape_m": 1141.9660821052692,
+      "anchor_relief_m": 17.662250640905313,
+      "static_capacity_m3": 163456.79385916263
+    },
+    "crest": {
+      "xz": [
+        24150.0,
+        -32150.0
+      ],
+      "height_m": 1124.5438998924046,
+      "escape_m": 1141.8669366756276,
+      "anchor_relief_m": 17.32303678322296,
+      "static_capacity_m3": 2083056.5342953596
+    },
+    "lower": {
+      "xz": [
+        24168.75,
+        -32175.0
+      ],
+      "height_m": 1119.932614493197,
+      "escape_m": 1141.8669366756276,
+      "anchor_relief_m": 21.934322182430606,
+      "static_capacity_m3": 2083056.5342953596
+    },
+    "bank": {
+      "xz": [
+        24140.625,
+        -32209.375
+      ],
+      "height_m": 1127.5923202002127,
+      "escape_m": 1141.8669366756276,
+      "anchor_relief_m": 14.27461647541486,
+      "static_capacity_m3": 2083056.5342953596
+    }
+  },
+  "ordinary_controls": {
+    "6067": {
+      "day": 1586,
+      "q": 0.007381952210559908,
+      "width": 0.2558620554659139,
+      "depth": 0.03278909320351886,
+      "continuous_deep_m": 0.0,
+      "minimum_deep_width_m": null,
+      "endpoints": [],
+      "orientation": {
+        "original_positive_m3s": 0.007381952210559908,
+        "original_reverse_m3s": -0.0,
+        "dominant_net_sign": 1
+      },
+      "native_window": "build/river-bank-repair-20261126/shore/6067/bed-500/matched-normal"
+    },
+    "6070": {
+      "day": 1186,
+      "q": 0.05547659979667304,
+      "width": 159.13695402287163,
+      "depth": 33.75241521861929,
+      "continuous_deep_m": 380.48056313972677,
+      "minimum_deep_width_m": 1.2274739549010865,
+      "endpoints": [
+        [
+          -20031.250000000004,
+          3624.3862630225494
+        ],
+        [
+          -20293.750000000004,
+          3795.438890246525
+        ]
+      ],
+      "orientation": {
+        "original_positive_m3s": 0.07138504644676756,
+        "original_reverse_m3s": 0.015908446650094527,
+        "dominant_net_sign": 1
+      },
+      "native_window": "build/river-bank-repair-20261126/shore/6070/bed-500/matched-normal"
+    },
+    "6320": {
+      "node": 6320,
+      "source": "bed-500",
+      "anchor_xz": [
+        -8706.25,
+        -6056.25
+      ],
+      "fixed_floor_vertex_xz": [
+        -8706.249999999996,
+        -6056.249999999998
+      ],
+      "floor_height_m": 461.7549948714729,
+      "sill_m": 475.0417646262957,
+      "anchor_relief_m": 13.286769754822785,
+      "terrain_basin_cells_sha256": "d8b817e81fbb3af50907db7b3b930115ad0a5a156c682c8358743236b9fce6ac",
+      "capacity_m3": 343356.29404883704,
+      "all_wet_stock_m3": 258298.80962309,
+      "actual_stock_m3": 180069.7153609541,
+      "component_area_m2": 68968.75742598315,
+      "deepest_m": 13.157216869046124,
+      "positive_stock_components": 1030,
+      "volume_fraction_on_support_up_to25m": 1.0,
+      "stage_range_m": [
+        474.85356355597276,
+        474.92847300181205
+      ],
+      "incoming_m3s": 0.048704339222715394,
+      "outgoing_m3s": 0.03484011813798007,
+      "strongest_positive_surface_path_to_island_edge_m3s": 0.0,
+      "cuts": {
+        "0.0": {
+          "max_contiguous_cut_m": 231.07012546338768,
+          "central_median_contiguous_m": 75.24592430393376,
+          "actual_waterbody_middle_median_m": 86.85532322652662,
+          "inscribed_square_m": 90.0
+        },
+        "1.0": {
+          "max_contiguous_cut_m": 200.05428025589453,
+          "central_median_contiguous_m": 48.63461814099827,
+          "actual_waterbody_middle_median_m": 53.31490404540679,
+          "inscribed_square_m": 80.0
+        },
+        "3.0": {
+          "max_contiguous_cut_m": 144.14328087417437,
+          "central_median_contiguous_m": 0.0,
+          "actual_waterbody_middle_median_m": 0.0,
+          "inscribed_square_m": 70.0
+        }
+      }
+    }
+  },
+  "year": {
+    "days": 336,
+    "calendar": [
+      85.3125,
+      421.3125
+    ],
+    "selected": {
+      "normal": {
+        "day": 152,
+        "q_m3s": 1.1192551239815294,
+        "width_m": 64.83257427750121,
+        "depth_m": 5.870196014416024
+      },
+      "dry": {
+        "day": 371,
+        "q_m3s": 0.14363028955237717,
+        "width_m": 63.15859457429762,
+        "depth_m": 5.791847130416727
+      }
+    },
+    "bed_sha256": "f110f7ab4861bea1c8dafe307ea9540bb1caebfcee6bbe46404163beff70b5f8",
+    "whole_area_m2": 703750000.0,
+    "water_residual_m3": -1.3139797374606133e-06
+  },
+  "opening": {
+    "day": 85,
+    "q": 19.737092626851084,
+    "width": 72.98674030159997,
+    "depth": 6.25184631451225,
+    "continuous_deep_m": 215.70501018149142,
+    "minimum_deep_width_m": 0.9186467797333191,
+    "endpoints": [
+      [
+        24900.459323389867,
+        -32437.5
+      ],
+      [
+        24737.5,
+        -32361.48691850026
+      ]
+    ],
+    "orientation": {
+      "original_positive_m3s": 19.737092626851084,
+      "original_reverse_m3s": -0.0,
+      "dominant_net_sign": 1
+    },
+    "native_window": "build/river-bank-repair-20261126/shore/6068/bed-250/actual-weather",
+    "nearest_deep_path_point_to_player_m": 57.89436770964858,
+    "deep_length_on_this_path_at_least_1m_wide": 214.9393570426048,
+    "fixed_ponds": {
+      "front": {
+        "bed": "build/river-bank-repair-20261126/shore/6068/bed-250",
+        "window": "actual-weather",
+        "phase": "opening",
+        "actual_retained_m3": 163456.79385916257,
+        "paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 2.7111792269519555,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 2.7111792269519555,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          }
+        }
+      },
+      "nearby": {
+        "bed": "build/river-bank-repair-20261126/shore/6068/bed-250",
+        "window": "actual-weather",
+        "phase": "opening",
+        "actual_retained_m3": 163456.79385916257,
+        "paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 2.7111792269519555,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 2.7111792269519555,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          }
+        }
+      }
+    },
+    "source_bed_sha256": "f110f7ab4861bea1c8dafe307ea9540bb1caebfcee6bbe46404163beff70b5f8",
+    "source_water_sha256": "4c4c86c6e44096d2bedd833507463fc6b865722974d6220ae1d2bbb90c972d35",
+    "source_bed_directory": "build/river-bank-repair-20261126/shore/6068/bed-250",
+    "player_footprint": {
+      "depth_at_original_player_m": 0.0
+    },
+    "hydraulic_inputs_sha256": {
+      "mesh.json": "3e0a7f3c9b6407689dbd7e73a25491a6abfbaa20b3dad1d055dfc848b150f770",
+      "final-passage-map.npz": "b4d75923e57c80a180e59e7a93a7560c0b578be0dcc6869baabee8b02a667b9d",
+      "water-subdivision.npy": "29273a394d0adf5455e1513312dc7b4a002cd145eea326ea9d0c16393047aa5e"
+    }
+  },
+  "normal": {
+    "day": 152,
+    "q": 1.1192551239815294,
+    "width": 64.83257427750121,
+    "depth": 5.870196014416024,
+    "continuous_deep_m": 324.62511416031697,
+    "minimum_deep_width_m": 0.36166644835309825,
+    "endpoints": [
+      [
+        24183.859915299392,
+        -32234.890084700608
+      ],
+      [
+        23953.25286839908,
+        -32272.00286839908
+      ]
+    ],
+    "orientation": {
+      "original_positive_m3s": 1.1192551239815294,
+      "original_reverse_m3s": -0.0,
+      "dominant_net_sign": 1
+    },
+    "native_window": "build/river-bank-repair-20261126/shore/6068/bed-250/actual-weather",
+    "nearest_deep_path_point_to_player_m": 613.556597445678,
+    "deep_length_on_this_path_at_least_1m_wide": 321.24633876802386,
+    "fixed_ponds": {
+      "front": {
+        "bed": "build/river-bank-repair-20261126/shore/6068/bed-250",
+        "window": "actual-weather",
+        "phase": "normal",
+        "actual_retained_m3": 163456.79385916257,
+        "paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 0.16328221943138682,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.16328221943138682,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          }
+        }
+      },
+      "nearby": {
+        "bed": "build/river-bank-repair-20261126/shore/6068/bed-250",
+        "window": "actual-weather",
+        "phase": "normal",
+        "actual_retained_m3": 163456.79385916257,
+        "paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 0.16328221943138682,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.16328221943138682,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          }
+        }
+      }
+    },
+    "source_bed_sha256": "f110f7ab4861bea1c8dafe307ea9540bb1caebfcee6bbe46404163beff70b5f8",
+    "source_water_sha256": "c951657522156aefe99449ed4b3ab7c71e49a97706d6f590190893cf25037be5",
+    "source_bed_directory": "build/river-bank-repair-20261126/shore/6068/bed-250",
+    "player_footprint": {
+      "depth_at_original_player_m": 0.0
+    },
+    "hydraulic_inputs_sha256": {
+      "mesh.json": "3e0a7f3c9b6407689dbd7e73a25491a6abfbaa20b3dad1d055dfc848b150f770",
+      "final-passage-map.npz": "b4d75923e57c80a180e59e7a93a7560c0b578be0dcc6869baabee8b02a667b9d",
+      "water-subdivision.npy": "29273a394d0adf5455e1513312dc7b4a002cd145eea326ea9d0c16393047aa5e"
+    }
+  },
+  "dry": {
+    "day": 371,
+    "q": 0.14363028955237717,
+    "width": 63.15859457429762,
+    "depth": 5.791847130416727,
+    "continuous_deep_m": 277.0418700044026,
+    "minimum_deep_width_m": 2.3121295900104926,
+    "endpoints": [
+      [
+        24167.93253874396,
+        -32232.06746125604
+      ],
+      [
+        23977.018524599556,
+        -32260.481475400444
+      ]
+    ],
+    "orientation": {
+      "original_positive_m3s": 0.14363050429750723,
+      "original_reverse_m3s": 2.1474513003873212e-07,
+      "dominant_net_sign": 1
+    },
+    "native_window": "build/river-bank-repair-20261126/shore/6068/bed-250/actual-weather",
+    "nearest_deep_path_point_to_player_m": 629.7290754748202,
+    "deep_length_on_this_path_at_least_1m_wide": 277.0418700044026,
+    "fixed_ponds": {
+      "front": {
+        "bed": "build/river-bank-repair-20261126/shore/6068/bed-250",
+        "window": "actual-weather",
+        "phase": "dry",
+        "actual_retained_m3": 163456.79385916257,
+        "paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 0.021395844551130673,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.021395844551130673,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          }
+        }
+      },
+      "nearby": {
+        "bed": "build/river-bank-repair-20261126/shore/6068/bed-250",
+        "window": "actual-weather",
+        "phase": "dry",
+        "actual_retained_m3": 163456.79385916257,
+        "paths": {
+          "from_registered_river": {
+            "positive_bottleneck_m3s": 0.021395844551130673,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          },
+          "toward_registered_river": {
+            "positive_bottleneck_m3s": 0.021395844551130673,
+            "crossed_interfaces": 0,
+            "free_overfalls": 0,
+            "max_surface_break_m": 0.0,
+            "free_overfall_xyz": []
+          }
+        }
+      }
+    },
+    "anchored_connectivity": {
+      "front": {
+        "anchor": [
+          24709.375,
+          -32309.375
+        ],
+        "nearest_vertex_m": 0.0,
+        "actual_point_elevation_m": 1141.9653700446406,
+        "retained_m3": 163456.79385916257,
+        "surface_connected": true,
+        "directed_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.021395844551130673,
+            "free_overfalls": 0
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.021395844551130673,
+            "free_overfalls": 0
+          }
+        },
+        "point_wet": true,
+        "point_depth_m": 0.03429740115689128,
+        "point_surface_to_gauge": true,
+        "area_m2": 21394.27856193669,
+        "maximum_depth_m": 26.98965086607177,
+        "connected_portions_at_anchor": 1,
+        "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+      },
+      "nearby": {
+        "anchor": [
+          24834.375,
+          -32421.875
+        ],
+        "nearest_vertex_m": 0.0,
+        "actual_point_elevation_m": 1124.3038314643638,
+        "retained_m3": 163456.79385916257,
+        "surface_connected": true,
+        "directed_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.021395844551130673,
+            "free_overfalls": 0
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.021395844551130673,
+            "free_overfalls": 0
+          }
+        },
+        "point_wet": true,
+        "point_depth_m": 17.7044496634162,
+        "point_surface_to_gauge": true,
+        "area_m2": 21394.27856193669,
+        "maximum_depth_m": 26.98965086607177,
+        "connected_portions_at_anchor": 1,
+        "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+      }
+    },
+    "source_bed_sha256": "f110f7ab4861bea1c8dafe307ea9540bb1caebfcee6bbe46404163beff70b5f8",
+    "source_water_sha256": "ea6aba5e352e2aeab937a4607401aabe3c7e24b04e43db2054b42580369d857d",
+    "source_bed_directory": "build/river-bank-repair-20261126/shore/6068/bed-250",
+    "player_footprint": {
+      "depth_at_original_player_m": 0.0
+    },
+    "hydraulic_inputs_sha256": {
+      "mesh.json": "3e0a7f3c9b6407689dbd7e73a25491a6abfbaa20b3dad1d055dfc848b150f770",
+      "final-passage-map.npz": "b4d75923e57c80a180e59e7a93a7560c0b578be0dcc6869baabee8b02a667b9d",
+      "water-subdivision.npy": "29273a394d0adf5455e1513312dc7b4a002cd145eea326ea9d0c16393047aa5e"
+    }
+  },
+  "opening_lakeshore": {
+    "polygon_area_m2": 12000.0,
+    "wet_area_m2": 6684.879652182557,
+    "depth_5_to_20cm_area_m2": 2922.1205139087333,
+    "stock_m3": 1348.1161044936664,
+    "points": {
+      "upper": {
+        "xz": [
+          24071.0,
+          -32302.0
+        ],
+        "ground_m": 1144.833266911861,
+        "depth_m": 0.0
+      },
+      "bank_shot": {
+        "xz": [
+          24140.0,
+          -32210.0
+        ],
+        "ground_m": 1127.815161078864,
+        "depth_m": 2.4777296019490223
+      },
+      "upper_shot": {
+        "xz": [
+          24110.0,
+          -32250.0
+        ],
+        "ground_m": 1141.8460653427164,
+        "depth_m": 0.040056907260577646
+      },
+      "lower": {
+        "xz": [
+          24167.0,
+          -32174.0
+        ],
+        "ground_m": 1121.1345346068829,
+        "depth_m": 9.158354597003154
+      },
+      "spawn": {
+        "xz": [
+          24790.0,
+          -32330.0
+        ],
+        "ground_m": 1145.8803273969143,
+        "depth_m": 0.0
+      }
+    }
+  },
+  "physical_deep_route": {
+    "node": 6068,
+    "phase": "normal",
+    "day": 152,
+    "certified_horizontal_lower_bound_m": 324.62511416031697,
+    "constructed_deep_path_m": 324.62511416031725,
+    "original_gate_chord_m": 324.62511416031725,
+    "failed_internal_connections": 0,
+    "extra_face_components": 0,
+    "number_of_original_triangles": 138,
+    "deepest_route_endpoints": [
+      [
+        24183.859915299392,
+        -32234.890084700608
+      ],
+      [
+        23953.25286839908,
+        -32272.00286839908
+      ]
+    ],
+    "minimum_verified_width_at_gates_m": 0.36166644835309825,
+    "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+  },
+  "displayed_deep_route": {
+    "maximum_stage_difference_m": 0.0,
+    "length_m": 324.62511416031725,
+    "identical_source_route": true
+  },
+  "above_spill": {
+    "day": 152,
+    "gauged": true,
+    "continuous_m": 0.0,
+    "minimum_width_m": null,
+    "witness": {
+      "node": 6068,
+      "phase": "normal",
+      "day": 152,
+      "certified_horizontal_lower_bound_m": 0.0,
+      "constructed_deep_path_m": 0.0,
+      "original_gate_chord_m": 324.62511416031725,
+      "failed_internal_connections": 0,
+      "extra_face_components": 0,
+      "number_of_original_triangles": 0,
+      "deepest_route_endpoints": [],
+      "minimum_verified_width_at_gates_m": null,
+      "scope": "through successive positive-flow interfaces of the branch crossing the fixed transect; each witness segment lies within a single original triangle and is >3 m deep at both ends; terminal portions omitted"
+    },
+    "contiguous_wet_transect_width_m": 64.83257427750122,
+    "total_wet_transect_width_m": 64.83257427750122,
+    "wet_spans_m": [
+      [
+        -24.417884382531085,
+        40.41468989497014
+      ]
+    ],
+    "rule": "Measured water surface exceeds both the actual bed and the lowest terrain-only escape by more than 3 m along the usual witnessed throughflow branch. This removes static impoundment only as a diagnostic; no water or land surface is altered."
+  },
+  "driest_30": {
+    "first_day": 356,
+    "last_day": 385,
+    "mean_gauge_m3s": 0.1655755433295254,
+    "days": [
+      {
+        "day": 356,
+        "q": 0.20670516995999044,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.03070661529142295,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.03070661529142295,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.04228022411530219,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.03070661529142295,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.03070661529142295,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.71295019013769,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 357,
+        "q": 0.1906472430896518,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02833966455384523,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02833966455384523,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.040401405500460896,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02833966455384523,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02833966455384523,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.710947700580846,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 358,
+        "q": 0.18307464529738762,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02722237879845568,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02722237879845568,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.03945054563564554,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02722237879845568,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02722237879845568,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.7099471266813,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 359,
+        "q": 0.17872859807392627,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.026581086039311533,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.026581086039311533,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.038904879747406085,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.026581086039311533,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.026581086039311533,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.709369216991945,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 360,
+        "q": 0.29907672840508026,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.04428980432537643,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.04428980432537643,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.05213624757584512,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 1023.6439464570186
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.04428980432537643,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.04428980432537643,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.723342680213364,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 1023.6439464570186
+          }
+        }
+      },
+      {
+        "day": 361,
+        "q": 0.21513379742599334,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.031949069824837646,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.031949069824837646,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.043437636790258694,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.031949069824837646,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.031949069824837646,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.714109687118935,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 362,
+        "q": 0.18142409449102476,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02697898426969816,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02697898426969816,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.0392726622619648,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02697898426969816,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02697898426969816,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.709748576824268,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 363,
+        "q": 0.1722997276229405,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.025632250322842515,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.025632250322842515,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.03809822008406627,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.025632250322842515,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.025632250322842515,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.708509829718878,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 364,
+        "q": 0.16754881807380817,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02493079275483087,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02493079275483087,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.0374853455534776,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02493079275483087,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02493079275483087,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.70785886647218,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 365,
+        "q": 0.1636202423275702,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02435062123811449,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02435062123811449,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.03697518665194366,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02435062123811449,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02435062123811449,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.70731557779436,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 366,
+        "q": 0.15996984303206216,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.023811419768192756,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.023811419768192756,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.03649698221784092,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.023811419768192756,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.023811419768192756,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.706805600211737,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 367,
+        "q": 0.15647678609337087,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.023295356233097524,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.023295356233097524,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.03603506841318449,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.023295356233097524,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.023295356233097524,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.706312463730683,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 368,
+        "q": 0.15301901521220426,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02278431653265115,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02278431653265115,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.035571938852172025,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02278431653265115,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02278431653265115,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.70581762889219,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 369,
+        "q": 0.14988651491259117,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.022321143404102982,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.022321143404102982,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.035151188170857495,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.022321143404102982,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.022321143404102982,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.70536633054803,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 370,
+        "q": 0.14671800998174425,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.021852561618929903,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.021852561618929903,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.03472073406146592,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.021852561618929903,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.021852561618929903,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.70490443736344,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 371,
+        "q": 0.14363028955237717,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.021395844551130673,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.021395844551130673,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.03429740115689128,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.021395844551130673,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.021395844551130673,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.7044496634162,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 372,
+        "q": 0.14061454930160447,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02094969385376125,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02094969385376125,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.03388013672179113,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02094969385376125,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02094969385376125,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.70400088902511,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 373,
+        "q": 0.13769182919547512,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02051722993734677,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02051722993734677,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.03347239910817734,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02051722993734677,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02051722993734677,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.703561734836285,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 374,
+        "q": 0.13483190751003538,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02009398413793084,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02009398413793084,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.0330698247548753,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02009398413793084,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02009398413793084,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.70312762449862,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 375,
+        "q": 0.13203417569496667,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.01967987038261206,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.01967987038261206,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.03267247778899218,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.01967987038261206,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.01967987038261206,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.70269861959582,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 376,
+        "q": 0.12947393207667574,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.019300836847793927,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.019300836847793927,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.032304569063171584,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.019300836847793927,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.019300836847793927,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.702301286360125,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 377,
+        "q": 0.1296519404283627,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.019327357479788736,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.019327357479788736,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.03235069318748174,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.019327357479788736,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.019327357479788736,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.70234464831219,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 378,
+        "q": 0.19450327416961186,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.028908144977841454,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.028908144977841454,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.04074319863389064,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.028908144977841454,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.028908144977841454,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.711352451587572,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 379,
+        "q": 0.14726240754138853,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.021934217641812085,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.021934217641812085,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.034887757981096,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.021934217641812085,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.021934217641812085,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.705051082984482,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 380,
+        "q": 0.12757231011862344,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.019019939781153287,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.019019939781153287,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.03204922369332053,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.019019939781153287,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.019019939781153287,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.702017851476057,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 381,
+        "q": 0.1905586032134179,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02832601751028433,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02832601751028433,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.040236274020344354,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02832601751028433,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02832601751028433,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.71082701610794,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 382,
+        "q": 0.15521482256782437,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.023109855155986122,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.023109855155986122,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.03602169946520917,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.023109855155986122,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.023109855155986122,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.706244973289813,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 383,
+        "q": 0.174888558944243,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02601457837710178,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02601457837710178,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.03838207635681101,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.02601457837710178,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.02601457837710178,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.70882499382151,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 384,
+        "q": 0.1712640014024562,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.025479800504271632,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.025479800504271632,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.03798721613679845,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.025479800504271632,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.025479800504271632,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.70838191619805,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      },
+      {
+        "day": 385,
+        "q": 0.13374446416935384,
+        "ponds": {
+          "front": {
+            "anchor": [
+              24709.375,
+              -32309.375
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1141.9653700446406,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.019933554021856655,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.019933554021856655,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 0.03298305802172763,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          },
+          "nearby": {
+            "anchor": [
+              24834.375,
+              -32421.875
+            ],
+            "nearest_vertex_m": 0.0,
+            "actual_point_elevation_m": 1124.3038314643638,
+            "retained_m3": 163456.79385916257,
+            "surface_connected": true,
+            "directed_exchange": {
+              "from_registered_river": {
+                "bottleneck_m3s": 0.019933554021856655,
+                "free_overfalls": 0
+              },
+              "toward_registered_river": {
+                "bottleneck_m3s": 0.019933554021856655,
+                "free_overfalls": 0
+              }
+            },
+            "point_wet": true,
+            "point_depth_m": 17.70301071426138,
+            "point_surface_to_gauge": true,
+            "area_m2": 21394.27856193669,
+            "maximum_depth_m": 26.98965086607177,
+            "connected_portions_at_anchor": 1,
+            "furthest_wet_component_vertex_m_from_registered_gauge": 941.2752055011231
+          }
+        }
+      }
+    ],
+    "summary": {
+      "front": {
+        "retained_days": 30,
+        "storage_range_m3": [
+          163456.79385916257,
+          163456.79385916257
+        ],
+        "days_with_joined_surface": 30,
+        "days_with_flow": 30,
+        "days_with_wet_anchor": 30,
+        "days_with_surface_from_exact_point": 30,
+        "point_depth_range_m": [
+          0.03204922369332053,
+          0.05213624757584512
+        ]
+      },
+      "nearby": {
+        "retained_days": 30,
+        "storage_range_m3": [
+          163456.79385916257,
+          163456.79385916257
+        ],
+        "days_with_joined_surface": 30,
+        "days_with_flow": 30,
+        "days_with_wet_anchor": 30,
+        "days_with_surface_from_exact_point": 30,
+        "point_depth_range_m": [
+          17.702017851476057,
+          17.723342680213364
+        ]
+      }
+    }
+  },
+  "dry_connections": {
+    "days": [
+      {
+        "day": 356,
+        "depth_m": {
+          "front": 0.04228022411530219,
+          "nearby": 17.71295019013769
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 357,
+        "depth_m": {
+          "front": 0.040401405500460896,
+          "nearby": 17.710947700580846
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 358,
+        "depth_m": {
+          "front": 0.03945054563564554,
+          "nearby": 17.7099471266813
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 359,
+        "depth_m": {
+          "front": 0.038904879747406085,
+          "nearby": 17.709369216991945
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 360,
+        "depth_m": {
+          "front": 0.05213624757584512,
+          "nearby": 17.723342680213364
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 361,
+        "depth_m": {
+          "front": 0.043437636790258694,
+          "nearby": 17.714109687118935
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 362,
+        "depth_m": {
+          "front": 0.0392726622619648,
+          "nearby": 17.709748576824268
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 363,
+        "depth_m": {
+          "front": 0.03809822008406627,
+          "nearby": 17.708509829718878
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 364,
+        "depth_m": {
+          "front": 0.0374853455534776,
+          "nearby": 17.70785886647218
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 365,
+        "depth_m": {
+          "front": 0.03697518665194366,
+          "nearby": 17.70731557779436
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 366,
+        "depth_m": {
+          "front": 0.03649698221784092,
+          "nearby": 17.706805600211737
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 367,
+        "depth_m": {
+          "front": 0.03603506841318449,
+          "nearby": 17.706312463730683
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 368,
+        "depth_m": {
+          "front": 0.035571938852172025,
+          "nearby": 17.70581762889219
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 369,
+        "depth_m": {
+          "front": 0.035151188170857495,
+          "nearby": 17.70536633054803
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 370,
+        "depth_m": {
+          "front": 0.03472073406146592,
+          "nearby": 17.70490443736344
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 371,
+        "depth_m": {
+          "front": 0.03429740115689128,
+          "nearby": 17.7044496634162
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 372,
+        "depth_m": {
+          "front": 0.03388013672179113,
+          "nearby": 17.70400088902511
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 373,
+        "depth_m": {
+          "front": 0.03347239910817734,
+          "nearby": 17.703561734836285
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 374,
+        "depth_m": {
+          "front": 0.0330698247548753,
+          "nearby": 17.70312762449862
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 375,
+        "depth_m": {
+          "front": 0.03267247778899218,
+          "nearby": 17.70269861959582
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 376,
+        "depth_m": {
+          "front": 0.032304569063171584,
+          "nearby": 17.702301286360125
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 377,
+        "depth_m": {
+          "front": 0.03235069318748174,
+          "nearby": 17.70234464831219
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 378,
+        "depth_m": {
+          "front": 0.04074319863389064,
+          "nearby": 17.711352451587572
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 379,
+        "depth_m": {
+          "front": 0.034887757981096,
+          "nearby": 17.705051082984482
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 380,
+        "depth_m": {
+          "front": 0.03204922369332053,
+          "nearby": 17.702017851476057
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 381,
+        "depth_m": {
+          "front": 0.040236274020344354,
+          "nearby": 17.71082701610794
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 382,
+        "depth_m": {
+          "front": 0.03602169946520917,
+          "nearby": 17.706244973289813
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 383,
+        "depth_m": {
+          "front": 0.03838207635681101,
+          "nearby": 17.70882499382151
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 384,
+        "depth_m": {
+          "front": 0.03798721613679845,
+          "nearby": 17.70838191619805
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      },
+      {
+        "day": 385,
+        "depth_m": {
+          "front": 0.03298305802172763,
+          "nearby": 17.70301071426138
+        },
+        "joined_to_river": {
+          "front": true,
+          "nearby": true
+        },
+        "share_water": true
+      }
+    ],
+    "days_joined": {
+      "front": 30,
+      "nearby": 30
+    },
+    "days_sharing_water": 30
+  },
+  "photographed_lake_drought": {
+    "anchor_xz_m": [
+      24167.0,
+      -32174.0
+    ],
+    "days": 30,
+    "displayed_surface_days_to_birth_river": 14,
+    "retained_volume_range_m3": [
+      1405642.7998688065,
+      1975565.1389494897
+    ],
+    "depth_range_m": [
+      19.58165421928291,
+      20.157487742755876
+    ],
+    "samples": [
+      {
+        "day": 356,
+        "displayed_depth_m": 20.157487742755876,
+        "displayed_joined_to_birth_river": true,
+        "registered_basin_retained_m3": 1975565.1389494897,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0021377018257167446,
+            "free_overfalls": 4
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 357,
+        "displayed_depth_m": 20.12264675211216,
+        "displayed_joined_to_birth_river": false,
+        "registered_basin_retained_m3": 1969479.6041013042,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0018029566883571886,
+            "free_overfalls": 4
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 358,
+        "displayed_depth_m": 20.082568045899762,
+        "displayed_joined_to_birth_river": false,
+        "registered_basin_retained_m3": 1962517.9141417267,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.001594074962133246,
+            "free_overfalls": 2
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 359,
+        "displayed_depth_m": 20.041498056960588,
+        "displayed_joined_to_birth_river": false,
+        "registered_basin_retained_m3": 1955435.537030178,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0014863002583624164,
+            "free_overfalls": 2
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 360,
+        "displayed_depth_m": 20.016427378637474,
+        "displayed_joined_to_birth_river": false,
+        "registered_basin_retained_m3": 1951140.5887747896,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0038647101919242668,
+            "free_overfalls": 5
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 361,
+        "displayed_depth_m": 20.018507174090047,
+        "displayed_joined_to_birth_river": false,
+        "registered_basin_retained_m3": 1951496.4659352698,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0026006059422453466,
+            "free_overfalls": 5
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 362,
+        "displayed_depth_m": 19.986694790147368,
+        "displayed_joined_to_birth_river": false,
+        "registered_basin_retained_m3": 1946079.1242999514,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0016018004869840436,
+            "free_overfalls": 2
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 363,
+        "displayed_depth_m": 19.947734065761804,
+        "displayed_joined_to_birth_river": false,
+        "registered_basin_retained_m3": 1939497.5090942385,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0013838248115961758,
+            "free_overfalls": 4
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 364,
+        "displayed_depth_m": 19.907815998849884,
+        "displayed_joined_to_birth_river": false,
+        "registered_basin_retained_m3": 1932817.167768145,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0012806425758950498,
+            "free_overfalls": 4
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 365,
+        "displayed_depth_m": 19.867902941343146,
+        "displayed_joined_to_birth_river": false,
+        "registered_basin_retained_m3": 1926205.2862036626,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0011967778615531255,
+            "free_overfalls": 4
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 366,
+        "displayed_depth_m": 19.828373562090547,
+        "displayed_joined_to_birth_river": false,
+        "registered_basin_retained_m3": 1919726.7033563636,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0011598518430521686,
+            "free_overfalls": 2
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 367,
+        "displayed_depth_m": 19.789012510720138,
+        "displayed_joined_to_birth_river": true,
+        "registered_basin_retained_m3": 1913330.8402612263,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0011349667742100505,
+            "free_overfalls": 2
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 368,
+        "displayed_depth_m": 19.75493446911267,
+        "displayed_joined_to_birth_river": true,
+        "registered_basin_retained_m3": 1906857.0360590266,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0011092680495210275,
+            "free_overfalls": 3
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 369,
+        "displayed_depth_m": 19.742411807720174,
+        "displayed_joined_to_birth_river": true,
+        "registered_basin_retained_m3": 1420668.071811278,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0010865347389983186,
+            "free_overfalls": 5
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 370,
+        "displayed_depth_m": 19.730904180747558,
+        "displayed_joined_to_birth_river": false,
+        "registered_basin_retained_m3": 1419583.4779335414,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0010630060754883122,
+            "free_overfalls": 5
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 371,
+        "displayed_depth_m": 19.71738847007398,
+        "displayed_joined_to_birth_river": false,
+        "registered_basin_retained_m3": 1418311.6911541412,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0010388935140218166,
+            "free_overfalls": 5
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 372,
+        "displayed_depth_m": 19.70193664515321,
+        "displayed_joined_to_birth_river": false,
+        "registered_basin_retained_m3": 1416860.2083916687,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.000992965062536558,
+            "free_overfalls": 5
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 373,
+        "displayed_depth_m": 19.68462871883051,
+        "displayed_joined_to_birth_river": true,
+        "registered_basin_retained_m3": 1415237.4000666295,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0009303548406402156,
+            "free_overfalls": 5
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 374,
+        "displayed_depth_m": 19.665559166163604,
+        "displayed_joined_to_birth_river": false,
+        "registered_basin_retained_m3": 1413453.003538208,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0008712664485620108,
+            "free_overfalls": 5
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 375,
+        "displayed_depth_m": 19.6447758047091,
+        "displayed_joined_to_birth_river": false,
+        "registered_basin_retained_m3": 1411512.3586737846,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0008156455774900332,
+            "free_overfalls": 5
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 376,
+        "displayed_depth_m": 19.622329536499848,
+        "displayed_joined_to_birth_river": true,
+        "registered_basin_retained_m3": 1409421.0466760322,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0007733527652123769,
+            "free_overfalls": 5
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 377,
+        "displayed_depth_m": 19.600340995008793,
+        "displayed_joined_to_birth_river": true,
+        "registered_basin_retained_m3": 1407376.8043307366,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0007869521986831354,
+            "free_overfalls": 5
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 378,
+        "displayed_depth_m": 19.59321493996029,
+        "displayed_joined_to_birth_river": true,
+        "registered_basin_retained_m3": 1406715.2128603845,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0017635988982798642,
+            "free_overfalls": 5
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 379,
+        "displayed_depth_m": 19.612853095097332,
+        "displayed_joined_to_birth_river": true,
+        "registered_basin_retained_m3": 1408539.5132231922,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0010781728574152,
+            "free_overfalls": 3
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 380,
+        "displayed_depth_m": 19.594647678065286,
+        "displayed_joined_to_birth_river": true,
+        "registered_basin_retained_m3": 1406848.1919146532,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0007812351534152546,
+            "free_overfalls": 6
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 381,
+        "displayed_depth_m": 19.58165421928291,
+        "displayed_joined_to_birth_river": false,
+        "registered_basin_retained_m3": 1405642.7998688065,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0015708758831085006,
+            "free_overfalls": 3
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 382,
+        "displayed_depth_m": 19.603326392988745,
+        "displayed_joined_to_birth_river": true,
+        "registered_basin_retained_m3": 1407654.1059792088,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0012216617316255542,
+            "free_overfalls": 4
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 383,
+        "displayed_depth_m": 19.60512287563554,
+        "displayed_joined_to_birth_river": true,
+        "registered_basin_retained_m3": 1407821.0100912158,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.00139536204200752,
+            "free_overfalls": 5
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 384,
+        "displayed_depth_m": 19.617877459195626,
+        "displayed_joined_to_birth_river": true,
+        "registered_basin_retained_m3": 1409006.8005907587,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0014162248073925885,
+            "free_overfalls": 4
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      },
+      {
+        "day": 385,
+        "displayed_depth_m": 19.618109723119943,
+        "displayed_joined_to_birth_river": true,
+        "registered_basin_retained_m3": 1409028.4046575483,
+        "source_surface_to_river": false,
+        "pool_contact_in_source_and_game": {
+          "lower": false,
+          "front": true,
+          "nearby": true
+        },
+        "directional_water_exchange": {
+          "from_registered_river": {
+            "bottleneck_m3s": 0.0009590330575207595,
+            "free_overfalls": 5
+          },
+          "toward_registered_river": {
+            "bottleneck_m3s": 0.0,
+            "free_overfalls": null
+          }
+        }
+      }
+    ],
+    "continuous_pool_days": {
+      "front": 30,
+      "nearby": 30,
+      "lower": 0
+    },
+    "days_receiving_surface_flow": 30,
+    "days_whose_measured_supply_path_crosses_a_drop": 30
+  },
+  "playable": {
+    "packs": {
+      "opening": {
+        "pack_sha256": "8b47c6bb0c5cd51b91b3cfa6ddf1de830585a8bbfb4e2c8c1f717d95279c734a",
+        "format": "ZWS4",
+        "day": 85,
+        "hour": 7.5,
+        "pack_file": "opening-c2e0aa7455f35db296c20787.zip",
+        "inventory_m3": 5051467.78329299,
+        "wet_area_m2": 15570583.400709216,
+        "triangles": 456922,
+        "surface_audit": {
+          "maximum_control_volume_error_m3": 1.5536412782371775e-09,
+          "protected_shared_edges": 134661,
+          "maximum_excess_step_m": 8.139977580867708e-11
+        },
+        "bed_sha256": "f110f7ab4861bea1c8dafe307ea9540bb1caebfcee6bbe46404163beff70b5f8",
+        "water_sha256": "4c4c86c6e44096d2bedd833507463fc6b865722974d6220ae1d2bbb90c972d35",
+        "surface_geometry_sha256": "de01377cd2285f4a4de174c98b8a12326626c4589f8b66f61da4708113cc3539",
+        "rain_mm": 63.16057484545881
+      },
+      "normal": {
+        "pack_sha256": "d6107b9ae341c45d482779d3251e57ae655204338f3d83b07baae28e62132775",
+        "format": "ZWS4",
+        "day": 152,
+        "hour": 12.0,
+        "pack_file": "normal-43bc0798a7858952c30e0a1d.zip",
+        "inventory_m3": 32892449.207465775,
+        "wet_area_m2": 18241179.497986175,
+        "triangles": 456922,
+        "surface_audit": {
+          "maximum_control_volume_error_m3": 1.611620971007574e-09,
+          "protected_shared_edges": 145487,
+          "maximum_excess_step_m": 5.3432813729159534e-11
+        },
+        "bed_sha256": "f110f7ab4861bea1c8dafe307ea9540bb1caebfcee6bbe46404163beff70b5f8",
+        "water_sha256": "c951657522156aefe99449ed4b3ab7c71e49a97706d6f590190893cf25037be5",
+        "surface_geometry_sha256": "ca0eab69f0aa4a398be9b72b7820b77ad135456b881017a36b0432d31cdbbbb6",
+        "rain_mm": 0.0
+      },
+      "dry": {
+        "pack_sha256": "3cbb117bc293c681527c43814b6285e7fcb33b7904ce4e1b2a18e9a40beb5f21",
+        "format": "ZWS4",
+        "day": 371,
+        "hour": 12.0,
+        "pack_file": "dry-e7e041163237241f40898d15.zip",
+        "inventory_m3": 61589240.17581079,
+        "wet_area_m2": 22321971.7221669,
+        "triangles": 456922,
+        "surface_audit": {
+          "maximum_control_volume_error_m3": 1.6837891854396717e-09,
+          "protected_shared_edges": 138305,
+          "maximum_excess_step_m": 7.003109203651547e-11
+        },
+        "bed_sha256": "f110f7ab4861bea1c8dafe307ea9540bb1caebfcee6bbe46404163beff70b5f8",
+        "water_sha256": "ea6aba5e352e2aeab937a4607401aabe3c7e24b04e43db2054b42580369d857d",
+        "surface_geometry_sha256": "ac8502a9f86977626fa4cb2adf8bee456e28ff05394777eb36831d70cc490937",
+        "rain_mm": 0.0
+      }
+    },
+    "game": {
+      "dry": {
+        "day": 371.0,
+        "ground_error_m": 2.27373675443232e-13,
+        "hour": 12.0,
+        "local_rain_mm_h": 0.0,
+        "local_weather": "晴",
+        "points": 20,
+        "source_weather": "晴",
+        "water_error_m": 4.44089209850063e-16
+      },
+      "failures": [],
+      "flight_m": 240.4140625,
+      "normal": {
+        "day": 152.0,
+        "ground_error_m": 2.27373675443232e-13,
+        "hour": 12.0,
+        "local_rain_mm_h": 0.0,
+        "local_weather": "晴",
+        "points": 20,
+        "source_weather": "晴",
+        "water_error_m": 9.32413868337534e-18
+      },
+      "opening": {
+        "day": 85.0,
+        "ground_error_m": 2.27373675443232e-13,
+        "hour": 7.5,
+        "local_rain_mm_h": 6.01690405178767,
+        "local_weather": "大雨",
+        "points": 20,
+        "source_weather": "大雨",
+        "water_error_m": 8.23993651088983e-18
+      },
+      "same_story_instance": true,
+      "visited_xzy": [
+        [
+          26050.0,
+          -29150.0,
+          1181.42124883312
+        ],
+        [
+          29250.0,
+          -24650.0,
+          2069.0746394232
+        ],
+        [
+          22100.0,
+          -35300.0,
+          1125.28127209207
+        ]
+      ],
+      "walk_m": 3.705078125,
+      "weather_panel": {
+        "manual_day": 86,
+        "manual_weather": "clear",
+        "restored_day": 85.3125
+      }
+    },
+    "sites": {
+      "geometry": "de01377cd2285f4a4de174c98b8a12326626c4589f8b66f61da4708113cc3539",
+      "material": "sediment-thickness-and-fan-normals-v2",
+      "photos": {
+        "1": {
+          "calendar": 88.3125,
+          "camera": "[X: (-0.559193, 0.0, -0.829038), Y: (-0.228514, 0.961262, 0.154134), Z: (0.796922, 0.275637, -0.537531), O: (24184.79, 1142.878, -32043.49)]",
+          "rain": 0.0,
+          "water": {
+            "bed": 1139.74837462452,
+            "depth": 0.0,
+            "ground_fluvial_fraction": 0.0,
+            "ground_rock_fraction": 0.365208655595779,
+            "level": 1135.78097104139,
+            "slope_runoff": false,
+            "source_snapshot": true,
+            "wet": false
+          }
+        },
+        "2": {
+          "calendar": 88.3125,
+          "camera": "[X: (-0.182235, 0.0, 0.983255), Y: (0.638573, 0.760406, 0.118352), Z: (-0.747673, 0.649448, -0.138573), O: (24246.27, 1145.747, -32080.68)]",
+          "rain": 0.0,
+          "water": {
+            "bed": 1139.44970588241,
+            "depth": 0.0,
+            "ground_fluvial_fraction": 0.0,
+            "ground_rock_fraction": 0.960244655609131,
+            "level": 1130.29288741435,
+            "slope_runoff": false,
+            "source_snapshot": true,
+            "wet": false
+          }
+        },
+        "3": {
+          "calendar": 88.3125,
+          "camera": "[X: (0.788011, 0.0, -0.615662), Y: (-0.446585, 0.688355, -0.571603), Z: (0.423793, 0.725374, 0.542431), O: (24221.32, 1145.126, -32057.29)]",
+          "rain": 0.0,
+          "water": {
+            "bed": 1138.07882631442,
+            "depth": 0.0,
+            "ground_fluvial_fraction": 0.0,
+            "ground_rock_fraction": 0.199621275067329,
+            "level": 1136.52273814113,
+            "slope_runoff": false,
+            "source_snapshot": true,
+            "wet": false
+          }
+        },
+        "4": {
+          "calendar": 88.3125,
+          "camera": "[X: (-0.798635, 0.0, 0.601815), Y: (0.239973, 0.91706, 0.318455), Z: (-0.551901, 0.398749, -0.732397), O: (24135.45, 1145.494, -32166.35)]",
+          "rain": 0.0,
+          "water": {
+            "bed": 1123.66237544429,
+            "current_speed_m_s": 0.012550023098443,
+            "current_x_m_s": -0.0120973792941359,
+            "current_z_m_s": -0.00334013382744848,
+            "depth": 6.63050520031948,
+            "ground_fluvial_fraction": 0.0,
+            "ground_rock_fraction": 1.0,
+            "level": 1130.29288064461,
+            "slope_runoff": false,
+            "source_snapshot": true,
+            "wet": true
+          }
+        },
+        "rain": {
+          "calendar": 85.3125,
+          "camera": "[X: (-0.798635, 0.0, 0.601815), Y: (0.239973, 0.91706, 0.318455), Z: (-0.551901, 0.398749, -0.732397), O: (24135.45, 1145.494, -32166.35)]",
+          "rain": 1.0,
+          "water": {
+            "bed": 1123.66237544429,
+            "current_speed_m_s": 0.012550023098443,
+            "current_x_m_s": -0.0120973792941359,
+            "current_z_m_s": -0.00334013382744848,
+            "depth": 6.63050520031948,
+            "ground_fluvial_fraction": 0.0,
+            "ground_rock_fraction": 1.0,
+            "level": 1130.29288064461,
+            "slope_runoff": false,
+            "source_snapshot": true,
+            "wet": true
+          }
+        }
+      },
+      "real_day": 85.3125,
+      "terrain": "exposed-lake-rock-and-delivered-gravel-v2"
+    },
+    "water_and_ground_geometry": {
+      "opening": {
+        "source": "de01377cd2285f4a4de174c98b8a12326626c4589f8b66f61da4708113cc3539",
+        "day": 85,
+        "volume_m3": 5051467.78329299,
+        "max_control_water_error_m3": 1.5536412782371775e-09,
+        "roi_equilevel_wet_edges": 3557,
+        "roi_equilevel_edges_jump_over_5cm": 0,
+        "roi_largest_equilevel_jump_m": 0.0008191725930828397,
+        "reported_cell_margin_jumps_m": {
+          "2": 7.636481313966215e-08,
+          "3": 8.863821676641237e-08
+        },
+        "spot_depth_m": {
+          "2": 0.0,
+          "3": 0.0
+        },
+        "source_thin_triangles": 206
+      },
+      "before": {
+        "source": "720fd89ac2eb001d2da9e4836811d21e4d98c0532ac1badb1b0cde86d21a67ac",
+        "day": 85,
+        "volume_m3": 5057979.125771881,
+        "max_control_water_error_m3": 4.180570556400198e-09,
+        "roi_equilevel_wet_edges": 3412,
+        "roi_equilevel_edges_jump_over_5cm": 45,
+        "roi_largest_equilevel_jump_m": 3.782333700357867,
+        "reported_cell_margin_jumps_m": {
+          "2": 2.110731629388738,
+          "3": 3.782333700357867
+        },
+        "spot_depth_m": {
+          "2": 0.4578695292229895,
+          "3": 1.5666605885151057
+        },
+        "source_thin_triangles": 369
+      },
+      "normal": {
+        "source": "ca0eab69f0aa4a398be9b72b7820b77ad135456b881017a36b0432d31cdbbbb6",
+        "day": 152,
+        "volume_m3": 32892449.207465775,
+        "max_control_water_error_m3": 1.611620971007574e-09,
+        "roi_equilevel_wet_edges": 4266,
+        "roi_equilevel_edges_jump_over_5cm": 0,
+        "roi_largest_equilevel_jump_m": 1.0199799135079957e-05,
+        "reported_cell_margin_jumps_m": {
+          "2": 2.3410393623635173e-08,
+          "3": 1.0378926162957214e-08
+        },
+        "spot_depth_m": {
+          "2": 6.553065975109803,
+          "3": 10.64892818683711
+        },
+        "source_thin_triangles": 2
+      },
+      "dry": {
+        "source": "ac8502a9f86977626fa4cb2adf8bee456e28ff05394777eb36831d70cc490937",
+        "day": 371,
+        "volume_m3": 61589240.175810784,
+        "max_control_water_error_m3": 1.6837891854396717e-09,
+        "roi_equilevel_wet_edges": 4164,
+        "roi_equilevel_edges_jump_over_5cm": 0,
+        "roi_largest_equilevel_jump_m": 5.661149771185592e-09,
+        "reported_cell_margin_jumps_m": {
+          "2": 1.3915268937125802e-10,
+          "3": 2.985416358569637e-10
+        },
+        "spot_depth_m": {
+          "2": 5.470181225204669,
+          "3": 9.56604348679889
+        },
+        "source_thin_triangles": 34
+      }
+    }
+  }
+}

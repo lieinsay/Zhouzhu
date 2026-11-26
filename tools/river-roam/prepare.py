@@ -20,8 +20,8 @@ EVIDENCE = ROOT / 'docs/water-evidence/20261124-regional-valley/observations.jso
 GROUP = 'planet/seed42/groups/6068/'
 ISLAND = 1
 RIDER = ROOT / '.run/zhouzhu.run.xml'
-PLAYABLE = ROOT / 'build/river-roam-alluvium-6068'
-DEFAULT_WATER_SOURCES = ROOT / 'docs/water-evidence/20261125-terrace-repair/playable-sources.json'
+PLAYABLE = ROOT / 'build/river-roam-6068-lake-shores'
+DEFAULT_WATER_SOURCES = ROOT / 'docs/water-evidence/20261126-world-shores/playable-sources.json'
 sys.path.insert(0, str(TOOLS))
 from local_watershed_kernel import core
 from local_water_surface_check import check_surface
@@ -233,6 +233,8 @@ def export_moment(phase, evidence, game, weather, stations, source_ids, source_h
         for path in (bed/'mesh.json',bed/'final-passage-map.npz',window/'water-subdivision.npy'):
             if digest(path)!=proof['hydraulic_inputs_sha256'][path.name]:
                 raise ValueError(f'{phase} {path.name} 与建立水力网格时的来源不一致')
+        if 'rock_registration_sha256' in water_sources and digest(bed/'registered-rock.json')!=water_sources['rock_registration_sha256']:
+            raise ValueError(f'{phase} 与该床面的岩层调查记录不一致')
     mesh = mesh_at(bed, window)
     state = mesh.state(); nodes = state['nodes']
     with np.load(window/(phase+'.npz')) as frame:
@@ -285,7 +287,10 @@ def export_moment(phase, evidence, game, weather, stations, source_ids, source_h
     world['source'].update(river_roam=phase,bed_sha256=proof['source_bed_sha256'],water_sha256=proof['source_water_sha256'],
                            water_surface_model='conservative-connected-surface-v2',surface_geometry_sha256=surface_sha,
                            current_model='signed-face-discharge-v1')
-    if water_sources is not None:world['source']['terrain_model']=water_sources['terrain_model']
+    if water_sources is not None:
+        world['source']['terrain_model']=water_sources['terrain_model']
+        if 'registered_initial' in water_sources:
+            world['source']['initial_rock_sha256']=water_sources['registered_initial']['mesh_sha256']
     weather_bytes = weather_tsv((original/'weather.tsv').read_bytes(),weather,day//336)
     pack_file=publish_pack(game/'roam',phase,terrain,payload,encode(world),weather_bytes)
     # Independent readback points include both banks, the registered deep water,
@@ -319,22 +324,27 @@ def export_moment(phase, evidence, game, weather, stations, source_ids, source_h
                 rain_mm=float(weather[f'precip_mm_{day//336}'][day%336]),probes=probes)
 
 
-def write_launchers(directory, game, exe):
+def write_launchers(directory, game, exe, existing_only=False):
     relative = os.path.relpath(game,directory)
-    for phase,name in [('opening','开局暴雨'),('normal','平水'),('dry','枯水')]:
+    entries=[('opening','开局暴雨'),('normal','平水'),('dry','枯水')]
+    if existing_only:entries.append(('opening','开局试玩'))
+    for phase,name in entries:
+        path=directory/('6068-'+name+'.cmd')
+        if existing_only and not path.is_file():continue
         cmd=f'@echo off\nstart "" "{exe}" --path "%~dp0{relative}" -- --river-phase={phase}\n'
-        (directory/('6068-'+name+'.cmd')).write_bytes(cmd.replace('\n','\r\n').encode('ascii'))
+        publish_bytes(path,cmd.replace('\n','\r\n').encode('ascii'))
 
 
 def write_playable_launchers(out, game, exe):
     write_launchers(out, game, exe)
     if out != PLAYABLE:
         return
-    for folder in ('river-roam-20261125', 'river-roam-fixed-20261125'):
+    for folder in ('river-roam-20261125','river-roam-fixed-20261125','river-roam-alluvium-6068',
+                   'river-roam-6068-connected','river-roam-6068-waterline','river-roam-6068-lake-opening'):
         previous = ROOT / 'build' / folder
         marker = previous / 'game/roam/preview.id'
         if marker.is_file() and marker.read_text('ascii') == '6068-regional-valley':
-            write_launchers(previous, game, exe)
+            write_launchers(previous, game, exe, existing_only=True)
 
 
 def prepare(out, water_sources_path=DEFAULT_WATER_SOURCES):
@@ -344,6 +354,15 @@ def prepare(out, water_sources_path=DEFAULT_WATER_SOURCES):
     if water_sources is not None and (set(water_sources['snapshots'])!={'opening','normal','dry'} or
             water_sources['weather_sha256']!=evidence['input_receipts']['6068']['weather_sha256']):
         raise ValueError('三份水情须来自同一岛群的真实天气')
+    if water_sources is not None and 'registered_initial' in water_sources:
+        rock=water_sources['registered_initial'];directory=ROOT/rock['directory']
+        record=read(directory/'source.json')
+        if ((record['node'],record['island'],record['role'])!=(6068,ISLAND,'registered-initial-rock') or
+                any(digest(directory/name)!=rock[key] or record.get(key)!=rock[key]
+                    for name,key in [('mesh.npz','mesh_sha256'),('rock-adjustment.npz','adjustment_sha256')]) or
+                digest(directory/'source.json')!=rock['receipt_sha256'] or record['initial_sha256']!=rock['initial_sha256'] or
+                digest(STUDY/'6068/marker/common-input/initial.npz')!=rock['initial_sha256']):
+            raise ValueError('早期岩层与6068原始岩土、登记材料或位置不一致')
     original = ROOT/'game'
     game = out/'game'
     if game.resolve() == original.resolve() or original.resolve() in game.resolve().parents:

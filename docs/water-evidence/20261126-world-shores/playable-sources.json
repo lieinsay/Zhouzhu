@@ -1,0 +1,74 @@
+{
+  "terrain_model": "exposed-lake-rock-and-delivered-gravel-v2",
+  "weather_sha256": "a8dc834b51f33698c515e105ad072b6b61545af8db581fa64d4767ddc10e0274",
+  "rock_registration_sha256": "54cb5c12960538b65cf7c6f6b9754d96b280119a6dd27feb5a0a89a99ccb8a9f",
+  "snapshots": {
+    "opening": {
+      "day": 85,
+      "source_bed_directory": "build/river-bank-repair-20261126/shore/6068/bed-250",
+      "source_bed_sha256": "f110f7ab4861bea1c8dafe307ea9540bb1caebfcee6bbe46404163beff70b5f8",
+      "native_window": "build/river-bank-repair-20261126/shore/6068/bed-250/actual-weather",
+      "source_water_sha256": "4c4c86c6e44096d2bedd833507463fc6b865722974d6220ae1d2bbb90c972d35",
+      "player_footprint": {
+        "depth_at_original_player_m": 0.0
+      },
+      "hydraulic_inputs_sha256": {
+        "mesh.json": "3e0a7f3c9b6407689dbd7e73a25491a6abfbaa20b3dad1d055dfc848b150f770",
+        "final-passage-map.npz": "b4d75923e57c80a180e59e7a93a7560c0b578be0dcc6869baabee8b02a667b9d",
+        "water-subdivision.npy": "29273a394d0adf5455e1513312dc7b4a002cd145eea326ea9d0c16393047aa5e"
+      },
+      "ground_material": {
+        "configuration": "build/valley-network-20261124/6068/marker/common-input/source.json",
+        "configuration_sha256": "77221508028c7c1df1b2b2c63104e94bb2b64dd122965c2e7fbf6beadfd4cd25",
+        "alluvium_sha256": "3ac48420c93932ede21b294a2ff217a8ec87bfdc3e65704b6ac8f30ed28c26ed"
+      }
+    },
+    "normal": {
+      "day": 152,
+      "source_bed_directory": "build/river-bank-repair-20261126/shore/6068/bed-250",
+      "source_bed_sha256": "f110f7ab4861bea1c8dafe307ea9540bb1caebfcee6bbe46404163beff70b5f8",
+      "native_window": "build/river-bank-repair-20261126/shore/6068/bed-250/actual-weather",
+      "source_water_sha256": "c951657522156aefe99449ed4b3ab7c71e49a97706d6f590190893cf25037be5",
+      "player_footprint": {
+        "depth_at_original_player_m": 0.0
+      },
+      "hydraulic_inputs_sha256": {
+        "mesh.json": "3e0a7f3c9b6407689dbd7e73a25491a6abfbaa20b3dad1d055dfc848b150f770",
+        "final-passage-map.npz": "b4d75923e57c80a180e59e7a93a7560c0b578be0dcc6869baabee8b02a667b9d",
+        "water-subdivision.npy": "29273a394d0adf5455e1513312dc7b4a002cd145eea326ea9d0c16393047aa5e"
+      },
+      "ground_material": {
+        "configuration": "build/valley-network-20261124/6068/marker/common-input/source.json",
+        "configuration_sha256": "77221508028c7c1df1b2b2c63104e94bb2b64dd122965c2e7fbf6beadfd4cd25",
+        "alluvium_sha256": "3ac48420c93932ede21b294a2ff217a8ec87bfdc3e65704b6ac8f30ed28c26ed"
+      }
+    },
+    "dry": {
+      "day": 371,
+      "source_bed_directory": "build/river-bank-repair-20261126/shore/6068/bed-250",
+      "source_bed_sha256": "f110f7ab4861bea1c8dafe307ea9540bb1caebfcee6bbe46404163beff70b5f8",
+      "native_window": "build/river-bank-repair-20261126/shore/6068/bed-250/actual-weather",
+      "source_water_sha256": "ea6aba5e352e2aeab937a4607401aabe3c7e24b04e43db2054b42580369d857d",
+      "player_footprint": {
+        "depth_at_original_player_m": 0.0
+      },
+      "hydraulic_inputs_sha256": {
+        "mesh.json": "3e0a7f3c9b6407689dbd7e73a25491a6abfbaa20b3dad1d055dfc848b150f770",
+        "final-passage-map.npz": "b4d75923e57c80a180e59e7a93a7560c0b578be0dcc6869baabee8b02a667b9d",
+        "water-subdivision.npy": "29273a394d0adf5455e1513312dc7b4a002cd145eea326ea9d0c16393047aa5e"
+      },
+      "ground_material": {
+        "configuration": "build/valley-network-20261124/6068/marker/common-input/source.json",
+        "configuration_sha256": "77221508028c7c1df1b2b2c63104e94bb2b64dd122965c2e7fbf6beadfd4cd25",
+        "alluvium_sha256": "3ac48420c93932ede21b294a2ff217a8ec87bfdc3e65704b6ac8f30ed28c26ed"
+      }
+    }
+  },
+  "registered_initial": {
+    "directory": "build/river-bank-repair-20261126/registered-initial/6068",
+    "receipt_sha256": "63ada888a3f4a4c75a09abfa55a7622c1c065cdb0bc2a2beb4a5fe1096903911",
+    "initial_sha256": "c528c23a553130963a394644172105ef2aec6597a9c3dca861cd1b08fbb47fc4",
+    "mesh_sha256": "6d1eb155e889e379d5b6b56c75eab4befebde6f72962bccd9e066256e6ab2ebb",
+    "adjustment_sha256": "b3b2db578dd9bd848f1eb912736898daca5aba530b2b1200eda7bde75a2dc3f6"
+  }
+}
