@@ -20,7 +20,8 @@ render_mode blend_mix, cull_disabled, depth_draw_always, specular_schlick_ggx;
 uniform float runoff = 1.0;
 uniform bool source_rivers = false;
 uniform bool source_snapshot = false;
-uniform float basin_runoff[256];
+uniform sampler2D source_basin_runoff : filter_nearest, repeat_disable;
+uniform float source_runoff_override = -1.0;
 uniform float stream_threshold = 0.3;
 uniform float station_width_exp = 0.26;
 uniform float station_depth_exp = 0.40;
@@ -66,7 +67,15 @@ void vertex() {
 								  : min(half_bank + (depth - bank_depth) / floodplain_slope, half_bank + floodplain);
 	if (source_rivers && !snapshot_face) {
 		float wet = CUSTOM2.w > 0.5 ? round(4.0 * smoothstep(0.75, 1.25, CUSTOM0.z / max(stream_threshold, 1e-6))) / 4.0 : 1.0;
-		flow = max(0.0, basin_runoff[clamp(int(CUSTOM2.z), 0, 255)]) * wet;
+		float daily = source_runoff_override;
+		if (daily < 0.0) {
+			ivec2 size = textureSize(source_basin_runoff, 0);
+			int basin = int(CUSTOM2.z);
+			daily = 0.0;
+			if (size.x > 0 && basin >= 0 && basin < size.x * size.y)
+				daily = texelFetch(source_basin_runoff, ivec2(basin % size.x, basin / size.x), 0).r;
+		}
+		flow = max(0.0, daily) * wet;
 		depth = CUSTOM2.y * pow(flow, station_depth_exp);
 		half_w = 0.5 * CUSTOM2.x * pow(flow, station_width_exp);
 	}

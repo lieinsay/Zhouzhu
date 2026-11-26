@@ -194,10 +194,14 @@ def native_audit(run, planet, ids, directory, workers):
     complete = [read(rows/f'{i}.json') for i in ids if (rows/f'{i}.json').is_file()]
     missing = [i for i in ids if not (rows/f'{i}.json').is_file()]
     columns = ('islands','land_cells','river_stems','river_points','basins','drawn_lakes','wet_basin_cells',
-               'invalid_ground','invalid_river','invalid_lake','cycles_cut')
+               'invalid_ground','invalid_river','invalid_lake','cycles_cut','flow_basins','daily_flow_samples',
+               'invalid_basin_references','invalid_daily_flow')
+    faults=('invalid_ground','invalid_river','invalid_lake','cycles_cut','invalid_basin_references','invalid_daily_flow')
     return dict(groups=len(complete), missing=missing, **{k:sum(row[k] for row in complete) for k in columns},
+                groups_over_256_flow_basins=sum(row['flow_basins']>256 for row in complete),
+                maximum_flow_basins_per_group=max((row['flow_basins'] for row in complete),default=0),
                 maximum_relative_water_residual=max((row['maximum_relative_water_residual'] for row in complete),default=0.),
-                violations=missing+[row['node'] for row in complete if any(row[k] for k in ('invalid_ground','invalid_river','invalid_lake','cycles_cut')) or row['maximum_relative_water_residual']>1e-8])
+                violations=missing+[row['node'] for row in complete if any(row[k] for k in faults) or row['maximum_relative_water_residual']>1e-8])
 
 
 def compare_installed_groups(planet, results):

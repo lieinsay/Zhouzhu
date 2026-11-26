@@ -269,7 +269,7 @@ bool parse_source_rivers(const std::string &text, WorldGrid &g, std::string &err
         else if(!header) return fail();
         else if(key=="exponents") { if(!(row>>we>>de) || !(we>0 && de>0 && we<1 && de<1)) return fail(); }
         else if(key=="basin" || key=="threshold") {
-            if(key=="basin") { int id=-1; if(!(row>>id) || id!=int(basins.size()) || id>=256) return fail(); basins.emplace_back(); }
+            if(key=="basin") { int id=-1; if(!(row>>id) || id!=int(basins.size())) return fail(); basins.emplace_back(); }
             auto &values=key=="basin"?basins.back():threshold;
             double value;
             while(row>>value) { if(!std::isfinite(value) || value<0) return fail(); values.push_back(value); }

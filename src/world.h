@@ -190,6 +190,8 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     std::vector<RiverChunkKey> river_chunk_keys; // 有河或有要画的湖塘的块
     std::map<int64_t, godot::Node3D *> river_nodes; // 已挂上的水面块（空块为 nullptr）
     godot::Ref<godot::ShaderMaterial> river_material;
+    godot::Ref<godot::ImageTexture> basin_runoff_texture;
+    int64_t basin_texture_day=0;
     // 湖塘（lakes.tsv，复核稿 W1a）：年均水位与范围格来自生成器；湖面跟河面同块挂（同一个网格的第二面）
     WorldLakes lakes;
     LakeMeshRules lake_mesh_rules;

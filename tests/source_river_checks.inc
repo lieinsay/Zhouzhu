@@ -1,3 +1,4 @@
+#include <sstream>
 void test_source_rivers() {
     std::printf("[source_rivers]\n");
     WorldGrid g; g.rows=g.cols=3; g.res=100; g.x0=g.z0=0;
@@ -7,6 +8,24 @@ void test_source_rivers() {
         "stem 0 -1 -1 0 0 1\npoint 50 0 100 98 20 2 13.16 1.05 30 1 25 40 2\npoint 50 200 100 98 20 2 13.16 1.05 30 1 25 40 2\n"
         "stem 1 0 0 -1 0 0\npoint 0 0 100 99.98 .02 .02 .01316 .0105 .3 .001 0 0 0\npoint 49 0 100 99.98 .02 .02 .01316 .0105 .3 .001 0 0 0\n";
     check(parse_source_rivers(source,g,error),"源河契约读取");
+    {
+        WorldGrid many;
+        many.rows=many.cols=32;many.res=100.;const size_t size=32*32;
+        many.height.assign(size,100.f);many.shore.assign(size,1000.f);many.island.assign(size,0);
+        many.landcover.assign(size,6);many.stream.assign(size,0);
+        std::ostringstream table;table<<"rivers 1\n";
+        for(int i=0;i<600;++i)table<<"basin "<<i<<" "<<i/100.<<" "<<(i+1)/100.<<"\n";
+        table<<"threshold .3 .3\nstem 0 -1 -1 511 0 1\n"
+             <<"point 50 0 100 98 20 2 13.16 1.05 30 1 25 40 2\n"
+             <<"point 50 200 100 98 20 2 13.16 1.05 30 1 25 40 2\n";
+        const bool ok=parse_source_rivers(table.str(),many,error);
+        check(ok && many.basin_daily.size()==600,"整群超过 256 个流域时仍读取各自的真实日序列");
+        if(ok) {
+            WorldTerrain actual(many,{},42);const auto& rivers=actual.get_rivers();
+            const auto& v=rivers.get_stems().front().v.front();
+            check(v.basin==511 && std::abs(rivers.daily_index(v,1.)-5.12)<1e-12,"高编号河段保持独立水情");
+        }
+    }
     WorldGrid bad=g;
     check(!parse_source_rivers(source+"stem 2 8 0 0 0 0\n",bad,error),"坏接点不静默补造");
     WorldTerrain terrain(g,{},42); const auto &net=terrain.get_rivers();

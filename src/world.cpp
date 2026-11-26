@@ -369,6 +369,7 @@ void GroupWorld::install() {
         if (shader.is_valid()) {
             const RiverRules &rr = terrain.get_rivers().get_rules();
             river_material.instantiate();
+            basin_runoff_texture.unref();
             river_material->set_shader(shader);
             river_material->set_shader_parameter("source_rivers",grid.source_rivers);
             river_material->set_shader_parameter("source_snapshot",!terrain.uses_group_rivers());
@@ -725,13 +726,31 @@ void GroupWorld::update_runoff() {
         if(grid.source_rivers) {
             const WorldClock *clock=WorldClock::get_singleton();
             const double day=clock?clock->get_calendar_day():0;
-            PackedFloat32Array indices;
-            indices.resize(256);
-            for(size_t b=0;b<grid.basin_daily.size();++b) {
-                RiverVertex v; v.basin=int(b);
-                indices.set(int64_t(b),real_t(runoff_override>=0?runoff_override:terrain.get_rivers().daily_index(v,day)));
+            const int64_t date=int64_t(std::floor(day));
+            if(basin_runoff_texture.is_null() || date!=basin_texture_day) {
+                const int count=int(grid.basin_daily.size());
+                const int width=std::max(1,int(std::ceil(std::sqrt(double(count)))));
+                const int height=std::max(1,(count+width-1)/width);
+                PackedFloat32Array values;
+                values.resize(int64_t(width)*height);
+                float* data=values.ptrw();
+                for(int b=0;b<count;++b) {
+                    RiverVertex v;v.basin=b;
+                    data[b]=float(terrain.get_rivers().daily_index(v,day));
+                }
+                const Ref<Image> image=Image::create_from_data(width,height,false,Image::FORMAT_RF,values.to_byte_array());
+                ERR_FAIL_COND_MSG(image.is_null(),"无法建立流域日径流纹理");
+                if(basin_runoff_texture.is_valid() && basin_runoff_texture->get_width()==width && basin_runoff_texture->get_height()==height) {
+                    basin_runoff_texture->update(image);
+                } else {
+                    const Ref<ImageTexture> next=ImageTexture::create_from_image(image);
+                    ERR_FAIL_COND_MSG(next.is_null(),"无法加载流域日径流纹理");
+                    basin_runoff_texture=next;
+                    river_material->set_shader_parameter("source_basin_runoff",basin_runoff_texture);
+                }
+                basin_texture_day=date;
             }
-            river_material->set_shader_parameter("basin_runoff",indices);
+            river_material->set_shader_parameter("source_runoff_override",runoff_override);
             river_material->set_shader_parameter("stream_threshold",terrain.get_rivers().stream_threshold(day));
         }
     }
