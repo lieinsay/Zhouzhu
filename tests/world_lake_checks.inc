@@ -65,6 +65,19 @@ void test_world_lakes() {
         low=std::min(low,h);high=std::max(high,h);
     }
     check(low>=99.-1e-8 && high<=100.+1e-8,"陡坡旁的一米浅洼在相邻岩点之间不会凭空多出陡坑");
+    WorldGrid high_neighbour=ledge;high_neighbour.source_landscape=true;
+    for(int r=0;r<5;++r)for(int c=3;c<5;++c) {
+        const size_t k=high_neighbour.index(r,c);
+        high_neighbour.island[k]=1;high_neighbour.height[k]=950.f;
+    }
+    WorldGrid low_neighbour=high_neighbour;
+    for(size_t i=0;i<low_neighbour.height.size();++i)if(low_neighbour.island[i]==1)low_neighbour.height[i]=-650.f;
+    WorldTerrain coast_high(high_neighbour,{},42),coast_low(low_neighbour,{},42);
+    coast_high.set_calm_cells(lake_ground_mask(high_neighbour,lakes));coast_low.set_calm_cells(lake_ground_mask(low_neighbour,lakes));
+    double cross_island_error=0.;
+    for(int x=190;x<250;x+=3)for(int z=175;z<=225;z+=5)
+        cross_island_error=std::max(cross_island_error,std::abs(coast_high.base_height(x,z)-coast_low.base_height(x,z)));
+    check(cross_island_error<1e-8,"临空岛缘的塘岸只插值所属岛的岩土，邻岛的浮高不会混入塘底");
     const RiverMeshRules rules;
     const std::vector<RiverChunkKey> keys = lake_chunks(lakes, rules.chunk_m);
     check(keys.size() == 1 && keys[0].ix == 0 && keys[0].iz == 0, "要画的湖塘落在一块里");
