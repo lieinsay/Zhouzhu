@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <map>
 #include <set>
 #include <sstream>
 
@@ -112,6 +114,27 @@ std::vector<RiverChunkKey> lake_chunks(const WorldLakes &p_lakes, double p_chunk
     return out;
 }
 
+std::shared_ptr<const std::vector<uint8_t>> lake_ground_mask(const WorldGrid& grid,const WorldLakes& lakes) {
+    if(lakes.empty())return {};
+    auto calm=std::make_shared<std::vector<uint8_t>>(grid.height.size(),0);
+    for(const auto& lake:lakes.lakes) {
+        if(!lake.drawn())continue;
+        for(size_t i=0;i<lake.cell_x.size();++i) {
+            const size_t cell=grid.nearest_cell(lake.cell_x[i],lake.cell_z[i]);
+            const int row=int(cell/size_t(grid.cols)),col=int(cell%size_t(grid.cols));
+            for(int r=std::max(0,row-1);r<=std::min(grid.rows-1,row+1);++r)
+                for(int c=std::max(0,col-1);c<=std::min(grid.cols-1,col+1);++c) {
+                    const auto k=grid.index(r,c);
+                    if(grid.island[k]!=lake.island)continue;
+                    auto& value=(*calm)[k];
+                    if(k==cell)value=WorldTerrain::CALM_POND;
+                    else if(value!=WorldTerrain::CALM_POND)value=WorldTerrain::CALM_RIM;
+                }
+        }
+    }
+    return calm;
+}
+
 LakeMesh build_lake_mesh(const WorldTerrain &p_terrain, const WorldLakes &p_lakes, const RiverChunkKey &p_key, double p_chunk_m, const LakeMeshRules &p_rules) {
     LakeMesh mesh;
     const double ox = p_key.ix * p_chunk_m, oz = p_key.iz * p_chunk_m;
@@ -148,11 +171,29 @@ LakeMesh build_lake_mesh(const WorldTerrain &p_terrain, const WorldLakes &p_lake
                 }
             }
         }
+        const auto& grid=p_terrain.get_grid();
+        const double precision=2.*std::numeric_limits<float>::epsilon()*std::max({1.,std::abs(L.level_z),
+            std::abs(x0),std::abs(z0),std::abs(x0+(nx-1)*step),std::abs(z0+(nz-1)*step)});
+        auto below_level=[&](double x,double z) {
+            double y;
+            return grid.island[grid.nearest_cell(x,z)]==L.island && p_terrain.surface(x,z,y) && y<L.level_z-precision;
+        };
+        auto underwater=[&](double x,double z) {
+            // A rounded shoreline point can cross an abrupt bank or dock cut.
+            // Test the point actually carried by the mesh and its GPU transform.
+            const double mx=ox+float(x-ox),mz=oz+float(z-oz);
+            const double gx=float(mx),gz=float(mz);
+            return below_level(mx,mz) && ((mx==gx && mz==gz) || below_level(gx,gz));
+        };
+        auto in_support=[&](double x,double z) {
+            for(size_t k=0;k<L.cell_x.size();++k)
+                if(std::abs(x-L.cell_x[k])<cell && std::abs(z-L.cell_z[k])<cell)return true;
+            return false;
+        };
         for (int b = 0; b < nz; b++) {
             for (int a = 0; a < nx; a++) {
                 const size_t k = size_t(b) * nx + a;
-                double y = 0.0;
-                below[k] = allowed[k] && p_terrain.surface(x0 + a * step, z0 + b * step, y) && y < L.level_z ? 1 : 0;
+                below[k] = allowed[k] && underwater(x0+a*step,z0+b*step);
             }
         }
         // 从各范围格心起四连通地淹：低于水位却隔着溢口的地（出口外的下坡）不算
@@ -183,44 +224,82 @@ LakeMesh build_lake_mesh(const WorldTerrain &p_terrain, const WorldLakes &p_lake
                 }
             }
         }
-        // 有湿角的取样方格出一块水面（比湿区外扩不到一步，岸线交给深度测试按真实地面切）
-        vertex_of.assign(n, -1);
-        auto vertex = [&](int a, int b) {
-            const size_t k = size_t(b) * nx + a;
-            if (vertex_of[k] < 0) {
-                const double x = x0 + a * step, z = z0 + b * step;
-                vertex_of[k] = int32_t(mesh.positions.size() / 3);
-                mesh.positions.insert(mesh.positions.end(), { float(x - ox), float(L.level_z), float(z - oz) });
-                mesh.uvs.insert(mesh.uvs.end(), { float(x), float(z) });
-                if (first) {
-                    mesh.min_x = mesh.max_x = x - ox;
-                    mesh.min_z = mesh.max_z = z - oz;
-                    mesh.min_y = mesh.max_y = L.level_z;
-                    first = false;
-                } else {
-                    mesh.min_x = std::min(mesh.min_x, x - ox);
-                    mesh.max_x = std::max(mesh.max_x, x - ox);
-                    mesh.min_z = std::min(mesh.min_z, z - oz);
-                    mesh.max_z = std::max(mesh.max_z, z - oz);
-                    mesh.min_y = std::min(mesh.min_y, L.level_z);
-                    mesh.max_y = std::max(mesh.max_y, L.level_z);
-                }
+        // Trace the level crossing on the actual terrain. A wet corner alone
+        // cannot license the whole square. Both adjacent faces reuse each cut.
+        struct Sample { size_t id; double x,z; bool wet,supported; };
+        vertex_of.assign(n+size_t(nx-1)*(nz-1), -1);
+        auto add_vertex = [&](double x,double z) {
+            const auto id=int32_t(mesh.positions.size()/3);
+            mesh.positions.insert(mesh.positions.end(), { float(x - ox), float(L.level_z), float(z - oz) });
+            mesh.uvs.insert(mesh.uvs.end(), { float(x), float(z) });
+            if (first) {
+                mesh.min_x = mesh.max_x = x - ox;
+                mesh.min_z = mesh.max_z = z - oz;
+                mesh.min_y = mesh.max_y = L.level_z;
+                first = false;
+            } else {
+                mesh.min_x = std::min(mesh.min_x, x - ox);
+                mesh.max_x = std::max(mesh.max_x, x - ox);
+                mesh.min_z = std::min(mesh.min_z, z - oz);
+                mesh.max_z = std::max(mesh.max_z, z - oz);
+                mesh.min_y = std::min(mesh.min_y, L.level_z);
+                mesh.max_y = std::max(mesh.max_y, L.level_z);
             }
-            return vertex_of[k];
+            return id;
         };
-        bool any = false;
+        auto vertex=[&](const Sample& p) {
+            auto& i=vertex_of[p.id];
+            if(i<0)i=add_vertex(p.x,p.z);
+            return i;
+        };
+        std::map<std::pair<size_t,size_t>,int32_t> cuts;
+        auto cut=[&](const Sample& in,const Sample& out) {
+            const std::pair<size_t,size_t> edge=std::minmax(in.id,out.id);
+            auto found=cuts.find(edge);if(found!=cuts.end())return found->second;
+            if(out.supported && underwater(out.x,out.z))return vertex(in); // separate unseeded pool
+            double x=in.x,z=in.z,ex=out.x,ez=out.z;
+            for(int j=0;j<18;++j) {
+                const double mx=.5*(x+ex),mz=.5*(z+ez);
+                if((out.supported || in_support(mx,mz)) && underwater(mx,mz)){x=mx;z=mz;}
+                else {ex=mx;ez=mz;}
+            }
+            const auto index=add_vertex(x,z);cuts.emplace(edge,index);return index;
+        };
+        auto triangle=[&](const Sample& a,const Sample& b,const Sample& c) {
+            const Sample* rim[]={&a,&b,&c};int32_t poly[4];int count=0;
+            for(int i=0;i<3;++i) {
+                const auto& p=*rim[i];const auto& q=*rim[(i+1)%3];
+                if(p.wet)poly[count++]=vertex(p);
+                if(p.wet!=q.wet)poly[count++]=p.wet?cut(p,q):cut(q,p);
+            }
+            for(int i=1;i+1<count;++i)
+                if(poly[0]!=poly[i] && poly[i]!=poly[i+1] && poly[0]!=poly[i+1])
+                    mesh.indices.insert(mesh.indices.end(),{poly[0],poly[i],poly[i+1]});
+        };
+        auto sample=[&](int a,int b) {
+            const size_t id=size_t(b)*nx+a;
+            return Sample{id,x0+a*step,z0+b*step,wet[id]!=0,allowed[id]!=0};
+        };
+        const size_t previous_indices=mesh.indices.size();
         for (int b = 0; b + 1 < nz; b++) {
             for (int a = 0; a + 1 < nx; a++) {
                 const size_t k = size_t(b) * nx + a;
                 if (!(wet[k] || wet[k + 1] || wet[k + size_t(nx)] || wet[k + size_t(nx) + 1])) {
                     continue;
                 }
-                const int32_t v00 = vertex(a, b), v10 = vertex(a + 1, b), v01 = vertex(a, b + 1), v11 = vertex(a + 1, b + 1);
-                mesh.indices.insert(mesh.indices.end(), { v00, v10, v11, v00, v11, v01 });
-                any = true;
+                const Sample rim[]={sample(a,b),sample(a+1,b),sample(a+1,b+1),sample(a,b+1)};
+                const double mx=x0+(a+.5)*step,mz=z0+(b+.5)*step;
+                const bool supported=(rim[0].supported && rim[1].supported && rim[2].supported && rim[3].supported) || in_support(mx,mz);
+                const Sample mid{n+size_t(b)*(nx-1)+a,mx,mz,supported&&underwater(mx,mz),supported};
+                if(mid.wet && rim[0].wet && rim[1].wet && rim[2].wet && rim[3].wet) {
+                    const auto v0=vertex(rim[0]),v1=vertex(rim[1]),v2=vertex(rim[2]),v3=vertex(rim[3]);
+                    mesh.indices.insert(mesh.indices.end(),{v0,v1,v2,v0,v2,v3});
+                } else {
+                    for(int e=0;e<4;++e)triangle(mid,rim[e],rim[(e+1)%4]);
+                }
             }
         }
-        mesh.lakes += any ? 1 : 0;
+        mesh.lakes += mesh.indices.size()>previous_indices ? 1 : 0;
     }
     return mesh;
 }

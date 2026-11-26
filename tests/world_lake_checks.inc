@@ -44,23 +44,21 @@ void test_world_lakes() {
         level = level && mesh.positions[k + 1] == 99.5f;
         near = near && std::abs(mesh.positions[k] - 200.0f) <= 104.0f && std::abs(mesh.positions[k + 2] - 200.0f) <= 104.0f;
     }
-    check(!mesh.empty() && mesh.lakes == 1 && mesh.indices.size() % 6 == 0, "满溢的塘有水面");
+    check(!mesh.empty() && mesh.lakes == 1 && mesh.indices.size() % 3 == 0, "满溢的塘有水面");
     check(level && near, "水面平在水位、只在塘格一格以内（西北角的低地不连通、不淹）");
     // 湿区：中心那一步在水下，离中心 80 m 的地（插值后高过水位）不出水面
     double y = 0.0;
     check(terrain.surface(200, 200, y) && y < 99.5 && terrain.surface(280, 280, y) && y > 99.5, "塘心低于水位、塘边高于水位");
-    // 每块水面至少有一角的真实地面低于水位（湿区外不铺）
-    size_t dry_quads = 0;
-    for (size_t k = 0; k < mesh.indices.size(); k += 6) {
-        bool wet_corner = false;
-        for (int c : { 0, 1, 2, 5 }) {
-            const size_t v = size_t(mesh.indices[k + size_t(c)]) * 3;
-            double ground = 0.0;
-            wet_corner = wet_corner || (terrain.surface(mesh.positions[v], mesh.positions[v + 2], ground) && ground < 99.5);
-        }
-        dry_quads += !wet_corner;
+    size_t dry_vertices=0;
+    for(size_t k=0;k<mesh.positions.size();k+=3) {
+        double ground=0.;
+        if(!terrain.surface(mesh.positions[k],mesh.positions[k+2],ground) || ground>99.5+1e-5)++dry_vertices;
     }
-    check(dry_quads == 0, "湿区外不铺水面");
+    check(dry_vertices==0, "普通湖塘所有岸边顶点都落在实际湿区，湿角不能铺满整个方格");
+    auto film_lakes=lakes;
+    film_lakes.lakes[0].level_z=99.+2.4e-7;
+    const auto film=build_lake_mesh(terrain,film_lakes,keys[0],rules.chunk_m);
+    check(film.empty(), "普通湖塘低于可分辨厚度时不提交重叠水面");
 
     // 开局那群的包
     std::ifstream in(start_dir() + "/lakes.tsv", std::ios::binary);
@@ -82,4 +80,55 @@ void test_world_lakes() {
     std::printf("  开局那群 %zu 处洼地，满溢 %zu，要画 %zu，年水账最大相对残差 %.3g\n", start.lakes.size(), full, drawn, worst);
     check(start.cycles_cut == 0 && !start.lakes.empty() && drawn > 0, "开局那群有要画的塘、溢流路由无环");
     check(worst < 1e-9, "每处洼地年水账闭合");
+}
+
+// Explicit full-package check. Use the same terrain, source rivers, lake rim
+// mask and dock earthworks that GroupWorld loads when the player arrives.
+void test_shipped_lake_shores() {
+    const auto groups=std::filesystem::path(ZHOUZHU_SOURCE_DIR)/story_start::GROUPS_REL;
+    auto read=[](const std::filesystem::path& path) {
+        std::ifstream input(path,std::ios::binary|std::ios::ate);
+        if(!input)return std::string{};
+        const size_t size=size_t(input.tellg());std::string bytes(size,'\0');
+        input.seekg(0);input.read(bytes.data(),std::streamsize(size));return bytes;
+    };
+    size_t checked_groups=0;
+    for(const auto& entry:std::filesystem::directory_iterator(groups)) {
+        if(!entry.is_directory())continue;
+        const auto& dir=entry.path();const int node=std::stoi(dir.filename().string());
+        if(const char* selected=std::getenv("ZHOUZHU_CHECK_WATER_NODE");selected && dir.filename().string()!=selected)continue;
+        WorldGrid grid;WorldSites sites;WorldLakes lakes;std::string error;
+        const auto raw=read(dir/"terrain.bin");
+        const bool loaded=parse_world_grid(reinterpret_cast<const uint8_t*>(raw.data()),raw.size(),grid,error) &&
+            parse_source_rivers(read(dir/"rivers.tsv"),grid,error) && parse_world_sites(read(dir/"sites.tsv"),sites,error) &&
+            parse_lakes(read(dir/"lakes.tsv"),grid.res,lakes,error);
+        check(loaded,"读取完整湖岸现场 "+std::to_string(node)+" "+error);
+        if(!loaded)continue;
+        WorldTerrain terrain(grid,sites.terrain_islands(),uint64_t(node));
+        terrain.set_calm_cells(lake_ground_mask(grid,lakes));lay_world_works(terrain,sites);
+        const double chunk=RiverMeshRules().chunk_m;
+        size_t vertices=0,tris=0,drawn=0,on_dry_land=0;
+        double maximum_overshoot=0.;
+        for(const auto& key:lake_chunks(lakes,chunk)) {
+            const auto mesh=build_lake_mesh(terrain,lakes,key,chunk);
+            drawn+=size_t(mesh.lakes);tris+=mesh.indices.size()/3;
+            for(size_t k=0;k<mesh.positions.size();k+=3) {
+                const double x=key.ix*chunk+mesh.positions[k],z=key.iz*chunk+mesh.positions[k+2],level=mesh.positions[k+1];
+                const double tol=2.*std::numeric_limits<float>::epsilon()*std::max({1.,std::abs(x),std::abs(z),std::abs(level)});
+                double bed=0.;const bool land=terrain.surface(x,z,bed);
+                if(!land || !std::isfinite(bed) || bed>level+tol) {
+                    if(on_dry_land<5)std::printf("LAKE_VERTEX node=%d x=%.12g z=%.12g level=%.12g bed=%.12g land=%d\n",node,x,z,level,bed,int(land));
+                    ++on_dry_land;
+                }
+                if(land)maximum_overshoot=std::max(maximum_overshoot,bed-level);
+                ++vertices;
+            }
+        }
+        std::printf("LAKE_SHORES node=%d basins=%zu drawn=%zu vertices=%zu triangles=%zu dry_vertices=%zu max_roundoff_m=%.8g\n",
+                    node,lakes.lakes.size(),drawn,vertices,tris,on_dry_land,maximum_overshoot);
+        std::fflush(stdout);
+        check(on_dry_land==0 && (!drawn || vertices>0),"正式岛群湖岸顶点与实际地面相符 "+std::to_string(node));
+        ++checked_groups;
+    }
+    check(checked_groups>0,"已在实际随游戏交付的细版上验证湖岸");
 }

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -8,7 +9,7 @@
 #include "world_terrain.h"
 
 // 岛群的湖塘（lakes.tsv v1，复核稿 W1a）：生成器在最终地形上找出的封闭洼地，每处的年均水位与年水账由生成器 core 的 lake_balance 算好。
-// 游戏只还原：在自己的地形高度上、该湖范围格（格心）一格以内，从格心起按水位往外连通地求湿区，画出平的水面；水位与范围都来自数据，不补造。
+// 游戏从源湖格心起在同岛连通地求湿区，混合干湿的边沿实际地面找水线。
 // 游戏给地面加的米级细节噪声比 2 m 以内的塘还深、Catmull-Rom 在塘岸外陡降处会冲到水位以下，所以范围格及外面一圈不加细节、
 // 塘岸那一圈不低于格间线性内插（WorldTerrain::set_calm_cells）：塘的范围与水位照生成器的数据。
 // 与河道 / 溪涧重叠的洼地（channel_cells > 0）是河槽在 100 m 格上的起伏，水位归河，W2 再衔接；本版不画它们。
@@ -44,12 +45,13 @@ struct WorldLakes {
 
 // lakes.tsv v1；p_cell_m = terrain.bin 的格距
 bool parse_lakes(const std::string &p_text, double p_cell_m, WorldLakes &r_lakes, std::string &r_error);
+std::shared_ptr<const std::vector<uint8_t>> lake_ground_mask(const WorldGrid &grid,const WorldLakes &lakes);
 
 // 湖面网格按河面网格的块（RiverMeshRules::chunk_m）挂：外框中心落在哪块就归哪块
 std::vector<RiverChunkKey> lake_chunks(const WorldLakes &p_lakes, double p_chunk_m);
 
 struct LakeMeshRules {
-    double step_m = 4.0; // 湿区取样与水面网格的步长：比地面最细一级还粗一点，岸线由深度测试按真实地面切
+    double step_m = 4.0; // 连通湿区的采样步长，干湿边在真实地面上细分到水线
 };
 
 struct LakeMesh {

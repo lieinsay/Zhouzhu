@@ -21,6 +21,7 @@
 // python tools/watershed-view.py --help：默认无头，--pixels只在屏幕外渲染；zhouzhu_core_tests.exe watershed_tiles仅显式检查实际4398包的全部目标地块。
 // python tools/watershed-volume-audit.py --help：独立量测河床重建的体积偏差和采样收敛，不修改地形或水量；结果见docs/WATERSHED-RESULT-20261104.md。
 // 局部守恒样板：专用venv运行 python tools/local-watershed.py --help；原生共享网格演化与河湖库存，见docs/LOCAL-WATERSHED.md。
+// 用生成器专用 Python 运行 tools/check-world-water.py --help。--output 指定检查目录，--native-run 指向同一行星的 run 可逐群重建河湖源数据。shipped_lake_shores 会核对随游戏提供的所有细版湖岸。
 // evolve --loose-repose：显式条件试验，按既有摩擦先验守恒搬运砂砾，不切岩床；evolve-info.json/solid-progress.json记录来源、进程与接受年数。
 // evolve --refinement-levels：同源四边形档位1/2/4/8/16；过渡共享边不留裂缝，初态与库存同源，不在旧末态追加侵蚀；本档位原文件随evolve-info记录SHA并复制。
 // evolve使用带岩溶送沙点新高程上限和有限岩石供沙的原生核；model_id写入来源/固体账，旧无上限核显式拒绝；karst_cap_bypass是转出子项，不再额外加到外排。

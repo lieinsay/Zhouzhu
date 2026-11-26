@@ -564,26 +564,7 @@ bool GroupWorld::load_data(std::string &r_error) {
         }
         terrain.set_watershed(std::move(source), island);
     }
-    if (!lakes.empty()) {
-        // 要画的湖塘的范围格与外面一圈塘岸（见 WorldTerrain::set_calm_cells）
-        auto calm = std::make_shared<std::vector<uint8_t>>(grid.height.size(), 0);
-        for (const WorldLake &L : lakes.lakes) {
-            if (!L.drawn()) {
-                continue;
-            }
-            for (size_t c = 0; c < L.cell_x.size(); c++) {
-                const size_t k = grid.nearest_cell(L.cell_x[c], L.cell_z[c]);
-                const int r = int(k / size_t(grid.cols)), col = int(k % size_t(grid.cols));
-                for (int rr = std::max(0, r - 1); rr <= std::min(grid.rows - 1, r + 1); rr++) {
-                    for (int cc = std::max(0, col - 1); cc <= std::min(grid.cols - 1, col + 1); cc++) {
-                        uint8_t &v = (*calm)[grid.index(rr, cc)];
-                        v = rr == r && cc == col ? WorldTerrain::CALM_POND : (v == WorldTerrain::CALM_POND ? v : WorldTerrain::CALM_RIM);
-                    }
-                }
-            }
-        }
-        terrain.set_calm_cells(calm);
-    }
+    terrain.set_calm_cells(lake_ground_mask(grid,lakes));
     layout = TileLayout(grid);
     // 天气模型：慢变量（积雪、冰、物候）按海拔分箱，箱从岛群最低的地到最高的峰
     double low = 1e18, high = -1e18;
