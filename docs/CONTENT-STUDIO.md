@@ -97,6 +97,8 @@ python tools/content-studio/server.py --network-address 10.8.0.2 --allow-network
 node tools/content-studio/model-export/export-models.mjs
 ```
 
+模型导出、缩略图脚本和前端测试从 Python 目录读取器取得同一份 JSON 目录和源码指纹。需要单独核对基线时，可在项目根执行 `python -X utf8 tools/content-studio/studio/catalog.py .`。
+
 导出器核对实际 Rider CMake 缓存、MSVC x64/Ninja/Debug、包含前缀和 Godot 路径，构建产物、日志、隔离 Godot 项目均位于工具忽略目录；不改写游戏 DLL、主项目构建缓存、资产或存档。失败记录退出码与日志，不能把旧快照当作重新导出成功。
 
 ## 保存、导入导出与冲突

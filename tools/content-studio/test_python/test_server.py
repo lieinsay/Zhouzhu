@@ -70,6 +70,13 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(status, 200, row['url'])
             self.assertEqual(hashlib.sha256(data).digest(), hashlib.sha256((TOOL / 'public' / row['url'].lstrip('/')).read_bytes()).digest())
 
+    def test_catalog_reports_literal_type_with_source_location(self):
+        path = self.root / 'src/crops.cpp'
+        source = path.read_text(encoding='utf-8')
+        path.write_text(source.replace('"millet", "粟", 64', '"millet", "粟", true', 1), encoding='utf-8')
+        with self.assertRaisesRegex(ValueError, r'src/crops\.cpp:\d+ stack'):
+            load_catalog(self.root)
+
     def test_save_import_export_reset_and_restart(self):
         _, initial = self.api()
         project = initial['project']

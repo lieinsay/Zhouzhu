@@ -1,6 +1,9 @@
 """只读导入游戏 C++ 字面量表。遇到未知表达式或结构变化立即报错。"""
+import argparse
 import hashlib
+import json
 import re
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -10,6 +13,7 @@ SOURCE_PATHS = [
     'src/buildings.cpp', 'src/buildings.h', 'src/ship_layout.cpp', 'src/ship_layout.h',
     'src/deposit_kinds.cpp', 'src/deposit_kinds.h', 'src/building_parts.h',
 ]
+NUMBER = (int, float)
 
 
 @dataclass
@@ -135,6 +139,13 @@ def enum(value, name, path):
     return value['enum'][len(name) + 2:]
 
 
+def literal(value, expected, path):
+    types = expected if isinstance(expected, tuple) else (expected,)
+    if type(value) not in types:
+        raise ValueError(f'{path}：期望 {" / ".join(kind.__name__ for kind in types)} 字面量')
+    return value
+
+
 def enum_values(text, name, path):
     match = re.search(r'enum\s+class\s+' + name + r'\b[^{}]*\{([\s\S]*?)\}', text)
     if not match:
@@ -158,49 +169,81 @@ def load_catalog(repository_root):
     if not re.search(r'int\s+levels\s*=\s*1\s*;', source['src/buildings.h']) or not re.search(r'bool\s+house\s*=\s*true\s*;', source['src/buildings.h']):
         raise ValueError('src/buildings.h：BuildingDef 默认字段已变化，请更新导入器后再读取省略字段的行')
 
-    def rows(path, declaration, count, names, enum_fields=None, defaults=()):
+    def rows(path, declaration, count, columns, defaults=()):
         result = []
         for node in parse_initializer(source[path], declaration, path):
             line = source[path].count('\n', 0, node.pos) + 1
             location = f'{path}:{line}'
             values = fields(node, count, location)
             values.extend(defaults[len(values) - min(count):])
-            row = dict(zip(names.split(), values))
-            for key, name in (enum_fields or {}).items():
-                row[key] = enum(row[key], name, location)
+            row = {}
+            for (key, expected), value in zip(columns, values):
+                field_path = f'{location} {key}'
+                row[key] = enum(value, expected, field_path) if isinstance(expected, str) else literal(value, expected, field_path)
             row['source'] = {'path': path, 'line': line}
             result.append(row)
         return result
 
     catalog = {'schemaVersion': 1}
-    catalog['items'] = rows('src/crops.cpp', 'ITEMS', [6], 'id name stack r g b')
+    color = [('r', NUMBER), ('g', NUMBER), ('b', NUMBER)]
+    catalog['items'] = rows('src/crops.cpp', 'ITEMS', [6], [('id', str), ('name', str), ('stack', NUMBER), *color])
     for row in catalog['items']:
         row['color'] = [row.pop(key) for key in ('r', 'g', 'b')]
-    catalog['recipes'] = rows('src/recipes.cpp', 'RECIPES', [5], 'id product yield station ingredients', {'station': 'Station'})
+    catalog['recipes'] = rows('src/recipes.cpp', 'RECIPES', [5], [
+        ('id', str), ('product', str), ('yield', NUMBER), ('station', 'Station'), ('ingredients', list),
+    ])
     for row in catalog['recipes']:
-        row['ingredients'] = [dict(zip(('item', 'count'), fields(node, [2], '配方材料'))) for node in row['ingredients']]
-    catalog['props'] = rows('src/placeables.cpp', 'PROPS', [8], 'item width depth height look slots station light_m', {'look': 'PropLook'})
+        path = f"{row['source']['path']}:{row['source']['line']} 配方材料"
+        ingredients = []
+        for node in row['ingredients']:
+            item, count = fields(node, [2], path)
+            ingredients.append({'item': literal(item, str, path), 'count': literal(count, NUMBER, path)})
+        row['ingredients'] = ingredients
+    catalog['props'] = rows('src/placeables.cpp', 'PROPS', [8], [
+        ('item', str), ('width', NUMBER), ('depth', NUMBER), ('height', NUMBER), ('look', 'PropLook'),
+        ('slots', NUMBER), ('station', (int, dict)), ('light_m', NUMBER),
+    ])
     for row in catalog['props']:
         row['id'] = row['item']
         row['station'] = None if row['station'] == -1 else enum(row['station'], 'Station', '可放置物')
-    catalog['pieces'] = rows('src/build_pieces.cpp', 'pieces::DEFS', [4], 'item role slot material', {'role': 'PieceRole', 'slot': 'PieceSlot', 'material': 'PartMaterial'})
+    catalog['pieces'] = rows('src/build_pieces.cpp', 'pieces::DEFS', [4], [
+        ('item', str), ('role', 'PieceRole'), ('slot', 'PieceSlot'), ('material', 'PartMaterial'),
+    ])
     for row in catalog['pieces']:
         row['id'] = row['item']
-    catalog['buildings'] = rows('src/buildings.cpp', 'DEFS', [7, 8, 9], 'id name width_m depth_m plinth_m wall_m roof_m levels house', defaults=(1, True))
-    catalog['modules'] = rows('src/ship_layout.cpp', 'DEFS', [18], 'kind id name size_x size_y size_z mass thrust bay cargo_deck top_only bottom_only max_count required removable enterable furnish look', {'kind': 'ModuleKind', 'look': 'ModuleLook'})
-    catalog['deposits'] = rows('src/deposit_kinds.cpp', 'KINDS', [13], 'key name form site verb product gather_s base_stock refill_hours look r g b', {'form': 'DepositForm', 'look': 'DepositLook'})
-    catalog['scatters'] = rows('src/deposit_kinds.cpp', 'SCATTER', [13], 'key name verb product gather_s yield refill_hours look solid radius r g b', {'look': 'ScatterLook'})
+    catalog['buildings'] = rows('src/buildings.cpp', 'DEFS', [7, 8, 9], [
+        ('id', str), ('name', str), ('width_m', NUMBER), ('depth_m', NUMBER), ('plinth_m', NUMBER),
+        ('wall_m', NUMBER), ('roof_m', NUMBER), ('levels', NUMBER), ('house', bool),
+    ], defaults=(1, True))
+    catalog['modules'] = rows('src/ship_layout.cpp', 'DEFS', [18], [
+        ('kind', 'ModuleKind'), ('id', str), ('name', str), ('size_x', NUMBER), ('size_y', NUMBER), ('size_z', NUMBER),
+        ('mass', NUMBER), ('thrust', NUMBER), ('bay', NUMBER), ('cargo_deck', bool), ('top_only', bool), ('bottom_only', bool),
+        ('max_count', NUMBER), ('required', (str, type(None))), ('removable', bool), ('enterable', bool), ('furnish', bool), ('look', 'ModuleLook'),
+    ])
+    catalog['deposits'] = rows('src/deposit_kinds.cpp', 'KINDS', [13], [
+        ('key', str), ('name', str), ('form', 'DepositForm'), ('site', str), ('verb', str), ('product', str),
+        ('gather_s', NUMBER), ('base_stock', NUMBER), ('refill_hours', NUMBER), ('look', 'DepositLook'), *color,
+    ])
+    catalog['scatters'] = rows('src/deposit_kinds.cpp', 'SCATTER', [13], [
+        ('key', str), ('name', str), ('verb', str), ('product', str), ('gather_s', NUMBER), ('yield', NUMBER), ('refill_hours', NUMBER),
+        ('look', 'ScatterLook'), ('solid', bool), ('radius', NUMBER), *color,
+    ])
     for collection in ('deposits', 'scatters'):
         for row in catalog[collection]:
             row['id'] = row['key']
             row['color'] = [row.pop(key) for key in ('r', 'g', 'b')]
-    catalog['tools'] = rows('src/crops.cpp', 'TOOLS', [3], 'item products speed')
+    catalog['tools'] = rows('src/crops.cpp', 'TOOLS', [3], [('item', str), ('products', str), ('speed', NUMBER)])
     for row in catalog['tools']:
         row['id'], row['products'] = row['item'], row['products'].split(',')
-    catalog['crops'] = rows('src/crops.cpp', 'CROPS', [6], 'id name seed product grow_factor yield')
+    catalog['crops'] = rows('src/crops.cpp', 'CROPS', [6], [
+        ('id', str), ('name', str), ('seed', str), ('product', str), ('grow_factor', NUMBER), ('yield', NUMBER),
+    ])
     catalog['stations'] = [{'id': key, 'name': name} for key, name in [('HAND', '随身'), ('WORKBENCH', '工作台'), ('KILN', '窑')]]
-    ores = [dict(zip(('subtype', 'item'), fields(node, [2], 'ORES'))) for node in parse_initializer(source['src/deposit_kinds.cpp'], 'ORES')]
-    raw_items = [node.value for node in parse_initializer(source['src/deposit_kinds.cpp'], 'RAW_ITEMS')]
+    deposit_path = 'src/deposit_kinds.cpp'
+    ores = rows(deposit_path, 'ORES', [2], [('subtype', str), ('item', str)])
+    for row in ores:
+        del row['source']
+    raw_items = [literal(node.value, str, deposit_path + ' RAW_ITEMS') for node in parse_initializer(source[deposit_path], 'RAW_ITEMS', deposit_path)]
     products = {row['product'] for row in catalog['recipes']}
     specs = [('Station', 'src/recipes.h'), ('PropLook', 'src/placeables.h'), ('PieceRole', 'src/build_pieces.h'), ('PieceSlot', 'src/build_pieces.h'), ('PartMaterial', 'src/building_parts.h'), ('ModuleKind', 'src/ship_layout.h'), ('ModuleLook', 'src/ship_layout.h'), ('DepositForm', 'src/deposit_kinds.h'), ('DepositLook', 'src/deposit_kinds.h'), ('ScatterLook', 'src/deposit_kinds.h')]
     catalog['meta'] = {
@@ -210,3 +253,20 @@ def load_catalog(repository_root):
         'notes': ['直接导入当前 C++ 常量表；工具草稿不会被游戏加载。', '资源点的空 product 可能表示地标或由既有子类规则决定；工具不补猜采集产物。', 'externalItems 是基线中无制作配方的物品入口（采集、耕作、贸易、改地形等），不表示每样都可野外采集。', '新增 enum、机械行为、船模块类型及资源子类还需要游戏代码实现；草稿仅表达提案。'],
     }
     return catalog
+
+
+def main():
+    parser = argparse.ArgumentParser(description='从 C++ 源码读取工坊目录并输出 JSON')
+    parser.add_argument('repository_root', type=Path)
+    args = parser.parse_args()
+    try:
+        catalog = json.dumps(load_catalog(args.repository_root), ensure_ascii=False, allow_nan=False)
+    except (OSError, ValueError) as error:
+        print(f'读取游戏内容目录失败：{error}', file=sys.stderr)
+        return 1
+    print(catalog)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
