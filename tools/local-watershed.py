@@ -71,6 +71,11 @@ def prepare(a):
  build_hydro_cpp(ctx,a.node,c,climate)
  for key in ('runoff_mm','rain_mm','pet_mm','bfi'):initial[key]=climate[key]
  d=a.output/str(a.node);d.mkdir(parents=True,exist_ok=True);np.savez_compressed(d/'initial.npz',**initial);write(d/'source.json',source)
+ survey=(climate['river']!=0)|(climate['stream']!=0)|(climate['lake']!=0)
+ np.savez_compressed(d/'domain-survey.npz',refine=survey.astype(np.uint8),initial_sha256=hashlib.sha256((d/'initial.npz').read_bytes()).hexdigest())
+ if getattr(a,'survey_resolutions',None):
+  from local_watershed_rock import prepare_surveys
+  prepare_surveys(ctx,d,a.survey_resolutions)
  weather={};planet=planet_obj(ctx);cfg=_core.make_config(flat_config(config))
  for year in range(6):
   w=_core.weather_year(inputs(ctx,a.node,g['inp']),planet,cfg,g['json']['islands'][0]['rim_m'],year)
@@ -102,15 +107,45 @@ def evolve(a):
   if refine.shape!=fields['height'].shape or refine.dtype!=np.uint8 or not np.all((refine==0)|(refine==1)):raise ValueError('refinement mask must be a same-source uint8 0/1 raster')
   refinement_source=dict(path=str(a.refinement_mask.resolve()),sha256=hashlib.sha256(a.refinement_mask.read_bytes()).hexdigest(),scope='mesh selection only; heights and inventories restart from the unchanged pre-window source')
   pilot=dict(refine=refine)
- else:
+ elif (d/'domain-survey.npz').is_file():
+  with np.load(d/'domain-survey.npz') as survey:
+   if str(survey['initial_sha256'])!=hashlib.sha256((d/'initial.npz').read_bytes()).hexdigest():raise ValueError('numerical survey belongs to a different initial terrain')
+   pilot=dict(refine=survey['refine'])
+  refinement_source=dict(scope='river, stream and lake samples from this initial terrain; numerical support only')
+ elif all((ROOT/'build/watershed-20261104/budget'/str(a.node)/name).is_file() for name in ('fields.npz','watershed-shapes.npz','source.json')):
   pilot=ROOT/'build/watershed-20261104/budget'/str(a.node);old=np.load(pilot/'fields.npz');assert np.array_equal(old['island_id'],fields['island_id'])
   refine=np.zeros(fields['height'].shape,dtype=np.uint8);refine.ravel()[np.load(pilot/'watershed-shapes.npz')['cells']]=1
   for b in json.loads((pilot/'source.json').read_text(encoding='utf-8'))['basins']:
    if b['island']==s['island']:refine.ravel()[b['cells']]=1
   refinement_source=dict(scope='legacy pilot river/basin footprints; inspect actual feature coverage before treating this as a spatial control')
   pilot=dict(refine=refine)
+ else:
+  # Older source bundles predate saved survey hints. Rebuild the same initial
+  # hydrologic survey a current prepare would have stored for this island.
+  ctx=_ctx_from_run(str(GEN/'out/seed42'));meta=s['island_metadata'];c=copy.deepcopy(s['config'])
+  c['surface']['enabled']=False;c['watershed']['enabled']=False
+  hints=dict(fields,inp=_node_inputs(ctx,a.node),json=copy.deepcopy(meta),res_km=meta['raster']['res_m']*.001,strat_raw=s['strat_raw'])
+  build_hydro_cpp(ctx,a.node,c,hints)
+  pilot=dict(refine=((hints['river']!=0)|(hints['stream']!=0)|(hints['lake']!=0)).astype(np.uint8))
+  del hints
+  refinement_source=dict(scope='initial numerical river/lake survey reconstructed from archived terrain')
  meta=s['island_metadata'];origin=dict(res_m=meta['raster']['res_m'],x0_km=meta['raster']['origin_km'][0],y0_km=meta['raster']['origin_km'][1])
  start=time.monotonic();mesh=_core.local_mesh_create(fields,pilot,s['strat_raw'][s['island']],s['island'],a.refinement,origin)
+ flat=flat_config(s['config']);flat['num']['local.loose_repose']=float(a.loose_repose)
+ flat['num']['local.submerged_bedload']=float(use_submerged)
+ config=_core.make_config(flat);seed=int(meta['meta'].get('seed',42))
+ surveys=getattr(a,'rock_surveys',None)
+ if surveys is None and (d/'rock-surveys.json').is_file():
+  registered=json.loads((d/'rock-surveys.json').read_text('utf8'))
+  surveys=[d/path for path in registered['directories']]
+ if surveys:
+  from local_watershed_rock import condition_surveyed_rock
+  reference=getattr(a,'rock_pilot',None)
+  if reference is None:
+   reference=_core.local_mesh_restore(mesh.state())
+   reference.evolve(config,seed)
+  refinement_source['early_rock']=condition_surveyed_rock(_core,mesh,d,surveys,reference)
+  del reference
  md=mesh.state();print('mesh',a.node,a.refinement,'nodes',len(md['nodes']),'triangles',len(md['triangles']),'cells',len(md['cell_metrics']),flush=True)
  del md  # The detached inspection arrays are not the native mesh's live stock.
  out=d/f'refine-{a.refinement}';out.mkdir(parents=True,exist_ok=True)
@@ -120,15 +155,13 @@ def evolve(a):
  write(out/'evolve-info.json',dict(pid=os.getpid(),node=a.node,refinement=a.refinement,model_id=model_id,kernel_sha256=kernel_sha,initial_sha256=hashlib.sha256((d/'initial.npz').read_bytes()).hexdigest(),source_sha256=hashlib.sha256((d/'source.json').read_bytes()).hexdigest(),refinement_source=refinement_source,window_yr=s['config']['surface']['window_yr'],loose_repose=a.loose_repose,submerged_bedload_model=submerged_model,command=sys.argv))
  def progress(step,years):
   seconds=time.monotonic()-start;write(out/'solid-progress.json',dict(pid=os.getpid(),step=step,years=years,seconds=seconds));print(a.node,a.refinement,'accepted step',step,'years',years,'seconds',seconds,flush=True)
- flat=flat_config(s['config']);flat['num']['local.loose_repose']=float(a.loose_repose)
- flat['num']['local.submerged_bedload']=float(use_submerged)
- ledger=mesh.evolve(_core.make_config(flat),42,progress);save_mesh(mesh,out)
+ ledger=mesh.evolve(config,seed,progress);save_mesh(mesh,out)
  write(out/'solid-ledger.json',dict(**ledger,model_id=model_id,seconds=time.monotonic()-start,kernel_sha256=kernel_sha,loose_repose=a.loose_repose,loose_repose_model_id=_core.local_loose_repose_model_id() if a.loose_repose else None,loose_friction_deg=s['config']['surface']['slide_friction_deg'] if a.loose_repose else None,submerged_bedload_model=submerged_model))
  print('evolved',a.node,a.refinement,json.dumps(ledger),flush=True)
 
 def appearance(a):
  d=a.output/str(a.node);s=json.loads((d/'source.json').read_text(encoding='utf-8'));g=dict(np.load(d/'initial.npz'));ctx=_ctx_from_run(str(GEN/'out/seed42'))
- g.update(inp=_node_inputs(ctx,a.node),json=copy.deepcopy(s['island_metadata']),res_km=.1,strat_raw=s['strat_raw'])
+ g.update(inp=_node_inputs(ctx,a.node),json=copy.deepcopy(s['island_metadata']),res_km=s['island_metadata']['raster']['res_m']*.001,strat_raw=s['strat_raw'])
  c=copy.deepcopy(s['config']);c['surface']['enabled']=False;c['watershed']['enabled']=False
  build_hydro_cpp(ctx,a.node,c,g)
  np.savez_compressed(d/'appearance.npz',landcover=g['landcover'],lith=g['lith'])
@@ -237,6 +270,9 @@ def main():
  p.add_argument('--refinement-levels',type=Path,help='evolve使用同源四边形uint8档位1/2/4/8/16；共享边一致，不叠加旧二值提示的整格halo')
  p.add_argument('--loose-repose',action='store_true',help='evolve条件试验：按现有摩擦角逐步守恒搬运松散砂砾，不移动岩床；未标定，不用于事后拼断面')
  p.add_argument('--submerged-bedload',action=argparse.BooleanOptionalAction,default=None,help='evolve按来水、粗粒粒径和输沙能力分配洼地来沙，缺省沿用源配置')
+ p.add_argument('--survey-resolutions',type=float,nargs=2,metavar=('METRES_A','METRES_B'),help='prepare生成同岛两份独立早期岩面，evolve自动核对湖盆露岩')
+ p.add_argument('--rock-surveys',type=Path,nargs=2,metavar=('SURVEY_A','SURVEY_B'),help='evolve从两个独立的细格早期岩面核对原生地形')
+ p.add_argument('--rock-pilot',type=Path,help='配合 --rock-surveys，只在已有湖盆的露岩处复核，并逐个原始地形格守恒')
  p.add_argument('--water-threads',type=int,choices=range(1,33),default=1,help='water残差计算线程数；保持每格原有求和顺序及原接受阈值')
  p.add_argument('--water-active-set',choices=('full','front'),help='固定集水交接内核的数值控制体集合；默认full，front用于同一方程的干湿前缘核对；旧内核拒绝此显式选项')
  p.add_argument('--water-linear-solver',choices=('blocks','global'),help='同一方程的线性求解；新核默认按Jacobian实际依赖分块，global保留原方法核对；旧核拒绝显式选项')
@@ -244,5 +280,7 @@ def main():
  a=p.parse_args()
  if a.water_audit_region and a.action!='water':p.error('--water-audit-region only applies to water')
  if a.submerged_bedload is not None and a.action!='evolve':p.error('--submerged-bedload only applies to evolve')
+ if (a.rock_surveys or a.rock_pilot) and a.action!='evolve':p.error('--rock-surveys and --rock-pilot only apply to evolve')
+ if a.survey_resolutions and a.action!='prepare':p.error('--survey-resolutions only applies to prepare')
  {'prepare':prepare,'evolve':evolve,'hydraulic':hydraulic,'water':hydro,'appearance':appearance}[a.action](a)
 if __name__=='__main__':main()

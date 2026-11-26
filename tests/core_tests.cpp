@@ -7557,6 +7557,7 @@ void test_dev_manual() {
     check(manual_text.find("fit_workwear.py")!=std::string::npos && studio_text.find("publish_workwear.py")!=std::string::npos,"作者工作服余量精修有版本登记操作说明");
     check(manual_text.find("tools/watershed-sample.py --help")!=std::string::npos && manual_text.find("res://tests/watershed_view.gd")!=std::string::npos,"完整流域样板有源输入与同版游戏验收入口");
     check(manual_text.find("tools/check-world-water.py --help")!=std::string::npos && manual_text.find("shipped_lake_shores")!=std::string::npos,"全星球源数据与细版湖岸有核对入口");
+    check(manual_text.find("--survey-resolutions")!=std::string::npos && manual_text.find("--rock-pilot")!=std::string::npos,"双分辨率湖岸岩层调查有操作说明");
     check(manual_text.find("tools/watershed-volume-audit.py --help")!=std::string::npos,"三维河床体积独立量测有操作手册入口");
     check(manual_text.find("tools/local-watershed.py --help")!=std::string::npos && manual_text.find("tools/local-watershed-package.py --help")!=std::string::npos && manual_text.find("--loose-repose")!=std::string::npos && manual_text.find("--water-threads")!=std::string::npos && manual_text.find("--refinement-levels")!=std::string::npos && manual_text.find("--refinements")!=std::string::npos && manual_text.find("--opening-only")!=std::string::npos,"局部守恒演化与河湖库存样板有操作手册入口");
     check(manual_text.find("tools/local-watershed-audit.py --help")!=std::string::npos && manual_text.find("--case-gauge surface-outlet")!=std::string::npos,"河湖库存与实际连通路径有量测入口");
