@@ -169,9 +169,10 @@ double WorldTerrain::detail(double p_x, double p_z) const {
     return g.source_landscape ? std::clamp(out, -3.0, 3.0) : out;
 }
 
-double WorldTerrain::base_height(double p_x, double p_z) const {
+double WorldTerrain::base_height(double p_x, double p_z, double *r_pond) const {
     const WorldGrid &g = *grid;
     const double h = g.height_at(p_x, p_z);
+    if (r_pond) *r_pond = 0.0;
     if (!calm) {
         return h;
     }
@@ -186,6 +187,11 @@ double WorldTerrain::base_height(double p_x, double p_z) const {
         return a + (b - a) * tr;
     };
     auto rim = [&](size_t k) { return m[k] == CALM_RIM ? 1.0 : 0.0; };
+    if (r_pond && (m[k00] == CALM_POND || m[k01] == CALM_POND || m[k10] == CALM_POND || m[k11] == CALM_POND)) {
+        const auto island = g.island[g.nearest_cell(p_x,p_z)];
+        auto pond = [&](size_t k) { return m[k] == CALM_POND && g.island[k] == island ? 1.0 : 0.0; };
+        *r_pond = lerp2(pond(k00),pond(k01),pond(k10),pond(k11));
+    }
     const double w = lerp2(rim(k00), rim(k01), rim(k10), rim(k11));
     if (w <= 0.0) {
         return h;
@@ -216,10 +222,16 @@ TerrainSample WorldTerrain::sample_raw(double p_x, double p_z) const {
         s.stream = level>s.top && kind!=3;
         s.bed=s.stream ? 1.0f:0.0f;s.bank=s.bed;
     } else if (rivers && rivers->from_source()) {
-        const RiverGround ground = rivers->ground(p_x, p_z, base_height(p_x, p_z), detail(p_x, p_z));
-        s.top = ground.top;
+        double pond = 0.0;
+        const double base = base_height(p_x, p_z, &pond), detail_m = detail(p_x, p_z);
+        const RiverGround ground = rivers->ground(p_x, p_z, base, detail_m);
+        // A broad source floodplain can extend across a separate surveyed lake.
+        // Preserve its measured bed outside the river's own channel. Bilinear
+        // lake membership joins the two surfaces continuously between samples.
+        const double keep_bed = pond * (1.0 - ground.bed);
+        s.top = ground.top - keep_bed * std::max(0.0,ground.top - (base + detail_m));
         s.bed = ground.bed;
-        s.bank = ground.bank;
+        s.bank = float(ground.bank * (1.0 - keep_bed));
     } else {
         RiverHit hits[WorldRivers::MAX_HITS];
         const int n_hits = rivers ? rivers->near(p_x, p_z, hits, WorldRivers::MAX_HITS) : 0;

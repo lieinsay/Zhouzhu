@@ -125,7 +125,7 @@ public:
 
     double coast_noise(double p_x, double p_z) const; // 约 [-1, 1]
     double detail(double p_x, double p_z) const; // 米
-    double base_height(double p_x, double p_z) const; // 栅格高程的插值（Catmull-Rom；湖塘的塘岸那一圈不低于格间线性内插，见 set_calm_cells），不含细节
+    double base_height(double p_x, double p_z, double *r_pond = nullptr) const; // 源高程插值，同时可返回本岛湖底格心的连续权重
     TerrainSample sample(double p_x, double p_z) const;
     // 不算停机坪的原地形（码头选址就在它上面量）
     TerrainSample sample_raw(double p_x, double p_z) const;
