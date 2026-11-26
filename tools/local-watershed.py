@@ -83,19 +83,38 @@ def prepare(a):
    if isinstance(value,(list,np.ndarray)) and np.asarray(value).dtype.kind!='O':weather[f'{key}_{year}']=np.asarray(value)
   if year==0:weather['reference_temp_c']=np.asarray(w['daily']['temp_c'])
  np.savez_compressed(d/'weather.npz',**weather)
- inp=g['inp'];write(d/'weather-source.json',dict(climate_rain_mm=inp['precip']*inp['precip_mm_ref'],reference_height_m=inp['height_m'],lapse_c_km=inp['lapse_c_per_km'],res_m=100.,day_seconds=86400.,years=6))
+ inp=g['inp'];write(d/'weather-source.json',dict(climate_rain_mm=inp['precip']*inp['precip_mm_ref'],reference_height_m=inp['height_m'],lapse_c_km=inp['lapse_c_per_km'],res_m=g['json']['raster']['res_m'],day_seconds=86400.,years=6))
  print('prepared',a.node,sorted(initial),flush=True)
+
+def previous_domain_hint(node,island,ids):
+ archive=ROOT/'build/watershed-20261104/budget'/str(node)
+ if not all((archive/k).is_file() for k in ('fields.npz','watershed-shapes.npz','source.json')):return None
+ with np.load(archive/'fields.npz') as old:
+  if not np.array_equal(old['island_id'],ids):return None
+ refine=np.zeros(ids.shape,dtype=np.uint8)
+ with np.load(archive/'watershed-shapes.npz') as shapes:refine.ravel()[shapes['cells']]=1
+ for basin in json.loads((archive/'source.json').read_text('utf8'))['basins']:
+  if basin['island']==island:refine.ravel()[basin['cells']]=1
+ return refine
 
 def evolve(a):
  if a.loose_repose and not hasattr(_core,'local_loose_repose_model_id'):raise RuntimeError('请重编支持显式松散砂砾守恒搬运的原生内核；旧内核不能静默忽略该试验')
  if not hasattr(_core,'local_solid_model_id'):raise RuntimeError('请重编包含岩溶送沙点上限及有限岩石供沙的原生内核；旧演化核只能保留作诊断，不能静默生成本批样板')
  model_id=_core.local_solid_model_id()
- d=a.output/str(a.node);s=json.loads((d/'source.json').read_text(encoding='utf-8'));fields=dict(np.load(d/'initial.npz'))
+ d=a.output/str(a.node);s=json.loads((d/'source.json').read_text(encoding='utf-8'))
+ with np.load(d/'initial.npz') as initial:fields=dict(initial)
+ with (d/'initial.npz').open('rb') as initial:initial_sha=hashlib.file_digest(initial,'sha256').hexdigest()
  requested_submerged=getattr(a,'submerged_bedload',None)
  use_submerged=requested_submerged if requested_submerged is not None else bool(s['config'].get('local',{}).get('submerged_bedload',False))
  if use_submerged and not hasattr(_core,'local_submerged_bedload_model_id'):
   raise RuntimeError('请重编支持过水洼地来沙计算的生成器内核')
  submerged_model=_core.local_submerged_bedload_model_id() if use_submerged else None
+ saved_hint=None
+ if not a.refinement_mask and not a.refinement_levels and (d/'domain-survey.npz').is_file():
+  with np.load(d/'domain-survey.npz') as survey:
+   if str(survey['initial_sha256'])==initial_sha:
+    candidate=survey['refine']
+    if candidate.shape==fields['height'].shape and candidate.dtype==np.uint8:saved_hint=candidate
  if a.refinement_levels:
   if a.refinement_mask:raise ValueError('choose --refinement-mask or --refinement-levels, not both')
   if not hasattr(_core,'local_mesh_levels_model_id'):raise RuntimeError('请重编支持共享边分档网格的内核；旧内核不能静默忽略数值档位')
@@ -107,16 +126,10 @@ def evolve(a):
   if refine.shape!=fields['height'].shape or refine.dtype!=np.uint8 or not np.all((refine==0)|(refine==1)):raise ValueError('refinement mask must be a same-source uint8 0/1 raster')
   refinement_source=dict(path=str(a.refinement_mask.resolve()),sha256=hashlib.sha256(a.refinement_mask.read_bytes()).hexdigest(),scope='mesh selection only; heights and inventories restart from the unchanged pre-window source')
   pilot=dict(refine=refine)
- elif (d/'domain-survey.npz').is_file():
-  with np.load(d/'domain-survey.npz') as survey:
-   if str(survey['initial_sha256'])!=hashlib.sha256((d/'initial.npz').read_bytes()).hexdigest():raise ValueError('numerical survey belongs to a different initial terrain')
-   pilot=dict(refine=survey['refine'])
+ elif saved_hint is not None:
+  pilot=dict(refine=saved_hint)
   refinement_source=dict(scope='river, stream and lake samples from this initial terrain; numerical support only')
- elif all((ROOT/'build/watershed-20261104/budget'/str(a.node)/name).is_file() for name in ('fields.npz','watershed-shapes.npz','source.json')):
-  pilot=ROOT/'build/watershed-20261104/budget'/str(a.node);old=np.load(pilot/'fields.npz');assert np.array_equal(old['island_id'],fields['island_id'])
-  refine=np.zeros(fields['height'].shape,dtype=np.uint8);refine.ravel()[np.load(pilot/'watershed-shapes.npz')['cells']]=1
-  for b in json.loads((pilot/'source.json').read_text(encoding='utf-8'))['basins']:
-   if b['island']==s['island']:refine.ravel()[b['cells']]=1
+ elif (refine:=previous_domain_hint(a.node,s['island'],fields['island_id'])) is not None:
   refinement_source=dict(scope='legacy pilot river/basin footprints; inspect actual feature coverage before treating this as a spatial control')
   pilot=dict(refine=refine)
  else:
@@ -137,15 +150,22 @@ def evolve(a):
  surveys=getattr(a,'rock_surveys',None)
  if surveys is None and (d/'rock-surveys.json').is_file():
   registered=json.loads((d/'rock-surveys.json').read_text('utf8'))
-  surveys=[d/path for path in registered['directories']]
- if surveys:
-  from local_watershed_rock import condition_surveyed_rock
-  reference=getattr(a,'rock_pilot',None)
-  if reference is None:
-   reference=_core.local_mesh_restore(mesh.state())
-   reference.evolve(config,seed)
-  refinement_source['early_rock']=condition_surveyed_rock(_core,mesh,d,surveys,reference)
-  del reference
+  if registered.get('source_initial_sha256')==initial_sha:surveys=[d/path for path in registered['directories']]
+ registration=getattr(a,'rock_registration',None)
+ if not registration and not surveys and not getattr(a,'rock_pilot',None) and (d/'registered-rock.json').is_file():
+  previous=json.loads((d/'registered-rock.json').read_text('utf8'))
+  if previous.get('inputs',{}).get('initial')==initial_sha:registration=d/previous['directory']
+ if registration:
+  from local_watershed_rock import apply_registration
+  refinement_source['early_rock']=apply_registration(_core,mesh,registration,a.node,s['island'],initial_sha)
+ elif surveys:
+  from local_watershed_rock import registered_rock
+  def reference_mesh(spacing):
+   if spacing==a.refinement:return _core.local_mesh_restore(mesh.state())
+   support={'levels':np.minimum(pilot['levels'],spacing)} if 'levels' in pilot else pilot
+   return _core.local_mesh_create(fields,support,s['strat_raw'][s['island']],s['island'],spacing,origin)
+  refinement_source['early_rock']=registered_rock(_core,mesh,reference_mesh,d,s,initial_sha,surveys,a.refinement,getattr(a,'rock_pilot',None),config,seed)
+ elif getattr(a,'rock_pilot',None):raise ValueError('参考床面需要配合同一初态的两份岩层调查')
  md=mesh.state();print('mesh',a.node,a.refinement,'nodes',len(md['nodes']),'triangles',len(md['triangles']),'cells',len(md['cell_metrics']),flush=True)
  del md  # The detached inspection arrays are not the native mesh's live stock.
  out=d/f'refine-{a.refinement}';out.mkdir(parents=True,exist_ok=True)
@@ -273,6 +293,7 @@ def main():
  p.add_argument('--survey-resolutions',type=float,nargs=2,metavar=('METRES_A','METRES_B'),help='prepare生成同岛两份独立早期岩面，evolve自动核对湖盆露岩')
  p.add_argument('--rock-surveys',type=Path,nargs=2,metavar=('SURVEY_A','SURVEY_B'),help='evolve从两个独立的细格早期岩面核对原生地形')
  p.add_argument('--rock-pilot',type=Path,help='配合 --rock-surveys，只在已有湖盆的露岩处复核，并逐个原始地形格守恒')
+ p.add_argument('--rock-registration',type=Path,help='evolve 在新的计算网格上复用同一份已登记的早期岩层，重新从初态演化')
  p.add_argument('--water-threads',type=int,choices=range(1,33),default=1,help='water残差计算线程数；保持每格原有求和顺序及原接受阈值')
  p.add_argument('--water-active-set',choices=('full','front'),help='固定集水交接内核的数值控制体集合；默认full，front用于同一方程的干湿前缘核对；旧内核拒绝此显式选项')
  p.add_argument('--water-linear-solver',choices=('blocks','global'),help='同一方程的线性求解；新核默认按Jacobian实际依赖分块，global保留原方法核对；旧核拒绝显式选项')
@@ -280,7 +301,8 @@ def main():
  a=p.parse_args()
  if a.water_audit_region and a.action!='water':p.error('--water-audit-region only applies to water')
  if a.submerged_bedload is not None and a.action!='evolve':p.error('--submerged-bedload only applies to evolve')
- if (a.rock_surveys or a.rock_pilot) and a.action!='evolve':p.error('--rock-surveys and --rock-pilot only apply to evolve')
+ if (a.rock_surveys or a.rock_pilot or a.rock_registration) and a.action!='evolve':p.error('岩层登记和复用选项仅用于 evolve')
+ if a.rock_registration and (a.rock_surveys or a.rock_pilot):p.error('已登记的岩层与新调查、参考湖盆只能选择一项来源')
  if a.survey_resolutions and a.action!='prepare':p.error('--survey-resolutions only applies to prepare')
  {'prepare':prepare,'evolve':evolve,'hydraulic':hydraulic,'water':hydro,'appearance':appearance}[a.action](a)
 if __name__=='__main__':main()

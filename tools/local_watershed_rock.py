@@ -1,6 +1,7 @@
 """将同一座岛两个独立分辨率的早期岩层登记到原网格。地形修正由原生内核执行。"""
 import hashlib
 import json
+import math
 from pathlib import Path
 import tempfile
 
@@ -13,13 +14,92 @@ def file_hash(path):
 
 
 def publish_json(path,value):
-    with tempfile.NamedTemporaryFile(dir=path.parent,suffix='.tmp',mode='w',encoding='utf8',delete=False) as f:
-        temporary=Path(f.name)
-        json.dump(value,f,ensure_ascii=False,indent=2,allow_nan=False)
+    temporary=None
     try:
+        with tempfile.NamedTemporaryFile(dir=path.parent,suffix='.tmp',mode='w',encoding='utf8',delete=False) as f:
+            temporary=Path(f.name)
+            json.dump(value,f,ensure_ascii=False,indent=2,allow_nan=False)
         temporary.replace(path)
     finally:
-        temporary.unlink(missing_ok=True)
+        if temporary:temporary.unlink(missing_ok=True)
+
+
+def read_json(path):
+    return json.loads(path.read_text('utf8'))
+
+
+def apply_registration(core, mesh, directory, node, island, fingerprint):
+    directory=Path(directory)
+    record=read_json(directory/'source.json')
+    if (record['role'],record['node'],record['island'],record['initial_sha256'])!=('registered-initial-rock',node,island,fingerprint):
+        raise ValueError('登记岩层和要演化的岛屿初态不一致')
+    for name,key in [('mesh.npz','mesh_sha256'),('rock-adjustment.npz','adjustment_sha256'),('mesh.json','metadata_sha256')]:
+        if (key!='metadata_sha256' or key in record) and file_hash(directory/name)!=record[key]:
+            raise ValueError('登记岩层文件与来源记录不一致')
+    with np.load(directory/'mesh.npz') as data:state=dict(data)
+    state.update(read_json(directory/'mesh.json'))
+    surveyed=core.local_mesh_restore(state)
+    with np.load(directory/'rock-adjustment.npz') as data:transfer=mesh.apply_registered_rock(surveyed,data['delta'])
+    return {**record['registration'],'registered_initial':str(directory.resolve()),'registered_mesh_sha256':record['mesh_sha256'],
+            'registered_adjustment_sha256':record['adjustment_sha256'],'transfer':transfer}
+
+
+def registered_rock(core, mesh, make_reference, source_dir, source, fingerprint, surveys, requested_refinement, pilot, config, seed):
+    node=source['island_metadata']['meta']['node'];island=source['island']
+    signatures=[]
+    for folder in map(Path,surveys):
+        spec=read_json(folder/'result.json')
+        if spec['source_initial_sha256']!=fingerprint or (spec['node'],spec['island'])!=(node,island) or file_hash(folder/'rock.npz')!=spec['rock_sha256']:
+            raise ValueError('岩层资料与要演化的岛屿初态不对应')
+        # Registration includes the geographic shift and source spacing, as well as the rock image.
+        signatures.append((float(spec['res_m']),file_hash(folder/'result.json')))
+    signatures.sort()
+    native_spacing=float(source['island_metadata']['raster']['res_m'])
+    if len(signatures)!=2 or not 0<signatures[0][0]<signatures[1][0]<native_spacing:
+        raise ValueError('岩层登记需要两种小于原生格距的实测格距')
+    if pilot:
+        pilot=Path(pilot)
+        physical_source=pilot/'parent-vertices.npz' if (pilot/'parent-vertices.npz').is_file() else pilot/'mesh.npz'
+        pilot_key=file_hash(physical_source)
+        if physical_source.name=='mesh.npz':pilot_key+=':'+file_hash(pilot/'mesh.json')
+    else:pilot_key='native-evolved-reference'
+    # Explicit choices of survey or physical pilot start an independent geological input.
+    # Changing numerical spacing in subsequent trials keeps the established input.
+    signature=dict(initial=fingerprint,node=node,island=island,raster=source['island_metadata']['raster'],
+                   strata=source['strat_raw'][island],soil_scale=source['config']['surface']['h_star_m'],surveys=signatures,pilot=pilot_key,
+                   registration_method='exposed-native-columns-v1')
+    key=hashlib.sha256(json.dumps(signature,sort_keys=True).encode()).hexdigest()
+    cache=source_dir/'rock-registrations';cache.mkdir(exist_ok=True)
+    directory=cache/key
+    if not (directory/'source.json').is_file():
+        # Finer solver cells add quadrature points, not independent geology. Stop the reference
+        # at two samples per shortest survey spacing, rounded down to a supported dyadic level.
+        cap=2**math.floor(math.log2(2*native_spacing/signatures[0][0]))
+        spacing=min(requested_refinement,cap)
+        reference=make_reference(spacing)
+        before=reference.state()['nodes'][:,2].copy()
+        if pilot is None:
+            physical=core.local_mesh_restore(reference.state())
+            physical.evolve(config,seed)
+        else:physical=pilot
+        receipt=condition_surveyed_rock(core,reference,source_dir,surveys,physical)
+        del physical
+        state=reference.state()
+        with tempfile.TemporaryDirectory(dir=cache) as temporary:
+            stage=Path(temporary)/'ready';stage.mkdir()
+            np.savez_compressed(stage/'mesh.npz',**{k:v for k,v in state.items() if isinstance(v,np.ndarray)})
+            publish_json(stage/'mesh.json',{k:v for k,v in state.items() if not isinstance(v,np.ndarray)})
+            np.savez_compressed(stage/'rock-adjustment.npz',delta=state['nodes'][:,2]-before)
+            publish_json(stage/'source.json',dict(role='registered-initial-rock',initial_sha256=fingerprint,node=node,island=island,
+                         mesh_sha256=file_hash(stage/'mesh.npz'),metadata_sha256=file_hash(stage/'mesh.json'),
+                         adjustment_sha256=file_hash(stage/'rock-adjustment.npz'),registration=receipt,
+                         maximum_subdivision=spacing,inputs=signature,pilot_configuration_sha256=file_hash(source_dir/'source.json')))
+            try:stage.rename(directory)
+            except OSError:
+                if not (directory/'source.json').is_file():raise
+    result=apply_registration(core,mesh,directory,node,island,fingerprint)
+    publish_json(source_dir/'registered-rock.json',dict(directory=str(directory.relative_to(source_dir)),inputs=signature))
+    return result
 
 
 def condition_surveyed_rock(core, mesh, source_directory, surveys, pilot):

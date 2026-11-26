@@ -21,10 +21,10 @@ def main():
  data=(a.package/'watershed.bin').read_bytes();count=struct.unpack_from('<I',data,4)[0]
  offset,columns={b'ZWS1':(8,14),b'ZWS2':(8,17),b'ZWS3':(12,17),b'ZWS4':(20,17)}[data[:4]]
  faces=np.frombuffer(data,dtype='<f8',offset=offset,count=count*columns).reshape(count,columns)[:,:14].copy()
- x0=j['raster']['origin_km'][0]*1000+50;z0=-j['raster']['origin_km'][1]*1000+50
+ res=j['raster']['res_m'];x0=j['raster']['origin_km'][0]*1000+res*.5;z0=-j['raster']['origin_km'][1]*1000+res*.5
  valid=[r for r in report['readings'] if r['bed'] is not None]
  q=np.array([[r['x'],r['z'],island] for r in valid],dtype=np.float64)
- native=_core.watershed_geometry_probe(np.ascontiguousarray(g['surface_ground_m']),g['island_id'],x0,z0,100.,faces,q)
+ native=_core.watershed_geometry_probe(np.ascontiguousarray(g['surface_ground_m']),g['island_id'],x0,z0,res,faces,q)
  ground_error=np.array([abs(r['bed']-native[n,0]) for n,r in enumerate(valid)])
  water_error=[abs(r['water']['level']-native[n,1]) for n,r in enumerate(valid) if r['water']]
  missing_wet=sum(native[n,1]>native[n,0]+1e-8 and not r['water'].get('wet',False) for n,r in enumerate(valid))
