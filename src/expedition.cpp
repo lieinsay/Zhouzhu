@@ -1171,6 +1171,11 @@ bool Expedition::apply_shift(const std::vector<Vector3 *> &p_extra) {
     if (!map || !map->map_shift_begin(s)) {
         return false;
     }
+    apply_prepared_shift(s, p_extra);
+    return true;
+}
+
+void Expedition::apply_prepared_shift(const MapShift &s, const std::vector<Vector3 *> &p_extra) {
     const uint64_t t0 = Time::get_singleton()->get_ticks_usec();
     // 人与船：位置经真球面换过去，朝向、速度、视线转该点处的那一点点角度（绕竖直轴）；相机挂在它们下面，跟着走
     const Vector3 at = player->get_global_position();
@@ -1210,7 +1215,6 @@ bool Expedition::apply_shift(const std::vector<Vector3 *> &p_extra) {
     map->map_shift_commit();
     shifts++;
     last_shift_ms = double(Time::get_singleton()->get_ticks_usec() - t0) / 1000.0;
-    return true;
 }
 
 void Expedition::_physics_process(double p_delta) {
@@ -1669,6 +1673,8 @@ bool Expedition::request_planet_jump(int p_node) {
     jump_stage = JUMP_PREPARE;
     jump_t0 = Time::get_singleton()->get_ticks_usec();
     jump_progress = 0.0;
+    jump_prepared_ms = 0.0;
+    jump_where = String();
     jump_text = vformat(String(U"准备去群 #%d"), p_node);
     set_map_open(false);
     return true;
@@ -1678,11 +1684,11 @@ void Expedition::cancel_planet_jump() {
     if (jump_stage == JUMP_IDLE) {
         return;
     }
-    map->map_jump_end();
     finish_jump(false, String(U"不去了"));
 }
 
 void Expedition::finish_jump(bool p_ok, const String &p_why) {
+    map->map_jump_end();
     const double total = double(Time::get_singleton()->get_ticks_usec() - jump_t0) / 1000.0;
     last_jump = Dictionary();
     last_jump["node"] = jump_node;
@@ -1702,14 +1708,14 @@ void Expedition::finish_jump(bool p_ok, const String &p_why) {
 
 void Expedition::update_jump() {
     if (jump_stage == JUMP_PREPARE) {
-        const int state = map->map_jump_poll(jump_progress, jump_text);
-        if (state < 0) {
-            const String why = jump_text;
-            map->map_jump_end();
-            finish_jump(false, why);
+        const GroupJumpProgress status = map->map_jump_progress();
+        jump_progress = status.fraction;
+        jump_text = status.text;
+        if (status.state == GroupJumpProgress::State::FAILED) {
+            finish_jump(false, status.text);
             return;
         }
-        if (state == 0) {
+        if (status.state == GroupJumpProgress::State::PREPARING) {
             return;
         }
         if (helm.get_state() != Helm::ON_FOOT) {
@@ -1717,22 +1723,17 @@ void Expedition::update_jump() {
             return;
         }
         jump_prepared_ms = double(Time::get_singleton()->get_ticks_usec() - jump_t0) / 1000.0;
-        // 换锚（人、船、摆出来的东西、落脚点都经真球面换到那一群的平面），再摆到落点
-        if (!map->map_jump_commit() || !apply_shift()) {
-            map->map_jump_end();
-            finish_jump(false, String(U"换不过去"));
+        const auto arrival = map->map_prepare_jump_arrival();
+        if (!arrival) {
+            finish_jump(false, String(U"换锚或落点准备失败"));
             return;
         }
-        Transform3D spawn, berth;
-        bool has_berth = false;
-        if (!map->map_jump_landing(spawn, berth, has_berth, jump_where)) {
-            map->map_jump_end();
-            finish_jump(false, String(U"找不到落点"));
-            return;
-        }
+        apply_prepared_shift(arrival->shift);
+        const Transform3D &spawn = arrival->landing.spawn;
+        jump_where = arrival->landing.where;
         farm_hand.stand_down();
-        if (ship && has_berth) {
-            ship->place_at(berth); // 船跟着去，停在那个码头的泊位上
+        if (ship && arrival->landing.berth) {
+            ship->place_at(*arrival->landing.berth);
         }
         jump_spawn = spawn.origin;
         player->set_global_position(jump_spawn + Vector3(0, 0.1f, 0));
@@ -1747,13 +1748,16 @@ void Expedition::update_jump() {
     }
     if (jump_stage == JUMP_LAND) {
         // 脚下的碰撞挂上以前人别掉下去（宿主等落点周围的叶块挂齐才说好了，一般一帧就过）
-        if (!map->map_footing(jump_spawn) && jump_land_frames < 600) {
+        if (!map->map_footing(jump_spawn)) {
+            if (jump_land_frames >= 600) {
+                finish_jump(false, String(U"落点碰撞未就绪"));
+                return;
+            }
             player->set_global_position(jump_spawn + Vector3(0, 0.1f, 0));
             player->set_velocity(Vector3());
             jump_land_frames++;
             return;
         }
-        map->map_jump_end();
         finish_jump(true, String());
     }
 }

@@ -4,6 +4,8 @@ extends SceneTree
 ## 已获准可见验收时，去掉 --headless，末尾加 -- --shots-dir=<目录>，保存四张实际渲染截图。
 ## 截图可加 --preview-only：验收 #3980 的已有粗图与宽/窄布局后退出，不再生成细包或跨群跳转。
 ## --failure-only 只验收 #4 无细包且禁止生成时的真实失败提示，不重复跨群成功流程。
+## --shipped-retry 用仓库的真实细包验收取消和重试，以及从 M 地图落到新锚群。
+## --far-anchor-only 用真实岛群与隔离分档设置验证远距自动换锚。
 ## 直接实例化剧情场景，并在进树前隔离写目录，不调用会准备正式剧情存档的换图入口。
 ## 退出码：0 通过，1 失败；总超时及单次跳转超时都按真实时间计算。
 
@@ -37,6 +39,8 @@ var test_world_dir := ""
 var shots_dir := ""
 var preview_only := false
 var failure_only := false
+var shipped_retry := false
+var far_anchor_only := false
 
 
 func _initialize() -> void:
@@ -48,6 +52,10 @@ func _initialize() -> void:
 			preview_only = true
 		elif arg == "--failure-only":
 			failure_only = true
+		elif arg == "--shipped-retry":
+			shipped_retry = true
+		elif arg == "--far-anchor-only":
+			far_anchor_only = true
 	call_deferred("_run")
 
 
@@ -345,6 +353,56 @@ func _run_failure_only(provider: GroupProvider) -> bool:
 	return await _close_focused_map(KEY_ESCAPE)
 
 
+func _run_shipped_retry() -> bool:
+	phase = "开始读取远处的 #6329 细包后取消"
+	const CANCELLED := 6329
+	var anchors: Array[int] = []
+	stream.anchor_changed.connect(func(_previous: int, next: int): anchors.append(next))
+	if not _check(main.request_planet_jump(CANCELLED) and stream.get_jump_node() == CANCELLED and stream.get_group_state(CANCELLED).loading,
+			"仓库里的 #6329 没有启动后台细包载入"):
+		return false
+	main.cancel_planet_jump()
+	var cancelled: Dictionary = main.get_jump_state().last
+	if not _check(stream.get_jump_node() == -1 and stream.get_anchor_node() == 6068 and int(cancelled.node) == CANCELLED and not cancelled.ok,
+			"取消应释放目标并保留原锚点"):
+		return false
+	if not await _open_map() or not await _open_planet_tab() or not await _type_number("6067"):
+		return false
+	_key(KEY_ENTER)
+	await _frames()
+	if not await _wait_for_preview(6067) or not await _jump_selected(6067) or not await _check_walking(6067):
+		return false
+	return _check(anchors == [6067] and stream.get_jump_node() == -1, "取消的加载结果参与了换锚，或成功落地后仍保留请求")
+
+
+func _run_far_anchor(provider: GroupProvider) -> bool:
+	phase = "停在 #6327 实际码头上空，等待远距换锚"
+	const TARGET := 6327
+	var view := main.get_node("PlanetView") as PlanetView
+	var host := main.get_node("PlanetHost") as PlanetHost
+	var dock := host.find_dock_id(TARGET, 1)
+	if not _check(dock >= 0 and provider.is_available(TARGET), "缺少 #6327 的随包主码头"):
+		return false
+	# 普通近景可以先读包，细版留给远距换锚的目标分支。
+	stream.detail_in = 0.0
+	stream.detail_out = 0.0
+	dev.set_god(true)
+	player.global_position = host.get_dock_spawn_by_id(dock).origin + Vector3(0.0, 8000.0, 0.0)
+	var location := view.latlon_at(player.global_position)
+	var deadline := Time.get_ticks_msec() + LAND_TIMEOUT_MS
+	while stream.get_anchor_node() == 6068 and Time.get_ticks_msec() < deadline:
+		await process_frame
+	var stats: Dictionary = stream.get_stats()
+	if not _check(stream.get_anchor_node() == TARGET and int(stats.far_shifts) == 1 and int(stats.far_target) == -1,
+		"没有由远距目标完成一次换锚，或换锚后仍持有旧目标：%s" % stats):
+		return false
+	var old := stream.get_group_world(6068)
+	var active := stream.get_group_world(TARGET)
+	var new_location := view.latlon_at(player.global_position)
+	return _check(location.distance_to(new_location) < 0.0001 and active.is_physics_on() and (not old or not old.is_physics_on()),
+			"自动换锚改变了玩家经纬度，或没有交接两群的碰撞")
+
+
 func _run() -> void:
 	dev = root.get_node_or_null("DeveloperTools") as DevTools
 	if not _check(dev != null, "缺少 DeveloperTools autoload"):
@@ -354,10 +412,13 @@ func _run() -> void:
 	test_world_dir = "user://worlds/e2e_dev_group_jump_%d" % Time.get_ticks_usec()
 	main = STORY.instantiate()
 	var provider: GroupProvider = main.get_node("GroupProvider")
-	provider.world_dir = test_world_dir
-	main.get_node("PlanetView").extra_lods_dir = test_world_dir.path_join("lods")
-	main.get_node("GroupStream").settlements_dir = test_world_dir.path_join("settlements")
-	main.get_node("SiteStream").layout_dir = test_world_dir.path_join("settlements/%d" % StoryStart.get_spawn_node())
+	# 随包测试直接验证读取与换锚，其他用例准备独立存档以供按需生成。
+	var bundled := shipped_retry or far_anchor_only
+	if not bundled:
+		provider.world_dir = test_world_dir
+		main.get_node("PlanetView").extra_lods_dir = test_world_dir.path_join("lods")
+		main.get_node("GroupStream").settlements_dir = test_world_dir.path_join("settlements")
+		main.get_node("SiteStream").layout_dir = test_world_dir.path_join("settlements/%d" % StoryStart.get_spawn_node())
 	root.add_child(main)
 	current_scene = main
 	player = main.get_node("Player")
@@ -365,11 +426,23 @@ func _run() -> void:
 	root.get_node("GameClock").set_paused(true)
 	await _frames()
 	dev.set_god(false)
-	if not _check(provider.get_world_dir() == test_world_dir and provider.can_generate(), "测试世界目录或按需生成配置不可用：%s" % provider.get_problem()):
+	if not bundled and not _check(provider.get_world_dir() == test_world_dir and provider.can_generate(), "测试世界目录或按需生成配置不可用：%s" % provider.get_problem()):
 		return
 	if not await _wait_for_floor() or not _find_controls():
 		return
 	if not _check(stream.get_anchor_node() == 6068, "真实开局不在群 #6068"):
+		return
+	if far_anchor_only:
+		if not await _run_far_anchor(provider):
+			return
+		print("dev_group_jump_e2e: PASS 远距自动换锚至 #6327，真实经纬度与碰撞归属通过")
+		quit(0)
+		return
+	if shipped_retry:
+		if not await _run_shipped_retry():
+			return
+		print("dev_group_jump_e2e: PASS #6329 的后台读取发起后取消，通过 M 地图重试 #6067，锚点、落地、相机与行走正常")
+		quit(0)
 		return
 	if failure_only:
 		if not await _run_failure_only(provider):

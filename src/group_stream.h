@@ -22,6 +22,7 @@
 #include "resource_scatter.h"
 #include "resource_sites.h"
 #include "story_start.h"
+#include "world/group_jump.h"
 #include "world_sites.h"
 
 class FarGroups;
@@ -40,6 +41,11 @@ struct GroupShift {
     godot::Vector3 point(const godot::Vector3 &p_old) const;
     godot::Basis rotation(const godot::Vector3 &p_old) const;
     double yaw(const godot::Vector3 &p_old) const; // 该点处转了多少（弧度，Godot 的 y 转角：朝向的 yaw 加它）
+};
+
+struct GroupJumpArrival {
+    GroupShift shift;
+    GroupJumpLanding landing;
 };
 
 // 岛群的流式（行星计划 P3，计划 4.4）：一个场景一个（world_seed42.tscn），按焦点（人或船）到各群陆地的距离给档——
@@ -99,7 +105,6 @@ public:
         bool placed = false;
         double loaded_at = -1.0; // 载入完的真实时间（秒）
         bool far_hidden = false; // 让 FarGroups 藏起了它的粗版
-        bool pinned = false; // 瞬移要去的：不管多远都载入、升到细版
         GroupMemory memory;
         std::shared_future<std::map<int, std::string>> ledgers_saving; // 细版 → 近景时各村的账在后台存成文本；好了并进 memory.ledgers、存进存档目录
         // 玩家营造的账（切片十一：改地形、搭建件、摆件）：登记时从世界存档目录读（works/<节点>.txt），载入时交给这一群的 GroupWorld，
@@ -155,22 +160,20 @@ private:
     void measure_speed();
     bool canonical_focus() const; // 焦点在锚群平面里没超过对跖点
     void update_far_anchor();
-    void drop_far_target();
     int loads = 0, unloads = 0;
     // 行星天气场（行星计划 P5）：PlanetView 读好了逐日天气包，就挂到载入了的各群的天气模型上（群与群之间的天气、云团从场里取）
     void attach_weather();
     // 跨群瞬移
-    int jump_node = -1;
-    JumpPhase jump_phase = JUMP_NONE;
-    godot::String jump_error;
-    bool jump_landing_set = false;
-    godot::Transform3D jump_spawn; // 落点（那一群的平面）
-    godot::Transform3D jump_berth;
-    bool jump_has_berth = false;
-    godot::String jump_where;
-    double jump_started = 0.0;
-    void update_jump();
-    bool find_landing(Group &r_group);
+    struct JumpRequest {
+        int node;
+        JumpPhase phase;
+        double started;
+        godot::String error;
+        std::optional<GroupJumpLanding> landing;
+    };
+    std::optional<JumpRequest> jump;
+    void advance_jump();
+    static std::optional<GroupJumpLanding> find_landing(const Group &p_group);
     Group *add_group(int p_node, const godot::String &p_dir);
     // 读一群的「登记」（world.json 开头的群心、sites.tsv、粗版的陆地格、存档目录里的账）：只碰文件与纯 C++ 的数据，能在后台线程里做
     std::unique_ptr<Group> make_group(int p_node, const godot::String &p_dir) const;
@@ -249,14 +252,12 @@ public:
     // 测试：直接定下换到某群（它得已经是细版、载入完了）
     bool force_shift_to(int p_node);
 
-    // 跨群瞬移（行星计划 P4）：jump_begin 开始备（没有包就要 GroupProvider 生成）；jump_poll 每帧问——0 还在备 1 好了 −1 失败（r_text 说在做什么 / 为什么）；
-    // 好了以后 jump_commit 定下换锚（挂起，编排接着 apply_shift）；换过去以后 jump_landing 给落点：主码头的停机坪与泊位，没有码头就是邑治（锚群平面）
+    // 跨群瞬移：流式模块推进准备，状态查询只读。取得准备结果后在同一物理帧应用换锚与落点。
     bool jump_begin(int p_node, godot::String &r_why);
-    int jump_poll(double &r_progress, godot::String &r_text);
-    bool jump_commit();
-    bool jump_landing(godot::Transform3D &r_spawn, godot::Transform3D &r_berth, bool &r_has_berth, godot::String &r_where);
+    GroupJumpProgress jump_progress() const;
+    std::optional<GroupJumpArrival> prepare_jump_arrival();
     void jump_end(); // 落地了 / 不去了：放下「要去的」
-    int get_jump_node() const { return jump_node; }
+    int get_jump_node() const { return jump ? jump->node : -1; }
     // { node, phase（0 没有 1 生成 2 载入 3 好了 4 失败）, error, seconds }
     godot::Dictionary get_jump_state() const;
     // 换场景、关窗前：载入着的群的账也存进世界存档目录（离开的群的在离开时就存了）

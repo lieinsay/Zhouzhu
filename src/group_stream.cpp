@@ -374,7 +374,7 @@ void GroupStream::poll_adding() {
 }
 
 void GroupStream::on_group_ready(int p_node, const String &p_dir) {
-    if (!ready || find(p_node) || !planet || p_node < 0 || p_node >= planet->get_planet()->node_count() || p_node == jump_node) {
+    if (!ready || find(p_node) || !planet || p_node < 0 || p_node >= planet->get_planet()->node_count() || p_node == get_jump_node()) {
         return;
     }
     request_add(p_node, p_dir);
@@ -575,7 +575,7 @@ void GroupStream::_process(double p_delta) {
             }
         }
     }
-    update_jump();
+    advance_jump();
     update_placements(false);
     feed_focus();
     reap();
@@ -641,10 +641,13 @@ void GroupStream::update_tiers() {
     std::sort(order.begin(), order.end(), [](const Group *a, const Group *b) { return a->land_distance < b->land_distance; });
     int detail_left = std::max(0, max_detail - 1);
     const Group *a = anchor_group();
+    const Group *shift_target = group_at(pending);
+    const Group *far_shift_target = group_at(far_target);
+    const int jump_target = get_jump_node();
     bool dropped = false; // 这一回已经降了一群（村子的账存成文本、摘节点要一二十毫秒）：别的下一回（0.25 s 后）再降
     for (Group *g : order) {
         Tier want = TIER_FAR;
-        if (g == a || index_of(g) == pending || g->pinned) {
+        if (g == a || g == shift_target || g == far_shift_target || g->node == jump_target) {
             want = TIER_DETAIL;
         } else {
             const double d = g->land_distance;
@@ -925,8 +928,8 @@ void GroupStream::feed_focus() {
         if (&g == a || !g.world || !g.world->is_loaded()) {
             continue;
         }
-        if (g.node == jump_node && jump_landing_set) {
-            g.world->set_focus(jump_spawn.origin); // 瞬移要去的：落点周围的地面块先建好（它自己的平面）
+        if (jump && g.node == jump->node && jump->landing) {
+            g.world->set_focus(jump->landing->spawn.origin); // 落点周围的地面块先在目标群坐标系建好。
             continue;
         }
         g.world->set_focus(v3(to_group(g, focus)));
@@ -995,20 +998,11 @@ void GroupStream::measure_speed() {
     speed_ref_t = sim_time;
 }
 
-void GroupStream::drop_far_target() {
-    if (Group *t = group_at(far_target)) {
-        if (t->node != jump_node) {
-            t->pinned = false; // 不再为它留细版：照距离分档（多半降回远景）
-        }
-    }
-    far_target = -1;
-}
-
 void GroupStream::update_far_anchor() {
     Group *a = anchor_group();
     // 离锚群的陆地还不远、平着挪得快（高空巡航：一路上一群群地载入不划算，只做规范化）、正在瞬移：不换
-    if (!a || jump_node >= 0 || a->land_distance <= far_anchor_m || focus_speed >= far_anchor_speed) {
-        drop_far_target();
+    if (!a || jump || a->land_distance <= far_anchor_m || focus_speed >= far_anchor_speed) {
+        far_target = -1;
         return;
     }
     // 认得的群里离焦点的陆地最近的（按真球面量，update_tiers 刚量过）
@@ -1030,19 +1024,17 @@ void GroupStream::update_far_anchor() {
             const int state = provider->request(n, GroupProvider::NEAR);
             const double d = great_circle_m(lat, lon, pd->node(n).lat, pd->node(n).lon, a->frame.radius);
             if ((state == GroupProvider::QUEUED || state == GroupProvider::RUNNING) && (!best || d + far_anchor_gain_m < best->land_distance)) {
-                drop_far_target();
+                far_target = -1;
                 return;
             }
         }
     }
     if (!best || best->land_distance + far_anchor_gain_m > a->land_distance) {
-        drop_far_target();
+        far_target = -1;
         return;
     }
     if (group_at(far_target) != best) {
-        drop_far_target();
         far_target = index_of(best);
-        best->pinned = true; // update_tiers 给它细版：先后台载入，载入完了挂上村子、散布
         if (!best->world) {
             load_world(*best, false);
             best->tier = TIER_NEAR;
@@ -1082,7 +1074,7 @@ void GroupStream::commit_shift() {
     }
     if (group_at(far_target) == b) {
         far_shifts++;
-        drop_far_target(); // 成了锚：锚本来就是细版
+        far_target = -1; // 成了锚：锚本来就是细版
     }
     anchor = pending;
     pending = -1;
@@ -1154,242 +1146,208 @@ bool GroupStream::jump_begin(int p_node, String &r_why) {
         return false;
     }
     jump_end();
-    jump_node = p_node;
-    jump_error = String();
-    jump_landing_set = false;
-    jump_started = now_s();
-    if (!find(p_node)) {
-        if (!provider) {
-            r_why = String(U"这个场景没有 GroupProvider，只能去认得的群");
-            jump_node = -1;
-            return false;
+    if (Group *target = find(p_node)) {
+        jump = JumpRequest{p_node, JUMP_LOADING, now_s(), {}, {}};
+        if (!target->world) {
+            load_world(*target, false);
+            target->tier = TIER_NEAR;
         }
-        const String dir = provider->find_group(p_node);
-        if (dir.is_empty()) {
-            const String problem = provider->get_problem();
-            if (!problem.is_empty()) {
-                r_why = vformat(String(U"群 #%d 还没生成过，生成不了：%s"), p_node, problem);
-                jump_node = -1;
-                return false;
-            }
-            provider->request(p_node, GroupProvider::URGENT);
-            jump_phase = JUMP_GENERATING;
-            return true;
-        }
-        request_add(p_node, dir);
-        jump_phase = JUMP_GENERATING; // 包已经在：等后台登记完（update_jump 接着建 World）
         return true;
     }
-    jump_phase = JUMP_LOADING;
-    Group *g = find(p_node);
-    g->pinned = true;
-    if (!g->world) {
-        load_world(*g, false); // 后台载入
-        g->tier = TIER_NEAR;
+    if (!provider) {
+        r_why = String(U"这个场景没有 GroupProvider，只能去认得的群");
+        return false;
+    }
+    const String dir = provider->find_group(p_node);
+    if (dir.is_empty()) {
+        const String problem = provider->get_problem();
+        if (!problem.is_empty()) {
+            r_why = vformat(String(U"群 #%d 还没生成过，生成不了：%s"), p_node, problem);
+            return false;
+        }
+        jump = JumpRequest{p_node, JUMP_GENERATING, now_s(), {}, {}};
+        provider->request(p_node, GroupProvider::URGENT);
+    } else {
+        jump = JumpRequest{p_node, JUMP_GENERATING, now_s(), {}, {}};
+        request_add(p_node, dir);
     }
     return true;
 }
 
-void GroupStream::update_jump() {
-    if (jump_node < 0) {
+void GroupStream::advance_jump() {
+    if (!jump) {
         return;
     }
-    TraceStep trace("update_jump", jump_node);
-    if (jump_phase == JUMP_GENERATING) {
-        const Dictionary r = provider ? provider->get_request(jump_node) : Dictionary();
-        const int state = int(r.get("state", 0));
+    const int node = jump->node;
+    TraceStep trace("update_jump", node);
+    if (jump->phase == JUMP_GENERATING) {
+        const Dictionary request = provider ? provider->get_request(node) : Dictionary();
+        const int state = int(request.get("state", 0));
         if (state == GroupProvider::FAILED) {
-            jump_phase = JUMP_FAILED;
-            jump_error = r.get("error", String(U"生成失败"));
+            jump->phase = JUMP_FAILED;
+            jump->error = request.get("error", String(U"生成失败"));
             return;
         }
         if (state != GroupProvider::READY) {
             return;
         }
-        Group *g = find(jump_node);
-        if (!g) {
-            request_add(jump_node, provider->find_group(jump_node)); // 后台登记（sites.tsv、粗版），好了下一帧再建 World
+        Group *target = find(node);
+        if (!target) {
+            request_add(node, provider->find_group(node));
             return;
         }
-        g->pinned = true;
-        if (!g->world) {
-            load_world(*g, false);
-            g->tier = TIER_NEAR;
-        }
-        jump_phase = JUMP_LOADING;
-        return;
-    }
-    if (jump_phase != JUMP_LOADING) {
-        return;
-    }
-    Group *g = find(jump_node);
-    if (!g || !g->world) {
-        jump_phase = JUMP_FAILED;
-        jump_error = String(U"要去的群没载入起来");
-        return;
-    }
-    if (!g->world->is_loaded()) {
-        if (now_s() - jump_started > JUMP_LOAD_TIMEOUT_S) {
-            jump_phase = JUMP_FAILED;
-            jump_error = String(U"载入超时");
+        jump->phase = JUMP_LOADING;
+        if (!target->world) {
+            load_world(*target, false);
+            target->tier = TIER_NEAR;
         }
         return;
     }
-    if (!jump_landing_set) {
-        if (!find_landing(*g)) {
-            jump_phase = JUMP_FAILED;
-            jump_error = String(U"这一群没有码头、也没有村子，找不到落点");
+    if (jump->phase != JUMP_LOADING) {
+        return;
+    }
+    Group *target = find(node);
+    if (!target || !target->world) {
+        jump->phase = JUMP_FAILED;
+        jump->error = String(U"要去的群没载入起来");
+        return;
+    }
+    if (!target->world->is_loaded()) {
+        if (now_s() - jump->started > JUMP_LOAD_TIMEOUT_S) {
+            jump->phase = JUMP_FAILED;
+            jump->error = String(U"载入超时");
+        }
+        return;
+    }
+    if (!jump->landing) {
+        jump->landing = find_landing(*target);
+        if (!jump->landing) {
+            jump->phase = JUMP_FAILED;
+            jump->error = String(U"这一群没有可用的码头或村落落点");
             return;
         }
-        jump_landing_set = true;
-        g->world->set_focus(jump_spawn.origin);
+        target->world->set_focus(jump->landing->spawn.origin);
     }
-    if (g->tier != TIER_DETAIL) {
-        load_detail(*g);
-        g->tier = TIER_DETAIL;
+    if (target->tier != TIER_DETAIL) {
+        load_detail(*target);
+        target->tier = TIER_DETAIL;
     }
-    // 落点周围的叶块（带碰撞）挂齐了才算好
-    if (g->world->is_ready_at(jump_spawn.origin)) {
-        jump_phase = JUMP_READY;
+    // 细版挂上场景时可以派发生命周期回调，重新核对仍是正在准备的请求。
+    if (jump && jump->node == node && jump->phase == JUMP_LOADING && jump->landing && target->world->is_ready_at(jump->landing->spawn.origin)) {
+        jump->phase = JUMP_READY;
     }
 }
 
-bool GroupStream::find_landing(Group &r_group) {
-    GroupWorld *w = r_group.world;
-    const WorldSites &s = w->get_sites();
-    // 主码头；没有能靠的主码头就取第一个能靠的码头
-    int pick = -1;
-    for (int k = 0; k < w->get_dock_count() && k < int(s.docks.size()); k++) {
-        if (s.docks[size_t(k)].main && w->is_dock_berthable(k)) {
-            pick = k;
-            break;
-        }
-    }
-    for (int k = 0; pick < 0 && k < w->get_dock_count(); k++) {
-        if (w->is_dock_berthable(k)) {
-            pick = k;
-        }
-    }
-    if (pick >= 0) {
-        jump_spawn = w->get_dock_spawn(pick);
-        jump_berth = w->get_dock_berth(pick);
-        jump_has_berth = true;
-        jump_where = vformat(String(U"%s #%d"), s.docks[size_t(pick)].main ? String(U"主码头") : String(U"码头"), s.docks[size_t(pick)].id);
-        return true;
-    }
-    // 没有码头：邑治（没有邑治就第一个村）的村心，按地面高
-    const SiteSettlement *seat = nullptr;
-    for (const SiteSettlement &v : s.settlements) {
-        if (v.seat && !v.hamlet) {
-            seat = &v;
-            break;
-        }
-    }
-    if (!seat) {
-        for (const SiteSettlement &v : s.settlements) {
-            if (!v.hamlet) {
-                seat = &v;
+std::optional<GroupJumpLanding> GroupStream::find_landing(const Group &p_group) {
+    GroupWorld *world = p_group.world;
+    const WorldSites &sites = world->get_sites();
+    // 主码头优先。没有可靠泊的主码头时，查第一个可靠泊的码头。
+    int dock = -1;
+    for (int i = 0; i < world->get_dock_count() && i < int(sites.docks.size()); i++) {
+        if (world->is_dock_berthable(i)) {
+            if (dock < 0 || sites.docks[size_t(i)].main) {
+                dock = i;
+            }
+            if (sites.docks[size_t(i)].main) {
                 break;
             }
         }
     }
-    if (!seat) {
-        return false;
+    if (dock >= 0) {
+        const SiteDock &site = sites.docks[size_t(dock)];
+        return GroupJumpLanding{world->get_dock_spawn(dock), world->get_dock_berth(dock),
+                vformat(String(U"%s #%d"), site.main ? String(U"主码头") : String(U"码头"), site.id)};
     }
-    // 村心可能正是堂屋：往外挪到第一块没有房子的平地（按地面高、离村心 30–120 m）
-    Vector3 at(real_t(seat->x), 0.0f, real_t(seat->z));
-    for (double r = 30.0; r <= 120.0; r += 15.0) {
-        const double y = w->get_surface_height(seat->x + r, seat->z);
-        if (!std::isnan(y)) {
-            at = Vector3(real_t(seat->x + r), real_t(y), real_t(seat->z));
+
+    const SiteSettlement *seat = nullptr;
+    for (const SiteSettlement &village : sites.settlements) {
+        if (village.hamlet) {
+            continue;
+        }
+        if (!seat || village.seat) {
+            seat = &village;
+        }
+        if (village.seat) {
             break;
         }
     }
-    if (at.y == 0.0f) {
-        const double y = w->get_surface_height(seat->x, seat->z);
-        at.y = real_t(std::isnan(y) ? 0.0 : y);
+    if (!seat) {
+        return std::nullopt;
     }
-    jump_spawn = Transform3D(Basis(), at);
-    jump_berth = Transform3D();
-    jump_has_berth = false;
-    jump_where = vformat(String(U"邑治 %s"), String::utf8(seat->name.c_str()));
-    return true;
+    // 村心可能正是堂屋。沿既有方向先查村外地面，再查村心。
+    const String where = vformat(String(U"邑治 %s"), String::utf8(seat->name.c_str()));
+    for (double r = 30.0; r <= 120.0; r += 15.0) {
+        const double y = world->get_surface_height(seat->x + r, seat->z);
+        if (std::isfinite(y)) {
+            return GroupJumpLanding{Transform3D(Basis(), Vector3(real_t(seat->x + r), real_t(y), real_t(seat->z))), std::nullopt, where};
+        }
+    }
+    const double y = world->get_surface_height(seat->x, seat->z);
+    if (!std::isfinite(y)) {
+        return std::nullopt;
+    }
+    return GroupJumpLanding{Transform3D(Basis(), Vector3(real_t(seat->x), real_t(y), real_t(seat->z))), std::nullopt, where};
 }
 
-int GroupStream::jump_poll(double &r_progress, String &r_text) {
-    if (jump_node < 0) {
-        r_progress = 0.0;
-        r_text = String();
-        return -1;
+GroupJumpProgress GroupStream::jump_progress() const {
+    using State = GroupJumpProgress::State;
+    if (!jump) {
+        return {};
     }
-    update_jump();
-    switch (jump_phase) {
+    const int node = jump->node;
+    switch (jump->phase) {
         case JUMP_GENERATING: {
-            const Dictionary r = provider ? provider->get_request(jump_node) : Dictionary();
-            r_progress = 0.7 * double(r.get("progress", 0.0));
-            const int state = int(r.get("state", 0));
-            r_text = state == GroupProvider::QUEUED ? vformat(String(U"群 #%d 排队等生成（前面还在生成别的群）"), jump_node)
-                    : state == GroupProvider::READY  ? vformat(String(U"读群 #%d 的包"), jump_node)
-                                                     : vformat(String(U"生成群 #%d：%s"), jump_node, String(r.get("text", String())));
-            return 0;
+            const Dictionary request = provider ? provider->get_request(node) : Dictionary();
+            const int state = int(request.get("state", 0));
+            const String text = state == GroupProvider::QUEUED ? vformat(String(U"群 #%d 排队等生成（前面还在生成别的群）"), node)
+                    : state == GroupProvider::READY ? vformat(String(U"读群 #%d 的包"), node)
+                                                    : vformat(String(U"生成群 #%d：%s"), node, String(request.get("text", String())));
+            return {State::PREPARING, 0.7 * double(request.get("progress", 0.0)), text};
         }
-        case JUMP_LOADING: {
-            const Group *g = find(jump_node);
-            const bool loaded = g && g->world && g->world->is_loaded();
-            r_progress = loaded ? 0.9 : 0.75;
-            r_text = loaded ? vformat(String(U"群 #%d：建落点（%s）周围的地面"), jump_node, jump_where) : vformat(String(U"载入群 #%d"), jump_node);
-            return 0;
-        }
+        case JUMP_LOADING:
+            if (jump->landing) {
+                return {State::PREPARING, 0.9, vformat(String(U"群 #%d：建落点（%s）周围的地面"), node, jump->landing->where)};
+            }
+            return {State::PREPARING, 0.75, vformat(String(U"载入群 #%d"), node)};
         case JUMP_READY:
-            r_progress = 1.0;
-            r_text = vformat(String(U"群 #%d 好了"), jump_node);
-            return 1;
+            return {State::READY, 1.0, vformat(String(U"群 #%d 好了"), node)};
         case JUMP_FAILED:
-        default:
-            r_progress = 0.0;
-            r_text = jump_error;
-            return -1;
+            return {State::FAILED, 0.0, jump->error};
+        case JUMP_NONE:
+            return {};
     }
+    return {};
 }
 
-bool GroupStream::jump_commit() {
-    Group *g = find(jump_node);
-    if (jump_phase != JUMP_READY || !g || !g->world || !g->world->is_loaded()) {
-        return false;
+std::optional<GroupJumpArrival> GroupStream::prepare_jump_arrival() {
+    if (!jump || jump->phase != JUMP_READY || !jump->landing) {
+        return std::nullopt;
     }
-    pending = index_of(g);
-    return true;
-}
-
-bool GroupStream::jump_landing(Transform3D &r_spawn, Transform3D &r_berth, bool &r_has_berth, String &r_where) {
-    const Group *g = find(jump_node);
-    if (!g || !jump_landing_set) {
-        return false;
+    const Group *from = anchor_group();
+    const Group *to = find(jump->node);
+    const GroupJumpLanding &landing = *jump->landing;
+    if (!from || !from->world || !to || !to->world || !to->world->is_loaded() ||
+            !landing.spawn.origin.is_finite() || (landing.berth && !landing.berth->origin.is_finite()) ||
+            !to->world->is_ready_at(landing.spawn.origin)) {
+        return std::nullopt;
     }
-    r_spawn = transform_from_group(*g, jump_spawn);
-    r_berth = transform_from_group(*g, jump_berth);
-    r_has_berth = jump_has_berth;
-    r_where = jump_where;
-    return true;
+    GroupJumpArrival arrival{{from->frame, to->frame, from->node, to->node}, landing};
+    pending = index_of(to);
+    return arrival;
 }
 
 void GroupStream::jump_end() {
-    if (Group *g = find(jump_node)) {
-        g->pinned = false;
-    }
-    jump_node = -1;
-    jump_phase = JUMP_NONE;
-    jump_landing_set = false;
+    jump.reset();
 }
 
 Dictionary GroupStream::get_jump_state() const {
-    Dictionary d;
-    d["node"] = jump_node;
-    d["phase"] = int(jump_phase);
-    d["error"] = jump_error;
-    d["where"] = jump_where;
-    d["seconds"] = jump_node >= 0 ? now_s() - jump_started : 0.0;
-    return d;
+    Dictionary state;
+    state["node"] = get_jump_node();
+    state["phase"] = int(jump ? jump->phase : JUMP_NONE);
+    state["error"] = jump ? jump->error : String();
+    state["where"] = jump && jump->landing ? jump->landing->where : String();
+    state["seconds"] = jump ? now_s() - jump->started : 0.0;
+    return state;
 }
 
 PackedInt32Array GroupStream::get_group_nodes() const {

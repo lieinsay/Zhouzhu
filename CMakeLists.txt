@@ -297,6 +297,7 @@ target_sources(
         src/story_start_api.cpp
         src/story_start_api.h
         src/group_stream.h
+        src/world/group_jump.h
         src/flat_map.cpp
         src/flat_map.h
         src/ground_host.h

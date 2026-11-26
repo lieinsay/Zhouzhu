@@ -191,6 +191,7 @@ private:
     // 换锚（行星计划 P3）：地图宿主定下了（或瞬移、回位落到别的群要它定），人、船、摆出来的东西、自己记的位置（落脚点、出生点，
     // p_extra 里的点）都换到新锚群的平面，再让宿主收尾。宿主没有挂起的换锚返回 false
     bool apply_shift(const std::vector<godot::Vector3 *> &p_extra = {});
+    void apply_prepared_shift(const MapShift &p_shift, const std::vector<godot::Vector3 *> &p_extra = {});
     int shifts = 0; // 换了几次锚
     // 跨群瞬移（行星计划 P4，开发者；行星地图点一下）：宿主把那一群备好（按需生成、后台载入、落点周围的地面），好了换锚、把人船摆到落点
     enum JumpStage {

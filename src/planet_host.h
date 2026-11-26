@@ -105,9 +105,8 @@ public:
     void map_shift_commit() override;
     bool map_shift_toward(const godot::Vector3 &p_global) override;
     bool map_jump_begin(int p_node, godot::String &r_why) override;
-    int map_jump_poll(double &r_progress, godot::String &r_text) override;
-    bool map_jump_commit() override;
-    bool map_jump_landing(godot::Transform3D &r_spawn, godot::Transform3D &r_berth, bool &r_has_berth, godot::String &r_where) override;
+    GroupJumpProgress map_jump_progress() const override;
+    std::optional<MapJumpArrival> map_prepare_jump_arrival() override;
     void map_jump_end() override;
 
     // 给脚本（测试）

@@ -18,6 +18,15 @@ namespace {
 
 constexpr int NODE_CODE = 1000; // 别的群的码头号、岛号 = 群号 × 1000 + 它自己的号
 
+MapShift adapt_shift(const GroupShift &p_shift) {
+    return {
+        [p_shift](const Vector3 &p) { return p_shift.point(p); },
+        [p_shift](const Vector3 &p) { return p_shift.rotation(p); },
+        [p_shift](const Vector3 &p) { return p_shift.yaw(p); },
+        p_shift.from_node != p_shift.to_node,
+    };
+}
+
 } // namespace
 
 void PlanetHost::_bind_methods() {
@@ -466,10 +475,7 @@ bool PlanetHost::map_shift_begin(MapShift &r_shift) {
     if (!stream || !stream->begin_shift(s)) {
         return false;
     }
-    r_shift.point = [s](const Vector3 &p) { return s.point(p); };
-    r_shift.rotation = [s](const Vector3 &p) { return s.rotation(p); };
-    r_shift.yaw = [s](const Vector3 &p) { return s.yaw(p); };
-    r_shift.regroup = s.from_node != s.to_node;
+    r_shift = adapt_shift(s);
     return true;
 }
 
@@ -491,16 +497,19 @@ bool PlanetHost::map_jump_begin(int p_node, String &r_why) {
     return stream->jump_begin(p_node, r_why);
 }
 
-int PlanetHost::map_jump_poll(double &r_progress, String &r_text) {
-    return stream ? stream->jump_poll(r_progress, r_text) : -1;
+GroupJumpProgress PlanetHost::map_jump_progress() const {
+    if (!stream) {
+        return {GroupJumpProgress::State::FAILED, 0.0, String(U"没有 GroupStream")};
+    }
+    return stream->jump_progress();
 }
 
-bool PlanetHost::map_jump_commit() {
-    return stream && stream->jump_commit();
-}
-
-bool PlanetHost::map_jump_landing(Transform3D &r_spawn, Transform3D &r_berth, bool &r_has_berth, String &r_where) {
-    return stream && stream->jump_landing(r_spawn, r_berth, r_has_berth, r_where);
+std::optional<MapJumpArrival> PlanetHost::map_prepare_jump_arrival() {
+    const auto prepared = stream ? stream->prepare_jump_arrival() : std::nullopt;
+    if (!prepared) {
+        return std::nullopt;
+    }
+    return MapJumpArrival{adapt_shift(prepared->shift), prepared->landing};
 }
 
 void PlanetHost::map_jump_end() {

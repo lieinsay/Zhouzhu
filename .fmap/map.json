@@ -2447,12 +2447,13 @@
     {
       "id": "group-stream",
       "label": "GroupStream 岛群分档",
-      "detail": "按焦点到各群陆地的距离分远景 / 近景 / 细版（P3）；P4 起群从 GroupProvider 来（仓库、世界存档目录、按需生成），后台登记、只往后加；跨群瞬移、分帧拆、离开的群的账存进存档目录。",
+      "detail": "按焦点到陆地的距离分远景、近景和细版。岛群包从 GroupProvider 获取并在后台登记，离开的群保存账。一个瞬移请求持有目标、阶段和落点，流式进程推进准备。细版保留分别从当前锚点、待换锚点、远距目标和瞬移请求得出。",
       "tag": "场景角色",
       "evidence": "planet_voyage_e2e：去程 2050 进近景、细版，在 2050 时 2051 降到远景、World 拆掉，回程重新载入；stream_perf --voyage 150 m/s 跨群最慢 44.3 ms",
       "sources": [
         "src/group_stream.h",
-        "src/group_stream.cpp"
+        "src/group_stream.cpp",
+        "src/world/group_jump.h"
       ],
       "since": "e74"
     },
@@ -2461,7 +2462,7 @@
       "label": "换锚",
       "detail": "离哪一群的陆地近就以它为锚（回滞 2 km），只在云海上空换；P4 补：脚下是别的群的地、不是锚群的地就当场换（不看回滞），两群的地叠着锚群照旧。编排下一个物理帧搬人船、GroupStream 收尾。",
       "tag": "场景角色",
-      "evidence": "planet_voyage_e2e：飞过换锚线相机在真球面上跳 2–3 mm，停船手动换 0.7 mm；换锚那一帧 11.2 ms（Debug 窗口）",
+      "evidence": "真实 #6327 的远距自动换锚无头退出 0，核对换锚计数、经纬度连续和仅新锚保留碰撞。历史 planet_voyage_e2e 曾测相机跳 2–3 mm，本轮整条航程用例停在开局邑治开账条件。",
       "sources": [
         "src/group_stream.cpp",
         "src/planet_frame.cpp"
@@ -2642,9 +2643,9 @@
     {
       "id": "planet-jump-e2e",
       "label": "跨群瞬移端到端测试",
-      "detail": "planet_jump_e2e 验证按需生成、载入与跨群落地。dev_group_jump_e2e 从6068开局，M→当前群细图→行星总览→编号只定位与鼠标点选3980→目标卡按钮跳转→M返回6068；查真实LOD粗图、900×700布局、碰撞/锚/HUD/行走恢复、F2叠层关闭、焦点M/Esc、非法编号及开发者权限。",
+      "detail": "planet_jump_e2e 验证按需生成、载入与跨群落地。dev_group_jump_e2e 从 6068 开局，经 M 地图定位并跳转。随包模式确认 6329 正在后台读取时取消，随后从 M 地图重试 6067，检查真实落地、相机、行走和锚点序列。失败模式使用禁止生成的群核对原因与原锚点。",
       "tag": "验收",
-      "evidence": "2026-10-10：真正M地图流程无头exit 0，真实19.9秒；3980首次生成并落地15.8秒，返回6068约0.11秒；Enter/鼠标单击只选中，跳转按钮才跳转。failure-only定向检查exit 0，生成不可用时在地图内显示真实原因并保持6068。",
+      "evidence": "随包取消重试 12.77 秒，生成不可用提示 5.42 秒，均无头退出 0。2026-10-10 的历史完整流程首次生成 3980 并落地 15.8 秒，返回 6068 约 0.11 秒。",
       "sources": [
         "game/tests/planet_jump_e2e.gd",
         "game/tests/dev_group_jump_e2e.gd"
