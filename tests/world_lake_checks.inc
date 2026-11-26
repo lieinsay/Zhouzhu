@@ -132,7 +132,8 @@ static double common_lake_footprint(const WorldTerrain& terrain,const WorldLakes
 // Explicit full-package check. Use the same terrain, source rivers, lake rim
 // mask and dock earthworks that GroupWorld loads when the player arrives.
 void test_shipped_lake_shores() {
-    const auto groups=std::filesystem::path(ZHOUZHU_SOURCE_DIR)/story_start::GROUPS_REL;
+    const char* generated=std::getenv("ZHOUZHU_CHECK_WATER_GROUPS");
+    const auto groups=generated ? std::filesystem::path(generated) : std::filesystem::path(ZHOUZHU_SOURCE_DIR)/story_start::GROUPS_REL;
     auto read=[](const std::filesystem::path& path) {
         std::ifstream input(path,std::ios::binary|std::ios::ate);
         if(!input)return std::string{};
@@ -181,5 +182,5 @@ void test_shipped_lake_shores() {
         check(overlap<1e-5,"不同湖塘网格的湿面没有重叠 "+std::to_string(node));
         ++checked_groups;
     }
-    check(checked_groups>0,"已在实际随游戏交付的细版上验证湖岸");
+    check(checked_groups>0,"已在实际岛群包上验证湖岸");
 }
