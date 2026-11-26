@@ -2451,8 +2451,8 @@
       "tag": "场景角色",
       "evidence": "planet_voyage_e2e：去程 2050 进近景、细版，在 2050 时 2051 降到远景、World 拆掉，回程重新载入；stream_perf --voyage 150 m/s 跨群最慢 44.3 ms",
       "sources": [
-        "src/group_stream.h",
-        "src/group_stream.cpp",
+        "src/world/group_stream.h",
+        "src/world/group_stream.cpp",
         "src/world/group_jump.h"
       ],
       "since": "e74"
@@ -2464,7 +2464,7 @@
       "tag": "场景角色",
       "evidence": "真实 #6327 的远距自动换锚无头退出 0，核对换锚计数、经纬度连续和仅新锚保留碰撞。历史 planet_voyage_e2e 曾测相机跳 2–3 mm，本轮整条航程用例停在开局邑治开账条件。",
       "sources": [
-        "src/group_stream.cpp",
+        "src/world/group_stream.cpp",
         "src/planet_frame.cpp"
       ],
       "since": "e75",
@@ -2479,7 +2479,7 @@
       "sources": [
         "src/group_memory.h",
         "src/group_memory.cpp",
-        "src/group_stream.cpp"
+        "src/world/group_stream.cpp"
       ],
       "since": "e75",
       "parent": "group-stream"
@@ -2547,7 +2547,7 @@
       "tag": "场景角色",
       "evidence": "planet_jump_e2e：没生成过的 1.5–3.6 s 能走、有缓存的 0.5 s，期间最慢 26 ms（Debug、窗口）",
       "sources": [
-        "src/group_stream.cpp"
+        "src/world/group_stream.cpp"
       ],
       "since": "e81",
       "parent": "group-stream"
@@ -2559,7 +2559,7 @@
       "tag": "场景角色",
       "evidence": "原来拆 2051 一帧 200–400 ms；改后瞬移与落地后都没有过 35 ms 的拆群帧",
       "sources": [
-        "src/group_stream.cpp",
+        "src/world/group_stream.cpp",
         "src/hinterland.cpp"
       ],
       "since": "e81",
@@ -2606,8 +2606,8 @@
       "detail": "默认启动、F2 与生存读档共用场景交接。WorldSession 在换场景成功后按路径登记待用配置，PlanetScene 根节点在子节点进树前装配出生群、聚落、泊位和行星时钟。GroupProvider 负责包发现、生成及缓存。当前故事 key 为 seed42-valley-v3-6d4b081，WorldMaker 负责新建世界。",
       "tag": "引擎构件",
       "sources": [
-        "src/world_session.h",
-        "src/world_session.cpp",
+        "src/world/world_session.h",
+        "src/world/world_session.cpp",
         "src/world/planet_scene.cpp",
         "game/tests/world_entry_e2e.gd"
       ],
@@ -3132,7 +3132,7 @@
       "tag": "引擎构件",
       "evidence": "planet_world_e2e PASS（Python 路径无效）；种子 2027 / 7 / 31337 与 Python 那条路逐字节相同",
       "sources": [
-        "src/world_session.cpp"
+        "src/world/world_session.cpp"
       ],
       "since": "e103",
       "parent": "world-session"
@@ -3236,7 +3236,7 @@
       "tag": "场景角色",
       "evidence": "earthworks_e2e（存档重开逐格一样）",
       "sources": [
-        "src/group_stream.cpp",
+        "src/world/group_stream.cpp",
         "src/group_provider.cpp"
       ],
       "since": "e111",
@@ -3616,7 +3616,7 @@
       "evidence": "44b39dd六细版45资产；新源固定出生地面/碰撞支持原生探针exit0，不是玩家物理E2E。先前版本11.109s开局E2E属历史证据；本次source第113天三图GPU范围另列。",
       "sources": [
         "src/story_start.h",
-        "src/world_session.cpp",
+        "src/world/world_session.cpp",
         "src/expedition.cpp",
         "docs/seed42-geometry-verification.json"
       ],

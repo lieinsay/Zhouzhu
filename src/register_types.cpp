@@ -14,7 +14,7 @@
 #include "farm.h"
 #include "flat_map.h"
 #include "group_provider.h"
-#include "group_stream.h"
+#include "world/group_stream.h"
 #include "planet_map.h"
 #include "hinterland.h"
 #include "hotbar_bar.h"

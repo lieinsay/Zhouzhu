@@ -11,7 +11,7 @@
 #include <godot_cpp/core/object_id.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
 
-#include "world_session.h"
+#include "world/world_session.h"
 
 class Atmosphere;
 class Player;

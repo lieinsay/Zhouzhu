@@ -13,7 +13,7 @@
 ## 项目锚点
 
 - [GenConfig 与 parse_gen_config](../../../../../src/gen_config.h)：生成器配置文本到核心配置。
-- [WorldSession](../../../../../src/world_session.h)：存档配置和场景切换输入。
+- [WorldSession](../../../../../src/world/world_session.h)：存档配置和场景切换输入。
 - [AGENTS.md 的文件与数据约定](../../../../../AGENTS.md)：导出包读取和生成器数据边界。
 
 以上是查阅入口，修改前阅读实际解析实现与调用方，核对当前格式和失败语义。

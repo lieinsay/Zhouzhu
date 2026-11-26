@@ -15,6 +15,6 @@
 
 - [GenJob](../../../../../src/gen_job.h)：任务阶段、`poll()` 与进度读取的当前接口。
 - [FarmModel](../../../../../src/farm_model.h)：地块阶段、生长量与可执行操作。
-- [WorldMaker](../../../../../src/world_session.h)：任务持有者和外部编排。
+- [WorldMaker](../../../../../src/world/world_session.h)：任务持有者和外部编排。
 
 来源：[Mellos Coding / Progress Work](https://github.com/GuangminJu/mellos-coding/blob/1694bc84b259fdd8f54b91d3fad12e76bb2ae4e0/plugins/mellos-coding/examples/multi-state/progress-work/README.md)。本页为 Zhouzhu 适配笔记。

@@ -1110,7 +1110,7 @@ Hinterland 给整张图的每个村开账、从不释放；定制村子的目录
 - **着色器参数每群一份**：`weather.gdshaderinc` 多三个材质参数——`wx_group_elev`（这一群的海拔表）、`wx_group`（分箱高低、极向、用不用）、`wx_group_inv`（世界 → 这一群平面）；
   GroupWorld 每帧按自己的天气模型算表，设在自己的地皮、水面、散布材质上；没设的（天空、甲乙两岛、平板岛）照旧读全局的。地皮的碎斑、雪斑、背阴坡与散布的树种哈希按这一群的平面坐标取（换锚前后花样不变）。
   选了「材质参数」而不是「按群槽查纹理数组」：每群本来就有自己的材质，不用再管槽号。
-- **GroupStream**（`src/group_stream.*`，新节点）：目录 = `res://worlds/` 下以节点号命名的岛群包；每 0.25 s 按焦点（人或船）到各群陆地（行星包的 2 km 粗版格心）的距离分档——
+- **GroupStream**（`src/world/group_stream.*`，新节点）：目录 = `res://worlds/` 下以节点号命名的岛群包；每 0.25 s 按焦点（人或船）到各群陆地（行星包的 2 km 粗版格心）的距离分档——
   **远景**（FarGroups 的粗版）、**近景**（55 km 进、70 km 出：GroupWorld 在后台载入，Farm、Shipyard 跟着，只流地面块与河，没有碰撞）、
   **细版**（30 km 进、40 km 出，锚 + 最近的一个，≤ 2：再挂 SiteStream、ScatterStream、Hinterland，定制村子的目录 `settlements/<节点>`）。
   邻群的节点摆一个**刚体变换**（它的平面在焦点处线性化换到锚群的平面：绕 y 转 + 水平平移，高度两边一样；焦点挪 200 m 才重算），误差在焦点二三十公里外几十厘米、画面上不到一像素；
@@ -1200,7 +1200,7 @@ F2 另有「新建世界（随机种子）」：生成器算一颗新行星的�
   `zhouzhu/generator/root`（默认 `../skyisle-gen`，相对本仓库根：两台机器上生成器都在它旁边）、`zhouzhu/generator/run`（剧情世界的 run，默认生成器根下的 `out/seed42`）；
   环境变量 `ZHOUZHU_PYTHON` / `ZHOUZHU_GENERATOR` 盖掉（测试「没有 Python」就这么试）。游戏这头是 `GenProcess`（`src/gen_process.*`）：`OS::create_process` 在后台线程里起（Windows 上偶尔要一百毫秒），
   每帧读状态文件新写完的整行（一件活一个文件：Windows 上刚写完「好了」的进程可能还拿着旧文件，接着用同一个文件会读到上一件的「好了」——做的时候真遇上了），进程退出没说好了、超时都算失败。
-- **世界与存档目录**（`src/world_session.*`，计划 4.8、D15）：一个世界 = 种子 + 生成器版本 + `user://worlds/<世界>/`——`world.json`、`planet/`（生存世界的行星包）、`gen/seed<N>/`（生成器的 run）、
+- **世界与存档目录**（`src/world/world_session.*`，计划 4.8、D15）：一个世界 = 种子 + 生成器版本 + `user://worlds/<世界>/`——`world.json`、`planet/`（生存世界的行星包）、`gen/seed<N>/`（生成器的 run）、
   `groups/<节点>/`（生成过的细版 + `stamp.json`）、`lods/<节点>.bin`（生成过的粗版，`lods.bin` 同格式、一条）、`memory/<节点>.txt`（离开的群的账）、`settlements/`（生存世界的村落改动）、`logs/`。
   剧情（seed42）的存档目录是 `user://worlds/seed42`：行星包、全部粗版、2051 与 2050 仍从仓库出，这里只存按需生成的群与账。两种世界都用 `world_2051.tscn`：
   F2 换场景前把「这回用哪个世界」交给 `WorldSession`，场景里的 `GroupProvider` 进树时（比谁都早）配到 World 的包、SiteStream、PlanetView 的行星包与钟、GroupStream、编排的出发码头上。

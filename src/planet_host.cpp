@@ -7,7 +7,7 @@
 #include <godot_cpp/core/class_db.hpp>
 
 #include "farm.h"
-#include "group_stream.h"
+#include "world/group_stream.h"
 #include "planet_frame.h"
 #include "world.h"
 #include "world_map.h"

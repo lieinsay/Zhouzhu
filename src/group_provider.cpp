@@ -14,13 +14,13 @@
 
 #include "gen_core.h"
 #include "farm.h"
-#include "group_stream.h"
+#include "world/group_stream.h"
 #include "hinterland.h"
 #include "planet_jobs.h"
 #include "planet_view.h"
 #include "world.h"
 #include "world_clock.h"
-#include "world_session.h"
+#include "world/world_session.h"
 
 using namespace godot;
 

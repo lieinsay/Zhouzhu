@@ -15,7 +15,7 @@
 
 #include "atmosphere.h"
 #include "group_provider.h"
-#include "group_stream.h"
+#include "world/group_stream.h"
 #include "input_actions.h"
 #include "planet_map.h"
 #include "orbit_camera.h"

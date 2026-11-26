@@ -287,17 +287,17 @@ target_sources(
         src/gen_process.h
         src/group_provider.cpp
         src/group_provider.h
-        src/group_stream.cpp
         src/planet_map.cpp
         src/planet_map.h
-        src/world_session.cpp
-        src/world_session.h
-        src/world/planet_scene.cpp
-        src/world/planet_scene.h
         src/story_start_api.cpp
         src/story_start_api.h
-        src/group_stream.h
         src/world/group_jump.h
+        src/world/group_stream.cpp
+        src/world/group_stream.h
+        src/world/planet_scene.cpp
+        src/world/planet_scene.h
+        src/world/world_session.cpp
+        src/world/world_session.h
         src/flat_map.cpp
         src/flat_map.h
         src/ground_host.h
