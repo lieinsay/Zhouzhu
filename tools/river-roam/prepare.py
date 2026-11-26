@@ -24,6 +24,7 @@ PLAYABLE = ROOT / 'build/river-roam-alluvium-6068'
 DEFAULT_WATER_SOURCES = ROOT / 'docs/water-evidence/20261125-terrace-repair/playable-sources.json'
 sys.path.insert(0, str(TOOLS))
 from local_watershed_kernel import core
+from local_water_surface_check import check_surface
 from export_planet import WEATHER_TYPES
 
 
@@ -240,6 +241,7 @@ def export_moment(phase, evidence, game, weather, stations, source_ids, source_h
         flux = frame['flow']
         inventory = float(frame['volume'].sum())
     faces = mesh.flow_surface_geometry(stage,volume,flux)
+    surface_audit = check_surface(state,stage,volume,faces)
     current = mesh.surface_current(stage,volume,flux)[state['triangles'][:,3]]
     clipped_faces = core.watershed_wet_faces(faces)
     wet = clipped_faces[:,2:].reshape(-1,3,4)
@@ -267,17 +269,21 @@ def export_moment(phase, evidence, game, weather, stations, source_ids, source_h
         cover_scale=read(config_file)['config']['surface']['h_star_m']
         with np.load(stock_file) as stock:
             appearance=mesh.terrain_appearance(stock['thickness'],cover_scale)
+            # The exposure law is nonlinear. Interpolate physical thickness at
+            # the sample before turning it into a visible material fraction.
+            appearance[:,3]=nodes[:,3]
+            appearance[:,4]=np.minimum(stock['thickness'],nodes[:,3])
         corners=state['triangles'][:,:3].astype('<u4')
         if len(appearance)!=len(nodes) or len(corners)!=len(faces):
             raise ValueError('岩土顶点和地貌三角网不对应')
-        payload=[b'ZWS3'+struct.pack('<II',len(faces),len(nodes)),memoryview(records).cast('B'),
+        payload=[b'ZWS4'+struct.pack('<IId',len(faces),len(nodes),cover_scale),memoryview(records).cast('B'),
                  memoryview(np.ascontiguousarray(corners)).cast('B'),memoryview(np.ascontiguousarray(appearance,dtype='<f4')).cast('B')]
-        world['source']['ground_material_model']='geological-cover-and-source-normals-v1'
+        world['source']['ground_material_model']='sediment-thickness-and-fan-normals-v2'
     checksum=hashlib.sha256()
     for block in payload:checksum.update(block)
     surface_sha=checksum.hexdigest()
     world['source'].update(river_roam=phase,bed_sha256=proof['source_bed_sha256'],water_sha256=proof['source_water_sha256'],
-                           water_surface_model='conservative-slope-runoff-v1',surface_geometry_sha256=surface_sha,
+                           water_surface_model='conservative-connected-surface-v2',surface_geometry_sha256=surface_sha,
                            current_model='signed-face-discharge-v1')
     if water_sources is not None:world['source']['terrain_model']=water_sources['terrain_model']
     weather_bytes = weather_tsv((original/'weather.tsv').read_bytes(),weather,day//336)
@@ -306,7 +312,7 @@ def export_moment(phase, evidence, game, weather, stations, source_ids, source_h
                               x_m_s=float(current[idx,0]),z_m_s=float(current[idx,1])))
     np.testing.assert_allclose(probes[0]['depth'],proof['player_footprint']['depth_at_original_player_m'],atol=1e-6)
     print(phase,day,hour,round(inventory),probes[0],flush=True)
-    return dict(day=day,hour=hour,pack_file=pack_file,inventory_m3=inventory,wet_area_m2=float(area.sum()),triangles=len(faces),
+    return dict(day=day,hour=hour,pack_file=pack_file,inventory_m3=inventory,wet_area_m2=float(area.sum()),triangles=len(faces),surface_audit=surface_audit,
                 bed_sha256=proof['source_bed_sha256'],water_sha256=proof['source_water_sha256'],surface_geometry_sha256=surface_sha,
                 current_probes=current_probes,ground_material_model=world['source'].get('ground_material_model',''),
                 runoff_triangles=int(np.count_nonzero(faces[:,1]==3)),weather_label=WEATHER_TYPES[int(weather[f'type_{day//336}'][day%336])],

@@ -65,6 +65,7 @@ struct TerrainSample {
     bool stream = false;
     float bed = 0.0f; // 在河床里（1）→ 出了平岸（0），地表色用
     float bank = 0.0f; // 在河漫滩上（1）→ 渐回原地形（0）
+    float runoff_wetness = 0.f; // 贴地径流在地表材质上的可见湿润程度
     // Source terrain normal, exposed bedrock, and transported loose cover. Negative rock means unavailable.
     std::array<float,5> source_surface{0,0,0,-1,0};
 };

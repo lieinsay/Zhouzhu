@@ -62,6 +62,7 @@ GroundColor surface_rock_color(const WorldGrid &g, double p_x, double p_z) {
 struct GroundSeason {
     uint8_t v[4] = { 0, 0, 0, 0 };
     uint8_t surface[4] = { 255, 0, 0, 0 }; // 默认用于崖壁/岛底：岩面。
+    float runoff_wetness=0;
 };
 
 constexpr int COVER_CLIFF_EDGE = 1, COVER_ALPINE = 3, COVER_FOREST = 4, COVER_SHRUB = 5, COVER_GRASS = 6, COVER_ARABLE = 7, COVER_TERRACE = 8, COVER_WETLAND = 9;
@@ -79,6 +80,7 @@ GroundColor rock_color(double p_y, double p_t) {
 // p_sample：这一点的地形取样（河床、河漫滩的权重）；没有河网时按栅格的溪涧格染湿。
 // p_footprint：顶点间距——远处的粗块过渡带放宽、细噪声退掉，免得几十米一个顶点时颜色闪成噪点
 GroundColor ground_color(const WorldTerrain &p_terrain, const TerrainSample &p_sample, double p_x, double p_z, double p_normal_y, double p_footprint, GroundSeason &r_season) {
+    r_season.runoff_wetness=p_sample.runoff_wetness;
     const CoverBlend &blend = p_terrain.get_cover();
     const CoverStencil st = blend.stencil(p_x, p_z);
     const CoverMix mix = blend.mix(st, p_x, p_z, p_footprint);
@@ -142,7 +144,7 @@ struct Builder {
     int vertex(float x, float y, float z, float nx, float ny, float nz, const GroundColor &c, const GroundSeason &s = GroundSeason()) {
         mesh.positions.insert(mesh.positions.end(), { x, y, z });
         mesh.normals.insert(mesh.normals.end(), { nx, ny, nz });
-        mesh.colors.insert(mesh.colors.end(), { c.r, c.g, c.b, 1.0f });
+        mesh.colors.insert(mesh.colors.end(), { c.r, c.g, c.b, 1.0f-s.runoff_wetness });
         mesh.season.insert(mesh.season.end(), s.v, s.v + 4);
         mesh.surface.insert(mesh.surface.end(), s.surface, s.surface + 4);
         return int(mesh.positions.size() / 3) - 1;
@@ -824,6 +826,7 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
     }
     struct Node {
         double top = 0.0;
+        double runoff_wetness=0;
         double n[3] = { 0.0, 1.0, 0.0 };
         double c[3] = { 0.0, 0.0, 0.0 };
         double season[4] = { 0.0, 0.0, 0.0, 0.0 };
@@ -836,12 +839,15 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
             const TerrainSample &c = at(di, dj);
             Node &nd = node(di, dj);
             nd.top = c.top;
+            nd.runoff_wetness=c.runoff_wetness;
             const int i = q0i + di, j = q0j + dj;
             const float x = float(j * step), z = float(i * step);
             const float nx = float(-(at(di, dj + 1).top - at(di, dj - 1).top) / (2.0 * step));
             const float nz = float(-(at(di + 1, dj).top - at(di - 1, dj).top) / (2.0 * step));
             const float len = std::sqrt(nx * nx + 1.0f + nz * nz);
-            const float ux = nx / len, uy = 1.0f / len, uz = nz / len;
+            const float ux = c.source_surface[3]>=0 ? c.source_surface[0] : nx/len;
+            const float uy = c.source_surface[3]>=0 ? c.source_surface[1] : 1.f/len;
+            const float uz = c.source_surface[3]>=0 ? c.source_surface[2] : nz/len;
             nd.n[0] = ux, nd.n[1] = uy, nd.n[2] = uz;
             if (!c.land) {
                 continue;
@@ -860,6 +866,7 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
     };
     // 粗格 (qi, qj) 里的点 (u, v)（u 沿 x、v 沿 z，0..1）：按叶块的两个三角形插值（对角线 (0,1)–(1,0)）
     struct Attr {
+        double runoff_wetness=0;
         double y = 0.0, n[3] = { 0.0, 1.0, 0.0 }, c[3] = { 0.0, 0.0, 0.0 }, season[4] = { 0.0, 0.0, 0.0, 0.0 }, surface[4] = {255.0,0.0,0.0,0.0};
     };
     auto interp = [&](int qi, int qj, double u, double v) {
@@ -872,6 +879,7 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
         }
         Attr out;
         out.y = w00 * a00.top + w01 * a01.top + w10 * a10.top + w11 * a11.top;
+        out.runoff_wetness=w00*a00.runoff_wetness+w01*a01.runoff_wetness+w10*a10.runoff_wetness+w11*a11.runoff_wetness;
         for (int k = 0; k < 3; k++) {
             out.n[k] = w00 * a00.n[k] + w01 * a01.n[k] + w10 * a10.n[k] + w11 * a11.n[k];
             out.c[k] = w00 * a00.c[k] + w01 * a01.c[k] + w10 * a10.c[k] + w11 * a11.c[k];
@@ -902,6 +910,7 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
     auto cell_solid = [&](int fi, int fj) { return solid(fi / fine, fj / fine); };
     auto season_of = [](const Attr &p_a) {
         GroundSeason se;
+        se.runoff_wetness=float(p_a.runoff_wetness);
         for (int k = 0; k < 4; k++) {
             se.v[k] = uint8_t(std::lround(std::clamp(p_a.season[k], 0.0, 255.0)));
             se.surface[k] = uint8_t(std::lround(std::clamp(p_a.surface[k],0.0,255.0)));

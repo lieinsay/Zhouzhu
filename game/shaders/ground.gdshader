@@ -73,7 +73,9 @@ void fragment() {
 	base = mix(base, snow_color, cover);
 
 	// 雨后：压暗、反光
-	float wet = wx_wet * (1.0 - cover);
+	// Ground vertex alpha stores dryness. Unresolved runoff wets the opaque
+	// surface itself, which stays attached when the view changes.
+	float wet = max(wx_wet, 1.0 - COLOR.a) * (1.0 - cover);
 	base *= 1.0 - 0.32 * wet;
 	ALBEDO = base;
 	ROUGHNESS = mix(mix(1.0, 0.5, wet), 0.75, cover);

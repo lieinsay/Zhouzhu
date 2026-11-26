@@ -1,5 +1,5 @@
 #include "world_terrain.h"
-#include "skyisle/island/watershed_geometry.hpp"
+#include "watershed_view.h"
 
 #include <algorithm>
 #include <cmath>
@@ -208,7 +208,10 @@ TerrainSample WorldTerrain::sample_raw(double p_x, double p_z) const {
     if(has_watershed_at(s.island)) {
         s.top=watershed->ground(p_x,p_z,s.island,&s.source_surface);
         int kind=0;
-        const double level=watershed->stage(p_x,p_z,s.island,&kind);
+        const skyisle::island::WaterBedFace* face=nullptr;
+        const double level=watershed->stage(p_x,p_z,s.island,&kind,&face);
+        if(kind==3 && face && level>s.top)
+            s.runoff_wetness=float(std::min(1.,(level-s.top)/watershed_render_resolution(*face)));
         // A passing rain film does not turn the underlying soil into a gravel bed.
         s.stream = level>s.top && kind!=3;
         s.bed=s.stream ? 1.0f:0.0f;s.bank=s.bed;

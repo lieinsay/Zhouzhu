@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <set>
 using skyisle::island::WatershedGeometry;
 using skyisle::island::WaterBedFace;
@@ -9,20 +10,48 @@ namespace {
 RiverChunkKey chunk_of(const WaterBedFace& f,double chunk) {
     return {int(std::floor((f.v[0].x+f.v[1].x+f.v[2].x)/(3*chunk))),int(std::floor((f.v[0].z+f.v[1].z+f.v[2].z)/(3*chunk)))};
 }
+std::vector<WaterBedFace> drawable_faces(const WatershedGeometry& source,const RiverChunkKey& key,double chunk,bool lakes) {
+    const double x=key.ix*chunk,z=key.iz*chunk;
+    std::vector<WaterBedFace> out;
+    for(size_t i:source.query_faces(x,z,x+chunk,z+chunk)) {
+        const auto& f=source.faces[i];
+        if((f.kind==2)==lakes && chunk_of(f,chunk).packed()==key.packed())
+            skyisle::island::append_wet_faces(f,watershed_render_resolution(f),out);
+    }
+    return out;
+}
+}
+double watershed_render_resolution(const WaterBedFace& f) {
+    const auto& a=f.v[0];const auto& b=f.v[1];const auto& c=f.v[2];
+    const double dx=b.x-a.x,dz=b.z-a.z,ex=c.x-a.x,ez=c.z-a.z,det=dx*ez-dz*ex;
+    if(det==0)return std::numeric_limits<double>::infinity();
+    const double gx=std::abs(((b.bed-a.bed)*ez-(c.bed-a.bed)*dz)/det);
+    const double gz=std::abs((dx*(c.bed-a.bed)-ex*(b.bed-a.bed))/det);
+    double scale=1.;
+    for(const auto& v:f.v)scale=std::max(scale,std::max(std::abs(v.bed),std::abs(v.stage))+gx*std::abs(v.x)+gz*std::abs(v.z));
+    // Ground and water are transformed separately in 32-bit world space.
+    // Horizontal rounding on a sloping bed also contributes a vertical error.
+    return 2.*std::numeric_limits<float>::epsilon()*scale;
 }
 bool parse_watershed_view(const uint8_t* data,size_t size,const WorldGrid& grid,
     std::shared_ptr<const WatershedGeometry>& out,std::string& error) {
     out.reset();
     if(size<8) {error="流域快照头无效";return false;}
-    const bool with_ground=std::memcmp(data,"ZWS3",4)==0;
+    const bool with_thickness=std::memcmp(data,"ZWS4",4)==0;
+    const bool with_ground=with_thickness || std::memcmp(data,"ZWS3",4)==0;
     const bool with_current=with_ground || std::memcmp(data,"ZWS2",4)==0;
     if(!with_current && std::memcmp(data,"ZWS1",4)!=0) {error="流域快照头无效";return false;}
     const size_t columns=with_current?17:14, stride=columns*sizeof(double);
     uint32_t count;std::memcpy(&count,data+4,4);
-    const size_t header=with_ground?12:8;
+    const size_t header=with_thickness?20:(with_ground?12:8);
     uint32_t node_count=0;
     if(size<header) {error="流域快照头无效";return false;}
     if(with_ground)std::memcpy(&node_count,data+8,4);
+    double cover_scale=0.;
+    if(with_thickness) {
+        std::memcpy(&cover_scale,data+12,sizeof(cover_scale));
+        if(!(cover_scale>0 && std::isfinite(cover_scale))){error="流域地表覆盖深度无效";return false;}
+    }
     const size_t face_end=header+size_t(count)*stride;
     const size_t index_bytes=with_ground?size_t(count)*3*sizeof(uint32_t):0;
     if(count>16000000 || node_count>48000000 || (with_ground && node_count==0) ||
@@ -53,7 +82,7 @@ bool parse_watershed_view(const uint8_t* data,size_t size,const WorldGrid& grid,
         std::vector<std::array<float,5>> vertices(node_count);
         std::memcpy(indices.data(),data+face_end,index_bytes);
         std::memcpy(vertices.data(),data+face_end+index_bytes,vertices.size()*sizeof(vertices[0]));
-        if(!g->set_terrain_appearance(std::move(vertices),std::move(indices))) {
+        if(!g->set_terrain_appearance(std::move(vertices),std::move(indices),cover_scale)) {
             error="流域地表的岩土份额、法线或顶点索引无效";return false;
         }
     }
@@ -62,16 +91,15 @@ bool parse_watershed_view(const uint8_t* data,size_t size,const WorldGrid& grid,
 std::vector<RiverChunkKey> watershed_chunks(const WatershedGeometry& source,double chunk) {
     std::set<std::pair<int,int>> have;std::vector<RiverChunkKey> out;
     for(const auto& f:source.faces) {
-        bool wet=false;for(const auto&v:f.v)wet|=v.stage>v.bed;if(!wet)continue;
+        double depth=0.;for(const auto& v:f.v)depth=std::max(depth,v.stage-v.bed);
+        if(depth<=0 || depth<=watershed_render_resolution(f))continue;
         const auto key=chunk_of(f,chunk);if(have.insert({key.ix,key.iz}).second)out.push_back(key);
     }
     return out;
 }
 RiverMesh watershed_river_mesh(const WatershedGeometry& source,const RiverChunkKey& key,double chunk,RiverMesh m) {
     m.key=key;m.origin_x=key.ix*chunk;m.origin_z=key.iz*chunk;
-    std::vector<WaterBedFace> selected;
-    for(size_t index:source.query_faces(m.origin_x,m.origin_z,m.origin_x+chunk,m.origin_z+chunk)){const auto&f=source.faces[index];if(f.kind!=2 && chunk_of(f,chunk).packed()==key.packed())selected.push_back(f);}
-    for(const auto& f:skyisle::island::wet_faces(selected)) {
+    for(const auto& f:drawable_faces(source,key,chunk,false)) {
         int base=int(m.positions.size()/3);
         const auto &a=f.v[0], &b=f.v[1], &c=f.v[2];
         const double dx1=b.x-a.x,dz1=b.z-a.z,ds1=b.stage-a.stage;
@@ -80,6 +108,7 @@ RiverMesh watershed_river_mesh(const WatershedGeometry& source,const RiverChunkK
         if (det==0) continue;
         const double gx=(ds1*dz2-ds2*dz1)/det, gz=(dx1*ds2-dx2*ds1)/det;
         const double normal_scale=1/std::sqrt(1+gx*gx+gz*gz), tangent_scale=1/std::hypot(1.,gx);
+        const float resolution=float(watershed_render_resolution(f));
         for(const auto& v:f.v) {
             m.positions.insert(m.positions.end(),{float(v.x-m.origin_x),float(v.stage),float(v.z-m.origin_z)});
             // World x/z UVs share the same basis on a plane, including a sloping sheet.
@@ -88,7 +117,7 @@ RiverMesh watershed_river_mesh(const WatershedGeometry& source,const RiverChunkK
             m.uvs.insert(m.uvs.end(),{float(v.x),float(v.z)});
             m.custom0.insert(m.custom0.end(),{float(v.bed),float(std::max(0.0,v.stage-v.bed)),0,1e12f});
             m.custom1.insert(m.custom1.end(),{0,0,0,f.kind==3?2.f:1.f});
-            m.custom2.insert(m.custom2.end(),{float(f.flow_x),float(f.flow_z),f.current_known?1.f:0.f,0});
+            m.custom2.insert(m.custom2.end(),{float(f.flow_x),float(f.flow_z),f.current_known?1.f:0.f,resolution});
             if(m.positions.size()==3)m.min_y=m.max_y=v.stage;else {m.min_y=std::min(m.min_y,v.stage);m.max_y=std::max(m.max_y,v.stage);}
         }
         m.indices.insert(m.indices.end(),{base,base+1,base+2});
@@ -96,10 +125,7 @@ RiverMesh watershed_river_mesh(const WatershedGeometry& source,const RiverChunkK
     return m;
 }
 LakeMesh watershed_lake_mesh(const WatershedGeometry& source,const RiverChunkKey& key,double chunk,LakeMesh m) {
-    std::vector<WaterBedFace> selected;
-    const double x0=key.ix*chunk,z0=key.iz*chunk;
-    for(size_t index:source.query_faces(x0,z0,x0+chunk,z0+chunk)){const auto&f=source.faces[index];if(f.kind==2 && chunk_of(f,chunk).packed()==key.packed())selected.push_back(f);}
-    for(const auto& f:skyisle::island::wet_faces(selected)) {
+    for(const auto& f:drawable_faces(source,key,chunk,true)) {
         const int base=int(m.positions.size()/3);
         for(const auto& v:f.v) {
             const double x=v.x-key.ix*chunk,z=v.z-key.iz*chunk;

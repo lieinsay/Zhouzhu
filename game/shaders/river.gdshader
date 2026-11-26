@@ -36,6 +36,8 @@ uniform vec3 ice_color : source_color = vec3(0.80, 0.87, 0.92);
 uniform float ice_small_depth = 1.2;
 
 varying float v_depth;
+varying flat float v_render_resolution;
+varying float v_world_scale;
 varying flat float v_snapshot;
 varying flat float v_slope_runoff;
 varying float v_half;
@@ -73,6 +75,7 @@ void vertex() {
 	}
 	VERTEX.y = bed + depth - CUSTOM1.y * fall_length;
 	v_depth = snapshot_face ? CUSTOM0.y : depth;
+	v_render_resolution = snapshot_face ? CUSTOM2.w : 0.0;
 	v_half = half_w;
 	v_lateral = snapshot_face ? 0.0 : UV.y;
 	v_along = UV.x;
@@ -86,6 +89,7 @@ void vertex() {
 	v_ice = smoothstep(freeze - 2.0, freeze + 2.0, ice_index) * (1.0 - CUSTOM1.y);
 	v_speed = CUSTOM1.z * (0.5 + flow) * (1.0 - v_ice);
 	vec3 flat_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_world_scale = max(abs(flat_pos.y), max(abs(flat_pos.x), abs(flat_pos.z)));
 	VERTEX += planet_visual(flat_pos) - flat_pos;
 	NORMAL = planet_visual_normal(flat_pos, NORMAL);
 	TANGENT = planet_visual_normal(flat_pos, TANGENT);
@@ -93,14 +97,17 @@ void vertex() {
 }
 
 void fragment() {
-	if (v_depth <= ((source_rivers || v_snapshot > 0.5) ? 0.0 : wet_depth) || abs(v_lateral) > v_half) {
+	float resolution = v_snapshot > 0.5 ? v_render_resolution : 2.0 * 1.1920929e-7 * max(1.0, v_world_scale);
+	float cutoff = (source_rivers || v_snapshot > 0.5) ? resolution : max(resolution, wet_depth);
+	if (v_depth <= cutoff || abs(v_lateral) > v_half) {
 		discard;
 	}
 	float ripple = water_ripple_fade(v_ripple_uv.x, v_ripple_uv.y) * (1.0 - v_ice);
+	float gap;
+	vec4 trans = water_transmit(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, gap);
+	float visibility = water_contact_visibility(gap, v_world_scale, VERTEX);
+	if (visibility <= 0.0) discard;
 	if (v_snapshot > 0.5) {
-		// Finite depth bounds wave steepness (Miche). The longest resolved
-		// ripple has k = 0.9 rad/m. A millimetre film cannot carry lake waves.
-		float max_slope = 0.446 * tanh(0.9 * v_depth);
 		vec2 current = v_current * (1.0 - v_ice);
 		float a = fract(TIME * 0.5), b = fract(a + 0.5);
 		vec2 uv_a = v_ripple_uv - current * (2.0 * a);
@@ -108,35 +115,29 @@ void fragment() {
 		vec2 slope_a = 2.0 * water_ripple_map(uv_a.x, uv_a.y, 0.0, ripple).xy - vec2(1.0);
 		vec2 slope_b = 2.0 * water_ripple_map(uv_b.x, uv_b.y, 0.0, ripple).xy - vec2(1.0);
 		vec2 slope = mix(slope_a, slope_b, abs(2.0 * a - 1.0));
-		slope *= min(1.0, max_slope / max(length(slope), 1e-8));
-		NORMAL_MAP = vec3(0.5 + 0.5 * slope, 1.0);
+		NORMAL_MAP = water_finite_ripple(slope, v_depth);
 	} else {
-		NORMAL_MAP = water_ripple_map(v_ripple_uv.x, v_ripple_uv.y, water_time * v_speed, ripple);
+		vec2 slope = 2.0 * water_ripple_map(v_ripple_uv.x, v_ripple_uv.y, water_time * v_speed, ripple).xy - vec2(1.0);
+		NORMAL_MAP = water_finite_ripple(slope, min(v_depth, trans.a));
 	}
-	vec4 trans = water_transmit(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, v_snapshot > 0.5 ? 0.0 : water_band_mix);
 	vec3 albedo;
 	vec3 emission;
-	water_surface(trans, SCREEN_UV, albedo, emission);
 	float fresnel = water_fresnel(NORMAL, VIEW);
-	float keep = 1.0 - fresnel;
-	float sheet_alpha = 1.0;
-	if (v_snapshot > 0.5) {
-		// Optical thickness, rather than a white contact outline on each clipped
-		// storage cell, controls the transition from wet soil to open water.
-		float ray_cos = max(abs(dot(normalize(NORMAL),normalize(VIEW))), 0.001);
-		vec3 transmission = v_slope_runoff > 0.5 ? exp(-water_absorb * v_depth / ray_cos) : trans.rgb;
-		float through = min(transmission.r,min(transmission.g,transmission.b));
-		sheet_alpha = max(0.000001, 1.0-keep*through);
-		albedo = water_scatter * (vec3(1.0)-transmission) / sheet_alpha;
-		emission = textureLod(water_screen,SCREEN_UV,0.0).rgb * (transmission-vec3(through)) / sheet_alpha;
-	}
+	float ray_cos = max(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.001);
+	vec3 transmission = v_slope_runoff > 0.5 ? exp(-water_absorb * v_depth / ray_cos) : trans.rgb;
+	float sheet_alpha;
+	water_surface(transmission, SCREEN_UV, fresnel, albedo, emission, sheet_alpha);
 	// 跌水帘越往下越白、越散。平水面上不再按正弦条纹加白：陡段碎浪要等 W2 按坡降与流态判定
 	float foam = clamp(v_fall * 0.7, 0.0, 1.0);
-	albedo = mix(albedo * keep, foam_color, foam);
-	emission *= keep * (1.0 - foam);
+	albedo = mix(albedo, foam_color, foam);
+	emission *= 1.0 - foam;
 	ALBEDO = mix(albedo, ice_color, v_ice);
 	EMISSION = emission * (1.0 - v_ice);
 	ALPHA = v_slope_runoff > 0.5 ? sheet_alpha : mix(sheet_alpha * (1.0 - v_fall * v_fall), 1.0, v_ice);
+	if (resolution > 0.0) {
+		ALPHA *= smoothstep(resolution, 2.0 * resolution, v_depth);
+	}
+	ALPHA *= visibility;
 	ROUGHNESS = mix(0.1, 0.3, v_ice);
 	SPECULAR = 0.5;
 }

@@ -18,7 +18,10 @@ def main():
   g=dict(surface_ground_m=np.frombuffer(terrain,dtype='<f4',count=H*W,offset=40).astype(np.float64).reshape(H,W),island_id=np.frombuffer(terrain,dtype='u1',count=H*W,offset=40+8*H*W).astype(np.int16).reshape(H,W))
  else:
   g=dict(np.load(d/'fields.npz'));j=json.loads((d/'island.json').read_text(encoding='utf-8'))
- data=(a.package/'watershed.bin').read_bytes();count=struct.unpack_from('<I',data,4)[0];faces=np.frombuffer(data,dtype='<f8',offset=8).reshape(count,14).copy();x0=j['raster']['origin_km'][0]*1000+50;z0=-j['raster']['origin_km'][1]*1000+50
+ data=(a.package/'watershed.bin').read_bytes();count=struct.unpack_from('<I',data,4)[0]
+ offset,columns={b'ZWS1':(8,14),b'ZWS2':(8,17),b'ZWS3':(12,17),b'ZWS4':(20,17)}[data[:4]]
+ faces=np.frombuffer(data,dtype='<f8',offset=offset,count=count*columns).reshape(count,columns)[:,:14].copy()
+ x0=j['raster']['origin_km'][0]*1000+50;z0=-j['raster']['origin_km'][1]*1000+50
  valid=[r for r in report['readings'] if r['bed'] is not None]
  q=np.array([[r['x'],r['z'],island] for r in valid],dtype=np.float64)
  native=_core.watershed_geometry_probe(np.ascontiguousarray(g['surface_ground_m']),g['island_id'],x0,z0,100.,faces,q)

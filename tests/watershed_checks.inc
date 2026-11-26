@@ -66,6 +66,31 @@ void test_watershed_view() {
         std::memcpy(pack.data()+12+count*17*sizeof(double),&bad,sizeof(bad));
         check(!parse_watershed_view(reinterpret_cast<const uint8_t*>(pack.data()),pack.size(),g,field,error),"拒绝越界的源地表顶点");
     }
+    {
+        std::string pack=grounded_pack(true);
+        pack[3]='4';
+        const double exposure_scale=1.;
+        pack.insert(12,reinterpret_cast<const char*>(&exposure_scale),sizeof(exposure_scale));
+        const size_t vertex_start=pack.size()-terrain_nodes*sizeof(substrate);
+        for(size_t i=0;i<terrain_nodes;++i) {
+            const float thickness=(i>=2)?8.f:0.f;
+            const float column[]={0,1,0,thickness,thickness*.25f};
+            std::memcpy(pack.data()+vertex_start+i*sizeof(column),column,sizeof(column));
+        }
+        std::shared_ptr<const skyisle::island::WatershedGeometry> cover;
+        check(parse_watershed_view(reinterpret_cast<const uint8_t*>(pack.data()),pack.size(),g,cover,error),
+              "读取实际土层与河流来沙厚度");
+        if(cover) {
+            std::array<float,5> detail{};
+            cover->ground(30,22,0,&detail);
+            check(std::abs(detail[3]-std::exp(-4.))<1e-6 && std::abs(detail[4]-.25*(1.-std::exp(-4.)))<1e-6,
+                  "先插值土层厚度再算露岩率，裸岩端点不会染亮厚土");
+        }
+        float impossible=9.f;
+        std::memcpy(pack.data()+vertex_start+4*sizeof(float),&impossible,sizeof(impossible));
+        check(!parse_watershed_view(reinterpret_cast<const uint8_t*>(pack.data()),pack.size(),g,cover,error),
+              "拒绝河流来沙厚过本地土层");
+    }
     WorldTerrain terrain(g,{island},42);terrain.set_watershed(source);
     check(std::fabs(terrain.sample_raw(30,22).top-15)<1e-10,"生产地形查询直接读取源三角面");
     check(std::fabs(source->stage(30,22,0)-20.5)<1e-10,"生产查询不按旧日指数重算水位");
@@ -99,6 +124,14 @@ void test_watershed_view() {
         follows_bed &= film.custom1[4*k+3]==2.f && std::fabs(film.custom0[4*k+1]-.003)<1e-7 && film.normals[3*k+1]<.99f;
     }
     check(follows_bed,"有坡度的三毫米漫流水面使用实际法线、厚度与独立光学标识");
+    auto dew=sheet;
+    for(auto& f:dew.faces)for(auto& v:f.v) {
+        v.bed+=1120.;v.stage=v.bed+2.4e-7;
+    }
+    dew.index();
+    check(dew.stage(30,22,0)>dew.ground(30,22,0) &&
+          watershed_river_mesh(dew,keys[0],512).empty(),
+          "千分之一毫米以内的水保留查询，贴地时不提交第二层三角面");
     std::map<std::pair<float,float>,std::array<float,4>> optical_basis;bool continuous_basis=true;
     for(size_t k=0;k<water.positions.size()/3;++k){const auto uv=std::make_pair(water.uvs[k*2],water.uvs[k*2+1]);std::array<float,4>t{};for(int j=0;j<4;++j)t[j]=water.tangents[k*4+j];const auto inserted=optical_basis.emplace(uv,t);if(!inserted.second)continuous_basis&=inserted.first->second==t;}
     check(continuous_basis,"共享源水面顶点的世界光学基准不随三角面旋转");
