@@ -153,6 +153,8 @@ set(ZHOUZHU_CORE_SOURCES
     src/piece_mesh.h
     src/placeables.cpp
     src/placeables.h
+    src/gameplay/prop_transfer.cpp
+    src/gameplay/prop_transfer.h
     src/planet_data.cpp
     src/planet_data.h
     src/planet_frame.cpp

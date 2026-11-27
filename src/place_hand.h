@@ -16,7 +16,7 @@
 // 摆放：手上拿着（快捷栏选中）能摆的东西时，身前出一个虚影（摆得下绿、摆不下红），Q/R 转 90°，按 E 摆下去（从选中那格扣一份）；
 // 看着摆出来的东西（虚影没亮绿时）：木箱、工作台、窑按 E 打开背包（木箱的格子列在背包上面，工作台 / 窑的配方亮起来），X 收回背包（木箱要先搬空）。
 // 身边 3 m 内有工作台 / 窑，合成就能用它们的配方。资源点的采掘面与堆场周围 3 m 不让摆（人要在那儿干活、打箱）。
-// 与场景无关的玩法部件（不是节点），编排持有、步行且没开面板时每帧推一下。
+// Expedition 持有的场景适配。它采集预览与碰撞条件，把背包和摆放账的取放交给 prop_transfer。
 // 摆出来的账（Placements：每件在哪、朝哪、木箱里装着什么）不在这里：切片十一起记在脚下那处地面的营造账里（GroundWorks，map_works_at 给，
 // 宿主的局部坐标；岛群的每一群一份、存进世界存档），实物由那份账的 WorksView 画；这里只画虚影（全局坐标）。
 // 地面按营造账的局部坐标问地图宿主（MapFrameGround），房子、船、石头挡不挡问虚影那个 PlacedProps 的碰撞查询。
@@ -49,9 +49,8 @@ public:
     void look(const WorksSite &p_site, MapHost *p_map, Player *p_player, PackHand &p_pack, const ShipLayout *p_deck);
     // 这一下 E（p_interact）/ X（p_remove）归不归它：看着摆出来的东西按 X、看着木箱 / 工作台 / 窑按 E、手上拿着能摆的按 E
     bool claims(const PackHand &p_pack, bool p_interact, bool p_remove) const;
-    // 做：收回、打开、摆下
+    // 执行选中的操作，并处理背包刷新和提示。
     Step act(PackHand &p_pack, bool p_interact, bool p_remove, const Say &p_say);
-    // 虚影亮着，或看着能打开的那件：底部提示、E 都先归它
     // 收起虚影（开面板、上舵、抱起货箱时）
     void stand_down();
 

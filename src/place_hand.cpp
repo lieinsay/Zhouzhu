@@ -5,6 +5,7 @@
 #include <godot_cpp/classes/input.hpp>
 
 #include "crops.h"
+#include "gameplay/prop_transfer.h"
 #include "ground_works.h"
 #include "input_actions.h"
 #include "settlement.h"
@@ -148,19 +149,13 @@ PlaceHand::Step PlaceHand::act(PackHand &p_pack, bool p_interact, bool p_remove,
     const PropDef *holding = props::find(p_pack.held_item());
     if (p_remove && facing_id >= 0) {
         out.used = true;
-        const PlacedProp *prop = list->find(facing_id);
-        const std::string problem = pickup_problem(*prop);
-        if (!problem.empty()) {
-            p_say(utf8(problem));
-        } else if (p_pack.items().room_for(prop->item) < 1) {
-            p_say(String(U"背包满了，收不回来"));
+        const auto picked_up = prop_transfer::pick_up(*list, p_pack.items(), facing_id);
+        if (!picked_up.why.empty()) {
+            p_say(utf8(picked_up.why));
         } else {
-            const std::string item = prop->item;
-            list->remove(facing_id);
-            p_pack.items().put(item, 1);
             p_pack.refresh_bar();
             facing_id = -1;
-            p_say(String(U"收起了") + utf8(catalog::item_name(item)));
+            p_say(String(U"收起了") + utf8(catalog::item_name(picked_up.item)));
         }
     } else if (p_interact && facing_id >= 0 && is_openable(facing_id) && !(holding && ghost_on && ghost.ok)) {
         out.used = true; // 虚影绿着就是要摆；不然看着木箱 / 工作台 / 窑，E 是打开
@@ -171,8 +166,7 @@ PlaceHand::Step PlaceHand::act(PackHand &p_pack, bool p_interact, bool p_remove,
             p_say(String(U"摆不了：") + utf8(catalog::item_name(holding->item)) + String(U"只能摆在地上"));
         } else if (!ghost.ok) {
             p_say(String(U"摆不了：") + utf8(ghost.why));
-        } else if (p_pack.items().take_at(p_pack.get_selected(), 1) == 1) {
-            list->add(holding->item, ghost);
+        } else if (prop_transfer::place_from_slot(*list, p_pack.items(), p_pack.get_selected(), holding->item, ghost)) {
             p_pack.refresh_bar();
             p_say(String(U"摆下了") + utf8(catalog::item_name(holding->item)));
             if (!props::find(p_pack.held_item())) {

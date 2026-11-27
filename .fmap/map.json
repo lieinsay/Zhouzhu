@@ -1396,12 +1396,13 @@
     {
       "id": "place-hand",
       "label": "PlaceHand 摆放",
-      "detail": "手上拿着能摆的东西时身前出虚影（摆得下绿、摆不下红并说为什么），Q/R 转，E 摆下；看着摆出来的：木箱 / 工作台 / 窑按 E 打开，X 收回。在船上时地面换成人所在那一层的甲板与舱的地板，规矩按船上的（只在空节上），E 只在虚影绿着时归它；虚影带上营造账框架的朝向。",
+      "detail": "手上拿着能摆的东西时身前出虚影（摆得下绿、摆不下红并说为什么），Q/R 转，E 摆下；看着摆出来的：木箱 / 工作台 / 窑按 E 打开，X 收回。在船上时地面换成人所在那一层的甲板与舱的地板，规矩按船上的（只在空节上），E 只在虚影绿着时归它；虚影带上营造账框架的朝向。PlaceHand 负责预览、碰撞适配与反馈，prop_transfer 完成背包和摆放账之间的取放。",
       "tag": "玩法部件",
-      "evidence": "craft_e2e：找朝向摆下工作台、木箱、窑、火把，让开堆场；E 开木箱 / 工作台 / 窑；X 收木箱（有东西被拒）",
+      "evidence": "craft_e2e --actions-only 的四件摆放位姿、开箱和收回结果前后一致，六条记录逐字相同。cabin_e2e 验证船舱和甲板摆放、驾驶区拒绝、改船约束和家具跟船，退出 0。",
       "sources": [
         "src/place_hand.h",
-        "src/place_hand.cpp"
+        "src/place_hand.cpp",
+        "src/gameplay/prop_transfer.cpp"
       ],
       "since": "e34",
       "parent": "expedition"
@@ -1450,10 +1451,11 @@
       "label": "摆放物与摆放规矩",
       "detail": "摆放物表（工作台、窑、木箱 18 格、火把、篱笆）；人面前对齐 0.5 m、朝向取整 90°，占地处处有地、不在水里、高低差 ≤ 0.5 m、不挤；摆出来的账：看着哪件、身边有哪些设施、木箱有东西不让拆。地面走野泊的 LandingGround 接口。",
       "tag": "纯算法（不含 Godot 头）",
-      "evidence": "zhouzhu_core_tests placeables：平地对齐、崖边 / 水 / 坡、转向顺坡、挤、看着哪件、设施、木箱不空不让拆",
+      "evidence": "placeables 与 prop_transfer 共 27 项核心检查、0 失败。覆盖摆放几何、精确扣选中格、占用木箱、满包拒绝、收回归还与过期目标。",
       "sources": [
         "src/placeables.h",
-        "src/placeables.cpp"
+        "src/placeables.cpp",
+        "src/gameplay/prop_transfer.cpp"
       ],
       "since": "e35"
     },
@@ -1486,7 +1488,7 @@
       "label": "合成与摆放端到端测试",
       "detail": "岛群里瞬移到林场采木料 → 点配方 → 鼠标 / 键盘搬东西 → 摆工作台、木箱、窑、火把 → 石斧快一倍 → 陶罐搬进船舱。",
       "tag": "验收",
-      "evidence": "craft_e2e PASS（无头模拟约 70 s）",
+      "evidence": "历史完整 craft_e2e 曾通过。本次 --actions-only 的地面采集、合成、摆放、开箱与收回在真实 6068 前后对照均退出 0，船舱和甲板另由 cabin_e2e 验证。",
       "sources": [
         "game/tests/craft_e2e.gd",
         "game/tests/craft_e2e.tscn"

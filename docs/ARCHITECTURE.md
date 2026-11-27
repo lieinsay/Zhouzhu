@@ -7,15 +7,21 @@
 | 想查什么 | 正常入口与状态归属 | 定向验证 |
 | --- | --- | --- |
 | 开局、换场景、进入存档 | [项目入口](../game/project.godot)加载 [boot.gd](../game/boot.gd)，由 [DevTools](../src/dev_tools.cpp) 发起换场景。[WorldSession](../src/world/world_session.h) 在请求成功后登记一次性配置，[PlanetScene](../src/world/planet_scene.cpp) 进树时按场景路径领取并装配子节点。 | [world_entry_e2e.gd](../game/tests/world_entry_e2e.gd) 验证剧情开局和失败重试，加 `-- --survival` 验证已有真实包的生存读档和重进。新建世界另查 [planet_world_e2e](../game/tests/planet_world_e2e.tscn)。 |
-| 步行操作、背包和提示 | [Expedition](../src/expedition.cpp) 接 Godot 输入，[步行交互](../src/interaction/walking_interaction.cpp)汇集候选并使用 [WalkingTargets](../src/interaction/walking_actions.h) 决定 E/X 归属和对应提示。[PieceHand](../src/piece_hand.cpp)、[PlaceHand](../src/place_hand.cpp) 等执行各自操作。背包格状态归 [ItemSlots](../src/item_slots.h)，合成由 [recipes](../src/recipes.cpp)处理。 | 用核心组 `walking_actions` 查抢占顺序。[house_e2e](../game/tests/house_e2e.tscn) 和 [craft_e2e](../game/tests/craft_e2e.tscn) 加 `-- --actions-only` 可定向查搭建、门、合成与摆放。[farm_e2e](../game/tests/farm_e2e.tscn) 查长按农事。 |
+| 步行操作、背包和提示 | [Expedition](../src/expedition.cpp) 接 Godot 输入，[步行交互](../src/interaction/walking_interaction.cpp) 汇集候选并使用 [WalkingTargets](../src/interaction/walking_actions.h) 决定 E/X 归属和对应提示。[PlaceHand](../src/place_hand.cpp) 将家具取放交给 [prop_transfer](../src/gameplay/prop_transfer.cpp)。背包格状态归 [ItemSlots](../src/item_slots.h)，合成由 [recipes](../src/recipes.cpp) 处理。 | 核心组 `walking_actions` 查抢占顺序，`prop_transfer` 与 `placeables` 查取放和摆放规则。[house_e2e](../game/tests/house_e2e.tscn) 和 [craft_e2e](../game/tests/craft_e2e.tscn) 加 `-- --actions-only` 可定向查门、合成与摆放。[cabin_e2e](../game/tests/cabin_e2e.tscn) 查船舱和甲板摆放，[farm_e2e](../game/tests/farm_e2e.tscn) 查长按农事。 |
 | 跨群移动、瞬移和流式加载 | [GroupStream](../src/world/group_stream.cpp) 持有载入、存账、分档、锚点和瞬移请求。[GroupProvider](../src/group_provider.cpp) 查包、调度生成并提供同一份请求状态，C++ 读取类型化结果，行星地图与脚本读取 Godot 字典。[PlanetHost](../src/planet_host.cpp) 查询码头、坐标和进度，编排在同一物理帧应用换锚和落点。[FarGroups](../src/far_groups.cpp) 按分辨率和代次应用远景网格。 | [group_request_e2e.gd](../game/tests/group_request_e2e.gd) 校验请求字段、入队后失败和真实细包登记落地。[dev_group_jump_e2e.gd](../game/tests/dev_group_jump_e2e.gd) 用 `--script` 启动，可加 `-- --shipped-retry`、`-- --failure-only` 或 `-- --far-anchor-only`。 |
 | 世界包、地形和河湖 | [生成器数据契约](../extern/skyisle-gen/docs/DATA-GUIDE.md)记来源、单位和格式。[gen_export](../src/gen_export.h) 是进程内导出入口。[GroupWorld](../src/world.cpp) 用 Godot 读包，[WorldGrid](../src/world_grid.h)、[WorldLakes](../src/world_lakes.h) 解析源数据，[WorldTerrain](../src/world_terrain.h) 与[地形块](../src/terrain_tile.h)还原连续地面、网格与碰撞。 | 按改动选核心组 `gen_format`、`story_lods`、`source_rivers` 或 `world_lakes`。读入契约也查旧包和 PCK 路径。 |
 | 内容工坊 | [目录读取器](../tools/content-studio/studio/catalog.py)解析 C++ 内容表，提供结构化目录与源码指纹。[草稿存储](../tools/content-studio/studio/store.py)在进程内读取，[模型导出](../tools/content-studio/model-export/export-models.mjs)与前端测试通过 [Node 适配](../tools/content-studio/lib/catalog.mjs)读取同一份 JSON。 | 目录、字段类型与源变动检查见 [test_server.py](../tools/content-studio/test_python/test_server.py)，模型覆盖见 [model-export.test.mjs](../tools/content-studio/test/model-export.test.mjs)。 |
 
 ## 依赖与状态
 
-- `src/world/` 集中放置世界会话、行星场景装配和岛群流式模块。`src/interaction/` 放置步行动作归属与场景编排。
+- `src/world/` 集中放置世界会话、行星场景装配和岛群流式模块。`src/interaction/` 放置步行动作归属与场景编排。`src/gameplay/` 包含家具取放等纯 C++ 玩法机制。
 - Godot 节点负责输入、场景装配、物理和显示。纯 C++ 规则由具体机制持有，例如村落模拟从 [VillageState](../src/village_state.h) 读取和更新村落账，由 [village_sim](../src/village_sim.h) 推进时间。编译入口的 [`ZHOUZHU_CORE_SOURCES`](../CMakeLists.txt) 与核心测试共用源码，核心规则可以脱离 Godot 执行。
 - 生成器产出地形、地貌与水文，游戏按世界包还原。包格式、缺失字段和版本兼容属于读入契约。`res://` 和 `user://` 的读写走 Godot 文件接口。
 - 后台计算使用现有 [JobPool](../src/job_pool.h) 与任务通道，场景线程应用结果。追流式加载问题时同时核对任务身份、结果代次、取消与宿主寿命。
 - 构建从 [Rider 编译调试说明](BUILD-RIDER.md)进入。定向核心验证使用 [core_tests.cpp](../tests/core_tests.cpp) 中已注册的组名。遇到未知组名时，程序会在执行任何检查前报出名称并退出 2。`.tscn` 用作测试场景，继承 `SceneTree` 的独立脚本按各自说明从 `--script` 启动。
+
+## 沿一次家具操作读代码
+
+1. **玩法业务**　从 [prop_transfer](../src/gameplay/prop_transfer.cpp) 查摆放或收回能否完成。它核对计划和选中格，协调背包 [ItemSlots](../src/item_slots.h) 与摆放账 [Placements](../src/placeables.h)。有货的木箱或空间不足会返回原因。
+2. **操作编排**　从 [walking_interaction.cpp](../src/interaction/walking_interaction.cpp) 查这次 E/X 为什么归摆放。[PlaceHand](../src/place_hand.cpp) 准备目标和预览，并根据取放结果刷新背包与提示。
+3. **底层 API**　从 [MapHost](../src/map_host.h) 和 [PlacedProps](../src/placed_props.cpp) 查地面与碰撞查询。从 [WorksView](../src/works_view.cpp) 查摆放账怎样变成实物，从 [Ship](../src/ship.cpp) 查船上家具怎样跟船同步。

@@ -36,6 +36,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall SetErrorMode(unsigned l
 #include "dev_manual.h"
 #include "input_actions.h"
 #include "interaction/walking_actions.h"
+#include "gameplay/prop_transfer.h"
 #include "god_works.h"
 #include "terrain_edits.h"
 #include "group_memory.h"
@@ -4298,6 +4299,68 @@ void test_placeables() {
     check(placed.remove(bench_id) && !placed.find(bench_id) && placed.size() == 1 && placed.get_revision() == 3 && !placed.remove(bench_id), "拆掉工作台");
 }
 
+void test_prop_transfer() {
+    std::printf("prop_transfer\n");
+    Placements placed;
+    ItemSlots pack(3, 1);
+    pack.set(0, "chest", 2);
+    pack.set(1, "chest", 1);
+    pack.set(2, "torch", 1);
+
+    PlaceCheck spot;
+    spot.ok = true;
+    spot.x = 2.5;
+    spot.y = spot.low = 3.0;
+    spot.quarter = 1;
+    PlaceCheck blocked = spot;
+    blocked.ok = false;
+    check(!prop_transfer::place_from_slot(placed, pack, 1, "chest", blocked) &&
+                    !prop_transfer::place_from_slot(placed, pack, 2, "chest", spot) &&
+                    !prop_transfer::place_from_slot(placed, pack, -1, "chest", spot) &&
+                    !prop_transfer::place_from_slot(placed, pack, pack.size(), "chest", spot) &&
+                    placed.size() == 0 && placed.get_revision() == 0 && pack.at(0).count == 2 && pack.at(1).count == 1 && pack.at(2).count == 1,
+            "非法位置、货物不符和越界格都不动背包或摆放账");
+
+    const bool put_down = prop_transfer::place_from_slot(placed, pack, 1, "chest", spot);
+    check(put_down && placed.size() == 1 && placed.get_revision() == 1 && pack.at(1).empty() && pack.at(0).count == 2 && pack.at(2).count == 1,
+            "只扣选中格一件，新增摆放记录");
+    check(!prop_transfer::place_from_slot(placed, pack, 1, "chest", spot) && placed.get_revision() == 1,
+            "使用原来那份预览时，空掉的选中格不能重复摆放");
+    if (!put_down || placed.size() != 1) {
+        return;
+    }
+    const int chest_id = placed.get_props().front().id;
+    PlacedProp *chest = placed.find(chest_id);
+    check(chest && chest->x == spot.x && chest->y == spot.y && chest->quarter == spot.quarter && chest->contents.size() == 18,
+            "保留摆放位置、朝向与木箱容量");
+    if (!chest) {
+        return;
+    }
+    chest->contents.put("stone", 2);
+    const auto occupied = prop_transfer::pick_up(placed, pack, chest_id);
+    chest = placed.find(chest_id);
+    check(occupied.item.empty() && occupied.why == "木箱里还有东西，先搬空" &&
+                    placed.get_revision() == 1 && chest && chest->contents.count("stone") == 2 && pack.count("chest") == 2,
+            "有货的木箱保留原位、库存与拒绝提示");
+    if (!chest) {
+        return;
+    }
+
+    chest->contents.take("stone", 2);
+    ItemSlots full_pack(1);
+    full_pack.set(0, "torch", 1);
+    const auto full = prop_transfer::pick_up(placed, full_pack, chest_id);
+    check(full.item.empty() && full.why == "背包满了，收不回来" && placed.find(chest_id) && placed.get_revision() == 1 && full_pack.at(0).item == "torch",
+            "背包装不下时保留空木箱");
+
+    const auto success = prop_transfer::pick_up(placed, pack, chest_id);
+    check(success.item == "chest" && success.why.empty() && placed.size() == 0 && placed.get_revision() == 2 && pack.at(0).count == 3,
+            "收回空木箱按原入包规则并堆并只删除一次");
+    const auto stale = prop_transfer::pick_up(placed, pack, chest_id);
+    check(stale.item.empty() && !stale.why.empty() && placed.get_revision() == 2 && pack.count("chest") == 3,
+            "续用陈旧 ID 不会重复归还物品");
+}
+
 void test_ship_bay() {
     std::printf("ship bay\n");
     check(layout_stats(default_layout()).bay == 0, "开局小艇没有储存区：没有船舱");
@@ -7683,7 +7746,8 @@ int main(int argc, char **argv) {
             { "world_sites", test_world_sites }, { "world_rivers", test_world_rivers }, { "map_grounds", test_map_grounds }, { "freight", test_freight },
             { "gather", test_gather }, { "scatter", test_scatter }, { "goldens", test_goldens }, { "planet_data", test_planet_data },
             { "planet_add_lods", test_planet_add_lods }, { "planet_frame", test_planet_frame }, { "far_group_mesh", test_far_group_mesh },
-            { "planet_surface", test_planet_surface }, { "walking_actions", test_walking_actions } };
+            { "planet_surface", test_planet_surface }, { "walking_actions", test_walking_actions },
+            { "placeables", test_placeables }, { "prop_transfer", test_prop_transfer } };
         std::vector<TestGroup> selected;
         selected.reserve(size_t(argc - 1));
         for (int k = 1; k < argc; k++) {
@@ -7765,6 +7829,7 @@ int main(int argc, char **argv) {
     test_recipes();
     test_walking_actions();
     test_placeables();
+    test_prop_transfer();
     test_ship_bay();
     test_terrain_edits();
     test_god_works();
