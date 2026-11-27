@@ -6939,13 +6939,11 @@ void test_gen_seed42() {
         const gen_export::GroupFiles f = gen_export::group_files(g, meta(node));
         const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t1).count();
         if (node == NEIGHBOR) {
-            // 拆开来一步一步生成（为了在水系之后取粗版）与生成器的 island::generate 逐字节相同；顺带的粗版与单跑粗版（同 skyisle island lod）逐字节相同
-            isl::NodeInputs x = skyisle::planet::node_inputs(ps->world.islands, ps->world.climate, node, 42, cfg.planet);
-            skyisle::planet::apply_polity(ps->society.polity, node, cfg.planet, x);
-            const gen_export::GroupFiles f2 = gen_export::group_files(isl::generate(x, ps->view, cfg.island, 0, 5, 0.0, cfg.threads()), meta(node));
+            // 取同源粗版是一项独立请求。细版结果应与只生成细版的路径相同。
+            const gen_export::GroupFiles f2 = gen_export::group_files(gen_core::generate_group(*ps, node), meta(node));
             check(f.terrain_bin == f2.terrain_bin && f.world_json == f2.world_json && f.sites_tsv == f2.sites_tsv && f.resources_tsv == f2.resources_tsv &&
-                            f.weather_tsv == f2.weather_tsv,
-                    "邻群：拆开来生成与 island::generate 的包逐字节相同");
+                            f.weather_tsv == f2.weather_tsv && f.rivers_tsv == f2.rivers_tsv && f.lakes_tsv == f2.lakes_tsv,
+                    "邻群：同源捕获粗版与单出细版的细包逐字节相同");
             gen_export::LodEntry lod2;
             gen_export::WeatherEntry wx2;
             gen_core::lod_only(*ps, node, lod2, wx2);

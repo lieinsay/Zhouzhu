@@ -71,11 +71,10 @@ std::shared_ptr<const PlanetState> planet_state(const GenConfig &p_config, uint6
 bool has_planet_state(const GenConfig &p_config, uint64_t p_seed);
 void clear_planet_states();
 
-// 一群的生成器第三层：与 island::generate（steps = 5、第 0 年）同，r_lod / r_weather 给了就在水系之后顺带出这一群的粗版与逐日天气
-// （同 skyisle island lod 另跑一遍地形 + 水系的结果，逐字节相同）
+// 调 island::generate 生成第 0 年的完整岛群。粗版由核心在原生水系完成时采样，导出在这里处理。
 skyisle::island::Group generate_group(const PlanetState &p_planet, int64_t p_node, gen_export::LodEntry *r_lod = nullptr,
         gen_export::WeatherEntry *r_weather = nullptr);
-// 同一遍原生地形与水系出多档粗版，取在资源、聚落之前；空的格距表沿用 2 km。
+// 对给定群栅格编码各档粗版，格距用米。空表取 2 km。
 std::vector<gen_export::LodEntry> group_lods(int64_t p_node, const skyisle::island::Group &p_group, const std::vector<double> &p_resolutions = {});
 skyisle::island::Group generate_group(const PlanetState &p_planet, int64_t p_node, std::vector<gen_export::LodEntry> &r_lods,
         gen_export::WeatherEntry &r_weather, const std::vector<double> &p_resolutions);
@@ -85,7 +84,7 @@ void lod_only(const PlanetState &p_planet, int64_t p_node, gen_export::LodEntry 
 // [island.climate] precip_mm_min / max / exp（逐日天气包头里的 precip_formula）
 std::array<double, 3> precip_formula(const GenConfig &p_config);
 
-// 一群：生成器第三层（地形 → 水系 → 资源 → 四季 → 天气 → 聚落）→ 岛群包的五份 + stamp.json，先写 <out>.tmp、写好再改名成 <out>；
+// 将生成结果转换成游戏细包和 stamp.json，先写 <out>.tmp，再改名成 <out>。
 // p_lod_dir 非空：顺带出 p_lod_resolutions 中各档粗版到 <lod_dir>/<节点>.bin，以及第 0 年天气 .wx（天气先写）；空表仍只出 2 km。
 // 进度报在 [p0, p1] 里。p_config_file 只记进 stamp.json。
 struct GroupTimes {

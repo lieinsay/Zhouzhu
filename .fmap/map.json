@@ -13751,6 +13751,35 @@
           "world-session-start"
         ]
       }
+    },
+    {
+      "id": "e129",
+      "type": "slice",
+      "date": "2026-11-27",
+      "title": "切片：共用岛群生成请求与细粗产物",
+      "summary": "行星管线集中转交配置和登记产物。游戏按需岛群与 Python 共用生成入口，在同一次原生水系完成时获取粗版。三种子行星与三组岛群产物对照通过，真实游戏配置生成的 30 份文件一致，地图显示另行核对。",
+      "commits": "627b6ab/5f34ddd/b6ef043",
+      "chain": "same-source-story-lods",
+      "nodes": [
+        "skyisle-core",
+        "skyisle-lod",
+        "gen-core",
+        "gen-export"
+      ],
+      "info": {
+        "created": [],
+        "reused": [
+          "skyisle-core",
+          "skyisle-lod",
+          "gen-core",
+          "gen-export"
+        ],
+        "updated": [
+          "skyisle-core",
+          "skyisle-lod",
+          "gen-core"
+        ]
+      }
     }
   ],
   "aliases": {

@@ -1,23 +1,19 @@
 #include "gen_core.h"
-#include "skyisle/island/landforms.hpp"
 
-#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
-#include <functional>
 #include <list>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 #include "skyisle/island/build.hpp"
 #include "skyisle/island/climate.hpp"
 #include "skyisle/island/generate.hpp"
 #include "skyisle/island/resources.hpp"
-#include "skyisle/island/settle.hpp"
-#include "skyisle/island/rivernet.hpp"
 #include "skyisle/planet/view.hpp"
 
 #include "gen_export.h"
@@ -119,6 +115,25 @@ isl::NodeInputs inputs_of(const PlanetState &p_planet, int64_t p_node, bool p_po
     return x;
 }
 
+std::vector<double> group_lod_resolutions(const std::vector<double> &p_resolutions) {
+    const std::vector<double> resolutions = p_resolutions.empty() ? std::vector<double>{ 2000.0 } : p_resolutions;
+    for (double res : resolutions) {
+        if (!std::isfinite(res) || res <= 0.0) {
+            throw std::invalid_argument("粗版格距必须为正的有限米数");
+        }
+    }
+    return resolutions;
+}
+
+std::vector<gen_export::LodEntry> encode_group_lods(int64_t p_node, const isl::Group &p_group, const std::vector<isl::LodBlock> &p_blocks) {
+    std::vector<gen_export::LodEntry> lods;
+    lods.reserve(p_blocks.size());
+    for (const isl::LodBlock &block : p_blocks) {
+        lods.push_back(gen_export::lod_entry(p_node, p_group, block));
+    }
+    return lods;
+}
+
 } // namespace
 
 std::array<double, 3> precip_formula(const GenConfig &p_config) {
@@ -127,53 +142,26 @@ std::array<double, 3> precip_formula(const GenConfig &p_config) {
 }
 
 std::vector<gen_export::LodEntry> group_lods(int64_t p_node, const isl::Group &p_group, const std::vector<double> &p_resolutions) {
-    std::vector<int> factors;
-    for (double res : p_resolutions.empty() ? std::vector<double>{ 2000.0 } : p_resolutions) {
-        if (!std::isfinite(res) || res <= 0.0) {
-            throw std::invalid_argument("粗版格距必须为正的有限米数");
-        }
-        factors.push_back(gen_export::lod_factor(p_group.res_km * 1000.0, res));
-    }
-    std::sort(factors.begin(), factors.end(), std::greater<int>());
-    factors.erase(std::unique(factors.begin(), factors.end()), factors.end());
-    std::vector<gen_export::LodEntry> lods;
-    for (int f : factors) {
-        lods.push_back(gen_export::lod_entry(p_node, p_group, isl::block_reduce(p_group, f)));
-    }
-    return lods;
+    return encode_group_lods(p_node, p_group, isl::block_reduce_lods(p_group, group_lod_resolutions(p_resolutions)));
 }
 
 static isl::Group generate_group_impl(const PlanetState &p_planet, int64_t p_node, std::vector<gen_export::LodEntry> *r_lods,
         gen_export::WeatherEntry *r_weather, const std::vector<double> &p_resolutions) {
-    // 与生成器的 island::generate（steps = 5、第 0 年）一步一步同：地形 → 水系 → 资源 → 四季与逐日曲线 → 逐日天气 → 聚落。
-    // 拆开来做只为在水系之后取粗版（块降采样读的地表、河湖还没被资源的开采、聚落的开垦改过——同 skyisle island lod 另跑的那一遍），
-    // 生存世界只要 2 km，故事世界覆盖该群的现有各档；都不为粗版再跑一遍地形 + 水系。
     const GenConfig &cfg = p_planet.config;
-    const int threads = cfg.threads();
-    const isl::NodeInputs x = inputs_of(p_planet, p_node, true);
-    isl::Group g = isl::build_terrain(x, p_planet.view, cfg.island, 0.0, threads);
-    isl::finalize_islands(g);
-    isl::build_hydro(g, p_planet.view, cfg.island, threads);
-    isl::finalize_islands(g);
+    isl::GenerationOptions options;
+    options.threads = cfg.threads();
     if (r_lods) {
-        *r_lods = group_lods(p_node, g, p_resolutions);
+        options.lod_resolutions_m = group_lod_resolutions(p_resolutions);
     }
-    isl::build_resources(g, cfg.island);
-    isl::detect_landforms(g, cfg.island);
-    g.clim = isl::build_climate(g.inp, p_planet.view, cfg.island);
-    g.daily = isl::daily_curves(g.clim, g.inp);
-    g.has_climate = true;
-    g.wparams = isl::season_params(g.clim, cfg.island);
-    skyisle::Rng r = isl::part_rng(g.inp, "weather:0");
-    g.weather = isl::simulate_year(r, g.clim, g.daily, g.wparams, g.inp.height_m, cfg.island, g.islands[0].rim_j, g.inp.lapse_c_per_km);
-    g.year = 0;
-    g.has_weather = true;
+    const isl::NodeInputs x = inputs_of(p_planet, p_node, true);
+    isl::GeneratedGroup result = isl::generate(x, p_planet.view, cfg.island, options);
+    if (r_lods) {
+        *r_lods = encode_group_lods(p_node, result.group, result.lods);
+    }
     if (r_weather) {
-        *r_weather = gen_export::weather_entry(p_node, g, meta_of(p_planet, p_node));
+        *r_weather = gen_export::weather_entry(p_node, result.group, meta_of(p_planet, p_node));
     }
-    isl::build_settlements(g, p_planet.view, cfg.island);
-    isl::build_rivernet(g, cfg.island);
-    return g;
+    return std::move(result.group);
 }
 
 isl::Group generate_group(const PlanetState &p_planet, int64_t p_node, gen_export::LodEntry *r_lod, gen_export::WeatherEntry *r_weather) {
