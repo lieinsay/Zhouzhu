@@ -22,3 +22,7 @@
 生成器基线 `1a3cda0` 与 `b6ef043` 的此节点 `rivers.json`、`terrain.npz`、逐日天气和本地预览均逐字节一致。用锁定源码的接口处理器读取基线产物，返回的 `2480` 条折线与改后 HTTP 响应一致。因此该断接在重构前就可复现。原生导出的河网也逐字节一致。[改前产物](../extern/skyisle-gen/out/mellos-refactor/before/seed42/islands/6068) · [改后产物](../extern/skyisle-gen/out/mellos-refactor/after-native/seed42/islands/6068)
 
 网页河道两项现有脚本和游戏无头测点通过。游戏 `source_rivers`、`world_rivers` 合跑前后均为 73 项、2 项失败，失败均来自 `world_rivers` 的年降水与河口位置旧期望。游戏核对覆盖读包、投影和水面查询，窗口像素对照仍待另验。[改前游戏检查](../extern/skyisle-gen/out/mellos-refactor/map-game-core-before.log) · [改后游戏检查](../extern/skyisle-gen/out/mellos-refactor/map-game-core-tests.log)
+
+## 网页修复复验
+
+生成器 `cb3dc74` 在组装折线时按 `down` 和 `join` 追加源接点。旧版中心线仍可读取，只有一个原生格的支流也能按源接点画出。重放上述第 85 日样本时，支流末点距干流笔画从 `11.44 px` 降到 `0 px`。同一次 HTTP 检查读回的源栅格测点、逐日天气和本地预览均与原样本一致。[修复后截图](../extern/skyisle-gen/out/mellos-followup/map-web-day85.png) · [绘制测量](../extern/skyisle-gen/out/mellos-followup/map-strokes.json)
