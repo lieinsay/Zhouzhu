@@ -13780,6 +13780,36 @@
           "gen-core"
         ]
       }
+    },
+    {
+      "id": "e130",
+      "type": "slice",
+      "date": "2026-11-27",
+      "title": "切片：集中游戏面板的输入交接",
+      "summary": "Expedition 根据仍打开的面板和开发者叠层计算输入锁、鼠标和 HUD。关闭背包时 F2 继续挡住步行，最后一层关闭后恢复输入。真实开局、室内编辑、平板岛和开发者工具无头检查通过，实际窗口的鼠标交互留待可见验收。",
+      "nodes": [
+        "expedition",
+        "dev-tools-node",
+        "map-browser",
+        "voyage-pack",
+        "refit-bench",
+        "voyage-build"
+      ],
+      "info": {
+        "created": [],
+        "reused": [
+          "expedition",
+          "dev-tools-node",
+          "map-browser",
+          "voyage-pack",
+          "refit-bench",
+          "voyage-build"
+        ],
+        "updated": [
+          "expedition",
+          "dev-tools-node"
+        ]
+      }
     }
   ],
   "aliases": {

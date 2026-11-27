@@ -258,6 +258,7 @@ public:
     godot::Transform3D get_destination_berth() const;
     bool is_map_open() const { return map_open; }
     WorldMap *get_map() const { return map_panel; }
+    void refresh_panel_input();
     MapBrowser *get_map_browser() const { return map_browser; }
     godot::Node3D *get_map_node() const { return map ? map->map_node() : nullptr; }
     bool is_working() const { return farm_hand.is_working(); }

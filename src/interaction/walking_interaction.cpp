@@ -1,8 +1,5 @@
 #include "expedition.h"
 
-#include <godot_cpp/classes/input.hpp>
-#include <godot_cpp/classes/label.hpp>
-
 #include "interaction/walking_actions.h"
 
 using namespace godot;
@@ -74,12 +71,8 @@ bool Expedition::step_walking_actions(double p_delta, bool p_aboard, bool p_inte
             } else {
                 close_panels();
                 farm_hand.stand_down();
-                const bool opened = refit.open_at(bench, ship, feedback);
-                player->set_input_blocked(opened || map_open);
-                if (opened) {
-                    Input::get_singleton()->set_mouse_mode(Input::MOUSE_MODE_VISIBLE);
-                    status_label->set_visible(false);
-                }
+                refit.open_at(bench, ship, feedback);
+                refresh_panel_input();
             }
             break;
         case WalkingAction::HELM:

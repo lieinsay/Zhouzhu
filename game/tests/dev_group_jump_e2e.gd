@@ -6,6 +6,7 @@ extends SceneTree
 ## --failure-only 只验收 #4 无细包且禁止生成时的真实失败提示，不重复跨群成功流程。
 ## --shipped-retry 用仓库的真实细包验收取消和重试，以及从 M 地图落到新锚群。
 ## --far-anchor-only 用真实岛群与隔离分档设置验证远距自动换锚。
+## --panel-input-only 在真实开局验收背包、M 地图及开发者叠层的输入交接。
 ## 直接实例化剧情场景，并在进树前隔离写目录，不调用会准备正式剧情存档的换图入口。
 ## 退出码：0 通过，1 失败；总超时及单次跳转超时都按真实时间计算。
 
@@ -41,6 +42,7 @@ var preview_only := false
 var failure_only := false
 var shipped_retry := false
 var far_anchor_only := false
+var panel_input_only := false
 
 
 func _initialize() -> void:
@@ -56,6 +58,8 @@ func _initialize() -> void:
 			shipped_retry = true
 		elif arg == "--far-anchor-only":
 			far_anchor_only = true
+		elif arg == "--panel-input-only":
+			panel_input_only = true
 	call_deferred("_run")
 
 
@@ -403,6 +407,47 @@ func _run_far_anchor(provider: GroupProvider) -> bool:
 			"自动换锚改变了玩家经纬度，或没有交接两群的碰撞")
 
 
+func _toggle_pack() -> void:
+	Input.action_press("inventory")
+	await _frames()
+	Input.action_release("inventory")
+	await _frames()
+
+
+func _run_panel_input() -> bool:
+	phase = "关闭 F2 后回到仍打开的背包"
+	await _toggle_pack()
+	if not _check(main.is_pack_open() and player.is_input_blocked(), "背包打开后没有挡住步行输入"):
+		return false
+	_key(KEY_F2)
+	await _frames()
+	if not _check(dev.is_menu_open() and main.is_pack_open() and player.is_input_blocked(), "F2 没有叠在背包上"):
+		return false
+	_key(KEY_F2)
+	await _frames()
+	if not _check(not dev.is_menu_open() and main.is_pack_open() and player.is_input_blocked() and Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE,
+			"F2 关闭后背包应继续挡住步行并可使用鼠标"):
+		return false
+
+	phase = "M 地图关闭后保留背包输入"
+	if not await _open_map():
+		return false
+	_key(KEY_M)
+	await _frames()
+	if not _check(not main.is_map_open() and main.is_pack_open() and player.is_input_blocked(), "M 关闭后没有恢复背包输入"):
+		return false
+
+	phase = "F2 开着时关闭背包"
+	_key(KEY_F2)
+	await _frames()
+	await _toggle_pack()
+	if not _check(dev.is_menu_open() and not main.is_pack_open() and player.is_input_blocked(), "关闭背包时 F2 仍应挡住步行输入"):
+		return false
+	_key(KEY_F2)
+	await _frames()
+	return _check(not dev.is_menu_open() and not main.is_pack_open() and not player.is_input_blocked(), "最后一个面板关闭后仍挡住步行输入")
+
+
 func _run() -> void:
 	dev = root.get_node_or_null("DeveloperTools") as DevTools
 	if not _check(dev != null, "缺少 DeveloperTools autoload"):
@@ -431,6 +476,11 @@ func _run() -> void:
 	if not await _wait_for_floor() or not _find_controls():
 		return
 	if not _check(stream.get_anchor_node() == 6068, "真实开局不在群 #6068"):
+		return
+	if panel_input_only:
+		if await _run_panel_input():
+			print("dev_group_jump_e2e: PASS 背包、F2 与 M 地图的输入交接")
+			quit(0)
 		return
 	if far_anchor_only:
 		if not await _run_far_anchor(provider):

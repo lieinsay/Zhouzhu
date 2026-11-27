@@ -333,7 +333,7 @@ void Expedition::_ready() {
     spawn_point = player->get_global_position();
     player->get_camera()->make_current();
     if (DisplayServer::get_singleton()->get_name() != String("headless")) {
-        Input::get_singleton()->set_mouse_mode(Input::MOUSE_MODE_CAPTURED);
+        refresh_panel_input();
     }
 }
 
@@ -759,9 +759,7 @@ void Expedition::set_dev_works_open(bool p_open) {
         god_cursor = god_tool + 1;
         refresh_dev_works_panel();
     }
-    if (player) {
-        player->set_input_blocked(dev_works_open || map_open); // 开着面板：W/S、A/D 是挑工具、换笔刷
-    }
+    refresh_panel_input(); // 开着营造面板时，移动键用于挑工具和换笔刷
 }
 
 void Expedition::refresh_dev_works_panel() {
@@ -934,6 +932,25 @@ Transform3D Expedition::get_destination_berth() const {
 
 // ---------------------------------------------------------------- 面板
 
+void Expedition::refresh_panel_input() {
+    const DevTools *tools = Object::cast_to<DevTools>(get_node_or_null("/root/DeveloperTools"));
+    const bool overlay_open = tools && tools->has_input_overlay();
+    const bool orbit_active = tools && tools->is_orbit();
+    const bool pack_open = pack.is_open();
+    const bool refit_open = refit.is_open();
+    const bool show_mouse = map_open || pack_open || refit_open || overlay_open;
+    if (player) {
+        player->set_input_blocked(show_mouse || build.is_open() || interior.is_open() || dev_works_open || orbit_active);
+    }
+    if (status_label) {
+        status_label->set_visible(!map_open && !pack_open && !refit_open);
+    }
+    if (prompt_label) {
+        prompt_label->set_visible(!map_open && !pack_open);
+    }
+    Input::get_singleton()->set_mouse_mode(show_mouse ? Input::MOUSE_MODE_VISIBLE : Input::MOUSE_MODE_CAPTURED);
+}
+
 void Expedition::close_panels() {
     gather.stand_down();
     place.stand_down();
@@ -946,17 +963,10 @@ void Expedition::close_panels() {
     if (pack.is_open()) {
         set_pack_open(false);
     }
-    const bool refit_was_open = refit.is_open();
     refit.close(player);
-    if (refit_was_open) {
-        status_label->set_visible(!map_open && !pack.is_open());
-        if (!map_open) {
-            Input::get_singleton()->set_mouse_mode(Input::MOUSE_MODE_CAPTURED); // 改装时鼠标是放出来的
-        }
-    }
     build.close(player);
     interior.close(player);
-    player->set_input_blocked(map_open);
+    refresh_panel_input();
 }
 
 void Expedition::set_pack_open(bool p_open, PackSide p_side, int p_prop) {
@@ -980,12 +990,7 @@ void Expedition::set_pack_open(bool p_open, PackSide p_side, int p_prop) {
         pack_side = SIDE_NONE;
         pack_prop = -1;
     }
-    player->set_input_blocked(p_open || map_open);
-    status_label->set_visible(!p_open && !map_open); // 面板自己有标题与说明，底下的提示行别透上来
-    prompt_label->set_visible(!p_open && !map_open);
-    if (!map_open) {
-        Input::get_singleton()->set_mouse_mode(p_open ? Input::MOUSE_MODE_VISIBLE : Input::MOUSE_MODE_CAPTURED); // 开着背包要用鼠标点
-    }
+    refresh_panel_input();
 }
 
 void Expedition::sync_pack_side() {
@@ -1043,13 +1048,10 @@ void Expedition::set_map_open(bool p_open) {
     } else {
         map_panel->set_visible(map_open);
     }
-    status_label->set_visible(!map_open && !pack.is_open() && !refit.is_open()); // 地图自己有标题，底下那行别透上来
-    prompt_label->set_visible(!map_open && !pack.is_open());
-    player->set_input_blocked(map_open || pack.is_open() || refit.is_open() || build.is_open() || interior.is_open());
+    refresh_panel_input();
     if (ship) {
         ship->set_controlled(!map_open && helm.get_state() == Helm::PILOTING);
     }
-    Input::get_singleton()->set_mouse_mode(map_open || pack.is_open() || refit.is_open() ? Input::MOUSE_MODE_VISIBLE : Input::MOUSE_MODE_CAPTURED);
     if (map_open) {
         const Vector3 at = player->get_global_position();
         map->map_refresh_panel(map_panel);
@@ -1088,7 +1090,7 @@ void Expedition::_input(const Ref<InputEvent> &p_event) {
         return;
     }
     const DevTools *tools = Object::cast_to<DevTools>(get_node_or_null("/root/DeveloperTools"));
-    if (tools && (tools->is_menu_open() || tools->is_planet_open() || tools->is_weather_open())) {
+    if (tools && tools->has_input_overlay()) {
         return; // F2 / 天气面板叠在 M 上时先交给它们关闭
     }
     if (p_event->is_action_pressed(input_actions::MAP) || p_event->is_action_pressed("ui_cancel")) {
@@ -1100,7 +1102,7 @@ void Expedition::_input(const Ref<InputEvent> &p_event) {
 void Expedition::_unhandled_input(const Ref<InputEvent> &p_event) {
     Input *input = Input::get_singleton();
     const DevTools *tools = Object::cast_to<DevTools>(get_node_or_null("/root/DeveloperTools"));
-    if (map_open && tools && (tools->is_menu_open() || tools->is_planet_open() || tools->is_weather_open()) &&
+    if (map_open && tools && tools->has_input_overlay() &&
             (p_event->is_action_pressed(input_actions::MAP) || p_event->is_action_pressed("ui_cancel"))) {
         return; // 叠加工具先接关闭键，M 地图继续留在下面
     }
@@ -1162,7 +1164,7 @@ void Expedition::_unhandled_input(const Ref<InputEvent> &p_event) {
         return;
     }
     if (!map_open && button.is_valid() && button->is_pressed() && !captured) {
-        input->set_mouse_mode(Input::MOUSE_MODE_CAPTURED);
+        refresh_panel_input();
     }
 }
 
@@ -1362,7 +1364,8 @@ void Expedition::on_foot(double p_delta, bool p_interact) {
             } else {
                 close_panels();
                 farm_hand.stand_down();
-                player->set_input_blocked(build.open_on(map->map_settlement_at(at), at, say_fn()) || map_open);
+                build.open_on(map->map_settlement_at(at), at, say_fn());
+                refresh_panel_input();
             }
         }
         if (dev_tools && input->is_action_just_pressed(input_actions::EDIT_INTERIOR)) {
@@ -1410,7 +1413,8 @@ void Expedition::toggle_interior(const Vector3 &p_at) {
     }
     close_panels();
     farm_hand.stand_down();
-    player->set_input_blocked(interior.open_on(settlement, index, say_fn()) || map_open);
+    interior.open_on(settlement, index, say_fn());
+    refresh_panel_input();
 }
 
 void Expedition::board() {

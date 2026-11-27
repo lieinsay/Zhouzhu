@@ -255,13 +255,8 @@ void DevTools::set_weather_open(bool p_open) {
     if (weather_open) {
         refresh_weather_panel();
         blocked_before_weather = player && player->is_input_blocked();
-        if (player) {
-            player->set_input_blocked(true);
-        }
-        Input::get_singleton()->set_mouse_mode(Input::MOUSE_MODE_VISIBLE);
-    } else {
-        restore_overlay_input(player, blocked_before_weather);
     }
+    refresh_overlay_input(player, blocked_before_weather);
 }
 
 void DevTools::step_hours(double p_hours) {
@@ -498,23 +493,31 @@ void DevTools::set_menu_open(bool p_open) {
     if (menu_open) {
         refresh_menu();
         blocked_before_menu = player && player->is_input_blocked();
-        if (player) {
-            player->set_input_blocked(true);
-        }
-        Input::get_singleton()->set_mouse_mode(Input::MOUSE_MODE_VISIBLE);
-    } else {
-        restore_overlay_input(player, blocked_before_menu);
     }
+    refresh_overlay_input(player, blocked_before_menu);
 }
 
-void DevTools::restore_overlay_input(Player *p_player, bool p_blocked_before) {
-    const Expedition *e = Object::cast_to<Expedition>(get_tree()->get_first_node_in_group(Expedition::MAP_GROUP));
-    const bool map_open = e && e->is_map_open();
-    const bool overlay_open = menu_open || planet_open || weather_open;
-    if (p_player) {
-        p_player->set_input_blocked(p_blocked_before || map_open || overlay_open || is_orbit());
+bool DevTools::refresh_expedition_input() {
+    Expedition *expedition = Object::cast_to<Expedition>(get_tree()->get_current_scene());
+    if (!expedition) {
+        expedition = Object::cast_to<Expedition>(get_tree()->get_first_node_in_group(Expedition::MAP_GROUP));
     }
-    Input::get_singleton()->set_mouse_mode(map_open || overlay_open ? Input::MOUSE_MODE_VISIBLE : Input::MOUSE_MODE_CAPTURED);
+    if (!expedition) {
+        return false;
+    }
+    expedition->refresh_panel_input();
+    return true;
+}
+
+void DevTools::refresh_overlay_input(Player *p_player, bool p_blocked_before) {
+    if (refresh_expedition_input()) {
+        return;
+    }
+    const bool overlay_open = has_input_overlay();
+    if (p_player) {
+        p_player->set_input_blocked(p_blocked_before || overlay_open || is_orbit());
+    }
+    Input::get_singleton()->set_mouse_mode(overlay_open ? Input::MOUSE_MODE_VISIBLE : Input::MOUSE_MODE_CAPTURED);
 }
 
 String DevTools::get_notice() const {
@@ -599,7 +602,7 @@ void DevTools::set_orbit(bool p_enabled) {
         }
         orbit->queue_free();
         orbit_id = ObjectID();
-        if (player) {
+        if (!refresh_expedition_input() && player) {
             player->set_input_blocked(blocked_before_orbit);
         }
         show_notice(String(U"轨道相机：关——落回人身上"));
@@ -625,7 +628,7 @@ void DevTools::set_orbit(bool p_enabled) {
     orbit_id = orbit->get_instance_id();
     orbit_prev_camera = current->get_instance_id();
     blocked_before_orbit = player && player->is_input_blocked();
-    if (player) {
+    if (!refresh_expedition_input() && player) {
         player->set_input_blocked(true);
     }
     show_notice(String(U"轨道相机：鼠标 / 方向键转视角、WASD 平飞、空格 / Ctrl 升降、滚轮升降、Shift 加速 · Esc 落回人身上"));
@@ -690,13 +693,8 @@ void DevTools::set_planet_open(bool p_open) {
         feed_planet_map();
         planet_map->grab_focus();
         blocked_before_planet = player && player->is_input_blocked();
-        if (player) {
-            player->set_input_blocked(true);
-        }
-        Input::get_singleton()->set_mouse_mode(Input::MOUSE_MODE_VISIBLE);
-    } else {
-        restore_overlay_input(player, blocked_before_planet);
     }
+    refresh_overlay_input(player, blocked_before_planet);
 }
 
 void DevTools::feed_planet_map() {

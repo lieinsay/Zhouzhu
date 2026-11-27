@@ -101,7 +101,8 @@ class DevTools : public godot::Node {
     void build_weather_panel(godot::Node *p_layer);
     void refresh_menu();
     void set_menu_open(bool p_open);
-    void restore_overlay_input(Player *p_player, bool p_blocked_before);
+    bool refresh_expedition_input();
+    void refresh_overlay_input(Player *p_player, bool p_blocked_before);
     void refresh_weather_panel();
     void push_weather();
     Atmosphere *find_atmosphere();
@@ -131,6 +132,7 @@ public:
     void switch_to_index(int p_index);
     void switch_to(const godot::String &p_path);
     bool is_menu_open() const { return menu_open; }
+    bool has_input_overlay() const { return menu_open || planet_open || weather_open; }
     void set_menu_open_for_tests(bool p_open) { set_menu_open(p_open); }
     void close_menu() { set_menu_open(false); }
     // F2 清单的第 p_index 项（地图、行星、新建世界、继续某个世界）
