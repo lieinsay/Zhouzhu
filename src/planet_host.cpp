@@ -11,6 +11,7 @@
 #include "planet_frame.h"
 #include "world.h"
 #include "world_map.h"
+#include "world_sites.h"
 
 using namespace godot;
 
@@ -65,18 +66,15 @@ void PlanetHost::_process(double /* p_delta */) {
 
 GroupWorld *PlanetHost::home_world() const {
     if (stream && stream->is_ready()) {
-        const GroupStream::Group *g = stream->group_of(home_node);
-        return g ? g->world : nullptr;
+        return stream->get_group_world(home_node);
     }
     return Object::cast_to<GroupWorld>(ObjectDB::get_instance(home_id));
 }
 
 GroupWorld *PlanetHost::anchor_world() const {
     if (stream && stream->is_ready()) {
-        if (const GroupStream::Group *a = stream->anchor_group()) {
-            if (a->world) {
-                return a->world;
-            }
+        if (GroupWorld *world = stream->get_anchor_world()) {
+            return world;
         }
     }
     return home_world();
@@ -91,11 +89,11 @@ void PlanetHost::build_docks() {
     docks.clear();
     // 场景里那一群的码头在前：下标、号与它自己的一样（World 的码头下标就是 sites.tsv 的行序）。
     // GroupStream 就绪以后按它记的 sites.tsv 排（行星计划 P4：按需生成的群加进来要重排码头表，这时场景里那一群可能已经拆了，照样排在前面，下标不变）
-    const GroupStream::Group *home_group = stream && stream->is_ready() ? stream->group_of(home_node) : nullptr;
+    const auto home_group = stream && stream->is_ready() ? stream->map_group(home_node) : std::nullopt;
     const GroupWorld *home = Object::cast_to<GroupWorld>(ObjectDB::get_instance(home_id));
     if (home_group) {
-        for (int k = 0; k < int(home_group->sites.docks.size()); k++) {
-            docks.push_back(DockRef{ home_node, k, home_group->sites.docks[size_t(k)].id, true });
+        for (int k = 0; k < int(home_group->docks.size()); k++) {
+            docks.push_back(DockRef{ home_node, k, home_group->docks[size_t(k)].id, true });
         }
     } else if (home && home->is_loaded()) {
         for (int k = 0; k < home->get_dock_count(); k++) {
@@ -106,28 +104,16 @@ void PlanetHost::build_docks() {
         return;
     }
     for (int g = 0; g < stream->get_group_count(); g++) {
-        const GroupStream::Group *grp = stream->group_at(g);
+        const auto grp = stream->map_group_at(g);
         if (grp->home) {
             continue;
         }
-        for (int k = 0; k < int(grp->sites.docks.size()); k++) {
-            docks.push_back(DockRef{ grp->node, k, grp->node * NODE_CODE + grp->sites.docks[size_t(k)].id, false });
+        for (int k = 0; k < int(grp->docks.size()); k++) {
+            docks.push_back(DockRef{ grp->node, k, grp->node * NODE_CODE + grp->docks[size_t(k)].id, false });
         }
     }
     docks_full = true;
     docks_groups = stream->get_group_count();
-}
-
-int PlanetHost::group_index_of(int p_node) const {
-    if (!stream) {
-        return -1;
-    }
-    for (int g = 0; g < stream->get_group_count(); g++) {
-        if (stream->group_at(g)->node == p_node) {
-            return g;
-        }
-    }
-    return -1;
 }
 
 int PlanetHost::code_island(int p_node, int p_island) const {
@@ -138,10 +124,10 @@ int PlanetHost::code_island(int p_node, int p_island) const {
 }
 
 int PlanetHost::find_dock_id(int p_node, int p_local_id) const {
+    const auto g = stream && stream->is_ready() ? stream->map_group(p_node) : std::nullopt;
     for (const DockRef &d : docks) {
         if (d.node == p_node) {
-            const GroupStream::Group *g = stream && stream->is_ready() ? stream->group_of(p_node) : nullptr;
-            const int local_id = d.home ? d.id : (g ? g->sites.docks[size_t(d.local)].id : -1);
+            const int local_id = d.home ? d.id : (g ? g->docks[size_t(d.local)].id : -1);
             if (local_id == p_local_id) {
                 return d.id;
             }
@@ -177,19 +163,7 @@ double PlanetHost::map_surface(const Vector3 &p_global) const {
     if (!std::isnan(y) || !stream || !stream->is_ready()) {
         return y;
     }
-    // 锚群脚下没有地：按真球面问载入了的邻群（瞬移找陆地、离地多高）
-    for (int g = 0; g < stream->get_group_count(); g++) {
-        const GroupStream::Group *grp = stream->group_at(g);
-        if (!grp->world || grp->world == a || !grp->world->is_loaded()) {
-            continue;
-        }
-        const PlanetVec q = stream->to_group(*grp, p_global);
-        const double h = grp->world->get_surface_height(q.x, q.z);
-        if (!std::isnan(h)) {
-            return h;
-        }
-    }
-    return NAN;
+    return stream->neighbor_surface_at(p_global, a);
 }
 
 int PlanetHost::map_island_at(const Vector3 &p_global) const {
@@ -224,70 +198,70 @@ bool PlanetHost::map_dock_open(int p_index) const {
 Transform3D PlanetHost::map_dock_berth(int p_index) const {
     ERR_FAIL_INDEX_V(p_index, int(docks.size()), Transform3D());
     const DockRef &d = docks[size_t(p_index)];
-    const GroupStream::Group *g = stream && stream->is_ready() ? stream->group_of(d.node) : nullptr;
+    const auto g = stream && stream->is_ready() ? stream->map_group(d.node) : std::nullopt;
     if (!g) {
         const GroupWorld *home = home_world();
         return home ? home->get_dock_berth(d.local) : Transform3D();
     }
     if (g->world && g->world->is_loaded()) {
-        return stream->transform_from_group(*g, g->world->get_dock_berth(d.local));
+        return stream->transform_from_group(g->frame, g->world->get_dock_berth(d.local));
     }
     // 还没载入：按 sites.tsv 的点（泊位没算）
-    const SiteDock &sd = g->sites.docks[size_t(d.local)];
-    return Transform3D(Basis(), stream->from_group(*g, PlanetVec(sd.x, 0.0, sd.z)));
+    const SiteDock &sd = g->docks[size_t(d.local)];
+    return Transform3D(Basis(), stream->from_group(g->frame, PlanetVec(sd.x, 0.0, sd.z)));
 }
 
 Transform3D PlanetHost::map_dock_spawn(int p_index) const {
     ERR_FAIL_INDEX_V(p_index, int(docks.size()), Transform3D());
     const DockRef &d = docks[size_t(p_index)];
-    const GroupStream::Group *g = stream && stream->is_ready() ? stream->group_of(d.node) : nullptr;
+    const auto g = stream && stream->is_ready() ? stream->map_group(d.node) : std::nullopt;
     if (!g) {
         const GroupWorld *home = home_world();
         return home ? home->get_dock_spawn(d.local) : Transform3D();
     }
     if (g->world && g->world->is_loaded()) {
-        return stream->transform_from_group(*g, g->world->get_dock_spawn(d.local));
+        return stream->transform_from_group(g->frame, g->world->get_dock_spawn(d.local));
     }
-    const SiteDock &sd = g->sites.docks[size_t(d.local)];
-    return Transform3D(Basis(), stream->from_group(*g, PlanetVec(sd.x, 0.0, sd.z)));
+    const SiteDock &sd = g->docks[size_t(d.local)];
+    return Transform3D(Basis(), stream->from_group(g->frame, PlanetVec(sd.x, 0.0, sd.z)));
 }
 
 Vector3 PlanetHost::map_dock_position(int p_index) const {
     ERR_FAIL_INDEX_V(p_index, int(docks.size()), Vector3());
     const DockRef &d = docks[size_t(p_index)];
-    const GroupStream::Group *g = stream && stream->is_ready() ? stream->group_of(d.node) : nullptr;
+    const auto g = stream && stream->is_ready() ? stream->map_group(d.node) : std::nullopt;
     if (!g) {
         const GroupWorld *home = home_world();
         return home ? home->get_dock_position(d.local) : Vector3();
     }
     if (g->world && g->world->is_loaded()) {
         const Vector3 p = g->world->get_dock_position(d.local);
-        return stream->from_group(*g, PlanetVec(p.x, p.y, p.z));
+        return stream->from_group(g->frame, PlanetVec(p.x, p.y, p.z));
     }
-    const SiteDock &sd = g->sites.docks[size_t(d.local)];
-    return stream->from_group(*g, PlanetVec(sd.x, 0.0, sd.z));
+    const SiteDock &sd = g->docks[size_t(d.local)];
+    return stream->from_group(g->frame, PlanetVec(sd.x, 0.0, sd.z));
 }
 
 int PlanetHost::map_dock_island(int p_index) const {
     ERR_FAIL_INDEX_V(p_index, int(docks.size()), -1);
     const DockRef &d = docks[size_t(p_index)];
-    const GroupStream::Group *g = stream && stream->is_ready() ? stream->group_of(d.node) : nullptr;
+    const auto g = stream && stream->is_ready() ? stream->map_group(d.node) : std::nullopt;
     if (!g) {
         GroupWorld *home = home_world();
         return home ? home->map_dock_island(d.local) : -1;
     }
-    return code_island(d.node, g->sites.docks[size_t(d.local)].island);
+    return code_island(d.node, g->docks[size_t(d.local)].island);
 }
 
 String PlanetHost::map_dock_label(int p_index) const {
     ERR_FAIL_INDEX_V(p_index, int(docks.size()), String());
     const DockRef &d = docks[size_t(p_index)];
-    const GroupStream::Group *g = stream && stream->is_ready() ? stream->group_of(d.node) : nullptr;
+    const auto g = stream && stream->is_ready() ? stream->map_group(d.node) : std::nullopt;
     if (!g) {
         GroupWorld *home = home_world();
         return home ? home->map_dock_label(d.local) : String();
     }
-    const SiteDock &sd = g->sites.docks[size_t(d.local)];
+    const SiteDock &sd = g->docks[size_t(d.local)];
     // 场景里那一群照旧「岛 #2 码头 #26」，别的群带群号
     return d.home ? vformat(String(U"岛 #%d 码头 #%d"), sd.island, sd.id) : vformat(String(U"群 #%d 岛 #%d 码头 #%d"), d.node, sd.island, sd.id);
 }
@@ -345,9 +319,9 @@ String PlanetHost::map_location_text(const Vector3 &p_global) const {
     };
     std::vector<Near> near;
     for (int g = 0; g < stream->get_group_count(); g++) {
-        const GroupStream::Group *grp = stream->group_at(g);
-        if (grp->land_distance < 1e17) {
-            near.push_back({ grp->land_distance, grp->node });
+        const auto grp = stream->map_group_at(g);
+        if (grp->land_distance_m < 1e17) {
+            near.push_back({ grp->land_distance_m, grp->node });
         }
     }
     std::sort(near.begin(), near.end(), [](const Near &x, const Near &y) { return x.d < y.d; });
@@ -527,7 +501,7 @@ void PlanetHost::map_weather_models(std::vector<WeatherModel *> &r_out) {
         return;
     }
     for (int g = 0; g < stream->get_group_count(); g++) {
-        GroupStream::Group *grp = stream->group_at(g);
+        const auto grp = stream->map_group_at(g);
         if (grp->world && grp->world->is_loaded() && grp->world->map_weather()) {
             r_out.push_back(grp->world->map_weather());
         }

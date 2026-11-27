@@ -47,7 +47,6 @@ class PlanetHost : public godot::Node3D, public MapHost {
 
     GroupWorld *anchor_world() const;
     void build_docks();
-    int group_index_of(int p_node) const;
     int code_island(int p_node, int p_island) const;
 
 protected:

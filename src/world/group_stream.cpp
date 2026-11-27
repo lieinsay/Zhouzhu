@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <string>
 
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/engine.hpp>
@@ -15,6 +16,8 @@
 
 #include "far_groups.h"
 #include "farm.h"
+#include "ground_works.h"
+#include "group_memory.h"
 #include "group_provider.h"
 #include "hinterland.h"
 #include "planet_view.h"
@@ -24,8 +27,42 @@
 #include "planet_surface.h"
 #include "world.h"
 #include "world_clock.h"
+#include "world_sites.h"
 
 using namespace godot;
+
+struct GroupStream::Group {
+    int node = -1;
+    godot::String data_dir;
+    bool home = false; // 场景里摆的那一群
+    GroupFrame frame;
+    std::vector<double> land_x, land_z; // 粗版的陆地格心（这一群的平面，米）
+    double land_pad = 1000.0; // 粗版半格：到格心的距离减去它
+    double reach_m = 0.0; // 群心到最远的陆地格心
+    WorldSites sites; // sites.tsv：没载入时码头表也要有位置
+    Tier tier = TIER_FAR;
+    double land_distance = 1e18; // 焦点到它的陆地（米）
+    godot::Node *parent = nullptr; // 它的节点挂在哪
+    godot::Node3D *container = nullptr;
+    GroupWorld *world = nullptr;
+    SiteStream *site_stream = nullptr;
+    ScatterStream *scatter_stream = nullptr;
+    Hinterland *hinterland = nullptr;
+    godot::Transform3D placement; // 这一群平面 → 锚群平面（锚群是单位变换）
+    godot::Vector3 placed_at; // 上回按焦点在哪算的摆放
+    bool placed = false;
+    double loaded_at = -1.0; // 载入完的真实时间（秒）
+    bool far_hidden = false; // 让 FarGroups 藏起了它的粗版
+    GroupMemory memory;
+    std::shared_future<std::map<int, std::string>> ledgers_saving; // 细版 → 近景时各村的账在后台存成文本；好了并进 memory.ledgers、存进存档目录
+    // 玩家营造的账（切片十一：改地形、搭建件、摆件）：登记时从世界存档目录读（works/<节点>.txt），载入时交给这一群的 GroupWorld，
+    // 拆了也留着（飞走再回来还在）；改了隔几秒存一回（works_saved 是上回存下的文本）
+    std::shared_ptr<GroundWorks> works;
+    std::string works_saved;
+};
+
+GroupStream::GroupStream() = default;
+GroupStream::~GroupStream() = default;
 
 namespace {
 
@@ -475,6 +512,50 @@ int GroupStream::index_of(const Group *p_group) const {
     return -1;
 }
 
+GroupStream::Group *GroupStream::group_at(int p_index) const {
+    return p_index >= 0 && p_index < int(groups.size()) ? groups[size_t(p_index)].get() : nullptr;
+}
+
+std::optional<GroupStream::GroupView> GroupStream::view_of(const Group *p_group) {
+    if (!p_group) {
+        return std::nullopt;
+    }
+    return GroupView{p_group->node, p_group->home, p_group->world, p_group->frame, p_group->sites.docks, p_group->land_distance};
+}
+
+std::optional<GroupStream::GroupView> GroupStream::map_group_at(int p_index) const {
+    return view_of(group_at(p_index));
+}
+
+std::optional<GroupStream::GroupView> GroupStream::map_group(int p_node) const {
+    return view_of(find(p_node));
+}
+
+int GroupStream::get_anchor_node() const {
+    const Group *group = anchor_group();
+    return group ? group->node : -1;
+}
+
+GroupWorld *GroupStream::get_anchor_world() const {
+    const Group *group = anchor_group();
+    return group ? group->world : nullptr;
+}
+
+double GroupStream::neighbor_surface_at(const Vector3 &p_anchor_point, const GroupWorld *p_excluded_world) const {
+    for (const auto &group : groups) {
+        const GroupWorld *world = group->world;
+        if (!world || world == p_excluded_world || !world->is_loaded()) {
+            continue;
+        }
+        const PlanetVec point = to_group(*group, p_anchor_point);
+        const double height = world->get_surface_height(point.x, point.z);
+        if (!std::isnan(height)) {
+            return height;
+        }
+    }
+    return NAN;
+}
+
 PlanetVec GroupStream::to_group(const Group &p_group, const Vector3 &p_anchor_point) const {
     const Group *a = anchor_group();
     if (!a || a == &p_group) {
@@ -483,22 +564,22 @@ PlanetVec GroupStream::to_group(const Group &p_group, const Vector3 &p_anchor_po
     return rebase_point(a->frame, p_group.frame, pv(p_anchor_point));
 }
 
-Vector3 GroupStream::from_group(const Group &p_group, const PlanetVec &p_group_point) const {
+Vector3 GroupStream::from_group(const GroupFrame &p_frame, const PlanetVec &p_group_point) const {
     const Group *a = anchor_group();
-    if (!a || a == &p_group) {
+    if (!a || &a->frame == &p_frame) {
         return v3(p_group_point);
     }
-    return v3(rebase_point(p_group.frame, a->frame, p_group_point));
+    return v3(rebase_point(p_frame, a->frame, p_group_point));
 }
 
-Transform3D GroupStream::transform_from_group(const Group &p_group, const Transform3D &p_group_xform) const {
+Transform3D GroupStream::transform_from_group(const GroupFrame &p_frame, const Transform3D &p_group_xform) const {
     const Group *a = anchor_group();
-    if (!a || a == &p_group) {
+    if (!a || &a->frame == &p_frame) {
         return p_group_xform;
     }
     const PlanetVec p = pv(p_group_xform.origin);
-    const Basis r = basis_of(rebase_rotation(p_group.frame, a->frame, p));
-    return Transform3D(r * p_group_xform.basis, v3(rebase_point(p_group.frame, a->frame, p)));
+    const Basis r = basis_of(rebase_rotation(p_frame, a->frame, p));
+    return Transform3D(r * p_group_xform.basis, v3(rebase_point(p_frame, a->frame, p)));
 }
 
 double GroupStream::land_distance(const Group &p_group, const Vector3 &p_anchor_point) const {
@@ -1384,7 +1465,7 @@ Dictionary GroupStream::get_group_state(int p_node) const {
 
 Vector3 GroupStream::to_anchor(int p_node, const Vector3 &p_group_point) const {
     const Group *g = find(p_node);
-    return g ? from_group(*g, pv(p_group_point)) : p_group_point;
+    return g ? from_group(g->frame, pv(p_group_point)) : p_group_point;
 }
 
 Vector3 GroupStream::from_anchor(int p_node, const Vector3 &p_anchor_point) const {

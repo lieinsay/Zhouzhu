@@ -1,10 +1,9 @@
 #pragma once
 
-#include <functional>
 #include <future>
 #include <map>
 #include <memory>
-#include <string>
+#include <optional>
 #include <vector>
 
 #include <godot_cpp/classes/node3d.hpp>
@@ -14,16 +13,9 @@
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
 
-#include "farm_model.h"
-#include "ground_works.h"
-#include "group_memory.h"
-#include "weather.h"
 #include "planet_frame.h"
-#include "resource_scatter.h"
-#include "resource_sites.h"
 #include "story_start.h"
 #include "world/group_jump.h"
-#include "world_sites.h"
 
 class FarGroups;
 class GroupProvider;
@@ -32,6 +24,7 @@ class Hinterland;
 class PlanetView;
 class ScatterStream;
 class SiteStream;
+struct SiteDock;
 
 // 换锚（行星计划 P3，docs/PLAN-PLANET.md 第 4.2 节）：旧锚群平面 → 新锚群平面。点经真球面精确换过去（rebase_point），
 // 朝向与速度乘该点处的转动（rebase_rotation：两边的局部系在真空间里对齐，是绕竖直轴的一个小角度）
@@ -83,35 +76,18 @@ public:
         TIER_DETAIL,
     };
 
-    struct Group {
-        int node = -1;
-        godot::String data_dir;
-        bool home = false; // 场景里摆的那一群
-        GroupFrame frame;
-        std::vector<double> land_x, land_z; // 粗版的陆地格心（这一群的平面，米）
-        double land_pad = 1000.0; // 粗版半格：到格心的距离减去它
-        double reach_m = 0.0; // 群心到最远的陆地格心
-        WorldSites sites; // sites.tsv：没载入时码头表也要有位置
-        Tier tier = TIER_FAR;
-        double land_distance = 1e18; // 焦点到它的陆地（米）
-        godot::Node *parent = nullptr; // 它的节点挂在哪
-        godot::Node3D *container = nullptr;
-        GroupWorld *world = nullptr;
-        SiteStream *site_stream = nullptr;
-        ScatterStream *scatter_stream = nullptr;
-        Hinterland *hinterland = nullptr;
-        godot::Transform3D placement; // 这一群平面 → 锚群平面（锚群是单位变换）
-        godot::Vector3 placed_at; // 上回按焦点在哪算的摆放
-        bool placed = false;
-        double loaded_at = -1.0; // 载入完的真实时间（秒）
-        bool far_hidden = false; // 让 FarGroups 藏起了它的粗版
-        GroupMemory memory;
-        std::shared_future<std::map<int, std::string>> ledgers_saving; // 细版 → 近景时各村的账在后台存成文本；好了并进 memory.ledgers、存进存档目录
-        // 玩家营造的账（切片十一：改地形、搭建件、摆件）：登记时从世界存档目录读（works/<节点>.txt），载入时交给这一群的 GroupWorld，
-        // 拆了也留着（飞走再回来还在）；改了隔几秒存一回（works_saved 是上回存下的文本）
-        std::shared_ptr<GroundWorks> works;
-        std::string works_saved;
+    // 主线程即时查询。流式分档之间 World 指针可能变化，数据引用由 GroupStream 持有。
+    struct GroupView {
+        int node;
+        bool home;
+        GroupWorld *world;
+        const GroupFrame &frame;
+        const std::vector<SiteDock> &docks;
+        double land_distance_m;
     };
+
+private:
+    struct Group;
     enum JumpPhase {
         JUMP_NONE,
         JUMP_GENERATING, // 等 GroupProvider 生成包
@@ -120,7 +96,6 @@ public:
         JUMP_FAILED,
     };
 
-private:
     godot::NodePath planet_path = "../PlanetView";
     godot::NodePath home_path = "../World";
     godot::NodePath far_groups_path = "../FarGroups";
@@ -213,6 +188,12 @@ private:
     void set_far_hidden(Group &r_group, bool p_hidden);
     Group *find(int p_node) const;
     int index_of(const Group *p_group) const;
+    Group *group_at(int p_index) const;
+    Group *anchor_group() const { return group_at(anchor); }
+    // 查锚群平面上指定距离内最近的陆地所属岛群。
+    Group *group_near(const godot::Vector3 &p_anchor_point, double p_within) const;
+    PlanetVec to_group(const Group &p_group, const godot::Vector3 &p_anchor_point) const;
+    static std::optional<GroupView> view_of(const Group *p_group);
 
 protected:
     static void _bind_methods();
@@ -221,6 +202,8 @@ protected:
 public:
     static constexpr const char *GROUP = "group_stream";
 
+    GroupStream();
+    ~GroupStream() override;
     void _ready() override;
     void _process(double p_delta) override;
 
@@ -231,17 +214,15 @@ public:
 
     // 查询（地图宿主、测试）
     int get_group_count() const { return int(groups.size()); }
-    Group *group_at(int p_index) const { return p_index >= 0 && p_index < int(groups.size()) ? groups[size_t(p_index)].get() : nullptr; }
-    Group *group_of(int p_node) const { return find(p_node); }
-    Group *anchor_group() const { return group_at(anchor); }
-    int get_anchor_node() const { return anchor >= 0 ? groups[size_t(anchor)]->node : -1; }
-    // 锚群平面上的一点 → 某群的平面（精确，经真球面）；反过来
-    PlanetVec to_group(const Group &p_group, const godot::Vector3 &p_anchor_point) const;
-    godot::Vector3 from_group(const Group &p_group, const PlanetVec &p_group_point) const;
+    std::optional<GroupView> map_group_at(int p_index) const;
+    std::optional<GroupView> map_group(int p_node) const;
+    int get_anchor_node() const;
+    GroupWorld *get_anchor_world() const;
+    double neighbor_surface_at(const godot::Vector3 &p_anchor_point, const GroupWorld *p_excluded_world) const;
+    // 某群平面上的一点换到锚群平面。输入保留 sites.tsv 的双精度坐标。
+    godot::Vector3 from_group(const GroupFrame &p_frame, const PlanetVec &p_group_point) const;
     // 某群平面上某点处的朝向换到锚群平面（码头的泊位、出生位姿）
-    godot::Transform3D transform_from_group(const Group &p_group, const godot::Transform3D &p_group_xform) const;
-    // 这一点（锚群平面）在哪一群的陆地上 / 离哪一群的陆地最近（p_within 以内）；没有返回 nullptr
-    Group *group_near(const godot::Vector3 &p_anchor_point, double p_within) const;
+    godot::Transform3D transform_from_group(const GroupFrame &p_frame, const godot::Transform3D &p_group_xform) const;
 
     // 换锚
     bool is_shift_pending() const { return pending >= 0; }
