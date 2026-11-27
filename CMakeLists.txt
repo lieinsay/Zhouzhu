@@ -441,6 +441,8 @@ if(MSVC)
     target_compile_options(zhouzhu_core_tests PRIVATE /utf-8)
 endif()
 add_test(NAME core COMMAND zhouzhu_core_tests)
+add_test(NAME core_rejects_unknown_group COMMAND zhouzhu_core_tests __missing_core_group__)
+set_tests_properties(core_rejects_unknown_group PROPERTIES WILL_FAIL TRUE)
 
 # 进程内生成的命令行版（行星计划 P6e）：与游戏同一份代码，不要 Godot、不要 Python——逐字节对照、量速度、离线补包（见 tools/zhouzhu_gen.cpp）
 add_executable(zhouzhu_gen_cli tools/zhouzhu_gen.cpp)

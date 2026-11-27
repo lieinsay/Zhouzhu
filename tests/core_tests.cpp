@@ -7662,7 +7662,8 @@ int main(int argc, char **argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     // 只跑几段（开发时用）：zhouzhu_core_tests inflate weather_pack planet_weather
     if (argc > 1) {
-        const std::map<std::string, void (*)()> only = { { "inflate", test_inflate }, { "weather_pack", test_weather_pack }, { "planet_weather", test_planet_weather },
+        using TestGroup = void (*)();
+        const std::map<std::string, TestGroup> only = { { "inflate", test_inflate }, { "weather_pack", test_weather_pack }, { "planet_weather", test_planet_weather },
             { "weather_model", test_weather_model }, { "group_weather", test_group_weather }, { "sea_descent", test_sea_descent },
             { "nonriver_restore", test_nonriver_restore }, {"source_rivers",test_source_rivers}, { "world_lakes", test_world_lakes },
             { "shipped_lake_shores",test_shipped_lake_shores }, { "terrain_normals", test_terrain_normals },
@@ -7683,11 +7684,18 @@ int main(int argc, char **argv) {
             { "gather", test_gather }, { "scatter", test_scatter }, { "goldens", test_goldens }, { "planet_data", test_planet_data },
             { "planet_add_lods", test_planet_add_lods }, { "planet_frame", test_planet_frame }, { "far_group_mesh", test_far_group_mesh },
             { "planet_surface", test_planet_surface }, { "walking_actions", test_walking_actions } };
+        std::vector<TestGroup> selected;
+        selected.reserve(size_t(argc - 1));
         for (int k = 1; k < argc; k++) {
             const auto it = only.find(argv[k]);
-            if (it != only.end()) {
-                it->second();
+            if (it == only.end()) {
+                std::fprintf(stderr, "未知核心测试组 %s\n", argv[k]);
+                return 2;
             }
+            selected.push_back(it->second);
+        }
+        for (const TestGroup run : selected) {
+            run();
         }
         std::printf("%d 项检查，%d 项失败\n", checks, failures);
         return failures == 0 ? 0 : 1;

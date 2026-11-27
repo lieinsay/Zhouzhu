@@ -18,4 +18,4 @@
 - Godot 节点负责输入、场景装配、物理和显示。纯 C++ 规则由具体机制持有，例如村落模拟从 [VillageState](../src/village_state.h) 读取和更新村落账，由 [village_sim](../src/village_sim.h) 推进时间。编译入口的 [`ZHOUZHU_CORE_SOURCES`](../CMakeLists.txt) 与核心测试共用源码，核心规则可以脱离 Godot 执行。
 - 生成器产出地形、地貌与水文，游戏按世界包还原。包格式、缺失字段和版本兼容属于读入契约。`res://` 和 `user://` 的读写走 Godot 文件接口。
 - 后台计算使用现有 [JobPool](../src/job_pool.h) 与任务通道，场景线程应用结果。追流式加载问题时同时核对任务身份、结果代次、取消与宿主寿命。
-- 构建从 [Rider 编译调试说明](BUILD-RIDER.md)进入。核心验证以 [core_tests.cpp](../tests/core_tests.cpp) 内已注册的名称为准，核对检查数与退出码。`.tscn` 用作测试场景，继承 `SceneTree` 的独立脚本按各自说明从 `--script` 启动。
+- 构建从 [Rider 编译调试说明](BUILD-RIDER.md)进入。定向核心验证使用 [core_tests.cpp](../tests/core_tests.cpp) 中已注册的组名。遇到未知组名时，程序会在执行任何检查前报出名称并退出 2。`.tscn` 用作测试场景，继承 `SceneTree` 的独立脚本按各自说明从 `--script` 启动。
