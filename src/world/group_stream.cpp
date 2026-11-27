@@ -1262,14 +1262,13 @@ void GroupStream::advance_jump() {
     const int node = jump->node;
     TraceStep trace("update_jump", node);
     if (jump->phase == JUMP_GENERATING) {
-        const Dictionary request = provider ? provider->get_request(node) : Dictionary();
-        const int state = int(request.get("state", 0));
-        if (state == GroupProvider::FAILED) {
+        const auto request = provider ? provider->request_status(node) : GroupProvider::RequestStatus{};
+        if (request.state == GroupProvider::FAILED) {
             jump->phase = JUMP_FAILED;
-            jump->error = request.get("error", String(U"生成失败"));
+            jump->error = request.error;
             return;
         }
-        if (state != GroupProvider::READY) {
+        if (request.state != GroupProvider::READY) {
             return;
         }
         Group *target = find(node);
@@ -1378,12 +1377,11 @@ GroupJumpProgress GroupStream::jump_progress() const {
     const int node = jump->node;
     switch (jump->phase) {
         case JUMP_GENERATING: {
-            const Dictionary request = provider ? provider->get_request(node) : Dictionary();
-            const int state = int(request.get("state", 0));
-            const String text = state == GroupProvider::QUEUED ? vformat(String(U"群 #%d 排队等生成（前面还在生成别的群）"), node)
-                    : state == GroupProvider::READY ? vformat(String(U"读群 #%d 的包"), node)
-                                                    : vformat(String(U"生成群 #%d：%s"), node, String(request.get("text", String())));
-            return {State::PREPARING, 0.7 * double(request.get("progress", 0.0)), text};
+            const auto request = provider ? provider->request_status(node) : GroupProvider::RequestStatus{};
+            const String text = request.state == GroupProvider::QUEUED ? vformat(String(U"群 #%d 排队等生成（前面还在生成别的群）"), node)
+                    : request.state == GroupProvider::READY ? vformat(String(U"读群 #%d 的包"), node)
+                                                           : vformat(String(U"生成群 #%d：%s"), node, request.text);
+            return {State::PREPARING, 0.7 * request.progress, text};
         }
         case JUMP_LOADING:
             if (jump->landing) {

@@ -329,21 +329,38 @@ int GroupProvider::request(int p_node, int p_priority) {
     return QUEUED;
 }
 
-Dictionary GroupProvider::get_request(int p_node) const {
-    Dictionary d;
+const GroupProvider::Request *GroupProvider::find_request(int p_node) const {
     const auto it = requests.find(p_node);
-    if (it == requests.end()) {
-        d["state"] = is_available(p_node) ? int(READY) : int(NONE);
-        d["progress"] = is_available(p_node) ? 1.0 : 0.0;
+    return it == requests.end() ? nullptr : &it->second;
+}
+
+GroupProvider::RequestStatus GroupProvider::describe_request(const Request *p_record, bool p_available) {
+    if (p_record) {
+        return {p_record->state, p_record->progress, p_record->text, p_record->error};
+    }
+    return {p_available ? READY : NONE, p_available ? 1.0 : 0.0, {}, {}};
+}
+
+GroupProvider::RequestStatus GroupProvider::request_status(int p_node) const {
+    const Request *record = find_request(p_node);
+    return describe_request(record, !record && is_available(p_node));
+}
+
+Dictionary GroupProvider::get_request(int p_node) const {
+    const Request *record = find_request(p_node);
+    const RequestStatus status = describe_request(record, !record && is_available(p_node));
+    Dictionary d;
+    d["state"] = int(status.state);
+    if (!record) {
+        d["progress"] = status.progress;
         return d;
     }
-    const Request &r = it->second;
-    d["state"] = int(r.state);
+    const Request &r = *record;
     d["priority"] = r.priority;
-    d["progress"] = r.progress;
+    d["progress"] = status.progress;
     d["stage"] = r.stage;
-    d["text"] = r.text;
-    d["error"] = r.error;
+    d["text"] = status.text;
+    d["error"] = status.error;
     d["seconds"] = r.seconds;
     d["queued_s"] = r.started_at > 0.0 ? r.started_at - r.queued_at : now_s() - r.queued_at;
     d["run_s"] = r.finished_at > 0.0 ? r.finished_at - r.started_at : (r.started_at > 0.0 ? now_s() - r.started_at : 0.0);
@@ -353,10 +370,11 @@ Dictionary GroupProvider::get_request(int p_node) const {
 Dictionary GroupProvider::get_group_info(int p_node) {
     Dictionary d;
     const String dir = find_group(p_node);
-    d["available"] = !dir.is_empty();
+    const bool available = !dir.is_empty();
+    d["available"] = available;
     d["dir"] = dir;
-    d["source"] = dir.is_empty() ? String() : (dir.begins_with("res://") ? String("repo") : String("cache"));
-    if (!dir.is_empty() && dir.begins_with("user://")) {
+    d["source"] = available ? (dir.begins_with("res://") ? String("repo") : String("cache")) : String();
+    if (available && dir.begins_with("user://")) {
         auto it = stamp_commits.find(p_node);
         if (it == stamp_commits.end()) {
             const Variant v = JSON::parse_string(FileAccess::get_file_as_string(dir.path_join("stamp.json")));
@@ -370,11 +388,11 @@ Dictionary GroupProvider::get_group_info(int p_node) {
         d["commit"] = it->second;
         d["stale"] = !current_commit.is_empty() && it->second != current_commit;
     }
-    const Dictionary r = get_request(p_node);
-    d["state"] = r["state"];
-    d["progress"] = r["progress"];
-    d["text"] = r.get("text", String());
-    d["error"] = r.get("error", String());
+    const RequestStatus status = describe_request(find_request(p_node), available);
+    d["state"] = int(status.state);
+    d["progress"] = status.progress;
+    d["text"] = status.text;
+    d["error"] = status.error;
     return d;
 }
 

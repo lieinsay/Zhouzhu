@@ -2569,12 +2569,13 @@
     {
       "id": "group-provider",
       "label": "GroupProvider 岛群包从哪来",
-      "detail": "选择仓库或世界目录细包并按需生成。full_lods故事缓存须由PlanetView成功载入含目标节点的完整粗包后才可用，FAILED或旧READY记录不能绕过；非full_lods细版场景保留原规则。正式包优先规则不变，旧故事目录由版本key隔离。",
+      "detail": "选择仓库或世界目录细包并按需生成。full_lods故事缓存须由PlanetView成功载入含目标节点的完整粗包后才可用，FAILED或旧READY记录不能绕过；非full_lods细版场景保留原规则。正式包优先规则不变，旧故事目录由版本key隔离。状态、进度和失败原因由 GroupProvider 统一查询，流式模块读取类型化结果，地图与脚本由此获得字典字段。",
       "tag": "场景角色",
-      "evidence": "无头cache gate九项通过：坏头/坏格记录/错节点不开放，成功目标bundle与full_lods重入开放，非full_lods无PV行为保留。5d51d9d；最终core四组57项0失败（story_lods22）。同DLL无头25项0失败，exit0/5.560068s/timeout300未触发；限唯一6070 attached普通mesh与缓存行为，不含真实新源GPU像素。",
+      "evidence": "无头cache gate九项通过：坏头/坏格记录/错节点不开放，成功目标bundle与full_lods重入开放，非full_lods无PV行为保留。5d51d9d；最终core四组57项0失败（story_lods22）。同DLL无头25项0失败，exit0/5.560068s/timeout300未触发；限唯一6070 attached普通mesh与缓存行为，不含真实新源GPU像素。请求字段、已入队失败提示及6067登记和落地前后快照一致。地图取消重试与剧情开局无头检查退出0。",
       "sources": [
         "src/group_provider.h",
-        "src/group_provider.cpp"
+        "src/group_provider.cpp",
+        "game/tests/group_request_e2e.gd"
       ],
       "since": "e81"
     },

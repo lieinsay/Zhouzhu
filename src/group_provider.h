@@ -51,6 +51,13 @@ public:
         PREFETCH = 2, // 船头方向 prefetch_radius 以内
     };
 
+    struct RequestStatus {
+        State state = NONE;
+        double progress = 0.0;
+        godot::String text;
+        godot::String error;
+    };
+
 private:
     godot::String world_dir; // user://worlds/<世界>；空 = 不存档（只有仓库里的包，不生成）
     godot::String world_name;
@@ -95,6 +102,8 @@ private:
         godot::Dictionary seconds;
     };
     std::map<int, Request> requests;
+    const Request *find_request(int p_node) const;
+    static RequestStatus describe_request(const Request *p_record, bool p_available);
     GenJob group_job;
     int group_job_node = -1;
     GenJob lod_job;
@@ -150,7 +159,9 @@ public:
     godot::String get_problem();
     // 要这一群：已有返回 READY；否则排进队（同一群再要一次只提前、不重排）
     int request(int p_node, int p_priority);
-    // { state（0 没要 1 排着 2 在生成 3 好了 4 失败）, progress, stage, text, error, seconds, queued_s（排了多久）}
+    // C++ 主线程读取请求状态。没有请求记录时，根据包是否可用返回 READY 或 NONE。
+    RequestStatus request_status(int p_node) const;
+    // 脚本读取 { state, progress }。有请求记录时附带 priority、stage、text、error、seconds、queued_s、run_s。
     godot::Dictionary get_request(int p_node) const;
     // 给行星地图：{ available, source（"repo" / "cache" / ""）, dir, commit（stamp 里的生成器提交号）, stale（与最近一回生成的提交号不同）, state, progress, text, error }
     godot::Dictionary get_group_info(int p_node);
