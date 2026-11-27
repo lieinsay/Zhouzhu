@@ -19,7 +19,7 @@ def main():
   if a.mode=='no-extension':sets.append('island.watershed.extension_prior=false')
   g=generate(ctx,node,sets=sets,steps=1 if a.initial else 4,write=False)
   np.savez_compressed(d/'fields.npz',**{k:v for k,v in g.items() if isinstance(v,np.ndarray) and v.dtype.kind!='O'})
-  source=dict(config=ctx.cfg['island'],sets=sets,strat_raw=g.get('strat_raw'),basins=g.get('storage_basins'),kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest())
+  source=dict(config=g['island_config'],sets=sets,strat_raw=g.get('strat_raw'),basins=g.get('storage_basins'),kernel_sha256=hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest())
   for name,value in [('island',g['json']),('rivers',{} if a.initial else rivers_doc(g)),('source',source)]:
    (d/(name+'.json')).write_text(json.dumps(value,ensure_ascii=False),encoding='utf-8')
   if a.weather:
