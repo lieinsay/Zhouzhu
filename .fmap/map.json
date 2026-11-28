@@ -3668,14 +3668,15 @@
     {
       "id": "island-watershed-source",
       "label": "岛群流域初态",
-      "detail": "整群生成按请求准备流域初态与逐日天气。成谷按实际来水分档，从已演化床面登记落水与回泉；细网格接续时逐条核对覆土面积及库存。精细岸线和正式发布待验收。",
+      "detail": "整群请求共用流域初态、逐日天气、成谷来水和地下通路投影。试验修复了库存归零后仍保留湿水头的问题。6068 现有通用粗床在原开局岩顶只有约 5 厘米水，对照已验收试玩的 5.75 米，双尺度岩层登记与精细地貌还需在统一流程中完成验收。",
       "tag": "生成数据",
-      "evidence": "6068、6320、6312、3773 使用同一参数从空库回放到第 85 日 7:30，粗网格的水账绝对残差均小于百万分之一立方米。6068 从 281500 面细化到 756307 面且保留 130 条地下通路；此对照床面与 11 月 26 日试玩的岸线仍有差异。",
+      "evidence": "6068、6320、6312、3773 粗网格真实开局的水量收支闭合。6068 实际从 281500 面守恒投影到 756307 面，保留 130 条通路。新内核通过 14 项定向检查，6068 原时刻可导出水面，额外湿岛 3293 用同一配置闭合开局水账。",
       "sources": [
         "extern/skyisle-gen/core/src/island/generate.cpp",
-        "extern/skyisle-gen/core/src/island/local_watershed.cpp",
         "extern/skyisle-gen/core/src/island/local_passages.cpp",
-        "extern/skyisle-gen/core/src/island/local_terrain_projection.cpp"
+        "extern/skyisle-gen/core/src/island/local_terrain_projection.cpp",
+        "extern/skyisle-gen/core/src/island/local_water.cpp",
+        "docs/water-evidence/20261126-world-shores/README.md"
       ],
       "since": "e133"
     }
@@ -10246,7 +10247,7 @@
       "story": "开发者在同一次岛群生成请求里取得各岛的岩土和来水网格，用相同输入契约复核干湿不同的岛群。",
       "date": "2026-11-28",
       "color": "#6c9a3b",
-      "commits": "skyisle-gen 1aaaa66..292c29d",
+      "commits": "skyisle-gen 1aaaa66..ca6dc5e",
       "steps": [
         {
           "text": "按世界配置和岛群编号读取行星输入，生成该群成槽前的原生岩土。",
