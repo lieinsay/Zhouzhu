@@ -3668,12 +3668,13 @@
     {
       "id": "island-watershed-source",
       "label": "岛群流域初态",
-      "detail": "整群生成按请求准备流域初态，细网位置依据参考河网和洼地，地形取成槽前的岩土。待接地貌演化、逐日水情及正式发布。",
+      "detail": "整群生成按请求准备流域初态与逐日天气。成谷按实际来水分档，从已演化床面登记落水、回泉及覆土控制区，交给水动力回放。精细湖岸、正式发布与按需耗时待验收。",
       "tag": "生成数据",
-      "evidence": "seed42 的 6068、6320、6312、3773 均通过原生陆地四边形覆盖、有限数值和供水非负检查。6068 岛 1 的网格面积 703.75 km²。",
+      "evidence": "seed42 的 6068、6320、6312、3773 各覆盖全部可构网岛屿。四群六年气象抽查三个年份的逐日雨温与原生输出一致。分档来水、溢出分流和落水回泉三项定向检查通过。",
       "sources": [
         "extern/skyisle-gen/core/src/island/generate.cpp",
-        "extern/skyisle-gen/core/src/island/local_watershed.cpp"
+        "extern/skyisle-gen/core/src/island/local_watershed.cpp",
+        "extern/skyisle-gen/core/src/island/local_passages.cpp"
       ],
       "since": "e133"
     }
@@ -10244,7 +10245,7 @@
       "story": "开发者在同一次岛群生成请求里取得各岛的岩土和来水网格，用相同输入契约复核干湿不同的岛群。",
       "date": "2026-11-28",
       "color": "#6c9a3b",
-      "commits": "skyisle-gen 1aaaa66",
+      "commits": "skyisle-gen 1aaaa66..d79e5b6",
       "steps": [
         {
           "text": "按世界配置和岛群编号读取行星输入，生成该群成槽前的原生岩土。",
@@ -10260,10 +10261,16 @@
           ]
         },
         {
-          "text": "按陆地网格覆盖各岛，返回岩土、面积与来水初态供演算复核。",
+          "text": "按陆地网格覆盖各岛，从同一次生成读取岩土和逐日雨温，保留成谷来水的实际均值及频率。",
           "nodes": [
             "island-watershed-source",
             "skyisle-core"
+          ]
+        },
+        {
+          "text": "用演化后的床面定位落水与回泉，按实际路径和覆土交接水动力回放。",
+          "nodes": [
+            "island-watershed-source"
           ]
         }
       ],
