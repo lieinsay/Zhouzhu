@@ -18,6 +18,7 @@
 
 #include "gen_export.h"
 #include "py_format.h"
+#include "watershed_archive.h"
 
 #ifndef ZHOUZHU_GENERATOR_COMMIT
 #define ZHOUZHU_GENERATOR_COMMIT "?"
@@ -145,7 +146,7 @@ std::vector<gen_export::LodEntry> group_lods(int64_t p_node, const isl::Group &p
     return encode_group_lods(p_node, p_group, isl::block_reduce_lods(p_group, group_lod_resolutions(p_resolutions)));
 }
 
-static isl::Group generate_group_impl(const PlanetState &p_planet, int64_t p_node, std::vector<gen_export::LodEntry> *r_lods,
+static isl::GeneratedGroup generate_group_impl(const PlanetState &p_planet, int64_t p_node, std::vector<gen_export::LodEntry> *r_lods,
         gen_export::WeatherEntry *r_weather, const std::vector<double> &p_resolutions) {
     const GenConfig &cfg = p_planet.config;
     isl::GenerationOptions options;
@@ -161,12 +162,12 @@ static isl::Group generate_group_impl(const PlanetState &p_planet, int64_t p_nod
     if (r_weather) {
         *r_weather = gen_export::weather_entry(p_node, result.group, meta_of(p_planet, p_node));
     }
-    return std::move(result.group);
+    return result;
 }
 
 isl::Group generate_group(const PlanetState &p_planet, int64_t p_node, gen_export::LodEntry *r_lod, gen_export::WeatherEntry *r_weather) {
     std::vector<gen_export::LodEntry> lods;
-    isl::Group g = generate_group_impl(p_planet, p_node, r_lod ? &lods : nullptr, r_weather, {});
+    isl::Group g = generate_group_impl(p_planet, p_node, r_lod ? &lods : nullptr, r_weather, {}).group;
     if (r_lod) {
         *r_lod = std::move(lods.front());
     }
@@ -175,7 +176,7 @@ isl::Group generate_group(const PlanetState &p_planet, int64_t p_node, gen_expor
 
 isl::Group generate_group(const PlanetState &p_planet, int64_t p_node, std::vector<gen_export::LodEntry> &r_lods,
         gen_export::WeatherEntry &r_weather, const std::vector<double> &p_resolutions) {
-    return generate_group_impl(p_planet, p_node, &r_lods, &r_weather, p_resolutions);
+    return generate_group_impl(p_planet, p_node, &r_lods, &r_weather, p_resolutions).group;
 }
 
 // 粗版：同 lod.build_lod（cpp 后端）——原生分辨率的地形 + 水系 → 四季、逐日曲线、一年的逐日天气（岸缘取水系之后主岛的 rim_m）→ 块降采样
@@ -359,14 +360,18 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
         const bool want_lod = !p_lod_dir.empty();
         std::vector<gen_export::LodEntry> lods;
         gen_export::WeatherEntry wx;
-        const isl::Group g = generate_group_impl(p_planet, p_node, want_lod ? &lods : nullptr, want_lod ? &wx : nullptr, p_lod_resolutions);
+        auto result = generate_group_impl(p_planet, p_node, want_lod ? &lods : nullptr, want_lod ? &wx : nullptr, p_lod_resolutions);
+        result.watershed_initial.clear();
+        result.watershed_rock.clear();
         r_times.generate = now_s() - t0;
         const double t1 = now_s();
         if (p_status) {
             p_status->progress("export", p_p0 + 0.6 * span,
                     "岛群 #" + std::to_string(p_node) + "：导出游戏的包（terrain.bin、world.json、sites.tsv、weather.tsv、resources.tsv、rivers.tsv、lakes.tsv）");
         }
-        const gen_export::GroupFiles files = gen_export::group_files(g, meta_of(p_planet, p_node));
+        auto meta = meta_of(p_planet, p_node);
+        for (const auto &bed : result.watershed_beds) meta.watershed_islands.push_back(bed.terrain.island);
+        const gen_export::GroupFiles files = gen_export::group_files(result.group, meta);
         const fs::path out = upath(p_out_dir);
         const fs::path tmp = out.parent_path() / (out.filename().u8string() + ".tmp");
         std::error_code ec;
@@ -375,6 +380,19 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
         if (ec) {
             r_error = "建不了目录 " + tmp.u8string() + "：" + ec.message();
             return false;
+        }
+        if (!result.watershed_beds.empty()) {
+            const auto dir = tmp / "watershed";
+            fs::create_directories(dir);
+            if (!result.watershed_weather) throw std::logic_error("生成了流域床面但缺少同源天气");
+            if (!write_file((dir / "config.tsv").u8string(), cfg.text, r_error)) return false;
+            if (!write_file((dir / "weather.bin").u8string(),
+                    gen_export::watershed_weather_bin(*result.watershed_weather,p_node,cfg),r_error)) return false;
+            for (auto &bed : result.watershed_beds) {
+                const auto name = "bed-" + std::to_string(bed.terrain.island) + ".bin";
+                if (!write_file((dir / name).u8string(),gen_export::watershed_bed_bin(bed,p_node,cfg),r_error)) return false;
+                bed = {};
+            }
         }
         const std::pair<const char *, const std::string *> parts[] = { { "terrain.bin", &files.terrain_bin }, { "weather.tsv", &files.weather_tsv },
             { "world.json", &files.world_json }, { "sites.tsv", &files.sites_tsv }, { "resources.tsv", &files.resources_tsv }, { "rivers.tsv", &files.rivers_tsv },

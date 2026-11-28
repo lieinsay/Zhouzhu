@@ -29,6 +29,7 @@ struct GroupMeta {
     double stream_min_km2 = 0.3, station_width_exp = 0.26, station_depth_exp = 0.40;
     bool capture_topographic = false, reach_geometry = false;
     int capture_passes = 1;
+    std::vector<int> watershed_islands; // 有成熟床面和逐日天气可供回放的岛号。
 };
 
 // 岛群包的五份（export_skyisle.export）

@@ -844,6 +844,12 @@ GroupFiles group_files(const isl::Group &g, const GroupMeta &m) {
         hydro.set("capture_topographic_passes",m.capture_passes);
         hydro.set("reach_geometry_v1",m.reach_geometry);
         hydro.set("sediment_evolution","mass_only");
+        if (!m.watershed_islands.empty()) {
+            Json ids = Json::arr();
+            for (int island : m.watershed_islands) ids.push(island);
+            hydro.set("watershed_source_version",1);
+            hydro.set("watershed_source_islands",ids);
+        }
         world.set("hydro",hydro);
         Json grid = Json::obj();
         grid.set("rows", R.rows);

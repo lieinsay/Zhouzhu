@@ -1,0 +1,194 @@
+#include "watershed_archive.h"
+
+#include "support/inflate.h"
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <limits>
+#include <stdexcept>
+#include <vector>
+#include <zlib.h>
+
+namespace isl = skyisle::island;
+namespace gen_export {
+namespace {
+
+uint32_t count32(size_t count) {
+    if (count > std::numeric_limits<uint32_t>::max()) throw std::length_error("流域数据超过单岛文件上限");
+    return uint32_t(count);
+}
+template<class T> void put(std::string &bytes, T value) {
+    bytes.append(reinterpret_cast<const char *>(&value), sizeof(value));
+}
+void put_series(std::string &bytes, const std::vector<double> &values) {
+    put(bytes, count32(values.size()));
+    if (!values.empty()) bytes.append(reinterpret_cast<const char *>(values.data()), values.size() * sizeof(double));
+}
+
+// 文件头独立于压缩体，读 PCK 和读磁盘均可用同一接口。模型资料使用与 terrain.bin 相同的小端约定。
+std::string pack(const char *magic, int64_t group, const GenConfig &config, const std::string &raw) {
+    if (config.island_sha1.size() != 40) throw std::invalid_argument("流域数据缺少岛群配置散列");
+    std::string result(magic, 4);
+    put(result, group);
+    result += config.island_sha1;
+    put(result, count32(raw.size()));
+    const size_t header = result.size();
+    uLongf compressed = compressBound(uLong(raw.size()));
+    result.resize(header + compressed);
+    if (compress2(reinterpret_cast<Bytef *>(result.data()+header), &compressed,
+            reinterpret_cast<const Bytef *>(raw.data()), uLong(raw.size()), Z_BEST_SPEED) != Z_OK)
+        throw std::runtime_error("压缩流域数据失败");
+    result.resize(header + compressed);
+    return result;
+}
+
+class Reader {
+    std::vector<uint8_t> payload;
+    size_t offset = 0;
+public:
+    Reader(const uint8_t *data, size_t size, const char *magic, int64_t group, const GenConfig &config) {
+        constexpr size_t header = 4 + 8 + 40 + 4;
+        int64_t source_group;
+        uint32_t raw_size;
+        if (!data || size < header || std::memcmp(data, magic, 4) || config.island_sha1.size() != 40 ||
+                std::memcmp(data+12, config.island_sha1.data(), 40)) throw std::invalid_argument("流域数据头或岛群配置不匹配");
+        std::memcpy(&source_group, data+4, sizeof(source_group));
+        std::memcpy(&raw_size, data+52, sizeof(raw_size));
+        if (source_group != group || !raw_size) throw std::invalid_argument("流域数据的岛群编号或长度无效");
+        std::string error;
+        if (!zlib_inflate(data+header, size-header, payload, raw_size, error)) throw std::invalid_argument(error);
+    }
+    template<class T> T read() {
+        require(1, sizeof(T));
+        T value;
+        std::memcpy(&value, payload.data()+offset, sizeof(value));
+        offset += sizeof(value);
+        return value;
+    }
+    void require(size_t count, size_t stride) const {
+        if (count > (payload.size()-offset)/stride) throw std::invalid_argument("流域数据断在记录中间");
+    }
+    double number() {
+        const double value = read<double>();
+        if (!std::isfinite(value)) throw std::invalid_argument("流域数据中的物理量无效");
+        return value;
+    }
+    std::vector<double> series() {
+        const uint32_t n = read<uint32_t>();
+        require(n, sizeof(double));
+        std::vector<double> values(n);
+        for (double &v : values) v = number();
+        return values;
+    }
+    void finish() const {
+        if (offset != payload.size()) throw std::invalid_argument("流域文件尾部有多余数据");
+    }
+};
+}
+
+std::string watershed_bed_bin(const isl::WatershedBed &bed, int64_t group, const GenConfig &config) {
+    const auto &mesh = bed.terrain;
+    if (mesh.hydraulic || mesh.nodes.empty() || mesh.cells.empty()) throw std::invalid_argument("流域缺少成熟地貌");
+    std::string raw;
+    put(raw, int32_t(mesh.island));
+    put(raw, int32_t(mesh.refinement));
+    put(raw, mesh.source_res);
+    put(raw, mesh.porosity);
+    const auto &s = mesh.strat;
+    put(raw, uint8_t(s.on));
+    for (double v : {s.t_cap,s.t_sed,s.t_gab,s.bed_lime,s.bed_marl,s.bed_phase,s.exhume,s.scale}) put(raw,v);
+    put(raw, bed.forming_config.get("local.seconds_per_year"));
+    put_series(raw, bed.forming_config.list("local.forming_flow_factors"));
+    put_series(raw, bed.forming_config.list("local.forming_flow_weights"));
+    put(raw, count32(mesh.nodes.size()));
+    for (const auto &v : mesh.nodes) {
+        for (double field : {v.x,v.z,v.rock,v.soil,v.top,v.floor,v.runoff_mm,v.rain_mm,v.pet_mm,v.bfi}) put(raw,field);
+        put(raw, int32_t(v.source_cell));
+    }
+    put_series(raw, bed.solid.direct_alluvium_m);
+    put(raw, count32(mesh.cells.size()));
+    for (const auto &c : mesh.cells) {
+        if (c.triangles.empty() || c.vertices.size()!=c.triangles.size()) throw std::invalid_argument("流域地形缺少单元周界");
+        const int center = mesh.triangles.at(c.triangles.front()).a;
+        put(raw, int32_t(c.source_cell));
+        put(raw, int32_t(center));
+        put(raw, count32(c.vertices.size()));
+        for (int v : c.vertices) put(raw,int32_t(v));
+    }
+    return pack("ZWB1", group, config, raw);
+}
+
+isl::WatershedBed read_watershed_bed(const uint8_t *data, size_t size, int64_t group, int island, const GenConfig &config) {
+    Reader r(data,size,"ZWB1",group,config);
+    isl::WatershedBed bed;
+    auto &m = bed.terrain;
+    m.island = r.read<int32_t>();
+    m.refinement = r.read<int32_t>();
+    m.source_res = r.number();
+    m.porosity = r.number();
+    if (m.island != island || island < 0 || !(m.source_res>0 && m.porosity>=0 && m.porosity<1) ||
+            m.refinement<1 || m.refinement>64) throw std::invalid_argument("流域岛号或网格尺度无效");
+    auto &s = m.strat;
+    s.on = r.read<uint8_t>()!=0;
+    for (double *v : {&s.t_cap,&s.t_sed,&s.t_gab,&s.bed_lime,&s.bed_marl,&s.bed_phase,&s.exhume,&s.scale}) *v = r.number();
+    if (s.on && !(s.scale>0 && s.bed_lime+s.bed_marl>0)) throw std::invalid_argument("流域岩层尺度无效");
+    bed.forming_config = config.island;
+    bed.forming_config.num["local.seconds_per_year"] = r.number();
+    auto &factors = bed.forming_config.vec["local.forming_flow_factors"];
+    auto &weights = bed.forming_config.vec["local.forming_flow_weights"];
+    factors = r.series();
+    weights = r.series();
+    if (factors.empty() || factors.size()!=weights.size()) throw std::invalid_argument("流域地貌天气分档无效");
+    const uint32_t nodes = r.read<uint32_t>();
+    r.require(nodes,10*sizeof(double)+sizeof(int32_t));
+    m.nodes.resize(nodes);
+    for (auto &v : m.nodes) {
+        for (double *field : {&v.x,&v.z,&v.rock,&v.soil,&v.top,&v.floor,&v.runoff_mm,&v.rain_mm,&v.pet_mm,&v.bfi}) *field = r.number();
+        v.source_cell = r.read<int32_t>();
+        if (v.source_cell<0 || v.soil<0 || v.rock<v.floor-1e-6) throw std::invalid_argument("流域床面岩土柱无效");
+    }
+    bed.solid.direct_alluvium_m = r.series();
+    const auto &alluvium = bed.solid.direct_alluvium_m;
+    if (!alluvium.empty() && alluvium.size()!=nodes) throw std::invalid_argument("流域河积物数量不匹配");
+    for (size_t i=0;i<alluvium.size();++i)
+        if (!(alluvium[i]>=0 && alluvium[i]<=m.nodes[i].soil+1e-7)) throw std::invalid_argument("流域河积物超出松散层");
+    const uint32_t cells = r.read<uint32_t>();
+    if (!nodes || !cells) throw std::invalid_argument("流域地形单元为空");
+    r.require(cells,6*sizeof(int32_t));
+    m.cells.resize(cells);
+    std::vector<int> centers(cells);
+    for (size_t i=0;i<cells;++i) {
+        auto &c = m.cells[i];
+        c.source_cell = r.read<int32_t>();
+        centers[i] = r.read<int32_t>();
+        const uint32_t n = r.read<uint32_t>();
+        r.require(n,sizeof(int32_t));
+        if (c.source_cell<0 || n<3 || n>nodes) throw std::invalid_argument("流域地形单元周界无效");
+        c.vertices.resize(n);
+        for (int &v : c.vertices) v = r.read<int32_t>();
+    }
+    r.finish();
+    isl::assemble_local_fans(m,centers);
+    return bed;
+}
+
+std::string watershed_weather_bin(const isl::LocalWaterForcing &weather, int64_t group, const GenConfig &config) {
+    std::string raw;
+    for (double v : {weather.day_seconds, weather.climate_rain_mm, weather.reference_height_m, weather.lapse_c_km}) put(raw,v);
+    put_series(raw,weather.rain_mm);
+    put_series(raw,weather.temp_c);
+    put_series(raw,weather.reference_temp_c);
+    return pack("ZWW1",group,config,raw);
+}
+isl::LocalWaterForcing read_watershed_weather(const uint8_t *data, size_t size, int64_t group, const GenConfig &config) {
+    Reader r(data,size,"ZWW1",group,config);
+    isl::LocalWaterForcing w;
+    w.day_seconds = r.number(); w.climate_rain_mm = r.number(); w.reference_height_m = r.number(); w.lapse_c_km = r.number();
+    w.rain_mm = r.series(); w.temp_c = r.series(); w.reference_temp_c = r.series();
+    r.finish();
+    if (!(w.day_seconds>0 && w.climate_rain_mm>0) || w.rain_mm.empty() || w.rain_mm.size()!=w.temp_c.size() ||
+            w.reference_temp_c.empty() || std::any_of(w.rain_mm.begin(),w.rain_mm.end(),[](double v){return v<0;}))
+        throw std::invalid_argument("流域逐日天气无效");
+    return w;
+}
+} // namespace gen_export

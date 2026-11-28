@@ -9,6 +9,10 @@ add_library(zhouzhu_gen STATIC
     ${ZHOUZHU_SRC}/generation/gen_core.h
     ${ZHOUZHU_SRC}/generation/gen_export.cpp
     ${ZHOUZHU_SRC}/generation/gen_export.h
+    ${ZHOUZHU_SRC}/generation/watershed_archive.cpp
+    ${ZHOUZHU_SRC}/generation/watershed_archive.h
+    ${ZHOUZHU_SRC}/support/inflate.cpp
+    ${ZHOUZHU_SRC}/support/inflate.h
     ${ZHOUZHU_SRC}/generation/py_format.cpp
     ${ZHOUZHU_SRC}/generation/py_format.h
     ${ZHOUZHU_SRC}/generation/scipy_edt.cpp

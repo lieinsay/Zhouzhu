@@ -104,6 +104,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall SetErrorMode(unsigned l
 #include "generation/gen_config.h"
 #include "generation/gen_core.h"
 #include "generation/gen_export.h"
+#include "generation/watershed_archive.h"
 #include "generation/py_format.h"
 #include "generation/scipy_edt.h"
 #include "skyisle/island/generate.hpp"
@@ -7805,6 +7806,7 @@ void test_walking_actions() {
 #include "far_island_checks.inc"
 #include "story_lod_checks.inc"
 #include "watershed_checks.inc"
+#include "watershed_archive_checks.inc"
 
 int main(int argc, char **argv) {
 #ifdef _WIN32
@@ -7825,6 +7827,7 @@ int main(int argc, char **argv) {
             { "story_lods", test_story_lods },
             { "watershed_view", test_watershed_view }, { "job_pool", test_job_pool },
             { "watershed_tiles", test_watershed_tiles },
+            { "watershed_archive", test_watershed_archive },
             { "gen_format", test_gen_format }, { "gen_seed42", test_gen_seed42 }, { "island_floor", test_island_floor },
             { "scene_shapes", test_scene_shapes }, { "art_uv", test_art_uv }, { "building_mesh", test_building_mesh }, { "terrain_tiles", test_terrain_tiles }, { "terrain_edits", test_terrain_edits }, { "edit_patch", test_edit_patch }, { "earthworks", test_earthworks }, { "build_pieces", test_build_pieces },
             { "structure_styles", test_structure_styles_repo }, { "god_works", test_god_works }, { "dev_manual", test_dev_manual },
@@ -7923,6 +7926,7 @@ int main(int argc, char **argv) {
     test_god_works();
     test_dev_manual();
     test_watershed_view();
+    test_watershed_archive();
     test_edit_patch();
     test_earthworks();
     test_build_pieces();

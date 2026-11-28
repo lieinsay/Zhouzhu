@@ -201,8 +201,6 @@ set(ZHOUZHU_CORE_SOURCES
     src/ships/yard_site.cpp
     src/ships/yard_site.h
 
-    src/support/inflate.cpp
-    src/support/inflate.h
     src/support/job_pool.cpp
     src/support/job_pool.h
     src/support/mesh_kit.h
@@ -494,7 +492,7 @@ endif()
 add_test(NAME skyisle_core_selftest COMMAND skyisle_core_selftest)
 
 # 岛群体检：把开局那群（src/world/story_start.h）的全部码头与村落离线铺一遍（见 tools/site_survey.cpp）
-add_executable(zhouzhu_site_survey ${ZHOUZHU_CORE_SOURCES} tools/site_survey.cpp)
+add_executable(zhouzhu_site_survey ${ZHOUZHU_CORE_SOURCES} src/support/inflate.cpp tools/site_survey.cpp)
 target_include_directories(zhouzhu_site_survey PRIVATE src)
 target_link_libraries(zhouzhu_site_survey PRIVATE skyisle_core)
 set_target_properties(zhouzhu_site_survey PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
