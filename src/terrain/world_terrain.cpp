@@ -244,8 +244,11 @@ TerrainSample WorldTerrain::sample_raw(double p_x, double p_z) const {
     if (!g.lith.empty()) s.lith = g.lith[cell];
     if (!g.rockwall.empty()) s.rockwall = g.rockwall[cell];
     s.land = s.shore > 0.0;
-    if(has_watershed_at(s.island)) {
-        s.top=watershed->ground(p_x,p_z,s.island,&s.source_surface);
+    if(const auto *watershed=get_watershed_at(s.island)) {
+        const bool in_grid=p_x>=watershed->x0 && p_z>=watershed->z0 &&
+                p_x<=watershed->x0+(watershed->background.W-1)*watershed->res &&
+                p_z<=watershed->z0+(watershed->background.H-1)*watershed->res;
+        s.top=in_grid ? watershed->ground(p_x,p_z,s.island,&s.source_surface) : g.height_at(p_x,p_z);
         int kind=0;
         const skyisle::island::WaterBedFace* face=nullptr;
         const double level=watershed->stage(p_x,p_z,s.island,&kind,&face);

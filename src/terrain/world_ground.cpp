@@ -163,11 +163,11 @@ bool WorldGround::on_floodplain(double p_x, double p_z) const {
 
 double WorldGround::water_depth(double p_x, double p_z) const {
     const double wx = origin_x + p_x, wz = origin_z + p_z;
-    if (terrain.get_watershed()) {
+    if (terrain.has_watershed()) {
         const WorldGrid &g = terrain.get_grid();
         const int island = g.island[g.nearest_cell(wx, wz)];
-        if (terrain.has_watershed_at(island)) {
-            const double level = terrain.get_watershed()->stage(wx, wz, island);
+        if (const auto *source = terrain.get_watershed_at(island)) {
+            const double level = source->stage(wx, wz, island);
             double bed;
             return terrain.surface(wx, wz, bed) ? std::max(0.0, level - bed) : 0.0;
         }

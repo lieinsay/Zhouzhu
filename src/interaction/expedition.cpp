@@ -322,9 +322,10 @@ void Expedition::_ready() {
     const GroupProvider *provider=Object::cast_to<GroupProvider>(get_node_or_null("GroupProvider"));
     if(story_land_spawn && (!provider || provider->get_story())) {
         Vector3 at(real_t(story_start::SPAWN_X),0,real_t(story_start::SPAWN_Z));
+        map->map_prepare(at);
         const double ground=map->map_surface(at);
         if(std::isfinite(ground) && map->map_island_at(at)>=0) {
-            at.y=real_t(ground+0.1); map->map_prepare(at);
+            at.y=real_t(ground+0.1);
             player->set_global_position(at);
             player->set_look_yaw(real_t(story_start::SPAWN_YAW));
             player->set_facing_yaw(real_t(story_start::SPAWN_YAW));

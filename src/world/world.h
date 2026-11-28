@@ -101,6 +101,7 @@ struct RiverArrays : JobResult {
 //   锚群（D7）放在场景原点、不转，世界坐标即局部坐标，带碰撞；邻群由 GroupStream 摆一个刚体变换（绕 y 转 + 水平平移：它的平面坐标换到锚群的平面坐标，
 //   在相机处取线性近似），地面块照样建碰撞体但撤出物理（physics_on = false）。剔除、自己按视锥剔都按全局变换算。
 // World（下面）是它的兼容名：场景里摆的、只有一个群的那种。
+struct GroupWatershedRuntime;
 class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     GDCLASS(GroupWorld, godot::Node3D)
 
@@ -123,6 +124,11 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
 
     WorldGrid grid;
     WorldTerrain terrain;
+    std::shared_ptr<GroupWatershedRuntime> watershed_runtime;
+    bool load_watershed_manifest(std::string &error);
+    void update_watersheds(bool immediate);
+    void stop_watersheds();
+    double accepted_watershed_day(int island) const;
     TileLayout layout;
     godot::Dictionary info; // world.json
     WorldSites sites; // sites.tsv

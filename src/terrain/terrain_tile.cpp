@@ -516,9 +516,9 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
     struct RiverCut { RiverVertex a,b; int stem; };
     std::vector<RiverCut> river_cuts;
     std::vector<std::vector<const skyisle::island::WaterBedFace*>> watershed_quads;
-    if(p_terrain.get_watershed() && step<=32)watershed_quads.resize(size_t(N)*N);
-    if(!watershed_quads.empty()) {
-    const auto&source=*p_terrain.get_watershed();
+    if(p_terrain.has_watershed() && step<=32)watershed_quads.resize(size_t(N)*N);
+    if(!watershed_quads.empty()) for(const auto& entry:p_terrain.watershed_sources()) {
+    const auto&source=*entry.second;
     for(size_t index:source.query_faces(mesh.origin_x,mesh.origin_z,mesh.origin_x+N*step,mesh.origin_z+N*step)) {
         const auto&f=source.faces[index];
         double xmin=1e100,xmax=-1e100,zmin=1e100,zmax=-1e100;
@@ -689,7 +689,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             const bool hole = holed(i, j);
             // 从上往下看：x 向右、z 向下，(i,j) → (i,j+1) → (i+1,j) 是顺时针
             if (!hole) {
-                if((!p_terrain.get_watershed() || !watershed_quad(i,j)) && !river_quad(i,j)) {
+                if(!watershed_quad(i,j) && !river_quad(i,j)) {
                     b.triangle(top_id[k00], top_id[k01], top_id[k10], true);
                     b.triangle(top_id[k01], top_id[k11], top_id[k10], true);
                 }

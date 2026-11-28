@@ -4,6 +4,7 @@
 #include <cstring>
 #include <limits>
 #include <set>
+#include <stdexcept>
 using skyisle::island::WatershedGeometry;
 using skyisle::island::WaterBedFace;
 namespace {
@@ -20,6 +21,53 @@ std::vector<WaterBedFace> drawable_faces(const WatershedGeometry& source,const R
     }
     return out;
 }
+}
+std::shared_ptr<const WatershedGeometry> watershed_replay_view(const WorldGrid &grid, const skyisle::island::WatershedReplay &state,
+        const std::vector<double> &alluvium, double cover_scale) {
+    namespace isl = skyisle::island;
+    const auto &mesh = state.terrain;
+    const auto &water = state.water;
+    if (mesh.nodes.empty() || grid.empty()) throw std::invalid_argument("流域显示缺少源三角网或岛群栅格");
+    auto view = std::make_shared<WatershedGeometry>();
+    view->faces = isl::local_flow_surface(mesh,water.moment_stage,water.moment_volume,water.moment_flow);
+    const auto currents = isl::local_surface_current(mesh,water.moment_stage,water.moment_volume,water.moment_flow);
+    std::vector<std::array<float,5>> appearance;
+    std::vector<std::array<uint32_t,3>> corners;
+    if (!alluvium.empty()) {
+        appearance = isl::local_terrain_appearance(mesh,alluvium,cover_scale);
+        corners.reserve(mesh.triangles.size());
+    }
+    for (size_t i=0; i<mesh.triangles.size(); ++i) {
+        const auto &tri=mesh.triangles[i];
+        const auto &flow=currents[tri.cell];
+        auto &face=view->faces[i];
+        face.flow_x=flow[0]; face.flow_z=flow[1]; face.current_known=flow[2]!=0;
+        if (!appearance.empty()) corners.push_back({uint32_t(tri.a),uint32_t(tri.b),uint32_t(tri.c)});
+    }
+    // 留出原始栅格插值的邻格。岛级视图只需这一块边界延拓。
+    int c0=grid.cols-1,c1=0,r0=grid.rows-1,r1=0;
+    for (size_t i=0;i<mesh.nodes.size();++i) {
+        const auto &v=mesh.nodes[i];
+        const double c=grid.col_of(v.x),r=grid.row_of(v.z);
+        if (!(c>=-.5 && r>=-.5 && c<=grid.cols-.5 && r<=grid.rows-.5)) throw std::invalid_argument("流域源面越过岛群边界");
+        c0=std::min(c0,int(std::floor(c))-2); c1=std::max(c1,int(std::ceil(c))+2);
+        r0=std::min(r0,int(std::floor(r))-2); r1=std::max(r1,int(std::ceil(r))+2);
+        if (!appearance.empty()) {
+            appearance[i][3]=float(v.soil);
+            appearance[i][4]=float(std::min(v.soil,alluvium[i]));
+        }
+    }
+    r0=std::max(0,r0); c0=std::max(0,c0); r1=std::min(grid.rows-1,r1); c1=std::min(grid.cols-1,c1);
+    view->res=grid.res; view->x0=grid.x0+c0*grid.res; view->z0=grid.z0+r0*grid.res;
+    view->background=skyisle::GridD(r1-r0+1,c1-c0+1); view->islands=skyisle::Grid<int16_t>(r1-r0+1,c1-c0+1);
+    for (int r=r0;r<=r1;++r) for (int c=c0;c<=c1;++c) {
+        const size_t k=grid.index(r,c);
+        view->background(r-r0,c-c0)=grid.height[k]; view->islands(r-r0,c-c0)=grid.island[k];
+    }
+    view->index();
+    if (!appearance.empty() && !view->set_terrain_appearance(std::move(appearance),std::move(corners),cover_scale))
+        throw std::invalid_argument("源岩土与流域显示三角面不匹配");
+    return view;
 }
 double watershed_render_resolution(const WaterBedFace& f) {
     const auto& a=f.v[0];const auto& b=f.v[1];const auto& c=f.v[2];

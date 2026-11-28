@@ -54,6 +54,23 @@ void test_watershed_archive() try {
             replay.water.moment_volume==direct.water.moment_volume && replay.water.moment_flow==direct.water.moment_flow &&
             replay.water.moment_stage==direct.water.moment_stage && replay.water.moment_low==direct.water.moment_low,
             "从包重算雨天的一刻，水头、库存、边界流量及总账逐值相同");
+    WorldGrid overview;
+    overview.rows=overview.cols=7; overview.x0=overview.z0=50.; overview.res=100.;
+    overview.height.assign(g.height.v.begin(),g.height.v.end()); overview.island.assign(49,0);
+    const auto view=watershed_replay_view(overview,replay,restored.solid.direct_alluvium_m,1.0);
+    const auto untraced=watershed_replay_view(overview,replay,{},1.0);
+    const auto &point=replay.terrain.nodes.front();
+    std::array<float,5> material;
+    check(untraced->ground(point.x,point.z,0,&material)==view->ground(point.x,point.z,0) && material[3]<0 &&
+            untraced->stage(point.x,point.z,0)==view->stage(point.x,point.z,0),"缺少沉积示踪时沿用实测岩土与水位，材料查询标记为缺失");
+    double visible_stock=0.;
+    for(const auto &face:isl::wet_faces(view->faces)) {
+        const auto &p=face.v;
+        const double area=.5*std::abs((p[1].x-p[0].x)*(p[2].z-p[0].z)-(p[2].x-p[0].x)*(p[1].z-p[0].z));
+        visible_stock+=area*((p[0].stage-p[0].bed)+(p[1].stage-p[1].bed)+(p[2].stage-p[2].bed))/3.;
+    }
+    const double surface_stock=std::accumulate(replay.water.moment_volume.begin(),replay.water.moment_volume.end(),0.);
+    check(surface_stock>0 && std::abs(visible_stock-surface_stock)<1e-6,"游戏使用的源三角面在岸线裁切后还原实际库存");
     const auto bed_crc=gen_export::watershed_checksum(data,bytes.size());
     const auto wx_crc=gen_export::watershed_checksum(reinterpret_cast<const uint8_t *>(wx.data()),wx.size());
     const auto checkpoint=gen_export::watershed_checkpoint_bin(replay,17,config,bed_crc,wx_crc);

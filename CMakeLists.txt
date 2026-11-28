@@ -418,6 +418,7 @@ target_sources(
         src/world/story_start_api.cpp
         src/world/story_start_api.h
         src/world/world.cpp
+        src/world/world_watershed.cpp
         src/world/world.h
         src/world/world_session.cpp
         src/world/world_session.h

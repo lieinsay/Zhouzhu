@@ -207,6 +207,7 @@ public:
     WeatherModel(const Climate &p_climate, double p_h_min, double p_h_max, const WeatherRules &p_rules = WeatherRules());
 
     const Climate &get_climate() const { return climate; }
+    void set_source_year(std::vector<ClimateDay> days);
     const WeatherRules &get_rules() const { return rules; }
     const CalendarRules &calendar() const { return climate.calendar; }
     bool has_data() const { return data; }

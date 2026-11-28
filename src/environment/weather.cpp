@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <sstream>
+#include <stdexcept>
 
 #include "planet_weather.h"
 #include "weather_noise.h"
@@ -386,6 +387,12 @@ std::string WeatherModel::season_name(int p_season) const {
     }
     static const char *const FALLBACK[] = { "一季", "二季", "三季", "四季" };
     return FALLBACK[std::clamp(p_season, 0, 3)];
+}
+
+void WeatherModel::set_source_year(std::vector<ClimateDay> days) {
+    if (days.size()!=climate.days.size() || days.empty()) throw std::invalid_argument("岛群天气年长度不同");
+    climate.days=std::move(days);
+    build_tables();
 }
 
 void WeatherModel::build_tables() {
