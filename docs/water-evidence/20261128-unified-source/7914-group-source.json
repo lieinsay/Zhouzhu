@@ -191,6 +191,15 @@
       11.0
     ]
   },
+  "story_save_by_island_profile": {
+    "old_unchanged": true,
+    "current_restored": true,
+    "current_saved": true,
+    "old_edits_unchanged": true,
+    "old_edited_cells": 1,
+    "active_edited_cells": 2,
+    "stream_ready": true
+  },
   "wet_channel_from_game": {
     "island": 0.0,
     "node": 7914,

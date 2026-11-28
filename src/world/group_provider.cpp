@@ -67,6 +67,7 @@ void GroupProvider::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_world"), &GroupProvider::get_world);
     ClassDB::bind_method(D_METHOD("set_world_dir", "value"), &GroupProvider::set_world_dir);
     ClassDB::bind_method(D_METHOD("get_world_dir"), &GroupProvider::get_world_dir);
+    ClassDB::bind_method(D_METHOD("get_island_data_dir"), &GroupProvider::get_island_data_dir);
     ClassDB::bind_method(D_METHOD("set_repo_dir", "value"), &GroupProvider::set_repo_dir);
     ClassDB::bind_method(D_METHOD("get_repo_dir"), &GroupProvider::get_repo_dir);
     ClassDB::bind_method(D_METHOD("set_story", "value"), &GroupProvider::set_story);
@@ -154,7 +155,7 @@ bool GroupProvider::uses_python_groups() {
     return gen_backend_is_python(gen_cfg().get());
 }
 
-String GroupProvider::island_cache_dir() const {
+String GroupProvider::get_island_data_dir() const {
     if (world_dir.is_empty() || !story) return world_dir;
     const auto &config = gen_cfg();
     if (!config || !config->generates_watersheds()) return world_dir;
@@ -213,6 +214,7 @@ void GroupProvider::_ready() {
         return;
     }
     add_to_group(GROUP);
+    if (story && !world_dir.is_empty()) gen_cfg(); // 后台登记岛群前，在主线程解析存档关联的地貌版本。
     set_process_priority(95); // GroupStream（90）之后
     restore_home();
 }
@@ -257,7 +259,7 @@ String GroupProvider::find_group(int p_node) const {
         }
     }
     if (!world_dir.is_empty()) {
-        const String cache = island_cache_dir();
+        const String cache = get_island_data_dir();
         const String dir = cache.path_join("groups").path_join(itos(p_node));
         const String lod = cache.path_join("lods").path_join(itos(p_node) + ".bin");
         const PlanetView *pv = view();
@@ -287,7 +289,7 @@ PackedInt32Array GroupProvider::available_nodes() const {
         scan(repo_dir);
     }
     if (!world_dir.is_empty()) {
-        scan(island_cache_dir().path_join("groups"));
+        scan(get_island_data_dir().path_join("groups"));
     }
     PackedInt32Array out;
     for (int n : nodes) {
@@ -454,7 +456,7 @@ bool GroupProvider::load_memory(int p_node, GroupMemory &r_memory) const {
     if (world_dir.is_empty()) {
         return false;
     }
-    const String path = world_dir.path_join("memory").path_join(itos(p_node) + ".txt");
+    const String path = get_island_data_dir().path_join("memory").path_join(itos(p_node) + ".txt");
     if (!FileAccess::file_exists(path)) {
         return false;
     }
@@ -471,7 +473,7 @@ void GroupProvider::save_memory(int p_node, const GroupMemory &p_memory) const {
     if (world_dir.is_empty()) {
         return;
     }
-    const String dir = world_dir.path_join("memory");
+    const String dir = get_island_data_dir().path_join("memory");
     const String path = dir.path_join(itos(p_node) + ".txt");
     if (p_memory.empty()) {
         if (FileAccess::file_exists(path)) {
@@ -500,7 +502,7 @@ bool GroupProvider::load_works(int p_node, GroundWorks &r_works) const {
     if (world_dir.is_empty()) {
         return false;
     }
-    const String path = world_dir.path_join("works").path_join(itos(p_node) + ".txt");
+    const String path = get_island_data_dir().path_join("works").path_join(itos(p_node) + ".txt");
     if (!FileAccess::file_exists(path)) {
         return false;
     }
@@ -518,7 +520,7 @@ void GroupProvider::save_works(int p_node, const std::string &p_text) const {
     if (world_dir.is_empty()) {
         return;
     }
-    const String dir = world_dir.path_join("works");
+    const String dir = get_island_data_dir().path_join("works");
     const String path = dir.path_join(itos(p_node) + ".txt");
     if (p_text.empty()) {
         if (FileAccess::file_exists(path)) {
@@ -611,7 +613,7 @@ void GroupProvider::start_next_group() {
     if (resolutions.empty()) {
         resolutions.push_back(2000.0); // 生存模式保留单档；没有粗版的故事群也从 2 km 开始。
     }
-    const String cache = island_cache_dir();
+    const String cache = get_island_data_dir();
     const String lod_dir = abs_path(cache.path_join("lods"));
     if (uses_python_groups()) {
         PackedStringArray args;
@@ -696,7 +698,7 @@ void GroupProvider::poll_group_job() {
     r.finished_at = now_s();
     busy_s += group_job.elapsed_s();
     String lod_error;
-    const String cache = island_cache_dir();
+    const String cache = get_island_data_dir();
     if (group_job.is_done() && has_package(cache.path_join("groups").path_join(itos(node)))) {
         if (PlanetView *pv = view()) {
             const String lod = cache.path_join("lods").path_join(itos(node) + ".bin");
@@ -838,13 +840,13 @@ void GroupProvider::update_lods(double p_delta) {
         args.push_back("--nodes");
         args.push_back(nodes);
         args.push_back("--lod-dir");
-        args.push_back(abs_path(island_cache_dir().path_join("lods")));
+        args.push_back(abs_path(get_island_data_dir().path_join("lods")));
         started = lod_job.start_python(gen_settings(), args, world_dir.path_join("logs").path_join("lods.jsonl"), 60.0 + 20.0 * double(todo.size()), error);
     } else {
         // 进程内：一群一群做（由近及远），做好一群报一条 lod_done，做不出来的报 lod_failed、接着做下一群
         const std::shared_ptr<const GenConfig> cfg = gen_cfg();
         const uint64_t seed = world_seed();
-        const std::string lod_dir = abs_path(island_cache_dir().path_join("lods")).utf8().get_data();
+        const std::string lod_dir = abs_path(get_island_data_dir().path_join("lods")).utf8().get_data();
         const std::vector<int> nodes = todo;
         started = lod_job.start_cpp(nullptr, 0.0, [cfg, seed, lod_dir, nodes](gen_core::GenStatus &st) {
             const std::shared_ptr<const gen_core::PlanetState> ps = gen_core::planet_state(*cfg, seed);
@@ -883,7 +885,7 @@ void GroupProvider::poll_lod_job() {
     for (const Dictionary &d : lines) {
         if (d.has("lod_done") && pv) {
             const int node = int(d["lod_done"]);
-            if (pv->add_lod_file(island_cache_dir().path_join("lods").path_join(itos(node) + ".bin"))) {
+            if (pv->add_lod_file(get_island_data_dir().path_join("lods").path_join(itos(node) + ".bin"))) {
                 added.push_back(node);
                 lods_added++;
             }

@@ -492,7 +492,8 @@ func _run() -> void:
 			saved_steps[Vector2i(i0 + di, j0 + dj)] = _step(i0 + di, j0 + dj)
 	main.get_node("GroupStream").save_world()
 	await _frames(5)
-	var works_path := WORLD_DIR.path_join("works").path_join("%d.txt" % StoryStart.get_spawn_node())
+	var provider: GroupProvider = main.get_node("GroupProvider")
+	var works_path := provider.get_island_data_dir().path_join("works").path_join("%d.txt" % StoryStart.get_spawn_node())
 	if not FileAccess.file_exists(works_path):
 		_finish(false, "存档里没有 %s" % works_path)
 		return

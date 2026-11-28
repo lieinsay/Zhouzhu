@@ -147,7 +147,8 @@ public:
     static constexpr const char *GROUP = "group_provider";
 
     void configure_world(const WorldConfig &p_config);
-    godot::String island_cache_dir() const;
+    // 岛群包、远景和依附这份地形的存档共用同一版本目录。
+    godot::String get_island_data_dir() const;
     void _ready() override;
     void _process(double p_delta) override;
 
@@ -167,10 +168,10 @@ public:
     godot::Dictionary get_request(int p_node) const;
     // 给行星地图：{ available, source（"repo" / "cache" / ""）, dir, commit（stamp 里的生成器提交号）, stale（与最近一回生成的提交号不同）, state, progress, text, error }
     godot::Dictionary get_group_info(int p_node);
-    // 离开的岛群的账（存档目录的 memory/<节点>.txt）：读 / 写（空的删掉）；没有存档目录时什么都不做
+    // 离开的岛群的账（岛群目录的 memory/<节点>.txt）：读 / 写（空的删掉）；没有存档目录时什么都不做
     bool load_memory(int p_node, GroupMemory &r_memory) const;
     void save_memory(int p_node, const GroupMemory &p_memory) const;
-    // 玩家营造的账（切片十一，存档目录的 works/<节点>.txt）：读（读到了返回 true）/ 写（空串删掉）；没有存档目录时什么都不做
+    // 玩家营造的账（岛群目录的 works/<节点>.txt）：读（读到了返回 true）/ 写（空串删掉）；没有存档目录时什么都不做
     bool load_works(int p_node, GroundWorks &r_works) const;
     void save_works(int p_node, const std::string &p_text) const;
     // { generated, failed, queued, prefetched, dropped（离焦点远了撤掉的）, running（在生成的群号，−1 = 没有）, lods_added, lod_running, busy_s, world_dir, story, full_lods, can_generate, backend（cpp / python）}

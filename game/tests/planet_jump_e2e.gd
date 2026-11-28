@@ -87,10 +87,11 @@ func _ready() -> void:
 	provider = main.get_node("GroupProvider")
 	provider.world_dir = WORLD_DIR
 	# 没生成过的：清掉这个测试世界里它们的缓存（仓库里的不动）；同一群第二回去就是「有缓存」
-	_remove_tree(WORLD_DIR.path_join("memory"))  # 上一回留下的开局那群的账：别让这一回开局补回
+	var island_dir := provider.get_island_data_dir()
+	_remove_tree(island_dir.path_join("memory"))  # 上一回留下的开局那群的账：别让这一回开局补回
 	# 这个测试世界里生成过的群全清掉（仓库里的不动）：要去的、预取的都从「没生成过」起；同一群第二回去就是「有缓存」
 	if not keep:
-		_remove_tree(WORLD_DIR.path_join("groups"))
+		_remove_tree(island_dir.path_join("groups"))
 		_remove_tree(WORLD_DIR.path_join("logs"))
 	var seen := {}
 	for n in targets:

@@ -42,7 +42,7 @@ void PlanetScene::_enter_tree() {
     String island_cache = config->world_dir;
     if (auto *provider = Object::cast_to<GroupProvider>(get_node_or_null("GroupProvider"))) {
         provider->configure_world(*config);
-        island_cache = provider->island_cache_dir();
+        island_cache = provider->get_island_data_dir();
     }
     if (auto *view = Object::cast_to<PlanetView>(get_node_or_null("PlanetView"))) {
         view->set_planet_dir(config->planet_dir);
