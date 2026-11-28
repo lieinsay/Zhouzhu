@@ -68,6 +68,21 @@ def point_basin(mesh, state, point):
     return touching_faces, rock, soil, mesh.depression_at(anchor)
 
 
+def lakes_in_point_basin(mesh, state, point, lakes):
+    """从整岛实测中找出原测点所在溢口内的水面，原点在观测时可以是干岸。"""
+    _, rock, soil, basin = point_basin(mesh, state, point)
+    spill = basin["spill_level_m"]
+    if rock + soil >= spill - 1e-9:
+        return []
+    inside = np.zeros(len(state["nodes"]), dtype=bool)
+    inside[basin["nodes"]] = True
+    triangles = state["triangles"]
+    # 水面编号是其首个有效源三角面的编号。同高的两个独立洼地仍须根据所属地形区分。
+    bodies = [lake for lake in lakes if abs(lake["spill_m"]-spill) < 1e-7
+              and inside[triangles[lake["id"], :3]].any()]
+    return sorted(bodies, key=lambda lake: -lake["volume_m3"])
+
+
 def retained_lake(mesh, state, stage, volume, point):
     """按固定测点所在的地形洼地、真实水头和过水边积分坎下库存。"""
     nodes = state["nodes"]
@@ -262,6 +277,12 @@ def main():
             state = water["terrain"].state()
             report["retention"] = [retained_lake(water["terrain"], state, water["moment_stage"], water["moment_volume"], p)
                                    for p in points]
+            lakes = water["terrain"].retained_lakes(water["moment_stage"], water["moment_volume"], water["moment_flow"])
+            report["basin_lakes"] = []
+            for point in points:
+                bodies = lakes_in_point_basin(water["terrain"], state, point, lakes)
+                report["basin_lakes"].append(dict(xz=list(point), count=len(bodies),
+                    volume_m3=sum(lake["volume_m3"] for lake in bodies), largest=bodies[:3]))
     output = json.dumps(report, indent=2, ensure_ascii=False)
     if options.output:
         options.output.write_text(output + "\n", encoding="utf8")
