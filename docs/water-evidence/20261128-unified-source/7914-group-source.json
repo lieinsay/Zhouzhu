@@ -173,5 +173,52 @@
       "wind_x": 2.36075059864564,
       "wind_z": 4.63323392577951
     }
+  },
+  "resumed_from_pack": {
+    "at": 86.3125,
+    "islands": [
+      0.0,
+      1.0,
+      2.0,
+      3.0,
+      4.0,
+      5.0,
+      6.0,
+      7.0,
+      8.0,
+      9.0,
+      10.0,
+      11.0
+    ]
+  },
+  "wet_channel_from_game": {
+    "island": 0.0,
+    "node": 7914,
+    "survey": {
+      "acc_km2": 0.30625,
+      "dir_x": -0.665644918406738,
+      "dir_z": 0.74626861289973,
+      "source_calendar_day": 152.3125,
+      "source_snapshot": true,
+      "width": 0.4538428067524,
+      "x": -150.000000000002,
+      "z": 550.0
+    },
+    "water": {
+      "bed": 783.977266686035,
+      "current_speed_m_s": 0.382538932189092,
+      "current_x_m_s": -0.254635096304409,
+      "current_z_m_s": 0.285476798304898,
+      "depth": 0.289557382184967,
+      "ground_fluvial_fraction": 0.129319861531258,
+      "ground_rock_fraction": 0.174214839935303,
+      "lake": false,
+      "level": 784.26682406822,
+      "slope_runoff": false,
+      "source_calendar_day": 152.3125,
+      "source_snapshot": true,
+      "wet": true,
+      "width": 0.4538428067524
+    }
   }
 }

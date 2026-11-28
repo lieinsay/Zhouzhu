@@ -224,8 +224,12 @@ def main():
         assert water["day"] == 85 and water["seconds"] == 7.5 * 3600
         assert np.isfinite(water["moment_volume"]).all() and (water["moment_volume"] >= 0).all()
         assert abs(water["residual_m3"]) < 1e-5 + 1e-8 * water["input_m3"]
+        rain = np.asarray(group["watershed_weather"]["rain_mm"])
+        day, seconds = water["day"], water["seconds"]
+        rain_at_observation = rain[:day].sum() + rain[day] * seconds / group["watershed_weather"]["day_seconds"]
         report.update(formed=measure(bed["terrain"], points), years=bed["years"],
                       rock_budget_residual_m3=bed["residual_m3"],
+                      precipitation_through_observation_mm=float(rain_at_observation),
                       water_budget={k: water[k] for k in ("day", "seconds", "input_m3", "final_m3", "outlet_m3", "residual_m3")})
         if options.sediment:
             report["sediment"] = sediment_budget(bed, points)

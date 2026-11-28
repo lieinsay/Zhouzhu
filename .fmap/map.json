@@ -3670,7 +3670,7 @@
       "label": "岛群河床与水情",
       "detail": "同一岛群请求从行星地质、两份早期岩面和本岛逐日天气生成河床与水情。只有走向两侧的层面能互相预测，才叠加区域褶皱。露岩按两份调查的有效交集、早期覆土和各母岩柱的岩量登记，再演化河谷与湖盆。",
       "tag": "生成数据",
-      "evidence": "四个原生地形对照中，6320 原湖盆恢复 14.33 米围合，6068 保留有地层支持的 407.32 米区域褶皱，6312 的区域先验未通过，3773 保留原湖位 9.69 米围合。6068 两份早期岩面在原岩顶共同支持削低 21.37 米。四岛长期床面与天气回放另行验收。",
+      "evidence": "种子 42 的 6320 在 12.5 米网格开局量到原湖位水深 10.51 米，溢口以下容量 28.77 万立方米。6068 原石脊在 25 米与 12.5 米网格的成熟基岩相差 4.4 厘米。种子 2026 的偏干 6312 早期原盆底与溢口相差 9.22 米。7914 的全部 12 岛经剧情按需入口与离线入口生成，两者同一历日的 33 份岛群文件与 2 份远景文件逐字节相同。",
       "sources": [
         "extern/skyisle-gen/core/src/island/generate.cpp",
         "extern/skyisle-gen/core/src/island/structural_basins.cpp",
@@ -3679,6 +3679,10 @@
         "extern/skyisle-gen/core/src/island/watershed_detail.cpp",
         "extern/skyisle-gen/core/src/island/local_terrain_projection.cpp",
         "extern/skyisle-gen/core/src/island/local_water.cpp",
+        "extern/skyisle-gen/core/src/island/local_lakes.cpp",
+        "extern/skyisle-gen/core/src/island/local_channels.cpp",
+        "src/generation/gen_core.cpp",
+        "src/world/world_watershed.cpp",
         "docs/water-evidence/20261128-unified-source/README.md"
       ],
       "since": "e133"
@@ -10250,7 +10254,7 @@
       "story": "开发者在同一次岛群请求里生成各岛的河床与实际天气下的水情，用同一套规则复核干湿不同的岛群。",
       "date": "2026-11-28",
       "color": "#6c9a3b",
-      "commits": "skyisle-gen 1aaaa66..0c6ab4f",
+      "commits": "skyisle-gen 1aaaa66..f1fb72a；Zhouzhu 99d5390..03c9444",
       "steps": [
         {
           "text": "从保存的行星输入读取岛群地质与气候，用构造走向两侧的地层互验区域褶皱。",
@@ -10284,15 +10288,37 @@
           ]
         },
         {
-          "text": "按原始天气连续回放到指定时刻，输出水面、流量与库存。",
+          "text": "按生成请求的真实历日回放，逐岛写入成熟岩土、河积物、天气和可接续的水量。",
           "nodes": [
+            "island-watershed-source",
+            "gen-core",
+            "gen-export"
+          ]
+        },
+        {
+          "text": "正式包和按需缓存使用同一套岛群生成代码。进入有源面的岛后，按游戏日历读取或推进该岛水文。",
+          "nodes": [
+            "group-provider",
+            "world-clock-calendar",
+            "island-watershed-source"
+          ]
+        },
+        {
+          "text": "场景使用同一份三角面还原地面、湖泊与流动的河水，湖量由湿边积分，河宽沿当刻流向的横断线量取。",
+          "nodes": [
+            "world-terrain-body",
             "island-watershed-source"
           ]
         }
       ],
       "nodes": [
         "island-watershed-source",
-        "skyisle-core"
+        "skyisle-core",
+        "gen-core",
+        "gen-export",
+        "group-provider",
+        "world-clock-calendar",
+        "world-terrain-body"
       ]
     }
   ],
