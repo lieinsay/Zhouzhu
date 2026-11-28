@@ -3667,13 +3667,14 @@
     },
     {
       "id": "island-watershed-source",
-      "label": "岛群流域初态",
-      "detail": "整群请求共用流域初态、逐日天气、成谷来水和地下通路投影。试验修复了库存归零后仍保留湿水头的问题。6068 现有通用粗床在原开局岩顶只有约 5 厘米水，对照已验收试玩的 5.75 米，双尺度岩层登记与精细地貌还需在统一流程中完成验收。",
+      "label": "岛群河床与水情",
+      "detail": "岛群请求可用两档独立岩面登记露岩和细起伏，随后用实际逐日天气分档成谷。径流、落水点和回泉来自本岛床面，细化水力网格时核对岩土量和地下通路。正式剧情及按需生成仍读取已发布河网，等待统一生成的细地貌完成原位验收。",
       "tag": "生成数据",
-      "evidence": "6068、6320、6312、3773 粗网格真实开局的水量收支闭合。6068 实际从 281500 面守恒投影到 756307 面，保留 130 条通路。新内核通过 14 项定向检查，6068 原时刻可导出水面，额外湿岛 3293 用同一配置闭合开局水账。",
+      "evidence": "6068、6320、6312、3293 的两档岩面登记均闭合。3293 的 20 万年演化及第 85 日 07:30 实际回放闭合，短窗的原生回放与分阶段调用的水头、水量和通量逐位一致，单独复核了细网的岩土积分和 24 条地下通路。",
       "sources": [
         "extern/skyisle-gen/core/src/island/generate.cpp",
-        "extern/skyisle-gen/core/src/island/local_passages.cpp",
+        "extern/skyisle-gen/core/src/island/local_rock_detail.cpp",
+        "extern/skyisle-gen/core/src/island/watershed_formation.cpp",
         "extern/skyisle-gen/core/src/island/local_terrain_projection.cpp",
         "extern/skyisle-gen/core/src/island/local_water.cpp",
         "docs/water-evidence/20261126-world-shores/README.md"
@@ -10243,34 +10244,39 @@
     },
     {
       "id": "island-watershed-initial",
-      "title": "按统一规则生成岛群流域初态",
-      "story": "开发者在同一次岛群生成请求里取得各岛的岩土和来水网格，用相同输入契约复核干湿不同的岛群。",
+      "title": "按统一规则生成岛群河床与水情",
+      "story": "开发者在同一次岛群请求里生成各岛的河床与实际天气下的水情，用同一套规则复核干湿不同的岛群。",
       "date": "2026-11-28",
       "color": "#6c9a3b",
-      "commits": "skyisle-gen 1aaaa66..ca6dc5e",
+      "commits": "skyisle-gen 1aaaa66..11257ff",
       "steps": [
         {
-          "text": "按世界配置和岛群编号读取行星输入，生成该群成槽前的原生岩土。",
+          "text": "从保存的行星输入读取本岛群的地质与气候。",
           "nodes": [
             "skyisle-core",
             "island-watershed-source"
           ]
         },
         {
-          "text": "用同一地形的参考河网和气候供水确定加密位置及来水。",
+          "text": "独立重建原生格距一半和四分之一的早期岩面，登记共同支持的岩面起伏。",
           "nodes": [
             "island-watershed-source"
           ]
         },
         {
-          "text": "按陆地网格覆盖各岛，从同一次生成读取岩土和逐日雨温，保留成谷来水的实际均值及频率。",
+          "text": "按真实天气的来水量与频率演化河谷和湖盆，核对岩土转移。",
           "nodes": [
-            "island-watershed-source",
-            "skyisle-core"
+            "island-watershed-source"
           ]
         },
         {
-          "text": "从已演化床面定位落水与回泉，细化水文网格时逐条保持其位置、覆盖面积和库存。",
+          "text": "从演化床面辨认落水与回泉，细化水力网格时保留其位置、覆盖面积和库存。",
+          "nodes": [
+            "island-watershed-source"
+          ]
+        },
+        {
+          "text": "按原始天气连续回放到指定时刻，输出用于核对的水面与库存。",
           "nodes": [
             "island-watershed-source"
           ]
