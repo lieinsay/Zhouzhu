@@ -1,0 +1,177 @@
+{
+  "seed": 42,
+  "node": 7914,
+  "islands": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "geology_years": 500,
+  "detail_spacing_m": 12.5,
+  "start_calendar_day": 85.3125,
+  "engine": "Godot 4.4.1 headless",
+  "test_profile": {
+    "surface_window_yr": 500,
+    "watershed_fold_growth_years": 0,
+    "local_water_threads": 3,
+    "hydro_capture_topographic_v1": true,
+    "hydro_reach_geometry_v1": true
+  },
+  "backend": "cpp",
+  "old_cache_ignored": true,
+  "same_native_ground_nodes": 5391,
+  "hashes_common_to_cli_and_game": {
+    "world.json": "5b432aaa04d7cae45c89ee3d5f769a89b487d79f16567642fd8d911092ea36b9",
+    "terrain.bin": "bd65fcf0015b3cc0829897493bd1d041a6225fa58a949f0ccd7d1daa35f1fa7d",
+    "weather.tsv": "253bb41ad6b6012d2e2255567b978b7dd8d4f10f11d5f23138f0745263ba79b4",
+    "sites.tsv": "471084e7de8ff49b52c910068bc6e50be0306cf304dbd4fb8e77cededefbb90b",
+    "resources.tsv": "7292f8f8340e7cd868cb94426b28818605ea4e8d58d54aa8af854fc613a24eb7",
+    "rivers.tsv": "daafe76c9326ab7c3989e84256dd5eb4a42d8b7b10aaafc1739ea1bc0c54979b",
+    "lakes.tsv": "7634162735ad5f6bda31593c2d89e8f39915cd5b17921c327f0e5834a251e5c7",
+    "watershed/bed-0.bin": "36c4b06ee5fab9c9ed606bc023831ecc30a1ccf2e4a45dd6547c361091aa4133",
+    "watershed/bed-1.bin": "4493cef350442000cc27299b16648dc37aca4affde9a3befe04604d342d2f812",
+    "watershed/bed-10.bin": "926dcf25464bdce83ff385d19370cd8990f2c4b21b6889638ace42e9fc6395f3",
+    "watershed/bed-11.bin": "7ca1459e8c15dd61e28aa7e7945ec2f516a57b47231b7f6817b0748acf8e1548",
+    "watershed/bed-2.bin": "52ea5898d770eeaffde24af390317cdb09cf55b422175876bf89d147bd7c4eed",
+    "watershed/bed-3.bin": "4491068508a60f4a8d1630e98fd836d754bef9c2f67ab1ca600875ca2f891742",
+    "watershed/bed-4.bin": "2efee6cdf7f6cf9df959c2ef1cddf6b64347d0247dc4ac3c6fabaaee54e8d272",
+    "watershed/bed-5.bin": "7cd3b19b934ee8addf01460b169a29e6784b3c907a708bae38b79840bd86a79a",
+    "watershed/bed-6.bin": "8d5ac08c7bce1b75a39655a011e39d7fc6ba3f526ef83ef4f66b203aa401df47",
+    "watershed/bed-7.bin": "a117c88171df3421e3b6303f7d1e63d45842638f66123e13b01ddc3d5f79d4ae",
+    "watershed/bed-8.bin": "6641d04625420cf408777fd88e8ccd93f8706e4af8a7494123f49e1b641020cb",
+    "watershed/bed-9.bin": "8a938f038c8fb54a57c5c5b3f8248f62385fade40d5380219a520ed9500f6e81",
+    "watershed/config.tsv": "08a834ac526769904f12419421877e25822c25145b27fb6ac2a6cb9d034a064c",
+    "watershed/state-0.bin": "972317e76bd13fcc558a27f2cde5aa84b1db9023d9aff739089a03b42568923d",
+    "watershed/state-1.bin": "42158cb8e13f3f2d609504367e66ea6dc46ce3f94980477f8ee2bb2c7a6e073a",
+    "watershed/state-10.bin": "ea3e3948d0a16a628e226302fefe82b9e98898718f7d651a441e960f11d9c9b1",
+    "watershed/state-11.bin": "1f3ad5d6e2f41ef804f827491bd7ccc89be32ef2628a6729ed38ae0b176ceb36",
+    "watershed/state-2.bin": "d4f70151a42f1fa1158445ef5530aa027babc0b47cf1ddb1590fd820011dea53",
+    "watershed/state-3.bin": "52f09b478a02c4fa0c02503f10b0bbf4456321ca0ecdd09dab7f0a6afe99cda7",
+    "watershed/state-4.bin": "7fd8cb5bed3acce2ebdb271729aeae754c32ecbc53665fb270c198fe7b903466",
+    "watershed/state-5.bin": "26241d710395d9d79fc4fb3e6cb456727e8f4846fba8ec879e0f14bd54b72538",
+    "watershed/state-6.bin": "6d3240c21e17da45bf6e27432e9fc8c4b8c542bc060010b648f772c4197b5383",
+    "watershed/state-7.bin": "95f5744d1be5e8eb4f6b626382379f6b10427d26b9de1d6b444957241f34044b",
+    "watershed/state-8.bin": "37968d6151ea02cf3aa7aa2189298fe90c71ff34bbf1abb5a44ac5d3700192b1",
+    "watershed/state-9.bin": "765ecf8561cdc3e3d8a1a54d113b2e715cfff5c79444d82ed64b505bb3beb96c",
+    "watershed/weather.bin": "d2b505c84070e070e0972971bf5cefdf6fec9265c6d22966b093ee8036eb96ae"
+  },
+  "same_group_lod_sha256": {
+    "lod.bin": "49523475ff688b0b560a90601e58b5fda1a125c6340b72ac2b9dae45a73a79ed",
+    "lod-weather.bin": "c65edb3bf0f0921726d3901bd1db5e51459d256c359984823aa2ec7d0fcb91d7"
+  },
+  "packaged_lod_resolutions_m": [
+    2000,
+    1000
+  ],
+  "packaged_lod_weather_tables": 1,
+  "measured_local_lake": {
+    "at": {
+      "bed": 607.844509232042,
+      "current_speed_m_s": 0.0320543126816521,
+      "current_x_m_s": -0.0243702653364783,
+      "current_z_m_s": 0.0208223228512758,
+      "depth": 0.452767483971343,
+      "ground_fluvial_fraction": 0.216454401612282,
+      "ground_rock_fraction": 0.704839587211609,
+      "lake": true,
+      "level": 608.297276716014,
+      "slope_runoff": false,
+      "source_calendar_day": 152.3125,
+      "source_snapshot": true,
+      "wet": true
+    },
+    "lake": {
+      "area_m2": 1634.52737471517,
+      "bottom": 606.983088811243,
+      "cells": 1,
+      "id": 42949673232,
+      "island": 10,
+      "level": 608.297276716014,
+      "radius": 72.942956550704,
+      "source_calendar_day": 152.3125,
+      "spill": 608.275219442442,
+      "status": "retained",
+      "volume_m3": 704.00762946785,
+      "x": -108.5264766461,
+      "z": 7089.99481879895
+    }
+  },
+  "island_11": {
+    "initial_and_rewound_identical": true,
+    "initial_day": 85.3125,
+    "later_day": 86.3125
+  },
+  "island_10": {
+    "point": [
+      -100.0,
+      7100.0
+    ],
+    "initial": {
+      "source_calendar_day": 85.3125,
+      "bed": 606.983088811243,
+      "level": 606.983088811243,
+      "depth": 0.0
+    },
+    "wet": {
+      "source_calendar_day": 152.3125,
+      "bed": 606.983088811243,
+      "level": 608.297276716014,
+      "depth": 1.31418790477073,
+      "current_speed_m_s": 0.0320543126816521
+    },
+    "streamed": {
+      "source_calendar_day": 153.3125,
+      "bed": 606.983088811243,
+      "level": 608.303276484176,
+      "depth": 1.32018767293278,
+      "current_speed_m_s": 0.0424329215103657
+    },
+    "year_7": {
+      "source_calendar_day": 2020.3125,
+      "bed": 606.983088811243,
+      "level": 608.286756247833,
+      "depth": 1.30366743658999,
+      "current_speed_m_s": 0.0160477773587402
+    },
+    "weather_year_7": {
+      "autumn": 1.0,
+      "cloud": 0.0,
+      "cloud_cover": 0.62,
+      "coverage": 0.0,
+      "crop": 0.0,
+      "day_kind": "cloudy",
+      "day_kind_name": "多云",
+      "fog": 0.0,
+      "fog_top": -1000000000.0,
+      "front": 0.0,
+      "green": 0.0,
+      "ice": 60.0,
+      "kind": "clear",
+      "kind_name": "晴",
+      "leaf": 0.0,
+      "precip": 0.0,
+      "precip_mm_h": 0.0,
+      "sailable": true,
+      "sea_fog": 0.0,
+      "snow_frac": 1.0,
+      "snow_mm": 378.921043167316,
+      "spring": 0.0,
+      "storm": 0.0,
+      "temp_c": -13.1790133437213,
+      "wet": 0.0,
+      "wind_ms": 5.2,
+      "wind_name": "西北风",
+      "wind_x": 2.36075059864564,
+      "wind_z": 4.63323392577951
+    }
+  }
+}
