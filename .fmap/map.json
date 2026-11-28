@@ -722,12 +722,13 @@
       "label": "岛群落点与整群规划",
       "detail": "sites.tsv 解析；岛群的码头 / 勘察 / 导航适配器（外法线 = 岸距负梯度，禁区 = 溪涧、河湖、码头坪）；plan_world_docks、plan_world_village。游戏与体检工具走同一条路径。",
       "tag": "纯算法（不含 Godot 头）",
-      "evidence": "单测：91 码头落地、#7/#2 压平后等高、村152 与邑治不压坪不上陡坡",
+      "evidence": "历史单测核对过 #2051 的 91 个码头。当前 world_sites 固定 #6068 实包，核对 39 个码头及两处停机坪，村079、邑治村062不压坪、不上陡坡。",
       "sources": [
         "src/settlement/world_sites.h",
         "src/settlement/world_sites.cpp",
         "src/terrain/world_ground.h",
-        "src/terrain/world_ground.cpp"
+        "src/terrain/world_ground.cpp",
+        "tests/core_tests.cpp"
       ],
       "since": "e14"
     },
@@ -1239,10 +1240,11 @@
       "label": "跑货规矩",
       "detail": "能托运的村、土产、开委托、货箱账（CargoBook）；箱子分托运的与自家的，交货只认这单托运的箱子，自家的从背包打、拆回背包。",
       "tag": "纯算法（不含 Godot 头）",
-      "evidence": "core_tests 753 项 0 失败；2051 村152 → 村127，运费 30 文",
+      "evidence": "历史 #2051 航线村152至村127为 30 文。当前 freight 固定 #6068 实包，村003到矿镇09约 8.493 km，两箱共 32 文，核对两端船台及报价村号。",
       "sources": [
         "src/ships/freight.h",
-        "src/ships/freight.cpp"
+        "src/ships/freight.cpp",
+        "tests/core_tests.cpp"
       ],
       "since": "e27"
     },

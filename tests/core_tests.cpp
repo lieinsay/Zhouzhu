@@ -2243,46 +2243,62 @@ void test_village_plan() {
     check(cramped.missing > 0 && cramped.layout.size() + cramped.missing == 42, "半径太小：摆不下的如数报出（" + std::to_string(cramped.missing) + "）");
 }
 
-void test_world_sites() {
-    const std::string dir = start_dir();
+// 固定已发布的实包。剧情改出生群时，这里的点位和航线样本仍指向同一份数据。
+constexpr int SITES_FIXTURE_NODE = 6068;
+
+bool load_sites_fixture(WorldGrid &r_grid, WorldSites &r_sites) {
+    const std::string dir = group_dir(SITES_FIXTURE_NODE);
     std::ifstream bin_in(dir + "/terrain.bin", std::ios::binary), tsv_in(dir + "/sites.tsv", std::ios::binary);
     if (!bin_in || !tsv_in) {
-        std::printf("world_sites（跳过：没有开局那群的资产）\n");
-        return;
+        std::printf("  （跳过：没有 #%d 岛群资产）\n", SITES_FIXTURE_NODE);
+        return false;
     }
-    std::printf("world_sites（开局那群）\n");
     const std::vector<uint8_t> bin((std::istreambuf_iterator<char>(bin_in)), std::istreambuf_iterator<char>());
     const std::string tsv((std::istreambuf_iterator<char>(tsv_in)), std::istreambuf_iterator<char>());
+    std::string err;
+    const bool grid_ok = parse_world_grid(bin.data(), bin.size(), r_grid, err);
+    check(grid_ok, "terrain.bin 能解析：" + err);
+    const bool sites_ok = parse_world_sites(tsv, r_sites, err);
+    check(sites_ok, "sites.tsv 能解析：" + err);
+    return grid_ok && sites_ok;
+}
+
+void test_world_sites() {
+    std::printf("world_sites（#%d 实包）\n", SITES_FIXTURE_NODE);
     WorldGrid g;
     WorldSites sites;
-    std::string err;
-    check(parse_world_grid(bin.data(), bin.size(), g, err), "terrain.bin 能解析");
-    check(parse_world_sites(tsv, sites, err), "sites.tsv 能解析：" + err);
-    check(sites.islands.size() == 38 && sites.docks.size() == 59 && sites.settlements.size() == 1474, "38 岛、59 码头、239 村（含专业聚落 51）+ 1235 散户");
-    const SiteSettlement *seat = sites.village_by_id(1);
-    check(seat && seat->seat && seat->households == 486 && seat->name == "村001", "村001 是邑治、486 户（农户与邑里的市户）");
+    if (!load_sites_fixture(g, sites)) {
+        return;
+    }
+    const auto villages = std::count_if(sites.settlements.begin(), sites.settlements.end(), [](const SiteSettlement &s) { return !s.hamlet; });
+    check(sites.islands.size() == 39 && sites.docks.size() == 39 && villages == 115 && sites.settlements.size() == 1332,
+            "#6068 源包有 39 岛、39 码头、115 村与 1217 散户");
+    const SiteSettlement *seat = sites.village_by_id(62);
+    check(seat && seat->seat && seat->island == 1 && seat->households == 104 && seat->name == "村062", "岛 #1 的邑治是村062，有 104 户");
     const SiteDock *main_dock = sites.dock_by_id(1);
-    check(main_dock && main_dock->main && main_dock->island == 0, "主码头 #1 在主岛");
+    check(main_dock && main_dock->main && main_dock->island == 1, "岛 #1 的码头 #1 在源包中标为主码头");
+    std::string err;
     WorldSites bad;
     check(!parse_world_sites("dock\t1\tx\t0\t0\t0\n", bad, err), "坏行报错");
 
-    WorldTerrain t(g, sites.terrain_islands(), START);
+    WorldTerrain t(g, sites.terrain_islands(), SITES_FIXTURE_NODE);
     const WorldWorks works = lay_world_works(t, sites);
     const std::vector<DockPlan> &docks = works.docks;
     int ok = 0;
     for (const DockPlan &d : docks) {
         ok += d.ok;
     }
-    check(ok == int(sites.docks.size()), "59 个码头都找到岸缘（" + std::to_string(ok) + "）");
-    // 主码头 #1 与岛 #13 上的目的码头 #28（场景里配的 destination_dock，离主码头 23 km）：压平后泊位附近的地面等高（这两处没有河从坪上过；有河的坪让给河）
+    check(ok == int(sites.docks.size()), "所有源码头找到岸缘（" + std::to_string(ok) + " / " + std::to_string(sites.docks.size()) + "）");
+    // 主码头 #1 和岛 #8 的码头 #28 没有河穿过停机坪，检验压平和泊位位置。
     for (int id : { 1, 28 }) {
-        size_t k = 0;
-        while (sites.docks[k].id != id) {
-            k++;
-        }
-        const DockPlan &d = docks[k];
         const std::string tag = "码头 #" + std::to_string(id);
-        check(std::hypot(d.x - sites.docks[k].x, d.z - sites.docks[k].z) < 150.0, tag + "：岸缘点离生成器的点不到 150 m");
+        const SiteDock *source = sites.dock_by_id(id);
+        check(source != nullptr, tag + " 在源包中");
+        if (!source) {
+            continue;
+        }
+        const DockPlan &d = docks[size_t(source - sites.docks.data())];
+        check(std::hypot(d.x - source->x, d.z - source->z) < 150.0, tag + "：岸缘点离生成器的点不到 150 m");
         double worst = 0.0;
         int samples = 0;
         for (double along = -0.45 * d.apron_m; along <= 0.0; along += 2.0) {
@@ -2300,14 +2316,22 @@ void test_world_sites() {
         check(t.surface(d.x - 12.0 * d.out_x, d.z - 12.0 * d.out_z, y) && std::abs(y - d.y) < 1e-6, tag + "：出生点（岸缘内 12 m）在坪上");
         const TerrainSample raw = t.sample_raw(d.x + (d.pier_m + 0.15) * d.out_x, d.z + (d.pier_m + 0.15) * d.out_z);
         check(!raw.land, tag + "：泊位在岸外");
-        const double rim = sites.islands[size_t(sites.docks[k].island)].rim_m; // 浮高以后各岛的岸缘高低不同（主岛 611 m、岛 #13 464 m）
-        check(d.y > rim - 30.0 && d.y < rim + 150.0, tag + "：坪高在岸缘一带（" + std::to_string(d.y) + " m，岸缘 " + std::to_string(rim) + " m）");
+        const auto island = std::find_if(sites.islands.begin(), sites.islands.end(), [source](const SiteIsland &island) { return island.id == source->island; });
+        check(island != sites.islands.end(), tag + " 所属岛在源包中");
+        if (island != sites.islands.end()) {
+            const double rim = island->rim_m;
+            check(d.y > rim - 30.0 && d.y < rim + 150.0, tag + "：坪高在岸缘一带（" + std::to_string(d.y) + " m，岸缘 " + std::to_string(rim) + " m）");
+        }
     }
-    // 目的码头 #28 旁的村112（17 户，580 m）与邑治（主码头旁）：不压码头的坪、不在陡坡上
+    // 岛 #8 上离码头 #28 最近的村079与邑治村062。
     const WorldVillageRules rules;
-    for (int id : { 112, 1 }) {
+    for (int id : { 79, 62 }) {
         const SiteSettlement *v = sites.village_by_id(id);
-        const VillagePlan plan = plan_world_village(t, *v, START, rules);
+        check(v != nullptr, "源包中存在村 #" + std::to_string(id));
+        if (!v) {
+            continue;
+        }
+        const VillagePlan plan = plan_world_village(t, *v, SITES_FIXTURE_NODE, rules);
         const std::string tag = v->name;
         check(plan.missing == 0 && plan.layout.size() == plan.wanted, tag + "：全摆下（" + std::to_string(plan.layout.size()) + " 座）");
         const WorldGround map(t, v->x, v->z);
@@ -2323,7 +2347,7 @@ void test_world_sites() {
         }
         check(!on_pad, tag + "：没有一座压着码头的坪");
         check(!steep, tag + "：没有一座在陡坡上");
-        check(plan.layout == plan_world_village(t, *v, START, rules).layout, tag + "：同输入同清单");
+        check(plan.layout == plan_world_village(t, *v, SITES_FIXTURE_NODE, rules).layout, tag + "：同输入同清单");
     }
 }
 
@@ -3315,7 +3339,7 @@ void test_freight() {
         placed = placed && s.open && std::abs(std::abs(s.x) - HOLD_SLOT_SIDE_M) < 1e-9 && std::abs(std::abs(s.z - 7.0) - HOLD_SLOT_ALONG_M) < 1e-9 && s.y == 0.0;
     }
     check(placed, "货位在那一节甲板上、两舷各前后两个");
-    check(slots[0].x < 0 && slots[0].z < slots[1].z && slots[2].x > 0, "编号：左前、左后、右前、右后");
+    check(slots.size() == 4 && slots[0].x < 0 && slots[0].z < slots[1].z && slots[2].x > 0, "编号：左前、左后、右前、右后");
     ShipLayout stacked = cargo;
     check(layout_place(stacked, { 0, 1, 1 }, ModuleKind::STORAGE).empty(), "储存区上再摞一节");
     slots = hold_slots(stacked);
@@ -3416,53 +3440,64 @@ void test_freight() {
     }
     check(land_berth::ship_problem(longer).find("太长") != std::string::npos, "七节长的船停不下");
 
-    // 开局那群：主码头 #1 附近的一个村（FROM_ID）的委托开到别的岛上最近的村（专业聚落也是村，有船台）
-    const std::string dir = start_dir();
-    std::ifstream bin_in(dir + "/terrain.bin", std::ios::binary), tsv_in(dir + "/sites.tsv", std::ios::binary);
-    if (!bin_in || !tsv_in) {
-        std::printf("  （跳过：没有开局那群的资产）\n");
-        return;
-    }
-    const std::vector<uint8_t> bin((std::istreambuf_iterator<char>(bin_in)), std::istreambuf_iterator<char>());
-    const std::string tsv((std::istreambuf_iterator<char>(tsv_in)), std::istreambuf_iterator<char>());
+    // #6068 的村003开单，最近的异岛目的地是矿镇09。
     WorldGrid g;
     WorldSites sites;
-    std::string err;
-    parse_world_grid(bin.data(), bin.size(), g, err);
-    parse_world_sites(tsv, sites, err);
-    WorldTerrain t(g, sites.terrain_islands(), START);
-    const WorldWorks works = lay_world_works(t, sites);
-    const std::vector<FreightPort> world_ports = plan_freight_ports(sites);
-    constexpr int FROM_ID = 3; // 村003：主码头 #1 往南 2.5 km、271 户
-    int from = -1;
-    for (size_t k = 0; k < world_ports.size(); k++) {
-        from = world_ports[k].site_id == FROM_ID ? int(k) : from;
+    if (!load_sites_fixture(g, sites)) {
+        return;
     }
-    check(from >= 0 && world_ports.size() == 239, "239 个村都能托运（含专业聚落，散户不算）");
-    const SiteSettlement *v29 = sites.village_by_id(FROM_ID);
+    WorldTerrain t(g, sites.terrain_islands(), SITES_FIXTURE_NODE);
+    lay_world_works(t, sites);
+    const std::vector<FreightPort> world_ports = plan_freight_ports(sites);
+    check(world_ports.size() == 115 && std::none_of(world_ports.begin(), world_ports.end(), [&](const FreightPort &port) {
+        return port.site < 0 || size_t(port.site) >= sites.settlements.size() || sites.settlements[size_t(port.site)].hamlet;
+    }), "#6068 的 115 个村各有托运记录，散户没有");
+    const SiteSettlement *origin = sites.village_by_id(3);
+    check(origin != nullptr, "源包中存在起运村003");
+    if (!origin) {
+        return;
+    }
+    const int from = find_port(world_ports, int(origin - sites.settlements.data()));
+    check(from >= 0 && size_t(from) < world_ports.size() && world_ports[size_t(from)].site_id == origin->id, "村003 有对应的托运记录");
+    if (from < 0 || size_t(from) >= world_ports.size()) {
+        return;
+    }
     const WorldGround land_ground(t, 0.0, 0.0);
     const FarmModel land(&land_ground, land_ground.plot_lattice(), FarmRules());
     WorldLedgerSpec spec;
-    spec.site = *v29;
+    spec.site = *origin;
+    spec.seed = SITES_FIXTURE_NODE;
     spec.lattice = land.get_lattice();
     spec.farm_rules = land.get_rules();
     const WorldLedger ledger = open_world_ledger(t, spec, SimRules());
-    const std::string item = freight::specialty_of(START, FROM_ID, false);
-    std::printf("  村003：%d 户，仓里 %s %d 份、粟 %d\n", v29->households, catalog::item_name(item).c_str(), ledger.state->store.count(item), ledger.state->store.count("millet"));
-    check(ledger.state->store.count(item) == 2 * v29->households && ledger.state->store.count("millet") == 8,
-            "村003 开账：仓里 " + catalog::item_name(item) + " " + std::to_string(2 * v29->households) + " 份（户数 × 2），粟照旧 8");
+    const std::string item = freight::specialty_of(SITES_FIXTURE_NODE, origin->id, false);
+    std::printf("  村003：%d 户，仓里 %s %d 份、粟 %d\n", origin->households, catalog::item_name(item).c_str(), ledger.state->store.count(item), ledger.state->store.count("millet"));
+    check(ledger.state->store.count(item) == 2 * origin->households && ledger.state->store.count("millet") == 8,
+            "村003 开账：仓里 " + catalog::item_name(item) + " " + std::to_string(2 * origin->households) + " 份（户数 × 2），粟 8 份");
     check(freight_post_building(ledger.layout) >= 0, "村003 有船台（村仓）");
-    FreightOrder o;
-    check(offer_freight(world_ports, from, ledger.state->store, item, rules, o, why), "村003 开得出委托：" + why);
-    if (o.valid()) {
-        const FreightPort &to = world_ports[size_t(o.to)];
-        std::printf("  村003 → %s（村号 %d，岛 #%d，%.1f km）%d 箱，运费 %d\n", to.name.c_str(), to.site_id, to.island, o.km, o.crates, o.fee);
-        check(to.site_id == 238 && to.island == 3, "开到别的岛上最近的烧炭营50（岛 #3，岸缘 1430 m：比主岛高八百来米）");
-        check(o.crates == 2 && o.km > 12.0 && o.km < 13.0, "两箱，十二公里多");
-        const SiteSettlement *v238 = sites.village_by_id(238);
-        const VillagePlan p238 = plan_world_village(t, *v238, START, WorldVillageRules());
-        check(freight_post_building(p238.layout) >= 0, "烧炭营50 也有船台");
+    FreightOrder offered;
+    const bool has_offer = offer_freight(world_ports, from, ledger.state->store, item, rules, offered, why);
+    check(has_offer, "村003 开得出委托：" + why);
+    if (!has_offer) {
+        return;
     }
+    const bool valid_route = offered.valid() && offered.from == from && size_t(offered.to) < world_ports.size();
+    check(valid_route, "报价引用了存在的起运与目的港");
+    if (!valid_route) {
+        return;
+    }
+    const FreightPort &to = world_ports[size_t(offered.to)];
+    std::printf("  村003 → %s（村号 %d，岛 #%d，%.3f km）%d 箱，运费 %d\n", to.name.c_str(), to.site_id, to.island, offered.km, offered.crates, offered.fee);
+    check(to.site_id == 114 && to.island == 20 && to.name == "矿镇09", "开到别岛最近的矿镇09");
+    check_near(offered.km, 8.492938, 0.001, "两村村心距离（km）");
+    check(offered.crates == 2 && offered.per_crate == 5 && offered.fee == 32, "两箱各 5 份，合计 32 文运费");
+    const SiteSettlement *destination = sites.village_by_id(to.site_id);
+    check(destination != nullptr && destination->island == to.island, "报价的目的村与源包对应");
+    if (!destination) {
+        return;
+    }
+    const VillagePlan plan = plan_world_village(t, *destination, SITES_FIXTURE_NODE, WorldVillageRules());
+    check(freight_post_building(plan.layout) >= 0, to.name + " 有船台（村仓）");
 }
 
 // 资源：种类表、存量账、自家的货箱、开局那群的采场与地标规划
