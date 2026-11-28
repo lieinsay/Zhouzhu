@@ -34,18 +34,51 @@ def measure(mesh, points):
     return results
 
 
+def locate_point(state, point):
+    """取固定世界坐标上的岩土及所有相接三角形，兼容点落在共享边或顶点上。"""
+    nodes = state["nodes"]
+    triangles = state["triangles"]
+    xy = nodes[:, :2]
+    near = np.all(np.abs(xy - point) <= 2 * state["source_res"], axis=1)
+    candidates = np.flatnonzero(near[triangles[:, :3]].all(axis=1))
+    vertices = triangles[candidates, :3]
+    a, b, c = xy[vertices].transpose(1, 0, 2)
+    ab, ac, ap = b - a, c - a, point - a
+
+    def cross(u, v):
+        return u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]
+
+    det = cross(ab, ac)
+    wb, wc = cross(ap, ac) / det, cross(ab, ap) / det
+    weights = np.column_stack((1. - wb - wc, wb, wc))
+    inside = np.flatnonzero(weights.min(axis=1) >= -1e-9)
+    if not len(inside):
+        raise ValueError(f"测点 {point} 落在地形三角网之外")
+    first = inside[0]
+    rock, soil = weights[first] @ nodes[vertices[first], 2:4]
+    return candidates[inside], float(rock), float(soil)
+
+
+def point_basin(mesh, state, point):
+    touching_faces, rock, soil = locate_point(state, np.asarray(point))
+    # 三角面内任意点都能沿下坡直达最低角。通往外界的最低水头还须越过测点自身。
+    corners = np.unique(state["triangles"][touching_faces, :3])
+    anchor = int(corners[np.argmin(state["nodes"][corners, 2:4].sum(axis=1))])
+    return touching_faces, rock, soil, mesh.depression_at(anchor)
+
+
 def retained_lake(mesh, state, stage, volume, point):
     """按固定测点所在的地形洼地、真实水头和过水边积分坎下库存。"""
     nodes = state["nodes"]
     ground = nodes[:, 2] + nodes[:, 3]
     tri = state["triangles"]
-    anchor = int(np.argmin(np.sum((nodes[:, :2] - point)**2, axis=1)))
-    depression = mesh.depression_at(anchor)
-    spill = depression["spill_level_m"]
-    report = dict(point=list(point), vertex=nodes[anchor, :2].tolist(), spill_m=spill,
-                  relief_m=spill - ground[anchor], capacity_m3=0., retained_at_vertex_m3=0.,
+    touching_faces, rock, soil, depression = point_basin(mesh, state, point)
+    point_ground = rock + soil
+    spill = max(point_ground, depression["spill_level_m"])
+    report = dict(point=list(point), rock_m=rock, soil_m=soil, ground_m=point_ground, spill_m=spill,
+                  relief_m=spill - point_ground, capacity_m3=0., retained_at_point_m3=0.,
                   basin_water_below_spill_m3=0., connected_wet_area_m2=0.)
-    if not len(depression["nodes"]):
+    if spill <= point_ground + 1e-9 or not len(depression["nodes"]):
         return report
     member = np.zeros(len(nodes), dtype=bool)
     member[depression["nodes"]] = True
@@ -84,9 +117,9 @@ def retained_lake(mesh, state, stage, volume, point):
     for left, right in zip(a[open_edge], b[open_edge]):
         adjacent.setdefault(left, []).append(right)
         adjacent.setdefault(right, []).append(left)
-    touching = np.unique(owner[np.any(corners == anchor, axis=1)])
+    touching = np.unique(tri[touching_faces, 3])
     visited = set()
-    for start in touching[(water[touching] > 0) & (capped[touching] > ground[anchor] + 1e-9)]:
+    for start in touching[(water[touching] > 0) & (capped[touching] > point_ground + 1e-9)]:
         if start in visited:
             continue
         pending, component = [start], []
@@ -99,9 +132,44 @@ def retained_lake(mesh, state, stage, volume, point):
                     visited.add(other)
                     pending.append(other)
         stock = float(water[component].sum())
-        if stock > report["retained_at_vertex_m3"]:
-            report.update(retained_at_vertex_m3=stock, connected_wet_area_m2=float(wet_area[component].sum()))
+        if stock > report["retained_at_point_m3"]:
+            report.update(retained_at_point_m3=stock, connected_wet_area_m2=float(wet_area[component].sum()))
     return report
+
+
+def sediment_budget(bed, points):
+    """地貌末步按成熟洼地的节点控制体计量跨界固体，全程登记仍留在原位的直接河积物。"""
+    mesh = bed["terrain"]
+    state = mesh.state()
+    nodes = state["nodes"]
+    alluvium = bed["direct_alluvium_m"]
+    np.testing.assert_array_less(alluvium, nodes[:, 3] + 1e-7)
+    assert np.all(alluvium >= 0)
+    solid_area = nodes[:, 6] * (1. - state["porosity"])
+    stored = float(alluvium @ solid_area)
+    np.testing.assert_allclose(bed["labeled_solid_added_m3"], bed["labeled_solid_removed_m3"] + stored,
+                               rtol=1e-7, atol=1e-5)
+    exports = bed["final_bed_solid_out_m3yr"]
+    fraction = bed.get("final_sediment_secondary_fraction")
+    paths = [(bed["final_sediment_receiver"], exports if fraction is None else exports * (1 - fraction))]
+    if fraction is not None:
+        paths.append((bed["final_sediment_secondary"], exports * fraction))
+    samples = []
+    for point in points:
+        _, rock, soil, dep = point_basin(mesh, state, point)
+        inside = np.zeros(len(nodes), dtype=bool)
+        if rock + soil < dep["spill_level_m"] - 1e-9:
+            inside[dep["nodes"]] = True
+        incoming = outgoing = 0.
+        for receivers, loads in paths:
+            dest_inside = (receivers >= 0) & inside[receivers.clip(0)]
+            incoming += float(loads[~inside & dest_inside].sum())
+            outgoing += float(loads[inside & ~dest_inside].sum())
+        samples.append(dict(point=list(point), control_area_m2=float(nodes[inside, 6].sum()),
+                            loose_solid_m3=float(nodes[inside, 3] @ solid_area[inside]),
+                            stored_direct_alluvium_solid_m3=float(alluvium[inside] @ solid_area[inside]),
+                            last_in_m3yr=incoming, last_out_m3yr=outgoing))
+    return dict(island_direct_alluvium_solid_m3=stored, samples=samples)
 
 
 def main():
@@ -109,8 +177,11 @@ def main():
     args.add_argument("--run", required=True, type=Path, help="保存原始行星阶段的 seed42 目录")
     args.add_argument("--node", required=True, type=int, choices=SAMPLES)
     args.add_argument("--opening", action="store_true", help="完成二十万年演化与真实开局回放")
+    args.add_argument("--sediment", action="store_true", help="随开局演化追踪原位河积物与最后一步的跨盆输沙")
     args.add_argument("--output", type=Path)
     options = args.parse_args()
+    if options.sediment and not options.opening:
+        args.error("--sediment 需与 --opening 合用")
     island, points = SAMPLES[options.node]
     ctx = with_island_profile(_ctx_from_run(str(options.run)), CONFIG_DIR / "watershed_group.toml")
     if ctx.seed != 42:
@@ -121,8 +192,10 @@ def main():
         formation = dict(watershed_replay=dict(day=85, seconds=7.5 * 3600))
     else:
         formation = dict(watershed_refinement=profile["group_refinement"], watershed_years=profile["weather_years"])
-    group = generate(ctx, options.node, steps=4, write=False,
-                     sets=["engine.threads=3", "island.local.water_threads=3"],
+    settings = ["engine.threads=3", "island.local.water_threads=3"]
+    if options.sediment:
+        settings += ["island.local.trace_direct_alluvium=1", "island.local.record_final_bedload=1"]
+    group = generate(ctx, options.node, steps=4, write=False, sets=settings,
                      watershed_rock_islands=[island], **formation)
     mesh, = group["watershed_initial"]
     a, b = group["watershed_rock"][0]
@@ -152,6 +225,8 @@ def main():
         report.update(formed=measure(bed["terrain"], points), years=bed["years"],
                       rock_budget_residual_m3=bed["residual_m3"],
                       water_budget={k: water[k] for k in ("day", "seconds", "input_m3", "final_m3", "outlet_m3", "residual_m3")})
+        if options.sediment:
+            report["sediment"] = sediment_budget(bed, points)
         if points:
             raster = group["json"]["raster"]
             spacing = raster["res_m"]
