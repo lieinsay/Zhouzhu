@@ -20,6 +20,7 @@ SAMPLES = {
     6312: (0, []),
     3773: (0, [(-10800., -6600.)]),
 }
+SAMPLES_BY_SEED = {42: SAMPLES, 2026: {6312: (0, [(12150., 16650.), (8500., 16900.)])}}
 
 
 def measure(mesh, points):
@@ -174,7 +175,7 @@ def sediment_budget(bed, points):
 
 def main():
     args = argparse.ArgumentParser(description=__doc__)
-    args.add_argument("--run", required=True, type=Path, help="保存原始行星阶段的 seed42 目录")
+    args.add_argument("--run", required=True, type=Path, help="保存该样本原始行星阶段的目录")
     args.add_argument("--node", required=True, type=int, choices=SAMPLES)
     args.add_argument("--opening", action="store_true", help="完成二十万年演化与真实开局回放")
     args.add_argument("--sediment", action="store_true", help="随开局演化追踪原位河积物与最后一步的跨盆输沙")
@@ -182,10 +183,11 @@ def main():
     options = args.parse_args()
     if options.sediment and not options.opening:
         args.error("--sediment 需与 --opening 合用")
-    island, points = SAMPLES[options.node]
     ctx = with_island_profile(_ctx_from_run(str(options.run)), CONFIG_DIR / "watershed_group.toml")
-    if ctx.seed != 42:
-        args.error("测点属于种子 42")
+    samples = SAMPLES_BY_SEED.get(ctx.seed, {})
+    if options.node not in samples:
+        args.error(f"种子 {ctx.seed} 没有登记岛群 {options.node} 的历史测点")
+    island, points = samples[options.node]
 
     profile = ctx.cfg["island"]["watershed"]
     if options.opening:
@@ -200,7 +202,7 @@ def main():
     mesh, = group["watershed_initial"]
     a, b = group["watershed_rock"][0]
     support = a["native_support"] & b["native_support"]
-    report = dict(node=options.node, island=island, raw=measure(mesh, points),
+    report = dict(seed=ctx.seed, node=options.node, island=island, raw=measure(mesh, points),
                   climate_mm=group["watershed_weather"]["climate_rain_mm"], observed_nodes=int(support.sum()))
     mesh.common_early_rock(a["subgrid"], b["subgrid"])
     before = mesh.state()["nodes"]
