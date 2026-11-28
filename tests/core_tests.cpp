@@ -4822,14 +4822,25 @@ void test_stream_meter() {
 
 // ---------------------------------------------------------------- 时令与天气
 
-bool load_start_climate(Climate &r_climate) {
-    std::ifstream in(start_dir() + "/weather.tsv", std::ios::binary);
+// 固定气候读回和天气模型的源序列，保留样本的真实晴雨事件。
+constexpr int WEATHER_FIXTURE_NODE = 6068;
+
+bool load_group_climate(int p_node, Climate &r_climate) {
+    std::ifstream in(group_dir(p_node) + "/weather.tsv", std::ios::binary);
     if (!in) {
         return false;
     }
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     std::string err;
-    return parse_climate(text, r_climate, err);
+    const bool parsed = parse_climate(text, r_climate, err);
+    if (!parsed) {
+        check(false, "#" + std::to_string(p_node) + " weather.tsv 解析失败：" + err);
+    }
+    return parsed;
+}
+
+bool load_start_climate(Climate &r_climate) {
+    return load_group_climate(START, r_climate);
 }
 
 void test_almanac() {
@@ -4929,34 +4940,49 @@ void test_climate() {
     check(!parse_climate("0\t1\t2\t冰雹\n", bad, err), "不认识的天气报错");
     check(!parse_climate("# year_days 5\n0\t0\t20\t晴\n", bad, err), "天数对不上报错");
     Climate c;
-    if (!load_start_climate(c)) {
-        std::printf("  （跳过：没有开局那群的资产）\n");
+    if (!load_group_climate(WEATHER_FIXTURE_NODE, c)) {
+        std::printf("  （天气样本不可用：#%d）\n", WEATHER_FIXTURE_NODE);
         return;
     }
-    check(c.days.size() == 336 && std::abs(c.calendar.latitude_deg - 34.2321) < 1e-3 && c.calendar.tilt_deg == 34.0 && c.ref_m == 755.5 &&
-                    std::abs(c.rim_m - 610.9) < 1e-9 && c.season_names.size() == 4 && c.season_names[0] == "冷季" && c.calendar.days_per_month == 28,
-            "开局那群：336 天、北纬 34.23°、交角 34°、台面 755.5 m、岸缘 610.9 m、四季名（冷季起头）");
-    check(c.days[0].kind == WeatherKind::CLEAR && c.days[0].wind_from_deg == 259.0 && std::abs(c.days[0].wind_ms - 4.2) < 1e-9 && c.days[0].sailable,
-            "第 0 天：晴、风从 259° 来 4.2 m/s、能出航");
+    check(c.days.size() == 336 && c.calendar.year_days == 336 && std::abs(c.calendar.latitude_deg - 31.7975) < 1e-3 &&
+                    c.calendar.tilt_deg == 34.0 && c.ref_m == 904.0 && std::abs(c.rim_m - 698.3) < 1e-9 &&
+                    c.season_names == std::vector<std::string>{ "冷季", "暖季", "热季", "凉季" } && c.calendar.days_per_month == 28,
+            "#6068 气候头与源包一致：336 天、北纬 31.7975°、交角 34°、台面 904 m、岸缘 698.3 m、四季名");
+    check(!c.days.empty() && c.days.front().kind == WeatherKind::CLEAR && c.days.front().wind_from_deg == 253.0 &&
+                    std::abs(c.days.front().wind_ms - 2.2) < 1e-9 && !c.days.front().sailable,
+            "#6068 第 0 天：晴、风从 253° 来 2.2 m/s、禁航");
     int no_sail = 0;
     for (const ClimateDay &day : c.days) {
         no_sail += day.sailable ? 0 : 1;
     }
-    check(no_sail == 59, "禁航 59 天（生成器的数）");
+    check(no_sail == 39, "#6068 源表有 39 天禁航");
     check(wind_name(1.0, 0.0) == "西风" && wind_name(0.0, 1.0) == "北风" && wind_name(-1.0, -1.0) == "东南风" && wind_name(0.1, 0.1) == "无风", "风向的叫法：风从哪来");
 }
 
 void test_weather_model() {
+    std::printf("weather model（#%d 实包）\n", WEATHER_FIXTURE_NODE);
     Climate c;
-    if (!load_start_climate(c)) {
-        std::printf("weather model（跳过：没有开局那群的资产）\n");
+    if (!load_group_climate(WEATHER_FIXTURE_NODE, c)) {
+        std::printf("  （天气样本不可用：#%d）\n", WEATHER_FIXTURE_NODE);
         return;
     }
-    std::printf("weather model（开局那群）\n");
+    constexpr int YEAR_DAYS = 336;
+    check(c.days.size() == YEAR_DAYS, "全年样本有 336 天");
+    if (c.days.size() != YEAR_DAYS) {
+        return;
+    }
+    // #6068 源表第 144–146 天依次是晴、大雨 20.3 mm、晴。
+    constexpr int RAIN_DAY = 145, CLEAR_DAY = RAIN_DAY + 1;
+    const double source_rain_mm = c.days[RAIN_DAY].precip_mm;
+    const bool has_rain_window = c.days[RAIN_DAY - 1].kind == WeatherKind::CLEAR && c.days[RAIN_DAY].kind == WeatherKind::HEAVY_RAIN &&
+            c.days[CLEAR_DAY].kind == WeatherKind::CLEAR && std::isfinite(source_rain_mm) && source_rain_mm > 0.0;
+    check(has_rain_window, "源表第 144–146 天有一次夹在晴天之间的实际大雨");
+    if (!has_rain_window) {
+        return;
+    }
     const WeatherModel wx(c, 0.0, 2250.0);
+    const WeatherRules &wx_rules = wx.get_rules();
     const double ref = c.ref_m;
-    // 开局那群（#6329）的逐日表里挑的三天：第 159 天晴、第 160 天大雨（34 mm，风从 122° 来）、第 161 天晴
-    constexpr int CLEAR_DAY = 161, RAIN_DAY = 160;
     // 晴天正午哪儿都不下；大雨天白天雨区七成上下，整片平均对得上那天的雨量
     double clear_max = 0.0, rain_sum = 0.0;
     int wet = 0, n = 0;
@@ -4972,13 +4998,11 @@ void test_weather_model() {
             }
         }
     }
-    check(c.days[CLEAR_DAY].kind == WeatherKind::CLEAR && c.days[RAIN_DAY].kind == WeatherKind::HEAVY_RAIN && c.days[RAIN_DAY - 1].kind == WeatherKind::CLEAR,
-            "挑的三天：晴、大雨、晴");
-    check(clear_max == 0.0, "晴天（第 161 天）正午：哪儿都不下");
+    check(clear_max == 0.0, "第 146 天晴天正午，采样区无降水");
     const double day_mm = rain_sum / n * 24.0;
-    std::printf("  大雨天：雨区 %.0f%%，整片平均折成一天 %.1f mm（数据 %.1f mm）\n", 100.0 * wet / n, day_mm, c.days[RAIN_DAY].precip_mm);
+    std::printf("  大雨天：雨区 %.0f%%，整片平均折成一天 %.1f mm（数据 %.1f mm）\n", 100.0 * wet / n, day_mm, source_rain_mm);
     check_near(double(wet) / n, 0.72, 0.15, "大雨天：雨区约七成");
-    check_near(day_mm / c.days[RAIN_DAY].precip_mm, 1.0, 0.4, "大雨天：整片平均对得上那天的雨量");
+    check_near(day_mm, source_rain_mm, 0.4 * source_rain_mm, "大雨天：空间采样折算日雨量（mm）与源表一致");
 
     // 时间上连续：跨过子夜的锋面（晴转大雨），一分钟一分钟地看
     const double px = 12000.0, pz = -8000.0;
@@ -5003,8 +5027,7 @@ void test_weather_model() {
         dsp_max = std::max(dsp_max, std::abs(a.precip - b.precip));
     }
     std::printf("  相距 30 m：雨、云最多差 %.3f（雨 %.3f）\n", ds_max, dsp_max);
-    // 门槛 0.12：原来按 #2051 第 2 天定的 0.1；#6329 第 160 天的大雨云量高，云边的坡陡一点（0.104），雨只差 0.05
-    check(ds_max < 0.12, "相距 30 m 的两点：雨与云差不出 0.12（雨区边是软的）");
+    check(ds_max < 0.12, "该次降雨时，相距 30 m 的两点雨与云变化小于 0.12");
     // 锋面顺风扫过：大雨从上风先到
     double tx = 0.0, tz = 0.0;
     {
@@ -5012,23 +5035,40 @@ void test_weather_model() {
         tx = std::sin(to);
         tz = -std::cos(to);
     }
+    const double cloud_midpoint = 0.5 * (weather_kinds::at(WeatherKind::CLEAR).cloud + weather_kinds::at(WeatherKind::HEAVY_RAIN).cloud);
     auto arrival = [&](double p_x, double p_z) {
         for (int m = 0; m < 24 * 60; m++) {
             const double t = RAIN_DAY - 0.5 + m / 1440.0;
-            if (wx.sample(t, p_x, p_z, ref).cloud_cover > 0.5 * (0.12 + 0.95)) {
+            if (wx.sample(t, p_x, p_z, ref).cloud_cover > cloud_midpoint) {
                 return t;
             }
         }
-        return 99.0;
+        return std::numeric_limits<double>::infinity();
     };
     const double up = arrival(-20000.0 * tx, -20000.0 * tz), down = arrival(20000.0 * tx, 20000.0 * tz);
-    check_near((down - up) * 24.0, 40.0 / wx.get_rules().front_kmh, 0.15, "锋面顺风扫过：下风 40 km 晚到（钟头）");
+    const bool crossed = std::isfinite(up) && std::isfinite(down);
+    check(crossed, "锋面在观测窗口内扫过两个测点");
+    if (crossed) {
+        const double delay_h = (down - up) * 24.0;
+        std::printf("  下风点晚到 %.2f 小时\n", delay_h);
+        check_near(delay_h, 40.0 / wx_rules.front_kmh, 0.15, "锋面顺风扫过：下风 40 km 晚到（钟头）");
+    }
 
-    // 海拔与季节：积雪、冰、物候。开局那群在北半球北纬 34°，历年从冷季起头：第 0–83 天冷季（冬末到早春）、84–167 暖季、168–251 热季、
-    // 252–335 凉季（秋到初冬）；一月、十二月台面日均 0 °C 上下，冬天台面也积雪（#2051 在南半球、冬天只有山上有雪，这几条原来按它写）
+    // 海拔与季节：#6068 的年内顺序是冷季、暖季、热季、凉季。
     constexpr int HOT_DAY = 180; // 热季（七月）
+    constexpr int SNOW_DAY = 33;
+    constexpr double SNOW_HEIGHT_M = 2000.0;
+    const ClimateDay &snowfall = c.days[SNOW_DAY];
+    const double height_km = (SNOW_HEIGHT_M - ref) / 1000.0;
+    const double snow_temp_c = snowfall.temp_c - c.lapse * height_km;
+    check(snowfall.kind == WeatherKind::SNOW && snowfall.precip_mm > 0.0 && snow_temp_c < std::min(0.0, c.snow_temp - wx_rules.snow_band_c),
+            "第 33 天源表有雪，两千米处的日温满足全雪且不融化");
+    // 该日两千米处只累积新雪，对照源降水与地形抬升后的水当量。
+    const double snow_input_mm = snowfall.precip_mm * (1.0 + wx_rules.orographic_per_km * height_km);
+    const double snow_gain_mm = wx.elevation(SNOW_DAY + 1.0, SNOW_HEIGHT_M).snow_mm - wx.elevation(SNOW_DAY, SNOW_HEIGHT_M).snow_mm;
+    check_near(snow_gain_mm, snow_input_mm, 0.02, "当天雪包增量等于源降水在两千米的雪水当量（mm）");
     double min_line = 1e9, min_day = 0.0, summer_line = 1e9;
-    for (int dd = 0; dd < 336; dd += 2) {
+    for (int dd = 0; dd < YEAR_DAYS; dd += 2) {
         const double line = wx.snow_line(dd + 0.5);
         if (line < min_line) {
             min_line = line;
@@ -5043,8 +5083,8 @@ void test_weather_model() {
     check(min_day < 84.0 || min_day >= 280.0, "雪线最低落在冬天（冷季或凉季末）");
     check(summer_line > 1e8, "热季头两个月（第 168–223 天）：哪儿都没雪");
     double deep_day = 0.0, deep_snow = 0.0, mid_day = 0.0;
-    for (int dd = 0; dd < 336; dd++) {
-        const double sn = wx.elevation(dd + 0.5, 2000.0).snow_mm;
+    for (int dd = 0; dd < YEAR_DAYS; dd++) {
+        const double sn = wx.elevation(dd + 0.5, SNOW_HEIGHT_M).snow_mm;
         if (sn > deep_snow) {
             deep_snow = sn;
             deep_day = dd + 0.5;
@@ -5054,16 +5094,16 @@ void test_weather_model() {
             mid_day = dd + 0.5;
         }
     }
-    std::printf("  两千米积雪最厚 %.0f mm（第 %.1f 天），那天台面 %.1f mm；雪线在 1300–1700 m 的头一天（暖季起）第 %.1f 天\n", deep_snow, deep_day,
+    std::printf("  两千米积雪最厚 %.0f mm（第 %.1f 天），那天台面 %.1f mm；第 84 天后，雪线首次在 1300–1700 m 是第 %.1f 天\n", deep_snow, deep_day,
             wx.elevation(deep_day, ref).snow_mm, mid_day);
-    check(deep_snow > 100.0 && deep_day < 100.0 && wx.elevation(deep_day, 2000.0).snow_mm > 10.0 * wx.elevation(deep_day, ref).snow_mm,
-            "冷季末两千米积雪最厚（" + std::to_string(deep_snow) + " mm，第 " + std::to_string(deep_day) + " 天）、台面薄得多");
+    check(deep_snow >= snow_input_mm && deep_day < 84.0 && deep_snow > 10.0 * wx.elevation(deep_day, ref).snow_mm,
+            "两千米的积雪在冷季累积，那天台面的雪更薄");
     check(wx.ice_line(min_day, 20.0) < 2050.0 && wx.ice_line(HOT_DAY + 0.5, 8.0) > 1e8, "冬天高处的河冻、热季哪儿都不冻");
     const ElevationState lush = wx.elevation(HOT_DAY + 0.5, ref), bare = wx.elevation(min_day, 1800.0);
     std::printf("  热季台面 绿 %.2f 叶 %.2f；冬天一千八百米 绿 %.2f 叶 %.2f\n", lush.green, lush.leaf, bare.green, bare.leaf);
     check(lush.green > 0.6 && lush.leaf > 0.95 && bare.leaf < 0.3 && bare.green < lush.green, "热季台面满绿、冬天高处落叶");
     double autumn_max = 0.0, spring_max = 0.0;
-    for (int dd = 0; dd < 336; dd++) {
+    for (int dd = 0; dd < YEAR_DAYS; dd++) {
         autumn_max = std::max(autumn_max, wx.elevation(dd + 0.5, 800.0).autumn * (dd >= 224 ? 1.0 : 0.0));
         spring_max = std::max(spring_max, wx.elevation(dd + 0.5, 800.0).spring * (dd >= 40 && dd < 168 ? 1.0 : 0.0));
     }
@@ -6193,13 +6233,20 @@ void test_weather_pack() {
     const WeatherPack &pk = fx.pack;
     std::printf("  %zu 群 × %d 天，解开 %.0f ms；季名 %zu 套；④ 的降水折成年降水 %.0f–%.0f mm（p^%.2f）\n", pk.entries.size(), pk.year_days, fx.parse_ms, pk.season_sets.size(),
             pk.precip_min, pk.precip_max, pk.precip_exp);
-    check(pk.entries.size() == 8000 && pk.year_days == 336, "八千群、一年 336 天");
+    const bool complete = pk.entries.size() == 8000 && pk.year_days == 336 && pk.days.size() == 8000 * 336;
+    check(complete, "八千群、一年 336 天，逐日记录齐全");
+    if (!complete) {
+        return;
+    }
     int e51 = -1, e50 = -1;
     for (int k = 0; k < int(pk.entries.size()); k++) {
         e51 = pk.entries[size_t(k)].node == START ? k : e51;
         e50 = pk.entries[size_t(k)].node == NEIGHBOR ? k : e50;
     }
     check(e51 >= 0 && e50 >= 0, "开局那群、邻群都在包里");
+    if (e51 < 0 || e50 < 0) {
+        return;
+    }
     // 有细版的群：与 weather.tsv 逐位相同（粗细两版的天气类型逐日相同的比例报出来）
     for (int node : { START, NEIGHBOR }) {
         std::ifstream in(group_dir(node) + "/weather.tsv", std::ios::binary);
@@ -6228,14 +6275,22 @@ void test_weather_pack() {
                         fine.season_names == coarse.season_names,
                 std::to_string(node) + "：台面、岸缘、云海漫多高、季名一样");
     }
-    // 全行星一年的构成（生成器报的：晴 47.9%、多云 20.6%……）
-    double share[9] = {};
+    // 对照 44b39dd 发布的 seed42 weather.bin，用标准 zlib 独立解开 type|sailable 列取得的逐类日数。
+    constexpr std::array<size_t, size_t(WeatherKind::COUNT)> source_counts{
+        1385517, 511631, 382361, 106375, 25133, 145974, 74641, 8893, 47475,
+    };
+    std::array<size_t, source_counts.size()> counts{};
     for (const WeatherPackDay &d : pk.days) {
-        share[d.kind_sail & 15] += 1.0 / double(pk.days.size());
+        counts[d.kind_sail & 15]++;
+    }
+    std::array<double, source_counts.size()> share{};
+    for (size_t k = 0; k < counts.size(); k++) {
+        share[k] = double(counts[k]) / double(pk.days.size());
+        check(counts[k] == source_counts[k], std::string("seed42 源包中") + weather_kinds::at(WeatherKind(k)).name + "的记录数为 " +
+                        std::to_string(source_counts[k]) + "（读回 " + std::to_string(counts[k]) + "）");
     }
     std::printf("  全行星一年：晴 %.1f%%、多云 %.1f%%、小雨 %.1f%%、大雨 %.1f%%、云海漫顶 %.1f%%、风暴 %.1f%%、小雪 %.1f%%、大雪 %.1f%%、暴风雪 %.1f%%\n", 100 * share[0],
             100 * share[1], 100 * share[2], 100 * share[3], 100 * share[4], 100 * share[5], 100 * share[6], 100 * share[7], 100 * share[8]);
-    check(std::abs(share[0] - 0.479) < 0.002 && std::abs(share[5] - 0.054) < 0.002, "全行星的构成与生成器报的一样（晴 47.9%、风暴 5.4%）");
 }
 
 // 行星天气场

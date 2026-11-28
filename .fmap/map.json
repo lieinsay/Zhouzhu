@@ -1976,10 +1976,12 @@
       "label": "天气模型",
       "detail": "解析 weather.tsv；某一刻某一点 = 前后两天的大势按锋面（顺风扫过、过渡 2.5 h）混 + 随风漂的云团 + 海拔（直减率、日变化、地形抬升、雨雪相变、云海漫顶）；积雪、冰、物候、作物、地湿按海拔分箱逐日一年；开发者覆盖按 blend 渐入、气温偏移等效成海拔。P5：一天的大势拆成公开的 WeatherState；attach_planet 挂行星天气场——群与群之间的大势、锋面、云团取场的，自己的陆地上逐位不变。行星计划 P7（D13）：y < 0 的气温、积雪、物候一律按 y = 0 取；云海漫顶的雾出了云底就没有。",
       "tag": "纯算法（不含 Godot 头）",
-      "evidence": "core_tests：雨量对账、换天连续、锋面晚到 1.6 h、冷季雪线 424 m、覆盖",
+      "evidence": "core_tests 固定 #6068 实包。第 145 天源雨量 20.3 mm，空间采样折算 23.7 mm；下风 40 km 晚到 1.60 小时。第 33 天两千米新增积雪按当日雪水当量核对，并检查年内雪线、物候和开发者覆盖。",
       "sources": [
         "src/environment/weather.h",
-        "src/environment/weather.cpp"
+        "src/environment/weather.cpp",
+        "tests/core_tests.cpp",
+        "game/planet/seed42/groups/6068/weather.tsv"
       ],
       "since": "e61"
     },
@@ -2767,7 +2769,7 @@
       "label": "逐日天气包 weather.bin",
       "detail": "export_planet.py 把生成器粗版顺带出的 8000 群第 0 年逐日天气按列、整块 zlib 打成 weather.bin（无损 9.5 MB，包合计 63.1 MB 超预算 3.1 MB）；游戏里自己写的 DEFLATE 解码（inflate.*：查表、Adler-32）解开成 WeatherPack；生存世界的粗版旁边另写 lods/<节点>.wx；有细版的群以细版 weather.tsv 为准。",
       "tag": "纯算法（不含 Godot 头）",
-      "evidence": "与细版 weather.tsv 逐位相同（2051、2050 整行 336 / 336）；Debug 解开 324 ms、Release 85 ms；core_tests inflate / weather_pack",
+      "evidence": "当前 weather_pack 核对 #6068、#6067 各 336 天粗细版逐字段相同，并用独立解包统计校验九类逐日记录数。现行 seed42 包晴天占 51.54%，初版天气包的 47.87% 为历史值。",
       "sources": [
         "tools/export_planet.py",
         "tools/zhouzhu_gen.py",
