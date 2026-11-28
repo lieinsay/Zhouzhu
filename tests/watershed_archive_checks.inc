@@ -54,6 +54,25 @@ void test_watershed_archive() try {
             replay.water.moment_volume==direct.water.moment_volume && replay.water.moment_flow==direct.water.moment_flow &&
             replay.water.moment_stage==direct.water.moment_stage && replay.water.moment_low==direct.water.moment_low,
             "从包重算雨天的一刻，水头、库存、边界流量及总账逐值相同");
+    const auto bed_crc=gen_export::watershed_checksum(data,bytes.size());
+    const auto wx_crc=gen_export::watershed_checksum(reinterpret_cast<const uint8_t *>(wx.data()),wx.size());
+    const auto checkpoint=gen_export::watershed_checkpoint_bin(replay,17,config,bed_crc,wx_crc);
+    auto resumed=isl::prepare_watershed_replay(b,restored.forming_config,time);
+    const auto *cp=reinterpret_cast<const uint8_t *>(checkpoint.data());
+    gen_export::restore_watershed_checkpoint(resumed,cp,checkpoint.size(),17,config,bed_crc,wx_crc);
+    check(resumed.water.moment_stage==replay.water.moment_stage && resumed.water.moment_volume==replay.water.moment_volume &&
+            resumed.water.moment_flow==replay.water.moment_flow,"载入检查点时精确恢复当刻各面的水位和流量");
+    auto continued=replay;
+    time.seconds+=3600.;
+    isl::seek_watershed(continued,restored.forming_config,forcing,time);
+    isl::seek_watershed(resumed,restored.forming_config,forcing,time);
+    check(resumed.water.moment_volume==continued.water.moment_volume && resumed.water.moment_low==continued.water.moment_low &&
+            resumed.water.moment_flow==continued.water.moment_flow && resumed.water.moment_active==continued.water.moment_active,
+            "检查点续算与连续运算逐值相同");
+    try {
+        gen_export::restore_watershed_checkpoint(resumed,cp,checkpoint.size(),17,config,bed_crc,wx_crc+1);
+        check(false,"检查点应拒绝不同年份天气");
+    } catch(const std::exception &) { check(resumed.water.moment_seconds==time.seconds,"拒绝混用天气并保留上次接受的状态"); }
     for (int failure=0;failure<4;++failure) {
         try {
             auto other=config;

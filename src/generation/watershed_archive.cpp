@@ -191,4 +191,69 @@ isl::LocalWaterForcing read_watershed_weather(const uint8_t *data, size_t size, 
         throw std::invalid_argument("流域逐日天气无效");
     return w;
 }
+
+uint32_t watershed_checksum(const uint8_t *data, size_t size) {
+    return uint32_t(crc32(0, data, count32(size)));
+}
+
+std::string watershed_checkpoint_bin(const isl::WatershedReplay &state, int64_t group, const GenConfig &config,
+        uint32_t bed_checksum, uint32_t weather_checksum) {
+    const auto &s = state.water;
+    if (s.moment_day < 0 || !(s.moment_next_step_seconds > 0) || s.moment_volume.size() != state.terrain.cells.size() ||
+            s.moment_stage.size() != s.moment_volume.size() || s.moment_low.size() != s.moment_volume.size() ||
+            s.moment_flow.size() != state.terrain.faces.size() || s.finite_pipes.size() != state.passages.size())
+        throw std::invalid_argument("流域检查点缺少接受的水力状态");
+    std::string raw;
+    put(raw, int32_t(state.terrain.island));
+    put(raw, bed_checksum); put(raw, weather_checksum);
+    put(raw, int32_t(s.moment_day)); put(raw, s.moment_seconds); put(raw, s.moment_next_step_seconds);
+    put_series(raw, s.moment_stage); put_series(raw, s.moment_low);
+    put_series(raw, s.moment_volume); put_series(raw, s.moment_flow);
+    put(raw, count32(s.moment_active.size()));
+    for (int id : s.moment_active) put(raw, int32_t(id));
+    put(raw, count32(s.finite_pipes.size()));
+    for (const auto &p : s.finite_pipes) {
+        put(raw, int32_t(p.order_index)); put(raw, int32_t(p.inlet_node)); put(raw, int32_t(p.spring_node));
+        put(raw, p.final_m3); put_series(raw, p.final_patch_m3);
+    }
+    return pack("ZWC1", group, config, raw);
+}
+
+void restore_watershed_checkpoint(isl::WatershedReplay &state, const uint8_t *data, size_t size, int64_t group,
+        const GenConfig &config, uint32_t bed_checksum, uint32_t weather_checksum) {
+    Reader r(data, size, "ZWC1", group, config);
+    if (r.read<int32_t>() != state.terrain.island || r.read<uint32_t>() != bed_checksum || r.read<uint32_t>() != weather_checksum)
+        throw std::invalid_argument("流域检查点与床面、天气或岛号不匹配");
+    isl::LocalWaterResult s;
+    s.moment_day = r.read<int32_t>(); s.moment_seconds = r.number(); s.moment_next_step_seconds = r.number();
+    s.moment_stage = r.series(); s.moment_low = r.series(); s.moment_volume = r.series(); s.moment_flow = r.series();
+    const auto cells = state.terrain.cells.size();
+    if (s.moment_day < 0 || s.moment_seconds < 0 || !(s.moment_next_step_seconds > 0) ||
+            s.moment_stage.size() != cells || s.moment_low.size() != cells || s.moment_volume.size() != cells ||
+            s.moment_flow.size() != state.terrain.faces.size() ||
+            std::any_of(s.moment_volume.begin(),s.moment_volume.end(),[](double v){return v<0;}))
+        throw std::invalid_argument("流域检查点的时刻或地表库存无效");
+    const uint32_t active = r.read<uint32_t>();
+    r.require(active,sizeof(int32_t));
+    if (active > cells) throw std::invalid_argument("流域活动单元数量无效");
+    s.moment_active.resize(active);
+    for (int &id : s.moment_active) {
+        id = r.read<int32_t>();
+        if (id < 0 || size_t(id) >= cells) throw std::invalid_argument("流域活动单元越界");
+    }
+    const uint32_t pipes = r.read<uint32_t>();
+    if (pipes != state.passages.size()) throw std::invalid_argument("流域地下通道数不同");
+    s.finite_pipes.resize(pipes);
+    for (size_t i=0; i<pipes; ++i) {
+        const auto &pipe = state.passages[i];
+        auto &p = s.finite_pipes[i];
+        p.order_index = r.read<int32_t>(); p.inlet_node = r.read<int32_t>(); p.spring_node = r.read<int32_t>();
+        p.final_m3 = r.number(); p.final_patch_m3 = r.series();
+        if (p.order_index != int(i) || p.inlet_node != pipe.inlet_node || p.spring_node != pipe.spring_node ||
+                p.final_m3 < 0 || std::any_of(p.final_patch_m3.begin(),p.final_patch_m3.end(),[](double v){return v<0;}))
+            throw std::invalid_argument("流域检查点地下通道错配");
+    }
+    r.finish();
+    state.water = std::move(s);
+}
 } // namespace gen_export

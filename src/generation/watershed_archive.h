@@ -15,4 +15,11 @@ std::string watershed_weather_bin(const skyisle::island::LocalWaterForcing &weat
 skyisle::island::WatershedBed read_watershed_bed(const uint8_t *data, size_t size, int64_t group, int island, const GenConfig &config);
 skyisle::island::LocalWaterForcing read_watershed_weather(const uint8_t *data, size_t size, int64_t group, const GenConfig &config);
 
+// 检查点绑定到两份实际源文件，包含继续积分所需的地表、地下库存和步长。
+uint32_t watershed_checksum(const uint8_t *data, size_t size);
+std::string watershed_checkpoint_bin(const skyisle::island::WatershedReplay &state, int64_t group,
+        const GenConfig &config, uint32_t bed_checksum, uint32_t weather_checksum);
+void restore_watershed_checkpoint(skyisle::island::WatershedReplay &state, const uint8_t *data, size_t size,
+        int64_t group, const GenConfig &config, uint32_t bed_checksum, uint32_t weather_checksum);
+
 } // namespace gen_export
