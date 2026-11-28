@@ -97,6 +97,8 @@ python tools/content-studio/server.py --network-address 10.8.0.2 --allow-network
 node tools/content-studio/model-export/export-models.mjs
 ```
 
+默认导出目录为 `build/content-studio-models/candidate-*`。正式预览读取 `assets/art/model-library.json` 选中的版本，并核对网格文件的 SHA-256。历史清单的来源与构建指纹对应当次导出，新导出的指纹与本次实际输入逐项核对。
+
 模型导出、缩略图脚本和前端测试从 Python 目录读取器取得同一份 JSON 目录和源码指纹。需要单独核对基线时，可在项目根执行 `python -X utf8 tools/content-studio/studio/catalog.py .`。
 
 导出器核对实际 Rider CMake 缓存、MSVC x64/Ninja/Debug、包含前缀和 Godot 路径，构建产物、日志、隔离 Godot 项目均位于工具忽略目录；不改写游戏 DLL、主项目构建缓存、资产或存档。失败记录退出码与日志，不能把旧快照当作重新导出成功。
@@ -130,6 +132,8 @@ python -m unittest discover -s tools/content-studio/test_python -v
 # 可选：Node 前端与模型开发脚本检查
 node --test tools/content-studio/test/*.test.mjs
 ```
+
+Node 服务端迁移金标用归档中的原始 C++ 输入重放。当前目录另从工作树读取，校验当前材质和来源。
 
 2026-10-13 完成 19 项 Node 定向检查（后端 12 项、前端状态 7 项），全部通过、退出码 0，涵盖基线读取、草稿持久化、导入导出、引用与制作约束、枚举下标顺序、保存冲突、源码漂移和编辑期间的状态保持；测试前后游戏内容源文件 SHA 一致。沿现有 Rider MSVC x64 / Ninja / Debug 配置构建核心测试目标后，仅运行 `dev_manual`，10 项检查、0 失败、退出码 0。未构建游戏扩展或启动游戏。
 

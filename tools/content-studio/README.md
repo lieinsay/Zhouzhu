@@ -26,7 +26,7 @@ VPN 客户端打开 <http://10.8.0.2:4176>。工具仅额外绑定这个实际�
 
 界面采用浅色工作台，定义清单与编辑标题的缩略图已放大，外观页大图为 240～260 像素。切换物品保留当前适用页签与清单滚动；保存保留输入焦点、选区和页面位置，刷新同一模型保留视角与线框。缩略图库可以按名称或 ID 搜索。
 
-生成缩略图、提示词与指纹位于 `public/assets/thumbnails/` 和 `assets-source/`。服务启动和日常编辑使用 Python。可选的 Node 模型导出及前端测试会调用同一目录读取器，Windows 从 `PATH` 查找 `python`，其他平台查找 `python3`。真实模型快照位于 `public/assets/models/`。重新导出运行 `node tools/content-studio/model-export/export-models.mjs`，需要本机已验证的 Rider MSVC/Godot 配置，在独立无头项目中构建和运行工具导出器。
+生成缩略图、提示词与指纹位于 `public/assets/thumbnails/` 和 `assets-source/`。服务启动和日常编辑使用 Python。可选的 Node 模型导出及前端测试会调用同一目录读取器，Windows 从 `PATH` 查找 `python`，其他平台查找 `python3`。正式模型快照由 `assets/art/model-library.json` 选定，早期仓库可使用 `public/assets/models/` 回退。重新导出运行 `node tools/content-studio/model-export/export-models.mjs`，需要本机已验证的 Rider MSVC/Godot 配置，通过独立无头项目生成待核验的新版本。
 
 本机草稿存放在 `tools/content-studio/workspace/draft.json`，该目录不进 Git。多浏览器保存冲突或源码基线变化时，工具会提示，保留现有文件；先导出待保留的编辑，再重新读取并处理差异。源码漂移后可在「变更审阅 → 重置全部草稿」建立当前基线草稿，旧文件会自动备份在同目录。
 

@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { assertMesh, parseArguments } from '../model-export/export-models.mjs';
+import { assertMesh, exportModels, parseArguments } from '../model-export/export-models.mjs';
 import { loadCatalog } from '../lib/catalog.mjs';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
@@ -98,8 +99,18 @@ test('历史清单的模型来源与快照登记的 SHA 一致', () => {
 });
 
 test('独立导出命令接受根目录和输出目录，并拒绝不完整输入网格', () => {
+  assert.equal(parseArguments(['--root', root]).output, null);
   assert.equal(parseArguments(['--root', root, '--output', directory]).output, directory);
   assert.throws(() => parseArguments(['--output']), /缺少值/);
   assert.throws(() => assertMesh({ schemaVersion: 1, parts: [] }), /没有真实网格/);
   assert.throws(() => assertMesh({ schemaVersion: 1, parts: [{ positions: [0, 0, 0], normals: [0, 1, 0], indices: [0, 1, 2], color: [1, 1, 1] }] }), /索引越界/);
+});
+
+test('独立导出保护已有快照目录', async t => {
+  const existing = await mkdtemp(path.join(tmpdir(), 'zhouzhu-model-snapshot-'));
+  t.after(() => rm(existing, { recursive: true, force: true }));
+  const archived = path.join(existing, 'manifest.json');
+  await writeFile(archived, '{}\n');
+  await assert.rejects(exportModels({ root: existing, output: existing }), /输出目录已存在/);
+  assert.equal(await readFile(archived, 'utf8'), '{}\n');
 });

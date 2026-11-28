@@ -1,4 +1,4 @@
-import { readFile, writeFile, mkdir, copyFile, readdir, stat, unlink } from 'node:fs/promises';
+import { readFile, writeFile, mkdir, mkdtemp, copyFile, readdir, stat, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
@@ -7,6 +7,9 @@ import { coreExportBuildSpec, CORE_SOURCES } from './build-core-export.mjs';
 import { loadCatalog } from '../lib/catalog.mjs';
 
 const TOOL_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
+const BRIDGE_SOURCE = 'tools/content-studio/model-export/godot-bridge.cpp';
+const GODOT_EXPORT_SCRIPT = 'tools/content-studio/model-export/export-godot.gd';
+const GODOT_LIBRARY = 'cmake-build-debug/bin/libgodot-cpp.windows.template_debug.x86_64.lib';
 const BRIDGE_SOURCES = [
   'src/placement/placed_props.cpp', 'src/resources/scatter_meshes.cpp', 'src/placement/placeables.cpp',
   'src/items/item_slots.cpp', 'src/items/crops.cpp', 'src/resources/deposit_kinds.cpp',
@@ -15,10 +18,12 @@ const BRIDGE_SOURCES = [
 ];
 const BRIDGE_HEADERS = [
   'src/placement/placed_props.h', 'src/resources/scatter_meshes.h', 'src/placement/placeables.h',
-  'src/items/item_slots.h', 'src/items/crops.h', 'src/resources/deposit_kinds.h',
+  'src/items/item_slots.h', 'src/items/inventory.h', 'src/items/crops.h', 'src/items/recipes.h',
+  'src/resources/deposit_kinds.h',
   'src/art/art_mesh.h', 'src/art/art_surface.h', 'src/art/curved_material.h',
   'src/art/art_mesh_kit.h', 'src/art/model_art.h', 'src/art/shared_looks.h',
 ];
+const BRIDGE_INPUTS = [BRIDGE_SOURCE, ...BRIDGE_SOURCES, ...BRIDGE_HEADERS];
 const GAME_DLL = 'game/bin/zhouzhu.windows.template_debug.x86_64.dll';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -29,8 +34,24 @@ export function parseArguments(args) {
     if (!['--root', '--output', '--godot'].includes(key) || !args[i + 1]) throw new Error(`未知参数或缺少值：${key}`);
     options[key.slice(2)] = path.resolve(args[++i]);
   }
-  options.output ||= path.join(options.root, 'tools/content-studio/public/assets/models');
   return options;
+}
+
+async function reserveOutputDirectory(root, requestedOutput) {
+  if (!requestedOutput) {
+    const parent = path.join(root, 'build', 'content-studio-models');
+    await mkdir(parent, { recursive: true });
+    return mkdtemp(path.join(parent, 'candidate-'));
+  }
+  const output = path.resolve(requestedOutput);
+  await mkdir(path.dirname(output), { recursive: true });
+  try {
+    await mkdir(output);
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    throw new Error(`输出目录已存在：${output}。请选择新的快照目录。`);
+  }
+  return output;
 }
 
 export function assertMesh(mesh, id = 'mesh') {
@@ -78,17 +99,18 @@ async function compile(root, buildDir) {
   await stat(vcvars);
   await mkdir(buildDir, { recursive: true });
   const core = coreExportBuildSpec(root, buildDir);
-  const godotLibrary = path.join(root, 'cmake-build-debug/bin/libgodot-cpp.windows.template_debug.x86_64.lib');
+  const godotLibrary = path.join(root, GODOT_LIBRARY);
   await stat(godotLibrary);
   const bridgeOutput = path.join(buildDir, 'content-studio-models.dll');
   const bridgeArgs = [
     '/nologo', '/std:c++17', '/EHsc', '/utf-8', '/MD', '/Zi', '/Od', '/W3', '/LD',
     '/DGDEXTENSION', '/DDEBUG_ENABLED', '/DHOT_RELOAD_ENABLED', '/DNOMINMAX', '/DTHREADS_ENABLED', '/DTYPED_METHOD_BIND', '/DWINDOWS_ENABLED', '/D_HAS_EXCEPTIONS=0',
     ...['src', 'extern/godot-cpp/include', 'cmake-build-debug/extern/godot-cpp/gen/include', 'extern/godot-cpp/gdextension'].map(p => `/I${path.join(root, p)}`),
-    `/Fe:${bridgeOutput}`, `/Fd:${path.join(buildDir, 'content-studio-models.pdb')}`, path.join(TOOL_DIRECTORY, 'godot-bridge.cpp'), ...BRIDGE_SOURCES.map(p => path.join(root, p)),
+    `/Fe:${bridgeOutput}`, `/Fd:${path.join(buildDir, 'content-studio-models.pdb')}`, path.join(root, BRIDGE_SOURCE),
+    ...BRIDGE_SOURCES.map(p => path.join(root, p)),
     godotLibrary,
   ];
-  const compileInputs = [...new Set([...core.inputs, ...BRIDGE_SOURCES, ...BRIDGE_HEADERS, 'src/items/recipes.h', 'tools/content-studio/model-export/godot-bridge.cpp', 'cmake-build-debug/bin/libgodot-cpp.windows.template_debug.x86_64.lib'])];
+  const compileInputs = [...new Set([...core.inputs, ...BRIDGE_INPUTS, GODOT_LIBRARY])];
   const compileSources = await fingerprint(root, compileInputs);
   const stamp = { compiler, coreArgs: core.args, bridgeArgs, sources: compileSources };
   try {
@@ -133,18 +155,17 @@ async function createRuntime(root, runtime, bridgeDll) {
 }
 
 export async function exportModels({ root, output, godot }) {
-  root = path.resolve(root); output = path.resolve(output);
+  root = path.resolve(root);
+  output = await reserveOutputDirectory(root, output);
   const buildDir = path.join(TOOL_DIRECTORY, '.build');
   const runtime = path.join(TOOL_DIRECTORY, 'runtime');
   const shaderInputs = (await readdir(path.join(root, 'game/shaders'), { withFileTypes: true })).filter(entry => entry.isFile() && /\.(gdshader|gdshaderinc)$/.test(entry.name)).map(entry => `game/shaders/${entry.name}`);
-  const sourceInputs = [...new Set([...coreExportBuildSpec(root, buildDir).inputs, ...BRIDGE_SOURCES, ...BRIDGE_HEADERS,
-    'tools/content-studio/model-export/godot-bridge.cpp', 'tools/content-studio/model-export/export-godot.gd',
-    'src/items/recipes.h', 'src/ships/ship.cpp', 'src/ships/ship.h', 'src/ships/ship_layout.h', 'src/art/curved_material.cpp', 'src/art/curved_material.h',
+  const sourceInputs = [...new Set([...coreExportBuildSpec(root, buildDir).inputs, ...BRIDGE_INPUTS, GODOT_EXPORT_SCRIPT,
+    'src/ships/ship.cpp', 'src/ships/ship.h',
     'game/ship.tscn', GAME_DLL, ...shaderInputs])];
   const sources = await fingerprint(root, sourceInputs);
-  const before = await fingerprint(root, [GAME_DLL, 'game/project.godot', 'CMakeLists.txt', 'cmake-build-debug/CMakeCache.txt', 'cmake-build-debug/bin/libgodot-cpp.windows.template_debug.x86_64.lib']);
+  const before = await fingerprint(root, [GAME_DLL, 'game/project.godot', 'CMakeLists.txt', 'cmake-build-debug/CMakeCache.txt', GODOT_LIBRARY]);
   const build = await compile(root, buildDir);
-  await mkdir(output, { recursive: true });
   const coreResult = await runProcess(build.core.output, [output, root], { cwd: buildDir, timeout: 30000 });
   await writeFile(path.join(buildDir, 'core-result.json'), JSON.stringify(coreResult, null, 2));
   if (coreResult.code !== 0 || coreResult.timedOut) throw new Error(`纯 C++ 模型导出失败：${coreResult.stderr}`);
@@ -155,7 +176,7 @@ export async function exportModels({ root, output, godot }) {
     godot = /RUN_PATH="([^"]+)"/.exec(runConfig)?.[1];
   }
   if (!godot) throw new Error('Rider 配置缺少 Godot 路径；可传入 --godot');
-  const script = path.join(TOOL_DIRECTORY, 'export-godot.gd');
+  const script = path.join(root, GODOT_EXPORT_SCRIPT);
   const userData = path.join(runtime, 'user-data');
   await mkdir(userData, { recursive: true });
   const godotResult = await runProcess(godot, ['--headless', '--path', runtime, '--script', script, '--', `--output=${output}`], { cwd: runtime, timeout: 60000, env: { ...process.env, APPDATA: userData, LOCALAPPDATA: userData } });
@@ -163,6 +184,9 @@ export async function exportModels({ root, output, godot }) {
   let engine;
   try { engine = JSON.parse(await readFile(path.join(output, 'godot-manifest.json'), 'utf8')); }
   catch { throw new Error(`Godot 没有写出导出清单，退出码 ${godotResult.code}；查看 ${buildDir}/godot-result.json`); }
+  if (godotResult.code !== 0 || godotResult.timedOut || engine.failures?.length) {
+    throw new Error(`Godot 模型导出失败，退出码 ${godotResult.code}；查看 ${buildDir}/godot-result.json`);
+  }
   const hashes = new Map(sources.map(source => [source.path, source.sha256]));
   const catalog = await loadCatalog(root);
   const names = new Map([...catalog.items, ...catalog.buildings, ...catalog.modules].map(record => [record.id, record.name]));

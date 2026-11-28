@@ -6,10 +6,10 @@
 node tools/content-studio/model-export/export-models.mjs
 ```
 
-也可指定仓库与资源输出位置，或覆盖 Rider 记录的 Godot 路径：
+默认输出到 `build/content-studio-models/candidate-*` 下的新目录。也可指定仓库、新输出目录与 Godot 路径：
 
 ```powershell
-node tools/content-studio/model-export/export-models.mjs --root D:/Project/My/Zhouzhu --output D:/Project/My/Zhouzhu/tools/content-studio/public/assets/models --godot "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe"
+node tools/content-studio/model-export/export-models.mjs --root D:/Project/My/Zhouzhu --output build/content-studio-models/review-run --godot "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe"
 ```
 
 需要本机现有 Rider MSVC x64 / Ninja / Debug 缓存、已生成的 `godot-cpp` 静态库和游戏 Debug DLL。命令核对缓存的实际编译器与 Ninja 包含前缀，再在本工具 `.build` 中编译两个独立产物；不会运行主项目 CMake、重建游戏 DLL或写游戏资产。编译输入指纹相同会复用此次工具构建，GDScript 修复不触发 C++ 重编。
@@ -40,7 +40,9 @@ Godot 在本工具 `runtime` 项目无头执行，没有游戏自动加载单例
 
 示例仅说明字段；实际数组须具有完整三角面。节点变换已烘入顶点，法线使用逆转置并归一化，原 Godot 顺时针索引转换为 WebGL 逆时针。曲率着色器的原材质色、粗糙度与自发光参数保留；散布的平涂顶点色和确定性实例色合并到各材质分组。叶片顶点 alpha 是分类标记，不能当透明度。独立预览显示静态原始网格，不包含世界曲率、季节、积雪或风摆。
 
-`manifest.json` 记录每个模型的用途、对应记录、网格 SHA-256 和完整源码/模板/着色器指纹。全部生成依赖在编译前读取，导出后逐一核对；游戏 DLL、项目配置和主构建缓存也核对不变。船模型来源是既有 DLL，附当前实现源码指纹用于定位，不声称本轮重新编译了该 DLL。
+`manifest.json` 记录每个模型的用途、对应记录、网格 SHA-256 和生成来源。独立构建和清单共用桥接源码与头文件的指纹，导出前后核对输入及既有游戏 DLL、项目配置和主构建缓存。船模型的几何来源是本次实际加载的 DLL，实现源码指纹供定位。
+
+工坊通过 `assets/art/model-library.json` 读取选定的已发布版本。发布时将核验完毕的候选快照放入 `assets/art/models/` 的新版本目录，再更新选定版本。每次导出使用新目录。
 
 49 个模型不等于 49 个道具库存模型：采集源以 `usage: gather-source` 标明用途；粟、菽等 14 个没有本轮可用独立库存实体的道具列在 `missingItems`，不会补造几何。
 
@@ -50,4 +52,4 @@ Godot 在本工具 `runtime` 项目无头执行，没有游戏自动加载单例
 node --test tools/content-studio/test/model-export.test.mjs
 ```
 
-检查真实目录覆盖、索引/法线面向、米制字段、资产及来源 SHA、采集源用途和明确的模型缺口。
+测试检查已发布网格的实际 SHA、索引与法线面向、米制单位和目录覆盖，并核对模型引用与同一份历史清单的来源记录。重新导出时，由导出器用本次实际磁盘文件的 SHA 核对输入。
