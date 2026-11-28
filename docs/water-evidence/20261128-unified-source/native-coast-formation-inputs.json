@@ -1,0 +1,221 @@
+{
+  "check": "Compared native island assignments and continuous coastline at every raster cell. Compared original and corrected pre-erosion height, loose cover, stratigraphic contacts, skeleton, island rims and regional displacement bit by bit.",
+  "runs": [
+    {
+      "seed": 42,
+      "node": 1111,
+      "natural_islands": 41,
+      "post_fix_matches_native_island_mask_and_subcell_shore": true,
+      "unchanged_pre_erosion_physical_arrays": false,
+      "old_new_land_assignments_changed": 454,
+      "raster_cells": 2206633,
+      "land_vertices": 678727,
+      "corrected_islands": [
+        {
+          "island": 5,
+          "previous_center_rc": [
+            125,
+            225
+          ],
+          "native_center_rc": [
+            110,
+            208
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 42,
+      "node": 3165,
+      "natural_islands": 36,
+      "post_fix_matches_native_island_mask_and_subcell_shore": true,
+      "unchanged_pre_erosion_physical_arrays": false,
+      "old_new_land_assignments_changed": 409,
+      "raster_cells": 563824,
+      "land_vertices": 127525,
+      "corrected_islands": [
+        {
+          "island": 0,
+          "previous_center_rc": [
+            354,
+            209
+          ],
+          "native_center_rc": [
+            -1,
+            -1
+          ]
+        }
+      ]
+    },
+    {
+      "seed": 42,
+      "node": 3773,
+      "natural_islands": 28,
+      "post_fix_matches_native_island_mask_and_subcell_shore": true,
+      "unchanged_pre_erosion_physical_arrays": true,
+      "old_new_land_assignments_changed": 0,
+      "raster_cells": 1516500,
+      "land_vertices": 395615,
+      "corrected_islands": []
+    },
+    {
+      "seed": 42,
+      "node": 6067,
+      "natural_islands": 39,
+      "post_fix_matches_native_island_mask_and_subcell_shore": true,
+      "unchanged_pre_erosion_physical_arrays": true,
+      "old_new_land_assignments_changed": 0,
+      "raster_cells": 678480,
+      "land_vertices": 206462,
+      "corrected_islands": []
+    },
+    {
+      "seed": 42,
+      "node": 6068,
+      "natural_islands": 39,
+      "post_fix_matches_native_island_mask_and_subcell_shore": true,
+      "unchanged_pre_erosion_physical_arrays": true,
+      "old_new_land_assignments_changed": 0,
+      "raster_cells": 1433032,
+      "land_vertices": 357219,
+      "corrected_islands": []
+    },
+    {
+      "seed": 42,
+      "node": 6070,
+      "natural_islands": 53,
+      "post_fix_matches_native_island_mask_and_subcell_shore": true,
+      "unchanged_pre_erosion_physical_arrays": true,
+      "old_new_land_assignments_changed": 0,
+      "raster_cells": 1252086,
+      "land_vertices": 309128,
+      "corrected_islands": []
+    },
+    {
+      "seed": 42,
+      "node": 6071,
+      "natural_islands": 29,
+      "post_fix_matches_native_island_mask_and_subcell_shore": true,
+      "unchanged_pre_erosion_physical_arrays": true,
+      "old_new_land_assignments_changed": 0,
+      "raster_cells": 749496,
+      "land_vertices": 207253,
+      "corrected_islands": []
+    },
+    {
+      "seed": 42,
+      "node": 6320,
+      "natural_islands": 35,
+      "post_fix_matches_native_island_mask_and_subcell_shore": true,
+      "unchanged_pre_erosion_physical_arrays": true,
+      "old_new_land_assignments_changed": 0,
+      "raster_cells": 930762,
+      "land_vertices": 276403,
+      "corrected_islands": []
+    },
+    {
+      "seed": 42,
+      "node": 6327,
+      "natural_islands": 47,
+      "post_fix_matches_native_island_mask_and_subcell_shore": true,
+      "unchanged_pre_erosion_physical_arrays": true,
+      "old_new_land_assignments_changed": 0,
+      "raster_cells": 1467008,
+      "land_vertices": 398936,
+      "corrected_islands": []
+    },
+    {
+      "seed": 42,
+      "node": 6329,
+      "natural_islands": 38,
+      "post_fix_matches_native_island_mask_and_subcell_shore": true,
+      "unchanged_pre_erosion_physical_arrays": true,
+      "old_new_land_assignments_changed": 0,
+      "raster_cells": 1398120,
+      "land_vertices": 513545,
+      "corrected_islands": []
+    },
+    {
+      "seed": 42,
+      "node": 7914,
+      "natural_islands": 12,
+      "post_fix_matches_native_island_mask_and_subcell_shore": true,
+      "unchanged_pre_erosion_physical_arrays": true,
+      "old_new_land_assignments_changed": 0,
+      "raster_cells": 93208,
+      "land_vertices": 5410,
+      "corrected_islands": []
+    },
+    {
+      "seed": 2026,
+      "node": 6312,
+      "natural_islands": 37,
+      "post_fix_matches_native_island_mask_and_subcell_shore": true,
+      "unchanged_pre_erosion_physical_arrays": true,
+      "old_new_land_assignments_changed": 0,
+      "raster_cells": 1943145,
+      "land_vertices": 497586,
+      "corrected_islands": []
+    }
+  ],
+  "unchanged_samples_or_candidates": [
+    [
+      42,
+      3773
+    ],
+    [
+      42,
+      6067
+    ],
+    [
+      42,
+      6068
+    ],
+    [
+      42,
+      6070
+    ],
+    [
+      42,
+      6071
+    ],
+    [
+      42,
+      6320
+    ],
+    [
+      42,
+      6327
+    ],
+    [
+      42,
+      6329
+    ],
+    [
+      42,
+      7914
+    ],
+    [
+      2026,
+      6312
+    ]
+  ],
+  "changed_samples_or_candidates": [],
+  "generator_commit": "60e2d03",
+  "normal_initial_mesh_runs": [
+    {
+      "seed": 42,
+      "group": 1111,
+      "islands": 41,
+      "native_land_vertices": 678727,
+      "matched_flow_cells": 668186
+    },
+    {
+      "seed": 42,
+      "group": 3165,
+      "islands": 36,
+      "native_land_vertices": 127525,
+      "matched_flow_cells": 123627
+    }
+  ]
+}
