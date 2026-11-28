@@ -23,12 +23,14 @@ std::vector<WaterBedFace> drawable_faces(const WatershedGeometry& source,const R
 }
 }
 std::shared_ptr<const WatershedGeometry> watershed_replay_view(const WorldGrid &grid, const skyisle::island::WatershedReplay &state,
-        const std::vector<double> &alluvium, double cover_scale, const skyisle::island::LocalBasinSurvey *basins) {
+        const std::vector<double> &alluvium, double cover_scale, const skyisle::island::LocalBasinSurvey *basins,
+        std::shared_ptr<const std::vector<skyisle::island::DrainagePoint>> drainage) {
     namespace isl = skyisle::island;
     const auto &mesh = state.terrain;
     const auto &water = state.water;
     if (mesh.nodes.empty() || grid.empty()) throw std::invalid_argument("流域显示缺少源三角网或岛群栅格");
     auto view = std::make_shared<WatershedGeometry>();
+    view->drainage=std::move(drainage);
     view->faces = isl::local_flow_surface(mesh,water.moment_stage,water.moment_volume,water.moment_flow);
     if (basins) view->retained_lakes=isl::measure_local_lakes(mesh,*basins,water,view->faces);
     const auto currents = isl::local_surface_current(mesh,water.moment_stage,water.moment_volume,water.moment_flow);

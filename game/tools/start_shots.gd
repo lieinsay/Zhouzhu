@@ -141,17 +141,23 @@ func _plan() -> void:
 	if not r.is_empty():
 		var p := Vector3(float(r["x"]), 0.0, float(r["z"]))
 		var d := Vector3(float(r["dir_x"]), 0.0, float(r["dir_z"]))
+		var min_upstream_km2 := float(r["acc_km2"]) * 0.6
 		for k in 6:
 			var q := p - d * 250.0
-			var up: Dictionary = world.find_river_near(q.x, q.z, 200.0, float(r["acc_km2"]) * 0.6)
+			var up: Dictionary = world.find_river_near(q.x, q.z, 200.0, min_upstream_km2)
 			if up.is_empty():
 				break
 			p = Vector3(float(up["x"]), 0.0, float(up["z"]))
 			d = Vector3(float(up["dir_x"]), 0.0, float(up["dir_z"]))
+			r = up
 		p.y = _ground(p.x, p.z, dock.y)
 		var here: Dictionary = world.get_river_at(p.x, p.z)
-		print("start_shots: 大河 离码头 %.1f km、汇水 %.0f km²、平岸宽 %.0f m（河口 %s）" % [Vector2(p.x - dock.x, p.z - dock.z).length() / 1000.0, float(here.get("acc_km2", r["acc_km2"])),
-			float(here.get("bankfull_width", r["width"])), Vector2(float(r["mouth_x"]), float(r["mouth_z"]))])
+		var distance_km := Vector2(p.x - dock.x, p.z - dock.z).length() / 1000.0
+		if r.get("source_snapshot", false):
+			print("start_shots: 大河离码头 %.1f km、地表汇水 %.1f km²、当刻湿宽 %.2f m" % [distance_km, r.acc_km2, r.width])
+		else:
+			print("start_shots: 大河离码头 %.1f km、汇水 %.0f km²、平岸宽 %.0f m（河口 %s）" % [distance_km, float(here.get("acc_km2", r["acc_km2"])),
+				float(here.get("bankfull_width", r["width"])), Vector2(float(r["mouth_x"]), float(r["mouth_z"]))])
 		var perp := Vector3(-d.z, 0.0, d.x)
 		if perp.dot(sun) < 0.0:
 			perp = -perp

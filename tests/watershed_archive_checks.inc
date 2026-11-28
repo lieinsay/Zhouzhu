@@ -1,3 +1,26 @@
+static void check_measured_channel() {
+    namespace isl=skyisle::island;
+    isl::WatershedGeometry source;
+    source.x0=-3.; source.z0=-1.; source.res=1.;
+    source.background=skyisle::GridD(3,13,0.);
+    source.islands=skyisle::Grid<int16_t>(3,13,0);
+    const auto strip=[&](double lo,double hi,int kind) {
+        const isl::WaterBedVertex a{lo,-1,0,1},b{hi,-1,0,1},c{hi,1,0,1},d{lo,1,0,1};
+        source.faces.push_back({{a,b,c},0,kind,0.,.1,true});
+        source.faces.push_back({{a,c,d},0,kind,0.,.1,true});
+    };
+    strip(-2.,2.,1);
+    strip(2.,4.,2);
+    strip(5.,9.,1);
+    source.index();
+    source.drainage=std::make_shared<const std::vector<isl::DrainagePoint>>(
+        std::vector<isl::DrainagePoint>{{0.,0.,2.5},{3.,0.,8.},{6.,0.,.5}});
+    isl::WettedChannel stream;
+    check(source.nearest_wet_channel(3.,0.,0,6.,1.,stream) && stream.site.x==0. && stream.width==4. &&
+        stream.dir_z==1. && !source.nearest_wet_channel(3.,0.,0,6.,3.,stream),
+        "按成熟汇水面积筛选实流断面，湿宽在湖口或干岸处终止");
+}
+
 static void check_connected_lake_survey(skyisle::island::LocalMesh terrain) {
     namespace isl = skyisle::island;
     for (auto &node : terrain.nodes) {
@@ -96,6 +119,7 @@ void test_watershed_archive() try {
     check(gen_export::watershed_bed_bin(restored,17,config)==bytes && forcing.rain_mm==weather.rain_mm &&
             forcing.reference_temp_c==weather.reference_temp_c,"成熟床面、河积物与逐日天气无损往返");
     const auto &a=bed.terrain; const auto &b=restored.terrain;
+    check_measured_channel();
     check_connected_lake_survey(b);
     bool same=a.adjacent==b.adjacent && a.offsets==b.offsets && a.edge_index==b.edge_index &&
         a.edges.size()==b.edges.size() && a.faces.size()==b.faces.size() && a.triangles.size()==b.triangles.size();

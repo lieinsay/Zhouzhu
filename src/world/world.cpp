@@ -1002,7 +1002,10 @@ Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
         if(level>bed && face && face->current_known) {
             out["current_x_m_s"]=face->flow_x;out["current_z_m_s"]=face->flow_z;
             out["current_speed_m_s"]=std::hypot(face->flow_x,face->flow_z);
+            if (kind==1 && (face->flow_x!=0. || face->flow_z!=0.))
+                out["width"]=source->channel_width(p_x,p_z,island,face->flow_x,face->flow_z);
         }
+        if (level<=bed) out["width"]=0.;
         out["depth"]=std::max(0.0,level-bed);out["wet"]=level>bed;return out;
     }
     RiverHit hit;
@@ -1032,13 +1035,12 @@ Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
 
 Dictionary GroupWorld::find_river_near(double p_x, double p_z, double p_radius, double p_min_acc_km2) const {
     Dictionary out;
-    if (!loaded || !terrain.has_rivers()) {
+    if (!loaded) {
         return out;
     }
-    const WorldRivers &rivers = terrain.get_rivers();
     double best = p_radius;
-    rivers.segments_in(p_x - p_radius, p_z - p_radius, p_x + p_radius, p_z + p_radius, [&](int s, int i) {
-        const RiverStem &stem = rivers.get_stems()[size_t(s)];
+    if (terrain.has_rivers()) terrain.get_rivers().segments_in(p_x - p_radius, p_z - p_radius, p_x + p_radius, p_z + p_radius, [&](int s, int i) {
+        const RiverStem &stem = terrain.get_rivers().get_stems()[size_t(s)];
         const RiverVertex &v = stem.v[size_t(i)], &w = stem.v[size_t(i) + 1];
         const double d = std::hypot(v.x - p_x, v.z - p_z);
         if (v.acc >= p_min_acc_km2 && d < best && !terrain.near_pad(v.x, v.z, WorldTerrain::PAD_REACH_M)) {
@@ -1060,6 +1062,17 @@ Dictionary GroupWorld::find_river_near(double p_x, double p_z, double p_radius, 
             out["mouth_dir_z"] = (last.z - before.z) / mouth_len;
         }
     });
+    for (const auto &entry:terrain.watershed_sources()) {
+        skyisle::island::WettedChannel channel;
+        if (!entry.second->nearest_wet_channel(p_x,p_z,entry.first,best,p_min_acc_km2,channel)) continue;
+        best=std::hypot(channel.site.x-p_x,channel.site.z-p_z);
+        out.clear();
+        out["x"]=channel.site.x; out["z"]=channel.site.z;
+        out["dir_x"]=channel.dir_x; out["dir_z"]=channel.dir_z;
+        out["width"]=channel.width; out["acc_km2"]=channel.site.area_km2;
+        out["source_snapshot"]=true;
+        if (watershed_runtime) out["source_calendar_day"]=accepted_watershed_day(entry.first);
+    }
     return out;
 }
 

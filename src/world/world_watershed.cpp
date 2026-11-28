@@ -23,6 +23,7 @@ struct IslandWater {
     std::vector<double> alluvium;
     isl::WatershedReplay replay;
     std::optional<isl::LocalBasinSurvey> basins;
+    std::shared_ptr<const std::vector<isl::DrainagePoint>> drainage;
     uint32_t bed_checksum=0;
 };
 struct IslandBounds {
@@ -105,10 +106,13 @@ struct GroupWatershedRuntime {
                 if (stopping.load()) throw std::runtime_error("已结束该岛群的水文回放");
             });
             const auto &volume=state->replay.water.moment_volume;
-            if (!state->basins && std::any_of(volume.begin(),volume.end(),[](double v){ return v>0; }))
+            if (!state->basins && std::any_of(volume.begin(),volume.end(),[](double v){ return v>0; })) {
                 state->basins=isl::survey_local_basins(state->replay.terrain);
+                state->drainage=std::make_shared<const std::vector<isl::DrainagePoint>>(
+                    isl::survey_local_channels(state->replay.terrain,state->config));
+            }
             result->geometry=watershed_replay_view(grid,state->replay,state->alluvium,state->config.get("surface.h_star_m"),
-                    state->basins ? &*state->basins : nullptr);
+                    state->basins ? &*state->basins : nullptr,state->drainage);
             result->day=day;
             result->state=std::move(state);
         } catch(const std::exception &e) { result->error=e.what(); }
