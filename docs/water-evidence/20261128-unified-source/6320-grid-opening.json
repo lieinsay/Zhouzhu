@@ -1,0 +1,121 @@
+{
+  "node": 6320,
+  "island": 0,
+  "base_spacing_m": 100,
+  "geology_years": 200000,
+  "geology_step_years": 250,
+  "observed_day": 85,
+  "observed_hour": 7.5,
+  "spacing_comparison": {
+    "25.0": {
+      "water": {
+        "node": 6320,
+        "moment_day": 85,
+        "rain_climate_mm": 903.5757184028625,
+        "rain_through_observation_mm": 15.421792097868927,
+        "wet_cells": 75654,
+        "surface_balance_residual_m3": -1.6065314412117004e-08,
+        "input_m3": 3906812.247506857,
+        "final_m3": 1017414.1243232631,
+        "outlet_m3": 2721985.4633322507
+      },
+      "observations": [
+        {
+          "point": [
+            -8706.25,
+            -6056.25
+          ],
+          "rock_m": 455.8404537723205,
+          "soil_m": 11.84219721432608,
+          "ground_m": 467.68265098664654,
+          "spill_m": 472.91631159465703,
+          "relief_m": 5.233660608010496,
+          "capacity_m3": 27016.303576138624,
+          "retained_at_point_m3": 23246.221454596827,
+          "basin_water_below_spill_m3": 23297.64056468392,
+          "connected_wet_area_m2": 11914.858777215166
+        },
+        {
+          "point": [
+            -9275.0,
+            -6475.0
+          ],
+          "rock_m": 452.7541682833797,
+          "soil_m": 19.581548913383916,
+          "ground_m": 472.33571719676365,
+          "spill_m": 472.3405784076403,
+          "relief_m": 0.004861210876640598,
+          "capacity_m3": 4766.564076961105,
+          "retained_at_point_m3": 1.5486777759189576,
+          "basin_water_below_spill_m3": 3359.6388833285337,
+          "connected_wet_area_m2": 1090.0944604434594
+        }
+      ],
+      "ground_and_stage_m": [
+        [
+          467.68265098664625,
+          472.6524192283342
+        ],
+        [
+          472.33571719676337,
+          472.3396495300975
+        ]
+      ]
+    },
+    "12.5": {
+      "water": {
+        "node": 6320,
+        "moment_day": 85,
+        "rain_climate_mm": 903.5757184028625,
+        "rain_through_observation_mm": 15.421792097868927,
+        "wet_cells": 101644,
+        "surface_balance_residual_m3": -3.213062882423401e-08,
+        "input_m3": 3907006.012841939,
+        "final_m3": 1462127.975148336,
+        "outlet_m3": 2257190.842491683
+      },
+      "observations": [
+        {
+          "point": [
+            -8706.25,
+            -6056.25
+          ],
+          "rock_m": 455.8404537723204,
+          "soil_m": 8.261952876366124,
+          "ground_m": 464.10240664868655,
+          "spill_m": 475.31033549546885,
+          "relief_m": 11.207928846782295,
+          "capacity_m3": 287661.13933960116,
+          "retained_at_point_m3": 108284.63797603633,
+          "basin_water_below_spill_m3": 135372.36945039398,
+          "connected_wet_area_m2": 34191.2035474295
+        },
+        {
+          "point": [
+            -9275.0,
+            -6475.0
+          ],
+          "rock_m": 452.8883172547816,
+          "soil_m": 8.848859782559119,
+          "ground_m": 461.73717703734076,
+          "spill_m": 475.31033549546885,
+          "relief_m": 13.573158458128091,
+          "capacity_m3": 287661.13933960116,
+          "retained_at_point_m3": 8459.448647630314,
+          "basin_water_below_spill_m3": 135372.36945039398,
+          "connected_wet_area_m2": 4171.417158706592
+        }
+      ],
+      "ground_and_stage_m": [
+        [
+          464.10240664868627,
+          474.6082075815161
+        ],
+        [
+          461.7371770373404,
+          465.8001923768721
+        ]
+      ]
+    }
+  }
+}
