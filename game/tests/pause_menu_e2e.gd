@@ -1,7 +1,7 @@
 extends Node
 ## Esc 暂停菜单（flat_map.tscn，拓展）：只经输入事件操作（Esc、↓、回车、F3、Tab、F2 都走 Input.parse_input_event）。
 ## 平板岛站稳 → Esc：暂停菜单开着、整棵树暂停（世界钟不走、按住前进人不动、F3 不开 god）
-## → ↓ 回车：进「开发者工具说明」——列出每一样开发者工具（B / F1、F2、F3、F4、F6、F7、F8、T、地图瞬移），说明页 ↓ 能往下翻
+## → ↓ 回车：进「开发者工具说明」——列出每一样开发者工具（B / F1、F2、F3、F4、F6、F7、F8、T、M），说明页 ↓ 能往下翻
 ## → Esc 回到菜单 → Esc 合上：取消暂停，钟接着走、前进人会动
 ## → 再 Esc 开、回车（焦点在「返回游戏」）也合上
 ## → Tab 开背包、Esc：只合上背包，不出暂停菜单；F2 开换地图清单、Esc：只合上清单
@@ -13,7 +13,7 @@ extends Node
 const SCENE := preload("res://flat_map.tscn")
 const TIMEOUT := 120.0  # 真实秒（树暂停时模拟时间不走）
 const MOVES := ["move_forward", "inventory"]
-const TOOLS := ["B / F1", "F2", "F3", "F4", "F6", "F7", "F8", "T", "M 地图里左键"]
+const TOOLS := ["B / F1", "F2", "F3", "F4", "F6", "F7", "F8", "T", "M"]
 
 var main: Expedition
 var player: Player
@@ -137,7 +137,7 @@ func _run() -> void:
 		if not found or not text.contains(k):
 			_finish(false, "说明页该列出「%s」（%s）" % [k, titles])
 			return
-	for word in ["布置模式", "换地图", "god 模式", "时间快进", "时间与天气", "轨道相机", "开发者营造", "室内编辑", "地图瞬移"]:
+	for word in ["布置模式", "换地图", "god 模式", "时间快进", "时间与天气", "轨道相机", "开发者营造", "室内编辑", "地图与岛群跳转", "跳转到此岛群"]:
 		if not text.contains(word):
 			_finish(false, "说明页里该有「%s」" % word)
 			return

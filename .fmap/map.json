@@ -13810,6 +13810,31 @@
           "dev-tools-node"
         ]
       }
+    },
+    {
+      "id": "e131",
+      "type": "slice",
+      "date": "2026-11-28",
+      "title": "切片：Esc 优先关闭开发者叠层",
+      "summary": "地图编号框或背包仍打开时，Esc 先关闭 F2。回到下层仍可用鼠标，最后一层关闭才恢复鼠标捕获与步行。Windows 可见窗口从 seed42 的 6068 正式开局通过 30 个测点，覆盖实际点击、焦点、移动与视角。",
+      "nodes": [
+        "dev-tools-node",
+        "expedition",
+        "map-browser",
+        "voyage-pack"
+      ],
+      "info": {
+        "created": [],
+        "reused": [
+          "dev-tools-node",
+          "expedition",
+          "map-browser",
+          "voyage-pack"
+        ],
+        "updated": [
+          "dev-tools-node"
+        ]
+      }
     }
   ],
   "aliases": {

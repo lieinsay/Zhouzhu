@@ -94,6 +94,7 @@ void DevTools::_bind_methods() {
 void DevTools::_ready() {
     if (Engine::get_singleton()->is_editor_hint()) {
         set_process(false);
+        set_process_input(false);
         set_process_unhandled_input(false);
         return;
     }
@@ -818,11 +819,26 @@ void DevTools::_notification(int p_what) {
     }
 }
 
+void DevTools::_input(const Ref<InputEvent> &p_event) {
+    if (!has_input_overlay() || !p_event->is_action_pressed("ui_cancel") || get_tree()->is_paused() || !allowed()) {
+        return;
+    }
+    // 叠层先接 Esc，随后才轮到下层控件的焦点和场景的未处理输入。
+    if (planet_open) {
+        set_planet_open(false);
+    } else if (weather_open) {
+        set_weather_open(false);
+    } else {
+        set_menu_open(false);
+    }
+    get_viewport()->set_input_as_handled();
+}
+
 void DevTools::_unhandled_input(const Ref<InputEvent> &p_event) {
     if (!allowed() || get_tree()->is_paused()) {
         return; // 暂停菜单开着（树暂停）：开发者工具的键都不理，Esc 归暂停菜单
     }
-    if (planet_open && (p_event->is_action_pressed(input_actions::SWITCH_MAP) || p_event->is_action_pressed("ui_cancel"))) {
+    if (planet_open && p_event->is_action_pressed(input_actions::SWITCH_MAP)) {
         set_planet_open(false);
         get_viewport()->set_input_as_handled();
         return;
@@ -840,11 +856,6 @@ void DevTools::_unhandled_input(const Ref<InputEvent> &p_event) {
     }
     if (weather_open) {
         const Ref<InputEventKey> key = p_event;
-        if (p_event->is_action_pressed("ui_cancel")) {
-            set_weather_open(false);
-            get_viewport()->set_input_as_handled();
-            return;
-        }
         if (key.is_valid() && key->is_pressed()) {
             const int64_t code = int64_t(key->get_physical_keycode());
             const bool shift = key->is_shift_pressed();
@@ -878,11 +889,6 @@ void DevTools::_unhandled_input(const Ref<InputEvent> &p_event) {
         }
     }
     if (menu_open) {
-        if (p_event->is_action_pressed("ui_cancel")) {
-            set_menu_open(false);
-            get_viewport()->set_input_as_handled();
-            return;
-        }
         const Ref<InputEventKey> key = p_event;
         if (key.is_valid() && key->is_pressed() && !key->is_echo()) {
             const int64_t code = int64_t(key->get_physical_keycode());

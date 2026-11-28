@@ -15,6 +15,7 @@
 ## 依赖与状态
 
 - `src/world/` 集中放置世界会话、行星场景装配和岛群流式模块。`src/interaction/` 放置步行动作归属与场景编排。`src/gameplay/` 包含家具取放等纯 C++ 玩法机制。
+- [DevTools](../src/dev_tools.cpp) 在 Godot 的 `_input` 阶段接收开发者叠层的 Esc，随后由 Expedition 根据仍打开的面板恢复输入锁和鼠标。M 地图上的编号框可保留焦点。
 - Godot 节点负责输入、场景装配、物理和显示。纯 C++ 规则由具体机制持有，例如村落模拟从 [VillageState](../src/village_state.h) 读取和更新村落账，由 [village_sim](../src/village_sim.h) 推进时间。编译入口的 [`ZHOUZHU_CORE_SOURCES`](../CMakeLists.txt) 与核心测试共用源码，核心规则可以脱离 Godot 执行。
 - 生成器产出地形、地貌与水文，游戏按世界包还原。包格式、缺失字段和版本兼容属于读入契约。`res://` 和 `user://` 的读写走 Godot 文件接口。
 - 后台计算使用现有 [JobPool](../src/job_pool.h) 与任务通道，场景线程应用结果。追流式加载问题时同时核对任务身份、结果代次、取消与宿主寿命。

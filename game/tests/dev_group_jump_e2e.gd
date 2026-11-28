@@ -415,7 +415,7 @@ func _toggle_pack() -> void:
 
 
 func _run_panel_input() -> bool:
-	phase = "关闭 F2 后回到仍打开的背包"
+	phase = "Esc 关闭 F2 后回到仍打开的背包"
 	await _toggle_pack()
 	if not _check(main.is_pack_open() and player.is_input_blocked(), "背包打开后没有挡住步行输入"):
 		return false
@@ -423,15 +423,29 @@ func _run_panel_input() -> bool:
 	await _frames()
 	if not _check(dev.is_menu_open() and main.is_pack_open() and player.is_input_blocked(), "F2 没有叠在背包上"):
 		return false
-	_key(KEY_F2)
+	_key(KEY_ESCAPE)
 	await _frames()
 	if not _check(not dev.is_menu_open() and main.is_pack_open() and player.is_input_blocked() and Input.get_mouse_mode() == Input.MOUSE_MODE_VISIBLE,
 			"F2 关闭后背包应继续挡住步行并可使用鼠标"):
 		return false
 
-	phase = "M 地图关闭后保留背包输入"
-	if not await _open_map():
+	phase = "M 编号框有焦点时先用 Esc 关闭 F2"
+	if not await _open_map() or not await _open_planet_tab():
 		return false
+	node_search.grab_focus()
+	await _frames()
+	if not _check(node_search.has_focus(), "编号框没有取得焦点"):
+		return false
+	_key(KEY_F2)
+	await _frames()
+	if not _check(dev.is_menu_open() and main.is_map_open(), "F2 没有叠在带焦点的 M 地图上"):
+		return false
+	_key(KEY_ESCAPE)
+	await _frames()
+	if not _check(not dev.is_menu_open() and main.is_map_open() and main.is_pack_open() and player.is_input_blocked() and node_search.has_focus(),
+			"Esc 应先关 F2，地图与背包保留输入锁和编号框焦点"):
+		return false
+	phase = "M 地图关闭后保留背包输入"
 	_key(KEY_M)
 	await _frames()
 	if not _check(not main.is_map_open() and main.is_pack_open() and player.is_input_blocked(), "M 关闭后没有恢复背包输入"):
@@ -445,7 +459,17 @@ func _run_panel_input() -> bool:
 		return false
 	_key(KEY_F2)
 	await _frames()
-	return _check(not dev.is_menu_open() and not main.is_pack_open() and not player.is_input_blocked(), "最后一个面板关闭后仍挡住步行输入")
+	if not _check(not dev.is_menu_open() and not main.is_pack_open() and not player.is_input_blocked(), "最后一个面板关闭后仍挡住步行输入"):
+		return false
+
+	phase = "Esc 关闭独立的开发者行星地图"
+	dev.open_planet_map()
+	await _frames()
+	if not _check(dev.is_planet_open() and player.is_input_blocked(), "开发者行星地图未打开或未锁住步行"):
+		return false
+	_key(KEY_ESCAPE)
+	await _frames()
+	return _check(not dev.is_planet_open() and not player.is_input_blocked() and not paused, "Esc 没有合上行星地图并恢复步行")
 
 
 func _run() -> void:

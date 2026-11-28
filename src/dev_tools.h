@@ -116,6 +116,7 @@ protected:
 public:
     void _ready() override;
     void _process(double p_delta) override;
+    void _input(const godot::Ref<godot::InputEvent> &p_event) override;
     void _unhandled_input(const godot::Ref<godot::InputEvent> &p_event) override;
     void _notification(int p_what);
 
