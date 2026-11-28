@@ -138,6 +138,21 @@ def retained_lake(mesh, state, stage, volume, point):
     return report
 
 
+def columns_at_points(state, alluvium, points):
+    """保留成熟基岩及三角网，单独量岩盆高差和原位仍有直接河积标签的层厚。"""
+    columns = dict(state, nodes=state["nodes"].copy())
+    columns["nodes"][:, 3] = 0.
+    bare = core.local_mesh_restore(columns)
+    relief = []
+    for point in points:
+        _, rock, _, basin = point_basin(bare, columns, point)
+        relief.append(max(0., basin["spill_level_m"] - rock))
+    del bare
+    columns["nodes"][:, 3] = alluvium
+    return [dict(bedrock_only_relief_m=depth, retained_direct_fluvial_deposit_m=locate_point(columns, np.asarray(p))[2])
+            for p, depth in zip(points, relief)]
+
+
 def sediment_budget(bed, points):
     """地貌末步按成熟洼地的节点控制体计量跨界固体，全程登记仍留在原位的直接河积物。"""
     mesh = bed["terrain"]
@@ -156,7 +171,7 @@ def sediment_budget(bed, points):
     if fraction is not None:
         paths.append((bed["final_sediment_secondary"], exports * fraction))
     samples = []
-    for point in points:
+    for point, column in zip(points, columns_at_points(state, alluvium, points)):
         _, rock, soil, dep = point_basin(mesh, state, point)
         inside = np.zeros(len(nodes), dtype=bool)
         if rock + soil < dep["spill_level_m"] - 1e-9:
@@ -166,7 +181,7 @@ def sediment_budget(bed, points):
             dest_inside = (receivers >= 0) & inside[receivers.clip(0)]
             incoming += float(loads[~inside & dest_inside].sum())
             outgoing += float(loads[inside & ~dest_inside].sum())
-        samples.append(dict(point=list(point), control_area_m2=float(nodes[inside, 6].sum()),
+        samples.append(dict(point=list(point), **column, control_area_m2=float(nodes[inside, 6].sum()),
                             loose_solid_m3=float(nodes[inside, 3] @ solid_area[inside]),
                             stored_direct_alluvium_solid_m3=float(alluvium[inside] @ solid_area[inside]),
                             last_in_m3yr=incoming, last_out_m3yr=outgoing))

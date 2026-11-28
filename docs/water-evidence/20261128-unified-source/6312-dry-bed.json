@@ -1,0 +1,43 @@
+{
+  "seed": 2026,
+  "node": 6312,
+  "island": 0,
+  "points": [
+    {
+      "xz": [
+        12150.0,
+        16650.0
+      ],
+      "rock_m": 455.0722819803853,
+      "soil_m": 19.202193610442524,
+      "ground_m": 474.2744755908278,
+      "spill_m": 474.2744755908278,
+      "relief_m": 0.0,
+      "bedrock_only_spill_m": 462.79320651449524,
+      "bedrock_only_relief_m": 7.72092453410994,
+      "retained_direct_fluvial_deposit_m": 0.33367805329404554
+    },
+    {
+      "xz": [
+        8500.0,
+        16900.0
+      ],
+      "rock_m": 505.01758723861707,
+      "soil_m": 21.94773295804095,
+      "ground_m": 526.965320196658,
+      "spill_m": 526.965320196658,
+      "relief_m": 0.0,
+      "bedrock_only_spill_m": 517.58808762676,
+      "bedrock_only_relief_m": 12.570500388142875,
+      "retained_direct_fluvial_deposit_m": 0.0
+    }
+  ],
+  "island_direct_fluvial_solid_m3": 180287220.1963233,
+  "geology_years": 200000.0,
+  "steps": 800,
+  "finest_m": 12.5,
+  "structural_fraction": 0.0,
+  "solid_residual_m3": -0.8941097259521484,
+  "labeled_added_solid_m3": 1539609497.449906,
+  "labeled_removed_solid_m3": 1359322277.242308
+}
