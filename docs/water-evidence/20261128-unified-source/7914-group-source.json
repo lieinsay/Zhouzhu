@@ -229,5 +229,23 @@
       "wet": true,
       "width": 0.4538428067524
     }
+  },
+  "release_cli_and_current_game": {
+    "cli_generator_commit": "052734e",
+    "game_generator_commit": "f1fb72a",
+    "cli_binary_sha256": "0231cb838e9e4c1f1b2de78a064a77f1ed3128b28b161fb92657230fa2e9d7d6",
+    "comparison_profile": "7ce28c545b976128c6e5d24ccb45c64911b446e9",
+    "geological_years": 500,
+    "geological_years_in_release_candidate": 200000,
+    "file_counts": {
+      "watershed": 26,
+      "native_group": 7,
+      "lod": 2
+    },
+    "watershed_sources_sha256": "67f43f36a768ba8c77049c15e64631233fcf2ec4ef78a96ba935317f32a0aebd",
+    "first_year_daily_weather_sha256": "4d830a6223a04095b1597ddfe37ba149b2a1c10a2bdfff17495a03ecdf099b15",
+    "same_as_retained_planet_weather_days": 336,
+    "cli_generate_seconds": 62.86,
+    "game_generate_seconds": 62.04
   }
 }
