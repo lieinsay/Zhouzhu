@@ -22,9 +22,9 @@
   "backend": "cpp",
   "release_executable_sha256": "0231cb838e9e4c1f1b2de78a064a77f1ed3128b28b161fb92657230fa2e9d7d6",
   "release_generator": "052734e",
-  "runtime_generator": "f1fb72a",
+  "runtime_generator": "60e2d03",
   "cli_cold_generate_seconds": 93.05,
-  "runtime_cold_generate_seconds": 98.34,
+  "runtime_cold_generate_seconds": 103.07,
   "weather_days_compared_to_planet": 336,
   "watershed_source_sha256": "7d2be3038b0c3e88b90b8653e2d19764defe4cbb30ee58d577a592ce7167ff15",
   "identical_files_sha256": {
@@ -63,5 +63,13 @@
     "watershed/weather.bin": "5d2e0a15d7c0754bfdccdb163424f6a0a46cb1fdab08e0f010dcfa7ac188d41b",
     "weather.tsv": "253bb41ad6b6012d2e2255567b978b7dd8d4f10f11d5f23138f0745263ba79b4",
     "world.json": "6a3f7821a8adc072226ec86c798b4d8e05ffe20e7ac63555e0c848a61fb74158"
+  },
+  "current_cli_generator": "60e2d03",
+  "current_cli_sha256": "f8d8b2d64ad7f7f2a44bd22571609192bfb01fca3363e16220b46189a825058c",
+  "current_cli_cold_generate_seconds": 96.56,
+  "current_cli_files_identical_to_frozen_release_and_live_runtime": 35,
+  "prior_live_check": {
+    "runtime_generator": "f1fb72a",
+    "runtime_cold_generate_seconds": 98.34
   }
 }

@@ -124,3 +124,5 @@ python ../../docs/water-evidence/20261128-unified-source/verify.py --run <seed20
 ```text
 python ../../docs/water-evidence/20261128-unified-source/verify-shore.py --run <seed42> --node 1111 3165
 ```
+
+修正岸线后，用当前离线程序和 Rider 扩展分别从空目录重算了 7914 的完整二十万年地貌与开局水情。两端的生成阶段分别用时 96.56 秒和 103.07 秒，使用同一提交 `60e2d03`。实际写出的 35 个文件也都与用于计算正式候选包的冻结程序逐字节一致。[三次生成的版本、用时和文件指纹](7914-full-profile.json)
