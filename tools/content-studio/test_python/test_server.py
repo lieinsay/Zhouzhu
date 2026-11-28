@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from zipfile import ZipFile
 
 TOOL = Path(__file__).resolve().parents[1]
 ROOT = TOOL.parents[1]
@@ -62,6 +63,11 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(len(workspace['project']['items']), 49)
         self.assertEqual(len(workspace['project']['recipes']), 24)
         self.assertEqual(workspace['issues'], [])
+        materials = workspace['baseline']['meta']['enums']['PartMaterial']
+        self.assertIn('STRAW', materials)
+        self.assertIn('THATCH', materials)
+        thatch_roof = next(row for row in workspace['baseline']['pieces'] if row['id'] == 'thatch_roof')
+        self.assertEqual(thatch_roof['material'], 'THATCH')
         _, assets = self.api('/api/assets')
         self.assertEqual(len(assets['thumbnails']), 49)
         self.assertEqual(len(assets['models']), 49)
@@ -240,17 +246,25 @@ class StudioTests(unittest.TestCase):
                 loads(value)
 
     def test_node_migration_golden_contract(self):
-        """迁移前保存的 Node 输出；此测试及 Python 服务本身均不调用 Node。"""
-        reference = loads((TOOL / 'test_python/fixtures/node-validation-parity.json').read_text(encoding='utf-8'))
+        """用 Node 迁移时的同一份 C++ 输入重放目录与校验金标。"""
+        fixtures = TOOL / 'test_python/fixtures'
+        reference = loads((fixtures / 'node-validation-parity.json').read_text(encoding='utf-8'))
         baseline = reference['baseline']
-        current, legacy = load_catalog_with_legacy_sources(self.root)
-        paths = {source['path']: old['path'] for source, old in zip(current['meta']['sources'], legacy)}
-        current['meta']['sources'] = legacy
+        historical_root = self.directory / 'node-migration-sources'
+        with ZipFile(fixtures / 'node-catalog-sources.zip') as archive:
+            self.assertEqual(set(archive.namelist()), {row['path'] for row in baseline['meta']['sources']})
+            for name in SOURCE_PATHS:
+                target = historical_root / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(archive.read(f'src/{target.name}'))
+        historical, legacy = load_catalog_with_legacy_sources(historical_root)
+        paths = {source['path']: old['path'] for source, old in zip(historical['meta']['sources'], legacy)}
+        historical['meta']['sources'] = legacy
         for collection in COLLECTIONS:
-            for row in current[collection]:
+            for row in historical[collection]:
                 if 'source' in row:
                     row['source']['path'] = paths[row['source']['path']]
-        self.assertEqual(current, baseline)
+        self.assertEqual(historical, baseline)
         for case in reference['cases']:
             with self.subTest(case=case['name']):
                 project = {**copy.deepcopy(baseline), **case['overrides']}
@@ -259,7 +273,7 @@ class StudioTests(unittest.TestCase):
                     self.assertEqual(diff_projects(baseline, project), case['changes'])
         self.assertEqual(parse_obj(reference['obj']), reference['objMesh'])
         expected_cpp = re.sub(r'(?m)^// src/(?=(?:crops|recipes)\.cpp)', '// src/items/', reference['cpp'])
-        self.assertEqual(make_cpp_proposal(current, current), expected_cpp)
+        self.assertEqual(make_cpp_proposal(historical, historical), expected_cpp)
 
 
 if __name__ == '__main__':
