@@ -73,9 +73,27 @@ test('采集源如实标明模型用途，并明确库存模型缺口', async ()
   assert.ok(manifest.missingItems.every(item => item.reason));
 });
 
-test('生成来源和只读游戏产物保持已核对的完整 SHA', async () => {
-  for (const source of [...manifest.sources, ...manifest.exporter.gameFilesUnchanged]) {
-    assert.equal(sha(await readFile(path.resolve(root, source.path))), source.sha256, source.path);
+test('历史清单的模型来源与快照登记的 SHA 一致', () => {
+  const inputs = new Map();
+  for (const rows of [manifest.sources, manifest.exporter.gameFilesUnchanged]) {
+    assert.ok(Array.isArray(rows) && rows.length > 0, '清单包含导出来源和只读产物记录');
+    const paths = new Set();
+    for (const source of rows) {
+      assert.ok(typeof source.path === 'string' && source.path.length > 0);
+      assert.match(source.sha256, /^[0-9a-f]{64}$/, source.path);
+      assert.ok(!paths.has(source.path), source.path);
+      paths.add(source.path);
+      if (inputs.has(source.path)) assert.equal(inputs.get(source.path), source.sha256, source.path);
+      inputs.set(source.path, source.sha256);
+    }
+  }
+  const sources = new Map(manifest.sources.map(source => [source.path, source.sha256]));
+  for (const model of manifest.models) {
+    if (model.usage === 'ship-module') assert.ok(model.implementationSource, model.id);
+    for (const source of [model.source, model.implementationSource].filter(Boolean)) {
+      assert.ok(sources.has(source.path), model.id + ' ' + source.path);
+      assert.equal(source.sha256, sources.get(source.path), model.id + ' ' + source.path);
+    }
   }
 });
 

@@ -19,6 +19,7 @@ from studio.common import atomic_json
 
 class ArtTests(unittest.TestCase):
     def setUp(self):
+        (TOOL / '.cache').mkdir(exist_ok=True)
         self.temp=tempfile.TemporaryDirectory(dir=TOOL/'.cache')
         self.addCleanup(self.temp.cleanup)
         self.root=Path(self.temp.name)/'repo'
@@ -120,15 +121,27 @@ class ArtTests(unittest.TestCase):
         self.assertEqual(self.request(url)[0],422)
 
     def test_current_snapshot_is_versioned_and_verified(self):
-        directory='assets/art/models/test-snapshot';filename='module-bridge.json'
-        atomic_json(self.root/directory/filename,{'schemaVersion':1,'parts':[]})
-        atomic_json(self.root/directory/'manifest.json',{'schemaVersion':1,'models':[{'url':'/assets/models/'+filename,'assetSha256':hashlib.sha256((self.root/directory/filename).read_bytes()).hexdigest()}]})
-        atomic_json(self.root/'assets/art/model-library.json',{'schemaVersion':1,'snapshot':directory})
-        url='/api/art/snapshot/'+filename
-        self.assertEqual(self.request(url)[0],200)
-        self.assertEqual(self.request('/api/art/snapshot/not-registered.json')[0],404)
-        (self.root/directory/filename).write_bytes(b'changed')
-        self.assertEqual(self.request(url)[0],422)
+        directory = 'assets/art/models/test-snapshot'
+        filename = 'module-bridge.json'
+        mesh = self.root / directory / filename
+        atomic_json(mesh, {'schemaVersion': 1, 'parts': []})
+        atomic_json(self.root / directory / 'manifest.json', {'schemaVersion': 1, 'models': [{
+            'id': 'module:bridge', 'format': 'mesh-json', 'url': '/assets/models/' + filename,
+            'assetSha256': hashlib.sha256(mesh.read_bytes()).hexdigest(),
+        }]})
+        atomic_json(self.root / 'assets/art/model-library.json', {'schemaVersion': 1, 'snapshot': directory})
+
+        public = self.root / 'public'
+        atomic_json(public / 'assets/models/manifest.json', {'models': 17})
+        self.server.media.public_directory = public
+        url = '/api/art/snapshot/' + filename
+        status, library = self.request('/api/assets')
+        self.assertEqual(status, 200)
+        self.assertEqual([row['url'] for row in library['models']], [url])
+        self.assertEqual(self.request(url)[0], 200)
+        self.assertEqual(self.request('/api/art/snapshot/not-registered.json')[0], 404)
+        mesh.write_bytes(b'changed')
+        self.assertEqual(self.request(url)[0], 422)
 
 
 if __name__=='__main__':unittest.main()
