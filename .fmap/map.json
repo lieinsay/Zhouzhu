@@ -3668,11 +3668,12 @@
     {
       "id": "island-watershed-source",
       "label": "岛群河床与水情",
-      "detail": "以两档早期岩面和实际逐日天气演化河谷、湖盆。细地貌范围由本岛演化出的河道流量及洼地溢流面积确定，重新演化时守恒转移登记的岩面。地下通路从实际床面登记。正式剧情和按需生成的新版产物等待原位验收。",
+      "detail": "两档早期岩面和实际逐日天气共同形成河谷、湖盆。可按区域构造位移发生的时序演化，再按各岛河道流量和洼地面积确定细网。正式剧情和按需生成沿用已发布产物，等待统一候选的原位细地貌验收。",
       "tag": "生成数据",
-      "evidence": "四座干湿对照岛的两档岩面登记均闭合。湿岛 3293 的先导演化覆盖 20 万年，并闭合第 85 日 07:30 的真实水账。3293 短窗自动细化将地貌从 82273 面增至 90145 面，保留源足迹，细化后保留 24 条通路，且闭合岩土和水量。",
+      "evidence": "3293 自动细化后完成 20 万年演化并闭合首年末水账，7914 一次请求覆盖 12 座岛。6068 和干岛 6312 的先导演化和真实开局回放闭合。直接施加区域褶皱的候选使 6320 原山湖失去围合。构造分步施加已用 6068 和 6320 的 500 年短窗核对完整位移及岩土账，20 万年复算仍待结果。",
       "sources": [
         "extern/skyisle-gen/core/src/island/generate.cpp",
+        "extern/skyisle-gen/core/src/island/build.cpp",
         "extern/skyisle-gen/core/src/island/local_rock_detail.cpp",
         "extern/skyisle-gen/core/src/island/watershed_formation.cpp",
         "extern/skyisle-gen/core/src/island/watershed_detail.cpp",
@@ -10249,7 +10250,7 @@
       "story": "开发者在同一次岛群请求里生成各岛的河床与实际天气下的水情，用同一套规则复核干湿不同的岛群。",
       "date": "2026-11-28",
       "color": "#6c9a3b",
-      "commits": "skyisle-gen 1aaaa66..ad6fe88",
+      "commits": "skyisle-gen 1aaaa66..efdc99a",
       "steps": [
         {
           "text": "从保存的行星输入读取本岛群的地质与气候。",
@@ -10265,7 +10266,7 @@
           ]
         },
         {
-          "text": "按实际逐日来水演化河谷和湖盆，核对岩土转移。",
+          "text": "以共同岩柱位移和实际逐日来水演化河谷和湖盆，核对岩土转移。",
           "nodes": [
             "island-watershed-source"
           ]
