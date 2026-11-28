@@ -4,7 +4,7 @@
 
 ## 在 Rider 中使用
 
-首次克隆后，先在项目根取得子模块与地形数据。岛群 `terrain.bin` 已由 Git LFS 跟踪；撤回前曾出现超过 GitHub 单文件限制的地形包，恢复历史版本也应按 LFS 取实际二进制。
+首次克隆后，先在项目根取得子模块和游戏数据。Git LFS 管理岛群的 `terrain.bin`、行星远景 `lods.bin`，以及精细河湖岛群的 `watershed/*.bin`。恢复历史版本时也要拉取对应版本的数据。
 
 ```text
 git submodule update --init --recursive
@@ -12,7 +12,7 @@ git lfs install --local
 git lfs pull
 ```
 
-确认 `terrain.bin` 是实际二进制文件，而不是只有几行 `version https://git-lfs...` 的指针文本，再启动游戏。
+启动前可以检查文件头。地形以 `ZZWG` 开头，精细河湖的 `bed-*.bin`、`state-*.bin`、`weather.bin` 分别以 `ZWB1`、`ZWC1`、`ZWW1` 开头。若文件开头是 `version https://git-lfs...`，需先完成上面的 `git lfs pull`。
 
 1. 打开项目根 `D:\Project\Zhouzhu` 的 CMake 项目，等待 CMake 加载完成。
 2. 选择 CMake Profile **Debug** 和运行配置 **zhouzhu**。
