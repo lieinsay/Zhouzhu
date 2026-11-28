@@ -1,3 +1,37 @@
+static void check_dry_passage_restart(const skyisle::island::WatershedBed &bed,skyisle::island::LocalWaterForcing weather) {
+    namespace isl=skyisle::island;
+    const auto &nodes=bed.terrain.nodes;
+    auto extrema=std::minmax_element(nodes.begin(),nodes.end(),[](const auto& a,const auto& b){return a.rock+a.soil<b.rock+b.soil;});
+    const auto &a=*extrema.second,&b=*extrema.first;
+    isl::LocalPipeSpec pipe;
+    pipe.inlet_node=int(extrema.second-nodes.begin());
+    pipe.spring_node=int(extrema.first-nodes.begin());
+    pipe.side_m=1.; pipe.manning_n=.035;
+    pipe.mapped_length_m=std::hypot(a.x-b.x,a.z-b.z,a.rock+a.soil-b.rock-b.soil);
+    isl::WatershedReplay all;
+    all.terrain=isl::local_hydraulic_mesh(bed.terrain,{pipe.inlet_node,pipe.spring_node});
+    all.passages={pipe};
+    auto split=all;
+    weather.rain_mm={0.,0.,23.};
+    isl::WatershedReplayOptions time;
+    time.day=1; time.seconds=0.; time.seep_m_day.assign(isl::LI_COUNT,0.);
+    isl::seek_watershed(split,bed.forming_config,weather,time);
+    check(split.water.input==0. && split.water.final==0.,"试验从高入口、低出口且已排空的地下通道接续");
+    auto invalid=split;
+    const auto inlet=split.water.finite_pipes.front().inlet;
+    invalid.water.moment_stage[inlet]+=10.;
+    time.day=2; time.seconds=10800.;
+    isl::seek_watershed(all,bed.forming_config,weather,time);
+    isl::seek_watershed(split,bed.forming_config,weather,time);
+    check(split.water.moment_stage==all.water.moment_stage && split.water.moment_volume==all.water.moment_volume &&
+        split.water.moment_flow==all.water.moment_flow && split.water.finite_pipes.front().final_m3==all.water.finite_pipes.front().final_m3,
+        "无水通道按各自干床水头恢复，随后真实降雨和连续运算逐值相同");
+    try {
+        isl::seek_watershed(invalid,bed.forming_config,weather,time);
+        check(false,"空库存仍应拒绝能在入口存水的错误水头");
+    } catch(const std::invalid_argument&) {check(true,"空库存不能掩盖错误的正水柱");}
+}
+
 static void check_measured_channel() {
     namespace isl=skyisle::island;
     isl::WatershedGeometry source;
@@ -111,6 +145,7 @@ void test_watershed_archive() try {
     weather.rain_mm={10.,44.,3.}; weather.temp_c={10.,10.,9.};
     weather.reference_temp_c.assign(336,10.); weather.reference_height_m=100.;
     weather.climate_rain_mm=1000.; weather.lapse_c_km=6.5;
+    check_dry_passage_restart(bed,weather);
     const auto bytes=gen_export::watershed_bed_bin(bed,17,config);
     const auto wx=gen_export::watershed_weather_bin(weather,17,config);
     const auto *data=reinterpret_cast<const uint8_t *>(bytes.data());
