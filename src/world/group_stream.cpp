@@ -1227,8 +1227,9 @@ bool GroupStream::jump_begin(int p_node, String &r_why) {
         return false;
     }
     jump_end();
+    const double started = now_s();
     if (Group *target = find(p_node)) {
-        jump = JumpRequest{p_node, JUMP_LOADING, now_s(), {}, {}};
+        jump = JumpRequest{p_node, JUMP_LOADING, started, started, {}, {}};
         if (!target->world) {
             load_world(*target, false);
             target->tier = TIER_NEAR;
@@ -1246,10 +1247,10 @@ bool GroupStream::jump_begin(int p_node, String &r_why) {
             r_why = vformat(String(U"群 #%d 还没生成过，生成不了：%s"), p_node, problem);
             return false;
         }
-        jump = JumpRequest{p_node, JUMP_GENERATING, now_s(), {}, {}};
+        jump = JumpRequest{p_node, JUMP_GENERATING, started, 0., {}, {}};
         provider->request(p_node, GroupProvider::URGENT);
     } else {
-        jump = JumpRequest{p_node, JUMP_GENERATING, now_s(), {}, {}};
+        jump = JumpRequest{p_node, JUMP_GENERATING, started, 0., {}, {}};
         request_add(p_node, dir);
     }
     return true;
@@ -1277,6 +1278,7 @@ void GroupStream::advance_jump() {
             return;
         }
         jump->phase = JUMP_LOADING;
+        jump->load_started = now_s();
         if (!target->world) {
             load_world(*target, false);
             target->tier = TIER_NEAR;
@@ -1293,7 +1295,7 @@ void GroupStream::advance_jump() {
         return;
     }
     if (!target->world->is_loaded()) {
-        if (now_s() - jump->started > JUMP_LOAD_TIMEOUT_S) {
+        if (now_s() - jump->load_started > JUMP_LOAD_TIMEOUT_S) {
             jump->phase = JUMP_FAILED;
             jump->error = String(U"载入超时");
         }

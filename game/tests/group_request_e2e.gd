@@ -1,6 +1,7 @@
 extends SceneTree
 ## Godot --headless --path game --fixed-fps 60 --script res://tests/group_request_e2e.gd
 ## 校验生成请求的脚本字段、入队后失败和真实细包的后台登记路径。
+## 追加 -- --slow-generation 会让请求在生成队列停留 121 秒，再提供邻群包，验证读包有独立的超时。
 
 const STORY := preload("res://world_seed42.tscn")
 const HOME := 6068
@@ -111,10 +112,27 @@ func _run() -> void:
 	provider.repo_dir = repo
 	if not await _queued_failure(main, provider, stream):
 		return
-	if not _require(provider.is_available(TARGET) and main.request_planet_jump(TARGET) and stream.get_jump_state().phase == 1,
-			"瞬移应从已有真实包的后台登记阶段开始"):
-		return
+	if OS.get_cmdline_user_args().has("--slow-generation"):
+		provider.world_dir = "user://worlds/group-request-fixture"
+		provider.repo_dir = EMPTY_REPO
+		provider.set_process(false)
+		if not _require(main.request_planet_jump(TARGET) and provider.get_request(TARGET).state == GroupProvider.QUEUED,
+				"缺少等待按需生成的邻群请求"):
+			return
+		var publish_ms := Time.get_ticks_msec() + 121000
+		while Time.get_ticks_msec() < publish_ms:
+			await create_timer(1.0, true, false, true).timeout
+		if not _require(stream.get_jump_state().phase == 1 and stream.get_jump_state().seconds >= 120.0,
+				"等待生成期间阶段或真实耗时错误"):
+			return
+		provider.repo_dir = repo
+		provider.set_process(true)
+	else:
+		if not _require(provider.is_available(TARGET) and main.request_planet_jump(TARGET) and stream.get_jump_state().phase == 1,
+				"瞬移应从已有真实包的后台登记阶段开始"):
+			return
 	if not _require(await _wait_for_floor(main, TARGET), "真实邻群登记后没有完成换锚与落地"):
+		print("GROUP_ARRIVAL_FAILURE ", main.get_jump_state())
 		return
 	var completed: Dictionary = main.get_jump_state().last
 	if not _require(completed.ok and int(completed.node) == TARGET and stream.get_jump_node() == -1,

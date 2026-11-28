@@ -143,6 +143,7 @@ private:
         int node;
         JumpPhase phase;
         double started;
+        double load_started;
         godot::String error;
         std::optional<GroupJumpLanding> landing;
     };
