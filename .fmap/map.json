@@ -3668,18 +3668,18 @@
     {
       "id": "island-watershed-source",
       "label": "岛群河床与水情",
-      "detail": "以两档早期岩面、实际逐日来水和本岛构造位移演化河湖。细网同时覆盖早期岩面和先导床面的天然洼地，并沿实际河道细化。正式剧情和按需生成仍使用已发布的岛群包。",
+      "detail": "同一岛群请求从行星地质、两份早期岩面和本岛逐日天气生成河床与水情。只有走向两侧的层面能互相预测，才叠加区域褶皱。露岩按两份调查的有效交集、早期覆土和各母岩柱的岩量登记，再演化河谷与湖盆。",
       "tag": "生成数据",
-      "evidence": "3293 完成 20 万年演化并闭合首年末水量，7914 一次请求覆盖 12 座岛。6068 与 6312 的先导演化和开局回放闭合。旧候选使 6320 的既有湖址失去围合，3773 的原湖址在先导床面接近顺坡。分步构造在 6068、6320 的 500 年短窗通过，双地形选网在 3773 把早期约 9.69 米深的洼地纳入 25 米细网。原位长窗口待复算。",
+      "evidence": "四个原生地形对照中，6320 原湖盆恢复 14.33 米围合，6068 保留有地层支持的 407.32 米区域褶皱，6312 的区域先验未通过，3773 保留原湖位 9.69 米围合。6068 两份早期岩面在原岩顶共同支持削低 21.37 米。四岛长期床面与天气回放另行验收。",
       "sources": [
         "extern/skyisle-gen/core/src/island/generate.cpp",
-        "extern/skyisle-gen/core/src/island/build.cpp",
+        "extern/skyisle-gen/core/src/island/structural_basins.cpp",
         "extern/skyisle-gen/core/src/island/local_rock_detail.cpp",
         "extern/skyisle-gen/core/src/island/watershed_formation.cpp",
         "extern/skyisle-gen/core/src/island/watershed_detail.cpp",
         "extern/skyisle-gen/core/src/island/local_terrain_projection.cpp",
         "extern/skyisle-gen/core/src/island/local_water.cpp",
-        "docs/water-evidence/20261126-world-shores/README.md"
+        "docs/water-evidence/20261128-unified-source/README.md"
       ],
       "since": "e133"
     }
@@ -10250,29 +10250,29 @@
       "story": "开发者在同一次岛群请求里生成各岛的河床与实际天气下的水情，用同一套规则复核干湿不同的岛群。",
       "date": "2026-11-28",
       "color": "#6c9a3b",
-      "commits": "skyisle-gen 1aaaa66..3355063",
+      "commits": "skyisle-gen 1aaaa66..0c6ab4f",
       "steps": [
         {
-          "text": "从保存的行星输入读取本岛群的地质与气候。",
+          "text": "从保存的行星输入读取岛群地质与气候，用构造走向两侧的地层互验区域褶皱。",
           "nodes": [
             "skyisle-core",
             "island-watershed-source"
           ]
         },
         {
-          "text": "独立重建原生格距一半和四分之一的早期岩面，登记共同支持的岩面起伏。",
+          "text": "在两份细岩面实际覆盖的范围，按早期覆土和每根母岩柱的岩量登记露岩。",
           "nodes": [
             "island-watershed-source"
           ]
         },
         {
-          "text": "以共同岩柱位移和实际逐日来水演化河谷和湖盆，核对岩土转移。",
+          "text": "按原生逐日天气与共同岩柱位移演化河谷、湖盆与松散层。",
           "nodes": [
             "island-watershed-source"
           ]
         },
         {
-          "text": "从早期岩面和先导床面辨认天然洼地，再沿本岛河道选网重演地貌。",
+          "text": "从早期岩面和先导床面辨认天然洼地，沿本岛河道选网重演地貌。",
           "nodes": [
             "island-watershed-source"
           ]
@@ -10284,7 +10284,7 @@
           ]
         },
         {
-          "text": "按原始天气连续回放到指定时刻，输出用于核对的水面与库存。",
+          "text": "按原始天气连续回放到指定时刻，输出水面、流量与库存。",
           "nodes": [
             "island-watershed-source"
           ]
