@@ -90,6 +90,7 @@ std::array<double, 3> precip_formula(const GenConfig &p_config);
 
 // 将生成结果转换成游戏细包和 stamp.json，先写 <out>.tmp，再改名成 <out>。
 // p_lod_dir 非空：顺带出 p_lod_resolutions 中各档粗版到 <lod_dir>/<节点>.bin，以及第 0 年天气 .wx（天气先写）；空表仍只出 2 km。
+// 只给档位时，粗版和首年天气随岛群包保存，行星总包可以沿用原数据。
 // 进度报在 [p0, p1] 里。p_config_file 只记进 stamp.json。
 struct GroupTimes {
     double generate = 0.0, write = 0.0, lod = 0.0, total = 0.0;

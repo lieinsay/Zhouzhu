@@ -384,7 +384,7 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
         if (p_status) {
             p_status->progress("generate", p_p0 + 0.05 * span, "生成岛群 #" + std::to_string(p_node) + "：布局、地形、水系、气候、天气、聚落、资源");
         }
-        const bool want_lod = !p_lod_dir.empty();
+        const bool want_lod = !p_lod_dir.empty() || !p_lod_resolutions.empty();
         std::vector<gen_export::LodEntry> lods;
         gen_export::WeatherEntry wx;
         auto meta = meta_of(p_planet, p_node);
@@ -499,7 +499,10 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
             if (p_status) {
                 p_status->progress("lod", p_p0 + 0.85 * span, "岛群 #" + std::to_string(p_node) + "：同源粗版 " + std::to_string(lods.size()) + " 档");
             }
-            if (!write_lod_files(p_planet, p_lod_dir, lods, wx, r_error)) {
+            if (p_lod_dir.empty()) {
+                if (!write_file((tmp / "lod.bin").u8string(), gen_export::lods_bin(lods), r_error) ||
+                    !write_file((tmp / "lod-weather.bin").u8string(), gen_export::weather_bin({wx},precip_formula(cfg),{}), r_error)) return false;
+            } else if (!write_lod_files(p_planet, p_lod_dir, lods, wx, r_error)) {
                 return false;
             }
             r_times.lod = now_s() - t2;
@@ -522,7 +525,7 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
         exp.set("exporter", "src/gen_export.cpp");
         stamp.set("export", exp);
         std::vector<std::pair<std::string, double>> secs = { { "generate", r_times.generate }, { "write", r_times.write } };
-        if (!p_lod_dir.empty()) {
+        if (want_lod) {
             secs.push_back({ "lod", r_times.lod });
         }
         stamp.set("seconds", seconds_json(secs));

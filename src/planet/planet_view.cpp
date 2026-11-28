@@ -154,6 +154,18 @@ bool PlanetView::load_planet() {
     }
     // 故事与生存世界按需生成过的粗版：退出再进先覆盖包内旧档；同目录 .wx 交给天气场。
     std::vector<String> extra_weather;
+    const String groups = planet_dir.path_join("groups");
+    const auto group_dir = DirAccess::open(groups);
+    if (group_dir.is_valid()) {
+        for (const String &name : group_dir->get_directories()) {
+            if (!name.is_valid_int()) continue;
+            const String group = groups.path_join(name);
+            const String lod = group.path_join("lod.bin");
+            if (!FileAccess::file_exists(lod) || !add_lod_file(lod)) continue;
+            const String weather_file = group.path_join("lod-weather.bin");
+            if (FileAccess::file_exists(weather_file)) extra_weather.push_back(weather_file);
+        }
+    }
     if (!extra_lods_dir.is_empty() && DirAccess::dir_exists_absolute(ProjectSettings::get_singleton()->globalize_path(extra_lods_dir))) {
         const PackedStringArray files = DirAccess::get_files_at(extra_lods_dir);
         int added = 0;

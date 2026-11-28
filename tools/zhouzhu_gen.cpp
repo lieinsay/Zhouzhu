@@ -3,6 +3,7 @@
 //
 //   zhouzhu_gen group --config <config.tsv> --seed N --node N --out <岛群包目录> [--lod-dir <粗版目录>] [--calendar-day <含日内小数的实际历日>]
 //   zhouzhu_gen group --config <config.tsv> --seed N --nodes a,b,c --out-root <目录> [--lod-dir <粗版目录>]   （一批：行星层只算一回，包在 <目录>/<节点>/）
+//   group 加 --lod-layout <已有 lods.bin>，按每群原有的远景档位从成熟床面重采样。未给 --lod-dir 时，远景随岛群包保存。
 //   zhouzhu_gen lods  --config <config.tsv> --seed N --nodes a,b,c --lod-dir <粗版目录>
 //   zhouzhu_gen world --config <config.tsv> --seed N --world <世界目录>
 //   zhouzhu_gen planet --config <config.tsv> --seed N --out <目录>   （只写 planet.bin / lods.bin / weather.bin，同新建世界时的行星包）
@@ -210,11 +211,23 @@ int main(int argc, char **argv) {
             if (end == value.c_str() || *end || !(calendar_day >= 0 && calendar_day < std::numeric_limits<int>::max())) return usage();
         }
         std::vector<int64_t> nodes = a.count("--nodes") ? parse_nodes(a["--nodes"]) : std::vector<int64_t>{ std::atoll(a["--node"].c_str()) };
+        std::map<int64_t,std::vector<double>> layout;
+        if (a.count("--lod-layout")) {
+            std::string bytes;
+            std::vector<gen_export::LodEntry> entries;
+            if (!gen_core::read_file(a["--lod-layout"],bytes) || !parse_lods(bytes,entries,error)) {
+                std::fprintf(stderr,"读不了粗版档位 %s：%s\n",a["--lod-layout"].c_str(),error.c_str());
+                return 1;
+            }
+            for (const auto &entry:entries) layout[entry.node].push_back(entry.res_m);
+        }
         int failed = 0;
         for (int64_t node : nodes) {
             const std::string out = a.count("--out-root") ? a["--out-root"] + "/" + std::to_string(node) : a["--out"];
             gen_core::GroupTimes t;
-            if (!gen_core::make_group(*ps, node, out, a.count("--lod-dir") ? a["--lod-dir"] : std::string(), a["--config"], nullptr, 0.0, 1.0, t, error, {}, calendar_day)) {
+            auto &resolutions=layout[node];
+            if (a.count("--lod-layout") && resolutions.empty()) resolutions.push_back(2000.);
+            if (!gen_core::make_group(*ps, node, out, a.count("--lod-dir") ? a["--lod-dir"] : std::string(), a["--config"], nullptr, 0.0, 1.0, t, error, resolutions, calendar_day)) {
                 std::fprintf(stderr, "#%lld: %s\n", static_cast<long long>(node), error.c_str());
                 failed++;
                 continue;
