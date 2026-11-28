@@ -1,0 +1,99 @@
+{
+  "seed": 42,
+  "native_island_counts_validated_from_current_planet": 254092,
+  "native_layout_catalog_groups": 8000,
+  "recorded_resolution_catalog_sha256": "789b0c461131c6df4d183833fc309367c649f7ef44e86f9b0874007103c23065",
+  "group_counts_by_recorded_native_spacing": [
+    {
+      "spacing_m": 100,
+      "groups": 7386,
+      "islands": 225628,
+      "smallest_target_area_node": 6859,
+      "minimum_island_target_in_native_cell_areas": 41.7179
+    },
+    {
+      "spacing_m": 200,
+      "groups": 610,
+      "islands": 28210,
+      "smallest_target_area_node": 4625,
+      "minimum_island_target_in_native_cell_areas": 58.8759
+    },
+    {
+      "spacing_m": 400,
+      "groups": 4,
+      "islands": 254,
+      "smallest_target_area_node": 3793,
+      "minimum_island_target_in_native_cell_areas": 228.157
+    }
+  ],
+  "exact_native_terrain_cases": [
+    {
+      "node": 3706,
+      "native_spacing_m": 400,
+      "source_islands": 80,
+      "same_land_cell_count_as_historical_footprint": true,
+      "land_vertices": 177065,
+      "minimum_complete_native_land_quads": 229,
+      "minimum_quad_island": 79,
+      "land_vertices_of_minimum_quad_island": 266,
+      "without_hydraulic_quads": []
+    },
+    {
+      "node": 3782,
+      "native_spacing_m": 400,
+      "source_islands": 45,
+      "same_land_cell_count_as_historical_footprint": true,
+      "land_vertices": 238005,
+      "minimum_complete_native_land_quads": 914,
+      "minimum_quad_island": 44,
+      "land_vertices_of_minimum_quad_island": 991,
+      "without_hydraulic_quads": []
+    },
+    {
+      "node": 3793,
+      "native_spacing_m": 400,
+      "source_islands": 72,
+      "same_land_cell_count_as_historical_footprint": true,
+      "land_vertices": 155446,
+      "minimum_complete_native_land_quads": 192,
+      "minimum_quad_island": 71,
+      "land_vertices_of_minimum_quad_island": 228,
+      "without_hydraulic_quads": []
+    },
+    {
+      "node": 4625,
+      "native_spacing_m": 200,
+      "source_islands": 80,
+      "same_land_cell_count_as_historical_footprint": true,
+      "land_vertices": 297058,
+      "minimum_complete_native_land_quads": 41,
+      "minimum_quad_island": 79,
+      "land_vertices_of_minimum_quad_island": 59,
+      "without_hydraulic_quads": []
+    },
+    {
+      "node": 6859,
+      "native_spacing_m": 100,
+      "source_islands": 28,
+      "same_land_cell_count_as_historical_footprint": true,
+      "land_vertices": 53290,
+      "minimum_complete_native_land_quads": 28,
+      "minimum_quad_island": 27,
+      "land_vertices_of_minimum_quad_island": 42,
+      "without_hydraulic_quads": []
+    },
+    {
+      "node": 7124,
+      "native_spacing_m": 400,
+      "source_islands": 57,
+      "same_land_cell_count_as_historical_footprint": true,
+      "land_vertices": 136468,
+      "minimum_complete_native_land_quads": 260,
+      "minimum_quad_island": 56,
+      "land_vertices_of_minimum_quad_island": 303,
+      "without_hydraulic_quads": []
+    }
+  ],
+  "selection": "All coarsest recorded groups, and the group with the smallest island target area relative to native cell area in each spacing class.",
+  "total_islands_with_exact_mask_inspection": 362
+}
