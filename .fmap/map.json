@@ -3664,6 +3664,18 @@
       ],
       "since": "e121",
       "parent": "zhouzhu-gen-cli"
+    },
+    {
+      "id": "island-watershed-source",
+      "label": "岛群流域初态",
+      "detail": "整群生成按请求准备流域初态，细网位置依据参考河网和洼地，地形取成槽前的岩土。待接地貌演化、逐日水情及正式发布。",
+      "tag": "生成数据",
+      "evidence": "seed42 的 6068、6320、6312、3773 均通过原生陆地四边形覆盖、有限数值和供水非负检查。6068 岛 1 的网格面积 703.75 km²。",
+      "sources": [
+        "extern/skyisle-gen/core/src/island/generate.cpp",
+        "extern/skyisle-gen/core/src/island/local_watershed.cpp"
+      ],
+      "since": "e133"
     }
   ],
   "edges": [
@@ -7768,6 +7780,14 @@
       "chains": [
         "same-source-story-lods"
       ]
+    },
+    {
+      "from": "skyisle-core",
+      "to": "island-watershed-source",
+      "label": "整群请求与源数据",
+      "chains": [
+        "island-watershed-initial"
+      ]
     }
   ],
   "chains": [
@@ -10216,6 +10236,40 @@
         "world-session",
         "world-session-start",
         "far-group-mesh"
+      ]
+    },
+    {
+      "id": "island-watershed-initial",
+      "title": "按统一规则生成岛群流域初态",
+      "story": "开发者在同一次岛群生成请求里取得各岛的岩土和来水网格，用相同输入契约复核干湿不同的岛群。",
+      "date": "2026-11-28",
+      "color": "#6c9a3b",
+      "commits": "skyisle-gen 1aaaa66",
+      "steps": [
+        {
+          "text": "按世界配置和岛群编号读取行星输入，生成该群成槽前的原生岩土。",
+          "nodes": [
+            "skyisle-core",
+            "island-watershed-source"
+          ]
+        },
+        {
+          "text": "用同一地形的参考河网和气候供水确定加密位置及来水。",
+          "nodes": [
+            "island-watershed-source"
+          ]
+        },
+        {
+          "text": "按陆地网格覆盖各岛，返回岩土、面积与来水初态供演算复核。",
+          "nodes": [
+            "island-watershed-source",
+            "skyisle-core"
+          ]
+        }
+      ],
+      "nodes": [
+        "island-watershed-source",
+        "skyisle-core"
       ]
     }
   ],
@@ -13859,6 +13913,28 @@
         "updated": [
           "map-browser"
         ]
+      }
+    },
+    {
+      "id": "e133",
+      "type": "slice",
+      "date": "2026-11-28",
+      "title": "切片：按统一规则生成岛群流域初态",
+      "summary": "开发者在同一次岛群生成请求里取得各岛的岩土和来水网格，用相同输入契约复核干湿不同的岛群。",
+      "commits": "skyisle-gen 1aaaa66",
+      "chain": "island-watershed-initial",
+      "nodes": [
+        "island-watershed-source",
+        "skyisle-core"
+      ],
+      "info": {
+        "created": [
+          "island-watershed-source"
+        ],
+        "reused": [
+          "skyisle-core"
+        ],
+        "updated": []
       }
     }
   ],
