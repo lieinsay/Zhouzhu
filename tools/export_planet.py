@@ -66,6 +66,7 @@ config.tsv —— 生成器展平后的配置（行星计划 P6e：游戏进程�
         类型：num（数；布尔写 1.0 / 0.0）、vec（逗号分隔的数，可空）、str（字符串；反斜杠、制表符、换行按 C 的写法转义）
         数写成 Python 的 repr（读回与 Python 的浮点逐位相同），次序照展平时的次序
     --config-only：只写这一份（仓库里的 seed42 行星包就这么补上，别的文件不动）。需要能 import 生成器（--generator 或 run 的上上级）。
+    --config-only --island-profile <toml> 从已有行星产物导出指定岛群配置。目标已有 config.tsv 时仅替换其中的 island 行。
 """
 
 import json
@@ -291,7 +292,7 @@ def precip_formula_of(run: Path):
         return (150.0, 4000.0, 1.3)
 
 
-def config_tables(run: Path, generator: Path | None = None) -> dict:
+def config_tables(run: Path, generator: Path | None = None, island_profile: Path | None = None) -> dict:
     """run 的配置按生成器自己的展平函数展开：{"planet": …, "island": …, "engine": …}，各是 {"num": {}, "vec": {}, "str": {}}（config.tsv 的内容）。"""
     root = generator if generator is not None else run.parent.parent
     if str(root) not in sys.path:
@@ -301,6 +302,8 @@ def config_tables(run: Path, generator: Path | None = None) -> dict:
     from skyisle_gen.cli import _ctx_from_run
     from skyisle_gen.island.engine import flat_config
     ctx = _ctx_from_run(str(run))
+    if island_profile is not None:
+        ctx = isl.with_island_profile(ctx, island_profile)
     c = isl.island_config(ctx, [])      # default.toml ← run 的快照（同 island 生成时读的）；顺带把 [engine] 也合好
     return {"planet": E.planet_config(ctx.cfg), "island": {**flat_config(c), "str": {}}, "engine": E.flatten(ctx.cfg.get("engine", {}))}
 
@@ -309,19 +312,33 @@ def _esc(s: str) -> str:
     return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\n", "\\n").replace("\r", "\\r")
 
 
-def write_config(path: Path, tables: dict) -> int:
+def _config_rows(table, fields):
+    for k, v in fields.get("num", {}).items():
+        yield f"{table}\tnum\t{_esc(k)}\t{float(v)!r}"
+    for k, v in fields.get("vec", {}).items():
+        yield f"{table}\tvec\t{_esc(k)}\t{','.join(repr(float(x)) for x in v)}"
+    for k, v in fields.get("str", {}).items():
+        yield f"{table}\tstr\t{_esc(k)}\t{_esc(str(v))}"
+
+
+def write_config(path: Path, tables: dict, island_only: bool = False) -> int:
     """config.tsv（格式见文件头）；先写 .tmp 再改名。返回字节数。"""
-    lines = ["# 生成器展平后的配置（行星计划 P6e；tools/export_planet.py 导出，格式见那个脚本开头），游戏进程内生成读它，别手改。",
-             "# 表\t类型\t键\t值"]
-    for t, d in tables.items():
-        for k, v in d.get("num", {}).items():
-            lines.append(f"{t}\tnum\t{_esc(k)}\t{float(v)!r}")
-        for k, v in d.get("vec", {}).items():
-            lines.append(f"{t}\tvec\t{_esc(k)}\t{','.join(repr(float(x)) for x in v)}")
-        for k, v in d.get("str", {}).items():
-            lines.append(f"{t}\tstr\t{_esc(k)}\t{_esc(str(v))}")
+    if island_only:
+        original = path.read_bytes().splitlines(keepends=True)
+        first = next((i for i, row in enumerate(original) if row.startswith(b"island\t")), None)
+        if first is None:
+            raise ValueError(f"{path} 缺少原有 island 表")
+        newline = b"\r\n" if original[first].endswith(b"\r\n") else b"\n"
+        body = b"".join(row.encode("utf-8") + newline for row in _config_rows("island", tables["island"]))
+        data = b"".join(original[:first]) + body + b"".join(row for row in original[first:] if not row.startswith(b"island\t"))
+    else:
+        lines = ["# 生成器展平后的配置（行星计划 P6e；tools/export_planet.py 导出，格式见那个脚本开头），游戏进程内生成读它，别手改。",
+                 "# 表\t类型\t键\t值"]
+        for table, fields in tables.items():
+            lines.extend(_config_rows(table, fields))
+        data = ("\n".join(lines) + "\n").encode("utf-8")
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    tmp.write_bytes(data)
     tmp.replace(path)
     return path.stat().st_size
 
@@ -349,7 +366,7 @@ def main():
     if len(args) < 2:
         print(__doc__)
         return 2
-    opt = {"--lod-res": "2000", "--near": None, "--near-res": "500", "--near-radius": "600", "--generator": None, "--fine": None, "--config-only": None}
+    opt = {"--lod-res": "2000", "--near": None, "--near-res": "500", "--near-radius": "600", "--generator": None, "--fine": None, "--config-only": None, "--island-profile": None}
     i = 2
     while i < len(args):
         if args[i] == "--config-only":
@@ -361,9 +378,14 @@ def main():
     if opt["--config-only"]:
         dst = Path(args[1])
         dst.mkdir(parents=True, exist_ok=True)
-        n = write_config(dst / "config.tsv", config_tables(Path(args[0]), Path(opt["--generator"]) if opt["--generator"] else None))
+        path = dst / "config.tsv"
+        profile = Path(opt["--island-profile"]) if opt["--island-profile"] else None
+        tables = config_tables(Path(args[0]), Path(opt["--generator"]) if opt["--generator"] else None, profile)
+        n = write_config(path, tables, island_only=profile is not None and path.exists())
         print(f"{dst / 'config.tsv'}: {n / 1e3:.1f} kB")
         return 0
+    if opt["--island-profile"]:
+        raise ValueError("--island-profile 用于 --config-only 的岛群层更新")
     return export_planet(Path(args[0]), Path(args[1]), opt)
 
 

@@ -10,7 +10,8 @@ root = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(root / "tools"))
 from local_watershed_kernel import core
 from skyisle_gen.cli import _ctx_from_run
-from skyisle_gen.island import generate
+from skyisle_gen.config import CONFIG_DIR
+from skyisle_gen.island import generate, with_island_profile
 
 
 SAMPLES = {
@@ -33,6 +34,76 @@ def measure(mesh, points):
     return results
 
 
+def retained_lake(mesh, state, stage, volume, point):
+    """按固定测点所在的地形洼地、真实水头和过水边积分坎下库存。"""
+    nodes = state["nodes"]
+    ground = nodes[:, 2] + nodes[:, 3]
+    tri = state["triangles"]
+    anchor = int(np.argmin(np.sum((nodes[:, :2] - point)**2, axis=1)))
+    depression = mesh.depression_at(anchor)
+    spill = depression["spill_level_m"]
+    report = dict(point=list(point), vertex=nodes[anchor, :2].tolist(), spill_m=spill,
+                  relief_m=spill - ground[anchor], capacity_m3=0., retained_at_vertex_m3=0.,
+                  basin_water_below_spill_m3=0., connected_wet_area_m2=0.)
+    if not len(depression["nodes"]):
+        return report
+    member = np.zeros(len(nodes), dtype=bool)
+    member[depression["nodes"]] = True
+    faces = tri[member[tri[:, :3]].any(axis=1)]
+    owner = faces[:, 3]
+    corners = faces[:, :3]
+    raw = np.zeros((len(faces), 14))
+    raw[:, 0] = owner  # 透传单元号，供积分归属
+    raw[:, 1] = 2
+    vertices = raw[:, 2:].reshape(-1, 3, 4)
+    vertices[:, :, :2] = nodes[corners, :2]
+    vertices[:, :, 2] = ground[corners]
+
+    def integrate(head):
+        vertices[:, :, 3] = head
+        wet = core.watershed_wet_faces(raw)
+        pts = wet[:, 2:].reshape(-1, 3, 4)
+        a, b, c = pts.transpose(1, 0, 2)
+        area = .5 * np.abs((b[:, 0]-a[:, 0])*(c[:, 1]-a[:, 1]) - (b[:, 1]-a[:, 1])*(c[:, 0]-a[:, 0]))
+        depth = (pts[:, :, 3] - pts[:, :, 2]).mean(axis=1)
+        cells = wet[:, 0].astype(int)
+        return (np.bincount(cells, weights=area*depth, minlength=len(stage)),
+                np.bincount(cells, weights=area, minlength=len(stage)))
+
+    capacity, _ = integrate(spill)
+    capped = np.minimum(stage, spill)
+    water, wet_area = integrate(np.where(volume[owner] > 0, capped[owner], ground[corners].min(axis=1))[:, None])
+    np.testing.assert_array_less(water, np.minimum(capacity, volume) + 1e-6 + 1e-9 * volume)
+    report.update(capacity_m3=float(capacity.sum()), basin_water_below_spill_m3=float(water.sum()))
+    a, b, u, v = state["faces"].T
+    inner = (b >= 0) & (member[u] | member[v])
+    a, b, u, v = a[inner], b[inner], u[inner], v[inner]
+    open_edge = ((water[a] > 0) & (water[b] > 0) &
+                 (np.minimum(capped[a], capped[b]) > np.minimum(ground[u], ground[v]) + 1e-9))
+    adjacent = {}
+    for left, right in zip(a[open_edge], b[open_edge]):
+        adjacent.setdefault(left, []).append(right)
+        adjacent.setdefault(right, []).append(left)
+    touching = np.unique(owner[np.any(corners == anchor, axis=1)])
+    visited = set()
+    for start in touching[(water[touching] > 0) & (capped[touching] > ground[anchor] + 1e-9)]:
+        if start in visited:
+            continue
+        pending, component = [start], []
+        visited.add(start)
+        while pending:
+            cell = pending.pop()
+            component.append(cell)
+            for other in adjacent.get(cell, ()):
+                if other not in visited:
+                    visited.add(other)
+                    pending.append(other)
+        stock = float(water[component].sum())
+        if stock > report["retained_at_vertex_m3"]:
+            report.update(retained_at_vertex_m3=stock, connected_wet_area_m2=float(wet_area[component].sum()))
+    return report
+
+
 def main():
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--run", required=True, type=Path, help="保存原始行星阶段的 seed42 目录")
@@ -41,26 +112,18 @@ def main():
     args.add_argument("--output", type=Path)
     options = args.parse_args()
     island, points = SAMPLES[options.node]
-    ctx = _ctx_from_run(str(options.run))
+    ctx = with_island_profile(_ctx_from_run(str(options.run)), CONFIG_DIR / "watershed_group.toml")
     if ctx.seed != 42:
         args.error("测点属于种子 42")
 
-    profile = [
-        "watershed.regional_folds=true", "watershed.fold_coupled=true", "watershed.fold_inherited_phase=true",
-        "watershed.fold_growth_years=100000", "surface.karst=1", "surface.window_yr=200000", "surface.dt_yr=250",
-        "local.loose_repose=1", "local.submerged_bedload=1", "local.passage_side_m=1.21",
-        "local.passage_manning_n=0.035", "local.covered_flux_m_s=0.0000065", "local.survey_wetted_width=1",
-        "local.lateral_mode=2", "local.lateral_ratio=1", "local.lateral_support_m=100", "local.water_threads=3",
-    ]
-    formation = {}
+    profile = ctx.cfg["island"]["watershed"]
     if options.opening:
-        formation = dict(watershed_formation_spinup=3, watershed_detail_refinement=4, watershed_replay=dict(
-            day=85, seconds=7.5 * 3600, max_step_seconds=10800., specific_yield=.2,
-            ground_speed_m_s=230. / 3600.,
-            seep_m_day=[0., np.sqrt(1e-9 * 6e-6) * 86400., np.sqrt(1.66e-10 * 1.06e-8) * 86400., .03, .03, 0.]))
+        formation = dict(watershed_replay=dict(day=85, seconds=7.5 * 3600))
+    else:
+        formation = dict(watershed_refinement=profile["group_refinement"], watershed_years=profile["weather_years"])
     group = generate(ctx, options.node, steps=4, write=False,
-                     sets=["island." + entry for entry in profile] + ["engine.threads=3"],
-                     watershed_rock_islands=[island], watershed_refinement=2, watershed_years=6, **formation)
+                     sets=["engine.threads=3", "island.local.water_threads=3"],
+                     watershed_rock_islands=[island], **formation)
     mesh, = group["watershed_initial"]
     a, b = group["watershed_rock"][0]
     support = a["native_support"] & b["native_support"]
@@ -100,6 +163,9 @@ def main():
                 np.ascontiguousarray(group["island_id"]), x, z, spacing, faces, probes)
             report["opening"] = [dict(xz=list(p), bed_m=ground, depth_m=max(0., stage-ground))
                                  for p, (ground, stage) in zip(points, sampled)]
+            state = water["terrain"].state()
+            report["retention"] = [retained_lake(water["terrain"], state, water["moment_stage"], water["moment_volume"], p)
+                                   for p in points]
     output = json.dumps(report, indent=2, ensure_ascii=False)
     if options.output:
         options.output.write_text(output + "\n", encoding="utf8")
