@@ -23,6 +23,26 @@ SAMPLES = {
 SAMPLES_BY_SEED = {42: SAMPLES, 2026: {6312: (0, [(12150., 16650.), (8500., 16900.)])}}
 
 
+def boundary_discharge(state, flux):
+    """当刻穿过真实水力网格边界的有向面流量。单条边长与河道横断湿宽分别量取。"""
+    faces = state["faces"]
+    flux = np.asarray(flux)
+    if len(flux) != len(faces) or not np.isfinite(flux).all():
+        raise ValueError("缺少当刻的水力面流量")
+    boundary = np.flatnonzero(faces[:, 1] < 0)
+    q = flux[boundary]
+    outgoing = np.flatnonzero(q > 0.)
+    result = dict(boundary_faces=len(boundary), outflow_faces=len(outgoing),
+                  surface_outflow_m3_s=float(q[q > 0.].sum()), surface_inflow_m3_s=float((-q[q < 0.]).sum()))
+    if len(outgoing):
+        face = boundary[outgoing[np.argmax(q[outgoing])]]
+        ends = state["nodes"][faces[face, 2:4], :2]
+        result["strongest_outlet_face"] = dict(midpoint_xz_m=ends.mean(axis=0).tolist(),
+                                               edge_length_m=float(np.linalg.norm(ends[1] - ends[0])),
+                                               outflow_m3_s=float(flux[face]))
+    return result
+
+
 def measure(mesh, points):
     vertices = mesh.state()["nodes"]
     results = []
@@ -263,6 +283,8 @@ def main():
                       water_budget={k: water[k] for k in ("day", "seconds", "input_m3", "final_m3", "outlet_m3", "residual_m3")})
         if options.sediment:
             report["sediment"] = sediment_budget(bed, points)
+        state = water["terrain"].state()
+        report["boundary_discharge"] = boundary_discharge(state, water["moment_flow"])
         if points:
             raster = group["json"]["raster"]
             spacing = raster["res_m"]
@@ -274,7 +296,6 @@ def main():
                 np.ascontiguousarray(group["island_id"]), x, z, spacing, faces, probes)
             report["opening"] = [dict(xz=list(p), bed_m=ground, depth_m=max(0., stage-ground))
                                  for p, (ground, stage) in zip(points, sampled)]
-            state = water["terrain"].state()
             report["retention"] = [retained_lake(water["terrain"], state, water["moment_stage"], water["moment_volume"], p)
                                    for p in points]
             lakes = water["terrain"].retained_lakes(water["moment_stage"], water["moment_volume"], water["moment_flow"])
