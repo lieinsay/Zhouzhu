@@ -5,7 +5,9 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 #include <list>
+#include <optional>
 #include <sstream>
 #include <stdexcept>
 #include <utility>
@@ -147,9 +149,8 @@ std::vector<gen_export::LodEntry> group_lods(int64_t p_node, const isl::Group &p
 }
 
 static isl::GeneratedGroup generate_group_impl(const PlanetState &p_planet, int64_t p_node, std::vector<gen_export::LodEntry> *r_lods,
-        gen_export::WeatherEntry *r_weather, const std::vector<double> &p_resolutions) {
+        gen_export::WeatherEntry *r_weather, const std::vector<double> &p_resolutions, isl::GenerationOptions options = {}) {
     const GenConfig &cfg = p_planet.config;
-    isl::GenerationOptions options;
     options.threads = cfg.threads();
     if (r_lods) {
         options.lod_resolutions_m = group_lod_resolutions(p_resolutions);
@@ -341,10 +342,36 @@ void clear_planet_states() {
     g_cache.remove_if([](const CacheEntry &e) { return bool(e.state); });
 }
 
+static isl::Group group_weather_source(const GenConfig &cfg, uint64_t seed, int node, double rim_m) {
+    const auto planet = planet_state(cfg,seed);
+    isl::Group group;
+    group.inp = inputs_of(*planet,node,false);
+    group.clim = isl::build_climate(group.inp,planet->view,cfg.island);
+    group.daily = isl::daily_curves(group.clim,group.inp);
+    group.wparams = isl::season_params(group.clim,cfg.island);
+    group.islands.resize(1);
+    group.islands[0].rim_j = rim_m;
+    group.year = 0;
+    return group;
+}
+
+void extend_group_weather(const GenConfig &cfg, uint64_t seed, int node, double rim_m, isl::LocalWaterForcing &weather, size_t days) {
+    if (days <= weather.rain_mm.size()) return;
+    const auto group=group_weather_source(cfg,seed,node,rim_m);
+    isl::extend_watershed_weather(weather,group,cfg.island,days);
+}
+
+isl::WeatherYear group_weather_year(const GenConfig &cfg, uint64_t seed, int node, double rim_m, int year) {
+    const auto group=group_weather_source(cfg,seed,node,rim_m);
+    skyisle::Rng rng=isl::part_rng(group.inp,"weather:"+std::to_string(year));
+    return isl::simulate_year(rng,group.clim,group.daily,group.wparams,group.inp.height_m,cfg.island,rim_m,group.inp.lapse_c_per_km);
+}
+
 // ---------------------------------------------------------------- 一群
 
 bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &p_out_dir, const std::string &p_lod_dir, const std::string &p_config_file,
-        GenStatus *p_status, double p_p0, double p_p1, GroupTimes &r_times, std::string &r_error, const std::vector<double> &p_lod_resolutions) {
+        GenStatus *p_status, double p_p0, double p_p1, GroupTimes &r_times, std::string &r_error, const std::vector<double> &p_lod_resolutions,
+        double p_calendar_day) {
     const GenConfig &cfg = p_planet.config;
     const int64_t n_nodes = int64_t(p_planet.world.islands.n());
     if (p_node < 0 || p_node >= n_nodes) {
@@ -360,39 +387,80 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
         const bool want_lod = !p_lod_dir.empty();
         std::vector<gen_export::LodEntry> lods;
         gen_export::WeatherEntry wx;
-        auto result = generate_group_impl(p_planet, p_node, want_lod ? &lods : nullptr, want_lod ? &wx : nullptr, p_lod_resolutions);
-        result.watershed_initial.clear();
-        result.watershed_rock.clear();
+        auto meta = meta_of(p_planet, p_node);
+        const fs::path out = upath(p_out_dir);
+        if (out.filename().empty() || out.filename()=="." || out.filename()=="..") throw std::invalid_argument("岛群输出需要独立目录");
+        std::error_code ec;
+        if (!out.parent_path().empty()) fs::create_directories(out.parent_path());
+        fs::path tmp;
+        const auto tick=std::chrono::steady_clock::now().time_since_epoch().count();
+        for (unsigned sequence=0;;++sequence) {
+            tmp=out.parent_path()/upath(out.filename().u8string()+".tmp-"+std::to_string(tick)+"-"+std::to_string(sequence));
+            if (fs::create_directory(tmp)) break;
+        }
+        struct PendingGroup {
+            fs::path dir;
+            ~PendingGroup() { if (!dir.empty()) { std::error_code ignore; fs::remove_all(dir,ignore); } }
+        } pending{tmp};
+        const auto dir = tmp / "watershed";
+        const auto save = [&](const std::string &name, const std::string &data) {
+            if (!write_file((dir / name).u8string(), data, r_error)) throw std::runtime_error(r_error);
+            return gen_export::watershed_checksum(reinterpret_cast<const uint8_t *>(data.data()), data.size());
+        };
+        uint32_t weather_checksum = 0;
+        std::optional<isl::LocalWaterForcing> extended_weather;
+        isl::GenerationOptions options;
+        options.receive_watershed_bed = [&](const isl::Group &group, const isl::WatershedBed &bed, const isl::LocalWaterForcing &source) {
+            if (meta.watershed_islands.empty()) {
+                fs::create_directories(dir);
+                save("config.tsv", cfg.text);
+                if (!(p_calendar_day >= 0 && p_calendar_day < std::numeric_limits<int>::max())) throw std::invalid_argument("水文历日无效");
+                if (p_calendar_day >= double(source.rain_mm.size())) {
+                    extended_weather = source;
+                    isl::extend_watershed_weather(*extended_weather,group,cfg.island,size_t(p_calendar_day)+1);
+                }
+                weather_checksum = save("weather.bin", gen_export::watershed_weather_bin(extended_weather ? *extended_weather : source,p_node,cfg));
+            }
+            const auto &weather = extended_weather ? *extended_weather : source;
+            const int island = bed.terrain.island;
+            const auto suffix = "-" + std::to_string(island) + ".bin";
+            const auto bed_checksum = save("bed" + suffix, gen_export::watershed_bed_bin(bed,p_node,cfg));
+            const int day = int(p_calendar_day);
+            const auto at = isl::watershed_moment(cfg.island, day, (p_calendar_day-day)*weather.day_seconds);
+            const auto state = isl::replay_watershed(bed.terrain,bed.forming_config,weather,at);
+            gen_export::project_watershed_grid(group,state,meta);
+            save("state" + suffix, gen_export::watershed_checkpoint_bin(state,p_node,cfg,bed_checksum,weather_checksum));
+            meta.watershed_islands.push_back(island);
+            meta.watershed_day = p_calendar_day;
+        };
+        const bool detailed = cfg.generates_watersheds();
+        auto result = generate_group_impl(p_planet, p_node, want_lod && !detailed ? &lods : nullptr, want_lod ? &wx : nullptr, p_lod_resolutions, std::move(options));
+        auto &group=result.group;
+        for (size_t k=0;!meta.watershed_grid.empty() && k<group.height.size();++k) {
+            const int id=group.island_id.v[k];
+            if (id<0 || !std::isfinite(meta.watershed_peaks[id])) continue;
+            if (meta.watershed_grid[k].lith<0) meta.watershed_peaks[id]=std::max(meta.watershed_peaks[id],group.height.v[k]);
+            if ((group.landcover.v[k]==10 || group.landcover.v[k]==11) && group.landcover_before_water.size())
+                group.landcover.v[k]=group.landcover_before_water.v[k];
+        }
+        for (int id:meta.watershed_islands) group.islands.at(id).peak_j=skyisle::pyround(meta.watershed_peaks[id],1);
         r_times.generate = now_s() - t0;
         const double t1 = now_s();
         if (p_status) {
-            p_status->progress("export", p_p0 + 0.6 * span,
-                    "岛群 #" + std::to_string(p_node) + "：导出游戏的包（terrain.bin、world.json、sites.tsv、weather.tsv、resources.tsv、rivers.tsv、lakes.tsv）");
+            p_status->progress("export", p_p0 + 0.6 * span, "导出岛群 #" + std::to_string(p_node));
         }
-        auto meta = meta_of(p_planet, p_node);
-        for (const auto &bed : result.watershed_beds) meta.watershed_islands.push_back(bed.terrain.island);
-        const gen_export::GroupFiles files = gen_export::group_files(result.group, meta);
-        const fs::path out = upath(p_out_dir);
-        const fs::path tmp = out.parent_path() / (out.filename().u8string() + ".tmp");
-        std::error_code ec;
-        fs::remove_all(tmp, ec);
-        fs::create_directories(tmp, ec);
-        if (ec) {
-            r_error = "建不了目录 " + tmp.u8string() + "：" + ec.message();
-            return false;
-        }
-        if (!result.watershed_beds.empty()) {
-            const auto dir = tmp / "watershed";
-            fs::create_directories(dir);
-            if (!result.watershed_weather) throw std::logic_error("生成了流域床面但缺少同源天气");
-            if (!write_file((dir / "config.tsv").u8string(), cfg.text, r_error)) return false;
-            if (!write_file((dir / "weather.bin").u8string(),
-                    gen_export::watershed_weather_bin(*result.watershed_weather,p_node,cfg),r_error)) return false;
-            for (auto &bed : result.watershed_beds) {
-                const auto name = "bed-" + std::to_string(bed.terrain.island) + ".bin";
-                if (!write_file((dir / name).u8string(),gen_export::watershed_bed_bin(bed,p_node,cfg),r_error)) return false;
-                bed = {};
+        const gen_export::GroupFiles files = gen_export::group_files(group, meta);
+        if (want_lod && detailed) {
+            std::vector<uint8_t> covered(group.islands.size());
+            for (int id:meta.watershed_islands) covered[id]=1;
+            for (size_t k=0;k<group.height.size();++k) {
+                const int id=group.island_id.v[k];
+                if (id<0 || !covered[id]) continue;
+                const auto &cell=meta.watershed_grid[k];
+                if (cell.lith>=0) group.height.v[k]=cell.height;
+                group.lake.v[k]=cell.wet;
             }
+            lods=group_lods(p_node,group,p_lod_resolutions);
         }
         const std::pair<const char *, const std::string *> parts[] = { { "terrain.bin", &files.terrain_bin }, { "weather.tsv", &files.weather_tsv },
             { "world.json", &files.world_json }, { "sites.tsv", &files.sites_tsv }, { "resources.tsv", &files.resources_tsv }, { "rivers.tsv", &files.rivers_tsv },
@@ -447,12 +515,22 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
                 return false;
             }
         }
-        fs::remove_all(out, ec);
+        fs::path previous=tmp;
+        previous+=".previous";
+        const bool replacing=fs::exists(out);
+        if (replacing && !fs::is_directory(out)) throw std::invalid_argument("岛群输出路径已有同名文件");
+        if (replacing) fs::rename(out,previous);
         fs::rename(tmp, out, ec);
         if (ec) {
             r_error = "改不了名 " + tmp.u8string() + " → " + out.u8string() + "：" + ec.message();
+            if (replacing) {
+                fs::rename(previous,out,ec);
+                if (ec) r_error += "；旧包保存在 " + previous.u8string();
+            }
             return false;
         }
+        pending.dir.clear();
+        if (replacing) fs::remove_all(previous,ec);
         r_times.total = now_s() - t0;
         return true;
     } catch (const std::exception &e) {

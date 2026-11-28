@@ -1,4 +1,5 @@
 #include "gen_export.h"
+#include "skyisle/island/strat.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -546,9 +547,13 @@ struct Raster {
     double ky(int i) const { return oy_km - (double(i) + 0.5) * res_km(); }
 };
 
-std::string terrain_bin(const isl::Group &g, const Raster &R, const std::vector<int32_t> &island, std::vector<double> &r_inside) {
+std::string terrain_bin(const isl::Group &g, const Raster &R, const std::vector<int32_t> &island, const GroupMeta &meta, std::vector<double> &r_inside) {
     const int H = g.H, W = g.W;
     const size_t n = size_t(H) * size_t(W);
+    std::vector<uint8_t> watershed(g.islands.size());
+    for (int id:meta.watershed_islands) watershed.at(id)=1;
+    if (!meta.watershed_islands.empty() && meta.watershed_grid.size()!=n) throw std::invalid_argument("流域原生栅格没有完整投影");
+    const auto covered=[&](size_t q) { return !meta.watershed_islands.empty() && island[q]>=0 && watershed[size_t(island[q])]; };
     std::vector<uint8_t> land(n), notland(n);
     for (size_t q = 0; q < n; q++) {
         land[q] = island[q] >= 0 ? 1 : 0;
@@ -557,10 +562,11 @@ std::string terrain_bin(const isl::Group &g, const Raster &R, const std::vector<
     // terrain.npz 里 height / flowacc_km2 / river_width_m / river_depth_m 存 float32；读出来 astype(float64)
     std::vector<double> height(n), ref(n);
     for (size_t q = 0; q < n; q++) {
-        height[q] = double(float(g.height.v[q]));
+        height[q] = covered(q) && meta.watershed_grid[q].lith>=0 ? meta.watershed_grid[q].height : double(float(g.height.v[q]));
         ref[q] = double(float(g.acc_km2.v[q]));
     }
-    const std::vector<uint8_t> flow = flow_directions_from_acc(height, island, ref, H, W, R.res);
+    auto flow = flow_directions_from_acc(height, island, ref, H, W, R.res);
+    for (size_t q=0;q<n;++q) if (covered(q)) { flow[q]=0; ref[q]=0; }
     // 虚空格取最近陆地格：高程与岛号都外推
     std::vector<int32_t> ri, ci;
     scipy_nd::feature_transform(notland.data(), H, W, ri, ci);
@@ -605,7 +611,7 @@ std::string terrain_bin(const isl::Group &g, const Raster &R, const std::vector<
         put<uint8_t>(out, g.landcover.v[q]);
     }
     for (size_t q = 0; q < n; q++) {
-        put<uint8_t>(out, g.stream.v[q] > 0 ? 1 : 0);
+        put<uint8_t>(out, covered(q) ? meta.watershed_grid[q].wet : uint8_t(g.stream.v[q] > 0));
     }
     put_bytes(out, flow.data(), n);
     for (size_t q = 0; q < n; q++) {
@@ -613,13 +619,13 @@ std::string terrain_bin(const isl::Group &g, const Raster &R, const std::vector<
     }
     // np.where(land, f32, 0) * 10.0：float32 的乘法与 rint（NEP 50）
     for (size_t q = 0; q < n; q++) {
-        const float w = land[q] ? float(g.width_m.v[q]) : 0.0f;
+        const float w = land[q] && !covered(q) ? float(g.width_m.v[q]) : 0.0f;
         float v = std::nearbyint(w * 10.0f);
         v = v < 0.0f ? 0.0f : (v > 65535.0f ? 65535.0f : v);
         put<uint16_t>(out, uint16_t(v));
     }
     for (size_t q = 0; q < n; q++) {
-        const float d = land[q] ? float(g.depth_m.v[q]) : 0.0f;
+        const float d = land[q] && !covered(q) ? float(g.depth_m.v[q]) : 0.0f;
         float v = std::nearbyint(d * 100.0f);
         v = v < 0.0f ? 0.0f : (v > 65535.0f ? 65535.0f : v);
         put<uint16_t>(out, uint16_t(v));
@@ -637,7 +643,7 @@ std::string terrain_bin(const isl::Group &g, const Raster &R, const std::vector<
         put<uint16_t>(out, uint16_t(land[q] && p >= 0 ? p + 1 : 0));
     }
     if (landscape) {
-        for (size_t q = 0; q < n; q++) put<uint8_t>(out, g.lith.v[q]);
+        for (size_t q = 0; q < n; q++) put<uint8_t>(out, covered(q) && meta.watershed_grid[q].lith>=0 ? uint8_t(meta.watershed_grid[q].lith) : g.lith.v[q]);
         for (size_t q = 0; q < n; q++) put<uint8_t>(out, g.rockwall_dir.v[q]);
         for (size_t q = 0; q < n; q++) put<float>(out, float(g.rockwall_m.v[q]));
     }
@@ -712,6 +718,42 @@ Json place_row(const Json &p_item, const std::vector<const char *> &p_fields, bo
 
 } // namespace
 
+void project_watershed_grid(const isl::Group &group, const isl::WatershedReplay &state, GroupMeta &meta) {
+    const auto &mesh=state.terrain;
+    const double spacing=group.res_km*1000.;
+    const double x0=1000.*group.x0+spacing*.5,z0=-1000.*group.y0+spacing*.5;
+    auto &grid=meta.watershed_grid;
+    if (grid.empty()) grid.resize(group.height.size());
+    if (meta.watershed_peaks.empty()) meta.watershed_peaks.assign(group.islands.size(),-std::numeric_limits<double>::infinity());
+    double &peak=meta.watershed_peaks.at(mesh.island);
+    if (grid.size()!=group.height.size()) throw std::invalid_argument("流域栅格范围不一致");
+    for (const auto &v:mesh.nodes) {
+        peak=std::max(peak,v.rock+v.soil);
+        const double col=(v.x-x0)/spacing,row=(v.z-z0)/spacing;
+        const int c=int(std::round(col)),r=int(std::round(row));
+        if (std::abs(col-c)>1e-7 || std::abs(row-r)>1e-7) continue;
+        if (r<0 || r>=group.H || c<0 || c>=group.W || group.island_id(r,c)!=mesh.island)
+            throw std::invalid_argument("成熟地貌格心不在原生岛岸内");
+        auto &sample=grid[size_t(r)*group.W+c];
+        sample.height=float(v.rock+v.soil);
+        sample.lith=isl::lith_at(v.rock,v.top,v.floor,mesh.strat);
+    }
+    const auto &water=state.water;
+    const auto faces=isl::local_flow_surface(mesh,water.moment_stage,water.moment_volume,water.moment_flow);
+    std::vector<isl::WaterBedFace> wet;
+    for (const auto &face:faces) {
+        if (face.kind==3) continue;
+        wet.clear();
+        isl::append_wet_faces(face,0.,wet);
+        for (const auto &triangle:wet) {
+            const auto &v=triangle.v;
+            const int c=int(std::floor(((v[0].x+v[1].x+v[2].x)/3.-x0)/spacing+.5));
+            const int r=int(std::floor(((v[0].z+v[1].z+v[2].z)/3.-z0)/spacing+.5));
+            if (r>=0 && r<group.H && c>=0 && c<group.W && group.island_id(r,c)==mesh.island) grid[size_t(r)*group.W+c].wet=1;
+        }
+    }
+}
+
 GroupFiles group_files(const isl::Group &g, const GroupMeta &m) {
     GroupFiles F;
     Raster R;
@@ -728,7 +770,7 @@ GroupFiles group_files(const isl::Group &g, const GroupMeta &m) {
 
     // ---- terrain.bin
     std::vector<double> inside;
-    F.terrain_bin = terrain_bin(g, R, island, inside);
+    F.terrain_bin = terrain_bin(g, R, island, m, inside);
 
     // 源河网独立于栅格量化；q_bf 的单年最大值不用于固定河槽。
     if (!g.has_rnet || g.rnet.basins.empty()) throw std::runtime_error("缺少源河网及逐日流域数据");
@@ -843,12 +885,14 @@ GroupFiles group_files(const isl::Group &g, const GroupMeta &m) {
         hydro.set("capture_topographic_v1",m.capture_topographic);
         hydro.set("capture_topographic_passes",m.capture_passes);
         hydro.set("reach_geometry_v1",m.reach_geometry);
-        hydro.set("sediment_evolution","mass_only");
+        hydro.set("sediment_evolution",m.watershed_islands.empty() ? "mass_only" : "local_watershed");
         if (!m.watershed_islands.empty()) {
             Json ids = Json::arr();
             for (int island : m.watershed_islands) ids.push(island);
             hydro.set("watershed_source_version",1);
             hydro.set("watershed_source_islands",ids);
+            hydro.set("watershed_calendar_day",m.watershed_day);
+            hydro.set("watershed_weather_rim_m",g.islands.front().rim_j);
         }
         world.set("hydro",hydro);
         Json grid = Json::obj();

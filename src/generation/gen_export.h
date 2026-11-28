@@ -16,6 +16,12 @@
 // 格式见两个脚本开头的说明。不含 Godot 头；只做内存里的转换，写盘在 gen_core。
 namespace gen_export {
 
+struct WatershedGridCell {
+    float height = 0;
+    int16_t lith = -1; // 没有地貌三角面经过这个原生格心。
+    uint8_t wet = 0;
+};
+
 // 一群的包要的、Group 里没有的
 struct GroupMeta {
     int64_t node = 0;
@@ -30,7 +36,11 @@ struct GroupMeta {
     bool capture_topographic = false, reach_geometry = false;
     int capture_passes = 1;
     std::vector<int> watershed_islands; // 有成熟床面和逐日天气可供回放的岛号。
+    double watershed_day = 0;
+    std::vector<WatershedGridCell> watershed_grid;
+    std::vector<double> watershed_peaks;
 };
+void project_watershed_grid(const skyisle::island::Group &group, const skyisle::island::WatershedReplay &state, GroupMeta &meta);
 
 // 岛群包的五份（export_skyisle.export）
 struct GroupFiles {

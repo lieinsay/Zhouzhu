@@ -1,7 +1,7 @@
 // 进程内生成的命令行版（行星计划 P6e）：与游戏里跑的是同一份代码（src/generation/gen_core.*、src/generation/gen_export.*，生成器的 C++ 核心库），
 // 不要 Godot、不要 Python。拿来与 Python 那条路（tools/zhouzhu_gen.py）逐字节对照、量速度、离线补包。
 //
-//   zhouzhu_gen group --config <config.tsv> --seed N --node N --out <岛群包目录> [--lod-dir <粗版目录>]
+//   zhouzhu_gen group --config <config.tsv> --seed N --node N --out <岛群包目录> [--lod-dir <粗版目录>] [--calendar-day <含日内小数的实际历日>]
 //   zhouzhu_gen group --config <config.tsv> --seed N --nodes a,b,c --out-root <目录> [--lod-dir <粗版目录>]   （一批：行星层只算一回，包在 <目录>/<节点>/）
 //   zhouzhu_gen lods  --config <config.tsv> --seed N --nodes a,b,c --lod-dir <粗版目录>
 //   zhouzhu_gen world --config <config.tsv> --seed N --world <世界目录>
@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <map>
 #include <string>
 #include <vector>
@@ -201,12 +202,19 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (cmd == "group") {
+        double calendar_day = 0.0;
+        if (a.count("--calendar-day")) {
+            const std::string &value = a["--calendar-day"];
+            char *end = nullptr;
+            calendar_day = std::strtod(value.c_str(), &end);
+            if (end == value.c_str() || *end || !(calendar_day >= 0 && calendar_day < std::numeric_limits<int>::max())) return usage();
+        }
         std::vector<int64_t> nodes = a.count("--nodes") ? parse_nodes(a["--nodes"]) : std::vector<int64_t>{ std::atoll(a["--node"].c_str()) };
         int failed = 0;
         for (int64_t node : nodes) {
             const std::string out = a.count("--out-root") ? a["--out-root"] + "/" + std::to_string(node) : a["--out"];
             gen_core::GroupTimes t;
-            if (!gen_core::make_group(*ps, node, out, a.count("--lod-dir") ? a["--lod-dir"] : std::string(), a["--config"], nullptr, 0.0, 1.0, t, error)) {
+            if (!gen_core::make_group(*ps, node, out, a.count("--lod-dir") ? a["--lod-dir"] : std::string(), a["--config"], nullptr, 0.0, 1.0, t, error, {}, calendar_day)) {
                 std::fprintf(stderr, "#%lld: %s\n", static_cast<long long>(node), error.c_str());
                 failed++;
                 continue;

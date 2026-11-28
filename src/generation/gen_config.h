@@ -15,6 +15,7 @@ struct GenConfig {
     std::string island_sha1; // island 表那几行的 SHA-1
 
     int threads() const;
+    bool generates_watersheds() const { return island.get("watershed.group_refinement", 0) > 0; }
 };
 
 // 读 config.tsv 的原文；出错返回 false、r_error 说哪一行
