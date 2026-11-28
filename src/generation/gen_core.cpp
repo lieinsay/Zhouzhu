@@ -410,6 +410,20 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
         uint32_t weather_checksum = 0;
         std::optional<isl::LocalWaterForcing> extended_weather;
         isl::GenerationOptions options;
+        size_t island_index=0, island_count=0;
+        const auto report_island = [&](int island, const std::string &detail) {
+            if (!p_status) return;
+            if (p_status->cancelled()) throw std::runtime_error("岛群生成已撤销");
+            const double progress = island_count ? double(island_index) / island_count : 0.;
+            p_status->progress("watershed", p_p0 + span*(0.05 + 0.55*progress),
+                    "岛 " + std::to_string(island) + "（" + std::to_string(island_index+1) + "/" +
+                    std::to_string(island_count) + "）" + detail);
+        };
+        if (p_status) options.watershed_progress = [&](size_t index, size_t count, int island, int refinement, double years) {
+            island_index=index;
+            island_count=count;
+            report_island(island, "地貌加密 " + std::to_string(refinement) + " 倍，已演化 " + std::to_string(int64_t(years)) + " 年");
+        };
         options.receive_watershed_bed = [&](const isl::Group &group, const isl::WatershedBed &bed, const isl::LocalWaterForcing &source) {
             if (meta.watershed_islands.empty()) {
                 fs::create_directories(dir);
@@ -423,11 +437,17 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
             }
             const auto &weather = extended_weather ? *extended_weather : source;
             const int island = bed.terrain.island;
+            report_island(island, "保存成熟岩土");
             const auto suffix = "-" + std::to_string(island) + ".bin";
             const auto bed_checksum = save("bed" + suffix, gen_export::watershed_bed_bin(bed,p_node,cfg));
             const int day = int(p_calendar_day);
             const auto at = isl::watershed_moment(cfg.island, day, (p_calendar_day-day)*weather.day_seconds);
-            const auto state = isl::replay_watershed(bed.terrain,bed.forming_config,weather,at);
+            auto state = isl::prepare_watershed_replay(bed.terrain,bed.forming_config,at);
+            std::function<void(int,double,double)> replay_progress;
+            if (p_status) replay_progress = [&](int date,double,double) {
+                report_island(island, "水文回放到第 " + std::to_string(date) + " 天");
+            };
+            isl::seek_watershed(state,bed.forming_config,weather,at,replay_progress);
             gen_export::project_watershed_grid(group,state,meta);
             save("state" + suffix, gen_export::watershed_checkpoint_bin(state,p_node,cfg,bed_checksum,weather_checksum));
             meta.watershed_islands.push_back(island);
@@ -517,6 +537,7 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
         }
         fs::path previous=tmp;
         previous+=".previous";
+        if (p_status && p_status->cancelled()) throw std::runtime_error("岛群生成已撤销");
         const bool replacing=fs::exists(out);
         if (replacing && !fs::is_directory(out)) throw std::invalid_argument("岛群输出路径已有同名文件");
         if (replacing) fs::rename(out,previous);
