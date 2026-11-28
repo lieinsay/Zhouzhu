@@ -16,20 +16,21 @@ std::vector<WaterBedFace> drawable_faces(const WatershedGeometry& source,const R
     std::vector<WaterBedFace> out;
     for(size_t i:source.query_faces(x,z,x+chunk,z+chunk)) {
         const auto& f=source.faces[i];
-        if((f.kind==2)==lakes && chunk_of(f,chunk).packed()==key.packed())
-            skyisle::island::append_wet_faces(f,watershed_render_resolution(f),out);
+        if(chunk_of(f,chunk).packed()==key.packed())
+            skyisle::island::append_water_kind(f,watershed_render_resolution(f),lakes,out);
     }
     return out;
 }
 }
 std::shared_ptr<const WatershedGeometry> watershed_replay_view(const WorldGrid &grid, const skyisle::island::WatershedReplay &state,
-        const std::vector<double> &alluvium, double cover_scale) {
+        const std::vector<double> &alluvium, double cover_scale, const skyisle::island::LocalBasinSurvey *basins) {
     namespace isl = skyisle::island;
     const auto &mesh = state.terrain;
     const auto &water = state.water;
     if (mesh.nodes.empty() || grid.empty()) throw std::invalid_argument("流域显示缺少源三角网或岛群栅格");
     auto view = std::make_shared<WatershedGeometry>();
     view->faces = isl::local_flow_surface(mesh,water.moment_stage,water.moment_volume,water.moment_flow);
+    if (basins) view->retained_lakes=isl::measure_local_lakes(mesh,*basins,water,view->faces);
     const auto currents = isl::local_surface_current(mesh,water.moment_stage,water.moment_volume,water.moment_flow);
     std::vector<std::array<float,5>> appearance;
     std::vector<std::array<uint32_t,3>> corners;

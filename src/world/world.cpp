@@ -997,6 +997,7 @@ Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
         if(level<-1e90)return out;
         out["source_snapshot"]=true;out["slope_runoff"]=kind==3;out["bed"]=bed;out["level"]=level;
         if (watershed_runtime) out["source_calendar_day"] = accepted_watershed_day(island);
+        out["lake"] = kind==2 && level>bed;
         if(surface[3]>=0){out["ground_rock_fraction"]=surface[3];out["ground_fluvial_fraction"]=surface[4];}
         if(level>bed && face && face->current_known) {
             out["current_x_m_s"]=face->flow_x;out["current_z_m_s"]=face->flow_z;
@@ -1086,6 +1087,18 @@ Dictionary GroupWorld::find_lake_near(double p_x, double p_z, double p_radius, d
         out["radius"] = 0.5 * std::hypot(L.max_x - L.min_x, L.max_z - L.min_z) + 0.5 * lakes.cell_m;
         out["status"] = STATUS[L.status];
         out["cells"] = int(L.cell_x.size());
+    }
+    for (const auto &entry:terrain.watershed_sources()) for (const auto &lake:entry.second->retained_lakes) {
+        const double d=std::hypot(lake.x-p_x,lake.z-p_z);
+        if (d>=best || lake.area<p_min_area_m2) continue;
+        best=d;
+        out["id"]=(int64_t(lake.island)<<32)|uint32_t(lake.id);
+        out["island"]=lake.island; out["x"]=lake.x; out["z"]=lake.z;
+        out["level"]=lake.level; out["bottom"]=lake.bottom; out["spill"]=lake.spill;
+        out["area_m2"]=lake.area; out["volume_m3"]=lake.volume; out["cells"]=lake.cells;
+        out["radius"]=std::hypot(std::max(lake.x-lake.min_x,lake.max_x-lake.x),std::max(lake.z-lake.min_z,lake.max_z-lake.z));
+        out["status"]="retained";
+        if (watershed_runtime) out["source_calendar_day"]=accepted_watershed_day(lake.island);
     }
     return out;
 }

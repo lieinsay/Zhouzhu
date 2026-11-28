@@ -1,3 +1,58 @@
+static void check_connected_lake_survey(skyisle::island::LocalMesh terrain) {
+    namespace isl = skyisle::island;
+    for (auto &node : terrain.nodes) {
+        const double col=(node.x-50.)/100., row=(node.z-50.)/100.;
+        node.rock=100.+std::min((col-2.)*(col-2.),(col-4.)*(col-4.))+(row-3.)*(row-3.);
+        node.soil=0.;
+    }
+    const auto mesh=isl::local_hydraulic_mesh(terrain);
+    const auto survey=isl::survey_local_basins(mesh);
+    // 同一溢口内有两个低点。低水时之间的鞍部露出，高水时才成为一个湖。
+    for (double head : {100.5,102.}) {
+        isl::LocalWaterResult water;
+        water.moment_stage.assign(mesh.cells.size(),head);
+        water.moment_volume.assign(mesh.cells.size(),0.);
+        for (const auto &tri : mesh.triangles) {
+            const std::array<double,3> rock={mesh.nodes[tri.a].rock,mesh.nodes[tri.b].rock,mesh.nodes[tri.c].rock};
+            const auto weights=isl::local_wet_vertex_areas(tri,rock,head);
+            for (size_t i=0;i<rock.size();++i) water.moment_volume[tri.cell]+=weights[i]*(head-rock[i]);
+        }
+        auto faces=isl::local_faces(mesh,water.moment_stage);
+        const auto lakes=isl::measure_local_lakes(mesh,survey,water,faces);
+        double measured=0.;
+        for (const auto &lake : lakes) measured+=lake.volume;
+        const double stock=std::accumulate(water.moment_volume.begin(),water.moment_volume.end(),0.);
+        const size_t expected=head<101. ? 2 : 1;
+        check(lakes.size()==expected && std::abs(stock-measured)<1e-7 && stock>0.,
+            head<101. ? "鞍部露出时共用溢口的两个水面独立计量" : "实际水头越过鞍部才合并湖面且保持总库存");
+        check(std::any_of(faces.begin(),faces.end(),[](const auto &f){return f.kind==2;}),
+            "湖泊分类落在实测湿三角面上");
+    }
+    isl::WaterBedFace outlet;
+    outlet.v={isl::WaterBedVertex{0,0,0,3},{2,0,2,3},{0,2,0,3}};
+    outlet.retained_spill=1.;
+    isl::WatershedGeometry geometry;
+    geometry.faces={outlet};
+    geometry.index();
+    int low=0,high=0;
+    geometry.stage(.25,.25,0,&low);
+    geometry.stage(1.5,.25,0,&high);
+    std::array<double,2> area{};
+    double volume=0.;
+    for (bool lake : {false,true}) {
+        std::vector<isl::WaterBedFace> parts;
+        isl::append_water_kind(outlet,0.,lake,parts);
+        for (const auto &part : parts) {
+            const auto &p=part.v;
+            const double a=.5*std::abs((p[1].x-p[0].x)*(p[2].z-p[0].z)-(p[2].x-p[0].x)*(p[1].z-p[0].z));
+            area[lake]+=a;
+            for (const auto &v : p) volume+=a*(v.stage-v.bed)/3.;
+        }
+    }
+    check(low==2 && high==1 && area[0]==.5 && area[1]==1.5 && std::abs(volume-14./3.)<1e-12,
+        "水漫湖口时按床面等高线分开湖与河，场景取样和切面相符且水量守恒");
+}
+
 void test_watershed_archive() try {
     namespace isl = skyisle::island;
     std::string error;
@@ -41,6 +96,7 @@ void test_watershed_archive() try {
     check(gen_export::watershed_bed_bin(restored,17,config)==bytes && forcing.rain_mm==weather.rain_mm &&
             forcing.reference_temp_c==weather.reference_temp_c,"成熟床面、河积物与逐日天气无损往返");
     const auto &a=bed.terrain; const auto &b=restored.terrain;
+    check_connected_lake_survey(b);
     bool same=a.adjacent==b.adjacent && a.offsets==b.offsets && a.edge_index==b.edge_index &&
         a.edges.size()==b.edges.size() && a.faces.size()==b.faces.size() && a.triangles.size()==b.triangles.size();
     for (size_t k=0;same && k<a.nodes.size();++k) same=a.nodes[k].area==b.nodes[k].area && a.nodes[k].boundary==b.nodes[k].boundary;

@@ -133,8 +133,12 @@ WaterKind WorldGround::water_at(double p_x, double p_z) const {
     const double wx = origin_x + p_x, wz = origin_z + p_z;
     const WorldGrid &g = terrain.get_grid();
     const size_t cell = g.nearest_cell(wx, wz);
-    if (terrain.has_watershed_at(g.island[cell])) {
-        return water_depth(p_x, p_z) > 0.0 ? WaterKind::STREAM : WaterKind::NONE;
+    if (const auto *source=terrain.get_watershed_at(g.island[cell])) {
+        int kind=0;
+        const double level=source->stage(wx,wz,g.island[cell],&kind);
+        double bed;
+        if (kind==3 || !terrain.surface(wx,wz,bed) || level<=bed) return WaterKind::NONE;
+        return kind==2 ? WaterKind::POND : WaterKind::STREAM;
     }
     const int cover = g.landcover[cell];
     if (terrain.has_rivers()) {
