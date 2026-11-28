@@ -13,9 +13,9 @@
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/transform3d.hpp>
 
-#include "planet_frame.h"
+#include "planet/planet_frame.h"
 #include "story_start.h"
-#include "world/group_jump.h"
+#include "group_jump.h"
 
 class FarGroups;
 class GroupProvider;

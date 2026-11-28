@@ -37,22 +37,22 @@
 #include <map>
 #include <tuple>
 
-#include "almanac.h"
-#include "planet_data.h"
-#include "story_start.h"
-#include "planet_frame.h"
-#include "planet_weather.h"
-#include "freight.h"
-#include "local_season.h"
-#include "resource_scatter.h"
-#include "resource_sites.h"
-#include "weather.h"
-#include "wild_landing.h"
-#include "world_ground.h"
-#include "world_grid.h"
-#include "world_ledger.h"
-#include "world_sites.h"
-#include "world_terrain.h"
+#include "environment/almanac.h"
+#include "planet/planet_data.h"
+#include "world/story_start.h"
+#include "planet/planet_frame.h"
+#include "environment/planet_weather.h"
+#include "ships/freight.h"
+#include "environment/local_season.h"
+#include "resources/resource_scatter.h"
+#include "resources/resource_sites.h"
+#include "environment/weather.h"
+#include "ships/wild_landing.h"
+#include "terrain/world_ground.h"
+#include "terrain/world_grid.h"
+#include "settlement/world_ledger.h"
+#include "settlement/world_sites.h"
+#include "terrain/world_terrain.h"
 
 namespace {
 

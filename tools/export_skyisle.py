@@ -10,7 +10,7 @@
     python tools/export_skyisle.py --weather <岛群目录> game/planet/seed42/groups/6329
                                    # 只写 weather.tsv（逐日天气与气候参数），别的文件不动
 
-仓库里带的细版（开局那群与它最近的邻群，见 src/story_start.h）在 game/planet/seed42/groups/<节点>/；地貌与聚落 P0 起用本仓库的 C++ 路导
+仓库里带的细版（开局那群与它最近的邻群，见 src/world/story_start.h）在 game/planet/seed42/groups/<节点>/；地貌与聚落 P0 起用本仓库的 C++ 路导
 （build/Debug/zhouzhu_gen.exe group --config game/planet/seed42/config.tsv --seed 42 --nodes 6329,6327 --out-root game/planet/seed42/groups，
 与这里逐字节相同，见 tools/zhouzhu_gen.cpp），这个脚本留作对照。
 
@@ -47,7 +47,7 @@ terrain.bin —— 栅格，小端，行主序（行号随 z 增大，即自北�
     河道据此下切），导出的高程上重算的 D8 会把整片流域改道。下游格的汇流 = 本格 + 各上游格的汇流，所以按汇流从大到小，
     每格挑一个汇流比自己大、「剩余容量」还装得下自己的同岛邻格，装完剩得最少的优先（best fit）。反推之后重算汇流与生成器对照。
 
-weather.tsv —— 一年的逐日天气（skyisle-gen 的 weather_y0.csv）与这处的气候参数，给河的水情和天气系统（src/weather.*）：
+weather.tsv —— 一年的逐日天气（skyisle-gen 的 weather_y0.csv）与这处的气候参数，给河的水情和天气系统（src/environment/weather.*）：
     # year_days <一年几天>  precip_mm <年降水>
     # calendar seasons <4>  months_per_season <3>  days_per_month <28>  solstice_n <北半球夏至是第几天>
     # sun lat <纬度°，南负>  lon <经度°>  tilt <黄赤交角°>
@@ -60,14 +60,14 @@ world.json —— 岛表与点位，坐标全换成游戏的米：x 向东、z �
     villages：生成器的村（镇的市户并进镇所在的村，记 town），其后是专业聚落（记 special，村号接着往下编）；
     docks：从泊场推的码头（landing 是推出它的泊场，serves 是并进来的泊场所属的村号）。
 
-sites.tsv —— 同一份岛表与点位的平铺版，给不读 JSON 的纯 C++（src/world_sites.*：游戏里铺码头与村落、批量体检工具）。
+sites.tsv —— 同一份岛表与点位的平铺版，给不读 JSON 的纯 C++（src/settlement/world_sites.*：游戏里铺码头与村落、批量体检工具）。
     UTF-8，制表符分隔，# 开头是注释，一行一条：
     island   id  rim_m  cliff_m  keel_m  max_shore_m
     dock     id  island  x  z  main(0/1)
     village  id  island  x  z  households  seat(0/1)  name
     hamlet   id  island  x  z  households  0           name
 
-resources.tsv —— 资源的三种形态（skyisle-gen resources.py，它的 DESIGN-NOTES 四点二十一；src/resource_sites.*：游戏里铺采场、地标与散布，体检工具）。
+resources.tsv —— 资源的三种形态（skyisle-gen resources.py，它的 DESIGN-NOTES 四点二十一；src/resources/resource_sites.*：游戏里铺采场、地标与散布，体检工具）。
     UTF-8，制表符分隔，# 开头是注释，一行一条：
     deposit     id  kind  island  x  z  area_km2  grade  subtype  form
     occurrence  id  kind  island  x  z  area_km2  grade  subtype  length_km  axis_deg
@@ -80,7 +80,7 @@ resources.tsv —— 资源的三种形态（skyisle-gen resources.py，它的 D
     x z 是格心（米，游戏坐标），deposit / occurrence 的 grade 是 上 / 中 / 下，subtype 没有就空着。
 
 只依赖 numpy + scipy。游戏运行时不需要它，也不读 skyisle-gen 的 out/。
-行星计划 P6e：游戏进程内生成用的是这里的 C++ 版（src/gen_export.*，连同生成器 Python 前端在中间做的那一步），两边写出的文件逐字节相同；
+行星计划 P6e：游戏进程内生成用的是这里的 C++ 版（src/generation/gen_export.*，连同生成器 Python 前端在中间做的那一步），两边写出的文件逐字节相同；
 改这里的格式或写法，C++ 那边要一起改（单测 gen_seed42 与 tools/zhouzhu_gen.cpp 的对照会报出来）。
 """
 

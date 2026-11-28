@@ -73,8 +73,8 @@ def main():
     model_directory=ROOT/args.model_directory
     manifest=read_json(model_directory/'manifest.json')
     definitions={namespace+'.'+row['id']:row for namespace,collection in [('module','modules'),('building','buildings')] for row in catalog[collection]}
-    source=ROOT/'src/house_template.cpp'
-    for node in parse_initializer(source.read_text(encoding='utf-8'),'DEFS','src/house_template.cpp'):
+    source=ROOT/'src/construction/house_template.cpp'
+    for node in parse_initializer(source.read_text(encoding='utf-8'),'DEFS','src/construction/house_template.cpp'):
         values=[field.value for field in node.value]
         definitions['furniture.'+values[0]]=dict(id=values[0],name=values[1],width=values[2],depth=values[3],height=values[4])
     registry=read_json(ROOT/'assets/art/registry.json')
@@ -87,7 +87,7 @@ def main():
         namespace,id=key.split('.')
         if namespace=='furniture':
             mesh_path=Path(args.furniture_directory)/f'{id}.json'
-            model=dict(id='furniture:'+id,source={'path':'src/building_parts.cpp','sha256':sha(ROOT/'src/building_parts.cpp')},
+            model=dict(id='furniture:'+id,source={'path':'src/construction/building_parts.cpp','sha256':sha(ROOT/'src/construction/building_parts.cpp')},
                 note='直接调用当前furniture_parts与art_mesh_kit，完整家具曲面、原颜色和米制尺寸。')
         else:
             model=next(m for m in manifest['models'] if m['id']==namespace+':'+id)
@@ -118,11 +118,11 @@ def main():
             derivation=dict(operation='model-render-and-premultiplied-resize',parameters=parameters),
             model=dict(**model,path=model_copy.relative_to(ROOT).as_posix(),sha256=sha(model_copy)),
             sourceSnapshotManifest=(model_directory/'manifest.json').relative_to(ROOT).as_posix() if namespace!='furniture' else None,
-            sourceFingerprints=[dict(path=str(p),sha256=sha(ROOT/p)) for p in ['src/house_template.cpp','src/building_parts.cpp','src/building_mesh.cpp','src/ship_layout.cpp','src/ship.cpp']],
+            sourceFingerprints=[dict(path=str(p),sha256=sha(ROOT/p)) for p in ['src/construction/house_template.cpp','src/construction/building_parts.cpp','src/construction/building_mesh.cpp','src/ships/ship_layout.cpp','src/ships/ship.cpp']],
             styleGap='已接入正式共享材质、构件UV和曲面；保留原尺寸与结构。仍为程序构件模型，后续可精修榫卯、曲线与手绘局部细节。' if args.rendered_directory else '当前程序模型主要为简化几何与纯色；尚缺精绘材质、细致接合和轮廓设计。此图仅准确预览现有模型，不标作风格化模型完成。',
             userConfirmation=None,agentReview=dict(status='pending',note='待核对完整主体、相机、尺寸及原模型来源'))
         if key in existing:existing[key]['versions'].append(record)
-        else:registry['assets'].append(dict(id=key,name=definition['name'],definition='src/house_template.cpp' if namespace=='furniture' else 'src/ship_layout.cpp' if namespace=='module' else 'src/buildings.cpp',
+        else:registry['assets'].append(dict(id=key,name=definition['name'],definition='src/construction/house_template.cpp' if namespace=='furniture' else 'src/ships/ship_layout.cpp' if namespace=='module' else 'src/construction/buildings.cpp',
             useSites=['content-studio:formal-art',namespace+' palette'],versions=[record]))
         evidence.append(dict(id=key,name=definition['name'],definition=definition,sourceModel=model,styleGap=record['styleGap']))
     atomic_json(ROOT/'assets/art/registry.json',registry)

@@ -5,13 +5,13 @@
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/file_access.hpp>
 
-#include "dev_tools.h"
+#include "developer/dev_tools.h"
 #include "group_provider.h"
 #include "group_stream.h"
-#include "planet_view.h"
-#include "site_stream.h"
+#include "planet/planet_view.h"
+#include "settlement/site_stream.h"
 #include "world.h"
-#include "world_sites.h"
+#include "settlement/world_sites.h"
 
 using namespace godot;
 

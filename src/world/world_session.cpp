@@ -79,7 +79,7 @@ WorldConfig WorldSession::story_config() {
         }
         d["spawn"] = story_start::SPAWN_NODE;
         d["note"] = String(U"剧情模式（D15）：行星包、全部粗版、开局那群与最近的邻群的细版出厂就在仓库里（res://planet/seed42/groups）；"
-                           U"这里只存按需生成的岛群、离开的岛群的账。出生群跟着游戏的开局配置（src/story_start.h），不看这里的 spawn");
+                           U"这里只存按需生成的岛群、离开的岛群的账。出生群跟着游戏的开局配置（src/world/story_start.h），不看这里的 spawn");
         Ref<FileAccess> f = FileAccess::open(meta, FileAccess::WRITE);
         if (f.is_valid()) {
             f->store_string(JSON::stringify(d, " "));

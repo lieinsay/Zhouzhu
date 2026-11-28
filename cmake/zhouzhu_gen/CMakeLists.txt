@@ -3,16 +3,16 @@
 # 单放一个目录只为编译选项：顶层在这之前把 Debug 的选项换成 /O2（与生成器的核心库一样，见顶层 CMakeLists.txt）。
 set(ZHOUZHU_SRC "${PROJECT_SOURCE_DIR}/src")
 add_library(zhouzhu_gen STATIC
-    ${ZHOUZHU_SRC}/gen_config.cpp
-    ${ZHOUZHU_SRC}/gen_config.h
-    ${ZHOUZHU_SRC}/gen_core.cpp
-    ${ZHOUZHU_SRC}/gen_core.h
-    ${ZHOUZHU_SRC}/gen_export.cpp
-    ${ZHOUZHU_SRC}/gen_export.h
-    ${ZHOUZHU_SRC}/py_format.cpp
-    ${ZHOUZHU_SRC}/py_format.h
-    ${ZHOUZHU_SRC}/scipy_edt.cpp
-    ${ZHOUZHU_SRC}/scipy_edt.h
+    ${ZHOUZHU_SRC}/generation/gen_config.cpp
+    ${ZHOUZHU_SRC}/generation/gen_config.h
+    ${ZHOUZHU_SRC}/generation/gen_core.cpp
+    ${ZHOUZHU_SRC}/generation/gen_core.h
+    ${ZHOUZHU_SRC}/generation/gen_export.cpp
+    ${ZHOUZHU_SRC}/generation/gen_export.h
+    ${ZHOUZHU_SRC}/generation/py_format.cpp
+    ${ZHOUZHU_SRC}/generation/py_format.h
+    ${ZHOUZHU_SRC}/generation/scipy_edt.cpp
+    ${ZHOUZHU_SRC}/generation/scipy_edt.h
 )
 target_include_directories(zhouzhu_gen PUBLIC ${ZHOUZHU_SRC})
 target_link_libraries(zhouzhu_gen PUBLIC skyisle_core zhouzhu_zlib)

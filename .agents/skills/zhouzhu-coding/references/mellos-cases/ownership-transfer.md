@@ -14,8 +14,8 @@
 
 ## 项目锚点
 
-- [JobPool](../../../../../src/job_pool.h)：任务结果所有权、`collect`、`cancel_kind` 与 `drain_lane`。
-- [GroupWorld](../../../../../src/world.cpp)：宿主清理、后台加载与主线程接收路径。
+- [JobPool](../../../../../src/support/job_pool.h)：任务结果所有权、`collect`、`cancel_kind` 与 `drain_lane`。
+- [GroupWorld](../../../../../src/world/world.cpp)：宿主清理、后台加载与主线程接收路径。
 - [GroupStream](../../../../../src/world/group_stream.h)：岛群流式加载的持有与切换关系。
 
 来源：[Mellos Coding / Background Bake](https://github.com/GuangminJu/mellos-coding/blob/1694bc84b259fdd8f54b91d3fad12e76bb2ae4e0/plugins/mellos-coding/examples/ownership-transfer/background-bake/README.md)。本页为 Zhouzhu 适配笔记。

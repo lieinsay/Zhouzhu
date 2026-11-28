@@ -3681,7 +3681,7 @@
     {
       "id": "furniture.altar",
       "name": "供桌",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "Settlement",
         "InteriorOverlay",
@@ -3873,7 +3873,7 @@
     {
       "id": "furniture.bed",
       "name": "床",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "Settlement",
         "InteriorOverlay",
@@ -4065,7 +4065,7 @@
     {
       "id": "furniture.bench",
       "name": "长凳",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "Settlement",
         "InteriorOverlay",
@@ -4233,7 +4233,7 @@
     {
       "id": "furniture.bin",
       "name": "粮囤",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "Settlement",
         "InteriorOverlay",
@@ -4427,7 +4427,7 @@
     {
       "id": "furniture.chest",
       "name": "柜",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "Settlement",
         "InteriorOverlay",
@@ -4595,7 +4595,7 @@
     {
       "id": "furniture.drum",
       "name": "鼓",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "Settlement",
         "InteriorOverlay",
@@ -4807,7 +4807,7 @@
     {
       "id": "furniture.loom",
       "name": "织机",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "Settlement",
         "InteriorOverlay",
@@ -4997,7 +4997,7 @@
     {
       "id": "furniture.mat",
       "name": "席",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "Settlement",
         "InteriorOverlay",
@@ -5143,7 +5143,7 @@
     {
       "id": "furniture.sacks",
       "name": "麻袋",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "Settlement",
         "InteriorOverlay",
@@ -5313,7 +5313,7 @@
     {
       "id": "furniture.shelf",
       "name": "架子",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "Settlement",
         "InteriorOverlay",
@@ -5481,7 +5481,7 @@
     {
       "id": "furniture.stove",
       "name": "灶",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "Settlement",
         "InteriorOverlay",
@@ -5627,7 +5627,7 @@
     {
       "id": "furniture.table",
       "name": "桌",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "Settlement",
         "InteriorOverlay",
@@ -5795,7 +5795,7 @@
     {
       "id": "furniture.vat",
       "name": "水缸",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "Settlement",
         "InteriorOverlay",
@@ -5965,7 +5965,7 @@
     {
       "id": "prop.cargo_crate",
       "name": "统一货箱",
-      "definition": "src/player.cpp / src/ship.cpp",
+      "definition": "src/interaction/player.cpp / src/ships/ship.cpp",
       "useSites": [
         "Player:Crate",
         "Ship:Cargo"

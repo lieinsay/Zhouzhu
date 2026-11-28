@@ -14,20 +14,20 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
-#include "far_groups.h"
-#include "farm.h"
-#include "ground_works.h"
+#include "planet/far_groups.h"
+#include "farming/farm.h"
+#include "construction/ground_works.h"
 #include "group_memory.h"
 #include "group_provider.h"
-#include "hinterland.h"
-#include "planet_view.h"
-#include "scatter_stream.h"
-#include "shipyard.h"
-#include "site_stream.h"
-#include "planet_surface.h"
+#include "settlement/hinterland.h"
+#include "planet/planet_view.h"
+#include "resources/scatter_stream.h"
+#include "ships/shipyard.h"
+#include "settlement/site_stream.h"
+#include "planet/planet_surface.h"
 #include "world.h"
-#include "world_clock.h"
-#include "world_sites.h"
+#include "environment/world_clock.h"
+#include "settlement/world_sites.h"
 
 using namespace godot;
 

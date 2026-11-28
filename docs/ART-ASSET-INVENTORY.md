@@ -64,9 +64,9 @@
 | 手持工具 | 3 | `stone_axe` 石斧；`stone_pick` 石镐；`wood_shovel` 木锹 | 完整工具，突出刃部、柄和连接方式，32–64 像素下仍能辨识 |
 | 可摆放设施 | 5 | `workbench` 工作台；`kiln` 窑；`chest` 木箱；`torch` 火把；`fence` 篱笆 | 单个完整设施的图标；火把图标与场景火焰效果分开 |
 | 建筑构件 | 11 | `foundation` 地基；`floorboard` 楼板；`earth_wall` 夯土墙；`brick_wall` 砖墙；`door_wall` 门墙；`window_wall` 窗墙；`gable` 山墙；`thatch_roof` 草顶；`tile_roof` 瓦顶；`pillar` 木柱；`ladder` 梯子 | 单件构件，显示开口、坡向和连接特征；与整座建筑预览分开 |
-| 合计 | 49 | 以 `src/crops.cpp` 的 `catalog::ITEMS` 为准 | 每项已有工具参考图；最终风格、游戏接入均待处理 |
+| 合计 | 49 | 以 `src/items/crops.cpp` 的 `catalog::ITEMS` 为准 | 每项已有工具参考图；最终风格、游戏接入均待处理 |
 
-使用位置：[InventoryPanel](../src/inventory_panel.cpp)、[HotbarBar](../src/hotbar_bar.cpp)、[物品定义](../src/crops.cpp)、[工具图片绑定](../tools/content-studio/public/media.js)。库存数量、价格、快捷键和提示文字保持动态文本，不烘在图片里。
+使用位置：[InventoryPanel](../src/items/inventory_panel.cpp)、[HotbarBar](../src/items/hotbar_bar.cpp)、[物品定义](../src/items/crops.cpp)、[工具图片绑定](../tools/content-studio/public/media.js)。库存数量、价格、快捷键和提示文字保持动态文本，不烘在图片里。
 
 ## 4 船舶 建筑与家具预览
 
@@ -76,7 +76,7 @@
 | 建筑外壳 5 类 | `house` 民居；`hall` 堂屋；`granary` 仓；`tower` 望楼；`berth` 船台 | 建筑选择预览、工具目录缩略图；统一视角与地坪基准 | 船台是泊船平台，不画成房子。模板布局不同可以以后从真实模板渲染，不先为所有组合生图 |
 | 室内家具 13 类 | `bed` 床；`stove` 灶；`table` 桌；`bench` 长凳；`chest` 柜；`vat` 水缸；`bin` 粮囤；`altar` 供桌；`loom` 织机；`shelf` 架子；`sacks` 麻袋；`drum` 鼓；`mat` 席 | 室内编辑工具图、家具参考图；单件完整形体 | 当前为开发者模板编辑用途。`furniture.chest` 柜与 `item.chest` 木箱是不同定义，不能仅凭同名 ID 自动共用 |
 
-来源：[船模块表](../src/ship_layout.cpp)、[建筑表](../src/buildings.cpp)、[家具表](../src/house_template.cpp)、[改装面板](../src/refit_panel.cpp)、[建筑面板](../src/build_panel.cpp)、[室内编辑面板](../src/interior_panel.cpp)。
+来源：[船模块表](../src/ships/ship_layout.cpp)、[建筑表](../src/construction/buildings.cpp)、[家具表](../src/construction/house_template.cpp)、[改装面板](../src/ships/refit_panel.cpp)、[建筑面板](../src/construction/build_panel.cpp)、[室内编辑面板](../src/construction/interior_panel.cpp)。
 
 目前 8 类船模块和 5 类建筑都有工具模型快照，适合优先评估统一渲染出图。13 类家具在代码中有几何，但尚未作为 13 个独立资产加入现有模型清单。这里的 26 类预览需求不代表要再调用 26 次生图。
 
@@ -92,7 +92,7 @@
 | 行星地图和目标浏览 | 当前岛群、选中目标、已准备目标、生成进度、航线及岛群类别 | 点线、圆环、方块、动态图形 | 矢量或程序绘制；生成进度不做成固定图片 |
 | 地图底图 | 源地形、资源场、岛群粗图 | 从实际数据生成纹理 | 保留数据生成；不要用生图替换真实地图 |
 
-来源：[WorldMap](../src/world_map.cpp)、[PlanetMap](../src/planet_map.cpp)、[MapBrowser](../src/map_browser.cpp)、[资源定义](../src/deposit_kinds.cpp)。16 类是资源表的语义全集，点、片、散在地图上的呈现方式不同，不保证每类都是独立点标记。贝壳化石等地标也不自动成为可携带物品。
+来源：[WorldMap](../src/maps/world_map.cpp)、[PlanetMap](../src/maps/planet_map.cpp)、[MapBrowser](../src/maps/map_browser.cpp)、[资源定义](../src/resources/deposit_kinds.cpp)。16 类是资源表的语义全集，点、片、散在地图上的呈现方式不同，不保证每类都是独立点标记。贝壳化石等地标也不自动成为可携带物品。
 
 ### 共享界面组件
 
@@ -109,13 +109,13 @@
 | 船况与物流 | 改装信息、货运与交互提示 | 船舱、货位、载货、速度/升降等信息符号 | 依据已显示的信息设计，不新增耐久条、装备品质或战斗状态 |
 | 模板缩略图 | 整座样式选择、房屋模板、工具图库 | 真实布局的预览 | 可从模型与模板生成，不为排列组合逐个手画 |
 
-来源补充：[Expedition 的 HUD](../src/expedition.cpp)、[暂停菜单](../src/pause_menu.cpp)、[整座样式面板](../src/style_panel.cpp)、[营造面板](../src/dev_works_panel.cpp)、[开发工具](../src/dev_tools.cpp)、[天气种类表](../src/weather.cpp)。
+来源补充：[Expedition 的 HUD](../src/interaction/expedition.cpp)、[暂停菜单](../src/interaction/pause_menu.cpp)、[整座样式面板](../src/construction/style_panel.cpp)、[营造面板](../src/developer/dev_works_panel.cpp)、[开发工具](../src/developer/dev_tools.cpp)、[天气种类表](../src/environment/weather.cpp)。
 
 ## 6 三维场景的材质图片
 
 ### 建筑与器物的共享材质
 
-下列是现有 `PartMaterial` 的 12 个语义，来自 [building_parts.h](../src/building_parts.h)、[材质颜色表](../src/building_mesh.cpp) 和 [共享材质](../src/shared_looks.cpp)。当前主要使用纯色和粗糙度；是否引入贴图、调色板、材质图集或细节法线，要在风格讨论后决定。
+下列是现有 `PartMaterial` 的 12 个语义，来自 [building_parts.h](../src/construction/building_parts.h)、[材质颜色表](../src/construction/building_mesh.cpp) 和 [共享材质](../src/art/shared_looks.cpp)。当前主要使用纯色和粗糙度；是否引入贴图、调色板、材质图集或细节法线，要在风格讨论后决定。
 
 | 材质键 | 表面类型 | 共用对象与注意事项 |
 | --- | --- | --- |
@@ -147,7 +147,7 @@
 | 河道与湖的水面 | 若风格需要，可考虑可平铺细波、泡沫或岸边遮罩 | 水面是动态渲染，河宽、深度、路径和岸线不是生图产物 |
 | 雪、潮湿、秋色等状态 | 共用细节纹理或遮罩的条件需求 | 优先保留现有着色器变化，不逐季重做整套地表 |
 
-来源：[地表混合](../src/cover_blend.h)、[实际开局类别](../game/planet/seed42/groups/6068/world.json)、[地形网格及岩性着色](../src/terrain_tile.cpp)、[地面着色器](../game/shaders/ground.gdshader)、[河流着色器](../game/shaders/river.gdshader)。
+来源：[地表混合](../src/terrain/cover_blend.h)、[实际开局类别](../game/planet/seed42/groups/6068/world.json)、[地形网格及岩性着色](../src/terrain/terrain_tile.cpp)、[地面着色器](../game/shaders/ground.gdshader)、[河流着色器](../game/shaders/river.gdshader)。
 
 当前通用曲率材质入口以底色/顶点色为主，并不具备把任意成套 PBR 贴图直接绑定到所有对象的接口。材质图片正式接入需要另做着色器、映射与导入设计；本清单不提前生成法线、粗糙度、AO、金属度全套图片。
 
@@ -170,7 +170,7 @@
 | 聚落与室内 | 民居/堂屋/仓/望楼、农田、室内日常陈设 | 建筑与地形、人的尺度、材料及使用痕迹；不为风格覆盖率挤房子 |
 | 自然与远景 | 岛上近景、浮空岛壁与底部、云海、海面、远群与行星 | 近中远景的细节密度、轮廓与色彩层级；不是替代实景数据的背景地图 |
 
-来源：[散布种类](../src/deposit_kinds.cpp)、[采集源网格](../src/scatter_meshes.cpp)、[散布实例与状态](../src/resource_scatter.cpp)、[固定采场与地标表现](../src/world_resource.cpp)、[采场位置](../src/resource_sites.cpp)、[作物表现](../src/farm.cpp)、[主角场景](../game/player.tscn)、[村民表现](../src/villagers.cpp)、[村民工作定义](../src/villager_model.cpp)、[建筑部件](../src/building_parts.cpp)、[船](../src/ship.cpp)、[码头](../src/dock_builder.cpp)。
+来源：[散布种类](../src/resources/deposit_kinds.cpp)、[采集源网格](../src/resources/scatter_meshes.cpp)、[散布实例与状态](../src/resources/resource_scatter.cpp)、[固定采场与地标表现](../src/resources/world_resource.cpp)、[采场位置](../src/resources/resource_sites.cpp)、[作物表现](../src/farming/farm.cpp)、[主角场景](../game/player.tscn)、[村民表现](../src/settlement/villagers.cpp)、[村民工作定义](../src/settlement/villager_model.cpp)、[建筑部件](../src/construction/building_parts.cpp)、[船](../src/ships/ship.cpp)、[码头](../src/ships/dock_builder.cpp)。
 
 现有 20 个采集源快照包括 11 个基础外观，加泥炭、鸟粪及其余 7 种矿石子类。这个数字不包含每个对象的所有采尽、季节或远景版本，也不是 20 种库存物品。
 
@@ -188,7 +188,7 @@
 | 剧情与人物立绘 | 有题材与主题，当前没有独立立绘/对话立绘入口 | 待剧情界面和角色清单明确后再列，不按所有随机村民提前生成 |
 | 教程与宣传图 | 暂停菜单已有开发工具文字说明 | 操作图优先用真实场景截图加标注；商店封面、海报为后续发布需求 |
 
-来源：[天气与粒子](../src/atmosphere.cpp)、[摆件](../src/placed_props.cpp)、[海面法线烘焙](../src/sea_surface.cpp)、[天空](../src/planet_sky.cpp)、[云层](../src/cloud_band.cpp)、[启动入口](../game/boot.gd)。
+来源：[天气与粒子](../src/environment/atmosphere.cpp)、[摆件](../src/placement/placed_props.cpp)、[海面法线烘焙](../src/environment/sea_surface.cpp)、[天空](../src/environment/planet_sky.cpp)、[云层](../src/environment/cloud_band.cpp)、[启动入口](../game/boot.gd)。
 
 地图底图、地形高度/岸距/岩性/资源场、行星纹理、天气数据纹理、大气查找表、海浪法线均属于数据或程序产物。资产管理可以登记其来源，但不把它们排进 AI 生图清单。
 

@@ -38,7 +38,7 @@ Claude 原始记忆已于 2026-10-09 [导入归档](claude-import/README.md)；�
 - 人力搬运用于几十米内；远距离物流交给船、车辆或设施。
 - 用户在设计讨论中说“记录”时，写入 `docs/DISCUSS-*.md` 讨论文档，区分用户已定与仍在讨论的内容，不把设计结论扩散为全局记忆。
 - 聚落营建遵循“地形 > 合理 > 风格”；风格数值与地形冲突时让路，不能为了覆盖率或密度挤房子。合理的稀疏布局不算缺陷，具体风格仍由用户确定。
-- 新开发者工具同步补充 `src/dev_manual.cpp` 的操作说明；现有 `tests/core_tests.cpp` 包含 `test_dev_manual` 校验。
+- 新开发者工具同步补充 `src/developer/dev_manual.cpp` 的操作说明；现有 `tests/core_tests.cpp` 包含 `test_dev_manual` 校验。
 - MSVC 保持 `/utf-8`；Godot C++ 中文字符串使用 `U"..."` 或 `String::utf8(...)`，排查乱码时检查实际字节，不能仅据终端显示判断。
 
 生成器入口为 `extern/skyisle-gen/CLAUDE.md`，规则依据查对应 `docs/DESIGN-NOTES.md`、`docs/DATA-GUIDE.md` 和世界设定。历史记忆和备份文档中的旧授权、参数、路径与成绩都须重新核对。

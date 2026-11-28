@@ -41,8 +41,8 @@ def make_cpp_proposal(project, baseline):
     return ('// 开发者人工审阅建议，工具未改写游戏。\n'
             '// 仅覆盖道具与配方表；其他集合请按 JSON 变更报告单独实现。\n'
             '// 需核对源 SHA-256、既有 enum/行为和资产，再自行应用、构建、验证。\n\n'
-            '// src/crops.cpp · namespace catalog\nconst ItemDef ITEMS[] = {\n'+items+'\n};\n\n'
-            '// src/recipes.cpp · namespace recipes\nconst RecipeDef RECIPES[] = {\n'+'\n'.join(recipes)+'\n};\n')
+            '// src/items/crops.cpp · namespace catalog\nconst ItemDef ITEMS[] = {\n'+items+'\n};\n\n'
+            '// src/items/recipes.cpp · namespace recipes\nconst RecipeDef RECIPES[] = {\n'+'\n'.join(recipes)+'\n};\n')
 
 
 def parse_allowed_network(value):

@@ -14,8 +14,8 @@
 
 ## 项目锚点
 
-- [ItemSlots::resize](../../../../../src/item_slots.h)：缩容失败时不改容器的现有契约。
-- [GenConfig](../../../../../src/gen_config.h)：解析结果进入持有者前的输入准备。
-- [GroupWorld](../../../../../src/world.cpp)：区分后台准备、主线程应用与宿主寿命。
+- [ItemSlots::resize](../../../../../src/items/item_slots.h)：缩容失败时不改容器的现有契约。
+- [GenConfig](../../../../../src/generation/gen_config.h)：解析结果进入持有者前的输入准备。
+- [GroupWorld](../../../../../src/world/world.cpp)：区分后台准备、主线程应用与宿主寿命。
 
 来源：[Mellos Coding / Type-Safe Reload](https://github.com/GuangminJu/mellos-coding/blob/1694bc84b259fdd8f54b91d3fad12e76bb2ae4e0/plugins/mellos-coding/examples/transactional-update/type-safe-reload/README.md)。本页为 Zhouzhu 适配笔记。

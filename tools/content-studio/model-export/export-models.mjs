@@ -7,8 +7,18 @@ import { coreExportBuildSpec, CORE_SOURCES } from './build-core-export.mjs';
 import { loadCatalog } from '../lib/catalog.mjs';
 
 const TOOL_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
-const BRIDGE_SOURCES = ['src/placed_props.cpp', 'src/scatter_meshes.cpp', 'src/placeables.cpp', 'src/item_slots.cpp', 'src/crops.cpp', 'src/deposit_kinds.cpp', 'src/art_mesh.cpp', 'src/curved_material.cpp', 'src/art_surface.cpp','src/shared_looks.cpp','src/model_art.cpp',...CORE_SOURCES];
-const BRIDGE_HEADERS = ['src/placed_props.h', 'src/scatter_meshes.h', 'src/placeables.h', 'src/item_slots.h', 'src/crops.h', 'src/deposit_kinds.h','src/art_mesh.h','src/art_surface.h','src/curved_material.h','src/art_mesh_kit.h','src/model_art.h','src/shared_looks.h'];
+const BRIDGE_SOURCES = [
+  'src/placement/placed_props.cpp', 'src/resources/scatter_meshes.cpp', 'src/placement/placeables.cpp',
+  'src/items/item_slots.cpp', 'src/items/crops.cpp', 'src/resources/deposit_kinds.cpp',
+  'src/art/art_mesh.cpp', 'src/art/curved_material.cpp', 'src/art/art_surface.cpp',
+  'src/art/shared_looks.cpp', 'src/art/model_art.cpp', ...CORE_SOURCES,
+];
+const BRIDGE_HEADERS = [
+  'src/placement/placed_props.h', 'src/resources/scatter_meshes.h', 'src/placement/placeables.h',
+  'src/items/item_slots.h', 'src/items/crops.h', 'src/resources/deposit_kinds.h',
+  'src/art/art_mesh.h', 'src/art/art_surface.h', 'src/art/curved_material.h',
+  'src/art/art_mesh_kit.h', 'src/art/model_art.h', 'src/art/shared_looks.h',
+];
 const GAME_DLL = 'game/bin/zhouzhu.windows.template_debug.x86_64.dll';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -78,7 +88,7 @@ async function compile(root, buildDir) {
     `/Fe:${bridgeOutput}`, `/Fd:${path.join(buildDir, 'content-studio-models.pdb')}`, path.join(TOOL_DIRECTORY, 'godot-bridge.cpp'), ...BRIDGE_SOURCES.map(p => path.join(root, p)),
     godotLibrary,
   ];
-  const compileInputs = [...new Set([...core.inputs, ...BRIDGE_SOURCES, ...BRIDGE_HEADERS, 'src/recipes.h', 'tools/content-studio/model-export/godot-bridge.cpp', 'cmake-build-debug/bin/libgodot-cpp.windows.template_debug.x86_64.lib'])];
+  const compileInputs = [...new Set([...core.inputs, ...BRIDGE_SOURCES, ...BRIDGE_HEADERS, 'src/items/recipes.h', 'tools/content-studio/model-export/godot-bridge.cpp', 'cmake-build-debug/bin/libgodot-cpp.windows.template_debug.x86_64.lib'])];
   const compileSources = await fingerprint(root, compileInputs);
   const stamp = { compiler, coreArgs: core.args, bridgeArgs, sources: compileSources };
   try {
@@ -129,7 +139,7 @@ export async function exportModels({ root, output, godot }) {
   const shaderInputs = (await readdir(path.join(root, 'game/shaders'), { withFileTypes: true })).filter(entry => entry.isFile() && /\.(gdshader|gdshaderinc)$/.test(entry.name)).map(entry => `game/shaders/${entry.name}`);
   const sourceInputs = [...new Set([...coreExportBuildSpec(root, buildDir).inputs, ...BRIDGE_SOURCES, ...BRIDGE_HEADERS,
     'tools/content-studio/model-export/godot-bridge.cpp', 'tools/content-studio/model-export/export-godot.gd',
-    'src/recipes.h', 'src/ship.cpp', 'src/ship.h', 'src/ship_layout.h', 'src/curved_material.cpp', 'src/curved_material.h',
+    'src/items/recipes.h', 'src/ships/ship.cpp', 'src/ships/ship.h', 'src/ships/ship_layout.h', 'src/art/curved_material.cpp', 'src/art/curved_material.h',
     'game/ship.tscn', GAME_DLL, ...shaderInputs])];
   const sources = await fingerprint(root, sourceInputs);
   const before = await fingerprint(root, [GAME_DLL, 'game/project.godot', 'CMakeLists.txt', 'cmake-build-debug/CMakeCache.txt', 'cmake-build-debug/bin/libgodot-cpp.windows.template_debug.x86_64.lib']);
@@ -160,7 +170,7 @@ export async function exportModels({ root, output, godot }) {
     const sourcePath = typeof row.source === 'string' ? row.source : row.source.path;
     const scatterKey = row.usage === 'gather-source' ? catalog.scatters.find(scatter => row.id === `scatter:${scatter.id}` || row.id.startsWith(`scatter:${scatter.id}_`))?.id : null;
     if (row.usage === 'gather-source' && !scatterKey) throw new Error(`采集源没有对应散布定义：${row.id}`);
-    return { ...row, name: row.name || names.get(row.recordIds?.[0]) || row.id, kind: 'game', format: 'mesh-json', notes: row.notes || row.source?.note || '', itemIds: row.itemIds || (row.item ? [row.item] : []), ...(scatterKey ? { collection: 'scatters', recordIds: [scatterKey] } : {}), source: { path: sourcePath, sha256: hashes.get(sourcePath) }, ...(row.usage === 'ship-module' ? { implementationSource: { path: 'src/ship.cpp', sha256: hashes.get('src/ship.cpp') } } : {}) };
+    return { ...row, name: row.name || names.get(row.recordIds?.[0]) || row.id, kind: 'game', format: 'mesh-json', notes: row.notes || row.source?.note || '', itemIds: row.itemIds || (row.item ? [row.item] : []), ...(scatterKey ? { collection: 'scatters', recordIds: [scatterKey] } : {}), source: { path: sourcePath, sha256: hashes.get(sourcePath) }, ...(row.usage === 'ship-module' ? { implementationSource: { path: 'src/ships/ship.cpp', sha256: hashes.get('src/ships/ship.cpp') } } : {}) };
   });
   for (const model of models) {
     const filename = model.url.slice('/assets/models/'.length);

@@ -1,4 +1,4 @@
-// 进程内生成的命令行版（行星计划 P6e）：与游戏里跑的是同一份代码（src/gen_core.*、src/gen_export.*，生成器的 C++ 核心库），
+// 进程内生成的命令行版（行星计划 P6e）：与游戏里跑的是同一份代码（src/generation/gen_core.*、src/generation/gen_export.*，生成器的 C++ 核心库），
 // 不要 Godot、不要 Python。拿来与 Python 那条路（tools/zhouzhu_gen.py）逐字节对照、量速度、离线补包。
 //
 //   zhouzhu_gen group --config <config.tsv> --seed N --node N --out <岛群包目录> [--lod-dir <粗版目录>]
@@ -20,10 +20,10 @@
 #include <string>
 #include <vector>
 
-#include "gen_core.h"
-#include "gen_export.h"
-#include "py_format.h"
-#include "scipy_edt.h"
+#include "generation/gen_core.h"
+#include "generation/gen_export.h"
+#include "generation/py_format.h"
+#include "generation/scipy_edt.h"
 #include "skyisle/grid.hpp"
 
 namespace {

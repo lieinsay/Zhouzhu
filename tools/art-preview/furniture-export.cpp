@@ -4,9 +4,9 @@
 #include <iomanip>
 #include <iostream>
 #include <vector>
-#include "building_mesh.h"
-#include "mesh_kit.h"
-#include "art_mesh_kit.h"
+#include "construction/building_mesh.h"
+#include "support/mesh_kit.h"
+#include "art/art_mesh_kit.h"
 
 template <typename T> void numbers(std::ostream &out, const std::vector<T> &values) {
     out << '[';

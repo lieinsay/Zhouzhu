@@ -14,7 +14,7 @@ def main():
     if not report['passed'] or report['renderer']=='headless' or len(report['models'])!=14:raise ValueError('需要14个真实GPU模型验收记录')
     models=json.loads((ROOT/'assets/art/model-registry.json').read_text(encoding='utf8'));images=json.loads((ROOT/'assets/art/registry.json').read_text(encoding='utf8'))
     trial=json.loads((ROOT/'game/art/model-bindings-review.json').read_text(encoding='utf8'))
-    names={n.value[0].value:n.value[1].value for n in parse_initializer((ROOT/'src/house_template.cpp').read_text(encoding='utf8'),'DEFS','src/house_template.cpp')}
+    names={n.value[0].value:n.value[1].value for n in parse_initializer((ROOT/'src/construction/house_template.cpp').read_text(encoding='utf8'),'DEFS','src/construction/house_template.cpp')}
     names['cargo_crate']='统一货箱'
     # 在创建任何文件之前检查全部版本；错误的版本号不能将v1实体登记成v2。
     for key in report['models']:
@@ -43,7 +43,7 @@ def main():
         dependencies=[info(runtime.parent/item['path']) for item in preparation['dependencies']]
         version=dict(version=a.model_version,origin=preparation['origin'],styleId='painted-jrpg-3d-v1',productionStatus='produced',generatedAt=timestamp(),original=info(original),editableSource=info(blend),runtime={**info(runtime), 'dependencies':dependencies},preview=info(preview),render=info(render),author=author,binding={k:v for k,v in entry.items() if k not in ['version','path','sha256']},derivation=dict(preparation=preparation,tools=['tools/art-models/prepare_furniture.py','tools/art-models/externalize_textures.py'],sourceImages='原作者UV贴图原字节保留；颜色/粗糙度/材质映射由生产着色器控制',modificationsLicense='项目改编不自动转授CC0'),agentReview=evidence,userConfirmation=None)
         asset=next((r for r in models['assets'] if r['id']==key),None)
-        if asset is None:asset=dict(id=key,name=names[kind],definition='src/house_template.cpp' if namespace=='furniture' else 'src/player.cpp / src/ship.cpp',useSites=['Settlement','InteriorOverlay','content-studio:models'] if namespace=='furniture' else ['Player:Crate','Ship:Cargo'],versions=[]);models['assets'].append(asset)
+        if asset is None:asset=dict(id=key,name=names[kind],definition='src/construction/house_template.cpp' if namespace=='furniture' else 'src/interaction/player.cpp / src/ships/ship.cpp',useSites=['Settlement','InteriorOverlay','content-studio:models'] if namespace=='furniture' else ['Player:Crate','Ship:Cargo'],versions=[]);models['assets'].append(asset)
         if any(v['version']==a.model_version for v in asset['versions']):raise ValueError('模型版本重复 '+key)
         asset['versions'].append(version)
         if source:version['sourceArchiveManifest']=info(folder/'source.json')

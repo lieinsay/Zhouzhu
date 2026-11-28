@@ -3,9 +3,9 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/godot.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
-#include "placed_props.h"
-#include "scatter_meshes.h"
-#include "crops.h"
+#include "placement/placed_props.h"
+#include "resources/scatter_meshes.h"
+#include "items/crops.h"
 
 using namespace godot;
 
@@ -31,7 +31,7 @@ class ContentStudioModels : public Node3D {
         row["node"] = root;
         row["usage"] = "gather-source";
         row["item"] = String::utf8(deposits::scatter_product(look, sub).c_str());
-        row["source"] = "src/scatter_meshes.cpp";
+        row["source"] = "src/resources/scatter_meshes.cpp";
         row["subtype"] = int(sub);
         rows.push_back(row);
     }
@@ -56,7 +56,7 @@ public:
             row["node"] = root;
             row["usage"] = "placed";
             row["item"] = String(def.item);
-            row["source"] = "src/placed_props.cpp";
+            row["source"] = "src/placement/placed_props.cpp";
             rows.push_back(row);
         }
         for (int k = 0; k < deposits::SCATTER_COUNT; k++) {

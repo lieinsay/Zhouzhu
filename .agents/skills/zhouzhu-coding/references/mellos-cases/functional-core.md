@@ -13,8 +13,8 @@
 
 ## 项目锚点
 
-- [FarmModel](../../../../../src/farm_model.h)：`growth_rate`、`survey_plot` 与持有地块状态的模型。
-- [FlightModel](../../../../../src/flight_model.h)：查看当前飞行计算及输入契约。
+- [FarmModel](../../../../../src/farming/farm_model.h)：`growth_rate`、`survey_plot` 与持有地块状态的模型。
+- [FlightModel](../../../../../src/ships/flight_model.h)：查看当前飞行计算及输入契约。
 - [CMake 核心源文件与测试目标](../../../../../CMakeLists.txt)：核对模块边界和现有验证入口。
 
 来源：[Mellos Coding / Unit Move](https://github.com/GuangminJu/mellos-coding/blob/1694bc84b259fdd8f54b91d3fad12e76bb2ae4e0/plugins/mellos-coding/examples/functional-core/unit-move/README.md)。本页为 Zhouzhu 适配笔记。

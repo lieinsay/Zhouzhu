@@ -3,6 +3,7 @@ import copy
 import hashlib
 import http.client
 import json
+import re
 import shutil
 import socket
 import sys
@@ -15,11 +16,11 @@ TOOL = Path(__file__).resolve().parents[1]
 ROOT = TOOL.parents[1]
 sys.path.insert(0, str(TOOL))
 from server import StudioServer, MAX_BODY_BYTES, parse_allowed_network, make_cpp_proposal
-from studio.catalog import load_catalog, SOURCE_PATHS
+from studio.catalog import load_catalog, load_catalog_with_legacy_sources, SOURCE_PATHS
 from studio.common import StudioError, digest, loads
 from studio.media import parse_obj
 from studio.store import WorkspaceStore
-from studio.validation import validate_project, diff_projects
+from studio.validation import COLLECTIONS, validate_project, diff_projects
 
 OBJ = 'v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n'
 
@@ -71,10 +72,10 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(data).digest(), hashlib.sha256((TOOL / 'public' / row['url'].lstrip('/')).read_bytes()).digest())
 
     def test_catalog_reports_literal_type_with_source_location(self):
-        path = self.root / 'src/crops.cpp'
+        path = self.root / 'src/items/crops.cpp'
         source = path.read_text(encoding='utf-8')
         path.write_text(source.replace('"millet", "粟", 64', '"millet", "粟", true', 1), encoding='utf-8')
-        with self.assertRaisesRegex(ValueError, r'src/crops\.cpp:\d+ stack'):
+        with self.assertRaisesRegex(ValueError, r'src/items/crops\.cpp:\d+ stack'):
             load_catalog(self.root)
 
     def test_save_import_export_reset_and_restart(self):
@@ -125,6 +126,37 @@ class StudioTests(unittest.TestCase):
         _, fresh = self.api()
         self.assertEqual(self.api(method='POST', body={'project': initial['project'], 'revision': fresh['revision']})[0], 409)
 
+    def test_flat_source_layout_drafts_keep_changes_and_check_for_drift(self):
+        _, initial = self.api()
+        legacy = initial['project']
+        legacy['items'][0]['name'] = '旧草稿中的物品名'
+        for row in legacy['meta']['sources']:
+            source = (self.root / row['path']).read_bytes()
+            source = re.sub(rb'(?m)^(#include ")(?:items|ships)/', rb'\1', source)
+            row.update(path=f"src/{Path(row['path']).name}", sha256=hashlib.sha256(source).hexdigest())
+        for collection in COLLECTIONS:
+            for row in legacy[collection]:
+                if 'source' in row:
+                    row['source']['path'] = f"src/{Path(row['source']['path']).name}"
+        self.workspace.mkdir(exist_ok=True)
+        draft = self.workspace / 'draft.json'
+        before = json.dumps(dict(format='zhouzhu-content-studio/v1', revision='legacy-layout', project=legacy, sha256=digest(legacy))).encode()
+        draft.write_bytes(before)
+
+        _, opened = self.api()
+        self.assertEqual(opened['project']['items'][0]['name'], '旧草稿中的物品名')
+        self.assertEqual(opened['project']['items'][0]['source']['path'], 'src/items/crops.cpp')
+        self.assertEqual(opened['issues'], [])
+        self.assertEqual(draft.read_bytes(), before)
+        status, _ = self.api(method='POST', body={'project': legacy, 'revision': opened['revision']})
+        self.assertEqual(status, 200)
+        self.assertEqual(loads(draft.read_text(encoding='utf-8'))['project'], opened['project'])
+
+        source_path = self.root / SOURCE_PATHS[0]
+        source_path.write_bytes(source_path.read_bytes() + b'\n// actual source drift\n')
+        _, reloaded = self.api()
+        self.assertEqual(self.api(method='POST', body={'project': legacy, 'revision': reloaded['revision']})[0], 409)
+
     def test_upload_obj_persistence_and_invalid_geometry(self):
         status, result = self.api('/api/models', method='POST', body={'name': '测试模型', 'filename': '模型.obj', 'content': OBJ})
         self.assertEqual(status, 201)
@@ -151,7 +183,7 @@ class StudioTests(unittest.TestCase):
             self.assertEqual(head_headers['Content-Length'], str(len(data)))
         for path in ['/server.py', '/studio/store.py', '/workspace/draft.json', '/lib/store.mjs']:
             self.assertEqual(self.request(path)[0], 404)
-        for path in ['/%2e%2e/src/crops.cpp', '/%5cserver.py']:
+        for path in ['/%2e%2e/src/items/crops.cpp', '/%5cserver.py']:
             self.assertEqual(self.request(path)[0], 403)
         self.assertEqual(self.request('/%xy')[0], 400)
         self.assertEqual(self.request('/', headers={'Host': 'evil.example'})[0], 403)
@@ -211,8 +243,13 @@ class StudioTests(unittest.TestCase):
         """迁移前保存的 Node 输出；此测试及 Python 服务本身均不调用 Node。"""
         reference = loads((TOOL / 'test_python/fixtures/node-validation-parity.json').read_text(encoding='utf-8'))
         baseline = reference['baseline']
-        # 元数据中的生成时间与文件行顺序不属于语义内容。
-        current = load_catalog(self.root)
+        current, legacy = load_catalog_with_legacy_sources(self.root)
+        paths = {source['path']: old['path'] for source, old in zip(current['meta']['sources'], legacy)}
+        current['meta']['sources'] = legacy
+        for collection in COLLECTIONS:
+            for row in current[collection]:
+                if 'source' in row:
+                    row['source']['path'] = paths[row['source']['path']]
         self.assertEqual(current, baseline)
         for case in reference['cases']:
             with self.subTest(case=case['name']):
@@ -221,7 +258,8 @@ class StudioTests(unittest.TestCase):
                 if case['changes'] is not None:
                     self.assertEqual(diff_projects(baseline, project), case['changes'])
         self.assertEqual(parse_obj(reference['obj']), reference['objMesh'])
-        self.assertEqual(make_cpp_proposal(baseline, baseline), reference['cpp'])
+        expected_cpp = re.sub(r'(?m)^// src/(?=(?:crops|recipes)\.cpp)', '// src/items/', reference['cpp'])
+        self.assertEqual(make_cpp_proposal(current, current), expected_cpp)
 
 
 if __name__ == '__main__':

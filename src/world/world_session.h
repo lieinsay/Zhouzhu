@@ -7,7 +7,7 @@
 #include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/variant/string.hpp>
 
-#include "gen_job.h"
+#include "generation/gen_job.h"
 #include "story_start.h"
 
 class PlanetJobs;

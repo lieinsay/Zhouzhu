@@ -72,7 +72,7 @@
 | # | 决定 | 含义 |
 |---|---|---|
 | D1 | 生成器是世界设计的唯一来源 | 游戏只读生成器的产物（行星层 ①–⑨ + 第三层），不自己发明岛群；岛群长什么样的规则改在生成器里 |
-| D2 | 行星 = seed42，开局仍是 2051 | 换别的 seed 以后换包即可，不在计划里。**2026-09-29 起开局换成 #6329**（PLAN-LAND P0：地区 1、北纬 34.2°、东经 27.8°；场景叫 `world_seed42.tscn`，开局配置收在 `src/story_start.h` 一处） |
+| D2 | 行星 = seed42，开局仍是 2051 | 换别的 seed 以后换包即可，不在计划里。**2026-09-29 起开局换成 #6329**（PLAN-LAND P0：地区 1、北纬 34.2°、东经 27.8°；场景叫 `world_seed42.tscn`，开局配置收在 `src/world/story_start.h` 一处） |
 | D3 | 生成器的后端整体换成 C++，前端不变 | 生成器的算法（十步管线 ①–⑨ 与第三层）移植成一个 C++ 核心库，放在 skyisle-gen 仓库里（D16）；它的 Python 前端（命令、校验、九格表、出图、操作台）经绑定调这个库，用法与产物格式不变；游戏把同一个库编进扩展。过渡期（P4）游戏先调 Python 生成器子进程。移植原不追求与 Python 逐位一致，按统计对照与三个 seed 的 check 验收。**P6a 实测做到了逐位一致**（随机流照 numpy 的 PCG64 与 ziggurat，浮点照 numpy 的次序；seed42 / 7 / 2026 共 240 群地形 + 水系逐位相同）——各段都保持的话，切到 C++ 时 seed42 不会变；做不到逐位的段再按统计对照（D15） |
 | D4 | 生成器仓库可以加命令、加约束 | 在 skyisle-gen 里提交：粗版批量、邻群不重叠（P0）等；不改已有产物的口径——没被约束碰到的群产物逐字节不变 |
 | D5 | 不换双精度引擎 | 单精度 + 每群平面系 + 行星系双精度（只在 CPU）+ 着色器按真球面弯曲 + 换锚。双精度 Godot 要自编编辑器与导出模板，着色器照样单精度、照样要弯曲，不划算 |
@@ -80,7 +80,7 @@
 | D7 | 物理只在一个「锚」岛群的平面系里 | 群与群之间只在云海上空换锚；非锚的岛群只画、不碰撞 |
 | D8 | 要上轨道 | 大气从地面到太空连续（P2） |
 | D9 | 模拟分级 | 只有载入细版的岛群跑村子；离开的群账本留在内存，回来补结；其余群只用生成器 ⑨ 的数 |
-| D10 | 时钟 = 参考经度的地方时 | `GameClock` 的钟点定义为 2051（152.15°E）的地方时，别处按经度差换算（15° 一小时）；日历全行星同一天；一游戏日 = 一历日不变。**2026-09-29 起开局换成 #6329**（PLAN-LAND P0）：钟的那一群是 #6329（27.77°E），开局是一年里的第 85 天（四月初二，#2051 时是第 3 天），都在 `src/story_start.h` |
+| D10 | 时钟 = 参考经度的地方时 | `GameClock` 的钟点定义为 2051（152.15°E）的地方时，别处按经度差换算（15° 一小时）；日历全行星同一天；一游戏日 = 一历日不变。**2026-09-29 起开局换成 #6329**（PLAN-LAND P0）：钟的那一群是 #6329（27.77°E），开局是一年里的第 85 天（四月初二，#2051 时是第 3 天），都在 `src/world/story_start.h` |
 | D11 | 数据包分三种、只有两种进仓库 | 行星包 + 全行星粗版进仓库（`game/planet/seed42/`，合计 ≤ 60 MB：粗版全行星 2 km、2051 周围 600 km 500 m；1 km 全行星约 160 MB，装不下）；2051 的细版照旧在仓库，P3 测试要的 2050 细版也进；其余群的细版缓存在 `user://`（P4）。**2026-09-29 起开局换成 #6329**（PLAN-LAND P0）：仓库里带的细版换成 #6329 与最近的邻群 #6327（84 km），挪到 `game/planet/seed42/groups/<节点>/`；500 m 那一圈换到 #6329 周围、半径 600 → 320 km（这一带群密，600 km 内 78 群要 4.5 MB，FarGroups 只在 320 km 内画 500 m）；2051、2050 不再带，走近了按需生成 |
 | D12 | 邻群不许叠 | P0 在生成器第三层加「势力范围」约束：与每个邻群按等效半径分界、各退半道缝。碰到约束的群才改布局（P0 实测全行星重摆 67%：密接 250/251、中疏 68%——这条规矩比「真叠上」严，但只有它能让每群只看自己的数据就定下来，按需生成才成立）；没碰到的产物不变，2051、2050 都不受影响。仍越线的 34 群是 ③ 的群心太挤，要改在行星层 |
 | D13 | 垂直结构：云带在 −3800…−5000 m，海面在 −5600 m（都是游戏 y） | 云带顶就是现在看得见的云海面；云带厚 1.2 km，云底以下有 600 m 净空，再往下是海。y < 0 的气温一律取 y = 0 处的值，即生成器的海面温度：云带是一层逆温，把海和岛上的空气隔开，不按直减率往下推。2026-09-27 浮高计划改成 −5000…−6200、海面 −6800（整体下移 1200 m，R = 海面 + 6.8 km，见 [PLAN-FLOAT.md](PLAN-FLOAT.md) F4） |
@@ -177,7 +177,7 @@ skyisle-gen（Python，离线 / 开发机）                          Zhouzhu（
   - 全局着色器参数（海拔表、雾顶、半球号）改成每群一份：用材质参数，或按群号查的纹理数组。全局的只留相机处的。
     （P3 实做：材质参数 wx_group_elev / wx_group / wx_group_inv；雾顶是引擎的环境雾，本来就只有相机处一份。另加了**云团的公共平面**：云团噪声在钟的那一群的平面上取、按它的风漂——
     几群的云连得上、换锚不跳；这是 P5 行星天气场之前的过渡。天气按 exp(−距离差 / 9.1 km) 加权，离两群的距离差 20 km 时九成对一成。）
-    （P5 实做：公共平面与按距离加权都换成**行星天气场**（`src/planet_weather.*`）——各群的天气模型挂上它，群与群之间的大势、锋面到达时刻、云团按「管辖差」的权混，
+    （P5 实做：公共平面与按距离加权都换成**行星天气场**（`src/environment/planet_weather.*`）——各群的天气模型挂上它，群与群之间的大势、锋面到达时刻、云团按「管辖差」的权混，
     群自己的陆地上让位给它自己的模型（逐位不变）；天与光只问锚群的模型。各群的云团在它们自己的平面上、随各自的风漂，着色器按相机处管得着的几群混。）
 - **行星云层**（P2 起画，P5 与地面对上）：
   - 远处和轨道上看到的云，由 ④ 的气候场、各群当天的天气、顺风平移的噪声三者合成；
@@ -204,7 +204,7 @@ skyisle-gen（Python，离线 / 开发机）                          Zhouzhu（
   （P4 实做：`stamp.json` 由 `tools/zhouzhu_gen.py` 写，字段 `generator{root, commit, dirty, backend}`、`run{dir, seed, config_sha1, island_sha1}`、`export{terrain_version, script_sha1}`、`seconds`；
   游戏只读出提交号，与最近一回生成的不同就在行星地图上标「版本不同，照旧用」。
   P6e 起默认在进程内生成：`generator` 的 `backend` 写「游戏内」、提交号是子模块 `extern/skyisle-gen` 编进来的那个，`run` 段换成 `config`（行星包里 `config.tsv` 的路径、种子、
-  整份与 island 表的 SHA-1），`export` 记 `src/gen_export.cpp`；包本身与 Python 那条路逐字节相同。）
+  整份与 island 表的 SHA-1），`export` 记 `src/generation/gen_export.cpp`；包本身与 Python 那条路逐字节相同。）
   岛群之间隔着云海，新旧版本生成的群并排也没有接缝问题。开发时要强制重生成，删掉那一群的缓存即可。
 
 ### 4.8 世界、存档与两种玩法（D15）
@@ -241,7 +241,7 @@ Zhouzhu（游戏）
   再把默认切到 C++，最后删掉 Python 的那一段实现。移植期间生成器照常能用，操作台的「重新生成」会变快。
 - 过渡期（P4）游戏调 Python 子进程；P6e 之后游戏不再需要 Python，生成器的前端仍然要 Python（它本来就是 Python 工具）。
   （P6e 实做：`extern/skyisle-gen` 子模块只编 `core/`；「从生成器产物到游戏文件」的转换（原 `tools/export_skyisle.py`、`export_planet.py` 连同生成器前端的拼装与译码）
-  移成纯 C++ 的 `src/gen_export.*`，与 Python 那条路逐字节相同；游戏唯一要从生成器前端拿的是行星包里的 `config.tsv`（展平后的配置，升级子模块后重导一回）。
+  移成纯 C++ 的 `src/generation/gen_export.*`，与 Python 那条路逐字节相同；游戏唯一要从生成器前端拿的是行星包里的 `config.tsv`（展平后的配置，升级子模块后重导一回）。
   Python 那条路留作开发时的对照：项目设置 `zhouzhu/generator/backend = python`。）
 
 ## 五、各期
@@ -276,7 +276,7 @@ Zhouzhu（游戏）
      - 第三层要读的全部场：s03 板块网格；s04 的 `climate_grid`、`wind_local`、`band_local`；s09 人口。P6 不用再导一次。
    - `lods.bin`：~~全行星 1 km~~ 全行星 2 km 粗版（1 km 约 160 MB，装不下），外加 2051 周围 600 km 的 500 m 版。每格 u16 最高点（米）、陆地占比、地表、岛号，空格行程编码（纯 C++ 读，不引 zlib），带索引。
    - 两个文件合计 ≤ 60 MB。
-5. **纯 C++ `src/planet_frame.*`**（不含 Godot 头）：
+5. **纯 C++ `src/planet/planet_frame.*`**（不含 Godot 头）：
    - 经纬度 ↔ 单位向量（与 `sphere.py` 相同）、群的局部系（ENU）；
    - AEQD 正算、逆算，`δ(p)` 的展开式与精确式；
    - 相机弯曲 `visual(p)`：双精度版，外加一个与着色器逐式相同的单精度版；
@@ -284,7 +284,7 @@ Zhouzhu（游戏）
    - 大圆距离与方位；
    - 垂直结构的常数：云带顶、云带底、海面、R（D13），全计划只在这里定义一次。
 6. **`game/shaders/planet_curve.gdshaderinc`**：与单精度版逐式相同，做法同 `weather.gdshaderinc`，单测里拿 C++ 单精度版对照双精度版。
-7. **纯 C++ `src/planet_data.*`**：
+7. **纯 C++ `src/planet/planet_data.*`**：
    - 读 `planet.bin` 和 `lods.bin`；
    - 给一个球面点，找最近的群、半径内的群（用经纬格分桶）；
    - 取某群的粗版栅格；
@@ -336,9 +336,9 @@ Zhouzhu（游戏）
    - pytest 与三个 seed 的 check 全过。先读它的 CLAUDE.md 与 docs/PLAN-ISLAND.md。
 2. Zhouzhu：
    - tools/export_planet.py → game/planet/seed42/{planet.bin, lods.bin}，合计 ≤ 60 MB，第三层要读的场一并放进去；
-   - 纯 C++ src/planet_frame.*（AEQD、换锚、相机弯曲的双精度版与单精度版）；
+   - 纯 C++ src/planet/planet_frame.*（AEQD、换锚、相机弯曲的双精度版与单精度版）；
    - game/shaders/planet_curve.gdshaderinc，与单精度版逐式相同；
-   - 纯 C++ src/planet_data.*；
+   - 纯 C++ src/planet/planet_data.*；
    - 体检 --planet，ctest 加 site_survey_planet；
    - world.json 加 node/seed/lat/lon，2051 重导。
 
@@ -728,7 +728,7 @@ Zhouzhu（游戏）
   - 游戏要自己的配置来源：核心库的 `Config` 是扁平键值表（现在由 Python 前端展平 default.toml 传进去）——让生成器导出一份展平后的配置随行星包带着（例如 game/planet/seed42/config.tsv），新建世界、生成岛群都用它；
   - 核心库接法（P6d 交代）：CMake 静态库目标 `skyisle_core`（`SKYISLE_PYTHON=OFF`、`SKYISLE_TESTS=OFF`），只依赖 C++17 标准库、Threads 与随带的 pocketfft 头文件；入口头 `skyisle/planet/planet.hpp`（①–④）、`skyisle/planet/civ.hpp`（⑤–⑨）、`skyisle/planet/view.hpp`、`skyisle/island/generate.hpp`；新建世界 `planet::run` → `run_society` → `planet_view`（内存里 1.2 s），生成一群 `node_inputs` → `apply_polity` → `island::generate`；
   - 没有 Python 的机器上 P4 的 e2e 与新建世界都能过。
-  - P4 交代的接口边界：游戏里调生成器的只有 `GenProcess`（`src/gen_process.*`）+ `tools/zhouzhu_gen.py` 这一层，上面三处只认「交一件活、读进度（stage / progress / text，好了 / 出错）、拿结果文件」——
+  - P4 交代的接口边界：游戏里调生成器的只有 `GenProcess`（`src/generation/gen_process.*`）+ `tools/zhouzhu_gen.py` 这一层，上面三处只认「交一件活、读进度（stage / progress / text，好了 / 出错）、拿结果文件」——
     `GroupProvider` 的 group（群号 → 存档目录 `groups/<节点>/` 的五份 + `stamp.json`，生存世界顺带 `lods/<节点>.bin`）与 lods（一批群号 → `lods/<节点>.bin`），
     `WorldMaker` 的 world（种子 → `planet/`、`groups/<出生群>/`、`lods/<出生群>.bin`、`world.json`）。P6e 换成进程内 C++ 时换掉这一层、照写同样的文件（退出再进要认），
     `stamp.json` 的 generator.backend 写成游戏内；run 目录（`gen/seed<N>/`，Python 前端要的）换成随行星包带的 `config.tsv`。
@@ -738,13 +738,13 @@ Zhouzhu（游戏）
     - 子模块 `extern/skyisle-gen`（URL GitHub，指向本地分支的 ef3525a，后来附庸修正升到 b96b83a——**推 Zhouzhu 之前先推 skyisle-gen**）与 `extern/zlib`（1.3.1，只编压缩：`weather.bin` / `.wx` 是 `zlib.compress(…, 9)` 压的，
       要逐字节相同就用同一份 deflate）；核心库按它自己的浮点设置编，Debug 配置下也开 `/O2`（结果与 Release 逐字节相同）；生成器的代码一行没改。
     - 配置来源：`tools/export_planet.py` 借生成器的展平函数导出 `config.tsv`（表 planet / island / engine，数写 repr），仓库里的 seed42 包补上；剧情世界与新建世界用同一份。
-    - 转换移成纯 C++（`src/gen_export.*`、`src/py_format.*`、`src/scipy_edt.*`）：Python 的 repr / round / json.dumps、scipy 的距离变换（并列时挑哪格）、
+    - 转换移成纯 C++（`src/generation/gen_export.*`、`src/generation/py_format.*`、`src/generation/scipy_edt.*`）：Python 的 repr / round / json.dumps、scipy 的距离变换（并列时挑哪格）、
       赋存区走向的 `np.cov` + `eigh`（生成器 P6b 认为追不上的：dsyrk 在 2 × n 上是按 k 顺序 FMA、DSTEQR 的 2 × 2 路照 Fortran 原式）、行星包的 `as_column` 收窄都照原样；
-      编排在 `src/gen_core.*`（行星层进程内缓存、生成一群、粗版、新建世界），命令行 `zhouzhu_gen` 同一份代码。
+      编排在 `src/generation/gen_core.*`（行星层进程内缓存、生成一群、粗版、新建世界），命令行 `zhouzhu_gen` 同一份代码。
     - `GenJob` 换下 `GenProcess`：生成岛群进任务池（新种类 GENERATE，瞬移要的排在一切前面），生存世界补粗版、备行星层各开一条线程（进任务池会排在远处的活后面，
       `planet_world_e2e` 里真饿住过）；生存世界生成一群时粗版在同一遍里取（水系之后块降采样），不另跑地形 + 水系。
     - 没做「生成到一半能撤」：在算的一群停不下来，由它算完、包照写。）
-- **先例**：`src/island_field.*` 已经移植过生成器旧版的 `island/terrain.py`（甲乙两岛在用），写法可以参照。
+- **先例**：`src/terrain/island_field.*` 已经移植过生成器旧版的 `island/terrain.py`（甲乙两岛在用），写法可以参照。
 
 **验收**
 - 每段：两个后端的统计对照全过、生成器 pytest 全过；P6c 起三个 seed 的 check 在 C++ 后端下全过。
@@ -814,14 +814,14 @@ Zhouzhu（游戏）
    - 进到云带里：浓雾，能见度几十米；光线随深度变暗，按云带厚度和太阳高度算；船有颠簸（`flight_model` 里加一股随机的上下扰动）；
    - 从下往上看，是一层压着的灰色云底；
    - 用分层的高度雾加上云底的一张面来做，不做真体积云。
-   - （做的时候：垂直剖面在纯 C++ 的 `src/cloud_band.*`——云带顶、云底各几十米软边，整层光学厚度 5，漫射光到云底下是顶上的 0.4；云带里引擎的雾每米 0.06（能见度 50 m）、
+   - （做的时候：垂直剖面在纯 C++ 的 `src/environment/cloud_band.*`——云带顶、云底各几十米软边，整层光学厚度 5，漫射光到云底下是顶上的 0.4；云带里引擎的雾每米 0.06（能见度 50 m）、
      天被雾盖满；云底是朝下的一张同心环网格，**当光源画**（CIE 阴天：头顶亮、往地平线暗到三分之一），不受照；颠簸是 `flight_bump`，强度 1 时 2.6 m/s，云带里 1、云底下 0.2、风暴另加。）
 2. **海面**（−5600 m）：
    - 海水着色器：几层法线贴图加少量顶点波（Gerstner），浪高按当地的风（群的天气，P5 之后按行星天气场）；带白沫、远处的反光，照样走 `planet_curve` 弯曲；
      （P5 交代：任意经纬度的风、风暴、禁航、云量、降水是 `PlanetWeather::sample`，游戏里 `Atmosphere::planet_weather_at` / `planet_weather_latlon`；锚群的天气模型挂着场，云海上空 `sample_mix` 就是场的值；
      赤道永暴带、G 圈里背景接手的地方有一股往外推的风，D13「风暴脚下永远是海洋」的大浪、暴雨可按场的 storm 取。）
    - 近处是跟着相机的网格，远处接 P2 的海洋球（P2 实做：海洋球与云带壳都画在天空着色器里，`planet_sky.gdshaderinc` 的 `planet_surface`；近处的海面网格要与它按距离交叉淡化，相机降到云带顶以下时天空着色器那两层要改从下往上看）。
-   - （做的时候：海面网格近密远疏、铺到 300 km（压近后在 26 km 内，早被霾盖住），四道 Gerstner 顶点波只在 1.4 km 内、相位由 C++ 按帧累加，两层可平铺的法线贴图（`src/sea_state.*`）顺风平移；
+   - （做的时候：海面网格近密远疏、铺到 300 km（压近后在 26 km 内，早被霾盖住），四道 Gerstner 顶点波只在 1.4 km 内、相位由 C++ 按帧累加，两层可平铺的法线贴图（`src/environment/sea_state.*`）顺风平移；
      浪高按充分成长风浪的式子（`sea_waves`，风是天与光在相机处取的、挂着行星天气场），封顶 9 m；**没有做透明的交叉淡化**：近处的浪、法线、白沫按距离淡成平面，网格外与反光里是
      天空着色器按同一个海球求交画的海（`planet_sea.gdshaderinc` 的 `planet_under_sky`）——整张海面不透明，省了排序。）
 3. **云底下的天与光**：

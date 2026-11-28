@@ -3,25 +3,25 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const CORE_SOURCES = Object.freeze([
-  'src/piece_mesh.cpp',
-  'src/build_pieces.cpp',
-  'src/building_mesh.cpp',
-  'src/building_parts.cpp',
-  'src/buildings.cpp',
-  'src/house_template.cpp',
-  'src/interior_rules.cpp',
-  'src/land_berth.cpp',
-  'src/settlement_model.cpp',
-  'src/map_ground.cpp',
-  'src/ship_layout.cpp',
+  'src/construction/piece_mesh.cpp',
+  'src/construction/build_pieces.cpp',
+  'src/construction/building_mesh.cpp',
+  'src/construction/building_parts.cpp',
+  'src/construction/buildings.cpp',
+  'src/construction/house_template.cpp',
+  'src/construction/interior_rules.cpp',
+  'src/construction/land_berth.cpp',
+  'src/settlement/settlement_model.cpp',
+  'src/terrain/map_ground.cpp',
+  'src/ships/ship_layout.cpp',
 ]);
 
 export const CORE_HEADERS = Object.freeze([
-  'src/piece_mesh.h', 'src/build_pieces.h', 'src/building_mesh.h',
-  'src/building_parts.h', 'src/buildings.h', 'src/house_template.h',
-  'src/interior_rules.h', 'src/land_berth.h', 'src/settlement_model.h',
-  'src/map_ground.h', 'src/ground_query.h', 'src/ship_layout.h',
-  'src/wild_landing.h', 'src/mesh_kit.h', 'src/art_mesh_kit.h',
+  'src/construction/piece_mesh.h', 'src/construction/build_pieces.h', 'src/construction/building_mesh.h',
+  'src/construction/building_parts.h', 'src/construction/buildings.h', 'src/construction/house_template.h',
+  'src/construction/interior_rules.h', 'src/construction/land_berth.h', 'src/settlement/settlement_model.h',
+  'src/terrain/map_ground.h', 'src/terrain/ground_query.h', 'src/ships/ship_layout.h',
+  'src/ships/wild_landing.h', 'src/support/mesh_kit.h', 'src/art/art_mesh_kit.h',
 ]);
 
 export const CORE_TEMPLATES = Object.freeze([

@@ -68,8 +68,8 @@
 
 **游戏里写死 2051 的地方**：`game/` 34 个文件（其中 `game/tests` 22、`game/tools` 8）、`src/` 22 个、`tools/` 3 个、`tests/core_tests.cpp`。起作用的几处：
 - `src/world_session.cpp:63`（`spawn = 2051`）、`world_session.h` 的 `spawn_node` / `clock_node` 默认；
-- `src/group_provider.cpp:216`（剧情模式用场景里配的 2051）；
-- `src/world_clock.h:25` 的 `calendar_start = 3`（2051 雨季里的一个晴天）；
+- `src/world/group_provider.cpp:216`（剧情模式用场景里配的 2051）；
+- `src/environment/world_clock.h:25` 的 `calendar_start = 3`（2051 雨季里的一个晴天）；
 - `game/main.tscn:75`（`seed = 2051`）、`game/dev_tools.tscn:6`（地图清单）、`game/world_2051.tscn`；
 - 仓库里带的细版在 `game/worlds/2051`、`game/worlds/2050`。
 
@@ -170,7 +170,7 @@ PS 设定落文：任何时候                              P8 行星层：单�
 2. 重导仓库里带的岛群细版（开局那群和它最近的邻群）；地形变了还要重做粗版（全行星 2 km、开局周围 600 km 的 500 m）。
 3. `zhouzhu_site_survey` 体检开局那群；用 `transect.py` 量剖面七群加开局那群，和第二节的基线比。
 4. 重录 e2e 路线和金标，全过。
-5. 导出（`tools/export_skyisle.py`、`src/gen_export.cpp`）两份一起改；游戏读新字段。
+5. 导出（`tools/export_skyisle.py`、`src/generation/gen_export.cpp`）两份一起改；游戏读新字段。
 
 ### 4.4 各期的验收都要有的
 
@@ -214,14 +214,14 @@ PS 设定落文：任何时候                              P8 行星层：单�
 **目标**：L6–L9 落到游戏里。依据：`DISCUSS-LANDFORM.md` 第一、二、五、六节。
 
 **做什么**
-1. **墒情**（`src/farm_model.*`）：
+1. **墒情**（`src/farming/farm_model.*`）：
    - `survey_plot` 不再要求「离水中线 16 m 内或熟地」；坡度、占地的限制照旧。
    - 长多快 = 生长季降水给的底子（按岛群气候，局地天气已经有）× 离水、离渠近的加成。近水的能种稻，远的种旱作（粟、菽、麦）。
    - TOO_DRY 只留给生长季降水不到约 400 mm 的地方。
    - 远处村子的账本用同一个 `growth_rate`，两边一致。
 2. **开林子**：林地、灌丛格先砍掉上面的树和灌丛（树已经能砍、会按钟点长回来），才能垦；垦过的格不再长树。
 3. **田里长庄稼**：
-   - 新添一层散布，照树、灌丛的 MultiMesh 做法（`src/resource_scatter.*`、`src/scatter_stream.*`），近处一行行撒；
+   - 新添一层散布，照树、灌丛的 MultiMesh 做法（`src/resources/resource_scatter.*`、`src/resources/scatter_stream.*`），近处一行行撒；
    - 生长阶段沿用地皮着色器的季相（`game/shaders/ground.gdshader`：翻地、青苗、抽穗、黄熟、留茬、冬闲）；
    - 远处靠地皮颜色加垄和田块的纹理；
    - 生成器的熟地、玩家和村民垦的地块都长；田埂、地头小路、零星的树可以一起做。
@@ -242,8 +242,8 @@ PS 设定落文：任何时候                              P8 行星层：单�
 
 **做什么**
 1. **先拍一组**：动手前在新开局拍几张河的截图（大河、中等的溪、小沟，旱季雨季各一张），确认「看着普遍窄」是不是小沟太干太窄。结论写进 README。
-2. **水量用局地雨雪**（`src/world_river.*`）：
-   - 水情现在是逐日降水进快、慢两个线性水库；降水改按汇水区的海拔取局地天气（`src/weather.*`、`src/local_season.*` 已经会按海拔分雨雪）。
+2. **水量用局地雨雪**（`src/terrain/world_river.*`）：
+   - 水情现在是逐日降水进快、慢两个线性水库；降水改按汇水区的海拔取局地天气（`src/environment/weather.*`、`src/environment/local_season.*` 已经会按海拔分雨雪）。
    - 加一个雪水库：气温在零度以下时降水存成雪，暖了按度日化掉。山上的河春天涨水、旱季不断。
    - 平岸宽、深照旧按流量的公式算；`game/shaders/river.gdshader` 的水位公式和 C++ 那份一起改。
 3. **近处补细沟**：在生成器的溪涧之间顺着坡面再长一层小沟、雨裂，只在玩家附近生成，只是看的。旱季常干，不算「近水」（这条是我定的默认，做的时候觉得不合理就提出来）。
@@ -267,7 +267,7 @@ PS 设定落文：任何时候                              P8 行星层：单�
    - 熔岩管换成浮石骨架里的空洞（名字、说明、出在哪都换）；火山口删掉。
    - 新加：贝壳化石、海相石灰岩（采石场可以出它）、岩盐和盐泉。盐是头等的货，要不要配一种专业聚落（盐井村），做的时候按合理定、写清理由。
    - 说明文字里「火山」一律换掉；`geology.py` 那类描述文本一起改。
-2. 游戏（`src/deposit_kinds.*`、`resource_scatter.*`、`scatter_meshes.cpp`、`map_image.*`、`gen_export.cpp`、`crops.cpp`）：新种类的样子、名字、图例；删掉的种类清干净。
+2. 游戏（`src/resources/deposit_kinds.*`、`resource_scatter.*`、`scatter_meshes.cpp`、`map_image.*`、`gen_export.cpp`、`crops.cpp`）：新种类的样子、名字、图例；删掉的种类清干净。
 3. 按 4.3 跟一遍。
 
 **验收**
@@ -284,7 +284,7 @@ PS 设定落文：任何时候                              P8 行星层：单�
 **做什么**（`island/terrain.py`、`hydro.py`、`river.py`、`layout.py`，C++ `terrain.cpp`、`hydro.cpp`、`river.cpp`，`[island.terrain]`、`[island.hydro]`、`[island.landcover]`）
 1. **新岛成拱**：新岛的造形从火山锥换成「从海底挣脱出来的拱」：中间最厚、四周最薄，表面是光秃的海底岩层。
 2. **多核嵌合**：汇聚带的一部分岛由两三个核嵌成：每个核自己山高根深，接缝处挤出一道脊；小的、老的核低，那边成平原，水汇成干流。
-   - 岛底从一个倒锥变成几个（游戏的 `src/world_terrain.h` 的 `island_body`、`island_field`、`far_group_mesh` 都要跟）；
+   - 岛底从一个倒锥变成几个（游戏的 `src/terrain/world_terrain.h` 的 `island_body`、`island_field`、`far_group_mesh` 都要跟）；
    - 重心不歪：几个核各自上下对齐，拼起来是平的。
    - 占比先定一个合理的数（比如汇聚带大岛的三成），写清理由。
 3. **谷收拢，别太过**：山在中间的岛，平行的小沟里有的切得快、往上游啃，把旁边沟的上游抢过来（河流袭夺）。按岛龄做：新岛几乎不收，中年岛收到「前几大盆地占主岛三四成」那样；老岛也不切成考艾岛那样的大峡谷。
@@ -392,7 +392,7 @@ PS 设定落文：任何时候                              P8 行星层：单�
 
 | 期 | 状态 | 日期 | 提交 | 备注 |
 |---|---|---|---|---|
-| P0 开局换到 42 | 完成（游戏） | 09-29 | a8cc413、c432101、3dbd913、b7a5afe、e5a4720、c8cc13d、f2788ce（+ 文档一个） | 用户定 #6329、world_seed42、calendar_start 85。开局配置收在 src/story_start.h（出生群、钟的群、开局日、仓库里带细版的邻群），各节点缺省、测试、工具都读它；场景改名 world_seed42.tscn；细版挪进 game/planet/seed42/groups/，带 #6329 与最近的邻群 #6327（84 km，群心大圆距离），2051、2050 不再带；一律 C++ 路重导：新命令 zhouzhu_gen near-lods（--near 2051 重生成与原 lods.bin 逐字节相同），500 m 那一圈换到 #6329 周围、半径 600 → 320 km（这一带群密，600 km 内 78 群要 4.5 MB），lods.bin 45.60 → 45.86 MB；ctest 5/5（core 1712 项）、e2e 31/31（新 voyage_2051：开船去 #2051，按需生成、能落地）；顺手修了下船那一帧读已拆掉那一群的农田、营造账的崩溃；Release 主码头站定 0.9 ms（同 2051），内存多约 300 MB（1.54 GB）。README「地貌与聚落 P0」 |
+| P0 开局换到 42 | 完成（游戏） | 09-29 | a8cc413、c432101、3dbd913、b7a5afe、e5a4720、c8cc13d、f2788ce（+ 文档一个） | 用户定 #6329、world_seed42、calendar_start 85。开局配置收在 src/world/story_start.h（出生群、钟的群、开局日、仓库里带细版的邻群），各节点缺省、测试、工具都读它；场景改名 world_seed42.tscn；细版挪进 game/planet/seed42/groups/，带 #6329 与最近的邻群 #6327（84 km，群心大圆距离），2051、2050 不再带；一律 C++ 路重导：新命令 zhouzhu_gen near-lods（--near 2051 重生成与原 lods.bin 逐字节相同），500 m 那一圈换到 #6329 周围、半径 600 → 320 km（这一带群密，600 km 内 78 群要 4.5 MB），lods.bin 45.60 → 45.86 MB；ctest 5/5（core 1712 项）、e2e 31/31（新 voyage_2051：开船去 #2051，按需生成、能落地）；顺手修了下船那一帧读已拆掉那一群的农田、营造账的崩溃；Release 主码头站定 0.9 ms（同 2051），内存多约 300 MB（1.54 GB）。README「地貌与聚落 P0」 |
 | P1 田 | 不做（游戏） | 09-29 | | 用户定：这一轮游戏只做 P0 |
 | P2 河 | 不做（游戏） | 09-29 | | 同上；河宽跟局地雨的生成器那半在 P4 |
 | P3 资源换来历 | 完成（生成器） | 09-29 | skyisle-gen 2a0824a..27d27c2 | 八群温泉 67 → 10（只剩新岛）、温泉地 15 → 0、火山口 4 → 0、熔岩管 146 → 骨架空洞 151、盐丘 11 / 盐井村 9、贝壳化石 69；两后端 30/30 逐字节同、没打算改的产物 0 处不同、pytest 241 全过、三 seed check 0/0/0；我定：盐井村、留铁、锡少量删锡钨、金 → 金银、石料按剥蚀深浅三层（DESIGN-NOTES 四点三十四）。游戏那半不做，交接在 skyisle-gen `out/p3-handoff.md`（游戏现在的导出认不得新亚类，以后跟进时照它改） |

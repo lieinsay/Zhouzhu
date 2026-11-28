@@ -73,7 +73,7 @@ class ArtLibrary:
         slots = read_json(self.root / 'game/art/scene-slots.json', {})
         known.update('material.'+key for key in slots.get('materials', {}))
         known.update('character.'+key for key in slots.get('characters', {}))
-        furniture_source = self.root / 'src/house_template.cpp'
+        furniture_source = self.root / 'src/construction/house_template.cpp'
         if furniture_source.exists():
             for node in parse_initializer(furniture_source.read_text(encoding='utf-8'), 'DEFS', str(furniture_source)):
                 known.add('furniture.' + node.value[0].value)

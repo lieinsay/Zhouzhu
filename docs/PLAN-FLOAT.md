@@ -54,8 +54,8 @@ G（生成器）与 Z1（游戏）互不依赖，并行；Z2 等两者都完成�
 
 > 你在 D:\Project\Zhouzhu（州渚，Godot 4.4.1 + C++ GDExtension）的 main 上工作。任务：浮高计划 Z1 期——垂直结构整体下移 1200 m，岛体龙骨加「岛底至少高出云带顶 1000 m」。计划在 docs/PLAN-FLOAT.md（先读第二、三节）；背景见 docs/PLAN-PLANET.md 的 D13、D14 与 P7。
 >
-> 1. 垂直结构（src/planet_frame.h 的 VerticalDatum 与所有用到的地方）：云带顶 −3800 → −5000、云带底 −5000 → −6200、海面 −5600 → −6800；基准球半径 R = 海面半径 + 6800 m。写死的数全找出来：C++、着色器（.gdshader / .gdshaderinc：planet_curve、天空、云带、海面）、project.godot 的全局着色器参数、.tscn、GDScript 测试、tools/*.py、README。planet_curve.gdshaderinc 与 planet_frame.cpp 的 CurveViewF 逐式相同，改一处改两处。气温规则照旧（y < 0 取 y = 0）。
-> 2. 龙骨：src/world_terrain.cpp 的 island_body 加一条——岛底（岸缘 − 崖壁 − 龙骨）不低于 `CLOUD_TOP_Y + 1000`，超了就收短龙骨；far_group_mesh 等照抄这条式子的地方一起改。现状：本机生成过的群里 4684 的岛底 −5152 m、4981 −4947 m、4855 −4705 m（%APPDATA%\Godot\app_userdata\州渚\worlds\seed42\groups\<群>\sites.tsv，island 行是 岛号、岸缘、崖高、龙骨、最深岸距）。
+> 1. 垂直结构（src/planet/planet_frame.h 的 VerticalDatum 与所有用到的地方）：云带顶 −3800 → −5000、云带底 −5000 → −6200、海面 −5600 → −6800；基准球半径 R = 海面半径 + 6800 m。写死的数全找出来：C++、着色器（.gdshader / .gdshaderinc：planet_curve、天空、云带、海面）、project.godot 的全局着色器参数、.tscn、GDScript 测试、tools/*.py、README。planet_curve.gdshaderinc 与 planet_frame.cpp 的 CurveViewF 逐式相同，改一处改两处。气温规则照旧（y < 0 取 y = 0）。
+> 2. 龙骨：src/terrain/world_terrain.cpp 的 island_body 加一条——岛底（岸缘 − 崖壁 − 龙骨）不低于 `CLOUD_TOP_Y + 1000`，超了就收短龙骨；far_group_mesh 等照抄这条式子的地方一起改。现状：本机生成过的群里 4684 的岛底 −5152 m、4981 −4947 m、4855 −4705 m（%APPDATA%\Godot\app_userdata\州渚\worlds\seed42\groups\<群>\sites.tsv，island 行是 岛号、岸缘、崖高、龙骨、最深岸距）。
 > 3. 测试：ctest 里「所有岛底在云海之上一百米」改成新规矩，并对那几个大岛群验证（进程内生成或读 sites.tsv）；e2e 里写死的高度（sea_descent、god_sea、planet_* 的 SEA_Y、TOP_Y、BASE_Y 等）跟上。
 > 4. 验证：ctest 全过；全部 e2e（game/tests/*_e2e.tscn，现在 24 条）全过；带窗口拍图自己看——岛边往下看（岛底与云带顶之间有一千米以上的空）、god 降到云带里、云底下、海面上（god_sea_e2e、sea_descent_e2e 加 `-- --shots=<目录>`）。
 > 5. 这期不动生成器、不升子模块、不重导数据（G 期在另一个仓库同时做，Z2 合流）。

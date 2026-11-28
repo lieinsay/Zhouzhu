@@ -10,12 +10,12 @@
 #include <string>
 #include <vector>
 
-#include "build_pieces.h"
-#include "building_mesh.h"
-#include "buildings.h"
-#include "house_template.h"
-#include "map_ground.h"
-#include "piece_mesh.h"
+#include "construction/build_pieces.h"
+#include "construction/building_mesh.h"
+#include "construction/buildings.h"
+#include "construction/house_template.h"
+#include "terrain/map_ground.h"
+#include "construction/piece_mesh.h"
 
 namespace {
 
@@ -196,7 +196,7 @@ void export_models(const std::filesystem::path &p_destination, const std::filesy
         const ModelStats stats = write_mesh(p_destination / file, groups);
         if (!first) r_metadata << ',';
         first = false;
-        metadata(r_metadata, "piece:" + std::string(def.item), file, "construction", def.item, "src/piece_mesh.cpp", note, stats);
+        metadata(r_metadata, "piece:" + std::string(def.item), file, "construction", def.item, "src/construction/piece_mesh.cpp", note, stats);
     }
     PreviewGround ground;
     const SiteRules rules;
@@ -217,7 +217,7 @@ void export_models(const std::filesystem::path &p_destination, const std::filesy
         std::string note = "直接复用 build_building_mesh/building_parts；当前 BuildingDef 尺寸，在零高程平地按默认 SiteRules 勘察台基及坡道；包含所有真实材质和楼层。";
         if (relative) note += std::string("选用当前游戏模板 ") + relative + "，不是库存物品独立实体。";
         else note += "船台按当前 land_berth::add_parts 生成，无房屋模板。";
-        metadata(r_metadata, "building:" + std::string(def.id), file, "building", def.id, "src/building_mesh.cpp", note, stats, tmpl.id);
+        metadata(r_metadata, "building:" + std::string(def.id), file, "building", def.id, "src/construction/building_mesh.cpp", note, stats, tmpl.id);
     }
     r_metadata << "]}\n";
 }

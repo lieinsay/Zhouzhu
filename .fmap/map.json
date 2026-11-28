@@ -34,8 +34,8 @@
       "tag": "场景角色",
       "evidence": "e2e：两座岛生成，泊位/栈桥头/出生点位姿被 Voyage 与测试使用，get_surface_height 判定抵达；截图中栈桥与甲板齐平",
       "sources": [
-        "src/island.h",
-        "src/island.cpp"
+        "src/terrain/island.h",
+        "src/terrain/island.cpp"
       ],
       "since": "e1"
     },
@@ -46,8 +46,8 @@
       "tag": "场景角色",
       "evidence": "e2e：出生点→栈桥→甲板 4.8 s，下船→对岸停机坪 3.5 s，全程着地；鼠标视角与跳跃未自动化验证",
       "sources": [
-        "src/player.h",
-        "src/player.cpp",
+        "src/interaction/player.h",
+        "src/interaction/player.cpp",
         "game/player.tscn"
       ],
       "since": "e1"
@@ -59,8 +59,8 @@
       "tag": "场景角色",
       "evidence": "shipyard_e2e 改装重拼 6 次、航速 32 → 20.4；voyage/respawn/farm e2e 无回归；截图目视货箱 / 舵楼顶 / 侧桅帆",
       "sources": [
-        "src/ship.h",
-        "src/ship.cpp",
+        "src/ships/ship.h",
+        "src/ships/ship.cpp",
         "game/ship.tscn"
       ],
       "since": "e1"
@@ -72,8 +72,8 @@
       "tag": "引擎构件",
       "evidence": "截图目视：顶面草/岩/停机坪上色、崖壁、倒锥岛底均正面朝外；e2e 中玩家在其碰撞面上行走、空艇不穿岛",
       "sources": [
-        "src/island_mesh.h",
-        "src/island_mesh.cpp"
+        "src/terrain/island_mesh.h",
+        "src/terrain/island_mesh.cpp"
       ],
       "since": "e1"
     },
@@ -84,8 +84,8 @@
       "tag": "引擎构件",
       "evidence": "e2e 全程只经 Input.action_press 这一层动作驱动并通过（移动/升降/转舵/交互）",
       "sources": [
-        "src/input_actions.h",
-        "src/input_actions.cpp"
+        "src/interaction/input_actions.h",
+        "src/interaction/input_actions.cpp"
       ],
       "since": "e1"
     },
@@ -96,8 +96,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "zhouzhu_core_tests: 新/中/老三种岛各 15 项通过（面积<2%、峰高<1%、单连通、岛体厚度、码头泊位无陆地、停机坪平、重跑哈希一致）",
       "sources": [
-        "src/island_field.h",
-        "src/island_field.cpp",
+        "src/terrain/island_field.h",
+        "src/terrain/island_field.cpp",
         "tests/core_tests.cpp"
       ],
       "since": "e1"
@@ -109,8 +109,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "zhouzhu_core_tests: 10 项通过（全油门到极速、松手停船、右舵 yaw 减小、爬升极速、侧滑衰减、帧率无关、输入夹断）",
       "sources": [
-        "src/flight_model.h",
-        "src/flight_model.cpp",
+        "src/ships/flight_model.h",
+        "src/ships/flight_model.cpp",
         "tests/core_tests.cpp"
       ],
       "since": "e1"
@@ -122,9 +122,9 @@
       "tag": "原语",
       "evidence": "zhouzhu_core_tests: rng 6 项 + value_noise 4 项通过（同种子同序列、取值域、连续性）",
       "sources": [
-        "src/rng.h",
-        "src/value_noise.h",
-        "src/value_noise.cpp",
+        "src/support/rng.h",
+        "src/support/value_noise.h",
+        "src/support/value_noise.cpp",
         "tests/core_tests.cpp"
       ],
       "since": "e1"
@@ -136,8 +136,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "zhouzhu_core_tests：三种岛龄的河够长、水面单调降、绕开码头、岸缘出岛、河心在水下/滩在水上、坡 ≤ 45°、确定性",
       "sources": [
-        "src/island_river.h",
-        "src/island_river.cpp"
+        "src/terrain/island_river.h",
+        "src/terrain/island_river.cpp"
       ],
       "since": "e2"
     },
@@ -148,8 +148,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "zhouzhu_core_tests：纵坡 ≤ 0.36、路面贴地、不下水、停机坪仍平；farm_e2e 沿路 13 s 走到河滩",
       "sources": [
-        "src/island_river.h",
-        "src/island_river.cpp"
+        "src/terrain/island_river.h",
+        "src/terrain/island_river.cpp"
       ],
       "since": "e2"
     },
@@ -160,8 +160,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "zhouzhu_core_tests farm_model：菽生长期 = 粟 × 1.5，收下来是菽；203 项 0 失败",
       "sources": [
-        "src/farm_model.h",
-        "src/farm_model.cpp"
+        "src/farming/farm_model.h",
+        "src/farming/farm_model.cpp"
       ],
       "since": "e2"
     },
@@ -172,8 +172,8 @@
       "tag": "场景角色",
       "evidence": "farm_e2e PASS；开窗截图目视粟苗四阶段与菽的成熟形态",
       "sources": [
-        "src/farm.h",
-        "src/farm.cpp"
+        "src/farming/farm.h",
+        "src/farming/farm.cpp"
       ],
       "since": "e2"
     },
@@ -196,8 +196,8 @@
       "tag": "玩法部件",
       "evidence": "craft_e2e：左键 / 右键 / Shift / 悬停按数字键 / 键盘全过；farm_e2e：D 挪到菽、按 1 放上快捷栏",
       "sources": [
-        "src/pack_hand.h",
-        "src/pack_hand.cpp"
+        "src/items/pack_hand.h",
+        "src/items/pack_hand.cpp"
       ],
       "since": "e3",
       "parent": "expedition"
@@ -209,8 +209,8 @@
       "tag": "原语",
       "evidence": "zhouzhu_core_tests inventory：叠堆 / 顺序 / 不够不动 / 拿光即除，全过",
       "sources": [
-        "src/inventory.h",
-        "src/inventory.cpp",
+        "src/items/inventory.h",
+        "src/items/inventory.cpp",
         "tests/core_tests.cpp"
       ],
       "since": "e3"
@@ -222,8 +222,8 @@
       "tag": "原语",
       "evidence": "zhouzhu_core_tests crops：种子与产物都在物品表、种一收多、由种子查回作物，全过",
       "sources": [
-        "src/crops.h",
-        "src/crops.cpp",
+        "src/items/crops.h",
+        "src/items/crops.cpp",
         "tests/core_tests.cpp"
       ],
       "since": "e3"
@@ -235,8 +235,8 @@
       "tag": "引擎构件",
       "evidence": "craft_e2e 鼠标点格子 / 配方都对得上；截图：主区、快捷栏、木箱 18 格、船舱 12 格、配方",
       "sources": [
-        "src/inventory_panel.h",
-        "src/inventory_panel.cpp"
+        "src/items/inventory_panel.h",
+        "src/items/inventory_panel.cpp"
       ],
       "since": "e3"
     },
@@ -247,8 +247,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest 1664 项全过（节点表与复合节、规矩、落点、拆整个节点、id 往返与 power 旧名）",
       "sources": [
-        "src/ship_layout.h",
-        "src/ship_layout.cpp"
+        "src/ships/ship_layout.h",
+        "src/ships/ship_layout.cpp"
       ],
       "since": "e4"
     },
@@ -259,8 +259,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "zhouzhu_core_tests island_yard 三种岛龄：在岛上、平、与停机坪同高、河 ≥ 15 m、路 ≥ 4 m、坪缘坡度、确定性",
       "sources": [
-        "src/yard_site.h",
-        "src/yard_site.cpp"
+        "src/ships/yard_site.h",
+        "src/ships/yard_site.cpp"
       ],
       "since": "e4"
     },
@@ -271,8 +271,8 @@
       "tag": "场景角色",
       "evidence": "shipyard_e2e：入坞后舷门离坞位 < 0.5 m，走下跳板 2.7 s 到画样台；开窗截图目视坞梁 / 门架 / 跳板 / 画样台",
       "sources": [
-        "src/shipyard.h",
-        "src/shipyard.cpp"
+        "src/ships/shipyard.h",
+        "src/ships/shipyard.cpp"
       ],
       "since": "e4"
     },
@@ -283,8 +283,8 @@
       "tag": "引擎构件",
       "evidence": "shipyard_e2e 截图目视；点卡片、点拆除钮的鼠标事件都落对了",
       "sources": [
-        "src/refit_panel.h",
-        "src/refit_panel.cpp"
+        "src/ships/refit_panel.h",
+        "src/ships/refit_panel.cpp"
       ],
       "since": "e4"
     },
@@ -306,7 +306,7 @@
       "detail": "layout_problem / layout_place（以锚点放）/ layout_remove（点哪一节都拆整个节点）：节点表的规矩位（帆只能在最上面：顶上不能再搭、浮石舱只能在最下面一层、驾驶区只能有一个……）加原来的悬空、连通、舷门排最宽，每条一句中文原因；layout_placements 给出某种节点眼下的全部落点（改装的亮格）。",
       "tag": "纯算法（不含 Godot 头）",
       "sources": [
-        "src/ship_layout.cpp"
+        "src/ships/ship_layout.cpp"
       ],
       "since": "e5",
       "parent": "ship-layout"
@@ -317,7 +317,7 @@
       "detail": "layout_ladders 在相邻列高矮不同的墙上给出梯脚 / 梯顶层（复合节按它占的每一节算列高）。",
       "tag": "纯算法（不含 Godot 头）",
       "sources": [
-        "src/ship_layout.cpp"
+        "src/ships/ship_layout.cpp"
       ],
       "since": "e5",
       "parent": "ship-layout"
@@ -329,8 +329,8 @@
       "tag": "引擎构件",
       "evidence": "shipyard_e2e 开窗截图 REFIT_drag / refused / long_sail / selected 目视",
       "sources": [
-        "src/refit_overlay.h",
-        "src/refit_overlay.cpp"
+        "src/ships/refit_overlay.h",
+        "src/ships/refit_overlay.cpp"
       ],
       "since": "e5"
     },
@@ -341,8 +341,8 @@
       "tag": "玩法部件",
       "evidence": "build_e2e PASS：开合、停机坪 / 已有 / 挨得太近被拒、转 45° 放望楼、拆、存",
       "sources": [
-        "src/build_mode.h",
-        "src/build_mode.cpp"
+        "src/construction/build_mode.h",
+        "src/construction/build_mode.cpp"
       ],
       "since": "e6",
       "parent": "expedition"
@@ -354,8 +354,8 @@
       "tag": "原语",
       "evidence": "zhouzhu_core_tests settlement_model 段",
       "sources": [
-        "src/buildings.h",
-        "src/buildings.cpp"
+        "src/construction/buildings.h",
+        "src/construction/buildings.cpp"
       ],
       "since": "e7"
     },
@@ -366,8 +366,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "zhouzhu_core_tests：文本往返、占地与分离轴、各种被拒、放 / 拒 / 忽略自己；339 项 0 失败",
       "sources": [
-        "src/settlement_model.h",
-        "src/settlement_model.cpp"
+        "src/settlement/settlement_model.h",
+        "src/settlement/settlement_model.cpp"
       ],
       "since": "e7"
     },
@@ -378,8 +378,8 @@
       "tag": "场景角色",
       "evidence": "build_e2e PASS：放 / 拒 / 拆 / 存 / 读回一致，望楼挡住人，仓库村落 8 座 survey_building 全过",
       "sources": [
-        "src/settlement.h",
-        "src/settlement.cpp"
+        "src/settlement/settlement.h",
+        "src/settlement/settlement.cpp"
       ],
       "since": "e7"
     },
@@ -390,8 +390,8 @@
       "tag": "引擎构件",
       "evidence": "build_e2e 按 get_build_camera_yaw 驾光标到目标；开窗截图目视",
       "sources": [
-        "src/build_overlay.h",
-        "src/build_overlay.cpp"
+        "src/construction/build_overlay.h",
+        "src/construction/build_overlay.cpp"
       ],
       "since": "e7"
     },
@@ -402,8 +402,8 @@
       "tag": "引擎构件",
       "evidence": "开窗截图目视",
       "sources": [
-        "src/build_panel.h",
-        "src/build_panel.cpp"
+        "src/construction/build_panel.h",
+        "src/construction/build_panel.cpp"
       ],
       "since": "e7"
     },
@@ -437,9 +437,9 @@
       "tag": "原语",
       "evidence": "人站在民居门前 / 堂屋侧面的截图目视：檐口约两个人高、门比人高；build_e2e 与单测按新尺寸全过",
       "sources": [
-        "src/buildings.cpp",
-        "src/settlement.cpp",
-        "src/build_overlay.cpp"
+        "src/construction/buildings.cpp",
+        "src/settlement/settlement.cpp",
+        "src/construction/build_overlay.cpp"
       ],
       "since": "e8",
       "parent": "buildings"
@@ -451,13 +451,13 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest 339 项全过（几何数改过）；voyage / respawn / shipyard / farm / build 五条 e2e 全过；栈桥头、甲板上、坞架俯拍截图目视",
       "sources": [
-        "src/ship_layout.h",
-        "src/ship_layout.cpp",
-        "src/ship.cpp",
-        "src/shipyard.cpp",
-        "src/shipyard.h",
-        "src/island_field.h",
-        "src/island_field.cpp"
+        "src/ships/ship_layout.h",
+        "src/ships/ship_layout.cpp",
+        "src/ships/ship.cpp",
+        "src/ships/shipyard.cpp",
+        "src/ships/shipyard.h",
+        "src/terrain/island_field.h",
+        "src/terrain/island_field.cpp"
       ],
       "since": "e9",
       "parent": "ship-layout"
@@ -469,8 +469,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest：绕房、崖壁、岛外、房子里停在外面",
       "sources": [
-        "src/villager_model.h",
-        "src/villager_model.cpp"
+        "src/settlement/villager_model.h",
+        "src/settlement/villager_model.cpp"
       ],
       "since": "e10"
     },
@@ -481,8 +481,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest：子夜 / 正午 / 次日卯时 / 时辰名",
       "sources": [
-        "src/day_clock.h",
-        "src/day_clock.cpp"
+        "src/environment/day_clock.h",
+        "src/environment/day_clock.cpp"
       ],
       "since": "e10"
     },
@@ -493,7 +493,7 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest：分派 7 项",
       "sources": [
-        "src/villager_model.cpp"
+        "src/settlement/villager_model.cpp"
       ],
       "since": "e10"
     },
@@ -504,7 +504,7 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest：四种职业的决策全过",
       "sources": [
-        "src/villager_model.cpp"
+        "src/settlement/villager_model.cpp"
       ],
       "since": "e10"
     },
@@ -515,8 +515,8 @@
       "tag": "场景角色",
       "evidence": "villager_e2e PASS；开窗截图目视",
       "sources": [
-        "src/villagers.h",
-        "src/villagers.cpp"
+        "src/settlement/villagers.h",
+        "src/settlement/villagers.cpp"
       ],
       "since": "e10"
     },
@@ -553,8 +553,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "93866a5；terrain_island_height独立原生检查18项0失败，两轴格线支持切换跳差0.028124571→0米；最终主项目18项0失败；44b39dd六细版/45资产与指定三图GPU验收通过，见docs/seed42-geometry-verification.json。",
       "sources": [
-        "src/world_grid.h",
-        "src/world_grid.cpp",
+        "src/terrain/world_grid.h",
+        "src/terrain/world_grid.cpp",
         "tests/terrain_island_checks.inc"
       ],
       "since": "e11"
@@ -566,10 +566,10 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "4c8c3f0、5df8219；最终源河/法线36662项0失败。冻结旧断面仍触发原切换，微跨界差0.000016766米；正式新包同处0.000000093米。默认入口无头通过，保留连续坡度。",
       "sources": [
-        "src/world_terrain.h",
-        "src/world_terrain.cpp",
-        "src/world_river.h",
-        "src/world_river.cpp",
+        "src/terrain/world_terrain.h",
+        "src/terrain/world_terrain.cpp",
+        "src/terrain/world_river.h",
+        "src/terrain/world_river.cpp",
         "tests/source_river_checks.inc"
       ],
       "since": "e11"
@@ -581,8 +581,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "595409c源河法线与ef91ef0岩性色20项及6068指定GPU三视角已验。7e03e1b的terrain_seams独立原生检查9项由5失败变0；旧6070缓存107块/218边跨岛底面0，最大裸底缝241.798818→0.000030518米。源6d4b081与数据44b39dd已联合验收，三图GPU旧U开口/连接尖柱消失；共享法线差与厘米级顶面裸缝未修复。",
       "sources": [
-        "src/terrain_tile.h",
-        "src/terrain_tile.cpp",
+        "src/terrain/terrain_tile.h",
+        "src/terrain/terrain_tile.cpp",
         "tests/terrain_normal_checks.inc",
         "tests/terrain_color_checks.inc",
         "tests/terrain_seam_checks.inc"
@@ -596,8 +596,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest map_image",
       "sources": [
-        "src/map_image.h",
-        "src/map_image.cpp"
+        "src/maps/map_image.h",
+        "src/maps/map_image.cpp"
       ],
       "since": "e11"
     },
@@ -608,8 +608,8 @@
       "tag": "场景角色",
       "evidence": "world_e2e：出生 0.2 s 站稳，瞬移后 1 s 内脚下有碰撞",
       "sources": [
-        "src/world.h",
-        "src/world.cpp"
+        "src/world/world.h",
+        "src/world/world.cpp"
       ],
       "since": "e11"
     },
@@ -620,15 +620,15 @@
       "tag": "引擎构件",
       "evidence": "world_e2e 用滚轮与左键驱动；截图目视",
       "sources": [
-        "src/world_map.h",
-        "src/world_map.cpp"
+        "src/maps/world_map.h",
+        "src/maps/world_map.cpp"
       ],
       "since": "e11"
     },
     {
       "id": "world-2051-scene",
       "label": "世界场景 world_seed42",
-      "detail": "Expedition + World（缺省是开局那群：开局配置 src/story_start.h，PLAN-LAND P0 起 #6329）+ Player + 云海 + 日光 + 行星那一套；出发码头 #1（邑治旁）、目的码头 #28（岛 #13，23 km）；2026-09-29 以前叫 world_2051.tscn、开局是 #2051。",
+      "detail": "Expedition + World（缺省是开局那群：开局配置 src/world/story_start.h，PLAN-LAND P0 起 #6329）+ Player + 云海 + 日光 + 行星那一套；出发码头 #1（邑治旁）、目的码头 #28（岛 #13，23 km）；2026-09-29 以前叫 world_2051.tscn、开局是 #2051。",
       "tag": "场景",
       "sources": [
         "game/world_seed42.tscn"
@@ -653,8 +653,8 @@
       "tag": "场景角色",
       "evidence": "dev_tools_e2e：2 s 升 55 m、Ctrl 落地、Shift 150 m/s、关掉重力恢复",
       "sources": [
-        "src/player.h",
-        "src/player.cpp"
+        "src/interaction/player.h",
+        "src/interaction/player.cpp"
       ],
       "since": "e12",
       "parent": "player"
@@ -666,8 +666,8 @@
       "tag": "切片编排（状态在此）",
       "evidence": "dev_tools_e2e PASS；开窗截图目视",
       "sources": [
-        "src/dev_tools.h",
-        "src/dev_tools.cpp",
+        "src/developer/dev_tools.h",
+        "src/developer/dev_tools.cpp",
         "game/dev_tools.tscn"
       ],
       "since": "e13"
@@ -689,7 +689,7 @@
       "detail": "SiteGround（盖房子：地面高 + 禁区及原因等级）与 NavGround（村民走路：地面高 + 水深）。游戏尺度的岛与真实比例的岛群各写一个适配器，勘察、导航、铺村都只认接口。",
       "tag": "原语",
       "sources": [
-        "src/ground_query.h"
+        "src/terrain/ground_query.h"
       ],
       "since": "e14"
     },
@@ -700,8 +700,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "单测：细岬、泊位不碰岸、坪高平均；24 座旧岛哈希逐位相同",
       "sources": [
-        "src/dock_site.h",
-        "src/dock_site.cpp"
+        "src/ships/dock_site.h",
+        "src/ships/dock_site.cpp"
       ],
       "since": "e14"
     },
@@ -712,8 +712,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "单测：不压坪与溪涧、无陡坡、不重叠、确定性；2051 邑治 273 座全摆下",
       "sources": [
-        "src/village_plan.h",
-        "src/village_plan.cpp"
+        "src/settlement/village_plan.h",
+        "src/settlement/village_plan.cpp"
       ],
       "since": "e14"
     },
@@ -724,10 +724,10 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "单测：91 码头落地、#7/#2 压平后等高、村152 与邑治不压坪不上陡坡",
       "sources": [
-        "src/world_sites.h",
-        "src/world_sites.cpp",
-        "src/world_ground.h",
-        "src/world_ground.cpp"
+        "src/settlement/world_sites.h",
+        "src/settlement/world_sites.cpp",
+        "src/terrain/world_ground.h",
+        "src/terrain/world_ground.cpp"
       ],
       "since": "e14"
     },
@@ -748,8 +748,8 @@
       "detail": "共用栈桥、系缆桩、泊位、碰撞与出生位姿。恢复 4 米接岸坡道，坡脚取实际地面，坡顶连接栈桥；显示与碰撞使用相同变换。",
       "tag": "引擎构件",
       "sources": [
-        "src/dock_builder.h",
-        "src/dock_builder.cpp"
+        "src/ships/dock_builder.h",
+        "src/ships/dock_builder.cpp"
       ],
       "since": "e14",
       "evidence": "33743aa；dock_approach_e2e 无头检查通过：真实玩家从岸上走过坡道登上旧开局码头。"
@@ -760,7 +760,7 @@
       "detail": "挂在下面的农田、船坞、聚落、村民只认它：局部坐标的地面（MapGround）、导航格铺多大、种子、村民种哪片田、船坞坪。Island、World、WorldVillage、FlatMap 各实现一份。",
       "tag": "引擎构件",
       "sources": [
-        "src/ground_host.h"
+        "src/world/ground_host.h"
       ],
       "since": "e14"
     },
@@ -771,8 +771,8 @@
       "tag": "切片编排（状态在此）",
       "evidence": "Voyage 改用后旧航程、船坞、坠落回位 e2e 坐标逐位不变",
       "sources": [
-        "src/helm.h",
-        "src/helm.cpp"
+        "src/ships/helm.h",
+        "src/ships/helm.cpp"
       ],
       "since": "e14"
     },
@@ -782,8 +782,8 @@
       "detail": "村心为原点的一个村 / 散户：进树时照后台备好的料挂聚落（只有数据）与各格简模；细模按格子由 SiteStream 推（备、一座座挂、藏简模 / 亮简模、一座座拆）；村民走近了才招，导航格可以后台备好了交过来。材质用 World 那一份共用的。",
       "tag": "场景角色",
       "sources": [
-        "src/world_village.h",
-        "src/world_village.cpp"
+        "src/settlement/world_village.h",
+        "src/settlement/world_village.cpp"
       ],
       "since": "e14"
     },
@@ -793,8 +793,8 @@
       "detail": "岛群码头栈桥与碰撞；SiteStream 取实际岸上高程传入共用接岸坡道。",
       "tag": "场景角色",
       "sources": [
-        "src/world_village.h",
-        "src/world_village.cpp"
+        "src/settlement/world_village.h",
+        "src/settlement/world_village.cpp"
       ],
       "since": "e14",
       "evidence": "33743aa；旧 seed42 开局包无头步行登岸通过。"
@@ -805,8 +805,8 @@
       "detail": "码头、村与散户、采场与地标走近了建、走远了拆；村子分三层：6 km 内后台备料挂简模，格子 300 m 内后台备细模一座座挂，900 m 内账本与导航格都齐了才招村民；挂村子、挂 / 拆细模、招村民每帧 3 ms 预算；瞬移只当场挂落点 150 m 内的村。",
       "tag": "场景角色",
       "sources": [
-        "src/site_stream.h",
-        "src/site_stream.cpp"
+        "src/settlement/site_stream.h",
+        "src/settlement/site_stream.cpp"
       ],
       "since": "e14"
     },
@@ -829,8 +829,8 @@
       "tag": "切片编排（状态在此）",
       "evidence": "步行优先级 11 项、挖垒与搭建核心 97 项通过。完整农事及搭建开关门、采集合成摆放定向无头退出 0。旧全流程的进屋、登船及村仓查找问题在重构前编译的同源场景复现。挖垒全流程在新版被停机坪断言挡住，重构前对照退出 0xC0000005。",
       "sources": [
-        "src/expedition.h",
-        "src/expedition.cpp",
+        "src/interaction/expedition.h",
+        "src/interaction/expedition.cpp",
         "src/interaction/walking_actions.h",
         "src/interaction/walking_interaction.cpp"
       ],
@@ -865,8 +865,8 @@
       "detail": "盯着视线前方那一格，按住 E 干满工时才落地；种子从背包扣、收成进背包；拒绝原因按地面说。盯着的农田按实例号查还在不在（人上船飞走、那一群拆掉以后不再用它）。",
       "tag": "玩法部件",
       "sources": [
-        "src/farm_hand.h",
-        "src/farm_hand.cpp"
+        "src/farming/farm_hand.h",
+        "src/farming/farm_hand.cpp"
       ],
       "since": "e16",
       "parent": "expedition"
@@ -877,8 +877,8 @@
       "detail": "离哪座画样台够近、船在不在坞里；装配视角里的鼠标：按住卡片拖到亮格松手放上、点一下卡片拿着再点、右键 / Esc 放回，点节点选中、X 或拆除钮拆整个节点，右键拖转视角、滚轮远近；改完重拼坐回坞位，船舱装不下就不改；给测试瞄点。",
       "tag": "玩法部件",
       "sources": [
-        "src/refit_bench.h",
-        "src/refit_bench.cpp"
+        "src/ships/refit_bench.h",
+        "src/ships/refit_bench.cpp"
       ],
       "since": "e16",
       "parent": "expedition",
@@ -890,8 +890,8 @@
       "detail": "编排只认它：地面高、岛号、站稳；码头（泊位、出生、岸缘点、名字、能不能靠）；船坞、脚下的田与聚落；流式焦点与瞬移准备；HUD 位置行与目标行；岛群地图面板；换锚（map_shift_pending / begin / commit / toward，默认没有）；相机处按哪几群的天气混（map_weather_mix，默认只有自己）。",
       "tag": "引擎构件",
       "sources": [
-        "src/map_host.h",
-        "src/map_host.cpp"
+        "src/world/map_host.h",
+        "src/world/map_host.cpp"
       ],
       "since": "e16"
     },
@@ -902,10 +902,10 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests：三种地面同一套禁区与能垦规矩；金标逐位不变",
       "sources": [
-        "src/map_ground.h",
-        "src/island_ground.h",
-        "src/world_ground.h",
-        "src/flat_ground.h"
+        "src/terrain/map_ground.h",
+        "src/terrain/island_ground.h",
+        "src/terrain/world_ground.h",
+        "src/terrain/flat_ground.h"
       ],
       "since": "e16"
     },
@@ -915,8 +915,8 @@
       "detail": "把 islands 里列的几座 Island 拼成一张地图（每岛一个码头）；甲乙两岛的目标行、航向行照旧。",
       "tag": "场景角色",
       "sources": [
-        "src/island_map.h",
-        "src/island_map.cpp"
+        "src/world/island_map.h",
+        "src/world/island_map.cpp"
       ],
       "since": "e16"
     },
@@ -927,8 +927,8 @@
       "tag": "场景角色",
       "evidence": "flat_map_e2e 通过",
       "sources": [
-        "src/flat_map.h",
-        "src/flat_map.cpp",
+        "src/world/flat_map.h",
+        "src/world/flat_map.cpp",
         "game/flat_map.tscn"
       ],
       "since": "e16"
@@ -952,8 +952,8 @@
       "tag": "引擎构件",
       "evidence": "world_sim_e2e 逐帧查钟连续（40314 帧）",
       "sources": [
-        "src/world_clock.h",
-        "src/world_clock.cpp",
+        "src/environment/world_clock.h",
+        "src/environment/world_clock.cpp",
         "game/world_clock.tscn"
       ],
       "since": "e19"
@@ -965,8 +965,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests 581 条",
       "sources": [
-        "src/field_book.h",
-        "src/field_book.cpp"
+        "src/farming/field_book.h",
+        "src/farming/field_book.cpp"
       ],
       "since": "e19"
     },
@@ -977,8 +977,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests：存取往返一致",
       "sources": [
-        "src/village_state.h",
-        "src/village_state.cpp"
+        "src/settlement/village_state.h",
+        "src/settlement/village_state.cpp"
       ],
       "since": "e19"
     },
@@ -989,8 +989,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests：近远一天等效在 20% 内、远处 ≥5 倍快、展开→收起→展开守恒、分段结算与整段一致",
       "sources": [
-        "src/village_sim.h",
-        "src/village_sim.cpp"
+        "src/settlement/village_sim.h",
+        "src/settlement/village_sim.cpp"
       ],
       "since": "e19"
     },
@@ -1001,8 +1001,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "site_survey --sim 24：371 本账全平",
       "sources": [
-        "src/world_ledger.h",
-        "src/world_ledger.cpp"
+        "src/settlement/world_ledger.h",
+        "src/settlement/world_ledger.cpp"
       ],
       "since": "e19"
     },
@@ -1013,8 +1013,8 @@
       "tag": "场景角色",
       "evidence": "Release 每次结算平均 0.098 ms；游戏内每帧平均约 0.1 ms",
       "sources": [
-        "src/hinterland.h",
-        "src/hinterland.cpp"
+        "src/settlement/hinterland.h",
+        "src/settlement/hinterland.cpp"
       ],
       "since": "e19"
     },
@@ -1036,8 +1036,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest：文本往返、认不出的行、@层、auto no",
       "sources": [
-        "src/house_template.h",
-        "src/house_template.cpp"
+        "src/construction/house_template.h",
+        "src/construction/house_template.cpp"
       ],
       "since": "e20",
       "parent": "settlement-node"
@@ -1049,8 +1049,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest：各项拒绝、隔死报走不到、仓库七套都过",
       "sources": [
-        "src/interior_rules.h",
-        "src/interior_rules.cpp"
+        "src/construction/interior_rules.h",
+        "src/construction/interior_rules.cpp"
       ],
       "since": "e20",
       "parent": "settlement-node"
@@ -1062,8 +1062,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest：门洞无碰撞、天花板实、坡道贴地坪、梯口开洞",
       "sources": [
-        "src/building_parts.h",
-        "src/building_parts.cpp"
+        "src/construction/building_parts.h",
+        "src/construction/building_parts.cpp"
       ],
       "since": "e20",
       "parent": "settlement-node"
@@ -1075,8 +1075,8 @@
       "tag": "引擎构件",
       "evidence": "interior_e2e 另存 / 存盘读回",
       "sources": [
-        "src/template_library.h",
-        "src/template_library.cpp",
+        "src/construction/template_library.h",
+        "src/construction/template_library.cpp",
         "game/building_templates.tscn"
       ],
       "since": "e20",
@@ -1101,8 +1101,8 @@
       "tag": "玩法部件",
       "evidence": "interior_e2e：放水缸、画隔墙、拆、另存、存盘读回",
       "sources": [
-        "src/interior_edit.h",
-        "src/interior_edit.cpp"
+        "src/construction/interior_edit.h",
+        "src/construction/interior_edit.cpp"
       ],
       "since": "e21",
       "parent": "expedition"
@@ -1113,8 +1113,8 @@
       "detail": "绕光标的相机、贴地光标、要放那样的幽灵（绿 / 红 / 白）；幽灵没变不重建。",
       "tag": "引擎构件",
       "sources": [
-        "src/interior_overlay.h",
-        "src/interior_overlay.cpp"
+        "src/construction/interior_overlay.h",
+        "src/construction/interior_overlay.cpp"
       ],
       "since": "e21"
     },
@@ -1124,8 +1124,8 @@
       "detail": "只画：模板名与层、光标、能不能放、工具板、整套的毛病、存到哪。",
       "tag": "引擎构件",
       "sources": [
-        "src/interior_panel.h",
-        "src/interior_panel.cpp"
+        "src/construction/interior_panel.h",
+        "src/construction/interior_panel.cpp"
       ],
       "since": "e21"
     },
@@ -1147,7 +1147,7 @@
       "tag": "场景角色",
       "evidence": "interior_e2e：东间、仓、望楼各层相机都在屋里",
       "sources": [
-        "src/player.cpp"
+        "src/interaction/player.cpp"
       ],
       "since": "e22",
       "parent": "player"
@@ -1159,9 +1159,9 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "4c8c3f0、5df8219；冻结旧断面、源连接/原值、重叠断面及最终6068包联合36662项0失败；四包147459源点×13字段一致，日期水情与恢复无头通过。",
       "sources": [
-        "src/world_river.cpp",
-        "src/world_grid.cpp",
-        "src/gen_export.cpp"
+        "src/terrain/world_river.cpp",
+        "src/terrain/world_grid.cpp",
+        "src/generation/gen_export.cpp"
       ],
       "since": "e23",
       "parent": "world-terrain"
@@ -1173,8 +1173,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "默认故事入口五日变化、日期恢复、LOD切换137→175块、6067往返及世界元数据加载后重入无头通过；多年预测与演化未实现。",
       "sources": [
-        "src/world_river.cpp",
-        "src/world.cpp",
+        "src/terrain/world_river.cpp",
+        "src/world/world.cpp",
         "game/shaders/river.gdshader"
       ],
       "since": "e23",
@@ -1187,10 +1187,10 @@
       "tag": "场景角色",
       "evidence": "历史river_e2e：年均 / 枯水 / 大水三档水深水面宽涨落、小溪断流、换日子水情变；开窗截图目视。2026-11-06源快照光学接缝先复现后修复，手册/水域38项通过；同f92a5ebc DLL、674f06a6水文核两岛冷启动屏外图逐图检查及3008源点/18碰撞回读通过，4398实际湖位另17点/2碰撞通过。角岸、分段水面和季节验收仍未通过，不能据此认定自然河湖已完成；冻结证据见docs/LOCAL-WATERSHED.md。",
       "sources": [
-        "src/river_mesh.h",
-        "src/river_mesh.cpp",
-        "src/world.cpp",
-        "src/watershed_view.cpp",
+        "src/terrain/river_mesh.h",
+        "src/terrain/river_mesh.cpp",
+        "src/world/world.cpp",
+        "src/terrain/watershed_view.cpp",
         "tests/watershed_checks.inc",
         "tools/watershed-view.py",
         "game/shaders/river.gdshader"
@@ -1215,8 +1215,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests：坞墩与跳板几何、停不停得下；site_survey：2051 的 180 个村全有船台",
       "sources": [
-        "src/land_berth.h",
-        "src/land_berth.cpp"
+        "src/construction/land_berth.h",
+        "src/construction/land_berth.cpp"
       ],
       "since": "e25",
       "parent": "buildings"
@@ -1228,8 +1228,8 @@
       "tag": "场景角色",
       "evidence": "freight_e2e PASS",
       "sources": [
-        "src/freight_hand.h",
-        "src/freight_hand.cpp"
+        "src/ships/freight_hand.h",
+        "src/ships/freight_hand.cpp"
       ],
       "since": "e26",
       "parent": "expedition"
@@ -1241,8 +1241,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests 753 项 0 失败；2051 村152 → 村127，运费 30 文",
       "sources": [
-        "src/freight.h",
-        "src/freight.cpp"
+        "src/ships/freight.h",
+        "src/ships/freight.cpp"
       ],
       "since": "e27"
     },
@@ -1264,7 +1264,7 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest terrain v3：细节起伏均值山地 2.5 m、台地 0.5 m",
       "sources": [
-        "src/world_terrain.cpp"
+        "src/terrain/world_terrain.cpp"
       ],
       "since": "e28",
       "parent": "world-terrain"
@@ -1276,8 +1276,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest terrain v3：主岛岛心厚 3.6 km，全群最低 −3465 m；island_floor：2051 #24 浮高 +1325 m 前后龙骨 889 m、崖壁不变（旧式会拿崖脚高程 1478 m 当龙骨）",
       "sources": [
-        "src/world_terrain.h",
-        "src/world_terrain.cpp"
+        "src/terrain/world_terrain.h",
+        "src/terrain/world_terrain.cpp"
       ],
       "since": "e28",
       "parent": "world-terrain"
@@ -1289,7 +1289,7 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "387d8b7；解析斜岸的边界与碰撞检查通过；未进行可见窗口美术验收。",
       "sources": [
-        "src/terrain_tile.cpp"
+        "src/terrain/terrain_tile.cpp"
       ],
       "since": "e29",
       "parent": "terrain-tile"
@@ -1301,8 +1301,8 @@
       "tag": "玩法部件",
       "evidence": "gather_e2e：按住 E 连采 5 份 ×2，存量同步减少",
       "sources": [
-        "src/gather_hand.h",
-        "src/gather_hand.cpp"
+        "src/resources/gather_hand.h",
+        "src/resources/gather_hand.cpp"
       ],
       "since": "e30",
       "parent": "expedition"
@@ -1314,8 +1314,8 @@
       "tag": "原语",
       "evidence": "387d8b7；nonriver_restore 核对矿种对应物品、旧名称与盐层读取。",
       "sources": [
-        "src/deposit_kinds.h",
-        "src/deposit_kinds.cpp"
+        "src/resources/deposit_kinds.h",
+        "src/resources/deposit_kinds.cpp"
       ],
       "since": "e31"
     },
@@ -1326,8 +1326,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest core 945 项；site_survey_2051 达标；gather_e2e 在土坑规划的泊地野泊、采土装两箱",
       "sources": [
-        "src/resource_sites.h",
-        "src/resource_sites.cpp"
+        "src/resources/resource_sites.h",
+        "src/resources/resource_sites.cpp"
       ],
       "since": "e31"
     },
@@ -1338,8 +1338,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests wild landing：平地 / 转向 / 太高 / 崖边 / 悬空 / 水 / 坡 / 土埂",
       "sources": [
-        "src/wild_landing.h",
-        "src/wild_landing.cpp"
+        "src/ships/wild_landing.h",
+        "src/ships/wild_landing.cpp"
       ],
       "since": "e31"
     },
@@ -1350,8 +1350,8 @@
       "tag": "场景角色",
       "evidence": "gather_e2e 截图：浮石露头、堆场货箱与牌子",
       "sources": [
-        "src/world_resource.h",
-        "src/world_resource.cpp"
+        "src/resources/world_resource.h",
+        "src/resources/world_resource.cpp"
       ],
       "since": "e31"
     },
@@ -1385,10 +1385,10 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "site_survey 2051：够得着船 97.3%（原 88.7%）；ctest 单独量与规划记的一样",
       "sources": [
-        "src/resource_sites.h",
-        "src/resource_sites.cpp",
-        "src/wild_landing.h",
-        "src/wild_landing.cpp"
+        "src/resources/resource_sites.h",
+        "src/resources/resource_sites.cpp",
+        "src/ships/wild_landing.h",
+        "src/ships/wild_landing.cpp"
       ],
       "since": "e33",
       "parent": "resource-sites"
@@ -1400,9 +1400,9 @@
       "tag": "玩法部件",
       "evidence": "craft_e2e --actions-only 的四件摆放位姿、开箱和收回结果前后一致，六条记录逐字相同。cabin_e2e 验证船舱和甲板摆放、驾驶区拒绝、改船约束和家具跟船，退出 0。",
       "sources": [
-        "src/place_hand.h",
-        "src/place_hand.cpp",
-        "src/gameplay/prop_transfer.cpp"
+        "src/placement/place_hand.h",
+        "src/placement/place_hand.cpp",
+        "src/placement/prop_transfer.cpp"
       ],
       "since": "e34",
       "parent": "expedition"
@@ -1414,9 +1414,9 @@
       "tag": "玩法部件",
       "evidence": "craft_e2e：船上开背包是「船舱（12 格）」、陶罐 Shift 搬进去；下船开背包没有船舱",
       "sources": [
-        "src/expedition.h",
-        "src/expedition.cpp",
-        "src/refit_bench.cpp"
+        "src/interaction/expedition.h",
+        "src/interaction/expedition.cpp",
+        "src/ships/refit_bench.cpp"
       ],
       "since": "e34",
       "parent": "expedition"
@@ -1428,9 +1428,9 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "zhouzhu_core_tests item slots：放拿顺序、点法、Shift 搬、对调、放回、resize、拆箱放不下，全过",
       "sources": [
-        "src/item_slots.h",
-        "src/item_slots.cpp",
-        "src/inventory.h"
+        "src/items/item_slots.h",
+        "src/items/item_slots.cpp",
+        "src/items/inventory.h"
       ],
       "since": "e35"
     },
@@ -1441,8 +1441,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "zhouzhu_core_tests recipes：随身劈板钉台、木箱要工作台、陶罐只认窑、放不下不合",
       "sources": [
-        "src/recipes.h",
-        "src/recipes.cpp"
+        "src/items/recipes.h",
+        "src/items/recipes.cpp"
       ],
       "since": "e35"
     },
@@ -1453,9 +1453,9 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "placeables 与 prop_transfer 共 27 项核心检查、0 失败。覆盖摆放几何、精确扣选中格、占用木箱、满包拒绝、收回归还与过期目标。",
       "sources": [
-        "src/placeables.h",
-        "src/placeables.cpp",
-        "src/gameplay/prop_transfer.cpp"
+        "src/placement/placeables.h",
+        "src/placement/placeables.cpp",
+        "src/placement/prop_transfer.cpp"
       ],
       "since": "e35"
     },
@@ -1466,8 +1466,8 @@
       "tag": "引擎构件",
       "evidence": "craft_e2e 截图：底部 9 格、数字、选中描绿",
       "sources": [
-        "src/hotbar_bar.h",
-        "src/hotbar_bar.cpp"
+        "src/items/hotbar_bar.h",
+        "src/items/hotbar_bar.cpp"
       ],
       "since": "e35"
     },
@@ -1478,8 +1478,8 @@
       "tag": "场景角色",
       "evidence": "craft_e2e：工作台是 StaticBody3D、火把带 OmniLight3D；截图看得见窑、工作台、火把",
       "sources": [
-        "src/placed_props.h",
-        "src/placed_props.cpp"
+        "src/placement/placed_props.h",
+        "src/placement/placed_props.cpp"
       ],
       "since": "e35"
     },
@@ -1502,8 +1502,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest test_scatter：两遍一样、树九成以上在林地格、村里不长、泊地 17 m 内让开；2051 全岛群约 3,670 万株、每块 Release 0.7 ms",
       "sources": [
-        "src/resource_scatter.h",
-        "src/resource_scatter.cpp"
+        "src/resources/resource_scatter.h",
+        "src/resources/resource_scatter.cpp"
       ],
       "since": "e36",
       "parent": "resource-sites"
@@ -1515,8 +1515,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest：采空倒下、48 h 回满才立回、一份份采到空才倒；gather_e2e 拨钟 60 h 树与灌丛都长回",
       "sources": [
-        "src/resource_scatter.h",
-        "src/resource_scatter.cpp"
+        "src/resources/resource_scatter.h",
+        "src/resources/resource_scatter.cpp"
       ],
       "since": "e36",
       "parent": "resource-sites"
@@ -1528,7 +1528,7 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest：2051 地标 139 处全摆得出、岛底的洞 14 处不摆",
       "sources": [
-        "src/resource_sites.cpp"
+        "src/resources/resource_sites.cpp"
       ],
       "since": "e36",
       "parent": "resource-sites"
@@ -1540,9 +1540,9 @@
       "tag": "场景角色",
       "evidence": "scatter_shots 目视；scatter_perf 主码头帧时 P99 10.7 ms；gather_e2e 伐倒树干碰撞 92 → 91",
       "sources": [
-        "src/scatter_stream.h",
-        "src/scatter_stream.cpp",
-        "src/scatter_meshes.cpp"
+        "src/resources/scatter_stream.h",
+        "src/resources/scatter_stream.cpp",
+        "src/resources/scatter_meshes.cpp"
       ],
       "since": "e36"
     },
@@ -1566,10 +1566,10 @@
       "tag": "原语",
       "evidence": "ctest：每种都采得出物品表里的东西；石斧砍柴快一倍；柴扎火把",
       "sources": [
-        "src/deposit_kinds.h",
-        "src/deposit_kinds.cpp",
-        "src/crops.cpp",
-        "src/recipes.cpp"
+        "src/resources/deposit_kinds.h",
+        "src/resources/deposit_kinds.cpp",
+        "src/items/crops.cpp",
+        "src/items/recipes.cpp"
       ],
       "since": "e38",
       "parent": "deposit-kinds"
@@ -1581,8 +1581,8 @@
       "tag": "引擎构件",
       "evidence": "ctest dominant_resource；gather_e2e 点左上换成资源底图",
       "sources": [
-        "src/world_map.cpp",
-        "src/map_image.cpp"
+        "src/maps/world_map.cpp",
+        "src/maps/map_image.cpp"
       ],
       "since": "e39",
       "parent": "world-map"
@@ -1594,9 +1594,9 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests test_cover_blend：和为 1、40 m 对称、远处一百多米、一格的小片约一格、连续、确定性",
       "sources": [
-        "src/cover_blend.h",
-        "src/cover_blend.cpp",
-        "src/world_terrain.h"
+        "src/terrain/cover_blend.h",
+        "src/terrain/cover_blend.cpp",
+        "src/terrain/world_terrain.h"
       ],
       "since": "e40",
       "parent": "world-terrain"
@@ -1608,7 +1608,7 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ef91ef0；真实网格东西/南北边界20项由2失败变为0失败，2米调色差0.743102→0.014862，几何/法线/碰撞/季节不变。同源6068 x26340,z−26960、85日8.82时、F6晴天GPU三视角原硬切带消失，范围仅此病例。",
       "sources": [
-        "src/terrain_tile.cpp",
+        "src/terrain/terrain_tile.cpp",
         "tests/terrain_color_checks.inc",
         "docs/seed42-material-verification.json"
       ],
@@ -1622,7 +1622,7 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests scatter ecotone：树 4 → 151 株/公顷逐档升、林缘灌丛 173 vs 两侧 26–31、林缘树 0.72 vs 1.02；体检每公顷 141 → 151",
       "sources": [
-        "src/resource_scatter.cpp"
+        "src/resources/resource_scatter.cpp"
       ],
       "since": "e42",
       "parent": "resource-scatter"
@@ -1634,7 +1634,7 @@
       "tag": "场景角色",
       "evidence": "地面块单帧最多 18.4 → 5.1 ms；17 条 e2e",
       "sources": [
-        "src/world.cpp"
+        "src/world/world.cpp"
       ],
       "since": "e43",
       "parent": "world-node"
@@ -1646,8 +1646,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests job pool（含 NaN 优先级）；river_e2e 连跑 10 回全过（修之前 5 回崩 3 回）",
       "sources": [
-        "src/job_pool.h",
-        "src/job_pool.cpp"
+        "src/support/job_pool.h",
+        "src/support/job_pool.cpp"
       ],
       "since": "e43"
     },
@@ -1658,8 +1658,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests stream meter 6 项",
       "sources": [
-        "src/stream_meter.h",
-        "src/stream_meter.cpp"
+        "src/developer/stream_meter.h",
+        "src/developer/stream_meter.cpp"
       ],
       "since": "e43"
     },
@@ -1681,8 +1681,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests building mesh（绕向、三角面数、简模在占地里）",
       "sources": [
-        "src/building_mesh.h",
-        "src/building_mesh.cpp"
+        "src/construction/building_mesh.h",
+        "src/construction/building_mesh.cpp"
       ],
       "since": "e44",
       "parent": "settlement-node"
@@ -1694,8 +1694,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests 模板快照 3 项",
       "sources": [
-        "src/template_set.h",
-        "src/template_set.cpp"
+        "src/construction/template_set.h",
+        "src/construction/template_set.cpp"
       ],
       "since": "e45",
       "parent": "template-library"
@@ -1707,7 +1707,7 @@
       "tag": "场景角色",
       "evidence": "village_shots：近景与改前一致，3.5 km 高空看得见邑治",
       "sources": [
-        "src/world_village.cpp"
+        "src/settlement/world_village.cpp"
       ],
       "since": "e46",
       "parent": "world-village"
@@ -1719,8 +1719,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests 2051 邑治备料 49 ms / 410 座 22 格",
       "sources": [
-        "src/village_prep.h",
-        "src/village_prep.cpp"
+        "src/settlement/village_prep.h",
+        "src/settlement/village_prep.cpp"
       ],
       "since": "e46"
     },
@@ -1730,8 +1730,8 @@
       "detail": "聚落各材质、简模的顶点色材质、按颜色的素色材质、按名字的网格（村民小人、村仓货箱）；World 持有，挂在下面的村子问宿主要（host_looks），甲乙两岛各自建一份。",
       "tag": "引擎构件",
       "sources": [
-        "src/shared_looks.h",
-        "src/shared_looks.cpp"
+        "src/art/shared_looks.h",
+        "src/art/shared_looks.cpp"
       ],
       "since": "e46"
     },
@@ -1752,8 +1752,8 @@
       "tag": "场景角色",
       "evidence": "招村民单帧最多 329 → 8.6～15 ms；core_tests 展开先不找路 2 项",
       "sources": [
-        "src/villagers.cpp",
-        "src/village_sim.cpp"
+        "src/settlement/villagers.cpp",
+        "src/settlement/village_sim.cpp"
       ],
       "since": "e47",
       "parent": "villagers-node"
@@ -1765,7 +1765,7 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests：树冠盖住的地面远 / 近 = 1.01",
       "sources": [
-        "src/resource_scatter.cpp"
+        "src/resources/resource_scatter.cpp"
       ],
       "since": "e48",
       "parent": "resource-scatter"
@@ -1778,7 +1778,7 @@
       "evidence": "窗口 150 m/s 最慢 26 ms；village_shots 目视交接正常",
       "sources": [
         "game/shaders/scatter.gdshader",
-        "src/scatter_meshes.cpp"
+        "src/resources/scatter_meshes.cpp"
       ],
       "since": "e49",
       "parent": "scatter-stream"
@@ -1789,7 +1789,7 @@
       "detail": "far_radius 4 km 内按 512 m 远块交给任务池生成，一块阔叶、针叶两个 MultiMesh（低模放大），不投影，3.5–4 km 淡掉。",
       "tag": "场景角色",
       "sources": [
-        "src/scatter_stream.cpp"
+        "src/resources/scatter_stream.cpp"
       ],
       "since": "e49",
       "parent": "scatter-stream"
@@ -1814,8 +1814,8 @@
       "tag": "引擎构件",
       "evidence": "weather_e2e：往回拨两个钟头日子不变、钟的秒只往前；拨到深冬第 170 天",
       "sources": [
-        "src/world_clock.h",
-        "src/world_clock.cpp"
+        "src/environment/world_clock.h",
+        "src/environment/world_clock.cpp"
       ],
       "since": "e51",
       "parent": "world-clock"
@@ -1827,10 +1827,10 @@
       "tag": "场景角色",
       "evidence": "weather_e2e 深冬雪线 733 m、主峰积雪 131 mm；river_e2e PASS",
       "sources": [
-        "src/world.h",
-        "src/world.cpp",
-        "src/weather_view.h",
-        "src/weather_view.cpp"
+        "src/world/world.h",
+        "src/world/world.cpp",
+        "src/environment/weather_view.h",
+        "src/environment/weather_view.cpp"
       ],
       "since": "e52",
       "parent": "world-node"
@@ -1842,8 +1842,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "weather_shots：林子四季、草坡枯黄",
       "sources": [
-        "src/terrain_tile.h",
-        "src/terrain_tile.cpp"
+        "src/terrain/terrain_tile.h",
+        "src/terrain/terrain_tile.cpp"
       ],
       "since": "e53",
       "parent": "terrain-tile"
@@ -1856,8 +1856,8 @@
       "evidence": "weather_shots forest_warm / autumn / winter / spring",
       "sources": [
         "game/shaders/scatter.gdshader",
-        "src/scatter_meshes.cpp",
-        "src/scatter_stream.cpp"
+        "src/resources/scatter_meshes.cpp",
+        "src/resources/scatter_stream.cpp"
       ],
       "since": "e54",
       "parent": "scatter-stream"
@@ -1881,11 +1881,11 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests：冬天七点半没人出门、风暴里当场往家走停了再出门、有时令的六天远近差 13%",
       "sources": [
-        "src/day_clock.h",
-        "src/day_clock.cpp",
-        "src/village_sim.cpp",
-        "src/villager_model.cpp",
-        "src/field_book.cpp"
+        "src/environment/day_clock.h",
+        "src/environment/day_clock.cpp",
+        "src/settlement/village_sim.cpp",
+        "src/settlement/villager_model.cpp",
+        "src/farming/field_book.cpp"
       ],
       "since": "e56",
       "parent": "village-sim"
@@ -1897,10 +1897,10 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "weather_e2e：深冬台面播粟时令倍数 0、快进一个钟头长势不动",
       "sources": [
-        "src/farm_model.h",
-        "src/farm_model.cpp",
-        "src/farm.cpp",
-        "src/farm_hand.cpp"
+        "src/farming/farm_model.h",
+        "src/farming/farm_model.cpp",
+        "src/farming/farm.cpp",
+        "src/farming/farm_hand.cpp"
       ],
       "since": "e57",
       "parent": "farm-model"
@@ -1912,9 +1912,9 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "17 条旧 e2e 照过（开局风小不漂）",
       "sources": [
-        "src/flight_model.h",
-        "src/flight_model.cpp",
-        "src/ship.cpp"
+        "src/ships/flight_model.h",
+        "src/ships/flight_model.cpp",
+        "src/ships/ship.cpp"
       ],
       "since": "e58",
       "parent": "flight-model"
@@ -1926,9 +1926,9 @@
       "tag": "切片编排（状态在此）",
       "evidence": "weather_e2e：F6 读数、→ 拨钟、3 换小雨、0 换回自动、换到平板岛覆盖跟过去",
       "sources": [
-        "src/dev_tools.h",
-        "src/dev_tools.cpp",
-        "src/input_actions.cpp"
+        "src/developer/dev_tools.h",
+        "src/developer/dev_tools.cpp",
+        "src/interaction/input_actions.cpp"
       ],
       "since": "e59",
       "parent": "dev-tools-node"
@@ -1952,8 +1952,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests almanac（南半球冬夏、极昼极夜、朔望）",
       "sources": [
-        "src/almanac.h",
-        "src/almanac.cpp"
+        "src/environment/almanac.h",
+        "src/environment/almanac.cpp"
       ],
       "since": "e61"
     },
@@ -1964,8 +1964,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "对 numpy 参照 1e-9；分位表重取样 ±0.03",
       "sources": [
-        "src/weather_noise.h",
-        "src/weather_noise.cpp"
+        "src/environment/weather_noise.h",
+        "src/environment/weather_noise.cpp"
       ],
       "since": "e61"
     },
@@ -1976,8 +1976,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests：雨量对账、换天连续、锋面晚到 1.6 h、冷季雪线 424 m、覆盖",
       "sources": [
-        "src/weather.h",
-        "src/weather.cpp"
+        "src/environment/weather.h",
+        "src/environment/weather.cpp"
       ],
       "since": "e61"
     },
@@ -1988,8 +1988,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests local season",
       "sources": [
-        "src/local_season.h",
-        "src/local_season.cpp"
+        "src/environment/local_season.h",
+        "src/environment/local_season.cpp"
       ],
       "since": "e61"
     },
@@ -2000,8 +2000,8 @@
       "tag": "场景角色",
       "evidence": "weather_e2e：夜里日光熄、风暴下雨打闪、大雪新雪积起来",
       "sources": [
-        "src/atmosphere.h",
-        "src/atmosphere.cpp"
+        "src/environment/atmosphere.h",
+        "src/environment/atmosphere.cpp"
       ],
       "since": "e61"
     },
@@ -2105,8 +2105,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "坏格记录RED2失败→GREEN0；三档替换/邻群保留/不可变旧快照/整包拒绝主story_lods22项通过。5d51d9d；最终core四组57项0失败（story_lods22）。同DLL无头25项0失败，exit0/5.560068s/timeout300未触发；限唯一6070 attached普通mesh与缓存行为，不含真实新源GPU像素。",
       "sources": [
-        "src/planet_data.h",
-        "src/planet_data.cpp",
+        "src/planet/planet_data.h",
+        "src/planet/planet_data.cpp",
         "tests/story_lod_checks.inc"
       ],
       "since": "e63"
@@ -2118,8 +2118,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core：AEQD 往返 2e-6 mm、δ 展开式 600 km 差 0.29 mm、单精度弯曲 ±100 km 1.24 cm / 600 km 9 cm、换锚画面不变",
       "sources": [
-        "src/planet_frame.h",
-        "src/planet_frame.cpp"
+        "src/planet/planet_frame.h",
+        "src/planet/planet_frame.cpp"
       ],
       "since": "e63"
     },
@@ -2142,8 +2142,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core：倾斜与局部系差 2e-5、相机 40 m 内法线变 2e-5、单精度同式 1.7e-7、逆 0.000 mm",
       "sources": [
-        "src/planet_frame.h",
-        "src/planet_frame.cpp"
+        "src/planet/planet_frame.h",
+        "src/planet/planet_frame.cpp"
       ],
       "since": "e64",
       "parent": "planet-frame"
@@ -2155,8 +2155,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core：10 km 内不压、单调、205 km → 24.8 km、600 km 处相隔 10 km 仍分得开、单精度同式",
       "sources": [
-        "src/planet_frame.h",
-        "src/planet_frame.cpp",
+        "src/planet/planet_frame.h",
+        "src/planet/planet_frame.cpp",
         "game/shaders/planet_curve.gdshaderinc"
       ],
       "since": "e64",
@@ -2169,8 +2169,8 @@
       "tag": "着色器",
       "evidence": "18 条 e2e 全过；近景截图与改前颜色一样",
       "sources": [
-        "src/curved_material.h",
-        "src/curved_material.cpp",
+        "src/art/curved_material.h",
+        "src/art/curved_material.cpp",
         "game/shaders/curved_standard.gdshaderinc",
         "game/shaders/curved_standard.gdshader",
         "game/shaders/curved_standard_two_sided.gdshader"
@@ -2185,8 +2185,8 @@
       "tag": "场景角色",
       "evidence": "planet_shots 改自己剔前后逐像素一样；主码头站定帧时 0.8 ms",
       "sources": [
-        "src/world.h",
-        "src/world.cpp"
+        "src/world/world.h",
+        "src/world/world.cpp"
       ],
       "since": "e66",
       "parent": "world-node"
@@ -2198,11 +2198,11 @@
       "tag": "场景角色",
       "evidence": "planet_shots 晨昏拉近：清早朝东的崖亮、黄昏背光；weather_e2e 照过",
       "sources": [
-        "src/atmosphere.h",
-        "src/atmosphere.cpp",
-        "src/almanac.h",
-        "src/weather.cpp",
-        "src/dev_tools.cpp"
+        "src/environment/atmosphere.h",
+        "src/environment/atmosphere.cpp",
+        "src/environment/almanac.h",
+        "src/environment/weather.cpp",
+        "src/developer/dev_tools.cpp"
       ],
       "since": "e67",
       "parent": "atmosphere"
@@ -2214,9 +2214,9 @@
       "tag": "场景角色",
       "evidence": "dev_tools_e2e：按住空格 52.2 s 升到离地 50 km（×168）",
       "sources": [
-        "src/player.h",
-        "src/player.cpp",
-        "src/dev_tools.cpp"
+        "src/interaction/player.h",
+        "src/interaction/player.cpp",
+        "src/developer/dev_tools.cpp"
       ],
       "since": "e68",
       "parent": "player-god"
@@ -2228,8 +2228,8 @@
       "tag": "场景角色",
       "evidence": "同DLL无头目标bundle加载与full_lods extra_lods重入通过。5d51d9d；最终core四组57项0失败（story_lods22）。同DLL无头25项0失败，exit0/5.560068s/timeout300未触发；限唯一6070 attached普通mesh与缓存行为，不含真实新源GPU像素。",
       "sources": [
-        "src/planet_view.h",
-        "src/planet_view.cpp",
+        "src/planet/planet_view.h",
+        "src/planet/planet_view.cpp",
         "game/world_seed42.tscn"
       ],
       "since": "e68"
@@ -2242,7 +2242,7 @@
       "evidence": "planet_shots：20 / 50 km 高空的弧形地平线",
       "sources": [
         "game/shaders/cloud_deck.gdshader",
-        "src/planet_view.cpp"
+        "src/planet/planet_view.cpp"
       ],
       "since": "e68"
     },
@@ -2253,8 +2253,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "41582a4；far_islands独立原生检查8项由3失败变0，跨岛顶面31→0、底面20→0、身份边壁面三角0→32；单岛全部属性与索引逐字节不变。7226/14478新LOD与774/1548保留语义索引/负载全邻群证书safe，指定三图GPU通过；不代表全行星像素验收。",
       "sources": [
-        "src/far_group_mesh.h",
-        "src/far_group_mesh.cpp",
+        "src/planet/far_group_mesh.h",
+        "src/planet/far_group_mesh.cpp",
         "tests/far_island_checks.inc"
       ],
       "since": "e68"
@@ -2267,8 +2267,8 @@
       "evidence": "attached普通mesh900→300→500、完成旧1700未接管、同键收回后新结果重交通过。节点自动改名已记录，不按名称/高度挑结果。5d51d9d；最终core四组57项0失败（story_lods22）。同DLL无头25项0失败，exit0/5.560068s/timeout300未触发；限唯一6070 attached普通mesh与缓存行为，不含真实新源GPU像素。",
       "sources": [
         "game/shaders/far_group.gdshader",
-        "src/far_groups.cpp",
-        "src/far_groups.h"
+        "src/planet/far_groups.cpp",
+        "src/planet/far_groups.h"
       ],
       "since": "e68"
     },
@@ -2291,8 +2291,8 @@
       "tag": "场景角色",
       "evidence": "单测：两万公里处相隔 100 m 压过后差 50 m 以上；锚群网格单精度方向误差 1.2e-7 rad",
       "sources": [
-        "src/planet_view.cpp",
-        "src/planet_frame.cpp",
+        "src/planet/planet_view.cpp",
+        "src/planet/planet_frame.cpp",
         "game/shaders/planet_curve.gdshaderinc"
       ],
       "since": "e69",
@@ -2305,8 +2305,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "单测：参数化往返 < 1e-6、查表与直接积分差 < 0.01、地平线以下 0、日月与 almanac 各地一致；Release 两表 70 ms",
       "sources": [
-        "src/planet_sky.h",
-        "src/planet_sky.cpp"
+        "src/environment/planet_sky.h",
+        "src/environment/planet_sky.cpp"
       ],
       "since": "e69"
     },
@@ -2317,8 +2317,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "单测：映射往返 1e-12、立体角加起来 4π、陆地 2.51e7 km²、2051 那格是陆地、替身面积、BC3 往返；Release 一面 2048² 446 ms",
       "sources": [
-        "src/planet_surface.h",
-        "src/planet_surface.cpp"
+        "src/planet/planet_surface.h",
+        "src/planet/planet_surface.cpp"
       ],
       "since": "e69"
     },
@@ -2329,8 +2329,8 @@
       "tag": "场景角色",
       "evidence": "dev_tools_e2e：三千公里高行星 1.00、云带顶网格 0、叠画开着；Debug 后台 7.5 s 烘完",
       "sources": [
-        "src/planet_globe.h",
-        "src/planet_globe.cpp"
+        "src/planet/planet_globe.h",
+        "src/planet/planet_globe.cpp"
       ],
       "since": "e69"
     },
@@ -2364,9 +2364,9 @@
       "tag": "场景角色",
       "evidence": "dev_tools_e2e：F7 接过相机、滚轮十格 ×13.8、空格 3 s 到三千公里、Esc 落回",
       "sources": [
-        "src/orbit_camera.h",
-        "src/orbit_camera.cpp",
-        "src/dev_tools.cpp"
+        "src/developer/orbit_camera.h",
+        "src/developer/orbit_camera.cpp",
+        "src/developer/dev_tools.cpp"
       ],
       "since": "e69"
     },
@@ -2377,7 +2377,7 @@
       "tag": "场景角色",
       "evidence": "dev_tools_e2e：50 km 高 HUD「暖季一 · 高空 -38°C」",
       "sources": [
-        "src/atmosphere.cpp"
+        "src/environment/atmosphere.cpp"
       ],
       "since": "e70",
       "parent": "atmosphere"
@@ -2400,8 +2400,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests：通道分开排取撤、drain 只等自己的、键的位数（河块号 26 + 26 位不溢出）",
       "sources": [
-        "src/job_pool.h",
-        "src/job_pool.cpp"
+        "src/support/job_pool.h",
+        "src/support/job_pool.cpp"
       ],
       "since": "e72",
       "parent": "job-pool"
@@ -2413,8 +2413,8 @@
       "tag": "场景角色",
       "evidence": "18 条老 e2e 照旧通过",
       "sources": [
-        "src/planet_jobs.h",
-        "src/planet_jobs.cpp",
+        "src/planet/planet_jobs.h",
+        "src/planet/planet_jobs.cpp",
         "game/world_2051.tscn"
       ],
       "since": "e72"
@@ -2426,7 +2426,7 @@
       "tag": "场景角色",
       "evidence": "planet_voyage_e2e：2050 Debug 后台约 3 s 读完、再约 1 s 地面块挂齐；换锚后旧锚无碰撞",
       "sources": [
-        "src/world.cpp"
+        "src/world/world.cpp"
       ],
       "since": "e73",
       "parent": "world-node"
@@ -2438,7 +2438,7 @@
       "tag": "引擎构件",
       "evidence": "weather_shots 18 张与改前逐像素差 0.00–0.65（雨丝、风摆除外）",
       "sources": [
-        "src/world.cpp",
+        "src/world/world.cpp",
         "game/shaders/weather.gdshaderinc",
         "game/shaders/ground.gdshader",
         "game/shaders/scatter.gdshader"
@@ -2467,7 +2467,7 @@
       "evidence": "真实 #6327 的远距自动换锚无头退出 0，核对换锚计数、经纬度连续和仅新锚保留碰撞。历史 planet_voyage_e2e 曾测相机跳 2–3 mm，本轮整条航程用例停在开局邑治开账条件。",
       "sources": [
         "src/world/group_stream.cpp",
-        "src/planet_frame.cpp"
+        "src/planet/planet_frame.cpp"
       ],
       "since": "e75",
       "parent": "group-stream"
@@ -2479,8 +2479,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests resume_clock；planet_voyage_e2e 拨钟 26 h 后回到 2051，账补回、只补最后一天",
       "sources": [
-        "src/group_memory.h",
-        "src/group_memory.cpp",
+        "src/world/group_memory.h",
+        "src/world/group_memory.cpp",
         "src/world/group_stream.cpp"
       ],
       "since": "e75",
@@ -2505,11 +2505,11 @@
       "tag": "玩法部件",
       "evidence": "换锚时编排这一步 0.18 ms；planet_voyage_e2e 飞过换锚线接着开到 2050 靠泊",
       "sources": [
-        "src/expedition.cpp",
-        "src/ship.cpp",
-        "src/player.cpp",
-        "src/placeables.cpp",
-        "src/freight.cpp"
+        "src/interaction/expedition.cpp",
+        "src/ships/ship.cpp",
+        "src/interaction/player.cpp",
+        "src/placement/placeables.cpp",
+        "src/ships/freight.cpp"
       ],
       "since": "e76",
       "parent": "expedition"
@@ -2521,8 +2521,8 @@
       "tag": "场景角色",
       "evidence": "2026-11-27 用同一批真实包对照 6068、6067、6327 码头。两个锚点下的码头编号、出生及泊位位姿、位置提示和碰撞归属逐值一致，含未载入群的码头回退。后台载入取消重试和远距自动换锚的定向无头检查均退出 0。历史 planet_voyage_e2e 曾以码头 2050001 为目的靠泊。",
       "sources": [
-        "src/planet_host.h",
-        "src/planet_host.cpp",
+        "src/planet/planet_host.h",
+        "src/planet/planet_host.cpp",
         "src/world/group_stream.cpp",
         "game/world_2051.tscn"
       ],
@@ -2535,10 +2535,10 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests 地方时挪作息；planet_voyage_e2e 2050 的 HUD 地方时对、村民按它出门",
       "sources": [
-        "src/local_season.h",
-        "src/local_season.cpp",
-        "src/day_clock.cpp",
-        "src/world_village.h"
+        "src/environment/local_season.h",
+        "src/environment/local_season.cpp",
+        "src/environment/day_clock.cpp",
+        "src/settlement/world_village.h"
       ],
       "since": "e80",
       "parent": "local-season"
@@ -2563,7 +2563,7 @@
       "evidence": "原来拆 2051 一帧 200–400 ms；改后瞬移与落地后都没有过 35 ms 的拆群帧",
       "sources": [
         "src/world/group_stream.cpp",
-        "src/hinterland.cpp"
+        "src/settlement/hinterland.cpp"
       ],
       "since": "e81",
       "parent": "group-stream"
@@ -2575,8 +2575,8 @@
       "tag": "场景角色",
       "evidence": "无头cache gate九项通过：坏头/坏格记录/错节点不开放，成功目标bundle与full_lods重入开放，非full_lods无PV行为保留。5d51d9d；最终core四组57项0失败（story_lods22）。同DLL无头25项0失败，exit0/5.560068s/timeout300未触发；限唯一6070 attached普通mesh与缓存行为，不含真实新源GPU像素。请求字段、已入队失败提示及6067登记和落地前后快照一致。地图取消重试与剧情开局无头检查退出0。",
       "sources": [
-        "src/group_provider.h",
-        "src/group_provider.cpp",
+        "src/world/group_provider.h",
+        "src/world/group_provider.cpp",
         "game/tests/group_request_e2e.gd"
       ],
       "since": "e81"
@@ -2587,8 +2587,8 @@
       "detail": "项目设置 zhouzhu/generator/python、root、run（环境变量能盖）；OS::create_process 起 tools/zhouzhu_gen.py，读状态文件新写完的整行（一件活一个文件），退出没说好了、超时都算失败。P6e 起退成开发时的对照：只在项目设置 zhouzhu/generator/backend = python 时由 GenJob 调。",
       "tag": "引擎构件",
       "sources": [
-        "src/gen_process.h",
-        "src/gen_process.cpp"
+        "src/generation/gen_process.h",
+        "src/generation/gen_process.cpp"
       ],
       "since": "e81"
     },
@@ -2625,9 +2625,9 @@
       "tag": "界面",
       "evidence": "2026-10-10：MSVC/Ninja Debug构建通过；M无头流程、真实LOD预览、宽窄窗口控件范围、点选/定位/按钮与权限通过。未做可见窗口像素验收，待用户开窗许可。",
       "sources": [
-        "src/map_browser.h",
-        "src/map_browser.cpp",
-        "src/expedition.cpp"
+        "src/maps/map_browser.h",
+        "src/maps/map_browser.cpp",
+        "src/interaction/expedition.cpp"
       ],
       "since": "e126",
       "parent": "expedition"
@@ -2639,8 +2639,8 @@
       "tag": "界面",
       "evidence": "planet_world_e2e 读数与点瞬移；截图看过",
       "sources": [
-        "src/planet_map.h",
-        "src/planet_map.cpp"
+        "src/maps/planet_map.h",
+        "src/maps/planet_map.cpp"
       ],
       "since": "e81"
     },
@@ -2673,8 +2673,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "单测：边读边加 8 群，读的都对",
       "sources": [
-        "src/planet_data.h",
-        "src/planet_data.cpp"
+        "src/planet/planet_data.h",
+        "src/planet/planet_data.cpp"
       ],
       "since": "e82",
       "parent": "planet-data"
@@ -2686,9 +2686,9 @@
       "tag": "场景角色",
       "evidence": "planet_world_e2e：3 群替身，35 s 内 19 群全换成粗版",
       "sources": [
-        "src/far_groups.cpp",
-        "src/planet_globe.cpp",
-        "src/planet_view.cpp"
+        "src/planet/far_groups.cpp",
+        "src/planet/planet_globe.cpp",
+        "src/planet/planet_view.cpp"
       ],
       "since": "e83",
       "parent": "far-groups"
@@ -2699,9 +2699,9 @@
       "detail": "map_jump_begin / poll / commit / landing / end（MapHost 的可选接口，只有 PlanetHost 有）；掌舵时不行；脚下的碰撞挂上以前扶着。",
       "tag": "玩法部件",
       "sources": [
-        "src/expedition.cpp",
-        "src/map_host.h",
-        "src/planet_host.cpp"
+        "src/interaction/expedition.cpp",
+        "src/world/map_host.h",
+        "src/planet/planet_host.cpp"
       ],
       "since": "e84",
       "parent": "expedition"
@@ -2713,7 +2713,7 @@
       "tag": "界面",
       "evidence": "2026-10-10：M地图定向无头exit 0，F2无编号跳转行；M→F2→地图关闭按钮同时关闭两层，真实行走恢复。",
       "sources": [
-        "src/dev_tools.cpp"
+        "src/developer/dev_tools.cpp"
       ],
       "since": "e85",
       "parent": "dev-tools-node"
@@ -2726,10 +2726,10 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests planet_weather：2051 陆地上 20 个时刻地点逐位不变、两群之间每公里每分钟连续、过渡带覆盖率 0.509 对 0.5、离群 150 km 外风向 90% 在 ② 的 45° 内；planet_weather_e2e 飞过换锚线相邻两帧云量 ≤ 0.0024、风 ≤ 0.037 m/s",
       "sources": [
-        "src/planet_weather.h",
-        "src/planet_weather.cpp",
-        "src/weather.h",
-        "src/weather.cpp"
+        "src/environment/planet_weather.h",
+        "src/environment/planet_weather.cpp",
+        "src/environment/weather.h",
+        "src/environment/weather.cpp"
       ],
       "mergedFrom": [
         {
@@ -2738,8 +2738,8 @@
           "detail": "CloudFrame：云团噪声在参考群（钟的那一群，2051）的平面上取；share_cloud_drift 让别的群借参考群每天的风漂，漂移逐位一样；blend_weather 按 exp(−(距离 − 最近) / 9.1 km) 加权混几群的天气（距离差 20 km 时九成对一成）。这是 P5 行星天气场之前的过渡。",
           "tag": "纯算法（不含 Godot 头）",
           "sources": [
-            "src/weather.h",
-            "src/weather.cpp",
+            "src/environment/weather.h",
+            "src/environment/weather.cpp",
             "game/shaders/weather.gdshaderinc"
           ],
           "event": "e86"
@@ -2750,8 +2750,8 @@
           "detail": "宿主给 WeatherMix（哪几群、各多少份），当下、某处的天气、HUD、风都按它混；开发者覆盖抄给每一群；云团按公共平面取（wx_cloud_frame / wx_cloud_origin）；日月方向换到画面的世界轴（原来差一个子午线收敛角）；行星云层的「岛群附近」按载入了的各群群心的天气取（planet_group0..3）。",
           "tag": "场景角色",
           "sources": [
-            "src/atmosphere.cpp",
-            "src/planet_globe.cpp",
+            "src/environment/atmosphere.cpp",
+            "src/planet/planet_globe.cpp",
             "game/shaders/planet_sky.gdshaderinc",
             "game/shaders/sky.gdshader",
             "game/project.godot"
@@ -2769,9 +2769,9 @@
       "sources": [
         "tools/export_planet.py",
         "tools/zhouzhu_gen.py",
-        "src/inflate.h",
-        "src/inflate.cpp",
-        "src/planet_weather.cpp",
+        "src/support/inflate.h",
+        "src/support/inflate.cpp",
+        "src/environment/planet_weather.cpp",
         "game/planet/seed42/weather.bin"
       ],
       "since": "e88",
@@ -2784,8 +2784,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "Debug 备格 4.3 s（8 段）、烘一回约 200 ms；core_tests planet_weather 的天气贴图一项",
       "sources": [
-        "src/planet_weather.h",
-        "src/planet_weather.cpp"
+        "src/environment/planet_weather.h",
+        "src/environment/planet_weather.cpp"
       ],
       "since": "e88",
       "parent": "planet-weather"
@@ -2797,8 +2797,8 @@
       "tag": "场景角色",
       "evidence": "weather_shots 18 张与改前逐像素比 0.00–1.6（只差地平线）；planet_weather_e2e 近处槽里有 2051",
       "sources": [
-        "src/atmosphere.h",
-        "src/atmosphere.cpp",
+        "src/environment/atmosphere.h",
+        "src/environment/atmosphere.cpp",
         "game/shaders/weather.gdshaderinc",
         "game/shaders/sky.gdshader",
         "game/shaders/cloud_deck.gdshader",
@@ -2815,8 +2815,8 @@
       "tag": "场景角色",
       "evidence": "planet_weather_e2e：北纬 1°、西经 150° 风暴 0.92、推 135 m/s，船 6 s 后漂 121 m/s、与推的方向差 4.9°",
       "sources": [
-        "src/atmosphere.cpp",
-        "src/ship.cpp"
+        "src/environment/atmosphere.cpp",
+        "src/ships/ship.cpp"
       ],
       "since": "e89",
       "parent": "atmosphere"
@@ -2828,8 +2828,8 @@
       "tag": "场景角色",
       "evidence": "轨道截图（第 3 天正午）：晴的 #924 从 600 km 看几乎没云、风暴的 #708 盖一大团；planet_world_e2e 替身不被天气活挤后",
       "sources": [
-        "src/planet_globe.h",
-        "src/planet_globe.cpp",
+        "src/planet/planet_globe.h",
+        "src/planet/planet_globe.cpp",
         "game/shaders/planet_sky.gdshaderinc",
         "game/shaders/planet_overlay.gdshader"
       ],
@@ -2868,8 +2868,8 @@
       "tag": "场景角色",
       "evidence": "sea_descent_e2e：升降 38,619 帧相邻两帧日光最多变 0.0009、雾 0.0002 /m；云带里能见度 50 m、云底下日光 0.003",
       "sources": [
-        "src/atmosphere.cpp",
-        "src/atmosphere.h"
+        "src/environment/atmosphere.cpp",
+        "src/environment/atmosphere.h"
       ],
       "since": "e93",
       "parent": "atmosphere"
@@ -2881,8 +2881,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "单测 test_sea_descent：各层读数、每 0.25 m 最多变 0.0125、太阳低更暗",
       "sources": [
-        "src/cloud_band.h",
-        "src/cloud_band.cpp"
+        "src/environment/cloud_band.h",
+        "src/environment/cloud_band.cpp"
       ],
       "since": "e93"
     },
@@ -2893,8 +2893,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "单测：10 m/s 浪 2.14 m / 83 m、法线贴图可平铺、白礁老的多、烘的与逐点对得上",
       "sources": [
-        "src/sea_state.h",
-        "src/sea_state.cpp"
+        "src/environment/sea_state.h",
+        "src/environment/sea_state.cpp"
       ],
       "since": "e93"
     },
@@ -2905,8 +2905,8 @@
       "tag": "场景角色",
       "evidence": "sea_descent_e2e 海面上空网格画出来、风暴浪 9 m；stream_perf --sea 海面上 0.7 ms",
       "sources": [
-        "src/sea_surface.h",
-        "src/sea_surface.cpp"
+        "src/environment/sea_surface.h",
+        "src/environment/sea_surface.cpp"
       ],
       "since": "e93"
     },
@@ -2942,7 +2942,7 @@
       "tag": "场景角色",
       "evidence": "sea_descent_e2e 就绪时报白礁烘好 49–53 ms；截图里远处一片片的礁",
       "sources": [
-        "src/planet_globe.cpp"
+        "src/planet/planet_globe.cpp"
       ],
       "since": "e94",
       "parent": "planet-globe"
@@ -2954,8 +2954,8 @@
       "tag": "场景角色",
       "evidence": "sea_descent_e2e：按住下降 5 s 最低 −6785.07；云带里颠 1.00、风暴 1.05",
       "sources": [
-        "src/ship.cpp",
-        "src/ship.h"
+        "src/ships/ship.cpp",
+        "src/ships/ship.h"
       ],
       "since": "e95",
       "parent": "ship"
@@ -2967,8 +2967,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "单测：有界、平滑（一帧最多变 0.067）、平均约为零、拿掉颠簸照舵",
       "sources": [
-        "src/flight_model.cpp",
-        "src/flight_model.h"
+        "src/ships/flight_model.cpp",
+        "src/ships/flight_model.h"
       ],
       "since": "e96",
       "parent": "flight-model"
@@ -2980,9 +2980,9 @@
       "tag": "切片编排（状态在此）",
       "evidence": "sea_descent_e2e：海上按 E 还在掌舵、说「海上无处落脚——升回云海以上再靠岸、离舵」",
       "sources": [
-        "src/helm.cpp",
-        "src/helm.h",
-        "src/expedition.cpp"
+        "src/ships/helm.cpp",
+        "src/ships/helm.h",
+        "src/interaction/expedition.cpp"
       ],
       "since": "e97",
       "parent": "helm"
@@ -3037,7 +3037,7 @@
       "tag": "场景角色",
       "evidence": "Python 与生成器的路径设成无效的：planet_jump_e2e、planet_world_e2e PASS",
       "sources": [
-        "src/group_provider.cpp"
+        "src/world/group_provider.cpp"
       ],
       "since": "e101",
       "parent": "group-provider"
@@ -3048,9 +3048,9 @@
       "detail": "换下 GenProcess 这一层：交一件活、读进度（阶段 / 进度 / 说明，好了 / 出错）、拿结果文件；进程内的活放进任务池（新种类 GENERATE）或自己开线程，进度经线程安全的 GenStatus 交回主线程，粗版一群一条 lod_done / lod_failed（同状态行）；backend = python 时包着 GenProcess。",
       "tag": "引擎构件",
       "sources": [
-        "src/gen_job.h",
-        "src/gen_job.cpp",
-        "src/job_pool.h"
+        "src/generation/gen_job.h",
+        "src/generation/gen_job.cpp",
+        "src/support/job_pool.h"
       ],
       "since": "e101"
     },
@@ -3061,8 +3061,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "a4e2ccd源可选接口与Python导出各2pytest通过。5d51d9d；最终core四组57项0失败（story_lods22）。同DLL无头25项0失败，exit0/5.560068s/timeout300未触发；限唯一6070 attached普通mesh与缓存行为，不含真实新源GPU像素。",
       "sources": [
-        "src/gen_core.h",
-        "src/gen_core.cpp",
+        "src/generation/gen_core.h",
+        "src/generation/gen_core.cpp",
         "tests/story_lod_checks.inc"
       ],
       "since": "e101"
@@ -3074,8 +3074,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "387d8b7；24 项原生恢复检查与 Python 导出契约检查通过。当前结论是对应字段逐格一致，不沿用历史整包逐字节一致的结论。显示范围和配置版本限制见 docs/NONRIVER-DATA.md。最终六新源/新导出mask、ID与坐标exactmatch；并非旧新源掩膜保留。",
       "sources": [
-        "src/gen_export.h",
-        "src/gen_export.cpp",
+        "src/generation/gen_export.h",
+        "src/generation/gen_export.cpp",
         "extern/zlib",
         "docs/seed42-geometry-verification.json"
       ],
@@ -3098,8 +3098,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "与 Python 逐字对过 90 万个数",
       "sources": [
-        "src/py_format.h",
-        "src/py_format.cpp"
+        "src/generation/py_format.h",
+        "src/generation/py_format.cpp"
       ],
       "since": "e102",
       "parent": "gen-export"
@@ -3111,8 +3111,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "与 scipy 1.18 逐格对过 400 张随机图",
       "sources": [
-        "src/scipy_edt.h",
-        "src/scipy_edt.cpp"
+        "src/generation/scipy_edt.h",
+        "src/generation/scipy_edt.cpp"
       ],
       "since": "e102",
       "parent": "gen-export"
@@ -3124,7 +3124,7 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "97 群里没有一处与 numpy 不同",
       "sources": [
-        "src/gen_export.cpp"
+        "src/generation/gen_export.cpp"
       ],
       "since": "e102",
       "parent": "gen-export"
@@ -3148,7 +3148,7 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "6272394；自定义包头、旧包回退、无效顺序拒收、planet_data 与 sea_descent 原生检查通过；旧开局无头启动通过。",
       "sources": [
-        "src/planet_frame.h",
+        "src/planet/planet_frame.h",
         "game/shaders/planet_sky.gdshaderinc",
         "game/shaders/planet_sea.gdshaderinc",
         "game/project.godot"
@@ -3163,9 +3163,9 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest island_floor（Z2 起确定的）：仓库里 2051、2050 每座岛；进程内现场生成 4684、4981、4855（seed42 的 config.tsv）主岛各收短一座、连岩棱停在 −4000；粗版低模同样。本机生成过的群改用 zhouzhu_site_survey --island-floor 查（43 群 1,431 座，收短 7 座）",
       "sources": [
-        "src/world_terrain.h",
-        "src/world_terrain.cpp",
-        "src/far_group_mesh.cpp"
+        "src/terrain/world_terrain.h",
+        "src/terrain/world_terrain.cpp",
+        "src/planet/far_group_mesh.cpp"
       ],
       "since": "e105",
       "parent": "world-terrain-body"
@@ -3191,8 +3191,8 @@
       "tag": "场景角色",
       "evidence": "earthworks_e2e",
       "sources": [
-        "src/world.cpp",
-        "src/world.h"
+        "src/world/world.cpp",
+        "src/world/world.h"
       ],
       "since": "e107",
       "parent": "world-node"
@@ -3204,7 +3204,7 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests edit_patch",
       "sources": [
-        "src/terrain_tile.cpp"
+        "src/terrain/terrain_tile.cpp"
       ],
       "since": "e108",
       "parent": "terrain-tile"
@@ -3216,7 +3216,7 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests edit_patch（边换边量）",
       "sources": [
-        "src/world_terrain.cpp"
+        "src/terrain/world_terrain.cpp"
       ],
       "since": "e109",
       "parent": "world-terrain"
@@ -3228,7 +3228,7 @@
       "tag": "场景角色",
       "evidence": "earthworks_e2e",
       "sources": [
-        "src/scatter_stream.cpp"
+        "src/resources/scatter_stream.cpp"
       ],
       "since": "e110",
       "parent": "scatter-stream"
@@ -3241,7 +3241,7 @@
       "evidence": "earthworks_e2e（存档重开逐格一样）",
       "sources": [
         "src/world/group_stream.cpp",
-        "src/group_provider.cpp"
+        "src/world/group_provider.cpp"
       ],
       "since": "e111",
       "parent": "group-stream"
@@ -3253,8 +3253,8 @@
       "tag": "玩法部件",
       "evidence": "earthworks_e2e",
       "sources": [
-        "src/dig_hand.h",
-        "src/dig_hand.cpp"
+        "src/construction/dig_hand.h",
+        "src/construction/dig_hand.cpp"
       ],
       "since": "e112",
       "parent": "expedition"
@@ -3266,8 +3266,8 @@
       "tag": "玩法部件",
       "evidence": "house_e2e",
       "sources": [
-        "src/piece_hand.h",
-        "src/piece_hand.cpp"
+        "src/construction/piece_hand.h",
+        "src/construction/piece_hand.cpp"
       ],
       "since": "e112",
       "parent": "expedition"
@@ -3279,8 +3279,8 @@
       "tag": "玩法部件",
       "evidence": "earthworks_e2e、house_e2e",
       "sources": [
-        "src/aim.h",
-        "src/expedition.cpp"
+        "src/interaction/aim.h",
+        "src/interaction/expedition.cpp"
       ],
       "since": "e112",
       "parent": "expedition"
@@ -3292,8 +3292,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests terrain_edits",
       "sources": [
-        "src/terrain_edits.h",
-        "src/terrain_edits.cpp"
+        "src/terrain/terrain_edits.h",
+        "src/terrain/terrain_edits.cpp"
       ],
       "since": "e113"
     },
@@ -3304,8 +3304,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests earthworks",
       "sources": [
-        "src/earthworks.h",
-        "src/earthworks.cpp"
+        "src/construction/earthworks.h",
+        "src/construction/earthworks.cpp"
       ],
       "since": "e113"
     },
@@ -3316,8 +3316,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests build_pieces",
       "sources": [
-        "src/build_pieces.h",
-        "src/build_pieces.cpp"
+        "src/construction/build_pieces.h",
+        "src/construction/build_pieces.cpp"
       ],
       "since": "e113"
     },
@@ -3328,7 +3328,7 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests build_pieces；house_e2e",
       "sources": [
-        "src/build_pieces.cpp"
+        "src/construction/build_pieces.cpp"
       ],
       "since": "e113"
     },
@@ -3339,9 +3339,9 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests build_pieces",
       "sources": [
-        "src/piece_mesh.h",
-        "src/piece_mesh.cpp",
-        "src/mesh_kit.h"
+        "src/construction/piece_mesh.h",
+        "src/construction/piece_mesh.cpp",
+        "src/support/mesh_kit.h"
       ],
       "since": "e113"
     },
@@ -3352,8 +3352,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests structure_styles（仓库里每套都是完整的屋）",
       "sources": [
-        "src/structure_styles.h",
-        "src/structure_styles.cpp",
+        "src/construction/structure_styles.h",
+        "src/construction/structure_styles.cpp",
         "game/structures/caofang.txt",
         "game/structures/minju.txt"
       ],
@@ -3366,8 +3366,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests build_pieces（往返一字不差）",
       "sources": [
-        "src/ground_works.h",
-        "src/ground_works.cpp"
+        "src/construction/ground_works.h",
+        "src/construction/ground_works.cpp"
       ],
       "since": "e113"
     },
@@ -3378,8 +3378,8 @@
       "tag": "场景角色",
       "evidence": "house_e2e",
       "sources": [
-        "src/works_view.h",
-        "src/works_view.cpp"
+        "src/construction/works_view.h",
+        "src/construction/works_view.cpp"
       ],
       "since": "e113"
     },
@@ -3390,8 +3390,8 @@
       "tag": "界面",
       "evidence": "house_e2e",
       "sources": [
-        "src/style_panel.h",
-        "src/style_panel.cpp"
+        "src/construction/style_panel.h",
+        "src/construction/style_panel.cpp"
       ],
       "since": "e113"
     },
@@ -3402,8 +3402,8 @@
       "tag": "契约",
       "evidence": "earthworks_e2e、house_e2e、craft_e2e",
       "sources": [
-        "src/map_host.h",
-        "src/planet_host.cpp"
+        "src/world/map_host.h",
+        "src/planet/planet_host.cpp"
       ],
       "since": "e113"
     },
@@ -3434,8 +3434,8 @@
       "tag": "编排",
       "evidence": "god_works_e2e PASS",
       "sources": [
-        "src/expedition.cpp",
-        "src/expedition.h"
+        "src/interaction/expedition.cpp",
+        "src/interaction/expedition.h"
       ],
       "since": "e114",
       "parent": "expedition"
@@ -3447,8 +3447,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "core_tests god_works",
       "sources": [
-        "src/god_works.cpp",
-        "src/god_works.h"
+        "src/developer/god_works.cpp",
+        "src/developer/god_works.h"
       ],
       "since": "e114"
     },
@@ -3459,8 +3459,8 @@
       "tag": "界面",
       "evidence": "god_works_e2e（F8、W/S、D、E）",
       "sources": [
-        "src/dev_works_panel.cpp",
-        "src/dev_works_panel.h"
+        "src/developer/dev_works_panel.cpp",
+        "src/developer/dev_works_panel.h"
       ],
       "since": "e114"
     },
@@ -3481,7 +3481,7 @@
       "detail": "按一下 E 把笔刷里每格改一级（不读条），不行的跳过并说头一条理由；按住隔 repeat_s 再来。",
       "evidence": "god_works_e2e：25 格、按住到 −6 级、9×9 改 79 跳 2",
       "sources": [
-        "src/dig_hand.cpp"
+        "src/construction/dig_hand.cpp"
       ],
       "since": "e115",
       "parent": "dig-hand"
@@ -3492,10 +3492,10 @@
       "detail": "MapHost::map_set_earth_steps（默认逐格）；GroupWorld::set_edit_steps 用 TerrainEdits::with_steps 一次换账、块并起来重画；PlanetHost 转给锚群。",
       "evidence": "core_tests god_works（与逐格改一样）；9×9 头一回 58 ms、再按 18 ms（Debug）",
       "sources": [
-        "src/map_host.h",
-        "src/world.cpp",
-        "src/planet_host.cpp",
-        "src/terrain_edits.cpp"
+        "src/world/map_host.h",
+        "src/world/world.cpp",
+        "src/planet/planet_host.cpp",
+        "src/terrain/terrain_edits.cpp"
       ],
       "since": "e116",
       "parent": "map-works"
@@ -3507,8 +3507,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "2026-10-10：zhouzhu_core_tests dev_manual，8项检查、0失败；M说明包含行星总览、定位/点选、粗图与明确跳转，以及地图与权限范围。",
       "sources": [
-        "src/dev_manual.cpp",
-        "src/dev_manual.h"
+        "src/developer/dev_manual.cpp",
+        "src/developer/dev_manual.h"
       ],
       "since": "e117",
       "parent": "dev-tools-node"
@@ -3520,8 +3520,8 @@
       "tag": "场景角色",
       "evidence": "pause_menu_e2e PASS，截图看过",
       "sources": [
-        "src/pause_menu.cpp",
-        "src/pause_menu.h",
+        "src/interaction/pause_menu.cpp",
+        "src/interaction/pause_menu.h",
         "game/pause_menu.tscn"
       ],
       "since": "e117"
@@ -3544,8 +3544,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest ship_layout：形状与说法、复合节占格、双层货舱上层货位够得着、带复合节的布局 id 往返",
       "sources": [
-        "src/ship_layout.h",
-        "src/ship_layout.cpp"
+        "src/ships/ship_layout.h",
+        "src/ships/ship_layout.cpp"
       ],
       "since": "e118",
       "parent": "ship-layout"
@@ -3557,8 +3557,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest refit_pick：选中、亮格落点、复合节挑头、船身遮挡、红色原因",
       "sources": [
-        "src/refit_pick.h",
-        "src/refit_pick.cpp"
+        "src/ships/refit_pick.h",
+        "src/ships/refit_pick.cpp"
       ],
       "since": "e118"
     },
@@ -3569,8 +3569,8 @@
       "tag": "场景角色",
       "evidence": "cabin_e2e 穿门洞进舱、开窗截图目视（门框、窗、灯）",
       "sources": [
-        "src/ship.cpp",
-        "src/ship.h"
+        "src/ships/ship.cpp",
+        "src/ships/ship.h"
       ],
       "since": "e119",
       "parent": "ship"
@@ -3582,8 +3582,8 @@
       "tag": "场景角色",
       "evidence": "cabin_e2e：摆下就画在船上；升空、前飞后三件的局部坐标不动",
       "sources": [
-        "src/ship.cpp",
-        "src/placed_props.h"
+        "src/ships/ship.cpp",
+        "src/placement/placed_props.h"
       ],
       "since": "e119",
       "parent": "ship"
@@ -3595,8 +3595,8 @@
       "tag": "纯算法（不含 Godot 头）",
       "evidence": "ctest ship_cabins：10 节两层的船，四面、在舱里、摆放的各种原因、改船压着摆件；1706 项全过",
       "sources": [
-        "src/ship_cabins.h",
-        "src/ship_cabins.cpp"
+        "src/ships/ship_cabins.h",
+        "src/ships/ship_cabins.cpp"
       ],
       "since": "e119"
     },
@@ -3619,9 +3619,9 @@
       "tag": "引擎构件",
       "evidence": "44b39dd六细版45资产；新源固定出生地面/碰撞支持原生探针exit0，不是玩家物理E2E。先前版本11.109s开局E2E属历史证据；本次source第113天三图GPU范围另列。",
       "sources": [
-        "src/story_start.h",
+        "src/world/story_start.h",
         "src/world/world_session.cpp",
-        "src/expedition.cpp",
+        "src/interaction/expedition.cpp",
         "docs/seed42-geometry-verification.json"
       ],
       "since": "e120",
@@ -3656,7 +3656,7 @@
       "evidence": "--near 2051 --near-radius 600 重生成 8020 条逐字节相同；单测 gen_seed42 比 #6329 的 500 m 那一条",
       "sources": [
         "tools/zhouzhu_gen.cpp",
-        "src/gen_core.cpp"
+        "src/generation/gen_core.cpp"
       ],
       "since": "e121",
       "parent": "zhouzhu-gen-cli"
@@ -13392,7 +13392,7 @@
       "type": "extend",
       "date": "2026-09-29",
       "title": "拓展：开局换到 #6329，开局配置收成一处（地貌与聚落 P0），地图叫 world_seed42",
-      "summary": "剧情世界的开局从 #2051 换到 seed42「东亚」那一块的 #6329（北纬 34.2°、东经 27.8°），开局日第 85 天；出生的群、钟的群、开局日、仓库里带细版的邻群收在 src/story_start.h 一处，各节点的缺省、测试、工具都读它；场景 world_2051.tscn 改名 world_seed42.tscn；仓库里的细版挪进 game/planet/seed42/groups/，带 #6329 与最近的邻群 #6327；#2051 以后是普通的一群，走近了按需生成。",
+      "summary": "剧情世界的开局从 #2051 换到 seed42「东亚」那一块的 #6329（北纬 34.2°、东经 27.8°），开局日第 85 天；出生的群、钟的群、开局日、仓库里带细版的邻群收在 src/world/story_start.h 一处，各节点的缺省、测试、工具都读它；场景 world_2051.tscn 改名 world_seed42.tscn；仓库里的细版挪进 game/planet/seed42/groups/，带 #6329 与最近的邻群 #6327；#2051 以后是普通的一群，走近了按需生成。",
       "commits": "c432101、3dbd913、b7a5afe、e5a4720、c8cc13d、f2788ce",
       "nodes": [
         "world-session",

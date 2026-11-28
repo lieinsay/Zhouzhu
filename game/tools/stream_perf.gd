@@ -485,7 +485,7 @@ func _open_sea(from: Vector2, away: Vector2) -> Vector2:
 
 
 # [名字, 起始 y, 结束 y, 天气]
-# 高度同 src/planet_frame.h 的 VerticalDatum：云带顶 −5000、云底 −6200、海面 −6800（浮高计划 F4 起整体下移 1200 m）
+# 高度同 src/planet/planet_frame.h 的 VerticalDatum：云带顶 −5000、云底 −6200、海面 −6800（浮高计划 F4 起整体下移 1200 m）
 const SEA_LEGS := [["云带顶上 150 m", -4850.0, -4850.0, "clear"], ["云带里 −5.6 km", -5600.0, -5600.0, "clear"], ["云底下 −6.5 km", -6500.0, -6500.0, "clear"],
 	["海面上 20 m", -6780.0, -6780.0, "clear"], ["风暴里的海面 20 m", -6780.0, -6780.0, "storm"], ["从 −4.7 km 降到海面", -4700.0, -6780.0, "clear"],
 	["从海面升回 −4.7 km", -6780.0, -4700.0, "clear"]]

@@ -1,6 +1,6 @@
 #include "expedition.h"
 
-#include "interaction/walking_actions.h"
+#include "walking_actions.h"
 
 using namespace godot;
 

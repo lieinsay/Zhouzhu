@@ -15,7 +15,7 @@ add_subdirectory(extern/godot-cpp)
 
 # zlib 1.3.1（子模块 extern/zlib，与 Python 3.12 带的同一版）：只编压缩要的几个文件。
 # 进程内生成要写的逐日天气（weather.bin、lods/<节点>.wx）是 zlib.compress(…, 9) 压的，要与 Python 那条路逐字节相同就得用同一份 deflate；
-# 读仍是自己写的解码（src/inflate.*）。
+# 读仍是自己写的解码（src/support/inflate.*）。
 add_library(zhouzhu_zlib STATIC
     extern/zlib/adler32.c
     extern/zlib/compress.c
@@ -76,160 +76,174 @@ set_target_properties(skyisle_core PROPERTIES INTERFACE_COMPILE_OPTIONS "")
 
 # 不含 Godot 头的纯算法文件：扩展与单元测试各编一份。
 set(ZHOUZHU_CORE_SOURCES
-    src/almanac.cpp
-    src/almanac.h
-    src/build_pieces.cpp
-    src/build_pieces.h
-    src/building_mesh.cpp
-    src/building_mesh.h
-    src/building_parts.cpp
-    src/building_parts.h
-    src/buildings.cpp
-    src/buildings.h
-    src/cloud_band.cpp
-    src/cloud_band.h
-    src/cover_blend.cpp
-    src/cover_blend.h
-    src/crops.cpp
-    src/crops.h
-    src/day_clock.cpp
-    src/day_clock.h
-    src/deposit_kinds.cpp
-    src/deposit_kinds.h
-    src/dev_manual.cpp
-    src/dev_manual.h
-    src/dock_site.cpp
-    src/dock_site.h
-    src/earthworks.cpp
-    src/earthworks.h
-    src/far_group_mesh.cpp
-    src/far_group_mesh.h
-    src/farm_model.cpp
-    src/farm_model.h
-    src/field_book.cpp
-    src/field_book.h
-    src/flat_ground.cpp
-    src/flat_ground.h
-    src/freight.cpp
-    src/freight.h
-    src/god_works.cpp
-    src/god_works.h
-    src/group_memory.cpp
-    src/group_memory.h
-    src/ground_works.cpp
-    src/ground_works.h
-    src/flight_model.cpp
-    src/flight_model.h
-    src/ground_query.h
-    src/house_template.cpp
-    src/house_template.h
-    src/inflate.cpp
-    src/inflate.h
-    src/interior_rules.cpp
-    src/interior_rules.h
-    src/inventory.cpp
-    src/inventory.h
+    src/construction/build_pieces.cpp
+    src/construction/build_pieces.h
+    src/construction/building_mesh.cpp
+    src/construction/building_mesh.h
+    src/construction/building_parts.cpp
+    src/construction/building_parts.h
+    src/construction/buildings.cpp
+    src/construction/buildings.h
+    src/construction/earthworks.cpp
+    src/construction/earthworks.h
+    src/construction/ground_works.cpp
+    src/construction/ground_works.h
+    src/construction/house_template.cpp
+    src/construction/house_template.h
+    src/construction/interior_rules.cpp
+    src/construction/interior_rules.h
+    src/construction/land_berth.cpp
+    src/construction/land_berth.h
+    src/construction/piece_mesh.cpp
+    src/construction/piece_mesh.h
+    src/construction/structure_styles.cpp
+    src/construction/structure_styles.h
+    src/construction/template_set.cpp
+    src/construction/template_set.h
+
+    src/developer/dev_manual.cpp
+    src/developer/dev_manual.h
+    src/developer/god_works.cpp
+    src/developer/god_works.h
+    src/developer/stream_meter.cpp
+    src/developer/stream_meter.h
+
+    src/environment/almanac.cpp
+    src/environment/almanac.h
+    src/environment/cloud_band.cpp
+    src/environment/cloud_band.h
+    src/environment/day_clock.cpp
+    src/environment/day_clock.h
+    src/environment/local_season.cpp
+    src/environment/local_season.h
+    src/environment/planet_sky.cpp
+    src/environment/planet_sky.h
+    src/environment/planet_weather.cpp
+    src/environment/planet_weather.h
+    src/environment/sea_state.cpp
+    src/environment/sea_state.h
+    src/environment/weather.cpp
+    src/environment/weather.h
+    src/environment/weather_noise.cpp
+    src/environment/weather_noise.h
+
+    src/farming/farm_model.cpp
+    src/farming/farm_model.h
+    src/farming/field_book.cpp
+    src/farming/field_book.h
+
     src/interaction/walking_actions.h
-    src/item_slots.cpp
-    src/item_slots.h
-    src/island_field.cpp
-    src/island_field.h
-    src/island_ground.cpp
-    src/island_ground.h
-    src/island_river.cpp
-    src/island_river.h
-    src/job_pool.cpp
-    src/job_pool.h
-    src/land_berth.cpp
-    src/land_berth.h
-    src/local_season.cpp
-    src/local_season.h
-    src/map_ground.cpp
-    src/map_ground.h
-    src/map_image.cpp
-    src/map_image.h
-    src/mesh_kit.h
-    src/piece_mesh.cpp
-    src/piece_mesh.h
-    src/placeables.cpp
-    src/placeables.h
-    src/gameplay/prop_transfer.cpp
-    src/gameplay/prop_transfer.h
-    src/planet_data.cpp
-    src/planet_data.h
-    src/planet_frame.cpp
-    src/planet_frame.h
-    src/planet_sky.cpp
-    src/planet_sky.h
-    src/planet_surface.cpp
-    src/planet_surface.h
-    src/planet_weather.cpp
-    src/planet_weather.h
-    src/recipes.cpp
-    src/recipes.h
-    src/refit_pick.cpp
-    src/refit_pick.h
-    src/resource_scatter.cpp
-    src/resource_scatter.h
-    src/resource_sites.cpp
-    src/resource_sites.h
-    src/rng.h
-    src/river_mesh.cpp
-    src/river_mesh.h
-    src/sea_state.cpp
-    src/sea_state.h
-    src/settlement_model.cpp
-    src/settlement_model.h
-    src/ship_cabins.cpp
-    src/ship_cabins.h
-    src/ship_layout.cpp
-    src/ship_layout.h
-    src/stream_meter.cpp
-    src/stream_meter.h
-    src/story_start.h
-    src/structure_styles.cpp
-    src/structure_styles.h
-    src/template_set.cpp
-    src/template_set.h
-    src/terrain_edits.cpp
-    src/terrain_edits.h
-    src/terrain_tile.cpp
-    src/terrain_tile.h
-    src/value_noise.cpp
-    src/value_noise.h
-    src/village_plan.cpp
-    src/village_plan.h
-    src/village_prep.cpp
-    src/village_prep.h
-    src/village_sim.cpp
-    src/village_sim.h
-    src/village_state.cpp
-    src/village_state.h
-    src/villager_model.cpp
-    src/villager_model.h
-    src/weather.cpp
-    src/weather.h
-    src/weather_noise.cpp
-    src/weather_noise.h
-    src/wild_landing.cpp
-    src/wild_landing.h
-    src/world_grid.cpp
-    src/world_grid.h
-    src/world_lakes.cpp
-    src/watershed_view.cpp
-    src/world_lakes.h
-    src/world_ledger.cpp
-    src/world_ledger.h
-    src/world_river.cpp
-    src/world_river.h
-    src/world_ground.cpp
-    src/world_ground.h
-    src/world_sites.cpp
-    src/world_sites.h
-    src/world_terrain.cpp
-    src/world_terrain.h
-    src/yard_site.cpp
-    src/yard_site.h
+
+    src/items/crops.cpp
+    src/items/crops.h
+    src/items/inventory.cpp
+    src/items/inventory.h
+    src/items/item_slots.cpp
+    src/items/item_slots.h
+    src/items/recipes.cpp
+    src/items/recipes.h
+
+    src/maps/map_image.cpp
+    src/maps/map_image.h
+
+    src/placement/placeables.cpp
+    src/placement/placeables.h
+    src/placement/prop_transfer.cpp
+    src/placement/prop_transfer.h
+
+    src/planet/far_group_mesh.cpp
+    src/planet/far_group_mesh.h
+    src/planet/planet_data.cpp
+    src/planet/planet_data.h
+    src/planet/planet_frame.cpp
+    src/planet/planet_frame.h
+    src/planet/planet_surface.cpp
+    src/planet/planet_surface.h
+
+    src/resources/deposit_kinds.cpp
+    src/resources/deposit_kinds.h
+    src/resources/resource_scatter.cpp
+    src/resources/resource_scatter.h
+    src/resources/resource_sites.cpp
+    src/resources/resource_sites.h
+
+    src/settlement/settlement_model.cpp
+    src/settlement/settlement_model.h
+    src/settlement/village_plan.cpp
+    src/settlement/village_plan.h
+    src/settlement/village_prep.cpp
+    src/settlement/village_prep.h
+    src/settlement/village_sim.cpp
+    src/settlement/village_sim.h
+    src/settlement/village_state.cpp
+    src/settlement/village_state.h
+    src/settlement/villager_model.cpp
+    src/settlement/villager_model.h
+    src/settlement/world_ledger.cpp
+    src/settlement/world_ledger.h
+    src/settlement/world_sites.cpp
+    src/settlement/world_sites.h
+
+    src/ships/dock_site.cpp
+    src/ships/dock_site.h
+    src/ships/flight_model.cpp
+    src/ships/flight_model.h
+    src/ships/freight.cpp
+    src/ships/freight.h
+    src/ships/refit_pick.cpp
+    src/ships/refit_pick.h
+    src/ships/ship_cabins.cpp
+    src/ships/ship_cabins.h
+    src/ships/ship_layout.cpp
+    src/ships/ship_layout.h
+    src/ships/wild_landing.cpp
+    src/ships/wild_landing.h
+    src/ships/yard_site.cpp
+    src/ships/yard_site.h
+
+    src/support/inflate.cpp
+    src/support/inflate.h
+    src/support/job_pool.cpp
+    src/support/job_pool.h
+    src/support/mesh_kit.h
+    src/support/rng.h
+    src/support/value_noise.cpp
+    src/support/value_noise.h
+
+    src/terrain/cover_blend.cpp
+    src/terrain/cover_blend.h
+    src/terrain/flat_ground.cpp
+    src/terrain/flat_ground.h
+    src/terrain/ground_query.h
+    src/terrain/island_field.cpp
+    src/terrain/island_field.h
+    src/terrain/island_ground.cpp
+    src/terrain/island_ground.h
+    src/terrain/island_river.cpp
+    src/terrain/island_river.h
+    src/terrain/map_ground.cpp
+    src/terrain/map_ground.h
+    src/terrain/river_mesh.cpp
+    src/terrain/river_mesh.h
+    src/terrain/terrain_edits.cpp
+    src/terrain/terrain_edits.h
+    src/terrain/terrain_tile.cpp
+    src/terrain/terrain_tile.h
+    src/terrain/watershed_view.cpp
+    src/terrain/world_grid.cpp
+    src/terrain/world_grid.h
+    src/terrain/world_ground.cpp
+    src/terrain/world_ground.h
+    src/terrain/world_lakes.cpp
+    src/terrain/world_lakes.h
+    src/terrain/world_river.cpp
+    src/terrain/world_river.h
+    src/terrain/world_terrain.cpp
+    src/terrain/world_terrain.h
+
+    src/world/group_memory.cpp
+    src/world/group_memory.h
+    src/world/story_start.h
 )
 
 add_library(zhouzhu SHARED)
@@ -238,161 +252,177 @@ target_sources(
     zhouzhu
     PRIVATE
         ${ZHOUZHU_CORE_SOURCES}
-        src/atmosphere.cpp
-        src/atmosphere.h
-        src/build_mode.cpp
-        src/build_mode.h
-        src/build_overlay.cpp
-        src/build_overlay.h
-        src/build_panel.cpp
-        src/build_panel.h
-        src/curved_material.cpp
-        src/curved_material.h
-        src/far_groups.cpp
-        src/far_groups.h
-        src/planet_view.cpp
-        src/planet_view.h
-        src/planet_globe.cpp
-        src/planet_globe.h
-        src/sea_surface.cpp
-        src/sea_surface.h
-        src/planet_host.cpp
-        src/planet_host.h
-        src/planet_jobs.cpp
-        src/planet_jobs.h
-        src/orbit_camera.cpp
-        src/orbit_camera.h
-        src/pause_menu.cpp
-        src/pause_menu.h
-        src/dev_tools.cpp
-        src/dev_works_panel.cpp
-        src/dev_works_panel.h
-        src/dig_hand.cpp
-        src/dig_hand.h
-        src/dev_tools.h
-        src/dock_builder.cpp
-        src/dock_builder.h
-        src/expedition.cpp
-        src/expedition.h
+        src/art/art_mesh.cpp
+        src/art/art_mesh.h
+        src/art/art_surface.cpp
+        src/art/art_surface.h
+        src/art/curved_material.cpp
+        src/art/curved_material.h
+        src/art/item_art.cpp
+        src/art/item_art.h
+        src/art/model_art.cpp
+        src/art/model_art.h
+        src/art/scene_character.cpp
+        src/art/scene_character.h
+        src/art/shared_looks.cpp
+        src/art/shared_looks.h
+
+        src/construction/build_mode.cpp
+        src/construction/build_mode.h
+        src/construction/build_overlay.cpp
+        src/construction/build_overlay.h
+        src/construction/build_panel.cpp
+        src/construction/build_panel.h
+        src/construction/dig_hand.cpp
+        src/construction/dig_hand.h
+        src/construction/interior_edit.cpp
+        src/construction/interior_edit.h
+        src/construction/interior_overlay.cpp
+        src/construction/interior_overlay.h
+        src/construction/interior_panel.cpp
+        src/construction/interior_panel.h
+        src/construction/piece_hand.cpp
+        src/construction/piece_hand.h
+        src/construction/style_panel.cpp
+        src/construction/style_panel.h
+        src/construction/template_library.cpp
+        src/construction/template_library.h
+        src/construction/works_view.cpp
+        src/construction/works_view.h
+
+        src/developer/dev_tools.cpp
+        src/developer/dev_tools.h
+        src/developer/dev_works_panel.cpp
+        src/developer/dev_works_panel.h
+        src/developer/orbit_camera.cpp
+        src/developer/orbit_camera.h
+
+        src/environment/atmosphere.cpp
+        src/environment/atmosphere.h
+        src/environment/sea_surface.cpp
+        src/environment/sea_surface.h
+        src/environment/weather_view.cpp
+        src/environment/weather_view.h
+        src/environment/world_clock.cpp
+        src/environment/world_clock.h
+
+        src/farming/farm.cpp
+        src/farming/farm.h
+        src/farming/farm_hand.cpp
+        src/farming/farm_hand.h
+
+        src/generation/gen_job.cpp
+        src/generation/gen_job.h
+        src/generation/gen_process.cpp
+        src/generation/gen_process.h
+
+        src/interaction/aim.h
+        src/interaction/expedition.cpp
+        src/interaction/expedition.h
+        src/interaction/input_actions.cpp
+        src/interaction/input_actions.h
+        src/interaction/pause_menu.cpp
+        src/interaction/pause_menu.h
+        src/interaction/play_notice.h
+        src/interaction/player.cpp
+        src/interaction/player.h
         src/interaction/walking_interaction.cpp
-        src/farm.cpp
-        src/farm.h
-        src/farm_hand.cpp
-        src/farm_hand.h
-        src/freight_hand.cpp
-        src/freight_hand.h
-        src/gather_hand.cpp
-        src/gather_hand.h
-        src/gen_job.cpp
-        src/gen_job.h
-        src/gen_process.cpp
-        src/gen_process.h
-        src/group_provider.cpp
-        src/group_provider.h
-        src/planet_map.cpp
-        src/planet_map.h
-        src/story_start_api.cpp
-        src/story_start_api.h
-        src/world/group_jump.h
-        src/world/group_stream.cpp
-        src/world/group_stream.h
-        src/world/planet_scene.cpp
-        src/world/planet_scene.h
-        src/world/world_session.cpp
-        src/world/world_session.h
-        src/flat_map.cpp
-        src/flat_map.h
-        src/ground_host.h
-        src/helm.cpp
-        src/helm.h
-        src/hinterland.cpp
-        src/hinterland.h
-        src/hotbar_bar.cpp
-        src/hotbar_bar.h
-        src/input_actions.cpp
-        src/input_actions.h
-        src/interior_edit.cpp
-        src/interior_edit.h
-        src/interior_overlay.cpp
-        src/interior_overlay.h
-        src/interior_panel.cpp
-        src/interior_panel.h
-        src/inventory_panel.cpp
-        src/item_art.cpp
-        src/item_art.h
-        src/art_surface.cpp
-        src/art_surface.h
-        src/art_mesh.cpp
-        src/art_mesh.h
-        src/scene_character.cpp
-    src/model_art.cpp
-    src/model_art.h
-        src/scene_character.h
-        src/inventory_panel.h
-        src/island.cpp
-        src/island.h
-        src/island_map.cpp
-        src/island_map.h
-        src/island_mesh.cpp
-        src/island_mesh.h
-        src/aim.h
-        src/map_host.cpp
-        src/map_host.h
-        src/map_browser.cpp
-        src/map_browser.h
-        src/pack_hand.cpp
-        src/pack_hand.h
-        src/piece_hand.cpp
-        src/piece_hand.h
-        src/place_hand.cpp
-        src/place_hand.h
-        src/placed_props.cpp
-        src/placed_props.h
-        src/play_notice.h
-        src/player.cpp
-        src/player.h
-        src/refit_bench.cpp
-        src/refit_bench.h
-        src/refit_overlay.cpp
-        src/refit_overlay.h
-        src/refit_panel.cpp
-        src/refit_panel.h
+
+        src/items/hotbar_bar.cpp
+        src/items/hotbar_bar.h
+        src/items/inventory_panel.cpp
+        src/items/inventory_panel.h
+        src/items/pack_hand.cpp
+        src/items/pack_hand.h
+
+        src/maps/map_browser.cpp
+        src/maps/map_browser.h
+        src/maps/planet_map.cpp
+        src/maps/planet_map.h
+        src/maps/world_map.cpp
+        src/maps/world_map.h
+
+        src/placement/place_hand.cpp
+        src/placement/place_hand.h
+        src/placement/placed_props.cpp
+        src/placement/placed_props.h
+
+        src/planet/far_groups.cpp
+        src/planet/far_groups.h
+        src/planet/planet_globe.cpp
+        src/planet/planet_globe.h
+        src/planet/planet_host.cpp
+        src/planet/planet_host.h
+        src/planet/planet_jobs.cpp
+        src/planet/planet_jobs.h
+        src/planet/planet_view.cpp
+        src/planet/planet_view.h
+
         src/register_types.cpp
         src/register_types.h
-        src/scatter_meshes.cpp
-        src/scatter_meshes.h
-        src/scatter_stream.cpp
-        src/scatter_stream.h
-        src/settlement.cpp
-        src/settlement.h
-        src/ship.cpp
-        src/ship.h
-        src/shared_looks.cpp
-        src/shared_looks.h
-        src/shipyard.cpp
-        src/shipyard.h
-        src/site_stream.cpp
-        src/site_stream.h
-        src/style_panel.cpp
-        src/style_panel.h
-        src/template_library.cpp
-        src/template_library.h
-        src/villagers.cpp
-        src/villagers.h
-        src/weather_view.cpp
-        src/weather_view.h
-        src/works_view.cpp
-        src/works_view.h
-        src/world.cpp
-        src/world.h
-        src/world_clock.cpp
-        src/world_clock.h
-        src/world_map.cpp
-        src/world_map.h
-        src/world_resource.cpp
-        src/world_resource.h
-        src/world_village.cpp
-        src/world_village.h
+
+        src/resources/gather_hand.cpp
+        src/resources/gather_hand.h
+        src/resources/scatter_meshes.cpp
+        src/resources/scatter_meshes.h
+        src/resources/scatter_stream.cpp
+        src/resources/scatter_stream.h
+        src/resources/world_resource.cpp
+        src/resources/world_resource.h
+
+        src/settlement/hinterland.cpp
+        src/settlement/hinterland.h
+        src/settlement/settlement.cpp
+        src/settlement/settlement.h
+        src/settlement/site_stream.cpp
+        src/settlement/site_stream.h
+        src/settlement/villagers.cpp
+        src/settlement/villagers.h
+        src/settlement/world_village.cpp
+        src/settlement/world_village.h
+
+        src/ships/dock_builder.cpp
+        src/ships/dock_builder.h
+        src/ships/freight_hand.cpp
+        src/ships/freight_hand.h
+        src/ships/helm.cpp
+        src/ships/helm.h
+        src/ships/refit_bench.cpp
+        src/ships/refit_bench.h
+        src/ships/refit_overlay.cpp
+        src/ships/refit_overlay.h
+        src/ships/refit_panel.cpp
+        src/ships/refit_panel.h
+        src/ships/ship.cpp
+        src/ships/ship.h
+        src/ships/shipyard.cpp
+        src/ships/shipyard.h
+
+        src/terrain/island.cpp
+        src/terrain/island.h
+        src/terrain/island_mesh.cpp
+        src/terrain/island_mesh.h
+
+        src/world/flat_map.cpp
+        src/world/flat_map.h
+        src/world/ground_host.h
+        src/world/group_jump.h
+        src/world/group_provider.cpp
+        src/world/group_provider.h
+        src/world/group_stream.cpp
+        src/world/group_stream.h
+        src/world/island_map.cpp
+        src/world/island_map.h
+        src/world/map_host.cpp
+        src/world/map_host.h
+        src/world/planet_scene.cpp
+        src/world/planet_scene.h
+        src/world/story_start_api.cpp
+        src/world/story_start_api.h
+        src/world/world.cpp
+        src/world/world.h
+        src/world/world_session.cpp
+        src/world/world_session.h
 )
 
 target_include_directories(zhouzhu PRIVATE src)
@@ -435,7 +465,7 @@ set_target_properties(
 enable_testing()
 add_executable(zhouzhu_core_tests ${ZHOUZHU_CORE_SOURCES} tests/core_tests.cpp)
 target_include_directories(zhouzhu_core_tests PRIVATE src)
-# 有的测试读仓库里的真资产（game/planet/seed42/…：开局那群与它的邻群的细版，见 src/story_start.h）
+# 有的测试读仓库里的真资产（game/planet/seed42/…：开局那群与它的邻群的细版，见 src/world/story_start.h）
 target_compile_definitions(zhouzhu_core_tests PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 set_target_properties(zhouzhu_core_tests PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
 target_link_libraries(zhouzhu_core_tests PRIVATE zhouzhu_gen)
@@ -463,7 +493,7 @@ if(MSVC)
 endif()
 add_test(NAME skyisle_core_selftest COMMAND skyisle_core_selftest)
 
-# 岛群体检：把开局那群（src/story_start.h）的全部码头与村落离线铺一遍（见 tools/site_survey.cpp）
+# 岛群体检：把开局那群（src/world/story_start.h）的全部码头与村落离线铺一遍（见 tools/site_survey.cpp）
 add_executable(zhouzhu_site_survey ${ZHOUZHU_CORE_SOURCES} tools/site_survey.cpp)
 target_include_directories(zhouzhu_site_survey PRIVATE src)
 target_link_libraries(zhouzhu_site_survey PRIVATE skyisle_core)

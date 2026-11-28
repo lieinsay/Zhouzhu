@@ -199,7 +199,7 @@ def hydro(a):
  days=a.days or 6*336
  if fixed_sources:w['resolve_surface']=surface_controls=='all_included'
  w.update(rain_mm=np.concatenate([wx[f'precip_mm_{y}'] for y in range(6)])[:days].tolist(),temp_c=np.concatenate([wx[f'temp_c_{y}'] for y in range(6)])[:days].tolist(),reference_temp_c=wx['reference_temp_c'].tolist(),evaluation_start_day=min(a.warmup*336,days-1))
- opening_day=int(re.search(r'CALENDAR_START\s*=\s*(\d+)',(ROOT/'src/story_start.h').read_text(encoding='utf-8')).group(1));opening_hour=float(re.search(r'start_hour\s*=\s*([0-9.]+)',(ROOT/'src/world_clock.h').read_text(encoding='utf-8')).group(1))
+ opening_day=int(re.search(r'CALENDAR_START\s*=\s*(\d+)',(ROOT/'src/world/story_start.h').read_text(encoding='utf-8')).group(1));opening_hour=float(re.search(r'start_hour\s*=\s*([0-9.]+)',(ROOT/'src/environment/world_clock.h').read_text(encoding='utf-8')).group(1))
  if a.warmup*336+opening_day<days:w.update(moment_day=a.warmup*336+opening_day,moment_seconds=opening_hour/24*w['day_seconds'])
  K=np.array([0.,np.sqrt(1e-9*6e-6),np.sqrt(1.66e-10*1.06e-8),.03/86400,.03/86400,0.]);w['seep_m_day']=(K*86400).tolist()
  if not hasattr(_core,'local_water_model_id'):raise RuntimeError('请重编支持完整流域边界与泉库存的当前原生内核')

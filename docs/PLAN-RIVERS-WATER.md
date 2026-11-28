@@ -31,8 +31,8 @@
 | 独立生成器 | `D:/Project/My/skyisle-gen`为`main / d4b172d6c9f0ae382af55094a004595eecf63ce3` | 与子模块不同版；P00先审历史/差异与工作区，再决定接续方式，不直接复制造成两个权威源 |
 | 6068包 | `stamp.json`为生成器`6d4b081`、terrain8/river1，配置SHA1`009efd8ffa59b787d6941999faae58c7ce337a9d` | 旧包没有新R/L/M/G、完整连续实体与动态水态，不能只改版本号升级 |
 | 生成核心 | [core/CMakeLists](../extern/skyisle-gen/core/CMakeLists.txt)已有`skyisle_core`；`island/strat.hpp`、`river.hpp`、`groundwater.hpp`与对应`.cpp`提供旧层序/河道/地下水 | 保留可用输入/工具；旧稳态水位、D8与经验断面不等于新通路/库存/三维过程 |
-| 游戏内生成 | [gen_core](../src/gen_core.h)、[gen_export](../src/gen_export.h)与`cmake/zhouzhu_gen`链接同一C++核心 | 扩展共享核心，不新增Python算法后端；Python只做配置、产物与工具 |
-| 游戏水地 | [world_river](../src/world_river.h)、[world_terrain](../src/world_terrain.h)、`world_ground.*`与`river_mesh.*` | 源索引/补丁入口可复用；旧日指数、对称断面、显示岛底与水查询按新能力替换 |
+| 游戏内生成 | [gen_core](../src/generation/gen_core.h)、[gen_export](../src/generation/gen_export.h)与`cmake/zhouzhu_gen`链接同一C++核心 | 扩展共享核心，不新增Python算法后端；Python只做配置、产物与工具 |
+| 游戏水地 | [world_river](../src/terrain/world_river.h)、[world_terrain](../src/terrain/world_terrain.h)、`world_ground.*`与`river_mesh.*` | 源索引/补丁入口可复用；旧日指数、对称断面、显示岛底与水查询按新能力替换 |
 | 改造和使用 | `terrain_edits.* / earthworks.* / dig_hand.* / ground_works.* / village_sim.* / farm_model.* / item_slots.*` | 沿已确认缺口逐链替换，不能只解除“水里动不了土”就称完成 |
 | 移动和运输 | `player.*`为陆地/梯子/抱货控制；`ship.* / flight_model.*`为浮石空艇 | 水中接触与水面载体另接真实状态，保留既有空艇语义 |
 | 测试 | [core_tests](../tests/core_tests.cpp)已有分组入口；CMake目标为`zhouzhu_core_tests`、`skyisle_core_selftest`、`zhouzhu_gen_cli` | 新分组先登记再调用；旧入口对未知分组可跑0项，必须检查命中与实际检查数，不能把0项当通过 |
@@ -196,7 +196,7 @@ P03起就具备必要机械能/动量约束，P08的坝堤也真实改变流动�
 
 **验收**：干侧开沟/切通有限到达、低供水、堵口/开口/尾水顶托、有限空间挤水与反力、跨域/离屏/重试；工程能改善具体水陆目标且上/下游代价可读。普通手搬维持几十米，远距大工量不靠强迫走一公里实现。
 
-**建议提交切片**：工料/施工回执；几何与水共同接受；开沟分流；堤塘蓄排与维护/远域。新增开发诊断时同步`src/dev_manual.cpp`和`test_dev_manual`，不把god无限料当普通守恒证明。
+**建议提交切片**：工料/施工回执；几何与水共同接受；开沟分流；堤塘蓄排与维护/远域。新增开发诊断时同步`src/developer/dev_manual.cpp`和`test_dev_manual`，不把god无限料当普通守恒证明。
 
 ### P09　容器、实际用水、土水与村民闭环
 
@@ -269,7 +269,7 @@ P03起就具备必要机械能/动量约束，P08的坝堤也真实改变流动�
 3. 先构建实际需要的目标，再运行命中该改动的检查。主项目已存在的定向组可形如`zhouzhu_core_tests.exe source_rivers`或`gen_format`；P01等新增组须先注册。每次核对输出包含所请求组名且检查数大于0，记录退出码/超时；未知组的0项成功不能当测试通过。
 4. 优先纯C++状态/属性/序列化检查，再源导出定向，最后必要的Godot无头集成与集中视觉。相关检查通过后不无故重复或扩大成全量；新失败、新代码或未排除问题才扩展。
 5. Godot E2E顺序运行、保留超时与退出码，不触发JIT调试器，不终止用户Rider/Godot抢占DLL。需要新可见窗口先按约定取得同意；用户关掉的窗口不擅自重开。
-6. 新开发工具/诊断命令同步`src/dev_manual.cpp`及`test_dev_manual`；中文字符串沿项目UTF-8约定。文件/包读取分别按宿主与PCK能力，禁止为了本机路径成功绕过资源契约。
+6. 新开发工具/诊断命令同步`src/developer/dev_manual.cpp`及`test_dev_manual`；中文字符串沿项目UTF-8约定。文件/包读取分别按宿主与PCK能力，禁止为了本机路径成功绕过资源契约。
 
 ## 7. 后续阶段执行提示词与进度记录
 

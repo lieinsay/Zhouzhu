@@ -12,8 +12,8 @@
 
 ## 项目锚点
 
-- [recipes](../../../../../src/recipes.h)：合成前核对设施、材料和容量，失败时背包保持原状的接口契约。
-- [ItemSlots 与 slots 操作](../../../../../src/item_slots.h)：容器扩缩、部分搬运和剩余量语义。
-- [CargoBook](../../../../../src/freight.h)：货物、仓储和运单之间的操作入口。
+- [recipes](../../../../../src/items/recipes.h)：合成前核对设施、材料和容量，失败时背包保持原状的接口契约。
+- [ItemSlots 与 slots 操作](../../../../../src/items/item_slots.h)：容器扩缩、部分搬运和剩余量语义。
+- [CargoBook](../../../../../src/ships/freight.h)：货物、仓储和运单之间的操作入口。
 
 来源：[Mellos Coding / Trade](https://github.com/GuangminJu/mellos-coding/blob/1694bc84b259fdd8f54b91d3fad12e76bb2ae4e0/plugins/mellos-coding/examples/mechanism-cohesion/trade/README.md)。本页为 Zhouzhu 适配笔记。

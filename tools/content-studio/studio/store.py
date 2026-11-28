@@ -3,9 +3,14 @@ import copy
 import threading
 import uuid
 from pathlib import Path
-from .catalog import load_catalog
+from .catalog import load_catalog_with_legacy_sources
 from .common import StudioError, atomic_json, digest, read_json, timestamp
-from .validation import assert_project_structure, validate_project, diff_projects
+from .validation import COLLECTIONS, assert_project_structure, validate_project, diff_projects
+
+
+def same_source_fingerprints(sources, expected):
+    fingerprints = {(row['path'], row['sha256']) for row in sources}
+    return len(sources) == len(expected) and fingerprints == {(row['path'], row['sha256']) for row in expected}
 
 
 class WorkspaceStore:
@@ -14,10 +19,7 @@ class WorkspaceStore:
         self.file = Path(workspace_directory).resolve() / 'draft.json'
         self.media_library, self.assets = media_library, None
         self.lock = threading.RLock()
-        self.draft = None
-        self.baseline = load_catalog(self.repository_root)
-        assert_project_structure(self.baseline)
-        self.read_draft()
+        self.reload()
         if media_library:
             self.assets = media_library.get_assets(self.baseline)
 
@@ -39,12 +41,26 @@ class WorkspaceStore:
 
     def snapshot(self):
         project = copy.deepcopy(self.draft['project'] if self.draft else self.baseline)
+        self.refresh_moved_sources(project)
         return dict(baseline=copy.deepcopy(self.baseline), project=project, revision=self.revision(), issues=validate_project(project, self.baseline, self.assets), changes=diff_projects(self.baseline, project))
 
     def reload(self):
-        self.baseline = load_catalog(self.repository_root)
+        self.baseline, self.legacy_sources = load_catalog_with_legacy_sources(self.repository_root)
         assert_project_structure(self.baseline)
         self.read_draft()
+
+    def refresh_moved_sources(self, project):
+        saved = project['meta']['sources']
+        if not same_source_fingerprints(saved, self.legacy_sources):
+            return
+        current = self.baseline['meta']['sources']
+        paths = {old['path']: source['path'] for old, source in zip(self.legacy_sources, current)}
+        project['meta']['sources'] = copy.deepcopy(current)
+        for collection in COLLECTIONS:
+            for row in project[collection]:
+                source = row.get('source')
+                if source and source['path'] in paths:
+                    source['path'] = paths[source['path']]
 
     def get_workspace(self):
         with self.lock:
@@ -67,10 +83,11 @@ class WorkspaceStore:
                 assert_project_structure(project)
             except (ValueError, TypeError, OverflowError) as error:
                 raise StudioError(422, str(error)) from error
-            sources = project['meta']['sources']
-            if len(sources) != len(self.baseline['meta']['sources']) or any(not any(row['path'] == source['path'] and row['sha256'] == source['sha256'] for row in sources) for source in self.baseline['meta']['sources']):
-                raise StudioError(409, '草稿来源指纹与当前源码不同。请先导出草稿保全，再重置到当前基线并整理变更。')
             clean = copy.deepcopy(project)
+            self.refresh_moved_sources(clean)
+            sources = clean['meta']['sources']
+            if not same_source_fingerprints(sources, self.baseline['meta']['sources']):
+                raise StudioError(409, '草稿来源指纹与当前源码不同。请先导出草稿保全，再重置到当前基线并整理变更。')
             if self.media_library:
                 self.assets = self.media_library.get_assets(clean)
             for field in ('rawItems', 'externalItems', 'enums'):

@@ -11,7 +11,7 @@ extends Node
 const SCENE := preload("res://world_seed42.tscn")
 const TIMEOUT := 600.0  # 模拟秒
 const SETTLE_TIMEOUT := 150.0  # 墙钟秒
-const TOP_Y := -5000.0  # 云带顶、云底、海面：同 src/planet_frame.h 的 VerticalDatum（浮高计划 F4 起整体下移 1200 m）
+const TOP_Y := -5000.0  # 云带顶、云底、海面：同 src/planet/planet_frame.h 的 VerticalDatum（浮高计划 F4 起整体下移 1200 m）
 const BASE_Y := -6200.0
 const SEA_Y := -6800.0
 const GOD_FLOOR_Y := SEA_Y + 2.0

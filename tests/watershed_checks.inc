@@ -1,4 +1,4 @@
-#include "watershed_view.h"
+#include "terrain/watershed_view.h"
 #include <sstream>
 void test_watershed_view() {
     std::printf("watershed_view\n");

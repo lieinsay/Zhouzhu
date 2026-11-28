@@ -20,7 +20,7 @@ const WORLD_DIR := "user://worlds/e2e_orbit"
 var HOME := StoryStart.get_spawn_node()  # 开局那群
 const TIMEOUT_REAL_S := 1200.0
 const CRUISE_Y := 500000.0
-const LAP_M := 2.0 * PI * 6377800.0  # 一整圈（R = 海面半径 + 6.8 km，同 src/planet_frame.h）
+const LAP_M := 2.0 * PI * 6377800.0  # 一整圈（R = 海面半径 + 6.8 km，同 src/planet/planet_frame.h）
 const FAR_M := 3000000.0
 const HALF_M := PI * 6377800.0  # 对跖点
 const SEEK_Y := 20000.0

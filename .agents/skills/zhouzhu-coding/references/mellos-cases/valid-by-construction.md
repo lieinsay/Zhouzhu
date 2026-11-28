@@ -13,8 +13,8 @@
 
 ## 项目锚点
 
-- [FarmModel 的地面借用](../../../../../src/farm_model.h)：查询对象与数据持有者的寿命关系。
-- [Farm](../../../../../src/farm.cpp)：Node 装配与宿主异步就绪的例外。
-- [GroupWorld](../../../../../src/world.cpp)：卸载前排空任务及释放通道的实际路径。
+- [FarmModel 的地面借用](../../../../../src/farming/farm_model.h)：查询对象与数据持有者的寿命关系。
+- [Farm](../../../../../src/farming/farm.cpp)：Node 装配与宿主异步就绪的例外。
+- [GroupWorld](../../../../../src/world/world.cpp)：卸载前排空任务及释放通道的实际路径。
 
 来源：[Mellos Coding / Online Match](https://github.com/GuangminJu/mellos-coding/blob/1694bc84b259fdd8f54b91d3fad12e76bb2ae4e0/plugins/mellos-coding/examples/valid-by-construction/online-match/README.md)。本页为 Zhouzhu 适配笔记。

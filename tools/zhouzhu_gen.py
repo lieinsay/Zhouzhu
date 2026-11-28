@@ -1,6 +1,6 @@
 """州渚 × skyisle-gen 的生成包装（行星计划 P4，docs/PLAN-PLANET.md 第 4.7、4.8 节）：游戏在开发机上按需调生成器（它的 Python 前端，默认 C++ 后端）。
 游戏只经这一个脚本调生成器（计划第八节的退路：统一经一个包装脚本调用、PYTHONUTF8=1、超时就杀）。
-行星计划 P6e 起游戏默认在进程内生成（生成器的 C++ 核心库，src/gen_core.*、src/gen_export.*，写出的文件与这里逐字节相同）；
+行星计划 P6e 起游戏默认在进程内生成（生成器的 C++ 核心库，src/generation/gen_core.*、src/generation/gen_export.*，写出的文件与这里逐字节相同）；
 这个脚本留作开发时的对照：项目设置 zhouzhu/generator/backend = "python" 时游戏照旧调它。
 
     python -X utf8 tools/zhouzhu_gen.py group --generator <skyisle-gen 根> --run <run 目录> --node N --out <岛群包目录>

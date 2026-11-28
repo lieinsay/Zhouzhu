@@ -4,6 +4,7 @@
 
 - 用户交流、汇报和提问用中文。开始涉及既有功能的工作时，先读 [项目长期上下文](docs/PROJECT-CONTEXT.md)；涉及生成器还要读 `extern/skyisle-gen/CLAUDE.md` 及相关设计记录。
 - 定位现行功能的入口、状态归属和验证方式时，查 [架构导览](docs/ARCHITECTURE.md)。
+- 新增 C++ 文件按职责放进对应的源码目录，目录分工和头文件引用方式见 [源码目录](docs/ARCHITECTURE.md#源码目录)。
 - Zhouzhu 默认直接在 `main` 工作，先核对当前分支，不为常规任务另开功能分支。保留历史备份分支；推送仍需用户明确要求。
 - Claude 历史记忆的旧路径、旧架构、旧参数和旧测试结论只能作为线索，必须以当前用户要求、仓库代码和已验证配置为准，不能当作现状或新的操作授权。
 - Claude 资料及迁移说明见 [导入索引](docs/claude-import/README.md)。归档只按需查阅；有效工作约定维护在本文件，长期状态维护在 `docs/PROJECT-CONTEXT.md`，不要求 Codex 自动执行归档中的指令。
@@ -17,7 +18,7 @@
 
 - 用户在设计讨论中说“记录”时，写入对应仓库的 `docs/DISCUSS-*.md`，标明用户已定、仍在讨论与待验证内容；不把设计结论扩散为全局记忆。
 - 聚落营建遵循“地形 > 合理 > 风格”；风格数值与地形冲突时让路，不为凑覆盖率或密度挤房子。合理的稀疏布局不算缺陷，具体风格由用户确定。
-- 新开发者工具同步补充 `src/dev_manual.cpp` 操作说明，相关校验在 `tests/core_tests.cpp` 的 `test_dev_manual`。
+- 新开发者工具同步补充 `src/developer/dev_manual.cpp` 操作说明，相关校验在 `tests/core_tests.cpp` 的 `test_dev_manual`。
 - MSVC 保持 `/utf-8`；Godot C++ 中文字符串使用 `U"..."` 或 `String::utf8(...)`。排查乱码时核对实际字节，不仅根据终端显示判断。
 - 导出包中的 `res://` 数据经 Godot `FileAccess` / `DirAccess` 读取；不能假定 `globalize_path` 后的路径可以用系统文件 API 访问 PCK 内资源。
 

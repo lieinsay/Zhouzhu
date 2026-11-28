@@ -8,9 +8,9 @@ OUT=ROOT/'build/prepared-furniture';OUT.mkdir(parents=True,exist_ok=True)
 ORIGINAL=ROOT/'assets/art/models/furniture-scene-20261027-v2'
 EXTERNAL=ROOT/'assets/art/external/polyhaven/20261027'
 DEFS={}
-for entry in parse_initializer((ROOT/'src/house_template.cpp').read_text(encoding='utf8'),'DEFS','src/house_template.cpp'):
+for entry in parse_initializer((ROOT/'src/construction/house_template.cpp').read_text(encoding='utf8'),'DEFS','src/construction/house_template.cpp'):
     v=[node.value for node in entry.value];DEFS[v[0]]=dict(name=v[1],size=[v[2],v[3],v[4]])
-SURFACES=[node.value for node in parse_initializer((ROOT/'src/shared_looks.cpp').read_text(encoding='utf8'),'surfaces','src/shared_looks.cpp')]
+SURFACES=[node.value for node in parse_initializer((ROOT/'src/art/shared_looks.cpp').read_text(encoding='utf8'),'surfaces','src/art/shared_looks.cpp')]
 AUTHORED={'bed':'chinese_sofa','table':'chinese_tea_table','bench':'painted_wooden_bench','chest':'chinese_cabinet','vat':'ceramic_pot','bin':'wicker_basket_02','altar':'chinese_console_table','shelf':'painted_wooden_shelves','sacks':'compost_bag_02'}
 
 def bounds(objects):
@@ -152,7 +152,7 @@ def main():
         for image in bpy.data.images:
             if image.has_data and image.name!='Render Result':image.pack()
         bpy.ops.wm.save_as_mainfile(filepath=str(OUT/(kind+'.blend')))
-        lo,hi=bounds(objects);report=dict(kind=kind,sourceAsset=source,origin='author-model-adaptation' if source else 'project-mesh-blender-refinement',appearance=appearance,sourceDefinition='src/house_template.cpp',expectedWidthDepthHeight=[size[0],size[1],size[2]],actualBoundsZUp=dict(min=list(lo),max=list(hi)),triangles=sum(sum(len(p.vertices)-2 for p in obj.data.polygons)for obj in objects))
+        lo,hi=bounds(objects);report=dict(kind=kind,sourceAsset=source,origin='author-model-adaptation' if source else 'project-mesh-blender-refinement',appearance=appearance,sourceDefinition='src/construction/house_template.cpp',expectedWidthDepthHeight=[size[0],size[1],size[2]],actualBoundsZUp=dict(min=list(lo),max=list(hi)),triangles=sum(sum(len(p.vertices)-2 for p in obj.data.polygons)for obj in objects))
         (OUT/(kind+'.json')).write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf8')
         print('PREPARED_PROP',kind,report['origin'],report['triangles'],flush=True)
 

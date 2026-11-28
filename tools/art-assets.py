@@ -58,7 +58,7 @@ def register(args):
     registry = read_json(REGISTRY, dict(schemaVersion=1, styleId='painted-jrpg-3d-v1', assets=[]))
     asset = next((a for a in registry['assets'] if a['id'] == args.asset), None)
     if asset is None:
-        asset = dict(id=args.asset, name=item['name'], definition='src/crops.cpp',
+        asset = dict(id=args.asset, name=item['name'], definition='src/items/crops.cpp',
                      useSites=['content-studio', 'InventoryPanel:pack/container/cursor/recipes', 'HotbarBar'], versions=[])
         registry['assets'].append(asset)
     if any(v['version'] == args.version for v in asset['versions']):

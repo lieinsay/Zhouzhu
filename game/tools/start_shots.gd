@@ -1,5 +1,5 @@
 extends Node
-## 开局那群的一组地面截图（地貌与聚落计划 P0 起：开局配置 src/story_start.h，StoryStart 的出生群、开局日；不做断言，只存图）：
+## 开局那群的一组地面截图（地貌与聚落计划 P0 起：开局配置 src/world/story_start.h，StoryStart 的出生群、开局日；不做断言，只存图）：
 ##   1_dock   出生码头一带：岸外 150 m、比码头高 90 m，看码头与邑治之间（码头上的船在画面下沿）；
 ##   2_seat   邑治（world.json 里 seat 的那一村）：村心朝太阳那边 480 m、离地 90 m 看村心；
 ##   3_river  主码头附近的一条大河（World.find_river_near：主码头 8 km 内汇水 200 / 100 / 50 / 20 km² 起、先找到哪档用哪档、离码头最近的一条，

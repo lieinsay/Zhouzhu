@@ -13,8 +13,8 @@
 
 ## 项目锚点
 
-- [Farm 的宿主就绪连接](../../../../../src/farm.cpp)：异步宿主通知属于合法的框架边界。
-- [Expedition](../../../../../src/expedition.cpp)：输入、地图和界面编排的现有调用路径。
-- [recipes::craft](../../../../../src/recipes.h)：返回结果，由调用层展示原因。
+- [Farm 的宿主就绪连接](../../../../../src/farming/farm.cpp)：异步宿主通知属于合法的框架边界。
+- [Expedition](../../../../../src/interaction/expedition.cpp)：输入、地图和界面编排的现有调用路径。
+- [recipes::craft](../../../../../src/items/recipes.h)：返回结果，由调用层展示原因。
 
 来源：[Mellos Coding / Monster Hit](https://github.com/GuangminJu/mellos-coding/blob/1694bc84b259fdd8f54b91d3fad12e76bb2ae4e0/plugins/mellos-coding/examples/explicit-reactions/monster-hit/README.md)。本页为 Zhouzhu 适配笔记。

@@ -5,7 +5,7 @@
     {
       "id": "item.millet",
       "name": "粟",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -83,7 +83,7 @@
     {
       "id": "item.copper_ore",
       "name": "铜矿石",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -161,7 +161,7 @@
     {
       "id": "item.stone_axe",
       "name": "石斧",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -245,7 +245,7 @@
     {
       "id": "item.chest",
       "name": "木箱",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -329,7 +329,7 @@
     {
       "id": "item.pottery",
       "name": "陶罐",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -413,7 +413,7 @@
     {
       "id": "item.cloth",
       "name": "麻布",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -497,7 +497,7 @@
     {
       "id": "item.floatstone",
       "name": "浮石",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -581,7 +581,7 @@
     {
       "id": "item.roof_tile",
       "name": "瓦",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -665,7 +665,7 @@
     {
       "id": "item.bean",
       "name": "菽",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -736,7 +736,7 @@
     {
       "id": "item.lacquer",
       "name": "漆器",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -807,7 +807,7 @@
     {
       "id": "item.coin",
       "name": "铜钱",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -878,7 +878,7 @@
     {
       "id": "item.stone",
       "name": "石料",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -949,7 +949,7 @@
     {
       "id": "item.clay",
       "name": "黏土",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -1020,7 +1020,7 @@
     {
       "id": "item.timber",
       "name": "木料",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -1091,7 +1091,7 @@
     {
       "id": "item.firewood",
       "name": "柴",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -1162,7 +1162,7 @@
     {
       "id": "item.gravel",
       "name": "砂石",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -1233,7 +1233,7 @@
     {
       "id": "item.gold_dust",
       "name": "砂金",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -1304,7 +1304,7 @@
     {
       "id": "item.iron_ore",
       "name": "铁矿石",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -1375,7 +1375,7 @@
     {
       "id": "item.lead_zinc_ore",
       "name": "铅锌矿石",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -1446,7 +1446,7 @@
     {
       "id": "item.gold_ore",
       "name": "金银矿石",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -1517,7 +1517,7 @@
     {
       "id": "item.manganese_ore",
       "name": "锰矿石",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -1588,7 +1588,7 @@
     {
       "id": "item.tin_ore",
       "name": "锡矿石",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -1659,7 +1659,7 @@
     {
       "id": "item.chromium_ore",
       "name": "铬矿石",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -1730,7 +1730,7 @@
     {
       "id": "item.nickel_ore",
       "name": "镍矿石",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -1801,7 +1801,7 @@
     {
       "id": "item.salt",
       "name": "盐",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -1872,7 +1872,7 @@
     {
       "id": "item.peat",
       "name": "泥炭",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -1943,7 +1943,7 @@
     {
       "id": "item.reed",
       "name": "芦苇",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -2014,7 +2014,7 @@
     {
       "id": "item.sulfur",
       "name": "硫磺",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -2085,7 +2085,7 @@
     {
       "id": "item.guano",
       "name": "鸟粪",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -2156,7 +2156,7 @@
     {
       "id": "item.plank",
       "name": "木板",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -2227,7 +2227,7 @@
     {
       "id": "item.brick",
       "name": "砖",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -2298,7 +2298,7 @@
     {
       "id": "item.stone_pick",
       "name": "石镐",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -2369,7 +2369,7 @@
     {
       "id": "item.wood_shovel",
       "name": "木锹",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -2440,7 +2440,7 @@
     {
       "id": "item.workbench",
       "name": "工作台",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -2511,7 +2511,7 @@
     {
       "id": "item.kiln",
       "name": "窑",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -2582,7 +2582,7 @@
     {
       "id": "item.torch",
       "name": "火把",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -2653,7 +2653,7 @@
     {
       "id": "item.fence",
       "name": "篱笆",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -2724,7 +2724,7 @@
     {
       "id": "item.earth",
       "name": "土",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -2795,7 +2795,7 @@
     {
       "id": "item.foundation",
       "name": "地基",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -2866,7 +2866,7 @@
     {
       "id": "item.floorboard",
       "name": "楼板",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -2937,7 +2937,7 @@
     {
       "id": "item.earth_wall",
       "name": "夯土墙",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -3008,7 +3008,7 @@
     {
       "id": "item.brick_wall",
       "name": "砖墙",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -3079,7 +3079,7 @@
     {
       "id": "item.door_wall",
       "name": "门墙",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -3150,7 +3150,7 @@
     {
       "id": "item.window_wall",
       "name": "窗墙",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -3221,7 +3221,7 @@
     {
       "id": "item.gable",
       "name": "山墙",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -3292,7 +3292,7 @@
     {
       "id": "item.thatch_roof",
       "name": "草顶",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -3363,7 +3363,7 @@
     {
       "id": "item.tile_roof",
       "name": "瓦顶",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -3434,7 +3434,7 @@
     {
       "id": "item.pillar",
       "name": "木柱",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -3505,7 +3505,7 @@
     {
       "id": "item.ladder",
       "name": "梯子",
-      "definition": "src/crops.cpp",
+      "definition": "src/items/crops.cpp",
       "useSites": [
         "content-studio",
         "InventoryPanel:pack/container/cursor/recipes",
@@ -3576,7 +3576,7 @@
     {
       "id": "module.bridge",
       "name": "驾驶区",
-      "definition": "src/ship_layout.cpp",
+      "definition": "src/ships/ship_layout.cpp",
       "useSites": [
         "content-studio:formal-art",
         "module palette"
@@ -3943,7 +3943,7 @@
     {
       "id": "module.storage",
       "name": "储存区",
-      "definition": "src/ship_layout.cpp",
+      "definition": "src/ships/ship_layout.cpp",
       "useSites": [
         "content-studio:formal-art",
         "module palette"
@@ -4313,7 +4313,7 @@
     {
       "id": "module.sail",
       "name": "帆",
-      "definition": "src/ship_layout.cpp",
+      "definition": "src/ships/ship_layout.cpp",
       "useSites": [
         "content-studio:formal-art",
         "module palette"
@@ -4683,7 +4683,7 @@
     {
       "id": "module.floatstone",
       "name": "浮石舱",
-      "definition": "src/ship_layout.cpp",
+      "definition": "src/ships/ship_layout.cpp",
       "useSites": [
         "content-studio:formal-art",
         "module palette"
@@ -5053,7 +5053,7 @@
     {
       "id": "module.deck",
       "name": "空节",
-      "definition": "src/ship_layout.cpp",
+      "definition": "src/ships/ship_layout.cpp",
       "useSites": [
         "content-studio:formal-art",
         "module palette"
@@ -5423,7 +5423,7 @@
     {
       "id": "module.long_sail",
       "name": "双桅帆",
-      "definition": "src/ship_layout.cpp",
+      "definition": "src/ships/ship_layout.cpp",
       "useSites": [
         "content-studio:formal-art",
         "module palette"
@@ -5793,7 +5793,7 @@
     {
       "id": "module.tall_hold",
       "name": "双层货舱",
-      "definition": "src/ship_layout.cpp",
+      "definition": "src/ships/ship_layout.cpp",
       "useSites": [
         "content-studio:formal-art",
         "module palette"
@@ -6163,7 +6163,7 @@
     {
       "id": "module.wide_deck",
       "name": "宽空节",
-      "definition": "src/ship_layout.cpp",
+      "definition": "src/ships/ship_layout.cpp",
       "useSites": [
         "content-studio:formal-art",
         "module palette"
@@ -6536,7 +6536,7 @@
     {
       "id": "building.house",
       "name": "民居",
-      "definition": "src/buildings.cpp",
+      "definition": "src/construction/buildings.cpp",
       "useSites": [
         "content-studio:formal-art",
         "building palette"
@@ -7002,7 +7002,7 @@
     {
       "id": "building.hall",
       "name": "堂屋",
-      "definition": "src/buildings.cpp",
+      "definition": "src/construction/buildings.cpp",
       "useSites": [
         "content-studio:formal-art",
         "building palette"
@@ -7468,7 +7468,7 @@
     {
       "id": "building.granary",
       "name": "仓",
-      "definition": "src/buildings.cpp",
+      "definition": "src/construction/buildings.cpp",
       "useSites": [
         "content-studio:formal-art",
         "building palette"
@@ -7934,7 +7934,7 @@
     {
       "id": "building.tower",
       "name": "望楼",
-      "definition": "src/buildings.cpp",
+      "definition": "src/construction/buildings.cpp",
       "useSites": [
         "content-studio:formal-art",
         "building palette"
@@ -8400,7 +8400,7 @@
     {
       "id": "building.berth",
       "name": "船台",
-      "definition": "src/buildings.cpp",
+      "definition": "src/construction/buildings.cpp",
       "useSites": [
         "content-studio:formal-art",
         "building palette"
@@ -8862,7 +8862,7 @@
     {
       "id": "furniture.bed",
       "name": "床",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "content-studio:formal-art",
         "furniture palette"
@@ -9129,7 +9129,7 @@
     {
       "id": "furniture.stove",
       "name": "灶",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "content-studio:formal-art",
         "furniture palette"
@@ -9396,7 +9396,7 @@
     {
       "id": "furniture.table",
       "name": "桌",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "content-studio:formal-art",
         "furniture palette"
@@ -9663,7 +9663,7 @@
     {
       "id": "furniture.bench",
       "name": "长凳",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "content-studio:formal-art",
         "furniture palette"
@@ -9930,7 +9930,7 @@
     {
       "id": "furniture.chest",
       "name": "柜",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "content-studio:formal-art",
         "furniture palette"
@@ -10197,7 +10197,7 @@
     {
       "id": "furniture.vat",
       "name": "水缸",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "content-studio:formal-art",
         "furniture palette"
@@ -10464,7 +10464,7 @@
     {
       "id": "furniture.bin",
       "name": "粮囤",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "content-studio:formal-art",
         "furniture palette"
@@ -10731,7 +10731,7 @@
     {
       "id": "furniture.altar",
       "name": "供桌",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "content-studio:formal-art",
         "furniture palette"
@@ -10998,7 +10998,7 @@
     {
       "id": "furniture.loom",
       "name": "织机",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "content-studio:formal-art",
         "furniture palette"
@@ -11265,7 +11265,7 @@
     {
       "id": "furniture.shelf",
       "name": "架子",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "content-studio:formal-art",
         "furniture palette"
@@ -11532,7 +11532,7 @@
     {
       "id": "furniture.sacks",
       "name": "麻袋",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "content-studio:formal-art",
         "furniture palette"
@@ -11799,7 +11799,7 @@
     {
       "id": "furniture.drum",
       "name": "鼓",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "content-studio:formal-art",
         "furniture palette"
@@ -12066,7 +12066,7 @@
     {
       "id": "furniture.mat",
       "name": "席",
-      "definition": "src/house_template.cpp",
+      "definition": "src/construction/house_template.cpp",
       "useSites": [
         "content-studio:formal-art",
         "furniture palette"
@@ -12333,7 +12333,7 @@
     {
       "id": "material.wood",
       "name": "木材",
-      "definition": "src/shared_looks.cpp; controlled surface bindings",
+      "definition": "src/art/shared_looks.cpp; controlled surface bindings",
       "useSites": [
         "content-studio:formal-art",
         "curved_material:surface pilot"
@@ -12393,7 +12393,7 @@
     {
       "id": "material.rammed_earth",
       "name": "夯土",
-      "definition": "src/shared_looks.cpp; controlled surface bindings",
+      "definition": "src/art/shared_looks.cpp; controlled surface bindings",
       "useSites": [
         "content-studio:formal-art",
         "curved_material:surface pilot"
@@ -12453,7 +12453,7 @@
     {
       "id": "material.terracotta",
       "name": "陶土",
-      "definition": "src/shared_looks.cpp; controlled surface bindings",
+      "definition": "src/art/shared_looks.cpp; controlled surface bindings",
       "useSites": [
         "content-studio:formal-art",
         "curved_material:surface pilot"
@@ -12513,7 +12513,7 @@
     {
       "id": "material.iron",
       "name": "金属铁",
-      "definition": "src/shared_looks.cpp; controlled surface bindings",
+      "definition": "src/art/shared_looks.cpp; controlled surface bindings",
       "useSites": [
         "content-studio:formal-art",
         "curved_material:surface pilot"
