@@ -13835,6 +13835,27 @@
           "dev-tools-node"
         ]
       }
+    },
+    {
+      "id": "e132",
+      "type": "slice",
+      "date": "2026-11-28",
+      "title": "切片：修正行星地图缩小符号",
+      "summary": "M 地图的缩小按钮显示 Unicode 减号。6068 正式开局的可见窗口中依次点击放大、缩小，6068 和 6320 的投影间距从 14.80 像素增至 19.24 像素，再回到 14.80 像素。",
+      "nodes": [
+        "map-browser",
+        "planet-map"
+      ],
+      "info": {
+        "created": [],
+        "reused": [
+          "map-browser",
+          "planet-map"
+        ],
+        "updated": [
+          "map-browser"
+        ]
+      }
     }
   ],
   "aliases": {

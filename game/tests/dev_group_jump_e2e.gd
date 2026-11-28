@@ -155,7 +155,10 @@ func _open_map() -> bool:
 func _open_planet_tab() -> bool:
 	_click(planet_tab)
 	await _frames()
-	return _check(main.is_map_open() and browser.is_planet_view() and planet.is_visible_in_tree(), "点击行星页签没有进入 M 内的行星总览")
+	if not _check(main.is_map_open() and browser.is_planet_view() and planet.is_visible_in_tree(), "点击行星页签没有进入 M 内的行星总览"):
+		return false
+	var zoom_out := browser.get_node_or_null("PlanetTools/ZoomOut") as Button
+	return _check(zoom_out != null and zoom_out.is_visible_in_tree() and zoom_out.text == "−", "行星总览的缩小按钮应显示减号")
 
 
 func _standing() -> bool:

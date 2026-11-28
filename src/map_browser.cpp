@@ -143,7 +143,7 @@ void MapBrowser::build_ui() {
     planet_tools = tools;
     add_child(tools);
     button(String(U"当前位置"), "LocatePlayer", tools, Callable(this, "_locate_player"));
-    button("−", "ZoomOut", tools, Callable(planet_map, "zoom_by").bind(1.0 / 1.3));
+    button(String(U"−"), "ZoomOut", tools, Callable(planet_map, "zoom_by").bind(1.0 / 1.3));
     button("+", "ZoomIn", tools, Callable(planet_map, "zoom_by").bind(1.3));
     OptionButton *color_mode = memnew(OptionButton);
     color_mode->add_item(String(U"岛群类型"));
