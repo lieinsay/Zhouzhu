@@ -39,12 +39,14 @@ void PlanetScene::_enter_tree() {
     if (!config) {
         return;
     }
+    String island_cache = config->world_dir;
     if (auto *provider = Object::cast_to<GroupProvider>(get_node_or_null("GroupProvider"))) {
         provider->configure_world(*config);
+        island_cache = provider->island_cache_dir();
     }
     if (auto *view = Object::cast_to<PlanetView>(get_node_or_null("PlanetView"))) {
         view->set_planet_dir(config->planet_dir);
-        view->set_extra_lods_dir(config->world_dir.is_empty() ? String() : config->world_dir.path_join("lods"));
+        view->set_extra_lods_dir(island_cache.is_empty() ? String() : island_cache.path_join("lods"));
         if (config->clock_node >= 0) {
             view->set_clock_node(config->clock_node);
         }

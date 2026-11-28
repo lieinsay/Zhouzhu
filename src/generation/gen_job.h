@@ -78,7 +78,7 @@ public:
 };
 
 // 生成器走哪条路（项目设置 zhouzhu/generator/backend：cpp（默认，进程内）/ python（开发时对照）；环境变量 ZHOUZHU_GEN_BACKEND 盖掉）
-bool gen_backend_is_python();
+bool gen_backend_is_python(const GenConfig *p_config = nullptr);
 
 // 读一个行星包里的 config.tsv（res:// 或 user://，经 FileAccess）；读不了或不对返回空、r_error 说为什么
 std::shared_ptr<const GenConfig> load_gen_config(const godot::String &p_planet_dir, godot::String &r_error);

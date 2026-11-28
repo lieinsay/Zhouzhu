@@ -23,7 +23,8 @@ String utf8(const std::string &p_s) {
 
 } // namespace
 
-bool gen_backend_is_python() {
+bool gen_backend_is_python(const GenConfig *p_config) {
+    if (p_config && p_config->generates_watersheds()) return false;
     OS *os = OS::get_singleton();
     String b = os->has_environment("ZHOUZHU_GEN_BACKEND") ? os->get_environment("ZHOUZHU_GEN_BACKEND") : String();
     if (b.is_empty()) {

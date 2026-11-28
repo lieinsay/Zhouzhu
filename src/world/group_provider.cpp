@@ -138,7 +138,7 @@ uint64_t GroupProvider::world_seed() const {
     return uint64_t(seed);
 }
 
-const std::shared_ptr<const GenConfig> &GroupProvider::gen_cfg() {
+const std::shared_ptr<const GenConfig> &GroupProvider::gen_cfg() const {
     if (!gen_config_read) {
         gen_config = load_gen_config(planet_dir(), gen_config_problem);
         gen_config_read = true;
@@ -150,10 +150,21 @@ PlanetJobs *GroupProvider::jobs() const {
     return PlanetJobs::find(this);
 }
 
+bool GroupProvider::uses_python_groups() {
+    return gen_backend_is_python(gen_cfg().get());
+}
+
+String GroupProvider::island_cache_dir() const {
+    if (world_dir.is_empty() || !story) return world_dir;
+    const auto &config = gen_cfg();
+    if (!config || !config->generates_watersheds()) return world_dir;
+    return world_dir.path_join("islands-" + String::utf8(config->island_sha1.c_str()));
+}
+
 void GroupProvider::warm_up(double p_delta) {
     // 这个世界的行星层（①–⑨ + PlanetView，C++ 约 1 s）：有存档目录（会按需生成）的场景开了、载入站稳以后（岛群流就绪再过 5 s，
     // 不跟开局的地面块、村子抢后台）在后台算好、进程里留着，第一群不用等它；在那之前就要生成的，那件活自己先算
-    if (warm_started || gen_backend_is_python() || world_dir.is_empty()) {
+    if (warm_started || world_dir.is_empty() || uses_python_groups()) {
         return;
     }
     GroupStream *gs = stream();
@@ -181,6 +192,9 @@ void GroupProvider::warm_up(double p_delta) {
 // ---------------------------------------------------------------- 世界的配置
 
 void GroupProvider::configure_world(const WorldConfig &p_config) {
+    gen_config_read = false;
+    gen_config.reset();
+    gen_config_problem = String();
     world_dir = p_config.world_dir;
     world_name = p_config.name;
     mode = p_config.mode;
@@ -243,8 +257,9 @@ String GroupProvider::find_group(int p_node) const {
         }
     }
     if (!world_dir.is_empty()) {
-        const String dir = world_dir.path_join("groups").path_join(itos(p_node));
-        const String lod = world_dir.path_join("lods").path_join(itos(p_node) + ".bin");
+        const String cache = island_cache_dir();
+        const String dir = cache.path_join("groups").path_join(itos(p_node));
+        const String lod = cache.path_join("lods").path_join(itos(p_node) + ".bin");
         const PlanetView *pv = view();
         // full_lods 故事细版不能搭配尚未载入的新粗包；不消费完整粗版的旧生存/全细场景保留原可用性。
         if (has_package(dir) && (!full_lods || (FileAccess::file_exists(lod) && pv && pv->lod_file_loaded(lod, p_node)))) {
@@ -272,7 +287,7 @@ PackedInt32Array GroupProvider::available_nodes() const {
         scan(repo_dir);
     }
     if (!world_dir.is_empty()) {
-        scan(world_dir.path_join("groups"));
+        scan(island_cache_dir().path_join("groups"));
     }
     PackedInt32Array out;
     for (int n : nodes) {
@@ -289,7 +304,7 @@ String GroupProvider::get_problem() {
     if (world_dir.is_empty()) {
         return String(U"这个场景没有世界存档目录（测试、工具直接开的场景），只能去仓库里有的岛群");
     }
-    if (!gen_backend_is_python()) {
+    if (!uses_python_groups()) {
         return gen_cfg() ? String() : gen_config_problem; // 进程内：只要行星包里的 config.tsv
     }
     const GenSettings &s = gen_settings();
@@ -416,7 +431,7 @@ Dictionary GroupProvider::get_stats() {
     d["story"] = story;
     d["full_lods"] = full_lods;
     d["can_generate"] = can_generate();
-    d["backend"] = gen_backend_is_python() ? String("python") : String("cpp");
+    d["backend"] = uses_python_groups() ? String("python") : String("cpp");
     return d;
 }
 
@@ -596,8 +611,9 @@ void GroupProvider::start_next_group() {
     if (resolutions.empty()) {
         resolutions.push_back(2000.0); // 生存模式保留单档；没有粗版的故事群也从 2 km 开始。
     }
-    const String lod_dir = abs_path(world_dir.path_join("lods"));
-    if (gen_backend_is_python()) {
+    const String cache = island_cache_dir();
+    const String lod_dir = abs_path(cache.path_join("lods"));
+    if (uses_python_groups()) {
         PackedStringArray args;
         args.push_back("group");
         args.push_back("--generator");
@@ -607,7 +623,7 @@ void GroupProvider::start_next_group() {
         args.push_back("--node");
         args.push_back(itos(best->node));
         args.push_back("--out");
-        args.push_back(abs_path(world_dir.path_join("groups").path_join(itos(best->node))));
+        args.push_back(abs_path(cache.path_join("groups").path_join(itos(best->node))));
         args.push_back("--lod-dir");
         args.push_back(lod_dir);
         String res_list;
@@ -625,17 +641,19 @@ void GroupProvider::start_next_group() {
         const std::shared_ptr<const GenConfig> cfg = gen_cfg();
         const uint64_t seed = world_seed();
         const int64_t node = best->node;
-        const std::string out = abs_path(world_dir.path_join("groups").path_join(itos(best->node))).utf8().get_data();
+        const std::string out = abs_path(cache.path_join("groups").path_join(itos(best->node))).utf8().get_data();
         const std::string lod = lod_dir.utf8().get_data();
         const std::string cfg_file = abs_path(planet_dir().path_join("config.tsv")).utf8().get_data();
-        started = group_job.start_cpp(jobs(), job_priority(best->priority), [cfg, seed, node, out, lod, cfg_file, resolutions](gen_core::GenStatus &st) {
+        const WorldClock *clock = WorldClock::get_singleton();
+        const double calendar_day = clock ? clock->get_calendar_day() : 0.0;
+        started = group_job.start_cpp(jobs(), job_priority(best->priority), [cfg, seed, node, out, lod, cfg_file, resolutions, calendar_day](gen_core::GenStatus &st) {
             if (!gen_core::has_planet_state(*cfg, seed)) {
                 st.progress("planet", 0.02, "这个世界的行星层（进程里第一回用，算一次）");
             }
             const std::shared_ptr<const gen_core::PlanetState> ps = gen_core::planet_state(*cfg, seed);
             gen_core::GroupTimes t;
             std::string err;
-            if (!gen_core::make_group(*ps, node, out, lod, cfg_file, &st, 0.1, 1.0, t, err, resolutions)) {
+            if (!gen_core::make_group(*ps, node, out, lod, cfg_file, &st, 0.1, 1.0, t, err, resolutions, calendar_day)) {
                 st.fail(err);
                 return;
             }
@@ -657,7 +675,7 @@ void GroupProvider::start_next_group() {
     }
     best->state = RUNNING;
     best->started_at = now_s();
-    best->text = gen_backend_is_python() ? String(U"起了生成进程") : String(U"排进后台生成");
+    best->text = uses_python_groups() ? String(U"起了生成进程") : String(U"排进后台生成");
     group_job_node = best->node;
 }
 
@@ -678,9 +696,10 @@ void GroupProvider::poll_group_job() {
     r.finished_at = now_s();
     busy_s += group_job.elapsed_s();
     String lod_error;
-    if (group_job.is_done() && has_package(world_dir.path_join("groups").path_join(itos(node)))) {
+    const String cache = island_cache_dir();
+    if (group_job.is_done() && has_package(cache.path_join("groups").path_join(itos(node)))) {
         if (PlanetView *pv = view()) {
-            const String lod = world_dir.path_join("lods").path_join(itos(node) + ".bin");
+            const String lod = cache.path_join("lods").path_join(itos(node) + ".bin");
             if (!FileAccess::file_exists(lod) || !pv->add_lod_file(lod) || !pv->lod_file_loaded(lod, node)) {
                 lod_error = String(U"细包已生成，但同源粗版没有加载成功");
             } else {
@@ -805,7 +824,7 @@ void GroupProvider::update_lods(double p_delta) {
     }
     String error;
     bool started = false;
-    if (gen_backend_is_python()) {
+    if (uses_python_groups()) {
         PackedStringArray args;
         args.push_back("lods");
         args.push_back("--generator");
@@ -819,13 +838,13 @@ void GroupProvider::update_lods(double p_delta) {
         args.push_back("--nodes");
         args.push_back(nodes);
         args.push_back("--lod-dir");
-        args.push_back(abs_path(world_dir.path_join("lods")));
+        args.push_back(abs_path(island_cache_dir().path_join("lods")));
         started = lod_job.start_python(gen_settings(), args, world_dir.path_join("logs").path_join("lods.jsonl"), 60.0 + 20.0 * double(todo.size()), error);
     } else {
         // 进程内：一群一群做（由近及远），做好一群报一条 lod_done，做不出来的报 lod_failed、接着做下一群
         const std::shared_ptr<const GenConfig> cfg = gen_cfg();
         const uint64_t seed = world_seed();
-        const std::string lod_dir = abs_path(world_dir.path_join("lods")).utf8().get_data();
+        const std::string lod_dir = abs_path(island_cache_dir().path_join("lods")).utf8().get_data();
         const std::vector<int> nodes = todo;
         started = lod_job.start_cpp(nullptr, 0.0, [cfg, seed, lod_dir, nodes](gen_core::GenStatus &st) {
             const std::shared_ptr<const gen_core::PlanetState> ps = gen_core::planet_state(*cfg, seed);
@@ -864,7 +883,7 @@ void GroupProvider::poll_lod_job() {
     for (const Dictionary &d : lines) {
         if (d.has("lod_done") && pv) {
             const int node = int(d["lod_done"]);
-            if (pv->add_lod_file(world_dir.path_join("lods").path_join(itos(node) + ".bin"))) {
+            if (pv->add_lod_file(island_cache_dir().path_join("lods").path_join(itos(node) + ".bin"))) {
                 added.push_back(node);
                 lods_added++;
             }

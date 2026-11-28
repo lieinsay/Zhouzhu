@@ -85,9 +85,9 @@ private:
     int spawn_node = -1;
     GenSettings settings;
     bool settings_read = false;
-    std::shared_ptr<const GenConfig> gen_config; // 行星包里的 config.tsv（进程内生成读它）
-    godot::String gen_config_problem;
-    bool gen_config_read = false;
+    mutable std::shared_ptr<const GenConfig> gen_config; // 行星包里的 config.tsv（进程内生成读它）
+    mutable godot::String gen_config_problem;
+    mutable bool gen_config_read = false;
     GenJob warm_job; // 这个世界的行星层：有存档目录就先在后台备好
     bool warm_started = false;
     double warm_wait = 0.0;
@@ -126,7 +126,8 @@ private:
     GroupStream *stream() const;
     const GenSettings &gen_settings();
     godot::String run_dir();
-    const std::shared_ptr<const GenConfig> &gen_cfg();
+    const std::shared_ptr<const GenConfig> &gen_cfg() const;
+    bool uses_python_groups();
     godot::String planet_dir() const;
     uint64_t world_seed() const;
     PlanetJobs *jobs() const;
@@ -146,6 +147,7 @@ public:
     static constexpr const char *GROUP = "group_provider";
 
     void configure_world(const WorldConfig &p_config);
+    godot::String island_cache_dir() const;
     void _ready() override;
     void _process(double p_delta) override;
 
