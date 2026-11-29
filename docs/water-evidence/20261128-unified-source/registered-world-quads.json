@@ -1,0 +1,103 @@
+{
+  "seed": 42,
+  "groups": 8000,
+  "natural_islands": 254092,
+  "native_spacing_m": {
+    "100": {
+      "groups": 7386,
+      "islands": 225628,
+      "land_vertices": 1979272450,
+      "complete_quads": 1942137611,
+      "minimum_complete_quads_per_island": 28,
+      "minimum_node": 3385,
+      "minimum_island": 33
+    },
+    "200": {
+      "groups": 610,
+      "islands": 28210,
+      "land_vertices": 127031054,
+      "complete_quads": 123614821,
+      "minimum_complete_quads_per_island": 41,
+      "minimum_node": 4625,
+      "minimum_island": 79
+    },
+    "400": {
+      "groups": 4,
+      "islands": 254,
+      "land_vertices": 706984,
+      "complete_quads": 681705,
+      "minimum_complete_quads_per_island": 192,
+      "minimum_node": 3793,
+      "minimum_island": 71
+    }
+  },
+  "unmeshable_islands": [],
+  "registered_mask_and_subcell_shore_checked_at_every_raster_cell": true,
+  "differing_land_totals_from_archived_world_catalog": [],
+  "pre_fix_count_differences": [
+    {
+      "node": 1111,
+      "previous_early_land": 678713,
+      "native_registered_land": 678727,
+      "islands_with_changed_quad_counts": [
+        5
+      ]
+    },
+    {
+      "node": 2843,
+      "previous_early_land": 120006,
+      "native_registered_land": 120201,
+      "islands_with_changed_quad_counts": [
+        1
+      ]
+    },
+    {
+      "node": 3165,
+      "previous_early_land": 127116,
+      "native_registered_land": 127525,
+      "islands_with_changed_quad_counts": [
+        0
+      ]
+    },
+    {
+      "node": 5595,
+      "previous_early_land": 132565,
+      "native_registered_land": 132657,
+      "islands_with_changed_quad_counts": [
+        0
+      ]
+    },
+    {
+      "node": 5819,
+      "previous_early_land": 226114,
+      "native_registered_land": 226312,
+      "islands_with_changed_quad_counts": [
+        2
+      ]
+    },
+    {
+      "node": 6428,
+      "previous_early_land": 186840,
+      "native_registered_land": 187157,
+      "islands_with_changed_quad_counts": [
+        1
+      ]
+    }
+  ],
+  "table_sha256": "ef6e24558a48b4fa21061e025839b717cff705423ac5bd2bf8196f2013908b93",
+  "generator_commit": "60e2d03",
+  "island_profile_sha1": "d5cd172059fef661b037dfe5b4014f5d4c2811dd",
+  "archived_group_catalog": "../20261126-world-shores/world-groups.tsv.gz",
+  "archived_group_catalog_sha256": "789b0c461131c6df4d183833fc309367c649f7ef44e86f9b0874007103c23065",
+  "per_island_quad_counts": "registered-world-quads.tsv.gz",
+  "uncompressed_table_sha256": "498aa729319cbcc9a9d3732d739caf0bb49d4e6ad5210ecaa861c7b59eceb9dc",
+  "total_registered_land_vertices": 2107010488,
+  "total_complete_same_island_quads": 2066434137,
+  "ordinary_generate_cross_check": {
+    "seed": 42,
+    "group": 2843,
+    "islands": 22,
+    "native_land_vertices": 120201,
+    "matched_flow_cells": 116994
+  }
+}
