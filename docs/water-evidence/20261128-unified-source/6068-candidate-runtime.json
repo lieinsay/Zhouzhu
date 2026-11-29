@@ -1,0 +1,97 @@
+{
+  "seed": 42,
+  "node": 6068,
+  "source_islands": 39,
+  "candidate_generator": "052734e",
+  "runtime_generator": "60e2d03",
+  "observed_calendar_day": 85.3125,
+  "cold_generation_seconds": 29941.17,
+  "candidate_source_sha256": "a81e356e4555124a7855cd6e57122eae3c6313e9c77b27f0436ec5b715b1970a",
+  "independent_birth_island": {
+    "seed": 42,
+    "group": 6068,
+    "island": 1,
+    "geological_years": 200000,
+    "calendar_day": 85.3125,
+    "profile": "d5cd172059fef661b037dfe5b4014f5d4c2811dd",
+    "mature_ground_nodes": 1315823,
+    "terrain_cells": 645010,
+    "terrain_triangles": 2629142,
+    "node_rock_soil_lithology_and_climate_arrays_equal": true,
+    "direct_alluvium_equal": true,
+    "terrain_cell_topology_equal": true,
+    "first_year_rain_sha256": "c8755deaac8ae59779cd4b2767f18d0cf58037cc6713890c65fdd787b2451710",
+    "opening_state_exact": {
+      "moment_stage": {
+        "count": 710125,
+        "sha256": "6bbcad6e93bf47c3fa3c17e6df536deae6693511fdd7b079996b62e48e4a1d9a"
+      },
+      "moment_low": {
+        "count": 710125,
+        "sha256": "cfc24e7c2a966af71a9665cd7812704a4cb2978d6d4ce6d5591c2581ac7b8614"
+      },
+      "moment_volume": {
+        "count": 710125,
+        "sha256": "46f7c2fb50aacc0a6452b3a2ba174fadc379e5d2b8a72dc2b9aec32c96efb69d"
+      },
+      "moment_flow": {
+        "count": 1399234,
+        "sha256": "eca34e482a30daf1a581f861e6b3c3167f50659923cf38521335c6888f66310a"
+      }
+    },
+    "checkpoint_inventory_m3": {
+      "surface": 5739920.84562572,
+      "underground": 1944527.2135560436,
+      "total": 7684448.059181764,
+      "difference_from_independent_total": 2.7939677238464355e-08
+    },
+    "active_surface_cells": 326169,
+    "passages": 533,
+    "covered_patches": 75749
+  },
+  "headless": {
+    "engine": "Godot 4.4.1",
+    "entry": "GroupWorld.prepare_at",
+    "isolated_candidate_directory": true,
+    "exit_code": 0,
+    "group_manifest_ms": 900,
+    "focus_islands": [
+      1,
+      0,
+      1
+    ],
+    "observations": [
+      {
+        "bed_m": 1145.17441136314,
+        "depth_m": 0.0,
+        "lake_m2": 102202.992668207,
+        "lake_m3": 370773.778601452,
+        "prepare_ms": 9461,
+        "source_day": 85.3125,
+        "water_chunks": 22,
+        "x": 24790.0,
+        "z": -32330.0
+      },
+      {
+        "bed_m": 1689.31217279124,
+        "depth_m": 0.0,
+        "prepare_ms": 9155,
+        "source_day": 85.3125,
+        "water_chunks": 11,
+        "x": 0.0,
+        "z": 0.0
+      },
+      {
+        "bed_m": 1145.17441136314,
+        "depth_m": 0.0,
+        "lake_m2": 102202.992668207,
+        "lake_m3": 370773.778601452,
+        "prepare_ms": 10646,
+        "source_day": 85.3125,
+        "water_chunks": 22,
+        "x": 24790.0,
+        "z": -32330.0
+      }
+    ]
+  }
+}
