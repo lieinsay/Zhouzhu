@@ -10,6 +10,8 @@
 #include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/time.hpp>
 
+#include "environment/world_clock.h"
+
 using namespace godot;
 
 namespace {
@@ -217,10 +219,12 @@ bool WorldMaker::start(int p_seed, String &r_error, const String &p_name, Planet
     }
     const uint64_t s = uint64_t(seed);
     const std::string dir = ps->globalize_path(world_dir).utf8().get_data();
-    return process.start_cpp(p_jobs, -1.0, [cfg, s, dir](gen_core::GenStatus &st) {
+    const WorldClock *clock = WorldClock::get_singleton();
+    const double calendar_day = clock ? clock->get_calendar_day() : 0.0;
+    return process.start_cpp(p_jobs, -1.0, [cfg, s, dir, calendar_day](gen_core::GenStatus &st) {
         gen_core::WorldResult r;
         std::string err;
-        if (!gen_core::make_world(*cfg, s, dir, &st, r, err)) {
+        if (!gen_core::make_world(*cfg, s, dir, &st, r, err, calendar_day)) {
             st.fail(err);
             return;
         }

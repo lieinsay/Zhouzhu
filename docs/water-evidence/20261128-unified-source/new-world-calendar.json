@@ -1,0 +1,46 @@
+{
+  "seed": 42,
+  "spawn_group": 4126,
+  "requested_day": 2.375,
+  "requested_hour": 9,
+  "godot": "4.4.1",
+  "runtime_entry": "DeveloperTools.new_world",
+  "cli_entry": "zhouzhu_gen world --calendar-day 2.375",
+  "before": {
+    "checkpoint_day": 0,
+    "checkpoint_seconds": 0
+  },
+  "after": {
+    "checkpoint_day": 2,
+    "checkpoint_seconds": 32400
+  },
+  "source_islands": [
+    0,
+    1,
+    2,
+    3
+  ],
+  "verified_native_cli_matches_game_source_sha256": {
+    "bed-0.bin": "e837326658a46d3ced2bab76d02c5791384c1ef953969999c7177c4024a933de",
+    "bed-1.bin": "5e084a0e7f9823a3b413e553613c92dcdb5eabf689e390e913b286b0b371accf",
+    "bed-2.bin": "a9f2e97b60abf41d8e162f0563766872fa47fd86de93dbf914f3f70f5adba556",
+    "bed-3.bin": "60c3ee76b9646cc3aef4bf0678151e59e72859c2829dd01802aa31ee4bf3cced",
+    "config.tsv": "4458c3cf83325c033429f66169ed7a908b49ed41f998f90a16e4e54ae469dbb3",
+    "state-0.bin": "b61f2a7fc90c1261ed030ff088af67b6a19447ce9bf2ee53b99a614ae7dec07f",
+    "state-1.bin": "9d802573d6f5cea891dc24701b580b14f4da5b501dec0375a31b3d4c0dddc681",
+    "state-2.bin": "0c7f1af82e1fd6c415ca8e7d84d5da98c47ac37481a19cdd9d5026129fbeb648",
+    "state-3.bin": "8cbcf481103492b5c312481c711db93092656d26b663aa71e303e86b0fab330e",
+    "weather.bin": "76b977263cbcbcfa12ac5fc44583db40fbd44d33a9b2d341b4bb28580b25f6ad"
+  },
+  "fixture": {
+    "geology_window_years": 500,
+    "geology_step_years": 250,
+    "grid_max": 384,
+    "layout_n0": 3,
+    "layout_n_min": 3,
+    "layout_n_max": 3,
+    "watershed_group_refinement": 2,
+    "watershed_detail_refinement": 4
+  },
+  "fixture_island_profile_sha1": "c1cedf10fcbac876150bf62654afb7771f524cd8"
+}

@@ -5,7 +5,7 @@
 //   zhouzhu_gen group --config <config.tsv> --seed N --nodes a,b,c --out-root <目录> [--lod-dir <粗版目录>]   （一批：行星层只算一回，包在 <目录>/<节点>/）
 //   group 加 --lod-layout <已有 lods.bin>，按每群原有的远景档位从成熟床面重采样。未给 --lod-dir 时，远景随岛群包保存。
 //   zhouzhu_gen lods  --config <config.tsv> --seed N --nodes a,b,c --lod-dir <粗版目录>
-//   zhouzhu_gen world --config <config.tsv> --seed N --world <世界目录>
+//   zhouzhu_gen world --config <config.tsv> --seed N --world <世界目录> [--calendar-day <出生群的历日>]
 //   zhouzhu_gen planet --config <config.tsv> --seed N --out <目录>   （只写 planet.bin / lods.bin / weather.bin，同新建世界时的行星包）
 //   zhouzhu_gen near-lods --config <config.tsv> --seed N --lods <lods.bin> --near N [--near-res 500] [--near-radius 600] [--out <lods.bin>]
 //     （换行星包里「开局周围那一圈」的细一档粗版（D11）：留下每群的第一条（全行星那一档），丢掉后面的（旧的一圈），
@@ -172,9 +172,16 @@ int main(int argc, char **argv) {
     }
     const uint64_t seed = uint64_t(std::atoll(a.count("--seed") ? a["--seed"].c_str() : "42"));
     const double t0 = now_s();
+    double calendar_day = 0.0;
+    if ((cmd == "group" || cmd == "world") && a.count("--calendar-day")) {
+        const std::string &value = a["--calendar-day"];
+        char *end = nullptr;
+        calendar_day = std::strtod(value.c_str(), &end);
+        if (end == value.c_str() || *end || !(calendar_day >= 0 && calendar_day < std::numeric_limits<int>::max())) return usage();
+    }
     if (cmd == "world") {
         gen_core::WorldResult r;
-        if (!gen_core::make_world(cfg, seed, a["--world"], nullptr, r, error)) {
+        if (!gen_core::make_world(cfg, seed, a["--world"], nullptr, r, error, calendar_day)) {
             std::fprintf(stderr, "%s\n", error.c_str());
             return 1;
         }
@@ -203,13 +210,6 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (cmd == "group") {
-        double calendar_day = 0.0;
-        if (a.count("--calendar-day")) {
-            const std::string &value = a["--calendar-day"];
-            char *end = nullptr;
-            calendar_day = std::strtod(value.c_str(), &end);
-            if (end == value.c_str() || *end || !(calendar_day >= 0 && calendar_day < std::numeric_limits<int>::max())) return usage();
-        }
         std::vector<int64_t> nodes = a.count("--nodes") ? parse_nodes(a["--nodes"]) : std::vector<int64_t>{ std::atoll(a["--node"].c_str()) };
         std::map<int64_t,std::vector<double>> layout;
         if (a.count("--lod-layout")) {

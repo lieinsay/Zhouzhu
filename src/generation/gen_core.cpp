@@ -610,7 +610,8 @@ int64_t pick_spawn(const PlanetState &p_planet, std::string &r_reason) {
     return best;
 }
 
-bool make_world(const GenConfig &p_config, uint64_t p_seed, const std::string &p_world_dir, GenStatus *p_status, WorldResult &r_result, std::string &r_error) {
+bool make_world(const GenConfig &p_config, uint64_t p_seed, const std::string &p_world_dir, GenStatus *p_status, WorldResult &r_result,
+        std::string &r_error, double p_calendar_day) {
     const double t0 = now_s();
     const fs::path world = upath(p_world_dir);
     std::error_code ec;
@@ -641,7 +642,7 @@ bool make_world(const GenConfig &p_config, uint64_t p_seed, const std::string &p
         }
         GroupTimes times;
         if (!make_group(*ps, r_result.spawn, (world / "groups" / std::to_string(r_result.spawn)).u8string(), (world / "lods").u8string(),
-                    (planet / "config.tsv").u8string(), p_status, 0.55, 0.98, times, r_error)) {
+                    (planet / "config.tsv").u8string(), p_status, 0.55, 0.98, times, r_error, {}, p_calendar_day)) {
             return false;
         }
         r_result.seconds.push_back({ "spawn_group", times.total });

@@ -42,6 +42,7 @@ var first_stand_ins := 0
 var first_lods := 0
 var lod_mtimes := {}
 var spawn_node := -1
+var requested_day := 0.0
 var made_s := 0.0
 var walk_s := 0.0
 var last_tick := 0
@@ -70,6 +71,7 @@ func _ready() -> void:
 	start_us = Time.get_ticks_usec()
 	t0 = Time.get_ticks_usec()
 	last_tick = t0
+	requested_day = get_node("/root/GameClock").get_calendar_day()
 	if not devtools.new_world(seed_value, false, WORLD_NAME):
 		print("planet_world: SKIP —— %s" % devtools.get_notice())
 		get_tree().quit(77)
@@ -178,6 +180,11 @@ func _physics_process(delta: float) -> void:
 			made_s = (Time.get_ticks_usec() - t0) / 1e6
 			var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(WORLD_DIR.path_join("world.json")))
 			spawn_node = int(info["spawn"])
+			var group: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(WORLD_DIR.path_join("groups/%d/world.json" % spawn_node)))
+			var hydro: Dictionary = group.get("hydro", {})
+			if hydro.has("watershed_source_version") and absf(float(hydro.get("watershed_calendar_day", -1.0)) - requested_day) > 1e-9:
+				_finish(false, "出生群水情的历日 %s 与新建世界时的历日 %s 不符" % [hydro.get("watershed_calendar_day"), requested_day])
+				return
 			_log("世界建好：%.1f s（行星层 %.1f s、导出行星包 %.1f s、出生群 #%d %.1f s——%s）" % [made_s, float(info["seconds"]["planet"]), float(info["seconds"]["export_planet"]),
 				spawn_node, float(info["seconds"]["spawn_group"]), info["spawn_reason"]])
 			_enter()

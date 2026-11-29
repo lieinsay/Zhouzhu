@@ -102,13 +102,14 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
 bool make_lod(const PlanetState &p_planet, int64_t p_node, const std::string &p_lod_dir, double &r_seconds, std::string &r_error);
 
 // 新建世界（生存模式，计划 4.8、D15）：行星层 → <world>/planet/（planet.bin、lods.bin 0 条、weather.bin 0 条、config.tsv）→ 出生的岛群
-// （groups/<节点>/ 与它的粗版）→ world.json。进度报在 [0, 1]。
+// （groups/<节点>/ 与它的粗版）→ world.json。出生群初始水情取请求时的历日，进度报在 [0, 1]。
 struct WorldResult {
     int64_t spawn = -1;
     std::string spawn_reason;
     std::vector<std::pair<std::string, double>> seconds;
 };
-bool make_world(const GenConfig &p_config, uint64_t p_seed, const std::string &p_world_dir, GenStatus *p_status, WorldResult &r_result, std::string &r_error);
+bool make_world(const GenConfig &p_config, uint64_t p_seed, const std::string &p_world_dir, GenStatus *p_status, WorldResult &r_result,
+        std::string &r_error, double p_calendar_day);
 
 // 出生的岛群：生成器 ⑨ 开局候选 A（边陲小邦）第一个邦的都城（D1：世界设计由生成器定）；没有就挑人口最多的中疏群
 int64_t pick_spawn(const PlanetState &p_planet, std::string &r_reason);
