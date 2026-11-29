@@ -281,6 +281,10 @@ def main():
                       rock_budget_residual_m3=bed["residual_m3"],
                       precipitation_through_observation_mm=float(rain_at_observation),
                       water_budget={k: water[k] for k in ("day", "seconds", "input_m3", "final_m3", "outlet_m3", "residual_m3")})
+        surface_stock = float(np.sum(water["moment_volume"], dtype=np.float64))
+        assert surface_stock <= water["final_m3"] + 1e-5
+        report["water_budget"].update(final_surface_from_cells_m3=surface_stock,
+                                    final_subsurface_by_difference_m3=water["final_m3"] - surface_stock)
         if options.sediment:
             report["sediment"] = sediment_budget(bed, points)
         state = water["terrain"].state()

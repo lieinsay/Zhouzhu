@@ -1,0 +1,58 @@
+{
+  "seed": 42,
+  "node": 6312,
+  "island": 0,
+  "raw": [],
+  "climate_mm": 394.8761522769928,
+  "observed_nodes": 269575,
+  "registered": [],
+  "rock_ledger": {
+    "redistributed_m3": 1339579728.8774562,
+    "residual_m3": -1.0245108569506556e-05,
+    "maximum_cut_m": 109.21892222892984,
+    "maximum_rise_m": 149.37453848863606,
+    "area_weighted_rms_m": 7.927257582950941,
+    "changed_nodes": 67121,
+    "unused_positive_m3": 13870493424.162188,
+    "unused_negative_m3": 8176403626.413157
+  },
+  "maximum_column_residual_m3": 1.2165401130914688e-08,
+  "formed": [],
+  "years": 200000.0,
+  "rock_budget_residual_m3": -0.42000532150268555,
+  "precipitation_through_observation_mm": 52.51952352279449,
+  "water_budget": {
+    "day": 85,
+    "seconds": 27000.0,
+    "input_m3": 7698625.505671564,
+    "final_m3": 1569848.343307519,
+    "outlet_m3": 5983906.657891261,
+    "residual_m3": -2.561137080192566e-09,
+    "final_surface_from_cells_m3": 627510.182815302,
+    "final_subsurface_by_difference_m3": 942338.160492217
+  },
+  "boundary_discharge": {
+    "boundary_faces": 1955,
+    "outflow_faces": 484,
+    "surface_outflow_m3_s": 4.296089887206206,
+    "surface_inflow_m3_s": 0.0,
+    "strongest_outlet_face": {
+      "midpoint_xz_m": [
+        -17887.5,
+        3299.9999999999854
+      ],
+      "edge_length_m": 25.0,
+      "outflow_m3_s": 0.5007521285377964
+    }
+  },
+  "native_spacing_m": 200.0,
+  "finest_formed_cell_side_m": 25.0,
+  "geology_steps": 800,
+  "independent_formed_triangles": 1115775,
+  "independent_mapped_passages": 408,
+  "independent_wet_cells": 91389,
+  "earlier_replay_water_budget_agrees": true,
+  "earlier_replay_log_sha256": "264e8f416214e26ffa5009999fe0491008267eb08a85e7b13e712e5f585e7ff9",
+  "island_profile_sha1": "d5cd172059fef661b037dfe5b4014f5d4c2811dd",
+  "measurement_scope": "whole island; the fixed historical dry gauges belong to seed 2026"
+}
