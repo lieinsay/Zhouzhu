@@ -1,0 +1,39 @@
+{
+  "active_camera": true,
+  "adapter": "NVIDIA GeForce RTX 4080",
+  "calendar_day": 85.3126388888889,
+  "frame_size": [
+    1280,
+    720
+  ],
+  "opening_day": 85.3125,
+  "pck_files": 91,
+  "real_seconds": 14.175,
+  "renderer": "forward_plus",
+  "source_dir": "res://planet/seed42/groups/6068",
+  "spawn": [
+    24790.0,
+    1145.18286132813,
+    -32330.0
+  ],
+  "strongest_visible_sample": {
+    "depth_m": 0.968178161514516,
+    "pixel": [
+      640.0,
+      250.809356689453
+    ],
+    "source_day": 85.3125972222222,
+    "stage_m": 1145.10622224421,
+    "west_m": 127
+  },
+  "water_chunks": 32,
+  "wet_points_visible_without_terrain": 162,
+  "godot_version": "4.4.1",
+  "image": "6068-player-view.png",
+  "image_sha256": "0bc0ed0c4172237e8a92b99ebc512aa9c9fb08ffce8c1fc62e46ec8cb3bce19c",
+  "engine_exit_code": 0,
+  "scene_entry": "project.godot -> boot.tscn -> world_seed42.tscn",
+  "candidate_watershed_source_sha256": "a81e356e4555124a7855cd6e57122eae3c6313e9c77b27f0436ec5b715b1970a",
+  "island_source": "runtime-mounted PCK with the full staged group and island-level config",
+  "calendar_player_camera_material_and_weather_overrides": false
+}
