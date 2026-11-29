@@ -1,0 +1,51 @@
+{
+  "generator": "60e2d03",
+  "normal_python_kernel_sha256": "bc2ee39265e7bac7c5fcfe9e9e09d336b5071e72349c72f5684f96baaef0bf82",
+  "selected_by": "Fewest complete same-island quads per island in each coarser native grid class of seed 42.",
+  "source": "generate(ctx, node, steps=4, write=False, watershed_rock_islands=[island], watershed_replay=dict(day=85, seconds=27000))",
+  "checked_native_parent_ids_and_covered_area_per_parent": true,
+  "samples": [
+    {
+      "seed": 42,
+      "node": 4625,
+      "island": 79,
+      "native_spacing_m": 200,
+      "complete_native_quads": 41,
+      "finest_formed_cell_side_m": 200.0,
+      "formed_triangles": 164,
+      "hydraulic_cells": 44,
+      "geology_years": 200000.0,
+      "solid_budget_residual_m3": -1.0771327652037144e-07,
+      "opening_day": 85.3125,
+      "actual_rain_mm": 61.91691999434148,
+      "water_input_m3": 27815.42762155162,
+      "surface_stock_m3": 0.0,
+      "total_water_stock_m3": 0.0,
+      "outlet_m3": 27815.42762155162,
+      "water_budget_residual_m3": 0.0,
+      "measured_elapsed_seconds": 167.62,
+      "resolved_island_profile_sha1": "d5cd172059fef661b037dfe5b4014f5d4c2811dd"
+    },
+    {
+      "seed": 42,
+      "node": 3793,
+      "island": 71,
+      "native_spacing_m": 400,
+      "complete_native_quads": 192,
+      "finest_formed_cell_side_m": 50.0,
+      "formed_triangles": 11984,
+      "hydraulic_cells": 3955,
+      "geology_years": 200000.0,
+      "solid_budget_residual_m3": -8.36886465549469e-05,
+      "opening_day": 85.3125,
+      "actual_rain_mm": 999.9618871498661,
+      "water_input_m3": 18048114.884945452,
+      "surface_stock_m3": 493159.2223835775,
+      "total_water_stock_m3": 786273.9207263249,
+      "outlet_m3": 14558148.310541552,
+      "water_budget_residual_m3": -5.122274160385132e-09,
+      "measured_elapsed_seconds": 64.61,
+      "resolved_island_profile_sha1": "d5cd172059fef661b037dfe5b4014f5d4c2811dd"
+    }
+  ]
+}
