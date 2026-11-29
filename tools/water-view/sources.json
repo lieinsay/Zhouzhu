@@ -1,0 +1,56 @@
+{
+  "settings_sha256": "e58a2901be6214ad92225d77d7358152ab0991a6112082c82cbac45adca5688a",
+  "runs": {
+    "seed42": {
+      "manifest_sha256": "2b86bd4801c6f536e5616c8e48c61a9a73212497c8eb225e937f66e11d5cbd12",
+      "groups": "../../game/planet/seed42/groups",
+      "island_sha1": "d5cd172059fef661b037dfe5b4014f5d4c2811dd",
+      "snapshots": [
+        {
+          "node": 6320,
+          "island": 0,
+          "day": 85,
+          "seconds": 27000,
+          "directory": "../../build/unified-river-lake/formed-6320-0-r2-detail8-growth100000-window200000-final-profile",
+          "frame": "opening.npz",
+          "sha256": {
+            "formed.json": "a2172da9e80eeac52d554efd66749339d9800813cdaa7ccc3a60cc8a6196fded",
+            "formed.npz": "13dad4253b55e6e38761db7ce8e65a025f24eec50feeef1c113d3215b76e53cd",
+            "opening.npz": "16a9d514911b6dae5f28ce36ffaaaa40eef8cfa48d0d64a324c3c6f92f8d0945"
+          }
+        },
+        {
+          "node": 3773,
+          "island": 0,
+          "day": 85,
+          "seconds": 27000,
+          "directory": "../../build/unified-river-lake/formed-3773-0-r2-detail8-growth100000-window200000-uniform-group",
+          "frame": "opening.npz",
+          "sha256": {
+            "formed.json": "0e48d312c3f52b5623867314e5f54fecd54c8b810cac7cf400120526fe7be43d",
+            "formed.npz": "899cfe0cc3b994ad50fe8b102c36f6ceccd4579b61119ac4694ba361e8e22bde",
+            "opening.npz": "510ec2666300be502cf7ddfa0432cfc4fc4028e71b259f524948067988582144"
+          }
+        }
+      ]
+    },
+    "seed2026": {
+      "manifest_sha256": "367915af8ed8257e1aa5849fa2f758ae91fa9e30088a9bd590b87b189f255eeb",
+      "snapshots": [
+        {
+          "node": 6312,
+          "island": 0,
+          "day": 85,
+          "seconds": 27000,
+          "directory": "../../build/unified-river-lake/formed-6312-0-r2-detail8-growth100000-window200000-seed2026-uniform-group",
+          "frame": "opening.npz",
+          "sha256": {
+            "formed.json": "890c3496677dc6dce831479690415de8ed9befa4b1c924e33072fc1cf88f86dc",
+            "formed.npz": "d4532979c8bc7ad472665802f027a1e89bb1964a252784866112c3351f59b76c",
+            "opening.npz": "ea4e8ded8491e9134e98d689580995153f016f2776afd3d458d9fcc5f6994c2a"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -3694,6 +3694,33 @@
         "docs/water-evidence/20261128-unified-source/island-review.html"
       ],
       "since": "e133"
+    },
+    {
+      "id": "island-water-observation",
+      "label": "同刻水系观测",
+      "detail": "按原生过水边方向读取同刻地表水账及有限通路库存、返泉流量。逐项标明旧快照的缺测，覆盖河床的代表点只追踪泉口一侧。",
+      "tag": "数据",
+      "evidence": "6068 岛 1 检查点的水头、地表库存和边流量与源数组逐项一致。通路 480 两端及当刻泉流 1.013663789 m³/s 与原核一致。",
+      "sources": [
+        "extern/skyisle-gen/skyisle_gen/web/water_source.py",
+        "extern/skyisle-gen/skyisle_gen/web/water_view.py",
+        "tools/water-view/sources.json"
+      ],
+      "since": "e134"
+    },
+    {
+      "id": "island-water-view",
+      "label": "岛屿水系 3D 透视",
+      "detail": "从已有岛群调试台进入全岛透视。旋转、选水、调透明度及侧剖均使用源三角网。端点示意线标注中间走向和埋深未知。",
+      "tag": "开发工具",
+      "evidence": "真实浏览器完成选岛三步、俯视转侧视和岛底检查。6320、3773 与 seed2026 的 6312 共五个固定点的水深与原记录一致，三座岛逐通路库存与流量均缺测。",
+      "sources": [
+        "extern/skyisle-gen/skyisle_gen/web/static/water.html",
+        "extern/skyisle-gen/skyisle_gen/web/static/water.js",
+        "tools/water-view/README.md",
+        "docs/water-evidence/20261129-water-3d/observations.json"
+      ],
+      "since": "e134"
     }
   ],
   "edges": [
@@ -7806,6 +7833,30 @@
       "chains": [
         "island-watershed-initial"
       ]
+    },
+    {
+      "from": "island-water-view",
+      "to": "island-water-observation",
+      "label": "地形、水面、返流与逐格读数",
+      "chains": [
+        "island-water-3d"
+      ]
+    },
+    {
+      "from": "island-water-observation",
+      "to": "island-watershed-source",
+      "label": "成熟床面与历日水情",
+      "chains": [
+        "island-water-3d"
+      ]
+    },
+    {
+      "from": "island-water-observation",
+      "to": "skyisle-core",
+      "label": "还原网格与同刻观测",
+      "chains": [
+        "island-water-3d"
+      ]
     }
   ],
   "chains": [
@@ -10324,6 +10375,49 @@
         "group-provider",
         "world-clock-calendar",
         "world-terrain-body"
+      ]
+    },
+    {
+      "id": "island-water-3d",
+      "title": "从岛群调试台沿水系找落水口和返泉口",
+      "story": "开发者在岛群调试台选岛，在开局同一时刻沿地表水面找到落水口和返泉口，并读出泉口实际出流。",
+      "date": "2026-11-29",
+      "color": "#4f8ff7",
+      "commits": "生成器 0819d8d、184904d、896d149、b233fad",
+      "steps": [
+        {
+          "text": "在岛群调试台点选一座岛，打开水系透视，保留行星、岛群、岛号与历日。",
+          "nodes": [
+            "island-water-view"
+          ]
+        },
+        {
+          "text": "优先载入匹配的成熟床面、天气与检查点或快照，其他岛从统一生成入口回放。",
+          "nodes": [
+            "island-water-observation",
+            "island-watershed-source",
+            "skyisle-core"
+          ]
+        },
+        {
+          "text": "在整岛上点水面读水深、汇入边和库存，或一键定位一条当刻正在出水的通路。",
+          "nodes": [
+            "island-water-view",
+            "island-water-observation"
+          ]
+        },
+        {
+          "text": "转到侧面或岛底看两端与确认相连的地表水段，区分正在返流、存水未流、干通路与缺测。",
+          "nodes": [
+            "island-water-view"
+          ]
+        }
+      ],
+      "nodes": [
+        "island-water-observation",
+        "island-water-view",
+        "island-watershed-source",
+        "skyisle-core"
       ]
     }
   ],
@@ -13986,6 +14080,32 @@
           "island-watershed-source"
         ],
         "reused": [
+          "skyisle-core"
+        ],
+        "updated": []
+      }
+    },
+    {
+      "id": "e134",
+      "type": "slice",
+      "date": "2026-11-29",
+      "title": "切片：从岛群调试台沿水系找落水口和返泉口",
+      "summary": "开发者在岛群调试台选岛，在开局同一时刻沿地表水面找到落水口和返泉口，并读出泉口实际出流。",
+      "commits": "生成器 0819d8d、184904d、896d149、b233fad",
+      "chain": "island-water-3d",
+      "nodes": [
+        "island-water-observation",
+        "island-water-view",
+        "island-watershed-source",
+        "skyisle-core"
+      ],
+      "info": {
+        "created": [
+          "island-water-observation",
+          "island-water-view"
+        ],
+        "reused": [
+          "island-watershed-source",
           "skyisle-core"
         ],
         "updated": []

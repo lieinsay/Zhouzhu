@@ -1,0 +1,134 @@
+{
+  "year": 0,
+  "day": 85,
+  "seconds_of_day": 27000,
+  "source": "game/planet/seed42/groups/6068/watershed",
+  "run": "seed42",
+  "group": 6068,
+  "island": 1,
+  "pipe": 480,
+  "endpoint_axes": [
+    "x_m",
+    "elevation_m",
+    "z_m"
+  ],
+  "inlet": {
+    "node": 1238174,
+    "xyz": [
+      27450.0,
+      1248.7153893209857,
+      -14100.000000000015
+    ]
+  },
+  "spring": {
+    "node": 1243146,
+    "xyz": [
+      27450.0,
+      1239.5336300822605,
+      -14000.000000000015
+    ]
+  },
+  "native_and_web": {
+    "equivalent_length_m": 100.52930931789166,
+    "inventory_m3": 5.445530068125663,
+    "spring_m3s": 1.0136637890746603
+  },
+  "source_geometry": "equivalent_endpoints",
+  "intermediate_path_and_depth": null,
+  "pipe_states": {
+    "flowing": 242,
+    "stored": 291
+  },
+  "number_of_pipes": 533,
+  "side_view": {
+    "pitch_deg": 10.886198107485642,
+    "upstream_faces_shown": 128,
+    "downstream_faces_shown": 115,
+    "screenshot": "6068-side.png"
+  },
+  "comparisons": [
+    {
+      "seed": 42,
+      "group": 6320,
+      "island": 0,
+      "mapped_pipes": 307,
+      "missing_fields": [
+        "moment_m3",
+        "moment_return_m3s"
+      ]
+    },
+    {
+      "seed": 42,
+      "group": 3773,
+      "island": 0,
+      "mapped_pipes": 566,
+      "missing_fields": [
+        "moment_m3",
+        "moment_return_m3s"
+      ]
+    },
+    {
+      "seed": 2026,
+      "group": 6312,
+      "island": 0,
+      "mapped_pipes": 658,
+      "missing_fields": [
+        "moment_m3",
+        "moment_return_m3s"
+      ]
+    }
+  ],
+  "surface_reference": "../20261128-unified-source/four-islands-opening.json",
+  "surface_samples": [
+    {
+      "seed": 42,
+      "group": 6320,
+      "island": 0,
+      "x_m": -8706.25,
+      "z_m": -6056.25,
+      "cell": 106077,
+      "source_depth_m": 10.505800932829857,
+      "web_depth_m": 10.50580120086669
+    },
+    {
+      "seed": 42,
+      "group": 6320,
+      "island": 0,
+      "x_m": -9275,
+      "z_m": -6475,
+      "cell": 97143,
+      "source_depth_m": 4.06301533953166,
+      "web_depth_m": 4.063015460968216
+    },
+    {
+      "seed": 2026,
+      "group": 6312,
+      "island": 0,
+      "x_m": 12150,
+      "z_m": 16650,
+      "cell": 520189,
+      "source_depth_m": 0.03534050588683613,
+      "web_depth_m": 0.03534050658345021
+    },
+    {
+      "seed": 2026,
+      "group": 6312,
+      "island": 0,
+      "x_m": 8500,
+      "z_m": 16900,
+      "cell": 526819,
+      "source_depth_m": 0.005094316987651837,
+      "web_depth_m": 0.005094316788016436
+    },
+    {
+      "seed": 42,
+      "group": 3773,
+      "island": 0,
+      "x_m": -10800,
+      "z_m": -6600,
+      "cell": 483253,
+      "source_depth_m": 19.33172622162857,
+      "web_depth_m": 19.33172607421875
+    }
+  ]
+}

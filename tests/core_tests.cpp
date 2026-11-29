@@ -7711,6 +7711,9 @@ void test_dev_manual() {
     check(manual_text.find("fit_workwear.py")!=std::string::npos && studio_text.find("publish_workwear.py")!=std::string::npos,"作者工作服余量精修有版本登记操作说明");
     check(manual_text.find("tools/watershed-sample.py --help")!=std::string::npos && manual_text.find("res://tests/watershed_view.gd")!=std::string::npos,"完整流域样板有源输入与同版游戏验收入口");
     const std::string island_review = "docs/water-evidence/20261128-unified-source/island-review.html";
+    const std::string water_view = "tools/water-view/README.md";
+    check(manual_text.find(water_view) != std::string::npos && manual_text.find("/water.html") != std::string::npos &&
+          std::ifstream(std::string(ZHOUZHU_SOURCE_DIR) + "/" + water_view).good(), "岛屿水系透视有选岛入口与本地启动说明");
     check(manual_text.find(island_review) != std::string::npos &&
           std::ifstream(std::string(ZHOUZHU_SOURCE_DIR) + "/" + island_review).good(), "四岛离线验收图有可打开的手册入口");
     check(manual_text.find("tools/check-world-water.py --help")!=std::string::npos && manual_text.find("shipped_lake_shores")!=std::string::npos && manual_text.find("ZHOUZHU_CHECK_WATER_GROUPS")!=std::string::npos,"全星球源数据与按需湖岸有核对入口");
