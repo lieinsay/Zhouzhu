@@ -1,17 +1,17 @@
 {
  "node": 6327,
- "created": "2026-10-31T12:08:53",
+ "created": "2026-11-29T14:32:56",
  "generator": {
   "root": "extern/skyisle-gen",
-  "commit": "0206162",
+  "commit": "052734e",
   "dirty": false,
   "backend": "游戏内"
  },
  "run": {
-  "config": "game/planet/seed42/config.tsv",
+  "config": "game\\planet\\seed42\\config.tsv",
   "seed": 42,
-  "config_sha1": "009efd8ffa59b787d6941999faae58c7ce337a9d",
-  "island_sha1": "527a3ce17ebf1c7eeb91409690445226fc28b406"
+  "config_sha1": "64d22b021543f8e15d649dc1a3be581c6dfd9fad",
+  "island_sha1": "d5cd172059fef661b037dfe5b4014f5d4c2811dd"
  },
  "export": {
   "terrain_version": 8,
@@ -20,7 +20,8 @@
   "exporter": "src/gen_export.cpp"
  },
  "seconds": {
-  "generate": 4.37,
-  "write": 0.82
+  "generate": 44499.25,
+  "write": 1.32,
+  "lod": 0.0
  }
 }
