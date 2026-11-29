@@ -7710,6 +7710,9 @@ void test_dev_manual() {
     check(manual_text.find("tools/observe-npc-visuals.py")!=std::string::npos && studio_text.find("npc_visual_observer.tscn")!=std::string::npos,"真实NPC连续动作观察有手册与正常时间说明");
     check(manual_text.find("fit_workwear.py")!=std::string::npos && studio_text.find("publish_workwear.py")!=std::string::npos,"作者工作服余量精修有版本登记操作说明");
     check(manual_text.find("tools/watershed-sample.py --help")!=std::string::npos && manual_text.find("res://tests/watershed_view.gd")!=std::string::npos,"完整流域样板有源输入与同版游戏验收入口");
+    const std::string island_review = "docs/water-evidence/20261128-unified-source/island-review.html";
+    check(manual_text.find(island_review) != std::string::npos &&
+          std::ifstream(std::string(ZHOUZHU_SOURCE_DIR) + "/" + island_review).good(), "四岛离线验收图有可打开的手册入口");
     check(manual_text.find("tools/check-world-water.py --help")!=std::string::npos && manual_text.find("shipped_lake_shores")!=std::string::npos && manual_text.find("ZHOUZHU_CHECK_WATER_GROUPS")!=std::string::npos,"全星球源数据与按需湖岸有核对入口");
     check(manual_text.find("--survey-resolutions")!=std::string::npos && manual_text.find("--rock-pilot")!=std::string::npos && manual_text.find("--rock-registration")!=std::string::npos,"湖岸岩层调查和跨网格复用有操作说明");
     check(manual_text.find("tools/watershed-volume-audit.py --help")!=std::string::npos,"三维河床体积独立量测有操作手册入口");

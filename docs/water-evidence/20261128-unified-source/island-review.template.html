@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>四岛河湖验收图 · 舟渚</title>
+<style>
+:root{color-scheme:light;--ink:#203830;--muted:#53685b;--line:#d6dfd4;--soft:#edf2ec;--paper:#f8f9f3;--green:#214b3c;--flow:#075876;--rust:#9c442e;font:15px/1.55 "Microsoft YaHei UI","Microsoft YaHei",system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink)}button,a,input,textarea{font:inherit}button{color:inherit;cursor:pointer;background:white;border:1px solid var(--line);border-radius:6px;padding:6px 11px}button:hover,a:hover{filter:brightness(.95)}button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #a95b12;outline-offset:3px}button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}[hidden]{display:none!important}
+main{max-width:1420px;margin:auto;padding:22px clamp(14px,3.4vw,52px) 24px}header,.bar,.map-foot,.panel-title,.actions,.results-head{display:flex;align-items:center;justify-content:space-between;gap:12px}h1,h2,h3,h4,p{margin:0}h1{font:600 clamp(25px,2.6vw,39px)/1.24 "STKaiti","KaiTi","Microsoft YaHei",serif;letter-spacing:.045em}h2{font-size:19px}h3{font-size:19px;line-height:1.45}h4{font-size:14px}.intro{margin:4px 0 0;color:var(--muted);font-size:14px}.review-count{white-space:nowrap;color:var(--muted);font-size:14px}.review-count strong{color:var(--green);font-size:22px;font-variant-numeric:tabular-nums}
+.islands{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0 13px}.islands button{text-align:left;min-height:54px;padding:7px 13px;background:#eff3ed;display:flex;align-items:center;gap:9px}.islands strong{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}.islands .name{font-size:14px}.islands .decision{margin-left:auto;white-space:nowrap;font-size:12px}.islands button[aria-pressed=true]{background:var(--green);color:white}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(276px,320px);gap:15px;align-items:start}.map-card,aside{border:1px solid var(--line);background:#fff;border-radius:10px;overflow:hidden}.bar{min-height:61px;padding:9px 14px;flex-wrap:wrap}.small{font-size:12px;color:var(--muted)}.switches,.choices,.buttons{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.switches{background:var(--soft);padding:3px;border-radius:7px}.switches button{font-size:13px;padding:5px 10px;border-color:transparent;background:transparent}.switches button[aria-pressed=true]{background:white;box-shadow:0 1px 3px #193b2929;color:var(--green);font-weight:700}.map-area{position:relative;isolation:isolate;background:#edf3ef;border-block:1px solid var(--line);display:grid;place-items:center}.map-area>svg{display:block;width:100%;height:clamp(360px,57vh,610px)}.map-foot{min-height:41px;padding:8px 14px;justify-content:flex-start;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:#42594c}.key{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.key i{width:17px;height:9px;display:inline-block;border:1px solid #182b232b;border-radius:2px}.key .line{background:none;border:0;border-top:3px solid var(--flow);border-radius:0;height:0}.key .point{width:9px;height:9px;border-radius:100%;background:#a1452d}.key .end{width:9px;height:9px;background:var(--flow);transform:rotate(45deg);border-radius:0}.key .measured{width:10px;height:10px;border:2px solid #893c66;background:white;border-radius:0}
+aside{padding:16px 17px}.seed{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;margin-bottom:8px}.guide{font-size:14px;margin:6px 0 12px}.choices{gap:6px}.choices button{font-size:12px;padding:4px 7px}.group-figure{display:flex;align-items:center;gap:12px;margin:12px 0}.group-figure img{width:46%;max-height:88px;object-fit:contain;background:#edf3ef;border:1px solid var(--line);border-radius:5px}.pair{display:grid;gap:3px;grid-template-columns:1fr 1fr;margin:11px 0}.pair div{border-left:2px solid #c2d1bd;padding-left:8px}.pair b{font-size:18px;font-weight:640;display:block;line-height:1.35;font-variant-numeric:tabular-nums}.pair span{font-size:12px;color:var(--muted)}.profile{margin:8px 0}.profile svg{width:100%;height:57px;display:block}.profile-labels{display:flex;justify-content:space-between;font-size:11px;color:var(--muted)}label.check{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer}input[type=checkbox]{accent-color:var(--green)}.finding{font-size:14px;color:#264b3c;margin:9px 0;padding:8px 11px;border-left:3px solid #7e9d7b;background:#f1f5ee}.note{font-size:12px;color:var(--muted);margin:8px 0 0}hr{border:0;border-top:1px solid var(--line);margin:14px 0 12px}
+.decision-title{display:flex;align-items:baseline;gap:8px;margin-bottom:7px}.decision-title span{font-size:12px;color:var(--muted)}#recordPass[aria-pressed=true]{background:#25573e}#recordIssue[aria-pressed=true]{background:#8a432b;border-color:#8a432b}.actions{gap:6px}.actions button{font-size:13px}.next{color:var(--green);border:0;background:transparent;padding-right:0}.field{font-size:12px;color:var(--muted);display:block;margin-top:10px}textarea{width:100%;padding:7px 9px;border:1px solid #b6c6b8;border-radius:5px;background:#fffefa;color:var(--ink);resize:vertical}.footer{display:flex;align-items:flex-start;gap:16px;justify-content:space-between;margin:11px 0}.footer details{max-width:84ch;font-size:12px;color:var(--muted)}summary{cursor:pointer}details p{margin-top:7px}.export{white-space:nowrap;color:var(--green);border-color:transparent;background:transparent;padding:0;font-size:13px}.snapshot{font-size:12px;color:var(--muted);margin-top:8px}#report{margin:5px 0 10px;font-size:13px}#announce{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+svg text{font-family:"Microsoft YaHei UI","Microsoft YaHei",sans-serif}.pin-text,.map-text{paint-order:stroke;stroke:#fffdf3;stroke-width:4px;stroke-linejoin:round;fill:#20382f;font-weight:650}.pin-text{font-size:17px}.map-text{font-size:15px}.tap{cursor:pointer}.tap:focus{outline:none}.tap:focus-visible text{stroke:#fad181;stroke-width:7}
+@media(max-width:950px){main{padding-inline:14px}.layout{grid-template-columns:minmax(0,1fr) 278px;gap:9px}.map-area>svg{height:clamp(345px,55vw,510px)}.bar{gap:6px}.islands button{gap:6px;padding-inline:9px}.islands .decision{font-size:10px}}
+@media(max-width:720px){main{padding:14px 10px}.islands{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:11px 0}.islands button{min-height:40px;padding:2px 9px}.islands strong{font-size:17px}.layout{grid-template-columns:1fr}.map-area>svg{height:auto;aspect-ratio:920/650}.map-foot{gap:5px 11px}aside{padding:14px}.pair,.choices,.profile{max-width:420px}.bar{min-height:48px}.intro{font-size:12px}.review-count{font-size:12px}.footer{gap:8px}h2{font-size:17px}.switches button{padding:4px 7px}.bar,.map-foot{padding-inline:9px}}
+@media print{main{padding:0}.islands,.actions,.footer,.decision-title,.field,.next{display:none}.layout{grid-template-columns:2.4fr 1fr}.map-area>svg{height:auto}.switches button:not([aria-pressed=true]){display:none}}
+.map-zoom{position:absolute;top:11px;left:12px;font-size:12px;padding:5px 9px;border-color:#b7cbbf;background:#fffdf6ed}.map-zoom[aria-pressed=true]{background:#f9faf1;color:var(--green);border-color:#7c9988}
+@media(max-width:720px){.pin-text{font-size:26px}.map-text{font-size:22px}.map-zoom{top:5px;left:5px;font-size:11px;padding:3px 7px}}
+</style>
+<main>
+  <header><div><h1>四岛河湖验收图</h1><p class="intro">看岛形，沿分水岭追到出口，再看开局当天哪里有水。</p></div><div class="review-count">已记录 <strong id="count">0</strong> / 4</div></header>
+  <nav id="islands" class="islands" aria-label="选择验收岛屿"></nav>
+  <div class="layout">
+    <section class="map-card" aria-label="验收地图">
+      <div class="bar"><h2 id="mapTitle"></h2><nav id="modes" class="switches" aria-label="地图图层"></nav></div>
+      <div class="map-area"><svg id="map" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="mapDescription"></svg><button class="map-zoom" id="zoom" type="button" aria-pressed="false">放大这个流域</button></div>
+      <div class="map-foot" id="legend"></div>
+    </section>
+    <aside>
+      <p class="seed" id="where"></p><div id="guide"></div>
+      <hr><div class="decision-title"><h4>我的验收</h4><span id="status"></span></div>
+      <div class="actions"><div class="buttons"><button id="recordPass" type="button">通过</button><button id="recordIssue" type="button">存疑</button></div><button class="next" id="next" type="button">下一座 →</button></div>
+      <label class="field" id="noteField" hidden>疑问位置或现象<textarea id="note" rows="2" maxlength="450" placeholder="例如：这段河谷的出口看不清"></textarea></label>
+    </aside>
+  </div>
+  <div class="footer"><details><summary>取图方式与验收范围</summary>
+    <p>四座样本共用一份生成配置。岛形来自原始行星的百米陆地格，地形来自演化二十万年的岩土三角面。图上空白为岛外空间。汇水计算到达最后一个完整陆地网格的边，称为岛缘出口。高程采用游戏世界坐标。</p>
+    <p>流域图按成熟地形的最低溢口填洼，每个顶点沿生成器给出的最陡下游边归入一个出口。观测点从最近的地形顶点起算，另外两个流域从沿程最远的顶点起算。细线表示汇入所选路径的三条支线。图示线宽仅供识别。剖面画的是沿线实际地面高程，遇到湖盆，地面可能先降后升。开局水面按当地逐日天气从空库存回放到第 85 天 07:30。每个着色像素都在源湿润三角面内，按该位置的水面与地面高差分级。</p>
+    <p>四座样本的完整陆地母格逐一对齐，所有成熟地形顶点都能追到网格开边界。整颗 seed42 的 8000 群另有岛形登记检查。此页的流域和开局实水供四岛目视抽验。记录保存在当前浏览器，可复制留档。</p>
+  </details><button id="copy" class="export" type="button">复制验收结果</button></div>
+  <textarea id="report" rows="5" readonly hidden aria-label="可复制的验收结果"></textarea>
+  <p id="announce" role="status" aria-live="polite"></p>
+</main>
+<script type="application/json" id="atlas-data"><!-- ATLAS_DATA --></script>
+<script>
+"use strict";
+const data = JSON.parse(document.getElementById("atlas-data").textContent);
+const cases = {
+  6068:{name:"剧情出生岛", wet:"出生点往西约 0.78 米就碰到水，直到虚线尽头 500 米处都有水。固定岩顶在两档网格上的高程相差 4.4 厘米。", localGuide:"沿虚线从出生点往西，看干岸怎样接上连续的水面。"},
+  6320:{name:"山地双湖", wet:"两个旧湖位都测到积水，共用同一个地形溢口。当时两片水面的蓄水量不同。", localGuide:"找到两处标点，看各自周围是否有连成一片的深水。"},
+  6312:{name:"偏干对照", wet:"图中浅色薄水有可见的三角网格纹。第二个旧盆在图框外，实测水层约半厘米，两处都能排水。", localGuide:"看原湖位周围有没有成片深水，再用测点读数分辨薄水。"},
+  3773:{name:"湿润对照", wet:"原湖位已经蓄水，开局水位比最低溢口高约 0.28 米。", localGuide:"从浅色岸边看到深色湖心，看水面是否在盆内连起来。"}
+};
+const titles = {terrain:"整岛地形", basin:"流域走向", water:"开局水面"};
+const basinColors = ["#d29641","#5f90a7","#9a75a4"];
+const $ = id => document.getElementById(id);
+const fmt = (v,n=1) => Number(v).toLocaleString("zh-CN",{minimumFractionDigits:n,maximumFractionDigits:n});
+const pointString = p => p.map(x=>Number(x.toFixed(2))).join(",");
+const linePoints = ps => ps.map(pointString).join(" ");
+const key = "zhouzhu-four-islands-v1-" + data.map(x=>x.source).join("-");
+let records = {}, index=0, mode="basin", selection=0, measured=false, zoomed=false, persistent=true;
+try { records=JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch { persistent=false; }
+function announce(message){ $("announce").textContent=message; }
+function current(){ return data[index]; }
+function worldToMap(d,p){ return p.map((v,k)=>(v-d.origin[k])/d.step); }
+function localPoint(d,p){ return [(p[0]-d.center[0]+650)/1.25,(p[1]-d.center[1]+390)/1.25]; }
+function record(){ return records[current().node] || {}; }
+function save(){ try{localStorage.setItem(key,JSON.stringify(records));}catch{persistent=false;} }
+function selectIsland(i){ index=i;selection=0;measured=false;zoomed=false;$("report").hidden=true;render(); }
+function selectMode(m){ mode=m;zoomed=false;$("report").hidden=true;render(); }
+function button(label,pressed,handler){
+  const b=document.createElement("button");b.type="button";b.textContent=label;b.setAttribute("aria-pressed",String(pressed));b.onclick=handler;return b;
+}
+function swatch(color,label,cls=""){return '<span class="key"><i class="'+cls+'" '+(color?'style="background:'+color+'"':'')+'></i>'+label+'</span>';}
+function pin(pos,label,kind,offset=[11,-11],scale=1){
+  const [x,y]=pos, [dx,dy]=offset;
+  const shape=kind==="end"?'<path d="M0 -7 7 0 0 7 -7 0Z" fill="#075876"/>':kind==="measured"?'<rect x="-6" y="-6" width="12" height="12" fill="#fff" stroke="#893c66" stroke-width="3"/>':'<circle r="5.7" fill="#a1452d"/>';
+  return '<g transform="translate('+x+' '+y+') scale('+scale+')"><g stroke="#fff" stroke-width="2">'+shape+'</g><text class="pin-text" x="'+dx+'" y="'+dy+'" text-anchor="'+(dx<0?'end':'start')+'">'+label+'</text></g>';
+}
+function decorations(w,h,pixel,metres){
+  const len=metres/pixel,x=26,y=h-22;
+  return '<g aria-hidden="true"><g transform="translate('+(w-34)+' 34)"><path d="M0 -9 -5 6 0 3 5 6Z" fill="#254638"/><text class="map-text" x="0" y="22" text-anchor="middle">北</text></g>'+
+    '<path d="M'+x+' '+(y-6)+'v6 h'+len+' v-6" fill="none" stroke="#fffdf3" stroke-width="5"/><path d="M'+x+' '+(y-6)+'v6 h'+len+' v-6" fill="none" stroke="#254638" stroke-width="2"/><text class="map-text" x="'+(x+len/2)+'" y="'+(y-10)+'" text-anchor="middle">'+(metres>=1000?metres/1000+" 公里":metres+" 米")+'</text></g>';
+}
+function arrows(path,n,size){
+  const distances=[0];
+  for(let k=1;k<path.length;k++) distances.push(distances[k-1]+Math.hypot(path[k][0]-path[k-1][0],path[k][1]-path[k-1][1]));
+  const total=distances.at(-1); if(total<8) return "";
+  const at=d=>{let i=1;while(i<path.length-1 && distances[i]<d)i++;const t=(d-distances[i-1])/(distances[i]-distances[i-1]||1);return path[i].map((v,k)=>path[i-1][k]+t*(v-path[i-1][k]));};
+  let result="";
+  for(let j=1;j<=n;j++){
+    const d=total*j/(n+1),m=at(d),a=at(Math.max(0,d-3)),b=at(Math.min(total,d+3));
+    const angle=180*Math.atan2(b[1]-a[1],b[0]-a[0])/Math.PI;
+    result+='<path transform="translate('+pointString(m)+') rotate('+angle+') scale('+size+')" d="M-5 -4 5 0 -5 4Z" fill="#075876" stroke="#fffdf3" stroke-width="1.1" stroke-linejoin="round"/>';
+  }
+  return result;
+}
+function mapDrawing(d){
+  const local=mode==="water",w=local?1040:920,h=local?624:650,b=d.basins[selection];
+  let vx=0,vy=0,scale=1;
+  if(mode==="basin"&&zoomed){
+    const extent=b.bounds.map(p=>worldToMap(d,p));if(measured)extent.push(worldToMap(d,d.discharge.strongest_outlet_face.midpoint_xz_m));
+    const xs=extent.map(p=>p[0]),ys=extent.map(p=>p[1]),l=Math.min(...xs),r=Math.max(...xs),t=Math.min(...ys),bottom=Math.max(...ys);
+    scale=Math.min(1,Math.max((r-l)/(w-150),(bottom-t)/(h-114),.22));
+    vx=Math.max(0,Math.min(w*(1-scale),(l+r-w*scale)/2));vy=Math.max(0,Math.min(h*(1-scale),(t+bottom-h*scale)/2));
+  }
+  const markScale=Math.sqrt(scale);
+  $("zoom").hidden=mode!=="basin";$("zoom").textContent=zoomed?"回到整岛":"放大这个流域";$("zoom").setAttribute("aria-pressed",String(zoomed));
+  let svg='<title id="mapDescription">'+d.node+' '+titles[mode]+'。'+(local?cases[d.node].localGuide:'北向上，整岛范围，地图旁有文字读数。')+'</title>';
+  svg+='<image href="'+(local?d.local:d.terrain)+'" width="'+w+'" height="'+h+'"/>';
+  let legend="";
+  if(mode==="terrain"){
+    const [x,y]=worldToMap(d,d.center),rw=1300/d.step,rh=780/d.step;
+    svg+='<g class="tap" tabindex="0" role="button" aria-label="查看开局观测窗口" id="windowLink"><rect x="'+(x-rw/2)+'" y="'+(y-rh/2)+'" width="'+rw+'" height="'+rh+'" fill="#fff7" stroke="#963d29" stroke-width="2"/><text class="pin-text" x="'+(x+rw/2+7)+'" y="'+(y+6)+'">观测窗口 ↗</text></g>';
+    legend=swatch("#a4b69c","低处")+swatch("#dfcea6","中坡")+swatch("#eae2ce","高处")+'<span>颜色按本岛高程分级</span>';
+  }else if(mode==="basin"){
+    svg+='<image href="'+d.masks[selection]+'" width="'+w+'" height="'+h+'"/>';
+    for(const path of b.paths.slice(1))svg+='<polyline fill="none" stroke="#40798b" stroke-width="'+(1.7*markScale)+'" stroke-linejoin="round" points="'+linePoints(path)+'"/>'+arrows(path,1,.84*markScale);
+    const trunk=b.paths[0], points=linePoints(trunk);
+    svg+='<polyline points="'+points+'" fill="none" stroke="#fffdf1" stroke-width="'+(5.4*markScale)+'" stroke-linejoin="round"/><polyline points="'+points+'" fill="none" stroke="#075876" stroke-width="'+(3.2*markScale)+'" stroke-linejoin="round"/>'+arrows(trunk,Math.min(5,Math.max(2,Math.round(b.length/6000))),1.35*markScale);
+    const first=trunk[0], end=trunk.at(-1);
+    svg+=pin(first,selection===0?"观测点":"上游","start",[12,first[1]<end[1]?-9:22],markScale)+pin(end,"岛缘出口","end",[end[0]>vx+w*scale*.65?-13:13,end[1]<first[1]?-10:22],markScale);
+    if(measured){const m=d.discharge.strongest_outlet_face, pos=worldToMap(d,m.midpoint_xz_m);
+      const near=[first,end].some(p=>Math.hypot(p[0]-pos[0],p[1]-pos[1])<48);
+      svg+=pin(pos,"实测最强出水处","measured",[pos[0]>vx+w*scale*.6?-13:13,near?41:23],markScale);}
+    legend=swatch(basinColors[selection],"所选流域与分水岭")+swatch(null,"地形汇水方向","line")+swatch(null,"起点","point")+swatch(null,"网格出口","end");
+  }else{
+    const pts=d.points;
+    if(d.node===6068){
+      const a=localPoint(d,pts[0].point),b=localPoint(d,[pts[0].point[0]-500,pts[0].point[1]]);
+      svg+='<path d="M'+pointString(a)+' L'+pointString(b)+'" fill="none" stroke="#fff" stroke-width="3"/><path d="M'+pointString(a)+' L'+pointString(b)+'" fill="none" stroke="#6a4532" stroke-width="2" stroke-dasharray="7 5"/>';
+      svg+=pin(a,"出生点","start")+pin(localPoint(d,[d.pool.x,d.pool.z]),"主要水面","start",[12,23])+pin(localPoint(d,pts[1].point),"固定岩顶","start");
+    }else if(d.node===6320){
+      svg+=pin(localPoint(d,pts[0].point),"主湖位","start")+pin(localPoint(d,pts[1].point),"另一湖位","start");
+    }else{svg+=pin(localPoint(d,pts[0].point),"原湖位","start");}
+    legend=swatch("#c0e0d8","薄水 ≤ 10 厘米")+swatch("#75bdc2","10 厘米至 1 米")+swatch("#388aa2","1 至 5 米")+swatch("#155674","超过 5 米");
+  }
+  svg+='<g transform="translate('+vx+' '+vy+') scale('+scale+')">'+decorations(w,h,local?1.25:d.step*scale,local?200:scale<.65?2000:5000)+'</g>';
+  $("map").setAttribute("viewBox",[vx,vy,w*scale,h*scale].join(" "));$("map").innerHTML=svg;$("legend").innerHTML=legend;
+  if(mode==="terrain"){const el=$("windowLink");el.onclick=()=>selectMode("water");el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();el.onclick();}};}
+}
+function stats(a,la,b,lb){return '<div class="pair"><div><b>'+a+'</b><span>'+la+'</span></div><div><b>'+b+'</b><span>'+lb+'</span></div></div>';}
+function profile(b){
+  const values=b.profile,min=Math.min(...values),max=Math.max(...values);
+  const p=values.map((v,i)=>[1+248*i/Math.max(1,values.length-1),43-36*(v-min)/(max-min||1)]);
+  return '<div class="profile"><div class="small">沿线地面高程</div><svg viewBox="0 0 250 49" preserveAspectRatio="none" role="img" aria-label="实际地面高程，从起点到网格出口"><path d="M0,48 L'+p.map(pointString).join(" L")+' L250,48 Z" fill="#e4ebd9"/><polyline points="'+linePoints(p)+'" fill="none" stroke="#617c5c" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg><div class="profile-labels"><span>起点 '+fmt(b.start_m,0)+' 米</span><span>出口 '+fmt(b.end_m,0)+' 米</span></div></div>';
+}
+function guide(d){
+  const b=d.basins[selection],c=cases[d.node],p=d.points;
+  $("where").textContent="种子 "+d.seed+"　/　岛群 "+d.node+"　/　岛 "+d.island;
+  let html="";
+  if(mode==="terrain"){
+    html='<h3>岛缘和山谷看得出来吗？</h3><p class="guide">在小图找到本岛，再看大图里的高地、谷地和岛缘。红框是开局水面的取景位置。</p><div class="group-figure"><img src="'+d.inset+'" alt="本群全部岛屿，当前岛以红色标出"><div><h4>本群 '+d.groupCount+' 座岛</h4><span class="small">红色为本次验收岛</span></div></div>'+
+      stats(fmt(d.area,1)+' km²',"成熟地形覆盖",fmt(d.low,0)+'–'+fmt(d.high,0)+' m',"本岛地面高程")+
+      '<p class="finding">'+fmt(d.nativeCells,0)+' 个完整陆地母格逐一对齐，成熟网格落在原岛形内。</p><button id="follow" type="button">沿流域走到出口 →</button>';
+  }else if(mode==="basin"){
+    html='<h3>水从哪里汇到岛缘？</h3><p class="guide">底色圈出排向同一出口的山坡。沿深蓝箭头，从圆点追到岛缘的菱形。</p><div class="choices" id="basins" aria-label="选择要看的流域"></div>'+
+      stats(fmt(b.area,1)+' km²',"这个出口的汇水面积",fmt(b.length/1000,2)+' km',selection===0?"观测点到岛缘的沿程":"上游到岛缘的沿程")+profile(b)+
+      '<p class="note">箭头按成熟地形的溢流方向绘制。当天是否有水，请看「开局水面」。</p><label class="check"><input id="observed" type="checkbox" '+(measured?'checked':'')+'>叠加开局实测最强出水处</label>'+
+      (measured?'<p class="note">该处 '+fmt(d.discharge.strongest_outlet_face.outflow_m3_s,3)+' 立方米/秒。全岛边界合计 '+fmt(d.discharge.surface_outflow_m3_s,3)+' 立方米/秒。</p>':'');
+  }else{
+    let facts="";
+    if(d.node===6068)facts=stats("干岸","出生点",fmt(d.pool.area_m2/10000,2)+" 公顷","盆内主要连通水面");
+    if(d.node===6320)facts=stats(fmt(p[0].depth_m,2)+" 米","主湖位水深",fmt(p[1].depth_m,2)+" 米","另一湖位水深");
+    if(d.node===6312)facts=stats(fmt(p[0].depth_m*100,2)+" 厘米","图中原湖位水层","0 立方米","两处旧盆的湖泊蓄水");
+    if(d.node===3773)facts=stats(fmt(p[0].depth_m,2)+" 米","原湖位水深",fmt(p[0].connected_wet_area_m2/10000,2)+" 公顷","溢口以下连通湿面");
+    html='<h3>开局当天水留在哪里？</h3><p class="guide">'+c.localGuide+'</p><p class="small">第 85 天 07:30　·　累计降雨 '+fmt(d.rain,1)+' 毫米</p>'+facts+'<p class="finding">'+c.wet+'</p><p class="note">四岛取景均为 1.30 × 0.78 公里，等高线间隔 10 米。深浅蓝表示图例中的实际水深。</p><button id="back" type="button">在整岛上定位 ↗</button>';
+  }
+  $("guide").innerHTML=html;
+  if(mode==="terrain")$("follow").onclick=()=>selectMode("basin");
+  if(mode==="water")$("back").onclick=()=>selectMode("terrain");
+  if(mode==="basin"){
+    d.basins.forEach((r,i)=>$("basins").append(button(i===0?"观测点流域":"面积第 "+r.rank+" 大",i===selection,()=>{selection=i;render();})));
+    $("observed").onchange=e=>{measured=e.target.checked;render();};
+  }
+}
+function renderRecords(){
+  const value=record(), state=value.status;
+  $("count").textContent=data.filter(d=>records[d.node]?.status).length;
+  $("islands").replaceChildren();
+  data.forEach((d,i)=>{const status=records[d.node]?.status;const b=button("",i===index,()=>selectIsland(i));
+    b.innerHTML='<strong>'+d.node+'</strong><span class="name">'+cases[d.node].name+'</span><span class="decision">'+(status==="通过"?"✓ 通过":status==="存疑"?"? 存疑":"")+'</span>';
+    $("islands").append(b);});
+  $("status").textContent=(state||"待判断")+(persistent?"":" · 仅本次打开");
+  $("recordPass").setAttribute("aria-pressed",String(state==="通过"));$("recordIssue").setAttribute("aria-pressed",String(state==="存疑"));
+  $("noteField").hidden=state!=="存疑";$("note").value=value.note||"";
+}
+function render(){
+  const d=current();$("mapTitle").textContent=d.node+" · "+cases[d.node].name;
+  $("modes").replaceChildren(...Object.entries(titles).map(([k,label])=>button(label,k===mode,()=>selectMode(k))));
+  mapDrawing(d);guide(d);renderRecords();
+}
+function mark(status){
+  const d=current(),old=record();
+  if(old.status===status){delete records[d.node];}else{
+    records[d.node]={status, note:status==="存疑"?(old.note||""):"", layer:titles[mode], basin:mode==="basin"?d.basins[selection].rank:null};
+  }
+  save();renderRecords();$("report").hidden=true;announce(d.node+" "+(record().status||"已撤回"));
+  if(record().status==="存疑")$("note").focus();
+}
+$("recordPass").onclick=()=>mark("通过");$("recordIssue").onclick=()=>mark("存疑");
+$("note").oninput=()=>{if(record().status==="存疑"){record().note=$("note").value;save();$("report").hidden=true;}};
+$("next").onclick=()=>selectIsland((index+1)%data.length);
+$("zoom").onclick=()=>{zoomed=!zoomed;mapDrawing(current());};
+$("copy").onclick=async()=>{
+  const lines=["舟渚四岛河湖验收　·　第 85 天 07:30"];
+  for(const d of data){const r=records[d.node]||{};lines.push("seed"+d.seed+" / "+d.node+" / 岛"+d.island+"　"+(r.status||"待判断")+(r.layer?"　"+r.layer:"")+(r.basin?"（流域面积第"+r.basin+"大）":"")+(r.note?"　"+r.note:""));}
+  const report=$("report");report.value=lines.join("\n");report.hidden=false;report.focus();report.select();
+  try{await navigator.clipboard.writeText(report.value);announce("已复制验收结果");}catch{announce("结果已选中，可以按 Ctrl+C 复制");}
+};
+render();
+</script>
+</html>

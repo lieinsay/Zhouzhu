@@ -1,4 +1,5 @@
 // 独立开发者工具「舟渚·内容工坊」：见 docs/CONTENT-STUDIO.md。
+// 四岛河湖单人验收：浏览器打开 docs/water-evidence/20261128-unified-source/island-review.html，选岛看整岛地形、流域走向和开局水面；可记录「通过」「存疑」并复制结果。
 // 项目根目录启动：python tools/content-studio/server.py（浏览器访问 http://127.0.0.1:4176）。
 // 只读游戏内容表，编辑结果保存在工具草稿；/art.html 独立管理正式美术并应用到 game/art/bindings.json。
 // 美术制作登记：python tools/art-assets.py --help（原图、受控缩放、代理审图与小尺寸检查）。

@@ -3670,7 +3670,7 @@
       "label": "岛群河床与水情",
       "detail": "原生岸线固定岛形，构造走向两侧的层面互验区域褶皱。两份早期岩面在共同覆盖范围内按初始覆土和母岩柱岩量登记露岩。每座岛从同一初态演化河床、松散层和湖盆，按逐日天气求实际历日的水头、库存及有向流量。",
       "tag": "生成数据",
-      "evidence": "seed42 的 8000 群、254,092 座岛均有完整陆地方格，原生岸线与流域初态逐格相符。第 85 天 07:30，6320 原湖位深 10.51 米，3773 原湖位深 19.33 米。偏干的 seed2026 6312 两处原盆均可排水。6068 原岩顶在两档网格上相差 4.4 厘米，沙岸位置随分辨率变化。正式包包含 6 群 245 座岛的成熟地貌和水情。7914 的完整按需生成与离线生成有 35 个数据文件逐字节相同。",
+      "evidence": "seed42 的 8000 群、254,092 座岛均有完整陆地方格，原生岸线与流域初态逐格相符。第 85 天 07:30，6320 原湖位深 10.51 米，3773 原湖位深 19.33 米。偏干的 seed2026 6312 两处原盆均可排水。6068 原岩顶在两档网格上相差 4.4 厘米，沙岸位置随分辨率变化。正式包包含 6 群 245 座岛的成熟地貌和水情。7914 的完整按需生成与离线生成有 35 个数据文件逐字节相同。 四岛离线图可核对单岛轮廓、地形分水岭、流向与同日实水。四岛的 6,220,306 个成熟地形顶点均可追到岛缘，偏干 6312 的薄水网格纹保留供目视判断。",
       "sources": [
         "extern/skyisle-gen/core/src/island/generate.cpp",
         "extern/skyisle-gen/core/src/island/structural_basins.cpp",
@@ -3690,7 +3690,8 @@
         "game/tests/seed42_rivers_e2e.gd",
         "docs/SEED42-RIVERS.md",
         "src/world/world_session.cpp",
-        "docs/water-evidence/20261128-unified-source/6068-player-view.png"
+        "docs/water-evidence/20261128-unified-source/6068-player-view.png",
+        "docs/water-evidence/20261128-unified-source/island-review.html"
       ],
       "since": "e133"
     }
