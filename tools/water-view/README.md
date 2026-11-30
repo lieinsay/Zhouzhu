@@ -8,6 +8,8 @@
 
 浅黄色细线沿成熟地形的接收边画出汇水河网，包含干段。青色水面表示已调查河路顶点有正水深，且所在水力单元在该时刻有地表进流或出流。关闭「地形河网」就能单看当天的水线。「定位湖盆」依次把镜头移至本岛达到面积档的各个蓄水体。点击湿面可查水深、高程、单元库存和有向流量。
 
+地形透明度可在 0% 至 100% 之间调节。6068 岛 1 第 85 天的硬件 WebGL 对照固定镜头、关闭水面，以完全透明时的河网为基准。在 48% 透明度下切换河网，因绘制河线而变色的线外像素由 174,706 个降至 0。源河网的 46,087 条边共用同一份床面顶点。[修复后 48% 透明度的实岛画面](../../docs/water-evidence/20261130-water-map/6068-terrain-opacity-48.png)
+
 蓄水体先按共同地形溢口和相通湿边识别。蓝色显示当刻溢口以下连通面积达到 8 公顷的湖盆水面。较小的水面可勾选「小型洼地蓄水」，点击即可查该水体的编号、面积和库存。面积档取自 Cowardin 分类体系的湖泊面积条件。较小水体在地球上也可能因枯水深度或岸型归入湖泊系统，此处保留当刻量测，常年性、岸型和植被仍需独立调查。[美国鱼类及野生动物管理局的分类原文](https://www.fws.gov/sites/default/files/documents/Classification-of-Wetlands-and-Deepwater-Habitats-of-the-United-States-2013.pdf)
 
 坡面径流和其余有正水深的区域各有独立开关。湖口横跨一个三角面时按真实溢口分开着色。河网线宽仅用于标识排水方向上的连通关系，水面的宽度由三角面上的水头和岩土高程决定。
@@ -43,7 +45,7 @@
 & "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe" tools/water-view/serve.py --out build/river-bank-repair-20261126/release-worlds --native-dir build/water-view-classified-native --port 8643
 ```
 
-本机的 8642 正在运行较早的服务，当前验证入口使用 8643 和独立编译的扩展。重新构建这份扩展时，在生成器根运行专用 Python 的 `core/build.py --extension-dir ../../build/water-view-classified-native`。使用标准扩展的工作区可省略 `--native-dir`。
+本机验证入口使用 8643 和独立编译的扩展。重新构建这份扩展时，在生成器根运行专用 Python 的 `core/build.py --extension-dir ../../build/water-view-classified-native`。使用标准扩展的工作区可省略 `--native-dir`。
 
 [sources.json](sources.json) 将行星数据及配置指纹关联到剧情群包与历史快照。生成预览图后仍能识别相同的上游输入。首次跨日读取剧情岛时，成熟床面和地形河网先供浏览，页面随后报告求解器已到达的日期和时间。水面准备好后保留浏览位置。检查点之后可以续算，早于检查点的时刻需要从更早的初态推进。历史快照只在观测时刻使用，其他日期由统一生成器回放。缓存绑定输入、内核和日期。新工作区须取得剧情群包的 Git LFS 实体与行星输入，并按生成器说明构建原生扩展。
 

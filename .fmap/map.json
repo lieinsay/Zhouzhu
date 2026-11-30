@@ -3717,6 +3717,7 @@
       "sources": [
         "extern/skyisle-gen/skyisle_gen/web/static/water.html",
         "extern/skyisle-gen/skyisle_gen/web/static/water.js",
+        "extern/skyisle-gen/tests/water_network_render.test.cjs",
         "tools/water-view/README.md",
         "tools/water-view/serve.py",
         "docs/water-evidence/20261129-water-3d/observations.json"
@@ -14126,6 +14127,17 @@
         "reused": ["island-water-observation", "island-watershed-source"],
         "updated": ["island-water-view", "world-map", "map-image"]
       }
+    },
+    {
+      "id": "e136",
+      "type": "slice",
+      "date": "2026-11-30",
+      "title": "修复岛屿水系透视的地形透明度显示",
+      "summary": "地形可见时，硬件 WebGL 曾把河网画成黄色扇面。地形与河网现在各自绑定索引绘制状态。已在 RTX 4070 的 D3D11 路径验证俯视、斜视和四档透明度，并复核 6068 岛 1 第 85 天的实岛画面。",
+      "commits": "生成器 7d155fc",
+      "chain": "island-water-3d",
+      "nodes": ["island-water-view"],
+      "info": {"created": [], "reused": [], "updated": ["island-water-view"]}
     }
   ],
   "aliases": {
