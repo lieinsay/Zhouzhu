@@ -3,6 +3,7 @@
   "runs": {
     "seed42": {
       "manifest_sha256": "2b86bd4801c6f536e5616c8e48c61a9a73212497c8eb225e937f66e11d5cbd12",
+      "source_manifest_sha256": "4f2988c4fdfa4d13482cfffbc0936f39c18f72658de78bcb7907e7c616102b90",
       "groups": "../../game/planet/seed42/groups",
       "island_sha1": "d5cd172059fef661b037dfe5b4014f5d4c2811dd",
       "snapshots": [
@@ -36,6 +37,7 @@
     },
     "seed2026": {
       "manifest_sha256": "367915af8ed8257e1aa5849fa2f758ae91fa9e30088a9bd590b87b189f255eeb",
+      "source_manifest_sha256": "2311d41cc5f2536d37cf4a9da6b724a7d707008395f764c58fd2565b58082e07",
       "snapshots": [
         {
           "node": 6312,

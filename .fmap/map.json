@@ -592,9 +592,9 @@
     {
       "id": "map-image",
       "label": "地图底图",
-      "detail": "栅格一格一像素：地表色 × 山影（夸大 6 倍），岸线描深、溪涧染蓝、虚空透明；地图像素 ↔ 世界坐标换算。",
+      "detail": "地表栅格按高程晕渲。已有精细水文来源的岛用独立湿面着色，溪涧标记和河湖地表类不会把整格涂蓝。旧粗包保留原图例。",
       "tag": "纯算法（不含 Godot 头）",
-      "evidence": "ctest map_image",
+      "evidence": "map_image 对照同一粗格有、无精细来源时的像素；watershed_view 检验湿岸、湖口与坡面薄水。",
       "sources": [
         "src/maps/map_image.h",
         "src/maps/map_image.cpp"
@@ -616,9 +616,9 @@
     {
       "id": "world-map",
       "label": "WorldMap 地图面板",
-      "detail": "晕渲底图 + 岛号、邑治、村、码头、玩家；码头画在实际岸缘点、能靠泊的描边高亮、目的码头金色、已铺的村子白圈（上层递进来）。点了只发 teleport_requested。",
+      "detail": "晕渲底图、岛号、邑治、村、码头与玩家标记。精细岛按当前源三角面的湿岸和溢口叠加水域；可悬停查露地、水深与水域类型。码头显示实际岸缘位置、靠泊及目的地；点击发出 teleport_requested。",
       "tag": "引擎构件",
-      "evidence": "world_e2e 用滚轮与左键驱动；截图目视",
+      "evidence": "原 world_e2e 验证滚轮与左键。seed42_rivers_e2e --water-map-only 在真实第 85 天出生格核对露地、灰色浅水和湖盆水面。",
       "sources": [
         "src/maps/world_map.h",
         "src/maps/world_map.cpp"
@@ -3711,13 +3711,14 @@
     {
       "id": "island-water-view",
       "label": "岛屿水系 3D 透视",
-      "detail": "从已有岛群调试台进入全岛透视。旋转、选水、调透明度及侧剖均使用源三角网。端点示意线标注中间走向和埋深未知。",
+      "detail": "从岛群调试台选岛和日期。源三角网支持旋转、平移、缩放和侧剖。地形接收边、河道流水、湖盆、小型洼蓄、坡面径流与其他地表水可以分别查看。跨日续算时先浏览成熟床面并查看实际进度。",
       "tag": "开发工具",
-      "evidence": "真实浏览器完成选岛三步、俯视转侧视和岛底检查。6320、3773 与 seed2026 的 6312 共五个固定点的水深与原记录一致，三座岛逐通路库存与流量均缺测。",
+      "evidence": "6068 岛 1 在真实浏览器里完成第 86 天回放，床面预览可以平移，水面到达后取景保持。第 85 天实点湖盆 #248410 并查得水深、面积和库存。此前 6320、3773 与 seed2026 的 6312 共五个固定点有水深对照，三座岛的历史帧缺少逐通路库存与流量。",
       "sources": [
         "extern/skyisle-gen/skyisle_gen/web/static/water.html",
         "extern/skyisle-gen/skyisle_gen/web/static/water.js",
         "tools/water-view/README.md",
+        "tools/water-view/serve.py",
         "docs/water-evidence/20261129-water-3d/observations.json"
       ],
       "since": "e134"
@@ -14109,6 +14110,21 @@
           "skyisle-core"
         ],
         "updated": []
+      }
+    },
+    {
+      "id": "e135",
+      "type": "extend",
+      "date": "2026-11-30",
+      "title": "拓展岛屿水系透视与 M 地图的当刻水域",
+      "summary": "原透视丢失水面类别，地图会把整格溪涧涂蓝。现沿真实湿岸、溢口和河路分型，跨日时可先浏览成熟床面。已验收 6068 岛 1 连续两天及真实出生岸三个位置；多年枯水类别仍缺观测。",
+      "commits": "生成器 780c4df、fdd08a5、189ce36；游戏 cb00ef2",
+      "chain": "island-water-3d",
+      "nodes": ["island-water-view", "island-water-observation", "island-watershed-source", "world-map", "map-image"],
+      "info": {
+        "created": [],
+        "reused": ["island-water-observation", "island-watershed-source"],
+        "updated": ["island-water-view", "world-map", "map-image"]
       }
     }
   ],

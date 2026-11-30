@@ -1,0 +1,30 @@
+"""用舟渚子模块、登记的水文源和指定的本机行星目录启动岛群调试台。"""
+import argparse
+from pathlib import Path
+import sys
+
+
+def main():
+    here = Path(__file__).resolve().parent
+    root = here.parents[1]
+    generator = root/"extern"/"skyisle-gen"
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=generator/"out")
+    parser.add_argument("--port", type=int, default=8642)
+    parser.add_argument("--native-dir", type=Path, help="core/build.py --extension-dir 的输出目录")
+    args = parser.parse_args()
+    sys.path.insert(0, str(generator))
+    import skyisle_gen
+    if args.native_dir:
+        skyisle_gen.__path__.insert(0, str(args.native_dir.resolve()))
+    from skyisle_gen import _core
+    if not hasattr(_core.LocalWatershed, "water_view_surface"):
+        parser.error("请用当前子模块的 core/build.py 编译水域分类扩展")
+    from skyisle_gen.cli import main as run
+    return run(["serve", "--host", "127.0.0.1", "--port", str(args.port), "--no-open",
+                "--out", str(args.out.resolve()), "--water-sources", str(here/"sources.json"),
+                "--water-cache", str(root/"build"/"water-view-cache")])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
