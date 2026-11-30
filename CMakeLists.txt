@@ -430,6 +430,8 @@ target_include_directories(zhouzhu PRIVATE src)
 # 运行时打出乱码。/utf-8 同时指定源字符集与执行字符集为 UTF-8，与 Godot 的 String 一致。
 if(MSVC)
     target_compile_options(zhouzhu PRIVATE /utf-8)
+    # Debug 增量链接曾在 skyisle_core.lib 更新后沿用旧水面函数，DLL 与同次构建的测试程序结果不同。
+    target_link_options(zhouzhu PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
 endif()
 target_link_libraries(zhouzhu PRIVATE godot-cpp zhouzhu_gen)
 
