@@ -13,6 +13,7 @@
 
 #include "resources/deposit_kinds.h"
 #include "map_image.h"
+#include "terrain/watershed_view.h"
 
 using namespace godot;
 
@@ -49,6 +50,36 @@ std::string to_std(const String &p_text) {
     return std::string(p_text.utf8().get_data());
 }
 
+Ref<ArrayMesh> make_water_map_mesh(const WorldGrid &grid, const skyisle::island::WatershedGeometry &source) {
+    PackedVector2Array points;
+    PackedColorArray colors;
+    std::vector<skyisle::island::WaterBedFace> clipped;
+    for (const auto &face : source.faces) {
+        clipped.clear();
+        append_watershed_map_water(face, clipped);
+        for (const auto &part : clipped) {
+            const Color color = part.kind==2 ? (part.small_basin ? Color(.49f,.61f,.76f) : Color(.33f,.56f,.91f)) :
+                    (part.channel_flow ? Color(.22f,.87f,.85f) : Color(.70f,.73f,.74f));
+            for (const auto &vertex : part.v) {
+                double u, v;
+                world_to_map(grid, vertex.x, vertex.z, u, v);
+                points.push_back(Vector2(real_t(u), real_t(v)));
+                colors.push_back(color);
+            }
+        }
+    }
+    Ref<ArrayMesh> mesh;
+    if (!points.is_empty()) {
+        Array arrays;
+        arrays.resize(Mesh::ARRAY_MAX);
+        arrays[Mesh::ARRAY_VERTEX] = points;
+        arrays[Mesh::ARRAY_COLOR] = colors;
+        mesh.instantiate();
+        mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+    }
+    return mesh;
+}
+
 } // namespace
 
 WorldMap::WorldMap() {
@@ -63,6 +94,7 @@ void WorldMap::_bind_methods() {
     ClassDB::bind_method(D_METHOD("world_to_screen", "x", "z"), &WorldMap::world_to_screen);
     ClassDB::bind_method(D_METHOD("screen_to_world", "screen"), &WorldMap::screen_to_world);
     ClassDB::bind_method(D_METHOD("get_zoom"), &WorldMap::get_zoom);
+    ClassDB::bind_method(D_METHOD("get_water_reading","x","z"), &WorldMap::get_water_reading);
     ClassDB::bind_method(D_METHOD("get_dock_marker", "id"), &WorldMap::get_dock_marker);
     ClassDB::bind_method(D_METHOD("is_village_marked_built", "id"), &WorldMap::is_village_marked_built);
     ClassDB::bind_method(D_METHOD("is_dock_marked_berthable", "id"), &WorldMap::is_dock_marked_berthable);
@@ -75,9 +107,23 @@ void WorldMap::_bind_methods() {
     ADD_SIGNAL(MethodInfo("teleport_requested", PropertyInfo(Variant::VECTOR3, "position")));
 }
 
-void WorldMap::setup(const WorldGrid &p_grid, const Dictionary &p_info) {
+void WorldMap::setup(const WorldGrid &p_grid, const Dictionary &p_info, const WaterSources &sources) {
     grid = &p_grid;
-    const MapImage img = build_map_image(p_grid);
+    water_sources.clear();
+    water_shapes.clear();
+    surveyed.reset();
+    const Dictionary hydro = p_info.get("hydro", Dictionary());
+    const Array islands_with_water = hydro.get("watershed_source_islands", Array());
+    for (int i=0;i<islands_with_water.size();++i) {
+        const int id = islands_with_water[i];
+        if (id>=0 && id<int(surveyed.size())) surveyed.set(id);
+    }
+    const int snapshot = hydro.get("watershed_island", -1);
+    if (snapshot>=0 && snapshot<int(surveyed.size())) surveyed.set(snapshot);
+    const auto legacy=sources.find(-1);
+    if (legacy!=sources.end())
+        for (const auto &face:legacy->second->faces) surveyed.set(face.island);
+    const MapImage img = build_map_image(p_grid,surveyed);
     PackedByteArray bytes;
     bytes.resize(int64_t(img.rgba.size()));
     std::copy(img.rgba.begin(), img.rgba.end(), bytes.ptrw());
@@ -129,6 +175,53 @@ void WorldMap::setup(const WorldGrid &p_grid, const Dictionary &p_info) {
     }
     fitted = false;
     queue_redraw();
+}
+
+void WorldMap::set_water_sources(const WaterSources &sources) {
+    if (water_sources == sources) return;
+    for (const auto &old : water_sources)
+        if (!sources.count(old.first)) water_shapes.erase(old.first);
+    for (const auto &entry : sources) {
+        const auto old = water_sources.find(entry.first);
+        if (old==water_sources.end() || old->second!=entry.second)
+            water_shapes[entry.first]=make_water_map_mesh(*grid,*entry.second);
+    }
+    water_sources=sources;
+    queue_redraw();
+}
+
+Dictionary WorldMap::get_water_reading(double x,double z) const {
+    Dictionary result;
+    if (!grid || grid->shore_at(x,z)<=0.) return result;
+    const int island=grid->island[grid->nearest_cell(x,z)];
+    if (!surveyed[island]) return result;
+    auto it=water_sources.find(island);
+    if (it==water_sources.end()) it=water_sources.find(-1);
+    if (it==water_sources.end()) {
+        result["label"]=String(U"当刻水情未载入");
+        return result;
+    }
+    const auto &source=*it->second;
+    const skyisle::island::WaterBedFace *face=nullptr;
+    const double stage=source.stage(x,z,island,nullptr,&face);
+    if (!face) {
+        result["label"]=String(U"此处缺少精细水面观测");
+        return result;
+    }
+    const double bed=source.ground(x,z,island);
+    const double depth=std::max(0.,stage-bed);
+    result["bed_m"]=bed;
+    result["depth_m"]=depth;
+    using Kind=skyisle::island::SurfaceWaterClass;
+    const auto kind=skyisle::island::surface_water_class(*face,bed);
+    result["mapped"]=depth>watershed_render_resolution(*face) && kind!=Kind::Runoff;
+    if (depth==0.) result["label"]=String(U"当刻露地");
+    else {
+        const String type=kind==Kind::Lake ? String(U"湖盆蓄水") : kind==Kind::SmallBasin ? String(U"小型洼地蓄水") :
+                kind==Kind::Channel ? String(U"河道流水") : kind==Kind::Runoff ? String(U"坡面径流") : String(U"其他地表水");
+        result["label"]=vformat(String(U"%s · 水深 %s m"),type,String::num(depth,3));
+    }
+    return result;
 }
 
 void WorldMap::set_player(const Vector3 &p_position, double p_yaw) {
@@ -240,6 +333,10 @@ void WorldMap::_gui_input(const Ref<InputEvent> &p_event) {
 }
 
 void WorldMap::_notification(int p_what) {
+    if (p_what == NOTIFICATION_VISIBILITY_CHANGED && !is_visible_in_tree()) {
+        water_shapes.clear();
+        water_sources.clear();
+    }
     if (p_what == NOTIFICATION_RESIZED && !fitted) {
         fit();
         return;
@@ -266,6 +363,11 @@ void WorldMap::_notification(int p_what) {
     const Vector2 corner = map_to_screen(Vector2());
     const Ref<ImageTexture> backdrop = resource_layer && resource_texture.is_valid() ? resource_texture : texture;
     draw_texture_rect(backdrop, Rect2(corner, Vector2(backdrop->get_width(), backdrop->get_height()) * real_t(zoom)), false);
+    if (!resource_layer) {
+        Transform2D transform(Vector2(real_t(zoom),0),Vector2(0,real_t(zoom)),corner);
+        for (const auto &entry : water_shapes)
+            if (entry.second.is_valid()) draw_mesh(entry.second,Ref<Texture2D>(),transform);
+    }
 
     // 标记：岛号总写；村名放大了才写；码头放大了才画（主码头总画）
     for (const Marker &m : markers) {
@@ -371,6 +473,7 @@ void WorldMap::_notification(int p_what) {
     // 标题与提示
     text(Vector2(28, 40), title, 24, TEXT);
     String hint = String(U"滚轮缩放 · 右键拖动 · M 合上");
+    if (surveyed.any() && !resource_layer) hint+=String(U" · 青 河流 · 蓝 湖盆 · 灰蓝 小型洼地 · 灰 其他水面");
     if (teleport_enabled) {
         hint = String(U"左键瞬移（开发者）· ") + hint;
     }
@@ -403,8 +506,16 @@ void WorldMap::_notification(int p_what) {
         String line = vformat(String(U"东 %s km · 南 %s km"), String::num(w.x / 1000.0, 2), String::num(w.y / 1000.0, 2));
         if (grid->shore_at(w.x, w.y) > 0.0) {
             const int cls = grid->landcover[cell];
-            const String cover = cls >= 0 && cls < int(landcover_names.size()) ? to_godot(landcover_names[size_t(cls)]) : String();
-            line += vformat(String(U" · 岛 #%d · 高 %d m · %s"), int(grid->island[cell]), int(std::lround(grid->height_at(w.x, w.y))), cover);
+            String cover = cls >= 0 && cls < int(landcover_names.size()) ? to_godot(landcover_names[size_t(cls)]) : String();
+            const int island=grid->island[cell];
+            double bed=grid->height_at(w.x,w.y);
+            if (surveyed[island]) {
+                if (cls==10 || cls==11) cover=String(U"河湖床地形");
+                const Dictionary reading=get_water_reading(w.x,w.y);
+                bed=reading.get("bed_m",bed);
+                cover+=String(U" · ")+String(reading["label"]);
+            }
+            line += vformat(String(U" · 岛 #%d · 高 %d m · %s"), island, int(std::lround(bed)), cover);
             if (resource_layer) {
                 // 资源层：这一格的各类赋存品位与所在的片
                 for (int f = 0; f < WorldGrid::FIELD_COUNT; f++) {
@@ -475,7 +586,7 @@ void WorldMap::set_resource_patches(const std::vector<int> &p_patch_kinds) {
     if (!grid || !grid->has_resources()) {
         return;
     }
-    const MapImage img = build_resource_image(*grid, patch_kinds);
+    const MapImage img = build_resource_image(*grid, patch_kinds, surveyed);
     PackedByteArray bytes;
     bytes.resize(int64_t(img.rgba.size()));
     std::copy(img.rgba.begin(), img.rgba.end(), bytes.ptrw());

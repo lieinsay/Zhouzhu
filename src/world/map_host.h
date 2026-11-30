@@ -116,7 +116,7 @@ public:
     virtual godot::String map_goal_text(int p_index, bool p_arrived, const godot::Vector3 &p_global) const;
     virtual godot::String map_course_name(int p_index, bool p_arrived) const;
     virtual WorldMap *map_make_panel() { return nullptr; }
-    virtual void map_refresh_panel(WorldMap *p_panel) const {}
+    virtual void map_refresh_panel(WorldMap *p_panel, bool p_refresh_sites=true) const {}
     virtual double map_view_distance() const { return 0.0; }
 
     // 跑货（可选，默认没有）：全图能托运的村；离 p_global 水平 p_range 以内、已经铺出来的村仓（船台跳板脚前）；

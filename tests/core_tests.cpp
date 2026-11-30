@@ -1918,6 +1918,15 @@ void test_map_image() {
     const MapImage img = build_map_image(g);
     check(img.width == 51 && img.height == 41 && img.rgba.size() == size_t(51 * 41 * 4), "一格一像素");
     check(img.rgba[g.index(20, 25) * 4 + 3] == 255 && img.rgba[g.index(0, 0) * 4 + 3] == 0, "陆地不透明、虚空透明");
+    WorldGrid surveyed_grid=g;
+    const auto center=g.index(20,25);
+    surveyed_grid.stream[center]=1;
+    surveyed_grid.landcover[center]=11;
+    SurveyedIslands survey;
+    survey.set(g.island[center]);
+    const auto old=build_map_image(surveyed_grid), land=build_map_image(surveyed_grid,survey);
+    check(old.rgba[4*center+2]>old.rgba[4*center] && land.rgba[4*center]>land.rgba[4*center+2],
+          "有源观测的岛按独立湿面着色，粗格同时标记湖与溪也不整格染蓝");
     double u, v, x, z;
     world_to_map(g, 1234.0, -567.0, u, v);
     map_to_world(g, u, v, x, z);
@@ -7832,7 +7841,7 @@ int main(int argc, char **argv) {
             { "terrain_seams", test_terrain_seams },
             { "far_islands", test_far_islands },
             { "story_lods", test_story_lods },
-            { "watershed_view", test_watershed_view }, { "job_pool", test_job_pool },
+            { "watershed_view", test_watershed_view }, { "map_image", test_map_image }, { "job_pool", test_job_pool },
             { "watershed_tiles", test_watershed_tiles },
             { "watershed_archive", test_watershed_archive },
             { "gen_format", test_gen_format }, { "gen_seed42", test_gen_seed42 }, { "island_floor", test_island_floor },

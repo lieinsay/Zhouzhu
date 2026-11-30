@@ -2,6 +2,27 @@
 #include <sstream>
 void test_watershed_view() {
     std::printf("watershed_view\n");
+    {
+        skyisle::island::WaterBedFace cross;
+        cross.v={{{0,0,0,2},{3,0,3,2},{0,3,0,2}}};
+        cross.retained_spill=1;
+        cross.channel_flow=true;
+        std::vector<skyisle::island::WaterBedFace> water;
+        append_watershed_map_water(cross,water);
+        bool lake=false, river=false, accurate=true;
+        for(const auto& part:water) {
+            lake|=part.kind==2; river|=part.kind==1;
+            for(const auto& v:part.v)
+                accurate &= v.x<2 && (part.kind==2 ? v.x<=1 : v.x>=1);
+        }
+        check(lake && river && accurate,"地图在真实溢口分湖与河，水色止于同一张三角面的湿岸");
+        cross.retained_spill=-INFINITY; cross.channel_flow=false; cross.kind=3;
+        water.clear(); append_watershed_map_water(cross,water);
+        check(water.empty(),"无已调查河道的坡面薄水不在地图上标河");
+        cross.kind=1;
+        append_watershed_map_water(cross,water);
+        check(!water.empty() && !water.front().channel_flow,"缺少河路依据的实测开阔水面保留独立类别");
+    }
     WorldGrid g;g.rows=g.cols=129;g.res=2;g.x0=g.z0=0;const size_t N=129*129;
     g.height.assign(N,20);g.shore.assign(N,1000);g.island.assign(N,0);g.landcover.assign(N,6);g.stream.assign(N,0);g.source_landscape=true;
     const double values[2][14]={{0,1,20,20,20,20.5,20,24,10,20.5,40,20,20,20.5},

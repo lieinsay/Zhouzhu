@@ -2515,7 +2515,7 @@ WorldMap *GroupWorld::map_make_panel() {
 }
 
 void GroupWorld::map_fill_panel(WorldMap *panel) const {
-    panel->setup(grid, info);
+    panel->setup(grid, info, terrain.watershed_sources());
     for (int k = 0; k < get_dock_count(); k++) {
         panel->set_dock(get_dock_id(k), is_dock_berthable(k), get_dock_position(k));
     }
@@ -2553,8 +2553,9 @@ void GroupWorld::map_fill_panel(WorldMap *panel) const {
     panel->set_resource_patches(patch_kinds);
 }
 
-void GroupWorld::map_refresh_panel(WorldMap *p_panel) const {
-    if (site_stream) {
+void GroupWorld::map_refresh_panel(WorldMap *p_panel, bool p_refresh_sites) const {
+    p_panel->set_water_sources(terrain.watershed_sources());
+    if (p_refresh_sites && site_stream) {
         p_panel->set_built_sites(site_stream->get_built_docks(), site_stream->get_built_villages());
         p_panel->set_built_resources(site_stream->get_built_resources());
     }

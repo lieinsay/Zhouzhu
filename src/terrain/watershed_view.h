@@ -16,5 +16,8 @@ std::shared_ptr<const skyisle::island::WatershedGeometry> watershed_replay_view(
         std::shared_ptr<const std::vector<skyisle::island::DrainagePoint>> drainage={});
 std::vector<RiverChunkKey> watershed_chunks(const skyisle::island::WatershedGeometry& source,double chunk);
 double watershed_render_resolution(const skyisle::island::WaterBedFace& face);
+// 地图开阔水面沿湿岸、湖口裁切。独立的坡面薄水保留地表底色。
+void append_watershed_map_water(const skyisle::island::WaterBedFace& face,
+        std::vector<skyisle::island::WaterBedFace>& triangles);
 RiverMesh watershed_river_mesh(const skyisle::island::WatershedGeometry& source,const RiverChunkKey& key,double chunk,RiverMesh mesh = {});
 LakeMesh watershed_lake_mesh(const skyisle::island::WatershedGeometry& source,const RiverChunkKey& key,double chunk,LakeMesh mesh = {});

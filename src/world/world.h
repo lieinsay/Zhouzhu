@@ -426,7 +426,7 @@ public:
     WorldMap *map_make_panel() override;
     // 面板照这一群重画（新建、换锚后 PlanetHost 让已有的面板换成新锚群的图）
     void map_fill_panel(WorldMap *p_panel) const;
-    void map_refresh_panel(WorldMap *p_panel) const override;
+    void map_refresh_panel(WorldMap *p_panel, bool p_refresh_sites=true) const override;
     double map_view_distance() const override { return 60000.0; } // 岛群近百公里宽，远处的岛也要看得见
     const std::vector<FreightPort> &map_freight_ports() const override { return freight_ports; }
     FreightPost map_freight_post_near(const godot::Vector3 &p_global, double p_range) override;

@@ -54,6 +54,24 @@ func _run() -> void:
 	clock.set_physics_process(false)
 	clock.restart(clock.get_start_hour())
 	world.prepare_at(spawn, 0.)
+	if "--water-map-only" in OS.get_cmdline_user_args():
+		main._set_map_open(true)
+		await process_frame
+		var panel: WorldMap = main.get_map()
+		var measurements := []
+		for offset in [0., -2., -20.]:
+			var x: float = spawn.x + offset
+			var reading := panel.get_water_reading(x, spawn.z)
+			var source: Dictionary = world.get_river_at(x, spawn.z)
+			require(reading.has("depth_m") and absf(reading.depth_m-source.depth)<1e-6, "地图与场景同点水深不一致")
+			if offset==0.:
+				require(not reading.mapped and reading.depth_m==0., "出生干岸被地图染成水面")
+			else:
+				require(reading.depth_m>0. and reading.mapped, "出生岸西侧的实测开阔水面消失")
+			measurements.append([x,spawn.z,reading])
+		print("WATERSHED_MAP ",JSON.stringify(measurements))
+		quit(0)
+		return
 	await _check_generated(main, world, clock, spawn)
 
 

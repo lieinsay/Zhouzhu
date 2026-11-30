@@ -33,6 +33,7 @@ std::shared_ptr<const WatershedGeometry> watershed_replay_view(const WorldGrid &
     view->drainage=std::move(drainage);
     view->faces = isl::local_flow_surface(mesh,water.moment_stage,water.moment_volume,water.moment_flow);
     if (basins) view->retained_lakes=isl::measure_local_lakes(mesh,*basins,water,view->faces);
+    if (view->drainage) isl::mark_local_channel_flow(mesh,*view->drainage,water.moment_flow,view->faces);
     const auto currents = isl::local_surface_current(mesh,water.moment_stage,water.moment_volume,water.moment_flow);
     std::vector<std::array<float,5>> appearance;
     std::vector<std::array<uint32_t,3>> corners;
@@ -83,6 +84,14 @@ double watershed_render_resolution(const WaterBedFace& f) {
     // Ground and water are transformed separately in 32-bit world space.
     // Horizontal rounding on a sloping bed also contributes a vertical error.
     return 2.*std::numeric_limits<float>::epsilon()*scale;
+}
+void append_watershed_map_water(const WaterBedFace& face,std::vector<WaterBedFace>& triangles) {
+    const bool lake=face.kind==2 || std::isfinite(face.retained_spill);
+    if (face.kind==3 && !face.channel_flow) return;
+    if (std::none_of(face.v.begin(),face.v.end(),[](const auto& v){return v.stage>v.bed;})) return;
+    const double resolution=watershed_render_resolution(face);
+    if (lake) skyisle::island::append_water_kind(face,resolution,true,triangles);
+    if (face.kind!=2) skyisle::island::append_water_kind(face,resolution,false,triangles);
 }
 bool parse_watershed_view(const uint8_t* data,size_t size,const WorldGrid& grid,
     std::shared_ptr<const WatershedGeometry>& out,std::string& error) {

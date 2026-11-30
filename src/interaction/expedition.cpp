@@ -1548,6 +1548,7 @@ Vector3 Expedition::focus_point() const {
 void Expedition::_process(double) {
     map->map_focus(focus_point());
     if (map_open) {
+        if (map_panel->is_visible_in_tree()) map->map_refresh_panel(map_panel,false);
         map_panel->set_player(player->get_global_position(), player->get_look_yaw());
         refresh_map_browser();
     }

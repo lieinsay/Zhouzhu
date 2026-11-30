@@ -1,9 +1,12 @@
 #pragma once
 
 #include <string>
+#include <map>
+#include <memory>
 #include <vector>
 
 #include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
@@ -11,6 +14,8 @@
 #include <godot_cpp/variant/vector3.hpp>
 
 #include "terrain/world_grid.h"
+#include "maps/map_image.h"
+#include "skyisle/island/watershed_geometry.hpp"
 
 // 岛群地图面板：铺满屏幕，底图是栅格的晕渲（一格一像素），上面标岛号、邑治、村、码头、玩家。
 // 底图有两层，左上点「地表 / 资源」换：地表层是地表色 × 山影；资源层是生成器的资源分布（每格最稀的那一类，散的越富越浓，见 map_image.h），带图例。
@@ -42,6 +47,10 @@ class WorldMap : public godot::Control {
     };
 
     const WorldGrid *grid = nullptr;
+    SurveyedIslands surveyed;
+    using WaterSources = std::map<int,std::shared_ptr<const skyisle::island::WatershedGeometry>>;
+    WaterSources water_sources;
+    std::map<int,godot::Ref<godot::ArrayMesh>> water_shapes;
     std::vector<std::string> landcover_names;
     std::vector<Marker> markers;
     godot::Ref<godot::ImageTexture> texture;
@@ -77,7 +86,9 @@ public:
     void _gui_input(const godot::Ref<godot::InputEvent> &p_event) override;
 
     // p_info 是 world.json（World::get_info）；p_grid 须比本面板活得久
-    void setup(const WorldGrid &p_grid, const godot::Dictionary &p_info);
+    void setup(const WorldGrid &p_grid, const godot::Dictionary &p_info, const WaterSources &sources = {});
+    void set_water_sources(const WaterSources &sources);
+    godot::Dictionary get_water_reading(double x, double z) const;
     void set_player(const godot::Vector3 &p_position, double p_yaw);
     void set_teleport_enabled(bool p_enabled);
     bool is_teleport_enabled() const { return teleport_enabled; }

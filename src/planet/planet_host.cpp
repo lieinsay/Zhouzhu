@@ -348,7 +348,7 @@ WorldMap *PlanetHost::map_make_panel() {
     return a->map_make_panel();
 }
 
-void PlanetHost::map_refresh_panel(WorldMap *p_panel) const {
+void PlanetHost::map_refresh_panel(WorldMap *p_panel, bool p_refresh_sites) const {
     GroupWorld *a = anchor_world();
     if (!a) {
         return;
@@ -357,8 +357,9 @@ void PlanetHost::map_refresh_panel(WorldMap *p_panel) const {
     if (a->get_node_id() != panel_node) {
         a->map_fill_panel(p_panel);
         const_cast<PlanetHost *>(this)->panel_node = a->get_node_id();
+        p_refresh_sites = true;
     }
-    a->map_refresh_panel(p_panel);
+    a->map_refresh_panel(p_panel,p_refresh_sites);
 }
 
 // ---------------------------------------------------------------- 跑货、采集、野泊、天气：锚群

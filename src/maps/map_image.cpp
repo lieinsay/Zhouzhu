@@ -14,7 +14,7 @@ constexpr double RELIEF_EXAGGERATION = 6.0; // 100 m 一格坡都很缓，山影
 
 } // namespace
 
-MapImage build_map_image(const WorldGrid &g) {
+MapImage build_map_image(const WorldGrid &g, const SurveyedIslands &surveyed) {
     MapImage img;
     img.width = g.cols;
     img.height = g.rows;
@@ -34,7 +34,10 @@ MapImage build_map_image(const WorldGrid &g) {
             const double lambert = (-dx * lx + ly - dz * lz) / len;
             const float shade = float(std::clamp(0.35 + 0.85 * lambert, 0.3, 1.25));
             GroundColor col = landcover_color(g.landcover[k]);
-            if (g.stream[k]) {
+            if (surveyed[g.island[k]]) {
+                // 旧格标记的是河床或湖盆所在格，实际湿面另从当刻源三角网绘制。
+                if (g.landcover[k] == 10 || g.landcover[k] == 11) col = {0.45f, 0.42f, 0.36f};
+            } else if (g.stream[k]) {
                 col = STREAM;
             }
             if (g.shore[k] < g.res) {
@@ -97,8 +100,8 @@ int dominant_resource(const WorldGrid &g, size_t p_cell, const std::vector<int> 
     return -1;
 }
 
-MapImage build_resource_image(const WorldGrid &g, const std::vector<int> &p_patch_kinds) {
-    MapImage img = build_map_image(g);
+MapImage build_resource_image(const WorldGrid &g, const std::vector<int> &p_patch_kinds, const SurveyedIslands &surveyed) {
+    MapImage img = build_map_image(g, surveyed);
     for (size_t k = 0; k < g.height.size(); k++) {
         uint8_t *px = &img.rgba[k * 4];
         if (px[3] == 0) {
