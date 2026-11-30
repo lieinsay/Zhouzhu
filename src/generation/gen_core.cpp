@@ -424,7 +424,8 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
             island_count=count;
             report_island(island, "地貌加密 " + std::to_string(refinement) + " 倍，已演化 " + std::to_string(int64_t(years)) + " 年");
         };
-        options.receive_watershed_bed = [&](const isl::Group &group, const isl::WatershedBed &bed, const isl::LocalWaterForcing &source) {
+        options.receive_watershed_bed = [&meta, &dir, &save, &extended_weather, &cfg, &weather_checksum, &report_island,
+                p_calendar_day, p_node, p_status](const isl::Group &group, const isl::WatershedBed &bed, const isl::LocalWaterForcing &source) {
             if (meta.watershed_islands.empty()) {
                 fs::create_directories(dir);
                 save("config.tsv", cfg.text);
