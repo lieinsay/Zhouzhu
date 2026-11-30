@@ -69,6 +69,19 @@ func _run() -> void:
 			else:
 				require(reading.depth_m>0. and reading.mapped, "出生岸西侧的实测开阔水面消失")
 			measurements.append([x,spawn.z,reading])
+		# 6068 岛 1 的两块原整面薄水、同一河槽以及一条有实测过流的 50 米内边。
+		var banks := [Vector2(39075.,-22491.6667), Vector2(39091.6667,-22475.)]
+		var water := [Vector2(39087.5,-22487.5), Vector2(39150.05,-22525.),
+			Vector2(23925.,-30649.9), Vector2(23925.,-30650.1)]
+		for p: Vector2 in banks + water:
+			var reading := panel.get_water_reading(p.x,p.y)
+			var source: Dictionary = world.get_river_at(p.x,p.y)
+			require(absf(reading.depth_m-source.depth)<1e-6, "河槽断面的地图与场景水深不一致")
+			require(reading.mapped==water.has(p) and (reading.depth_m>0.)==water.has(p), "河槽、露岸或共享断面的干湿范围错误")
+			measurements.append([p.x,p.y,reading])
+		var shelf := panel.get_water_reading(39175.,-22558.3333)
+		require(shelf.mapped and shelf.depth_m>0. and shelf.label.begins_with("其他地表水"), "仅在顶点接触河路的湿滩被错误标作河道")
+		measurements.append([39175.,-22558.3333,shelf])
 		print("WATERSHED_MAP ",JSON.stringify(measurements))
 		quit(0)
 		return

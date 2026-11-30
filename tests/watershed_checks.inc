@@ -19,6 +19,11 @@ void test_watershed_view() {
         cross.retained_spill=-INFINITY; cross.channel_flow=false; cross.kind=3;
         water.clear(); append_watershed_map_water(cross,water);
         check(water.empty(),"无已调查河道的坡面薄水不在地图上标河");
+        cross.channel_flow=true;
+        append_watershed_map_water(cross,water);
+        check(water.empty() && skyisle::island::surface_water_class(cross,0)==skyisle::island::SurfaceWaterClass::Runoff,
+              "穿过已调查河路的坡面薄水仍可查询径流，地图保留其下的地面");
+        cross.channel_flow=false;
         cross.kind=1;
         append_watershed_map_water(cross,water);
         check(!water.empty() && !water.front().channel_flow,"缺少河路依据的实测开阔水面保留独立类别");
