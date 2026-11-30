@@ -3698,7 +3698,7 @@
     {
       "id": "island-water-observation",
       "label": "同刻水系观测",
-      "detail": "按原生过水边方向读取同刻地表水账及有限通路库存、返泉流量。逐项标明旧快照的缺测，覆盖河床的代表点只追踪泉口一侧。",
+      "detail": "按原生过水边方向读取同刻地表水账、有限通路库存及返泉流量。湖口两侧用源有符号高差量测；连续河段要求相邻单元的湿边相接并且实际过流。逐项标明旧快照的缺测，覆盖河床的代表点只追踪泉口一侧。",
       "tag": "数据",
       "evidence": "6068 岛 1 检查点的水头、地表库存和边流量与源数组逐项一致。通路 480 两端及当刻泉流 1.013663789 m³/s 与原核一致。",
       "sources": [
@@ -3711,12 +3711,15 @@
     {
       "id": "island-water-view",
       "label": "岛屿水系 3D 透视",
-      "detail": "从岛群调试台选岛和日期。源三角网支持旋转、平移、缩放和侧剖。地形接收边、河道流水、湖盆、小型洼蓄、坡面径流与其他地表水可以分别查看。跨日续算时先浏览成熟床面并查看实际进度。",
+      "detail": "从岛群调试台选岛和日期。全岛概览标主河流域，展开小河集水区或点击陆地、水面可高亮完整汇水范围和出口。没有实测河流的区域统一显示其他。水面类型可独立开关，支持旋转、平移、缩放、侧剖和回放中的床面预览。",
       "tag": "开发工具",
       "evidence": "6068 岛 1 在真实浏览器里完成第 86 天回放，床面预览可以平移，水面到达后取景保持。第 85 天实点湖盆 #248410 并查得水深、面积和库存。此前 6320、3773 与 seed2026 的 6312 共五个固定点有水深对照，三座岛的历史帧缺少逐通路库存与流量。",
       "sources": [
         "extern/skyisle-gen/skyisle_gen/web/static/water.html",
         "extern/skyisle-gen/skyisle_gen/web/static/water.js",
+        "extern/skyisle-gen/skyisle_gen/web/static/water-catchments.js",
+        "extern/skyisle-gen/core/src/island/local_catchments.cpp",
+        "docs/water-evidence/20261130-water-map/catchment-hierarchy.json",
         "extern/skyisle-gen/tests/water_network_render.test.cjs",
         "tools/water-view/README.md",
         "tools/water-view/serve.py",
@@ -14138,6 +14141,17 @@
       "chain": "island-water-3d",
       "nodes": ["island-water-view"],
       "info": {"created": [], "reused": [], "updated": ["island-water-view"]}
+    },
+    {
+      "id": "e137",
+      "type": "extend",
+      "date": "2026-11-30",
+      "title": "按岛内主次选择主河流域、小河集水区和其他区域",
+      "summary": "原视图只区分湿面类别。现在可高亮汇水陆地，面积分档与干支流河序决定主次，当前缺少河流过水证据的区域标其他。6068 两日各验 8 处主河、67 处小河、12 号小河与原 342 号坡面。修正同单元人为分类接缝及湖口舍入断片。多年常流与真实池塘仍需独立观测。",
+      "commits": "生成器 1a29eed、c87dcb7、2f175fe",
+      "chain": "island-water-3d",
+      "nodes": ["island-water-view", "island-water-observation", "island-watershed-source", "skyisle-core"],
+      "info": {"created": [], "reused": ["island-watershed-source", "skyisle-core"], "updated": ["island-water-observation", "island-water-view"]}
     }
   ],
   "aliases": {

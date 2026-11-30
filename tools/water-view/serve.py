@@ -18,8 +18,9 @@ def main():
     if args.native_dir:
         skyisle_gen.__path__.insert(0, str(args.native_dir.resolve()))
     from skyisle_gen import _core
-    if not hasattr(_core.LocalWatershed, "water_view_surface"):
-        parser.error("请用当前子模块的 core/build.py 编译水域分类扩展")
+    from skyisle_gen.web.water_view import VIEW_FORMAT
+    if getattr(_core, "WATER_VIEW_FORMAT", None) != VIEW_FORMAT:
+        parser.error("请用当前子模块的 core/build.py 编译流域视图扩展")
     from skyisle_gen.cli import main as run
     return run(["serve", "--host", "127.0.0.1", "--port", str(args.port), "--no-open",
                 "--out", str(args.out.resolve()), "--water-sources", str(here/"sources.json"),

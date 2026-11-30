@@ -1,0 +1,297 @@
+{
+  "seed": 42,
+  "node": 6068,
+  "island": 1,
+  "seconds_of_day": 27000,
+  "generator": "2f175fe",
+  "days": [
+    {
+      "day": 85,
+      "source": "剧情水文检查点",
+      "mesh_vertices": 1315823,
+      "vertex_region_sha256": "c5ac6968cf0ffe66c400b801759d12ae48924bb4c4367b42141735e803ed33f5",
+      "outlet_partitions": 2504,
+      "all_land_m2": 703749999.9999809,
+      "all_wet_m2": 11161815.476879116,
+      "major_numbers": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "small_river_count": 67,
+      "unchanged_recorded_wet_triangles": 687876,
+      "observed_regions": [
+        {
+          "outlet_node": 158670,
+          "number": 1,
+          "display": "主河流域",
+          "area_m2": 133831953.124981,
+          "wet_area_m2": 2308426.7739491262,
+          "flowing_edges": 9152,
+          "order": 5,
+          "headwaters": 112,
+          "longest_surveyed_channel_m": 24110.486091625717
+        },
+        {
+          "outlet_node": 124902,
+          "number": 8,
+          "display": "主河流域",
+          "area_m2": 38385937.4999994,
+          "wet_area_m2": 528996.583663243,
+          "flowing_edges": 3999,
+          "order": 3,
+          "headwaters": 28,
+          "longest_surveyed_channel_m": 24747.40257669775
+        },
+        {
+          "outlet_node": 1313199,
+          "number": 9,
+          "display": "小河集水区",
+          "area_m2": 23200494.791666497,
+          "wet_area_m2": 436714.4480757054,
+          "flowing_edges": 1558,
+          "order": 3,
+          "headwaters": 15,
+          "longest_surveyed_channel_m": 13790.674593052107
+        },
+        {
+          "outlet_node": 53192,
+          "number": 11,
+          "display": "小河集水区",
+          "area_m2": 11915624.999999885,
+          "wet_area_m2": 365086.28864273446,
+          "flowing_edges": 1372,
+          "order": 3,
+          "headwaters": 9,
+          "longest_surveyed_channel_m": 13273.885271170713
+        },
+        {
+          "outlet_node": 1315248,
+          "number": 12,
+          "display": "小河集水区",
+          "area_m2": 10252812.499999983,
+          "wet_area_m2": 103649.90873270578,
+          "flowing_edges": 420,
+          "order": 2,
+          "headwaters": 6,
+          "longest_surveyed_channel_m": 10429.646455628152
+        },
+        {
+          "outlet_node": 56795,
+          "number": null,
+          "display": "其他",
+          "area_m2": 9166.666666666666,
+          "wet_area_m2": 0.0,
+          "flowing_edges": 0,
+          "order": 0,
+          "headwaters": 0,
+          "longest_surveyed_channel_m": 0.0
+        }
+      ],
+      "wet_footprints": {
+        "day": 85,
+        "wet_triangles": 687876,
+        "all_components": {
+          "components": 194447,
+          "wet_m2": 11161815.476908375,
+          "under_one_m2": 166344,
+          "under_one_total_m2": 10920.668856877382,
+          "max_m2": 209172.84609550826
+        },
+        "by_class": {
+          "0": {
+            "components": 60548,
+            "wet_m2": 1282830.8038984828,
+            "under_one_m2": 54413,
+            "under_one_total_m2": 3545.749255251317,
+            "max_m2": 49557.71539253156
+          },
+          "1": {
+            "components": 15861,
+            "wet_m2": 2525802.70082336,
+            "under_one_m2": 2334,
+            "under_one_total_m2": 815.4134764099904,
+            "max_m2": 52195.33916524661
+          },
+          "2": {
+            "components": 4,
+            "wet_m2": 479518.6688367899,
+            "under_one_m2": 0,
+            "under_one_total_m2": 0.0,
+            "max_m2": 142612.23751805507
+          },
+          "3": {
+            "components": 3866,
+            "wet_m2": 3277539.0625,
+            "under_one_m2": 0,
+            "under_one_total_m2": 0.0,
+            "max_m2": 40000.0
+          },
+          "4": {
+            "components": 125480,
+            "wet_m2": 3596124.2408497427,
+            "under_one_m2": 115573,
+            "under_one_total_m2": 7200.081183379204,
+            "max_m2": 70621.29473550121
+          }
+        }
+      }
+    },
+    {
+      "day": 86,
+      "source": "剧情水文检查点",
+      "mesh_vertices": 1315823,
+      "vertex_region_sha256": "c5ac6968cf0ffe66c400b801759d12ae48924bb4c4367b42141735e803ed33f5",
+      "outlet_partitions": 2504,
+      "all_land_m2": 703749999.9999809,
+      "all_wet_m2": 12219305.114613118,
+      "major_numbers": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "small_river_count": 67,
+      "unchanged_recorded_wet_triangles": 699026,
+      "observed_regions": [
+        {
+          "outlet_node": 158670,
+          "number": 1,
+          "display": "主河流域",
+          "area_m2": 133831953.124981,
+          "wet_area_m2": 2608265.434436547,
+          "flowing_edges": 9161,
+          "order": 5,
+          "headwaters": 112,
+          "longest_surveyed_channel_m": 24110.486091625717
+        },
+        {
+          "outlet_node": 124902,
+          "number": 8,
+          "display": "主河流域",
+          "area_m2": 38385937.4999994,
+          "wet_area_m2": 524064.55913764,
+          "flowing_edges": 3951,
+          "order": 3,
+          "headwaters": 28,
+          "longest_surveyed_channel_m": 24747.40257669775
+        },
+        {
+          "outlet_node": 1313199,
+          "number": 9,
+          "display": "小河集水区",
+          "area_m2": 23200494.791666497,
+          "wet_area_m2": 460688.519233554,
+          "flowing_edges": 1531,
+          "order": 3,
+          "headwaters": 15,
+          "longest_surveyed_channel_m": 13790.674593052107
+        },
+        {
+          "outlet_node": 53192,
+          "number": 11,
+          "display": "小河集水区",
+          "area_m2": 11915624.999999885,
+          "wet_area_m2": 376337.1266789833,
+          "flowing_edges": 1350,
+          "order": 3,
+          "headwaters": 9,
+          "longest_surveyed_channel_m": 13273.885271170713
+        },
+        {
+          "outlet_node": 1315248,
+          "number": 12,
+          "display": "小河集水区",
+          "area_m2": 10252812.499999983,
+          "wet_area_m2": 100467.84502451579,
+          "flowing_edges": 416,
+          "order": 2,
+          "headwaters": 6,
+          "longest_surveyed_channel_m": 10429.646455628152
+        },
+        {
+          "outlet_node": 56795,
+          "number": null,
+          "display": "其他",
+          "area_m2": 9166.666666666666,
+          "wet_area_m2": 0.0,
+          "flowing_edges": 0,
+          "order": 0,
+          "headwaters": 0,
+          "longest_surveyed_channel_m": 0.0
+        }
+      ],
+      "wet_footprints": {
+        "day": 86,
+        "wet_triangles": 699026,
+        "all_components": {
+          "components": 189146,
+          "wet_m2": 12219305.115094325,
+          "under_one_m2": 161871,
+          "under_one_total_m2": 9949.743635348455,
+          "max_m2": 519782.73398773954
+        },
+        "by_class": {
+          "0": {
+            "components": 60367,
+            "wet_m2": 1297769.202278548,
+            "under_one_m2": 54455,
+            "under_one_total_m2": 3432.353680532914,
+            "max_m2": 45303.14757256273
+          },
+          "1": {
+            "components": 15890,
+            "wet_m2": 2487942.292432447,
+            "under_one_m2": 2073,
+            "under_one_total_m2": 841.3228520433586,
+            "max_m2": 53820.36628151334
+          },
+          "2": {
+            "components": 5,
+            "wet_m2": 674278.1234981056,
+            "under_one_m2": 0,
+            "under_one_total_m2": 0.0,
+            "max_m2": 241736.5622414459
+          },
+          "3": {
+            "components": 3921,
+            "wet_m2": 3286445.3125,
+            "under_one_m2": 0,
+            "under_one_total_m2": 0.0,
+            "max_m2": 40000.0
+          },
+          "4": {
+            "components": 119982,
+            "wet_m2": 4472870.184385224,
+            "under_one_m2": 111160,
+            "under_one_total_m2": 6305.1026299739515,
+            "max_m2": 66372.75145699747
+          }
+        }
+      }
+    }
+  ],
+  "day85_same_control_wet_channel_other_seams": {
+    "old": 10352,
+    "new": 0
+  },
+  "day85_large_lake_connected_footprints": {
+    "native": 4,
+    "old_web": 6,
+    "new_web": 4
+  },
+  "methods": {
+    "region": "Follow the primary receiver to the open island boundary. Each corner owns one third of its triangle in plan.",
+    "wet_footprints": "Join adjacent source triangles only along a positive-length overlapping wet interval. For each class also clip at the retained spill. Point contacts do not join patches.",
+    "width_and_depth_check": "Compared published indices, corner depths, cell IDs and lake body IDs against each original format-3 frame."
+  }
+}

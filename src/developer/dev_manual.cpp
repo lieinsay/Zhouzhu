@@ -18,7 +18,7 @@
 // --visible沿用可见窗口授权；--scene seed42 --village 24仅移动观察者到源聚落，禁止拨钟或改NPC来补截图。
 // 衣裤余量精修：fit_workwear.py（Blender）与publish_workwear.py；保留作者原蒙皮/UV，按新版本独立登记和应用。
 // 完整流域样板：专用venv运行 python tools/watershed-sample.py --help；输入为已捕获的原生源数组与逐日水账。
-// 岛屿水系 3D 透视：在岛群调试台选岛和日期，打开 /water.html。右键平移，左键旋转；地形河网含干段，各类当刻水面可分别开关。点「定位一条正在出水的地下通路」追踪返泉。启动、实测与水域口径见 tools/water-view/README.md。
+// 岛屿水系 3D 透视：在岛群调试台选岛和日期，打开 /water.html。点击主河流域高亮整片汇水陆地和出口，展开小河集水区可查看次级河流，无实测河流的区域标“其他”。右键平移、左键旋转，各类当刻水面可分别开关。点「定位一条正在出水的地下通路」追踪返泉。操作和实测见 tools/water-view/README.md。
 // res://tests/watershed_view.gd -- --package=<隔离包> --output=<目录>：同版GroupWorld网格/碰撞及实际水位回读；离屏GPU检查不覆盖故事包。
 // python tools/watershed-view.py --help：默认无头，--pixels只在屏幕外渲染；zhouzhu_core_tests.exe watershed_tiles仅显式检查实际4398包的全部目标地块。
 // python tools/watershed-volume-audit.py --help：独立量测河床重建的体积偏差和采样收敛，不修改地形或水量；结果见docs/WATERSHED-RESULT-20261104.md。
