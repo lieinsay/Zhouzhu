@@ -5,7 +5,16 @@
   "root": "extern/skyisle-gen",
   "commit": "052734e",
   "dirty": false,
-  "backend": "游戏内"
+  "backend": "游戏内",
+  "watershed_island_updates": {
+   "1": {
+    "commit": "6b5c28bcdcee493db2f443693c00aecc05da501f",
+    "bed_sha256": "df827d8e91acff5da5f65717390edae71f8aa5ffe94478787cb91e4c4af64a3c",
+    "state_sha256": "af467adbfe70a2d9e6b0286df4ef3452fa8e7d3d25582ed9ff2b492eb39bec15",
+    "calendar_day": 85.3125,
+    "years": 200000
+   }
+  }
  },
  "run": {
   "config": "game\\planet\\seed42\\config.tsv",

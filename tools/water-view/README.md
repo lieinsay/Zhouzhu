@@ -10,15 +10,15 @@
 
 只有调查到地形河道，且相邻水力单元之间确有流量通过相接的河水，才使用河流名称。在此基础上，依本岛汇水面积的自然分组和出口河网的干支流层级区分主次。较大面积档且达到 Strahler 三级的称“主河流域”，其余有实测河段的称“小河集水区”。未测得河流的区域统一标“其他”，保留真实位置、面积和水情。编号按同一成熟床面预留，某日缺少过水证据时也不会把它的号码转给邻河。[生成器的分级与面积口径](../../extern/skyisle-gen/docs/DATA-GUIDE.md#岛屿水系-3d-透视)
 
-seed42 的 6068 岛 1 在第 85 天有 **8 个主河流域、65 个小河集水区**。该岛的两档面积在 38.39 和 23.20 km² 之间分开。独立的小河以自己的出口归类，主河的支流及其两岸已归入主河范围。
+seed42 的 6068 岛 1 在第 85 天有 **9 个主河流域、65 个小河集水区**。独立的小河以自己的出口归类，主河的支流及其两岸已归入主河范围。
 
 | 实例 | 汇水陆地 | 当天的证据 |
 | --- | ---: | --- |
-| [1号主河流域](http://127.0.0.1:8644/water.html?run=seed42&node=6068&island=1&day=85&seconds=27000&catchment=1&view=top) | 133.832 km² | 出口河网五级，最长调查河路 24.11 km。当刻湿面 1.999 km²，占整个流域 1.49%。 |
-| [12号小河集水区](http://127.0.0.1:8644/water.html?run=seed42&node=6068&island=1&day=85&seconds=27000&catchment=12&view=region) | 10.253 km² | 出口河网二级，最长调查河路 10.43 km。当刻湿面 10.68 公顷。 |
-| [其他，原 342 号位置](http://127.0.0.1:8644/water.html?run=seed42&node=6068&island=1&day=85&seconds=27000&outlet=56795&view=region) | 0.92 公顷 | 岛缘坡面，无调查河道。第 85、86 天均为 0 m² 湿面。 |
+| [1号主河流域](http://127.0.0.1:8644/water.html?run=seed42&node=6068&island=1&day=85&seconds=27000&catchment=1&view=top) | 133.850 km² | 出口河网五级，最长调查河路 23.55 km。当刻湿面 2.231 km²，占整个流域 1.67%。 |
+| [12号小河集水区](http://127.0.0.1:8644/water.html?run=seed42&node=6068&island=1&day=85&seconds=27000&catchment=12&view=region) | 9.686 km² | 出口河网三级，最长调查河路 6.62 km。当刻湿面 4.14 公顷。 |
+| [其他，原 342 号位置](http://127.0.0.1:8644/water.html?run=seed42&node=6068&island=1&day=85&seconds=27000&outlet=59300&view=region) | 0.92 公顷 | 岛缘坡面，无调查河道。第 85 天湿面为 0 m²。 |
 
-两天逐顶点的汇水归属完全一致。1 号的当刻湿面从 1.999 增至 2.288 km²，整片汇水范围仍为 133.832 km²。[全岛概览实测图](../../docs/water-evidence/20261130-water-map/6068-major-regions.png) · [选中 12 号的实测图](../../docs/water-evidence/20261130-water-map/6068-small12.png) · [分区首次验收记录](../../docs/water-evidence/20261130-water-map/catchment-hierarchy.json)
+旧床面两日对照中，逐顶点的汇水归属一致。重算后的第 85 天原位数据见[湖床与水深验收](../../docs/water-evidence/6068-lakebed-deposition/README.md)。[全岛概览实测图](../../docs/water-evidence/20261130-water-map/6068-major-regions.png) · [选中 12 号的实测图](../../docs/water-evidence/20261130-water-map/6068-small12.png) · [分区首次验收记录](../../docs/water-evidence/20261130-water-map/catchment-hierarchy.json)
 
 浅黄色细线沿成熟地形画出汇水河网，包含干段。青色标识有实测地表交换且淹到一段调查河路的敞水，以及同格内与它沿湿边相通的水面。浅水会透出地面。勾选「用实色检查水面分类」查看全部湿面，点击可查水深、单元库存和有向流量。「定位湖盆」依次定位达到面积档的蓄水体。
 
@@ -32,13 +32,13 @@ seed42 的 6068 岛 1 在第 85 天有 **8 个主河流域、65 个小河集水�
 
 ### 4 号主河流域的两块青色三角面
 
-第 85 天 07:30，这两格共存水 0.4359 m³。原先各摊在整张 625 m² 的坡面上。沿有两岸的槽底按纵坡重建后，同一份水只覆盖 25.23 m²，中间断面湿宽 0.72 米，槽底水深约 3.4 厘米。原两张三角面的中央均露地。第 86 天同一时刻、同一河段覆盖 22.65 m²。[同水量的前后对照和横断面](../../docs/water-evidence/6068-reach-sections/footprint.png)
+以下为湖床重新演化之前的河面重建记录。第 85 天 07:30，这两格共存水 0.4359 m³。原先各摊在整张 625 m² 的坡面上。沿有两岸的槽底按纵坡重建后，同一份水只覆盖 25.23 m²，中间断面湿宽 0.72 米，槽底水深约 3.4 厘米。原两张三角面的中央均露地。第 86 天同一时刻、同一河段覆盖 22.65 m²。[同水量的前后对照和横断面](../../docs/water-evidence/6068-reach-sections/footprint.png)
 
 上方浅滩在 (39175, −22558.33) 仍有约 2 厘米水深。调查河路只碰到它的角点，因此显示为「其他地表水」。横过另一个 50 米内部断面的实测流量为 0.4380 m³/s，原先下游出现约 16 米的露地。游戏在界面两侧相距 20 厘米处均读到约 2.94 厘米水深。岩土网格限制了局部岸线的细节。[实色分类](../../docs/water-evidence/6068-reach-sections/day85-classified.png) · [游戏人眼视角](../../docs/water-evidence/6068-reach-sections/game-edge.png) · [两日读数](../../docs/water-evidence/6068-reach-sections/measurements.json)
 
 ### 6068 岛 1 的跨日对照
 
-下列统计和截图留作格式 7 的历史基线。格式 8 的断面与湿面读数见上一节。
+下列统计和截图留作旧床面的历史基线。本次重生成后的水深与形状见[同机位验收](../../docs/water-evidence/6068-lakebed-deposition/README.md)。
 
 水域类型默认全部可见。第 85 天有两种人为断口已分别核对。旧分类仅标记直接碰到调查河路顶点的面，导致同一水力单元内有 10,352 条实际相通的湿边一侧标河、另一侧标“其他地表水”。改为沿真实共享湿边识别后，这种接缝为 0。另有四处大湖在源数据中各自连通，旧网页先舍入两份高程再相减，把它们显示成六块。现在按源精度先求每个角点的湖口高差，网页的四块分别与四处源湖对应。
 
@@ -71,12 +71,12 @@ seed42 的 6068 岛 1 在第 85 天有 **8 个主河流域、65 个小河集水�
 $py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
 Push-Location extern/skyisle-gen
 try {
-    & $py core/build.py --extension-dir ../../build/water-view-banks-native
+    & $py core/build.py --extension-dir ../../build/water-view-lakebed-native
     if ($LASTEXITCODE) { throw "水系内核编译失败" }
 } finally {
     Pop-Location
 }
-& $py tools/water-view/serve.py --out build/river-bank-repair-20261126/release-worlds --native-dir build/water-view-banks-native --port 8644
+& $py tools/water-view/serve.py --out build/river-bank-repair-20261126/release-worlds --native-dir build/water-view-lakebed-native --port 8644
 ```
 
 本机验证入口使用 8644。前台启动的服务可在自己的终端用 Ctrl+C 停止。服务运行期间若需并行编译，可在两处改用新的扩展目录，并选择空闲端口。使用标准扩展的工作区可在生成器根运行 `core/build.py`，启动时省略 `--native-dir`。
@@ -87,13 +87,13 @@ try {
 
 | 种子 | 岛群 / 岛 | 当刻可核对的内容 |
 | --- | --- | --- |
-| 42 | [6068 / 1](http://127.0.0.1:8644/water.html?run=seed42&node=6068&island=1&year=0&day=85&seconds=27000&pipe=480&view=side) | 剧情检查点登记 533 条通路，242 条出流，291 条存水且零出流。 |
+| 42 | [6068 / 1](http://127.0.0.1:8644/water.html?run=seed42&node=6068&island=1&year=0&day=85&seconds=27000&pipe=561&view=side) | 剧情检查点登记 568 条通路，254 条出流，314 条存水且零出流。 |
 | 42 | [6320 / 0](http://127.0.0.1:8644/water.html?run=seed42&node=6320&island=0&year=0&day=85&seconds=27000) | 山湖两个固定点水深 10.506 m 和 4.063 m，307 条登记通路。 |
 | 42 | [3773 / 0](http://127.0.0.1:8644/water.html?run=seed42&node=3773&island=0&year=0&day=85&seconds=27000) | 湿润岛原湖位水深 19.332 m，566 条登记通路。 |
 | 2026 | [6312 / 0](http://127.0.0.1:8644/water.html?run=seed2026&node=6312&island=0&year=0&day=85&seconds=27000) | 偏干岛两个固定点水深 3.534 cm 和 0.509 cm，658 条登记通路。 |
 
 后三岛的历史开局帧保留地表水头、库存与边流量，逐通路库存与当刻返流均缺测。在这些岛上仍可点两端和地表湿面。等效通路仅登记端点与等效长度，虚线表示连通，中间走向与埋深未知。覆盖河床分散入渗的通路显示登记代表点，只追踪泉口侧的地表过水边。弥散地下水没有逐线几何。
 
-6068 岛 1 的通路 480 从顶点 1238174 落水，到顶点 1243146 返泉。生成器坐标按 X、高程 Y、Z 排列，单位为米。两端分别为 `(27450, 1248.715389, -14100)`、`(27450, 1239.533630, -14000)`。等效长度 100.529309 m，等效方形断面边长 1.21 m，当刻存水 5.445530 m³，泉口流量 +1.013663789 m³/s。网页与原生检查点观测逐项相符，在浏览器中核对了俯视、侧视、岛底和两个图层开关。[实际侧视截图](../../docs/water-evidence/20261129-water-3d/6068-side.png)
+此前床面的 6068 岛 1 通路 480 从顶点 1238174 落水，到顶点 1243146 返泉。生成器坐标按 X、高程 Y、Z 排列，单位为米。两端分别为 `(27450, 1248.715389, -14100)`、`(27450, 1239.533630, -14000)`。等效长度 100.529309 m，等效方形断面边长 1.21 m，当刻存水 5.445530 m³，泉口流量 +1.013663789 m³/s。网页与原生检查点观测逐项相符，在浏览器中核对了俯视、侧视、岛底和两个图层开关。[实际侧视截图](../../docs/water-evidence/20261129-water-3d/6068-side.png)
 
-上述五个地表固定点使用既有四岛验收记录的坐标，分别从本页点击水面读回。另在没有登记快照的 seed42 群 4625 岛 79 实测了统一入口。该小岛同刻返回 164 个床面三角形，湿面和登记通路数均为零。[坐标与逐点读数](../../docs/water-evidence/20261129-water-3d/observations.json)
+历史记录中的五个地表固定点使用当时四岛验收的坐标，分别从本页点击水面读回。另在没有登记快照的 seed42 群 4625 岛 79 实测了统一入口。该小岛同刻返回 164 个床面三角形，湿面和登记通路数均为零。[坐标与逐点读数](../../docs/water-evidence/20261129-water-3d/observations.json)
