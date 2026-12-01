@@ -3691,7 +3691,9 @@
         "docs/SEED42-RIVERS.md",
         "src/world/world_session.cpp",
         "docs/water-evidence/20261128-unified-source/6068-player-view.png",
-        "docs/water-evidence/20261128-unified-source/island-review.html"
+        "docs/water-evidence/20261128-unified-source/island-review.html",
+        "extern/skyisle-gen/core/src/island/watershed_direct.cpp",
+        "tools/terrain-sample/acceptance.json"
       ],
       "since": "e133"
     },
@@ -3723,7 +3725,9 @@
         "extern/skyisle-gen/tests/water_network_render.test.cjs",
         "tools/water-view/README.md",
         "tools/water-view/serve.py",
-        "docs/water-evidence/20261129-water-3d/observations.json"
+        "docs/water-evidence/20261129-water-3d/observations.json",
+        "game/tools/terrain_sample.tscn",
+        "tools/terrain-sample/README.md"
       ],
       "since": "e134"
     }
@@ -14152,6 +14156,17 @@
       "chain": "island-water-3d",
       "nodes": ["island-water-view", "island-water-observation", "island-watershed-source", "skyisle-core"],
       "info": {"created": [], "reused": ["island-watershed-source", "skyisle-core"], "updated": ["island-water-observation", "island-water-view"]}
+    },
+    {
+      "id": "e138",
+      "type": "extend",
+      "date": "2026-12-01",
+      "title": "在游戏和岛群调试台验收同一座快速成形岛",
+      "summary": "正式剧情之外可选择 6068 岛 1 候选，直接求两个构造阶段的岩土与水沙。二维读取群栅格，三维、游戏和 M 地图按原天气续算。两个实际历日核对三个固定站位和地形碰撞。全星磁盘上限、洞穴实形及局部地貌的尺度稳定性仍待后续验证。",
+      "commits": "生成器 5bf180b、9495d2a，主库 735a5b3",
+      "chain": "island-water-3d",
+      "nodes": ["island-water-view", "island-water-observation", "island-watershed-source", "skyisle-core", "world-map"],
+      "info": {"created": [], "reused": ["island-water-observation", "world-map"], "updated": ["island-water-view", "island-watershed-source", "skyisle-core"]}
     }
   ],
   "aliases": {

@@ -1,0 +1,251 @@
+{
+  "seed": 42,
+  "group": 6068,
+  "detailed_islands": [
+    1
+  ],
+  "whole_island_in_routing": true,
+  "model_scope": "两个构造阶段内按稳定接收边计算，侵蚀后重查水路；未求逐事件的长期崩塌与侧蚀史",
+  "survey_windows_m": [
+    [
+      22850,
+      -25750,
+      23550,
+      -25050
+    ],
+    [
+      23950,
+      -33100,
+      25450,
+      -31700
+    ]
+  ],
+  "reference_slope_spacing_m": 50,
+  "candidate_slope_spacing_m": 12.5,
+  "package_bytes": 30506883,
+  "files_bytes": {
+    "terrain.bin": 8583115,
+    "watershed/bed-1.bin": 10129586,
+    "watershed/state-1.bin": 2502122,
+    "watershed/weather.bin": 22380
+  },
+  "same_grid_raw_bytes": 51589192,
+  "same_bed_legacy_bytes": 12854153,
+  "source_sha256": {
+    "terrain.bin": "a6a993f36c37bd8bfe1e522b3f4b417f6746a1e7c8880bef99dbffe9b3d91bcb",
+    "watershed/bed-1.bin": "d882cdf5fb4989bf6d79a0b6e3de8b6d5c491b12e9eb5d93c52b03e28a1d170d",
+    "watershed/state-1.bin": "60ce53fd9fc382713cf16f5dbb0abc3fe61d40da4e48ed8b49a2a3426738fb44",
+    "watershed/weather.bin": "04f684fc903da52b2bb0ac20077328daf4443ea3ce6f07a902922b7a7b69f671"
+  },
+  "cold_repeat": {
+    "executable_sha256": "b158f36b1fd48c5cf4c1a70f8cf35024d6749165adffeafe791d40e9fb5487d8",
+    "bed_sha256": "d882cdf5fb4989bf6d79a0b6e3de8b6d5c491b12e9eb5d93c52b03e28a1d170d",
+    "weather_sha256": "04f684fc903da52b2bb0ac20077328daf4443ea3ce6f07a902922b7a7b69f671",
+    "cold": [
+      {
+        "island": 1,
+        "vertices": 186911,
+        "triangles": 372478,
+        "structural_epochs": 2,
+        "bed_ready_elapsed_s": 152.07356000004802,
+        "rock_eroded_m3": 13758928727.237411,
+        "weathered_m3": 4800852456.6355715,
+        "bed_export_m3": 4568018242.407952,
+        "fines_export_m3": 7337336740.04517,
+        "dissolved_m3": 4587526323.379684,
+        "loose_solid_change_m3": 2066899878.040176,
+        "solid_residual_m3": 4.76837158203125e-07,
+        "weather_replay_s": 1.0278495999518782
+      }
+    ]
+  },
+  "formation": {
+    "island": 1,
+    "vertices": 186911,
+    "triangles": 372478,
+    "structural_epochs": 2,
+    "bed_ready_elapsed_s": 108.65660069999285,
+    "rock_eroded_m3": 13758928727.237411,
+    "weathered_m3": 4800852456.6355715,
+    "bed_export_m3": 4568018242.407952,
+    "fines_export_m3": 7337336740.04517,
+    "dissolved_m3": 4587526323.379684,
+    "loose_solid_change_m3": 2066899878.040176,
+    "solid_residual_m3": 4.76837158203125e-07,
+    "weather_replay_s": 2392.446182499989
+  },
+  "grid_http_land_cells": 357219,
+  "water": {
+    "85": {
+      "seconds": 27000,
+      "hydraulic_cells": 105798,
+      "lake_area_class_count": 2,
+      "stations": [
+        {
+          "x": 23208.33333333333,
+          "z": -25425.0,
+          "place": "坡面",
+          "web_bed_m": 1240.7700531345663,
+          "game_bed_m": 1240.77005313457,
+          "web_depth_m": 0.0,
+          "game_depth_m": 0.0,
+          "collision_y_m": 1240.76965332031
+        },
+        {
+          "x": 25075.0,
+          "z": -32393.75,
+          "place": "河槽",
+          "web_bed_m": 1153.527851253667,
+          "game_bed_m": 1153.52785125367,
+          "web_depth_m": 1.6879209634701056,
+          "game_depth_m": 1.68792096347011,
+          "collision_y_m": 1153.52783203125
+        },
+        {
+          "x": 24443.75,
+          "z": -32293.75,
+          "place": "原洼地出口",
+          "web_bed_m": 1148.3438600778006,
+          "game_bed_m": 1148.3438600778,
+          "web_depth_m": 0.0,
+          "game_depth_m": 0.0,
+          "collision_y_m": 1148.34387207031
+        }
+      ],
+      "game_map_depth_checked_tolerance_m": 0.002
+    },
+    "86": {
+      "seconds": 27000,
+      "hydraulic_cells": 105798,
+      "lake_area_class_count": 5,
+      "stations": [
+        {
+          "x": 23208.33333333333,
+          "z": -25425.0,
+          "place": "坡面",
+          "web_bed_m": 1240.7700531345663,
+          "game_bed_m": 1240.77005313457,
+          "web_depth_m": 0.0,
+          "game_depth_m": 0.0,
+          "collision_y_m": 1240.76965332031
+        },
+        {
+          "x": 25075.0,
+          "z": -32393.75,
+          "place": "河槽",
+          "web_bed_m": 1153.527851253667,
+          "game_bed_m": 1153.52785125367,
+          "web_depth_m": 1.892399702441935,
+          "game_depth_m": 1.89239970244194,
+          "collision_y_m": 1153.52783203125
+        },
+        {
+          "x": 24443.75,
+          "z": -32293.75,
+          "place": "原洼地出口",
+          "web_bed_m": 1148.3438600778006,
+          "game_bed_m": 1148.3438600778,
+          "web_depth_m": 0.0,
+          "game_depth_m": 0.0,
+          "collision_y_m": 1148.34387207031
+        }
+      ],
+      "game_map_depth_checked_tolerance_m": 0.002
+    }
+  },
+  "live_game": {
+    "end_day": 85.3129861111111,
+    "entry_s": 5.296,
+    "errors": 0,
+    "start_day": 85.3126736111111,
+    "walked_m": 2.75430512428284
+  },
+  "opening_surveyed_flow_near_spawn": {
+    "x": 24721.597513353376,
+    "z": -32393.75,
+    "opening_depth_m": 0.4222576048404107,
+    "distance_to_spawn_m": 93.5038110423499,
+    "selection": "距出生点最近的开阔河道湿面代表点，代表点水深至少一厘米；按实际第85天07:30选择"
+  },
+  "river_station_water_class": "两日均属于小型洼地蓄水",
+  "terrain_contrast": {
+    "reference": {
+      "beds_m": {
+        "坡面": 1296.8039660354746,
+        "河槽": 1146.236615361498,
+        "原洼地出口": 1145.672674698476,
+        "河槽横向 -12.5 m": 1146.361812102573,
+        "河槽横向 +12.5 m": 1147.5121386486917,
+        "原湖内固定点": 1132.2742281354604
+      },
+      "outlet": {
+        "spill_m": 1145.6726746984762,
+        "unique_saddle_xz_m": [
+          24443.75,
+          -32293.750000000015
+        ],
+        "vertices_at_spill": 1
+      }
+    },
+    "candidate": {
+      "beds_m": {
+        "坡面": 1240.7700531345663,
+        "河槽": 1153.527851253667,
+        "原洼地出口": 1148.3438600778006,
+        "河槽横向 -12.5 m": 1155.5598394864533,
+        "河槽横向 +12.5 m": 1153.1951524921644,
+        "原湖内固定点": 1135.381690758792
+      },
+      "outlet": {
+        "spill_m": 1146.5947197427408,
+        "unique_saddle_xz_m": null,
+        "vertices_at_spill": 456
+      }
+    },
+    "candidate_25m": {
+      "beds_m": {
+        "坡面": 1242.7207935336207,
+        "河槽": 1154.258877702288,
+        "原洼地出口": 1147.0295724980497,
+        "河槽横向 -12.5 m": 1153.9683738696526,
+        "河槽横向 +12.5 m": 1153.4570477625077,
+        "原湖内固定点": 1144.973038165216
+      },
+      "outlet": {
+        "spill_m": 1146.54431416355,
+        "unique_saddle_xz_m": null,
+        "vertices_at_spill": 103
+      }
+    }
+  },
+  "verification": {
+    "seeds": [
+      42,
+      7,
+      2026
+    ],
+    "hard_failures": [
+      0,
+      0,
+      0
+    ],
+    "soft_failures": [
+      0,
+      0,
+      0
+    ],
+    "existing_pytest_failures_reproduced_on": "b4d63c7",
+    "known_failures": {
+      "test_float_bounds_and_is_float": 3,
+      "test_old_bridge_keys_make_no_bridges": 3,
+      "test_generate_p6b_manage": 1
+    }
+  },
+  "committed_cold_reproduction": {
+    "generator_commit": "9495d2a",
+    "bed_ready_s": 109.57183780008927,
+    "bed_sha256": "d882cdf5fb4989bf6d79a0b6e3de8b6d5c491b12e9eb5d93c52b03e28a1d170d",
+    "weather_sha256": "04f684fc903da52b2bb0ac20077328daf4443ea3ce6f07a902922b7a7b69f671",
+    "producer_binary_sha256": "36f49df88d2b4e139d0bf112c64e5d3256d17096e1e7dd46a05460ed3194e058"
+  }
+}

@@ -1,0 +1,16 @@
+[gd_scene load_steps=3 format=3 uid="uid://dt2nu6es16mta"]
+
+[ext_resource type="PackedScene" path="res://world_seed42.tscn" id="1_world"]
+[ext_resource type="Script" path="res://tools/terrain_sample.gd" id="2_review"]
+
+[node name="TerrainSample" instance=ExtResource("1_world")]
+
+[node name="World" parent="." index="4"]
+data_dir = "res://planet/terrain-sample/groups/6068"
+
+[node name="GroupProvider" parent="." index="5"]
+repo_dir = "res://planet/terrain-sample/groups"
+prefetch = false
+
+[node name="Review" type="Node" parent="." index="0"]
+script = ExtResource("2_review")

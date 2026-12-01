@@ -1,0 +1,159 @@
+"""用正式制包入口为水系调试台和可步行的游戏场景生成同一份候选岛。"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import tomllib
+import zlib
+
+ROOT = Path(__file__).resolve().parents[2]
+GEN = ROOT / "extern/skyisle-gen"
+PROFILE = GEN / "config/watershed_terrain_sample.toml"
+OUTPUT = ROOT / "build/terrain-sample"
+RUN = ROOT / "build/river-bank-repair-20261126/release-worlds/seed42"
+RUN_NAME = "seed42-terrain"
+SHIPPED = ROOT/"game/planet/terrain-sample/groups/6068"
+
+
+def sample_config():
+    raw = (ROOT/"game/planet/seed42/config.tsv").read_text(encoding="utf-8")
+    profile = tomllib.loads(PROFILE.read_text(encoding="utf-8"))["island"]
+    changes = {}
+    for section, fields in profile.items():
+        for key, value in fields.items():
+            field = f"{section}.{key}"
+            kind = "vec" if isinstance(value, list) else "num"
+            data = ",".join(str(float(v)) for v in value) if kind == "vec" else str(float(value))
+            changes[field] = "\t".join(("island", kind, field, data))
+    lines = []
+    for line in raw.splitlines():
+        parts = line.split("\t")
+        lines.append(changes.pop(parts[2], line) if len(parts) == 4 and parts[0] == "island" else line)
+    return "\n".join([*lines, *changes.values(), ""])
+
+
+def verify_package(group, config):
+    stamp = json.loads((group/"stamp.json").read_bytes())
+    world = json.loads((group/"world.json").read_bytes())
+    if ([x["island"] for x in stamp["direct_formation"]] != [1] or stamp["node"] != 6068 or stamp["run"]["seed"] != 42
+            or stamp["run"]["config_sha1"] != hashlib.sha1(config).hexdigest()
+            or world["hydro"]["watershed_source_islands"] != [1] or world["hydro"]["watershed_calendar_day"] != 85.3125):
+        raise ValueError("候选包的岛号、配置或开局历日与样板不同")
+    archive = group/"watershed"
+    if (archive/"config.tsv").read_text("utf-8") != config.decode():
+        raise ValueError("水情与制包配置不同")
+    crc = []
+    for name, magic in (("bed-1.bin", b"ZWB2"), ("weather.bin", b"ZWW1"), ("state-1.bin", b"ZWC1")):
+        raw = (archive/name).read_bytes()
+        tag, node, signature, length = struct.unpack_from("<4sq40sI", raw)
+        if (tag, node, signature.decode()) != (magic, 6068, stamp["run"]["island_sha1"]):
+            raise ValueError(f"{name} 与样板源不符，请核对 Git LFS 实体")
+        if tag == b"ZWC1":
+            payload = zlib.decompress(raw[56:])
+            if len(payload) != length or struct.unpack_from("<iIIid", payload) != (1, *crc, 85, 27000.):
+                raise ValueError("检查点与实际床面、天气或历日不符")
+        else:
+            crc.append(zlib.crc32(raw))
+    return stamp
+
+
+def link_input(source, target):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        if source.samefile(target):
+            with tempfile.NamedTemporaryFile(dir=target.parent, delete=False) as copied:
+                with source.open("rb") as original:
+                    shutil.copyfileobj(original, copied)
+            os.replace(copied.name, target)
+            return
+        if target.read_bytes() == source.read_bytes():
+            return
+        raise ValueError(f"已有不同的行星输入，请选新的样板目录：{target}")
+    shutil.copyfile(source, target)
+
+
+def publish_web(output, planet_run, group, stamp):
+    # Only immutable upstream planet stages are shared. All island products,
+    # dates and web caches have a separate location from the original run.
+    sys.path.insert(0, str(GEN))
+    import skyisle_gen
+    if (output/"native").is_dir():
+        skyisle_gen.__path__.insert(0, str(output/"native"))
+    from skyisle_gen.cli import _ctx_from_run, main as skyisle
+    from skyisle_gen.island import with_island_profile, resolve_island_settings
+    from skyisle_gen.web.water_source import matches_manifest
+    known = json.loads((ROOT/"tools/water-view/sources.json").read_bytes())["runs"]["seed42"]
+    if not (planet_run/"manifest.json").is_file():
+        planet_run = output/"planet-input"/"seed42"
+        if not (planet_run/"manifest.json").is_file():
+            if skyisle(["run", "--seed", "42", "--upto", "9", "--out", str(planet_run.parent)]):
+                raise RuntimeError("无法重建样板所用行星")
+    if not matches_manifest(planet_run/"manifest.json", known):
+        raise ValueError("输入与登记的 seed42 行星阶段指纹不符")
+    run = output/"web"/RUN_NAME
+    for item in ("config.resolved.toml", "manifest.json"):
+        link_input(planet_run/item, run/item)
+    for stage in sorted(planet_run.glob("s[0-9][0-9]_*")):
+        for path in stage.iterdir():
+            if path.is_file() and path.suffix in (".json", ".npz"):
+                link_input(path, run/stage.name/path.name)
+    ctx = _ctx_from_run(str(run))
+    from overview import write_overview
+    write_overview(ctx, group, stamp)
+    ctx = with_island_profile(ctx, GEN/"config/watershed_group.toml")
+    cfg = resolve_island_settings(with_island_profile(ctx, PROFILE)).island
+    signature = hashlib.sha256(json.dumps(cfg, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    review = json.loads((ROOT/"game/tools/terrain_sample_points.json").read_bytes())
+    catalog = {"settings_sha256": signature, "runs": {RUN_NAME: {
+        "manifest_sha256": hashlib.sha256((run/"manifest.json").read_bytes()).hexdigest(),
+        "profile": os.path.relpath(PROFILE, output), "groups": os.path.relpath(group.parent, output),
+        "review": review, "source_label": "快速地貌样板", "island_sha1": stamp["run"]["island_sha1"]}}}
+    (output/"sources.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=OUTPUT)
+    parser.add_argument("--planet-run", type=Path, default=RUN)
+    parser.add_argument("--publish-existing", action="store_true", help="只登记已按这份配置生成的候选包")
+    parser.add_argument("--use-shipped", action="store_true", help="从随游戏提供的候选岛准备网页，不重新计算地貌和水情")
+    parser.add_argument("--install", action="store_true", help="首次安装候选岛到游戏的样板目录")
+    args = parser.parse_args()
+    output = args.out.resolve()
+    if output == ROOT or output.is_relative_to(ROOT/"game"):
+        parser.error("请使用独立的样板输出目录")
+    output.mkdir(parents=True, exist_ok=True)
+    group = SHIPPED if args.use_shipped else output/"groups/6068"
+    config = output/"config.tsv"
+    data = sample_config().encode()
+    if not args.publish_existing and not args.use_shipped:
+        config.write_bytes(data)
+        subprocess.run([str(ROOT/"cmake-build-debug/zhouzhu_gen.exe"), "group", "--config", str(config),
+                        "--seed", "42", "--node", "6068", "--watershed-island", "1", "--out", str(group),
+                        "--lod-layout", str(ROOT/"game/planet/seed42/lods.bin"), "--calendar-day", "85.3125"],
+                       cwd=ROOT, check=True)
+    stamp = verify_package(group, data)
+    if args.install and group != SHIPPED:
+        if SHIPPED.exists():
+            files = sorted(p.relative_to(group) for p in group.rglob("*") if p.is_file())
+            if any(not (SHIPPED/f).is_file() or (group/f).read_bytes() != (SHIPPED/f).read_bytes() for f in files):
+                parser.error("游戏样板目录已有另一份产物。请先核对两个包，再决定替换")
+        else:
+            SHIPPED.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=SHIPPED.parent) as parent:
+                new = Path(parent)/"candidate"
+                shutil.copytree(group, new)
+                new.rename(SHIPPED)
+        group = SHIPPED
+    publish_web(output, args.planet_run.resolve(), group, stamp)
+    print(group)
+
+
+if __name__ == "__main__":
+    main()

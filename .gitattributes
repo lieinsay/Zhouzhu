@@ -4,6 +4,10 @@ game/planet/seed42/groups/*/watershed/*.bin filter=lfs diff=lfs merge=lfs -text
 game/planet/seed42/groups/*/*.tsv text eol=lf
 game/planet/seed42/groups/*/watershed/config.tsv text eol=lf
 game/planet/seed42/lods.bin filter=lfs diff=lfs merge=lfs -text
+game/planet/terrain-sample/groups/*/terrain.bin filter=lfs diff=lfs merge=lfs -text
+game/planet/terrain-sample/groups/*/watershed/*.bin filter=lfs diff=lfs merge=lfs -text
+game/planet/terrain-sample/groups/*/*.tsv text eol=lf
+game/planet/terrain-sample/groups/*/watershed/config.tsv text eol=lf
 
 # 正式美术按原始字节保存；避免换行转换破坏已登记的模型/来源指纹。
 assets/art/** -text
