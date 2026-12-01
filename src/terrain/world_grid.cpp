@@ -1,4 +1,5 @@
 #include "world_grid.h"
+#include "support/inflate.h"
 
 #include <algorithm>
 #include <cmath>
@@ -158,6 +159,15 @@ int WorldGrid::patch_at(double p_x, double p_z) const {
 }
 
 bool parse_world_grid(const uint8_t *p_data, size_t p_size, WorldGrid &r_grid, std::string &r_error) {
+    if (p_data && p_size>=4 && !std::memcmp(p_data,"ZZG1",4)) {
+        uint64_t size=0;
+        if (p_size>=12) std::memcpy(&size,p_data+4,sizeof(size));
+        if (size<40 || size>UINT32_MAX) { r_error="压缩地形包长度无效";return false; }
+        std::vector<uint8_t> grid;
+        if (!zlib_inflate(p_data+12,p_size-12,grid,size_t(size),r_error)) return false;
+        if (std::memcmp(grid.data(),"ZZWG",4)) { r_error="压缩地形包里缺少原生栅格";return false; }
+        return parse_world_grid(grid.data(),grid.size(),r_grid,r_error);
+    }
     Reader in{ p_data, p_size };
     char magic[4];
     uint32_t version = 0, rows = 0, cols = 0;

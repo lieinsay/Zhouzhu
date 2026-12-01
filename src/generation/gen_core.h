@@ -97,7 +97,7 @@ struct GroupTimes {
 };
 bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &p_out_dir, const std::string &p_lod_dir, const std::string &p_config_file,
         GenStatus *p_status, double p_p0, double p_p1, GroupTimes &r_times, std::string &r_error, const std::vector<double> &p_lod_resolutions = {},
-        double p_calendar_day = 0.0);
+        double p_calendar_day = 0.0, int p_watershed_island = -1);
 // 一群的粗版（地形 + 水系 + 四季与一年的逐日天气，不跑资源、聚落：同 skyisle island lod）→ <lod_dir>/<节点>.wx、<节点>.bin
 bool make_lod(const PlanetState &p_planet, int64_t p_node, const std::string &p_lod_dir, double &r_seconds, std::string &r_error);
 

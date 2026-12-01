@@ -47,6 +47,7 @@ struct GroupFiles {
     std::string terrain_bin, world_json, sites_tsv, resources_tsv, weather_tsv, rivers_tsv, lakes_tsv;
 };
 GroupFiles group_files(const skyisle::island::Group &p_group, const GroupMeta &p_meta);
+std::string compact_terrain_bin(const std::string &grid);
 
 // ---------------------------------------------------------------- 粗版（lods.bin 的一条：export_planet.encode_lod / write_lods）
 struct LodEntry {

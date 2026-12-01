@@ -25,6 +25,35 @@ void put_series(std::string &bytes, const std::vector<double> &values) {
     if (!values.empty()) bytes.append(reinterpret_cast<const char *>(values.data()), values.size() * sizeof(double));
 }
 
+// ZWB2 retains all original fields. Adjacent records contribute the same
+// byte lane to a deflate block; counts stay in place to delimit each array.
+void reorder_bed(uint8_t *data,size_t size,bool restore) {
+    size_t at=2*sizeof(int32_t)+2*sizeof(double)+1+9*sizeof(double);
+    auto count=[&]() {
+        if (at>size || size-at<4) throw std::invalid_argument("流域列块的数量被截断");
+        uint32_t n;std::memcpy(&n,data+at,4);at+=4;return n;
+    };
+    std::vector<uint8_t> block;
+    auto array=[&](size_t n,size_t width,bool reorder) {
+        if (n>(size-at)/width) throw std::invalid_argument("流域列块超出床面文件");
+        auto *p=data+at;at+=n*width;
+        if (!reorder) return;
+        while (n) {
+            const size_t length=std::min<size_t>(n,4096);
+            block.assign(p,p+length*width);
+            for (size_t b=0;b<width;++b) for (size_t i=0;i<length;++i) {
+                if (restore) p[i*width+b]=block[b*length+i]; else p[b*length+i]=block[i*width+b];
+            }
+            p+=length*width;n-=length;
+        }
+    };
+    array(count(),8,false);array(count(),8,false);
+    array(count(),84,true);array(count(),8,true);
+    count(); // Number of fan cells. The variable perimeter records consist entirely of int32 words.
+    if ((size-at)%4) throw std::invalid_argument("流域周界列块长度无效");
+    array((size-at)/4,4,true);
+}
+
 // 文件头独立于压缩体，读 PCK 和读磁盘均可用同一接口。模型资料使用与 terrain.bin 相同的小端约定。
 std::string pack(const char *magic, int64_t group, const GenConfig &config, const std::string &raw) {
     if (config.island_sha1.size() != 40) throw std::invalid_argument("流域数据缺少岛群配置散列");
@@ -57,6 +86,7 @@ public:
         if (source_group != group || !raw_size) throw std::invalid_argument("流域数据的岛群编号或长度无效");
         std::string error;
         if (!zlib_inflate(data+header, size-header, payload, raw_size, error)) throw std::invalid_argument(error);
+        if (std::memcmp(magic,"ZWB2",4)==0) reorder_bed(payload.data(),payload.size(),true);
     }
     template<class T> T read() {
         require(1, sizeof(T));
@@ -115,11 +145,15 @@ std::string watershed_bed_bin(const isl::WatershedBed &bed, int64_t group, const
         put(raw, count32(c.vertices.size()));
         for (int v : c.vertices) put(raw,int32_t(v));
     }
+    if (config.island.get("watershed.compact_files",0)!=0) {
+        reorder_bed(reinterpret_cast<uint8_t*>(raw.data()),raw.size(),false);
+        return pack("ZWB2",group,config,raw);
+    }
     return pack("ZWB1", group, config, raw);
 }
 
 isl::WatershedBed read_watershed_bed(const uint8_t *data, size_t size, int64_t group, int island, const GenConfig &config) {
-    Reader r(data,size,"ZWB1",group,config);
+    Reader r(data,size,data && size>=4 && std::memcmp(data,"ZWB2",4)==0?"ZWB2":"ZWB1",group,config);
     isl::WatershedBed bed;
     auto &m = bed.terrain;
     m.island = r.read<int32_t>();

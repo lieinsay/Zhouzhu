@@ -371,7 +371,7 @@ isl::WeatherYear group_weather_year(const GenConfig &cfg, uint64_t seed, int nod
 
 bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &p_out_dir, const std::string &p_lod_dir, const std::string &p_config_file,
         GenStatus *p_status, double p_p0, double p_p1, GroupTimes &r_times, std::string &r_error, const std::vector<double> &p_lod_resolutions,
-        double p_calendar_day) {
+        double p_calendar_day, int p_watershed_island) {
     const GenConfig &cfg = p_planet.config;
     const int64_t n_nodes = int64_t(p_planet.world.islands.n());
     if (p_node < 0 || p_node >= n_nodes) {
@@ -410,6 +410,12 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
         uint32_t weather_checksum = 0;
         std::optional<isl::LocalWaterForcing> extended_weather;
         isl::GenerationOptions options;
+        if (p_watershed_island>=0) {
+            if (!cfg.generates_watersheds()) throw std::invalid_argument("指定精细岛需要流域配置");
+            options.watershed_rock_islands=std::vector<int>{p_watershed_island};
+        }
+        Json formation=Json::arr();
+        const bool direct=cfg.island.get("watershed.direct_formation",0)!=0;
         size_t island_index=0, island_count=0;
         const auto report_island = [&](int island, const std::string &detail) {
             if (!p_status) return;
@@ -425,7 +431,7 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
             report_island(island, "地貌加密 " + std::to_string(refinement) + " 倍，已演化 " + std::to_string(int64_t(years)) + " 年");
         };
         options.receive_watershed_bed = [&meta, &dir, &save, &extended_weather, &cfg, &weather_checksum, &report_island,
-                p_calendar_day, p_node, p_status](const isl::Group &group, const isl::WatershedBed &bed, const isl::LocalWaterForcing &source) {
+                &formation,direct,t0,p_calendar_day, p_node, p_status](const isl::Group &group, const isl::WatershedBed &bed, const isl::LocalWaterForcing &source) {
             if (meta.watershed_islands.empty()) {
                 fs::create_directories(dir);
                 save("config.tsv", cfg.text);
@@ -438,17 +444,37 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
             }
             const auto &weather = extended_weather ? *extended_weather : source;
             const int island = bed.terrain.island;
+            Json measurement=Json::obj();
+            if (direct) {
+                measurement.set("island",island);
+                measurement.set("vertices",int64_t(bed.terrain.nodes.size()));
+                measurement.set("triangles",int64_t(bed.terrain.triangles.size()));
+                measurement.set("structural_epochs",bed.solid.steps);
+                measurement.set("bed_ready_elapsed_s",now_s()-t0);
+                measurement.set("rock_eroded_m3",bed.solid.fluvial);
+                measurement.set("weathered_m3",bed.solid.weather);
+                measurement.set("bed_export_m3",bed.solid.bed_out);
+                measurement.set("fines_export_m3",bed.solid.fines_out);
+                measurement.set("dissolved_m3",bed.solid.dissolved);
+                measurement.set("loose_solid_change_m3",bed.solid.soil1-bed.solid.soil0);
+                measurement.set("solid_residual_m3",bed.solid.residual);
+            }
             report_island(island, "保存成熟岩土");
             const auto suffix = "-" + std::to_string(island) + ".bin";
             const auto bed_checksum = save("bed" + suffix, gen_export::watershed_bed_bin(bed,p_node,cfg));
             const int day = int(p_calendar_day);
             const auto at = isl::watershed_moment(cfg.island, day, (p_calendar_day-day)*weather.day_seconds);
             auto state = isl::prepare_watershed_replay(bed.terrain,bed.forming_config,at);
+            const double water_start=now_s();
             std::function<void(int,double,double)> replay_progress;
             if (p_status) replay_progress = [&](int date,double,double) {
                 report_island(island, "水文回放到第 " + std::to_string(date) + " 天");
             };
             isl::seek_watershed(state,bed.forming_config,weather,at,replay_progress);
+            if (direct) {
+                measurement.set("weather_replay_s",now_s()-water_start);
+                formation.push(std::move(measurement));
+            }
             gen_export::project_watershed_grid(group,state,meta);
             save("state" + suffix, gen_export::watershed_checkpoint_bin(state,p_node,cfg,bed_checksum,weather_checksum));
             meta.watershed_islands.push_back(island);
@@ -470,7 +496,8 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
         if (p_status) {
             p_status->progress("export", p_p0 + 0.6 * span, "导出岛群 #" + std::to_string(p_node));
         }
-        const gen_export::GroupFiles files = gen_export::group_files(group, meta);
+        auto files = gen_export::group_files(group, meta);
+        if (cfg.island.get("watershed.compact_files",0)!=0) files.terrain_bin=gen_export::compact_terrain_bin(files.terrain_bin);
         if (want_lod && detailed) {
             std::vector<uint8_t> covered(group.islands.size());
             for (int id:meta.watershed_islands) covered[id]=1;
@@ -513,6 +540,7 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
         stamp.set("node", p_node);
         stamp.set("created", now_iso());
         stamp.set("generator", generator_json());
+        if (direct) stamp.set("direct_formation",std::move(formation));
         Json run = Json::obj();
         run.set("config", p_config_file);
         run.set("seed", int64_t(p_planet.seed));

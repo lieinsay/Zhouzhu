@@ -754,6 +754,20 @@ void project_watershed_grid(const isl::Group &group, const isl::WatershedReplay 
     }
 }
 
+std::string compact_terrain_bin(const std::string &grid) {
+    if (grid.size()<40 || grid.compare(0,4,"ZZWG") || grid.size()>UINT32_MAX)
+        throw std::invalid_argument("压缩岛群地形需要有效的原生栅格");
+    std::string out("ZZG1",4);
+    put<uint64_t>(out,grid.size());
+    uLongf length=compressBound(uLong(grid.size()));
+    out.resize(12+length);
+    if (compress2(reinterpret_cast<Bytef*>(out.data()+12),&length,
+            reinterpret_cast<const Bytef*>(grid.data()),uLong(grid.size()),Z_BEST_SPEED)!=Z_OK)
+        throw std::runtime_error("压缩岛群栅格失败");
+    out.resize(12+length);
+    return out;
+}
+
 GroupFiles group_files(const isl::Group &g, const GroupMeta &m) {
     GroupFiles F;
     Raster R;

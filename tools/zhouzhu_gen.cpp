@@ -13,6 +13,7 @@
 //       同 tools/export_planet.py --near N --near-res 500 --near-radius 600 写出的 lods.bin；--out 缺省就地改写）
 // 输出（stdout）一行一件：节点、各段用时（秒）。
 #include <chrono>
+#include <charconv>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -222,12 +223,18 @@ int main(int argc, char **argv) {
             for (const auto &entry:entries) layout[entry.node].push_back(entry.res_m);
         }
         int failed = 0;
+        int selected_island=-1;
+        if (a.count("--watershed-island")) {
+            const auto& value=a["--watershed-island"];
+            const auto parsed=std::from_chars(value.data(),value.data()+value.size(),selected_island);
+            if (nodes.size()!=1 || parsed.ec!=std::errc{} || parsed.ptr!=value.data()+value.size() || selected_island<0) return usage();
+        }
         for (int64_t node : nodes) {
             const std::string out = a.count("--out-root") ? a["--out-root"] + "/" + std::to_string(node) : a["--out"];
             gen_core::GroupTimes t;
             auto &resolutions=layout[node];
             if (a.count("--lod-layout") && resolutions.empty()) resolutions.push_back(2000.);
-            if (!gen_core::make_group(*ps, node, out, a.count("--lod-dir") ? a["--lod-dir"] : std::string(), a["--config"], nullptr, 0.0, 1.0, t, error, resolutions, calendar_day)) {
+            if (!gen_core::make_group(*ps, node, out, a.count("--lod-dir") ? a["--lod-dir"] : std::string(), a["--config"], nullptr, 0.0, 1.0, t, error, resolutions, calendar_day,selected_island)) {
                 std::fprintf(stderr, "#%lld: %s\n", static_cast<long long>(node), error.c_str());
                 failed++;
                 continue;

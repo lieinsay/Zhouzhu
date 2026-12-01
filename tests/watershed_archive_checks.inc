@@ -147,6 +147,32 @@ void test_watershed_archive() try {
     weather.climate_rain_mm=1000.; weather.lapse_c_km=6.5;
     check_dry_passage_restart(bed,weather);
     const auto bytes=gen_export::watershed_bed_bin(bed,17,config);
+    {
+        auto compact=config;compact.island.num["watershed.compact_files"]=1;
+        const auto packed=gen_export::watershed_bed_bin(bed,17,compact);
+        const auto unpacked=gen_export::read_watershed_bed(reinterpret_cast<const uint8_t*>(packed.data()),packed.size(),17,0,compact);
+        check(packed.substr(0,4)=="ZWB2" && gen_export::watershed_bed_bin(unpacked,17,config)==bytes,
+              "紧凑床面经正式读取器还原后，旧格式每个字节相同");
+        const auto raw=synthetic_terrain_bin(41,51,100.,1500.);
+        const auto wrapped=gen_export::compact_terrain_bin(std::string(raw.begin(),raw.end()));
+        WorldGrid plain,small;
+        const auto* encoded=reinterpret_cast<const uint8_t*>(wrapped.data());
+        check(parse_world_grid(raw.data(),raw.size(),plain,error) && parse_world_grid(encoded,wrapped.size(),small,error) &&
+              small.height==plain.height && small.shore==plain.shore && small.island==plain.island,
+              "紧凑岛群栅格与原包的地面、岸线、岛号逐值一致");
+        check(!parse_world_grid(encoded,wrapped.size()-2,small,error) && small.height==plain.height,
+              "截断的紧凑地形载入失败，保留已载入网格");
+        auto first=bed.terrain, second=bed.terrain;
+        const auto direct=isl::direct_watershed_bed(first,bed.forming_config);
+        isl::direct_watershed_bed(second,bed.forming_config);
+        bool stable=first.nodes.size()==second.nodes.size();
+        for(size_t k=0;stable && k<first.nodes.size();++k) {
+            const auto& n=first.nodes[k];
+            stable=n.soil==second.nodes[k].soil && n.rock==second.nodes[k].rock && n.soil>=0 && n.rock>=n.floor;
+        }
+        check(stable && direct.steps==1 && direct.weather>0 && direct.fluvial+direct.bed_out>0 &&
+              std::abs(direct.residual)<1e-5,"快速床面在无构造事件时直接积分一段，冷热生成相同且物料闭合");
+    }
     const auto wx=gen_export::watershed_weather_bin(weather,17,config);
     const auto *data=reinterpret_cast<const uint8_t *>(bytes.data());
     auto restored=gen_export::read_watershed_bed(data,bytes.size(),17,0,config);
