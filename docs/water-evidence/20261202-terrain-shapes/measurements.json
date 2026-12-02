@@ -22,7 +22,13 @@
         "lakes": 0,
         "lake_wet_m2": 0.0
       },
-      "lake_to_other_wet_class_at_spill_m": 0.0
+      "lake_to_other_wet_class_at_spill_m": 0.0,
+      "full_spill_edge_shape": {
+        "full_edges": 0,
+        "through_vertices": 0,
+        "right_angle_vertices": 0,
+        "bearings_xz_deg": []
+      }
     },
     "island": {
       "cells": 105798,
@@ -105,7 +111,13 @@
         "lakes": 0,
         "lake_wet_m2": 0.0
       },
-      "lake_to_other_wet_class_at_spill_m": 0.0
+      "lake_to_other_wet_class_at_spill_m": 0.0,
+      "full_spill_edge_shape": {
+        "full_edges": 0,
+        "through_vertices": 0,
+        "right_angle_vertices": 0,
+        "bearings_xz_deg": []
+      }
     },
     "island": {
       "cells": 105798,
@@ -188,7 +200,76 @@
         "lakes": 1,
         "lake_wet_m2": 110241.69313562172
       },
-      "lake_to_other_wet_class_at_spill_m": 318.1980515339467
+      "lake_to_other_wet_class_at_spill_m": 318.1980515339467,
+      "full_spill_edge_shape": {
+        "full_edges": 36,
+        "through_vertices": 30,
+        "right_angle_vertices": 7,
+        "bearings_xz_deg": [
+          {
+            "degrees": 45.0,
+            "edges": 8
+          },
+          {
+            "degrees": 135.0,
+            "edges": 28
+          }
+        ],
+        "unique_vertices": 42,
+        "edge_length_range_m": [
+          8.838834764831844,
+          8.838834764831844
+        ],
+        "cover_depth_range_m": [
+          0.08432887725975259,
+          1.2323390923991477
+        ],
+        "surface_face_angle_deg_median_max": [
+          0.8644444274658456,
+          3.1695251276573533
+        ],
+        "rock_face_angle_deg_median_max": [
+          0.19748552981470485,
+          1.3691543035406275
+        ],
+        "nearest_right_angle": {
+          "body": 833,
+          "vertices": [
+            96118,
+            92105,
+            96232
+          ],
+          "xz_m": [
+            [
+              23943.75,
+              -32343.750000000015
+            ],
+            [
+              23950.0,
+              -32350.000000000015
+            ],
+            [
+              23956.25,
+              -32343.750000000015
+            ]
+          ],
+          "surface_m": [
+            1124.9499768318951,
+            1124.9499768318951,
+            1124.9499768318951
+          ],
+          "rock_m": [
+            1123.8051191499183,
+            1123.717637739496,
+            1123.8863046084043
+          ],
+          "cover_m": [
+            1.1448576819769662,
+            1.2323390923991477,
+            1.0636722234907987
+          ]
+        }
+      }
     },
     "island": {
       "cells": 224440,

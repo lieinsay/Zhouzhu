@@ -123,8 +123,8 @@ def retained_water(points, depths, surface, faces):
                 lakes=len(areas)-len(small), lake_wet_m2=sum(areas.values())-sum(areas[i] for i in small))
 
 
-def class_edge_at_spill(corners, xyz, surface, faces):
-    """溢口等高的共边上，一侧归湖、另一侧也有正水深的长度。"""
+def class_edge_at_spill(corners, xyz, surface, faces, full_edges=None):
+    """量溢口等高的湿面分类共边。额外登记覆盖整条共边的部分，用于量真实相接的转角。"""
     def positive(a, b):
         if max(a,b)<=0: return 0.,0.
         if min(a,b)>=0: return 0.,1.
@@ -151,15 +151,72 @@ def class_edge_at_spill(corners, xyz, surface, faces):
                     lo,hi = positive(surface['spill'][i]-xyz[u,1],surface['spill'][i]-xyz[v,1])
                     blue = max(lo,wet[0]),min(hi,wet[1])
                 if (u,v) not in edge:
-                    edge[u,v]=(wet,blue)
+                    edge[u,v]=(wet,blue,i)
                     continue
-                other, old = edge.pop((u,v))
+                other, old, previous = edge.pop((u,v))
                 reach = max(0.,min(old[1],blue[1])-max(old[0],blue[0]))
                 length = np.linalg.norm((xyz[v]-xyz[u])[[0,2]])
+                covered = 0.
                 for tint, neighbor in ((blue,other),(old,wet)):
                     shared = max(0.,min(tint[1],neighbor[1])-max(tint[0],neighbor[0]))
-                    total += length*max(0.,shared-reach)
+                    fraction = max(0.,shared-reach)
+                    total += length*fraction
+                    covered += fraction
+                if full_edges is not None and abs(1.-covered)<=1e-9:
+                    full_edges.append((int(lake),int(u),int(v),int(previous),int(i)))
     return float(total)
+
+
+def spill_edge_turns(mesh, xyz, corners, edges, center):
+    """俯视转角只取同一湖体恰有两条完整边的顶点。岩面和覆土按相同源点索引读取。"""
+    neighbors = {}
+    bearings = {}
+    lengths = []
+    for body,u,v,_,_ in edges:
+        neighbors.setdefault((body,u),[]).append(v)
+        neighbors.setdefault((body,v),[]).append(u)
+        dx,dz = (xyz[v]-xyz[u])[[0,2]]
+        lengths.append(float(np.hypot(dx,dz)))
+        degrees = round(float(np.degrees(np.arctan2(dz,dx))),6)%180.
+        bearings[degrees] = bearings.get(degrees,0)+1
+
+    right_angles = []
+    turns = []
+    for (body,mid),ends in neighbors.items():
+        if len(ends)!=2:
+            continue
+        u,v = sorted(ends)
+        incoming = (xyz[mid]-xyz[u])[[0,2]]
+        outgoing = (xyz[v]-xyz[mid])[[0,2]]
+        cross = incoming[0]*outgoing[1]-incoming[1]*outgoing[0]
+        angle = float(np.degrees(np.arctan2(abs(cross),incoming@outgoing)))
+        turns.append(angle)
+        if abs(angle-90.)<=1e-6:
+            right_angles.append((body,u,mid,v))
+
+    result = dict(full_edges=len(edges), through_vertices=len(turns), right_angle_vertices=len(right_angles),
+                  bearings_xz_deg=[dict(degrees=k,edges=n) for k,n in sorted(bearings.items())])
+    if not edges:
+        return result
+    ids = np.unique([node for _,node in neighbors])
+    columns = mesh.state()['nodes']
+    result.update(unique_vertices=len(ids),edge_length_range_m=[min(lengths),max(lengths)],
+                  cover_depth_range_m=[float(columns[ids,3].min()),float(columns[ids,3].max())])
+    face_nodes = corners[np.array([edge[3:] for edge in edges])]
+    points = xyz[face_nodes]
+    for field, heights in (('surface',xyz[:,1]),('rock',columns[:,2])):
+        points[:,:,:,1] = heights[face_nodes]
+        normals = np.cross(points[:,:,1]-points[:,:,0],points[:,:,2]-points[:,:,0])
+        normals *= np.sign(normals[:,:,1,None])
+        a,b = normals[:,0],normals[:,1]
+        angles = np.degrees(np.arctan2(np.linalg.norm(np.cross(a,b),axis=1),(a*b).sum(axis=1)))
+        result[field+'_face_angle_deg_median_max'] = [float(np.median(angles)),float(angles.max())]
+    if right_angles:
+        body,u,mid,v = min(right_angles,key=lambda corner: np.linalg.norm(xyz[corner[2],[0,2]]-center))
+        result['nearest_right_angle'] = dict(body=body, vertices=[u,mid,v], xz_m=xyz[[u,mid,v]][:,[0,2]].tolist(),
+                                            surface_m=xyz[[u,mid,v],1].tolist(), rock_m=columns[[u,mid,v],2].tolist(),
+                                            cover_m=columns[[u,mid,v],3].tolist())
+    return result
 
 
 def measure(mesh, frame, cfg, camera, marks):
@@ -188,6 +245,9 @@ def measure(mesh, frame, cfg, camera, marks):
     restored = np.bincount(cells, weights=area*mean, minlength=len(volume))
     runoff = faces & (surface['body'] < 0) & (surface['kind'] == 3) & (fraction > 0)
     full = runoff & (depth.min(axis=1) > 0)
+    full_edges = []
+    spill_contact = class_edge_at_spill(corners,xyz,surface,faces,full_edges)
+    turns = spill_edge_turns(mesh,xyz,corners,full_edges,np.array(camera['bed_reference'])[[0,2]])
     films = []
     if marks:
         sorted_ids = np.sort(corners, axis=1)
@@ -200,7 +260,7 @@ def measure(mesh, frame, cfg, camera, marks):
                           wet_faces=int((faces & (fraction>0)).sum()), exposed_runoff_faces=int(runoff.sum()),
                           full_runoff_faces=int(full.sum()), full_runoff_m2=float(area[full].sum()),
                           retained=retained_water(xyz[corners], depth, surface, faces),
-                          lake_to_other_wet_class_at_spill_m=class_edge_at_spill(corners,xyz,surface,faces)),
+                          lake_to_other_wet_class_at_spill_m=spill_contact, full_spill_edge_shape=turns),
                 island=dict(cells=len(volume), surveyed_edges=len(edges),
                             surveyed_length_m=float(np.linalg.norm((xyz[edges[:, 0]]-xyz[edges[:, 1]])[:, [0,2]],axis=1).sum()),
                             longest_continuous_channel_m=max((x['longest_channel_m'] for x in surface['catchments']),default=0.),
