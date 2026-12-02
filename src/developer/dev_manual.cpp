@@ -47,6 +47,8 @@
 
 // F2 地形验收使用 res://terrain_review/terrain_sample.tscn。Alt+1/2/3 定位坡面、河槽、洼地出口，Alt+4 到反馈截图原位，Alt+5 到直条水痕中段，Alt+6 到支流汇口。
 // 同源网页版、实际制包与检查点入口见 tools/terrain-sample/README.md。
+// tools/terrain-view/Start-Web.ps1 启动本机岛屿地形调查台。观察位置可选反馈直角、覆土曲线和露岩坡折。
+// 同机位切换源床面、曲面试验和高程差；选取剖面后在地面点两次，测局部出口使用 200 米调查窗。
 
 const std::vector<std::string> &dev_manual_intro() {
     static const std::vector<std::string> INTRO = {

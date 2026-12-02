@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>岛屿地形调查台 · 州渚</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/terrain.css"><script src="/terrain.js" defer></script></head>
+<body>
+<header class="top"><div class="brand"><span class="brand-map" aria-hidden="true"><i></i></span><strong>州渚</strong><span class="divider"></span><span>开发调试台</span></div><div class="top-actions"><button id="share">复制视图链接</button><a id="waterLink" hidden target="_blank" rel="noopener">水系透视 ↗</a></div></header>
+<main>
+  <section class="page-head"><div><h1>岛屿地形调查台</h1><p id="identity">正在读取本机地形源</p></div>
+    <div class="selectors"><label>地形源<select id="source"></select></label><label>岛群<select id="group"></select></label><label>岛屿<select id="island"></select></label></div>
+  </section>
+  <div class="workspace"><div class="primary">
+    <section class="panel map-panel">
+      <div class="toolbar"><h2>地形视图</h2><div class="switch" aria-label="地形版本">
+        <button data-mode="base">源床面</button><button data-mode="trial">曲面试验</button><button data-mode="delta">高程差</button></div></div>
+      <div id="stage"><canvas id="terrain" tabindex="0" aria-label="可旋转的岛屿地形，单击取样，双击定位"></canvas><canvas id="ink" aria-hidden="true"></canvas>
+        <div class="view-caption"><span class="pin-dot"></span><span id="viewName">全岛定位</span></div>
+        <div class="compass" aria-label="北向"><b>N</b><i id="north"></i></div>
+        <div class="map-nav"><button id="fit" title="全岛定位">全岛</button><button id="top" title="正上方观察">俯视</button><button id="oblique" title="斜看地面起伏">斜视</button><span></span><button id="zoomIn" aria-label="放大">＋</button><button id="zoomOut" aria-label="缩小">−</button></div>
+        <div class="scale"><span id="scaleText">—</span><i id="scaleBar"></i></div>
+        <div id="busy" role="status">正在读取源床面…</div>
+      </div>
+      <div class="map-foot"><div class="legend"><span id="legendLow"></span><i id="ramp"></i><span id="legendHigh"></span></div><span>拖动旋转 · Shift 拖动平移 · 滚轮缩放</span></div>
+    </section>
+    <section class="panel section-panel"><div class="toolbar"><div class="heading-line"><h2>岩土剖面</h2><span id="lineLength"></span></div><div class="plot-tools"><button id="chartMode">看高差</button><button id="draw">选取剖面</button></div></div>
+      <div class="plot-legend"><span class="height-key"><i class="base-line"></i>源床面</span><span class="height-key"><i class="trial-line"></i>曲面试验</span><span class="height-key"><i class="rock-line"></i>基岩</span><span id="deltaKey" hidden><i class="trial-line"></i>试验减源床面</span><output id="sectionReading"></output></div>
+      <canvas id="chart" aria-label="沿选定剖面的两版表面和基岩高程"></canvas>
+    </section>
+  </div>
+  <aside class="rail">
+    <section class="panel controls"><h2>观察位置</h2><label class="wide"><select id="station" aria-label="调查站位"></select></label><div id="stationKeys" class="station-keys"></div>
+      <form id="locate"><label>X <input id="coordX" aria-label="X 米" type="number" step="any" required></label><label>Z <input id="coordZ" aria-label="Z 米" type="number" step="any" required></label><button>定位</button></form>
+      <h2>地表图层</h2><label class="row">设色<select id="color"><option value="0">高程</option><option value="1">覆土厚度</option><option value="2">坡向权重</option></select></label>
+      <label class="row"><span><input id="contour" type="checkbox" checked>等高线</span><select id="interval" aria-label="等高距"><option value="auto">自动间距</option><option value="1">1 m</option><option value="5">5 m</option><option value="20">20 m</option><option value="100">100 m</option></select></label>
+      <label class="row"><span><input id="wire" type="checkbox">原始三角网</span></label>
+      <label class="row" id="markedRow" hidden><span><input id="marked" type="checkbox">反馈共边</span></label>
+      <label class="row"><span><input id="cut" type="checkbox">固定水位切地形</span><span class="with-unit"><input id="level" aria-label="切面高程（米）" type="number" step="any"> m</span></label>
+      <p class="hint" id="levelNote" hidden>着色范围按所选高程切地面，不含逐日来水。</p>
+    </section>
+    <section class="panel probe-panel"><div class="heading-line"><h2>地面读数</h2><span class="probe-dot"></span></div><p id="probeWhere">单击地面取样</p>
+      <dl><dt>源床面</dt><dd id="readBase">—</dd><dt>曲面试验</dt><dd id="readTrial">—</dd><dt>高差</dt><dd class="accent" id="readDelta">—</dd><dt>基岩高程</dt><dd id="readRock">—</dd><dt>覆土厚度</dt><dd id="readSoil">—</dd><dt>坡度</dt><dd id="readSlope">—</dd></dl><p class="hint" id="reason"></p>
+      <button id="outlet" class="gate" title="量从此点排到 200 米调查窗边界的最低通路">测局部出口</button><p id="outletReading" class="hint" aria-live="polite"></p>
+    </section>
+    <section class="panel check-panel"><details open><summary>试验核对</summary><p id="checkInfo"></p><p id="cutInfo"></p><p id="edgeCheck"></p></details>
+      <details><summary>数据来源</summary><p id="sourceInfo"></p><code id="digest"></code></details></section>
+  </aside></div>
+  <footer><span>州渚 · 岛屿地形</span><span id="footStats"></span></footer>
+</main></body></html>

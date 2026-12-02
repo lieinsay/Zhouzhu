@@ -3730,6 +3730,20 @@
         "tools/terrain-sample/README.md"
       ],
       "since": "e134"
+    },
+    {
+      "id": "island-terrain-view",
+      "label": "岛屿地形调查台",
+      "detail": "从本机岩土包选岛。同机位对照覆土曲面与原床面，取点、画线、切水位并测局部最低出口。",
+      "tag": "开发工具",
+      "evidence": "实际 HTTP 核对五个站位、第二个岛群、双档覆土与露岩断面。36 条反馈共边仍有 29 条在一毫米容差内。",
+      "sources": [
+        "tools/terrain-view/serve.py",
+        "tools/terrain-view/static/terrain.js",
+        "extern/skyisle-gen/core/src/island/terrain_study.cpp",
+        "tools/terrain-view/evidence/verification.json"
+      ],
+      "since": "e140"
     }
   ],
   "edges": [
@@ -7866,6 +7880,30 @@
       "chains": [
         "island-water-3d"
       ]
+    },
+    {
+      "from": "island-terrain-view",
+      "to": "island-watershed-source",
+      "label": "读取成熟基岩和覆土",
+      "chains": [
+        "island-terrain-review"
+      ]
+    },
+    {
+      "from": "island-terrain-view",
+      "to": "skyisle-core",
+      "label": "共用源曲面测高与局部外排积分",
+      "chains": [
+        "island-terrain-review"
+      ]
+    },
+    {
+      "from": "island-water-view",
+      "to": "island-terrain-view",
+      "label": "回到同一座岛查地形",
+      "chains": [
+        "island-terrain-review"
+      ]
     }
   ],
   "chains": [
@@ -10427,6 +10465,44 @@
         "island-water-view",
         "island-watershed-source",
         "skyisle-core"
+      ]
+    },
+    {
+      "id": "island-terrain-review",
+      "title": "在岛上原位对照连续坡面与岩坎",
+      "story": "开发者选择一座有成熟床面的岛，从全岛定位到反馈原位，保留机位和剖线复查地貌修改。",
+      "date": "2026-12-02",
+      "color": "#56876d",
+      "commits": "生成器 774c9c7、d2e411d",
+      "steps": [
+        {
+          "text": "选择已有岩土源与岛屿，登记独立复算资料。",
+          "nodes": [
+            "island-watershed-source",
+            "skyisle-core",
+            "island-terrain-view"
+          ]
+        },
+        {
+          "text": "同机位查基岩、覆土、坡向和源读数，在地面点两处取剖面。",
+          "nodes": [
+            "island-terrain-view",
+            "skyisle-core"
+          ]
+        },
+        {
+          "text": "固定水位、局部出口和实际水系分别核对，保存可复现视图。",
+          "nodes": [
+            "island-terrain-view",
+            "island-water-view"
+          ]
+        }
+      ],
+      "nodes": [
+        "island-watershed-source",
+        "skyisle-core",
+        "island-terrain-view",
+        "island-water-view"
       ]
     }
   ],
@@ -14178,6 +14254,34 @@
       "chain": "island-water-3d",
       "nodes": ["island-water-view", "island-water-observation", "island-watershed-source", "skyisle-core", "world-map"],
       "info": {"created": [], "reused": ["world-map"], "updated": ["island-water-view", "island-water-observation", "island-watershed-source", "skyisle-core"]}
+    },
+    {
+      "id": "e140",
+      "type": "extend",
+      "date": "2026-12-02",
+      "title": "在独立地形服务验证连续覆土、露岩坡折和洼地门槛",
+      "summary": "从水系透视扩展到专门的地形调查。新增真实源包选岛、原床面与曲面试验、任意剖面及局部外排。23,680 条留出段总体误差仍未改善，游戏与整星预算留待后续。",
+      "commits": "生成器 774c9c7、d2e411d",
+      "chain": "island-terrain-review",
+      "nodes": [
+        "island-watershed-source",
+        "skyisle-core",
+        "island-terrain-view",
+        "island-water-view"
+      ],
+      "info": {
+        "created": [
+          "island-terrain-view"
+        ],
+        "reused": [
+          "skyisle-core",
+          "island-watershed-source",
+          "island-water-view"
+        ],
+        "updated": [
+          "island-water-view"
+        ]
+      }
     }
   ],
   "aliases": {

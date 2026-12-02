@@ -7698,6 +7698,8 @@ void test_dev_manual() {
           manual_text.find("Alt+4 到反馈截图原位")!=std::string::npos &&
           manual_text.find("tools/terrain-sample/README.md")!=std::string::npos,
           "快速地貌样板在手册中提供可步行场景与网页定位入口");
+    check(manual_text.find("tools/terrain-view/Start-Web.ps1")!=std::string::npos &&
+          manual_text.find("测局部出口")!=std::string::npos, "地形调查台提供剖面和局部出口的操作说明");
     std::ifstream studio_help(std::string(ZHOUZHU_SOURCE_DIR) + "/docs/CONTENT-STUDIO.md", std::ios::binary);
     const std::string studio_text((std::istreambuf_iterator<char>(studio_help)), std::istreambuf_iterator<char>());
     const std::string studio_command = "python tools/content-studio/server.py";

@@ -1,0 +1,266 @@
+{
+  "sha256": "5579fe1adee84c65070821660faf8d05d2b42116ae3cafcd7b7a52a055388e74",
+  "algorithm": "hct-cover-profile-1",
+  "sources": [
+    "terrain-sample-v3",
+    "terrain-sample",
+    "seed42"
+  ],
+  "available_archives": 247,
+  "source_bytes": 21171725,
+  "counts": [
+    383183,
+    764704,
+    40329,
+    263194
+  ],
+  "observations": {
+    "fine_sha256": "70de72b764d482202a5054fa89152bb4183cd7c58d5f081b66b25b60cfcd6311",
+    "bytes": 1951373,
+    "registered": 94116,
+    "admissible": 59997,
+    "applied": 57172,
+    "held_out": 23680,
+    "reference_mae_m": 0.7409087908432178,
+    "trial_mae_m": 0.7591223822489735,
+    "reference_p90_m": 1.6458826443543453,
+    "trial_p90_m": 1.6999262880967916
+  },
+  "feedback": {
+    "edges": 36,
+    "tolerance": 0.001,
+    "still_level": 29,
+    "moved": 7,
+    "max_departure": 0.01707840331528132,
+    "anchors_error": 0.0,
+    "right_angles": 7,
+    "still_right": 5
+  },
+  "stations": {
+    "corner": {
+      "parents": 400,
+      "triangles": 14400,
+      "max_change_m": 0.4659615107747393,
+      "max_native_volume_error_m3": 1.3976043629695956e-15,
+      "mesh_probe_max_error_m": 3.655778823485889e-05,
+      "reference_slice": [
+        6337.484649396792,
+        2479.7054625382293
+      ],
+      "trial_slice": [
+        6321.854992272891,
+        2484.709246343515
+      ],
+      "outlet": {
+        "source": "5579fe1adee84c65070821660faf8d05d2b42116ae3cafcd7b7a52a055388e74",
+        "x": 23950.0,
+        "z": -32350.000000000015,
+        "span": 200.0,
+        "reference": 1124.9499768318951,
+        "trial": 1124.9499768318951,
+        "reference_depth": 0.0,
+        "trial_depth": 0.0
+      }
+    },
+    "mantle": {
+      "parents": 306,
+      "triangles": 11016,
+      "max_change_m": 1.5011994910462545,
+      "max_native_volume_error_m3": 6.018169090241804e-15,
+      "mesh_probe_max_error_m": 7.587150616927829e-05,
+      "reference_slice": [
+        0.0,
+        0.0
+      ],
+      "trial_slice": [
+        0.0,
+        0.0
+      ],
+      "outlet": {
+        "source": "5579fe1adee84c65070821660faf8d05d2b42116ae3cafcd7b7a52a055388e74",
+        "x": 24859.375,
+        "z": -32046.875000000015,
+        "span": 200.0,
+        "reference": 1131.4172890131345,
+        "trial": 1130.3349469244522,
+        "reference_depth": 0.0,
+        "trial_depth": 0.0
+      }
+    },
+    "rock": {
+      "parents": 182,
+      "triangles": 6552,
+      "max_change_m": 4.418103892870512,
+      "max_native_volume_error_m3": 4.058981883242607e-14,
+      "mesh_probe_max_error_m": 0.0007707228558047063,
+      "reference_slice": [
+        0.0,
+        0.0
+      ],
+      "trial_slice": [
+        0.0,
+        0.0
+      ],
+      "outlet": {
+        "source": "5579fe1adee84c65070821660faf8d05d2b42116ae3cafcd7b7a52a055388e74",
+        "x": 23403.125,
+        "z": -25465.625000000015,
+        "span": 200.0,
+        "reference": 1325.832667444095,
+        "trial": 1325.832667444095,
+        "reference_depth": 0.0,
+        "trial_depth": 0.0
+      }
+    },
+    "shore": {
+      "parents": 15750,
+      "triangles": 567000,
+      "max_change_m": 0.4728295749058769,
+      "max_native_volume_error_m3": 2.259460386800846e-15,
+      "mesh_probe_max_error_m": 4.717144224741787e-05,
+      "reference_slice": [
+        335124.5109877797,
+        664277.2298327792
+      ],
+      "trial_slice": [
+        335109.38451810635,
+        664350.8943636533
+      ],
+      "outlet": {
+        "source": "5579fe1adee84c65070821660faf8d05d2b42116ae3cafcd7b7a52a055388e74",
+        "x": 23858.401698,
+        "z": -32380.246529,
+        "span": 200.0,
+        "reference": 1124.6338264287056,
+        "trial": 1124.634046390937,
+        "reference_depth": 0.0,
+        "trial_depth": 0.0
+      }
+    },
+    "depression": {
+      "parents": 1156,
+      "triangles": 41616,
+      "max_change_m": 0.4659615107747393,
+      "max_native_volume_error_m3": 1.3976043629695956e-15,
+      "mesh_probe_max_error_m": 3.528985735101742e-05,
+      "reference_slice": [
+        23865.39070202064,
+        17061.083502031863
+      ],
+      "trial_slice": [
+        23844.357706189123,
+        17068.90252104865
+      ],
+      "outlet": {
+        "source": "5579fe1adee84c65070821660faf8d05d2b42116ae3cafcd7b7a52a055388e74",
+        "x": 23893.75,
+        "z": -32343.750000000015,
+        "span": 200.0,
+        "reference": 1124.3997725516565,
+        "trial": 1124.3997725516565,
+        "reference_depth": 0.7115680317117494,
+        "trial_depth": 0.7115680317117494
+      }
+    }
+  },
+  "registered_sections": [
+    {
+      "id": "mantle",
+      "name": "覆土曲线",
+      "x": 24859.375,
+      "z": -32046.875000000015,
+      "span": 100,
+      "line": [
+        [
+          24862.5,
+          -32050.000000000015
+        ],
+        [
+          24856.25,
+          -32043.750000000015
+        ]
+      ],
+      "measured_departure_m": -1.269361442020113,
+      "trial_departure_m": -1.0823420886822532,
+      "largest_reference_slope_deg": 34.423018951894264,
+      "largest_trial_slope_deg": 31.02993507778287,
+      "fine_slope_deg": 12.664918550887627,
+      "loose_friction_deg": 38.0
+    },
+    {
+      "id": "steep-cover",
+      "name": "陡坡覆土复查",
+      "x": 23418.75,
+      "z": -25450.000000000015,
+      "span": 100,
+      "line": [
+        [
+          23412.5,
+          -25450.000000000015
+        ],
+        [
+          23425.0,
+          -25450.000000000015
+        ]
+      ],
+      "measured_departure_m": 3.7460945094844647,
+      "trial_departure_m": 3.1524379671122915,
+      "largest_reference_slope_deg": 80.28307778976081,
+      "largest_trial_slope_deg": 78.53926575405652,
+      "fine_slope_deg": 78.05304385081209,
+      "loose_friction_deg": 38.0
+    },
+    {
+      "id": "depression",
+      "name": "反馈洼地",
+      "x": 23893.75,
+      "z": -32343.750000000015,
+      "span": 200,
+      "line": [
+        [
+          23848.75,
+          -32343.750000000015
+        ],
+        [
+          23938.75,
+          -32343.750000000015
+        ]
+      ],
+      "node": 96110,
+      "neighbor_rise_m": 0.668642776206525
+    },
+    {
+      "id": "rock",
+      "name": "露岩坡折",
+      "x": 23403.125,
+      "z": -25465.625000000015,
+      "span": 70.0,
+      "line": [
+        [
+          23401.5625,
+          -25467.187500000015
+        ],
+        [
+          23403.125,
+          -25465.625000000015
+        ],
+        [
+          23404.6875,
+          -25464.062500000015
+        ]
+      ],
+      "coarse_turn_deg": -93.0417030862226,
+      "fine_turn_deg": -104.5684337379107,
+      "lith_contact": false,
+      "lith_sides": [
+        1,
+        1
+      ]
+    }
+  ],
+  "other_source": {
+    "node": 6067,
+    "island": 0,
+    "sha256": "45fa79410483f03c96ed13861496ab37869ab44963bfeb777ecfbc97f85835ea"
+  }
+}
