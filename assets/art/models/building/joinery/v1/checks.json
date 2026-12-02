@@ -1,0 +1,123 @@
+{
+  "building": "木工作坊",
+  "sourceTemplate": null,
+  "basis": "Blender Z up. Finished floor at 0. Front -Y. glTF/Godot +Z.",
+  "dimensions_m": {
+    "w": 10.8,
+    "d": 5.8,
+    "p": 0.18,
+    "h": 3.4,
+    "r": 1.9,
+    "levels": 1
+  },
+  "reopened_with": "4.5.3 LTS",
+  "openings": [
+    {
+      "type": "window",
+      "side": "back",
+      "at_m": -2.6,
+      "width_m": 1.65,
+      "level": 0,
+      "sill_m": 1.23,
+      "head_m": 2.45,
+      "openSampleFraction": 0.778
+    }
+  ],
+  "partitionPassages": [],
+  "clearPaths": [
+    {
+      "name": "长料直进中跨",
+      "BlenderXY_or_XYZ_m": [
+        [
+          0,
+          -3.28
+        ],
+        [
+          0,
+          2.08
+        ]
+      ],
+      "sweptWidth_m": 2.0,
+      "verticalSamples_m": [
+        0.14,
+        0.77,
+        1.33,
+        1.79
+      ]
+    }
+  ],
+  "floorSamples": [
+    {
+      "level": 0,
+      "measured_m": 0.0
+    }
+  ],
+  "ladderHatches": [],
+  "packedImageCount": 17,
+  "baseUnderside_m": -0.18,
+  "roofSurfaceSamples": 156,
+  "meshObjects": 340,
+  "sourceMeshes": 128,
+  "editableTileArrays": 178,
+  "metersPerUnit": 1.0,
+  "workArea": {
+    "benchTop_m": [
+      2.75,
+      1.03,
+      0.89
+    ],
+    "materialRampWidth_m": 2.4,
+    "rampRunRise_m": [
+      1.44,
+      0.18
+    ],
+    "sampleBlenderYZ_m": [
+      [
+        -3.716,
+        -0.027
+      ],
+      [
+        -4.22,
+        -0.09
+      ],
+      [
+        -4.724,
+        -0.153
+      ]
+    ]
+  },
+  "overview": "preview.png",
+  "inspection": "inspection.jpg",
+  "glb": {
+    "nodeCount": 353,
+    "meshes": 238,
+    "materials": 19,
+    "embeddedImages": 17
+  },
+  "sha256": {
+    "joinery.blend": "ef02b87dc30aca1713700c6ccb9bb3ccd35050b91b9c5307c8e1a18b1311dde1",
+    "joinery.glb": "c9026cd50a4a152d044ddf372aa9772ba1e2b75b70d5382d65b41b6fd364b422",
+    "preview.png": "ccecc768ea3eae044efebdb2f9a5d557b2614c46e48d67ee7bf52c27e32153d8",
+    "inspection.jpg": "b330e63db300795f14f97821e9473398469c4e8a4e9c0402c007ff8761b902b8"
+  },
+  "independentGodotRead": {
+    "engine": "4.4.1-stable (official)",
+    "loadedFromStandaloneGLB": true,
+    "materials": 19,
+    "maxXYZ_m": [
+      6.69499969482422,
+      5.56116771697998,
+      4.94000005722046
+    ],
+    "minXYZ_m": [
+      -6.69499969482422,
+      -0.180000007152557,
+      -4.11850929260254
+    ],
+    "node3DMeshes": 340,
+    "texturedSurfaces": 381,
+    "triangles": 192980
+  },
+  "sourceReferenceSHA256": "bcccfccbe32bb1f50f1bb61a4e9d81dbd9e0ad17712587687d49bcd9fd92f9b5",
+  "localStudioArchive": "http://127.0.0.1:4176/asset-drafts.html?asset=87a452a959e54f57a375948c36510c15"
+}
