@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>州渚 · Codex 资产草稿</title>
+  <title>州渚 · 图片与模型资产库</title>
   <link rel="stylesheet" href="/asset-drafts.css">
 </head>
 <body>
@@ -12,31 +12,41 @@
     <aside class="sidebar" aria-label="资产草稿列表">
       <div class="sidebar-head"><h2>资产草稿</h2><button id="new-draft" class="quiet">＋ 新建</button></div>
       <nav id="drafts"></nav>
+      <button id="trash-toggle" class="quiet">回收站</button>
     </aside>
-    <section class="workspace" aria-label="制作流程">
-      <header class="heading"><div><h1 id="title">Codex 资产草稿</h1><p id="brief">让 Codex 出图和建模，由你定稿和验收。</p></div>
-        <label class="model" for="engine">概念图模型<select id="engine"><option value="gpt-6.2-sol">GPT-6.2 Sol</option><option value="gpt-6.2-astra">GPT-6.2 Astra</option></select></label>
+    <section class="workspace" aria-label="图片与模型资产库">
+      <header class="heading">
+        <div><h1 id="title">图片与模型资产库</h1><p id="brief"></p></div>
+        <div id="asset-actions" class="actions" hidden>
+          <button id="import-files" class="primary">导入文件</button>
+          <button id="delete-draft" class="quiet danger">删除草稿</button>
+        </div>
       </header>
       <div id="notice" role="status" aria-live="polite" hidden></div>
-      <div id="workflow"></div>
+      <div id="library"></div>
     </section>
   </main>
+  <input type="file" id="file-input" accept=".png,.jpg,.jpeg,.webp,.blend,.glb" multiple hidden>
   <dialog id="create-dialog">
     <form id="create-form">
       <h2>新建资产草稿</h2>
-      <label for="asset-name">资产名称</label><input id="asset-name" name="name" required maxlength="72" placeholder="例如：码头提灯">
-      <label for="asset-brief">造型要求</label><textarea id="asset-brief" name="brief" required maxlength="3000" rows="5" placeholder="形体、材料、使用方式，以及必须保留的结构"></textarea>
+      <label for="asset-name">资产名称</label><input id="asset-name" name="name" required maxlength="72" placeholder="例如：民居·三间">
+      <label for="asset-brief">备注（可选）</label><textarea id="asset-brief" name="brief" maxlength="3000" rows="4"></textarea>
       <div class="actions"><button type="button" id="cancel-create" class="quiet">取消</button><button type="submit" class="primary">创建草稿</button></div>
     </form>
   </dialog>
+  <dialog id="delete-dialog">
+    <form id="delete-form">
+      <h2>删除资产草稿</h2>
+      <p id="delete-message"></p>
+      <div class="actions"><button type="button" id="cancel-delete" class="quiet">取消</button><button type="submit" class="danger">移到回收站</button></div>
+    </form>
+  </dialog>
   <dialog id="preview-dialog" class="preview-dialog">
-    <div class="preview-head"><h2 id="preview-title">模型预览</h2><button id="close-preview" class="quiet">关闭</button></div>
-    <div id="image-preview" hidden><img id="preview-image" alt="概念图大图"></div>
+    <div class="preview-head"><h2 id="preview-title">资产预览</h2><button id="close-preview" class="quiet">关闭</button></div>
+    <div id="image-preview" hidden><img id="preview-image" alt="资产图片"></div>
     <div id="model-preview" hidden>
-      <div class="inspection">
-        <figure><img id="preview-reference" alt="该版本的定稿概念图"><figcaption>定稿概念图</figcaption></figure>
-        <canvas id="mesh-canvas" aria-label="拖动旋转三维草稿"></canvas>
-      </div>
+      <canvas id="mesh-canvas" aria-label="拖动旋转三维模型"></canvas>
       <div class="preview-controls"><label><input id="wire" type="checkbox"> 线框</label><button id="reset-view" class="quiet">重置视角</button><p id="preview-status" role="status"></p></div>
     </div>
   </dialog>

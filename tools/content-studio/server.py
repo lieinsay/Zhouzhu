@@ -6,18 +6,19 @@ import json
 import mimetypes
 import os
 import re
+import shutil
 import signal
 import socket
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, quote as quote_url, unquote, urlsplit
 
 from studio.common import StudioError, js_number, loads, quote
 from studio.media import MediaLibrary
 from studio.art import ArtLibrary
-from studio.asset_drafts import AssetDrafts
+from studio.asset_drafts import AssetDrafts, FORMATS
 from studio.models import ModelLibrary
 from studio.store import WorkspaceStore
 from studio.validation import validate_project
@@ -195,7 +196,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/asset-drafts.html' or path == '/api/art-drafts' or path.startswith('/api/art-drafts/'):
             if not all(ipaddress.ip_address(address).is_loopback
                        for address in (self.client_address[0], self.connection.getsockname()[0])):
-                raise StudioError(403, 'Codex 资产草稿仅从本机入口开放。')
+                raise StudioError(403, '资产库仅从本机入口开放。')
             if path != '/asset-drafts.html':
                 return self.asset_draft_request(path[len('/api/art-drafts'):].strip('/').split('/'))
         if path.startswith('/api/'):
@@ -266,24 +267,51 @@ class Handler(BaseHTTPRequestHandler):
     def asset_draft_request(self, parts):
         drafts = self.server.studio.asset_drafts
         asset = parts[0]
-        if self.command == 'GET':
+        if self.command in ('GET', 'HEAD'):
             if len(parts) == 1:
-                return self.send_payload(200, drafts.work_status(asset) if asset else drafts.snapshot())
+                return self.send_payload(200, drafts.snapshot(asset or None))
             if len(parts) == 3 and parts[1] == 'files':
-                file = drafts.file(asset, parts[2])
-                mime = 'image/png' if file.suffix == '.png' else 'model/gltf-binary'
-                return self.send_payload(200, file.read_bytes(), content_type=mime)
+                path, name = drafts.file(asset, parts[2])
+                download = path.suffix == '.blend' or self.asset_query().get('download') == ['1']
+                return self.send_asset_file(path, name, download)
         if self.command == 'POST':
             if parts == ['']:
                 return self.send_payload(201, drafts.create(self.read_body()))
             if len(parts) == 2:
-                if parts[1] in ('select', 'review'):
-                    return self.send_payload(200, drafts.choose(asset, self.read_body(), parts[1]))
-                if parts[1] == 'jobs':
-                    return self.send_payload(201, drafts.create_job(asset, self.read_body()))
-            if len(parts) == 4 and parts[1] == 'jobs' and parts[3] in ('collect', 'cancel', 'run'):
-                return self.send_payload(200, drafts.job_action(asset, parts[2], parts[3], self.read_body()))
-        raise StudioError(404, '资产草稿接口不存在。')
+                if parts[1] == 'select':
+                    return self.send_payload(200, drafts.select(asset, self.read_body()))
+                if parts[1] in ('trash', 'restore'):
+                    return self.send_payload(200, drafts.set_trashed(asset, parts[1] == 'trash', self.read_body()))
+                if parts[1] == 'files':
+                    names = self.asset_query().get('name', [])
+                    lengths = self.headers.get_all('Content-Length', [])
+                    if self.headers.get('Content-Type') != 'application/octet-stream':
+                        raise StudioError(415, '导入须发送原始文件。')
+                    if (len(names) != 1 or len(lengths) != 1 or self.headers.get('Transfer-Encoding')
+                            or not re.fullmatch(r'[0-9]{1,10}', lengths[0])):
+                        raise StudioError(400, '文件名或上传长度无效。')
+                    result = drafts.import_file(asset, names[0], int(lengths[0]), self.rfile)
+                    return self.send_payload(201, result)
+        raise StudioError(404, '资产库接口不存在。')
+
+    def asset_query(self):
+        try:
+            return parse_qs(urlsplit(self.path).query, keep_blank_values=True, errors='strict', max_num_fields=4)
+        except ValueError as error:
+            raise StudioError(400, '资产参数格式不正确。') from error
+
+    def send_asset_file(self, path, name, download):
+        with path.open('rb') as source:
+            self.send_response(200)
+            self.send_header('Content-Type', FORMATS[path.suffix][1])
+            self.send_header('Content-Length', str(os.fstat(source.fileno()).st_size))
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('Cache-Control', 'no-store')
+            if download:
+                self.send_header('Content-Disposition', "attachment; filename*=UTF-8''" + quote_url(name, safe=''))
+            self.end_headers()
+            if self.command != 'HEAD':
+                shutil.copyfileobj(source, self.wfile, length=256 * 1024)
 
     def handle_request(self):
         try:
@@ -303,7 +331,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class StudioServer:
-    def __init__(self, repository_root=TOOL_ROOT.parent.parent, workspace_directory=TOOL_ROOT / 'workspace', public_directory=TOOL_ROOT / 'public', network_address=None, allowed_network=None, quiet=False, codex_executable=None):
+    def __init__(self, repository_root=TOOL_ROOT.parent.parent, workspace_directory=TOOL_ROOT / 'workspace', public_directory=TOOL_ROOT / 'public', network_address=None, allowed_network=None, quiet=False):
         self.allowed_network = parse_allowed_network(allowed_network)
         if self.allowed_network and not network_address:
             raise ValueError('允许网段需要同时指定网络监听地址')
@@ -313,7 +341,7 @@ class StudioServer:
         self.public_directory = Path(public_directory).resolve()
         self.art = ArtLibrary(repository_root, workspace_directory)
         self.model_art=ModelLibrary(repository_root,workspace_directory)
-        self.asset_drafts = AssetDrafts(workspace_directory, codex_executable)
+        self.asset_drafts = AssetDrafts(workspace_directory)
         self.media = MediaLibrary(self.public_directory, workspace_directory)
         self.media.art = self.art
         self.store = WorkspaceStore(repository_root, workspace_directory, self.media)
@@ -360,14 +388,13 @@ def main():
     parser.add_argument('--port', type=int, default=4176)
     parser.add_argument('--network-address')
     parser.add_argument('--allow-network')
-    parser.add_argument('--codex-exe', type=Path, help='资产草稿使用的 Codex CLI 可执行文件')
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error('端口必须为 1～65535 的整数')
     studio = None
     try:
         studio = StudioServer(args.root, args.workspace, network_address=args.network_address,
-                              allowed_network=args.allow_network, codex_executable=args.codex_exe)
+                              allowed_network=args.allow_network)
         url = studio.start(args.port)
         print(f'Zhouzhu 内容工坊（Python）：{url}', flush=True)
         if args.network_address:

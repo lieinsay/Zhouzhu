@@ -2,7 +2,7 @@
 // 四岛河湖单人验收：浏览器打开 docs/water-evidence/20261128-unified-source/island-review.html，选岛看整岛地形、流域走向和开局水面；可记录「通过」「存疑」并复制结果。
 // 项目根目录启动：python tools/content-studio/server.py（浏览器访问 http://127.0.0.1:4176）。
 // 只读游戏内容表，编辑结果保存在工具草稿；/art.html 独立管理正式美术并应用到 game/art/bindings.json。
-// Codex 资产草稿 /asset-drafts.html：生成概念候选、手动定稿、生成 GLB，再旋转预览和验收。
+// 图片与模型资产库 /asset-drafts.html：导入图片、BLEND 与 GLB，预览或下载原文件，已删除草稿可从回收站恢复。
 // 美术制作登记：python tools/art-assets.py --help（原图、受控缩放、代理审图与小尺寸检查）。
 // 真实模型预览：python tools/art-preview/render.py --help；家具导出与操作见 docs/CONTENT-STUDIO.md。
 // 材质小样验收：res://tests/art_material_e2e.tscn；只验证尺度、映射、光照和天气，不修改世界源数据。
