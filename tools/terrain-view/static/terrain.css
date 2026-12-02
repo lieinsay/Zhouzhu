@@ -300,6 +300,7 @@ h2,summary {
   position:relative;
   isolation:isolate;
   overflow:hidden;
+  user-select:none;
   background:radial-gradient(ellipse at 53% 48%,#324c45 0,#243d37 54%,#182f2b 100%);
 }
 
@@ -315,15 +316,15 @@ h2,summary {
   cursor:grab;
 }
 
-#terrain:active {
-  cursor:grabbing;
-}
-
 #stage.picking #terrain {
   cursor:crosshair;
 }
 
-#ink {
+#terrain:active,#stage.panning #terrain {
+  cursor:grabbing;
+}
+
+#ink,.view-caption,.compass,.scale {
   pointer-events:none;
 }
 

@@ -6,7 +6,7 @@ const clamp = (n, a, b) => Math.max(a, Math.min(n, b));
 const add = (a, b) => a.map((v, i) => v + b[i]), sub = (a, b) => a.map((v, i) => v - b[i]),
       mul = (a, k) => a.map(v => v * k);
 const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
-const initial = new URLSearchParams(location.search), canvas = $('terrain'), ink = $('ink'),
+const initial = new URLSearchParams(location.search), stage = $('stage'), canvas = $('terrain'), ink = $('ink'),
       overlay = ink.getContext('2d');
 const chart = $('chart'), pen = chart.getContext('2d'), tan = Math.tan(19 * Math.PI / 180);
 let datasets = [], scene = null, selection = {}, mode = 'base', station = null, probe = null, section = null,
@@ -1061,17 +1061,30 @@ function pick(px, py) {
 const pointers = new Map();
 let drag = null, pinched = false;
 canvas.oncontextmenu = e => e.preventDefault();
-canvas.onpointerdown = e => {
+// Windows 中键按下时即可启动网页自动滚动，单独处理 wheel 来不及。
+function preventMiddleDefault(e) {
+  if (e.button === 1) e.preventDefault();
+}
+stage.addEventListener('mousedown', preventMiddleDefault);
+stage.addEventListener('auxclick', preventMiddleDefault);
+stage.onpointerdown = e => {
+  if (e.button > 2 || (e.target !== canvas && e.button !== 1)) return;
+  if (e.button === 1) {
+    e.preventDefault();
+    canvas.focus({preventScroll: true});
+  }
   canvas.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, [e.clientX, e.clientY]);
-  if (pointers.size === 2) {
+  if (pointers.size >= 2) {
     pinched = true;
     return;
   }
   pinched = false;
-  drag = {x: e.clientX, y: e.clientY, pan: e.button === 2 || e.button === 1 || e.shiftKey, moved: 0};
+  drag = {pan: e.button === 2 || e.button === 1 || e.shiftKey, moved: 0};
+  stage.classList.toggle('panning', drag.pan);
 };
-canvas.onpointermove = e => {
+// 中键从地形图拖进侧栏时，部分浏览器会把后续事件发给侧栏。
+window.addEventListener('pointermove', e => {
   if (!pointers.has(e.pointerId) || !scene) return;
   const old = pointers.get(e.pointerId), next = [e.clientX, e.clientY];
   pointers.set(e.pointerId, next);
@@ -1096,9 +1109,9 @@ canvas.onpointermove = e => {
     camera.pitch = clamp(camera.pitch + dy * .006, .12, 1.568);
   }
   requestDraw();
-};
-canvas.onpointerup = e => {
-  pointers.delete(e.pointerId);
+});
+window.addEventListener('pointerup', e => {
+  if (!pointers.has(e.pointerId)) return;
   if (!pinched && drag && drag.moved < 4 && !drag.pan && scene) {
     const rect = canvas.getBoundingClientRect(), hit = pick(e.clientX - rect.left, e.clientY - rect.top);
     if (hit) {
@@ -1120,22 +1133,29 @@ canvas.onpointerup = e => {
       }
     }
   }
-  if (!pointers.size) {
-    drag = null;
-    pinched = false;
+  finishPointer(e);
+});
+function finishPointer(e) {
+  if (pointers.delete(e.pointerId) && !pointers.size) clearDrag();
+}
+function clearDrag() {
+  for (const id of pointers.keys()) {
+    if (canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   }
-};
-canvas.onpointercancel = () => {
   pointers.clear();
   drag = null;
   pinched = false;
-};
+  stage.classList.remove('panning');
+}
+window.addEventListener('pointercancel', finishPointer);
+window.addEventListener('blur', clearDrag);
+canvas.onlostpointercapture = finishPointer;
 canvas.ondblclick = e => {
   if (profileDraft) return;
   const r = canvas.getBoundingClientRect(), p = pick(e.clientX - r.left, e.clientY - r.top);
   if (p) go(customSpot(p.x, p.z, Math.min(400, patchSpan() * .45)), 'trial');
 };
-canvas.addEventListener('wheel', e => {
+stage.addEventListener('wheel', e => {
   e.preventDefault();
   zoom(Math.exp(clamp(e.deltaY, -180, 180) * .0025));
 }, {passive: false});
