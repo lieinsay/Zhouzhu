@@ -99,6 +99,7 @@ struct WorldGrid {
 
 // rivers.tsv v1：源中心线、固定河槽、年均水面和按流域的日指数。失败不回退补造河流。
 bool parse_source_rivers(const std::string &text, WorldGrid &grid, std::string &error);
+bool parse_compact_rivers(const uint8_t *data, size_t size, WorldGrid &grid, std::string &error);
 
 // 地表类的颜色（sRGB 0..1，地图底图与地面网格共用一套）
 struct GroundColor {

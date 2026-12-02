@@ -31,7 +31,7 @@ std::shared_ptr<const WatershedGeometry> watershed_replay_view(const WorldGrid &
     if (mesh.nodes.empty() || grid.empty()) throw std::invalid_argument("流域显示缺少源三角网或岛群栅格");
     auto view = std::make_shared<WatershedGeometry>();
     view->drainage=std::move(drainage);
-    view->faces = isl::local_flow_surface(mesh,water.moment_stage,water.moment_volume,water.moment_flow,basins);
+    view->faces = isl::local_flow_surface(mesh,water.moment_stage,water.moment_volume,water.moment_flow,basins,state.runoff_manning_n);
     if (basins) view->retained_lakes=isl::measure_local_lakes(mesh,*basins,water,view->faces);
     if (view->drainage) isl::mark_local_channel_flow(mesh,*view->drainage,water.moment_flow,view->faces);
     const auto currents = isl::local_surface_current(mesh,water.moment_stage,water.moment_volume,water.moment_flow);

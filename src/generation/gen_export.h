@@ -48,6 +48,7 @@ struct GroupFiles {
 };
 GroupFiles group_files(const skyisle::island::Group &p_group, const GroupMeta &p_meta);
 std::string compact_terrain_bin(const std::string &grid);
+std::string compact_rivers_bin(const std::string &table);
 
 // ---------------------------------------------------------------- 粗版（lods.bin 的一条：export_planet.encode_lod / write_lods）
 struct LodEntry {

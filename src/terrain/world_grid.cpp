@@ -158,13 +158,26 @@ int WorldGrid::patch_at(double p_x, double p_z) const {
     return patch.empty() ? -1 : patch_cell(nearest_cell(p_x, p_z));
 }
 
+static bool unpack_group_source(const uint8_t *data,size_t packed,size_t minimum,std::vector<uint8_t> &raw,std::string &error) {
+    if (packed<12) { error="压缩岛群源文件头不完整";return false; }
+    uint64_t length=0;
+    std::memcpy(&length,data+4,sizeof(length));
+    // A DEFLATE match emits at most 258 bytes from at least two coded bits.
+    if (length<minimum || length>UINT32_MAX || (length+1031)/1032>packed-12) { error="压缩岛群源文件长度无效";return false; }
+    return zlib_inflate(data+12,packed-12,raw,size_t(length),error);
+}
+
+bool parse_compact_rivers(const uint8_t *data,size_t size,WorldGrid &grid,std::string &error) {
+    if (!data || size<12 || std::memcmp(data,"ZZR1",4)) { error="压缩河表缺少 ZZR1 标识";return false; }
+    std::vector<uint8_t> table;
+    if (!unpack_group_source(data,size,7,table,error)) return false;
+    return parse_source_rivers(std::string(reinterpret_cast<const char*>(table.data()),table.size()),grid,error);
+}
+
 bool parse_world_grid(const uint8_t *p_data, size_t p_size, WorldGrid &r_grid, std::string &r_error) {
     if (p_data && p_size>=4 && !std::memcmp(p_data,"ZZG1",4)) {
-        uint64_t size=0;
-        if (p_size>=12) std::memcpy(&size,p_data+4,sizeof(size));
-        if (size<40 || size>UINT32_MAX) { r_error="压缩地形包长度无效";return false; }
         std::vector<uint8_t> grid;
-        if (!zlib_inflate(p_data+12,p_size-12,grid,size_t(size),r_error)) return false;
+        if (!unpack_group_source(p_data,p_size,40,grid,r_error)) return false;
         if (std::memcmp(grid.data(),"ZZWG",4)) { r_error="压缩地形包里缺少原生栅格";return false; }
         return parse_world_grid(grid.data(),grid.size(),r_grid,r_error);
     }

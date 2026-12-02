@@ -739,7 +739,7 @@ void project_watershed_grid(const isl::Group &group, const isl::WatershedReplay 
         sample.lith=isl::lith_at(v.rock,v.top,v.floor,mesh.strat);
     }
     const auto &water=state.water;
-    const auto faces=isl::local_flow_surface(mesh,water.moment_stage,water.moment_volume,water.moment_flow);
+    const auto faces=isl::local_flow_surface(mesh,water.moment_stage,water.moment_volume,water.moment_flow,nullptr,state.runoff_manning_n);
     std::vector<isl::WaterBedFace> wet;
     for (const auto &face:faces) {
         if (face.kind==3) continue;
@@ -754,18 +754,27 @@ void project_watershed_grid(const isl::Group &group, const isl::WatershedReplay 
     }
 }
 
-std::string compact_terrain_bin(const std::string &grid) {
-    if (grid.size()<40 || grid.compare(0,4,"ZZWG") || grid.size()>UINT32_MAX)
-        throw std::invalid_argument("压缩岛群地形需要有效的原生栅格");
-    std::string out("ZZG1",4);
-    put<uint64_t>(out,grid.size());
-    uLongf length=compressBound(uLong(grid.size()));
+static std::string compact_source(const std::string &data,const char *magic,int level) {
+    if (data.size()>UINT32_MAX) throw std::length_error("岛群源文件超出压缩接口长度");
+    std::string out(magic,4);
+    put<uint64_t>(out,data.size());
+    uLongf length=compressBound(uLong(data.size()));
     out.resize(12+length);
     if (compress2(reinterpret_cast<Bytef*>(out.data()+12),&length,
-            reinterpret_cast<const Bytef*>(grid.data()),uLong(grid.size()),Z_BEST_SPEED)!=Z_OK)
-        throw std::runtime_error("压缩岛群栅格失败");
+            reinterpret_cast<const Bytef*>(data.data()),uLong(data.size()),level)!=Z_OK)
+        throw std::runtime_error("压缩岛群源文件失败");
     out.resize(12+length);
     return out;
+}
+
+std::string compact_terrain_bin(const std::string &grid) {
+    if (grid.size()<40 || grid.compare(0,4,"ZZWG")) throw std::invalid_argument("压缩岛群地形需要有效的原生栅格");
+    return compact_source(grid,"ZZG1",Z_BEST_SPEED);
+}
+
+std::string compact_rivers_bin(const std::string &table) {
+    if (table.compare(0,7,"rivers ")) throw std::invalid_argument("压缩河表需要完整源记录");
+    return compact_source(table,"ZZR1",Z_DEFAULT_COMPRESSION);
 }
 
 GroupFiles group_files(const isl::Group &g, const GroupMeta &m) {

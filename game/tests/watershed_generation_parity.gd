@@ -2,7 +2,7 @@ extends SceneTree
 ## 将 seed42 的离线整群包与从空缓存发起的 GroupProvider 请求逐文件比较。
 ## Godot --headless --path game --script res://tests/watershed_generation_parity.gd -- <离线岛群绝对路径>
 
-const GROUP_FILES := ["world.json", "terrain.bin", "weather.tsv", "sites.tsv", "resources.tsv", "rivers.tsv", "lakes.tsv"]
+const GROUP_FILES := ["world.json", "terrain.bin", "weather.tsv", "sites.tsv", "resources.tsv", "lakes.tsv"]
 const PLANET := "res://planet/seed42"
 
 
@@ -84,7 +84,8 @@ func _run() -> void:
 		if not _identical(source.path_join(relative), generated.path_join(relative)):
 			_fail("流域源数据不同 " + relative)
 			return
-	for name in GROUP_FILES:
+	var river_file := "rivers.bin" if FileAccess.file_exists(source.path_join("rivers.bin")) else "rivers.tsv"
+	for name in GROUP_FILES + [river_file]:
 		if not _identical(source.path_join(name), generated.path_join(name)):
 			_fail("岛群数据不同 " + name)
 			return

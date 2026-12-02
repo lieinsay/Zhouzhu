@@ -11,6 +11,7 @@ import random
 import struct
 import sys
 import time
+import zlib
 
 import numpy as np
 
@@ -213,8 +214,17 @@ def compare_installed_groups(planet, results):
         if not source.is_file():
             continue
         measured=read(source)
-        with (group/'rivers.tsv').open(encoding='utf8') as f:
-            rivers=collections.Counter(line.split(None,1)[0] for line in f if line.strip())
+        packed = group/'rivers.bin'
+        if packed.is_file():
+            data=packed.read_bytes()
+            magic, length=struct.unpack_from('<4sQ',data)
+            table=zlib.decompress(data[12:])
+            if magic!=b'ZZR1' or len(table)!=length:
+                raise ValueError(f'压缩河表长度或标识无效 {packed}')
+            rivers=collections.Counter(line.split(None,1)[0] for line in table.decode('utf8').splitlines() if line.strip())
+        else:
+            with (group/'rivers.tsv').open(encoding='utf8') as f:
+                rivers=collections.Counter(line.split(None,1)[0] for line in f if line.strip())
         with (group/'lakes.tsv').open(encoding='utf8') as f:
             lakes=sum(line.startswith('lake ') for line in f)
         shipped=[rivers['stem'],rivers['point'],lakes]

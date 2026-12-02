@@ -9,6 +9,14 @@ void test_source_rivers() {
         "stem 1 0 0 -1 0 0\npoint 0 0 100 99.98 .02 .02 .01316 .0105 .3 .001 0 0 0\npoint 49 0 100 99.98 .02 .02 .01316 .0105 .3 .001 0 0 0\n";
     check(parse_source_rivers(source,g,error),"源河契约读取");
     {
+        std::string packed=gen_export::compact_rivers_bin(source);
+        WorldGrid compact=g;
+        auto read=[&](){return parse_compact_rivers(reinterpret_cast<const uint8_t*>(packed.data()),packed.size(),compact,error);};
+        check(read(),"无损河表还原后通过原有源河契约");
+        packed.back()^=1;
+        check(!read(),"拒绝校验损坏的压缩河表");
+    }
+    {
         WorldGrid many;
         many.rows=many.cols=32;many.res=100.;const size_t size=32*32;
         many.height.assign(size,100.f);many.shore.assign(size,1000.f);many.island.assign(size,0);

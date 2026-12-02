@@ -494,11 +494,15 @@ bool GroupWorld::load_data(std::string &r_error) {
     }
     info = parsed;
     const String rivers_path=data_dir.path_join("rivers.tsv");
-    if(FileAccess::file_exists(rivers_path)) {
+    const String compact_rivers=data_dir.path_join("rivers.bin");
+    if(FileAccess::file_exists(compact_rivers)) {
+        const PackedByteArray bytes=FileAccess::get_file_as_bytes(compact_rivers);
+        if(!parse_compact_rivers(bytes.ptr(),size_t(bytes.size()),grid,r_error)) return false;
+    } else if(FileAccess::file_exists(rivers_path)) {
         const auto text=FileAccess::get_file_as_string(rivers_path).utf8();
         if(!parse_source_rivers(std::string(text.get_data(),size_t(text.length())),grid,r_error)) return false;
     } else if(int(Dictionary(info.get("hydro",Dictionary())).get("river_contract",0))>0) {
-        r_error="缺少 rivers.tsv，拒绝从栅格补造河流"; return false;
+        r_error="缺少岛群源河表 rivers.tsv 或 rivers.bin"; return false;
     }
     // 湖塘（W1a）：没有这份文件的旧包就是没有湖面；读坏了也只是不画，不补造
     lakes = WorldLakes();
