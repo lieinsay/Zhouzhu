@@ -1,0 +1,10 @@
+{
+  "wet_dry_margin_cut_inside_triangles_m": 0.0,
+  "wet_dry_margin_on_shared_edges_m": 0.0,
+  "lake_to_other_wet_class_on_shared_edges_m": 318.1980515339467,
+  "shared_edge_fraction_of_wet_dry_margin": null,
+  "shared_with_lake": 4690,
+  "aligned_class_edge_at_exact_basin_spill_m": 318.1980515339467,
+  "lake_to_other_class_cut_in_source_faces_m": 3268.2380325696045,
+  "triangles_with_lake_shore_crossings": 615
+}

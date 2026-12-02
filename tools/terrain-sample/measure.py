@@ -8,10 +8,10 @@ import zlib
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
-BUILD = ROOT/"build/terrain-sample"
+BUILD = ROOT/"build/terrain-sample-v3"
 sys.path.insert(0, str(ROOT/"extern/skyisle-gen"))
 import skyisle_gen
-skyisle_gen.__path__.insert(0, str(BUILD/"native"))
+skyisle_gen.__path__.insert(0, str(BUILD/"native-final"))
 from skyisle_gen.web.water_source import Archive, published_bed
 from skyisle_gen.web.water_view import measure_stations
 
@@ -53,12 +53,14 @@ def inspect(folder, locations):
 
 
 def main():
-    locations = json.loads((ROOT/"game/tools/terrain_sample_points.json").read_bytes())["points"]
+    locations = json.loads((ROOT/"game/terrain_review/terrain_sample_points.json").read_bytes())["points"]
     locations += [{"name":f"河槽横向 {dx:+g} m", "x":25075.+dx, "z":-32393.75} for dx in (-12.5,12.5)]
     locations.append({"name":"原湖内固定点", "x":24531.25, "z":-32260.42})
-    paths = {"reference":ROOT/"game/planet/seed42/groups/6068", "candidate":ROOT/"game/planet/terrain-sample/groups/6068"}
-    if (BUILD/"resolution-25/groups/6068/stamp.json").is_file():
-        paths["candidate_25m"] = BUILD/"resolution-25/groups/6068"
+    paths = {"reference":ROOT/"game/planet/seed42/groups/6068", "returned":ROOT/"game/planet/terrain-sample/groups/6068",
+             "candidate":ROOT/"game/planet/terrain-sample-v3/groups/6068"}
+    old_survey = ROOT/"build/terrain-sample/resolution-25/groups/6068"
+    if (old_survey/"stamp.json").is_file():
+        paths["returned_25m"] = old_survey
     result = {name:inspect(folder, locations) for name,folder in paths.items()}
     filename = BUILD/"terrain-measurements.json"
     filename.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")

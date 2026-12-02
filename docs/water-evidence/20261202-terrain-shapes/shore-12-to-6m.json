@@ -1,0 +1,32 @@
+{
+  "reference_bed_sha256": "5579fe1adee84c65070821660faf8d05d2b42116ae3cafcd7b7a52a055388e74",
+  "trial_bed_sha256": "70de72b764d482202a5054fa89152bb4183cd7c58d5f081b66b25b60cfcd6311",
+  "seed_xz_m": [
+    23800.0,
+    -32600.0
+  ],
+  "sampling_m": 2,
+  "held_stage_m": 1125.0277873060925,
+  "reference_connected_sublevel_m2": 92360,
+  "trial_connected_sublevel_m2": 92436,
+  "switched_m2": 164,
+  "union_m2": 92480,
+  "union_switched_fraction": 0.0017733564013840831,
+  "view_bed_abs_difference_m_p50_p90_p99": [
+    0.029393640593070813,
+    0.39053997125652185,
+    1.4293165870174822
+  ],
+  "reference_shore_samples": 364,
+  "shore_samples_on_shorter_triangle_fraction": 1.0,
+  "reference_shore_triangle_long_edge_m_p10_p50_p90": [
+    12.5,
+    12.5,
+    12.5
+  ],
+  "trial_shore_triangle_long_edge_m_p10_p50_p90": [
+    6.25,
+    6.25,
+    6.25
+  ]
+}

@@ -1,6 +1,6 @@
 # 岛屿水系 3D 透视
 
-6068 岛 1 的直接成形候选可从[独立样板调试台](http://127.0.0.1:8646/water.html?run=seed42-terrain&node=6068&island=1&day=85&seconds=27000&station=2)打开，或从游戏 F2 的「地形验收」进入。[启动说明与两日同址观测](../terrain-sample/README.md)
+6068 岛 1 的直接成形样板已按玩家反馈重做河网、回水沉积和湿面。新版调试台同时登记两份源数据，可在第 85 天 07:30 保持截图机位比较。在游戏 F2 的「地形验收」里按 Alt+4 到同一地点。[修订样板](http://127.0.0.1:8647/water.html?run=seed42-terrain-v3&node=6068&island=1&day=85&seconds=27000&station=4) · [退回的第一版](http://127.0.0.1:8647/water.html?run=seed42-terrain&node=6068&island=1&day=85&seconds=27000&station=4) · [启动与同址观测](../terrain-sample/README.md)
 
 在[岛群调试台](http://127.0.0.1:8644/island.html?run=seed42&node=6068&day=85)点一座岛，再点顶栏「岛屿水系 3D 透视」。全岛概览先标主河流域。点击名称、山坡、河道或湖面，可查看其所在区域。地下通路另有「定位一条正在出水的地下通路」，按当刻返泉流量从大到小轮换。橙色倒三角是落水口，青色圆点是返泉口。
 

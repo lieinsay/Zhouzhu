@@ -1,0 +1,46 @@
+{
+ "node": 6068,
+ "created": "2026-12-02T13:30:00",
+ "generator": {
+  "root": "extern/skyisle-gen",
+  "commit": "db47a1a",
+  "dirty": false,
+  "backend": "游戏内"
+ },
+ "direct_formation": [
+  {
+   "island": 1,
+   "vertices": 383183,
+   "triangles": 764704,
+   "structural_epochs": 2,
+   "bed_ready_elapsed_s": 55.83522729994729,
+   "rock_eroded_m3": 18090166261.458115,
+   "weathered_m3": 5159063045.540107,
+   "bed_export_m3": 6679750825.65828,
+   "fines_export_m3": 10190903086.363104,
+   "dissolved_m3": 4969065479.991044,
+   "loose_solid_change_m3": 1409509914.9850957,
+   "solid_residual_m3": 0.0006992816925048828,
+   "backwater_reassigned_solid_m3": 31223186.18590162,
+   "replayed_from_day": 85.3125,
+   "weather_replay_s": 1.600012183189392e-06
+  }
+ ],
+ "run": {
+  "config": "D:\\Project\\My\\Zhouzhu\\build\\terrain-sample-v3\\config.tsv",
+  "seed": 42,
+  "config_sha1": "852e5c5d867535405c61224c77ee9b9700c730c7",
+  "island_sha1": "3cdf401fa9fcd039cbd3ec23219017596e6ed310"
+ },
+ "export": {
+  "terrain_version": 8,
+  "river_version": 2,
+  "lake_version": 1,
+  "exporter": "src/gen_export.cpp"
+ },
+ "seconds": {
+  "generate": 62.24,
+  "write": 1.68,
+  "lod": 0.0
+ }
+}

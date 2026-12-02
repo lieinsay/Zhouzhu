@@ -14,12 +14,13 @@ import zlib
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
+RUN = "seed42-terrain-v3"
 
 
-def verify_grid(http, host):
-    with http.open(host+"/api/island/raster?run=seed42-terrain&node=6068", timeout=90) as response:
+def verify_grid(http, host, package):
+    with http.open(host+f"/api/island/raster?run={RUN}&node=6068", timeout=90) as response:
         projection = json.load(response)
-    packed = (ROOT/"game/planet/terrain-sample/groups/6068/terrain.bin").read_bytes()
+    packed = (package/"terrain.bin").read_bytes()
     raw = zlib.decompress(packed[12:])
     magic, version, rows, cols = struct.unpack_from("<4sIII",raw)
     assert (magic, version) == (b"ZZWG", 8)
@@ -36,8 +37,17 @@ def verify_grid(http, host):
     print(f"二维网页与游戏群栅格一致，陆地 {int(land.sum())} 格", flush=True)
 
 
+def verify_river_table(package):
+    packed = (package/'rivers.bin').read_bytes()
+    magic, length = struct.unpack_from('<4sQ', packed)
+    source = zlib.decompress(packed[12:])
+    if magic != b'ZZR1' or length != len(source) or not source.startswith(b'rivers '):
+        raise ValueError('修订包的无损河表损坏')
+    print(f'群级河表 {len(packed):,} 字节，解包后 {length:,} 字节', flush=True)
+
+
 def frame(http, host, day):
-    q = urllib.parse.urlencode(dict(run="seed42-terrain", node=6068, island=1, year=0,
+    q = urllib.parse.urlencode(dict(run=RUN, node=6068, island=1, year=0,
                                     day=day, seconds=27000, prepare=1))
     url = host+"/api/island/water?"+q
     end = time.monotonic()+1200
@@ -47,7 +57,8 @@ def frame(http, host, day):
             if response.status == 200:
                 if (scene["node"], scene["island"], scene["day"], scene["seconds"]) != (6068, 1, day, 27000):
                     raise ValueError("服务返回了不同的地点或时刻")
-                if len(scene["review_points"]) != 3 or scene["missing"]:
+                registered = json.loads((ROOT/'game/terrain_review/terrain_sample_points.json').read_bytes())['points']
+                if [p['name'] for p in scene['review_points']] != [p['name'] for p in registered] or scene['missing']:
                     raise ValueError("网页缺少站位或当刻水账")
                 return scene
             if response.status != 202 or scene.get("state") != "pending":
@@ -59,16 +70,19 @@ def frame(http, host, day):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--url", default="http://127.0.0.1:8646")
+    p.add_argument("--url", default="http://127.0.0.1:8647")
     p.add_argument("--godot", default="D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe")
     p.add_argument("--days", type=int, nargs="+", default=[85, 86])
     p.add_argument("--grid-only", action="store_true")
+    p.add_argument("--package", type=Path, help="在安装前对照独立制包目录")
     args = p.parse_args()
-    output = ROOT/"build/terrain-sample/acceptance"
+    output = ROOT/"build/terrain-sample-v3/acceptance"
     user = output/"test-user"
     user.mkdir(exist_ok=True, parents=True)
     http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    verify_grid(http, args.url.rstrip("/"))
+    package = args.package.resolve() if args.package else ROOT/"game/planet/terrain-sample-v3/groups/6068"
+    verify_river_table(package)
+    verify_grid(http, args.url.rstrip("/"), package)
     if args.grid_only:
         return
     for day in args.days:
@@ -79,7 +93,8 @@ def main():
                           indent=2), encoding="utf-8")
         log = output/f"game-{day}.log"
         completed = subprocess.run([args.godot, "--headless", "--path", str(ROOT/"game"), "--log-file", str(log),
-                                    "--script", "res://tests/terrain_sample_e2e.gd", "--", "--reference="+str(source)],
+                                    "--script", "res://tests/terrain_sample_e2e.gd", "--", "--reference="+str(source),
+                                    *(["--terrain-package="+package.as_posix()] if args.package else [])],
                                    cwd=ROOT, env={**os.environ, "APPDATA":str(user), "LOCALAPPDATA":str(user)},
                                    timeout=420, capture_output=True)
         text = log.read_text(encoding="utf-8", errors="replace")

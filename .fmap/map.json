@@ -14167,6 +14167,17 @@
       "chain": "island-water-3d",
       "nodes": ["island-water-view", "island-water-observation", "island-watershed-source", "skyisle-core", "world-map"],
       "info": {"created": [], "reused": ["island-water-observation", "world-map"], "updated": ["island-water-view", "island-watershed-source", "skyisle-core"]}
+    },
+    {
+      "id": "e139",
+      "type": "extend",
+      "date": "2026-12-02",
+      "title": "在反馈截图原位对照有岸河槽、坡面湿宽和洼地出口",
+      "summary": "原地形河网把三角面分水权重当成分汊，长期来沙在格心旁堆出方坑，早期粗格刻谷留下直条蓄水。修订样板从构造岩面成谷，按真实谷岸和鞍口调查河段，在相通回水区分配本批来沙，以库存及出流断面确定湿面。两端可定位截图原位、直条断面和支流汇口，旧样板保留对照。整星长期存储和小于调查间距的岸线仍待验证。",
+      "commits": "生成器 7a6d6b2、f9d7e4a、3fcc47d、0d11c01、db47a1a，主库 1b53558",
+      "chain": "island-water-3d",
+      "nodes": ["island-water-view", "island-water-observation", "island-watershed-source", "skyisle-core", "world-map"],
+      "info": {"created": [], "reused": ["world-map"], "updated": ["island-water-view", "island-water-observation", "island-watershed-source", "skyisle-core"]}
     }
   ],
   "aliases": {

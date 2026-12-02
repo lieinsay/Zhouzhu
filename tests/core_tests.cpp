@@ -7694,7 +7694,8 @@ void test_dev_manual() {
     // 独立内容工坊的说明只放在源码注释；不增加游戏内菜单或输入动作。
     std::ifstream manual_source(std::string(ZHOUZHU_SOURCE_DIR) + "/src/developer/dev_manual.cpp", std::ios::binary);
     const std::string manual_text((std::istreambuf_iterator<char>(manual_source)), std::istreambuf_iterator<char>());
-    check(manual_text.find("res://tools/terrain_sample.tscn")!=std::string::npos &&
+    check(manual_text.find("res://terrain_review/terrain_sample.tscn")!=std::string::npos &&
+          manual_text.find("Alt+4 到反馈截图原位")!=std::string::npos &&
           manual_text.find("tools/terrain-sample/README.md")!=std::string::npos,
           "快速地貌样板在手册中提供可步行场景与网页定位入口");
     std::ifstream studio_help(std::string(ZHOUZHU_SOURCE_DIR) + "/docs/CONTENT-STUDIO.md", std::ios::binary);

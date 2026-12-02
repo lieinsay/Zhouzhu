@@ -45,7 +45,7 @@
 
 #include "interaction/input_actions.h"
 
-// F2 地形验收使用 res://tools/terrain_sample.tscn；Alt+1/2/3 分别定位坡面、河槽、洼地出口。
+// F2 地形验收使用 res://terrain_review/terrain_sample.tscn。Alt+1/2/3 定位坡面、河槽、洼地出口，Alt+4 到反馈截图原位，Alt+5 到直条水痕中段，Alt+6 到支流汇口。
 // 同源网页版、实际制包与检查点入口见 tools/terrain-sample/README.md。
 
 const std::vector<std::string> &dev_manual_intro() {
@@ -66,7 +66,7 @@ const std::vector<DevManualEntry> &dev_manual() {
                         "光标在房子上时 V / Z 给它换一套房屋模板；F5 把清单存盘（岛群里存成对自动铺的村子的改动），Tab / B 合上。" } },
         { SWITCH_MAP, "F2", "换地图", "任何地图",
                 { "从清单选择地图，也可按数字键切换。F2 或 Esc 合上。",
-                        "选「地形验收 · 6068 岛 1」可步行看快速地貌。Alt+1 到坡面、Alt+2 到原河槽、Alt+3 到原洼地出口，M 查看当前地图水深。",
+                        "选「地形验收 · 6068 岛 1」可步行看快速地貌。Alt+1 到坡面、Alt+2 到原河槽、Alt+3 到原洼地出口、Alt+4 到反馈截图原位、Alt+5 到直条水痕、Alt+6 到支流汇口。M 查看地图水深。",
                         "有行星数据时另有「行星」（地球仪：悬停读数，点选后 T / 双击瞬移过去、H 设为航向、C 换着色）、「新建世界（随机种子）」与最近五个「继续：世界 seedN」。",
                         "换场景、关窗前把载入着的岛群的账存进世界存档目录。" } },
         { GOD_MODE, "F3", "god 模式", "任何地图，换了地图照样开着",

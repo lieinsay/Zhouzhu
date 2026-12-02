@@ -1,5 +1,5 @@
 extends SceneTree
-## Existing F2 scene, three fixed world coordinates and the web viewer's native source readings.
+## F2 样板、登记的世界坐标和网页各测点的源数据。
 var errors := 0
 
 func _initialize() -> void:
@@ -21,7 +21,7 @@ func run() -> void:
 	var clock := root.get_node("GameClock") as WorldClock
 	clock.set_paused(not live)
 	print("TERRAIN_SAMPLE_ENTER")
-	root.get_node("DeveloperTools").switch_to("res://tools/terrain_sample.tscn")
+	root.get_node("DeveloperTools").switch_to("res://terrain_review/terrain_sample.tscn")
 	var end := Time.get_ticks_msec() + 120000
 	while (current_scene == null or not current_scene.has_node("Review")) and Time.get_ticks_msec() < end:
 		await process_frame
@@ -36,17 +36,11 @@ func run() -> void:
 	if live:
 		var player := main.get_node("Player") as Player
 		var load_ms := Time.get_ticks_msec() - entered_ms
+		await press_station_key(KEY_4)
+		var feedback: Dictionary = review.get("stations")[3]
+		verify(Vector2(player.global_position.x,player.global_position.z).distance_to(Vector2(feedback.x,feedback.z)) < 1., "Alt+4 没有到达截图原位")
 		var station: Dictionary = review.get("stations")[0]
-		var press := InputEventKey.new()
-		press.keycode = KEY_1
-		press.alt_pressed = true
-		press.pressed = true
-		Input.parse_input_event(press)
-		await process_frame
-		press.pressed = false
-		Input.parse_input_event(press)
-		for tick in 10:
-			await physics_frame
+		await press_station_key(KEY_1)
 		var start := player.global_position
 		verify(Vector2(start.x,start.z).distance_to(Vector2(station.x,station.z)) < 1., "Alt+1 没有到达坡面")
 		var date := float(clock.get_date().calendar_day)
@@ -64,18 +58,23 @@ func run() -> void:
 	var provider := main.get_node("GroupProvider") as GroupProvider
 	verify(world.data_dir == review.get("package_dir") and provider.find_group(6068) == world.data_dir
 			and world.data_dir != StoryStart.get_group_dir(6068), "样板与普通剧情包混用")
-	verify(scene.node == 6068 and scene.island == 1 and scene.review_points.size() == 3, "网页验收源缺失")
+	verify(scene.node == 6068 and scene.island == 1 and scene.review_points.size() == review.get("stations").size(), "网页验收源缺失")
 	for i in scene.review_points.size():
 		var p: Dictionary = scene.review_points[i]
+		var station: Dictionary = review.get("stations")[i]
+		var offset: Array = station.get("standing_offset_m", [0.0, 0.0])
+		var standing := Vector2(p.x + offset[0], p.z + offset[1])
 		print("TERRAIN_SAMPLE_VISIT ", p.name)
 		verify(review.call("visit_station", i), "无法到达 " + str(p.name))
+		var landed := (main.get_node("Player") as Player).global_position
 		await physics_frame
 		world.prepare_at(Vector3(p.x, 0, p.z), 0.)
 		for frame in 3:
 			await physics_frame
 		var pos: Vector3 = (main.get_node("Player") as Player).global_position
 		var surface: Dictionary = world.get_river_at(p.x,p.z)
-		verify(Vector2(pos.x,pos.z).distance_to(Vector2(p.x,p.z))<1, "角色没有落在测点")
+		verify(Vector2(pos.x,pos.z).distance_to(standing)<1,
+				"%s 落脚偏移，目标 %s，传送后 %s，碰撞后 %s" % [p.name,standing,landed,pos])
 		verify(surface.get("source_snapshot", false) and absf(float(surface.get("source_calendar_day",-1))-day)<1e-8, "水情时刻不符")
 		var bed := world.get_surface_height(p.x,p.z)
 		verify(absf(bed-float(p.bed_m))<0.002 and absf(float(surface.get("depth",-1))-float(p.depth_m))<0.002, "网页和游戏的床高或水深不符")
@@ -91,3 +90,16 @@ func run() -> void:
 		print("TERRAIN_SAMPLE_POINT ", JSON.stringify({"name":p.name,"bed":bed,"depth":surface.get("depth"),"day":surface.get("source_calendar_day"),"collision":hit.get("position",Vector3.INF).y}))
 	print("TERRAIN_SAMPLE_RESULT errors=", errors)
 	quit(0 if errors == 0 else 1)
+
+func press_station_key(key: Key) -> void:
+	var press := InputEventKey.new()
+	press.keycode = key
+	press.alt_pressed = true
+	press.pressed = true
+	Input.parse_input_event(press)
+	await process_frame
+	var release := press.duplicate() as InputEventKey
+	release.pressed = false
+	Input.parse_input_event(release)
+	for tick in 10:
+		await physics_frame

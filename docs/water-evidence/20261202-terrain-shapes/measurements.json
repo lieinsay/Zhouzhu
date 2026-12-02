@@ -1,0 +1,226 @@
+{
+  "original": {
+    "view": {
+      "faces": 5222,
+      "edges": 556,
+      "cycles": 225,
+      "flat_edges": 177,
+      "uphill_edges": 188,
+      "fan_centers_deeper_than_1m": 11,
+      "deepest_fan_m": 13.113071362809933,
+      "wet_faces": 1941,
+      "exposed_runoff_faces": 39,
+      "full_runoff_faces": 39,
+      "full_runoff_m2": 3867.1875,
+      "retained": {
+        "small_basins": 419,
+        "small_basin_wet_m2": 5605.662463646235,
+        "small_basins_at_least_1m2": 80,
+        "small_basins_at_least_25m2": 38,
+        "small_basins_at_least_100m2": 15,
+        "small_basins_touching_one_face": 10,
+        "lakes": 0,
+        "lake_wet_m2": 0.0
+      },
+      "lake_to_other_wet_class_at_spill_m": 0.0
+    },
+    "island": {
+      "cells": 105798,
+      "surveyed_edges": 17268,
+      "surveyed_length_m": 1265727.8299628776,
+      "longest_continuous_channel_m": 22307.821048680184,
+      "surface_stock_m3": 7442351.377422373,
+      "max_cell_volume_error_m3": 5.637318167828198e-09
+    },
+    "original_marked_faces": [
+      {
+        "cell": 29193,
+        "area_m2": 1250.0,
+        "wet_m2": 1250.0,
+        "stock_m3": 0.0006819522615533857
+      },
+      {
+        "cell": 32456,
+        "area_m2": 625.0,
+        "wet_m2": 625.0,
+        "stock_m3": 0.00029884812457970516
+      },
+      {
+        "cell": 26013,
+        "area_m2": 156.25,
+        "wet_m2": 156.25,
+        "stock_m3": 0.00027966931223076535
+      },
+      {
+        "cell": 27646,
+        "area_m2": 39.0625,
+        "wet_m2": 39.0625,
+        "stock_m3": 0.0007213379812450495
+      }
+    ],
+    "source": {
+      "seed": 42,
+      "group": 6068,
+      "island": 1,
+      "day": 85,
+      "seconds": 27000.0,
+      "island_sha1": "5050815bd0c9422a9f61481b36137708d43102bf",
+      "files": {
+        "bed-1.bin": {
+          "bytes": 10129586,
+          "sha256": "d882cdf5fb4989bf6d79a0b6e3de8b6d5c491b12e9eb5d93c52b03e28a1d170d"
+        },
+        "weather.bin": {
+          "bytes": 22380,
+          "sha256": "04f684fc903da52b2bb0ac20077328daf4443ea3ce6f07a902922b7a7b69f671"
+        },
+        "state-1.bin": {
+          "bytes": 2502122,
+          "sha256": "60ce53fd9fc382713cf16f5dbb0abc3fe61d40da4e48ed8b49a2a3426738fb44"
+        }
+      },
+      "package_bytes": 30506883
+    }
+  },
+  "original_stock_reconstructed": {
+    "view": {
+      "faces": 5222,
+      "edges": 6,
+      "cycles": 0,
+      "flat_edges": 0,
+      "uphill_edges": 3,
+      "fan_centers_deeper_than_1m": 11,
+      "deepest_fan_m": 13.113071362809933,
+      "wet_faces": 1937,
+      "exposed_runoff_faces": 35,
+      "full_runoff_faces": 25,
+      "full_runoff_m2": 1406.25,
+      "retained": {
+        "small_basins": 419,
+        "small_basin_wet_m2": 5605.662463646235,
+        "small_basins_at_least_1m2": 80,
+        "small_basins_at_least_25m2": 38,
+        "small_basins_at_least_100m2": 15,
+        "small_basins_touching_one_face": 10,
+        "lakes": 0,
+        "lake_wet_m2": 0.0
+      },
+      "lake_to_other_wet_class_at_spill_m": 0.0
+    },
+    "island": {
+      "cells": 105798,
+      "surveyed_edges": 10349,
+      "surveyed_length_m": 793074.4496571708,
+      "longest_continuous_channel_m": 13538.83476483181,
+      "surface_stock_m3": 7442351.377422373,
+      "max_cell_volume_error_m3": 5.637318167828198e-09
+    },
+    "original_marked_faces": [
+      {
+        "cell": 29193,
+        "area_m2": 1250.0,
+        "wet_m2": 0.9627102609442996,
+        "stock_m3": 0.0006819522615533857
+      },
+      {
+        "cell": 32456,
+        "area_m2": 625.0,
+        "wet_m2": 0.5045128698339404,
+        "stock_m3": 0.00029884812457970516
+      },
+      {
+        "cell": 26013,
+        "area_m2": 156.25,
+        "wet_m2": 0.4799969060786078,
+        "stock_m3": 0.00027966931223076535
+      },
+      {
+        "cell": 27646,
+        "area_m2": 39.0625,
+        "wet_m2": 1.0113685471316636,
+        "stock_m3": 0.0007213379812450495
+      }
+    ],
+    "source": {
+      "seed": 42,
+      "group": 6068,
+      "island": 1,
+      "day": 85,
+      "seconds": 27000.0,
+      "island_sha1": "5050815bd0c9422a9f61481b36137708d43102bf",
+      "files": {
+        "bed-1.bin": {
+          "bytes": 10129586,
+          "sha256": "d882cdf5fb4989bf6d79a0b6e3de8b6d5c491b12e9eb5d93c52b03e28a1d170d"
+        },
+        "weather.bin": {
+          "bytes": 22380,
+          "sha256": "04f684fc903da52b2bb0ac20077328daf4443ea3ce6f07a902922b7a7b69f671"
+        },
+        "state-1.bin": {
+          "bytes": 2502122,
+          "sha256": "60ce53fd9fc382713cf16f5dbb0abc3fe61d40da4e48ed8b49a2a3426738fb44"
+        }
+      },
+      "package_bytes": 30506883
+    }
+  },
+  "revised": {
+    "view": {
+      "faces": 9290,
+      "edges": 0,
+      "cycles": 0,
+      "flat_edges": 0,
+      "uphill_edges": 0,
+      "fan_centers_deeper_than_1m": 0,
+      "deepest_fan_m": 0.668642776206525,
+      "wet_faces": 6924,
+      "exposed_runoff_faces": 50,
+      "full_runoff_faces": 0,
+      "full_runoff_m2": 0.0,
+      "retained": {
+        "small_basins": 470,
+        "small_basin_wet_m2": 4372.465545544558,
+        "small_basins_at_least_1m2": 76,
+        "small_basins_at_least_25m2": 5,
+        "small_basins_at_least_100m2": 5,
+        "small_basins_touching_one_face": 14,
+        "lakes": 1,
+        "lake_wet_m2": 110241.69313562172
+      },
+      "lake_to_other_wet_class_at_spill_m": 318.1980515339467
+    },
+    "island": {
+      "cells": 224440,
+      "surveyed_edges": 21904,
+      "surveyed_length_m": 894196.4821842953,
+      "longest_continuous_channel_m": 11086.1435713737,
+      "surface_stock_m3": 7666334.622125521,
+      "max_cell_volume_error_m3": 5.346180387277855e-09
+    },
+    "original_marked_faces": [],
+    "source": {
+      "seed": 42,
+      "group": 6068,
+      "island": 1,
+      "day": 85,
+      "seconds": 27000.0,
+      "island_sha1": "3cdf401fa9fcd039cbd3ec23219017596e6ed310",
+      "files": {
+        "bed-1.bin": {
+          "bytes": 21171725,
+          "sha256": "5579fe1adee84c65070821660faf8d05d2b42116ae3cafcd7b7a52a055388e74"
+        },
+        "weather.bin": {
+          "bytes": 22380,
+          "sha256": "1a26da48d0162612608a4f1ecf93a77865b86d6f7dc9a0713b2ec7b331311d4f"
+        },
+        "state-1.bin": {
+          "bytes": 6613921,
+          "sha256": "546abfd9037fc27c66e830ca65558227fc5ce2fa5ab3bb0dd042ac6bddebf950"
+        }
+      },
+      "package_bytes": 40451457
+    }
+  }
+}

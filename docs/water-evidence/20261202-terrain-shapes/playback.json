@@ -1,0 +1,256 @@
+{
+  "seed": 42,
+  "group": 6068,
+  "selected_islands": [
+    1
+  ],
+  "generator_commit": "db47a1a",
+  "dates": [
+    {
+      "day": 85,
+      "seconds": 27000,
+      "sources": "河网与湿面修订 · 剧情水文检查点",
+      "points": [
+        {
+          "bed": 1321.57471766959,
+          "collision": 1321.57482910156,
+          "day": 85.3125,
+          "depth": 0.0,
+          "name": "坡面",
+          "web_depth_m": 0.0,
+          "web_bed_m": 1321.5747176695913,
+          "xz_m": [
+            23208.33333333333,
+            -25425.0
+          ]
+        },
+        {
+          "bed": 1155.59616614055,
+          "collision": 1155.59619140625,
+          "day": 85.3125,
+          "depth": 0.0,
+          "name": "河槽",
+          "web_depth_m": 0.0,
+          "web_bed_m": 1155.596166140552,
+          "xz_m": [
+            25075.0,
+            -32393.75
+          ]
+        },
+        {
+          "bed": 1128.52581904273,
+          "collision": 1128.52587890625,
+          "day": 85.3125,
+          "depth": 0.0,
+          "name": "原洼地出口",
+          "web_depth_m": 0.0,
+          "web_bed_m": 1128.5258190427319,
+          "xz_m": [
+            24443.75,
+            -32293.75
+          ]
+        },
+        {
+          "bed": 1124.63382642871,
+          "collision": 1124.6337890625,
+          "day": 85.3125,
+          "depth": 0.0,
+          "name": "反馈截图原位",
+          "web_depth_m": 0.0,
+          "web_bed_m": 1124.6338264287056,
+          "xz_m": [
+            23858.401698,
+            -32380.246529
+          ]
+        },
+        {
+          "bed": 1124.86397501896,
+          "collision": 1124.86401367188,
+          "day": 85.3125,
+          "depth": 0.00693675123034154,
+          "name": "直条水痕中段",
+          "web_depth_m": 0.006936751230341542,
+          "web_bed_m": 1124.8639750189595,
+          "xz_m": [
+            23800.0,
+            -32350.0
+          ]
+        },
+        {
+          "bed": 1130.71957557531,
+          "collision": 1130.71960449219,
+          "day": 85.3125,
+          "depth": 0.0150791304986342,
+          "name": "支流汇口",
+          "web_depth_m": 0.015079130498634186,
+          "web_bed_m": 1130.719575575311,
+          "xz_m": [
+            22800.0,
+            -32350.0
+          ]
+        }
+      ]
+    },
+    {
+      "day": 86,
+      "seconds": 27000,
+      "sources": "河网与湿面修订 · 剧情水文检查点",
+      "points": [
+        {
+          "bed": 1321.57471766959,
+          "collision": 1321.57482910156,
+          "day": 86.3125,
+          "depth": 0.0,
+          "name": "坡面",
+          "web_depth_m": 0.0,
+          "web_bed_m": 1321.5747176695913,
+          "xz_m": [
+            23208.33333333333,
+            -25425.0
+          ]
+        },
+        {
+          "bed": 1155.59616614055,
+          "collision": 1155.59619140625,
+          "day": 86.3125,
+          "depth": 0.0,
+          "name": "河槽",
+          "web_depth_m": 0.0,
+          "web_bed_m": 1155.596166140552,
+          "xz_m": [
+            25075.0,
+            -32393.75
+          ]
+        },
+        {
+          "bed": 1128.52581904273,
+          "collision": 1128.52587890625,
+          "day": 86.3125,
+          "depth": 0.0,
+          "name": "原洼地出口",
+          "web_depth_m": 0.0,
+          "web_bed_m": 1128.5258190427319,
+          "xz_m": [
+            24443.75,
+            -32293.75
+          ]
+        },
+        {
+          "bed": 1124.63382642871,
+          "collision": 1124.6337890625,
+          "day": 86.3125,
+          "depth": 0.0,
+          "name": "反馈截图原位",
+          "web_depth_m": 0.0,
+          "web_bed_m": 1124.6338264287056,
+          "xz_m": [
+            23858.401698,
+            -32380.246529
+          ]
+        },
+        {
+          "bed": 1124.86397501896,
+          "collision": 1124.86401367188,
+          "day": 86.3125,
+          "depth": 0.00644948351941821,
+          "name": "直条水痕中段",
+          "web_depth_m": 0.006449483519418209,
+          "web_bed_m": 1124.8639750189595,
+          "xz_m": [
+            23800.0,
+            -32350.0
+          ]
+        },
+        {
+          "bed": 1130.71957557531,
+          "collision": 1130.71960449219,
+          "day": 86.3125,
+          "depth": 0.0135047258775103,
+          "name": "支流汇口",
+          "web_depth_m": 0.013504725877510282,
+          "web_bed_m": 1130.719575575311,
+          "xz_m": [
+            22800.0,
+            -32350.0
+          ]
+        }
+      ]
+    }
+  ],
+  "grid_verified_land_cells": 357219,
+  "wet_grid_and_elevation_exact": true,
+  "max_bed_difference_m": 4.547473508864641e-12,
+  "max_water_depth_difference_m": 1.734723475976807e-17,
+  "max_ground_collision_difference_m": 0.00011143197002638772,
+  "live_walk": {
+    "end_day": 85.3130555555556,
+    "entry_s": 16.851,
+    "errors": 0,
+    "start_day": 85.3127430555556,
+    "walked_m": 3.5546875
+  },
+  "packaged": 40451457,
+  "old_packaged": 30506883,
+  "current_bed_bytes": 21171725,
+  "same_current_bed_ordinary_bytes": 26412158,
+  "packed_river_table_bytes": 3306961,
+  "original_river_table_bytes": 8510271,
+  "river_table_sha256": "ec101372f66b8a31f544d560fbbad0d658e568a5fba2bb54bc2ad432cbfe59e7",
+  "cold_bed_seconds": 55.83522729994729,
+  "from_empty_weather_elapsed_s": 1303.0,
+  "from_empty_end": [
+    85,
+    27000
+  ],
+  "matched_checkpoint_bed_weather_from_independent_native_build": true,
+  "checkpoint_segments": 87,
+  "largest_segment_water_balance_error_m3": 2.682209014892578e-07,
+  "solid": {
+    "island": 1,
+    "vertices": 383183,
+    "triangles": 764704,
+    "structural_epochs": 2,
+    "bed_ready_elapsed_s": 55.83522729994729,
+    "rock_eroded_m3": 18090166261.458115,
+    "weathered_m3": 5159063045.540107,
+    "bed_export_m3": 6679750825.65828,
+    "fines_export_m3": 10190903086.363104,
+    "dissolved_m3": 4969065479.991044,
+    "loose_solid_change_m3": 1409509914.9850957,
+    "solid_residual_m3": 0.0006992816925048828,
+    "backwater_reassigned_solid_m3": 31223186.18590162,
+    "replayed_from_day": 85.3125,
+    "weather_replay_s": 1.600012183189392e-06
+  },
+  "runtime_checks": {
+    "native_selftest": true,
+    "native_python_water_checks": 107,
+    "game_core_checks": 157,
+    "seed_checks": {
+      "42": [
+        0,
+        0
+      ],
+      "7": [
+        0,
+        0
+      ],
+      "2026": [
+        0,
+        0
+      ]
+    }
+  },
+  "windows_pck": {
+    "bytes": 2175082699,
+    "sha256": "8b3a0ea701de716ea7600e0f681b6421cb8745ff68348152bf775e44da339497",
+    "engine": "Godot 4.4.1",
+    "game_path": "res://terrain_review/terrain_sample.tscn",
+    "selected_scene_points": 6,
+    "source_day": 85,
+    "source_seconds": 27000.0,
+    "verified_with_main_pack": true,
+    "previous_sample_excluded": true,
+    "installed_story_groups": 6
+  }
+}

@@ -1,0 +1,16 @@
+[
+  {
+    "body": 833,
+    "source_id": 110251,
+    "whole_area_m2": 286779.6949483578,
+    "whole_storage_m3": 131230.64269198736,
+    "spill_m": 1124.9499768318951,
+    "bottom_m": 1122.954053609732,
+    "view_head_median": 1125.0277873060925,
+    "view_head_p10_p90": [
+      1125.0259058345048,
+      1125.2631416882136
+    ],
+    "wet_retained_faces_entirely_in_view": 2587
+  }
+]

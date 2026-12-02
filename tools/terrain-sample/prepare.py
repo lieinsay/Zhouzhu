@@ -14,16 +14,18 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 GEN = ROOT / "extern/skyisle-gen"
-PROFILE = GEN / "config/watershed_terrain_sample.toml"
-OUTPUT = ROOT / "build/terrain-sample"
+PROFILE = GEN / "config/watershed_terrain_sample_v3.toml"
+OUTPUT = ROOT / "build/terrain-sample-v3"
 RUN = ROOT / "build/river-bank-repair-20261126/release-worlds/seed42"
-RUN_NAME = "seed42-terrain"
-SHIPPED = ROOT/"game/planet/terrain-sample/groups/6068"
+RUN_NAME = "seed42-terrain-v3"
+SHIPPED = ROOT/"game/planet/terrain-sample-v3/groups/6068"
+PREVIOUS = ROOT/"game/planet/terrain-sample/groups/6068"
+PREVIOUS_PROFILE = GEN/"config/watershed_terrain_sample.toml"
 
 
-def sample_config():
+def sample_config(profile_path=None):
     raw = (ROOT/"game/planet/seed42/config.tsv").read_text(encoding="utf-8")
-    profile = tomllib.loads(PROFILE.read_text(encoding="utf-8"))["island"]
+    profile = tomllib.loads((profile_path or PROFILE).read_text(encoding="utf-8"))["island"]
     changes = {}
     for section, fields in profile.items():
         for key, value in fields.items():
@@ -83,8 +85,9 @@ def publish_web(output, planet_run, group, stamp):
     # dates and web caches have a separate location from the original run.
     sys.path.insert(0, str(GEN))
     import skyisle_gen
-    if (output/"native").is_dir():
-        skyisle_gen.__path__.insert(0, str(output/"native"))
+    native = output/"native-final" if (output/"native-final").is_dir() else output/"native"
+    if native.is_dir():
+        skyisle_gen.__path__.insert(0, str(native))
     from skyisle_gen.cli import _ctx_from_run, main as skyisle
     from skyisle_gen.island import with_island_profile, resolve_island_settings
     from skyisle_gen.web.water_source import matches_manifest
@@ -96,24 +99,31 @@ def publish_web(output, planet_run, group, stamp):
                 raise RuntimeError("无法重建样板所用行星")
     if not matches_manifest(planet_run/"manifest.json", known):
         raise ValueError("输入与登记的 seed42 行星阶段指纹不符")
-    run = output/"web"/RUN_NAME
-    for item in ("config.resolved.toml", "manifest.json"):
-        link_input(planet_run/item, run/item)
-    for stage in sorted(planet_run.glob("s[0-9][0-9]_*")):
-        for path in stage.iterdir():
-            if path.is_file() and path.suffix in (".json", ".npz"):
-                link_input(path, run/stage.name/path.name)
-    ctx = _ctx_from_run(str(run))
     from overview import write_overview
-    write_overview(ctx, group, stamp)
-    ctx = with_island_profile(ctx, GEN/"config/watershed_group.toml")
-    cfg = resolve_island_settings(with_island_profile(ctx, PROFILE)).island
-    signature = hashlib.sha256(json.dumps(cfg, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-    review = json.loads((ROOT/"game/tools/terrain_sample_points.json").read_bytes())
-    catalog = {"settings_sha256": signature, "runs": {RUN_NAME: {
-        "manifest_sha256": hashlib.sha256((run/"manifest.json").read_bytes()).hexdigest(),
-        "profile": os.path.relpath(PROFILE, output), "groups": os.path.relpath(group.parent, output),
-        "review": review, "source_label": "快速地貌样板", "island_sha1": stamp["run"]["island_sha1"]}}}
+    review = json.loads((ROOT/"game/terrain_review/terrain_sample_points.json").read_bytes())
+    variants = [(RUN_NAME, group, PROFILE, stamp, "河网与湿面修订")]
+    if PREVIOUS.is_dir():
+        previous = verify_package(PREVIOUS, sample_config(PREVIOUS_PROFILE).encode())
+        variants.append(("seed42-terrain", PREVIOUS, PREVIOUS_PROFILE, previous, "退回的直接成形样板"))
+    catalog = {"runs": {}}
+    for name, package, profile, identity, label in variants:
+        run = output/"web"/name
+        for item in ("config.resolved.toml", "manifest.json"):
+            link_input(planet_run/item, run/item)
+        for stage in sorted(planet_run.glob("s[0-9][0-9]_*")):
+            for path in stage.iterdir():
+                if path.is_file() and path.suffix in (".json", ".npz"):
+                    link_input(path, run/stage.name/path.name)
+        ctx = _ctx_from_run(str(run))
+        write_overview(ctx, package, identity)
+        ctx = with_island_profile(ctx, GEN/"config/watershed_group.toml")
+        cfg = resolve_island_settings(with_island_profile(ctx, profile)).island
+        signature = hashlib.sha256(json.dumps(cfg, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+        catalog["runs"][name] = {
+            "manifest_sha256": hashlib.sha256((run/"manifest.json").read_bytes()).hexdigest(),
+            "profile": os.path.relpath(profile, output), "groups": os.path.relpath(package.parent, output),
+            "review": review, "source_label": label, "island_sha1": identity["run"]["island_sha1"],
+            "settings_sha256": signature}
     (output/"sources.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
@@ -124,6 +134,7 @@ def main():
     parser.add_argument("--publish-existing", action="store_true", help="只登记已按这份配置生成的候选包")
     parser.add_argument("--use-shipped", action="store_true", help="从随游戏提供的候选岛准备网页，不重新计算地貌和水情")
     parser.add_argument("--install", action="store_true", help="首次安装候选岛到游戏的样板目录")
+    parser.add_argument("--watershed-checkpoint", type=Path, help="从与新生成的床面、天气完全匹配的检查点继续")
     args = parser.parse_args()
     output = args.out.resolve()
     if output == ROOT or output.is_relative_to(ROOT/"game"):
@@ -134,9 +145,10 @@ def main():
     data = sample_config().encode()
     if not args.publish_existing and not args.use_shipped:
         config.write_bytes(data)
+        resume = ["--watershed-checkpoint", str(args.watershed_checkpoint.resolve())] if args.watershed_checkpoint else []
         subprocess.run([str(ROOT/"cmake-build-debug/zhouzhu_gen.exe"), "group", "--config", str(config),
                         "--seed", "42", "--node", "6068", "--watershed-island", "1", "--out", str(group),
-                        "--lod-layout", str(ROOT/"game/planet/seed42/lods.bin"), "--calendar-day", "85.3125"],
+                        "--lod-layout", str(ROOT/"game/planet/seed42/lods.bin"), "--calendar-day", "85.3125", *resume],
                        cwd=ROOT, check=True)
     stamp = verify_package(group, data)
     if args.install and group != SHIPPED:
