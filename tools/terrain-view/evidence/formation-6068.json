@@ -1,0 +1,650 @@
+{
+  "seed": 42,
+  "group": 6068,
+  "island": 1,
+  "original_section_xz_m": [
+    [
+      23943.75,
+      -32343.750000000015
+    ],
+    [
+      23946.875,
+      -32346.875000000015
+    ],
+    [
+      23950.0,
+      -32350.000000000015
+    ],
+    [
+      23953.125,
+      -32346.875000000015
+    ],
+    [
+      23956.25,
+      -32343.750000000015
+    ]
+  ],
+  "before": {
+    "bed_sha256": "5579fe1adee84c65070821660faf8d05d2b42116ae3cafcd7b7a52a055388e74",
+    "bed_bytes": 21171725,
+    "formation": {
+      "island": 1,
+      "vertices": 383183,
+      "triangles": 764704,
+      "structural_epochs": 2,
+      "bed_ready_elapsed_s": 55.83522729994729,
+      "rock_eroded_m3": 18090166261.458115,
+      "weathered_m3": 5159063045.540107,
+      "bed_export_m3": 6679750825.65828,
+      "fines_export_m3": 10190903086.363104,
+      "dissolved_m3": 4969065479.991044,
+      "loose_solid_change_m3": 1409509914.9850957,
+      "solid_residual_m3": 0.0006992816925048828,
+      "backwater_reassigned_solid_m3": 31223186.18590162,
+      "replayed_from_day": 85.3125,
+      "weather_replay_s": 1.600012183189392e-06
+    },
+    "section_heights_m": [
+      1124.9499768318951,
+      1124.9499768318951,
+      1124.9499768318951,
+      1124.9499768318951,
+      1124.9499768318951
+    ],
+    "section_rock_m": [
+      1123.8051191499183,
+      1123.7613784447071,
+      1123.717637739496,
+      1123.8019711739503,
+      1123.8863046084043
+    ],
+    "section_relief_m": 0.0,
+    "flat_original_edges": 36,
+    "original_corners": [
+      {
+        "xz_m": [
+          23462.5,
+          -32437.5
+        ],
+        "range_m": 2.2737367544323206e-13,
+        "flat": true
+      },
+      {
+        "xz_m": [
+          23468.75,
+          -32443.75
+        ],
+        "range_m": 2.2737367544323206e-13,
+        "flat": true
+      },
+      {
+        "xz_m": [
+          23512.5,
+          -32400.0
+        ],
+        "range_m": 0.0,
+        "flat": true
+      },
+      {
+        "xz_m": [
+          23518.75,
+          -32406.25
+        ],
+        "range_m": 0.0,
+        "flat": true
+      },
+      {
+        "xz_m": [
+          23525.0,
+          -32387.5
+        ],
+        "range_m": 2.2737367544323206e-13,
+        "flat": true
+      },
+      {
+        "xz_m": [
+          23531.25,
+          -32393.75
+        ],
+        "range_m": 2.2737367544323206e-13,
+        "flat": true
+      },
+      {
+        "xz_m": [
+          23950.0,
+          -32350.0
+        ],
+        "range_m": 2.2737367544323206e-13,
+        "flat": true
+      }
+    ],
+    "ledge_turn_deg": 93.04170308622261,
+    "ledge_bedrock_turn_deg": 93.04170308622261,
+    "ledge_cover_m": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "depression_window_spill_m": 1124.3997725516565,
+    "depression_window_depth_m": 0.7115680317117494,
+    "covered_edges": 9066,
+    "covered_edge_turn_p50_p90_deg": [
+      0.1664593407148794,
+      1.3016161347891582
+    ],
+    "package_bytes": 40451457,
+    "opening": {
+      "day": 85,
+      "seconds": 27000.0,
+      "fixed_lake": {
+        "present": true,
+        "seed_xz_m": [
+          24135.416666666668,
+          -32656.250000000015
+        ],
+        "body": 833,
+        "area_m2": 286779.6949483578,
+        "storage_m3": 131230.64269198736,
+        "spill_m": 1124.9499768318951,
+        "nearest_xz_m": [
+          23950.0,
+          -32350.000000000015
+        ],
+        "distance_from_old_corner_m": 0.0,
+        "in_frame_segment_length_m": 3763.762219236692,
+        "turns": {
+          "12.5": {
+            "count": 3546,
+            "p90_deg": 67.40628651341382,
+            "fraction_45deg_or_more": 0.26593344613649184
+          },
+          "25.0": {
+            "count": 3372,
+            "p90_deg": 58.99316554873024,
+            "fraction_45deg_or_more": 0.1942467378410439
+          }
+        }
+      },
+      "frame": {
+        "faces": 9290,
+        "edges": 0,
+        "cycles": 0,
+        "flat_edges": 0,
+        "uphill_edges": 0,
+        "fan_centers_deeper_than_1m": 0,
+        "deepest_fan_m": 0.668642776206525,
+        "wet_faces": 6924,
+        "exposed_runoff_faces": 50,
+        "full_runoff_faces": 0,
+        "full_runoff_m2": 0.0,
+        "retained": {
+          "small_basins": 470,
+          "small_basin_wet_m2": 4372.465545544558,
+          "small_basins_at_least_1m2": 76,
+          "small_basins_at_least_25m2": 5,
+          "small_basins_at_least_100m2": 5,
+          "small_basins_touching_one_face": 14,
+          "lakes": 1,
+          "lake_wet_m2": 110241.69313562172
+        },
+        "lake_to_other_wet_class_at_spill_m": 318.1980515339467,
+        "full_spill_edge_shape": {
+          "full_edges": 36,
+          "through_vertices": 30,
+          "right_angle_vertices": 7,
+          "bearings_xz_deg": [
+            {
+              "degrees": 45.0,
+              "edges": 8
+            },
+            {
+              "degrees": 135.0,
+              "edges": 28
+            }
+          ],
+          "unique_vertices": 42,
+          "edge_length_range_m": [
+            8.838834764831844,
+            8.838834764831844
+          ],
+          "cover_depth_range_m": [
+            0.08432887725975259,
+            1.2323390923991477
+          ],
+          "surface_face_angle_deg_median_max": [
+            0.8644444274658456,
+            3.1695251276573533
+          ],
+          "rock_face_angle_deg_median_max": [
+            0.19748552981470485,
+            1.3691543035406275
+          ],
+          "nearest_right_angle": {
+            "body": 833,
+            "vertices": [
+              96118,
+              92105,
+              96232
+            ],
+            "xz_m": [
+              [
+                23943.75,
+                -32343.750000000015
+              ],
+              [
+                23950.0,
+                -32350.000000000015
+              ],
+              [
+                23956.25,
+                -32343.750000000015
+              ]
+            ],
+            "surface_m": [
+              1124.9499768318951,
+              1124.9499768318951,
+              1124.9499768318951
+            ],
+            "rock_m": [
+              1123.8051191499183,
+              1123.717637739496,
+              1123.8863046084043
+            ],
+            "cover_m": [
+              1.1448576819769662,
+              1.2323390923991477,
+              1.0636722234907987
+            ]
+          }
+        }
+      },
+      "island": {
+        "cells": 224440,
+        "surveyed_edges": 21904,
+        "surveyed_length_m": 894196.4821842953,
+        "longest_continuous_channel_m": 11086.1435713737,
+        "surface_stock_m3": 7666334.622125521,
+        "max_cell_volume_error_m3": 5.346180387277855e-09
+      },
+      "connected_surface": [
+        {
+          "minimum_depth_m": 0.0,
+          "wet_area_in_frame_m2": 125115.63156069307,
+          "components_at_least_25m2": 16,
+          "components_at_least_100m2": 12,
+          "largest_component_in_frame_m2": 118132.73353190716
+        },
+        {
+          "minimum_depth_m": 0.01,
+          "wet_area_in_frame_m2": 121701.8515194848,
+          "components_at_least_25m2": 8,
+          "components_at_least_100m2": 7,
+          "largest_component_in_frame_m2": 117500.98547538363
+        }
+      ],
+      "upper_120m_bank": {
+        "lake_to_dry_mesh_edge_m": 0.0,
+        "lake_to_other_wet_mesh_edge_m": 0.0
+      },
+      "state_sha256": "546abfd9037fc27c66e830ca65558227fc5ce2fa5ab3bb0dd042ac6bddebf950",
+      "weather_payload_sha256": "2839a1a8442d91fabf17b8efe3e3b32344ab45a139671f0a6ae073860aa2b43d"
+    },
+    "view": {
+      "note": "第 85 天 07:30 原画幅内，湖水和相邻湿面沿网格等高共边相接 36 条，其中直角 7 处。",
+      "spill_m": 1124.9499768318951,
+      "shore": {
+        "id": "current-shore",
+        "name": "距原直角最近的湖岸",
+        "x": 23950.0,
+        "z": -32350.000000000015,
+        "span": 115,
+        "line": [
+          [
+            23925.0,
+            -32350.000000000015
+          ],
+          [
+            23975.0,
+            -32350.000000000015
+          ]
+        ]
+      }
+    }
+  },
+  "after": {
+    "bed_sha256": "252f28055b54c08b1c9b1574e431138b3937e3753a3c2178bc5ab3bac2a00b4a",
+    "bed_bytes": 21190334,
+    "formation": {
+      "island": 1,
+      "vertices": 386670,
+      "triangles": 771645,
+      "structural_epochs": 2,
+      "bed_ready_elapsed_s": 89.60880479984917,
+      "rock_eroded_m3": 18717850555.36677,
+      "weathered_m3": 5158980691.491107,
+      "bed_export_m3": 6977791541.021987,
+      "fines_export_m3": 10480389687.91922,
+      "dissolved_m3": 4971574886.373008,
+      "loose_solid_change_m3": 1447075131.544793,
+      "solid_residual_m3": -0.0011289119720458984,
+      "backwater_reassigned_solid_m3": 31945022.471844263,
+      "hillslope_solid_transfer_m3": 879706548.7300259,
+      "hillslope_substeps": 262,
+      "replayed_from_day": 85.3125,
+      "weather_replay_s": 1.800013706088066e-06
+    },
+    "section_heights_m": [
+      1124.6726095178915,
+      1124.5583206022266,
+      1124.4440316865619,
+      1124.6027087383104,
+      1124.761385790059
+    ],
+    "section_rock_m": [
+      1123.7545911544782,
+      1123.7107387067044,
+      1123.6668862589304,
+      1123.741451310968,
+      1123.8160163630052
+    ],
+    "section_relief_m": 0.31735410349710946,
+    "flat_original_edges": 3,
+    "original_corners": [
+      {
+        "xz_m": [
+          23462.5,
+          -32437.5
+        ],
+        "range_m": 0.10809025094204117,
+        "flat": false
+      },
+      {
+        "xz_m": [
+          23468.75,
+          -32443.75
+        ],
+        "range_m": 0.11819980954555831,
+        "flat": false
+      },
+      {
+        "xz_m": [
+          23512.5,
+          -32400.0
+        ],
+        "range_m": 0.07637314366502324,
+        "flat": false
+      },
+      {
+        "xz_m": [
+          23518.75,
+          -32406.25
+        ],
+        "range_m": 0.07548569969640084,
+        "flat": false
+      },
+      {
+        "xz_m": [
+          23525.0,
+          -32387.5
+        ],
+        "range_m": 0.061252778713196676,
+        "flat": false
+      },
+      {
+        "xz_m": [
+          23531.25,
+          -32393.75
+        ],
+        "range_m": 0.061252778713196676,
+        "flat": false
+      },
+      {
+        "xz_m": [
+          23950.0,
+          -32350.0
+        ],
+        "range_m": 0.31735410349710946,
+        "flat": false
+      }
+    ],
+    "ledge_turn_deg": 2.780869363350706,
+    "ledge_bedrock_turn_deg": 0.36749673235641644,
+    "ledge_cover_m": [
+      8.376142553183172,
+      9.016662797393565,
+      9.780559623496401
+    ],
+    "depression_window_spill_m": 1124.1180546183614,
+    "depression_window_depth_m": 0.33043990296891934,
+    "covered_edges": 13053,
+    "covered_edge_turn_p50_p90_deg": [
+      0.13262047593623943,
+      0.9422268300942621
+    ],
+    "package_bytes": 40423533,
+    "opening": {
+      "day": 85,
+      "seconds": 27000.0,
+      "fixed_lake": {
+        "present": true,
+        "seed_xz_m": [
+          24135.416666666668,
+          -32656.250000000015
+        ],
+        "body": 875,
+        "area_m2": 140651.30820464145,
+        "storage_m3": 75586.78430885663,
+        "spill_m": 1124.7384631960017,
+        "nearest_xz_m": [
+          23955.798560389547,
+          -32344.201439610468
+        ],
+        "distance_from_old_corner_m": 8.200402745136453,
+        "in_frame_segment_length_m": 2675.1875355992656,
+        "turns": {
+          "12.5": {
+            "count": 2567,
+            "p90_deg": 51.90667716653065,
+            "fraction_45deg_or_more": 0.1394624074795481
+          },
+          "25.0": {
+            "count": 2464,
+            "p90_deg": 37.71856000455571,
+            "fraction_45deg_or_more": 0.07224025974025974
+          }
+        }
+      },
+      "frame": {
+        "faces": 9290,
+        "edges": 0,
+        "cycles": 0,
+        "flat_edges": 0,
+        "uphill_edges": 0,
+        "fan_centers_deeper_than_1m": 1,
+        "deepest_fan_m": 1.6504643761006719,
+        "wet_faces": 7195,
+        "exposed_runoff_faces": 38,
+        "full_runoff_faces": 0,
+        "full_runoff_m2": 0.0,
+        "retained": {
+          "small_basins": 387,
+          "small_basin_wet_m2": 5075.191037646959,
+          "small_basins_at_least_1m2": 138,
+          "small_basins_at_least_25m2": 11,
+          "small_basins_at_least_100m2": 6,
+          "small_basins_touching_one_face": 14,
+          "lakes": 2,
+          "lake_wet_m2": 97411.33844075081
+        },
+        "lake_to_other_wet_class_at_spill_m": 0.0,
+        "full_spill_edge_shape": {
+          "full_edges": 0,
+          "through_vertices": 0,
+          "right_angle_vertices": 0,
+          "bearings_xz_deg": []
+        }
+      },
+      "island": {
+        "cells": 218588,
+        "surveyed_edges": 21281,
+        "surveyed_length_m": 815748.8698591625,
+        "longest_continuous_channel_m": 14940.306627407921,
+        "surface_stock_m3": 7592179.995516175,
+        "max_cell_volume_error_m3": 9.254108590539545e-10
+      },
+      "connected_surface": [
+        {
+          "minimum_depth_m": 0.0,
+          "wet_area_in_frame_m2": 135526.2712593343,
+          "components_at_least_25m2": 19,
+          "components_at_least_100m2": 9,
+          "largest_component_in_frame_m2": 129462.2402392212
+        },
+        {
+          "minimum_depth_m": 0.01,
+          "wet_area_in_frame_m2": 132394.4706871665,
+          "components_at_least_25m2": 8,
+          "components_at_least_100m2": 7,
+          "largest_component_in_frame_m2": 128437.21567245205
+        }
+      ],
+      "upper_120m_bank": {
+        "lake_to_dry_mesh_edge_m": 0.0,
+        "lake_to_other_wet_mesh_edge_m": 0.0
+      },
+      "state_sha256": "8e5089bfb6ec7c0d22022f53ae365dfff0d82de0650d6b8093d2e501c59eea2f",
+      "weather_payload_sha256": "2839a1a8442d91fabf17b8efe3e3b32344ab45a139671f0a6ae073860aa2b43d"
+    },
+    "view": {
+      "note": "第 85 天 07:30 原画幅内，湖水和相邻湿面沿网格等高共边相接 0 条，其中直角 0 处。",
+      "spill_m": 1124.7384631960017,
+      "shore": {
+        "id": "current-shore",
+        "name": "距原直角最近的湖岸",
+        "x": 23955.798560389547,
+        "z": -32344.201439610468,
+        "span": 115,
+        "line": [
+          [
+            23930.798560389547,
+            -32344.201439610468
+          ],
+          [
+            23980.798560389547,
+            -32344.201439610468
+          ]
+        ]
+      }
+    }
+  },
+  "fine": {
+    "bed_sha256": "193e8c4f4d5c9937b7a7d4dc4a497a509577697de59e93a4b3bf92314f66395d",
+    "bed_bytes": 27488861,
+    "formation": {
+      "island": 1,
+      "vertices": 546415,
+      "triangles": 1091135,
+      "structural_epochs": 2,
+      "bed_ready_elapsed_s": 97.21163440006785,
+      "rock_eroded_m3": 18697676771.62604,
+      "weathered_m3": 5158520178.748299,
+      "bed_export_m3": 6973217878.150158,
+      "fines_export_m3": 10467310903.508581,
+      "dissolved_m3": 4971117506.097264,
+      "loose_solid_change_m3": 1444550662.618725,
+      "solid_residual_m3": -0.0003883838653564453,
+      "backwater_reassigned_solid_m3": 31153485.799212523,
+      "hillslope_solid_transfer_m3": 882575607.5479279,
+      "hillslope_substeps": 1036,
+      "weather_replay_s": 1.1902642999775708
+    },
+    "section_heights_m": [
+      1124.3498989532216,
+      1124.3277349441523,
+      1124.2932049269295,
+      1124.3721254081752,
+      1124.3046273128089
+    ],
+    "section_rock_m": [
+      1123.8967630592435,
+      1123.8572610171532,
+      1123.795704831037,
+      1123.9362145185576,
+      1123.8160163619382
+    ],
+    "section_relief_m": 0.07892048124563189,
+    "flat_original_edges": 1,
+    "original_corners": [
+      {
+        "xz_m": [
+          23462.5,
+          -32437.5
+        ],
+        "range_m": 0.06558365529690491,
+        "flat": false
+      },
+      {
+        "xz_m": [
+          23468.75,
+          -32443.75
+        ],
+        "range_m": 0.06618853536997449,
+        "flat": false
+      },
+      {
+        "xz_m": [
+          23512.5,
+          -32400.0
+        ],
+        "range_m": 0.11413961437824582,
+        "flat": false
+      },
+      {
+        "xz_m": [
+          23518.75,
+          -32406.25
+        ],
+        "range_m": 0.11413961437824582,
+        "flat": false
+      },
+      {
+        "xz_m": [
+          23525.0,
+          -32387.5
+        ],
+        "range_m": 0.12964595479638774,
+        "flat": false
+      },
+      {
+        "xz_m": [
+          23531.25,
+          -32393.75
+        ],
+        "range_m": 0.12964595479638774,
+        "flat": false
+      },
+      {
+        "xz_m": [
+          23950.0,
+          -32350.0
+        ],
+        "range_m": 0.07892048124563189,
+        "flat": false
+      }
+    ],
+    "ledge_turn_deg": 0.3562133354750303,
+    "ledge_bedrock_turn_deg": 0.05971920322348456,
+    "ledge_cover_m": [
+      11.639589910505947,
+      11.678047090780638,
+      11.700365828103031
+    ],
+    "depression_window_spill_m": 1123.9279921100801,
+    "depression_window_depth_m": 0.024414547481683258,
+    "covered_edges": 42542,
+    "covered_edge_turn_p50_p90_deg": [
+      0.09551727419632075,
+      1.0754442363301495
+    ]
+  }
+}

@@ -21,6 +21,7 @@ RUN_NAME = "seed42-terrain-v3"
 SHIPPED = ROOT/"game/planet/terrain-sample-v3/groups/6068"
 PREVIOUS = ROOT/"game/planet/terrain-sample/groups/6068"
 PREVIOUS_PROFILE = GEN/"config/watershed_terrain_sample.toml"
+REFORMED_PROFILE = GEN/"config/watershed_terrain_sample_v4.toml"
 
 
 def sample_config(profile_path=None):
@@ -80,7 +81,7 @@ def link_input(source, target):
     shutil.copyfile(source, target)
 
 
-def publish_web(output, planet_run, group, stamp):
+def publish_web(output, planet_run, group, stamp, reformed=False):
     # Only immutable upstream planet stages are shared. All island products,
     # dates and web caches have a separate location from the original run.
     sys.path.insert(0, str(GEN))
@@ -101,8 +102,13 @@ def publish_web(output, planet_run, group, stamp):
         raise ValueError("输入与登记的 seed42 行星阶段指纹不符")
     from overview import write_overview
     review = json.loads((ROOT/"game/terrain_review/terrain_sample_points.json").read_bytes())
-    variants = [(RUN_NAME, group, PROFILE, stamp, "河网与湿面修订")]
-    if PREVIOUS.is_dir():
+    if reformed:
+        before=verify_package(SHIPPED,sample_config(PROFILE).encode())
+        variants=[("seed42-terrain-v4",group,REFORMED_PROFILE,stamp,"坡面输土后"),
+                  (RUN_NAME,SHIPPED,PROFILE,before,"坡面输土前")]
+    else:
+        variants=[(RUN_NAME, group, PROFILE, stamp, "河网与湿面修订")]
+    if not reformed and PREVIOUS.is_dir():
         previous = verify_package(PREVIOUS, sample_config(PREVIOUS_PROFILE).encode())
         variants.append(("seed42-terrain", PREVIOUS, PREVIOUS_PROFILE, previous, "退回的直接成形样板"))
     catalog = {"runs": {}}
@@ -129,20 +135,22 @@ def publish_web(output, planet_run, group, stamp):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--out", type=Path, default=OUTPUT)
+    parser.add_argument("--out", type=Path)
     parser.add_argument("--planet-run", type=Path, default=RUN)
     parser.add_argument("--publish-existing", action="store_true", help="只登记已按这份配置生成的候选包")
     parser.add_argument("--use-shipped", action="store_true", help="从随游戏提供的候选岛准备网页，不重新计算地貌和水情")
     parser.add_argument("--install", action="store_true", help="首次安装候选岛到游戏的样板目录")
     parser.add_argument("--watershed-checkpoint", type=Path, help="从与新生成的床面、天气完全匹配的检查点继续")
+    parser.add_argument("--creep", action="store_true", help="用原岩土与同一场天气成形坡面输土样板")
     args = parser.parse_args()
-    output = args.out.resolve()
+    output = (args.out or (ROOT/"build/terrain-sample-v4" if args.creep else OUTPUT)).resolve()
     if output == ROOT or output.is_relative_to(ROOT/"game"):
         parser.error("请使用独立的样板输出目录")
     output.mkdir(parents=True, exist_ok=True)
-    group = SHIPPED if args.use_shipped else output/"groups/6068"
+    shipped=ROOT/"game/planet/terrain-sample-v4/groups/6068" if args.creep else SHIPPED
+    group = shipped if args.use_shipped else output/"groups/6068"
     config = output/"config.tsv"
-    data = sample_config().encode()
+    data = sample_config(REFORMED_PROFILE if args.creep else PROFILE).encode()
     if not args.publish_existing and not args.use_shipped:
         config.write_bytes(data)
         resume = ["--watershed-checkpoint", str(args.watershed_checkpoint.resolve())] if args.watershed_checkpoint else []
@@ -151,19 +159,19 @@ def main():
                         "--lod-layout", str(ROOT/"game/planet/seed42/lods.bin"), "--calendar-day", "85.3125", *resume],
                        cwd=ROOT, check=True)
     stamp = verify_package(group, data)
-    if args.install and group != SHIPPED:
-        if SHIPPED.exists():
+    if args.install and group != shipped:
+        if shipped.exists():
             files = sorted(p.relative_to(group) for p in group.rglob("*") if p.is_file())
-            if any(not (SHIPPED/f).is_file() or (group/f).read_bytes() != (SHIPPED/f).read_bytes() for f in files):
+            if any(not (shipped/f).is_file() or (group/f).read_bytes() != (shipped/f).read_bytes() for f in files):
                 parser.error("游戏样板目录已有另一份产物。请先核对两个包，再决定替换")
         else:
-            SHIPPED.parent.mkdir(parents=True, exist_ok=True)
-            with tempfile.TemporaryDirectory(dir=SHIPPED.parent) as parent:
+            shipped.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=shipped.parent) as parent:
                 new = Path(parent)/"candidate"
                 shutil.copytree(group, new)
-                new.rename(SHIPPED)
-        group = SHIPPED
-    publish_web(output, args.planet_run.resolve(), group, stamp)
+                new.rename(shipped)
+        group = shipped
+    publish_web(output, args.planet_run.resolve(), group, stamp, args.creep)
     print(group)
 
 

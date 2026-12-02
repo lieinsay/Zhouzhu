@@ -219,11 +219,12 @@ def spill_edge_turns(mesh, xyz, corners, edges, center):
     return result
 
 
-def measure(mesh, frame, cfg, camera, marks):
+def measure(mesh, frame, cfg, camera, marks, surface=None):
     topo = mesh.view_mesh()
     xyz, tri = topo['xyz'], topo['triangles']
     corners, cells = tri[:, :3], tri[:, 3]
-    surface = mesh.water_view_surface(cfg, frame['moment_stage'], frame['moment_volume'], frame['moment_flow'])
+    if surface is None:
+        surface = mesh.water_view_surface(cfg, frame['moment_stage'], frame['moment_volume'], frame['moment_flow'])
     inside = footprint(xyz, camera)
     faces = inside[corners].all(axis=1)
     edges = surface['channels']

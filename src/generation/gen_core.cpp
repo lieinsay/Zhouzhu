@@ -461,6 +461,10 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
                 measurement.set("loose_solid_change_m3",bed.solid.soil1-bed.solid.soil0);
                 measurement.set("solid_residual_m3",bed.solid.residual);
                 measurement.set("backwater_reassigned_solid_m3",bed.solid.backwater_reassigned_solid_m3);
+                if (cfg.island.get("watershed.direct_creep",0)!=0) {
+                    measurement.set("hillslope_solid_transfer_m3",bed.solid.creep_solid_transfer_m3);
+                    measurement.set("hillslope_substeps",bed.solid.creep_substeps);
+                }
             }
             report_island(island, "保存成熟岩土");
             const auto suffix = "-" + std::to_string(island) + ".bin";
