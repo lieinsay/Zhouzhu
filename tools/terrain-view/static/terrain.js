@@ -444,6 +444,9 @@ function closest(values, d) {
 function drawChart() {
   document.querySelectorAll('.height-key').forEach(key => key.hidden = profileDiff);
   $('deltaKey').hidden = !profileDiff;
+  const cornerHeights = profileDiff && station?.fine_section_m?.length === 5 && section?.line.length === 3 &&
+      !section.custom ? station.fine_section_m : null;
+  $('fineCornerKey').hidden = !cornerHeights;
   const r = chart.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), w = r.width, h = r.height;
   chart.width = Math.max(1, Math.round(w * dpr));
   chart.height = Math.round(h * dpr);
@@ -465,7 +468,7 @@ function drawChart() {
       hi = Math.max(hi, s[0], s[1], s[2]);
     }
   }
-  const witness = ['mantle', 'steep-cover'].includes(station?.id) && !section.custom && section.samples[0] &&
+  const witness = Number.isFinite(station?.measured_departure_m) && !section.custom && section.samples[0] &&
           section.samples.at(-1) ?
       station.measured_departure_m :
       null;
@@ -475,6 +478,11 @@ function drawChart() {
   if (witnessY != null) {
     lo = Math.min(lo, witnessY);
     hi = Math.max(hi, witnessY);
+  }
+  const cornerOffsets = cornerHeights?.map(h => (h - cornerHeights[2]) * 1000);
+  if (cornerOffsets) {
+    lo = Math.min(lo, ...cornerOffsets);
+    hi = Math.max(hi, ...cornerOffsets);
   }
   let pad = Math.max(profileDiff ? .05 : .005, (hi - lo) * .13);
   lo -= pad;
@@ -493,6 +501,19 @@ function drawChart() {
     pen.textAlign = 'right';
     pen.fillStyle = '#6b766a';
     pen.fillText(fmt(val, hi - lo < 2 ? 2 : hi - lo < 30 ? 1 : 0), left - 7, y);
+  }
+  if (profileDiff) {
+    const y = sy(0);
+    pen.strokeStyle = '#748677';
+    pen.setLineDash([3, 4]);
+    pen.beginPath();
+    pen.moveTo(left, y);
+    pen.lineTo(right, y);
+    pen.stroke();
+    pen.setLineDash([]);
+    pen.fillStyle = '#526556';
+    pen.textAlign = 'left';
+    pen.fillText('原地面 0', left + 4, y - 7);
   }
   function trace(column, color, dash, coef = 1) {
     pen.strokeStyle = color;
@@ -522,8 +543,7 @@ function drawChart() {
     trace(0, '#456c5a', []);
     trace(1, '#be703b', [5, 3]);
   }
-  if (witnessY != null) {
-    const x = sx(length / 2), y = sy(witnessY);
+  function fineMarker(x, y) {
     pen.fillStyle = '#315b75';
     pen.beginPath();
     pen.moveTo(x, y - 4);
@@ -531,6 +551,16 @@ function drawChart() {
     pen.lineTo(x, y + 4);
     pen.lineTo(x - 4, y);
     pen.fill();
+  }
+  if (cornerOffsets) {
+    const [a, b] = section.line;
+    const pivot = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const at = [0, pivot / 2, pivot, (pivot + length) / 2, length];
+    cornerOffsets.forEach((v, i) => fineMarker(sx(at[i]), sy(v)));
+  }
+  if (witnessY != null) {
+    const x = sx(length / 2), y = sy(witnessY);
+    fineMarker(x, y);
     pen.textAlign = 'left';
     pen.fillText('复算中点', x + 8, y);
   }
@@ -623,12 +653,19 @@ function updateChecks() {
     $('edgeCheck').textContent = '同址露岩横断面：两档复算的转角分别为 ' +
         fmt(Math.abs(station.coarse_turn_deg), 1) + '°、' + fmt(Math.abs(station.fine_turn_deg), 1) + '°。' +
         (station.lith_contact ? '两侧还测到相同的岩性分界。' : '两档都量到坡折，成因尚未细分。');
-  if (['mantle', 'steep-cover'].includes(station?.id))
+  if (Number.isFinite(station?.measured_departure_m))
     $('edgeCheck').textContent = '独立细档中点相对两端连线 ' + signed(station.measured_departure_m, 3) +
-        ' m，此处曲面试验 ' + signed(station.trial_departure_m, 3) + ' m。此断面参与拟合。';
+        ' m，此处曲面试验 ' + signed(station.trial_departure_m, 3) +
+        (station.id === 'blind-cover' ? ' m。成形时留出了这个中点，只在验收时打开。' : ' m。此断面参与拟合。');
   if (station?.id === 'steep-cover')
     $('edgeCheck').textContent += ' 此处有超过松散层摩擦角的实测陡面，原岩土起伏也需复核。';
   if (b && $('marked').checked) $('edgeCheck').textContent += ' 地图上橙色共边仍贴原溢口高程，青色共边的偏离超过上述容差。';
+  const paired = b?.fine_corners?.filter(c => c.candidate_still_level) || [];
+  if (paired.length) {
+    const relief = paired.map(c => c.fine_relief_m * 100);
+    $('edgeCheck').textContent += ' 仍贴平且有细档对照的 ' + paired.length + ' 处直角，两边测点的高低差为 ' +
+        fmt(Math.min(...relief), 1) + '～' + fmt(Math.max(...relief), 1) + ' cm。';
+  }
   $('footStats').textContent = m ? fmt(m.triangles, 0) + ' 个调查三角面　·　米制原比例' :
                                    fmt(scene.counts[1], 0) + ' 个源三角面　·　米制原比例';
 }
@@ -721,6 +758,7 @@ const stationGuides = {
   island: ['整座岛的山脊和低谷在哪？', '用俯视找走向，用斜视看起伏。选一个局部观察位置，可以放大到一小段地面。'],
   corner: ['两类水面的交界为什么会拐直角？', '勾选「原始三角网」和「反馈共边」。橙线仍贴着原来的溢水高度，青线已经偏离。看直角的两条边是否还沿着网格。'],
   mantle: ['这段土坡中间该凹下去多少？', '看下方剖面的高差图。蓝色菱形是用更细网格重算的中点，比较橙线中间离它还有多远。'],
+  'blind-cover': ['没看过中点时，能推准这个土坡吗？', '这是离覆土样例最近、原地面中点有覆土的留出边。切到剖面高差图，把试验橙线和零线分别与蓝色菱形比较，谁更近谁更准。'],
   'steep-cover': ['这段很陡的覆土坡也适合变圆吗？', '用「覆土厚度」设色，再点两侧看坡度。对照高差图里的复算中点，检查陡坡上的弯曲幅度。'],
   rock: ['该有棱角的岩坎保住了吗？', '看地图上 B 点两侧，再看下方剖面的高程图。这里粗细两档都算出了陡折，试验地面也应保留这个折角。'],
   depression: ['这处洼地还能兜住多深的水？', '在预设测点点击「测局部出口」。比较两版地面上，水要涨多高才能越过最低处，流到这个 200 米调查窗的边缘。'],
@@ -737,6 +775,8 @@ function showStationGuide(id) {
   $('stationQuestion').textContent = question;
   $('stationHow').textContent = id === 'corner' && !scene?.benchmark ?
       '勾选「原始三角网」和「固定水位切地形」。在同一个水位切换两版地面，看看直角的两条边是否还沿着网格。' : how;
+  if (id === 'corner' && station?.fine_section_m)
+    $('stationHow').textContent += ' 下方剖面切到高差图，可看细档在这两条边上量到的五个高度。';
   $('stationGuide').hidden = false;
   for (const button of $('stationKeys').children)
     button.setAttribute('aria-pressed', String(button.dataset.station === id));
@@ -811,7 +851,7 @@ async function loadScene(first = false) {
     $('identity').textContent = 'SEED ' + scene.seed + '   /   群 ' + scene.node + '   /   岛 ' + scene.island;
     $('station').replaceChildren(...scene.stations.map(s => option(s.name, s.id)), option('自选位置', 'custom'));
     $('stationKeys')
-        .replaceChildren(...scene.stations.filter(s => ['corner', 'mantle', 'depression', 'rock'].includes(s.id)).map(s => {
+        .replaceChildren(...scene.stations.filter(s => ['corner', 'mantle', 'depression', 'rock', 'blind-cover'].includes(s.id)).map(s => {
           const b = document.createElement('button');
           b.textContent = s.name;
           b.dataset.station = s.id;
@@ -823,6 +863,11 @@ async function loadScene(first = false) {
     if ($('cut').checked) $('level').value = initial.get('level');
     $('levelNote').hidden = !$('cut').checked;
     const survey = scene.observations;
+    $('surveyCheck').hidden = !Number.isInteger(survey?.improved);
+    if (!$('surveyCheck').hidden)
+      $('surveyCheck').textContent = fmt(survey.held_out, 0) + ' 条留出边的中点平均误差从 ' +
+          fmt(survey.reference_mae_m * 100, 2) + ' cm 变为 ' + fmt(survey.trial_mae_m * 100, 2) +
+          ' cm。以 1 mm 为界，' + fmt(survey.improved, 0) + ' 条更准，' + fmt(survey.worsened, 0) + ' 条变差。';
     $('markedRow').hidden = !scene.benchmark;
     $('marked').checked = false;
     $('sourceInfo').textContent = scene.format + ' · ' + fmt(scene.bytes / 1e6, 2) + ' MB · ' +

@@ -1,0 +1,562 @@
+{
+  "sha256": "5579fe1adee84c65070821660faf8d05d2b42116ae3cafcd7b7a52a055388e74",
+  "algorithm": "hct-cover-profile-2",
+  "sources": [
+    "terrain-sample-v3",
+    "terrain-sample",
+    "seed42"
+  ],
+  "available_archives": 247,
+  "source_bytes": 21171725,
+  "counts": [
+    383183,
+    764704,
+    48231,
+    251368
+  ],
+  "observations": {
+    "fine_sha256": "70de72b764d482202a5054fa89152bb4183cd7c58d5f081b66b25b60cfcd6311",
+    "bytes": 1951373,
+    "registered": 94116,
+    "admissible": 59997,
+    "applied": 59002,
+    "held_out": 23680,
+    "reference_mae_m": 0.7409087908432178,
+    "trial_mae_m": 0.7355568267103392,
+    "improved": 4972,
+    "worsened": 3123,
+    "reference_p90_m": 1.6458826443543453,
+    "trial_p90_m": 1.631837207809885
+  },
+  "feedback": {
+    "edges": 36,
+    "tolerance": 0.001,
+    "still_level": 26,
+    "moved": 10,
+    "max_departure": 0.01707840331528132,
+    "anchors_error": 0.0,
+    "right_angles": 7,
+    "still_right": 4,
+    "fine_corners": [
+      {
+        "xz_m": [
+          23462.5,
+          -32437.5
+        ],
+        "edge_ids": [
+          0,
+          2
+        ],
+        "candidate_still_level": false,
+        "fine_relief_m": 0.15704545076232534,
+        "profiles": [
+          {
+            "fine_heights_m": [
+              1124.8965625325613,
+              1124.8515662822667,
+              1124.7512189671106
+            ],
+            "held_out": false
+          },
+          {
+            "fine_heights_m": [
+              1124.8965625325613,
+              1124.908264417873,
+              1124.8858094965542
+            ],
+            "held_out": false
+          }
+        ]
+      },
+      {
+        "xz_m": [
+          23468.75,
+          -32443.75
+        ],
+        "edge_ids": [
+          0,
+          1
+        ],
+        "candidate_still_level": true,
+        "fine_relief_m": 0.14534356545073024,
+        "profiles": [
+          {
+            "fine_heights_m": [
+              1124.8965625325613,
+              1124.8515662822667,
+              1124.7512189671106
+            ],
+            "held_out": false
+          },
+          {
+            "fine_heights_m": [
+              1124.755192391506,
+              1124.7608271699862,
+              1124.7512189671106
+            ],
+            "held_out": false
+          }
+        ]
+      },
+      {
+        "xz_m": [
+          23512.5,
+          -32400.0
+        ],
+        "edge_ids": [
+          3,
+          5
+        ],
+        "candidate_still_level": false,
+        "fine_relief_m": 0.14756126066117758,
+        "profiles": [
+          {
+            "fine_heights_m": [
+              1124.825095774585,
+              1124.8158934382539,
+              1124.8484696615947
+            ],
+            "held_out": true
+          },
+          {
+            "fine_heights_m": [
+              1124.8484696615947,
+              1124.786026670404,
+              1124.7009084009335
+            ],
+            "held_out": true
+          }
+        ]
+      },
+      {
+        "xz_m": [
+          23518.75,
+          -32406.25
+        ],
+        "edge_ids": [
+          4,
+          5
+        ],
+        "candidate_still_level": true,
+        "fine_relief_m": 0.14756126066117758,
+        "profiles": [
+          {
+            "fine_heights_m": [
+              1124.7009084009335,
+              1124.7255436360301,
+              1124.7341928823273
+            ],
+            "held_out": true
+          },
+          {
+            "fine_heights_m": [
+              1124.8484696615947,
+              1124.786026670404,
+              1124.7009084009335
+            ],
+            "held_out": true
+          }
+        ]
+      },
+      {
+        "xz_m": [
+          23525.0,
+          -32387.5
+        ],
+        "edge_ids": [
+          6,
+          8
+        ],
+        "candidate_still_level": false,
+        "fine_relief_m": 0.23338158377373475,
+        "profiles": [
+          {
+            "fine_heights_m": [
+              1124.876556835588,
+              1124.7858042601101,
+              1124.6431752518142
+            ],
+            "held_out": false
+          },
+          {
+            "fine_heights_m": [
+              1124.876556835588,
+              1124.8342459122703,
+              1124.8230281130698
+            ],
+            "held_out": false
+          }
+        ]
+      },
+      {
+        "xz_m": [
+          23531.25,
+          -32393.75
+        ],
+        "edge_ids": [
+          6,
+          7
+        ],
+        "candidate_still_level": true,
+        "fine_relief_m": 0.23338158377373475,
+        "profiles": [
+          {
+            "fine_heights_m": [
+              1124.876556835588,
+              1124.7858042601101,
+              1124.6431752518142
+            ],
+            "held_out": false
+          },
+          {
+            "fine_heights_m": [
+              1124.7341928823273,
+              1124.7149658090352,
+              1124.6431752518142
+            ],
+            "held_out": false
+          }
+        ]
+      },
+      {
+        "xz_m": [
+          23950.0,
+          -32350.0
+        ],
+        "edge_ids": [
+          9,
+          24
+        ],
+        "candidate_still_level": true,
+        "fine_relief_m": 0.06598682314256621,
+        "profiles": [
+          {
+            "fine_heights_m": [
+              1124.1592170282968,
+              1124.1794972493415,
+              1124.202318382105
+            ],
+            "held_out": false
+          },
+          {
+            "fine_heights_m": [
+              1124.1592170282968,
+              1124.2252038514393,
+              1124.2051955832833
+            ],
+            "held_out": false
+          }
+        ]
+      }
+    ]
+  },
+  "stations": {
+    "corner": {
+      "parents": 400,
+      "triangles": 14400,
+      "max_change_m": 0.41323152310094996,
+      "max_native_volume_error_m3": 1.0757318430129614e-15,
+      "mesh_probe_max_error_m": 3.6553540667227935e-05,
+      "reference_slice": [
+        6337.484649396792,
+        2479.7054625382293
+      ],
+      "trial_slice": [
+        6322.025188180997,
+        2481.1802468548663
+      ],
+      "outlet": {
+        "source": "5579fe1adee84c65070821660faf8d05d2b42116ae3cafcd7b7a52a055388e74",
+        "x": 23950.0,
+        "z": -32350.000000000015,
+        "span": 200.0,
+        "reference": 1124.9499768318951,
+        "trial": 1124.9499768318951,
+        "reference_depth": 0.0,
+        "trial_depth": 0.0
+      }
+    },
+    "mantle": {
+      "parents": 306,
+      "triangles": 11016,
+      "max_change_m": 1.53859857931026,
+      "max_native_volume_error_m3": 4.37069000783219e-15,
+      "mesh_probe_max_error_m": 6.935588589840336e-05,
+      "reference_slice": [
+        0.0,
+        0.0
+      ],
+      "trial_slice": [
+        0.0,
+        0.0
+      ],
+      "outlet": {
+        "source": "5579fe1adee84c65070821660faf8d05d2b42116ae3cafcd7b7a52a055388e74",
+        "x": 24859.375,
+        "z": -32046.875000000015,
+        "span": 200.0,
+        "reference": 1131.4172890131345,
+        "trial": 1130.4062993886844,
+        "reference_depth": 0.0,
+        "trial_depth": 0.0
+      }
+    },
+    "blind-cover": {
+      "parents": 306,
+      "triangles": 11016,
+      "max_change_m": 1.53859857931026,
+      "max_native_volume_error_m3": 3.6253010142484055e-15,
+      "mesh_probe_max_error_m": 3.3142040820166585e-05,
+      "reference_slice": [
+        0.0,
+        0.0
+      ],
+      "trial_slice": [
+        0.0,
+        0.0
+      ],
+      "outlet": {
+        "source": "5579fe1adee84c65070821660faf8d05d2b42116ae3cafcd7b7a52a055388e74",
+        "x": 24796.875,
+        "z": -32046.875000000015,
+        "span": 200.0,
+        "reference": 1144.7651314871641,
+        "trial": 1144.7651314871641,
+        "reference_depth": 0.0,
+        "trial_depth": 0.0
+      }
+    },
+    "rock": {
+      "parents": 182,
+      "triangles": 6552,
+      "max_change_m": 3.0757796554916683,
+      "max_native_volume_error_m3": 8.40256683676266e-15,
+      "mesh_probe_max_error_m": 0.000709266037802081,
+      "reference_slice": [
+        0.0,
+        0.0
+      ],
+      "trial_slice": [
+        0.0,
+        0.0
+      ],
+      "outlet": {
+        "source": "5579fe1adee84c65070821660faf8d05d2b42116ae3cafcd7b7a52a055388e74",
+        "x": 23403.125,
+        "z": -25465.625000000015,
+        "span": 200.0,
+        "reference": 1325.832667444095,
+        "trial": 1325.832667444095,
+        "reference_depth": 0.0,
+        "trial_depth": 0.0
+      }
+    },
+    "shore": {
+      "parents": 15750,
+      "triangles": 567000,
+      "max_change_m": 0.4373438657708975,
+      "max_native_volume_error_m3": 1.5500702934753696e-15,
+      "mesh_probe_max_error_m": 4.7119847522480995e-05,
+      "reference_slice": [
+        335124.5109877797,
+        664277.2298327792
+      ],
+      "trial_slice": [
+        335062.75471955404,
+        664293.621246504
+      ],
+      "outlet": {
+        "source": "5579fe1adee84c65070821660faf8d05d2b42116ae3cafcd7b7a52a055388e74",
+        "x": 23858.401698,
+        "z": -32380.246529,
+        "span": 200.0,
+        "reference": 1124.6338264287056,
+        "trial": 1124.6338264287056,
+        "reference_depth": 0.0,
+        "trial_depth": 0.0
+      }
+    },
+    "depression": {
+      "parents": 1156,
+      "triangles": 41616,
+      "max_change_m": 0.41323152310094996,
+      "max_native_volume_error_m3": 1.0757318430129614e-15,
+      "mesh_probe_max_error_m": 3.528985735101742e-05,
+      "reference_slice": [
+        23865.39070202064,
+        17061.083502031863
+      ],
+      "trial_slice": [
+        23841.494288793187,
+        17062.65000318671
+      ],
+      "outlet": {
+        "source": "5579fe1adee84c65070821660faf8d05d2b42116ae3cafcd7b7a52a055388e74",
+        "x": 23893.75,
+        "z": -32343.750000000015,
+        "span": 200.0,
+        "reference": 1124.3997725516565,
+        "trial": 1124.3997725516565,
+        "reference_depth": 0.7115680317117494,
+        "trial_depth": 0.7115680317117494
+      }
+    }
+  },
+  "registered_sections": [
+    {
+      "id": "corner",
+      "name": "反馈直角",
+      "x": 23950.0,
+      "z": -32350.000000000015,
+      "span": 115,
+      "line": [
+        [
+          23943.75,
+          -32343.750000000015
+        ],
+        [
+          23950.0,
+          -32350.000000000015
+        ],
+        [
+          23956.25,
+          -32343.750000000015
+        ]
+      ],
+      "fine_section_m": [
+        1124.202318382105,
+        1124.1794972493415,
+        1124.1592170282968,
+        1124.2252038514393,
+        1124.2051955832833
+      ]
+    },
+    {
+      "id": "mantle",
+      "name": "覆土曲线",
+      "x": 24859.375,
+      "z": -32046.875000000015,
+      "span": 100,
+      "line": [
+        [
+          24862.5,
+          -32050.000000000015
+        ],
+        [
+          24856.25,
+          -32043.750000000015
+        ]
+      ],
+      "measured_departure_m": -1.269361442020113,
+      "trial_departure_m": -1.010989624450076,
+      "largest_reference_slope_deg": 34.423018951894264,
+      "largest_trial_slope_deg": 27.050828211772743,
+      "fine_slope_deg": 12.664918550887627,
+      "loose_friction_deg": 38.0
+    },
+    {
+      "id": "steep-cover",
+      "name": "陡坡覆土复查",
+      "x": 23418.75,
+      "z": -25450.000000000015,
+      "span": 100,
+      "line": [
+        [
+          23412.5,
+          -25450.000000000015
+        ],
+        [
+          23425.0,
+          -25450.000000000015
+        ]
+      ],
+      "measured_departure_m": 3.7460945094844647,
+      "trial_departure_m": 3.075779655491715,
+      "largest_reference_slope_deg": 80.28307778976081,
+      "largest_trial_slope_deg": 76.28627622904314,
+      "fine_slope_deg": 78.05304385081209,
+      "loose_friction_deg": 38.0
+    },
+    {
+      "id": "depression",
+      "name": "反馈洼地",
+      "x": 23893.75,
+      "z": -32343.750000000015,
+      "span": 200,
+      "line": [
+        [
+          23848.75,
+          -32343.750000000015
+        ],
+        [
+          23938.75,
+          -32343.750000000015
+        ]
+      ],
+      "node": 96110,
+      "neighbor_rise_m": 0.668642776206525
+    },
+    {
+      "id": "rock",
+      "name": "露岩坡折",
+      "x": 23403.125,
+      "z": -25465.625000000015,
+      "span": 70.0,
+      "line": [
+        [
+          23401.5625,
+          -25467.187500000015
+        ],
+        [
+          23403.125,
+          -25465.625000000015
+        ],
+        [
+          23404.6875,
+          -25464.062500000015
+        ]
+      ],
+      "coarse_turn_deg": -93.0417030862226,
+      "fine_turn_deg": -104.5684337379107,
+      "lith_contact": false,
+      "lith_sides": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": "blind-cover",
+      "name": "邻近土坡盲测",
+      "x": 24796.875,
+      "z": -32046.875000000015,
+      "span": 100,
+      "line": [
+        [
+          24800.0,
+          -32050.000000000015
+        ],
+        [
+          24793.75,
+          -32043.750000000015
+        ]
+      ],
+      "measured_departure_m": 0.013873164084202472,
+      "trial_departure_m": 0.0
+    }
+  ],
+  "other_source": {
+    "node": 6067,
+    "island": 0,
+    "sha256": "45fa79410483f03c96ed13861496ab37869ab44963bfeb777ecfbc97f85835ea"
+  },
+  "fine_corner_archive": {
+    "fine_sha256": "70de72b764d482202a5054fa89152bb4183cd7c58d5f081b66b25b60cfcd6311",
+    "matched_vertex_readings": 42,
+    "retained_corner_endpoint_ranges_m": [
+      0.14534356545073024,
+      0.14756126066117758,
+      0.23338158377373475,
+      0.045978554986504605
+    ]
+  }
+}

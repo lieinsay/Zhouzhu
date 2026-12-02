@@ -165,6 +165,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visib
   color:white;
 }
 
+.station-keys button:last-child:nth-child(odd) {
+  grid-column:1/-1;
+}
+
 .station-guide {
   margin:10px 0;
   border-left:2px solid #8ca48d;
@@ -676,6 +680,10 @@ code {
 
 .base-line {
   color:#486c5e;
+}
+
+#fineCornerKey b {
+  color:#315b75;
 }
 
 .trial-line {

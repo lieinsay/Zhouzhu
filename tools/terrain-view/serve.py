@@ -26,7 +26,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 GEN = ROOT/'extern/skyisle-gen'
 DEFAULT = 'terrain-sample-v3'
-VERSION = 'hct-cover-profile-1'
+VERSION = 'hct-cover-profile-2'
 STATIC = {'/': ('index.html','text/html; charset=utf-8'), '/terrain.html': ('index.html','text/html; charset=utf-8'),
           '/terrain.css': ('terrain.css','text/css; charset=utf-8'), '/terrain.js': ('terrain.js','text/javascript; charset=utf-8')}
 LABELS = {DEFAULT:'构造岩面样板', 'terrain-sample':'第一版样板', 'seed42':'剧情行星'}
@@ -79,6 +79,7 @@ class Terrain:
         del source
         self.observations=None
         self.extra_stations=[]
+        self.contact_profiles={}
         survey=surveys.get(self.sha)
         if survey is not None:
             with np.load(survey,allow_pickle=False) as data:
@@ -88,12 +89,24 @@ class Terrain:
                         or hold.dtype!=np.bool_ or hold.shape!=(len(edges),) or not (hold.any() and (~hold).any())):
                     raise ValueError('复算观测格式或留出段无效')
                 self.model=core.TerrainStudy(self.bed,edges[~hold].tolist(),heights[~hold].tolist())
-                self.observations=self.check_independent(edges[hold],heights[hold],str(data['fine_sha']),survey.stat().st_size)
-            comparison=survey.with_suffix('.sections.json')
-            if comparison.is_file():
-                extra=json.loads(comparison.read_bytes())
-                if extra['base_sha256']==self.sha and extra['fine_sha256']==self.observations['fine_sha256']:
-                    self.extra_stations=extra['stations']
+                fine_sha=str(data['fine_sha'])
+                comparison=survey.with_suffix('.sections.json')
+                if comparison.is_file():
+                    extra=json.loads(comparison.read_bytes())
+                    if extra['base_sha256']==self.sha and extra['fine_sha256']==fine_sha:
+                        self.extra_stations=extra['stations']
+                coords=self.bed.view_mesh()['xyz'][:,[0,2]]
+                self.observations=self.check_independent(coords,edges[hold],heights[hold],fine_sha,survey.stat().st_size)
+                self.contact_profiles=self.register_contacts(coords,edges,heights,hold)
+                for station in self.extra_stations:
+                    if station['id'] in ('mantle','steep-cover'):
+                        # Keep the original line and independent witness. Read the
+                        # current candidate at the same three sites as registration.
+                        a,b=np.asarray(station['line'])
+                        mid=(a+b)*.5
+                        normal=np.array([a[1]-b[1],b[0]-a[0]])*.15
+                        sample=self.model.points(np.stack((mid-normal,mid,mid+normal)).tolist())
+                        station.update(trial_departure_m=sample[1,8],largest_trial_slope_deg=sample[:,5].max())
         if self.observations is None:
             self.model=core.TerrainStudy(self.bed)
         self.cache=OrderedDict()
@@ -123,12 +136,16 @@ class Terrain:
                 corner=evidence['view']['full_spill_edge_shape']['nearest_right_angle']
                 x,z=corner['xz_m'][1]
                 level=corner['surface_m'][1]
-                stations.insert(1,dict(id='corner',name='反馈直角',x=x,z=z,span=115,line=corner['xz_m']))
+                corner_station=dict(id='corner',name='反馈直角',x=x,z=z,span=115,line=corner['xz_m'])
+                stations.insert(1,corner_station)
                 evidence_file=HERE/'spill-contacts.json'
                 if evidence_file.is_file():
                     controls=json.loads(evidence_file.read_bytes())
                     if controls['bed_sha256']==self.sha:
                         benchmark=self.check_contacts(controls,level)
+                        profile=self.fine_corner_section(corner['xz_m'],controls['edges_xz_m'])
+                        if profile:
+                            corner_station['fine_section_m']=profile
         index=2 if len(stations)>1 and stations[1]['id']=='corner' else 1
         stations[index:index]=self.extra_stations
         return dict(source=e['source'],label=e['label'],seed=e['seed'],node=e['node'],island=e['island'],
@@ -136,19 +153,65 @@ class Terrain:
                     origin=[cx,cy,cz],bounds=[xmin,ymin,zmin,xmax,ymax,zmax],counts=self.model.counts,
                     stations=stations,level=level,benchmark=benchmark,observations=self.observations)
 
-    def check_independent(self,edges,heights,fine_sha,size):
-        coords=self.bed.view_mesh()['xyz'][:,[0,2]]
-        samples=self.model.points(coords[edges].mean(axis=1).tolist())
+    def check_independent(self,coords,edges,heights,fine_sha,size):
+        mid=coords[edges].mean(axis=1)
+        samples=self.model.points(mid.tolist())
         if np.any(samples[:,0]<0):
             raise ValueError('留出点不在登记床面内')
         # Remove each resolution's endpoint chord: this compares sub-edge
         # shape, not the change in the entire island's elevation datum.
         measured=(heights[:,1]-heights[:,0])*.5+(heights[:,1]-heights[:,2])*.5
         before=np.abs(measured);after=np.abs(measured-samples[:,8])
+        # Pick a repeatable unsurveyed site by location and coarse cover alone.
+        # Its fine height and model error play no part in ranking the candidates.
+        anchor=next((s for s in self.extra_stations if s['id']=='mantle'),None)
+        if anchor:
+            covered=np.flatnonzero(samples[:,1]>samples[:,3]+1e-8)
+            if len(covered):
+                dist=np.linalg.norm(mid[covered]-[anchor['x'],anchor['z']],axis=1)
+                i=covered[np.argmin(dist)]
+                self.extra_stations.append(dict(id='blind-cover',name='邻近土坡盲测',x=mid[i,0],z=mid[i,1],span=100,
+                    line=coords[edges[i]].tolist(),measured_departure_m=measured[i],trial_departure_m=samples[i,8]))
         used,admissible,applied=self.model.observation_counts
         return dict(fine_sha256=fine_sha,bytes=size,registered=used,admissible=admissible,applied=applied,
                     held_out=len(edges),reference_mae_m=float(before.mean()),trial_mae_m=float(after.mean()),
+                    improved=int(np.count_nonzero(before-after>.001)),worsened=int(np.count_nonzero(after-before>.001)),
                     reference_p90_m=float(np.percentile(before,90)),trial_p90_m=float(np.percentile(after,90)))
+
+    def register_contacts(self,coords,edges,heights,hold):
+        path=HERE/'spill-contacts.json'
+        if not path.is_file(): return {}
+        controls=json.loads(path.read_bytes())
+        if controls['bed_sha256']!=self.sha: return {}
+        pairs=coords[edges]
+        centers=pairs.mean(axis=1)
+        profiles={}
+        for index,line in enumerate(np.asarray(controls['edges_xz_m'])):
+            matches=np.flatnonzero(np.max(np.abs(centers-line.mean(axis=0)),axis=1)<1e-7)
+            for i in matches:
+                for order in ((0,1),(1,0)):
+                    if np.max(np.abs(pairs[i,list(order)]-line))<1e-7:
+                        h=heights[i,:3] if order==(0,1) else heights[i,2::-1]
+                        profiles[index]=dict(fine_heights_m=h.tolist(),held_out=bool(hold[i]))
+        return profiles
+
+    def fine_corner_section(self,line,controls):
+        # Retain the absolute fine elevations in A–B–C order. The chart
+        # can then align the shared B solely for comparing section shapes.
+        section=[]
+        for start,end in zip(line,line[1:]):
+            for i,profile in self.contact_profiles.items():
+                pair=np.asarray(controls[i])
+                h=profile['fine_heights_m']
+                if np.max(np.abs(pair-[start,end]))<1e-7:
+                    break
+                if np.max(np.abs(pair-[end,start]))<1e-7:
+                    h=h[::-1]
+                    break
+            else:
+                return None
+            section.extend(h if not section else h[1:])
+        return section
 
     def check_contacts(self,controls,level):
         # Every original edge is a line of the canonical subdivision. These
@@ -165,17 +228,24 @@ class Terrain:
             neighbors.setdefault(tuple(u),[]).append((v,i))
             neighbors.setdefault(tuple(v),[]).append((u,i))
         corners=retained=0
+        finer=[]
         for mid,other in neighbors.items():
             if len(other)!=2: continue
             (u,i),(v,j)=other
             a,b=u-mid,v-mid
             if abs(a@b)>1e-9*np.linalg.norm(a)*np.linalg.norm(b): continue
             corners+=1
-            retained+=int(departure[i]<=tolerance and departure[j]<=tolerance)
+            kept=bool(departure[i]<=tolerance and departure[j]<=tolerance)
+            retained+=int(kept)
+            if i in self.contact_profiles and j in self.contact_profiles:
+                pair=[self.contact_profiles[i],self.contact_profiles[j]]
+                relief=float(np.ptp([p['fine_heights_m'] for p in pair]))
+                finer.append(dict(xz_m=list(mid),edge_ids=[i,j],candidate_still_level=kept,
+                                  fine_relief_m=relief,profiles=pair))
         return dict(edges=len(edges),tolerance=tolerance,still_level=int((departure<=tolerance).sum()),
                     moved=int((departure>tolerance).sum()),max_departure=float(departure.max()),
                     anchors_error=float(np.max(np.abs(rows[:,[0,-1],8]))),right_angles=corners,still_right=retained,
-                    traces=[dict(moved=bool(d>tolerance),points=np.column_stack((xy,row[:,1:3])).tolist())
+                    fine_corners=finer,traces=[dict(moved=bool(d>tolerance),points=np.column_stack((xy,row[:,1:3])).tolist())
                             for d,xy,row in zip(departure,coords,rows)])
 
     def map(self,q):

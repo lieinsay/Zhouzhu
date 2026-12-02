@@ -3737,12 +3737,12 @@
       "label": "岛屿地形调查台",
       "detail": "从本机岩土包选岛。同机位对照覆土曲面与原床面，取点、画线、切水位并测局部最低出口。",
       "tag": "开发工具",
-      "evidence": "实际 HTTP 核对五个站位、第二个岛群、双档覆土与露岩断面。36 条反馈共边仍有 29 条在一毫米容差内。",
+      "evidence": "实际 HTTP 核对六个站位和第二个岛群。23,680 条空间留出边的平均误差从原直线 74.09 cm 降为 73.56 cm，36 条反馈共边仍有 26 条贴在旧溢口高程一毫米内。",
       "sources": [
         "tools/terrain-view/serve.py",
         "tools/terrain-view/static/terrain.js",
         "extern/skyisle-gen/core/src/island/terrain_study.cpp",
-        "tools/terrain-view/evidence/verification.json"
+        "tools/terrain-view/evidence/profile-2.json"
       ],
       "since": "e140"
     }
@@ -10474,7 +10474,7 @@
       "story": "开发者选择一座有成熟床面的岛，从全岛定位到反馈原位，保留机位和剖线复查地貌修改。",
       "date": "2026-12-02",
       "color": "#56876d",
-      "commits": "生成器 774c9c7、d2e411d",
+      "commits": "生成器 774c9c7、d2e411d、be54151",
       "steps": [
         {
           "text": "选择已有岩土源与岛屿，登记独立复算资料。",
@@ -10485,7 +10485,7 @@
           ]
         },
         {
-          "text": "同机位查基岩、覆土、坡向和源读数，在地面点两处取剖面。",
+          "text": "同机位查基岩和覆土，画剖面，对照邻近土坡留出的细档中点。",
           "nodes": [
             "island-terrain-view",
             "skyisle-core"
@@ -14283,6 +14283,17 @@
           "island-water-view"
         ]
       }
+    },
+    {
+      "id": "e141",
+      "type": "extend",
+      "date": "2026-12-02",
+      "title": "在留出的覆土剖面核对曲率，并实测精细群发布体积",
+      "summary": "六个站位和真实发布包完成核对。反馈处七个直角仍有四个贴着原溢口，这四处的细档五点起伏为 6.60～23.34 cm。六个剧情群与整星远景无损重包至 1.800 GB，长期游玩占用与候选逐日水面待验。",
+      "commits": "生成器 be54151，主库 1fa3722",
+      "chain": "island-terrain-review",
+      "nodes": ["island-terrain-view", "skyisle-core", "island-watershed-source", "export-planet"],
+      "info": {"created": [], "reused": ["island-watershed-source"], "updated": ["island-terrain-view", "skyisle-core", "export-planet"]}
     }
   ],
   "aliases": {

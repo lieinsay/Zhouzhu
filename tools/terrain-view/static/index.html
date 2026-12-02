@@ -21,7 +21,7 @@
       <div class="map-foot"><div class="map-key"><div class="legend"><span id="legendLow"></span><i id="ramp"></i><span id="legendHigh"></span></div><span id="modeNote"></span></div><span id="mapGestures">左键拖动旋转 · 按住滚轮拖动平移 · 滚动滚轮缩放</span></div>
     </section>
     <section class="panel section-panel"><div class="toolbar"><div class="heading-line"><h2>岩土剖面</h2><span id="lineLength"></span></div><div class="plot-tools"><button id="chartMode">看高差</button><button id="draw">选取剖面</button></div></div>
-      <div class="plot-legend"><span class="height-key"><i class="base-line"></i>源床面</span><span class="height-key"><i class="trial-line"></i>曲面试验</span><span class="height-key"><i class="rock-line"></i>基岩</span><span id="deltaKey" hidden><i class="trial-line"></i>试验减源床面</span><output id="sectionReading"></output></div>
+      <div class="plot-legend"><span class="height-key"><i class="base-line"></i>源床面</span><span class="height-key"><i class="trial-line"></i>曲面试验</span><span class="height-key"><i class="rock-line"></i>基岩</span><span id="deltaKey" hidden><i class="trial-line"></i>试验减源床面</span><span id="fineCornerKey" hidden><b aria-hidden="true">◆</b>细档测点（B 点对齐）</span><output id="sectionReading"></output></div>
       <canvas id="chart" aria-label="沿选定剖面的两版表面和基岩高程"></canvas>
     </section>
   </div>
@@ -40,7 +40,7 @@
       <dl><dt>源床面</dt><dd id="readBase">—</dd><dt>曲面试验</dt><dd id="readTrial">—</dd><dt>高差</dt><dd class="accent" id="readDelta">—</dd><dt>基岩高程</dt><dd id="readRock">—</dd><dt>覆土厚度</dt><dd id="readSoil">—</dd><dt>坡度</dt><dd id="readSlope">—</dd></dl><p class="hint" id="reason"></p>
       <button id="outlet" class="gate" title="量从此点排到 200 米调查窗边界的最低通路">测局部出口</button><p id="outletReading" class="hint" aria-live="polite"></p>
     </section>
-    <section class="panel check-panel"><details open><summary>试验核对</summary><p id="checkInfo"></p><p id="cutInfo"></p><p id="edgeCheck"></p></details>
+    <section class="panel check-panel"><details open><summary>试验核对</summary><p id="checkInfo"></p><p id="cutInfo"></p><p id="edgeCheck"></p><p id="surveyCheck" hidden></p></details>
       <details><summary>数据来源</summary><p id="sourceInfo"></p><code id="digest"></code></details></section>
   </aside></div>
   <footer><span>州渚 · 岛屿地形</span><span id="footStats"></span></footer>

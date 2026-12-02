@@ -15,6 +15,24 @@
 
 ## 当前试验
 
+本轮 `hct-cover-profile-2` 在独立端口与上一版并排运行。可在 [反馈直角原位](http://127.0.0.1:8650/?source=terrain-sample-v3&node=6068&island=1&station=corner&mode=trial&level=1124.9499768318951&profile=delta) 对照旧溢口，也可看 [邻近土坡盲测](http://127.0.0.1:8650/?source=terrain-sample-v3&node=6068&island=1&station=blind-cover&mode=trial&profile=delta)。冷启动新版本可在项目根运行 `& ./tools/terrain-view/Start-Web.ps1 -Port 8650 -NativeDir ./build/terrain-lab/native-profile-2`。页面「数据来源」显示实际核的版本。
+
+普通覆土坡的坡向由原床面独立估计。土坡接上裸岩或岛缘时保留原断面。在附近同岩性、平行的覆土断面上，将复算中点高差按边长平方归一。同向证据可修正中点的起伏，土量、下坡方向和真实溢水门槛仍约束修正幅度。六等分源曲面在内存中生成，此版向游戏地形包新增 **0 字节**。[原生规则与适用条件](../../extern/skyisle-gen/docs/DESIGN-NOTES.md#2026-12-02--用独立剖面约束连续覆土的曲率)
+
+| 同一座岛、同一份观测 | 原始地面 | 第一版试验 | 本轮试验 |
+| --- | ---: | ---: | ---: |
+| 23,680 条空间留出边的中点平均绝对误差 | 74.09 cm | 75.91 cm | 73.56 cm |
+| 同批误差的第 90 百分位 | 164.59 cm | 169.99 cm | 163.18 cm |
+| 原 7 个直角中两边都贴原溢水位、误差在 1 mm 内 | 7 | 5 | 4 |
+| 覆土样例的中点相对两端连线，细档为 −1.269 m | 0 m | −1.082 m | −1.011 m |
+| 洼地向 200 m 调查窗外排所需水深 | 0.712 m | 0.712 m | 0.712 m |
+
+以 1 mm 为界，4,972 条留出边较原始直线更准，3,123 条变差。盲测位置按到原覆土样例的距离和源地面中点是否有土预选，这里的细档隆起 13.87 mm，候选仍为 0。截图处有 10/36 条共边偏离旧溢水高度超过 1 mm，原端点高程误差为零。六个入口实测 114 个网格面心，网页与原生点查最大差 0.71 mm。[本轮核对记录](evidence/profile-2.json) · [盲测剖面实拍](evidence/profile-2-blind.jpg)
+
+七个原直角的 42 次端点和中点读数逐个对上了细档原包顶点。仍贴平的四处，在细档上量到 **6.60～23.34 cm** 的高低差，光看端点也有 **4.60～23.34 cm**。固定端点高程的约束会保留一部分原粗网形状。原反馈点的高差图以共同 B 点为零，五个蓝菱形显示独立细档的剖面起伏。新岸线的位置还取决于相通盆地的溢口和当时水量。可用 `verify.py --url http://127.0.0.1:8650 --fine-group <细档群目录>` 重做原顶点核对。[原反馈点剖面实拍](evidence/profile-2-corner.jpg)
+
+## 第一版试验记录
+
 源床面直接解码游戏已有 ZWB 岩土归档。曲面规则在生成器 C++ `TerrainStudy` 中计算。两侧坡向可共用的覆土站位提供连续坡度目标。露岩和岛缘保留原坡面，盆底、峰顶及鞍点固定测得的高程，等高门槛还约束沿边坡度。形状推断按实际土量与排水方向限幅，受限区可以保留折痕。基岩上覆土量通过原面内部修正闭合，共边两侧共享边高程及独立中点修正。局部显示、测高、切面和最低外排沿同一套六等分细三角形求值；中央质心参与的全岛概览仅作定位。[源几何实现](../../extern/skyisle-gen/core/src/island/terrain_study.cpp) · [生成器数据契约](../../extern/skyisle-gen/docs/DATA-GUIDE.md#快速地貌验收样板)
 
 本次为 6068 岛 1 另登记 **1.95 MB** 的独立复算观测。三处原调查窗共匹配 117,796 条同址边，使用 94,116 条，按百米位置留出 23,680 条。比较的是中点相对于两端连线的高差，可剔除两次成形的端点高程偏移。服务按需重建曲面并保留有限数量的响应缓存。调查台资料不进入游戏地形包。
@@ -39,10 +57,11 @@ HTTP 请求使用四个可复用的工作线程。六个客户端的 210 次连�
 
 ```powershell
 $py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
-& $py core/build.py --test --extension-dir ../../build/terrain-lab/native-final
-& $py ../../tools/terrain-view/serve.py --port 8650 --groups review=D:/data/review/groups
-& $py ../../tools/terrain-view/verify.py --url http://127.0.0.1:8648
+& $py core/build.py --test --extension-dir ../../build/terrain-lab/native-profile-2
+& $py ../../tools/terrain-view/serve.py --port 8650 --native-dir ../../build/terrain-lab/native-profile-2 --groups review=D:/data/review/groups
 ```
+
+服务启动后，可在另一个同目录终端运行 `& $py ../../tools/terrain-view/verify.py --url http://127.0.0.1:8650` 核对正在显示的版本。
 
 为另一座岛准备独立观测时，使用同种子、同群、同规则且最高调查密度加倍的两份成熟床面。下面的训练与留出分区在读取高程前按世界坐标确定。随后可用 `serve.py --survey <观测.npz>` 加载，旁边的 `<观测名>.sections.json` 提供对照站位。仅在床面字节指纹匹配时使用这些数据。
 
