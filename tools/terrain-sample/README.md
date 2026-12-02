@@ -71,3 +71,16 @@ $py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
 第一条构建网页版用的同版原生核。第二条用 `config/watershed_group.toml` 与 `config/watershed_terrain_sample_v3.toml` 冷生成新包。用 `--use-shipped` 可直接登记已随游戏提供的包。用 `--watershed-checkpoint <文件>` 可从核过床面、天气、岛号和时刻的实际检查点继续。第三条从两个原生包重算截图范围内的河段、闭环、坑深、湿面和水量误差。本机调试台运行时，`& $py ../../tools/terrain-sample/verify.py` 会打开无头 Godot，对照两天的网页、角色地面、碰撞和 M 地图。
 
 要独立重做岸线尺度检查，复制样板 `watershed/config.tsv`，仅将 `watershed.detail_refinement` 从 8 改成 16，用 `zhouzhu_gen group` 为 seed 42、节点 6068、岛 1 输出到独立目录。此项只需第 0 天的成熟岩面。`shore_check.py <原包目录> <细包目录> --output <结果.json>` 会用同一湖内测点、固定湖面和 2 米统计格比较两份源三角床面。
+
+### seed42 发布容量
+
+从项目根运行以下命令，可在新目录得到游戏现有读包器支持的独立行星包。已有 ZZG1 群栅格和 ZZR1 河表直接复制。旧栅格和河表按相同格式压缩，逐个解开对照原始字节。其余文件逐份复制并核对 SHA-256，包括与床面绑定的水情检查点。
+
+```powershell
+$py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
+& $py tools/export_planet.py --compact-existing game/planet/seed42 build/terrain-lab/compact-seed42 --report build/terrain-lab/seed42-storage.json
+```
+
+这次实际发布了全星 8,000 群的远景与共享数据，以及六个剧情群的 245 座精细岛。源目录 2,041,794,118 字节，新目录 **1,799,670,001 字节**，紧凑栅格和河表共省 242,124,117 字节。共享数据占 195,716,453 字节，六群精细数据占其余部分。5 GB 与 10 GB 总预算各剩 3.20 GB 与 8.20 GB。若为剩下 7,994 群都常驻精细数据，连同存档与缓存，平均每群可用约 0.40 MB 至 1.03 MB。完整游玩后的常驻容量、重建等待时间与玩家改动的长期增量还需实测。6068 岛 1 的 40.45 MB 曲面验收源包另在开发目录中。[逐群与逐文件容量](../terrain-view/evidence/seed42-storage.json)
+
+用游戏的 `parse_world_grid` 和 `parse_compact_rivers` 逐群读回六张压缩栅格和六份河表，得到 15,407 条登记河段。全星远景实际读回 8,000 群、16,026 条分档记录。正式游戏目录与这个独立发布目录可分别使用。

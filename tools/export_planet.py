@@ -1,6 +1,7 @@
 """把 skyisle-gen 的一个行星（十步管线的 run 目录 + 第三层粗版）转成游戏的行星包（docs/PLAN-PLANET.md P0）。
 
     python tools/export_planet.py <run 目录> <输出目录> [--lod-res 2000] [--near <开局那群> --near-res 500 --near-radius 320] [--generator <skyisle-gen 根>] [--fine <岛群包目录>]
+    python tools/export_planet.py --compact-existing <已有游戏行星目录> <新目录> [--report <容量报告.json>]
     python tools/export_planet.py D:/Project/skyisle-gen/out/seed42 game/planet/seed42 --near 6329 --near-radius 320 --fine game/planet/seed42/groups
 
 开局周围那一圈 500 m 的粗版（D11；开局配置在 src/world/story_start.h）也能不经 Python、只换那一圈：
@@ -363,6 +364,9 @@ def compare_fine(entries, fine_dir: Path) -> None:
 
 def main():
     args = sys.argv[1:]
+    if args[:1] == ["--compact-existing"]:
+        from planet_storage import compact_command
+        return compact_command(args[1:])
     if len(args) < 2:
         print(__doc__)
         return 2

@@ -50,6 +50,7 @@
 // 同源网页版、实际制包与检查点入口见 tools/terrain-sample/README.md。
 // tools/terrain-view/Start-Web.ps1 启动本机岛屿地形调查台。观察位置可选反馈直角、覆土曲线和露岩坡折。
 // 同机位切换源床面、曲面试验和高程差；选取剖面后在地面点两次，测局部出口使用 200 米调查窗。
+// tools/export_planet.py --compact-existing <源行星目录> <新发布目录> --report <容量报告.json> 可无损重包已有岛群并核算整星预算。
 
 const std::vector<std::string> &dev_manual_intro() {
     static const std::vector<std::string> INTRO = {

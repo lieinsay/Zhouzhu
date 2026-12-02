@@ -7700,6 +7700,8 @@ void test_dev_manual() {
           "快速地貌样板在手册中提供可步行场景与网页定位入口");
     check(manual_text.find("tools/terrain-view/Start-Web.ps1")!=std::string::npos &&
           manual_text.find("测局部出口")!=std::string::npos, "地形调查台提供剖面和局部出口的操作说明");
+    check(manual_text.find("tools/export_planet.py --compact-existing")!=std::string::npos,
+          "开发手册提供已有行星的无损重包与容量核算入口");
     std::ifstream studio_help(std::string(ZHOUZHU_SOURCE_DIR) + "/docs/CONTENT-STUDIO.md", std::ios::binary);
     const std::string studio_text((std::istreambuf_iterator<char>(studio_help)), std::istreambuf_iterator<char>());
     const std::string studio_command = "python tools/content-studio/server.py";

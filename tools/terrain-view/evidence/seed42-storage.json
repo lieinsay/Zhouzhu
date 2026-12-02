@@ -1,0 +1,121 @@
+{
+  "seed": 42,
+  "total_groups": 8000,
+  "installed_groups": 6,
+  "island_beds": 245,
+  "shared_bytes": 195716453,
+  "source_bytes": 2041794118,
+  "package_bytes": 1799670001,
+  "saved_bytes": 242124117,
+  "remaining_groups": 7994,
+  "remaining_budget_bytes": {
+    "5": 3200329999,
+    "10": 8200329999
+  },
+  "groups": {
+    "6067": {
+      "source_bytes": 208194190,
+      "package_bytes": 184916753,
+      "island_beds": 39
+    },
+    "6068": {
+      "source_bytes": 377370112,
+      "package_bytes": 328493598,
+      "island_beds": 39
+    },
+    "6070": {
+      "source_bytes": 236848495,
+      "package_bytes": 193768399,
+      "island_beds": 53
+    },
+    "6071": {
+      "source_bytes": 171134021,
+      "package_bytes": 145335670,
+      "island_beds": 29
+    },
+    "6327": {
+      "source_bytes": 431724936,
+      "package_bytes": 380630773,
+      "island_beds": 47
+    },
+    "6329": {
+      "source_bytes": 420805911,
+      "package_bytes": 370808355,
+      "island_beds": 38
+    }
+  },
+  "verified_compressed_files": {
+    "groups/6067/rivers.tsv": {
+      "output": "groups/6067/rivers.bin",
+      "source_bytes": 4600346,
+      "package_bytes": 1810358,
+      "decoded_sha256": "8f39a25a24fd350acd42d0cda06ceff496a1ce3704cd6f19db6dfebfe6c9ba87"
+    },
+    "groups/6067/terrain.bin": {
+      "output": "groups/6067/terrain.bin",
+      "source_bytes": 24425320,
+      "package_bytes": 3937871,
+      "decoded_sha256": "db5a2ea7c1e209169c31da5614071228ea51acb39934e53c63f081c8d192c250"
+    },
+    "groups/6068/rivers.tsv": {
+      "output": "groups/6068/rivers.bin",
+      "source_bytes": 8510271,
+      "package_bytes": 3306961,
+      "decoded_sha256": "ec101372f66b8a31f544d560fbbad0d658e568a5fba2bb54bc2ad432cbfe59e7"
+    },
+    "groups/6068/terrain.bin": {
+      "output": "groups/6068/terrain.bin",
+      "source_bytes": 51589192,
+      "package_bytes": 7915988,
+      "decoded_sha256": "64a5755e9874d7a5a5d56e428bb478d5d9b2c2686dbd6cc11075807159ee92eb"
+    },
+    "groups/6070/rivers.tsv": {
+      "output": "groups/6070/rivers.bin",
+      "source_bytes": 7770569,
+      "package_bytes": 2979026,
+      "decoded_sha256": "11c8c2d9e0a31b643e5dcb47ea4f223063abf61d73ac75003c5ed855e57d71ea"
+    },
+    "groups/6070/terrain.bin": {
+      "output": "groups/6070/terrain.bin",
+      "source_bytes": 45075136,
+      "package_bytes": 6786583,
+      "decoded_sha256": "8719c2b993e0309fb3b99cf8d5f108d9f74f08e702d102f02e7b05bf31510d0b"
+    },
+    "groups/6071/rivers.tsv": {
+      "output": "groups/6071/rivers.bin",
+      "source_bytes": 5028341,
+      "package_bytes": 1976207,
+      "decoded_sha256": "7e2874f4b95311519874fd876d621d3971e82c10537f09d368301f7b8d2eac53"
+    },
+    "groups/6071/terrain.bin": {
+      "output": "groups/6071/terrain.bin",
+      "source_bytes": 26981896,
+      "package_bytes": 4235679,
+      "decoded_sha256": "a083e134b0ec488067188c52bdd38fc872fe519451efc14facf639e30f186824"
+    },
+    "groups/6327/rivers.tsv": {
+      "output": "groups/6327/rivers.bin",
+      "source_bytes": 10334718,
+      "package_bytes": 4074622,
+      "decoded_sha256": "586759ab20e0965b518c39bcfad29d715f159d596b5829cccf70e508f87d60ef"
+    },
+    "groups/6327/terrain.bin": {
+      "output": "groups/6327/terrain.bin",
+      "source_bytes": 52812328,
+      "package_bytes": 7978261,
+      "decoded_sha256": "2b45501862e87cee3c521ed2fdb2d540e88dd07bb74e6d7d1ab1510158d029b1"
+    },
+    "groups/6329/rivers.tsv": {
+      "output": "groups/6329/rivers.bin",
+      "source_bytes": 13318400,
+      "package_bytes": 5200499,
+      "decoded_sha256": "1ab73aa4b67cdd75decca85e32c677131b98ba835e3c25d042ba1c436cdb2401"
+    },
+    "groups/6329/terrain.bin": {
+      "output": "groups/6329/terrain.bin",
+      "source_bytes": 50332360,
+      "package_bytes": 8452705,
+      "decoded_sha256": "b6ef4522a28de2a93483a46504b6e511198ba45ae4ad589263433f8416a5ed46"
+    }
+  }
+}
