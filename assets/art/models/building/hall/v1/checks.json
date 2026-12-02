@@ -1,0 +1,189 @@
+{
+  "building": "堂屋·祠堂",
+  "sourceTemplate": "hall/citang",
+  "basis": "Blender Z up. Finished floor at 0. Front -Y. glTF/Godot +Z.",
+  "dimensions_m": {
+    "w": 17.0,
+    "d": 9.5,
+    "p": 1.0,
+    "h": 4.6,
+    "r": 3.8,
+    "levels": 1
+  },
+  "reopened_with": "4.5.3 LTS",
+  "openings": [
+    {
+      "type": "door",
+      "side": "front",
+      "at_m": 0.0,
+      "width_m": 2.0,
+      "level": 0,
+      "sill_m": 0.0,
+      "head_m": 2.5
+    },
+    {
+      "type": "window",
+      "side": "front",
+      "at_m": -3.4,
+      "width_m": 1.6,
+      "level": 0,
+      "sill_m": 1.0,
+      "head_m": 2.3,
+      "openSampleFraction": 0.724
+    },
+    {
+      "type": "window",
+      "side": "front",
+      "at_m": 3.4,
+      "width_m": 1.6,
+      "level": 0,
+      "sill_m": 1.0,
+      "head_m": 2.3,
+      "openSampleFraction": 0.724
+    },
+    {
+      "type": "window",
+      "side": "front",
+      "at_m": -6.6,
+      "width_m": 1.2,
+      "level": 0,
+      "sill_m": 1.0,
+      "head_m": 2.3,
+      "openSampleFraction": 0.724
+    },
+    {
+      "type": "window",
+      "side": "front",
+      "at_m": 6.6,
+      "width_m": 1.2,
+      "level": 0,
+      "sill_m": 1.0,
+      "head_m": 2.3,
+      "openSampleFraction": 0.724
+    },
+    {
+      "type": "window",
+      "side": "back",
+      "at_m": -3.4,
+      "width_m": 1.6,
+      "level": 0,
+      "sill_m": 1.0,
+      "head_m": 2.3,
+      "openSampleFraction": 0.724
+    },
+    {
+      "type": "window",
+      "side": "back",
+      "at_m": 3.4,
+      "width_m": 1.6,
+      "level": 0,
+      "sill_m": 1.0,
+      "head_m": 2.3,
+      "openSampleFraction": 0.724
+    }
+  ],
+  "partitionPassages": [
+    {
+      "x": -5.0,
+      "gameZ": 2.5,
+      "width_m": 1.0,
+      "height_m": 2.3
+    },
+    {
+      "x": 5.0,
+      "gameZ": 2.5,
+      "width_m": 1.0,
+      "height_m": 2.3
+    }
+  ],
+  "clearPaths": [
+    {
+      "name": "仪门至堂中",
+      "BlenderXY_or_XYZ_m": [
+        [
+          0,
+          -5.06
+        ],
+        [
+          0,
+          1.3
+        ]
+      ],
+      "sweptWidth_m": 0.7,
+      "verticalSamples_m": [
+        0.14,
+        0.77,
+        1.33,
+        1.79
+      ]
+    },
+    {
+      "name": "东西侧室",
+      "BlenderXY_or_XYZ_m": [
+        [
+          -6.7,
+          -2.5
+        ],
+        [
+          6.7,
+          -2.5
+        ]
+      ],
+      "sweptWidth_m": 0.7,
+      "verticalSamples_m": [
+        0.14,
+        0.77,
+        1.33,
+        1.79
+      ]
+    }
+  ],
+  "floorSamples": [
+    {
+      "level": 0,
+      "measured_m": 0.0
+    }
+  ],
+  "ladderHatches": [],
+  "packedImageCount": 22,
+  "baseUnderside_m": -1.0,
+  "roofSurfaceSamples": 156,
+  "meshObjects": 520,
+  "sourceMeshes": 178,
+  "editableTileArrays": 258,
+  "metersPerUnit": 1.0,
+  "overview": "preview.png",
+  "inspection": "inspection.jpg",
+  "glb": {
+    "nodeCount": 530,
+    "meshes": 338,
+    "materials": 26,
+    "embeddedImages": 22
+  },
+  "sha256": {
+    "hall.blend": "7b44cbfdeac0921084134365ddf0198aa01f045c674e45bb7484da17aaed29f3",
+    "hall.glb": "0c913b3ef67b63a5f5a04e4fee8027f88a1ab504c3c1c904cef8f9f62fd322ef",
+    "preview.png": "e6d437c4425b1767c9eefedf6337e2ec2f272742e99eeb21a6245cd95082cfd8",
+    "inspection.jpg": "44b1c4ccd412092da4474e598da7db8b86b3d4c96df5aef5c9f794b77f897bfa"
+  },
+  "independentGodotRead": {
+    "engine": "4.4.1-stable (official)",
+    "loadedFromStandaloneGLB": true,
+    "materials": 26,
+    "maxXYZ_m": [
+      9.57500076293945,
+      8.66116809844971,
+      7.25399971008301
+    ],
+    "minXYZ_m": [
+      -9.57500076293945,
+      -1.0,
+      -5.76853322982788
+    ],
+    "node3DMeshes": 520,
+    "texturedSurfaces": 603,
+    "triangles": 410714
+  },
+  "sourceReferenceSHA256": "bcccfccbe32bb1f50f1bb61a4e9d81dbd9e0ad17712587687d49bcd9fd92f9b5",
+  "localStudioArchive": "http://127.0.0.1:4176/asset-drafts.html?asset=867fc19aa0e94ac389b7879f89ee0afa"
+}
