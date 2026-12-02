@@ -123,8 +123,9 @@ export class ModelViewer {
     if (!response.ok) throw new Error('模型文件读取失败，请刷新资产库。');
     const mesh = await response.json();
     if (this.disposed) return;
-    this.mesh = mesh; this.setTransform(transform); this.reset();
+    this.setMesh(mesh, transform);
   }
+  setMesh(mesh, transform = {}) { this.mesh = mesh; this.setTransform(transform); this.reset(); }
   setTransform(transform) {
     if (!this.mesh || this.disposed) return;
     const zoom = this.prepared && this.distance ? this.distance / this.prepared.bounds.radius : 3.3;

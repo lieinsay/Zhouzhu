@@ -3507,12 +3507,13 @@
     {
       "id": "dev-tools-manual",
       "label": "开发者工具说明表",
-      "detail": "每样开发者工具：动作名、键、名字、在哪儿能用、几行说明。单测扫 input_actions.h，注释写着「开发者：」的动作都得有一条。",
+      "detail": "每样开发者工具：动作名、键、名字、在哪儿能用、几行说明。单测扫 input_actions.h，注释写着「开发者：」的动作都得有一条。内容工坊新增 Codex 资产草稿，依次出概念图、手动定稿、收取 GLB 并验收。正式登记后仍走已有美术应用入口。",
       "tag": "纯算法（不含 Godot 头）",
-      "evidence": "2026-10-10：zhouzhu_core_tests dev_manual，8项检查、0失败；M说明包含行星总览、定位/点选、粗图与明确跳转，以及地图与权限范围。",
+      "evidence": "2026-10-10：zhouzhu_core_tests dev_manual，8项检查、0失败；M说明包含行星总览、定位/点选、粗图与明确跳转，以及地图与权限范围。2026-12-02：资产草稿 HTTP 与本机 GLB 导出 5 项、GLB 预览 2 项通过；浏览器核对从定稿到人工验收；便携 Blender 无头读入本机编译的 GLB。",
       "sources": [
         "src/developer/dev_manual.cpp",
-        "src/developer/dev_manual.h"
+        "src/developer/dev_manual.h",
+        "tools/content-studio/public/asset-drafts.html"
       ],
       "since": "e117",
       "parent": "dev-tools-node"

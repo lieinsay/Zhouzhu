@@ -10,6 +10,8 @@ python tools/content-studio/server.py
 
 需要 Python 3.10 或更新版本（本机已验证 3.12），仅使用标准库，无需 pip 安装依赖。浏览器打开 <http://127.0.0.1:4176>；服务只监听本机。结束时在启动终端按 `Ctrl+C`。
 
+在「正式美术资源 → Codex 资产草稿」打开 <http://127.0.0.1:4176/asset-drafts.html>。依次生成概念候选、选择定稿、使用 GPT-6.2 Astra Max 设计三维网格、本机导出 GLB 并旋转验收。自动运行使用本机已登录的 Codex CLI 0.166.0 以上。Windows 找不到桌面版 CLI 时，启动命令加 `--codex-exe "完整的 codex.exe 路径"`。也可以把工坊准备好的任务复制到当前 Codex 聊天，完成后点击「收取输出」。[流程详解](../../docs/CONTENT-STUDIO.md#codex-资产草稿)
+
 本次已授权 Work VPN 网段 `10.8.0.0/24` 访问本机 `10.8.0.2`。同时保留本机入口时，启动命令为：
 
 ```powershell

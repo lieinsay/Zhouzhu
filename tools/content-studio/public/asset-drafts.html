@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>州渚 · Codex 资产草稿</title>
+  <link rel="stylesheet" href="/asset-drafts.css">
+</head>
+<body>
+  <header class="top"><a href="/art.html">← 正式美术资源</a><strong>州渚 · 内容工坊</strong></header>
+  <main class="layout">
+    <aside class="sidebar" aria-label="资产草稿列表">
+      <div class="sidebar-head"><h2>资产草稿</h2><button id="new-draft" class="quiet">＋ 新建</button></div>
+      <nav id="drafts"></nav>
+    </aside>
+    <section class="workspace" aria-label="制作流程">
+      <header class="heading"><div><h1 id="title">Codex 资产草稿</h1><p id="brief">让 Codex 出图和建模，由你定稿和验收。</p></div>
+        <label class="model" for="engine">概念图模型<select id="engine"><option value="gpt-6.2-sol">GPT-6.2 Sol</option><option value="gpt-6.2-astra">GPT-6.2 Astra</option></select></label>
+      </header>
+      <div id="notice" role="status" aria-live="polite" hidden></div>
+      <div id="workflow"></div>
+    </section>
+  </main>
+  <dialog id="create-dialog">
+    <form id="create-form">
+      <h2>新建资产草稿</h2>
+      <label for="asset-name">资产名称</label><input id="asset-name" name="name" required maxlength="72" placeholder="例如：码头提灯">
+      <label for="asset-brief">造型要求</label><textarea id="asset-brief" name="brief" required maxlength="3000" rows="5" placeholder="形体、材料、使用方式，以及必须保留的结构"></textarea>
+      <div class="actions"><button type="button" id="cancel-create" class="quiet">取消</button><button type="submit" class="primary">创建草稿</button></div>
+    </form>
+  </dialog>
+  <dialog id="preview-dialog" class="preview-dialog">
+    <div class="preview-head"><h2 id="preview-title">模型预览</h2><button id="close-preview" class="quiet">关闭</button></div>
+    <div id="image-preview" hidden><img id="preview-image" alt="概念图大图"></div>
+    <div id="model-preview" hidden>
+      <div class="inspection">
+        <figure><img id="preview-reference" alt="该版本的定稿概念图"><figcaption>定稿概念图</figcaption></figure>
+        <canvas id="mesh-canvas" aria-label="拖动旋转三维草稿"></canvas>
+      </div>
+      <div class="preview-controls"><label><input id="wire" type="checkbox"> 线框</label><button id="reset-view" class="quiet">重置视角</button><p id="preview-status" role="status"></p></div>
+    </div>
+  </dialog>
+  <script type="module" src="/asset-drafts.js"></script>
+</body>
+</html>
