@@ -142,9 +142,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visib
 }
 
 .station-keys {
-  display:flex;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
   gap:4px;
-  flex-wrap:wrap;
+  margin-top:5px;
 }
 
 .station-keys:empty {
@@ -152,11 +153,29 @@ button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visib
 }
 
 .station-keys button {
-  margin-top:5px;
-  padding:2px 6px;
+  padding:3px 6px;
   border-color:#d6ddcd;
   background:#f0f3e9;
-  font-size:11px;
+  font-size:12px;
+}
+
+.station-keys button[aria-pressed=true] {
+  border-color:var(--green);
+  background:var(--green);
+  color:white;
+}
+
+.station-guide {
+  margin:10px 0;
+  border-left:2px solid #8ca48d;
+  padding-left:9px;
+  font-size:13px;
+}
+
+.station-guide p {
+  margin-top:3px;
+  font-size:12px;
+  color:var(--muted);
 }
 
 .gate {
@@ -440,9 +459,17 @@ h2,summary {
   min-height:32px;
   padding:5px 14px;
   justify-content:space-between;
-  gap:9px;
+  flex-wrap:wrap;
+  gap:4px 12px;
   font-size:11px;
   color:var(--muted);
+}
+
+.map-key {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:4px 9px;
 }
 
 .legend {
@@ -709,10 +736,6 @@ footer {
 
   .top {
     padding:0 16px;
-  }
-
-  .map-foot>span {
-    display:none;
   }
 
   .controls,.probe-panel,.check-panel {

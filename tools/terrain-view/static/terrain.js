@@ -554,6 +554,8 @@ function setMode(v) {
   mode = v;
   for (const b of document.querySelectorAll('[data-mode]'))
     b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+  $('modeNote').textContent = {base: '地形包里的原始地面', trial: '试验规则算出的地面',
+    delta: '相对原地面，蓝绿处降低，橙色处抬高'}[v];
   $('color').disabled = v === 'delta';
   requestDraw();
 }
@@ -610,7 +612,7 @@ function updateChecks() {
           fmt(m.reference_slice[0], 1) + ' → ' + fmt(m.trial_slice[0], 1) + ' m²，水位以下容量 ' +
           fmt(m.reference_slice[1], 2) + ' → ' + fmt(m.trial_slice[1], 2) + ' m³。' :
                                                                     '';
-  const b = scene.benchmark;
+  const b = ['corner', 'shore'].includes(station?.id) ? scene.benchmark : null;
   $('edgeCheck').textContent = b ? '反馈处 ' + b.edges + ' 条原等高共边，曲面试验有 ' + b.moved +
           ' 条偏离原溢口高程超过 ' + fmt(b.tolerance * 1000, 2) + ' mm。' +
           (b.right_angles != null ?
@@ -626,7 +628,7 @@ function updateChecks() {
         ' m，此处曲面试验 ' + signed(station.trial_departure_m, 3) + ' m。此断面参与拟合。';
   if (station?.id === 'steep-cover')
     $('edgeCheck').textContent += ' 此处有超过松散层摩擦角的实测陡面，原岩土起伏也需复核。';
-  if (b && $('marked').checked) $('edgeCheck').textContent += ' 橙线仍贴原高程，青线超过核对容差。';
+  if (b && $('marked').checked) $('edgeCheck').textContent += ' 地图上橙色共边仍贴原溢口高程，青色共边的偏离超过上述容差。';
   $('footStats').textContent = m ? fmt(m.triangles, 0) + ' 个调查三角面　·　米制原比例' :
                                    fmt(scene.counts[1], 0) + ' 个源三角面　·　米制原比例';
 }
@@ -715,6 +717,30 @@ function frameIsland(resetAngles = true) {
   }
   camera.distance = dist;
 }
+const stationGuides = {
+  island: ['整座岛的山脊和低谷在哪？', '用俯视找走向，用斜视看起伏。选一个局部观察位置，可以放大到一小段地面。'],
+  corner: ['两类水面的交界为什么会拐直角？', '勾选「原始三角网」和「反馈共边」。橙线仍贴着原来的溢水高度，青线已经偏离。看直角的两条边是否还沿着网格。'],
+  mantle: ['这段土坡中间该凹下去多少？', '看下方剖面的高差图。蓝色菱形是用更细网格重算的中点，比较橙线中间离它还有多远。'],
+  'steep-cover': ['这段很陡的覆土坡也适合变圆吗？', '用「覆土厚度」设色，再点两侧看坡度。对照高差图里的复算中点，检查陡坡上的弯曲幅度。'],
+  rock: ['该有棱角的岩坎保住了吗？', '看地图上 B 点两侧，再看下方剖面的高程图。这里粗细两档都算出了陡折，试验地面也应保留这个折角。'],
+  depression: ['这处洼地还能兜住多深的水？', '在预设测点点击「测局部出口」。比较两版地面上，水要涨多高才能越过最低处，流到这个 200 米调查窗的边缘。'],
+  slope: ['坡上的折线跟着岩土变化，还是跟着网格？', '勾选「原始三角网」，用「覆土厚度」设色，在折线两侧点地面看岩性、土厚和坡度。'],
+  channel: ['河槽在地面上有多深？', '用「选取剖面」从一侧河岸点到另一侧。看剖面中间有没有低于两岸的槽底。'],
+  outlet: ['原来的洼地从多高的位置开始排水？', '点洼地底部，再点「测局部出口」，比较两版通向调查窗边缘的最低外排高程。'],
+  shore: ['当时截图里的水斑，对应什么地形？', '在原位置勾选「固定水位切地形」，对照反馈截图，看看水斑是否落在低地里。'],
+  streak: ['那条笔直的水痕下方真的有沟吗？', '用「选取剖面」横穿水痕，看中间有没有凹槽，再沿水痕换个位置复查。'],
+  confluence: ['两条支流在地面上如何汇合？', '从俯视找两条低谷，再斜看汇合处。单击谷底和中间的高地，可以核对它们的高程。'],
+  custom: ['想检查自己发现的一处地形？', '输入 X、Z 后点击「定位」。用「选取剖面」在坡或沟的两侧各点一次，就能比较两版地面。']
+};
+function showStationGuide(id) {
+  const [question, how] = stationGuides[id] || ['这处地面是什么形状？', '单击地面看岩土和高程，用剖面对比两版地形。'];
+  $('stationQuestion').textContent = question;
+  $('stationHow').textContent = id === 'corner' && !scene?.benchmark ?
+      '勾选「原始三角网」和「固定水位切地形」。在同一个水位切换两版地面，看看直角的两条边是否还沿着网格。' : how;
+  $('stationGuide').hidden = false;
+  for (const button of $('stationKeys').children)
+    button.setAttribute('aria-pressed', String(button.dataset.station === id));
+}
 function go(s, desired, savedCamera = null) {
   if (!scene || !s) return;
   station = s;
@@ -743,6 +769,7 @@ function go(s, desired, savedCamera = null) {
     camera.view = '自由';
   }
   $('station').value = s.id;
+  showStationGuide(s.id);
   $('coordX').value = s.x.toFixed(2);
   $('coordZ').value = s.z.toFixed(2);
   $('viewName').textContent = s.id === 'island' ? '全岛定位' : s.name;
@@ -750,6 +777,10 @@ function go(s, desired, savedCamera = null) {
   status('');
   profileDraft = null;
   section = null;
+  $('lineLength').textContent = '';
+  $('sectionReading').textContent = '';
+  drawChart();
+  showProbe(null);
   $('draw').setAttribute('aria-pressed', 'false');
   $('stage').classList.remove('picking');
   loadProbe(s.x, s.z, !savedCamera && s.id !== 'island').catch(errorMessage);
@@ -768,6 +799,7 @@ async function loadScene(first = false) {
   dispose(detail);
   dispose(overview);
   detail = overview = scene = section = null;
+  $('stationGuide').hidden = true;
   showProbe(null);
   drawChart();
   overlay.clearRect(0, 0, ink.width, ink.height);
@@ -779,9 +811,10 @@ async function loadScene(first = false) {
     $('identity').textContent = 'SEED ' + scene.seed + '   /   群 ' + scene.node + '   /   岛 ' + scene.island;
     $('station').replaceChildren(...scene.stations.map(s => option(s.name, s.id)), option('自选位置', 'custom'));
     $('stationKeys')
-        .replaceChildren(...scene.stations.filter(s => ['corner', 'mantle', 'rock'].includes(s.id)).map(s => {
+        .replaceChildren(...scene.stations.filter(s => ['corner', 'mantle', 'depression', 'rock'].includes(s.id)).map(s => {
           const b = document.createElement('button');
           b.textContent = s.name;
+          b.dataset.station = s.id;
           b.onclick = () => go(s, 'trial');
           return b;
         }));
@@ -907,8 +940,10 @@ $('station').onchange = () => {
   const s = scene?.stations.find(x => x.id === $('station').value);
   if (s)
     go(s);
-  else
+  else {
+    showStationGuide('custom');
     $('coordX').focus();
+  }
 };
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
   if (!scene) return;
