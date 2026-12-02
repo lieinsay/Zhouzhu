@@ -26,10 +26,11 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 GEN = ROOT/'extern/skyisle-gen'
 DEFAULT = 'terrain-sample-v3'
+REFORMED = 'terrain-sample-v4'
 VERSION = 'hct-cover-profile-2'
 STATIC = {'/': ('index.html','text/html; charset=utf-8'), '/terrain.html': ('index.html','text/html; charset=utf-8'),
           '/terrain.css': ('terrain.css','text/css; charset=utf-8'), '/terrain.js': ('terrain.js','text/javascript; charset=utf-8')}
-LABELS = {DEFAULT:'构造岩面样板', 'terrain-sample':'第一版样板', 'seed42':'剧情行星'}
+LABELS = {REFORMED:'坡面输土后 · 重算床面', DEFAULT:'坡面输土前 · 构造岩面样板', 'terrain-sample':'第一版样板', 'seed42':'剧情行星'}
 
 
 def native(directory):
@@ -115,6 +116,7 @@ class Terrain:
 
     def describe(self):
         e=self.entry
+        extra_stations=list(self.extra_stations)
         cx,cy,cz=self.model.center
         xmin,ymin,zmin,xmax,ymax,zmax=self.model.bounds
         span=max(xmax-xmin,zmax-zmin)
@@ -132,26 +134,39 @@ class Terrain:
                     line=[[23750.,-32605.],[23970.,-32262.]]
                 stations.append(dict(id=ident,name=p['name'],x=x,z=z,span=s,line=line))
             evidence=json.loads((ROOT/'docs/water-evidence/20261202-terrain-shapes/measurements.json').read_bytes())['revised']
-            if self.sha==evidence['source']['files']['bed-1.bin']['sha256']:
+            is_reference=self.sha==evidence['source']['files']['bed-1.bin']['sha256']
+            if is_reference or e.get('formation'):
                 corner=evidence['view']['full_spill_edge_shape']['nearest_right_angle']
                 x,z=corner['xz_m'][1]
                 level=corner['surface_m'][1]
                 corner_station=dict(id='corner',name='反馈直角',x=x,z=z,span=115,line=corner['xz_m'])
                 stations.insert(1,corner_station)
                 evidence_file=HERE/'spill-contacts.json'
-                if evidence_file.is_file():
+                if is_reference and evidence_file.is_file():
                     controls=json.loads(evidence_file.read_bytes())
                     if controls['bed_sha256']==self.sha:
                         benchmark=self.check_contacts(controls,level)
                         profile=self.fine_corner_section(corner['xz_m'],controls['edges_xz_m'])
                         if profile:
                             corner_station['fine_section_m']=profile
+            if e.get('formation') and e['source']==REFORMED:
+                fixed=HERE/'registered-6068.sections.json'
+                if fixed.is_file():
+                    witness=json.loads(fixed.read_bytes())
+                    if witness['base_sha256']==evidence['source']['files']['bed-1.bin']['sha256']:
+                        for s in witness['stations']:
+                            if s['id'] in ('mantle','rock','depression'):
+                                spot={k:s[k] for k in ('id','name','x','z','span','line')}
+                                if spot['id']=='rock':spot['name']='原露岩测点'
+                                extra_stations.append(spot)
+            if e.get('formation',{}).get('shore'):
+                stations.append(e['formation']['shore'])
         index=2 if len(stations)>1 and stations[1]['id']=='corner' else 1
-        stations[index:index]=self.extra_stations
+        stations[index:index]=extra_stations
         return dict(source=e['source'],label=e['label'],seed=e['seed'],node=e['node'],island=e['island'],
                     sha256=self.sha,bytes=e['path'].stat().st_size,format=e['format'],algorithm=VERSION,
                     origin=[cx,cy,cz],bounds=[xmin,ymin,zmin,xmax,ymax,zmax],counts=self.model.counts,
-                    stations=stations,level=level,benchmark=benchmark,observations=self.observations)
+                    stations=stations,level=level,benchmark=benchmark,observations=self.observations,formation=e.get('formation'))
 
     def check_independent(self,coords,edges,heights,fine_sha,size):
         mid=coords[edges].mean(axis=1)
@@ -317,7 +332,7 @@ class Catalog:
         self.modules=modules
         self.entries={}
         self.datasets=[]
-        self.active=None
+        self.active={}
         self.lock=threading.Lock()
         self.surveys={}
         default=HERE/'registered-6068.npz'
@@ -351,18 +366,39 @@ class Catalog:
                 self.datasets.append(dict(id=name,name=LABELS.get(name,name),groups=groups))
         if not self.entries:
             raise ValueError('所选目录中没有登记的床面包')
+        # A change in any other formation setting would confound this comparison.
+        before=self.entries.get((DEFAULT,6068,1));after=self.entries.get((REFORMED,6068,1))
+        if before and after and before['seed']==after['seed']==42:
+            option='island\tnum\twatershed.direct_creep\t'
+            old=(before['path'].parent/'config.tsv').read_text('utf8').splitlines()
+            new=(after['path'].parent/'config.tsv').read_text('utf8').splitlines()
+            if old==[s for s in new if not s.startswith(option)] and [s for s in new if s.startswith(option)]==[option+'1.0']:
+                before['formation']=dict(peer=REFORMED,after=False)
+                after['formation']=dict(peer=DEFAULT,after=True)
+                receipt=HERE/'evidence/formation-6068.json'
+                if receipt.is_file():
+                    audit=json.loads(receipt.read_bytes())
+                    for entry,name in ((before,'before'),(after,'after')):
+                        with entry['path'].open('rb') as f: sha=hashlib.file_digest(f,'sha256').hexdigest()
+                        row=audit[name]
+                        if sha==row['bed_sha256']:
+                            entry['formation'].update(row['view'],rock_cover_m=row['ledge_cover_m'][1],
+                                rock_turn_deg=row['ledge_bedrock_turn_deg'],
+                                pools_25m2=row['opening']['frame']['retained']['small_basins_at_least_25m2'])
 
     def get(self,q):
         key=(q['source'],int(q['node']),int(q['island']))
         if key not in self.entries:
             raise KeyError('找不到此岛的精细床面')
         with self.lock:
-            if self.active is None or self.active[0]!=key:
+            if key not in self.active:
                 e=self.entries[key]
                 if e['format'] not in ('ZWB1','ZWB2'):
                     raise ValueError('缺少床面实体，请核对 Git LFS')
-                self.active=(key,Terrain(e,self.modules,self.surveys))
-            return self.active[1]
+                peer=(e.get('formation',{}).get('peer'),key[1],key[2])
+                self.active={k:v for k,v in self.active.items() if k==peer}
+                self.active[key]=Terrain(e,self.modules,self.surveys)
+            return self.active[key]
 
 
 def handler(catalog):
@@ -384,7 +420,8 @@ def handler(catalog):
                     name,kind=STATIC[parsed.path]
                     return self.send(200,kind,(HERE/'static'/name).read_bytes())
                 if parsed.path=='/api/catalog':
-                    data=dict(service='zhouzhu-terrain',datasets=catalog.datasets,default=DEFAULT)
+                    data=dict(service='zhouzhu-terrain',datasets=catalog.datasets,
+                              default=REFORMED if (REFORMED,6068,1) in catalog.entries else DEFAULT)
                 elif parsed.path in ('/api/scene','/api/mesh','/api/section','/api/probe','/api/outlet'):
                     q={k:v[-1] for k,v in parse_qs(parsed.query).items()}
                     terrain=catalog.get(q)
@@ -453,6 +490,8 @@ def main():
     parser.add_argument('--survey',action='append',type=Path,default=[],help='追加已绑定源床面指纹的独立复算观测')
     args=parser.parse_args()
     roots={key:ROOT/'game/planet'/key/'groups' for key in LABELS}
+    if not roots[REFORMED].is_dir():
+        roots[REFORMED]=ROOT/'build/terrain-sample-v4/groups'
     for source in args.groups:
         key,sep,folder=source.partition('=')
         if not sep or not re.fullmatch(r'[A-Za-z0-9_-]+',key) or not Path(folder).is_dir():

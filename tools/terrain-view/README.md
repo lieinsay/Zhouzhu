@@ -1,8 +1,16 @@
 # 岛屿地形调查台
 
+**当前的原位验收在 8650。** 打开[坡面输土后生成的实际床面](http://127.0.0.1:8650/?source=terrain-sample-v4&node=6068&island=1&station=corner&mode=base&level=1124.9499768318951)，点“同机位看改前床面”可切回旧源包。相机的世界坐标、角度、缩放、切面高程和自选剖线同步保留。源床面模式的剖面叠放两个包的真实高程，灰虚线显示当前所选包的基岩。“曲面试验”和“高程差”沿用各自床面的插值研究。查看当天河湖可直接打开[第 85 天 07:30 的水系透视](http://127.0.0.1:8651/water.html?run=seed42-terrain-v4&node=6068&island=1&day=85&seconds=27000&station=4)。
+
+在原 17.7 m 折线的五个位置，坡面输土前完全等高，重算后最高点和最低点相差 31.7 cm。单独将调查间距从 12.5 m 减至 6.25 m 重算，五点差 7.9 cm。两档都消除了原七个角在原高程处的连续平边，具体起伏尚有分辨率差异。第 85 天的原画幅内，湖水与相邻湿面沿**自身溢口等高网边**相接的长度由 318.2 m 降到 0，直角数由 7 降到 0。按旧湖体内预先固定的水下点重新找到该湖，新湖岸距原直角 8.2 m。[原位水面并排图](evidence/formation-water.png) · [岩土与实际水情读数](evidence/formation-6068.json)
+
+120 m 图上方仍有锯齿。在这个局部图的上半幅，沿共边统计的湖盆到干地、湖盆到其他湿面的跳变长度均为零。那里的折线还需回到三角面内部的地面和水头剖面核对。画幅内达到 25 m² 的小型蓄水从 5 处增至 11 处。按正水深、沿共享湿边连通的全部水面计，达到 25 m² 的连通片从 16 增至 19。仅核对水深超过 1 cm 的部分，两版都是 8 片。原露岩测点也需复核，旧版 B 点裸露的基岩剖面转折约 93°，新版 B 点埋在约 9.02 m 土下，基岩转折本身也变成约 0.37°。这份新包供原位对照，整岛地貌仍待验收。
+
 [全岛地形](http://127.0.0.1:8648/) · [覆土曲线](http://127.0.0.1:8648/?source=terrain-sample-v3&node=6068&island=1&station=mantle&mode=trial&profile=delta) · [露岩坡折](http://127.0.0.1:8648/?source=terrain-sample-v3&node=6068&island=1&station=rock&mode=trial) · [反馈直角与溢口水位](http://127.0.0.1:8648/?source=terrain-sample-v3&node=6068&island=1&station=corner&mode=trial&level=1124.9499768318951) · [局部洼地出口](http://127.0.0.1:8648/?source=terrain-sample-v3&node=6068&island=1&station=depression&mode=trial)
 
 ## 启动与观察
+
+坡面输土样板的地形入口是 `& ./tools/terrain-view/Start-Web.ps1 -Creep`，实际水情入口是 `& ./tools/terrain-sample/Start-Web.ps1 -Creep`。首次制包从生成器实际计算到第 85 天 07:30，本机本次冷算约 24 分钟；已有源包可直接重用。网页对照逐份核过文件指纹，两份网格各抽 19 个面心与原生床面相差最多 0.045 mm。
 
 在项目根运行 `& ./tools/terrain-view/Start-Web.ps1`。脚本使用生成器专用环境增量构建调查台原生核，服务监听本机 8648。现有源目录登记了 seed42 六个剧情群的 245 座岛，以及 6068 岛 1 的两份样板。开发新版本时可另设 `-Port 8650 -NativeDir ./build/terrain-lab/dev-native`，与正在使用的扩展分开构建。
 
@@ -13,7 +21,7 @@
 - 「测局部出口」沿两版实际细面，分别求从当前测点到 200 米宽调查窗外缘所需的最低最高高程。高度减去当前床高就是需抬水的深度。沿用整张原面纳入窗口，局部门槛与到全岛边缘的最终溢口属于不同口径。
 - 「复制视图链接」保留源包、岛号、机位、剖面端点、设色、网格和切面高程。链接可以作为后续反馈现场。
 
-## 当前试验
+## 先前的曲面插值试验
 
 本轮 `hct-cover-profile-2` 在独立端口与上一版并排运行。可在 [反馈直角原位](http://127.0.0.1:8650/?source=terrain-sample-v3&node=6068&island=1&station=corner&mode=trial&level=1124.9499768318951&profile=delta) 对照旧溢口，也可看 [邻近土坡盲测](http://127.0.0.1:8650/?source=terrain-sample-v3&node=6068&island=1&station=blind-cover&mode=trial&profile=delta)。冷启动新版本可在项目根运行 `& ./tools/terrain-view/Start-Web.ps1 -Port 8650 -NativeDir ./build/terrain-lab/native-profile-2`。页面「数据来源」显示实际核的版本。
 

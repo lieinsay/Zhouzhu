@@ -106,6 +106,31 @@ async function check(page, url) {
   await mouse('mouseWheel', outside, y, {deltaX: 0, deltaY: 120});
   await until(() => read(`window.scrollY > ${top}`));
   console.log('松手停止平移，左键可旋转，图内滚轮缩放，图外滚轮翻页。');
+
+  const canCompare = await read("!document.getElementById('formationSwap').hidden");
+  if (process.env.TERRAIN_REQUIRE_PAIR) assert.ok(canCompare, '缺少两份真实成形床面');
+  if (canCompare) {
+    const pose = () => read('[...add(camera.target,scene.origin),camera.yaw,camera.pitch,camera.distance]');
+    const locked = await pose();
+    const line = await read('section.line');
+    const source = await read('scene.sha256');
+    await read("document.getElementById('formationSwap').click()");
+    await until(() => read("scene?.formation?.after && !!section?.formed && document.getElementById('busy').hidden"), 45000);
+    const newSource = await read('scene.sha256');
+    assert.notEqual(newSource, source);
+    const moved = await pose();
+    moved.forEach((value, i) => assert.ok(Math.abs(value - locked[i]) < 1e-7));
+    assert.deepEqual(await read('section.line'), line);
+    assert.equal(await read('mode'), 'base');
+    const readings = await read('section.formed.map(p=>p?.slice(0,2))');
+    assert.ok(readings.some(p => p && Math.abs(p[1] - p[0]) > .001));
+    assert.equal(await read("document.getElementById('plotTrial').textContent"), '输土后床面');
+    await read("document.getElementById('formationSwap').click()");
+    await until(() => read('scene?.formation?.after===false && !!section?.formed'), 45000);
+    assert.deepEqual(await read('section.formed.map(p=>p?.slice(0,2))'), readings);
+    assert.equal(await read('scene.sha256'), source);
+    console.log('同一世界机位和剖线往返切换两份独立源包，实测高程逐点对应。');
+  }
 }
 
 async function main() {

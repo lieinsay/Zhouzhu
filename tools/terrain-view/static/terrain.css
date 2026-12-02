@@ -313,6 +313,9 @@ h2,summary {
   gap:10px;
 }
 
+.map-tools {flex-wrap:wrap}
+#formationSwap {background:var(--green);color:white;border-color:var(--green);font-size:12px;margin-right:auto}
+
 .heading-line span:not(.probe-dot) {
   font:11px var(--mono);
   color:var(--muted);

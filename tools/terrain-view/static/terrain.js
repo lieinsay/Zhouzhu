@@ -42,8 +42,8 @@ function viewURL(withCamera = false) {
   if (!scene) return;
   const q = args({station: station?.id || 'custom', mode});
   if (station?.id === 'custom') {
-    q.set('x', String(camera.target[0] + scene.origin[0]));
-    q.set('z', String(camera.target[2] + scene.origin[2]));
+    q.set('x', String(station.x));
+    q.set('z', String(station.z));
     q.set('span', String(2 * tan * camera.distance));
   }
   if ($('cut').checked) q.set('level', $('level').value);
@@ -441,10 +441,20 @@ function closest(values, d) {
   }
   return lo > 0 && d - values[lo - 1] < values[lo] - d ? lo - 1 : lo;
 }
+function comparingBeds() {
+  return mode === 'base' && !!scene?.formation;
+}
+function plottedSamples() {
+  return comparingBeds() && section?.formed ? section.formed : section?.samples;
+}
 function drawChart() {
+  const comparing = comparingBeds() && !!section?.formed;
+  $('plotBase').textContent = comparing ? '输土前床面' : '源床面';
+  $('plotTrial').textContent = comparing ? '输土后床面' : '曲面试验';
+  $('plotDiff').textContent = comparing ? '重算后减改前' : '试验减源床面';
   document.querySelectorAll('.height-key').forEach(key => key.hidden = profileDiff);
   $('deltaKey').hidden = !profileDiff;
-  const cornerHeights = profileDiff && station?.fine_section_m?.length === 5 && section?.line.length === 3 &&
+  const cornerHeights = !comparing && profileDiff && station?.fine_section_m?.length === 5 && section?.line.length === 3 &&
       !section.custom ? station.fine_section_m : null;
   $('fineCornerKey').hidden = !cornerHeights;
   const r = chart.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), w = r.width, h = r.height;
@@ -452,7 +462,8 @@ function drawChart() {
   chart.height = Math.round(h * dpr);
   pen.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (!section) return;
-  const left = 61, right = w - 20, top = 12, bottom = h - 27, valid = section.samples.filter(Boolean);
+  const series = plottedSamples();
+  const left = 61, right = w - 20, top = 12, bottom = h - 27, valid = series.filter(Boolean);
   if (!valid.length) {
     pen.fillStyle = '#677264';
     pen.fillText('所选线段没有穿过已登记的地面', left, top + 30);
@@ -468,7 +479,7 @@ function drawChart() {
       hi = Math.max(hi, s[0], s[1], s[2]);
     }
   }
-  const witness = Number.isFinite(station?.measured_departure_m) && !section.custom && section.samples[0] &&
+  const witness = !comparing && Number.isFinite(station?.measured_departure_m) && !section.custom && section.samples[0] &&
           section.samples.at(-1) ?
       station.measured_departure_m :
       null;
@@ -521,7 +532,7 @@ function drawChart() {
     pen.setLineDash(dash);
     pen.beginPath();
     let open = false;
-    section.samples.forEach((s, i) => {
+    series.forEach((s, i) => {
       if (!s) {
         open = false;
         return;
@@ -586,7 +597,12 @@ function setMode(v) {
     b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
   $('modeNote').textContent = {base: '地形包里的原始地面', trial: '试验规则算出的地面',
     delta: '相对原地面，蓝绿处降低，橙色处抬高'}[v];
+  if (comparingBeds()) $('modeNote').textContent = scene.formation.after ? '正在看坡面输土后生成的床面' : '正在看改动前生成的床面';
   $('color').disabled = v === 'delta';
+  document.querySelectorAll('.interpolated').forEach(e => e.hidden = comparingBeds());
+  if (probe) showProbe(probe);
+  drawChart();
+  updateChecks();
   requestDraw();
 }
 function showProbe(d) {
@@ -600,12 +616,18 @@ function showProbe(d) {
   $('readSoil').textContent =
       d?.inside ? fmt(d.reference - d.rock, 3) + ' → ' + fmt(d.trial - d.rock, 3) + ' m' : '—';
   $('readSlope').textContent = d?.inside ? fmt(d.reference_slope, 2) + '° → ' + fmt(d.trial_slope, 2) + '°' : '—';
+  if (comparingBeds() && d?.inside) {
+    $('readSoil').textContent = fmt(d.reference - d.rock, 3) + ' m';
+    $('readSlope').textContent = fmt(d.reference_slope, 2) + '°';
+  }
   $('reason').textContent = !d ?
       '' :
       !d.inside ?
       '该坐标在源床面之外' :
       ((d.lithology ? d.lithology + ' · ' : '') +
        (why.filter((_, i) => d.anchors & (1 << i)).join(' · ') || '覆土坡') + '　坡向权重 ' + fmt(d.strength, 2));
+  if (comparingBeds() && d?.inside)
+    $('reason').textContent = (d.lithology || '岩性未登记') + (d.reference > d.rock ? ' · 有覆土' : ' · 基岩出露');
   requestDraw();
 }
 async function loadProbe(x, z, focus = false) {
@@ -614,14 +636,27 @@ async function loadProbe(x, z, focus = false) {
   if (epoch !== probeEpoch || sceneId !== sceneEpoch) return;
   showProbe(d);
   if (focus && d.inside) {
-    camera.target[1] = d.trial - scene.origin[1];
+    camera.target[1] = (mode === 'base' ? d.reference : d.trial) - scene.origin[1];
     requestDraw();
   }
 }
 async function loadSection(line, custom = false) {
   const epoch = ++profileEpoch, sceneId = sceneEpoch;
-  const data = await json('/api/section', {line: line.map(p => p.join(',')).join(';'), count: 301});
+  const params = {line: line.map(p => p.join(',')).join(';'), count: 301};
+  const pair = scene.formation;
+  const [data, other] = await Promise.all([json('/api/section', params),
+    pair ? json('/api/section', {...params, source: pair.peer}) : null]);
   if (epoch !== profileEpoch || sceneId !== sceneEpoch) return;
+  if (other) {
+    if (data.distance.length !== other.distance.length || data.distance.some((v,i) => v !== other.distance[i]))
+      throw Error('两份床面的剖面位置不一致');
+    data.formed = data.samples.map((p, i) => {
+      const q = other.samples[i];
+      if (!p || !q) return null;
+      const before = pair.after ? q[0] : p[0], after = pair.after ? p[0] : q[0];
+      return [before, after, p[2], after - before];
+    });
+  }
   data.custom = custom;
   section = data;
   hoverIndex = -1;
@@ -642,14 +677,14 @@ function updateChecks() {
           fmt(m.reference_slice[0], 1) + ' → ' + fmt(m.trial_slice[0], 1) + ' m²，水位以下容量 ' +
           fmt(m.reference_slice[1], 2) + ' → ' + fmt(m.trial_slice[1], 2) + ' m³。' :
                                                                     '';
-  const b = ['corner', 'shore'].includes(station?.id) ? scene.benchmark : null;
+  const b = !comparingBeds() && ['corner', 'shore'].includes(station?.id) ? scene.benchmark : null;
   $('edgeCheck').textContent = b ? '反馈处 ' + b.edges + ' 条原等高共边，曲面试验有 ' + b.moved +
           ' 条偏离原溢口高程超过 ' + fmt(b.tolerance * 1000, 2) + ' mm。' +
           (b.right_angles != null ?
                '原 ' + b.right_angles + ' 个直角中，' + b.still_right + ' 个的两边仍在该容差内。' :
                '') :
                                    '';
-  if (station?.id === 'rock')
+  if (station?.id === 'rock' && Number.isFinite(station.coarse_turn_deg))
     $('edgeCheck').textContent = '同址露岩横断面：两档复算的转角分别为 ' +
         fmt(Math.abs(station.coarse_turn_deg), 1) + '°、' + fmt(Math.abs(station.fine_turn_deg), 1) + '°。' +
         (station.lith_contact ? '两侧还测到相同的岩性分界。' : '两档都量到坡折，成因尚未细分。');
@@ -666,6 +701,15 @@ function updateChecks() {
     $('edgeCheck').textContent += ' 仍贴平且有细档对照的 ' + paired.length + ' 处直角，两边测点的高低差为 ' +
         fmt(Math.min(...relief), 1) + '～' + fmt(Math.max(...relief), 1) + ' cm。';
   }
+  if (comparingBeds()) {
+    $('checkInfo').textContent = scene.formation.note || '剖面在相同世界坐标逐点读取两份生成床面。';
+    $('edgeCheck').textContent = '';
+    if (Number.isFinite(scene.formation.pools_25m2))
+      $('edgeCheck').textContent = '同一画幅内，蓄水面积达到 25 m² 的小型洼地有 ' + scene.formation.pools_25m2 + ' 处。';
+    $('cutInfo').textContent = $('cut').checked && m?.level != null ? '当前床面在 ' + fmt(m.level,3) +
+      ' m 以下面积 ' + fmt(m.reference_slice[0],1) + ' m²，可容 ' + fmt(m.reference_slice[1],2) + ' m³。' : '';
+  }
+  $('surveyCheck').hidden = comparingBeds() || !Number.isInteger(scene.observations?.improved);
   $('footStats').textContent = m ? fmt(m.triangles, 0) + ' 个调查三角面　·　米制原比例' :
                                    fmt(scene.counts[1], 0) + ' 个源三角面　·　米制原比例';
 }
@@ -759,6 +803,7 @@ const stationGuides = {
   corner: ['两类水面的交界为什么会拐直角？', '勾选「原始三角网」和「反馈共边」。橙线仍贴着原来的溢水高度，青线已经偏离。看直角的两条边是否还沿着网格。'],
   mantle: ['这段土坡中间该凹下去多少？', '看下方剖面的高差图。蓝色菱形是用更细网格重算的中点，比较橙线中间离它还有多远。'],
   'blind-cover': ['没看过中点时，能推准这个土坡吗？', '这是离覆土样例最近、原地面中点有覆土的留出边。切到剖面高差图，把试验橙线和零线分别与蓝色菱形比较，谁更近谁更准。'],
+  'current-shore': ['离原直角最近的湖岸现在在哪里？', '这里按本湖溢口高度和相连盆地定位。点击“水系透视”可看第 85 天 07:30 的地表水。'],
   'steep-cover': ['这段很陡的覆土坡也适合变圆吗？', '用「覆土厚度」设色，再点两侧看坡度。对照高差图里的复算中点，检查陡坡上的弯曲幅度。'],
   rock: ['该有棱角的岩坎保住了吗？', '看地图上 B 点两侧，再看下方剖面的高程图。这里粗细两档都算出了陡折，试验地面也应保留这个折角。'],
   depression: ['这处洼地还能兜住多深的水？', '在预设测点点击「测局部出口」。比较两版地面上，水要涨多高才能越过最低处，流到这个 200 米调查窗的边缘。'],
@@ -791,7 +836,7 @@ function go(s, desired, savedCamera = null) {
     $('levelNote').hidden = true;
     $('marked').checked = false;
   }
-  if (s.id === 'corner' && scene.benchmark) $('marked').checked = true;
+  if (s.id === 'corner' && scene.benchmark) $('marked').checked = desired !== 'base';
   camera.target = [s.x - scene.origin[0], 0, s.z - scene.origin[2]];
   camera.distance = s.id === 'island' ? s.span * 1.11 / (2 * tan * Math.min(1, cw / ch)) :
                                         s.span / (2 * tan * Math.max(1, cw / ch));
@@ -813,7 +858,16 @@ function go(s, desired, savedCamera = null) {
   $('coordX').value = s.x.toFixed(2);
   $('coordZ').value = s.z.toFixed(2);
   $('viewName').textContent = s.id === 'island' ? '全岛定位' : s.name;
-  setMode(desired || (s.id === 'island' ? 'base' : mode === 'base' ? 'trial' : mode));
+  setMode(desired || (s.id === 'island' || scene.formation ? 'base' : mode === 'base' ? 'trial' : mode));
+  if (comparingBeds() && ['corner','rock','mantle','depression'].includes(s.id))
+    $('stationHow').textContent = s.id === 'depression' ?
+      '点「测局部出口」读当前床面的外排高度。切换到另一份床面，可在同一位置再量一次。' :
+      '下方剖面叠放两份游戏格式床面在同一条测线上的真实高程。点地图上方的切换按钮，相机和切面高度都会留在原位。';
+  if (comparingBeds() && s.id==='rock' && Number.isFinite(scene.formation.rock_cover_m)) {
+    $('stationQuestion').textContent = '原来的岩坎现在还出露吗？';
+    $('stationHow').textContent = '这份源包中，B 点覆土 ' + fmt(scene.formation.rock_cover_m,2) +
+      ' m，基岩断面转折 ' + fmt(scene.formation.rock_turn_deg,2) + '°。灰虚线是当前这份岩面。';
+  }
   status('');
   profileDraft = null;
   section = null;
@@ -829,7 +883,7 @@ function go(s, desired, savedCamera = null) {
   requestDraw();
   syncURL();
 }
-async function loadScene(first = false) {
+async function loadScene(first = false, transfer = null) {
   const epoch = ++sceneEpoch;
   ++meshEpoch;
   ++profileEpoch;
@@ -848,19 +902,26 @@ async function loadScene(first = false) {
     const data = await json('/api/scene');
     if (epoch !== sceneEpoch) return;
     scene = data;
+    $('formationSwap').hidden = !scene.formation;
+    $('formationSwap').textContent = scene.formation?.after ? '同机位看改前床面' : '同机位看输土后床面';
+    $('spillLevel').hidden = !Number.isFinite(scene.formation?.spill_m);
     $('identity').textContent = 'SEED ' + scene.seed + '   /   群 ' + scene.node + '   /   岛 ' + scene.island;
     $('station').replaceChildren(...scene.stations.map(s => option(s.name, s.id)), option('自选位置', 'custom'));
     $('stationKeys')
-        .replaceChildren(...scene.stations.filter(s => ['corner', 'mantle', 'depression', 'rock', 'blind-cover'].includes(s.id)).map(s => {
+        .replaceChildren(...scene.stations.filter(s => ['corner', 'mantle', 'depression', 'rock', 'blind-cover', 'current-shore'].includes(s.id)).map(s => {
           const b = document.createElement('button');
           b.textContent = s.name;
           b.dataset.station = s.id;
-          b.onclick = () => go(s, 'trial');
+          b.onclick = () => go(s, scene.formation && (scene.formation.after || mode === 'base') ? 'base' : 'trial');
           return b;
         }));
     $('level').value = scene.level ?? Number(scene.origin[1].toFixed(3));
     $('cut').checked = first && initial.has('level') && Number.isFinite(Number(initial.get('level')));
     if ($('cut').checked) $('level').value = initial.get('level');
+    if (transfer) {
+      $('cut').checked = transfer.cut;
+      $('level').value = transfer.level;
+    }
     $('levelNote').hidden = !$('cut').checked;
     const survey = scene.observations;
     $('surveyCheck').hidden = !Number.isInteger(survey?.improved);
@@ -878,10 +939,10 @@ async function loadScene(first = false) {
                   '此源包采用原测点坡向试验。');
     $('digest').textContent = 'SHA-256 ' + scene.sha256;
     const water = $('waterLink'),
-          runs = {'terrain-sample-v3': 'seed42-terrain-v3', 'terrain-sample': 'seed42-terrain'};
+          runs = {'terrain-sample-v4': 'seed42-terrain-v4', 'terrain-sample-v3': 'seed42-terrain-v3', 'terrain-sample': 'seed42-terrain'};
     water.hidden = !runs[scene.source] || scene.node !== 6068 || scene.island !== 1;
     if (!water.hidden)
-      water.href = 'http://127.0.0.1:8647/water.html?' + new URLSearchParams({
+      water.href = (scene.source === 'terrain-sample-v4' ? 'http://127.0.0.1:8651' : 'http://127.0.0.1:8647') + '/water.html?' + new URLSearchParams({
                      run: runs[scene.source],
                      node: scene.node,
                      island: scene.island,
@@ -901,10 +962,16 @@ async function loadScene(first = false) {
         [initial.get('x'), initial.get('z')].every(v => Number.isFinite(Number(v))))
       selected =
           customSpot(Number(initial.get('x')), Number(initial.get('z')), Number(initial.get('span')) || 220);
+    if (first && !initial.has('station') && scene.formation?.after)
+      selected = scene.stations.find(s => s.id === 'corner');
     selected = selected || scene.stations[0];
+    if (transfer) selected = scene.stations.find(s => s.id === transfer.station.id &&
+      s.x === transfer.station.x && s.z === transfer.station.z) ||
+      {...transfer.station, id: 'custom', name: '原位对照'};
     let requested = first ? initial.get('mode') : null;
-    if (!['base', 'trial', 'delta'].includes(requested)) requested = selected.id === 'island' ? 'base' : 'trial';
-    const saved = first && initial.has('camera') ? initial.get('camera').split(',').map(Number) : [];
+    if (!['base', 'trial', 'delta'].includes(requested)) requested = transfer || scene.formation?.after || selected.id === 'island' ? 'base' : 'trial';
+    const saved = transfer ? [...sub(transfer.world,scene.origin), ...transfer.angles] :
+        first && initial.has('camera') ? initial.get('camera').split(',').map(Number) : [];
     if (first && initial.has('color') && ['0', '1', '2'].includes(initial.get('color')))
       $('color').value = initial.get('color');
     if (first && initial.has('wire')) $('wire').checked = initial.get('wire') === '1';
@@ -920,6 +987,12 @@ async function loadScene(first = false) {
     }
     if (first && initial.has('line'))
       loadSection(initial.get('line').split(';').map(p => p.split(',').map(Number)), true).catch(errorMessage);
+    if (transfer?.line) loadSection(transfer.line, true).catch(errorMessage);
+    if (transfer?.probe && (transfer.probe.x !== selected.x || transfer.probe.z !== selected.z)) {
+      $('coordX').value=transfer.probe.x.toFixed(2);
+      $('coordZ').value=transfer.probe.z.toFixed(2);
+      loadProbe(transfer.probe.x,transfer.probe.z).catch(errorMessage);
+    }
     if (!gl) status('当前浏览器未启用 WebGL 2，仍可使用坐标和剖面');
   } catch (e) {
     if (epoch === sceneEpoch) errorMessage(e);
@@ -981,6 +1054,15 @@ $('group').onchange = () => {
   }
 };
 $('island').onchange = () => select();
+$('formationSwap').onclick = () => {
+  if (!scene?.formation || !station) return;
+  const transfer = {station, world: add(camera.target, scene.origin), angles: [camera.yaw, camera.pitch, camera.distance],
+    level: $('level').value, cut: $('cut').checked, line: section?.custom ? section.line : null, probe};
+  $('source').value = scene.formation.peer;
+  changeSource(selection.node, selection.island);
+  selection = {...selection, source: $('source').value};
+  loadScene(false, transfer);
+};
 $('station').onchange = () => {
   const s = scene?.stations.find(x => x.id === $('station').value);
   if (s)
@@ -1044,7 +1126,8 @@ function updateLevel() {
   }
   $('levelNote').hidden = !$('cut').checked;
   if ($('cut').checked && camera.view === '全岛') {
-    go(scene.stations.find(s => s.id === 'shore') || customSpot(scene.origin[0], scene.origin[2], 300), 'trial');
+    go(scene.stations.find(s => s.id === 'shore') || customSpot(scene.origin[0], scene.origin[2], 300),
+       comparingBeds() ? 'base' : 'trial');
     return;
   }
   refreshPatch(true).catch(errorMessage);
@@ -1054,6 +1137,12 @@ function updateLevel() {
 }
 $('level').onchange = updateLevel;
 $('cut').onchange = updateLevel;
+$('spillLevel').onclick = () => {
+  if (!Number.isFinite(scene?.formation?.spill_m)) return;
+  $('cut').checked = true;
+  $('level').value = String(scene.formation.spill_m);
+  updateLevel();
+};
 $('outlet').onclick = async () => {
   const p = probe;
   if (!p?.inside) return;
@@ -1062,7 +1151,8 @@ $('outlet').onclick = async () => {
   try {
     const d = await json('/api/outlet', {x: p.x, z: p.z, span: 200});
     if (probe === p)
-      $('outletReading').textContent = '到 200 米调查窗边界的最低外排高程 ' + fmt(d.reference, 3) + ' → ' +
+      $('outletReading').textContent = comparingBeds() ? '当前床面到 200 米调查窗边界，最低外排高程 ' +
+          fmt(d.reference, 3) + ' m，需抬水 ' + fmt(d.reference_depth,3) + ' m。' : '到 200 米调查窗边界的最低外排高程 ' + fmt(d.reference, 3) + ' → ' +
           fmt(d.trial, 3) + ' m，需抬水 ' + fmt(d.reference_depth, 3) + ' → ' + fmt(d.trial_depth, 3) + ' m。';
   } catch (e) {
     if (probe === p) $('outletReading').textContent = e.message;
@@ -1088,7 +1178,7 @@ chart.onpointermove = e => {
   const pos = e.clientX - chart.getBoundingClientRect().left;
   const d = clamp((pos - 61) / (chart.clientWidth - 81), 0, 1) * section.distance.at(-1);
   hoverIndex = closest(section.distance, d);
-  const v = section.samples[hoverIndex];
+  const v = plottedSamples()[hoverIndex];
   $('sectionReading').textContent =
       v ? fmt(section.distance[hoverIndex], 1) + ' m　Δ ' + signed(v[3] * 1000, 2) + ' mm' : '无地面';
   drawChart();

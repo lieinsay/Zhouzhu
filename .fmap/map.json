@@ -3735,14 +3735,15 @@
     {
       "id": "island-terrain-view",
       "label": "岛屿地形调查台",
-      "detail": "从本机岩土包选岛。同机位对照覆土曲面与原床面，取点、画线、切水位并测局部最低出口。",
+      "detail": "从本机岩土包选岛。同机位比较成形前后两份源床面，取点、画线、切水位并测局部最低出口，也能回看覆土插值试验。",
       "tag": "开发工具",
-      "evidence": "实际 HTTP 核对六个站位和第二个岛群。23,680 条空间留出边的平均误差从原直线 74.09 cm 降为 73.56 cm，36 条反馈共边仍有 26 条贴在旧溢口高程一毫米内。",
+      "evidence": "第85天原画幅内湖盆沿溢口整条网边转折从7处降到0，原角附近湖岸移了8.2米。上侧锯齿、小型蓄水数增加及原露岩测点被埋仍待复核。",
       "sources": [
         "tools/terrain-view/serve.py",
         "tools/terrain-view/static/terrain.js",
         "extern/skyisle-gen/core/src/island/terrain_study.cpp",
-        "tools/terrain-view/evidence/profile-2.json"
+        "tools/terrain-view/evidence/profile-2.json",
+        "tools/terrain-view/evidence/formation-6068.json"
       ],
       "since": "e140"
     }
@@ -14294,6 +14295,17 @@
       "chain": "island-terrain-review",
       "nodes": ["island-terrain-view", "skyisle-core", "island-watershed-source", "export-planet"],
       "info": {"created": [], "reused": ["island-watershed-source"], "updated": ["island-terrain-view", "skyisle-core", "export-planet"]}
+    },
+    {
+      "id": "e142",
+      "type": "extend",
+      "date": "2026-12-02",
+      "title": "在实际源床面搬运坡土并复查同一天的水边",
+      "summary": "从固定粗网端点的插值试验，前进到用相同岩面与天气独立生成 v3、v4，比较真实床面与开局水情。等高共边相接由 318.2 米降到零，原位和细档均测出高差。水斑连通、剩余锯齿与原岩坎未达到整岛验收。",
+      "commits": "生成器 e8c7c1c、bc0c2f5，主库 4fce8e4",
+      "chain": "island-terrain-review",
+      "nodes": ["island-terrain-view", "island-watershed-source", "skyisle-core", "island-water-view"],
+      "info": {"created": [], "reused": ["island-water-view"], "updated": ["island-terrain-view","island-watershed-source","skyisle-core"]}
     }
   ],
   "aliases": {

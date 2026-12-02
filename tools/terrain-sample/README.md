@@ -1,5 +1,24 @@
 # 6068 群 1 号岛的地形与水系验收
 
+## 坡面输土的真实床面对照
+
+在[同机位地形对照](http://127.0.0.1:8650/?source=terrain-sample-v4&node=6068&island=1&station=corner&mode=base&level=1124.9499768318951)看源床面，也可以对照[改前水情](http://127.0.0.1:8651/water.html?run=seed42-terrain-v3&node=6068&island=1&day=85&seconds=27000&station=4)与[改后水情](http://127.0.0.1:8651/water.html?run=seed42-terrain-v4&node=6068&island=1&day=85&seconds=27000&station=4)。输入的岩面、构造、调查窗口和天气相同，v4 单独开启已有土坡输送系数。在两个构造时段的水沙成形前后，有限覆土从高处送往低处。岛群制包器重新形成岩土、测出溢口，再从空库存实际回放到开局。正式命令行第二次重建的床面、天气及复用的开局检查点逐字节一致。
+
+原画幅内，沿湖盆自身溢口网格形成的七个直角全部消失。用真湿边重新判连通后，浅水碎片仍有增加，原露岩测点在新模型中埋土。加密一档确认了原位的起伏方向尚不完全收敛。开局样板群目录 40,423,533 字节，旧目录 40,451,457 字节。六个正式剧情群的整星容量核算另见下方发布说明。[逐项读数与来源指纹](../terrain-view/evidence/formation-6068.json)
+
+在项目根用 `& ./tools/terrain-sample/Start-Web.ps1 -Creep` 启动本机 8651 水系服务。首次制作需要已有 Rider 目标 `zhouzhu_gen_cli`。要分步重建，在生成器根运行下列命令。两份实际群包可供游戏现有验收场景的 `--terrain-package=<群目录绝对路径>` 读取。本轮直接在网页验收。
+
+```powershell
+$py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
+& $py core/build.py --test --extension-dir ../../build/terrain-sample-v4/native
+& $py ../../tools/terrain-sample/prepare.py --creep
+& $py ../../tools/terrain-sample/verify.py --creep --web-only --days 85 --terrain-url http://127.0.0.1:8650
+```
+
+细档只将成形配置 TSV 的 `watershed.detail_refinement` 从 8 改成 16，用同一个岛群制包入口生成第 0 天成熟床面。用 `verify_creep.py --candidate <新群目录> --fine <细档群目录> --native-dir <原生扩展目录> --output <报告.json> --figure <原位图.png>` 可复核实际等高网边、整个连通湖的溢口等高线、固定位置的基岩覆土和两档调查结果。1 cm 是连通片复查的第二个读数，实色图保留全部正水深。
+
+## 构造岩面样板记录
+
 当前连续坡面与坡折试验使用独立的[岛屿地形调查台](http://127.0.0.1:8648/)。同一机位可比较源床面与曲面试验，在地面选剖面和测局部外排门槛。[启动、数据口径与实测](../terrain-view/README.md)
 
 样板固定为 seed 42、第 85 天 07:30。第四个测点复现玩家退回第一版时的机位，图上的黄色河线包括干河床，实色水面显示当刻全部正水深。可以先在同一个窗口切换两个版本，再进入游戏走到对应地面。
