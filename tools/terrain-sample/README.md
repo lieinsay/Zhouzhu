@@ -2,6 +2,8 @@
 
 ## 上方锯齿与河湖岸冲淤
 
+v5 已退回。上方岸坡改善，开局主流扩散为大片浅水。以下 v4、v5 源包与网页保留作诊断基准。
+
 在[原机位前后对比](http://127.0.0.1:8653/shore.html)选择水深、分类或裸地形。三维水情入口是[改前](http://127.0.0.1:8652/water.html?run=seed42-terrain-v4&node=6068&island=1&day=85&seconds=27000&station=4)和[改后](http://127.0.0.1:8652/water.html?run=seed42-terrain-v5&node=6068&island=1&day=85&seconds=27000&station=4)。分别用 `tools/terrain-view/Start-Web.ps1 -Shores` 和 `tools/terrain-sample/Start-Web.ps1 -Shores` 启动两项本机服务。
 
 从生成器目录用项目专用 Python 执行下列命令。主仓库的制包工具先按 Rider 配置编译。旧参照在 `build/terrain-sample-v4`，粗细两档的原始生成观测随主仓库保存。
