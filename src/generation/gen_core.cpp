@@ -465,6 +465,22 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
                     measurement.set("hillslope_solid_transfer_m3",bed.solid.creep_solid_transfer_m3);
                     measurement.set("hillslope_substeps",bed.solid.creep_substeps);
                 }
+                if(cfg.island.get("watershed.shore_weathering",0)!=0)
+                    measurement.set("shore_weather_substeps",bed.solid.shore_weather_steps);
+                auto bank_record=[](const isl::ShoreExchange& bank) {
+                    Json row=Json::obj();
+                    row.set("eroded_rock_m3",bank.rock_m3);row.set("eroded_loose_solid_m3",bank.loose_m3);
+                    row.set("settled_solid_m3",bank.settled_m3);row.set("exported_solid_m3",bank.exported_m3);
+                    row.set("inner_bar_solid_m3",bank.bar_m3);row.set("contacts",bank.contacts);
+                    row.set("peak_cut_m",bank.peak_cut_m);row.set("peak_x",bank.peak_x);row.set("peak_z",bank.peak_z);
+                    return row;
+                };
+                if(cfg.island.get("watershed.river_banks",0)!=0)measurement.set("river_banks",bank_record(bed.solid.river_banks));
+                if(cfg.island.get("watershed.lake_banks",0)!=0) {
+                    auto row=bank_record(bed.solid.lake_banks);
+                    row.set("max_fetch_m",bed.solid.lake_max_fetch_m);row.set("max_shields",bed.solid.lake_max_shields);
+                    measurement.set("lake_banks",std::move(row));
+                }
             }
             report_island(island, "保存成熟岩土");
             const auto suffix = "-" + std::to_string(island) + ".bin";
