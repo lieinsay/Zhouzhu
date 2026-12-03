@@ -465,8 +465,13 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
                     measurement.set("hillslope_solid_transfer_m3",bed.solid.creep_solid_transfer_m3);
                     measurement.set("hillslope_substeps",bed.solid.creep_substeps);
                 }
-                if(cfg.island.get("watershed.shore_weathering",0)!=0)
+                if(cfg.island.get("watershed.shore_weathering",0)!=0 || cfg.island.get("watershed.recharge_weathering",0)!=0)
                     measurement.set("shore_weather_substeps",bed.solid.shore_weather_steps);
+                if(cfg.island.get("watershed.recharge_weathering",0)!=0) {
+                    measurement.set("submerged_lime_recharge_m3",bed.solid.submerged_lime_recharge_m3);
+                    measurement.set("submerged_lime_dissolved_m3",bed.solid.submerged_lime_dissolved_m3);
+                    measurement.set("max_recharge_survey_error_m3yr",bed.solid.max_recharge_survey_error_m3yr);
+                }
                 auto bank_record=[](const isl::ShoreExchange& bank) {
                     Json row=Json::obj();
                     row.set("eroded_rock_m3",bank.rock_m3);row.set("eroded_loose_solid_m3",bank.loose_m3);
