@@ -27,10 +27,15 @@ ROOT = HERE.parents[1]
 GEN = ROOT/'extern/skyisle-gen'
 DEFAULT = 'terrain-sample-v3'
 REFORMED = 'terrain-sample-v4'
+SHORES = 'terrain-sample-v5'
+SHORE_EVIDENCE = HERE/'evidence/shore'
 VERSION = 'hct-cover-profile-2'
 STATIC = {'/': ('index.html','text/html; charset=utf-8'), '/terrain.html': ('index.html','text/html; charset=utf-8'),
           '/terrain.css': ('terrain.css','text/css; charset=utf-8'), '/terrain.js': ('terrain.js','text/javascript; charset=utf-8')}
-LABELS = {REFORMED:'坡面输土后 · 重算床面', DEFAULT:'坡面输土前 · 构造岩面样板', 'terrain-sample':'第一版样板', 'seed42':'剧情行星'}
+STATIC.update({'/shore.html':('shore.html','text/html; charset=utf-8'), '/shore.js':('shore.js','text/javascript; charset=utf-8'),
+               '/shore.css':('shore.css','text/css; charset=utf-8')})
+LABELS = {SHORES:'河湖岸冲淤 · 新床面', REFORMED:'坡面输土后 · 重算床面', DEFAULT:'坡面输土前 · 构造岩面样板', 'terrain-sample':'第一版样板', 'seed42':'剧情行星',
+          'shore-weather':'对照 · 只修风化','shore-river':'对照 · 风化与河岸','shore-lake':'对照 · 风化与湖岸'}
 
 
 def native(directory):
@@ -161,6 +166,9 @@ class Terrain:
                                 extra_stations.append(spot)
             if e.get('formation',{}).get('shore'):
                 stations.append(e['formation']['shore'])
+            if e.get('shore_review'):
+                stations.append(dict(id='upper-bank',name='上方锯齿原位',x=23950.,z=-32350.,span=120,
+                                     line=[[23891.,-32337.],[23949.,-32367.]]))
         index=2 if len(stations)>1 and stations[1]['id']=='corner' else 1
         stations[index:index]=extra_stations
         return dict(source=e['source'],label=e['label'],seed=e['seed'],node=e['node'],island=e['island'],
@@ -366,6 +374,22 @@ class Catalog:
                 self.datasets.append(dict(id=name,name=LABELS.get(name,name),groups=groups))
         if not self.entries:
             raise ValueError('所选目录中没有登记的床面包')
+        self.shore_review=False
+        self.shore_controls=[]
+        pair=(self.entries.get((REFORMED,6068,1)),self.entries.get((SHORES,6068,1)))
+        receipt=SHORE_EVIDENCE/'report.json'
+        if all(pair) and receipt.is_file():
+            record=json.loads(receipt.read_bytes())
+            def matches(entry,key):
+                with entry['path'].open('rb') as stream:
+                    return hashlib.file_digest(stream,'sha256').hexdigest()==record['beds'][key]['bed_sha256']
+            self.shore_review=all(matches(e,k) for e,k in zip(pair,('before','after'),strict=True))
+            for entry in pair:
+                entry['shore_review']=self.shore_review
+            for kind in ('weather','river','lake'):
+                entry=self.entries.get(('shore-'+kind,6068,1))
+                if entry and matches(entry,kind):
+                    self.shore_controls.append(entry['source'])
         # A change in any other formation setting would confound this comparison.
         before=self.entries.get((DEFAULT,6068,1));after=self.entries.get((REFORMED,6068,1))
         if before and after and before['seed']==after['seed']==42:
@@ -419,8 +443,14 @@ def handler(catalog):
                 if parsed.path in STATIC:
                     name,kind=STATIC[parsed.path]
                     return self.send(200,kind,(HERE/'static'/name).read_bytes())
+                if parsed.path.startswith('/shore-data/') and catalog.shore_review:
+                    name=parsed.path.removeprefix('/shore-data/')
+                    if name=='report.json':
+                        return self.send(200,'application/json; charset=utf-8',(SHORE_EVIDENCE/name).read_bytes())
+                    if re.fullmatch(r'(?:section|(?:before|after)-(?:frame|bank)-(?:water|classes|ground)|(?:river|lake)-(?:frame|bank))\.png',name):
+                        return self.send(200,'image/png',(SHORE_EVIDENCE/name).read_bytes())
                 if parsed.path=='/api/catalog':
-                    data=dict(service='zhouzhu-terrain',datasets=catalog.datasets,
+                    data=dict(service='zhouzhu-terrain',datasets=catalog.datasets,shore_review=catalog.shore_review,shore_controls=catalog.shore_controls,
                               default=REFORMED if (REFORMED,6068,1) in catalog.entries else DEFAULT)
                 elif parsed.path in ('/api/scene','/api/mesh','/api/section','/api/probe','/api/outlet'):
                     q={k:v[-1] for k,v in parse_qs(parsed.query).items()}
@@ -492,6 +522,10 @@ def main():
     roots={key:ROOT/'game/planet'/key/'groups' for key in LABELS}
     if not roots[REFORMED].is_dir():
         roots[REFORMED]=ROOT/'build/terrain-sample-v4/groups'
+    if not roots[SHORES].is_dir():
+        roots[SHORES]=ROOT/'build/terrain-sample-v5/groups'
+    for control in ('weather','river','lake'):
+        roots['shore-'+control]=ROOT/'build/terrain-sample-v5/controls'/control/'groups'
     for source in args.groups:
         key,sep,folder=source.partition('=')
         if not sep or not re.fullmatch(r'[A-Za-z0-9_-]+',key) or not Path(folder).is_dir():

@@ -49,6 +49,8 @@
 // F2 地形验收使用 res://terrain_review/terrain_sample.tscn。Alt+1/2/3 定位坡面、河槽、洼地出口，Alt+4 到反馈截图原位，Alt+5 到直条水痕中段，Alt+6 到支流汇口。
 // 同源网页版、实际制包与检查点入口见 tools/terrain-sample/README.md。
 // 坡面输土样板由 tools/terrain-sample/Start-Web.ps1 -Creep 提供真实开局水情。地形调查台的“同机位看改前床面”切换两份源包。
+// 河湖岸原位对比由 tools/terrain-view/Start-Web.ps1 -Shores 提供。选“上方岸边”可叠放两次开局的水面或裸地形，下方分别显示河岸、湖岸造成的床面高差。
+// tools/terrain-sample/Start-Web.ps1 -Shores 进入对应三维水系，按第 85 天 07:30 的水情复核。
 // tools/terrain-view/Start-Web.ps1 启动本机岛屿地形调查台。观察位置可选反馈直角、覆土曲线和露岩坡折。
 // 同机位切换源床面、曲面试验和高程差；选取剖面后在地面点两次，测局部出口使用 200 米调查窗。
 // tools/export_planet.py --compact-existing <源行星目录> <新发布目录> --report <容量报告.json> 可无损重包已有岛群并核算整星预算。

@@ -939,10 +939,10 @@ async function loadScene(first = false, transfer = null) {
                   '此源包采用原测点坡向试验。');
     $('digest').textContent = 'SHA-256 ' + scene.sha256;
     const water = $('waterLink'),
-          runs = {'terrain-sample-v4': 'seed42-terrain-v4', 'terrain-sample-v3': 'seed42-terrain-v3', 'terrain-sample': 'seed42-terrain'};
+          runs = {'terrain-sample-v5': 'seed42-terrain-v5', 'terrain-sample-v4': 'seed42-terrain-v4', 'terrain-sample-v3': 'seed42-terrain-v3', 'terrain-sample': 'seed42-terrain'};
     water.hidden = !runs[scene.source] || scene.node !== 6068 || scene.island !== 1;
     if (!water.hidden)
-      water.href = (scene.source === 'terrain-sample-v4' ? 'http://127.0.0.1:8651' : 'http://127.0.0.1:8647') + '/water.html?' + new URLSearchParams({
+      water.href = (scene.source === 'terrain-sample-v5' ? 'http://127.0.0.1:8652' : scene.source === 'terrain-sample-v4' ? 'http://127.0.0.1:8651' : 'http://127.0.0.1:8647') + '/water.html?' + new URLSearchParams({
                      run: runs[scene.source],
                      node: scene.node,
                      island: scene.island,
@@ -1363,6 +1363,7 @@ new ResizeObserver(() => {
     gl = null;
   }
   const data = await (await fetch('/api/catalog')).json();
+  $('shoreReview').hidden = !data.shore_review;
   datasets = data.datasets;
   const usable = d => d.groups.some(g => g.islands.some(i => i.ready));
   $('source').replaceChildren(...datasets.map(d => {

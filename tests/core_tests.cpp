@@ -7704,6 +7704,9 @@ void test_dev_manual() {
           manual_text.find("同机位看改前床面")!=std::string::npos, "手册提供成形前后原位对照和真实开局水情入口");
     check(manual_text.find("tools/export_planet.py --compact-existing")!=std::string::npos,
           "开发手册提供已有行星的无损重包与容量核算入口");
+    check(manual_text.find("tools/terrain-view/Start-Web.ps1 -Shores")!=std::string::npos &&
+          manual_text.find("tools/terrain-sample/Start-Web.ps1 -Shores")!=std::string::npos,
+          "开发手册提供河湖岸原位对比和真实水系的入口");
     std::ifstream studio_help(std::string(ZHOUZHU_SOURCE_DIR) + "/docs/CONTENT-STUDIO.md", std::ios::binary);
     const std::string studio_text((std::istreambuf_iterator<char>(studio_help)), std::istreambuf_iterator<char>());
     const std::string studio_command = "python tools/content-studio/server.py";

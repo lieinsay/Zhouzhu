@@ -1,7 +1,8 @@
-param([int]$Port = 8647,[switch]$Creep)
+param([int]$Port = 8647,[switch]$Creep,[switch]$Shores)
 $ErrorActionPreference = 'Stop'
 if ($Creep -and !$PSBoundParameters.ContainsKey('Port')) { $Port=8651 }
-$run=if ($Creep) {'seed42-terrain-v4'} else {'seed42-terrain-v3'}
+if ($Shores -and !$PSBoundParameters.ContainsKey('Port')) { $Port=8652 }
+$run=if ($Shores) {'seed42-terrain-v5'} elseif ($Creep) {'seed42-terrain-v4'} else {'seed42-terrain-v3'}
 $url = "http://127.0.0.1:$Port"
 $review = "$url/water.html?run=$run&node=6068&island=1&day=85&seconds=27000&station=4"
 $service = $null
@@ -12,11 +13,11 @@ if ($service) {
 }
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $generator = Join-Path $root 'extern/skyisle-gen'
-$output = Join-Path $root ('build/terrain-sample-' + $(if ($Creep) {'v4'} else {'v3'}))
+$output = Join-Path $root ('build/terrain-sample-' + $(if ($Shores) {'v5'} elseif ($Creep) {'v4'} else {'v3'}))
 $python = Join-Path $env:LOCALAPPDATA 'venvs/skyisle/Scripts/python.exe'
 Push-Location $generator
 try {
-    $native = Join-Path $output $(if ($Creep) {'native'} else {'native-final'})
+    $native = Join-Path $output $(if ($Creep -or $Shores) {'native'} else {'native-final'})
     if (-not (Test-Path "$native/_core*.pyd")) {
         & $python core/build.py --extension-dir $native
         if ($LASTEXITCODE) { throw '样板核心编译失败' }
@@ -26,6 +27,11 @@ try {
         $prepareArgs=@('--creep')
         if (Test-Path -LiteralPath "$output/groups/6068/stamp.json") { $prepareArgs+='--publish-existing' }
         elseif (Test-Path -LiteralPath "$root/game/planet/terrain-sample-v4/groups/6068/stamp.json") { $prepareArgs+='--use-shipped' }
+    }
+    if ($Shores) {
+        $prepareArgs=@('--shores')
+        if (Test-Path -LiteralPath "$output/groups/6068/stamp.json") { $prepareArgs+='--publish-existing' }
+        elseif (Test-Path -LiteralPath "$root/game/planet/terrain-sample-v5/groups/6068/stamp.json") { $prepareArgs+='--use-shipped' }
     }
     & $python -X utf8 (Join-Path $PSScriptRoot 'prepare.py') @prepareArgs
     if ($LASTEXITCODE) { throw '样板数据登记失败' }

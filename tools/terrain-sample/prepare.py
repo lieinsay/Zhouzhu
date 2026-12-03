@@ -22,6 +22,8 @@ SHIPPED = ROOT/"game/planet/terrain-sample-v3/groups/6068"
 PREVIOUS = ROOT/"game/planet/terrain-sample/groups/6068"
 PREVIOUS_PROFILE = GEN/"config/watershed_terrain_sample.toml"
 REFORMED_PROFILE = GEN/"config/watershed_terrain_sample_v4.toml"
+SHORE_PROFILE = GEN/"config/watershed_terrain_sample_v5.toml"
+SHORE_FLAGS = ("shore_weathering", "river_banks", "lake_banks")
 
 
 def sample_config(profile_path=None):
@@ -39,6 +41,25 @@ def sample_config(profile_path=None):
         parts = line.split("\t")
         lines.append(changes.pop(parts[2], line) if len(parts) == 4 and parts[0] == "island" else line)
     return "\n".join([*lines, *changes.values(), ""])
+
+
+def shore_config(variant):
+    enabled, refinement = {
+        "full": (SHORE_FLAGS, 8), "fine": (SHORE_FLAGS, 16),
+        "weather": (SHORE_FLAGS[:1], 8), "weather-fine": (SHORE_FLAGS[:1], 16),
+        "river": (SHORE_FLAGS[:2], 8), "lake": (SHORE_FLAGS[::2], 8),
+    }[variant]
+    removed = {f"watershed.{k}" for k in SHORE_FLAGS if k not in enabled}
+    rows = []
+    for line in sample_config(SHORE_PROFILE).splitlines():
+        fields = line.split("\t")
+        if len(fields)==4 and fields[0]=="island":
+            if fields[2] in removed:
+                continue
+            if fields[2]=="watershed.detail_refinement":
+                fields[3]=str(float(refinement))
+        rows.append("\t".join(fields))
+    return ("\n".join(rows)+"\n").encode()
 
 
 def verify_package(group, config):
@@ -81,7 +102,7 @@ def link_input(source, target):
     shutil.copyfile(source, target)
 
 
-def publish_web(output, planet_run, group, stamp, reformed=False):
+def publish_web(output, planet_run, group, stamp, reformed=False, shores=False):
     # Only immutable upstream planet stages are shared. All island products,
     # dates and web caches have a separate location from the original run.
     sys.path.insert(0, str(GEN))
@@ -102,13 +123,20 @@ def publish_web(output, planet_run, group, stamp, reformed=False):
         raise ValueError("输入与登记的 seed42 行星阶段指纹不符")
     from overview import write_overview
     review = json.loads((ROOT/"game/terrain_review/terrain_sample_points.json").read_bytes())
-    if reformed:
+    if shores:
+        base=ROOT/"build/terrain-sample-v4/groups/6068"
+        if not base.is_dir():
+            base=ROOT/"game/planet/terrain-sample-v4/groups/6068"
+        before=verify_package(base,sample_config(REFORMED_PROFILE).encode())
+        variants=[("seed42-terrain-v5",group,SHORE_PROFILE,stamp,"风化与河湖岸冲淤"),
+                  ("seed42-terrain-v4",base,REFORMED_PROFILE,before,"原岸线")]
+    elif reformed:
         before=verify_package(SHIPPED,sample_config(PROFILE).encode())
         variants=[("seed42-terrain-v4",group,REFORMED_PROFILE,stamp,"坡面输土后"),
                   (RUN_NAME,SHIPPED,PROFILE,before,"坡面输土前")]
     else:
         variants=[(RUN_NAME, group, PROFILE, stamp, "河网与湿面修订")]
-    if not reformed and PREVIOUS.is_dir():
+    if not (reformed or shores) and PREVIOUS.is_dir():
         previous = verify_package(PREVIOUS, sample_config(PREVIOUS_PROFILE).encode())
         variants.append(("seed42-terrain", PREVIOUS, PREVIOUS_PROFILE, previous, "退回的直接成形样板"))
     catalog = {"runs": {}}
@@ -141,23 +169,36 @@ def main():
     parser.add_argument("--use-shipped", action="store_true", help="从随游戏提供的候选岛准备网页，不重新计算地貌和水情")
     parser.add_argument("--install", action="store_true", help="首次安装候选岛到游戏的样板目录")
     parser.add_argument("--watershed-checkpoint", type=Path, help="从与新生成的床面、天气完全匹配的检查点继续")
-    parser.add_argument("--creep", action="store_true", help="用原岩土与同一场天气成形坡面输土样板")
+    modes=parser.add_mutually_exclusive_group()
+    modes.add_argument("--creep", action="store_true", help="用原岩土与同一场天气成形坡面输土样板")
+    modes.add_argument("--shores", action="store_true", help="生成河湖岸冲淤样板并登记与 v4 的同日水情")
+    modes.add_argument("--shore-controls", action="store_true", help="生成风化、独立河岸、独立湖岸和网距对照的静态床面")
     args = parser.parse_args()
-    output = (args.out or (ROOT/"build/terrain-sample-v4" if args.creep else OUTPUT)).resolve()
+    output = (args.out or (ROOT/"build/terrain-sample-v5" if args.shores or args.shore_controls else
+                           ROOT/"build/terrain-sample-v4" if args.creep else OUTPUT)).resolve()
     if output == ROOT or output.is_relative_to(ROOT/"game"):
         parser.error("请使用独立的样板输出目录")
     output.mkdir(parents=True, exist_ok=True)
-    shipped=ROOT/"game/planet/terrain-sample-v4/groups/6068" if args.creep else SHIPPED
+    def generate(group,config,day,resume=()):
+        subprocess.run([str(ROOT/"cmake-build-debug/zhouzhu_gen.exe"), "group", "--config", str(config),
+                        "--seed", "42", "--node", "6068", "--watershed-island", "1", "--out", str(group),
+                        "--lod-layout", str(ROOT/"game/planet/seed42/lods.bin"), "--calendar-day", str(day), *resume],
+                       cwd=ROOT, check=True)
+    if args.shore_controls:
+        for name in ("weather","weather-fine","river","lake","fine"):
+            cfg=output/(name+"-config.tsv")
+            cfg.write_bytes(shore_config(name))
+            generate(output/"controls"/name/"groups/6068",cfg,0.)
+        return
+    shipped=(ROOT/"game/planet/terrain-sample-v5/groups/6068" if args.shores else
+             ROOT/"game/planet/terrain-sample-v4/groups/6068" if args.creep else SHIPPED)
     group = shipped if args.use_shipped else output/"groups/6068"
     config = output/"config.tsv"
-    data = sample_config(REFORMED_PROFILE if args.creep else PROFILE).encode()
+    data = shore_config("full") if args.shores else sample_config(REFORMED_PROFILE if args.creep else PROFILE).encode()
     if not args.publish_existing and not args.use_shipped:
         config.write_bytes(data)
         resume = ["--watershed-checkpoint", str(args.watershed_checkpoint.resolve())] if args.watershed_checkpoint else []
-        subprocess.run([str(ROOT/"cmake-build-debug/zhouzhu_gen.exe"), "group", "--config", str(config),
-                        "--seed", "42", "--node", "6068", "--watershed-island", "1", "--out", str(group),
-                        "--lod-layout", str(ROOT/"game/planet/seed42/lods.bin"), "--calendar-day", "85.3125", *resume],
-                       cwd=ROOT, check=True)
+        generate(group,config,85.3125,resume)
     stamp = verify_package(group, data)
     if args.install and group != shipped:
         if shipped.exists():
@@ -171,7 +212,7 @@ def main():
                 shutil.copytree(group, new)
                 new.rename(shipped)
         group = shipped
-    publish_web(output, args.planet_run.resolve(), group, stamp, args.creep)
+    publish_web(output, args.planet_run.resolve(), group, stamp, args.creep, args.shores)
     print(group)
 
 

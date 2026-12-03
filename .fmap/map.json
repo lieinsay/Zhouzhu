@@ -3737,13 +3737,15 @@
       "label": "岛屿地形调查台",
       "detail": "从本机岩土包选岛。同机位比较成形前后两份源床面，取点、画线、切水位并测局部最低出口，也能回看覆土插值试验。",
       "tag": "开发工具",
-      "evidence": "第85天原画幅内湖盆沿溢口整条网边转折从7处降到0，原角附近湖岸移了8.2米。上侧锯齿、小型蓄水数增加及原露岩测点被埋仍待复核。",
+      "evidence": "在原截图上岸，旧版第二阶段风化造成 28 / 14 米的梳齿。修正风化并分别接入河、湖岸冲淤后，同一段岸坡在两档网距的短剖面偏差降至 0.49 / 0.25 毫米。原湖内测点失去蓄水条件，120 米窗内新粗细档高差分别为 19.8 / 1.8 厘米，平坦程度仍待复核。第85天的实际水深与分类可在原机位叠放。",
       "sources": [
         "tools/terrain-view/serve.py",
         "tools/terrain-view/static/terrain.js",
         "extern/skyisle-gen/core/src/island/terrain_study.cpp",
         "tools/terrain-view/evidence/profile-2.json",
-        "tools/terrain-view/evidence/formation-6068.json"
+        "tools/terrain-view/evidence/formation-6068.json",
+        "tools/terrain-view/evidence/shore/report.json",
+        "tools/terrain-sample/verify_shores.py"
       ],
       "since": "e140"
     }
@@ -14303,6 +14305,17 @@
       "title": "在实际源床面搬运坡土并复查同一天的水边",
       "summary": "从固定粗网端点的插值试验，前进到用相同岩面与天气独立生成 v3、v4，比较真实床面与开局水情。等高共边相接由 318.2 米降到零，原位和细档均测出高差。水斑连通、剩余锯齿与原岩坎未达到整岛验收。",
       "commits": "生成器 e8c7c1c、bc0c2f5，主库 4fce8e4",
+      "chain": "island-terrain-review",
+      "nodes": ["island-terrain-view", "island-watershed-source", "skyisle-core", "island-water-view"],
+      "info": {"created": [], "reused": ["island-water-view"], "updated": ["island-terrain-view","island-watershed-source","skyisle-core"]}
+    },
+    {
+      "id": "e143",
+      "type": "extend",
+      "date": "2026-12-03",
+      "title": "复原上侧梳齿成因，在原机位分别核对河岸与湖岸作用",
+      "summary": "按真实出露面积积分岩层风化，以河弯水量、可淹内岸和湖面来风核算各自的固体收支。登记相同地点的分阶段岩土柱、独立粗细档、分别开启河湖岸的床面和同日真实水情。整岛岸线尺度收敛与全星长期容量仍待验证。",
+      "commits": "生成器 00757da、3ee4cc2、c81bb90，主库 e399a53、17fbc17",
       "chain": "island-terrain-review",
       "nodes": ["island-terrain-view", "island-watershed-source", "skyisle-core", "island-water-view"],
       "info": {"created": [], "reused": ["island-water-view"], "updated": ["island-terrain-view","island-watershed-source","skyisle-core"]}

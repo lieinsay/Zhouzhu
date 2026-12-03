@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>河湖岸原位对比 · 州渚</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/shore.css"><script src="/shore.js" defer></script></head>
+<body>
+<header><div><a href="/">‹ 岛屿地形调查台</a><span>seed 42　/　6068 群　/　1 号岛</span></div></header>
+<main>
+<section class="heading"><div><h1>河湖岸原位对比</h1><p>第 85 天 07:30　·　同一场天气</p></div>
+<a class="open" href="/?source=terrain-sample-v5&amp;node=6068&amp;island=1&amp;station=upper-bank&amp;mode=base">取样源床面 ↗</a></section>
+<section class="panel" aria-label="同机位前后对比">
+  <div class="tools"><div class="group" aria-label="取景"><button data-view="frame" aria-pressed="true">截图原机位</button><button data-view="bank">上方岸边 · 120 米</button></div>
+  <div class="group" aria-label="观测图层"><button data-layer="water" aria-pressed="true">实测水深</button><button data-layer="classes">水域分类</button><button data-layer="ground">裸地形</button></div>
+  <button id="wipe" aria-pressed="false" title="叠放后可拖动图中的分界，也可按住滚轮拖动">叠放对齐</button></div>
+  <div id="maps" class="maps"><figure><figcaption>改前 <small>v4 · 坡面输土</small></figcaption><img id="before" draggable="false" alt="改前的地形与水面"></figure>
+  <figure id="second"><figcaption>改后 <small>v5 · 风化与岸边冲淤</small></figcaption><img id="after" draggable="false" alt="改后的地形与水面"></figure></div>
+  <label id="divider" hidden>左侧改前，右侧改后 <input id="split" type="range" min="0" max="100" value="50" aria-label="两版分界位置"></label>
+  <div class="foot"><div id="depthLegend"><span><i style="--c:#d1e6df"></i>薄水</span><span><i style="--c:#a5d9cd"></i>1 厘米</span><span><i style="--c:#63bbb9"></i>10 厘米</span><span><i style="--c:#298398"></i>1 米</span><span><i style="--c:#184d6e"></i>10 米</span></div>
+  <div id="legend" hidden><span><i style="--c:#487dc0"></i>湖盆蓄水</span><span><i style="--c:#85a5c4"></i>小型洼地</span><span><i style="--c:#1ab9b1"></i>河道流水</span><span><i style="--c:#9bb47b"></i>坡面径流</span><span><i style="--c:#bdc8c4"></i>其他地表水</span></div>
+  <span id="scale"></span></div>
+  <p id="opening" role="status">正在读取源包测量结果…</p>
+</section>
+<section class="panel"><h2>上方的锯齿从哪一步出现</h2>
+<p>每次都在原来那段岸坡上横放一把 6.25 米的直尺，量地面中点偏离两端连线多少。表内是同一范围 4,560 个位置的均方根，单位是毫米。</p>
+<img class="profile" src="/shore-data/section.png" loading="lazy" alt="沿同一条六十米断面逐点量旧版和新版地面的起伏，两幅图的纵轴相同">
+<div class="scroll"><table><thead><tr><th>生成阶段</th><th>12.5 米网距</th><th>6.25 米网距</th></tr></thead><tbody id="stages"></tbody></table></div>
+<p id="pitch"></p></section>
+<section class="panel"><h2>分别打开河岸和湖岸作用</h2>
+<p>两图沿原机位的方位俯视，逐点与“只修风化”的同一份床面相减，包含冲淤以及随后坡土、排水路径的响应。切换上方取景可放大同一段岸边。</p>
+<div class="maps controls"><figure><figcaption>仅开启河岸 <small>弯道侧蚀、内岸落沙</small></figcaption><img id="river" alt="单独开启河岸作用后的床面高差"></figure>
+<figure><figcaption>仅开启湖岸 <small>风浪搬运岸边砂砾</small></figcaption><img id="lake" alt="单独开启湖岸作用后的床面高差"></figure></div>
+<div id="differenceKey"><span>床面降低</span><i></i><span>床面升高</span></div>
+<p id="range"></p><p id="sediment"></p><div id="bankSites"></div></section>
+<footer><a id="oldWater" href="#">改前水系 3D ↗</a><a id="newWater" href="#">改后水系 3D ↗</a><a href="/shore-data/report.json">测量记录与源包指纹 ↗</a></footer>
+</main></body></html>

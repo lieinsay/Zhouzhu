@@ -1,5 +1,25 @@
 # 6068 群 1 号岛的地形与水系验收
 
+## 上方锯齿与河湖岸冲淤
+
+在[原机位前后对比](http://127.0.0.1:8653/shore.html)选择水深、分类或裸地形。三维水情入口是[改前](http://127.0.0.1:8652/water.html?run=seed42-terrain-v4&node=6068&island=1&day=85&seconds=27000&station=4)和[改后](http://127.0.0.1:8652/water.html?run=seed42-terrain-v5&node=6068&island=1&day=85&seconds=27000&station=4)。分别用 `tools/terrain-view/Start-Web.ps1 -Shores` 和 `tools/terrain-sample/Start-Web.ps1 -Shores` 启动两项本机服务。
+
+从生成器目录用项目专用 Python 执行下列命令。主仓库的制包工具先按 Rider 配置编译。旧参照在 `build/terrain-sample-v4`，粗细两档的原始生成观测随主仓库保存。
+
+```powershell
+$py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
+& $py core/build.py --test --extension-dir ../../build/terrain-sample-v5/native
+& $py ../../tools/terrain-sample/prepare.py --shores
+& $py ../../tools/terrain-sample/prepare.py --shore-controls
+& $py ../../tools/terrain-sample/verify_shores.py
+```
+
+两项本机服务启动后，执行 `verify.py --shores --web-only --days 85 --terrain-url http://127.0.0.1:8653`，可复查网页实际取回的群栅格、原位床面高程和两份开局水情。
+
+第 85 天原画幅里，达到 8 公顷的湖盆在画内实际蓄水面积由 9.74 公顷变为零。原湖内固定点当时仍有约 15 厘米地表水，旧版为 89 厘米。水深超过 1 厘米的面积由 13.24 增至 29.49 公顷，改后在画内达到 25 平方米的连续湿面合为一片。上方局部的 240 条横断线全部有水贯穿。齿距问题由同位置的裸地面短剖面验证。对 120 × 58.8 米窗口逐个裁切原生三角面，旧粗档的最大高差为 2.33 米，新粗、细档分别为 19.8 和 1.8 厘米。旧梳齿已经消退，两档对整块地面的起伏仍未收敛，连片浅水的范围也待独立验证。开局群包由 40.42 降至 39.84 MB，其中成熟床面由 21.19 降至 21.01 MB。
+
+完整候选在 `build/terrain-sample-v5/groups/6068`。按同一份底床与天气从零库存回放到开局，受支持的 `--watershed-checkpoint` 可复核相同床面的重建。对照试算只在 `build/terrain-sample-v5/controls` 保存第零天的包。游戏已有的 F2 场景可以用 `--terrain-package=<候选群绝对目录>` 读取正式格式；本轮验收以网页为准。
+
 ## 坡面输土的真实床面对照
 
 在[同机位地形对照](http://127.0.0.1:8650/?source=terrain-sample-v4&node=6068&island=1&station=corner&mode=base&level=1124.9499768318951)看源床面，也可以对照[改前水情](http://127.0.0.1:8651/water.html?run=seed42-terrain-v3&node=6068&island=1&day=85&seconds=27000&station=4)与[改后水情](http://127.0.0.1:8651/water.html?run=seed42-terrain-v4&node=6068&island=1&day=85&seconds=27000&station=4)。输入的岩面、构造、调查窗口和天气相同，v4 单独开启已有土坡输送系数。在两个构造时段的水沙成形前后，有限覆土从高处送往低处。岛群制包器重新形成岩土、测出溢口，再从空库存实际回放到开局。正式命令行第二次重建的床面、天气及复用的开局检查点逐字节一致。
