@@ -9,12 +9,6 @@ import numpy as np
 
 from prepare import ROOT, OUTPUT, SHIPPED, PREVIOUS
 
-sys.path.insert(0, str(ROOT/'extern/skyisle-gen'))
-import skyisle_gen
-skyisle_gen.__path__.insert(0, str(OUTPUT/'native-final'))
-from skyisle_gen import _core
-from skyisle_gen.web.water_source import published_frame
-
 EVIDENCE = ROOT/'docs/water-evidence/20261202-terrain-shapes'
 
 
@@ -270,6 +264,11 @@ def measure(mesh, frame, cfg, camera, marks, surface=None):
 
 
 def main():
+    sys.path.insert(0, str(ROOT/'extern/skyisle-gen'))
+    import skyisle_gen
+    skyisle_gen.__path__.insert(0, str(OUTPUT/'native-final'))
+    from skyisle_gen import _core
+    from skyisle_gen.web.water_source import published_frame
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--group', type=Path, default=SHIPPED)
     parser.add_argument('--output', type=Path, default=OUTPUT/'shape-audit.json')

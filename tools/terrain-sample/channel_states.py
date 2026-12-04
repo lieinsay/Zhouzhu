@@ -17,7 +17,7 @@ class RiverRun:
     def __init__(self,group,cache):
         from audit_shape import read_config
         from skyisle_gen import _core
-        from skyisle_gen.web.water_source import Archive,published_bed
+        from skyisle_gen.web.water_source import Archive,published_bed,published_weather
         self.folder=group/"watershed"
         self.cache=cache
         self.stamp=json.loads((group/"stamp.json").read_bytes())
@@ -34,12 +34,10 @@ class RiverRun:
         self.topo=self.mesh.view_mesh()
         self.pipes=mapping["pipes"]
         weather=Archive(self.folder/"weather.bin",b"ZWW1",6068,self.signature)
+        if weather.kind==b"ZWW2" and getattr(_core,"watershed_weather_archive_version",1)<2:
+            raise ValueError("此天气包需要能接续开局前雨雪的原生核")
         self.weather_payload=hashlib.sha256(weather.raw).hexdigest()
-        seconds,rain,reference,lapse=weather.take("4d")
-        precip,temp,annual=(weather.array().tolist() for _ in range(3))
-        weather.finish()
-        self.forcing=dict(day_seconds=seconds,climate_rain_mm=rain,reference_height_m=reference,lapse_c_km=lapse,
-                          rain_mm=precip,temp_c=temp,reference_temp_c=annual,seep_m_day=self.flat["vec"]["local.seep_m_day"],
+        self.forcing=dict(**published_weather(weather),seep_m_day=self.flat["vec"]["local.seep_m_day"],
                           resolve_surface=False,source_passages=True,finite_pipes=self.pipes,evaluation_start_day=0,end_at_moment=True)
         self.response=np.asarray(bed.forming_daily_factors(self.forcing,self.config))
 
@@ -53,7 +51,7 @@ class RiverRun:
             p["initial_m3"]=float(state["stocks"][i])
             left,right=state["offsets"][i:i+2]
             if left<right:p["initial_patch_m3"]=state["patches"][left:right].tolist()
-        self.forcing.update(start_day=int(state["day"]),start_seconds=27000.,initial_step_seconds=float(state["step"]),
+        self.forcing.update(start_day=int(state["day"]),start_seconds=float(state.get("seconds",27000.)),initial_step_seconds=float(state["step"]),
             initial_active=state["active"].tolist(),initial_volumes=state["moment_volume"].copy(),
             initial_head_hi=state["moment_stage"].copy(),initial_head_lo=state["moment_low"].copy())
 

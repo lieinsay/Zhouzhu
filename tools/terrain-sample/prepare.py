@@ -63,7 +63,7 @@ def shore_config(variant):
     return ("\n".join(rows)+"\n").encode()
 
 
-def verify_package(group, config):
+def verify_package(group, config, previous_weather=False):
     stamp = json.loads((group/"stamp.json").read_bytes())
     world = json.loads((group/"world.json").read_bytes())
     if ([x["island"] for x in stamp["direct_formation"]] != [1] or stamp["node"] != 6068 or stamp["run"]["seed"] != 42
@@ -74,7 +74,7 @@ def verify_package(group, config):
     if (archive/"config.tsv").read_text("utf-8") != config.decode():
         raise ValueError("水情与制包配置不同")
     crc = []
-    for name, magic in (("bed-1.bin", b"ZWB2"), ("weather.bin", b"ZWW1"), ("state-1.bin", b"ZWC1")):
+    for name, magic in (("bed-1.bin", b"ZWB2"), ("weather.bin", b"ZWW2" if previous_weather else b"ZWW1"), ("state-1.bin", b"ZWC1")):
         raw = (archive/name).read_bytes()
         tag, node, signature, length = struct.unpack_from("<4sq40sI", raw)
         if (tag, node, signature.decode()) != (magic, 6068, stamp["run"]["island_sha1"]):
@@ -103,7 +103,7 @@ def link_input(source, target):
     shutil.copyfile(source, target)
 
 
-def publish_web(output, planet_run, group, stamp, reformed=False, shores=False, channel=False):
+def publish_web(output, planet_run, group, stamp, reformed=False, shores=False, channel=False, previous_weather=False):
     # Only immutable upstream planet stages are shared. All island products,
     # dates and web caches have a separate location from the original run.
     sys.path.insert(0, str(GEN))
@@ -125,7 +125,7 @@ def publish_web(output, planet_run, group, stamp, reformed=False, shores=False, 
     from overview import write_overview
     review = json.loads((ROOT/"game/terrain_review/terrain_sample_points.json").read_bytes())
     if shores or channel:
-        old_name,old_profile=("v5",SHORE_PROFILE) if channel else ("v4",REFORMED_PROFILE)
+        old_name,old_profile=("v6",CHANNEL_PROFILE) if previous_weather else ("v5",SHORE_PROFILE) if channel else ("v4",REFORMED_PROFILE)
         base=ROOT/f"build/terrain-sample-{old_name}/groups/6068"
         if not base.is_dir():
             base=ROOT/f"game/planet/terrain-sample-{old_name}/groups/6068"
@@ -133,6 +133,9 @@ def publish_web(output, planet_run, group, stamp, reformed=False, shores=False, 
         variants=[("seed42-terrain-v6",group,CHANNEL_PROFILE,stamp,"河槽复核") if channel else
                   ("seed42-terrain-v5",group,SHORE_PROFILE,stamp,"风化与河湖岸冲淤"),
                   ("seed42-terrain-"+old_name,base,old_profile,before,"退回的浅滩样板" if channel else "原岸线")]
+        if previous_weather:
+            variants=[("seed42-terrain-v6-history",group,CHANNEL_PROFILE,stamp,"继承上年降水与融雪"),
+                      ("seed42-terrain-v6",base,CHANNEL_PROFILE,before,"v6 空库存开局")]
     elif reformed:
         before=verify_package(SHIPPED,sample_config(PROFILE).encode())
         variants=[("seed42-terrain-v4",group,REFORMED_PROFILE,stamp,"坡面输土后"),
@@ -178,8 +181,12 @@ def main():
     modes.add_argument("--shore-controls", action="store_true", help="生成风化、独立河岸、独立湖岸和网距对照的静态床面")
     modes.add_argument("--channel", action="store_true", help="生成 v6 河槽候选和被退回样板的同源网页登记")
     modes.add_argument("--channel-fine", action="store_true", help="仅细化调查网距，独立重生 v6 的成熟床面")
+    parser.add_argument("--previous-weather-year", action="store_true", help="在同一 v6 河床上接入前一年天气并独立制包")
     args = parser.parse_args()
-    output = (args.out or (ROOT/"build/terrain-sample-v6" if args.channel or args.channel_fine else
+    if args.previous_weather_year and not args.channel:
+        parser.error("--previous-weather-year 需要 --channel")
+    output = (args.out or (ROOT/"build/dry-season-6068" if args.previous_weather_year else
+                           ROOT/"build/terrain-sample-v6" if args.channel or args.channel_fine else
                            ROOT/"build/terrain-sample-v5" if args.shores or args.shore_controls else
                            ROOT/"build/terrain-sample-v4" if args.creep else OUTPUT)).resolve()
     if output == ROOT or output.is_relative_to(ROOT/"game"):
@@ -202,7 +209,8 @@ def main():
                                                                   "watershed.detail_refinement\t16.0").encode())
         generate(output/"fine/groups/6068",config,0.)
         return
-    shipped=(ROOT/"game/planet/terrain-sample-v6/groups/6068" if args.channel else
+    shipped=(ROOT/"game/planet/terrain-sample-v6-history/groups/6068" if args.previous_weather_year else
+             ROOT/"game/planet/terrain-sample-v6/groups/6068" if args.channel else
              ROOT/"game/planet/terrain-sample-v5/groups/6068" if args.shores else
              ROOT/"game/planet/terrain-sample-v4/groups/6068" if args.creep else SHIPPED)
     group = shipped if args.use_shipped else output/"groups/6068"
@@ -212,8 +220,10 @@ def main():
     if not args.publish_existing and not args.use_shipped:
         config.write_bytes(data)
         resume = ["--watershed-checkpoint", str(args.watershed_checkpoint.resolve())] if args.watershed_checkpoint else []
+        if args.previous_weather_year:
+            resume+=["--previous-weather-year","1"]
         generate(group,config,85.3125,resume)
-    stamp = verify_package(group, data)
+    stamp = verify_package(group, data, args.previous_weather_year)
     if args.install and group != shipped:
         if shipped.exists():
             files = sorted(p.relative_to(group) for p in group.rglob("*") if p.is_file())
@@ -226,7 +236,7 @@ def main():
                 shutil.copytree(group, new)
                 new.rename(shipped)
         group = shipped
-    publish_web(output, args.planet_run.resolve(), group, stamp, args.creep, args.shores, args.channel)
+    publish_web(output, args.planet_run.resolve(), group, stamp, args.creep, args.shores, args.channel, args.previous_weather_year)
     print(group)
 
 

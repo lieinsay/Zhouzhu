@@ -4,15 +4,16 @@ from collections import deque
 import hashlib
 import json
 from pathlib import Path
+import sys
 
 import numpy as np
 from matplotlib.tri import LinearTriInterpolator, Triangulation
 
 from audit_shape import EVIDENCE, footprint, read_config
-from skyisle_gen.web.water_source import Archive, published_bed
 
 
 def sample_bed(group, x, z):
+    from skyisle_gen.web.water_source import Archive, published_bed
     folder = group/'watershed'
     path = folder/'bed-1.bin'
     signature = json.loads((group/'stamp.json').read_bytes())['run']['island_sha1']
@@ -48,6 +49,10 @@ def connected(wet, seed):
 
 
 def main():
+    from prepare import GEN,OUTPUT
+    sys.path.insert(0,str(GEN))
+    import skyisle_gen
+    skyisle_gen.__path__.insert(0,str(OUTPUT/"native-final"))
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('reference', type=Path); parser.add_argument('trial', type=Path)
     parser.add_argument('--output', required=True, type=Path)

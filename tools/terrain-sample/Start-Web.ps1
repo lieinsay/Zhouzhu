@@ -1,11 +1,13 @@
-param([int]$Port = 8647,[switch]$Creep,[switch]$Shores,[switch]$Channel)
+param([int]$Port = 8647,[switch]$Creep,[switch]$Shores,[switch]$Channel,[switch]$PreviousWeather)
 $ErrorActionPreference = 'Stop'
 if ($Creep -and !$PSBoundParameters.ContainsKey('Port')) { $Port=8651 }
 if ($Shores -and !$PSBoundParameters.ContainsKey('Port')) { $Port=8652 }
 if ($Channel -and !$PSBoundParameters.ContainsKey('Port')) { $Port=8655 }
-$run=if ($Channel) {'seed42-terrain-v6'} elseif ($Shores) {'seed42-terrain-v5'} elseif ($Creep) {'seed42-terrain-v4'} else {'seed42-terrain-v3'}
+if ($PreviousWeather) { $Channel=$true; if (!$PSBoundParameters.ContainsKey('Port')) { $Port=8657 } }
+$run=if ($PreviousWeather) {'seed42-terrain-v6-history'} elseif ($Channel) {'seed42-terrain-v6'} elseif ($Shores) {'seed42-terrain-v5'} elseif ($Creep) {'seed42-terrain-v4'} else {'seed42-terrain-v3'}
 $url = "http://127.0.0.1:$Port"
-$review = "$url/water.html?run=$run&node=6068&island=1&day=85&seconds=27000&station=4"
+$reviewDay=if ($PreviousWeather) {72} else {85}
+$review = "$url/water.html?run=$run&node=6068&island=1&day=$reviewDay&seconds=27000&station=4"
 $service = $null
 try { $service = Invoke-RestMethod -Uri "$url/api/runs" -TimeoutSec 2 } catch {}
 if ($service) {
@@ -15,6 +17,7 @@ if ($service) {
 $root = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 $generator = Join-Path $root 'extern/skyisle-gen'
 $output = Join-Path $root ('build/terrain-sample-' + $(if ($Channel) {'v6'} elseif ($Shores) {'v5'} elseif ($Creep) {'v4'} else {'v3'}))
+if ($PreviousWeather) {$output=Join-Path $root 'build/dry-season-6068'}
 $python = Join-Path $env:LOCALAPPDATA 'venvs/skyisle/Scripts/python.exe'
 Push-Location $generator
 try {
@@ -38,6 +41,11 @@ try {
         $prepareArgs=@('--channel')
         if (Test-Path -LiteralPath "$output/groups/6068/stamp.json") { $prepareArgs+='--publish-existing' }
         elseif (Test-Path -LiteralPath "$root/game/planet/terrain-sample-v6/groups/6068/stamp.json") { $prepareArgs+='--use-shipped' }
+    }
+    if ($PreviousWeather) {
+        $prepareArgs=@('--channel','--previous-weather-year')
+        if (Test-Path -LiteralPath "$output/groups/6068/stamp.json") { $prepareArgs+='--publish-existing' }
+        elseif (Test-Path -LiteralPath "$root/game/planet/terrain-sample-v6-history/groups/6068/stamp.json") { $prepareArgs+='--use-shipped' }
     }
     & $python -X utf8 (Join-Path $PSScriptRoot 'prepare.py') @prepareArgs
     if ($LASTEXITCODE) { throw '样板数据登记失败' }
