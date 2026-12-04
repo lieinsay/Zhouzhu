@@ -22,10 +22,11 @@ class ShoreMaps:
         focal=.5*(b-y)/np.tan(np.radians(self.camera["vertical_fov_degrees"]*.5))
         return [(r-x)*.5,(b-y)*.5]+xyz[:,:2]*[focal,-focal]/xyz[:,2,None]
 
-    def add(self, unused, topo, surface):
+    def add(self, unused, topo, surface, *, views=("frame","bank"), layers=("ground","water","classes")):
         xyz=topo["xyz"]
         tri=topo["triangles"][:,:3]
         for close,tag in ((False,"frame"),(True,"bank")):
+            if tag not in views:continue
             x,y,r,b=self.camera["rect"]
             size=(1200,588) if close else (r-x,b-y)
             projected=self.screen(xyz,close)
@@ -119,7 +120,7 @@ class ShoreMaps:
             lines&=np.isfinite(levels)
             ground[lines]=(ground[lines]*.70).astype("u1")
             for kind,img in (("ground",ground),("water",depth_rgb),("classes",classes)):
-                Image.fromarray(img).save(self.output/f"{self.name}-{tag}-{kind}.png",optimize=True)
+                if kind in layers:Image.fromarray(img).save(self.output/f"{self.name}-{tag}-{kind}.png",optimize=True)
 
 
 def change_map(before, after, path, extent, limit):

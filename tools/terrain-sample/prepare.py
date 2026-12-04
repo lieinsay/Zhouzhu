@@ -23,6 +23,7 @@ PREVIOUS = ROOT/"game/planet/terrain-sample/groups/6068"
 PREVIOUS_PROFILE = GEN/"config/watershed_terrain_sample.toml"
 REFORMED_PROFILE = GEN/"config/watershed_terrain_sample_v4.toml"
 SHORE_PROFILE = GEN/"config/watershed_terrain_sample_v5.toml"
+CHANNEL_PROFILE = GEN/"config/watershed_terrain_sample_v6.toml"
 SHORE_FLAGS = ("shore_weathering", "river_banks", "lake_banks")
 
 
@@ -102,7 +103,7 @@ def link_input(source, target):
     shutil.copyfile(source, target)
 
 
-def publish_web(output, planet_run, group, stamp, reformed=False, shores=False):
+def publish_web(output, planet_run, group, stamp, reformed=False, shores=False, channel=False):
     # Only immutable upstream planet stages are shared. All island products,
     # dates and web caches have a separate location from the original run.
     sys.path.insert(0, str(GEN))
@@ -123,20 +124,22 @@ def publish_web(output, planet_run, group, stamp, reformed=False, shores=False):
         raise ValueError("输入与登记的 seed42 行星阶段指纹不符")
     from overview import write_overview
     review = json.loads((ROOT/"game/terrain_review/terrain_sample_points.json").read_bytes())
-    if shores:
-        base=ROOT/"build/terrain-sample-v4/groups/6068"
+    if shores or channel:
+        old_name,old_profile=("v5",SHORE_PROFILE) if channel else ("v4",REFORMED_PROFILE)
+        base=ROOT/f"build/terrain-sample-{old_name}/groups/6068"
         if not base.is_dir():
-            base=ROOT/"game/planet/terrain-sample-v4/groups/6068"
-        before=verify_package(base,sample_config(REFORMED_PROFILE).encode())
-        variants=[("seed42-terrain-v5",group,SHORE_PROFILE,stamp,"风化与河湖岸冲淤"),
-                  ("seed42-terrain-v4",base,REFORMED_PROFILE,before,"原岸线")]
+            base=ROOT/f"game/planet/terrain-sample-{old_name}/groups/6068"
+        before=verify_package(base,sample_config(old_profile).encode())
+        variants=[("seed42-terrain-v6",group,CHANNEL_PROFILE,stamp,"河槽复核") if channel else
+                  ("seed42-terrain-v5",group,SHORE_PROFILE,stamp,"风化与河湖岸冲淤"),
+                  ("seed42-terrain-"+old_name,base,old_profile,before,"退回的浅滩样板" if channel else "原岸线")]
     elif reformed:
         before=verify_package(SHIPPED,sample_config(PROFILE).encode())
         variants=[("seed42-terrain-v4",group,REFORMED_PROFILE,stamp,"坡面输土后"),
                   (RUN_NAME,SHIPPED,PROFILE,before,"坡面输土前")]
     else:
         variants=[(RUN_NAME, group, PROFILE, stamp, "河网与湿面修订")]
-    if not (reformed or shores) and PREVIOUS.is_dir():
+    if not (reformed or shores or channel) and PREVIOUS.is_dir():
         previous = verify_package(PREVIOUS, sample_config(PREVIOUS_PROFILE).encode())
         variants.append(("seed42-terrain", PREVIOUS, PREVIOUS_PROFILE, previous, "退回的直接成形样板"))
     catalog = {"runs": {}}
@@ -173,8 +176,11 @@ def main():
     modes.add_argument("--creep", action="store_true", help="用原岩土与同一场天气成形坡面输土样板")
     modes.add_argument("--shores", action="store_true", help="生成河湖岸冲淤样板并登记与 v4 的同日水情")
     modes.add_argument("--shore-controls", action="store_true", help="生成风化、独立河岸、独立湖岸和网距对照的静态床面")
+    modes.add_argument("--channel", action="store_true", help="生成 v6 河槽候选和被退回样板的同源网页登记")
+    modes.add_argument("--channel-fine", action="store_true", help="仅细化调查网距，独立重生 v6 的成熟床面")
     args = parser.parse_args()
-    output = (args.out or (ROOT/"build/terrain-sample-v5" if args.shores or args.shore_controls else
+    output = (args.out or (ROOT/"build/terrain-sample-v6" if args.channel or args.channel_fine else
+                           ROOT/"build/terrain-sample-v5" if args.shores or args.shore_controls else
                            ROOT/"build/terrain-sample-v4" if args.creep else OUTPUT)).resolve()
     if output == ROOT or output.is_relative_to(ROOT/"game"):
         parser.error("请使用独立的样板输出目录")
@@ -190,11 +196,19 @@ def main():
             cfg.write_bytes(shore_config(name))
             generate(output/"controls"/name/"groups/6068",cfg,0.)
         return
-    shipped=(ROOT/"game/planet/terrain-sample-v5/groups/6068" if args.shores else
+    if args.channel_fine:
+        config=output/"fine.tsv"
+        config.write_bytes(sample_config(CHANNEL_PROFILE).replace("watershed.detail_refinement\t8.0",
+                                                                  "watershed.detail_refinement\t16.0").encode())
+        generate(output/"fine/groups/6068",config,0.)
+        return
+    shipped=(ROOT/"game/planet/terrain-sample-v6/groups/6068" if args.channel else
+             ROOT/"game/planet/terrain-sample-v5/groups/6068" if args.shores else
              ROOT/"game/planet/terrain-sample-v4/groups/6068" if args.creep else SHIPPED)
     group = shipped if args.use_shipped else output/"groups/6068"
     config = output/"config.tsv"
-    data = shore_config("full") if args.shores else sample_config(REFORMED_PROFILE if args.creep else PROFILE).encode()
+    data = sample_config(CHANNEL_PROFILE if args.channel else SHORE_PROFILE if args.shores else
+                         REFORMED_PROFILE if args.creep else PROFILE).encode()
     if not args.publish_existing and not args.use_shipped:
         config.write_bytes(data)
         resume = ["--watershed-checkpoint", str(args.watershed_checkpoint.resolve())] if args.watershed_checkpoint else []
@@ -212,7 +226,7 @@ def main():
                 shutil.copytree(group, new)
                 new.rename(shipped)
         group = shipped
-    publish_web(output, args.planet_run.resolve(), group, stamp, args.creep, args.shores)
+    publish_web(output, args.planet_run.resolve(), group, stamp, args.creep, args.shores, args.channel)
     print(group)
 
 

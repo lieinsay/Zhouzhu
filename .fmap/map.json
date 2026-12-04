@@ -3735,7 +3735,7 @@
     {
       "id": "island-terrain-view",
       "label": "岛屿地形调查台",
-      "detail": "从本机岩土包选岛。同机位比较成形前后两份源床面，取点、画线、切水位并测局部最低出口，也能回看覆土插值试验。",
+      "detail": "从本机岩土包选岛。同机位比较源床面、开局及跨日水深，沿固定跨谷线核对流量、主流位置与湿宽，也可取点、画线、切水位或检查局部出口。",
       "tag": "开发工具",
       "evidence": "在原截图上岸，旧版第二阶段风化造成 28 / 14 米的梳齿。修正风化并分别接入河、湖岸冲淤后，同一段岸坡在两档网距的短剖面偏差降至 0.49 / 0.25 毫米。原湖内测点失去蓄水条件，120 米窗内新粗细档高差分别为 19.8 / 1.8 厘米，平坦程度仍待复核。第85天的实际水深与分类可在原机位叠放。",
       "sources": [
@@ -3745,7 +3745,9 @@
         "tools/terrain-view/evidence/profile-2.json",
         "tools/terrain-view/evidence/formation-6068.json",
         "tools/terrain-view/evidence/shore/report.json",
-        "tools/terrain-sample/verify_shores.py"
+        "tools/terrain-sample/verify_shores.py",
+        "tools/terrain-sample/verify_channel.py",
+        "tools/terrain-view/evidence/channel/report.json"
       ],
       "since": "e140"
     }
@@ -14316,6 +14318,17 @@
       "title": "复原上侧梳齿成因，在原机位分别核对河岸与湖岸作用",
       "summary": "按真实出露面积积分岩层风化，以河弯水量、可淹内岸和湖面来风核算各自的固体收支。登记相同地点的分阶段岩土柱、独立粗细档、分别开启河湖岸的床面和同日真实水情。整岛岸线尺度收敛与全星长期容量仍待验证。",
       "commits": "生成器 00757da、3ee4cc2、c81bb90，主库 e399a53、17fbc17",
+      "chain": "island-terrain-review",
+      "nodes": ["island-terrain-view", "island-watershed-source", "skyisle-core", "island-water-view"],
+      "info": {"created": [], "reused": ["island-water-view"], "updated": ["island-terrain-view","island-watershed-source","skyisle-core"]}
+    },
+    {
+      "id": "e144",
+      "type": "extend",
+      "date": "2026-12-03",
+      "title": "保留构造期谷地并跨日核对主流位置",
+      "summary": "退回 v5 的大片浅水，在同岩层的原生调查范围内守恒分配化学补给。中段暴雨八成过流宽度由 455 米降至 40 米，细档为 39 米。五个真实历日保留低流与露床。新湿岸仍有一段构造期风化留下的规则齿形。",
+      "commits": "生成器 81f49bd，主库 b7601c4、9e76007",
       "chain": "island-terrain-review",
       "nodes": ["island-terrain-view", "island-watershed-source", "skyisle-core", "island-water-view"],
       "info": {"created": [], "reused": ["island-water-view"], "updated": ["island-terrain-view","island-watershed-source","skyisle-core"]}

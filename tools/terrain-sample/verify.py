@@ -107,20 +107,21 @@ def verify_formation_terrain(http,host):
     return results
 
 
-def verify_shore_terrain(http,host):
-    with http.open(host+"/shore-data/report.json",timeout=20) as response:
+def verify_shore_terrain(http,host,channel=False):
+    with http.open(host+("/channel-data/report.json" if channel else "/shore-data/report.json"),timeout=20) as response:
         report=json.load(response)
     yaw=report["camera"]["yaw"]
     c,s=np.cos(yaw),np.sin(yaw)
     x,z=np.array(report["site_xz_m"])+np.array([-30.,20.])@np.array([[c,-s],[-s,-c]])
     results={}
-    for key,source in (("before","terrain-sample-v4"),("after","terrain-sample-v5")):
+    pair=("terrain-sample-v5","terrain-sample-v6") if channel else ("terrain-sample-v4","terrain-sample-v5")
+    for key,source in zip(("before","after"),pair,strict=True):
         q=urllib.parse.urlencode(dict(source=source,node=6068,island=1,x=x,z=z))
         with http.open(host+"/api/scene?"+q,timeout=120) as response:
             scene=json.load(response)
         with http.open(host+"/api/probe?"+q,timeout=30) as response:
             point=json.load(response)
-        known=report["beds"][key]
+        known=report[key]["site"] if channel else report["beds"][key]
         assert scene["sha256"]==known["bed_sha256"]
         assert point["inside"] and abs(point["reference"]-known["site_height_m"])<1e-7
         results[key]=dict(sha256=scene["sha256"],bed_height_m=point["reference"])
@@ -136,13 +137,14 @@ def main():
     groups=p.add_mutually_exclusive_group()
     groups.add_argument("--creep", action="store_true", help="核对坡面输土后重算的源包和水情")
     groups.add_argument("--shores", action="store_true", help="核对河湖岸源包、原位床高和同日水情")
+    groups.add_argument("--channel", action="store_true", help="核对河槽跨日对照页及对应的原生开局")
     p.add_argument("--web-only", action="store_true", help="读取真实水系检查点和群栅格，在网页验收")
     p.add_argument("--terrain-url", help="同时核对指定原位地形台的两份实际源网格")
     p.add_argument("--package", type=Path, help="在安装前对照独立制包目录")
     args = p.parse_args()
-    version="v5" if args.shores else "v4" if args.creep else "v3"
+    version="v6" if args.channel else "v5" if args.shores else "v4" if args.creep else "v3"
     run="seed42-terrain-"+version
-    port={"v5":8652,"v4":8651,"v3":8647}[version]
+    port={"v6":8655,"v5":8652,"v4":8651,"v3":8647}[version]
     host=(args.url or f'http://127.0.0.1:{port}').rstrip('/')
     output = ROOT/("build/terrain-sample-"+version)/"acceptance"
     user = output/"test-user"
@@ -152,13 +154,18 @@ def main():
     verify_river_table(package)
     verify_grid(http, host, package, run)
     if args.terrain_url:
-        verify_terrain=verify_shore_terrain if args.shores else verify_formation_terrain
-        check=verify_terrain(http,args.terrain_url.rstrip('/'))
+        terrain_url=args.terrain_url.rstrip('/')
+        check=(verify_shore_terrain(http,terrain_url,args.channel) if args.shores or args.channel
+               else verify_formation_terrain(http,terrain_url))
         (output/'terrain-sources.json').write_text(json.dumps(check,indent=2)+'\n',encoding='utf8')
     if args.grid_only:
         return
     for day in args.days:
         scene = frame(http, host, day, run)
+        if args.channel and day==85:
+            old=frame(http,host,day,"seed42-terrain-v5")
+            if old["source"]!="退回的浅滩样板 · 剧情水文检查点" or scene["source"]!="河槽复核 · 剧情水文检查点":
+                raise ValueError("跨日对照的开局源包与水文检查点不符")
         if args.shores and day==85:
             old=frame(http,host,day,"seed42-terrain-v4")
             if old["source"]!="原岸线 · 剧情水文检查点" or scene["source"]!="风化与河湖岸冲淤 · 剧情水文检查点":

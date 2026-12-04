@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>河槽跨日对比 · 州渚</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/shore.css">
+<link rel="stylesheet" href="/channel.css"><script defer src="/channel.js"></script></head>
+<body><header><div><a href="/">‹ 岛屿地形调查台</a><span>seed 42　/　6068 群　/　1 号岛</span></div></header>
+<main><section class="heading"><div><h1>河槽跨日对比</h1><p>原截图机位　·　每天 07:30　·　同一场天气</p></div>
+<a class="open" href="/?source=terrain-sample-v6&amp;node=6068&amp;island=1&amp;station=upper-bank&amp;mode=base">取样候选床面 ↗</a></section>
+<section class="panel"><div class="tools"><div class="group" id="dates" aria-label="真实历日">
+<button data-day="72">72 天 · 连续无雨</button><button data-day="74">74 天 · 中位来水日</button><button data-day="79">79 天 · 偏低来水日</button>
+<button data-day="85" aria-pressed="true">85 天 · 开局暴雨</button><button data-day="94">94 天 · 雨后退水</button></div>
+<div class="group" aria-label="地表图层"><button data-layer="water" aria-pressed="true">水深</button><button data-layer="ground">裸地形</button></div></div>
+<div class="maps"><figure><figcaption><label>参照 <select id="baseline" aria-label="参照样板"><option value="v5">退回的 v5 浅滩</option><option value="v4">旧河谷 v4 · 开局</option></select></label></figcaption><div class="measuredMap"><img id="before" alt="所选参照的原位图"><canvas id="beforeMarks" aria-hidden="true"></canvas></div></figure>
+<figure><figcaption>v6 <small>主河枯水验收未通过</small></figcaption><div class="measuredMap"><img id="after" alt="枯水验收未通过的 v6 原位图"><canvas id="afterMarks" aria-hidden="true"></canvas></div></figure></div>
+<div class="foot"><div id="depthLegend"><span><i style="--c:#d1e6df"></i>薄水</span><span><i style="--c:#a5d9cd"></i>1 厘米</span>
+<span><i style="--c:#63bbb9"></i>10 厘米</span><span><i style="--c:#298398"></i>1 米</span><span><i style="--c:#184d6e"></i>10 米</span></div><span id="weather"></span></div>
+<label class="measureToggle"><input id="showCut" type="checkbox" checked> 显示所选跨谷线与过流中点</label>
+<p id="frameSummary" role="status">正在读取地形与水情…</p></section>
+<section class="panel"><div class="tools"><h2>水从断面的哪里过</h2><label>跨谷断面 <select id="section" aria-label="跨谷断面"></select></label></div>
+<p>断面顺序沿原河谷布设，测线延伸到画幅外以检查改道。过流宽度取同向水量中间 80% 所在的范围。水量很小时可直接看露出的床面。</p>
+<div class="scroll"><table><thead><tr><th>同一时刻</th><th>净过流（m³/s）</th><th>过流中点 Z（m）</th><th>中间 80% 宽度</th><th>水深超 1 cm 的总宽</th></tr></thead><tbody id="sectionRows"></tbody></table></div>
+<div class="plotKey"><span class="old" id="oldBedKey">v5 床面</span><span class="new">候选床面</span><span class="water">候选实际水面</span></div>
+<canvas id="profile" aria-label="同一断面上的两版源地形与候选水面"></canvas>
+<p id="stations"></p></section>
+<section class="panel"><h2>岸坡还有什么问题</h2><p id="bankResult"></p></section>
+<section class="panel"><h2>同一条测线，换一天再看</h2><div class="scroll"><table><thead><tr><th>历日</th><th>候选净过流（m³/s）</th>
+<th>候选主流位置</th><th>画内湿面（旧 → 新，公顷）</th></tr></thead><tbody id="history"></tbody></table></div>
+<p>第 74、79 天按开局前实有天气选取，基准全岛的降雨融雪产流分别接近全年非零产流日的中位数和第十分位。河里的水量另由时刻通量量出。湿面统计原画幅内水深超过 1 厘米的完整三角面。主流位置取累计主方向流量的一半，精度受原生边长限制。</p></section>
+<footer><a href="/shore.html">回看 v4 与 v5 的上岸检查</a><a href="http://127.0.0.1:8655/water.html?run=seed42-terrain-v6&amp;node=6068&amp;island=1&amp;day=85&amp;seconds=27000&amp;station=4">候选开局水系 3D ↗</a>
+<a href="/channel-data/report.json">测线、源包及全部读数 ↗</a></footer></main></body></html>

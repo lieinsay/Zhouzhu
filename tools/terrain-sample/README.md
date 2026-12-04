@@ -1,5 +1,26 @@
 # 6068 群 1 号岛的地形与水系验收
 
+## v6 河槽跨日复核
+
+v6 作为未通过枯水验收的基线保留。第 72 天原位中段几乎干涸，主槽位置的重复验证尚不能证明平常或枯水时有足够宽深的河流。
+
+在[原机位河槽跨日对比](http://127.0.0.1:8654/channel.html?day=85&section=23900)选历日和跨谷线。左栏默认选退回的 v5，开局也可切换到 v4。两侧都用原相机和完整正水深。虚线是同一世界坐标的断面，黄点是实测主方向流量的中点。地面高程、实际湿宽和过流集中程度分别读数。游戏包与[开局三维水系](http://127.0.0.1:8655/water.html?run=seed42-terrain-v6&node=6068&island=1&day=85&seconds=27000&station=4)读取同一套岩土和天气。
+
+源天气第 85 天降水 63.16 mm。继承构造生长期谷地、按同层岩体的原生土地产流范围核算成熟阶段的化学损失后，原画幅内深过 1 cm 的湿面由 29.49 减到 8.62 公顷，5～20 cm 的浅水由 24.46 减到 2.00 公顷。X=23900 m 的跨谷线位置固定，开局净流量由 6.26 变为 6.67 m³/s，中间八成水量的跨度由约 455 变为 40 m。偏低来水的第 79 天和雨后第 94 天分别约 27、32 m，这三天的过流中点相差约 6 m。第 72 和 74 天该处地表净流量很小。第 74 天是基准全岛产流指标的中位来水日，源天气的产流强弱与当时某条河里的流量有时间差。这些结果限于实测日期。开局西段 X=23800 m 的八成过流仍跨 325 m，其中有分开的过水带。
+
+开局独立细档在中段量到约 39 m，流量 6.46 m³/s，中点与粗档差约 2 m。原 120 m 窗的地面总高差为 2.29 / 2.58 m。新湿岸仍有另一排规则齿形。在实测的水边取 165 个位置，构造期风化前后 6.25 m 短剖面起伏由 3.2 mm 升为 22.1 cm，成熟地面为 12.1 cm，中位覆土 0.59 m。这部分继承误差仍影响整体验收。完整开局群包为 40.32 MB，v5 为 39.84 MB。季节观测与细档放在开发目录。
+
+用 `tools/terrain-view/Start-Web.ps1 -Channel` 与 `tools/terrain-sample/Start-Web.ps1 -Channel` 启动两个本机服务。按 Rider 配置构建制包器后，在生成器目录运行下列命令可独立复算。v4、v5 的参考群目录需对应前两次样板。
+
+```powershell
+$py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
+& $py core/build.py --test --extension-dir ../../build/terrain-sample-v6/native
+& $py ../../tools/terrain-sample/prepare.py --channel
+& $py ../../tools/terrain-sample/prepare.py --channel-fine
+& $py ../../tools/terrain-sample/verify_channel.py
+& $py ../../tools/terrain-sample/verify.py --channel --web-only --days 85 --terrain-url http://127.0.0.1:8654
+```
+
 ## 上方锯齿与河湖岸冲淤
 
 v5 已退回。上方岸坡改善，开局主流扩散为大片浅水。以下 v4、v5 源包与网页保留作诊断基准。
