@@ -371,7 +371,7 @@ isl::WeatherYear group_weather_year(const GenConfig &cfg, uint64_t seed, int nod
 
 bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &p_out_dir, const std::string &p_lod_dir, const std::string &p_config_file,
         GenStatus *p_status, double p_p0, double p_p1, GroupTimes &r_times, std::string &r_error, const std::vector<double> &p_lod_resolutions,
-        double p_calendar_day, int p_watershed_island, const std::string &p_checkpoint) {
+        double p_calendar_day, int p_watershed_island, const std::string &p_checkpoint, bool p_previous_weather_year) {
     const GenConfig &cfg = p_planet.config;
     const int64_t n_nodes = int64_t(p_planet.world.islands.n());
     if (p_node < 0 || p_node >= n_nodes) {
@@ -381,6 +381,8 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
     const double span = p_p1 - p_p0;
     const double t0 = now_s();
     try {
+        if (p_previous_weather_year && !cfg.generates_watersheds())
+            throw std::invalid_argument("前期天气需要精细岛群的水文配置");
         if (!p_checkpoint.empty() && p_watershed_island<0)
             throw std::invalid_argument("恢复水情检查点需要指定一座精细岛");
         if (p_status) {
@@ -433,13 +435,14 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
             report_island(island, "地貌加密 " + std::to_string(refinement) + " 倍，已演化 " + std::to_string(int64_t(years)) + " 年");
         };
         options.receive_watershed_bed = [&meta, &dir, &save, &extended_weather, &cfg, &weather_checksum, &report_island,
-                &formation,&p_checkpoint,direct,t0,p_calendar_day, p_node, p_status](const isl::Group &group, const isl::WatershedBed &bed, const isl::LocalWaterForcing &source) {
+                &formation,&p_checkpoint,direct,t0,p_calendar_day,p_previous_weather_year,p_node,p_status](const isl::Group &group, const isl::WatershedBed &bed, const isl::LocalWaterForcing &source) {
             if (meta.watershed_islands.empty()) {
                 fs::create_directories(dir);
                 save("config.tsv", cfg.text);
                 if (!(p_calendar_day >= 0 && p_calendar_day < std::numeric_limits<int>::max())) throw std::invalid_argument("水文历日无效");
-                if (p_calendar_day >= double(source.rain_mm.size())) {
+                if (p_previous_weather_year || p_calendar_day >= double(source.rain_mm.size())) {
                     extended_weather = source;
+                    if (p_previous_weather_year) isl::attach_previous_weather_year(*extended_weather,group,cfg.island);
                     isl::extend_watershed_weather(*extended_weather,group,cfg.island,size_t(p_calendar_day)+1);
                 }
                 weather_checksum = save("weather.bin", gen_export::watershed_weather_bin(extended_weather ? *extended_weather : source,p_node,cfg));

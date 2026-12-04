@@ -191,6 +191,33 @@ void test_watershed_archive() try {
     time.seep_m_day.assign(isl::LI_COUNT,0.);
     const auto direct=isl::replay_watershed(a,bed.forming_config,weather,time);
     const auto replay=isl::replay_watershed(b,restored.forming_config,forcing,time);
+    {
+        auto prior=weather;
+        prior.antecedent_rain_mm={40.,15.,0.,28.}; prior.antecedent_temp_c={-5.,-3.,8.,10.};
+        const auto archive=gen_export::watershed_weather_bin(prior,17,config);
+        const auto unpacked=gen_export::read_watershed_weather(reinterpret_cast<const uint8_t*>(archive.data()),archive.size(),17,config);
+        check(archive.substr(0,4)=="ZWW2" && wx.substr(0,4)=="ZWW1" && forcing.antecedent_rain_mm.empty() &&
+                unpacked.antecedent_rain_mm==prior.antecedent_rain_mm && unpacked.antecedent_temp_c==prior.antecedent_temp_c &&
+                unpacked.rain_mm==weather.rain_mm,"归档保留日零之前的真实雨温与原游戏历日");
+        const auto carried=isl::replay_watershed(b,restored.forming_config,unpacked,time);
+        auto chronological=weather;
+        chronological.rain_mm.insert(chronological.rain_mm.begin(),prior.antecedent_rain_mm.begin(),prior.antecedent_rain_mm.end());
+        chronological.temp_c.insert(chronological.temp_c.begin(),prior.antecedent_temp_c.begin(),prior.antecedent_temp_c.end());
+        chronological.start_day=int(prior.antecedent_rain_mm.size());
+        chronological.moment_day=chronological.start_day+time.day;
+        chronological.moment_seconds=time.seconds;chronological.end_at_moment=true;
+        chronological.resolve_surface=false;chronological.source_passages=true;
+        chronological.finite_pipes=carried.passages;chronological.seep_m_day=time.seep_m_day;
+        const auto witness=isl::local_water(carried.terrain,chronological,restored.forming_config,{},0.,time.max_step_seconds);
+        check(carried.water.moment_day==time.day && carried.water.moment_stage==witness.moment_stage &&
+                carried.water.moment_volume==witness.moment_volume && carried.water.moment_flow==witness.moment_flow &&
+                carried.water.input>replay.water.input,"前期积雪与慢流逐日接续的水量和原生长日历一致");
+        prior.antecedent_temp_c.pop_back();
+        try {
+            gen_export::watershed_weather_bin(prior,17,config);
+            check(false,"长度不一致的历史雨温须拒绝制包");
+        } catch(const std::invalid_argument&) { check(true,"拒绝不成对的前期天气"); }
+    }
     check(direct.water.input>0 && replay.water.input==direct.water.input && replay.water.outlet==direct.water.outlet &&
             replay.water.moment_volume==direct.water.moment_volume && replay.water.moment_flow==direct.water.moment_flow &&
             replay.water.moment_stage==direct.water.moment_stage && replay.water.moment_low==direct.water.moment_low,

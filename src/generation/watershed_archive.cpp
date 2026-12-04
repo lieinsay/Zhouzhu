@@ -212,13 +212,26 @@ std::string watershed_weather_bin(const isl::LocalWaterForcing &weather, int64_t
     put_series(raw,weather.rain_mm);
     put_series(raw,weather.temp_c);
     put_series(raw,weather.reference_temp_c);
+    weather.validate_antecedent();
+    if (!weather.antecedent_rain_mm.empty()) {
+        put_series(raw,weather.antecedent_rain_mm);
+        put_series(raw,weather.antecedent_temp_c);
+        return pack("ZWW2",group,config,raw);
+    }
     return pack("ZWW1",group,config,raw);
 }
 isl::LocalWaterForcing read_watershed_weather(const uint8_t *data, size_t size, int64_t group, const GenConfig &config) {
-    Reader r(data,size,"ZWW1",group,config);
+    const bool history = data && size >= 4 && std::memcmp(data,"ZWW2",4)==0;
+    Reader r(data,size,history ? "ZWW2" : "ZWW1",group,config);
     isl::LocalWaterForcing w;
     w.day_seconds = r.number(); w.climate_rain_mm = r.number(); w.reference_height_m = r.number(); w.lapse_c_km = r.number();
     w.rain_mm = r.series(); w.temp_c = r.series(); w.reference_temp_c = r.series();
+    if (history) {
+        w.antecedent_rain_mm = r.series();
+        w.antecedent_temp_c = r.series();
+        if (w.antecedent_rain_mm.empty()) throw std::invalid_argument("水文归档缺少开局前的天气");
+        w.validate_antecedent();
+    }
     r.finish();
     if (!(w.day_seconds>0 && w.climate_rain_mm>0) || w.rain_mm.empty() || w.rain_mm.size()!=w.temp_c.size() ||
             w.reference_temp_c.empty() || std::any_of(w.rain_mm.begin(),w.rain_mm.end(),[](double v){return v<0;}))

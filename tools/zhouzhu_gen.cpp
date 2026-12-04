@@ -5,6 +5,7 @@
 //   zhouzhu_gen group --config <config.tsv> --seed N --nodes a,b,c --out-root <目录> [--lod-dir <粗版目录>]   （一批：行星层只算一回，包在 <目录>/<节点>/）
 //   group 加 --lod-layout <已有 lods.bin>，按每群原有的远景档位从成熟床面重采样。未给 --lod-dir 时，远景随岛群包保存。
 //   单群可用 --watershed-island N --watershed-checkpoint <state-N.bin> 从匹配的床面、天气和历日继续制包。
+//   group --previous-weather-year 1 用同群前一年的降水与温度初始化积雪及快、慢产流库存。
 //   zhouzhu_gen lods  --config <config.tsv> --seed N --nodes a,b,c --lod-dir <粗版目录>
 //   zhouzhu_gen world --config <config.tsv> --seed N --world <世界目录> [--calendar-day <出生群的历日>]
 //   zhouzhu_gen planet --config <config.tsv> --seed N --out <目录>   （只写 planet.bin / lods.bin / weather.bin，同新建世界时的行星包）
@@ -164,6 +165,7 @@ int main(int argc, char **argv) {
     }
     if (a.count("--watershed-checkpoint") && (cmd != "group" || !a.count("--node") || a.count("--nodes") ||
             !a.count("--watershed-island") || a["--watershed-checkpoint"].empty())) return usage();
+    if (a.count("--previous-weather-year") && (cmd != "group" || a["--previous-weather-year"] != "1")) return usage();
     std::string text;
     if (!a.count("--config") || !gen_core::read_file(a["--config"], text)) {
         std::fprintf(stderr, "读不了配置 %s\n", a.count("--config") ? a["--config"].c_str() : "（没给 --config）");
@@ -241,7 +243,7 @@ int main(int argc, char **argv) {
             auto generate = [&](gen_core::GenStatus *status) {
                 return gen_core::make_group(*ps, node, out, a.count("--lod-dir") ? a["--lod-dir"] : std::string(),
                     a["--config"], status, 0.0, 1.0, t, error, resolutions, calendar_day, selected_island,
-                    a.count("--watershed-checkpoint") ? a["--watershed-checkpoint"] : std::string());
+                    a.count("--watershed-checkpoint") ? a["--watershed-checkpoint"] : std::string(), a.count("--previous-weather-year")!=0);
             };
             bool ok;
             if (selected_island>=0) {
