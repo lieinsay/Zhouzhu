@@ -126,7 +126,8 @@ def attach_refinement(record,scratch,output):
 
 
 def physical_receipt(folder,run,cross,reach,reference,year_days,output):
-    row=json.loads((folder/"days.json").read_bytes())["72:27000"]
+    rows=json.loads((folder/"days.json").read_bytes())
+    row=rows["72:27000"]
     from skyisle_gen import _core
     kernel=file_sha(Path(_core.__file__))
     mode=row["initial_condition"]
@@ -147,6 +148,18 @@ def physical_receipt(folder,run,cross,reach,reference,year_days,output):
         old=row["reach"]["sections"][x]
         np.testing.assert_allclose([s["east_m3s"],s["west_m3s"]],[old["east_m3s"],old["west_m3s"]],rtol=1e-12)
     trial=dict(lead_days=row["physical_lead_days"],identity=row["identity"],reach=measured)
+    opening=rows.get("85:27000")
+    if opening and "wet_area_1cm_m2" in opening:
+        if opening["identity"]!=row["identity"] or (opening["calendar_day"],opening["seconds"])!=(85,MORNING):
+            raise ValueError("开局观察与同一前史试算不符")
+        s=opening["reach"]["sections"]["23900"]
+        trial["opening"]=dict(day=85,seconds=MORNING,wet_area_1cm_m2=opening["wet_area_1cm_m2"],net_m3s=s["east_m3s"]-s["west_m3s"])
+    tomorrow=rows.get("73:27000")
+    if tomorrow and tomorrow["interval_start_day"]==72+MORNING/run.forcing["day_seconds"]:
+        budget=tomorrow["ground"]
+        if tomorrow["identity"]!=row["identity"] or abs(budget["residual"])>1e-6:
+            raise ValueError("隔日水账与前期库存不符")
+        trial["next_day_budget"]={k:budget[k] for k in ("initial","final","input","surface_in","surface_out","ground_in","ground_out","evap","seep","residual")}
     if trial["lead_days"]==year_days:
         from shore_maps import ShoreMaps
         from verify_shores import CENTER

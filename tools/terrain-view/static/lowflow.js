@@ -154,6 +154,14 @@ fetch('/lowflow-data/report.json').then(r=>{
     el('yearImages').hidden=false;
     sourceImage(el('landYearCompare'),'land-72',data.land.days[72].map_sha256);
     sourceImage(el('yearCompare'),'year-72',yearTrial.map_sha256);
+    if(yearTrial.next_day_budget) {
+      const b=yearTrial.next_day_budget;
+      el('yearBudget').hidden=false;
+      el('yearBudget').textContent='把完整上一年的存水带入以后，第 72 天到次日 07:30，这段河谷从四周流入 '+fmt(b.surface_in,0)+
+        ' 立方米，流出 '+fmt(b.surface_out,0)+' 立方米，区内泉口回补 '+fmt(b.ground_in,1)+' 立方米，渗入有记录通路 '+fmt(b.ground_out,1)+' 立方米。';
+      if(yearTrial.opening)el('yearBudget').textContent+='同一次回放到了第 85 天，画内深过 1 厘米的湿面为 '+
+        fmt(yearTrial.opening.wet_area_1cm_m2/10000,2)+' 公顷，中段净过流 '+signedFlow(yearTrial.opening.net_m3s)+'。';
+    }
   }
   if(data.independent_fine) {
     const fine=data.independent_fine,f=fine.sections['23900'],c=data.land.days[72].sections['23900'];

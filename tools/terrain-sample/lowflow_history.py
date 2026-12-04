@@ -206,6 +206,7 @@ def replay(sample, dest, mode, last, daily, lead=None):
             surface = run.surface(frame)
             observed = survey.observe(surface,frame)
             row["reach"] = reach.observe(surface["depth"],frame["moment_flow"],observed)
+            row["wet_area_1cm_m2"] = observed["wet_m2"]["0.01"]
             row["springs"] = measured_springs(run.topo,result,centers,inside,end-start)
             if day-offset in (48,60,72,74,79,85,94):
                 save_arrays(dest/f"day{day-offset}.npz",**frame,bed_id=run.bed_sha,weather_id=run.weather_sha,

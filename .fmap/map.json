@@ -14343,8 +14343,8 @@
       "type": "extend",
       "date": "2026-12-04",
       "title": "回放开局前的雨雪并在原河段量枯水",
-      "summary": "群天气包接续上年真实雨雪。6068 岛 1 第 72 天原断面为 109 升/秒、34.5 米贯通湿宽、最深 14.5 厘米。两个实际时刻的游戏包和网页源水面逐字节核对。两档溢口等高，第一形成时段同柱落沙为 67.47 / 8.73 厘米，细档深过半米仅约 6.2 平方米。输沙分配的分辨率和常流性仍待核验。",
-      "commits": "生成器 1f2bc2d、f8d0166，主库 9c0da89、06d9d42、1b9a17b、90565b2",
+      "summary": "群天气包接续上年真实雨雪。6068 岛 1 第 72 天原断面为 109 升/秒、34.5 米贯通湿宽、最深 14.5 厘米。两个实际时刻的游戏包和网页源水面逐字节核对。地表与地下提前运行 28 天或 336 天，枯水中段均约 138 升/秒。两档溢口等高，第一形成时段同柱落沙为 67.47 / 8.73 厘米，细档深过半米仅约 6.2 平方米。输沙分配的分辨率和常流性仍待核验。",
+      "commits": "生成器 1f2bc2d、f8d0166，主库 9c0da89、06d9d42、1b9a17b、90565b2、b611228",
       "chain": "island-terrain-review",
       "nodes": ["island-terrain-view", "island-watershed-source", "skyisle-core", "island-water-view"],
       "info": {"created": [], "reused": ["island-water-view"], "updated": ["island-terrain-view","island-watershed-source","skyisle-core"]}

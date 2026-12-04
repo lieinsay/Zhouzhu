@@ -21,8 +21,9 @@
 <div class="plotKey"><span class="old">原开局</span><span class="water">接入上年雨雪</span></div>
 <svg id="inflowChart" viewBox="0 0 860 158" role="img" aria-labelledby="chartDescription" style="width:100%;max-width:960px"><title id="chartDescription">第 49 至 73 天实际地表来水</title></svg><p id="dailyResult"></p></div>
 <div class="scroll"><table><thead><tr><th>历日</th><th>连续无雨</th><th>原开局净流量</th><th>接入雨雪后净流量</th><th>接入后最深</th><th>接入后流过 200 米</th></tr></thead><tbody id="history"></tbody></table></div></section>
-<section class="panel" id="carryPanel" hidden><h2>再让地下和地表也经历上一季</h2><p>沿用同一年的降水和温度，通过整岛真实水流，逐日把河床、湖洼和各处地下存水带到第 0 天。</p>
+<section class="panel" id="carryPanel" hidden><h2>把开局前河湖和地下的存水也算进去</h2><p>各行都接续同一份上年雨雪，只改变河湖和地下的起算日期。这里用同一组连续观测的停点做对照。页首主表按游戏直接跳日取样。</p>
 <div class="scroll"><table><thead><tr><th>地表与地下预运行</th><th>第 72 天净流量</th><th>断面最深</th><th>深过 1 厘米连续宽</th><th>流过 200 米</th></tr></thead><tbody id="physical"></tbody></table></div>
+<p id="yearBudget" hidden></p>
 <details id="yearImages" hidden><summary>看第 72 天两种地表与地下库存的原位图</summary><div class="maps">
 <figure><figcaption>接入上年雨雪</figcaption><img id="landYearCompare" loading="lazy" alt="接续上年雨雪的原位河槽"></figure>
 <figure><figcaption>地表与地下也经历完整上一年</figcaption><img id="yearCompare" loading="lazy" alt="带入上一年实际存水的原位河槽"></figure></div></details></section>
