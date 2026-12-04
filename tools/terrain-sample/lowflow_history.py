@@ -213,6 +213,8 @@ def replay(sample, dest, mode, last, daily, lead=None):
         rows[f"{day-offset}:{int(seconds)}"] = row
         save_json(summary_path,rows)
         save_arrays(path,**state)
+        if mode=="full" and ((day==offset and seconds==0.) or (day==offset+72 and seconds==MORNING)):
+            save_arrays(dest/f"day{day-offset}-full-state.npz",**state)
         run.restore(state)
         start=end
         print(mode,day-offset,seconds,flush=True)

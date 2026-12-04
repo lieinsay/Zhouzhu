@@ -60,7 +60,7 @@ if __name__=="__main__":
     work=ROOT/"build/dry-season-6068"
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--weather",type=Path,default=work/"groups/6068/watershed/weather.bin")
-    ap.add_argument("--output",type=Path,default=work/"verified-observations/small-island.json")
+    ap.add_argument("--output",type=Path,default=work/"source-observations/small-island.json")
     ap.add_argument("--native",type=Path,default=work/"native")
     opt=ap.parse_args()
     opt.output.parent.mkdir(parents=True,exist_ok=True)

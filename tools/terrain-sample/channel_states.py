@@ -55,20 +55,22 @@ class RiverRun:
             initial_active=state["active"].tolist(),initial_volumes=state["moment_volume"].copy(),
             initial_head_hi=state["moment_stage"].copy(),initial_head_lo=state["moment_low"].copy())
 
-    def read(self,day):
-        path=self.cache/f"day{day}.npz"
+    def read(self,day,directory=None,seconds=27000.):
+        path=(directory or self.cache)/f"day{day}.npz"
         if not path.is_file():return None
         with np.load(path,allow_pickle=False) as data:
             if not {"bed_id","weather_id","day"}<=set(data.files):
                 return None
-            if str(data["bed_id"])!=self.bed_sha or str(data["weather_id"])!=self.weather_sha or int(data["day"])!=day:
+            if (str(data["bed_id"])!=self.bed_sha or str(data["weather_id"])!=self.weather_sha or
+                    int(data["day"])!=day or float(data.get("seconds",27000.))!=seconds):
                 raise ValueError(f"{path} 的床面、天气或时间戳不符")
             return {k:data[k] for k in data.files}
 
-    def save(self,day,state):
-        self.cache.mkdir(parents=True,exist_ok=True)
-        path=self.cache/f"day{day}.npz"
-        with tempfile.NamedTemporaryFile(dir=self.cache,delete=False) as stream:
+    def save(self,day,state,directory=None):
+        directory=directory or self.cache
+        directory.mkdir(parents=True,exist_ok=True)
+        path=directory/f"day{day}.npz"
+        with tempfile.NamedTemporaryFile(dir=directory,delete=False) as stream:
             temp=Path(stream.name)
             try:
                 np.savez_compressed(stream,**state,bed_id=self.bed_sha,weather_id=self.weather_sha,day=day)
@@ -79,15 +81,67 @@ class RiverRun:
         try:os.replace(temp,path)
         finally:temp.unlink(missing_ok=True)
 
-    def days(self,dates):
+    def solve(self,day,seconds):
+        day_seconds=self.forcing["day_seconds"]
+        accepted={}
+        def capture(at,hi,volume,active,step,lo,t):
+            if abs((at-day)*day_seconds+t-seconds)<1e-6:accepted.update(active=active.copy(),step=step)
+        forcing=dict(self.forcing,moment_day=day,moment_seconds=seconds)
+        result=self.mesh.water(forcing,self.config,[],max_step_seconds=self.flat["num"]["local.max_water_step_s"],
+                               day_frame=capture)
+        if (result["moment_day"],result["moment_seconds"])!=(day,seconds) or accepted.get("step",0.)<=0.:
+            raise ValueError("原生水力积分未到达登记历日")
+        pipes=result["finite_pipes"];patches=[p.get("final_patch_m3",[]) for p in pipes]
+        return dict(ends=np.asarray([[p["inlet_node"],p["spring_node"]] for p in pipes],dtype=int).reshape(-1,2),
+            stocks=np.asarray([p["final_m3"] for p in pipes]),offsets=np.r_[0,np.cumsum(list(map(len,patches)))].astype(int),
+            patches=np.asarray([v for group in patches for v in group]),seconds=seconds,**accepted,
+            **{k:result[k] for k in ("moment_stage","moment_low","moment_volume","moment_flow")})
+
+    def midnight(self,day,directory):
+        boundary=self.read(day,directory,0.)
+        if boundary is not None:
+            self.restore(boundary)
+            return
+        prior=next((d for d in range(day-1,-1,-1) if (directory/f"day{d}.npz").is_file()),None)
+        if prior is not None:
+            self.restore(self.read(prior,directory,0.))
+        else:
+            for key in ("start_day","start_seconds","initial_step_seconds","initial_active","initial_volumes","initial_head_hi","initial_head_lo"):
+                self.forcing.pop(key,None)
+            for pipe in self.pipes:
+                pipe.pop("initial_m3",None)
+                pipe.pop("initial_patch_m3",None)
+        at=prior or 0
+        # Cap the size of each native diagnostic result. The solver already
+        # lands at midnight, including on days that are never observed.
+        span=14
+        while at<day:
+            stop=min(at+span,day)
+            try:
+                state=self.solve(stop,0.)
+            except MemoryError:
+                if stop-at<=1:raise
+                span=max(1,(stop-at)//2)
+                print("从最近的午夜库存重试",at,"每次天数",span,flush=True)
+                continue
+            # The kernel reconstructs edge fluxes from the compensated heads.
+            # Midnight snapshots resume the solve. Morning frames retain their measured fluxes.
+            del state["moment_flow"]
+            self.save(stop,state,directory)
+            self.restore(dict(state,day=stop))
+            at=stop
+            print("已保存日界水量",stop,flush=True)
+
+    def days(self,dates,*,independent_mornings=False):
         from skyisle_gen.web.water_source import published_frame
         from audit_shape import read_config
         if list(dates)!=sorted(set(dates)):
             raise ValueError("同一条回放的观测日期须按时间递增")
+        midnight=self.cache/"midnight"
         for day in dates:
             cached=self.read(day)
             if cached is not None:
-                if "step" in cached:self.restore(cached)
+                if "step" in cached and not independent_mornings:self.restore(cached)
                 yield day,cached
                 continue
             if day>=85 and self.checkpoint_day==85.3125:
@@ -98,21 +152,13 @@ class RiverRun:
                 self.save(day,frame)
                 yield day,frame
                 continue
-            accepted={}
-            def capture(at,hi,volume,active,step,lo,seconds):
-                if at==day and seconds==27000.:accepted.update(active=active.copy(),step=step)
-            self.forcing.update(moment_day=day,moment_seconds=27000.)
-            result=self.mesh.water(self.forcing,self.config,[],max_step_seconds=self.flat["num"]["local.max_water_step_s"],
-                                   day_frame=capture)
-            if (result["moment_day"],result["moment_seconds"])!=(day,27000.) or accepted.get("step",0.)<=0.:
-                raise ValueError("原生水力积分未到达登记历日")
-            pipes=result["finite_pipes"];patches=[p.get("final_patch_m3",[]) for p in pipes]
-            state=dict(ends=np.asarray([[p["inlet_node"],p["spring_node"]] for p in pipes],dtype=int),
-                stocks=np.asarray([p["final_m3"] for p in pipes]),offsets=np.r_[0,np.cumsum(list(map(len,patches)))].astype(int),
-                patches=np.asarray([v for group in patches for v in group]),**accepted,
-                **{k:result[k] for k in ("moment_stage","moment_low","moment_volume","moment_flow")})
+            if independent_mornings:
+                # Midnight is already an obligatory solver stop. A morning
+                # observation branches from it and never becomes next day's input.
+                self.midnight(day,midnight)
+            state=self.solve(day,27000.)
             self.save(day,state)
-            self.restore(dict(state,day=day))
+            if not independent_mornings:self.restore(dict(state,day=day))
             yield day,state
 
     def surface(self,frame):
