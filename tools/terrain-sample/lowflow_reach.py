@@ -38,7 +38,8 @@ def section_widths(profile, eligible=None):
                 strips[-1][1:] = [hi, last == 1 and min(b,d) > depth]
             else:
                 strips.append([lo, hi, last == 1 and min(b,d) > depth])
-    return dict(max_depth_m=peak, longest_wet_m={
+    band=max(spans[DEPTHS_M[0]],key=lambda strip:strip[1]-strip[0],default=None)
+    return dict(max_depth_m=peak,band_1cm_z_m=None if band is None else band[:2],longest_wet_m={
         str(d): max((hi-lo for lo,hi,_ in strips), default=0.) for d,strips in spans.items()})
 
 
@@ -55,7 +56,7 @@ def reachable(adjacent, starts):
 
 
 class ReachSurvey:
-    """Trace within the measured rectangle; no route through a point or across dry ground."""
+    """Trace positive-width, directionally flowing contacts inside the measured rectangle."""
     def __init__(self, topo, sections):
         triangles = topo["triangles"]
         geometry = topo["xyz"][:, (0,2)][triangles[:, :3]]

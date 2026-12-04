@@ -7709,7 +7709,8 @@ void test_dev_manual() {
           "开发手册提供河湖岸原位对比和真实水系的入口");
     check(manual_text.find("tools/terrain-view/Start-Web.ps1 -Channel")!=std::string::npos &&
           manual_text.find("跨谷断面")!=std::string::npos && manual_text.find("枯水期水从哪里来")!=std::string::npos &&
-          manual_text.find("-PreviousWeather")!=std::string::npos, "手册提供同一河槽跨日测流与前期雨雪的操作入口");
+          manual_text.find("-PreviousWeather")!=std::string::npos && manual_text.find("trace_lowflow_column.py")!=std::string::npos,
+          "手册提供同一河槽跨日测流、前期雨雪和岩土柱阶段复核的操作入口");
     std::ifstream studio_help(std::string(ZHOUZHU_SOURCE_DIR) + "/docs/CONTENT-STUDIO.md", std::ios::binary);
     const std::string studio_text((std::istreambuf_iterator<char>(studio_help)), std::istreambuf_iterator<char>());
     const std::string studio_command = "python tools/content-studio/server.py";

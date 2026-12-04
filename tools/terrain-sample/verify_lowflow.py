@@ -53,10 +53,6 @@ def measure(which, archive, dates, output, scratch, package=None):
             np.testing.assert_array_equal(run.forcing["antecedent_"+key],previous[key][:year])
     elif len(history):
         raise ValueError("空开局对照含有前期天气")
-    # Published v6 already has exact restart inventories at the two budget dates.
-    # Reuse them in a case-specific cache. Dates in between follow the native solve.
-    if which=="empty":
-        run.cache=SAMPLE/"channel-states/after"
     camera = json.loads(CAMERA.read_bytes())
     cross = ValleySections(run.topo,camera)
     reach = ReachSurvey(run.topo,cross)
@@ -65,14 +61,15 @@ def measure(which, archive, dates, output, scratch, package=None):
     observation = dict(bed_sha256=run.bed_sha,weather_sha256=run.weather_sha,kernel_sha256=kernel_sha,
                        calendar_days_per_year=year,previous_days=len(history),previous_rain_mm=sum(history),
                        area_m2=float(areas[inside].sum()),island_area_m2=float(areas.sum()),
-                   days={},rain_mm=rain[:year].tolist(),seconds=MORNING)
+                   sampling="midnight_branches",days={},rain_mm=rain[:year].tolist(),seconds=MORNING)
     target = scratch/(which+".json")
     if target.is_file():
         prior=json.loads(target.read_bytes())
-        if prior["bed_sha256"]==run.bed_sha and prior["weather_sha256"]==run.weather_sha and prior.get("kernel_sha256")==kernel_sha:
+        if (prior["bed_sha256"]==run.bed_sha and prior["weather_sha256"]==run.weather_sha and
+                prior.get("kernel_sha256")==kernel_sha and prior.get("sampling")==observation["sampling"]):
             observation["days"].update(prior["days"])
     output.mkdir(parents=True,exist_ok=True)
-    for day,frame in run.days(dates):
+    for day,frame in run.days(dates,independent_mornings=True):
         surface=run.surface(frame)
         observed=cross.observe(surface,frame)
         row=reach.observe(surface["depth"],frame["moment_flow"],observed)
@@ -99,14 +96,63 @@ def measure(which, archive, dates, output, scratch, package=None):
                                        row["budget"]["ground_out"],rtol=1e-10,atol=1e-7)
         if day in MAP_DAYS:
             name=f"{which}-{day}"
-            if which=="land":
-                ShoreMaps(output,name,camera,CENTER).add(0,run.topo,surface,views=("frame",),layers=("water",))
-            image=(output/(name+"-frame-water.png") if which=="land" else
-                   ROOT/f"tools/terrain-view/evidence/channel/after-{day}-frame-water.png")
+            ShoreMaps(output,name,camera,CENTER).add(0,run.topo,surface,views=("frame",),layers=("water",))
+            image=output/(name+"-frame-water.png")
             row["map_sha256"]=file_sha(image)
         observation["days"][str(day)]=row
         save_json(target,observation)
         print(which,day,row["sections"]["23900"],row["routes"]["0.01"],flush=True)
+
+
+def attach_refinement(record,scratch,output):
+    path=scratch/"fine-day72.json"
+    if not path.is_file():return
+    item=json.loads(path.read_bytes())
+    candidate=record["land"]
+    finer=SAMPLE/"fine/groups/6068/watershed/bed-1.bin"
+    if (item["day"]!=72 or item["seconds"]!=MORNING or item["weather_sha256"]!=candidate["weather_sha256"] or
+            item["kernel_sha256"]!=candidate["kernel_sha256"] or item["bed_sha256"]!=file_sha(finer) or
+            item["map_sha256"]!=file_sha(output/"fine-72-frame-water.png")):
+        raise ValueError("加密床面的水情与原样板天气或观测时刻不符")
+    if "deep_point" in item:
+        from shore_maps import ShoreMaps
+        camera=json.loads(CAMERA.read_bytes());x0,y0,x1,y1=camera["rect"]
+        p=item["deep_point"];xz=[p["x_m"],p["z_m"]]
+        projection=ShoreMaps(output,"",camera,np.asarray(xz))
+        for side in (p["coarse"],p["fine"]):
+            h=side["bed_m"] if side["stage_m"] is None else side["stage_m"]
+            side["screen_fraction"]=(projection.screen(np.array([[xz[0],h,xz[1]]]),False)[0]/[x1-x0,y1-y0]).tolist()
+    record["independent_fine"]=item
+
+
+def physical_receipt(folder,run,cross,reach,reference,year_days,output):
+    row=json.loads((folder/"days.json").read_bytes())["72:27000"]
+    from skyisle_gen import _core
+    kernel=file_sha(Path(_core.__file__))
+    mode=row["initial_condition"]
+    if (not (mode=="full" or (mode=="weather" and row["physical_lead_days"]==0)) or
+            row["calendar_day"]!=72 or row["seconds"]!=MORNING or row["bed_sha256"]!=run.bed_sha or
+            row["weather_sha256"]!=reference["weather_sha256"] or row.get("kernel_sha256")!=kernel or
+            not np.isclose(row["island_area_m2"],reference["island_area_m2"],rtol=1e-12)):
+        raise ValueError("前期地表及地下库存观测与整岛原机位不符")
+    with np.load(folder/"day72.npz",allow_pickle=False) as state:
+        if (str(state["bed_id"])!=run.bed_sha or str(state["weather_id"])!=row["weather_sha256"]
+                or int(state["day"])!=72 or float(state["seconds"])!=MORNING):
+            raise ValueError("前期回放的完整时刻帧与登记不符")
+        frame={k:state[k] for k in ("moment_volume","moment_stage","moment_flow")}
+    surface=run.surface(frame)
+    measured=reach.observe(surface["depth"],frame["moment_flow"],cross.observe(surface,frame))
+    if measured["routes"]!=row["reach"]["routes"]:raise ValueError("前期回放的湿带连通与登记不符")
+    for x,s in measured["sections"].items():
+        old=row["reach"]["sections"][x]
+        np.testing.assert_allclose([s["east_m3s"],s["west_m3s"]],[old["east_m3s"],old["west_m3s"]],rtol=1e-12)
+    trial=dict(lead_days=row["physical_lead_days"],identity=row["identity"],reach=measured)
+    if trial["lead_days"]==year_days:
+        from shore_maps import ShoreMaps
+        from verify_shores import CENTER
+        ShoreMaps(output,"year-72",json.loads(CAMERA.read_bytes()),CENTER).add(0,run.topo,surface,views=("frame",),layers=("water",))
+        trial["map_sha256"]=file_sha(output/"year-72-frame-water.png")
+    return trial
 
 
 def assemble(output,scratch,physical,daily_pair,dates):
@@ -120,13 +166,17 @@ def assemble(output,scratch,physical,daily_pair,dates):
         raise ValueError("所选历日缺少配对实测或原位对照图")
     for row in (a,b):
         row["days"]={str(d):row["days"][str(d)] for d in sorted(set(dates))}
+        if row.get("sampling")!="midnight_branches":
+            raise ValueError("正式对照需要使用从游戏源时间取出的早晨观测")
     for kind in ("empty","land"):
         group=(SAMPLE if kind=="empty" else WORK)/"groups/6068"
         folder=group/"watershed";row=record[kind]
         if row["weather_sha256"]!=file_sha(folder/"weather.bin") or row["bed_sha256"]!=file_sha(folder/"bed-1.bin"):
             raise ValueError("水情包不匹配，无法登记对照")
         for day in MAP_DAYS:
-            image=(ROOT/f"tools/terrain-view/evidence/channel/after-{day}-frame-water.png" if kind=="empty" else output/f"land-{day}-frame-water.png")
+            image=output/f"{kind}-{day}-frame-water.png"
+            if kind=="empty" and not image.is_file():
+                image=ROOT/f"tools/terrain-view/evidence/channel/after-{day}-frame-water.png"
             if file_sha(image)!=row["days"][str(day)]["map_sha256"]:raise ValueError("原机位图与登记的实测帧不符")
         row.update(generator=json.loads((group/"stamp.json").read_bytes())["generator"]["commit"],
                    checkpoint_sha256=file_sha(folder/"state-1.bin"),weather_bytes=(folder/"weather.bin").stat().st_size,
@@ -137,6 +187,13 @@ def assemble(output,scratch,physical,daily_pair,dates):
         if list(witness.values())!=[b["bed_sha256"],b["weather_sha256"],b["checkpoint_sha256"]]:
             raise ValueError("连续积分留下的检查点与独立重建的床面、天气及库存不符")
         record["checkpoint_reproduction_sha256"]=witness
+    views=scratch/"three-d.json"
+    if views.is_file():
+        witness=json.loads(views.read_bytes())
+        if (witness["bed_sha256"]!=b["bed_sha256"] or witness["weather_sha256"]!=b["weather_sha256"]
+                or witness["kernel_sha256"]!=b["kernel_sha256"]):
+            raise ValueError("三维同源校验与本次采样不符")
+        record["three_d"]=witness
     shared=min(len(a["rain_mm"]),len(b["rain_mm"]))
     if shared<=max(map(int,a["days"])) or a["rain_mm"][:shared]!=b["rain_mm"][:shared]:
         raise ValueError("观测日期的天气记录没有逐日对齐")
@@ -144,26 +201,6 @@ def assemble(output,scratch,physical,daily_pair,dates):
         row["rain_mm"]=row["rain_mm"][:max(map(int,a["days"]))+1]
     run,cross=load_sample()
     reach=ReachSurvey(run.topo,cross)
-    def check_paths(row,path,weather_id,day):
-        if all("through" in g for g in row["sections"].values()):return
-        if row.get("sampling") and min(s["max_depth_m"] for s in row["sections"].values())<.01:
-            for s in row["sections"].values():
-                s["through"]={k:{"max_depth_m":0.,"longest_wet_m":{d:0. for d in row["routes"]}} for k in ("east","west")}
-            return
-        with np.load(path,allow_pickle=False) as state:
-            if (str(state["bed_id"])!=run.bed_sha or str(state["weather_id"])!=weather_id or
-                    int(state["day"])!=day or float(state.get("seconds",MORNING))!=MORNING):
-                raise ValueError("连通河宽复测的时刻帧与所选源包不同")
-            frame={k:state[k] for k in ("moment_volume","moment_stage","moment_flow")}
-        surface=run.surface(frame)
-        checked=reach.observe(surface["depth"],frame["moment_flow"],cross.observe(surface,frame))
-        if checked["routes"]!=row["routes"]:raise ValueError("连通河宽与登记通路不一致")
-        for x,cut in checked["sections"].items():
-            np.testing.assert_allclose([cut["east_m3s"],cut["west_m3s"]],[row["sections"][x]["east_m3s"],row["sections"][x]["west_m3s"]],rtol=1e-12)
-            row["sections"][x]["through"]=cut["through"]
-    for name,cache in (("empty",SAMPLE/"channel-states/after"),("land",scratch/"states/land"/b["kernel_sha256"])):
-        for day,row in record[name]["days"].items():
-            check_paths(row,cache/f"day{day}.npz",record[name]["weather_sha256"],int(day))
     continuous=scratch/"dry-daily.json"
     if daily_pair:
         series=dict(bed_sha256=a["bed_sha256"],weather_sha256=a["weather_sha256"],days=list(range(49,74)),identities={})
@@ -194,19 +231,25 @@ def assemble(output,scratch,physical,daily_pair,dates):
                 or item["weather_sha256"]!=file_sha(bed.parent/"weather.bin") or item["history_weather_sha256"]!=b["weather_sha256"]):
             raise ValueError("副岛控制样本与源包不符")
         record["small_island"]=item
-    record["physical_history"]=[]
-    for folder in physical:
-        rows=json.loads((folder/"days.json").read_bytes())
-        row=rows["72:27000"]
-        kernels=[p for p in (SAMPLE/"native").glob("_core.*") if p.suffix in (".pyd",".so")]
-        if (row["initial_condition"]!="full" or row["calendar_day"]!=72 or row["seconds"]!=MORNING or
-                row["bed_sha256"]!=a["bed_sha256"] or row["weather_sha256"]!=a["weather_sha256"] or
-                len(kernels)!=1 or file_sha(kernels[0])!=row.get("kernel_sha256") or
-                not np.isclose(row["island_area_m2"],a["island_area_m2"],rtol=1e-12)):
-            raise ValueError("前期地表及地下库存观测与整岛原机位不符")
-        check_paths(row["reach"],folder/"day72.npz",a["weather_sha256"],72)
-        record["physical_history"].append(dict(lead_days=row["physical_lead_days"],identity=row["identity"],reach=row["reach"]))
+    attach_refinement(record,scratch,output)
+    record["physical_history"]=[physical_receipt(folder,run,cross,reach,a,b["calendar_days_per_year"],output) for folder in physical]
     record["physical_history"].sort(key=lambda r:r["lead_days"])
+    # World Z and camera-space coordinates are linear along each source edge.
+    # Divide by camera depth only after locating the measured wet endpoint.
+    camera=json.loads(CAMERA.read_bytes())
+    yaw,pitch=camera["yaw"],camera["pitch"]
+    s,c=np.sin(yaw),np.cos(yaw);t,v=np.sin(pitch),np.cos(pitch)
+    axes=np.array([[c,0.,-s],[-s*t,v,-c*t],[-s*v,-t,-c*v]])
+    x0,y0,x1,y1=camera["rect"]
+    focal=(y1-y0)*.5/np.tan(np.radians(camera["vertical_fov_degrees"]*.5))
+    record["projected_cuts"]={}
+    for x,(faces,_,_,_) in cross.cuts.items():
+        ids=np.unique(run.topo["faces"][faces,2:])
+        pts=run.topo["xyz"][ids]
+        pts=pts[np.argsort(pts[:,2])]
+        u,v,d=((pts-camera["eye"])@axes.T).T
+        if np.any(d<=0):raise ValueError("跨谷线经过相机背面")
+        record["projected_cuts"][str(x)]=np.column_stack((pts[:,2],focal*u/(x1-x0),-focal*v/(y1-y0),d)).tolist()
     from skyisle_gen.web.water_source import Archive,published_bed
     bed=published_bed(Archive(run.folder/"bed-1.bin",b"ZWB1",6068,run.signature),1,run.flat)
     weather=calendar(run,SAMPLE,3)
@@ -228,7 +271,7 @@ if __name__=="__main__":
     ap.add_argument("--group",type=Path,help="独立生成的完整游戏岛群包")
     ap.add_argument("--days",type=int,nargs="+",default=DATES)
     ap.add_argument("--output",type=Path,default=OUT)
-    ap.add_argument("--scratch",type=Path,default=WORK/"verified-observations")
+    ap.add_argument("--scratch",type=Path,default=WORK/"source-observations")
     ap.add_argument("--physical",type=Path,action="append",default=[],help="整岛水力预运行输出目录，可登记多个预运行时长")
     ap.add_argument("--daily-pair",type=Path,nargs=2,metavar=("EMPTY","WEATHER"),help="从两份整岛回放重建连续零降水期的逐日水账")
     args=ap.parse_args()

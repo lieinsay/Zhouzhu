@@ -53,6 +53,7 @@
 // tools/terrain-sample/Start-Web.ps1 -Shores 进入对应三维水系，按第 85 天 07:30 的水情复核。
 // tools/terrain-view/Start-Web.ps1 -Channel 显示河槽跨日对比。选择历日和跨谷断面，点“水深”或“裸地形”核对主流位置、过流宽度与两岸湿面。
 // “枯水期水从哪里来”可在同一断面对照上年雨雪、连续湿宽和两百米河段贯通情况。tools/terrain-sample/Start-Web.ps1 -PreviousWeather 打开带前期天气的水情。
+// 地形调查台的“加密后，这段河有多深”按同坐标比较岩面、覆土和落沙阶段。trace_lowflow_column.py --build 在 Rider 开发环境生成独立的只读单柱观测程序。
 // tools/terrain-sample/Start-Web.ps1 -Channel 提供同一候选开局的三维河湖。
 // tools/terrain-view/Start-Web.ps1 启动本机岛屿地形调查台。观察位置可选反馈直角、覆土曲线和露岩坡折。
 // 同机位切换源床面、曲面试验和高程差；选取剖面后在地面点两次，测局部出口使用 200 米调查窗。

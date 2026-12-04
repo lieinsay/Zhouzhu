@@ -10,7 +10,15 @@
 
 24 小时水账采用当日 07:30 至次日 07:30 的全岛物理积分。曲线另按午夜至午夜累计，第 49 至 73 天共 25 个完整无雨日。四周流入、流出分别累计，回流再次穿过边界也计入交换量。地下去向由真实水量交换边的储水编号和出泉单元配对，泉口流量含整个储水区的补给。[实测数据及源包指纹](../terrain-view/evidence/lowflow/report.json)
 
-第 72 至 73 天 07:30，登记河段收到的地表越界来水从 4.41 立方米增加到 10,844.69 立方米。进入有记录的地下通路的水也从 49.26 增至 623.22 立方米，两个开局的区内泉口回补都为零。第 72 天中段实测净流量约 0.111 立方米/秒，连续过流湿宽 34.56 米、最深 14.54 厘米。独立的连续日历回放得 0.111 立方米/秒、34.57 米、14.54 厘米。
+第 72 至 73 天 07:30，登记河段收到的地表越界来水从 4.41 立方米增加到 10,776.44 立方米。进入有记录的地下通路的水也从 49.26 增至 627.79 立方米，两个开局的区内泉口回补都为零。第 72 天中段源时刻的净流量为 109.12 升/秒，深过 1 厘米的贯通水带宽 34.52 米，断面最深 14.50 厘米。向西 100 米的贯通水带深处为 1.15 米，向东 100 米为 0.30 米。三维页的相机定位点在这一天为干地。
+
+首轮逐晨接续会让观察时刻进入下一日的自适应步长。第 72 天区内地表库存与三维单次跳日相差 4.63 立方米。改成从自然午夜分支取样后，第 72 天和开局第 85 天两套入口的 217,414 个单元库存及地表进出量、蓄水体、地形与实际湿面负载均逐字节相同。
+
+独立加密只改变调查窗的网距。按相同的 69、70、71、72 天上午连续停点复核，中段从 12.5 米到 6.25 米档，净流量为 110.77 / 78.33 升/秒，过水宽 34.56 / 40.76 米，最深 14.54 / 65.24 厘米。细档最深点位于 X=23900、Z=−32312.5 米。同坐标的床面降低 62.21 厘米，水面降低 1.72 厘米。下方均为石灰岩，岩面降低 4.94 厘米，覆盖层少 57.27 厘米，其中登记的河积物少 52.66 厘米。深过半米的连片水面占 6.23 平方米，八个三角形中只有一个源顶点深过半米。两档床面文件为 21.21 / 27.68 MB。这个点的河床精度尚未收敛。[同坐标的两张原位图](http://127.0.0.1:8656/lowflow.html?day=72&section=23900#finePanel)
+
+两套重新编译的只读阶段观测逐字节重现各自的完整床面。该柱登记时两档岩面相同、覆土为零。第一时段的风化、下切、河岸侧蚀及陆面输沙结束时，覆土均为 5.46 厘米。此处床面至溢口的高差均为 73.77 厘米。节点代表面积为 104.17 / 26.04 平方米，沿当时水路分到这里的年均地表水量为 470,110 / 75 立方米，整个形成时段输入此节点的固体泥沙为 572,173 / 1.55 立方米。粗档的水流单元填满了自身 67.50 厘米的加权可容空间，细档自身截留 9.94 厘米。与邻近水底分配后，初拟厚度为 73.77 / 25.29 厘米，连通低地重分配后实际落下 67.47 / 8.73 厘米。这次落床拉开了 58.74 厘米覆土差，该时段随后进行的沙洲与湖岸处理在这根柱上没有改变厚度。第二时段风化出现 4.94 厘米岩面差。
+
+在最终床面上，对圈中点周围固定的 100 × 100 米方窗做三角面裁切积分，粗细档河积物体积为 1,011.39 / 796.29 立方米，平均厚度为 10.11 / 7.96 厘米。单柱 52.66 厘米的河积物厚差比同一公顷的平均厚差大得多。下一项需核对形成期输沙通路在这片区域内的位置与承载宽度，再决定哪里值得保存更细的河床。
 
 把地表和地下库存也从上年最后 28 天开始实算，到第 72 天相同断面为 137.6 升/秒、35.43 米宽、最深 15.54 厘米。1 厘米深的水带仍贯通全段，30 厘米深的水带在河段内中断。该试算使用与候选包逐值相同的上年雨温，检查点逐块保留孔隙存水。这个对照单独登记为开发实测。
 
@@ -24,12 +32,30 @@
 & $py ../../tools/terrain-sample/verify_lowflow.py empty
 & $py ../../tools/terrain-sample/verify_lowflow.py land
 & $py ../../tools/terrain-sample/lowflow_island_control.py
+& $py ../../tools/terrain-sample/verify_lowflow_views.py
 & $py ../../tools/terrain-sample/verify_lowflow.py assemble
 ```
 
 `lowflow_history.py --mode full --output <独立目录>` 可用同群前一年的天气，从上年第一天开始积分地表、通道及各块孔隙的实际库存。加 `--lead-days 28` 可单独检查上年最后一个月的地表与地下预运行。两种情况均保留整个上年的陆地产流记忆。中途停止时，重跑同一命令可从匹配内核、雨温、地形及起算日期的完整检查点接续。对 `verify_lowflow.py assemble` 传入 `--physical <目录>` 可登记已抵达第 72 天的对照。
 
 要重建整段无雨期曲线，用 `lowflow_history.py` 的 `--mode empty` 和 `--mode weather` 分别输出到两个独立目录。两者均须算到第 74 天或更晚，再将两个目录依次传入 `verify_lowflow.py assemble --daily-pair <空开局> <有前期雨雪>`。
+
+源时间复测以午夜作为接续点。原核在这里切换当日天气，每个 07:30 的观察从对应午夜分出，随后继续使用午夜的完整库存推进日期。制包时已登记的第 85 天开局直接读检查点。已有 v6 独立细档时，可在组装前运行 `lowflow_refinement.py`，把同一场旱期在两档真实床面上复查。
+
+要重做单根岩土柱的阶段记录，在[已核对的 Rider 编译环境](../../docs/BUILD-RIDER.md)构建 `zhouzhu_gen_cli`，然后在项目根执行下列命令。只读观测记录当前成形器的源码指纹，每档都须逐字节重现该档的成熟床面，才接收中间数据。
+
+```powershell
+$study = "$PWD/build/dry-season-6068"
+& $py tools/terrain-sample/trace_lowflow_column.py --output "$study/column-tool/column.cpp" --build
+foreach ($grade in 'coarse','fine') {
+    $base = if ($grade -eq 'fine') { 'build/terrain-sample-v6/fine' } else { 'build/terrain-sample-v6' }
+    $dest = "$study/supply-runs/$grade"
+    $env:ZHOUZHU_COLUMN_TRACE = [IO.Directory]::CreateDirectory("$dest/columns").FullName
+    & "$study/column-tool/column.exe" group --config "$base/groups/6068/watershed/config.tsv" --seed 42 --node 6068 --watershed-island 1 --out "$dest/6068" --lod-layout game/planet/seed42/lods.bin --calendar-day 0
+    if ($LASTEXITCODE) { throw "单柱观测失败 $grade" }
+}
+& $py tools/terrain-sample/lowflow_refinement.py --stage-source coarse "$study/supply-runs/coarse/columns" "$study/supply-runs/coarse/6068" --stage-source fine "$study/supply-runs/fine/columns" "$study/supply-runs/fine/6068"
+```
 
 ## v6 河槽跨日复核
 

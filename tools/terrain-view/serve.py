@@ -386,6 +386,7 @@ class Catalog:
         self.shore_controls=[]
         self.channel_review=False
         self.lowflow_review=False
+        self.lowflow_shared_images={}
         pair=(self.entries.get((REFORMED,6068,1)),self.entries.get((SHORES,6068,1)))
         receipt=SHORE_EVIDENCE/'report.json'
         if all(pair) and receipt.is_file():
@@ -421,6 +422,13 @@ class Catalog:
                         if hashlib.file_digest(stream,'sha256').hexdigest()!=row[key]:return False
                 return True
             self.lowflow_review=all(matches_water(e,evidence[k]) for e,k in zip(pair,('empty','land'),strict=True))
+            if self.lowflow_review:
+                for day in evidence["map_days"]:
+                    original=CHANNEL_EVIDENCE/f"after-{day}-frame-water.png"
+                    if original.is_file():
+                        with original.open("rb") as stream:checksum=hashlib.file_digest(stream,"sha256").hexdigest()
+                        if checksum==evidence["empty"]["days"][str(day)]["map_sha256"]:
+                            self.lowflow_shared_images[f"empty-{day}-frame-water.png"]=original
         # A change in any other formation setting would confound this comparison.
         before=self.entries.get((DEFAULT,6068,1));after=self.entries.get((REFORMED,6068,1))
         if before and after and before['seed']==after['seed']==42:
@@ -478,9 +486,15 @@ def handler(catalog):
                     name=parsed.path.removeprefix('/lowflow-data/')
                     if name=='report.json':
                         return self.send(200,'application/json; charset=utf-8',(LOWFLOW_EVIDENCE/name).read_bytes())
-                    if re.fullmatch(r'(empty|land)-(72|79|85)-frame-water\.png',name):
-                        asset=(CHANNEL_EVIDENCE/name.replace('empty-','after-',1) if name.startswith('empty-') else LOWFLOW_EVIDENCE/name)
-                        return self.send(200,'image/png',asset.read_bytes())
+                    if name in ('fine-72-frame-water.png','year-72-frame-water.png') or re.fullmatch(r'(empty|land)-(72|79|85)-frame-water\.png',name):
+                        asset=LOWFLOW_EVIDENCE/name
+                        if not asset.is_file() and name in catalog.lowflow_shared_images:
+                            asset=catalog.lowflow_shared_images[name]
+                        payload=asset.read_bytes()
+                        requested=parse_qs(parsed.query).get("sha",[])
+                        if requested and requested!=[hashlib.sha256(payload).hexdigest()]:
+                            return self.send(409,'text/plain; charset=utf-8','原位图已更新，请重新载入实测记录'.encode())
+                        return self.send(200,'image/png',payload)
                 if parsed.path.startswith('/shore-data/') and catalog.shore_review:
                     name=parsed.path.removeprefix('/shore-data/')
                     if name=='report.json':

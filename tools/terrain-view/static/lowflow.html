@@ -6,13 +6,14 @@
 <main><section class="heading"><div><h1>枯水期水从哪里来</h1><p>原河岸机位 · 同一张床面 · 每天 07:30</p></div>
 <a class="open" id="waterView" href="http://127.0.0.1:8657/water.html?run=seed42-terrain-v6-history&amp;node=6068&amp;island=1&amp;day=72&amp;seconds=27000&amp;station=4">打开当日三维水系 ↗</a></section>
 <section class="panel"><div class="tools"><label>观测日 <select id="day"></select></label><strong id="rain"></strong></div>
-<div class="maps" id="maps"><figure><figcaption>原开局 <small>第 0 天从空库存起算</small></figcaption><img id="emptyMap" alt="原开局的实际水深"></figure>
-<figure><figcaption>接入上年雨雪 <small>地表与地下通路同样从空库存起算</small></figcaption><img id="landMap" alt="同一机位接入前期雨雪后的实际水深"></figure></div>
+<div class="maps" id="maps"><figure><figcaption>原开局 <small>第 0 天从空库存起算</small></figcaption><div class="measuredMap"><img id="emptyMap" alt="原开局的实际水深"><canvas id="emptyCut" aria-hidden="true"></canvas></div></figure>
+<figure><figcaption>接入上年雨雪 <small>地表与地下通路同样从空库存起算</small></figcaption><div class="measuredMap"><img id="landMap" alt="同一机位接入前期雨雪后的实际水深"><canvas id="landCut" aria-hidden="true"></canvas></div></figure></div>
 <div class="foot" id="mapKey"><div id="depthLegend"><span><i style="--c:#d1e6df"></i>薄水</span><span><i style="--c:#a5d9cd"></i>1 厘米</span><span><i style="--c:#63bbb9"></i>10 厘米</span><span><i style="--c:#298398"></i>1 米</span></div></div>
+<label id="markToggle" class="measureToggle"><input id="showCut" type="checkbox" checked> 显示测线与深过 1 厘米的贯通水带（橙线）</label>
 <p id="status" role="status">正在核对两份源包…</p></section>
 <section class="panel"><div class="tools"><h2>河有多宽、多深</h2><label>跨谷测线 <select id="cut"></select></label></div>
 <div class="scroll"><table><thead><tr><th>同一时刻</th><th>净流量</th><th>断面最深</th><th>贯通水带连续宽<br>深过 1 厘米</th><th>贯通水带连续宽<br>深过 30 厘米</th><th>200 米河段<br>深过 1 厘米且有过流</th></tr></thead><tbody id="widths"></tbody></table></div>
-<p>沿每条相邻湿边核对流向，只量能从河段一端流到另一端的连续水带。断面最深处也可能落在孤立水洼里。</p></section>
+<p id="alongRiver"></p><p>沿每条相邻湿边核对流向，只量能从河段一端流到另一端的连续水带。断面最深处也可能落在孤立水洼里。</p></section>
 <section class="panel"><div class="tools"><h2>这 24 公顷的水去了哪里</h2><label>连续 24 小时 <select id="budgetDay"></select></label></div>
 <div class="scroll"><table><thead><tr><th>立方米</th><th>原开局</th><th>接入上年雨雪</th></tr></thead><tbody id="ledger"></tbody></table></div><p id="spring"></p></section>
 <section class="panel"><h2>枯水能维持多久</h2>
@@ -21,6 +22,14 @@
 <svg id="inflowChart" viewBox="0 0 860 158" role="img" aria-labelledby="chartDescription" style="width:100%;max-width:960px"><title id="chartDescription">第 49 至 73 天实际地表来水</title></svg><p id="dailyResult"></p></div>
 <div class="scroll"><table><thead><tr><th>历日</th><th>连续无雨</th><th>原开局净流量</th><th>接入雨雪后净流量</th><th>接入后最深</th><th>接入后流过 200 米</th></tr></thead><tbody id="history"></tbody></table></div></section>
 <section class="panel" id="carryPanel" hidden><h2>再让地下和地表也经历上一季</h2><p>沿用同一年的降水和温度，通过整岛真实水流，逐日把河床、湖洼和各处地下存水带到第 0 天。</p>
-<div class="scroll"><table><thead><tr><th>地表与地下预运行</th><th>第 72 天净流量</th><th>断面最深</th><th>深过 1 厘米连续宽</th><th>流过 200 米</th></tr></thead><tbody id="physical"></tbody></table></div></section>
+<div class="scroll"><table><thead><tr><th>地表与地下预运行</th><th>第 72 天净流量</th><th>断面最深</th><th>深过 1 厘米连续宽</th><th>流过 200 米</th></tr></thead><tbody id="physical"></tbody></table></div>
+<details id="yearImages" hidden><summary>看第 72 天两种地表与地下库存的原位图</summary><div class="maps">
+<figure><figcaption>接入上年雨雪</figcaption><img id="landYearCompare" loading="lazy" alt="接续上年雨雪的原位河槽"></figure>
+<figure><figcaption>地表与地下也经历完整上一年</figcaption><img id="yearCompare" loading="lazy" alt="带入上一年实际存水的原位河槽"></figure></div></details></section>
 <section class="panel" id="otherIsland" hidden><h2>同一场天气落到另一座岛上</h2><p id="otherResult"></p></section>
-<footer><a href="/lowflow-data/report.json">两份源包指纹与原始读数 ↗</a></footer></main></body></html>
+<section class="panel" id="finePanel" hidden><h2>加密后，这段河有多深</h2><p id="fineResult"></p><p id="fineBed"></p><p id="formationCause" hidden></p>
+<details><summary>看第 72 天同机位的两档地形</summary><div class="maps">
+<figure><figcaption>12.5 米网距 <small>圆圈定位同一根岩土柱</small></figcaption><div class="measuredMap"><img id="coarseCompare" loading="lazy" alt="常规网距的枯水河槽"><i id="coarsePoint" class="columnMark" hidden aria-hidden="true"></i></div></figure>
+<figure><figcaption>6.25 米网距</figcaption><div class="measuredMap"><img id="fineCompare" loading="lazy" alt="独立加密床面的枯水河槽"><i id="finePoint" class="columnMark" hidden aria-hidden="true"></i></div></figure></div></details>
+<details id="stagePanel" hidden><summary>核对圈中岩土柱在生成过程中的覆土厚度</summary><p id="stageInputs"></p><div class="scroll"><table><thead><tr><th>原生形成阶段</th><th>12.5 米网距</th><th>6.25 米网距</th></tr></thead><tbody id="stageRows"></tbody></table></div></details></section>
+<footer><a href="/lowflow-data/report.json">两份源包指纹与原始读数 ↗</a><span id="checkedViews"></span></footer></main></body></html>
