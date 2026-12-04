@@ -3669,7 +3669,7 @@
     {
       "id": "island-watershed-source",
       "label": "岛群河床与水情",
-      "detail": "原生岸线固定岛形，构造走向两侧的层面互验区域褶皱。两份早期岩面在共同覆盖范围内按初始覆土和母岩柱岩量登记露岩。每座岛从同一初态演化河床、松散层和湖盆，按逐日天气求实际历日的水头、库存及有向流量。",
+      "detail": "原生岸线固定岛形，构造走向两侧的层面互验区域褶皱。两份早期岩面在共同覆盖范围内按初始覆土和母岩柱岩量登记露岩。每座岛从同一初态演化河床、松散层和湖盆，按逐日天气求实际历日的水头、库存及有向流量。群级天气包可带上一年雨温，接续积雪、快流和慢流。",
       "tag": "生成数据",
       "evidence": "seed42 的 8000 群、254,092 座岛均有完整陆地方格，原生岸线与流域初态逐格相符。第 85 天 07:30，6320 原湖位深 10.51 米，3773 原湖位深 19.33 米。偏干的 seed2026 6312 两处原盆均可排水。6068 原岩顶在两档网格上相差 4.4 厘米，沙岸位置随分辨率变化。正式包包含 6 群 245 座岛的成熟地貌和水情。7914 的完整按需生成与离线生成有 35 个数据文件逐字节相同。 四岛离线图可核对单岛轮廓、地形分水岭、流向与同日实水。四岛的 6,220,306 个成熟地形顶点均可追到岛缘，偏干 6312 的薄水网格纹保留供目视判断。",
       "sources": [
@@ -3735,7 +3735,7 @@
     {
       "id": "island-terrain-view",
       "label": "岛屿地形调查台",
-      "detail": "从本机岩土包选岛。同机位比较源床面、开局及跨日水深，沿固定跨谷线核对流量、主流位置与湿宽，也可取点、画线、切水位或检查局部出口。",
+      "detail": "从本机岩土包选岛。同机位比较源床面、开局及跨日水深，沿固定跨谷线核对流量、主流位置与湿宽，也可取点、画线、切水位或检查局部出口。枯水对照可查流过整段的连续水带和 24 小时水量收支，追到实际的出泉位置。",
       "tag": "开发工具",
       "evidence": "在原截图上岸，旧版第二阶段风化造成 28 / 14 米的梳齿。修正风化并分别接入河、湖岸冲淤后，同一段岸坡在两档网距的短剖面偏差降至 0.49 / 0.25 毫米。原湖内测点失去蓄水条件，120 米窗内新粗细档高差分别为 19.8 / 1.8 厘米，平坦程度仍待复核。第85天的实际水深与分类可在原机位叠放。",
       "sources": [
@@ -3747,7 +3747,9 @@
         "tools/terrain-view/evidence/shore/report.json",
         "tools/terrain-sample/verify_shores.py",
         "tools/terrain-sample/verify_channel.py",
-        "tools/terrain-view/evidence/channel/report.json"
+        "tools/terrain-view/evidence/channel/report.json",
+        "tools/terrain-view/evidence/lowflow/report.json",
+        "tools/terrain-sample/verify_lowflow.py"
       ],
       "since": "e140"
     }
@@ -14329,6 +14331,17 @@
       "title": "保留构造期谷地并跨日核对主流位置",
       "summary": "退回 v5 的大片浅水，在同岩层的原生调查范围内守恒分配化学补给。中段暴雨八成过流宽度由 455 米降至 40 米，细档为 39 米。五个真实历日保留低流与露床。新湿岸仍有一段构造期风化留下的规则齿形。",
       "commits": "生成器 81f49bd，主库 b7601c4、9e76007",
+      "chain": "island-terrain-review",
+      "nodes": ["island-terrain-view", "island-watershed-source", "skyisle-core", "island-water-view"],
+      "info": {"created": [], "reused": ["island-water-view"], "updated": ["island-terrain-view","island-watershed-source","skyisle-core"]}
+    },
+    {
+      "id": "e145",
+      "type": "extend",
+      "date": "2026-12-04",
+      "title": "回放开局前的雨雪并在原河段量枯水",
+      "summary": "群天气包可接入上一年的真实雨雪。固定床面、当年天气和机位，测断面流量、贯通湿宽、地下去向及逐日水账。6068 岛 1 的第 72 天恢复表面过流，三十厘米深的水带仍未通过全段。常流性待跨年核对。",
+      "commits": "生成器 1f2bc2d、f8d0166，主库 9c0da89",
       "chain": "island-terrain-review",
       "nodes": ["island-terrain-view", "island-watershed-source", "skyisle-core", "island-water-view"],
       "info": {"created": [], "reused": ["island-water-view"], "updated": ["island-terrain-view","island-watershed-source","skyisle-core"]}

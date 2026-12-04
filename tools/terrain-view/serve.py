@@ -29,8 +29,10 @@ DEFAULT = 'terrain-sample-v3'
 REFORMED = 'terrain-sample-v4'
 SHORES = 'terrain-sample-v5'
 CHANNEL = 'terrain-sample-v6'
+HISTORY = 'terrain-sample-v6-history'
 SHORE_EVIDENCE = HERE/'evidence/shore'
 CHANNEL_EVIDENCE = HERE/'evidence/channel'
+LOWFLOW_EVIDENCE = HERE/'evidence/lowflow'
 VERSION = 'hct-cover-profile-2'
 STATIC = {'/': ('index.html','text/html; charset=utf-8'), '/terrain.html': ('index.html','text/html; charset=utf-8'),
           '/terrain.css': ('terrain.css','text/css; charset=utf-8'), '/terrain.js': ('terrain.js','text/javascript; charset=utf-8')}
@@ -38,9 +40,10 @@ STATIC.update({'/shore.html':('shore.html','text/html; charset=utf-8'), '/shore.
                '/shore.css':('shore.css','text/css; charset=utf-8')})
 STATIC.update({'/channel.html':('channel.html','text/html; charset=utf-8'),'/channel.js':('channel.js','text/javascript; charset=utf-8'),
                '/channel.css':('channel.css','text/css; charset=utf-8')})
+STATIC.update({'/lowflow.html':('lowflow.html','text/html; charset=utf-8'),'/lowflow.js':('lowflow.js','text/javascript; charset=utf-8')})
 LABELS = {SHORES:'河湖岸冲淤 · 新床面', REFORMED:'坡面输土后 · 重算床面', DEFAULT:'坡面输土前 · 构造岩面样板', 'terrain-sample':'第一版样板', 'seed42':'剧情行星',
           'shore-weather':'对照 · 只修风化','shore-river':'对照 · 风化与河岸','shore-lake':'对照 · 风化与湖岸',
-          CHANNEL:'河槽复核 · v6 候选'}
+          CHANNEL:'河槽复核 · v6 候选', HISTORY:'同床面 · 前期雨雪'}
 
 
 def native(directory):
@@ -382,6 +385,7 @@ class Catalog:
         self.shore_review=False
         self.shore_controls=[]
         self.channel_review=False
+        self.lowflow_review=False
         pair=(self.entries.get((REFORMED,6068,1)),self.entries.get((SHORES,6068,1)))
         receipt=SHORE_EVIDENCE/'report.json'
         if all(pair) and receipt.is_file():
@@ -405,6 +409,18 @@ class Catalog:
                     return hashlib.file_digest(stream,'sha256').hexdigest()==record[key]['bed_sha256']
             self.channel_review=all(channel_matches(e,k) for e,k in zip(channel_pair,('before','after'),strict=True))
             for entry in channel_pair:entry['channel_review']=self.channel_review
+        receipt=LOWFLOW_EVIDENCE/'report.json'
+        pair=[self.entries.get((key,6068,1)) for key in (CHANNEL,HISTORY)]
+        if all(pair) and receipt.is_file():
+            evidence=json.loads(receipt.read_bytes())
+            def matches_water(entry,row):
+                folder=entry['path'].parent
+                for filename,key in [('bed-1.bin','bed_sha256'),('weather.bin','weather_sha256'),('state-1.bin','checkpoint_sha256')]:
+                    if not (folder/filename).is_file():return False
+                    with (folder/filename).open('rb') as stream:
+                        if hashlib.file_digest(stream,'sha256').hexdigest()!=row[key]:return False
+                return True
+            self.lowflow_review=all(matches_water(e,evidence[k]) for e,k in zip(pair,('empty','land'),strict=True))
         # A change in any other formation setting would confound this comparison.
         before=self.entries.get((DEFAULT,6068,1));after=self.entries.get((REFORMED,6068,1))
         if before and after and before['seed']==after['seed']==42:
@@ -458,6 +474,13 @@ def handler(catalog):
                 if parsed.path in STATIC:
                     name,kind=STATIC[parsed.path]
                     return self.send(200,kind,(HERE/'static'/name).read_bytes())
+                if parsed.path.startswith('/lowflow-data/') and catalog.lowflow_review:
+                    name=parsed.path.removeprefix('/lowflow-data/')
+                    if name=='report.json':
+                        return self.send(200,'application/json; charset=utf-8',(LOWFLOW_EVIDENCE/name).read_bytes())
+                    if re.fullmatch(r'(empty|land)-(72|79|85)-frame-water\.png',name):
+                        asset=(CHANNEL_EVIDENCE/name.replace('empty-','after-',1) if name.startswith('empty-') else LOWFLOW_EVIDENCE/name)
+                        return self.send(200,'image/png',asset.read_bytes())
                 if parsed.path.startswith('/shore-data/') and catalog.shore_review:
                     name=parsed.path.removeprefix('/shore-data/')
                     if name=='report.json':
@@ -473,7 +496,7 @@ def handler(catalog):
                     if re.fullmatch(r'(?:before|after)-(?:(?:72|74|79|85|94)-frame-water|85-frame-ground)\.png',name):
                         return self.send(200,'image/png',(CHANNEL_EVIDENCE/name).read_bytes())
                 if parsed.path=='/api/catalog':
-                    data=dict(service='zhouzhu-terrain',datasets=catalog.datasets,shore_review=catalog.shore_review,shore_controls=catalog.shore_controls,channel_review=catalog.channel_review,
+                    data=dict(service='zhouzhu-terrain',datasets=catalog.datasets,shore_review=catalog.shore_review,shore_controls=catalog.shore_controls,channel_review=catalog.channel_review,lowflow_review=catalog.lowflow_review,
                               default=CHANNEL if catalog.channel_review else REFORMED if (REFORMED,6068,1) in catalog.entries else DEFAULT)
                 elif parsed.path in ('/api/scene','/api/mesh','/api/section','/api/probe','/api/outlet'):
                     q={k:v[-1] for k,v in parse_qs(parsed.query).items()}
@@ -549,6 +572,8 @@ def main():
         roots[SHORES]=ROOT/'build/terrain-sample-v5/groups'
     if not roots[CHANNEL].is_dir():
         roots[CHANNEL]=ROOT/'build/terrain-sample-v6/groups'
+    if not roots[HISTORY].is_dir():
+        roots[HISTORY]=ROOT/'build/dry-season-6068/groups'
     for control in ('weather','river','lake'):
         roots['shore-'+control]=ROOT/'build/terrain-sample-v5/controls'/control/'groups'
     for source in args.groups:

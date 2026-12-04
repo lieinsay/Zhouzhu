@@ -4,10 +4,10 @@
 <link rel="stylesheet" href="/channel.css"><script defer src="/channel.js"></script></head>
 <body><header><div><a href="/">‹ 岛屿地形调查台</a><span>seed 42　/　6068 群　/　1 号岛</span></div></header>
 <main><section class="heading"><div><h1>河槽跨日对比</h1><p>原截图机位　·　每天 07:30　·　同一场天气</p></div>
-<a class="open" href="/?source=terrain-sample-v6&amp;node=6068&amp;island=1&amp;station=upper-bank&amp;mode=base">取样候选床面 ↗</a></section>
+<a class="open" href="http://127.0.0.1:8656/lowflow.html?day=72">枯水期水从哪里来 ↗</a><a class="open" href="/?source=terrain-sample-v6&amp;node=6068&amp;island=1&amp;station=upper-bank&amp;mode=base">取样候选床面 ↗</a></section>
 <section class="panel"><div class="tools"><div class="group" id="dates" aria-label="真实历日">
-<button data-day="72">72 天 · 连续无雨</button><button data-day="74">74 天 · 中位来水日</button><button data-day="79">79 天 · 偏低来水日</button>
-<button data-day="85" aria-pressed="true">85 天 · 开局暴雨</button><button data-day="94">94 天 · 雨后退水</button></div>
+<button data-day="72">第 72 天 · 已无雨 24 天</button><button data-day="74">第 74 天 · 中位来水日</button><button data-day="79">第 79 天 · 偏低来水日</button>
+<button data-day="85" aria-pressed="true">第 85 天 · 开局暴雨</button><button data-day="94">第 94 天 · 雨后退水</button></div>
 <div class="group" aria-label="地表图层"><button data-layer="water" aria-pressed="true">水深</button><button data-layer="ground">裸地形</button></div></div>
 <div class="maps"><figure><figcaption><label>参照 <select id="baseline" aria-label="参照样板"><option value="v5">退回的 v5 浅滩</option><option value="v4">旧河谷 v4 · 开局</option></select></label></figcaption><div class="measuredMap"><img id="before" alt="所选参照的原位图"><canvas id="beforeMarks" aria-hidden="true"></canvas></div></figure>
 <figure><figcaption>v6 <small>主河枯水验收未通过</small></figcaption><div class="measuredMap"><img id="after" alt="枯水验收未通过的 v6 原位图"><canvas id="afterMarks" aria-hidden="true"></canvas></div></figure></div>
