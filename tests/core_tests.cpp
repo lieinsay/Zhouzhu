@@ -7713,6 +7713,8 @@ void test_dev_manual() {
           "手册提供同一河槽跨日测流、前期雨雪和岩土柱阶段复核的操作入口");
     check(manual_text.find("-WholeIsland")!=std::string::npos && manual_text.find("相似水情速查")!=std::string::npos &&
           manual_text.find("Play-Island.cmd")!=std::string::npos, "手册提供整岛历日和同刻游戏验收入口");
+    check(manual_text.find("compact_sample.py")!=std::string::npos && manual_text.find("ZWB3")!=std::string::npos,
+          "手册给出单岛无损紧凑样板入口");
     std::ifstream studio_help(std::string(ZHOUZHU_SOURCE_DIR) + "/docs/CONTENT-STUDIO.md", std::ios::binary);
     const std::string studio_text((std::istreambuf_iterator<char>(studio_help)), std::istreambuf_iterator<char>());
     const std::string studio_command = "python tools/content-studio/server.py";

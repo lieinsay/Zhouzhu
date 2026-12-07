@@ -1,0 +1,27 @@
+{
+  "samples": {
+    "baseline94": {
+      "node": 6068,
+      "island": 1,
+      "day": 94.3125,
+      "canonical_bed_sha256": "63765eccba27b9b61b04ed2a25de849f645d2f0322e79f525f70b8c0dd90f16c",
+      "accepted_state_sha256": "d3c54c3228aa53bdbf906363fe703d2a3c9db9f51a8ef4a454fc6371f3747955",
+      "source_bed_bytes": 21213336,
+      "compact_bed_bytes": 18658538,
+      "source_group_bytes": 40289239,
+      "compact_group_bytes": 37734440
+    },
+    "fine0": {
+      "node": 6068,
+      "island": 1,
+      "day": 0.0,
+      "canonical_bed_sha256": "4d72c984d469cd475e5259059a3369ff06738ebd1314ee6a055bbe612d026677",
+      "accepted_state_sha256": "3d07be17840b59e9e68dcfdcb8b97c0c3d8eee2a47753ba54713959b0375bd1b",
+      "source_bed_bytes": 27594756,
+      "compact_bed_bytes": 21562160,
+      "source_group_bytes": 42181529,
+      "compact_group_bytes": 36148933
+    }
+  },
+  "game_day94_verified_stations": 6
+}

@@ -153,6 +153,11 @@ void test_watershed_archive() try {
         const auto unpacked=gen_export::read_watershed_bed(reinterpret_cast<const uint8_t*>(packed.data()),packed.size(),17,0,compact);
         check(packed.substr(0,4)=="ZWB2" && gen_export::watershed_bed_bin(unpacked,17,config)==bytes,
               "紧凑床面经正式读取器还原后，旧格式每个字节相同");
+        compact.island.num["watershed.predictive_archive"]=1.;
+        const auto predicted=gen_export::watershed_bed_bin(bed,17,compact);
+        const auto restored=gen_export::read_watershed_bed(reinterpret_cast<const uint8_t*>(predicted.data()),predicted.size(),17,0,compact);
+        check(predicted.substr(0,4)=="ZWB3" && gen_export::watershed_bed_bin(restored,17,config)==bytes,
+              "预测压缩经游戏读包器还原后保留每个岩土字段和网格字节");
         const auto raw=synthetic_terrain_bin(41,51,100.,1500.);
         const auto wrapped=gen_export::compact_terrain_bin(std::string(raw.begin(),raw.end()));
         WorldGrid plain,small;

@@ -25,9 +25,38 @@ void put_series(std::string &bytes, const std::vector<double> &values) {
     if (!values.empty()) bytes.append(reinterpret_cast<const char *>(values.data()), values.size() * sizeof(double));
 }
 
+template<class UInt>
+void predict_words(uint8_t *data,size_t count,size_t stride,bool restore) {
+    UInt previous;
+    std::memcpy(&previous,data,sizeof(previous));
+    for(size_t i=1;i<count;++i) {
+        auto* field=data+i*stride;
+        UInt value;
+        std::memcpy(&value,field,sizeof(value));
+        if(restore) {
+            const UInt difference=(value>>1) ^ (UInt(0)-(value&UInt(1)));
+            value=previous+difference;
+            previous=value;
+        }else{
+            const UInt difference=value-previous;
+            previous=value;
+            value=(difference<<1) ^ (UInt(0)-(difference>>(std::numeric_limits<UInt>::digits-1)));
+        }
+        std::memcpy(field,&value,sizeof(value));
+    }
+}
+
+void predict_bed_block(uint8_t *data,size_t length,size_t width,bool restore) {
+    if(width==4){predict_words<uint32_t>(data,length,width,restore);return;}
+    const size_t doubles=width/8;
+    for(size_t i=0;i<doubles;++i)predict_words<uint64_t>(data+8*i,length,width,restore);
+    if(width%8)predict_words<uint32_t>(data+8*doubles,length,width,restore);
+}
+
 // ZWB2 retains all original fields. Adjacent records contribute the same
 // byte lane to a deflate block; counts stay in place to delimit each array.
-void reorder_bed(uint8_t *data,size_t size,bool restore) {
+// ZWB3 predicts the unsigned bit patterns before the same byte shuffle.
+void reorder_bed(uint8_t *data,size_t size,bool restore,bool predict=false) {
     size_t at=2*sizeof(int32_t)+2*sizeof(double)+1+9*sizeof(double);
     auto count=[&]() {
         if (at>size || size-at<4) throw std::invalid_argument("流域列块的数量被截断");
@@ -41,9 +70,11 @@ void reorder_bed(uint8_t *data,size_t size,bool restore) {
         while (n) {
             const size_t length=std::min<size_t>(n,4096);
             block.assign(p,p+length*width);
+            if(predict && !restore)predict_bed_block(block.data(),length,width,false);
             for (size_t b=0;b<width;++b) for (size_t i=0;i<length;++i) {
                 if (restore) p[i*width+b]=block[b*length+i]; else p[b*length+i]=block[i*width+b];
             }
+            if(predict && restore)predict_bed_block(p,length,width,true);
             p+=length*width;n-=length;
         }
     };
@@ -55,7 +86,7 @@ void reorder_bed(uint8_t *data,size_t size,bool restore) {
 }
 
 // 文件头独立于压缩体，读 PCK 和读磁盘均可用同一接口。模型资料使用与 terrain.bin 相同的小端约定。
-std::string pack(const char *magic, int64_t group, const GenConfig &config, const std::string &raw) {
+std::string pack(const char *magic, int64_t group, const GenConfig &config, const std::string &raw,int level=Z_BEST_SPEED) {
     if (config.island_sha1.size() != 40) throw std::invalid_argument("流域数据缺少岛群配置散列");
     std::string result(magic, 4);
     put(result, group);
@@ -65,7 +96,7 @@ std::string pack(const char *magic, int64_t group, const GenConfig &config, cons
     uLongf compressed = compressBound(uLong(raw.size()));
     result.resize(header + compressed);
     if (compress2(reinterpret_cast<Bytef *>(result.data()+header), &compressed,
-            reinterpret_cast<const Bytef *>(raw.data()), uLong(raw.size()), Z_BEST_SPEED) != Z_OK)
+            reinterpret_cast<const Bytef *>(raw.data()), uLong(raw.size()), level) != Z_OK)
         throw std::runtime_error("压缩流域数据失败");
     result.resize(header + compressed);
     return result;
@@ -86,7 +117,8 @@ public:
         if (source_group != group || !raw_size) throw std::invalid_argument("流域数据的岛群编号或长度无效");
         std::string error;
         if (!zlib_inflate(data+header, size-header, payload, raw_size, error)) throw std::invalid_argument(error);
-        if (std::memcmp(magic,"ZWB2",4)==0) reorder_bed(payload.data(),payload.size(),true);
+        const bool predicted=std::memcmp(magic,"ZWB3",4)==0;
+        if (predicted || std::memcmp(magic,"ZWB2",4)==0) reorder_bed(payload.data(),payload.size(),true,predicted);
     }
     template<class T> T read() {
         require(1, sizeof(T));
@@ -145,6 +177,10 @@ std::string watershed_bed_bin(const isl::WatershedBed &bed, int64_t group, const
         put(raw, count32(c.vertices.size()));
         for (int v : c.vertices) put(raw,int32_t(v));
     }
+    if (config.island.get("watershed.predictive_archive",0)!=0) {
+        reorder_bed(reinterpret_cast<uint8_t*>(raw.data()),raw.size(),false,true);
+        return pack("ZWB3",group,config,raw,6);
+    }
     if (config.island.get("watershed.compact_files",0)!=0) {
         reorder_bed(reinterpret_cast<uint8_t*>(raw.data()),raw.size(),false);
         return pack("ZWB2",group,config,raw);
@@ -153,7 +189,10 @@ std::string watershed_bed_bin(const isl::WatershedBed &bed, int64_t group, const
 }
 
 isl::WatershedBed read_watershed_bed(const uint8_t *data, size_t size, int64_t group, int island, const GenConfig &config) {
-    Reader r(data,size,data && size>=4 && std::memcmp(data,"ZWB2",4)==0?"ZWB2":"ZWB1",group,config);
+    const char* magic="ZWB1";
+    if(data && size>=4 && std::memcmp(data,"ZWB2",4)==0)magic="ZWB2";
+    if(data && size>=4 && std::memcmp(data,"ZWB3",4)==0)magic="ZWB3";
+    Reader r(data,size,magic,group,config);
     isl::WatershedBed bed;
     auto &m = bed.terrain;
     m.island = r.read<int32_t>();

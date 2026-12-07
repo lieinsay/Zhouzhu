@@ -6,6 +6,7 @@
 //   group 加 --lod-layout <已有 lods.bin>，按每群原有的远景档位从成熟床面重采样。未给 --lod-dir 时，远景随岛群包保存。
 //   单群可用 --watershed-island N --watershed-checkpoint <state-N.bin> 从匹配的床面、天气和历日继续制包。
 //   group --previous-weather-year 1 用同群前一年的降水与温度初始化积雪及快、慢产流库存。
+//   compact-watershed --config <config.tsv> --node N --watershed-island I --source <watershed目录> --out <新目录>
 //   zhouzhu_gen lods  --config <config.tsv> --seed N --nodes a,b,c --lod-dir <粗版目录>
 //   zhouzhu_gen world --config <config.tsv> --seed N --world <世界目录> [--calendar-day <出生群的历日>]
 //   zhouzhu_gen planet --config <config.tsv> --seed N --out <目录>   （只写 planet.bin / lods.bin / weather.bin，同新建世界时的行星包）
@@ -21,6 +22,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <future>
+#include <filesystem>
 #include <limits>
 #include <map>
 #include <string>
@@ -30,6 +32,7 @@
 #include "generation/gen_export.h"
 #include "generation/py_format.h"
 #include "generation/scipy_edt.h"
+#include "generation/watershed_archive.h"
 #include "skyisle/grid.hpp"
 
 namespace {
@@ -56,8 +59,58 @@ std::vector<int64_t> parse_nodes(const std::string &p_s) {
 }
 
 int usage() {
-    std::fprintf(stderr, "zhouzhu_gen group|lods|world|planet|near-lods --config <config.tsv> --seed N ...（见 tools/zhouzhu_gen.cpp 开头）\n");
+    std::fprintf(stderr, "zhouzhu_gen group|lods|world|planet|near-lods|compact-watershed --config <config.tsv> ...（见 tools/zhouzhu_gen.cpp 开头）\n");
     return 2;
+}
+
+int compact_watershed(const std::map<std::string,std::string>& args,const GenConfig& cfg) {
+    namespace fs=std::filesystem;
+    const auto node_arg=args.find("--node"),island_arg=args.find("--watershed-island");
+    if(node_arg==args.end() || island_arg==args.end() || !args.count("--source") || !args.count("--out"))return usage();
+    auto id=[](const std::string& value,auto& number){
+        const auto r=std::from_chars(value.data(),value.data()+value.size(),number);
+        return r.ec==std::errc{} && r.ptr==value.data()+value.size() && number>=0;
+    };
+    int64_t node;int island;
+    if(!id(node_arg->second,node)||!id(island_arg->second,island))return usage();
+    const fs::path source=fs::u8path(args.at("--source")),target=fs::absolute(fs::u8path(args.at("--out")));
+    if(source.empty() || fs::exists(target))throw std::invalid_argument("水文转码需要一个新的输出目录");
+    const std::string suffix=std::to_string(island)+".bin",bed_file="bed-"+suffix,state_file="state-"+suffix;
+    auto read=[&](const std::string& file){
+        std::string bytes;
+        if(!gen_core::read_file((source/file).u8string(),bytes))throw std::runtime_error("无法读取 "+file);
+        return bytes;
+    };
+    auto data=[](const std::string& bytes){return reinterpret_cast<const uint8_t*>(bytes.data());};
+    auto crc=[&](const std::string& bytes){return gen_export::watershed_checksum(data(bytes),bytes.size());};
+    const auto original=read(bed_file),weather=read("weather.bin"),checkpoint=read(state_file);
+    const auto bed=gen_export::read_watershed_bed(data(original),original.size(),node,island,cfg);
+    gen_export::read_watershed_weather(data(weather),weather.size(),node,cfg);
+    const auto at=skyisle::island::watershed_moment(cfg.island,0,0.);
+    auto state=skyisle::island::prepare_watershed_replay(bed.terrain,bed.forming_config,at);
+    gen_export::restore_watershed_checkpoint(state,data(checkpoint),checkpoint.size(),node,cfg,crc(original),crc(weather));
+    auto encoding=cfg;
+    encoding.island.num["watershed.predictive_archive"]=1.;
+    const auto smaller=gen_export::watershed_bed_bin(bed,node,encoding);
+    const auto bound=gen_export::watershed_checkpoint_bin(state,node,cfg,crc(smaller),crc(weather));
+    fs::create_directories(target.parent_path());
+    fs::path pending=target;
+    pending+=std::string(".pending-")+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    if(!fs::create_directory(pending))throw std::runtime_error("无法建立独立的转码暂存目录");
+    try {
+        std::string error;
+        for(const auto& file:std::vector<std::pair<std::string,const std::string*>>{
+                {bed_file,&smaller},{state_file,&bound},{"weather.bin",&weather},{"config.tsv",&cfg.text}}) {
+            if(!gen_core::write_file((pending/file.first).u8string(),*file.second,error))throw std::runtime_error(error);
+        }
+        fs::rename(pending,target);
+    } catch(...) {
+        std::error_code ignored;
+        for(const auto& name:{bed_file,state_file,std::string("weather.bin"),std::string("config.tsv")})fs::remove(pending/name,ignored);
+        fs::remove(pending,ignored);
+        throw;
+    }
+    return 0;
 }
 
 // lods.bin（export_planet.write_lods / gen_export::lods_bin 的格式）读回成一条条；格距、左上角是 f32，读回再写逐位不变
@@ -176,6 +229,10 @@ int main(int argc, char **argv) {
     if (!parse_gen_config(text, cfg, error)) {
         std::fprintf(stderr, "%s\n", error.c_str());
         return 2;
+    }
+    if(cmd=="compact-watershed") {
+        try {return compact_watershed(a,cfg);}
+        catch(const std::exception& e){std::fprintf(stderr,"%s\n",e.what());return 1;}
     }
     const uint64_t seed = uint64_t(std::atoll(a.count("--seed") ? a["--seed"].c_str() : "42"));
     const double t0 = now_s();

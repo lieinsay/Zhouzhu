@@ -74,7 +74,8 @@ def verify_package(group, config, previous_weather=False):
     if (archive/"config.tsv").read_text("utf-8") != config.decode():
         raise ValueError("水情与制包配置不同")
     crc = []
-    for name, magic in (("bed-1.bin", b"ZWB2"), ("weather.bin", b"ZWW2" if previous_weather else b"ZWW1"), ("state-1.bin", b"ZWC1")):
+    predictive=b"island\tnum\twatershed.predictive_archive\t1.0" in config.splitlines()
+    for name, magic in (("bed-1.bin", b"ZWB3" if predictive else b"ZWB2"), ("weather.bin", b"ZWW2" if previous_weather else b"ZWW1"), ("state-1.bin", b"ZWC1")):
         raw = (archive/name).read_bytes()
         tag, node, signature, length = struct.unpack_from("<4sq40sI", raw)
         if (tag, node, signature.decode()) != (magic, 6068, stamp["run"]["island_sha1"]):
@@ -111,8 +112,7 @@ def publish_web(output, planet_run, group, stamp, reformed=False, shores=False, 
     native = output/"native-final" if (output/"native-final").is_dir() else output/"native"
     if native.is_dir():
         skyisle_gen.__path__.insert(0, str(native))
-    from skyisle_gen.cli import _ctx_from_run, main as skyisle
-    from skyisle_gen.island import with_island_profile, resolve_island_settings
+    from skyisle_gen.cli import main as skyisle
     from skyisle_gen.web.water_source import matches_manifest
     known = json.loads((ROOT/"tools/water-view/sources.json").read_bytes())["runs"]["seed42"]
     if not (planet_run/"manifest.json").is_file():
@@ -122,7 +122,6 @@ def publish_web(output, planet_run, group, stamp, reformed=False, shores=False, 
                 raise RuntimeError("无法重建样板所用行星")
     if not matches_manifest(planet_run/"manifest.json", known):
         raise ValueError("输入与登记的 seed42 行星阶段指纹不符")
-    from overview import write_overview
     review = json.loads((ROOT/"game/terrain_review/terrain_sample_points.json").read_bytes())
     if shores or channel:
         old_name,old_profile=("v6",CHANNEL_PROFILE) if previous_weather else ("v5",SHORE_PROFILE) if channel else ("v4",REFORMED_PROFILE)
@@ -145,6 +144,13 @@ def publish_web(output, planet_run, group, stamp, reformed=False, shores=False, 
     if not (reformed or shores or channel) and PREVIOUS.is_dir():
         previous = verify_package(PREVIOUS, sample_config(PREVIOUS_PROFILE).encode())
         variants.append(("seed42-terrain", PREVIOUS, PREVIOUS_PROFILE, previous, "退回的直接成形样板"))
+    register_variants(output,planet_run,variants,review)
+
+
+def register_variants(output,planet_run,variants,review):
+    from overview import write_overview
+    from skyisle_gen.cli import _ctx_from_run
+    from skyisle_gen.island import with_island_profile,resolve_island_settings
     catalog = {"runs": {}}
     for name, package, profile, identity, label in variants:
         run = output/"web"/name
