@@ -39,7 +39,7 @@ def open_area(points, depth, spill, threshold):
     return result
 
 
-def longest_branch(xz, edges, membership, region):
+def longest_branch(xz, edges, membership, region, *, vertex_ids=False):
     selected=edges[(membership[edges]==region).all(1)]
     parents={};down={};indegree={};length={}
     for u,v in selected.tolist():
@@ -57,7 +57,8 @@ def longest_branch(xz, edges, membership, region):
     end=max(length,key=length.get)
     line=[end]
     while line[-1] in parents:line.append(parents[line[-1]])
-    return xz[line[::-1]]
+    ids=np.asarray(line[::-1],dtype=np.int32)
+    return ids if vertex_ids else xz[ids]
 
 
 def transect(points, depth, spill, origin, tangent):
@@ -94,13 +95,14 @@ def transect(points, depth, spill, origin, tangent):
                 max_depth_m=hit[2] if hit else None)
 
 
-def measure(run, frame):
-    water=run.surface(frame)
+def measure(run, frame, *, water=None, levels=(.01,1.)):
+    if water is None:
+        water=run.surface(frame)
     xyz=run.topo["xyz"];xz=xyz[:,[0,2]]
     indices=run.topo["triangles"][:,:3]
     river=(water["kind"]==1)&(water["depth"].max(1)>0)
     points=xyz[indices[river]];depth=water["depth"][river];spill=water["spill"][river]
-    result=dict(river_area_m2={str(k):open_area(points,depth,spill,k) for k in (.01,1.)},rivers=[])
+    result=dict(river_area_m2={str(k):open_area(points,depth,spill,k) for k in levels},rivers=[])
     for rid,region in enumerate(water["catchments"],1):
         if not region["major_scale"] or region["channel_rank"]<=0:continue
         line=longest_branch(xz,water["channels"],water["vertex_catchment"],rid)

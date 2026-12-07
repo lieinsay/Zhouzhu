@@ -16,9 +16,17 @@ def write_probe(output,x,z):
     observer=r'''
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <string>
 namespace {
 int trace_run=0, trace_node=-1;
+std::map<std::string,int> trace_counts;
+std::string observation_path(int refinement,int epoch,const char* stage,const char* extension) {
+    const std::string stem=std::string(std::getenv("ZHOUZHU_COLUMN_TRACE"))+"/"+std::to_string(trace_run)+"-"+
+        std::to_string(refinement)+"-"+std::to_string(epoch)+"-"+stage;
+    const int sequence=++trace_counts[stem+extension];
+    return stem+(sequence>1?"-"+std::to_string(sequence):"")+extension;
+}
 void start_column_trace(const skyisle::island::LocalMesh& mesh) {
     ++trace_run; trace_node=-1;
     const char* root=std::getenv("ZHOUZHU_COLUMN_TRACE");
@@ -40,8 +48,7 @@ void trace_column(const skyisle::island::LocalMesh& mesh,const skyisle::island::
                   const char* stage,const std::vector<double>* proposal=nullptr) {
     if(trace_node<0)return;
     const auto& v=mesh.nodes.at(size_t(trace_node));
-    const std::string path=std::string(std::getenv("ZHOUZHU_COLUMN_TRACE"))+"/"+std::to_string(trace_run)+"-"+
-        std::to_string(mesh.refinement)+"-"+std::to_string(ledger.steps)+"-"+stage+".bin";
+    const std::string path=observation_path(mesh.refinement,ledger.steps,stage,".bin");
     const double row[]={double(trace_node),v.x,v.z,v.rock,v.soil,ledger.direct_alluvium_m.at(trace_node),
                         proposal?proposal->at(trace_node):std::numeric_limits<double>::quiet_NaN()};
     auto* file=std::fopen(path.c_str(),"wb");
@@ -63,8 +70,24 @@ void trace_column(const skyisle::island::LocalMesh& mesh,const skyisle::island::
         extra=",&distribution.thickness" if proposed else ""
         replace(needle,f'    trace_column(m,ledger,"{tag}"{extra});\n'+needle)
     before("    const bool creep=","initial")
-    before("    const auto count=m.nodes.size();","earlycreep")
+    before('    if (c.get("watershed.shore_weathering",0)!=0 || c.get("watershed.recharge_weathering",0)!=0)',"earlycreep")
     before("    // n=1 stream power","weather")
+    incision='        if (v.soil>0) {'
+    replace(incision,r'''        if(k==trace_node) {
+            double starting_base=0.;
+            route.receivers(k,[&](int j,double fraction) {
+                const bool pond=route.filled[j]-initial[j]>tolerance;
+                starting_base+=fraction*(pond?route.filled[j]:initial[j]);
+            });
+            const double values[]={ground[k],starting_base,base,route.length[k],water.surface_m3yr[k],water.area_power[k],
+                                   loose_rate,p.k[lith[k]]*power,years};
+            const std::string path=observation_path(m.refinement,ledger.steps,"incision",".request");
+            auto* file=std::fopen(path.c_str(),"wb");
+            if(!file)throw std::runtime_error("cannot open incision observation");
+            const auto count=std::fwrite(values,sizeof(double),9,file);const int closed=std::fclose(file);
+            if(count!=9 || closed!=0)throw std::runtime_error("incomplete incision observation");
+        }
+'''+incision)
     before("    // Cutting a divide","incision")
     before("    const auto tubes=submerged_stream_tubes","bankwork")
     before("    auto distribution=lake.bed_increment","dryload")
@@ -72,8 +95,7 @@ void trace_column(const skyisle::island::LocalMesh& mesh,const skyisle::island::
     replace(calculated,calculated+r'''
     if(trace_node>=0) {
         const int k=trace_node;
-        const std::string file=std::string(std::getenv("ZHOUZHU_COLUMN_TRACE"))+"/"+std::to_string(trace_run)+"-"+
-            std::to_string(m.refinement)+"-"+std::to_string(ledger.steps)+"-sediment.supply";
+        const std::string file=observation_path(m.refinement,ledger.steps,"sediment",".supply");
         const double values[]={m.nodes[k].area,p.solid,years,ground[k],sill[k],lake.depth(k),source[k],fill[k],
             distribution.thickness[k],distribution.net_bulk_m3[k],receivers.length[k],tubes[k].width,water.surface_m3yr[k]};
         auto* stream=std::fopen(file.c_str(),"wb");
@@ -82,13 +104,14 @@ void trace_column(const skyisle::island::LocalMesh& mesh,const skyisle::island::
         const int closed=std::fclose(stream);
         if(count!=13 || closed!=0)throw std::runtime_error("incomplete submerged sediment witness");
     }''')
-    before('    if (c.get("watershed.direct_formation",0)>=2)\n        ledger.backwater_reassigned_solid_m3',"basin_candidate",True)
+    before('    if(deltas) {\n        // Probability of retention',"basin_candidate",True)
     before("    for (size_t k=0;k<count;++k) {\n        m.nodes[k].soil+=distribution.thickness[k];","basin_routed",True)
     before("    if(river_banks) {\n        for(const auto& bar:lateral.inner_banks)","basin_fill")
     before('    if(c.get("watershed.lake_banks",0)!=0.)rework_lake_shores',"point_bar")
     before('    if (creep) transport_hillslope_soil(m,c,years*.5,ledger);\n    if (c.get("local.loose_repose"',"lakefill")
     before('    if (c.get("local.loose_repose",0)!=0) local_relax_loose',"latecreep")
-    before("    ledger.max_forming_water_error","repose")
+    last_relax='    if (c.get("local.loose_repose",0)!=0) local_relax_loose(m,c,ledger);'
+    replace(last_relax,last_relax+'\n    trace_column(m,ledger,"repose");')
     output.parent.mkdir(parents=True,exist_ok=True)
     output.write_text(code,encoding="utf8")
 

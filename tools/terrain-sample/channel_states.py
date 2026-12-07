@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import tempfile
+import zlib
 
 import numpy as np
 
@@ -40,6 +41,32 @@ class RiverRun:
         self.forcing=dict(**published_weather(weather),seep_m_day=self.flat["vec"]["local.seep_m_day"],
                           resolve_surface=False,source_passages=True,finite_pipes=self.pipes,evaluation_start_day=0,end_at_moment=True)
         self.response=np.asarray(bed.forming_daily_factors(self.forcing,self.config))
+
+    def published_state(self):
+        from skyisle_gen.web.water_source import Archive
+        from skyisle_gen.web.water_replay import validate_state
+        source=Archive(self.folder/"state-1.bin",b"ZWC1",6068,self.signature)
+        checks=[zlib.crc32((self.folder/n).read_bytes()) for n in ("bed-1.bin","weather.bin")]
+        if source.take("iII")!=(1,*checks):raise ValueError("水力库存与床面或天气不符")
+        day,seconds,step=source.take("idd")
+        if day+seconds/self.forcing["day_seconds"]!=self.checkpoint_day:raise ValueError("水力库存与开局历日不符")
+        state=dict(day=day,seconds=seconds,step=step)
+        for name in ("moment_stage","moment_low","moment_volume","moment_flow"):
+            state[name]=source.array().copy()
+        state["active"]=source.array("<i4").copy()
+        count,=source.take("I")
+        patches=[];ends=[];stocks=[]
+        for i in range(count):
+            seq, inlet, spring, stock=source.take("iiid")
+            if seq!=i:raise ValueError("水力库存中的地下通路次序不符")
+            ends.append((inlet,spring));stocks.append(stock);patches.append(source.array().copy())
+        source.finish()
+        state.update(ends=np.array(ends,dtype=np.int32).reshape(-1,2),stocks=np.asarray(stocks),
+                     offsets=np.r_[0,np.cumsum([len(p) for p in patches],dtype=np.int64)],
+                     patches=np.concatenate(patches) if patches else np.empty(0))
+        validate_state(state,self.topo["cell_count"],self.pipes)
+        if state["moment_flow"].shape!=(len(self.topo["faces"]),):raise ValueError("源库存缺少逐面流量")
+        return state
 
     def restore(self,state):
         ends=state["ends"]

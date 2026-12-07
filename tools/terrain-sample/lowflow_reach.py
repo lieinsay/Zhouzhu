@@ -15,12 +15,12 @@ def shared_span(left, right, level):
     return max(a, c), min(b, d)
 
 
-def section_widths(profile, eligible=None):
+def section_widths(profile, eligible=None, levels=DEPTHS_M):
     """A gap between two wet strips contributes no width, even at the same stage."""
     peak = 0.
-    spans = {depth: [] for depth in DEPTHS_M}
+    spans = {depth: [] for depth in levels}
     for i,(z0, z1, _, _, a, b, c, d, _) in enumerate(profile):
-        if eligible is None or i in eligible[DEPTHS_M[0]]:
+        if eligible is None or i in eligible[levels[0]]:
             peak = max(peak, min(a, c), min(b, d))
             if (a-c)*(b-d) < 0:
                 t = (a-c)/((a-c)-(b-d))
@@ -38,7 +38,7 @@ def section_widths(profile, eligible=None):
                 strips[-1][1:] = [hi, last == 1 and min(b,d) > depth]
             else:
                 strips.append([lo, hi, last == 1 and min(b,d) > depth])
-    band=max(spans[DEPTHS_M[0]],key=lambda strip:strip[1]-strip[0],default=None)
+    band=max(spans[levels[0]],key=lambda strip:strip[1]-strip[0],default=None)
     return dict(max_depth_m=peak,band_1cm_z_m=None if band is None else band[:2],longest_wet_m={
         str(d): max((hi-lo for lo,hi,_ in strips), default=0.) for d,strips in spans.items()})
 
@@ -57,7 +57,9 @@ def reachable(adjacent, starts):
 
 class ReachSurvey:
     """Trace positive-width, directionally flowing contacts inside the measured rectangle."""
-    def __init__(self, topo, sections):
+    levels=DEPTHS_M
+    def __init__(self, topo, sections, levels=DEPTHS_M):
+        self.levels=levels
         triangles = topo["triangles"]
         geometry = topo["xyz"][:, (0,2)][triangles[:, :3]]
         low, high = np.array([min(EASTINGS), Z_MIN]), np.array([max(EASTINGS), Z_MAX])
@@ -119,8 +121,9 @@ class ReachSurvey:
             lo,hi = shared_span((depths[t,j],depths[t,k]), (depths[s,u],depths[s,v]), level)
             return hi > lo
         routes = {}
-        eligible={direction:{x:{d:set() for d in DEPTHS_M} for x in self.gauges} for direction in ("east","west")}
-        for level in DEPTHS_M:
+        levels=self.levels
+        eligible={direction:{x:{d:set() for d in levels} for x in self.gauges} for direction in ("east","west")}
+        for level in levels:
             graph = defaultdict(list)
             for l,r in self.internal:
                 if wet(l,r,level):
@@ -157,6 +160,6 @@ class ReachSurvey:
                             eligible[direction][x][level].add(i)
         sections={}
         for x,cut in measurements["sections"].items():
-            sections[x]=section_widths(cut["profile"]) | dict(east_m3s=cut["east_m3s"],west_m3s=cut["west_m3s"])
-            sections[x]["through"]={k:section_widths(cut["profile"],mask[int(x)]) for k,mask in eligible.items()}
+            sections[x]=section_widths(cut["profile"],levels=levels) | dict(east_m3s=cut["east_m3s"],west_m3s=cut["west_m3s"])
+            sections[x]["through"]={k:section_widths(cut["profile"],mask[int(x)],levels) for k,mask in eligible.items()}
         return dict(routes=routes,sections=sections)
