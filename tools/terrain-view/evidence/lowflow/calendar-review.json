@@ -1,0 +1,205 @@
+{
+  "sample": "seed 42 / 6068 / 1",
+  "exact": {
+    "94": {
+      "previous_replay_s": 550.3767775,
+      "new_scene_from_saved_state_s": 14.729427000042051,
+      "ready_http_s": 0.06618990004062653,
+      "sha256_uncompressed": {
+        "terrain.gz": "905055fbce47209416aa03b64029563b0977295f99155d742e8baefee4d76fa4",
+        "surface.gz": "4c368f53120d76a671b223f859e30fb297c506842f3d3ef3422856d28cbeda26",
+        "cells.bin": "05943238227ca0eafdc65ffe96c2aba0b264bba1c93eb64d74e1c54c3f95890c",
+        "bodies.bin": "baaaee925be0a27a3fd304463ce62b7f26d099126471a38b207e7453b95e2572",
+        "scene.json": "09314c41c5a221cc7bc70da6c7485e4030393e17f23e37a77f5e4fd9f2818d33"
+      },
+      "cell_count": 217414,
+      "lakes_over_8ha": 19
+    },
+    "72": {
+      "previous_replay_s": 1464.4316477,
+      "new_scene_from_saved_state_s": 11.004899199819192,
+      "ready_http_s": 0.07354829995892942,
+      "sha256_uncompressed": {
+        "terrain.gz": "905055fbce47209416aa03b64029563b0977295f99155d742e8baefee4d76fa4",
+        "surface.gz": "47c48b09721208b7f614cf011745e29b46795f2c91e0021b199fd9651de27702",
+        "cells.bin": "0271d2be0a92621a54ce481c4248f3d3f7ec2d883e2aa2c4c51ea3c11cf3a712",
+        "bodies.bin": "e1f935c736128604f89e42e1569ebbcce8e50e2285a6b5c9f9255617eb72db8d",
+        "scene.json": "608ca18810d6c823b40c7741b1a1f3344562127fc881bf02ed1f3337feb963f3"
+      },
+      "cell_count": 217414,
+      "lakes_over_8ha": 15
+    },
+    "85": {
+      "previous_replay_s": 9.7809486,
+      "new_scene_from_saved_state_s": 10.381774600129575,
+      "ready_http_s": 0.07705230009742081,
+      "sha256_uncompressed": {
+        "terrain.gz": "905055fbce47209416aa03b64029563b0977295f99155d742e8baefee4d76fa4",
+        "surface.gz": "6ae3eb8afae7b35d78fe4307b0e27e549e51999e80c8cb0c624af0ab037e9382",
+        "cells.bin": "251553645e4f32606be64dc95e5d3ddcf6c9ab47fec73b5022db50909fd17cce",
+        "bodies.bin": "d11ff37df0cbb71c318879b376390557af1c7bcd9ea537f211116268af3ea4b4",
+        "scene.json": "e676b9e3cf502b6d161c5bf51530946f79a5d7a61abff80b132cb86891c15caa"
+      },
+      "cell_count": 217414,
+      "lakes_over_8ha": 17
+    }
+  },
+  "analogue": [
+    {
+      "year": 37,
+      "day": 184,
+      "seconds": 27000,
+      "lookup_s": 1.1771645001135767,
+      "reference_scene_http_s": 0.06025049998424947,
+      "reference": {
+        "year": 0,
+        "day": 91,
+        "seconds": 0
+      },
+      "estimated_surface_m3": 18259857.841753438,
+      "outside": true
+    },
+    {
+      "year": 800,
+      "day": 0,
+      "seconds": 27000,
+      "lookup_s": 1.1347606000490487,
+      "reference_scene_http_s": 0.05387980001978576,
+      "reference": {
+        "year": 0,
+        "day": 79,
+        "seconds": 0
+      },
+      "estimated_surface_m3": 6826021.778685571,
+      "outside": false
+    },
+    {
+      "year": 800,
+      "day": 335,
+      "seconds": 86399,
+      "lookup_s": 0.01853850018233061,
+      "reference_scene_http_s": 0.07441190001554787,
+      "reference": {
+        "year": 0,
+        "day": 79,
+        "seconds": 0
+      },
+      "estimated_surface_m3": 6514877.571202715,
+      "outside": false
+    },
+    {
+      "year": 0,
+      "day": 72,
+      "seconds": 27000,
+      "lookup_s": 1.11188600002788,
+      "reference_scene_http_s": 0.0646671000868082,
+      "reference": {
+        "year": 0,
+        "day": 69,
+        "seconds": 0
+      },
+      "estimated_surface_m3": 7097130.165489009,
+      "outside": true,
+      "exact_surface_m3": 9535534.879781581,
+      "relative_volume_error": -0.2557176650323811
+    },
+    {
+      "year": 0,
+      "day": 85,
+      "seconds": 27000,
+      "lookup_s": 0.03965960000641644,
+      "reference_scene_http_s": 0.06732830009423196,
+      "reference": {
+        "year": 0,
+        "day": 56,
+        "seconds": 0
+      },
+      "estimated_surface_m3": 9092779.388784349,
+      "outside": false,
+      "exact_surface_m3": 14442082.665996289,
+      "relative_volume_error": -0.37039694349671676
+    },
+    {
+      "year": 0,
+      "day": 94,
+      "seconds": 27000,
+      "lookup_s": 0.03721530013717711,
+      "reference_scene_http_s": 0.09914859989657998,
+      "reference": {
+        "year": 0,
+        "day": 91,
+        "seconds": 0
+      },
+      "estimated_surface_m3": 19183308.705424264,
+      "outside": true,
+      "exact_surface_m3": 26284225.72164592,
+      "relative_volume_error": -0.2701588812781279
+    }
+  ],
+  "within_day_estimates": [
+    {
+      "year": 0,
+      "day": 72,
+      "source": "继承上年降水与融雪 · 历日估算 · 第 0 年当地天气，午夜库存参考第 0 年第 69 天 · 前期来水超出参考范围",
+      "seconds": 14.513828600058332,
+      "depth_errors_m": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.608198999747401e-06,
+        1.411318748978374e-05
+      ],
+      "exact_lakes": 15,
+      "estimate_lakes": 14,
+      "relative_cell_volume_l1": 0.030316083398727958
+    },
+    {
+      "year": 0,
+      "day": 85,
+      "source": "继承上年降水与融雪 · 历日估算 · 第 0 年当地天气，午夜库存参考第 0 年第 14 天",
+      "seconds": 183.49337780009955,
+      "depth_errors_m": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        3.337511770951096e-06,
+        3.1569902603223454e-06
+      ],
+      "exact_lakes": 17,
+      "estimate_lakes": 6,
+      "relative_cell_volume_l1": 0.6545458104111498
+    },
+    {
+      "year": 0,
+      "day": 94,
+      "source": "继承上年降水与融雪 · 历日估算 · 第 0 年当地天气，午夜库存参考第 0 年第 91 天 · 前期来水超出参考范围",
+      "seconds": 13.577592300018296,
+      "depth_errors_m": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.5495300885959296e-05,
+        2.6084762794198468e-08
+      ],
+      "exact_lakes": 19,
+      "estimate_lakes": 20,
+      "relative_cell_volume_l1": 0.06126980960758629
+    },
+    {
+      "year": 37,
+      "day": 184,
+      "source": "继承上年降水与融雪 · 历日估算 · 第 37 年当地天气，午夜库存参考第 0 年第 91 天 · 前期来水超出参考范围",
+      "seconds": 16.16912869992666
+    },
+    {
+      "year": 800,
+      "day": 0,
+      "source": "继承上年降水与融雪 · 历日估算 · 第 800 年当地天气，午夜库存参考第 0 年第 79 天",
+      "seconds": 15.91958099999465
+    }
+  ],
+  "comparison": "精确回放对照地形、湿面、逐格流量和存水、湖盆以及含逐泉读数的场景描述。速查直接读取相似实测图。计时不含浏览器绘制。"
+}

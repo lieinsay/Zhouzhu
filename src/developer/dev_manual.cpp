@@ -55,6 +55,8 @@
 // “枯水期水从哪里来”可在同一断面对照上年雨雪、连续湿宽和两百米河段贯通情况。tools/terrain-sample/Start-Web.ps1 -PreviousWeather 打开带前期天气的水情。
 // 地形调查台的“加密后，这段河有多深”按同坐标比较岩面、覆土和落沙阶段。trace_lowflow_column.py --build 在 Rider 开发环境生成独立的只读单柱观测程序。
 // tools/terrain-sample/Start-Web.ps1 -Channel 提供同一候选开局的三维河湖。
+// tools/terrain-sample/Start-Web.ps1 -WholeIsland 打开整岛的枯水、暴雨、退水。按历日看水可选相似水情速查、当日估算或精确回放。
+// tools/terrain-sample/Play-Island.cmd 进入第 94 天 07:30 的同源游戏样板，Alt+4 到原机位。
 // tools/terrain-view/Start-Web.ps1 启动本机岛屿地形调查台。观察位置可选反馈直角、覆土曲线和露岩坡折。
 // 同机位切换源床面、曲面试验和高程差；选取剖面后在地面点两次，测局部出口使用 200 米调查窗。
 // tools/export_planet.py --compact-existing <源行星目录> <新发布目录> --report <容量报告.json> 可无损重包已有岛群并核算整星预算。

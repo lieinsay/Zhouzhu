@@ -14348,6 +14348,17 @@
       "chain": "island-terrain-review",
       "nodes": ["island-terrain-view", "island-watershed-source", "skyisle-core", "island-water-view"],
       "info": {"created": [], "reused": ["island-water-view"], "updated": ["island-terrain-view","island-watershed-source","skyisle-core"]}
+    },
+    {
+      "id": "e146",
+      "type": "extend",
+      "date": "2026-12-07",
+      "title": "按岛历查询水情并复核两条主河",
+      "summary": "6068 岛 1 的快速查询可按任意游戏年月日估量全岛存水并查看相似实测日。三个精确日与原回放逐项一致，第 94 天 07:30 已核对游戏六个位置。原位连续深水及正式曲线岸线仍待验收，泥沙落位等玩家整岛验收后再试。",
+      "commits": "生成器 4e83199",
+      "chain": "island-terrain-review",
+      "nodes": ["island-terrain-view","island-water-view","island-watershed-source"],
+      "info": {"created":[],"reused":["island-watershed-source"],"updated":["island-water-view","island-terrain-view"]}
     }
   ],
   "aliases": {

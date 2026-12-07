@@ -110,6 +110,7 @@ function render() {
   const target=report.three_d?.days?.[day]?.camera_target;
   if(target) el('status').textContent+='三维页的“反馈截图原位”是相机定位点，该点当天水深 '+fmt(100*target.depth_m,1)+' 厘米。跨谷测线另量河道里的流水。';
   el('waterView').href='http://127.0.0.1:8657/water.html?'+new URLSearchParams({run:'seed42-terrain-v6-history',node:6068,island:1,day,seconds:27000,station:4});
+  const whole=new URL(el('waterView').href);whole.searchParams.delete('station');el('wholeView').href=whole.href;
   el('widths').replaceChildren();el('history').replaceChildren();
   for(const k of Object.keys(names)) {
     const row=report[k].days[day],s=row.sections[cut];

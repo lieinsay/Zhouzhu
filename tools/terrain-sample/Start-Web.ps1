@@ -1,13 +1,15 @@
-param([int]$Port = 8647,[switch]$Creep,[switch]$Shores,[switch]$Channel,[switch]$PreviousWeather)
+param([int]$Port = 8647,[switch]$Creep,[switch]$Shores,[switch]$Channel,[switch]$PreviousWeather,[switch]$WholeIsland)
 $ErrorActionPreference = 'Stop'
 if ($Creep -and !$PSBoundParameters.ContainsKey('Port')) { $Port=8651 }
 if ($Shores -and !$PSBoundParameters.ContainsKey('Port')) { $Port=8652 }
 if ($Channel -and !$PSBoundParameters.ContainsKey('Port')) { $Port=8655 }
+if ($WholeIsland) { $PreviousWeather=$true }
 if ($PreviousWeather) { $Channel=$true; if (!$PSBoundParameters.ContainsKey('Port')) { $Port=8657 } }
 $run=if ($PreviousWeather) {'seed42-terrain-v6-history'} elseif ($Channel) {'seed42-terrain-v6'} elseif ($Shores) {'seed42-terrain-v5'} elseif ($Creep) {'seed42-terrain-v4'} else {'seed42-terrain-v3'}
 $url = "http://127.0.0.1:$Port"
 $reviewDay=if ($PreviousWeather) {72} else {85}
 $review = "$url/water.html?run=$run&node=6068&island=1&day=$reviewDay&seconds=27000&station=4"
+if ($WholeIsland) { $review="$url/water.html?run=$run&node=6068&island=1&year=0&day=94&seconds=27000" }
 $service = $null
 try { $service = Invoke-RestMethod -Uri "$url/api/runs" -TimeoutSec 2 } catch {}
 if ($service) {
