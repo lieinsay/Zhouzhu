@@ -58,6 +58,8 @@
 // tools/terrain-sample/Start-Web.ps1 -WholeIsland 打开整岛的枯水、暴雨、退水。按历日看水可选相似水情速查、当日估算或精确回放。
 // tools/terrain-sample/Play-Island.cmd 进入第 94 天 07:30 的同源游戏样板，Alt+4 到原机位。
 // tools/terrain-sample/compact_sample.py 将单岛样板群无损重包为 ZWB3，同时核对岩土、网格及全部地表和地下库存。
+// tools/terrain-sample/Start-River-Review.ps1 打开主河同机位对照。选左右床面、日期和“上游两处浅滩之间”，可核对三四米深段的长度和宽度。
+// -Mode receiver 打开下切修订后的三维水情，-Mode fine 打开独立细网格试算。Play-River-Pool.cmd 默认进入修订版，传入 fine 可进入后者。Alt+7、Alt+8 调查最初河潭的两个固定测点，Alt+9 到上游浅滩之间。
 // tools/terrain-view/Start-Web.ps1 启动本机岛屿地形调查台。观察位置可选反馈直角、覆土曲线和露岩坡折。
 // 同机位切换源床面、曲面试验和高程差；选取剖面后在地面点两次，测局部出口使用 200 米调查窗。
 // tools/export_planet.py --compact-existing <源行星目录> <新发布目录> --report <容量报告.json> 可无损重包已有岛群并核算整星预算。

@@ -1,0 +1,41 @@
+{
+  "work": "build/reach-review-6068",
+  "report": "review/report.json",
+  "terrain_native": "native-coupled",
+  "groups": {
+    "terrain-sample-v7": "coarse/groups",
+    "terrain-sample-v7-exposure": "exposure/groups",
+    "terrain-sample-v7-intervals": "intervals2/groups",
+    "terrain-sample-v7-delta": "delta/groups",
+    "terrain-sample-pool12": "pool-12m/groups",
+    "terrain-sample-pool6": "pool-6m/groups",
+    "terrain-sample-pool3": "pool-3m/groups",
+    "terrain-sample-paired6": "paired-6m/groups",
+    "terrain-sample-paired3": "paired-3m/groups",
+    "terrain-sample-both6": "both-6m/groups",
+    "terrain-sample-both3": "both-3m/groups",
+    "terrain-sample-receiver12": "receiver-12m/groups",
+    "terrain-sample-receiver6": "receiver-6m/groups"
+  },
+  "findings": {
+    "terrain-sample-v7":"淹水区按各出口的湿宽和水深分配送来的泥沙。可以在原断面对照过去那片浅滩的水深。",
+    "terrain-sample-pool12":"第二条主河首次在这个位置使用 12.5 米网距。可对照上游的进水浅滩、河潭和出口。",
+    "terrain-sample-pool6":"上下游浅滩之间有一段深水。换观测日看它在同一床面上能保留多长，再换另一档床面检查出口。",
+    "terrain-sample-pool3":"同一位置细到 3.125 米，调查窗外继续用上一档精度。与 6.25 米床面相比较，可以看出河潭有多少水依赖出口的高度。",
+    "terrain-sample-paired6":"让坡上送来的土和河里搬走的沙在同一构造时段分两次交替计算。这份床面的调查网距是 6.25 米。",
+    "terrain-sample-paired3":"使用相同的交替搬运规则，固定调查区的网距为 3.125 米。可将左图切到 6.25 米的交替搬运试算。",
+    "terrain-sample-both6":"合用两项修订。下游河床逐渐降低，坡上送土和河里搬沙在每个构造时段分两次交替。",
+    "terrain-sample-both3":"使用相同的两项修订，固定河潭区细到 3.125 米。与 6.25 米比较同一出口覆土、普通天气水深和暴雨水路。",
+    "terrain-sample-receiver6":"下游的岩面在成形时段里逐步降低。这里可查看这项修订对原河岸、河深和流速的影响。",
+    "terrain-sample-receiver12":"与 6.25 米的下切修订使用相同的岩层、雨雪和时长，这一档河潭网距为 12.5 米。",
+    "terrain-sample-v7-delta":"实际入水的位置先堆下留下的沙，剩余泥沙继续向下游走。看原机位退水时主流有没有变深。",
+    "terrain-sample-v7-intervals":"同一个构造时段分两次核对河流输沙，坡面仍按原来的时序送土。",
+    "terrain-sample-v7-exposure":"早期风化按有多少地面露出水面计算。可在裸床面同时检查上岸的折角和整段高差。"
+  },
+  "water": {
+    "coarse": {"source":"terrain-sample-v7","port":8661,"package":"playable-verified","native":"native","run":"seed42-river-pool"},
+    "fine": {"source":"terrain-sample-pool6","port":8662,"package":"review-fine-island","native":"native","run":"seed42-river-pool-fine"},
+    "receiver": {"source":"terrain-sample-receiver6","port":8663,"package":"review-receiver-island","native":"native-receiver","run":"seed42-river-receiver"},
+    "revised": {"source":"terrain-sample-both6","port":8664,"package":"review-coupled-island","native":"native-coupled","run":"seed42-river-revised"}
+  }
+}

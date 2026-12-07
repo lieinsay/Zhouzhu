@@ -7715,6 +7715,8 @@ void test_dev_manual() {
           manual_text.find("Play-Island.cmd")!=std::string::npos, "手册提供整岛历日和同刻游戏验收入口");
     check(manual_text.find("compact_sample.py")!=std::string::npos && manual_text.find("ZWB3")!=std::string::npos,
           "手册给出单岛无损紧凑样板入口");
+    check(manual_text.find("Start-River-Review.ps1")!=std::string::npos && manual_text.find("Play-River-Pool.cmd")!=std::string::npos &&
+          manual_text.find("Alt+8")!=std::string::npos, "手册提供自然主河同址双档和游戏调查点");
     std::ifstream studio_help(std::string(ZHOUZHU_SOURCE_DIR) + "/docs/CONTENT-STUDIO.md", std::ios::binary);
     const std::string studio_text((std::istreambuf_iterator<char>(studio_help)), std::istreambuf_iterator<char>());
     const std::string studio_command = "python tools/content-studio/server.py";

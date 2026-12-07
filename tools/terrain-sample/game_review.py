@@ -100,3 +100,17 @@ def play(group):
     settings = ET.parse(ROOT/".run/zhouzhu.run.xml").find("configuration")
     subprocess.Popen([settings.attrib["RUN_PATH"], "--path", str(ROOT/"game"),
                       "res://terrain_review/terrain_sample.tscn", "--", "--terrain-package="+group.as_posix()],cwd=ROOT)
+
+
+if __name__=="__main__":
+    import argparse
+    p=argparse.ArgumentParser(description="进入已制包的 6068 群主河验收场景")
+    p.add_argument("--review",type=Path,required=True)
+    p.add_argument("--variant",choices=("coarse","fine","receiver","revised"),default="receiver")
+    args=p.parse_args()
+    info=json.loads(args.review.read_bytes())
+    group=(ROOT/info["work"]/info["water"][args.variant]["package"]/"game/groups/6068").resolve()
+    stamp=json.loads((group/"stamp.json").read_bytes())
+    if stamp["node"]!=6068 or stamp["run"]["seed"]!=42 or not (group/"terrain_review.json").is_file():
+        raise ValueError("主河验收入口与源包不匹配")
+    play(group)

@@ -11,6 +11,7 @@ from river_pool_site import SITE,STATIONS
 
 
 DEEP_POINT=(38010.,-20625.)
+UPSTREAM_SILL=(37912.5,-20612.5)  # Measured outlet of the 6.25 m reference survey.
 ROCK_NAMES=("未识别","石灰岩","泥灰岩","辉长岩","蛇纹岩","浮石骨架")
 
 
@@ -87,6 +88,7 @@ def sample(group):
         x,z=center
         detail=dict(point=at(x,z,True),cross_section=[at(x,z+offset,False) for offset in np.arange(-60.,60.1,1.)])
         if label=="pool":detail["surveyed_midline"]=at(*DEEP_POINT,True)
+        if label=="upstream":detail["original_sill"]=at(*UPSTREAM_SILL,True)
         records[label]=detail
     return dict(bed_sha256=file_sha(path),sections=records)
 

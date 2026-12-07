@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>主槽、水深与流速 · 岛屿地形调查台</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="/shore.css"><link rel="stylesheet" href="/channel.css"><script defer src="/reach-geometry.js"></script><script defer src="/reach.js"></script></head>
+<body><header><div><a href="/">‹ 岛屿地形调查台</a><span>seed 42　/　6068 群　/　1 号岛</span></div></header>
+<main><section class="heading"><div><h1>主槽、水深与流速</h1><p>原河岸机位 · 同场天气 · 岛历 07:30</p></div><a class="open" id="original3d" href="http://127.0.0.1:8657/water.html?run=seed42-terrain-v6-history&amp;node=6068&amp;island=1&amp;year=0&amp;day=94&amp;seconds=27000">整岛精确水情 ↗</a></section>
+<section class="panel"><div class="tools">
+<label>左图床面 <select id="reference"></select></label><label>右图床面 <select id="variant"></select></label><label>观测日 <select id="day"></select></label>
+<label>机位 <select id="frame"><option value="frame">原机位</option><option value="bank">上方河岸</option></select></label>
+<label>图层 <select id="layer"><option value="water">水深</option><option value="ground">裸床面</option><option value="classes">水域分类</option></select></label></div>
+<div class="maps"><figure><figcaption id="beforeName">原样板</figcaption><img id="before" alt="原样板固定机位"></figure>
+<figure><figcaption id="afterName">试算床面</figcaption><img id="after" alt="试算床面同一机位"></figure></div>
+<p id="condition" role="status"></p><p id="finding"></p></section>
+<section class="panel" id="poolPanel" hidden><div class="tools"><h2>2 号主河的固定测段</h2>
+<label>河段 <select id="station"><option value="site">最初登记的河潭</option><option value="upstream">上游两处浅滩之间</option></select></label>
+<label>标出 <select id="poolDepth"><option value="3.0">连续深过 3 米</option><option value="4.0">连续深过 4 米</option></select></label>
+<label>通流依据 <select id="poolMode"><option value="levels">原来两处浅滩之间的连续水面</option><option value="valley_arms">调查窗内接通上下游河段</option><option value="cell_route">地表有实测过流，可经过跌坎</option><option value="water_only">只验同一片深水</option></select></label></div>
+<div class="maps"><figure><figcaption id="poolBeforeName"></figcaption><div class="measuredMap"><img id="poolBefore" alt="原床面固定河段水深"><canvas id="outlineBefore"></canvas></div></figure>
+<figure><figcaption id="poolAfterName"></figcaption><div class="measuredMap"><img id="poolAfter" alt="试算床面同日同址水深"><canvas id="outlineAfter"></canvas></div></figure></div>
+<p>黄色圆圈是固定调查点，黑色比例尺为 50 米。蓝色从浅到深，最深一档超过 4 米。金边标出所选深度的相连湿面。</p>
+<div class="scroll"><table><thead><tr><th>床面</th><th>深水东西跨度</th><th>中部连续宽</th><th>深水面积</th><th>水力单元</th><th>上、下游过流边界</th></tr></thead><tbody id="poolRows"></tbody></table></div>
+<p id="poolOverlap"></p><p id="poolShared"></p><a class="open" id="pool3d" hidden>在三维水系打开这个调查点 ↗</a></section>
+<section class="panel"><div class="tools"><h2>同一条线上的实测</h2><label>跨谷断面 <select id="cut"><option value="23800">西段 · X 23800 m</option><option value="23900" selected>中段 · X 23900 m</option><option value="24000">东段 · X 24000 m</option></select></label></div>
+<div class="scroll"><table><thead><tr><th>床面</th><th>东向过流</th><th>东向过水面积</th><th>东向平均流速</th><th>最深处</th><th>最宽连续湿带¹</th><th>深水贯穿 200 m</th></tr></thead><tbody id="sections"></tbody></table></div>
+<p>¹ 水深超过 1 厘米。平均流速用穿过断面的东向流量除以两侧相通的过水面积。回流、单侧落水另计。</p>
+<p id="backflow"></p></section>
+<section class="panel"><h2>全岛实际河道流水</h2><div class="scroll"><table><thead><tr><th>床面</th><th>深过 1 厘米</th><th>深过 1 米</th><th>深过 3 米</th><th>深过 4 米</th></tr></thead><tbody id="areas"></tbody></table></div>
+<p>按水平湿面积统计。湖盆和坡面径流另计。</p></section>
+<section class="panel"><h2>岸边是否随网格起齿</h2><p id="bank"></p></section>
+<section id="rockPanel" class="panel" hidden><h2>河床下面是什么</h2>
+<div class="tools"><label>调查位置 <select id="rockSite"><option value="pool">2 号河潭</option><option value="upstream">上游两处浅滩之间</option><option value="original">原机位中段</option></select></label></div>
+<canvas id="rockChart" style="width:100%;height:220px" aria-label="横断面源床面和基岩高程"></canvas><p id="rockReading"></p>
+<details><summary>测点下方的岩层</summary><div class="scroll"><table><thead><tr><th>物质</th><th>层顶高程</th><th>层底高程</th></tr></thead><tbody id="rockLayers"></tbody></table></div></details>
+</section>
+<section id="undergroundPanel" class="panel" hidden><h2>地下通路的地质约束</h2><p id="undergroundCount"></p>
+<label>登记通路 <select id="undergroundPipe"></select></label><canvas id="undergroundChart" style="width:100%;height:220px" aria-label="沿登记水路平面投影的地形及岩面剖面"></canvas>
+<p id="undergroundReading"></p></section>
+<footer><a href="/reach-data/report.json">源包指纹、断面位置与原始读数 ↗</a></footer></main></body></html>

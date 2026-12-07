@@ -13,6 +13,7 @@ func _enter_tree() -> void:
 			package_dir = arg.trim_prefix("--terrain-package=").simplify_path()
 	var survey: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STATIONS))
 	stations = survey.points
+	append_package_stations(survey)
 	var group := get_node("../World") as World
 	group.data_dir = package_dir
 	var provider := get_node("../GroupProvider") as GroupProvider
@@ -24,6 +25,60 @@ func _enter_tree() -> void:
 	var opening := float(source.hydro.watershed_calendar_day)
 	clock.restart(fmod(opening, 1.0) * 24.0)
 	clock.calendar_shift = floori(opening) - clock.calendar_start
+
+
+func append_package_stations(survey: Dictionary) -> void:
+	var path := package_dir.path_join("terrain_review.json")
+	if not FileAccess.file_exists(path):
+		return
+	var local: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var stamp: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(package_dir.path_join("stamp.json")))
+	if not local is Dictionary or local.get("node") != survey.node or local.get("island") != survey.island or local.get("island_sha1") != stamp.run.island_sha1 or not local.get("points") is Array:
+		push_error("样板附加测点与群包不符")
+		return
+	var extra: Array = local.points
+	if stations.size() + extra.size() > 9:
+		push_error("样板测点超出 Alt+1 至 Alt+9 的范围")
+		return
+	var revised: Variant = local.get("standing", [])
+	if not revised is Array:
+		push_error("样板落脚调整无效")
+		return
+	for entry in extra + revised:
+		if not entry is Dictionary or not entry.get("name") is String or entry.name.is_empty():
+			push_error("样板附加测点缺少名称")
+			return
+		for key in ["x", "z"]:
+			if typeof(entry.get(key)) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(entry[key])):
+				push_error("样板测点缺少有效坐标或范围")
+				return
+		var offset: Variant = entry.get("standing_offset_m", [0.0, 0.0])
+		if not offset is Array or offset.size() != 2:
+			push_error("样板测点的范围或落脚位置无效")
+			return
+		for value in offset:
+			if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(value)):
+				push_error("样板测点的落脚偏移无效")
+				return
+	for entry in extra:
+		if typeof(entry.get("span_m")) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(entry.span_m)) or entry.span_m <= 0.0:
+			push_error("样板新测点缺少有效范围")
+			return
+	var offsets := {}
+	for update in revised:
+		var index := -1
+		for i in stations.size():
+			var p: Dictionary = stations[i]
+			if p.name == update.name and p.x == update.x and p.z == update.z:
+				index = i
+				break
+		if index < 0 or offsets.has(index) or not update.has("standing_offset_m"):
+			push_error("样板落脚调整与原测点不对应")
+			return
+		offsets[index] = update.standing_offset_m
+	for index in offsets:
+		stations[index]["standing_offset_m"] = offsets[index]
+	stations.append_array(extra)
 
 
 func _ready() -> void:

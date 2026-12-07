@@ -36,6 +36,8 @@ LOWFLOW_EVIDENCE = HERE/'evidence/lowflow'
 VERSION = 'hct-cover-profile-2'
 STATIC = {'/': ('index.html','text/html; charset=utf-8'), '/terrain.html': ('index.html','text/html; charset=utf-8'),
           '/terrain.css': ('terrain.css','text/css; charset=utf-8'), '/terrain.js': ('terrain.js','text/javascript; charset=utf-8')}
+STATIC.update({'/reach.html':('reach.html','text/html; charset=utf-8'),'/reach.js':('reach.js','application/javascript; charset=utf-8'),
+               '/reach-geometry.js':('reach-geometry.js','application/javascript; charset=utf-8')})
 STATIC.update({'/shore.html':('shore.html','text/html; charset=utf-8'), '/shore.js':('shore.js','text/javascript; charset=utf-8'),
                '/shore.css':('shore.css','text/css; charset=utf-8')})
 STATIC.update({'/channel.html':('channel.html','text/html; charset=utf-8'),'/channel.js':('channel.js','text/javascript; charset=utf-8'),
@@ -375,7 +377,7 @@ class Catalog:
                     entry=dict(source=name,label=LABELS.get(name,name),seed=stamp['run']['seed'],node=node,island=island,
                                path=path,signature=stamp['run']['island_sha1'],format=tag.decode('ascii',errors='replace'))
                     self.entries[name,node,island]=entry
-                    islands.append(dict(id=island,ready=tag in (b'ZWB1',b'ZWB2')))
+                    islands.append(dict(id=island,ready=tag in (b'ZWB1',b'ZWB2',b'ZWB3')))
                 if islands:
                     groups.append(dict(node=node,islands=sorted(islands,key=lambda v:v['id'])))
             if groups:
@@ -456,7 +458,7 @@ class Catalog:
         with self.lock:
             if key not in self.active:
                 e=self.entries[key]
-                if e['format'] not in ('ZWB1','ZWB2'):
+                if e['format'] not in ('ZWB1','ZWB2','ZWB3'):
                     raise ValueError('缺少床面实体，请核对 Git LFS')
                 peer=(e.get('formation',{}).get('peer'),key[1],key[2])
                 self.active={k:v for k,v in self.active.items() if k==peer}
@@ -464,7 +466,32 @@ class Catalog:
             return self.active[key]
 
 
-def handler(catalog):
+def handler(catalog,reach_report=None):
+    def load_reach():
+        with reach_report.open("rb") as stream:
+            data=stream.read()
+            stat=os.fstat(stream.fileno())
+        record=json.loads(data)
+        assets={}
+        for case in record["cases"]:
+            entry=catalog.entries.get((case["source"],6068,1))
+            if entry is None:raise ValueError("主槽对照缺少相应的登记床面")
+            for name,sha in ((entry["path"],case["bed_sha256"]),(entry["path"].parent/"weather.bin",case["weather_sha256"])):
+                with name.open("rb") as stream:
+                    if hashlib.file_digest(stream,"sha256").hexdigest()!=sha:raise ValueError("主槽对照与床面或天气不符")
+            for name,sha in case["assets"].items():
+                if not re.fullmatch(r"[a-z0-9-]+\.png",name) or name in assets:
+                    raise ValueError("主槽对照图片名称重复或无效")
+                assets[name]=sha
+        return (stat.st_mtime_ns,stat.st_size),data,assets
+    reach=load_reach() if reach_report else None
+    reach_lock=threading.Lock()
+    def current_reach():
+        nonlocal reach
+        with reach_lock:
+            stat=reach_report.stat()
+            if (stat.st_mtime_ns,stat.st_size)!=reach[0]:reach=load_reach()
+            return reach
     class Handler(BaseHTTPRequestHandler):
         def send(self,code,kind,data,compressed=False):
             self.send_response(code)
@@ -482,6 +509,16 @@ def handler(catalog):
                 if parsed.path in STATIC:
                     name,kind=STATIC[parsed.path]
                     return self.send(200,kind,(HERE/'static'/name).read_bytes())
+                if parsed.path.startswith('/reach-data/') and reach_report is not None:
+                    name=parsed.path.removeprefix('/reach-data/')
+                    if name=='report.json':
+                        return self.send(200,'application/json; charset=utf-8',current_reach()[1])
+                    assets=reach[2]
+                    if name in assets:
+                        data=(reach_report.parent/name).read_bytes()
+                        if hashlib.sha256(data).hexdigest()!=assets[name]:
+                            return self.send(409,'text/plain; charset=utf-8','对照图与原始记录不符'.encode())
+                        return self.send(200,'image/png',data)
                 if parsed.path.startswith('/lowflow-data/') and catalog.lowflow_review:
                     name=parsed.path.removeprefix('/lowflow-data/')
                     if name=='report.json':
@@ -576,6 +613,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port',type=int,default=8648)
     parser.add_argument('--native-dir',type=Path,default=ROOT/'build/terrain-lab/native-final')
+    parser.add_argument('--reach-report',type=Path,help='在 /reach.html 打开与登记床面绑定的原机位主槽对照')
     parser.add_argument('--groups',action='append',default=[],metavar='ID=目录',help='追加本地生成的 groups 目录')
     parser.add_argument('--survey',action='append',type=Path,default=[],help='追加已绑定源床面指纹的独立复算观测')
     args=parser.parse_args()
@@ -596,7 +634,7 @@ def main():
             parser.error('--groups 需要 ID=已有目录')
         roots[key]=Path(folder).resolve()
     catalog=Catalog(roots,native(args.native_dir.resolve()),args.survey)
-    with TerrainHTTPServer(('127.0.0.1',args.port),handler(catalog)) as server:
+    with TerrainHTTPServer(('127.0.0.1',args.port),handler(catalog,args.reach_report)) as server:
         print(f'岛屿地形调查台 http://127.0.0.1:{args.port}/',flush=True)
         server.serve_forever()
 

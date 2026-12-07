@@ -17,26 +17,26 @@ WORK = ROOT/"build/dry-season-6068"
 RUN = "seed42-terrain-v6-history"
 DATES = (72,85,94)
 
-def build_calendar(work, cache, native):
+def build_calendar(work, cache, native, *, run_id=RUN, group=None, days=(14,28,42,56,69,79,88,91)):
     from skyisle_gen.cli import _ctx_from_run
     from skyisle_gen.web.water_calendar import reference_file,history_signature,weather_and_response
     from skyisle_gen.web.water_source import published_frame
     from skyisle_gen.web.water_replay import trajectory_key,file_identity
     catalog = json.loads((work/"sources.json").read_bytes())
-    settings = catalog["runs"][RUN]["settings_sha256"]
-    group = work/"groups/6068"
+    settings = catalog["runs"][run_id]["settings_sha256"]
+    group = group or work/"groups/6068"
     run = RiverRun(group,work/"source-observations/states/land"/file_identity(native))
-    ctx = _ctx_from_run(str(work/"web"/RUN))
+    ctx = _ctx_from_run(str(work/"web"/run_id))
     rim = json.loads((group/"world.json").read_bytes())["hydro"]["watershed_weather_rim_m"]
     _, response = weather_and_response(ctx,6068,run.mesh,run.config,run.forcing,rim,0)
     count = len(run.forcing["reference_temp_c"])
-    path = reference_file({"root":work},RUN,6068,1)
+    path = reference_file({"root":work},run_id,6068,1)
     path.parent.mkdir(parents=True,exist_ok=True)
     source = trajectory_key(run.folder,6068,1,settings,native,0,0.)
     index = dict(version=2,source=source,references=[],review_days=[
         dict(day=72,label="枯水"),dict(day=85,label="暴雨"),dict(day=94,label="退水")])
     with tempfile.TemporaryDirectory(dir=path.parent) as temp:
-        for day in (14,28,42,56,69,79,88,91):
+        for day in days:
             origin = (0,0.) if day < run.checkpoint_day else (int(run.checkpoint_day),
                 (run.checkpoint_day%1)*run.forcing["day_seconds"])
             key = trajectory_key(run.folder,6068,1,settings,native,*origin)
