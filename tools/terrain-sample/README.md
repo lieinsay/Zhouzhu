@@ -1,5 +1,29 @@
 # 6068 群 1 号岛的地形与水系验收
 
+## 自然主河深段
+
+[主河对照](http://127.0.0.1:8660/reach.html?case=terrain-sample-both6&day=94)默认对比下游逐步下切、坡面送土与河流搬沙交替的试算与原样板。原河岸保留玩家反馈的机位，第二条主河另登记最初河潭、上游浅滩与下游对照潭。可换第 72、74、79、85、94 天，比相同天气下的床面、湿面、宽度、通流与流速。表中的“贯穿 200 米”只针对原机位。其他位置各按真实深水的长度与中部湿宽报告。
+
+启动地形页运行 `tools/terrain-sample/Start-River-Review.ps1`。用 `-Mode revised` 启动[修订版三维整岛水情](http://127.0.0.1:8664/water.html?run=seed42-river-revised&node=6068&island=1&year=0&day=94&seconds=27000)，用 `-Mode fine` 打开[旧的 4.51 米潭心](http://127.0.0.1:8662/water.html?run=seed42-river-pool-fine&node=6068&island=1&year=0&day=94&seconds=27000&station=9)。每个服务绑定各自的真实床面、天气和开局库存。第 94 天游戏入口是 `tools/terrain-sample/Play-River-Pool.cmd`，默认加载 `revised`，传入 `fine`、`receiver`、`coarse` 可进入对照。Alt+4 到原河岸，Alt+7、Alt+8 到最初河潭相距一米的两个测点，Alt+9 到上游潭心。人物在附近干岸落脚，读数取登记坐标。跨年速查借用同岛相似实测日，核对具体水面应选第 0 年精确水情。
+
+从项目根使用生成器专用 Python，以 `tools/terrain-sample/reach_flow_trial.py --native <隔离核目录> --output <独立的 build 子目录> --profile <配置>` 复算一座岛，时间从历日零连到实际开局与各观测日。配置位于 `extern/skyisle-gen/config/`。在 `watershed_terrain_sample_pool.toml` 与 `watershed_terrain_sample_receiver.toml` 上各测一次原档和 `--fine`。第三档使用 `watershed_terrain_sample_focus.toml`，仅将固定的 600 × 450 米调查区进一步加密到 3.125 米。入水口堆积用 `watershed_terrain_sample_inlet.toml`。各次试算可用 `--generator` 指定与原生核相配的游戏制包器。
+
+对每次试算，用 `reach_review.py --group <群目录> --states <试算目录>/states --native <原生核目录> --output <图集目录> --source <标识> --label <名称> --days 72 74 79 85 94` 导出同机位图集。同样的群、库存和内核参数传给 `river_pool_site.py`，按 `--station original` 或 `upstream` 输出 `<标识>-pool.json` 或 `<标识>-upstream.json`，`--map-dir` 指向图集目录。两处浅滩、正深度的共边、逐面流向与深水覆盖都取自原包。`through_pool_inventory.py --all-main-pools` 可沿两条最长主支核对不足八公顷、实际有来去水的河中潭。`river_geology.py` 和 `groundwater_section.py` 导出的 `<标识>-geology.json` 与 `<标识>-underground.json` 可一起登记。最后用 `reach_review.py --output <图集目录> --assemble <原样板标识> <其他标识…>` 组装，程序逐张校验指纹。`publish_pool_sample.py --trial <试算目录> --native <原生核目录> --profile <配置> --output <独立制包目录>` 同时制备网页和游戏包，`--run` 区分不同方案。各本机目录及端口见 [river-review-paths.json](river-review-paths.json)。
+
+松土到达河床的先后也影响蓄水。用 `watershed_terrain_sample_coupled.toml` 和 `watershed_terrain_sample_coupled_focus.toml` 可在两个等长时段内交替计算风化、坡面输土和河流搬沙。再加上下游逐步下切时，使用 `watershed_terrain_sample_reach.toml` 与 `watershed_terrain_sample_reach_focus.toml`。两档从不同细分的原始岩土独立成形，原潭心可达的溢流高程和原门槛位置的土厚分别记录。地下栏的虚线仅是登记路线穿过所测岩面时的最短长度约束，不能用来定位洞壁。需要核对游戏中的上游测点时用 Alt+9，在三维水系选择“上游两处浅滩之间”。[暴雨时的 6.25 米源水面](../terrain-view/evidence/reach/upstream-6m-day85.png) · [同日 3.125 米源水面](../terrain-view/evidence/reach/upstream-3m-day85.png)
+
+### 单独复测疑似深潭
+
+发布带三维调查点的本机图集时，在 `reach_review.py --assemble` 的同一次调用传入 `--services tools/terrain-sample/river-review-paths.json`。制备修订版整岛包时，`publish_pool_sample.py` 使用 `--run seed42-river-revised --upstream-station`，由同一份原生档产生网页和游戏九个测点。游戏归档的原始字节、五日水量、程序检查与场景读数由 `reach_evidence.py --work build/reach-review-6068 --output tools/terrain-view/evidence/reach/measurements.json` 汇总。
+
+“下游约 150 米的对照潭”来自有实测进出水的河中潭。在原来 50 米网距上，它的深水带在岛历五个时刻均出现，中部宽约 2～3 米。用 `storage_footprint.py --site <该测段 JSON> --group <加密群目录> --native <内核目录> --output <读数>`，将旧深水多边形逐面裁到新源床面，积分同址仍能蓄到目标水深的面积。新地形的最低溢流高程用原生连通算法计算。这个试验给出静水支撑和实际网距，流动引起的水位另看水文回放。[同址蓄水面积对照](http://127.0.0.1:8660/reach.html?case=terrain-sample-both3&day=94#storagePanel)
+
+对整岛调查找到的其他河中潭，用 `storage_footprint.py --inventory <主河调查.json> --states <时刻目录> --day 94 --body <同日小潭编号> --group <来源群目录> --native <来源内核> --output <原湿面.json>` 登记全部深水面积及真实过流边，再以上述方式重算。合用修订的 3.125 米调查档在退水日找到两处有三米深水过流边的候选，两处都位于原调查窗以外，当地实际网距仍为 25 米。两处编号为 10378、10398。按进水浅滩、出水浅滩与原深水边界各留一个 100 米源单元，确定两块独立复测窗。把它们追加到 `watershed_terrain_sample_reach_focus.toml` 的 `survey_windows_m`，得到 6.25 米对照。再追加到 `focus_detail_windows_m`，得到 3.125 米对照。下游长潭使用位于原溢口周围的另一块固定窗，对照范围均已登记在服务配置中。各原湿面在两个新网距上的覆盖面积经过核对。[调查窗和来源](river-review-paths.json) · [全部测量、天气与游戏包指纹](../terrain-view/evidence/reach/measurements.json)
+
+### 水深与实际用水
+
+修订版第 94 天原中段向东流过 2.153 立方米/秒，两侧相通的过水面积为 9.336 平方米，平均法向流速为 0.231 米/秒。全岛地表出口同刻合计流出 11.27 立方米/秒。流速和水深由实际来水、河槽形状与下游水位共同决定。运河有专门维护的通航尺度，例如苏南运河常州段疏浚工程公布的最低通航水位下航道水深为至少 4 米。自然主河的玩法要求仍由实际河床和水情验证。[流速与断面流量测量](https://www.usgs.gov/water-science-school/science/how-streamflow-measured) · [常州段通航参数](https://jtj.changzhou.gov.cn/html/jtj/2026/PCJNBCAA_0626/221778.html)
+
 ## 单座样板岛的无损存储
 
 从项目根用生成器专用 Python 运行 `tools/terrain-sample/compact_sample.py --source <样板群目录> --output <新群目录>`。正式制包器把原始字段的位差写入 ZWB3，天气、河表、地面和地图继续使用原数据。检查点重新绑定这份床面，接受的地表水量、逐面流量、地下逐块库存和步长逐字节相同。程序会核对整份新群后再发布，支持已有 ZWB1、ZWB2 和 ZWB3 床面。

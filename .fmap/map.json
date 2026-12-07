@@ -14359,6 +14359,17 @@
       "chain": "island-terrain-review",
       "nodes": ["island-terrain-view","island-water-view","island-watershed-source"],
       "info": {"created":[],"reused":["island-watershed-source"],"updated":["island-water-view","island-terrain-view"]}
+    },
+    {
+      "id": "e147",
+      "type": "extend",
+      "date": "2026-12-07",
+      "title": "同址量主河深段并追查松土溢口",
+      "summary": "6068 岛 1 的河岸、主流、地下及游戏测点共用原生档。下游逐步下切并让坡面与河流交替搬运，原松土溢口的粗细档高差从 16.11 米减到 0.54 米。退水日两处主河深潭原地加密后，旧三米湿面内均无三米静水蓄水空间。修订版原中段同刻最深 0.27 米，网页与游戏九点相符，游戏群包无损重包为 43.63 MB。岸形改善，稳定深段与玩家整体验收尚未通过。",
+      "commits": "生成器 c1b8e0d、7254854、8dd79f2、8c3ff16、c9cd0e8、fbd5d33，主库 43c96ba、f45126d、6fd9839、bfc021a",
+      "chain": "island-terrain-review",
+      "nodes": ["island-terrain-view","island-water-view","island-watershed-source","skyisle-core"],
+      "info": {"created":[],"reused":["island-water-view"],"updated":["island-terrain-view","island-watershed-source","skyisle-core"]}
     }
   ],
   "aliases": {
