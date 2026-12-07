@@ -57,7 +57,7 @@ def publish(trial,native,profile,generator,out,run_id,label,upstream=False):
         profile=out/"survey-profile.toml"
         profile.write_text(fine,"utf8")
         if sample_config(profile).encode("utf8")!=config:raise ValueError("细网格配置与已制包的床面不符")
-    run=RiverRun(base,trial/"states");dates=(72,79,85,94)
+    run=RiverRun(base,trial/"states");dates=(72,74,79,85,94)
     for day in dates:
         if run.read(day) is None:raise ValueError(f"第 {day} 天真实库存尚未就绪")
     review=json.loads((ROOT/"game/terrain_review/terrain_sample_points.json").read_bytes())

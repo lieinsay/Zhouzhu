@@ -29,6 +29,7 @@ class Registration:
     inlet: tuple
     outlet: tuple
     display: tuple
+    box: tuple=BOX
 
 
 STATIONS={
@@ -40,6 +41,12 @@ STATIONS={
     "upstream":Registration((37868.33,-20606.25),(37848.58,37888.08),(37835.9375,37912.5),
                             (37835.9375,-20598.4375),(37912.5,-20612.6373),
                             (37770.,-20680.,37970.,-20533.3333333333)),
+    # The coupled-only island survey found this through-flow at the second
+    # main outlet. Its local mesh was still 50 m. Keep the same two banks
+    # and geographic bounds when testing it on other beds.
+    "lower":Registration((41003.33,-19396.33),(40950.,41056.66),(40900.,41075.),
+                         (40899.98,-19449.98),(41074.99,-19324.99),
+                         (40820.,-19550.,41170.,-19293.3333333333),(40700.,-19700.,41300.,-19050.)),
 }
 
 
@@ -68,7 +75,8 @@ class Site:
         area_sum=np.bincount(owner,weights)
         self.cell_x=np.bincount(owner,weights*centers[:,0])/area_sum
         self.cell_z=np.bincount(owner,weights*centers[:,2])/area_sum
-        self.inside=(self.cell_x>=BOX[0])&(self.cell_x<=BOX[2])&(self.cell_z>=BOX[1])&(self.cell_z<=BOX[3])
+        x0,z0,x1,z1=station.box
+        self.inside=(self.cell_x>=x0)&(self.cell_x<=x1)&(self.cell_z>=z0)&(self.cell_z<=z1)
         self.ids=np.flatnonzero(self.inside[owner])
         extended=self.inside.copy()
         a,b=self.faces[:,:2].T
@@ -81,7 +89,7 @@ class Site:
                 if a>b:a,b,j,k=b,a,k,j
                 sides[int(a),int(b)].append((int(t),j,k))
         face_xy=self.xyz[self.faces[:,2:]].mean(1)
-        keep=(face_xy[:,0]>BOX[0]-200)&(face_xy[:,0]<BOX[2]+200)&(face_xy[:,2]>BOX[1]-200)&(face_xy[:,2]<BOX[3]+200)
+        keep=(face_xy[:,0]>x0-200)&(face_xy[:,0]<x1+200)&(face_xy[:,2]>z0-200)&(face_xy[:,2]<z1+200)
         physical={tuple(sorted(map(int,self.faces[f,2:]))):int(f) for f in np.flatnonzero(keep)}
         self.links=[]
         for key,pair in sides.items():
@@ -310,7 +318,7 @@ def main():
     common={str(z):site.components(scenes,all_supported,z) for z in (3.,4.)}
     retained={str(z):site.components(scenes,set(map(int,site.ids)),z) for z in (3.,4.)}
     print("同址通流",[(z,[(round(b["x_span_m"],1),b["cell_count"]) for b in v[:2]]) for z,v in common.items()],flush=True)
-    save_json(a.output,dict(station=a.station,site_xz=station.point,box=BOX,display=station.display,
+    save_json(a.output,dict(station=a.station,site_xz=station.point,box=station.box,display=station.display,
                            gate_x=station.flow_cuts,entry=station.inlet,exit=station.outlet,
                            bed_sha256=run.bed_sha,weather_sha256=run.weather_sha,assets=assets,
                            common_valley_arms={str(z):site.components(scenes,all_arms,z) for z in (3.,4.)},

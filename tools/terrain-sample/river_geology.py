@@ -6,7 +6,7 @@ import numpy as np
 from matplotlib.tri import Triangulation
 
 from audit_shape import read_config
-from channel_states import file_sha
+from channel_states import RiverRun,file_sha
 from river_pool_site import SITE,STATIONS
 
 
@@ -50,7 +50,53 @@ def spill_exits(cluster,level,ground,edges,boundary):
     return contacts[seen[contacts]].tolist()
 
 
+def main_rock_storage(run):
+    """Maximum bedrock-supported retention above the existing bed on each mapped main axis."""
+    from skyisle_gen import _core
+    from survey_island_water import longest_branch
+    frame=run.read(72)
+    if frame is None:raise ValueError("缺少登记主河所用的第 72 天水系")
+    surface=run.surface(frame);xyz=run.topo["xyz"];mesh=run.mesh.state();nodes=mesh["nodes"].copy()
+    if not np.array_equal(nodes[:,:2],xyz[:,[0,2]]):raise ValueError("水系顶点与岩面调查不一致")
+    rock=nodes[:,2].copy();nodes[:,3]=0.;mesh["nodes"]=nodes
+    bare=_core.local_mesh_restore(mesh);del mesh,nodes
+    # The routed surface adds a tiny positive slope along a valid exit path.
+    # It gives an upper bound for screening. All reported maxima use the
+    # native exact minimum escape level, without the added routing slope.
+    upper=bare.routing()["filled"];known=np.full(len(rock),np.nan)
+    report=[]
+    for rid,catchment in enumerate(surface["catchments"],1):
+        if not catchment["major_scale"] or catchment["channel_rank"]<=0:continue
+        ids=longest_branch(xyz[:,[0,2]],surface["channels"],surface["vertex_catchment"],rid,vertex_ids=True)
+        a,b=ids[:-1],ids[1:]
+        lowest=np.where(rock[a]<=rock[b],a,b)
+        bed_vertex=np.where(xyz[a,1]<=xyz[b,1],a,b)
+        possible=upper[lowest]-xyz[bed_vertex,1]
+        largest=0.;best=None
+        for index in np.argsort(-possible):
+            if possible[index]<=largest:break
+            node=lowest[index]
+            if not np.isfinite(known[node]):
+                depression=bare.depression_at(int(node));level=depression["spill_level_m"]
+                known[node]=level;known[depression["nodes"]]=level
+            depth=known[node]-xyz[bed_vertex[index],1]
+            if depth>largest:
+                largest=float(depth);best=xyz[bed_vertex[index],[0,2]].tolist()
+        start=xyz[a][:,[0,2]];direction=xyz[b][:,[0,2]]-start;norm2=(direction*direction).sum(1)
+        stations={}
+        for key,registration in STATIONS.items():
+            delta=registration.point-start
+            fraction=np.divide((delta*direction).sum(1),norm2,out=np.zeros_like(norm2),where=norm2>0).clip(0.,1.)
+            probes=start+fraction[:,None]*direction
+            distances=np.linalg.norm(probes-registration.point,axis=1);index=int(distances.argmin())
+            stations[key]=dict(distance_m=float(distances[index]),nearest_xz=probes[index].tolist())
+        report.append(dict(rank=catchment["channel_rank"],edges=len(a),length_m=float(np.sqrt(norm2).sum()),
+                           max_retained_above_present_bed_m=largest,peak_xz=best,registered_stations=stations))
+    return report
+
+
 def sample(group):
+    from skyisle_gen import _core
     from skyisle_gen.web.water_source import Archive,published_bed
     folder=group/"watershed";path=folder/"bed-1.bin"
     sig=json.loads((group/"stamp.json").read_bytes())["run"]["island_sha1"]
@@ -59,10 +105,16 @@ def sample(group):
     raw.take("iiddB");raw.take("9d");raw.array();raw.array()
     nodes=raw.array(np.dtype([("values","<f8",10),("source","<i4")]))["values"];alluv=raw.array()
     topo=bed.view_mesh();tri=topo["triangles"][:,:3];mesh=bed.state();s=mesh["strat"]
-    edges=mesh["edges"];boundary=mesh["nodes"][:,12].astype(bool);del mesh
+    edges=mesh["edges"];boundary=mesh["nodes"][:,12].astype(bool)
+    # Only the mobile cover changes in this copy. Rock elevations, edges
+    # and the open boundary are identical to the real terrain.
+    bare=mesh["nodes"].copy();bare[:,3]=0.;mesh["nodes"]=bare
+    rock_only=_core.local_mesh_restore(mesh);del mesh,bare
+    rock_spills={}
     ground=nodes[:,2]+nodes[:,3]
     records={}
-    for label,center in (("original",(23900.,-32312.5)),("pool",SITE),("upstream",STATIONS["upstream"].point)):
+    for label,center in (("original",(23900.,-32312.5)),("pool",SITE),("upstream",STATIONS["upstream"].point),
+                         ("lower",STATIONS["lower"].point)):
         xy=nodes[:,:2];near=(np.abs(xy-center)<[400.,400.]).all(1)
         parent=np.flatnonzero(near[tri].all(1));ids,rev=np.unique(tri[parent],return_inverse=True)
         grid=Triangulation(*xy[ids].T,rev.reshape(-1,3));find=grid.get_trifinder()
@@ -82,6 +134,11 @@ def sample(group):
                     cache[k]=(spill,[dict(x_m=nodes[i,0],z_m=nodes[i,1],bed_m=ground[i],rock_m=nodes[i,2],
                                           soil_m=nodes[i,3],alluvium_m=alluv[i]) for i in exits])
                 spill,exits=cache[k]
+                lowest_rock=int(v[nodes[v,2].argmin()])
+                if lowest_rock not in rock_spills:
+                    rock_spills[lowest_rock]=float(rock_only.depression_at(lowest_rock)["spill_level_m"])
+                rock_spill=rock_spills[lowest_rock]
+                row.update(rock_only_spill_m=rock_spill,retention_above_present_bed_without_cover_m=max(0.,rock_spill-rock-soil))
                 row.update(spill_m=spill,spill_exits=exits,storage_depth_m=max(0.,spill-rock-soil),layers=layers(rock,top,floor,s),
                            longest_edge_m=float(np.linalg.norm(p-np.roll(p,1,axis=0),axis=1).max()))
             return row
@@ -98,10 +155,12 @@ if __name__=="__main__":
     from prepare import GEN
     p=argparse.ArgumentParser(description=__doc__)
     for n in ("native","group","output"):p.add_argument("--"+n,type=Path,required=True)
+    p.add_argument("--states",type=Path,help="用已测的主支调查岩面自身能在当前床面以上留多深的水")
     a=p.parse_args();sys.path.insert(0,str(GEN));import skyisle_gen
     skyisle_gen.__path__.insert(0,str(a.native.resolve()));from skyisle_gen import _core
     if Path(_core.__file__).resolve().parent!=a.native.resolve():raise ValueError("样板核不匹配")
     result=sample(a.group)
+    if a.states:result["main_rock_storage"]=main_rock_storage(RiverRun(a.group,a.states))
     a.output.write_text(json.dumps(result,ensure_ascii=False,allow_nan=False,indent=2)+"\n","utf8")
     for name,info in result["sections"].items():
         s=info["point"];print(name,s["bed_m"],s["storage_depth_m"],s["longest_edge_m"])

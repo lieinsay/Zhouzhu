@@ -1,6 +1,6 @@
 @echo off
 setlocal
-set "river_variant=receiver"
+set "river_variant=revised"
 if /i "%~1"=="coarse" set "river_variant=coarse"
 if /i "%~1"=="fine" set "river_variant=fine"
 if /i "%~1"=="receiver" set "river_variant=receiver"

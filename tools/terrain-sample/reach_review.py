@@ -48,8 +48,12 @@ def export_case(group, states, output, label, source, days):
         for x,section in observed["sections"].items():
             row["sections"][x].update(velocity=section_velocity(section["profile"]),central_80_m=section["central_80_m"],
                                        profile=section["profile"])
-        row.update(wet_area_m2=observed["wet_m2"],rain_mm=run.forcing["rain_mm"][day],
-                   island=measure(run,frame,water=surface,levels=(.01,1.,3.,4.)))
+        island=measure(run,frame,water=surface,levels=(.01,1.,3.,4.))
+        rim=run.topo["faces"][:,1]<0
+        flux=frame["moment_flow"][rim]
+        island["rim_surface_out_m3s"]=float(np.maximum(flux,0.).sum())
+        island["rim_surface_in_m3s"]=float(np.maximum(-flux,0.).sum())
+        row.update(wet_area_m2=observed["wet_m2"],rain_mm=run.forcing["rain_mm"][day],island=island)
         prefix=f"{source}-{day}"
         ShoreMaps(output,prefix,camera,CENTER).add(0,run.topo,surface,layers=("ground","water","classes"))
         for tag in ("frame","bank"):
@@ -79,13 +83,18 @@ def main():
         cases=[]
         links=json.loads(a.links.read_bytes()) if a.links else {}
         findings={}
+        inventories={}
         if a.services:
             recipe=json.loads(a.services.read_bytes())
             findings=recipe.get("findings",{})
+            work=ROOT/recipe["work"]
+            inventories={sid:work/(Path(groups).parent.name+"-all-main.json") for sid,groups in recipe["groups"].items()}
+            inventories["terrain-sample-v6-history"]=work/"reference-all-main.json"
             for entry in recipe["water"].values():
                 name=entry["source"]
                 if name not in a.assemble:continue
                 pkg=ROOT/recipe["work"]/entry["package"]
+                if not (pkg/"review.json").is_file():continue
                 registry=json.loads((pkg/"sources.json").read_bytes())["runs"][entry["run"]]
                 native=pkg/"native-day94/groups/6068"
                 source=(pkg/registry["groups"]/"6068").resolve()
@@ -103,6 +112,12 @@ def main():
             case=json.loads((a.output/(name+".json")).read_bytes())
             if case["source"]!=name:raise ValueError("证据文件与登记名称不同")
             if name in findings:case["finding"]=findings[name]
+            survey=inventories.get(name)
+            if survey and survey.is_file():
+                inventory=json.loads(survey.read_bytes())
+                if inventory["bed"]!=case["bed_sha256"] or inventory["weather"]!=case["weather_sha256"]:
+                    raise ValueError("主河调查与所选源包不符")
+                case["main_pools"]=inventory["days"]
             if name in links:
                 from urllib.parse import urlparse
                 link=links[name]
@@ -110,7 +125,7 @@ def main():
                     raise ValueError("三维调查点与同机位床面不符")
                 case["pool_web"]=link["url"]
                 if link.get("upstream_station"):case["upstream_station"]=link["upstream_station"]
-            for suffix,key in (("pool","site"),("upstream","upstream")):
+            for suffix,key in (("pool","site"),("upstream","upstream"),("lower","lower")):
                 local=a.output/(name+"-"+suffix+".json")
                 if local.is_file():
                     pool=json.loads(local.read_bytes())
@@ -129,7 +144,21 @@ def main():
             if cases and any(case[k]!=cases[0][k] for k in ("node","island","camera_sha256","seconds","weather_payload_sha256")):
                 raise ValueError("对照的岛号、相机、时刻或当地天气不同")
             cases.append(case)
-        save_json(a.output/"report.json",dict(cases=cases))
+        checks=[]
+        if a.services:
+            published={c["source"]:c["bed_sha256"] for c in cases}
+            for study in recipe.get("footprints",[]):
+                if study["source"] not in published:continue
+                rows=[]
+                for label,trial,file in study["runs"]:
+                    if not (work/file).is_file():continue
+                    result=json.loads((work/file).read_bytes())
+                    bed_path=work/trial/"groups/6068/watershed/bed-1.bin"
+                    if result["bed_sha256"]!=file_sha(bed_path) or result["reference_bed_sha256"]!=published[study["source"]]:
+                        raise ValueError("原位蓄水空间复测的基准或新床面不符")
+                    rows.append(dict(label=label,**result))
+                if rows:checks.append(dict(label=study["label"],source=study["source"],windows_m=study["windows_m"],runs=rows))
+        save_json(a.output/"report.json",dict(cases=cases,footprint_checks=checks))
         return
     if not (a.group and a.states and a.native and a.source and a.label):
         p.error("导出单个方案需要源包、库存、内核、名称和标签")

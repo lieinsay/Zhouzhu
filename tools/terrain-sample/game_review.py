@@ -106,7 +106,7 @@ if __name__=="__main__":
     import argparse
     p=argparse.ArgumentParser(description="进入已制包的 6068 群主河验收场景")
     p.add_argument("--review",type=Path,required=True)
-    p.add_argument("--variant",choices=("coarse","fine","receiver","revised"),default="receiver")
+    p.add_argument("--variant",choices=("coarse","fine","receiver","revised"),default="revised")
     args=p.parse_args()
     info=json.loads(args.review.read_bytes())
     group=(ROOT/info["work"]/info["water"][args.variant]["package"]/"game/groups/6068").resolve()

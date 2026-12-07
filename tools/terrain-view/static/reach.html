@@ -11,24 +11,35 @@
 <div class="maps"><figure><figcaption id="beforeName">原样板</figcaption><img id="before" alt="原样板固定机位"></figure>
 <figure><figcaption id="afterName">试算床面</figcaption><img id="after" alt="试算床面同一机位"></figure></div>
 <p id="condition" role="status"></p><p id="finding"></p></section>
-<section class="panel" id="poolPanel" hidden><div class="tools"><h2>2 号主河的固定测段</h2>
-<label>河段 <select id="station"><option value="site">最初登记的河潭</option><option value="upstream">上游两处浅滩之间</option></select></label>
+<section class="panel" id="poolPanel" hidden><div class="tools"><h2>原 2 号主河的固定测段</h2>
+<label>河段 <select id="station"><option value="site">最初登记的河潭</option><option value="upstream">上游两处浅滩之间</option><option value="lower">下游约 150 米的对照潭</option></select></label>
 <label>标出 <select id="poolDepth"><option value="3.0">连续深过 3 米</option><option value="4.0">连续深过 4 米</option></select></label>
 <label>通流依据 <select id="poolMode"><option value="levels">原来两处浅滩之间的连续水面</option><option value="valley_arms">调查窗内接通上下游河段</option><option value="cell_route">地表有实测过流，可经过跌坎</option><option value="water_only">只验同一片深水</option></select></label></div>
 <div class="maps"><figure><figcaption id="poolBeforeName"></figcaption><div class="measuredMap"><img id="poolBefore" alt="原床面固定河段水深"><canvas id="outlineBefore"></canvas></div></figure>
 <figure><figcaption id="poolAfterName"></figcaption><div class="measuredMap"><img id="poolAfter" alt="试算床面同日同址水深"><canvas id="outlineAfter"></canvas></div></figure></div>
-<p>黄色圆圈是固定调查点，黑色比例尺为 50 米。蓝色从浅到深，最深一档超过 4 米。金边标出所选深度的相连湿面。</p>
-<div class="scroll"><table><thead><tr><th>床面</th><th>深水东西跨度</th><th>中部连续宽</th><th>深水面积</th><th>水力单元</th><th>上、下游过流边界</th></tr></thead><tbody id="poolRows"></tbody></table></div>
-<p id="poolOverlap"></p><p id="poolShared"></p><a class="open" id="pool3d" hidden>在三维水系打开这个调查点 ↗</a></section>
+<div id="depthLegend" aria-label="实测水深色标"><span><i style="--c:#9cc5bf"></i>0～0.3 米</span><span><i style="--c:#67a9ae"></i>0.3～1 米</span><span><i style="--c:#3e879b"></i>1～3 米</span><span><i style="--c:#235389"></i>3～4 米</span><span><i style="--c:#253164"></i>超过 4 米</span></div>
+<p>黄色圆圈是固定调查点，黑色比例尺为 50 米。金边标出所选深度的相连湿面。</p>
+<div class="scroll"><table><thead><tr><th>床面</th><th>深水东西跨度</th><th>中部连续宽</th><th>深水面积</th><th>水力单元</th><th>上、下游断线向东总流量</th></tr></thead><tbody id="poolRows"></tbody></table></div>
+<p id="poolOverlap"></p><p id="poolShared"></p><p id="riverDistance" hidden></p><div class="tools"><a class="open" id="pool3dBefore" hidden>在左图三维水系打开调查点 ↗</a><a class="open" id="pool3d" hidden>在右图三维水系打开调查点 ↗</a></div></section>
 <section class="panel"><div class="tools"><h2>同一条线上的实测</h2><label>跨谷断面 <select id="cut"><option value="23800">西段 · X 23800 m</option><option value="23900" selected>中段 · X 23900 m</option><option value="24000">东段 · X 24000 m</option></select></label></div>
 <div class="scroll"><table><thead><tr><th>床面</th><th>东向过流</th><th>东向过水面积</th><th>东向平均流速</th><th>最深处</th><th>最宽连续湿带¹</th><th>深水贯穿 200 m</th></tr></thead><tbody id="sections"></tbody></table></div>
 <p>¹ 水深超过 1 厘米。平均流速用穿过断面的东向流量除以两侧相通的过水面积。回流、单侧落水另计。</p>
 <p id="backflow"></p></section>
 <section class="panel"><h2>全岛实际河道流水</h2><div class="scroll"><table><thead><tr><th>床面</th><th>深过 1 厘米</th><th>深过 1 米</th><th>深过 3 米</th><th>深过 4 米</th></tr></thead><tbody id="areas"></tbody></table></div>
-<p>按水平湿面积统计。湖盆和坡面径流另计。</p></section>
+<p>按水平湿面积统计。湖盆和坡面径流另计。</p><p id="rimFlow" hidden></p></section>
+<section class="panel"><h2>当前主支上中下游的宽深</h2>
+<div class="scroll"><table><thead><tr><th>床面</th><th>主支</th><th>沿河长度</th><th>上游四分之一</th><th>中段</th><th>下游四分之三</th></tr></thead><tbody id="trunkStations"></tbody></table></div>
+<p>每个主要汇水区取沿程最长的地形河支，在三个固定比例的位置量横断面。每格为经过地形河线的连续湿宽 × 最大水深，单位为米。水深须超过 1 厘米才计入湿宽。</p></section>
+<section id="mainPoolPanel" class="panel" hidden><h2>两条主河沿途，哪些深处量到了流水</h2>
+<div class="scroll"><table><thead><tr><th>床面</th><th>水深门槛</th><th>有两道深水过流边的小潭</th><th>最长实测深段</th><th>两端过流量</th><th>起点 X / Z</th><th>该处网距¹</th></tr></thead><tbody id="mainPoolRows"></tbody></table></div>
+<p>沿两条主要汇水区的最长河支和实测出流路线，进一步到深水内部验流。这里要求水流按同一方向穿过至少两道相通的深水边，用两边的直线距离量长度。上方固定河段表量的是相连深水的面积和宽度，一处缓流潭可以有宽阔的深水，穿越深处的流量仍待证实。¹ 取深水三角面最长边的中位数，调查窗以外的地形可能较粗。</p></section>
+<section id="storagePanel" class="panel" hidden><div class="tools"><h2>原地加密后，深潭能留住多少水</h2>
+<label>候选河段 <select id="storageSite"></select></label></div>
+<div class="scroll"><table><thead><tr><th>复算床面</th><th>原水带内的网距</th><th>原来深过 3 米的面积</th><th>仍有 3 米蓄水空间的面积</th><th>原水带内最大可蓄水深¹</th></tr></thead><tbody id="storageRows"></tbody></table></div>
+<p>在旧水情的同一片地面上，逐面核对新床面与通向岛缘最低溢口的高差。¹ 一厘米以下报上界。涨水时水面能高过溢口，实际水深另见相应水情。</p></section>
 <section class="panel"><h2>岸边是否随网格起齿</h2><p id="bank"></p></section>
 <section id="rockPanel" class="panel" hidden><h2>河床下面是什么</h2>
-<div class="tools"><label>调查位置 <select id="rockSite"><option value="pool">2 号河潭</option><option value="upstream">上游两处浅滩之间</option><option value="original">原机位中段</option></select></label></div>
+<div class="tools"><label>调查位置 <select id="rockSite"><option value="pool">2 号河潭</option><option value="upstream">上游两处浅滩之间</option><option value="lower">下游对照潭</option><option value="original">原机位中段</option></select></label></div>
 <canvas id="rockChart" style="width:100%;height:220px" aria-label="横断面源床面和基岩高程"></canvas><p id="rockReading"></p>
 <details><summary>测点下方的岩层</summary><div class="scroll"><table><thead><tr><th>物质</th><th>层顶高程</th><th>层底高程</th></tr></thead><tbody id="rockLayers"></tbody></table></div></details>
 </section>

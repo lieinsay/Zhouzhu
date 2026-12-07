@@ -9,10 +9,17 @@ from channel_sections import Z_MIN,Z_MAX
 from lowflow_reach import ReachSurvey,section_widths,shared_span
 from lowflow_history import daily_inflow
 from river_geology import spill_exits
+from storage_footprint import intersection
 from through_flow_paths import Leg,common_path,deep_segments
 
 
 class LowflowReachTest(unittest.TestCase):
+    def test_footprint_clipping_preserves_bed_height(self):
+        sample=np.array([[0.,0.,1.],[2.,0.,3.],[0.,2.,5.]])
+        clipped=intersection(sample,np.array([[0.,0.],[0.,1.],[1.,1.],[1.,0.]]))
+        np.testing.assert_allclose(clipped[:,2],1.+clipped[:,0]+2.*clipped[:,1])
+        self.assertAlmostEqual(.5*abs(clipped[:,0]@np.roll(clipped[:,1],-1)-clipped[:,1]@np.roll(clipped[:,0],-1)),1.)
+
     def test_saddle_must_lead_outside_without_returning_through_the_pool(self):
         ground=np.array([5.,10.,10.,15.,3.,7.])
         edges=np.array([[0,1],[0,2],[0,3],[1,4],[2,5]])

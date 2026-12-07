@@ -8,7 +8,7 @@ if ($Mode -eq 'terrain') {
     if (!$Port) {$Port=8660}
     $report=Join-Path $work $recipe.report
     if (!(Test-Path -LiteralPath $report)) {throw '缺少已实测的主河对照，制备步骤见 terrain-sample/README.md。'}
-    $url="http://127.0.0.1:$Port/reach.html?case=terrain-sample-receiver6&day=94"
+    $url="http://127.0.0.1:$Port/reach.html?case=terrain-sample-both6&day=94"
     $probe="http://127.0.0.1:$Port/reach-data/report.json"
     $server=Join-Path $root 'tools/terrain-view/serve.py'
     $arguments=@('--port',$Port,'--native-dir',(Join-Path $work $recipe.terrain_native),'--reach-report',$report)
@@ -31,7 +31,7 @@ if ($Mode -eq 'terrain') {
 $current=$null
 try {$current=Invoke-RestMethod -Uri $probe -TimeoutSec 3} catch {}
 if ($current) {
-    if (($Mode -eq 'terrain' -and $current.cases.source -contains 'terrain-sample-receiver6') -or
+    if (($Mode -eq 'terrain' -and $current.cases.source -contains 'terrain-sample-both6') -or
         ($Mode -ne 'terrain' -and $current.runs.run_id -contains $entry.run)) {
         Write-Output $url
         return

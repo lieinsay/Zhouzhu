@@ -32,6 +32,19 @@
     "terrain-sample-v7-intervals":"同一个构造时段分两次核对河流输沙，坡面仍按原来的时序送土。",
     "terrain-sample-v7-exposure":"早期风化按有多少地面露出水面计算。可在裸床面同时检查上岸的折角和整段高差。"
   },
+  "footprints": [
+    {"source":"terrain-sample-paired6","label":"下游长潭，五天共同的深水","windows_m":[[40800,-19550,41200,-19200]],"runs":[
+      ["原床面","paired-6m","paired-6m-lower-footprint.json"],
+      ["同一搬运规则，局部加密","lower-paired","lower-paired-lower-footprint.json"],
+      ["合用两项修订，局部加密","lower-both","lower-both-lower-footprint.json"],
+      ["合用两项修订，再细一档","lower-both-fine","lower-both-fine-lower-footprint.json"]]},
+    {"source":"terrain-sample-both3","label":"退水日最长深段，X 41000","windows_m":[[40800,-18500,41200,-18100],[41700,-18300,42100,-17900]],"runs":[
+      ["原床面","both-3m","both-3m-foot-10378.json"],["局部加密","trunk-6m","trunk-6m-foot-10378.json"],
+      ["再细一档","trunk-3m","trunk-3m-foot-10378.json"]]},
+    {"source":"terrain-sample-both3","label":"同日另一处深潭，X 41870","windows_m":[[40800,-18500,41200,-18100],[41700,-18300,42100,-17900]],"runs":[
+      ["原床面","both-3m","both-3m-foot-10398.json"],["局部加密","trunk-6m","trunk-6m-foot-10398.json"],
+      ["再细一档","trunk-3m","trunk-3m-foot-10398.json"]]}
+  ],
   "water": {
     "coarse": {"source":"terrain-sample-v7","port":8661,"package":"playable-verified","native":"native","run":"seed42-river-pool"},
     "fine": {"source":"terrain-sample-pool6","port":8662,"package":"review-fine-island","native":"native","run":"seed42-river-pool-fine"},
