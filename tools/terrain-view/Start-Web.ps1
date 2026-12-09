@@ -1,5 +1,16 @@
-param([int]$Port=8648,[string[]]$Groups=@(),[string[]]$Survey=@(),[string]$NativeDir,[string]$PythonExe,[switch]$Creep,[switch]$Shores,[switch]$Channel,[switch]$Lowflow)
+param([int]$Port=8648,[string[]]$Groups=@(),[string[]]$Survey=@(),[string]$NativeDir,[string]$PythonExe,[switch]$Creep,[switch]$Shores,[switch]$Channel,[switch]$Lowflow,[switch]$Banks)
 $ErrorActionPreference='Stop'
+if ($Banks) {
+    if (!$PSBoundParameters.ContainsKey('Port')) { $Port=8665 }
+    $url="http://127.0.0.1:$Port/banks.html?site=upper&layer=water&day=85"
+    try { $registered=Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/variants" -TimeoutSec 3 } catch { $registered=$null }
+    if ($registered -and ($registered | Where-Object { $_.id -in @('natural','aligned','sections','corners') })) { Write-Output $url; return }
+    $python=if($PythonExe){$PythonExe}else{Join-Path $env:LOCALAPPDATA 'venvs/skyisle/Scripts/python.exe'}
+    Write-Output $url
+    & $python -B -X utf8 (Join-Path $PSScriptRoot 'curve_banks_server.py') --port $Port
+    if ($LASTEXITCODE) {throw '曲线岸线网页启动失败，请核对登记图集及端口'}
+    return
+}
 if ($Creep -and !$PSBoundParameters.ContainsKey('Port')) { $Port=8650 }
 if ($Shores -and !$PSBoundParameters.ContainsKey('Port')) { $Port=8653 }
 if ($Channel -and !$PSBoundParameters.ContainsKey('Port')) { $Port=8654 }

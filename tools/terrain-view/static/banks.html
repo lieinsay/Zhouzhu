@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>曲线河道与岸线 · 岛屿地形调查台</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/banks.css"><script defer src="/banks.js"></script></head>
+<body><header><div><a href="http://127.0.0.1:8660/reach.html">‹ 岛屿地形调查台</a><span>Seed 42　/　6068 群　/　1 号岛</span></div></header>
+<main><section class="heading"><div><h1>河道与岸线</h1><p>同机位比较参考床面和曲线源床面</p></div><span class="status">网页样板 · 待玩家验收</span></section>
+<section class="panel"><div class="toolbar">
+<label>曲线方案<select id="variant"></select></label>
+<label>观察位置<select id="site"></select></label>
+<label>图层<select id="layer"><option value="water">实际水面</option><option value="slice">水平切岸</option><option value="bed">裸床面</option></select></label>
+<label>岛历 07:30<select id="day"></select></label>
+<label class="toggle"><input type="checkbox" id="guide">成形岸线</label><label class="toggle"><input type="checkbox" id="axis">地形河心</label>
+<button id="reset" type="button">复位机位</button></div>
+<div class="maps"><figure><figcaption><span>参考床面</span><small>原机位源三角网</small></figcaption><canvas id="old" aria-label="参考床面与湿面"></canvas></figure>
+<figure><figcaption><span>曲线源床面</span><small>同一片地形上的岸线试算</small></figcaption><canvas id="new" aria-label="由曲线约束的源床面与湿面"></canvas></figure></div>
+<div class="mapfoot"><p id="frame" role="status">正在读取源图集…</p><span>中键或左键拖动平移，滚轮同步缩放</span></div>
+<div class="key" id="legend"><span><i style="--c:#aecfc6"></i>浅水</span><span><i style="--c:#409ba6"></i>约 0.15 米</span><span><i style="--c:#235786"></i>约 1.5 米</span><span><i style="--c:#223869"></i>4 米以上</span></div></section>
+<section class="panel"><h2>这段岸能验什么</h2><p id="reading"></p><p id="material"></p>
+<div id="sectionPlot" hidden><h3>同一条横断面</h3><canvas id="cross" aria-label="实测横断面"></canvas><p id="crossnote"></p></div></section>
+<section class="panel"><h2>源数据与验收范围</h2><p id="stock"></p><p id="limits"></p>
+<details><summary>登记与实测读数</summary><p id="signature"></p><a id="record" href="/data/report.json">查看当前曲线、床面与水情记录 ↗</a></details></section></main></body></html>
