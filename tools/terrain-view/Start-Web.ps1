@@ -1,5 +1,16 @@
-param([int]$Port=8648,[string[]]$Groups=@(),[string[]]$Survey=@(),[string]$NativeDir,[string]$PythonExe,[switch]$Creep,[switch]$Shores,[switch]$Channel,[switch]$Lowflow,[switch]$Banks)
+﻿param([int]$Port=8648,[string[]]$Groups=@(),[string[]]$Survey=@(),[string]$NativeDir,[string]$PythonExe,[switch]$Creep,[switch]$Shores,[switch]$Channel,[switch]$Lowflow,[switch]$Banks,[switch]$Body3D)
 $ErrorActionPreference='Stop'
+if ($Body3D) {
+    if (!$PSBoundParameters.ContainsKey('Port')) { $Port=8666 }
+    $url="http://127.0.0.1:$Port/body3d.html"
+    try { $registered=Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/materials" -TimeoutSec 2 } catch { $registered=$null }
+    if ($registered -and $registered.materials) { Write-Output $url; return }
+    $python=if($PythonExe){$PythonExe}else{Join-Path $env:LOCALAPPDATA 'venvs/skyisle/Scripts/python.exe'}
+    Write-Output $url
+    & $python -B -X utf8 (Join-Path $PSScriptRoot 'island_body_server.py') --port $Port
+    if ($LASTEXITCODE) {throw '整岛三维连续底子验收台启动失败，请核对登记图集及端口'}
+    return
+}
 if ($Banks) {
     if (!$PSBoundParameters.ContainsKey('Port')) { $Port=8665 }
     $url="http://127.0.0.1:$Port/banks.html?site=upper&layer=water&day=85"

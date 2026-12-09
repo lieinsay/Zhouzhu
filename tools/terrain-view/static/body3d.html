@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>整岛三维连续底子（方案 A）· 6068 岛 1 验收台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/body3d.css">
+  <script defer src="/body3d.js"></script>
+</head>
+<body>
+  <header>
+    <div>
+      <strong>州渚地形调查台 · 整岛三维连续底子重构（方案 A）</strong>
+      <span>Seed 42　/　6068 群　/　1 号岛（710.48 km²）</span>
+      <span class="badge">仅网页验收 · 未改游戏包</span>
+    </div>
+  </header>
+
+  <main>
+    <section class="heading">
+      <div>
+        <h1>连续成因地表 · 山崖真棱角 · 地下三维空间</h1>
+        <p>同机位对照现行米字格床面（左）与方案 A 三维连续岛体（右），并支持任意划一刀切开岛体查验地下分层、溶洞暗河与瞬移分块耗时</p>
+      </div>
+    </section>
+
+    <section class="metrics-grid" id="metricsCards">
+      <article class="mcard">
+        <small>重点 1 · 单岛精细数据体积</small>
+        <strong id="mSize">—</strong>
+        <span id="mSizeSub">含地上地形、水系与全部三维地下层序/溶洞</span>
+      </article>
+      <article class="mcard">
+        <small>重点 2 · 瞬移 256m 落点块建网耗时</small>
+        <strong id="mSpeed">—</strong>
+        <span id="mSpeedSub">任意历日全岛水位查算 &lt; 6 ms，主线程零整岛阻塞</span>
+      </article>
+      <article class="mcard">
+        <small>水边连续度（格边直线水台阶）</small>
+        <strong id="mEdge">—</strong>
+        <span id="mEdgeSub">共享顶点连续水位场求交，消灭米字格折边台阶</span>
+      </article>
+      <article class="mcard">
+        <small>主河连贯 ≥ 3 m 自然深水段</small>
+        <strong id="mDeep">—</strong>
+        <span id="mDeepSub">正向水流冲淤成槽，枯水/暴雨/退水五日全程贯通活水</span>
+      </article>
+    </section>
+
+    <section class="panel">
+      <div class="toolbar">
+        <label>观察位置 <select id="siteSelect"></select></label>
+        <label>观察图层
+          <select id="layerSelect">
+            <option value="water">实际水面（多历日对照）</option>
+            <option value="bed">裸床面（验去碎坑与山崖真棱角）</option>
+            <option value="wire">三角网拓扑（米字格 vs 方案 A 贴线网）</option>
+          </select>
+        </label>
+        <label>岛历 07:30 <select id="daySelect"></select></label>
+        <div class="mode-group" role="group" aria-label="鼠标操作模式">
+          <button type="button" id="modePan" class="active" title="中键或左键拖动同步平移，滚轮同步缩放">漫游缩放</button>
+          <button type="button" id="modeSlice" title="在右图上拖拽拉出一条线，实时切开地下三维地质剖面">一刀切地下剖面</button>
+          <button type="button" id="modeProbe" title="点击右图任意点，现场实测该 256m 瞬移块生成耗时与钻孔岩土分层">瞬移分块/钻孔探针</button>
+        </div>
+        <label class="toggle"><input type="checkbox" id="toggleUnder" checked> 叠画河心与地下溶洞走向</label>
+        <button type="button" id="btnReset">复位视图</button>
+      </div>
+
+      <div class="maps">
+        <figure>
+          <figcaption>
+            <span>现行参考床面（米字格 + 逐柱风化落沙）</span>
+            <small id="oldCaption">114.1 万三角形 · 单控制体单水位</small>
+          </figcaption>
+          <canvas id="canvasOld" aria-label="参考米字格床面"></canvas>
+        </figure>
+        <figure>
+          <figcaption>
+            <span>方案 A 三维连续底子（正向冲淤 + 非规则贴线网）</span>
+            <small id="newCaption">连续场分块展开 · 软土圆顺 / 露岩硬棱</small>
+          </figcaption>
+          <canvas id="canvasNew" aria-label="方案 A 三维连续底子"></canvas>
+        </figure>
+      </div>
+
+      <div class="mapfoot">
+        <p id="siteNote">正在载入 6068 岛 1 验收图集…</p>
+        <span>提示：按住<strong>鼠标中键</strong>（或漫游模式下左键）拖动平移，<strong>滚轮</strong>在光标处同步缩放；按住 <strong>Shift + 左键拖拽</strong> 可随时划线切开地下剖面</span>
+      </div>
+
+      <div class="key" id="waterLegend">
+        <span><i style="--c:#aecfc6"></i>薄水 (&lt; 5 cm)</span>
+        <span><i style="--c:#409ba6"></i>浅滩 (~ 0.25 m)</span>
+        <span><i style="--c:#235786"></i>深槽 (~ 1.5 m)</span>
+        <span><i style="--c:#1c2f63"></i>深潭 (3～5 m+)</span>
+        <span><i style="--c:#c78556"></i>软土/冲积层</span>
+        <span><i style="--c:#7c868d"></i>裸岩硬棱山崖</span>
+        <span><i style="--c:#1ee3cf"></i>地下溶洞/暗河走向</span>
+        <span><i style="--c:#ff6b35"></i>当前地下地质切面线 A—B</span>
+      </div>
+    </section>
+
+    <section class="panel split-panel">
+      <div class="sub-col wide">
+        <div class="sec-head">
+          <h2>地下三维地质与溶洞/地下水实时剖面（A → B）</h2>
+          <span id="secMeta" class="meta-tag">C++ 实时三维求值</span>
+        </div>
+        <canvas id="canvasSection" aria-label="整岛三维地下地质剖面"></canvas>
+        <p id="secHover" class="hover-bar">将鼠标移至上方剖面图内，可逐深度查看岩土材料、松土坍塌休止角/岩石抗拉强度及地下水状态；在上方右图按住 Shift 划线可任意换位置切开。</p>
+        <div class="key" id="geoLegend"></div>
+      </div>
+
+      <div class="sub-col narrow">
+        <div class="sec-head">
+          <h2>地表横断面对照 &amp; 瞬移钻孔探针</h2>
+        </div>
+        <canvas id="canvasSurfCross" aria-label="地表与水面同位置横断面"></canvas>
+        <p id="surfCrossNote" class="small-note">棕色虚线：旧参考床面；深绿实线：方案 A 连续床面；灰线：下伏基岩面；蓝线：当前历日水面。</p>
+        <div id="probeBox" class="probe-box">
+          <h3>瞬移落点块 &amp; 真三维挖掘钻孔读数</h3>
+          <p id="probeSummary">切换到「瞬移分块/钻孔探针」后点击右图任意位置，现场测试 C++ 展开该处 256m×256m 地形块的真实耗时与地下各层力学性质。</p>
+          <ul id="probeLayers" class="layer-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>主河跨日深槽实测与成因核对账单（第 72 枯水 / 74 / 79 / 85 暴雨 / 94 退水）</h2>
+      <div class="table-wrap">
+        <table id="deepTable">
+          <thead>
+            <tr>
+              <th>岛历日期（07:30）</th>
+              <th>当日降雨 / 产流倍率</th>
+              <th>全岛地表总出流</th>
+              <th>主河独立深槽连贯 ≥ 3m 长度</th>
+              <th>深槽中点水面宽</th>
+              <th>深槽最大水深</th>
+              <th>深槽上/下端实测活水流量</th>
+              <th>原机位格边水台阶（旧 → 新）</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
