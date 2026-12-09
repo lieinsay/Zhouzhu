@@ -1,5 +1,21 @@
-﻿param([int]$Port=8648,[string[]]$Groups=@(),[string[]]$Survey=@(),[string]$NativeDir,[string]$PythonExe,[switch]$Creep,[switch]$Shores,[switch]$Channel,[switch]$Lowflow,[switch]$Banks,[switch]$Body3D)
+﻿param([int]$Port=8648,[string[]]$Groups=@(),[string[]]$Survey=@(),[string]$NativeDir,[string]$PythonExe,[switch]$Creep,[switch]$Shores,[switch]$Channel,[switch]$Lowflow,[switch]$Banks,[switch]$Body3D,[switch]$Terrain3D)
 $ErrorActionPreference='Stop'
+if ($Terrain3D) {
+    if (!$PSBoundParameters.ContainsKey('Port')) { $Port=8668 }
+    $url="http://127.0.0.1:$Port/terrain3d.html?run=seed42-body3d&node=6068&island=1"
+    try { $ver=Invoke-RestMethod -Uri "http://127.0.0.1:$Port/api/island/terrain3d/version" -TimeoutSec 2 } catch { $ver=$null }
+    if ($ver -and $ver.service -eq 'zhouzhu-terrain3d') { Write-Output $url; return }
+    $root=(Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
+    $output=Join-Path $root 'build/island-body-6068'
+    $native=Join-Path $output 'native'
+    $python=if($PythonExe){$PythonExe}else{Join-Path $env:LOCALAPPDATA 'venvs/skyisle/Scripts/python.exe'}
+    & $python -B -X utf8 (Join-Path $root 'tools/terrain-sample/register_body3d_web.py') --out $output | Out-Null
+    if ($LASTEXITCODE) { throw '三维连续地形透视登记失败' }
+    Write-Output $url
+    & $python -B -X utf8 (Join-Path $root 'tools/water-view/serve.py') --port $Port --out "$output/web" --native-dir $native --water-cache "$output/views-terrain3d" --water-sources "$output/sources.json"
+    if ($LASTEXITCODE) { throw '岛屿地形与地下 3D 透视服务启动失败' }
+    return
+}
 if ($Body3D) {
     if (!$PSBoundParameters.ContainsKey('Port')) { $Port=8666 }
     $url="http://127.0.0.1:$Port/body3d.html"
