@@ -5,9 +5,11 @@ const STATIONS := "res://terrain_review/terrain_sample_points.json"
 var stations: Array
 var caption: Label
 var package_dir := GROUP
+var started_usec: int
 
 
 func _enter_tree() -> void:
+	started_usec = Time.get_ticks_usec()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--terrain-package="):
 			package_dir = arg.trim_prefix("--terrain-package=").simplify_path()
@@ -22,9 +24,15 @@ func _enter_tree() -> void:
 	provider.prefetch = false
 	var clock := get_node("/root/GameClock") as WorldClock
 	var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(package_dir.path_join("world.json")))
-	var opening := float(source.hydro.watershed_calendar_day)
+	var opening := float(source.get("hydro", {}).get("watershed_calendar_day", 85.3125))
 	clock.restart(fmod(opening, 1.0) * 24.0)
 	clock.calendar_shift = floori(opening) - clock.calendar_start
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--body3d-verify=") and DisplayServer.get_name() == "headless":
+			clock.paused = true
+			var verifier: Node = load("res://terrain_review/verify_body3d_headless.gd").new()
+			verifier.report_path = arg.trim_prefix("--body3d-verify=")
+			add_child(verifier)
 
 
 func append_package_stations(survey: Dictionary) -> void:
@@ -37,7 +45,12 @@ func append_package_stations(survey: Dictionary) -> void:
 		push_error("样板附加测点与群包不符")
 		return
 	var extra: Array = local.points
-	if stations.size() + extra.size() > 9:
+	var replace_value: Variant = local.get("replace_stations", false)
+	if not replace_value is bool:
+		push_error("样板测点替换标记不是布尔值")
+		return
+	var replace: bool = replace_value
+	if extra.size() + (0 if replace else stations.size()) > 9 or (replace and extra.is_empty()):
 		push_error("样板测点超出 Alt+1 至 Alt+9 的范围")
 		return
 	var revised: Variant = local.get("standing", [])
@@ -64,6 +77,9 @@ func append_package_stations(survey: Dictionary) -> void:
 		if typeof(entry.get("span_m")) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(entry.span_m)) or entry.span_m <= 0.0:
 			push_error("样板新测点缺少有效范围")
 			return
+	if replace:
+		stations = extra.duplicate(true)
+		return
 	var offsets := {}
 	for update in revised:
 		var index := -1

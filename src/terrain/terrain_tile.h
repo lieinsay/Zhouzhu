@@ -64,6 +64,7 @@ struct TileMesh {
     std::vector<float> positions; // xyz
     std::vector<float> normals; // xyz
     std::vector<float> colors; // rgba，sRGB
+    std::vector<float> uvs; // 每顶点浅雨洼权重与保留分量
     // 季相份额（每顶点 4 个字节，0..255）：草（枯黄）、田（休耕 / 青苗 / 黄熟）、灌丛（冬天发褐）、林（落叶的秋色、光秃）；
     // 崖壁、岛底、露岩、河床是 0。地皮着色器（game/shaders/ground.gdshader）按它与时令给顶点色换季
     std::vector<uint8_t> season;
@@ -71,6 +72,10 @@ struct TileMesh {
     std::vector<uint8_t> surface;
     std::vector<int32_t> indices; // 正面顺时针（Godot 约定）
     std::vector<float> collision; // 每三个点（xyz）一个三角面；只有叶块才有
+    std::vector<TerrainSample> natural_samples; // 仅为可编辑 ZIB1 叶块保留的 (64+3)^2 粗格。
+    std::vector<std::array<size_t,2>> natural_top_cells; // 每个实心粗格顶面在 indices 中的起止位置。
+    std::vector<TerrainRainSite> rain_sites;
+    std::vector<int8_t> face_edit_slots, collision_edit_slots; // 16 m 块序号，-1 不受挖掘洞遮盖。
     int land_quads = 0;
 
     bool empty() const { return indices.empty(); }
@@ -78,7 +83,11 @@ struct TileMesh {
 
 // p_holes：叶块里改过的块（EditGrid::chunk_key，见 tile_edit_chunks）——这些块里实心粗格的顶面与块边的裙边不出，由补丁（build_edit_patch）画；
 // 崖壁、岛底照出。粗块不看它
-TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layout, const TileKey &p_key, const std::vector<int64_t> &p_holes = {});
+TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layout, const TileKey &p_key,
+        const std::vector<int64_t> &p_holes = {}, bool p_keep_natural = false);
+void filter_tile_edit_mesh(const TileMesh &p_natural,const std::vector<int64_t> &p_holes,
+        std::vector<int32_t> &r_indices,std::vector<float> &r_collision,bool p_make_collision=true);
+void update_tile_rain(TileMesh &r_mesh,const IslandBodySources &p_sources);
 
 // 叶块里有哪几块改过（按键排好）
 std::vector<int64_t> tile_edit_chunks(const TileLayout &p_layout, const TerrainEdits &p_edits, const TileKey &p_key);
@@ -87,7 +96,8 @@ std::vector<int64_t> tile_edit_chunks(const TileLayout &p_layout, const TerrainE
 // 加上级数 × 0.5 m；格与格之间级数不同出一道竖直的坎（朝低的那格），坎归高的那格所在的块出，块外没改动时归这一块出（两头都出）；
 // 坎在叶块边上时往低的那格让 1 cm（邻块的裙边在那条线上）。改过的格顶面是土色（挖到土层以下是石色）、不换季；坎按深浅一条条染土 / 石。
 // 没改过的格挨着粗格的块边垂一圈裙边（不进碰撞），遮住 T 形接缝。顶点相对这块所在的叶块的西北角（与叶块同一套坐标）；带碰撞（顶面 + 坎）
-TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_layout, const TerrainEdits &p_edits, int p_ci, int p_cj);
+TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_layout, const TerrainEdits &p_edits, int p_ci, int p_cj,
+        const TileMesh *p_natural = nullptr);
 
 // 一格原地形的土层多厚（米，0.5 m 一档）：往下挖过这么深出石料。按格心的地表份额（裸岩 0、崖缘 0.5、高山草甸 1、湿地 2.5、别的 2）
 double soil_depth_at(const WorldTerrain &p_terrain, double p_x, double p_z);

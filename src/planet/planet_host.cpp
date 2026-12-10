@@ -344,19 +344,22 @@ WorldMap *PlanetHost::map_make_panel() {
     if (!a) {
         return nullptr;
     }
-    panel_node = a->get_node_id();
+    panel_node = a->is_loaded() ? a->get_node_id() : -1;
+    panel_world_id = a->is_loaded() ? ObjectID(a->get_instance_id()) : ObjectID();
     return a->map_make_panel();
 }
 
 void PlanetHost::map_refresh_panel(WorldMap *p_panel, bool p_refresh_sites) const {
     GroupWorld *a = anchor_world();
-    if (!a) {
+    if (!a || !a->is_loaded() || !p_panel) {
         return;
     }
     // 换了锚：面板改画新锚群的图
-    if (a->get_node_id() != panel_node) {
+    const ObjectID world_id(a->get_instance_id());
+    if (a->get_node_id() != panel_node || world_id != panel_world_id) {
         a->map_fill_panel(p_panel);
-        const_cast<PlanetHost *>(this)->panel_node = a->get_node_id();
+        panel_node = a->get_node_id();
+        panel_world_id = world_id;
         p_refresh_sites = true;
     }
     a->map_refresh_panel(p_panel,p_refresh_sites);

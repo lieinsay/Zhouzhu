@@ -178,27 +178,35 @@ void ScatterStream::_ready() {
         set_process(false);
         return;
     }
+    ready_for_game = true;
+    if (!world) connect_world();
+}
+
+void ScatterStream::connect_world() {
     world = Object::cast_to<GroupWorld>(get_node_or_null(world_path));
     ERR_FAIL_NULL_MSG(world, "ScatterStream 找不到 World（world_path）");
     world_id = world->get_instance_id();
+    const NodePath scatter_path = world->get_scatter_path();
+    if (!world->get_scatter_stream() && !scatter_path.is_empty() && world->get_node_or_null(scatter_path) == this) {
+        world->set_streams(world->get_site_stream(), this);
+    }
     world->track_shading(meshes.material()); // 这一群的海拔表、极向、平面坐标（行星计划 P3：每群一份）
 }
 
 void ScatterStream::_notification(int p_what) {
+    if (p_what == NOTIFICATION_ENTER_TREE) {
+        if (ready_for_game && !world) connect_world();
+        return;
+    }
     if (p_what != NOTIFICATION_EXIT_TREE) {
         return;
     }
-    // 拆了：自己在共用池里排着的活撤掉、做完没取的丢掉（见 SiteStream::_notification）
-    GroupWorld *w = Object::cast_to<GroupWorld>(ObjectDB::get_instance(world_id));
-    if (!w || !w->share_pool()) {
-        return;
-    }
-    JobPool &pool = w->get_pool();
-    for (JobKind kind : { JobKind::SCATTER, JobKind::FAR_TREES }) {
-        pool.cancel_kind(kind, w->get_lane());
-        std::vector<JobPool::Done> done;
-        pool.collect(kind, done, w->get_lane());
-    }
+    if (auto *w=Object::cast_to<GroupWorld>(ObjectDB::get_instance(world_id)))
+        w->detach_scatter_stream(this);
+    waiting.clear();
+    far_waiting.clear();
+    world=nullptr;
+    world_id=ObjectID();
 }
 
 void ScatterStream::set_focus(const Vector3 &p_focus) {
@@ -363,7 +371,7 @@ void ScatterStream::refilter_villages() {
     }
 }
 
-void ScatterStream::refresh(bool p_all) {
+void ScatterStream::refresh(bool p_all,JobPool *p_landing_jobs) {
     const ResourceScatter &scatter = world->get_scatter();
     // 远了拆；碰撞近了加、远了拆
     {
@@ -413,9 +421,14 @@ void ScatterStream::refresh(bool p_all) {
     // 还没开工的旧活全撤，按新的远近重排（正在生成的做完照样交回来，挂不挂由距离定）；瞬移时碰撞半径内的同步生成
     JobPool &pool = world->get_pool();
     pool.cancel_kind(JobKind::SCATTER, world->get_lane());
+    if (p_all && !p_landing_jobs) for (const auto &[d,key]:wanted) {
+        if (d>collision_radius) break;
+        pool.submit(world->job_key(JobKind::SCATTER,key.packed()),-2e6+d,chunk_job(key));
+    }
     for (const auto &[d, key] : wanted) {
         if (p_all && d <= collision_radius) {
-            std::unique_ptr<JobResult> ready = pool.run_now(world->job_key(JobKind::SCATTER, key.packed()));
+            const auto id=world->job_key(JobKind::SCATTER,key.packed());
+            auto ready=p_landing_jobs ? p_landing_jobs->run_now(id) : pool.run_now(id);
             if (!ready) {
                 ready = chunk_job(key)();
             }
@@ -521,11 +534,29 @@ void ScatterStream::adopt_far(std::unique_ptr<FarTreesJob> p_job) {
 }
 
 void ScatterStream::ensure_near(const Vector3 &p_point) {
+    ensure_landing_chunks(p_point,nullptr);
+}
+
+void ScatterStream::queue_landing_chunks(const Vector3 &p_point,JobPool &p_jobs) {
+    if (!world || !world->is_loaded() || !world->get_scatter().valid()) return;
+    const auto &scatter=world->get_scatter();
+    const double reach=std::min(radius,collision_radius);
+    const auto lo=scatter.chunk_at(p_point.x-reach,p_point.z-reach),hi=scatter.chunk_at(p_point.x+reach,p_point.z+reach);
+    for (int iz=lo.iz;iz<=hi.iz;++iz) for (int ix=lo.ix;ix<=hi.ix;++ix) {
+        const ScatterChunkKey key{ix,iz};
+        const double d=chunk_distance(key,p_point);
+        if (d>reach || chunks.count(key.packed()) ||
+                std::any_of(waiting.begin(),waiting.end(),[&](const auto &w){return w->key==key;})) continue;
+        p_jobs.submit(world->job_key(JobKind::SCATTER,key.packed()),-1e6+d,chunk_job(key));
+    }
+}
+
+void ScatterStream::ensure_landing_chunks(const Vector3 &p_point,JobPool *p_jobs) {
     focus = p_point;
     has_focus = true;
     if (world && world->is_loaded() && world->get_scatter().valid()) {
         update_eye();
-        refresh(true);
+        refresh(true,p_jobs);
     }
 }
 

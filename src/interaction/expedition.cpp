@@ -600,7 +600,9 @@ Node3D *Expedition::get_prop_node(int p_id) {
 }
 
 bool Expedition::is_inside_house() {
-    return piece.inside_house(player->get_global_position());
+    if (!player) return false;
+    const Vector3 at=player->get_global_position();
+    return piece.inside_house(works_at(at),at);
 }
 
 bool Expedition::is_in_cabin() const {
@@ -612,13 +614,13 @@ WorksSite Expedition::works_at(const Vector3 &p_global) {
         // 船上：船上那份账，框架是船（摆的东西跟着船走）；实物由 Ship 画，没有 WorksView
         WorksSite site;
         site.works = &ship_works;
-        site.frame = ship;
+        site.frame_id = ship->get_instance_id();
         return site;
     }
     WorksSite site = map ? map->map_works_at(p_global) : WorksSite();
     if (!site.works) {
+        site = WorksSite();
         site.works = &fallback_works;
-        site.frame = nullptr;
         site.terrain = false;
         site.view = fallback_view ? fallback_view->get_instance_id() : ObjectID();
     }
@@ -984,25 +986,37 @@ void Expedition::set_pack_open(bool p_open, PackSide p_side, int p_prop) {
         pack_side = p_side;
         pack_prop = p_prop;
         pack.open_with(nullptr, String());
+        pack_prop_site = p_side==SIDE_PROP && player ? works_at(player->get_global_position()) : WorksSite();
         sync_pack_side();
         pack.refresh_panel();
     } else {
         pack.close();
         pack_side = SIDE_NONE;
         pack_prop = -1;
+        pack_prop_site = WorksSite();
     }
     refresh_panel_input();
 }
 
 void Expedition::sync_pack_side() {
-    pack.set_stations(place.stations_near(player->get_global_position()));
+    if (!player) return;
+    const Vector3 at=player->get_global_position();
+    const WorksSite current=works_at(at);
+    place.set_site(current);
+    pack.set_stations(place.stations_near(at));
     if (!pack.is_open()) {
         return;
     }
     if (pack_side == SIDE_HOLD && hold.size() > 0) {
         pack.set_other(&hold, vformat(String(U"船舱（%d 格）"), hold.size()));
     } else if (pack_side == SIDE_PROP) {
+        if (pack_prop_site.frame_id!=current.frame_id ||
+                (current.frame_id.is_valid() && !current.get_frame())) {
+            set_pack_open(false); // 先把鼠标上拿着的那叠归还，再释放原箱子的账。
+            return;
+        }
         pack.set_other(place.container(pack_prop), place.title_of(pack_prop));
+        pack_prop_site=current;
     } else {
         pack.set_other(nullptr, String());
     }
@@ -1054,6 +1068,8 @@ void Expedition::set_map_open(bool p_open) {
         ship->set_controlled(!map_open && helm.get_state() == Helm::PILOTING);
     }
     if (map_open) {
+        place.stand_down();
+        piece.stand_down();
         const Vector3 at = player->get_global_position();
         map->map_refresh_panel(map_panel);
         if (map_browser) {
@@ -1131,7 +1147,8 @@ void Expedition::_unhandled_input(const Ref<InputEvent> &p_event) {
     const Ref<InputEventMouseMotion> motion = p_event;
     const Ref<InputEventMouseButton> button = p_event;
     if (!map_open && pack.is_open() && (motion.is_valid() || button.is_valid())) {
-        pack.on_mouse(p_event, say_fn()); // 背包面板上的点法
+        sync_pack_side();
+        if (pack.is_open()) pack.on_mouse(p_event, say_fn()); // 背包面板上的点法
         return;
     }
     if (!map_open && refit.is_open() && (motion.is_valid() || button.is_valid())) {
@@ -1912,7 +1929,7 @@ void Expedition::update_hud() {
                 prompt = String(U"WASD 挪光标 · Q/R 转向 · 1-5 选建筑 · V/Z 换模板 · E 放 · X 拆 · T 改屋里 · F5 存盘 · Tab 合上");
                 break;
             }
-            if (piece.inside_house(at)) {
+            if (piece.inside_house(works_at(at),at)) {
                 lines.push_back(String(U"在自己盖的屋里（一座完整的屋）"));
             }
             if (ship && ship->is_in_cabin(at)) {

@@ -70,6 +70,7 @@ void JobPool::loop() {
             running.insert(key);
         }
         std::unique_ptr<JobResult> result = work ? work() : nullptr;
+        work = {}; // 完成信号发出前，先释放任务持有的输入。
         {
             std::lock_guard<std::mutex> lock(mutex);
             running.erase(key);
@@ -195,38 +196,43 @@ void JobPool::wait_lane_idle(int p_lane) {
     });
 }
 
-void JobPool::drain_lane(int p_lane) {
-    const int lane = p_lane & 0xF;
+template<class Match>
+void JobPool::drain_matching(const Match &matches) {
     std::unique_lock<std::mutex> lock(mutex);
     for (auto it = queued.begin(); it != queued.end();) {
-        if (lane_of(it->first) == lane) {
+        if (matches(it->first)) {
             order.erase({ it->second.priority, it->second.seq, it->first });
             it = queued.erase(it);
         } else {
             ++it;
         }
     }
-    // 正在做的做法里拿着这一群的地形：等它们做完
+    // 正在做的活可能仍借用地形或批次输入，停池期间也等它们真正结束。
     finished.wait(lock, [&]() {
-        if (stopping) {
-            return true;
-        }
-        for (uint64_t k : running) {
-            if (lane_of(k) == lane) {
-                return false;
-            }
-        }
-        return true;
+        return std::none_of(running.begin(),running.end(),matches);
     });
     for (auto &entry : done) {
-        if ((entry.first & 0xFu) != uint16_t(lane)) {
-            continue;
-        }
-        for (Done &d : entry.second) {
+        auto &list=entry.second;
+        list.erase(std::remove_if(list.begin(),list.end(),[&](const Done &d) {
+            if (!matches(d.key)) return false;
             done_keys.erase(d.key);
-        }
-        entry.second.clear();
+            return true;
+        }),list.end());
     }
+}
+
+void JobPool::drain_lane(int p_lane) {
+    const int lane=p_lane&0xf;
+    drain_matching([lane](uint64_t key){return lane_of(key)==lane;});
+}
+
+void JobPool::drain_kind(JobKind p_kind,int p_lane) {
+    const auto wanted=bucket(p_kind,p_lane);
+    drain_matching([wanted](uint64_t key){return bucket_of(key)==wanted;});
+}
+
+void JobPool::drain_range(uint64_t p_first_key,uint64_t p_end_key) {
+    drain_matching([=](uint64_t key){return key>=p_first_key && key<p_end_key;});
 }
 
 size_t JobPool::running_count() const {

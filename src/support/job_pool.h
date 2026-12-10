@@ -95,6 +95,7 @@ private:
     void loop();
     void enqueue_locked(uint64_t p_key, double p_priority, Work &&p_work);
     void dequeue_locked(uint64_t p_key);
+    template<class Match> void drain_matching(const Match &matches);
 
 public:
     JobPool() = default;
@@ -115,6 +116,9 @@ public:
     void reprioritize(JobKind p_kind, const std::function<double(uint64_t)> &p_priority, int p_lane = 0);
     // 一个群要拆了：撤掉这条通道排着的（各种都撤）、等它正在做的做完、丢掉它做完没取的
     void drain_lane(int p_lane);
+    // 与 drain_lane 相同的收尾，范围限于指定种类或独占批次的完整键区间。
+    void drain_kind(JobKind p_kind, int p_lane = 0);
+    void drain_range(uint64_t p_first_key, uint64_t p_end_key);
     // 等这一群已提交的读取结束，保留各消费者尚未领取的结果。
     void wait_lane_idle(int p_lane);
 

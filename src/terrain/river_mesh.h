@@ -17,7 +17,7 @@
 
 struct RiverChunkKey {
     int ix = 0, iz = 0;
-    int64_t packed() const { return (int64_t(ix) << 32) ^ int64_t(uint32_t(iz)); }
+    int64_t packed() const { return int64_t((uint64_t(uint32_t(ix)) << 32) | uint32_t(iz)); }
 };
 
 struct RiverMesh {
@@ -42,6 +42,7 @@ struct RiverMeshRules {
     double fall_throw_m = 14.0; // 帘底往外抛多远
     double yard_margin_m = 6.0; // 离船坞坪这么近就不画
     double coast_margin_m = 1.0; // 带子两侧离岸线至少留这么多
+    bool parallel_body_bake = true; // 后台流式已按水块并行，可关闭块内线程批次。
 };
 
 // 有河段的块（按河网一次算好）

@@ -5,6 +5,7 @@
 #include <string>
 
 #include "resources/deposit_kinds.h"
+#include "skyisle/island/island_body_3d.hpp"
 
 namespace {
 
@@ -14,7 +15,7 @@ constexpr double RELIEF_EXAGGERATION = 6.0; // 100 m 一格坡都很缓，山影
 
 } // namespace
 
-MapImage build_map_image(const WorldGrid &g, const SurveyedIslands &surveyed) {
+MapImage build_map_image(const WorldGrid &g, const SurveyedIslands &surveyed, const SurveyedIslands &hidden) {
     MapImage img;
     img.width = g.cols;
     img.height = g.rows;
@@ -25,7 +26,7 @@ MapImage build_map_image(const WorldGrid &g, const SurveyedIslands &surveyed) {
     for (int r = 0; r < g.rows; r++) {
         for (int c = 0; c < g.cols; c++) {
             const size_t k = g.index(r, c);
-            if (g.shore[k] <= 0.0f) {
+            if (g.shore[k] <= 0.0f || hidden[g.island[k]]) {
                 continue;
             }
             const double dx = (h(r, c + 1) - h(r, c - 1)) / (2.0 * g.res) * RELIEF_EXAGGERATION;
@@ -51,6 +52,35 @@ MapImage build_map_image(const WorldGrid &g, const SurveyedIslands &surveyed) {
         }
     }
     return img;
+}
+
+IslandMapImage build_island_body_map_image(const WorldGrid &g,const skyisle::island::IslandBody3D &b) {
+    IslandMapImage out;
+    out.col=std::clamp(int(std::floor(g.col_of(b.x0_m)-.5)),0,g.cols);
+    out.row=std::clamp(int(std::floor(g.row_of(b.z0_m)-.5)),0,g.rows);
+    const int east=std::clamp(int(std::ceil(g.col_of(b.x0_m+(b.cols-1)*b.spacing_m)+1.5)),out.col,g.cols);
+    const int south=std::clamp(int(std::ceil(g.row_of(b.z0_m+(b.rows-1)*b.spacing_m)+1.5)),out.row,g.rows);
+    auto &img=out.image;
+    img.width=(east-out.col)*out.scale; img.height=(south-out.row)*out.scale;
+    img.rgba.resize(size_t(img.width)*img.height*4);
+    const double step=g.res/out.scale;
+    for (int r=0;r<img.height;++r) for (int c=0;c<img.width;++c) {
+        double x,z;
+        map_to_world(g,out.col+(c+.5)/out.scale,out.row+(r+.5)/out.scale,x,z);
+        const size_t k=g.nearest_cell(x,z);
+        if (g.island[k]!=b.island_id) continue;
+        const auto s=b.sample_surface(x,z);
+        if (!s.land) continue;
+        const double dx=s.nx*RELIEF_EXAGGERATION,dz=s.nz*RELIEF_EXAGGERATION;
+        const double lambert=.577*(s.ny-dx-dz)/std::sqrt(dx*dx+dz*dz+s.ny*s.ny);
+        const float shade=float(std::clamp(.35+.85*lambert,.3,1.25));
+        auto col=g.landcover[k]==10 || g.landcover[k]==11 ? GroundColor{.45f,.42f,.36f} : landcover_color(g.landcover[k]);
+        if (s.coast_dist_m<step) col=COAST;
+        uint8_t *px=&img.rgba[(size_t(r)*img.width+c)*4];
+        auto rgb=[&](float v){return uint8_t(std::clamp(v*shade,0.f,1.f)*255.f+.5f);};
+        px[0]=rgb(col.r); px[1]=rgb(col.g); px[2]=rgb(col.b); px[3]=255;
+    }
+    return out;
 }
 
 int dominant_resource(const WorldGrid &g, size_t p_cell, const std::vector<int> &p_patch_kinds, double &r_grade) {

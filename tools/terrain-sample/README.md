@@ -257,3 +257,17 @@ $py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
 这次实际发布了全星 8,000 群的远景与共享数据，以及六个剧情群的 245 座精细岛。源目录 2,041,794,118 字节，新目录 **1,799,670,001 字节**，紧凑栅格和河表共省 242,124,117 字节。共享数据占 195,716,453 字节，六群精细数据占其余部分。5 GB 与 10 GB 总预算各剩 3.20 GB 与 8.20 GB。若为剩下 7,994 群都常驻精细数据，连同存档与缓存，平均每群可用约 0.40 MB 至 1.03 MB。完整游玩后的常驻容量、重建等待时间与玩家改动的长期增量还需实测。6068 岛 1 的 40.45 MB 曲面验收源包另在开发目录中。[逐群与逐文件容量](../terrain-view/evidence/seed42-storage.json)
 
 用游戏的 `parse_world_grid` 和 `parse_compact_rivers` 逐群读回六张压缩栅格和六份河表，得到 15,407 条登记河段。全星远景实际读回 8,000 群、16,026 条分档记录。正式游戏目录与这个独立发布目录可分别使用。
+### 6068 岛 1 的 ZIB1 游戏验收
+
+在仓库根目录运行以下命令。脚本读取已验收的 `build/island-body-6068/island-1.zib`、同目录 `native` 和 6068 基础群包。只在 `build/island-body-6068/game/groups/6068/` 出包。其他岛的地形栅格逐字节保持，正式 seed42 包不参与写入。
+
+```powershell
+& "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe" -B tools/terrain-sample/prepare_body3d_game.py
+& "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe" -B tools/terrain-sample/verify_body3d_game.py
+```
+
+验证前按 [Rider 编译说明](../../docs/BUILD-RIDER.md) 构建 `zhouzhu` 与 `zhouzhu_core_tests`，确认 Ninja 记录的 MSVC 依赖前缀与编译环境语言一致。核心定向键为 `island_body_view watershed_view terrain_tiles terrain_seams earthworks map_image dev_manual`。
+
+无头报告位于 `build/island-body-6068/game_verify_report.json`。三站使用游戏完整的 80 米同步碰撞准备范围，另查四周 ±36 米的碰撞就绪。单站同步耗时不得达 250 ms，单格挖掘不得达 35 ms。报告也记录逆向换日时的碰撞体和水面保留、窄溪实际入网、超量程水工拒绝，以及挖深 30 米后没有地表水源的台地仍然无水。原固定台地点的山脊凸量为约 0.081 米，按新的 0.03 米门槛保持无雨洼。雨洼使用制包时同源实测的相邻低渗微凹点。
+
+当前生成器支持河段坝槛、关闸和源汇。湖盆覆写与按正值闸宽调流没有源实现，游戏不接受这两类输入。

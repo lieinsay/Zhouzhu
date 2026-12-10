@@ -9,6 +9,7 @@
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/core/object_id.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/vector2.hpp>
 #include <godot_cpp/variant/vector3.hpp>
@@ -16,6 +17,8 @@
 #include "terrain/world_grid.h"
 #include "maps/map_image.h"
 #include "skyisle/island/watershed_geometry.hpp"
+#include "terrain/world_terrain.h"
+#include "support/job_pool.h"
 
 // 岛群地图面板：铺满屏幕，底图是栅格的晕渲（一格一像素），上面标岛号、邑治、村、码头、玩家。
 // 底图有两层，左上点「地表 / 资源」换：地表层是地表色 × 山影；资源层是生成器的资源分布（每格最稀的那一类，散的越富越浓，见 map_image.h），带图例。
@@ -47,10 +50,27 @@ class WorldMap : public godot::Control {
     };
 
     const WorldGrid *grid = nullptr;
+    godot::ObjectID host_id;
+    bool has_live_grid() const;
     SurveyedIslands surveyed;
     using WaterSources = std::map<int,std::shared_ptr<const skyisle::island::WatershedGeometry>>;
     WaterSources water_sources;
     std::map<int,godot::Ref<godot::ArrayMesh>> water_shapes;
+    const WorldTerrain *body_terrain = nullptr; // 主线程点查，寿命同 grid。
+    std::shared_ptr<const WorldGrid> body_map_grid;
+    std::shared_ptr<const IslandBodySources> body_sources;
+    std::shared_ptr<const TerrainEdits> body_edits;
+    struct BodyLayer {
+        godot::Rect2 bounds;
+        godot::Ref<godot::ImageTexture> texture;
+    };
+    std::map<int,BodyLayer> body_layers;
+    std::map<int64_t,godot::Ref<godot::ArrayMesh>> body_water_shapes;
+    uint64_t body_map_revision = 0;
+    uint64_t body_land_revision = 0;
+    std::unique_ptr<JobPool> body_map_jobs;
+    void stop_body_map_jobs();
+    void update_island_body_layers();
     std::vector<std::string> landcover_names;
     std::vector<Marker> markers;
     godot::Ref<godot::ImageTexture> texture;
@@ -83,11 +103,14 @@ protected:
 
 public:
     WorldMap();
+    ~WorldMap() override;
     void _gui_input(const godot::Ref<godot::InputEvent> &p_event) override;
 
-    // p_info 是 world.json（World::get_info）；p_grid 须比本面板活得久
-    void setup(const WorldGrid &p_grid, const godot::Dictionary &p_info, const WaterSources &sources = {});
+    // 有宿主时按 ObjectID 校验借用；无宿主时由调用方保证栅格和地形的寿命。
+    void setup(const WorldGrid &p_grid, const godot::Dictionary &p_info, const WaterSources &sources = {},
+            const WorldTerrain *p_body_terrain = nullptr, godot::ObjectID p_host_id = {});
     void set_water_sources(const WaterSources &sources);
+    void set_island_body_sources(std::shared_ptr<const IslandBodySources> sources);
     godot::Dictionary get_water_reading(double x, double z) const;
     void set_player(const godot::Vector3 &p_position, double p_yaw);
     void set_teleport_enabled(bool p_enabled);

@@ -1,10 +1,13 @@
 #include "terrain_tile.h"
 #include "skyisle/island/watershed_geometry.hpp"
+#include "island_body_view.h"
+#include "finite_grid_faces.h"
 
 #include <algorithm>
 #include <cmath>
 #include <functional>
 #include <limits>
+#include <set>
 
 namespace {
 
@@ -63,6 +66,8 @@ struct GroundSeason {
     uint8_t v[4] = { 0, 0, 0, 0 };
     uint8_t surface[4] = { 255, 0, 0, 0 }; // 默认用于崖壁/岛底：岩面。
     float runoff_wetness=0;
+    float puddle_weight=0;
+    TerrainRainSite rain_site;
 };
 
 constexpr int COVER_CLIFF_EDGE = 1, COVER_ALPINE = 3, COVER_FOREST = 4, COVER_SHRUB = 5, COVER_GRASS = 6, COVER_ARABLE = 7, COVER_TERRACE = 8, COVER_WETLAND = 9;
@@ -81,6 +86,8 @@ GroundColor rock_color(double p_y, double p_t) {
 // p_footprint：顶点间距——远处的粗块过渡带放宽、细噪声退掉，免得几十米一个顶点时颜色闪成噪点
 GroundColor ground_color(const WorldTerrain &p_terrain, const TerrainSample &p_sample, double p_x, double p_z, double p_normal_y, double p_footprint, GroundSeason &r_season) {
     r_season.runoff_wetness=p_sample.runoff_wetness;
+    r_season.puddle_weight=p_sample.puddle_weight;
+    r_season.rain_site=p_sample.rain_site;
     const CoverBlend &blend = p_terrain.get_cover();
     const CoverStencil st = blend.stencil(p_x, p_z);
     const CoverMix mix = blend.mix(st, p_x, p_z, p_footprint);
@@ -140,11 +147,15 @@ struct Builder {
     TileMesh &mesh;
     bool collide;
     double wall_row = WALL_ROW_M; // 崖壁分段高：粗块（远处）按格距分，不必那么细
+    bool track_edit_slots=false;
+    int8_t edit_slot=-1;
 
     int vertex(float x, float y, float z, float nx, float ny, float nz, const GroundColor &c, const GroundSeason &s = GroundSeason()) {
         mesh.positions.insert(mesh.positions.end(), { x, y, z });
         mesh.normals.insert(mesh.normals.end(), { nx, ny, nz });
         mesh.colors.insert(mesh.colors.end(), { c.r, c.g, c.b, 1.0f-s.runoff_wetness });
+        mesh.uvs.insert(mesh.uvs.end(), { s.puddle_weight, 0.f });
+        if (track_edit_slots) mesh.rain_sites.push_back(s.rain_site);
         mesh.season.insert(mesh.season.end(), s.v, s.v + 4);
         mesh.surface.insert(mesh.surface.end(), s.surface, s.surface + 4);
         return int(mesh.positions.size() / 3) - 1;
@@ -152,11 +163,37 @@ struct Builder {
     // a → b → c 须是从正面看的顺时针
     void triangle(int a, int b, int c, bool p_solid) {
         mesh.indices.insert(mesh.indices.end(), { a, b, c });
+        if (track_edit_slots) mesh.face_edit_slots.push_back(edit_slot);
         if (collide && p_solid) {
+            if (track_edit_slots) mesh.collision_edit_slots.push_back(edit_slot);
             for (int v : { a, b, c }) {
                 mesh.collision.insert(mesh.collision.end(), mesh.positions.begin() + v * 3, mesh.positions.begin() + v * 3 + 3);
             }
         }
+    }
+    void top_face(int a, int b, int c, bool flat) {
+        if (flat) {
+            const auto p=[&](int i,int k){return double(mesh.positions[i*3+k]);};
+            const double ux=p(b,0)-p(a,0), uy=p(b,1)-p(a,1), uz=p(b,2)-p(a,2);
+            const double vx=p(c,0)-p(a,0), vy=p(c,1)-p(a,1), vz=p(c,2)-p(a,2);
+            // 绕向为 Godot 顺时针，反向叉乘得到朝上的真面法线。
+            const double nx=vy*uz-vz*uy, ny=vz*ux-vx*uz, nz=vx*uy-vy*ux;
+            const double len=std::sqrt(nx*nx+ny*ny+nz*nz);
+            if (len>1e-9) {
+                auto duplicate=[&](int i) {
+                    GroundSeason s;
+                    std::copy_n(mesh.season.data()+i*4,4,s.v);
+                    std::copy_n(mesh.surface.data()+i*4,4,s.surface);
+                    s.runoff_wetness=1.f-mesh.colors[i*4+3];
+                    s.puddle_weight=mesh.uvs[i*2];
+                    if (track_edit_slots) s.rain_site=mesh.rain_sites[i];
+                    const GroundColor color{mesh.colors[i*4],mesh.colors[i*4+1],mesh.colors[i*4+2]};
+                    return vertex(float(p(i,0)),float(p(i,1)),float(p(i,2)),float(nx/len),float(ny/len),float(nz/len),color,s);
+                };
+                a=duplicate(a); b=duplicate(b); c=duplicate(c);
+            }
+        }
+        triangle(a,b,c,true);
     }
     // 崖壁：竖着的四边形 p0 p1（上）p2 p3（下），竖着切成每段约 WALL_ROW_M 高；每个顶点按它自己的绝对高度染岩层，
     // 相邻的崖面在同一高度就是同一种色（按段取一个色的话，两列崖顶不一样高，色带就错开成一道道竖条）
@@ -200,6 +237,14 @@ struct Builder {
         }
     }
 };
+
+bool hard_top_face(const TerrainSample &a,const TerrainSample &b,const TerrainSample &c) {
+    if (a.rockwall>0 || b.rockwall>0 || c.rockwall>0) return true;
+    if (std::min({a.source_surface[3],b.source_surface[3],c.source_surface[3]})<=0.65f) return false;
+    auto dot=[](const auto &u,const auto &v){return u[0]*v[0]+u[1]*v[1]+u[2]*v[2];};
+    return std::min({dot(a.source_surface,b.source_surface),dot(b.source_surface,c.source_surface),
+        dot(c.source_surface,a.source_surface)})<0.9659258f; // cos(15°)
+}
 
 } // namespace
 
@@ -302,7 +347,8 @@ std::vector<TileKey> TileLayout::select(double p_focus_x, double p_focus_z, doub
     return out;
 }
 
-TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layout, const TileKey &p_key, const std::vector<int64_t> &p_holes) {
+TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layout, const TileKey &p_key,
+        const std::vector<int64_t> &p_holes,bool p_keep_natural) {
     constexpr int N = TileLayout::CELLS;
     constexpr int W = N + 3; // 节点 -1 … N+1：外面多一圈，好判断块边上的崖与算法线
     TileMesh mesh;
@@ -315,12 +361,18 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
     auto at = [&](int i, int j) -> TerrainSample & { return s[size_t(i + 1) * W + size_t(j + 1)]; };
     for (int i = -1; i <= N + 1; i++) {
         for (int j = -1; j <= N + 1; j++) {
-            at(i, j) = p_terrain.sample(mesh.origin_x + j * step, mesh.origin_z + i * step);
+            at(i, j) = p_terrain.sample(mesh.origin_x + j * step, mesh.origin_z + i * step,false);
         }
     }
+    const auto sources=p_terrain.island_body_sources();
+    const auto has_body=[&](int id){return sources && sources->count(id)!=0;};
+    const bool cache_edit=p_keep_natural && leaf && std::any_of(s.begin(),s.end(),[](const auto &q){return q.soil_m>=0.f;});
+    if (cache_edit) mesh.natural_top_cells.resize(size_t(N)*N);
     auto solid = [&](int qi, int qj) {
         if (!(at(qi, qj).land && at(qi, qj + 1).land && at(qi + 1, qj).land && at(qi + 1, qj + 1).land)) return false;
-        if (!p_terrain.get_grid().source_landscape) return true;
+        if (!p_terrain.get_grid().source_landscape && !has_body(at(qi,qj).island) &&
+                !has_body(at(qi,qj+1).island) && !has_body(at(qi+1,qj).island) &&
+                !has_body(at(qi+1,qj+1).island)) return true;
         const int id=at(qi,qj).island;
         if(at(qi,qj+1).island!=id || at(qi+1,qj).island!=id || at(qi+1,qj+1).island!=id) return false;
         // 粗格可能跨过一整个原生格，不能仅由四角相同就把中间的另一座岛盖住。
@@ -333,7 +385,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
     // 改过的块里的粗格：顶面与裙边留给补丁画（build_edit_patch）
     const int per_chunk = int(std::lround(EditGrid::CHUNK * EditGrid::CELL_M / step));
     auto holed = [&](int qi, int qj) {
-        if (!leaf || p_holes.empty() || qi < 0 || qj < 0 || qi >= N || qj >= N) {
+        if (!leaf || cache_edit || p_holes.empty() || qi < 0 || qj < 0 || qi >= N || qj >= N) {
             return false;
         }
         const int64_t chunk = EditGrid::chunk_key(p_key.iz * (N / per_chunk) + qi / per_chunk, p_key.ix * (N / per_chunk) + qj / per_chunk);
@@ -341,6 +393,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
     };
 
     Builder b{ mesh, leaf, std::max(WALL_ROW_M, step) };
+    b.track_edit_slots=cache_edit;
     std::vector<int> top_id(size_t(N + 1) * (N + 1), -1), bottom_id(size_t(N + 1) * (N + 1), -1);
     std::vector<float> top_pos(size_t(N + 1) * (N + 1) * 3), bottom_pos(size_t(N + 1) * (N + 1) * 3);
     std::vector<GroundColor> top_color(size_t(N + 1) * (N + 1));
@@ -400,6 +453,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
     };
 
     struct CoastV { double x,z; };
+    std::map<std::pair<double,double>,TerrainSample> edge_samples;
     // 底裙边只取本岛实际邻级边线的有限包络，不能拿另一座岛的龙骨高度把缝连成柱。
     // 包含半格（细邻块）、本格与粗邻块的两种岛底 stride；海岸裁切边也走这里。
     auto bottom_border = [&](CoastV u,CoastV v,double yu,double yv,int island) {
@@ -409,7 +463,16 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
         if(!along_z&&!along_x) return;
         const double origin=along_z?mesh.origin_z:mesh.origin_x,a=along_z?u.z:u.x,c=along_z?v.z:v.x;
         if(std::abs(c-a)<1e-6) return;
-        auto at_edge=[&](double s) { return p_terrain.sample(along_z?u.x:s,along_z?s:u.z); };
+        auto at_edge=[&](double s) {
+            const double x=along_z?u.x:s,z=along_z?s:u.z;
+            if (!has_body(island)) return p_terrain.sample(x,z);
+            const double i=(z-mesh.origin_z)/step,j=(x-mesh.origin_x)/step;
+            const int r=int(std::lround(i)),c=int(std::lround(j));
+            if (r>=-1 && r<=N+1 && c>=-1 && c<=N+1 && std::abs(r-i)<1e-9 && std::abs(c-j)<1e-9) return at(r,c);
+            const auto p=edge_samples.try_emplace({x,z});
+            if (p.second) p.first->second=p_terrain.sample(x,z,false);
+            return p.first->second;
+        };
         auto range=[&](double s,double own) {
             double hi=own;
             for(double stride:{0.5,1.0,2.0,4.0,8.0}) {
@@ -468,20 +531,29 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             double cx=0,cz=0;for(const auto &v:poly){cx+=v.x;cz+=v.z;}cx/=poly.size();cz/=poly.size();
             // 角点可能恰在对角另一座岛的 nearest tie 上，取本片内侧极限；源格心不移动。
             for(auto &v:poly)if(p_terrain.sample(v.x,v.z).island!=island){const double len=std::hypot(cx-v.x,cz-v.z);if(len>0){v.x+=(cx-v.x)/len*inset;v.z+=(cz-v.z)/len*inset;}}
+            const bool body=p_terrain.has_island_body_at(island);
             std::vector<int> top,low;std::vector<TerrainSample> samples;
             for (const auto &v:poly) {
-                const auto q=p_terrain.sample(v.x,v.z);
+                const auto q=p_terrain.sample(v.x,v.z,false);
                 const double e=std::max(0.5,step*0.5);
                 auto height=[&](double x,double z){const auto s=p_terrain.sample(x,z);return s.island==island?s.top:q.top;};
                 const float nx=float(-(height(v.x+e,v.z)-height(v.x-e,v.z))/(2*e));
                 const float nz=float(-(height(v.x,v.z+e)-height(v.x,v.z-e))/(2*e));
                 const float inv=1/std::sqrt(1+nx*nx+nz*nz);
-                GroundSeason season; const auto color=ground_color(p_terrain,q,v.x,v.z,inv,step,season);
-                top.push_back(b.vertex(float(v.x-mesh.origin_x),float(q.top),float(v.z-mesh.origin_z),nx*inv,inv,nz*inv,color,season));
+                const auto &normal=q.source_surface;
+                const bool analytic=body && normal[3]>=0;
+                const float ux=analytic ? normal[0] : nx*inv;
+                const float uy=analytic ? normal[1] : inv;
+                const float uz=analytic ? normal[2] : nz*inv;
+                GroundSeason season; const auto color=ground_color(p_terrain,q,v.x,v.z,uy,step,season);
+                top.push_back(b.vertex(float(v.x-mesh.origin_x),float(q.top),float(v.z-mesh.origin_z),ux,uy,uz,color,season));
                 low.push_back(b.vertex(float(v.x-mesh.origin_x),float(q.bottom),float(v.z-mesh.origin_z),0,-1,0,UNDERSIDE));
                 samples.push_back(q);
             }
-            for(size_t k=1;k+1<poly.size();k++){b.triangle(top[0],top[k],top[k+1],true);b.triangle(low[0],low[k+1],low[k],true);}
+            for(size_t k=1;k+1<poly.size();k++){
+                b.top_face(top[0],top[k],top[k+1],body && step<=8. && hard_top_face(samples[0],samples[k],samples[k+1]));
+                b.triangle(low[0],low[k+1],low[k],true);
+            }
             auto root=[&](const CoastV &p){return std::any_of(roots.begin(),roots.end(),[&](const CoastV &r){return std::hypot(p.x-r.x,p.z-r.z)<.002;});};
             for(size_t k=0;k<poly.size();k++) {
                 const size_t j=(k+1)%poly.size();const auto &u=poly[k],&v=poly[j];const double dx=v.x-u.x,dz=v.z-u.z,len=std::hypot(dx,dz);if(len<1e-6)continue;
@@ -675,10 +747,89 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
         }
         return true;
     };
+    // 只把命中方格的源折线交给下面的凸多边形切分；不扫描岛上的全部河段。
+    struct BodyCut { CoastV a,b; int island; bool hard; };
+    std::vector<BodyCut> body_cuts;
+    std::vector<std::vector<size_t>> body_cells;
+    if (sources && step<=32.) body_cells.resize(N*N);
+    auto index_cut=[&](BodyCut cut) {
+        const double x=mesh.origin_x,z=mesh.origin_z;
+        const auto grid_index=[&](double u){return int(std::floor(u/step));};
+        const int c0=std::max(0,grid_index(std::min(cut.a.x,cut.b.x)-x-finite_grid::EPS)),
+            c1=std::min(N-1,grid_index(std::max(cut.a.x,cut.b.x)-x+finite_grid::EPS));
+        const int r0=std::max(0,grid_index(std::min(cut.a.z,cut.b.z)-z-finite_grid::EPS)),
+            r1=std::min(N-1,grid_index(std::max(cut.a.z,cut.b.z)-z+finite_grid::EPS));
+        if (r0>r1 || c0>c1) return;
+        const size_t index=body_cuts.size();
+        body_cuts.push_back(cut);
+        for (int i=r0;i<=r1;++i) for (int j=c0;j<=c1;++j) {
+            finite_grid::Segment segment{{cut.a.x,cut.a.z},{cut.b.x,cut.b.z}};
+            if (finite_grid::clip(segment,{x+j*step,z+i*step,x+(j+1)*step,z+(i+1)*step}))
+                body_cells[size_t(i)*N+j].push_back(index);
+        }
+    };
+    if (!body_cells.empty()) for (const auto &source:*sources) {
+        const auto &body=*source.second->body;
+        if (body.buckets.empty()) continue;
+        auto box_index=[&](double v,double origin,int count){return std::clamp(int(std::floor((v-origin)/body.CHUNK_SIZE_M)),0,count-1);};
+        std::set<int> reaches,breaks;
+        for (int i=box_index(mesh.origin_z,body.z0_m,body.bucket_rows);
+                i<=box_index(mesh.origin_z+step*N,body.z0_m,body.bucket_rows);++i)
+            for (int j=box_index(mesh.origin_x,body.x0_m,body.bucket_cols);
+                    j<=box_index(mesh.origin_x+step*N,body.x0_m,body.bucket_cols);++j) {
+                const auto &bucket=body.buckets[size_t(i)*body.bucket_cols+j];
+                reaches.insert(bucket.reach_segs.begin(),bucket.reach_segs.end());
+                if (step<=8.) breaks.insert(bucket.break_segs.begin(),bucket.break_segs.end());
+            }
+        // 干沟也保留相同的几何折线。暴雨起流是换材质，不能改变先前挂好的碰撞拓扑。
+        for (int code:reaches) {
+            const auto &st=body.reaches[size_t(code>>16)].stations;
+            const auto center=[](const auto &p) {
+                const double skew=.28*p.asymmetry*p.w_bf_m;
+                return CoastV{p.x-p.tz*skew,p.z+p.tx*skew};
+            };
+            const int i=code&65535;
+            index_cut({center(st[i]),center(st[i+1]),source.first,false});
+        }
+        for (int code:breaks) {
+            const int i=code&65535;
+            const auto &line=body.breaklines[size_t(code>>16)].pts;
+            index_cut({{line[i][0],line[i][2]},{line[i+1][0],line[i+1][2]},source.first,true});
+        }
+    }
+    auto body_quad=[&](int r,int c) {
+        if (body_cells.empty() || body_cells[size_t(r)*N+c].empty()) return false;
+        const double x=mesh.origin_x+c*step,z=mesh.origin_z+r*step;
+        const int owner=at(r,c).island;
+        std::vector<finite_grid::Segment> segments;
+        bool hard=false;
+        for (size_t id:body_cells[size_t(r)*N+c]) {
+            const auto &line=body_cuts[id];
+            if (line.island!=owner) continue;
+            segments.push_back({{line.a.x,line.a.z},{line.b.x,line.b.z}});
+            hard|=line.hard;
+        }
+        if (segments.empty()) return false;
+        const auto faces=finite_grid::triangulate({x,z,x+step,z+step},segments);
+        if (faces.points.size()==4) return false;
+        std::vector<int> ids{top_id[node(r,c)],top_id[node(r,c+1)],top_id[node(r+1,c+1)],top_id[node(r+1,c)]};
+        for (size_t k=4;k<faces.points.size();++k) {
+            const auto &p=faces.points[k];
+            const auto q=p_terrain.sample(p.x,p.z,false);
+            const auto &n=q.source_surface;
+            GroundSeason season;
+            const auto color=ground_color(p_terrain,q,p.x,p.z,n[1],step,season);
+            ids.push_back(b.vertex(float(p.x-mesh.origin_x),float(q.top),float(p.z-mesh.origin_z),n[0],n[1],n[2],color,season));
+        }
+        for (const auto &face:faces.triangles) b.top_face(ids[face[0]],ids[face[1]],ids[face[2]],hard);
+        return true;
+    };
     for (int i = 0; i < N; i++) {
         for (int j = 0; j < N; j++) {
             if (!solid(i, j)) {
-                if (p_terrain.get_grid().source_landscape && !holed(i, j)) {
+                const bool body=has_body(at(i,j).island) || has_body(at(i,j+1).island) ||
+                    has_body(at(i+1,j).island) || has_body(at(i+1,j+1).island);
+                if (p_terrain.get_grid().source_landscape || body) {
                     const size_t a=node(i,j), c=node(i,j+1), d=node(i+1,j), e=node(i+1,j+1);
                     clipped_triangle(a,c,d); clipped_triangle(c,e,d);
                 }
@@ -687,12 +838,18 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             mesh.land_quads++;
             const size_t k00 = node(i, j), k01 = node(i, j + 1), k10 = node(i + 1, j), k11 = node(i + 1, j + 1);
             const bool hole = holed(i, j);
+            const int8_t edit_slot=leaf ? int8_t((i/per_chunk)*(N/per_chunk)+j/per_chunk) : int8_t(-1);
             // 从上往下看：x 向右、z 向下，(i,j) → (i,j+1) → (i+1,j) 是顺时针
             if (!hole) {
-                if(!watershed_quad(i,j) && !river_quad(i,j)) {
-                    b.triangle(top_id[k00], top_id[k01], top_id[k10], true);
-                    b.triangle(top_id[k01], top_id[k11], top_id[k10], true);
+                const size_t first=mesh.indices.size();
+                b.edit_slot=edit_slot;
+                const bool body=has_body(at(i,j).island);
+                if((body && !body_quad(i,j)) || (!body && !watershed_quad(i,j) && !river_quad(i,j))) {
+                    b.top_face(top_id[k00], top_id[k01], top_id[k10],body && step<=8. && hard_top_face(at(i,j),at(i,j+1),at(i+1,j)));
+                    b.top_face(top_id[k01], top_id[k11], top_id[k10],body && step<=8. && hard_top_face(at(i,j+1),at(i+1,j+1),at(i+1,j)));
                 }
+                b.edit_slot=-1;
+                if (cache_edit) mesh.natural_top_cells[size_t(i)*N+j]={first,mesh.indices.size()};
             }
             if (i % bottom_stride == 0 && j % bottom_stride == 0) {
                 const int d = bottom_stride;
@@ -716,10 +873,12 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             for (const Edge &e : edges) {
                 const size_t ka = node(e.ai, e.aj), kb = node(e.bi, e.bj);
                 const bool on_border = e.qi < 0 || e.qj < 0 || e.qi >= N || e.qj >= N;
-                if (!solid(e.qi, e.qj) && !p_terrain.get_grid().source_landscape) {
+                if (!solid(e.qi, e.qj) && !p_terrain.get_grid().source_landscape &&
+                        !has_body(at(e.ai,e.aj).island) && !has_body(at(e.bi,e.bj).island)) {
                     // 崖壁：从顶面垂到岛底
                     b.cliff(&top_pos[ka * 3], &top_pos[kb * 3], &bottom_pos[kb * 3], &bottom_pos[ka * 3], e.nx, e.nz, true);
                 } else if (on_border && !hole) {
+                    b.edit_slot=cache_edit ? -1 : edit_slot;
                     // 裙边：邻块精度不同，两边的面对不齐，垂一圈同色的面把缝遮住（两面都画，从哪边看都有）
                     const float a_low[3] = { top_pos[ka * 3], top_pos[ka * 3 + 1] - skirt, top_pos[ka * 3 + 2] };
                     const float b_low[3] = { top_pos[kb * 3], top_pos[kb * 3 + 1] - skirt, top_pos[kb * 3 + 2] };
@@ -731,6 +890,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                     b.triangle(va, vc, vd, false);
                     b.triangle(va, vc, vb, false);
                     b.triangle(va, vd, vc, false);
+                    b.edit_slot=-1;
 
                     // 岛底也一样：往上（岛里）翘一圈，从下面看不漏天。翘边的底要贴着画出来的岛底（隔格铺时是插值线，不是这一点的真值），
                     // 翘多高按格距放（相邻两块插值的差随跨度长），但不高过这里的岛体厚度，免得从地面上戳出来
@@ -755,7 +915,48 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             }
         }
     }
+    if (cache_edit) mesh.natural_samples=std::move(s);
     return mesh;
+}
+
+void filter_tile_edit_mesh(const TileMesh &m,const std::vector<int64_t> &holes,
+        std::vector<int32_t> &indices,std::vector<float> &collision,bool make_collision) {
+    constexpr int width=int(TileLayout::LEAF_M)/EditGrid::CHUNK;
+    std::array<bool,width*width> excluded{};
+    for (int64_t key:holes) {
+        int i,j; EditGrid::chunk_unkey(key,i,j);
+        i-=m.key.iz*width; j-=m.key.ix*width;
+        if (i>=0 && i<width && j>=0 && j<width) excluded[size_t(i)*width+j]=true;
+    }
+    auto keep=[&](int slot){return slot<0 || !excluded[size_t(slot)];};
+    indices.reserve(m.indices.size());
+    for (size_t k=0;k<m.face_edit_slots.size();++k) if (keep(m.face_edit_slots[k]))
+        indices.insert(indices.end(),m.indices.data()+k*3,m.indices.data()+k*3+3);
+    if (make_collision) {
+        collision.reserve(m.collision.size());
+        for (size_t k=0;k<m.collision_edit_slots.size();++k) if (keep(m.collision_edit_slots[k]))
+            collision.insert(collision.end(),m.collision.data()+k*9,m.collision.data()+k*9+9);
+    }
+}
+
+void update_tile_rain(TileMesh &m,const IslandBodySources &sources) {
+    for (size_t k=0;k<m.rain_sites.size();++k) {
+        const auto &site=m.rain_sites[k];
+        const auto it=sources.find(site.island);
+        if (it==sources.end()) continue;
+        float wetness,puddle;
+        island_body_refresh_rain(*it->second,site,m.origin_x+m.positions[k*3],m.origin_z+m.positions[k*3+2],wetness,puddle);
+        m.colors[k*4+3]=1.f-wetness;
+        m.uvs[k*2]=puddle;
+    }
+    constexpr int n=TileLayout::CELLS+3;
+    for (size_t k=0;k<m.natural_samples.size();++k) {
+        auto &q=m.natural_samples[k];
+        const auto it=sources.find(q.rain_site.island);
+        if (it==sources.end()) continue;
+        island_body_refresh_rain(*it->second,q.rain_site,m.origin_x+2.*(int(k%n)-1),m.origin_z+2.*(int(k/n)-1),
+                q.runoff_wetness,q.puddle_weight);
+    }
 }
 
 std::vector<int64_t> tile_edit_chunks(const TileLayout &p_layout, const TerrainEdits &p_edits, const TileKey &p_key) {
@@ -773,6 +974,11 @@ std::vector<int64_t> tile_edit_chunks(const TileLayout &p_layout, const TerrainE
 }
 
 double soil_depth_at(const WorldTerrain &p_terrain, double p_x, double p_z) {
+    const auto &grid=p_terrain.get_grid();
+    if (const auto ib=p_terrain.get_island_body_at(grid.island[grid.nearest_cell(p_x,p_z)])) {
+        const auto sf=ib->body->sample_surface(p_x,p_z);
+        return sf.land && sf.soil_m>=0.20 ? EditGrid::STEP_M*std::max(1.,std::round(sf.soil_m/EditGrid::STEP_M)) : 0.;
+    }
     // 地表类：0 虚空 1 崖缘 2 裸岩 3 高山草甸 4 林地 5 灌丛 6 草坡 7 可耕地 8 梯田 9 湿地 10 河道 11 湖
     static const double DEPTH[COVER_CLASSES] = { 0.0, 0.5, 0.0, 1.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.5, 1.0, 0.0 };
     const CoverMix mix = p_terrain.cover(p_x, p_z);
@@ -802,7 +1008,8 @@ GroundColor shade(const GroundColor &p_c, double p_k) {
 
 } // namespace
 
-TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_layout, const TerrainEdits &p_edits, int p_ci, int p_cj) {
+TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_layout, const TerrainEdits &p_edits, int p_ci, int p_cj,
+        const TileMesh *p_natural) {
     constexpr int C = EditGrid::CHUNK;
     constexpr int N = TileLayout::CELLS;
     TileMesh mesh;
@@ -821,12 +1028,14 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
     auto at = [&](int di, int dj) -> TerrainSample & { return s[size_t(di + 1) * W + size_t(dj + 1)]; };
     for (int di = -1; di <= per + 1; di++) {
         for (int dj = -1; dj <= per + 1; dj++) {
-            at(di, dj) = p_terrain.sample(mesh.origin_x + (q0j + dj) * step, mesh.origin_z + (q0i + di) * step);
+            if (p_natural && p_natural->key==key && !p_natural->natural_samples.empty())
+                at(di,dj)=p_natural->natural_samples[size_t(q0i+di+1)*(N+3)+q0j+dj+1];
+            else at(di, dj) = p_terrain.sample(mesh.origin_x + (q0j + dj) * step, mesh.origin_z + (q0i + di) * step,false);
         }
     }
     struct Node {
         double top = 0.0;
-        double runoff_wetness=0;
+        double runoff_wetness=0, puddle_weight=0;
         double n[3] = { 0.0, 1.0, 0.0 };
         double c[3] = { 0.0, 0.0, 0.0 };
         double season[4] = { 0.0, 0.0, 0.0, 0.0 };
@@ -840,6 +1049,7 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
             Node &nd = node(di, dj);
             nd.top = c.top;
             nd.runoff_wetness=c.runoff_wetness;
+            nd.puddle_weight=c.puddle_weight;
             const int i = q0i + di, j = q0j + dj;
             const float x = float(j * step), z = float(i * step);
             const float nx = float(-(at(di, dj + 1).top - at(di, dj - 1).top) / (2.0 * step));
@@ -862,11 +1072,14 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
         }
     }
     auto solid = [&](int qi, int qj) {
-        return at(qi, qj).land && at(qi, qj + 1).land && at(qi + 1, qj).land && at(qi + 1, qj + 1).land;
+        const auto &a=at(qi,qj),&b=at(qi,qj+1),&c=at(qi+1,qj),&d=at(qi+1,qj+1);
+        return a.land && b.land && c.land && d.land &&
+            (!(p_terrain.get_grid().source_landscape || std::max({a.soil_m,b.soil_m,c.soil_m,d.soil_m})>=0.f) ||
+                (a.island==b.island && a.island==c.island && a.island==d.island));
     };
     // 粗格 (qi, qj) 里的点 (u, v)（u 沿 x、v 沿 z，0..1）：按叶块的两个三角形插值（对角线 (0,1)–(1,0)）
     struct Attr {
-        double runoff_wetness=0;
+        double runoff_wetness=0, puddle_weight=0;
         double y = 0.0, n[3] = { 0.0, 1.0, 0.0 }, c[3] = { 0.0, 0.0, 0.0 }, season[4] = { 0.0, 0.0, 0.0, 0.0 }, surface[4] = {255.0,0.0,0.0,0.0};
     };
     auto interp = [&](int qi, int qj, double u, double v) {
@@ -880,6 +1093,7 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
         Attr out;
         out.y = w00 * a00.top + w01 * a01.top + w10 * a10.top + w11 * a11.top;
         out.runoff_wetness=w00*a00.runoff_wetness+w01*a01.runoff_wetness+w10*a10.runoff_wetness+w11*a11.runoff_wetness;
+        out.puddle_weight=w00*a00.puddle_weight+w01*a01.puddle_weight+w10*a10.puddle_weight+w11*a11.puddle_weight;
         for (int k = 0; k < 3; k++) {
             out.n[k] = w00 * a00.n[k] + w01 * a01.n[k] + w10 * a10.n[k] + w11 * a11.n[k];
             out.c[k] = w00 * a00.c[k] + w01 * a01.c[k] + w10 * a10.c[k] + w11 * a11.c[k];
@@ -902,15 +1116,25 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
     auto local_z = [&](int fi) { return (q0i + fi / fine) * step + double(fi % fine) * EditGrid::CELL_M; };
     std::vector<double> soil(size_t(C) * C, 0.0);
     auto soil_of = [&](int fi, int fj) -> double & { return soil[size_t(fi) * C + size_t(fj)]; };
+    auto patch_soil=[&](int fi,int fj) {
+        const double u=(fj+.5)/fine,v=(fi+.5)/fine;
+        const int i=int(std::floor(v)),j=int(std::floor(u));
+        const double a=at(i,j).soil_m,b=at(i,j+1).soil_m,c=at(i+1,j).soil_m,d=at(i+1,j+1).soil_m;
+        if (std::max({a,b,c,d})<0.) return soil_depth_at(p_terrain,mesh.origin_x+q0j*step+fj+.5,mesh.origin_z+q0i*step+fi+.5);
+        const double x=u-j,z=v-i;
+        const double depth=std::max(0.,a)*(1-x)*(1-z)+std::max(0.,b)*x*(1-z)+std::max(0.,c)*(1-x)*z+std::max(0.,d)*x*z;
+        return depth<.20 ? 0. : EditGrid::STEP_M*std::max(1.,std::round(depth/EditGrid::STEP_M));
+    };
     for (int fi = 0; fi < C; fi++) {
         for (int fj = 0; fj < C; fj++) {
-            soil_of(fi, fj) = soil_depth_at(p_terrain, mesh.origin_x + local_x(fj) + 0.5, mesh.origin_z + local_z(fi) + 0.5);
+            soil_of(fi, fj) = patch_soil(fi,fj);
         }
     }
     auto cell_solid = [&](int fi, int fj) { return solid(fi / fine, fj / fine); };
     auto season_of = [](const Attr &p_a) {
         GroundSeason se;
         se.runoff_wetness=float(p_a.runoff_wetness);
+        se.puddle_weight=float(p_a.puddle_weight);
         for (int k = 0; k < 4; k++) {
             se.v[k] = uint8_t(std::lround(std::clamp(p_a.season[k], 0.0, 255.0)));
             se.surface[k] = uint8_t(std::lround(std::clamp(p_a.surface[k],0.0,255.0)));
@@ -924,6 +1148,141 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
         return b.vertex(float(x), float(y), float(z), float(n[0]), float(n[1]), float(n[2]), c, se);
     };
     const double H = EditGrid::STEP_M;
+
+    if (p_natural && !p_natural->natural_top_cells.empty()) {
+        const auto &base=*p_natural;
+        const auto range=[&](int i,int j) {
+            return base.natural_top_cells[size_t(q0i+i/fine)*N+q0j+j/fine];
+        };
+        struct Vertex { finite_grid::Point p;double y;std::array<double,3> normal;GroundColor color;GroundSeason season; };
+        auto load=[&](int id) {
+            const size_t i=size_t(id);
+            GroundSeason rs;
+            std::copy_n(base.season.data()+4*i,4,rs.v);
+            std::copy_n(base.surface.data()+4*i,4,rs.surface);
+            rs.runoff_wetness=1.f-base.colors[4*i+3];
+            rs.puddle_weight=base.uvs[2*i];
+            return Vertex{{base.positions[3*i],base.positions[3*i+2]},base.positions[3*i+1],
+                {base.normals[3*i],base.normals[3*i+1],base.normals[3*i+2]},
+                {base.colors[4*i],base.colors[4*i+1],base.colors[4*i+2]},rs};
+        };
+        auto at_triangle=[&](size_t first){return std::array<Vertex,3>{
+            load(base.indices[first]),load(base.indices[first+1]),load(base.indices[first+2])};};
+        auto height_on=[](const std::array<Vertex,3> &tri,finite_grid::Point p) {
+            const double det=finite_grid::cross(tri[0].p,tri[1].p,tri[2].p);
+            if (det<=1e-14) return tri[0];
+            const double u=finite_grid::cross(tri[0].p,p,tri[2].p)/det;
+            const double v=finite_grid::cross(tri[0].p,tri[1].p,p)/det;
+            auto mix=[&](auto member){return member(tri[0])*(1.-u-v)+member(tri[1])*u+member(tri[2])*v;};
+            Vertex q=tri[0];
+            q.p=p;q.y=mix([](const auto &a){return a.y;});
+            for (int k=0;k<3;++k) q.normal[k]=mix([&](const auto &a){return a.normal[k];});
+            q.color={float(mix([](const auto &a){return a.color.r;})),float(mix([](const auto &a){return a.color.g;})),
+                float(mix([](const auto &a){return a.color.b;}))};
+            for (int k=0;k<4;++k) {
+                q.season.v[k]=uint8_t(std::clamp(std::lround(mix([&](const auto &a){return a.season.v[k];})),0L,255L));
+                q.season.surface[k]=uint8_t(std::clamp(std::lround(mix([&](const auto &a){return a.season.surface[k];})),0L,255L));
+            }
+            q.season.runoff_wetness=float(mix([](const auto &a){return a.season.runoff_wetness;}));
+            q.season.puddle_weight=float(mix([](const auto &a){return a.season.puddle_weight;}));
+            return q;
+        };
+        auto clip_side=[](std::vector<finite_grid::Point> &poly,const auto &distance) {
+            std::vector<finite_grid::Point> next;
+            for (size_t k=0;k<poly.size();++k) {
+                const auto a=poly[k],c=poly[(k+1)%poly.size()];
+                const double u=distance(a),v=distance(c);
+                if (u>=0.) next.push_back(a);
+                if ((u<0. && v>0.) || (u>0. && v<0.)) next.push_back(finite_grid::lerp(a,c,u/(u-v)));
+            }
+            poly.swap(next);
+        };
+        auto emit=[&](Vertex v,int d,double depth) {
+            if (d!=0) {
+                const bool rock=d<0 && -d*H>=depth-1e-9;
+                v.color=d>0 ? RAISED : rock ? DUG_STONE : DUG_SOIL;
+                v.season=GroundSeason();
+                v.season.surface[0]=rock ? 255 : 0;
+            }
+            return push(v.p.x,v.y+d*H,v.p.z,v.normal.data(),v.color,v.season);
+        };
+        for (int i=0;i<C;i+=fine) for (int j=0;j<C;j+=fine) {
+            const auto limits=range(i,j);
+            if (limits[0]==limits[1]) continue;
+            bool changed=false;
+            for (int a=0;a<fine;++a) for (int c=0;c<fine;++c) changed|=p_edits.step_at(gi0+i+a,gj0+j+c)!=0;
+            for (size_t k=limits[0];k<limits[1];k+=3) {
+                const auto tri=at_triangle(k);
+                if (!changed) {
+                    const int p=emit(tri[0],0,0.),q=emit(tri[1],0,0.),r=emit(tri[2],0,0.);
+                    b.triangle(p,q,r,true);
+                    continue;
+                }
+                for (int a=0;a<fine;++a) for (int c=0;c<fine;++c) {
+                    const double x=local_x(j+c),z=local_z(i+a);
+                    std::vector<finite_grid::Point> poly{tri[0].p,tri[1].p,tri[2].p};
+                    clip_side(poly,[&](auto p){return p.x-x;});
+                    clip_side(poly,[&](auto p){return x+1.-p.x;});
+                    clip_side(poly,[&](auto p){return p.z-z;});
+                    clip_side(poly,[&](auto p){return z+1.-p.z;});
+                    if (poly.size()<3) continue;
+                    const int d=p_edits.step_at(gi0+i+a,gj0+j+c);
+                    const double soil_depth=soil_of(i+a,j+c);
+                    const int first=emit(height_on(tri,poly[0]),d,soil_depth);
+                    int prev=emit(height_on(tri,poly[1]),d,soil_depth);
+                    for (size_t n=2;n<poly.size();++n) {
+                        const int curr=emit(height_on(tri,poly[n]),d,soil_depth);
+                        if (finite_grid::cross(poly[0],poly[n-1],poly[n])>1e-10) b.triangle(first,prev,curr,true);
+                        prev=curr;
+                    }
+                }
+            }
+        }
+        constexpr std::array<std::array<int,2>,4> directions{{{{-1,0}},{{1,0}},{{0,-1}},{{0,1}}}};
+        for (int i=0;i<C;++i) for (int j=0;j<C;++j) {
+            const auto limits=range(i,j);
+            if (limits[0]==limits[1]) continue;
+            const int d=p_edits.step_at(gi0+i,gj0+j);
+            for (const auto &dir:directions) {
+                const int ni=i+dir[0],nj=j+dir[1],other=p_edits.step_at(gi0+ni,gj0+nj);
+                if (other==d) continue;
+                const bool inside=ni>=0 && ni<C && nj>=0 && nj<C;
+                if (inside && range(ni,nj)[0]==range(ni,nj)[1]) continue;
+                const bool neighbor=inside || p_edits.chunk_active(EditGrid::chunk_of(gi0+ni),EditGrid::chunk_of(gj0+nj));
+                if (neighbor && d<other) continue;
+                const double x=local_x(j)+std::max(0,dir[1]),z=local_z(i)+std::max(0,dir[0]);
+                const finite_grid::Point a{x,z},end{x+std::abs(dir[0]),z+std::abs(dir[1])};
+                std::vector<std::pair<double,double>> heights;
+                for (size_t k=limits[0];k<limits[1];k+=3) {
+                    const auto tri=at_triangle(k);
+                    double lo=0.,hi=1.;
+                    bool hit=true;
+                    for (int e=0;e<3;++e) {
+                        const auto p=tri[e].p,q=tri[(e+1)%3].p;
+                        const double u=finite_grid::cross(p,q,a),v=finite_grid::cross(p,q,end);
+                        if (u< -1e-8 && v< -1e-8) {hit=false;break;}
+                        if ((u<0.)!=(v<0.) && std::abs(u-v)>1e-12) {
+                            if (u<0.) lo=std::max(lo,u/(u-v)); else hi=std::min(hi,u/(u-v));
+                        }
+                    }
+                    if (hit && hi>lo+1e-8) for (double f:{lo,hi})
+                        heights.emplace_back(f,height_on(tri,finite_grid::lerp(a,end,f)).y);
+                }
+                std::sort(heights.begin(),heights.end());
+                heights.erase(std::unique(heights.begin(),heights.end(),[](auto p,auto q){return std::abs(p.first-q.first)<1e-8;}),heights.end());
+                const float nx=float(d>other ? dir[1] : -dir[1]),nz=float(d>other ? dir[0] : -dir[0]);
+                for (size_t k=1;k<heights.size();++k) {
+                    const auto p=finite_grid::lerp(a,end,heights[k-1].first),q=finite_grid::lerp(a,end,heights[k].first);
+                    const double y=heights[k-1].second,h=heights[k].second;
+                    const double top=std::max(d,other)*H,bottom=std::min(d,other)*H;
+                    const float a0[]={float(p.x),float(y+top),float(p.z)},b0[]={float(q.x),float(h+top),float(q.z)};
+                    const float a1[]={float(p.x),float(y+bottom),float(p.z)},b1[]={float(q.x),float(h+bottom),float(q.z)};
+                    b.wall(a0,b0,b1,a1,nx,nz,top>0. ? WALL_RAISED : WALL_SOIL,WALL_STONE,true);
+                }
+            }
+        }
+        return mesh;
+    }
 
     // 顶面：每格自己四个顶点（格与格级数不同，角上不共用）
     for (int fi = 0; fi < C; fi++) {
@@ -1014,7 +1373,7 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
                 // 坎后面是高的那格的土：土层按它算
                 const double soil_hi = a_high ? soil_of(fi, fj)
                                               : inside ? soil_of(ni, nj)
-                                                       : soil_depth_at(p_terrain, mesh.origin_x + local_x(fj) + 0.5 + dir.dj, mesh.origin_z + local_z(fi) + 0.5 + dir.di);
+                                                       : patch_soil(ni,nj);
                 // 在叶块边上：往低的那格让一点
                 double sx = 0.0, sz = 0.0;
                 const bool on_tile_edge = (dir.dj != 0 && (std::abs(x0) < 1e-6 || std::abs(x0 - N * step) < 1e-6)) ||

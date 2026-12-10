@@ -1,4 +1,5 @@
 #include "world_ground.h"
+#include "island_body_view.h"
 #include "skyisle/island/watershed_geometry.hpp"
 
 #include <algorithm>
@@ -133,6 +134,13 @@ WaterKind WorldGround::water_at(double p_x, double p_z) const {
     const double wx = origin_x + p_x, wz = origin_z + p_z;
     const WorldGrid &g = terrain.get_grid();
     const size_t cell = g.nearest_cell(wx, wz);
+    if (const auto ib=terrain.get_island_body_at(g.island[cell])) {
+        const auto sf=ib->body->sample_surface(wx,wz);
+        double bed=0.;
+        if (!terrain.island_body_surface(wx,wz,sf,bed) || !island_body_may_be_wet(*ib,wx,wz,bed) ||
+                island_body_water_at(*ib,wx,wz,sf,bed).depth<ISLAND_BODY_WET_DEPTH_M) return WaterKind::NONE;
+        return island_body_is_lake(sf) ? WaterKind::POND : WaterKind::STREAM;
+    }
     if (const auto *source=terrain.get_watershed_at(g.island[cell])) {
         int kind=0;
         const double level=source->stage(wx,wz,g.island[cell],&kind);
@@ -140,13 +148,18 @@ WaterKind WorldGround::water_at(double p_x, double p_z) const {
         if (kind==3 || !terrain.surface(wx,wz,bed) || level<=bed) return WaterKind::NONE;
         return kind==2 ? WaterKind::POND : WaterKind::STREAM;
     }
-    const int cover = g.landcover[cell];
+    return grid_water_at(wx,wz);
+}
+
+WaterKind WorldGround::grid_water_at(double p_x,double p_z) const {
+    const auto &g=terrain.get_grid();
+    const int cover=g.landcover[g.nearest_cell(p_x,p_z)];
     if (terrain.has_rivers()) {
         if (cover == LANDCOVER_LAKE) {
             return WaterKind::POND;
         }
         RiverHit hit;
-        if (terrain.get_rivers().nearest(wx, wz, 1e9, hit) && hit.distance <= hit.at.half() + rules.channel_margin_m) {
+        if (terrain.get_rivers().nearest(p_x,p_z,1e9,hit) && hit.distance<=hit.at.half()+rules.channel_margin_m) {
             return WaterKind::STREAM;
         }
         return WaterKind::NONE;
@@ -154,12 +167,56 @@ WaterKind WorldGround::water_at(double p_x, double p_z) const {
     if (cover == LANDCOVER_RIVER || cover == LANDCOVER_LAKE) {
         return WaterKind::POND;
     }
-    if (stream_distance(wx, wz) <= rules.stream_bank_m) {
+    if (stream_distance(p_x,p_z) <= rules.stream_bank_m) {
         return WaterKind::STREAM;
     }
     return WaterKind::NONE;
 }
 
+WorldGround::ScatterGround WorldGround::scatter_ground(double p_x,double p_z,bool p_check_water) const {
+    const double x=origin_x+p_x,z=origin_z+p_z;
+    const auto &g=terrain.get_grid();
+    ScatterGround result;
+    if (const auto ib=terrain.get_island_body_at(g.island[g.nearest_cell(x,z)])) {
+        const auto &body=*ib->body;
+        const auto sf=body.sample_surface(x,z);
+        result.shore=sf.coast_dist_m;
+        result.land=terrain.island_body_surface(x,z,sf,result.top,false);
+        if (!result.land || !p_check_water) return result;
+        if (sf.lake_id>=0 && sf.ground_y<body.lakes[sf.lake_id].spill_m) {
+            result.water=WaterKind::POND;
+        }
+        if (sf.reach_id>=0) {
+            const auto &reach=body.reaches[sf.reach_id];
+            const auto &stations=reach.stations;
+            if (stations.empty()) return result;
+            const auto next=std::lower_bound(stations.begin(),stations.end(),sf.reach_s_m,
+                    [](const auto &station,double distance){return station.s_m<distance;});
+            const size_t hi=std::min(size_t(next-stations.begin()),stations.size()-1);
+            const size_t lo=hi>0 ? hi-1 : hi;
+            const auto &a=stations[lo],&b=stations[hi];
+            const double span=b.s_m-a.s_m;
+            const double f=span>0. ? std::clamp((sf.reach_s_m-a.s_m)/span,0.,1.) : 0.;
+            // 同源横断面的平岸宽和洪泛漫滩宽，米。干沟也保留漫滩的乔木禁区。
+            const double half_bank=std::max(1.5,.5*(a.w_bf_m+f*(b.w_bf_m-a.w_bf_m)));
+            const double half_flood=std::max(half_bank+4.,.5*(a.w_fp_m+f*(b.w_fp_m-a.w_fp_m)));
+            const double distance=std::abs(sf.reach_n_m);
+            if (result.water==WaterKind::NONE && !reach.is_ephemeral && distance<=half_bank+rules.channel_margin_m)
+                result.water=WaterKind::STREAM;
+            result.floodplain=distance<=half_flood;
+        }
+        return result;
+    }
+    const TerrainSample sample=terrain.sample(x,z,false);
+    result.top=sample.top;
+    result.shore=sample.shore;
+    result.land=sample.land;
+    if (result.land && p_check_water) {
+        result.water=grid_water_at(x,z);
+        result.floodplain=on_floodplain(p_x,p_z);
+    }
+    return result;
+}
 bool WorldGround::on_floodplain(double p_x, double p_z) const {
     RiverHit hit;
     return terrain.has_rivers() && terrain.get_rivers().nearest(origin_x + p_x, origin_z + p_z, 1e9, hit) && hit.distance <= hit.at.core();
@@ -167,6 +224,14 @@ bool WorldGround::on_floodplain(double p_x, double p_z) const {
 
 double WorldGround::water_depth(double p_x, double p_z) const {
     const double wx = origin_x + p_x, wz = origin_z + p_z;
+    const auto &grid=terrain.get_grid();
+    if (const auto ib=terrain.get_island_body_at(grid.island[grid.nearest_cell(wx,wz)])) {
+        const auto sf=ib->body->sample_surface(wx,wz);
+        double bed=0.;
+        if (!terrain.island_body_surface(wx,wz,sf,bed)) return 0.;
+        const double depth=island_body_water_at(*ib,wx,wz,sf,bed).depth;
+        return depth>=ISLAND_BODY_WET_DEPTH_M ? depth : 0.;
+    }
     if (terrain.has_watershed()) {
         const WorldGrid &g = terrain.get_grid();
         const int island = g.island[g.nearest_cell(wx, wz)];

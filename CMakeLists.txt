@@ -210,6 +210,7 @@ set(ZHOUZHU_CORE_SOURCES
 
     src/terrain/cover_blend.cpp
     src/terrain/cover_blend.h
+    src/terrain/finite_grid_faces.h
     src/terrain/flat_ground.cpp
     src/terrain/flat_ground.h
     src/terrain/ground_query.h
@@ -228,6 +229,8 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/terrain_tile.cpp
     src/terrain/terrain_tile.h
     src/terrain/watershed_view.cpp
+    src/terrain/island_body_view.cpp
+    src/terrain/island_body_view.h
     src/terrain/world_grid.cpp
     src/terrain/world_grid.h
     src/terrain/world_ground.cpp
@@ -244,12 +247,21 @@ set(ZHOUZHU_CORE_SOURCES
     src/world/story_start.h
 )
 
+# 和生成器一样给纯数值热循环保留 PDB 与精确浮点，同时在 Debug 构建中优化。
+# 在子目录取本地 flags，避免 /RTC1 与 /O2 冲突，不改变其他扩展、测试或 Rider 缓存的 Debug 设置。
+set(ZHOUZHU_TERRAIN_KERNELS
+    src/terrain/island_body_view.cpp src/terrain/terrain_tile.cpp src/terrain/world_terrain.cpp
+    src/terrain/world_ground.cpp src/terrain/cover_blend.cpp src/resources/resource_scatter.cpp)
+set(ZHOUZHU_INLINE_CORE_SOURCES ${ZHOUZHU_CORE_SOURCES})
+list(REMOVE_ITEM ZHOUZHU_INLINE_CORE_SOURCES ${ZHOUZHU_TERRAIN_KERNELS})
+add_subdirectory(cmake/terrain_runtime)
+
 add_library(zhouzhu SHARED)
 
 target_sources(
     zhouzhu
     PRIVATE
-        ${ZHOUZHU_CORE_SOURCES}
+        ${ZHOUZHU_INLINE_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime>
         src/art/art_mesh.cpp
         src/art/art_mesh.h
         src/art/art_surface.cpp
@@ -464,7 +476,7 @@ set_target_properties(
 #   cmake --build build --config Debug --target zhouzhu_core_tests
 #   ctest --test-dir build -C Debug --output-on-failure
 enable_testing()
-add_executable(zhouzhu_core_tests ${ZHOUZHU_CORE_SOURCES} tests/core_tests.cpp)
+add_executable(zhouzhu_core_tests ${ZHOUZHU_INLINE_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> tests/core_tests.cpp)
 target_include_directories(zhouzhu_core_tests PRIVATE src)
 # 有的测试读仓库里的真资产（game/planet/seed42/…：开局那群与它的邻群的细版，见 src/world/story_start.h）
 target_compile_definitions(zhouzhu_core_tests PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
@@ -495,7 +507,7 @@ endif()
 add_test(NAME skyisle_core_selftest COMMAND skyisle_core_selftest)
 
 # 岛群体检：把开局那群（src/world/story_start.h）的全部码头与村落离线铺一遍（见 tools/site_survey.cpp）
-add_executable(zhouzhu_site_survey ${ZHOUZHU_CORE_SOURCES} src/support/inflate.cpp tools/site_survey.cpp)
+add_executable(zhouzhu_site_survey ${ZHOUZHU_INLINE_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/site_survey.cpp)
 target_include_directories(zhouzhu_site_survey PRIVATE src)
 target_link_libraries(zhouzhu_site_survey PRIVATE skyisle_core)
 set_target_properties(zhouzhu_site_survey PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)

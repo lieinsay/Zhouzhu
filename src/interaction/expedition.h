@@ -134,6 +134,7 @@ private:
     };
     PackSide pack_side = SIDE_NONE;
     int pack_prop = -1;
+    WorksSite pack_prop_site; // 背包侧栏仍引用箱内格子时保活这份营造账。
 
     // 野泊：这一个物理帧算好的候选（berths() 一帧里会被问好几回）
     uint64_t wild_frame = ~uint64_t(0);

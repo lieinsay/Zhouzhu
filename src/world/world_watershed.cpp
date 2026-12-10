@@ -5,6 +5,7 @@
 #include "generation/watershed_archive.h"
 #include "skyisle/island/generate.hpp"
 #include "terrain/watershed_view.h"
+#include "terrain/island_body_view.h"
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
@@ -52,12 +53,29 @@ struct GroupWatershedRuntime {
     isl::LocalWaterForcing weather;
     uint32_t weather_checksum=0;
     std::map<int,IslandBounds> bounds;
+    std::set<int> body_islands;
+    // 与旧版后台回放分开，后者可跨年扩展自己的天气序列。
+    isl::LocalWaterForcing body_weather;
     std::map<int,std::shared_ptr<IslandWater>> states;
     std::map<int,double> accepted;
     std::set<int> failed;
     int pending=-1;
     int displayed_weather_year=0;
     std::atomic<bool> stopping{false};
+
+    std::vector<ClimateDay> source_year(int year,const isl::LocalWaterForcing &forcing) const {
+        const auto actual=gen_core::group_weather_year(config,seed,node,rim,year);
+        const size_t first=size_t(year)*actual.day.size();
+        std::vector<ClimateDay> days;
+        days.reserve(actual.day.size());
+        for (size_t d=0;d<actual.day.size();++d) {
+            if (actual.precip_mm[d]!=forcing.rain_mm.at(first+d) || actual.temp_c[d]!=forcing.temp_c.at(first+d))
+                throw std::invalid_argument("显示天气与水文输入不符");
+            days.push_back({WeatherKind(actual.type[d]),skyisle::pyround(actual.precip_mm[d],1),skyisle::pyround(actual.temp_c[d],1),
+                    skyisle::pyround(actual.wind_from_deg[d],0),skyisle::pyround(actual.wind_ms[d],1),bool(actual.sailable[d]),actual.storm_event[d]});
+        }
+        return days;
+    }
 
     // 同一群一次只推进一个岛，工作线程独占该岛可变的库存。主线程只读已发布的几何和时刻。
     std::unique_ptr<WaterFrame> frame(const WorldGrid &grid, int island, double day, int previous_year, std::shared_ptr<IslandWater> state) {
@@ -92,14 +110,7 @@ struct GroupWatershedRuntime {
             gen_core::extend_group_weather(config,seed,node,rim,weather,size_t(day)+1);
             const int year=int(day)/int(weather.reference_temp_c.size());
             if (previous_year!=year) {
-                auto actual=gen_core::group_weather_year(config,seed,node,rim,year);
-                const size_t first=size_t(year)*actual.day.size();
-                for (size_t d=0;d<actual.day.size();++d) {
-                    if (actual.precip_mm[d]!=weather.rain_mm.at(first+d) || actual.temp_c[d]!=weather.temp_c.at(first+d))
-                        throw std::invalid_argument("显示天气与水文输入不符");
-                    result->weather_days.push_back({WeatherKind(actual.type[d]),skyisle::pyround(actual.precip_mm[d],1),skyisle::pyround(actual.temp_c[d],1),
-                            skyisle::pyround(actual.wind_from_deg[d],0),skyisle::pyround(actual.wind_ms[d],1),bool(actual.sailable[d]),actual.storm_event[d]});
-                }
+                result->weather_days=source_year(year,weather);
                 result->year=year;
             }
             isl::seek_watershed(state->replay,state->config,weather,options,[this](int,double,double) {
@@ -122,8 +133,15 @@ struct GroupWatershedRuntime {
 
 bool GroupWorld::load_watershed_manifest(std::string &error) try {
     const Dictionary hydro=info.get("hydro",Dictionary());
-    if (!hydro.has("watershed_source_version")) return true;
-    if (int(hydro["watershed_source_version"])!=1) throw std::invalid_argument("未知的整群流域数据版本");
+    const bool legacy=hydro.has("watershed_source_version"), body=hydro.has("island_body_version");
+    if (!legacy && !body) return true;
+    auto check_version=[&](const char *field) {
+        const Variant v=hydro[field];
+        if ((v.get_type()!=Variant::INT && v.get_type()!=Variant::FLOAT) || double(v)!=1.)
+            throw std::invalid_argument(std::string("未知的整群流域数据版本：")+field);
+    };
+    if (legacy) check_version("watershed_source_version");
+    if (body) check_version("island_body_version");
     auto runtime=std::make_shared<GroupWatershedRuntime>();
     runtime->dir=data_dir.path_join("watershed");
     const CharString text=FileAccess::get_file_as_string(runtime->dir.path_join("config.tsv")).utf8();
@@ -135,16 +153,27 @@ bool GroupWorld::load_watershed_manifest(std::string &error) try {
     runtime->rim=hydro.get("watershed_weather_rim_m",NAN);
     runtime->weather_checksum=gen_export::watershed_checksum(bytes.ptr(),size_t(bytes.size()));
     runtime->weather=gen_export::read_watershed_weather(bytes.ptr(),size_t(bytes.size()),node_id,runtime->config);
+    if (body) runtime->body_weather=runtime->weather;
     runtime->sample_days=runtime->config.island.get("local.max_water_step_s")/runtime->weather.day_seconds;
     if (!(runtime->initial_day>=0 && runtime->initial_day<double(runtime->weather.rain_mm.size()) && runtime->sample_days>0 && std::isfinite(runtime->rim)))
         throw std::invalid_argument("整群流域缺少有效的天气和检查点时刻");
-    const Array ids=hydro.get("watershed_source_islands",Array());
     const Array islands=info.get("islands",Array());
-    for (int i=0;i<ids.size();++i) {
-        const double v=ids[i];
-        if (!(v>=0 && v<islands.size() && v==std::floor(v)) || !runtime->bounds.emplace(int(v),IslandBounds{}).second)
-            throw std::invalid_argument("整群流域含无效或重复的岛号");
-    }
+    auto register_islands=[&](const char *field,bool zib) {
+        const Variant raw=hydro.get(field,Variant());
+        if (raw.get_type()!=Variant::ARRAY) throw std::invalid_argument("整群流域岛号清单无效");
+        const Array ids=raw;
+        if (ids.is_empty()) throw std::invalid_argument("整群流域岛号清单为空");
+        for (int i=0;i<ids.size();++i) {
+            const Variant id=ids[i];
+            const double v=id;
+            if ((id.get_type()!=Variant::INT && id.get_type()!=Variant::FLOAT) ||
+                    !(v>=0 && v<islands.size() && v==std::floor(v)) || !runtime->bounds.emplace(int(v),IslandBounds{}).second)
+                throw std::invalid_argument("整群流域含无效或重复的岛号");
+            if (zib) runtime->body_islands.insert(int(v));
+        }
+    };
+    if (legacy) register_islands("watershed_source_islands",false);
+    if (body) register_islands("island_body_islands",true);
     if (runtime->bounds.empty()) throw std::invalid_argument("整群流域缺少有源地貌的岛");
     for (int r=0;r<grid.rows;++r) for (int c=0;c<grid.cols;++c) {
         const size_t k=grid.index(r,c);
@@ -174,8 +203,127 @@ bool GroupWorld::load_watershed_manifest(std::string &error) try {
     return true;
 } catch(const std::exception &e) { error=e.what(); return false; }
 
+bool GroupWorld::load_island_bodies(std::string &error) try {
+    if (!watershed_runtime) return true;
+    auto &runtime=*watershed_runtime;
+    if (!runtime.body_islands.empty()) start_island_body_mesh_workers();
+    // 与地形、码头共同装载，失败时不安装半成品。后续换日、视距变动都不再打开 ZIB1。
+    for (int id:runtime.body_islands) {
+        const auto bytes=FileAccess::get_file_as_bytes(runtime.dir.path_join(String("island-")+itos(id)+".zib"));
+        std::shared_ptr<const isl::IslandBody3D> body;
+        if (!parse_island_body_zib1(bytes.ptr(),size_t(bytes.size()),node_id,id,body,error)) return false;
+        auto snapshot=solve_island_body_snapshot(std::move(body),runtime.body_weather,runtime.initial_day,{},river_mesh_rules.chunk_m);
+        terrain.set_island_body(id,std::move(snapshot));
+        runtime.accepted[id]=runtime.initial_day;
+    }
+    return true;
+} catch (const std::exception &e) { error=e.what(); return false; }
+
+void GroupWorld::sync_body_weather_year(double day) {
+    auto &runtime=*watershed_runtime;
+    const size_t year_days=runtime.body_weather.reference_temp_c.size();
+    const int year=int(size_t(day)/year_days);
+    if (year!=runtime.displayed_weather_year) {
+        gen_core::extend_group_weather(runtime.config,runtime.seed,runtime.node,runtime.rim,
+                runtime.body_weather,size_t(year+1)*year_days);
+        auto days=runtime.source_year(year,runtime.body_weather);
+        weather.set_source_year(std::move(days));
+        runtime.displayed_weather_year=year;
+        attach_planet_weather();
+    }
+}
+
+void GroupWorld::publish_island_body_water(int island,std::shared_ptr<const IslandBodySnapshot> snapshot) {
+    const auto old=terrain.get_island_body_at(island);
+    if (!old || old->body!=snapshot->body) return;
+    sync_body_weather_year(snapshot->calendar_day);
+    drain_landfall_geometry();
+    ++body_water_revision;
+    // 已开始的读者持有只读快照；仅取消排队项。旧结果在主线程按代次丢弃，无需等整条 lane。
+    pool->cancel_kind(JobKind::TILE,lane);
+    pool->cancel_kind(JobKind::RIVER,lane);
+    tile_ready.clear(); river_ready.clear();
+    terrain.set_island_body(island,snapshot);
+    watershed_runtime->accepted[island]=snapshot->calendar_day;
+    for (auto &entry:tiles) {
+        auto &tile=entry.second;
+        if (!tile.needs_surface_refresh) tile.water_surface_only=true;
+        tile.needs_surface_refresh=true;
+    }
+    std::set<int64_t> affected;
+    for (const auto &key:old->water_chunks) affected.insert(key.packed());
+    for (const auto &key:snapshot->water_chunks) affected.insert(key.packed());
+    for (const auto &edit:river_edit_revisions) affected.insert(edit.first);
+    index_water_chunks();
+    std::set<int64_t> still_indexed;
+    for (const auto &key:river_chunk_keys) still_indexed.insert(key.packed());
+    for (int64_t key:affected) {
+        const auto it=river_nodes.find(key);
+        if (it==river_nodes.end()) continue;
+        if (still_indexed.count(key)) {
+            dirty_body_water_keys.insert(key); // 同帧保留旧网格，等新代次原位换上。
+        } else {
+            body_water_mesh_cache.erase(key);
+            if (it->second) { remove_child(it->second); it->second->queue_free(); }
+            river_nodes.erase(it);
+            dirty_body_water_keys.erase(key);
+        }
+    }
+    river_targeted=false; has_target=false;
+}
+
+bool GroupWorld::set_hydraulic_overrides(int island,const Array &values) try {
+    if (!loaded || !watershed_runtime) return false;
+    const auto old=terrain.get_island_body_at(island);
+    if (!old) return false;
+    auto next=std::make_shared<std::vector<isl::HydraulicNodeOverride>>();
+    std::set<std::pair<int,int>> nodes;
+    for (int64_t i=0;i<values.size();++i) {
+        if (values[i].get_type()!=Variant::DICTIONARY) return false;
+        const Dictionary value=values[i];
+        auto number=[&](const char *key,double fallback) {
+            const Variant v=value.get(key,fallback);
+            if ((v.get_type()!=Variant::INT && v.get_type()!=Variant::FLOAT) || !std::isfinite(double(v)))
+                throw std::invalid_argument("水工节点字段不是有限数");
+            return double(v);
+        };
+        auto id=[&](const char *key) {
+            const double v=number(key,-1.);
+            if (!(v>=-1 && v<=std::numeric_limits<int>::max() && v==std::floor(v)))
+                throw std::invalid_argument("水工节点编号无效");
+            return int(v);
+        };
+        isl::HydraulicNodeOverride item;
+        item.reach_id=id("reach_id"); item.station_id=id("station_id"); item.lake_id=id("lake_id");
+        item.crest_elev_m=number("crest_elev_m",item.crest_elev_m);
+        item.gate_width_m=number("gate_width_m",item.gate_width_m);
+        item.source_sink_m3s=number("source_sink_m3s",item.source_sink_m3s);
+        // 当前源求解器只消费河道站、坝槛、开/关两态及源汇；不静默吞掉未实现的输入。
+        if (item.lake_id!=-1 || !island_body_hydraulic_range(*old->body,item) ||
+                item.reach_id<0 || size_t(item.reach_id)>=old->body->reaches.size() ||
+                item.station_id<0 || size_t(item.station_id)>=old->body->reaches[item.reach_id].stations.size() ||
+                !nodes.emplace(item.reach_id,item.station_id).second) return false;
+        next->push_back(item);
+    }
+    const WorldClock *clock=WorldClock::get_singleton();
+    const double day=clock ? clock->get_calendar_day() : old->calendar_day;
+    auto &r=*watershed_runtime;
+    if (!(day>=0 && day<std::numeric_limits<int>::max())) return false;
+    gen_core::extend_group_weather(r.config,r.seed,r.node,r.rim,r.body_weather,size_t(day)+1);
+    publish_island_body_water(island,solve_island_body_snapshot(old->body,r.body_weather,day,
+        next->empty() ? nullptr : next,river_mesh_rules.chunk_m));
+    return true;
+} catch (const std::exception &e) {
+    ERR_PRINT(String(U"水工覆写无效：")+String::utf8(e.what()));
+    return false;
+}
+
 void GroupWorld::stop_watersheds() {
     if (watershed_runtime) watershed_runtime->stopping.store(true);
+}
+
+int GroupWorld::watershed_weather_year() const {
+    return watershed_runtime ? watershed_runtime->displayed_weather_year : -1;
 }
 
 double GroupWorld::accepted_watershed_day(int island) const {
@@ -187,6 +335,30 @@ double GroupWorld::accepted_watershed_day(int island) const {
 void GroupWorld::update_watersheds(bool immediate) {
     const auto runtime=watershed_runtime;
     if (!runtime) return;
+    const WorldClock *clock=WorldClock::get_singleton();
+    const double day=clock ? clock->get_calendar_day() : runtime->initial_day;
+    if (!(day>=0 && day<std::numeric_limits<int>::max())) return;
+    if (runtime->body_islands.size()==runtime->bounds.size()) {
+        try {sync_body_weather_year(day);}
+        catch (const std::exception &e) {
+            ERR_PRINT(String(U"更新岛群年度天气失败：")+String::utf8(e.what()));
+            return;
+        }
+    }
+    const int under=grid.island[grid.nearest_cell(focus.x,focus.z)];
+    for (int id:runtime->body_islands) {
+        const auto snapshot=terrain.get_island_body_at(id);
+        if (!snapshot || (id!=under && (immediate || runtime->bounds.at(id).distance(focus.x,focus.z)>river_radius))) continue;
+        const double last=snapshot->calendar_day;
+        if (day==last || (!immediate && day>last && day-last<runtime->sample_days)) continue;
+        try {
+            gen_core::extend_group_weather(runtime->config,runtime->seed,runtime->node,runtime->rim,runtime->body_weather,size_t(day)+1);
+            publish_island_body_water(id,solve_island_body_snapshot(snapshot->body,runtime->body_weather,day,snapshot->overrides,river_mesh_rules.chunk_m));
+        } catch (const std::exception &e) {
+            ERR_PRINT(String(U"更新岛体水情失败：")+String::utf8(e.what()));
+        }
+    }
+    if (runtime->body_islands.size()==runtime->bounds.size()) return;
     const auto key=job_key(JobKind::WATERSHED,0);
     bool changed=false;
     const auto protect_readers=[&] {
@@ -224,14 +396,11 @@ void GroupWorld::update_watersheds(bool immediate) {
         for (auto &d:done) accept(std::move(d.result));
         if (runtime->pending>=0) return;
     }
-    const WorldClock *clock=WorldClock::get_singleton();
-    const double day=clock ? clock->get_calendar_day() : runtime->initial_day;
-    if (!(day>=0 && day<std::numeric_limits<int>::max())) return;
-    const int under=grid.island[grid.nearest_cell(focus.x,focus.z)];
     int target=-1;
     double nearest=INFINITY;
     for (const auto &entry:runtime->bounds) {
         const int id=entry.first;
+        if (runtime->body_islands.count(id)) continue;
         const double dist=entry.second.distance(focus.x,focus.z);
         const double last=accepted_watershed_day(id);
         if (last>=0 && dist>1.25*river_radius) {
@@ -252,9 +421,10 @@ void GroupWorld::update_watersheds(bool immediate) {
     }
     if (!changed) return;
     tile_ready.clear(); river_ready.clear(); collision_ready.clear();
-    for (auto &entry:tiles) entry.second.needs_surface_refresh=true;
+    for (auto &entry:tiles) { entry.second.needs_surface_refresh=true; entry.second.water_surface_only=false; }
     for (auto &entry:river_nodes) if (entry.second) { remove_child(entry.second); entry.second->queue_free(); }
     river_nodes.clear();
+    body_water_mesh_cache.clear();
     index_water_chunks();
     river_targeted=false; has_target=false;
 }

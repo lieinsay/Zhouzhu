@@ -92,17 +92,19 @@ bool PieceHand::holds(const std::string &p_held) const {
 }
 
 Transform3D PieceHand::frame_xform() const {
-    return site.frame ? site.frame->get_global_transform() : Transform3D();
+    const auto *frame=site.get_frame();
+    return frame ? frame->get_global_transform() : Transform3D();
+}
+
+WorksView *PieceHand::get_view() const {
+    return site.view.is_valid() ? Object::cast_to<WorksView>(ObjectDB::get_instance(site.view)) : nullptr;
 }
 
 void PieceHand::stand_down() {
     hide_ghost();
     ghost_on = false;
     look_structure = look_piece = -1;
-    // 营造账、它的框架与 WorksView 只在看着的那一帧可信：站下来（上了船、开着面板）就不再拿着——人上船飞走、脚下原来那一群
-    // 降档拆掉以后，下船那一帧 HUD 问「在不在自己盖的屋里」还会读这份账（用了已经释放的账会崩：开船去 #2051 下船时真遇上了）
     site = WorksSite();
-    view = nullptr;
 }
 
 void PieceHand::hide_ghost() {
@@ -188,7 +190,7 @@ std::string PieceHand::obstacle(Player *p_player, const Structure &p_frame, cons
     query->set_collision_mask(1);
     TypedArray<RID> exclude;
     exclude.push_back(p_player->get_rid());
-    if (view && p_structure >= 0) {
+    if (auto *view=get_view(); view && p_structure >= 0) {
         if (StaticBody3D *body = view->get_structure_body(p_structure)) {
             exclude.push_back(body->get_rid());
         }
@@ -221,7 +223,7 @@ std::string PieceHand::obstacle(Player *p_player, const Structure &p_frame, cons
 
 void PieceHand::look(const WorksSite &p_site, MapHost *p_map, Player *p_player, const std::string &p_held, const AimHit &p_aim, bool p_free) {
     site = p_site;
-    view = site.view.is_valid() ? Object::cast_to<WorksView>(ObjectDB::get_instance(site.view)) : nullptr;
+    auto *view=get_view();
     look_structure = look_piece = -1;
     if (!site.works) {
         hide_ghost();
@@ -464,23 +466,26 @@ int PieceHand::save_looked_as_style(String &r_message) {
     return int(styles.size()) - 1;
 }
 
-void PieceHand::refresh_reports() {
-    if (!site.works) {
+void PieceHand::refresh_reports(const WorksSite &p_site) {
+    if (!p_site.works) {
+        report_site=WorksSite();
         reports.clear();
         return;
     }
-    if (site.works->structures.get_revision() == report_revision && reports.size() == size_t(site.works->structures.size())) {
+    if (report_site.same_site(p_site) && p_site.works->structures.get_revision()==report_revision &&
+            reports.size()==size_t(p_site.works->structures.size())) {
         return;
     }
-    report_revision = site.works->structures.get_revision();
+    report_site=p_site;
+    report_revision=p_site.works->structures.get_revision();
     reports.clear();
-    for (const Structure &s : site.works->structures.get()) {
+    for (const Structure &s : p_site.works->structures.get()) {
         reports.push_back({ s.id, check_house(s) });
     }
 }
 
 const HouseReport *PieceHand::report_of(int p_structure) {
-    refresh_reports();
+    refresh_reports(site);
     for (const auto &r : reports) {
         if (r.first == p_structure) {
             return &r.second;
@@ -489,17 +494,19 @@ const HouseReport *PieceHand::report_of(int p_structure) {
     return nullptr;
 }
 
-bool PieceHand::inside_house(const Vector3 &p_global) {
-    if (!site.works) {
+bool PieceHand::inside_house(const WorksSite &p_site,const Vector3 &p_global) {
+    const auto *frame=p_site.get_frame();
+    if (!p_site.works || (p_site.frame_id.is_valid() && !frame)) {
         return false;
     }
-    refresh_reports();
-    const Vector3 at = frame_xform().affine_inverse().xform(p_global);
-    for (const Structure &s : site.works->structures.get()) {
-        const HouseReport *r = report_of(s.id);
+    refresh_reports(p_site);
+    const Vector3 at=frame ? frame->get_global_transform().affine_inverse().xform(p_global) : p_global;
+    const auto &structures=p_site.works->structures.get();
+    for (size_t i=0;i<structures.size();++i) {
+        const Structure &s=structures[i];
         double lx, ly, lz;
         s.to_local(at.x, at.y, at.z, lx, ly, lz);
-        if (r && inside_complete_room(s, *r, lx, ly, lz)) {
+        if (inside_complete_room(s,reports[i].second,lx,ly,lz)) {
             return true;
         }
     }

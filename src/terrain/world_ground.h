@@ -68,14 +68,23 @@ class WorldGround : public MapGround {
     const WorldTerrain &terrain;
     double origin_x, origin_z; // 本地坐标 (0, 0) 在岛群坐标里的位置
     WorldGroundRules rules;
+    WaterKind grid_water_at(double p_x,double p_z) const;
 
 public:
+    struct ScatterGround {
+        double top=0.,shore=0.;
+        bool land=false,floodplain=false;
+        WaterKind water=WaterKind::NONE;
+    };
+
     WorldGround(const WorldTerrain &p_terrain, double p_origin_x, double p_origin_z, const WorldGroundRules &p_rules = WorldGroundRules()) :
             terrain(p_terrain), origin_x(p_origin_x), origin_z(p_origin_z), rules(p_rules) {}
 
     bool site_height(double p_x, double p_z, double &r_y) const override { return terrain.surface(origin_x + p_x, origin_z + p_z, r_y); }
     bool walk_height(double p_x, double p_z, double &r_y) const override { return terrain.surface(origin_x + p_x, origin_z + p_z, r_y); }
     WaterKind water_at(double p_x, double p_z) const override;
+    // 散布的入选顺序决定持久采集键。只查天然床面与成槽几何。
+    ScatterGround scatter_ground(double p_x,double p_z,bool p_check_water=true) const;
     double water_distance(double p_x, double p_z) const override;
     void water_lines(double p_x0, double p_z0, double p_x1, double p_z1, std::vector<WaterLine> &r_lines) const override;
     double water_depth(double p_x, double p_z) const override;

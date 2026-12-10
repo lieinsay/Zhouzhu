@@ -20,6 +20,7 @@
 #include "items/hotbar_bar.h"
 #include "items/inventory_panel.h"
 #include "terrain/island.h"
+#include "terrain/island_body_view.h"
 #include "world/island_map.h"
 #include "placement/placed_props.h"
 #include "construction/works_view.h"
@@ -59,6 +60,7 @@ void initialize_zhouzhu_module(ModuleInitializationLevel p_level) {
     if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
         return;
     }
+    enable_island_body_mesh_workers();
     GDREGISTER_CLASS(WorldClock);
     GDREGISTER_CLASS(ArtSurface);
     GDREGISTER_CLASS(SceneCharacter);
@@ -116,6 +118,7 @@ void uninitialize_zhouzhu_module(ModuleInitializationLevel p_level) {
     if (p_level != MODULE_INITIALIZATION_LEVEL_SCENE) {
         return;
     }
+    stop_island_body_mesh_workers();
 }
 
 extern "C" {

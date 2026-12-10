@@ -450,14 +450,14 @@ std::vector<ScatterItem> ResourceScatter::chunk(const ScatterChunkKey &p_key) co
                 if (blocked(x, z)) {
                     continue;
                 }
-                const TerrainSample s = terrain->sample(x, z);
+                const auto s=ground.scatter_ground(x,z);
                 if (!s.land || s.shore < rules.min_shore_m) {
                     continue;
                 }
-                if (ground.water_at(x, z) != WaterKind::NONE || ground.on_yard(x, z, rules.pad_margin_m)) {
+                if (s.water!=WaterKind::NONE || ground.on_yard(x,z,rules.pad_margin_m)) {
                     continue;
                 }
-                if (!bank_like && ground.on_floodplain(x, z)) {
+                if (!bank_like && s.floodplain) {
                     continue; // 河漫滩上不长树、不摆石头（水一涨就淹）
                 }
                 if (tree_like || bank_like) {
@@ -490,6 +490,7 @@ std::vector<ScatterItem> ResourceScatter::far_trees(int p_ix, int p_iz, double p
     }
     const WorldGrid &grid = terrain->get_grid();
     const CoverBlend &cover = terrain->get_cover();
+    const WorldGround ground(*terrain,0.,0.);
     const double x0 = p_ix * p_chunk_m, z0 = p_iz * p_chunk_m, x1 = x0 + p_chunk_m, z1 = z0 + p_chunk_m;
     // 一个粗格顶近处 spread² 个树层的格点：这一格该有 N = 机会 × spread² 棵。N ≥ 1 的（林子）必长一团、冠幅放大到盖住 N 棵的地面；
     // N < 1 的（稀树草坡）按 N 的机会长一棵正常大小的——盖住的地面都与近处一样
@@ -534,7 +535,7 @@ std::vector<ScatterItem> ResourceScatter::far_trees(int p_ix, int p_iz, double p
             if (roll >= std::min(1.0, trees)) {
                 continue;
             }
-            const TerrainSample s = terrain->sample(x, z);
+            const auto s=ground.scatter_ground(x,z,false);
             if (!s.land || s.shore < rules.min_shore_m + p_step_m) {
                 continue;
             }

@@ -43,7 +43,8 @@ class PlanetHost : public godot::Node3D, public MapHost {
     std::vector<DockRef> docks;
     bool docks_full = false; // GroupStream 就绪后补上了别的群的码头
     int docks_groups = 0; // 补码头时 GroupStream 有几群（按需生成的群加进来了就再补，行星计划 P4）
-    int panel_node = -1; // 地图面板此刻画的是哪一群
+    mutable int panel_node = -1; // 地图面板此刻画的是哪一群
+    mutable godot::ObjectID panel_world_id;
 
     GroupWorld *anchor_world() const;
     void build_docks();

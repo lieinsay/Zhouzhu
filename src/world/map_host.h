@@ -1,6 +1,7 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <vector>
 
 #include <godot_cpp/classes/node3d.hpp>
@@ -48,12 +49,20 @@ struct ResourceSpot {
     ResourceStock *stock = nullptr; // 存量账（地图持有）
 };
 
-// 一处地面的营造账（切片十一，ground_works.h）归谁：账、账用的坐标系（宿主节点；nullptr = 全局坐标）、能不能改地形、画它的 WorksView
+// 一处地面的营造账（切片十一，ground_works.h）。岛群账由 owner 保活，船与回退账由 Expedition 持有。
 struct WorksSite {
+    std::shared_ptr<GroundWorks> owner;
     GroundWorks *works = nullptr;
-    godot::Node3D *frame = nullptr;
+    godot::ObjectID frame_id; // 空 ID 表示全局坐标，非空时按需解析宿主。
     bool terrain = false;
     godot::ObjectID view;
+
+    godot::Node3D *get_frame() const {
+        return frame_id.is_valid() ? godot::Object::cast_to<godot::Node3D>(godot::ObjectDB::get_instance(frame_id)) : nullptr;
+    }
+    bool same_site(const WorksSite &p_other) const {
+        return works==p_other.works && frame_id==p_other.frame_id;
+    }
 };
 
 // 换锚（行星计划 P3，docs/PLAN-PLANET.md 第 4.2 节）：旧锚群的平面 → 新锚群的平面。

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "terrain/world_grid.h"
+namespace skyisle::island {class IslandBody3D;}
 
 // 地图底图：一格一像素（行 = z 自北向南，列 = x 自西向东），地表色 × 山影，岸线描深，溪涧染蓝，虚空全透明。
 // 本文件不含 Godot 头：输出 RGBA8 字节，上层做成贴图。
@@ -14,7 +15,13 @@ struct MapImage {
 };
 
 using SurveyedIslands = std::bitset<256>; // WorldGrid::island 为 uint8_t。
-MapImage build_map_image(const WorldGrid &p_grid, const SurveyedIslands &surveyed = {});
+MapImage build_map_image(const WorldGrid &p_grid, const SurveyedIslands &surveyed = {}, const SurveyedIslands &hidden = {});
+struct IslandMapImage {
+    MapImage image;
+    int col = 0, row = 0;
+    int scale = 4;
+};
+IslandMapImage build_island_body_map_image(const WorldGrid &p_grid, const skyisle::island::IslandBody3D &p_body);
 
 // 资源分布底图（地图面板的「资源」层；同生成器调试台的「资源分布」主导视图）：地表压成暗灰的山影，上面每格画最稀的那一类——
 // 金属矿 > 硫磺 > 砂金 > 浮石露头 > 鸟粪石 > 泥炭芦苇 > 黏土 > 砂砾 > 石料 > 林木（散的按赋存场，品位够门槛才算，越富越浓；片按片号）。

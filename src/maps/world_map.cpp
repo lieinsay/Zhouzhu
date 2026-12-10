@@ -9,11 +9,13 @@
 #include <godot_cpp/classes/input_event_mouse_motion.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/core/object.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
 
 #include "resources/deposit_kinds.h"
 #include "map_image.h"
 #include "terrain/watershed_view.h"
+#include "terrain/island_body_view.h"
 
 using namespace godot;
 
@@ -80,11 +82,63 @@ Ref<ArrayMesh> make_water_map_mesh(const WorldGrid &grid, const skyisle::island:
     return mesh;
 }
 
+Ref<ImageTexture> map_texture(const MapImage &img) {
+    if (img.rgba.empty()) return {};
+    PackedByteArray bytes;
+    bytes.resize(int64_t(img.rgba.size()));
+    std::copy(img.rgba.begin(),img.rgba.end(),bytes.ptrw());
+    return ImageTexture::create_from_image(Image::create_from_data(img.width,img.height,false,Image::FORMAT_RGBA8,bytes));
+}
+
+struct BodyMapResult : JobResult {
+    uint64_t revision=0;
+    int island=-1;
+    RiverChunkKey key;
+    IslandMapImage ground;
+    RiverMesh river;
+    LakeMesh lake;
+};
+
+Ref<ArrayMesh> make_body_map_water(const WorldGrid &grid,const BodyMapResult &result) {
+    PackedVector2Array points;
+    PackedColorArray colors;
+    PackedInt32Array indices;
+    const double x0=result.key.ix*512.,z0=result.key.iz*512.;
+    auto add=[&](const auto &part,Color col){
+        const int base=int(points.size());
+        for (size_t i=0;i<part.positions.size();i+=3) {
+            double u,v;
+            world_to_map(grid,x0+part.positions[i],z0+part.positions[i+2],u,v);
+            points.push_back(Vector2(real_t(u),real_t(v))); colors.push_back(col);
+        }
+        for (int i:part.indices) indices.push_back(base+i);
+    };
+    add(result.river,Color(.22f,.87f,.85f));
+    add(result.lake,Color(.33f,.56f,.91f));
+    Ref<ArrayMesh> mesh;
+    if (!indices.is_empty()) {
+        Array arrays; arrays.resize(Mesh::ARRAY_MAX);
+        arrays[Mesh::ARRAY_VERTEX]=points; arrays[Mesh::ARRAY_COLOR]=colors; arrays[Mesh::ARRAY_INDEX]=indices;
+        mesh.instantiate(); mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES,arrays);
+    }
+    return mesh;
+}
+
 } // namespace
 
 WorldMap::WorldMap() {
     set_mouse_filter(MOUSE_FILTER_STOP);
     set_texture_filter(TEXTURE_FILTER_LINEAR);
+}
+
+WorldMap::~WorldMap() {
+    stop_body_map_jobs();
+}
+
+void WorldMap::stop_body_map_jobs() {
+    if (!body_map_jobs) return;
+    body_map_jobs->stop();
+    body_map_jobs.reset();
 }
 
 void WorldMap::_bind_methods() {
@@ -107,8 +161,22 @@ void WorldMap::_bind_methods() {
     ADD_SIGNAL(MethodInfo("teleport_requested", PropertyInfo(Variant::VECTOR3, "position")));
 }
 
-void WorldMap::setup(const WorldGrid &p_grid, const Dictionary &p_info, const WaterSources &sources) {
+bool WorldMap::has_live_grid() const {
+    return grid && (!host_id.is_valid() || ObjectDB::get_instance(host_id));
+}
+
+void WorldMap::setup(const WorldGrid &p_grid, const Dictionary &p_info, const WaterSources &sources,
+        const WorldTerrain *p_body_terrain, ObjectID p_host_id) {
+    ++body_map_revision; ++body_land_revision;
+    if (body_map_jobs) {
+        body_map_jobs->cancel_kind(JobKind::TILE);
+        body_map_jobs->cancel_kind(JobKind::RIVER);
+    }
+    body_terrain=p_body_terrain; body_map_grid.reset(); body_sources.reset(); body_edits.reset();
+    body_layers.clear(); body_water_shapes.clear();
+    host_id = p_host_id;
     grid = &p_grid;
+    if (!has_live_grid()) return;
     water_sources.clear();
     water_shapes.clear();
     surveyed.reset();
@@ -123,11 +191,11 @@ void WorldMap::setup(const WorldGrid &p_grid, const Dictionary &p_info, const Wa
     const auto legacy=sources.find(-1);
     if (legacy!=sources.end())
         for (const auto &face:legacy->second->faces) surveyed.set(face.island);
-    const MapImage img = build_map_image(p_grid,surveyed);
-    PackedByteArray bytes;
-    bytes.resize(int64_t(img.rgba.size()));
-    std::copy(img.rgba.begin(), img.rgba.end(), bytes.ptrw());
-    texture = ImageTexture::create_from_image(Image::create_from_data(img.width, img.height, false, Image::FORMAT_RGBA8, bytes));
+    if (body_terrain) {
+        body_sources=body_terrain->island_body_sources();
+        if (body_sources) for (const auto &entry:*body_sources) surveyed.set(entry.first);
+    }
+    texture=map_texture(build_map_image(p_grid,surveyed));
 
     const Dictionary source = p_info.get("source", Dictionary());
     title = vformat(String(U"岛群 #%d · %s · 人口 %d"), int64_t(double(source.get("node", 0))), source.get("cls_zh", ""), int64_t(double(p_info.get("population", 0))));
@@ -177,8 +245,95 @@ void WorldMap::setup(const WorldGrid &p_grid, const Dictionary &p_info, const Wa
     queue_redraw();
 }
 
+void WorldMap::set_island_body_sources(std::shared_ptr<const IslandBodySources> sources) {
+    if (!has_live_grid() || !body_terrain || !sources || sources->empty()) return;
+    const auto edits=body_terrain->get_edits();
+    if (body_sources!=sources || body_edits!=edits) {
+        body_sources=std::move(sources);
+        body_edits=edits;
+        ++body_map_revision;
+        body_water_shapes.clear();
+        if (body_map_jobs) body_map_jobs->cancel_kind(JobKind::RIVER);
+        queue_redraw();
+    }
+    if (is_visible_in_tree()) update_island_body_layers();
+}
+
+void WorldMap::update_island_body_layers() {
+    if (!has_live_grid() || !body_terrain) return;
+    if (!body_map_grid) body_map_grid=std::make_shared<const WorldGrid>(*grid);
+    if (!body_map_jobs) {
+        body_map_jobs=std::make_unique<JobPool>();
+        body_map_jobs->start(1);
+    }
+    bool changed=false, ground_changed=false;
+    std::vector<JobPool::Done> done;
+    body_map_jobs->collect(JobKind::TILE,done);
+    body_map_jobs->collect(JobKind::RIVER,done);
+    for (auto &job:done) {
+        const auto &r=static_cast<const BodyMapResult &>(*job.result);
+        if (r.island>=0) {
+            if (r.revision!=body_land_revision) continue;
+            const auto &g=r.ground;
+            body_layers[r.island]={Rect2(g.col,g.row,double(g.image.width)/g.scale,double(g.image.height)/g.scale),map_texture(g.image)};
+            ground_changed=true;
+        } else if (r.revision==body_map_revision) {
+            body_water_shapes[r.key.packed()]=make_body_map_water(*grid,r);
+            changed=true;
+        }
+    }
+    if (ground_changed) {
+        SurveyedIslands hidden;
+        for (const auto &entry:body_layers) if (entry.second.texture.is_valid()) hidden.set(entry.first);
+        texture=map_texture(build_map_image(*grid,surveyed,hidden));
+    }
+    for (const auto &entry:*body_sources) {
+        const uint64_t job=JobPool::key(JobKind::TILE,entry.first);
+        if (body_layers.count(entry.first) || body_map_jobs->busy(job)) continue;
+        body_map_jobs->submit(job,0.,[g=body_map_grid,s=entry.second,revision=body_land_revision]() {
+            auto result=std::make_unique<BodyMapResult>();
+            result->island=s->island;
+            result->revision=revision;
+            result->ground=build_island_body_map_image(*g,*s->body);
+            return result;
+        });
+    }
+    // 只提交屏内的水面，近地图中心者优先。工作不借用群节点或引擎资源。
+    auto world_at=[&](Vector2 screen) {
+        auto p=screen_to_map(screen);
+        double x,z; map_to_world(*grid,p.x,p.y,x,z);
+        return Vector2(real_t(x),real_t(z));
+    };
+    const Vector2 lo=world_at({0,0}), hi=world_at(get_size()), mid=(lo+hi)*.5f;
+    std::vector<std::pair<double,RiverChunkKey>> visible;
+    std::set<int64_t> once;
+    for (const auto &entry:*body_sources) for (const auto &key:entry.second->water_chunks) {
+        const double x=key.ix*512.,z=key.iz*512.;
+        if (x>hi.x || x+512.<lo.x || z>hi.y || z+512.<lo.y || body_water_shapes.count(key.packed()) || !once.insert(key.packed()).second) continue;
+        visible.push_back({std::hypot(mid.x-x-256.,mid.y-z-256.),key});
+    }
+    std::sort(visible.begin(),visible.end(),[](const auto &a,const auto &b){return a.first<b.first;});
+    std::shared_ptr<WorldTerrain> terrain_copy;
+    for (const auto &item:visible) {
+        if (body_map_jobs->queued_count(JobKind::RIVER)>=4) break;
+        const auto k=item.second;
+        const uint64_t job=JobPool::key(JobKind::RIVER,(uint64_t(uint32_t(k.ix)&0x3ffffff)<<26)|(uint32_t(k.iz)&0x3ffffff));
+        if (body_map_jobs->busy(job)) continue;
+        if (!terrain_copy) terrain_copy=std::make_shared<WorldTerrain>(body_terrain->copy_for_map(*body_map_grid));
+        body_map_jobs->submit(job,item.first+1.,[g=body_map_grid,t=terrain_copy,s=body_sources,k,revision=body_map_revision]() {
+            auto result=std::make_unique<BodyMapResult>();
+            result->key=k; result->revision=revision;
+            RiverMeshRules rules;
+            rules.parallel_body_bake=false;
+            for (const auto &entry:*s) append_island_body_water_meshes(*t,*entry.second,k,rules,result->river,result->lake);
+            return result;
+        });
+    }
+    if (changed || ground_changed) queue_redraw();
+}
+
 void WorldMap::set_water_sources(const WaterSources &sources) {
-    if (water_sources == sources) return;
+    if (!has_live_grid() || water_sources == sources) return;
     for (const auto &old : water_sources)
         if (!sources.count(old.first)) water_shapes.erase(old.first);
     for (const auto &entry : sources) {
@@ -192,8 +347,24 @@ void WorldMap::set_water_sources(const WaterSources &sources) {
 
 Dictionary WorldMap::get_water_reading(double x,double z) const {
     Dictionary result;
-    if (!grid || grid->shore_at(x,z)<=0.) return result;
+    if (!has_live_grid() || !std::isfinite(x) || !std::isfinite(z)) return result;
     const int island=grid->island[grid->nearest_cell(x,z)];
+    if (const auto s=body_terrain ? body_terrain->get_island_body_at(island) : nullptr) {
+        const auto sf=s->body->sample_surface(x,z);
+        double bed=0.;
+        if (!body_terrain->island_body_surface(x,z,sf,bed)) return result;
+        const double depth=island_body_water_at(*s,x,z,sf,bed).depth;
+        const bool wet=depth>=ISLAND_BODY_WET_DEPTH_M;
+        const bool lake=island_body_is_lake(sf);
+        const bool ephemeral=!lake && sf.reach_id>=0 && s->body->reaches[sf.reach_id].is_ephemeral;
+        result["bed_m"]=bed; result["depth_m"]=depth; result["mapped"]=wet;
+        result["source_calendar_day"]=s->calendar_day;
+        const String label=lake ? String(U"湖盆蓄水") : ephemeral ? String(U"暴雨临时山溪") : String(U"河道流水");
+        result["label"]=wet ? vformat(String(U"%s · 水深 %s m"),label,String::num(depth,3)) :
+                ephemeral ? String(U"临时山溪 · 当刻干涸") : String(U"当刻露地");
+        return result;
+    }
+    if (grid->shore_at(x,z)<=0.) return result;
     if (!surveyed[island]) return result;
     auto it=water_sources.find(island);
     if (it==water_sources.end()) it=water_sources.find(-1);
@@ -238,7 +409,7 @@ void WorldMap::set_teleport_enabled(bool p_enabled) {
 }
 
 void WorldMap::fit() {
-    if (!grid || !texture.is_valid()) {
+    if (!has_live_grid() || !texture.is_valid()) {
         return;
     }
     const Vector2 size = get_size();
@@ -251,7 +422,7 @@ void WorldMap::fit() {
 }
 
 void WorldMap::look_at_world(double p_x, double p_z, double p_meters_across) {
-    if (!grid) {
+    if (!has_live_grid()) {
         return;
     }
     double u, v;
@@ -277,7 +448,7 @@ Vector2 WorldMap::screen_to_map(const Vector2 &p_screen) const {
 }
 
 Vector2 WorldMap::world_to_screen(double p_x, double p_z) const {
-    if (!grid) {
+    if (!has_live_grid()) {
         return Vector2();
     }
     double u, v;
@@ -286,7 +457,7 @@ Vector2 WorldMap::world_to_screen(double p_x, double p_z) const {
 }
 
 Vector2 WorldMap::screen_to_world(const Vector2 &p_screen) const {
-    if (!grid) {
+    if (!has_live_grid()) {
         return Vector2();
     }
     const Vector2 m = screen_to_map(p_screen);
@@ -303,6 +474,7 @@ void WorldMap::zoom_at(const Vector2 &p_screen, double p_factor) {
 }
 
 void WorldMap::_gui_input(const Ref<InputEvent> &p_event) {
+    if (!has_live_grid()) return;
     const Ref<InputEventMouseButton> button = p_event;
     if (button.is_valid()) {
         const MouseButton which = button->get_button_index();
@@ -333,9 +505,14 @@ void WorldMap::_gui_input(const Ref<InputEvent> &p_event) {
 }
 
 void WorldMap::_notification(int p_what) {
+    if (p_what==NOTIFICATION_EXIT_TREE) {
+        stop_body_map_jobs();
+        return;
+    }
     if (p_what == NOTIFICATION_VISIBILITY_CHANGED && !is_visible_in_tree()) {
         water_shapes.clear();
         water_sources.clear();
+        if (body_map_jobs) body_map_jobs->cancel_kind(JobKind::RIVER);
     }
     if (p_what == NOTIFICATION_RESIZED && !fitted) {
         fit();
@@ -349,7 +526,7 @@ void WorldMap::_notification(int p_what) {
     }
     const Vector2 size = get_size();
     draw_rect(Rect2(Vector2(), size), BACKDROP);
-    if (!grid || !texture.is_valid()) {
+    if (!has_live_grid() || !texture.is_valid()) {
         return;
     }
     const Ref<Font> font = get_theme_default_font();
@@ -363,9 +540,16 @@ void WorldMap::_notification(int p_what) {
     const Vector2 corner = map_to_screen(Vector2());
     const Ref<ImageTexture> backdrop = resource_layer && resource_texture.is_valid() ? resource_texture : texture;
     draw_texture_rect(backdrop, Rect2(corner, Vector2(backdrop->get_width(), backdrop->get_height()) * real_t(zoom)), false);
+    if (!resource_layer) for (const auto &entry:body_layers) {
+        const auto &layer=entry.second;
+        if (layer.texture.is_valid())
+            draw_texture_rect(layer.texture,Rect2(corner+layer.bounds.position*real_t(zoom),layer.bounds.size*real_t(zoom)),false);
+    }
     if (!resource_layer) {
         Transform2D transform(Vector2(real_t(zoom),0),Vector2(0,real_t(zoom)),corner);
         for (const auto &entry : water_shapes)
+            if (entry.second.is_valid()) draw_mesh(entry.second,Ref<Texture2D>(),transform);
+        for (const auto &entry : body_water_shapes)
             if (entry.second.is_valid()) draw_mesh(entry.second,Ref<Texture2D>(),transform);
     }
 
@@ -504,7 +688,8 @@ void WorldMap::_notification(int p_what) {
         const Vector2 w = screen_to_world(hover);
         const size_t cell = grid->nearest_cell(w.x, w.y);
         String line = vformat(String(U"东 %s km · 南 %s km"), String::num(w.x / 1000.0, 2), String::num(w.y / 1000.0, 2));
-        if (grid->shore_at(w.x, w.y) > 0.0) {
+        const auto body=body_terrain ? body_terrain->get_island_body_at(grid->island[cell]) : nullptr;
+        if (body ? body->body->sample_surface(w.x,w.y).land : grid->shore_at(w.x,w.y)>0.0) {
             const int cls = grid->landcover[cell];
             String cover = cls >= 0 && cls < int(landcover_names.size()) ? to_godot(landcover_names[size_t(cls)]) : String();
             const int island=grid->island[cell];
@@ -583,7 +768,7 @@ void WorldMap::set_built_sites(const PackedInt32Array &p_docks, const PackedInt3
 
 void WorldMap::set_resource_patches(const std::vector<int> &p_patch_kinds) {
     patch_kinds = p_patch_kinds;
-    if (!grid || !grid->has_resources()) {
+    if (!has_live_grid() || !grid->has_resources()) {
         return;
     }
     const MapImage img = build_resource_image(*grid, patch_kinds, surveyed);

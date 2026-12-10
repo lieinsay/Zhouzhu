@@ -1,5 +1,6 @@
 #include "world.h"
 #include "terrain/watershed_view.h"
+#include "terrain/island_body_view.h"
 #include "art/art_surface.h"
 
 #include <algorithm>
@@ -55,6 +56,7 @@ constexpr uint64_t RIVER_BUDGET_USEC = 2000; // 每帧最多花这么久挂水�
 constexpr double RIVER_RETARGET_M = 64.0; // 焦点挪了这么远才重新挑水面块
 constexpr double RIVER_SYNC_M = 1000.0; // 瞬移时这么近的水面块当场建好，远的照常排队
 constexpr double PREPARE_RADIUS_M = 80.0; // 瞬移时落点这么近的叶块当场建好
+constexpr double BODY_WATER_SYNC_M = 256.0;
 constexpr const char *RIVER_SHADER = "res://shaders/river.gdshader";
 constexpr const char *LAKE_SHADER = "res://shaders/lake.gdshader";
 constexpr const char *GROUND_SHADER = "res://shaders/ground.gdshader";
@@ -62,6 +64,16 @@ constexpr double MARGIN_RETARGET_M = 500.0; // 相机挪了这么远才重算地
 constexpr double MARGIN_SLACK_M = 40.0;
 constexpr double FAR_MODE_M = 9000.0; // 块离相机最近处比这远：着色器压近了它，自己剔、不投影（见 update_cull_margins）
 constexpr real_t FAR_MODE_MARGIN_M = 1.0e6f;
+
+class LandfallBatch {
+    const std::unique_ptr<JobPool> &pool;
+    int lane;
+public:
+    LandfallBatch(const std::unique_ptr<JobPool> &p_pool,int p_lane):pool(p_pool),lane(p_lane) {}
+    ~LandfallBatch() {
+        if (pool) pool->drain_lane(lane);
+    }
+};
 
 double tile_distance(const TileLayout &p_layout, const TileKey &p_key, double p_x, double p_z) {
     double x, z;
@@ -121,6 +133,10 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_focus"), &GroupWorld::get_focus);
     ClassDB::bind_method(D_METHOD("prepare_at", "point", "radius"), &GroupWorld::prepare_at, DEFVAL(160.0));
     ClassDB::bind_method(D_METHOD("apply_watershed_moment", "map_panel"), &GroupWorld::apply_watershed_moment, DEFVAL(Variant()));
+#ifdef DEBUG_ENABLED
+    ClassDB::bind_method(D_METHOD("map_fill_panel","panel"),&GroupWorld::map_fill_panel);
+    ClassDB::bind_method(D_METHOD("map_refresh_panel","panel","refresh_sites"),&GroupWorld::map_refresh_panel);
+#endif
     ClassDB::bind_method(D_METHOD("is_ready_at", "point"), &GroupWorld::is_ready_at);
     ClassDB::bind_method(D_METHOD("get_surface_height", "x", "z"), &GroupWorld::get_surface_height);
     ClassDB::bind_method(D_METHOD("get_landscape_at", "x", "z"), &GroupWorld::get_landscape_at);
@@ -148,6 +164,8 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_dock_position", "index"), &GroupWorld::get_dock_position);
     ClassDB::bind_method(D_METHOD("get_runoff"), &GroupWorld::get_runoff);
     ClassDB::bind_method(D_METHOD("get_river_at", "x", "z"), &GroupWorld::get_river_at);
+    ClassDB::bind_method(D_METHOD("get_geology_at", "x", "y", "z"), &GroupWorld::get_geology_at);
+    ClassDB::bind_method(D_METHOD("set_hydraulic_overrides", "island", "overrides"), &GroupWorld::set_hydraulic_overrides);
     ClassDB::bind_method(D_METHOD("get_river_chunk_count"), &GroupWorld::get_river_chunk_count);
     ClassDB::bind_method(D_METHOD("get_weather_at", "x", "z", "y"), &GroupWorld::get_weather_at, DEFVAL(NAN));
     ClassDB::bind_method(D_METHOD("get_snow_line"), &GroupWorld::get_snow_line);
@@ -218,6 +236,7 @@ GroupWorld::~GroupWorld() {
         if (!loading) stop_watersheds();
         pool->drain_lane(lane);
     }
+    if (landfall_pool) landfall_pool->drain_lane(lane);
     if (PlanetJobs *jobs = Object::cast_to<PlanetJobs>(ObjectDB::get_instance(jobs_id))) {
         jobs->release_lane(lane);
     }
@@ -365,7 +384,7 @@ void GroupWorld::install() {
         m->set_flag(BaseMaterial3D::FLAG_SRGB_VERTEX_COLOR, true);
         ground_material = m;
     }
-    if (terrain.has_rivers() || terrain.has_watershed() || watershed_runtime) {
+    if (terrain.has_rivers() || terrain.has_watershed() || terrain.has_island_body() || watershed_runtime) {
         const Ref<Shader> shader = ResourceLoader::get_singleton()->load(RIVER_SHADER);
         if (shader.is_valid()) {
             const RiverRules &rr = terrain.get_rivers().get_rules();
@@ -387,7 +406,7 @@ void GroupWorld::install() {
             ERR_PRINT(String("World: 读不了水面着色器 ") + RIVER_SHADER + String(U"，河只凿河道、不画水"));
         }
     }
-    if (!lakes.empty() || terrain.has_watershed() || watershed_runtime) {
+    if (!lakes.empty() || terrain.has_watershed() || terrain.has_island_body() || watershed_runtime) {
         const Ref<Shader> shader = ResourceLoader::get_singleton()->load(LAKE_SHADER);
         if (shader.is_valid()) {
             lake_material.instantiate();
@@ -550,6 +569,7 @@ bool GroupWorld::load_data(std::string &r_error) {
     }
     if (!load_watershed_manifest(r_error)) return false;
     terrain = WorldTerrain(grid, islands, uint64_t(terrain_seed), river_rules);
+    if (!load_island_bodies(r_error)) return false;
     if(int(Dictionary(info.get("hydro",Dictionary())).get("watershed_snapshot",0))==1) {
         const auto bytes=FileAccess::get_file_as_bytes(data_dir.path_join("watershed.bin"));
         std::shared_ptr<const skyisle::island::WatershedGeometry> source;
@@ -610,15 +630,25 @@ bool GroupWorld::load_data(std::string &r_error) {
             resource_data = ResourceData();
         }
     }
+    index_group_water_chunks();
     index_water_chunks();
     return true;
 }
 
-void GroupWorld::index_water_chunks() {
-    river_chunk_keys.clear();
+void GroupWorld::index_group_water_chunks() {
+    group_water_chunks.clear(); group_water_keys.clear();
+    if (!terrain.uses_group_rivers()) return;
     if (terrain.uses_group_rivers() && terrain.has_rivers()) {
-        river_chunk_keys = river_chunks(terrain, river_mesh_rules);
+        group_water_chunks=river_chunks(terrain,river_mesh_rules);
     }
+    for (const auto &key:group_water_chunks) group_water_keys.insert(key.packed());
+    for (const auto &key:lake_chunks(lakes,river_mesh_rules.chunk_m))
+        if (group_water_keys.insert(key.packed()).second) group_water_chunks.push_back(key);
+}
+
+void GroupWorld::index_water_chunks() {
+    river_chunk_keys=group_water_chunks;
+    island_body_water_keys.clear();
     {
         std::set<int64_t> have;
         for (const RiverChunkKey &key : river_chunk_keys) {
@@ -629,10 +659,16 @@ void GroupWorld::index_water_chunks() {
                 if (have.insert(key.packed()).second) river_chunk_keys.push_back(key);
             }
         }
-        for (const RiverChunkKey &key : lake_chunks(lakes, river_mesh_rules.chunk_m)) {
-            if (have.insert(key.packed()).second) {
-                river_chunk_keys.push_back(key);
+        if (const auto sources=terrain.island_body_sources()) for (const auto &entry:*sources) {
+            for (const auto &key:entry.second->water_chunks) {
+                island_body_water_keys.insert(key.packed());
+                if (have.insert(key.packed()).second) river_chunk_keys.push_back(key);
             }
+        }
+        for (const auto &entry:river_edit_revisions) {
+            const RiverChunkKey key{int(int32_t(uint64_t(entry.first)>>32)),int(int32_t(uint32_t(entry.first)))};
+            island_body_water_keys.insert(key.packed());
+            if (have.insert(key.packed()).second) river_chunk_keys.push_back(key);
         }
     }
 }
@@ -688,12 +724,13 @@ bool GroupWorld::apply_watershed_moment(WorldMap *p_panel) {
         pool->collect(JobKind::RIVER, obsolete, lane);
     }
     tile_ready.clear(); river_ready.clear(); collision_ready.clear();
-    for (auto &entry : tiles) entry.second.needs_surface_refresh = true;
+    for (auto &entry : tiles) { entry.second.needs_surface_refresh = true; entry.second.water_surface_only=false; }
     for (auto &entry : river_nodes) if (entry.second) {
         remove_child(entry.second);
         entry.second->queue_free();
     }
     river_nodes.clear();
+    body_water_mesh_cache.clear();
     grid.height.swap(next_grid.height);
     grid.stream.swap(next_grid.stream);
     terrain.set_watershed(std::move(source), island);
@@ -762,27 +799,51 @@ void GroupWorld::update_runoff() {
     }
 }
 
-JobPool::Work GroupWorld::river_job(const RiverChunkKey &p_key) const {
+JobPool::Work GroupWorld::river_job(const RiverChunkKey &p_key,const IslandBodyWaterWindow *p_dirty,bool p_parallel) const {
     const WorldTerrain *t = &terrain;
     const WorldLakes *lk = &lakes;
-    const RiverMeshRules rules = river_mesh_rules;
+    RiverMeshRules rules = river_mesh_rules;
+    rules.parallel_body_bake=p_parallel;
     const LakeMeshRules lake_rules = lake_mesh_rules;
-    return [t, lk, rules, lake_rules, p_key]() -> std::unique_ptr<JobResult> {
-        RiverMesh m;
-        LakeMesh lm;
-        if (t->uses_group_rivers()) {
-            m = build_river_mesh(*t, p_key, rules);
-            lm = build_lake_mesh(*t, *lk, p_key, rules.chunk_m, lake_rules);
+    const auto body_sources=terrain.island_body_sources();
+    const uint64_t revision=body_water_revision;
+    const auto edit=river_edit_revisions.find(p_key.packed());
+    const uint64_t edit_revision=edit==river_edit_revisions.end() ? 0 : edit->second;
+    const bool draw_body=island_body_water_keys.count(p_key.packed())!=0;
+    const bool draw_group=terrain.uses_group_rivers() && (!body_sources || group_water_keys.count(p_key.packed()));
+    const auto old=body_water_mesh_cache.find(p_key.packed());
+    const auto retained=p_dirty && old!=body_water_mesh_cache.end() && old->second.water_revision==revision ? old->second.meshes : nullptr;
+    const IslandBodyWaterWindow window=p_dirty ? *p_dirty : IslandBodyWaterWindow{};
+    return [t, lk, rules, lake_rules, p_key, body_sources, revision, edit_revision, draw_body,draw_group,retained,window]() -> std::unique_ptr<JobResult> {
+        RiverMesh legacy_river;
+        LakeMesh legacy_lake;
+        if (draw_group) {
+            legacy_river = build_river_mesh(*t, p_key, rules);
+            legacy_lake = build_lake_mesh(*t, *lk, p_key, rules.chunk_m, lake_rules);
         }
         for (const auto &entry : t->watershed_sources()) {
             const auto &source = entry.second;
-            m = watershed_river_mesh(*source, p_key, rules.chunk_m, std::move(m));
-            lm = watershed_lake_mesh(*source, p_key, rules.chunk_m, std::move(lm));
+            legacy_river = watershed_river_mesh(*source, p_key, rules.chunk_m, std::move(legacy_river));
+            legacy_lake = watershed_lake_mesh(*source, p_key, rules.chunk_m, std::move(legacy_lake));
         }
+        std::shared_ptr<IslandBodyWaterMeshes> body;
+        if (body_sources && draw_body) {
+            body=std::make_shared<IslandBodyWaterMeshes>();
+            if (retained)
+                copy_island_body_water_meshes(*retained,p_key,rules.chunk_m,body->river,body->lake,&window);
+            for (const auto &entry:*body_sources)
+                append_island_body_water_meshes(*t,*entry.second,p_key,rules,body->river,body->lake,retained ? &window : nullptr);
+        }
+        const bool combined=body && (!legacy_river.empty() || !legacy_lake.empty());
+        if (combined) copy_island_body_water_meshes(*body,p_key,rules.chunk_m,legacy_river,legacy_lake);
+        const RiverMesh &m=body && !combined ? body->river : legacy_river;
+        const LakeMesh &lm=body && !combined ? body->lake : legacy_lake;
         std::unique_ptr<RiverArrays> out = std::make_unique<RiverArrays>();
+        out->island_body_meshes=body;
         out->key = p_key;
-        out->origin_x = m.origin_x;
-        out->origin_z = m.origin_z;
+        out->water_revision=revision; out->edit_revision=edit_revision;
+        out->origin_x = p_key.ix*rules.chunk_m;
+        out->origin_z = p_key.iz*rules.chunk_m;
         out->min_y = m.min_y;
         out->max_y = m.max_y;
         if (!lm.empty()) {
@@ -829,12 +890,24 @@ double GroupWorld::river_distance(const RiverChunkKey &p_key) const {
 
 void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
     const RiverArrays &m = *p_river;
-    if (river_nodes.count(m.key.packed()) || river_distance(m.key) > river_radius * 1.25) {
+    const auto edit=river_edit_revisions.find(m.key.packed());
+    if (m.water_revision!=body_water_revision || m.edit_revision!=(edit==river_edit_revisions.end() ? 0 : edit->second)) {
+        if (!river_nodes.count(m.key.packed()) || dirty_body_water_keys.count(m.key.packed())) river_targeted=false;
+        return;
+    }
+    const auto old=river_nodes.find(m.key.packed());
+    if ((old!=river_nodes.end() && !dirty_body_water_keys.count(m.key.packed())) || river_distance(m.key) > river_radius * 1.25) {
         return; // 已经有了，或者焦点走远了
     }
+    dirty_body_water_keys.erase(m.key.packed());
+    if (m.island_body_meshes && river_distance(m.key)<=512. &&
+            m.island_body_meshes->river.positions.size()+m.island_body_meshes->lake.positions.size()<=300'000)
+        body_water_mesh_cache.insert_or_assign(m.key.packed(),CachedBodyWaterMesh{m.water_revision,m.island_body_meshes});
+    else body_water_mesh_cache.erase(m.key.packed());
     const bool draw_river = !m.indices.is_empty() && river_material.is_valid();
     const bool draw_lake = !m.lake_indices.is_empty() && lake_material.is_valid();
     if (!draw_river && !draw_lake) {
+        if (old!=river_nodes.end() && old->second) { remove_child(old->second); old->second->queue_free(); }
         river_nodes[m.key.packed()] = nullptr;
         return;
     }
@@ -861,7 +934,7 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
         // 顶点的 y 是河床；着色器往上抬到水位，跌水帘往下垂：包围盒两头放宽
         box = AABB(Vector3(-40.0f, real_t(m.min_y - river_mesh_rules.fall_m - 5.0), -40.0f),
                 Vector3(real_t(chunk + 80.0), real_t(m.max_y - m.min_y + river_mesh_rules.fall_m + 30.0), real_t(chunk + 80.0)));
-        if(terrain.has_watershed()) {
+        if(terrain.has_watershed() || terrain.has_island_body()) {
             AABB source_box = mesh->get_aabb().grow(5.0);
             source_box.position.y -= 30.0f;
             source_box.size.y += 30.0f;
@@ -895,9 +968,15 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
         box = draw_river ? box.merge(lake_box) : lake_box;
     }
     mesh->set_custom_aabb(box);
+    if (old!=river_nodes.end() && old->second) {
+        Object::cast_to<MeshInstance3D>(old->second)->set_mesh(mesh);
+        old->second->set_meta("water_revision",int64_t(m.water_revision));
+        return;
+    }
     MeshInstance3D *view = memnew(MeshInstance3D);
     view->set_name(vformat("River_%d_%d", m.key.ix, m.key.iz));
     view->set_mesh(mesh);
+    view->set_meta("water_revision",int64_t(m.water_revision));
     view->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
     view->set_position(Vector3(real_t(m.origin_x), 0, real_t(m.origin_z)));
     add_child(view);
@@ -911,7 +990,10 @@ void GroupWorld::stream_rivers(bool p_all) {
     // 远了拆；排着的远了撤掉
     for (auto it = river_nodes.begin(); it != river_nodes.end();) {
         const RiverChunkKey key{ int(it->first >> 32), int(int32_t(uint32_t(it->first))) };
+        if (river_distance(key)>512.) body_water_mesh_cache.erase(it->first);
         if (river_distance(key) > river_radius * 1.25) {
+            body_water_mesh_cache.erase(it->first);
+            dirty_body_water_keys.erase(it->first);
             if (it->second) {
                 it->second->queue_free();
             }
@@ -929,11 +1011,11 @@ void GroupWorld::stream_rivers(bool p_all) {
     // 缺的交给后台（近的先）；瞬移时 RIVER_SYNC_M 以内的当场做完挂上
     for (const RiverChunkKey &key : river_chunk_keys) {
         const double d = river_distance(key);
-        if (d > river_radius || river_nodes.count(key.packed())) {
+        if (d > river_radius || (river_nodes.count(key.packed()) && !dirty_body_water_keys.count(key.packed()))) {
             continue;
         }
         const uint64_t job = job_key(JobKind::RIVER, river_id(key));
-        if (!p_all || d > RIVER_SYNC_M) {
+        if (!p_all || d > RIVER_SYNC_M || island_body_water_keys.count(key.packed())) {
             pool->submit(job, d, river_job(key));
             continue;
         }
@@ -981,7 +1063,9 @@ Dictionary GroupWorld::get_weather_at(double p_x, double p_z, double p_y) const 
         y = std::isnan(y) ? 0.0 : y;
     }
     const WorldClock *clock = WorldClock::get_singleton();
-    return weather_view::to_dictionary(weather.sample(clock ? clock->get_calendar_day() : 0.0, p_x, p_z, y));
+    Dictionary result=weather_view::to_dictionary(weather.sample(clock ? clock->get_calendar_day() : 0.0, p_x, p_z, y));
+    if (watershed_runtime) result["watershed_source_year"]=watershed_weather_year();
+    return result;
 }
 
 double GroupWorld::get_snow_line() const {
@@ -991,6 +1075,29 @@ double GroupWorld::get_snow_line() const {
 
 Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
     Dictionary out;
+    if (!loaded || !std::isfinite(p_x) || !std::isfinite(p_z)) return out;
+    const int id=grid.island[grid.nearest_cell(p_x,p_z)];
+    if (const auto s=terrain.get_island_body_at(id)) {
+        const auto sf=s->body->sample_surface(p_x,p_z);
+        double bed=0.;
+        const bool land=terrain.island_body_surface(p_x,p_z,sf,bed);
+        const auto water=island_body_water_at(*s,p_x,p_z,sf,bed);
+        const double level=water.has_source ? water.stage : bed;
+        const double depth=water.depth;
+        const bool wet=depth>=ISLAND_BODY_WET_DEPTH_M;
+        const bool lake=island_body_is_lake(sf);
+        const bool ephemeral=!lake && sf.reach_id>=0 && s->body->reaches[sf.reach_id].is_ephemeral;
+        const auto current=wet ? island_body_current(*s,sf) : IslandBodyCurrent{};
+        out["source_snapshot"]=true; out["island_body"]=true; out["source_calendar_day"]=s->calendar_day;
+        out["bed"]=bed; out["natural_bed"]=sf.ground_y; out["level"]=level; out["land"]=land;
+        out["depth"]=depth; out["wet"]=wet; out["lake"]=lake && wet; out["ephemeral"]=ephemeral; out["slope_runoff"]=false;
+        out["current_x_m_s"]=current.vx; out["current_z_m_s"]=current.vz;
+        out["current_speed_m_s"]=std::hypot(current.vx,current.vz); out["width"]=current.width;
+        out["topsoil_saturation"]=s->water.topsoil_saturation;
+        out["puddle_weight"]=island_body_puddle_weight(sf,depth,s->water.topsoil_saturation);
+        out["total_outflow_m3s"]=s->water.total_outflow_m3s;
+        return out;
+    }
     if(loaded && terrain.has_watershed_at(grid.island[grid.nearest_cell(p_x,p_z)])) {
         const int island=grid.island[grid.nearest_cell(p_x,p_z)];
         int kind=0;
@@ -1037,6 +1144,20 @@ Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
     return out;
 }
 
+Dictionary GroupWorld::get_geology_at(double p_x,double p_y,double p_z) const {
+    Dictionary out;
+    if (!loaded || !std::isfinite(p_x) || !std::isfinite(p_y) || !std::isfinite(p_z)) return out;
+    const auto s=terrain.get_island_body_at(grid.island[grid.nearest_cell(p_x,p_z)]);
+    if (!s) return out;
+    const auto g=s->body->sample_geology_3d(p_x,p_y,p_z);
+    out["inside_island"]=g.inside_island; out["mat"]=int(g.mat);
+    out["mat_name"]=String::utf8(skyisle::island::subsurface_mat_name(g.mat));
+    out["saturated"]=g.saturated; out["ground_y"]=g.ground_y; out["rock_y"]=g.rock_y;
+    out["water_table_y"]=g.water_table_y; out["bottom_y"]=g.bottom_y; out["pore_head_m"]=g.pore_head_m;
+    out["tensile_mpa"]=g.tensile_mpa; out["repose_deg"]=g.repose_deg; out["ksat_m_day"]=g.ksat_m_day; out["cavity_id"]=g.cavity_id;
+    return out;
+}
+
 Dictionary GroupWorld::find_river_near(double p_x, double p_z, double p_radius, double p_min_acc_km2) const {
     Dictionary out;
     if (!loaded) {
@@ -1077,6 +1198,26 @@ Dictionary GroupWorld::find_river_near(double p_x, double p_z, double p_radius, 
         out["source_snapshot"]=true;
         if (watershed_runtime) out["source_calendar_day"]=accepted_watershed_day(entry.first);
     }
+    if (const auto sources=terrain.island_body_sources()) for (const auto &entry:*sources) {
+        const auto &s=*entry.second;
+        for (size_t r=0;r<s.body->reaches.size();++r) {
+            const auto &reach=s.body->reaches[r];
+            for (size_t i=0;i<reach.stations.size();++i) {
+                const auto &st=reach.stations[i];
+                if (st.area_km2<p_min_acc_km2 || s.water.reach_max_depth_m[r][i]<ISLAND_BODY_WET_DEPTH_M ||
+                        s.water.reach_wet_width_m[r][i]<=0.1) continue;
+                const double skew=0.28*st.asymmetry*st.w_bf_m;
+                const double x=st.x-skew*st.tz, z=st.z+skew*st.tx, d=std::hypot(x-p_x,z-p_z);
+                if (d>=best || terrain.near_pad(x,z,WorldTerrain::PAD_REACH_M) ||
+                        grid.island[grid.nearest_cell(x,z)]!=entry.first) continue;
+                Dictionary reading=get_river_at(x,z);
+                if (!bool(reading.get("wet",false)) || bool(reading.get("lake",false))) continue;
+                best=d; out=reading;
+                out["x"]=x; out["z"]=z; out["dir_x"]=st.tx; out["dir_z"]=st.tz;
+                out["acc_km2"]=st.area_km2; out["floodplain"]=st.w_fp_m; out["mouth"]=false;
+            }
+        }
+    }
     return out;
 }
 
@@ -1105,10 +1246,11 @@ Dictionary GroupWorld::find_lake_near(double p_x, double p_z, double p_radius, d
         out["status"] = STATUS[L.status];
         out["cells"] = int(L.cell_x.size());
     }
-    for (const auto &entry:terrain.watershed_sources()) for (const auto &lake:entry.second->retained_lakes) {
+    auto consider=[&](const auto &lake) {
         const double d=std::hypot(lake.x-p_x,lake.z-p_z);
-        if (d>=best || lake.area<p_min_area_m2) continue;
+        if (d>=best || lake.area<p_min_area_m2) return;
         best=d;
+        out.clear();
         out["id"]=(int64_t(lake.island)<<32)|uint32_t(lake.id);
         out["island"]=lake.island; out["x"]=lake.x; out["z"]=lake.z;
         out["level"]=lake.level; out["bottom"]=lake.bottom; out["spill"]=lake.spill;
@@ -1116,7 +1258,10 @@ Dictionary GroupWorld::find_lake_near(double p_x, double p_z, double p_radius, d
         out["radius"]=std::hypot(std::max(lake.x-lake.min_x,lake.max_x-lake.x),std::max(lake.z-lake.min_z,lake.max_z-lake.z));
         out["status"]="retained";
         if (watershed_runtime) out["source_calendar_day"]=accepted_watershed_day(lake.island);
-    }
+    };
+    for (const auto &entry:terrain.watershed_sources()) for (const auto &lake:entry.second->retained_lakes) consider(lake);
+    if (const auto sources=terrain.island_body_sources()) for (const auto &entry:*sources)
+        for (const auto &lake:entry.second->retained_lakes) consider(lake);
     return out;
 }
 
@@ -1124,18 +1269,36 @@ JobPool::Work GroupWorld::tile_job(const TileKey &p_key) const {
     const WorldTerrain *t = &terrain;
     const TileLayout *l = &layout;
     const std::vector<int64_t> holes = wanted_holes(p_key); // 交活时的账：改过的块留洞
-    return [t, l, p_key, holes]() -> std::unique_ptr<JobResult> {
-        const TileMesh m = build_tile_mesh(*t, *l, p_key, holes);
+    const uint64_t revision=body_water_revision;
+    const auto it=tiles.find(p_key.packed());
+    const auto cached=it==tiles.end() ? nullptr : it->second.natural;
+    const bool refresh=it!=tiles.end() && it->second.needs_surface_refresh && it->second.holes==holes;
+    const bool keep_natural=p_key.level==layout.get_max_level() && terrain.has_island_body();
+    const auto sources=terrain.island_body_sources();
+    return [t,l,p_key,holes,revision,cached,keep_natural,refresh,sources]() -> std::unique_ptr<JobResult> {
+        std::shared_ptr<const TileMesh> raw=cached;
+        if (!raw) raw=std::make_shared<TileMesh>(build_tile_mesh(*t,*l,p_key,holes,keep_natural));
+        else if (refresh && sources) {
+            auto recolored=std::make_shared<TileMesh>(*raw);
+            update_tile_rain(*recolored,*sources);
+            raw=std::move(recolored);
+        }
+        const TileMesh &m=*raw;
         std::unique_ptr<TileArrays> out = std::make_unique<TileArrays>();
         out->key = p_key;
+        out->water_revision=revision;
         out->holes = holes;
         out->origin_x = m.origin_x;
         out->origin_z = m.origin_z;
+        if (!m.natural_samples.empty()) out->natural=raw;
         if (m.empty()) {
             return out;
         }
         out->vertices = vec3s(m.positions);
         out->normals = vec3s(m.normals);
+        out->uvs.resize(int64_t(m.uvs.size()/2));
+        auto *uv=out->uvs.ptrw();
+        for (int64_t i=0;i<out->uvs.size();++i) uv[i]=Vector2(m.uvs[i*2],m.uvs[i*2+1]);
         out->colors.resize(int64_t(m.colors.size() / 4));
         Color *c = out->colors.ptrw();
         for (int64_t k = 0; k < out->colors.size(); k++) {
@@ -1145,19 +1308,49 @@ JobPool::Work GroupWorld::tile_job(const TileKey &p_key) const {
         std::copy(m.season.begin(), m.season.end(), out->season.ptrw());
         out->surface.resize(int64_t(m.surface.size()));
         std::copy(m.surface.begin(),m.surface.end(),out->surface.ptrw());
-        out->indices = int32s(m.indices);
+        std::vector<int32_t> masked_indices;
+        std::vector<float> masked_collision;
+        const bool mask=out->natural && !holes.empty();
+        if (mask) filter_tile_edit_mesh(m,holes,masked_indices,masked_collision,false);
+        out->indices = int32s(mask ? masked_indices : m.indices);
         // 碰撞按生成的先后切段（一行行生成的，相邻的三角面挨着：每段是一条带子）
-        const int64_t faces = int64_t(m.collision.size() / 9);
+        if (out->natural) {
+            // 地形碰撞按与编辑洞相同的 16 m 片分组。吸收初次开洞的开销，
+            // 交互时只切换该片和补丁，不再次烘焙整块碰撞 BVH。
+            constexpr int slots=64, fixed=slots;
+            std::array<int,slots+1> counts{},used{};
+            std::array<PackedVector3Array,slots+1> parts;
+            std::array<Vector3 *,slots+1> dest{};
+            auto section=[&](size_t k){return m.collision_edit_slots[k]<0 ? fixed : int(m.collision_edit_slots[k]);};
+            for (size_t k=0;k<m.collision_edit_slots.size();++k) ++counts[section(k)];
+            for (int k=0;k<=slots;++k) if (counts[k]) {
+                parts[k].resize(counts[k]*3); dest[k]=parts[k].ptrw();
+            }
+            for (size_t k=0;k<m.collision_edit_slots.size();++k) {
+                const int g=section(k);
+                for (int v=0;v<3;++v) {
+                    const float *src=m.collision.data()+k*9+v*3;
+                    dest[g][used[g]++]=Vector3(src[0],src[1],src[2]);
+                }
+            }
+            for (int k=0;k<=slots;++k) if (counts[k]) {
+                out->face_parts.push_back(std::move(parts[k])); out->face_part_slots.push_back(k==fixed ? -1 : k);
+            }
+            return out;
+        }
+        const auto &collision=m.collision;
+        const int64_t faces = int64_t(collision.size() / 9);
         for (int64_t f0 = 0; f0 < faces; f0 += COLLISION_PART_FACES) {
             const int64_t n = std::min(COLLISION_PART_FACES, faces - f0);
             PackedVector3Array part;
             part.resize(n * 3);
             Vector3 *w = part.ptrw();
-            const float *src = m.collision.data() + f0 * 9;
+            const float *src = collision.data() + f0 * 9;
             for (int64_t k = 0; k < n * 3; k++) {
                 w[k] = Vector3(src[k * 3], src[k * 3 + 1], src[k * 3 + 2]);
             }
             out->face_parts.push_back(std::move(part));
+            out->face_part_slots.push_back(-1);
         }
         return out;
     };
@@ -1167,13 +1360,14 @@ bool GroupWorld::target_has(const TileKey &p_key) const {
     return std::binary_search(target.begin(), target.end(), p_key);
 }
 
-void GroupWorld::retarget() {
+void GroupWorld::retarget(bool p_defer_jobs) {
     targeted_focus = focus;
     has_target = true;
     target = layout.select(focus.x, focus.z, split);
     std::sort(target.begin(), target.end());
     // 还没开建的旧活全撤（正在建的建完再说：挂的时候不在目标里就丢），缺的按离焦点的远近重排；一样近时细的先建
     pool->cancel_kind(JobKind::TILE, lane);
+    if (p_defer_jobs) return;
     const double fx = focus.x, fz = focus.z;
     for (const TileKey &key : target) {
         const auto existing = tiles.find(key.packed());
@@ -1189,30 +1383,35 @@ void GroupWorld::adopt(std::unique_ptr<TileArrays> p_tile) {
     if (!target_has(key)) {
         return;
     }
+    if (m.water_revision!=body_water_revision) { has_target=false; return; }
     // 叶块的洞要与此刻的账对得上：挂着的对得上（或交来的这份是旧账的）就不换；挂着的是旧的、交来的是新的，就换掉
     const bool leaf = key.level == layout.get_max_level();
     const std::vector<int64_t> want = leaf ? wanted_holes(key) : std::vector<int64_t>();
     const auto existing = tiles.find(key.packed());
+    const bool visual_only=existing!=tiles.end() && existing->second.water_surface_only && existing->second.holes==want &&
+        existing->second.view && !m.empty();
     if (existing != tiles.end()) {
         if ((!existing->second.needs_surface_refresh && existing->second.holes == want) || m.holes != want) {
             return;
         }
-        if (existing->second.node) {
+        if (!visual_only && existing->second.node) {
             remove_child(existing->second.node);
             existing->second.node->queue_free();
         }
-        tiles.erase(existing);
+        if (!visual_only) tiles.erase(existing);
     }
     Tile tile;
     tile.key = key;
     tile.serial = ++tile_serial;
     tile.holes = m.holes;
+    tile.natural=m.natural;
     if (!m.empty()) {
         Array arrays;
         arrays.resize(Mesh::ARRAY_MAX);
         arrays[Mesh::ARRAY_VERTEX] = m.vertices;
         arrays[Mesh::ARRAY_NORMAL] = m.normals;
         arrays[Mesh::ARRAY_COLOR] = m.colors;
+        if (!m.uvs.is_empty()) arrays[Mesh::ARRAY_TEX_UV]=m.uvs;
         arrays[Mesh::ARRAY_CUSTOM0] = m.season;
         arrays[Mesh::ARRAY_CUSTOM1] = m.surface;
         arrays[Mesh::ARRAY_INDEX] = m.indices;
@@ -1221,6 +1420,16 @@ void GroupWorld::adopt(std::unique_ptr<TileArrays> p_tile) {
         const uint64_t format = (uint64_t(Mesh::ARRAY_CUSTOM_RGBA8_UNORM) << Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT) | (uint64_t(Mesh::ARRAY_CUSTOM_RGBA8_UNORM) << Mesh::ARRAY_FORMAT_CUSTOM1_SHIFT);
         mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays, Array(), Dictionary(), BitField<Mesh::ArrayFormat>(format));
         mesh->surface_set_material(0, ground_material);
+        if (visual_only) {
+            auto &old=existing->second;
+            old.natural=m.natural;
+            old.surface_arrays=arrays;
+            Object::cast_to<MeshInstance3D>(old.view)->set_mesh(mesh);
+            for (const auto &patch:old.patches) mount_patch(old,patch.first,true);
+            old.needs_surface_refresh=false; old.water_surface_only=false;
+            margins_dirty=true;
+            return;
+        }
 
         Node3D *root = memnew(Node3D);
         root->set_name(vformat("Tile_%d_%d_%d", key.level, key.ix, key.iz));
@@ -1229,6 +1438,7 @@ void GroupWorld::adopt(std::unique_ptr<TileArrays> p_tile) {
         view->set_mesh(mesh);
         root->add_child(view);
         tile.view = view;
+        if (tile.natural) tile.surface_arrays=arrays;
         margins_dirty = true;
         if (!m.face_parts.empty()) {
             tile.body = memnew(StaticBody3D);
@@ -1236,8 +1446,8 @@ void GroupWorld::adopt(std::unique_ptr<TileArrays> p_tile) {
             tile.body->set_process_mode(physics_on ? PROCESS_MODE_INHERIT : PROCESS_MODE_DISABLED);
             root->add_child(tile.body);
             tile.parts_left = int(m.face_parts.size());
-            for (const PackedVector3Array &faces : m.face_parts) {
-                collision_ready.push_back({ key, tile.serial, faces });
+            for (size_t i=0;i<m.face_parts.size();++i) {
+                collision_ready.push_back({key,tile.serial,m.face_parts[i],m.face_part_slots[i]});
             }
         }
         add_child(root);
@@ -1265,6 +1475,13 @@ void GroupWorld::mount_collision(const CollisionPart &p_part) {
     shape->set_faces(p_part.faces);
     CollisionShape3D *collider = memnew(CollisionShape3D);
     collider->set_shape(shape);
+    if (p_part.slot>=0) {
+        constexpr int width=int(TileLayout::LEAF_M)/EditGrid::CHUNK;
+        const int64_t chunk=EditGrid::chunk_key(p_part.key.iz*width+p_part.slot/width,p_part.key.ix*width+p_part.slot%width);
+        auto &tile=found->second;
+        collider->set_disabled(std::binary_search(tile.holes.begin(),tile.holes.end(),chunk));
+        tile.edit_colliders[chunk]=collider;
+    }
     found->second.body->add_child(collider);
     found->second.parts_left--;
 }
@@ -1529,40 +1746,96 @@ void GroupWorld::update_cull_margins() {
     }
 }
 
+JobPool &GroupWorld::landfall_jobs() {
+    if (!landfall_pool) {
+        // 同步落脚的有限批次不排在上一机位的大块流式工作之后。
+        landfall_pool=std::make_unique<JobPool>();
+        landfall_pool->start(std::clamp(int(std::thread::hardware_concurrency()/2),2,8));
+    }
+    return *landfall_pool;
+}
+
+void GroupWorld::drain_landfall_geometry() {
+    if (!landfall_pool) return;
+    landfall_pool->drain_kind(JobKind::TILE,lane);
+    landfall_pool->drain_kind(JobKind::RIVER,lane);
+}
+
+void GroupWorld::detach_scatter_stream(ScatterStream *p_scatter) {
+    if (scatter_stream==p_scatter) scatter_stream=nullptr;
+    for (JobPool *jobs : {pool.get(),landfall_pool.get()}) {
+        if (!jobs) continue;
+        jobs->drain_kind(JobKind::SCATTER,lane);
+        jobs->drain_kind(JobKind::FAR_TREES,lane);
+    }
+}
+
 void GroupWorld::prepare_at(const Vector3 &p_point, double p_radius) {
+    const LandfallBatch batch(landfall_pool,lane);
+    prepare_ground_at(p_point,p_radius);
+}
+
+void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius) {
     if (!loaded) {
         return;
     }
     focus = p_point;
+    const bool trace=OS::get_singleton()->has_environment("ZHOUZHU_BODY3D_TRACE");
+    const auto ticks=[](){return Time::get_singleton()->get_ticks_usec();};
+    const uint64_t t0=ticks();
+    const auto previous_water=body_water_revision;
     update_watersheds(true);
-    retarget();
+    if (p_radius<=0.0 && previous_water!=body_water_revision && is_ready_at(p_point)) return;
+    JobPool &urgent=p_radius>0. && terrain.has_island_body() ? landfall_jobs() : *pool;
+    retarget(true);
     river_focus = focus;
     river_targeted = true;
-    stream_rivers(true);
     // 落点周围的叶块：做好了没挂的先挂，排着的当场做
     std::vector<JobPool::Done> done;
     pool->collect(JobKind::TILE, done, lane);
     for (JobPool::Done &d : done) {
         tile_ready.emplace_back(static_cast<TileArrays *>(d.result.release()));
     }
+    std::vector<TileKey> urgent_tiles;
     for (const TileKey &key : target) {
         const auto existing = tiles.find(key.packed());
-        if (key.level != layout.get_max_level() || (existing != tiles.end() && !existing->second.needs_surface_refresh) || tile_distance(layout, key, p_point.x, p_point.z) > p_radius) {
+        if (key.level != layout.get_max_level() || (existing != tiles.end() && (!existing->second.needs_surface_refresh || existing->second.water_surface_only)) || tile_distance(layout, key, p_point.x, p_point.z) > p_radius) {
             continue;
         }
-        auto ready = std::find_if(tile_ready.begin(), tile_ready.end(), [&](const std::unique_ptr<TileArrays> &t) { return t->key == key; });
+        urgent_tiles.push_back(key);
+        const bool already_ready=std::any_of(tile_ready.begin(),tile_ready.end(),[&](const auto &m){
+            return m->key==key && m->water_revision==body_water_revision && m->holes==wanted_holes(key);
+        });
+        if (!already_ready) urgent.submit(job_key(JobKind::TILE,key.packed()),-2e6+tile_distance(layout,key,p_point.x,p_point.z),tile_job(key));
+    }
+    std::vector<RiverChunkKey> urgent_water;
+    if (p_radius>0. && terrain.has_island_body()) for (const auto &key:river_chunk_keys) {
+        const double d=river_distance(key);
+        if (d>BODY_WATER_SYNC_M || !island_body_water_keys.count(key.packed()) ||
+                (river_nodes.count(key.packed()) && !dirty_body_water_keys.count(key.packed()))) continue;
+        urgent_water.push_back(key);
+        if (&urgent!=pool.get()) pool->cancel(job_key(JobKind::RIVER,river_id(key)));
+        urgent.submit(job_key(JobKind::RIVER,river_id(key)),-2e6+d,river_job(key,nullptr,true));
+    }
+    for (const auto &key:urgent_tiles) {
+        const auto holes=wanted_holes(key);
+        auto ready = std::find_if(tile_ready.begin(), tile_ready.end(), [&](const auto &t) {
+            return t->key==key && t->water_revision==body_water_revision && t->holes==holes;
+        });
         if (ready != tile_ready.end()) {
             std::unique_ptr<TileArrays> tile = std::move(*ready);
             tile_ready.erase(ready);
             adopt(std::move(tile));
             continue;
         }
-        std::unique_ptr<JobResult> result = pool->run_now(job_key(JobKind::TILE, key.packed()));
-        if (!result) {
+        std::unique_ptr<JobResult> result = urgent.run_now(job_key(JobKind::TILE, key.packed()));
+        if (!result || static_cast<TileArrays *>(result.get())->water_revision!=body_water_revision ||
+                static_cast<TileArrays *>(result.get())->holes!=holes) {
             result = tile_job(key)();
         }
         adopt(std::unique_ptr<TileArrays>(static_cast<TileArrays *>(result.release())));
     }
+    const uint64_t t1=ticks();
     for (auto it = collision_ready.begin(); it != collision_ready.end();) {
         if (tile_distance(layout, it->key, p_point.x, p_point.z) <= p_radius) {
             mount_collision(*it);
@@ -1571,6 +1844,17 @@ void GroupWorld::prepare_at(const Vector3 &p_point, double p_radius) {
             ++it;
         }
     }
+    for (const auto &key:urgent_water) {
+        auto result=urgent.run_now(job_key(JobKind::RIVER,river_id(key)));
+        if (!result || static_cast<RiverArrays *>(result.get())->water_revision!=body_water_revision)
+            result=river_job(key,nullptr,true)();
+        adopt_river(std::unique_ptr<RiverArrays>(static_cast<RiverArrays *>(result.release())));
+    }
+    const uint64_t t2=ticks();
+    retarget();
+    stream_rivers(true);
+    if (trace && p_radius>0.) print_line(vformat("body prepare %s: tiles %d/%d us, water %d/%d us, tail %d us",
+        p_point,int(urgent_tiles.size()),t1-t0,int(urgent_water.size()),t2-t1,ticks()-t2));
 }
 
 bool GroupWorld::is_ready_at(const Vector3 &p_point) const {
@@ -1578,7 +1862,7 @@ bool GroupWorld::is_ready_at(const Vector3 &p_point) const {
         return false;
     }
     const auto found = tiles.find(layout.leaf_at(p_point.x, p_point.z).packed());
-    return found != tiles.end() && !found->second.needs_surface_refresh && found->second.parts_left == 0;
+    return found != tiles.end() && (!found->second.needs_surface_refresh || found->second.water_surface_only) && found->second.parts_left == 0;
 }
 
 Dictionary GroupWorld::get_landscape_at(double p_x, double p_z) const {
@@ -1890,6 +2174,7 @@ void GroupWorld::set_player_works(const std::shared_ptr<GroundWorks> &p_works) {
 }
 
 void GroupWorld::adopt_player_works() {
+    drain_landfall_geometry();
     const EditGrid grid_now = layout.edit_grid();
     if (!player_works->edits) {
         player_works->edits = std::make_shared<const TerrainEdits>(grid_now);
@@ -1914,9 +2199,7 @@ void GroupWorld::adopt_player_works() {
             retile.push_back(it.first);
         }
     }
-    for (uint64_t packed : retile) {
-        rebuild_tile_now(packed);
-    }
+    for (uint64_t packed : retile) rebuild_tile_now(packed);
 }
 
 int GroupWorld::get_works_revision() const {
@@ -1931,14 +2214,14 @@ std::vector<int64_t> GroupWorld::wanted_holes(const TileKey &p_key) const {
     return edits ? tile_edit_chunks(layout, *edits, p_key) : std::vector<int64_t>();
 }
 
-void GroupWorld::mount_patch(Tile &r_tile, int64_t p_chunk) {
+void GroupWorld::mount_patch(Tile &r_tile, int64_t p_chunk, bool p_visual_only) {
     const std::shared_ptr<const TerrainEdits> edits = terrain.get_edits();
     if (!r_tile.node || !edits) {
         return;
     }
     int ci = 0, cj = 0;
     EditGrid::chunk_unkey(p_chunk, ci, cj);
-    const TileMesh m = build_edit_patch(terrain, layout, *edits, ci, cj);
+    const TileMesh m = build_edit_patch(terrain, layout, *edits, ci, cj,r_tile.natural.get());
     if (m.empty()) {
         return;
     }
@@ -1946,6 +2229,13 @@ void GroupWorld::mount_patch(Tile &r_tile, int64_t p_chunk) {
     arrays.resize(Mesh::ARRAY_MAX);
     arrays[Mesh::ARRAY_VERTEX] = vec3s(m.positions);
     arrays[Mesh::ARRAY_NORMAL] = vec3s(m.normals);
+    if (!m.uvs.empty()) {
+        PackedVector2Array uvs;
+        uvs.resize(int64_t(m.uvs.size()/2));
+        auto *uv=uvs.ptrw();
+        for (int64_t i=0;i<uvs.size();++i) uv[i]=Vector2(m.uvs[i*2],m.uvs[i*2+1]);
+        arrays[Mesh::ARRAY_TEX_UV]=uvs;
+    }
     PackedColorArray colors;
     colors.resize(int64_t(m.colors.size() / 4));
     Color *c = colors.ptrw();
@@ -1966,6 +2256,12 @@ void GroupWorld::mount_patch(Tile &r_tile, int64_t p_chunk) {
     const uint64_t format = (uint64_t(Mesh::ARRAY_CUSTOM_RGBA8_UNORM) << Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT) | (uint64_t(Mesh::ARRAY_CUSTOM_RGBA8_UNORM) << Mesh::ARRAY_FORMAT_CUSTOM1_SHIFT);
     mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays, Array(), Dictionary(), BitField<Mesh::ArrayFormat>(format));
     mesh->surface_set_material(0, ground_material);
+    if (p_visual_only) {
+        const auto it=r_tile.patches.find(p_chunk);
+        if (it!=r_tile.patches.end() && it->second->get_child_count()>0)
+            if (auto *view=Object::cast_to<MeshInstance3D>(it->second->get_child(0))) view->set_mesh(mesh);
+        return;
+    }
     StaticBody3D *root = memnew(StaticBody3D);
     root->set_name(vformat("Patch_%d_%d", ci, cj));
     root->set_process_mode(physics_on ? PROCESS_MODE_INHERIT : PROCESS_MODE_DISABLED);
@@ -2002,6 +2298,32 @@ void GroupWorld::rebuild_tile_now(uint64_t p_packed) {
         return;
     }
     const TileKey key = found->second.key;
+    if (auto &tile=found->second;tile.natural && tile.view && !tile.surface_arrays.is_empty()) {
+        const auto want=wanted_holes(key);
+        std::vector<int32_t> indices;
+        std::vector<float> unused_collision;
+        filter_tile_edit_mesh(*tile.natural,want,indices,unused_collision,false);
+        tile.surface_arrays[Mesh::ARRAY_INDEX]=int32s(indices);
+        Ref<ArrayMesh> mesh; mesh.instantiate();
+        const uint64_t format=(uint64_t(Mesh::ARRAY_CUSTOM_RGBA8_UNORM)<<Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT) |
+            (uint64_t(Mesh::ARRAY_CUSTOM_RGBA8_UNORM)<<Mesh::ARRAY_FORMAT_CUSTOM1_SHIFT);
+        if (!indices.empty()) {
+            mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES,tile.surface_arrays,Array(),Dictionary(),BitField<Mesh::ArrayFormat>(format));
+            mesh->surface_set_material(0,ground_material);
+        }
+        Object::cast_to<MeshInstance3D>(tile.view)->set_mesh(mesh);
+        for (int64_t old:tile.holes) if (!std::binary_search(want.begin(),want.end(),old)) {
+            unmount_patch(tile,old);
+            if (tile.edit_colliders.count(old)) tile.edit_colliders.at(old)->set_disabled(false);
+        }
+        for (int64_t next:want) if (!std::binary_search(tile.holes.begin(),tile.holes.end(),next)) {
+            if (tile.edit_colliders.count(next)) tile.edit_colliders.at(next)->set_disabled(true);
+            mount_patch(tile,next);
+        }
+        tile.holes=want;
+        margins_dirty=true;
+        return;
+    }
     std::unique_ptr<JobResult> result = tile_job(key)();
     // 旧块当场撤出场景（这一帧物理就看不到它了），新块挂上、碰撞一次挂齐
     if (found->second.node) {
@@ -2042,7 +2364,16 @@ void GroupWorld::refresh_edit_chunks(const std::vector<int64_t> &p_chunks) {
         }
     }
     for (uint64_t packed : retile) {
+        const auto before=tiles.find(packed);
+        const auto old_holes=before!=tiles.end() && before->second.natural ? before->second.holes : std::vector<int64_t>();
         rebuild_tile_now(packed);
+        const auto after=tiles.find(packed);
+        if (after==tiles.end() || !after->second.natural) continue;
+        for (int64_t chunk:p_chunks) if (std::binary_search(old_holes.begin(),old_holes.end(),chunk) &&
+                std::binary_search(after->second.holes.begin(),after->second.holes.end(),chunk)) {
+            unmount_patch(after->second,chunk);
+            mount_patch(after->second,chunk);
+        }
     }
 }
 
@@ -2074,6 +2405,7 @@ int GroupWorld::set_edit_steps(const std::vector<EditCellStep> &p_cells) {
     if (changed <= 0) {
         return 0;
     }
+    drain_landfall_geometry();
     player_works->edits = std::make_shared<const TerrainEdits>(std::move(next));
     terrain.set_edits(player_works->edits);
     works_touched++;
@@ -2100,7 +2432,47 @@ int GroupWorld::set_edit_steps(const std::vector<EditCellStep> &p_cells) {
             add(ci, cj + 1);
         }
     }
+    const uint64_t edit_start=Time::get_singleton()->get_ticks_usec();
     refresh_edit_chunks(chunks);
+    const uint64_t edit_ground=Time::get_singleton()->get_ticks_usec();
+    if (terrain.has_island_body()) {
+        const auto &edit_grid=player_works->edits->get_grid();
+        const double chunk=river_mesh_rules.chunk_m, margin=2.;
+        const auto index=[&](double v){return int(std::floor(v/chunk));};
+        std::map<std::pair<int,int>,IslandBodyWaterWindow> affected;
+        for (const auto &c:p_cells) {
+            if (old->step_at(c.i,c.j)==player_works->edits->step_at(c.i,c.j)) continue;
+            const double x=edit_grid.cell_x(c.j), z=edit_grid.cell_z(c.i);
+            if (!terrain.has_island_body_at(grid.island[grid.nearest_cell(x+.5,z+.5)])) continue;
+            const IslandBodyWaterWindow window{2.*std::floor((x-margin)/2.),2.*std::floor((z-margin)/2.),
+                2.*std::ceil((x+EditGrid::CELL_M+margin)/2.),2.*std::ceil((z+EditGrid::CELL_M+margin)/2.)};
+            for (int iz=index(window.north);iz<=index(std::nextafter(window.south,-INFINITY));++iz)
+                for (int ix=index(window.west);ix<=index(std::nextafter(window.east,-INFINITY));++ix) {
+                    const auto r=affected.emplace(std::make_pair(ix,iz),window);
+                    auto &b=r.first->second;
+                    if (!r.second) {
+                        b.west=std::min(b.west,window.west); b.north=std::min(b.north,window.north);
+                        b.east=std::max(b.east,window.east); b.south=std::max(b.south,window.south);
+                    }
+                }
+        }
+        for (const auto &k:affected) {
+            const RiverChunkKey key{k.first.first,k.first.second};
+            ++river_edit_revisions[key.packed()];
+            if (island_body_water_keys.insert(key.packed()).second &&
+                    std::none_of(river_chunk_keys.begin(),river_chunk_keys.end(),[&](auto v){return v.packed()==key.packed();}))
+                river_chunk_keys.push_back(key);
+            pool->cancel(job_key(JobKind::RIVER,river_id(key)));
+            if (river_distance(key)>river_radius*1.25) { body_water_mesh_cache.erase(key.packed()); continue; }
+            const auto work=river_job(key,&k.second,true);
+            dirty_body_water_keys.insert(key.packed()); // 保留已挂节点，直接交换这一次编辑的网格。
+            auto result=work();
+            adopt_river(std::unique_ptr<RiverArrays>(static_cast<RiverArrays *>(result.release())));
+        }
+    }
+    if (OS::get_singleton()->has_environment("ZHOUZHU_BODY3D_TRACE"))
+        print_line(vformat("body edit terrain %d us water %d us",edit_ground-edit_start,
+            Time::get_singleton()->get_ticks_usec()-edit_ground));
     return changed;
 }
 
@@ -2269,8 +2641,9 @@ WorksSite GroupWorld::map_works_at(const Vector3 & /* p_global */) {
     if (!loaded || !player_works) {
         return s;
     }
-    s.works = player_works.get();
-    s.frame = this;
+    s.owner = player_works;
+    s.works = s.owner.get();
+    s.frame_id = get_instance_id();
     s.terrain = true;
     s.view = works_view ? works_view->get_instance_id() : ObjectID();
     return s;
@@ -2467,13 +2840,27 @@ void GroupWorld::map_focus(const Vector3 &p_global) {
 }
 
 void GroupWorld::map_prepare(const Vector3 &p_global) {
-    prepare_at(p_global, PREPARE_RADIUS_M); // 脚下与周围一圈的叶块（带碰撞）当场建好，更远的照常排队
+    const LandfallBatch batch(landfall_pool,lane);
+    const auto ticks=[](){return Time::get_singleton()->get_ticks_usec();};
+    const auto t0=ticks();
+    JobPool *landfall=nullptr;
+    if (loaded && terrain.has_island_body_at(grid.island[grid.nearest_cell(p_global.x,p_global.z)]) && scatter_stream) {
+        focus=p_global;
+        update_watersheds(true);
+        landfall=&landfall_jobs();
+        scatter_stream->queue_landing_chunks(p_global,*landfall);
+    }
+    prepare_ground_at(p_global,PREPARE_RADIUS_M);
+    const auto t1=ticks();
     if (site_stream) {
         site_stream->ensure_near(p_global); // 码头的栈桥、落点跟前的村子（细模带碰撞），人落地前就在
     }
+    const auto t2=ticks();
     if (scatter_stream) {
-        scatter_stream->ensure_near(p_global); // 近处的树与树干的碰撞（村子先铺：压着房子的要藏）
+        scatter_stream->ensure_landing_chunks(p_global,landfall); // 村子先安装，再摆这些块的树干。
     }
+    if (OS::get_singleton()->has_environment("ZHOUZHU_BODY3D_TRACE"))
+        print_line(vformat("body teleport %s terrain %d us sites %d us scatter %d us",p_global,t1-t0,t2-t1,ticks()-t2));
 }
 
 int GroupWorld::map_pending() const {
@@ -2514,12 +2901,14 @@ String GroupWorld::map_location_text(const Vector3 &p_global) const {
 
 WorldMap *GroupWorld::map_make_panel() {
     WorldMap *panel = memnew(WorldMap);
-    map_fill_panel(panel);
+    if (loaded) map_fill_panel(panel);
     return panel;
 }
 
 void GroupWorld::map_fill_panel(WorldMap *panel) const {
-    panel->setup(grid, info, terrain.watershed_sources());
+    if (!loaded || !panel) return;
+    panel->setup(grid, info, terrain.watershed_sources(), terrain.has_island_body() ? &terrain : nullptr,
+            ObjectID(get_instance_id()));
     for (int k = 0; k < get_dock_count(); k++) {
         panel->set_dock(get_dock_id(k), is_dock_berthable(k), get_dock_position(k));
     }
@@ -2558,7 +2947,9 @@ void GroupWorld::map_fill_panel(WorldMap *panel) const {
 }
 
 void GroupWorld::map_refresh_panel(WorldMap *p_panel, bool p_refresh_sites) const {
+    if (!loaded || !p_panel) return;
     p_panel->set_water_sources(terrain.watershed_sources());
+    p_panel->set_island_body_sources(terrain.island_body_sources());
     if (p_refresh_sites && site_stream) {
         p_panel->set_built_sites(site_stream->get_built_docks(), site_stream->get_built_villages());
         p_panel->set_built_resources(site_stream->get_built_resources());

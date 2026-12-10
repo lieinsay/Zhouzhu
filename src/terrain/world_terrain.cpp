@@ -1,4 +1,5 @@
 #include "world_terrain.h"
+#include "island_body_view.h"
 #include "watershed_view.h"
 
 #include <algorithm>
@@ -129,10 +130,35 @@ const IslandBody &WorldTerrain::island_body_of(int p_id) const {
 
 double WorldTerrain::lowest_bottom() const {
     double low = 1e18;
+    const auto sources=island_body_sources();
     for (size_t k = 0; k < islands.size(); k++) {
-        low = std::min(low, island_lowest(islands[k], bodies[k]));
+        if (sources) {
+            auto source=sources->find(islands[k].id);
+            if (source!=sources->end()) { low=std::min(low,island_body_lower_bound(*source->second->body)); continue; }
+        }
+        low=std::min(low, island_lowest(islands[k], bodies[k]));
     }
     return islands.empty() ? 0.0 : low;
+}
+
+void WorldTerrain::set_island_body(int p_island, std::shared_ptr<const IslandBodySnapshot> p_source) {
+    const auto old=island_body_sources();
+    auto next=old ? std::make_shared<IslandBodySources>(*old) : std::make_shared<IslandBodySources>();
+    if (p_source) (*next)[p_island]=std::move(p_source);
+    else next->erase(p_island);
+    std::atomic_store(&island_bodies,std::shared_ptr<const IslandBodySources>(std::move(next)));
+}
+
+std::shared_ptr<const IslandBodySnapshot> WorldTerrain::get_island_body_at(int p_island) const {
+    const auto sources=island_body_sources();
+    if (!sources) return {};
+    const auto it=sources->find(p_island);
+    return it!=sources->end() ? it->second : nullptr;
+}
+
+bool WorldTerrain::has_island_body() const {
+    const auto sources=island_body_sources();
+    return sources && !sources->empty();
 }
 
 double WorldTerrain::coast_noise(double p_x, double p_z) const {
@@ -233,13 +259,42 @@ double WorldTerrain::base_height(double p_x, double p_z, double *r_pond) const {
     return outer+support*(bed-outer);
 }
 
-TerrainSample WorldTerrain::sample_raw(double p_x, double p_z) const {
+TerrainSample WorldTerrain::sample_raw(double p_x, double p_z, bool p_query_stream) const {
     TerrainSample s;
     const WorldGrid &g = *grid;
-    s.shore = g.shore_at(p_x, p_z) + (grid->source_landscape ? 0.0 : COAST_AMP_M) * coast_noise(p_x, p_z);
     const size_t cell = g.nearest_cell(p_x, p_z);
     s.island = g.island[cell];
     s.landcover = g.landcover[cell];
+    if (const auto ib=get_island_body_at(s.island)) {
+        const auto sf=ib->body->sample_surface(p_x,p_z);
+        s.soil_m=float(sf.soil_m);
+        s.shore=sf.coast_dist_m; s.land=sf.land; s.top=sf.ground_y;
+        s.bottom=std::min(s.top-2.,std::max(VerticalDatum::ISLAND_BOTTOM_MIN_Y,sf.bottom_y));
+        s.lith=sf.bedrock_lith;
+        s.rockwall=(sf.zone==4 || (sf.slope_deg>=26.5 && sf.soil_m<0.25)) ? float(std::max(1.,sf.slope_deg)) : 0.f;
+        const double rock=1.-smooth01((sf.soil_m-0.08)/0.32);
+        const double gravel=(1.-rock)*std::clamp(std::max(sf.chan_valley_w,sf.alluvium_m/std::max(0.25,sf.soil_m)),0.,1.);
+        s.source_surface={float(sf.nx),float(sf.ny),float(sf.nz),float(rock),float(gravel)};
+        s.bed=float(std::clamp((sf.chan_valley_w-0.85)/0.25,0.,1.));
+        s.bank=float(std::clamp((sf.chan_valley_w-0.25)/0.75,0.,1.));
+        if (sf.land) {
+            const double sat=std::clamp(ib->water.topsoil_saturation,0.,1.);
+            const double drain=(sf.surface_mat==skyisle::island::SUB_TALUS || (s.rockwall>0 && rock>0.65)) ? 0.5 : 1.;
+            s.rain_site={float(drain),island_body_puddle_weight(sf,0.,1.),float(sf.reach_n_m),s.island,sf.reach_id,sf.ground_y,island_body_is_lake(sf)};
+            s.runoff_wetness=float(smooth01((sat-0.20)/0.80)*drain);
+            // 地皮不消费 stream。只有合格的平坦残积土还须查水位以排除 Tier-1。
+            const float dry_weight=island_body_puddle_weight(sf,0.,sat);
+            if (!p_query_stream) {
+                island_body_refresh_rain(*ib,s.rain_site,p_x,p_z,s.runoff_wetness,s.puddle_weight);
+            } else {
+                const double depth=ib->body->evaluate_continuous_water(p_x,p_z,sf,ib->water).second;
+                s.stream=depth>=ISLAND_BODY_WET_DEPTH_M && !island_body_is_lake(sf);
+                s.puddle_weight=depth<ISLAND_BODY_WET_DEPTH_M ? dry_weight : 0.f;
+            }
+        }
+        return s;
+    }
+    s.shore = g.shore_at(p_x, p_z) + (grid->source_landscape ? 0.0 : COAST_AMP_M) * coast_noise(p_x, p_z);
     s.stream = g.stream[cell] != 0;
     if (!g.lith.empty()) s.lith = g.lith[cell];
     if (!g.rockwall.empty()) s.rockwall = g.rockwall[cell];
@@ -331,8 +386,11 @@ void WorldTerrain::set_pads(const std::vector<DockPlan> &p_pads) {
     }
 }
 
-TerrainSample WorldTerrain::sample(double p_x, double p_z) const {
-    TerrainSample s = sample_raw(p_x, p_z);
+TerrainSample WorldTerrain::sample(double p_x, double p_z, bool p_query_stream) const {
+    return apply_surface_works(p_x,p_z,sample_raw(p_x,p_z,p_query_stream));
+}
+
+TerrainSample WorldTerrain::apply_surface_works(double p_x, double p_z, TerrainSample s) const {
     const double source_top=s.top;
     if (!pad_buckets.empty()) {
         const auto found = pad_buckets.find(pad_key(int(std::floor(p_z / PAD_BUCKET_M)), int(std::floor(p_x / PAD_BUCKET_M))));
@@ -353,7 +411,7 @@ TerrainSample WorldTerrain::sample(double p_x, double p_z) const {
             s.top = yard_carve(yard, yard_rules, p_x, p_z, s.top);
         }
     }
-    if(s.top!=source_top)s.source_surface={0,0,0,-1,0};
+    if(s.top!=source_top) {s.source_surface={0,0,0,-1,0}; s.puddle_weight=0.f; s.rain_site.puddle_capacity=0.f;}
     s.bottom = std::min(s.bottom, s.top - MIN_THICKNESS_M);
     return s;
 }
@@ -383,16 +441,33 @@ void WorldTerrain::set_yards(const std::vector<YardPlan> &p_yards, const YardRul
 }
 
 bool WorldTerrain::is_land(double p_x, double p_z) const {
+    if (const auto ib=get_island_body_at(grid->island[grid->nearest_cell(p_x,p_z)]))
+        return ib->body->sample_surface(p_x,p_z).land;
     return grid->shore_at(p_x, p_z) + (grid->source_landscape ? 0.0 : COAST_AMP_M) * coast_noise(p_x, p_z) > 0.0;
 }
 
+bool WorldTerrain::island_body_surface(double p_x, double p_z, const skyisle::island::ContinuousSurfaceSample &sf, double &r_y,
+        bool p_include_edits) const {
+    TerrainSample s;
+    s.land=sf.land;
+    s.top=sf.ground_y;
+    s.bottom=sf.bottom_y;
+    s.bank=float(std::clamp((sf.chan_valley_w-0.25)/0.75,0.,1.));
+    r_y=apply_surface_works(p_x,p_z,s).top+(sf.land && p_include_edits ? edit_delta(p_x,p_z) : 0.);
+    return sf.land;
+}
+
 bool WorldTerrain::surface(double p_x, double p_z, double &r_y) const {
+    if (const auto ib=get_island_body_at(grid->island[grid->nearest_cell(p_x,p_z)]))
+        return island_body_surface(p_x,p_z,ib->body->sample_surface(p_x,p_z),r_y);
     const TerrainSample s = sample(p_x, p_z);
     r_y = s.top + (s.land ? edit_delta(p_x, p_z) : 0.0);
     return s.land;
 }
 
 bool WorldTerrain::surface_natural(double p_x, double p_z, double &r_y) const {
+    if (const auto ib=get_island_body_at(grid->island[grid->nearest_cell(p_x,p_z)]))
+        return island_body_surface(p_x,p_z,ib->body->sample_surface(p_x,p_z),r_y,false);
     const TerrainSample s = sample(p_x, p_z);
     r_y = s.top;
     return s.land;

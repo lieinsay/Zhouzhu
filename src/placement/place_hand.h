@@ -35,6 +35,7 @@ class PlaceHand {
 
     Placements *placed() const;
     godot::Transform3D frame_xform() const;
+    void hide_ghost();
     void update_ghost(MapHost *p_map, Player *p_player, const PropDef &p_def);
 
 public:
@@ -44,6 +45,7 @@ public:
     };
 
     void setup(PlacedProps *p_view);
+    void set_site(WorksSite p_site);
     // 每个物理帧（步行、没开面板、没抱货箱时）先看一眼：看着哪件、手上拿着能摆的就出虚影（Q/R 转）。p_site：脚下那处营造账；
     // p_deck：人在船上时是船的布局（p_site 是船上那份账、框架是船），不在船上 nullptr
     void look(const WorksSite &p_site, MapHost *p_map, Player *p_player, PackHand &p_pack, const ShipLayout *p_deck);

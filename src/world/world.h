@@ -3,7 +3,9 @@
 #include <cmath>
 #include <map>
 #include <memory>
+#include <set>
 #include <vector>
+namespace godot {class CollisionShape3D;}
 
 #include <godot_cpp/classes/geometry_instance3d.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
@@ -44,22 +46,30 @@ class WorksView;
 // 后台备好的一块地面：网格与碰撞面都已转成引擎的数组（主线程只建节点、挂上）
 struct TileArrays : JobResult {
     TileKey key;
+    uint64_t water_revision = 0;
+    std::shared_ptr<const TileMesh> natural;
     std::vector<int64_t> holes; // 叶块按哪几块改过的地留的洞（交活时的账，terrain_tile.h）
     double origin_x = 0.0, origin_z = 0.0;
     godot::PackedVector3Array vertices, normals;
+    godot::PackedVector2Array uvs;
     godot::PackedColorArray colors;
     godot::PackedByteArray season; // 季相份额（CUSTOM0，RGBA8）
     godot::PackedByteArray surface; // 实际渲染表面（CUSTOM1，RGBA8）
     godot::PackedInt32Array indices;
     // 碰撞三角面（只有叶块有），切成几段：一段一个凹多边形，主线程一段段挂（整块一次挂要十几毫秒）
     std::vector<godot::PackedVector3Array> face_parts;
+    std::vector<int> face_part_slots;
 
     bool empty() const { return indices.is_empty(); }
 };
 
+struct IslandBodyWaterMeshes;
+struct IslandBodyWaterWindow;
 // 后台备好的一块水面
 struct RiverArrays : JobResult {
     RiverChunkKey key;
+    uint64_t water_revision = 0, edit_revision = 0;
+    std::shared_ptr<const IslandBodyWaterMeshes> island_body_meshes;
     double origin_x = 0.0, origin_z = 0.0;
     double min_y = 0.0, max_y = 0.0;
     godot::PackedVector3Array vertices, normals;
@@ -126,7 +136,11 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     WorldTerrain terrain;
     std::shared_ptr<GroupWatershedRuntime> watershed_runtime;
     bool load_watershed_manifest(std::string &error);
+    bool load_island_bodies(std::string &error);
+    void publish_island_body_water(int island, std::shared_ptr<const IslandBodySnapshot> snapshot);
     void update_watersheds(bool immediate);
+    void sync_body_weather_year(double day);
+    int watershed_weather_year() const;
     void stop_watersheds();
     double accepted_watershed_day(int island) const;
     TileLayout layout;
@@ -148,6 +162,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     struct Tile {
         TileKey key;
         bool needs_surface_refresh = false; // 水情切换时保留旧的可见地面，待同一块的新网格就绪再交换。
+        bool water_surface_only = false; // ZIB1 换日时只换显示，不卸碰撞。
         godot::Node3D *node = nullptr;
         godot::GeometryInstance3D *view = nullptr; // 画出来的网格（剔除余量按真球面的下弯放，见 update_cull_margins）
         bool far_mode = false; // 离相机远（着色器压近了）：引擎不剔，这里按视锥的四个侧面自己剔；不投影
@@ -158,6 +173,9 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
         int parts_left = 0; // 还有几段碰撞没挂
         uint64_t serial = 0; // 第几回挂上的（同一格拆了又挂，旧的碰撞段不能挂到新的块上）
         std::vector<int64_t> holes; // 叶块：按哪几块改过的地留了洞（切片十一）
+        std::shared_ptr<const TileMesh> natural;
+        godot::Array surface_arrays;
+        std::map<int64_t,godot::CollisionShape3D *> edit_colliders;
         std::map<int64_t, godot::Node3D *> patches; // 叶块：改过的块的补丁（网格 + 碰撞，挂在块的节点下）
     };
     std::map<uint64_t, Tile> tiles; // 已挂进场景的
@@ -165,6 +183,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
         TileKey key;
         uint64_t serial = 0; // 哪一回挂上的块的段
         godot::PackedVector3Array faces;
+        int slot=-1;
     };
     uint64_t tile_serial = 0;
     std::vector<CollisionPart> collision_ready; // 挂上了网格、碰撞还没挂完的段
@@ -194,6 +213,17 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     WeatherModel weather; // weather.tsv 的天气（没有这份文件就是没有数据的：常年晴）
     RiverMeshRules river_mesh_rules;
     std::vector<RiverChunkKey> river_chunk_keys; // 有河或有要画的湖塘的块
+    std::vector<RiverChunkKey> group_water_chunks; // 旧河湖不随 ZIB1 的历日重新索引。
+    std::set<int64_t> group_water_keys;
+    std::set<int64_t> island_body_water_keys;
+    std::set<int64_t> dirty_body_water_keys;
+    struct CachedBodyWaterMesh {
+        uint64_t water_revision;
+        std::shared_ptr<const IslandBodyWaterMeshes> meshes;
+    };
+    std::map<int64_t,CachedBodyWaterMesh> body_water_mesh_cache;
+    std::map<int64_t,uint64_t> river_edit_revisions;
+    uint64_t body_water_revision = 0;
     std::map<int64_t, godot::Node3D *> river_nodes; // 已挂上的水面块（空块为 nullptr）
     godot::Ref<godot::ShaderMaterial> river_material;
     godot::Ref<godot::ImageTexture> basin_runoff_texture;
@@ -208,6 +238,10 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
 
     // 后台任务池（共用的，这一群一条通道）；线程只读 terrain / layout / scatter（建好后不再变）。做好的地面块、水面块在这里排着等挂
     std::shared_ptr<JobPool> pool;
+    std::unique_ptr<JobPool> landfall_pool;
+    JobPool &landfall_jobs();
+    void prepare_ground_at(const godot::Vector3 &p_point,double p_radius);
+    void drain_landfall_geometry();
     int lane = 1;
     godot::ObjectID jobs_id; // 领通道的 PlanetJobs（拆的时候还回去）
     std::vector<std::unique_ptr<TileArrays>> tile_ready;
@@ -223,7 +257,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     std::vector<uint64_t> edit_stale; // 挂上时洞与账对不上的叶块（交活以后又改了地）：下一帧当场重建
     void adopt_player_works();
     std::vector<int64_t> wanted_holes(const TileKey &p_key) const;
-    void mount_patch(Tile &r_tile, int64_t p_chunk);
+    void mount_patch(Tile &r_tile, int64_t p_chunk, bool p_visual_only = false);
     void unmount_patch(Tile &r_tile, int64_t p_chunk);
     void rebuild_tile_now(uint64_t p_packed);
     void refresh_edit_chunks(const std::vector<int64_t> &p_chunks);
@@ -235,8 +269,8 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     // 主线程：材质、径流，然后 loaded
     void install();
     JobPool::Work tile_job(const TileKey &p_key) const;
-    JobPool::Work river_job(const RiverChunkKey &p_key) const;
-    void retarget();
+    JobPool::Work river_job(const RiverChunkKey &p_key, const IslandBodyWaterWindow *p_dirty = nullptr,bool p_parallel=false) const;
+    void retarget(bool p_defer_jobs = false);
     void adopt(std::unique_ptr<TileArrays> p_tile);
     void adopt_ready_tiles();
     void mount_collision(const CollisionPart &p_part);
@@ -246,6 +280,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     void update_runoff();
     void stream_rivers(bool p_all);
     void index_water_chunks();
+    void index_group_water_chunks();
     void adopt_ready_rivers();
     double river_distance(const RiverChunkKey &p_key) const;
     void adopt_river(std::unique_ptr<RiverArrays> p_river);
@@ -280,6 +315,8 @@ public:
     // 有则 { distance, bankfull_width, bankfull_depth, floodplain, level, depth, width, flow, wet, bed, acc_km2 }
     double get_runoff() const { return runoff; }
     godot::Dictionary get_river_at(double p_x, double p_z) const;
+    godot::Dictionary get_geology_at(double p_x, double p_y, double p_z) const;
+    bool set_hydraulic_overrides(int p_island, const godot::Array &p_overrides);
     int get_river_chunk_count() const;
     // 天气：此刻（全局钟的历日）该处（世界 xz；y 缺省取地面高）的天气，见 WeatherSample：{ kind, kind_name, day_kind, day_kind_name, cloud, cloud_cover, coverage,
     // precip, precip_mm_h, snow_frac, temp_c, wind_x, wind_z, wind_ms, storm, fog, fog_top, wet, front, sailable, snow_mm, ice, green, leaf, autumn, spring, crop }
@@ -315,6 +352,7 @@ public:
     godot::PackedInt32Array get_freight_port_ids() const; // 能托运的村的村号
     SiteStream *get_site_stream() const { return site_stream; }
     ScatterStream *get_scatter_stream() const { return scatter_stream; }
+    void detach_scatter_stream(ScatterStream *p_scatter);
     // GroupStream 升到细版时挂上、降回近景时拆掉（场景里摆的 World 在 _ready 里按路径找）
     void set_streams(SiteStream *p_sites, ScatterStream *p_scatter) {
         site_stream = p_sites;

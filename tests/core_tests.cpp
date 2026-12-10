@@ -106,6 +106,9 @@ extern "C" __declspec(dllimport) unsigned long __stdcall SetErrorMode(unsigned l
 #include "generation/gen_core.h"
 #include "generation/gen_export.h"
 #include "generation/watershed_archive.h"
+#include "terrain/island_body_view.h"
+#include "terrain/finite_grid_faces.h"
+#include "generation/watershed_archive.h"
 #include "generation/py_format.h"
 #include "generation/scipy_edt.h"
 #include "skyisle/island/generate.hpp"
@@ -4435,6 +4438,25 @@ void test_job_pool() {
     std::printf("job pool\n");
     const auto key = [](uint64_t id) { return JobPool::key(JobKind::TEST, id); };
     {
+        JobPool pool;
+        pool.start(1);
+        const uint64_t scatter=JobPool::key(JobKind::SCATTER,5,1);
+        const uint64_t tile=JobPool::key(JobKind::TILE,5,1);
+        const uint64_t adjacent=JobPool::key(JobKind::SCATTER,5,2);
+        const auto work=[](){return std::make_unique<TestResult>(5);};
+        pool.submit(scatter,0.,work);
+        pool.submit(tile,0.,work);
+        pool.submit(adjacent,0.,work);
+        pool.wait_lane_idle(1);
+        check(pool.state(scatter)==JobPool::State::DONE,"退树用的散布任务已完成但还未被读取");
+        pool.drain_kind(JobKind::SCATTER,1);
+        check(pool.state(scatter)==JobPool::State::NONE && pool.state(tile)==JobPool::State::DONE &&
+                pool.submit(scatter,0.,work),"撤收散布任务释放同键，保留同通道地面结果");
+        pool.drain_range(scatter,scatter+1);
+        check(pool.state(scatter)==JobPool::State::NONE && result_value(pool.run_now(adjacent))==5,
+                "批次按完整键排空，保留其他通道的散布结果");
+    }
+    {
         // 一条线程、先交后开：按优先级做（一样的先来先做）；同键再交换成新的优先级与做法
         JobPool pool;
         std::mutex m;
@@ -7848,6 +7870,405 @@ void test_walking_actions() {
 #include "watershed_checks.inc"
 #include "watershed_archive_checks.inc"
 
+void test_island_body_view() {
+    namespace ib=skyisle::island;
+    std::puts("island_body_view");
+    // 小档案在干净检出也能运行，不依赖已忽略的验收包。
+    ib::IslandBody3D fixture;
+    fixture.rows=fixture.cols=4; fixture.x0_m=0; fixture.z0_m=0;
+    fixture.rim_m=1000; fixture.peak_m=1010;
+    fixture.ctrl_coast_m.assign(16,500); fixture.ctrl_rock_m.assign(16,1000);
+    fixture.ctrl_soil_m.assign(16,1); fixture.ctrl_alluvium_m.assign(16,0);
+    fixture.ctrl_strat_top_m.assign(16,1000); fixture.ctrl_skel_top_m.assign(16,500);
+    fixture.ctrl_wt_m.assign(16,990); fixture.ctrl_runoff_mm.assign(16,600);
+    auto bytes=fixture.serialize_zib1();
+    std::shared_ptr<const ib::IslandBody3D> body;
+    std::string error;
+    check(parse_island_body_zib1(bytes.data(),bytes.size(),6068,1,body,error),"解析合法的 ZIB1");
+    if (!body) return;
+    const auto saved=body;
+    check(!parse_island_body_zib1(bytes.data(),bytes.size(),6068,0,body,error) && body==saved && !error.empty(),"拒绝错误岛号并保留已持有岛体");
+    bytes[0]^=0xff;
+    check(!parse_island_body_zib1(bytes.data(),bytes.size(),6068,1,body,error) && body==saved,"拒绝坏魔数");
+    check(!parse_island_body_zib1(nullptr,0,6068,1,body,error) && body==saved,"拒绝空输入");
+    auto corrupted=fixture;
+    corrupted.x0_m=std::numeric_limits<double>::quiet_NaN();
+    const auto nan_archive=corrupted.serialize_zib1();
+    check(!parse_island_body_zib1(nan_archive.data(),nan_archive.size(),6068,1,body,error) && body==saved &&
+        error.find("控制网")!=std::string::npos,"有正确 CRC 的非有限坐标在建桶前拦截");
+    corrupted=fixture; corrupted.spacing_m=1e200;
+    const auto oversized=corrupted.serialize_zib1();
+    check(!parse_island_body_zib1(oversized.data(),oversized.size(),6068,1,body,error) && body==saved,"拒绝不可能分桶的超大间距");
+    corrupted=fixture;
+    corrupted.reaches.resize(1);
+    corrupted.reaches.front().down_reach=2;
+    corrupted.reaches.front().stations.resize(2);
+    const auto invalid_links=corrupted.serialize_zib1();
+    check(!parse_island_body_zib1(invalid_links.data(),invalid_links.size(),6068,1,body,error) &&
+        body==saved && error.find("引用")!=std::string::npos,"头部及 CRC 有效时仍拒绝越界河段引用");
+    ib::HydraulicNodeOverride invalid_range;
+    invalid_range.crest_elev_m=fixture.peak_m+201.;
+    check(!island_body_hydraulic_range(fixture,invalid_range),"拒绝越界坝顶");
+    invalid_range.crest_elev_m=-1e9; invalid_range.source_sink_m3s=-10001.;
+    check(!island_body_hydraulic_range(fixture,invalid_range),"拒绝越界抽水");
+    ib::WaterMomentState unrepresentable;
+    unrepresentable.reach_stage_m={{std::numeric_limits<double>::max()}};
+    check(!island_body_water_representable(unrepresentable),"拒绝浮点不可表示的解");
+
+    WorldGrid small;
+    small.rows=small.cols=4; small.res=100; small.source_landscape=true;
+    small.height.assign(16,900); small.shore.assign(16,200);
+    small.island.assign(16,1); small.landcover.assign(16,6); small.stream.assign(16,0);
+    for (int r=0;r<small.rows;++r) small.island[small.index(r,3)]=0;
+    WorldTerrain mixed(small,{{0},{1}},42), legacy(small,{{0},{1}},42);
+    auto state=std::make_shared<IslandBodySnapshot>();
+    state->body=body; state->island=1; state->water.topsoil_saturation=.94;
+    mixed.set_island_body(1,state);
+    const auto ground=body->sample_surface(100,100);
+    check_near(mixed.sample(100,100).top,ground.ground_y,1e-10,"样板岛连续高程不叠旧地形噪声");
+    check(mixed.is_land(100,100)==ground.land && mixed.sample(100,100).puddle_weight>0,"平坦厚残积土在湿日有雨洼权重");
+    check_near(soil_depth_at(mixed,100,100),1.,1e-10,"覆土读源并对齐半米台阶");
+    check(mixed.sample(300,100).top==legacy.sample(300,100).top && !mixed.has_island_body_at(0),"相邻旧岛保持原栅格行为");
+    auto slope=ground; slope.slope_deg=2.5;
+    check(island_body_puddle_weight(slope,0.,.94)==0 && island_body_puddle_weight(ground,0.,.21)==0,
+          "斜坡和枯水日不生浅雨洼");
+    slope=ground; slope.surface_mat=ib::SUB_TALUS;
+    check(island_body_puddle_weight(slope,0.,.94)==0 && island_body_puddle_weight(ground,.081,.94)==0,
+          "倒石堆与实水排除雨洼");
+    const auto image=build_island_body_map_image(small,*body);
+    check(!image.image.rgba.empty() && image.image.width>small.cols,"连续岛底图独立加密");
+    EditGrid dry_edit;
+    mixed.set_edits(std::make_shared<const TerrainEdits>(TerrainEdits(dry_edit).with_step(100,100,-60)));
+    double bed;
+    mixed.surface(100.5,100.5,bed);
+    const WorldGrid map_grid=small;
+    const auto map_terrain=mixed.copy_for_map(map_grid);
+    check(&map_terrain.get_grid()==&map_grid && map_terrain.island_info(1).id==1 &&
+            map_terrain.island_body_of(0).keel_m==mixed.island_body_of(0).keel_m &&
+            map_terrain.coast_noise(100.5,100.5)==mixed.coast_noise(100.5,100.5) &&
+            map_terrain.get_cover().valid(),"地图地形快照保留岛体、种子并绑定自己的格网");
+    check_near(map_terrain.sample(100.5,100.5).top,mixed.sample(100.5,100.5).top,1e-10,
+            "地图地形快照可安全查询连续岛体");
+    mixed.set_edits(nullptr);
+    check_near(map_terrain.edit_delta(100.5,100.5),-30.,1e-10,"地图快照保留提交时的编辑账");
+    mixed.set_edits(std::make_shared<const TerrainEdits>(TerrainEdits(dry_edit).with_step(100,100,-60)));
+    check_near(bed,body->sample_surface(100.5,100.5).ground_y-30.,1e-7,"无水源处确实挖低 30 m");
+    check(WorldGround(mixed,0,0).water_depth(100.5,100.5)==0. &&
+        WorldGround(mixed,0,0).water_at(100.5,100.5)==WaterKind::NONE,"深挖无水源地面不产生哨兵假水");
+    auto top_height=[](const TileMesh &m,const std::vector<int32_t> &indices,double x,double z){
+        const double lx=x-m.origin_x,lz=z-m.origin_z;
+        double y=-1e9;
+        for (size_t k=0;k<indices.size();k+=3) {
+            const float *a=&m.positions[size_t(indices[k])*3],*b=&m.positions[size_t(indices[k+1])*3],
+                        *c=&m.positions[size_t(indices[k+2])*3];
+            const double dx=b[0]-a[0],dz=b[2]-a[2],ex=c[0]-a[0],ez=c[2]-a[2],det=dx*ez-dz*ex;
+            if (det<=1e-10) continue;
+            const double u=((lx-a[0])*ez-(lz-a[2])*ex)/det,v=(dx*(lz-a[2])-dz*(lx-a[0]))/det;
+            if (u>=-1e-6 && v>=-1e-6 && u+v<=1.+1e-6)
+                y=std::max(y,a[1]+u*(b[1]-a[1])+v*(c[1]-a[1]));
+        }
+        return y;
+    };
+    auto coastal=std::make_shared<ib::IslandBody3D>(fixture);
+    // 4×4 源样条只允许常值边界。岸线试样用更宽的原生控制网。
+    coastal->rows=coastal->cols=6;
+    for (auto *field:{&coastal->ctrl_coast_m,&coastal->ctrl_rock_m,&coastal->ctrl_soil_m,
+            &coastal->ctrl_alluvium_m,&coastal->ctrl_strat_top_m,&coastal->ctrl_skel_top_m,
+            &coastal->ctrl_wt_m,&coastal->ctrl_runoff_mm}) field->resize(36,field->front());
+    for (int j=0;j<6;++j) for (int i=0;i<6;++i) coastal->ctrl_coast_m[i*6+j]=float(100*j-151.4);
+    coastal->rebuild_spatial_index();
+    auto with_coast=std::make_shared<IslandBodySnapshot>();
+    with_coast->island=1;with_coast->body=coastal;
+    mixed.set_island_body(1,with_coast);
+    const TileLayout coastal_layout(small);
+    const auto eg=coastal_layout.edit_grid();
+    const double tz=99.25;
+    double tx=0.,coast_left=0.;
+    for (double x=eg.x0; x<240.; x+=2.) {
+        if (!mixed.is_land(x,tz) && mixed.is_land(x+1.99,tz)) {coast_left=x;tx=x+1.99;break;}
+    }
+    const auto mixed_coast=build_tile_mesh(mixed,coastal_layout,coastal_layout.leaf_at(tx,tz),{},true);
+    const auto hole_key=EditGrid::chunk_key(EditGrid::chunk_of(eg.cell_i(tz)),EditGrid::chunk_of(eg.cell_j(tx)));
+    std::vector<int32_t> coast_indices;
+    std::vector<float> coast_collision;
+    filter_tile_edit_mesh(mixed_coast,{hole_key},coast_indices,coast_collision);
+    check(tx>0. && !mixed.is_land(coast_left,tz) && mixed.is_land(tx,tz) && top_height(mixed_coast,coast_indices,tx,tz)>900. &&
+          !coast_collision.empty(),"开洞后的半陆地海岸格保留原网格和碰撞");
+
+    const std::string folder=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068/game/groups/6068/";
+    const auto zib=read_bytes(folder+"watershed/island-1.zib");
+    if (zib.empty()) { std::puts("  独立 6068 验收样板未制包，已运行可移植档案测试"); return; }
+    check(parse_island_body_zib1(reinterpret_cast<const uint8_t *>(zib.data()),zib.size(),6068,1,body,error),"加载验收源岛");
+    if (body==saved) return;
+    GenConfig config;
+    if (!parse_gen_config(read_bytes(folder+"watershed/config.tsv"),config,error)) { check(false,error); return; }
+    const auto weather_bytes=read_bytes(folder+"watershed/weather.bin");
+    const auto weather=gen_export::read_watershed_weather(reinterpret_cast<const uint8_t *>(weather_bytes.data()),weather_bytes.size(),6068,config);
+    const auto timed=[&](double day) {
+        const auto begin=std::chrono::steady_clock::now();
+        const auto s=solve_island_body_snapshot(body,weather,day);
+        std::printf("  第 %.4f 天水情 %.3f ms\n",day,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count());
+        return s;
+    };
+    const auto wet=timed(85.3125), dry=timed(72.3125), recession=timed(94.3125);
+    check(wet->body==dry->body && wet->body==recession->body && wet->body==body,"倒跳、前跳共享同一 ZIB1 岛体");
+    auto depth=[&](const IslandBodySnapshot &snap,double x,double z){
+        return body->evaluate_continuous_water(x,z,body->sample_surface(x,z),snap.water).second;
+    };
+    const auto bytes_grid=read_bytes(folder+"terrain.bin");
+    WorldGrid grid;
+    if (!parse_world_grid(reinterpret_cast<const uint8_t *>(bytes_grid.data()),bytes_grid.size(),grid,error)) {check(false,error);return;}
+    WorldTerrain t(grid,{{0},{1}},42);
+    t.set_island_body(1,wet);
+    enable_island_body_mesh_workers();
+    start_island_body_mesh_workers(); // World 装载 ZIB1 时同样启动工作线程。
+    const auto dry_ground=t.sample(24100,-30900);
+    check(dry_ground.puddle_weight==0 && !dry_ground.stream && soil_depth_at(t,24100,-30900)>=.5,"图 1 固定微凸点不画实水或浅洼");
+    auto concave=ground;concave.ridge_convex_m=-.10;
+    check(island_body_puddle_weight(concave,0.,.7234)>=.55 && island_body_puddle_weight(concave,0.,.55)>=.15 &&
+        island_body_puddle_weight(concave,0.,.55)<=.25,"平缓低渗土的实测饱和度标定");
+    auto convex=ground; convex.ridge_convex_m=.031;
+    check(island_body_puddle_weight(convex,0.,.96)==0,"超过 3 cm 的微凸处不蓄浅洼");
+    t.set_island_body(1,dry);
+    check(t.sample(24100,-30900).puddle_weight==0,"枯期台地不画浅洼");
+    t.set_island_body(1,wet);
+
+    bool switched=false, deep=false, hard=false;
+    int control_reach=-1, control_station=-1;
+    for (size_t r=0;r<body->reaches.size();++r) {
+        const auto &reach=body->reaches[r];
+        for (size_t i=0;i<reach.stations.size();++i) {
+            const auto &st=reach.stations[i];
+            if (reach.is_ephemeral && !switched)
+                switched=depth(*dry,st.x,st.z)<=0 && depth(*wet,st.x,st.z)>=ISLAND_BODY_WET_DEPTH_M;
+            if (reach.is_main_stem && !deep && depth(*wet,st.x,st.z)>3. && depth(*dry,st.x,st.z)>2.8) {
+                deep=true;
+                if (i+1<reach.stations.size()) {control_reach=int(r);control_station=int(i+1);}
+            }
+        }
+    }
+    for (const auto &line:body->breaklines) for (const auto &v:line.pts) {
+        const auto s=t.sample(v[0],v[2],false);
+        if (s.land && s.rockwall>0 && soil_depth_at(t,v[0],v[2])==0.) {hard=true;break;}
+    }
+    check(switched && deep && hard,"真实源档跨日山溪、常年深潭与零覆土硬岩");
+    check(recession->water.total_outflow_m3s<wet->water.total_outflow_m3s,"实测退水");
+    std::shared_ptr<const IslandBodySnapshot> raised;
+    if (control_reach>=0) {
+        const int r=control_reach,i=control_station;
+        ib::HydraulicNodeOverride o; o.reach_id=r; o.station_id=i;
+        const auto natural=wet->water.reach_stage_m[r][i-1];
+        o.crest_elev_m=natural+1.5;
+        auto solve=[&]{return solve_island_body_snapshot(body,weather,wet->calendar_day,
+            std::make_shared<const std::vector<ib::HydraulicNodeOverride>>(std::initializer_list<ib::HydraulicNodeOverride>{o}));};
+        raised=solve();
+        check(raised->water.reach_stage_m[r][i-1]>natural+1.,"抬堰回水传到上游");
+        o.crest_elev_m=-1e9; o.gate_width_m=0;
+        const auto shut=solve();
+        check_near(shut->water.reach_flow_m3s[r][i],0.,1e-12,"关闭水闸截流");
+        o.gate_width_m=-1; const double q=wet->water.reach_flow_m3s[r][i];
+        o.source_sink_m3s=-.25*q;
+        check_near(solve()->water.reach_flow_m3s[r][i],.75*q,1e-10,"抽水按申报流量扣除");
+        o.source_sink_m3s=.25*q;
+        check_near(solve()->water.reach_flow_m3s[r].back(),wet->water.reach_flow_m3s[r].back()+.25*q,1e-10,"注入守恒传到下游");
+    } else check(false,"找不到适合覆写的常年深潭断面");
+
+    // 制包脚本从深潭岸边选了真实编辑点。这里独立在源断面附近找一个一米格测闭环。
+    const double x=25445.5,z=-28033.5;
+    const ResourceScatter scatter(t, WorldSites{}, ResourceData{}, ResourcePlan{}, 42);
+    const auto bank_chunk=scatter.chunk_at(x,z);
+    auto compare_scatter=[](float a,float b) {return std::memcmp(&a,&b,sizeof(float))==0;};
+    const auto same_item=[&](const ScatterItem &a,const ScatterItem &b) {
+        return a.index==b.index && a.look==b.look && a.sub==b.sub &&
+                compare_scatter(a.x,b.x) && compare_scatter(a.y,b.y) && compare_scatter(a.z,b.z) &&
+                compare_scatter(a.yaw,b.yaw) && compare_scatter(a.scale,b.scale);
+    };
+    std::vector<std::pair<ScatterChunkKey,std::vector<ScatterItem>>> scatter_baseline;
+    bool bank_has_tree=false,bank_has_stone=false;
+    const ScatterItem *editable_item=nullptr;
+    scatter_baseline.reserve(9);
+    for (int dz=-1;dz<=1;++dz) for (int dx=-1;dx<=1;++dx) {
+        const ScatterChunkKey bank{bank_chunk.ix+dx,bank_chunk.iz+dz};
+        const auto &items=scatter_baseline.emplace_back(bank,scatter.chunk(bank)).second;
+        for (const auto &item:items) {
+            bank_has_tree |= item.kind()==ScatterLook::BROADLEAF || item.kind()==ScatterLook::CONIFER;
+            bank_has_stone |= item.kind()==ScatterLook::BOULDER || item.kind()==ScatterLook::ORE_ROCK || item.kind()==ScatterLook::FLOATSTONE;
+            if (editable_item) continue;
+            const auto sf=body->sample_surface(item.x,item.z);
+            double bed=0.;
+            if (t.island_body_surface(item.x,item.z,sf,bed,false) &&
+                    island_body_water_at(*wet,item.x,item.z,sf,bed).depth<ISLAND_BODY_WET_DEPTH_M &&
+                    island_body_water_at(*wet,item.x,item.z,sf,bed-30.).depth>=ISLAND_BODY_WET_DEPTH_M) {
+                editable_item=&item;
+            }
+        }
+    }
+    check(bank_has_tree && bank_has_stone && editable_item,"真实河岸散布含树、石和下挖后能进水的已入选实例");
+    const auto same_scatter=[&] {
+        for (const auto &entry:scatter_baseline) {
+            const auto items=scatter.chunk(entry.first);
+            if (!std::equal(entry.second.begin(),entry.second.end(),items.begin(),items.end(),same_item)) return false;
+        }
+        return true;
+    };
+    t.set_island_body(1,dry);
+    check(same_scatter(),"第 72 天枯水和第 85 天大雨的河岸散布身份逐位相同");
+    t.set_island_body(1,recession);
+    check(same_scatter(),"第 94 天退水的河岸散布身份逐位相同");
+    if (raised) {
+        t.set_island_body(1,raised);
+        check(same_scatter(),"抬堰回水后河岸散布身份逐位相同");
+    }
+    t.set_island_body(1,wet);
+    if (editable_item) {
+        const double sx=editable_item->x,sz=editable_item->z;
+        const EditGrid edit_grid{grid.min_x(),grid.min_z()};
+        const TerrainEdits terrain_edits(edit_grid);
+        t.set_edits(std::make_shared<const TerrainEdits>(terrain_edits.with_step(edit_grid.cell_i(sz),edit_grid.cell_j(sx),-60)));
+        check(WorldGround(t,0,0).water_at(sx,sz)!=WaterKind::NONE && same_scatter(),"下挖使原散布点进水，全部散布身份逐位相同");
+        t.set_edits(std::make_shared<const TerrainEdits>(terrain_edits.with_step(edit_grid.cell_i(sz),edit_grid.cell_j(sx),8)));
+        check(WorldGround(t,0,0).water_at(sx,sz)==WaterKind::NONE && same_scatter(),"填土后全部散布身份逐位相同");
+        t.set_edits(nullptr);
+    }
+    const RiverChunkKey key{int(std::floor(x/512)),int(std::floor(z/512))};
+    auto mesh=[&] {
+        const auto start=std::chrono::steady_clock::now();
+        RiverMesh river; LakeMesh lake;
+        append_island_body_water_meshes(t,*wet,key,{},river,lake);
+        std::printf("  %d,%d 水面块 %.3f ms，%zu 河面三角形\n",key.ix,key.iz,
+            std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count(),river.indices.size()/3);
+        return river;
+    };
+    const auto original=mesh();
+    check(!original.empty() && original.custom0.size()==original.positions.size()/3*4 &&
+        original.custom1.size()==original.custom2.size(),"实水网格含完整快照属性");
+    auto covers_at=[&](const RiverMesh &m,double wx,double wz) {
+        const double px=wx-m.origin_x,pz=wz-m.origin_z;
+        for (size_t j=0;j<m.indices.size();j+=3) {
+            auto edge=[&](int a,int b) {
+                const float *u=&m.positions[size_t(m.indices[j+a])*3], *v=&m.positions[size_t(m.indices[j+b])*3];
+                return (v[0]-u[0])*(pz-u[2])-(v[2]-u[2])*(px-u[0]);
+            };
+            if (std::min({edge(0,1),edge(1,2),edge(2,0)})>=-1e-7) return true;
+        }
+        return false;
+    };
+    const auto covers=[&](const RiverMesh &m){return covers_at(m,x,z);};
+    constexpr double narrow_x=32193.93,narrow_z=-26406.92;
+    const RiverChunkKey narrow_key{int(std::floor(narrow_x/512)),int(std::floor(narrow_z/512))};
+    RiverMesh narrow;
+    LakeMesh adjacent;
+    const auto narrow_started=std::chrono::steady_clock::now();
+    append_island_body_water_meshes(t,*wet,narrow_key,{},narrow,adjacent);
+    std::printf("  窄溪块全建 %.3f ms\n",std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-narrow_started).count());
+    check(depth(*wet,narrow_x,narrow_z)>.2 && covers_at(narrow,narrow_x,narrow_z),"贴线条带覆盖 52 号亚格窄溪");
+    const RiverChunkKey lake_key{44,-44};
+    RiverMesh lake_inlet; LakeMesh lake_surface;
+    const auto lake_started=std::chrono::steady_clock::now();
+    append_island_body_water_meshes(t,*wet,lake_key,{},lake_inlet,lake_surface);
+    std::printf("  湖湾块全建 %.3f ms，%zu 湖面三角形\n",
+        std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-lake_started).count(),lake_surface.indices.size()/3);
+    check(!lake_surface.empty(),"湖湾块真的生成湖面网格");
+    auto surface_hits=[](const auto &mesh,const RiverChunkKey &k,double x,double z) {
+        const finite_grid::Point p{x-k.ix*512.,z-k.iz*512.};
+        int count=0;
+        for (size_t i=0;i<mesh.indices.size();i+=3) {
+            const auto point=[&](int j) {
+                const size_t v=size_t(mesh.indices[i+j])*3;
+                return finite_grid::Point{mesh.positions[v],mesh.positions[v+2]};
+            };
+            const auto a=point(0),b=point(1),c=point(2);
+            const auto owns=[&](auto u,auto v) {
+                const double side=finite_grid::cross(u,v,p);
+                if (std::abs(side)>1e-8) return side>0.;
+                return std::pair<double,double>{u.z,u.x}<std::pair<double,double>{v.z,v.x};
+            };
+            if (finite_grid::cross(a,b,c)>1e-9 && owns(a,b) && owns(b,c) && owns(c,a)) ++count;
+        }
+        return count;
+    };
+    check(surface_hits(lake_inlet,lake_key,22858.,-22142.01)+surface_hits(lake_surface,lake_key,22858.,-22142.01)==1,
+        "湖河交界有且只有一层水面");
+    RiverMesh confluence; LakeMesh pooling;
+    const RiverChunkKey junction{49,-56};
+    append_island_body_water_meshes(t,*wet,junction,{},confluence,pooling);
+    check(surface_hits(confluence,junction,25556.57,-28386.33)+surface_hits(pooling,junction,25556.57,-28386.33)==1,
+        "弯道汇口有且只有一层水面");
+    const TileLayout lod(grid);
+    const auto leaf=lod.leaf_at(25446.,-28032.);
+    const auto parent=build_tile_mesh(t,lod,{leaf.level-1,leaf.ix/2,leaf.iz/2});
+    const double best_y=top_height(parent,parent.indices,25446.,-28032.);
+    const double pool_stage=body->evaluate_continuous_water(25446.,-28032.,body->sample_surface(25446.,-28032.),wet->water).first;
+    check(best_y>0. && best_y<pool_stage,"4 m LOD 深泓折线没有把主河水面盖住");
+    std::printf("  4 m LOD 深泓床高 %.3f m，源水位 %.3f m\n",best_y,pool_stage);
+    const auto natural=build_tile_mesh(t,lod,leaf,{},true);
+    using Edge=std::array<float,4>;
+    struct Pair {int signed_count=0,count=0;float first_y=0,last_y=0;};
+    std::map<Edge,Pair> paired;
+    double step_error=0.;
+    for (const auto &cell:natural.natural_top_cells) for (size_t f=cell[0];f<cell[1];f+=3) {
+        for (int i=0;i<3;++i) {
+            auto *a=&natural.positions[size_t(natural.indices[f+i])*3];
+            auto *b=&natural.positions[size_t(natural.indices[f+(i+1)%3])*3];
+            const auto internal=[](float p){return p>0 && p<128.f && std::fmod(p,2.f)==0.f;};
+            if (!((a[0]==b[0] && internal(a[0]) && a[2]!=b[2]) ||
+                    (a[2]==b[2] && internal(a[2]) && a[0]!=b[0]))) continue;
+            int directed=1;
+            if (std::pair<float,float>{a[0],a[2]}>std::pair<float,float>{b[0],b[2]}) {std::swap(a,b);directed=-1;}
+            auto &edge=paired[{a[0],a[2],b[0],b[2]}];
+            if (edge.count) step_error=std::max({step_error,double(std::abs(edge.first_y-a[1])),double(std::abs(edge.last_y-b[1]))});
+            else {edge.first_y=a[1];edge.last_y=b[1];}
+            ++edge.count; edge.signed_count+=directed;
+        }
+    }
+    const auto unmatched=std::count_if(paired.begin(),paired.end(),[](const auto &p){
+        return p.second.count!=2 || p.second.signed_count!=0;
+    });
+    check(!paired.empty() && unmatched==0 && step_error<1e-4,"深潭叶块内部 2 m 格边反向成对且高程一致");
+    std::printf("  深潭共享边 %zu 条，%zu 条不配对，最大高程差 %.6f m\n",paired.size(),size_t(unmatched),step_error);
+    EditGrid e; e.x0=grid.min_x();e.z0=grid.min_z();
+    TerrainEdits edits(e);
+    t.set_edits(std::make_shared<const TerrainEdits>(edits.with_step(e.cell_i(z),e.cell_j(x),-6)));
+    const auto dug=mesh();
+    check(WorldGround(t,0,0).water_depth(x,z)>.1 && covers(dug),"挖沟降低真实床面并改变实水几何");
+    const int edit_i=EditGrid::chunk_of(e.cell_i(z)),edit_j=EditGrid::chunk_of(e.cell_j(x));
+    const auto patch=build_edit_patch(t,lod,*t.get_edits(),edit_i,edit_j,&natural);
+    constexpr double untouched_x=25447.29,untouched_z=-28034.33;
+    const double before_y=top_height(natural,natural.indices,untouched_x,untouched_z);
+    const double after_y=top_height(patch,patch.indices,untouched_x,untouched_z);
+    check(before_y>0 && std::abs(after_y-before_y)<1e-5,"岸边挖一格时未编辑河槽保留原碰撞面");
+    constexpr double deep_x=43135.5,deep_z=-19606.5;
+    t.set_edits(std::make_shared<const TerrainEdits>(edits.with_step(e.cell_i(deep_z),e.cell_j(deep_x),-60)));
+    check_near(WorldGround(t,0,0).water_depth(deep_x,deep_z),2.811,0.002,"天然差低于 -25 m 的真实水源在下挖后依然有效");
+    t.set_edits(std::make_shared<const TerrainEdits>(edits.with_step(e.cell_i(z),e.cell_j(x),-6)));
+    IslandBodyWaterMeshes cached, patched;
+    cached.river=original;
+    const IslandBodyWaterWindow window{25442,-28036,25450,-28030};
+    const auto patch_started=std::chrono::steady_clock::now();
+    copy_island_body_water_meshes(cached,key,512.,patched.river,patched.lake,&window);
+    append_island_body_water_meshes(t,*wet,key,{},patched.river,patched.lake,&window);
+    std::printf("  已挂水面局部补网 %.3f ms\n",
+        std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-patch_started).count());
+    check(covers(patched.river) && covers(dug) && !patched.river.empty(),"局部编辑补网与全块重算均覆盖同一挖掘点");
+    t.set_edits(std::make_shared<const TerrainEdits>(edits.with_step(e.cell_i(z),e.cell_j(x),8)));
+    check(WorldGround(t,0,0).water_at(x,z)==WaterKind::NONE && !covers(mesh()),"填土挡水且水面不覆盖高地");
+    stop_island_body_mesh_workers();
+    stop_island_body_mesh_workers();
+    check(!start_island_body_mesh_workers(),"收到停池信号后的迟到装载不能重新启动水面线程");
+    RiverMesh after_stop;
+    LakeMesh after_stop_lake;
+    append_island_body_water_meshes(t,*wet,narrow_key,{},after_stop,after_stop_lake);
+    check(covers_at(after_stop,narrow_x,narrow_z),"水面工作线程关闭后仍可同步生成");
+    enable_island_body_mesh_workers();
+    check(start_island_body_mesh_workers()==(std::thread::hardware_concurrency()>=6),"显式启用并行水面后允许重新启动");
+    RiverMesh restarted;
+    LakeMesh restarted_lake;
+    append_island_body_water_meshes(t,*wet,narrow_key,{},restarted,restarted_lake);
+    check(covers_at(restarted,narrow_x,narrow_z) && restarted.indices.size()==narrow.indices.size(),
+            "再次启动水面工作线程后同块正常生成");
+    stop_island_body_mesh_workers();
+}
+
 int main(int argc, char **argv) {
 #ifdef _WIN32
     SetErrorMode(0x0001 | 0x0002); // fail critical errors and report crashes without a JIT dialog
@@ -7865,7 +8286,7 @@ int main(int argc, char **argv) {
             { "terrain_seams", test_terrain_seams },
             { "far_islands", test_far_islands },
             { "story_lods", test_story_lods },
-            { "watershed_view", test_watershed_view }, { "map_image", test_map_image }, { "job_pool", test_job_pool },
+            { "watershed_view", test_watershed_view }, { "island_body_view", test_island_body_view }, { "map_image", test_map_image }, { "job_pool", test_job_pool },
             { "watershed_tiles", test_watershed_tiles },
             { "watershed_archive", test_watershed_archive },
             { "gen_format", test_gen_format }, { "gen_seed42", test_gen_seed42 }, { "island_floor", test_island_floor },
@@ -7875,7 +8296,8 @@ int main(int argc, char **argv) {
             { "almanac", test_almanac }, { "climate", test_climate }, { "local_season", test_local_season }, { "village_seasons", test_village_seasons },
             { "world_start", test_world_start }, { "village_prep", test_village_prep_start }, { "terrain_v3", test_terrain_v3_start },
             { "world_sites", test_world_sites }, { "world_rivers", test_world_rivers }, { "map_grounds", test_map_grounds }, { "freight", test_freight },
-            { "gather", test_gather }, { "scatter", test_scatter }, { "goldens", test_goldens }, { "planet_data", test_planet_data },
+            { "gather", test_gather }, { "scatter", test_scatter }, { "scatter_ecotone", test_scatter_ecotone },
+            { "goldens", test_goldens }, { "planet_data", test_planet_data },
             { "planet_add_lods", test_planet_add_lods }, { "planet_frame", test_planet_frame }, { "far_group_mesh", test_far_group_mesh },
             { "planet_surface", test_planet_surface }, { "walking_actions", test_walking_actions },
             { "placeables", test_placeables }, { "prop_transfer", test_prop_transfer } };
@@ -7966,6 +8388,7 @@ int main(int argc, char **argv) {
     test_god_works();
     test_dev_manual();
     test_watershed_view();
+    test_island_body_view();
     test_watershed_archive();
     test_edit_patch();
     test_earthworks();

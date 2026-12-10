@@ -17,6 +17,9 @@
 #include "world_river.h"
 #include "ships/yard_site.h"
 namespace skyisle::island {class WatershedGeometry;}
+namespace skyisle::island {struct ContinuousSurfaceSample;}
+struct IslandBodySnapshot;
+using IslandBodySources = std::map<int, std::shared_ptr<const IslandBodySnapshot>>;
 
 // 岛群的连续地形：在任意 (x, z) 上给出有没有地、顶面多高、岛底多深、是什么地表。
 // 大形全听栅格（Catmull-Rom 双三次），栅格量不到的 100 m 以下细节由确定性噪声补上：
@@ -54,6 +57,13 @@ IslandBody island_body(const WorldIsland &p_island);
 // 这座岛的岛底最深能到哪（岩棱、起伏都取最坏的一面）：夹过龙骨之后不低于 VerticalDatum::ISLAND_BOTTOM_MIN_Y
 double island_lowest(const WorldIsland &p_island, const IslandBody &p_body);
 
+struct TerrainRainSite {
+    float drain=0.f, puddle_capacity=0.f, reach_cross=0.f;
+    int island=-1, reach=-1;
+    double natural_top=0.;
+    bool lake=false;
+};
+
 struct TerrainSample {
     uint8_t lith = 0;
     float rockwall = 0;
@@ -67,6 +77,9 @@ struct TerrainSample {
     float bed = 0.0f; // 在河床里（1）→ 出了平岸（0），地表色用
     float bank = 0.0f; // 在河漫滩上（1）→ 渐回原地形（0）
     float runoff_wetness = 0.f; // 贴地径流在地表材质上的可见湿润程度
+    float puddle_weight = 0.f; // 浅雨洼材质权重，不改变地面高度
+    float soil_m = -1.f; // ZIB1 已采样的真实覆土；负值说明旧包没有此字段。
+    TerrainRainSite rain_site;
     // Source terrain normal, exposed bedrock, and transported loose cover. Negative rock means unavailable.
     std::array<float,5> source_surface{0,0,0,-1,0};
 };
@@ -79,6 +92,8 @@ class WorldTerrain {
     std::shared_ptr<const WorldRivers> rivers; // 建好就不再变，可以在拷贝之间共用
     using WatershedPtr = std::shared_ptr<const skyisle::island::WatershedGeometry>;
     std::map<int, WatershedPtr> watersheds; // -1 为旧的整群快照，各岛的源面可以独立装卸。
+    std::shared_ptr<const IslandBodySources> island_bodies;
+    TerrainSample apply_surface_works(double p_x, double p_z, TerrainSample p_sample) const;
     std::shared_ptr<const std::vector<uint8_t>> calm; // 按格：CALM_POND / CALM_RIM（要画的湖塘的范围格 / 外面一圈，set_calm_cells），0 = 照常
     CoverBlend cover_blend;
     std::vector<DockPlan> pads;
@@ -127,9 +142,9 @@ public:
     double coast_noise(double p_x, double p_z) const; // 约 [-1, 1]
     double detail(double p_x, double p_z) const; // 米
     double base_height(double p_x, double p_z, double *r_pond = nullptr) const; // 源高程插值，同时可返回本岛湖底格心的连续权重
-    TerrainSample sample(double p_x, double p_z) const;
+    TerrainSample sample(double p_x, double p_z, bool p_query_stream = true) const;
     // 不算停机坪的原地形（码头选址就在它上面量）
-    TerrainSample sample_raw(double p_x, double p_z) const;
+    TerrainSample sample_raw(double p_x, double p_z, bool p_query_stream = true) const;
     void set_watershed(std::shared_ptr<const skyisle::island::WatershedGeometry> source, int island = -1) {
         watersheds.clear();
         set_island_watershed(island, std::move(source));
@@ -147,6 +162,23 @@ public:
     bool uses_group_rivers() const { return !watersheds.count(-1); }
     bool has_watershed() const { return !watersheds.empty(); }
     const auto &watershed_sources() const { return watersheds; }
+    // 主线程发布，后台查询持有独立的只读引用。组装阶段也可在加载线程调用。
+    void set_island_body(int p_island, std::shared_ptr<const IslandBodySnapshot> p_source);
+    std::shared_ptr<const IslandBodySnapshot> get_island_body_at(int p_island) const;
+    bool has_island_body_at(int p_island) const { return bool(get_island_body_at(p_island)); }
+    bool has_island_body() const;
+    std::shared_ptr<const IslandBodySources> island_body_sources() const { return std::atomic_load(&island_bodies); }
+    WorldTerrain copy_for_map(const WorldGrid &p_grid) const {
+        WorldTerrain out;
+        out.grid=&p_grid;
+        out.seed=seed; out.islands=islands; out.bodies=bodies;
+        out.rivers=rivers; out.watersheds=watersheds; out.calm=calm;
+        out.island_bodies=island_body_sources();
+        out.cover_blend=CoverBlend(p_grid,seed,cover_blend.get_rules());
+        out.pads=pads; out.pad_buckets=pad_buckets; out.yards=yards; out.yard_rules=yard_rules;
+        out.set_edits(get_edits());
+        return out;
+    }
 
     // 停机坪：只收 ok 的；建地面之前调
     void set_pads(const std::vector<DockPlan> &p_pads);
@@ -160,6 +192,9 @@ public:
     bool is_land(double p_x, double p_z) const;
     // 只要顶面（没有地返回 false）：玩家改过的地方加上改动（切片十一），玩法都问它
     bool surface(double p_x, double p_z, double &r_y) const;
+    // 已按岛号查过同一点的连续床时，复用该次采样，仍应用全部游戏地面改动。
+    bool island_body_surface(double p_x, double p_z, const skyisle::island::ContinuousSurfaceSample &p_surface, double &r_y,
+            bool p_include_edits = true) const;
     // 原地形的顶面（不算玩家的改动）：散布、采场规划要按坐标哈希逐位确定，不许随改动变
     bool surface_natural(double p_x, double p_z, double &r_y) const;
 

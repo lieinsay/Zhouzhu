@@ -30,7 +30,6 @@ public:
 
 private:
     WorksSite site;
-    WorksView *view = nullptr;
     PieceRules rules;
     int turns = 0;
     std::string held_item;
@@ -51,10 +50,12 @@ private:
     godot::Ref<godot::StandardMaterial3D> ghost_good, ghost_bad;
     // 完整的屋（按座缓存，账变了重算）
     int report_revision = -1;
+    WorksSite report_site;
     std::vector<std::pair<int, HouseReport>> reports;
 
     godot::Transform3D frame_xform() const;
-    void refresh_reports();
+    WorksView *get_view() const;
+    void refresh_reports(const WorksSite &p_site);
     const HouseReport *report_of(int p_structure);
     std::string obstacle(Player *p_player, const Structure &p_frame, const Piece &p_piece, int p_structure) const;
     void show_ghost(const Structure &p_frame, const std::vector<Piece> &p_pieces, bool p_ok);
@@ -83,7 +84,7 @@ public:
     int get_look_piece() const { return look_piece; }
 
     // 人站在一座完整的屋里（HUD 报；p_global 是人的位置）
-    bool inside_house(const godot::Vector3 &p_global);
+    bool inside_house(const WorksSite &p_site, const godot::Vector3 &p_global);
     // 底部提示；无事可说返回空
     godot::String prompt(const std::string &p_held);
     // 测试查：虚影 { on, ok, why, structure（−1 新开）, slot, x, z, level, tier, dir, snap（全局）}

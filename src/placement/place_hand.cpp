@@ -43,19 +43,32 @@ void PlaceHand::setup(PlacedProps *p_view) {
 }
 
 Placements *PlaceHand::placed() const {
-    return site.works ? &site.works->props : nullptr;
+    return site.works && (!site.frame_id.is_valid() || site.get_frame()) ? &site.works->props : nullptr;
 }
 
 Transform3D PlaceHand::frame_xform() const {
-    return site.frame ? site.frame->get_global_transform() : Transform3D();
+    const auto *frame=site.get_frame();
+    return frame ? frame->get_global_transform() : Transform3D();
 }
 
-void PlaceHand::stand_down() {
+void PlaceHand::hide_ghost() {
     ghost_on = false;
     ghost_item.clear();
     if (view) {
         view->hide_ghost();
     }
+}
+
+void PlaceHand::stand_down() {
+    hide_ghost();
+    site=WorksSite();
+    facing_id=-1;
+    deck=nullptr;
+}
+
+void PlaceHand::set_site(WorksSite p_site) {
+    if (!site.same_site(p_site)) stand_down();
+    site=std::move(p_site);
 }
 
 void PlaceHand::update_ghost(MapHost *p_map, Player *p_player, const PropDef &p_def) {
@@ -112,10 +125,9 @@ void PlaceHand::update_ghost(MapHost *p_map, Player *p_player, const PropDef &p_
 }
 
 void PlaceHand::look(const WorksSite &p_site, MapHost *p_map, Player *p_player, PackHand &p_pack, const ShipLayout *p_deck) {
-    site = p_site;
+    set_site(p_site);
     deck = p_deck;
     if (!placed()) {
-        facing_id = -1;
         stand_down();
         return;
     }
@@ -130,7 +142,7 @@ void PlaceHand::look(const WorksSite &p_site, MapHost *p_map, Player *p_player, 
         turns = ((turns % 4) + 4) % 4;
         update_ghost(p_map, p_player, *holding);
     } else if (ghost_on) {
-        stand_down();
+        hide_ghost();
     }
 }
 
@@ -170,7 +182,7 @@ PlaceHand::Step PlaceHand::act(PackHand &p_pack, bool p_interact, bool p_remove,
             p_pack.refresh_bar();
             p_say(String(U"摆下了") + utf8(catalog::item_name(holding->item)));
             if (!props::find(p_pack.held_item())) {
-                stand_down(); // 手上那格用完了
+                hide_ghost(); // 手上那格用完了
             }
         }
     }

@@ -72,6 +72,8 @@ private:
 
     GroupWorld *world = nullptr;
     godot::ObjectID world_id; // 拆的时候撤掉自己在它通道上排着的活（它可能先走）
+    bool ready_for_game = false;
+    void connect_world();
     godot::Vector3 focus;
     bool has_focus = false;
     double since_check = 0.0, since_regrow = 0.0;
@@ -104,7 +106,7 @@ private:
 
     double chunk_distance(const ScatterChunkKey &p_key, const godot::Vector3 &p_point) const;
     double far_distance(int p_ix, int p_iz, double &r_farthest) const; // 远块离焦点：最近处、最远处
-    void refresh(bool p_all);
+    void refresh(bool p_all,JobPool *p_landing_jobs=nullptr);
     void refresh_far();
     void refilter_villages();
     JobPool::Work chunk_job(const ScatterChunkKey &p_key) const;
@@ -133,6 +135,8 @@ public:
     void set_focus(const godot::Vector3 &p_focus);
     // 同步把 p_point 周围 collision_radius 内的块生成、摆好、带碰撞（瞬移、开局用）；更远的照常排队
     void ensure_near(const godot::Vector3 &p_point);
+    void queue_landing_chunks(const godot::Vector3 &p_point,JobPool &p_jobs);
+    void ensure_landing_chunks(const godot::Vector3 &p_point,JobPool *p_jobs);
     // 采空 / 长回之后重摆那一块（没摆着就不管）
     void refresh_chunk(const ScatterChunkKey &p_key);
     // 站在 p_point、面朝 p_facing_yaw（Player 的 look_yaw 约定：0 = 朝 −z）够得着（离它边 reach 以内）、立着的一株：

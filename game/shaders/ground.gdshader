@@ -28,6 +28,7 @@ varying vec3 v_group; // 这一群的平面坐标（碎斑按它取：邻群摆�
 varying vec3 v_up; // 这一群的平面里的法线
 varying vec4 v_season;
 varying vec4 v_surface;
+varying vec2 v_hydro;
 
 void vertex() {
 	// world_vertex_coords：VERTEX、NORMAL 已是世界（平面）坐标
@@ -36,6 +37,7 @@ void vertex() {
 	v_up = normalize(mat3(wx_group_inv) * NORMAL);
 	v_season = CUSTOM0;
 	v_surface = CUSTOM1;
+	v_hydro = UV;
 	COLOR.rgb = wx_srgb_to_linear(COLOR.rgb);
 	VERTEX = planet_visual(v_world);
 	NORMAL = planet_visual_normal(v_world, NORMAL);
@@ -77,7 +79,27 @@ void fragment() {
 	// surface itself, which stays attached when the view changes.
 	float wet = max(wx_wet, 1.0 - COLOR.a) * (1.0 - cover);
 	base *= 1.0 - 0.32 * wet;
+	float rough = mix(mix(1.0, 0.5, wet), 0.75, cover);
+	float spec = mix(0.5, 0.6, wet);
+	if (v_hydro.x > 0.01 && cover < 0.5) {
+		float patches = 0.65 * wx_fbm(v_group.xz / 11.0) + 0.35 * wx_blotch(v_group.xz / 3.4);
+		float puddle = smoothstep(0.52, 0.76, patches + 0.25 * v_hydro.x)
+			* smoothstep(0.9988, 0.9995, up.y) * smoothstep(0.06, 0.62, v_hydro.x) * (1.0 - cover);
+		if (puddle > 0.001) {
+			vec3 flat_n = vec3(0.0, 1.0, 0.0);
+			if (wx_wet > 0.35) {
+				vec2 phase = v_group.xz * vec2(21.0, 17.0) + vec2(TIME * 19.0, -TIME * 23.0);
+				flat_n.xz = 0.012 * sin(phase + sin(phase.yx * 0.52)) * smoothstep(0.35, 0.85, wx_wet);
+			}
+			flat_n = transpose(mat3(wx_group_inv)) * normalize(flat_n);
+			vec3 flat_view = mat3(VIEW_MATRIX) * planet_visual_normal(v_world, flat_n);
+			NORMAL = normalize(mix(NORMAL, flat_view, puddle));
+			base = mix(base, base * vec3(0.58, 0.67, 0.71), puddle);
+			rough = mix(rough, 0.05, puddle);
+			spec = mix(spec, 0.90, puddle);
+		}
+	}
 	ALBEDO = base;
-	ROUGHNESS = mix(mix(1.0, 0.5, wet), 0.75, cover);
-	SPECULAR = mix(0.5, 0.6, wet);
+	ROUGHNESS = rough;
+	SPECULAR = spec;
 }
