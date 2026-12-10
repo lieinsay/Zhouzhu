@@ -64,7 +64,7 @@ def register_body3d(output: Path, planet_run: Path, group_dir: Path, zib_path: P
         (island_out / "island.json").write_text(json.dumps(ij, ensure_ascii=False, indent=2), "utf-8")
 
     stamp = json.loads((group_dir / "stamp.json").read_bytes())
-    review = json.loads((ROOT / "game" / "terrain_review" / "terrain_sample_points.json").read_bytes())
+    review = {"node": 6068, "island": 1, "points": []}
 
     catalog = {
         "runs": {
