@@ -215,7 +215,7 @@ func run() -> void:
 		var elapsed := (Time.get_ticks_usec() - t) / 1000.0
 		var foot := player.global_position
 		check(arrived and world.is_ready_at(foot), "第 %d 站瞬移返回时碰撞未就绪" % (i+1))
-		check(elapsed < 250.0, "第 %d 站完整 80 m 同步瞬移耗时 %.3f ms，超出 250 ms" % [i+1,elapsed])
+		check(elapsed < 180.0, "第 %d 站完整 80 m 同步瞬移耗时 %.3f ms，未低于 180 ms" % [i+1,elapsed])
 		var nearby_ready := true
 		for dx in [-36.,0.,36.]:
 			for dz in [-36.,0.,36.]:

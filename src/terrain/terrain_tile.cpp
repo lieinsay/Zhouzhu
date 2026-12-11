@@ -245,11 +245,7 @@ struct Builder {
 };
 
 bool hard_top_face(const TerrainSample &a,const TerrainSample &b,const TerrainSample &c) {
-    if (a.rockwall>0 || b.rockwall>0 || c.rockwall>0) return true;
-    if (std::min({a.source_surface[3],b.source_surface[3],c.source_surface[3]})<=0.65f) return false;
-    auto dot=[](const auto &u,const auto &v){return u[0]*v[0]+u[1]*v[1]+u[2]*v[2];};
-    return std::min({dot(a.source_surface,b.source_surface),dot(b.source_surface,c.source_surface),
-        dot(c.source_surface,a.source_surface)})<0.9659258f; // cos(15°)
+    return a.rockwall>0 && b.rockwall>0 && c.rockwall>0;
 }
 
 } // namespace
@@ -812,26 +808,36 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
         const double x=mesh.origin_x+c*step,z=mesh.origin_z+r*step;
         const int owner=at(r,c).island;
         std::vector<finite_grid::Segment> segments;
-        bool hard=false;
+        bool rock_line=true;
         for (size_t id:body_cells[size_t(r)*N+c]) {
             const auto &line=body_cuts[id];
             if (line.island!=owner) continue;
             segments.push_back({{line.a.x,line.a.z},{line.b.x,line.b.z}});
-            hard|=line.hard;
+            // 一个网格内可能同时有深泓线和构造棱，不能把河道贴线切分硬化。
+            rock_line&=line.hard;
         }
         if (segments.empty()) return false;
         const auto faces=finite_grid::triangulate({x,z,x+step,z+step},segments);
         if (faces.points.size()==4) return false;
         std::vector<int> ids{top_id[node(r,c)],top_id[node(r,c+1)],top_id[node(r+1,c+1)],top_id[node(r+1,c)]};
+        std::vector<uint8_t> exposed;
+        if (rock_line) {
+            for (const auto* q:{&at(r,c),&at(r,c+1),&at(r+1,c+1),&at(r+1,c)})
+                exposed.push_back(q->rockwall>0);
+        }
         for (size_t k=4;k<faces.points.size();++k) {
             const auto &p=faces.points[k];
             const auto q=p_terrain.sample(p.x,p.z,false);
+            if (rock_line) exposed.push_back(q.rockwall>0);
             const auto &n=q.source_surface;
             GroundSeason season;
             const auto color=ground_color(p_terrain,q,p.x,p.z,n[1],step,season);
             ids.push_back(b.vertex(float(p.x-mesh.origin_x),float(q.top),float(p.z-mesh.origin_z),n[0],n[1],n[2],color,season));
         }
-        for (const auto &face:faces.triangles) b.top_face(ids[face[0]],ids[face[1]],ids[face[2]],hard);
+        for (const auto &face:faces.triangles) {
+            const bool hard=rock_line && exposed[face[0]] && exposed[face[1]] && exposed[face[2]];
+            b.top_face(ids[face[0]],ids[face[1]],ids[face[2]],hard);
+        }
         return true;
     };
     for (int i = 0; i < N; i++) {

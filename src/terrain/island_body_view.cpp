@@ -253,6 +253,7 @@ struct WaterVertex {
     bool valid = false;
     int lake = -1;
     IslandBodyCurrent current;
+    double gx = 0., gz = 0.;
 };
 
 struct WaterSample {
@@ -284,9 +285,6 @@ void emit_water_triangle(const std::array<WaterVertex,3> &tri, bool lake_face,
         lake.indices.insert(lake.indices.end(),{base,base+1,base+2});
         return;
     }
-    const double ds=tri[1].stage-tri[0].stage, es=tri[2].stage-tri[0].stage;
-    const double gx=(ds*ez-es*dz)/det, gz=(dx*es-ex*ds)/det;
-    const double normal=1/std::sqrt(1+gx*gx+gz*gz), tangent=1/std::hypot(1.,gx);
     // 只消除 float 水面与地面分开变换的舍入误差，不以 8 cm 再裁一次湿边。
     const float resolution=float(2*std::numeric_limits<float>::epsilon()*std::max(1.,std::abs(tri[0].stage)));
     const int base=int(river.positions.size()/3);
@@ -299,6 +297,8 @@ void emit_water_triangle(const std::array<WaterVertex,3> &tri, bool lake_face,
             river.normals.insert(river.normals.end(),{0,1,0});
             river.tangents.insert(river.tangents.end(),{1,0,0,1});
         } else {
+            const double gx=v.gx, gz=v.gz;
+            const double normal=1/std::sqrt(1+gx*gx+gz*gz), tangent=1/std::sqrt(1+gx*gx);
             river.normals.insert(river.normals.end(),{float(-gx*normal),float(normal),float(-gz*normal)});
             river.tangents.insert(river.tangents.end(),{float(tangent),float(gx*tangent),0,1});
         }
@@ -455,7 +455,8 @@ bool island_body_water_representable(const isl::WaterMomentState &w) {
         matrix(w.reach_velocity_ms) && matrix(w.reach_max_depth_m) && matrix(w.reach_wet_width_m);
 }
 
-IslandBodyCurrent island_body_current(const IslandBodySnapshot &s, const isl::ContinuousSurfaceSample &sf) {
+static IslandBodyCurrent sample_current(const IslandBodySnapshot &s, const isl::ContinuousSurfaceSample &sf,
+                                        WaterVertex *vertex) {
     const int r=sf.reach_id;
     if (r<0 || size_t(r)>=s.body->reaches.size()) return {};
     const auto &st=s.body->reaches[r].stations;
@@ -469,8 +470,28 @@ IslandBodyCurrent island_body_current(const IslandBodySnapshot &s, const isl::Co
     if (!active_station(s,r,i)) return {};
     const double ratio=sf.lake_basin_w/std::max(.35,sf.chan_valley_w);
     const double f=std::clamp((ratio-.25)/(.95-.25),0.,1.);
-    const double v=s.water.reach_velocity_ms[r][i]*(1.-f*f*(3.-2.*f));
+    const double flowing=1.-f*f*(3.-2.*f);
+    if (vertex) {
+        // 同一河站的两侧水位作弧长中心差分。插值梯度向量，切分、裁剪均不改变共享点的法线。
+        const auto &stage=s.water.reach_stage_m[r];
+        auto slope=[&](size_t j) {
+            const size_t a=j ? j-1 : j, b=std::min(j+1,st.size()-1);
+            const double ds=st[b].s_m-st[a].s_m;
+            const double speed=std::hypot(st[j].tx,st[j].tz);
+            return ds>0. && speed>0. ? (stage[b]-stage[a])/(ds*speed) : 0.;
+        };
+        const double t=hi==lo ? 0. : std::clamp((sf.reach_s_m-st[lo].s_m)/
+            std::max(1.e-9,st[hi].s_m-st[lo].s_m),0.,1.);
+        const double a=(1.-t)*slope(lo), b=t*slope(hi);
+        vertex->gx=flowing*(a*st[lo].tx+b*st[hi].tx);
+        vertex->gz=flowing*(a*st[lo].tz+b*st[hi].tz);
+    }
+    const double v=s.water.reach_velocity_ms[r][i]*flowing/std::max(1.e-9,std::hypot(st[i].tx,st[i].tz));
     return {v*st[i].tx,v*st[i].tz,s.water.reach_wet_width_m[r][i],r};
+}
+
+IslandBodyCurrent island_body_current(const IslandBodySnapshot &s, const isl::ContinuousSurfaceSample &sf) {
+    return sample_current(s,sf,nullptr);
 }
 
 float island_body_puddle_weight(const isl::ContinuousSurfaceSample &sf, double depth, double saturation) {
@@ -519,6 +540,7 @@ WaterVertex lerp_water(const WaterVertex &a,const WaterVertex &b,double f) {
     WaterVertex q=a;
     q.x=mix(a.x,b.x); q.z=mix(a.z,b.z); q.bed=mix(a.bed,b.bed);
     q.stage=mix(a.stage,b.stage); q.depth=mix(a.depth,b.depth);
+    q.gx=mix(a.gx,b.gx); q.gz=mix(a.gz,b.gz);
     q.lake=a.lake==b.lake ? a.lake : -1;
     q.current={mix(a.current.vx,b.current.vx),mix(a.current.vz,b.current.vz),
         mix(a.current.width,b.current.width),std::max(a.current.reach,b.current.reach)};
@@ -653,7 +675,7 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
         out.v.stage=reading.stage;
         out.v.depth=reading.signed_depth;
         out.v.lake=reading.lake;
-        if (out.v.lake<0) out.v.current=island_body_current(s,surface);
+        if (out.v.lake<0) out.v.current=sample_current(s,surface,&out.v);
         return out;
     };
     auto value=[&](const WaterSample &point,double edit) {
@@ -665,7 +687,8 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
             out.stage=reading.has_source ? reading.stage : out.bed;
             out.depth=reading.has_source ? reading.signed_depth : -25.;
             out.lake=reading.lake;
-            out.current=out.lake<0 && reading.has_source ? island_body_current(s,surface) : IslandBodyCurrent{};
+            out.gx=out.gz=0.;
+            out.current=out.lake<0 && reading.has_source ? sample_current(s,surface,&out) : IslandBodyCurrent{};
         } else if (point.has_source) out.depth-=edit;
         return out;
     };
@@ -716,6 +739,7 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
                 if (lake_edge) {
                     p.lake=wet.lake;
                     p.current={};
+                    p.gx=p.gz=0.;
                     p.bed=wet.stage;
                 }
                 p.stage=p.bed;p.depth=0.;
@@ -1083,6 +1107,11 @@ void copy_island_body_water_meshes(const IslandBodyWaterMeshes &source,const Riv
                     if constexpr (std::is_same_v<std::decay_t<decltype(src)>,RiverMesh>) {
                         v.bed=src.custom0[i*4]; v.depth=src.custom0[i*4+1];
                         v.current={src.custom2[i*4],src.custom2[i*4+1],0.,src.custom2[i*4+2]>.5f ? 0 : -1};
+                        const double ny=src.normals[i*3+1];
+                        if (ny>0.) {
+                            v.gx=-src.normals[i*3]/ny;
+                            v.gz=-src.normals[i*3+2]/ny;
+                        }
                         if (src.normals[i*3]==0.f && src.normals[i*3+2]==0.f &&
                                 v.current.vx==0. && v.current.vz==0.) v.lake=0;
                     } else v.lake=0;

@@ -275,7 +275,8 @@ TerrainSample WorldTerrain::sample_raw(double p_x, double p_z, bool p_query_stre
         s.shore=sf.coast_dist_m; s.land=sf.land; s.top=sf.ground_y;
         s.bottom=std::min(s.top-2.,std::max(VerticalDatum::ISLAND_BOTTOM_MIN_Y,sf.bottom_y));
         s.lith=sf.bedrock_lith;
-        s.rockwall=(sf.zone==4 || (sf.slope_deg>=26.5 && sf.soil_m<0.25)) ? float(std::max(1.,sf.slope_deg)) : 0.f;
+        // 河岸、湖岸和覆土坡沿用源场法线，陡坡本身不能证明有裸岩硬棱。
+        s.rockwall=sf.zone==4 && sf.soil_m<0.08 ? float(std::max(1.,sf.slope_deg)) : 0.f;
         const double rock=1.-smooth01((sf.soil_m-0.08)/0.32);
         const double channel=smooth01((sf.chan_valley_w-0.88)/0.34);
         const double talus=sf.surface_mat==skyisle::island::SUB_TALUS ? 0.35*smooth01((sf.talus_m-0.15)/0.45) : 0.;

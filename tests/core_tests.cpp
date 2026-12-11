@@ -8200,6 +8200,27 @@ void test_island_body_view() {
     bool zib_shader_flag=!original.empty();
     for (size_t c=2;c<original.custom2.size();c+=4) zib_shader_flag&=original.custom2[c]==2.f;
     check(zib_shader_flag,"ZIB1 静水和河水的着色器标志均与旧快照区分");
+    // 同一个水面点由不同三角形写入时，共用由站点水位梯度产生的切线空间。
+    std::map<std::array<float,3>,std::array<float,6>> water_frames;
+    size_t shared_frames=0,split_frames=0,varying_frames=0;
+    for (size_t j=0;j<original.indices.size();++j) {
+        const auto v=size_t(original.indices[j]);
+        const auto *p=original.positions.data()+3*v, *n=original.normals.data()+3*v, *u=original.tangents.data()+4*v;
+        if (original.custom0[4*v+1]<=0.f) continue;
+        const std::array<float,6> frame{n[0],n[1],n[2],u[0],u[1],u[2]};
+        const auto [it,first]=water_frames.emplace(std::array<float,3>{p[0],p[1],p[2]},frame);
+        if (!first) {
+            ++shared_frames;
+            for (size_t k=0;k<frame.size();++k)
+                if (std::abs(it->second[k]-frame[k])>1.e-5f) { ++split_frames; break; }
+        }
+        const auto prev=size_t(original.indices[j-j%3]);
+        if (j%3 && original.custom0[4*prev+1]>0.f &&
+            std::abs(n[0]-original.normals[3*prev])+std::abs(n[2]-original.normals[3*prev+2])>1.e-6f)
+            ++varying_frames;
+    }
+    std::printf("  河面共享湿顶点 %zu，法线或切线分裂 %zu，面内法线变化 %zu\n",shared_frames,split_frames,varying_frames);
+    check(shared_frames>0 && !split_frames && varying_frames>0,"动水面按顶点还原水位梯度，跨面共享切线空间");
     auto covers_at=[&](const RiverMesh &m,double wx,double wz) {
         const double px=wx-m.origin_x,pz=wz-m.origin_z;
         for (size_t j=0;j<m.indices.size();j+=3) {
@@ -8382,6 +8403,30 @@ void test_island_body_view() {
     check(best_y>0. && best_y<pool_stage,"4 m LOD 深泓折线没有把主河水面盖住");
     std::printf("  4 m LOD 深泓床高 %.3f m，源水位 %.3f m\n",best_y,pool_stage);
     const auto natural=build_tile_mesh(t,lod,leaf,{},true);
+    // 审查实际 2 m 地表及深泓切分后的三角形，按原始采样法线核对覆土顶点。
+    size_t soft_faces=0,flat_soft=0,channel_faces=0;
+    std::vector<int> classification(natural.positions.size()/3,-1);
+    for (const auto &cell:natural.natural_top_cells) for (size_t f=cell[0];f<cell[1];f+=3) {
+        int flags=0;
+        for (int i=0;i<3;++i) {
+            const auto id=size_t(natural.indices[f+i]);
+            auto &mask=classification[id];
+            if (mask<0) {
+                const auto *p=natural.positions.data()+3*id, *n=natural.normals.data()+3*id;
+                const auto sf=body->sample_surface(natural.origin_x+p[0],natural.origin_z+p[2]);
+                const bool bank=sf.zone>=1 && sf.zone<=3;
+                mask=0;
+                if (bank || sf.soil_m>=.08) {
+                    mask=bank ? 3 : 1;
+                    if (std::max({std::abs(n[0]-sf.nx),std::abs(n[1]-sf.ny),std::abs(n[2]-sf.nz)})>.001) mask|=4;
+                }
+            }
+            flags|=mask;
+        }
+        soft_faces+=bool(flags&1); channel_faces+=bool(flags&2); flat_soft+=bool(flags&4);
+    }
+    std::printf("  覆土与河岸面 %zu，其中河湖岸 %zu，硬拆 %zu\n",soft_faces,channel_faces,flat_soft);
+    check(channel_faces>0 && flat_soft==0,"松土坡和河湖岸保留源场平滑法线");
     using Edge=std::array<float,4>;
     struct Pair {int signed_count=0,count=0;float first_y=0,last_y=0;};
     std::map<Edge,Pair> paired;
