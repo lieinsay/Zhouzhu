@@ -268,7 +268,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     bool load_data(std::string &r_error);
     // 主线程：材质、径流，然后 loaded
     void install();
-    JobPool::Work tile_job(const TileKey &p_key) const;
+    JobPool::Work tile_job(const TileKey &p_key,bool p_parallel_body=false) const;
     JobPool::Work river_job(const RiverChunkKey &p_key, const IslandBodyWaterWindow *p_dirty = nullptr,bool p_parallel=false) const;
     void retarget(bool p_defer_jobs = false);
     void adopt(std::unique_ptr<TileArrays> p_tile);

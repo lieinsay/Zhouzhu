@@ -56,7 +56,6 @@ constexpr uint64_t RIVER_BUDGET_USEC = 2000; // 每帧最多花这么久挂水�
 constexpr double RIVER_RETARGET_M = 64.0; // 焦点挪了这么远才重新挑水面块
 constexpr double RIVER_SYNC_M = 1000.0; // 瞬移时这么近的水面块当场建好，远的照常排队
 constexpr double PREPARE_RADIUS_M = 80.0; // 瞬移时落点这么近的叶块当场建好
-constexpr double BODY_WATER_SYNC_M = 256.0;
 constexpr const char *RIVER_SHADER = "res://shaders/river.gdshader";
 constexpr const char *LAKE_SHADER = "res://shaders/lake.gdshader";
 constexpr const char *GROUND_SHADER = "res://shaders/ground.gdshader";
@@ -900,8 +899,11 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
         return; // 已经有了，或者焦点走远了
     }
     dirty_body_water_keys.erase(m.key.packed());
+    // 热编辑缓存至少容纳一块完整的 2 m 水面格。涨水时的湖面不应让
+    // 近处单格编辑掉回整块重算，其他块仍按离焦点的距离退场。
+    constexpr size_t full_grid_xyz=512/2*512/2*2*3*3;
     if (m.island_body_meshes && river_distance(m.key)<=512. &&
-            m.island_body_meshes->river.positions.size()+m.island_body_meshes->lake.positions.size()<=300'000)
+            m.island_body_meshes->river.positions.size()+m.island_body_meshes->lake.positions.size()<=full_grid_xyz)
         body_water_mesh_cache.insert_or_assign(m.key.packed(),CachedBodyWaterMesh{m.water_revision,m.island_body_meshes});
     else body_water_mesh_cache.erase(m.key.packed());
     const bool draw_river = !m.indices.is_empty() && river_material.is_valid();
@@ -1085,9 +1087,9 @@ Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
         const double level=water.has_source ? water.stage : bed;
         const double depth=water.depth;
         const bool wet=depth>=ISLAND_BODY_WET_DEPTH_M;
-        const bool lake=island_body_is_lake(sf);
+        const bool lake=water.lake>=0;
         const bool ephemeral=!lake && sf.reach_id>=0 && s->body->reaches[sf.reach_id].is_ephemeral;
-        const auto current=wet ? island_body_current(*s,sf) : IslandBodyCurrent{};
+        const auto current=wet && !lake ? island_body_current(*s,sf) : IslandBodyCurrent{};
         out["source_snapshot"]=true; out["island_body"]=true; out["source_calendar_day"]=s->calendar_day;
         out["bed"]=bed; out["natural_bed"]=sf.ground_y; out["level"]=level; out["land"]=land;
         out["depth"]=depth; out["wet"]=wet; out["lake"]=lake && wet; out["ephemeral"]=ephemeral; out["slope_runoff"]=false;
@@ -1265,7 +1267,7 @@ Dictionary GroupWorld::find_lake_near(double p_x, double p_z, double p_radius, d
     return out;
 }
 
-JobPool::Work GroupWorld::tile_job(const TileKey &p_key) const {
+JobPool::Work GroupWorld::tile_job(const TileKey &p_key,bool p_parallel_body) const {
     const WorldTerrain *t = &terrain;
     const TileLayout *l = &layout;
     const std::vector<int64_t> holes = wanted_holes(p_key); // 交活时的账：改过的块留洞
@@ -1275,9 +1277,9 @@ JobPool::Work GroupWorld::tile_job(const TileKey &p_key) const {
     const bool refresh=it!=tiles.end() && it->second.needs_surface_refresh && it->second.holes==holes;
     const bool keep_natural=p_key.level==layout.get_max_level() && terrain.has_island_body();
     const auto sources=terrain.island_body_sources();
-    return [t,l,p_key,holes,revision,cached,keep_natural,refresh,sources]() -> std::unique_ptr<JobResult> {
+    return [t,l,p_key,holes,revision,cached,keep_natural,refresh,sources,p_parallel_body]() -> std::unique_ptr<JobResult> {
         std::shared_ptr<const TileMesh> raw=cached;
-        if (!raw) raw=std::make_shared<TileMesh>(build_tile_mesh(*t,*l,p_key,holes,keep_natural));
+        if (!raw) raw=std::make_shared<TileMesh>(build_tile_mesh(*t,*l,p_key,holes,keep_natural,p_parallel_body));
         else if (refresh && sources) {
             auto recolored=std::make_shared<TileMesh>(*raw);
             update_tile_rain(*recolored,*sources);
@@ -1803,19 +1805,24 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius) {
             continue;
         }
         urgent_tiles.push_back(key);
-        const bool already_ready=std::any_of(tile_ready.begin(),tile_ready.end(),[&](const auto &m){
-            return m->key==key && m->water_revision==body_water_revision && m->holes==wanted_holes(key);
-        });
-        if (!already_ready) urgent.submit(job_key(JobKind::TILE,key.packed()),-2e6+tile_distance(layout,key,p_point.x,p_point.z),tile_job(key));
     }
     std::vector<RiverChunkKey> urgent_water;
     if (p_radius>0. && terrain.has_island_body()) for (const auto &key:river_chunk_keys) {
         const double d=river_distance(key);
-        if (d>BODY_WATER_SYNC_M || !island_body_water_keys.count(key.packed()) ||
+        // 碰撞准备范围内的水块随落脚同步，外围由已有流式队列补齐。
+        if (d>p_radius || !island_body_water_keys.count(key.packed()) ||
                 (river_nodes.count(key.packed()) && !dirty_body_water_keys.count(key.packed()))) continue;
         urgent_water.push_back(key);
         if (&urgent!=pool.get()) pool->cancel(job_key(JobKind::RIVER,river_id(key)));
         urgent.submit(job_key(JobKind::RIVER,river_id(key)),-2e6+d,river_job(key,nullptr,true));
+    }
+    // 先让水块启动子任务，再提交优先级更高的地皮采样，避免水块整个排到落脚碰撞之后。
+    for (const auto &key:urgent_tiles) {
+        const auto holes=wanted_holes(key);
+        const bool already_ready=std::any_of(tile_ready.begin(),tile_ready.end(),[&](const auto &m){
+            return m->key==key && m->water_revision==body_water_revision && m->holes==holes;
+        });
+        if (!already_ready) urgent.submit(job_key(JobKind::TILE,key.packed()),-2e6+tile_distance(layout,key,p_point.x,p_point.z),tile_job(key,true));
     }
     for (const auto &key:urgent_tiles) {
         const auto holes=wanted_holes(key);
@@ -1831,7 +1838,7 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius) {
         std::unique_ptr<JobResult> result = urgent.run_now(job_key(JobKind::TILE, key.packed()));
         if (!result || static_cast<TileArrays *>(result.get())->water_revision!=body_water_revision ||
                 static_cast<TileArrays *>(result.get())->holes!=holes) {
-            result = tile_job(key)();
+            result = tile_job(key,true)();
         }
         adopt(std::unique_ptr<TileArrays>(static_cast<TileArrays *>(result.release())));
     }

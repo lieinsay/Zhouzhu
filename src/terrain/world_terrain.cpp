@@ -75,6 +75,10 @@ double smooth01(double t) {
     return t * t * (3.0 - 2.0 * t);
 }
 
+float island_body_bank(const skyisle::island::ContinuousSurfaceSample &sf) {
+    return float(std::clamp((sf.chan_valley_w-0.12)/0.78,0.,1.));
+}
+
 } // namespace
 
 IslandBody island_body(const WorldIsland &p_island) {
@@ -273,23 +277,26 @@ TerrainSample WorldTerrain::sample_raw(double p_x, double p_z, bool p_query_stre
         s.lith=sf.bedrock_lith;
         s.rockwall=(sf.zone==4 || (sf.slope_deg>=26.5 && sf.soil_m<0.25)) ? float(std::max(1.,sf.slope_deg)) : 0.f;
         const double rock=1.-smooth01((sf.soil_m-0.08)/0.32);
-        const double gravel=(1.-rock)*std::clamp(std::max(sf.chan_valley_w,sf.alluvium_m/std::max(0.25,sf.soil_m)),0.,1.);
+        const double channel=smooth01((sf.chan_valley_w-0.88)/0.34);
+        const double talus=sf.surface_mat==skyisle::island::SUB_TALUS ? 0.35*smooth01((sf.talus_m-0.15)/0.45) : 0.;
+        const double gravel=(1.-rock)*std::max(channel,talus);
         s.source_surface={float(sf.nx),float(sf.ny),float(sf.nz),float(rock),float(gravel)};
-        s.bed=float(std::clamp((sf.chan_valley_w-0.85)/0.25,0.,1.));
-        s.bank=float(std::clamp((sf.chan_valley_w-0.25)/0.75,0.,1.));
+        s.bed=float(gravel);
+        s.bank=island_body_bank(sf);
         if (sf.land) {
             const double sat=std::clamp(ib->water.topsoil_saturation,0.,1.);
             const double drain=(sf.surface_mat==skyisle::island::SUB_TALUS || (s.rockwall>0 && rock>0.65)) ? 0.5 : 1.;
-            s.rain_site={float(drain),island_body_puddle_weight(sf,0.,1.),float(sf.reach_n_m),s.island,sf.reach_id,sf.ground_y,island_body_is_lake(sf)};
+            s.rain_site={float(drain),island_body_puddle_weight(sf,0.,1.),float(sf.reach_n_m),float(sf.reach_s_m),
+                s.island,sf.reach_id,sf.ground_y,island_body_is_lake(sf)};
             s.runoff_wetness=float(smooth01((sat-0.20)/0.80)*drain);
             // 地皮不消费 stream。只有合格的平坦残积土还须查水位以排除 Tier-1。
             const float dry_weight=island_body_puddle_weight(sf,0.,sat);
             if (!p_query_stream) {
                 island_body_refresh_rain(*ib,s.rain_site,p_x,p_z,s.runoff_wetness,s.puddle_weight);
             } else {
-                const double depth=ib->body->evaluate_continuous_water(p_x,p_z,sf,ib->water).second;
-                s.stream=depth>=ISLAND_BODY_WET_DEPTH_M && !island_body_is_lake(sf);
-                s.puddle_weight=depth<ISLAND_BODY_WET_DEPTH_M ? dry_weight : 0.f;
+                const auto water=island_body_water_at(*ib,p_x,p_z,sf,sf.ground_y);
+                s.stream=water.depth>=ISLAND_BODY_WET_DEPTH_M && water.lake<0;
+                s.puddle_weight=water.depth<ISLAND_BODY_WET_DEPTH_M ? dry_weight : 0.f;
             }
         }
         return s;
@@ -452,7 +459,7 @@ bool WorldTerrain::island_body_surface(double p_x, double p_z, const skyisle::is
     s.land=sf.land;
     s.top=sf.ground_y;
     s.bottom=sf.bottom_y;
-    s.bank=float(std::clamp((sf.chan_valley_w-0.25)/0.75,0.,1.));
+    s.bank=island_body_bank(sf);
     r_y=apply_surface_works(p_x,p_z,s).top+(sf.land && p_include_edits ? edit_delta(p_x,p_z) : 0.);
     return sf.land;
 }

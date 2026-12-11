@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 #include "world_lakes.h"
 #include "skyisle/island/island_body_3d.hpp"
 #include "skyisle/island/watershed_geometry.hpp"
@@ -13,6 +15,8 @@ struct IslandBodySnapshot {
     double chunk_m=512.;
     std::shared_ptr<const skyisle::island::IslandBody3D> body;
     skyisle::island::WaterMomentState water;
+    // 只按档案的天然最高湖水位建成，不跟随历日或水工。用来查旧湖框外的连通消落带。
+    skyisle::island::WaterMomentState natural_lake_flood;
     std::shared_ptr<const std::vector<skyisle::island::HydraulicNodeOverride>> overrides;
     std::vector<RiverChunkKey> water_chunks;
     // 源水位的保守平面上界，用于快速排除高出所有候选水位的陆地。
@@ -39,6 +43,7 @@ bool island_body_is_lake(const skyisle::island::ContinuousSurfaceSample &p_surf)
 struct IslandBodyWaterReading {
     double stage=0., depth=0., signed_depth=0.;
     bool has_source=false;
+    int lake=-1; // 胜出的等势湖面且其湖盆权重占优，否则为河道或过渡。
 };
 IslandBodyWaterReading island_body_water_at(const IslandBodySnapshot &p_snap,double p_x,double p_z,
         const skyisle::island::ContinuousSurfaceSample &p_surface,double p_bed);
@@ -58,6 +63,8 @@ struct IslandBodyWaterMeshes { RiverMesh river; LakeMesh lake; };
 void enable_island_body_mesh_workers();
 bool start_island_body_mesh_workers();
 void stop_island_body_mesh_workers();
+// 瞬移叶块的连续采样可并行，调用返回前收齐，各任务只写自己的行。
+void bake_island_body_rows(int p_rows,const std::function<void(int,int)> &p_sample);
 void append_island_body_water_meshes(const WorldTerrain &p_terrain, const IslandBodySnapshot &p_snap,
         const RiverChunkKey &p_key, const RiverMeshRules &p_rules, RiverMesh &r_river, LakeMesh &r_lake,
         const IslandBodyWaterWindow *p_window = nullptr);

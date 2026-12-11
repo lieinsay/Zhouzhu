@@ -114,6 +114,12 @@ GroundColor ground_color(const WorldTerrain &p_terrain, const TerrainSample &p_s
     const double bed=measured_cover?p_sample.source_surface[4]:(p_terrain.has_rivers()?std::clamp(double(p_sample.bed),0.0,1.0):0.);
     double bare = std::clamp(rock, 0.0, 1.0); // 露岩、河床不换季
     if (measured_cover) {
+        const double meadow=p_sample.soil_m>=0.f ? 0.42*p_sample.bank*(1.-bed) : 0.;
+        out=lerp(out,MEADOW,meadow);
+        herb+=meadow*(1.-herb);
+        field*=1.-meadow;
+        shrub*=1.-meadow;
+        forest*=1.-meadow;
         const double soil=std::max(0.,1.-rock-bed);
         out={float(soil*out.r+rock*exposed.r+bed*GRAVEL.r),float(soil*out.g+rock*exposed.g+bed*GRAVEL.g),
              float(soil*out.b+rock*exposed.b+bed*GRAVEL.b)};
@@ -348,7 +354,7 @@ std::vector<TileKey> TileLayout::select(double p_focus_x, double p_focus_z, doub
 }
 
 TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layout, const TileKey &p_key,
-        const std::vector<int64_t> &p_holes,bool p_keep_natural) {
+        const std::vector<int64_t> &p_holes,bool p_keep_natural,bool p_parallel_body) {
     constexpr int N = TileLayout::CELLS;
     constexpr int W = N + 3; // 节点 -1 … N+1：外面多一圈，好判断块边上的崖与算法线
     TileMesh mesh;
@@ -359,11 +365,15 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
 
     std::vector<TerrainSample> s(size_t(W) * W);
     auto at = [&](int i, int j) -> TerrainSample & { return s[size_t(i + 1) * W + size_t(j + 1)]; };
-    for (int i = -1; i <= N + 1; i++) {
-        for (int j = -1; j <= N + 1; j++) {
-            at(i, j) = p_terrain.sample(mesh.origin_x + j * step, mesh.origin_z + i * step,false);
+    const auto sample_rows=[&](int first,int end) {
+        for (int row=first;row<end;++row) {
+            const int i=row-1;
+            for (int j=-1;j<=N+1;++j)
+                at(i,j)=p_terrain.sample(mesh.origin_x+j*step,mesh.origin_z+i*step,false);
         }
-    }
+    };
+    if (p_parallel_body && leaf && p_terrain.has_island_body()) bake_island_body_rows(W,sample_rows);
+    else sample_rows(0,W);
     const auto sources=p_terrain.island_body_sources();
     const auto has_body=[&](int id){return sources && sources->count(id)!=0;};
     const bool cache_edit=p_keep_natural && leaf && std::any_of(s.begin(),s.end(),[](const auto &q){return q.soil_m>=0.f;});

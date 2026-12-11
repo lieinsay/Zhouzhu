@@ -84,7 +84,7 @@ struct TileMesh {
 // p_holes：叶块里改过的块（EditGrid::chunk_key，见 tile_edit_chunks）——这些块里实心粗格的顶面与块边的裙边不出，由补丁（build_edit_patch）画；
 // 崖壁、岛底照出。粗块不看它
 TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layout, const TileKey &p_key,
-        const std::vector<int64_t> &p_holes = {}, bool p_keep_natural = false);
+        const std::vector<int64_t> &p_holes = {}, bool p_keep_natural = false, bool p_parallel_body = false);
 void filter_tile_edit_mesh(const TileMesh &p_natural,const std::vector<int64_t> &p_holes,
         std::vector<int32_t> &r_indices,std::vector<float> &r_collision,bool p_make_collision=true);
 void update_tile_rain(TileMesh &r_mesh,const IslandBodySources &p_sources);

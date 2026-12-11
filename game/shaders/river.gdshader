@@ -48,11 +48,12 @@ varying float v_fall;
 varying float v_speed;
 varying float v_ice;
 varying vec2 v_ripple_uv;
-varying flat vec2 v_current;
+varying vec2 v_current;
 
 void vertex() {
 	bool snapshot_face = source_snapshot || CUSTOM1.w > 0.5;
-	v_snapshot = snapshot_face ? 1.0 : 0.0;
+	bool island_snapshot = snapshot_face && CUSTOM2.z > 1.5;
+	v_snapshot = island_snapshot ? 2.0 : (snapshot_face ? 1.0 : 0.0);
 	v_slope_runoff = CUSTOM1.w > 1.5 ? 1.0 : 0.0;
 	float bed = CUSTOM0.x;
 	float bank_depth = max(CUSTOM0.y, 1e-4);
@@ -94,7 +95,8 @@ void vertex() {
 	v_current = snapshot_face && CUSTOM2.z > 0.5 ? CUSTOM2.xy : vec2(0.0);
 	v_fall = CUSTOM1.y;
 	float ice_index = wx_elev_row(bed, 0).g;
-	float freeze = bank_depth < ice_small_depth ? 8.0 : 20.0;
+	float river_freeze = bank_depth < ice_small_depth ? 8.0 : 20.0;
+	float freeze = island_snapshot ? mix(8.0, river_freeze, smoothstep(0.02, 0.22, length(v_current))) : river_freeze;
 	v_ice = smoothstep(freeze - 2.0, freeze + 2.0, ice_index) * (1.0 - CUSTOM1.y);
 	v_speed = CUSTOM1.z * (0.5 + flow) * (1.0 - v_ice);
 	vec3 flat_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -108,7 +110,8 @@ void vertex() {
 void fragment() {
 	float resolution = v_snapshot > 0.5 ? v_render_resolution : 2.0 * 1.1920929e-7 * max(1.0, v_world_scale);
 	float cutoff = (source_rivers || v_snapshot > 0.5) ? resolution : max(resolution, wet_depth);
-	if (v_depth <= cutoff || abs(v_lateral) > v_half) {
+	bool snapshot_surface = v_snapshot > 0.5 && v_slope_runoff <= 0.5;
+	if (!snapshot_surface && (v_depth <= cutoff || abs(v_lateral) > v_half)) {
 		discard;
 	}
 	float ripple = water_ripple_fade(v_ripple_uv.x, v_ripple_uv.y) * (1.0 - v_ice);
@@ -117,14 +120,18 @@ void fragment() {
 	float visibility = water_contact_visibility(gap, v_world_scale, VERTEX);
 	if (visibility <= 0.0) discard;
 	if (v_snapshot > 0.5) {
+		bool island_snapshot = v_snapshot > 1.5;
 		vec2 current = v_current * (1.0 - v_ice);
-		float a = fract(TIME * 0.5), b = fract(a + 0.5);
+		float flow_blend = smoothstep(0.02, 0.30, length(current));
+		float amp = island_snapshot ? ripple * mix(0.5, 1.0, flow_blend) : ripple;
+		float phase = island_snapshot ? water_time * 0.35 : 0.0;
+		float a = fract((island_snapshot ? water_time : TIME) * 0.5), b = fract(a + 0.5);
 		vec2 uv_a = v_ripple_uv - current * (2.0 * a);
 		vec2 uv_b = v_ripple_uv - current * (2.0 * b);
-		vec2 slope_a = 2.0 * water_ripple_map(uv_a.x, uv_a.y, 0.0, ripple).xy - vec2(1.0);
-		vec2 slope_b = 2.0 * water_ripple_map(uv_b.x, uv_b.y, 0.0, ripple).xy - vec2(1.0);
+		vec2 slope_a = 2.0 * water_ripple_map(uv_a.x, uv_a.y, phase, amp).xy - vec2(1.0);
+		vec2 slope_b = 2.0 * water_ripple_map(uv_b.x, uv_b.y, phase, amp).xy - vec2(1.0);
 		vec2 slope = mix(slope_a, slope_b, abs(2.0 * a - 1.0));
-		NORMAL_MAP = water_finite_ripple(slope, v_depth);
+		NORMAL_MAP = water_finite_ripple(slope, island_snapshot ? trans.a : v_depth);
 	} else {
 		vec2 slope = 2.0 * water_ripple_map(v_ripple_uv.x, v_ripple_uv.y, water_time * v_speed, ripple).xy - vec2(1.0);
 		NORMAL_MAP = water_finite_ripple(slope, min(v_depth, trans.a));
@@ -143,7 +150,7 @@ void fragment() {
 	ALBEDO = mix(albedo, ice_color, v_ice);
 	EMISSION = emission * (1.0 - v_ice);
 	ALPHA = v_slope_runoff > 0.5 ? sheet_alpha : mix(sheet_alpha * (1.0 - v_fall * v_fall), 1.0, v_ice);
-	if (resolution > 0.0) {
+	if (!snapshot_surface && resolution > 0.0) {
 		ALPHA *= smoothstep(resolution, 2.0 * resolution, v_depth);
 	}
 	ALPHA *= visibility;

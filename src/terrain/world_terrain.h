@@ -58,7 +58,7 @@ IslandBody island_body(const WorldIsland &p_island);
 double island_lowest(const WorldIsland &p_island, const IslandBody &p_body);
 
 struct TerrainRainSite {
-    float drain=0.f, puddle_capacity=0.f, reach_cross=0.f;
+    float drain=0.f, puddle_capacity=0.f, reach_cross=0.f, reach_arc=0.f;
     int island=-1, reach=-1;
     double natural_top=0.;
     bool lake=false;

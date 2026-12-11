@@ -14370,6 +14370,17 @@
       "chain": "island-terrain-review",
       "nodes": ["island-terrain-view","island-water-view","island-watershed-source","skyisle-core"],
       "info": {"created":[],"reused":["island-water-view"],"updated":["island-terrain-view","island-watershed-source","skyisle-core"]}
+    },
+    {
+      "id": "e148",
+      "type": "extend",
+      "date": "2026-12-11",
+      "title": "在 6068 独立样板还原河湖共面、湿草甸与天然消落带",
+      "summary": "删除游戏端手抄水位，改用同源 ZIB1 连续水面。河湖边界逐顶点接静水，干冲积漫滩保留草本季相，近远乔木让开不依赖历日的天然涨水带。回归范围为 6068 岛 1 的 30 湖及全部登记河湖口、两处玩家窗口、80 米瞬移和单格挖掘。正式发布包不变，可见画面仍待玩家目视。",
+      "commits": "生成器 139435f、b6d19b5",
+      "chain": "island-terrain-review",
+      "nodes": ["island-terrain-view","island-water-view","island-watershed-source","skyisle-core","world-map","terrain-tile-ground","scatter-stream","terrain-tile-patch"],
+      "info": {"created":[],"reused":["island-water-view","island-watershed-source"],"updated":["island-terrain-view","skyisle-core","world-map","terrain-tile-ground","scatter-stream","terrain-tile-patch"]}
     }
   ],
   "aliases": {

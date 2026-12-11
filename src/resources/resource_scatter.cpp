@@ -535,8 +535,9 @@ std::vector<ScatterItem> ResourceScatter::far_trees(int p_ix, int p_iz, double p
             if (roll >= std::min(1.0, trees)) {
                 continue;
             }
-            const auto s=ground.scatter_ground(x,z,false);
-            if (!s.land || s.shore < rules.min_shore_m + p_step_m) {
+            const bool continuous=terrain->has_island_body_at(grid.island[cell]);
+            const auto s=ground.scatter_ground(x,z,continuous);
+            if (!s.land || s.shore < rules.min_shore_m + p_step_m || s.water!=WaterKind::NONE || s.floodplain) {
                 continue;
             }
             const int id = grid.patch_cell(cell);

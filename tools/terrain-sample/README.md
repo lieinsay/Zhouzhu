@@ -263,10 +263,13 @@ $py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
 
 ```powershell
 & "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe" -B tools/terrain-sample/prepare_body3d_game.py
+& "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe" -B tools/terrain-sample/register_body3d_web.py
 & "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe" -B tools/terrain-sample/verify_body3d_game.py
 ```
 
-验证前按 [Rider 编译说明](../../docs/BUILD-RIDER.md) 构建 `zhouzhu` 与 `zhouzhu_core_tests`，确认 Ninja 记录的 MSVC 依赖前缀与编译环境语言一致。核心定向键为 `island_body_view watershed_view terrain_tiles terrain_seams earthworks map_image dev_manual`。
+验证前按 [Rider 编译说明](../../docs/BUILD-RIDER.md) 构建 `zhouzhu` 与 `zhouzhu_core_tests`，确认 Ninja 记录的 MSVC 依赖前缀与编译环境语言一致。全岛核心回归使用 `cmake-build-debug/zhouzhu_core_tests.exe "[island_body]"`。换档时清空独立样板的 `views-water` 与 `views-terrain3d` 旧缓存文件。
+
+全岛回归由源档登记各湖的中心、岸线及框外涨水点，每条登记的入湖与出湖河段都有独立断面，另覆盖两处反馈窗口。水深至少 0.12 m 的源探针只允许被一张游戏水面覆盖。核心额外核对共享边流速和切线、实际地面顶点的草本季相，并在第 72、85、94 天水情下检查湖岸与截图窗口的散点，要求无水下乔木且跨日下标不变。无头场景再检查实挂网格和地面，不需要打开可见窗口。
 
 无头报告位于 `build/island-body-6068/game_verify_report.json`。三站使用游戏完整的 80 米同步碰撞准备范围，另查四周 ±36 米的碰撞就绪。单站同步耗时不得达 250 ms，单格挖掘不得达 35 ms。报告也记录逆向换日时的碰撞体和水面保留、窄溪实际入网、超量程水工拒绝，以及挖深 30 米后没有地表水源的台地仍然无水。原固定台地点的山脊凸量为约 0.081 米，按新的 0.03 米门槛保持无雨洼。雨洼使用制包时同源实测的相邻低渗微凹点。
 

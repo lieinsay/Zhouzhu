@@ -16,7 +16,7 @@ SOURCE = ROOT / "build/reach-review-6068/both-6m/groups/6068"
 OUTPUT = WORK / "game/groups/6068"
 OPENING = 85.3125
 # 审查使用的确切档案。源目录可能有同群同岛的其他试算，身份字段相同也要校验档案。
-BODY_SHA256 = "080a57ee03cddd6117ade49a640e1eeaa4aa1474a4a9d6c0bc8baf29ac23a2c8"
+BODY_SHA256 = "baceb88affb7cca3ddfe92ccafe4c63d88a41b646ec641c6757ab8d40a8049f3"
 
 
 def load_source():
@@ -136,18 +136,23 @@ def select_points(body, states, neighbor, origin):
                     natural_bed=body.sample_surface(x, z)["ground_y"])
 
     reaches = {r["id"]: r for r in summary["reaches"]}
-    metrics = [m for m in body.measure_deep_reaches(rain, 3.)
-               if reaches[m["reach_id"]]["is_main_stem"] and m["max_continuous_len_m"] > 0]
-    for m in sorted(metrics, key=lambda a: a["peak_depth_m"], reverse=True):
-        cx, cz = m["center"]
-        candidates = [(cx, cz), *scan_around(cx, cz, (.5, 1., 2., 3.), 16)]
-        pool = max(candidates, key=lambda p: wet(*p)["depth_m"])
-        water = wet(*pool)
-        offset = bank(pool, range(4, 17), water["stage_m"])
-        if offset is not None and water["depth_m"] > 3. and wet(*pool, dry)["depth_m"] > 2.8:
+    pools = []
+    for reach in reaches.values():
+        if not reach["is_main_stem"]:
+            continue
+        for x, z, *_ in reach["stations"]:
+            p = float(x), float(z)
+            water = wet(*p)
+            sf = body.sample_surface(*p)
+            if (water["lake_id"] < 0 and sf["chan_valley_w"] > sf["lake_basin_w"] and
+                    water["depth_m"] > 3. and wet(*p, dry)["depth_m"] > 2.8):
+                pools.append((water["depth_m"], reach["id"], p, water["stage_m"]))
+    for _, reach_id, pool, stage in sorted(pools, reverse=True):
+        offset = bank(pool, range(4, 33), stage)
+        if offset is not None:
             break
     else:
-        raise ValueError("找不到同时满足跨日深度和 4～16 m 干岸条件的主河深潭")
+        raise ValueError("找不到同时满足跨日深度和 4～32 m 干岸条件的主河深潭")
     deep_point = station("主河3m+独立深潭", pool, offset, 200.)
 
     # 沿实测岸环寻找伸进湿面的干地，三面有水、后方有陆，拒绝凸岸和湖心孤点。
@@ -162,11 +167,13 @@ def select_points(body, states, neighbor, origin):
         if wet(*lp)["depth_m"] <= .5:
             continue
         peninsula = None
-        for a, b in lake["shoreline"][::max(1, len(lake["shoreline"])//400)]:
-            a, b = float(a), float(b)
+        shore = lake["shoreline"][::max(1, len(lake["shoreline"])//160)]
+        shore_points = ((a, b) for xz in shore for a, b in [
+            tuple(map(float, xz)), *scan_around(*map(float, xz), (3, 8, 16, 24, 40), 8)])
+        for a, b in shore_points:
             if not body.sample_surface(a, b)["land"] or wet(a, b)["signed_depth_m"] > -.15:
                 continue
-            for d in (8., 16., 24., 40.):
+            for d in (8., 16., 24., 40., 64.):
                 for i in range(8):
                     tx, tz = math.cos(i*math.pi/4), math.sin(i*math.pi/4)
                     if not (lake_at(a+d*tx,b+d*tz,lid) and lake_at(a-d*tz,b+d*tx,lid)
@@ -225,32 +232,38 @@ def select_points(body, states, neighbor, origin):
         raise ValueError("找不到带安全落脚位置的裸岩陡崖")
 
     ephemeral = None
+    narrow = None
     for r in (r for r in summary["reaches"] if r["is_ephemeral"]):
-        for x,z,*_ in r["stations"]:
+        for x,z,_,width,*_ in r["stations"]:
             p=(float(x),float(z))
             s=body.sample_surface(*p)
             d=wet(*p)["depth_m"]
             if s["reach_id"]==r["id"] and s["lake_id"]<0 and wet(*p,dry)["depth_m"]==0 and d>=.08:
                 if ephemeral is None or d>ephemeral[0]:
                     ephemeral=(d,*p)
+                if d>.2 and width<2. and (narrow is None or (width,-d)<narrow[:2]):
+                    narrow=(float(width),-d,*p)
     if ephemeral is None:
         raise ValueError("源岛没有符合枯水干涸、暴雨起流的山溪点")
+    if narrow is None:
+        raise ValueError("源岛没有亚 2 m 宽且暴雨水深超过 0.2 m 的山溪断面")
 
-    edit = None
+    edit = untouched = None
     # 挑真实的 1 m 编辑格中心，既能挖入水位，也有紧邻着的常流水线。
     feet = [(origin[0]+math.floor(pool[0]-origin[0])+i+.5, origin[1]+math.floor(pool[1]-origin[1])+j+.5)
-            for j in range(-15,16) for i in range(-15,16)]
+            for j in range(-32,33) for i in range(-32,33)]
     for a,b in sorted(feet,key=lambda p: math.dist(p,pool)):
         s=body.sample_surface(a,b)
         w=wet(a,b)
-        if s["land"] and -.9 <= w["signed_depth_m"] <= -.12 and any(
-                wet(a+i,b+j)["depth_m"]>=.08 for i,j in ((1,0),(-1,0),(0,1),(0,-1))):
+        neighbors = [(a+i,b+j) for i,j in ((1,0),(-1,0),(0,1),(0,-1)) if wet(a+i,b+j)["depth_m"]>=.08]
+        if s["land"] and -.9 <= w["signed_depth_m"] <= -.12 and neighbors:
             edit=[a,b]
+            untouched=list(neighbors[0])
             break
     if edit is None:
         raise ValueError("找不到紧邻深潭、可用地形编辑连水的低岸格")
 
-    dam_reach=reaches[m["reach_id"]]
+    dam_reach=reaches[reach_id]
     st=dam_reach["stations"]
     nearest=min(range(len(st)),key=lambda i: math.dist(pool,st[i,:2]))
     dam=min(nearest+2,len(st)-1)
@@ -308,12 +321,87 @@ def select_points(body, states, neighbor, origin):
             break
     if puddle is None:
         raise ValueError("台地附近没有满足新微凹、坡度和残积土条件的可测雨洼")
-    probes=dict(peninsula=peninsula, terrace=terrace, puddle=puddle, ephemeral=list(ephemeral[1:]), edit=edit,
-                narrow=[32193.93,-26406.92],
+    probes=dict(peninsula=peninsula, terrace=terrace, puddle=puddle, ephemeral=list(ephemeral[1:]), edit=edit, untouched=untouched,
+                narrow=list(narrow[2:]),
                 dam=dict(reach_id=dam_reach["id"],station_id=dam,crest_elev_m=dam_crest,probe=dam_probe),
                 cliff_geology_y=ground["rock_y"]-.15, cavity=cavity, strata=list(material_probes.values()),
                 nonzero_macro_strata=len(strata), neighbor=neighbor)
     return [deep_point,lake_point,cliff_point],probes
+
+
+def regression_points(body, rain, origin):
+    """Probe unrounded source geometry, independent of game mesh and scatter."""
+    summary = body.summary()
+
+    def reading(x, z):
+        w = body.evaluate_water_at(x, z, rain)
+        return [x, z, w["stage_m"], w["depth_m"]]
+
+    def unique_wet(points):
+        return [p for p in {tuple(p[:2]): p for p in points}.values() if p[3] >= .12]
+
+    lakes, mouths = [], []
+    for lk in summary["lakes"]:
+        x, z = lk["center"]
+        candidates = [reading(x, z), *(reading(a,b) for a,b in scan_around(x,z,(8,24,60),8))]
+        shore = lk["shoreline"]
+        scatter_shores = []
+        for k in range(0, len(shore), max(1, math.ceil(len(shore)/16))):
+            a, b = map(float, shore[k])
+            dx, dz = shore[(k+1)%len(shore)] - shore[k-1]
+            norm = math.hypot(dx,dz)
+            if norm <= 0:
+                continue
+            scatter_shores.append([a,b])
+            candidates.extend(reading(a-dz/norm*d,b+dx/norm*d) for d in (-48,-16,-4,0,4,16,48))
+        west,north,east,south = lk["bounds"]
+        outer = []
+        for d in (3., 8., 16., 32., 64.):
+            perimeter = [(x,north+j*8) for x in (west-d,east+d) for j in range(math.ceil((south-north)/8)+1)]
+            perimeter += [(west+i*8,z) for z in (north-d,south+d) for i in range(math.ceil((east-west)/8)+1)]
+            for x,z in perimeter:
+                w = body.evaluate_water_at(x,z,rain)
+                if w["depth_m"]>=.12 and w["lake_id"]==lk["id"]:
+                    outer.append([x,z,w["stage_m"],w["depth_m"]])
+        lakes.append(dict(id=lk["id"], water=unique_wet(candidates), outer=outer, shore=scatter_shores))
+
+    for reach in summary["reaches"]:
+        st = reach["stations"]
+        for end in ("into_lake", "from_lake"):
+            if reach[end] < 0:
+                continue
+            edge = st[::-1] if end == "into_lake" else st
+            candidates = []
+            for a,b in zip(edge[:9],edge[1:10]):
+                dx,dz = b[:2]-a[:2]
+                norm = math.hypot(dx,dz)
+                if norm <= 0:
+                    continue
+                x,z = (a[:2]+b[:2])*0.5
+                half = max(float(a[3]),float(b[3]))*.5
+                candidates.extend(reading(float(x-dz/norm*d),float(z+dx/norm*d)) for d in (-half,-.5*half,0,.5*half,half))
+            mouths.append(dict(reach=reach["id"], lake=reach[end], end=end, tested=len(candidates),
+                               water=unique_wet(candidates)))
+            if not mouths[-1]["water"]:
+                mouths[-1]["dry"]=[p[:2] for p in candidates]
+
+    windows = []
+    for x,z in ((23460.,-33630.), (28970.,-37230.)):
+        water, meadow = [], []
+        # 四周 192 m 同时覆盖镜头附近的水与干岸，地面断言用实际 2 m 格点。
+        for j in range(-192,193,8):
+            for i in range(-192,193,8):
+                px = origin[0] + 2*round((x+i-origin[0])/2)
+                pz = origin[1] + 2*round((z+j-origin[1])/2)
+                p = reading(px,pz)
+                if p[3] >= .12:
+                    water.append(p)
+                else:
+                    sf = body.sample_surface(px,pz)
+                    if p[3]==0. and .12<sf["chan_valley_w"]<.88 and sf["alluvium_m"]>.10 and sf["soil_m"]>.4:
+                        meadow.append([px,pz])
+        windows.append(dict(center=[x,z],water=water,meadow=meadow))
+    return dict(lakes=lakes,mouths=mouths,windows=windows)
 
 
 def main():
@@ -326,7 +414,8 @@ def main():
     world["hydro"]=dict(island_body_version=1,island_body_islands=[1],
                         watershed_calendar_day=OPENING,watershed_weather_rim_m=rim)
     survey=dict(node=6068,island=1,island_sha1=stamp["run"]["island_sha1"],replace_stations=True,
-                points=stations,probes=probes,source_sha256=hashlib.sha256(raw).hexdigest(),native_timing=timing)
+                points=stations,probes=probes,source_sha256=hashlib.sha256(raw).hexdigest(),native_timing=timing,
+                regression=regression_points(body,states[85],origin))
     if not OUTPUT.resolve().is_relative_to(WORK.resolve()):
         raise ValueError("输出越过独立样板目录")
     water=OUTPUT/"watershed"
@@ -340,6 +429,21 @@ def main():
     (OUTPUT/"terrain.bin").write_bytes(terrain)
     for name,data in (("world.json",world),("terrain_review.json",survey)):
         (OUTPUT/name).write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    # 核心测试无需 Godot 或 JSON 依赖，从同一源坐标读探针并独立重求源水位。
+    tests = [("pool",stations[0]["x"],stations[0]["z"]),
+             ("lake",stations[1]["x"],stations[1]["z"])]
+    tests.extend((name,*probes[name]) for name in ("edit","untouched","narrow"))
+    tests.append(("dam_control",probes["dam"]["reach_id"],probes["dam"]["station_id"]))
+    reg=survey["regression"]
+    for kind,groups in (("lake",reg["lakes"]),("mouth",reg["mouths"]),("window",reg["windows"])):
+        for i,group in enumerate(groups):
+            tests.extend((f"{kind}_{i}",*p[:2]) for p in group["water"]+group.get("outer",[]))
+    tests.extend(("shore",*p) for lk in reg["lakes"] for p in lk["shore"])
+    for i,mouth in enumerate(reg["mouths"]):
+        tests.extend((f"dry_mouth_{i}",*p) for p in mouth.get("dry",[]))
+    tests.extend(("window_center",*w["center"]) for w in reg["windows"])
+    tests.extend(("meadow",*p) for w in reg["windows"] for p in w["meadow"])
+    (OUTPUT/"body3d_probes.tsv").write_text("".join(f"{name}\t{x:.12g}\t{z:.12g}\n" for name,x,z in tests),"utf-8")
     print(OUTPUT)
     print(json.dumps(dict(points=stations,probes=probes,timing=timing),ensure_ascii=False))
 

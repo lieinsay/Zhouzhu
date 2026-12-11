@@ -353,9 +353,10 @@ Dictionary WorldMap::get_water_reading(double x,double z) const {
         const auto sf=s->body->sample_surface(x,z);
         double bed=0.;
         if (!body_terrain->island_body_surface(x,z,sf,bed)) return result;
-        const double depth=island_body_water_at(*s,x,z,sf,bed).depth;
+        const auto water=island_body_water_at(*s,x,z,sf,bed);
+        const double depth=water.depth;
         const bool wet=depth>=ISLAND_BODY_WET_DEPTH_M;
-        const bool lake=island_body_is_lake(sf);
+        const bool lake=water.lake>=0;
         const bool ephemeral=!lake && sf.reach_id>=0 && s->body->reaches[sf.reach_id].is_ephemeral;
         result["bed_m"]=bed; result["depth_m"]=depth; result["mapped"]=wet;
         result["source_calendar_day"]=s->calendar_day;

@@ -42,16 +42,25 @@ func ray(p: Vector3, player: Node3D) -> Dictionary:
 	return player.get_world_3d().direct_space_state.intersect_ray(q)
 
 
-func water_mesh_covers(p: Array) -> bool:
+func water_chunk(p: Array) -> Vector2i:
+	return Vector2i(floori(float(p[0]) / 512.0), floori(float(p[1]) / 512.0))
+
+
+func water_surfaces(chunk: Vector2i) -> Array:
+	var node := world.get_node_or_null("River_%d_%d" % [chunk.x, chunk.y]) as MeshInstance3D
+	var surfaces := []
+	if node and node.mesh:
+		for surface in node.mesh.get_surface_count():
+			surfaces.append(node.mesh.surface_get_arrays(surface))
+	return surfaces
+
+
+func water_mesh_hits(p: Array, chunk: Vector2i, surfaces: Array) -> Vector2:
 	var x := float(p[0])
 	var z := float(p[1])
-	var chunk := Vector2i(floori(x / 512.0), floori(z / 512.0))
-	var node := world.get_node_or_null("River_%d_%d" % [chunk.x, chunk.y]) as MeshInstance3D
-	if not node or not node.mesh:
-		return false
 	var point := Vector2(x - chunk.x * 512.0, z - chunk.y * 512.0)
-	for surface in node.mesh.get_surface_count():
-		var arrays := node.mesh.surface_get_arrays(surface)
+	var hits := Vector2.ZERO
+	for arrays in surfaces:
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		for i in range(0, indices.size(), 3):
@@ -61,10 +70,122 @@ func water_mesh_covers(p: Array) -> bool:
 			var av := Vector2(a.x,a.z)
 			var bv := Vector2(b.x,b.z)
 			var cv := Vector2(c.x,c.z)
-			if (bv-av).cross(cv-av) <= 0.0000001:
+			var area := (bv-av).cross(cv-av)
+			if area <= 0.0000001:
 				continue
-			if minf((bv-av).cross(point-av), minf((cv-bv).cross(point-bv), (av-cv).cross(point-cv))) >= -0.00001:
-				return true
+			var u := (cv-bv).cross(point-bv)
+			var v := (av-cv).cross(point-cv)
+			var w := (bv-av).cross(point-av)
+			# 半开边归属，普通相邻三角形共边只计算一次。
+			if owns_edge(u,bv,cv) and owns_edge(v,cv,av) and owns_edge(w,av,bv):
+				hits.x += 1
+				hits.y = (a.y*u+b.y*v+c.y*w)/area
+	return hits
+
+
+func owns_edge(side: float, a: Vector2, b: Vector2) -> bool:
+	return side > 0.00001 or (absf(side) <= 0.00001 and (a.y < b.y or (a.y == b.y and a.x < b.x)))
+
+
+func water_mesh_covers(p: Array) -> bool:
+	var k := water_chunk(p)
+	return water_mesh_hits(p,k,water_surfaces(k)).x > 0
+
+
+func verify_island_mesh(regression: Dictionary) -> void:
+	var blocks := {}
+	var sources := [regression.lakes, regression.mouths, regression.windows]
+	var wet_mouths := 0
+	var dry_mouths := 0
+	var outer_count := 0
+	for kind in sources.size():
+		for entry in sources[kind]:
+			var wet: Array = entry.water
+			if kind == 1:
+				wet_mouths += int(not wet.is_empty())
+				dry_mouths += int(wet.is_empty())
+				if wet.is_empty():
+					check(entry.dry.size() == entry.tested and entry.tested > 0, "空的河湖口没有抽到源断面")
+					for p: Array in entry.dry:
+						check(water(p).get("depth",1.) < .12, "空河湖口在游戏端显示成湿点")
+			else:
+				check(not wet.is_empty(), "湖盆或截图区缺少湿点")
+			var stride := maxi(1, ceili(float(wet.size()) / (48.0 if kind == 2 else 8.0)))
+			var selected := []
+			for i in range(0, wet.size(), stride):
+				selected.append(wet[i])
+			if kind == 0:
+				selected.append_array(entry.outer)
+				outer_count += entry.outer.size()
+			for p: Array in selected:
+				var key := water_chunk(p)
+				if not blocks.has(key):
+					blocks[key] = []
+				blocks[key].append([p,kind == 2])
+	check(not regression.lakes.is_empty() and wet_mouths > 0 and regression.windows.size() == 2,
+		"全岛湖盆、河湖口或截图窗口测点不完整")
+	var checked := 0
+	var missing := 0
+	var overlap := 0
+	var worst_stage := 0.0
+	var worst_window_stage := 0.0
+	for k in blocks:
+		var points: Array = blocks[k]
+		var first: Array = points[0][0]
+		if water_surfaces(k).is_empty():
+			world.prepare_at(Vector3(first[0],world.get_surface_height(first[0],first[1]),first[1]),0.01)
+		var surfaces := water_surfaces(k)
+		for entry in points:
+			var p: Array = entry[0]
+			var sample := water(p)
+			var hits := water_mesh_hits(p,k,surfaces)
+			var stage_error := absf(sample.get("level",0.)-float(p[2]))
+			check(sample.get("depth",0.) >= .12-0.000001 and stage_error < .001,
+				"点查偏离上游湿点 %.3f, %.3f" % [p[0],p[1]])
+			missing += int(hits.x == 0)
+			overlap += int(hits.x > 1)
+			if hits.x == 1:
+				var error := absf(hits.y-float(p[2]))
+				worst_stage = maxf(worst_stage,error)
+				if entry[1]:
+					worst_window_stage = maxf(worst_window_stage,error)
+			checked += 1
+	# 干漫滩验收读实际挂载的地面颜色通道，非点查重新计算的权重。
+	var grass := 0
+	var grass_total := 0
+	for entry in regression.windows:
+		for p: Array in entry.meadow:
+			var h := world.get_surface_height(p[0],p[1])
+			world.prepare_at(Vector3(p[0],h,p[1]),0.01)
+			grass_total += 1
+			grass += int(water(p).get("depth",1.) == 0. and meadow_vertex(Vector3(p[0],h,p[1])))
+	check(missing == 0 and overlap == 0, "实挂河湖网格 %d 点缺水、%d 点重叠" % [missing,overlap])
+	check(worst_window_stage < .5, "截图窗口的实挂网格出现脱离源水位的断崖")
+	check(grass_total > 0 and grass == grass_total, "实际地面网格的干漫滩缺少季相草本")
+	results.island_regression = {"lakes":regression.lakes.size(),"wet_mouths":wet_mouths,"dry_mouths":dry_mouths,
+		"blocks":blocks.size(),"wet_points":checked,"outer_lake_points":outer_count,"uncovered":missing,"overlap":overlap,
+		"mesh_stage_error_m":worst_stage,"window_stage_error_m":worst_window_stage,
+		"meadow_points":grass,"meadow_candidates":grass_total}
+
+
+func meadow_vertex(p: Vector3) -> bool:
+	for tile in world.get_children():
+		if not str(tile.name).begins_with("Tile_"):
+			continue
+		var local: Vector3 = tile.to_local(p)
+		for child in tile.get_children():
+			if not child is MeshInstance3D or not child.mesh:
+				continue
+			var box: AABB = child.mesh.get_aabb().grow(.002)
+			if not box.has_point(local):
+				continue
+			var arrays: Array = child.mesh.surface_get_arrays(0)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var season: PackedByteArray = arrays[Mesh.ARRAY_CUSTOM0]
+			var surface: PackedByteArray = arrays[Mesh.ARRAY_CUSTOM1]
+			for i in verts.size():
+				if verts[i].distance_squared_to(local) < .000004 and season[4*i] > 0 and surface[4*i+1] < 64:
+					return true
 	return false
 
 
@@ -185,7 +306,7 @@ func run() -> void:
 			check(creek.get("ephemeral",false) and creek.get("depth",0.) >= .08 and creek.get("wet",false), "大雨日山溪未起流")
 		if day == 94:
 			check(pond.get("total_outflow_m3s",0.) > 0. and is_finite(creek.get("depth",NAN)) and
-				pond.get("total_outflow_m3s",INF) < results.days["85"].pool.total_outflow_m3s, "退水日出流未回落")
+				creek.get("depth",INF) < results.days["85"].creek.depth, "退水日山溪水深未回落")
 		var sample := {"day":day,"prepare_ms":elapsed,"creek":creek,"pool":pond,"terrace":terrace}
 		results.sequence.append(sample)
 		if not results.days.has(str(day)):
@@ -199,7 +320,7 @@ func run() -> void:
 	var wait_ms := (Time.get_ticks_usec()-wait_started)/1000.
 	check(prepared and int(prepared.get_meta("water_revision",-1))>=needed_revision,"挖掘前当前历日的天然水块没有流式挂载")
 	var initial := water(e)
-	var untouched := Vector3(25447.29,0,-28034.33)
+	var untouched := Vector3(probes.untouched[0],0,probes.untouched[1])
 	var before_collision := ray(untouched,player)
 	var start_edit := Time.get_ticks_usec()
 	check(world.set_edit_step_at(e[0],e[1],-6), "下挖 3 m 未接受")
@@ -241,7 +362,7 @@ func run() -> void:
 	world.prepare_at(Vector3(narrow[0],narrow_water.get("bed",0.),narrow[1]),80.)
 	var narrow_mesh := water_mesh_covers(narrow)
 	check(narrow_water.get("ephemeral",false) and narrow_water.get("depth",0.)>.2 and narrow_mesh,
-		"52 号窄山溪的真实湿槽未被网格覆盖")
+		"亚 2 m 窄山溪的真实湿槽未被网格覆盖")
 	results.narrow = {"reading":narrow_water,"mesh_covers":narrow_mesh}
 	var fixed: Array = probes.terrace
 	var dry_before := world.get_surface_height(fixed[0],fixed[1])
@@ -298,4 +419,5 @@ func run() -> void:
 		await get_tree().physics_frame
 		(scene as Expedition).is_inside_house()
 	results.anchor_works_handoff=handed_off
+	verify_island_mesh(survey.regression)
 	finish()

@@ -137,9 +137,10 @@ WaterKind WorldGround::water_at(double p_x, double p_z) const {
     if (const auto ib=terrain.get_island_body_at(g.island[cell])) {
         const auto sf=ib->body->sample_surface(wx,wz);
         double bed=0.;
-        if (!terrain.island_body_surface(wx,wz,sf,bed) || !island_body_may_be_wet(*ib,wx,wz,bed) ||
-                island_body_water_at(*ib,wx,wz,sf,bed).depth<ISLAND_BODY_WET_DEPTH_M) return WaterKind::NONE;
-        return island_body_is_lake(sf) ? WaterKind::POND : WaterKind::STREAM;
+        if (!terrain.island_body_surface(wx,wz,sf,bed) || !island_body_may_be_wet(*ib,wx,wz,bed)) return WaterKind::NONE;
+        const auto water=island_body_water_at(*ib,wx,wz,sf,bed);
+        if (water.depth<ISLAND_BODY_WET_DEPTH_M) return WaterKind::NONE;
+        return water.lake>=0 ? WaterKind::POND : WaterKind::STREAM;
     }
     if (const auto *source=terrain.get_watershed_at(g.island[cell])) {
         int kind=0;
@@ -183,27 +184,39 @@ WorldGround::ScatterGround WorldGround::scatter_ground(double p_x,double p_z,boo
         result.shore=sf.coast_dist_m;
         result.land=terrain.island_body_surface(x,z,sf,result.top,false);
         if (!result.land || !p_check_water) return result;
-        if (sf.lake_id>=0 && sf.ground_y<body.lakes[sf.lake_id].spill_m) {
-            result.water=WaterKind::POND;
+        // 静态天然消落带，不读当天水情。换日和编辑不改变散点下标。
+        if (sf.lake_id>=0) {
+            const auto &lake=body.lakes[sf.lake_id];
+            if (sf.ground_y<=lake.spill_m+0.35) result.water=WaterKind::POND;
+            result.floodplain=sf.ground_y<=lake.level_curve_m.back()+0.15;
         }
-        if (sf.reach_id>=0) {
-            const auto &reach=body.reaches[sf.reach_id];
-            const auto &stations=reach.stations;
-            if (stations.empty()) return result;
-            const auto next=std::lower_bound(stations.begin(),stations.end(),sf.reach_s_m,
-                    [](const auto &station,double distance){return station.s_m<distance;});
-            const size_t hi=std::min(size_t(next-stations.begin()),stations.size()-1);
-            const size_t lo=hi>0 ? hi-1 : hi;
-            const auto &a=stations[lo],&b=stations[hi];
-            const double span=b.s_m-a.s_m;
-            const double f=span>0. ? std::clamp((sf.reach_s_m-a.s_m)/span,0.,1.) : 0.;
-            // 同源横断面的平岸宽和洪泛漫滩宽，米。干沟也保留漫滩的乔木禁区。
-            const double half_bank=std::max(1.5,.5*(a.w_bf_m+f*(b.w_bf_m-a.w_bf_m)));
-            const double half_flood=std::max(half_bank+4.,.5*(a.w_fp_m+f*(b.w_fp_m-a.w_fp_m)));
-            const double distance=std::abs(sf.reach_n_m);
-            if (result.water==WaterKind::NONE && !reach.is_ephemeral && distance<=half_bank+rules.channel_margin_m)
-                result.water=WaterKind::STREAM;
-            result.floodplain=distance<=half_flood;
+        if (!body.buckets.empty()) {
+            const auto col=std::clamp(int(std::floor((x-body.x0_m)/body.CHUNK_SIZE_M)),0,body.bucket_cols-1);
+            const auto row=std::clamp(int(std::floor((z-body.z0_m)/body.CHUNK_SIZE_M)),0,body.bucket_rows-1);
+            const auto &bucket=body.buckets[size_t(row)*body.bucket_cols+col];
+            for (int32_t code:bucket.reach_segs) {
+                const auto &st=body.reaches[code>>16].stations;
+                const auto &a=st[code&0xffff],&b=st[(code&0xffff)+1];
+                const double dx=b.x-a.x,dz=b.z-a.z;
+                const double f=std::clamp(((x-a.x)*dx+(z-a.z)*dz)/std::max(1e-12,dx*dx+dz*dz),0.,1.);
+                const double nx=x-(a.x+f*dx),nz=z-(a.z+f*dz),d2=nx*nx+nz*nz;
+                const double half_bank=.5*(a.w_bf_m+f*(b.w_bf_m-a.w_bf_m))+rules.channel_margin_m;
+                const double half_flood=.5*(a.w_fp_m+f*(b.w_fp_m-a.w_fp_m));
+                if (d2<=half_bank*half_bank && result.water==WaterKind::NONE) result.water=WaterKind::STREAM;
+                result.floodplain|=d2<=half_flood*half_flood || d2<=half_bank*half_bank;
+                if (result.water!=WaterKind::NONE && result.floodplain) break;
+            }
+            if (!result.floodplain && !ib->natural_lake_flood.lake_stage_m.empty()) {
+                // 静态地表的 lake_id 限在制包湖框，天然高水却可沿同一盆底涨到框外。
+                // 只对有可能被淹的邻点问原生连通场，不能仅凭高度把隔脊干地禁种。
+                const bool reaches_lake=std::any_of(bucket.lake_ids.begin(),bucket.lake_ids.end(),[&](int id) {
+                    const auto &a=body.lakes[id].access;
+                    return sf.ground_y<=ib->natural_lake_flood.lake_stage_m[id] &&
+                        x>=a.west && x<a.west+(a.cols-1)*a.step && z>=a.north && z<a.north+(a.rows-1)*a.step;
+                });
+                if (reaches_lake)
+                    result.floodplain=body.evaluate_continuous_water(x,z,sf,ib->natural_lake_flood).second>0.;
+            }
         }
         return result;
     }
