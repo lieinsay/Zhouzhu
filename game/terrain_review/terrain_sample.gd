@@ -1,6 +1,7 @@
 extends Node
 
 const GROUP := "res://planet/terrain-sample-v3/groups/6068"
+const BODY3D_DEV_REL := "../build/island-body-6068/game/groups/6068"
 const STATIONS := "res://terrain_review/terrain_sample_points.json"
 var stations: Array
 var caption: Label
@@ -8,11 +9,23 @@ var package_dir := GROUP
 var started_usec: int
 
 
+func resolve_default_package(args: PackedStringArray) -> String:
+	for arg in args:
+		if arg.begins_with("--terrain-package="):
+			return arg.trim_prefix("--terrain-package=").simplify_path()
+	for arg in args:
+		if arg.begins_with("--reference=") or arg == "--live-walk":
+			return GROUP
+	if OS.has_feature("editor"):
+		var dev_pkg := ProjectSettings.globalize_path("res://").path_join(BODY3D_DEV_REL).simplify_path()
+		if FileAccess.file_exists(dev_pkg.path_join("watershed/island-1.zib")) and FileAccess.file_exists(dev_pkg.path_join("world.json")):
+			return dev_pkg
+	return GROUP
+
+
 func _enter_tree() -> void:
 	started_usec = Time.get_ticks_usec()
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--terrain-package="):
-			package_dir = arg.trim_prefix("--terrain-package=").simplify_path()
+	package_dir = resolve_default_package(OS.get_cmdline_user_args())
 	var survey: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STATIONS))
 	stations = survey.points
 	append_package_stations(survey)

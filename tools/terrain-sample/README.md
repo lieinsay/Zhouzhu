@@ -267,6 +267,15 @@ $py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
 & "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe" -B tools/terrain-sample/verify_body3d_game.py
 ```
 
+制包完成后可通过以下任一方式在游戏实机进入 6068 岛 1 的 `ZIB1` 样板岛（非正式剧情 `world_seed42`）：
+
+1. **Rider 直接启动 / 调试**：按 `zhouzhu` 配置启动游戏后，按 **`F2`** 选择 **`4  地形验收 · 6068 岛 1（快速地貌样板）`**（开发环境检测到 `build/island-body-6068/game/groups/6068/watershed/island-1.zib` 时自动载入新版 `ZIB1` 样板包；`Alt+1/2/3` 瞬移至三处典型验收点，`F3` 开启飞行，`M` 查看地图）。
+2. **命令行或脚本直达样板场景**：双击运行 `tools/terrain-sample/Play-Body3D.cmd`，或在仓库根目录执行：
+
+```powershell
+& "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe" --path game res://terrain_review/terrain_sample.tscn -- --terrain-package=D:/Project/My/Zhouzhu/build/island-body-6068/game/groups/6068
+```
+
 验证前按 [Rider 编译说明](../../docs/BUILD-RIDER.md) 构建 `zhouzhu` 与 `zhouzhu_core_tests`，确认 Ninja 记录的 MSVC 依赖前缀与编译环境语言一致。全岛核心回归使用 `cmake-build-debug/zhouzhu_core_tests.exe "[island_body]"`。换档时清空独立样板的 `views-water` 与 `views-terrain3d` 旧缓存文件。
 
 全岛回归由源档登记各湖的中心、岸线及框外涨水点，每条登记的入湖与出湖河段都有独立断面，另覆盖两处反馈窗口。水深至少 0.12 m 的源探针只允许被一张游戏水面覆盖。核心额外核对共享边流速和切线、实际地面顶点的草本季相，并在第 72、85、94 天水情下检查湖岸与截图窗口的散点，要求无水下乔木且跨日下标不变。无头场景再检查实挂网格和地面，不需要打开可见窗口。
