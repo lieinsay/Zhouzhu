@@ -1,6 +1,7 @@
 """用验收后的 ZIB1 制作独立 6068 游戏群包，并用 C++ 连续场寻找验收测点。"""
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import math
@@ -16,10 +17,10 @@ SOURCE = ROOT / "build/reach-review-6068/both-6m/groups/6068"
 OUTPUT = WORK / "game/groups/6068"
 OPENING = 85.3125
 # 审查使用的确切档案。源目录可能有同群同岛的其他试算，身份字段相同也要校验档案。
-BODY_SHA256 = "baceb88affb7cca3ddfe92ccafe4c63d88a41b646ec641c6757ab8d40a8049f3"
+BODY_SHA256 = "cc4746dc92503019bc8f264fef7c03fb27103fec46046243447ca0d97464fa4a"
 
 
-def load_source():
+def load_source(group=SOURCE):
     sys.path.insert(0, str(ROOT / "extern/skyisle-gen"))
     import skyisle_gen
     skyisle_gen.__path__.insert(0, str(WORK / "native"))
@@ -27,19 +28,19 @@ def load_source():
     from skyisle_gen.web.water_source import Archive, published_weather
     if Path(_core.__file__).resolve().parent != (WORK / "native").resolve():
         raise RuntimeError("没有加载已验收样板的原生扩展")
-    stamp = json.loads((source_file("stamp.json")).read_bytes())
+    stamp = json.loads(source_file(group, "stamp.json").read_bytes())
     sig = stamp["run"]["island_sha1"]
-    world = json.loads(source_file("world.json").read_bytes())
+    world = json.loads(source_file(group, "world.json").read_bytes())
     if (world["source"]["seed"], world["source"]["node"], stamp["node"]) != (42, 6068, 6068):
         raise ValueError("基础群包的种子或群号与样板不符")
     zib = WORK / "island-1.zib"
     metadata = WORK / "sources.json"
     if metadata.is_file():
         record = json.loads(metadata.read_bytes())["runs"]["seed42-body3d"]
-        if (record["island_sha1"] != sig or (WORK / record["groups"]).resolve() != SOURCE.parent.resolve() or
+        if (record["island_sha1"] != sig or (WORK / record["groups"]).resolve() != group.parent.resolve() or
                 (WORK / record["zib_islands"]["6068:1"]).resolve() != zib.resolve()):
             raise ValueError("ZIB1 构建记录与基础群包不同源")
-    weather = published_weather(Archive(source_file("watershed/weather.bin"), b"ZWW1", 6068, sig))
+    weather = published_weather(Archive(source_file(group, "watershed/weather.bin"), b"ZWW1", 6068, sig))
     raw = zib.read_bytes()
     if hashlib.sha256(raw).hexdigest() != BODY_SHA256:
         raise ValueError("ZIB1 档案指纹与验收产物不符")
@@ -53,10 +54,10 @@ def load_source():
     return stamp, raw, body, states, dict(parse_ms=parse_ms, solve_ms=times)
 
 
-def source_file(name):
-    path = SOURCE / name
+def source_file(group, name):
+    path = group / name
     if not path.is_file():
-        raise FileNotFoundError(f"6068 同源底包缺少 {name}：{SOURCE}")
+        raise FileNotFoundError(f"6068 同源底包缺少 {name}：{group}")
     return path
 
 
@@ -140,7 +141,10 @@ def select_points(body, states, neighbor, origin):
     for reach in reaches.values():
         if not reach["is_main_stem"]:
             continue
-        for x, z, *_ in reach["stations"]:
+        for (x, z, *_), section in zip(reach["stations"], reach["sections"]):
+            # 独立深潭避开进出湖和接汇的过渡段，以实地测得的深度排序。
+            if min(section[0], reach["length_m"]-section[0]) < 180.:
+                continue
             p = float(x), float(z)
             water = wet(*p)
             sf = body.sample_surface(*p)
@@ -405,11 +409,16 @@ def regression_points(body, rain, origin):
 
 
 def main():
-    stamp, raw, body, states, timing = load_source()
-    world=json.loads(source_file("world.json").read_bytes())
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--group", type=Path, default=SOURCE, help="与网页登记一致的独立 6068 同源底包")
+    group = parser.parse_args().group.resolve()
+    if group == OUTPUT.resolve():
+        raise ValueError("不能原地覆盖输入群包")
+    stamp, raw, body, states, timing = load_source(group)
+    world=json.loads(source_file(group,"world.json").read_bytes())
     assert world["source"]["node"]==6068
     rim=world["hydro"]["watershed_weather_rim_m"]
-    terrain,neighbor,origin=patch_grid(source_file("terrain.bin").read_bytes(),body)
+    terrain,neighbor,origin=patch_grid(source_file(group,"terrain.bin").read_bytes(),body)
     stations,probes=select_points(body,states,neighbor,origin)
     world["hydro"]=dict(island_body_version=1,island_body_islands=[1],
                         watershed_calendar_day=OPENING,watershed_weather_rim_m=rim)
@@ -424,7 +433,7 @@ def main():
         raise ValueError("目标目录混入旧版流域床面或检查点，请保留并移走旧包后重跑")
     for name in ("weather.tsv","sites.tsv","resources.tsv","stamp.json","rivers.bin","lakes.tsv",
                  "watershed/config.tsv","watershed/weather.bin"):
-        shutil.copyfile(source_file(name),OUTPUT/name)
+        shutil.copyfile(source_file(group,name),OUTPUT/name)
     (water/"island-1.zib").write_bytes(raw)
     (OUTPUT/"terrain.bin").write_bytes(terrain)
     for name,data in (("world.json",world),("terrain_review.json",survey)):
