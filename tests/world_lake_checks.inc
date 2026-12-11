@@ -220,13 +220,43 @@ void test_shipped_lake_shores() {
             parse_lakes(read(dir/"lakes.tsv"),grid.res,lakes,error);
         check(loaded,"读取完整湖岸现场 "+std::to_string(node)+" "+error);
         if(!loaded)continue;
+        // 精细流域在导出时以成熟床面格心替换 terrain.bin 的高程。独立读取岩土柱作基准，
+        // 不用待测栅格反推期望值。未被精细网格覆盖的点仍须逐点符合湖表。
+        std::map<size_t,double> projected;
+        const auto basin=dir/"watershed";
+        if (std::filesystem::is_regular_file(basin/"config.tsv")) {
+            GenConfig config;
+            if (!parse_gen_config(read(basin/"config.tsv"),config,error)) {check(false,error);continue;}
+            std::set<int> islands;
+            for (const auto &lake:lakes.lakes) if (lake.drawn()) islands.insert(lake.island);
+            for (int island:islands) {
+                const auto path=basin/("bed-"+std::to_string(island)+".bin");
+                if (!std::filesystem::is_regular_file(path)) continue;
+                try {
+                    const auto bytes=read(path);
+                    const auto bed=gen_export::read_watershed_bed(reinterpret_cast<const uint8_t*>(bytes.data()),
+                        bytes.size(),node,island,config);
+                    size_t compared=0,bad=0;
+                    for (const auto &v:bed.terrain.nodes) {
+                        const double r=grid.row_of(v.z),c=grid.col_of(v.x);
+                        if (std::abs(r-std::round(r))>1.e-7 || std::abs(c-std::round(c))>1.e-7) continue;
+                        const auto k=grid.nearest_cell(v.x,v.z);
+                        const double height=v.rock+v.soil;
+                        ++compared;
+                        if (grid.island[k]!=island || grid.height[k]!=float(height)) ++bad;
+                        projected.emplace(k,height);
+                    }
+                    check(compared && !bad,"原生格心逐点还原精细岩土柱 "+std::to_string(node)+"/"+std::to_string(island));
+                } catch (const std::exception &e) {check(false,path.string()+" "+e.what());}
+            }
+        }
         WorldTerrain terrain(grid,sites.terrain_islands(),uint64_t(node));
         terrain.set_calm_cells(lake_ground_mask(grid,lakes));lay_world_works(terrain,sites);
         check_lake_interpolation(terrain,lakes,node);
         const double chunk=RiverMeshRules().chunk_m;
         size_t vertices=0,tris=0,drawn=0,on_dry_land=0,candidates=0,wet_seeds=0;
         double deepest_unresolved_source=0.,greatest_floodplain_fill=0.,greatest_floodplain_cut=0.;
-        size_t raised_source_beds=0,lowered_source_beds=0;
+        size_t raised_source_beds=0,lowered_source_beds=0,legacy_differences=0;
         const WorldLake* unresolved=nullptr;
         for(const auto& lake:lakes.lakes) {
             if(!lake.drawn())continue;
@@ -237,14 +267,19 @@ void test_shipped_lake_shores() {
             bool resolved=false;
             for(size_t j=0;j<lake.cell_x.size();++j) {
                 double bed=0.;const double x=lake.cell_x[j],z=lake.cell_z[j];
-                if(grid.island[grid.nearest_cell(x,z)]!=lake.island)continue;
+                const auto cell=grid.nearest_cell(x,z);
+                if(grid.island[cell]!=lake.island)continue;
                 const auto before_works=terrain.sample_raw(x,z);
-                if(before_works.land && before_works.bed==0.f && before_works.top-lake.cell_h[j]>tolerance) {
-                    greatest_floodplain_fill=std::max(greatest_floodplain_fill,before_works.top-lake.cell_h[j]);
+                const auto fine=projected.find(cell);
+                const double source=fine==projected.end() ? lake.cell_h[j] : fine->second;
+                if(before_works.land && before_works.bed==0.f && std::abs(before_works.top-lake.cell_h[j])>tolerance)
+                    ++legacy_differences;
+                if(before_works.land && before_works.bed==0.f && before_works.top-source>tolerance) {
+                    greatest_floodplain_fill=std::max(greatest_floodplain_fill,before_works.top-source);
                     ++raised_source_beds;
                 }
-                if(before_works.land && before_works.bed==0.f && lake.cell_h[j]-before_works.top>tolerance) {
-                    greatest_floodplain_cut=std::max(greatest_floodplain_cut,lake.cell_h[j]-before_works.top);
+                if(before_works.land && before_works.bed==0.f && source-before_works.top>tolerance) {
+                    greatest_floodplain_cut=std::max(greatest_floodplain_cut,source-before_works.top);
                     ++lowered_source_beds;
                 }
                 if(terrain.surface(x,z,bed) && lake.level_z-bed>tolerance)resolved=true;
@@ -279,6 +314,8 @@ void test_shipped_lake_shores() {
                     node,candidates,wet_seeds,drawn,deepest_unresolved_source);
         std::printf("LAKE_BED node=%d raised_source_centres=%zu max_fill_m=%.8g lowered_source_centres=%zu max_cut_m=%.8g\n",
                     node,raised_source_beds,greatest_floodplain_fill,lowered_source_beds,greatest_floodplain_cut);
+        std::printf("LAKE_SOURCE node=%d projected_centres=%zu legacy_differences=%zu\n",
+                    node,projected.size(),legacy_differences);
         if(unresolved) {
             const size_t k=size_t(std::min_element(unresolved->cell_h.begin(),unresolved->cell_h.end())-unresolved->cell_h.begin());
             const double x=unresolved->cell_x[k],z=unresolved->cell_z[k];
