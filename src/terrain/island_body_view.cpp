@@ -9,6 +9,7 @@
 #include <cstring>
 #include <exception>
 #include <limits>
+#include <memory_resource>
 #include <new>
 #include <set>
 #include <shared_mutex>
@@ -653,7 +654,11 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
             return x^(z+0x9e3779b9u+(x<<6)+(x>>2));
         }
     };
-    std::unordered_map<std::pair<double,double>,WaterSample,PointHash> sampled;
+    // 同一子窗的岸线二分样点同生共灭。分批分配，避免每个干湿交点都争用进程堆。
+    // 整块串行路径仍用普通分配器，避免为最坏情形常驻一整块的临时空间。
+    std::pmr::monotonic_buffer_resource arena;
+    std::pmr::memory_resource *storage=window ? &arena : std::pmr::new_delete_resource();
+    std::pmr::unordered_map<std::pair<double,double>,WaterSample,PointHash> sampled(storage);
     sampled.reserve(window && bounds.x1-bounds.x0<=16. && bounds.z1-bounds.z0<=16. ? 96 : 1024);
     auto get=[&](double x,double z)->WaterSample& {
         const auto p=sampled.try_emplace({x,z});
@@ -799,7 +804,7 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
         side(a,b,north);side(b,c,east);side(c,d,south);side(d,a,west);
     };
     struct CoarseCell {bool basin=false,deep=false,empty=false;};
-    std::map<std::tuple<double,double,double>,CoarseCell> cells;
+    std::pmr::map<std::tuple<double,double,double>,CoarseCell> cells(storage);
     auto classify=[&](double x,double z,double span)->const CoarseCell& {
         const auto entry=cells.try_emplace({x,z,span});
         auto &cell=entry.first->second;
@@ -936,7 +941,8 @@ bool start_island_body_mesh_workers() {
     if (!water_mesh_workers_enabled) return false;
     if (water_mesh_workers) return true;
     auto batch=std::make_unique<WaterMeshBatch>();
-    batch->pool.start(std::clamp(int(threads*5/8),4,20));
+    // 保持干湿细分的吞吐，只让并发的网格子窗给主循环和物理让行。
+    batch->pool.start(std::clamp(int(threads/2),3,16),true);
     water_mesh_workers=batch.release();
     return true;
 }

@@ -259,6 +259,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     double runoff = 1.0; // 这一帧的径流指数
     godot::Vector3 river_focus;
     bool river_targeted = false;
+    bool defer_near_water = false;
 
     // 后台任务池（共用的，这一群一条通道）；线程只读 terrain / layout / scatter（建好后不再变）。做好的地面块、水面块在这里排着等挂
     std::shared_ptr<JobPool> pool;

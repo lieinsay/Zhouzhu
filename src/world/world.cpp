@@ -1730,6 +1730,10 @@ void GroupWorld::adopt_ready_tiles() {
     if (collision_ready.empty() || (!in_budget() && terrain.has_island_body() && !tile_ready.empty())) {
         return;
     }
+    // 80 m 实床碰撞已在场。近水就绪前先挂可见面，避免同帧同时建立整叶 BVH 与干湿子窗。
+    // 角色一旦走出落地圆内半径，立即恢复常规挂载，始终给下一圈留出碰撞余量。
+    if (!landing_bodies.empty() && landfall_pool && landfall_pool->running_count()>0 &&
+            std::hypot(fx-landing_window.x,fz-landing_window.z)<landing_window.radius*.5) return;
     collision_ready.erase(std::remove_if(collision_ready.begin(), collision_ready.end(),
                                   [this](const CollisionPart &p_part) {
                                       const auto found = tiles.find(p_part.key.packed());
@@ -1821,7 +1825,13 @@ void GroupWorld::_process(double /* p_delta */) {
         if (!river_targeted || Vector2(focus.x - river_focus.x, focus.z - river_focus.z).length() > RIVER_RETARGET_M) {
             river_focus = focus;
             river_targeted = true;
-            stream_rivers(false);
+            if (defer_near_water) {
+                stream_rivers(true,true);
+                defer_near_water=false;
+                return; // 独占近水提交帧，下帧再启动外围地面。
+            } else {
+                stream_rivers(false);
+            }
         }
         adopt_ready_rivers();
     }
@@ -1974,7 +1984,8 @@ JobPool &GroupWorld::landfall_jobs() {
     if (!landfall_pool) {
         // 同步落脚的有限批次不排在上一机位的大块流式工作之后。
         landfall_pool=std::make_unique<JobPool>();
-        landfall_pool->start(std::clamp(int(std::thread::hardware_concurrency()/2),2,8));
+        // 预读父任务也参与子窗运算，和子窗池一样给物理步进让行。
+        landfall_pool->start(std::clamp(int(std::thread::hardware_concurrency()/2),2,8),true);
     }
     return *landfall_pool;
 }
@@ -2210,8 +2221,11 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p
         river_targeted = true;
     }
     const uint64_t t2=ticks();
+    // 交互落脚先完成一次物理同步，再唤醒近水子窗，避免与角色和场景树切换同时争用 CPU。
+    defer_near_water=prefetched;
     if (local) {
-        stream_rivers(true,true);
+        if (defer_near_water) river_targeted=false;
+        else stream_rivers(true,true);
         // 80 m 圈已就绪。下一帧再按玩家当时的位置补齐外围与完整渲染叶块。
         has_target=false;
     } else {

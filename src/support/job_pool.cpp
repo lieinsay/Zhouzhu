@@ -2,6 +2,12 @@
 
 #include <algorithm>
 #include <limits>
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace {
 // 优先级按离玩家多远给；玩家位置成了 NaN（river_e2e 里掉出世界时就会）时优先级也是 NaN，
@@ -16,14 +22,21 @@ JobPool::~JobPool() {
     stop();
 }
 
-void JobPool::start(int p_threads) {
+void JobPool::start(int p_threads, bool p_background) {
     std::lock_guard<std::mutex> lock(mutex);
     if (!threads.empty()) {
         return;
     }
     stopping = false;
     for (int k = 0; k < std::max(1, p_threads); k++) {
-        threads.emplace_back([this]() { loop(); });
+        threads.emplace_back([this, p_background]() {
+#ifdef _WIN32
+            if (p_background) SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+#else
+            (void)p_background;
+#endif
+            loop();
+        });
     }
 }
 

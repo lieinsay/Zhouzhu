@@ -105,7 +105,8 @@ public:
     JobPool &operator=(const JobPool &) = delete;
 
     // 开 p_threads 条工作线程（已经开着就不动）；stop 撤掉排着的、等正在做的做完、收线程（做完的结果也丢掉）
-    void start(int p_threads);
+    // 大批网格子任务可在 Windows 上以低于主线程的优先级运行，不影响池内的取件次序。
+    void start(int p_threads, bool p_background = false);
     void stop();
     int thread_count() const { return int(threads.size()); }
 
