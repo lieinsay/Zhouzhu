@@ -70,10 +70,12 @@ vec2 rain_ring(vec2 p, float pixel, float time) {
 // 双尺度实材随粒径变化。沿沉积带改变混合权重，远处只保留河滩底色。
 vec3 shore_gravel(vec2 p, float grain, float pixel, vec3 sand) {
 	if (pixel >= 0.18 || !ground_gravel_enabled) return sand;
-	vec2 uv = p / max(0.01, ground_gravel_tile_metres * mix(0.65, 1.65, grain));
-	vec2 rotated = mat2(vec2(0.8, 0.6),vec2(-0.6, 0.8)) * uv * 1.73;
+	// 粒径沿岸变化，不能拿它乘整岛坐标，否则远离原点时纹理导数会被放大到只剩平均色。
+	vec2 uv = p / max(0.01, ground_gravel_tile_metres);
+	vec2 coarse = mat2(vec2(0.8, 0.6),vec2(-0.6, 0.8)) * uv / 1.65;
 	float deposit = wx_value(p * 0.63);
-	vec3 rock = mix(texture(ground_gravel_tex,uv).rgb,texture(ground_gravel_tex,rotated).rgb,deposit);
+	float fraction = smoothstep(0.0, 1.0, grain + deposit - 0.5);
+	vec3 rock = mix(texture(ground_gravel_tex,uv / 0.65).rgb,texture(ground_gravel_tex,coarse).rgb,fraction);
 	vec3 detail = clamp(rock / max(ground_gravel_mean,vec3(0.001)), vec3(0.42), vec3(1.8));
 	return mix(sand, sand * detail, (0.50 + 0.46 * deposit) * (1.0 - smoothstep(0.045,0.18,pixel)));
 }
