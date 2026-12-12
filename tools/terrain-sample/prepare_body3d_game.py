@@ -17,7 +17,7 @@ SOURCE = ROOT / "build/reach-review-6068/both-6m/groups/6068"
 OUTPUT = WORK / "game/groups/6068"
 OPENING = 85.3125
 # 审查使用的确切档案。源目录可能有同群同岛的其他试算，身份字段相同也要校验档案。
-BODY_SHA256 = "57379ce6919bc1e7ba6fcbe6e2959e620b129fa30bb1fb86a5a4c80131b0ef62"
+BODY_SHA256 = "be374faaa589d95830d70a5a3cb29c4bcd59a6550ac7c4adf411db97a70dcb9b"
 
 
 def load_source(group=SOURCE):
