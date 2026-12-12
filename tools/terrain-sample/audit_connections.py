@@ -46,6 +46,38 @@ def lake_tracks(body, summary):
     return tracks
 
 
+def inlet_shoulders(body, summary):
+    # 以常年岸线与母床的交点确定断面，用真实曲线法线在两侧平岸宽端点量坡。
+    # 取和 sample_surface 法线相同的中心差分跨度，区分横向滩坡与山谷总坡度。
+    rows, submerged = [], []
+    for r in summary["reaches"]:
+        if r["into_lake"] < 0:
+            continue
+        spill = summary["lakes"][r["into_lake"]]["spill_m"]
+        ground = r["station_ground_m"]
+        above = np.flatnonzero(ground > spill)
+        if not len(above):
+            submerged.append(r["id"])
+            continue
+        i = above[-1]
+        assert i+1 < len(ground), "河口未进入湖盆"
+        t = (ground[i]-spill) / (ground[i]-ground[i+1])
+        arc = r["sections"][:, 0]
+        pos = arc[i] + t*(arc[i+1]-arc[i])
+        axis = body.river_axis(r["id"], np.array([pos]))[0]
+        width = r["stations"][:, 3]
+        half = .5*(width[i] + t*(width[i+1]-width[i]))
+        for side in (-1., 1.):
+            normal = side * axis[2:]
+            xy = axis[:2] + normal * half
+            y0, y1 = (body.sample_surface(*(xy + normal*u))["ground_y"] for u in (-.75, .75))
+            grade = float(np.degrees(np.arctan2(y1-y0, 1.5)))
+            rows.append(dict(reach=r["id"], lake=r["into_lake"], s_m=pos, offset_m=side*half,
+                             x=xy[0], z=xy[1], lateral_deg=grade,
+                             slope_deg=body.sample_surface(*xy)["slope_deg"]))
+    return dict(submerged=submerged, banks=rows)
+
+
 def measure(body, summary, traces, state, anchors, tracks):
     flows, stages = state.reach_flow_m3s, state.reach_stage_m
     lake_levels, spill = state.lake_stage_m, state.lake_outflow_m3s
@@ -144,6 +176,10 @@ def main():
     if tracks:
         reaches = summary["reaches"]
         dates = {s.day:s for s in states}
+        geometry["shoulders"] = inlet_shoulders(body, summary)
+        slopes = [p["lateral_deg"] for p in geometry["shoulders"]["banks"]]
+        if not slopes or min(slopes) < 1. or max(slopes) > 4.:
+            failures.add("inlet_shoulders")
         geometry["ditches"] = dry_ditches(body, reaches, dates[72])
         geometry["parallel"] = parallel_valleys(body, reaches, dates[85])
         geometry["min_radius_width"] = 1./max(np.max(abs(r["stations"][:, 3]*r["sections"][:, 4])) for r in reaches)
