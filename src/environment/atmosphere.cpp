@@ -617,7 +617,9 @@ void Atmosphere::update_globals(double p_day) {
     const double gust = 0.5 + 0.5 * std::sin(gust_phase) * std::sin(gust_phase * 0.37 + 1.3);
     rs->global_shader_parameter_set("wx_wind", Vector4(real_t(look.wind_x), real_t(look.wind_z), real_t(gust), real_t(look.storm)));
     const double night = 1.0 - smooth01(-0.12, 0.2, sun_state.dir_y);
-    rs->global_shader_parameter_set("wx_misc", Vector4(wx->calendar().latitude_deg < 0.0 ? 1.0f : -1.0f, real_t(night), 0.0f, 0.0f));
+    const double rain_flux=std::clamp(look.drops*(1.-look.drops_snow),0.,1.);
+    rs->global_shader_parameter_set("wx_misc", Vector4(wx->calendar().latitude_deg < 0.0 ? 1.0f : -1.0f,
+            real_t(night),real_t(rain_flux),0.f));
 }
 
 void Atmosphere::update_cloud_slots(double p_day, double p_delta) {
