@@ -61,7 +61,8 @@ constexpr const char *RIVER_SHADER = "res://shaders/river.gdshader";
 constexpr const char *LAKE_SHADER = "res://shaders/lake.gdshader";
 constexpr const char *ISLAND_WATER_SHADER = "res://shaders/island_water.gdshader";
 constexpr const char *GROUND_SHADER = "res://shaders/ground.gdshader";
-constexpr double MARGIN_RETARGET_M = 500.0; // 相机挪了这么远才重算地面块的剔除余量
+constexpr double SHADOW_MODE_M = 560.0; // 太阳投影到 500 m，给重选留 60 m
+constexpr double MARGIN_RETARGET_M = 48.0; // 相机挪了这么远才重算地面块的剔除余量
 constexpr double MARGIN_SLACK_M = 40.0;
 constexpr double FAR_MODE_M = 9000.0; // 块离相机最近处比这远：着色器压近了它，自己剔、不投影（见 update_cull_margins）
 constexpr real_t FAR_MODE_MARGIN_M = 1.0e6f;
@@ -1491,11 +1492,15 @@ bool GroupWorld::target_has(const TileKey &p_key) const {
     return std::binary_search(target.begin(), target.end(), p_key);
 }
 
-void GroupWorld::retarget(bool p_defer_jobs) {
+void GroupWorld::retarget(bool p_defer_jobs, bool reuse_selection) {
     targeted_focus = focus;
     has_target = true;
-    target = layout.select(focus.x, focus.z, split);
-    std::sort(target.begin(), target.end());
+    if (!reuse_selection) {
+        // 半个父块仍给 80 m 落地圈留出 48 m 余量，近身 128 m 保持 2 m 叶块。
+        const double ratio = terrain.has_island_body() && split == 1.25 ? 0.5 : split;
+        target = layout.select(focus.x, focus.z, ratio);
+        std::sort(target.begin(), target.end());
+    }
     for (auto it=landing_bodies.begin();it!=landing_bodies.end();) {
         const TileKey key=(it++)->first;
         if (!target_has(key)) release_landing(key);
@@ -1867,9 +1872,8 @@ void GroupWorld::update_cull_margins() {
                 }
             } else {
                 t.view->set_extra_cull_margin(real_t(pv->drop_at(far) + (far - CurveSqueeze::distance(far)) + MARGIN_SLACK_M));
-                if (t.far_mode) {
-                    t.view->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_ON);
-                }
+                t.view->set_cast_shadows_setting(std::hypot(nx,nz) <= SHADOW_MODE_M ?
+                        GeometryInstance3D::SHADOW_CASTING_SETTING_ON : GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
                 if (!t.shown) {
                     t.view->set_visible(true);
                     t.shown = true;
@@ -2053,7 +2057,7 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p
     }
     const uint64_t t2=ticks();
     if (local) stream_rivers(true,true);
-    retarget();
+    retarget(false,true);
     if (!local) stream_rivers(true);
     if (trace && local) {
         const auto pages=here->body->page_stats();

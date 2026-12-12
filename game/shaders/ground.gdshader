@@ -67,45 +67,15 @@ vec2 rain_ring(vec2 p, float pixel, float time) {
 	return (r / max(radius, 0.001)) * ring * (1.0 - smoothstep(0.012, 0.056, pixel));
 }
 
-// 粒径控制砾石的表观大小和密度。近处保留圆砾的高光面与接地阴影，中远景只保留砂砾色带。
+// 双尺度实材随粒径变化。沿沉积带改变混合权重，远处只保留河滩底色。
 vec3 shore_gravel(vec2 p, float grain, float pixel, vec3 sand) {
-	// 格距固定在群坐标。每块卵石独立偏移、旋转和定径，并在相邻格中寻找最近的表面。
-	// 砾石沿砂带聚集，露出的细沙不会按方格重复。
-	float pitch = 0.145;
-	float resolved = 1.0 - smoothstep(0.06, 0.52, pixel / pitch);
-	if (resolved < 0.001) return sand;
-	vec2 u = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p / pitch;
-	u += 0.32 * vec2(wx_value(2.3 * p), wx_value(3.6 * p));
-	float deposit = wx_value(p * 0.84) * 0.62 + wx_value(p * 3.1) * 0.38;
-	float concentration = smoothstep(0.24, 0.68, deposit + 0.18 * grain);
-	ivec2 origin = ivec2(floor(u));
-	float nearest = 2.0;
-	float tone = 0.0;
-	float relief = 0.0;
-	for (int j = -1; j <= 1; j++) {
-		for (int i = -1; i <= 1; i++) {
-			ivec2 cell = origin + ivec2(i, j);
-			vec2 center = vec2(wx_rand(cell), wx_rand(cell + ivec2(3, 11)));
-			vec2 offset = fract(u) - vec2(float(i), float(j)) - center;
-			float radius = wx_rand(cell + ivec2(29, 8));
-			vec2 dir = normalize(center - vec2(0.499, 0.502));
-			vec2 v = vec2(dot(offset, dir), dot(offset, vec2(-dir.y, dir.x)));
-			v.y *= 1.10 + 0.83 * wx_rand(cell + ivec2(15, 1));
-			v /= (0.115 + 0.41 * radius * radius) * mix(0.50, 1.12, grain) * (0.62 + 0.55 * concentration);
-			float d = dot(v,v);
-			if (d < nearest) {
-				nearest = d;
-				tone = wx_rand(cell + ivec2(2, 57));
-				relief = dot(offset, vec2(0.6, 0.8));
-			}
-		}
-	}
-	float aa = 0.06 + 2.0 * pixel / pitch;
-	float pebble = 1.0 - smoothstep(0.66 - aa, 1.0 + aa, nearest);
-	vec3 rock = mix(vec3(0.125, 0.107, 0.086), vec3(0.41, 0.38, 0.32), tone);
-	rock *= 1.06 - 0.32 * nearest - 0.44 * relief;
-	vec3 bed = sand * (1.0 + resolved * (0.10 - 0.20 * concentration));
-	return mix(bed, rock, resolved * pebble * (0.40 + 0.57 * concentration));
+	if (pixel >= 0.18 || !ground_gravel_enabled) return sand;
+	vec2 uv = p / max(0.01, ground_gravel_tile_metres * mix(0.65, 1.65, grain));
+	vec2 rotated = mat2(vec2(0.8, 0.6),vec2(-0.6, 0.8)) * uv * 1.73;
+	float deposit = wx_value(p * 0.63);
+	vec3 rock = mix(texture(ground_gravel_tex,uv).rgb,texture(ground_gravel_tex,rotated).rgb,deposit);
+	vec3 detail = clamp(rock / max(ground_gravel_mean,vec3(0.001)), vec3(0.42), vec3(1.8));
+	return mix(sand, sand * detail, (0.50 + 0.46 * deposit) * (1.0 - smoothstep(0.045,0.18,pixel)));
 }
 
 void vertex() {
@@ -180,7 +150,7 @@ void fragment() {
 			base = mix(base, sand, smoothstep(0.0, 0.82, bar) * (1.0 - grass * 0.85) * 0.86);
 		}
 		// 土面砂砾和岸草沿沉积带聚散。用多个非同轴尺度，让近景能分辨小草纹和砂粒。
-		float resolved = 1.0 - smoothstep(0.045, 0.20, pixel);
+		float resolved = 1.0 - smoothstep(0.045, 0.18, pixel);
 		float patches = smoothstep(0.23, 0.72, 0.52 * chip + 0.32 * patch + 0.16 * large);
 		float grassland = (1.0 - smoothstep(0.04, 0.60, bar)) * (1.0 - v_surface.r) * herb;
 		base = mix(base, base * mix(vec3(0.59,0.68,0.61),vec3(1.29,1.22,1.10),patches), grassland);

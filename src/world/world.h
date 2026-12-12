@@ -292,7 +292,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     void install();
     JobPool::Work tile_job(const TileKey &p_key,bool p_parallel_body=false,TileContactWindow p_window={}) const;
     JobPool::Work river_job(const RiverChunkKey &p_key, const IslandBodyWaterWindow *p_dirty = nullptr,bool p_parallel=false) const;
-    void retarget(bool p_defer_jobs = false);
+    void retarget(bool p_defer_jobs = false, bool reuse_selection = false);
     void adopt(std::unique_ptr<TileArrays> p_tile);
     void adopt_ready_tiles();
     void mount_collision(const CollisionPart &p_part);
