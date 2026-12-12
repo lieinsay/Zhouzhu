@@ -85,7 +85,8 @@ def measure(body, summary, traces, state, anchors, tracks):
     for r, (s, xy) in zip(summary["reaches"], traces):
         rid = r["id"]
         q = np.interp(s, r["sections"][:, 0], flows[rid])
-        depths = body.survey_water(xy, state)[:, 4]
+        survey = body.survey_water(xy, state)
+        depths = survey[:, 4]
         moving = q > .05
         dry = (depths <= 0) & moving
         if dry.any():
@@ -111,7 +112,18 @@ def measure(body, summary, traces, state, anchors, tracks):
                     above = np.flatnonzero(r["station_ground_m"] > lake["spill_m"])
                     j = min(above[-1]+1 if len(above) else 0, len(h)-1)
                     minimum = min(minimum, float(depths[s >= r["sections"][j, 0]].min()))
+            rise, under, arrival = None, None, None
+            if not outlet and core is not None:
+                # 全段沿偏心深泓读取合成后实水，检查站间支流、溢口与湖湾的接缝。
+                # 流动样本的干断单独计入 gaps，静水湾沿用湖水位。
+                level = survey[:, 3]
+                wet = depths > 0.
+                increase = np.where(wet, level - np.minimum.accumulate(np.where(wet, level, np.inf)), 0.)
+                rise = float(increase.max(initial=0.))
+                under = float(np.max(lake_levels[lid]-level[wet], initial=0.))
+                arrival = float(abs(level[-1]-lake_levels[lid]))
             mouths.append(dict(reach=rid, end=end, lake=lid, flow=float(flow),
+                               profile_rise_m=rise, below_lake_m=under, terminal_error_m=arrival,
                                spill_head=lake_levels[lid]-lake["spill_m"], dry_m=gaps_here,
                                terminal_depth=float(depths[0 if outlet else -1]),
                                min_depth=float(depths[part].min()), core_min_depth=minimum,
@@ -199,7 +211,8 @@ def main():
             failures.add("inlet_to_core")
         if dry or row["gaps"]:
             failures.add("gaps")
-        if any(m["reverse_m"] and m["reverse_m"] > 1.e-6 for m in mouths):
+        if any(v is not None and v > 1.e-6 for m in mouths for v in (
+                m["reverse_m"], m["profile_rise_m"], m["below_lake_m"], m["terminal_error_m"])):
             failures.add("reverse")
         if row["day"] == 72 and (row["anchors"][3] < .35 or
                 any(m["end"] == "into_lake" and m["flow"] > 0 and m["terminal_depth"] < .35 for m in mouths)):
