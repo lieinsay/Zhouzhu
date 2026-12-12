@@ -871,6 +871,7 @@ JobPool::Work GroupWorld::river_job(const RiverChunkKey &p_key,const IslandBodyW
     RiverMeshRules rules = river_mesh_rules;
     rules.body_lod=river_lod(p_key);
     rules.parallel_body_bake=p_parallel && rules.body_lod==0;
+    if (rules.parallel_body_bake) rules.superseded=obsolete_water_mesh;
     const LakeMeshRules lake_rules = lake_mesh_rules;
     const auto body_sources=terrain.island_body_sources();
     const uint64_t revision=body_water_revision;
@@ -1984,8 +1985,8 @@ JobPool &GroupWorld::landfall_jobs() {
     if (!landfall_pool) {
         // 同步落脚的有限批次不排在上一机位的大块流式工作之后。
         landfall_pool=std::make_unique<JobPool>();
-        // 预读父任务也参与子窗运算，和子窗池一样给物理步进让行。
-        landfall_pool->start(std::clamp(int(std::thread::hardware_concurrency()/2),2,8),true);
+        // 落地圆最多相交四个 512 m 水块。留出独立执行碰撞和树干采样的并发余量。
+        landfall_pool->start(std::clamp(int(std::thread::hardware_concurrency()/4),2,8),true);
     }
     return *landfall_pool;
 }
@@ -2111,7 +2112,12 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p
     auto warm=prefetched ? std::move(pending_landing) : nullptr;
     if (!prefetched) discard_pending_landing();
     if (p_landing) landed_frame=Engine::get_singleton()->get_process_frames();
-    if (local && !prefetched) water = solve_landing_water(here);
+    if (local && !prefetched) {
+        water = solve_landing_water(here);
+        // 同步落脚不让出主线程。取回新水情之前不会验收旧网格，可提前让上一站的
+        // 干湿细分归还工人，而不必等求解与实床碰撞都完成。
+        if (water.valid()) obsolete_water_mesh->store(true,std::memory_order_relaxed);
+    }
     if (!prefetched && !water.valid()) {
         const auto previous_water = body_water_revision;
         update_watersheds(true);
@@ -2214,6 +2220,9 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p
         try {
             publish_island_body_water(here->island, water.get());
         } catch (const std::exception &e) {
+            // 即使重试沿用原水情，也不能挂上已中止的工作结果。
+            ++body_water_revision;
+            obsolete_water_mesh=std::make_shared<std::atomic_bool>(false);
             ERR_PRINT(String(U"瞬移水情求解失败，改为同步重试 ") + String::utf8(e.what()));
             update_watersheds(true);
         }
@@ -2224,8 +2233,8 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p
     // 交互落脚先完成一次物理同步，再唤醒近水子窗，避免与角色和场景树切换同时争用 CPU。
     defer_near_water=prefetched;
     if (local) {
-        if (defer_near_water) river_targeted=false;
-        else stream_rivers(true,true);
+        // 同步入口等 map_prepare 挂完树干再投递近水，不能让第一块水面抢占后续散布。
+        river_targeted=false;
         // 80 m 圈已就绪。下一帧再按玩家当时的位置补齐外围与完整渲染叶块。
         has_target=false;
     } else {
@@ -3261,6 +3270,7 @@ void GroupWorld::map_prepare(const Vector3 &p_global) {
     if (scatter_stream) {
         scatter_stream->ensure_landing_chunks(p_global,landfall); // 村子先安装，再摆这些块的树干。
     }
+    if (!defer_near_water && !river_targeted && loaded) stream_rivers(true,true);
     if (OS::get_singleton()->has_environment("ZHOUZHU_BODY3D_TRACE"))
         print_line(vformat("body teleport %s terrain %d us sites %d us scatter %d us",p_global,t1-t0,t2-t1,ticks()-t2));
 }

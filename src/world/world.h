@@ -246,6 +246,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     std::map<int64_t,CachedBodyWaterMesh> body_water_mesh_cache;
     std::map<int64_t,uint64_t> river_edit_revisions;
     uint64_t body_water_revision = 0;
+    std::shared_ptr<std::atomic_bool> obsolete_water_mesh = std::make_shared<std::atomic_bool>(false);
     std::map<int64_t, godot::Node3D *> river_nodes; // 已挂上的水面块（空块为 nullptr）
     godot::Ref<godot::ShaderMaterial> river_material;
     godot::Ref<godot::ImageTexture> basin_runoff_texture;

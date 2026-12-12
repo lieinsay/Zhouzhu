@@ -941,8 +941,8 @@ bool start_island_body_mesh_workers() {
     if (!water_mesh_workers_enabled) return false;
     if (water_mesh_workers) return true;
     auto batch=std::make_unique<WaterMeshBatch>();
-    // 保持干湿细分的吞吐，只让并发的网格子窗给主循环和物理让行。
-    batch->pool.start(std::clamp(int(threads/2),3,16),true);
+    // 预留物理和主线程的并发余量。任务父线程也会下场采样，不能将逻辑核都算给子窗。
+    batch->pool.start(std::clamp(int(threads*3/8),2,12),true);
     water_mesh_workers=batch.release();
     return true;
 }
@@ -982,6 +982,7 @@ void bake_island_body_rows(int rows,const std::function<void(int,int)> &sample,b
 
 static void collect_water_triangles(const WorldTerrain &t,const IslandBodySnapshot &s,const RiverChunkKey &key,
         const RiverMeshRules &rules,WaterTriangles &triangles,const IslandBodyWaterWindow *window) {
+    if (rules.obsolete()) return;
     if (window || !rules.parallel_body_bake || rules.chunk_m!=512. || std::thread::hardware_concurrency()<6) {
         append_water_window(t,s,key,rules,triangles,window);
         return;
@@ -1043,6 +1044,7 @@ static void collect_water_triangles(const WorldTerrain &t,const IslandBodySnapsh
         const bool submitted=batch.pool.submit(first_key+stripes*j+i,0.,[&t,&s,key,rules,b] {
             std::unique_ptr<WaterPiece> result(new (std::nothrow) WaterPiece());
             if (!result) return result;
+            if (rules.obsolete()) return result;
             try {
                 append_water_window(t,s,key,rules,result->triangles,&b);
             } catch (...) {
@@ -1056,6 +1058,8 @@ static void collect_water_triangles(const WorldTerrain &t,const IslandBodySnapsh
     bool missing_result=false;
     for (int i=0;i<jobs;++i) {
         if (!active[i]) continue;
+        // pending 析构时仅撤当前批次的待机项，并等待借用 t、s 的子窗退出。
+        if (rules.obsolete()) return;
         auto out=batch.pool.run_now(first_key+i);
         if (!out) {
             missing_result=true;
@@ -1172,6 +1176,7 @@ IslandBodyWaterMesh build_island_body_water_mesh(const WorldTerrain &t,const Isl
     WaterTriangles triangles;
     for (const auto &entry:sources)
         collect_water_triangles(t,*entry.second,key,rules,triangles,patch ? &window : nullptr);
+    if (rules.obsolete()) return {};
     WaterIndex index;
     const size_t estimate=triangles.size()/4+(patch ? retained->vertices.size() : 0);
     index.ids.reserve(estimate);index.vertices.reserve(estimate);index.parent.reserve(estimate);

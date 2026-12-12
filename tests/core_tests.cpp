@@ -7990,6 +7990,13 @@ void test_island_body_contacts() {
         if (name!="pool" && name!="lake" && name!="narrow") continue;
         const RiverChunkKey chunk{int(std::floor(x/512.)),int(std::floor(z/512.))};
         std::set<std::array<float,3>> rim;
+        // 旧历日的近水子窗允许中止，但不能交回半块，也不能影响新历日或地图查询。
+        RiverMeshRules retired;
+        auto flag=std::make_shared<std::atomic_bool>(false);
+        retired.superseded=flag;
+        flag->store(true);
+        const auto cancelled=build_island_body_water_mesh(terrain,*terrain.island_body_sources(),chunk,retired);
+        check(cancelled.indices.empty() && cancelled.vertices.empty(),"撤销旧水情只丢弃对应批次");
         for (int lod=0;lod<3;++lod) {
             RiverMeshRules rules;
             rules.body_lod=lod;

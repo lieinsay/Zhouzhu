@@ -1,6 +1,8 @@
 #pragma once
 
+#include <atomic>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 #include "world_terrain.h"
@@ -44,6 +46,9 @@ struct RiverMeshRules {
     double coast_margin_m = 1.0; // 带子两侧离岸线至少留这么多
     int body_lod = 0; // 仅岛体水面。查询、地图与水账始终使用源场。
     bool parallel_body_bake = true; // 后台流式已按水块并行，可关闭块内线程批次。
+    // 仅异步岛体水面携带。主线程换水情后，旧批次在子窗边界提前归还工作线程。
+    std::shared_ptr<const std::atomic_bool> superseded;
+    bool obsolete() const { return superseded && superseded->load(std::memory_order_relaxed); }
 };
 
 // 有河段的块（按河网一次算好）

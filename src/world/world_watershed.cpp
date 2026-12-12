@@ -344,6 +344,9 @@ void GroupWorld::publish_island_body_water(int island,std::shared_ptr<const Isla
     // 同岛体换水情时，两池正在生成的水面都持有旧快照，
     // 交回时按 water_revision 验收。换掉地形、改地和退场仍须等待读者。
     if (landfall_pool) landfall_pool->cancel_kind(JobKind::RIVER, lane);
+    // 排队项由两池取消。对已启动的旧版网格只发出让出算力的信号，仍由代次校验拒收结果。
+    obsolete_water_mesh->store(true,std::memory_order_relaxed);
+    obsolete_water_mesh=std::make_shared<std::atomic_bool>(false);
     ++body_water_revision;
     // 已开始的读者持有只读快照；仅取消排队项。旧结果在主线程按代次丢弃，无需等整条 lane。
     pool->cancel_kind(JobKind::TILE,lane);
