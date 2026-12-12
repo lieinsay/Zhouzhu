@@ -6,6 +6,7 @@
 #include <fstream>
 #include <limits>
 #include <sstream>
+#include <type_traits>
 
 namespace {
 
@@ -62,11 +63,6 @@ struct Reader {
         return true;
     }
 };
-
-double col_or(const std::map<std::string, std::vector<double>> &p_cols, const char *p_name, size_t p_k, double p_default) {
-    auto it = p_cols.find(p_name);
-    return it != p_cols.end() && p_k < it->second.size() ? it->second[p_k] : p_default;
-}
 
 double central_angle(double p_lat1, double p_lon1, double p_lat2, double p_lon2) {
     const double f1 = p_lat1 * DEG, f2 = p_lat2 * DEG, dl = (p_lon2 - p_lon1) * DEG;
@@ -192,28 +188,34 @@ bool PlanetData::parse_planet(const uint8_t *p_data, size_t p_size, std::string 
     }
     nodes.assign(n, PlanetNode());
     const double nan = std::numeric_limits<double>::quiet_NaN();
-    for (size_t k = 0; k < n; k++) {
-        PlanetNode &p = nodes[k];
-        p.lat = col_or(columns, "s03.lat", k, 0.0);
-        p.lon = col_or(columns, "s03.lon", k, 0.0);
-        p.area_km2 = col_or(columns, "s03.area_km2", k, 0.0);
-        p.main_area_km2 = col_or(columns, "s03.main_area_km2", k, 0.0);
-        p.height_m = col_or(columns, "s03.height_m", k, 0.0);
-        p.peak_m = col_or(columns, "lod.peak_m", k, nan);
-        p.rim_m = col_or(columns, "lod.rim_m", k, nan);
-        p.territory_km2 = col_or(columns, "s03.territory_km2", k, 0.0);
-        p.age = col_or(columns, "s03.age", k, 0.0);
-        p.cls = int(col_or(columns, "s03.cls", k, 1.0));
-        p.layered = col_or(columns, "s03.layered", k, 0.0) != 0.0;
-        p.precip = col_or(columns, "s04.precip", k, 0.0);
-        p.temp_c = col_or(columns, "s04.temp", k, 0.0);
-        p.temp_sea_c = col_or(columns, "s04.temp_sea", k, 0.0);
-        p.season_range_c = col_or(columns, "s04.season_range", k, 0.0);
-        p.storm = col_or(columns, "s04.storm", k, 0.0);
-        p.pop = col_or(columns, "s09.pop", k, 0.0);
-        p.state = int(col_or(columns, "s09.state", k, -1.0));
-        p.polity = int(col_or(columns, "s09.polity", k, -1.0));
-    }
+    // 源数据按列排布。每列只找一次名字，旧包缺列时仍逐项使用原默认值。
+    const auto copy_column = [&](const char *name, auto field, double fallback) {
+        using Value = std::decay_t<decltype(nodes.front().*field)>;
+        const auto it = columns.find(name);
+        const auto *values = it == columns.end() ? nullptr : &it->second;
+        for (size_t k = 0; k < nodes.size(); ++k) {
+            nodes[k].*field = static_cast<Value>(values && k < values->size() ? (*values)[k] : fallback);
+        }
+    };
+    copy_column("s03.lat", &PlanetNode::lat, 0.0);
+    copy_column("s03.lon", &PlanetNode::lon, 0.0);
+    copy_column("s03.area_km2", &PlanetNode::area_km2, 0.0);
+    copy_column("s03.main_area_km2", &PlanetNode::main_area_km2, 0.0);
+    copy_column("s03.height_m", &PlanetNode::height_m, 0.0);
+    copy_column("lod.peak_m", &PlanetNode::peak_m, nan);
+    copy_column("lod.rim_m", &PlanetNode::rim_m, nan);
+    copy_column("s03.territory_km2", &PlanetNode::territory_km2, 0.0);
+    copy_column("s03.age", &PlanetNode::age, 0.0);
+    copy_column("s03.cls", &PlanetNode::cls, 1.0);
+    copy_column("s03.layered", &PlanetNode::layered, 0.0);
+    copy_column("s04.precip", &PlanetNode::precip, 0.0);
+    copy_column("s04.temp", &PlanetNode::temp_c, 0.0);
+    copy_column("s04.temp_sea", &PlanetNode::temp_sea_c, 0.0);
+    copy_column("s04.season_range", &PlanetNode::season_range_c, 0.0);
+    copy_column("s04.storm", &PlanetNode::storm, 0.0);
+    copy_column("s09.pop", &PlanetNode::pop, 0.0);
+    copy_column("s09.state", &PlanetNode::state, -1.0);
+    copy_column("s09.polity", &PlanetNode::polity, -1.0);
     build_buckets();
     return true;
 }

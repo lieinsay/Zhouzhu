@@ -5745,6 +5745,38 @@ void test_planet_add_lods() {
     check(pd.lod(6328).land == ref.lod(6328, 2000.0).land && pd.nodes_within(pd.node(START).lat, pd.node(START).lon, 300000.0).size() >= 5, "后加的 #6328 也对");
 }
 
+// 直接核对源列，独立于剧情出生点、邻群和 LOD 档位。
+void test_planet_columns() {
+    std::printf("[planet_columns]\n");
+    std::ifstream in(std::string(ZHOUZHU_SOURCE_DIR) + "/" + story_start::PLANET_REL + "/planet.bin", std::ios::binary);
+    const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    PlanetData pd;
+    std::string err;
+    const bool loaded = pd.parse_planet(bytes.data(), bytes.size(), err);
+    check(loaded && pd.node_count() > 0, "读取行星节点：" + err);
+    if (!loaded) return;
+    int mismatches = 0;
+    for (int i = 0; i < pd.node_count(); ++i) {
+        const auto value = [&](const char *name, double fallback = 0.) {
+            const auto *v = pd.column(name);
+            return v && size_t(i) < v->size() ? (*v)[i] : fallback;
+        };
+        const auto same_height = [](double a, double b) { return a == b || (std::isnan(a) && std::isnan(b)); };
+        const auto &p = pd.node(i);
+        const bool same = p.lat == value("s03.lat") && p.lon == value("s03.lon") &&
+                p.area_km2 == value("s03.area_km2") && p.main_area_km2 == value("s03.main_area_km2") &&
+                p.height_m == value("s03.height_m") && same_height(p.peak_m, value("lod.peak_m", NAN)) &&
+                same_height(p.rim_m, value("lod.rim_m", NAN)) && p.territory_km2 == value("s03.territory_km2") &&
+                p.age == value("s03.age") && p.cls == int(value("s03.cls", 1.)) && p.layered == (value("s03.layered") != 0.) &&
+                p.precip == value("s04.precip") && p.temp_c == value("s04.temp") && p.temp_sea_c == value("s04.temp_sea") &&
+                p.season_range_c == value("s04.season_range") && p.storm == value("s04.storm") && p.pop == value("s09.pop") &&
+                p.state == int(value("s09.state", -1.)) && p.polity == int(value("s09.polity", -1.));
+        if (!same) ++mismatches;
+    }
+    std::printf("  %d nodes, 19 columns, %d mismatches\n", pd.node_count(), mismatches);
+    check(mismatches == 0, "每个群的 19 项属性与原始列和旧包缺省值一致");
+}
+
 // 行星包（planet_data）：game/planet/seed42 的 planet.bin / lods.bin 读得出、数对得上生成器、开局那群的粗版与仓库里的细版是同一个群
 void test_planet_data() {
     const std::string dir = std::string(ZHOUZHU_SOURCE_DIR) + "/game/planet/seed42";
@@ -8744,7 +8776,7 @@ int main(int argc, char **argv) {
             { "world_start", test_world_start }, { "village_prep", test_village_prep_start }, { "terrain_v3", test_terrain_v3_start },
             { "world_sites", test_world_sites }, { "world_rivers", test_world_rivers }, { "map_grounds", test_map_grounds }, { "freight", test_freight },
             { "gather", test_gather }, { "scatter", test_scatter }, { "scatter_ecotone", test_scatter_ecotone },
-            { "goldens", test_goldens }, { "planet_data", test_planet_data },
+            { "goldens", test_goldens }, { "planet_columns", test_planet_columns }, { "planet_data", test_planet_data },
             { "planet_add_lods", test_planet_add_lods }, { "planet_frame", test_planet_frame }, { "far_group_mesh", test_far_group_mesh },
             { "planet_surface", test_planet_surface }, { "walking_actions", test_walking_actions },
             { "placeables", test_placeables }, { "prop_transfer", test_prop_transfer } };
@@ -8842,6 +8874,7 @@ int main(int argc, char **argv) {
     test_build_pieces();
     test_structure_styles_repo();
     test_goldens();
+    test_planet_columns();
     test_planet_data();
     test_planet_add_lods();
     test_group_memory();
