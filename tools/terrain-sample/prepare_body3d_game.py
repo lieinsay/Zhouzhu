@@ -17,7 +17,7 @@ SOURCE = ROOT / "build/reach-review-6068/both-6m/groups/6068"
 OUTPUT = WORK / "game/groups/6068"
 OPENING = 85.3125
 # 审查使用的确切档案。源目录可能有同群同岛的其他试算，身份字段相同也要校验档案。
-BODY_SHA256 = "cc4746dc92503019bc8f264fef7c03fb27103fec46046243447ca0d97464fa4a"
+BODY_SHA256 = "57379ce6919bc1e7ba6fcbe6e2959e620b129fa30bb1fb86a5a4c80131b0ef62"
 
 
 def load_source(group=SOURCE):
@@ -100,6 +100,8 @@ def scan_around(x, z, radii, samples=32):
 
 
 def select_points(body, states, neighbor, origin):
+    from audit_body3d import thalweg_samples
+
     summary = body.summary()
     rain = states[85]
     dry = states[72]
@@ -141,15 +143,16 @@ def select_points(body, states, neighbor, origin):
     for reach in reaches.values():
         if not reach["is_main_stem"]:
             continue
-        for (x, z, *_), section in zip(reach["stations"], reach["sections"]):
+        for (x, z), section in zip(thalweg_samples(reach), reach["sections"]):
             # 独立深潭避开进出湖和接汇的过渡段，以实地测得的深度排序。
             if min(section[0], reach["length_m"]-section[0]) < 180.:
                 continue
             p = float(x), float(z)
             water = wet(*p)
             sf = body.sample_surface(*p)
-            if (water["lake_id"] < 0 and sf["chan_valley_w"] > sf["lake_basin_w"] and
-                    water["depth_m"] > 3. and wet(*p, dry)["depth_m"] > 2.8):
+            low = wet(*p, dry)
+            if (sf["zone"] == 1 and sf["reach_id"] == reach["id"] and sf["chan_valley_w"] > sf["lake_basin_w"] and
+                    water["lake_id"] < 0 and low["lake_id"] < 0 and water["depth_m"] > 3. and low["depth_m"] > 2.8):
                 pools.append((water["depth_m"], reach["id"], p, water["stage_m"]))
     for _, reach_id, pool, stage in sorted(pools, reverse=True):
         offset = bank(pool, range(4, 33), stage)

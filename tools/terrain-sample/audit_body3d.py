@@ -66,6 +66,7 @@ def screen(body, state):
 
 def inlets(body, state, reaches):
     levels = state.reach_stage_m
+    flow = state.reach_flow_m3s
     rows = []
     for r in reaches:
         lid = r["into_lake"]
@@ -83,7 +84,10 @@ def inlets(body, state, reaches):
         points = np.concatenate([xy + normal * f * s[:, 3:4] for f in (-1., -.5, -.25, 0., .25, .5, 1.)])
         obs = body.survey_water(points, state)
         lake = (obs[:, 5] == lid) & (obs[:, 4] > 0)
+        shoal = (s[:, 4] <= .15) & (r["station_ground_m"] > h+.05) & (np.asarray(flow[rid]) > 1.e-4)
+        center_depth = obs[3*len(s):4*len(s), 4]
         rows.append(dict(day=state.day, reach=rid, lake=lid, drowned=int(drowned.sum()),
+                         exposed_shoals=int(shoal.sum()), dry_shoals=int((center_depth[shoal] <= 0.).sum()),
                          terminal_error=abs(float(stages[-1])-h),
                          excess=float(np.max(stages[drowned]-h, initial=0.)),
                          rises=int((np.diff(stages)>1.e-7).sum()), max_rise=float(np.max(np.diff(stages), initial=0.)),
@@ -91,20 +95,39 @@ def inlets(body, state, reaches):
     return rows
 
 
+def section_normals(stations):
+    normal = np.gradient(stations[:, :2], axis=0)[:, ::-1] * [-1., 1.]
+    return normal / np.maximum(1.e-9, np.linalg.norm(normal, axis=1, keepdims=True))
+
+
+def thalweg_samples(reach):
+    # 按 v1 的偏心量在断面附近布探针。实床和水深一律取原生点查，避开岩溶塌陷与湖盆。
+    st = reach["stations"]
+    offset = .28 * reach["sections"][:, 5:6] * st[:, 3:4]
+    return st[:, :2] + section_normals(st) * offset
+
+
 def geometry(body, reaches, states):
     lakes = body.summary()["lakes"]
     trunk, tributaries, radii, pools = [], [], [], []
     mouths = []
+    bank_slopes, delta_slopes = [], []
     for r in reaches:
-        if r["is_ephemeral"]:
-            continue
         s, sec = r["stations"], r["sections"]
         width, mean, curvature = s[:, 3], sec[:, 1], np.abs(sec[:, 4])
         radii.append(1./np.maximum(1.e-12, curvature*width))
+        if r["is_ephemeral"]:
+            continue
         # 湖口过渡从高水岸线上游开始，不能把横向展开的浅滩当成陆上平岸断面。
         free = (sec[:, 0] > 180.) & (sec[-1, 0]-sec[:, 0] > 180.)
-        if r["into_lake"] >= 0:
-            lake = lakes[r["into_lake"]]
+        lid = r["into_lake"]
+        if lid < 0 and r["down_reach"] >= 0 and r["down_station"] >= 0:
+            receiver = reaches[r["down_reach"]]
+            dst = receiver["into_lake"]
+            if dst >= 0 and receiver["station_ground_m"][r["down_station"]] <= lakes[dst]["level_curve_m"][-1]:
+                lid = dst  # 在消落带内接入的支流也有喇叭口，但不重复统计入湖数。
+        if lid >= 0:
+            lake = lakes[lid]
             ground = r["station_ground_m"]
             def crossing(level):
                 dry = np.flatnonzero(ground > level)
@@ -116,17 +139,38 @@ def geometry(body, reaches, states):
                 t = (ground[i]-level)/(ground[i]-ground[i+1])
                 return sec[i, 0] + t*(sec[i+1, 0]-sec[i, 0])
             free &= sec[:, 0] < crossing(lake["level_curve_m"][-1])-180.
+        if r["into_lake"] >= 0:
+            shore = crossing(lake["spill_m"])
+            mouth = sec[:, 0] >= shore
             mouths.append(dict(reach=r["id"], lake=r["into_lake"], end_width=width[-1],
-                               spill_tail=sec[-1, 0]-crossing(lake["spill_m"]),
+                               spill_tail=sec[-1, 0]-shore,
+                               shore_cut=float(np.max(ground[mouth]-s[mouth, 2], initial=0.)),
+                               end_cut=float(ground[-1]-s[-1, 2]),
                                depth72=states[72].lake_stage_m[r["into_lake"]]-ground[-1]))
         for group, select in ((trunk, free & (s[:, 5] >= 3.)), (tributaries, free & (s[:, 5] < 3.))):
             if np.any(select):
                 group.append(np.stack([width[select], mean[select], width[select]/mean[select], s[select, 4]], axis=1))
+        # 直接量 3D 实床坡度，含纵坡、基岩和邻近地貌的影响。按两侧深泓至岸顶的实际宽度布点。
+        normal = section_normals(s)
+        for k in np.flatnonzero(free & (s[:, 5] >= 3.)):
+            offset = .28*sec[k, 5]
+            for side in (-.5, .5):
+                for t in (.1, .25, .375, .5, .625, .75, .9):
+                    xy = s[k, :2] + normal[k]*width[k]*(offset+t*(side-offset))
+                    sf = body.sample_surface(*xy)
+                    if sf["reach_id"] == r["id"] and sf["zone"] == 1 and sf["soil_m"] >= .08:
+                        bank_slopes.append(sf["slope_deg"])
+        if r["into_lake"] >= 0:
+            for k in np.flatnonzero(ground <= min(lake["spill_m"]+.70, lake["level_curve_m"][-1])):
+                for side in (-.5, -.25, 0., .25, .5):
+                    xy = s[k, :2] + normal[k]*width[k]*side
+                    delta_slopes.append(body.sample_surface(*xy)["slope_deg"])
         if not r["is_main_stem"] or not np.any(free):
             continue
-        xy = s[free, :2].copy()
+        xy = thalweg_samples(r)[free]
         rain, dry = (body.survey_water(xy, states[d]) for d in (85, 72))
         valid = (rain[:, 5] < 0) & (dry[:, 5] < 0) & (rain[:, 2] == r["id"]) & (dry[:, 2] == r["id"])
+        valid &= np.array([body.sample_surface(*p)["zone"] == 1 for p in xy])
         if np.any(valid):
             i = np.argmax(np.where(valid, rain[:, 4], -np.inf))
             k = np.flatnonzero(free)[i]
@@ -136,9 +180,16 @@ def geometry(body, reaches, states):
                               persistent=int((valid & (rain[:, 4]>3) & (dry[:, 4]>2.8)).sum())))
     def stats(group):
         values = np.concatenate(group)
-        return dict(zip(("width", "mean_depth", "ratio", "max_depth"),
-                        np.percentile(values, (0, 50, 100), axis=0).T.tolist()))
+        result = dict(zip(("width", "mean_depth", "ratio", "max_depth"),
+                          np.percentile(values, (0, 50, 100), axis=0).T.tolist()))
+        # 以各站的半个量化单位检验 [6,14]，不把 v1 的厘米宽度与 2 mm 深度取整误作超限。
+        w, d = values[:, 0], values[:, 1]
+        result["outside_ratio"] = int(((w+.005 < 6*(d-.001)) | (w-.005 > 14*(d+.001))).sum())
+        result["count"] = len(values)
+        return result
     return dict(trunk=stats(trunk), other=stats(tributaries), min_radius_width=float(np.min(np.concatenate(radii))),
+                bank_degrees_p50_p95_max=np.percentile(bank_slopes, (50, 95, 100)).tolist(),
+                delta_degrees_p50_p95_max=np.percentile(delta_slopes, (50, 95, 100)).tolist(),
                 pools=pools, mouths=mouths)
 
 
@@ -248,6 +299,11 @@ def main():
     if len(rows) != 24*len(DAYS) or any(r["terminal_error"]>1.e-7 or r["rises"] or r["excess"]>.005 or
                                          r["surface_excess"]>.01 for r in rows):
         failed.append("inlets")
+    if any(r["dry_shoals"] for r in rows):
+        failed.append("dry_shoals")
+    if any(m["spill_tail"]>22. or m["depth72"]<.20 or m["shore_cut"]>.15 or m["end_cut"]>0.
+           for m in report["geometry"]["mouths"]):
+        failed.append("mouths")
     if len(beds) != 60 or any(r["cut"]>.05 for r in beds):
         failed.append("incision")
     if any(r["wall"] for r in beds):
@@ -256,6 +312,8 @@ def main():
         failed.append("valleys")
     if report["geometry"]["min_radius_width"] < 2.2:
         failed.append("bends")
+    if any(report["geometry"][key]["outside_ratio"] for key in ("trunk", "other")):
+        failed.append("bankfull")
     if any(r["excess"]>.01 or r["wet_step"]>.04 for r in report["screen"]):
         failed.append("window")
     if not any(r["persistent"] for r in report["geometry"]["pools"]):
