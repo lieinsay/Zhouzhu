@@ -16,6 +16,7 @@ from register_body3d_web import refresh_game_review
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "build/island-body-6068"
 PHASE1 = ROOT / "build/island-body-6068-phase1"
+PHASE2 = ROOT / "build/island-body-6068-phase2"
 SOURCE = ROOT / "build/reach-review-6068/both-6m/groups/6068"
 OUTPUT = WORK / "game/groups/6068"
 OPENING = 85.3125
@@ -456,19 +457,28 @@ def regression_points(body, rain, origin):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase1", action="store_true", help="使用阶段一独立样板和登记的原机位")
+    stages = parser.add_mutually_exclusive_group()
+    stages.add_argument("--phase2", action="store_true", help="使用阶段二独立样板和登记的原机位")
+    stages.add_argument("--phase1", action="store_true", help="使用阶段一独立样板和登记的原机位")
     parser.add_argument("--group", type=Path, help="与网页登记一致的独立 6068 同源底包")
     parser.add_argument("--reuse-stations", action="store_true", help="同档水情改版保留测点、固定机位与交互探针，重采全岛湿点")
     args = parser.parse_args()
-    work = PHASE1 if args.phase1 else WORK
+    rework = args.phase1 or args.phase2
+    work = PHASE2 if args.phase2 else PHASE1 if rework else WORK
     output = work / "game/groups/6068"
-    group = (args.group or (WORK / "baseline/groups/6068" if args.phase1 else SOURCE)).resolve()
+    group = (args.group or (WORK / "baseline/groups/6068" if rework else SOURCE)).resolve()
     digest = BODY_SHA256
-    if args.phase1:
+    if rework:
         evidence = json.loads((ROOT / "tools/terrain-view/evidence/6068-phase1/acceptance.json").read_bytes())
         digest = evidence["candidate"]["sha256"]
+        if args.phase2:
+            digest = json.loads((work / "body-generation.json").read_bytes())["sha256"]
+            check = json.loads((work / "connections.json").read_bytes())
+            if (check["sha256"] != digest or check["weather_sha256"] != evidence["weather_sha256"]
+                    or check["failed"] or check["falling_stage"]):
+                raise ValueError("阶段二岛体须通过同源天气及河湖连通复核")
         if hashlib.sha256(source_file(group, "watershed/weather.bin").read_bytes()).hexdigest() != evidence["weather_sha256"]:
-            raise ValueError("阶段一群天气指纹不符")
+            raise ValueError("独立样板群天气指纹不符")
     if group == output.resolve():
         raise ValueError("不能原地覆盖输入群包")
     stamp, raw, body, states, timing = load_source(group, work, digest)
@@ -476,16 +486,16 @@ def main():
     assert world["source"]["node"]==6068
     rim=world["hydro"]["watershed_weather_rim_m"]
     terrain,neighbor,origin=patch_grid(source_file(group,"terrain.bin").read_bytes(),body)
-    if args.phase1:
+    if rework:
         prior = json.loads((OUTPUT / "terrain_review.json").read_bytes())
         registered = json.loads((work / "sources.json").read_bytes())["runs"]["seed42-body3d"]["review"]
         stations = registered["points"]
         if prior["source_sha256"] != BODY_SHA256 or registered["source_sha256"] != digest or len(stations) != 4:
-            raise ValueError("阶段一验收点与岛体不匹配")
+            raise ValueError("独立样板验收点与岛体不匹配")
         for old, current in zip(prior["points"], stations):
             y = body.sample_surface(old["x"], old["z"])["ground_y"]
             if dict(old, natural_bed=y) != current:
-                raise ValueError("阶段一必须沿用原世界坐标与岸边机位，并核对现床高")
+                raise ValueError("独立样板必须沿用原世界坐标与岸边机位，并核对现床高")
         probes = interaction_probes(body, states, neighbor, origin, stations, prior["probes"]["peninsula"])
     elif args.reuse_stations:
         prior = json.loads((output / "terrain_review.json").read_bytes())
@@ -496,7 +506,7 @@ def main():
         stations, probes = prior["points"], prior["probes"]
     else:
         stations,probes=select_points(body,states,neighbor,origin)
-    if args.reuse_stations or args.phase1:
+    if args.reuse_stations or rework:
         for point in stations:
             if "bank_camera" in point:
                 x, _, z = point["bank_camera"]["eye"]
@@ -535,7 +545,7 @@ def main():
     tests.extend(("window_center",*w["center"]) for w in reg["windows"])
     tests.extend(("meadow",*p) for w in reg["windows"] for p in w["meadow"])
     (output/"body3d_probes.tsv").write_text("".join(f"{name}\t{x:.12g}\t{z:.12g}\n" for name,x,z in tests),"utf-8")
-    if not args.phase1:
+    if not rework:
         refresh_game_review(work, survey["source_sha256"])
     print(output)
     print(json.dumps(dict(points=stations,probes=probes,timing=timing),ensure_ascii=False))

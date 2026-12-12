@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 
-from prepare_body3d_game import PHASE1, ROOT, WORK
+from prepare_body3d_game import PHASE1, PHASE2, ROOT, WORK
 
 
 def status_seed42():
@@ -93,9 +93,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", type=Path, default=Path("D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe"))
     parser.add_argument("--banks", action="store_true", help="仅运行屏外 GPU 岸边定点拍摄")
-    parser.add_argument("--phase1", action="store_true", help="验收阶段一独立样板，报告单独存放")
+    stages = parser.add_mutually_exclusive_group()
+    stages.add_argument("--phase2", action="store_true", help="验收阶段二独立样板，报告单独存放")
+    stages.add_argument("--phase1", action="store_true", help="验收阶段一独立样板，报告单独存放")
     args = parser.parse_args()
-    work = PHASE1 if args.phase1 else WORK
+    work = PHASE2 if args.phase2 else PHASE1 if args.phase1 else WORK
     output = work / "game/groups/6068"
     if os.name == "nt":
         import ctypes

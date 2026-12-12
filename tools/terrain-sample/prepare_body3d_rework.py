@@ -1,6 +1,7 @@
 """用原成形配置单独重建 6068 岛 1，保留旧包的世界坐标与岸边相机。"""
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -13,9 +14,13 @@ OUTPUT = ROOT / "build/island-body-6068-phase1"
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--phase2", action="store_true", help="重建冲积岸坡、崖线和连续法线独立样板")
+    args = parser.parse_args()
+    output = ROOT / "build/island-body-6068-phase2" if args.phase2 else OUTPUT
     sys.path.insert(0, str(GEN))
     import skyisle_gen
-    native = OUTPUT / "native"
+    native = output / "native"
     skyisle_gen.__path__.insert(0, str(native))
     from skyisle_gen import _core
     from skyisle_gen.config import _deep_merge
@@ -43,24 +48,29 @@ def main():
     flat = flat_config(cfg["island"])
     if {k: len(v) for k, v in flat.items()} != record["merged_config_keys"]:
         raise ValueError("岛屿输入字段不匹配")
+    if args.phase2:
+        flat["num"]["surface.alluvial_banks"] = 1.0
+        record["sample_overrides"] = {"surface.alluvial_banks": 1.0}
     body = _core.IslandBody3D.build_from_planet(
         inputs(ctx, 6068, _node_inputs(ctx, 6068)), planet_obj(ctx), flat, 1, record["threads"])
     raw = body.serialize_zib1()
+    if args.phase2 and int.from_bytes(raw[4:8], "little") != 3:
+        raise ValueError("阶段二要求能读取冲积断面的 ZIB1 v3 生成器")
     restored, ms = _core.IslandBody3D.deserialize_zib1(raw)
     if (restored.seed, restored.node_id, restored.island_id) != (42, 6068, 1):
         raise ValueError("样板岛身份错误")
     record.update(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest(), original_sha256=record["sha256"],
                   native=_core.__file__, build_seconds=body.build_seconds, decode_ms=ms)
-    path = OUTPUT / "island-1.zib"
+    path = output / "island-1.zib"
     path.write_bytes(raw)
-    (OUTPUT / "body-generation.json").write_text(json.dumps(record, indent=2), "utf-8")
-    catalog_path = register_body3d(OUTPUT, ctx.out_dir, group, path)
+    (output / "body-generation.json").write_text(json.dumps(record, indent=2), "utf-8")
+    catalog_path = register_body3d(output, ctx.out_dir, group, path)
     catalog = json.loads(catalog_path.read_bytes())
     run = catalog["runs"][RUN_NAME]
     for point in review["points"]:
         point["natural_bed"] = restored.sample_surface(point["x"], point["z"])["ground_y"]
     run["review"]["points"] = review["points"]
-    run["source_label"] = "河湖连通返工候选 · 原机位"
+    run["source_label"] = ("冲积岸坡与水体 · 阶段二" if args.phase2 else "河湖连通返工候选") + " · 原机位"
     catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2), "utf-8")
     print(record["sha256"], len(raw), body.build_seconds, ms)
 
