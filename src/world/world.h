@@ -142,6 +142,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     WorldGrid grid;
     WorldTerrain terrain;
     std::shared_ptr<GroupWatershedRuntime> watershed_runtime;
+    std::map<int, std::vector<RiverChunkKey>> watershed_chunk_index;
     bool load_watershed_manifest(std::string &error);
     bool load_island_bodies(std::string &error);
     void publish_island_body_water(int island, std::shared_ptr<const IslandBodySnapshot> snapshot);
@@ -307,6 +308,8 @@ protected:
 
 public:
     ~GroupWorld();
+    void begin_retirement();
+    bool ready_to_reap();
     void _ready() override;
     void _process(double p_delta) override;
 

@@ -701,6 +701,8 @@ void GroupStream::reap() {
         while (leaf->get_child_count() > 0) {
             leaf = leaf->get_child(leaf->get_child_count() - 1);
         }
+        // 正读地形的线程不能抢停。留在树上但已停用，下帧再试，避免析构阻塞主线程。
+        if (GroupWorld *world = Object::cast_to<GroupWorld>(leaf); world && !world->ready_to_reap()) break;
         const uint64_t t1 = Time::get_singleton()->get_ticks_usec();
         if (Node *parent = leaf->get_parent()) {
             parent->remove_child(leaf);
@@ -860,6 +862,7 @@ void GroupStream::unload_world(Group &r_group) {
     }
     save_works(r_group, true); // 营造的账留在内存（下回载入交回去），也存进存档
     set_far_hidden(r_group, false);
+    w->begin_retirement();
     if (provider && provider->has_paged_visits())
         retiring_worlds.emplace_back(r_group.node, ObjectID(w->get_instance_id()));
     // World 交给坟地（它的地面块、水面、农田、船坞一帧拆一点；村子那些已经先埋了，先拆）；别的群的容器随它一起埋

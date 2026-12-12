@@ -186,14 +186,21 @@ size_t JobPool::queued_in_lane(int p_lane) const {
     return n;
 }
 
-void JobPool::wait_lane_idle(int p_lane) {
+bool JobPool::lane_idle_locked(int p_lane) const {
     const int lane = p_lane & 0xF;
+    for (const auto &entry : queued) if (lane_of(entry.first) == lane) return false;
+    for (uint64_t key : running) if (lane_of(key) == lane) return false;
+    return true;
+}
+
+bool JobPool::lane_idle(int p_lane) const {
+    std::lock_guard<std::mutex> lock(mutex);
+    return lane_idle_locked(p_lane);
+}
+
+void JobPool::wait_lane_idle(int p_lane) {
     std::unique_lock<std::mutex> lock(mutex);
-    finished.wait(lock, [&]() {
-        for (const auto &entry : queued) if (lane_of(entry.first) == lane) return false;
-        for (uint64_t key : running) if (lane_of(key) == lane) return false;
-        return true;
-    });
+    finished.wait(lock, [&]() { return lane_idle_locked(p_lane); });
 }
 
 template<class Match>

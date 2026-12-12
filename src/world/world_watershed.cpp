@@ -43,6 +43,7 @@ struct WaterFrame : JobResult {
     std::vector<ClimateDay> weather_days;
     std::shared_ptr<IslandWater> state;
     std::shared_ptr<const isl::WatershedGeometry> geometry;
+    std::vector<RiverChunkKey> chunks;
     std::string error;
 };
 }
@@ -67,6 +68,18 @@ struct GroupWatershedRuntime {
     std::map<int,IslandCalendar> calendars;
     std::map<int,std::shared_ptr<IslandWater>> states;
     std::map<int,double> accepted;
+    // 只延后已脱离地形的纯 C++ 回放与几何的析构，工作线程不持有 World 或 Godot 资源。
+    std::vector<std::shared_ptr<const void>> retired;
+    std::future<void> releasing;
+    void release_retired() {
+        if (retired.empty() || (releasing.valid() &&
+                releasing.wait_for(std::chrono::seconds(0)) != std::future_status::ready)) return;
+        try {
+            releasing = std::async(std::launch::async, [batch=std::move(retired)]() mutable { batch.clear(); });
+        } catch (const std::system_error &) {
+            retired.clear(); // 无可用线程，按同步路径回收。
+        }
+    }
     std::set<int> failed;
     int pending=-1;
     int displayed_weather_year=0;
@@ -125,7 +138,7 @@ struct GroupWatershedRuntime {
     }
 
     // 同一群一次只推进一个岛，工作线程独占该岛可变的库存。主线程只读已发布的几何和时刻。
-    std::unique_ptr<WaterFrame> frame(const WorldGrid &grid, int island, double day, int previous_year, std::shared_ptr<IslandWater> state) {
+    std::unique_ptr<WaterFrame> frame(const WorldGrid &grid, int island, double day, int previous_year, std::shared_ptr<IslandWater> state, double chunk_m) {
         auto result=std::make_unique<WaterFrame>();
         result->island=island;
         try {
@@ -140,6 +153,7 @@ struct GroupWatershedRuntime {
                     state->bed_checksum=gen_export::watershed_checksum(bytes.ptr(),size_t(bytes.size()));
                     bed=gen_export::read_watershed_bed(bytes.ptr(),size_t(bytes.size()),node,island,config);
                 }
+                if (stopping.load()) return result;
                 state->replay=isl::prepare_watershed_replay(bed.terrain,bed.forming_config,options);
                 state->config=std::move(bed.forming_config);
                 state->alluvium=std::move(bed.solid.direct_alluvium_m);
@@ -160,17 +174,17 @@ struct GroupWatershedRuntime {
                 result->weather_days=source_year(year,weather);
                 result->year=year;
             }
-            isl::seek_watershed(state->replay,state->config,weather,options,[this](int,double,double) {
-                if (stopping.load()) throw std::runtime_error("已结束该岛群的水文回放");
-            });
+            if (!isl::seek_watershed(state->replay,state->config,weather,options,{},&stopping)) return result;
             const auto &volume=state->replay.water.moment_volume;
             if (!state->basins && std::any_of(volume.begin(),volume.end(),[](double v){ return v>0; })) {
                 state->basins=isl::survey_local_basins(state->replay.terrain);
                 state->drainage=std::make_shared<const std::vector<isl::DrainagePoint>>(
                     isl::survey_local_channels(state->replay.terrain,state->config));
             }
+            if (stopping.load()) return result;
             result->geometry=watershed_replay_view(grid,state->replay,state->alluvium,state->config.get("surface.h_star_m"),
                     state->basins ? &*state->basins : nullptr,state->drainage);
+            if (result->geometry) result->chunks=watershed_chunks(*result->geometry,chunk_m);
             result->day=day;
             result->state=std::move(state);
         } catch(const std::exception &e) { result->error=e.what(); }
@@ -423,6 +437,44 @@ void GroupWorld::stop_watersheds() {
     if (watershed_runtime) watershed_runtime->stopping.store(true);
 }
 
+void GroupWorld::begin_retirement() {
+    // GROUP_LOAD 还在构造 runtime 时不能碰它。已在读的任务最后由析构的 drain_lane 兜底。
+    if (!loading) stop_watersheds();
+    if (pool) {
+        for (auto kind : {JobKind::GROUP_LOAD, JobKind::WATERSHED, JobKind::TILE, JobKind::RIVER})
+            pool->cancel_kind(kind, lane);
+    }
+    if (landfall_pool) {
+        landfall_pool->cancel_kind(JobKind::TILE, lane);
+        landfall_pool->cancel_kind(JobKind::RIVER, lane);
+    }
+}
+
+bool GroupWorld::ready_to_reap() {
+    if ((pool && !pool->lane_idle(lane)) || (landfall_pool && !landfall_pool->lane_idle(lane))) return false;
+    if (!watershed_runtime) return true;
+    auto &r = *watershed_runtime;
+    // 此时 World 已停用、子节点均已摘下。未被主线程接收的水文结果也可能带着整岛几何。
+    if (pool && r.pending >= 0) {
+        std::vector<JobPool::Done> done;
+        pool->collect(JobKind::WATERSHED, done, lane);
+        for (auto &item : done) {
+            if (auto *frame = static_cast<WaterFrame *>(item.result.get())) {
+                r.retired.push_back(std::move(frame->state));
+                r.retired.push_back(std::move(frame->geometry));
+            }
+        }
+        r.pending = -1;
+    }
+    for (auto &item : r.states) r.retired.push_back(std::move(item.second));
+    r.states.clear();
+    for (const auto &item : terrain.watershed_sources()) r.retired.push_back(item.second);
+    terrain.set_watershed({});
+    r.release_retired();
+    return r.retired.empty() && (!r.releasing.valid() ||
+            r.releasing.wait_for(std::chrono::seconds(0)) == std::future_status::ready);
+}
+
 int GroupWorld::watershed_weather_year() const {
     return watershed_runtime ? watershed_runtime->displayed_weather_year : -1;
 }
@@ -459,6 +511,7 @@ void GroupWorld::update_watersheds(bool immediate) {
         }
     }
     if (runtime->body_islands.size()==runtime->bounds.size()) return;
+    runtime->release_retired();
     const auto key=job_key(JobKind::WATERSHED,0);
     bool changed=false;
     const auto protect_readers=[&] {
@@ -486,6 +539,9 @@ void GroupWorld::update_watersheds(bool immediate) {
             runtime->displayed_weather_year=frame->year;
             attach_planet_weather();
         }
+        const auto previous=terrain.watershed_sources().find(frame->island);
+        if (previous!=terrain.watershed_sources().end()) runtime->retired.push_back(previous->second);
+        watershed_chunk_index[frame->island]=std::move(frame->chunks);
         terrain.set_island_watershed(frame->island,std::move(frame->geometry));
         runtime->states[frame->island]=std::move(frame->state);
         runtime->accepted[frame->island]=frame->day;
@@ -506,6 +562,10 @@ void GroupWorld::update_watersheds(bool immediate) {
         const double last=accepted_watershed_day(id);
         if (last>=0 && dist>1.25*river_radius) {
             protect_readers();
+            const auto previous=terrain.watershed_sources().find(id);
+            if (previous!=terrain.watershed_sources().end()) runtime->retired.push_back(previous->second);
+            runtime->retired.push_back(std::move(runtime->states[id]));
+            watershed_chunk_index.erase(id);
             terrain.set_island_watershed(id,{}); runtime->accepted.erase(id); runtime->states.erase(id);
         }
         if (dist>river_radius || runtime->failed.count(id) || (immediate && id!=under)) continue;
@@ -516,11 +576,14 @@ void GroupWorld::update_watersheds(bool immediate) {
     if (target>=0) {
         const auto state=runtime->states[target];
         const int previous_year=runtime->displayed_weather_year;
-        auto work=[runtime,state,target,day,previous_year,this]() -> std::unique_ptr<JobResult> { return runtime->frame(grid,target,day,previous_year,state); };
+        auto work=[runtime,state,target,day,previous_year,this,chunk=river_mesh_rules.chunk_m]() -> std::unique_ptr<JobResult> {
+            return runtime->frame(grid,target,day,previous_year,state,chunk);
+        };
         if (immediate) accept(work());
         else { runtime->pending=target; pool->submit(key,0.,std::move(work)); }
     }
     if (!changed) return;
+    runtime->release_retired();
     tile_ready.clear(); river_ready.clear(); collision_ready.clear();
     for (auto &entry:tiles) { entry.second.needs_surface_refresh=true; entry.second.water_surface_only=false; }
     for (auto &entry:river_nodes) if (entry.second) { remove_child(entry.second); entry.second->queue_free(); }

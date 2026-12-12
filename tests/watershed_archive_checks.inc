@@ -21,6 +21,14 @@ static void check_dry_passage_restart(const skyisle::island::WatershedBed &bed,s
     const auto inlet=split.water.finite_pipes.front().inlet;
     invalid.water.moment_stage[inlet]+=10.;
     time.day=2; time.seconds=10800.;
+    std::atomic<bool> stopping{false};
+    const auto previous=split.water;
+    const bool advanced=isl::seek_watershed(split,bed.forming_config,weather,time,
+        [&](int,double,double){stopping.store(true);}, &stopping);
+    check(!advanced && stopping.load() && split.water.moment_day==previous.moment_day &&
+        split.water.moment_volume==previous.moment_volume && split.water.moment_stage==previous.moment_stage &&
+        split.water.finite_pipes.front().final_m3==previous.finite_pipes.front().final_m3,
+        "退场时在水文步之间取消，不覆盖已接受的地表、通道与水头检查点");
     isl::seek_watershed(all,bed.forming_config,weather,time);
     isl::seek_watershed(split,bed.forming_config,weather,time);
     check(split.water.moment_stage==all.water.moment_stage && split.water.moment_volume==all.water.moment_volume &&

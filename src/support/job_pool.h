@@ -82,6 +82,7 @@ private:
     std::condition_variable finished; // 有一件做完了（run_now 等正在做的）
     std::unordered_map<uint64_t, Queued> queued;
     std::set<Order> order;
+    bool lane_idle_locked(int p_lane) const;
     std::unordered_set<uint64_t> running;
     std::map<uint16_t, std::vector<Done>> done; // 按（种类、通道）= 键的高 12 位
     static uint16_t bucket_of(uint64_t p_key) { return uint16_t(p_key >> 52); }
@@ -120,6 +121,7 @@ public:
     void drain_kind(JobKind p_kind, int p_lane = 0);
     void drain_range(uint64_t p_first_key, uint64_t p_end_key);
     // 等这一群已提交的读取结束，保留各消费者尚未领取的结果。
+    bool lane_idle(int p_lane) const;
     void wait_lane_idle(int p_lane);
 
     State state(uint64_t p_key) const;

@@ -691,9 +691,12 @@ void GroupWorld::index_water_chunks() {
             have.insert(key.packed());
         }
         for (const auto &entry : terrain.watershed_sources()) {
-            for (const auto &key : watershed_chunks(*entry.second, river_mesh_rules.chunk_m)) {
-                if (have.insert(key.packed()).second) river_chunk_keys.push_back(key);
-            }
+            const auto found = watershed_chunk_index.find(entry.first);
+            const auto append = [&](const std::vector<RiverChunkKey> &keys) {
+                for (const auto &key : keys) if (have.insert(key.packed()).second) river_chunk_keys.push_back(key);
+            };
+            if (found != watershed_chunk_index.end()) append(found->second);
+            else append(watershed_chunks(*entry.second, river_mesh_rules.chunk_m));
         }
         if (const auto sources=terrain.island_body_sources()) for (const auto &entry:*sources) {
             for (const auto &key:entry.second->water_chunks) {
