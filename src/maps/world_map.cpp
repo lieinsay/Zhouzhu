@@ -95,8 +95,7 @@ struct BodyMapResult : JobResult {
     int island=-1;
     RiverChunkKey key;
     IslandMapImage ground;
-    RiverMesh river;
-    LakeMesh lake;
+    IslandBodyWaterMesh water;
 };
 
 Ref<ArrayMesh> make_body_map_water(const WorldGrid &grid,const BodyMapResult &result) {
@@ -104,17 +103,14 @@ Ref<ArrayMesh> make_body_map_water(const WorldGrid &grid,const BodyMapResult &re
     PackedColorArray colors;
     PackedInt32Array indices;
     const double x0=result.key.ix*512.,z0=result.key.iz*512.;
-    auto add=[&](const auto &part,Color col){
-        const int base=int(points.size());
-        for (size_t i=0;i<part.positions.size();i+=3) {
-            double u,v;
-            world_to_map(grid,x0+part.positions[i],z0+part.positions[i+2],u,v);
-            points.push_back(Vector2(real_t(u),real_t(v))); colors.push_back(col);
-        }
-        for (int i:part.indices) indices.push_back(base+i);
-    };
-    add(result.river,Color(.22f,.87f,.85f));
-    add(result.lake,Color(.33f,.56f,.91f));
+    const Color river(.22f,.87f,.85f),lake(.33f,.56f,.91f);
+    for (const auto &p:result.water.vertices) {
+        double u,v;
+        world_to_map(grid,x0+p.x,z0+p.z,u,v);
+        points.push_back(Vector2(real_t(u),real_t(v)));
+        colors.push_back(river.lerp(lake,p.lake_blend));
+    }
+    for (int i:result.water.indices) indices.push_back(i);
     Ref<ArrayMesh> mesh;
     if (!indices.is_empty()) {
         Array arrays; arrays.resize(Mesh::ARRAY_MAX);
@@ -325,7 +321,7 @@ void WorldMap::update_island_body_layers() {
             result->key=k; result->revision=revision;
             RiverMeshRules rules;
             rules.parallel_body_bake=false;
-            for (const auto &entry:*s) append_island_body_water_meshes(*t,*entry.second,k,rules,result->river,result->lake);
+            result->water=build_island_body_water_mesh(*t,*s,k,rules);
             return result;
         });
     }

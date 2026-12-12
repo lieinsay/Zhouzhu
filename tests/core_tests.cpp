@@ -8012,8 +8012,12 @@ void test_island_body_view() {
     check(tx>0. && !mixed.is_land(coast_left,tz) && mixed.is_land(tx,tz) && top_height(mixed_coast,coast_indices,tx,tz)>900. &&
           !coast_collision.empty(),"开洞后的半陆地海岸格保留原网格和碰撞");
 
-    const std::string folder=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068/game/groups/6068/";
-    const auto zib=read_bytes(folder+"watershed/island-1.zib");
+    std::string folder=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068-phase1/game/groups/6068/";
+    auto zib=read_bytes(folder+"watershed/island-1.zib");
+    if (zib.empty()) {
+        folder=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068/game/groups/6068/";
+        zib=read_bytes(folder+"watershed/island-1.zib");
+    }
     if (zib.empty()) { std::puts("  独立 6068 验收样板未制包，已运行可移植档案测试"); return; }
     check(parse_island_body_zib1(reinterpret_cast<const uint8_t *>(zib.data()),zib.size(),6068,1,body,error),"加载验收源岛");
     if (body==saved) return;
@@ -8086,9 +8090,13 @@ void test_island_body_view() {
             if (owner!=reach.into_lake || v.second<ISLAND_BODY_WET_DEPTH_M) continue;
             ++submerged_stations;
             const auto live=island_body_water_at(*wet,st.x,st.z,sf,sf.ground_y);
-            if (live.lake!=owner || live.stage!=wet->water.lake_stage_m[owner] || t.sample(st.x,st.z).stream) ++mismatched;
+            // 源核将湖面以上 2 mm 内、已连通且床面被淹没的位置归入该湖，同时保留实际余头。
+            const double head=live.stage-wet->water.lake_stage_m[owner];
+            if (live.lake!=owner || live.stage!=v.first || head<0. || head>.002+1.e-9 ||
+                    t.sample(st.x,st.z).stream) ++mismatched;
         }
     }
+    std::printf("  淹没河口测站 %d，与源湖号或原始水位不符 %d\n",submerged_stations,mismatched);
     check(submerged_stations>0 && mismatched==0,"河谷地形权重占优的淹没河口仍完全服从源湖号和静水位");
     const auto storm_creek = named["narrow"].front();
     check(recession->water.total_outflow_m3s>0. && recession->water.runoff_factor<wet->water.runoff_factor &&
@@ -8203,76 +8211,56 @@ void test_island_body_view() {
     check(WorldGround(t,0,0).water_at(x,z)==WaterKind::NONE && same_scatter(),"填土后全部散布身份逐位相同");
     t.set_edits(nullptr);
     const RiverChunkKey key{int(std::floor(x/512)),int(std::floor(z/512))};
+    const auto sources=t.island_body_sources();
     auto mesh=[&] {
         const auto start=std::chrono::steady_clock::now();
-        RiverMesh river; LakeMesh lake;
-        append_island_body_water_meshes(t,*wet,key,{},river,lake);
-        std::printf("  %d,%d 水面块 %.3f ms，%zu 河面三角形\n",key.ix,key.iz,
-            std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count(),river.indices.size()/3);
-        return river;
+        auto water=build_island_body_water_mesh(t,*sources,key,{});
+        std::printf("  %d,%d 水面块 %.3f ms，%zu 顶点、%zu 三角形\n",key.ix,key.iz,
+            std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count(),
+            water.vertices.size(),water.indices.size()/3);
+        return water;
     };
     const auto original=mesh();
-    check(!original.empty() && original.custom0.size()==original.positions.size()/3*4 &&
-        original.custom1.size()==original.custom2.size(),"实水网格含完整快照属性");
-    bool zib_shader_flag=!original.empty();
-    for (size_t c=2;c<original.custom2.size();c+=4) zib_shader_flag&=original.custom2[c]==2.f;
-    check(zib_shader_flag,"ZIB1 静水和河水的着色器标志均与旧快照区分");
-    // 同一个水面点由不同三角形写入时，共用由站点水位梯度产生的切线空间。
-    std::map<std::array<float,3>,std::array<float,6>> water_frames;
-    size_t shared_frames=0,split_frames=0,varying_frames=0;
-    for (size_t j=0;j<original.indices.size();++j) {
-        const auto v=size_t(original.indices[j]);
-        const auto *p=original.positions.data()+3*v, *n=original.normals.data()+3*v, *u=original.tangents.data()+4*v;
-        if (original.custom0[4*v+1]<=0.f) continue;
-        const std::array<float,6> frame{n[0],n[1],n[2],u[0],u[1],u[2]};
-        const auto [it,first]=water_frames.emplace(std::array<float,3>{p[0],p[1],p[2]},frame);
-        if (!first) {
-            ++shared_frames;
-            for (size_t k=0;k<frame.size();++k)
-                if (std::abs(it->second[k]-frame[k])>1.e-5f) { ++split_frames; break; }
-        }
-        const auto prev=size_t(original.indices[j-j%3]);
-        if (j%3 && original.custom0[4*prev+1]>0.f &&
-            std::abs(n[0]-original.normals[3*prev])+std::abs(n[2]-original.normals[3*prev+2])>1.e-6f)
-            ++varying_frames;
+    std::set<std::array<float,3>> positions;
+    bool varying=false;
+    for (const auto &v:original.vertices) {
+        positions.insert({v.x,v.y,v.z});
+        varying|=v.depth>0.f && std::abs(v.gx)+std::abs(v.gz)>1.e-6f;
     }
-    std::printf("  河面共享湿顶点 %zu，法线或切线分裂 %zu，面内法线变化 %zu\n",shared_frames,split_frames,varying_frames);
-    check(shared_frames>0 && !split_frames && varying_frames>0,"动水面按顶点还原水位梯度，跨面共享切线空间");
-    auto covers_at=[&](const RiverMesh &m,double wx,double wz) {
-        const double px=wx-m.origin_x,pz=wz-m.origin_z;
+    check(!original.empty() && positions.size()==original.vertices.size() &&
+        original.indices.size()>positions.size() && varying,"动静水共用索引，逐点存储水位梯度");
+    auto covers_at=[&](const IslandBodyWaterMesh &m,double wx,double wz) {
+        const double px=wx-std::floor(wx/512.)*512.,pz=wz-std::floor(wz/512.)*512.;
         for (size_t j=0;j<m.indices.size();j+=3) {
             auto edge=[&](int a,int b) {
-                const float *u=&m.positions[size_t(m.indices[j+a])*3], *v=&m.positions[size_t(m.indices[j+b])*3];
-                return (v[0]-u[0])*(pz-u[2])-(v[2]-u[2])*(px-u[0]);
+                const auto &u=m.vertices[m.indices[j+a]],&v=m.vertices[m.indices[j+b]];
+                return (v.x-u.x)*(pz-u.z)-(v.z-u.z)*(px-u.x);
             };
             if (std::min({edge(0,1),edge(1,2),edge(2,0)})>=-1e-7) return true;
         }
         return false;
     };
-    const auto covers=[&](const RiverMesh &m){return covers_at(m,x,z);};
+    const auto covers=[&](const IslandBodyWaterMesh &m){return covers_at(m,x,z);};
     const double narrow_x=named["narrow"].front().x,narrow_z=named["narrow"].front().z;
     const RiverChunkKey narrow_key{int(std::floor(narrow_x/512)),int(std::floor(narrow_z/512))};
-    RiverMesh narrow;
-    LakeMesh adjacent;
     const auto narrow_started=std::chrono::steady_clock::now();
-    append_island_body_water_meshes(t,*wet,narrow_key,{},narrow,adjacent);
+    const auto narrow=build_island_body_water_mesh(t,*sources,narrow_key,{});
     std::printf("  窄溪块全建 %.3f ms\n",std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-narrow_started).count());
     check(depth(*wet,narrow_x,narrow_z)>.2 && covers_at(narrow,narrow_x,narrow_z),"贴线条带覆盖实测亚格窄溪");
     const auto lake_point=named["lake"].front();
     const RiverChunkKey lake_key{int(std::floor(lake_point.x/512.)),int(std::floor(lake_point.z/512.))};
-    RiverMesh lake_inlet; LakeMesh lake_surface;
     const auto lake_started=std::chrono::steady_clock::now();
-    append_island_body_water_meshes(t,*wet,lake_key,{},lake_inlet,lake_surface);
+    const auto lake_surface=build_island_body_water_mesh(t,*sources,lake_key,{});
     std::printf("  湖湾块全建 %.3f ms，%zu 湖面三角形\n",
         std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-lake_started).count(),lake_surface.indices.size()/3);
-    check(!lake_surface.empty(),"湖湾块真的生成湖面网格");
+    check(std::any_of(lake_surface.vertices.begin(),lake_surface.vertices.end(),[](const auto &v){return v.lake_blend==1.f && v.depth>0.f;}),"湖湾块有真实静水顶点");
     auto surface_hits=[](const auto &mesh,const RiverChunkKey &k,double x,double z,double &stage) {
         const finite_grid::Point p{x-k.ix*512.,z-k.iz*512.};
         int count=0;
         for (size_t i=0;i<mesh.indices.size();i+=3) {
             const auto point=[&](int j) {
-                const size_t v=size_t(mesh.indices[i+j])*3;
-                return finite_grid::Point{mesh.positions[v],mesh.positions[v+2]};
+                const auto &v=mesh.vertices[mesh.indices[i+j]];
+                return finite_grid::Point{v.x,v.z};
             };
             const auto a=point(0),b=point(1),c=point(2);
             const auto owns=[&](auto u,auto v) {
@@ -8282,9 +8270,9 @@ void test_island_body_view() {
             };
             const double face=finite_grid::cross(a,b,c);
             if (face>1e-9 && owns(a,b) && owns(b,c) && owns(c,a)) {
-                const double ya=mesh.positions[size_t(mesh.indices[i])*3+1];
-                const double yb=mesh.positions[size_t(mesh.indices[i+1])*3+1];
-                const double yc=mesh.positions[size_t(mesh.indices[i+2])*3+1];
+                const double ya=mesh.vertices[mesh.indices[i]].y;
+                const double yb=mesh.vertices[mesh.indices[i+1]].y;
+                const double yc=mesh.vertices[mesh.indices[i+2]].y;
                 stage=(ya*finite_grid::cross(b,c,p)+yb*finite_grid::cross(c,a,p)+yc*finite_grid::cross(a,b,p))/face;
                 ++count;
             }
@@ -8325,16 +8313,16 @@ void test_island_body_view() {
         return n+size_t(r.from_lake>=0)+size_t(r.into_lake>=0);
     });
     size_t points=0,missing=0,overlap=0,high_error=0,window_points=0,seam_edges=0,bad_seam_edges=0;
-    double window_error=0.,longest_mesh_ms=0.;
+    size_t shallow=0,blended=0,bad_attributes=0;
+    double window_error=0.,longest_mesh_ms=0.,longest=0.;
     for (const auto &entry:water_blocks) {
         const auto &[k,samples]=entry.second;
-        IslandBodyWaterMeshes mesh;
         const auto start=std::chrono::steady_clock::now();
-        append_island_body_water_meshes(t,*wet,k,{},mesh.river,mesh.lake);
+        const auto mesh=build_island_body_water_mesh(t,*sources,k,{});
         longest_mesh_ms=std::max(longest_mesh_ms,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count());
         for (const WetProbe &s:samples) {
             double stage=0.;
-            const int n=surface_hits(mesh.river,k,s.p.x,s.p.z,stage)+surface_hits(mesh.lake,k,s.p.x,s.p.z,stage);
+            const int n=surface_hits(mesh,k,s.p.x,s.p.z,stage);
             ++points; missing+=n==0; overlap+=n>1;
             window_points+=s.window;
             const double error=std::abs(stage-s.stage);
@@ -8345,54 +8333,47 @@ void test_island_body_view() {
             if ((n!=1 && missing+overlap<=16) || (s.window && n==1 && error>.5 && high_error<=8))
                 std::printf("  湿点异常 %.6f %.6f，覆盖 %d 层，水位偏差 %.3f m\n",s.p.x,s.p.z,n,error);
         }
-        if (mesh.lake.empty() || mesh.river.empty()) continue;
-        using Vertex=std::array<float,3>;
-        using Edge=std::array<Vertex,2>;
-        const auto edge=[](const auto &m,size_t i,size_t j) {
-            auto vertex=[&](size_t k) {
-                const auto *p=m.positions.data()+size_t(m.indices[k])*3;
-                return Vertex{p[0],p[1],p[2]};
-            };
-            auto a=vertex(i),b=vertex(j);
-            return a<b ? Edge{a,b} : Edge{b,a};
-        };
-        std::set<Edge> lake_edges;
-        for (size_t i=0;i<mesh.lake.indices.size();i+=3) for (size_t j=0;j<3;++j)
-            lake_edges.insert(edge(mesh.lake,i+j,i+(j+1)%3));
-        auto still=[&](size_t n) {
-            const size_t v=size_t(mesh.river.indices[n]);
-            const float *f=mesh.river.custom2.data()+4*v,*normal=mesh.river.normals.data()+3*v,
-                *tangent=mesh.river.tangents.data()+4*v;
-            return f[0]==0.f && f[1]==0.f && normal[0]==0.f && normal[1]==1.f && normal[2]==0.f &&
-                tangent[0]==1.f && tangent[1]==0.f && tangent[2]==0.f && tangent[3]==1.f;
-        };
-        for (size_t i=0;i<mesh.river.indices.size();i+=3) for (size_t j=0;j<3;++j) {
-            const size_t a=i+j,b=i+(j+1)%3;
-            if (lake_edges.count(edge(mesh.river,a,b))) {
-                ++seam_edges;
-                if (!still(a) || !still(b)) {
-                    if (bad_seam_edges < 4) {
-                        for (size_t n:{a,b}) {
-                            const size_t v=size_t(mesh.river.indices[n]);
-                            const auto *pos=mesh.river.positions.data()+3*v, *flow=mesh.river.custom2.data()+4*v;
-                            std::printf("  共边异常 %.9f %.9f，水位 %.9f，流速 %.9f %.9f，静水属性 %d\n",
-                                pos[0]+k.ix*512.,pos[2]+k.iz*512.,pos[1],flow[0],flow[1],int(still(n)));
-                        }
-                    }
-                    ++bad_seam_edges;
-                }
+        std::unordered_map<uint64_t,int> edges;
+        for (const auto &v:mesh.vertices) {
+            if (!(v.lake_blend>=0.f && v.lake_blend<=1.f && v.depth>=0.f &&
+                    std::isfinite(v.vx+v.vz+v.depth+v.gx+v.gz+v.y))) ++bad_attributes;
+            if (v.lake_blend==1.f && (v.gx!=0.f || v.gz!=0.f || v.vx!=0.f || v.vz!=0.f)) ++bad_attributes;
+            blended+=v.lake_blend>0.f && v.lake_blend<1.f && v.depth>0.f;
+        }
+        for (size_t i=0;i<mesh.indices.size();i+=3) {
+            float deepest=0.f;
+            for (size_t j=0;j<3;++j) {
+                auto a=mesh.indices[i+j],b=mesh.indices[i+(j+1)%3];
+                deepest=std::max(deepest,mesh.vertices[a].depth);
+                if (a>b) std::swap(a,b);
+                ++edges[(uint64_t(a)<<32)|uint32_t(b)];
+            }
+            shallow+=deepest>0.f && deepest<float(ISLAND_BODY_WET_DEPTH_M);
+        }
+        for (const auto &[pair,n]:edges) {
+            const auto &a=mesh.vertices[pair>>32],&b=mesh.vertices[uint32_t(pair)];
+            longest=std::max(longest,std::hypot(double(a.x)-b.x,double(a.z)-b.z));
+            if ((a.depth==0.f && b.depth==0.f) || (a.x==b.x && (a.x==0 || a.x==512)) ||
+                    (a.z==b.z && (a.z==0 || a.z==512))) continue;
+            ++seam_edges;
+            if (n!=2) {
+                if (bad_seam_edges<8) std::printf("  内边 %d 层 (%.6f,%.6f,%.5f) 到 (%.6f,%.6f,%.5f) 深 %.5f、%.5f\n",
+                    n,512.*k.ix+a.x,512.*k.iz+a.z,a.y,512.*k.ix+b.x,512.*k.iz+b.z,b.y,a.depth,b.depth);
+                ++bad_seam_edges;
             }
         }
     }
     std::printf("  全岛 %zu 湖、%zu/%zu 湿河湖口、%zu 截图窗口：%zu 块，%zu 湿点（湖框外 %zu），缺 %zu、重叠 %zu，最慢 %.3f ms\n",
         lakes_tested,mouths_tested,all_mouths,windows_tested,water_blocks.size(),points,outside_lakes,missing,overlap,longest_mesh_ms);
-    std::printf("  截图 %zu 湿点，最大水位偏差 %.4f m；河湖共边 %zu 条，切线或流速不匹配 %zu 条\n",
+    std::printf("  截图 %zu 湿点，最大水位偏差 %.4f m；水域内边 %zu 条，不成对 %zu 条\n",
         window_points,window_error,seam_edges,bad_seam_edges);
     check(!body->lakes.empty() && lakes_tested==body->lakes.size() && mouths_tested+dry_mouths==all_mouths && windows_tested==2,
         "源测点覆盖全部存活湖盆、河湖口和截图窗口");
-    check(points>0 && missing==0 && overlap==0,"实水探针在 RiverMesh 与 LakeMesh 的并集中恰有一层");
+    check(points>0 && missing==0 && overlap==0,"实水探针在统一网格中恰有一层");
     check(window_points>0 && high_error==0,"截图窗口水面不出现脱离源水位的断崖");
-    check(seam_edges>0 && bad_seam_edges==0,"河湖共享边的水流、法线和切线逐顶点相同");
+    std::printf("  连通浅缘 %zu 面，过渡顶点 %zu，属性异常 %zu，最长水平边 %.4f m\n",shallow,blended,bad_attributes,longest);
+    check(seam_edges>0 && bad_seam_edges==0,"水域内部索引边均成对");
+    check(blended && !bad_attributes && shallow && longest<=8.,"动静水连续过渡、保留浅缘且无过长水片");
     size_t grass=0;
     std::map<int64_t,TileMesh> meadow_tiles;
     for (const auto &p:named["meadow"]) {
@@ -8483,30 +8464,23 @@ void test_island_body_view() {
     if (before_y<=0. || std::abs(after_y-before_y)>elevation_ulp)
         std::printf("  未编辑碰撞探针 %.9f %.9f，床高 %.9f → %.9f\n",unaffected.x,unaffected.z,before_y,after_y);
     check(before_y>0 && std::abs(after_y-before_y)<=elevation_ulp,"岸边挖一格时未编辑河槽保留原碰撞面");
-    IslandBodyWaterMeshes cached, patched;
-    cached.river=original;
     const double window_x=std::floor(x/2.)*2.,window_z=std::floor(z/2.)*2.;
     const IslandBodyWaterWindow window{window_x-4.,window_z-4.,window_x+6.,window_z+6.};
     const auto patch_started=std::chrono::steady_clock::now();
-    copy_island_body_water_meshes(cached,key,512.,patched.river,patched.lake,&window);
-    append_island_body_water_meshes(t,*wet,key,{},patched.river,patched.lake,&window);
+    const auto patched=build_island_body_water_mesh(t,*sources,key,{},&original,&window);
     std::printf("  已挂水面局部补网 %.3f ms\n",
         std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-patch_started).count());
-    check(covers(patched.river) && covers(dug) && !patched.river.empty(),"局部编辑补网与全块重算均覆盖同一挖掘点");
+    check(covers(patched) && covers(dug) && !patched.empty(),"局部编辑补网与全块重算均覆盖同一挖掘点");
     t.set_edits(std::make_shared<const TerrainEdits>(edits.with_step(e.cell_i(z),e.cell_j(x),8)));
     check(WorldGround(t,0,0).water_at(x,z)==WaterKind::NONE && !covers(mesh()),"填土挡水且水面不覆盖高地");
     stop_island_body_mesh_workers();
     stop_island_body_mesh_workers();
     check(!start_island_body_mesh_workers(),"收到停池信号后的迟到装载不能重新启动水面线程");
-    RiverMesh after_stop;
-    LakeMesh after_stop_lake;
-    append_island_body_water_meshes(t,*wet,narrow_key,{},after_stop,after_stop_lake);
+    const auto after_stop=build_island_body_water_mesh(t,*sources,narrow_key,{});
     check(covers_at(after_stop,narrow_x,narrow_z),"水面工作线程关闭后仍可同步生成");
     enable_island_body_mesh_workers();
     check(start_island_body_mesh_workers()==(std::thread::hardware_concurrency()>=6),"显式启用并行水面后允许重新启动");
-    RiverMesh restarted;
-    LakeMesh restarted_lake;
-    append_island_body_water_meshes(t,*wet,narrow_key,{},restarted,restarted_lake);
+    const auto restarted=build_island_body_water_mesh(t,*sources,narrow_key,{});
     check(covers_at(restarted,narrow_x,narrow_z) && restarted.indices.size()==narrow.indices.size(),
             "再次启动水面工作线程后同块正常生成");
     stop_island_body_mesh_workers();

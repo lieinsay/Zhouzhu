@@ -1,5 +1,6 @@
 #include "island_body_view.h"
 #include "finite_grid_faces.h"
+#include "skyisle/island/island_body_survey.hpp"
 #include "planet/planet_frame.h"
 #include "support/job_pool.h"
 
@@ -207,10 +208,6 @@ void preflight_zib1(const std::vector<uint8_t>& payload,int node,int island) {
     if (r.remaining()) throw std::invalid_argument("ZIB1 子记录流有多余字节");
 }
 
-bool active_station(const IslandBodySnapshot &s, size_t r, size_t i) {
-    return s.water.reach_max_depth_m[r][i] >= ISLAND_BODY_WET_DEPTH_M && s.water.reach_wet_width_m[r][i] > 0.1;
-}
-
 double reach_overbank_extra(const IslandBodySnapshot &s,size_t r,size_t i) {
     if (s.water.max_overbank_extra_m<=0.) return 0.;
     const auto &extra=s.water.reach_overbank_extra_m[r];
@@ -253,7 +250,7 @@ struct WaterVertex {
     bool valid = false;
     int lake = -1;
     IslandBodyCurrent current;
-    double gx = 0., gz = 0.;
+    double gx = 0., gz = 0., blend = 1.;
 };
 
 struct WaterSample {
@@ -262,52 +259,17 @@ struct WaterSample {
     bool has_source=false;
 };
 
-void emit_water_triangle(const std::array<WaterVertex,3> &tri, bool lake_face,
-        double x0, double z0, RiverMesh &river, LakeMesh &lake) {
-    const double dx = tri[1].x-tri[0].x, dz = tri[1].z-tri[0].z;
-    const double ex = tri[2].x-tri[0].x, ez = tri[2].z-tri[0].z;
-    const double det = dx*ez-dz*ex;
-    if (det <= 1e-10) return;
-    if (lake_face) {
-        const int base = int(lake.positions.size()/3);
-        for (const auto &v : tri) {
-            const double x = v.x-x0, z = v.z-z0;
-            if (lake.positions.empty()) {
-                lake.min_x=lake.max_x=x; lake.min_y=lake.max_y=v.stage; lake.min_z=lake.max_z=z;
-            } else {
-                lake.min_x=std::min(lake.min_x,x); lake.max_x=std::max(lake.max_x,x);
-                lake.min_y=std::min(lake.min_y,v.stage); lake.max_y=std::max(lake.max_y,v.stage);
-                lake.min_z=std::min(lake.min_z,z); lake.max_z=std::max(lake.max_z,z);
-            }
-            lake.positions.insert(lake.positions.end(), {float(x),float(v.stage),float(z)});
-            lake.uvs.insert(lake.uvs.end(),{float(v.x),float(v.z)});
-        }
-        lake.indices.insert(lake.indices.end(),{base,base+1,base+2});
-        return;
-    }
-    // 只消除 float 水面与地面分开变换的舍入误差，不以 8 cm 再裁一次湿边。
-    const float resolution=float(2*std::numeric_limits<float>::epsilon()*std::max(1.,std::abs(tri[0].stage)));
-    const int base=int(river.positions.size()/3);
-    for (const auto &v : tri) {
-        if (river.positions.empty()) river.min_y=river.max_y=v.stage;
-        else { river.min_y=std::min(river.min_y,v.stage); river.max_y=std::max(river.max_y,v.stage); }
-        river.positions.insert(river.positions.end(),{float(v.x-x0),float(v.stage),float(v.z-z0)});
-        // 静水一侧即使属于过渡三角形，也与湖网格共享顶点切线空间。
-        if (v.lake>=0) {
-            river.normals.insert(river.normals.end(),{0,1,0});
-            river.tangents.insert(river.tangents.end(),{1,0,0,1});
-        } else {
-            const double gx=v.gx, gz=v.gz;
-            const double normal=1/std::sqrt(1+gx*gx+gz*gz), tangent=1/std::sqrt(1+gx*gx);
-            river.normals.insert(river.normals.end(),{float(-gx*normal),float(normal),float(-gz*normal)});
-            river.tangents.insert(river.tangents.end(),{float(tangent),float(gx*tangent),0,1});
-        }
-        river.uvs.insert(river.uvs.end(),{float(v.x),float(v.z)});
-        river.custom0.insert(river.custom0.end(),{float(v.bed),float(v.depth),0,1e12f});
-        river.custom1.insert(river.custom1.end(),{0,0,0,1});
-        river.custom2.insert(river.custom2.end(),{float(v.current.vx),float(v.current.vz),2.f,resolution});
-    }
-    river.indices.insert(river.indices.end(),{base,base+1,base+2});
+using WaterTriangles=std::vector<IslandWaterVertex>;
+
+void emit_water_triangle(const std::array<WaterVertex,3> &tri,double x0,double z0,WaterTriangles &out) {
+    const auto draw=[&](const WaterVertex &v) {
+        return IslandWaterVertex{float(v.x-x0),float(v.stage),float(v.z-z0),float(v.gx),float(v.gz),
+            float(v.current.vx),float(v.current.vz),float(v.blend),float(std::max(0.,v.depth))};
+    };
+    const auto a=draw(tri[0]),b=draw(tri[1]),c=draw(tri[2]);
+    // 裁剪交点投到 GPU 精度后可能重合。
+    if ((double(b.x)-a.x)*(double(c.z)-a.z)<=(double(b.z)-a.z)*(double(c.x)-a.x)) return;
+    out.push_back(a);out.push_back(b);out.push_back(c);
 }
 }
 
@@ -453,43 +415,47 @@ bool island_body_water_representable(const isl::WaterMomentState &w) {
         matrix(w.reach_velocity_ms) && matrix(w.reach_max_depth_m) && matrix(w.reach_wet_width_m);
 }
 
-static IslandBodyCurrent sample_current(const IslandBodySnapshot &s, const isl::ContinuousSurfaceSample &sf,
-                                        WaterVertex *vertex) {
+static IslandBodyCurrent sample_current(const IslandBodySnapshot &s,const isl::ContinuousSurfaceSample &sf,
+        const IslandBodyWaterReading &water,WaterVertex *vertex) {
     const int r=sf.reach_id;
-    if (r<0 || size_t(r)>=s.body->reaches.size()) return {};
-    const auto &st=s.body->reaches[r].stations;
-    const auto at=std::lower_bound(st.begin(),st.end(),sf.reach_s_m,[](const auto &a,double arc){return a.s_m<arc;});
-    if (st.empty()) return {};
-    const size_t hi=at==st.end() ? st.size()-1 : size_t(at-st.begin());
-    const size_t lo=hi>0 ? hi-1 : hi;
-    const size_t first=std::abs(st[lo].s_m-sf.reach_s_m)<=std::abs(st[hi].s_m-sf.reach_s_m) ? lo : hi;
-    const size_t second=first==lo ? hi : lo;
-    const size_t i=active_station(s,r,first) ? first : second;
-    if (!active_station(s,r,i)) return {};
-    const double ratio=sf.lake_basin_w/std::max(.35,sf.chan_valley_w);
-    const double f=std::clamp((ratio-.25)/(.95-.25),0.,1.);
-    const double flowing=1.-f*f*(3.-2.*f);
-    if (vertex) {
-        // 同一河站的两侧水位作弧长中心差分。插值梯度向量，切分、裁剪均不改变共享点的法线。
-        const auto &stage=s.water.reach_stage_m[r];
-        auto slope=[&](size_t j) {
-            const size_t a=j ? j-1 : j, b=std::min(j+1,st.size()-1);
-            const double ds=st[b].s_m-st[a].s_m;
-            const double speed=std::hypot(st[j].tx,st[j].tz);
-            return ds>0. && speed>0. ? (stage[b]-stage[a])/(ds*speed) : 0.;
-        };
-        const double t=hi==lo ? 0. : std::clamp((sf.reach_s_m-st[lo].s_m)/
-            std::max(1.e-9,st[hi].s_m-st[lo].s_m),0.,1.);
-        const double a=(1.-t)*slope(lo), b=t*slope(hi);
-        vertex->gx=flowing*(a*st[lo].tx+b*st[hi].tx);
-        vertex->gz=flowing*(a*st[lo].tz+b*st[hi].tz);
+    if (water.lake>=0 || r<0 || size_t(r)>=s.body->reaches.size()) return {};
+    const auto &reach=s.body->reaches[r];
+    const auto &st=reach.stations;
+    if (st.size()<2) return {};
+    const auto axis=isl::sample_river_axis(reach,sf.reach_s_m);
+    const size_t hi=axis.next,lo=hi-1;
+    const double t=axis.fraction;
+    const auto at=[&](const auto &values){return (1.-t)*values[lo]+t*values[hi];};
+    const auto &stage=s.water.reach_stage_m[r];
+    // 源速度已经是 Q/A。按本断面深泓水柱中被受水湖淹没的比例衰减动水纹理，
+    // 不用谷地/湖盆地貌权重推断速度，也不修改水位和过水断面。
+    double blend=0.;
+    if (reach.into_lake>=0 && active_lake(s,reach.into_lake)) {
+        const double head=at(stage)-s.water.lake_stage_m[reach.into_lake];
+        const double d=at(s.water.reach_max_depth_m[r]);
+        if (d>0.) {
+            const double submerged=std::clamp(1.-head/d,0.,1.);
+            blend=submerged*submerged*(3.-2.*submerged);
+        }
     }
-    const double v=s.water.reach_velocity_ms[r][i]*flowing/std::max(1.e-9,std::hypot(st[i].tx,st[i].tz));
-    return {v*st[i].tx,v*st[i].tz,s.water.reach_wet_width_m[r][i],r};
+    if (vertex) {
+        const auto slope=[&](size_t j) {
+            const size_t a=j ? j-1 : j,b=std::min(j+1,st.size()-1);
+            const double ds=st[b].s_m-st[a].s_m;
+            return ds>0. ? (stage[b]-stage[a])/ds : 0.;
+        };
+        const double gradient=(1.-blend)*((1.-t)*slope(lo)+t*slope(hi));
+        vertex->gx=gradient*axis.nz;
+        vertex->gz=-gradient*axis.nx;
+        vertex->blend=blend;
+    }
+    const double v=(1.-blend)*at(s.water.reach_velocity_ms[r]);
+    return {v*axis.nz,-v*axis.nx,at(s.water.reach_wet_width_m[r]),r};
 }
 
-IslandBodyCurrent island_body_current(const IslandBodySnapshot &s, const isl::ContinuousSurfaceSample &sf) {
-    return sample_current(s,sf,nullptr);
+IslandBodyCurrent island_body_current(const IslandBodySnapshot &s,const isl::ContinuousSurfaceSample &sf,
+        const IslandBodyWaterReading &water) {
+    return sample_current(s,sf,water,nullptr);
 }
 
 float island_body_puddle_weight(const isl::ContinuousSurfaceSample &sf, double depth, double saturation) {
@@ -539,6 +505,7 @@ WaterVertex lerp_water(const WaterVertex &a,const WaterVertex &b,double f) {
     q.x=mix(a.x,b.x); q.z=mix(a.z,b.z); q.bed=mix(a.bed,b.bed);
     q.stage=mix(a.stage,b.stage); q.depth=mix(a.depth,b.depth);
     q.gx=mix(a.gx,b.gx); q.gz=mix(a.gz,b.gz);
+    q.blend=mix(a.blend,b.blend);
     q.lake=a.lake==b.lake ? a.lake : -1;
     q.current={mix(a.current.vx,b.current.vx),mix(a.current.vz,b.current.vz),
         mix(a.current.width,b.current.width),std::max(a.current.reach,b.current.reach)};
@@ -565,40 +532,17 @@ WaterPoly cut_water_box(WaterPoly p,Box b) {
     p=cut_water(p,[&](const auto &v){return v.z-b.z0;});
     return cut_water(p,[&](const auto &v){return b.z1-v.z;});
 }
-Box water_bounds(const WaterPoly &p) {
-    Box b{INFINITY,INFINITY,-INFINITY,-INFINITY};
-    for (int i=0;i<p.n;++i) {
-        const auto &v=p.v[i];
-        b.x0=std::min(b.x0,v.x); b.x1=std::max(b.x1,v.x);
-        b.z0=std::min(b.z0,v.z); b.z1=std::max(b.z1,v.z);
-    }
-    return b;
-}
 bool intersects(Box a,Box b) {return a.x0<b.x1 && a.x1>b.x0 && a.z0<b.z1 && a.z1>b.z0;}
-double side_of(const WaterVertex &a,const WaterVertex &b,const WaterVertex &p) {
-    return (b.x-a.x)*(p.z-a.z)-(b.z-a.z)*(p.x-a.x);
-}
-template<class Emit>
-void outside_water_box(const WaterPoly &p,Box b,const Emit &emit) {
-    if (!intersects(water_bounds(p),b)) {emit(p);return;}
-    emit(cut_water(p,[&](const auto &v){return b.x0-v.x;}));
-    emit(cut_water(p,[&](const auto &v){return v.x-b.x1;}));
-    const auto mid=cut_water(cut_water(p,[&](const auto &v){return v.x-b.x0;}),[&](const auto &v){return b.x1-v.x;});
-    emit(cut_water(mid,[&](const auto &v){return b.z0-v.z;}));
-    emit(cut_water(mid,[&](const auto &v){return v.z-b.z1;}));
-}
 }
 
 static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &s,const RiverChunkKey &key,
-        const RiverMeshRules &rules,RiverMesh &river,LakeMesh &lake,const IslandBodyWaterWindow *window) {
+        const RiverMeshRules &rules,WaterTriangles &triangles,const IslandBodyWaterWindow *window) {
     constexpr double coarse=16.,fine=2.;
     const auto &body=*s.body;
     const double chunk=rules.chunk_m,x0=key.ix*chunk,z0=key.iz*chunk;
     Box bounds{x0,z0,x0+chunk,z0+chunk};
-    if (window) bounds={std::max(x0,window->west),std::max(z0,window->north),
-        std::min(x0+chunk,window->east),std::min(z0+chunk,window->south)};
+    if (window) bounds={window->west,window->north,window->east,window->south};
     if (!(bounds.x0<bounds.x1 && bounds.z0<bounds.z1) || body.buckets.empty()) return;
-    river.key=key; river.origin_x=x0; river.origin_z=z0;
     const auto &g=t.get_grid();
     const auto edits=t.get_edits();
     const Box halo{bounds.x0-coarse,bounds.z0-coarse,bounds.x1+coarse,bounds.z1+coarse};
@@ -612,22 +556,31 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
             const auto &b=body.buckets[size_t(r)*body.bucket_cols+c];
             reaches.insert(b.reach_segs.begin(),b.reach_segs.end()); lakes.insert(b.lake_ids.begin(),b.lake_ids.end());
         }
-    struct Corridor {finite_grid::Segment line,axis;Box box;double radius;bool narrow;};
+    struct Corridor {finite_grid::Segment axis;Box box;double radius;};
+    struct Channel {finite_grid::Segment line;Box box;double width;};
+    std::vector<Channel> channels;
     std::vector<Corridor> corridors;
     for (int code:reaches) {
         const int r=code>>16,i=code&0xffff;
         Box b;
         if (!reach_box(s,r,i,b) || !intersects(b,halo)) continue;
         const auto &st=body.reaches[r].stations;
-        const auto thalweg=[](const auto &p) {
-            const double e=.28*p.asymmetry*p.w_bf_m;
-            return finite_grid::Point{p.x-p.tz*e,p.z+p.tx*e};
-        };
-        const auto a=thalweg(st[i]),c=thalweg(st[i+1]);
         const auto &u=st[i],&v=st[i+1];
         // 正水深在源断面的洪泛宽内消隐。包围盒和水位上界仍使用完整查询胶囊。
         const double radius=.5*std::max(u.w_fp_m,v.w_fp_m)+fine+reach_overbank_extra(s,r,i);
-        corridors.push_back({{a,c},{{u.x,u.z},{v.x,v.z}},b,radius,std::max(u.w_bf_m,v.w_bf_m)<2.*fine});
+        corridors.push_back({{{u.x,u.z},{v.x,v.z}},b,radius});
+        const auto &width=s.water.reach_wet_width_m[r];
+        const double wet_width=std::min(width[i],width[i+1]);
+        if (wet_width>=2.*fine) continue;
+        // 以 2 m 地面格分段跟踪源深泓，只控制采样密度，水位和床高仍逐点查询。
+        const int count=std::max(1,int(std::ceil((v.s_m-u.s_m)/fine)));
+        auto a=isl::sample_river_axis(body.reaches[r],u.s_m);
+        for (int j=1;j<=count;++j) {
+            const auto d=isl::sample_river_axis(body.reaches[r],u.s_m+(v.s_m-u.s_m)*j/count);
+            channels.push_back({{{a.x,a.z},{d.x,d.z}},{std::min(a.x,d.x),std::min(a.z,d.z),
+                std::max(a.x,d.x),std::max(a.z,d.z)},wet_width});
+            a=d;
+        }
     }
     std::vector<Box> basins;
     for (int id:lakes) if (active_lake(s,id)) {
@@ -673,7 +626,7 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
         out.v.stage=reading.stage;
         out.v.depth=reading.signed_depth;
         out.v.lake=reading.lake;
-        if (out.v.lake<0) out.v.current=sample_current(s,surface,&out.v);
+        if (out.v.lake<0) out.v.current=sample_current(s,surface,reading,&out.v);
         return out;
     };
     auto value=[&](const WaterSample &point,double edit) {
@@ -685,21 +638,18 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
             out.stage=reading.has_source ? reading.stage : out.bed;
             out.depth=reading.has_source ? reading.signed_depth : -25.;
             out.lake=reading.lake;
-            out.gx=out.gz=0.;
-            out.current=out.lake<0 && reading.has_source ? sample_current(s,surface,&out) : IslandBodyCurrent{};
+            out.gx=out.gz=0.;out.blend=1.;
+            out.current=out.lake<0 && reading.has_source ? sample_current(s,surface,reading,&out) : IslandBodyCurrent{};
         } else if (point.has_source) out.depth-=edit;
         return out;
     };
     auto wet_face=[&](const WaterVertex &a,const WaterVertex &b,const WaterVertex &c,double edit=0.,bool refine=false) {
-        const auto &core=a.depth>=b.depth && a.depth>=c.depth ? a : b.depth>=c.depth ? b : c;
-        if (core.depth<ISLAND_BODY_WET_DEPTH_M) return;
-        const bool lake_face=a.lake>=0 && a.lake==b.lake && a.lake==c.lake &&
-            a.stage==b.stage && a.stage==c.stage;
+        if (a.depth<=0. && b.depth<=0. && c.depth<=0.) return;
         auto within=[&](const WaterVertex &p){
             return p.x>=bounds.x0 && p.x<=bounds.x1 && p.z>=bounds.z0 && p.z<=bounds.z1;
         };
         if (a.depth>0. && b.depth>0. && c.depth>0. && within(a) && within(b) && within(c)) {
-            emit_water_triangle({a,b,c},lake_face,x0,z0,river,lake);
+            emit_water_triangle({a,b,c},x0,z0,triangles);
             return;
         }
         const WaterVertex v[]={a,b,c};
@@ -722,7 +672,10 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
                 if (std::pair<double,double>{w.x,w.z}<std::pair<double,double>{u.x,u.z}) std::swap(u,w);
                 // 窄河口的槽壁可在一格内急变。细网格共边在实床带符号水深上定位零点。
                 if (refine && std::abs(u.depth-w.depth)>.25) {
-                    for (int k=0;k<5;++k) {
+                    for (int k=0;k<12;++k) {
+                        // 连通场屏障一侧可能直接落到无源哨兵，继续二分到毫米级，
+                        // 避免把近岸交点压回同一个 float 顶点。
+                        if (k>=5 && std::min(std::abs(u.depth),std::abs(w.depth))>.001*std::abs(u.depth-w.depth)) break;
                         const double x=.5*(u.x+w.x),z=.5*(u.z+w.z);
                         const auto m=value(get(x,z),edit);
                         if ((m.depth>0.)==(u.depth>0.)) u=m; else w=m;
@@ -735,7 +688,7 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
                 const double dw=lake_edge ? wet.stage-w.bed : w.depth;
                 auto p=lerp_water(u,w,du/(du-dw));
                 if (lake_edge) {
-                    p.lake=wet.lake;
+                    p.lake=wet.lake;p.blend=1.;
                     p.current={};
                     p.gx=p.gz=0.;
                     p.bed=wet.stage;
@@ -746,36 +699,53 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
         }
         poly=cut_water_box(poly,bounds);
         for (int k=1;k+1<poly.n;++k)
-            emit_water_triangle({poly.v[0],poly.v[k],poly.v[k+1]},lake_face,x0,z0,river,lake);
+            emit_water_triangle({poly.v[0],poly.v[k],poly.v[k+1]},x0,z0,triangles);
     };
     auto edited_quad=[&](double x,double z) {
         if (!edits || !edits->near_edits(x+1.,z+1.,2.)) return false;
         for (double j:{.5,1.5}) for (double i:{.5,1.5}) if (edits->delta_at(x+i,z+j)!=0.) return true;
         return false;
     };
-    auto render_quad=[&](double x,double z,double size,const std::vector<finite_grid::Segment> &lines,
-            const std::vector<finite_grid::Point> &edge,double edit) {
-        if (lines.empty() && edge.empty()) {
-            auto &a=get(x,z),&b=get(x+size,z),&c=get(x,z+size),&d=get(x+size,z+size);
-            const auto possible=[&](const WaterSample &p){return p.v.valid && island_body_may_be_wet(s,p.v.x,p.v.z,p.v.bed+edit);};
-            if (!possible(a) && !possible(b) && !possible(c) && !possible(d)) return;
-            const auto u=value(a,edit),v=value(b,edit),w=value(c,edit),q=value(d,edit);
-            wet_face(u,v,w,edit,true);wet_face(v,q,w,edit,true);
+    // 细化范围由当刻实测湿宽和弯曲深泓决定。向外多留一格，使相邻
+    // 叶格最多差一级；共边只插中点，避免深泓擦过格角时切出针尖面。
+    const auto split=[&](double x,double z,double span) {
+        if (span==fine && edited_quad(x,z)) return true;
+        if (span<=.125) return false;
+        const finite_grid::Bounds b{x-span,z-span,x+2.*span,z+2.*span};
+        for (const auto &feature:channels) {
+            if (feature.width>=2.*span || feature.box.x0>b.east || feature.box.x1<b.west ||
+                    feature.box.z0>b.south || feature.box.z1<b.north) continue;
+            auto line=feature.line;
+            if (finite_grid::clip(line,b)) return true;
+        }
+        return false;
+    };
+    const auto render_quad=[&](double x,double z,double span,double edit,bool north,bool east,bool south,bool west) {
+        const auto at=[&](double px,double pz){return value(get(px,pz),edit);};
+        const auto a=at(x,z),b=at(x+span,z),c=at(x+span,z+span),d=at(x,z+span);
+        if (!north && !east && !south && !west) {
+            wet_face(a,b,d,edit,true);wet_face(b,c,d,edit,true);
             return;
         }
-        const auto mesh=finite_grid::triangulate({x,z,x+size,z+size},lines,edge);
-        std::vector<WaterSample *> source;
-        source.reserve(mesh.points.size());
-        for (auto p:mesh.points) source.push_back(&get(p.x,p.z));
-        if (std::none_of(source.begin(),source.end(),[&](const auto *p){
-            return p->v.valid && island_body_may_be_wet(s,p->v.x,p->v.z,p->v.bed+edit);
-        })) return;
-        std::vector<WaterVertex> vertices;
-        vertices.reserve(source.size());
-        for (auto *p:source) vertices.push_back(value(*p,edit));
-        for (const auto &face:mesh.triangles) wet_face(vertices[face[0]],vertices[face[1]],vertices[face[2]],edit,true);
+        const auto center=at(x+span*.5,z+span*.5);
+        const auto side=[&](const WaterVertex &u,const WaterVertex &v,bool divided) {
+            if (!divided) {wet_face(u,v,center,edit,true);return;}
+            const auto mid=at(.5*(u.x+v.x),.5*(u.z+v.z));
+            wet_face(u,mid,center,edit,true);wet_face(mid,v,center,edit,true);
+        };
+        side(a,b,north);side(b,c,east);side(c,d,south);side(d,a,west);
     };
-    struct CoarseCell {bool basin=false,deep=false,empty=false;WaterVertex plane;};
+    const auto subdivide=[&](auto &&self,double x,double z,double span)->void {
+        const double half=span*.5;
+        if (split(x,z,span)) {
+            self(self,x,z,half);self(self,x+half,z,half);
+            self(self,x,z+half,half);self(self,x+half,z+half,half);
+            return;
+        }
+        const double edit=edits && span<=1. ? edits->delta_at(x+half,z+half) : 0.;
+        render_quad(x,z,span,edit,split(x,z-span,span),split(x+span,z,span),split(x,z+span,span),split(x-span,z,span));
+    };
+    struct CoarseCell {bool basin=false,deep=false,empty=false;};
     std::map<std::tuple<double,double,double>,CoarseCell> cells;
     auto classify=[&](double x,double z,double span)->const CoarseCell& {
         const auto entry=cells.try_emplace({x,z,span});
@@ -798,7 +768,7 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
         for (int i=0;i<5;++i) {
             auto &p=get(points[i].x,points[i].z);
             const auto &v=p.v;
-            if (i==0) {lake_id=v.lake;stage=v.stage;cell.plane=v;}
+            if (i==0) {lake_id=v.lake;stage=v.stage;}
             deep&=lake_id>=0 && v.lake==lake_id && v.depth>=.45 &&
                 p.coast>=20. && std::abs(v.stage-stage)<1e-8;
             empty&=v.depth<=0.;
@@ -808,62 +778,26 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
     };
     auto render_fine=[&](double a,double b,bool basin) {
         const Box box{a,b,a+fine,b+fine};
-        const bool edited=edited_quad(a,b);
-        std::vector<finite_grid::Segment> lines;
-        bool wet_corridor=false;
-        for (const auto &r:corridors) {
-            if (!corridor_hits(r,box)) continue;
-            wet_corridor=true;
-            auto line=r.line;
-            if (finite_grid::clip(line,{box.x0,box.z0,box.x1,box.z1})) lines.push_back(r.line);
-            // 窄槽在并流或急弯处的实床谷底可能偏离单条偏斜深泓线。
-            if (r.narrow && (r.axis.a.x!=r.line.a.x || r.axis.a.z!=r.line.a.z ||
-                             r.axis.b.x!=r.line.b.x || r.axis.b.z!=r.line.b.z)) {
-                auto axis=r.axis;
-                if (finite_grid::clip(axis,{box.x0,box.z0,box.x1,box.z1})) lines.push_back(r.axis);
-            }
-        }
-        if (!basin && !wet_corridor && !edited) return;
-        if (edited) {
-            for (int fi=0;fi<2;++fi) for (int fj=0;fj<2;++fj)
-                render_quad(a+fi,b+fj,1.,lines,{},edits->delta_at(a+fi+.5,b+fj+.5));
-        } else {
-            std::vector<finite_grid::Point> edge;
-            if (edited_quad(a-2.,b)) edge.push_back({a,b+1.});
-            if (edited_quad(a+2.,b)) edge.push_back({a+2.,b+1.});
-            if (edited_quad(a,b-2.)) edge.push_back({a+1.,b});
-            if (edited_quad(a,b+2.)) edge.push_back({a+1.,b+2.});
-            render_quad(a,b,2.,lines,edge,0.);
-        }
+        if (basin || edited_quad(a,b) ||
+                std::any_of(corridors.begin(),corridors.end(),[&](const auto &c){return corridor_hits(c,box);}))
+            subdivide(subdivide,a,b,fine);
     };
     auto descend=[&](auto &&self,double x,double z,double span,bool basin)->void {
         const Box box{x,z,x+span,z+span};
         if (!intersects(box,bounds)) return;
         if (span==2.) {render_fine(x,z,basin);return;}
         const auto &c=classify(x,z,span);
-        if (c.empty) return;
-        if (c.deep) {
-            // Coarse patches on the same lake plane get the same elevation, including
-            // vertices that a bordering 2 m shoreline cell needs on the common edge.
-            std::vector<finite_grid::Point> edge;
-            for (const auto &d:std::array<std::array<int,2>,4>{{{-1,0},{1,0},{0,-1},{0,1}}}) {
-                if (span==coarse && classify(x+d[0]*span,z+d[1]*span,span).deep) continue;
-                for (double k=2.;k<span;k+=2.)
-                    edge.push_back(d[0] ? finite_grid::Point{x+(d[0]>0 ? span : 0.),z+k} :
-                        finite_grid::Point{x+k,z+(d[1]>0 ? span : 0.)});
-            }
-            if (edge.empty()) {
-                const auto at=[&](double px,double pz) {auto v=c.plane;v.x=px;v.z=pz;return v;};
-                const auto a=at(x,z),b=at(x+span,z),d=at(x,z+span),e=at(x+span,z+span);
-                wet_face(a,b,d);wet_face(b,e,d);
-                return;
-            }
-            const auto mesh=finite_grid::triangulate({x,z,x+span,z+span},{},edge);
-            std::vector<WaterVertex> vertices;
-            for (auto p:mesh.points) {
-                auto v=c.plane;v.x=p.x;v.z=p.z;vertices.push_back(v);
-            }
-            for (const auto &face:mesh.triangles) wet_face(vertices[face[0]],vertices[face[1]],vertices[face[2]]);
+        if (c.empty) {
+            // 五点全干仍可能漏掉从邻格横穿共边的一截浅湾。
+            bool dry=true;
+            for (double k=fine;k<span && dry;k+=fine)
+                dry=get(x+k,z).v.depth<=0. && get(x+k,z+span).v.depth<=0. &&
+                    get(x,z+k).v.depth<=0. && get(x+span,z+k).v.depth<=0.;
+            if (dry) return;
+        }
+        if (c.deep && span==4.) {
+            render_quad(x,z,span,0.,!classify(x,z-span,span).deep,!classify(x+span,z,span).deep,
+                !classify(x,z+span,span).deep,!classify(x-span,z,span).deep);
             return;
         }
         if (!c.basin) {
@@ -953,10 +887,10 @@ void bake_island_body_rows(int rows,const std::function<void(int,int)> &sample) 
     pending.finish();
 }
 
-void append_island_body_water_meshes(const WorldTerrain &t,const IslandBodySnapshot &s,const RiverChunkKey &key,
-        const RiverMeshRules &rules,RiverMesh &river,LakeMesh &lake,const IslandBodyWaterWindow *window) {
+static void collect_water_triangles(const WorldTerrain &t,const IslandBodySnapshot &s,const RiverChunkKey &key,
+        const RiverMeshRules &rules,WaterTriangles &triangles,const IslandBodyWaterWindow *window) {
     if (window || !rules.parallel_body_bake || rules.chunk_m!=512. || std::thread::hardware_concurrency()<6) {
-        append_water_window(t,s,key,rules,river,lake,window);
+        append_water_window(t,s,key,rules,triangles,window);
         return;
     }
     const auto edits=t.get_edits();
@@ -966,12 +900,12 @@ void append_island_body_water_meshes(const WorldTerrain &t,const IslandBodySnaps
     // 子窗沿 16 m 湖面格对齐。各自做相同的精确裁剪，然后按固定顺序合并；
     // 流式工人默认只做单窗，避免几百个后台块同时铺开子任务。
     struct WaterPiece : JobResult {
-        IslandBodyWaterMeshes mesh;
+        WaterTriangles triangles;
         std::exception_ptr error;
     };
     const std::shared_lock<std::shared_mutex> worker_lease(water_mesh_lifecycle);
     if (!water_mesh_workers) {
-        append_water_window(t,s,key,rules,river,lake,window);
+        append_water_window(t,s,key,rules,triangles,window);
         return;
     }
     auto &batch=*water_mesh_workers;
@@ -1017,7 +951,7 @@ void append_island_body_water_meshes(const WorldTerrain &t,const IslandBodySnaps
             std::unique_ptr<WaterPiece> result(new (std::nothrow) WaterPiece());
             if (!result) return result;
             try {
-                append_water_window(t,s,key,rules,result->mesh.river,result->mesh.lake,&b);
+                append_water_window(t,s,key,rules,result->triangles,&b);
             } catch (...) {
                 result->error=std::current_exception();
             }
@@ -1037,109 +971,146 @@ void append_island_body_water_meshes(const WorldTerrain &t,const IslandBodySnaps
         auto &result=*static_cast<WaterPiece *>(out.get());
         if (!error) error=result.error;
         if (error || missing_result) continue;
-        auto &piece=result.mesh;
-        if (river.empty() && lake.empty()) {
-            river=std::move(piece.river); lake=std::move(piece.lake);
-        } else copy_island_body_water_meshes(piece,key,512.,river,lake);
+        auto &piece=result.triangles;
+        if (triangles.empty()) triangles=std::move(piece);
+        else triangles.insert(triangles.end(),piece.begin(),piece.end());
     }
     pending.finish();
     if (error) std::rethrow_exception(error);
     if (missing_result) throw std::runtime_error("缺少岛体水面生成结果");
 }
 
-void copy_island_body_water_meshes(const IslandBodyWaterMeshes &source,const RiverChunkKey &key,double chunk,
-        RiverMesh &river,LakeMesh &lake,const IslandBodyWaterWindow *exclude) {
-    const double x0=key.ix*chunk,z0=key.iz*chunk;
-    river.key=key; river.origin_x=x0; river.origin_z=z0;
-    if (!exclude) {
-        auto insert=[](auto &to,const auto &from){to.insert(to.end(),from.begin(),from.end());};
-        auto append=[&](auto &dst,const auto &src){
-            const int base=int(dst.positions.size()/3);
-            insert(dst.positions,src.positions); insert(dst.uvs,src.uvs);
-            for (int i:src.indices) dst.indices.push_back(base+i);
-        };
-        if (!source.river.empty()) {
-            const auto &s=source.river;
-            river.min_y=river.empty() ? s.min_y : std::min(river.min_y,s.min_y);
-            river.max_y=river.empty() ? s.max_y : std::max(river.max_y,s.max_y);
-            append(river,s); insert(river.normals,s.normals); insert(river.tangents,s.tangents);
-            insert(river.custom0,s.custom0); insert(river.custom1,s.custom1); insert(river.custom2,s.custom2);
-        }
-        if (!source.lake.empty()) {
-            const auto &s=source.lake;
-            const bool first=lake.empty();
-            lake.min_x=first ? s.min_x : std::min(lake.min_x,s.min_x);
-            lake.min_y=first ? s.min_y : std::min(lake.min_y,s.min_y);
-            lake.min_z=first ? s.min_z : std::min(lake.min_z,s.min_z);
-            lake.max_x=first ? s.max_x : std::max(lake.max_x,s.max_x);
-            lake.max_y=first ? s.max_y : std::max(lake.max_y,s.max_y);
-            lake.max_z=first ? s.max_z : std::max(lake.max_z,s.max_z);
-            append(lake,s);
-        }
-        return;
+namespace {
+struct PositionHash {
+    size_t operator()(const std::array<float,3> &p) const {
+        size_t h=0;
+        for (float v:p) h^=std::hash<float>{}(v)+0x9e3779b9u+(h<<6)+(h>>2);
+        return h;
     }
-    const Box rect{exclude->west,exclude->north,exclude->east,exclude->south};
-    auto copy=[&](const auto &src,auto &dst,auto vertex) {
-        constexpr bool lake_face=std::is_same_v<std::decay_t<decltype(src)>,LakeMesh>;
-        dst.positions.reserve(dst.positions.size()+src.positions.size());
-        dst.uvs.reserve(dst.uvs.size()+src.uvs.size());
-        dst.indices.reserve(dst.indices.size()+src.indices.size());
-        if constexpr (!lake_face) {
-            dst.normals.reserve(dst.normals.size()+src.normals.size());
-            dst.tangents.reserve(dst.tangents.size()+src.tangents.size());
-            dst.custom0.reserve(dst.custom0.size()+src.custom0.size());
-            dst.custom1.reserve(dst.custom1.size()+src.custom1.size());
-            dst.custom2.reserve(dst.custom2.size()+src.custom2.size());
+};
+
+// 分块内只存一份顶点。正水深顶点组成连通分量，恰好接触的两条岸线不传水。
+// 每棵树以最深顶点为根，窗口合并前不按 8 cm 删除任何浅缘面。
+struct WaterIndex {
+    std::unordered_map<std::array<float,3>,int32_t,PositionHash> ids;
+    std::vector<int32_t> parent;
+    std::vector<IslandWaterVertex> vertices;
+    std::vector<int32_t> faces;
+
+    int32_t root(int32_t i) {
+        while (parent[i]!=i) {
+            parent[i]=parent[parent[i]];
+            i=parent[i];
         }
-        for (size_t k=0;k<src.indices.size();k+=3) {
-            const float *a=&src.positions[size_t(src.indices[k])*3],*b=&src.positions[size_t(src.indices[k+1])*3],
-                *c=&src.positions[size_t(src.indices[k+2])*3];
-            // 绝大部分面不在单格编辑窗内，不构造临时裁剪多边形。
-            if (std::min({a[0],b[0],c[0]})+x0<rect.x1 && std::max({a[0],b[0],c[0]})+x0>rect.x0 &&
-                    std::min({a[2],b[2],c[2]})+z0<rect.z1 && std::max({a[2],b[2],c[2]})+z0>rect.z0) {
-                WaterPoly p; p.n=3;
-                for (int n=0;n<3;++n) {
-                    const size_t i=src.indices[k+n];
-                    auto &v=p.v[n];
-                    v.x=x0+src.positions[i*3]; v.z=z0+src.positions[i*3+2]; v.stage=src.positions[i*3+1];
-                    if constexpr (std::is_same_v<std::decay_t<decltype(src)>,RiverMesh>) {
-                        v.bed=src.custom0[i*4]; v.depth=src.custom0[i*4+1];
-                        v.current={src.custom2[i*4],src.custom2[i*4+1],0.,src.custom2[i*4+2]>.5f ? 0 : -1};
-                        const double ny=src.normals[i*3+1];
-                        if (ny>0.) {
-                            v.gx=-src.normals[i*3]/ny;
-                            v.gz=-src.normals[i*3+2]/ny;
-                        }
-                        if (src.normals[i*3]==0.f && src.normals[i*3+2]==0.f &&
-                                v.current.vx==0. && v.current.vz==0.) v.lake=0;
-                    } else v.lake=0;
+        return i;
+    }
+    int32_t insert(const IslandWaterVertex &v) {
+        const auto entry=ids.try_emplace(std::array<float,3>{v.x,v.y,v.z},int32_t(vertices.size()));
+        if (entry.second) {
+            vertices.push_back(v);
+            parent.push_back(entry.first->second);
+        }
+        return entry.first->second;
+    }
+    void add(int32_t a,int32_t b,int32_t c,bool draw=true) {
+        int32_t peak=-1;
+        for (int32_t v:{a,b,c}) if (vertices[v].depth>0.f) {
+            int32_t i=root(v);
+            if (peak>=0) {
+                if (vertices[peak].depth>vertices[i].depth) std::swap(peak,i);
+                parent[peak]=i;
+            }
+            peak=i;
+        }
+        if (draw && peak>=0) {
+            faces.push_back(a);faces.push_back(b);faces.push_back(c);
+        }
+    }
+    void append(const WaterTriangles &triangles,bool draw=true) {
+        for (size_t j=0;j<triangles.size();j+=3) {
+            const auto a=insert(triangles[j]),b=insert(triangles[j+1]),c=insert(triangles[j+2]);
+            add(a,b,c,draw);
+        }
+    }
+    // 编辑窗对齐 4 m 网格，无三角形横穿窗边，重映射保留区并和新窗共用边界索引。
+    void retain(const IslandBodyWaterMesh &old,const Box &box) {
+        std::vector<int32_t> remap(old.vertices.size(),-1);
+        for (size_t j=0;j<old.indices.size();j+=3) {
+            const auto a=old.indices[j],b=old.indices[j+1],c=old.indices[j+2];
+            const auto &p=old.vertices[a],&q=old.vertices[b],&r=old.vertices[c];
+            const double x=(double(p.x)+q.x+r.x)/3.,z=(double(p.z)+q.z+r.z)/3.;
+            if (x>=box.x0 && x<box.x1 && z>=box.z0 && z<box.z1) continue;
+            for (auto v:{a,b,c}) if (remap[v]<0) remap[v]=insert(old.vertices[v]);
+            add(remap[a],remap[b],remap[c]);
+        }
+    }
+    bool deep(int32_t i) {return vertices[root(i)].depth>=float(ISLAND_BODY_WET_DEPTH_M);}
+    IslandBodyWaterMesh finish() {
+        IslandBodyWaterMesh mesh;
+        mesh.vertices.reserve(vertices.size());
+        mesh.indices.reserve(faces.size());
+        std::vector<int32_t> remap(vertices.size(),-1);
+        for (size_t j=0;j<faces.size();j+=3) {
+            if (!deep(faces[j]) && !deep(faces[j+1]) && !deep(faces[j+2])) continue;
+            for (size_t i=j;i<j+3;++i) {
+                const auto v=faces[i];
+                if (remap[v]<0) {
+                    remap[v]=int32_t(mesh.vertices.size());
+                    mesh.vertices.push_back(vertices[v]);
                 }
-                outside_water_box(p,rect,[&](const auto &q){
-                    for (int i=1;i+1<q.n;++i)
-                        emit_water_triangle({q.v[0],q.v[i],q.v[i+1]},lake_face,x0,z0,river,lake);
-                });
-                continue;
-            }
-            for (size_t j=k;j<k+3;++j) {
-                const size_t i=src.indices[j], first=i*3;
-                dst.indices.push_back(int32_t(dst.positions.size()/3));
-                vertex(i,src.positions[first],src.positions[first+1],src.positions[first+2],dst.positions.empty());
-                dst.positions.insert(dst.positions.end(),src.positions.data()+first,src.positions.data()+first+3);
-                dst.uvs.insert(dst.uvs.end(),src.uvs.data()+i*2,src.uvs.data()+i*2+2);
+                mesh.indices.push_back(remap[v]);
             }
         }
-    };
-    copy(source.river,river,[&](size_t i,float,float y,float,bool first){
-        const auto &src=source.river;
-        auto push=[&](auto &to,const auto &from,size_t n){to.insert(to.end(),from.data()+i*n,from.data()+(i+1)*n);};
-        push(river.normals,src.normals,3); push(river.tangents,src.tangents,4);
-        push(river.custom0,src.custom0,4); push(river.custom1,src.custom1,4); push(river.custom2,src.custom2,4);
-        river.min_y=first ? y : std::min(river.min_y,double(y));
-        river.max_y=first ? y : std::max(river.max_y,double(y));
-    });
-    copy(source.lake,lake,[&](size_t,float x,float y,float z,bool first) {
-        lake.min_x=first ? x : std::min(lake.min_x,double(x)); lake.max_x=first ? x : std::max(lake.max_x,double(x));
-        lake.min_y=first ? y : std::min(lake.min_y,double(y)); lake.max_y=first ? y : std::max(lake.max_y,double(y));
-        lake.min_z=first ? z : std::min(lake.min_z,double(z)); lake.max_z=first ? z : std::max(lake.max_z,double(z));
-    });
+        return mesh;
+    }
+};
+}
+
+IslandBodyWaterMesh build_island_body_water_mesh(const WorldTerrain &t,const IslandBodySources &sources,
+        const RiverChunkKey &key,const RiverMeshRules &rules,const IslandBodyWaterMesh *retained,
+        const IslandBodyWaterWindow *dirty) {
+    const double chunk=rules.chunk_m,x0=key.ix*chunk,z0=key.iz*chunk;
+    IslandBodyWaterWindow window{};
+    const bool patch=retained && dirty;
+    if (patch) {
+        window={std::max(x0,4.*std::floor(dirty->west/4.)),std::max(z0,4.*std::floor(dirty->north/4.)),
+            std::min(x0+chunk,4.*std::ceil(dirty->east/4.)),std::min(z0+chunk,4.*std::ceil(dirty->south/4.))};
+    }
+    WaterTriangles triangles;
+    for (const auto &entry:sources)
+        collect_water_triangles(t,*entry.second,key,rules,triangles,patch ? &window : nullptr);
+    WaterIndex index;
+    const size_t estimate=triangles.size()/4+(patch ? retained->vertices.size() : 0);
+    index.ids.reserve(estimate);index.vertices.reserve(estimate);index.parent.reserve(estimate);
+    index.faces.reserve(triangles.size()+(patch ? retained->indices.size() : 0));
+    if (patch) index.retain(*retained,{window.west-x0,window.north-z0,window.east-x0,window.south-z0});
+    index.append(triangles);
+
+    // 分块边界不是岸。仅对整段都浅于 8 cm 的跨界水域，沿正水深共边
+    // 追查相邻格，直至找到深水或触岸。外侧三角形只参与判定，不重复绘制。
+    std::set<std::pair<int,int>> visited;
+    const size_t interior=index.vertices.size();
+    std::vector<int32_t> frontier;
+    for (int32_t i=0;size_t(i)<interior;++i) {
+        const auto &v=index.vertices[i];
+        if (v.depth>0.f && !index.deep(i) && (v.x==0.f || v.x==chunk || v.z==0.f || v.z==chunk))
+            frontier.push_back(i);
+    }
+    for (size_t k=0;k<frontier.size();++k) {
+        const auto id=frontier[k];
+        const auto v=index.vertices[id];
+        for (int j=int(std::ceil(v.z/4.))-1;j<=int(std::floor(v.z/4.));++j)
+            for (int i=int(std::ceil(v.x/4.))-1;i<=int(std::floor(v.x/4.));++i) {
+                if (index.deep(id) || (i>=0 && j>=0 && i*4<chunk && j*4<chunk) || !visited.emplace(i,j).second) continue;
+                const double a=x0+4.*i,b=z0+4.*j;
+                const IslandBodyWaterWindow halo{a,b,a+4.,b+4.};
+                triangles.clear();
+                for (const auto &entry:sources) append_water_window(t,*entry.second,key,rules,triangles,&halo);
+                const size_t begin=index.vertices.size();
+                index.append(triangles,false);
+                for (int32_t n=int32_t(begin);size_t(n)<index.vertices.size();++n)
+                    if (index.vertices[n].depth>0.f && index.root(n)==index.root(id)) frontier.push_back(n);
+            }
+    }
+    return index.finish();
 }

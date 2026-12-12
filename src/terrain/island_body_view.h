@@ -50,24 +50,30 @@ bool island_body_may_be_wet(const IslandBodySnapshot &p_snap,double p_x,double p
 bool island_body_hydraulic_range(const skyisle::island::IslandBody3D &p_body,const skyisle::island::HydraulicNodeOverride &p_override);
 bool island_body_water_representable(const skyisle::island::WaterMomentState &p_water);
 IslandBodyCurrent island_body_current(const IslandBodySnapshot &p_snap,
-        const skyisle::island::ContinuousSurfaceSample &p_surf);
+        const skyisle::island::ContinuousSurfaceSample &p_surf,const IslandBodyWaterReading &p_water);
 float island_body_puddle_weight(const skyisle::island::ContinuousSurfaceSample &p_surf, double p_depth, double p_saturation);
 void island_body_refresh_rain(const IslandBodySnapshot &p_snap,const TerrainRainSite &p_site,double p_x,double p_z,
         float &r_wetness,float &r_puddle);
 double island_body_lower_bound(const skyisle::island::IslandBody3D &p_body);
 
 struct IslandBodyWaterWindow { double west,north,east,south; }; // 与 2 m 地面格对齐，东南端不含。
-struct IslandBodyWaterMeshes { RiverMesh river; LakeMesh lake; };
+// 水平坐标相对分块原点，y 为实际水位。gx、gz 是水位梯度。
+struct IslandWaterVertex {
+    float x,y,z,gx,gz;
+    float vx,vz,lake_blend,depth;
+};
+struct IslandBodyWaterMesh {
+    std::vector<IslandWaterVertex> vertices;
+    std::vector<int32_t> indices;
+    bool empty() const {return indices.empty();}
+};
 
 void enable_island_body_mesh_workers();
 bool start_island_body_mesh_workers();
 void stop_island_body_mesh_workers();
 // 瞬移叶块的连续采样可并行，调用返回前收齐，各任务只写自己的行。
 void bake_island_body_rows(int p_rows,const std::function<void(int,int)> &p_sample);
-void append_island_body_water_meshes(const WorldTerrain &p_terrain, const IslandBodySnapshot &p_snap,
-        const RiverChunkKey &p_key, const RiverMeshRules &p_rules, RiverMesh &r_river, LakeMesh &r_lake,
-        const IslandBodyWaterWindow *p_window = nullptr);
-
-// 只从同一时刻的已挂岛体水块沿二维边界保留未受编辑的三角面。
-void copy_island_body_water_meshes(const IslandBodyWaterMeshes &p_source,const RiverChunkKey &p_key,double p_chunk_m,
-        RiverMesh &r_river,LakeMesh &r_lake,const IslandBodyWaterWindow *p_exclude = nullptr);
+// 编辑时只接收同日、同版本的原分块，沿网格边界重建受影响的子窗。
+IslandBodyWaterMesh build_island_body_water_mesh(const WorldTerrain &p_terrain,const IslandBodySources &p_sources,
+        const RiverChunkKey &p_key,const RiverMeshRules &p_rules,const IslandBodyWaterMesh *p_retained=nullptr,
+        const IslandBodyWaterWindow *p_dirty=nullptr);

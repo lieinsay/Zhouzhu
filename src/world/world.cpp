@@ -58,6 +58,7 @@ constexpr double RIVER_SYNC_M = 1000.0; // 瞬移时这么近的水面块当场�
 constexpr double PREPARE_RADIUS_M = 80.0; // 瞬移时落点这么近的叶块当场建好
 constexpr const char *RIVER_SHADER = "res://shaders/river.gdshader";
 constexpr const char *LAKE_SHADER = "res://shaders/lake.gdshader";
+constexpr const char *ISLAND_WATER_SHADER = "res://shaders/island_water.gdshader";
 constexpr const char *GROUND_SHADER = "res://shaders/ground.gdshader";
 constexpr double MARGIN_RETARGET_M = 500.0; // 相机挪了这么远才重算地面块的剔除余量
 constexpr double MARGIN_SLACK_M = 40.0;
@@ -414,8 +415,18 @@ void GroupWorld::install() {
             ERR_PRINT(String("World: 读不了湖面着色器 ") + LAKE_SHADER + String(U"，不画湖塘"));
         }
     }
+    if (terrain.has_island_body() || watershed_runtime) {
+        const Ref<Shader> shader=ResourceLoader::get_singleton()->load(ISLAND_WATER_SHADER);
+        if (shader.is_valid()) {
+            body_water_material.instantiate();
+            body_water_material->set_shader(shader);
+        } else {
+            ERR_PRINT(String::utf8("无法加载岛体水面着色器 ")+ISLAND_WATER_SHADER);
+        }
+    }
     loaded = true;
     track_shading(ground_material);
+    track_shading(body_water_material);
     track_shading(river_material);
     track_shading(lake_material);
     update_runoff();
@@ -825,20 +836,32 @@ JobPool::Work GroupWorld::river_job(const RiverChunkKey &p_key,const IslandBodyW
             legacy_river = watershed_river_mesh(*source, p_key, rules.chunk_m, std::move(legacy_river));
             legacy_lake = watershed_lake_mesh(*source, p_key, rules.chunk_m, std::move(legacy_lake));
         }
-        std::shared_ptr<IslandBodyWaterMeshes> body;
+        const RiverMesh &m=legacy_river;
+        const LakeMesh &lm=legacy_lake;
+        auto out=std::make_unique<RiverArrays>();
         if (body_sources && draw_body) {
-            body=std::make_shared<IslandBodyWaterMeshes>();
-            if (retained)
-                copy_island_body_water_meshes(*retained,p_key,rules.chunk_m,body->river,body->lake,&window);
-            for (const auto &entry:*body_sources)
-                append_island_body_water_meshes(*t,*entry.second,p_key,rules,body->river,body->lake,retained ? &window : nullptr);
+            auto body=std::make_shared<IslandBodyWaterMesh>(build_island_body_water_mesh(
+                *t,*body_sources,p_key,rules,retained.get(),retained ? &window : nullptr));
+            const auto count=int64_t(body->vertices.size());
+            out->body_vertices.resize(count);
+            out->body_normals.resize(count);
+            out->body_tangents.resize(4*count);
+            out->body_water.resize(4*count);
+            auto *positions=out->body_vertices.ptrw(), *normals=out->body_normals.ptrw();
+            auto *tangents=out->body_tangents.ptrw(), *water=out->body_water.ptrw();
+            for (int64_t i=0;i<count;++i) {
+                const auto &p=body->vertices[i];
+                positions[i]=Vector3(p.x,p.y,p.z);
+                normals[i]=Vector3(-p.gx,1.f,-p.gz).normalized();
+                const float inv=1.f/std::sqrt(1.f+p.gx*p.gx);
+                tangents[4*i]=inv; tangents[4*i+1]=p.gx*inv;
+                tangents[4*i+2]=0.f; tangents[4*i+3]=1.f;
+                water[4*i]=p.vx; water[4*i+1]=p.vz;
+                water[4*i+2]=p.lake_blend; water[4*i+3]=p.depth;
+            }
+            out->body_indices=int32s(body->indices);
+            out->island_body_mesh=std::move(body);
         }
-        const bool combined=body && (!legacy_river.empty() || !legacy_lake.empty());
-        if (combined) copy_island_body_water_meshes(*body,p_key,rules.chunk_m,legacy_river,legacy_lake);
-        const RiverMesh &m=body && !combined ? body->river : legacy_river;
-        const LakeMesh &lm=body && !combined ? body->lake : legacy_lake;
-        std::unique_ptr<RiverArrays> out = std::make_unique<RiverArrays>();
-        out->island_body_meshes=body;
         out->key = p_key;
         out->water_revision=revision; out->edit_revision=edit_revision;
         out->origin_x = p_key.ix*rules.chunk_m;
@@ -901,14 +924,15 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
     dirty_body_water_keys.erase(m.key.packed());
     // 热编辑缓存至少容纳一块完整的 2 m 水面格。涨水时的湖面不应让
     // 近处单格编辑掉回整块重算，其他块仍按离焦点的距离退场。
-    constexpr size_t full_grid_xyz=512/2*512/2*2*3*3;
-    if (m.island_body_meshes && river_distance(m.key)<=512. &&
-            m.island_body_meshes->river.positions.size()+m.island_body_meshes->lake.positions.size()<=full_grid_xyz)
-        body_water_mesh_cache.insert_or_assign(m.key.packed(),CachedBodyWaterMesh{m.water_revision,m.island_body_meshes});
+    constexpr size_t full_grid_vertices=512/2*512/2*2*3;
+    if (m.island_body_mesh && river_distance(m.key)<=512. &&
+            m.island_body_mesh->vertices.size()<=full_grid_vertices)
+        body_water_mesh_cache.insert_or_assign(m.key.packed(),CachedBodyWaterMesh{m.water_revision,m.island_body_mesh});
     else body_water_mesh_cache.erase(m.key.packed());
     const bool draw_river = !m.indices.is_empty() && river_material.is_valid();
     const bool draw_lake = !m.lake_indices.is_empty() && lake_material.is_valid();
-    if (!draw_river && !draw_lake) {
+    const bool draw_body=!m.body_indices.is_empty() && body_water_material.is_valid();
+    if (!draw_river && !draw_lake && !draw_body) {
         if (old!=river_nodes.end() && old->second) { remove_child(old->second); old->second->queue_free(); }
         river_nodes[m.key.packed()] = nullptr;
         return;
@@ -968,6 +992,22 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
         const AABB lake_box(Vector3(real_t(m.lake_min_x - 5.0), real_t(m.lake_min_y - 30.0), real_t(m.lake_min_z - 5.0)),
                 Vector3(real_t(m.lake_max_x - m.lake_min_x + 10.0), real_t(m.lake_max_y - m.lake_min_y + 35.0), real_t(m.lake_max_z - m.lake_min_z + 10.0)));
         box = draw_river ? box.merge(lake_box) : lake_box;
+    }
+    if (draw_body) {
+        Array arrays;
+        arrays.resize(Mesh::ARRAY_MAX);
+        arrays[Mesh::ARRAY_VERTEX]=m.body_vertices;
+        arrays[Mesh::ARRAY_NORMAL]=m.body_normals;
+        arrays[Mesh::ARRAY_TANGENT]=m.body_tangents;
+        arrays[Mesh::ARRAY_CUSTOM0]=m.body_water;
+        arrays[Mesh::ARRAY_INDEX]=m.body_indices;
+        const uint64_t format=uint64_t(Mesh::ARRAY_CUSTOM_RGBA_FLOAT)<<Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT;
+        mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES,arrays,Array(),Dictionary(),BitField<Mesh::ArrayFormat>(format));
+        mesh->surface_set_material(mesh->get_surface_count()-1,body_water_material);
+        AABB source_box=mesh->get_aabb().grow(5.f);
+        source_box.position.y-=30.f;
+        source_box.size.y+=30.f;
+        box=draw_river || draw_lake ? box.merge(source_box) : source_box;
     }
     mesh->set_custom_aabb(box);
     if (old!=river_nodes.end() && old->second) {
@@ -1089,7 +1129,7 @@ Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
         const bool wet=depth>=ISLAND_BODY_WET_DEPTH_M;
         const bool lake=water.lake>=0;
         const bool ephemeral=!lake && sf.reach_id>=0 && s->body->reaches[sf.reach_id].is_ephemeral;
-        const auto current=wet && !lake ? island_body_current(*s,sf) : IslandBodyCurrent{};
+        const auto current=wet && !lake ? island_body_current(*s,sf,water) : IslandBodyCurrent{};
         out["source_snapshot"]=true; out["island_body"]=true; out["source_calendar_day"]=s->calendar_day;
         out["bed"]=bed; out["natural_bed"]=sf.ground_y; out["level"]=level; out["land"]=land;
         out["depth"]=depth; out["wet"]=wet; out["lake"]=lake && wet; out["ephemeral"]=ephemeral; out["slope_runoff"]=false;

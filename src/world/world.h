@@ -63,26 +63,30 @@ struct TileArrays : JobResult {
     bool empty() const { return indices.is_empty(); }
 };
 
-struct IslandBodyWaterMeshes;
+struct IslandBodyWaterMesh;
 struct IslandBodyWaterWindow;
 // 后台备好的一块水面
 struct RiverArrays : JobResult {
     RiverChunkKey key;
     uint64_t water_revision = 0, edit_revision = 0;
-    std::shared_ptr<const IslandBodyWaterMeshes> island_body_meshes;
+    std::shared_ptr<const IslandBodyWaterMesh> island_body_mesh;
     double origin_x = 0.0, origin_z = 0.0;
     double min_y = 0.0, max_y = 0.0;
     godot::PackedVector3Array vertices, normals;
     godot::PackedVector2Array uvs;
     godot::PackedFloat32Array tangents, custom0, custom1, custom2;
     godot::PackedInt32Array indices;
+    // ZIB1 的动水、静水和浅缘共用一张索引网。
+    godot::PackedVector3Array body_vertices, body_normals;
+    godot::PackedFloat32Array body_tangents, body_water;
+    godot::PackedInt32Array body_indices;
     // 同一块里的湖面（lakes.tsv，W1a）：平的，y 就是水位
     godot::PackedVector3Array lake_vertices;
     godot::PackedVector2Array lake_uvs;
     godot::PackedInt32Array lake_indices;
     double lake_min_x = 0.0, lake_max_x = 0.0, lake_min_y = 0.0, lake_max_y = 0.0, lake_min_z = 0.0, lake_max_z = 0.0;
 
-    bool empty() const { return indices.is_empty() && lake_indices.is_empty(); }
+    bool empty() const { return indices.is_empty() && lake_indices.is_empty() && body_indices.is_empty(); }
 };
 
 // 一个真实比例的岛群（skyisle-gen 第三层产物，经 tools/export_skyisle.py 转成 data_dir 下的 terrain.bin + world.json）。
@@ -219,7 +223,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     std::set<int64_t> dirty_body_water_keys;
     struct CachedBodyWaterMesh {
         uint64_t water_revision;
-        std::shared_ptr<const IslandBodyWaterMeshes> meshes;
+        std::shared_ptr<const IslandBodyWaterMesh> meshes;
     };
     std::map<int64_t,CachedBodyWaterMesh> body_water_mesh_cache;
     std::map<int64_t,uint64_t> river_edit_revisions;
@@ -231,7 +235,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     // 湖塘（lakes.tsv，复核稿 W1a）：年均水位与范围格来自生成器；湖面跟河面同块挂（同一个网格的第二面）
     WorldLakes lakes;
     LakeMeshRules lake_mesh_rules;
-    godot::Ref<godot::ShaderMaterial> lake_material;
+    godot::Ref<godot::ShaderMaterial> lake_material, body_water_material;
     double runoff = 1.0; // 这一帧的径流指数
     godot::Vector3 river_focus;
     bool river_targeted = false;
