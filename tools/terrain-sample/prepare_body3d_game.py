@@ -15,6 +15,7 @@ from register_body3d_web import refresh_game_review
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "build/island-body-6068"
+PHASE1 = ROOT / "build/island-body-6068-phase1"
 SOURCE = ROOT / "build/reach-review-6068/both-6m/groups/6068"
 OUTPUT = WORK / "game/groups/6068"
 OPENING = 85.3125
@@ -22,29 +23,29 @@ OPENING = 85.3125
 BODY_SHA256 = "be374faaa589d95830d70a5a3cb29c4bcd59a6550ac7c4adf411db97a70dcb9b"
 
 
-def load_source(group=SOURCE):
+def load_source(group=SOURCE, work=WORK, expected_sha256=BODY_SHA256):
     sys.path.insert(0, str(ROOT / "extern/skyisle-gen"))
     import skyisle_gen
-    skyisle_gen.__path__.insert(0, str(WORK / "native"))
+    skyisle_gen.__path__.insert(0, str(work / "native"))
     from skyisle_gen import _core
     from skyisle_gen.web.water_source import Archive, published_weather
-    if Path(_core.__file__).resolve().parent != (WORK / "native").resolve():
+    if Path(_core.__file__).resolve().parent != (work / "native").resolve():
         raise RuntimeError("没有加载已验收样板的原生扩展")
     stamp = json.loads(source_file(group, "stamp.json").read_bytes())
     sig = stamp["run"]["island_sha1"]
     world = json.loads(source_file(group, "world.json").read_bytes())
     if (world["source"]["seed"], world["source"]["node"], stamp["node"]) != (42, 6068, 6068):
         raise ValueError("基础群包的种子或群号与样板不符")
-    zib = WORK / "island-1.zib"
-    metadata = WORK / "sources.json"
+    zib = work / "island-1.zib"
+    metadata = work / "sources.json"
     if metadata.is_file():
         record = json.loads(metadata.read_bytes())["runs"]["seed42-body3d"]
-        if (record["island_sha1"] != sig or (WORK / record["groups"]).resolve() != group.parent.resolve() or
-                (WORK / record["zib_islands"]["6068:1"]).resolve() != zib.resolve()):
+        if (record["island_sha1"] != sig or (work / record["groups"]).resolve() != group.parent.resolve() or
+                (work / record["zib_islands"]["6068:1"]).resolve() != zib.resolve()):
             raise ValueError("ZIB1 构建记录与基础群包不同源")
     weather = published_weather(Archive(source_file(group, "watershed/weather.bin"), b"ZWW1", 6068, sig))
     raw = zib.read_bytes()
-    if hashlib.sha256(raw).hexdigest() != BODY_SHA256:
+    if hashlib.sha256(raw).hexdigest() != expected_sha256:
         raise ValueError("ZIB1 档案指纹与验收产物不符")
     body, parse_ms = _core.IslandBody3D.deserialize_zib1(raw)
     if (body.seed, body.node_id, body.island_id) != (42, 6068, 1):
@@ -263,6 +264,23 @@ def select_points(body, states, neighbor, origin):
     else:
         raise ValueError("找不到带安全落脚位置的裸岩陡崖")
 
+    points = [deep_point, lake_point, cliff_point, mouth_point]
+    return points, interaction_probes(body, states, neighbor, origin, points, peninsula)
+
+
+def interaction_probes(body, states, neighbor, origin, points, peninsula):
+    rain, dry = states[85], states[72]
+    summary = body.summary()
+    pool = (points[0]["x"], points[0]["z"])
+    reach_id = body.sample_surface(*pool)["reach_id"]
+    if reach_id < 0:
+        raise ValueError("登记深潭没有命中源河段")
+    cliff_point = points[2]
+    ground = body.sample_surface(cliff_point["x"], cliff_point["z"])
+
+    def wet(x, z, state=rain):
+        return body.evaluate_water_at(x, z, state)
+
     ephemeral = None
     narrow = None
     for r in (r for r in summary["reaches"] if r["is_ephemeral"]):
@@ -295,7 +313,7 @@ def select_points(body, states, neighbor, origin):
     if edit is None:
         raise ValueError("找不到紧邻深潭、可用地形编辑连水的低岸格")
 
-    dam_reach=reaches[reach_id]
+    dam_reach=summary["reaches"][reach_id]
     st=dam_reach["stations"]
     nearest=min(range(len(st)),key=lambda i: math.dist(pool,st[i,:2]))
     dam=min(nearest+2,len(st)-1)
@@ -358,7 +376,7 @@ def select_points(body, states, neighbor, origin):
                 dam=dict(reach_id=dam_reach["id"],station_id=dam,crest_elev_m=dam_crest,probe=dam_probe),
                 cliff_geology_y=ground["rock_y"]-.15, cavity=cavity, strata=list(material_probes.values()),
                 nonzero_macro_strata=len(strata), neighbor=neighbor)
-    return [deep_point,lake_point,cliff_point,mouth_point],probes
+    return probes
 
 
 def regression_points(body, rain, origin):
@@ -438,49 +456,70 @@ def regression_points(body, rain, origin):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--group", type=Path, default=SOURCE, help="与网页登记一致的独立 6068 同源底包")
+    parser.add_argument("--phase1", action="store_true", help="使用阶段一独立样板和登记的原机位")
+    parser.add_argument("--group", type=Path, help="与网页登记一致的独立 6068 同源底包")
     parser.add_argument("--reuse-stations", action="store_true", help="同档水情改版保留测点、固定机位与交互探针，重采全岛湿点")
     args = parser.parse_args()
-    group = args.group.resolve()
-    if group == OUTPUT.resolve():
+    work = PHASE1 if args.phase1 else WORK
+    output = work / "game/groups/6068"
+    group = (args.group or (WORK / "baseline/groups/6068" if args.phase1 else SOURCE)).resolve()
+    digest = BODY_SHA256
+    if args.phase1:
+        evidence = json.loads((ROOT / "tools/terrain-view/evidence/6068-phase1/acceptance.json").read_bytes())
+        digest = evidence["candidate"]["sha256"]
+        if hashlib.sha256(source_file(group, "watershed/weather.bin").read_bytes()).hexdigest() != evidence["weather_sha256"]:
+            raise ValueError("阶段一群天气指纹不符")
+    if group == output.resolve():
         raise ValueError("不能原地覆盖输入群包")
-    stamp, raw, body, states, timing = load_source(group)
+    stamp, raw, body, states, timing = load_source(group, work, digest)
     world=json.loads(source_file(group,"world.json").read_bytes())
     assert world["source"]["node"]==6068
     rim=world["hydro"]["watershed_weather_rim_m"]
     terrain,neighbor,origin=patch_grid(source_file(group,"terrain.bin").read_bytes(),body)
-    if args.reuse_stations:
+    if args.phase1:
         prior = json.loads((OUTPUT / "terrain_review.json").read_bytes())
+        registered = json.loads((work / "sources.json").read_bytes())["runs"]["seed42-body3d"]["review"]
+        stations = registered["points"]
+        if prior["source_sha256"] != BODY_SHA256 or registered["source_sha256"] != digest or len(stations) != 4:
+            raise ValueError("阶段一验收点与岛体不匹配")
+        for old, current in zip(prior["points"], stations):
+            y = body.sample_surface(old["x"], old["z"])["ground_y"]
+            if dict(old, natural_bed=y) != current:
+                raise ValueError("阶段一必须沿用原世界坐标与岸边机位，并核对现床高")
+        probes = interaction_probes(body, states, neighbor, origin, stations, prior["probes"]["peninsula"])
+    elif args.reuse_stations:
+        prior = json.loads((output / "terrain_review.json").read_bytes())
         if (prior["source_sha256"] != hashlib.sha256(raw).hexdigest() or
                 prior["island_sha1"] != stamp["run"]["island_sha1"] or
-                (OUTPUT / "watershed/weather.bin").read_bytes() != source_file(group,"watershed/weather.bin").read_bytes()):
+                (output / "watershed/weather.bin").read_bytes() != source_file(group,"watershed/weather.bin").read_bytes()):
             raise ValueError("复用测点要求新旧样板的岛体和天气相同")
         stations, probes = prior["points"], prior["probes"]
+    else:
+        stations,probes=select_points(body,states,neighbor,origin)
+    if args.reuse_stations or args.phase1:
         for point in stations:
             if "bank_camera" in point:
                 x, _, z = point["bank_camera"]["eye"]
                 if any(body.evaluate_water_at(x, z, state)["depth_m"] > 0. for state in states.values()):
                     raise ValueError(f"{point['name']}原岸边机位已被淹没，不能沿用")
-    else:
-        stations,probes=select_points(body,states,neighbor,origin)
     world["hydro"]=dict(island_body_version=1,island_body_islands=[1],
                         watershed_calendar_day=OPENING,watershed_weather_rim_m=rim)
     survey=dict(node=6068,island=1,island_sha1=stamp["run"]["island_sha1"],replace_stations=True,
                 points=stations,probes=probes,source_sha256=hashlib.sha256(raw).hexdigest(),native_timing=timing,
                 regression=regression_points(body,states[85],origin))
-    if not OUTPUT.resolve().is_relative_to(WORK.resolve()):
+    if not output.resolve().is_relative_to(work.resolve()):
         raise ValueError("输出越过独立样板目录")
-    water=OUTPUT/"watershed"
+    water=output/"watershed"
     water.mkdir(parents=True,exist_ok=True)
     if any(water.glob("bed-*.bin")) or any(water.glob("state-*.bin")):
         raise ValueError("目标目录混入旧版流域床面或检查点，请保留并移走旧包后重跑")
     for name in ("weather.tsv","sites.tsv","resources.tsv","stamp.json","rivers.bin","lakes.tsv",
                  "watershed/config.tsv","watershed/weather.bin"):
-        shutil.copyfile(source_file(group,name),OUTPUT/name)
+        shutil.copyfile(source_file(group,name),output/name)
     (water/"island-1.zib").write_bytes(raw)
-    (OUTPUT/"terrain.bin").write_bytes(terrain)
+    (output/"terrain.bin").write_bytes(terrain)
     for name,data in (("world.json",world),("terrain_review.json",survey)):
-        (OUTPUT/name).write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+        (output/name).write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     # 核心测试无需 Godot 或 JSON 依赖，从同一源坐标读探针并独立重求源水位。
     tests = [("pool",stations[0]["x"],stations[0]["z"]),
              ("lake",stations[1]["x"],stations[1]["z"])]
@@ -495,9 +534,10 @@ def main():
         tests.extend((f"dry_mouth_{i}",*p) for p in mouth.get("dry",[]))
     tests.extend(("window_center",*w["center"]) for w in reg["windows"])
     tests.extend(("meadow",*p) for w in reg["windows"] for p in w["meadow"])
-    (OUTPUT/"body3d_probes.tsv").write_text("".join(f"{name}\t{x:.12g}\t{z:.12g}\n" for name,x,z in tests),"utf-8")
-    refresh_game_review(WORK, survey["source_sha256"])
-    print(OUTPUT)
+    (output/"body3d_probes.tsv").write_text("".join(f"{name}\t{x:.12g}\t{z:.12g}\n" for name,x,z in tests),"utf-8")
+    if not args.phase1:
+        refresh_game_review(work, survey["source_sha256"])
+    print(output)
     print(json.dumps(dict(points=stations,probes=probes,timing=timing),ensure_ascii=False))
 
 
