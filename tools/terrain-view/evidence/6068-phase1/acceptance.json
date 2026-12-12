@@ -1,0 +1,336 @@
+{
+  "seed": 42,
+  "node": 6068,
+  "island": 1,
+  "year": 0,
+  "seconds": 27000,
+  "step_limit_m": 0.5,
+  "flow_threshold_m3s": 0.05,
+  "weather_sha256": "1a26da48d0162612608a4f1ecf93a77865b86d6f7dc9a0713b2ec7b331311d4f",
+  "config_sha256": {
+    "extern\\skyisle-gen\\out\\seed42\\config.resolved.toml": "694209e7bfcd59a0b97cf5600234abdf29af30655ed9268ef3faeec9f1353421",
+    "extern\\skyisle-gen\\config\\watershed_group.toml": "ead7be1adc05b32793a85c3ee81a72ce98c69d38d1e11e353206a4997859313c",
+    "extern\\skyisle-gen\\config\\watershed_terrain_sample_reach.toml": "c2035db437f9f0d17ec574d368a541768408dedaa41dbcf66053de1d848ca4c5"
+  },
+  "baseline": {
+    "bytes": 1651436,
+    "sha256": "be374faaa589d95830d70a5a3cb29c4bcd59a6550ac7c4adf411db97a70dcb9b",
+    "axis": "station chords",
+    "failed": [
+      "falling_stage",
+      "gaps",
+      "inlet_depth"
+    ],
+    "falling_station_pairs": 436
+  },
+  "candidate": {
+    "bytes": 1646891,
+    "sha256": "0489c8169d27c211fcbc598d22621afd7ccb8da35a2cc566000c49f55985cc95",
+    "axis": "spline",
+    "failed": [],
+    "falling_station_pairs": 0
+  },
+  "counts": {
+    "lakes": 30,
+    "reaches": 76,
+    "ephemeral": 19,
+    "inlets": 24,
+    "outlets": 25
+  },
+  "geometry": {
+    "ditches": {
+      "tested": 4190,
+      "false_water": 0
+    },
+    "parallel": [],
+    "min_radius_width": 2.2234295558360913,
+    "shoulders": {
+      "banks": 46,
+      "span_m": 1.5,
+      "min_lateral_deg": 1.0060459133141109,
+      "max_lateral_deg": 3.886570456715467,
+      "max_total_deg": 4.895127520799423,
+      "fully_submerged": [
+        29
+      ]
+    }
+  },
+  "mesh": {
+    "vertices": 1572909,
+    "triangles": 3139016,
+    "quality": {
+      "triangles": 1345063,
+      "max_edge": 7.027429517611685,
+      "min_angle": 28.484383590265512,
+      "bad": 0,
+      "examples": []
+    }
+  },
+  "reach13_station486": [
+    {
+      "day": 86,
+      "q_m3s": 2.894309405503729,
+      "h_m": 1403.334825852624,
+      "lake_m": 1403.189439940242
+    },
+    {
+      "day": 87,
+      "q_m3s": 3.9846535596803574,
+      "h_m": 1403.457141915895,
+      "lake_m": 1403.3294596275373
+    }
+  ],
+  "legacy_window": [
+    {
+      "day": 86,
+      "lake_stage": 1127.3572906724987,
+      "points": 6690,
+      "excess": 0.4047860246298569,
+      "wet_step": 0.027425414942626958,
+      "wet_excess": 0.4047860246298569,
+      "interior_cut": 1.3357749258525473
+    },
+    {
+      "day": 87,
+      "lake_stage": 1127.6246234377525,
+      "points": 7600,
+      "excess": 0.3488143886520447,
+      "wet_step": 0.043512205327942866,
+      "wet_excess": 0.3488143886520447,
+      "interior_cut": 1.3357749258525473
+    }
+  ],
+  "day87_line": {
+    "x": 23482,
+    "z": [
+      -34422,
+      -34420
+    ],
+    "step_m": 0.125,
+    "stage_m": [
+      1127.8013721676039,
+      1127.8041105901048,
+      1127.8068479457233,
+      1127.8095839152634,
+      1127.812318181238,
+      1127.815050427906,
+      1127.817780341309,
+      1127.8205076093045,
+      1127.823231921603,
+      1127.8259529698012,
+      1127.8286704474162,
+      1127.8313840499204,
+      1127.8340934747732,
+      1127.8367984214551,
+      1127.8394985915002,
+      1127.842193861609,
+      1127.8448843729318
+    ]
+  },
+  "days": [
+    {
+      "day": 72,
+      "old_chords": {
+        "dry_mouths": 31,
+        "broken_reaches": 25,
+        "inlet_4_m": 0.24393020102706942
+      },
+      "mouths_with_flow": 49,
+      "dry_mouths": 0,
+      "to_core_min_m": 0.3678817310183149,
+      "max_waterline_rise_m": 0,
+      "max_below_lake_m": 0,
+      "max_terminal_error_m": 0,
+      "reaches_above_threshold": 48,
+      "ephemeral_above_threshold": 0,
+      "samples_above_threshold": 304476,
+      "dry_samples": 0,
+      "depth_at_anchors_m": [
+        3.0447886622255282,
+        0.4842913601912642,
+        0,
+        1.4984572929220121
+      ],
+      "deep_pool": {
+        "continuous_3m_len_m": 43.52842628641072,
+        "mid_width_m": 1.276953125,
+        "peak_depth_m": 3.078755825375083,
+        "flow_m3s": 1.5028687936399476,
+        "outflow_m3s": 1.5030183224616798
+      },
+      "wet_faces": 1044806,
+      "shallow_faces": 36979,
+      "missing_channel_vertices": 0
+    },
+    {
+      "day": 85,
+      "old_chords": {
+        "dry_mouths": 34,
+        "broken_reaches": 73,
+        "inlet_4_m": 0.6142652646492479
+      },
+      "mouths_with_flow": 49,
+      "dry_mouths": 0,
+      "to_core_min_m": 0.41288110780192255,
+      "max_waterline_rise_m": 0,
+      "max_below_lake_m": 0,
+      "max_terminal_error_m": 0,
+      "reaches_above_threshold": 76,
+      "ephemeral_above_threshold": 19,
+      "samples_above_threshold": 456600,
+      "dry_samples": 0,
+      "depth_at_anchors_m": [
+        3.361169556901359,
+        0.5090912039813702,
+        0,
+        1.8670259477357831
+      ],
+      "deep_pool": {
+        "continuous_3m_len_m": 71.31615193075272,
+        "mid_width_m": 2.8640625,
+        "peak_depth_m": 3.4379879308758063,
+        "flow_m3s": 7.310418416570933,
+        "outflow_m3s": 7.311169491702374
+      },
+      "wet_faces": 1080787,
+      "shallow_faces": 23659,
+      "missing_channel_vertices": 0
+    },
+    {
+      "day": 86,
+      "old_chords": {
+        "dry_mouths": 24,
+        "broken_reaches": 69,
+        "inlet_4_m": 1.1457629717745021
+      },
+      "mouths_with_flow": 49,
+      "dry_mouths": 0,
+      "to_core_min_m": 0.5285758004777108,
+      "max_waterline_rise_m": 0,
+      "max_below_lake_m": 0,
+      "max_terminal_error_m": 0,
+      "reaches_above_threshold": 76,
+      "ephemeral_above_threshold": 19,
+      "samples_above_threshold": 456711,
+      "dry_samples": 0,
+      "depth_at_anchors_m": [
+        3.7129962391779827,
+        0.6473965336740548,
+        0,
+        2.4003426144006426
+      ],
+      "deep_pool": {
+        "continuous_3m_len_m": 130.05888475292514,
+        "mid_width_m": 3.357421875000001,
+        "peak_depth_m": 3.816964800331789,
+        "flow_m3s": 19.799042055800847,
+        "outflow_m3s": 19.802024081366213
+      },
+      "wet_faces": 1138628,
+      "shallow_faces": 22032,
+      "missing_channel_vertices": 0
+    },
+    {
+      "day": 87,
+      "old_chords": {
+        "dry_mouths": 16,
+        "broken_reaches": 64,
+        "inlet_4_m": 1.4132286126334748
+      },
+      "mouths_with_flow": 49,
+      "dry_mouths": 0,
+      "to_core_min_m": 0.5750240311542711,
+      "max_waterline_rise_m": 0,
+      "max_below_lake_m": 0,
+      "max_terminal_error_m": 0,
+      "reaches_above_threshold": 76,
+      "ephemeral_above_threshold": 19,
+      "samples_above_threshold": 456711,
+      "dry_samples": 0,
+      "depth_at_anchors_m": [
+        3.8689619025303728,
+        0.7878481931256829,
+        0,
+        2.6676753796543835
+      ],
+      "deep_pool": {
+        "continuous_3m_len_m": 371.5745973321333,
+        "mid_width_m": 2.9601562500000003,
+        "peak_depth_m": 3.980600703341452,
+        "flow_m3s": 27.447060618749894,
+        "outflow_m3s": 27.45431052159615
+      },
+      "wet_faces": 1180533,
+      "shallow_faces": 31477,
+      "missing_channel_vertices": 0
+    },
+    {
+      "day": 94,
+      "old_chords": {
+        "dry_mouths": 29,
+        "broken_reaches": 62,
+        "inlet_4_m": 0.5583178113563463
+      },
+      "mouths_with_flow": 49,
+      "dry_mouths": 0,
+      "to_core_min_m": 0.42565245486002823,
+      "max_waterline_rise_m": 0,
+      "max_below_lake_m": 0,
+      "max_terminal_error_m": 0,
+      "reaches_above_threshold": 66,
+      "ephemeral_above_threshold": 9,
+      "samples_above_threshold": 396853,
+      "dry_samples": 0,
+      "depth_at_anchors_m": [
+        3.320743230418884,
+        0.9426221412786617,
+        0,
+        1.8130556877511026
+      ],
+      "deep_pool": {
+        "continuous_3m_len_m": 68.68057891489104,
+        "mid_width_m": 2.7160156250000007,
+        "peak_depth_m": 3.3932411894245433,
+        "flow_m3s": 6.2894016037652,
+        "outflow_m3s": 6.29029064700532
+      },
+      "wet_faces": 1112467,
+      "shallow_faces": 21757,
+      "missing_channel_vertices": 0
+    },
+    {
+      "day": 177,
+      "old_chords": {
+        "dry_mouths": 18,
+        "broken_reaches": 65,
+        "inlet_4_m": 1.361101637913407
+      },
+      "mouths_with_flow": 49,
+      "dry_mouths": 0,
+      "to_core_min_m": 0.5549798278861999,
+      "max_waterline_rise_m": 0,
+      "max_below_lake_m": 0,
+      "max_terminal_error_m": 0,
+      "reaches_above_threshold": 76,
+      "ephemeral_above_threshold": 19,
+      "samples_above_threshold": 456711,
+      "dry_samples": 0,
+      "depth_at_anchors_m": [
+        3.838744718458429,
+        0.778107909693972,
+        0,
+        2.614703564806632
+      ],
+      "deep_pool": {
+        "continuous_3m_len_m": 140.97125911998975,
+        "mid_width_m": 3.608984375000001,
+        "peak_depth_m": 3.9490832097772,
+        "flow_m3s": 25.86635134777849,
+        "outflow_m3s": 25.870779042343727
+      },
+      "wet_faces": 1161095,
+      "shallow_faces": 26096,
+      "missing_channel_vertices": 0
+    }
+  ]
+}
