@@ -57,7 +57,8 @@ public:
 
     static constexpr double NEAR_LOD_M = 200.0; // 树：细模 → 低模
     static constexpr double FAR_LOD_M = 800.0; // 树：低模 → 远处的林子
-    static constexpr double FAR_CHUNK_M = 512.0;
+    static constexpr double FAR_SOURCE_M = 512.0;
+    static constexpr double FAR_CHUNK_M = FAR_SOURCE_M * 2; // 四块合一次提交，采样和实例色仍按原键
     static constexpr double FAR_STEP_M = 19.5; // 远处的林子一团树冠占这么宽（近处树层步长的 3 倍）
 
 private:
@@ -92,6 +93,7 @@ private:
         std::vector<float> instances; // 每株 16 个数（ScatterChunkJob::instances）
         std::vector<char> hidden; // 藏着的：压着铺出来的房子，或压着玩家的营造（改过的格、地基、摆件）
         std::vector<char> house_hidden; // 其中压着房子的（改地形时只重查营造那一半）
+        std::vector<uint8_t> bands; // 只裁绘制，碰撞和采空仍查 items
         std::vector<char> standing; // 上回摆的时候立着没有
         godot::Node3D *node = nullptr;
         godot::StaticBody3D *body = nullptr;
@@ -122,6 +124,8 @@ private:
     void build_body(Chunk &r_chunk);
     void drop(Chunk &r_chunk);
     bool item_standing(const ScatterChunkKey &p_key, const ScatterItem &p_item) const;
+    godot::Vector3 visual_eye;
+    bool select_visuals(Chunk &chunk);
     void update_eye();
 
 protected:

@@ -87,6 +87,12 @@ Vector4 look_season(ScatterLook p_look, bool p_felled) {
 
 void set_fade(GeometryInstance3D *p_view, const Fade &p_fade, bool p_can_fade, const Vector4 &p_season = Vector4(0.0f, 0.0f, 1.0f, 0.0f)) {
     if (p_can_fade) {
+        // Godot 按整批包围盒中心剔除。外扩到最远实例再加淡出余量，
+        // 否则中心刚过阈值时靠近相机的半块会突然消失。
+        const float extent = p_view->get_aabb().size.length() * 0.5f;
+        const bool far = p_fade.in0 > ScatterStream::NEAR_LOD_M;
+        p_view->set_visibility_range_begin(std::max(0.f,p_fade.in0 - (far ? 20.f : 10.f) - extent));
+        p_view->set_visibility_range_end(p_fade.out1 + (far ? 50.f : 10.f) + extent);
         p_view->set_instance_shader_parameter("season", p_season);
         p_view->set_instance_shader_parameter("fade", Vector4(p_fade.in0, p_fade.in1, p_fade.out0, p_fade.out1));
     } else {
@@ -233,7 +239,14 @@ double ScatterStream::far_distance(int p_ix, int p_iz, double &r_farthest) const
 void ScatterStream::update_eye() {
     Viewport *viewport = get_viewport();
     Camera3D *camera = viewport ? viewport->get_camera_3d() : nullptr;
-    meshes.set_eye(camera ? camera->get_global_position() : focus);
+    const Vector3 eye = camera ? camera->get_global_position() : to_global(focus);
+    meshes.set_eye(eye);
+    const Vector3 local = to_local(eye);
+    if (visual_eye.distance_squared_to(local) <= 100.f) return;
+    visual_eye = local;
+    for (auto &[key, chunk] : chunks) {
+        if (chunk_distance(chunk.key, focus) <= radius * hysteresis && select_visuals(chunk)) build_visuals(chunk);
+    }
 }
 
 void ScatterStream::_process(double p_delta) {
@@ -477,20 +490,20 @@ void ScatterStream::refresh_far() {
                 std::unique_ptr<FarTreesJob> out = std::make_unique<FarTreesJob>();
                 out->ix = ix;
                 out->iz = iz;
-                const std::vector<ScatterItem> items = source->far_trees(ix, iz, FAR_CHUNK_M, FAR_STEP_M);
-                for (const ScatterItem &item : items) {
-                    (item.kind() == ScatterLook::CONIFER ? out->conifer_count : out->broadleaf_count)++;
+                std::array<std::vector<ScatterItem>,4> groups;
+                for (int q=0;q<4;++q) {
+                    groups[q]=source->far_trees(ix*2+q%2, iz*2+q/2, FAR_SOURCE_M, FAR_STEP_M);
+                    for (const auto &item:groups[q])
+                        (item.kind()==ScatterLook::CONIFER ? out->conifer_count : out->broadleaf_count)++;
                 }
                 out->broadleaf.resize(int64_t(out->broadleaf_count) * FLOATS);
                 out->conifer.resize(int64_t(out->conifer_count) * FLOATS);
                 float *b = out->broadleaf.ptrw(), *c = out->conifer.ptrw();
-                const double x0 = ix * FAR_CHUNK_M, z0 = iz * FAR_CHUNK_M;
-                for (const ScatterItem &item : items) {
-                    // 一团树冠：横向放大、竖向只高一点（一片树冠连起来，不是一棵巨树）
+                for (int q=0;q<4;++q) for (const auto &item:groups[q]) {
                     const float up = item.scale > 1.2f ? 1.2f + 0.2f * (item.scale - 1.2f) : item.scale;
-                    const uint64_t hash = (uint64_t(uint32_t(ix)) << 40) ^ (uint64_t(uint32_t(iz)) << 20) ^ item.index;
+                    const uint64_t hash = (uint64_t(uint32_t(ix*2+q%2)) << 40) ^ (uint64_t(uint32_t(iz*2+q/2)) << 20) ^ item.index;
                     float *&w = item.kind() == ScatterLook::CONIFER ? c : b;
-                    put_instance(w, item, x0, z0, item.scale, up, scatter_meshes::instance_color(item.kind(), item.sub, hash));
+                    put_instance(w,item,ix*FAR_CHUNK_M,iz*FAR_CHUNK_M,item.scale,up,scatter_meshes::instance_color(item.kind(),item.sub,hash));
                     w += FLOATS;
                 }
                 return out;
@@ -630,7 +643,28 @@ void ScatterStream::snapshot_standing(Chunk &r_chunk) const {
     }
 }
 
+bool ScatterStream::select_visuals(Chunk &chunk) {
+    bool changed = false;
+    chunk.bands.resize(chunk.items.size());
+    // 相机走满 10 m 才重筛。逐株留同样宽度，着色器仍在原始位置做连续过渡。
+    for (size_t k=0;k<chunk.items.size();++k) {
+        const auto &item=chunk.items[k];
+        const double dx=item.x-visual_eye.x,dy=item.y-visual_eye.y,dz=item.z-visual_eye.z;
+        const double d2=dx*dx+dy*dy+dz*dz;
+        const double end=look_fade(item.kind(),!chunk.standing[k]).out1+10.;
+        uint8_t band=d2<=end*end ? 1 : 0;
+        if (chunk.standing[k] && (item.kind()==ScatterLook::BROADLEAF || item.kind()==ScatterLook::CONIFER)) {
+            constexpr double begin=NEAR_LOD_M-LOD_BAND_M-10., far=FAR_LOD_M+FAR_BAND_M+10.;
+            if (d2>=begin*begin && d2<=far*far) band|=2;
+        }
+        changed |= band!=chunk.bands[k];
+        chunk.bands[k]=band;
+    }
+    return changed;
+}
+
 void ScatterStream::build_visuals(Chunk &r_chunk) {
+    select_visuals(r_chunk);
     if (r_chunk.node) {
         r_chunk.node->queue_free();
         r_chunk.node = nullptr;
@@ -647,12 +681,13 @@ void ScatterStream::build_visuals(Chunk &r_chunk) {
     }
     // 按样子分组：立着的一组、倒了的（树桩、茬）一组
     const size_t looks = size_t(deposits::SCATTER_COUNT);
-    std::vector<std::vector<size_t>> up(looks), down(looks);
+    std::vector<std::vector<size_t>> up(looks), down(looks), low(looks);
     for (size_t k = 0; k < r_chunk.items.size(); k++) {
         if (r_chunk.hidden[k]) {
             continue;
         }
-        (r_chunk.standing[k] ? up : down)[r_chunk.items[k].look].push_back(k);
+        if (r_chunk.bands[k]&1) (r_chunk.standing[k] ? up : down)[r_chunk.items[k].look].push_back(k);
+        if (r_chunk.bands[k]&2) low[r_chunk.items[k].look].push_back(k);
     }
     const bool can_fade = meshes.can_fade();
     Node3D *root = memnew(Node3D);
@@ -661,33 +696,29 @@ void ScatterStream::build_visuals(Chunk &r_chunk) {
     for (int look = 0; look < deposits::SCATTER_COUNT; look++) {
         const ScatterLook l = ScatterLook(look);
         const bool tree = l == ScatterLook::BROADLEAF || l == ScatterLook::CONIFER;
-        for (int felled = 0; felled < 2; felled++) {
-            const std::vector<size_t> &list = felled ? down[size_t(look)] : up[size_t(look)];
-            const Ref<ArrayMesh> mesh = felled ? meshes.felled_mesh(l) : meshes.mesh(l);
-            if (list.empty() || mesh.is_null()) {
-                continue;
-            }
+        for (int band=0;band<(tree && can_fade ? 3 : 2);++band) {
+            const bool felled=band==1;
+            const auto &list=(felled ? down : band==2 ? low : up)[size_t(look)];
+            if (list.empty()) continue;
+            const Ref<ArrayMesh> mesh=felled ? meshes.felled_mesh(l) : band==2 ? meshes.low_mesh(l) : meshes.mesh(l);
+            if (mesh.is_null()) continue;
             PackedFloat32Array buffer;
             buffer.resize(int64_t(list.size()) * FLOATS);
             float *w = buffer.ptrw();
             for (size_t k = 0; k < list.size(); k++) {
                 std::memcpy(w + k * FLOATS, r_chunk.instances.data() + list[k] * FLOATS, sizeof(float) * FLOATS);
             }
-            const String name = String(deposits::scatter(l).key) + (felled ? String("_felled") : String());
-            MultiMeshInstance3D *view = make_view(name, mesh, buffer, int(list.size()), tree && !felled);
-            set_fade(view, look_fade(l, felled != 0), can_fade, look_season(l, felled != 0));
-            root->add_child(view);
-            // 树：细模往外接一份低模（同一批实例），到 FAR_LOD_M 交给远处的林子
-            if (tree && !felled && can_fade) {
-                Fade fade;
+            const String name = String(deposits::scatter(l).key) + (felled ? "_felled" : band==2 ? "_low" : "");
+            auto *view=make_view(name, mesh, buffer, int(list.size()), tree && band==0);
+            Fade fade=look_fade(l,felled);
+            if (band==2) {
                 fade.in0 = float(NEAR_LOD_M - LOD_BAND_M);
                 fade.in1 = float(NEAR_LOD_M + LOD_BAND_M);
                 fade.out0 = float(FAR_LOD_M - FAR_BAND_M);
                 fade.out1 = float(FAR_LOD_M + FAR_BAND_M);
-                MultiMeshInstance3D *low = make_view(name + String("_low"), meshes.low_mesh(l), buffer, int(list.size()), true);
-                set_fade(low, fade, true, look_season(l, false));
-                root->add_child(low);
             }
+            set_fade(view,fade,can_fade,look_season(l,felled));
+            root->add_child(view);
         }
     }
     add_child(root);

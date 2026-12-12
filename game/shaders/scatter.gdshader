@@ -37,13 +37,6 @@ varying vec3 detail_normal;
 varying float detail_semantic;
 varying float detail_distance;
 
-float bayer4(vec2 p) {
-	ivec2 q = ivec2(mod(p, 4.0));
-	int i = q.x + q.y * 4;
-	int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
-	return (float(m[i]) + 0.5) / 16.0;
-}
-
 void vertex() {
 	vec3 origin = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	float d = distance(origin, eye);
@@ -78,21 +71,22 @@ void vertex() {
 		float gust = 0.35 + 0.65 * wx_wind.z;
 		float sway = season.w * lift * 0.012 * gust * sin(TIME * (1.3 + 0.6 * wx_wind.w) + v_seed * 6.2831);
 		vec3 push = vec3(wx_wind.x, 0.0, wx_wind.y) * 0.06 * lift * season.w * (0.3 + 0.7 * wx_wind.w);
-		vec3 local_push = (inverse(mat3(MODEL_MATRIX)) * (push + vec3(wx_wind.x, 0.0, wx_wind.y) * sway * 0.1));
-		VERTEX += local_push;
+		// 正交基列分别含横向、纵向缩放。换锚的旋转不改变列间正交性。
+		push += vec3(wx_wind.x, 0.0, wx_wind.y) * sway * 0.1;
+		mat3 basis = mat3(MODEL_MATRIX);
+		vec3 scale2 = vec3(dot(basis[0],basis[0]),dot(basis[1],basis[1]),dot(basis[2],basis[2]));
+		VERTEX += (push * basis) / max(scale2,vec3(1e-7));
 	}
 	v_tint = col;
 	planet_curve_model(MODEL_MATRIX, VERTEX, NORMAL);
 }
 
 void fragment() {
-	float t = bayer4(FRAGCOORD.xy);
-	if (t >= v_out || t < 1.0 - v_in) {
-		discard;
-	}
-	// 落叶：叶子按叶量抖动着掉（剩枝干）
-	if (v_foliage > 0.5 && v_leaf < 0.999 && fract(t + v_seed * 0.37) >= v_leaf) {
-		discard;
+	if (v_in < 1.0 || v_out < 1.0 || v_leaf < 0.999) {
+		float t = fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy),vec2(0.06711056,0.00583715))));
+		if (t >= v_out || t < 1.0 - v_in || (v_leaf < 0.999 && fract(t + v_seed * 0.37) >= v_leaf)) {
+			discard;
+		}
 	}
 	vec3 col = v_tint*scene_detail(detail_position,detail_normal,detail_semantic,detail_distance);
 	col*=mix(1.0,.88,clamp(wx_wet,0.0,1.0));
