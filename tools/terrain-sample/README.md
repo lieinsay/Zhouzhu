@@ -257,9 +257,30 @@ $py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
 这次实际发布了全星 8,000 群的远景与共享数据，以及六个剧情群的 245 座精细岛。源目录 2,041,794,118 字节，新目录 **1,799,670,001 字节**，紧凑栅格和河表共省 242,124,117 字节。共享数据占 195,716,453 字节，六群精细数据占其余部分。5 GB 与 10 GB 总预算各剩 3.20 GB 与 8.20 GB。若为剩下 7,994 群都常驻精细数据，连同存档与缓存，平均每群可用约 0.40 MB 至 1.03 MB。完整游玩后的常驻容量、重建等待时间与玩家改动的长期增量还需实测。6068 岛 1 的 40.45 MB 曲面验收源包另在开发目录中。[逐群与逐文件容量](../terrain-view/evidence/seed42-storage.json)
 
 用游戏的 `parse_world_grid` 和 `parse_compact_rivers` 逐群读回六张压缩栅格和六份河表，得到 15,407 条登记河段。全星远景实际读回 8,000 群、16,026 条分档记录。正式游戏目录与这个独立发布目录可分别使用。
+### 6068 岛 1 的阶段一水系网页
+
+2026-12-12 三端验收驳回后的独立候选使用本机 8673 端口。打开 [暴雨入湖口](http://127.0.0.1:8673/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station=4&above=1) 或 [久旱深潭](http://127.0.0.1:8673/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=72&seconds=27000&station=1&above=1)。登记的世界坐标和岸边相机沿用旧包。依次核对实水、裸床、实色分类。选择「沿河纵剖」查看当前点前后各 250 米，勾选「沿整段深泓展开」可追到相连湖心。「过点横剖」沿深泓法线展开。「拉线 A–B」可拖动或依次点击两点，穿过陆地时水位线留空。图中沿线移动可在场景内定位。点击「定位一条正在出水的地下通路」，打开地形河网并转到低角度，检查切去一侧的地形、水面、河网和拾取是否一致。
+
+**复现条件**。原样板的 `body-generation.json`、`island-1.zib`、`baseline/groups/6068`、`game/groups/6068` 和生成器 `out/seed42` 均在本机。旧版复测还需要原样板的 `native`。三个配置文件、天气、群签名和原岛体指纹须能匹配。下面从项目根进入生成器目录，使用专用环境和已有的 MSVC x64 配置。重建前停止同一份候选的服务。旧样板保持只读。
+
+```powershell
+$python = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
+$sample = Join-Path $PWD "build/island-body-6068-phase1"
+Set-Location extern/skyisle-gen
+& $python -B core/build.py --jobs 8 --extension-dir "$sample/native" --test
+& $python -B ../../tools/terrain-sample/prepare_body3d_rework.py
+& $python -B ../../tools/terrain-sample/audit_connections.py --sample $sample --report "$sample/connections.json"
+& $python -B ../../tools/terrain-sample/audit_water_mesh.py --sample $sample --report "$sample/aperture-mesh.json"
+& $python -B ../../tools/water-view/serve.py --port 8673 --out "$sample/web" --native-dir "$sample/native" --water-cache "$sample/views-water" --water-sources "$sample/sources.json"
+```
+
+若已有完整候选，只需设好路径并执行最后一条命令。本轮验收服务使用同一扩展的 `serve-8673` 副本，便于隔离编译产物。旧版可将 `audit_connections.py` 的 `--sample` 改为原目录并将 `--report` 写入候选目录的 `baseline.json`。旧包会检出原问题并返回非零。旧内核缺少深泓样条接口，站间直线复测的旧档数量只用于定位。[六日摘要](../terrain-view/evidence/6068-phase1/acceptance.json) · [测量范围与验收状态](../../docs/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#五阶段一网页候选复核)
+
+以下游戏入口仍指向原样板。阶段一网页尚待玩家确认。
+
 ### 6068 岛 1 的 ZIB1 游戏验收
 
-在仓库根目录运行以下命令。脚本读取已验收的 `build/island-body-6068/island-1.zib`、同目录 `native` 和 6068 基础群包。只在 `build/island-body-6068/game/groups/6068/` 出包。其他岛的地形栅格逐字节保持，正式 seed42 包不参与写入。网页先登记同源底包，再制包校验岛屿签名、天气和 ZIB1 指纹。本机沿用上次独立样板的只读备份，保有最初底包时可将 `$group` 换成 `build/reach-review-6068/both-6m/groups/6068`。
+在仓库根目录运行以下命令。脚本读取原独立样板的 `build/island-body-6068/island-1.zib`、同目录 `native` 和 6068 基础群包。只在 `build/island-body-6068/game/groups/6068/` 出包。其他岛的地形栅格逐字节保持，正式 seed42 包不参与写入。网页先登记同源底包，再制包校验岛屿签名、天气和 ZIB1 指纹。本机沿用上次独立样板的只读备份，保有最初底包时可将 `$group` 换成 `build/reach-review-6068/both-6m/groups/6068`。
 
 ```powershell
 $python = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
