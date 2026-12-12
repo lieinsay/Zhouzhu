@@ -5,6 +5,7 @@
 //   zhouzhu_gen group --config <config.tsv> --seed N --nodes a,b,c --out-root <目录> [--lod-dir <粗版目录>]   （一批：行星层只算一回，包在 <目录>/<节点>/）
 //   group 加 --lod-layout <已有 lods.bin>，按每群原有的远景档位从成熟床面重采样。未给 --lod-dir 时，远景随岛群包保存。
 //   单群可用 --watershed-island N --watershed-checkpoint <state-N.bin> 从匹配的床面、天气和历日继续制包。
+//   group --visit-bytes N 在空输出路径生成逐岛 ZIB1 v5、内置粗版和前期天气，限制整包逻辑字节。
 //   group --previous-weather-year 1 用同群前一年的降水与温度初始化积雪及快、慢产流库存。
 //   compact-watershed --config <config.tsv> --node N --watershed-island I --source <watershed目录> --out <新目录>
 //   zhouzhu_gen lods  --config <config.tsv> --seed N --nodes a,b,c --lod-dir <粗版目录>
@@ -286,6 +287,13 @@ int main(int argc, char **argv) {
             for (const auto &entry:entries) layout[entry.node].push_back(entry.res_m);
         }
         int failed = 0;
+        uint64_t visit_bytes=0;
+        if (a.count("--visit-bytes")) {
+            const auto &value=a["--visit-bytes"];
+            const auto parsed=std::from_chars(value.data(),value.data()+value.size(),visit_bytes);
+            if (parsed.ec!=std::errc{} || parsed.ptr!=value.data()+value.size() || !visit_bytes ||
+                a.count("--calendar-day") || a.count("--lod-dir")) return usage();
+        }
         int selected_island=-1;
         if (a.count("--watershed-island")) {
             const auto& value=a["--watershed-island"];
@@ -300,7 +308,7 @@ int main(int argc, char **argv) {
             auto generate = [&](gen_core::GenStatus *status) {
                 return gen_core::make_group(*ps, node, out, a.count("--lod-dir") ? a["--lod-dir"] : std::string(),
                     a["--config"], status, 0.0, 1.0, t, error, resolutions, calendar_day, selected_island,
-                    a.count("--watershed-checkpoint") ? a["--watershed-checkpoint"] : std::string(), a.count("--previous-weather-year")!=0);
+                    a.count("--watershed-checkpoint") ? a["--watershed-checkpoint"] : std::string(), a.count("--previous-weather-year")!=0, visit_bytes);
             };
             bool ok;
             if (selected_island>=0) {

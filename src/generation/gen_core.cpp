@@ -13,6 +13,7 @@
 #include <utility>
 
 #include "skyisle/island/build.hpp"
+#include "skyisle/island/body_group.hpp"
 #include "skyisle/island/climate.hpp"
 #include "skyisle/island/generate.hpp"
 #include "skyisle/island/resources.hpp"
@@ -367,11 +368,39 @@ isl::WeatherYear group_weather_year(const GenConfig &cfg, uint64_t seed, int nod
     return isl::simulate_year(rng,group.clim,group.daily,group.wparams,group.inp.height_m,cfg.island,rim_m,group.inp.lapse_c_per_km);
 }
 
+// 原生地表和所有远景档取同一连续床面。固定 0 年 0 日投影，换日由游戏用水历求解，
+// 确保走访日期和淘汰顺序不改变基底、存档坐标和远景内容。
+static void project_body(const isl::IslandBody3D &body, const isl::LocalWaterForcing &weather,
+        const isl::Group &group, gen_export::GroupMeta &meta) {
+    if (meta.watershed_grid.empty()) {
+        meta.watershed_grid.resize(group.height.size());
+        meta.watershed_peaks.assign(group.islands.size(), -std::numeric_limits<double>::infinity());
+    }
+    const auto water = body.solve_water_moment(weather, 0, 0.);
+    auto &peak = meta.watershed_peaks.at(body.island_id);
+    const double step = body.spacing_m;
+    const int r0 = int(std::llround((body.z0_m + group.y0*1000.)/step - .5));
+    const int c0 = int(std::llround((body.x0_m - group.x0*1000.)/step - .5));
+    for (int r=0; r<body.rows; ++r) for (int c=0; c<body.cols; ++c) {
+        if (group.island_id(r0+r,c0+c) != body.island_id) continue;
+        const double x=body.x0_m+c*step, z=body.z0_m+r*step;
+        const auto s=body.sample_surface(x,z);
+        if (!s.land) continue; // 岸线的亚格裁剪留给连续体，格心在外时沿用原生高度。
+        auto &cell=meta.watershed_grid.at(size_t(r0+r)*group.W+c0+c);
+        cell.height=float(s.ground_y);
+        cell.lith=s.bedrock_lith;
+        cell.wet=body.evaluate_continuous_water(x,z,s,water).second>0.;
+        peak=std::max(peak,s.ground_y);
+    }
+    if (!std::isfinite(peak)) throw std::runtime_error("连续岛体没有可投影的陆地格心");
+    meta.watershed_islands.push_back(body.island_id);
+}
+
 // ---------------------------------------------------------------- 一群
 
 bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &p_out_dir, const std::string &p_lod_dir, const std::string &p_config_file,
         GenStatus *p_status, double p_p0, double p_p1, GroupTimes &r_times, std::string &r_error, const std::vector<double> &p_lod_resolutions,
-        double p_calendar_day, int p_watershed_island, const std::string &p_checkpoint, bool p_previous_weather_year) {
+        double p_calendar_day, int p_watershed_island, const std::string &p_checkpoint, bool p_previous_weather_year, uint64_t p_visit_bytes) {
     const GenConfig &cfg = p_planet.config;
     const int64_t n_nodes = int64_t(p_planet.world.islands.n());
     if (p_node < 0 || p_node >= n_nodes) {
@@ -381,6 +410,9 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
     const double span = p_p1 - p_p0;
     const double t0 = now_s();
     try {
+        const bool visit = p_visit_bytes != 0;
+        if (visit && (!cfg.generates_watersheds() || !p_lod_dir.empty() || p_watershed_island >= 0 || p_previous_weather_year))
+            throw std::invalid_argument("分页走访需要完整群、内置粗版和行星流域配置");
         if (p_previous_weather_year && !cfg.generates_watersheds())
             throw std::invalid_argument("前期天气需要精细岛群的水文配置");
         if (!p_checkpoint.empty() && p_watershed_island<0)
@@ -388,7 +420,7 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
         if (p_status) {
             p_status->progress("generate", p_p0 + 0.05 * span, "生成岛群 #" + std::to_string(p_node) + "：布局、地形、水系、气候、天气、聚落、资源");
         }
-        const bool want_lod = !p_lod_dir.empty() || !p_lod_resolutions.empty();
+        const bool want_lod = visit || !p_lod_dir.empty() || !p_lod_resolutions.empty();
         std::vector<gen_export::LodEntry> lods;
         gen_export::WeatherEntry wx;
         auto meta = meta_of(p_planet, p_node);
@@ -407,7 +439,13 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
             ~PendingGroup() { if (!dir.empty()) { std::error_code ignore; fs::remove_all(dir,ignore); } }
         } pending{tmp};
         const auto dir = tmp / "watershed";
+        uint64_t remaining = p_visit_bytes;
+        const auto charge = [&](size_t n) {
+            if (visit && n > remaining) throw std::length_error("分页走访单群超过暂存字节上限");
+            if (visit) remaining -= n;
+        };
         const auto save = [&](const std::string &name, const std::string &data) {
+            charge(data.size());
             if (!write_file((dir / name).u8string(), data, r_error)) throw std::runtime_error(r_error);
             return gen_export::watershed_checksum(reinterpret_cast<const uint8_t *>(data.data()), data.size());
         };
@@ -526,7 +564,35 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
             meta.watershed_day = p_calendar_day;
         };
         const bool detailed = cfg.generates_watersheds();
-        auto result = generate_group_impl(p_planet, p_node, want_lod && !detailed ? &lods : nullptr, want_lod ? &wx : nullptr, p_lod_resolutions, std::move(options));
+        isl::GeneratedGroup result;
+        double body_seconds = 0., project_seconds = 0.;
+        if (visit) {
+            fs::create_directories(dir);
+            meta.island_bodies = true;
+            auto config = cfg.island;
+            config.num["surface.alluvial_banks"] = 1.;
+            config.num["surface.subsurface_network"] = 1.;
+            result.group = isl::generate_body_group(inputs_of(p_planet,p_node,true),p_planet.view,config,cfg.threads(),
+                [&](const isl::IslandBody3D &body, const isl::LocalWaterForcing &weather, const isl::Group &source) {
+                    island_count = source.islands.size();
+                    island_index = meta.watershed_islands.size();
+                    report_island(body.island_id,"连续床面与 ZIB1 v5 分页");
+                    if (!island_index) {
+                        save("config.tsv",cfg.text);
+                        save("weather.bin",gen_export::watershed_weather_bin(weather,p_node,cfg));
+                    }
+                    body_seconds += body.build_seconds;
+                    const double projected_at = now_s();
+                    project_body(body,weather,source,meta);
+                    project_seconds += now_s() - projected_at;
+                    const auto bytes = body.serialize_zib1(true);
+                    save("island-"+std::to_string(body.island_id)+".zib",
+                         std::string(reinterpret_cast<const char *>(bytes.data()),bytes.size()));
+                });
+            wx = gen_export::weather_entry(p_node,result.group,meta);
+        } else {
+            result = generate_group_impl(p_planet, p_node, want_lod && !detailed ? &lods : nullptr, want_lod ? &wx : nullptr, p_lod_resolutions, std::move(options));
+        }
         auto &group=result.group;
         for (size_t k=0;!meta.watershed_grid.empty() && k<group.height.size();++k) {
             const int id=group.island_id.v[k];
@@ -542,8 +608,8 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
             p_status->progress("export", p_p0 + 0.6 * span, "导出岛群 #" + std::to_string(p_node));
         }
         auto files = gen_export::group_files(group, meta);
-        if (cfg.island.get("watershed.compact_files",0)!=0) files.terrain_bin=gen_export::compact_terrain_bin(files.terrain_bin);
-        const bool compact_rivers=cfg.island.get("watershed.compact_files",0)!=0 && cfg.island.get("watershed.direct_formation",0)>=2;
+        if (visit || cfg.island.get("watershed.compact_files",0)!=0) files.terrain_bin=gen_export::compact_terrain_bin(files.terrain_bin);
+        const bool compact_rivers=visit || (cfg.island.get("watershed.compact_files",0)!=0 && cfg.island.get("watershed.direct_formation",0)>=2);
         if (compact_rivers) files.rivers_tsv=gen_export::compact_rivers_bin(files.rivers_tsv);
         if (want_lod && detailed) {
             std::vector<uint8_t> covered(group.islands.size());
@@ -561,6 +627,7 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
             { "world.json", &files.world_json }, { "sites.tsv", &files.sites_tsv }, { "resources.tsv", &files.resources_tsv }, { compact_rivers?"rivers.bin":"rivers.tsv", &files.rivers_tsv },
             { "lakes.tsv", &files.lakes_tsv } };
         for (const auto &p : parts) {
+            charge(p.second->size());
             std::ofstream f(tmp / p.first, std::ios::binary | std::ios::trunc);
             f.write(p.second->data(), std::streamsize(p.second->size()));
             if (!f) {
@@ -575,8 +642,12 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
                 p_status->progress("lod", p_p0 + 0.85 * span, "岛群 #" + std::to_string(p_node) + "：同源粗版 " + std::to_string(lods.size()) + " 档");
             }
             if (p_lod_dir.empty()) {
-                if (!write_file((tmp / "lod.bin").u8string(), gen_export::lods_bin(lods), r_error) ||
-                    !write_file((tmp / "lod-weather.bin").u8string(), gen_export::weather_bin({wx},precip_formula(cfg),{}), r_error)) return false;
+                const auto terrain = gen_export::lods_bin(lods);
+                const auto weather = gen_export::weather_bin({wx},precip_formula(cfg),{});
+                charge(terrain.size());
+                charge(weather.size());
+                if (!write_file((tmp / "lod.bin").u8string(), terrain, r_error) ||
+                    !write_file((tmp / (visit ? "lod.wx" : "lod-weather.bin")).u8string(), weather, r_error)) return false;
             } else if (!write_lod_files(p_planet, p_lod_dir, lods, wx, r_error)) {
                 return false;
             }
@@ -587,7 +658,13 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
         stamp.set("node", p_node);
         stamp.set("created", now_iso());
         stamp.set("generator", generator_json());
-        if (direct) stamp.set("direct_formation",std::move(formation));
+        if (visit) {
+            stamp.set("visit_zib_version",5);
+            const auto marker = "ZIB5 " + std::to_string(p_node) + " " + std::to_string(meta.watershed_islands.size()) + "\n";
+            charge(marker.size());
+            if (!write_file((tmp / "visit.id").u8string(),marker,r_error)) return false;
+        }
+        else if (direct) stamp.set("direct_formation",std::move(formation));
         Json run = Json::obj();
         run.set("config", p_config_file);
         run.set("seed", int64_t(p_planet.seed));
@@ -601,12 +678,17 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
         exp.set("exporter", "src/gen_export.cpp");
         stamp.set("export", exp);
         std::vector<std::pair<std::string, double>> secs = { { "generate", r_times.generate }, { "write", r_times.write } };
+        if (visit) {
+            secs.insert(secs.end(), {{"native_terrain",group.sec_total},{"native_layout",group.sec_layout},{"native_hydro",group.sec_hydro},
+                {"settlements",group.sec_settle},{"body_cpu_sum",body_seconds},{"projection",project_seconds}});
+        }
         if (want_lod) {
             secs.push_back({ "lod", r_times.lod });
         }
         stamp.set("seconds", seconds_json(secs));
         {
             const std::string text = pyfmt::json_dumps(stamp, 1, CRLF);
+            charge(text.size());
             std::ofstream f(tmp / "stamp.json", std::ios::binary | std::ios::trunc);
             f.write(text.data(), std::streamsize(text.size()));
             if (!f) {
@@ -618,6 +700,7 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
         previous+=".previous";
         if (p_status && p_status->cancelled()) throw std::runtime_error("岛群生成已撤销");
         const bool replacing=fs::exists(out);
+        if (visit && replacing) throw std::invalid_argument("分页走访拒绝覆盖原目录");
         if (replacing && !fs::is_directory(out)) throw std::invalid_argument("岛群输出路径已有同名文件");
         if (replacing) fs::rename(out,previous);
         fs::rename(tmp, out, ec);

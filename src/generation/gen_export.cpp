@@ -912,8 +912,8 @@ GroupFiles group_files(const isl::Group &g, const GroupMeta &m) {
         if (!m.watershed_islands.empty()) {
             Json ids = Json::arr();
             for (int island : m.watershed_islands) ids.push(island);
-            hydro.set("watershed_source_version",1);
-            hydro.set("watershed_source_islands",ids);
+            hydro.set(m.island_bodies ? "island_body_version" : "watershed_source_version",1);
+            hydro.set(m.island_bodies ? "island_body_islands" : "watershed_source_islands",ids);
             hydro.set("watershed_calendar_day",m.watershed_day);
             hydro.set("watershed_weather_rim_m",g.islands.front().rim_j);
         }
