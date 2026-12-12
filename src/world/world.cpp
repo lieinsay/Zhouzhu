@@ -865,7 +865,7 @@ void GroupWorld::update_runoff() {
     }
 }
 
-JobPool::Work GroupWorld::river_job(const RiverChunkKey &p_key,const IslandBodyWaterWindow *p_dirty,bool p_parallel) const {
+JobPool::Work GroupWorld::river_job(const RiverChunkKey &p_key,const IslandBodyWaterWindow *p_dirty,bool p_parallel,bool p_near_only) const {
     const WorldTerrain *t = &terrain;
     const WorldLakes *lk = &lakes;
     RiverMeshRules rules = river_mesh_rules;
@@ -882,7 +882,11 @@ JobPool::Work GroupWorld::river_job(const RiverChunkKey &p_key,const IslandBodyW
     const auto old=body_water_mesh_cache.find(p_key.packed());
     const auto retained=rules.body_lod==0 && p_dirty && old!=body_water_mesh_cache.end() && old->second.water_revision==revision ? old->second.meshes : nullptr;
     const IslandBodyWaterWindow window=p_dirty ? *p_dirty : IslandBodyWaterWindow{};
-    return [t, lk, rules, lake_rules, p_key, body_sources, revision, edit_revision, draw_body,draw_group,retained,window]() -> std::unique_ptr<JobResult> {
+    // 首次生成时优先覆盖落点往每边一个实床叶块的范围。改地、换日或已有旧块时仍整块交换。
+    const bool first=p_near_only && draw_body && !p_dirty && rules.body_lod==0 && rules.chunk_m==512.;
+    constexpr double reach=TileLayout::LEAF_M;
+    const IslandBodyWaterWindow landing{focus.x-reach,focus.z-reach,focus.x+reach,focus.z+reach};
+    return [t, lk, rules, lake_rules, p_key, body_sources, revision, edit_revision, draw_body,draw_group,retained,window,first,landing]() -> std::unique_ptr<JobResult> {
         RiverMesh legacy_river;
         LakeMesh legacy_lake;
         if (draw_group) {
@@ -900,7 +904,8 @@ JobPool::Work GroupWorld::river_job(const RiverChunkKey &p_key,const IslandBodyW
         out->body_lod=rules.body_lod;
         if (body_sources && draw_body) {
             auto body=std::make_shared<IslandBodyWaterMesh>(build_island_body_water_mesh(
-                *t,*body_sources,p_key,rules,retained.get(),retained ? &window : nullptr));
+                *t,*body_sources,p_key,rules,retained.get(),retained ? &window : nullptr,first ? &landing : nullptr));
+            out->near_water_only=first;
             const auto count=int64_t(body->vertices.size());
             out->body_vertices.resize(count);
             out->body_normals.resize(count);
@@ -993,11 +998,19 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
         return; // 已经有了，或者焦点走远了
     }
     river_lods[m.key.packed()]=m.body_lod;
-    dirty_body_water_keys.erase(m.key.packed());
+    if (m.near_water_only) {
+        // 完整水块替换同一实例，不能把首批子窗当成编辑底图，也不能覆盖已挂的完整水面。
+        if (old!=river_nodes.end()) { river_targeted=false; return; }
+        dirty_body_water_keys.insert(m.key.packed());
+        const auto ticket=job_key(JobKind::RIVER,river_id(m.key));
+        if (!landfall_jobs().submit(ticket,river_distance(m.key),river_job(m.key,nullptr,true))) river_targeted=false;
+    } else {
+        dirty_body_water_keys.erase(m.key.packed());
+    }
     // 热编辑缓存至少容纳一块完整的 2 m 水面格。涨水时的湖面不应让
     // 近处单格编辑掉回整块重算，其他块仍按离焦点的距离退场。
     constexpr size_t full_grid_vertices=512/2*512/2*2*3;
-    if (m.island_body_mesh && m.body_lod==0 &&
+    if (!m.near_water_only && m.island_body_mesh && m.body_lod==0 &&
             m.island_body_mesh->vertices.size()<=full_grid_vertices)
         body_water_mesh_cache.insert_or_assign(m.key.packed(),CachedBodyWaterMesh{m.water_revision,m.island_body_mesh});
     else body_water_mesh_cache.erase(m.key.packed());
@@ -1085,6 +1098,7 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
     mesh->set_custom_aabb(box);
     if (old!=river_nodes.end() && old->second) {
         Object::cast_to<MeshInstance3D>(old->second)->set_mesh(mesh);
+        old->second->set_meta("near_water_only",false);
         old->second->set_meta("water_lod",m.body_lod);
         old->second->set_meta("water_revision",int64_t(m.water_revision));
         return;
@@ -1092,6 +1106,7 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
     MeshInstance3D *view = memnew(MeshInstance3D);
     view->set_name(vformat("River_%d_%d", m.key.ix, m.key.iz));
     view->set_mesh(mesh);
+    view->set_meta("near_water_only",m.near_water_only);
     view->set_meta("water_lod",m.body_lod);
     view->set_meta("water_revision",int64_t(m.water_revision));
     view->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
@@ -1119,7 +1134,7 @@ void GroupWorld::stream_rivers(bool p_all,bool p_landing) {
                 const auto job=job_key(JobKind::RIVER,river_id(key));
                 if (landfall_jobs().busy(job)) continue;
                 pool->cancel(job);
-                if (!pool->busy(job)) landfall_jobs().submit(job,d,river_job(key,nullptr,true));
+                if (!pool->busy(job)) landfall_jobs().submit(job,d,river_job(key,nullptr,true,!river_nodes.count(id)));
             }
         }
         river_targeted=false;

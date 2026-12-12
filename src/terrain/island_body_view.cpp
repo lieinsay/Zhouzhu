@@ -981,9 +981,9 @@ void bake_island_body_rows(int rows,const std::function<void(int,int)> &sample,b
 }
 
 static void collect_water_triangles(const WorldTerrain &t,const IslandBodySnapshot &s,const RiverChunkKey &key,
-        const RiverMeshRules &rules,WaterTriangles &triangles,const IslandBodyWaterWindow *window) {
+        const RiverMeshRules &rules,WaterTriangles &triangles,const IslandBodyWaterWindow *window,bool landing) {
     if (rules.obsolete()) return;
-    if (window || !rules.parallel_body_bake || rules.chunk_m!=512. || std::thread::hardware_concurrency()<6) {
+    if ((window && !landing) || !rules.parallel_body_bake || rules.chunk_m!=512. || std::thread::hardware_concurrency()<6) {
         append_water_window(t,s,key,rules,triangles,window);
         return;
     }
@@ -1040,6 +1040,11 @@ static void collect_water_triangles(const WorldTerrain &t,const IslandBodySnapsh
     for (int j=0;j<stripes;++j) for (int i=0;i<stripes;++i) {
         if (!active[j*stripes+i]) continue;
         const double x=x0+i*side,z=z0+j*side;
+        // 首批区域已对齐 64 m。子窗内的采样、共边和二分与整块采用完全相同的路径。
+        if (landing && (x<window->west || z<window->north || x>=window->east || z>=window->south)) {
+            active[j*stripes+i]=false;
+            continue;
+        }
         const IslandBodyWaterWindow b{x,z,x+side,z+side};
         const bool submitted=batch.pool.submit(first_key+stripes*j+i,0.,[&t,&s,key,rules,b] {
             std::unique_ptr<WaterPiece> result(new (std::nothrow) WaterPiece());
@@ -1165,7 +1170,7 @@ struct WaterIndex {
 
 IslandBodyWaterMesh build_island_body_water_mesh(const WorldTerrain &t,const IslandBodySources &sources,
         const RiverChunkKey &key,const RiverMeshRules &rules,const IslandBodyWaterMesh *retained,
-        const IslandBodyWaterWindow *dirty) {
+        const IslandBodyWaterWindow *dirty,const IslandBodyWaterWindow *landing) {
     const double chunk=rules.chunk_m,x0=key.ix*chunk,z0=key.iz*chunk;
     IslandBodyWaterWindow window{};
     const bool patch=rules.body_lod==0 && retained && dirty;
@@ -1173,9 +1178,15 @@ IslandBodyWaterMesh build_island_body_water_mesh(const WorldTerrain &t,const Isl
         window={std::max(x0,4.*std::floor(dirty->west/4.)),std::max(z0,4.*std::floor(dirty->north/4.)),
             std::min(x0+chunk,4.*std::ceil(dirty->east/4.)),std::min(z0+chunk,4.*std::ceil(dirty->south/4.))};
     }
+    const bool first=landing && !patch && rules.body_lod==0 && chunk==512.;
+    if (first) {
+        window={std::max(x0,64.*std::floor(landing->west/64.)),std::max(z0,64.*std::floor(landing->north/64.)),
+                std::min(x0+chunk,64.*std::ceil(landing->east/64.)),std::min(z0+chunk,64.*std::ceil(landing->south/64.))};
+        if (window.west>=window.east || window.north>=window.south) return {};
+    }
     WaterTriangles triangles;
     for (const auto &entry:sources)
-        collect_water_triangles(t,*entry.second,key,rules,triangles,patch ? &window : nullptr);
+        collect_water_triangles(t,*entry.second,key,rules,triangles,(patch || first) ? &window : nullptr,first);
     if (rules.obsolete()) return {};
     WaterIndex index;
     const size_t estimate=triangles.size()/4+(patch ? retained->vertices.size() : 0);
@@ -1187,11 +1198,14 @@ IslandBodyWaterMesh build_island_body_water_mesh(const WorldTerrain &t,const Isl
     // 分块边界不是岸。仅对整段都浅于 8 cm 的跨界水域，沿正水深共边
     // 追查相邻格，直至找到深水或触岸。外侧三角形只参与判定，不重复绘制。
     std::set<std::pair<int,int>> visited;
+    // 近水的临时外边也要追踪浅水连通域，跨出首批区域的外部面只参与判定。
+    const double west=first ? window.west-x0 : 0., north=first ? window.north-z0 : 0.;
+    const double east=first ? window.east-x0 : chunk, south=first ? window.south-z0 : chunk;
     const size_t interior=index.vertices.size();
     std::vector<int32_t> frontier;
     for (int32_t i=0;size_t(i)<interior;++i) {
         const auto &v=index.vertices[i];
-        if (v.depth>0.f && !index.deep(i) && (v.x==0.f || v.x==chunk || v.z==0.f || v.z==chunk))
+        if (v.depth>0.f && !index.deep(i) && (v.x==west || v.x==east || v.z==north || v.z==south))
             frontier.push_back(i);
     }
     for (size_t k=0;k<frontier.size();++k) {
@@ -1199,7 +1213,7 @@ IslandBodyWaterMesh build_island_body_water_mesh(const WorldTerrain &t,const Isl
         const auto v=index.vertices[id];
         for (int j=int(std::ceil(v.z/4.))-1;j<=int(std::floor(v.z/4.));++j)
             for (int i=int(std::ceil(v.x/4.))-1;i<=int(std::floor(v.x/4.));++i) {
-                if (index.deep(id) || (i>=0 && j>=0 && i*4<chunk && j*4<chunk) || !visited.emplace(i,j).second) continue;
+                if (index.deep(id) || (i*4>=west && j*4>=north && i*4<east && j*4<south) || !visited.emplace(i,j).second) continue;
                 const double a=x0+4.*i,b=z0+4.*j;
                 const IslandBodyWaterWindow halo{a,b,a+4.,b+4.};
                 triangles.clear();

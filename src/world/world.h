@@ -73,6 +73,7 @@ struct IslandBodyWaterWindow;
 // 后台备好的一块水面
 struct RiverArrays : JobResult {
     int body_lod = 0;
+    bool near_water_only = false;
     RiverChunkKey key;
     uint64_t water_revision = 0, edit_revision = 0;
     std::shared_ptr<const IslandBodyWaterMesh> island_body_mesh;
@@ -313,7 +314,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     // 主线程：材质、径流，然后 loaded
     void install();
     JobPool::Work tile_job(const TileKey &p_key,bool p_parallel_body=false,TileContactWindow p_window={}) const;
-    JobPool::Work river_job(const RiverChunkKey &p_key, const IslandBodyWaterWindow *p_dirty = nullptr,bool p_parallel=false) const;
+    JobPool::Work river_job(const RiverChunkKey &p_key, const IslandBodyWaterWindow *p_dirty = nullptr,bool p_parallel=false,bool p_near_only=false) const;
     void retarget(bool p_defer_jobs = false, bool reuse_selection = false);
     void adopt(std::unique_ptr<TileArrays> p_tile);
     void adopt_ready_tiles();

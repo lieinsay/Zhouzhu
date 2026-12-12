@@ -311,6 +311,9 @@ func run() -> void:
 			check(absf(reading.get("source_calendar_day",-1.) - requested_day) < 1e-8,
 				"第 %d 站水情与请求时刻不符" % (i+1))
 		var visual_ms := 0.
+		var full_ms := 0.
+		var staged := false
+		var handoff_frames := 0
 		var visual_frames := 0
 		var max_visual_frame_ms := 0.
 		if paged and not timed_only and reading.get("wet",false):
@@ -322,6 +325,20 @@ func run() -> void:
 				max_visual_frame_ms = maxf(max_visual_frame_ms,(Time.get_ticks_usec()-last)/1000.)
 			visual_ms = (Time.get_ticks_usec()-t)/1000.
 			check(water_mesh_covers(wet_point),"第 %d 站流式水面未覆盖原生湿点" % (i+1))
+			var chunk := water_chunk(wet_point)
+			var path := "River_%d_%d" % [chunk.x,chunk.y]
+			var water_node := world.get_node_or_null(path) as MeshInstance3D
+			staged = water_node != null and water_node.get_meta("near_water_only",false)
+			while is_instance_valid(water_node) and water_node.get_meta("near_water_only",false) and Time.get_ticks_usec()-t<5000000:
+				var last := Time.get_ticks_usec()
+				await get_tree().process_frame
+				handoff_frames += 1
+				max_visual_frame_ms = maxf(max_visual_frame_ms,(Time.get_ticks_usec()-last)/1000.)
+				check(is_instance_valid(water_node) and water_node == world.get_node_or_null(path) and water_node.mesh != null,
+					"第 %d 站近水交接时节点被移除" % (i+1))
+			full_ms = (Time.get_ticks_usec()-t)/1000. if staged else visual_ms
+			check(is_instance_valid(water_node) and not water_node.get_meta("near_water_only",false) and water_mesh_covers(wet_point),
+				"第 %d 站完整水块没有接管湿点" % (i+1))
 		if i==1 and not timed_only:
 			results.peninsula_has_water_mesh=water_mesh_covers(probes.peninsula)
 			check(not results.peninsula_has_water_mesh,"非凸湖湾的干半岛上有水面三角形")
@@ -330,6 +347,7 @@ func run() -> void:
 		check(not dry_foot.get("wet", true), "第 %d 站落脚点不是干地" % (i+1))
 		results.stations.append({"name": p.name, "teleport_ms": elapsed, "ring_hits":ring_hits,
 			"water_observed_ms":visual_ms, "collision_error_m": ray_error,
+			"staged_water":staged,"full_water_ms":full_ms,"handoff_frames":handoff_frames,
 			"requested_day":requested_day, "two_physics_frames_ms":physics_ms, "water_wait_frames":visual_frames,
 			"max_water_wait_frame_ms":max_visual_frame_ms,
 			"source_bed_error_m": source_error, "reading": reading, "foot": dry_foot,"surrounding_ready":nearby_ready})

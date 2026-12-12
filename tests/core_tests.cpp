@@ -7986,6 +7986,8 @@ void test_island_body_contacts() {
     double x,z;
     using Face=std::array<float,9>;
     int tiles=0,contacts=0,inside=0;
+    enable_island_body_mesh_workers();
+    start_island_body_mesh_workers();
     while (points>>name>>x>>z) {
         if (name!="pool" && name!="lake" && name!="narrow") continue;
         const RiverChunkKey chunk{int(std::floor(x/512.)),int(std::floor(z/512.))};
@@ -8009,7 +8011,31 @@ void test_island_body_contacts() {
                 if ((double(b.x)-a.x)*(double(c.z)-a.z)<=(double(b.z)-a.z)*(double(c.x)-a.x)) ++flipped;
             }
             check(!mesh.indices.empty() && flipped==0,"水块保持 Godot 向上正面绕序");
-            if (!lod) rim=edge;
+            if (!lod) {
+                rim=edge;
+                const double side=TileLayout::LEAF_M;
+                const IslandBodyWaterWindow bounds{x-side,z-side,x+side,z+side};
+                const auto near_mesh=build_island_body_water_mesh(terrain,*terrain.island_body_sources(),chunk,rules,nullptr,nullptr,&bounds);
+                const double west=std::floor(bounds.west/64.)*64.-chunk.ix*512.,east=std::ceil(bounds.east/64.)*64.-chunk.ix*512.;
+                const double north=std::floor(bounds.north/64.)*64.-chunk.iz*512.,south=std::ceil(bounds.south/64.)*64.-chunk.iz*512.;
+                auto faces=[&](const IslandBodyWaterMesh &m,bool clip) {
+                    std::multiset<std::array<float,27>> result;
+                    for (size_t f=0;f<m.indices.size();f+=3) {
+                        std::array<float,27> tri{};
+                        double cx=0.,cz=0.;
+                        for (int a=0;a<3;++a) {
+                            const auto &v=m.vertices[m.indices[f+a]];
+                            cx+=v.x; cz+=v.z;
+                            const float attrs[]={v.x,v.y,v.z,v.gx,v.gz,v.vx,v.vz,v.lake_blend,v.depth};
+                            std::copy_n(attrs,9,tri.data()+9*a);
+                        }
+                        if (!clip || (cx>=3*west && cx<3*east && cz>=3*north && cz<3*south)) result.insert(tri);
+                    }
+                    return result;
+                };
+                check(!near_mesh.empty() && faces(near_mesh,false)==faces(mesh,true),"首批近水的顶点、绕序、水位、流速与整块相同");
+                std::printf("  %s first water %zu / %zu faces\n",name.c_str(),near_mesh.indices.size()/3,mesh.indices.size()/3);
+            }
             else check(edge==rim,"水块三档最外圈坐标及水位完全一致");
             std::printf("  %s LOD%d faces %zu edges %zu flipped %zu\n",name.c_str(),lod,mesh.indices.size()/3,edge.size(),flipped);
         }
@@ -8052,6 +8078,7 @@ void test_island_body_contacts() {
         }
     }
     check(tiles>0 && inside>0,"已覆盖实测落点");
+    stop_island_body_mesh_workers();
     std::printf("ZIB1 contacts %d tiles, %d faces, %d required\n",tiles,contacts,inside);
 }
 

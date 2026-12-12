@@ -83,4 +83,5 @@ void bake_island_body_rows(int p_rows,const std::function<void(int,int)> &p_samp
 // 编辑时只接收同日、同版本的原分块，沿网格边界重建受影响的子窗。
 IslandBodyWaterMesh build_island_body_water_mesh(const WorldTerrain &p_terrain,const IslandBodySources &p_sources,
         const RiverChunkKey &p_key,const RiverMeshRules &p_rules,const IslandBodyWaterMesh *p_retained=nullptr,
-        const IslandBodyWaterWindow *p_dirty=nullptr);
+        const IslandBodyWaterWindow *p_dirty=nullptr,
+        const IslandBodyWaterWindow *p_landing=nullptr); // 无旧块时先建近水，范围向外对齐并行子窗。

@@ -105,6 +105,8 @@ func inventory() -> Dictionary:
 			casters[owner_kind][1] += int(visible)
 			casters[owner_kind][2] += int(visible and d<=560.)
 		if kind == "water":
+			if obj.get_meta("near_water_only",false):
+				push_error("稳态仍有首批近水未被完整水块接替")
 			var lod: int = obj.get_meta("water_lod",0)
 			if not water_lods.has(lod):
 				water_lods[lod] = {"blocks":0,"faces":0,"material":""}
