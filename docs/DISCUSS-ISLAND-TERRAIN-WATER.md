@@ -1,6 +1,10 @@
 # 岛屿地形与河湖的玩家要求及验收进度
 
-更新于 2026-12-12。当前只验 seed 42、6068 群、1 号岛。原样板三端联合验收已驳回。**玩家已确认阶段一正式收口通过。** 游戏、M 地图和 8673 水系网页已接入阶段一独立样板。六日主河、入湖 24 处、出湖 25 处及湖心路径共 609,690 次游戏网格检查，无漏绘或重叠。阶段一原图中的雨天条纹、岸坡条带和远岛锯齿作为返工基线。**玩家已复核 8674 两台与同机位八图，阶段二七项全部通过。** **阶段三七项通过。玩家已通过阶段四分页、80 米瞬移和 8676 回归。独立走访与长期容量已返工，待复核。** [分页、瞬移和容量](DISCUSS-TERRAIN-WATER-REWORK-20261212.md#九阶段四分页与容量实测) · [阶段四启动方法](../tools/terrain-sample/README.md#6068-岛-1-的阶段四分页验收)。 8675 地形台已接入五层双模式、地下支路和当日水账。矿脉与浮石空腔的围岩采样及岛缘近景未见穿出。[阶段三验收口径](DISCUSS-TERRAIN-WATER-REWORK-20261212.md#八阶段三地下地质体验收) · [19 张原图和入口](../tools/terrain-view/evidence/6068-phase3/review.html) · [阶段三复现](../tools/terrain-sample/README.md#6068-岛-1-的阶段三地下验收)。 [八组同机位对照](../tools/terrain-view/evidence/6068-phase2/compare.html) · [阶段二测量与限制](DISCUSS-TERRAIN-WATER-REWORK-20261212.md#七阶段二实机网格与水体复核) · [阶段二启动方法](../tools/terrain-sample/README.md#6068-岛-1-的阶段二游戏验收)。正式 `game/planet/seed42` 未改。[网页测量](DISCUSS-TERRAIN-WATER-REWORK-20261212.md#五阶段一网页候选复核) · [游戏测量与限制](DISCUSS-TERRAIN-WATER-REWORK-20261212.md#六阶段一游戏和地图复核) · [阶段一启动方法](../tools/terrain-sample/README.md#6068-岛-1-的阶段一游戏验收) · [2026-12-12 三端联合验收驳回记录与返工设计方案](DISCUSS-TERRAIN-WATER-REWORK-20261212.md)
+更新于 2026-12-12。当前画面样板仍锁定 seed 42、6068 群、1 号岛，正式 `game/planet/seed42` 保持只读未改。
+
+- **阶段一～四基线已正式通过并封存**：河湖连贯与 3 m+ 主河深潭（阶段一）、冲积岸坡与统一水体（阶段二）、五层双模式地质体与真三维地下空腔/暗河水账（阶段三）、`ZIB1 v5` 分页按需解码 / 80 m `< 50 ms` 瞬移 / 普通群按需生成与 FIFO 缓存淘汰及 5～10 GB 全星容量闭环（阶段四）均已通过玩家三端及实机验收。详细过程与逐项指纹已封存于 [2026-12-12 阶段一～四验收封存记录](DISCUSS-TERRAIN-WATER-REWORK-20261212.md)，日常迭代无需反复通读。
+- **当前唯一聚焦（下一轮优化与验收）**：转入 **[地形、河道表现精修与实机性能优化（新问题与方案）](DISCUSS-TERRAIN-WATER-POLISH-PERF-20261212.md)**，集中攻关：① 网页与实机共现的突兀多边形折线边缘；② 地形、河道、水体、植被与远景的细微碎片化与僵硬感；③ 样板岛实机掉帧与卡顿。
+- **当前最新入口**：`8676` 水系台与地形台 · 游戏样板 `.\tools\terrain-sample\Play-Body3D.cmd --phase4` · 独立走访 `.\tools\terrain-sample\Play-Body3D.cmd --visits`（操作说明见 [terrain-sample README](../tools/terrain-sample/README.md#6068-岛-1-的阶段四分页验收)）。
 
 ## 用户已定的方向与当前进度
 
