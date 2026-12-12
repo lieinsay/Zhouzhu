@@ -5,6 +5,9 @@
 #include <vector>
 
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/camera3d.hpp>
+#include <godot_cpp/classes/geometry_instance3d.hpp>
+#include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -16,6 +19,27 @@
 using namespace godot;
 
 namespace {
+
+// 只收缩这一支原本投影的网格，保留手工关闭和双面等设置。
+// 远处仍可见的村仓、采场与出视距的人物不必进入太阳阴影遍历。
+void refresh_shadow_range(Node *node,const Vector3 &eye) {
+    if (auto *view=Object::cast_to<GeometryInstance3D>(node)) {
+        static const char *saved="_site_saved_shadow";
+        const float end=view->get_visibility_range_end();
+        const float radius=end>0.f ? std::min(560.f,end+30.f) : 560.f;
+        if (view->get_global_position().distance_squared_to(eye)>radius*radius) {
+            const auto value=view->get_cast_shadows_setting();
+            if (value!=GeometryInstance3D::SHADOW_CASTING_SETTING_OFF) {
+                view->set_meta(saved,int(value));
+                view->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+            }
+        } else if (view->has_meta(saved)) {
+            view->set_cast_shadows_setting(GeometryInstance3D::ShadowCastingSetting(int(view->get_meta(saved))));
+            view->remove_meta(saved);
+        }
+    }
+    for (int i=0,n=node->get_child_count();i<n;++i) refresh_shadow_range(node->get_child(i),eye);
+}
 
 // 后台备好的一村导航格
 struct NavPrepared : JobResult {
@@ -134,6 +158,7 @@ void SiteStream::_process(double p_delta) {
     if (since_check >= check_interval) {
         since_check = 0.0;
         refresh(1);
+        if (auto *camera=get_viewport()->get_camera_3d()) refresh_shadow_range(this,camera->get_global_position());
     }
     collect_jobs();
     step(now_usec() + uint64_t(mount_budget_usec));
