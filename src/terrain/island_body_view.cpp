@@ -949,7 +949,7 @@ void stop_island_body_mesh_workers() {
     if (batch) batch->pool.stop();
 }
 
-void bake_island_body_rows(int rows,const std::function<void(int,int)> &sample) {
+void bake_island_body_rows(int rows,const std::function<void(int,int)> &sample,bool contact) {
     const std::shared_lock<std::shared_mutex> worker_lease(water_mesh_lifecycle);
     if (!water_mesh_workers || rows<16) {sample(0,rows);return;}
     auto &batch=*water_mesh_workers;
@@ -958,7 +958,8 @@ void bake_island_body_rows(int rows,const std::function<void(int,int)> &sample) 
     WaterMeshJobs pending(batch.pool,first,first+count);
     struct Rows : JobResult {std::exception_ptr error;};
     for (int j=0;j<count;++j) {
-        if (!batch.pool.submit(first+j,-1.,[&sample,rows,j] {
+        // 碰撞圆优先。整块渲染补齐可让出队列给近水的干湿交点，避免落地后两轮地面都插队。
+        if (!batch.pool.submit(first+j,contact ? -1. : 1.,[&sample,rows,j] {
             auto result=std::make_unique<Rows>();
             try {sample(j*8,std::min(rows,(j+1)*8));}
             catch (...) {result->error=std::current_exception();}

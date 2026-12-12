@@ -79,7 +79,7 @@ void enable_island_body_mesh_workers();
 bool start_island_body_mesh_workers();
 void stop_island_body_mesh_workers();
 // 瞬移叶块的连续采样可并行，调用返回前收齐，各任务只写自己的行。
-void bake_island_body_rows(int p_rows,const std::function<void(int,int)> &p_sample);
+void bake_island_body_rows(int p_rows,const std::function<void(int,int)> &p_sample,bool p_contact);
 // 编辑时只接收同日、同版本的原分块，沿网格边界重建受影响的子窗。
 IslandBodyWaterMesh build_island_body_water_mesh(const WorldTerrain &p_terrain,const IslandBodySources &p_sources,
         const RiverChunkKey &p_key,const RiverMeshRules &p_rules,const IslandBodyWaterMesh *p_retained=nullptr,

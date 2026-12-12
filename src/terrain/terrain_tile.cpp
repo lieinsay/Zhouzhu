@@ -466,7 +466,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             }
         }
     };
-    if (p_parallel_body && leaf && p_terrain.has_island_body()) bake_island_body_rows(W,sample_rows);
+    if (p_parallel_body && leaf && p_terrain.has_island_body()) bake_island_body_rows(W,sample_rows,p_contact!=nullptr);
     else sample_rows(0,W);
     const auto sources=p_terrain.island_body_sources();
     const auto has_body=[&](int id){return sources && sources->count(id)!=0;};
@@ -1067,7 +1067,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             }
         }
     };
-    if (p_parallel_body && leaf && grids.size()>=64) bake_island_body_rows(batches,bake_cuts);
+    if (p_parallel_body && leaf && grids.size()>=64) bake_island_body_rows(batches,bake_cuts,p_contact!=nullptr);
     else if (!grids.empty()) bake_cuts(0,batches);
 
     // 贴线与规则格共边的交点共用一个属性顶点。
