@@ -41,6 +41,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall SetErrorMode(unsigned l
 #include "developer/god_works.h"
 #include "terrain/terrain_edits.h"
 #include "world/group_memory.h"
+#include "world/visit_cache.h"
 #include "items/crops.h"
 #include "resources/deposit_kinds.h"
 #include "environment/day_clock.h"
@@ -8023,6 +8024,63 @@ void test_island_body_contacts() {
 }
 
 // 存储压力夹具。使用同一张地形、实际改地网原点和正式存档协议，大小含每群文件头。
+void test_visit_cache() {
+    namespace fs = std::filesystem;
+    const auto root=fs::u8path(ZHOUZHU_SOURCE_DIR)/"build"/"visit-cache-tests"/
+        std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    const auto groups=root/"groups";
+    VisitCache cache;
+    cache.open(groups.u8string(),50);
+    const auto make=[&](int n) {
+        const auto tmp=fs::u8path(cache.incoming());
+        fs::create_directories(tmp/"watershed");
+        for (const auto *file:{"stamp.json","terrain.bin","world.json","sites.tsv","resources.tsv","weather.tsv",
+                "lakes.tsv","rivers.bin","lod.bin","lod.wx","watershed/config.tsv","watershed/weather.bin","watershed/island-0.zib"})
+            std::ofstream(tmp/file,std::ios::binary) << "x";
+        std::ofstream(tmp/"visit.id",std::ios::binary) << "ZIB5 " << n << " 1\n";
+    };
+    std::vector<int> removed;
+    const auto free=[](int){return false;};
+    for (int n:{1,2}) { make(n); cache.publish(n,free,removed); }
+    check(cache.bytes()==44 && removed.empty(),"按全部源文件、远景与标记核算逻辑字节");
+    GroundWorks works;
+    works.edits=std::make_shared<const TerrainEdits>(TerrainEdits(EditGrid{}).with_step(3,-4,-5));
+    GroupMemory memory;
+    memory.has_world=true;
+    memory.ledgers[3]="clock\t12.5\n";
+    memory.stocks.resize(1);
+    memory.stocks[0].amount=2.75;
+    const auto a=(root/"works"/"1.txt").u8string(), b=(root/"memory"/"1.txt").u8string();
+    std::string err;
+    check(gen_core::write_file(a,save_ground_works(works),err) && gen_core::write_file(b,save_group_memory(memory),err),"创建有效营造和记忆");
+    make(3);
+    bool refused=false;
+    try { cache.publish(3,[](int){return true;},removed); } catch (const std::length_error &) { refused=true; }
+    check(refused && removed.empty() && !fs::exists(cache.incoming()) && cache.bytes()==44,"全在使用时不清走任何群，拒收并回收暂存");
+    make(3);
+    cache.publish(3,[](int n){return n==1;},removed);
+    check(removed==std::vector<int>{2} && !fs::exists(groups/"2") && cache.peak_bytes()==66,"跳过占用中的最老群，计入发布前峰值");
+    VisitCache restart;
+    restart.open(groups.u8string(),50);
+    make(2);
+    restart.publish(2,free,removed);
+    check(removed==std::vector<int>{2,1} && !fs::exists(groups/"1"),"重启后按持久化的生成顺序淘汰");
+    make(1);
+    restart.publish(1,free,removed);
+    GroundWorks w;
+    GroupMemory m;
+    check(fs::exists(groups/"1"/"lod.wx") && load_ground_works(read_bytes(a),w,err) && w.edits &&
+        w.edits->step_at(3,-4)==-5 && save_ground_works(w)==save_ground_works(works) &&
+        load_group_memory(read_bytes(b),m,err) && m.ledgers==memory.ledgers && m.stocks.size()==1 &&
+        m.stocks.front().amount==2.75 && save_group_memory(m)==save_group_memory(memory),"重访读回改地、账本与采场，序列化字节不变");
+    std::ofstream(groups/"1"/"foreign.txt") << "preserve";
+    VisitCache unsafe;
+    bool rejected=false;
+    try { unsafe.open(groups.u8string(),1); } catch (const std::runtime_error &) { rejected=true; }
+    check(rejected && read_bytes((groups/"1"/"foreign.txt").u8string())=="preserve" &&
+        fs::exists(groups/"1"/"terrain.bin"),"遇到非白名单内容拒绝接管或清理");
+}
+
 void test_island_body_storage() {
     const auto root=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068-phase4/";
     const auto base=root+"game/groups/6068/";
@@ -8763,7 +8821,7 @@ int main(int argc, char **argv) {
             { "story_lods", test_story_lods },
             { "island_body_connections", test_island_body_connections }, { "island_body_pages", test_island_body_pages },
             { "island_body_contacts", test_island_body_contacts },
-            { "island_body_storage", test_island_body_storage },
+            { "island_body_storage", test_island_body_storage }, { "visit_cache", test_visit_cache },
             { "watershed_view", test_watershed_view }, { "island_body_view", test_island_body_view }, { "[island_body]", test_island_body_view },
             { "map_image", test_map_image }, { "job_pool", test_job_pool },
             { "watershed_tiles", test_watershed_tiles },
@@ -8878,6 +8936,7 @@ int main(int argc, char **argv) {
     test_planet_data();
     test_planet_add_lods();
     test_group_memory();
+    test_visit_cache();
     test_planet_frame();
     test_far_group_mesh();
     test_island_floor();

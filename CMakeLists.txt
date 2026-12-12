@@ -244,6 +244,8 @@ set(ZHOUZHU_CORE_SOURCES
 
     src/world/group_memory.cpp
     src/world/group_memory.h
+    src/world/visit_cache.cpp
+    src/world/visit_cache.h
     src/world/story_start.h
 )
 
