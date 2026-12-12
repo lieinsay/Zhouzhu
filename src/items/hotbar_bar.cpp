@@ -56,6 +56,9 @@ void HotbarBar::_draw() {
         const Rect2 r(corner + Vector2(k * PITCH, 0), Vector2(SLOT, SLOT));
         draw_rect(r, Color(0.16f, 0.14f, 0.12f, 0.85f));
         draw_rect(r, Color(0.35f, 0.32f, 0.26f), false, 1);
+    }
+    for (int k = 0; k < n; k++) {
+        const Rect2 r(corner + Vector2(k * PITCH, 0), Vector2(SLOT, SLOT));
         const ItemStack &s = slots[size_t(k)];
         if (!s.empty()) {
             float cr = 0, cg = 0, cb = 0;
@@ -70,9 +73,18 @@ void HotbarBar::_draw() {
                 text(Vector2(r.position.x, r.get_end().y - 2), vformat("%d", s.count), 13, Color(1, 0.97f, 0.85f), SLOT - 3, HORIZONTAL_ALIGNMENT_RIGHT);
             }
         }
-        text(r.position + Vector2(3, 12), vformat("%d", k + 1), 11, Color(0.8f, 0.78f, 0.7f), -1, HORIZONTAL_ALIGNMENT_LEFT);
-        if (k == selected) {
-            draw_rect(r.grow(2), Color(0.55f, 0.9f, 0.45f), false, 3);
-        }
+    }
+    // 九个快捷键互不相交。按描边和字面分两批画，避免每格切换两次字形图集。
+    for (int k = 0; k < n; k++) {
+        draw_string_outline(font, corner + Vector2(k * PITCH + 3, 12), vformat("%d", k + 1),
+                HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 4, OUTLINE);
+    }
+    for (int k = 0; k < n; k++) {
+        draw_string(font, corner + Vector2(k * PITCH + 3, 12), vformat("%d", k + 1),
+                HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.8f, 0.78f, 0.7f));
+    }
+    if (selected >= 0 && selected < n) {
+        const Rect2 r(corner + Vector2(selected * PITCH, 0), Vector2(SLOT, SLOT));
+        draw_rect(r.grow(2), Color(0.55f, 0.9f, 0.45f), false, 3);
     }
 }

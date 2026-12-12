@@ -5,6 +5,8 @@
 #include <godot_cpp/classes/canvas_layer.hpp>
 #include <godot_cpp/classes/h_box_container.hpp>
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/font.hpp>
+#include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
@@ -110,6 +112,8 @@ void DevTools::build_ui() {
     add_child(layer);
 
     badge = make_label(18, Color(1.0f, 0.85f, 0.35f));
+    const Ref<Font> font = ResourceLoader::get_singleton()->load("res://art/hud_font.tres");
+    if (font.is_valid()) badge->add_theme_font_override("font", font);
     badge->set_anchors_preset(Control::PRESET_TOP_RIGHT);
     badge->set_h_grow_direction(Control::GROW_DIRECTION_BEGIN);
     badge->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_RIGHT);

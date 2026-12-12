@@ -12,6 +12,8 @@
 #include <godot_cpp/classes/color_rect.hpp>
 #include <godot_cpp/classes/display_server.hpp>
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/font.hpp>
+#include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/classes/input_event_mouse_motion.hpp>
@@ -52,6 +54,9 @@ constexpr double INLAND_NUDGE_M = 20.0; // 找到的陆地再往里挪这么多�
 
 Label *make_label(int p_font_size) {
     Label *label = memnew(Label);
+    // 中英数共用一个字形图集，避免 HUD 每遇到一个数字就来回切换后备字体。
+    const Ref<Font> font = ResourceLoader::get_singleton()->load("res://art/hud_font.tres");
+    if (font.is_valid()) label->add_theme_font_override("font", font);
     label->add_theme_font_size_override("font_size", p_font_size);
     label->add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85f));
     label->add_theme_constant_override("outline_size", 6);
@@ -352,7 +357,7 @@ void Expedition::build_hud() {
     layer->set_name("Hud");
     add_child(layer);
 
-    status_label = make_label(20);
+    status_label = make_label(19);
     status_label->set_position(Vector2(24, 18));
     layer->add_child(status_label);
     prompt_label = bottom_label(layer, 22, -122); // 快捷栏在最底下
@@ -1853,7 +1858,7 @@ String Expedition::get_status_text() const {
 }
 
 String Expedition::clock_text() const {
-    // 全局只有一个钟：到哪都一样；后面接此地的季节与天气（天与光按人站的那一点取）
+    // 全局只有一个钟，地方时按玩家所在经度计算。
     const WorldClock *clock = WorldClock::get_singleton();
     String text = clock ? clock->get_clock_text() : String();
     // 行星上：人所在处的地方时（钟点是参考经度的地方时，D10；这里按人的经度差换算，15° 一小时）
@@ -1864,10 +1869,6 @@ String Expedition::clock_text() const {
         const double hour = std::fmod(clock->get_hour() + d / 15.0 + 24.0, 24.0);
         const int minutes = int(std::floor(hour * 60.0 + 1e-6));
         text += vformat(String(U" · 地方时 %02d:%02d"), (minutes / 60) % 24, minutes % 60);
-    }
-    Atmosphere *atmosphere = is_inside_tree() ? Object::cast_to<Atmosphere>(get_tree()->get_first_node_in_group(Atmosphere::GROUP)) : nullptr;
-    if (atmosphere && player) {
-        text += String(U"    ") + atmosphere->hud_text(player->get_global_position());
     }
     return text;
 }
@@ -1998,13 +1999,19 @@ void Expedition::update_hud() {
     if (jump_stage != JUMP_IDLE) {
         lines.insert(std::min<int64_t>(1, lines.size()), vformat(String(U"瞬移：%s · %d%%"), jump_text, int(std::lround(jump_progress * 100.0))));
     }
-    String status = String("\n").join(lines);
-    // 第一行末尾：脚下（或船下）那处聚落的钟点——村民按它出工收工
+    // 地方时仍和位置在第一行。季节、天气放在下一行，避免中英数共用字体时右端截字。
     const String clock = clock_text();
     if (!clock.is_empty()) {
-        const int line_end = status.find("\n");
-        status = line_end < 0 ? status + String(U"    ") + clock : status.insert(line_end, String(U"    ") + clock);
+        if (lines.is_empty()) lines.push_back(clock);
+        else lines.set(0, lines[0] + String(U"    ") + clock);
     }
+    Atmosphere *atmosphere = Object::cast_to<Atmosphere>(get_tree()->get_first_node_in_group(Atmosphere::GROUP));
+    if (atmosphere && player) {
+        const String weather = atmosphere->hud_text(player->get_global_position());
+        if (lines.size() < 2) lines.push_back(weather);
+        else lines.set(1, lines[1] + String(U"    ") + weather);
+    }
+    const String status = String("\n").join(lines);
     status_label->set_text(status);
     prompt_label->set_text(prompt);
     pack.refresh_bar(); // 采集、收获、摆放都会动快捷栏
