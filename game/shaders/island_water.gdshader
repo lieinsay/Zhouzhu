@@ -99,4 +99,35 @@ void fragment() {
 	ALPHA = mix(opacity, 1.0, v_ice) * visibility;
 	ROUGHNESS = mix(0.16 + 0.065 * motion + 0.055 * (1.0 - shallow), 0.3, v_ice);
 	SPECULAR = 0.36;
+
+	// 从陡岸向下看时，遮住水面的可能是前方干岸肩，真实的浅缘在其后。
+	// 只在水侧用已有不透明深度估算近景轮廓覆盖率。沿投影重力方向找前景，
+	// 在 18 mm 的投影范围内滤波，不改变水面位置，也不在干地上绘水。
+	float pixel_height = 2.0 * abs(VERTEX.z * INV_PROJECTION_MATRIX[1][1]) / VIEWPORT_SIZE.y;
+	vec2 down = vec2(-VIEW_MATRIX[1].x, VIEW_MATRIX[1].y);
+	if (pixel_height < 0.018 && depth > 0.14 && dot(down, down) > 0.25) {
+		float radius = min(4.0, 0.018 / max(pixel_height, 0.0001));
+		vec2 stride_uv = normalize(down) / VIEWPORT_SIZE;
+		vec2 probe = SCREEN_UV + stride_uv * radius;
+		if (all(greaterThan(probe, vec2(0.0))) && all(lessThan(probe, vec2(1.0)))) {
+			vec3 lip = water_bed_view(probe, INV_PROJECTION_MATRIX) - VERTEX;
+			vec3 offset = mat3(INV_VIEW_MATRIX) * lip;
+			if (lip.z > 0.0 && offset.y > 0.0 && offset.y < 1.5) {
+				float relief = shore_contact_noise(v_world + offset.xz, pixel_height);
+				float span = radius * (0.74 + 0.26 * relief);
+				float cover = 0.0;
+				for (int i = 1; i <= 4; ++i) {
+					vec2 uv = SCREEN_UV + stride_uv * (float(i) * 0.25 * span);
+					vec3 delta = water_bed_view(uv, INV_PROJECTION_MATRIX) - VERTEX;
+					if (delta.z > 0.0 && (mat3(INV_VIEW_MATRIX) * delta).y > 0.0) cover += 0.25;
+				}
+				cover *= 0.73 * smoothstep(1.0, 2.0, radius) * (1.0 - smoothstep(1.0, 1.5, offset.y));
+				vec3 bank = textureLod(water_screen, probe, 0.0).rgb;
+				ALBEDO *= 1.0 - cover;
+				EMISSION = mix(EMISSION, bank, cover);
+				ALPHA = mix(ALPHA, 1.0, cover);
+				SPECULAR *= 1.0 - cover;
+			}
+		}
+	}
 }
