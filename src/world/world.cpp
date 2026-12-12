@@ -1137,7 +1137,8 @@ Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
         out["current_x_m_s"]=current.vx; out["current_z_m_s"]=current.vz;
         out["current_speed_m_s"]=std::hypot(current.vx,current.vz); out["width"]=current.width;
         out["topsoil_saturation"]=s->water.topsoil_saturation;
-        out["puddle_weight"]=island_body_puddle_weight(sf,depth,s->water.topsoil_saturation);
+        const float puddle=island_body_puddle_weight(sf,depth,s->water.topsoil_saturation);
+        out["puddle_weight"]=puddle>0.f && island_body_hollow(*s->body,p_x,p_z,sf) ? puddle : 0.f;
         out["total_outflow_m3s"]=s->water.total_outflow_m3s;
         return out;
     }
@@ -1342,6 +1343,11 @@ JobPool::Work GroupWorld::tile_job(const TileKey &p_key,bool p_parallel_body) co
         out->uvs.resize(int64_t(m.uvs.size()/2));
         auto *uv=out->uvs.ptrw();
         for (int64_t i=0;i<out->uvs.size();++i) uv[i]=Vector2(m.uvs[i*2],m.uvs[i*2+1]);
+        if (!m.banks.empty()) {
+            out->banks.resize(out->uvs.size());
+            auto *bank=out->banks.ptrw();
+            for (int64_t i=0;i<out->banks.size();++i) bank[i]=Vector2(m.banks[i*2],m.banks[i*2+1]);
+        }
         out->colors.resize(int64_t(m.colors.size() / 4));
         Color *c = out->colors.ptrw();
         for (int64_t k = 0; k < out->colors.size(); k++) {
@@ -1455,6 +1461,7 @@ void GroupWorld::adopt(std::unique_ptr<TileArrays> p_tile) {
         arrays[Mesh::ARRAY_NORMAL] = m.normals;
         arrays[Mesh::ARRAY_COLOR] = m.colors;
         if (!m.uvs.is_empty()) arrays[Mesh::ARRAY_TEX_UV]=m.uvs;
+        if (!m.banks.is_empty()) arrays[Mesh::ARRAY_TEX_UV2]=m.banks;
         arrays[Mesh::ARRAY_CUSTOM0] = m.season;
         arrays[Mesh::ARRAY_CUSTOM1] = m.surface;
         arrays[Mesh::ARRAY_INDEX] = m.indices;
@@ -2283,6 +2290,13 @@ void GroupWorld::mount_patch(Tile &r_tile, int64_t p_chunk, bool p_visual_only) 
         auto *uv=uvs.ptrw();
         for (int64_t i=0;i<uvs.size();++i) uv[i]=Vector2(m.uvs[i*2],m.uvs[i*2+1]);
         arrays[Mesh::ARRAY_TEX_UV]=uvs;
+        if (!m.banks.empty()) {
+            PackedVector2Array banks;
+            banks.resize(uvs.size());
+            auto *bank=banks.ptrw();
+            for (int64_t i=0;i<banks.size();++i) bank[i]=Vector2(m.banks[i*2],m.banks[i*2+1]);
+            arrays[Mesh::ARRAY_TEX_UV2]=banks;
+        }
     }
     PackedColorArray colors;
     colors.resize(int64_t(m.colors.size() / 4));

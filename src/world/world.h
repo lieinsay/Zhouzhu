@@ -51,7 +51,7 @@ struct TileArrays : JobResult {
     std::vector<int64_t> holes; // 叶块按哪几块改过的地留的洞（交活时的账，terrain_tile.h）
     double origin_x = 0.0, origin_z = 0.0;
     godot::PackedVector3Array vertices, normals;
-    godot::PackedVector2Array uvs;
+    godot::PackedVector2Array uvs, banks;
     godot::PackedColorArray colors;
     godot::PackedByteArray season; // 季相份额（CUSTOM0，RGBA8）
     godot::PackedByteArray surface; // 实际渲染表面（CUSTOM1，RGBA8）

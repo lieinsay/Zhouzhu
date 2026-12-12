@@ -469,20 +469,40 @@ float island_body_puddle_weight(const isl::ContinuousSurfaceSample &sf, double d
             (1.-smooth((ksat-.30)/.90))*wet);
 }
 
+bool island_body_hollow(const isl::IslandBody3D &body,double x,double z,const isl::ContinuousSurfaceSample &sf) {
+    if (!body.alluvial_banks) return true;
+    if (sf.ridge_convex_m>=0.) return false;
+    // 对向成对，消掉一阶坡降。只筛有局部汇水趋势的凹面，
+    // 最终可蓄水的厘米级微洼与溢流高度在地表材质内再判。
+    double sum=0.;
+    for (const auto &p:std::array<std::array<double,2>,4>{{{2.,0.},{-2.,0.},{0.,2.},{0.,-2.}}}) {
+        const auto q=body.sample_surface(x+p[0],z+p[1]);
+        if (!q.land) return false;
+        sum+=q.ground_y-sf.ground_y;
+    }
+    return sum>0.;
+}
+
 void island_body_refresh_rain(const IslandBodySnapshot &s,const TerrainRainSite &site,double x,double z,
-        float &wetness,float &puddle) {
+        float &wetness,float &puddle,float &shore_depth) {
     const double sat=std::clamp(s.water.topsoil_saturation,0.,1.);
     const double t=std::clamp((sat-.20)/.80,0.,1.);
     wetness=float(t*t*(3.-2.*t)*site.drain);
     puddle=0.f;
-    if (site.puddle_capacity<=0.f || sat<=.42) return;
-    puddle=site.puddle_capacity*float(std::pow(std::clamp((sat-.42)/.39,0.,1.),1.65));
+    if (site.puddle_capacity>0.f && sat>.42)
+        puddle=site.puddle_capacity*float(std::pow(std::clamp((sat-.42)/.39,0.,1.),1.65));
     // 原生水位只使用地面高程、陆地和断面归属。换历日不再重新求地面样条。
-    if (!island_body_may_be_wet(s,x,z,site.natural_top)) return;
+    shore_depth=-4.f;
+    const bool bank=s.body->alluvial_banks;
+    if (!bank && puddle<=0.f) return;
+    // 干岸也要查询水头，给 45 cm 毛细过渡和一格插值留出余量。
+    if (!island_body_may_be_wet(s,x,z,site.natural_top-(bank ? 1. : 0.))) return;
     isl::ContinuousSurfaceSample sf;
     sf.land=true; sf.ground_y=site.natural_top; sf.reach_id=site.reach; sf.reach_n_m=site.reach_cross;
     sf.reach_s_m=site.reach_arc;
-    if (island_body_water_at(s,x,z,sf,site.natural_top).depth>=ISLAND_BODY_WET_DEPTH_M) puddle=0.f;
+    const auto reading=island_body_water_at(s,x,z,sf,site.natural_top);
+    if (bank && reading.has_source) shore_depth=float(std::clamp(reading.signed_depth,-4.,4.));
+    if (reading.depth>=ISLAND_BODY_WET_DEPTH_M) puddle=0.f;
 }
 
 double island_body_lower_bound(const isl::IslandBody3D &b) {

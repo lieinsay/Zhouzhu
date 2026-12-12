@@ -75,6 +75,48 @@ double smooth01(double t) {
     return t * t * (3.0 - 2.0 * t);
 }
 
+// 常水床至天然高水位的相对位置用于铺设泥沙和岸草。河段取断面粒径、槽深和
+// 平岸高，湖滩须能经真实鞍部接上洪水，不能从高程相近推定在同一湖盆。
+BankSurface bank_surface(const IslandBodySnapshot &snap,const skyisle::island::ContinuousSurfaceSample &sf,
+        double x,double z) {
+    BankSurface out;
+    out.grain=1.f;
+    const auto &body=*snap.body;
+    if (sf.reach_id>=0) {
+        const auto &st=body.reaches[sf.reach_id].stations;
+        if (st.size()>1) {
+            auto b=std::lower_bound(st.begin()+1,st.end(),sf.reach_s_m,[](const auto &p,double s){return p.s_m<s;});
+            if (b==st.end()) --b;
+            const auto &a=*(b-1);
+            const double t=std::clamp((sf.reach_s_m-a.s_m)/std::max(1.e-6,b->s_m-a.s_m),0.,1.);
+            const double grain=a.d50_mm+t*(b->d50_mm-a.d50_mm);
+            out.grain+=float(grain/(grain+32.));
+            const double top=a.z_orig+t*(b->z_orig-a.z_orig);
+            const double depth=a.d_bf_m+t*(b->d_bf_m-a.d_bf_m);
+            out.drawdown=float(smooth01((top-sf.ground_y)/std::max(.01,depth))*std::clamp(sf.chan_valley_w,0.,1.));
+        }
+    }
+    if (!body.buckets.empty() && !snap.natural_lake_flood.lake_stage_m.empty()) {
+        const int c=std::clamp(int(std::floor((x-body.x0_m)/body.CHUNK_SIZE_M)),0,body.bucket_cols-1);
+        const int r=std::clamp(int(std::floor((z-body.z0_m)/body.CHUNK_SIZE_M)),0,body.bucket_rows-1);
+        for (int id:body.buckets[size_t(r)*body.bucket_cols+c].lake_ids) {
+            const auto &lake=body.lakes[id];
+            const auto &a=lake.access;
+            const double high=snap.natural_lake_flood.lake_stage_m[id];
+            if (sf.ground_y>=high || x<a.west || z<a.north ||
+                    x>=a.west+(a.cols-1)*a.step || z>=a.north+(a.rows-1)*a.step) continue;
+            int32_t basin=-1;
+            if (body.evaluate_continuous_water(x,z,sf,snap.natural_lake_flood,&basin).second>0. && basin>=0) {
+                const auto &l=body.lakes[basin];
+                const double flood=snap.natural_lake_flood.lake_stage_m[basin];
+                out.drawdown=std::max(out.drawdown,float(smooth01((flood-sf.ground_y)/std::max(.01,flood-l.spill_m))));
+            }
+            break;
+        }
+    }
+    return out;
+}
+
 float island_body_bank(const skyisle::island::ContinuousSurfaceSample &sf) {
     return float(std::clamp((sf.chan_valley_w-0.12)/0.78,0.,1.));
 }
@@ -294,9 +336,12 @@ TerrainSample WorldTerrain::sample_raw(double p_x, double p_z, bool p_query_stre
                 s.island,sf.reach_id,sf.ground_y};
             s.runoff_wetness=float(smooth01((sat-0.20)/0.80)*drain);
             // 地皮不消费 stream。只有合格的平坦残积土还须查水位以排除 Tier-1。
-            const float dry_weight=island_body_puddle_weight(sf,0.,sat);
+            if (s.rain_site.puddle_capacity>0.f && !island_body_hollow(*ib->body,p_x,p_z,sf))
+                s.rain_site.puddle_capacity=0.f;
+            const float dry_weight=s.rain_site.puddle_capacity>0.f ? island_body_puddle_weight(sf,0.,sat) : 0.f;
             if (!p_query_stream) {
-                island_body_refresh_rain(*ib,s.rain_site,p_x,p_z,s.runoff_wetness,s.puddle_weight);
+                if (ib->body->alluvial_banks) s.bank_surface=bank_surface(*ib,sf,p_x,p_z);
+                island_body_refresh_rain(*ib,s.rain_site,p_x,p_z,s.runoff_wetness,s.puddle_weight,s.bank_surface.depth);
             } else {
                 const auto water=island_body_water_at(*ib,p_x,p_z,sf,sf.ground_y);
                 s.stream=water.depth>=ISLAND_BODY_WET_DEPTH_M && water.lake<0;

@@ -8448,6 +8448,20 @@ void test_island_body_view() {
     std::printf("  覆土与河岸面 %zu，其中河湖岸 %zu，硬拆 %zu\n",soft_faces,channel_faces,flat_soft);
     check(channel_faces>0 && flat_soft==0,"松土坡和河湖岸保留源场平滑法线");
     if (body->alluvial_banks) {
+        TileMesh at_low=natural;
+        update_tile_rain(at_low,IslandBodySources{{1,dry}});
+        size_t shore=0,exposed=0,retreat=0;
+        check(natural.banks.size()==natural.uvs.size() && at_low.banks==natural.banks &&
+                at_low.positions==natural.positions,"换日只更新岸边水深，不改变滩地成因与几何");
+        for (size_t j=0;j+1<natural.banks.size();j+=2) {
+            if (natural.banks[j+1]<1.f) continue;
+            const float depth=natural.uvs[j+1];
+            shore+=depth<0.f && depth>-.45f;
+            exposed+=depth<0.f && natural.banks[j]>.01f;
+            retreat+=depth>=.08f && at_low.uvs[j+1]<0.f;
+        }
+        std::printf("  湿润干岸 %zu，露滩 %zu，退水露出 %zu 个顶点\n",shore,exposed,retreat);
+        check(shore && exposed && retreat,"当日毛细带、消落带和枯水露滩都有实测顶点");
         std::set<std::pair<float,float>> top;
         int directions[2]={};
         for (const auto &cell:natural.natural_top_cells) for (size_t f=cell[0];f<cell[1];f+=3) {

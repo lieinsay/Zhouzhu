@@ -63,7 +63,14 @@ struct TerrainRainSite {
     double natural_top=0.;
 };
 
+struct BankSurface {
+    float depth=-4.f; // 当刻带符号水深，仅供接触带。无水源在干端饱和。
+    float drawdown=0.f; // 天然淹没范围内从常水床到高滩的沉积份额
+    float grain=0.f; // 0 为旧地表，1 + D50/(D50+32) 为冲积岸坡
+};
+
 struct TerrainSample {
+    BankSurface bank_surface;
     uint8_t lith = 0;
     float rockwall = 0;
     bool land = false;

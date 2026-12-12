@@ -68,6 +68,7 @@ struct GroundSeason {
     float runoff_wetness=0;
     float puddle_weight=0;
     TerrainRainSite rain_site;
+    BankSurface bank;
 };
 
 constexpr int COVER_CLIFF_EDGE = 1, COVER_ALPINE = 3, COVER_FOREST = 4, COVER_SHRUB = 5, COVER_GRASS = 6, COVER_ARABLE = 7, COVER_TERRACE = 8, COVER_WETLAND = 9;
@@ -88,6 +89,7 @@ GroundColor ground_color(const WorldTerrain &p_terrain, const TerrainSample &p_s
     r_season.runoff_wetness=p_sample.runoff_wetness;
     r_season.puddle_weight=p_sample.puddle_weight;
     r_season.rain_site=p_sample.rain_site;
+    r_season.bank=p_sample.bank_surface;
     const CoverBlend &blend = p_terrain.get_cover();
     const CoverStencil st = blend.stencil(p_x, p_z);
     const CoverMix mix = blend.mix(st, p_x, p_z, p_footprint);
@@ -160,7 +162,10 @@ struct Builder {
         mesh.positions.insert(mesh.positions.end(), { x, y, z });
         mesh.normals.insert(mesh.normals.end(), { nx, ny, nz });
         mesh.colors.insert(mesh.colors.end(), { c.r, c.g, c.b, 1.0f-s.runoff_wetness });
-        mesh.uvs.insert(mesh.uvs.end(), { s.puddle_weight, 0.f });
+        if (s.bank.grain>0.f && mesh.banks.empty()) mesh.banks.resize(mesh.uvs.size());
+        if (s.bank.grain>0.f || !mesh.banks.empty())
+            mesh.banks.insert(mesh.banks.end(),{s.bank.drawdown,s.bank.grain});
+        mesh.uvs.insert(mesh.uvs.end(), {s.puddle_weight,s.bank.grain>0.f ? s.bank.depth : 0.f});
         if (track_edit_slots) mesh.rain_sites.push_back(s.rain_site);
         mesh.season.insert(mesh.season.end(), s.v, s.v + 4);
         mesh.surface.insert(mesh.surface.end(), s.surface, s.surface + 4);
@@ -192,6 +197,7 @@ struct Builder {
                     std::copy_n(mesh.surface.data()+i*4,4,s.surface);
                     s.runoff_wetness=1.f-mesh.colors[i*4+3];
                     s.puddle_weight=mesh.uvs[i*2];
+                    if (!mesh.banks.empty()) s.bank={mesh.uvs[i*2+1],mesh.banks[i*2],mesh.banks[i*2+1]};
                     if (track_edit_slots) s.rain_site=mesh.rain_sites[i];
                     const GroundColor color{mesh.colors[i*4],mesh.colors[i*4+1],mesh.colors[i*4+2]};
                     return vertex(float(p(i,0)),float(p(i,1)),float(p(i,2)),float(nx/len),float(ny/len),float(nz/len),color,s);
@@ -1055,10 +1061,11 @@ void update_tile_rain(TileMesh &m,const IslandBodySources &sources) {
         const auto &site=m.rain_sites[k];
         const auto it=sources.find(site.island);
         if (it==sources.end()) continue;
-        float wetness,puddle;
-        island_body_refresh_rain(*it->second,site,m.origin_x+m.positions[k*3],m.origin_z+m.positions[k*3+2],wetness,puddle);
+        float wetness,puddle,depth;
+        island_body_refresh_rain(*it->second,site,m.origin_x+m.positions[k*3],m.origin_z+m.positions[k*3+2],wetness,puddle,depth);
         m.colors[k*4+3]=1.f-wetness;
         m.uvs[k*2]=puddle;
+        if (!m.banks.empty() && m.banks[k*2+1]>0.f) m.uvs[k*2+1]=depth;
     }
     constexpr int n=TileLayout::CELLS+3;
     for (size_t k=0;k<m.natural_samples.size();++k) {
@@ -1066,7 +1073,7 @@ void update_tile_rain(TileMesh &m,const IslandBodySources &sources) {
         const auto it=sources.find(q.rain_site.island);
         if (it==sources.end()) continue;
         island_body_refresh_rain(*it->second,q.rain_site,m.origin_x+2.*(int(k%n)-1),m.origin_z+2.*(int(k/n)-1),
-                q.runoff_wetness,q.puddle_weight);
+                q.runoff_wetness,q.puddle_weight,q.bank_surface.depth);
     }
 }
 
@@ -1147,6 +1154,7 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
     struct Node {
         double top = 0.0;
         double runoff_wetness=0, puddle_weight=0;
+        BankSurface bank;
         double n[3] = { 0.0, 1.0, 0.0 };
         double c[3] = { 0.0, 0.0, 0.0 };
         double season[4] = { 0.0, 0.0, 0.0, 0.0 };
@@ -1161,6 +1169,7 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
             nd.top = c.top;
             nd.runoff_wetness=c.runoff_wetness;
             nd.puddle_weight=c.puddle_weight;
+            nd.bank=c.bank_surface;
             const int i = q0i + di, j = q0j + dj;
             const float x = float(j * step), z = float(i * step);
             const float nx = float(-(at(di, dj + 1).top - at(di, dj - 1).top) / (2.0 * step));
@@ -1191,6 +1200,7 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
     // 粗格 (qi, qj) 里的点 (u, v)（u 沿 x、v 沿 z，0..1）：按叶块的两个三角形插值（对角线 (0,1)–(1,0)）
     struct Attr {
         double runoff_wetness=0, puddle_weight=0;
+        BankSurface bank;
         double y = 0.0, n[3] = { 0.0, 1.0, 0.0 }, c[3] = { 0.0, 0.0, 0.0 }, season[4] = { 0.0, 0.0, 0.0, 0.0 }, surface[4] = {255.0,0.0,0.0,0.0};
     };
     auto interp = [&](int qi, int qj, double u, double v) {
@@ -1204,6 +1214,10 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
         Attr out;
         out.y = w00 * a00.top + w01 * a01.top + w10 * a10.top + w11 * a11.top;
         out.runoff_wetness=w00*a00.runoff_wetness+w01*a01.runoff_wetness+w10*a10.runoff_wetness+w11*a11.runoff_wetness;
+        auto bank_value=[&](float BankSurface::*member) {
+            return float(w00*(a00.bank.*member)+w01*(a01.bank.*member)+w10*(a10.bank.*member)+w11*(a11.bank.*member));
+        };
+        out.bank={bank_value(&BankSurface::depth),bank_value(&BankSurface::drawdown),bank_value(&BankSurface::grain)};
         out.puddle_weight=w00*a00.puddle_weight+w01*a01.puddle_weight+w10*a10.puddle_weight+w11*a11.puddle_weight;
         for (int k = 0; k < 3; k++) {
             out.n[k] = w00 * a00.n[k] + w01 * a01.n[k] + w10 * a10.n[k] + w11 * a11.n[k];
@@ -1246,6 +1260,7 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
         GroundSeason se;
         se.runoff_wetness=float(p_a.runoff_wetness);
         se.puddle_weight=float(p_a.puddle_weight);
+        se.bank=p_a.bank;
         for (int k = 0; k < 4; k++) {
             se.v[k] = uint8_t(std::lround(std::clamp(p_a.season[k], 0.0, 255.0)));
             se.surface[k] = uint8_t(std::lround(std::clamp(p_a.surface[k],0.0,255.0)));
@@ -1273,6 +1288,7 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
             std::copy_n(base.surface.data()+4*i,4,rs.surface);
             rs.runoff_wetness=1.f-base.colors[4*i+3];
             rs.puddle_weight=base.uvs[2*i];
+            if (!base.banks.empty()) rs.bank={base.uvs[2*i+1],base.banks[2*i],base.banks[2*i+1]};
             return Vertex{{base.positions[3*i],base.positions[3*i+2]},base.positions[3*i+1],
                 {base.normals[3*i],base.normals[3*i+1],base.normals[3*i+2]},
                 {base.colors[4*i],base.colors[4*i+1],base.colors[4*i+2]},rs};
@@ -1296,6 +1312,9 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
             }
             q.season.runoff_wetness=float(mix([](const auto &a){return a.season.runoff_wetness;}));
             q.season.puddle_weight=float(mix([](const auto &a){return a.season.puddle_weight;}));
+            q.season.bank.depth=float(mix([](const auto &a){return a.season.bank.depth;}));
+            q.season.bank.drawdown=float(mix([](const auto &a){return a.season.bank.drawdown;}));
+            q.season.bank.grain=float(mix([](const auto &a){return a.season.bank.grain;}));
             return q;
         };
         auto clip_side=[](std::vector<finite_grid::Point> &poly,const auto &distance) {

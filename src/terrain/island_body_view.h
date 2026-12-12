@@ -52,8 +52,11 @@ bool island_body_water_representable(const skyisle::island::WaterMomentState &p_
 IslandBodyCurrent island_body_current(const IslandBodySnapshot &p_snap,
         const skyisle::island::ContinuousSurfaceSample &p_surf,const IslandBodyWaterReading &p_water);
 float island_body_puddle_weight(const skyisle::island::ContinuousSurfaceSample &p_surf, double p_depth, double p_saturation);
+// 只在材料有蓄水潜力时，以直径 4 m 的实床环核对微凹。
+bool island_body_hollow(const skyisle::island::IslandBody3D &p_body, double p_x, double p_z,
+        const skyisle::island::ContinuousSurfaceSample &p_surface);
 void island_body_refresh_rain(const IslandBodySnapshot &p_snap,const TerrainRainSite &p_site,double p_x,double p_z,
-        float &r_wetness,float &r_puddle);
+        float &r_wetness,float &r_puddle,float &r_shore_depth);
 double island_body_lower_bound(const skyisle::island::IslandBody3D &p_body);
 
 struct IslandBodyWaterWindow { double west,north,east,south; }; // 与 2 m 地面格对齐，东南端不含。
