@@ -46,6 +46,8 @@
 
 #include "interaction/input_actions.h"
 
+// 独立样板性能复查：在项目根用生成器 venv 执行 tools/terrain-sample/profile_body3d.py 测无头切站、步行与稳态。
+// 加 --gpu 测第 85、94 天 1440×810 屏外实机，原始帧样本与截图在 build/island-body-6068-phase5/perf/。
 // F2 地形验收使用 res://terrain_review/terrain_sample.tscn。Alt+1/2/3 定位坡面、河槽、洼地出口，Alt+4 到反馈截图原位，Alt+5 到直条水痕中段，Alt+6 到支流汇口。
 // 独立 ZIB1 包由 tools/terrain-sample/prepare_body3d_game.py 登记。水系网页选择同一测点，切第 85、86、87 天对照固定岸边视角。
 // 同源网页版、实际制包与检查点入口见 tools/terrain-sample/README.md。

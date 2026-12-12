@@ -7758,6 +7758,8 @@ void test_dev_manual() {
           manual_text.find("Alt+4 到入湖口干岸")!=std::string::npos &&
           manual_text.find("固定岸边视角")!=std::string::npos, "ZIB1 独立样板列出深潭、河口与网页跨日复查入口");
     check(manual_text.find("Play-Body3D.cmd --phase5")!=std::string::npos, "岸线精修独立入口可查");
+    check(manual_text.find("tools/terrain-sample/profile_body3d.py")!=std::string::npos &&
+          manual_text.find("--gpu")!=std::string::npos, "样板无头与屏外性能复查入口可查");
     check(manual_text.find("Play-Body3D.cmd --visits")!=std::string::npos &&
           manual_text.find("缓存回收保留改地和田地")!=std::string::npos, "独立分页走访档列出启动与存档边界");
     check(manual_text.find("tools/terrain-view/Start-Web.ps1")!=std::string::npos &&
