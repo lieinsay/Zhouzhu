@@ -746,7 +746,12 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
     const auto render_quad=[&](double x,double z,double span,double edit,bool north,bool east,bool south,bool west) {
         const auto at=[&](double px,double pz){return value(get(px,pz),edit);};
         const auto a=at(x,z),b=at(x+span,z),c=at(x+span,z+span),d=at(x,z+span);
-        if (!north && !east && !south && !west) {
+        // 洪水时登记湿宽会超过两格，但弯道两侧的实床仍可能同时露出。
+        // 固定对角至少一端露出时用格心实测水头裁切，保留斜穿格心的窄水路。
+        // 只改格内拓扑，邻格共边仍由同一对端点裁出。
+        const bool through=body.alluvial_banks && (b.depth<=0. || d.depth<=0.) &&
+                (a.depth>0. || b.depth>0. || c.depth>0. || d.depth>0.) && at(x+span*.5,z+span*.5).depth>0.;
+        if (!through && !north && !east && !south && !west) {
             wet_face(a,b,d,edit,true);wet_face(b,c,d,edit,true);
             return;
         }
