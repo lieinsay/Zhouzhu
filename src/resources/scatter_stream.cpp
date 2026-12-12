@@ -668,6 +668,7 @@ bool ScatterStream::select_visuals(Chunk &chunk) {
 void ScatterStream::build_visuals(Chunk &r_chunk) {
     select_visuals(r_chunk);
     if (r_chunk.node) {
+        remove_child(r_chunk.node); // 同帧更换视距，不能重复绘制或占用块名。
         r_chunk.node->queue_free();
         r_chunk.node = nullptr;
     }

@@ -9,6 +9,8 @@
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/box_mesh.hpp>
 #include <godot_cpp/classes/capsule_mesh.hpp>
+#include <godot_cpp/classes/camera3d.hpp>
+#include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/cylinder_mesh.hpp>
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
@@ -481,7 +483,12 @@ void Villagers::place_body(Body &r_body, const PersonState &p_person, double p_d
     }
     const VillagerMind &m = p_person.mind;
     r_body.anim += p_delta;
-    r_body.root->set_visible(p_person.phase != FolkPhase::INDOORS);
+    // 角色网格的可见距离为 80 m。人物账、行走与朝向逐帧推进，
+    // 室内和相机范围外不再解手臂骨骼，也不单独显示悬空的扁担。
+    const auto *camera = get_viewport()->get_camera_3d();
+    const Vector3 local = camera ? to_local(camera->get_global_position()) : Vector3(real_t(m.x),0,real_t(m.z));
+    const bool visible = p_person.phase!=FolkPhase::INDOORS && std::hypot(m.x-local.x,m.z-local.z)<=90.;
+    r_body.root->set_visible(visible);
     // 朝向慢慢转过去，不是一下子掉头：走着朝下一个路点，干活朝活计面朝的点
     double want = r_body.yaw;
     if (p_person.phase == FolkPhase::WALKING) {
@@ -525,6 +532,7 @@ void Villagers::place_body(Body &r_body, const PersonState &p_person, double p_d
     if(r_body.character&&r_body.character->uses_imported_model()){if(p_person.phase==FolkPhase::WALKING)bob=0;if(p_person.phase==FolkPhase::WORKING&&(m.who.job==Job::FARMER||m.who.job==Job::CARRIER))lean=0;}
     r_body.root->set_position(Vector3(real_t(m.x), real_t(y + bob), real_t(m.z)));
     r_body.root->set_rotation(Vector3(real_t(lean), real_t(r_body.yaw + sway), 0));
+    if (!visible) return;
     if (r_body.tool && m.who.job != Job::CARRIER) {
         r_body.tool->set_rotation(tool_rot);
     }

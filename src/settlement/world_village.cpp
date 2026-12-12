@@ -214,10 +214,6 @@ bool WorldVillage::step_mount(uint64_t p_deadline_usec, const Vector3 &p_focus) 
     std::vector<std::pair<double, int>> order;
     for (int k = 0; k < int(cells.size()); k++) {
         Cell &item = cells[size_t(k)];
-        if (item.proxy) {
-            const bool nearby = cell_distance(item.data, fx, fz) <= 560. && item.state != CELL_DETAILED;
-            item.proxy->set_cast_shadows_setting(nearby ? GeometryInstance3D::SHADOW_CASTING_SETTING_ON : GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
-        }
         if (item.state == CELL_DETAILED) {
             for (int b : item.data.buildings) {
                 if (!settlement->step_furniture(b, p_deadline_usec)) more = true;
