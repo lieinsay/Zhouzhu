@@ -15,9 +15,12 @@ OUTPUT = ROOT / "build/island-body-6068-phase1"
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--phase2", action="store_true", help="重建冲积岸坡、崖线和连续法线独立样板")
+    stages = parser.add_mutually_exclusive_group()
+    stages.add_argument("--phase2", action="store_true", help="重建冲积岸坡、崖线和连续法线独立样板")
+    stages.add_argument("--phase3", action="store_true", help="重建地下地质体和暗河水账独立样板")
     args = parser.parse_args()
-    output = ROOT / "build/island-body-6068-phase2" if args.phase2 else OUTPUT
+    output = ROOT / "build/island-body-6068-phase3" if args.phase3 else (
+        ROOT / "build/island-body-6068-phase2" if args.phase2 else OUTPUT)
     sys.path.insert(0, str(GEN))
     import skyisle_gen
     native = output / "native"
@@ -48,12 +51,17 @@ def main():
     flat = flat_config(cfg["island"])
     if {k: len(v) for k, v in flat.items()} != record["merged_config_keys"]:
         raise ValueError("岛屿输入字段不匹配")
-    if args.phase2:
+    if args.phase2 or args.phase3:
         flat["num"]["surface.alluvial_banks"] = 1.0
         record["sample_overrides"] = {"surface.alluvial_banks": 1.0}
+    if args.phase3:
+        flat["num"]["surface.subsurface_network"] = 1.0
+        record["sample_overrides"]["surface.subsurface_network"] = 1.0
     body = _core.IslandBody3D.build_from_planet(
         inputs(ctx, 6068, _node_inputs(ctx, 6068)), planet_obj(ctx), flat, 1, record["threads"])
     raw = body.serialize_zib1()
+    if args.phase3 and int.from_bytes(raw[4:8], "little") != 4:
+        raise ValueError("阶段三需要 ZIB1 v4 暗河与地下支路记录")
     if args.phase2 and int.from_bytes(raw[4:8], "little") != 3:
         raise ValueError("阶段二要求能读取冲积断面的 ZIB1 v3 生成器")
     restored, ms = _core.IslandBody3D.deserialize_zib1(raw)
@@ -70,7 +78,8 @@ def main():
     for point in review["points"]:
         point["natural_bed"] = restored.sample_surface(point["x"], point["z"])["ground_y"]
     run["review"]["points"] = review["points"]
-    run["source_label"] = ("冲积岸坡与水体 · 阶段二" if args.phase2 else "河湖连通返工候选") + " · 原机位"
+    label = "冲积岸坡与水体 · 阶段二" if args.phase2 else "河湖连通返工候选"
+    run["source_label"] = ("地下地质体与暗河 · 阶段三" if args.phase3 else label) + " · 原机位"
     catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2), "utf-8")
     print(record["sha256"], len(raw), body.build_seconds, ms)
 
