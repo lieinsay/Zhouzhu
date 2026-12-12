@@ -225,6 +225,7 @@ private:
 
 protected:
     static void _bind_methods();
+    void initialize_expedition(bool p_direct_landing);
 
 public:
     Expedition();

@@ -50,7 +50,7 @@ void PlanetScene::start_expedition() {
     if (!world || !world->is_loaded()) return;
     world->set_process_mode(prior_world_mode);
     set_process_mode(prior_mode);
-    Expedition::_ready();
+    initialize_expedition(true);
 }
 
 void PlanetScene::_enter_tree() {

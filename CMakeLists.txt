@@ -251,7 +251,8 @@ set(ZHOUZHU_CORE_SOURCES
 # 在子目录取本地 flags，避免 /RTC1 与 /O2 冲突，不改变其他扩展、测试或 Rider 缓存的 Debug 设置。
 set(ZHOUZHU_TERRAIN_KERNELS
     src/terrain/island_body_view.cpp src/terrain/terrain_tile.cpp src/terrain/world_terrain.cpp
-    src/terrain/world_ground.cpp src/terrain/cover_blend.cpp src/resources/resource_scatter.cpp)
+    src/terrain/world_ground.cpp src/terrain/cover_blend.cpp src/resources/resource_scatter.cpp
+    src/maps/map_image.cpp)
 set(ZHOUZHU_INLINE_CORE_SOURCES ${ZHOUZHU_CORE_SOURCES})
 list(REMOVE_ITEM ZHOUZHU_INLINE_CORE_SOURCES ${ZHOUZHU_TERRAIN_KERNELS})
 add_subdirectory(cmake/terrain_runtime)

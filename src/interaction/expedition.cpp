@@ -262,6 +262,10 @@ void Expedition::_bind_methods() {
 }
 
 void Expedition::_ready() {
+    initialize_expedition(false);
+}
+
+void Expedition::initialize_expedition(bool p_direct_landing) {
     if (Engine::get_singleton()->is_editor_hint()) {
         set_process(false);
         set_physics_process(false);
@@ -307,29 +311,34 @@ void Expedition::_ready() {
         helm.attach(ship, player);
     }
     sync_helm_rules();
-    // 出生在出发码头的停机坪上、面朝栈桥，船停在它的泊位上
-    const int spawn_dock = origin_index >= 0 ? origin_index : 0;
-    if (map->map_dock_count() > 0) {
-        const Transform3D spawn = map->map_dock_spawn(spawn_dock);
-        if (ship) {
-            ship->place_at(map->map_dock_berth(spawn_dock));
-        }
-        map->map_prepare(spawn.origin); // 流式地图：落点周围的地面、栈桥、村子先同步建好
-        player->set_global_position(spawn.origin + Vector3(0, 0.1f, 0));
+    const int spawn_dock=origin_index>=0 ? origin_index : 0;
+    const bool has_dock=map->map_dock_count()>0;
+    if (ship && has_dock) ship->place_at(map->map_dock_berth(spawn_dock));
+    const auto spawn_at_dock=[&] {
+        if (!has_dock) return;
+        const Transform3D spawn=map->map_dock_spawn(spawn_dock);
+        map->map_prepare(spawn.origin);
+        player->set_global_position(spawn.origin+Vector3(0,0.1f,0));
         player->set_look_yaw(yaw_of(spawn));
         player->set_facing_yaw(yaw_of(spawn));
-    }
+    };
     const GroupProvider *provider=Object::cast_to<GroupProvider>(get_node_or_null("GroupProvider"));
-    if(story_land_spawn && (!provider || provider->get_story())) {
+    const bool story=story_land_spawn && (!provider || provider->get_story());
+    // 异步进场只给实际落点做同步碰撞。艇仍停在原泊位，出生点无效则回到码头。
+    if (!p_direct_landing || !story) spawn_at_dock();
+    if (story) {
         Vector3 at(real_t(story_start::SPAWN_X),0,real_t(story_start::SPAWN_Z));
         map->map_prepare(at);
         const double ground=map->map_surface(at);
-        if(std::isfinite(ground) && map->map_island_at(at)>=0) {
+        if (std::isfinite(ground) && map->map_island_at(at)>=0) {
             at.y=real_t(ground+0.1);
             player->set_global_position(at);
             player->set_look_yaw(real_t(story_start::SPAWN_YAW));
             player->set_facing_yaw(real_t(story_start::SPAWN_YAW));
-        } else ERR_PRINT(String(U"剧情出生坐标没有真实地面"));
+        } else {
+            ERR_PRINT(String(U"剧情出生坐标没有真实地面"));
+            if (p_direct_landing) spawn_at_dock();
+        }
     }
     spawn_point = player->get_global_position();
     player->get_camera()->make_current();
