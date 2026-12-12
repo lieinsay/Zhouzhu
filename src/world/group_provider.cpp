@@ -490,94 +490,77 @@ Dictionary GroupProvider::get_world() const {
 
 // ---------------------------------------------------------------- 离开的岛群的账
 
+String GroupProvider::ledger_path(const String &p_kind, int p_node) const {
+    if (world_dir.is_empty() || !visit_problem.is_empty()) return {};
+    return get_island_data_dir().path_join(p_kind).path_join(itos(p_node) + String(has_paged_visits() ? ".gcz" : ".txt"));
+}
+
+namespace {
+PackedByteArray read_ledger(const String &path, bool compressed) {
+    if (!compressed) return FileAccess::get_file_as_bytes(path);
+    Ref<FileAccess> f = FileAccess::open_compressed(path, FileAccess::READ, FileAccess::COMPRESSION_ZSTD);
+    if (f.is_null()) return {};
+    const int64_t length = int64_t(f->get_length());
+    if (length <= 0) return {};
+    auto bytes = f->get_buffer(length);
+    return bytes.size() == length ? bytes : PackedByteArray();
+}
+}
+
+bool GroupProvider::write_ledger(const String &path, const std::string &text) const {
+    if (path.is_empty()) return false;
+    if (text.empty()) return !FileAccess::file_exists(path) || DirAccess::remove_absolute(abs_path(path)) == OK;
+    DirAccess::make_dir_recursive_absolute(abs_path(path.get_base_dir()));
+    const String tmp = path + String(".tmp");
+    const bool compress = has_paged_visits();
+    Ref<FileAccess> f = compress ? FileAccess::open_compressed(tmp, FileAccess::WRITE, FileAccess::COMPRESSION_ZSTD)
+                                 : FileAccess::open(tmp, FileAccess::WRITE);
+    PackedByteArray bytes;
+    bytes.resize(int64_t(text.size()));
+    std::copy(text.begin(), text.end(), bytes.ptrw());
+    const bool written = f.is_valid() && f->store_buffer(bytes);
+    if (f.is_valid()) f->close();
+    // 分页走访目录内的两类账均在 groups 之外。先关流、解压回读，再替换旧账。
+    if (!written || (compress && read_ledger(tmp, true) != bytes) ||
+            DirAccess::rename_absolute(abs_path(tmp), abs_path(path)) != OK) {
+        ERR_PRINT(vformat(String(U"GroupProvider：未能完整写入 %s，已保留原账"), path));
+        return false;
+    }
+    return true;
+}
+
 bool GroupProvider::load_memory(int p_node, GroupMemory &r_memory) const {
-    if (world_dir.is_empty()) {
-        return false;
-    }
-    const String path = get_island_data_dir().path_join("memory").path_join(itos(p_node) + ".txt");
-    if (!FileAccess::file_exists(path)) {
-        return false;
-    }
-    const PackedByteArray bytes = FileAccess::get_file_as_bytes(path);
+    const auto path = ledger_path("memory", p_node);
+    if (path.is_empty() || !FileAccess::file_exists(path)) return false;
+    const auto bytes = read_ledger(path, has_paged_visits());
     std::string error;
-    if (!load_group_memory(std::string(reinterpret_cast<const char *>(bytes.ptr()), size_t(bytes.size())), r_memory, error)) {
-        ERR_PRINT(vformat(String(U"GroupProvider：%s 读不回来（%s），这一群的账重新开"), path, String::utf8(error.c_str())));
+    if (bytes.is_empty() || !load_group_memory(std::string(reinterpret_cast<const char *>(bytes.ptr()), size_t(bytes.size())), r_memory, error)) {
+        ERR_PRINT(vformat(String(U"GroupProvider：%s 读不回来（%s）"), path, String::utf8(error.c_str())));
         return false;
     }
     return !r_memory.empty();
 }
 
 void GroupProvider::save_memory(int p_node, const GroupMemory &p_memory) const {
-    if (world_dir.is_empty()) {
-        return;
-    }
-    const String dir = get_island_data_dir().path_join("memory");
-    const String path = dir.path_join(itos(p_node) + ".txt");
-    if (p_memory.empty()) {
-        if (FileAccess::file_exists(path)) {
-            DirAccess::remove_absolute(abs_path(path));
-        }
-        return;
-    }
-    DirAccess::make_dir_recursive_absolute(abs_path(dir));
-    const std::string text = save_group_memory(p_memory);
-    Ref<FileAccess> f = FileAccess::open(path + String(".tmp"), FileAccess::WRITE);
-    if (f.is_null()) {
-        ERR_PRINT(vformat(String(U"GroupProvider：写不了 %s"), path));
-        return;
-    }
-    PackedByteArray bytes;
-    bytes.resize(int64_t(text.size()));
-    std::copy(text.begin(), text.end(), bytes.ptrw());
-    f->store_buffer(bytes);
-    f->close();
-    DirAccess::rename_absolute(abs_path(path + String(".tmp")), abs_path(path));
+    const auto path = ledger_path("memory", p_node);
+    if (!path.is_empty()) write_ledger(path, p_memory.empty() ? std::string() : save_group_memory(p_memory));
 }
 
-// ---------------------------------------------------------------- 玩家营造的账（切片十一）
-
 bool GroupProvider::load_works(int p_node, GroundWorks &r_works) const {
-    if (world_dir.is_empty()) {
-        return false;
-    }
-    const String path = get_island_data_dir().path_join("works").path_join(itos(p_node) + ".txt");
-    if (!FileAccess::file_exists(path)) {
-        return false;
-    }
-    const PackedByteArray bytes = FileAccess::get_file_as_bytes(path);
+    const auto path = ledger_path("works", p_node);
+    if (path.is_empty() || !FileAccess::file_exists(path)) return false;
+    const auto bytes = read_ledger(path, has_paged_visits());
     std::string error;
-    if (!load_ground_works(std::string(reinterpret_cast<const char *>(bytes.ptr()), size_t(bytes.size())), r_works, error)) {
-        ERR_PRINT(vformat(String(U"GroupProvider：%s 读不回来（%s），这一群的营造从头来"), path, String::utf8(error.c_str())));
+    if (bytes.is_empty() || !load_ground_works(std::string(reinterpret_cast<const char *>(bytes.ptr()), size_t(bytes.size())), r_works, error)) {
+        ERR_PRINT(vformat(String(U"GroupProvider：%s 读不回来（%s）"), path, String::utf8(error.c_str())));
         r_works = GroundWorks();
         return false;
     }
     return true;
 }
 
-void GroupProvider::save_works(int p_node, const std::string &p_text) const {
-    if (world_dir.is_empty()) {
-        return;
-    }
-    const String dir = get_island_data_dir().path_join("works");
-    const String path = dir.path_join(itos(p_node) + ".txt");
-    if (p_text.empty()) {
-        if (FileAccess::file_exists(path)) {
-            DirAccess::remove_absolute(abs_path(path));
-        }
-        return;
-    }
-    DirAccess::make_dir_recursive_absolute(abs_path(dir));
-    Ref<FileAccess> f = FileAccess::open(path + String(".tmp"), FileAccess::WRITE);
-    if (f.is_null()) {
-        ERR_PRINT(vformat(String(U"GroupProvider：写不了 %s"), path));
-        return;
-    }
-    PackedByteArray bytes;
-    bytes.resize(int64_t(p_text.size()));
-    std::copy(p_text.begin(), p_text.end(), bytes.ptrw());
-    f->store_buffer(bytes);
-    f->close();
-    DirAccess::rename_absolute(abs_path(path + String(".tmp")), abs_path(path));
+bool GroupProvider::save_works(int p_node, const std::string &p_text) const {
+    return write_ledger(ledger_path("works", p_node), p_text);
 }
 
 // ---------------------------------------------------------------- 生成

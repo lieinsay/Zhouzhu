@@ -71,6 +71,8 @@ private:
     int64_t visit_budget = 0;
     VisitCache visits;
     godot::String visit_problem;
+    godot::String ledger_path(const godot::String &p_kind, int p_node) const;
+    bool write_ledger(const godot::String &p_path, const std::string &p_text) const;
     std::vector<int> restoring;
     int evicted = 0;
     double near_radius = 60000.0;
@@ -182,7 +184,7 @@ public:
     void save_memory(int p_node, const GroupMemory &p_memory) const;
     // 玩家营造的账（岛群目录的 works/<节点>.txt）：读（读到了返回 true）/ 写（空串删掉）；没有存档目录时什么都不做
     bool load_works(int p_node, GroundWorks &r_works) const;
-    void save_works(int p_node, const std::string &p_text) const;
+    bool save_works(int p_node, const std::string &p_text) const;
     // { generated, failed, queued, prefetched, dropped（离焦点远了撤掉的）, running（在生成的群号，−1 = 没有）, lods_added, lod_running, busy_s, world_dir, story, full_lods, can_generate, backend（cpp / python）}
     godot::Dictionary get_stats();
     godot::Dictionary get_world() const; // { name, mode, world_dir, seed, spawn, story, full_lods }

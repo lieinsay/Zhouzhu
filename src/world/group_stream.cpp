@@ -378,8 +378,7 @@ void GroupStream::save_works(Group &r_group, bool p_force) {
     if (text == r_group.works_saved && !p_force) {
         return;
     }
-    if (text != r_group.works_saved) {
-        provider->save_works(r_group.node, text);
+    if (text != r_group.works_saved && provider->save_works(r_group.node, text)) {
         r_group.works_saved = text;
     }
 }

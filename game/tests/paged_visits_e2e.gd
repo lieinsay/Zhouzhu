@@ -76,6 +76,9 @@ func _jump(node: int) -> bool:
 				var stamp: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("stamp.json")))
 				row.seconds = stamp.seconds
 				row.generator = stamp.generator.commit
+				row.package = _measure(dir, node)
+				if row.package.is_empty() or row.package.bytes != stats.visit_bytes:
+					return _fail("走访包体积、版本或岛数不符")
 				if stamp.get("visit_zib_version") != 5 or stats.visit_bytes > LIMIT or stats.visit_peak_bytes > LIMIT * 2:
 					return _fail("走访版本或限额错误")
 			print("VISIT_JUMP ", JSON.stringify(row))
@@ -90,13 +93,43 @@ func _leave(node: int) -> bool:
 	# 6069 在回到 6068 码头时仍在近景保留带内，改经远方随包群使其正常卸载。
 	if not await _jump(TRANSFER if node == B else HOME):
 		return false
+	var last := Time.get_ticks_usec()
+	var peak := 0
 	var deadline := Time.get_ticks_msec() + 35000
 	while Time.get_ticks_msec() < deadline:
 		await process_frame
+		var now := Time.get_ticks_usec()
+		peak = maxi(peak, now - last)
+		if now - last > 50000:
+			print("VISIT_SLOW_LEAVE ", node, " ", (now-last)*0.001, " ms")
+		last = now
 		if stream.get_group_world(node) == null and stream.get_graveyard_size() == 0:
+			records.back().retirement_frame_ms = peak * 0.001
 			stream.save_world()
+			records.back().explicit_save_ms = (Time.get_ticks_usec() - now) * 0.001
 			return true
 	return _fail("离开的群没有卸载 %d %s" % [node,stream.get_group_state(node)])
+
+
+func _measure(dir: String, node: int) -> Dictionary:
+	var parts := {}
+	var islands := 0
+	var total := 0
+	for sub in ["", "watershed"]:
+		var folder := dir.path_join(sub)
+		for file in DirAccess.get_files_at(folder):
+			var f := FileAccess.open(folder.path_join(file), FileAccess.READ)
+			var key: String = sub.path_join(file)
+			if file.ends_with(".zib"):
+				if f.get_buffer(4).get_string_from_ascii() != "ZIB1" or f.get_32() != 5:
+					return {}
+				key = "zib"
+				islands += 1
+			parts[key] = parts.get(key, 0) + f.get_length()
+			total += f.get_length()
+	if islands == 0 or FileAccess.get_file_as_string(dir.path_join("visit.id")).strip_edges() != "ZIB5 %d %d" % [node, islands]:
+		return {}
+	return {"bytes":total, "parts":parts, "islands":islands}
 
 
 func _hashes() -> Dictionary:
@@ -147,9 +180,27 @@ func _check_state() -> bool:
 func _saves() -> Dictionary:
 	var result := {}
 	for sub in ["works","memory"]:
-		var path := data.path_join(sub).path_join("%d.txt" % A)
+		var path := data.path_join(sub).path_join("%d.gcz" % A)
 		if FileAccess.file_exists(path):
 			result[sub] = {"sha256":FileAccess.get_sha256(path), "bytes":FileAccess.open(path,FileAccess.READ).get_length()}
+	return result
+
+
+func _fixtures() -> Dictionary:
+	var src := out.get_base_dir().get_base_dir().path_join("edit-fixtures")
+	var result := {}
+	for name in ["single", "sparse4096", "uniform", "alternating", "scattered"]:
+		var raw := FileAccess.get_file_as_bytes(src.path_join(name + ".txt"))
+		var path := out.path_join(name + ".gcz")
+		var f := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		if raw.is_empty() or not f or not f.store_buffer(raw):
+			return {}
+		f.close()
+		f = FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+		if not f or raw != f.get_buffer(f.get_length()):
+			return {}
+		f.close()
+		result[name] = {"raw":raw.size(), "compressed":FileAccess.open(path, FileAccess.READ).get_length()}
 	return result
 
 
@@ -231,6 +282,11 @@ func _run() -> void:
 	var result := {"jumps":records, "limit":LIMIT, "payload":payload, "saved":_saves(),
 		"preserved_during_eviction":saved, "field":[field.x,field.y],"probe":[probe.x,probe.z],
 		"edit_steps":-2, "plot_tilled":true, "restart":restart}
+	if not restart:
+		result.edit_fixtures = _fixtures()
+		if result.edit_fixtures.is_empty():
+			_fail("改地压缩样本读回不一致")
+			return
 	var file := FileAccess.open(out.path_join("restart.json") if restart else state_path,FileAccess.WRITE)
 	file.store_string(JSON.stringify(result,"  "))
 	file.close()
