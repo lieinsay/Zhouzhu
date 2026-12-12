@@ -69,6 +69,12 @@ struct IslandWaterVertex {
     float x,y,z,gx,gz;
     float vx,vz,lake_blend,depth;
 };
+// 单个水块的两次顺序调用。保存首次生成、尚未剔除浅水连通分量的三角形。
+struct IslandBodyWaterPass {
+    IslandBodyWaterWindow area{};
+    std::vector<IslandWaterVertex> interior;
+    bool sampled = false;
+};
 struct IslandBodyWaterMesh {
     std::vector<IslandWaterVertex> vertices;
     std::vector<int32_t> indices;
@@ -84,4 +90,4 @@ void bake_island_body_rows(int p_rows,const std::function<void(int,int)> &p_samp
 IslandBodyWaterMesh build_island_body_water_mesh(const WorldTerrain &p_terrain,const IslandBodySources &p_sources,
         const RiverChunkKey &p_key,const RiverMeshRules &p_rules,const IslandBodyWaterMesh *p_retained=nullptr,
         const IslandBodyWaterWindow *p_dirty=nullptr,
-        const IslandBodyWaterWindow *p_landing=nullptr); // 无旧块时先建近水，范围向外对齐并行子窗。
+        IslandBodyWaterPass *p_landing=nullptr); // 无旧块时先建近水，范围向外对齐并行子窗。

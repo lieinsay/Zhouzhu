@@ -8015,7 +8015,10 @@ void test_island_body_contacts() {
                 rim=edge;
                 const double side=TileLayout::LEAF_M;
                 const IslandBodyWaterWindow bounds{x-side,z-side,x+side,z+side};
-                const auto near_mesh=build_island_body_water_mesh(terrain,*terrain.island_body_sources(),chunk,rules,nullptr,nullptr,&bounds);
+                IslandBodyWaterPass stage;
+                stage.area=bounds;
+                const auto near_mesh=build_island_body_water_mesh(terrain,*terrain.island_body_sources(),chunk,rules,nullptr,nullptr,&stage);
+                const auto joined=build_island_body_water_mesh(terrain,*terrain.island_body_sources(),chunk,rules,nullptr,nullptr,&stage);
                 const double west=std::floor(bounds.west/64.)*64.-chunk.ix*512.,east=std::ceil(bounds.east/64.)*64.-chunk.ix*512.;
                 const double north=std::floor(bounds.north/64.)*64.-chunk.iz*512.,south=std::ceil(bounds.south/64.)*64.-chunk.iz*512.;
                 auto faces=[&](const IslandBodyWaterMesh &m,bool clip) {
@@ -8034,6 +8037,7 @@ void test_island_body_contacts() {
                     return result;
                 };
                 check(!near_mesh.empty() && faces(near_mesh,false)==faces(mesh,true),"首批近水的顶点、绕序、水位、流速与整块相同");
+                check(faces(joined,false)==faces(mesh,false),"复用首批原始面后与一次生成的整块逐面相同");
                 std::printf("  %s first water %zu / %zu faces\n",name.c_str(),near_mesh.indices.size()/3,mesh.indices.size()/3);
             }
             else check(edge==rim,"水块三档最外圈坐标及水位完全一致");
