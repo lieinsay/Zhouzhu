@@ -1,0 +1,156 @@
+{
+  "seed": 42,
+  "node": 6068,
+  "island": 1,
+  "zib_version": 3,
+  "bytes": 1835088,
+  "sha256": "a83e0ab9b6f5a9a7f037a345c23de155e3eca1096160ebc8ff45eb2830b43e93",
+  "weather_sha256": "1a26da48d0162612608a4f1ecf93a77865b86d6f7dc9a0713b2ec7b331311d4f",
+  "gradient_samples": 6324,
+  "max_gradient_error": 0.00028646235141657647,
+  "slope_degrees": {
+    "soil_outer": {
+      "n": 12,
+      "p05_p50_p95": [
+        24.013336180414647,
+        30.61032074389789,
+        30.610320743900964
+      ]
+    },
+    "rock_outer": {
+      "n": 89,
+      "p05_p50_p95": [
+        51.7552130016407,
+        61.396081260621266,
+        63.06261910543034
+      ]
+    },
+    "bar": {
+      "n": 101,
+      "p05_p50_p95": [
+        5.305427846790848,
+        8.422633046954209,
+        9.090276920823301
+      ]
+    }
+  },
+  "cliff_crest": 570,
+  "cliff_foot": 544,
+  "longest_breakline_points": 247,
+  "welded_rim": {
+    "points": 1541930,
+    "triangles": 3077025,
+    "coast_edges": 6753,
+    "wall_triangles": 27012,
+    "bottom_vertices": 1555436
+  },
+  "web_mesh": {
+    "triangles": 1344671,
+    "max_edge": 6.96482512791958,
+    "min_angle": 28.593869267000507,
+    "bad": 0,
+    "examples": []
+  },
+  "game_mesh": {
+    "blocks": 108,
+    "dry_mouths": 0,
+    "indices": 5090115,
+    "lakes": 30,
+    "meadow_candidates": 10,
+    "meadow_points": 10,
+    "mesh_stage_error_m": 0.0595432983868704,
+    "outer_lake_points": 0,
+    "overlap": 0,
+    "single_surface_blocks": 108,
+    "transition_vertices": 7177,
+    "uncovered": 0,
+    "vertices": 920793,
+    "wet_mouths": 49,
+    "wet_points": 699,
+    "window_stage_error_m": 5.95227938902099e-05
+  },
+  "scene_load_ms": 1717.576,
+  "edit_ms": 12.26,
+  "teleport_ms": [
+    133.97,
+    49.243,
+    49.869,
+    169.53
+  ],
+  "puddle_weight": {
+    "177": 1.0,
+    "72": 0.0,
+    "85": 0.769641518592834,
+    "86": 1.0,
+    "87": 1.0,
+    "94": 0.222474291920662
+  },
+  "same_camera_as_phase1": true,
+  "seconds": 27000,
+  "frames": [
+    {
+      "image": "inlet-day85.png",
+      "sha256": "5f641adca22740bd40411405d180a041c2e0d9abee2d9c2a37cea03579c269a9",
+      "day": 85,
+      "depth_m": 1.86695235554453,
+      "native_depth_m": 1.8669523555445267,
+      "water_revision": 0
+    },
+    {
+      "image": "inlet-day86.png",
+      "sha256": "39f43f021397445bbbfb8b7bbf9c48864efba1f818bcb74669066ffd283703a8",
+      "day": 86,
+      "depth_m": 2.40032742540143,
+      "native_depth_m": 2.4003274254014286,
+      "water_revision": 1
+    },
+    {
+      "image": "inlet-day87.png",
+      "sha256": "9ed1b0217835ca4c4e60b02603f2de64f7f201b0e759b1b0574ed2702a03f791",
+      "day": 87,
+      "depth_m": 2.66764257104251,
+      "native_depth_m": 2.6676425710425065,
+      "water_revision": 2
+    },
+    {
+      "image": "inlet-day94.png",
+      "sha256": "e87aaea82cdfff8fe1c2ac133ab245b4cf4e6a325da3564912625f4276b5fed5",
+      "day": 94,
+      "depth_m": 1.81306347628606,
+      "native_depth_m": 1.813063476286061,
+      "water_revision": 3
+    },
+    {
+      "image": "inlet-day72.png",
+      "sha256": "60d220fc74c961606fe1f60e620f859210f593edc1bdeaf74605e8130134fb4c",
+      "day": 72,
+      "depth_m": 1.49845800163985,
+      "native_depth_m": 1.4984580016398468,
+      "water_revision": 4
+    },
+    {
+      "image": "pool-day72.png",
+      "sha256": "e0d829c5d946c6ff0ad3d8f414945b29ae08fc3d2045b959629cfdff909edc4d",
+      "day": 72,
+      "depth_m": 3.04846366027277,
+      "native_depth_m": 3.0484636602727733,
+      "water_revision": 4
+    },
+    {
+      "image": "pool-day85.png",
+      "sha256": "b3969c0e5a6318bb9c4aa2a0ab5a519b6b2465831f0d0f1d8541b20bcfe8c81f",
+      "day": 85,
+      "depth_m": 3.36478953272808,
+      "native_depth_m": 3.364789532728082,
+      "water_revision": 5
+    },
+    {
+      "image": "pool-day87.png",
+      "sha256": "938b5da1717f49f7efbe44f827d633f681904a8ab9d5080e517be8ee171ddcc7",
+      "day": 87,
+      "depth_m": 3.87261737988888,
+      "native_depth_m": 3.8726173798888794,
+      "water_revision": 6
+    }
+  ]
+}

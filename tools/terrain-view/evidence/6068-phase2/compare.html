@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>6068 群 1 号岛 · 岸边同机位复核</title>
+<style>
+  * {box-sizing:border-box}
+  body {background:#101b21;color:#e3efea;font:15px/1.5 "Microsoft YaHei",sans-serif;margin:0}
+  main {width:min(96vw,1440px);margin:18px auto}
+  header,nav,footer,.group {display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  header,footer {justify-content:space-between}
+  h1 {font-size:20px;margin:0;font-weight:600}
+  span,summary {color:#aec4c5}
+  nav {margin:12px 0;gap:20px}
+  button,a {font:inherit;color:#cce9e6}
+  button {border:1px solid #466368;background:#182a32;border-radius:5px;padding:4px 12px;cursor:pointer}
+  button[aria-pressed=true] {background:#a7e1cd;color:#12282b;border-color:#a7e1cd}
+  figure {position:relative;margin:0 auto;aspect-ratio:16/9;overflow:hidden;background:#172932;--x:50%}
+  img {width:100%;position:absolute;inset:0}
+  #first {clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+  #line {position:absolute;top:0;bottom:0;left:var(--x);border-left:2px solid white;filter:drop-shadow(0 0 3px #111)}
+  #line::after {content:"↔";position:absolute;top:50%;transform:translate(-50%,-50%);background:white;color:#102c33;font-size:19px;border-radius:50%;padding:0 5px}
+  input {position:absolute;width:100%;height:100%;margin:0;inset:0;opacity:0;cursor:ew-resize}
+  figure:focus-within {outline:2px solid #a7e1cd}
+  footer {margin-top:10px}
+</style>
+<main>
+  <header><h1>6068 群 1 号岛 · 岸边平视</h1><span>第 0 年　07:30　·　Godot 实拍　1440 × 810</span></header>
+  <nav>
+    <div class="group" id="pool">主河深潭</div>
+    <div class="group" id="inlet">入湖口</div>
+  </nav>
+  <figure>
+    <img id="second" alt="阶段二原图">
+    <img id="first" alt="阶段一原图">
+    <div id="line"></div>
+    <input id="slider" type="range" min="0" max="100" value="50" aria-label="拖动分界线，左侧阶段一，右侧阶段二">
+  </figure>
+  <footer>
+    <a id="before">左侧 · 阶段一原图</a>
+    <span>拖动分界线，或按 1 / 2 看对应阶段整图。切换日期会保留分界位置。</span>
+    <a id="after">右侧 · 阶段二原图</a>
+  </footer>
+</main>
+<script>
+  const byId = id => document.getElementById(id);
+  const slider = byId('slider');
+  function slide() {
+    document.querySelector('figure').style.setProperty('--x', slider.value + '%');
+    byId('line').hidden = ['0','100'].includes(slider.value);
+  }
+  slider.addEventListener('input', slide);
+  document.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key === '1' || event.key === '2') {
+      slider.value = event.key === '1' ? 100 : 0;
+      slide();
+    }
+  });
+  for (const [place, days] of [['pool',[72,85,87]],['inlet',[85,86,87,94,72]]]) {
+    for (const day of days) {
+      const button = document.createElement('button');
+      button.textContent = '第 ' + day + ' 天';
+      button.onclick = () => {
+        for (const item of document.querySelectorAll('button')) item.setAttribute('aria-pressed', item === button);
+        const root = '../../../../build/island-body-6068-phase';
+        const file = '/banks/' + place + '-day' + day + '.png';
+        byId('first').src = byId('before').href = root + '1' + file;
+        byId('second').src = byId('after').href = root + '2' + file;
+      };
+      byId(place).appendChild(button);
+    }
+  }
+  document.querySelector('button').click();
+</script>
+</html>
