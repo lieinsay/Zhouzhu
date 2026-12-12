@@ -1,0 +1,2510 @@
+{
+  "metadata": {
+    "date": "2026-12-13",
+    "git": "e91fff41e7b1d1195cfc24574a4b9b715309369b",
+    "baseline_commit": "1ec062c",
+    "sample_sha256": "1439dff27b7ad6b4e6dea5b66533332db71e543c011dc727e4fa4dea0872e2d7",
+    "dll_sha256": "939923bdbfad2c62928f21603555a0fcab48cb469715984f760e40aba9810be4",
+    "shader_sha256": "58e2536987e12aca4b7cf72e93fb0490a7ba7b87409c22d7edae8b981a459889",
+    "build": "Rider MSVC x64 Ninja Debug · zhouzhu · cmake-build-debug",
+    "host_cpu": "AMD Ryzen 9 9950X3D 16-Core Processor",
+    "profile_label": "natural",
+    "compare": "compare.html",
+    "sample_bytes": 2370376,
+    "image_sha256": {
+      "before/day85_station1.png": "08dfb01aa1cf691aba52da2948d7821772736fd3150fd41f45bbbebf8368b997",
+      "before/day85_station4.png": "4f2aea7f32970725daea5412861f17cd85309b46ec446d01e16617456ce8f9ba",
+      "before/day94_station1.png": "42a2c056ee2049b0a352bf3a14f2060f8beb2cc06430f310d2fee6802cc16679",
+      "before/day94_station4.png": "7d759fad0709b54817e84fb7bd55e0851f1f5fd811f483ce5d0fc354210e9d0b",
+      "after/day85_station1.png": "0f998b9599fccf3342b677c09c84db0fe9ca127c33e590a60f6471805ebc0adb",
+      "after/day85_station4.png": "47939a2f9e0d483e561c8faaf4bb23b3321952d4ec6190e3564a4b2995f6bcd7",
+      "after/day94_station1.png": "f039e37b8e4e14f610c8f3bc7a22365f20721e27aa553d763e1a04f42189437e",
+      "after/day94_station4.png": "e46cf9be2e3481aef1c57d04e8a1d38bd33240a640205a677f77ffc1c3f695c9"
+    },
+    "git_generator": "586de63b86c65f8cef78e07b1567f08e95cb2f54",
+    "profile_script": "tools/terrain-sample/profile_body3d.py",
+    "game_verifier": "tools/terrain-sample/verify_body3d_game.py",
+    "visits_script": "game/tests/paged_visits_e2e.gd",
+    "all_gates_passed": true
+  },
+  "gates": {
+    "render_primitives_le_4500000": true,
+    "draw_calls_le_550": true,
+    "casters_le_180": true,
+    "gpu_switch_no_frame_over_25ms": true,
+    "near_and_full_handoff": true,
+    "zero_uncovered_and_overlap": true,
+    "shapes_le_400": true,
+    "cpu_steady_p95_le_2_5ms": true,
+    "cpu_switch_walk_no_frame_over_25ms": true,
+    "village_le_4ms": true,
+    "gpu_steady_60fps_frame_and_device_p95_le_16_6ms": true,
+    "80m_synchronous_le_50ms_and_rays": true,
+    "depth_error_lt_1mm": true,
+    "game_and_visit_restart_passed": true
+  },
+  "peak": {
+    "engine_primitives": 3299819,
+    "engine_draw_calls": 470,
+    "scene_primitives": 3298469,
+    "scene_draw_calls": 433,
+    "canvas_draw_calls": 37,
+    "scene_plus_canvas_draw_calls": 470,
+    "shadow_enabled_nodes": 120,
+    "collision_shapes": 57,
+    "cpu_mean_ms": 1.002,
+    "cpu_p95_ms": 1.656,
+    "cpu_motion_max_ms": 16.988,
+    "cpu_motion_over25": 0,
+    "village_max_ms": 3.104,
+    "gpu_transition_max_ms": 23.265,
+    "gpu_transition_over25": 0,
+    "fps_min": 443.641,
+    "frame_p95_ms": 3.317,
+    "gpu_p95_ms": 2.983,
+    "gpu_motion_primitives": 4384931,
+    "gpu_motion_calls": 513,
+    "spawn_shadow_nodes": 162,
+    "gpu_village_max_ms": 2.533,
+    "sync_80m_max_ms": 25.957
+  },
+  "baseline_peak": {
+    "engine_primitives": 18593629,
+    "engine_draw_calls": 1595,
+    "scene_primitives": 18592275,
+    "scene_draw_calls": 1339,
+    "canvas_draw_calls": 258,
+    "scene_plus_canvas_draw_calls": 1595,
+    "shadow_enabled_nodes": 1332,
+    "collision_shapes": 3421,
+    "cpu_mean_ms": 2.036,
+    "cpu_p95_ms": 2.76,
+    "cpu_motion_max_ms": 501.525,
+    "cpu_motion_over25": 11,
+    "village_max_ms": 492.103,
+    "gpu_transition_max_ms": 391.459,
+    "gpu_transition_over25": 7,
+    "fps_min": 195.4579,
+    "frame_p95_ms": 7.36,
+    "gpu_p95_ms": 6.05
+  },
+  "method": [
+    "使用独立 phase5 包。四组实机画面与基线分别核对历日、相机位置、天气及水深，均保留水侧轮廓抗锯齿、HUD、阴影、天气和物理。",
+    "无头固定 60 Hz 模拟，按 process_frame 间的真实墙钟计费。首两次切站持续到至少 120 帧且满足稳定条件，再在开钟后连切 2、3、4、1 各 120 帧和真实步行 360 帧。",
+    "生产渲染使用 Vulkan Forward+ 1440×810，屏外不限帧。每站连续 120 帧，fps=1000/平均墙钟毫秒。附 viewport 的 GPU 和渲染 CPU 单独计时。p95 取升序第 ceil(n×0.95) 项。",
+    "GPU 总量用 RenderingServer 整帧计数，并逐帧核对可见、阴影、Canvas 三类之和。优化前探针使用三者相加。resident 是全场景驻留网格，含视锥外、遮挡和未显示对象。shadows 统计启用投影的网格节点，不等于多级阴影绘制次数。",
+    "切站 response_ms 包含后台预读等待，visit_ms 仅为提交时间。80 m 同步验收使用独立进程的未预读直接入口，计时覆盖完整调用。water_ms_from_request 从请求到观测到实挂近水的墙钟，干站为空。",
+    "首次见水按湿点所在网格上屏并实际覆盖该点记录。近水首批和后续完整网格为同一节点，另记录完整水块接替时间以及切换期间等待帧数。三处原生单测逐面比较首批几何。",
+    "初版基线只跟踪每次切站前 120 帧，after 首两次延长到稳定。两者均未剔除慢帧。跨群走访另行测试生成、淘汰、存档与重启，耗时独立列示。",
+    "整岛水情与水面顶点内插分开核验。后者测量网格内插水位与源场之差，详见 island.mesh_stage_error_m 和 window_stage_error_m。",
+    "第 85 天与第 94 天均为当地开局时刻，使用数据源 heavy_rain（游戏显示大雨）与 clear。两历日测稳态时暂停历法，另以真实走时回归。读包、场景冷启动与切站分列。"
+  ],
+  "limits": [
+    "背景、碰撞、投影节点按出生与稳态快照统计。渲染提交量按全部测量帧求峰值。原始总量包括未绘制的节点和完整网格储备。",
+    "第一站驻留地面 966413 面，超过设计细项 950000，原生视距内 886503 面。GPU 图元总量另按引擎统计。",
+    "跨群走访校验缓存与持久化。跨群加载、离群保存和冷启动时间独立记录，均不属于岛内切站与步行。",
+    "调试轮次存在慢帧，列出部分中间版本原始超限事件。最终数据来自同一构建，均为单次连续采样。"
+  ],
+  "after": {
+    "cpu": {
+      "raw": "after-cpu.json",
+      "run": {
+        "exit_code": 0,
+        "elapsed_s": 11.531999999890104,
+        "timeout_s": 300,
+        "args": [
+          "--headless",
+          "--fixed-fps",
+          "60"
+        ],
+        "config": {
+          "device": "headless",
+          "gpu": false,
+          "physics_hz": 60,
+          "size": [
+            64,
+            64
+          ],
+          "spawn": {
+            "by_owner": {
+              "Player": 1,
+              "TerrainSample": 20,
+              "Working173": 1,
+              "World": 19
+            },
+            "casters": {
+              "CloudSea": [
+                1,
+                0,
+                0
+              ],
+              "Player": [
+                6,
+                6,
+                6
+              ],
+              "Ship": [
+                35,
+                35,
+                0
+              ],
+              "Village": [
+                32,
+                32,
+                0
+              ],
+              "World": [
+                16,
+                16,
+                0
+              ],
+              "ground": [
+                7,
+                7,
+                0
+              ],
+              "proxy": [
+                19,
+                19,
+                0
+              ],
+              "scatter": [
+                43,
+                0,
+                0
+              ]
+            },
+            "collision_shapes": 41,
+            "groups": {
+              "CloudSea": {
+                "calls": 1,
+                "in_range_calls": 0,
+                "in_range_shadows": 0,
+                "in_range_triangles": 0,
+                "nodes": 1,
+                "peak": 2,
+                "shadows": 1,
+                "triangles": 2
+              },
+              "PlanetGlobe": {
+                "calls": 3,
+                "in_range_calls": 0,
+                "in_range_shadows": 0,
+                "in_range_triangles": 0,
+                "nodes": 3,
+                "peak": 51680,
+                "shadows": 0,
+                "triangles": 64450
+              },
+              "PlanetView": {
+                "calls": 1,
+                "in_range_calls": 1,
+                "in_range_shadows": 0,
+                "in_range_triangles": 12768,
+                "nodes": 1,
+                "peak": 12768,
+                "shadows": 0,
+                "triangles": 12768
+              },
+              "Player": {
+                "calls": 17,
+                "in_range_calls": 17,
+                "in_range_shadows": 6,
+                "in_range_triangles": 31265,
+                "nodes": 6,
+                "peak": 17553,
+                "shadows": 6,
+                "triangles": 31265
+              },
+              "Ship": {
+                "calls": 35,
+                "in_range_calls": 35,
+                "in_range_shadows": 35,
+                "in_range_triangles": 8672,
+                "nodes": 35,
+                "peak": 4096,
+                "shadows": 35,
+                "triangles": 8672
+              },
+              "SiteStream": {
+                "calls": 41,
+                "in_range_calls": 41,
+                "in_range_shadows": 32,
+                "in_range_triangles": 600,
+                "nodes": 41,
+                "peak": 120,
+                "shadows": 32,
+                "triangles": 600
+              },
+              "World": {
+                "calls": 16,
+                "in_range_calls": 16,
+                "in_range_shadows": 16,
+                "in_range_triangles": 192,
+                "nodes": 16,
+                "peak": 12,
+                "shadows": 16,
+                "triangles": 192
+              },
+              "ground": {
+                "calls": 7,
+                "in_range_calls": 7,
+                "in_range_shadows": 7,
+                "in_range_triangles": 69888,
+                "nodes": 7,
+                "peak": 9984,
+                "shadows": 7,
+                "triangles": 69888
+              },
+              "proxy": {
+                "calls": 19,
+                "in_range_calls": 19,
+                "in_range_shadows": 19,
+                "in_range_triangles": 3678,
+                "nodes": 19,
+                "peak": 420,
+                "shadows": 19,
+                "triangles": 3678
+              },
+              "scatter": {
+                "calls": 80,
+                "in_range_calls": 0,
+                "in_range_shadows": 0,
+                "in_range_triangles": 0,
+                "nodes": 80,
+                "peak": 67584,
+                "shadows": 43,
+                "triangles": 1244957
+              },
+              "total": {
+                "calls": 220,
+                "in_range_calls": 136,
+                "in_range_shadows": 115,
+                "in_range_triangles": 127063,
+                "nodes": 209,
+                "peak": 67584,
+                "shadows": 159,
+                "triangles": 1436472
+              }
+            },
+            "pending": 104,
+            "terrain": {
+              "11": {
+                "count": 7,
+                "faces": 69888,
+                "peak": 9984
+              }
+            },
+            "water_lods": {}
+          }
+        },
+        "engine": "Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org",
+        "warnings": [
+          "WARNING: ObjectDB instances leaked at exit (run with --verbose for details)."
+        ]
+      },
+      "steady": {
+        "day85_station1": {
+          "n": 120,
+          "mean_ms": 1.002,
+          "p50_ms": 0.912,
+          "p95_ms": 1.588,
+          "max_ms": 3.633,
+          "over25": 0,
+          "colliders": 57,
+          "pending": 0,
+          "resident": {
+            "calls": 1022,
+            "in_range_calls": 575,
+            "in_range_shadows": 92,
+            "in_range_triangles": 2838850,
+            "nodes": 874,
+            "peak": 105080,
+            "shadows": 120,
+            "triangles": 5279228
+          },
+          "stream": {
+            "docks": {
+              "frames": 8,
+              "max_ms": 0.005,
+              "total_ms": 0.03
+            },
+            "folk": {
+              "frames": 120,
+              "max_ms": 0.026,
+              "total_ms": 1.572
+            },
+            "hinterland": {
+              "frames": 120,
+              "max_ms": 0.21,
+              "total_ms": 7.691
+            },
+            "rivers": {
+              "frames": 114,
+              "max_ms": 0.002,
+              "total_ms": 0.124
+            },
+            "scatter": {
+              "frames": 0,
+              "max_ms": 0.0,
+              "total_ms": 0.0
+            },
+            "scatter_body": {
+              "frames": 8,
+              "max_ms": 0.063,
+              "total_ms": 0.417
+            },
+            "scatter_filter": {
+              "frames": 0,
+              "max_ms": 0.0,
+              "total_ms": 0.0
+            },
+            "scatter_regrow": {
+              "frames": 0,
+              "max_ms": 0.0,
+              "total_ms": 0.0
+            },
+            "sites": {
+              "frames": 8,
+              "max_ms": 0.871,
+              "total_ms": 1.094
+            },
+            "tiles": {
+              "frames": 120,
+              "max_ms": 0.053,
+              "total_ms": 3.276
+            },
+            "villages": {
+              "frames": 120,
+              "max_ms": 0.099,
+              "total_ms": 4.488
+            }
+          }
+        },
+        "day85_station4": {
+          "n": 120,
+          "mean_ms": 0.9768,
+          "p50_ms": 0.918,
+          "p95_ms": 1.656,
+          "max_ms": 2.588,
+          "over25": 0,
+          "colliders": 57,
+          "pending": 0,
+          "resident": {
+            "calls": 952,
+            "in_range_calls": 578,
+            "in_range_shadows": 94,
+            "in_range_triangles": 2771353,
+            "nodes": 848,
+            "peak": 105080,
+            "shadows": 115,
+            "triangles": 5068274
+          },
+          "stream": {
+            "docks": {
+              "frames": 7,
+              "max_ms": 0.005,
+              "total_ms": 0.028
+            },
+            "folk": {
+              "frames": 120,
+              "max_ms": 0.04,
+              "total_ms": 1.585
+            },
+            "hinterland": {
+              "frames": 120,
+              "max_ms": 0.246,
+              "total_ms": 7.794
+            },
+            "rivers": {
+              "frames": 117,
+              "max_ms": 0.002,
+              "total_ms": 0.127
+            },
+            "scatter": {
+              "frames": 0,
+              "max_ms": 0.0,
+              "total_ms": 0.0
+            },
+            "scatter_body": {
+              "frames": 7,
+              "max_ms": 0.101,
+              "total_ms": 0.485
+            },
+            "scatter_filter": {
+              "frames": 0,
+              "max_ms": 0.0,
+              "total_ms": 0.0
+            },
+            "scatter_regrow": {
+              "frames": 0,
+              "max_ms": 0.0,
+              "total_ms": 0.0
+            },
+            "sites": {
+              "frames": 7,
+              "max_ms": 0.033,
+              "total_ms": 0.189
+            },
+            "tiles": {
+              "frames": 120,
+              "max_ms": 0.06,
+              "total_ms": 3.157
+            },
+            "villages": {
+              "frames": 120,
+              "max_ms": 0.065,
+              "total_ms": 4.412
+            }
+          }
+        }
+      },
+      "transitions": {
+        "frames": 6754,
+        "over25": 0,
+        "max_ms": 16.988,
+        "phase": {
+          "day85_station1_switch": {
+            "n": 4386,
+            "mean_ms": 1.0907,
+            "p50_ms": 0.881,
+            "p95_ms": 2.281,
+            "max_ms": 16.988,
+            "over25": 0,
+            "response_ms": 40.918,
+            "visit_ms": 10.217,
+            "request_day": 85.3125,
+            "source_day": 85.3125
+          },
+          "day85_station4_switch": {
+            "n": 1528,
+            "mean_ms": 1.195,
+            "p50_ms": 0.953,
+            "p95_ms": 2.046,
+            "max_ms": 15.577,
+            "over25": 0,
+            "response_ms": 18.229,
+            "visit_ms": 6.581,
+            "request_day": 85.3125,
+            "source_day": 85.3125
+          },
+          "switch_1": {
+            "n": 120,
+            "mean_ms": 1.1835,
+            "p50_ms": 0.865,
+            "p95_ms": 2.522,
+            "max_ms": 10.355,
+            "over25": 0,
+            "response_ms": 47.6,
+            "visit_ms": 9.665,
+            "request_day": 85.315,
+            "source_day": 85.315
+          },
+          "switch_2": {
+            "n": 120,
+            "mean_ms": 1.2921,
+            "p50_ms": 0.861,
+            "p95_ms": 1.964,
+            "max_ms": 12.93,
+            "over25": 0,
+            "response_ms": 21.596,
+            "visit_ms": 11.171,
+            "request_day": 85.3125,
+            "source_day": 85.3125
+          },
+          "switch_3": {
+            "n": 120,
+            "mean_ms": 1.0569,
+            "p50_ms": 0.797,
+            "p95_ms": 1.917,
+            "max_ms": 7.029,
+            "over25": 0,
+            "response_ms": 34.88,
+            "visit_ms": 6.084,
+            "request_day": 85.3133,
+            "source_day": 85.3133
+          },
+          "switch_4": {
+            "n": 120,
+            "mean_ms": 1.1156,
+            "p50_ms": 0.866,
+            "p95_ms": 2.173,
+            "max_ms": 11.532,
+            "over25": 0,
+            "response_ms": 61.569,
+            "visit_ms": 4.361,
+            "request_day": 85.3142,
+            "source_day": 85.3142
+          },
+          "walk": {
+            "n": 360,
+            "mean_ms": 1.2631,
+            "p50_ms": 0.884,
+            "p95_ms": 2.635,
+            "max_ms": 13.878,
+            "over25": 0,
+            "distance_m": 29.8356
+          }
+        },
+        "stream_max_ms": {
+          "docks": 0.302,
+          "folk": 3.152,
+          "hinterland": 0.571,
+          "rivers": 2.308,
+          "scatter": 2.331,
+          "scatter_body": 3.253,
+          "scatter_filter": 0.448,
+          "scatter_regrow": 0.475,
+          "sites": 0.719,
+          "tiles": 14.082,
+          "villages": 3.104
+        }
+      }
+    },
+    "gpu": {
+      "raw": "after-gpu.json",
+      "run": {
+        "exit_code": 0,
+        "elapsed_s": 16.562000000150874,
+        "timeout_s": 300,
+        "args": [
+          "--position",
+          "-30000,-30000",
+          "--disable-vsync"
+        ],
+        "config": {
+          "device": "NVIDIA GeForce RTX 4080",
+          "gpu": true,
+          "physics_hz": 60,
+          "size": [
+            1440,
+            810
+          ],
+          "spawn": {
+            "by_owner": {
+              "Player": 1,
+              "TerrainSample": 20,
+              "Working173": 1,
+              "World": 19
+            },
+            "casters": {
+              "CloudSea": [
+                1,
+                0,
+                0
+              ],
+              "Player": [
+                6,
+                6,
+                6
+              ],
+              "Ship": [
+                35,
+                35,
+                0
+              ],
+              "Village": [
+                32,
+                32,
+                0
+              ],
+              "World": [
+                16,
+                16,
+                0
+              ],
+              "ground": [
+                9,
+                9,
+                0
+              ],
+              "proxy": [
+                20,
+                20,
+                0
+              ],
+              "scatter": [
+                43,
+                42,
+                42
+              ]
+            },
+            "collision_shapes": 41,
+            "groups": {
+              "CloudSea": {
+                "calls": 1,
+                "in_range_calls": 0,
+                "in_range_shadows": 0,
+                "in_range_triangles": 0,
+                "nodes": 1,
+                "peak": 2,
+                "shadows": 1,
+                "triangles": 2
+              },
+              "PlanetGlobe": {
+                "calls": 3,
+                "in_range_calls": 0,
+                "in_range_shadows": 0,
+                "in_range_triangles": 0,
+                "nodes": 3,
+                "peak": 51680,
+                "shadows": 0,
+                "triangles": 64450
+              },
+              "PlanetView": {
+                "calls": 1,
+                "in_range_calls": 1,
+                "in_range_shadows": 0,
+                "in_range_triangles": 12768,
+                "nodes": 1,
+                "peak": 12768,
+                "shadows": 0,
+                "triangles": 12768
+              },
+              "Player": {
+                "calls": 17,
+                "in_range_calls": 17,
+                "in_range_shadows": 6,
+                "in_range_triangles": 31265,
+                "nodes": 6,
+                "peak": 17553,
+                "shadows": 6,
+                "triangles": 31265
+              },
+              "Ship": {
+                "calls": 35,
+                "in_range_calls": 35,
+                "in_range_shadows": 35,
+                "in_range_triangles": 8672,
+                "nodes": 35,
+                "peak": 4096,
+                "shadows": 35,
+                "triangles": 8672
+              },
+              "SiteStream": {
+                "calls": 41,
+                "in_range_calls": 41,
+                "in_range_shadows": 32,
+                "in_range_triangles": 600,
+                "nodes": 41,
+                "peak": 120,
+                "shadows": 32,
+                "triangles": 600
+              },
+              "World": {
+                "calls": 16,
+                "in_range_calls": 16,
+                "in_range_shadows": 16,
+                "in_range_triangles": 192,
+                "nodes": 16,
+                "peak": 12,
+                "shadows": 16,
+                "triangles": 192
+              },
+              "ground": {
+                "calls": 9,
+                "in_range_calls": 9,
+                "in_range_shadows": 9,
+                "in_range_triangles": 89856,
+                "nodes": 9,
+                "peak": 9984,
+                "shadows": 9,
+                "triangles": 89856
+              },
+              "proxy": {
+                "calls": 20,
+                "in_range_calls": 20,
+                "in_range_shadows": 20,
+                "in_range_triangles": 3708,
+                "nodes": 20,
+                "peak": 420,
+                "shadows": 20,
+                "triangles": 3708
+              },
+              "scatter": {
+                "calls": 90,
+                "in_range_calls": 89,
+                "in_range_shadows": 42,
+                "in_range_triangles": 1343189,
+                "nodes": 90,
+                "peak": 67584,
+                "shadows": 43,
+                "triangles": 1343569
+              },
+              "total": {
+                "calls": 233,
+                "in_range_calls": 228,
+                "in_range_shadows": 160,
+                "in_range_triangles": 1490250,
+                "nodes": 222,
+                "peak": 67584,
+                "shadows": 162,
+                "triangles": 1555082
+              }
+            },
+            "pending": 104,
+            "terrain": {
+              "11": {
+                "count": 9,
+                "faces": 89856,
+                "peak": 9984
+              }
+            },
+            "water_lods": {}
+          }
+        },
+        "engine": "Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org",
+        "warnings": [],
+        "renderer": "Vulkan 1.4.341 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4080"
+      },
+      "steady": {
+        "day85_station1": {
+          "frame": {
+            "n": 120,
+            "mean_ms": 2.2541,
+            "p50_ms": 2.283,
+            "p95_ms": 3.317,
+            "max_ms": 4.012,
+            "over25": 0,
+            "fps": 443.641
+          },
+          "gpu": {
+            "n": 120,
+            "mean_ms": 2.1351,
+            "p50_ms": 2.096,
+            "p95_ms": 2.983,
+            "max_ms": 3.431,
+            "over25": 0
+          },
+          "render_cpu": {
+            "n": 120,
+            "mean_ms": 0.4345,
+            "p50_ms": 0.452,
+            "p95_ms": 0.525,
+            "max_ms": 0.802,
+            "over25": 0
+          },
+          "weather": "heavy_rain",
+          "day": 85.3125,
+          "eye": "(23200.6, 1127.503, -34793.73)",
+          "depth_m": 3.35890285885625,
+          "image": "after/day85_station1.png",
+          "colliders": 57,
+          "pending": 0,
+          "resident": {
+            "calls": 1022,
+            "in_range_calls": 689,
+            "in_range_shadows": 116,
+            "in_range_triangles": 4221586,
+            "nodes": 874,
+            "peak": 105080,
+            "shadows": 120,
+            "triangles": 5279228
+          },
+          "engine_primitives_peak": 3186112,
+          "engine_draw_calls_peak": 458,
+          "max_3d_primitives": 3184758,
+          "max_3d_draw_calls": 421,
+          "max_visible_calls": 324,
+          "max_shadow_calls": 97,
+          "max_canvas_calls": 37,
+          "max_3d_plus_canvas_calls": 458,
+          "water_lods": {
+            "0": {
+              "blocks": 10,
+              "faces": 103930,
+              "material": "res://shaders/island_water.gdshader"
+            },
+            "1": {
+              "blocks": 14,
+              "faces": 78805,
+              "material": "res://shaders/island_water.gdshader"
+            },
+            "2": {
+              "blocks": 46,
+              "faces": 250185,
+              "material": "res://shaders/island_water_far.gdshader"
+            }
+          },
+          "detail": {
+            "ground": {
+              "calls": 103,
+              "in_range_calls": 90,
+              "in_range_shadows": 32,
+              "in_range_triangles": 886503,
+              "nodes": 103,
+              "peak": 19450,
+              "shadows": 32,
+              "triangles": 966413
+            },
+            "water": {
+              "calls": 70,
+              "in_range_calls": 70,
+              "in_range_shadows": 0,
+              "in_range_triangles": 432920,
+              "nodes": 70,
+              "peak": 37590,
+              "shadows": 0,
+              "triangles": 432920
+            },
+            "scatter": {
+              "calls": 85,
+              "in_range_calls": 85,
+              "in_range_shadows": 24,
+              "in_range_triangles": 1051004,
+              "nodes": 85,
+              "peak": 55296,
+              "shadows": 24,
+              "triangles": 1051004
+            },
+            "far_trees": {
+              "calls": 104,
+              "in_range_calls": 102,
+              "in_range_shadows": 0,
+              "in_range_triangles": 1307836,
+              "nodes": 104,
+              "peak": 27160,
+              "shadows": 0,
+              "triangles": 1308396
+            }
+          }
+        },
+        "day85_station4": {
+          "frame": {
+            "n": 120,
+            "mean_ms": 1.875,
+            "p50_ms": 1.744,
+            "p95_ms": 2.833,
+            "max_ms": 3.711,
+            "over25": 0,
+            "fps": 533.3333
+          },
+          "gpu": {
+            "n": 120,
+            "mean_ms": 1.6775,
+            "p50_ms": 1.582,
+            "p95_ms": 2.475,
+            "max_ms": 2.948,
+            "over25": 0
+          },
+          "render_cpu": {
+            "n": 120,
+            "mean_ms": 0.4137,
+            "p50_ms": 0.416,
+            "p95_ms": 0.544,
+            "max_ms": 0.869,
+            "over25": 0
+          },
+          "weather": "heavy_rain",
+          "day": 85.3125,
+          "eye": "(23559.22, 1129.582, -34518.57)",
+          "depth_m": 1.8589880529571,
+          "image": "after/day85_station4.png",
+          "colliders": 57,
+          "pending": 0,
+          "resident": {
+            "calls": 952,
+            "in_range_calls": 691,
+            "in_range_shadows": 108,
+            "in_range_triangles": 3894189,
+            "nodes": 848,
+            "peak": 105080,
+            "shadows": 115,
+            "triangles": 5068274
+          },
+          "engine_primitives_peak": 2710620,
+          "engine_draw_calls_peak": 412,
+          "max_3d_primitives": 2709266,
+          "max_3d_draw_calls": 375,
+          "max_visible_calls": 233,
+          "max_shadow_calls": 142,
+          "max_canvas_calls": 37,
+          "max_3d_plus_canvas_calls": 412,
+          "water_lods": {
+            "0": {
+              "blocks": 9,
+              "faces": 87872,
+              "material": "res://shaders/island_water.gdshader"
+            },
+            "1": {
+              "blocks": 13,
+              "faces": 74390,
+              "material": "res://shaders/island_water.gdshader"
+            },
+            "2": {
+              "blocks": 53,
+              "faces": 279529,
+              "material": "res://shaders/island_water_far.gdshader"
+            }
+          },
+          "detail": {
+            "ground": {
+              "calls": 100,
+              "in_range_calls": 80,
+              "in_range_shadows": 34,
+              "in_range_triangles": 785999,
+              "nodes": 100,
+              "peak": 19450,
+              "shadows": 34,
+              "triangles": 943216
+            },
+            "water": {
+              "calls": 75,
+              "in_range_calls": 75,
+              "in_range_shadows": 0,
+              "in_range_triangles": 441791,
+              "nodes": 75,
+              "peak": 37590,
+              "shadows": 0,
+              "triangles": 441791
+            },
+            "scatter": {
+              "calls": 75,
+              "in_range_calls": 75,
+              "in_range_shadows": 14,
+              "in_range_triangles": 867236,
+              "nodes": 75,
+              "peak": 82368,
+              "shadows": 14,
+              "triangles": 867236
+            },
+            "far_trees": {
+              "calls": 114,
+              "in_range_calls": 110,
+              "in_range_shadows": 0,
+              "in_range_triangles": 1401116,
+              "nodes": 114,
+              "peak": 27160,
+              "shadows": 0,
+              "triangles": 1420092
+            }
+          }
+        },
+        "day94_station1": {
+          "frame": {
+            "n": 120,
+            "mean_ms": 1.9417,
+            "p50_ms": 1.608,
+            "p95_ms": 3.038,
+            "max_ms": 3.941,
+            "over25": 0,
+            "fps": 515.0259
+          },
+          "gpu": {
+            "n": 120,
+            "mean_ms": 1.8391,
+            "p50_ms": 1.545,
+            "p95_ms": 2.659,
+            "max_ms": 3.024,
+            "over25": 0
+          },
+          "render_cpu": {
+            "n": 120,
+            "mean_ms": 0.3545,
+            "p50_ms": 0.332,
+            "p95_ms": 0.458,
+            "max_ms": 0.727,
+            "over25": 0
+          },
+          "weather": "clear",
+          "day": 94.3125,
+          "eye": "(23200.6, 1127.503, -34793.73)",
+          "depth_m": 3.32511297521751,
+          "image": "after/day94_station1.png",
+          "colliders": 57,
+          "pending": 0,
+          "resident": {
+            "calls": 1038,
+            "in_range_calls": 703,
+            "in_range_shadows": 116,
+            "in_range_triangles": 4329714,
+            "nodes": 890,
+            "peak": 105080,
+            "shadows": 120,
+            "triangles": 5402748
+          },
+          "engine_primitives_peak": 3299819,
+          "engine_draw_calls_peak": 470,
+          "max_3d_primitives": 3298469,
+          "max_3d_draw_calls": 433,
+          "max_visible_calls": 334,
+          "max_shadow_calls": 99,
+          "max_canvas_calls": 37,
+          "max_3d_plus_canvas_calls": 470,
+          "water_lods": {
+            "0": {
+              "blocks": 11,
+              "faces": 103643,
+              "material": "res://shaders/island_water.gdshader"
+            },
+            "1": {
+              "blocks": 14,
+              "faces": 72995,
+              "material": "res://shaders/island_water.gdshader"
+            },
+            "2": {
+              "blocks": 51,
+              "faces": 268106,
+              "material": "res://shaders/island_water_far.gdshader"
+            }
+          },
+          "detail": {
+            "ground": {
+              "calls": 103,
+              "in_range_calls": 90,
+              "in_range_shadows": 32,
+              "in_range_triangles": 886503,
+              "nodes": 103,
+              "peak": 19450,
+              "shadows": 32,
+              "triangles": 966413
+            },
+            "water": {
+              "calls": 76,
+              "in_range_calls": 76,
+              "in_range_shadows": 0,
+              "in_range_triangles": 444744,
+              "nodes": 76,
+              "peak": 37056,
+              "shadows": 0,
+              "triangles": 444744
+            },
+            "scatter": {
+              "calls": 85,
+              "in_range_calls": 85,
+              "in_range_shadows": 24,
+              "in_range_triangles": 1051004,
+              "nodes": 85,
+              "peak": 55296,
+              "shadows": 24,
+              "triangles": 1051004
+            },
+            "far_trees": {
+              "calls": 114,
+              "in_range_calls": 110,
+              "in_range_shadows": 0,
+              "in_range_triangles": 1404140,
+              "nodes": 114,
+              "peak": 27160,
+              "shadows": 0,
+              "triangles": 1420092
+            }
+          }
+        },
+        "day94_station4": {
+          "frame": {
+            "n": 120,
+            "mean_ms": 1.7002,
+            "p50_ms": 1.508,
+            "p95_ms": 2.704,
+            "max_ms": 3.17,
+            "over25": 0,
+            "fps": 588.1834
+          },
+          "gpu": {
+            "n": 120,
+            "mean_ms": 1.5833,
+            "p50_ms": 1.526,
+            "p95_ms": 2.284,
+            "max_ms": 2.723,
+            "over25": 0
+          },
+          "render_cpu": {
+            "n": 120,
+            "mean_ms": 0.3206,
+            "p50_ms": 0.302,
+            "p95_ms": 0.421,
+            "max_ms": 0.486,
+            "over25": 0
+          },
+          "weather": "clear",
+          "day": 94.3125,
+          "eye": "(23559.22, 1129.582, -34518.57)",
+          "depth_m": 1.81396928026493,
+          "image": "after/day94_station4.png",
+          "colliders": 57,
+          "pending": 0,
+          "resident": {
+            "calls": 953,
+            "in_range_calls": 692,
+            "in_range_shadows": 108,
+            "in_range_triangles": 3881898,
+            "nodes": 849,
+            "peak": 105080,
+            "shadows": 115,
+            "triangles": 5055983
+          },
+          "engine_primitives_peak": 2659331,
+          "engine_draw_calls_peak": 395,
+          "max_3d_primitives": 2657981,
+          "max_3d_draw_calls": 358,
+          "max_visible_calls": 233,
+          "max_shadow_calls": 125,
+          "max_canvas_calls": 37,
+          "max_3d_plus_canvas_calls": 395,
+          "water_lods": {
+            "0": {
+              "blocks": 10,
+              "faces": 87475,
+              "material": "res://shaders/island_water.gdshader"
+            },
+            "1": {
+              "blocks": 13,
+              "faces": 71137,
+              "material": "res://shaders/island_water.gdshader"
+            },
+            "2": {
+              "blocks": 53,
+              "faces": 270888,
+              "material": "res://shaders/island_water_far.gdshader"
+            }
+          },
+          "detail": {
+            "ground": {
+              "calls": 100,
+              "in_range_calls": 80,
+              "in_range_shadows": 34,
+              "in_range_triangles": 785999,
+              "nodes": 100,
+              "peak": 19450,
+              "shadows": 34,
+              "triangles": 943216
+            },
+            "water": {
+              "calls": 76,
+              "in_range_calls": 76,
+              "in_range_shadows": 0,
+              "in_range_triangles": 429500,
+              "nodes": 76,
+              "peak": 37056,
+              "shadows": 0,
+              "triangles": 429500
+            },
+            "scatter": {
+              "calls": 75,
+              "in_range_calls": 75,
+              "in_range_shadows": 14,
+              "in_range_triangles": 867236,
+              "nodes": 75,
+              "peak": 82368,
+              "shadows": 14,
+              "triangles": 867236
+            },
+            "far_trees": {
+              "calls": 114,
+              "in_range_calls": 110,
+              "in_range_shadows": 0,
+              "in_range_triangles": 1401116,
+              "nodes": 114,
+              "peak": 27160,
+              "shadows": 0,
+              "triangles": 1420092
+            }
+          }
+        }
+      },
+      "transitions": {
+        "frames": 4829,
+        "over25": 0,
+        "max_ms": 23.265,
+        "phase": {
+          "day85_station1_switch": {
+            "n": 2291,
+            "mean_ms": 1.8419,
+            "p50_ms": 1.575,
+            "p95_ms": 3.036,
+            "max_ms": 17.418,
+            "over25": 0,
+            "fps": 542.9082,
+            "response_ms": 33.09,
+            "visit_ms": 9.911,
+            "request_day": 85.3125,
+            "source_day": 85.3125
+          },
+          "day85_station4_switch": {
+            "n": 563,
+            "mean_ms": 2.3202,
+            "p50_ms": 1.876,
+            "p95_ms": 3.736,
+            "max_ms": 14.656,
+            "over25": 0,
+            "fps": 430.9906,
+            "response_ms": 22.788,
+            "visit_ms": 6.371,
+            "request_day": 85.3125,
+            "source_day": 85.3125
+          },
+          "day94_station1_switch": {
+            "n": 1742,
+            "mean_ms": 2.4927,
+            "p50_ms": 2.387,
+            "p95_ms": 3.695,
+            "max_ms": 23.265,
+            "over25": 0,
+            "fps": 401.1734,
+            "response_ms": 29.403,
+            "visit_ms": 7.305,
+            "request_day": 94.3125,
+            "source_day": 94.3125
+          },
+          "day94_station4_switch": {
+            "n": 233,
+            "mean_ms": 2.8902,
+            "p50_ms": 1.974,
+            "p95_ms": 12.076,
+            "max_ms": 16.445,
+            "over25": 0,
+            "fps": 345.9992,
+            "response_ms": 25.138,
+            "visit_ms": 5.897,
+            "request_day": 94.3125,
+            "source_day": 94.3125
+          }
+        },
+        "stream_max_ms": {
+          "docks": 0.311,
+          "folk": 2.596,
+          "hinterland": 0.736,
+          "rivers": 2.572,
+          "scatter": 5.408,
+          "scatter_body": 0.689,
+          "scatter_filter": 0.375,
+          "scatter_regrow": 0.124,
+          "sites": 0.477,
+          "tiles": 11.652,
+          "villages": 2.533
+        },
+        "submit": {
+          "day85_station1_switch": {
+            "primitives_peak": 4384931,
+            "draw_calls_peak": 458,
+            "frames_over_primitives": 0,
+            "frames_over_calls": 0
+          },
+          "day85_station4_switch": {
+            "primitives_peak": 3186112,
+            "draw_calls_peak": 458,
+            "frames_over_primitives": 0,
+            "frames_over_calls": 0
+          },
+          "day94_station1_switch": {
+            "primitives_peak": 3775967,
+            "draw_calls_peak": 513,
+            "frames_over_primitives": 0,
+            "frames_over_calls": 0
+          },
+          "day94_station4_switch": {
+            "primitives_peak": 3299819,
+            "draw_calls_peak": 470,
+            "frames_over_primitives": 0,
+            "frames_over_calls": 0
+          }
+        }
+      }
+    }
+  },
+  "before": {
+    "cpu": {
+      "raw": "before-cpu.json",
+      "run": {
+        "exit_code": 0,
+        "elapsed_s": 14.437000000150874,
+        "timeout_s": 300,
+        "args": [
+          "--headless",
+          "--fixed-fps",
+          "60"
+        ],
+        "config": {
+          "device": "headless",
+          "gpu": false,
+          "physics_hz": 60,
+          "size": [
+            64,
+            64
+          ]
+        },
+        "engine": "Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org",
+        "warnings": []
+      },
+      "steady": {
+        "day85_station1": {
+          "n": 120,
+          "mean_ms": 2.036,
+          "p50_ms": 1.99,
+          "p95_ms": 2.76,
+          "max_ms": 2.992,
+          "over25": 0,
+          "colliders": 2901,
+          "pending": 0,
+          "resident": {
+            "calls": 2196,
+            "in_range_calls": 1831,
+            "in_range_triangles": 18425077,
+            "nodes": 2048,
+            "peak": 126488,
+            "shadows": 1250,
+            "triangles": 19805854
+          },
+          "stream": {
+            "docks": {
+              "frames": 8,
+              "max_ms": 0.004,
+              "total_ms": 0.027
+            },
+            "folk": {
+              "frames": 120,
+              "max_ms": 0.027,
+              "total_ms": 1.553
+            },
+            "hinterland": {
+              "frames": 120,
+              "max_ms": 0.223,
+              "total_ms": 8.164
+            },
+            "rivers": {
+              "frames": 120,
+              "max_ms": 0.005,
+              "total_ms": 0.293
+            },
+            "scatter": {
+              "frames": 0,
+              "max_ms": 0.0,
+              "total_ms": 0.0
+            },
+            "scatter_body": {
+              "frames": 8,
+              "max_ms": 0.061,
+              "total_ms": 0.37
+            },
+            "scatter_filter": {
+              "frames": 0,
+              "max_ms": 0.0,
+              "total_ms": 0.0
+            },
+            "scatter_regrow": {
+              "frames": 0,
+              "max_ms": 0.0,
+              "total_ms": 0.0
+            },
+            "sites": {
+              "frames": 8,
+              "max_ms": 0.036,
+              "total_ms": 0.192
+            },
+            "tiles": {
+              "frames": 120,
+              "max_ms": 0.083,
+              "total_ms": 5.926
+            },
+            "villages": {
+              "frames": 120,
+              "max_ms": 0.068,
+              "total_ms": 4.365
+            }
+          }
+        },
+        "day85_station4": {
+          "n": 120,
+          "mean_ms": 1.8053,
+          "p50_ms": 1.773,
+          "p95_ms": 2.373,
+          "max_ms": 2.817,
+          "over25": 0,
+          "colliders": 3421,
+          "pending": 0,
+          "resident": {
+            "calls": 2290,
+            "in_range_calls": 1998,
+            "in_range_triangles": 21381138,
+            "nodes": 2186,
+            "peak": 136920,
+            "shadows": 1326,
+            "triangles": 22752518
+          },
+          "stream": {
+            "docks": {
+              "frames": 7,
+              "max_ms": 0.004,
+              "total_ms": 0.023
+            },
+            "folk": {
+              "frames": 120,
+              "max_ms": 0.026,
+              "total_ms": 1.526
+            },
+            "hinterland": {
+              "frames": 120,
+              "max_ms": 0.279,
+              "total_ms": 8.668
+            },
+            "rivers": {
+              "frames": 120,
+              "max_ms": 0.007,
+              "total_ms": 0.308
+            },
+            "scatter": {
+              "frames": 0,
+              "max_ms": 0.0,
+              "total_ms": 0.0
+            },
+            "scatter_body": {
+              "frames": 7,
+              "max_ms": 0.077,
+              "total_ms": 0.401
+            },
+            "scatter_filter": {
+              "frames": 0,
+              "max_ms": 0.0,
+              "total_ms": 0.0
+            },
+            "scatter_regrow": {
+              "frames": 1,
+              "max_ms": 0.097,
+              "total_ms": 0.097
+            },
+            "sites": {
+              "frames": 7,
+              "max_ms": 0.036,
+              "total_ms": 0.163
+            },
+            "tiles": {
+              "frames": 120,
+              "max_ms": 0.1,
+              "total_ms": 6.419
+            },
+            "villages": {
+              "frames": 120,
+              "max_ms": 0.077,
+              "total_ms": 4.358
+            }
+          }
+        }
+      },
+      "transitions": {
+        "frames": 1080,
+        "over25": 11,
+        "max_ms": 501.525,
+        "phase": {
+          "day85_station1_switch": {
+            "n": 120,
+            "mean_ms": 10.424,
+            "p50_ms": 5.982,
+            "p95_ms": 9.793,
+            "max_ms": 501.525,
+            "over25": 4,
+            "visit_ms": 38.362
+          },
+          "day85_station4_switch": {
+            "n": 120,
+            "mean_ms": 2.077,
+            "p50_ms": 1.769,
+            "p95_ms": 2.511,
+            "max_ms": 16.448,
+            "over25": 0,
+            "visit_ms": 4.443
+          },
+          "switch_1": {
+            "n": 120,
+            "mean_ms": 2.1065,
+            "p50_ms": 1.118,
+            "p95_ms": 5.104,
+            "max_ms": 48.893,
+            "over25": 1,
+            "visit_ms": 42.053
+          },
+          "switch_2": {
+            "n": 120,
+            "mean_ms": 1.7269,
+            "p50_ms": 0.958,
+            "p95_ms": 2.259,
+            "max_ms": 47.356,
+            "over25": 2,
+            "visit_ms": 20.433
+          },
+          "switch_3": {
+            "n": 120,
+            "mean_ms": 2.2814,
+            "p50_ms": 1.062,
+            "p95_ms": 5.551,
+            "max_ms": 31.119,
+            "over25": 1,
+            "visit_ms": 23.193
+          },
+          "switch_4": {
+            "n": 120,
+            "mean_ms": 2.5152,
+            "p50_ms": 1.072,
+            "p95_ms": 5.086,
+            "max_ms": 83.569,
+            "over25": 2,
+            "visit_ms": 57.333
+          },
+          "walk": {
+            "n": 360,
+            "mean_ms": 2.0995,
+            "p50_ms": 1.207,
+            "p95_ms": 6.173,
+            "max_ms": 25.236,
+            "over25": 1,
+            "distance_m": 29.8451
+          }
+        },
+        "stream_max_ms": {
+          "docks": 0.431,
+          "folk": 13.943,
+          "hinterland": 0.299,
+          "rivers": 0.888,
+          "scatter": 3.607,
+          "scatter_body": 3.79,
+          "scatter_filter": 0.022,
+          "scatter_regrow": 0.066,
+          "sites": 0.935,
+          "tiles": 7.405,
+          "villages": 492.103
+        }
+      }
+    },
+    "gpu": {
+      "raw": "before-gpu.json",
+      "run": {
+        "exit_code": 0,
+        "elapsed_s": 20.812000000150874,
+        "timeout_s": 300,
+        "args": [
+          "--position",
+          "-30000,-30000",
+          "--disable-vsync"
+        ],
+        "config": {
+          "device": "NVIDIA GeForce RTX 4080",
+          "gpu": true,
+          "physics_hz": 60,
+          "size": [
+            1440,
+            810
+          ]
+        },
+        "engine": "Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org",
+        "warnings": [],
+        "renderer": "Vulkan 1.4.341 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4080"
+      },
+      "steady": {
+        "day85_station1": {
+          "frame": {
+            "n": 120,
+            "mean_ms": 4.4332,
+            "p50_ms": 4.378,
+            "p95_ms": 6.871,
+            "max_ms": 7.488,
+            "over25": 0,
+            "fps": 225.5686
+          },
+          "gpu": {
+            "n": 120,
+            "mean_ms": 4.3126,
+            "p50_ms": 4.354,
+            "p95_ms": 5.146,
+            "max_ms": 5.534,
+            "over25": 0
+          },
+          "render_cpu": {
+            "n": 120,
+            "mean_ms": 0.9253,
+            "p50_ms": 0.877,
+            "p95_ms": 1.335,
+            "max_ms": 1.569,
+            "over25": 0
+          },
+          "weather": "heavy_rain",
+          "day": 85.3125,
+          "eye": "(23200.6, 1127.503, -34793.73)",
+          "depth_m": 3.35890285885625,
+          "image": "before/day85_station1.png",
+          "colliders": 2901,
+          "pending": 0,
+          "resident": {
+            "calls": 2196,
+            "in_range_calls": 1846,
+            "in_range_triangles": 18593151,
+            "nodes": 2048,
+            "peak": 126488,
+            "shadows": 1250,
+            "triangles": 19805854
+          },
+          "engine_primitives_peak": 15297564,
+          "engine_draw_calls_peak": 1439,
+          "max_3d_primitives": 15296210,
+          "max_3d_draw_calls": 1183,
+          "max_visible_calls": 743,
+          "max_shadow_calls": 440,
+          "max_canvas_calls": 256,
+          "max_3d_plus_canvas_calls": 1439,
+          "water_lods": null,
+          "detail": {
+            "water": {
+              "calls": 74,
+              "in_range_calls": 74,
+              "in_range_triangles": 621675,
+              "nodes": 74,
+              "peak": 37255,
+              "shadows": 0,
+              "triangles": 621675
+            },
+            "scatter": {
+              "calls": 903,
+              "in_range_calls": 903,
+              "in_range_triangles": 13755688,
+              "nodes": 903,
+              "peak": 126488,
+              "shadows": 676,
+              "triangles": 13755688
+            },
+            "far_trees": {
+              "calls": 338,
+              "in_range_calls": 338,
+              "in_range_triangles": 1154340,
+              "nodes": 338,
+              "peak": 7868,
+              "shadows": 0,
+              "triangles": 1154340
+            }
+          }
+        },
+        "day85_station4": {
+          "frame": {
+            "n": 120,
+            "mean_ms": 4.9739,
+            "p50_ms": 4.807,
+            "p95_ms": 7.314,
+            "max_ms": 8.176,
+            "over25": 0,
+            "fps": 201.0485
+          },
+          "gpu": {
+            "n": 120,
+            "mean_ms": 4.888,
+            "p50_ms": 4.893,
+            "p95_ms": 5.771,
+            "max_ms": 6.11,
+            "over25": 0
+          },
+          "render_cpu": {
+            "n": 120,
+            "mean_ms": 1.0077,
+            "p50_ms": 0.987,
+            "p95_ms": 1.378,
+            "max_ms": 1.639,
+            "over25": 0
+          },
+          "weather": "heavy_rain",
+          "day": 85.3125,
+          "eye": "(23559.22, 1129.582, -34518.57)",
+          "depth_m": 1.8589880529571,
+          "image": "before/day85_station4.png",
+          "colliders": 3421,
+          "pending": 0,
+          "resident": {
+            "calls": 2290,
+            "in_range_calls": 2012,
+            "in_range_triangles": 21382658,
+            "nodes": 2186,
+            "peak": 136920,
+            "shadows": 1326,
+            "triangles": 22752518
+          },
+          "engine_primitives_peak": 18593629,
+          "engine_draw_calls_peak": 1595,
+          "max_3d_primitives": 18592275,
+          "max_3d_draw_calls": 1339,
+          "max_visible_calls": 720,
+          "max_shadow_calls": 619,
+          "max_canvas_calls": 256,
+          "max_3d_plus_canvas_calls": 1595,
+          "water_lods": null,
+          "detail": {
+            "water": {
+              "calls": 76,
+              "in_range_calls": 76,
+              "in_range_triangles": 633783,
+              "nodes": 76,
+              "peak": 37255,
+              "shadows": 0,
+              "triangles": 633783
+            },
+            "scatter": {
+              "calls": 1025,
+              "in_range_calls": 1025,
+              "in_range_triangles": 16485248,
+              "nodes": 1025,
+              "peak": 136920,
+              "shadows": 768,
+              "triangles": 16485248
+            },
+            "far_trees": {
+              "calls": 368,
+              "in_range_calls": 368,
+              "in_range_triangles": 1266720,
+              "nodes": 368,
+              "peak": 7868,
+              "shadows": 0,
+              "triangles": 1266720
+            }
+          }
+        },
+        "day94_station1": {
+          "frame": {
+            "n": 120,
+            "mean_ms": 4.9059,
+            "p50_ms": 4.836,
+            "p95_ms": 7.194,
+            "max_ms": 8.005,
+            "over25": 0,
+            "fps": 203.8345
+          },
+          "gpu": {
+            "n": 120,
+            "mean_ms": 4.8351,
+            "p50_ms": 4.836,
+            "p95_ms": 5.722,
+            "max_ms": 6.222,
+            "over25": 0
+          },
+          "render_cpu": {
+            "n": 120,
+            "mean_ms": 1.0359,
+            "p50_ms": 0.965,
+            "p95_ms": 1.465,
+            "max_ms": 1.78,
+            "over25": 0
+          },
+          "weather": "clear",
+          "day": 94.3125,
+          "eye": "(23200.6, 1127.503, -34793.73)",
+          "depth_m": 3.32511297521751,
+          "image": "before/day94_station1.png",
+          "colliders": 2901,
+          "pending": 0,
+          "resident": {
+            "calls": 2336,
+            "in_range_calls": 1986,
+            "in_range_triangles": 20930821,
+            "nodes": 2188,
+            "peak": 136920,
+            "shadows": 1332,
+            "triangles": 22143524
+          },
+          "engine_primitives_peak": 17092998,
+          "engine_draw_calls_peak": 1535,
+          "max_3d_primitives": 17091648,
+          "max_3d_draw_calls": 1277,
+          "max_visible_calls": 835,
+          "max_shadow_calls": 442,
+          "max_canvas_calls": 258,
+          "max_3d_plus_canvas_calls": 1535,
+          "water_lods": null,
+          "detail": {
+            "water": {
+              "calls": 77,
+              "in_range_calls": 77,
+              "in_range_triangles": 626573,
+              "nodes": 77,
+              "peak": 36731,
+              "shadows": 0,
+              "triangles": 626573
+            },
+            "scatter": {
+              "calls": 1012,
+              "in_range_calls": 1012,
+              "in_range_triangles": 15978008,
+              "nodes": 1012,
+              "peak": 136920,
+              "shadows": 758,
+              "triangles": 15978008
+            },
+            "far_trees": {
+              "calls": 366,
+              "in_range_calls": 366,
+              "in_range_triangles": 1264792,
+              "nodes": 366,
+              "peak": 7868,
+              "shadows": 0,
+              "triangles": 1264792
+            }
+          }
+        },
+        "day94_station4": {
+          "frame": {
+            "n": 120,
+            "mean_ms": 5.1162,
+            "p50_ms": 5.346,
+            "p95_ms": 7.36,
+            "max_ms": 8.242,
+            "over25": 0,
+            "fps": 195.4579
+          },
+          "gpu": {
+            "n": 120,
+            "mean_ms": 5.0196,
+            "p50_ms": 5.025,
+            "p95_ms": 6.05,
+            "max_ms": 6.536,
+            "over25": 0
+          },
+          "render_cpu": {
+            "n": 120,
+            "mean_ms": 0.9597,
+            "p50_ms": 0.901,
+            "p95_ms": 1.279,
+            "max_ms": 1.474,
+            "over25": 0
+          },
+          "weather": "clear",
+          "day": 94.3125,
+          "eye": "(23559.22, 1129.582, -34518.57)",
+          "depth_m": 1.81396928026493,
+          "image": "before/day94_station4.png",
+          "colliders": 3421,
+          "pending": 0,
+          "resident": {
+            "calls": 2291,
+            "in_range_calls": 2013,
+            "in_range_triangles": 21373537,
+            "nodes": 2187,
+            "peak": 136920,
+            "shadows": 1326,
+            "triangles": 22743397
+          },
+          "engine_primitives_peak": 18203492,
+          "engine_draw_calls_peak": 1567,
+          "max_3d_primitives": 18202142,
+          "max_3d_draw_calls": 1309,
+          "max_visible_calls": 720,
+          "max_shadow_calls": 589,
+          "max_canvas_calls": 258,
+          "max_3d_plus_canvas_calls": 1567,
+          "water_lods": null,
+          "detail": {
+            "water": {
+              "calls": 77,
+              "in_range_calls": 77,
+              "in_range_triangles": 624662,
+              "nodes": 77,
+              "peak": 36731,
+              "shadows": 0,
+              "triangles": 624662
+            },
+            "scatter": {
+              "calls": 1025,
+              "in_range_calls": 1025,
+              "in_range_triangles": 16485248,
+              "nodes": 1025,
+              "peak": 136920,
+              "shadows": 768,
+              "triangles": 16485248
+            },
+            "far_trees": {
+              "calls": 368,
+              "in_range_calls": 368,
+              "in_range_triangles": 1266720,
+              "nodes": 368,
+              "peak": 7868,
+              "shadows": 0,
+              "triangles": 1266720
+            }
+          }
+        }
+      },
+      "transitions": {
+        "frames": 480,
+        "over25": 7,
+        "max_ms": 391.459,
+        "phase": {
+          "day85_station1_switch": {
+            "n": 120,
+            "mean_ms": 9.1114,
+            "p50_ms": 5.387,
+            "p95_ms": 8.678,
+            "max_ms": 391.459,
+            "over25": 3,
+            "fps": 109.7523,
+            "visit_ms": 34.999
+          },
+          "day85_station4_switch": {
+            "n": 120,
+            "mean_ms": 6.7374,
+            "p50_ms": 6.712,
+            "p95_ms": 10.2,
+            "max_ms": 32.77,
+            "over25": 1,
+            "fps": 148.4261,
+            "visit_ms": 4.342
+          },
+          "day94_station1_switch": {
+            "n": 120,
+            "mean_ms": 6.6016,
+            "p50_ms": 6.01,
+            "p95_ms": 10.489,
+            "max_ms": 43.211,
+            "over25": 1,
+            "fps": 151.479,
+            "visit_ms": 7.071
+          },
+          "day94_station4_switch": {
+            "n": 120,
+            "mean_ms": 7.8155,
+            "p50_ms": 6.71,
+            "p95_ms": 13.874,
+            "max_ms": 75.138,
+            "over25": 2,
+            "fps": 127.9503,
+            "visit_ms": 4.629
+          }
+        },
+        "stream_max_ms": {
+          "docks": 0.486,
+          "folk": 10.831,
+          "hinterland": 1.136,
+          "rivers": 0.8,
+          "scatter": 2.981,
+          "scatter_body": 0.985,
+          "scatter_filter": 0.02,
+          "scatter_regrow": 0.0,
+          "sites": 0.701,
+          "tiles": 9.734,
+          "villages": 373.541
+        }
+      }
+    }
+  },
+  "regression": {
+    "phase1_sync_ms": [
+      47.53,
+      21.24,
+      17.14,
+      37.07
+    ],
+    "phase1_water_ms": [
+      316.91,
+      88.29,
+      null,
+      298.5
+    ],
+    "opening": {
+      "raw": "game_verify.json",
+      "exit_code": 0,
+      "timeout_s": 90,
+      "process_ms": 23973.455799976364,
+      "scene_load_ms": 1502.949,
+      "max_loading_frame_ms": 51.674,
+      "rays": 384,
+      "ready": true,
+      "sync_ms": [
+        21.326,
+        10.97,
+        10.728,
+        21.731
+      ],
+      "foot_error_m": [
+        0.00681938467573673,
+        0.00113818849536074,
+        0.00194346248554211,
+        0.000312246943849459
+      ],
+      "requested_day": [
+        85.3125,
+        85.3125,
+        85.3125,
+        85.3125
+      ],
+      "request_day_error": 0.0,
+      "water_ms_from_request": [
+        153.411,
+        47.447,
+        null,
+        134.365
+      ],
+      "water_wait_frames": [
+        20,
+        6,
+        0,
+        17
+      ],
+      "staged": [
+        true,
+        true,
+        false,
+        true
+      ],
+      "full_water_ms_from_request": [
+        306.014,
+        78.086,
+        null,
+        288.004
+      ],
+      "handoff_frames": [
+        20,
+        4,
+        0,
+        22
+      ],
+      "water_wait_frame_max_ms": [
+        14.946,
+        9.289,
+        0.0,
+        8.055
+      ]
+    },
+    "live": {
+      "raw": "landings.json",
+      "exit_code": 0,
+      "timeout_s": 90,
+      "process_ms": 1938.6907999869436,
+      "scene_load_ms": 1481.6,
+      "max_loading_frame_ms": 52.768,
+      "rays": 384,
+      "ready": true,
+      "sync_ms": [
+        22.189,
+        21.915,
+        20.162,
+        25.957
+      ],
+      "foot_error_m": [
+        0.00681938467573673,
+        0.00113818849536074,
+        0.00194346248554211,
+        0.000312246943849459
+      ],
+      "requested_day": [
+        85.3129583333333,
+        85.3129652777778,
+        85.3129791666667,
+        85.3129930555556
+      ],
+      "request_day_error": 0.0
+    },
+    "island": {
+      "blocks": 105,
+      "dry_mouths": 0,
+      "indices": 5971224,
+      "lakes": 30,
+      "meadow_candidates": 9,
+      "meadow_points": 9,
+      "mesh_stage_error_m": 0.246869330033633,
+      "outer_lake_points": 0,
+      "overlap": 0,
+      "single_surface_blocks": 105,
+      "transition_vertices": 8767,
+      "uncovered": 0,
+      "vertices": 1099934,
+      "wet_mouths": 49,
+      "wet_points": 700,
+      "window_stage_error_m": 6.07818026310269e-05
+    },
+    "edit": {
+      "after": {
+        "bed": 1122.1414889981,
+        "current_speed_m_s": 0.192970128896061,
+        "current_x_m_s": -0.168481971734202,
+        "current_z_m_s": -0.0940813257066355,
+        "depth": 2.29014637777459,
+        "ephemeral": false,
+        "island_body": true,
+        "lake": false,
+        "lake_id": -1,
+        "land": true,
+        "level": 1124.43163537587,
+        "natural_bed": 1125.1414889981,
+        "puddle_weight": 0.0,
+        "slope_runoff": false,
+        "source_calendar_day": 85.3125,
+        "source_snapshot": true,
+        "topsoil_saturation": 0.7527733533644,
+        "total_outflow_m3s": 13.0575021460341,
+        "wet": true,
+        "width": 17.2588686902143
+      },
+      "before": {
+        "bed": 1125.1414889981,
+        "current_speed_m_s": 0.0,
+        "current_x_m_s": 0.0,
+        "current_z_m_s": 0.0,
+        "depth": 0.0,
+        "ephemeral": false,
+        "island_body": true,
+        "lake": false,
+        "lake_id": -1,
+        "land": true,
+        "level": 1124.50996755583,
+        "natural_bed": 1125.1414889981,
+        "puddle_weight": 0.0,
+        "slope_runoff": false,
+        "source_calendar_day": 85.3125,
+        "source_snapshot": true,
+        "topsoil_saturation": 0.7527733533644,
+        "total_outflow_m3s": 13.0575021460341,
+        "wet": false,
+        "width": 0.0
+      },
+      "milliseconds": 18.891,
+      "natural_mesh_wait_ms": 4255.549,
+      "untouched_collision_delta_m": 0.0,
+      "water_mesh_covers": true
+    },
+    "hydraulic": {
+      "after": {
+        "bed": 1122.09826243939,
+        "current_speed_m_s": 0.0271304074277518,
+        "current_x_m_s": -0.0252023756192583,
+        "current_z_m_s": -0.0100448628831669,
+        "depth": 4.26316182123878,
+        "ephemeral": false,
+        "island_body": true,
+        "lake": false,
+        "lake_id": -1,
+        "land": true,
+        "level": 1126.36142426063,
+        "natural_bed": 1122.09826243939,
+        "puddle_weight": 0.0,
+        "slope_runoff": false,
+        "source_calendar_day": 85.3125,
+        "source_snapshot": true,
+        "topsoil_saturation": 0.7527733533644,
+        "total_outflow_m3s": 13.0575021460341,
+        "wet": true,
+        "width": 80.8468608787818
+      },
+      "before": {
+        "bed": 1122.09826243939,
+        "current_speed_m_s": 0.203776241109274,
+        "current_x_m_s": -0.189294811896676,
+        "current_z_m_s": -0.0754468728949505,
+        "depth": 2.38821257892414,
+        "ephemeral": false,
+        "island_body": true,
+        "lake": false,
+        "lake_id": -1,
+        "land": true,
+        "level": 1124.48647501831,
+        "natural_bed": 1122.09826243939,
+        "puddle_weight": 0.0,
+        "slope_runoff": false,
+        "source_calendar_day": 85.3125,
+        "source_snapshot": true,
+        "topsoil_saturation": 0.7527733533644,
+        "total_outflow_m3s": 13.0575021460341,
+        "wet": true,
+        "width": 17.0265694036754
+      },
+      "milliseconds": 20.6
+    },
+    "map": {
+      "bed_m": 1121.15001602698,
+      "depth_m": 3.35890285885625,
+      "label": "河道流水 · 水深 3.359 m",
+      "lake_id": -1,
+      "mapped": true,
+      "replayed_setup_with_live_pool": true,
+      "source_calendar_day": 85.3125
+    },
+    "calendar_days": [
+      72,
+      85,
+      86,
+      87,
+      94,
+      177
+    ],
+    "game_web_checks": 18,
+    "map_web_checks": 11,
+    "max_depth_error_m": 4.884981308350689e-15
+  },
+  "paged_visits": {
+    "visit": {
+      "raw": "visit.json",
+      "exit_code": 0,
+      "timeout_s": 420,
+      "process_seconds": 110.969,
+      "edit_steps": -2,
+      "plot_tilled": true,
+      "limit": 24000000,
+      "node": [
+        5760,
+        6068,
+        6069,
+        6329,
+        5760,
+        6068
+      ],
+      "evictions": [
+        0,
+        0,
+        1,
+        1,
+        2,
+        2
+      ],
+      "cached": [
+        false,
+        true,
+        false,
+        true,
+        false,
+        true
+      ],
+      "worst_frames_ms": [
+        30.287,
+        15.973,
+        27.917,
+        25.275,
+        53.526,
+        20.182
+      ]
+    },
+    "restart": {
+      "raw": "restart.json",
+      "exit_code": 0,
+      "timeout_s": 420,
+      "process_seconds": 18.734,
+      "edit_steps": -2,
+      "plot_tilled": true,
+      "limit": 24000000,
+      "node": [
+        5760,
+        6068
+      ],
+      "evictions": [
+        0,
+        0
+      ],
+      "cached": [
+        true,
+        true
+      ],
+      "worst_frames_ms": [
+        28.451,
+        14.785
+      ]
+    },
+    "slow_leave_log": [
+      "VISIT_SLOW_LEAVE 5760 55.063 ms",
+      "VISIT_SLOW_LEAVE 6069 56.252 ms",
+      "VISIT_SLOW_LEAVE 5760 85.639 ms"
+    ],
+    "same_payload_and_memory": true,
+    "restored_files": [
+      "memory",
+      "works"
+    ],
+    "regenerated_files": 29
+  },
+  "core": {
+    "forest-contacts": "pool first water 12303 / 37590 faces\n  pool LOD0 faces 37590 edges 201 flipped 0\n  pool LOD1 faces 11114 edges 201 flipped 0\n  pool LOD2 faces 3308 edges 201 flipped 0\n  lake first water 12100 / 22808 faces\n  lake LOD0 faces 22808 edges 574 flipped 0\n  lake LOD1 faces 7541 edges 574 flipped 0\n  lake LOD2 faces 5176 edges 574 flipped 0\n  narrow first water 8660 / 13722 faces\n  narrow LOD0 faces 13722 edges 25 flipped 0\n  narrow LOD1 faces 7755 edges 25 flipped 0\n  narrow LOD2 faces 7755 edges 25 flipped 0\nZIB1 contacts 14 tiles, 40706 faces, 40641 required\n67 项检查，0 项失败",
+    "stage2-scatter": "scatter\n  合成岛：21952 株（树 16423，15986 棵在林地格）；阔叶 13923、针叶 2500、灌丛 4473、石块 1056\n  远处的林子：3086 团（近处 16423 棵），树冠盖住的地面 远 / 近 = 1.02\n  开局那群主码头周围 81 块：13476 株（树 6368、灌丛 5815、苇 0、浮石 1280），每块 1.70 ms\n28 项检查，0 项失败",
+    "bg-queue": "job pool\n32 项检查，0 项失败",
+    "perf-manual": "dev_manual\n47 项检查，0 项失败"
+  },
+  "intermediate_runs": {
+    "forest-cpu": {
+      "day85_station1_switch": {
+        "n": 4255,
+        "max_ms": 48.868,
+        "over25": 1,
+        "events": [
+          [
+            24,
+            48.868,
+            {
+              "folk": 0.001,
+              "hinterland": 0.071,
+              "rivers": 0.001,
+              "scatter": 0.207,
+              "tiles": 0.016,
+              "villages": 0.015
+            },
+            {
+              "hinterland": 0.052
+            }
+          ]
+        ]
+      }
+    },
+    "trace-cpu": {
+      "day85_station1_switch": {
+        "n": 4278,
+        "max_ms": 30.281,
+        "over25": 1,
+        "events": [
+          [
+            29,
+            30.281,
+            {
+              "folk": 0.002,
+              "hinterland": 0.054,
+              "rivers": 0.001,
+              "tiles": 0.016,
+              "villages": 0.009
+            },
+            {
+              "hinterland": 0.055
+            }
+          ]
+        ]
+      }
+    },
+    "near-gpu": {
+      "day85_station1_switch": {
+        "n": 2142,
+        "max_ms": 39.348,
+        "over25": 1,
+        "events": [
+          [
+            757,
+            39.348,
+            {
+              "folk": 0.003,
+              "rivers": 0.001,
+              "tiles": 0.023,
+              "villages": 0.014
+            },
+            {
+              "hinterland": 0.265
+            }
+          ]
+        ]
+      }
+    },
+    "atlas-gpu": {
+      "day85_station1_switch": {
+        "n": 2306,
+        "max_ms": 46.425,
+        "over25": 1,
+        "events": [
+          [
+            2270,
+            46.425,
+            {
+              "folk": 0.011,
+              "hinterland": 0.08,
+              "rivers": 0.001,
+              "tiles": 0.023,
+              "villages": 0.032
+            },
+            {
+              "hinterland": 0.083
+            }
+          ]
+        ]
+      }
+    },
+    "reuse-gpu": {
+      "day85_station1_switch": {
+        "n": 2281,
+        "max_ms": 70.738,
+        "over25": 1,
+        "events": [
+          [
+            2236,
+            70.738,
+            {
+              "folk": 0.012,
+              "rivers": 0.001,
+              "tiles": 0.028,
+              "villages": 0.031
+            },
+            {
+              "hinterland": 0.2
+            }
+          ]
+        ]
+      },
+      "day85_station4_switch": {
+        "n": 575,
+        "max_ms": 28.578,
+        "over25": 1,
+        "events": [
+          [
+            3,
+            28.578,
+            {
+              "docks": 0.004,
+              "folk": 0.019,
+              "scatter_body": 0.466,
+              "sites": 0.04,
+              "villages": 0.049
+            },
+            {
+              "hinterland": 0.231
+            }
+          ]
+        ]
+      }
+    },
+    "grove-quick-failed": {
+      "sync_ms": [
+        34.282,
+        28.623,
+        32.22,
+        121.717
+      ],
+      "failures": [
+        "第 4 站完整 80 m 同步瞬移耗时 121.717 ms，超过 50 ms"
+      ]
+    },
+    "epoch-quick": {
+      "sync_ms": [
+        42.652,
+        56.292,
+        26.692,
+        53.463
+      ],
+      "failures": [
+        "第 2 站完整 80 m 同步瞬移耗时 56.292 ms，超过 50 ms",
+        "第 4 站完整 80 m 同步瞬移耗时 53.463 ms，超过 50 ms"
+      ]
+    },
+    "joined-live": {
+      "sync_ms": [
+        40.896,
+        39.718,
+        22.424,
+        49.037
+      ],
+      "failures": []
+    }
+  },
+  "probe_exit_check": {
+    "commit": "119bf0c31c72958c7ad635d1b6a6f0a98d76ec87",
+    "note": "原始无头记录保留退出时的 ObjectDB 警告。详细诊断报告一个 RefCounted。只在采样完成落盘后增加正常退树及释放等待，未调整时钟、采样窗口、实机逻辑或二进制。复查未复现警告，不能据此断言所有退出路径无泄漏。",
+    "exit-trace": {
+      "args": [
+        "--verbose",
+        "--headless",
+        "--fixed-fps",
+        "60"
+      ],
+      "exit_code": 0,
+      "timeout_s": 300,
+      "warnings": [
+        "WARNING: ObjectDB instances leaked at exit (run with --verbose for details).",
+        "Leaked instance: RefCounted:9223375634510646410"
+      ],
+      "over25": 0,
+      "max_ms": 19.822
+    },
+    "exit-cleanup": {
+      "args": [
+        "--verbose",
+        "--headless",
+        "--fixed-fps",
+        "60"
+      ],
+      "exit_code": 0,
+      "timeout_s": 300,
+      "warnings": [],
+      "over25": 0,
+      "max_ms": 18.487
+    }
+  }
+}

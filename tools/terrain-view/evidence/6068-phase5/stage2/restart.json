@@ -1,0 +1,122 @@
+{
+  "edit_steps": -2,
+  "field": [
+    2799,
+    -5800
+  ],
+  "jumps": [
+    {
+      "cached": true,
+      "evictions": 0,
+      "floor_ms": 886.332,
+      "frames": 97,
+      "generator": "586de63",
+      "loaded_ms": 728.884,
+      "node": 5760,
+      "package": {
+        "bytes": 14484637,
+        "islands": 17,
+        "parts": {
+          "lakes.tsv": 114284,
+          "lod.bin": 45830,
+          "lod.wx": 1548,
+          "resources.tsv": 84600,
+          "rivers.bin": 1763676,
+          "sites.tsv": 43946,
+          "stamp.json": 773,
+          "terrain.bin": 3781159,
+          "visit.id": 13,
+          "watershed/config.tsv": 42191,
+          "watershed/weather.bin": 9290,
+          "weather.tsv": 10459,
+          "world.json": 174811,
+          "zib": 8412057
+        }
+      },
+      "package_ms": 6.226,
+      "peak_bytes": 14484637,
+      "seconds": {
+        "body_cpu_sum": 23.27,
+        "generate": 22.92,
+        "lod": 0.0,
+        "native_hydro": 2.21,
+        "native_layout": 1.83,
+        "native_terrain": 2.67,
+        "projection": 0.3,
+        "settlements": 0.33,
+        "write": 0.84
+      },
+      "visit_bytes": 14484637,
+      "where": "主码头 #1",
+      "worst_frame_ms": 28.451,
+      "worst_request_jump_stage": "3/2"
+    },
+    {
+      "cached": true,
+      "evictions": 0,
+      "explicit_save_ms": 101.485,
+      "floor_ms": 50.655,
+      "frames": 4,
+      "loaded_ms": 14.785,
+      "node": 6068,
+      "package_ms": 14.785,
+      "peak_bytes": 14484637,
+      "retirement_frame_ms": 35.471,
+      "visit_bytes": 14484637,
+      "where": "主码头 #1",
+      "worst_frame_ms": 14.785,
+      "worst_request_jump_stage": "3/0"
+    }
+  ],
+  "limit": 24000000,
+  "payload": {
+    "lakes.tsv": "32a4856244c681a4597bdfd70ca4d73246a0547b0ba0cf65e460aea05e50c318",
+    "lod.bin": "aca7e7e0a122f8fe1f995d9527b4d68bde3853b57e4bea7d328d46255ecbdafc",
+    "lod.wx": "d88c5ddf4cfe4afdd7ca662cdd3242df3c3d172064c5cc490caaeb5892df6aa9",
+    "resources.tsv": "6c4b17679d78f316cf924f4b753e430640b95b5c5b4e44f8af62a210aba79ffc",
+    "rivers.bin": "b6ccd60ef09b9bb6ac6ffb3440a6677eedda0a33dd37ce9afb9e2b6f92194871",
+    "sites.tsv": "9cff872169de425f17dd1c3e1ae8e28541a6490993f62682b5de9dfe2d47ee68",
+    "terrain.bin": "9e0bb256eef6cc1f096b8881c08de8669d753f34fe768c70de63db4a5541f79f",
+    "visit.id": "27bfee53795b1cd3ade9d7234d3f8ba805d02e77f912a8dbcc104b18f92e6b18",
+    "watershed/config.tsv": "d4ec35a3c570505300bca4f86a94a50d1530a8ff15b752494c5dab7645a3116e",
+    "watershed/island-0.zib": "c7e82c522e25978c1f1b667d43159fa486b593dad4680f2ac3075f58a5de6f3f",
+    "watershed/island-1.zib": "5f5ee3d1a87ed439f8e94c33deb75a288dae598c0f24c61e9558e495f9cf9665",
+    "watershed/island-10.zib": "e9f6e0352a8aaa73daa56ae362f79604aef6ee66f6cf2a23dbfd54baa1fee188",
+    "watershed/island-11.zib": "d18889a5808a7201b6f7d1409ec99c9d3590089c745b383974e54dfcc9a567ed",
+    "watershed/island-12.zib": "99401dca2bcedf99799f87af8960145b2b820c7bfbc87156e385e3a429637a70",
+    "watershed/island-13.zib": "ff4d9df62617d9e25315d0cf8779ab3b3cbb84fcac63152630e6141d785f29f3",
+    "watershed/island-14.zib": "1b44713b5097bd5130465a15181ab875bceb9533610a0a5d3c1f2a961134e77f",
+    "watershed/island-15.zib": "9bae2710c406c0a05b5fc517f01d833995b0fa12ea392008d8cdd27e0b15e9e8",
+    "watershed/island-16.zib": "ebde33615f18cfc3aec41a3c15456d542541c4a72713c1db1956afb780cc0868",
+    "watershed/island-2.zib": "0074f87e93c7c549f1a9f39c63ed253cfa8b7d322e3ac5931317c66ffce10a6b",
+    "watershed/island-3.zib": "19e511bec72451effb4db41952fad39e79f0c10385d2a57a588dd4f4319bfad9",
+    "watershed/island-4.zib": "b0e68ccd963c6b0dae9fa054df2a26636adaafae441d88ce4f1d78663894b379",
+    "watershed/island-5.zib": "e8d18386152c4187a9e463fbcaf0308f720c263d9aff57c0dd4f5d6e7757ba36",
+    "watershed/island-6.zib": "8ba077bfe093325b5d0575eeb59f502f7441dca0b44498898bea73ae0dbdf99c",
+    "watershed/island-7.zib": "2e7af78354e7f453bd469e977d898bd15ebbd73f43fc2a8fb25edbb8d89cbbbd",
+    "watershed/island-8.zib": "4b38e53af7f882a2998812ec3ec21bc979fed330ca90781ed527f620e3e911ad",
+    "watershed/island-9.zib": "1ba445391c9e502ff1a0734a9c1387f1d1a2dd3e7764c63cccb94c85cec43d6a",
+    "watershed/weather.bin": "3010adac66aeba2d701cb06d3b6e07aaa62c7c4b071baa31dad099e094363c5c",
+    "weather.tsv": "d07f402981539aa6440431207dd3e31d3fd3f226faa15754c028ad6ecfa91a14",
+    "world.json": "a5381923882f7c7f82bfdeaaa1ade31f5728cf27cf7114b62273acf98c749dfb"
+  },
+  "plot_tilled": true,
+  "preserved_during_eviction": {
+
+  },
+  "probe": [
+    -14490.75,
+    6998.75
+  ],
+  "restart": true,
+  "saved": {
+    "memory": {
+      "bytes": 89375,
+      "sha256": "0c81416b015df9b2041c6bbc5e0dc0cb802df3b35b406e11319da0df9a70823c"
+    },
+    "works": {
+      "bytes": 167,
+      "sha256": "d3363c379549901d927f9b9ad3b442cfde6b8ab0e6002213cab758b4a7a64fd3"
+    }
+  }
+}

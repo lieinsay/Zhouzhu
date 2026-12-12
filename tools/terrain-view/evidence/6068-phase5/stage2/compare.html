@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>精修阶段 2 · 6068 群 1 号岛实机对照</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,"Microsoft YaHei UI",sans-serif;background:#101b20;color:#e9f0f2}
+body{margin:auto;max-width:1940px;padding:2.5vw}header,section{margin:0 auto 2rem}
+header{border-bottom:1px solid #3e5159;padding-bottom:.75rem}
+h1{font-size:clamp(1.5rem,3vw,2.4rem);letter-spacing:.03em;margin:.4em 0}
+small,a{color:#99ded0}p,figcaption{color:#c2d0d6;font-size:.95rem;line-height:1.7}
+h2{font-weight:550;font-size:1.18rem;margin:.5rem 0} .pair{display:grid;grid-template-columns:repeat(2,1fr);gap:.9rem}
+figure{margin:0}img{display:block;width:100%;height:auto;cursor:zoom-in}figcaption{margin:0 0 .4rem;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2em}
+b{color:#edf4f6}.new{color:#99ded0}a:focus-visible{outline:2px solid #99ded0}
+@media(max-width:850px){.pair{grid-template-columns:1fr}}
+</style>
+<header>
+<small>6068 群 · 1 号岛　/　精修阶段 2　/　实机性能验收</small>
+<h1>同机位水岸对照</h1>
+<p>Godot 4.4.1 · Vulkan Forward+ · RTX 4080 · 1440 × 810。每组连续采集 120 帧，保留水侧抗锯齿、天气和界面。点击图片打开原图。</p>
+<p>下方列出整帧提交图元与绘制次数峰值，以及墙钟帧时间 p95。天空、雨丝与草木的动画相位可能不同。<a href="perf.json">读取实测记录</a></p>
+</header>
+<main>
+<section><h2>第 85 天 · 大雨　/　Alt+1 深潭　<small>观测水深 3.359 m</small></h2><div class="pair">
+<figure><figcaption><b class="">精修阶段 1</b><span>15,297,564 图元 · 1439 次绘制 · p95 6.87 ms</span></figcaption>
+<a href="before/day85_station1.png"><img width="1440" height="810" src="before/day85_station1.png" alt="精修阶段 1 第 85 天 深潭实机图"></a></figure>
+<figure><figcaption><b class="new">精修阶段 2</b><span>3,186,112 图元 · 458 次绘制 · p95 3.32 ms</span></figcaption>
+<a href="after/day85_station1.png"><img width="1440" height="810" src="after/day85_station1.png" alt="精修阶段 2 第 85 天 深潭实机图"></a></figure>
+</div></section>
+<section><h2>第 85 天 · 大雨　/　Alt+4 入湖口　<small>观测水深 1.859 m</small></h2><div class="pair">
+<figure><figcaption><b class="">精修阶段 1</b><span>18,593,629 图元 · 1595 次绘制 · p95 7.31 ms</span></figcaption>
+<a href="before/day85_station4.png"><img width="1440" height="810" src="before/day85_station4.png" alt="精修阶段 1 第 85 天 入湖口实机图"></a></figure>
+<figure><figcaption><b class="new">精修阶段 2</b><span>2,710,620 图元 · 412 次绘制 · p95 2.83 ms</span></figcaption>
+<a href="after/day85_station4.png"><img width="1440" height="810" src="after/day85_station4.png" alt="精修阶段 2 第 85 天 入湖口实机图"></a></figure>
+</div></section>
+<section><h2>第 94 天 · 晴天　/　Alt+1 深潭　<small>观测水深 3.325 m</small></h2><div class="pair">
+<figure><figcaption><b class="">精修阶段 1</b><span>17,092,998 图元 · 1535 次绘制 · p95 7.19 ms</span></figcaption>
+<a href="before/day94_station1.png"><img width="1440" height="810" src="before/day94_station1.png" alt="精修阶段 1 第 94 天 深潭实机图"></a></figure>
+<figure><figcaption><b class="new">精修阶段 2</b><span>3,299,819 图元 · 470 次绘制 · p95 3.04 ms</span></figcaption>
+<a href="after/day94_station1.png"><img width="1440" height="810" src="after/day94_station1.png" alt="精修阶段 2 第 94 天 深潭实机图"></a></figure>
+</div></section>
+<section><h2>第 94 天 · 晴天　/　Alt+4 入湖口　<small>观测水深 1.814 m</small></h2><div class="pair">
+<figure><figcaption><b class="">精修阶段 1</b><span>18,203,492 图元 · 1567 次绘制 · p95 7.36 ms</span></figcaption>
+<a href="before/day94_station4.png"><img width="1440" height="810" src="before/day94_station4.png" alt="精修阶段 1 第 94 天 入湖口实机图"></a></figure>
+<figure><figcaption><b class="new">精修阶段 2</b><span>2,659,331 图元 · 395 次绘制 · p95 2.70 ms</span></figcaption>
+<a href="after/day94_station4.png"><img width="1440" height="810" src="after/day94_station4.png" alt="精修阶段 2 第 94 天 入湖口实机图"></a></figure>
+</div></section>
+</main>
+</html>
