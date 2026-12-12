@@ -42,20 +42,27 @@ Ref<ArrayMesh> ring_mesh(const std::vector<double> &p_radii, int p_segments, boo
     PackedVector3Array vertices, normals;
     PackedInt32Array indices;
     const Vector3 n = p_down ? Vector3(0, -1, 0) : Vector3(0, 1, 0);
-    vertices.push_back(Vector3());
-    normals.push_back(n);
+    const int64_t rings = int64_t(p_radii.size());
+    vertices.resize(1 + rings * p_segments);
+    normals.resize(vertices.size());
+    indices.resize((2 * rings - 1) * p_segments * 3);
+    Vector3 *position = vertices.ptrw();
+    Vector3 *normal = normals.ptrw();
+    int32_t *index = indices.ptrw();
+    *position++ = Vector3();
+    *normal++ = n;
     for (double r : p_radii) {
         for (int k = 0; k < p_segments; k++) {
             const double a = 2.0 * PI * k / p_segments;
-            vertices.push_back(Vector3(real_t(r * std::cos(a)), 0.0f, real_t(r * std::sin(a))));
-            normals.push_back(n);
+            *position++ = Vector3(real_t(r * std::cos(a)), 0.0f, real_t(r * std::sin(a)));
+            *normal++ = n;
         }
     }
     auto ring = [p_segments](int i, int k) { return 1 + i * p_segments + (k % p_segments); };
     auto tri = [&](int a, int b, int c) {
-        indices.push_back(a);
-        indices.push_back(p_down ? c : b);
-        indices.push_back(p_down ? b : c);
+        *index++ = a;
+        *index++ = p_down ? c : b;
+        *index++ = p_down ? b : c;
     };
     for (int k = 0; k < p_segments; k++) {
         tri(0, ring(0, k), ring(0, k + 1)); // 从上往下看（x 右、z 下）顺时针，同云带顶

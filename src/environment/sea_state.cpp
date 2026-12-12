@@ -37,11 +37,10 @@ SeaWaves sea_waves(double p_wind_ms, double p_storm, const SeaWaveRules &p_rules
 
 void bake_wave_normals(int p_size, uint32_t p_seed, std::vector<uint8_t> &r_rgba) {
     const int n = std::max(8, p_size);
-    struct Wave {
-        double kx, kz, amp, phase;
-    };
     // 几十道整数波数的余弦：波数 3–40，方向各处都有，振幅 ∝ |k|^−1.6（长的浪高、短的碎）；整数波数所以可平铺
-    std::vector<Wave> waves;
+    std::vector<double> h(size_t(n) * size_t(n)), gx(h.size()), gz(h.size());
+    struct Sample { double height, dx, dz; };
+    std::vector<Sample> period(static_cast<size_t>(n));
     Rng rng(0x5EA5EAull ^ uint64_t(p_seed));
     const int count = 36;
     for (int i = 0; i < count; i++) {
@@ -52,29 +51,34 @@ void bake_wave_normals(int p_size, uint32_t p_seed, std::vector<uint8_t> &r_rgba
             kx = 1;
         }
         const double k = std::hypot(double(kx), double(kz));
-        waves.push_back({ double(kx), double(kz), std::pow(k, -1.6), rng.uniform(0.0, 2.0 * PI) });
-    }
-    std::vector<double> h(size_t(n) * size_t(n)), gx(h.size()), gz(h.size());
-    double h_lo = 1e9, h_hi = -1e9, g_max = 1e-9;
-    for (int j = 0; j < n; j++) {
-        for (int i = 0; i < n; i++) {
-            const double x = double(i) / double(n), z = double(j) / double(n);
-            double hv = 0.0, dx = 0.0, dz = 0.0;
-            for (const Wave &w : waves) {
-                const double t = 2.0 * PI * (w.kx * x + w.kz * z) + w.phase;
-                hv += w.amp * std::cos(t);
-                const double s = -w.amp * std::sin(t) * 2.0 * PI;
-                dx += s * w.kx;
-                dz += s * w.kz;
-            }
-            const size_t k = size_t(j) * size_t(n) + size_t(i);
-            h[k] = hv;
-            gx[k] = dx;
-            gz[k] = dz;
-            h_lo = std::min(h_lo, hv);
-            h_hi = std::max(h_hi, hv);
-            g_max = std::max(g_max, std::max(std::abs(dx), std::abs(dz)));
+        const double amp = std::pow(k, -1.6);
+        const double phase = rng.uniform(0.0, 2.0 * PI);
+        // kx 和 kz 都是整数。每道波在 n × n 纹素上只有 n 个相位，
+        // (kx * x + kz * z) mod n 直接索引，保留原来的叠加次序和解析斜率。
+        for (int p = 0; p < n; p++) {
+            const double t = 2.0 * PI * (double(p) / n) + phase;
+            const double s = -amp * std::sin(t) * 2.0 * PI;
+            period[p] = { amp * std::cos(t), s * kx, s * kz };
         }
+        const int step = (kx % n + n) % n;
+        for (int row = 0; row < n; row++) {
+            int p = int((int64_t(kz) * row % n + n) % n);
+            size_t at = size_t(row) * n;
+            for (int col = 0; col < n; col++, at++) {
+                const Sample &v = period[p];
+                h[at] += v.height;
+                gx[at] += v.dx;
+                gz[at] += v.dz;
+                p += step;
+                if (p >= n) p -= n;
+            }
+        }
+    }
+    double h_lo = 1e9, h_hi = -1e9, g_max = 1e-9;
+    for (size_t k = 0; k < h.size(); k++) {
+        h_lo = std::min(h_lo, h[k]);
+        h_hi = std::max(h_hi, h[k]);
+        g_max = std::max(g_max, std::max(std::abs(gx[k]), std::abs(gz[k])));
     }
     r_rgba.assign(size_t(n) * size_t(n) * 4, 0);
     auto byte = [](double p_v) { return uint8_t(std::clamp(int(std::lround(p_v * 255.0)), 0, 255)); };
