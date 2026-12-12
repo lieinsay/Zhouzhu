@@ -626,9 +626,30 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
         std::vector<double> cuts{a,c};const double fine=step*.5;
         for(double s=origin+std::ceil((std::min(a,c)-origin)/fine)*fine;s<std::max(a,c)-1e-6;s+=fine)if(s>std::min(a,c)+1e-6)cuts.push_back(s);
         std::sort(cuts.begin(),cuts.end());
-        for(size_t k=1;k<cuts.size();k++) {
-            const double s0=cuts[k-1],s1=cuts[k],y0=yu+(yv-yu)*(s0-a)/(c-a),y1=yu+(yv-yu)*(s1-a)/(c-a);
-            const auto r0=range(s0,y0),r1=range(s1,y1);
+        // 同一条已绘制的底边上只合并向岛内翘的遮缝面。仍核对每个最细折点：
+        // 上沿至少覆盖原包络，且不得越过真实地表。坡陡或壳薄时保留逐段封口。
+        std::vector<std::pair<double,double>> strip;
+        for (double s:cuts) strip.push_back(range(s,yu+(yv-yu)*(s-a)/(c-a)));
+        bool merge=has_body(island) && cuts.size()>2;
+        if (merge) {
+            double lift=0.;
+            for (size_t j=0;j<cuts.size();++j) {
+                const double t=(cuts[j]-cuts.front())/(cuts.back()-cuts.front());
+                lift=std::max(lift,strip[j].second-((1.-t)*strip.front().second+t*strip.back().second));
+            }
+            for (size_t j=0;j<cuts.size();++j) {
+                const double t=(cuts[j]-cuts.front())/(cuts.back()-cuts.front());
+                if ((1.-t)*strip.front().second+t*strip.back().second+lift>at_edge(cuts[j]).top-.025) merge=false;
+            }
+            if (merge) {
+                strip.front().second+=lift;
+                strip.back().second+=lift;
+            }
+        }
+        for(size_t k=merge ? cuts.size()-1 : 1;k<cuts.size();k++) {
+            const size_t first=merge ? 0 : k-1;
+            const double s0=cuts[first],s1=cuts[k];
+            const auto r0=strip[first],r1=strip[k];
             auto vertex=[&](double s,double y){return b.vertex(float((along_z?u.x:s)-mesh.origin_x),float(y),float((along_z?s:u.z)-mesh.origin_z),0,-1,0,UNDERSIDE);};
             const int a0=vertex(s0,r0.first),a1=vertex(s1,r1.first),c1=vertex(s1,r1.second),c0=vertex(s0,r0.second);
             b.triangle(a0,a1,c1,false);b.triangle(a0,c1,c0,false);b.triangle(a0,c1,a1,false);b.triangle(a0,c0,c1,false);
@@ -1184,8 +1205,14 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                     // 翘多高按格距放（相邻两块插值的差随跨度长），但不高过这里的岛体厚度，免得从地面上戳出来
                     const float ya = float(rendered_bottom(e.ai, e.aj)), yb = float(rendered_bottom(e.bi, e.bj));
                     if(p_terrain.get_grid().source_landscape) {
+                        // 无崖内陆块的底壳本身就是四格一片，共用同一条底边。
+                        const int stride=p_holes.empty() && has_body(at(e.ai,e.aj).island) ? bottom_stride : 1;
+                        if ((e.ai==e.bi ? e.aj : e.ai)%stride) continue;
+                        const int bi=e.ai+(e.bi-e.ai)*stride,bj=e.aj+(e.bj-e.aj)*stride;
+                        const auto end=node(bi,bj);
                         bottom_border({mesh.origin_x+bottom_pos[ka*3],mesh.origin_z+bottom_pos[ka*3+2]},
-                                {mesh.origin_x+bottom_pos[kb*3],mesh.origin_z+bottom_pos[kb*3+2]},ya,yb,at(e.ai,e.aj).island);
+                                {mesh.origin_x+bottom_pos[end*3],mesh.origin_z+bottom_pos[end*3+2]},ya,
+                                rendered_bottom(bi,bj),at(e.ai,e.aj).island);
                         continue;
                     }
                     const float reach = float(2.0 + step * bottom_stride);
