@@ -375,7 +375,9 @@ void Villagers::bring_up(bool p_refound) {
         }
     }
     bodies.resize(s.people.size());
-    for (int k = 0; k < int(s.people.size()) && (!progressive || k < BODIES_PER_TICK); k++) {
+    // 分帧模式连第一个模型也交给物理步。账本展开之后同帧再造一人，
+    // 会与下一次物理步的首批模型、地面碰撞树叠在同一次画面更新里。
+    for (int k = 0; !progressive && k < int(s.people.size()); k++) {
         build_body(bodies[size_t(k)], s.people[size_t(k)], k);
         place_body(bodies[size_t(k)], s.people[size_t(k)], 0.0);
     }

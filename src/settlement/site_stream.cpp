@@ -453,6 +453,9 @@ void SiteStream::step(uint64_t p_deadline_usec) {
         best_d = d;
     }
     if (best >= 0) {
+        // 展开远处账本不可中断。碰撞树已经占满本帧挂载预算时，把导航格留到下帧。
+        const auto *spent=world->get_meter().frame(Engine::get_singleton()->get_process_frames());
+        if (spent && spent->usec[size_t(StreamChannel::TILES)]>=uint64_t(mount_budget_usec)) return;
         villages[best]->set_folk(true, per_house, max_folk, navs[best].nav, true);
         navs.erase(best);
     }
