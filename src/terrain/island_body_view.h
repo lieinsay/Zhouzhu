@@ -39,11 +39,10 @@ struct IslandBodyCurrent {
     int reach = -1;
 };
 
-bool island_body_is_lake(const skyisle::island::ContinuousSurfaceSample &p_surf);
 struct IslandBodyWaterReading {
     double stage=0., depth=0., signed_depth=0.;
     bool has_source=false;
-    int lake=-1; // 胜出的等势湖面且其湖盆权重占优，否则为河道或过渡。
+    int lake=-1; // 源求解器返回的连通静水湖号。河流、过渡和露地为 -1。
 };
 IslandBodyWaterReading island_body_water_at(const IslandBodySnapshot &p_snap,double p_x,double p_z,
         const skyisle::island::ContinuousSurfaceSample &p_surface,double p_bed);

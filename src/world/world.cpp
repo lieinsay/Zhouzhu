@@ -1093,6 +1093,7 @@ Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
         out["source_snapshot"]=true; out["island_body"]=true; out["source_calendar_day"]=s->calendar_day;
         out["bed"]=bed; out["natural_bed"]=sf.ground_y; out["level"]=level; out["land"]=land;
         out["depth"]=depth; out["wet"]=wet; out["lake"]=lake && wet; out["ephemeral"]=ephemeral; out["slope_runoff"]=false;
+        out["lake_id"]=wet ? water.lake : -1;
         out["current_x_m_s"]=current.vx; out["current_z_m_s"]=current.vz;
         out["current_speed_m_s"]=std::hypot(current.vx,current.vz); out["width"]=current.width;
         out["topsoil_saturation"]=s->water.topsoil_saturation;

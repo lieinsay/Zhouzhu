@@ -8073,6 +8073,20 @@ void test_island_body_view() {
         if (s.land && s.rockwall>0 && soil_depth_at(t,v[0],v[2])==0.) {hard=true;break;}
     }
     check(switched && deep && hard,"真实源档跨日山溪、常年深潭与零覆土硬岩");
+    int submerged_stations=0, mismatched=0;
+    for (const auto &reach:body->reaches) if (reach.into_lake>=0) {
+        for (const auto &st:reach.stations) {
+            const auto sf=body->sample_surface(st.x,st.z);
+            if (sf.chan_valley_w<=sf.lake_basin_w) continue;
+            int32_t owner=-1;
+            const auto v=body->evaluate_continuous_water(st.x,st.z,sf,wet->water,&owner);
+            if (owner!=reach.into_lake || v.second<ISLAND_BODY_WET_DEPTH_M) continue;
+            ++submerged_stations;
+            const auto live=island_body_water_at(*wet,st.x,st.z,sf,sf.ground_y);
+            if (live.lake!=owner || live.stage!=wet->water.lake_stage_m[owner] || t.sample(st.x,st.z).stream) ++mismatched;
+        }
+    }
+    check(submerged_stations>0 && mismatched==0,"河谷地形权重占优的淹没河口仍完全服从源湖号和静水位");
     const auto storm_creek = named["narrow"].front();
     check(recession->water.total_outflow_m3s>0. && recession->water.runoff_factor<wet->water.runoff_factor &&
           depth(*recession,storm_creek.x,storm_creek.z)<depth(*wet,storm_creek.x,storm_creek.z),

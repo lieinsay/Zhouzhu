@@ -288,7 +288,7 @@ TerrainSample WorldTerrain::sample_raw(double p_x, double p_z, bool p_query_stre
             const double sat=std::clamp(ib->water.topsoil_saturation,0.,1.);
             const double drain=(sf.surface_mat==skyisle::island::SUB_TALUS || (s.rockwall>0 && rock>0.65)) ? 0.5 : 1.;
             s.rain_site={float(drain),island_body_puddle_weight(sf,0.,1.),float(sf.reach_n_m),float(sf.reach_s_m),
-                s.island,sf.reach_id,sf.ground_y,island_body_is_lake(sf)};
+                s.island,sf.reach_id,sf.ground_y};
             s.runoff_wetness=float(smooth01((sat-0.20)/0.80)*drain);
             // 地皮不消费 stream。只有合格的平坦残积土还须查水位以排除 Tier-1。
             const float dry_weight=island_body_puddle_weight(sf,0.,sat);

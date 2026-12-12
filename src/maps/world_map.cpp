@@ -359,6 +359,7 @@ Dictionary WorldMap::get_water_reading(double x,double z) const {
         const bool lake=water.lake>=0;
         const bool ephemeral=!lake && sf.reach_id>=0 && s->body->reaches[sf.reach_id].is_ephemeral;
         result["bed_m"]=bed; result["depth_m"]=depth; result["mapped"]=wet;
+        result["lake_id"]=wet ? water.lake : -1;
         result["source_calendar_day"]=s->calendar_day;
         const String label=lake ? String(U"湖盆蓄水") : ephemeral ? String(U"暴雨临时山溪") : String(U"河道流水");
         result["label"]=wet ? vformat(String(U"%s · 水深 %s m"),label,String::num(depth,3)) :

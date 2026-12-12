@@ -61,7 +61,6 @@ struct TerrainRainSite {
     float drain=0.f, puddle_capacity=0.f, reach_cross=0.f, reach_arc=0.f;
     int island=-1, reach=-1;
     double natural_top=0.;
-    bool lake=false;
 };
 
 struct TerrainSample {

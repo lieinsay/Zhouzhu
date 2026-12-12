@@ -418,10 +418,6 @@ std::shared_ptr<const IslandBodySnapshot> solve_island_body_snapshot(std::shared
     return s;
 }
 
-bool island_body_is_lake(const isl::ContinuousSurfaceSample &p_surf) {
-    return p_surf.lake_id>=0 && p_surf.lake_basin_w>=p_surf.chan_valley_w;
-}
-
 IslandBodyWaterReading island_body_water_at(const IslandBodySnapshot &s,double x,double z,
         const isl::ContinuousSurfaceSample &sf,double bed) {
     if (!sf.land) return {};
@@ -430,9 +426,8 @@ IslandBodyWaterReading island_body_water_at(const IslandBodySnapshot &s,double x
     // 无源时 -25 是协议哨兵，不是可被挖掘接触到的水位。
     if (signed_depth==-25. && stage==sf.ground_y-25.) return {};
     const double depth=stage-bed;
-    const bool lake=wet_lake>=0 && std::abs(stage-s.water.lake_stage_m[wet_lake])<=1e-4 &&
-        (bed<sf.ground_y || sf.lake_basin_w>=sf.chan_valley_w);
-    return {stage,std::max(0.,depth),depth,true,lake ? wet_lake : -1};
+    // 源求解器已按分水梁、实床和当刻水位判定连通。淹没的谷地依然可以是湖湾。
+    return {stage,std::max(0.,depth),depth,true,depth>0. ? wet_lake : -1};
 }
 
 bool island_body_may_be_wet(const IslandBodySnapshot &s,double x,double z,double bed) {
