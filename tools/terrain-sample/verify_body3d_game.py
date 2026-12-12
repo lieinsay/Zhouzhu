@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 
-from prepare_body3d_game import OUTPUT, ROOT, WORK
+from prepare_body3d_game import PHASE1, ROOT, WORK
 
 
 def status_seed42():
@@ -22,22 +22,23 @@ def status_seed42():
         raise RuntimeError("正式 seed42 包存在改动，不能通过独立样板验收")
 
 
-def verify_calendar(data):
-    """同一验收位置逐日比对网页原生水情、场景点查和 M 地图，避免只检查时间标签。"""
+def verify_calendar(data, work=WORK):
+    output = work / "game/groups/6068"
+    # 同一验收位置逐日比对网页原生水情、场景点查和 M 地图。
     sys.path.insert(0, str(ROOT / "extern/skyisle-gen"))
     import skyisle_gen
-    skyisle_gen.__path__.insert(0, str(WORK / "native"))
+    skyisle_gen.__path__.insert(0, str(work / "native"))
     from skyisle_gen import _core
     from skyisle_gen.cli import _ctx_from_run
     from skyisle_gen.web.body3d_views import find_zib_entry, registered_points, water_at_date
 
-    ctx = _ctx_from_run(str(WORK / "web/seed42-body3d"))
-    info = find_zib_entry(ctx, dict(json.loads((WORK / "sources.json").read_bytes()), root=WORK), 6068, 1)
-    survey = json.loads((OUTPUT / "terrain_review.json").read_bytes())
+    ctx = _ctx_from_run(str(work / "web/seed42-body3d"))
+    info = find_zib_entry(ctx, dict(json.loads((work / "sources.json").read_bytes()), root=work), 6068, 1)
+    survey = json.loads((output / "terrain_review.json").read_bytes())
     raw = info["zib_path"].read_bytes()
     if (hashlib.sha256(raw).hexdigest() != survey["source_sha256"] or
-            raw != (OUTPUT / "watershed/island-1.zib").read_bytes() or
-            info["weather_path"].read_bytes() != (OUTPUT / "watershed/weather.bin").read_bytes()):
+            raw != (output / "watershed/island-1.zib").read_bytes() or
+            info["weather_path"].read_bytes() != (output / "watershed/weather.bin").read_bytes()):
         raise ValueError("网页与游戏样板的岛体或天气不一致")
     body, _ = _core.IslandBody3D.deserialize_zib1(raw)
     points = registered_points(info["entry"], body, info["zib_path"])
@@ -62,17 +63,16 @@ def verify_calendar(data):
             data["ok"] = False
 
 
-def capture_banks(godot: Path) -> int:
+def capture_banks(godot: Path, work: Path) -> int:
     """与 game/tests/water_view_e2e.gd 一样在屏外使用生产渲染器。"""
-    folder = WORK / "banks"
+    output = work / "game/groups/6068"
+    folder = work / "banks"
     folder.mkdir(exist_ok=True)
     command = [str(godot), "--path", "game", "--position", "-30000,-30000", "--resolution", "1440x810",
                "--log-file", (folder / "godot.log").as_posix(), "--script", "res://terrain_review/capture_body3d_banks.gd",
-               "--", f"--terrain-package={OUTPUT.as_posix()}", f"--bank-output={folder.as_posix()}"]
+               "--", f"--terrain-package={output.as_posix()}", f"--bank-output={folder.as_posix()}"]
     flags = 0
     if os.name == "nt":
-        import ctypes
-        ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002)
         flags = subprocess.CREATE_NO_WINDOW
     start = time.monotonic()
     log = folder / "console.log"
@@ -93,21 +93,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", type=Path, default=Path("D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe"))
     parser.add_argument("--banks", action="store_true", help="仅运行屏外 GPU 岸边定点拍摄")
+    parser.add_argument("--phase1", action="store_true", help="验收阶段一独立样板，报告单独存放")
     args = parser.parse_args()
+    work = PHASE1 if args.phase1 else WORK
+    output = work / "game/groups/6068"
+    if os.name == "nt":
+        import ctypes
+        ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002)
     status_seed42()
-    report = WORK / "game_verify_report.json"
-    log = WORK / "game_verify.log"
-    if not (OUTPUT / "terrain_review.json").is_file():
+    report = work / "game_verify_report.json"
+    log = work / "game_verify.log"
+    if not (output / "terrain_review.json").is_file():
         raise FileNotFoundError("先运行 prepare_body3d_game.py")
     if args.banks:
-        return capture_banks(args.godot)
+        return capture_banks(args.godot, work)
     report.write_text("{}", encoding="utf-8")
     before = time.perf_counter()
     command = [str(args.godot), "--headless", "--path", "game", "--log-file", log.as_posix(),
-               "res://terrain_review/terrain_sample.tscn", "--", f"--terrain-package={OUTPUT.as_posix()}",
+               "res://terrain_review/terrain_sample.tscn", "--", f"--terrain-package={output.as_posix()}",
                f"--body3d-verify={report.as_posix()}"]
     try:
-        with (WORK / "game_verify_console.log").open("wb") as console:
+        with (work / "game_verify_console.log").open("wb") as console:
             result = subprocess.run(command, cwd=ROOT, stdout=console, stderr=subprocess.STDOUT, timeout=90)
         code = result.returncode
     except subprocess.TimeoutExpired:
@@ -115,10 +121,10 @@ def main():
     elapsed = (time.perf_counter() - before) * 1000
     status_seed42()
     data = json.loads(report.read_bytes())
-    data.update(exit_code=code, total_process_ms=elapsed, seed42_clean=True)
+    data.update(exit_code=code, total_process_ms=elapsed, timeout_s=90, seed42_clean=True)
     if data.get("ok"):
         try:
-            verify_calendar(data)
+            verify_calendar(data, work)
         except Exception as exc:
             data["failures"].append(f"网页时间核对失败 {exc}")
             data["ok"] = False

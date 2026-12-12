@@ -129,12 +129,29 @@ func verify_island_mesh(regression: Dictionary) -> void:
 	var overlap := 0
 	var worst_stage := 0.0
 	var worst_window_stage := 0.0
+	var single_surface_blocks := 0
+	var water_vertices := 0
+	var water_indices := 0
+	var transitions := 0
 	for k in blocks:
 		var points: Array = blocks[k]
 		var first: Array = points[0][0]
 		if water_surfaces(k).is_empty():
 			world.prepare_at(Vector3(first[0],world.get_surface_height(first[0],first[1]),first[1]),0.01)
 		var surfaces := water_surfaces(k)
+		var node := world.get_node_or_null("River_%d_%d" % [k.x, k.y]) as MeshInstance3D
+		if surfaces.size() == 1 and node:
+			var mat := node.mesh.surface_get_material(0) as ShaderMaterial
+			var attributes = surfaces[0][Mesh.ARRAY_CUSTOM0]
+			var vertex_count: int = surfaces[0][Mesh.ARRAY_VERTEX].size()
+			if mat and mat.shader and mat.shader.resource_path == "res://shaders/island_water.gdshader" and \
+					attributes is PackedFloat32Array and attributes.size() == vertex_count * 4:
+				single_surface_blocks += 1
+				water_vertices += vertex_count
+				water_indices += surfaces[0][Mesh.ARRAY_INDEX].size()
+				for i in range(2, attributes.size(), 4):
+					if attributes[i] > 0.0 and attributes[i] < 1.0 and attributes[i+1] > 0.0:
+						transitions += 1
 		for entry in points:
 			var p: Array = entry[0]
 			var sample := water(p)
@@ -160,10 +177,14 @@ func verify_island_mesh(regression: Dictionary) -> void:
 			grass_total += 1
 			grass += int(water(p).get("depth",1.) == 0. and meadow_vertex(Vector3(p[0],h,p[1])))
 	check(missing == 0 and overlap == 0, "实挂河湖网格 %d 点缺水、%d 点重叠" % [missing,overlap])
+	check(single_surface_blocks == blocks.size(), "实挂水块缺少统一水面、材质或四通道属性")
+	check(water_indices > water_vertices and transitions > 0, "实挂水面缺少共享顶点或动静水过渡")
 	check(worst_window_stage < .5, "截图窗口的实挂网格出现脱离源水位的断崖")
 	check(grass_total > 0 and grass == grass_total, "实际地面网格的干漫滩缺少季相草本")
 	results.island_regression = {"lakes":regression.lakes.size(),"wet_mouths":wet_mouths,"dry_mouths":dry_mouths,
 		"blocks":blocks.size(),"wet_points":checked,"outer_lake_points":outer_count,"uncovered":missing,"overlap":overlap,
+		"single_surface_blocks":single_surface_blocks,"vertices":water_vertices,"indices":water_indices,
+		"transition_vertices":transitions,
 		"mesh_stage_error_m":worst_stage,"window_stage_error_m":worst_window_stage,
 		"meadow_points":grass,"meadow_candidates":grass_total}
 
