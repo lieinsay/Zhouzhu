@@ -46,7 +46,7 @@ struct Faces {
 // replaces both incident faces. Walking each finite segment embeds its endpoints and
 // crossings without creating any extra rectangle-edge vertices.
 inline Faces triangulate(Bounds bounds,const std::vector<Segment> &segments,
-        const std::vector<Point> &boundary_points={},const std::vector<Point> &interior_points={}) {
+        const std::vector<Point> &boundary_points={},const std::vector<Point> &interior_points={},bool flip_free_edges=false) {
     Faces result;
     result.points={{bounds.west,bounds.north},{bounds.east,bounds.north},
         {bounds.east,bounds.south},{bounds.west,bounds.south}};
@@ -95,7 +95,7 @@ inline Faces triangulate(Bounds bounds,const std::vector<Segment> &segments,
             const Point a=result.points[at],b=result.points[end];
             const double dx=b.x-a.x,dz=b.z-a.z;
             double best=1.+EPS;
-            int existing=-1;
+            int existing=-1, left=-1, right=-1;
             Point hit{};
             for (const auto &t:result.triangles) for (int i=0;i<3;++i) if (t[i]==at) {
                 const int u=t[(i+1)%3],v=t[(i+2)%3];
@@ -112,10 +112,35 @@ inline Faces triangulate(Bounds bounds,const std::vector<Segment> &segments,
                 const double f=((c.x-a.x)*ez-(c.z-a.z)*ex)/det;
                 const double g=((c.x-a.x)*dz-(c.z-a.z)*dx)/det;
                 if (f>EPS && f<best && f<1.-EPS && g>EPS && g<1.-EPS) {
-                    hit=lerp(a,b,f); best=f; existing=-1;
+                    hit=lerp(a,b,f); best=f; existing=-1; left=u; right=v;
                 }
             }
             if (best>1.) break;
+            // 地面密集平行岸线会反复穿过剖分临时对角线。凸四边形内直接翻边，
+            // 只在真交叉或非凸情形插入新床面样点，已嵌入的折线不得翻掉。
+            if (flip_free_edges && existing<0 && left>=0) {
+                const Point l=result.points[left],r=result.points[right];
+                bool locked=false;
+                for (const auto &prev:clipped) {
+                    if (&prev==&s) break;
+                    if (std::abs(cross(prev.a,prev.b,l))<=EPS && std::abs(cross(prev.a,prev.b,r))<=EPS &&
+                            (hit.x-prev.a.x)*(hit.x-prev.b.x)+(hit.z-prev.a.z)*(hit.z-prev.b.z)<=EPS) {
+                        locked=true; break;
+                    }
+                }
+                if (!locked) {
+                    std::array<int,3> *first=nullptr,*second=nullptr;
+                    int opposite=-1;
+                    for (auto &t:result.triangles) for (int i=0;i<3;++i) {
+                        if (t[i]==left && t[(i+1)%3]==right) first=&t;
+                        if (t[i]==right && t[(i+1)%3]==left) {second=&t;opposite=t[(i+2)%3];}
+                    }
+                    if (first && second && cross(a,l,result.points[opposite])>EPS && cross(a,result.points[opposite],r)>EPS) {
+                        *first={at,left,opposite}; *second={at,opposite,right};
+                        continue;
+                    }
+                }
+            }
             const int next=existing>=0 ? existing : insert(hit);
             if (next<0 || next==at) break;
             at=next;

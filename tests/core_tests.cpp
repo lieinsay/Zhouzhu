@@ -7965,7 +7965,9 @@ void test_island_body_pages() {
 }
 
 void test_island_body_contacts() {
-    const auto base=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068-phase4/game/groups/6068/";
+    const auto folder=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068-";
+    const auto base=folder+(std::ifstream(folder+"phase5/game/groups/6068/watershed/island-1.zib").good() ?
+            "phase5/game/groups/6068/" : "phase4/game/groups/6068/");
     const auto zib=read_bytes(base+"watershed/island-1.zib"), map=read_bytes(base+"terrain.bin");
     std::shared_ptr<const skyisle::island::IslandBody3D> body;
     std::string error;

@@ -380,6 +380,35 @@ std::vector<TileKey> TileLayout::select(double p_focus_x, double p_focus_z, doub
     return out;
 }
 
+// 焊接只动格内端点，跨格交点沿用同一源段的精确裁剪。合并时不跨分叉或折返。
+static void simplify_bank_segments(finite_grid::Bounds box,std::vector<finite_grid::Segment> &lines) {
+    using namespace finite_grid;
+    auto edge=[&](Point v){return v.x==box.west || v.x==box.east || v.z==box.north || v.z==box.south;};
+    std::vector<Point> nodes;
+    for (auto &s:lines) {
+        if (!clip(s,box)) {s={};continue;}
+        for (Point *v:{&s.a,&s.b}) if (!edge(*v)) {
+            auto it=std::find_if(nodes.begin(),nodes.end(),[&](Point p){return std::hypot(v->x-p.x,v->z-p.z)<=.08;});
+            if (it==nodes.end()) nodes.push_back(*v); else *v=*it;
+        }
+    }
+    for (Point p:nodes) {
+        Segment *a=nullptr,*b=nullptr;
+        int count=0;
+        for (auto &s:lines) {
+            if (equal(s.a,s.b)) continue;
+            if (equal(s.b,p)) {a=&s;++count;}
+            if (equal(s.a,p)) {b=&s;++count;}
+        }
+        if (count!=2 || !a || !b || (a->a.x-p.x)*(b->b.x-p.x)+(a->a.z-p.z)*(b->b.z-p.z)>=0.) continue;
+        if (std::abs(cross(a->a,p,b->b))<.03*std::hypot(a->a.x-b->b.x,a->a.z-b->b.z)) {
+            a->b=b->b;
+            b->a=b->b;
+        }
+    }
+    lines.erase(std::remove_if(lines.begin(),lines.end(),[](const auto &s){return equal(s.a,s.b);}),lines.end());
+}
+
 TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layout, const TileKey &p_key,
         const std::vector<int64_t> &p_holes,bool p_keep_natural,bool p_parallel_body,
         const TileContactWindow *p_contact) {
@@ -880,7 +909,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
         }
         return true;
     };
-    // 只把命中方格的源折线交给下面的凸多边形切分；不扫描岛上的全部河段。
+    // 只把命中方格的源折线交给下面的约束三角网切分；不扫描岛上的全部河段。
     struct BodyCut { CoastV a,b; int island; bool hard; };
     std::vector<BodyCut> body_cuts;
     std::vector<std::vector<size_t>> body_cells;
@@ -947,7 +976,10 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                 };
                 for (int j=1;j<=count;++j) {
                     const auto next=j==count ? b : body.bank_profile(code>>16,s0+arc*j/count);
-                    for (size_t k=0;k<a.lines.size();++k) join(a.lines[k],next.lines[k]);
+                    for (size_t k=0;k<a.lines.size();++k) {
+                        if (step<=2. || k==0 || k>=3) join(a.lines[k],next.lines[k]);
+                    }
+                    if (step>2.) {a=next;continue;}
                     // 陡坎会窄于一格，即使岸脚和岸肩都入网，横跨陡坎的三角面仍会把
                     // 平缓台地切成锯齿。按同一横断面函数的实际坡折点继续贴线。
                     for (int side=0;side<2;++side) {
@@ -1000,7 +1032,9 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                     grid.rock_line&=line.hard;
                 }
                 if (segments.empty()) continue;
-                grid.faces=finite_grid::triangulate({x,z,x+step,z+step},segments);
+                const finite_grid::Bounds box{x,z,x+step,z+step};
+                if (step<=2. && alluvial(owner)) simplify_bank_segments(box,segments);
+                grid.faces=finite_grid::triangulate(box,segments,{},{},alluvial(owner));
                 for (size_t k=4;k<grid.faces.points.size();++k) {
                     const auto &p=grid.faces.points[k];
                     // 在实际提交的 float 局部坐标处求高度和解析法线。
