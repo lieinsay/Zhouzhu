@@ -148,9 +148,9 @@ public:
     double coast_noise(double p_x, double p_z) const; // 约 [-1, 1]
     double detail(double p_x, double p_z) const; // 米
     double base_height(double p_x, double p_z, double *r_pond = nullptr) const; // 源高程插值，同时可返回本岛湖底格心的连续权重
-    TerrainSample sample(double p_x, double p_z, bool p_query_stream = true) const;
+    TerrainSample sample(double p_x, double p_z, bool p_query_stream = true, bool p_defer_hollow = false) const;
     // 不算停机坪的原地形（码头选址就在它上面量）
-    TerrainSample sample_raw(double p_x, double p_z, bool p_query_stream = true) const;
+    TerrainSample sample_raw(double p_x, double p_z, bool p_query_stream = true, bool p_defer_hollow = false) const;
     void set_watershed(std::shared_ptr<const skyisle::island::WatershedGeometry> source, int island = -1) {
         watersheds.clear();
         set_island_watershed(island, std::move(source));

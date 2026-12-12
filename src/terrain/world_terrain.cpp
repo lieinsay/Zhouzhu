@@ -105,12 +105,12 @@ BankSurface bank_surface(const IslandBodySnapshot &snap,const skyisle::island::C
             const double high=snap.natural_lake_flood.lake_stage_m[id];
             if (sf.ground_y>=high || x<a.west || z<a.north ||
                     x>=a.west+(a.cols-1)*a.step || z>=a.north+(a.rows-1)*a.step) continue;
-            int32_t basin=-1;
-            if (body.evaluate_continuous_water(x,z,sf,snap.natural_lake_flood,&basin).second>0. && basin>=0) {
-                const auto &l=body.lakes[basin];
-                const double flood=snap.natural_lake_flood.lake_stage_m[basin];
-                out.drawdown=std::max(out.drawdown,float(smooth01((flood-sf.ground_y)/std::max(.01,flood-l.spill_m))));
-            }
+            // access 已经在原生岛体索引中沿实床传播过，不再对每个地面顶点
+            // 重走三条湖心路径。付过越槛损失的外流通路不算静水消落带。
+            const auto head=skyisle::island::lake_storage::sample_lake_access(lake,x,z);
+            if (head>=high || skyisle::island::lake_storage::sample_lake_spill_loss(lake,x,z)>0.) continue;
+            out.drawdown=std::max(out.drawdown,float(smooth01((high-std::max(sf.ground_y,head))/
+                    std::max(.01,high-lake.spill_m))));
             break;
         }
     }
@@ -305,7 +305,7 @@ double WorldTerrain::base_height(double p_x, double p_z, double *r_pond) const {
     return outer+support*(bed-outer);
 }
 
-TerrainSample WorldTerrain::sample_raw(double p_x, double p_z, bool p_query_stream) const {
+TerrainSample WorldTerrain::sample_raw(double p_x, double p_z, bool p_query_stream, bool p_defer_hollow) const {
     TerrainSample s;
     const WorldGrid &g = *grid;
     const size_t cell = g.nearest_cell(p_x, p_z);
@@ -336,7 +336,8 @@ TerrainSample WorldTerrain::sample_raw(double p_x, double p_z, bool p_query_stre
                 s.island,sf.reach_id,sf.ground_y};
             s.runoff_wetness=float(smooth01((sat-0.20)/0.80)*drain);
             // 地皮不消费 stream。只有合格的平坦残积土还须查水位以排除 Tier-1。
-            if (s.rain_site.puddle_capacity>0.f && !island_body_hollow(*ib->body,p_x,p_z,sf))
+            if (s.rain_site.puddle_capacity>0.f && ib->body->alluvial_banks &&
+                    (sf.ridge_convex_m>=0. || (!p_defer_hollow && !island_body_hollow(*ib->body,p_x,p_z,sf))))
                 s.rain_site.puddle_capacity=0.f;
             const float dry_weight=s.rain_site.puddle_capacity>0.f ? island_body_puddle_weight(sf,0.,sat) : 0.f;
             if (!p_query_stream) {
@@ -442,8 +443,8 @@ void WorldTerrain::set_pads(const std::vector<DockPlan> &p_pads) {
     }
 }
 
-TerrainSample WorldTerrain::sample(double p_x, double p_z, bool p_query_stream) const {
-    return apply_surface_works(p_x,p_z,sample_raw(p_x,p_z,p_query_stream));
+TerrainSample WorldTerrain::sample(double p_x, double p_z, bool p_query_stream, bool p_defer_hollow) const {
+    return apply_surface_works(p_x,p_z,sample_raw(p_x,p_z,p_query_stream,p_defer_hollow));
 }
 
 TerrainSample WorldTerrain::apply_surface_works(double p_x, double p_z, TerrainSample s) const {

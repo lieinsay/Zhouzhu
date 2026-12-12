@@ -394,7 +394,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
         for (int row=first;row<end;++row) {
             const int i=row-1;
             for (int j=-1;j<=N+1;++j)
-                at(i,j)=p_terrain.sample(mesh.origin_x+j*step,mesh.origin_z+i*step,false);
+                at(i,j)=p_terrain.sample(mesh.origin_x+j*step,mesh.origin_z+i*step,false,step==2.);
         }
     };
     if (p_parallel_body && leaf && p_terrain.has_island_body()) bake_island_body_rows(W,sample_rows);
@@ -404,6 +404,20 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
     const auto alluvial=[&](int id){return has_body(id) && sources->at(id)->body->alluvial_banks;};
     const bool joined_rim=sources && std::any_of(sources->begin(),sources->end(),
             [](const auto &entry){return entry.second->body->alluvial_banks;});
+    // 叶块的外圈已经覆盖直径 4 m 的实床邻域，复用四邻点做与单点查询一致的凹度检查。
+    if (joined_rim && step==2.) {
+        for (int i=0;i<=N;++i) for (int j=0;j<=N;++j) {
+            auto &q=at(i,j);
+            if (q.rain_site.puddle_capacity<=0.f || q.bank_surface.grain==0.f) continue;
+            double sum=0.;
+            bool inside=true;
+            for (const auto *p:{&at(i,j+1),&at(i,j-1),&at(i+1,j),&at(i-1,j)}) {
+                inside&=p->land && p->island==q.island;
+                sum+=p->rain_site.natural_top-q.rain_site.natural_top;
+            }
+            if (!inside || sum<=0.) q.puddle_weight=q.rain_site.puddle_capacity=0.f;
+        }
+    }
     const bool cache_edit=p_keep_natural && leaf && std::any_of(s.begin(),s.end(),[](const auto &q){return q.soil_m>=0.f;});
     if (cache_edit) mesh.natural_top_cells.resize(size_t(N)*N);
     auto solid = [&](int qi, int qj) {
@@ -882,6 +896,8 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             index_cut({{line[i][0],line[i][2]},{line[i+1][0],line[i+1][2]},source.first,true});
         }
     }
+    // 贴线与规则格共边的交点共用一个属性顶点，避免同一处重复求水位和法线。
+    std::map<std::pair<float,float>,int> bank_vertices;
     auto body_quad=[&](int r,int c) {
         if (body_cells.empty() || body_cells[size_t(r)*N+c].empty()) return false;
         const double x=mesh.origin_x+c*step,z=mesh.origin_z+r*step;
@@ -910,12 +926,22 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             // 贴线点存入 GPU 后会落到 float 格点，窄坡脚或站间交界两侧导数不同。
             // 顶点高度、法线和可交互地面统一在实际提交的局部坐标求值。
             const float local_x=float(p.x-mesh.origin_x),local_z=float(p.z-mesh.origin_z);
+            int *shared=nullptr;
+            if (alluvial(owner)) {
+                const auto entry=bank_vertices.try_emplace({local_x,local_z},-1);
+                if (!entry.second) {
+                    ids.push_back(entry.first->second);
+                    continue;
+                }
+                shared=&entry.first->second;
+            }
             const auto q=p_terrain.sample(mesh.origin_x+local_x,mesh.origin_z+local_z,false);
             if (rock_line) exposed.push_back(q.rockwall>0);
             const auto &n=q.source_surface;
             GroundSeason season;
             const auto color=ground_color(p_terrain,q,p.x,p.z,n[1],step,season);
             ids.push_back(b.vertex(local_x,float(q.top),local_z,n[0],n[1],n[2],color,season));
+            if (shared) *shared=ids.back();
         }
         for (const auto &face:faces.triangles) {
             const bool hard=rock_line && exposed[face[0]] && exposed[face[1]] && exposed[face[2]];

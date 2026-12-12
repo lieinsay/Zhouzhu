@@ -500,9 +500,10 @@ void island_body_refresh_rain(const IslandBodySnapshot &s,const TerrainRainSite 
     isl::ContinuousSurfaceSample sf;
     sf.land=true; sf.ground_y=site.natural_top; sf.reach_id=site.reach; sf.reach_n_m=site.reach_cross;
     sf.reach_s_m=site.reach_arc;
-    const auto reading=island_body_water_at(s,x,z,sf,site.natural_top);
-    if (bank && reading.has_source) shore_depth=float(std::clamp(reading.signed_depth,-4.,4.));
-    if (reading.depth>=ISLAND_BODY_WET_DEPTH_M) puddle=0.f;
+    const bool material=bank && (!s.overrides || s.overrides->empty());
+    const double depth=s.body->evaluate_continuous_water(x,z,sf,s.water,nullptr,site.natural_top,material).second;
+    if (bank) shore_depth=float(std::clamp(depth,-4.,4.));
+    if (depth>=ISLAND_BODY_WET_DEPTH_M) puddle=0.f;
 }
 
 double island_body_lower_bound(const isl::IslandBody3D &b) {
