@@ -1,9 +1,9 @@
 ﻿param([int]$Port = 8647,[switch]$Creep,[switch]$Shores,[switch]$Channel,[switch]$PreviousWeather,[switch]$WholeIsland,[switch]$Body3D)
 $ErrorActionPreference = 'Stop'
 if ($Body3D) {
-    if (!$PSBoundParameters.ContainsKey('Port')) { $Port = 8667 }
+    if (!$PSBoundParameters.ContainsKey('Port')) { $Port = 8672 }
     $url = "http://127.0.0.1:$Port"
-    $review = "$url/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000"
+    $review = "$url/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station=4"
     $service = $null
     try { $service = Invoke-RestMethod -Uri "$url/api/runs" -TimeoutSec 2 } catch {}
     if ($service) {
@@ -14,7 +14,12 @@ if ($Body3D) {
     $output = Join-Path $root 'build/island-body-6068'
     $native = Join-Path $output 'native'
     $python = Join-Path $env:LOCALAPPDATA 'venvs/skyisle/Scripts/python.exe'
-    & $python -X utf8 (Join-Path $PSScriptRoot 'register_body3d_web.py') --out $output
+    $sourceArgs = @()
+    $baseline = Join-Path $output 'baseline/groups/6068'
+    if (Test-Path -LiteralPath "$baseline/stamp.json") {
+        $sourceArgs = @('--group', $baseline, '--planet-run', (Join-Path $root 'extern/skyisle-gen/out/seed42'))
+    }
+    & $python -X utf8 (Join-Path $PSScriptRoot 'register_body3d_web.py') --out $output @sourceArgs
     if ($LASTEXITCODE) { throw '三维连续底子水系透视登记失败' }
     Write-Host $review
     & $python -X utf8 (Join-Path $root 'tools/water-view/serve.py') --port $Port --out "$output/web" --native-dir $native --water-cache "$output/views-water" --water-sources "$output/sources.json"

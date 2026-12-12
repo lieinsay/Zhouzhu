@@ -86,6 +86,19 @@ func append_package_stations(survey: Dictionary) -> void:
 			if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(value)):
 				push_error("样板测点的落脚偏移无效")
 				return
+		if entry.has("bank_camera"):
+			if not entry.bank_camera is Dictionary:
+				push_error("样板岸边机位无效")
+				return
+			for key in ["eye", "target"]:
+				var coords: Variant = entry.bank_camera.get(key)
+				if not coords is Array or coords.size() != 3:
+					push_error("样板岸边机位缺少坐标")
+					return
+				for value in coords:
+					if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(value)):
+						push_error("样板岸边机位坐标无效")
+						return
 	for entry in extra:
 		if typeof(entry.get("span_m")) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(float(entry.span_m)) or entry.span_m <= 0.0:
 			push_error("样板新测点缺少有效范围")
@@ -139,6 +152,13 @@ func visit_station(index: int) -> bool:
 		return false
 	var world := get_node("../World") as World
 	var reading := world.get_river_at(p.x, p.z)
+	if p.has("bank_camera"):
+		var player := main.get_node("Player") as Player
+		var eye: Array = p.bank_camera.eye
+		var target: Array = p.bank_camera.target
+		var along := Vector2(eye[0] - target[0], eye[2] - target[2])
+		player.set_look_yaw(atan2(along.x, along.y))
+		player.set_look_pitch(atan2(target[1] - eye[1], along.length()))
 	var depth := "水情载入中"
 	if reading.get("source_snapshot", false):
 		var moment := float(reading.source_calendar_day)

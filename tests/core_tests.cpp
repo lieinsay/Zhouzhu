@@ -7720,6 +7720,9 @@ void test_dev_manual() {
           manual_text.find("Alt+4 到反馈截图原位")!=std::string::npos &&
           manual_text.find("tools/terrain-sample/README.md")!=std::string::npos,
           "快速地貌样板在手册中提供可步行场景与网页定位入口");
+    check(manual_text.find("Alt+1 到主河深潭")!=std::string::npos &&
+          manual_text.find("Alt+4 到入湖口干岸")!=std::string::npos &&
+          manual_text.find("固定岸边视角")!=std::string::npos, "ZIB1 独立样板列出深潭、河口与网页跨日复查入口");
     check(manual_text.find("tools/terrain-view/Start-Web.ps1")!=std::string::npos &&
           manual_text.find("测局部出口")!=std::string::npos, "地形调查台提供剖面和局部出口的操作说明");
     check(manual_text.find("tools/terrain-sample/Start-Web.ps1 -Creep")!=std::string::npos &&

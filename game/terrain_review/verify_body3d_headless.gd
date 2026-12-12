@@ -200,7 +200,7 @@ func run() -> void:
 	probes = survey.probes
 	while water([survey.points[0].x, survey.points[0].z]).is_empty() and Time.get_ticks_usec() - started < 20000000:
 		await get_tree().process_frame
-	check(review.stations.size() == 3 and review.stations == survey.points, "样板测点未真正替换为三站")
+	check(review.stations.size() == 4 and review.stations == survey.points, "样板未换成含入湖口的四站")
 	check(water([survey.points[0].x, survey.points[0].z]).get("island_body", false), "未加载 1 号岛 ZIB1")
 	if not results.failures.is_empty():
 		finish()
@@ -208,7 +208,7 @@ func run() -> void:
 	results.ready_wait_ms = (Time.get_ticks_usec() - started) / 1000.0
 	results.scene_load_ms = (Time.get_ticks_usec() - review.started_usec) / 1000.0
 	results.native_reference = survey.native_timing
-	for i in 3:
+	for i in survey.points.size():
 		var p: Dictionary = survey.points[i]
 		var t := Time.get_ticks_usec()
 		var arrived: bool = review.visit_station(i)
@@ -405,6 +405,21 @@ func run() -> void:
 		results.map.replayed_setup_with_live_pool=true
 		check(abs(map_reading.get("bed_m",INF)-deep.bed)<.001 and map_reading.get("mapped",false), "M 地图未读取深潭的 ZIB1 水面")
 		results.calendar = []
+		results.inlet = []
+		var inlet: Dictionary = survey.points[3]
+		for day in [85, 86, 87, 94]:
+			clock.calendar_shift = day - clock.calendar_start
+			world.prepare_at(focus, 0.)
+			world.map_refresh_panel(map,false)
+			var live := water([inlet.x,inlet.z])
+			var mapped := map.get_water_reading(inlet.x,inlet.z)
+			results.inlet.append({"day":day, "game":live, "map":mapped})
+			check(live.get("lake",false) and mapped.get("mapped",false) and
+				live.get("lake_id",-1)==25 and mapped.get("lake_id",-1)==25 and
+				live.get("current_speed_m_s",INF)==0. and live.get("width",INF)==0. and
+				absf(mapped.get("source_calendar_day",-1.)-day-.3125)<.00001 and
+				absf(mapped.get("depth_m",INF)-live.get("depth",0.))<.001,
+				"第 %d 天入湖口未按同一湖面读取游戏与 M 地图" % day)
 		for year in [0, 1, 5, 6, 37, 800, 0]:
 			var target_day: int = int(year) * 336 + 85
 			clock.calendar_shift = target_day - clock.calendar_start

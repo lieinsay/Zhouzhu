@@ -17,6 +17,26 @@ DEFAULT_GROUP = ROOT / "build" / "reach-review-6068" / "both-6m" / "groups" / "6
 RUN_NAME = "seed42-body3d"
 
 
+def game_review(output: Path, digest: str, island_sha1: str) -> dict:
+    review = {"node": 6068, "island": 1, "source_sha256": digest, "points": []}
+    path = output / "game/groups/6068/terrain_review.json"
+    if path.is_file():
+        source = json.loads(path.read_bytes())
+        if (source.get("island_sha1") == island_sha1 and
+                all(source.get(k) == review[k] for k in ("node", "island", "source_sha256"))):
+            review["points"] = source["points"]
+    return review
+
+
+def refresh_game_review(output: Path, digest: str) -> None:
+    path = output / "sources.json"
+    if path.is_file():
+        catalog = json.loads(path.read_bytes())
+        run = catalog["runs"][RUN_NAME]
+        run["review"] = game_review(output, digest, run["island_sha1"])
+        path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
 def copy_if_needed(src: Path, dst: Path) -> None:
     dst.parent.mkdir(parents=True, exist_ok=True)
     if dst.is_file():
@@ -64,7 +84,7 @@ def register_body3d(output: Path, planet_run: Path, group_dir: Path, zib_path: P
         (island_out / "island.json").write_text(json.dumps(ij, ensure_ascii=False, indent=2), "utf-8")
 
     stamp = json.loads((group_dir / "stamp.json").read_bytes())
-    review = {"node": 6068, "island": 1, "points": []}
+    review = game_review(output, hashlib.sha256(zib_path.read_bytes()).hexdigest(), stamp["run"]["island_sha1"])
 
     catalog = {
         "runs": {

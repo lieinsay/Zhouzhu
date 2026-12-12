@@ -47,6 +47,7 @@
 #include "interaction/input_actions.h"
 
 // F2 地形验收使用 res://terrain_review/terrain_sample.tscn。Alt+1/2/3 定位坡面、河槽、洼地出口，Alt+4 到反馈截图原位，Alt+5 到直条水痕中段，Alt+6 到支流汇口。
+// 独立 ZIB1 包由 tools/terrain-sample/prepare_body3d_game.py 登记。水系网页选择同一测点，切第 85、86、87 天对照固定岸边视角。
 // 同源网页版、实际制包与检查点入口见 tools/terrain-sample/README.md。
 // 坡面输土样板由 tools/terrain-sample/Start-Web.ps1 -Creep 提供真实开局水情。地形调查台的“同机位看改前床面”切换两份源包。
 // 河湖岸原位对比由 tools/terrain-view/Start-Web.ps1 -Shores 提供。选“上方岸边”可叠放两次开局的水面或裸地形，下方分别显示河岸、湖岸造成的床面高差。
@@ -82,7 +83,8 @@ const std::vector<DevManualEntry> &dev_manual() {
                         "光标在房子上时 V / Z 给它换一套房屋模板；F5 把清单存盘（岛群里存成对自动铺的村子的改动），Tab / B 合上。" } },
         { SWITCH_MAP, "F2", "换地图", "任何地图",
                 { "从清单选择地图，也可按数字键切换。F2 或 Esc 合上。",
-                        "选「地形验收 · 6068 岛 1」可步行看快速地貌。Alt+1 到坡面、Alt+2 到原河槽、Alt+3 到原洼地出口、Alt+4 到反馈截图原位、Alt+5 到直条水痕、Alt+6 到支流汇口。M 查看地图水深。",
+                        "选「地形验收 · 6068 岛 1」，M 查看地图水深。独立 ZIB1 样板按 Alt+1 到主河深潭、Alt+2 到湖湾、Alt+3 到裸岩崖、Alt+4 到入湖口干岸。",
+                        "快速地貌旧包按 Alt+1 到坡面、Alt+2 到原河槽、Alt+3 到原洼地出口、Alt+4 到反馈截图原位、Alt+5 到直条水痕、Alt+6 到支流汇口。",
                         "有行星数据时另有「行星」（地球仪：悬停读数，点选后 T / 双击瞬移过去、H 设为航向、C 换着色）、「新建世界（随机种子）」与最近五个「继续：世界 seedN」。",
                         "换场景、关窗前把载入着的岛群的账存进世界存档目录。" } },
         { GOD_MODE, "F3", "god 模式", "任何地图，换了地图照样开着",

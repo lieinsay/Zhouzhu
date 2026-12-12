@@ -11,6 +11,8 @@ import struct
 import sys
 import zlib
 
+from register_body3d_web import refresh_game_review
+
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "build/island-body-6068"
 SOURCE = ROOT / "build/reach-review-6068/both-6m/groups/6068"
@@ -49,7 +51,7 @@ def load_source(group=SOURCE):
         raise ValueError("样板不是 6068 群 1 号岛")
     states = {}
     times = {}
-    for day in (72, 85, 94):
+    for day in (72, 85, 86, 87, 94, 177):
         states[day], times[day] = body.solve_water_moment(weather, day, (OPENING % 1) * weather["day_seconds"])
     return stamp, raw, body, states, dict(parse_ms=parse_ms, solve_ms=times)
 
@@ -114,7 +116,7 @@ def select_points(body, states, neighbor, origin):
         return (s["land"] and s["lake_id"] == lake_id and
                 s["lake_basin_w"] >= s["chan_valley_w"] and wet(x, z)["depth_m"] >= .08)
 
-    def bank(point, radii, height=None, max_slope=10.):
+    def bank(point, radii, height=None, max_slope=10., across_dates=False):
         x, z = point
         for a, b in scan_around(x, z, radii):
             s = body.sample_surface(a, b)
@@ -122,6 +124,8 @@ def select_points(body, states, neighbor, origin):
             # The dry clearance is measured against the station water level, not the -25 m no-source sentinel.
             if s["land"] and s["slope_deg"] < max_slope and w["signed_depth_m"] <= -.4 and (
                     height is None or s["ground_y"] >= height+.4):
+                if across_dates and any(wet(a,b,state)["signed_depth_m"] > -.4 for state in states.values()):
+                    continue
                 # 落脚须同时平缓且与实际两米碰撞三角面的高度相合。
                 gx = origin[0] + 2*math.floor((a-origin[0])/2)
                 gz = origin[1] + 2*math.floor((b-origin[1])/2)
@@ -137,6 +141,13 @@ def select_points(body, states, neighbor, origin):
         x, z = p
         return dict(name=name, x=x, z=z, standing_offset_m=offset, span_m=span,
                     natural_bed=body.sample_surface(x, z)["ground_y"])
+
+    def bank_view(point):
+        # 人眼高 1.65 m，视线固定在开局测点水面。换日只改水情，不跟着涨落移机位。
+        x, z = point["x"], point["z"]
+        dx, dz = point["standing_offset_m"]
+        height = body.sample_surface(x+dx, z+dz)["ground_y"]
+        point["bank_camera"] = dict(eye=[x+dx, height+1.65, z+dz], target=[x, wet(x,z)["stage_m"], z])
 
     reaches = {r["id"]: r for r in summary["reaches"]}
     pools = []
@@ -155,12 +166,26 @@ def select_points(body, states, neighbor, origin):
                     water["lake_id"] < 0 and low["lake_id"] < 0 and water["depth_m"] > 3. and low["depth_m"] > 2.8):
                 pools.append((water["depth_m"], reach["id"], p, water["stage_m"]))
     for _, reach_id, pool, stage in sorted(pools, reverse=True):
-        offset = bank(pool, range(4, 33), stage)
+        offset = bank(pool, range(4, 33), stage, across_dates=True)
         if offset is not None:
             break
     else:
         raise ValueError("找不到同时满足跨日深度和 4～32 m 干岸条件的主河深潭")
     deep_point = station("主河3m+独立深潭", pool, offset, 200.)
+    deep_point["measure_pool"] = True
+    bank_view(deep_point)
+
+    # 仅把原退水水墙的复查位置绑在入湖末段，不修改任何地形或水位。
+    inlet = reaches[2]
+    if inlet["into_lake"] != 25:
+        raise ValueError("样板河段 2 未流入湖 25，原河口复查位置已失效")
+    mouth = tuple(map(float, inlet["stations"][-3,:2]))
+    high = max(s.lake_stage_m[25] for s in states.values())
+    shore_offset = bank(mouth, range(4, 321, 2), high, across_dates=True)
+    if shore_offset is None:
+        raise ValueError("入湖口周围没有跨日可站立的干岸")
+    mouth_point = station("河段 2 入湖 25", mouth, shore_offset, 420.)
+    bank_view(mouth_point)
 
     # 沿实测岸环寻找伸进湿面的干地，三面有水、后方有陆，拒绝凸岸和湖心孤点。
     for lake in sorted(summary["lakes"], key=lambda l: rain.lake_area_m2[l["id"]], reverse=True):
@@ -333,7 +358,7 @@ def select_points(body, states, neighbor, origin):
                 dam=dict(reach_id=dam_reach["id"],station_id=dam,crest_elev_m=dam_crest,probe=dam_probe),
                 cliff_geology_y=ground["rock_y"]-.15, cavity=cavity, strata=list(material_probes.values()),
                 nonzero_macro_strata=len(strata), neighbor=neighbor)
-    return [deep_point,lake_point,cliff_point],probes
+    return [deep_point,lake_point,cliff_point,mouth_point],probes
 
 
 def regression_points(body, rain, origin):
@@ -456,6 +481,7 @@ def main():
     tests.extend(("window_center",*w["center"]) for w in reg["windows"])
     tests.extend(("meadow",*p) for w in reg["windows"] for p in w["meadow"])
     (OUTPUT/"body3d_probes.tsv").write_text("".join(f"{name}\t{x:.12g}\t{z:.12g}\n" for name,x,z in tests),"utf-8")
+    refresh_game_review(WORK, survey["source_sha256"])
     print(OUTPUT)
     print(json.dumps(dict(points=stations,probes=probes,timing=timing),ensure_ascii=False))
 

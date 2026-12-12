@@ -270,9 +270,11 @@ $group = "build/island-body-6068/baseline/groups/6068"
 & $python -B tools/terrain-sample/verify_body3d_game.py
 ```
 
+制包同时把四站位置和岛体指纹写回独立样板的 `sources.json`。在项目根运行 `.\tools\terrain-sample\Start-Web.ps1 -Body3D`，水系与地下视图共用本机 8672 端口。已启动时可直接打开[第 85 天入湖口](http://127.0.0.1:8672/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station=4)、[第 87 天主河深潭](http://127.0.0.1:8672/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=87&seconds=27000&station=1)或[整岛五层爆炸全貌](http://127.0.0.1:8672/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=86&seconds=27000&explode=1)。第一、四站可切换岸边平视、局部俯瞰、裸床与实水。切历日保持选定的测点与预设视角。地图上量的是测点水深，站立处在干岸。
+
 制包完成后可通过以下任一方式在游戏实机进入 6068 岛 1 的 `ZIB1` 样板岛（非正式剧情 `world_seed42`）：
 
-1. **Rider 直接启动 / 调试**：按 `zhouzhu` 配置启动游戏后，按 **`F2`** 选择 **`4  地形验收 · 6068 岛 1（快速地貌样板）`**（开发环境检测到 `build/island-body-6068/game/groups/6068/watershed/island-1.zib` 时自动载入新版 `ZIB1` 样板包；`Alt+1/2/3` 瞬移至三处典型验收点，`F3` 开启飞行，`M` 查看地图）。
+1. **Rider 直接启动 / 调试**。按 `zhouzhu` 配置启动游戏后，按 **`F2`** 选择 **`4  地形验收 · 6068 岛 1（快速地貌样板）`**。开发环境检测到 `build/island-body-6068/game/groups/6068/watershed/island-1.zib` 时自动载入独立包。`Alt+1/2/3/4` 依次前往主河深潭、非凸湖湾、裸岩崖、河段 2 入湖 25 的干岸。`F3` 开启飞行，`M` 查看地图。
 2. **命令行或脚本直达样板场景**：双击运行 `tools/terrain-sample/Play-Body3D.cmd`，或在仓库根目录执行：
 
 ```powershell
@@ -280,7 +282,9 @@ $package = (Resolve-Path "build/island-body-6068/game/groups/6068").Path.Replace
 & "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe" --path game res://terrain_review/terrain_sample.tscn -- "--terrain-package=$package"
 ```
 
-验证前按 [Rider 编译说明](../../docs/BUILD-RIDER.md) 构建 `zhouzhu` 与 `zhouzhu_core_tests`，确认 Ninja 记录的 MSVC 依赖前缀与编译环境语言一致。全岛核心回归使用 `cmake-build-debug/zhouzhu_core_tests.exe "[island_body]"`。换档时清空独立样板的 `views-water` 与 `views-terrain3d` 旧缓存文件。
+验证前按 [Rider 编译说明](../../docs/BUILD-RIDER.md) 构建 `zhouzhu` 与 `zhouzhu_core_tests`，确认 Ninja 记录的 MSVC 依赖前缀与编译环境语言一致。全岛核心回归使用 `cmake-build-debug/zhouzhu_core_tests.exe "[island_body]"`。更换原生核或登记测点后重启样板服务，缓存键随源文件和测点更新。同一份床面供不同历日只读复用。
+
+`verify_body3d_game.py` 默认无头，将四站落脚、碰撞、原生水深、游戏和地图的对照写入 `build/island-body-6068/game_verify_report.json`。需要对照实际光照和水面时，单独运行 `& $python -B tools/terrain-sample/verify_body3d_game.py --banks`。屏外 GPU 窗口沿用实际天气和开局时刻，复用网页登记的 1.65 米眼高与固定视线。等待地表和目标水块换代后，保存河口五日和深潭三日原图、`frames.json`、退出码及日志到同目录下的 `banks/`。画面中保留游戏时钟暂停提示。图像用于人工复核。
 
 `audit_body3d.py` 输出 `build/island-body-6068/inlet-audit.json`。按群包真实天气的第 72、85、86、87、94、177 天 07:30 检查全部入湖河的回水、淹没岸线与退水通流。第 86、87 天在 Reach 2 → Lake 25 原窗口以 2 m 网格分别量湖面超高与相邻湿点阶差。第 85、86 天按 30 湖各自的连通湿域，量岸距超过 15 m 的湖床额外下切。裸床、断面和独立湖面均由原生扩展返回。
 
