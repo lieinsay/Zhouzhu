@@ -13,6 +13,7 @@
 #include "generation/gen_job.h"
 #include "construction/ground_works.h"
 #include "group_memory.h"
+#include "visit_cache.h"
 #include "story_start.h"
 
 class GroupStream;
@@ -67,6 +68,11 @@ private:
     godot::String gen_run; // 空 = 项目设置 zhouzhu/generator/run
     bool full_lods = true;
     bool prefetch = true;
+    int64_t visit_budget = 0;
+    VisitCache visits;
+    godot::String visit_problem;
+    std::vector<int> restoring;
+    int evicted = 0;
     double near_radius = 60000.0;
     double prefetch_radius = 150000.0;
     double prefetch_cone_deg = 50.0;
@@ -147,6 +153,9 @@ public:
     static constexpr const char *GROUP = "group_provider";
 
     void configure_world(const WorldConfig &p_config);
+    // 只在入树前显式选择独立版本，保持正式剧情目录和原存档契约。
+    bool enable_paged_visits(int64_t p_cache_bytes = 800000000);
+    bool has_paged_visits() const { return visit_budget > 0; }
     // 岛群包、远景和依附这份地形的存档共用同一版本目录。
     godot::String get_island_data_dir() const;
     void _ready() override;

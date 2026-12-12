@@ -166,6 +166,7 @@ private:
     // 拆一群（降档）不在一帧里拆完（行星计划 P4 量出来的：当时的开局 2051 那样的群，村子、地面块一下子拆掉主线程要两三百毫秒）：
     // 节点先停下、改名（同名的新节点照旧叫 World / SiteStream……）、交给「坟地」，每帧按 reap_budget_ms 从叶子往上拆一点
     std::vector<godot::ObjectID> graveyard;
+    std::vector<std::pair<int, godot::ObjectID>> retiring_worlds;
     int buried = 0;
     double reap_budget_ms = 3.0;
     double drop_hold_until = 0.0; // 换锚以后这一会儿先不降档（落地那几帧留给新锚群挂地面、铺村子；旧锚两秒后再拆）
@@ -209,6 +210,7 @@ public:
     void _process(double p_delta) override;
 
     bool is_ready() const { return ready; }
+    bool uses_package(int p_node) const;
     // 焦点（锚群平面）：地图宿主（PlanetHost）每帧喂；没喂过就用锚群 World 的焦点
     void set_focus(const godot::Vector3 &p_focus);
     godot::Vector3 get_focus() const { return focus; }

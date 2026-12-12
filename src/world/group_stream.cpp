@@ -672,7 +672,17 @@ void GroupStream::bury(Node *p_node) {
     graveyard.push_back(ObjectID(p_node->get_instance_id()));
 }
 
+bool GroupStream::uses_package(int p_node) const {
+    if (adding.count(p_node) || p_node == get_jump_node() || p_node == home_node) return true;
+    for (const auto &entry : retiring_worlds) if (entry.first == p_node) return true;
+    const auto *g = find(p_node);
+    return g && (g->world || g->site_stream || g->ledgers_saving.valid() || g == anchor_group() ||
+            g == group_at(pending) || g == group_at(far_target));
+}
+
 void GroupStream::reap() {
+    retiring_worlds.erase(std::remove_if(retiring_worlds.begin(), retiring_worlds.end(),
+        [](const auto &entry) { return !ObjectDB::get_instance(entry.second); }), retiring_worlds.end());
     // 先埋的先拆（账房在 World 前面）；每回摘最深的最后一个叶子（出树只通知它自己），摘完根再放它
     const uint64_t t0 = Time::get_singleton()->get_ticks_usec();
     const uint64_t budget = uint64_t(reap_budget_ms * 1000.0);
@@ -764,6 +774,7 @@ void GroupStream::set_tier(Group &r_group, Tier p_tier) {
     }
     if (!r_group.world) {
         load_world(r_group, false); // 后台载入；细版等载入完了再挂（poll_loading / 下一回 update_tiers）
+        if (!r_group.world) return;
     }
     if (p_tier == TIER_NEAR) {
         if (r_group.tier == TIER_DETAIL) {
@@ -783,6 +794,11 @@ void GroupStream::set_tier(Group &r_group, Tier p_tier) {
 
 void GroupStream::load_world(Group &r_group, bool p_sync) {
     if (r_group.world) {
+        return;
+    }
+    // 已登记的远群可以只剩码头与玩家账。等原路径重新发布，再把账交回 World。
+    if (!r_group.home && provider && provider->has_paged_visits() && !provider->is_available(r_group.node)) {
+        provider->request(r_group.node, GroupProvider::NEAR);
         return;
     }
     if (r_group.home) {
@@ -844,6 +860,8 @@ void GroupStream::unload_world(Group &r_group) {
     }
     save_works(r_group, true); // 营造的账留在内存（下回载入交回去），也存进存档
     set_far_hidden(r_group, false);
+    if (provider && provider->has_paged_visits())
+        retiring_worlds.emplace_back(r_group.node, ObjectID(w->get_instance_id()));
     // World 交给坟地（它的地面块、水面、农田、船坞一帧拆一点；村子那些已经先埋了，先拆）；别的群的容器随它一起埋
     if (r_group.container) {
         bury(r_group.container);
@@ -1118,7 +1136,7 @@ void GroupStream::update_far_anchor() {
         far_target = index_of(best);
         if (!best->world) {
             load_world(*best, false);
-            best->tier = TIER_NEAR;
+            if (best->world) best->tier = TIER_NEAR;
         }
     }
     if (best->world && best->world->is_loaded() && best->tier == TIER_DETAIL) {
@@ -1187,6 +1205,7 @@ bool GroupStream::request_shift_toward(const Vector3 &p_anchor_point) {
     }
     if (!g->world) {
         load_world(*g, true);
+        if (!g->world) return false;
     }
     if (!g->world->is_loaded()) {
         g->world->finish_loading_now();
@@ -1228,7 +1247,8 @@ bool GroupStream::jump_begin(int p_node, String &r_why) {
     }
     jump_end();
     const double started = now_s();
-    if (Group *target = find(p_node)) {
+    if (Group *target = find(p_node); target && (target->world || !provider ||
+            !provider->has_paged_visits() || provider->is_available(p_node))) {
         jump = JumpRequest{p_node, JUMP_LOADING, started, started, {}, {}};
         if (!target->world) {
             load_world(*target, false);
@@ -1281,7 +1301,7 @@ void GroupStream::advance_jump() {
         jump->load_started = now_s();
         if (!target->world) {
             load_world(*target, false);
-            target->tier = TIER_NEAR;
+            if (target->world) target->tier = TIER_NEAR;
         }
         return;
     }

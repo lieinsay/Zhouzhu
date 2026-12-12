@@ -13,6 +13,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include "generation/gen_core.h"
+#include "skyisle/island/territory.hpp"
 #include "farming/farm.h"
 #include "group_stream.h"
 #include "settlement/hinterland.h"
@@ -67,6 +68,7 @@ void GroupProvider::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_world"), &GroupProvider::get_world);
     ClassDB::bind_method(D_METHOD("set_world_dir", "value"), &GroupProvider::set_world_dir);
     ClassDB::bind_method(D_METHOD("get_world_dir"), &GroupProvider::get_world_dir);
+    ClassDB::bind_method(D_METHOD("enable_paged_visits", "cache_bytes"), &GroupProvider::enable_paged_visits, DEFVAL(int64_t(800000000)));
     ClassDB::bind_method(D_METHOD("get_island_data_dir"), &GroupProvider::get_island_data_dir);
     ClassDB::bind_method(D_METHOD("set_repo_dir", "value"), &GroupProvider::set_repo_dir);
     ClassDB::bind_method(D_METHOD("get_repo_dir"), &GroupProvider::get_repo_dir);
@@ -155,10 +157,17 @@ bool GroupProvider::uses_python_groups() {
     return gen_backend_is_python(gen_cfg().get());
 }
 
+bool GroupProvider::enable_paged_visits(int64_t p_cache_bytes) {
+    if (is_inside_tree() || p_cache_bytes <= 0) return false;
+    visit_budget = p_cache_bytes;
+    return true;
+}
+
 String GroupProvider::get_island_data_dir() const {
     if (world_dir.is_empty() || !story) return world_dir;
     const auto &config = gen_cfg();
     if (!config || !config->generates_watersheds()) return world_dir;
+    if (has_paged_visits()) return world_dir.path_join("visits-v5-" + itos(seed) + "-" + String::utf8(config->sha1.c_str()));
     return world_dir.path_join("islands-" + String::utf8(config->island_sha1.c_str()));
 }
 
@@ -183,9 +192,17 @@ void GroupProvider::warm_up(double p_delta) {
     }
     const uint64_t seed = world_seed();
     String error;
-    warm_job.start_cpp(nullptr, 0.0, [cfg, seed](gen_core::GenStatus &st) {
+    const bool visit = has_paged_visits();
+    if (visit && group_job.is_running()) return; // 首个真实请求已负责预热。
+    warm_job.start_cpp(nullptr, 0.0, [cfg, seed, visit](gen_core::GenStatus &st) {
         st.progress("planet", 0.0, "行星层");
-        gen_core::planet_state(*cfg, seed);
+        const auto ps = gen_core::planet_state(*cfg, seed);
+        const auto &c = cfg->island;
+        if (visit && !st.cancelled() && c.get("territory.enabled",1.) != 0.) {
+            st.progress("territory", 0.1, "预热全星群界");
+            skyisle::island::capacity_model(ps->view,c.get("territory.gap_km",3.),
+                    c.get("territory.reach",3.),c.get("territory.reach_km",40.));
+        }
         st.finish({});
     }, error);
 }
@@ -215,8 +232,20 @@ void GroupProvider::_ready() {
     }
     add_to_group(GROUP);
     if (story && !world_dir.is_empty()) gen_cfg(); // 后台登记岛群前，在主线程解析存档关联的地貌版本。
+    if (has_paged_visits()) {
+        try {
+            if (!story || !full_lods || world_dir.is_empty() || world_dir.begins_with("res://") ||
+                    !gen_cfg() || !gen_cfg()->generates_watersheds())
+                throw std::invalid_argument("独立分页走访需要可写世界目录和带全星远景的流域配置");
+            visits.open(abs_path(get_island_data_dir().path_join("groups")).utf8().get_data(), uint64_t(visit_budget));
+            restoring = visits.nodes();
+        } catch (const std::exception &e) {
+            visit_problem = String::utf8(e.what());
+            ERR_PRINT(visit_problem);
+        }
+    }
     set_process_priority(95); // GroupStream（90）之后
-    restore_home();
+    if (visit_problem.is_empty()) restore_home();
 }
 
 void GroupProvider::restore_home() {
@@ -258,10 +287,10 @@ String GroupProvider::find_group(int p_node) const {
             return dir;
         }
     }
-    if (!world_dir.is_empty()) {
+    if (!world_dir.is_empty() && visit_problem.is_empty()) {
         const String cache = get_island_data_dir();
         const String dir = cache.path_join("groups").path_join(itos(p_node));
-        const String lod = cache.path_join("lods").path_join(itos(p_node) + ".bin");
+        const String lod = has_paged_visits() ? dir.path_join("lod.bin") : cache.path_join("lods").path_join(itos(p_node) + ".bin");
         const PlanetView *pv = view();
         // full_lods 故事细版不能搭配尚未载入的新粗包；不消费完整粗版的旧生存/全细场景保留原可用性。
         if (has_package(dir) && (!full_lods || (FileAccess::file_exists(lod) && pv && pv->lod_file_loaded(lod, p_node)))) {
@@ -303,6 +332,7 @@ bool GroupProvider::can_generate() {
 }
 
 String GroupProvider::get_problem() {
+    if (!visit_problem.is_empty()) return visit_problem;
     if (world_dir.is_empty()) {
         return String(U"这个场景没有世界存档目录（测试、工具直接开的场景），只能去仓库里有的岛群");
     }
@@ -420,6 +450,14 @@ Dictionary GroupProvider::get_stats() {
         queued += kv.second.state == QUEUED ? 1 : 0;
     }
     d["generated"] = generated;
+    if (has_paged_visits()) {
+        d["visit_budget"] = visit_budget;
+        d["visit_staging_limit"] = int64_t(visits.write_limit());
+        d["visit_bytes"] = int64_t(visits.bytes());
+        d["visit_peak_bytes"] = int64_t(visits.peak_bytes());
+        d["visit_evicted"] = evicted;
+        d["visit_restoring"] = int(restoring.size());
+    }
     d["failed"] = failed;
     d["queued"] = queued;
     d["prefetched"] = prefetched;
@@ -547,6 +585,21 @@ void GroupProvider::save_works(int p_node, const std::string &p_text) const {
 void GroupProvider::_process(double p_delta) {
     warm_up(p_delta);
     warm_job.poll();
+    // 天气场的初始后台读取结束后再写 PlanetData，每帧只附加一群。
+    if (!restoring.empty()) {
+        PlanetView *pv = view();
+        if (!pv || !pv->get_planet_weather()) return;
+        const int node = restoring.back();
+        restoring.pop_back();
+        const String dir = get_island_data_dir().path_join("groups").path_join(itos(node));
+        if (pv->add_lod_file(dir.path_join("lod.bin")) && is_available(node)) {
+            emit_signal("group_ready", node, dir);
+        } else {
+            visit_problem = vformat(String(U"无法恢复走访群 #%d 的同源粗版"), node);
+            ERR_PRINT(visit_problem);
+        }
+        return;
+    }
     poll_group_job();
     if (!group_job.is_running()) {
         start_next_group();
@@ -643,24 +696,26 @@ void GroupProvider::start_next_group() {
         const std::shared_ptr<const GenConfig> cfg = gen_cfg();
         const uint64_t seed = world_seed();
         const int64_t node = best->node;
-        const std::string out = abs_path(cache.path_join("groups").path_join(itos(best->node))).utf8().get_data();
-        const std::string lod = lod_dir.utf8().get_data();
+        const uint64_t visit_bytes = visits.write_limit();
+        const std::string out = visit_bytes ? visits.incoming() :
+                abs_path(cache.path_join("groups").path_join(itos(best->node))).utf8().get_data();
+        const std::string lod = visit_bytes ? "" : lod_dir.utf8().get_data();
         const std::string cfg_file = abs_path(planet_dir().path_join("config.tsv")).utf8().get_data();
         const WorldClock *clock = WorldClock::get_singleton();
         const double calendar_day = clock ? clock->get_calendar_day() : 0.0;
-        started = group_job.start_cpp(jobs(), job_priority(best->priority), [cfg, seed, node, out, lod, cfg_file, resolutions, calendar_day](gen_core::GenStatus &st) {
+        started = group_job.start_cpp(jobs(), job_priority(best->priority), [cfg, seed, node, out, lod, cfg_file, resolutions, calendar_day, visit_bytes](gen_core::GenStatus &st) {
             if (!gen_core::has_planet_state(*cfg, seed)) {
                 st.progress("planet", 0.02, "这个世界的行星层（进程里第一回用，算一次）");
             }
             const std::shared_ptr<const gen_core::PlanetState> ps = gen_core::planet_state(*cfg, seed);
             gen_core::GroupTimes t;
             std::string err;
-            if (!gen_core::make_group(*ps, node, out, lod, cfg_file, &st, 0.1, 1.0, t, err, resolutions, calendar_day)) {
+            if (!gen_core::make_group(*ps, node, out, lod, cfg_file, &st, 0.1, 1.0, t, err, resolutions, calendar_day, -1, {}, false, visit_bytes)) {
                 st.fail(err);
                 return;
             }
             std::vector<std::pair<std::string, double>> secs = { { "generate", t.generate }, { "write", t.write } };
-            if (!lod.empty()) {
+            if (!lod.empty() || visit_bytes) {
                 secs.push_back({ "lod", t.lod });
             }
             secs.push_back({ "total", t.total });
@@ -699,12 +754,31 @@ void GroupProvider::poll_group_job() {
     busy_s += group_job.elapsed_s();
     String lod_error;
     const String cache = get_island_data_dir();
-    if (group_job.is_done() && has_package(cache.path_join("groups").path_join(itos(node)))) {
+    const String dir = cache.path_join("groups").path_join(itos(node));
+    if (group_job.is_done() && has_paged_visits()) {
+        std::vector<int> removed;
+        const GroupStream *gs = stream();
+        try {
+            visits.publish(node, [&](int n) {
+                return n == spawn_node || (gs && gs->uses_package(n));
+            }, removed);
+        } catch (const std::exception &e) {
+            lod_error = String::utf8(e.what());
+        }
+        for (int n : removed) {
+            requests.erase(n);
+            stamp_commits.erase(n);
+            ++evicted;
+        }
+    }
+    if (group_job.is_done() && lod_error.is_empty() && has_package(dir)) {
         if (PlanetView *pv = view()) {
-            const String lod = cache.path_join("lods").path_join(itos(node) + ".bin");
-            if (!FileAccess::file_exists(lod) || !pv->add_lod_file(lod) || !pv->lod_file_loaded(lod, node)) {
+            const String lod = has_paged_visits() ? dir.path_join("lod.bin") : cache.path_join("lods").path_join(itos(node) + ".bin");
+            // 同一进程的重访仍持有该配置生成的远景与天气，重复挂载会让行星索引持续增长。
+            const bool reuse = has_paged_visits() && pv->lod_file_loaded(lod, node);
+            if (!FileAccess::file_exists(lod) || (!reuse && (!pv->add_lod_file(lod) || !pv->lod_file_loaded(lod, node)))) {
                 lod_error = String(U"细包已生成，但同源粗版没有加载成功");
-            } else {
+            } else if (!reuse) {
                 lods_added++;
                 PackedInt32Array nodes;
                 nodes.push_back(node);
