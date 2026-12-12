@@ -107,6 +107,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall SetErrorMode(unsigned l
 #include "generation/gen_export.h"
 #include "generation/watershed_archive.h"
 #include "terrain/island_body_view.h"
+#include "skyisle/island/island_body_survey.hpp"
 #include "terrain/finite_grid_faces.h"
 #include "generation/watershed_archive.h"
 #include "generation/py_format.h"
@@ -7872,6 +7873,7 @@ void test_walking_actions() {
 #include "story_lod_checks.inc"
 #include "watershed_checks.inc"
 #include "watershed_archive_checks.inc"
+#include "island_body_connection_checks.inc"
 
 void test_island_body_view() {
     namespace ib=skyisle::island;
@@ -8503,6 +8505,7 @@ int main(int argc, char **argv) {
             { "terrain_seams", test_terrain_seams },
             { "far_islands", test_far_islands },
             { "story_lods", test_story_lods },
+            { "island_body_connections", test_island_body_connections },
             { "watershed_view", test_watershed_view }, { "island_body_view", test_island_body_view }, { "[island_body]", test_island_body_view },
             { "map_image", test_map_image }, { "job_pool", test_job_pool },
             { "watershed_tiles", test_watershed_tiles },
