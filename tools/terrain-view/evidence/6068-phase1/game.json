@@ -1,0 +1,250 @@
+{
+  "seed": 42,
+  "node": 6068,
+  "island": 1,
+  "year": 0,
+  "seconds": 27000,
+  "body_sha256": "0489c8169d27c211fcbc598d22621afd7ccb8da35a2cc566000c49f55985cc95",
+  "weather_sha256": "1a26da48d0162612608a4f1ecf93a77865b86d6f7dc9a0713b2ec7b331311d4f",
+  "island_body_view": {
+    "day": 85,
+    "checks": 70,
+    "run": {
+      "exit_code": 0,
+      "timeout_s": 180,
+      "elapsed_s": 13.266000000061467
+    },
+    "results": [
+      "淹没河口测站 217，与源湖号或原始水位不符 0",
+      "全岛 30 湖、49/49 湿河湖口、2 截图窗口：141 块，5622 湿点（湖框外 0），缺 0、重叠 0，最慢 79.987 ms",
+      "截图 1398 湿点，最大水位偏差 0.0001 m；水域内边 2945252 条，不成对 0 条",
+      "连通浅缘 116704 面，过渡顶点 6615，属性异常 0，最长水平边 5.6569 m"
+    ]
+  },
+  "island_body_connections": {
+    "checks": 62,
+    "run": {
+      "exit_code": 0,
+      "timeout_s": 180,
+      "elapsed_s": 13.703000000095926
+    },
+    "step_limit_m": 0.5,
+    "reach_window_m": 150,
+    "scope": "入湖 24、出湖 25、全程主河 8，125 块",
+    "days": [
+      {
+        "day": 72,
+        "probes": 101615,
+        "dry": 0,
+        "missing": 0,
+        "overlap": 0,
+        "paired_block_edges": 6901,
+        "mismatched_edges": 0,
+        "max_edge_m": 5.6569,
+        "max_stage_error_m": 0.05074,
+        "pool_depth_m": 3.04478866222553
+      },
+      {
+        "day": 85,
+        "probes": 101615,
+        "dry": 0,
+        "missing": 0,
+        "overlap": 0,
+        "paired_block_edges": 7011,
+        "mismatched_edges": 0,
+        "max_edge_m": 5.6569,
+        "max_stage_error_m": 0.04644,
+        "pool_depth_m": 3.36116955690136
+      },
+      {
+        "day": 86,
+        "probes": 101615,
+        "dry": 0,
+        "missing": 0,
+        "overlap": 0,
+        "paired_block_edges": 7159,
+        "mismatched_edges": 0,
+        "max_edge_m": 5.6569,
+        "max_stage_error_m": 0.04308,
+        "pool_depth_m": 3.71299623917798
+      },
+      {
+        "day": 87,
+        "probes": 101615,
+        "dry": 0,
+        "missing": 0,
+        "overlap": 0,
+        "paired_block_edges": 7305,
+        "mismatched_edges": 0,
+        "max_edge_m": 5.6569,
+        "max_stage_error_m": 0.0411,
+        "pool_depth_m": 3.86896190253037
+      },
+      {
+        "day": 94,
+        "probes": 101615,
+        "dry": 0,
+        "missing": 0,
+        "overlap": 0,
+        "paired_block_edges": 7062,
+        "mismatched_edges": 0,
+        "max_edge_m": 5.6569,
+        "max_stage_error_m": 0.0465,
+        "pool_depth_m": 3.32074323041888
+      },
+      {
+        "day": 177,
+        "probes": 101615,
+        "dry": 0,
+        "missing": 0,
+        "overlap": 0,
+        "paired_block_edges": 7218,
+        "mismatched_edges": 0,
+        "max_edge_m": 5.6569,
+        "max_stage_error_m": 0.04171,
+        "pool_depth_m": 3.83874471845843
+      }
+    ]
+  },
+  "headless": {
+    "ok": true,
+    "exit_code": 0,
+    "total_process_ms": 17148.306399933062,
+    "timeout_s": 90,
+    "seed42_clean": true,
+    "scene_load_ms": 2097.627,
+    "island_regression": {
+      "blocks": 108,
+      "dry_mouths": 0,
+      "indices": 4930590,
+      "lakes": 30,
+      "meadow_candidates": 12,
+      "meadow_points": 12,
+      "mesh_stage_error_m": 0.0595509080239935,
+      "outer_lake_points": 0,
+      "overlap": 0,
+      "single_surface_blocks": 108,
+      "transition_vertices": 6615,
+      "uncovered": 0,
+      "vertices": 886894,
+      "wet_mouths": 49,
+      "wet_points": 702,
+      "window_stage_error_m": 5.95227938902099e-05
+    },
+    "edit_ms": 6.645,
+    "untouched_collision_delta_m": 0.0,
+    "stations": [
+      {
+        "name": "主河3m+独立深潭",
+        "depth_m": 3.36116955690136,
+        "teleport_ms": 96.753,
+        "collision_error_m": 0.0242949604162277
+      },
+      {
+        "name": "非凸湖岸与半岛",
+        "depth_m": 0.50909120398137,
+        "teleport_ms": 45.986,
+        "collision_error_m": 2.71161832188227e-05
+      },
+      {
+        "name": "裸岩陡崖硬棱",
+        "depth_m": 0.0,
+        "teleport_ms": 50.519,
+        "collision_error_m": 0.00194346248554211
+      },
+      {
+        "name": "河段 2 入湖 25",
+        "depth_m": 1.86702594773578,
+        "teleport_ms": 125.356,
+        "collision_error_m": 0.00011144260565743
+      }
+    ],
+    "inlet_lake_ids": [
+      {
+        "day": 85,
+        "scene": 25,
+        "map": 25
+      },
+      {
+        "day": 86,
+        "scene": 25,
+        "map": 25
+      },
+      {
+        "day": 87,
+        "scene": 25,
+        "map": 25
+      },
+      {
+        "day": 94,
+        "scene": 25,
+        "map": 25
+      }
+    ],
+    "pool_years": [
+      0,
+      1,
+      5,
+      6,
+      37,
+      800,
+      0
+    ],
+    "pool_max_depth_error_m": 3.552713678800501e-15
+  },
+  "offscreen": {
+    "exit_code": 0,
+    "elapsed_s": 30.780999999959022,
+    "timeout_s": 180,
+    "frames": [
+      {
+        "file": "inlet-day85.png",
+        "source_day": 85.3125,
+        "depth_m": 1.86702594773578,
+        "sha256": "70656a2edac76d6736f94d5023603dbcdb2d7de2fdeac3f65b76f58a40fecc12"
+      },
+      {
+        "file": "inlet-day86.png",
+        "source_day": 86.3125,
+        "depth_m": 2.40034261440064,
+        "sha256": "3e370f2ffecf29fcdcfd6097a0031034fef72ec96e10ad8c0db79b30703990cb"
+      },
+      {
+        "file": "inlet-day87.png",
+        "source_day": 87.3125,
+        "depth_m": 2.66767537965438,
+        "sha256": "978b61e91673efe7683a2f0500476ab0de6b5cabe38ae0318b2d5fa2e35c265a"
+      },
+      {
+        "file": "inlet-day94.png",
+        "source_day": 94.3125,
+        "depth_m": 1.8130556877511,
+        "sha256": "a9efef74384dd696613f797adcaf9122bd221b9e48bb2aa6e11a671c5148ba67"
+      },
+      {
+        "file": "inlet-day72.png",
+        "source_day": 72.3125,
+        "depth_m": 1.49845729292201,
+        "sha256": "fb5ad42e4a9caa21df14a0ae94c058199218b640426180c500e4a782748fa3cd"
+      },
+      {
+        "file": "pool-day72.png",
+        "source_day": 72.3125,
+        "depth_m": 3.04478866222553,
+        "sha256": "acdef9e4634a3ba49ac43871554a2e7de4b2d72ea0be7bf1116fb723068e9ce1"
+      },
+      {
+        "file": "pool-day85.png",
+        "source_day": 85.3125,
+        "depth_m": 3.36116955690136,
+        "sha256": "140b3a61a7a157cd93c18e03680b0d2bb3d352c067beed3bc9c9a75e03d9ebf8"
+      },
+      {
+        "file": "pool-day87.png",
+        "source_day": 87.3125,
+        "depth_m": 3.86896190253037,
+        "sha256": "58b03d7aced35ab50a47b7cf15a7988fc6ba1945ca8e59368c0af82b80a982f4"
+      }
+    ]
+  }
+}

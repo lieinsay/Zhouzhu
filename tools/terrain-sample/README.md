@@ -276,7 +276,26 @@ Set-Location extern/skyisle-gen
 
 若已有完整候选，只需设好路径并执行最后一条命令。本轮验收服务使用同一扩展的 `serve-8673` 副本，便于隔离编译产物。旧版可将 `audit_connections.py` 的 `--sample` 改为原目录并将 `--report` 写入候选目录的 `baseline.json`。旧包会检出原问题并返回非零。旧内核缺少深泓样条接口，站间直线复测的旧档数量只用于定位。[六日摘要](../terrain-view/evidence/6068-phase1/acceptance.json) · [测量范围与验收状态](../../docs/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#五阶段一网页候选复核)
 
-以下游戏入口仍指向原样板。阶段一网页尚待玩家确认。
+### 6068 岛 1 的阶段一游戏验收
+
+在仓库根目录运行 `.\tools\terrain-sample\Play-Body3D.cmd --phase1`。用 `Alt+1` 看主河深潭，`Alt+4` 看河段 2 入湖 25，`M` 切换地图，`F3` 开启飞行。人物站在干岸，读数取登记点。无参数的脚本和 Rider 的 F2 入口仍选用下节的原包。
+
+复现时先准备上节的独立候选和原样板的 `terrain_review.json`、`baseline/groups/6068`。按 [Rider 编译说明](../../docs/BUILD-RIDER.md) 构建 `zhouzhu` 和 `zhouzhu_core_tests`。以下命令从仓库根开始，用原岛体与天气指纹检查包来源，制包时保留网页四站及岸边相机，并重新定位新地形上的交互探针。
+
+```powershell
+$python = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
+Push-Location extern/skyisle-gen
+try {
+    & $python -B ../../tools/terrain-sample/prepare_body3d_game.py --phase1
+} finally {
+    Pop-Location
+}
+.\cmake-build-debug\zhouzhu_core_tests.exe island_body_view island_body_connections
+& $python -B tools/terrain-sample/verify_body3d_game.py --phase1
+& $python -B tools/terrain-sample/verify_body3d_game.py --phase1 --banks
+```
+
+`island_body_view` 优先检查已制备的阶段一包。独立组 `island_body_connections` 要求阶段一包存在，逐日检查主河、河湖口、湖心路径和相邻分块。`--banks` 用生产渲染器在屏外拍摄，重拍会覆盖同名文件。新包、`game_verify_report.json` 与 `banks/` 都在 `build/island-body-6068-phase1/`，旧包和正式包保持原样。[实测摘要](../terrain-view/evidence/6068-phase1/game.json) · [画面判读与限制](../../docs/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#六阶段一游戏和地图复核)
 
 ### 6068 岛 1 的 ZIB1 游戏验收
 
