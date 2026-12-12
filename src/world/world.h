@@ -26,6 +26,7 @@ namespace godot {class CollisionShape3D;}
 #include "construction/ground_works.h"
 #include "support/job_pool.h"
 #include "map_host.h"
+#include "maps/map_image.h"
 #include "resources/resource_scatter.h"
 #include "terrain/river_mesh.h"
 #include "terrain/world_lakes.h"
@@ -274,7 +275,9 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     std::string edit_blocker(int p_i, int p_j);
 
     void attach_pool();
-    void submit_background_load();
+    std::unique_ptr<MapBackground> opening_map;
+    std::vector<int> map_patch_kinds() const;
+    void submit_background_load(bool p_opening);
     // 读包、建地形与规划：只碰文件与纯 C++ 的数据，可以在后台线程里做（这时主线程不碰这些成员）
     bool load_data(std::string &r_error);
     // 主线程：材质、径流，然后 loaded

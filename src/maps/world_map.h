@@ -106,9 +106,11 @@ public:
     ~WorldMap() override;
     void _gui_input(const godot::Ref<godot::InputEvent> &p_event) override;
 
+    static SurveyedIslands surveyed_islands(const godot::Dictionary &p_info, const WaterSources &sources,
+            const std::shared_ptr<const IslandBodySources> &p_bodies);
     // 有宿主时按 ObjectID 校验借用；无宿主时由调用方保证栅格和地形的寿命。
     void setup(const WorldGrid &p_grid, const godot::Dictionary &p_info, const WaterSources &sources = {},
-            const WorldTerrain *p_body_terrain = nullptr, godot::ObjectID p_host_id = {});
+            const WorldTerrain *p_body_terrain = nullptr, godot::ObjectID p_host_id = {}, const MapBackground *p_background = nullptr);
     void set_water_sources(const WaterSources &sources);
     void set_island_body_sources(std::shared_ptr<const IslandBodySources> sources);
     godot::Dictionary get_water_reading(double x, double z) const;
@@ -124,7 +126,7 @@ public:
     void add_resource(int p_id, double p_x, double p_z, const godot::Color &p_color, const std::string &p_label, bool p_landmark);
     void set_built_resources(const godot::PackedInt32Array &p_ids);
     // 资源层：片号（deposit id）→ 那一片在 deposits::KINDS 里的下标（不是片 −1）；给了才有资源层
-    void set_resource_patches(const std::vector<int> &p_patch_kinds);
+    void set_resource_patches(const std::vector<int> &p_patch_kinds, const MapBackground *p_background = nullptr);
     void set_resource_layer(bool p_on);
     bool is_resource_layer() const { return resource_layer; }
     bool has_resource_layer() const { return resource_texture.is_valid(); }

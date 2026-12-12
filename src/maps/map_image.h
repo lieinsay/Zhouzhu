@@ -15,6 +15,14 @@ struct MapImage {
 };
 
 using SurveyedIslands = std::bitset<256>; // WorldGrid::island 为 uint8_t。
+
+// 异步出生群一次性移交给地图面板。只有像素与分层依据，不持有节点或贴图。
+struct MapBackground {
+    SurveyedIslands surveyed;
+    MapImage ground, resources;
+    std::vector<int> patch_kinds;
+};
+
 MapImage build_map_image(const WorldGrid &p_grid, const SurveyedIslands &surveyed = {}, const SurveyedIslands &hidden = {});
 struct IslandMapImage {
     MapImage image;

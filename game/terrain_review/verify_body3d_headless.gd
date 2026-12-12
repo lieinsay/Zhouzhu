@@ -485,9 +485,14 @@ func run() -> void:
 	if map:
 		map.show()
 		world.map_refresh_panel(map,false)
+		var first_reading := map.get_water_reading(pool.x,pool.z)
+		var first_resources := map.has_resource_layer()
 		world.map_fill_panel(map)
 		world.map_refresh_panel(map,false)
 		var map_reading := map.get_water_reading(pool.x,pool.z)
+		check(first_reading == map_reading and first_resources == map.has_resource_layer(),
+			"初次挂载与重新建图后的深潭读数或资源层不一致")
+		results.opening_map = {"resources":first_resources, "matches_rebuild":first_reading == map_reading}
 		results.map = map_reading
 		results.map.replayed_setup_with_live_pool=true
 		check(abs(map_reading.get("bed_m",INF)-deep.bed)<.001 and map_reading.get("mapped",false), "M 地图未读取深潭的 ZIB1 水面")

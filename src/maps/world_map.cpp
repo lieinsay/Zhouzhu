@@ -161,8 +161,26 @@ bool WorldMap::has_live_grid() const {
     return grid && (!host_id.is_valid() || ObjectDB::get_instance(host_id));
 }
 
+SurveyedIslands WorldMap::surveyed_islands(const Dictionary &p_info, const WaterSources &sources,
+        const std::shared_ptr<const IslandBodySources> &p_bodies) {
+    SurveyedIslands covered;
+    const Dictionary hydro = p_info.get("hydro", Dictionary());
+    const Array islands_with_water = hydro.get("watershed_source_islands", Array());
+    for (int i=0;i<islands_with_water.size();++i) {
+        const int id = islands_with_water[i];
+        if (id>=0 && id<int(covered.size())) covered.set(id);
+    }
+    const int snapshot = hydro.get("watershed_island", -1);
+    if (snapshot>=0 && snapshot<int(covered.size())) covered.set(snapshot);
+    const auto legacy=sources.find(-1);
+    if (legacy!=sources.end())
+        for (const auto &face:legacy->second->faces) covered.set(face.island);
+    if (p_bodies) for (const auto &entry : *p_bodies) covered.set(entry.first);
+    return covered;
+}
+
 void WorldMap::setup(const WorldGrid &p_grid, const Dictionary &p_info, const WaterSources &sources,
-        const WorldTerrain *p_body_terrain, ObjectID p_host_id) {
+        const WorldTerrain *p_body_terrain, ObjectID p_host_id, const MapBackground *p_background) {
     ++body_map_revision; ++body_land_revision;
     if (body_map_jobs) {
         body_map_jobs->cancel_kind(JobKind::TILE);
@@ -175,23 +193,10 @@ void WorldMap::setup(const WorldGrid &p_grid, const Dictionary &p_info, const Wa
     if (!has_live_grid()) return;
     water_sources.clear();
     water_shapes.clear();
-    surveyed.reset();
-    const Dictionary hydro = p_info.get("hydro", Dictionary());
-    const Array islands_with_water = hydro.get("watershed_source_islands", Array());
-    for (int i=0;i<islands_with_water.size();++i) {
-        const int id = islands_with_water[i];
-        if (id>=0 && id<int(surveyed.size())) surveyed.set(id);
-    }
-    const int snapshot = hydro.get("watershed_island", -1);
-    if (snapshot>=0 && snapshot<int(surveyed.size())) surveyed.set(snapshot);
-    const auto legacy=sources.find(-1);
-    if (legacy!=sources.end())
-        for (const auto &face:legacy->second->faces) surveyed.set(face.island);
-    if (body_terrain) {
-        body_sources=body_terrain->island_body_sources();
-        if (body_sources) for (const auto &entry:*body_sources) surveyed.set(entry.first);
-    }
-    texture=map_texture(build_map_image(p_grid,surveyed));
+    if (body_terrain) body_sources = body_terrain->island_body_sources();
+    surveyed = surveyed_islands(p_info, sources, body_sources);
+    texture = p_background && p_background->surveyed == surveyed
+            ? map_texture(p_background->ground) : map_texture(build_map_image(p_grid, surveyed));
 
     const Dictionary source = p_info.get("source", Dictionary());
     title = vformat(String(U"岛群 #%d · %s · 人口 %d"), int64_t(double(source.get("node", 0))), source.get("cls_zh", ""), int64_t(double(p_info.get("population", 0))));
@@ -764,16 +769,15 @@ void WorldMap::set_built_sites(const PackedInt32Array &p_docks, const PackedInt3
     queue_redraw();
 }
 
-void WorldMap::set_resource_patches(const std::vector<int> &p_patch_kinds) {
+void WorldMap::set_resource_patches(const std::vector<int> &p_patch_kinds, const MapBackground *p_background) {
     patch_kinds = p_patch_kinds;
     if (!has_live_grid() || !grid->has_resources()) {
+        resource_texture.unref();
+        resource_layer = false;
         return;
     }
-    const MapImage img = build_resource_image(*grid, patch_kinds, surveyed);
-    PackedByteArray bytes;
-    bytes.resize(int64_t(img.rgba.size()));
-    std::copy(img.rgba.begin(), img.rgba.end(), bytes.ptrw());
-    resource_texture = ImageTexture::create_from_image(Image::create_from_data(img.width, img.height, false, Image::FORMAT_RGBA8, bytes));
+    resource_texture = p_background && p_background->surveyed == surveyed && p_background->patch_kinds == patch_kinds
+            ? map_texture(p_background->resources) : map_texture(build_resource_image(*grid, patch_kinds, surveyed));
     queue_redraw();
 }
 

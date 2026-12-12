@@ -263,11 +263,19 @@ void GroupWorld::attach_pool() {
     lane = 1;
 }
 
-void GroupWorld::submit_background_load() {
-    pool->submit(job_key(JobKind::GROUP_LOAD,0),0.,[this]() -> std::unique_ptr<JobResult> {
+void GroupWorld::submit_background_load(bool p_opening) {
+    pool->submit(job_key(JobKind::GROUP_LOAD,0),0.,[this, p_opening]() -> std::unique_ptr<JobResult> {
         auto out=std::make_unique<GroupLoadDone>();
         try {
             out->ok=load_data(out->error);
+            if (out->ok && p_opening) {
+                auto base = std::make_unique<MapBackground>();
+                base->surveyed = WorldMap::surveyed_islands(info, terrain.watershed_sources(), terrain.island_body_sources());
+                base->ground = build_map_image(grid, base->surveyed);
+                base->patch_kinds = map_patch_kinds();
+                if (grid.has_resources()) base->resources = build_resource_image(grid, base->patch_kinds, base->surveyed);
+                opening_map = std::move(base);
+            }
         } catch (const std::exception &e) {
             out->ok=false;
             out->error=e.what();
@@ -291,8 +299,8 @@ void GroupWorld::_ready() {
         // 场景初始岛群须等 PlanetView 在主线程安装垂向基准，再让后台测量地面。
         // 流式加入的邻群已有就绪的父节点，仍立即排队。
         if (auto *parent=get_parent();parent && !parent->is_node_ready() && parent->is_class("PlanetScene"))
-            parent->connect("ready",callable_mp(this,&GroupWorld::submit_background_load),CONNECT_ONE_SHOT);
-        else submit_background_load();
+            parent->connect("ready",callable_mp(this,&GroupWorld::submit_background_load).bind(true),CONNECT_ONE_SHOT);
+        else submit_background_load(false);
         set_process(true);
         return;
     }
@@ -3053,14 +3061,17 @@ String GroupWorld::map_location_text(const Vector3 &p_global) const {
 
 WorldMap *GroupWorld::map_make_panel() {
     WorldMap *panel = memnew(WorldMap);
-    if (loaded) map_fill_panel(panel);
+    if (loaded) {
+        map_fill_panel(panel);
+        opening_map.reset();
+    }
     return panel;
 }
 
 void GroupWorld::map_fill_panel(WorldMap *panel) const {
     if (!loaded || !panel) return;
     panel->setup(grid, info, terrain.watershed_sources(), terrain.has_island_body() ? &terrain : nullptr,
-            ObjectID(get_instance_id()));
+            ObjectID(get_instance_id()), opening_map.get());
     for (int k = 0; k < get_dock_count(); k++) {
         panel->set_dock(get_dock_id(k), is_dock_berthable(k), get_dock_position(k));
     }
@@ -3083,6 +3094,10 @@ void GroupWorld::map_fill_panel(WorldMap *panel) const {
         const std::string label = d.subtype.empty() ? std::string(kind->name) : std::string(kind->name) + "（" + d.subtype + "）";
         panel->add_resource(d.id, x, z, Color(kind->r, kind->g, kind->b), label, true);
     }
+    panel->set_resource_patches(map_patch_kinds(), opening_map.get());
+}
+
+std::vector<int> GroupWorld::map_patch_kinds() const {
     // 资源层：片号 → 种类
     std::vector<int> patch_kinds;
     for (const ResourceDeposit &d : resource_data.deposits) {
@@ -3095,7 +3110,7 @@ void GroupWorld::map_fill_panel(WorldMap *panel) const {
         }
         patch_kinds[size_t(d.id)] = int(kind - deposits::KINDS);
     }
-    panel->set_resource_patches(patch_kinds);
+    return patch_kinds;
 }
 
 void GroupWorld::map_refresh_panel(WorldMap *p_panel, bool p_refresh_sites) const {
