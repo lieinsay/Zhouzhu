@@ -144,7 +144,7 @@ Dictionary SceneCharacter::get_visual_state()const{Dictionary out;out["variant"]
     return out;}
 
 bool SceneCharacter::build_imported(){
-    const char *ids[]={"actor.young_male","actor.mature_male","actor.young_female","actor.mature_female"};model_id=ids[variant];
+    model_id=model_art::ACTORS[variant];
     imported_model=model_art::instantiate(model_id);if(!imported_model)return false;
     const Dictionary entry=model_art::binding(model_id);model_path=entry.get("path",String());
     grip_pose=entry.get("gripPose",Dictionary());

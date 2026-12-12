@@ -15,6 +15,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include "planet/far_groups.h"
+#include "art/model_art.h"
 #include "farming/farm.h"
 #include "construction/ground_works.h"
 #include "group_memory.h"
@@ -235,6 +236,8 @@ void GroupStream::_notification(int p_what) {
             }
         }
         adding.clear();
+        if (actor_scenes) actor_scenes->poll(true);
+        actor_scenes.reset();
     }
 }
 
@@ -307,6 +310,7 @@ bool GroupStream::setup() {
     attach_weather();
     if (provider) {
         provider->connect("group_ready", Callable(this, "_on_group_ready"));
+        if (provider->has_paged_visits()) actor_scenes = std::make_unique<model_art::ActorScenes>();
     }
     return true;
 }
@@ -621,6 +625,7 @@ void GroupStream::_process(double p_delta) {
             return;
         }
     }
+    if (actor_scenes) actor_scenes->poll();
     Group *a = anchor_group();
     if (!has_focus && a && a->world && a->world->get_focus().is_finite()) {
         focus = a->world->get_focus(); // 地图宿主还没喂过：用锚群自己的焦点（Expedition 直接接 World 时）

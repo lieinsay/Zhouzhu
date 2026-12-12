@@ -17,6 +17,7 @@
 #include "story_start.h"
 #include "group_jump.h"
 
+namespace model_art { class ActorScenes; }
 class FarGroups;
 class GroupProvider;
 class GroupWorld;
@@ -116,6 +117,7 @@ private:
     PlanetView *planet = nullptr;
     FarGroups *far_groups = nullptr;
     GroupProvider *provider = nullptr;
+    std::unique_ptr<model_art::ActorScenes> actor_scenes;
     std::vector<std::unique_ptr<Group>> groups;
     bool ready = false;
     int anchor = -1;

@@ -1,4 +1,5 @@
 #include "model_art.h"
+#include <algorithm>
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/json.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
@@ -24,6 +25,30 @@ Dictionary model_art::binding(const String &id){
     if(!path.begins_with("res://art/models/")||!path.ends_with(".glb")||path.contains("..")||path.contains("\\"))return {};
     return entry;
 }
+model_art::ActorScenes::ActorScenes() {
+    auto *loader = ResourceLoader::get_singleton();
+    for (const char *id : ACTORS) {
+        const String path = binding(id).get("path", String());
+        if (path.is_empty() || std::find(pending.begin(), pending.end(), path) != pending.end()) continue;
+        if (loader->exists(path, "PackedScene") && loader->load_threaded_request(path, "PackedScene") == OK)
+            pending.push_back(path);
+    }
+}
+
+void model_art::ActorScenes::poll(bool finish) {
+    if (pending.empty()) return;
+    auto *loader = ResourceLoader::get_singleton();
+    for (auto it = pending.begin(); it != pending.end();) {
+        if (!finish && loader->load_threaded_get_status(*it) == ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
+            ++it;
+            continue;
+        }
+        const Ref<PackedScene> scene = loader->load_threaded_get(*it);
+        if (scene.is_valid()) scenes.push_back(scene);
+        it = pending.erase(it);
+    }
+}
+
 Node3D *model_art::instantiate(const String &id){
     const Dictionary entry=binding(id);if(entry.is_empty())return nullptr;
     const String path=entry.get("path",String());if(!ResourceLoader::get_singleton()->exists(path,"PackedScene"))return nullptr;
