@@ -2194,6 +2194,9 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p
         if (!already_ready) urgent.submit(job_key(JobKind::TILE,key.packed()),-2e6+tile_distance(layout,key,p_point.x,p_point.z),
                 tile_job(key,true,local ? landing_window : TileContactWindow{}));
     }
+    // ZIB 散布只取天然床面、河漫滩与天然高水线（WorldGround::scatter_ground），
+    // 不依赖当日流量。先排碰撞，再让树干清单和当秒水情并行，仍在村落之后挂载。
+    if (water.valid() && scatter_stream) scatter_stream->queue_landing_chunks(p_point,urgent);
     for (const auto &key:urgent_tiles) {
         const auto holes=wanted_holes(key);
         auto ready = std::find_if(tile_ready.begin(), tile_ready.end(), [&](const auto &t) {
@@ -2247,7 +2250,6 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p
             ERR_PRINT(String(U"瞬移水情求解失败，改为同步重试 ") + String::utf8(e.what()));
             update_watersheds(true);
         }
-        if (scatter_stream) scatter_stream->queue_landing_chunks(p_point, landfall_jobs());
         river_targeted = true;
     }
     const uint64_t t2=ticks();
