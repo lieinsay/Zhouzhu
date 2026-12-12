@@ -257,6 +257,60 @@ $py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
 这次实际发布了全星 8,000 群的远景与共享数据，以及六个剧情群的 245 座精细岛。源目录 2,041,794,118 字节，新目录 **1,799,670,001 字节**，紧凑栅格和河表共省 242,124,117 字节。共享数据占 195,716,453 字节，六群精细数据占其余部分。5 GB 与 10 GB 总预算各剩 3.20 GB 与 8.20 GB。若为剩下 7,994 群都常驻精细数据，连同存档与缓存，平均每群可用约 0.40 MB 至 1.03 MB。完整游玩后的常驻容量、重建等待时间与玩家改动的长期增量还需实测。6068 岛 1 的 40.45 MB 曲面验收源包另在开发目录中。[逐群与逐文件容量](../terrain-view/evidence/seed42-storage.json)
 
 用游戏的 `parse_world_grid` 和 `parse_compact_rivers` 逐群读回六张压缩栅格和六份河表，得到 15,407 条登记河段。全星远景实际读回 8,000 群、16,026 条分档记录。正式游戏目录与这个独立发布目录可分别使用。
+
+### 6068 岛 1 的阶段二游戏验收
+
+从项目根运行 `.\tools\terrain-sample\Play-Body3D.cmd --phase2`。用 `Alt+1` 看主河深潭，`Alt+4` 看入湖口，`Alt+3` 看陡崖，`M` 切换地图，`F3` 飞行。脚本省略参数和 Rider 的 F2 入口都保留原包，`--phase1` 仍可打开阶段一。
+
+打开[八组同机位对照](../terrain-view/evidence/6068-phase2/compare.html)，拖动分界线比较左侧阶段一与右侧阶段二，按 `1` 或 `2` 看对应整图。对照页直接读取本地 `build/island-body-6068-phase1/banks/` 和 `build/island-body-6068-phase2/banks/` 下的原图。深潭拍第 72、85、87 天，入湖口拍第 85、86、87、94、72 天。第 72、94 天的入湖口主要是露滩，可在 [8674 入湖口俯视与剖面](http://127.0.0.1:8674/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station=4&above=1) 查看水下展宽，再到 [8674 地形台](http://127.0.0.1:8674/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000) 看岛缘和底壳。
+
+[实测摘要和逐帧指纹](../terrain-view/evidence/6068-phase2/acceptance.json) · [判读范围和六日测量](../../docs/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#七阶段二实机网格与水体复核)
+
+#### 从原样板复现阶段二
+
+沿用下节的原样板、配置、天气和生成器环境。还需要 `build/island-body-6068/` 内的 `baseline/groups/6068/` 与 `game/groups/6068/terrain_review.json`，核对机位时需保留阶段一的 `banks/frames.json`。重新制备前先停止使用阶段二产物的服务。以下命令从项目根开始，仅在独立样板开启冲积岸坡。
+
+```powershell
+$python = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
+$sample = Join-Path $PWD "build/island-body-6068-phase2"
+Push-Location extern/skyisle-gen
+try {
+    & $python -B core/build.py --jobs 8 --extension-dir "$sample/native" --test
+    & $python -B ../../tools/terrain-sample/prepare_body3d_rework.py --phase2
+    & $python -B ../../tools/terrain-sample/audit_connections.py --sample $sample --report "$sample/connections.json"
+    & $python -B ../../tools/terrain-sample/audit_water_mesh.py --sample $sample --report "$sample/aperture-mesh.json"
+    & $python -B ../../tools/terrain-sample/prepare_body3d_game.py --phase2
+} finally {
+    Pop-Location
+}
+```
+
+按 [Rider 编译说明](../../docs/BUILD-RIDER.md) 构建 `zhouzhu` 与 `zhouzhu_core_tests`。先检查游戏网格与实挂场景，再用生产渲染器在屏外重拍。`--banks` 会覆盖阶段二目录里的同名图片与记录。保留旧结果时跳过重拍，直接核对已有文件。
+
+```powershell
+.\cmake-build-debug\zhouzhu_core_tests.exe island_body_view
+.\cmake-build-debug\zhouzhu_core_tests.exe island_body_connections
+& $python -B tools/terrain-sample/verify_body3d_game.py --phase2
+& $python -B tools/terrain-sample/verify_body3d_game.py --phase2 --banks
+Push-Location extern/skyisle-gen
+try {
+    & $python -B ../../tools/terrain-sample/audit_banks.py --sample $sample --report "$sample/bank-audit.json"
+} finally {
+    Pop-Location
+}
+```
+
+已有完整样板时，只需设置上面的 `$python` 和 `$sample`，在 8674 未启动时执行下列命令。本轮服务使用单独的 `serve-8674` 扩展副本，阶段一仍使用 8673。
+
+```powershell
+Push-Location extern/skyisle-gen
+try {
+    & $python -B ../../tools/water-view/serve.py --port 8674 --out "$sample/web" --native-dir "$sample/native" --water-cache "$sample/views-water" --water-sources "$sample/sources.json"
+} finally {
+    Pop-Location
+}
+```
+
 ### 6068 岛 1 的阶段一水系网页
 
 2026-12-12 三端验收驳回后的独立候选使用本机 8673 端口。打开 [暴雨入湖口](http://127.0.0.1:8673/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station=4&above=1) 或 [久旱深潭](http://127.0.0.1:8673/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=72&seconds=27000&station=1&above=1)。登记的世界坐标和岸边相机沿用旧包。依次核对实水、裸床、实色分类。选择「沿河纵剖」查看当前点前后各 250 米，勾选「沿整段深泓展开」可追到相连湖心。「过点横剖」沿深泓法线展开。「拉线 A–B」可拖动或依次点击两点，穿过陆地时水位线留空。图中沿线移动可在场景内定位。点击「定位一条正在出水的地下通路」，打开地形河网并转到低角度，检查切去一侧的地形、水面、河网和拾取是否一致。
@@ -295,7 +349,7 @@ try {
 & $python -B tools/terrain-sample/verify_body3d_game.py --phase1 --banks
 ```
 
-`island_body_view` 优先检查已制备的阶段一包。独立组 `island_body_connections` 要求阶段一包存在，逐日检查主河、河湖口、湖心路径和相邻分块。`--banks` 用生产渲染器在屏外拍摄，重拍会覆盖同名文件。新包、`game_verify_report.json` 与 `banks/` 都在 `build/island-body-6068-phase1/`，旧包和正式包保持原样。[实测摘要](../terrain-view/evidence/6068-phase1/game.json) · [画面判读与限制](../../docs/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#六阶段一游戏和地图复核)
+`island_body_view` 和 `island_body_connections` 在阶段二包存在时优先检查阶段二，缺少时回到阶段一。后者逐日检查主河、河湖口、湖心路径和相邻分块。`--banks` 用生产渲染器在屏外拍摄，重拍会覆盖同名文件。新包、`game_verify_report.json` 与 `banks/` 都在 `build/island-body-6068-phase1/`，旧包和正式包保持原样。[实测摘要](../terrain-view/evidence/6068-phase1/game.json) · [画面判读与限制](../../docs/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#六阶段一游戏和地图复核)
 
 ### 6068 岛 1 的 ZIB1 游戏验收
 
