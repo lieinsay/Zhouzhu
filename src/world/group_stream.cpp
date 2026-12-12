@@ -901,7 +901,8 @@ void GroupStream::load_detail(Group &r_group) {
     if (!r_group.memory.ledgers.empty()) {
         h->set_saved(r_group.memory.ledgers, r_group.memory.ledgers_at);
         r_group.memory.ledgers.clear();
-        save_memory(r_group); // 交给账房了：存档里只剩农田那一份（没有就删）
+        // 独立档保留最后一次完整快照至显式保存或卸载，不在接管途中重写一份残账。
+        if (!provider || !provider->has_paged_visits()) save_memory(r_group);
     }
     // SiteStream 先进树（账房进树时按路径找它）；它自己找账房时账房还没在，挂好了再告诉它
     r_group.parent->add_child(s);
@@ -957,12 +958,12 @@ void GroupStream::poll_loading() {
                     g.world->set_resource_stocks(g.memory.stocks);
                 }
                 g.world->get_scatter_ledger() = g.memory.scatter;
-                // 补回去了：内存里、存档里都不再留这一份
+                // 运行时所有权交给 World。独立档的磁盘快照等下一次完整保存再替换。
                 g.memory.has_world = false;
                 g.memory.plots.clear();
                 g.memory.stocks.clear();
                 g.memory.scatter = ScatterLedger();
-                save_memory(g);
+                if (!provider || !provider->has_paged_visits()) save_memory(g);
             }
         }
         // 地面块挂齐了才让 FarGroups 藏起粗版（锚群 FarGroups 自己不画）

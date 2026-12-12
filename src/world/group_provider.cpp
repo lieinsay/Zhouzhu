@@ -272,7 +272,8 @@ void GroupProvider::restore_home() {
     }
     print_line(vformat(String(U"GroupProvider：群 #%d 上回离开时的账从存档目录补回（%d 处村子%s）"), w->get_node_id(), int(memory.ledgers.size()),
             memory.has_world ? String(U"、农田采场散布") : String()));
-    save_memory(w->get_node_id(), GroupMemory()); // 补回了：存档里这份作废（人在这一群，账在活的账房里）
+    // 独立档保留上次完整快照，等显式保存或卸载后再替换。
+    if (!has_paged_visits()) save_memory(w->get_node_id(), GroupMemory());
 }
 
 // ---------------------------------------------------------------- 查
