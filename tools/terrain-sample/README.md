@@ -259,12 +259,15 @@ $py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
 用游戏的 `parse_world_grid` 和 `parse_compact_rivers` 逐群读回六张压缩栅格和六份河表，得到 15,407 条登记河段。全星远景实际读回 8,000 群、16,026 条分档记录。正式游戏目录与这个独立发布目录可分别使用。
 ### 6068 岛 1 的 ZIB1 游戏验收
 
-在仓库根目录运行以下命令。脚本读取已验收的 `build/island-body-6068/island-1.zib`、同目录 `native` 和 6068 基础群包。只在 `build/island-body-6068/game/groups/6068/` 出包。其他岛的地形栅格逐字节保持，正式 seed42 包不参与写入。
+在仓库根目录运行以下命令。脚本读取已验收的 `build/island-body-6068/island-1.zib`、同目录 `native` 和 6068 基础群包。只在 `build/island-body-6068/game/groups/6068/` 出包。其他岛的地形栅格逐字节保持，正式 seed42 包不参与写入。网页先登记同源底包，再制包校验岛屿签名、天气和 ZIB1 指纹。本机沿用上次独立样板的只读备份，保有最初底包时可将 `$group` 换成 `build/reach-review-6068/both-6m/groups/6068`。
 
 ```powershell
-& "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe" -B tools/terrain-sample/prepare_body3d_game.py
-& "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe" -B tools/terrain-sample/register_body3d_web.py
-& "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe" -B tools/terrain-sample/verify_body3d_game.py
+$python = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
+$group = "build/island-body-6068/baseline/groups/6068"
+& $python -B tools/terrain-sample/register_body3d_web.py --group $group --planet-run extern/skyisle-gen/out/seed42
+& $python -B tools/terrain-sample/prepare_body3d_game.py --group $group
+& $python -B tools/terrain-sample/audit_body3d.py
+& $python -B tools/terrain-sample/verify_body3d_game.py
 ```
 
 制包完成后可通过以下任一方式在游戏实机进入 6068 岛 1 的 `ZIB1` 样板岛（非正式剧情 `world_seed42`）：
@@ -273,13 +276,16 @@ $py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
 2. **命令行或脚本直达样板场景**：双击运行 `tools/terrain-sample/Play-Body3D.cmd`，或在仓库根目录执行：
 
 ```powershell
-& "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe" --path game res://terrain_review/terrain_sample.tscn -- --terrain-package=D:/Project/My/Zhouzhu/build/island-body-6068/game/groups/6068
+$package = (Resolve-Path "build/island-body-6068/game/groups/6068").Path.Replace('\','/')
+& "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe" --path game res://terrain_review/terrain_sample.tscn -- "--terrain-package=$package"
 ```
 
 验证前按 [Rider 编译说明](../../docs/BUILD-RIDER.md) 构建 `zhouzhu` 与 `zhouzhu_core_tests`，确认 Ninja 记录的 MSVC 依赖前缀与编译环境语言一致。全岛核心回归使用 `cmake-build-debug/zhouzhu_core_tests.exe "[island_body]"`。换档时清空独立样板的 `views-water` 与 `views-terrain3d` 旧缓存文件。
 
-全岛回归由源档登记各湖的中心、岸线及框外涨水点，每条登记的入湖与出湖河段都有独立断面，另覆盖两处反馈窗口。水深至少 0.12 m 的源探针只允许被一张游戏水面覆盖。核心额外核对共享边流速和切线、实际地面顶点的草本季相，并在第 72、85、94 天水情下检查湖岸与截图窗口的散点，要求无水下乔木且跨日下标不变。无头场景再检查实挂网格和地面，不需要打开可见窗口。
+`audit_body3d.py` 输出 `build/island-body-6068/inlet-audit.json`。按群包真实天气的第 72、85、86、87、94、177 天 07:30 检查全部入湖河的回水、淹没岸线与退水通流。第 86、87 天在 Reach 2 → Lake 25 原窗口以 2 m 网格分别量湖面超高与相邻湿点阶差。第 85、86 天按 30 湖各自的连通湿域，量岸距超过 15 m 的湖床额外下切。裸床、断面和独立湖面均由原生扩展返回。
 
-无头报告位于 `build/island-body-6068/game_verify_report.json`。三站使用游戏完整的 80 米同步碰撞准备范围，另查四周 ±36 米的碰撞就绪。单站同步耗时不得达 250 ms，单格挖掘不得达 35 ms。报告也记录逆向换日时的碰撞体和水面保留、窄溪实际入网、超量程水工拒绝，以及挖深 30 米后没有地表水源的台地仍然无水。原固定台地点的山脊凸量为约 0.081 米，按新的 0.03 米门槛保持无雨洼。雨洼使用制包时同源实测的相邻低渗微凹点。
+全岛回归由源档登记各湖的中心、岸线及框外涨水点，每条登记的入湖与出湖河段都有独立断面，另覆盖两处既有反馈窗口。水深至少 0.12 m 的源探针只允许被一张游戏水面覆盖。核心额外核对动水顶点法线和切线、覆土岸坡的硬拆面、实际地面顶点的草本季相，并在第 72、85、94 天及第 177 天末检查湖岸与截图窗口的散点，要求无水下乔木且跨日下标不变。无头场景再检查实挂网格和地面，不需要打开可见窗口。
+
+无头报告位于 `build/island-body-6068/game_verify_report.json`。三站使用游戏完整的 80 米同步碰撞准备范围，另查四周 ±36 米的碰撞就绪。单站同步耗时应小于 180 ms，单格挖掘应小于 35 ms。报告也记录逆向换日时的碰撞体和水面保留、窄溪实际入网、超量程水工拒绝，以及挖深 30 米后没有地表水源的台地仍然无水。原固定台地点的山脊凸量为约 0.081 米，按新的 0.03 米门槛保持无雨洼。雨洼使用制包时同源实测的相邻低渗微凹点。
 
 当前生成器支持河段坝槛、关闸和源汇。湖盆覆写与按正值闸宽调流没有源实现，游戏不接受这两类输入。
