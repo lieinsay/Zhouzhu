@@ -73,12 +73,12 @@ public:
     }
 };
 
-void preflight_zib1(const std::vector<uint8_t>& payload,int node,int island) {
+void preflight_zib1(const std::vector<uint8_t>& payload,int node,int island,uint32_t version) {
     ZibReader r(payload);
     r.read<uint64_t>();
     if (r.read<int64_t>()!=node || r.read<int32_t>()!=island) throw std::invalid_argument("ZIB1 中的群号或岛号与清单不同");
     const size_t rows=r.read<uint32_t>(),cols=r.read<uint32_t>();
-    if (rows<4 || cols<4 || rows>8192 || cols>8192 || rows*cols>r.remaining()/8)
+    if (rows<4 || cols<4 || rows>8192 || cols>8192 || rows*cols>r.remaining()/(version==5 ? 2 : 8))
         throw std::invalid_argument("ZIB1 控制网尺寸超出归档容量");
     const double x=r.read<double>(),z=r.read<double>(),spacing=r.read<double>(),w=spacing*cols,h=spacing*rows;
     const double bucket=isl::IslandBody3D::CHUNK_SIZE_M;
@@ -103,7 +103,7 @@ void preflight_zib1(const std::vector<uint8_t>& payload,int node,int island) {
             }
         }
     };
-    for (int field=0;field<8;++field) check_lorenzo(rows,cols);
+    for (int field=0;field<(version==5 ? 2 : 8);++field) check_lorenzo(rows,cols);
     struct ReachRef {int down,station,into_lake,from_lake;size_t count;};
     const auto nr=r.count(26,32768);
     std::vector<ReachRef> refs;
@@ -113,6 +113,7 @@ void preflight_zib1(const std::vector<uint8_t>& payload,int node,int island) {
         if (r.read<int32_t>()!=int(i)) throw std::invalid_argument("ZIB1 河段编号不连续");
         r.read<int32_t>(); r.read<uint8_t>();
         ReachRef ref{r.read<int32_t>(),r.read<int32_t>(),r.read<int32_t>(),r.read<int32_t>(),0};
+        if (version>=4) r.skip(4*sizeof(int32_t)); // 洞号和起讫站由生成器校验拓扑。
         r.number<float>();
         ref.count=r.count(15,65536);
         if (ref.count<2) throw std::invalid_argument("ZIB1 河段断面数少于 2");
@@ -162,10 +163,16 @@ void preflight_zib1(const std::vector<uint8_t>& payload,int node,int island) {
         r.read<uint8_t>();r.read<uint8_t>();
         for (int k=0;k<3;++k) r.number<float>();
         static_assert(sizeof(isl::SubsurfaceNode)==6*sizeof(double),"ZIB1 v1 洞腔布局");
-        const auto nodes=r.count(sizeof(isl::SubsurfaceNode),100'000);
-        for (size_t j=0;j<nodes;++j) for (int k=0;k<6;++k) coord(r.number<double>());
+        const auto read_path=[&] {
+            const auto nodes=r.count(sizeof(isl::SubsurfaceNode),100'000);
+            for (size_t j=0;j<nodes;++j) for (int k=0;k<6;++k) coord(r.number<double>());
+        };
+        read_path();
+        if (version>=4) {
+            const auto branches=r.count(1,65536);
+            for (size_t j=0;j<branches;++j) read_path();
+        }
     }
-    // into_cavity/from_cavity are not serialized in v1. Both start at -1.
     const auto nb=r.count(2,32768);
     for (size_t i=0;i<nb;++i) {
         r.read<uint8_t>();
@@ -189,6 +196,10 @@ void preflight_zib1(const std::vector<uint8_t>& payload,int node,int island) {
         };
         for (size_t i=0;i<nl;++i) {
             const auto [basin_rows,basin_cols]=grid_shape();
+            if (version==5) {
+                if (!packed || !grid_shape().first) throw std::invalid_argument("ZIB1 分页湖盆形状无效");
+                continue;
+            }
             const size_t basin_cells=basin_rows*basin_cols;
             r.skip(packed ? (basin_cells+7)/8 : basin_cells);
             if (cached) {
@@ -276,9 +287,18 @@ void emit_water_triangle(const std::array<WaterVertex,3> &tri,double x0,double z
 bool parse_island_body_zib1(const uint8_t *p_data, size_t p_size, int p_expected_node, int p_expected_island,
         std::shared_ptr<const isl::IslandBody3D> &r_out, std::string &r_error) {
     if (!p_data || p_size == 0) { r_error="ZIB1 岛体数据为空"; return false; }
+    auto bytes=std::make_shared<const std::vector<uint8_t>>(p_data,p_data+p_size);
+    return open_island_body_zib1(p_size,[bytes](size_t offset,size_t count) {
+        return std::vector<uint8_t>(bytes->data()+offset,bytes->data()+offset+count);
+    },p_expected_node,p_expected_island,r_out,r_error);
+}
+
+bool open_island_body_zib1(size_t p_size, isl::IslandBody3D::ArchiveRead p_read,
+        int p_expected_node, int p_expected_island,
+        std::shared_ptr<const isl::IslandBody3D> &r_out, std::string &r_error) {
     try {
-        auto body=isl::IslandBody3D::deserialize_zib1(p_data,p_size,[&](const auto& payload) {
-            preflight_zib1(payload,p_expected_node,p_expected_island);
+        auto body=isl::IslandBody3D::open_zib1(p_size,std::move(p_read),[&](const auto& payload,uint32_t version) {
+            preflight_zib1(payload,p_expected_node,p_expected_island,version);
         });
         if (body.node_id!=p_expected_node || body.island_id!=p_expected_island) {
             r_error="ZIB1 中的群号或岛号与清单不同";

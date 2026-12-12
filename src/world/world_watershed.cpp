@@ -7,6 +7,9 @@
 #include "terrain/watershed_view.h"
 #include "terrain/island_body_view.h"
 #include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/os.hpp>
+#include <chrono>
+#include <mutex>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
 #include <cmath>
@@ -257,15 +260,35 @@ bool GroupWorld::load_island_bodies(std::string &error) try {
     if (!runtime.body_islands.empty()) start_island_body_mesh_workers();
     // 与地形、码头共同装载，失败时不安装半成品。后续换日、视距变动都不再打开 ZIB1。
     for (int id:runtime.body_islands) {
-        const auto bytes=FileAccess::get_file_as_bytes(runtime.dir.path_join(String("island-")+itos(id)+".zib"));
+        const auto start=std::chrono::steady_clock::now();
+        const auto file=FileAccess::open(runtime.dir.path_join(String("island-")+itos(id)+".zib"),FileAccess::READ);
+        if (file.is_null()) throw std::invalid_argument("无法读取 ZIB1 岛体文件");
+        const size_t total=size_t(file->get_length());
+        // 文件句柄随最后一份岛体快照释放。后台任务共享游标，只串行化 seek 和读取。
+        auto read=[file,guard=std::make_shared<std::mutex>()](size_t offset,size_t count) {
+            std::lock_guard<std::mutex> lock(*guard);
+            file->seek(offset);
+            const auto data=file->get_buffer(count);
+            if (size_t(data.size())!=count) throw std::invalid_argument("岛体页读取不完整");
+            return std::vector<uint8_t>(data.ptr(),data.ptr()+count);
+        };
         std::shared_ptr<const isl::IslandBody3D> body;
-        if (!parse_island_body_zib1(bytes.ptr(),size_t(bytes.size()),node_id,id,body,error)) return false;
+        if (!open_island_body_zib1(total,std::move(read),node_id,id,body,error)) return false;
+        const auto opened=std::chrono::steady_clock::now();
         auto &entry=runtime.calendars[id];
         entry.body=std::move(body);
         entry.archive=std::make_unique<isl::IslandWaterCalendar>(*entry.body,runtime.body_weather);
         auto snapshot=runtime.body_snapshot(id,runtime.initial_day,river_mesh_rules.chunk_m);
         terrain.set_island_body(id,std::move(snapshot));
         runtime.accepted[id]=runtime.initial_day;
+        if (OS::get_singleton()->has_environment("ZHOUZHU_BODY3D_TRACE")) {
+            const auto stats=entry.body->page_stats();
+            using namespace std::chrono;
+            print_line(vformat("body open %d/%d bytes, index %d us, water %d us, grid %d/%d lake %d/%d",
+                    int64_t(stats.read_bytes),int64_t(total),duration_cast<microseconds>(opened-start).count(),
+                    duration_cast<microseconds>(steady_clock::now()-opened).count(),int(stats.grid_reads),
+                    int(stats.grid_count),int(stats.lake_reads),int(stats.lake_count)));
+        }
     }
     return true;
 } catch (const std::exception &e) { error=e.what(); return false; }

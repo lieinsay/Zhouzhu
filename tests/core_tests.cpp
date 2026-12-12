@@ -7875,6 +7875,57 @@ void test_walking_actions() {
 #include "watershed_archive_checks.inc"
 #include "island_body_connection_checks.inc"
 
+void test_island_body_pages() {
+    namespace ib=skyisle::island;
+    const auto root=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068-phase";
+    const auto source=read_bytes(root+"3/island-1.zib");
+    const auto raw=read_bytes(root+"4/game/groups/6068/watershed/island-1.zib");
+    if (raw.empty() || source.empty()) {check(false,"缺少阶段三或阶段四的对照包");return;}
+    std::shared_ptr<const ib::IslandBody3D> eager,paged;
+    std::string error;
+    if (!parse_island_body_zib1(reinterpret_cast<const uint8_t*>(source.data()),source.size(),6068,1,eager,error)) {
+        check(false,error);return;
+    }
+    size_t bytes=0;
+    if (!open_island_body_zib1(raw.size(),[&](size_t off,size_t count) {
+        bytes+=count;
+        return std::vector<uint8_t>(raw.begin()+off,raw.begin()+off+count);
+    },6068,1,paged,error)) { check(false,error);return; }
+    const auto initial=paged->page_stats();
+    check(bytes==initial.index_bytes && bytes<raw.size() && !initial.grid_reads && !initial.lake_reads,"打开 v5 仅读索引");
+    int tested=0;
+    auto compare=[&](double x,double z) {
+        const auto a=eager->sample_surface(x,z),b=paged->sample_surface(x,z);
+        check(a.ground_y==b.ground_y && a.nx==b.nx && a.ny==b.ny && a.nz==b.nz &&
+              a.bottom_y==b.bottom_y && a.water_table_y==b.water_table_y &&
+              a.ridge_convex_m==b.ridge_convex_m && a.lake_id==b.lake_id,"分块地面、导数和湖岸与 v4 相同");
+        ++tested;
+    };
+    const auto& first=eager->reaches.front().stations.front();
+    compare(first.x,first.z);
+    const auto once=paged->page_stats();
+    compare(first.x,first.z);
+    check(once.grid_reads && once.grid_reads<once.grid_count && once.lake_reads<once.lake_count &&
+          bytes==once.read_bytes,"首个落点局部读取且重复查询不重读");
+    for (int r=0;r<paged->rows;r+=32) for (int c=0;c<paged->cols;c+=32)
+        for (double d:{-1.1,-.01,.01,1.1})
+            compare(paged->x0_m+(c+d)*paged->spacing_m,paged->z0_m+(r-d)*paged->spacing_m);
+    for (const auto& reach:eager->reaches) for (const auto& st:reach.stations) compare(st.x,st.z);
+    for (size_t i=0;i<eager->lakes.size();++i) {
+        const auto& a=eager->lakes[i];
+        const auto& b=paged->spatial_lake(i);
+        check(a.access.head==b.access.head && a.access.spill_loss==b.access.spill_loss &&
+              a.basin.exterior==b.basin.exterior && a.core_access_m==b.core_access_m,"分页湖盆连通值逐样本一致");
+    }
+    // SplinePatch 的中心最大为 n-4，最后一个控制点 n-1 只在离线还原时需要。
+    const auto final=paged->page_stats();
+    const auto used=[](int n) { return size_t((n-2)/32+1); };
+    check(final.grid_reads==used(paged->rows)*used(paged->cols) && final.lake_reads==eager->lakes.size() &&
+          bytes==final.read_bytes && bytes<=raw.size(),"样条有效域及全部湖盆只读所需页");
+    std::printf("ZIB1 v5 %zu/%zu index, %zu first, %zu grid, %zu lake, %d samples\n",
+        initial.index_bytes,bytes,once.read_bytes,initial.grid_count,initial.lake_count,tested);
+}
+
 void test_island_body_view() {
     namespace ib=skyisle::island;
     std::puts("island_body_view");
@@ -8568,7 +8619,7 @@ int main(int argc, char **argv) {
             { "terrain_seams", test_terrain_seams },
             { "far_islands", test_far_islands },
             { "story_lods", test_story_lods },
-            { "island_body_connections", test_island_body_connections },
+            { "island_body_connections", test_island_body_connections }, { "island_body_pages", test_island_body_pages },
             { "watershed_view", test_watershed_view }, { "island_body_view", test_island_body_view }, { "[island_body]", test_island_body_view },
             { "map_image", test_map_image }, { "job_pool", test_job_pool },
             { "watershed_tiles", test_watershed_tiles },

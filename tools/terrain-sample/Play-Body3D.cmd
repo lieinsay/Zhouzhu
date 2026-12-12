@@ -4,6 +4,7 @@ cd /d "%~dp0..\.."
 set "SAMPLE=island-body-6068"
 if /i "%~1"=="--phase1" set "SAMPLE=island-body-6068-phase1"
 if /i "%~1"=="--phase2" set "SAMPLE=island-body-6068-phase2"
+if /i "%~1"=="--phase4" set "SAMPLE=island-body-6068-phase4"
 set "PKG=%CD:\=/%/build/%SAMPLE%/game/groups/6068"
 if not exist "build\%SAMPLE%\game\groups\6068\watershed\island-1.zib" (
     echo [错误] 未找到 %PKG%/watershed/island-1.zib，请先运行 tools\terrain-sample\prepare_body3d_game.py 并选用对应样板

@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "build/island-body-6068"
 PHASE1 = ROOT / "build/island-body-6068-phase1"
 PHASE2 = ROOT / "build/island-body-6068-phase2"
+PHASE4 = ROOT / "build/island-body-6068-phase4"
 SOURCE = ROOT / "build/reach-review-6068/both-6m/groups/6068"
 OUTPUT = WORK / "game/groups/6068"
 OPENING = 85.3125
@@ -458,19 +459,25 @@ def regression_points(body, rain, origin):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     stages = parser.add_mutually_exclusive_group()
+    stages.add_argument("--phase4", action="store_true", help="使用阶段四分页包和已登记的原机位")
     stages.add_argument("--phase2", action="store_true", help="使用阶段二独立样板和登记的原机位")
     stages.add_argument("--phase1", action="store_true", help="使用阶段一独立样板和登记的原机位")
     parser.add_argument("--group", type=Path, help="与网页登记一致的独立 6068 同源底包")
     parser.add_argument("--reuse-stations", action="store_true", help="同档水情改版保留测点、固定机位与交互探针，重采全岛湿点")
     args = parser.parse_args()
-    rework = args.phase1 or args.phase2
-    work = PHASE2 if args.phase2 else PHASE1 if rework else WORK
+    rework = args.phase1 or args.phase2 or args.phase4
+    work = PHASE4 if args.phase4 else PHASE2 if args.phase2 else PHASE1 if rework else WORK
     output = work / "game/groups/6068"
     group = (args.group or (WORK / "baseline/groups/6068" if rework else SOURCE)).resolve()
     digest = BODY_SHA256
     if rework:
         evidence = json.loads((ROOT / "tools/terrain-view/evidence/6068-phase1/acceptance.json").read_bytes())
         digest = evidence["candidate"]["sha256"]
+        if args.phase4:
+            record = json.loads((work / "body-generation.json").read_bytes())
+            digest = record["sha256"]
+            if record["v4_sha256"] != json.loads((ROOT / "build/island-body-6068-phase3/connections.json").read_bytes())["sha256"]:
+                raise ValueError("阶段四岛体须还原阶段三连通验收包")
         if args.phase2:
             digest = json.loads((work / "body-generation.json").read_bytes())["sha256"]
             check = json.loads((work / "connections.json").read_bytes())
@@ -482,6 +489,9 @@ def main():
     if group == output.resolve():
         raise ValueError("不能原地覆盖输入群包")
     stamp, raw, body, states, timing = load_source(group, work, digest)
+    if args.phase4 and (int.from_bytes(raw[4:8], "little") != 5 or
+                        hashlib.sha256(body.serialize_zib1()).hexdigest() != record["v4_sha256"]):
+        raise ValueError("阶段四岛体与已验收的 v4 实体不同")
     world=json.loads(source_file(group,"world.json").read_bytes())
     assert world["source"]["node"]==6068
     rim=world["hydro"]["watershed_weather_rim_m"]
@@ -514,7 +524,7 @@ def main():
                     raise ValueError(f"{point['name']}原岸边机位已被淹没，不能沿用")
     world["hydro"]=dict(island_body_version=1,island_body_islands=[1],
                         watershed_calendar_day=OPENING,watershed_weather_rim_m=rim)
-    survey=dict(node=6068,island=1,island_sha1=stamp["run"]["island_sha1"],replace_stations=True,
+    survey=dict(zib_version=int.from_bytes(raw[4:8], "little"),node=6068,island=1,island_sha1=stamp["run"]["island_sha1"],replace_stations=True,
                 points=stations,probes=probes,source_sha256=hashlib.sha256(raw).hexdigest(),native_timing=timing,
                 regression=regression_points(body,states[85],origin))
     if not output.resolve().is_relative_to(work.resolve()):

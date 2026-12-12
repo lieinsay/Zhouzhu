@@ -100,13 +100,13 @@ BankSurface bank_surface(const IslandBodySnapshot &snap,const skyisle::island::C
         const int c=std::clamp(int(std::floor((x-body.x0_m)/body.CHUNK_SIZE_M)),0,body.bucket_cols-1);
         const int r=std::clamp(int(std::floor((z-body.z0_m)/body.CHUNK_SIZE_M)),0,body.bucket_rows-1);
         for (int id:body.buckets[size_t(r)*body.bucket_cols+c].lake_ids) {
-            const auto &lake=body.lakes[id];
-            const auto &a=lake.access;
+            const auto &a=body.lakes[id].access;
             const double high=snap.natural_lake_flood.lake_stage_m[id];
             if (sf.ground_y>=high || x<a.west || z<a.north ||
                     x>=a.west+(a.cols-1)*a.step || z>=a.north+(a.rows-1)*a.step) continue;
             // access 已经在原生岛体索引中沿实床传播过，不再对每个地面顶点
             // 重走三条湖心路径。付过越槛损失的外流通路不算静水消落带。
+            const auto &lake=body.spatial_lake(id);
             const auto head=skyisle::island::lake_storage::sample_lake_access(lake,x,z);
             if (head>=high || skyisle::island::lake_storage::sample_lake_spill_loss(lake,x,z)>0.) continue;
             out.drawdown=std::max(out.drawdown,float(smooth01((high-std::max(sf.ground_y,head))/

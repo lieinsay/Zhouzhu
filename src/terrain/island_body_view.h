@@ -26,6 +26,10 @@ struct IslandBodySnapshot {
     std::vector<skyisle::island::RetainedLake> retained_lakes;
 };
 
+bool open_island_body_zib1(size_t p_size, skyisle::island::IslandBody3D::ArchiveRead p_read,
+        int p_expected_node, int p_expected_island,
+        std::shared_ptr<const skyisle::island::IslandBody3D> &r_out, std::string &r_error);
+
 bool parse_island_body_zib1(const uint8_t *p_data, size_t p_size, int p_expected_node, int p_expected_island,
         std::shared_ptr<const skyisle::island::IslandBody3D> &r_out, std::string &r_error);
 
