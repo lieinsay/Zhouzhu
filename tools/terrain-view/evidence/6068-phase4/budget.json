@@ -1,0 +1,143 @@
+{
+  "lod": {
+    "records": 16026,
+    "groups": 8000,
+    "bytes": 177934692
+  },
+  "shared_bytes": 195716453,
+  "story_groups": {
+    "6067": {
+      "source_bytes": 208191616,
+      "package_bytes": 184914179,
+      "island_beds": 39
+    },
+    "6068": {
+      "source_bytes": 377366438,
+      "package_bytes": 328489924,
+      "island_beds": 39
+    },
+    "6070": {
+      "source_bytes": 236844192,
+      "package_bytes": 193764096,
+      "island_beds": 53
+    },
+    "6071": {
+      "source_bytes": 171131410,
+      "package_bytes": 145333059,
+      "island_beds": 29
+    },
+    "6327": {
+      "source_bytes": 431721716,
+      "package_bytes": 380627553,
+      "island_beds": 47
+    },
+    "6329": {
+      "source_bytes": 420801638,
+      "package_bytes": 370804082,
+      "island_beds": 38
+    }
+  },
+  "story_islands": 245,
+  "story_generation_seconds": [
+    59894.0,
+    29941.17,
+    12693.42,
+    10578.17,
+    44499.25,
+    35126.59
+  ],
+  "sample_bytes": 15104970,
+  "zib_sha256": "8a51617f55e33e96d3d3cfa4ca0b094aa460952dc1b6590e5cffc0e9b1e7f046",
+  "zib_bytes": 2053513,
+  "cache": {
+    "directories": [
+      {
+        "groups": 16,
+        "matching_config": 0,
+        "files_bytes": {
+          "groups": 581709044,
+          "lods": 801134,
+          "memory": 13760494,
+          "works": 0
+        },
+        "total_bytes": 596270672
+      }
+    ],
+    "total_bytes": 596270672
+  },
+  "edits": {
+    "single": {
+      "cells": 1,
+      "chunks": 1,
+      "bytes": 135
+    },
+    "uniform": {
+      "cells": 65536,
+      "chunks": 289,
+      "bytes": 11797
+    },
+    "alternating": {
+      "cells": 65536,
+      "chunks": 289,
+      "bytes": 169131
+    },
+    "scattered": {
+      "cells": 65536,
+      "chunks": 65536,
+      "bytes": 2031720
+    },
+    "sparse4096": {
+      "cells": 4096,
+      "chunks": 4096,
+      "bytes": 127080
+    }
+  },
+  "measured": {
+    "installed": {
+      "package": 2041773463,
+      "total_bytes": 2655180825,
+      "with_save_temp": 2657212545,
+      "headroom": {
+        "5": 2342787455,
+        "10": 7342787455
+      }
+    },
+    "compact": {
+      "package": 1799649346,
+      "total_bytes": 2413056708,
+      "with_save_temp": 2415088428,
+      "headroom": {
+        "5": 2584911572,
+        "10": 7584911572
+      }
+    }
+  },
+  "stress_replay": {
+    "5": {
+      "budget_bytes": 5000000000,
+      "fixed_bytes": 3669916185,
+      "temp_group_reserve": 431721716,
+      "cache_limit": 898362099,
+      "cache_retained": 2,
+      "visits": 7994,
+      "peak_bytes": 4930415141,
+      "final_bytes": 4255474239,
+      "uncapped_first_over": 5,
+      "uncapped_final_bytes": 2463203411559
+    },
+    "10": {
+      "budget_bytes": 10000000000,
+      "fixed_bytes": 3669916185,
+      "temp_group_reserve": 431721716,
+      "cache_limit": 5898362099,
+      "cache_retained": 18,
+      "visits": 7994,
+      "peak_bytes": 9810940341,
+      "final_bytes": 9208087215,
+      "uncapped_first_over": 21,
+      "uncapped_final_bytes": 2463203411559
+    }
+  },
+  "all_groups_scattered_save_only": 16253760000,
+  "scope": "实测按文件逻辑字节计，包含旧版本缓存，独立开发工具及其网页缓存另存。压力回放循环使用六个实包的长度，未实装淘汰或删除存档。"
+}

@@ -258,6 +258,61 @@ $py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
 
 用游戏的 `parse_world_grid` 和 `parse_compact_rivers` 逐群读回六张压缩栅格和六份河表，得到 15,407 条登记河段。全星远景实际读回 8,000 群、16,026 条分档记录。正式游戏目录与这个独立发布目录可分别使用。
 
+### 6068 岛 1 的阶段四分页验收
+
+[8676 地形与地下台](http://127.0.0.1:8676/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&explode=1&structure=1) · [8676 水系台](http://127.0.0.1:8676/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station=4&above=1) · [阶段四口径](../../docs/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#九阶段四分页与容量实测) · [实测](../terrain-view/evidence/6068-phase4/acceptance.json) · [容量](../terrain-view/evidence/6068-phase4/budget.json)
+
+已有样板与本次 DLL 时，在项目根运行 `.\tools\terrain-sample\Play-Body3D.cmd --phase4`。等左上出现站名，用 Alt+1 至 Alt+4 到主河深潭、半岛、陡崖和入湖口，M 打开地图。可以连续切站检查落脚，再在各站等待近景水面和整块地形接管。场景只将包路径指向 `build/island-body-6068-phase4/game/groups/6068`，未替换正式行星资料。无参数启动仍沿用原样板。
+
+#### 复现分页和游戏验收
+
+以阶段三通过的 `island-1.zib`、`body-generation.json`、`connections.json` 和原样板的 `baseline`、`game` 目录为输入。制包会校验 v4、天气和测点来源，整包读回后验证还原的 v4 每个字节相同。已有产物可跳过制包。重建时停止读取同一份源包的服务。命令均从项目根开始。
+
+```powershell
+$python = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
+$sample = Join-Path $PWD "build/island-body-6068-phase4"
+Push-Location extern/skyisle-gen
+try {
+    & $python -B core/build.py --jobs 8 --extension-dir "$sample/native" --test
+    & $python -B ../../tools/terrain-sample/prepare_body3d_rework.py --phase4
+    & $python -B ../../tools/terrain-sample/prepare_body3d_game.py --phase4
+} finally {
+    Pop-Location
+}
+```
+
+按 [Rider 配置](../../docs/BUILD-RIDER.md) 构建 `zhouzhu` 与 `zhouzhu_core_tests`。下列命令沿用上方变量，按需选择。第一条会生成容量核算使用的五份改地测试存档。完整无头验收固定各个登记日期以便和网页原生读数比较。第二种无头命令保持时钟走动，连续换站，逐站核对当秒水情，省去水面等待和换年检查。两种报告分别保存在样板目录的 `game_verify_report.json` 和 `landings_report.json`。
+
+```powershell
+.\cmake-build-debug\zhouzhu_core_tests.exe island_body_pages island_body_contacts island_body_storage map_image planet_columns sea_descent
+$env:ZHOUZHU_BODY3D_TRACE = "1"
+& $python -B tools/terrain-sample/verify_body3d_game.py --phase4
+& $python -B tools/terrain-sample/verify_body3d_game.py --phase4 --landings-only
+```
+
+8676 已在运行时直接使用上方链接。本次服务加载的是同一构建复制到 `serve-8676` 的扩展，避免占用原扩展。重新启动时可以直接指定 `native`。
+
+```powershell
+Push-Location extern/skyisle-gen
+try {
+    & $python -B ../../tools/water-view/serve.py --port 8676 --out "$sample/web" --native-dir "$sample/native" --water-cache "$sample/views-water" --water-sources "$sample/sources.json"
+} finally {
+    Pop-Location
+}
+```
+
+#### 整星容量核算
+
+上节给出的是早期发布快照。阶段四重新逐文件统计当前正式目录，并核对独立重包、样板群、旧版访问目录和改地存档。首次制备时用新目录，已有同版重包及报告可复用。选择实际存在的剧情目录，脚本只统计文件长度和版本，不写入剧情目录。输出为 `$sample/budget.json`，其中 `measured` 为文件实测，`stress_replay` 是六群实包大小循环回放。没有清理缓存、删除存档或自动生成其余 7,994 群。
+
+```powershell
+if (-not (Test-Path -LiteralPath "$sample/compact-seed42")) {
+    & $python -B tools/export_planet.py --compact-existing game/planet/seed42 "$sample/compact-seed42" --report "$sample/seed42-storage.json"
+}
+$story = "$env:APPDATA/Godot/app_userdata/州渚/worlds/seed42-valley-v3-6d4b081"
+& $python -B tools/terrain-sample/audit_body3d_budget.py --story $story
+```
+
 ### 6068 岛 1 的阶段三地下验收
 
 [本机地形台](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&explode=1&structure=1) · [第④层单看](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&structure=1&layer=4) · [#0 洞厅剖面](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&cavity=0&section=1) · [#36 矿脉](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&cavity=36) · [#41 浮石巨洞](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&cavity=41) · [水系台入湖口](http://127.0.0.1:8675/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station=4&above=1)
