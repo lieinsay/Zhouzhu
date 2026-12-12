@@ -82,10 +82,16 @@ struct TileMesh {
     bool empty() const { return indices.empty(); }
 };
 
+// 只提取落地范围的实心碰撞面。混合岛缘和已有改地仍走完整叶块。
+struct TileContactWindow {
+    double x, z, radius;
+};
+
 // p_holes：叶块里改过的块（EditGrid::chunk_key，见 tile_edit_chunks）——这些块里实心粗格的顶面与块边的裙边不出，由补丁（build_edit_patch）画；
 // 崖壁、岛底照出。粗块不看它
 TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layout, const TileKey &p_key,
-        const std::vector<int64_t> &p_holes = {}, bool p_keep_natural = false, bool p_parallel_body = false);
+        const std::vector<int64_t> &p_holes = {}, bool p_keep_natural = false, bool p_parallel_body = false,
+        const TileContactWindow *p_contact = nullptr);
 void filter_tile_edit_mesh(const TileMesh &p_natural,const std::vector<int64_t> &p_holes,
         std::vector<int32_t> &r_indices,std::vector<float> &r_collision,bool p_make_collision=true);
 void update_tile_rain(TileMesh &r_mesh,const IslandBodySources &p_sources);

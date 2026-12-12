@@ -305,52 +305,64 @@ double WorldTerrain::base_height(double p_x, double p_z, double *r_pond) const {
     return outer+support*(bed-outer);
 }
 
+TerrainSample WorldTerrain::body_sample(double p_x,double p_z,const IslandBodySnapshot &ib,TerrainSample s,
+        bool p_query_stream,bool p_defer_hollow,bool p_contact) const {
+    const auto sf=ib.body->sample_surface(p_x,p_z);
+    s.soil_m=float(sf.soil_m);
+    s.shore=sf.coast_dist_m; s.land=sf.land; s.top=sf.ground_y;
+    s.bottom=std::min(s.top-2.,std::max(VerticalDatum::ISLAND_BOTTOM_MIN_Y,sf.bottom_y));
+    s.lith=sf.bedrock_lith;
+    // 河岸、湖岸和覆土坡沿用源场法线，陡坡本身不能证明有裸岩硬棱。
+    s.rockwall=sf.zone==4 && sf.soil_m<0.08 ? float(std::max(1.,sf.slope_deg)) : 0.f;
+    const double rock=1.-smooth01((sf.soil_m-0.08)/0.32);
+    const double channel=smooth01((sf.chan_valley_w-0.88)/0.34);
+    const double talus=sf.surface_mat==skyisle::island::SUB_TALUS ? 0.35*smooth01((sf.talus_m-0.15)/0.45) : 0.;
+    const double gravel=(1.-rock)*std::max(channel,talus);
+    s.source_surface={float(sf.nx),float(sf.ny),float(sf.nz),float(rock),float(gravel)};
+    s.bed=float(gravel);
+    s.bank=island_body_bank(sf);
+    // 冲积漫滩的外缘按实际沉积厚度与河谷份额渐退，保留稀疏岸草的季相。
+    if (ib.body->alluvial_banks)
+        s.bank=std::max(s.bank,float(std::clamp(sf.chan_valley_w,0.,1.)*smooth01(sf.alluvium_m/.4)));
+    // 码头让河和对角线仍用完整床面、岸带份额与解析法线。碰撞无需求当日光学属性。
+    if (p_contact) return s;
+    if (sf.land) {
+        const double sat=std::clamp(ib.water.topsoil_saturation,0.,1.);
+        const double drain=(sf.surface_mat==skyisle::island::SUB_TALUS || (s.rockwall>0 && rock>0.65)) ? 0.5 : 1.;
+        s.rain_site={float(drain),island_body_puddle_weight(sf,0.,1.),float(sf.reach_n_m),float(sf.reach_s_m),
+            s.island,sf.reach_id,sf.ground_y};
+        s.runoff_wetness=float(smooth01((sat-0.20)/0.80)*drain);
+        // 地皮不消费 stream。只有合格的平坦残积土还须查水位以排除 Tier-1。
+        if (s.rain_site.puddle_capacity>0.f && ib.body->alluvial_banks &&
+                (sf.ridge_convex_m>=0. || (!p_defer_hollow && !island_body_hollow(*ib.body,p_x,p_z,sf))))
+            s.rain_site.puddle_capacity=0.f;
+        const float dry_weight=s.rain_site.puddle_capacity>0.f ? island_body_puddle_weight(sf,0.,sat) : 0.f;
+        if (!p_query_stream) {
+            if (ib.body->alluvial_banks) s.bank_surface=bank_surface(ib,sf,p_x,p_z);
+            island_body_refresh_rain(ib,s.rain_site,p_x,p_z,s.runoff_wetness,s.puddle_weight,s.bank_surface.depth);
+        } else {
+            const auto water=island_body_water_at(ib,p_x,p_z,sf,sf.ground_y);
+            s.stream=water.depth>=ISLAND_BODY_WET_DEPTH_M && water.lake<0;
+            s.puddle_weight=water.depth<ISLAND_BODY_WET_DEPTH_M ? dry_weight : 0.f;
+        }
+    }
+    return s;
+}
+
+TerrainSample WorldTerrain::contact_sample(double p_x,double p_z,const IslandBodySnapshot &ib) const {
+    TerrainSample s;
+    s.island=ib.island;
+    return apply_surface_works(p_x,p_z,body_sample(p_x,p_z,ib,s,false,true,true));
+}
+
 TerrainSample WorldTerrain::sample_raw(double p_x, double p_z, bool p_query_stream, bool p_defer_hollow) const {
     TerrainSample s;
     const WorldGrid &g = *grid;
     const size_t cell = g.nearest_cell(p_x, p_z);
     s.island = g.island[cell];
     s.landcover = g.landcover[cell];
-    if (const auto ib=get_island_body_at(s.island)) {
-        const auto sf=ib->body->sample_surface(p_x,p_z);
-        s.soil_m=float(sf.soil_m);
-        s.shore=sf.coast_dist_m; s.land=sf.land; s.top=sf.ground_y;
-        s.bottom=std::min(s.top-2.,std::max(VerticalDatum::ISLAND_BOTTOM_MIN_Y,sf.bottom_y));
-        s.lith=sf.bedrock_lith;
-        // 河岸、湖岸和覆土坡沿用源场法线，陡坡本身不能证明有裸岩硬棱。
-        s.rockwall=sf.zone==4 && sf.soil_m<0.08 ? float(std::max(1.,sf.slope_deg)) : 0.f;
-        const double rock=1.-smooth01((sf.soil_m-0.08)/0.32);
-        const double channel=smooth01((sf.chan_valley_w-0.88)/0.34);
-        const double talus=sf.surface_mat==skyisle::island::SUB_TALUS ? 0.35*smooth01((sf.talus_m-0.15)/0.45) : 0.;
-        const double gravel=(1.-rock)*std::max(channel,talus);
-        s.source_surface={float(sf.nx),float(sf.ny),float(sf.nz),float(rock),float(gravel)};
-        s.bed=float(gravel);
-        s.bank=island_body_bank(sf);
-        // 冲积漫滩的外缘按实际沉积厚度与河谷份额渐退，保留稀疏岸草的季相。
-        if (ib->body->alluvial_banks)
-            s.bank=std::max(s.bank,float(std::clamp(sf.chan_valley_w,0.,1.)*smooth01(sf.alluvium_m/.4)));
-        if (sf.land) {
-            const double sat=std::clamp(ib->water.topsoil_saturation,0.,1.);
-            const double drain=(sf.surface_mat==skyisle::island::SUB_TALUS || (s.rockwall>0 && rock>0.65)) ? 0.5 : 1.;
-            s.rain_site={float(drain),island_body_puddle_weight(sf,0.,1.),float(sf.reach_n_m),float(sf.reach_s_m),
-                s.island,sf.reach_id,sf.ground_y};
-            s.runoff_wetness=float(smooth01((sat-0.20)/0.80)*drain);
-            // 地皮不消费 stream。只有合格的平坦残积土还须查水位以排除 Tier-1。
-            if (s.rain_site.puddle_capacity>0.f && ib->body->alluvial_banks &&
-                    (sf.ridge_convex_m>=0. || (!p_defer_hollow && !island_body_hollow(*ib->body,p_x,p_z,sf))))
-                s.rain_site.puddle_capacity=0.f;
-            const float dry_weight=s.rain_site.puddle_capacity>0.f ? island_body_puddle_weight(sf,0.,sat) : 0.f;
-            if (!p_query_stream) {
-                if (ib->body->alluvial_banks) s.bank_surface=bank_surface(*ib,sf,p_x,p_z);
-                island_body_refresh_rain(*ib,s.rain_site,p_x,p_z,s.runoff_wetness,s.puddle_weight,s.bank_surface.depth);
-            } else {
-                const auto water=island_body_water_at(*ib,p_x,p_z,sf,sf.ground_y);
-                s.stream=water.depth>=ISLAND_BODY_WET_DEPTH_M && water.lake<0;
-                s.puddle_weight=water.depth<ISLAND_BODY_WET_DEPTH_M ? dry_weight : 0.f;
-            }
-        }
-        return s;
-    }
+    if (const auto ib=get_island_body_at(s.island))
+        return body_sample(p_x,p_z,*ib,s,p_query_stream,p_defer_hollow,false);
     s.shore = g.shore_at(p_x, p_z) + (grid->source_landscape ? 0.0 : COAST_AMP_M) * coast_noise(p_x, p_z);
     s.stream = g.stream[cell] != 0;
     if (!g.lith.empty()) s.lith = g.lith[cell];

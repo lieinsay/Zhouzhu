@@ -93,6 +93,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", type=Path, default=Path("D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe"))
     parser.add_argument("--banks", action="store_true", help="仅运行屏外 GPU 岸边定点拍摄")
+    parser.add_argument("--landings-only", action="store_true", help="只测首次进场及四站瞬移，独立于完整验收报告")
     stages = parser.add_mutually_exclusive_group()
     stages.add_argument("--phase4", action="store_true", help="验收阶段四分块读包与瞬移")
     stages.add_argument("--phase2", action="store_true", help="验收阶段二独立样板，报告单独存放")
@@ -104,8 +105,9 @@ def main():
         import ctypes
         ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002)
     status_seed42()
-    report = work / "game_verify_report.json"
-    log = work / "game_verify.log"
+    prefix = "landings" if args.landings_only else "game_verify"
+    report = work / f"{prefix}_report.json"
+    log = work / f"{prefix}.log"
     if not (output / "terrain_review.json").is_file():
         raise FileNotFoundError("先运行 prepare_body3d_game.py")
     if args.banks:
@@ -115,8 +117,10 @@ def main():
     command = [str(args.godot), "--headless", "--path", "game", "--log-file", log.as_posix(),
                "res://terrain_review/terrain_sample.tscn", "--", f"--terrain-package={output.as_posix()}",
                f"--body3d-verify={report.as_posix()}"]
+    if args.landings_only:
+        command.append("--landings-only")
     try:
-        with (work / "game_verify_console.log").open("wb") as console:
+        with (work / f"{prefix}_console.log").open("wb") as console:
             result = subprocess.run(command, cwd=ROOT, stdout=console, stderr=subprocess.STDOUT, timeout=90)
         code = result.returncode
     except subprocess.TimeoutExpired:
@@ -125,7 +129,7 @@ def main():
     status_seed42()
     data = json.loads(report.read_bytes())
     data.update(exit_code=code, total_process_ms=elapsed, timeout_s=90, seed42_clean=True)
-    if data.get("ok"):
+    if data.get("ok") and not args.landings_only:
         try:
             verify_calendar(data, work)
         except Exception as exc:

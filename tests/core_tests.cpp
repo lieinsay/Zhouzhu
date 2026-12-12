@@ -7926,6 +7926,70 @@ void test_island_body_pages() {
         initial.index_bytes,bytes,once.read_bytes,initial.grid_count,initial.lake_count,tested);
 }
 
+void test_island_body_contacts() {
+    const auto base=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068-phase4/game/groups/6068/";
+    const auto zib=read_bytes(base+"watershed/island-1.zib"), map=read_bytes(base+"terrain.bin");
+    std::shared_ptr<const skyisle::island::IslandBody3D> body;
+    std::string error;
+    WorldGrid grid;
+    GenConfig config;
+    if (!parse_island_body_zib1(reinterpret_cast<const uint8_t*>(zib.data()),zib.size(),6068,1,body,error) ||
+        !parse_world_grid(reinterpret_cast<const uint8_t*>(map.data()),map.size(),grid,error) ||
+        !parse_gen_config(read_bytes(base+"watershed/config.tsv"),config,error)) { check(false,error);return; }
+    const auto bin=read_bytes(base+"watershed/weather.bin");
+    const auto weather=gen_export::read_watershed_weather(reinterpret_cast<const uint8_t*>(bin.data()),bin.size(),6068,config);
+    WorldTerrain terrain(grid,{{0},{1}},42);
+    terrain.set_island_body(1,solve_island_body_snapshot(body,weather,85.3125));
+    TileLayout layout(grid);
+    std::istringstream points(read_bytes(base+"body3d_probes.tsv"));
+    std::string name;
+    double x,z;
+    using Face=std::array<float,9>;
+    int tiles=0,contacts=0,inside=0;
+    while (points>>name>>x>>z) {
+        if (name!="pool" && name!="lake" && name!="narrow") continue;
+        const TileContactWindow window{x,z,80.};
+        for (auto key:layout.select(x,z)) {
+            if (key.level!=layout.get_max_level()) continue;
+            double west,north;
+            layout.corner(key,west,north);
+            const double cx=x-west,cz=z-north;
+            if (std::hypot(cx-std::clamp(cx,0.,layout.LEAF_M),cz-std::clamp(cz,0.,layout.LEAF_M))>80.) continue;
+            const auto a=build_tile_mesh(terrain,layout,key,{},false,false,&window);
+            const auto b=build_tile_mesh(terrain,layout,key,{},true,false);
+            auto triangles=[](const auto& data) {
+                std::set<Face> out;
+                for (size_t j=0;j<data.size();j+=9) {
+                    Face f{};
+                    std::copy_n(data.data()+j,9,f.begin());
+                    out.insert(f);
+                }
+                return out;
+            };
+            const auto partial=triangles(a.collision),full=triangles(b.collision);
+            check(!partial.empty() && std::includes(full.begin(),full.end(),partial.begin(),partial.end()),
+                  "落地碰撞的每个顶面和底壳三角都来自正式叶块，顶点及绕序完全相同");
+            bool complete=true;
+            for (const auto& f:full) {
+                auto delta=[&](int k,double center) {
+                    return center-std::clamp(center,double(std::min({f[k],f[k+3],f[k+6]})),
+                                                   double(std::max({f[k],f[k+3],f[k+6]})));
+                };
+                if (std::hypot(delta(0,cx),delta(2,cz))<=80.) {
+                    ++inside;
+                    complete&=partial.count(f)>0;
+                }
+            }
+            check(complete,"80 米内碰撞面完整，包括顺岸切线与底壳");
+            check(build_tile_mesh(terrain,layout,key,{1},false,false,&window).collision.empty(),"改地叶块交回完整构建");
+            contacts+=int(partial.size());
+            ++tiles;
+        }
+    }
+    check(tiles>0 && inside>0,"已覆盖实测落点");
+    std::printf("ZIB1 contacts %d tiles, %d faces, %d required\n",tiles,contacts,inside);
+}
+
 void test_island_body_view() {
     namespace ib=skyisle::island;
     std::puts("island_body_view");
@@ -8620,6 +8684,7 @@ int main(int argc, char **argv) {
             { "far_islands", test_far_islands },
             { "story_lods", test_story_lods },
             { "island_body_connections", test_island_body_connections }, { "island_body_pages", test_island_body_pages },
+            { "island_body_contacts", test_island_body_contacts },
             { "watershed_view", test_watershed_view }, { "island_body_view", test_island_body_view }, { "[island_body]", test_island_body_view },
             { "map_image", test_map_image }, { "job_pool", test_job_pool },
             { "watershed_tiles", test_watershed_tiles },

@@ -1025,7 +1025,7 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
     river_nodes[m.key.packed()] = view;
 }
 
-void GroupWorld::stream_rivers(bool p_all) {
+void GroupWorld::stream_rivers(bool p_all,bool p_landing) {
     if (river_chunk_keys.empty()) {
         return;
     }
@@ -1058,7 +1058,9 @@ void GroupWorld::stream_rivers(bool p_all) {
         }
         const uint64_t job = job_key(JobKind::RIVER, river_id(key));
         if (!p_all || d > RIVER_SYNC_M || island_body_water_keys.count(key.packed())) {
-            pool->submit(job, d, river_job(key));
+            // 地图落脚近处的水块使用现有并行子窗，远景块仍按单窗排队。
+            const bool near_water=p_landing && d<=PREPARE_RADIUS_M && island_body_water_keys.count(key.packed());
+            pool->submit(job,near_water ? d-2e6 : d,river_job(key,nullptr,near_water));
             continue;
         }
         std::unique_ptr<JobResult> done = pool->run_now(job);
@@ -1309,7 +1311,7 @@ Dictionary GroupWorld::find_lake_near(double p_x, double p_z, double p_radius, d
     return out;
 }
 
-JobPool::Work GroupWorld::tile_job(const TileKey &p_key,bool p_parallel_body) const {
+JobPool::Work GroupWorld::tile_job(const TileKey &p_key,bool p_parallel_body,TileContactWindow p_window) const {
     const WorldTerrain *t = &terrain;
     const TileLayout *l = &layout;
     const std::vector<int64_t> holes = wanted_holes(p_key); // 交活时的账：改过的块留洞
@@ -1319,7 +1321,20 @@ JobPool::Work GroupWorld::tile_job(const TileKey &p_key,bool p_parallel_body) co
     const bool refresh=it!=tiles.end() && it->second.needs_surface_refresh && it->second.holes==holes;
     const bool keep_natural=p_key.level==layout.get_max_level() && terrain.has_island_body();
     const auto sources=terrain.island_body_sources();
-    return [t,l,p_key,holes,revision,cached,keep_natural,refresh,sources,p_parallel_body]() -> std::unique_ptr<JobResult> {
+    return [t,l,p_key,holes,revision,cached,keep_natural,refresh,sources,p_parallel_body,p_window]() -> std::unique_ptr<JobResult> {
+        if (p_window.radius>0 && !cached && holes.empty()) {
+            auto contact=build_tile_mesh(*t,*l,p_key,{},false,true,&p_window);
+            if (!contact.collision.empty()) {
+                auto out=std::make_unique<TileArrays>();
+                out->key=p_key;
+                out->water_revision=revision;
+                out->origin_x=contact.origin_x;
+                out->origin_z=contact.origin_z;
+                out->contact_only=true;
+                out->face_parts.push_back(vec3s(contact.collision));
+                return out;
+            }
+        }
         std::shared_ptr<const TileMesh> raw=cached;
         if (!raw) raw=std::make_shared<TileMesh>(build_tile_mesh(*t,*l,p_key,holes,keep_natural,p_parallel_body));
         else if (refresh && sources) {
@@ -1414,6 +1429,10 @@ void GroupWorld::retarget(bool p_defer_jobs) {
     has_target = true;
     target = layout.select(focus.x, focus.z, split);
     std::sort(target.begin(), target.end());
+    for (auto it=landing_bodies.begin();it!=landing_bodies.end();) {
+        const TileKey key=(it++)->first;
+        if (!target_has(key)) release_landing(key);
+    }
     // 还没开建的旧活全撤（正在建的建完再说：挂的时候不在目标里就丢），缺的按离焦点的远近重排；一样近时细的先建
     pool->cancel_kind(JobKind::TILE, lane);
     if (p_defer_jobs) return;
@@ -1421,7 +1440,9 @@ void GroupWorld::retarget(bool p_defer_jobs) {
     for (const TileKey &key : target) {
         const auto existing = tiles.find(key.packed());
         if (existing == tiles.end() || existing->second.needs_surface_refresh) {
-            pool->submit(job_key(JobKind::TILE, key.packed()), tile_distance(layout, key, fx, fz) - 1e-3 * key.level, tile_job(key));
+            const bool landing=landing_bodies.count(key)>0;
+            pool->submit(job_key(JobKind::TILE,key.packed()),tile_distance(layout,key,fx,fz)-1e-3*key.level-
+                    (landing ? 1e6 : 0.),tile_job(key,landing));
         }
     }
 }
@@ -1493,7 +1514,7 @@ void GroupWorld::adopt(std::unique_ptr<TileArrays> p_tile) {
         if (!m.face_parts.empty()) {
             tile.body = memnew(StaticBody3D);
             // 邻群的地面块照样建碰撞体，只是撤出物理（DISABLE_MODE_REMOVE）：换锚成了锚群时不用重建
-            tile.body->set_process_mode(physics_on ? PROCESS_MODE_INHERIT : PROCESS_MODE_DISABLED);
+            tile.body->set_process_mode(physics_on && !landing_bodies.count(key) ? PROCESS_MODE_INHERIT : PROCESS_MODE_DISABLED);
             root->add_child(tile.body);
             tile.parts_left = int(m.face_parts.size());
             for (size_t i=0;i<m.face_parts.size();++i) {
@@ -1515,6 +1536,32 @@ void GroupWorld::adopt(std::unique_ptr<TileArrays> p_tile) {
     tiles[key.packed()] = tile;
 }
 
+void GroupWorld::mount_landing(const TileArrays &p_data) {
+    auto *body=memnew(StaticBody3D);
+    body->set_name(vformat("Landing_%d_%d",p_data.key.ix,p_data.key.iz));
+    body->set_position(Vector3(real_t(p_data.origin_x),0,real_t(p_data.origin_z)));
+    body->set_process_mode(physics_on ? PROCESS_MODE_INHERIT : PROCESS_MODE_DISABLED);
+    Ref<ConcavePolygonShape3D> shape;
+    shape.instantiate();
+    shape->set_faces(p_data.face_parts.front());
+    auto *collider=memnew(CollisionShape3D);
+    collider->set_shape(shape);
+    body->add_child(collider);
+    add_child(body);
+    landing_bodies.emplace(p_data.key,body);
+}
+
+void GroupWorld::release_landing(const TileKey &p_key) {
+    auto it=landing_bodies.find(p_key);
+    if (it==landing_bodies.end()) return;
+    remove_child(it->second);
+    it->second->queue_free();
+    landing_bodies.erase(it);
+    const auto full=tiles.find(p_key.packed());
+    if (full!=tiles.end() && full->second.body && physics_on)
+        full->second.body->set_process_mode(PROCESS_MODE_INHERIT);
+}
+
 void GroupWorld::mount_collision(const CollisionPart &p_part) {
     const auto found = tiles.find(p_part.key.packed());
     if (found == tiles.end() || !found->second.body || found->second.serial != p_part.serial) {
@@ -1533,7 +1580,7 @@ void GroupWorld::mount_collision(const CollisionPart &p_part) {
         tile.edit_colliders[chunk]=collider;
     }
     found->second.body->add_child(collider);
-    found->second.parts_left--;
+    if (--found->second.parts_left==0) release_landing(p_part.key);
 }
 
 void GroupWorld::adopt_ready_tiles() {
@@ -1678,9 +1725,10 @@ void GroupWorld::_process(double /* p_delta */) {
 void GroupWorld::set_physics_on(bool p_on) {
     physics_on = p_on;
     const ProcessMode mode = physics_on ? PROCESS_MODE_INHERIT : PROCESS_MODE_DISABLED;
+    for (auto &entry:landing_bodies) entry.second->set_process_mode(mode);
     for (auto &it : tiles) {
         if (it.second.body) {
-            it.second.body->set_process_mode(mode);
+            it.second.body->set_process_mode(landing_bodies.count(it.second.key) ? PROCESS_MODE_DISABLED : mode);
         }
         for (auto &patch : it.second.patches) {
             patch.second->set_process_mode(mode);
@@ -1825,7 +1873,7 @@ void GroupWorld::prepare_at(const Vector3 &p_point, double p_radius) {
     prepare_ground_at(p_point,p_radius);
 }
 
-void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius) {
+void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p_landing) {
     if (!loaded) {
         return;
     }
@@ -1836,6 +1884,15 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius) {
     const auto previous_water=body_water_revision;
     update_watersheds(true);
     if (p_radius<=0.0 && previous_water!=body_water_revision && is_ready_at(p_point)) return;
+    const auto here=p_landing ? terrain.get_island_body_at(grid.island[grid.nearest_cell(p_point.x,p_point.z)]) : nullptr;
+    const bool local=here && here->body->page_stats().index_bytes>0;
+    if (p_landing) {
+        while (!landing_bodies.empty()) {
+            const TileKey previous=landing_bodies.begin()->first;
+            release_landing(previous);
+        }
+        landing_window={p_point.x,p_point.z,p_radius};
+    }
     JobPool &urgent=p_radius>0. && terrain.has_island_body() ? landfall_jobs() : *pool;
     retarget(true);
     river_focus = focus;
@@ -1855,7 +1912,8 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius) {
         urgent_tiles.push_back(key);
     }
     std::vector<RiverChunkKey> urgent_water;
-    if (p_radius>0. && terrain.has_island_body()) for (const auto &key:river_chunk_keys) {
+    // 地图瞬移只要求实床碰撞与真实水情即时可用，水面和材质在同一历日快照上排队。
+    if (!local && p_radius>0. && terrain.has_island_body()) for (const auto &key:river_chunk_keys) {
         const double d=river_distance(key);
         // 碰撞准备范围内的水块随落脚同步，外围由已有流式队列补齐。
         if (d>p_radius || !island_body_water_keys.count(key.packed()) ||
@@ -1870,7 +1928,8 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius) {
         const bool already_ready=std::any_of(tile_ready.begin(),tile_ready.end(),[&](const auto &m){
             return m->key==key && m->water_revision==body_water_revision && m->holes==holes;
         });
-        if (!already_ready) urgent.submit(job_key(JobKind::TILE,key.packed()),-2e6+tile_distance(layout,key,p_point.x,p_point.z),tile_job(key,true));
+        if (!already_ready) urgent.submit(job_key(JobKind::TILE,key.packed()),-2e6+tile_distance(layout,key,p_point.x,p_point.z),
+                tile_job(key,true,local ? landing_window : TileContactWindow{}));
     }
     for (const auto &key:urgent_tiles) {
         const auto holes=wanted_holes(key);
@@ -1888,7 +1947,9 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius) {
                 static_cast<TileArrays *>(result.get())->holes!=holes) {
             result = tile_job(key,true)();
         }
-        adopt(std::unique_ptr<TileArrays>(static_cast<TileArrays *>(result.release())));
+        auto data=std::unique_ptr<TileArrays>(static_cast<TileArrays *>(result.release()));
+        if (data->contact_only) mount_landing(*data);
+        else adopt(std::move(data));
     }
     const uint64_t t1=ticks();
     for (auto it = collision_ready.begin(); it != collision_ready.end();) {
@@ -1906,8 +1967,15 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius) {
         adopt_river(std::unique_ptr<RiverArrays>(static_cast<RiverArrays *>(result.release())));
     }
     const uint64_t t2=ticks();
+    if (local) stream_rivers(true,true);
     retarget();
-    stream_rivers(true);
+    if (!local) stream_rivers(true);
+    if (trace && local) {
+        const auto pages=here->body->page_stats();
+        print_line(vformat("body landing %d contacts, %d bytes, grid %d/%d lake %d/%d",
+                int(landing_bodies.size()),int64_t(pages.read_bytes),int(pages.grid_reads),int(pages.grid_count),
+                int(pages.lake_reads),int(pages.lake_count)));
+    }
     if (trace && p_radius>0.) print_line(vformat("body prepare %s: tiles %d/%d us, water %d/%d us, tail %d us",
         p_point,int(urgent_tiles.size()),t1-t0,int(urgent_water.size()),t2-t1,ticks()-t2));
 }
@@ -1916,7 +1984,9 @@ bool GroupWorld::is_ready_at(const Vector3 &p_point) const {
     if (!loaded) {
         return false;
     }
-    const auto found = tiles.find(layout.leaf_at(p_point.x, p_point.z).packed());
+    const auto leaf=layout.leaf_at(p_point.x,p_point.z);
+    if (landing_bodies.count(leaf)) return std::hypot(p_point.x-landing_window.x,p_point.z-landing_window.z)<=landing_window.radius;
+    const auto found = tiles.find(leaf.packed());
     return found != tiles.end() && (!found->second.needs_surface_refresh || found->second.water_surface_only) && found->second.parts_left == 0;
 }
 
@@ -2468,6 +2538,12 @@ int GroupWorld::set_edit_steps(const std::vector<EditCellStep> &p_cells) {
         return 0;
     }
     drain_landfall_geometry();
+    // 落地后立刻开挖时，先让常驻叶块接手碰撞，再由编辑补丁逐槽替换。
+    if (!landing_bodies.empty()) {
+        const auto saved=focus;
+        prepare_ground_at(Vector3(real_t(landing_window.x),0,real_t(landing_window.z)),landing_window.radius);
+        focus=saved;
+    }
     player_works->edits = std::make_shared<const TerrainEdits>(std::move(next));
     terrain.set_edits(player_works->edits);
     works_touched++;
@@ -2912,7 +2988,7 @@ void GroupWorld::map_prepare(const Vector3 &p_global) {
         landfall=&landfall_jobs();
         scatter_stream->queue_landing_chunks(p_global,*landfall);
     }
-    prepare_ground_at(p_global,PREPARE_RADIUS_M);
+    prepare_ground_at(p_global,PREPARE_RADIUS_M,true);
     const auto t1=ticks();
     if (site_stream) {
         site_stream->ensure_near(p_global); // 码头的栈桥、落点跟前的村子（细模带碰撞），人落地前就在

@@ -59,6 +59,7 @@ struct TileArrays : JobResult {
     // 碰撞三角面（只有叶块有），切成几段：一段一个凹多边形，主线程一段段挂（整块一次挂要十几毫秒）
     std::vector<godot::PackedVector3Array> face_parts;
     std::vector<int> face_part_slots;
+    bool contact_only=false;
 
     bool empty() const { return indices.is_empty(); }
 };
@@ -182,6 +183,11 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
         std::map<int64_t,godot::CollisionShape3D *> edit_colliders;
         std::map<int64_t, godot::Node3D *> patches; // 叶块：改过的块的补丁（网格 + 碰撞，挂在块的节点下）
     };
+    // 与流式叶块共用同一套三角面。整块碰撞挂齐时一次性交接。
+    std::map<TileKey,godot::StaticBody3D *> landing_bodies;
+    TileContactWindow landing_window{};
+    void release_landing(const TileKey &p_key);
+    void mount_landing(const TileArrays &p_data);
     std::map<uint64_t, Tile> tiles; // 已挂进场景的
     struct CollisionPart {
         TileKey key;
@@ -244,7 +250,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     std::shared_ptr<JobPool> pool;
     std::unique_ptr<JobPool> landfall_pool;
     JobPool &landfall_jobs();
-    void prepare_ground_at(const godot::Vector3 &p_point,double p_radius);
+    void prepare_ground_at(const godot::Vector3 &p_point,double p_radius,bool p_landing=false);
     void drain_landfall_geometry();
     int lane = 1;
     godot::ObjectID jobs_id; // 领通道的 PlanetJobs（拆的时候还回去）
@@ -272,7 +278,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     bool load_data(std::string &r_error);
     // 主线程：材质、径流，然后 loaded
     void install();
-    JobPool::Work tile_job(const TileKey &p_key,bool p_parallel_body=false) const;
+    JobPool::Work tile_job(const TileKey &p_key,bool p_parallel_body=false,TileContactWindow p_window={}) const;
     JobPool::Work river_job(const RiverChunkKey &p_key, const IslandBodyWaterWindow *p_dirty = nullptr,bool p_parallel=false) const;
     void retarget(bool p_defer_jobs = false);
     void adopt(std::unique_ptr<TileArrays> p_tile);
@@ -282,7 +288,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     void update_cull_margins();
     bool target_has(const TileKey &p_key) const;
     void update_runoff();
-    void stream_rivers(bool p_all);
+    void stream_rivers(bool p_all,bool p_landing=false);
     void index_water_chunks();
     void index_group_water_chunks();
     void adopt_ready_rivers();

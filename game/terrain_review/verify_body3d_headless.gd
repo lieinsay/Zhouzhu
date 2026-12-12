@@ -229,6 +229,9 @@ func run() -> void:
 	results.ready_wait_ms = (Time.get_ticks_usec() - started) / 1000.0
 	results.scene_load_ms = (Time.get_ticks_usec() - review.started_usec) / 1000.0
 	results.native_reference = survey.native_timing
+	var paged := int(survey.get("zib_version", 0)) == 5
+	var timed_only := OS.get_cmdline_user_args().has("--landings-only")
+	var limit := 50.0 if paged else 180.0
 	for i in survey.points.size():
 		var p: Dictionary = survey.points[i]
 		var t := Time.get_ticks_usec()
@@ -236,28 +239,52 @@ func run() -> void:
 		var elapsed := (Time.get_ticks_usec() - t) / 1000.0
 		var foot := player.global_position
 		check(arrived and world.is_ready_at(foot), "第 %d 站瞬移返回时碰撞未就绪" % (i+1))
-		check(elapsed < 180.0, "第 %d 站完整 80 m 同步瞬移耗时 %.3f ms，未低于 180 ms" % [i+1,elapsed])
+		check(elapsed <= limit, "第 %d 站完整 80 m 同步瞬移耗时 %.3f ms，超过 %.0f ms" % [i+1,elapsed,limit])
 		var nearby_ready := true
 		for dx in [-36.,0.,36.]:
 			for dz in [-36.,0.,36.]:
 				nearby_ready = nearby_ready and world.is_ready_at(foot+Vector3(dx,0.,dz))
 		check(nearby_ready,"第 %d 站四周 ±36 m 的碰撞未全部就绪" % (i+1))
+		var ring: Array[Vector3] = []
+		if paged:
+			for radius in [40., 79.99]:
+				for k in 24:
+					var angle := TAU*k/24.
+					var spot: Vector3 = foot+Vector3(cos(angle),0.,sin(angle))*radius
+					check(world.is_ready_at(spot),"第 %d 站碰撞未覆盖 %s" % [i+1,spot])
+					ring.append(spot)
 		await get_tree().physics_frame
 		await get_tree().physics_frame
+		var ring_hits := 0
+		for spot in ring:
+			if not ray(spot,player).is_empty():
+				ring_hits += 1
+		check(ring_hits==ring.size(),"第 %d 站落地圈物理射线只命中 %d/%d" % [i+1,ring_hits,ring.size()])
 		var hit := ray(foot, player)
 		var h := world.get_surface_height(foot.x, foot.z)
 		var ray_error: float = abs(hit.position.y - h) if hit.has("position") else INF
 		check(ray_error < .05, "第 %d 站物理射线差 %.4f m" % [i+1, ray_error])
 		var reading := world.get_river_at(p.x,p.z)
 		var dry_foot := world.get_river_at(foot.x,foot.z)
-		if i==1:
+		var visual_ms := 0.
+		if paged and not timed_only and reading.get("wet",false):
+			var wet_point := [p.x,p.z]
+			while water_surfaces(water_chunk(wet_point)).is_empty() and Time.get_ticks_usec()-t<5000000:
+				await get_tree().process_frame
+			visual_ms = (Time.get_ticks_usec()-t)/1000.
+			check(water_mesh_covers(wet_point),"第 %d 站流式水面未覆盖原生湿点" % (i+1))
+		if i==1 and not timed_only:
 			results.peninsula_has_water_mesh=water_mesh_covers(probes.peninsula)
 			check(not results.peninsula_has_water_mesh,"非凸湖湾的干半岛上有水面三角形")
 		var source_error: float = abs(reading.get("bed", INF) - float(p.natural_bed))
 		check(source_error < .001, "第 %d 站床高与 C++ 原生采样不符" % (i+1))
 		check(not dry_foot.get("wet", true), "第 %d 站落脚点不是干地" % (i+1))
-		results.stations.append({"name": p.name, "teleport_ms": elapsed, "collision_error_m": ray_error,
+		results.stations.append({"name": p.name, "teleport_ms": elapsed, "ring_hits":ring_hits,
+			"water_observed_ms":visual_ms, "collision_error_m": ray_error,
 			"source_bed_error_m": source_error, "reading": reading, "foot": dry_foot,"surrounding_ready":nearby_ready})
+	if timed_only:
+		finish()
+		return
 	var deep: Dictionary = results.stations[0].reading
 	var lake: Dictionary = results.stations[1].reading
 	check(deep.get("depth", 0.) > 3.0 and not deep.get("lake", true), "主河独立深潭不足 3 m")
@@ -296,6 +323,19 @@ func run() -> void:
 	focus = player.global_position
 	await get_tree().physics_frame
 	await get_tree().physics_frame
+	if paged:
+		# 观察正常流式交接，不能强制同步补块后再检查换日。
+		var handoff_start := Time.get_ticks_usec()
+		var landing_hit := ray(focus,player)
+		while not world.find_children("Landing_*","StaticBody3D",false,false).is_empty() and Time.get_ticks_usec()-handoff_start<5000000:
+			await get_tree().physics_frame
+			check(world.is_ready_at(focus) and not ray(focus,player).is_empty(),"碰撞交接期间脚下悬空")
+		check(world.find_children("Landing_*","StaticBody3D",false,false).is_empty(),"流式叶块未在限时内接管落地碰撞")
+		await get_tree().physics_frame
+		var stable_hit := ray(focus,player)
+		check(landing_hit.has("position") and stable_hit.has("position") and
+			absf(stable_hit.position.y-landing_hit.position.y)<.001,"流式交接改变了脚下碰撞高度")
+		results.handoff_ms=(Time.get_ticks_usec()-handoff_start)/1000.
 	var original_hit := ray(focus,player)
 	var pool: Dictionary = survey.points[0]
 	var e: Array = probes.edit

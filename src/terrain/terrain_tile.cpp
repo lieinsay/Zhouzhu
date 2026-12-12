@@ -155,11 +155,13 @@ struct Builder {
     TileMesh &mesh;
     bool collide;
     double wall_row = WALL_ROW_M; // 崖壁分段高：粗块（远处）按格距分，不必那么细
+    bool contact_only=false;
     bool track_edit_slots=false;
     int8_t edit_slot=-1;
 
     int vertex(float x, float y, float z, float nx, float ny, float nz, const GroundColor &c, const GroundSeason &s = GroundSeason()) {
         mesh.positions.insert(mesh.positions.end(), { x, y, z });
+        if (contact_only) return int(mesh.positions.size()/3)-1;
         mesh.normals.insert(mesh.normals.end(), { nx, ny, nz });
         mesh.colors.insert(mesh.colors.end(), { c.r, c.g, c.b, 1.0f-s.runoff_wetness });
         if (s.bank.grain>0.f && mesh.banks.empty()) mesh.banks.resize(mesh.uvs.size());
@@ -173,7 +175,7 @@ struct Builder {
     }
     // a → b → c 须是从正面看的顺时针
     void triangle(int a, int b, int c, bool p_solid) {
-        mesh.indices.insert(mesh.indices.end(), { a, b, c });
+        if (!contact_only) mesh.indices.insert(mesh.indices.end(), { a, b, c });
         if (track_edit_slots) mesh.face_edit_slots.push_back(edit_slot);
         if (collide && p_solid) {
             if (track_edit_slots) mesh.collision_edit_slots.push_back(edit_slot);
@@ -183,7 +185,7 @@ struct Builder {
         }
     }
     void top_face(int a, int b, int c, bool flat) {
-        if (flat) {
+        if (flat && !contact_only) {
             const auto p=[&](int i,int k){return double(mesh.positions[i*3+k]);};
             const double ux=p(b,0)-p(a,0), uy=p(b,1)-p(a,1), uz=p(b,2)-p(a,2);
             const double vx=p(c,0)-p(a,0), vy=p(c,1)-p(a,1), vz=p(c,2)-p(a,2);
@@ -379,7 +381,8 @@ std::vector<TileKey> TileLayout::select(double p_focus_x, double p_focus_z, doub
 }
 
 TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layout, const TileKey &p_key,
-        const std::vector<int64_t> &p_holes,bool p_keep_natural,bool p_parallel_body) {
+        const std::vector<int64_t> &p_holes,bool p_keep_natural,bool p_parallel_body,
+        const TileContactWindow *p_contact) {
     constexpr int N = TileLayout::CELLS;
     constexpr int W = N + 3; // 节点 -1 … N+1：外面多一圈，好判断块边上的崖与算法线
     TileMesh mesh;
@@ -390,11 +393,48 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
 
     std::vector<TerrainSample> s(size_t(W) * W);
     auto at = [&](int i, int j) -> TerrainSample & { return s[size_t(i + 1) * W + size_t(j + 1)]; };
+    const auto needed=[&](int r,int c,int stride=1) {
+        if (!p_contact) return true;
+        const double dx=mesh.origin_x+c*step-p_contact->x,dz=mesh.origin_z+r*step-p_contact->z;
+        const double x=std::max({dx,-dx-step*stride,0.}),z=std::max({dz,-dz-step*stride,0.});
+        return x*x+z*z<=p_contact->radius*p_contact->radius;
+    };
+    std::shared_ptr<const IslandBodySnapshot> source_tile;
+    bool crop=false;
+    if (p_contact) {
+        if (!leaf || !p_holes.empty()) return mesh;
+        const auto &g=p_terrain.get_grid();
+        const double x0=mesh.origin_x-step,z0=mesh.origin_z-step;
+        const double x1=mesh.origin_x+(N+1)*step,z1=mesh.origin_z+(N+1)*step;
+        const size_t a=g.nearest_cell(x0,z0),b=g.nearest_cell(x1,z1);
+        source_tile=p_terrain.get_island_body_at(g.island[a]);
+        if (!source_tile || !source_tile->body->alluvial_banks) return mesh;
+        for (int r=int(a/g.cols);r<=int(b/g.cols);++r)
+            for (int c=int(a%g.cols);c<=int(b%g.cols);++c)
+                if (g.island[g.index(r,c)]!=source_tile->island) return mesh;
+        // 非负 B 样条基函数的支撑域若全在岛内，岛壁和底壳步长不受圆外采样影响。
+        const auto &body=*source_tile->body;
+        auto base=[&](double d,int count) {
+            return int(std::clamp(d/body.spacing_m,1.,std::max(1.,double(count-3)-1e-7)));
+        };
+        crop=true;
+        for (int r=base(z0-body.z0_m,body.rows)-1;r<=base(z1-body.z0_m,body.rows)+2;++r)
+            for (int c=base(x0-body.x0_m,body.cols)-1;c<=base(x1-body.x0_m,body.cols)+2;++c)
+                if (body.ctrl_coast_m[size_t(r)*body.cols+c]<=0.f) crop=false;
+    }
+    const auto sample_point=[&](double x,double z,bool defer=false) {
+        return source_tile ? p_terrain.contact_sample(x,z,*source_tile) : p_terrain.sample(x,z,false,defer);
+    };
     const auto sample_rows=[&](int first,int end) {
         for (int row=first;row<end;++row) {
             const int i=row-1;
-            for (int j=-1;j<=N+1;++j)
-                at(i,j)=p_terrain.sample(mesh.origin_x+j*step,mesh.origin_z+i*step,false,step==2.);
+            for (int j=-1;j<=N+1;++j) {
+                // 顶面法线多取一圈，岛底保留 4 格粗面的四个角。
+                if (crop && !needed(i-2,j-2,4) &&
+                    (i%UNDERSIDE_STRIDE || j%UNDERSIDE_STRIDE ||
+                     !needed(i-UNDERSIDE_STRIDE,j-UNDERSIDE_STRIDE,2*UNDERSIDE_STRIDE))) continue;
+                at(i,j)=sample_point(mesh.origin_x+j*step,mesh.origin_z+i*step,step==2.);
+            }
         }
     };
     if (p_parallel_body && leaf && p_terrain.has_island_body()) bake_island_body_rows(W,sample_rows);
@@ -405,7 +445,13 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
     const bool joined_rim=sources && std::any_of(sources->begin(),sources->end(),
             [](const auto &entry){return entry.second->body->alluvial_banks;});
     // 叶块的外圈已经覆盖直径 4 m 的实床邻域，复用四邻点做与单点查询一致的凹度检查。
-    if (joined_rim && step==2.) {
+    if (p_contact) {
+        // 空返回让调用方使用完整裁边和改地补丁。仅纯内陆、无改地叶块可独立提取圆内碰撞。
+        if (!crop && std::any_of(s.begin(),s.end(),[](const auto& q){ return !q.land; }))
+            return mesh;
+        mesh.collision.reserve(N*N*18);
+    }
+    if (!p_contact && joined_rim && step==2.) {
         for (int i=0;i<=N;++i) for (int j=0;j<=N;++j) {
             auto &q=at(i,j);
             if (q.rain_site.puddle_capacity<=0.f || q.bank_surface.grain==0.f) continue;
@@ -445,6 +491,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
     };
 
     Builder b{ mesh, leaf, std::max(WALL_ROW_M, step) };
+    b.contact_only=p_contact!=nullptr;
     b.track_edit_slots=cache_edit;
     std::vector<int> top_id(size_t(N + 1) * (N + 1), -1), bottom_id(size_t(N + 1) * (N + 1), -1);
     std::vector<float> top_pos(size_t(N + 1) * (N + 1) * 3), bottom_pos(size_t(N + 1) * (N + 1) * 3);
@@ -468,7 +515,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             const float ux = c.source_surface[3]>=0?c.source_surface[0]:nx/len;
             const float uy = c.source_surface[3]>=0?c.source_surface[1]:1.f/len;
             const float uz = c.source_surface[3]>=0?c.source_surface[2]:nz/len;
-            top_color[k] = ground_color(p_terrain, c, mesh.origin_x + x, mesh.origin_z + z, uy, step, top_season[k]);
+            if (!p_contact) top_color[k] = ground_color(p_terrain, c, mesh.origin_x + x, mesh.origin_z + z, uy, step, top_season[k]);
             top_id[k] = b.vertex(x, float(c.top), z, ux, uy, uz, top_color[k], top_season[k]);
             top_pos[k * 3] = x, top_pos[k * 3 + 1] = float(c.top), top_pos[k * 3 + 2] = z;
             top_normal[k * 3] = ux, top_normal[k * 3 + 1] = uy, top_normal[k * 3 + 2] = uz;
@@ -490,7 +537,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             interior = solid(i, j);
         }
     }
-    const int bottom_stride = interior ? UNDERSIDE_STRIDE : 1;
+    const int bottom_stride = (crop || interior) ? UNDERSIDE_STRIDE : 1;
     // 画出来的岛底在节点 (i, j) 处多高：隔格铺时是所在那片的四角插值（块边上就是沿边的线性插值）
     auto rendered_bottom = [&](int i, int j) {
         if (bottom_stride == 1) {
@@ -916,7 +963,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
     std::vector<CutGrid> grids;
     if (!body_cuts.empty()) {
         cut_slots.resize(N*N,-1);
-        for (int k=0;k<N*N;++k) if (!body_cells[k].empty() && solid(k/N,k%N) && !holed(k/N,k%N)) {
+        for (int k=0;k<N*N;++k) if (!body_cells[k].empty() && needed(k/N,k%N) && solid(k/N,k%N) && !holed(k/N,k%N)) {
             cut_slots[k]=int(grids.size());
             grids.push_back({k});
         }
@@ -945,7 +992,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                     // 在实际提交的 float 局部坐标处求高度和解析法线。
                     const BankKey key{float(p.x-mesh.origin_x),float(p.z-mesh.origin_z)};
                     auto entry=samples.try_emplace(key);
-                    if (entry.second) entry.first->second=p_terrain.sample(mesh.origin_x+key.first,mesh.origin_z+key.second,false);
+                    if (entry.second) entry.first->second=sample_point(mesh.origin_x+key.first,mesh.origin_z+key.second);
                     grid.samples.push_back(&entry.first->second);
                 }
             }
@@ -987,7 +1034,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             if (rock_line) exposed.push_back(q.rockwall>0);
             const auto &n=q.source_surface;
             GroundSeason season;
-            const auto color=ground_color(p_terrain,q,p.x,p.z,n[1],step,season);
+            const auto color=p_contact ? GroundColor{} : ground_color(p_terrain,q,p.x,p.z,n[1],step,season);
             ids.push_back(b.vertex(local_x,float(q.top),local_z,n[0],n[1],n[2],color,season));
             if (shared) *shared=ids.back();
         }
@@ -999,7 +1046,8 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
     };
     for (int i = 0; i < N; i++) {
         for (int j = 0; j < N; j++) {
-            if (!solid(i, j)) {
+            if (p_contact && !needed(i,j) && (i%bottom_stride || j%bottom_stride || !needed(i,j,bottom_stride))) continue;
+            if (!crop && !solid(i, j)) {
                 const bool body=has_body(at(i,j).island) || has_body(at(i,j+1).island) ||
                     has_body(at(i+1,j).island) || has_body(at(i+1,j+1).island);
                 if (p_terrain.get_grid().source_landscape || body) {
@@ -1010,7 +1058,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             }
             mesh.land_quads++;
             const size_t k00 = node(i, j), k01 = node(i, j + 1), k10 = node(i + 1, j), k11 = node(i + 1, j + 1);
-            const bool hole = holed(i, j);
+            const bool hole = !needed(i,j) || holed(i, j);
             const int8_t edit_slot=leaf ? int8_t((i/per_chunk)*(N/per_chunk)+j/per_chunk) : int8_t(-1);
             // 从上往下看：x 向右、z 向下，(i,j) → (i,j+1) → (i+1,j) 是顺时针
             if (!hole) {
@@ -1042,7 +1090,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                 b.edit_slot=-1;
                 if (cache_edit) mesh.natural_top_cells[size_t(i)*N+j]={first,mesh.indices.size()};
             }
-            if (i % bottom_stride == 0 && j % bottom_stride == 0) {
+            if (i % bottom_stride == 0 && j % bottom_stride == 0 && needed(i,j,bottom_stride)) {
                 const int d = bottom_stride;
                 const size_t b00 = node(i, j), b01 = node(i, j + d), b10 = node(i + d, j), b11 = node(i + d, j + d);
                 // 岛底也进碰撞：岛体垂下去上千米，船贴着崖脚往里飞会一头扎进岩体
@@ -1050,6 +1098,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                 b.triangle(bottom_id[b01], bottom_id[b10], bottom_id[b11], true);
             }
 
+            if (p_contact) continue; // 岛内块没有外壁，渲染裙边不参与碰撞。
             struct Edge {
                 int ai, aj, bi, bj; // 边的两个节点
                 int qi, qj; // 对面的格子

@@ -99,6 +99,8 @@ class WorldTerrain {
     using WatershedPtr = std::shared_ptr<const skyisle::island::WatershedGeometry>;
     std::map<int, WatershedPtr> watersheds; // -1 为旧的整群快照，各岛的源面可以独立装卸。
     std::shared_ptr<const IslandBodySources> island_bodies;
+    TerrainSample body_sample(double p_x,double p_z,const IslandBodySnapshot &ib,TerrainSample s,
+            bool p_query_stream,bool p_defer_hollow,bool p_contact) const;
     TerrainSample apply_surface_works(double p_x, double p_z, TerrainSample p_sample) const;
     std::shared_ptr<const std::vector<uint8_t>> calm; // 按格：CALM_POND / CALM_RIM（要画的湖塘的范围格 / 外面一圈，set_calm_cells），0 = 照常
     CoverBlend cover_blend;
@@ -151,6 +153,7 @@ public:
     TerrainSample sample(double p_x, double p_z, bool p_query_stream = true, bool p_defer_hollow = false) const;
     // 不算停机坪的原地形（码头选址就在它上面量）
     TerrainSample sample_raw(double p_x, double p_z, bool p_query_stream = true, bool p_defer_hollow = false) const;
+    TerrainSample contact_sample(double p_x,double p_z,const IslandBodySnapshot &ib) const;
     void set_watershed(std::shared_ptr<const skyisle::island::WatershedGeometry> source, int island = -1) {
         watersheds.clear();
         set_island_watershed(island, std::move(source));
