@@ -76,6 +76,7 @@ private:
     bool ready_for_game = false;
     void connect_world();
     godot::Vector3 focus;
+    godot::Vector3 queue_focus;
     bool has_focus = false;
     double since_check = 0.0, since_regrow = 0.0;
     int64_t village_version = -1;
@@ -109,7 +110,7 @@ private:
     double chunk_distance(const ScatterChunkKey &p_key, const godot::Vector3 &p_point) const;
     double far_distance(int p_ix, int p_iz, double &r_farthest) const; // 远块离焦点：最近处、最远处
     void refresh(bool p_all,JobPool *p_landing_jobs=nullptr);
-    void refresh_far();
+    void refresh_far(bool p_reorder);
     void refilter_villages();
     JobPool::Work chunk_job(const ScatterChunkKey &p_key) const;
     void adopt(std::unique_ptr<ScatterChunkJob> p_job);

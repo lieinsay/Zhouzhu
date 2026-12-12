@@ -468,6 +468,7 @@ void SiteStream::ensure_near(const Vector3 &p_point) {
         return;
     }
     refresh(1 << 20);
+    since_check=0.; // 已同步刷新，避免同帧再扫一次村落和采场。
     collect_jobs();
     // 落点跟前（ENSURE_VILLAGE_M 以内）的村：当场备好、挂上，ENSURE_DETAIL_M 以内的格子挂齐细模（人可能就落在房子边上）；
     // 更远的村、更远的格子、村民（账本与导航格）都照常在后台备、分帧挂——瞬移那一帧不再把一两公里内的村子连人一起铺完

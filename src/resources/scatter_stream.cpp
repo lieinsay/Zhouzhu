@@ -433,7 +433,10 @@ void ScatterStream::refresh(bool p_all,JobPool *p_landing_jobs) {
     std::sort(wanted.begin(), wanted.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
     // 还没开工的旧活全撤，按新的远近重排（正在生成的做完照样交回来，挂不挂由距离定）；瞬移时碰撞半径内的同步生成
     JobPool &pool = world->get_pool();
-    pool.cancel_kind(JobKind::SCATTER, world->get_lane());
+    // 站定检查时原队列的距离没有变化。保留在途任务及其顺序，仍补交失效的键。
+    const bool reorder=p_all || focus.x!=queue_focus.x || focus.z!=queue_focus.z;
+    queue_focus=focus;
+    if (reorder) pool.cancel_kind(JobKind::SCATTER, world->get_lane());
     if (p_all && !p_landing_jobs) for (const auto &[d,key]:wanted) {
         if (d>collision_radius) break;
         pool.submit(world->job_key(JobKind::SCATTER,key.packed()),-2e6+d,chunk_job(key));
@@ -448,13 +451,14 @@ void ScatterStream::refresh(bool p_all,JobPool *p_landing_jobs) {
             adopt(std::unique_ptr<ScatterChunkJob>(static_cast<ScatterChunkJob *>(ready.release())));
             continue;
         }
-        pool.submit(world->job_key(JobKind::SCATTER, key.packed()), d, chunk_job(key));
+        const auto id=world->job_key(JobKind::SCATTER,key.packed());
+        if (reorder || !pool.busy(id)) pool.submit(id, d, chunk_job(key));
     }
-    refresh_far();
+    refresh_far(reorder);
 }
 
 // 远处的林子：far_radius 以内、还有一部分在 FAR_LOD_M 外的远块交给后台；远了、整块都在近处树的范围里了就拆
-void ScatterStream::refresh_far() {
+void ScatterStream::refresh_far(bool p_reorder) {
     if (far_radius <= FAR_LOD_M || !meshes.can_fade()) {
         return;
     }
@@ -473,7 +477,7 @@ void ScatterStream::refresh_far() {
         }
     }
     JobPool &pool = world->get_pool();
-    pool.cancel_kind(JobKind::FAR_TREES, world->get_lane());
+    if (p_reorder) pool.cancel_kind(JobKind::FAR_TREES, world->get_lane());
     const ResourceScatter *source = &world->get_scatter();
     const int lo_x = int(std::floor((focus.x - far_radius) / FAR_CHUNK_M)), hi_x = int(std::floor((focus.x + far_radius) / FAR_CHUNK_M));
     const int lo_z = int(std::floor((focus.z - far_radius) / FAR_CHUNK_M)), hi_z = int(std::floor((focus.z + far_radius) / FAR_CHUNK_M));
@@ -486,7 +490,9 @@ void ScatterStream::refresh_far() {
                     std::any_of(far_waiting.begin(), far_waiting.end(), [&](const auto &w) { return w->ix == ix && w->iz == iz; })) {
                 continue;
             }
-            pool.submit(world->job_key(JobKind::FAR_TREES, packed), d + FAR_PRIORITY_M, [source, ix, iz]() -> std::unique_ptr<JobResult> {
+            const auto id=world->job_key(JobKind::FAR_TREES,packed);
+            if (!p_reorder && pool.busy(id)) continue;
+            pool.submit(id, d + FAR_PRIORITY_M, [source, ix, iz]() -> std::unique_ptr<JobResult> {
                 std::unique_ptr<FarTreesJob> out = std::make_unique<FarTreesJob>();
                 out->ix = ix;
                 out->iz = iz;
@@ -572,6 +578,7 @@ void ScatterStream::ensure_landing_chunks(const Vector3 &p_point,JobPool *p_jobs
     if (world && world->is_loaded() && world->get_scatter().valid()) {
         update_eye();
         refresh(true,p_jobs);
+        since_check=0.;
     }
 }
 
