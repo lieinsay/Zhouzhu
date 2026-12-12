@@ -686,7 +686,10 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
                 const bool lake_edge=wet.lake>=0 && (u.stage==w.stage || (dry.depth==-25. && dry.bed>=wet.stage));
                 const double du=lake_edge ? wet.stage-u.bed : u.depth;
                 const double dw=lake_edge ? wet.stage-w.bed : w.depth;
-                auto p=lerp_water(u,w,du/(du-dw));
+                // 水位和床面在渲染精度下已相等时，共边两侧都取同一干端。
+                // 否则两条极短裁切边可能只有一条在转 float 后坍缩，留下悬边。
+                const bool contact=dry.depth!=-25. && float(dry.bed)==float(dry.stage);
+                auto p=contact ? dry : lerp_water(u,w,du/(du-dw));
                 if (lake_edge) {
                     p.lake=wet.lake;p.blend=1.;
                     p.current={};
