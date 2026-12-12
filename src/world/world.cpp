@@ -347,6 +347,7 @@ void GroupWorld::set_planet_weather(const std::shared_ptr<PlanetWeather> &p_weat
 }
 
 void GroupWorld::attach_planet_weather() {
+    elevation_ready = false;
     if (!planet_weather || planet_node < 0) {
         weather.attach_planet(nullptr, -1, GroupFrame());
         return;
@@ -481,10 +482,8 @@ void GroupWorld::push_shading(const Ref<ShaderMaterial> &p_material) const {
     p_material->set_shader_parameter("wx_group", Vector4(real_t(weather.get_h_lo()), real_t(weather.get_h_hi()), weather.calendar().latitude_deg < 0.0 ? 1.0f : -1.0f, 1.0f));
 }
 
-void GroupWorld::update_shading() {
-    // 这一群的海拔表（与 Atmosphere 给全局 wx_elev 的同一个格式：两行，每箱 RGBA float）；覆盖（开发者改天气）跟着这一群的天气模型
-    const WorldClock *clock = WorldClock::get_singleton();
-    weather.elevation_table(clock ? clock->get_calendar_day() : 0.0, elev_values);
+void GroupWorld::upload_elevation(double day) {
+    weather.elevation_table(day, elev_values);
     const int bins = weather.get_bins(), fields = WeatherModel::table_fields();
     PackedByteArray bytes;
     bytes.resize(int64_t(bins) * 2 * 4 * int64_t(sizeof(float)));
@@ -505,6 +504,22 @@ void GroupWorld::update_shading() {
         for (const Ref<ShaderMaterial> &m : shaded) {
             push_shading(m);
         }
+    }
+}
+
+void GroupWorld::update_shading() {
+    const WorldClock *clock = WorldClock::get_singleton();
+    const double day = clock ? clock->get_calendar_day() : 0.0;
+    // edit_override() 返回可写引用，比较快照也能捕获分帧混合、补雪等原地更新。
+    const auto &v = weather.get_override();
+    const auto &last = last_elev_override;
+    if (!elevation_ready || std::abs(day - last_elev_day) >= 0.002 || std::floor(day) != std::floor(last_elev_day) ||
+            v.active != last.active || v.kind != last.kind || v.temp_offset_c != last.temp_offset_c ||
+            v.blend != last.blend || v.fresh_snow_mm != last.fresh_snow_mm) {
+        upload_elevation(day);
+        last_elev_day = day;
+        last_elev_override = v;
+        elevation_ready = true;
     }
     // 摆放变了（邻群跟着相机、换锚）：世界 → 这一群平面的变换跟上
     const Transform3D xf = get_global_transform();
@@ -637,6 +652,7 @@ bool GroupWorld::load_data(std::string &r_error) {
             high = std::max(high, double(grid.height[k]));
         }
     }
+    elevation_ready = false;
     weather = climate.days.empty() || low > high ? WeatherModel() : WeatherModel(climate, low, high);
     // 行星计划 P5：挂上行星天气场（GroupStream 载入前设的；群与群之间的天气、云团从场里取）
     attach_planet_weather();
@@ -777,6 +793,7 @@ bool GroupWorld::apply_watershed_moment(WorldMap *p_panel) {
     info = next_info;
     regime = std::move(next_regime);
     weather = std::move(next_weather);
+    elevation_ready = false;
     attach_planet_weather();
     update_runoff();
     update_shading();

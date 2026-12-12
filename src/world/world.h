@@ -215,6 +215,10 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     // 设在这一群的地皮、水面、散布材质上（weather.gdshaderinc 的 wx_group_*）；另有「世界 → 这一群平面」的变换，碎斑与树种的哈希按它取
     godot::Ref<godot::ImageTexture> elev_texture;
     std::vector<float> elev_values;
+    bool elevation_ready = false;
+    double last_elev_day = 0;
+    WeatherOverride last_elev_override;
+    void upload_elevation(double day);
     std::vector<godot::Ref<godot::ShaderMaterial>> shaded; // 设了 wx_group_* 的材质
     godot::Transform3D shaded_xform; // 上回设的全局变换
     bool shaded_xform_set = false;
