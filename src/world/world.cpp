@@ -72,7 +72,11 @@ class LandfallBatch {
 public:
     LandfallBatch(const std::unique_ptr<JobPool> &p_pool,int p_lane):pool(p_pool),lane(p_lane) {}
     ~LandfallBatch() {
-        if (pool) pool->drain_lane(lane);
+        if (!pool) return;
+        // 仅同步碰撞与散布。异步水面由 adopt_ready_rivers 分帧接收。
+        pool->drain_kind(JobKind::TILE, lane);
+        pool->drain_kind(JobKind::SCATTER, lane);
+        pool->drain_kind(JobKind::FAR_TREES, lane);
     }
 };
 
@@ -747,6 +751,7 @@ bool GroupWorld::apply_watershed_moment(WorldMap *p_panel) {
 
     // Scenery jobs borrow the terrain as well. Let them finish, keep their
     // results, and discard only obsolete bed/collision and water mesh work.
+    drain_landfall_geometry();
     pool->cancel_kind(JobKind::TILE, lane);
     pool->cancel_kind(JobKind::RIVER, lane);
     pool->wait_lane_idle(lane);
@@ -1072,6 +1077,12 @@ void GroupWorld::stream_rivers(bool p_all,bool p_landing) {
                 return d > river_radius * 1.25 ? -1.0 : d;
             },
             lane);
+    if (landfall_pool) {
+        landfall_pool->reprioritize(JobKind::RIVER, [this](uint64_t job) {
+            const double d = river_distance(river_key_of(JobPool::id_of(job)));
+            return d <= PREPARE_RADIUS_M ? d : -1.;
+        }, lane);
+    }
     // 缺的交给后台（近的先）；瞬移时 RIVER_SYNC_M 以内的当场做完挂上
     for (const RiverChunkKey &key : river_chunk_keys) {
         const double d = river_distance(key);
@@ -1080,9 +1091,15 @@ void GroupWorld::stream_rivers(bool p_all,bool p_landing) {
         }
         const uint64_t job = job_key(JobKind::RIVER, river_id(key));
         if (!p_all || d > RIVER_SYNC_M || island_body_water_keys.count(key.packed())) {
-            // 地图落脚近处的水块使用现有并行子窗，远景块仍按单窗排队。
-            const bool near_water=p_landing && d<=PREPARE_RADIUS_M && island_body_water_keys.count(key.packed());
-            pool->submit(job,near_water ? d-2e6 : d,river_job(key,nullptr,near_water));
+            // 近处的水面不能在共享池里等上一机位的整块网格或行星烘焙。
+            // 同一水块只在一个池排队。移动时保持已启动的任务，由代次和距离复核结果。
+            if (landfall_pool && landfall_pool->busy(job)) continue;
+            if (p_landing && d <= PREPARE_RADIUS_M && island_body_water_keys.count(key.packed())) {
+                pool->cancel(job);
+                if (!pool->busy(job)) landfall_jobs().submit(job, d, river_job(key, nullptr, true));
+            } else {
+                pool->submit(job, d, river_job(key));
+            }
             continue;
         }
         std::unique_ptr<JobResult> done = pool->run_now(job);
@@ -1096,6 +1113,7 @@ void GroupWorld::stream_rivers(bool p_all,bool p_landing) {
 void GroupWorld::adopt_ready_rivers() {
     std::vector<JobPool::Done> done;
     pool->collect(JobKind::RIVER, done, lane);
+    if (landfall_pool) landfall_pool->collect(JobKind::RIVER, done, lane);
     for (JobPool::Done &d : done) {
         river_ready.emplace_back(static_cast<RiverArrays *>(d.result.release()));
     }
@@ -1879,6 +1897,7 @@ void GroupWorld::drain_landfall_geometry() {
     if (!landfall_pool) return;
     landfall_pool->drain_kind(JobKind::TILE,lane);
     landfall_pool->drain_kind(JobKind::RIVER,lane);
+    river_targeted = false; // 改地或换源取消了未交付的水块，下帧按当前焦点补齐。
 }
 
 void GroupWorld::detach_scatter_stream(ScatterStream *p_scatter) {
@@ -2321,7 +2340,6 @@ void GroupWorld::set_player_works(const std::shared_ptr<GroundWorks> &p_works) {
 }
 
 void GroupWorld::adopt_player_works() {
-    drain_landfall_geometry();
     const EditGrid grid_now = layout.edit_grid();
     if (!player_works->edits) {
         player_works->edits = std::make_shared<const TerrainEdits>(grid_now);
@@ -2330,7 +2348,13 @@ void GroupWorld::adopt_player_works() {
         ERR_PRINT(vformat(String(U"World：群 #%d 存下的改地形格子原点与地形对不上（%d 块作废）"), node_id, player_works->edits->chunk_count()));
         player_works->edits = std::make_shared<const TerrainEdits>(grid_now);
     }
-    terrain.set_edits(player_works->edits);
+    // GroupStream 首帧把临时营造账换成存档。空账换空账不改变实床，
+    // 不能在这里等待并丢弃刚排好的近景水面和碰撞。
+    const auto incoming = player_works->edits->empty() ? nullptr : player_works->edits;
+    if (terrain.get_edits() != incoming) {
+        drain_landfall_geometry();
+        terrain.set_edits(incoming);
+    }
     if (!works_view) {
         works_view = memnew(WorksView);
         works_view->set_name("Works");

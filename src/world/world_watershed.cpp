@@ -432,6 +432,7 @@ void GroupWorld::update_watersheds(bool immediate) {
     bool changed=false;
     const auto protect_readers=[&] {
         if (changed) return;
+        drain_landfall_geometry();
         pool->cancel_kind(JobKind::TILE,lane); pool->cancel_kind(JobKind::RIVER,lane);
         pool->wait_lane_idle(lane);
         std::vector<JobPool::Done> old;
