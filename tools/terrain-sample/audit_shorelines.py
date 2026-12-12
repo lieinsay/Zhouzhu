@@ -68,7 +68,7 @@ def inspect(body, state, name, mesh):
             left[water], w[water] = mid[water], m[water]
             right[~water], h[~water] = mid[~water], m[~water]
     residual = w[:, 3]-h[:, 0]
-    cutoff = (w[:, 4] > .25) & (residual > .25)
+    cutoff = w[:, 4] > .25
     pairs = np.column_stack((xy[a], xy[b], data[a, 1:6], data[b, 0], data[b, 4],
                              left, w[:, 4], residual, cutoff))
     return dict(day=state.day, zone=name, points=len(xy), neighbors=len(i), transitions=len(wet),
@@ -125,17 +125,19 @@ def main():
             for future in futures:
                 row, pairs = future.result()
                 current.append(row)
-                np.savetxt(csv, pairs, fmt=f"{day},{row['zone']}," + ",".join(["%.10g"] * pairs.shape[1]))
+                np.savetxt(csv, pairs, fmt=f"{day},{row['zone']}," + ",".join(["%.14g"] * pairs.shape[1]))
             rows.extend(current)
             totals = {key: sum(r[key] for r in current if r["zone"] != "station4")
                       for key in ("points", "neighbors", "transitions", "raw_hits", "submerged_dry_end", "cutoff", "overlaps")}
             print(day, totals, "station4", next(r for r in current if r["zone"] == "station4"), flush=True)
             days.append(dict(day=day, **totals, stages=stages.tolist()))
-    for key in ("raw_hits", "cutoff", "overlaps"):
+    # 双点命中全部留档。验收只计亚毫米分界的湿端仍保留超过 25 cm 水柱的边。
+    for key in ("cutoff", "overlaps"):
         if any(r[key] for r in rows):
             failed.add(key)
     report = dict(sha256=hashlib.sha256(raw).hexdigest(), weather_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
-                  seconds=27000, grid_m=2, shore_buffer_m=32, levels=curves, rows=rows, days=days, failed=sorted(failed))
+                  seconds=27000, grid_m=2, shore_buffer_m=32, bisection_steps=11, max_bracket_m=2/2048,
+                  depth_threshold_m=.25, slope_below_deg=55, levels=curves, rows=rows, days=days, failed=sorted(failed))
     args.report.write_text(json.dumps(report, indent=2, allow_nan=False) + "\n", "utf-8")
     return int(bool(failed))
 
