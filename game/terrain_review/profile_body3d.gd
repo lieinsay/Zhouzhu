@@ -32,6 +32,9 @@ func inventory() -> Dictionary:
 	var stack := [current_scene]
 	var groups := {}
 	var shapes := {}
+	var terrain := {}
+	var water_lods := {}
+	var casters := {}
 	var cam := root.get_camera_3d().global_position
 	while not stack.is_empty():
 		var obj: Node = stack.pop_back()
@@ -75,9 +78,33 @@ func inventory() -> Dictionary:
 		tris *= instances
 		var d := cam.distance_to((obj as Node3D).global_transform * obj.get_aabb().get_center())
 		var visible: bool = obj.is_visible_in_tree() and d >= obj.visibility_range_begin and (obj.visibility_range_end == 0 or d <= obj.visibility_range_end)
+		if obj.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			var owner_kind := kind
+			if kind == "SiteStream":
+				var path := str(current_scene.get_path_to(obj))
+				owner_kind = "village_"+path.get_slice("/",2) if path.count("/") > 3 else path.get_slice("/",1).left(7)
+			if not casters.has(owner_kind):
+				casters[owner_kind] = [0,0,0]
+			casters[owner_kind][0] += 1
+			casters[owner_kind][1] += int(visible)
+			casters[owner_kind][2] += int(visible and d<=560.)
+		if kind == "water":
+			var lod: int = obj.get_meta("water_lod",0)
+			if not water_lods.has(lod):
+				water_lods[lod] = {"blocks":0,"faces":0,"material":""}
+			water_lods[lod].blocks += 1
+			water_lods[lod].faces += tris
+			water_lods[lod].material = mesh.surface_get_material(0).shader.resource_path
+		if kind == "ground":
+			var layer := str(obj.get_parent().name).get_slice("_",1)
+			if not terrain.has(layer):
+				terrain[layer] = {"peak":0,"faces":0,"count":0}
+			terrain[layer].peak = maxi(terrain[layer].peak,tris)
+			terrain[layer].faces += tris
+			terrain[layer].count += 1
 		for key in [kind,"total"]:
 			if not groups.has(key):
-				groups[key] = {"nodes":0,"shadows":0,"calls":0,"triangles":0,"peak":0,"in_range_calls":0,"in_range_triangles":0}
+				groups[key] = {"nodes":0,"shadows":0,"calls":0,"triangles":0,"peak":0,"in_range_shadows":0,"in_range_calls":0,"in_range_triangles":0}
 			var g: Dictionary = groups[key]
 			g.nodes += 1
 			g.shadows += int(obj.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
@@ -85,12 +112,13 @@ func inventory() -> Dictionary:
 			g.triangles += tris
 			g.peak = maxi(g.peak,tris)
 			if visible:
+				g.in_range_shadows += int(obj.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 				g.in_range_calls += calls
 				g.in_range_triangles += tris
 	var count := 0
 	for n in shapes.values():
 		count += n
-	return {"groups":groups,"collision_shapes":count,"by_owner":shapes,"pending":world.get_pending_count()}
+	return {"casters":casters,"water_lods":water_lods,"terrain":terrain,"groups":groups,"collision_shapes":count,"by_owner":shapes,"pending":world.get_pending_count()}
 
 
 func measure(frames: int, switch_to := -1) -> Dictionary:
@@ -101,11 +129,8 @@ func measure(frames: int, switch_to := -1) -> Dictionary:
 	var counters := []
 	var slow := []
 	var started := Time.get_ticks_usec()
-	var step := 0.
 	if switch_to >= 0:
-		if not review.visit_station(switch_to):
-			push_error("切站失败")
-		step = (Time.get_ticks_usec()-started)*.001
+		review.request_station(switch_to)
 	for j in frames:
 		await process_frame
 		var now := Time.get_ticks_usec()
@@ -127,7 +152,15 @@ func measure(frames: int, switch_to := -1) -> Dictionary:
 	result.stream = world.get_stream_totals()
 	result.slow = slow
 	if switch_to >= 0:
-		result.visit_ms = step
+		if review.completed_request != review.request_serial or not world.is_ready_at(player.global_position):
+			push_error("切站未落地")
+		result.visit_ms = review.last_visit_ms
+		result.response_ms = review.last_response_ms
+		result.request_day = review.last_request_day
+		var station: Dictionary = review.stations[switch_to]
+		result.source_day = world.get_river_at(station.x,station.z).get("source_calendar_day",-1.0)
+		if absf(result.request_day-result.source_day) > 1.e-8:
+			push_error("落点水情与请求时刻不符")
 	if gpu:
 		result.gpu = stats(device)
 		result.render_cpu = stats(render_cpu)

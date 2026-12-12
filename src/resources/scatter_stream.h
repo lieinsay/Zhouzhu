@@ -139,7 +139,7 @@ public:
     void set_focus(const godot::Vector3 &p_focus);
     // 同步把 p_point 周围 collision_radius 内的块生成、摆好、带碰撞（瞬移、开局用）；更远的照常排队
     void ensure_near(const godot::Vector3 &p_point);
-    void queue_landing_chunks(const godot::Vector3 &p_point,JobPool &p_jobs);
+    void queue_landing_chunks(const godot::Vector3 &p_point,JobPool &p_jobs,std::vector<uint64_t> *tickets=nullptr);
     void ensure_landing_chunks(const godot::Vector3 &p_point,JobPool *p_jobs);
     // 采空 / 长回之后重摆那一块（没摆着就不管）
     void refresh_chunk(const ScatterChunkKey &p_key);

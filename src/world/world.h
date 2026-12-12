@@ -9,6 +9,7 @@
 namespace godot {class CollisionShape3D;}
 
 #include <godot_cpp/classes/geometry_instance3d.hpp>
+#include <godot_cpp/classes/concave_polygon_shape3d.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
@@ -62,6 +63,7 @@ struct TileArrays : JobResult {
     std::vector<godot::PackedVector3Array> face_parts;
     std::vector<int> face_part_slots;
     bool contact_only=false;
+    godot::Ref<godot::ConcavePolygonShape3D> landing_shape;
 
     bool empty() const { return indices.is_empty(); }
 };
@@ -148,7 +150,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     bool load_island_bodies(std::string &error);
     void publish_island_body_water(int island, std::shared_ptr<const IslandBodySnapshot> snapshot);
     std::future<std::shared_ptr<const IslandBodySnapshot>> solve_landing_water(
-            const std::shared_ptr<const IslandBodySnapshot> &p_current);
+            const std::shared_ptr<const IslandBodySnapshot> &p_current, bool archive_only=false);
     void update_watersheds(bool immediate);
     void sync_body_weather_year(double day);
     int watershed_weather_year() const;
@@ -262,6 +264,21 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     std::shared_ptr<JobPool> pool;
     std::unique_ptr<JobPool> landfall_pool;
     JobPool &landfall_jobs();
+    // 交互请求只提前发起真实落地任务。最终提交仍走 map_prepare，按相同的 80 m 圆验收。
+    struct PendingLanding {
+        godot::Vector2 target;
+        std::future<std::shared_ptr<const IslandBodySnapshot>> water;
+        std::vector<uint64_t> tickets;
+        std::map<uint64_t,std::unique_ptr<TileArrays>> contacts;
+        double day = 0;
+        uint64_t revision = 0;
+        uint64_t polled_frame = 0;
+        bool scatter_queued = false;
+        bool ready = false;
+    };
+    std::unique_ptr<PendingLanding> pending_landing;
+    uint64_t landed_frame = 0;
+    void discard_pending_landing();
     void prepare_ground_at(const godot::Vector3 &p_point,double p_radius,bool p_landing=false);
     void drain_landfall_geometry();
     int lane = 1;
@@ -323,6 +340,7 @@ public:
     void set_focus(const godot::Vector3 &p_focus) { focus = p_focus; }
     godot::Vector3 get_focus() const { return focus; }
     // 焦点挪到该处，并同步建好它周围 p_radius 以内的叶块（瞬移用）
+    bool prefetch_landing(const godot::Vector3 &point);
     void prepare_at(const godot::Vector3 &p_point, double p_radius = 160.0);
     bool apply_watershed_moment(WorldMap *p_panel);
     // 该处（世界 xz）脚下的叶块已经挂上、碰撞也挂齐了

@@ -550,7 +550,7 @@ void ScatterStream::ensure_near(const Vector3 &p_point) {
     ensure_landing_chunks(p_point,nullptr);
 }
 
-void ScatterStream::queue_landing_chunks(const Vector3 &p_point,JobPool &p_jobs) {
+void ScatterStream::queue_landing_chunks(const Vector3 &p_point,JobPool &p_jobs,std::vector<uint64_t> *tickets) {
     if (!world || !world->is_loaded() || !world->get_scatter().valid()) return;
     const auto &scatter=world->get_scatter();
     const double reach=std::min(radius,collision_radius);
@@ -560,7 +560,9 @@ void ScatterStream::queue_landing_chunks(const Vector3 &p_point,JobPool &p_jobs)
         const double d=chunk_distance(key,p_point);
         if (d>reach || chunks.count(key.packed()) ||
                 std::any_of(waiting.begin(),waiting.end(),[&](const auto &w){return w->key==key;})) continue;
-        p_jobs.submit(world->job_key(JobKind::SCATTER,key.packed()),-1e6+d,chunk_job(key));
+        const auto ticket=world->job_key(JobKind::SCATTER,key.packed());
+        p_jobs.submit(ticket,-1e6+d,chunk_job(key));
+        if (tickets) tickets->push_back(ticket);
     }
 }
 

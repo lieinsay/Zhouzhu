@@ -320,13 +320,14 @@ void GroupWorld::sync_body_weather_year(double day) {
 }
 
 std::future<std::shared_ptr<const IslandBodySnapshot>> GroupWorld::solve_landing_water(
-        const std::shared_ptr<const IslandBodySnapshot> &p_current) {
+        const std::shared_ptr<const IslandBodySnapshot> &p_current, bool archive_only) {
     const auto runtime = watershed_runtime;
     const auto *clock = WorldClock::get_singleton();
     if (!runtime || !clock || runtime->body_islands.size() != runtime->bounds.size()) return {};
     const double day = clock->get_calendar_day();
     if (day == p_current->calendar_day || !(day >= 0 && day < std::numeric_limits<int>::max())) return {};
-    // 只借用当前岛的日历。调用者在返回主循环前必定收回任务，期间不能再推进这一份日历。
+    // 登记年日历内部带锁，寿命与 runtime 相同。远年日历可被替换，不借到下一帧。
+    if (archive_only && size_t(day)>=runtime->body_weather.rain_mm.size()) return {};
     try {
         return std::async(std::launch::async, [runtime, p_current, day] {
             return runtime->body_snapshot(p_current->island, day, p_current->chunk_m, p_current->overrides);

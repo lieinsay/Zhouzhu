@@ -153,6 +153,40 @@ func station_keys() -> String:
 	return "   ".join(names)
 
 
+var request_serial := 0
+var completed_request := 0
+var last_visit_ms := 0.
+var last_response_ms := 0.
+var last_request_day := 0.
+
+
+# 热键与无头漫游共用。预读期间继续正常走时和绘制，碰撞就绪才切玩家。
+# 非交互的同步入口 visit_station 仍由全岛复查独立覆盖。
+func request_station(index: int) -> void:
+	if index < 0 or index >= stations.size():
+		return
+	request_serial += 1
+	var serial := request_serial
+	var start := Time.get_ticks_usec()
+	last_request_day = (get_node("/root/GameClock") as WorldClock).get_calendar_day()
+	if paged_package:
+		var p: Dictionary = stations[index]
+		var offset: Array = p.get("standing_offset_m", [0.0,0.0])
+		var point := Vector3(p.x+offset[0],0.,p.z+offset[1])
+		var world := get_node("../World") as World
+		while not world.prefetch_landing(point):
+			await get_tree().process_frame
+			if serial != request_serial:
+				return
+	var commit := Time.get_ticks_usec()
+	if not visit_station(index):
+		push_error("落点不可用")
+		return
+	last_visit_ms = (Time.get_ticks_usec()-commit)*.001
+	last_response_ms = (Time.get_ticks_usec()-start)*.001
+	completed_request = serial
+
+
 func visit_station(index: int) -> bool:
 	if index < 0 or index >= stations.size():
 		return false
@@ -185,5 +219,5 @@ func visit_station(index: int) -> bool:
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.alt_pressed:
 		if event.keycode >= KEY_1 and event.keycode < KEY_1 + stations.size():
-			if visit_station(event.keycode - KEY_1):
-				get_viewport().set_input_as_handled()
+			request_station(event.keycode - KEY_1)
+			get_viewport().set_input_as_handled()
