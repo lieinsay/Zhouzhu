@@ -313,6 +313,21 @@ $story = "$env:APPDATA/Godot/app_userdata/州渚/worlds/seed42-valley-v3-6d4b081
 & $python -B tools/terrain-sample/audit_body3d_budget.py --story $story
 ```
 
+#### 普通群分页走访与重访
+
+用 `.\tools\terrain-sample\Play-Body3D.cmd --visits` 进入独立走访档，按 F2 选「行星」，点群后按 T 或双击。正式六群照常读取。其他群第一次进入时由进程内生成器按岛写出 ZIB1 v5。可用 5760、6069 复核。关窗保存，下一次从剧情开局进入后再去原群查看。首次生成有等待时间，缓存命中也要等场景和碰撞就绪。
+
+- 交互档放在 `build/island-body-6068-phase4/visits-v5/play`，按种子和配置指纹分开。默认开启沿途预取。只有此入口和专项测试启用分页走访，普通开局、旧版存档、`--phase4` 岛内四站和两个网页入口均沿用原路径。
+- `groups` 最多常驻 800 MB，另有一个最多 256 MB 的暂存槽。按生成先后释放未占用的完整包，若空间不足且余下群仍被占用则拒绝发布。不会从正式剧情、旧缓存、营造 `works` 或记忆 `memory` 挪出空间。遇到来源不明的文件会报错并保留。
+- [实测与分项账单](../terrain-view/evidence/6068-phase4/visits.json)使用同一场景，关闭沿途预取，把常驻和暂存各缩到 24 MB 以强制两次淘汰。启动两个独立无头进程，分别做首次访问、改地、开田、换群、重建、关档与重启后读回。首程先从 6068 去 5760，返回 6068，再到 6069，经 6329 转回 5760，最后返回 6068。绕行 6329 使 6069 离开近景保留区。各群均经真实请求进入，计至物理站稳并有可用碰撞。
+
+使用上节的 `$python`、正式包、独立样板及 `island_body_storage` 的五份夹具。启动前构建本次 DLL，选一个未用过的目录名。仅复算账单可给第二条命令追加 `--audit-only`。已有另一轮同源账单时，可加 `--memory-run <旧目录名>`，记忆大小对两轮取较大值。归档用 `run13` 的最终计时及 `run11`、`run13` 的记忆读数。输出在 `$sample/visits-v5/<目录名>/`，包括两个进程的日志、退出码、逐群计时和 `visits.json`。容量审计只使用首次盘点归档的旧缓存字节数。
+
+```powershell
+.\cmake-build-debug\zhouzhu_core_tests.exe visit_cache watershed_archive job_pool dev_manual
+& $python -B tools/terrain-sample/verify_body3d_visits.py --run review-01
+```
+
 ### 6068 岛 1 的阶段三地下验收
 
 [本机地形台](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&explode=1&structure=1) · [第④层单看](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&structure=1&layer=4) · [#0 洞厅剖面](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&cavity=0&section=1) · [#36 矿脉](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&cavity=36) · [#41 浮石巨洞](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&cavity=41) · [水系台入湖口](http://127.0.0.1:8675/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station=4&above=1)

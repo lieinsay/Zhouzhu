@@ -1,0 +1,402 @@
+{
+  "scope": "无头实走两普通群和两剧情群。容量按逻辑字节计，8,000 群记忆和改地为样本外推，非任意存档上界。",
+  "config_sha1": "64d22b021543f8e15d649dc1a3be581c6dfd9fad",
+  "lod": {
+    "records": 16026,
+    "groups": 8000,
+    "bytes": 177934692
+  },
+  "installed": 2041773463,
+  "sample": 15104970,
+  "previous_cache": 596270672,
+  "visit_default": {
+    "resident": 800000000,
+    "staging": 256000000,
+    "fixed": 3709149105
+  },
+  "memory_bytes": {
+    "5760": 60113,
+    "6068": 823286,
+    "6069": 72360,
+    "6070": 446,
+    "6071": 394,
+    "6329": 499891
+  },
+  "previous_memory_bytes": {
+    "5760": 64864,
+    "6068": 833662,
+    "6069": 89091,
+    "6070": 446,
+    "6071": 396,
+    "6329": 497143
+  },
+  "estimated_memory": {
+    "ordinary_unit": 89091,
+    "story_unit": 833662,
+    "total": 717195426
+  },
+  "edits": {
+    "alternating": {
+      "compressed": 4881,
+      "raw": 169131,
+      "cells": 65536
+    },
+    "scattered": {
+      "compressed": 96102,
+      "raw": 2031720,
+      "cells": 65536
+    },
+    "single": {
+      "compressed": 168,
+      "raw": 135,
+      "cells": 1
+    },
+    "sparse4096": {
+      "compressed": 6196,
+      "raw": 127080,
+      "cells": 4096
+    },
+    "uniform": {
+      "compressed": 830,
+      "raw": 11797,
+      "cells": 65536
+    }
+  },
+  "estimated_planet": {
+    "alternating": {
+      "total": 4466226193,
+      "temp": 833662,
+      "edits": 39048000,
+      "headroom": {
+        "5": 533773807,
+        "10": 5533773807
+      }
+    },
+    "scattered": {
+      "total": 5195994193,
+      "temp": 833662,
+      "edits": 768816000,
+      "headroom": {
+        "5": -195994193,
+        "10": 4804005807
+      }
+    },
+    "single": {
+      "total": 4428522193,
+      "temp": 833662,
+      "edits": 1344000,
+      "headroom": {
+        "5": 571477807,
+        "10": 5571477807
+      }
+    },
+    "sparse4096": {
+      "total": 4476746193,
+      "temp": 833662,
+      "edits": 49568000,
+      "headroom": {
+        "5": 523253807,
+        "10": 5523253807
+      }
+    },
+    "uniform": {
+      "total": 4433818193,
+      "temp": 833662,
+      "edits": 6640000,
+      "headroom": {
+        "5": 566181807,
+        "10": 5566181807
+      }
+    }
+  },
+  "test_profile_bytes": 13749363,
+  "pressure_limit": 24000000,
+  "preserved_at_eviction": {
+    "memory": {
+      "bytes": 59432,
+      "sha256": "db12559c77265c79ddb9aafc41b897ce8c8685b1909ba4d5a0ac4a1b8633e3bd"
+    },
+    "works": {
+      "bytes": 167,
+      "sha256": "d3363c379549901d927f9b9ad3b442cfde6b8ab0e6002213cab758b4a7a64fd3"
+    }
+  },
+  "saved_before_restart": {
+    "memory": {
+      "bytes": 60116,
+      "sha256": "89e17dd7ecd47ac75a0322580bae1b48215275309c9e4ec14cf1b015b6f1250d"
+    },
+    "works": {
+      "bytes": 167,
+      "sha256": "d3363c379549901d927f9b9ad3b442cfde6b8ab0e6002213cab758b4a7a64fd3"
+    }
+  },
+  "payload_files": 29,
+  "payload_sha256": "3d23ea4ae3eb8d347e2a5ac07b880ae7ec79e5e8eb7332c5c2af2ad498286520",
+  "probe": [
+    -14490.75,
+    6998.75
+  ],
+  "field": [
+    2799,
+    -5800
+  ],
+  "edit_steps": -2,
+  "plot_tilled": true,
+  "jumps": [
+    {
+      "cached": false,
+      "evictions": 0,
+      "floor_ms": 24285.618,
+      "frames": 2912,
+      "generator": "c458970",
+      "loaded_ms": 23979.899,
+      "node": 5760,
+      "package": {
+        "bytes": 12292705,
+        "islands": 17,
+        "parts": {
+          "lakes.tsv": 114284,
+          "lod.bin": 45830,
+          "lod.wx": 1548,
+          "resources.tsv": 84600,
+          "rivers.bin": 1763676,
+          "sites.tsv": 43946,
+          "stamp.json": 772,
+          "terrain.bin": 3781052,
+          "visit.id": 13,
+          "watershed/config.tsv": 42191,
+          "watershed/weather.bin": 9290,
+          "weather.tsv": 10459,
+          "world.json": 174811,
+          "zib": 6220233
+        }
+      },
+      "package_ms": 22957.095,
+      "peak_bytes": 12292705,
+      "seconds": {
+        "body_cpu_sum": 12.8,
+        "generate": 20.62,
+        "lod": 0.0,
+        "native_hydro": 2.08,
+        "native_layout": 6.24,
+        "native_terrain": 6.98,
+        "projection": 0.26,
+        "settlements": 0.3,
+        "write": 0.84
+      },
+      "visit_bytes": 12292705,
+      "where": "主码头 #1",
+      "worst_frame_ms": 28.381,
+      "worst_request_jump_stage": "3/1"
+    },
+    {
+      "cached": true,
+      "evictions": 0,
+      "explicit_save_ms": 134.309,
+      "floor_ms": 223.529,
+      "frames": 24,
+      "loaded_ms": 14.873,
+      "node": 6068,
+      "package_ms": 14.873,
+      "peak_bytes": 12292705,
+      "retirement_frame_ms": 44.044,
+      "visit_bytes": 12292705,
+      "where": "主码头 #1",
+      "worst_frame_ms": 17.558,
+      "worst_request_jump_stage": "3/0"
+    },
+    {
+      "cached": false,
+      "evictions": 1,
+      "floor_ms": 21277.742,
+      "frames": 2551,
+      "generator": "c458970",
+      "loaded_ms": 21099.479,
+      "node": 6069,
+      "package": {
+        "bytes": 21909919,
+        "islands": 24,
+        "parts": {
+          "lakes.tsv": 218747,
+          "lod.bin": 90886,
+          "lod.wx": 1533,
+          "resources.tsv": 125623,
+          "rivers.bin": 3568853,
+          "sites.tsv": 89233,
+          "stamp.json": 773,
+          "terrain.bin": 7247493,
+          "visit.id": 13,
+          "watershed/config.tsv": 42191,
+          "watershed/weather.bin": 9519,
+          "weather.tsv": 10403,
+          "world.json": 341753,
+          "zib": 10162899
+        }
+      },
+      "package_ms": 20057.614,
+      "peak_bytes": 34202624,
+      "seconds": {
+        "body_cpu_sum": 18.7,
+        "generate": 18.26,
+        "lod": 0.0,
+        "native_hydro": 2.77,
+        "native_layout": 1.75,
+        "native_terrain": 2.53,
+        "projection": 0.47,
+        "settlements": 0.54,
+        "write": 1.73
+      },
+      "visit_bytes": 21909919,
+      "where": "主码头 #1",
+      "worst_frame_ms": 26.543,
+      "worst_request_jump_stage": "3/1"
+    },
+    {
+      "cached": true,
+      "evictions": 1,
+      "explicit_save_ms": 210.707,
+      "floor_ms": 1269.118,
+      "frames": 152,
+      "loaded_ms": 1021.282,
+      "node": 6329,
+      "package_ms": 11.828,
+      "peak_bytes": 34202624,
+      "retirement_frame_ms": 28.844,
+      "visit_bytes": 21909919,
+      "where": "主码头 #1",
+      "worst_frame_ms": 20.767,
+      "worst_request_jump_stage": "3/1"
+    },
+    {
+      "cached": false,
+      "evictions": 2,
+      "floor_ms": 17971.3,
+      "frames": 2141,
+      "generator": "c458970",
+      "loaded_ms": 17777.962,
+      "node": 5760,
+      "package": {
+        "bytes": 12292706,
+        "islands": 17,
+        "parts": {
+          "lakes.tsv": 114284,
+          "lod.bin": 45830,
+          "lod.wx": 1548,
+          "resources.tsv": 84600,
+          "rivers.bin": 1763676,
+          "sites.tsv": 43946,
+          "stamp.json": 773,
+          "terrain.bin": 3781052,
+          "visit.id": 13,
+          "watershed/config.tsv": 42191,
+          "watershed/weather.bin": 9290,
+          "weather.tsv": 10459,
+          "world.json": 174811,
+          "zib": 6220233
+        }
+      },
+      "package_ms": 17137.187,
+      "peak_bytes": 34202625,
+      "seconds": {
+        "body_cpu_sum": 13.02,
+        "generate": 16.28,
+        "lod": 0.0,
+        "native_hydro": 2.06,
+        "native_layout": 1.75,
+        "native_terrain": 2.54,
+        "projection": 0.28,
+        "settlements": 0.3,
+        "write": 0.81
+      },
+      "visit_bytes": 12292706,
+      "where": "主码头 #1",
+      "worst_frame_ms": 47.369,
+      "worst_request_jump_stage": "2/1"
+    },
+    {
+      "cached": true,
+      "evictions": 2,
+      "explicit_save_ms": 96.722,
+      "floor_ms": 933.915,
+      "frames": 110,
+      "loaded_ms": 720.673,
+      "node": 6068,
+      "package_ms": 23.465,
+      "peak_bytes": 34202625,
+      "retirement_frame_ms": 36.676,
+      "visit_bytes": 12292706,
+      "where": "主码头 #1",
+      "worst_frame_ms": 23.465,
+      "worst_request_jump_stage": "3/1"
+    }
+  ],
+  "restart": [
+    {
+      "cached": true,
+      "evictions": 0,
+      "floor_ms": 951.503,
+      "frames": 109,
+      "generator": "c458970",
+      "loaded_ms": 677.76,
+      "node": 5760,
+      "package": {
+        "bytes": 12292706,
+        "islands": 17,
+        "parts": {
+          "lakes.tsv": 114284,
+          "lod.bin": 45830,
+          "lod.wx": 1548,
+          "resources.tsv": 84600,
+          "rivers.bin": 1763676,
+          "sites.tsv": 43946,
+          "stamp.json": 773,
+          "terrain.bin": 3781052,
+          "visit.id": 13,
+          "watershed/config.tsv": 42191,
+          "watershed/weather.bin": 9290,
+          "weather.tsv": 10459,
+          "world.json": 174811,
+          "zib": 6220233
+        }
+      },
+      "package_ms": 6.247,
+      "peak_bytes": 12292706,
+      "seconds": {
+        "body_cpu_sum": 13.02,
+        "generate": 16.28,
+        "lod": 0.0,
+        "native_hydro": 2.06,
+        "native_layout": 1.75,
+        "native_terrain": 2.54,
+        "projection": 0.28,
+        "settlements": 0.3,
+        "write": 0.81
+      },
+      "visit_bytes": 12292706,
+      "where": "主码头 #1",
+      "worst_frame_ms": 35.548,
+      "worst_request_jump_stage": "3/1"
+    },
+    {
+      "cached": true,
+      "evictions": 0,
+      "explicit_save_ms": 75.603,
+      "floor_ms": 52.535,
+      "frames": 5,
+      "loaded_ms": 17.115,
+      "node": 6068,
+      "package_ms": 17.115,
+      "peak_bytes": 12292706,
+      "retirement_frame_ms": 30.242,
+      "visit_bytes": 12292706,
+      "where": "主码头 #1",
+      "worst_frame_ms": 17.115,
+      "worst_request_jump_stage": "3/0"
+    }
+  ],
+  "process_seconds": [
+    88.953,
+    16.922
+  ]
+}
