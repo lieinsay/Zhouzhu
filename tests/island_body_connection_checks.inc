@@ -1,8 +1,15 @@
-// 单独运行的阶段一验收。沿源深泓与通往湖心的实测路径检查游戏三角面，
+std::string island_body_review_folder() {
+    const std::string root=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068";
+    const std::string suffix="/game/groups/6068/";
+    if (std::filesystem::exists(root+"-phase2"+suffix+"watershed/island-1.zib")) return root+"-phase2"+suffix;
+    return root+"-phase1"+suffix;
+}
+
+// 单独运行的河湖连通验收。沿源深泓与通往湖心的实测路径检查游戏三角面，
 // 水面点查不能证明这些位置实际绘出了水面。
 void test_island_body_connections() {
     namespace ib=skyisle::island;
-    const std::string folder=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068-phase1/game/groups/6068/";
+    const std::string folder=island_body_review_folder();
     const auto zib=read_bytes(folder+"watershed/island-1.zib");
     std::shared_ptr<const ib::IslandBody3D> body;
     std::string error;
@@ -12,7 +19,7 @@ void test_island_body_connections() {
     if (zib.empty() || !parse_island_body_zib1(reinterpret_cast<const uint8_t *>(zib.data()),zib.size(),6068,1,body,error) ||
             !parse_gen_config(read_bytes(folder+"watershed/config.tsv"),config,error) ||
             !parse_world_grid(reinterpret_cast<const uint8_t *>(bytes.data()),bytes.size(),grid,error)) {
-        check(false,"请先制备阶段一 6068 样板 "+error);
+        check(false,"请先制备 6068 河湖样板 "+error);
         return;
     }
     const auto weather_bytes=read_bytes(folder+"watershed/weather.bin");

@@ -201,6 +201,29 @@ struct Builder {
         }
         triangle(a,b,c,true);
     }
+    // 同一岸点取同一列。两端各按自己的落差分层，合并两列的分段顺序，
+    // 接缝只复制不同材质所需的顶点，端点坐标逐位沿用已经绘出的顶面和底面。
+    void rim(int t0,int t1,int b0,int b1,float ox,float oz) {
+        auto column=[&](int top,int low) {
+            auto xyz=[&](int k) {return std::array<float,3>{mesh.positions[k*3],mesh.positions[k*3+1],mesh.positions[k*3+2]};};
+            const auto a=xyz(top),d=xyz(low);
+            const int count=std::clamp(int(std::ceil((a[1]-d[1])/wall_row)),1,WALL_ROWS_MAX);
+            std::vector<int> ids;
+            for (int i=0;i<=count;++i) {
+                const float y=i==count ? d[1] : a[1]+(d[1]-a[1])*float(i)/count;
+                const auto c=rock_color(y,(a[1]-y)/WALL_FADE_M);
+                ids.push_back(vertex(a[0],y,a[2],ox,0,oz,c));
+            }
+            return ids;
+        };
+        const auto a=column(t0,b0),d=column(t1,b1);
+        const int n=int(a.size())-1,m=int(d.size())-1;
+        // 岸线按顶面顺时针遍历。壁面反向复用上沿。
+        for (int i=0,j=0;i<n || j<m;) {
+            if ((i+1)*m<=(j+1)*n) { triangle(a[i],a[i+1],d[j],true); ++i; }
+            else { triangle(a[i],d[j+1],d[j],true); ++j; }
+        }
+    }
     // 崖壁：竖着的四边形 p0 p1（上）p2 p3（下），竖着切成每段约 WALL_ROW_M 高；每个顶点按它自己的绝对高度染岩层，
     // 相邻的崖面在同一高度就是同一种色（按段取一个色的话，两列崖顶不一样高，色带就错开成一道道竖条）
     void cliff(const float *p0, const float *p1, const float *p2, const float *p3, float ox, float oz, bool p_solid) {
@@ -372,6 +395,9 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
     else sample_rows(0,W);
     const auto sources=p_terrain.island_body_sources();
     const auto has_body=[&](int id){return sources && sources->count(id)!=0;};
+    const auto alluvial=[&](int id){return has_body(id) && sources->at(id)->body->alluvial_banks;};
+    const bool joined_rim=sources && std::any_of(sources->begin(),sources->end(),
+            [](const auto &entry){return entry.second->body->alluvial_banks;});
     const bool cache_edit=p_keep_natural && leaf && std::any_of(s.begin(),s.end(),[](const auto &q){return q.soil_m>=0.f;});
     if (cache_edit) mesh.natural_top_cells.resize(size_t(N)*N);
     auto solid = [&](int qi, int qj) {
@@ -531,7 +557,18 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             for(size_t k=0;k<src.size();k++) {
                 const auto &u=src[k],&v=src[(k+1)%src.size()];const bool ul=p_terrain.sample(u.x,u.z).land,vl=p_terrain.sample(v.x,v.z).land;
                 if(ul)poly.push_back(u);
-                if(ul!=vl) {auto lo=u,hi=v;for(int it=0;it<24;it++){CoastV mid{.5*(lo.x+hi.x),.5*(lo.z+hi.z)};if(p_terrain.sample(mid.x,mid.z).land==ul)lo=mid;else hi=mid;}CoastV root{.5*(lo.x+hi.x),.5*(lo.z+hi.z)};poly.push_back(root);roots.push_back(root);}
+                if (ul!=vl) {
+                    auto lo=u,hi=v;
+                    for (int it=0;it<24;++it) {
+                        const CoastV mid{.5*(lo.x+hi.x),.5*(lo.z+hi.z)};
+                        if (p_terrain.sample(mid.x,mid.z).land==ul) lo=mid;
+                        else hi=mid;
+                    }
+                    // 统一取陆侧极限，避免二分余量选中岛外的无效高程。
+                    const CoastV root=joined_rim ? (ul ? lo : hi) : CoastV{.5*(lo.x+hi.x),.5*(lo.z+hi.z)};
+                    poly.push_back(root);
+                    roots.push_back(root);
+                }
             }
             if(poly.size()<3)return;
             double cx=0,cz=0;for(const auto &v:poly){cx+=v.x;cz+=v.z;}cx/=poly.size();cz/=poly.size();
@@ -553,11 +590,30 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                 const float uz=analytic ? normal[2] : nz*inv;
                 GroundSeason season; const auto color=ground_color(p_terrain,q,v.x,v.z,uy,step,season);
                 top.push_back(b.vertex(float(v.x-mesh.origin_x),float(q.top),float(v.z-mesh.origin_z),ux,uy,uz,color,season));
-                low.push_back(b.vertex(float(v.x-mesh.origin_x),float(q.bottom),float(v.z-mesh.origin_z),0,-1,0,UNDERSIDE));
+                // 裁切格与完整格共用岛底的梯度与岩色。旧的统一朝下法线会露出一排深色三角。
+                if (joined_rim) {
+                    const double u=(v.x-mesh.origin_x)/step,w=(v.z-mesh.origin_z)/step;
+                    const int row=int(std::round(w)),col=int(std::round(u));
+                    if (std::abs(w-row)<1.e-9 && std::abs(u-col)<1.e-9 && at(row,col).land &&
+                            at(row,col).island==island) {
+                        low.push_back(bottom_id[node(row,col)]);
+                    } else {
+                        const auto under=[&](double x,double z) {
+                            const auto p=p_terrain.sample(x,z,false);
+                            return p.island==island ? p.bottom : q.bottom;
+                        };
+                        const float dx=float((under(v.x+step,v.z)-under(v.x-step,v.z))/(2*step));
+                        const float dz=float((under(v.x,v.z+step)-under(v.x,v.z-step))/(2*step));
+                        const float scale=1.f/std::sqrt(dx*dx+1.f+dz*dz);
+                        const auto rock=lerp(rock_color(q.bottom,1.),UNDERSIDE,std::clamp((q.top-q.bottom)/400.,0.,1.));
+                        low.push_back(b.vertex(float(v.x-mesh.origin_x),float(q.bottom),float(v.z-mesh.origin_z),
+                                dx*scale,-scale,dz*scale,rock));
+                    }
+                } else low.push_back(b.vertex(float(v.x-mesh.origin_x),float(q.bottom),float(v.z-mesh.origin_z),0,-1,0,UNDERSIDE));
                 samples.push_back(q);
             }
             for(size_t k=1;k+1<poly.size();k++){
-                b.top_face(top[0],top[k],top[k+1],body && step<=8. && hard_top_face(samples[0],samples[k],samples[k+1]));
+                b.top_face(top[0],top[k],top[k+1],body && !alluvial(island) && step<=8. && hard_top_face(samples[0],samples[k],samples[k+1]));
                 b.triangle(low[0],low[k+1],low[k],true);
             }
             auto root=[&](const CoastV &p){return std::any_of(roots.begin(),roots.end(),[&](const CoastV &r){return std::hypot(p.x-r.x,p.z-r.z)<.002;});};
@@ -567,6 +623,10 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                 const double ox=dz/len,oz=-dx/len;
                 const auto outside=p_terrain.sample(.5*(u.x+v.x)+ox*inset*4,.5*(u.z+v.z)+oz*inset*4);
                 if(!(root(u)&&root(v)) && outside.island==island)continue;
+                if (joined_rim) {
+                    b.rim(top[k],top[j],low[k],low[j],float(ox),float(oz));
+                    continue;
+                }
                 const float p0[3]={float(u.x-mesh.origin_x),float(samples[k].top),float(u.z-mesh.origin_z)},p1[3]={float(v.x-mesh.origin_x),float(samples[j].top),float(v.z-mesh.origin_z)};
                 const float p2[3]={p1[0],float(samples[j].bottom),p1[2]},p3[3]={p0[0],float(samples[k].bottom),p0[2]};b.cliff(p0,p1,p2,p3,float(ox),float(oz),true);
             }
@@ -795,7 +855,20 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                 return CoastV{p.x-p.tz*skew,p.z+p.tx*skew};
             };
             const int i=code&65535;
-            index_cut({center(st[i]),center(st[i+1]),source.first,false});
+            if (body.alluvial_banks && step<=4.) {
+                // 同一断面弧长在相邻地块取完全相同的点。五条线都按连续轴线采样，
+                // 不以直线站间弦或当日可见水宽代替固定岸脚。
+                const double s0=st[i].s_m,s1=st[i+1].s_m;
+                const int count=std::max(1,int(std::ceil((s1-s0)/2.)));
+                auto a=body.bank_lines(code>>16,s0);
+                for (int j=1;j<=count;++j) {
+                    const auto next=body.bank_lines(code>>16,j==count ? s1 : s0+(s1-s0)*j/count);
+                    for (size_t k=0;k<a.size();++k) {
+                        index_cut({{a[k][0],a[k][1]},{next[k][0],next[k][1]},source.first,false});
+                    }
+                    a=next;
+                }
+            } else index_cut({center(st[i]),center(st[i+1]),source.first,false});
         }
         for (int code:breaks) {
             const int i=code&65535;
@@ -808,7 +881,8 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
         const double x=mesh.origin_x+c*step,z=mesh.origin_z+r*step;
         const int owner=at(r,c).island;
         std::vector<finite_grid::Segment> segments;
-        bool rock_line=true;
+        // v3 以连续坡度与覆土混合崖面，不把碰到崖线的整格三角形压成平面法线。
+        bool rock_line=!alluvial(owner);
         for (size_t id:body_cells[size_t(r)*N+c]) {
             const auto &line=body_cuts[id];
             if (line.island!=owner) continue;
@@ -827,12 +901,15 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
         }
         for (size_t k=4;k<faces.points.size();++k) {
             const auto &p=faces.points[k];
-            const auto q=p_terrain.sample(p.x,p.z,false);
+            // 贴线点存入 GPU 后会落到 float 格点，窄坡脚或站间交界两侧导数不同。
+            // 顶点高度、法线和可交互地面统一在实际提交的局部坐标求值。
+            const float local_x=float(p.x-mesh.origin_x),local_z=float(p.z-mesh.origin_z);
+            const auto q=p_terrain.sample(mesh.origin_x+local_x,mesh.origin_z+local_z,false);
             if (rock_line) exposed.push_back(q.rockwall>0);
             const auto &n=q.source_surface;
             GroundSeason season;
             const auto color=ground_color(p_terrain,q,p.x,p.z,n[1],step,season);
-            ids.push_back(b.vertex(float(p.x-mesh.origin_x),float(q.top),float(p.z-mesh.origin_z),n[0],n[1],n[2],color,season));
+            ids.push_back(b.vertex(local_x,float(q.top),local_z,n[0],n[1],n[2],color,season));
         }
         for (const auto &face:faces.triangles) {
             const bool hard=rock_line && exposed[face[0]] && exposed[face[1]] && exposed[face[2]];
@@ -861,8 +938,26 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                 b.edit_slot=edit_slot;
                 const bool body=has_body(at(i,j).island);
                 if((body && !body_quad(i,j)) || (!body && !watershed_quad(i,j) && !river_quad(i,j))) {
-                    b.top_face(top_id[k00], top_id[k01], top_id[k10],body && step<=8. && hard_top_face(at(i,j),at(i,j+1),at(i+1,j)));
-                    b.top_face(top_id[k01], top_id[k11], top_id[k10],body && step<=8. && hard_top_face(at(i,j+1),at(i+1,j+1),at(i+1,j)));
+                    const bool smooth=body && alluvial(at(i,j).island);
+                    const bool split=body && !smooth && step<=8.;
+                    // 在两种接法间比较跨对角的高差与解析法线转角（弦长）。
+                    // 坡上沿等高线，近似水平时优先保留较小的弯折。
+                    auto cost=[&](size_t a,size_t c) {
+                        const double dy=double(top_pos[a*3+1])-top_pos[c*3+1];
+                        double value=dy*dy;
+                        for (int n=0;n<3;++n) {
+                            const double d=step*(top_normal[a*3+n]-top_normal[c*3+n]);
+                            value+=d*d;
+                        }
+                        return value;
+                    };
+                    if (smooth && cost(k00,k11)<cost(k01,k10)) {
+                        b.top_face(top_id[k00],top_id[k01],top_id[k11],false);
+                        b.top_face(top_id[k00],top_id[k11],top_id[k10],false);
+                    } else {
+                        b.top_face(top_id[k00],top_id[k01],top_id[k10],split && hard_top_face(at(i,j),at(i,j+1),at(i+1,j)));
+                        b.top_face(top_id[k01],top_id[k11],top_id[k10],split && hard_top_face(at(i,j+1),at(i+1,j+1),at(i+1,j)));
+                    }
                 }
                 b.edit_slot=-1;
                 if (cache_edit) mesh.natural_top_cells[size_t(i)*N+j]={first,mesh.indices.size()};

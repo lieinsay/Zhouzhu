@@ -8014,7 +8014,27 @@ void test_island_body_view() {
     check(tx>0. && !mixed.is_land(coast_left,tz) && mixed.is_land(tx,tz) && top_height(mixed_coast,coast_indices,tx,tz)>900. &&
           !coast_collision.empty(),"开洞后的半陆地海岸格保留原网格和碰撞");
 
-    std::string folder=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068-phase1/game/groups/6068/";
+    // 以逐位世界坐标核对裁切顶面、侧壁、底壳的共边和绕序。碰撞不包含裙边。
+    using RimPoint=std::array<float,3>;
+    std::map<std::pair<RimPoint,RimPoint>,std::array<int,2>> rim;
+    for (size_t i=0;i<mixed_coast.collision.size();i+=9) {
+        auto point=[&](int j) {
+            const float *p=mixed_coast.collision.data()+i+3*(j%3);
+            return RimPoint{p[0],p[1],p[2]};
+        };
+        for (int j=0;j<3;++j) {
+            auto a=point(j),b=point(j+1);
+            if (a[0]!=b[0] || a[2]==b[2] || a[0]+mixed_coast.origin_x<=coast_left ||
+                    a[0]+mixed_coast.origin_x>=tx) continue;
+            const bool reverse=a>b;
+            if (reverse) std::swap(a,b);
+            ++rim[{a,b}][reverse];
+        }
+    }
+    check(!rim.empty() && std::all_of(rim.begin(),rim.end(),[](const auto &e){
+        return e.second[0]==1 && e.second[1]==1;
+    }),"岸线顶面、分层岛壁与底壳逐边反向焊接");
+    std::string folder=island_body_review_folder();
     auto zib=read_bytes(folder+"watershed/island-1.zib");
     if (zib.empty()) {
         folder=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068/game/groups/6068/";
@@ -8427,6 +8447,30 @@ void test_island_body_view() {
     }
     std::printf("  覆土与河岸面 %zu，其中河湖岸 %zu，硬拆 %zu\n",soft_faces,channel_faces,flat_soft);
     check(channel_faces>0 && flat_soft==0,"松土坡和河湖岸保留源场平滑法线");
+    if (body->alluvial_banks) {
+        std::set<std::pair<float,float>> top;
+        int directions[2]={};
+        for (const auto &cell:natural.natural_top_cells) for (size_t f=cell[0];f<cell[1];f+=3) {
+            for (int j=0;j<3;++j) {
+                const float *a=natural.positions.data()+3*natural.indices[f+j];
+                const float *b=natural.positions.data()+3*natural.indices[f+(j+1)%3];
+                top.emplace(a[0],a[2]);
+                if (std::abs(a[0]-b[0])==2.f && std::abs(a[2]-b[2])==2.f)
+                    ++directions[(a[0]-b[0])*(a[2]-b[2])>0.f];
+            }
+        }
+        int tracked=0,missing_lines=0;
+        for (size_t r=0;r<body->reaches.size();++r) for (const auto &st:body->reaches[r].stations) {
+            const double dx=st.x-natural.origin_x,dz=st.z-natural.origin_z;
+            if (std::min({dx,dz,128.-dx,128.-dz})<st.w_bf_m) continue;
+            for (const auto &p:body->bank_lines(int(r),st.s_m)) {
+                ++tracked;
+                if (!top.count({float(p[0]-natural.origin_x),float(p[1]-natural.origin_z)})) ++missing_lines;
+            }
+        }
+        std::printf("  五条岸线格内站点 %d，未命中 %d，两向整格对角边 %d/%d\n",tracked,missing_lines,directions[0],directions[1]);
+        check(tracked>=5 && !missing_lines && directions[0] && directions[1],"深泓、岸脚、岸肩五线进入地表且整格自适应选边");
+    }
     using Edge=std::array<float,4>;
     struct Pair {int signed_count=0,count=0;float first_y=0,last_y=0;};
     std::map<Edge,Pair> paired;

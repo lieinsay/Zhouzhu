@@ -284,6 +284,9 @@ TerrainSample WorldTerrain::sample_raw(double p_x, double p_z, bool p_query_stre
         s.source_surface={float(sf.nx),float(sf.ny),float(sf.nz),float(rock),float(gravel)};
         s.bed=float(gravel);
         s.bank=island_body_bank(sf);
+        // 冲积漫滩的外缘按实际沉积厚度与河谷份额渐退，保留稀疏岸草的季相。
+        if (ib->body->alluvial_banks)
+            s.bank=std::max(s.bank,float(std::clamp(sf.chan_valley_w,0.,1.)*smooth01(sf.alluvium_m/.4)));
         if (sf.land) {
             const double sat=std::clamp(ib->water.topsoil_saturation,0.,1.);
             const double drain=(sf.surface_mat==skyisle::island::SUB_TALUS || (s.rockwall>0 && rock>0.65)) ? 0.5 : 1.;
