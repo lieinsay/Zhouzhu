@@ -141,7 +141,7 @@ def main():
         raise ValueError("需要 6068 群 1 号岛阶段二冲积岸坡样板")
     sig = load(WORK / "baseline/groups/6068/stamp.json")["run"]["island_sha1"]
     weather = published_weather(Archive(group / "watershed/weather.bin", b"ZWW1", 6068, sig))
-    report = dict(seed=42, node=6068, island=1, zib_version=3, bytes=len(raw), sha256=digest(zib),
+    report = dict(seed=42, node=6068, island=1, zib_version=int.from_bytes(raw[4:8], "little"), bytes=len(raw), sha256=digest(zib),
                   weather_sha256=connections["weather_sha256"], **bank_profiles(body),
                   welded_rim=welded_rim(body), web_mesh=aperture["quality"], game_mesh=headless["island_regression"],
                   scene_load_ms=headless["scene_load_ms"], edit_ms=headless["edit"]["milliseconds"],

@@ -1,6 +1,7 @@
 std::string island_body_review_folder() {
     const std::string root=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068";
     const std::string suffix="/game/groups/6068/";
+    if (std::filesystem::exists(root+"-phase5"+suffix+"watershed/island-1.zib")) return root+"-phase5"+suffix;
     if (std::filesystem::exists(root+"-phase2"+suffix+"watershed/island-1.zib")) return root+"-phase2"+suffix;
     return root+"-phase1"+suffix;
 }

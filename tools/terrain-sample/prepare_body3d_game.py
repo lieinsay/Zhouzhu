@@ -18,6 +18,7 @@ WORK = ROOT / "build/island-body-6068"
 PHASE1 = ROOT / "build/island-body-6068-phase1"
 PHASE2 = ROOT / "build/island-body-6068-phase2"
 PHASE4 = ROOT / "build/island-body-6068-phase4"
+PHASE5 = ROOT / "build/island-body-6068-phase5"
 SOURCE = ROOT / "build/reach-review-6068/both-6m/groups/6068"
 OUTPUT = WORK / "game/groups/6068"
 OPENING = 85.3125
@@ -459,14 +460,15 @@ def regression_points(body, rain, origin):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     stages = parser.add_mutually_exclusive_group()
+    stages.add_argument("--phase5", action="store_true", help="使用精修阶段一分页包和已登记的原机位")
     stages.add_argument("--phase4", action="store_true", help="使用阶段四分页包和已登记的原机位")
     stages.add_argument("--phase2", action="store_true", help="使用阶段二独立样板和登记的原机位")
     stages.add_argument("--phase1", action="store_true", help="使用阶段一独立样板和登记的原机位")
     parser.add_argument("--group", type=Path, help="与网页登记一致的独立 6068 同源底包")
     parser.add_argument("--reuse-stations", action="store_true", help="同档水情改版保留测点、固定机位与交互探针，重采全岛湿点")
     args = parser.parse_args()
-    rework = args.phase1 or args.phase2 or args.phase4
-    work = PHASE4 if args.phase4 else PHASE2 if args.phase2 else PHASE1 if rework else WORK
+    rework = args.phase1 or args.phase2 or args.phase4 or args.phase5
+    work = PHASE5 if args.phase5 else PHASE4 if args.phase4 else PHASE2 if args.phase2 else PHASE1 if rework else WORK
     output = work / "game/groups/6068"
     group = (args.group or (WORK / "baseline/groups/6068" if rework else SOURCE)).resolve()
     digest = BODY_SHA256
@@ -478,20 +480,21 @@ def main():
             digest = record["sha256"]
             if record["v4_sha256"] != json.loads((ROOT / "build/island-body-6068-phase3/connections.json").read_bytes())["sha256"]:
                 raise ValueError("阶段四岛体须还原阶段三连通验收包")
-        if args.phase2:
-            digest = json.loads((work / "body-generation.json").read_bytes())["sha256"]
+        if args.phase2 or args.phase5:
+            record = json.loads((work / "body-generation.json").read_bytes())
+            digest = record["sha256"]
             check = json.loads((work / "connections.json").read_bytes())
             if (check["sha256"] != digest or check["weather_sha256"] != evidence["weather_sha256"]
                     or check["failed"] or check["falling_stage"]):
-                raise ValueError("阶段二岛体须通过同源天气及河湖连通复核")
+                raise ValueError("候选岛体须通过同源天气及河湖连通复核")
         if hashlib.sha256(source_file(group, "watershed/weather.bin").read_bytes()).hexdigest() != evidence["weather_sha256"]:
             raise ValueError("独立样板群天气指纹不符")
     if group == output.resolve():
         raise ValueError("不能原地覆盖输入群包")
     stamp, raw, body, states, timing = load_source(group, work, digest)
-    if args.phase4 and (int.from_bytes(raw[4:8], "little") != 5 or
+    if (args.phase4 or args.phase5) and (int.from_bytes(raw[4:8], "little") != 5 or
                         hashlib.sha256(body.serialize_zib1()).hexdigest() != record["v4_sha256"]):
-        raise ValueError("阶段四岛体与已验收的 v4 实体不同")
+        raise ValueError("分页岛体与对应的 v4 实体不同")
     world=json.loads(source_file(group,"world.json").read_bytes())
     assert world["source"]["node"]==6068
     rim=world["hydro"]["watershed_weather_rim_m"]
