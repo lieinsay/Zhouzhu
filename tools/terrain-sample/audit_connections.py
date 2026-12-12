@@ -113,21 +113,25 @@ def measure(body, summary, traces, state, anchors, tracks):
                     j = min(above[-1]+1 if len(above) else 0, len(h)-1)
                     minimum = min(minimum, float(depths[s >= r["sections"][j, 0]].min()))
             rise, under, arrival = None, None, None
-            if not outlet and core is not None:
-                # 全段沿偏心深泓读取合成后实水，检查站间支流、溢口与湖湾的接缝。
+            if core is not None:
+                # 入湖沿整段深泓，出湖从湖内至堰后 150 米，检查站间支流、溢口与湖湾的接缝。
                 # 流动样本的干断单独计入 gaps，静水湾沿用湖水位。
-                level = survey[:, 3]
-                wet = depths > 0.
+                section = survey[part] if outlet else survey
+                level = section[:, 3]
+                wet = section[:, 4] > 0.
                 increase = np.where(wet, level - np.minimum.accumulate(np.where(wet, level, np.inf)), 0.)
                 rise = float(increase.max(initial=0.))
-                under = float(np.max(lake_levels[lid]-level[wet], initial=0.))
-                arrival = float(abs(level[-1]-lake_levels[lid]))
+                if outlet:
+                    h = h[r["sections"][:, 0] <= origin+150.]
+                else:
+                    under = float(np.max(lake_levels[lid]-level[wet], initial=0.))
+                    arrival = float(abs(level[-1]-lake_levels[lid]))
             mouths.append(dict(reach=rid, end=end, lake=lid, flow=float(flow),
                                profile_rise_m=rise, below_lake_m=under, terminal_error_m=arrival,
                                spill_head=lake_levels[lid]-lake["spill_m"], dry_m=gaps_here,
                                terminal_depth=float(depths[0 if outlet else -1]),
                                min_depth=float(depths[part].min()), core_min_depth=minimum,
-                               reverse_m=float(np.diff(h).max(initial=0.)) if not outlet else None))
+                               reverse_m=float(np.diff(h).max(initial=0.)) if not outlet or core is not None else None))
     fixed = [body.evaluate_water_at(p["x"], p["z"], state)["depth_m"] for p in anchors]
     pool = body.survey_rivers(state, anchors[0]["x"], anchors[0]["z"])["deep_pool"]
     return dict(day=state.day, mouths=mouths, gaps=gaps, lengths=lengths, pool=pool, anchors=fixed)
@@ -142,14 +146,19 @@ def reversals(summary, states):
                 q0, q1 = low.reach_flow_m3s, high.reach_flow_m3s
                 h0, h1 = low.reach_stage_m, high.reach_stage_m
                 for r in summary["reaches"]:
-                    k, lid = r["id"], r["into_lake"]
-                    if lid < 0 or high.lake_stage_m[lid] <= low.lake_stage_m[lid]:
-                        continue
-                    drop = np.subtract(h0[k], h1[k])
-                    bad = (drop > 1.e-6) & (np.subtract(q1[k], q0[k]) > 0.)
-                    for j in np.flatnonzero(bad):
-                        rows.append(dict(days=[low.day, high.day], reach=k, station=int(j),
-                                         s_m=r["sections"][j, 0], drop_m=drop[j]))
+                    k = r["id"]
+                    arc = r["sections"][:, 0]
+                    for end in ("into_lake", "from_lake"):
+                        lid = r[end]
+                        if lid < 0 or high.lake_stage_m[lid] <= low.lake_stage_m[lid]:
+                            continue
+                        drop = np.subtract(h0[k], h1[k])
+                        bad = (drop > 1.e-6) & (np.subtract(q1[k], q0[k]) > 0.)
+                        if end == "from_lake":
+                            bad &= arc <= summary["lakes"][lid]["outlet_crest_s_m"]+150.
+                        for j in np.flatnonzero(bad):
+                            rows.append(dict(days=[low.day, high.day], reach=k, station=int(j),
+                                             end=end, lake=lid, s_m=arc[j], drop_m=drop[j]))
     return rows
 
 
