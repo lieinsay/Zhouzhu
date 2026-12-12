@@ -1,7 +1,7 @@
 // ZIB1 河、湖共用同一套顶点、切线空间和光程。顶点 y 已是当刻真实水位。
 // CUSTOM0 为世界平面流速 (m/s)、静水混合权重和到床面的垂直水深 (m)。
 shader_type spatial;
-render_mode blend_mix, cull_disabled, depth_draw_always, specular_schlick_ggx;
+render_mode blend_mix, cull_back, depth_draw_always, specular_schlick_ggx;
 
 #include "res://shaders/weather.gdshaderinc"
 #include "res://shaders/shore_contact.gdshaderinc"
@@ -52,7 +52,9 @@ vec2 wave_band(vec2 p, vec2 dir, float wavelength, float pixel, float amplitude)
 vec2 wind_waves(vec2 p, vec2 axis, float pixel) {
 	vec2 a = vec2(0.86 * axis.x - 0.51 * axis.y, 0.51 * axis.x + 0.86 * axis.y);
 	vec2 b = vec2(0.63 * axis.x + 0.78 * axis.y, -0.78 * axis.x + 0.63 * axis.y);
-	return wave_band(p, a, 0.30, pixel, 0.046) + wave_band(p, axis, 1.2, pixel, 0.032)
+	vec2 short_wave = vec2(0.0);
+	if (pixel <= 0.4) short_wave = wave_band(p, a, 0.30, pixel, 0.046);
+	return short_wave + wave_band(p, axis, 1.2, pixel, 0.032)
 		+ wave_band(p, b, 3.5, pixel, 0.015);
 }
 

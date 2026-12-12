@@ -142,11 +142,14 @@ func verify_island_mesh(regression: Dictionary) -> void:
 	for k in blocks:
 		var points: Array = blocks[k]
 		var first: Array = points[0][0]
-		if water_surfaces(k).is_empty():
+		# 逐点走访时已有远景块也要升级，保留近水材质和四通道原断言。
+		var previous := world.get_node_or_null("River_%d_%d" % [k.x,k.y])
+		if not previous or previous.get_meta("water_lod",0) != 0 or water_surfaces(k).is_empty():
 			world.prepare_at(Vector3(first[0],world.get_surface_height(first[0],first[1]),first[1]),0.01)
 		var surfaces := water_surfaces(k)
 		var node := world.get_node_or_null("River_%d_%d" % [k.x, k.y]) as MeshInstance3D
 		if surfaces.size() == 1 and node:
+			check(node.get_meta("water_lod",0)==0, "实挂水块 %s 未切回精细档" % k)
 			var mat := node.mesh.surface_get_material(0) as ShaderMaterial
 			var attributes = surfaces[0][Mesh.ARRAY_CUSTOM0]
 			var vertex_count: int = surfaces[0][Mesh.ARRAY_VERTEX].size()

@@ -42,6 +42,7 @@ struct RiverMeshRules {
     double fall_throw_m = 14.0; // 帘底往外抛多远
     double yard_margin_m = 6.0; // 离船坞坪这么近就不画
     double coast_margin_m = 1.0; // 带子两侧离岸线至少留这么多
+    int body_lod = 0; // 仅岛体水面。查询、地图与水账始终使用源场。
     bool parallel_body_bake = true; // 后台流式已按水块并行，可关闭块内线程批次。
 };
 

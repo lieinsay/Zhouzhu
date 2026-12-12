@@ -448,6 +448,11 @@ void GroupWorld::install() {
         if (shader.is_valid()) {
             body_water_material.instantiate();
             body_water_material->set_shader(shader);
+            const Ref<Shader> far_shader=ResourceLoader::get_singleton()->load("res://shaders/island_water_far.gdshader");
+            if (far_shader.is_valid()) {
+                far_water_material.instantiate();
+                far_water_material->set_shader(far_shader);
+            }
         } else {
             ERR_PRINT(String::utf8("无法加载岛体水面着色器 ")+ISLAND_WATER_SHADER);
         }
@@ -455,6 +460,7 @@ void GroupWorld::install() {
     loaded = true;
     track_shading(ground_material);
     track_shading(body_water_material);
+    track_shading(far_water_material);
     track_shading(river_material);
     track_shading(lake_material);
     update_runoff();
@@ -787,6 +793,7 @@ bool GroupWorld::apply_watershed_moment(WorldMap *p_panel) {
         entry.second->queue_free();
     }
     river_nodes.clear();
+    river_lods.clear();
     body_water_mesh_cache.clear();
     grid.height.swap(next_grid.height);
     grid.stream.swap(next_grid.stream);
@@ -861,7 +868,8 @@ JobPool::Work GroupWorld::river_job(const RiverChunkKey &p_key,const IslandBodyW
     const WorldTerrain *t = &terrain;
     const WorldLakes *lk = &lakes;
     RiverMeshRules rules = river_mesh_rules;
-    rules.parallel_body_bake=p_parallel;
+    rules.body_lod=river_lod(p_key);
+    rules.parallel_body_bake=p_parallel && rules.body_lod==0;
     const LakeMeshRules lake_rules = lake_mesh_rules;
     const auto body_sources=terrain.island_body_sources();
     const uint64_t revision=body_water_revision;
@@ -870,7 +878,7 @@ JobPool::Work GroupWorld::river_job(const RiverChunkKey &p_key,const IslandBodyW
     const bool draw_body=island_body_water_keys.count(p_key.packed())!=0;
     const bool draw_group=terrain.uses_group_rivers() && (!body_sources || group_water_keys.count(p_key.packed()));
     const auto old=body_water_mesh_cache.find(p_key.packed());
-    const auto retained=p_dirty && old!=body_water_mesh_cache.end() && old->second.water_revision==revision ? old->second.meshes : nullptr;
+    const auto retained=rules.body_lod==0 && p_dirty && old!=body_water_mesh_cache.end() && old->second.water_revision==revision ? old->second.meshes : nullptr;
     const IslandBodyWaterWindow window=p_dirty ? *p_dirty : IslandBodyWaterWindow{};
     return [t, lk, rules, lake_rules, p_key, body_sources, revision, edit_revision, draw_body,draw_group,retained,window]() -> std::unique_ptr<JobResult> {
         RiverMesh legacy_river;
@@ -887,6 +895,7 @@ JobPool::Work GroupWorld::river_job(const RiverChunkKey &p_key,const IslandBodyW
         const RiverMesh &m=legacy_river;
         const LakeMesh &lm=legacy_lake;
         auto out=std::make_unique<RiverArrays>();
+        out->body_lod=rules.body_lod;
         if (body_sources && draw_body) {
             auto body=std::make_shared<IslandBodyWaterMesh>(build_island_body_water_mesh(
                 *t,*body_sources,p_key,rules,retained.get(),retained ? &window : nullptr));
@@ -958,6 +967,17 @@ double GroupWorld::river_distance(const RiverChunkKey &p_key) const {
     return std::hypot(dx, dz);
 }
 
+int GroupWorld::river_lod(const RiverChunkKey &key) const {
+    if (!island_body_water_keys.count(key.packed())) return 0;
+    const auto it=river_lods.find(key.packed());
+    const int previous=it==river_lods.end() ? 2 : it->second;
+    // 距离量到最近块边。提前一个重选周期升级，向外多走 120 m 再降档。
+    const double d=river_distance(key);
+    if (d<=600.+RIVER_RETARGET_M+(previous==0 ? 120. : 0.)) return 0;
+    if (d<=1600.+RIVER_RETARGET_M+(previous<=1 ? 120. : 0.)) return 1;
+    return 2;
+}
+
 void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
     const RiverArrays &m = *p_river;
     const auto edit=river_edit_revisions.find(m.key.packed());
@@ -965,15 +985,17 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
         if (!river_nodes.count(m.key.packed()) || dirty_body_water_keys.count(m.key.packed())) river_targeted=false;
         return;
     }
+    if (m.body_lod!=river_lod(m.key)) {river_targeted=false;return;}
     const auto old=river_nodes.find(m.key.packed());
     if ((old!=river_nodes.end() && !dirty_body_water_keys.count(m.key.packed())) || river_distance(m.key) > river_radius * 1.25) {
         return; // 已经有了，或者焦点走远了
     }
+    river_lods[m.key.packed()]=m.body_lod;
     dirty_body_water_keys.erase(m.key.packed());
     // 热编辑缓存至少容纳一块完整的 2 m 水面格。涨水时的湖面不应让
     // 近处单格编辑掉回整块重算，其他块仍按离焦点的距离退场。
     constexpr size_t full_grid_vertices=512/2*512/2*2*3;
-    if (m.island_body_mesh && river_distance(m.key)<=512. &&
+    if (m.island_body_mesh && m.body_lod==0 &&
             m.island_body_mesh->vertices.size()<=full_grid_vertices)
         body_water_mesh_cache.insert_or_assign(m.key.packed(),CachedBodyWaterMesh{m.water_revision,m.island_body_mesh});
     else body_water_mesh_cache.erase(m.key.packed());
@@ -1051,7 +1073,8 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
         arrays[Mesh::ARRAY_INDEX]=m.body_indices;
         const uint64_t format=uint64_t(Mesh::ARRAY_CUSTOM_RGBA_FLOAT)<<Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT;
         mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES,arrays,Array(),Dictionary(),BitField<Mesh::ArrayFormat>(format));
-        mesh->surface_set_material(mesh->get_surface_count()-1,body_water_material);
+        mesh->surface_set_material(mesh->get_surface_count()-1,
+                m.body_lod==2 && far_water_material.is_valid() ? far_water_material : body_water_material);
         AABB source_box=mesh->get_aabb().grow(5.f);
         source_box.position.y-=30.f;
         source_box.size.y+=30.f;
@@ -1060,12 +1083,14 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
     mesh->set_custom_aabb(box);
     if (old!=river_nodes.end() && old->second) {
         Object::cast_to<MeshInstance3D>(old->second)->set_mesh(mesh);
+        old->second->set_meta("water_lod",m.body_lod);
         old->second->set_meta("water_revision",int64_t(m.water_revision));
         return;
     }
     MeshInstance3D *view = memnew(MeshInstance3D);
     view->set_name(vformat("River_%d_%d", m.key.ix, m.key.iz));
     view->set_mesh(mesh);
+    view->set_meta("water_lod",m.body_lod);
     view->set_meta("water_revision",int64_t(m.water_revision));
     view->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
     view->set_position(Vector3(real_t(m.origin_x), 0, real_t(m.origin_z)));
@@ -1080,13 +1105,18 @@ void GroupWorld::stream_rivers(bool p_all,bool p_landing) {
     // 远了拆；排着的远了撤掉
     for (auto it = river_nodes.begin(); it != river_nodes.end();) {
         const RiverChunkKey key{ int(it->first >> 32), int(int32_t(uint32_t(it->first))) };
-        if (river_distance(key)>512.) body_water_mesh_cache.erase(it->first);
+        const int wanted=river_lod(key);
+        if (wanted!=0) body_water_mesh_cache.erase(it->first);
+        if (river_lods.at(it->first)!=wanted) dirty_body_water_keys.insert(it->first);
         if (river_distance(key) > river_radius * 1.25) {
             body_water_mesh_cache.erase(it->first);
             dirty_body_water_keys.erase(it->first);
             if (it->second) {
+                // 同帧折返必须能按原键取到新网格，不能让待删的远景节点占用名字。
+                remove_child(it->second);
                 it->second->queue_free();
             }
+            river_lods.erase(it->first);
             it = river_nodes.erase(it);
         } else {
             ++it;
@@ -1993,8 +2023,11 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p
     if (!local && p_radius>0. && terrain.has_island_body()) for (const auto &key:river_chunk_keys) {
         const double d=river_distance(key);
         // 碰撞准备范围内的水块随落脚同步，外围由已有流式队列补齐。
-        if (d>p_radius || !island_body_water_keys.count(key.packed()) ||
-                (river_nodes.count(key.packed()) && !dirty_body_water_keys.count(key.packed()))) continue;
+        if (d>p_radius || !island_body_water_keys.count(key.packed())) continue;
+        if (river_nodes.count(key.packed())) {
+            if (river_lods.at(key.packed())!=river_lod(key)) dirty_body_water_keys.insert(key.packed());
+            if (!dirty_body_water_keys.count(key.packed())) continue;
+        }
         urgent_water.push_back(key);
         if (&urgent!=pool.get()) pool->cancel(job_key(JobKind::RIVER,river_id(key)));
         urgent.submit(job_key(JobKind::RIVER,river_id(key)),-2e6+d,river_job(key,nullptr,true));
@@ -2039,7 +2072,8 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p
     }
     for (const auto &key:urgent_water) {
         auto result=urgent.run_now(job_key(JobKind::RIVER,river_id(key)));
-        if (!result || static_cast<RiverArrays *>(result.get())->water_revision!=body_water_revision)
+        if (!result || static_cast<RiverArrays *>(result.get())->water_revision!=body_water_revision ||
+                static_cast<RiverArrays *>(result.get())->body_lod!=river_lod(key))
             result=river_job(key,nullptr,true)();
         adopt_river(std::unique_ptr<RiverArrays>(static_cast<RiverArrays *>(result.release())));
     }

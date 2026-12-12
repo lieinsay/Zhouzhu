@@ -70,6 +70,7 @@ struct IslandBodyWaterMesh;
 struct IslandBodyWaterWindow;
 // 后台备好的一块水面
 struct RiverArrays : JobResult {
+    int body_lod = 0;
     RiverChunkKey key;
     uint64_t water_revision = 0, edit_revision = 0;
     std::shared_ptr<const IslandBodyWaterMesh> island_body_mesh;
@@ -250,7 +251,9 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     // 湖塘（lakes.tsv，复核稿 W1a）：年均水位与范围格来自生成器；湖面跟河面同块挂（同一个网格的第二面）
     WorldLakes lakes;
     LakeMeshRules lake_mesh_rules;
-    godot::Ref<godot::ShaderMaterial> lake_material, body_water_material;
+    godot::Ref<godot::ShaderMaterial> lake_material, body_water_material, far_water_material;
+    std::map<int64_t,int> river_lods;
+    int river_lod(const RiverChunkKey &key) const;
     double runoff = 1.0; // 这一帧的径流指数
     godot::Vector3 river_focus;
     bool river_targeted = false;

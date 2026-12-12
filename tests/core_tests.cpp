@@ -7988,6 +7988,24 @@ void test_island_body_contacts() {
     int tiles=0,contacts=0,inside=0;
     while (points>>name>>x>>z) {
         if (name!="pool" && name!="lake" && name!="narrow") continue;
+        const RiverChunkKey chunk{int(std::floor(x/512.)),int(std::floor(z/512.))};
+        std::set<std::array<float,3>> rim;
+        for (int lod=0;lod<3;++lod) {
+            RiverMeshRules rules;
+            rules.body_lod=lod;
+            const auto mesh=build_island_body_water_mesh(terrain,*terrain.island_body_sources(),chunk,rules);
+            std::set<std::array<float,3>> edge;
+            for (const auto &v:mesh.vertices) if (v.x==0 || v.z==0 || v.x==512 || v.z==512) edge.insert({v.x,v.y,v.z});
+            size_t flipped=0;
+            for (size_t f=0;f<mesh.indices.size();f+=3) {
+                const auto &a=mesh.vertices[mesh.indices[f]],&b=mesh.vertices[mesh.indices[f+1]],&c=mesh.vertices[mesh.indices[f+2]];
+                if ((double(b.x)-a.x)*(double(c.z)-a.z)<=(double(b.z)-a.z)*(double(c.x)-a.x)) ++flipped;
+            }
+            check(!mesh.indices.empty() && flipped==0,"水块保持 Godot 向上正面绕序");
+            if (!lod) rim=edge;
+            else check(edge==rim,"水块三档最外圈坐标及水位完全一致");
+            std::printf("  %s LOD%d faces %zu edges %zu flipped %zu\n",name.c_str(),lod,mesh.indices.size()/3,edge.size(),flipped);
+        }
         const TileContactWindow window{x,z,80.};
         for (auto key:layout.select(x,z)) {
             if (key.level!=layout.get_max_level()) continue;

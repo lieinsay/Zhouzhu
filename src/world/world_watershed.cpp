@@ -382,6 +382,7 @@ void GroupWorld::publish_island_body_water(int island,std::shared_ptr<const Isla
         } else {
             body_water_mesh_cache.erase(key);
             if (it->second) { remove_child(it->second); it->second->queue_free(); }
+            river_lods.erase(key);
             river_nodes.erase(it);
             dirty_body_water_keys.erase(key);
         }
@@ -595,6 +596,7 @@ void GroupWorld::update_watersheds(bool immediate) {
     for (auto &entry:tiles) { entry.second.needs_surface_refresh=true; entry.second.water_surface_only=false; }
     for (auto &entry:river_nodes) if (entry.second) { remove_child(entry.second); entry.second->queue_free(); }
     river_nodes.clear();
+    river_lods.clear();
     body_water_mesh_cache.clear();
     index_water_chunks();
     river_targeted=false; has_target=false;

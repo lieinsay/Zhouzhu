@@ -578,7 +578,10 @@ bool intersects(Box a,Box b) {return a.x0<b.x1 && a.x1>b.x0 && a.z0<b.z1 && a.z1
 
 static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &s,const RiverChunkKey &key,
         const RiverMeshRules &rules,WaterTriangles &triangles,const IslandBodyWaterWindow *window) {
-    constexpr double coarse=16.,fine=2.;
+    constexpr double fine=2.;
+    const double bank_step=rules.body_lod==0 ? fine : rules.body_lod==1 ? 4. : 16.;
+    const double deep_step=rules.body_lod==0 ? 4. : rules.body_lod==1 ? 16. : 32.;
+    const double coarse=std::max(16.,deep_step);
     const auto &body=*s.body;
     const double chunk=rules.chunk_m,x0=key.ix*chunk,z0=key.iz*chunk;
     Box bounds{x0,z0,x0+chunk,z0+chunk};
@@ -608,11 +611,11 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
         const auto &st=body.reaches[r].stations;
         const auto &u=st[i],&v=st[i+1];
         // 正水深在源断面的洪泛宽内消隐。包围盒和水位上界仍使用完整查询胶囊。
-        const double radius=.5*std::max(u.w_fp_m,v.w_fp_m)+fine+reach_overbank_extra(s,r,i);
+        const double radius=.5*std::max(u.w_fp_m,v.w_fp_m)+bank_step+reach_overbank_extra(s,r,i);
         corridors.push_back({{{u.x,u.z},{v.x,v.z}},b,radius});
         const auto &width=s.water.reach_wet_width_m[r];
         const double wet_width=std::min(width[i],width[i+1]);
-        if (wet_width>=2.*fine) continue;
+        if (wet_width>=2.*bank_step) continue;
         // 窄槽在急弯处按轴线转角细分，包围盒仍取完整湿宽。
         const double arc=v.s_m-u.s_m;
         const double bend=std::hypot(v.tx-u.tx,v.tz-u.tz);
@@ -755,7 +758,7 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
     };
     // 细化范围由当刻实测湿宽和弯曲深泓决定。向外多留一格，使相邻
     // 叶格最多差一级；共边只插中点，避免深泓擦过格角时切出针尖面。
-    const auto split=[&](double x,double z,double span) {
+    const auto channel_split=[&](double x,double z,double span) {
         if (span==fine && edited_quad(x,z)) return true;
         if (span<=.125) return false;
         const finite_grid::Bounds b{x-span,z-span,x+2.*span,z+2.*span};
@@ -795,16 +798,6 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
         };
         side(a,b,north);side(b,c,east);side(c,d,south);side(d,a,west);
     };
-    const auto subdivide=[&](auto &&self,double x,double z,double span)->void {
-        const double half=span*.5;
-        if (split(x,z,span)) {
-            self(self,x,z,half);self(self,x+half,z,half);
-            self(self,x,z+half,half);self(self,x+half,z+half,half);
-            return;
-        }
-        const double edit=edits && span<=1. ? edits->delta_at(x+half,z+half) : 0.;
-        render_quad(x,z,span,edit,split(x,z-span,span),split(x+span,z,span),split(x,z+span,span),split(x-span,z,span));
-    };
     struct CoarseCell {bool basin=false,deep=false,empty=false;};
     std::map<std::tuple<double,double,double>,CoarseCell> cells;
     auto classify=[&](double x,double z,double span)->const CoarseCell& {
@@ -833,8 +826,35 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
                 p.coast>=20. && std::abs(v.stage-stage)<1e-8;
             empty&=v.depth<=0.;
         }
-        cell.deep=deep;cell.empty=empty;
+        // 所有档位的外圈都落到同一 2 m 格。跨块的窄沟和改地仍按原规则继续细分。
+        const double edge=std::min({x-x0,z-z0,x0+chunk-x-span,z0+chunk-z-span});
+        cell.deep=deep && edge>=span;
+        cell.empty=empty;
         return cell;
+    };
+    const auto split=[&](double x,double z,double span) {
+        if (span<=fine) return channel_split(x,z,span);
+        const double edge=std::min({x-x0,z-z0,x0+chunk-x-span,z0+chunk-z-span});
+        if (edge<span || (edits && edits->near_edits(x+span*.5,z+span*.5,span*1.5))) return true;
+        if (span>bank_step) {
+            if (!classify(x,z,span).deep) return true;
+            if (span>2.*bank_step) {
+                for (int j=-1;j<=1;++j) for (int i=-1;i<=1;++i)
+                    if (!classify(x+i*span,z+j*span,span).deep) return true;
+            }
+            return false;
+        }
+        return channel_split(x,z,span);
+    };
+    const auto subdivide=[&](auto &&self,double x,double z,double span)->void {
+        const double half=span*.5;
+        if (split(x,z,span)) {
+            self(self,x,z,half);self(self,x+half,z,half);
+            self(self,x,z+half,half);self(self,x+half,z+half,half);
+            return;
+        }
+        const double edit=edits && span<=1. ? edits->delta_at(x+half,z+half) : 0.;
+        render_quad(x,z,span,edit,split(x,z-span,span),split(x+span,z,span),split(x,z+span,span),split(x-span,z,span));
     };
     auto render_fine=[&](double a,double b,bool basin) {
         const Box box{a,b,a+fine,b+fine};
@@ -854,6 +874,12 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
                 dry=get(x+k,z).v.depth<=0. && get(x+k,z+span).v.depth<=0. &&
                     get(x,z+k).v.depth<=0. && get(x+span,z+k).v.depth<=0.;
             if (dry) return;
+        }
+        if (rules.body_lod>0 && span<=deep_step) {
+            if (c.basin || (edits && edits->near_edits(x+span*.5,z+span*.5,span)) ||
+                    std::any_of(corridors.begin(),corridors.end(),[&](const auto &r){return corridor_hits(r,box);}))
+                subdivide(subdivide,x,z,span);
+            return;
         }
         if (c.deep && span==4.) {
             render_quad(x,z,span,0.,!classify(x,z-span,span).deep,!classify(x+span,z,span).deep,
@@ -1131,7 +1157,7 @@ IslandBodyWaterMesh build_island_body_water_mesh(const WorldTerrain &t,const Isl
         const IslandBodyWaterWindow *dirty) {
     const double chunk=rules.chunk_m,x0=key.ix*chunk,z0=key.iz*chunk;
     IslandBodyWaterWindow window{};
-    const bool patch=retained && dirty;
+    const bool patch=rules.body_lod==0 && retained && dirty;
     if (patch) {
         window={std::max(x0,4.*std::floor(dirty->west/4.)),std::max(z0,4.*std::floor(dirty->north/4.)),
             std::min(x0+chunk,4.*std::ceil(dirty->east/4.)),std::min(z0+chunk,4.*std::ceil(dirty->south/4.))};
