@@ -97,11 +97,10 @@ void WorldVillage::_ready() {
     add_child(proxy_root);
     if (settlement->get_model() == prepared->prep.layout) {
         cells_version = settlement->get_layout_version();
-        build_cells(prepared->prep.cells, &prepared->proxies);
+        build_cells(prepared->prep.cells, nullptr);
     } else {
         on_layout_changed(); // 改动文件与后台读的时候不一样了：按聚落此刻的清单重分
     }
-    prepared.reset(); // 简模挂上了，料不留
     settlement->connect("changed", Callable(this, "on_layout_changed"));
     if (world->find_freight_port(site_index) >= 0) {
         build_freight_post(); // 村（不是散户）：船台跳板脚边就是村仓
@@ -155,6 +154,7 @@ void WorldVillage::on_layout_changed() {
     if (!settlement || settlement->get_layout_version() == cells_version) {
         return;
     }
+    prepared.reset(); // 在途代理对应旧版清单
     cells_version = settlement->get_layout_version();
     VillagePrepared fresh;
     fresh.prep.cells = village_cells(settlement->get_model(), settlement->get_frames(), CELL_M);
@@ -200,10 +200,30 @@ void WorldVillage::release_cell(int p_cell) {
 bool WorldVillage::step_mount(uint64_t p_deadline_usec, const Vector3 &p_focus) {
     Time *time = Time::get_singleton();
     bool more = false;
+    if (prepared) {
+        while (next_proxy < prepared->proxies.size()) {
+            if (time->get_ticks_usec() >= p_deadline_usec) return true;
+            Cell &cell = cells[next_proxy];
+            cell.proxy = make_proxy(prepared->proxies[next_proxy++], cell.data);
+            if (cell.proxy && cell.state == CELL_DETAILED) cell.proxy->set_visible(false);
+        }
+        prepared.reset();
+    }
     const double fx = p_focus.x - site.x, fz = p_focus.z - site.z;
     // 近的格子先
     std::vector<std::pair<double, int>> order;
     for (int k = 0; k < int(cells.size()); k++) {
+        Cell &item = cells[size_t(k)];
+        if (item.proxy) {
+            const bool nearby = cell_distance(item.data, fx, fz) <= 560. && item.state != CELL_DETAILED;
+            item.proxy->set_cast_shadows_setting(nearby ? GeometryInstance3D::SHADOW_CASTING_SETTING_ON : GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+        }
+        if (item.state == CELL_DETAILED) {
+            for (int b : item.data.buildings) {
+                if (!settlement->step_furniture(b, p_deadline_usec)) more = true;
+                if (time->get_ticks_usec() >= p_deadline_usec) return true;
+            }
+        }
         if (cells[size_t(k)].state == CELL_MOUNTING || cells[size_t(k)].state == CELL_UNMOUNTING) {
             order.emplace_back(cell_distance(cells[size_t(k)].data, fx, fz), k);
         }
@@ -218,7 +238,7 @@ bool WorldVillage::step_mount(uint64_t p_deadline_usec, const Vector3 &p_focus) 
                 return std::hypot(ba.x - fx, ba.z - fz) > std::hypot(bb.x - fx, bb.z - fz); // 从尾巴上取
             });
             while (!cell.pending.empty() && time->get_ticks_usec() < p_deadline_usec) {
-                settlement->mount(cell.pending.back());
+                if (!settlement->step_building(cell.pending.back(), p_deadline_usec)) return true;
                 cell.pending.pop_back();
             }
             if (cell.pending.empty()) {
@@ -264,11 +284,11 @@ void WorldVillage::mount_cell_now(int p_cell) {
         return s;
     }();
     for (const BuildingArrays &a : cell.pending) {
-        settlement->mount(a);
+        settlement->mount(a, true);
     }
     for (int b : cell.data.buildings) {
         if (!have.count(b) && !settlement->is_mounted(b)) {
-            settlement->mount(to_building_arrays(settlement->make_mesh(b)));
+            settlement->mount(to_building_arrays(settlement->make_mesh(b)), true);
         }
     }
     cell.pending.clear();

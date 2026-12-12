@@ -7,6 +7,8 @@
 #include <string>
 
 #include <godot_cpp/classes/material.hpp>
+#include <godot_cpp/classes/packed_scene.hpp>
+#include <godot_cpp/variant/dictionary.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/variant/color.hpp>
 
@@ -27,6 +29,18 @@ class SharedLooks {
     std::map<std::string,godot::Ref<godot::Material>> imported_materials;
 
 public:
+    // 跟地图同寿命，避免反复解析家具绑定、反复装卸同款 GLB。异步读取期间不阻塞落地。
+    struct Furniture {
+        godot::Dictionary binding;
+        godot::Ref<godot::PackedScene> scene;
+        bool requested = false;
+    };
+    std::map<std::string, Furniture> furniture;
+private:
+    std::map<PartMaterial, godot::String> pending_parts;
+public:
+    bool prepare_part(PartMaterial material);
+    void collect_requests(bool finish = false);
     godot::Ref<godot::Material> part_material(PartMaterial p_material);
     godot::Ref<godot::Material> proxy_material(); // 顶点色当反照率（sRGB）
     godot::Ref<godot::Material> plain_material(const godot::Color &p_albedo, float p_roughness = 1.0f);

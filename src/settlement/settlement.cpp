@@ -1,4 +1,5 @@
 #include "settlement.h"
+#include <godot_cpp/classes/time.hpp>
 #include "art/model_art.h"
 
 #include <cmath>
@@ -203,7 +204,7 @@ void Settlement::build_all() {
     built_list.assign(size_t(layout.size()), Built());
     layout_version++;
     for (int k = 0; k < layout.size(); k++) {
-        if (!deferred || remount.count(building_id(layout.at(k)))) {
+        if (!deferred || (!remount.empty() && remount.count(building_id(layout.at(k))))) {
             build_one(k);
         }
     }
@@ -253,7 +254,35 @@ void Settlement::build_one(int p_index) {
 }
 
 // 一座建筑的节点：每组一个节点（组里一个合并网格，按材质分面）、每层一盏灯、梯子区域；整座一个凹多边形碰撞（聚落这个静态体的直接子节点）
-void Settlement::mount(const BuildingArrays &p_arrays) {
+bool Settlement::step_building(const BuildingArrays &arrays, uint64_t deadline) {
+    // 首次解码各材质分帧。返回 false 时仍由格子持有整座的数组，代理不撤。
+    for (const auto &surface : arrays.surfaces) {
+        if (!looks->prepare_part(PartMaterial(surface.material))) return false;
+        if (Time::get_singleton()->get_ticks_usec() >= deadline) return false;
+    }
+    mount(arrays, true);
+    return true;
+}
+
+bool Settlement::step_furniture(int index, uint64_t deadline) {
+    if (!is_mounted(index)) return true;
+    auto &built = built_list[size_t(index)];
+    while (!built.furnishings.empty()) {
+        const BoxPart &part = built.furnishings.back();
+        const std::string kind = part.model_id.substr(10);
+        if (deadline && (Time::get_singleton()->get_ticks_usec() >= deadline ||
+                !model_art::prepare_furniture(kind, *looks) || Time::get_singleton()->get_ticks_usec() >= deadline)) return false;
+        if (auto *model = model_art::furniture(kind, *looks)) {
+            model->set_position(Vector3(real_t(part.x), real_t(part.y), real_t(part.z)));
+            model->set_rotation(Vector3(0, real_t(part.yaw), 0));
+            built.groups[size_t(part.group)]->add_child(model);
+        }
+        built.furnishings.pop_back();
+    }
+    return true;
+}
+
+void Settlement::mount(const BuildingArrays &p_arrays, bool progressive) {
     const BuildingMesh &m = p_arrays.mesh;
     const int k = m.index;
     if (k < 0 || k >= layout.size() || size_t(k) >= frames.size() || std::abs(frames[size_t(k)].floor_y - m.frame.floor_y) > 1e-6) {
@@ -337,7 +366,6 @@ void Settlement::mount(const BuildingArrays &p_arrays) {
         zone->set_transform(Transform3D(Basis(Vector3(0, 1, 0), real_t(l.yaw)), Vector3(real_t(l.x), real_t(l.y), real_t(l.z))));
         group_nodes[size_t(l.group)]->add_child(zone);
     }
-    for(const BoxPart &reference:m.visual_models){auto *model=model_art::furniture(reference.model_id.substr(10),*looks);if(!model)continue;model->set_position(Vector3(real_t(reference.x),real_t(reference.y),real_t(reference.z)));model->set_rotation(Vector3(0,real_t(reference.yaw),0));group_nodes[size_t(reference.group)]->add_child(model);}
     add_child(root);
 
     // 碰撞：整座一个凹多边形（两面都挡：墙薄，人与相机从哪边碰都算）；碰撞形状得是 StaticBody3D 的直接子节点
@@ -366,7 +394,9 @@ void Settlement::mount(const BuildingArrays &p_arrays) {
     if (size_t(k) >= built_list.size()) {
         built_list.resize(size_t(k) + 1);
     }
-    built_list[size_t(k)] = built;
+    built.furnishings.assign(m.visual_models.rbegin(), m.visual_models.rend());
+    built_list[size_t(k)] = std::move(built);
+    if (!progressive) step_furniture(k, 0);
     apply_cutaway(k);
 }
 

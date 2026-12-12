@@ -18,32 +18,40 @@ void ArtSurface::_bind_methods() {
     ClassDB::bind_static_method("ArtSurface",D_METHOD("model_instance","id"),&ArtSurface::model_instance);
 }
 
+String ArtSurface::texture_path(const String &p_asset, Array &mean, double &metres) {
+    const Ref<FileAccess> file = FileAccess::open("res://art/bindings.json", FileAccess::READ);
+    if (file.is_null()) return {};
+    const Variant data = JSON::parse_string(file->get_as_text());
+    if (data.get_type() != Variant::DICTIONARY) return {};
+    const Dictionary root = data;
+    const Variant raw_map = root.get("bindings", Variant());
+    if (int(root.get("schemaVersion", 0)) != 1 || raw_map.get_type() != Variant::DICTIONARY) return {};
+    const Dictionary bindings = raw_map;
+    const Variant raw_entry = bindings.get(p_asset, Variant());
+    if (raw_entry.get_type() != Variant::DICTIONARY) return {};
+    const Dictionary entry = raw_entry;
+    const Variant raw_surface = entry.get("surface", Variant());
+    if (raw_surface.get_type() != Variant::DICTIONARY) return {};
+    const Dictionary surface = raw_surface;
+    const Variant raw_mean = surface.get("meanLinear", Variant());
+    if (raw_mean.get_type() != Variant::ARRAY) return {};
+    mean = raw_mean;
+    metres = surface.get("tileMetres", 0.0);
+    if (mean.size() != 3 || !std::isfinite(metres) || metres <= 0.0 || metres > 16.0) return {};
+    for (int i=0;i<3;++i) if ((mean[i].get_type()!=Variant::FLOAT && mean[i].get_type()!=Variant::INT) || !std::isfinite(double(mean[i])) || double(mean[i])<=0 || double(mean[i])>1) return {};
+    const String path = entry.get("path", String());
+    if (!path.begins_with("res://art/materials/") || !path.ends_with(".png") || path.contains("..") || path.contains("\\") ||
+            !ResourceLoader::get_singleton()->exists(path,"Texture2D")) return {};
+    return path;
+}
+
 bool ArtSurface::configure(const Ref<ShaderMaterial> &p_material, const String &p_prefix, const String &p_asset) {
     if (p_material.is_null()) return false;
     p_material->set_shader_parameter(p_prefix + String("_enabled"), false);
-    const Ref<FileAccess> file = FileAccess::open("res://art/bindings.json", FileAccess::READ);
-    if (file.is_null()) return false;
-    const Variant data = JSON::parse_string(file->get_as_text());
-    if (data.get_type() != Variant::DICTIONARY) return false;
-    const Dictionary root = data;
-    const Variant raw_map = root.get("bindings", Variant());
-    if (int(root.get("schemaVersion", 0)) != 1 || raw_map.get_type() != Variant::DICTIONARY) return false;
-    const Dictionary bindings = raw_map;
-    const Variant raw_entry = bindings.get(p_asset, Variant());
-    if (raw_entry.get_type() != Variant::DICTIONARY) return false;
-    const Dictionary entry = raw_entry;
-    const Variant raw_surface = entry.get("surface", Variant());
-    if (raw_surface.get_type() != Variant::DICTIONARY) return false;
-    const Dictionary surface = raw_surface;
-    const Variant raw_mean = surface.get("meanLinear", Variant());
-    if (raw_mean.get_type() != Variant::ARRAY) return false;
-    const Array mean = raw_mean;
-    const double metres = surface.get("tileMetres", 0.0);
-    if (mean.size() != 3 || !std::isfinite(metres) || metres <= 0.0 || metres > 16.0) return false;
-    for (int i=0;i<3;++i) if ((mean[i].get_type()!=Variant::FLOAT && mean[i].get_type()!=Variant::INT) || !std::isfinite(double(mean[i])) || double(mean[i])<=0 || double(mean[i])>1) return false;
-    const String path = entry.get("path", String());
-    if (!path.begins_with("res://art/materials/") || !path.ends_with(".png") || path.contains("..") || path.contains("\\") ||
-            !ResourceLoader::get_singleton()->exists(path,"Texture2D")) return false;
+    Array mean;
+    double metres = 0;
+    const String path = texture_path(p_asset, mean, metres);
+    if (path.is_empty()) return false;
     const Ref<Texture2D> image = ResourceLoader::get_singleton()->load(path,"Texture2D");
     if (image.is_null()) return false;
     p_material->set_shader_parameter(p_prefix+String("_tex"),image);

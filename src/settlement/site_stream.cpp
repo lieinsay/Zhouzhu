@@ -109,6 +109,7 @@ void SiteStream::_notification(int p_what) {
     }
     // 拆了（GroupStream 把这一群降到近景、换场景）：自己在共用池里排着的活撤掉、做完没取的丢掉（岛群还在，别人还用这个池）
     GroupWorld *w = Object::cast_to<GroupWorld>(ObjectDB::get_instance(world_id));
+    if (w) w->get_looks().collect_requests(true);
     if (!w || !w->share_pool()) {
         return;
     }
@@ -376,9 +377,12 @@ void SiteStream::refresh_villages() {
 }
 
 void SiteStream::step(uint64_t p_deadline_usec) {
-    // 备好的村：近的先挂（一帧至少挂一处）
+    // 村壳、代理、单座建筑和装饰共用截止时间，首个也不能透支。
     {
         StreamTimer timer(world, StreamChannel::VILLAGES);
+        // 给最后一次不能中断的 Godot 资源实例化留出余量。
+        p_deadline_usec = std::min(p_deadline_usec, now_usec() + 1800);
+        world->get_looks().collect_requests();
         std::vector<std::pair<double, int>> order;
         for (const auto &entry : prepared) {
             const double d = edge_distance(entry.first);
@@ -387,7 +391,7 @@ void SiteStream::step(uint64_t p_deadline_usec) {
             }
         }
         std::sort(order.begin(), order.end());
-        for (size_t k = 0; k < order.size() && (k == 0 || now_usec() < p_deadline_usec); k++) {
+        for (size_t k = 0; k < order.size() && now_usec() < p_deadline_usec; k++) {
             const int index = order[k].second;
             std::shared_ptr<VillagePrepared> p = prepared[index];
             prepared.erase(index);

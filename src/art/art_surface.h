@@ -14,6 +14,7 @@ protected:
     static void _bind_methods();
 public:
     static godot::Ref<godot::Material> create(const godot::String &p_asset, const godot::Color &p_color, double p_roughness, double p_metallic);
+    static godot::String texture_path(const godot::String &asset, godot::Array &mean, double &metres);
     static bool configure(const godot::Ref<godot::ShaderMaterial> &p_material, const godot::String &p_prefix, const godot::String &p_asset);
     static godot::Ref<godot::Material> part_material(int p_index);
     static godot::Ref<godot::Mesh> scatter_mesh(int p_look,int p_lod);

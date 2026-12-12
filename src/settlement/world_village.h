@@ -86,6 +86,7 @@ private:
         int64_t layout_version = 0; // 这一格照哪一版清单分的
     };
     std::vector<Cell> cells;
+    size_t next_proxy = 0;
     int64_t cells_version = -1; // 格子照聚落的哪一版清单分的
 
     void build_freight_post();

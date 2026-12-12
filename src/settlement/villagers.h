@@ -122,7 +122,7 @@ public:
     // 展开分几帧做（进树之前调）
     void set_progressive(bool p_value) { progressive = p_value; }
     static constexpr int REPATH_PER_TICK = 2;
-    static constexpr int BODIES_PER_TICK = 6;
+    static constexpr int BODIES_PER_TICK = 1;
     const VillageState *get_state() const { return state.get(); }
 
     // 给测试与 HUD 查

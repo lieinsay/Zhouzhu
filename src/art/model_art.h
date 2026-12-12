@@ -22,5 +22,6 @@ public:
 godot::Dictionary binding(const godot::String &p_id);
 godot::Node3D *instantiate(const godot::String &p_id);
 godot::Node3D *instantiate_styled(const godot::String &p_id,SharedLooks &p_looks);
+bool prepare_furniture(const std::string &kind, SharedLooks &looks);
 godot::Node3D *furniture(const std::string &p_kind,SharedLooks &p_looks);
 }

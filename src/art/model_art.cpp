@@ -49,14 +49,20 @@ void model_art::ActorScenes::poll(bool finish) {
     }
 }
 
-Node3D *model_art::instantiate(const String &id){
-    const Dictionary entry=binding(id);if(entry.is_empty())return nullptr;
-    const String path=entry.get("path",String());if(!ResourceLoader::get_singleton()->exists(path,"PackedScene"))return nullptr;
-    const Ref<PackedScene> scene=ResourceLoader::get_singleton()->load(path,"PackedScene");if(scene.is_null())return nullptr;
+static Node3D *instantiate_model(const String &id, const Dictionary &entry, const Ref<PackedScene> &scene) {
+    if (scene.is_null()) return nullptr;
+    const String path = entry.get("path", String());
     Node *node=scene->instantiate();if(!node)return nullptr;Node3D *model=Object::cast_to<Node3D>(node);if(!model){memdelete(node);return nullptr;}
     model->set_meta("art_model_id",id);model->set_meta("art_model_version",entry.get("version",String()));model->set_meta("art_model_path",path);
     return model;
 }
+Node3D *model_art::instantiate(const String &id) {
+    const Dictionary entry = binding(id);
+    const String path = entry.get("path", String());
+    if (path.is_empty() || !ResourceLoader::get_singleton()->exists(path, "PackedScene")) return nullptr;
+    return instantiate_model(id, entry, ResourceLoader::get_singleton()->load(path, "PackedScene"));
+}
+
 namespace {
 Color color_value(const Variant &raw,const Color &fallback){if(raw.get_type()!=Variant::ARRAY)return fallback;const Array a=raw;if(a.size()!=3)return fallback;return Color(a[0],a[1],a[2]);}
 void style(Node *node,SharedLooks &looks,const String &id,const Dictionary &appearance){
@@ -84,8 +90,38 @@ void style(Node *node,SharedLooks &looks,const String &id,const Dictionary &appe
 }
 }
 Node3D *model_art::instantiate_styled(const String &id,SharedLooks &looks){Node3D *node=instantiate(id);if(!node)return nullptr;const Dictionary entry=binding(id);style(node,looks,id,entry.get("appearance",Dictionary()));return node;}
-Node3D *model_art::furniture(const std::string &kind,SharedLooks &looks){
-    const String id=String("furniture.")+String::utf8(kind.c_str());if(auto *node=instantiate_styled(id,looks))return node;
+static bool load_furniture(const std::string &kind, SharedLooks &looks, bool wait) {
+    auto [it, fresh] = looks.furniture.try_emplace(kind);
+    auto &asset = it->second;
+    auto *loader = ResourceLoader::get_singleton();
+    if (fresh) {
+        asset.binding = model_art::binding(String("furniture.") + String::utf8(kind.c_str()));
+        const String path = asset.binding.get("path", String());
+        if (path.is_empty() || !loader->exists(path, "PackedScene")) return true;
+        asset.requested = !wait && loader->load_threaded_request(path, "PackedScene") == OK;
+        if (!asset.requested) asset.scene = loader->load(path, "PackedScene");
+    }
+    if (asset.requested) {
+        const String path = asset.binding["path"];
+        if (!wait && loader->load_threaded_get_status(path) == ResourceLoader::THREAD_LOAD_IN_PROGRESS) return false;
+        asset.scene = loader->load_threaded_get(path);
+        asset.requested = false;
+    }
+    return true;
+}
+
+bool model_art::prepare_furniture(const std::string &kind, SharedLooks &looks) {
+    return load_furniture(kind, looks, false);
+}
+
+Node3D *model_art::furniture(const std::string &kind, SharedLooks &looks) {
+    load_furniture(kind, looks, true);
+    const auto &asset = looks.furniture.at(kind);
+    const String id = String("furniture.") + String::utf8(kind.c_str());
+    if (Node3D *model = instantiate_model(id, asset.binding, asset.scene)) {
+        style(model, looks, id, asset.binding.get("appearance", Dictionary()));
+        return model;
+    }
     if(!::furniture::by_id(kind))return nullptr;auto *root=memnew(Node3D);root->set_meta("art_model_id",id);root->set_meta("art_model_fallback",true);
     Furnishing item;item.kind=kind;std::vector<BoxPart> parts;furniture_parts(item,0,0,parts);
     for(const auto &part:parts)if(part.visual){auto *node=memnew(MeshInstance3D);node->set_mesh(art_mesh::shape(part,looks.part_material(part.mat)));root->add_child(node);}

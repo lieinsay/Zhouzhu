@@ -80,6 +80,7 @@ private:
         int levels = 1;
         std::vector<DoorEntry> doors;
         std::vector<LadderZone> ladders;
+        std::vector<BoxPart> furnishings;
     };
     std::vector<Built> built_list;
     int cutaway_index = -1, cutaway_level = -1;
@@ -152,7 +153,9 @@ public:
     void set_prepared_frames(const SettlementLayout &p_layout, const std::vector<BuildingFrame> &p_frames);
     const std::vector<BuildingFrame> &get_frames() const { return frames; }
     BuildingMesh make_mesh(int p_index) const; // 一座的细模（纯计算，主线程上当场拼；按库里此刻的模板）
-    void mount(const BuildingArrays &p_arrays); // 挂上一座（已挂的先拆）；下标越界或清单换过（地坪对不上）就不挂
+    bool step_building(const BuildingArrays &arrays, uint64_t deadline);
+    bool step_furniture(int index, uint64_t deadline);
+    void mount(const BuildingArrays &p_arrays, bool progressive = false); // 挂上一座（已挂的先拆）；下标越界或清单换过（地坪对不上）就不挂
     void unmount(int p_index);
     bool is_mounted(int p_index) const { return p_index >= 0 && size_t(p_index) < built_list.size() && built_list[size_t(p_index)].root; }
     int get_mounted_count() const;
