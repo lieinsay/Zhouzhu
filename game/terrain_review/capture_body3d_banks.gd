@@ -44,8 +44,14 @@ func run() -> void:
 	var player := current_scene.get_node("Player") as Player
 	var world := current_scene.get_node("World") as World
 	var atmosphere := current_scene.get_node("Atmosphere")
-	while not world.is_loaded():
+	# 分页包会先装入世界，再给角色和相机交接控制。与无头核验等待相同的可操作帧。
+	var activation_limit := Time.get_ticks_msec() + 20000
+	while not (world.is_loaded() and current_scene.can_process()):
+		if Time.get_ticks_msec() >= activation_limit:
+			fail("岛体与角色未在限时内就绪")
+			return
 		await process_frame
+	await process_frame
 	if review.stations.size() != 4 or world.get_node_id() != 6068:
 		fail("未进入 6068 独立四站样板")
 		return
