@@ -1438,9 +1438,16 @@ JobPool::Work GroupWorld::tile_job(const TileKey &p_key,bool p_parallel_body,Til
         if (mask) filter_tile_edit_mesh(m,holes,masked_indices,masked_collision,false);
         out->indices = int32s(mask ? masked_indices : m.indices);
         // 碰撞按生成的先后切段（一行行生成的，相邻的三角面挨着：每段是一条带子）
+        if (out->natural && holes.empty()) {
+            // 天然叶块的全部面共用一个 BVH，顶面、底壳及原始绕序都保留。
+            if (!m.collision.empty()) {
+                out->face_parts.push_back(vec3s(m.collision));
+                out->face_part_slots.push_back(-1);
+            }
+            return out;
+        }
         if (out->natural) {
-            // 地形碰撞按与编辑洞相同的 16 m 片分组。吸收初次开洞的开销，
-            // 交互时只切换该片和补丁，不再次烘焙整块碰撞 BVH。
+            // 首次开洞才按 16 m 分槽，固定底壳单独一段。
             constexpr int slots=64, fixed=slots;
             std::array<int,slots+1> counts{},used{};
             std::array<PackedVector3Array,slots+1> parts;
@@ -2513,8 +2520,10 @@ void GroupWorld::rebuild_tile_now(uint64_t p_packed) {
         return;
     }
     const TileKey key = found->second.key;
-    if (auto &tile=found->second;tile.natural && tile.view && !tile.surface_arrays.is_empty()) {
-        const auto want=wanted_holes(key);
+    const auto want=wanted_holes(key);
+    // 合批 ↔ 分槽要重挂形状。tile_job 复用缓存自然网格，旧序号的待挂段会被丢弃。
+    if (auto &tile=found->second;tile.natural && tile.view && !tile.surface_arrays.is_empty() &&
+            want.empty()==tile.holes.empty()) {
         std::vector<int32_t> indices;
         std::vector<float> unused_collision;
         filter_tile_edit_mesh(*tile.natural,want,indices,unused_collision,false);

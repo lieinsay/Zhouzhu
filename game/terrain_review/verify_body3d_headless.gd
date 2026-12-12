@@ -285,8 +285,8 @@ func run() -> void:
 		var ring: Array[Vector3] = []
 		if paged:
 			for radius in [40., 79.99]:
-				for k in 24:
-					var angle := TAU*k/24.
+				for k in 48:
+					var angle := TAU*k/48.
 					var spot: Vector3 = foot+Vector3(cos(angle),0.,sin(angle))*radius
 					check(world.is_ready_at(spot),"第 %d 站碰撞未覆盖 %s" % [i+1,spot])
 					ring.append(spot)
