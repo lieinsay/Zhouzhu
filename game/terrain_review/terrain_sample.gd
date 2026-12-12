@@ -45,7 +45,8 @@ func _enter_tree() -> void:
 	clock.calendar_shift = floori(opening) - clock.calendar_start
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--body3d-verify=") and DisplayServer.get_name() == "headless":
-			clock.paused = true
+			# 对照原生水账时按指定日期停钟。快速连续瞬移另测时保持开局走时。
+			clock.paused = not (paged_package and OS.get_cmdline_user_args().has("--landings-only"))
 			var verifier: Node = load("res://terrain_review/verify_body3d_headless.gd").new()
 			verifier.report_path = arg.trim_prefix("--body3d-verify=")
 			add_child(verifier)

@@ -1922,11 +1922,16 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p
     const bool trace=OS::get_singleton()->has_environment("ZHOUZHU_BODY3D_TRACE");
     const auto ticks=[](){return Time::get_singleton()->get_ticks_usec();};
     const uint64_t t0=ticks();
-    const auto previous_water=body_water_revision;
-    update_watersheds(true);
-    if (p_radius<=0.0 && previous_water!=body_water_revision && is_ready_at(p_point)) return;
-    const auto here=p_landing ? terrain.get_island_body_at(grid.island[grid.nearest_cell(p_point.x,p_point.z)]) : nullptr;
-    const bool local=here && here->body->page_stats().index_bytes>0;
+    const auto here = p_landing ? terrain.get_island_body_at(grid.island[grid.nearest_cell(p_point.x, p_point.z)]) : nullptr;
+    const bool local = here && here->body->page_stats().index_bytes > 0;
+    std::future<std::shared_ptr<const IslandBodySnapshot>> water;
+    if (local) water = solve_landing_water(here);
+    if (!water.valid()) {
+        const auto previous_water = body_water_revision;
+        update_watersheds(true);
+        if (p_radius <= 0.0 && previous_water != body_water_revision && is_ready_at(p_point)) return;
+        if (here && scatter_stream) scatter_stream->queue_landing_chunks(p_point, landfall_jobs());
+    }
     if (p_landing) {
         while (!landing_bodies.empty()) {
             const TileKey previous=landing_bodies.begin()->first;
@@ -2006,6 +2011,18 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p
         if (!result || static_cast<RiverArrays *>(result.get())->water_revision!=body_water_revision)
             result=river_job(key,nullptr,true)();
         adopt_river(std::unique_ptr<RiverArrays>(static_cast<RiverArrays *>(result.release())));
+    }
+    // 实床碰撞不随水位变动。落地后、开放控制前，必须发布请求当秒的真实水情。
+    // 已挂整块沿用常规换水情流程刷新材质，散布与近景水面都取新快照。
+    if (water.valid()) {
+        try {
+            publish_island_body_water(here->island, water.get());
+        } catch (const std::exception &e) {
+            ERR_PRINT(String(U"瞬移水情求解失败，改为同步重试 ") + String::utf8(e.what()));
+            update_watersheds(true);
+        }
+        if (scatter_stream) scatter_stream->queue_landing_chunks(p_point, landfall_jobs());
+        river_targeted = true;
     }
     const uint64_t t2=ticks();
     if (local) stream_rivers(true,true);
@@ -3027,13 +3044,8 @@ void GroupWorld::map_prepare(const Vector3 &p_global) {
     const LandfallBatch batch(landfall_pool,lane);
     const auto ticks=[](){return Time::get_singleton()->get_ticks_usec();};
     const auto t0=ticks();
-    JobPool *landfall=nullptr;
-    if (loaded && terrain.has_island_body_at(grid.island[grid.nearest_cell(p_global.x,p_global.z)]) && scatter_stream) {
-        focus=p_global;
-        update_watersheds(true);
-        landfall=&landfall_jobs();
-        scatter_stream->queue_landing_chunks(p_global,*landfall);
-    }
+    JobPool *landfall = loaded && terrain.has_island_body_at(grid.island[grid.nearest_cell(p_global.x,p_global.z)]) &&
+            scatter_stream ? &landfall_jobs() : nullptr;
     prepare_ground_at(p_global,PREPARE_RADIUS_M,true);
     const auto t1=ticks();
     if (site_stream) {

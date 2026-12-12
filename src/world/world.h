@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include <future>
 #include <map>
 #include <memory>
 #include <set>
@@ -144,6 +145,8 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     bool load_watershed_manifest(std::string &error);
     bool load_island_bodies(std::string &error);
     void publish_island_body_water(int island, std::shared_ptr<const IslandBodySnapshot> snapshot);
+    std::future<std::shared_ptr<const IslandBodySnapshot>> solve_landing_water(
+            const std::shared_ptr<const IslandBodySnapshot> &p_current);
     void update_watersheds(bool immediate);
     void sync_body_weather_year(double day);
     int watershed_weather_year() const;

@@ -266,10 +266,12 @@ func run() -> void:
 	if paged:
 		check(world.async_load and results.loading_frames>0, "v5 首次进场未让出主线程")
 	var timed_only := OS.get_cmdline_user_args().has("--landings-only")
+	results.calendar_start_day = clock.get_calendar_day()
 	var limit := 50.0 if paged else 180.0
 	for i in survey.points.size():
 		var p: Dictionary = survey.points[i]
 		var t := Time.get_ticks_usec()
+		var requested_day := clock.get_calendar_day()
 		var arrived: bool = review.visit_station(i)
 		var elapsed := (Time.get_ticks_usec() - t) / 1000.0
 		var foot := player.global_position
@@ -290,6 +292,7 @@ func run() -> void:
 					ring.append(spot)
 		await get_tree().physics_frame
 		await get_tree().physics_frame
+		var physics_ms := (Time.get_ticks_usec()-t)/1000.
 		var ring_hits := 0
 		for spot in ring:
 			if not ray(spot,player).is_empty():
@@ -301,11 +304,19 @@ func run() -> void:
 		check(ray_error < .05, "第 %d 站物理射线差 %.4f m" % [i+1, ray_error])
 		var reading := world.get_river_at(p.x,p.z)
 		var dry_foot := world.get_river_at(foot.x,foot.z)
+		if paged:
+			check(absf(reading.get("source_calendar_day",-1.) - requested_day) < 1e-8,
+				"第 %d 站水情与请求时刻不符" % (i+1))
 		var visual_ms := 0.
+		var visual_frames := 0
+		var max_visual_frame_ms := 0.
 		if paged and not timed_only and reading.get("wet",false):
 			var wet_point := [p.x,p.z]
 			while water_surfaces(water_chunk(wet_point)).is_empty() and Time.get_ticks_usec()-t<5000000:
+				var last := Time.get_ticks_usec()
 				await get_tree().process_frame
+				visual_frames += 1
+				max_visual_frame_ms = maxf(max_visual_frame_ms,(Time.get_ticks_usec()-last)/1000.)
 			visual_ms = (Time.get_ticks_usec()-t)/1000.
 			check(water_mesh_covers(wet_point),"第 %d 站流式水面未覆盖原生湿点" % (i+1))
 		if i==1 and not timed_only:
@@ -316,8 +327,13 @@ func run() -> void:
 		check(not dry_foot.get("wet", true), "第 %d 站落脚点不是干地" % (i+1))
 		results.stations.append({"name": p.name, "teleport_ms": elapsed, "ring_hits":ring_hits,
 			"water_observed_ms":visual_ms, "collision_error_m": ray_error,
+			"requested_day":requested_day, "two_physics_frames_ms":physics_ms, "water_wait_frames":visual_frames,
+			"max_water_wait_frame_ms":max_visual_frame_ms,
 			"source_bed_error_m": source_error, "reading": reading, "foot": dry_foot,"surrounding_ready":nearby_ready})
 	if timed_only:
+		results.calendar_end_day = clock.get_calendar_day()
+		if paged:
+			check(results.calendar_end_day > results.calendar_start_day,"连续瞬移时岛历没有推进")
 		finish()
 		return
 	var deep: Dictionary = results.stations[0].reading

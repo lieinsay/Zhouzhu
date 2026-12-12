@@ -305,11 +305,30 @@ void GroupWorld::sync_body_weather_year(double day) {
     }
 }
 
+std::future<std::shared_ptr<const IslandBodySnapshot>> GroupWorld::solve_landing_water(
+        const std::shared_ptr<const IslandBodySnapshot> &p_current) {
+    const auto runtime = watershed_runtime;
+    const auto *clock = WorldClock::get_singleton();
+    if (!runtime || !clock || runtime->body_islands.size() != runtime->bounds.size()) return {};
+    const double day = clock->get_calendar_day();
+    if (day == p_current->calendar_day || !(day >= 0 && day < std::numeric_limits<int>::max())) return {};
+    // 只借用当前岛的日历。调用者在返回主循环前必定收回任务，期间不能再推进这一份日历。
+    try {
+        return std::async(std::launch::async, [runtime, p_current, day] {
+            return runtime->body_snapshot(p_current->island, day, p_current->chunk_m, p_current->overrides);
+        });
+    } catch (const std::system_error &) {
+        return {}; // 无空闲线程时，调用方按原路径同步求解。
+    }
+}
+
 void GroupWorld::publish_island_body_water(int island,std::shared_ptr<const IslandBodySnapshot> snapshot) {
     const auto old=terrain.get_island_body_at(island);
     if (!old || old->body!=snapshot->body) return;
     sync_body_weather_year(snapshot->calendar_day);
-    drain_landfall_geometry();
+    // 同岛体换水情时，两池正在生成的水面都持有旧快照，
+    // 交回时按 water_revision 验收。换掉地形、改地和退场仍须等待读者。
+    if (landfall_pool) landfall_pool->cancel_kind(JobKind::RIVER, lane);
     ++body_water_revision;
     // 已开始的读者持有只读快照；仅取消排队项。旧结果在主线程按代次丢弃，无需等整条 lane。
     pool->cancel_kind(JobKind::TILE,lane);
@@ -321,6 +340,18 @@ void GroupWorld::publish_island_body_water(int island,std::shared_ptr<const Isla
         auto &tile=entry.second;
         if (!tile.needs_surface_refresh) tile.water_surface_only=true;
         tile.needs_surface_refresh=true;
+    }
+    // 水情变动常常只改变水位。覆盖块逐键相同时保留空间索引，只刷新已挂的水面。
+    const auto &prior = old->water_chunks;
+    const auto &next = snapshot->water_chunks;
+    if (watershed_runtime->body_islands.size() == 1 && std::equal(prior.begin(), prior.end(), next.begin(), next.end(),
+            [](const auto &a, const auto &b) { return a.packed() == b.packed(); })) {
+        for (const auto &node : river_nodes) {
+            if (island_body_water_keys.count(node.first)) dirty_body_water_keys.insert(node.first);
+        }
+        river_targeted = false;
+        has_target = false;
+        return;
     }
     std::set<int64_t> affected;
     for (const auto &key:old->water_chunks) affected.insert(key.packed());
