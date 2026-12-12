@@ -139,6 +139,8 @@ func _ready() -> void:
 	if paged_package and not world.is_loaded():
 		caption.text = "正在载入岛体和当日水情…"
 		await world.rebuilt
+	while paged_package and not get_parent().can_process():
+		await get_tree().process_frame
 	caption.text = "地形验收 · 6068 岛 1    " + station_keys()
 
 

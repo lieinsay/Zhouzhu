@@ -16,6 +16,7 @@
 #include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/callable_method_pointer.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 
@@ -232,6 +233,11 @@ void PlanetGlobe::_ready() {
         return;
     }
     set_process_priority(120); // PlanetView（100）、FarGroups（110）、Atmosphere 之后
+    // 静态气候图和海面不依赖角色落点，在出生群读盘期间利用主线程准备。
+    const auto *home = Object::cast_to<GroupWorld>(get_node_or_null(map_path));
+    if (home && home->is_loading()) {
+        get_tree()->connect("process_frame", callable_mp(this, &PlanetGlobe::prepare_surfaces), CONNECT_ONE_SHOT);
+    }
 }
 
 bool PlanetGlobe::setup() {
@@ -249,6 +255,15 @@ bool PlanetGlobe::setup() {
         return false;
     }
     sky_mat = atmosphere->get_sky_material();
+    prepare_surfaces();
+    start_jobs();
+    return true;
+}
+
+void PlanetGlobe::prepare_surfaces() {
+    if (!is_inside_tree() || sea) return;
+    view = Object::cast_to<PlanetView>(get_node_or_null(planet_path));
+    if (!view || !view->get_planet()) return;
     build_fields();
     build_overlay();
     // 云带之下（行星计划 P7）：云底与海面两张跟着相机的网格
@@ -256,8 +271,6 @@ bool PlanetGlobe::setup() {
     sea->set_name("SeaSurface");
     add_child(sea);
     sea->build();
-    start_jobs();
-    return true;
 }
 
 void PlanetGlobe::build_fields() {

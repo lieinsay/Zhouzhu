@@ -4,6 +4,7 @@
 
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/variant/callable_method_pointer.hpp>
 
 #include "developer/dev_tools.h"
@@ -42,15 +43,32 @@ void PlanetScene::_ready() {
     prior_world_mode=world->get_process_mode();
     set_process_mode(PROCESS_MODE_DISABLED);
     world->set_process_mode(PROCESS_MODE_ALWAYS);
-    world->connect("rebuilt",callable_mp(this,&PlanetScene::start_expedition),CONNECT_ONE_SHOT);
+    world->connect("rebuilt", callable_mp(this, &PlanetScene::queue_expedition), CONNECT_ONE_SHOT);
+}
+
+void PlanetScene::queue_expedition() {
+    // 群包安装、实际出生和第一次环境更新分帧。碰撞完成前不开放玩家输入，
+    // 也不让 World 先以默认原点向后台请求一批地形。
+    auto *world = Object::cast_to<GroupWorld>(get_node_or_null("World"));
+    if (!world || !world->is_loaded()) return;
+    world->set_process_mode(PROCESS_MODE_DISABLED);
+    get_tree()->connect("process_frame", callable_mp(this, &PlanetScene::start_expedition), CONNECT_ONE_SHOT);
 }
 
 void PlanetScene::start_expedition() {
-    auto *world=Object::cast_to<GroupWorld>(get_node_or_null("World"));
+    if (!is_inside_tree()) return;
+    auto *world = Object::cast_to<GroupWorld>(get_node_or_null("World"));
+    if (!world || !world->is_loaded()) return;
+    initialize_expedition(true);
+    get_tree()->connect("process_frame", callable_mp(this, &PlanetScene::enable_expedition), CONNECT_ONE_SHOT);
+}
+
+void PlanetScene::enable_expedition() {
+    if (!is_inside_tree()) return;
+    auto *world = Object::cast_to<GroupWorld>(get_node_or_null("World"));
     if (!world || !world->is_loaded()) return;
     world->set_process_mode(prior_world_mode);
     set_process_mode(prior_mode);
-    initialize_expedition(true);
 }
 
 void PlanetScene::_enter_tree() {

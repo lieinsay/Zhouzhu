@@ -6,11 +6,11 @@ var world: World
 var focus: Vector3
 var probes: Dictionary
 var install_usec := 0
-var spawn_usec := 0
+var rebuilt_usec := 0
 
 
 func _ready() -> void:
-	# Review 排在场景数据节点之前。记录安装完成和所有出生订阅回调结束的时间。
+	# Review 排在场景数据节点之前。分别记录安装完成和 rebuilt 回调结束。
 	var home := get_node("../../World") as World
 	if home.async_load:
 		home.rebuilt.connect(func(): install_usec=Time.get_ticks_usec(), CONNECT_ONE_SHOT)
@@ -229,19 +229,28 @@ func run() -> void:
 	results.loading_frames=0
 	results.max_loading_frame_ms=0.
 	if world.async_load:
-		world.rebuilt.connect(func(): spawn_usec=Time.get_ticks_usec(), CONNECT_ONE_SHOT)
+		world.rebuilt.connect(func(): rebuilt_usec=Time.get_ticks_usec(), CONNECT_ONE_SHOT)
 	var previous := Time.get_ticks_usec()
-	while not world.is_loaded() and Time.get_ticks_usec() - started < 20000000:
+	var controls_ready := false
+	var tail: Array[float] = []
+	# 群包、落地、启用控制分帧，计时须覆盖能够操作后的第一整帧。
+	while world.async_load and Time.get_ticks_usec() - started < 20000000:
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
-		if install_usec>=previous and spawn_usec>=install_usec:
+		if install_usec>=previous and rebuilt_usec>=install_usec:
 			results.install_frame_ms=(install_usec-previous)/1000.
-			results.spawn_callbacks_ms=(spawn_usec-install_usec)/1000.
-			results.after_spawn_ms=(now-spawn_usec)/1000.
+			results.rebuilt_callbacks_ms=(rebuilt_usec-install_usec)/1000.
+			results.after_rebuilt_ms=(now-rebuilt_usec)/1000.
+		if world.is_loaded():
+			tail.append((now-previous)/1000.)
 		results.loading_frames+=1
 		results.max_loading_frame_ms=maxf(results.max_loading_frame_ms,(now-previous)/1000.)
 		previous=now
-	check(world.is_loaded(),"群包未在限时内就绪")
+		if controls_ready:
+			break
+		controls_ready=world.is_loaded() and scene.can_process()
+	results.activation_frames_ms=tail
+	check(world.is_loaded() and scene.can_process(),"群包或角色未在限时内就绪")
 	if not world.is_loaded():
 		finish()
 		return

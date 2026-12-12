@@ -103,6 +103,7 @@ class PlanetGlobe : public godot::Node3D {
     double blend_planet = 0.0, blend_atmo = 0.0, deck_alpha = 1.0, lateral_m = 0.0, band_shift = 0.0;
     bool overlay_on = false;
 
+    void prepare_surfaces();
     bool setup();
     // 天空、云层叠画、云底与海面几份材质都设这个参数
     void set_all(const char *p_name, const godot::Variant &p_value);
