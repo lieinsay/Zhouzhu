@@ -5,9 +5,15 @@ var results := {"stations": [], "days": {}, "sequence": [], "failures": []}
 var world: World
 var focus: Vector3
 var probes: Dictionary
+var install_usec := 0
+var spawn_usec := 0
 
 
 func _ready() -> void:
+	# Review 排在场景数据节点之前。记录安装完成和所有出生订阅回调结束的时间。
+	var home := get_node("../../World") as World
+	if home.async_load:
+		home.rebuilt.connect(func(): install_usec=Time.get_ticks_usec(), CONNECT_ONE_SHOT)
 	run.call_deferred()
 
 
@@ -222,10 +228,16 @@ func run() -> void:
 	results.before_deferred_ms=(started-review.started_usec)/1000.
 	results.loading_frames=0
 	results.max_loading_frame_ms=0.
+	if world.async_load:
+		world.rebuilt.connect(func(): spawn_usec=Time.get_ticks_usec(), CONNECT_ONE_SHOT)
 	var previous := Time.get_ticks_usec()
 	while not world.is_loaded() and Time.get_ticks_usec() - started < 20000000:
 		await get_tree().process_frame
 		var now := Time.get_ticks_usec()
+		if install_usec>=previous and spawn_usec>=install_usec:
+			results.install_frame_ms=(install_usec-previous)/1000.
+			results.spawn_callbacks_ms=(spawn_usec-install_usec)/1000.
+			results.after_spawn_ms=(now-spawn_usec)/1000.
 		results.loading_frames+=1
 		results.max_loading_frame_ms=maxf(results.max_loading_frame_ms,(now-previous)/1000.)
 		previous=now
