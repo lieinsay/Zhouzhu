@@ -39,7 +39,10 @@ def main():
   return result
  lake_path=trace(lake['outlet_cell']);exits={int(mouths[0]),int(lake_path[-1])}
  # Keep the previously discussed coastal valley as a named secondary control.
- if (d/'main-shapes.npz').exists():exits.add(int(np.load(d/'main-shapes.npz')['cells'][-1]))
+ reference_exit=None
+ if (d/'main-shapes.npz').exists():
+  with np.load(d/'main-shapes.npz') as reference:reference_exit=int(reference['cells'][-1])
+  exits.add(reference_exit)
  endpoint={}
  for k_ in land:
   k=int(k_);path=[]
@@ -127,7 +130,9 @@ def main():
    path.append(at)
    at=max(donors[at],key=lambda k:mean[k]) if donors[at] else -1
   return path[::-1]
- true_path=main_path(int(mouths[0]));reference_path=main_path(int(np.load(d/'main-shapes.npz')['cells'][-1]))
+ true_path=main_path(int(mouths[0]))
+ controls=[('main',true_path)]
+ if reference_exit is not None:controls.append(('previous_valley',main_path(reference_exit)))
  outlet_index=lookup[true_path[-1]];outlet=q[outlet_index,1008:];normal=1008+int(np.argmin(abs(outlet-np.median(outlet))))
  dry=1008+int(np.argmin(np.convolve(outlet,np.ones(30)/30,mode='valid')))+15
  report=dict(node=node,island=island,kernel_sha256=kernel,source_input_digest=input_digest,shape_code_digest=shape_code_digest,shape_source_inputs_verified=True,exits=sorted(exits),station_count=len(cells),reach_count=len(chains),unsupported=unsupported,gaps=gaps,lake_id=lake_id,cases={})
@@ -182,7 +187,7 @@ def main():
   centerq=np.c_[sh['position'][:,:2],np.full(len(cells),island)].astype(np.float64)
   actual=_core.watershed_geometry_probe(np.ascontiguousarray(g['surface_ground_m']),g['island_id'],x0,z0,100.,faces,centerq)
   metrics={}
-  for name,path in [('main',true_path),('previous_valley',reference_path)]:
+  for name,path in controls:
    ix=[lookup[k] for k in path];rc=np.array([divmod(k,W) for k in path]);dist=np.r_[0,np.cumsum(np.linalg.norm(np.diff(rc,axis=0),axis=1)*100)]
    depth=stage[ix]-np.min(reconstructed[ix],axis=1)
    # Native ordinate minima can be away from coarse cell centre.
