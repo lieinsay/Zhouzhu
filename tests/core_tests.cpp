@@ -7990,6 +7990,52 @@ void test_island_body_contacts() {
     std::printf("ZIB1 contacts %d tiles, %d faces, %d required\n",tiles,contacts,inside);
 }
 
+// 存储压力夹具。使用同一张地形、实际改地网原点和正式存档协议，大小含每群文件头。
+void test_island_body_storage() {
+    const auto root=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068-phase4/";
+    const auto base=root+"game/groups/6068/";
+    const auto bytes=read_bytes(base+"terrain.bin");
+    WorldGrid terrain;
+    std::string error;
+    if (!parse_world_grid(reinterpret_cast<const uint8_t*>(bytes.data()),bytes.size(),terrain,error)) {
+        check(false,error);return;
+    }
+    const auto grid=TileLayout(terrain).edit_grid();
+    std::istringstream points(read_bytes(base+"body3d_probes.tsv"));
+    std::string name;
+    double x=0,z=0;
+    while (points>>name>>x>>z && name!="edit") {}
+    if (name!="edit") {check(false,"缺少登记的开挖探针");return;}
+    std::filesystem::create_directories(root+"edit-fixtures");
+    const auto store=[&](const std::string &id,const std::vector<EditCellStep> &cells) {
+        GroundWorks works,recovered;
+        works.edits=std::make_shared<const TerrainEdits>(TerrainEdits(grid).with_steps(cells));
+        const auto text=save_ground_works(works);
+        const auto path=root+"edit-fixtures/"+id+".txt";
+        std::ofstream file(path,std::ios::binary);
+        file.write(text.data(),std::streamsize(text.size()));
+        file.close();
+        check(file.good() && load_ground_works(read_bytes(path),recovered,error) && recovered.edits &&
+              recovered.edits->cell_count()==int(cells.size()) && save_ground_works(recovered)==text,
+              "改地压力样本经实际存档往返后格数和字节一致");
+        std::printf("%s %zu cells %d chunks %zu bytes\n",id.c_str(),cells.size(),works.edits->chunk_count(),text.size());
+    };
+    const int i=grid.cell_i(z),j=grid.cell_j(x);
+    store("single",{{i,j,-1}});
+    const int width=EditGrid::CHUNK;
+    std::vector<EditCellStep> uniform,alternating,scattered;
+    for (int r=0;r<256;++r) for (int c=0;c<256;++c) {
+        uniform.push_back({i+r,j+c,-1});
+        alternating.push_back({i+r,j+c,(c+r)%2 ? -1 : 1});
+        scattered.push_back({i+(r-128)*width,j+(c-128)*width,-1});
+    }
+    store("uniform",uniform);
+    store("alternating",alternating);
+    store("scattered",scattered);
+    scattered.resize(4096);
+    store("sparse4096",scattered);
+}
+
 void test_island_body_view() {
     namespace ib=skyisle::island;
     std::puts("island_body_view");
@@ -8685,6 +8731,7 @@ int main(int argc, char **argv) {
             { "story_lods", test_story_lods },
             { "island_body_connections", test_island_body_connections }, { "island_body_pages", test_island_body_pages },
             { "island_body_contacts", test_island_body_contacts },
+            { "island_body_storage", test_island_body_storage },
             { "watershed_view", test_watershed_view }, { "island_body_view", test_island_body_view }, { "[island_body]", test_island_body_view },
             { "map_image", test_map_image }, { "job_pool", test_job_pool },
             { "watershed_tiles", test_watershed_tiles },
