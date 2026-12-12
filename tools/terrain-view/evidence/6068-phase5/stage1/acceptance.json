@@ -1,0 +1,530 @@
+{
+  "stage": "精修阶段 1 · A1 + A2 + A3",
+  "sample": {
+    "seed": 42,
+    "node": 6068,
+    "island": 1,
+    "bytes": 2370376,
+    "index_bytes": 1003935,
+    "sha256": "1439dff27b7ad6b4e6dea5b66533332db71e543c011dc727e4fa4dea0872e2d7",
+    "v4_sha256": "71c113845dd038619adb99b7d67980ed90d5a7e5d87579458d1a99b9a809af42",
+    "config_sha256": {
+      "extern\\skyisle-gen\\out\\seed42\\config.resolved.toml": "694209e7bfcd59a0b97cf5600234abdf29af30655ed9268ef3faeec9f1353421",
+      "extern\\skyisle-gen\\config\\watershed_group.toml": "ead7be1adc05b32793a85c3ee81a72ce98c69d38d1e11e353206a4997859313c",
+      "extern\\skyisle-gen\\config\\watershed_terrain_sample_reach.toml": "c2035db437f9f0d17ec574d368a541768408dedaa41dbcf66053de1d848ca4c5"
+    },
+    "sample_overrides": {
+      "surface.alluvial_banks": 1.0,
+      "surface.subsurface_network": 1.0
+    }
+  },
+  "zib_version": 5,
+  "weather_sha256": "1a26da48d0162612608a4f1ecf93a77865b86d6f7dc9a0713b2ec7b331311d4f",
+  "seconds": 27000,
+  "source_commit": "464d6a8",
+  "generator_commit": "586de63",
+  "game_headless_scope": "近岸自适应网格和浅水着色完成后",
+  "timing_scope": "无头报告来自同一哈希样板。其后改动为双台导出、其他岛低水位起算和屏外验收过的近景水侧抗锯齿。",
+  "occlusion": {
+    "sha256": "1439dff27b7ad6b4e6dea5b66533332db71e543c011dc727e4fa4dea0872e2d7",
+    "method": "沿深潭实拍机位水平正前方，以 1 cm 间距取连续源床。以首次正水深前的最大仰角求岸肩，忽略行星曲率和三角面内插。",
+    "eye": [
+      23202.4936802886,
+      1126.85388280362,
+      -34789.172021816
+    ],
+    "target": [
+      23207.4685649094,
+      1124.71788775791,
+      -34777.1615878934
+    ],
+    "days": [
+      {
+        "day": 72,
+        "lip_horizontal_m": 5.13,
+        "first_water_horizontal_m": 6.02,
+        "lip_y_m": 1125.170442613511,
+        "first_water_y_m": 1124.1873992515043,
+        "lip_signed_depth_m": -0.9839812483091919,
+        "hidden_angle_deg": 5.747467810806899
+      },
+      {
+        "day": 85,
+        "lip_horizontal_m": 5.13,
+        "first_water_horizontal_m": 5.78,
+        "lip_y_m": 1125.170442613511,
+        "first_water_y_m": 1124.4948539499312,
+        "lip_signed_depth_m": -0.6759464458627917,
+        "hidden_angle_deg": 4.103668968568563
+      },
+      {
+        "day": 87,
+        "lip_horizontal_m": 5.13,
+        "first_water_horizontal_m": 5.37,
+        "lip_y_m": 1125.170442613511,
+        "first_water_y_m": 1125.006938252769,
+        "lip_signed_depth_m": -0.16271649348823303,
+        "hidden_angle_deg": 0.8993210612793483
+      }
+    ]
+  },
+  "edge_contrast": {
+    "method": "仅观察深潭前景轮廓。取原图中间一半宽度、下半幅，在每个像素列内计算相邻像素 RGB 欧氏距离的最大值，再跨列取 25%、50%、75% 分位。单位为 8 位 sRGB 数值。雨丝、纹理也参与统计，不能当作水深或整幅画质评分。",
+    "frames": [
+      {
+        "file": "pool-day72.png",
+        "baseline": [
+          72.39,
+          84.906,
+          95.713
+        ],
+        "stage1": [
+          39.051,
+          43.784,
+          47.592
+        ]
+      },
+      {
+        "file": "pool-day85.png",
+        "baseline": [
+          29.983,
+          32.512,
+          40.262
+        ],
+        "stage1": [
+          15.811,
+          20.285,
+          82.542
+        ]
+      },
+      {
+        "file": "pool-day87.png",
+        "baseline": [
+          19.333,
+          23.896,
+          28.745
+        ],
+        "stage1": [
+          12.57,
+          15.652,
+          18.547
+        ]
+      }
+    ]
+  },
+  "baseline": "6068-phase2 归档八图，与原验收哈希、眼点、目标点和历日逐项核对。阶段四未归档同组图片。",
+  "method": "湖岸内外 32 m 及独立 300 m 方窗，2 m 网格横纵邻边。湿点深度 > 0.25 m、坡度 < 55°、相邻端干的双点全部留档。二分 11 次，区间不超过 0.9765625 mm，再判湿端水深 > 0.25 m。单独窗口不并入全岛总数。",
+  "shore_lakes": {
+    "points": 7124904,
+    "neighbors": 13969896,
+    "transitions": 279137,
+    "raw_hits": 9130,
+    "submerged_dry_end": 2213,
+    "cutoff": 0,
+    "overlaps": 0,
+    "max_edge_depth_m": 0.017678093534713824
+  },
+  "station4": {
+    "points": 136806,
+    "neighbors": 271800,
+    "transitions": 1846,
+    "raw_hits": 18,
+    "submerged_dry_end": 1,
+    "cutoff": 0,
+    "overlaps": 0,
+    "max_edge_depth_m": 0.0005867986747691671
+  },
+  "daily": [
+    {
+      "day": 72,
+      "lakes": {
+        "points": 1187484,
+        "neighbors": 2328316,
+        "transitions": 49572,
+        "raw_hits": 1684,
+        "submerged_dry_end": 58,
+        "cutoff": 0,
+        "overlaps": 0,
+        "max_edge_depth_m": 0.0025401665939170925
+      },
+      "station4": {
+        "points": 22801,
+        "neighbors": 45300,
+        "transitions": 383,
+        "raw_hits": 12,
+        "submerged_dry_end": 0,
+        "cutoff": 0,
+        "overlaps": 0,
+        "max_edge_depth_m": 0.0005867986747691671
+      },
+      "mouths": 49,
+      "dry": 0,
+      "min_terminal_depth_m": 0.13157788910893942,
+      "max_profile_rise_m": 0.0
+    },
+    {
+      "day": 85,
+      "lakes": {
+        "points": 1187484,
+        "neighbors": 2328316,
+        "transitions": 49182,
+        "raw_hits": 1676,
+        "submerged_dry_end": 183,
+        "cutoff": 0,
+        "overlaps": 0,
+        "max_edge_depth_m": 0.017678093534713824
+      },
+      "station4": {
+        "points": 22801,
+        "neighbors": 45300,
+        "transitions": 360,
+        "raw_hits": 3,
+        "submerged_dry_end": 0,
+        "cutoff": 0,
+        "overlaps": 0,
+        "max_edge_depth_m": 0.00041461253240954524
+      },
+      "mouths": 49,
+      "dry": 0,
+      "min_terminal_depth_m": 0.16218217415143954,
+      "max_profile_rise_m": 0.0
+    },
+    {
+      "day": 86,
+      "lakes": {
+        "points": 1187484,
+        "neighbors": 2328316,
+        "transitions": 45267,
+        "raw_hits": 1556,
+        "submerged_dry_end": 522,
+        "cutoff": 0,
+        "overlaps": 0,
+        "max_edge_depth_m": 0.0014541266769962438
+      },
+      "station4": {
+        "points": 22801,
+        "neighbors": 45300,
+        "transitions": 285,
+        "raw_hits": 0,
+        "submerged_dry_end": 0,
+        "cutoff": 0,
+        "overlaps": 0,
+        "max_edge_depth_m": 0.0
+      },
+      "mouths": 49,
+      "dry": 0,
+      "min_terminal_depth_m": 0.2661192633149767,
+      "max_profile_rise_m": 0.0
+    },
+    {
+      "day": 87,
+      "lakes": {
+        "points": 1187484,
+        "neighbors": 2328316,
+        "transitions": 42416,
+        "raw_hits": 1164,
+        "submerged_dry_end": 593,
+        "cutoff": 0,
+        "overlaps": 0,
+        "max_edge_depth_m": 0.0015556371104139544
+      },
+      "station4": {
+        "points": 22801,
+        "neighbors": 45300,
+        "transitions": 224,
+        "raw_hits": 0,
+        "submerged_dry_end": 0,
+        "cutoff": 0,
+        "overlaps": 0,
+        "max_edge_depth_m": 0.0
+      },
+      "mouths": 49,
+      "dry": 0,
+      "min_terminal_depth_m": 0.2803998109773147,
+      "max_profile_rise_m": 0.0
+    },
+    {
+      "day": 94,
+      "lakes": {
+        "points": 1187484,
+        "neighbors": 2328316,
+        "transitions": 48572,
+        "raw_hits": 1654,
+        "submerged_dry_end": 280,
+        "cutoff": 0,
+        "overlaps": 0,
+        "max_edge_depth_m": 0.0016329180164012663
+      },
+      "station4": {
+        "points": 22801,
+        "neighbors": 45300,
+        "transitions": 356,
+        "raw_hits": 3,
+        "submerged_dry_end": 1,
+        "cutoff": 0,
+        "overlaps": 0,
+        "max_edge_depth_m": 4.354539611832811e-05
+      },
+      "mouths": 49,
+      "dry": 0,
+      "min_terminal_depth_m": 0.20647579950946238,
+      "max_profile_rise_m": 0.0
+    },
+    {
+      "day": 177,
+      "lakes": {
+        "points": 1187484,
+        "neighbors": 2328316,
+        "transitions": 44128,
+        "raw_hits": 1396,
+        "submerged_dry_end": 577,
+        "cutoff": 0,
+        "overlaps": 0,
+        "max_edge_depth_m": 0.0015597519792070538
+      },
+      "station4": {
+        "points": 22801,
+        "neighbors": 45300,
+        "transitions": 238,
+        "raw_hits": 0,
+        "submerged_dry_end": 0,
+        "cutoff": 0,
+        "overlaps": 0,
+        "max_edge_depth_m": 0.0
+      },
+      "mouths": 49,
+      "dry": 0,
+      "min_terminal_depth_m": 0.27719512242310884,
+      "max_profile_rise_m": 0.0
+    }
+  ],
+  "curves": 30,
+  "ceiling_exceeded": 0,
+  "ditches": {
+    "tested": 4190,
+    "false_water": 0
+  },
+  "web_quality": {
+    "triangles": 1299726,
+    "max_edge": 6.979112251031645,
+    "min_angle": 28.225610012718352,
+    "bad": 0,
+    "examples": []
+  },
+  "path_samples": 609690,
+  "game_mesh": {
+    "blocks": 105,
+    "dry_mouths": 0,
+    "indices": 5609625,
+    "lakes": 30,
+    "meadow_candidates": 9,
+    "meadow_points": 9,
+    "mesh_stage_error_m": 0.246869330033633,
+    "outer_lake_points": 0,
+    "overlap": 0,
+    "single_surface_blocks": 105,
+    "transition_vertices": 8767,
+    "uncovered": 0,
+    "vertices": 1032855,
+    "wet_mouths": 49,
+    "wet_points": 700,
+    "window_stage_error_m": 6.07818026310269e-05
+  },
+  "depth_queries": {
+    "game_web": 18,
+    "including_map": 11,
+    "game_web_max_error_m": 4.884981308350689e-15,
+    "map_web_max_error_m": 4.884981308350689e-15,
+    "note": "同点同刻的源查询。全岛三角形内插与源水面之差单列在 game_mesh 和定向测试中。"
+  },
+  "stations": [
+    {
+      "name": "主河3m+独立深潭",
+      "ring_hits": 48,
+      "teleport_ms": 47.526,
+      "water_observed_ms": 316.907,
+      "water_wait_frames": 33
+    },
+    {
+      "name": "非凸湖岸与半岛",
+      "ring_hits": 48,
+      "teleport_ms": 21.237,
+      "water_observed_ms": 88.292,
+      "water_wait_frames": 2
+    },
+    {
+      "name": "裸岩陡崖硬棱",
+      "ring_hits": 48,
+      "teleport_ms": 17.141,
+      "water_observed_ms": 0.0,
+      "water_wait_frames": 0
+    },
+    {
+      "name": "河段 2 入湖 25",
+      "ring_hits": 48,
+      "teleport_ms": 37.066,
+      "water_observed_ms": 298.496,
+      "water_wait_frames": 29
+    }
+  ],
+  "core_test": "1/1",
+  "checks": {
+    "42": "check 完成：硬项失败 0，软项失败 0，报警 0 → exit 0",
+    "7": "check 完成：硬项失败 0，软项失败 0，报警 0 → exit 0",
+    "2026": "check 完成：硬项失败 0，软项失败 0，报警 0 → exit 0"
+  },
+  "tests": {
+    "island_body_view": [
+      "island_body_view",
+      "  第 85.3125 天水情 22.345 ms",
+      "  第 72.3125 天水情 18.862 ms",
+      "  第 94.3125 天水情 23.297 ms",
+      "  第 178.0000 天水情 28.932 ms",
+      "  淹没河口测站 217，与源湖号或原始水位不符 0",
+      "  岸边散点 409 块、10730 棵树，第 72/85/94/177 天实水内 0/0/0/0 棵",
+      "  45,-68 水面块 215.053 ms，20366 顶点、37255 三角形",
+      "  窄溪块全建 54.036 ms",
+      "  湖湾块全建 39.822 ms，20352 湖面三角形",
+      "  全岛 30 湖、49/49 湿河湖口、2 截图窗口：142 块，5762 湿点（湖框外 0），缺 0、重叠 0，最慢 215.406 ms",
+      "  截图 1442 湿点，最大水位偏差 0.0001 m；水域内边 3389891 条，不成对 0 条",
+      "  连通浅缘 292972 面，过渡顶点 9035，属性异常 0，最长水平边 5.6569 m",
+      "  截图干漫滩草本季相 9/9",
+      "  4 m LOD 深泓床高 1121.150 m，源水位 1124.509 m",
+      "  覆土与河岸面 16307，其中河湖岸 12455，硬拆 0",
+      "  湿润干岸 986，露滩 2054，退水露出 468 个顶点",
+      "  五条岸线格内站点 50，未命中 0，两向整格对角边 1028/6092",
+      "  深潭共享边 9002 条，0 条不配对，最大高程差 0.000000 m",
+      "  45,-68 水面块 202.772 ms，20374 顶点、37263 三角形",
+      "  已挂水面局部补网 7.041 ms",
+      "  45,-68 水面块 206.701 ms，20370 顶点、37261 三角形",
+      "75 项检查，0 项失败"
+    ],
+    "island_body_connections": [
+      "入湖 24、出湖 25、全程主河 8，125 块",
+      "  第 72 天 101615 点，源干 0、缺 0、重叠 0，跨块共边 7134、不匹配 0，最长边 5.6569 m，最大水位差 0.43207 m",
+      "  第 85 天 101615 点，源干 0、缺 0、重叠 0，跨块共边 7329、不匹配 0，最长边 5.6569 m，最大水位差 0.42335 m",
+      "  第 86 天 101615 点，源干 0、缺 0、重叠 0，跨块共边 7588、不匹配 0，最长边 5.6569 m，最大水位差 0.42660 m",
+      "  第 87 天 101615 点，源干 0、缺 0、重叠 0，跨块共边 7776、不匹配 0，最长边 5.6569 m，最大水位差 0.42975 m",
+      "  第 94 天 101615 点，源干 0、缺 0、重叠 0，跨块共边 7417、不匹配 0，最长边 5.6569 m，最大水位差 0.42099 m",
+      "  第 177 天 101615 点，源干 0、缺 0、重叠 0，跨块共边 7665、不匹配 0，最长边 5.6569 m，最大水位差 0.42935 m",
+      "62 项检查，0 项失败"
+    ],
+    "dev_manual": [
+      "dev_manual",
+      "46 项检查，0 项失败"
+    ]
+  },
+  "game_exit": 0,
+  "renderer": "Vulkan 1.4.341 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4080",
+  "frames": [
+    {
+      "file": "inlet-day85.png",
+      "weather": "大雨",
+      "day": 85.3125,
+      "same_camera": true,
+      "sha256": "b2292b184bb5e13829460d30d76d6f230495b76aa09ecae1b6c13d89cf6177ae",
+      "baseline_sha256": "5f641adca22740bd40411405d180a041c2e0d9abee2d9c2a37cea03579c269a9",
+      "depth_m": 1.8589880529571
+    },
+    {
+      "file": "inlet-day86.png",
+      "weather": "大雨",
+      "day": 86.3125,
+      "same_camera": true,
+      "sha256": "608cc9307682cd65a73dd29959fa7e197aa989253c55a337cef899ad44856bea",
+      "baseline_sha256": "39f43f021397445bbbfb8b7bbf9c48864efba1f818bcb74669066ffd283703a8",
+      "depth_m": 2.40064052303387
+    },
+    {
+      "file": "inlet-day87.png",
+      "weather": "大雨",
+      "day": 87.3125,
+      "same_camera": true,
+      "sha256": "0dda72ef3be86d4353c5f76dd4a22f900861582668a846d733faab78686ac592",
+      "baseline_sha256": "9ed1b0217835ca4c4e60b02603f2de64f7f201b0e759b1b0574ed2702a03f791",
+      "depth_m": 2.66753743372215
+    },
+    {
+      "file": "inlet-day94.png",
+      "weather": "多云",
+      "day": 94.3125,
+      "same_camera": true,
+      "sha256": "bef0640655b3e87773b274ce8e4ad846dbac65e17f91557de317f1757a96cb8b",
+      "baseline_sha256": "e87aaea82cdfff8fe1c2ac133ab245b4cf4e6a325da3564912625f4276b5fed5",
+      "depth_m": 1.81396928026493
+    },
+    {
+      "file": "inlet-day72.png",
+      "weather": "晴",
+      "day": 72.3125,
+      "same_camera": true,
+      "sha256": "1e2ca66e504bd29eea7f78a5cc8a432f8aa8ff9819e795f99ea62cdb5cb3347a",
+      "baseline_sha256": "60d220fc74c961606fe1f60e620f859210f593edc1bdeaf74605e8130134fb4c",
+      "depth_m": 1.4984768013037
+    },
+    {
+      "file": "pool-day72.png",
+      "weather": "晴",
+      "day": 72.3125,
+      "same_camera": true,
+      "sha256": "3a33969fc57d03935d158d11c772bfeb4780b74dd4a5ab2ab980b12649fe444e",
+      "baseline_sha256": "e0d829c5d946c6ff0ad3d8f414945b29ae08fc3d2045b959629cfdff909edc4d",
+      "depth_m": 3.04848362479152
+    },
+    {
+      "file": "pool-day85.png",
+      "weather": "大雨",
+      "day": 85.3125,
+      "same_camera": true,
+      "sha256": "4261c2462d8cce8ce77fdb6acd13be08535f96f85012625b9ac1db012d9dfe6a",
+      "baseline_sha256": "b3969c0e5a6318bb9c4aa2a0ab5a519b6b2465831f0d0f1d8541b20bcfe8c81f",
+      "depth_m": 3.35890285885625
+    },
+    {
+      "file": "pool-day87.png",
+      "weather": "大雨",
+      "day": 87.3125,
+      "same_camera": true,
+      "sha256": "dbe2db5c35127fd7dc74c4208555c4976f222f9d4eb452a65451288ea1f24439",
+      "baseline_sha256": "938b5da1717f49f7efbe44f827d633f681904a8ab9d5080e517be8ee171ddcc7",
+      "depth_m": 3.87255741878494
+    }
+  ],
+  "web_sha256": {
+    "water-4.png": "ac603e71bea2766572172c950036485a39b508a2f7227d64e0dbfd96b410df96",
+    "water-1.png": "8a628467b71ed397067cce3199f5c927690b7cdb067316b04567c1cd5c574031",
+    "water-2.png": "84ea23915dbd90e4b000e22a056db5e630b64792822c8a303a47f027c9f09d84",
+    "water-3.png": "49732f116277bdf4ed37f25d98d949ac35751a7a025b21635a10806d381c5b1c",
+    "terrain3d-4.png": "006e09a3c41a2b87f9d5f7868432be1c623c3b88073afadbaa6e0f8855c8eea0",
+    "terrain3d-1.png": "abc92cce159a142703a9851e3e38e54881899120576ce3e5f2a4dc516360a94b",
+    "terrain3d-2.png": "38a1f1c2b5405df1c14d756bd5eef4db4fb8dcb280a56350ab0e1e6f8c0b57b4",
+    "terrain3d-3.png": "443ce32443be15b996387db4f57d6ed9ee752ba77a0cd870b717782ae2b0b039"
+  },
+  "blind_scope": "只在内存试生成相邻岛，核对分页还原和曲线单调性，不计入六日岸线扫描。",
+  "blind": [
+    {
+      "node": 6068,
+      "island": 2,
+      "bytes": 1743912,
+      "sha256": "fab810c1ad2a10c48659dce5d77258eae4cbf0896c77b38fc9afcd778eefd70f",
+      "v5_v4_roundtrip": true,
+      "lakes": 31,
+      "reaches": 26,
+      "cavities": 14,
+      "non_monotone": [],
+      "shoreline_vertices": 16407
+    },
+    {
+      "node": 6068,
+      "island": 3,
+      "bytes": 693187,
+      "sha256": "f0c9e478f2ac74531e6263b975d7a18cb11d5232000837ef4fcdd4c5705fdda0",
+      "v5_v4_roundtrip": true,
+      "lakes": 11,
+      "reaches": 10,
+      "cavities": 9,
+      "non_monotone": [],
+      "shoreline_vertices": 5398
+    }
+  ]
+}

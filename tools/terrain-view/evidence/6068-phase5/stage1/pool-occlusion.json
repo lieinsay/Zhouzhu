@@ -1,0 +1,43 @@
+{
+  "sha256": "1439dff27b7ad6b4e6dea5b66533332db71e543c011dc727e4fa4dea0872e2d7",
+  "method": "沿深潭实拍机位水平正前方，以 1 cm 间距取连续源床。以首次正水深前的最大仰角求岸肩，忽略行星曲率和三角面内插。",
+  "eye": [
+    23202.4936802886,
+    1126.85388280362,
+    -34789.172021816
+  ],
+  "target": [
+    23207.4685649094,
+    1124.71788775791,
+    -34777.1615878934
+  ],
+  "days": [
+    {
+      "day": 72,
+      "lip_horizontal_m": 5.13,
+      "first_water_horizontal_m": 6.02,
+      "lip_y_m": 1125.170442613511,
+      "first_water_y_m": 1124.1873992515043,
+      "lip_signed_depth_m": -0.9839812483091919,
+      "hidden_angle_deg": 5.747467810806899
+    },
+    {
+      "day": 85,
+      "lip_horizontal_m": 5.13,
+      "first_water_horizontal_m": 5.78,
+      "lip_y_m": 1125.170442613511,
+      "first_water_y_m": 1124.4948539499312,
+      "lip_signed_depth_m": -0.6759464458627917,
+      "hidden_angle_deg": 4.103668968568563
+    },
+    {
+      "day": 87,
+      "lip_horizontal_m": 5.13,
+      "first_water_horizontal_m": 5.37,
+      "lip_y_m": 1125.170442613511,
+      "first_water_y_m": 1125.006938252769,
+      "lip_signed_depth_m": -0.16271649348823303,
+      "hidden_angle_deg": 0.8993210612793483
+    }
+  ]
+}

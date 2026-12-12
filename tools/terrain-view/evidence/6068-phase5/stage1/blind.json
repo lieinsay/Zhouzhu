@@ -1,0 +1,26 @@
+[
+  {
+    "node": 6068,
+    "island": 2,
+    "bytes": 1743912,
+    "sha256": "fab810c1ad2a10c48659dce5d77258eae4cbf0896c77b38fc9afcd778eefd70f",
+    "v5_v4_roundtrip": true,
+    "lakes": 31,
+    "reaches": 26,
+    "cavities": 14,
+    "non_monotone": [],
+    "shoreline_vertices": 16407
+  },
+  {
+    "node": 6068,
+    "island": 3,
+    "bytes": 693187,
+    "sha256": "f0c9e478f2ac74531e6263b975d7a18cb11d5232000837ef4fcdd4c5705fdda0",
+    "v5_v4_roundtrip": true,
+    "lakes": 11,
+    "reaches": 10,
+    "cavities": 9,
+    "non_monotone": [],
+    "shoreline_vertices": 5398
+  }
+]

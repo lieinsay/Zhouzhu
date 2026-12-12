@@ -1,0 +1,63 @@
+{
+  "bytes": 2370376,
+  "sha256": "1439dff27b7ad6b4e6dea5b66533332db71e543c011dc727e4fa4dea0872e2d7",
+  "vertices": 1622254,
+  "triangles": 3233308,
+  "quality": {
+    "triangles": 1299726,
+    "max_edge": 6.979112251031645,
+    "min_angle": 28.225610012718352,
+    "bad": 0,
+    "examples": []
+  },
+  "days": [
+    {
+      "day": 72,
+      "faces": 1051774,
+      "shallow_faces": 31343,
+      "channel_vertices": 0,
+      "reaches": [],
+      "examples": []
+    },
+    {
+      "day": 85,
+      "faces": 1096667,
+      "shallow_faces": 31992,
+      "channel_vertices": 0,
+      "reaches": [],
+      "examples": []
+    },
+    {
+      "day": 86,
+      "faces": 1167525,
+      "shallow_faces": 27255,
+      "channel_vertices": 0,
+      "reaches": [],
+      "examples": []
+    },
+    {
+      "day": 87,
+      "faces": 1217251,
+      "shallow_faces": 39496,
+      "channel_vertices": 0,
+      "reaches": [],
+      "examples": []
+    },
+    {
+      "day": 94,
+      "faces": 1131668,
+      "shallow_faces": 28793,
+      "channel_vertices": 0,
+      "reaches": [],
+      "examples": []
+    },
+    {
+      "day": 177,
+      "faces": 1194631,
+      "shallow_faces": 34431,
+      "channel_vertices": 0,
+      "reaches": [],
+      "examples": []
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "report": [
+    {
+      "name": "water-4.png",
+      "status": 200,
+      "station": 4,
+      "source": "snorm8x3",
+      "vertices": 1622254,
+      "triangles": 3233308,
+      "reading": "河段 2 入湖 25 · X 23,453.86，Z -34,623.93 · 床高 1,124.957 米 · 水深 1.859 米",
+      "mode": "验收点",
+      "dist": 609.8842843119228,
+      "gl": 0
+    },
+    {
+      "name": "water-1.png",
+      "status": 200,
+      "station": 1,
+      "source": "snorm8x3",
+      "vertices": 1622254,
+      "triangles": 3233308,
+      "reading": "主河3m+独立深潭 · X 23,207.47，Z -34,777.16 · 床高 1,121.15 米 · 水深 3.359 米",
+      "mode": "验收点",
+      "dist": 290.4210877675823,
+      "gl": 0
+    },
+    {
+      "name": "water-2.png",
+      "status": 200,
+      "station": 2,
+      "source": "snorm8x3",
+      "vertices": 1622254,
+      "triangles": 3233308,
+      "reading": "非凸湖岸与半岛 · X 44,712.98，Z -20,621.51 · 床高 1,178.084 米 · 水深 0.509 米",
+      "mode": "验收点",
+      "dist": 697.0106106421975,
+      "gl": 0
+    },
+    {
+      "name": "water-3.png",
+      "status": 200,
+      "station": 3,
+      "source": "snorm8x3",
+      "vertices": 1622254,
+      "triangles": 3233308,
+      "reading": "裸岩陡崖硬棱 · X 36,586.84，Z -22,593.52 · 床高 2,220.087 米 · 水深 0 米",
+      "mode": "验收点",
+      "dist": 261.37897899082407,
+      "gl": 0
+    },
+    {
+      "name": "terrain3d-4.png",
+      "status": 200,
+      "station": 4,
+      "vertices": 1622254,
+      "triangles": 3233308,
+      "reading": "河段 2 入湖 25 · X 23,453.9，Z -34,623.9 · 连续地表高程 1,124.96 m",
+      "mode": "速览定位",
+      "dist": 609.8842843119228,
+      "gl": 0
+    },
+    {
+      "name": "terrain3d-1.png",
+      "status": 200,
+      "station": 1,
+      "vertices": 1622254,
+      "triangles": 3233308,
+      "reading": "主河3m+独立深潭 · X 23,207.5，Z -34,777.2 · 连续地表高程 1,121.15 m",
+      "mode": "速览定位",
+      "dist": 290.4210877675823,
+      "gl": 0
+    },
+    {
+      "name": "terrain3d-2.png",
+      "status": 200,
+      "station": 2,
+      "vertices": 1622254,
+      "triangles": 3233308,
+      "reading": "非凸湖岸与半岛 · X 44,713，Z -20,621.5 · 连续地表高程 1,178.08 m",
+      "mode": "速览定位",
+      "dist": 697.0106106421975,
+      "gl": 0
+    },
+    {
+      "name": "terrain3d-3.png",
+      "status": 200,
+      "station": 3,
+      "vertices": 1622254,
+      "triangles": 3233308,
+      "reading": "裸岩陡崖硬棱 · X 36,586.8，Z -22,593.5 · 连续地表高程 2,220.09 m",
+      "mode": "速览定位",
+      "dist": 261.37897899082407,
+      "gl": 0
+    }
+  ],
+  "errors": []
+}

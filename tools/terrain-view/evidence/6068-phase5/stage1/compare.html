@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>6068 群 1 号岛 · 精修阶段 1 同机位复核</title>
+<style>
+* { box-sizing:border-box }
+:root { color-scheme:dark; --muted:#a8c0c0; --ink:#e4f0ec; --line:#325055; --accent:#93eccb }
+body { margin:0; background:#0d191c; color:var(--ink); font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif }
+main { max-width:1488px; padding:20px 24px 36px; margin:auto }
+header,nav,footer,.row,.tabs { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px }
+header,nav,footer { justify-content:space-between }
+h1,h2,p { margin:0 }
+h1 { font-size:22px; font-weight:620 }
+h2 { font-size:17px; font-weight:550 }
+p,small,.muted { color:var(--muted) }
+a { color:var(--accent); text-underline-offset:4px }
+button { color:var(--ink); background:#182b30; font:inherit; padding:4px 12px; border:1px solid var(--line); border-radius:6px; cursor:pointer }
+button:hover { border-color:var(--accent) }
+button[aria-pressed=true] { background:var(--accent); border-color:var(--accent); color:#0f2423 }
+nav { margin:16px 0 10px }
+.tabs { gap:6px }
+figure { position:relative; margin:0 auto; width:min(100%,141vh); aspect-ratio:16/9; background:#182b30; overflow:hidden; --split:50% }
+figure img,figure input { position:absolute; inset:0; margin:0; width:100%; height:100% }
+figure input { opacity:0; cursor:ew-resize; touch-action:pan-y }
+figure:focus-within { outline:2px solid var(--accent) }
+#before { clip-path:inset(0 calc(100% - var(--split)) 0 0) }
+#divider { position:absolute; inset:0 auto 0 var(--split); background:white; width:2px; box-shadow:0 0 5px #0009 }
+#divider::after { position:absolute; top:50%; transform:translate(-50%,-50%); content:"↔"; line-height:34px; width:34px; border-radius:50%; background:white; color:#153433; text-align:center; font-size:21px }
+.tag { position:absolute; top:10px; background:#09191dcf; border-radius:5px; padding:3px 9px; font-size:14px; pointer-events:none }
+#left { left:10px }
+#right { right:10px; color:var(--accent) }
+footer { padding:10px 0 }
+section { margin-top:20px; border-top:1px solid var(--line); padding-top:16px }
+section p { margin:6px 0 }
+#sites { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr)); gap:12px }
+article { background:#17292e; padding:12px; border-radius:7px }
+article img { display:block; width:100%; margin:8px 0; aspect-ratio:1520/944 }
+article .row { justify-content:space-between }
+@media(max-width:720px) { main { padding:12px } h1 { font-size:19px } button { padding:4px 9px } }
+</style>
+<main>
+<header>
+  <h1>6068 群 1 号岛　<span class="muted">岸线精修 · 阶段 1</span></h1>
+  <div class="row"><a href="#web">双台四站</a><a href="acceptance.json">量化账单</a><a href="shorelines.csv">逐边复查 CSV</a></div>
+</header>
+<nav aria-label="实机机位与历日">
+  <div class="row">
+    <div class="tabs" id="locations"><button data-id="inlet">入湖口</button><button data-id="pool">主河深潭</button></div>
+    <div class="tabs" id="days"></div>
+  </div>
+  <div class="tabs" id="modes"><button data-at="100">基线</button><button data-at="50">滑动对照</button><button data-at="0">精修</button></div>
+</nav>
+<figure id="frame">
+  <img id="after" alt="本轮精修原图">
+  <img id="before" alt="阶段二归档原图">
+  <div id="divider"></div>
+  <div class="tag" id="left">基线 · 已验收阶段二</div>
+  <div class="tag" id="right">精修阶段 1</div>
+  <input id="split" type="range" min="0" max="100" value="50" aria-label="左侧基线占比">
+</figure>
+<footer>
+  <div aria-live="polite" id="reading"></div>
+  <div class="row"><a id="old" target="_blank">基线原图</a><a id="now" target="_blank">精修原图</a><a href="banks/frames.json">机位与天气</a><a href="pool-occlusion.json">岸肩遮挡</a><a href="edge-contrast.json">前景色差</a></div>
+</footer>
+<p>拖动分隔线或用方向键比较。两组均为 1440 × 810 屏外实机原图，眼点、目标点和岛历时刻逐组相同。阶段四未归档这八张图，左侧沿用此前已验收的阶段二原图。</p>
+<section id="web">
+  <h2>8677 双台 · 第 85 天 07:30</h2>
+  <p>点图片看归档原图，点链接打开本机交互台。水系台在深潭和入湖口采用局部俯瞰。</p>
+  <div id="sites"></div>
+</section>
+<section>
+  <h2>30 湖 × 6 日 · 2 m 岸带扫描</h2>
+  <p>全岛 13,969,896 对邻点中有 9,130 对满足初筛，4 号站另计 18 对。逐对二分至区间 ≤ 0.977 mm 后，仍有超过 0.25 m 水柱的干湿分界均为 0 处。</p>
+  <div class="row"><a href="shorelines.json">逐湖逐日</a><a href="connections.json">49 处河湖口</a><a href="aperture-mesh.json">水面网格</a><a href="banks.json">岸线与焊接</a><a href="game_verify_report.json">游戏及地图</a><a href="web/report.json">网页检查</a><a href="blind.json">相邻岛验证</a></div>
+</section>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const days={inlet:[72,85,86,87,94],pool:[72,85,87]};
+const depths={inlet:[1.498,1.859,2.401,2.668,1.814],pool:[3.048,3.359,3.873]};
+const weather={72:'久旱',85:'开局大雨',86:'涨水',87:'涨水',94:'退水'};
+let site='inlet',day=85;
+function pressed(parent,select) {
+  for(const button of el(parent).querySelectorAll('button')) button.setAttribute('aria-pressed',select(button));
+}
+function show(){
+  if(!days[site].includes(day))day=85;
+  const file=site+'-day'+day+'.png';
+  el('before').src=el('old').href='baseline/'+file;
+  el('after').src=el('now').href='banks/'+file;
+  el('reading').textContent='第 '+day+' 天 07:30　'+weather[day]+'　精修测点水深 '+depths[site][days[site].indexOf(day)].toFixed(3)+' m';
+  pressed('locations',b=>b.dataset.id===site);
+  pressed('days',b=>Number(b.dataset.day)===day);
+}
+function locationButtons(){
+  el('days').replaceChildren();
+  for(const d of days[site]){
+    const b=document.createElement('button');
+    b.textContent=d+' 天'; b.dataset.day=d;
+    b.onclick=()=>{day=d;show()};
+    el('days').append(b);
+  }
+  show();
+}
+function divide(percent){
+  el('frame').style.setProperty('--split',percent+'%');
+  el('divider').hidden=percent===0 || percent===100;
+  el('left').hidden=percent<15;
+  el('right').hidden=percent>85;
+  el('split').value=percent;
+  pressed('modes',b=>Number(b.dataset.at)===(percent>0 && percent<100?50:percent));
+}
+for(const b of el('locations').children)b.onclick=()=>{site=b.dataset.id;locationButtons()};
+for(const b of el('modes').children)b.onclick=()=>divide(Number(b.dataset.at));
+el('split').oninput=e=>divide(Number(e.target.value));
+locationButtons();divide(50);
+const labels=['主河深潭','半岛浅缘','裸岩陡崖','入湖口'];
+labels.forEach((label,i)=>{
+  const station=i+1, card=document.createElement('article');
+  const title=document.createElement('strong');title.textContent=station+'　'+label;card.append(title);
+  for(const page of ['water','terrain3d']){
+    const name=page==='water'?'水系台':'地形台';
+    const pic=document.createElement('a'), img=document.createElement('img');
+    pic.href=img.src='web/'+page+'-'+station+'.png'; pic.target='_blank';
+    img.alt=name+' · '+label; pic.append(img);card.append(pic);
+    const a=document.createElement('a'); a.target='_blank';
+    a.href='http://127.0.0.1:8677/'+page+'.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station='+station+(page==='water' && (station===1 || station===4)?'&above=1':'');
+    a.textContent='打开'+name+' ↗';card.append(a);
+  }
+  el('sites').append(card);
+});
+</script>
+</html>
