@@ -1,0 +1,69 @@
+"""用原成形配置单独重建 6068 岛 1，保留旧包的世界坐标与岸边相机。"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+import sys
+import tomllib
+
+from register_body3d_web import DEFAULT_OUT, GEN, ROOT, RUN_NAME, register_body3d
+
+OUTPUT = ROOT / "build/island-body-6068-phase1"
+
+
+def main():
+    sys.path.insert(0, str(GEN))
+    import skyisle_gen
+    native = OUTPUT / "native"
+    skyisle_gen.__path__.insert(0, str(native))
+    from skyisle_gen import _core
+    from skyisle_gen.config import _deep_merge
+    from skyisle_gen.island import _node_inputs
+    from skyisle_gen.island.engine import flat_config, inputs, planet_obj
+    from skyisle_gen.pipeline import Context
+
+    record = json.loads((DEFAULT_OUT / "body-generation.json").read_bytes())
+    original = DEFAULT_OUT / "game/groups/6068"
+    group = DEFAULT_OUT / "baseline/groups/6068"
+    review = json.loads((original / "terrain_review.json").read_bytes())
+    if (Path(_core.__file__).parent != native or
+            record["sha256"] != review["source_sha256"] or
+            record["sha256"] != hashlib.sha256((DEFAULT_OUT / "island-1.zib").read_bytes()).hexdigest() or
+            review["island_sha1"] != json.loads((group / "stamp.json").read_bytes())["run"]["island_sha1"] or
+            (original / "watershed/weather.bin").read_bytes() != (group / "watershed/weather.bin").read_bytes()):
+        raise ValueError("原始岛体、测站、群天气或候选内核不匹配")
+    cfg = {}
+    for filename, digest in record["config_sha256"].items():
+        data = (ROOT / filename).read_bytes()
+        if hashlib.sha256(data).hexdigest() != digest:
+            raise ValueError(f"原始参数已改变 {filename}")
+        cfg = _deep_merge(cfg, tomllib.loads(data.decode()))
+    ctx = Context(cfg, 42, GEN / "out/seed42")
+    flat = flat_config(cfg["island"])
+    if {k: len(v) for k, v in flat.items()} != record["merged_config_keys"]:
+        raise ValueError("岛屿输入字段不匹配")
+    body = _core.IslandBody3D.build_from_planet(
+        inputs(ctx, 6068, _node_inputs(ctx, 6068)), planet_obj(ctx), flat, 1, record["threads"])
+    raw = body.serialize_zib1()
+    restored, ms = _core.IslandBody3D.deserialize_zib1(raw)
+    if (restored.seed, restored.node_id, restored.island_id) != (42, 6068, 1):
+        raise ValueError("样板岛身份错误")
+    record.update(bytes=len(raw), sha256=hashlib.sha256(raw).hexdigest(), original_sha256=record["sha256"],
+                  native=_core.__file__, build_seconds=body.build_seconds, decode_ms=ms)
+    path = OUTPUT / "island-1.zib"
+    path.write_bytes(raw)
+    (OUTPUT / "body-generation.json").write_text(json.dumps(record, indent=2), "utf-8")
+    catalog_path = register_body3d(OUTPUT, ctx.out_dir, group, path)
+    catalog = json.loads(catalog_path.read_bytes())
+    run = catalog["runs"][RUN_NAME]
+    for point in review["points"]:
+        point["natural_bed"] = restored.sample_surface(point["x"], point["z"])["ground_y"]
+    run["review"]["points"] = review["points"]
+    run["source_label"] = "河湖连通返工候选 · 原机位"
+    catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2), "utf-8")
+    print(record["sha256"], len(raw), body.build_seconds, ms)
+
+
+if __name__ == "__main__":
+    main()
