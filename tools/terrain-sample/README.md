@@ -258,6 +258,46 @@ $py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
 
 用游戏的 `parse_world_grid` 和 `parse_compact_rivers` 逐群读回六张压缩栅格和六份河表，得到 15,407 条登记河段。全星远景实际读回 8,000 群、16,026 条分档记录。正式游戏目录与这个独立发布目录可分别使用。
 
+### 6068 岛 1 的阶段三地下验收
+
+[本机地形台](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&explode=1&structure=1) · [第④层单看](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&structure=1&layer=4) · [#0 洞厅剖面](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&cavity=0&section=1) · [#36 矿脉](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&cavity=36) · [#41 浮石巨洞](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&cavity=41) · [水系台入湖口](http://127.0.0.1:8675/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station=4&above=1)
+
+[19 张原图和逐项入口](../terrain-view/evidence/6068-phase3/review.html)读取本机 `build/island-body-6068-phase3/web-check/` 下的原始网页截图。截图不随 Git 分发，页面内的在线链接可独立使用。[测量与指纹](../terrain-view/evidence/6068-phase3/acceptance.json)和[水账口径、验证边界](../../docs/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#八阶段三地下地质体验收)随仓库保留。
+
+在地形台右栏选择地下空间。岩溶通路可切到落水漏斗和返泉潭，点“回到地下体”查看廊道。点“过此处剖切”按本体高程窗口看局部，单击切面查岩柱。整岛剖面下点“重新点选 A-B”，在岛上单击两点，完成后自动转向剖面。用“正对剖面”恢复视角。结构放大和剖面垂向倍率分别控制分层示意和切面观察。
+
+#### 从原样板复现阶段三
+
+与阶段二共用原样板、原天气和生成器专用环境，另保留 `build/island-body-6068-phase2/island-1.zib` 作为逐站水账对照。已具备阶段三产物时直接使用下方启动命令。重建前先停止读取该产物的服务。以下命令从项目根开始，只写入独立样板和生成器构建目录，不替换游戏数据。
+
+```powershell
+$python = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
+$sample = Join-Path $PWD "build/island-body-6068-phase3"
+Push-Location extern/skyisle-gen
+try {
+    & $python -B core/build.py --jobs 8 --extension-dir "$sample/native" --test
+    & $python -B ../../tools/terrain-sample/prepare_body3d_rework.py --phase3
+    & $python -B ../../tools/terrain-sample/audit_subsurface.py --report "$sample/underground.json"
+    & $python -B ../../tools/terrain-sample/audit_connections.py --sample $sample --report "$sample/connections.json"
+    & $python -B ../../tools/terrain-sample/audit_water_mesh.py --sample $sample --report "$sample/aperture-mesh.json"
+} finally {
+    Pop-Location
+}
+```
+
+从项目根启动 8675。已在运行时直接打开上方入口。本轮服务使用 `serve-8675` 中同一构建的扩展副本，以免占用 `native`。阶段二仍使用 8674。
+
+```powershell
+$python = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
+$sample = Join-Path $PWD "build/island-body-6068-phase3"
+Push-Location extern/skyisle-gen
+try {
+    & $python -B ../../tools/water-view/serve.py --port 8675 --out "$sample/web" --native-dir "$sample/native" --water-cache "$sample/views-water" --water-sources "$sample/sources.json"
+} finally {
+    Pop-Location
+}
+```
+
 ### 6068 岛 1 的阶段二游戏验收
 
 从项目根运行 `.\tools\terrain-sample\Play-Body3D.cmd --phase2`。用 `Alt+1` 看主河深潭，`Alt+4` 看入湖口，`Alt+3` 看陡崖，`M` 切换地图，`F3` 飞行。脚本省略参数和 Rider 的 F2 入口都保留原包，`--phase1` 仍可打开阶段一。
