@@ -6,9 +6,14 @@
 class PlanetScene : public Expedition {
     GDCLASS(PlanetScene, Expedition)
 
+    ProcessMode prior_mode=PROCESS_MODE_INHERIT;
+    ProcessMode prior_world_mode=PROCESS_MODE_INHERIT;
+    void start_expedition();
+
 protected:
     static void _bind_methods() {}
 
 public:
     void _enter_tree() override;
+    void _ready() override;
 };

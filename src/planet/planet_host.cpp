@@ -1,4 +1,5 @@
 #include "planet_host.h"
+#include <godot_cpp/variant/callable_method_pointer.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -53,6 +54,13 @@ void PlanetHost::_ready() {
     GroupWorld *home = Object::cast_to<GroupWorld>(get_node_or_null(home_path));
     ERR_FAIL_NULL_MSG(home, "PlanetHost 找不到场景里的岛群（home_path）");
     home_id = home->get_instance_id();
+    if (home->is_loading()) home->connect("rebuilt",callable_mp(this,&PlanetHost::register_home),CONNECT_ONE_SHOT);
+    else register_home();
+}
+
+void PlanetHost::register_home() {
+    const auto *home=Object::cast_to<GroupWorld>(ObjectDB::get_instance(home_id));
+    if (!home || !home->is_loaded()) return;
     home_node = home->get_node_id();
     build_docks();
 }

@@ -47,6 +47,7 @@ class PlanetHost : public godot::Node3D, public MapHost {
     mutable godot::ObjectID panel_world_id;
 
     GroupWorld *anchor_world() const;
+    void register_home();
     void build_docks();
     int code_island(int p_node, int p_island) const;
 

@@ -7,6 +7,7 @@ var stations: Array
 var caption: Label
 var package_dir := GROUP
 var started_usec: int
+var paged_package := false
 
 
 func resolve_default_package(args: PackedStringArray) -> String:
@@ -31,6 +32,8 @@ func _enter_tree() -> void:
 	append_package_stations(survey)
 	var group := get_node("../World") as World
 	group.data_dir = package_dir
+	if paged_package:
+		group.async_load = true
 	var provider := get_node("../GroupProvider") as GroupProvider
 	provider.repo_dir = package_dir.get_base_dir()
 	provider.world_dir = ""
@@ -105,6 +108,7 @@ func append_package_stations(survey: Dictionary) -> void:
 			return
 	if replace:
 		stations = extra.duplicate(true)
+		paged_package = int(local.get("zib_version", 0)) == 5
 		return
 	var offsets := {}
 	for update in revised:
@@ -131,6 +135,10 @@ func _ready() -> void:
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	caption.add_theme_constant_override("outline_size", 4)
 	layer.add_child(caption)
+	var world := get_node("../World") as World
+	if paged_package and not world.is_loaded():
+		caption.text = "正在载入岛体和当日水情…"
+		await world.rebuilt
 	caption.text = "地形验收 · 6068 岛 1    " + station_keys()
 
 

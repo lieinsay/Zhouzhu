@@ -274,6 +274,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     std::string edit_blocker(int p_i, int p_j);
 
     void attach_pool();
+    void submit_background_load();
     // 读包、建地形与规划：只碰文件与纯 C++ 的数据，可以在后台线程里做（这时主线程不碰这些成员）
     bool load_data(std::string &r_error);
     // 主线程：材质、径流，然后 loaded

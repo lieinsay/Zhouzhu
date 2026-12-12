@@ -4,6 +4,7 @@
 
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/variant/callable_method_pointer.hpp>
 
 #include "developer/dev_tools.h"
 #include "group_provider.h"
@@ -29,6 +30,28 @@ int origin_dock_for(const String &p_spawn_dir) {
 }
 
 } // namespace
+
+void PlanetScene::_ready() {
+    auto *world=Object::cast_to<GroupWorld>(get_node_or_null("World"));
+    if (!world || !world->is_loading()) {
+        Expedition::_ready();
+        return;
+    }
+    // 岛群挂好前只让加载器运行。角色、船和地图输入必须等码头表及地面同时就绪。
+    prior_mode=get_process_mode();
+    prior_world_mode=world->get_process_mode();
+    set_process_mode(PROCESS_MODE_DISABLED);
+    world->set_process_mode(PROCESS_MODE_ALWAYS);
+    world->connect("rebuilt",callable_mp(this,&PlanetScene::start_expedition),CONNECT_ONE_SHOT);
+}
+
+void PlanetScene::start_expedition() {
+    auto *world=Object::cast_to<GroupWorld>(get_node_or_null("World"));
+    if (!world || !world->is_loaded()) return;
+    world->set_process_mode(prior_world_mode);
+    set_process_mode(prior_mode);
+    Expedition::_ready();
+}
 
 void PlanetScene::_enter_tree() {
     if (Engine::get_singleton()->is_editor_hint()) {

@@ -219,8 +219,20 @@ func run() -> void:
 	var clock := get_node("/root/GameClock") as WorldClock
 	var survey: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(review.package_dir.path_join("terrain_review.json")))
 	probes = survey.probes
-	while water([survey.points[0].x, survey.points[0].z]).is_empty() and Time.get_ticks_usec() - started < 20000000:
+	results.before_deferred_ms=(started-review.started_usec)/1000.
+	results.loading_frames=0
+	results.max_loading_frame_ms=0.
+	var previous := Time.get_ticks_usec()
+	while not world.is_loaded() and Time.get_ticks_usec() - started < 20000000:
 		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		results.loading_frames+=1
+		results.max_loading_frame_ms=maxf(results.max_loading_frame_ms,(now-previous)/1000.)
+		previous=now
+	check(world.is_loaded(),"群包未在限时内就绪")
+	if not world.is_loaded():
+		finish()
+		return
 	check(review.stations.size() == 4 and review.stations == survey.points, "样板未换成含入湖口的四站")
 	check(water([survey.points[0].x, survey.points[0].z]).get("island_body", false), "未加载 1 号岛 ZIB1")
 	if not results.failures.is_empty():
@@ -230,6 +242,8 @@ func run() -> void:
 	results.scene_load_ms = (Time.get_ticks_usec() - review.started_usec) / 1000.0
 	results.native_reference = survey.native_timing
 	var paged := int(survey.get("zib_version", 0)) == 5
+	if paged:
+		check(world.async_load and results.loading_frames>0, "v5 首次进场未让出主线程")
 	var timed_only := OS.get_cmdline_user_args().has("--landings-only")
 	var limit := 50.0 if paged else 180.0
 	for i in survey.points.size():

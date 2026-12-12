@@ -25,6 +25,7 @@
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/projection.hpp>
+#include <godot_cpp/variant/callable_method_pointer.hpp>
 #include <godot_cpp/variant/typed_array.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
@@ -262,6 +263,19 @@ void GroupWorld::attach_pool() {
     lane = 1;
 }
 
+void GroupWorld::submit_background_load() {
+    pool->submit(job_key(JobKind::GROUP_LOAD,0),0.,[this]() -> std::unique_ptr<JobResult> {
+        auto out=std::make_unique<GroupLoadDone>();
+        try {
+            out->ok=load_data(out->error);
+        } catch (const std::exception &e) {
+            out->ok=false;
+            out->error=e.what();
+        }
+        return out;
+    });
+}
+
 void GroupWorld::_ready() {
     if (Engine::get_singleton()->is_editor_hint()) {
         set_process(false);
@@ -274,11 +288,11 @@ void GroupWorld::_ready() {
     if (async_load) {
         // 后台读（Debug 下一群约 1 s，行星计划 P3 量的 2051）：这期间主线程不碰地形这些成员；_process 里等它做完再装
         loading = true;
-        pool->submit(job_key(JobKind::GROUP_LOAD, 0), 0.0, [this]() -> std::unique_ptr<JobResult> {
-            std::unique_ptr<GroupLoadDone> out = std::make_unique<GroupLoadDone>();
-            out->ok = load_data(out->error);
-            return out;
-        });
+        // 场景初始岛群须等 PlanetView 在主线程安装垂向基准，再让后台测量地面。
+        // 流式加入的邻群已有就绪的父节点，仍立即排队。
+        if (auto *parent=get_parent();parent && !parent->is_node_ready() && parent->is_class("PlanetScene"))
+            parent->connect("ready",callable_mp(this,&GroupWorld::submit_background_load),CONNECT_ONE_SHOT);
+        else submit_background_load();
         set_process(true);
         return;
     }
