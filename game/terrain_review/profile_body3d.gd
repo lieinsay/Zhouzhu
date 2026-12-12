@@ -289,4 +289,9 @@ func run() -> void:
 		Input.action_release("move_back")
 		walk.distance_m = start.distance_to(player.global_position)
 		save_result("walk",walk)
+	# 热切站或步行结束时仍可能有后台模型和延迟释放。先让场景正常退树，
+	# 用一个空帧收完退出通知，不把清理耗时计入已落盘的采样窗口。
+	current_scene.queue_free()
+	await process_frame
+	await process_frame
 	quit(0)
