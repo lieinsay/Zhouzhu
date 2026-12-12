@@ -8448,6 +8448,11 @@ void test_island_body_view() {
     std::printf("  覆土与河岸面 %zu，其中河湖岸 %zu，硬拆 %zu\n",soft_faces,channel_faces,flat_soft);
     check(channel_faces>0 && flat_soft==0,"松土坡和河湖岸保留源场平滑法线");
     if (body->alluvial_banks) {
+        const auto urgent=build_tile_mesh(t,lod,leaf,{},true,true);
+        check(urgent.positions==natural.positions && urgent.normals==natural.normals &&
+                urgent.indices==natural.indices && urgent.collision==natural.collision &&
+                urgent.uvs==natural.uvs && urgent.banks==natural.banks,
+                "同步落地与后台贴线切分的顶点、属性、碰撞及索引逐位相同");
         TileMesh at_low=natural;
         update_tile_rain(at_low,IslandBodySources{{1,dry}});
         size_t shore=0,exposed=0,retreat=0;

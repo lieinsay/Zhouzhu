@@ -880,11 +880,18 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                 // 不以直线站间弦或当日可见水宽代替固定岸脚。
                 const double s0=st[i].s_m,s1=st[i+1].s_m;
                 const int count=std::max(1,int(std::ceil((s1-s0)/2.)));
-                auto a=body.bank_lines(code>>16,s0);
+                auto a=body.bank_profile(code>>16,s0);
+                const auto join=[&](const auto &u,const auto &v) {
+                    index_cut({{u[0],u[1]},{v[0],v[1]},source.first,false});
+                };
                 for (int j=1;j<=count;++j) {
-                    const auto next=body.bank_lines(code>>16,j==count ? s1 : s0+(s1-s0)*j/count);
-                    for (size_t k=0;k<a.size();++k) {
-                        index_cut({{a[k][0],a[k][1]},{next[k][0],next[k][1]},source.first,false});
+                    const auto next=body.bank_profile(code>>16,j==count ? s1 : s0+(s1-s0)*j/count);
+                    for (size_t k=0;k<a.lines.size();++k) join(a.lines[k],next.lines[k]);
+                    // 陡坎会窄于一格，即使岸脚和岸肩都入网，横跨陡坎的三角面仍会把
+                    // 平缓台地切成锯齿。按同一横断面函数的实际坡折点继续贴线。
+                    for (int side=0;side<2;++side) {
+                        if (a.count[side]!=next.count[side]) continue;
+                        for (int k=0;k<a.count[side];++k) join(a.slopes[side][k],next.slopes[side][k]);
                     }
                     a=next;
                 }
@@ -896,25 +903,66 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             index_cut({{line[i][0],line[i][2]},{line[i+1][0],line[i+1][2]},source.first,true});
         }
     }
-    // 贴线与规则格共边的交点共用一个属性顶点，避免同一处重复求水位和法线。
-    std::map<std::pair<float,float>,int> bank_vertices;
-    auto body_quad=[&](int r,int c) {
-        if (body_cells.empty() || body_cells[size_t(r)*N+c].empty()) return false;
-        const double x=mesh.origin_x+c*step,z=mesh.origin_z+r*step;
-        const int owner=at(r,c).island;
-        std::vector<finite_grid::Segment> segments;
-        // v3 以连续坡度与覆土混合崖面，不把碰到崖线的整格三角形压成平面法线。
-        bool rock_line=!alluvial(owner);
-        for (size_t id:body_cells[size_t(r)*N+c]) {
-            const auto &line=body_cuts[id];
-            if (line.island!=owner) continue;
-            segments.push_back({{line.a.x,line.a.z},{line.b.x,line.b.z}});
-            // 一个网格内可能同时有深泓线和构造棱，不能把河道贴线切分硬化。
-            rock_line&=line.hard;
+    // 地面紧急加载时按交叉格分配工作量。并行阶段只写各格的局部三角网和
+    // 所在批次的采样缓存，最终以固定行列顺序写入渲染、编辑和碰撞三套索引。
+    using BankKey=std::pair<float,float>;
+    struct CutGrid {
+        int cell;
+        bool rock_line=false;
+        finite_grid::Faces faces;
+        std::vector<const TerrainSample*> samples;
+    };
+    std::vector<int> cut_slots;
+    std::vector<CutGrid> grids;
+    if (!body_cuts.empty()) {
+        cut_slots.resize(N*N,-1);
+        for (int k=0;k<N*N;++k) if (!body_cells[k].empty() && solid(k/N,k%N) && !holed(k/N,k%N)) {
+            cut_slots[k]=int(grids.size());
+            grids.push_back({k});
         }
-        if (segments.empty()) return false;
-        const auto faces=finite_grid::triangulate({x,z,x+step,z+step},segments);
-        if (faces.points.size()==4) return false;
+    }
+    constexpr int batches=64;
+    std::array<std::map<BankKey,TerrainSample>,batches> cache;
+    const auto bake_cuts=[&](int first,int last) {
+        for (int batch=first;batch<last;++batch) {
+            auto &samples=cache[batch];
+            for (size_t index=grids.size()*batch/batches;index<grids.size()*(batch+1)/batches;++index) {
+                auto &grid=grids[index];
+                const int r=grid.cell/N,c=grid.cell%N,owner=at(r,c).island;
+                const double x=mesh.origin_x+c*step,z=mesh.origin_z+r*step;
+                std::vector<finite_grid::Segment> segments;
+                grid.rock_line=!alluvial(owner);
+                for (size_t id:body_cells[grid.cell]) {
+                    const auto &line=body_cuts[id];
+                    if (line.island!=owner) continue;
+                    segments.push_back({{line.a.x,line.a.z},{line.b.x,line.b.z}});
+                    grid.rock_line&=line.hard;
+                }
+                if (segments.empty()) continue;
+                grid.faces=finite_grid::triangulate({x,z,x+step,z+step},segments);
+                for (size_t k=4;k<grid.faces.points.size();++k) {
+                    const auto &p=grid.faces.points[k];
+                    // 在实际提交的 float 局部坐标处求高度和解析法线。
+                    const BankKey key{float(p.x-mesh.origin_x),float(p.z-mesh.origin_z)};
+                    auto entry=samples.try_emplace(key);
+                    if (entry.second) entry.first->second=p_terrain.sample(mesh.origin_x+key.first,mesh.origin_z+key.second,false);
+                    grid.samples.push_back(&entry.first->second);
+                }
+            }
+        }
+    };
+    if (p_parallel_body && leaf && grids.size()>=64) bake_island_body_rows(batches,bake_cuts);
+    else if (!grids.empty()) bake_cuts(0,batches);
+
+    // 贴线与规则格共边的交点共用一个属性顶点。
+    std::map<BankKey,int> bank_vertices;
+    auto body_quad=[&](int r,int c) {
+        if (cut_slots.empty() || cut_slots[r*N+c]<0) return false;
+        const auto &grid=grids[cut_slots[r*N+c]];
+        const auto &faces=grid.faces;
+        if (faces.points.size()<=4) return false;
+        const int owner=at(r,c).island;
+        const bool rock_line=grid.rock_line;
         std::vector<int> ids{top_id[node(r,c)],top_id[node(r,c+1)],top_id[node(r+1,c+1)],top_id[node(r+1,c)]};
         std::vector<uint8_t> exposed;
         if (rock_line) {
@@ -935,7 +983,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                 }
                 shared=&entry.first->second;
             }
-            const auto q=p_terrain.sample(mesh.origin_x+local_x,mesh.origin_z+local_z,false);
+            const auto &q=*grid.samples[k-4];
             if (rock_line) exposed.push_back(q.rockwall>0);
             const auto &n=q.source_surface;
             GroundSeason season;
