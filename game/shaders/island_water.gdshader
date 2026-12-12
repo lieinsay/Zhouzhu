@@ -29,31 +29,68 @@ void vertex() {
 	BINORMAL = planet_visual_normal(flat_pos, BINORMAL);
 }
 
+// 对各自米制波段的平滑随机高度场求梯度。各格的浪峰由邻域共同决定，
+// 避免恒定相位波列在低角度视线下形成横贯整条河的亮带。
+vec2 wave_band(vec2 p, vec2 dir, float wavelength, float pixel, float amplitude) {
+	float fade = 1.0 - smoothstep(0.10, 0.39, pixel / wavelength);
+	if (fade <= 0.0) return vec2(0.0);
+	vec2 side = vec2(-dir.y, dir.x);
+	vec2 q = vec2(2.0 * dot(p, dir), 1.48 * dot(p, side)) / wavelength;
+	ivec2 cell = ivec2(floor(q));
+	vec2 f = fract(q);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	vec2 du = 6.0 * f * (1.0 - f);
+	float a = wx_rand(cell);
+	float b = wx_rand(cell + ivec2(1, 0));
+	float c = wx_rand(cell + ivec2(0, 1));
+	float d = wx_rand(cell + ivec2(1, 1));
+	vec2 grad = du * vec2(mix(b - a, d - c, u.y), mix(c - a, d - b, u.x));
+	return amplitude * fade * (dir * grad.x + side * (0.74 * grad.y));
+}
+
+vec2 wind_waves(vec2 p, vec2 axis, float pixel) {
+	vec2 a = vec2(0.86 * axis.x - 0.51 * axis.y, 0.51 * axis.x + 0.86 * axis.y);
+	vec2 b = vec2(0.63 * axis.x + 0.78 * axis.y, -0.78 * axis.x + 0.63 * axis.y);
+	return wave_band(p, a, 0.30, pixel, 0.046) + wave_band(p, axis, 1.2, pixel, 0.032)
+		+ wave_band(p, b, 3.5, pixel, 0.015);
+}
+
 void fragment() {
+	vec2 footprint = fwidth(v_world);
+	float pixel = max(footprint.x, footprint.y);
 	float gap;
 	vec4 trans = water_transmit(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, gap);
-	float visibility = water_contact_visibility(gap, v_world_scale, VERTEX);
+	float depth = max(0.0, min(v_water.w, trans.a));
+	float shallow = smoothstep(0.0, 0.15, depth);
+	float visibility = water_contact_visibility(gap, v_world_scale, VERTEX) * shallow;
 	if (visibility <= 0.0) discard;
 
-	// 两个相位交叉淡化。静水端位移归零，仍与动水共用世界坐标与世界钟。
-	vec2 current = v_water.xy * (1.0 - v_ice);
-	float amp = water_ripple_fade(v_world.x, v_world.y) * mix(1.0, 0.5, v_water.z) * (1.0 - v_ice);
+	// 水流沿统一网格平流。风只携带表层扰动，不改水动力或湖面高程。
+	float speed = length(wx_wind.xy);
+	vec2 axis = vec2(0.91, 0.41461); // 波基稳定在世界坐标，风向变化由平流矢量承担。
+	vec2 drift = v_water.xy + 0.03 * wx_wind.xy;
 	float a = fract(water_time * 0.5);
 	float b = fract(a + 0.5);
-	vec2 ua = v_world - current * (2.0 * a);
-	vec2 ub = v_world - current * (2.0 * b);
-	vec2 ripple_a = water_ripple_map(ua.x, ua.y, water_time * 0.35, amp).xy;
-	vec2 ripple_b = water_ripple_map(ub.x, ub.y, water_time * 0.35, amp).xy;
-	vec2 slope = 2.0 * mix(ripple_a, ripple_b, abs(2.0 * a - 1.0)) - vec2(1.0);
-	NORMAL_MAP = water_finite_ripple(slope, min(v_water.w, trans.a));
+	vec2 warp = vec2(wx_value(v_world * 0.74), wx_value(v_world * 0.62 + vec2(24.0,7.0))) - 0.5;
+	vec2 water_p = v_world + warp * 0.38;
+	vec2 ra = wind_waves(water_p - 2.0 * a * drift, axis, pixel);
+	vec2 rb = wind_waves(water_p - 2.0 * b * drift, axis, pixel);
+	float motion = max(smoothstep(0.05, 1.0, length(v_water.xy)), smoothstep(0.0, 7.0, speed));
+	vec2 slope = mix(ra, rb, abs(2.0 * a - 1.0)) * mix(0.38, 1.0, motion) * shallow * (1.0 - v_ice);
+	NORMAL_MAP = water_finite_ripple(slope, depth);
 
+	// 近岸斜视的光程仍取真实场景交点。浅滩透出泥沙卵石，深潭用水柱散射补入青碧色。
 	vec3 albedo;
 	vec3 emission;
 	float opacity;
-	water_surface(trans.rgb, SCREEN_UV, water_fresnel(NORMAL, VIEW), albedo, emission, opacity);
+	vec3 transmit = trans.rgb;
+	float fresnel = water_fresnel(NORMAL, VIEW);
+	water_surface(transmit, SCREEN_UV, fresnel, albedo, emission, opacity);
+	vec3 deep = (1.0 - fresnel) * vec3(0.009, 0.132, 0.120) * (vec3(1.0) - transmit) / opacity;
+	albedo = mix(albedo, deep, smoothstep(0.3, 3.8, depth));
 	ALBEDO = mix(albedo, ice_color, v_ice);
 	EMISSION = emission * (1.0 - v_ice);
 	ALPHA = mix(opacity, 1.0, v_ice) * visibility;
-	ROUGHNESS = mix(0.1, 0.3, v_ice);
-	SPECULAR = 0.5;
+	ROUGHNESS = mix(0.16 + 0.065 * motion + 0.055 * (1.0 - shallow), 0.3, v_ice);
+	SPECULAR = 0.36;
 }
