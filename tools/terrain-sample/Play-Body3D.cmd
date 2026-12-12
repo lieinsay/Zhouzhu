@@ -1,6 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0..\.."
+if /i "%~1"=="--visits" goto visits
 set "SAMPLE=island-body-6068"
 if /i "%~1"=="--phase1" set "SAMPLE=island-body-6068-phase1"
 if /i "%~1"=="--phase2" set "SAMPLE=island-body-6068-phase2"
@@ -12,3 +13,8 @@ if not exist "build\%SAMPLE%\game\groups\6068\watershed\island-1.zib" (
     exit /b 1
 )
 "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe" --path game res://terrain_review/terrain_sample.tscn -- "--terrain-package=%PKG%"
+exit /b %errorlevel%
+
+:visits
+"D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe" --path game --script res://terrain_review/paged_visits.gd -- "%CD:\=/%/build/island-body-6068-phase4/visits-v5/play"
+exit /b %errorlevel%

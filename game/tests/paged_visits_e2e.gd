@@ -1,6 +1,6 @@
 extends SceneTree
 ## 从真实开局经 Expedition 跳转。输出必须是独立目录，第二次启动只复核落盘状态。
-const STORY := preload("res://world_seed42.tscn")
+const VISITS := preload("res://terrain_review/paged_visits.gd")
 const LIMIT := 24000000
 const HOME := 6068
 const A := 5760
@@ -216,16 +216,13 @@ func _run() -> void:
 	if not restart and DirAccess.dir_exists_absolute(profile):
 		_fail("拒绝覆盖已有目录")
 		return
-	main = STORY.instantiate() as Expedition
+	main = VISITS.make_world(profile, LIMIT, false)
+	if not main:
+		_fail("未启动分页走访")
+		return
 	provider = main.get_node("GroupProvider")
 	stream = main.get_node("GroupStream")
 	player = main.get_node("Player")
-	provider.world_dir = profile
-	provider.prefetch = false
-	stream.settlements_dir = profile.path_join("settlements")
-	if not provider.enable_paged_visits(LIMIT):
-		_fail("未启动分页走访")
-		return
 	root.add_child(main)
 	current_scene = main
 	data = provider.get_island_data_dir()

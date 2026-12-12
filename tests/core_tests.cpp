@@ -7757,6 +7757,8 @@ void test_dev_manual() {
     check(manual_text.find("Alt+1 到主河深潭")!=std::string::npos &&
           manual_text.find("Alt+4 到入湖口干岸")!=std::string::npos &&
           manual_text.find("固定岸边视角")!=std::string::npos, "ZIB1 独立样板列出深潭、河口与网页跨日复查入口");
+    check(manual_text.find("Play-Body3D.cmd --visits")!=std::string::npos &&
+          manual_text.find("缓存回收保留改地和田地")!=std::string::npos, "独立分页走访档列出启动与存档边界");
     check(manual_text.find("tools/terrain-view/Start-Web.ps1")!=std::string::npos &&
           manual_text.find("测局部出口")!=std::string::npos, "地形调查台提供剖面和局部出口的操作说明");
     check(manual_text.find("tools/terrain-sample/Start-Web.ps1 -Creep")!=std::string::npos &&
