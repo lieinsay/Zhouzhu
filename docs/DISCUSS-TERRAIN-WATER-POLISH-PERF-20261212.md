@@ -1,241 +1,286 @@
-# 地形、河道表现精修与实机性能优化（新问题清单与设计方案）
+# 地形、河道表现精修与实机性能优化：设计方案与执行规范
 
 日期：2026-12-12  
 范围：`seed42-body3d` · 6068 群 1 号岛独立 `ZIB1 v5` 样板（正式 `game/planet/seed42` 继续保持只读不动）  
 承接：[项目长期上下文](PROJECT-CONTEXT.md) · [玩家核心要求总表](DISCUSS-ISLAND-TERRAIN-WATER.md)  
-已封存基线：[阶段一～四返工验收封存记录](DISCUSS-TERRAIN-WATER-REWORK-20261212.md)（仅按需追溯，日常开发无需重复通读）
+已封存基线：[阶段一～四返工验收封存记录](DISCUSS-TERRAIN-WATER-REWORK-20261212.md)（历史实测档案，**新会话无需通读全文**，所有不可退化约束已提炼在本文第 0 节）
 
 ---
 
-## 0. 已验收基线速查卡（一页纸 · 不可退化红线）
+## 0. 已验收基线速查卡（一页纸 · 严禁退化）
 
-2026-12-12，玩家已完成 6068 群 1 号岛阶段一～四的三端及实机整体验收，以下成果作为**已锁定基线**保存，后续优化严禁破坏：
+2026-12-12，玩家已完成 6068 群 1 号岛阶段一～四三端及实机整体验收并封存成果（锁定基线提交：主仓 `39d9a674`、文档收口 `ae38e3e`，生成器 `c4589704`）。新会话开展任何优化均不得破坏以下已通过项：
 
-| 基线维度 | 已验证成果（封存状态） | 不可退化红线 |
+| 已通过维度 | 封存成果摘要 | 不可退化红线 |
 | --- | --- | --- |
-| **水系连通与深潭（阶段一）** | 24 入湖口 + 25 出湖口 × 6 日（72/85/86/87/94/177）0 干断、0 逆坡；主河 Reach 1 深潭六日深 3.048～3.873 m，第 72 天河口最小水深 0.368 m；河湖统一为单张水体网格与 `island_water.gdshader`；M 地图与网页三端误差 < 1 mm | 严禁出现入/出湖口干断、水位逆升、深潭截断或河湖拼接硬黑线 |
-| **冲积岸坡与岛缘（阶段二）** | 不对称冲积断面（土质凹岸中位 30.61°、基岩凹岸 61.40°、凸岸点坝 8.42°）；地表与浮石底壳共边焊接；消除搓衣板条带、雨天莫尔纹与充气垫水纹；三层雨天积水契约落地 | 守住正向地貌因果（不造假水/假河宽）与雨天三层契约（≥8 cm 真水面 / 0.5～6 cm Shader 浅洼 / <2 mm 坡面湿润） |
-| **五层地质与地下空腔（阶段三）** | 五层完整实心体（含第 ④ 层蛇纹岩透镜）支持真实 1:1 / 结构放大双模式；通用成因 36 暗河 + 36 支洞 + 5 矿脉 + 8 浮石多腔，0 硬编码（已盲测岛 2/3 泛化）；暗河分流返泉水账残差 ≤ 8.88e-16 m³/s；矿脉/浮石 0 穿模 | 严禁对任何群号/岛号/坐标硬编码；保持三组种子（42/7/2026）`check` 0 硬项 0 软项 0 报警 |
-| **分页、瞬移与全星容量（阶段四）** | `ZIB1 v5` 无损分页（2,053,513 B，首读 1,003,838 B），严格走 Godot `FileAccess` 兼容 PCK；80 m 完整碰撞同步瞬移 16.8～47.9 ms（全 < 50 ms）；普通群进程内 v5 按需生成 + `VisitCache` FIFO 淘汰（800 MB 常驻 + 256 MB 暂存）+ Zstd 改地存档，整星外推 4.48～5.20 GB（< 10 GB） | 保持 `game/planet/seed42` 零改动；80 m 同步瞬移 ≤ 50 ms；跨群淘汰/重建/重启存档 100% 复原；整星预算稳守 5～10 GB |
+| **水系连通与深潭（阶段一）** | 24 入湖口 + 25 出湖口 × 6 日（72/85/86/87/94/177）0 干断、0 逆坡；主河 Reach 1 深潭六日深 3.048～3.873 m，第 72 天河口最小水深 0.368 m；河湖统一为单张索引水网与 `island_water.gdshader`；三端（网页/游戏/M 地图）水深误差 < 1 mm | 0 干断、0 逆坡、0 深潭截断、0 河湖硬黑线；三端读数误差 < 1 mm |
+| **冲积岸坡与岛缘（阶段二）** | 不对称冲积岸坡（土质凹岸中位 30.61°、基岩凹岸 61.40°、凸岸点坝 8.42°）；地表与浮石底壳共边焊接；消除搓衣板条带、雨天莫尔纹与充气垫水纹；雨天三层积水契约落地 | 严守正向地貌因果（不造假水/假河宽）与雨天三层契约（≥8 cm 真水面 / 0.5～6 cm Shader 浅洼 / <2 mm 坡面湿润） |
+| **五层地质与地下空腔（阶段三）** | 五层完整实心体（含第 ④ 层蛇纹岩透镜）支持真实 1:1 / 结构放大双模式；通用成因 36 暗河 + 36 支洞 + 5 矿脉 + 8 浮石多腔，0 硬编码；暗河分流返泉水账残差 ≤ 8.88e-16 m³/s；矿脉/浮石 0 穿模 | 严禁对任何群号/岛号/坐标/实体号硬编码；三组种子（42/7/2026）`check` 维持 0 硬项 0 软项 0 报警 |
+| **分页、瞬移与全星容量（阶段四）** | `ZIB1 v5` 无损分页（2,053,513 B，首读 1,003,838 B），严格走 Godot `FileAccess`；80 m 完整碰撞同步瞬移 16.8～47.9 ms；普通群进程内 v5 按需生成 + `VisitCache` FIFO 淘汰（800 MB 常驻 + 256 MB 暂存）+ Zstd 改地存档，整星外推 4.48～5.20 GB | 正式 `game/planet/seed42` 零改动；80 m 同步瞬移 ≤ 50 ms（384/384 物理射线命中）；跨群淘汰/重建/重启存档 100% 复原；整星预算稳守 5～10 GB |
 
-**当前基线复核入口**（锁定基线提交：主仓 `39d9a674`，生成器 `c4589704`）：
-- 网页双台：`http://127.0.0.1:8676/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station=4&above=1` 与 `http://127.0.0.1:8676/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000`
+**当前复核入口**：
+- 网页服务（`8676`）：`http://127.0.0.1:8676/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station=4&above=1` · `http://127.0.0.1:8676/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000`
 - 游戏样板：`.\tools\terrain-sample\Play-Body3D.cmd --phase4`（`Alt+1～4` 切站，`F3` 飞行，`M` 地图，`F6` 调天气/时间）
 - 独立走访：`.\tools\terrain-sample\Play-Body3D.cmd --visits`（`F2 -> 行星 -> 选群 -> T`）
 
 ---
 
-## 一、本轮状态划分（已定 / 待确认 / 待验证）
+## 一、新会话执行规范（硬性守则）
 
-- **用户已定（本轮必须解决）**：
-  1. 彻底消除在水系网页服务与游戏实机**双端共现的突兀多边形折线边缘**；
-  2. 全面优化当前地形、河道、水体与周边场景中**残留的细微碎片化与僵硬感**；
-  3. 解决样板岛实机游玩时**明显的掉帧与卡顿**问题；
-  4. 继续只作用于独立样板与通用引擎/生成器管线，正式 `game/planet/seed42` 保持只读，不扩岛（等 6068 岛 1 表现与帧率彻底打磨过关后再推进扩岛或默认路由切换）。
-- **仍在讨论 / 待确认**：
-  - 游戏实机日常试玩是否同步提供一档 `RelWithDebInfo`（保留 PDB 断点信息且对 `zhouzhu` 开启 `/O2`，彻底消除 MSVC Debug `/Od` + 迭代器检查的数倍 CPU 开销），或维持 Debug 同时把核心流式/渲染开销压到 60 FPS；
-  - 远景树木阴影距离（如仅保留相机 `200～250 m` 内投射阴影，与太阳 `directional_shadow_max_distance` 匹配）与水体远景 LOD 降档半径（如 0～512 m 精绘 / 512～1500 m 中档 / 1500～4000 m 粗档）的视觉平衡点。
-- **待验证**：
-  - 去除 16 m 湖盆硬掩码阶梯后，30 座湖泊的库容曲线、泄流鞍部阻隔与六日水账是否保持零串湖、零超高、零干断；
-  - 实机优化后的真实可见窗口帧率（目标 ≥ 60 FPS 稳态、移动/切站 0 次明显卡顿）与同机位对比截图。
+新会话开工前须先核对仓库根目录 `AGENTS.md`、`docs/BUILD-RIDER.md` 与 `.agents/skills/zhouzhu-coding/SKILL.md`，并严格遵守以下 9 条项目与工程规范：
 
----
-
-## 二、全面排查发现的新问题清单（实测证据 + 底层根因）
-
-本清单基于对 `8676` 水系台/地形台 6 组近中景实拍、阶段二/四同源 8 组游戏实机截图、阶段四无头 Godot 实测采集，以及生成器/游戏 C++ 与着色器逐行溯源得出。
-
-### 专题 A：突兀的多边形折线与锯齿边缘（网页 + 游戏双端复现）
-
-#### A1 [P0 · 首要元凶] 湖盆 16 m 二值栅格掩码把水面“直角阶梯一刀切”
-- **现象（双端共现）**：
-  - 在 `8676` 水系台 `station=4&above=1`（河段 2 入湖 25，第 85 天）湖湾北岸，水面出现极其突兀的**直角矩形台阶缺口**；
-  - 对 `build/island-body-6068-phase4/island-1.zib` 在 `station=4` 周围 `300 × 300 m` 以 `2 m` 步长实测探针：**检出 86 处 2 m 内水深骤降 > 0.25 m 的垂直水崖**！例如：
-    - `x = 23367.9, z = -34747.9 .. -34727.9`：深度由 `0.555 m` 直接断崖归零；
-    - `x = 23383.9, z = -34725.9 .. -34699.9`：地面 `1125.95 m`、湖面 `1126.82 m`（真实水深高达 **`0.871 m`**），向西 2 m 瞬间跌到 **`0.000 m`**；
-    - 两段断崖的 X 间距精确等于 **`23383.9 - 23367.9 = 16.0 m`**！
-- **精确根因**：
-  - `extern/skyisle-gen/core/include/skyisle/island/island_body_3d.hpp:136` 定义 `basin_step_m = 16.0`；
-  - `extern/skyisle-gen/core/src/island/island_body_lake.cpp:29-37` 的 `outside_lake_basin(lk, x, z)` 在 `16 m × 16 m` 轴对齐方格上做**最近邻 `lround` 二值硬查**；
-  - `island_body_lake.cpp:39-44, 98-100, 389-391, 423-425` 中，一旦连通场或射线跨入 `exterior == true` 的 16 m 格（`crosses_basin_edge`），`lake_access_head` 立刻将可达水头拉死为干壁（`natural_flood_ceiling_m() + 2.0`）；叠加 `island_body_3d.cpp:3947-3948, 4797` 的二值截断，导致湖面在平缓湖湾里被 `16 m` 方格像素轮廓直接斩成直角阶梯！
-  - 游戏侧 `src/terrain/island_body_view.cpp:715-724` 调用同一 `evaluate_continuous_water()` 并对 `depth = 0` 做 12 步毫米级二分，反而把这条 `16 m` 轴对齐直角台阶描绘得无比锋利，于是**网页和游戏实机同时暴露出突兀的直角多边形边缘**。
-
-#### A2 [P0] 游戏实机近岸水陆交界呈“直尺切线”，中景地形/水面网格分辨率脱节
-- **现象**：
-  - 游戏实机 `pool-day72.png` / `pool-day87.png` 前景左下至右下的水陆接触线是一条**毫无微起伏、刀切般的硬折直线**，贴近观察能清晰看出 2 m 网格折段；
-  - 远离主角 `~250～350 m` 后，中景河岸与湖岸的水陆交界出现锯齿折角或局部穿插。
-- **精确根因**：
-  1. `src/terrain/island_body_view.cpp:581, 696-746`：水面仅在 **`2 m` 轴对齐网格**上对 `depth = 0` 做线性边求交裁剪，弯曲河岸自然切出 2 m 直线弦；
-  2. `src/terrain/terrain_tile.cpp:925-945`：地形贴线切分（`bank_profile` 五线 + 坡折线）**仅在 `step <= 4 m`（最近两级 LOD）开启**，且沿河按 `2 m` 弦直连；一旦地块降到 `step >= 8 m`，贴线退化为仅切单条中线，粗糙的 8/16/32 m 地形三角面与仍为 2 m 的精细水面相交，交线必然出现明显折线和锯齿；
-  3. `game/shaders/island_water.gdshader:64`（`shallow = smoothstep(0.0, 0.15, depth)`）与 `game/shaders/ground.gdshader:158`（`wet_bank = smoothstep(-0.45, -0.15, d)`）均直接消费 2 m 顶点线性插值的 `depth` / `d`，**没有任何亚米级微地形/毛细噪波扰动或浅缘软化**，把网格折线 1:1 暴露在画面上。
-
-#### A3 [P0] 水系网页（`water.html`）与地形台（`terrain3d.html`）河岸三角锯齿、折纸着色与硬折等高线
-- **现象**：
-  - `water.html` `station=1&above=1`：S 形深潭两岸排满明暗交替的**锯齿三角楔面**，河弯折角僵硬，下端窄口进入下游水潭处有硬拐切口；
-  - `water.html` `station=3`（裸岩陡崖）：满屏低模折纸三角面，坡面可见长条平行斜向网格脊线；
-  - `water.html` `station=2`（非凸湖岸）：岸边可见断续的**虚线状细缝**（水陆深度共面冲突）与轻度折线弧段；
-  - `terrain3d.html` `station=1 / 4`：青色河槽与土黄漫滩边界呈明显 `3～5 m` **三角锯齿**，河槽内部有明暗块斑，黑色自适应等高线在 20 m 尺度下呈僵硬多边形折线；全岛海岸线放大后呈粗折线段。
-- **精确根因**：
-  1. `extern/skyisle-gen/skyisle_gen/web/static/water.js:350`：地形法线使用 `normalize(cross(dFdx(pos), dFdy(pos)))`（逐三角面硬件平面法线），直接导致 `station=1/3` 出现严重折纸感与河岸三角明暗锯齿；
-  2. `extern/skyisle-gen/core/src/island/island_body_views.cpp:531-571, 830-860`：河道 7 条护肩流线仅中线（`lane == 0`）补了 1 个中点，其余 6 条岸线直接按站间直线弦连接；且第 856 行 `if (cs.constrain && !detail)` 在细区关闭了约束边，导致空圆剖分直接跨岸斜切，河岸与地貌分类边产生 `3.25～4.5 m` 锯齿；
-  3. `island_body_views.cpp:370` 外海岸线按 `gs = 25 m` Marching-Squares 抽取；`island_body_3d.cpp:3470` 湖岸环按 `gs = 10～28 m` 抽取；`terrain3d.js` 地貌分类依赖逐顶点离散标签/粗三角插值，未在片元级按连续场或细岸约束平滑边界；`water.js` 水陆零深交界缺少轻微深度偏移/软淡出，引发 `station=2` 虚线缝。
+1. **分支与提交纪律**：
+   - 主项目直接在 `main` 工作，生成器子模块核对当前分支（不擅自切旧分支）；
+   - 按独立可验证的功能/修复做**原子本地提交**（中文标题与正文），**不推送远端**，不夹带无关改动；
+   - 严禁修改正式 `game/planet/seed42/`（每次阶段验收必须校验 `git status --porcelain -- game/planet/seed42` 为空）。
+2. **隔离样板目录与端口**：
+   - 本轮新样板产物写入独立目录 `build/island-body-6068-phase5/`（保留 `phase1～phase4` 只读以便同机位对比），新网页验收服务绑定本机 **`127.0.0.1:8677`**（禁止绑定 `0.0.0.0`），并同步更新 `tools/terrain-sample/Play-Body3D.cmd` 新增 `--phase5` 入口（不破坏 `--phase1/--phase2/--phase4/--visits`）。
+3. **成因诚实与反硬编码红线**：
+   - 生成器管数据成因与源几何，游戏管还原与渲染；严禁为了消除折线在游戏端伪造水位/河宽或把真地形抹平成圆球；
+   - 严禁针对 `node == 6068`、`island == 1`、`lake == 25`、特定坐标区间或站点编号写特判逻辑；所有修复必须基于通用几何/水文规则并在未见岛屿（如 6068 岛 2、岛 3）上同样生效。
+4. **编译与环境规范（Windows Rider 配置）**：
+   - C++ 主扩展构建复用 Visual Studio 2022 MSVC x64 `vcvars64.bat` + Ninja + `cmake-build-debug`（核对 `cmake-build-debug/CMakeFiles/rules.ninja` 的 `msvc_deps_prefix` 与 `VSLANG` 一致，中文前缀设 `VSLANG=2052`）；
+   - 生成器 Python 严格使用 `%LOCALAPPDATA%\venvs\skyisle\Scripts\python.exe`，不修改公用 Python 环境，不引入 `scipy/networkx/pandas`；
+   - 严禁终止用户已打开的 Rider / Godot / Python 服务进程，不要与并发构建写同一目录。
+5. **PCK 与编码红线**：
+   - 所有 `res://` 路径读写必须走 Godot `FileAccess` / `DirAccess`，禁止假设 `globalize_path` 可用标准库文件 API 访问 PCK 内资源；
+   - MSVC 保持 `/utf-8`，C++ 中文字符串使用 `U"..."` 或 `String::utf8(...)`；若新增开发者调试开关或按键，同步更新 `src/developer/dev_manual.cpp` 并通过 `test_dev_manual`。
+6. **无头与离屏验证规范**：
+   - 游戏回归、性能探针优先无头顺序运行（带超时与退出码）；实机同机位画质对比使用既有屏外 GPU 拍摄管线（`verify_body3d_game.py --banks` 同架构），**未经用户明确同意不得擅自弹出可见游戏窗口**；
+   - 视觉对照必须覆盖实际开局暴雨（第 85 天）、久旱（第 72 天）、退水（第 94 天）与涨水（第 86/87 天），禁止挑选有利流量单日摆拍。
+7. **数据格式兼容约束**：
+   - 优先保持 `ZIB1 v5` 二进制格式向后兼容（`island_body_lake.cpp` 对 `basin.exterior` 的成因修复与水头放宽均无需改动 `ZIB1 v5` 字节布局！）；若任何子功能确需新增持久化字段，必须保留 v1～v5 无损读取且提供逐字节往返单测。
+8. **性能基准实测口径**：
+   - 性能验收必须同时提交两套可复现口径：① **无头结构与 CPU 账单**（总三角面、总 Draw Calls、阴影投射节点数、`CollisionShape3D` 数、稳态 CPU `p50/p95`、切站/漫游单帧峰值 `max_ms` 及 `StreamMeter` 分项）；② **屏外/实机 GPU 帧时间**（1440×810 生产渲染器在暴雨第 85 天与晴天第 94 天 `Alt+1` / `Alt+4` 连续 120 帧渲染耗时 `p50/p95/max` 及等效 FPS）。
+9. **文档与证据留档**：
+   - 阶段证据写入 `tools/terrain-view/evidence/6068-phase5/`（JSON 量化账单 + 同机位对比页 `compare.html` + 网页原图），每完成一个阶段在本文件末尾追加该阶段实测结果与未完成边界，等待用户验收后再进下一阶段。
 
 ---
 
-### 专题 B：地形、河道与场景表现的细微碎片化与僵硬感
+## 二、问题全景与已核实根因（实测基线）
 
-#### B1 [P1] 雨天浅雨洼像“灰蓝硬边贴纸”，雨丝粗白僵硬
-- **现象**：`inlet-day85/87/94.png`、`pool-day87.png` 中，地面浅水洼边缘偏锐利、像贴在泥草上的灰蓝剪纸片（晴天第 94 天残留小洼尤其突兀）；雨丝像一根根粗硬发白的塑料棍。
-- **根因**：
-  - `game/shaders/ground.gdshader:49-51, 212-215`：`puddle_cover` 仅用 `5 mm` 窄区间（`smoothstep(0.005, 0.010 + aa, depth)`）硬切，且在 `puddle` 内部粗糙度由 `0.64` 骤跌至 `0.095`，缺少外围“湿润过渡晕圈（潮泥低糙过渡带）”；
-  - `src/environment/atmosphere.cpp:62, 118`：雨丝为交叉双面条（半宽 `w = 0.012 m`、全长 `0.90 m`、6,000 粒子），缺乏两端渐隐、视角淡化与柔和半透材质。
+本轮聚焦三大专题，所有根因均已在 `8676` 网页实拍、阶段二/四游戏原图与无头 Godot 实测中逐行定位：
 
-#### B2 [P1] 河岸带仍偏“等宽条带感”，开阔漫滩/草坡缺乏微地形层次与近景质感
-- **现象**：`pool-day72.png` 右岸砂砾斜坡与草坡分界线略显规整均一；`inlet-day94.png` 近景绿地像光滑模糊的绿塑胶板，缺少碎草、土块与微凹凸光影层次。
-- **根因**：
-  - `src/terrain/world_terrain.cpp:96, 318` 与 `game/shaders/ground.gdshader:167-174`：河滩砂砾权重（`drawdown` / `bar`）由解析横断面平滑给出，着色器虽有 `5.7 m / 0.67 m` 噪波，但未在 `bar` 过渡带引入多尺度斑驳侵蚀与近景微法线扰动（当前 `ground.gdshader` 除雨洼外**完全没有写入 `NORMAL_MAP` 或法线扰动**，近景全靠平滑顶点法线 + 纯反照率染色，必然显得像光滑塑料！）；
-  - `extern/skyisle-gen/core/src/island/island_body_banks.hpp:41-52`：`terrace()` 微起伏仅叠加 3 组规则正弦波，在宽阔平滩易出现微弱周期感，可增加相位域扭曲（domain warp）使其更自然有机。
+### 专题 A：水系网页与游戏实机共现的“突兀多边形折线边缘”
 
-#### B3 [P1] 凹岸陡坎细微明暗条纹、远岛直棱分带与树冠棋盘点阵
-- **现象**：
-  - `pool-day72.png` 左上弯道陡坎表面仍有细微等距明暗竖纹（2 m 网格跨过陡坡局部曲率极值时的三角形剖分韵律）；
-  - `inlet-day94.png` 远处浮空岛崖壁仍可见大段平直柱状折棱及上浅下深两条平直色带分界；
-  - `pool-day87.png` 右上落叶阔叶树因 `scatter.gdshader:94` 在季节叶量 `< 1` 时用 4×4 Bayer 规则点阵丢像素，呈现明显网格纱窗噪点。
-- **根因**：
-  - `src/terrain/terrain_tile.cpp:1073-1088` 网格对角线虽已自适应，但陡坎内 `body_cuts` 跨站分段与相邻未切格在 2 m 跨度上法线插值仍有轻微跳变；
-  - 远景岛群（`far_group_mesh` / `far_group.gdshader`）崖顶到崖脚垂直分段少且顶点色缺乏水平噪波打散；
-  - `game/shaders/scatter.gdshader:89-96` 使用固定屏幕空间 4×4 Bayer 矩阵做距离淡出与落叶裁剪。
+| 编号 | 级别 | 现象（实拍核实） | 精确底层根因 |
+| --- | :---: | --- | --- |
+| **A1** | **P0** | `8676` `station=4&above=1` 湖湾北岸出现直角矩形缺口；`island-1.zib` 在 `station=4` 周围 300×300 m 按 2 m 扫描检出 **86 处 2 m 内水深骤降 > 0.25 m 的垂直水崖**（例如 `x=23367.9` 与 `x=23383.9` 两道精确相距 **`16.0 m`**，真实水深 **`0.871 m`** 向西 2 m 瞬间跌为 **`0.000 m`**）；游戏实机同位置因毫秒级二分裁剪而把该直角台阶刻画得更锋利 | `extern/skyisle-gen/core/src/island/island_body_3d.cpp:1891-1906, 1929-1930` 用粗糙 100 m 六角格的 `nearest_hex` 流域归属直接栅格化为 `16 m` 二值掩码 `lake.basin.exterior`；随后 `island_body_lake.cpp:29-44, 98-100, 389-391, 423-425` 与 `island_body_3d.cpp:3948, 4797` 在跨入 `exterior==1` 格时立即触发 `crosses_basin_edge` 强制拉死水头，把本应顺连续地形自然延伸的低洼湖湾按 `16 m` 方格直角斩断 |
+| **A2** | **P0** | 游戏实机 `pool-day72/87.png` 前景水陆接触线像直尺切出的硬折线；距离相机 > 250 m 的中景河湖岸线出现锯齿穿插 | ① `src/terrain/island_body_view.cpp:581, 696-746` 在 `2 m` 轴对齐方格线性裁 `depth=0`；② `src/terrain/terrain_tile.cpp:925-945` 仅 `step≤4 m` 切河岸 5 线且按 2 m 弦直连，`step≥8 m` 退回单中线，粗地形与 2 m 细水面穿插；③ `game/shaders/island_water.gdshader:64` 与 `ground.gdshader:158` 直接消费 2 m 顶点线性插值水深，无亚米级微破形与毛细浸润噪波 |
+| **A3** | **P0** | `water.html` `station=1` 河岸成排三角锯齿、`station=3` 满屏折纸三角面、`station=2` 岸边虚线细缝；`terrain3d.html` `station=1/4` 青/橙分类边 3～5 m 锯齿 + 20 m 硬折等高线 + 25 m 粗海岸折线 | ① `water.js:350` 地形用硬件平面法线 `cross(dFdx(pos), dFdy(pos))`；② `island_body_views.cpp:531-571` 6 道河岸流线直连站间弦、L856 细区 `!detail` 关闭约束边致空圆跨岸斜切、L370 海岸 25 m 步长、`island_body_3d.cpp:3470` 湖岸 10～28 m 步长；③ `water.js` 零深水陆共面缺偏移与软边；④ `terrain3d.js` 分类边与等高线受粗背景三角制约 |
 
-#### B4 [P2] 验收台留档细节（低优先级顺手收口）
-- `water.html`：`station=2/3` 补齐「岸边平视 / 局部俯瞰 / 看裸床」按钮；3 号与 7 号主河流域区分色相；左键探针支持画布显示水深与关闭按钮；左下角比例尺加半透暗底衬。
-- `terrain3d.html`：高倍率局部剖面提升边缘反走样；窄视口（~1000 px）避免剖切提示与底栏文字重叠。
+### 专题 B：表现层细微碎片化与僵硬感
 
----
+| 编号 | 级别 | 现象 | 精确底层根因 |
+| --- | :---: | --- | --- |
+| **B1** | **P1** | `inlet-day85/87/94.png` 浅雨洼像硬边灰蓝贴纸（晴天残留更突兀）；`pool-day87.png` 雨丝像粗白塑料棍 | `ground.gdshader:49-51, 212-215` 仅 5 mm 窄过渡（`0.005..0.010`）且糙度从 0.64 骤降 0.095、缺外圈潮泥带；`atmosphere.cpp:62, 118` 雨丝半宽 `0.012 m`、长 `0.9 m` 纯白硬条（6,000 粒子） |
+| **B2** | **P1** | `pool-day72.png` 右岸砂砾与草坡界线偏等宽规整；`inlet-day94.png` 草滩像光滑塑料板 | `ground.gdshader` 除雨洼外**零微法线扰动**（无 `NORMAL_MAP`），砂砾过渡缺多尺度斑驳破形；`island_body_banks.hpp:41-52` `terrace()` 仅 3 组规则正弦波 |
+| **B3** | **P1** | 深潭左岸陡坎细微竖纹；`inlet-day94.png` 远岛直柱状折棱与水平双色带；`pool-day87.png` 阔叶树冠 4×4 网格点阵 | `terrain_tile.cpp` 陡坎 2 m 跨格插值韵律；远景岛群崖壁缺岩层扰动；`scatter.gdshader:89-96` 使用规则 4×4 Bayer 矩阵做距离淡出与落叶裁剪 |
+| **B4** | **P2** | 验收台留档小瑕疵 | `water.html` `station=2/3` 缺快捷视角按钮、3/7 号流域撞色、探针无水深/关闭按钮、比例尺缺暗底衬；`terrain3d.html` 窄视口提示重叠 |
 
-### 专题 C：样板岛实机掉帧与卡顿全面诊断（实测数据驱动）
+### 专题 C：样板岛实机掉帧与卡顿（阶段四无头实测账单）
 
-我们在 `build/island-body-6068-phase4` 上对 `terrain_sample.tscn` 做了无头稳态与切站实测（`Alt+1 主河深潭`、`Alt+4 入湖口`），采集到的真实负载**远超常规 60 FPS 预算**：
+在 `build/island-body-6068-phase4` `Alt+1` 稳态采集（尚有 68 个后台任务排队中）：
 
-#### 实测现场账单（`Alt+1` 稳态，尚未等完剩余 68 个后台排队任务）
-
-| 子系统 | 节点 / Draw Calls | 投射阴影节点 | 三角形总数 | 单节点峰值 | 关键异常 |
+| 子系统 | Draw Calls / 节点 | 阴影投射节点 | 三角形总数 | 单节点峰值 | 实测异常与代码定位 |
 | --- | ---: | ---: | ---: | ---: | --- |
-| **散布植被（`ScatterStream`）** | **1,254** (`MultiMesh`) | **686** | **15,096,168** | — | **1510 万三角面**；136,015 实例；细模+低模双挂同开阴影；全片元 `discard` 破坏 Early-Z |
-| **地形地块（`Tile_*`）** | **166** | **166** | **2,215,554** | **68,012** 面 | `body_cuts` 使单块面数膨胀 5～8×；9 km 内 166 块全开阴影（太阳阴影仅 500 m）；`6,448` 个碎片碰撞体 |
-| **水体分块（`River_*`）** | **58**（+68 排队中） | 0 | **452,433+** | **32,292** 面 | **零距离 LOD**（4 km 内全按 2 m / 4 m 建网）；全开 `SCREEN_TEXTURE + DEPTH_TEXTURE + cull_disabled + depth_draw_always` |
-| **合计 GPU 提交** | **~1,478+** | **852** | **~17,764,155+** | — | 另含 6,000 雨丝粒子、天光/雾与 Forward+ 4 级阴影级联 |
-| **无头纯 CPU 耗时（零 GPU）** | — | — | — | 尖峰 **300.7 ms** | 静止稳态 CPU 已达 **`p50 = 6.90 ms / p95 = 10.44 ms`**；切站 `villages` 单帧冻结 **289.04 ms**，`tiles` 连续 150 帧耗 **4.7～6.7 ms/帧** |
-
-#### 四大根因剖析
-
-1. **C1 [P0 · 帧率第一杀手] 散布系统提交 1,510 万三角面 + 1,254 Draw Calls + 686 阴影投射 + `discard` 废掉 Early-Z**：
-   - `src/resources/scatter_stream.cpp:677-690`：每个近景树块（`radius = 900 m`，共 184 块）同时为每种树创建**细模 + 低模两套 `MultiMeshInstance3D` 且全部 `SHADOW_CASTING_SETTING_ON`**，哪怕该块距相机 600 m 已完全在细模淡出范围外，仍每帧走主通道 + 阴影通道顶点提交（全靠顶点着色器缩成 `vec3(0.0)` 丢弃，既没设 `visibility_range_begin/end`，也没随距离关阴影！）；
-   - `game/shaders/scatter.gdshader:89-96`：几乎所有树、灌丛、芦苇、远林片元都在执行 `discard`（4×4 Bayer 抖动），在 Forward+ 下**彻底禁用 GPU 硬件 Early-Z 深度预通剔除**，导致严重像素重绘与 Alpha-Test 阴影开销；且第 81 行对每片树叶顶点求 `inverse(mat3(MODEL_MATRIX))`！
-   - `scatter_stream.h:65-67`：`radius = 900 m` 产生 184 个小块 × 6～12 材质类 ≈ 1,254 个独立 Draw Call，缺少块合并或按距离剔除细模。
-
-2. **C2 [P0 · 帧率第二杀手] 地形 222 万面膨胀 + 166 块全投阴影 + 重片元 `ground.gdshader`**：
-   - `src/terrain/terrain_tile.cpp:925-951, 989`：对 `step <= 4 m` 的地块沿每条河段每 2 m 注入 5 条河岸线 + 多条陡坎/点坝坡折线，单块 `64 × 64` 网格（基准 8,192 面）被切分膨胀至 **41,752～68,012 面**（8× 膨胀！）；且第 166 块直到 `FAR_MODE_M = 9000 m` 才关闭阴影（`world.cpp:66, 1842`），而太阳阴影实际仅画 **`500 m`**（`world_seed42.tscn` `directional_shadow_max_distance = 500.0`），平白把 500 m～9 km 间的上百万面送进阴影裁剪与遍历！
-   - `game/shaders/ground.gdshader:70-108, 129-190`：近景砂砾岸每像素执行 **3×3 9 次 Voronoi 循环（`shore_gravel`）**，叠加三平面石纹（3 采样）+ 其余 4 贴图 + 10+ 次 `wx_value` 噪波 + 浅雨洼 + 2× 雨滴环，片元 ALU 与寄存器压力极高。
-
-3. **C3 [P0 · 帧率第三杀手] 水体零距离 LOD（4 km 内全按 2 m / 4 m 精绘）+ 昂贵透明水着色器**：
-   - `src/world/world.h:225` `river_radius = 4000.0`（卸到 5000 m 才拆），`src/terrain/island_body_view.cpp:581, 847` 深湖止步 `4 m`、河岸全 `2 m`，**3.5 km 外的水块与脚边 5 m 的水块同等 2 m 精细度**！
-   - `game/shaders/island_water.gdshader:4, 51-95`：全距离开启 `cull_disabled` + `depth_draw_always` + `hint_screen_texture` + `hint_depth_texture` + 6 层 `wave_band`（24 次哈希）+ 双相位流场平流；中远景（> 300 m）像素早已分辨不出 0.3 m / 1.2 m 波纹，却仍在为几十万个 2 m 微三角面反复触发全套采样与分支。
-
-4. **C4 [P0 · 卡顿尖峰与高 CPU 基底] 289 ms 村落冻结 + 6,448 个碎片碰撞体 + 每帧重传纹理 + Debug `/Od`**：
-   - **289 ms 冻结**：`SiteStream::refresh_villages`（`src/settlement/site_stream.cpp:394, 447`）在主线程同步 `build_village()`，单帧卡死 289 ms；
-   - **6,448 个 `CollisionShape3D`**：`src/world/world.cpp:1424-1447` 为每块未编辑叶块预先切出 **65 个独立 `ConcavePolygonShape3D`（16 m 槽）**，100 块叶块即往物理世界塞入 6,500 个凹多边形 BVH，既拖慢 Godot 物理宽相查询，又让 `adopt_ready_tiles` 在切站后连续 150 帧顶着预算跑（累计 425 ms）；
-   - **每帧无条件传图**：`GroupWorld::update_shading()`（`src/world/world.cpp:484-508`）每帧分配 `PackedByteArray`、新建 `Image` 并调用 `elev_texture->update()`，即使历日仅推进微秒级（实际海拔表几乎无变化）；
-   - **Debug `/Od` 开销**：`CMakeLists.txt:68-73` 仅对 `skyisle_core`/`zhouzhu_gen` 开启 `/O2`，而主扩展 `zhouzhu`（含 `terrain_tile.cpp`、`island_body_view.cpp`、`world.cpp`、`scatter_stream.cpp`）以 MSVC `/Od` + `_ITERATOR_DEBUG_LEVEL=2` 编译，导致 CPU 稳态仅空站就要 6.9～10.4 ms！
+| **散布植被（`ScatterStream`）** | **1,254** | **686** | **15,096,168** | — | `scatter_stream.cpp:677-690` 细模/低模双挂同开阴影、未设 `visibility_range`（136,015 实例全送 GPU）；`scatter.gdshader:81, 89-96` 全片元 `discard` 废掉 Early-Z、每顶点算 `inverse(mat3)` |
+| **地形地块（`Tile_*`）** | **166** | **166** | **2,215,554** | **68,012** | `terrain_tile.cpp:925-951` `body_cuts` 致单块膨胀至基准 8×；`world.cpp:66, 1842` 9 km 内全开阴影（太阳阴影仅 500 m）；`ground.gdshader:70-108` 逐像素 3×3 Voronoi 循环 |
+| **水体分块（`River_*`）** | **58+** | 0 | **452,433+** | **32,292** | `world.h:225` `river_radius=4000 m` 且 `island_body_view.cpp:581, 847` **零距离 LOD**（4 km 内全按 2 m / 4 m 精绘）；`island_water.gdshader:4` 全距离 `cull_disabled + depth_draw_always + SCREEN/DEPTH_TEXTURE + 6×wave_band` |
+| **CPU 稳态与尖峰（零 GPU）** | — | — | — | **300.7 ms** | 静止稳态 CPU 已达 **`p50=6.90 ms / p95=10.44 ms`**；切站 `SiteStream::build_village`（`site_stream.cpp:390-395`）单帧冻结 **`289.04 ms`**；未编辑叶块无条件拆 65 槽致 **`6,448` 个 `CollisionShape3D`**（`world.cpp:1424-1447`）；`update_shading`（`world.cpp:484-508`）每帧重分配并上传 `elev_texture`；主扩展 Debug 为 `/Od` |
 
 ---
 
-## 三、分专项优化设计方案
+## 三、详细技术设计方案
 
-所有改动继续严守「生成器管成因与源几何、游戏管还原与渲染、正式 `seed42` 只读、三端同源一致、5～10 GB 与 `< 50 ms` 瞬移不退化」。
+### 方案 A：彻底消除多边形折线与锯齿边缘（对应精修阶段 1）
 
-### 专项 1：根治多边形折线边缘（解决 A1 / A2 / A3）
+#### A1 · 根治湖盆 16 m 直角水崖（零 `ZIB1 v5` 格式破坏）
+- **涉及文件**：
+  - `extern/skyisle-gen/core/src/island/island_body_3d.cpp`（`L1883-1943`、`L3942-3965`、`L4790-4840`）
+  - `extern/skyisle-gen/core/src/island/island_body_lake.cpp`（`L28-152`、`L341-454`）
+- **设计细节**：
+  1. **生成端修正 `lake.basin.exterior` 成因来源（消除 100 m 粗六角 Voronoi 边界印痕）**：
+     - 保留 `coarse_drainage` 用于识别真正的下游外泄支线（`accepts_escape`），但**禁止再将 `nearest_hex` 的粗流域边界直接当成 `lake.basin.exterior` 的硬墙**；
+     - 在 `calibrate_lake_floor()` 求出精确溢流高程 `lake.spill_m` 和 `grid.flood_crest` 后，直接在连续高程格网 `grid` 上构建真实集水/淹没可达掩码：
+       - 从 `rb.cells` 及 `frontier` 节点出发，沿 `grid.ground` 做连续地形淹没/汇流扩展：凡在 `natural_flood_ceiling_m() + 1.5 m` 以下且**经连续实床连通、未通过外泄鞍部跌入下游外泄谷**的网格单元，均标记为 `exterior = 0`（属于本湖盆自然岸坡与湖湾）；
+       - 仅真正位于分水脊外侧或已越过 `spill_m` 鞍部且高程跌低于 `spill_m` 的下游外泄低谷标记 `exterior = 1`。
+     - 同步确保 `lake.west/east/north/south` 外扩余量包住整个 `natural_flood_ceiling_m()` 连续淹没域，避免外框裁切高水湖湾。
+  2. **求值端消除 `crosses_basin_edge` 断崖跳变**：
+     - 修改 `island_body_lake.cpp:39-44` 的 `lake_access_head()`：删除无条件的 `|| crosses_basin_edge` 一刀切截断！保留且收紧真实物理阻隔条件：
+       ```cpp
+       // 仅当路径确实越过溢口高程并跌入盆外下游排泄谷时才阻断静水传播；
+       // 处于湖面以下、沿实床连续上升到自然岸线的湖湾由 bed 自然收敛至 depth = 0。
+       if (head > crest + 1e-9 || (exterior && crest >= lk.spill_m - 1e-4 && bed < crest - 0.03))
+           return lk.natural_flood_ceiling_m() + 2.0;
+       return std::max(head, bed);
+       ```
+     - 在 `island_body_3d.cpp:3948`（地貌 `lake_basin_w`）与 `L4797`（`evaluate_continuous_water`）中，仅当 `field >= stg + 1.15`（确实被真实高脊隔开）才快速剪枝，**不因 16 m 二值格跳变提前丢弃真实水下点**；
+     - 对全岛 30 座湖泊执行重新积分与回归检查：确认 30 湖库容连续、0 串湖、0 下游干谷偷灌水、0 湖面超高。
+  3. **自动化断言（新增进 `audit_connections.py` 或新脚本 `audit_shorelines.py`）**：
+     - 对 `station=4` 300×300 m 窗及全岛 30 座湖泊岸线外扩 ±32 m 范围，在第 72/85/86/87/94/177 六日做 2 m 网格邻点扫描：凡相邻两点一干一湿且湿端水深 `> 0.25 m` 且局部地形坡度 `< 55°`（排除真陡崖入水），记录为“非地形水崖违规”，**目标：全岛 0 处**。
 
-1. **彻底淘汰 `16 m` 二值湖盆掩码阶梯（解决 A1，双端同步受益）**：
-   - **根因替换**：将 `outside_lake_basin` 的“16 m 二值栅格一刀切”替换为**基于连续实床地形与连续有向溢流鞍部/分水岭的距离场或水头场判定**。
-   - **具体做法**：
-     - 在 `rebuild_lake_access()`（`island_body_lake.cpp`）中，仅用外盆地掩码阻断**真正越过溢流鞍部并跌入下游外泄谷（`bed < crest - eps`）的路径**，而不再对仍在同一集水盆、高程平滑抬升的自然湖岸/入湖谷缘执行 `crosses_basin_edge` 强制截断；
-     - 若需保留盆地边界缓冲，将硬二值位改为带符号连续距离（或把 `basin` 边界外扩至高于 `natural_flood_ceiling_m()` 的自然分水脊外侧），确保所有低于当刻水位且经实床连通的湖湾都由**真实地形高程 `ground_y == stage` 的自然等高线**收敛到零水深，彻底消灭 16 m 直角台阶！
-   - **回归核验**：在 `station=4` 及全岛 30 座湖泊执行 2 m 扫描断言——**除真实近垂岩壁（坡度 > 55°）外，水陆边界 2 m 步长内 0 处水深骤降 > 0.25 m 的非地形断崖**，同时验证 30 湖库容误差与零串湖。
+#### A2 · 游戏实机近岸柔化与按曲率自适应贴线
+- **涉及文件**：
+  - `src/terrain/terrain_tile.cpp`（`L918-952`）
+  - `src/terrain/island_body_view.cpp`（`L613-625`、`L687-796`）
+  - `game/shaders/island_water.gdshader`（`L58-96`）
+  - `game/shaders/ground.gdshader`（`L153-201`）
+- **设计细节**：
+  1. **近景河岸曲率自适应贴线**：在 `terrain_tile.cpp` 对 `step == 2 m` 的叶块采样 `bank_profile` 时，按相邻站点的局部弯曲度（切向夹角 / 弦高矢高 `sagitta`）动态决定分段步长：弯道急转处细分至 `1.0～1.5 m`（消除肉眼折角），直段合并至 `4～6 m`（同步配合方案 B2 减面！）。
+  2. **水陆交界亚米级微破形（仅表现层，不改物理水深与碰撞）**：
+     - `island_water.gdshader`：在 `depth ∈ [0, 0.14 m]` 浅缘带，用双频低幅世界坐标噪波（`0.6 m` + `2.3 m`，等效扰动仅 `±0.018 m`，按 `fwidth(v_world)` 抗锯齿并在远景归零）调制 `shallow` 透明度与微毛细接触带，使水边随岸边砂砾微起伏呈有机曲线，彻底告别 2 m 网格直尺边；
+     - `ground.gdshader`：对 `wet_bank` 的 `d`（带符号水深）加入同源低幅世界坐标微噪波（`±0.04 m`），让潮湿暗带与浅水接触区边缘自然波折，且保证 `d < -0.45 m` 处平滑归零。
 
-2. **游戏实机水陆接触线平滑化 + 中景地形/水面对齐（解决 A2）**：
-   - **近景水陆微破形与毛细软边**：
-     - 在 `island_water.gdshader` 中，对浅水消隐阈值叠加基于世界坐标的亚米级自然微噪波（幅度仅 ±1.5～3 cm 等效水深、随像素足迹抗锯齿淡出，不改变宏观水位与碰撞），并增加极薄的近岸毛细半透渐隐与细微暗湿岸边，彻底打破 2 m 网格裁出的直尺边；
-     - 在 `ground.gdshader` 中，对 `wet_bank` 的 `d`（带符号水深）叠加同源低频+中频微地形噪波，让岸边湿润暗带与碎石滩呈自然不规则波浪边缘而非直线。
-   - **近景贴线轻量化、中景防穿插**：
-     - 近景河岸曲线（`bank_profile`）改为按曲率自适应采样（直段拉长步长减面，急弯处加密至 ≤ 1.5 m 消除可见折角），并确保水面与地形在近岸曲率大处共享一致的高阶采样密度；
-     - 超过 250 m 的中景地块，地形与水面采用匹配步长的 LOD（详见专项 3），避免 2 m 水面硬切 16 m 粗地形造成锯齿穿插。
-
-3. **升级水系台（`water.html`）与地形台（`terrain3d.html`）显示精度（解决 A3）**：
-   - **`water.html` 改用连续顶点解析法线**：在 `body3d_views.py` / `island_body_views.cpp` 导出地形顶点的连续解析法线（仅在真实硬岩陡崖折线处允许拆法线），`water.js` 弃用 `cross(dFdx(pos), dFdy(pos))`，立刻消除 `station=1/3` 的满屏折纸面与河岸三角明暗锯齿；
-   - **细区恢复顺岸约束与曲线细分**：`island_body_views.cpp` 对 7 条河岸流线均按曲率细分（不仅中线），并在河岸/湖岸细区保留保质量的顺岸约束边（避免空圆跨岸斜切），同时把 `station=4` / 湖岸环与海岸线抽取步长按曲率加密（如湖岸 `≤ 6～8 m`、海岸 `≤ 12 m`）消除粗折多边形；
-   - **`water.html` 消除 `station=2` 岸边虚线缝**：在 `water.js` 水面着色器按 `depth` 做 0～2 cm 边缘柔化并加微小视角深度偏移（仅视觉防共面 Z-fighting，不改水深读数）；
-   - **`terrain3d.html` 消除分类边锯齿与硬折等高线**：片元着色器继续强化基于连续权重（`chanW / lakeW / soil`）的平滑边界并减少逐顶点硬跳变；高倍近景等高线可按采样网格加密或平滑法线插值，消除 20 m 直线折角。
-
----
-
-### 专项 2：消除细微碎片化与僵硬感（解决 B1 / B2 / B3 / B4）
-
-1. **重做浅雨洼柔边 + 轻量化真实雨丝（解决 B1）**：
-   - `ground.gdshader`：把浅雨洼拆分为两圈——外圈（`0～1.5 cm` 潮泥过渡带：色泽微暗、粗糙度由 `0.64 → 0.28` 平滑过渡）+ 内圈（`1.5～6 cm` 镜面水洼：法线渐平、天空反射与雨滴涟漪），拓宽 `smoothstep` 过渡并叠加微砂砾高频扰动，告别“灰蓝贴纸”；晴天退水日（低饱和度）加快浅洼收干消隐；
-   - `atmosphere.cpp`：雨丝半宽由 `0.012 m` 细化至 `0.004～0.005 m`、增加首尾 Alpha 渐隐贴图或自定义轻量雨丝 Shader（随距离与倾角柔化），粒子数按雨强自适应（晴微雨显著降配，暴雨保持 2,500～3,500 颗兼顾画面与帧率）。
-2. **打破河岸等宽条带感与塑料草地感（解决 B2）**：
-   - `ground.gdshader`：为草地、冲积土、砂砾滩与裸岩增加轻量**程序化微法线扰动（`NORMAL_MAP` / 解析梯度，随 `pixel` 抗锯齿淡出）**，彻底告别近景光滑塑料反光；把砂砾滩与草坡边界改为多尺度（`1.5 m + 8 m + 25 m`）斑驳互嵌，保留自然冲积鹅卵石斑块与草丛渗透；
-   - `island_body_banks.hpp`：给 `terrace()` 的漫滩微起伏引入轻度坐标域扭曲（domain warp），消除规则波列感。
-3. **远岛自然化与树冠防棋盘格（解决 B3）**：
-   - `far_group_mesh` / `far_group.gdshader`：为远方浮空岛崖壁增加低频水平/斜向岩层扰动与渐变阴影柔和，打破纯直柱状棱线与水平双色分界；
-   - `scatter.gdshader`：用 **Interleaved Gradient Noise（IGN）** 替换 4×4 规则 Bayer 矩阵做 LOD 过渡，且仅在过渡带（`v_in < 1 || v_out < 1`）或落叶季启用，大幅减轻阔叶树纱窗噪点。
-4. **验收台体验补齐（解决 B4）**：统一 `water.html` 四站快捷按钮、区分 3/7 号流域色相、补齐探针水深与关闭按钮、给比例尺加暗底衬，修正 `terrain3d.html` 窄视口提示重叠。
-
----
-
-### 专项 3：实机帧率与卡顿系统性治理（解决 C1 / C2 / C3 / C4）
-
-**核心目标**：在 6068 岛 1 样板（含暴雨第 85 天与晴天第 94 天）实现 **GPU 提交面数削减 ≥ 70%、Draw Calls 削减 ≥ 60%、阴影投射节点削减 ≥ 75%、CollisionShape3D 削减 ≥ 90%、稳态 ≥ 60 FPS、行走与切站无 > 25 ms 卡顿**。
-
-1. **散布植被 GPU 减负（解决 C1，预计直接回收 50%+ GPU 开销）**：
-   - **彻底拆分渲染距离与阴影开关**：
-     - 对每块 `Scatter_*` 的细模 `MultiMeshInstance3D` 显式设置 Godot 原生 `visibility_range_end = NEAR_LOD_M + LOD_BAND_M`（220 m），低模设置 `visibility_range_begin = NEAR_LOD_M - LOD_BAND_M`（180 m）与 `visibility_range_end = FAR_LOD_M + FAR_BAND_M`（840 m），远林设置 `visibility_range_begin = FAR_LOD_M - FAR_BAND_M`（760 m）——**在引擎视锥/距离剔除层直接拦掉 100% 不可见 MultiMesh**，不再把 1,500 万面全部送进顶点管线！
-     - **阴影仅在合理近距开启**：树细模保持 `SHADOW_CASTING_SETTING_ON`（≤ 220 m），**树低模（200～800 m）与灌丛/碎石默认关闭阴影**（或仅 200～400 m 开低模阴影，400 m 外全关），阴影投射节点由 `686` 骤降至 `< 100`！
-   - **恢复 GPU Early-Z**：
-     - 将 `scatter.gdshader` 拆为两份轻量变体（或非过渡态无 `discard` 材质）：正常常绿/满叶且不在淡入淡出距离内的核心网格走**纯不透明无 `discard` 路径**，完全享受 GPU Early-Z 深度预通与硬件阴影优化；
-     - 顶点着色器中消除每顶点 `inverse(mat3(MODEL_MATRIX))`（树实例为纯水平旋转+缩放，直接用转置或预缩放轴向代替）。
-   - **合并近景散布小块或增大块尺寸**：评估把散布块边长放大（减少 184 块碎片），把 `1,254` Draw Calls 压降至 `< 400`。
-
-2. **地形网格减面、阴影范围对齐与着色器瘦身（解决 C2）**：
-   - **阴影与太阳视距严格对齐**：`world.cpp:update_cull_margins()` 中，把地形块关闭阴影的阈值由 `FAR_MODE_M = 9000 m` 独立拆出 **`SHADOW_MODE_M = 550 m`**（略大于太阳 `directional_shadow_max_distance = 500 m`），166 块中超过 550 m 的约 130+ 块立刻关闭阴影投射！
-   - **治理 `body_cuts` 面数 8× 膨胀**：
-     - `terrain_tile.cpp:925-945`：对 `step == 4 m`（Level 10）仅切深泓 + 岸肩 3 条主线（去掉细微 `slopes` 子折线），对 `step == 2 m`（叶块）按曲率自适应合并共线/近共线折线段（避免把一个 2 m 格切出 20+ 碎三角面），同时把单个叶块峰值三角面从 `68,012` 压回 `≤ 18,000～24,000`，全场景地形总面数由 `2.22M` 降至 **`≤ 0.8～1.0M`**！
-   - **`ground.gdshader` 替换 9 次 Voronoi 循环**：
-     - 将近景 `shore_gravel()`（`3×3` 9 次循环）改为**单次/双层高质量预制鹅卵石纹理采样（复用 `ground_gravel_tex` 或双尺度平铺 + 轻量哈希色调破重）**，并在远于 `30 m` 提前跳过所有近景微纹理分支，大幅降低片元耗时。
-
-3. **水体引入分级 LOD + 远景轻量水着色器（解决 C3）**：
-   - **水体三级 LOD（与地形四叉树步长匹配）**：
-     - **LOD0（距焦点 ≤ 600 m）**：保持现行 `2 m` 岸线 / `4 m` 湖心高精度水密网格 + 完整 `island_water.gdshader`（近岸光学折射透底、多尺度水纹）；
-     - **LOD1（600～1,800 m）**：岸线 `4～8 m`、湖心 `16 m`（面数降为 1/8～1/16），仍由同一 `evaluate_continuous_water()` 同源裁切；
-     - **LOD2（1,800～4,000 m）**：岸线 `16 m`、湖心 `32 m`（单块仅几百面），配合轻量不透明/简化水材质（无需每像素读 `SCREEN_TEXTURE` + `DEPTH_TEXTURE` 和 6 层近景波纹），且仅对可见水面启用背面剔除（`cull_back`，水面本就单面朝上，取消 `cull_disabled` 省一半冗余光栅化）！
-   - 预计全场景水体三角面由 `452k～800k+` 压降至 **`≤ 120k`**，同时极大加快跨区域移动时的后台水块烘焙速度并缩短瞬移后近景水面异步挂载时间（从 `57～162 ms` 进一步压至 `< 50 ms`）。
-
-4. **消除 CPU 卡顿尖峰与高基底开销（解决 C4）**：
-   - **消除 289 ms 村落主线程冻结**：检查 `SiteStream::build_village` / `refresh_villages`（`src/settlement/site_stream.cpp`），将重度网格拼装/节点挂载按 `mount_budget_usec` 严格分帧，单帧村落耗时硬上限压至 **`≤ 4 ms`**；
-   - **惰性拆分叶块碰撞体（6,448 → < 200 碰撞体！）**：
-     - 未被玩家编辑过的叶块（`holes.empty()`）只挂 **1～4 个合并后的 `ConcavePolygonShape3D`**（替代现在无条件拆 65 个 16 m 槽！）；
-     - **只有当玩家真正挖填该叶块时**，才将该叶块切换为 64 槽可挖洞碰撞布局！这样正常漫游时场景 `CollisionShape3D` 数量从 **`6,448` 骤降至 ~150～300（减少 > 95%）**，物理宽相与 `adopt_ready_tiles` 挂块耗时同步暴降！
-   - **按需更新 `elev_texture`**：`GroupWorld::update_shading()` 仅当 `|calendar_day - last_elev_day| > 0.002`（约 3 分钟游戏时间）或天气覆写变化时才重建并上传 `elev_texture`，其余帧零内存分配、零 GPU 纹理上传；
-   - **构建配置支持**：保留 Rider Debug 配置不变，在 `CMakeLists.txt` / 启动脚本评估为 `zhouzhu` 热路径或开发实机试玩提供 `RelWithDebInfo` 选项，验证 Debug 与优化编译两档下的实机帧率。
+#### A3 · 水系台（`water.html`）与地形台（`terrain3d.html`）消除锯齿、折纸与虚线缝
+- **涉及文件**：
+  - `extern/skyisle-gen/core/src/island/island_body_views.cpp`（`L369-437`、`L520-607`、`L827-905` 及顶点导出）
+  - `extern/skyisle-gen/core/src/island/island_body_3d.cpp`（`L3466-3591` 湖岸环）
+  - `extern/skyisle-gen/skyisle_gen/web/body3d_views.py`
+  - `extern/skyisle-gen/skyisle_gen/web/static/water.js`、`terrain3d.js`
+- **设计细节**：
+  1. **`water.html` 切换连续顶点解析法线**：
+     - 在 `body3d_views.py` 导出 `water.html` 地形缓冲时附带每顶点连续解析法线（仅在真实硬岩崖折线 `hard` 处允许拆法线，与 `terrain3d.html` 一致；可量化为 `int8 × 3` 或 `octahedral` 仅增极少体积）；
+     - `water.js:350` 地形片元改用插值顶点法线 `normalize(vTerrainN)` 替代 `cross(dFdx(pos), dFdy(pos))`，立刻根治 `station=1` 河岸明暗锯齿与 `station=3` 满屏折纸面。
+  2. **恢复细区顺岸约束与曲线加密**：
+     - `island_body_views.cpp:531-571`：河道全部 7 条护肩流线（不仅是 `lane == 0`）均按样条矢高 `> 0.08 m` 自动插入加密点，消灭河弯直线折角；
+     - 细区（`detail == true`）不再一刀切禁用约束边（原 `L856` `!detail`），改为先对交叉/过近约束做共点预处理与最小间距过滤，再把**深泓线、左右常流岸脚、左右平岸岸肩、湖岸线**纳入 CDT 约束边，防止空圆剖分跨岸斜切造成 3～5 m 锯齿；
+     - 海岸线抽取 `gs` 由 `25.0 m` 缩至 `12.0 m`（或按曲率自适应）；湖岸环 `gs` 上限由 `28.0 m` 缩至 `12.0 m`（小湖 `≤ 6.0 m`）。
+  3. **消除 `station=2` 岸边虚线缝 & `terrain3d` 等高线/分类边锯齿**：
+     - `water.js` 水面层开启微小 `gl.polygonOffset(-1.0, -1.0)` 并在片元对 `depth ∈ [0, 0.02 m]` 做柔和 Alpha 渐隐，消除 `station=2` 半岛岸边共面 Z-fighting 虚线；
+     - `terrain3d.js` 保持片元级连续权重混合（降低 `vMeta` 离散标签硬切造成的三角牙），高倍近景（`camera.distance < 300 m`）可平滑过渡等高线线宽与透明度，并结合上述加密后的细区网格使等高线自然顺滑。
 
 ---
 
-## 四、建议分期实施与量化验收标准
+### 方案 B：样板岛实机帧率与卡顿系统性治理（对应精修阶段 2）
 
-为保持原子提交与低回归风险，建议按 **3 个小阶段** 顺序落地并逐段验收：
+**硬性目标**：在 6068 岛 1（暴雨第 85 天与晴天第 94 天）实现：
+- GPU 提交面数：`~17.8M → ≤ 4.5M`（降幅 ≥ 75%）
+- Draw Calls：`~1,478 → ≤ 550`（降幅 ≥ 60%）
+- 投射阴影节点：`852 → ≤ 180`（降幅 ≥ 78%）
+- `CollisionShape3D` 数：`6,448 → ≤ 400`（降幅 ≥ 93%）
+- 无头稳态 CPU：`6.90 ms → ≤ 2.5 ms`，行走/切站 **0 次 > 25 ms 卡顿**（289 ms 村落冻结归零）
+- 生产渲染器 1440×810 实机稳定 **≥ 60 FPS**（单帧渲染 `p95 ≤ 16.6 ms`）
 
-| 阶段 | 核心交付 | 量化与视觉验收红线 |
-| --- | --- | --- |
-| **精修阶段 A：去折线（源水文 + 网格 + 网页）** | 替换 16 m 二值 `outside_lake_basin` 阶梯（A1）；游戏近岸微破形与曲线采样（A2）；`water.html` 解析法线、细区顺岸约束与 `station=2` 去虚线缝、`terrain3d.html` 分类边与等高线平滑（A3） | ① `station=4` 300×300 m 及全岛 30 湖非陡壁边界 **0 处** 2 m 内 `> 0.25 m` 水崖骤降；② `8676` `station=1/2/3/4` 无直角阶梯、无折纸锯齿、无岸边虚线；③ 实机前景水陆线自然柔和；④ 30 湖零串湖、49 口 0 干断、三端误差 < 1 mm、三组种子 check 全 0 |
-| **精修阶段 B：性能攻坚（GPU 减负 + CPU 消尖峰）** | 散布 `visibility_range` + 阴影裁减 + 无 `discard` 路径（C1）；地形 550 m 阴影截断 + `body_cuts` 减面 + `ground.gdshader` 去 Voronoi（C2）；水体三级 LOD + `cull_back`（C3）；村落分帧 + 惰性叶块碰撞 + `elev_texture` 节流（C4） | ① 总 GPU 提交面数 **≤ 4.5M**（降幅 ≥ 75%）；② Draw Calls **≤ 550**，阴影投射节点 **≤ 180**；③ `CollisionShape3D` **≤ 400**；④ 无头稳态 CPU **≤ 2.5 ms**，切站与步行 **0 次 > 25 ms 卡顿**（289 ms 村落尖峰彻底消除）；⑤ 实机可见窗口（1440×810 / 1080p）稳定 **≥ 60 FPS**；⑥ 80 m 瞬移继续 **≤ 50 ms** 且 384/384 物理射线全中 |
-| **精修阶段 C：表现精雕（材质、雨景与远景）** | 浅雨洼潮泥双圈柔边 + 细腻雨丝（B1）；地表微法线扰动 + 河岸斑驳过渡 + 漫滩域扭曲（B2）；远岛去直棱分带 + 树冠 IGN 淡出（B3）；验收台小细节收口（B4） | ① 同机位 8 组实机对照图人工过关（雨天无贴纸洼与粗白棍、晴天草滩有质感、左岸无竖纹、远岛无直棱硬带）；② 帧率不回退（仍 ≥ 60 FPS）；③ `game/planet/seed42` 依然零改动 |
+#### C1 · 散布植被 GPU 减负（预计回收 50%+ GPU 开销）
+- **涉及文件**：
+  - `src/resources/scatter_stream.cpp`（`L45-136`、`L444-534`、`L633-695`）
+  - `src/resources/scatter_meshes.h` / `scatter_meshes.cpp`
+  - `game/shaders/scatter.gdshader`
+- **设计细节**：
+  1. **原生距离剔除（`visibility_range`）**：
+     - 对所有 `MultiMeshInstance3D` 显式设置引擎级 `visibility_range_begin / end`（与着色器 `fade` 一致并各留 10 m 安全裕度），让 Godot 渲染剔除直接跳过视距外块，不再把 600 m 外的细模树与 100 m 内的低模树同时提交顶点管线：
+       - 细模树：`begin = 0`, `end = NEAR_LOD_M + LOD_BAND_M + 10`（230 m）
+       - 低模树：`begin = NEAR_LOD_M - LOD_BAND_M - 10`（170 m）, `end = FAR_LOD_M + FAR_BAND_M + 10`（850 m）
+       - 灌丛/石块/倒木：按 `look_fade` 设精确 `end + 10`
+       - 远林 `FarTrees_*`：`begin = FAR_LOD_M - FAR_BAND_M - 20`（740 m）, `end = far_radius + 50`
+  2. **阴影投射严格匹配近景**：
+     - 仅树细模（`≤ 230 m`）开启 `SHADOW_CASTING_SETTING_ON`；**树低模（`170～850 m`）、灌丛、石块、倒木与远林统一关闭阴影**（或低模阴影半径独立限制在 `≤ 380 m`，远于 380 m 的块关阴影）；单此一项阴影投射节点即从 `686` 砍至 `< 90`！
+  3. **恢复 GPU Early-Z & 简化顶点着色器**：
+     - `ScatterMeshes` 维护两份共享材质：
+       - **不透明核心材质（无 `discard`）**：供树干、石块、及处于满可见/无落叶状态的主体网格使用，或将 `scatter.gdshader` 的 `bayer4` 淡出改为仅在需要淡入淡出/落叶的材质上生效，其余网格享受完整 Early-Z 深度预通；
+       - 即使在启用淡出的变体中，用 **IGN（Interleaved Gradient Noise）** 替代 4×4 Bayer 并在完全不透明区跳过复杂分支；
+     - `scatter.gdshader:81` 删除每顶点 `inverse(mat3(MODEL_MATRIX))`：实例变换仅为绕 Y 轴旋转 + 对角缩放，直接按基向量点积投影世界风矢量到局部坐标（省下 100% 的 3×3 矩阵求逆指令）。
+  4. **降低 Draw Call 碎片**：评估把近景 `ResourceScatter` 块边长适当放大（或合并同材质近景灌丛/石块），将 `1,254` Draw Calls 压至 `≤ 350`（注意保持 `ScatterItem` 坐标、碰撞与采空账键 `scatter_key` 在测试中行为一致或同步更新对应断言）。
+
+#### C2 · 地形减面、阴影视距对齐与 `ground.gdshader` 瘦身
+- **涉及文件**：
+  - `src/world/world.cpp`（`L66`、`L1820-1856`）
+  - `src/terrain/terrain_tile.cpp`（`L918-999`）
+  - `game/shaders/ground.gdshader`（`L70-108`、`L154-216`）
+- **设计细节**：
+  1. **阴影投射与太阳阴影距离严格对齐**：
+     - 在 `world.cpp:update_cull_margins()` 中引入独立常量 `constexpr double SHADOW_MODE_M = 560.0;`（略大于 `world_seed42.tscn` 中 `Sun.directional_shadow_max_distance = 500.0`）；
+     - 凡 `near > SHADOW_MODE_M` 的地面块一律设为 `SHADOW_CASTING_SETTING_OFF`（保留正常可见与视锥剔除不变），立刻削减 75%+ 远景地形阴影遍历（`166 → ≤ 35` 块）。
+  2. **治理 `body_cuts` 8× 三角面膨胀**：
+     - `terrain_tile.cpp:925`：`step == 4.0 m`（Level 10）仅切深泓线 + 左右平岸岸肩 3 条主线，跳过内部细微 `slopes` 子折线；
+     - `step == 2.0 m`（叶块）：对注入每个 2 m 方格的 `segments` 做端点焊接（容差 `0.08 m`）与近共线折段合并（矢高 `< 0.03 m`），禁止把单个 2 m 方格切碎成 20+ 狭长针尖三角；
+     - 目标：叶块峰值面数由 `68,012` 降至 `≤ 22,000`，全场景地形总面数由 `2.22M` 降至 **`≤ 0.95M`**，且叶块碰撞高程与源床面偏差继续保持 `< 2 cm`。
+  3. **`ground.gdshader` 替换 3×3 9 次 Voronoi 循环**：
+     - 将 `shore_gravel()`（`L70-108`）从每像素 9 次循环的 Voronoi 替换为**基于现有 `ground_gravel_tex`（双尺度抗平铺采样 + 1 次低频 `wx_value` 沉积浓淡权重 + 粒径缩放）**，在 `pixel > 0.18`（中远景）提前跳过全部近景砂砾/草芽细节计算，片元指令数削减 50%+ 且视觉质感更自然。
+
+#### C3 · 水体三级距离 LOD + 轻量远景水着色器
+- **涉及文件**：
+  - `src/terrain/island_body_view.h` / `island_body_view.cpp`（`L579-865`、`L939-1030`、`L1118-1165`）
+  - `src/world/world.h` / `src/world/world.cpp`（`L842-1133`）
+  - `game/shaders/island_water.gdshader`（及新增轻量远景变体或 LOD 统一切换）
+- **设计细节**：
+  1. **水体三级 LOD（同源 `evaluate_continuous_water()` 裁剪，无缝衔接）**：
+     - 为每个 `512 m × 512 m` `RiverChunkKey` 按到焦点距离分配 LOD 档（带 120 m 滞回避免来回抖动）：
+       - **LOD0（`d ≤ 600 m`）**：现行高精度（岸线 `2 m`、深湖 `4 m`、单格编辑热更新缓存仅保留在 LOD0）；
+       - **LOD1（`600 < d ≤ 1,600 m`）**：岸线 `4～8 m`、深湖 `16 m`（降面 8～16×）；
+       - **LOD2（`1,600 < d ≤ 4,000 m`）**：岸线 `16 m`、深湖 `32 m`（单块仅几百面）；
+     - 跨 LOD 水块接边按低级端共享坐标或向下微垂极小裙边（仅视觉遮缝、不改水面高度），确保无肉眼可见白缝；玩家近身 600 m 内始终为全精度 LOD0，M 地图及单点查询 `get_river_at()` 依然直读原生精确场不受 LOD 影响。
+  2. **水着色器瘦身与开启背面剔除**：
+     - `island_water.gdshader` 将 `cull_disabled` 改为 **`cull_back`**（水面严格正面朝上，可核对绕序并保留测试断言），立刻省掉背面冗余测试；
+     - **LOD2（> 1,600 m）远景水体**挂接轻量 `island_water_far.gdshader`：跳过 `hint_screen_texture`、`hint_depth_texture` 和 6 层 `wave_band` 哈希，仅用顶点水深 `v_water.w` 做菲涅耳 + 天空反射 + 深浅水色渐深（视觉在 1.6 km 外几乎不可分辨，却彻底省掉远景几十万像素的屏幕抓图带宽与 ALU！）；
+     - 近景 `island_water.gdshader` 中，当 `pixel > 0.4`（中景）提前跳过 `0.30 m` 短波，进一步降片元开销。
+
+#### C4 · 消除 CPU 卡顿尖峰（289 ms 冻结、6,448 碰撞体、每帧传图与 Debug 开销）
+- **涉及文件**：
+  - `src/settlement/site_stream.cpp`（`L253-261`、`L378-456`）与 `src/settlement/world_village.cpp`
+  - `src/world/world.cpp`（`L484-519`、`L1424-1462`、`L1557-1627`、`L2550+` 改地分支）
+  - `CMakeLists.txt`（可选实机试玩优化配置）
+- **设计细节**：
+  1. **拆解 289 ms 村落主线程冻结**：
+     - 剖析 `WorldVillage::setup()` 中耗时最大的环节（节点创建、网格提交、碰撞体生成、道路/地基构建），将其拆分为后台准备（纯 C++ 数据已在 `VillagePrepared` 中）+ **主线程受 `p_deadline_usec`（`mount_budget_usec = 3000～4000 us`）约束的分帧挂载状态机**；
+     - 即使在 `SiteStream::step()` 中遇到首个待挂村落，每帧也只挂预算内的一小批建筑/地块（仅 `ensure_near()` 落点 `ENSURE_VILLAGE_M` 内紧急落脚才同步建最小碰撞），彻底消灭 289 ms 冻结帧，使 `VILLAGES` 单帧上限 `≤ 4 ms`。
+  2. **未编辑叶块惰性合并碰撞体（`6,448 → ≤ 400`）**：
+     - `world.cpp:1424-1447`：当叶块 `holes.empty()`（玩家从未挖填过该叶块，占场景 99%+）时，**不再预先拆成 65 个 16 m `ConcavePolygonShape3D`**！改按 `COLLISION_PART_FACES = 4096`（或 2～4 整段）合并挂载，一块叶块仅挂 **2～4 个碰撞体**；
+     - 当玩家首次对该叶块任意格调用 `set_edit_step_at()` 产生洞槽时，仅将该单一叶块按既有 64 槽可挖洞模式就地重建（既有 `rebuild_tile_now` 逻辑本就已具备，单块耗时仅 ~8 ms）；
+     - 保留 `TileContactWindow` 80 m 快速瞬移落地碰撞机制不变，验证 80 m 瞬移继续 `< 50 ms` 且 384/384 射线全中、改地挖填 100% 正常。
+  3. **`GroupWorld::update_shading()` 节流**：
+     - 记录 `last_elev_day` 与天气覆写版本号；仅当 `std::abs(day - last_elev_day) >= 0.002`（约 3 分钟游戏时）或天气覆写/历年切换/首次初始化时才重新填充并调用 `elev_texture->update(image)`，其余帧 0 分配、0 上传。
+  4. **构建档位评估（保留 Rider Debug 不变）**：
+     - 在不改变 Rider `cmake-build-debug` 默认 Debug 调试能力的前提下，核对稳态 CPU 在 Debug 下是否已能压入 `≤ 2.5 ms`；同时在 `CMakeLists.txt` 保持支持 `RelWithDebInfo`（或对纯热路径循环无副作用优化），并在验收报告中同时注明 Debug 实测数据。
+
+---
+
+### 方案 C：表现层细微碎片化与僵硬感精雕（对应精修阶段 3）
+
+- **涉及文件**：
+  - `game/shaders/ground.gdshader`、`game/shaders/scatter.gdshader`、`game/shaders/far_group.gdshader`
+  - `src/environment/atmosphere.cpp`
+  - `extern/skyisle-gen/core/src/island/island_body_banks.hpp`
+  - `extern/skyisle-gen/skyisle_gen/web/static/water.js`、`terrain3d.js`
+- **设计细节**：
+  1. **浅雨洼潮泥双圈柔边 + 轻量化真实雨丝（B1）**：
+     - `ground.gdshader`：`puddle_cover` 输出连续微水深 `depth ∈ [0, 0.06 m]`；`0～1.5 cm` 渲染潮泥过渡外圈（粗糙度 `0.64 → 0.26` 渐变、底色温和压暗、保留地面颗粒）；`1.5～6 cm` 渲染平滑镜面水洼（法线渐变拉平至水平、天空反射 + 柔和雨滴涟漪），拓宽边界过渡并随表土饱和度下降（晴天第 94 天）自然收干；
+     - `atmosphere.cpp`：雨丝半宽由 `0.012 m` 减至 `0.0045 m`，换用两端渐隐半透雨丝材质（柔灰蓝而非刺眼纯白），暴雨粒子上限调至 `3,200`（小雨按雨强线性下调），兼顾细腻雨幕与低 Overdraw。
+  2. **近景微法线质感 + 多尺度草砾互嵌 + 漫滩微起伏有机化（B2）**：
+     - `ground.gdshader`：为草地、冲积土、砂砾滩与裸岩增加轻量解析微法线扰动（仅 `pixel < 0.08` 近景启用，低成本计算 `dFdx/dFdy` 或 2 拍梯度微扰 `NORMAL`，远景归零），立刻消除 `inlet-day94` 塑料反光感；砂砾滩与岸草交界用 `1.5 m + 8 m + 25 m` 三尺度权重互嵌破除等宽条带感；
+     - `island_body_banks.hpp:41-52`：`terrace()` 输入坐标叠加低频域扭曲（`along' = along + 6.0 * sin(...)`），消除宽阔河漫滩上的隐约周期波纹，同时保持 C1 导数解析传播（不破坏解析法线）。
+  3. **远岛崖壁自然化 + 树冠抗棋盘格（B3）**：
+     - 远景浮空岛（`far_group.gdshader`）：在崖壁片元叠加低频水平/微倾岩层色差与柔和坡度过渡，打破生硬上下双色直线分界；
+     - `scatter.gdshader`：用 **Interleaved Gradient Noise（IGN）** 替换 4×4 规则 Bayer 矩阵，减轻 `pool-day87.png` 阔叶树纱窗网点感。
+  4. **验收台体验收口（B4）**：
+     - `water.html`：`station=2/3` 补齐「岸边平视 / 局部俯瞰 / 看裸床」按钮；调整 3 号与 7 号主河流域配色区分色相；左键探针画布气泡直接显示水深并带关闭按钮；左下比例尺增加半透暗底衬；
+     - `terrain3d.html`：修复 ~1000 px 窄视口下剖切浮条与底栏文字重叠。
+
+---
+
+## 四、分期推进路线与验收门禁
+
+默认按 **阶段 1 → 阶段 2 → 阶段 3** 顺序执行，**每完成一阶段即停下来提交阶段性证据给用户验收，通过后再进下一阶段**（若用户临时希望优先提帧，也可先做阶段 2 再做阶段 1，二者架构解耦）。
+
+| 阶段 | 包含专项 | 必须运行的自动化核验与证据输出 | 验收通过硬红线 |
+| --- | --- | --- | --- |
+| **精修阶段 1：彻底去折线** | **A1 + A2 + A3** | ① `core/build.py --test` + 三组种子 `check`；② 新增 `audit_shorelines.py` 扫全岛 30 湖 × 6 日；③ `audit_connections.py` + `audit_water_mesh.py` + `audit_banks.py`；④ `island_body_view` / `island_body_connections` / `verify_body3d_game.py`；⑤ 启 `8677` 双台 + 屏外重拍 8 组同机位实机图（存入 `evidence/6068-phase5/stage1/`） | ① `station=4` 与全岛 30 湖非陡壁边界 **0 处** 2 m 内 `> 0.25 m` 水崖骤降；② `8677` `station=1/2/3/4` 无直角阶梯、无折纸面、无岸边虚线；③ 实机前景水陆线自然柔和；④ 30 湖零串湖、49 口 0 干断、三端误差 < 1 mm、三组种子 check 全 0；⑤ `game/planet/seed42` 0 diff |
+| **精修阶段 2：实机性能优化** | **C1 + C2 + C3 + C4** | ① 无头结构与 CPU 剖析脚本（`Alt+1 / Alt+4` 稳态 + 连续切站 + 步行漫游）；② 屏外 1440×810 GPU 连续 120 帧渲染计时（第 85 天暴雨 & 第 94 天晴天）；③ `verify_body3d_game.py`（80 m 瞬移 384 射线 + 单格改地 + 水工 + M 地图）+ `paged_visits_e2e.gd` 回归（确认普通群走访/淘汰不受影响）；④ 证据落 `evidence/6068-phase5/stage2/perf.json` | ① 总 GPU 面数 **≤ 4.5M**；② Draw Calls **≤ 550**，阴影投射 **≤ 180**；③ `CollisionShape3D` **≤ 400**；④ 无头稳态 CPU **≤ 2.5 ms**，切站与步行 **0 次 > 25 ms 卡顿**（289 ms 村落冻结彻底清零）；⑤ 1440×810 生产渲染器稳态 **≥ 60 FPS**（`p95 ≤ 16.6 ms`）；⑥ 80 m 瞬移继续 **≤ 50 ms**、改地与水体视觉无裂隙/闪烁 |
+| **精修阶段 3：表现精雕收口** | **B1 + B2 + B3 + B4** | ① 屏外重拍 8 组同机位实机图并生成左右拖动对比页 `evidence/6068-phase5/compare.html`（对比 phase4 基线 vs phase5 最终版）；② `8677` 水系台与地形台 UI 逐项复核；③ 复跑阶段 2 性能探针确认帧率零回退；④ `test_dev_manual` 与相关核心单测全绿 | ① 雨天浅雨洼柔边自然（无贴纸感）、雨丝细腻；② 晴天草滩有微法线质感、河岸无机械等宽条带、左岸无竖纹；③ 远岛无直棱硬带、树冠无明显棋盘格；④ 帧率与内存/容量零回退（仍 ≥ 60 FPS、5～10 GB 内）；⑤ `game/planet/seed42` 0 diff |
+
+---
+
+## 五、新会话开场提示词（可直接复制使用）
+
+```text
+请先阅读以下两份文档（不要通读已封存的旧返工历史文档 DISCUSS-TERRAIN-WATER-REWORK-20261212.md）：
+1. AGENTS.md（开发、编译、验证与原子提交规范）
+2. docs/DISCUSS-TERRAIN-WATER-POLISH-PERF-20261212.md（已验收基线速查卡、本轮执行规范、新问题根因与详细设计方案）
+
+请严格按照文档中的「精修阶段 1 → 精修阶段 2 → 精修阶段 3」推进。
+先只执行【精修阶段 1：彻底消除多边形折线与锯齿边缘（A1 + A2 + A3）】：
+- 产出独立样板到 build/island-body-6068-phase5/，启动 127.0.0.1:8677 验收台，并在 Play-Body3D.cmd 补充 --phase5 入口；
+- 保持正式 game/planet/seed42 只读零改动、严禁任何针对 6068/岛1/湖25 的硬编码；
+- 完成文档第 4 节要求的全部量化核验（含全岛 30 湖 2 m 水崖扫描 = 0）与 8 组同机位屏外实机对比图，按原子提交提交至本地 Git（不推送），然后停下来向我汇报精修阶段 1 验收结果和 8677 / 实机验收入口，等我验收通过后再进精修阶段 2。
+```
