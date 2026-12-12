@@ -439,7 +439,9 @@ def regression_points(body, rain, origin):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--group", type=Path, default=SOURCE, help="与网页登记一致的独立 6068 同源底包")
-    group = parser.parse_args().group.resolve()
+    parser.add_argument("--reuse-stations", action="store_true", help="同档水情改版保留测点、固定机位与交互探针，重采全岛湿点")
+    args = parser.parse_args()
+    group = args.group.resolve()
     if group == OUTPUT.resolve():
         raise ValueError("不能原地覆盖输入群包")
     stamp, raw, body, states, timing = load_source(group)
@@ -447,7 +449,20 @@ def main():
     assert world["source"]["node"]==6068
     rim=world["hydro"]["watershed_weather_rim_m"]
     terrain,neighbor,origin=patch_grid(source_file(group,"terrain.bin").read_bytes(),body)
-    stations,probes=select_points(body,states,neighbor,origin)
+    if args.reuse_stations:
+        prior = json.loads((OUTPUT / "terrain_review.json").read_bytes())
+        if (prior["source_sha256"] != hashlib.sha256(raw).hexdigest() or
+                prior["island_sha1"] != stamp["run"]["island_sha1"] or
+                (OUTPUT / "watershed/weather.bin").read_bytes() != source_file(group,"watershed/weather.bin").read_bytes()):
+            raise ValueError("复用测点要求新旧样板的岛体和天气相同")
+        stations, probes = prior["points"], prior["probes"]
+        for point in stations:
+            if "bank_camera" in point:
+                x, _, z = point["bank_camera"]["eye"]
+                if any(body.evaluate_water_at(x, z, state)["depth_m"] > 0. for state in states.values()):
+                    raise ValueError(f"{point['name']}原岸边机位已被淹没，不能沿用")
+    else:
+        stations,probes=select_points(body,states,neighbor,origin)
     world["hydro"]=dict(island_body_version=1,island_body_islands=[1],
                         watershed_calendar_day=OPENING,watershed_weather_rim_m=rim)
     survey=dict(node=6068,island=1,island_sha1=stamp["run"]["island_sha1"],replace_stations=True,

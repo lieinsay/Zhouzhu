@@ -270,6 +270,8 @@ $group = "build/island-body-6068/baseline/groups/6068"
 & $python -B tools/terrain-sample/verify_body3d_game.py
 ```
 
+同一份岛体和天气只改了水位算法时，用 `& $python -B tools/terrain-sample/prepare_body3d_game.py --group $group --reuse-stations` 代替上面的制包命令。这会保留四站、交互探针和两台相机的眼位与视线，按同一批候选位置重新标出开局水深达到 12 厘米的网格检查点。12 厘米是覆盖检查的取样条件，实水建面门槛仍为 8 厘米。复用前检查岛体指纹、天气字节和六日落脚处水深。做新旧对照时先另存旧版 `banks/` 和报告，重拍会写入同名文件。
+
 制包同时把四站位置和岛体指纹写回独立样板的 `sources.json`。在项目根运行 `.\tools\terrain-sample\Start-Web.ps1 -Body3D`，水系与地下视图共用本机 8672 端口。已启动时可直接打开[第 85 天入湖口](http://127.0.0.1:8672/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station=4)、[第 87 天主河深潭](http://127.0.0.1:8672/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=87&seconds=27000&station=1)或[整岛五层爆炸全貌](http://127.0.0.1:8672/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=86&seconds=27000&explode=1)。第一、四站可切换岸边平视、局部俯瞰、裸床与实水。切历日保持选定的测点与预设视角。地图上量的是测点水深，站立处在干岸。
 
 制包完成后可通过以下任一方式在游戏实机进入 6068 岛 1 的 `ZIB1` 样板岛（非正式剧情 `world_seed42`）：
