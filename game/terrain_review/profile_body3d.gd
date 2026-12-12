@@ -11,6 +11,22 @@ var results := {}
 var view: RID
 
 
+class Stopwatch extends Node:
+	var early = 0
+	var after_process = 0
+	var after_deferred = 0
+	var phys = 0
+	var after_physics = 0
+	func _process(_delta):
+		after_process = Time.get_ticks_usec()
+		later.call_deferred()
+	func later():
+		after_deferred = Time.get_ticks_usec()
+	func _physics_process(_delta):
+		after_physics = Time.get_ticks_usec()
+var sw := Stopwatch.new()
+
+
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -121,17 +137,24 @@ func inventory() -> Dictionary:
 	return {"casters":casters,"water_lods":water_lods,"terrain":terrain,"groups":groups,"collision_shapes":count,"by_owner":shapes,"pending":world.get_pending_count()}
 
 
-func measure(frames: int, switch_to := -1) -> Dictionary:
+func measure(frames: int, switch_to := -1, until_settled := false) -> Dictionary:
 	world.reset_stream_meter()
 	var times := []
 	var device := []
 	var render_cpu := []
 	var counters := []
+	var totals := []
+	var pipelines := []
 	var slow := []
+	var stable := 0
+	var rivers := world.get_river_chunk_count()
 	var started := Time.get_ticks_usec()
+	var deadline := started + 90000000
 	if switch_to >= 0:
 		review.request_station(switch_to)
-	for j in frames:
+	# 近水与完整碰撞可能晚于第 120 帧。连续记录到稳态，不能在等待读盘时漏计峰值。
+	while times.size() < frames or (until_settled and stable < 60):
+		var j := times.size()
 		await process_frame
 		var now := Time.get_ticks_usec()
 		var elapsed := (now-started)*.001
@@ -145,9 +168,28 @@ func measure(frames: int, switch_to := -1) -> Dictionary:
 				row.append(RenderingServer.viewport_get_render_info(view,pass_type,RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME))
 				row.append(RenderingServer.viewport_get_render_info(view,pass_type,RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME))
 			counters.append(row)
-		if elapsed > 25.:
+			totals.append([RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
+			var compiles := [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_CANVAS),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION)]
+			if pipelines.is_empty() or pipelines.back()[1] != compiles:
+				pipelines.append([j,compiles])
+		if elapsed > 10. and not gpu or elapsed > 25.:
 			var k := Engine.get_process_frames()
-			slow.append([j,elapsed,world.get_stream_frame(k-1),world.get_stream_frame(k)])
+			# 时间点均相对本帧起点。无头每帧一次物理步进，GPU 模式物理步数不定。
+			var prev := now - roundi(elapsed * 1000.)
+			var stages := [sw.after_process,sw.after_deferred,sw.phys,sw.after_physics,sw.early,now]
+			slow.append([j,elapsed,world.get_stream_frame(k-1),world.get_stream_frame(k),stages.map(func(v): return (v-prev)*.001)])
+		if until_settled and times.size() >= frames:
+			stable = stable+1 if review.completed_request == review.request_serial and world.get_pending_count()==0 and world.is_ready_at(player.global_position) and world.get_river_chunk_count()==rivers else 0
+			rivers = world.get_river_chunk_count()
+			if now >= deadline:
+				push_error("切站后未达稳态")
+				quit(1)
+				break
 	var result := stats(times)
 	result.stream = world.get_stream_totals()
 	result.slow = slow
@@ -166,6 +208,8 @@ func measure(frames: int, switch_to := -1) -> Dictionary:
 		result.render_cpu = stats(render_cpu)
 		result.fps = 1000./result.mean_ms
 		result.primitives_calls_visible_shadow_canvas = counters
+		result.engine_primitives_calls = totals
+		result.pipeline_changes = pipelines
 	return result
 
 
@@ -188,6 +232,11 @@ func run() -> void:
 	if output.is_empty():
 		quit(1)
 		return
+	sw.process_priority=9999
+	sw.process_physics_priority=9999
+	root.add_child(sw)
+	process_frame.connect(func(): sw.early=Time.get_ticks_usec())
+	physics_frame.connect(func(): sw.phys=Time.get_ticks_usec())
 	clock = root.get_node("GameClock")
 	clock.paused = true
 	if change_scene_to_file("res://terrain_review/terrain_sample.tscn") != OK:
@@ -204,26 +253,15 @@ func run() -> void:
 	view = root.get_viewport_rid()
 	if gpu:
 		RenderingServer.viewport_set_measure_render_time(view,true)
-	results.config = {"gpu":gpu,"device":RenderingServer.get_video_adapter_name() if gpu else "headless","size":[root.size.x,root.size.y],"physics_hz":Engine.physics_ticks_per_second}
+	results.config = {"gpu":gpu,"device":RenderingServer.get_video_adapter_name() if gpu else "headless","size":[root.size.x,root.size.y],"physics_hz":Engine.physics_ticks_per_second,"spawn":inventory()}
 	for day in ([85,94] if gpu else [85]):
 		if day != 85:
 			clock.calendar_shift = day - clock.calendar_start
 			world.prepare_at(player.global_position,0.)
 		for station in [0,3]:
 			var label := "day%d_station%d" % [day,station+1]
-			var landing := await measure(120,station)
+			var landing := await measure(120,station,true)
 			save_result(label+"_switch",landing)
-			var deadline := Time.get_ticks_msec()+90000
-			var stable := 0
-			var rivers := world.get_river_chunk_count()
-			while stable < 60 and Time.get_ticks_msec() < deadline:
-				await process_frame
-				stable = stable+1 if world.get_pending_count()==0 and world.is_ready_at(player.global_position) and world.get_river_chunk_count()==rivers else 0
-				rivers = world.get_river_chunk_count()
-			if stable<60:
-				push_error("未达稳态 "+label)
-				quit(1)
-				return
 			current_scene.get_node("Atmosphere").snap()
 			for j in 45:
 				await process_frame
