@@ -514,6 +514,9 @@ void GroupWorld::update_watersheds(bool immediate) {
     runtime->release_retired();
     const auto key=job_key(JobKind::WATERSHED,0);
     bool changed=false;
+    const auto readers_idle = [&] {
+        return pool->lane_idle(lane) && (!landfall_pool || landfall_pool->lane_idle(lane));
+    };
     const auto protect_readers=[&] {
         if (changed) return;
         drain_landfall_geometry();
@@ -547,6 +550,8 @@ void GroupWorld::update_watersheds(bool immediate) {
         runtime->accepted[frame->island]=frame->day;
     };
     if (runtime->pending>=0) {
+        // 后台结果放在任务池中等读者退场，仍由原同步路径处理必须当场就绪的落点。
+        if (!immediate && !readers_idle()) return;
         if (immediate) { auto result=pool->run_now(key); if (result) accept(std::move(result)); }
         std::vector<JobPool::Done> done;
         pool->collect(JobKind::WATERSHED,done,lane);
@@ -561,6 +566,8 @@ void GroupWorld::update_watersheds(bool immediate) {
         const double dist=entry.second.distance(focus.x,focus.z);
         const double last=accepted_watershed_day(id);
         if (last>=0 && dist>1.25*river_radius) {
+            // 远离的旧水面只需择机释放。换锚后不能为回收它阻塞仍在读取地形的村庄、散布或地面任务。
+            if (!immediate && !changed && !readers_idle()) continue;
             protect_readers();
             const auto previous=terrain.watershed_sources().find(id);
             if (previous!=terrain.watershed_sources().end()) runtime->retired.push_back(previous->second);

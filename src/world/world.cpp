@@ -2186,9 +2186,9 @@ std::unique_ptr<MapGround> GroupWorld::host_ground() const {
 }
 
 Farm *GroupWorld::host_farm() const {
-    const TypedArray<Node> children = get_children();
-    for (int64_t k = 0; k < children.size(); k++) {
-        if (Farm *farm = Object::cast_to<Farm>(children[k])) {
+    // 近景的地块节点可达数千个。Farm 在它们之前，直接按序找，避免每次交互复制整张子节点表。
+    for (int k = 0, count = get_child_count(); k < count; ++k) {
+        if (Farm *farm = Object::cast_to<Farm>(get_child(k))) {
             return farm;
         }
     }
