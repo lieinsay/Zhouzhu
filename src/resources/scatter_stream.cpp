@@ -1,6 +1,7 @@
 #include "scatter_stream.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 
@@ -35,6 +36,7 @@ constexpr double LOD_BAND_M = 20.0; // 细模与低模在 NEAR_LOD_M 上下这�
 constexpr double FAR_BAND_M = 40.0; // 低模与远处的林子在 FAR_LOD_M 上下这么宽里交接
 constexpr double FAR_FADE_M = 500.0; // 远处的林子在 far_radius 以内这么宽里淡掉
 constexpr double FAR_PRIORITY_M = 1000.0; // 远处的林子排在近处的地面、散布、村子后面
+constexpr int VISUAL_SIDE = 3; // 三块宽为 384 m，保留植被逐株视距和原生包围盒剔除。
 constexpr int FLOATS = 16; // 每株的 MultiMesh 数据：变换 3×4 + 实例色
 
 // 各样东西的淡入淡出（米）：(淡入起, 淡入止, 淡出起, 淡出止)；淡入起为负 = 一开始就在
@@ -245,7 +247,7 @@ void ScatterStream::update_eye() {
     if (visual_eye.distance_squared_to(local) <= 100.f) return;
     visual_eye = local;
     for (auto &[key, chunk] : chunks) {
-        if (chunk_distance(chunk.key, focus) <= radius * hysteresis && select_visuals(chunk)) build_visuals(chunk);
+        if (chunk_distance(chunk.key, focus) <= radius * hysteresis && select_visuals(chunk)) mark_visuals(chunk.key);
     }
 }
 
@@ -314,6 +316,7 @@ void ScatterStream::_process(double p_delta) {
             }
         }
     }
+    flush_visuals();
 }
 
 JobPool::Work ScatterStream::chunk_job(const ScatterChunkKey &p_key) const {
@@ -579,6 +582,7 @@ void ScatterStream::ensure_landing_chunks(const Vector3 &p_point,JobPool *p_jobs
         update_eye();
         refresh(true,p_jobs);
         since_check=0.;
+        if (!p_jobs) flush_visuals();
     }
 }
 
@@ -674,65 +678,128 @@ bool ScatterStream::select_visuals(Chunk &chunk) {
 
 void ScatterStream::build_visuals(Chunk &r_chunk) {
     select_visuals(r_chunk);
-    if (r_chunk.node) {
-        remove_child(r_chunk.node); // 同帧更换视距，不能重复绘制或占用块名。
-        r_chunk.node->queue_free();
-        r_chunk.node = nullptr;
-    }
-    double x0 = 0.0, z0 = 0.0;
-    world->get_scatter().chunk_corner(r_chunk.key, x0, z0);
     if (r_chunk.instances.size() != r_chunk.items.size() * FLOATS) {
         // 没有后台备好的数据（不该有）：当场算
+        double x0=0., z0=0.;
+        world->get_scatter().chunk_corner(r_chunk.key, x0, z0);
         r_chunk.instances.resize(r_chunk.items.size() * FLOATS);
         for (size_t k = 0; k < r_chunk.items.size(); k++) {
             const ScatterItem &item = r_chunk.items[k];
             put_instance(r_chunk.instances.data() + k * FLOATS, item, x0, z0, item.scale, item.scale, scatter_meshes::instance_color(item.kind(), item.sub, scatter_key(r_chunk.key, item.index)));
         }
     }
-    // 按样子分组：立着的一组、倒了的（树桩、茬）一组
-    const size_t looks = size_t(deposits::SCATTER_COUNT);
-    std::vector<std::vector<size_t>> up(looks), down(looks), low(looks);
-    for (size_t k = 0; k < r_chunk.items.size(); k++) {
-        if (r_chunk.hidden[k]) {
-            continue;
-        }
-        if (r_chunk.bands[k]&1) (r_chunk.standing[k] ? up : down)[r_chunk.items[k].look].push_back(k);
-        if (r_chunk.bands[k]&2) low[r_chunk.items[k].look].push_back(k);
-    }
+    mark_visuals(r_chunk.key);
+}
+
+void ScatterStream::mark_visuals(const ScatterChunkKey &key) {
+    const int span = meshes.can_fade() ? VISUAL_SIDE : 1;
+    // 负坐标也必须向西北取整，保证一个原块只属于一个绘制批次。
+    const auto origin = [span](int k) { return int(std::floor(double(k) / span)) * span; };
+    dirty_batches.insert(ScatterChunkKey{origin(key.ix), origin(key.iz)}.packed());
+}
+
+void ScatterStream::flush_visuals() {
+    if (dirty_batches.empty()) return;
+    StreamTimer timer(world, StreamChannel::SCATTER);
     const bool can_fade = meshes.can_fade();
-    Node3D *root = memnew(Node3D);
-    root->set_name(vformat("Scatter_%d_%d", r_chunk.key.ix, r_chunk.key.iz));
-    root->set_position(Vector3(real_t(x0), 0, real_t(z0)));
-    for (int look = 0; look < deposits::SCATTER_COUNT; look++) {
-        const ScatterLook l = ScatterLook(look);
-        const bool tree = l == ScatterLook::BROADLEAF || l == ScatterLook::CONIFER;
-        for (int band=0;band<(tree && can_fade ? 3 : 2);++band) {
-            const bool felled=band==1;
-            const auto &list=(felled ? down : band==2 ? low : up)[size_t(look)];
-            if (list.empty()) continue;
-            const Ref<ArrayMesh> mesh=felled ? meshes.felled_mesh(l) : band==2 ? meshes.low_mesh(l) : meshes.mesh(l);
+    const int span = can_fade ? VISUAL_SIDE : 1;
+    for (const auto id : dirty_batches) {
+        const auto old = visual_batches.find(id);
+        if (old != visual_batches.end()) {
+            remove_child(old->second);
+            old->second->queue_free();
+            visual_batches.erase(old);
+        }
+        const auto key = ScatterChunkKey::unpack(id);
+        double x0 = 0, z0 = 0;
+        world->get_scatter().chunk_corner(key, x0, z0);
+        // 原有旋转、缩放和实例色逐位沿用，只更换平移量的局部原点。
+        struct Instance {
+            const Chunk *chunk;
+            size_t index;
+            const ScatterItem &item() const { return chunk->items[index]; }
+        };
+        std::vector<std::vector<Instance>> groups(size_t(deposits::SCATTER_COUNT)*3);
+        for (int z=0; z<span; ++z) for (int x=0; x<span; ++x) {
+            const auto it = chunks.find(ScatterChunkKey{key.ix+x, key.iz+z}.packed());
+            if (it == chunks.end()) continue;
+            const Chunk &chunk = it->second;
+            for (size_t i=0; i<chunk.items.size(); ++i) {
+                if (chunk.hidden[i] || !chunk.bands[i]) continue;
+                const int look = chunk.items[i].look * 3;
+                if (chunk.bands[i]&1) groups[look + (chunk.standing[i] ? 0 : 1)].push_back({&chunk,i});
+                if (can_fade && (chunk.bands[i]&2)) groups[look+2].push_back({&chunk,i});
+            }
+        }
+        Node3D *root = nullptr;
+        for (int k=0; k<int(groups.size()); ++k) {
+            auto &instances = groups[k];
+            if (instances.empty()) continue;
+            const ScatterLook look = ScatterLook(k/3);
+            const bool tree = look==ScatterLook::BROADLEAF || look==ScatterLook::CONIFER;
+            const bool felled = k%3==1, low = k%3==2;
+            const Ref<ArrayMesh> mesh = felled ? meshes.felled_mesh(look) : low ? meshes.low_mesh(look) : meshes.mesh(look);
             if (mesh.is_null()) continue;
-            PackedFloat32Array buffer;
-            buffer.resize(int64_t(list.size()) * FLOATS);
-            float *w = buffer.ptrw();
-            for (size_t k = 0; k < list.size(); k++) {
-                std::memcpy(w + k * FLOATS, r_chunk.instances.data() + list[k] * FLOATS, sizeof(float) * FLOATS);
+            if (!root) {
+                root = memnew(Node3D);
+                root->set_name(vformat("Scatter_%d_%d", key.ix, key.iz));
+                root->set_position(Vector3(real_t(x0), 0, real_t(z0)));
             }
-            const String name = String(deposits::scatter(l).key) + (felled ? "_felled" : band==2 ? "_low" : "");
-            auto *view=make_view(name, mesh, buffer, int(list.size()), tree && band==0);
-            Fade fade=look_fade(l,felled);
-            if (band==2) {
-                fade.in0 = float(NEAR_LOD_M - LOD_BAND_M);
-                fade.in1 = float(NEAR_LOD_M + LOD_BAND_M);
-                fade.out0 = float(FAR_LOD_M - FAR_BAND_M);
-                fade.out1 = float(FAR_LOD_M + FAR_BAND_M);
+            // 投影树过于集中会让一整片林子重复参加多级阴影。沿长轴按株数分割，
+            // 让稀疏林地保持合批，密林每批至多 48 株（单批约 1.8～3.1 万面）。
+            const bool casts = tree && !felled && !low;
+            const size_t count = casts && can_fade ? (instances.size()+47)/48 : 1;
+            const auto divide = [&](auto &self, size_t begin, size_t end) -> void {
+                if (end-begin <= 1) return;
+                const auto index = [&](size_t i){return instances.begin()+instances.size()*i/count;};
+                const size_t mid = (begin+end)/2;
+                const auto first = index(begin), last = index(end);
+                double xmin=first->item().x, xmax=xmin, zmin=first->item().z, zmax=zmin;
+                for (auto it=first; it!=last; ++it) {
+                    const auto &p = it->item();
+                    xmin=std::min<double>(xmin,p.x); xmax=std::max<double>(xmax,p.x);
+                    zmin=std::min<double>(zmin,p.z); zmax=std::max<double>(zmax,p.z);
+                }
+                std::nth_element(first,index(mid),last,[x_axis=xmax-xmin>=zmax-zmin](auto &a,auto &b) {
+                    return x_axis ? a.item().x<b.item().x : a.item().z<b.item().z;
+                });
+                self(self,begin,mid);
+                self(self,mid,end);
+            };
+            divide(divide,0,count);
+            for (size_t section=0; section<count; ++section) {
+                const size_t start = instances.size()*section/count, stop = instances.size()*(section+1)/count;
+                PackedFloat32Array buffer;
+                buffer.resize(int64_t(stop-start) * FLOATS);
+                float *w = buffer.ptrw();
+                for (size_t i=start; i<stop; ++i) {
+                    const auto &entry=instances[i];
+                    const auto &item=entry.item();
+                    std::memcpy(w, entry.chunk->instances.data() + entry.index * FLOATS, sizeof(float) * FLOATS);
+                    w[3] = float(item.x - x0);
+                    w[11] = float(item.z - z0);
+                    w += FLOATS;
+                }
+                String name = String(deposits::scatter(look).key) + (felled ? "_felled" : low ? "_low" : "");
+                if (section) name += vformat("_%d", int(section));
+                auto *view = make_view(name, mesh, buffer, int(stop-start), casts);
+                Fade fade = look_fade(look,felled);
+                if (low) {
+                    fade.in0 = float(NEAR_LOD_M - LOD_BAND_M);
+                    fade.in1 = float(NEAR_LOD_M + LOD_BAND_M);
+                    fade.out0 = float(FAR_LOD_M - FAR_BAND_M);
+                    fade.out1 = float(FAR_LOD_M + FAR_BAND_M);
+                }
+                set_fade(view,fade,can_fade,look_season(look,felled));
+                root->add_child(view);
             }
-            set_fade(view,fade,can_fade,look_season(l,felled));
-            root->add_child(view);
+        }
+        if (root) {
+            add_child(root);
+            visual_batches[id]=root;
         }
     }
-    add_child(root);
-    r_chunk.node = root;
+    dirty_batches.clear();
 }
 
 void ScatterStream::build_body(Chunk &r_chunk) {
@@ -765,10 +832,7 @@ void ScatterStream::build_body(Chunk &r_chunk) {
 }
 
 void ScatterStream::drop(Chunk &r_chunk) {
-    if (r_chunk.node) {
-        r_chunk.node->queue_free();
-        r_chunk.node = nullptr;
-    }
+    mark_visuals(r_chunk.key);
     if (r_chunk.body) {
         r_chunk.body->queue_free();
         r_chunk.body = nullptr;
@@ -783,6 +847,7 @@ void ScatterStream::refresh_chunk(const ScatterChunkKey &p_key) {
     Chunk &chunk = found->second;
     snapshot_standing(chunk);
     build_visuals(chunk);
+    flush_visuals();
     if (chunk.body || chunk_distance(chunk.key, focus) <= collision_radius) {
         build_body(chunk);
     }

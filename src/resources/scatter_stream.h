@@ -1,6 +1,7 @@
 #pragma once
 
 #include <map>
+#include <set>
 #include <vector>
 
 #include <godot_cpp/classes/node3d.hpp>
@@ -96,10 +97,14 @@ private:
         std::vector<char> house_hidden; // 其中压着房子的（改地形时只重查营造那一半）
         std::vector<uint8_t> bands; // 只裁绘制，碰撞和采空仍查 items
         std::vector<char> standing; // 上回摆的时候立着没有
-        godot::Node3D *node = nullptr;
         godot::StaticBody3D *body = nullptr;
     };
     std::map<uint64_t, Chunk> chunks;
+    // 地表查询、碰撞与存量仍按原块。绘制把相邻块按材质聚合，同帧改动仅重建一次。
+    std::map<uint64_t, godot::Node3D *> visual_batches;
+    std::set<uint64_t> dirty_batches;
+    void mark_visuals(const ScatterChunkKey &key);
+    void flush_visuals();
     std::vector<std::unique_ptr<ScatterChunkJob>> waiting; // 生成好了、还没挂的
     std::map<uint64_t, godot::Node3D *> far_chunks; // 远处的林子：远块 → 节点（空块为 nullptr）
     std::vector<std::unique_ptr<FarTreesJob>> far_waiting;
