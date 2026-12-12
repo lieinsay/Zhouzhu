@@ -10,7 +10,7 @@ import sys
 
 import numpy as np
 
-from audit_body3d import DAYS, ROOT, WORK, thalweg_samples
+from audit_body3d import DAYS, ROOT, WORK, dry_ditches, parallel_valleys, thalweg_samples
 
 
 def intervals(mask, s):
@@ -29,7 +29,24 @@ def trace(body, reach):
     return s, xy
 
 
-def measure(body, summary, traces, state, anchors):
+def lake_tracks(body, summary):
+    if not hasattr(body, "lake_profile_path"):
+        return {}
+    tracks = {}
+    for r in summary["reaches"]:
+        for end, j in (("into_lake", -1), ("from_lake", 0)):
+            lid = r[end]
+            if lid < 0:
+                continue
+            xy = body.river_axis(r["id"], np.array([r["sections"][j, 0]]))[0, :2]
+            pts = np.asarray(body.lake_profile_path(lid, *xy))
+            tracks[r["id"], end] = np.vstack([
+                np.linspace(a, b, 1 + max(1, int(np.ceil(np.linalg.norm(b-a)/.5))))
+                for a, b in zip(pts, pts[1:])])
+    return tracks
+
+
+def measure(body, summary, traces, state, anchors, tracks):
     flows, stages = state.reach_flow_m3s, state.reach_stage_m
     lake_levels, spill = state.lake_stage_m, state.lake_outflow_m3s
     mouths, gaps, lengths = [], [], []
@@ -54,10 +71,18 @@ def measure(body, summary, traces, state, anchors):
             flow = spill[lid] if outlet else q[-1]
             gaps_here = intervals(part & (depths <= 0) & (q > 0.), s)
             h = np.array(stages[rid])
+            core = tracks.get((rid, end))
+            minimum = None
+            if core is not None:
+                minimum = float(body.water_profile(core, state)[:, 3].min())
+                if not outlet:
+                    above = np.flatnonzero(r["station_ground_m"] > lake["spill_m"])
+                    j = min(above[-1]+1 if len(above) else 0, len(h)-1)
+                    minimum = min(minimum, float(depths[s >= r["sections"][j, 0]].min()))
             mouths.append(dict(reach=rid, end=end, lake=lid, flow=float(flow),
                                spill_head=lake_levels[lid]-lake["spill_m"], dry_m=gaps_here,
                                terminal_depth=float(depths[0 if outlet else -1]),
-                               min_depth=float(depths[part].min()),
+                               min_depth=float(depths[part].min()), core_min_depth=minimum,
                                reverse_m=float(np.diff(h).max(initial=0.)) if not outlet else None))
     fixed = [body.evaluate_water_at(p["x"], p["z"], state)["depth_m"] for p in anchors]
     pool = body.survey_rivers(state, anchors[0]["x"], anchors[0]["z"])["deep_pool"]
@@ -108,17 +133,34 @@ def main():
     assert review["island_sha1"] == sig and len(review["points"]) == 4
     summary = body.summary()
     traces = [trace(body, r) for r in summary["reaches"]]
+    tracks = lake_tracks(body, summary)
     states = [body.solve_water_moment(weather, d, 27000)[0] for d in DAYS]
     with ThreadPoolExecutor(max_workers=len(DAYS)) as workers:
-        rows = list(workers.map(lambda t: measure(body, summary, traces, t, review["points"]), states))
+        rows = list(workers.map(lambda t: measure(body, summary, traces, t, review["points"], tracks), states))
     drops = reversals(summary, states)
     old = {(m["reach"], m["end"], m["lake"]) for m in review["regression"]["mouths"]}
     failures = set()
+    geometry = {}
+    if tracks:
+        reaches = summary["reaches"]
+        dates = {s.day:s for s in states}
+        geometry["ditches"] = dry_ditches(body, reaches, dates[72])
+        geometry["parallel"] = parallel_valleys(body, reaches, dates[85])
+        geometry["min_radius_width"] = 1./max(np.max(abs(r["stations"][:, 3]*r["sections"][:, 4])) for r in reaches)
+        if geometry["ditches"]["false_water"] or not geometry["ditches"]["tested"] or geometry["parallel"]:
+            failures.add("valleys")
+        if geometry["min_radius_width"] < 2.2:
+            failures.add("bends")
     for row in rows:
         mouths = row["mouths"]
         if old != {(m["reach"], m["end"], m["lake"]) for m in mouths}:
             failures.add("topology")
         dry = [m for m in mouths if m["flow"] > 0 and m["dry_m"]]
+        if tracks and any(m["flow"] > 0 and m["core_min_depth"] <= 0. for m in mouths):
+            failures.add("lake_core")
+        if tracks and row["day"] == 72 and any(m["flow"] > 0 and m["end"] == "into_lake" and
+                m["core_min_depth"] < .35 for m in mouths):
+            failures.add("inlet_to_core")
         if dry or row["gaps"]:
             failures.add("gaps")
         if any(m["reverse_m"] and m["reverse_m"] > 1.e-6 for m in mouths):
@@ -135,7 +177,7 @@ def main():
     report = dict(bytes=len(data), decode_ms=ms, sha256=hashlib.sha256(data).hexdigest(),
                   weather_sha256=hashlib.sha256(path.read_bytes()).hexdigest(), year=0, seconds=27000,
                   axis="spline" if hasattr(body, "river_axis") else "station chords",
-                  days=rows, falling_stage=drops, failed=sorted(failures))
+                  geometry=geometry, days=rows, falling_stage=drops, failed=sorted(failures))
     args.report.write_text(json.dumps(report, indent=2, allow_nan=False), "utf-8")
     print("drops", len(drops), "failed", sorted(failures))
     return int(bool(failures))
