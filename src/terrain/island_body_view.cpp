@@ -338,7 +338,8 @@ bool parse_island_body_zib1(const uint8_t *p_data, size_t p_size, int p_expected
 
 std::shared_ptr<const IslandBodySnapshot> solve_island_body_snapshot(std::shared_ptr<const isl::IslandBody3D> p_body,
         const isl::LocalWaterForcing &p_weather, double p_calendar_day,
-        std::shared_ptr<const std::vector<isl::HydraulicNodeOverride>> p_overrides, double p_chunk_m) {
+        std::shared_ptr<const std::vector<isl::HydraulicNodeOverride>> p_overrides, double p_chunk_m,
+        isl::IslandWaterCalendar *p_calendar) {
     if (!p_body || !(p_calendar_day>=0 && p_calendar_day<std::numeric_limits<int>::max()) ||
             !(p_weather.day_seconds>0 && std::isfinite(p_weather.day_seconds)) ||
             !(p_chunk_m>=STEP_M && std::isfinite(p_chunk_m)))
@@ -350,7 +351,9 @@ std::shared_ptr<const IslandBodySnapshot> solve_island_body_snapshot(std::shared
     s->body=std::move(p_body);
     s->overrides=std::move(p_overrides);
     const int day=int(std::floor(p_calendar_day));
-    s->water=s->body->solve_water_moment(p_weather,day,(p_calendar_day-day)*p_weather.day_seconds,s->overrides.get());
+    const double seconds=(p_calendar_day-day)*p_weather.day_seconds;
+    s->water=p_calendar ? p_calendar->solve(day,seconds,s->overrides.get()) :
+        s->body->solve_water_moment(p_weather,day,seconds,s->overrides.get());
     if (!island_body_water_representable(s->water)) throw std::invalid_argument("岛体水位或流量不能用游戏浮点格式表示");
     const auto stage_key=[](double x){return int(std::floor(x/CEILING_CELL_M));};
     const auto &body=*s->body;

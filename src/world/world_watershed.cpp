@@ -56,6 +56,12 @@ struct GroupWatershedRuntime {
     std::set<int> body_islands;
     // 与旧版后台回放分开，后者可跨年扩展自己的天气序列。
     isl::LocalWaterForcing body_weather;
+    struct IslandCalendar {
+        std::shared_ptr<const isl::IslandBody3D> body;
+        std::unique_ptr<isl::IslandWaterCalendar> archive, remote;
+        int remote_year=-1;
+    };
+    std::map<int,IslandCalendar> calendars;
     std::map<int,std::shared_ptr<IslandWater>> states;
     std::map<int,double> accepted;
     std::set<int> failed;
@@ -66,15 +72,53 @@ struct GroupWatershedRuntime {
     std::vector<ClimateDay> source_year(int year,const isl::LocalWaterForcing &forcing) const {
         const auto actual=gen_core::group_weather_year(config,seed,node,rim,year);
         const size_t first=size_t(year)*actual.day.size();
+        const bool archived=first<forcing.rain_mm.size();
         std::vector<ClimateDay> days;
         days.reserve(actual.day.size());
         for (size_t d=0;d<actual.day.size();++d) {
-            if (actual.precip_mm[d]!=forcing.rain_mm.at(first+d) || actual.temp_c[d]!=forcing.temp_c.at(first+d))
+            if (archived && (actual.precip_mm[d]!=forcing.rain_mm.at(first+d) || actual.temp_c[d]!=forcing.temp_c.at(first+d)))
                 throw std::invalid_argument("显示天气与水文输入不符");
             days.push_back({WeatherKind(actual.type[d]),skyisle::pyround(actual.precip_mm[d],1),skyisle::pyround(actual.temp_c[d],1),
                     skyisle::pyround(actual.wind_from_deg[d],0),skyisle::pyround(actual.wind_ms[d],1),bool(actual.sailable[d]),actual.storm_event[d]});
         }
         return days;
+    }
+
+    // 登记年份连续接续。远年只请求目标年和上一年，与生成器网页采用相同的预热范围。
+    // 每岛最多保留一份额外日历，跳回登记年份不丢已建立的日界。
+    std::shared_ptr<const IslandBodySnapshot> body_snapshot(int id,double day,double chunk_m,
+            std::shared_ptr<const std::vector<isl::HydraulicNodeOverride>> overrides={}) {
+        auto &entry=calendars.at(id);
+        auto *calendar=entry.archive.get();
+        if (size_t(day)>=body_weather.rain_mm.size()) {
+            const size_t count=body_weather.reference_temp_c.size();
+            const int year=int(size_t(day)/count);
+            if (entry.remote_year!=year) {
+                auto current=gen_core::group_weather_year(config,seed,node,rim,year);
+                isl::LocalWaterForcing input;
+                input.day_seconds=body_weather.day_seconds;
+                input.climate_rain_mm=body_weather.climate_rain_mm;
+                input.reference_height_m=body_weather.reference_height_m;
+                input.lapse_c_km=body_weather.lapse_c_km;
+                input.reference_temp_c=body_weather.reference_temp_c;
+                input.rain_mm=std::move(current.precip_mm);
+                input.temp_c=std::move(current.temp_c);
+                if (size_t(year)*count==body_weather.rain_mm.size()) {
+                    input.antecedent_rain_mm.assign(body_weather.rain_mm.end()-count,body_weather.rain_mm.end());
+                    input.antecedent_temp_c.assign(body_weather.temp_c.end()-count,body_weather.temp_c.end());
+                } else {
+                    auto previous=gen_core::group_weather_year(config,seed,node,rim,year-1);
+                    input.antecedent_rain_mm=std::move(previous.precip_mm);
+                    input.antecedent_temp_c=std::move(previous.temp_c);
+                }
+                if (input.rain_mm.size()!=count || input.antecedent_rain_mm.size()!=count)
+                    throw std::invalid_argument("岛体气象年长与群包不符");
+                entry.remote=std::make_unique<isl::IslandWaterCalendar>(*entry.body,std::move(input),int(year*count));
+                entry.remote_year=year;
+            }
+            calendar=entry.remote.get();
+        }
+        return solve_island_body_snapshot(entry.body,body_weather,day,std::move(overrides),chunk_m,calendar);
     }
 
     // 同一群一次只推进一个岛，工作线程独占该岛可变的库存。主线程只读已发布的几何和时刻。
@@ -153,7 +197,11 @@ bool GroupWorld::load_watershed_manifest(std::string &error) try {
     runtime->rim=hydro.get("watershed_weather_rim_m",NAN);
     runtime->weather_checksum=gen_export::watershed_checksum(bytes.ptr(),size_t(bytes.size()));
     runtime->weather=gen_export::read_watershed_weather(bytes.ptr(),size_t(bytes.size()),node_id,runtime->config);
-    if (body) runtime->body_weather=runtime->weather;
+    if (body) {
+        if (runtime->weather.rain_mm.size()%runtime->weather.reference_temp_c.size()!=0)
+            throw std::invalid_argument("岛体天气没有覆盖完整历年");
+        runtime->body_weather=runtime->weather;
+    }
     runtime->sample_days=runtime->config.island.get("local.max_water_step_s")/runtime->weather.day_seconds;
     if (!(runtime->initial_day>=0 && runtime->initial_day<double(runtime->weather.rain_mm.size()) && runtime->sample_days>0 && std::isfinite(runtime->rim)))
         throw std::invalid_argument("整群流域缺少有效的天气和检查点时刻");
@@ -212,7 +260,10 @@ bool GroupWorld::load_island_bodies(std::string &error) try {
         const auto bytes=FileAccess::get_file_as_bytes(runtime.dir.path_join(String("island-")+itos(id)+".zib"));
         std::shared_ptr<const isl::IslandBody3D> body;
         if (!parse_island_body_zib1(bytes.ptr(),size_t(bytes.size()),node_id,id,body,error)) return false;
-        auto snapshot=solve_island_body_snapshot(std::move(body),runtime.body_weather,runtime.initial_day,{},river_mesh_rules.chunk_m);
+        auto &entry=runtime.calendars[id];
+        entry.body=std::move(body);
+        entry.archive=std::make_unique<isl::IslandWaterCalendar>(*entry.body,runtime.body_weather);
+        auto snapshot=runtime.body_snapshot(id,runtime.initial_day,river_mesh_rules.chunk_m);
         terrain.set_island_body(id,std::move(snapshot));
         runtime.accepted[id]=runtime.initial_day;
     }
@@ -224,8 +275,6 @@ void GroupWorld::sync_body_weather_year(double day) {
     const size_t year_days=runtime.body_weather.reference_temp_c.size();
     const int year=int(size_t(day)/year_days);
     if (year!=runtime.displayed_weather_year) {
-        gen_core::extend_group_weather(runtime.config,runtime.seed,runtime.node,runtime.rim,
-                runtime.body_weather,size_t(year+1)*year_days);
         auto days=runtime.source_year(year,runtime.body_weather);
         weather.set_source_year(std::move(days));
         runtime.displayed_weather_year=year;
@@ -309,9 +358,7 @@ bool GroupWorld::set_hydraulic_overrides(int island,const Array &values) try {
     const double day=clock ? clock->get_calendar_day() : old->calendar_day;
     auto &r=*watershed_runtime;
     if (!(day>=0 && day<std::numeric_limits<int>::max())) return false;
-    gen_core::extend_group_weather(r.config,r.seed,r.node,r.rim,r.body_weather,size_t(day)+1);
-    publish_island_body_water(island,solve_island_body_snapshot(old->body,r.body_weather,day,
-        next->empty() ? nullptr : next,river_mesh_rules.chunk_m));
+    publish_island_body_water(island,r.body_snapshot(island,day,river_mesh_rules.chunk_m,next->empty() ? nullptr : next));
     return true;
 } catch (const std::exception &e) {
     ERR_PRINT(String(U"水工覆写无效：")+String::utf8(e.what()));
@@ -352,8 +399,7 @@ void GroupWorld::update_watersheds(bool immediate) {
         const double last=snapshot->calendar_day;
         if (day==last || (!immediate && day>last && day-last<runtime->sample_days)) continue;
         try {
-            gen_core::extend_group_weather(runtime->config,runtime->seed,runtime->node,runtime->rim,runtime->body_weather,size_t(day)+1);
-            publish_island_body_water(id,solve_island_body_snapshot(snapshot->body,runtime->body_weather,day,snapshot->overrides,river_mesh_rules.chunk_m));
+            publish_island_body_water(id,runtime->body_snapshot(id,day,river_mesh_rules.chunk_m,snapshot->overrides));
         } catch (const std::exception &e) {
             ERR_PRINT(String(U"更新岛体水情失败：")+String::utf8(e.what()));
         }

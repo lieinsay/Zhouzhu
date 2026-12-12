@@ -281,7 +281,7 @@ func run() -> void:
 	var edit_key := Vector2i(floori(float(e[0])/512.),floori(float(e[1])/512.))
 	var edit_tile := "River_%d_%d" % [edit_key.x,edit_key.y]
 	var needed_revision := 0
-	for day in [72, 85, 94, 85]:
+	for day in [72, 85, 86, 87, 94, 177, 85]:
 		var before_node := world.get_node_or_null(edit_tile)
 		if before_node:
 			needed_revision = int(before_node.get_meta("water_revision",0))+1
@@ -404,6 +404,23 @@ func run() -> void:
 		results.map = map_reading
 		results.map.replayed_setup_with_live_pool=true
 		check(abs(map_reading.get("bed_m",INF)-deep.bed)<.001 and map_reading.get("mapped",false), "M 地图未读取深潭的 ZIB1 水面")
+		results.calendar = []
+		for year in [0, 1, 5, 6, 37, 800, 0]:
+			var target_day: int = int(year) * 336 + 85
+			clock.calendar_shift = target_day - clock.calendar_start
+			var before := Time.get_ticks_usec()
+			world.prepare_at(focus, 0.)
+			var elapsed_ms := (Time.get_ticks_usec() - before) / 1000.
+			var live := water([pool.x,pool.z])
+			world.map_refresh_panel(map,false)
+			var mapped := map.get_water_reading(pool.x,pool.z)
+			results.calendar.append({"year":year, "prepare_ms":elapsed_ms, "game":live, "map":mapped})
+			check(world.get_weather_at(pool.x,pool.z).get("watershed_source_year",-1)==year and
+				absf(live.get("source_calendar_day",-1.)-target_day-.3125)<.00001 and
+				absf(mapped.get("source_calendar_day",-1.)-target_day-.3125)<.00001 and
+				absf(mapped.get("depth_m",INF)-live.get("depth",0.))<.001,
+				"第 %d 年可见天气、实水与 M 地图不一致" % year)
+		clock.calendar_shift = shift
 		map.hide()
 	else:
 		check(false,"样板未创建 M 地图面板")

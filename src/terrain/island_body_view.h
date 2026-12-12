@@ -32,7 +32,7 @@ bool parse_island_body_zib1(const uint8_t *p_data, size_t p_size, int p_expected
 std::shared_ptr<const IslandBodySnapshot> solve_island_body_snapshot(
         std::shared_ptr<const skyisle::island::IslandBody3D> p_body, const skyisle::island::LocalWaterForcing &p_weather,
         double p_calendar_day, std::shared_ptr<const std::vector<skyisle::island::HydraulicNodeOverride>> p_overrides = {},
-        double p_chunk_m = 512.0);
+        double p_chunk_m = 512.0, skyisle::island::IslandWaterCalendar *p_calendar = nullptr);
 
 struct IslandBodyCurrent {
     double vx = 0.0, vz = 0.0, width = 0.0;
