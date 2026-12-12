@@ -486,6 +486,9 @@ void SiteStream::ensure_near(const Vector3 &p_point) {
         }
     }
     refresh_villages(); // 刚挂上的村：远一点的格子、村民交给后台
+    // 开局和切站也要限制刚创建的代理。此时相机可能还在旧地点，以落地位置为准。
+    const double height = world->get_surface_height(p_point.x,p_point.z);
+    refresh_shadow_range(this,to_global(Vector3(p_point.x,real_t(height),p_point.z)));
 }
 
 void SiteStream::refresh(int p_build_budget) {
