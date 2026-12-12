@@ -613,8 +613,11 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
         const auto &width=s.water.reach_wet_width_m[r];
         const double wet_width=std::min(width[i],width[i+1]);
         if (wet_width>=2.*fine) continue;
-        // 以 2 m 地面格分段跟踪源深泓，只控制采样密度，水位和床高仍逐点查询。
-        const int count=std::max(1,int(std::ceil((v.s_m-u.s_m)/fine)));
+        // 窄槽在急弯处按轴线转角细分，包围盒仍取完整湿宽。
+        const double arc=v.s_m-u.s_m;
+        const double bend=std::hypot(v.tx-u.tx,v.tz-u.tz);
+        const double gap=std::clamp(std::sqrt(.32*arc/std::max(bend,1.e-9)),1.,fine);
+        const int count=std::max(1,int(std::ceil(arc/gap)));
         auto a=isl::sample_river_axis(body.reaches[r],u.s_m);
         for (int j=1;j<=count;++j) {
             const auto d=isl::sample_river_axis(body.reaches[r],u.s_m+(v.s_m-u.s_m)*j/count);
@@ -772,6 +775,14 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
         // 只改格内拓扑，邻格共边仍由同一对端点裁出。
         const bool through=body.alluvial_banks && (b.depth<=0. || d.depth<=0.) &&
                 (a.depth>0. || b.depth>0. || c.depth>0. || d.depth>0.) && at(x+span*.5,z+span*.5).depth>0.;
+        // 干湿跨边按同一对端点插入实测中点，两侧网格独立构造也得到同一交点。
+        // 已经半分的边由邻居使用相同子段，改单元内三角形不移动实水或碰撞。
+        if (body.alluvial_banks && span==fine) {
+            north|=(a.depth>0.)!=(b.depth>0.);
+            east|=(b.depth>0.)!=(c.depth>0.);
+            south|=(c.depth>0.)!=(d.depth>0.);
+            west|=(d.depth>0.)!=(a.depth>0.);
+        }
         if (!through && !north && !east && !south && !west) {
             wet_face(a,b,d,edit,true);wet_face(b,c,d,edit,true);
             return;

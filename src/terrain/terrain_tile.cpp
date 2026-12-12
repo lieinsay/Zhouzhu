@@ -926,13 +926,27 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                 // 同一断面弧长在相邻地块取完全相同的点。五条线都按连续轴线采样，
                 // 不以直线站间弦或当日可见水宽代替固定岸脚。
                 const double s0=st[i].s_m,s1=st[i+1].s_m;
-                const int count=std::max(1,int(std::ceil((s1-s0)/2.)));
                 auto a=body.bank_profile(code>>16,s0);
+                const auto b=body.bank_profile(code>>16,s1);
+                const double arc=s1-s0;
+                double gap=2.;
+                if (step<=2. && arc>1.) {
+                    // 对五条曲线取最大的弦中偏移。圆弧矢高随弦长平方变化，
+                    // 目标偏移 4 cm（2 m 叶格的 2%），并用切向转角补捉反弯。
+                    const auto mid=body.bank_lines(code>>16,.5*(s0+s1));
+                    double sag=arc*.125*std::hypot(st[i+1].tx-st[i].tx,st[i+1].tz-st[i].tz);
+                    for (size_t k=0;k<mid.size();++k) {
+                        const auto &u=a.lines[k],&v=b.lines[k];
+                        sag=std::max(sag,std::hypot(mid[k][0]-.5*(u[0]+v[0]),mid[k][1]-.5*(u[1]+v[1])));
+                    }
+                    gap=std::clamp(arc*std::sqrt(.04/std::max(sag,1.e-9)),1.,6.);
+                }
+                const int count=std::max(1,int(std::ceil(arc/gap)));
                 const auto join=[&](const auto &u,const auto &v) {
                     index_cut({{u[0],u[1]},{v[0],v[1]},source.first,false});
                 };
                 for (int j=1;j<=count;++j) {
-                    const auto next=body.bank_profile(code>>16,j==count ? s1 : s0+(s1-s0)*j/count);
+                    const auto next=j==count ? b : body.bank_profile(code>>16,s0+arc*j/count);
                     for (size_t k=0;k<a.lines.size();++k) join(a.lines[k],next.lines[k]);
                     // 陡坎会窄于一格，即使岸脚和岸肩都入网，横跨陡坎的三角面仍会把
                     // 平缓台地切成锯齿。按同一横断面函数的实际坡折点继续贴线。

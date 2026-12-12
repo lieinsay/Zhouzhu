@@ -10,6 +10,7 @@ shader_type spatial;
 render_mode cull_back, specular_schlick_ggx, world_vertex_coords;
 
 #include "res://shaders/weather.gdshaderinc"
+#include "res://shaders/shore_contact.gdshaderinc"
 #include "res://shaders/planet_curve.gdshaderinc"
 #include "res://shaders/ground_detail.gdshaderinc"
 
@@ -150,12 +151,18 @@ void fragment() {
 	vec2 p = v_group.xz;
 	vec2 footprint = fwidth(p);
 	float pixel = max(footprint.x, footprint.y);
+	vec2 shore_pixel = fwidth(v_world.xz);
 	float wet_bank = 0.0;
 	if (v_bank.y >= 1.0 - 0.0001) {
 		float grain = clamp(v_bank.y - 1.0, 0.0, 1.0);
 		float exposure = v_bank.x;
 		float d = v_hydro.y;
-		wet_bank = smoothstep(-0.45, -0.15, d);
+		float contact = d;
+		if (d > -0.45 && d < -0.10) {
+			float span = smoothstep(-0.45, -0.39, d) * (1.0 - smoothstep(-0.17, -0.10, d));
+			contact += 0.04 * span * shore_contact_noise(v_world.xz, max(shore_pixel.x, shore_pixel.y));
+		}
+		wet_bank = smoothstep(-0.45, -0.15, contact);
 		float large = wx_value(p / 37.0);
 		float patch = wx_value(p / 5.7);
 		float chip = mix(0.5, wx_value(p / 0.67), 1.0 - smoothstep(0.10, 0.44, pixel));

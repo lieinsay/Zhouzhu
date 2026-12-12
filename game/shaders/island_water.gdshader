@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_always, specular_schlick_ggx;
 
 #include "res://shaders/weather.gdshaderinc"
+#include "res://shaders/shore_contact.gdshaderinc"
 #include "res://shaders/planet_curve.gdshaderinc"
 #include "res://shaders/water_optics.gdshaderinc"
 
@@ -61,7 +62,12 @@ void fragment() {
 	float gap;
 	vec4 trans = water_transmit(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, gap);
 	float depth = max(0.0, min(v_water.w, trans.a));
-	float shallow = smoothstep(0.0, 0.15, depth);
+	float contact = depth;
+	if (depth < 0.14 && pixel < 1.15) {
+		float edge = smoothstep(0.0, 0.025, depth) * (1.0 - smoothstep(0.07, 0.14, depth));
+		contact += 0.018 * edge * shore_contact_noise(v_world, pixel);
+	}
+	float shallow = smoothstep(0.0, 0.15, contact);
 	float visibility = water_contact_visibility(gap, v_world_scale, VERTEX) * shallow;
 	if (visibility <= 0.0) discard;
 
