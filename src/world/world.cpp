@@ -1103,6 +1103,27 @@ void GroupWorld::stream_rivers(bool p_all,bool p_landing) {
     if (river_chunk_keys.empty()) {
         return;
     }
+    if (p_landing) {
+        // 结构岛的同步提交帧只访问落地圆相交的水块，立即启动干湿细分。
+        // 延后全群遍历、旧网格释放和远景排队，避免与碰撞树建造竞争。
+        const double side=river_mesh_rules.chunk_m;
+        for (int iz=int(std::ceil((focus.z-PREPARE_RADIUS_M)/side))-1;iz*side<=focus.z+PREPARE_RADIUS_M;++iz) {
+            for (int ix=int(std::ceil((focus.x-PREPARE_RADIUS_M)/side))-1;ix*side<=focus.x+PREPARE_RADIUS_M;++ix) {
+                const RiverChunkKey key{ix,iz};
+                const auto id=key.packed();
+                const double d=river_distance(key);
+                if (d>PREPARE_RADIUS_M || !island_body_water_keys.count(id)) continue;
+                if (river_nodes.count(id) && river_lods.at(id)!=0) dirty_body_water_keys.insert(id);
+                if (river_nodes.count(id) && !dirty_body_water_keys.count(id)) continue;
+                const auto job=job_key(JobKind::RIVER,river_id(key));
+                if (landfall_jobs().busy(job)) continue;
+                pool->cancel(job);
+                if (!pool->busy(job)) landfall_jobs().submit(job,d,river_job(key,nullptr,true));
+            }
+        }
+        river_targeted=false;
+        return;
+    }
     // 远了拆；排着的远了撤掉
     for (auto it = river_nodes.begin(); it != river_nodes.end();) {
         const RiverChunkKey key{ int(it->first >> 32), int(int32_t(uint32_t(it->first))) };
@@ -1146,12 +1167,7 @@ void GroupWorld::stream_rivers(bool p_all,bool p_landing) {
             // 近处的水面不能在共享池里等上一机位的整块网格或行星烘焙。
             // 同一水块只在一个池排队。移动时保持已启动的任务，由代次和距离复核结果。
             if (landfall_pool && landfall_pool->busy(job)) continue;
-            if (p_landing && d <= PREPARE_RADIUS_M && island_body_water_keys.count(key.packed())) {
-                pool->cancel(job);
-                if (!pool->busy(job)) landfall_jobs().submit(job, d, river_job(key, nullptr, true));
-            } else {
-                pool->submit(job, d, river_job(key));
-            }
+            pool->submit(job, d, river_job(key));
             continue;
         }
         std::unique_ptr<JobResult> done = pool->run_now(job);
@@ -1798,6 +1814,8 @@ void GroupWorld::_process(double /* p_delta */) {
     update_watersheds(false);
     update_runoff();
     update_shading();
+    const auto frame=Engine::get_singleton()->get_process_frames();
+    if (frame==landed_frame && !has_target && !river_targeted) return;
     {
         StreamTimer timer(this, StreamChannel::RIVERS);
         if (!river_targeted || Vector2(focus.x - river_focus.x, focus.z - river_focus.z).length() > RIVER_RETARGET_M) {
@@ -1823,7 +1841,6 @@ void GroupWorld::_process(double /* p_delta */) {
         }
     }
     // 切站提交帧已挂齐紧急碰撞，外围大块与旧景清理由后续帧接手。
-    const auto frame=Engine::get_singleton()->get_process_frames();
     if (pending_landing && frame>pending_landing->polled_frame+2) discard_pending_landing();
     if (!pending_landing && landed_frame!=frame) {
         adopt_ready_tiles();
@@ -2193,9 +2210,14 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p
         river_targeted = true;
     }
     const uint64_t t2=ticks();
-    if (local) stream_rivers(true,true);
-    retarget(false,true);
-    if (!local) stream_rivers(true);
+    if (local) {
+        stream_rivers(true,true);
+        // 80 m 圈已就绪。下一帧再按玩家当时的位置补齐外围与完整渲染叶块。
+        has_target=false;
+    } else {
+        retarget(false,true);
+        stream_rivers(true);
+    }
     if (trace && local) {
         const auto pages=here->body->page_stats();
         print_line(vformat("body landing %d contacts, %d bytes, grid %d/%d lake %d/%d",
