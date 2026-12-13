@@ -460,3 +460,64 @@
 [25 号湖出口与 1 号站](../tools/terrain-view/evidence/6068-phase6/stage2/web/lake25-station1-above-day85-0950.png) · [4 号站全景](../tools/terrain-view/evidence/6068-phase6/stage2/web/above-4.png) · [29 号湖出口](../tools/terrain-view/evidence/6068-phase6/stage2/web/lake29-outlet-above-day85-0950.png)。均为第 85 天 09:50 的 1520 × 944 原图。29 号湖使用自由相机对准账单中的鞍顶，视野高 370 m，俯角 1.35 rad，偏航 0.55 rad。网址不保存自由相机，参数见[水系台记录](../tools/terrain-view/evidence/6068-phase6/stage2/web/water.json)的 `data.p0`。两台四站 HTTP 正常，控制台与 WebGL 错误均为 0，另见[地形台记录](../tools/terrain-view/evidence/6068-phase6/stage2/web/terrain3d.json)。
 
 生成器提交 `31b4214`、`2bb8a02`，主仓实现 `38c7db2`、`e3c49e3`、`6e32f6a`，证据 `b8164f2`。样板 2,467,986 B，SHA-256 为 `14b9798f531bd9078e286e3ecc59e6a9d88f398931e6bdb224f9d145967d159e`。游戏副本一致。phase1～5 岛包指纹均与退回前一致，`game/planet/seed42` 无差异。复测命令同第七节。实机可用 `.\tools\terrain-sample\Play-Body3D.cmd --phase6`。本轮停在阶段 2，阶段 3 的实机光学、性能与容量未执行。
+
+## 九、阶段 3 实机合流与最终复核（2026-12-13，待玩家验收）
+
+阶段 2 湖口返工已验收。游戏经 `.\tools\terrain-sample\Play-Body3D.cmd --phase6` 直接加载 `build/island-body-6068-phase6/game/groups/6068/`。**阶段五同名门禁复测 23/23 通过，另测河岸行走通过。主工程全量 CTest 为 5/6。** 按玩家确认，保留全测失败原件，水系范围内收口，不改其他系统或旧金标。
+
+[38 组同机位对照](../tools/terrain-view/evidence/6068-phase6/compare.html) · [23 项与逐工况汇总](../tools/terrain-view/evidence/6068-phase6/stage3/perf.json) · [行走](../tools/terrain-view/evidence/6068-phase6/stage3/walk.json) · [实机回归](../tools/terrain-view/evidence/6068-phase6/stage3/game_verify_report.json) · [容量与存档](../tools/terrain-view/evidence/6068-phase6/stage3/visits.json) · [全测原件](../tools/terrain-view/evidence/6068-phase6/stage3/checks/ctest.log)
+
+### 9.1　实机水色、湖口与地图
+
+- 仅岛体淡水启用 `ISLAND_FRESHWATER`。穿透用水面至场景交点的视线光程，散射用实床水柱与交点垂差中的较小值。红、绿光的吸收比例分别控制薄水到青绿、青绿到幽蓝的连续过渡，防止低角度掠岸把薄水染深。保留原接触消隐、细波、雨洼、冰层、天气和其他水面材质。没有按岛、湖、河段或机位着色。
+- [淡水预设解析值](../tools/terrain-view/evidence/6068-phase6/stage3/optics.json)采用 RGB 每米衰减系数 0.52 / 0.23 / 0.125。垂直看 0.2 m、0.6 m 水层，三通道透射率分别约 90% / 96% / 98%、73% / 87% / 93%，可辨泥沙和浅底。1.5～3 m 转青绿，5 m 时约 7% / 32% / 54%，深心偏蓝。这组数值描述视觉预设，实际画面还受天空、入射角、反射和雾影响。
+- [原图与指纹](../tools/terrain-view/evidence/6068-phase6/stage3/pairs.json)共 76 张 1440×810 屏外实拍。32 组左侧为调色前 phase5，右侧为 phase6。另 6 组两侧都用最终光学，页面已标明。固定机位和水情测点不动，沿用阶段 2 的跨日干岸落脚。M 地图在岛体底图与当前视口水块都绘制就绪后截取。[桌面与窄屏](../tools/terrain-view/evidence/6068-phase6/stage3/slider/check.json)逐组加载、拖动均通过。
+- [湖 25 中心](../tools/terrain-view/evidence/6068-phase6/compare.html#1)第 94 天测点从 1.903 m 加深到 6.115 m。[1 号站](../tools/terrain-view/evidence/6068-phase6/compare.html#17)第 72、85、87、94 天深 4.428、4.810、5.328、4.744 m。第 94 天现场标签为多云，退水河湾仍连续，局部浅色砂砾可见，未见大片干白滩。第 72 天提供晴日对照。
+- 第 85 天 09:50 复核 [29、25、5 号湖口](../tools/terrain-view/evidence/6068-phase6/compare.html#5)及 [M 地图](../tools/terrain-view/evidence/6068-phase6/compare.html#11)。5 号对应原 4 号。出流口未见双角、贴岸平行水带或伸入静水的青刺。暴雨远景有雾，可交叉看近景与第 94 天同方位。湖 29 [固定机位](../tools/terrain-view/evidence/6068-phase6/compare.html#30)测点 `(23060, -35780)` 从 0.817 m 变为 0.197 m。两边都已含 W2a，16 m 直角泥草阶梯的修前对照另接[阶段 1 原图](../tools/terrain-view/evidence/6068-phase6/stage1/outlet/outlet-before-85-35400.png)。历日序列含 72、85、86、87、94、177 及年峰值日 178。
+
+### 9.2　岸坡、落地与水工
+
+- [无头行走](../tools/terrain-view/evidence/6068-phase6/stage3/walk.json)沿用 GodotPhysics3D 和 60 Hz。原 1 号站和 29 号湖的岸坡路径已落入新河床，保留全部五条旧路径，另加三条实穿干湿线的路径，1 号、29 号及 4 号最大涉水分别为 0.666、0.451、0.145 m。8 × 360 帧全部命中 `HeightMapShape3D`，`pops / ghost_d / bad_n / vdrop / air / miss` 均为 0。最大单帧上移 2.31 cm，最大穿入 0，最大坡度 29.74°。碰撞射线与实绘三角形最大差 3.775 cm，门槛 5 cm。连续源床与离散碰撞的最大差另为 15.31 cm。12 次切站和换位的旧姿态位置残差为 0。
+- 1 号站早期[同步落地](../tools/terrain-view/evidence/6068-phase6/stage3/intermediate/before-geometry.json)耗时 65.668 ms，[只缩任务粒度](../tools/terrain-view/evidence/6068-phase6/stage3/intermediate/single-row.json)仍需 53.612 ms，已撤回该试改。最终在码头坪覆盖桶以外，仅为物理采样跳过无关的湖水可达与材质分类。码头桶保留完整采样，顶面、底壳和解析坡度沿用原几何。[接触核对](../tools/terrain-view/evidence/6068-phase6/stage3/checks/core-water.log)含 12 块、42,012 面、33,300 必需面、243,029 个高程，最大高差 0.000000 m。
+
+| 站号 | [开局固定历时](../tools/terrain-view/evidence/6068-phase6/stage3/game_verify_report.json)同步 ms | [真实走时](../tools/terrain-view/evidence/6068-phase6/stage3/landings_report.json)同步 ms | 开局首见近水 / 完整水面 ms |
+| --- | ---: | ---: | ---: |
+| 1 | 25.234 | 40.521 | 190.558 / 278.391 |
+| 2 | 8.942 | 30.549 | 25.211 / 48.922 |
+| 3 | 8.876 | 28.319 | 干站 |
+| 4 | 13.516 | 31.542 | 73.602 / 252.775 |
+
+两轮 80 m 射线各 384/384，最大落脚高差 1.94 mm。50 ms 门槛只计同步落地，瞬移后水面仍分批到达。单格挖 3 m、填 2 m、恢复、邻格零高差、岛缘三处、底壳、改地见水、水工壅水及跨年查询通过。原半岛尖端实际入水 0.721 m，验证有水有面。另在同湖附近按三面环水、后接陆地选出新干尖端，验证无水无面。
+
+实挂 110 块、30 湖、49 个湿河湖口、702 个湿点，漏绘、重叠、干口均为 0。双台同源水情对游戏 18 对、对 M 地图 11 对，最大差 4.44×10⁻¹⁵ m。水面网格插值误差另计，全域最大 4.33 mm，截图窗口最大 0.153 mm。[六日水网](../tools/terrain-view/evidence/6068-phase6/stage3/checks/core-scene.log)611,040 点无干断、漏面、重叠或跨块错配，51,263 个静水点错误流速 0，4,528 条湖口材质零损失边突跳 0。
+
+### 9.3　阶段五同口径复测
+
+Godot 4.4.1，现有 Rider Debug 扩展，RTX 4080，1440×810 Vulkan Forward+。沿用[阶段五的 23 项键名](../tools/terrain-view/evidence/6068-phase5/stage3/perf.json)和判据。岛内切站持续至稳定，稳态各取连续 120 帧。FPS 按整段墙钟均值计算，p95 取升序第 114 帧。场景层、抗锯齿、天气、物理与 HUD 均保留。
+
+| 07:30 工况 | FPS | 整帧 p95 ms | GPU p95 ms | 稳态图元峰值 | Draw Calls 峰值 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [85 日大雨 · 1 号站](../tools/terrain-view/evidence/6068-phase6/stage3/profile/comparable/day85_station1.png) | 205.87 | 7.754 | 6.439 | 3,118,454 | 461 |
+| [85 日大雨 · 4 号站](../tools/terrain-view/evidence/6068-phase6/stage3/profile/comparable/day85_station4.png) | 282.99 | 6.701 | 5.694 | 2,624,446 | 408 |
+| [94 日多云 · 1 号站](../tools/terrain-view/evidence/6068-phase6/stage3/profile/comparable/day94_station1.png) | 196.25 | 7.810 | 6.499 | 3,216,141 | 472 |
+| [94 日多云 · 4 号站](../tools/terrain-view/evidence/6068-phase6/stage3/profile/comparable/day94_station4.png) | 270.11 | 6.929 | 5.842 | 2,575,638 | 391 |
+
+- [无头 5,464 帧](../tools/terrain-view/evidence/6068-phase6/stage3/profile/comparable/cpu.json)稳态 p95 最大 1.987 ms，含切站、走时与步行最长 13.480 ms。[生产渲染 3,030 帧](../tools/terrain-view/evidence/6068-phase6/stage3/profile/comparable/gpu.json)切站最大 17.039 ms。两端超 25 ms 均为 0，村落挂载最大 1.762 ms。含切站总图元峰值 4,178,837，Draw Calls 514。引擎整帧与可见、阴影、画布三项合计逐帧相符。开局与各站快照最多投影 119、碰撞形状 73。
+- [高负载首轮](../tools/terrain-view/evidence/6068-phase6/stage3/profile/shared/summary.json)保留全部慢帧。GPU 开测前 98%、结束后 95%，20/23 通过。无头稳态 p95 2.883 ms，渲染切站 395 帧超过 25 ms，最慢 179.219 ms。稳态最低 32.70 FPS，整帧 p95 最大 61.230 ms。首轮峰值 4,405,890 图元、512 次绘制，仍在预算内。
+- [复测前后占用](../tools/terrain-view/evidence/6068-phase6/stage3/profile/comparable/load.csv)为 63% / 65%，开测与阶段五同为 63%，仍有并发负载。两次完整顺序执行，主测采用降载后的整轮。逐站相机位置、时刻、水深和天气相同。保留[两段等待及复测期间的采样](../tools/terrain-view/evidence/6068-phase6/stage3/profile/load.csv)。结果说明复测满足门槛，跨轮帧时差无法单独归因于着色器。
+- [雨丝](../tools/terrain-view/evidence/6068-phase6/stage3/checks/rain.log)3,200 条、半宽 0.009 m，透明度 0 / 1 / 0。[家具](../tools/terrain-view/evidence/6068-phase6/stage3/checks/furniture.json)7 件 32 个表面，错误 0。[8678 双台](../tools/terrain-view/evidence/6068-phase6/stage3/checks/web.json)本次四站各返回 HTTP 200。前端未改，交互及 WebGL 结果沿用第八节。[对照页](../tools/terrain-view/evidence/6068-phase6/stage3/slider/check.json)另做了桌面和移动宽度检查。
+
+### 9.4　走访、容量与测试边界
+
+- `paged_visits_e2e.gd` 以独立存档在正式只读群数据上[走访](../tools/terrain-view/evidence/6068-phase6/stage3/visits/visit.json) 5760 → 6068 → 6069 → 6329 → 5760 → 6068，再[重启](../tools/terrain-view/evidence/6068-phase6/stage3/visits/restart.json) 5760 → 6068。24 MB 压力限额下淘汰 2 次，发布临时峰值 37,664,898 B。重建后核对 29 个有效载荷文件，重启命中缓存，改地 −2 步、已耕地与群记忆恢复。未替换正式 6068。
+- 5760 与 6069 首次可落地分别需 35.747 s、31.500 s，5760 淘汰后重建需 30.087 s，重启命中读包 5.524 ms、落地 0.976 s。跨群请求 `worst_frame_ms` 最大 64.626 ms，另有退场和显式保存耗时。岛内切站门槛不覆盖跨群加载。
+- [容量账单](../tools/terrain-view/evidence/6068-phase6/stage3/visits.json)按十进制逻辑字节计。正式 2,041,773,463 B，旧缓存 596,270,672 B，phase6 游戏样板 15,511,522 B，加默认常驻 800 MB、暂存 256 MB，共 3,709,555,657 B。根据两普通群和两剧情群样本估计 8,000 群记忆 760,138,924 B。计入五种改地和临时写入后为 4.472～5.239 GB。最分散情形超 5 GB 约 239 MB，仍低于 10 GB。只实走上述四群，外推值不保证任意存档的上限。
+- [定向测试](../tools/terrain-view/evidence/6068-phase6/stage3/checks/scope.json)覆盖阶段五 9 组、分页和河湖连通，含 `test_dev_manual`。两批 29,070 + 238 项全部通过。[全量 CTest](../tools/terrain-view/evidence/6068-phase6/stage3/checks/ctest.log) 5/6，退出码 8。`core` 在 `test_world_rivers` 取旧干流时遇空指针崩溃，之前还有村落远近结算、源地形和码头断言失败。[临时保护下的排查](../tools/terrain-view/evidence/6068-phase6/stage3/intermediate/temporary-trunk-guard.log)另见采集、行星等失败，该次手动结束，保护已撤回，未替换原始结果。行走退出有 ObjectDB 警告，散布物和角色模型偶有物理插值提示。
+- [生成器自检](../tools/terrain-view/evidence/6068-phase6/stage3/checks/kernel.log)通过。子模块 `12d1515` 只增加碰撞取样路径，三岛重新在内存生成的 [v5 及还原 v4 指纹](../tools/terrain-view/evidence/6068-phase6/stage3/checks/roundtrip.json)均与阶段 2 相同，无公式或默认参数变更。[样板与游戏副本](../tools/terrain-view/evidence/6068-phase6/stage3/packages.json)仍为 2,467,986 B，天气一致，phase1～5 岛包指纹不变。[正式包和 Rider 配置](../tools/terrain-view/evidence/6068-phase6/stage3/checks/protection.json)无差异。主仓实现 `26240fe` 至 `2a7bb1a`，画面、回归、性能证据分别为 `08c30c4`、`ee52a83`、`26ff262`。
+
+### 9.5　实机验收清单
+
+1. 在项目根目录运行 `.\tools\terrain-sample\Play-Body3D.cmd --phase6`。连切 Alt+1～4，看首帧姿态、脚下支撑和随后近水接入。沿 1 号河床上岸，在 4 号横穿湿岸。2 号复核湖湾与半岛，3 号看岩壁。
+2. F6 选第 85 天，用 M 地图看 29、25、5 号湖口，左键定位后用 F3 抬高视角。复看 29 号湖 `(23060, -35780)` 浅水泥草和 25 号湖西北岸至 1 号站的两侧漫滩。精确 09:50 见[同机位实拍](../tools/terrain-view/evidence/6068-phase6/compare.html#30)与[水系台](http://127.0.0.1:8678/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400&station=1&above=1)。
+3. 交叉看第 72 天晴岸、第 85～87 天涨水、第 94 天退水与第 178 天年峰。沿浅滩看至深潭，检查薄水透底、深水散射、岸线收尖、雨洼和砾滩。对照页可用 A / D 切换，拖动滑块比较原图。
+4. 复核自动化时，在仓库根用专用 venv 顺序执行 `tools/terrain-sample/verify_body3d_game.py --phase6` 及其 `--landings-only` 模式、`tools/terrain-sample/profile_body3d.py --phase6` 及其 `--gpu` 模式，分别指定新的 `--output-dir`。行走探针使用 `res://tests/riverbank_walk_e2e.gd` 的 `--shore-routes`，传入同一独立群包和独立输出前缀。原走访可用 `tools/terrain-sample/verify_body3d_visits.py --phase6 --run close1 --audit-only` 复核。
