@@ -27,7 +27,7 @@ OPENING = 85.3125
 BODY_SHA256 = "be374faaa589d95830d70a5a3cb29c4bcd59a6550ac7c4adf411db97a70dcb9b"
 
 
-def load_source(group=SOURCE, work=WORK, expected_sha256=BODY_SHA256):
+def load_source(group=SOURCE, work=WORK, expected_sha256=BODY_SHA256, review=()):
     sys.path.insert(0, str(ROOT / "extern/skyisle-gen"))
     import skyisle_gen
     skyisle_gen.__path__.insert(0, str(work / "native"))
@@ -58,6 +58,11 @@ def load_source(group=SOURCE, work=WORK, expected_sha256=BODY_SHA256):
     times = {}
     for day in (72, 85, 86, 87, 94, 177):
         states[day], times[day] = body.solve_water_moment(weather, day, (OPENING % 1) * weather["day_seconds"])
+    for row in review:
+        day, seconds = row["day"], row["seconds"]
+        if day not in states or states[day].seconds != seconds:
+            at = day + seconds / weather["day_seconds"]
+            states[at], times[at] = body.solve_water_moment(weather, day, seconds)
     return stamp, raw, body, states, dict(parse_ms=parse_ms, solve_ms=times)
 
 
@@ -500,7 +505,7 @@ def main():
             raise ValueError("独立样板群天气指纹不符")
     if group == output.resolve():
         raise ValueError("不能原地覆盖输入群包")
-    stamp, raw, body, states, timing = load_source(group, work, digest)
+    stamp, raw, body, states, timing = load_source(group, work, digest, check["days"] if args.phase6 else ())
     if (args.phase4 or args.phase5 or args.phase6) and (int.from_bytes(raw[4:8], "little") != 5 or
                         hashlib.sha256(body.serialize_zib1()).hexdigest() != record["v4_sha256"]):
         raise ValueError("分页岛体与对应的 v4 实体不同")
@@ -533,14 +538,17 @@ def main():
             if "bank_camera" in point:
                 x, y, z = point["bank_camera"]["eye"]
                 readings = [body.evaluate_water_at(x, z, state) for state in states.values()]
-                if any(r["depth_m"] > 0. for r in readings):
-                    if not args.phase6 or y <= max(r["stage_m"] for r in readings):
-                        raise ValueError(f"{point['name']}原岸边机位已被淹没，不能沿用")
-                    # 旧相机和测点不动。河槽展宽淹过脚下时，仅把人物落点移到附近干岸。
+                if any(r["depth_m"] > 0. and (not args.phase6 or r["stage_m"] >= y) for r in readings):
+                    raise ValueError(f"{point['name']}原岸边机位已被淹没，不能沿用")
+            if args.phase6:
+                # 测点与原相机不动。所有站都要检验角色脚下，包括无固定相机的半岛。
+                dx, dz = point["standing_offset_m"]
+                x, z = point["x"]+dx, point["z"]+dz
+                if any(body.evaluate_water_at(x, z, state)["depth_m"] > 0. for state in states.values()):
                     move = dry_bank(body, states, origin, (x,z), range(1, 33), across_dates=True)
                     if not move:
                         raise ValueError(f"{point['name']}原岸附近没有跨日干岸")
-                    point["standing_offset_m"] = [x+move[0]-point["x"], z+move[1]-point["z"]]
+                    point["standing_offset_m"] = [dx+move[0], dz+move[1]]
     world["hydro"]=dict(island_body_version=1,island_body_islands=[1],
                         watershed_calendar_day=OPENING,watershed_weather_rim_m=rim)
     survey=dict(zib_version=int.from_bytes(raw[4:8], "little"),node=6068,island=1,island_sha1=stamp["run"]["island_sha1"],replace_stations=True,
