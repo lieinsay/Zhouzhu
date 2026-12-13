@@ -1,4 +1,4 @@
-"""扫描完整动态湖盆与实际河口。保留 2 m 双点计数，并复核局部水柱或水头跳变。"""
+"""动态湖盆和河口复核。分查毫米阶跃、原始 2 m 干床撞水和同断面悬水。"""
 from __future__ import annotations
 
 import argparse
@@ -16,6 +16,155 @@ from audit_body3d import DAYS, ROOT, WORK
 from audit_connections import (backwater_changes, inlet_shoulders, lake_mapping, lake_tracks,
                                measure, reversals, trace)
 from audit_subsurface import check_shell
+
+
+def grade_events(body, summary, state, xy, data, idx, other, flows):
+    """门禁 A 在原始 2 m 边判定。毫米二分不能豁免连续的陡降。"""
+    wet, dry = np.where(data[idx, 4] > 0., [idx, other], [other, idx])
+    take = ((data[wet, 4] > .25) & (data[dry, 4] <= 0.) &
+            (data[wet, 3] - data[dry, 0] > .15))
+    hits = []
+    for i, j in zip(wet[take], dry[take]):
+        p, q = data[i], data[j]
+        event = dict(wet=xy[i].tolist(), dry=xy[j].tolist(), stage_m=p[3], depth_m=p[4],
+                     dry_bed_m=q[0], gap_m=p[3]-q[0], fall=False)
+        # 河岸面可在 2 m 内先隆起再落下。逐 6.25 cm 取实床，核对参与合成的
+        # 同一河段、当地未裁剪的水力线与来水，不以地表标签或坡度阈值代替水头证明。
+        path = body.survey_shores(np.linspace(xy[i], xy[j], 33), state, True, True)
+        rid = int(path[0, 10])
+        event["source"] = rid
+        if rid >= 0:
+            reach = summary["reaches"][rid]
+            arc = path[:, 11]
+            h = path[:, 13]
+            flow = np.interp(arc, reach["sections"][:, 0], flows[rid])
+            bed = np.interp(arc, reach["sections"][:, 0], reach["stations"][:, 2])
+            connected = (path[:, 10] == rid) & (flow > 1.e-4)
+            # 真岸坎需有露出水力线的实床脊。急坡需同一水力线沿程实际下降、
+            # 槽底向下且干端自然露床。两者的湿端均不得高于本断面水力线。
+            exposed = (path[:, 0] >= h) & (path[:, 4] <= 0.)
+            lip = np.flatnonzero(exposed & np.logical_and.accumulate(connected) &
+                                 (path[:, 0] - p[0] > .25))
+            rapid = (connected.all() and arc[-1] > arc[0] and bed[0] > bed[-1] and
+                     h[0]-h[-1] > .15 and q[0] >= h[-1])
+            event.update(arc_m=arc[[0,-1]].tolist(), channel_m=h[[0,-1]].tolist(),
+                         thalweg_drop_m=bed[0]-bed[-1], min_flow_m3s=float(flow.min()),
+                         ridge=[int(lip[0]), path[lip[0], 0], h[lip[0]]] if len(lip) else None,
+                         rapid=bool(rapid), fall=bool(p[3] <= h[0]+.002 and (rapid or len(lip))))
+        hits.append(event)
+    return hits
+
+
+def outlet_grade(body, summary, state, xy, data, i, j, flows):
+    """同时保存原始极值和剔除可证实天然急降后的极值，不影响阶跃硬判。"""
+    wet = (data[i, 4] > 0.) & (data[j, 4] > 0.)
+    if not wet.any():
+        return None
+    a, b = i[wet], j[wet]
+    dh = np.abs(data[a, 3]-data[b, 3])
+    # 只剔除实测落差、沿程水力线和深泓同向下降的有流量断面。
+    # 含湖侧、跨河或超过水力线降幅的边均保留，不能用陡水坡本身证明跌水。
+    falling = np.zeros(len(a), dtype=bool)
+    candidates = np.flatnonzero(dh > .15)
+    if len(candidates):
+        edges = np.column_stack((a[candidates], b[candidates]))
+        reverse = data[edges[:, 0], 3] < data[edges[:, 1], 3]
+        edges[reverse] = edges[reverse, ::-1]
+        src = body.survey_shores(xy[edges.ravel()], state, True, True).reshape(-1, 2, 14)
+        for rid in np.unique(src[:, 0, 10]).astype(int):
+            if rid < 0:
+                continue
+            same = np.flatnonzero((src[:, :, 10] == rid).all(axis=1))
+            arc = src[same, :, 11]
+            head = src[same, :, 13]
+            r = summary["reaches"][rid]
+            flow = np.interp(arc, r["sections"][:, 0], flows[rid])
+            bed = np.interp(arc, r["sections"][:, 0], r["stations"][:, 2])
+            falling[candidates[same]] = ((flow > 1.e-4).all(axis=1) & (arc[:, 1] > arc[:, 0]) &
+                                         (bed[:, 0] > bed[:, 1]) &
+                                         (head[:, 0]-head[:, 1] >= dh[candidates[same]]-.002) &
+                                         (np.abs(src[same, :, 3]-head) <= .002).all(axis=1))
+
+    def peak(k):
+        pair = [a[k], b[k]]
+        return dict(drop_m=dh[k], grade=dh[k]/2., degrees=np.degrees(np.arctan(dh[k]/2.)),
+                    xy=xy[pair].tolist(), bed_m=data[pair, 0].tolist(), stage_m=data[pair, 3].tolist())
+    raw = peak(np.argmax(dh))
+    nonfall = peak(np.argmax(np.where(falling, -1., dh))) if not falling.all() else None
+    return raw, nonfall, int(falling.sum())
+
+
+def outlet_banks(body, summary, state, reach):
+    """沿真实样条逐断面查两侧水面。覆盖槛顶至全段末站和两侧成槽接坡带。"""
+    k, lid = reach["id"], reach["from_lake"]
+    crest = summary["lakes"][lid]["outlet_crest_s_m"]
+    stations = reach["sections"][:, 0]
+    # 若鞍部就是岛缘末站，仍查该断面并登记有效下游长度为 0。
+    arc = np.unique(np.r_[np.arange(crest, stations[-1], 2.), stations[-1]])
+    axis = body.river_axis(k, arc)
+    half = .5*np.interp(arc, stations, reach["stations"][:, 3])
+    shift = .56*half*np.interp(arc, stations, reach["sections"][:, 5])
+    span = .5*np.interp(arc, stations, reach["sections"][:, 2]) + 10.
+    # river_axis 返回偏心深泓。先恢复几何中心，再沿法线延伸，不能依据测点
+    # 自报的 reach_id 裁掉旧版最容易漏水的地表标记外部，也不丢弃浅水。
+    count = int(np.ceil(span.max()/2.))
+    offsets = span[:, None]*np.linspace(-1., 1., 2*count+1)
+    offset = offsets - shift[:, None]
+    xy = axis[:, None, :2] + axis[:, None, 2:]*offset[:, :, None]
+    side = body.survey_shores(xy.reshape(-1, 2), state, True).reshape(len(arc), -1, 10)
+    channel = body.survey_shores(axis[:, :2].copy(), state, True)
+    if not np.isfinite(channel).all() or not np.isfinite(side).all():
+        raise ValueError("河谷断面出现非有限值")
+    # 深泓暂干时仍以求解水线为上限，不能因主槽判干跳过悬水。
+    center = np.where(channel[:, 4] > 0., channel[:, 3],
+                      np.interp(arc, stations, state.reach_stage_m[k]))
+    delta = side[:, :, 3] - center[:, None]
+    wet = side[:, :, 4] > 0.
+    high = wet & (delta > .15)
+    # 河谷交汇处，实床最近河段和实际供水支路经常不同。只在当日确有流量、
+    # 与被测河段直接相连、供水断面自身深泓和水力线都能支撑该水位时单列。
+    # 支流也以实测深泓上方 0.15 m 为限，并核对所算水头（床高量化 2 mm）。
+    # 湖源及没有明确供水断面的候选仍按悬水检查。
+    foreign = np.zeros_like(high)
+    evidence = []
+    a,b = np.where(high)
+    if len(a):
+        sources = body.survey_shores(xy[a,b], state, True, True)
+        for rid in np.unique(sources[:, 10]).astype(int):
+            if rid < 0 or rid == k:
+                continue
+            r = summary["reaches"][rid]
+            if r["down_reach"] != k and reach["down_reach"] != rid:
+                continue
+            indices = np.flatnonzero(sources[:, 10] == rid)
+            rows = sources[indices]
+            s = rows[:, 11]
+            other = body.survey_shores(body.river_axis(rid, s)[:, :2].copy(), state, True)
+            flow = np.interp(s, r["sections"][:, 0], state.reach_flow_m3s[rid])
+            supported = ((flow > 1.e-4) & (other[:, 4] > 0.) & (rows[:, 3] <= other[:, 3]+.15)
+                         & (rows[:, 3] <= rows[:, 13]+.002))
+            for j in np.flatnonzero(supported):
+                i = indices[j]
+                foreign[a[i], b[i]] = True
+                evidence.append(dict(source=int(rid), source_arc_m=s[j], source_flow_m3s=flow[j],
+                                     channel_m=other[j, 3], stage_m=rows[j, 3], hydraulic_m=rows[j,13],
+                                     xz=xy[a[i],b[i]].tolist()))
+
+    def examples(mask):
+        a,b = np.where(mask)
+        return [dict(xz=xy[i,j].tolist(), arc_m=arc[i], after_crest_m=arc[i]-crest, n_m=offsets[i,j],
+                     bed_m=side[i,j,0], water_m=side[i,j,3], depth_m=side[i,j,4],
+                     center_m=center[i], excess_m=delta[i,j], reach=int(side[i,j,2]), lake=int(side[i,j,5]))
+                for i,j in zip(a,b)]
+    bad = high & ~foreign
+    near = (arc-crest <= 300.)[:, None]
+    return dict(reach=k, lake=lid, length_m=stations[-1]-crest, sections=len(arc), points=wet.size,
+                wet=int(wet.sum()), raw_high=int(high.sum()), other_channels=int(foreign.sum()),
+                high_banks=int(bad.sum()), near_high=int((bad & near).sum()),
+                max_excess_m=delta[wet & ~foreign].max(initial=0.),
+                near_max_m=delta[wet & ~foreign & near].max(initial=0.),
+                peak=examples(bad & (delta==delta[bad].max(initial=.15)))[:1],
+                others=evidence)
 
 
 def transitions(body, state, xy, samples, idx, other):
@@ -88,6 +237,7 @@ def pieces(regions):
 
 
 def scan(body, summary, state, pool, mouths_only=False):
+    flows = state.reach_flow_m3s
     crest = np.full(len(summary["reaches"])+1, -1.)
     for l in summary["lakes"]:
         if l["out_reach"] >= 0:
@@ -101,8 +251,10 @@ def scan(body, summary, state, pool, mouths_only=False):
         if not np.isfinite(data).all():
             raise ValueError("非有限水面")
         i = np.arange(len(xy)).reshape(h+1, w+1)[:-1, :-1].ravel()
-        raw, failures, maximum, examples = transitions(body, state, xy, data, np.tile(i, 2),
-                                                        np.concatenate((i+1, i+w+1)))
+        starts, ends = np.tile(i, 2), np.concatenate((i+1, i+w+1))
+        raw, failures, maximum, examples = transitions(body, state, xy, data, starts, ends)
+        grades = grade_events(body, summary, state, xy, data, starts, ends, flows)
+        steepest = outlet_grade(body, summary, state, xy, data, starts, ends, flows) if kind == "from_lake" else None
         s = data[i]
         wet = s[:, 4] > 0.
         upstream = wet & (s[:, 7] <= crest[s[:, 2].astype(int)])
@@ -111,17 +263,38 @@ def scan(body, summary, state, pool, mouths_only=False):
         if np.any(overlaps):
             examples.append(dict(overlap=xy[i[overlaps][0]].tolist()))
         return (kind, key), np.array([len(i), wet.sum(), upstream.sum(), *raw, *failures,
-                                        spike.sum(), overlaps.sum()], np.int64), maximum, examples
+                                        spike.sum(), overlaps.sum(), len(grades), sum(g["fall"] for g in grades),
+                                        sum(not g["fall"] for g in grades)], np.int64), maximum, examples, grades, steepest
 
     totals, maxima, events = {}, {}, {}
-    for key, counts, mx, ex in pool.map(inspect, pieces(tiles(summary, mouths_only))):
+    cuts, slopes, nonfalls, falling = {}, {}, {}, Counter()
+    for key, counts, mx, ex, grades, slope in pool.map(inspect, pieces(tiles(summary, mouths_only))):
         totals.setdefault(key, np.zeros(len(counts), np.int64))[:] += counts
         maxima[key] = np.maximum(maxima.get(key, [0., 0.]), mx)
         events.setdefault(key, []).extend(ex)
-    fields = "points wet upstream raw_dry raw_jump cliffs jumps spikes overlaps".split()
+        cuts.setdefault(key, []).extend(grades)
+        if slope:
+            raw, nonfall, n = slope
+            falling[key] += n
+            for table, peak in ((slopes, raw), (nonfalls, nonfall)):
+                if peak and (key not in table or peak["drop_m"] > table[key]["drop_m"]):
+                    table[key] = peak
+    fields = "points wet upstream raw_dry raw_jump cliffs jumps spikes overlaps raw_slopes falls flat_cuts".split()
     zones = [dict(zone=k[0], id=k[1], **dict(zip(fields, v.tolist())),
-                  max_mm_edge_m=maxima[k].tolist(), examples=events[k][:5]) for k,v in totals.items()]
-    return dict(day=state.day, seconds=state.seconds, zones=zones,
+                  max_mm_edge_m=maxima[k].tolist(), examples=events[k][:5],
+                  grade_events=cuts[k], max_slope=slopes.get(k), falling_edges=falling[k],
+                  max_nonfall_slope=nonfalls.get(k)) for k,v in totals.items()]
+    outlets = [r for r in summary["reaches"] if r["from_lake"] >= 0]
+    banks = list(pool.map(lambda r: outlet_banks(body, summary, state, r), outlets))
+    return dict(day=state.day, seconds=state.seconds, zones=zones, banks=banks,
+                bank_points=sum(r["points"] for r in banks),
+                raw_high=sum(r["raw_high"] for r in banks),
+                other_channels=sum(r["other_channels"] for r in banks),
+                high_banks=sum(r["high_banks"] for r in banks),
+                max_near_excess_m=max((r["near_max_m"] for r in banks), default=0.),
+                max_excess_m=max((r["max_excess_m"] for r in banks), default=0.),
+                max_outlet_drop_m=max((s["drop_m"] for s in slopes.values()), default=0.),
+                max_nonfall_drop_m=max((s["drop_m"] for s in nonfalls.values()), default=0.),
                 **{k:sum(z[k] for z in zones) for k in fields})
 
 
@@ -339,12 +512,19 @@ def audit(sample, record, body, data, weather, weather_hash, report, pool):
     for state in states:
         row = scan(body,summary,state,pool)
         scans.append(row)
-        print(num,{k:v for k,v in row.items() if k!="zones"},flush=True)
-    result["scans"] = [{k:v for k,v in row.items() if k!="zones"} for row in scans]
+        print(num,{k:v for k,v in row.items() if k not in ("zones","banks")},flush=True)
+    result["scans"] = [{k:v for k,v in row.items() if k not in ("zones","banks")} for row in scans]
     result["total"] = {k:sum(s[k] for s in scans) for k in ("points","wet","upstream",
-                       "raw_dry","raw_jump","cliffs","jumps","spikes","overlaps")}
+                       "raw_dry","raw_jump","cliffs","jumps","spikes","overlaps",
+                       "raw_slopes","falls","flat_cuts","bank_points","raw_high","other_channels","high_banks")}
+    result["maxima"] = {k:max(s[k] for s in scans) for k in
+                         ("max_outlet_drop_m","max_nonfall_drop_m","max_near_excess_m","max_excess_m")}
     if any(result["total"][k] for k in ("cliffs","jumps","spikes","overlaps")):
         failed.append("shore")
+    if result["total"]["flat_cuts"]:
+        failed.append("A")
+    if result["total"]["high_banks"]:
+        failed.append("B")
     save(out("shores"),dict(sha256=digest,grid_m=2,edge_m=2/2048,days=scans))
     result["failed"] = failed
     save(out("result"),result)
