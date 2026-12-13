@@ -144,6 +144,7 @@ void WorldMap::_bind_methods() {
     ClassDB::bind_method(D_METHOD("world_to_screen", "x", "z"), &WorldMap::world_to_screen);
     ClassDB::bind_method(D_METHOD("screen_to_world", "screen"), &WorldMap::screen_to_world);
     ClassDB::bind_method(D_METHOD("get_zoom"), &WorldMap::get_zoom);
+    ClassDB::bind_method(D_METHOD("poll_island_body_layers"), &WorldMap::update_island_body_layers);
     ClassDB::bind_method(D_METHOD("get_water_reading","x","z"), &WorldMap::get_water_reading);
     ClassDB::bind_method(D_METHOD("get_dock_marker", "id"), &WorldMap::get_dock_marker);
     ClassDB::bind_method(D_METHOD("is_village_marked_built", "id"), &WorldMap::is_village_marked_built);
@@ -260,8 +261,8 @@ void WorldMap::set_island_body_sources(std::shared_ptr<const IslandBodySources> 
     if (is_visible_in_tree()) update_island_body_layers();
 }
 
-void WorldMap::update_island_body_layers() {
-    if (!has_live_grid() || !body_terrain) return;
+bool WorldMap::update_island_body_layers() {
+    if (!has_live_grid() || !body_terrain || !body_sources || !is_visible_in_tree()) return false;
     if (!body_map_grid) body_map_grid=std::make_shared<const WorldGrid>(*grid);
     if (!body_map_jobs) {
         body_map_jobs=std::make_unique<JobPool>();
@@ -331,6 +332,9 @@ void WorldMap::update_island_body_layers() {
         });
     }
     if (changed || ground_changed) queue_redraw();
+    // 读数来自水情快照，不能据此断言地图已绘制。只等本版可见水块和岛体底图。
+    return visible.empty() && !body_sources->empty() && std::all_of(body_sources->begin(),body_sources->end(),
+            [&](const auto &entry) { return body_layers.count(entry.first)!=0; });
 }
 
 void WorldMap::set_water_sources(const WaterSources &sources) {

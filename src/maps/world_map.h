@@ -70,7 +70,7 @@ class WorldMap : public godot::Control {
     uint64_t body_land_revision = 0;
     std::unique_ptr<JobPool> body_map_jobs;
     void stop_body_map_jobs();
-    void update_island_body_layers();
+    bool update_island_body_layers();
     std::vector<std::string> landcover_names;
     std::vector<Marker> markers;
     godot::Ref<godot::ImageTexture> texture;

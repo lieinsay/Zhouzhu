@@ -50,7 +50,11 @@ func run() -> void:
 		world.prepare_at(player.global_position, 0.)
 		var steady := 0
 		var revision := -1
+		var deadline := Time.get_ticks_msec()+45000
 		while steady < 6:
+			if Time.get_ticks_msec() > deadline:
+				fail("出口待挂水块超时")
+				return
 			await process_frame
 			var mesh := world.get_node_or_null(tile) as MeshInstance3D
 			revision = int(mesh.get_meta("water_revision",-1)) if mesh and mesh.mesh else -1
@@ -82,7 +86,119 @@ func run() -> void:
 			frames.append({"image":name.get_file(),"eye":str(view[0]),"target":str(view[1]),"error_m":error_m,
 				"water":water,"revision":revision,"weather":world.get_weather_at(AT.x,AT.z),"teleport_error_m":errors})
 			print(name, " ", water.depth)
-	var f := FileAccess.open(output+".json",FileAccess.WRITE)
-	f.store_string(JSON.stringify(frames,"\t"))
-	f.close()
+	if "--overview" in OS.get_cmdline_user_args() and not await overview(world,player,camera,clock):
+		fail("全景验收未完成")
+		return
+	save_manifest()
 	quit(0)
+
+
+func save_manifest() -> void:
+	var file := FileAccess.open(output+".json",FileAccess.WRITE)
+	file.store_string(JSON.stringify(frames,"\t"))
+	file.close()
+
+
+# 仅用于独立样板回归。两版共用绝对机位和日期，地图直接采集游戏的 WorldMap。
+func overview(world: World, player: Player, camera: Camera3D, clock: WorldClock) -> bool:
+	var shots := [
+		["outlet29", Vector3(23060,0,-35780), Vector3(23060,1270,-35833), Vector3(23060,1107,-35785),85],
+		["outlet25", Vector3(23245,0,-34716),Vector3(23206,1310,-34678),Vector3(23206,1125,-34740),85],
+		["outlet5", Vector3(23476,0,-33811),Vector3(23475,1315,-33876),Vector3(23475,1131,-33805),85],
+		["bay",Vector3(44713,0,-20622),Vector3(44779,1248,-20615),Vector3(44713,1179,-20622),85],
+		["cliff",Vector3(36587,0,-22594),Vector3(36523,2330,-22531),Vector3(36587,2220,-22594),85],
+		["lake25",Vector3(23518,0,-34754),Vector3(23518,1370,-34935),Vector3(23518,1126,-34754),94],
+		["river",Vector3(23207,0,-34777),Vector3(23227,1165,-34809),Vector3(23207,1124,-34777),94],
+		["pool",Vector3(23207,0,-34777),Vector3(23202.49368,1126.85388,-34789.17202),Vector3(23207.46856,1124.71789,-34777.16159),94]
+	]
+	# 雨日高空有真实雾幕。另拍同机位第 94 天晴日，保留完整降雨版。
+	for i in 3:
+		var sunny: Array = shots[i].duplicate()
+		sunny[4] = 94
+		shots.append(sunny)
+	for shot in shots:
+		var at: Vector3 = shot[1]
+		var day: int = shot[4]
+		var seconds := 35400 if day == 85 else 27000
+		clock.restart(seconds / 3600.)
+		clock.calendar_shift = day - clock.calendar_start
+		if not current_scene.teleport_to(at):
+			return false
+		world.prepare_at(player.global_position,0.)
+		camera.fov = 38. if shot[0] == "pool" else 54.
+		camera.global_position = shot[2]
+		camera.look_at(shot[3],Vector3.UP)
+		camera.reset_physics_interpolation()
+		var tile := "River_%d_%d" % [floori(at.x/512.),floori(at.z/512.)]
+		var deadline := Time.get_ticks_msec()+45000
+		var steady := 0
+		var water := world.get_river_at(at.x,at.z)
+		while steady < 10 and Time.get_ticks_msec() < deadline:
+			await process_frame
+			var mesh := world.get_node_or_null(tile) as MeshInstance3D
+			var ready := world.is_ready_at(player.global_position) and world.get_pending_count() == 0
+			steady = steady+1 if ready and (not water.wet or (mesh and mesh.mesh and not mesh.get_meta("near_water_only",false))) else 0
+		if steady < 10 or absf(water.get("source_calendar_day",-1.)-day-seconds/86400.) > .00001:
+			push_error("地形或历日未就绪 " + str(shot))
+			return false
+		current_scene.get_node("Atmosphere").snap()
+		for i in 12:
+			await process_frame
+		var id := "%s-%d-%d" % [shot[0],day,seconds]
+		var info := {"eye":str(shot[2]),"target":str(shot[3]),"fov":camera.fov,"at":str(at),
+			"water":water,"weather":world.get_weather_at(at.x,at.z)}
+		if not await save_view(id,info):
+			return false
+	save_manifest()
+	# 使用同一时刻、相同地图量程。地图本身按缩放级别钳位，等待可见异步图层稳定。
+	clock.restart(35400./3600.)
+	clock.calendar_shift = 85 - clock.calendar_start
+	world.prepare_at(player.global_position,0.)
+	var panel := root.find_child("Map",true,false) as WorldMap
+	if not panel:
+		return false
+	var parent := panel.get_parent()
+	while parent:
+		if parent is CanvasLayer:
+			parent.show()
+		parent = parent.get_parent()
+	current_scene._set_map_open(true)
+	await process_frame
+	if not current_scene.is_map_open() or not panel.is_visible_in_tree() or not player.is_input_blocked():
+		push_error("未进入 M 群地图")
+		return false
+	for view in [["map29",23090,-35760,780],["map25",23405,-34745,1260],
+			["map5",23560,-33170,3300],["map5-mouth",23476,-33811,780]]:
+		var x: float = view[1]
+		var z: float = view[2]
+		world.map_refresh_panel(panel,false)
+		panel.look_at_world(x,z,view[3])
+		var start := Time.get_ticks_msec()
+		print("等待 M 地图 ",view)
+		var stable := 0
+		while stable < 3 and Time.get_ticks_msec()-start < 180000:
+			await create_timer(.1).timeout
+			stable = stable+1 if panel.poll_island_body_layers() else 0
+		var reading := panel.get_water_reading(x,z)
+		var water := world.get_river_at(x,z)
+		if (not panel.is_visible_in_tree() or stable < 3 or reading.is_empty()
+				or absf(water.source_calendar_day-85.-35400./86400.)>.00001
+				or absf(water.source_calendar_day-reading.source_calendar_day)>.00001
+				or absf(water.depth-reading.depth_m)>=.001):
+			push_error("地图未稳定 " + str([view,stable,water,reading,panel.is_visible_in_tree()]))
+			return false
+		if not await save_view(view[0]+"-85-35400",{"map":view,"reading":reading,"water":water,"stable":stable,"wait_ms":Time.get_ticks_msec()-start}):
+			return false
+	return true
+
+
+func save_view(id: String, info: Dictionary) -> bool:
+	await RenderingServer.frame_post_draw
+	var file := output+"-"+id+".png"
+	var image := root.get_texture().get_image()
+	if not image or image.get_size() != Vector2i(1440,810) or image.save_png(file) != OK:
+		return false
+	info.image = file.get_file()
+	frames.append(info)
+	print(file)
+	return true
