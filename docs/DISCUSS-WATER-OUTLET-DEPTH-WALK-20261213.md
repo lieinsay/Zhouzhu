@@ -346,3 +346,52 @@
 ### 6.4　复核入口与停点
 
 运行 `.\tools\terrain-sample\Play-Body3D.cmd --phase5`。用 Alt+1 沿潭岸和河床走，Alt+4 横过湿岸，连切 Alt+1～4 核对首帧。用 M 地图左键到 29 号湖出口，F3 飞到约 1,145 m，F6 调第 85 天，观察 09:50 的水下泥草和左岸。精确时刻可直接看同机位对照页。高水位双角、水崖和青色流纹属于 W2b/W2c，本阶段仍可见。等待玩家验收，未改湖盆、河宽、河深，也未创建 phase6 样板或开启 8678。
+
+## 七、阶段 2 实测记录（2026-12-13，待玩家验收）
+
+阶段 1 已获玩家验收。本次只交 W2b、W2c、W3、W4。独立目录为 `build/island-body-6068-phase6/`。生成器从 `d1a371b` 更新至 `7ff0234`，主工程代码为 `894dc65` 至 `54f6793`，证据为 `867c2c9`。正式 `game/planet/seed42` 与 Rider 运行配置无差异，phase1～5 岛体 SHA-256 均匹配各自原清单。样板和游戏副本的 ZIB1 v5 均为 2,461,281 B，SHA-256 为 `693a0386f18e2a3bd8beccfa485f071ccacce6bb7b91346d3f5672c8aa33e1ad`。
+
+[总账与内核指纹](../tools/terrain-view/evidence/6068-phase6/stage2/summary.json) · [逐湖逐段账单](../tools/terrain-view/evidence/6068-phase6/stage2/island-1-ledger.json) · [动态扫描原数](../tools/terrain-view/evidence/6068-phase6/stage2/island-1-shores.json) · [全部路径与回水复核](../tools/terrain-view/evidence/6068-phase6/stage2/island-1-connections.json) · [旧门禁六日复核](../tools/terrain-view/evidence/6068-phase6/stage2/legacy-connections.json) · [原机位与落脚记录](../tools/terrain-view/evidence/6068-phase6/stage2/stations.json)
+
+### 7.1　按实际水位重查湿岸与溢口
+
+第 0 年逐日 07:30 求解 336 天，三岛的全岛总出流峰值都在第 178 天，岛 1 为 82.63 m³/s。取第 72、85、86、87、94、177、178 天 07:30，再取第 85 天 09:50。各湖的水头峰值时刻可以不同。源 ZWW1 天气指纹保持一致，成槽参数只作用于几何和水力求解，未改动降雨或补水。
+
+[动态扫描器](../tools/terrain-sample/audit_dynamic_shores.py) 对完整湖盆范围外扩 96 m，每个出湖口沿引线覆盖至槛后 150 m，每个入湖口沿实际岸线附近的河段取窗，河口窗两侧再扩 150 m。2 m 网格查双向邻边。统计按分区计次，湖框与河口窗的重叠部分保留，不能当作唯一位置数。保留双点超过 0.25 m 的原数，二分 11 次到 0.977 mm 内查干湿交点残余水柱或双湿水头差。跌水未另行豁免。
+
+| 岛 | 湖 / 口 / 河段 | 格点访问 | 原始湿干 / 双湿 | 复查水崖 / 湿湿断崖 / 静水青刺 / 重复蓄水 |
+| --- | --- | ---: | ---: | --- |
+| 1 | 30 / 49 / 76 | 148,873,528 | 236,476 / 23,129 | 0 / 0 / 0 / 0 |
+| 2 | 31 / 39 / 26 | 238,123,560 | 184,568 / 7,960 | 0 / 0 / 0 / 0 |
+| 3 | 11 / 14 / 11 | 82,718,616 | 58,310 / 1,484 | 0 / 0 / 0 / 0 |
+
+岛 1 复查的最大残余分别为 1.91 mm、3.74 mm。谷口在鞍顶上方 0.4 m 实测横断面，按堰流过水能力折算宽度。出流以连通余头和实床收水，槛后 15～40 m 内按沿程与横向位置平滑加速。第 85 天 09:50，原 29、25、4 号湖超溢水头分别为 0.259、0.291、0.202 m。**取消统一填底后盆地排序有变，原 4 号对应现 5 号，原 5 号对应现 4 号。** 其余编号不变。按湖心一一匹配，24 个入湖口、25 个出湖口的有向连接均未变，现 4 号也参加全部复查。
+
+### 7.2　湖深、河槽和地下水账
+
+- 按满溢面积和库容量算，各岛每湖 9 档水位、面积和库容均严格递增。岛 1 各湖均深中位数从 1.58 m 升至 4.63 m。9 座 3～20 ha 且兼有入湖河与出湖河的湖泊，均深 2.25～4.86 m，最大深 5.67～7.87 m。29、25、22、28 号的均深 / 最大深分别为 3.58 / 6.53、2.25 / 5.90、3.12 / 5.87、2.84 / 5.73 m。岛 1 面积超过 3 ha 且均深不足 1.2 m 的湖从 12 座降为 0 座。
+- 清水切槛按岩性和覆土限深。移除 9.2 m 统一回填线，按输沙能力、盆地面积与三角洲展宽范围限制淤积。岩溶模型用 20 万年、每年最多 1 m 水柱交换、60 mg/L 净携带量和 2700 kg/m³ 灰岩密度作估算。按水体更新、原始淹深和实际层厚衰减，灰岩底界上留 2 m。在末层灰岩被辉长岩或浮石截去、没有连续泥灰岩的地段，仅允许细泥封底的悬栖湖参加，按覆土 0.25～0.90 m 过渡。这些是模型假设。LBM4 用原布局区分新实床，旧档按旧标记读回。三岛均验证 v5 逐字节往返及还原 v4 实体，phase5 原档也通过往返。
+- 以年均流量 5 倍估算成槽洪水，缓谷平岸宽基准取 4.9 倍成槽流量平方根，植被岸坡限角 34°，平谷纵坡下限 0.0004。岛 1 年均流量至少 5 m³/s 的 574 个断面分布在 0～3 号河段，平岸宽中位 28.99 m，第 94 天断面最大水深中位 3.46 m，最深 5.61 m。第 72 天最深 5.35 m，1 号原测点仍深 4.43 m。1～3.5 m³/s 的 3,526 个常流断面宽度中位 13.53 m，第 94 天水深中位 1.82 m。
+- 0～3 号逐段取中位再对四段等权取中位，宽 28.65 m、常日深 3.04 m。3 号上游实际只有 0.58 m³/s，全段流量中位 2.43 m³/s，整段宽 16.87 m、深 2.21 m，汇流后达到 5 m³/s 的 113 个断面宽 25.09 m、深 3.47 m。若混入这些上游小流量断面并按测站数量加权，四段共 1,592 站中位为 17.11 m、2.41 m，低于主干流目标区间。账单中 `main` 和 `trunk_full` 分开列出，未对整条河按编号套用下游流量。
+- 沿全部河段每 0.5 m 查深泓。岛 1 超过求解器干流量阈值 0.0001 m³/s 的 3,564,220 个样点无干断，221,528 对有流量的相邻站无逆坡，入口两肩横坡 1.19°～3.92°，最小弯曲半径为平岸宽 2.20 倍。直排岛缘常流河也传递下一站的实水顶托。旧双日比较在三岛分别命中 19、2、0 次，完整保留原数。前两岛均查到下一站水位下降，且下游来水或受水湖水位实际下降。岛 1 最大降幅 0.175 mm，同向边界条件下的异常为 0。
+- 岛 1 全部 36 条暗河逐站与同床无分流副本核对，最大流量残差 8.88×10⁻¹⁶ m³/s。5 条矿脉和 8 组浮石空腔分别检查 20,915 和 68,112 个点，最小围岩净距 22.75 m 和 642.10 m，均无穿模。
+
+### 7.3　盲测与回归边界
+
+[三岛前后分布](../tools/terrain-view/evidence/6068-phase6/stage2/phase5-vs-phase6.json) · [岛 2 逐湖逐段](../tools/terrain-view/evidence/6068-phase6/stage2/island-2-ledger.json) · [岛 2 复核](../tools/terrain-view/evidence/6068-phase6/stage2/island-2-result.json) · [岛 3 逐湖逐段](../tools/terrain-view/evidence/6068-phase6/stage2/island-3-ledger.json) · [岛 3 复核](../tools/terrain-view/evidence/6068-phase6/stage2/island-3-result.json)
+
+同配置、同一天气、无指定湖号或地理区域分支。岛 2、3 逐湖均深中位从 1.76、3.83 m 升至 4.18、5.41 m。次级常流断面宽度和第 94 天典型深度分别为 12.01 / 1.86 m、13.81 / 1.70 m。两岛全部水路无干断、无反坡，地下体均在围岩内。岛 2、3 仍分别有 5、1 座面积超过 3 ha 的浅湖，岛 2 其中两座有进出河。保留真实地质差异，岛 1 的深度目标未作为盲测岛配额。岛 3 由 10 河段变为 11 河段。
+
+[核心自测](../tools/terrain-view/evidence/6068-phase6/stage2/checks/core-build-ctest.txt)通过。三组种子均独立完成 run 和 check，直排河回水修正后复用行星缓存并用最终内核重查。[42](../tools/terrain-view/evidence/6068-phase6/stage2/checks/check-42.txt)、[7](../tools/terrain-view/evidence/6068-phase6/stage2/checks/check-7.txt)、[2026](../tools/terrain-view/evidence/6068-phase6/stage2/checks/check-2026.txt) 均为 0 硬项、0 软项、0 报警。行星检查默认不覆盖独立地下分支，三岛盲测另行覆盖。
+
+[开发手册](../tools/terrain-view/evidence/6068-phase6/stage2/checks/dev_manual.txt) 48 项、[水面与地表](../tools/terrain-view/evidence/6068-phase6/stage2/checks/island_body_view.txt) 77 项、[河湖连通](../tools/terrain-view/evidence/6068-phase6/stage2/checks/island_body_connections.txt) 68 项均零失败。六日 611,040 个游戏水面路径点无缺面、无重叠。51,264 个槛前或静水点错误流速 0，槛后渐变 9,154 点。3,514,412 条水域内边全部成对，静水属性异常 0。渲染仅在提交顶点时处理同高水床和权重舍入。第 177 天末实际最大超溢 0.862 m，旧窄堰越过库容表的断言对旧包保留，新包核查所有湖泊禁种上界高于库容表并覆盖实际洪水位。
+
+额外的生成器 pytest 在直排河回水末次修正前执行。[首次运行](../tools/terrain-view/evidence/6068-phase6/stage2/checks/pytest-first.txt)有 95 项因沙箱临时目录不可写未进入用例，改用独立目录[补跑](../tools/terrain-view/evidence/6068-phase6/stage2/checks/pytest-suite-retry.txt)后合计 415 通过、1 跳过、7 失败。用改前 d1a371b 源码与 phase5 内核[按相同顺序复现](../tools/terrain-view/evidence/6068-phase6/stage2/checks/pytest-oldorder.txt)了同样的浮高 3 项、旧桥键 3 项和圩村类别 1 项。浮高 3 项在[旧版](../tools/terrain-view/evidence/6068-phase6/stage2/checks/pytest-prior.txt)及[新版](../tools/terrain-view/evidence/6068-phase6/stage2/checks/pytest-alone.txt)单独运行均通过。未改无关规则或放宽这些断言。最终内核已重跑 CTest、三组 check、三岛全部动态门禁及游戏水面定向单测。
+
+### 7.4　复核入口与停点
+
+[水系台](http://127.0.0.1:8678/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400&station=4&above=1) · [地形台](http://127.0.0.1:8678/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400&station=4) · [水系台四站记录](../tools/terrain-view/evidence/6068-phase6/stage2/web/water.json) · [地形台四站记录](../tools/terrain-view/evidence/6068-phase6/stage2/web/terrain3d.json)
+
+双台仅监听本机。第 85 天 09:50 各四站通过，页面、数据和资源正常返回，首次异步准备期间 HTTP 202，完成后 200，JavaScript 与 WebGL 报错均为 0。八张网页原图在 `web/`。实机运行 `.\tools\terrain-sample\Play-Body3D.cmd --phase6`。Alt+1～4 的水情测点与固定截图相机沿用原坐标。旧 1、2 号站脚下最大积水分别为 0.796、0.586 m，只将角色落点移到距原落点 18、16 m 的干岸。四站八时刻脚下水深均为 0。
+
+从生成器目录使用专用 venv 运行 `../../tools/terrain-sample/audit_dynamic_shores.py --sample ../../build/island-body-6068-phase6 --report ../../build/hydro6/recheck --islands 1 2 3` 可复核。复测前不要与制包任务同时写同一份样板。静水青刺本阶段核对了实际权重、速度、顶点属性与双台。实机和 M 地图的最终目视、淡水光学、行走及全套性能容量复测留在阶段 3。停在阶段 2 等待玩家验收。
