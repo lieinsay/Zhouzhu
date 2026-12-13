@@ -1,0 +1,953 @@
+{
+  "metadata": {
+    "date": "2026-12-13",
+    "git": "fede6f162554f6202c32c09c60ea4c44ccf5be62",
+    "git_generator": "d1a371b7ec8d70cc5f0a92ef613e0cd92e71f402",
+    "stage2": "eb2e81b",
+    "sample_sha256": "1439dff27b7ad6b4e6dea5b66533332db71e543c011dc727e4fa4dea0872e2d7",
+    "sample_bytes": 2370376,
+    "dll_sha256": "f40ba3643e8e6da00783fd53e7cabad95c1925dade37d22a614f1fdadddba397",
+    "shader_sha256": {
+      "cliff_strata.gdshaderinc": "6ae1914e309e39822afeb600556d0a9ce358ef7e35b23cd1cf9a16d97774a2b6",
+      "far_group.gdshader": "6614ab93acb4afbe1cf615067b677a461935f2af01182d2d9d930eed2f45721b",
+      "ground.gdshader": "55cac1347544ff62f04704fa2b409a9d432a6af8d2abeebba84fe549c5c2ff33",
+      "island_water.gdshader": "58e2536987e12aca4b7cf72e93fb0490a7ba7b87409c22d7edae8b981a459889",
+      "scatter.gdshader": "0c3e6287e9a1d18960a9fde4558b06349a1b818a2f6aa399a68c941b64e22165",
+      "water_optics.gdshaderinc": "be582f93af26a91831c1ccf08af66ede51ed1d2768d4ac3317be0f192c3667ca"
+    },
+    "build": "Rider MSVC x64 Ninja Debug · zhouzhu · cmake-build-debug",
+    "host_cpu": "AMD Ryzen 9 9950X3D 16-Core Processor",
+    "profile_label": "materials3",
+    "profile_script": "tools/terrain-sample/profile_body3d.py",
+    "game_verifier": "tools/terrain-sample/verify_body3d_game.py",
+    "renderer": "Godot 4.4.1 Vulkan Forward+ 1440 × 810",
+    "compare": "../compare.html",
+    "profile_png_sha256": {
+      "day85_station1.png": "ffcacfff46ef436689449841d51541a0c161dbcb7cf3e4eee78ff51c34b9d606",
+      "day85_station4.png": "2d6aee41618c4e2ca6bf6a556517405a3bb5937616c27075ad5e0a16ba858188",
+      "day94_station1.png": "4e466943465b0721b2c8afe957643018f91ddfb887aeb2f6b4f5d5234936284d",
+      "day94_station4.png": "b0477b7b6bd825b1e502c7a4eed68d66dfae62b2f033e40b40cdda7db7779aec"
+    },
+    "all_gates_passed": true
+  },
+  "gates": {
+    "valid_trace": true,
+    "render_primitives_le_4500000": true,
+    "draw_calls_le_550": true,
+    "casters_le_180": true,
+    "shapes_le_400": true,
+    "cpu_steady_p95_le_2_5ms": true,
+    "cpu_switch_walk_no_frame_over_25ms": true,
+    "gpu_switch_no_frame_over_25ms": true,
+    "village_le_4ms": true,
+    "gpu_steady_60fps_frame_and_device_p95_le_16_6ms": true,
+    "80m_synchronous_le_50ms_and_rays": true,
+    "near_and_full_handoff": true,
+    "zero_uncovered_and_overlap": true,
+    "depth_error_lt_1mm": true,
+    "verify_game": true,
+    "core": true,
+    "rain_probe": true,
+    "same_camera_8_pairs": true,
+    "web": true,
+    "sample_unchanged": true,
+    "installed_unchanged_and_planet_lt_10GB": true,
+    "furniture_surfaces": true,
+    "slider": true
+  },
+  "peak": {
+    "engine_primitives": 3279387,
+    "engine_draw_calls": 470,
+    "shadow_enabled_nodes": 118,
+    "spawn_shadow_nodes": 136,
+    "collision_shapes": 57,
+    "cpu_mean_ms": 1.053,
+    "cpu_p95_ms": 1.487,
+    "cpu_motion_max_ms": 14.675,
+    "cpu_motion_over25": 0,
+    "village_max_ms": 1.585,
+    "gpu_transition_max_ms": 19.329,
+    "gpu_transition_over25": 0,
+    "fps_min": 208.585,
+    "frame_p95_ms": 7.358,
+    "gpu_p95_ms": 6.325,
+    "gpu_motion_primitives": 4298685,
+    "gpu_motion_calls": 514,
+    "gpu_village_max_ms": 1.771,
+    "sync_80m_max_ms": 28.878
+  },
+  "stage2_peak": {
+    "engine_primitives": 3299819,
+    "engine_draw_calls": 470,
+    "scene_primitives": 3298469,
+    "scene_draw_calls": 433,
+    "canvas_draw_calls": 37,
+    "scene_plus_canvas_draw_calls": 470,
+    "shadow_enabled_nodes": 120,
+    "collision_shapes": 57,
+    "cpu_mean_ms": 1.002,
+    "cpu_p95_ms": 1.656,
+    "cpu_motion_max_ms": 16.988,
+    "cpu_motion_over25": 0,
+    "village_max_ms": 3.104,
+    "gpu_transition_max_ms": 23.265,
+    "gpu_transition_over25": 0,
+    "fps_min": 443.641,
+    "frame_p95_ms": 3.317,
+    "gpu_p95_ms": 2.983,
+    "gpu_motion_primitives": 4384931,
+    "gpu_motion_calls": 513,
+    "spawn_shadow_nodes": 162,
+    "gpu_village_max_ms": 2.533,
+    "sync_80m_max_ms": 25.957
+  },
+  "method": [
+    "使用独立 phase5 包。四组实机画面与基线分别核对历日、相机位置、天气及水深，均保留水侧轮廓抗锯齿、HUD、阴影、天气和物理。",
+    "无头固定 60 Hz 模拟，按 process_frame 间的真实墙钟计费。首两次切站持续到至少 120 帧且满足稳定条件，再在开钟后连切 2、3、4、1 各 120 帧和真实步行 360 帧。",
+    "生产渲染使用 Vulkan Forward+ 1440×810，屏外不限帧。每站连续 120 帧，fps=1000/平均墙钟毫秒。附 viewport 的 GPU 和渲染 CPU 单独计时。p95 取升序第 ceil(n×0.95) 项。",
+    "GPU 总量用 RenderingServer 整帧计数，并逐帧核对可见、阴影、Canvas 三类之和。优化前探针使用三者相加。resident 是全场景驻留网格，含视锥外、遮挡和未显示对象。shadows 统计启用投影的网格节点，不等于多级阴影绘制次数。",
+    "与阶段二原始帧逐站核对相机、天气、历日及源水深。首批近水交接只在开局完整验证采样。真实走时的 --landings-only 仅验同步落地，不把该模式下的零计时算作异步速度。",
+    "保存相同构建的无头及 GPU 连续采样各一次，逐帧核对提交量。早期超限单列，不将跨版本帧拼成一组。",
+    "阶段四未保存同机位八图。左右对照的精修前图沿用精修阶段一归档，和原阶段二八图逐字节一致。"
+  ],
+  "limits": [
+    "本机另有游戏运行，最终生产渲染前 GPU 占用 63%，结束后 83%。原始负载采样见 profile/gpu-pre.csv，时分秒、利用率百分比、已用显存 MiB。intermediate/gpu-load.txt 为独立等待期间的时分秒与利用率百分比。无法把跨轮帧耗差值单独归因于着色器。",
+    "图元与绘制次数含切站和稳态。投影节点与碰撞取开局、各站稳态快照。驻留三角形是规模参考，无法直接反推显存。第一站驻留地面 967059 面，超出设计细项 950000 面，原生视距内 837157 面。",
+    "切站与步行门槛限岛内，未计冷启动或跨群。容量为沿用原阶段四场景的外推值，最分散改地超 5 GB，仍在 10 GB 以内。",
+    "无头正式轮次退出时出现一次 ObjectDB 警告，另行详细诊断未复现。GPU、开局与走时验证均无该警告。",
+    "阶段三未改生成器核心、地形源数据或存档。游戏保留近景原始岸线站点。未重新生成三组种子或重跑 2 m 双点水崖扫描。"
+  ],
+  "cpu": {
+    "exit_code": 0,
+    "elapsed_s": 10.984000000171363,
+    "timeout_s": 300,
+    "args": [
+      "--headless",
+      "--fixed-fps",
+      "60"
+    ],
+    "raw": "profile/materials3-cpu.json",
+    "warnings": [
+      "WARNING: ObjectDB instances leaked at exit (run with --verbose for details)."
+    ],
+    "config": {
+      "device": "headless",
+      "gpu": false,
+      "physics_hz": 60,
+      "size": [
+        64,
+        64
+      ]
+    },
+    "steady": {
+      "day85_station1": {
+        "n": 120,
+        "mean_ms": 1.048825,
+        "p95_ms": 1.487,
+        "max_ms": 2.212,
+        "over25": 0,
+        "village_max_ms": 0.081,
+        "ground": {
+          "calls": 103,
+          "in_range_calls": 86,
+          "in_range_shadows": 32,
+          "in_range_triangles": 837157,
+          "nodes": 103,
+          "peak": 19450,
+          "shadows": 32,
+          "triangles": 967059
+        },
+        "shadows": 118,
+        "shapes": 57,
+        "resident_triangles": 5232146,
+        "before_resident_triangles": 5279228,
+        "same_conditions": true,
+        "weather": "heavy_rain",
+        "calendar": 85.3125,
+        "camera": "(23200.6, 1127.503, -34793.73)",
+        "depth_m": 3.35890285885625
+      },
+      "day85_station4": {
+        "n": 120,
+        "mean_ms": 1.05349166666667,
+        "p95_ms": 1.466,
+        "max_ms": 2.28,
+        "over25": 0,
+        "village_max_ms": 0.063,
+        "ground": {
+          "calls": 100,
+          "in_range_calls": 78,
+          "in_range_shadows": 34,
+          "in_range_triangles": 770327,
+          "nodes": 100,
+          "peak": 19450,
+          "shadows": 34,
+          "triangles": 944244
+        },
+        "shadows": 114,
+        "shapes": 57,
+        "resident_triangles": 5043330,
+        "before_resident_triangles": 5068274,
+        "same_conditions": true,
+        "weather": "heavy_rain",
+        "calendar": 85.3125,
+        "camera": "(23559.22, 1129.582, -34518.57)",
+        "depth_m": 1.8589880529571
+      }
+    },
+    "motion": {
+      "day85_station1_switch": {
+        "n": 3948,
+        "mean_ms": 1.12356458966566,
+        "p95_ms": 2.006,
+        "max_ms": 12.725,
+        "over25": 0,
+        "visit_ms": 10.808,
+        "response_ms": 28.299,
+        "village_max_ms": 1.585
+      },
+      "day85_station4_switch": {
+        "n": 1351,
+        "mean_ms": 1.26074537379719,
+        "p95_ms": 1.94,
+        "max_ms": 14.261,
+        "over25": 0,
+        "visit_ms": 6.479,
+        "response_ms": 17.478,
+        "village_max_ms": 0.162
+      },
+      "switch_1": {
+        "n": 120,
+        "mean_ms": 1.283975,
+        "p95_ms": 2.59,
+        "max_ms": 11.621,
+        "over25": 0,
+        "visit_ms": 10.736,
+        "response_ms": 50.018,
+        "village_max_ms": 0.01
+      },
+      "switch_2": {
+        "n": 120,
+        "mean_ms": 1.35136666666667,
+        "p95_ms": 2.586,
+        "max_ms": 13.211,
+        "over25": 0,
+        "visit_ms": 12.208,
+        "response_ms": 23.296,
+        "village_max_ms": 0.081
+      },
+      "switch_3": {
+        "n": 120,
+        "mean_ms": 1.08259166666667,
+        "p95_ms": 1.814,
+        "max_ms": 7.519,
+        "over25": 0,
+        "visit_ms": 6.721,
+        "response_ms": 36.93,
+        "village_max_ms": 0.009
+      },
+      "switch_4": {
+        "n": 120,
+        "mean_ms": 1.15516666666667,
+        "p95_ms": 2.412,
+        "max_ms": 11.47,
+        "over25": 0,
+        "visit_ms": 4.306,
+        "response_ms": 55.039,
+        "village_max_ms": 0.046
+      },
+      "walk": {
+        "n": 360,
+        "mean_ms": 1.34820555555556,
+        "p95_ms": 2.405,
+        "max_ms": 14.675,
+        "over25": 0,
+        "distance_m": 29.8270816802979,
+        "village_max_ms": 0.011
+      }
+    },
+    "spawn_shadow_nodes": 136,
+    "max_shapes": 57,
+    "max_shadow_nodes": 136
+  },
+  "gpu": {
+    "exit_code": 0,
+    "elapsed_s": 17.45299999997951,
+    "timeout_s": 300,
+    "args": [
+      "--position",
+      "-30000,-30000",
+      "--disable-vsync"
+    ],
+    "raw": "profile/materials3-gpu.json",
+    "warnings": [],
+    "config": {
+      "device": "NVIDIA GeForce RTX 4080",
+      "gpu": true,
+      "physics_hz": 60,
+      "size": [
+        1440,
+        810
+      ]
+    },
+    "steady": {
+      "day85_station1": {
+        "n": 120,
+        "mean_ms": 4.78836666666667,
+        "p95_ms": 7.322,
+        "max_ms": 7.665,
+        "over25": 0,
+        "village_max_ms": 0.075,
+        "engine_primitives": 3184322,
+        "engine_draw_calls": 459,
+        "gpu_p95_ms": 6.32499980926514,
+        "fps": 208.839,
+        "ground": {
+          "calls": 103,
+          "in_range_calls": 90,
+          "in_range_shadows": 32,
+          "in_range_triangles": 887149,
+          "nodes": 103,
+          "peak": 19450,
+          "shadows": 32,
+          "triangles": 967059
+        },
+        "shadows": 118,
+        "shapes": 57,
+        "resident_triangles": 5232146,
+        "before_resident_triangles": 5279228,
+        "same_conditions": true,
+        "weather": "heavy_rain",
+        "calendar": 85.3125,
+        "camera": "(23200.6, 1127.503, -34793.73)",
+        "depth_m": 3.35890285885625
+      },
+      "day85_station4": {
+        "n": 120,
+        "mean_ms": 3.9042,
+        "p95_ms": 6.782,
+        "max_ms": 22.01,
+        "over25": 0,
+        "village_max_ms": 0.231,
+        "engine_primitives": 2609764,
+        "engine_draw_calls": 408,
+        "gpu_p95_ms": 5.85900020599365,
+        "fps": 256.134,
+        "ground": {
+          "calls": 100,
+          "in_range_calls": 80,
+          "in_range_shadows": 34,
+          "in_range_triangles": 787027,
+          "nodes": 100,
+          "peak": 19450,
+          "shadows": 34,
+          "triangles": 944244
+        },
+        "shadows": 114,
+        "shapes": 57,
+        "resident_triangles": 5043330,
+        "before_resident_triangles": 5068274,
+        "same_conditions": true,
+        "weather": "heavy_rain",
+        "calendar": 85.3125,
+        "camera": "(23559.22, 1129.582, -34518.57)",
+        "depth_m": 1.8589880529571
+      },
+      "day94_station1": {
+        "n": 120,
+        "mean_ms": 4.7942,
+        "p95_ms": 7.358,
+        "max_ms": 7.948,
+        "over25": 0,
+        "village_max_ms": 0.094,
+        "engine_primitives": 3279387,
+        "engine_draw_calls": 470,
+        "gpu_p95_ms": 6.28800010681152,
+        "fps": 208.585,
+        "ground": {
+          "calls": 103,
+          "in_range_calls": 90,
+          "in_range_shadows": 32,
+          "in_range_triangles": 887149,
+          "nodes": 103,
+          "peak": 19450,
+          "shadows": 32,
+          "triangles": 967059
+        },
+        "shadows": 118,
+        "shapes": 57,
+        "resident_triangles": 5355666,
+        "before_resident_triangles": 5402748,
+        "same_conditions": true,
+        "weather": "clear",
+        "calendar": 94.3125,
+        "camera": "(23200.6, 1127.503, -34793.73)",
+        "depth_m": 3.32511297521751
+      },
+      "day94_station4": {
+        "n": 120,
+        "mean_ms": 3.71475833333333,
+        "p95_ms": 6.652,
+        "max_ms": 6.824,
+        "over25": 0,
+        "village_max_ms": 0.087,
+        "engine_primitives": 2560539,
+        "engine_draw_calls": 391,
+        "gpu_p95_ms": 5.8439998626709,
+        "fps": 269.197,
+        "ground": {
+          "calls": 100,
+          "in_range_calls": 80,
+          "in_range_shadows": 34,
+          "in_range_triangles": 787027,
+          "nodes": 100,
+          "peak": 19450,
+          "shadows": 34,
+          "triangles": 944244
+        },
+        "shadows": 114,
+        "shapes": 57,
+        "resident_triangles": 5031039,
+        "before_resident_triangles": 5055983,
+        "same_conditions": true,
+        "weather": "clear",
+        "calendar": 94.3125,
+        "camera": "(23559.22, 1129.582, -34518.57)",
+        "depth_m": 1.81396928026493
+      }
+    },
+    "motion": {
+      "day85_station1_switch": {
+        "n": 956,
+        "mean_ms": 4.12231380753138,
+        "p95_ms": 7.462,
+        "max_ms": 19.329,
+        "over25": 0,
+        "visit_ms": 11.525,
+        "response_ms": 33.457,
+        "village_max_ms": 1.771,
+        "engine_primitives": 4298685,
+        "engine_draw_calls": 458,
+        "gpu_p95_ms": 6.1560001373291,
+        "fps": 242.582
+      },
+      "day85_station4_switch": {
+        "n": 336,
+        "mean_ms": 4.12663988095238,
+        "p95_ms": 10.041,
+        "max_ms": 14.225,
+        "over25": 0,
+        "visit_ms": 5.972,
+        "response_ms": 26.305,
+        "village_max_ms": 0.145,
+        "engine_primitives": 3184322,
+        "engine_draw_calls": 459,
+        "gpu_p95_ms": 5.84100008010864,
+        "fps": 242.328
+      },
+      "day94_station1_switch": {
+        "n": 768,
+        "mean_ms": 5.02823828125,
+        "p95_ms": 7.702,
+        "max_ms": 15.085,
+        "over25": 0,
+        "visit_ms": 7.012,
+        "response_ms": 25.421,
+        "village_max_ms": 0.22,
+        "engine_primitives": 3760547,
+        "engine_draw_calls": 514,
+        "gpu_p95_ms": 6.34800004959106,
+        "fps": 198.877
+      },
+      "day94_station4_switch": {
+        "n": 179,
+        "mean_ms": 4.93417318435754,
+        "p95_ms": 12.182,
+        "max_ms": 14.632,
+        "over25": 0,
+        "visit_ms": 6.059,
+        "response_ms": 24.15,
+        "village_max_ms": 0.092,
+        "engine_primitives": 3279387,
+        "engine_draw_calls": 470,
+        "gpu_p95_ms": 5.99300003051758,
+        "fps": 202.668
+      }
+    },
+    "spawn_shadow_nodes": 130,
+    "max_shapes": 57,
+    "max_shadow_nodes": 130,
+    "pass_sum_mismatches": 0
+  },
+  "regression": {
+    "island": {
+      "blocks": 105,
+      "dry_mouths": 0,
+      "indices": 5971224,
+      "lakes": 30,
+      "meadow_candidates": 9,
+      "meadow_points": 9,
+      "mesh_stage_error_m": 0.246869330033633,
+      "outer_lake_points": 0,
+      "overlap": 0,
+      "single_surface_blocks": 105,
+      "transition_vertices": 8767,
+      "uncovered": 0,
+      "vertices": 1099934,
+      "wet_mouths": 49,
+      "wet_points": 700,
+      "window_stage_error_m": 6.07818026310269e-05
+    },
+    "game_depth_pairs": 18,
+    "max_game_depth_error_m": 4.884981308350689e-15,
+    "map_depth_pairs": 11,
+    "max_map_depth_error_m": 4.884981308350689e-15,
+    "edit_ms": 19.044,
+    "untouched_collision_delta_m": 0.0,
+    "warnings": {
+      "game_verify": [],
+      "landings": []
+    },
+    "opening": {
+      "raw": "game_verify_report.json",
+      "ok": true,
+      "exit_code": 0,
+      "timeout_s": 90,
+      "sync_ms": [
+        27.337,
+        13.418,
+        13.044,
+        26.18
+      ],
+      "rays": 384,
+      "scene_load_ms": 1643.406,
+      "max_loading_frame_ms": 59.967,
+      "water_observed_ms": [
+        178.723,
+        52.246,
+        null,
+        157.862
+      ],
+      "full_water_ms": [
+        356.668,
+        82.793,
+        null,
+        346.998
+      ],
+      "handoff_frames": [
+        25,
+        4,
+        null,
+        27
+      ]
+    },
+    "live": {
+      "raw": "landings_report.json",
+      "ok": true,
+      "exit_code": 0,
+      "timeout_s": 90,
+      "sync_ms": [
+        25.298,
+        26.365,
+        23.109,
+        28.878
+      ],
+      "rays": 384,
+      "scene_load_ms": 1644.481,
+      "max_loading_frame_ms": 62.219
+    }
+  },
+  "core": {
+    "dev_manual": {
+      "exit_code": 0,
+      "timeout_s": 160,
+      "elapsed_s": 0.078,
+      "tail": [
+        "dev_manual",
+        "47 项检查，0 项失败"
+      ],
+      "checks": 47,
+      "failures": 0
+    },
+    "far_group_mesh": {
+      "exit_code": 0,
+      "timeout_s": 160,
+      "elapsed_s": 0.922,
+      "tail": [
+        "[far_group_mesh]",
+        "  #6611 1000 m：4505 实地格、13776 顶点、19908 三角面，9.3 ms；包围盒 y -3567…1866，最高 2093 m",
+        "  #6611 2000 m：1116 实地格、4498 顶点、5352 三角面，2.3 ms；包围盒 y -3535…1853，最高 2054 m",
+        "14 项检查，0 项失败"
+      ],
+      "checks": 14,
+      "failures": 0
+    },
+    "island_body_contacts": {
+      "exit_code": 0,
+      "timeout_s": 160,
+      "elapsed_s": 2.922,
+      "tail": [
+        "  narrow LOD1 faces 7755 edges 25 flipped 0",
+        "  narrow LOD2 faces 7755 edges 25 flipped 0",
+        "ZIB1 contacts 14 tiles, 41068 faces, 41002 required",
+        "67 项检查，0 项失败"
+      ],
+      "checks": 67,
+      "failures": 0
+    },
+    "island_body_view": {
+      "exit_code": 0,
+      "timeout_s": 160,
+      "elapsed_s": 27.797,
+      "tail": [
+        "  45,-68 水面块 292.110 ms，20561 顶点、37598 三角形",
+        "  已挂水面局部补网 5.764 ms",
+        "  45,-68 水面块 294.087 ms，20557 顶点、37596 三角形",
+        "75 项检查，0 项失败"
+      ],
+      "checks": 75,
+      "failures": 0
+    },
+    "scatter": {
+      "exit_code": 0,
+      "timeout_s": 160,
+      "elapsed_s": 1.828,
+      "tail": [
+        "  合成岛：21952 株（树 16423，15986 棵在林地格）；阔叶 13923、针叶 2500、灌丛 4473、石块 1056",
+        "  远处的林子：3086 团（近处 16423 棵），树冠盖住的地面 远 / 近 = 1.02",
+        "  开局那群主码头周围 81 块：13476 株（树 6368、灌丛 5815、苇 0、浮石 1280），每块 1.82 ms",
+        "28 项检查，0 项失败"
+      ],
+      "checks": 28,
+      "failures": 0
+    },
+    "terrain_colors": {
+      "exit_code": 0,
+      "timeout_s": 160,
+      "elapsed_s": 0.422,
+      "tail": [
+        "[terrain_colors]",
+        "  axis=x native_boundary=50m adjacent=48/50m color_delta=0.014862 normal_delta=0.006226",
+        "  axis=z native_boundary=50m adjacent=48/50m color_delta=0.014862 normal_delta=0.000000",
+        "20 项检查，0 项失败"
+      ],
+      "checks": 20,
+      "failures": 0
+    },
+    "terrain_normals": {
+      "exit_code": 0,
+      "timeout_s": 160,
+      "elapsed_s": 0.109,
+      "tail": [
+        "[terrain_normals]",
+        "  width=20.000000 center=184 left=184 right=184",
+        "  width=0.020000 center=184 left=184 right=184",
+        "8 项检查，0 项失败"
+      ],
+      "checks": 8,
+      "failures": 0
+    },
+    "village_prep": {
+      "exit_code": 0,
+      "timeout_s": 160,
+      "elapsed_s": 0.453,
+      "tail": [
+        "village prep（开局那群）",
+        "  邑治备料 13.5 ms（102 座、12 格）；一格 23 座的细模 5.5 ms、6356 个三角面",
+        "7 项检查，0 项失败"
+      ],
+      "checks": 7,
+      "failures": 0
+    },
+    "weather_model": {
+      "exit_code": 0,
+      "timeout_s": 160,
+      "elapsed_s": 0.047,
+      "tail": [
+        "  两千米积雪最厚 51 mm（第 49.5 天），那天台面 0.0 mm；第 84 天后，雪线首次在 1300–1700 m 是第 286.5 天",
+        "  热季台面 绿 1.00 叶 1.00；冬天一千八百米 绿 0.00 叶 0.00",
+        "  八百米：秋色最多 1.00、春芽最多 1.00",
+        "24 项检查，0 项失败"
+      ],
+      "checks": 24,
+      "failures": 0
+    }
+  },
+  "core_total": 290,
+  "rain_probe": {
+    "exit_code": 0,
+    "timeout_s": 160,
+    "elapsed_s": 4.063,
+    "tail": [
+      "Vulkan 1.4.341 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4080",
+      "",
+      "PlanetView：行星天气场好了——8000 群有逐日天气，后台 1244 ms",
+      "rain 3200 width 0.00899999961257 triangles 4 color (0.62, 0.7, 0.79, 0.3026) alpha 0.0 1.0 0.0"
+    ]
+  },
+  "furniture": {
+    "errors": 0,
+    "first_error": [],
+    "kinds": [
+      "furniture.loom",
+      "furniture.shelf",
+      "furniture.sacks",
+      "furniture.bench",
+      "furniture.bed",
+      "furniture.chest"
+    ],
+    "objects": 7,
+    "surfaces": 32,
+    "run": {
+      "exit_code": 0,
+      "elapsed_s": 8.358999999938533,
+      "timeout_s": 90
+    },
+    "warnings": [],
+    "method": "屏外 Forward+。首站村落流入并稳定，在实挂模型与 ArtSurface.model_instance 同步实例间，按子树顺序核对每面着色器、纹理路径、着色参数与可见距离。同步参照保留在隐藏节点直至帧末。"
+  },
+  "web": {
+    "water": "web/water.json",
+    "terrain3d": "web/terrain3d.json",
+    "frames": "frames.json",
+    "compare": "comparison-check.json"
+  },
+  "capacity": {
+    "installed_bytes": 2041773463,
+    "sample_directory_bytes": 15452300,
+    "previous_sample_bytes": 15104970,
+    "difference_vs_phase4_bytes": 347330,
+    "estimated_planet_bytes": {
+      "alternating": 4466573523,
+      "scattered": 5196341523,
+      "single": 4428869523,
+      "sparse4096": 4477093523,
+      "uniform": 4434165523
+    },
+    "source": "../../6068-phase4/visits.json",
+    "method": "以原阶段四各情景固定项中的样板目录换为当前实测值。其余预算及改地密度不变，未重跑跨群。"
+  },
+  "exit_diagnostic": {
+    "args": [
+      "--headless",
+      "--fixed-fps",
+      "60",
+      "--verbose"
+    ],
+    "exit_code": 0,
+    "timeout_s": 300,
+    "elapsed_s": 12.936999999918044,
+    "peak_working_set_bytes": 1137696768,
+    "warnings": [],
+    "note": "单独以 --verbose 复核无头退出，读取此进程 PeakWorkingSetSize。该次不替换正式帧，不用于判定性能。未取得阶段二同口径内存或显存峰值。"
+  },
+  "intermediate_runs": {
+    "polish": {
+      "note": "本轮早期，CPU 受并发负载影响",
+      "results": {
+        "cpu": {
+          "p95_ms": 2.601,
+          "motion_max_ms": 53.67,
+          "motion_over25": 2,
+          "village_max_ms": 6.352,
+          "steady_over25": 0,
+          "run": {
+            "exit_code": 0,
+            "elapsed_s": 15.922000000020489,
+            "timeout_s": 300,
+            "args": [
+              "--headless",
+              "--fixed-fps",
+              "60"
+            ]
+          },
+          "raw": "intermediate/polish-cpu.json"
+        }
+      }
+    },
+    "polished": {
+      "note": "缩小远树重筛余量之前，GPU 两帧图元越线",
+      "results": {
+        "cpu": {
+          "p95_ms": 1.969,
+          "motion_max_ms": 17.14,
+          "motion_over25": 0,
+          "village_max_ms": 4.672,
+          "steady_over25": 0,
+          "run": {
+            "exit_code": 0,
+            "elapsed_s": 13.015000000130385,
+            "timeout_s": 300,
+            "args": [
+              "--headless",
+              "--fixed-fps",
+              "60"
+            ]
+          },
+          "raw": "intermediate/polished-cpu.json"
+        },
+        "gpu": {
+          "p95_ms": 105.59,
+          "motion_max_ms": 170.923,
+          "motion_over25": 303,
+          "village_max_ms": 4.244,
+          "steady_over25": 132,
+          "fps_min": 16.095,
+          "device_p95_ms": 104.004997253418,
+          "peak_primitives": 4525885,
+          "peak_calls": 513,
+          "frames_over_primitives_limit": 2,
+          "run": {
+            "exit_code": 0,
+            "elapsed_s": 51.0,
+            "timeout_s": 300,
+            "args": [
+              "--position",
+              "-30000,-30000",
+              "--disable-vsync"
+            ]
+          },
+          "raw": "intermediate/polished-gpu.json"
+        }
+      }
+    },
+    "bank": {
+      "note": "重筛后，主机另有高负载游戏并行，切站与稳态仍超时",
+      "results": {
+        "cpu": {
+          "p95_ms": 2.253,
+          "motion_max_ms": 18.188,
+          "motion_over25": 0,
+          "village_max_ms": 4.126,
+          "steady_over25": 0,
+          "run": {
+            "exit_code": 0,
+            "elapsed_s": 13.609000000171363,
+            "timeout_s": 300,
+            "args": [
+              "--headless",
+              "--fixed-fps",
+              "60"
+            ]
+          },
+          "raw": "intermediate/bank-cpu.json"
+        },
+        "gpu": {
+          "p95_ms": 152.391,
+          "motion_max_ms": 156.409,
+          "motion_over25": 152,
+          "village_max_ms": 4.218,
+          "steady_over25": 183,
+          "fps_min": 11.836,
+          "device_p95_ms": 138.746002197266,
+          "peak_primitives": 4293669,
+          "peak_calls": 513,
+          "frames_over_primitives_limit": 0,
+          "run": {
+            "exit_code": 0,
+            "elapsed_s": 49.90600000019185,
+            "timeout_s": 300,
+            "args": [
+              "--position",
+              "-30000,-30000",
+              "--disable-vsync"
+            ]
+          },
+          "raw": "intermediate/bank-gpu.json"
+        }
+      }
+    },
+    "polish3": {
+      "note": "错开碰撞与村落后，仍有家具集中实例化",
+      "results": {
+        "cpu": {
+          "p95_ms": 2.454,
+          "motion_max_ms": 17.381,
+          "motion_over25": 0,
+          "village_max_ms": 5.136,
+          "steady_over25": 0,
+          "run": {
+            "exit_code": 0,
+            "elapsed_s": 13.672000000020489,
+            "timeout_s": 300,
+            "args": [
+              "--headless",
+              "--fixed-fps",
+              "60"
+            ]
+          },
+          "raw": "intermediate/polish3-cpu.json"
+        }
+      }
+    },
+    "finish3": {
+      "note": "限制资源交接后，仍有多材质模型在同一帧创建多张项目材质",
+      "results": {
+        "cpu": {
+          "p95_ms": 2.794,
+          "motion_max_ms": 19.468,
+          "motion_over25": 0,
+          "village_max_ms": 5.916,
+          "steady_over25": 0,
+          "run": {
+            "exit_code": 0,
+            "elapsed_s": 14.327999999979511,
+            "timeout_s": 300,
+            "args": [
+              "--headless",
+              "--fixed-fps",
+              "60"
+            ]
+          },
+          "raw": "intermediate/finish3-cpu.json"
+        },
+        "gpu": {
+          "p95_ms": 7.675,
+          "motion_max_ms": 18.242,
+          "motion_over25": 0,
+          "village_max_ms": 3.527,
+          "steady_over25": 0,
+          "fps_min": 187.906,
+          "device_p95_ms": 6.65000009536743,
+          "peak_primitives": 4343549,
+          "peak_calls": 514,
+          "frames_over_primitives_limit": 0,
+          "run": {
+            "exit_code": 0,
+            "elapsed_s": 18.234000000171363,
+            "timeout_s": 300,
+            "args": [
+              "--position",
+              "-30000,-30000",
+              "--disable-vsync"
+            ]
+          },
+          "raw": "intermediate/finish3-gpu.json"
+        }
+      }
+    },
+    "finishcpu3": {
+      "note": "复核村落单帧 4.007 ms，保留超限记录",
+      "results": {
+        "cpu": {
+          "p95_ms": 1.95,
+          "motion_max_ms": 15.001,
+          "motion_over25": 0,
+          "village_max_ms": 4.007,
+          "steady_over25": 0,
+          "run": {
+            "exit_code": 0,
+            "elapsed_s": 11.984000000171363,
+            "timeout_s": 300,
+            "args": [
+              "--headless",
+              "--fixed-fps",
+              "60"
+            ]
+          },
+          "raw": "intermediate/finishcpu3-cpu.json"
+        }
+      }
+    }
+  }
+}

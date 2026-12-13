@@ -1,0 +1,10 @@
+{
+  "exit_code": 0,
+  "elapsed_s": 10.984000000171363,
+  "timeout_s": 300,
+  "args": [
+    "--headless",
+    "--fixed-fps",
+    "60"
+  ]
+}
