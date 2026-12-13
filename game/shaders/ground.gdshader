@@ -81,14 +81,16 @@ vec3 shore_gravel(vec2 p, float grain, float pixel, vec3 sand) {
 	return mix(sand, sand * detail, (0.50 + 0.46 * deposit) * (1.0 - smoothstep(0.045,0.18,pixel)));
 }
 
-// 视空间表面梯度。由同一份材质颗粒的毫米起伏求切向坡度，不把宏观色带、阴影或水线当高度。
-vec3 grain_normal(vec3 n, vec3 dx, vec3 dy, vec2 dh) {
-	vec3 a = cross(dy, n);
-	vec3 b = cross(n, dx);
-	float det = dot(dx, a);
-	vec3 slope = (a * dh.x + b * dh.y) * sign(det) / max(abs(det), 1e-9);
-	// 近乎掠射或极细三角面时压住斜率，避免稀疏亮点。
-	return normalize(n - slope * inversesqrt(1.0 + 8.0 * dot(slope, slope)));
+// 与 wx_value 同一五次插值，返回原值与两个偏导。避免在湿砾高光中放大屏幕 2×2 导数组。
+vec3 grain_sample(vec2 p) {
+	ivec2 cell = ivec2(floor(p));
+	vec2 f = fract(p);
+	vec2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+	vec2 du = 30.0 * f * f * (1.0 - f) * (1.0 - f);
+	float a = wx_rand(cell), b = wx_rand(cell + ivec2(1,0));
+	float c = wx_rand(cell + ivec2(0,1)), d = wx_rand(cell + ivec2(1,1));
+	float lo = mix(a,b,u.x), hi = mix(c,d,u.x);
+	return vec3(mix(lo,hi,u.y), du * vec2(mix(b-a,d-c,u.y), hi-lo));
 }
 
 void vertex() {
@@ -111,8 +113,7 @@ void fragment() {
 	vec4 e1 = wx_elev_row(v_world.y, 1); // 秋色、春芽、作物、日均温
 	float herb = v_season.r, field = v_season.g, shrub = v_season.b, forest = v_season.a;
 	float blotch = wx_blotch(v_group.xz / 23.0);
-	vec3 detail = ground_surface_detail(v_group, v_up, v_surface, distance(v_world,CAMERA_POSITION_WORLD));
-	base *= detail;
+	base *= ground_surface_detail(v_group, v_up, v_surface, distance(v_world,CAMERA_POSITION_WORLD));
 	float dormant = clamp(1.0 - e0.b, 0.0, 1.0);
 
 	// 草：不绿时枯黄（碎斑：有的地方先黄）
@@ -136,7 +137,7 @@ void fragment() {
 	vec3 footprint = fwidth(v_group);
 	float pixel = max(footprint.x, footprint.z);
 	float grain_pixel = max(pixel, footprint.y);
-	float relief = dot(detail - vec3(1.0), vec3(0.30, 0.55, 0.15)) * mix(0.009, 0.022, v_surface.r);
+	vec3 relief = vec3(0.0);
 	vec2 shore_pixel = fwidth(v_world.xz);
 	float wet_bank = 0.0;
 	if (v_bank.y >= 1.0 - 0.0001) {
@@ -171,9 +172,7 @@ void fragment() {
 		float sand_fraction = clamp(0.25 + 0.40 * grain + 0.65 * (patch - 0.5) + 0.28 * (chip - 0.5), 0.0, 1.0);
 		vec3 sand = mix(vec3(0.155, 0.105, 0.062), vec3(0.39, 0.305, 0.191), sand_fraction);
 		if (bar > 0.005) {
-			vec3 grains = shore_gravel(p, grain, pixel, sand);
-			relief += (grains.g / sand.g - 1.0) * 0.004 * bar;
-			sand = grains;
+			sand = shore_gravel(p, grain, pixel, sand);
 			base = mix(base, sand, smoothstep(0.0, 0.82, bar) * (1.0 - grass * 0.85) * 0.86);
 		}
 		// 土面砂砾和岸草沿沉积带聚散。用多个非同轴尺度，让近景能分辨小草纹和砂粒。
@@ -182,16 +181,24 @@ void fragment() {
 		float grassland = (1.0 - smoothstep(0.04, 0.60, bar)) * (1.0 - v_surface.r) * herb;
 		base = mix(base, base * mix(vec3(0.59,0.68,0.61),vec3(1.29,1.22,1.10),patches), grassland);
 		if (resolved > 0.001) {
-			vec2 ground_q = mat2(vec2(0.94,0.342),vec2(-0.342,0.94)) * p;
-			float blade = wx_value(ground_q * vec2(17.2, 5.9) + vec2(chip, 0.0));
+			mat2 axes = mat2(vec2(0.94,0.342),vec2(-0.342,0.94));
+			vec2 ground_q = axes * p;
+			vec2 blade_scale = vec2(17.2, 5.9), soil_scale = vec2(7.7, 9.1), tilt = vec2(3.1, -5.2);
+			vec3 blade = grain_sample(ground_q * blade_scale);
 			// 裸岩陡面加入高程，避免水平投影在近垂直处退化为长条。
-			float soil = wx_value(ground_q * vec2(7.7, 9.1) + v_group.y * vec2(3.1, -5.2));
-			float shoots = smoothstep(0.54, 0.86, 0.6 * blade + 0.4 * soil);
-			float texture_weight = (blade - 0.5) * 0.45 + (soil - 0.5) * 0.25;
+			vec3 soil = grain_sample(ground_q * soil_scale + v_group.y * tilt);
+			float shoots = smoothstep(0.54, 0.86, 0.6 * blade.x + 0.4 * soil.x);
+			float texture_weight = (blade.x - 0.5) * 0.45 + (soil.x - 0.5) * 0.25;
 			base *= 1.0 + resolved * (texture_weight + 0.55 * shoots * grassland);
 			float grit = (wx_value(ground_q * 38.4) - 0.5) * (1.0 - smoothstep(0.006, 0.028, pixel));
 			base *= 1.0 + 0.30 * grit;
-			relief += (soil - 0.5) * 0.008 + (blade - 0.5) * mix(0.003, 0.011, grassland) + grit * 0.002;
+			if (grain_pixel < 0.08) {
+				// 厘米级草簇与毫米级土粒、砾石和岩面共用色纹的采样，不增加贴图。
+				vec2 grains = soil.yz * mix(0.007, 0.015, max(bar, v_surface.r));
+				vec2 blades = blade.yz * mix(0.002, 0.012, grassland);
+				relief.xz = (grains * soil_scale + blades * blade_scale) * axes;
+				relief.y = dot(grains, tilt);
+			}
 		}
 	}
 	// 同群的远岛走地块材质。只让远处的临空岩壁和底壳与邻群低模共用层理。
@@ -212,12 +219,12 @@ void fragment() {
 	float cover = smoothstep(0.8, 9.0, snow_mm) * smoothstep(0.42, 0.7, up.y); // 五十度上下还挂得住
 	base = mix(base, snow_color, cover);
 
-	// 在一致控制流中取导数，仅在能分辨颗粒的近景扰动；积雪和随后覆盖的水膜抹平起伏。
-	vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX);
-	vec2 dh = vec2(dFdx(relief), dFdy(relief));
-	if (grain_pixel < 0.08 && cover < 1.0) {
+	// 沿地表切面施加坡度，积雪和随后覆盖的水膜抹平起伏。
+	if (grain_pixel < 0.08 && cover < 1.0 && v_bank.y >= 1.0 - 0.0001) {
 		float strength = (1.0 - smoothstep(0.018, 0.08, grain_pixel)) * (1.0 - cover);
-		NORMAL = grain_normal(NORMAL, dx, dy, dh * strength);
+		vec3 slope = relief - up * dot(up, relief);
+		vec3 world_slope = transpose(mat3(wx_group_inv)) * slope;
+		NORMAL = normalize(NORMAL - strength * mat3(VIEW_MATRIX) * planet_visual_normal(v_world, world_slope));
 	}
 
 	float wet = max(wx_wet, 1.0 - COLOR.a) * (1.0 - cover);
