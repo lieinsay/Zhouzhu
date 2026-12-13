@@ -381,13 +381,19 @@ std::vector<TileKey> TileLayout::select(double p_focus_x, double p_focus_z, doub
 }
 
 // 焊接只动格内端点，跨格交点沿用同一源段的精确裁剪。合并时不跨分叉或折返。
-static void simplify_bank_segments(finite_grid::Bounds box,std::vector<finite_grid::Segment> &lines) {
+static void simplify_bank_segments(finite_grid::Bounds box,std::vector<finite_grid::Segment> &lines,
+        const std::vector<finite_grid::Point> &anchors) {
     using namespace finite_grid;
     auto edge=[&](Point v){return v.x==box.west || v.x==box.east || v.z==box.north || v.z==box.south;};
     std::vector<Point> nodes;
     for (auto &s:lines) {
         if (!clip(s,box)) {s={};continue;}
         for (Point *v:{&s.a,&s.b}) if (!edge(*v)) {
+            // 原始断面的深泓、两脚、两肩都是约束点。只将插值点焊到它们，
+            // 不能让两个邻近断面互相吞并，或在下方近共线合并时丢掉原始点。
+            if (std::any_of(anchors.begin(),anchors.end(),[&](Point p){return equal(*v,p);})) continue;
+            auto anchor=std::find_if(anchors.begin(),anchors.end(),[&](Point p){return std::hypot(v->x-p.x,v->z-p.z)<=.08;});
+            if (anchor!=anchors.end()) { *v=*anchor;continue; }
             auto it=std::find_if(nodes.begin(),nodes.end(),[&](Point p){return std::hypot(v->x-p.x,v->z-p.z)<=.08;});
             if (it==nodes.end()) nodes.push_back(*v); else *v=*it;
         }
@@ -931,7 +937,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
         return true;
     };
     // 只把命中方格的源折线交给下面的约束三角网切分；不扫描岛上的全部河段。
-    struct BodyCut { CoastV a,b; int island; bool hard; };
+    struct BodyCut { CoastV a,b; int island; bool hard; bool start_station=false,end_station=false; };
     std::vector<BodyCut> body_cuts;
     std::vector<std::vector<size_t>> body_cells;
     if (sources && step<=32.) body_cells.resize(N*N);
@@ -992,20 +998,21 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                     gap=std::clamp(arc*std::sqrt(.04/std::max(sag,1.e-9)),1.,6.);
                 }
                 const int count=std::max(1,int(std::ceil(arc/gap)));
-                const auto join=[&](const auto &u,const auto &v) {
-                    index_cut({{u[0],u[1]},{v[0],v[1]},source.first,false});
-                };
                 for (int j=1;j<=count;++j) {
+                    const auto join=[&](const auto &u,const auto &v,bool primary) {
+                        index_cut({{u[0],u[1]},{v[0],v[1]},source.first,false,
+                                primary && j==1,primary && j==count});
+                    };
                     const auto next=j==count ? b : body.bank_profile(code>>16,s0+arc*j/count);
                     for (size_t k=0;k<a.lines.size();++k) {
-                        if (step<=2. || k==0 || k>=3) join(a.lines[k],next.lines[k]);
+                        if (step<=2. || k==0 || k>=3) join(a.lines[k],next.lines[k],step<=2.);
                     }
                     if (step>2.) {a=next;continue;}
                     // 陡坎会窄于一格，即使岸脚和岸肩都入网，横跨陡坎的三角面仍会把
                     // 平缓台地切成锯齿。按同一横断面函数的实际坡折点继续贴线。
                     for (int side=0;side<2;++side) {
                         if (a.count[side]!=next.count[side]) continue;
-                        for (int k=0;k<a.count[side];++k) join(a.slopes[side][k],next.slopes[side][k]);
+                        for (int k=0;k<a.count[side];++k) join(a.slopes[side][k],next.slopes[side][k],false);
                     }
                     a=next;
                 }
@@ -1045,16 +1052,22 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                 const int r=grid.cell/N,c=grid.cell%N,owner=at(r,c).island;
                 const double x=mesh.origin_x+c*step,z=mesh.origin_z+r*step;
                 std::vector<finite_grid::Segment> segments;
+                std::vector<finite_grid::Point> anchors;
+                const auto pin=[&](CoastV p) {
+                    if (p.x>x && p.x<x+step && p.z>z && p.z<z+step) anchors.push_back({p.x,p.z});
+                };
                 grid.rock_line=!alluvial(owner);
                 for (size_t id:body_cells[grid.cell]) {
                     const auto &line=body_cuts[id];
                     if (line.island!=owner) continue;
                     segments.push_back({{line.a.x,line.a.z},{line.b.x,line.b.z}});
+                    if (line.start_station) pin(line.a);
+                    if (line.end_station) pin(line.b);
                     grid.rock_line&=line.hard;
                 }
                 if (segments.empty()) continue;
                 const finite_grid::Bounds box{x,z,x+step,z+step};
-                if (step<=2. && alluvial(owner)) simplify_bank_segments(box,segments);
+                if (step<=2. && alluvial(owner)) simplify_bank_segments(box,segments,anchors);
                 grid.faces=finite_grid::triangulate(box,segments,{},{},alluvial(owner));
                 for (size_t k=4;k<grid.faces.points.size();++k) {
                     const auto &p=grid.faces.points[k];
