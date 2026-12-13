@@ -322,7 +322,11 @@ def audit(sample, record, body, data, weather, weather_hash, report, pool):
         result["inlet_degrees"] = quantiles([r["lateral_deg"] for r in slopes["banks"]])
         if any(not 1 <= r["lateral_deg"] <= 4 for r in slopes["banks"]) or result["min_radius_width"] < 2.2:
             failed.append("geometry")
-    if broken or errors or drops:
+    lengths = [r for day in rows for r in day["lengths"]]
+    result.update(active_samples=sum(r["active"] for r in lengths),
+                  active_station_pairs=sum(r["pairs"] for r in lengths),
+                  rises=sum(r["rises"] for r in lengths), max_rise_m=max(r["max_rise_m"] for r in lengths))
+    if broken or errors or drops or result["rises"]:
         failed.append("connections")
     result.update(broken=broken, errors=len(errors), falling=len(drops),
                   paths=sum(r["samples"] for d in rows for r in d["lengths"]),

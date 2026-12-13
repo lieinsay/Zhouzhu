@@ -88,11 +88,18 @@ def measure(body, summary, traces, state, anchors, tracks):
         survey = body.survey_water(xy, state)
         depths = survey[:, 4]
         moving = q > .05
-        dry = (depths <= 0) & moving
+        # 旧的 0.05 口径保留以便对照。同时核验超过求解器干流量阈值的每个断面。
+        active = q > 1.e-4
+        dry = (depths <= 0) & active
+        flux = np.asarray(flows[rid])
+        pairs = np.minimum(flux[1:], flux[:-1]) > 1.e-4
+        rise = np.diff(stages[rid])[pairs]
         if dry.any():
             gaps.append(dict(reach=rid, ephemeral=r["is_ephemeral"], dry_m=intervals(dry, s)))
         lengths.append(dict(reach=rid, ephemeral=r["is_ephemeral"], samples=len(s),
-                            moving=int(moving.sum()), wet=int((depths > 0).sum()), dry=int(dry.sum())))
+                            moving=int(moving.sum()), active=int(active.sum()), wet=int((depths > 0).sum()),
+                            dry=int(dry.sum()), pairs=int(pairs.sum()), rises=int((rise > 1.e-6).sum()),
+                            max_rise_m=float(rise.max(initial=0.))))
         for end in ("from_lake", "into_lake"):
             lid = r[end]
             if lid < 0:
