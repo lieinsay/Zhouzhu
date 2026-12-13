@@ -4,10 +4,11 @@ import ctypes
 import json
 import subprocess
 import time
-from verify_body3d_game import PHASE5, ROOT, status_seed42
+from verify_body3d_game import PHASE5, PHASE6, ROOT, status_seed42
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--phase6", action="store_true", help="使用湖口与宽深河湖独立样板")
     parser.add_argument("--gpu", action="store_true")
     parser.add_argument("--output-dir", help="日志与报告目录，可与只读样板完全分离")
     parser.add_argument("--label", default="final")
@@ -15,12 +16,13 @@ def main():
     args = parser.parse_args()
     status_seed42()
     name = args.label + ("-gpu" if args.gpu else "-cpu")
-    folder = ROOT / args.output_dir if args.output_dir else PHASE5 / "perf"
+    sample = PHASE6 if args.phase6 else PHASE5
+    folder = ROOT / args.output_dir if args.output_dir else sample / "perf"
     folder.mkdir(parents=True, exist_ok=True)
     options = ["--position","-30000,-30000","--disable-vsync"] if args.gpu else ["--headless","--fixed-fps","60"]
     command = [args.godot, "--path", "game", *options, "--resolution", "1440x810", "--log-file",
                (folder/(name+".godot.log")).as_posix(), "--script","res://terrain_review/profile_body3d.gd",
-               "--", f"--terrain-package={(PHASE5/'game/groups/6068').as_posix()}",
+               "--", f"--terrain-package={(sample/'game/groups/6068').as_posix()}",
                f"--perf-output={(folder/(name+'.json')).as_posix()}"]
     ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002)
     start = time.monotonic()
