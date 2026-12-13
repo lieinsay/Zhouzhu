@@ -455,6 +455,15 @@ func run() -> void:
 	var initial := water(e)
 	var untouched := Vector3(probes.untouched[0],0,probes.untouched[1])
 	var before_collision := ray(untouched,player)
+	var cell := Vector3(e[0],0.,e[1])
+	var before_cell := ray(cell,player)
+	if paged:
+		var bottom_ray := PhysicsRayQueryParameters3D.create(cell+Vector3.DOWN*10000.,
+			cell+Vector3.UP*initial.bed,1,[player.get_rid()])
+		var bottom := player.get_world_3d().direct_space_state.intersect_ray(bottom_ray)
+		check(not bottom.is_empty() and bottom.normal.y < 0., "岛底向上射线未撞到底壳外侧")
+		if bottom:
+			results.bottom = {"y":bottom.position.y,"normal_y":bottom.normal.y}
 	var start_edit := Time.get_ticks_usec()
 	check(world.set_edit_step_at(e[0],e[1],-6), "下挖 3 m 未接受")
 	var edit_ms := (Time.get_ticks_usec()-start_edit)/1000.0
@@ -468,7 +477,24 @@ func run() -> void:
 	var after_collision := ray(untouched,player)
 	var untouched_delta := absf(after_collision.position.y-before_collision.position.y) if before_collision and after_collision else INF
 	check(untouched_delta<0.0001,"岸边挖掘改变了同片未编辑河槽的实际碰撞高程")
+	if paged:
+		var dug_cell := ray(cell,player)
+		check(world.set_edit_step_at(e[0],e[1],4),"单格填高 2 m 未接受")
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var filled_cell := ray(cell,player)
+		check(before_cell and dug_cell and filled_cell,"挖填后缺少实体承重点")
+		if before_cell and dug_cell and filled_cell:
+			var cut := float(dug_cell.position.y-before_cell.position.y)
+			var fill := float(filled_cell.position.y-before_cell.position.y)
+			results.patch = {"cut_m":cut,"fill_m":fill}
+			check(absf(cut+3.) < .001 and absf(fill-2.) < .001,"挖填的单格碰撞高差不符")
 	check(world.set_edit_step_at(e[0],e[1],0) and not water(e).get("wet",true), "恢复挖掘后未退水")
+	if paged and before_cell:
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		var restored := ray(cell,player)
+		check(restored and absf(restored.position.y-before_cell.position.y)<.001,"撤销改地后高程图未复原")
 	results.edit = {"before":initial,"after":dug,"water_mesh_covers":coverage,"milliseconds":edit_ms,
 		"natural_mesh_wait_ms":wait_ms,"untouched_collision_delta_m":untouched_delta}
 
