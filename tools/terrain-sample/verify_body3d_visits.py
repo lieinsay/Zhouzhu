@@ -1,4 +1,4 @@
-"""运行独立分页走访、重启复访及容量核算。仅在阶段四目录下新建测试档。"""
+"""运行独立分页走访、重启复访及容量核算。在所选独立样板下新建测试档。"""
 from __future__ import annotations
 
 import argparse
@@ -10,9 +10,9 @@ import subprocess
 import time
 
 from audit_body3d_budget import PLANET, PHASE4, ROOT, fixtures, lod_index, read, size
+from prepare_body3d_game import PHASE6
 from verify_body3d_game import status_seed42
 
-BASE = PHASE4 / "visits-v5"
 EVIDENCE = ROOT / "tools/terrain-view/evidence/6068-phase4"
 # 独立走访默认限额。小池仅用于强制淘汰，不用于降低全星压力估算。
 RESIDENT, STAGING = 800_000_000, 256_000_000
@@ -59,13 +59,19 @@ def verified_leg(folder, leg):
     return data
 
 
-def account(folder, memory_run=None):
+def account(folder, memory_run=None, sample_root=PHASE4):
     baseline = read(EVIDENCE / "budget.json")
     installed = size(PLANET)
-    sample = size(PHASE4 / "game/groups/6068")
+    group = sample_root / "game/groups/6068"
+    sample = size(group)
+    raw = (group / "watershed/island-1.zib").read_bytes()
+    sample_digest = hashlib.sha256(raw).hexdigest()
+    require(raw == (sample_root / "island-1.zib").read_bytes() and
+            sample_digest == read(sample_root / "body-generation.json")["sha256"] and
+            sample_digest == read(group / "terrain_review.json")["source_sha256"], "独立样板制包指纹不一致")
     lod = lod_index(PLANET / "lods.bin")
-    require(installed == baseline["measured"]["installed"]["package"] and sample == baseline["sample_bytes"]
-            and lod == baseline["lod"], "正式包、样板或远景档案与首轮账单不同")
+    require(installed == baseline["measured"]["installed"]["package"] and lod == baseline["lod"] and
+            (sample_root != PHASE4 or sample == baseline["sample_bytes"]), "正式包、样板或远景档案与首轮账单不同")
     first, second = (verified_leg(folder, name) for name in ("visit", "restart"))
     a, b, again = first["jumps"][::2]
     hit = second["jumps"][0]
@@ -129,6 +135,7 @@ def account(folder, memory_run=None):
         scenarios[name] = dict(total=total, temp=temp, edits=n * case["compressed"],
                                headroom={str(g): g * 10**9 - total for g in (5, 10)})
     return dict(scope="无头实走两普通群和两剧情群。容量按逻辑字节计，8,000 群记忆和改地为样本外推，非任意存档上界。",
+                sample_sha256=sample_digest, sample_directory=group.relative_to(ROOT).as_posix(),
                 config_sha1=stamp["run"]["config_sha1"], lod=lod, installed=installed, sample=sample,
                 previous_cache=legacy, visit_default=dict(resident=RESIDENT, staging=STAGING, fixed=fixed),
                 memory_bytes=memory, previous_memory_bytes=memory_reference,
@@ -144,27 +151,40 @@ def account(folder, memory_run=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--phase6", action="store_true", help="在 phase6 下走访并按新游戏包核算容量")
     parser.add_argument("--run", required=True, help="visits-v5 下的全新子目录名")
     parser.add_argument("--memory-run", help="可选，另一次已核验的同版目录名，纳入记忆用量峰值")
     parser.add_argument("--audit-only", action="store_true", help="只核验已完成的两次无头运行")
     parser.add_argument("--godot", type=Path, default=Path("D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe"))
     args = parser.parse_args()
-    folder = (BASE / args.run).resolve()
-    require(folder.parent == BASE.resolve(), "只允许 visits-v5 下的单层测试目录")
+    sample_root = PHASE6 if args.phase6 else PHASE4
+    base = sample_root / "visits-v5"
+    folder = (base / args.run).resolve()
+    require(folder.parent == base.resolve(), "只允许 visits-v5 下的单层测试目录")
     status_seed42()
     if not args.audit_only:
         if os.name == "nt":
             import ctypes
             ctypes.windll.kernel32.SetErrorMode(3)
-        fixtures()
+        cases = fixtures()
+        if args.phase6:
+            # 重用同一套改地输入，保留测试的原目录约定。绝不写回先前样板。
+            target = sample_root / "edit-fixtures"
+            target.mkdir(exist_ok=True)
+            for name in cases:
+                src = PHASE4 / "edit-fixtures" / (name + ".txt")
+                dest = target / src.name
+                if not dest.exists():
+                    dest.write_bytes(src.read_bytes())
+                require(dest.read_bytes() == src.read_bytes(), "改地输入样本已变更")
         folder.mkdir(parents=True, exist_ok=False)
         for leg in ("visit", "restart"):
             launch(args.godot, folder, leg)
         status_seed42()
-    earlier = (BASE / args.memory_run).resolve() if args.memory_run else None
+    earlier = (base / args.memory_run).resolve() if args.memory_run else None
     if earlier:
-        require(earlier.parent == BASE.resolve() and earlier != folder, "记忆样本需要另一份独立账单")
-    result = account(folder, earlier)
+        require(earlier.parent == base.resolve() and earlier != folder, "记忆样本需要另一份独立账单")
+    result = account(folder, earlier, sample_root)
     (folder / "visits.json").write_text(json.dumps(result, indent=2, ensure_ascii=False)+"\n", encoding="utf-8")
     print(folder, result["estimated_planet"])
 
