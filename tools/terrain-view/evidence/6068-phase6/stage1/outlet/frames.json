@@ -1,0 +1,137 @@
+{
+  "views": [
+    {
+      "before": "outlet-before-85-35400.png",
+      "after": "outlet-release-85-35400.png",
+      "water_depth_m": 0.817092113457647,
+      "calendar_day": 85.4097222222222,
+      "weather": "大雨",
+      "flow_m3s": 16.2463635835012,
+      "left_srgb_mean_255": [
+        131.04132865306119,
+        101.30236889795917
+      ],
+      "same_water_weather_and_pose": true,
+      "first_frame_error_m": 0.0
+    },
+    {
+      "before": "outlet-before-85-35400-low.png",
+      "after": "outlet-release-85-35400-low.png",
+      "water_depth_m": 0.817092113457647,
+      "calendar_day": 85.4097222222222,
+      "weather": "大雨",
+      "flow_m3s": 16.2463635835012,
+      "left_srgb_mean_255": null,
+      "same_water_weather_and_pose": true,
+      "first_frame_error_m": 0.0
+    },
+    {
+      "before": "outlet-before-72-27000.png",
+      "after": "outlet-release-72-27000.png",
+      "water_depth_m": 0.32478302784375,
+      "calendar_day": 72.3125,
+      "weather": "晴",
+      "flow_m3s": 3.76267149090744,
+      "left_srgb_mean_255": [
+        201.32867191836732,
+        154.9766330612245
+      ],
+      "same_water_weather_and_pose": true,
+      "first_frame_error_m": 0.0
+    },
+    {
+      "before": "outlet-before-85-27000.png",
+      "after": "outlet-release-85-27000.png",
+      "water_depth_m": 0.720487209547173,
+      "calendar_day": 85.3125,
+      "weather": "大雨",
+      "flow_m3s": 13.0575021460341,
+      "left_srgb_mean_255": [
+        155.5497521904762,
+        143.5621711020408
+      ],
+      "same_water_weather_and_pose": true,
+      "first_frame_error_m": 0.0
+    },
+    {
+      "before": "outlet-before-86-27000.png",
+      "after": "outlet-release-86-27000.png",
+      "water_depth_m": 1.23211207113309,
+      "calendar_day": 86.3125,
+      "weather": "大雨",
+      "flow_m3s": 34.0657914820907,
+      "left_srgb_mean_255": [
+        151.87056337414964,
+        138.5479410340136
+      ],
+      "same_water_weather_and_pose": true,
+      "first_frame_error_m": 0.0
+    },
+    {
+      "before": "outlet-before-87-27000.png",
+      "after": "outlet-release-87-27000.png",
+      "water_depth_m": 1.50245156994697,
+      "calendar_day": 87.3125,
+      "weather": "大雨",
+      "flow_m3s": 48.2108351733072,
+      "left_srgb_mean_255": [
+        155.73595417687073,
+        144.0913238911565
+      ],
+      "same_water_weather_and_pose": true,
+      "first_frame_error_m": 0.0
+    },
+    {
+      "before": "outlet-before-94-27000.png",
+      "after": "outlet-release-94-27000.png",
+      "water_depth_m": 0.638776034852071,
+      "calendar_day": 94.3125,
+      "weather": "多云",
+      "flow_m3s": 17.8392323663407,
+      "left_srgb_mean_255": [
+        178.7601213333333,
+        134.41233711564624
+      ],
+      "same_water_weather_and_pose": true,
+      "first_frame_error_m": 0.0
+    },
+    {
+      "before": "outlet-before-177-27000.png",
+      "after": "outlet-release-177-27000.png",
+      "water_depth_m": 1.45926586117116,
+      "calendar_day": 177.3125,
+      "weather": "大雨",
+      "flow_m3s": 45.7351284070877,
+      "left_srgb_mean_255": [
+        157.47842462585035,
+        146.52428446258506
+      ],
+      "same_water_weather_and_pose": true,
+      "first_frame_error_m": 0.0
+    },
+    {
+      "before": "outlet-before-178-27000.png",
+      "after": "outlet-release-178-27000.png",
+      "water_depth_m": 1.87906717271107,
+      "calendar_day": 178.3125,
+      "weather": "晴",
+      "flow_m3s": 72.5473070928281,
+      "left_srgb_mean_255": [
+        179.7473137414966,
+        137.08121542857143
+      ],
+      "same_water_weather_and_pose": true,
+      "first_frame_error_m": 0.0
+    }
+  ],
+  "resolution": [
+    1440,
+    810
+  ],
+  "left_measurement": "俯视原图固定窗口 x ∈ [30,100)，y ∈ [40,145)。sRGB 字节按 0.2126 R + 0.7152 G + 0.0722 B 取均值。只作画面亮度比较。",
+  "opening_location": [
+    23060,
+    -35780
+  ],
+  "rebuild": false
+}

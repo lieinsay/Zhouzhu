@@ -1,0 +1,483 @@
+{
+  "metadata": {
+    "date": "2026-12-13",
+    "git": "0e226923becff86605b4cbfa4756403477baff4d",
+    "baseline": "6473a07",
+    "generator": "d1a371b7ec8d70cc5f0a92ef613e0cd92e71f402",
+    "engine": "Godot 4.4.1 stable / GodotPhysics3D",
+    "backend": "Vulkan Forward+",
+    "resolution": [
+      1440,
+      810
+    ],
+    "physics_hz": 60,
+    "dll_sha256": "f6571f08d40d312f21d6993270b69aa34ed3300071020ee928863ec3e47c9593",
+    "sample_sha256": "1439dff27b7ad6b4e6dea5b66533332db71e543c011dc727e4fa4dea0872e2d7",
+    "sample_bytes": 2370376,
+    "shader_sha256": "a176b83e850c53beec89249039a069e19f03be1fed9c1d8dfba25ec3097eb1e8"
+  },
+  "gates": {
+    "cpu_gpu_traces": true,
+    "primitives_le_4500000": true,
+    "calls_le_550": true,
+    "casters_le_180": true,
+    "shapes_le_400": true,
+    "cpu_p95_le_2_5ms": true,
+    "steady_fps_ge_60": true,
+    "frame_and_gpu_p95_le_16_6ms": true,
+    "walk_switch_no_frame_over_25ms": true,
+    "village_le_4ms": true,
+    "both_80m_sync_le_50ms": true,
+    "same_day_water_handoff": true,
+    "water_mesh_no_gaps": true,
+    "depth_under_1mm": true,
+    "game": true,
+    "edits_rim_bottom": true,
+    "walk_and_pose": true,
+    "package_identical": true,
+    "estimated_planet_lt_10GB": true
+  },
+  "peak": {
+    "primitives": 4206325,
+    "draw_calls": 513,
+    "shadow_casters": 136,
+    "collision_shapes": 73,
+    "cpu_p95_ms": 1.589,
+    "fps_min": 613.955201735447,
+    "frame_p95_ms": 2.407,
+    "gpu_p95_ms": 1.98000001907349,
+    "village_ms": 1.688,
+    "cpu_max_ms": 12.279,
+    "gpu_max_ms": 12.369,
+    "over25": 0,
+    "sync_max_ms": 27.953
+  },
+  "cpu": {
+    "exit_code": 0,
+    "elapsed_s": 10.672000000020489,
+    "timeout_s": 300,
+    "args": [
+      "--headless",
+      "--fixed-fps",
+      "60"
+    ],
+    "raw": "profile/cpu.json",
+    "device": "headless",
+    "cases": {
+      "day85_station1": {
+        "n": 120,
+        "mean_ms": 1.062025,
+        "p95_ms": 1.375,
+        "max_ms": 2.175,
+        "over25": 0,
+        "camera": "(23200.6, 1127.521, -34793.73)",
+        "calendar": 85.3125,
+        "village_max_ms": 0.06,
+        "shapes": 73,
+        "casters": 118,
+        "weather": "大雨",
+        "depth_m": 3.35890285885625
+      },
+      "day85_station1_switch": {
+        "n": 3576,
+        "mean_ms": 1.13070553691275,
+        "p95_ms": 2.333,
+        "max_ms": 12.279,
+        "over25": 0,
+        "response_ms": 25.763,
+        "visit_ms": 6.366,
+        "village_max_ms": 1.688
+      },
+      "day85_station4": {
+        "n": 120,
+        "mean_ms": 1.06485,
+        "p95_ms": 1.589,
+        "max_ms": 2.006,
+        "over25": 0,
+        "camera": "(23559.22, 1129.581, -34518.57)",
+        "calendar": 85.3125,
+        "village_max_ms": 0.062,
+        "shapes": 73,
+        "casters": 114,
+        "weather": "大雨",
+        "depth_m": 1.8589880529571
+      },
+      "day85_station4_switch": {
+        "n": 1375,
+        "mean_ms": 1.12122763636364,
+        "p95_ms": 1.76,
+        "max_ms": 7.199,
+        "over25": 0,
+        "response_ms": 15.956,
+        "visit_ms": 2.973,
+        "village_max_ms": 0.186
+      },
+      "switch_1": {
+        "n": 120,
+        "mean_ms": 1.17660833333333,
+        "p95_ms": 3.006,
+        "max_ms": 8.07,
+        "over25": 0,
+        "response_ms": 43.182,
+        "visit_ms": 7.231,
+        "village_max_ms": 0.005
+      },
+      "switch_2": {
+        "n": 120,
+        "mean_ms": 1.19291666666667,
+        "p95_ms": 1.958,
+        "max_ms": 9.335,
+        "over25": 0,
+        "response_ms": 12.484,
+        "visit_ms": 6.261,
+        "village_max_ms": 0.066
+      },
+      "switch_3": {
+        "n": 120,
+        "mean_ms": 0.9964,
+        "p95_ms": 1.441,
+        "max_ms": 5.078,
+        "over25": 0,
+        "response_ms": 26.454,
+        "visit_ms": 2.819,
+        "village_max_ms": 0.055
+      },
+      "switch_4": {
+        "n": 120,
+        "mean_ms": 1.11918333333333,
+        "p95_ms": 1.893,
+        "max_ms": 5.711,
+        "over25": 0,
+        "response_ms": 49.899,
+        "visit_ms": 4.884,
+        "village_max_ms": 0.006
+      },
+      "walk": {
+        "n": 360,
+        "mean_ms": 1.78493888888889,
+        "p95_ms": 3.814,
+        "max_ms": 5.274,
+        "over25": 0,
+        "distance_m": 29.6205215454102,
+        "village_max_ms": 0.005
+      }
+    },
+    "frames": 6031,
+    "max_casters": 118,
+    "max_shapes": 73,
+    "pass_sum_mismatches": 0,
+    "warnings": [
+      "WARNING: ObjectDB instances leaked at exit (run with --verbose for details)."
+    ]
+  },
+  "gpu": {
+    "exit_code": 0,
+    "elapsed_s": 13.609000000171363,
+    "timeout_s": 300,
+    "args": [
+      "--position",
+      "-30000,-30000",
+      "--disable-vsync"
+    ],
+    "raw": "profile/gpu.json",
+    "device": "NVIDIA GeForce RTX 4080",
+    "cases": {
+      "day85_station1": {
+        "n": 120,
+        "mean_ms": 1.56255,
+        "p95_ms": 2.211,
+        "max_ms": 2.375,
+        "over25": 0,
+        "fps": 639.979520655339,
+        "camera": "(23200.6, 1127.521, -34793.73)",
+        "calendar": 85.3125,
+        "village_max_ms": 0.062,
+        "shapes": 73,
+        "casters": 118,
+        "weather": "大雨",
+        "depth_m": 3.35890285885625,
+        "phase5_camera": "(23200.6, 1127.503, -34793.73)",
+        "gpu_p95_ms": 1.89199995994568,
+        "primitives": 3184322,
+        "calls": 459
+      },
+      "day85_station1_switch": {
+        "n": 2659,
+        "mean_ms": 1.27755998495675,
+        "p95_ms": 2.242,
+        "max_ms": 10.1,
+        "over25": 0,
+        "response_ms": 21.281,
+        "visit_ms": 4.491,
+        "fps": 782.742111348966,
+        "village_max_ms": 1.541,
+        "gpu_p95_ms": 1.66299998760223,
+        "primitives": 4206325,
+        "calls": 459
+      },
+      "day85_station4": {
+        "n": 120,
+        "mean_ms": 1.27571666666667,
+        "p95_ms": 2.08,
+        "max_ms": 2.446,
+        "over25": 0,
+        "fps": 783.87311707145,
+        "camera": "(23559.22, 1129.581, -34518.57)",
+        "calendar": 85.3125,
+        "village_max_ms": 0.099,
+        "shapes": 73,
+        "casters": 114,
+        "weather": "大雨",
+        "depth_m": 1.8589880529571,
+        "phase5_camera": "(23559.22, 1129.582, -34518.57)",
+        "gpu_p95_ms": 1.60699999332428,
+        "primitives": 2609764,
+        "calls": 408
+      },
+      "day85_station4_switch": {
+        "n": 745,
+        "mean_ms": 1.42807248322148,
+        "p95_ms": 2.413,
+        "max_ms": 8.716,
+        "over25": 0,
+        "response_ms": 14.745,
+        "visit_ms": 2.44,
+        "fps": 700.244568639947,
+        "village_max_ms": 0.107,
+        "gpu_p95_ms": 1.67499995231628,
+        "primitives": 3184322,
+        "calls": 459
+      },
+      "day94_station1": {
+        "n": 120,
+        "mean_ms": 1.62878333333333,
+        "p95_ms": 2.407,
+        "max_ms": 3.065,
+        "over25": 0,
+        "fps": 613.955201735447,
+        "camera": "(23200.6, 1127.521, -34793.73)",
+        "calendar": 94.3125,
+        "village_max_ms": 0.058,
+        "shapes": 73,
+        "casters": 118,
+        "weather": "晴",
+        "depth_m": 3.32511297521751,
+        "phase5_camera": "(23200.6, 1127.503, -34793.73)",
+        "gpu_p95_ms": 1.98000001907349,
+        "primitives": 3279387,
+        "calls": 470
+      },
+      "day94_station1_switch": {
+        "n": 2028,
+        "mean_ms": 1.70234270216963,
+        "p95_ms": 2.672,
+        "max_ms": 12.369,
+        "over25": 0,
+        "response_ms": 16.267,
+        "visit_ms": 2.776,
+        "fps": 587.425786080267,
+        "village_max_ms": 0.128,
+        "gpu_p95_ms": 1.97300004959106,
+        "primitives": 3758997,
+        "calls": 513
+      },
+      "day94_station4": {
+        "n": 120,
+        "mean_ms": 1.26785833333333,
+        "p95_ms": 2.114,
+        "max_ms": 2.532,
+        "over25": 0,
+        "fps": 788.731653773095,
+        "camera": "(23559.22, 1129.581, -34518.57)",
+        "calendar": 94.3125,
+        "village_max_ms": 0.062,
+        "shapes": 73,
+        "casters": 114,
+        "weather": "晴",
+        "depth_m": 1.81396928026493,
+        "phase5_camera": "(23559.22, 1129.582, -34518.57)",
+        "gpu_p95_ms": 1.5110000371933,
+        "primitives": 2560539,
+        "calls": 391
+      },
+      "day94_station4_switch": {
+        "n": 374,
+        "mean_ms": 1.49628877005348,
+        "p95_ms": 2.716,
+        "max_ms": 10.959,
+        "over25": 0,
+        "response_ms": 16.059,
+        "visit_ms": 2.557,
+        "fps": 668.32019327677,
+        "village_max_ms": 0.078,
+        "gpu_p95_ms": 1.68700003623962,
+        "primitives": 3279387,
+        "calls": 470
+      }
+    },
+    "frames": 6286,
+    "max_casters": 136,
+    "max_shapes": 73,
+    "pass_sum_mismatches": 0,
+    "warnings": []
+  },
+  "opening": {
+    "exit_code": 0,
+    "timeout_s": 90,
+    "ok": true,
+    "sync_ms": [
+      20.211,
+      8.183,
+      6.117,
+      21.059
+    ],
+    "rays": 384,
+    "loading_ms": 1438.253,
+    "max_loading_frame_ms": 47.061,
+    "collision_errors_m": [
+      0.00645317373823673,
+      0.00113818849536074,
+      0.00194346248554211,
+      0.000312246943849459
+    ],
+    "water_observed_ms": [
+      140.473,
+      40.478,
+      null,
+      137.809
+    ],
+    "full_water_ms": [
+      277.698,
+      69.274,
+      null,
+      288.424
+    ],
+    "handoff_frames": [
+      20,
+      4,
+      null,
+      22
+    ],
+    "max_water_wait_frame_ms": [
+      8.455,
+      8.192,
+      null,
+      8.026
+    ]
+  },
+  "live": {
+    "exit_code": 0,
+    "timeout_s": 90,
+    "ok": true,
+    "sync_ms": [
+      25.511,
+      25.061,
+      20.736,
+      27.953
+    ],
+    "rays": 384,
+    "loading_ms": 1456.8,
+    "max_loading_frame_ms": 56.038,
+    "collision_errors_m": [
+      0.00645317373823673,
+      0.00113818849536074,
+      0.00194346248554211,
+      0.000312246943849459
+    ],
+    "calendar_start": 85.3129305555556,
+    "calendar_end": 85.3129791666667
+  },
+  "regression": {
+    "blocks": 105,
+    "dry_mouths": 0,
+    "indices": 5971224,
+    "lakes": 30,
+    "meadow_candidates": 9,
+    "meadow_points": 9,
+    "mesh_stage_error_m": 0.246869330033633,
+    "outer_lake_points": 0,
+    "overlap": 0,
+    "single_surface_blocks": 105,
+    "transition_vertices": 8767,
+    "uncovered": 0,
+    "vertices": 1099934,
+    "wet_mouths": 49,
+    "wet_points": 700,
+    "window_stage_error_m": 6.07818026310269e-05,
+    "game_web_pairs": 18,
+    "map_web_pairs": 11,
+    "max_game_error_m": 4.884981308350689e-15,
+    "max_map_error_m": 4.884981308350689e-15,
+    "bottom": {
+      "normal_y": -0.945587873458862,
+      "y": 203.08203125
+    },
+    "rim": [
+      {
+        "edge": "(20830.81, 1181.904, -34789.17)",
+        "normal": "(-0.756998, 0.0, -0.653417)",
+        "top": true,
+        "void_clear": true,
+        "wall": "(20830.81, 1180.904, -34789.17)"
+      },
+      {
+        "edge": "(23202.49, 1064.129, -36831.92)",
+        "normal": "(-0.774986, 0.0, -0.631978)",
+        "top": true,
+        "void_clear": true,
+        "wall": "(23202.49, 1063.129, -36831.92)"
+      },
+      {
+        "edge": "(23202.49, 1133.687, -12210.39)",
+        "normal": "(-0.546769, 0.0, 0.837283)",
+        "top": true,
+        "void_clear": true,
+        "wall": "(23202.49, 1132.687, -12210.39)"
+      }
+    ],
+    "patch": {
+      "cut_m": -3.0,
+      "fill_m": 2.0
+    },
+    "edit_ms": 16.549,
+    "untouched_delta_m": 0.0,
+    "warnings": [
+      "WARNING: [Physics interpolation] Non-interpolated instance triggered from physics process: \"/root/TerrainSample/World/Tile_11_446_410/@MeshInstance3D@991\" (possibly benign)."
+    ]
+  },
+  "capacity": {
+    "installed": 2041773463,
+    "sample_directory": 15452300,
+    "source": "../../6068-phase4/visits.json",
+    "estimated_planet_bytes": {
+      "alternating": 4466573523,
+      "scattered": 5196341523,
+      "single": 4428869523,
+      "sparse4096": 4477093523,
+      "uniform": 4434165523
+    },
+    "source_replayed": false,
+    "method": "实测正式包及只读游戏样板字节，套用已验收缓存与存档情景，本阶段没有重新生成外群或重跑跨群淘汰。"
+  },
+  "intermediate": {
+    "before_reset_ms": {
+      "day85_station1_switch": 76.385,
+      "day85_station4_switch": 88.76,
+      "switch_1": 143.721,
+      "switch_2": 120.598,
+      "switch_4": 134.046
+    },
+    "raw": "profile/before-kinematic-reset-cpu.json",
+    "exit_check": [
+      "WARNING: ObjectDB instances leaked at exit (run with --verbose for details).",
+      "Leaked instance: RefCounted:9223375532320623761"
+    ]
+  },
+  "notes": [
+    "每站稳态 120 帧。切站连续采至流式稳定，CPU 另开钟切站 2/3/4/1 各 120 帧并实走 360 帧。p95 取升序第 ceil(n×0.95) 项。切站与行走卡顿按完整 process_frame 间隔，含物理。",
+    "图元与调用为整帧总量，含切站。逐帧核对可见、阴影和 Canvas 分项。投影与碰撞为开局及各站驻留快照。",
+    "CPU 和 GPU 日历、天气、水情与阶段五基线逐站核对。生产相机随角色贴地，实际高度差见 camera 与 phase5_camera。九组湖口图为独立固定摄影机。",
+    "同步碰撞按开局与走时分开计量。异步水面不纳入地面就绪，另列首批与完整交接时间。计时不含冷启动及跨群。",
+    "中间版切站后第一个角色物理步出现长帧，已修复。旧包与本轮均观察到退出警告。完整复核另有物理步挂静态地块的插值提示。"
+  ]
+}

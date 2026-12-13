@@ -1,0 +1,3 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+{"feet_y":[0.000260427594184875,0.000260427594184875,-3.49999928474426,0.000260427594184875,0.000260427594184875],"hits":2900,"rays":3136,"supports_nan_holes":false,"wrong":20,"wrong_motion":0}

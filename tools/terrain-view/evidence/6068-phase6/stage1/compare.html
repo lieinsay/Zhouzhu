@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>29 号湖出口 · 河岸与湖口阶段 1</title>
+<style>
+:root {color-scheme:dark;--teal:#80e3cf;--muted:#acbec5;--stroke:#334746}
+* {box-sizing:border-box}
+body {margin:0;background:#0e181b;color:#f0f6f6;font:15px/1.6 "Microsoft YaHei",sans-serif}
+main {max-width:1480px;margin:auto;padding:1.3rem 20px}
+header,nav,footer,.row {display:flex;align-items:center;flex-wrap:wrap;gap:.65rem}
+header,footer {justify-content:space-between}
+small {color:var(--teal);letter-spacing:.08em}
+h1 {font-size:clamp(1.3rem,3vw,1.8rem);margin:0;font-weight:600}
+p {color:var(--muted);margin:.7rem 0}
+button,select {background:#19292d;border:1px solid var(--stroke);border-radius:.4rem;padding:.4rem .75rem;color:inherit;font:inherit;cursor:pointer}
+button:hover,select:hover {border-color:var(--teal)}
+a {color:var(--teal);text-underline-offset:.25em}
+output {font-variant-numeric:tabular-nums;color:var(--muted)}
+figure {--x:50%;margin:0;position:relative;aspect-ratio:16/9;background:#172428;overflow:hidden;border-radius:.5rem}
+figure img {position:absolute;width:100%;height:100%;object-fit:contain;pointer-events:none}
+#old {clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+#bar {position:absolute;inset:0 auto 0 var(--x);width:2px;background:var(--teal);pointer-events:none}
+#bar::before {content:"↔";position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);border-radius:50%;background:var(--teal);color:#0a3336;width:2rem;line-height:2rem;text-align:center;font-size:1.3rem}
+input {position:absolute;inset:0;width:100%;height:100%;margin:0;cursor:ew-resize;opacity:0;touch-action:pan-y}
+figure:focus-within {outline:2px solid var(--teal);outline-offset:3px}
+footer {margin-top:.9rem}
+nav {margin-top:1.2rem;border-top:1px solid var(--stroke);padding-top:.8rem;gap:1.3rem}
+@media(max-width:650px){main{padding:12px}body{font-size:13px}button,select{padding:.3rem .5rem}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><small>6068 群 · 1 号岛　/　河岸与湖口　01</small><h1>29 号湖出口的水下泥草与浅岸</h1></div>
+  <div class="row"><select id="moment" aria-label="历日与视角"></select><output id="reading" aria-live="polite"></output></div>
+</header>
+<p>左为修复前，右为修复后。拖动分界线，观察俯视图上方的直角泥草交界和左岸的浅色砾滩。</p>
+<figure id="viewer">
+  <img id="new" alt="修复后同机位实机图">
+  <img id="old" alt="修复前同机位实机图">
+  <div id="bar"></div>
+  <input id="split" type="range" min="0" max="100" value="50" aria-label="修复前画面所占比例">
+</figure>
+<footer>
+  <div class="row"><button data-x="100">只看修复前</button><button data-x="50">左右对照</button><button data-x="0">只看修复后</button></div>
+  <div class="row"><a id="before">修复前原图</a><a id="after">修复后原图</a>　1440 × 810</div>
+</footer>
+<p>两侧使用同一份 phase5 样板、同一历时与相机姿态。水深取自固定测点 (23060, −35780)，低视角也沿用该测点。水位、外突水翼和湖内青色流纹留到阶段 2 复核。</p>
+<nav><a href="outlet/frames.json">九组拍摄记录</a><a href="walk/summary.json">步行结果</a><a href="perf.json">性能与容量</a><a href="game_verify_report.json">实机回归</a><a href="landings_report.json">走时瞬移</a></nav>
+</main>
+<script>
+const views = [
+  ["85-35400", "第 85 天 09:50 · 高水位", "大雨", 0.817],
+  ["85-35400-low", "第 85 天 09:50 · 低视角", "大雨", 0.817],
+  ["72-27000", "第 72 天 07:30 · 久旱", "晴", 0.325],
+  ["85-27000", "第 85 天 07:30 · 开局", "大雨", 0.720],
+  ["86-27000", "第 86 天 07:30 · 涨水", "大雨", 1.232],
+  ["87-27000", "第 87 天 07:30 · 涨水", "大雨", 1.502],
+  ["94-27000", "第 94 天 07:30 · 退水", "多云", 0.639],
+  ["177-27000", "第 177 天 07:30 · 峰前", "大雨", 1.459],
+  ["178-27000", "第 178 天 07:30 · 年内峰日", "晴", 1.879]
+];
+const el = id => document.getElementById(id);
+const moment = el("moment"), split = el("split");
+views.forEach((view,i) => moment.add(new Option(view[1],i)));
+function show() {
+  const [file, , weather, depth] = views[moment.selectedIndex];
+  el("old").src = el("before").href = "outlet/outlet-before-" + file + ".png";
+  el("new").src = el("after").href = "outlet/outlet-release-" + file + ".png";
+  el("reading").textContent = weather + "　测点水深 " + depth.toFixed(3) + " m";
+}
+function move() {
+  el("viewer").style.setProperty("--x", split.value + "%");
+  el("bar").hidden = +split.value === 0 || +split.value === 100;
+}
+moment.addEventListener("change",show);
+split.addEventListener("input",move);
+document.querySelectorAll("[data-x]").forEach(button => {
+  button.onclick = () => { split.value = button.dataset.x; move(); };
+});
+show();
+move();
+</script>
+</body>
+</html>

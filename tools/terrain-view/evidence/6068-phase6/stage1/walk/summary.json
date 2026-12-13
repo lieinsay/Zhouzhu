@@ -1,0 +1,67 @@
+{
+  "before": {
+    "frames": 1800,
+    "pops": 7,
+    "ghost_d": 22,
+    "bad_n": 22,
+    "vdrop": 41,
+    "miss": 0,
+    "air": 0,
+    "max_pop": 0.3992919921875,
+    "max_depth": 1.05112624168396,
+    "max_gap_m": 6.103515625e-05,
+    "max_source_delta_m": 0.12649141514089,
+    "max_slope": 30.447945131163,
+    "min_speed": -29.6060138940811
+  },
+  "after": {
+    "frames": 1800,
+    "pops": 0,
+    "ghost_d": 0,
+    "bad_n": 0,
+    "vdrop": 0,
+    "miss": 0,
+    "air": 0,
+    "max_pop": 0.0223388671875,
+    "max_depth": 0.00503308791667223,
+    "max_gap_m": 0.0478062203862919,
+    "max_source_delta_m": 0.111823304738436,
+    "max_feet_above_m": 0.057861328125,
+    "max_penetration_m": 0.0,
+    "max_slope": 30.4500966407516,
+    "min_speed": 3.52218367159367
+  },
+  "initial_height_grids_visual_gap_m": {
+    "grid2-walk": 0.223547981461934,
+    "grid1-walk": 0.070408381374591
+  },
+  "jump_checks": 45,
+  "max_interpolation_or_physics_error_m": 0.0,
+  "nan_validation": {
+    "feet_y": [
+      0.000260427594184875,
+      0.000260427594184875,
+      -3.49999928474426,
+      0.000260427594184875,
+      0.000260427594184875
+    ],
+    "hits": 2900,
+    "rays": 3136,
+    "supports_nan_holes": false,
+    "wrong": 20,
+    "wrong_motion": 0
+  },
+  "controls": {
+    "jump_m": 0.9752197265625,
+    "carry_m": 3.73499584197998,
+    "fly_m": 3.841064453125,
+    "physics": "DEFAULT",
+    "interpolation": true
+  },
+  "definitions": [
+    "固定 60 Hz，每条 360 帧。复用角色与键盘输入，开始时赋予正常巡航速度，采样中不修正位置与速度。",
+    "pops 为单步上升超过 0.12 m，ghost_d 为 slide 深度超过 0.04 m，bad_n 统计支撑、滑碰与向下射线法线 y 非正。vdrop 为沿路线的实际水平速度低于 2.5 m/s。",
+    "max_gap_m 为逐帧向下实碰与已挂地面三角插值的高差，限 0.05 m。源解析面、胶囊底中心与斜坡接触点的差值分别列出。",
+    "baseline 为改动前在相同路线的失败对照。grid2-walk 和 grid1-walk 属不同中间版本，只对比表面贴合，均未作为验收结果。"
+  ]
+}

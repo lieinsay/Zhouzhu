@@ -1,0 +1,285 @@
+{
+  "contacts": {
+    "exit_code": 0,
+    "elapsed_s": 2.047000000020489,
+    "args": [
+      "cmake-build-debug/zhouzhu_core_tests.exe",
+      "island_body_contacts",
+      "terrain_tiles"
+    ],
+    "timeout_s": 200
+  },
+  "edit": {
+    "exit_code": 0,
+    "elapsed_s": 21.811999999918044,
+    "args": [
+      "cmake-build-debug/zhouzhu_core_tests.exe",
+      "island_body_view",
+      "terrain_edits",
+      "edit_patch"
+    ],
+    "timeout_s": 200
+  },
+  "banks": {
+    "exit_code": 0,
+    "elapsed_s": 22.311999999918044,
+    "args": [
+      "cmake-build-debug/zhouzhu_core_tests.exe",
+      "island_body_view",
+      "terrain_colors",
+      "dev_manual"
+    ],
+    "timeout_s": 200
+  },
+  "materials": {
+    "exit_code": 0,
+    "elapsed_s": 21.968000000109896,
+    "args": [
+      "cmake-build-debug/zhouzhu_core_tests.exe",
+      "island_body_view",
+      "terrain_colors"
+    ],
+    "timeout_s": 200
+  },
+  "nan-rect": {
+    "exit_code": 0,
+    "elapsed_s": 0.34399999980814755,
+    "args": [
+      "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+      "--path",
+      "game",
+      "--log-file",
+      "D:/Project/Zhouzhu/build/walk6/nan-rect.godot.log",
+      "--headless",
+      "--fixed-fps",
+      "60",
+      "--script",
+      "res://tests/heightmap_holes.gd",
+      "--",
+      "--terrain-package=D:/Project/Zhouzhu/build/island-body-6068-phase5/game/groups/6068",
+      "--probe-output=D:/Project/Zhouzhu/build/walk6/nan-rect"
+    ],
+    "timeout_s": 200
+  },
+  "cabin-final": {
+    "exit_code": 0,
+    "elapsed_s": 6.562999999849126,
+    "args": [
+      "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+      "--path",
+      "game",
+      "--headless",
+      "--fixed-fps",
+      "60",
+      "--log-file",
+      "D:\\Project\\Zhouzhu/build/walk6/cabin-final.godot.log",
+      "res://tests/cabin_e2e.tscn"
+    ],
+    "timeout_s": 200
+  },
+  "interior-verified": {
+    "exit_code": 0,
+    "elapsed_s": 4.5,
+    "args": [
+      "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+      "--path",
+      "game",
+      "--headless",
+      "--fixed-fps",
+      "60",
+      "--log-file",
+      "D:\\Project\\Zhouzhu/build/walk6/interior-verified.godot.log",
+      "res://tests/interior_e2e.tscn"
+    ],
+    "timeout_s": 200
+  },
+  "far-anchor-only": {
+    "exit_code": 0,
+    "elapsed_s": 16.07799999997951,
+    "args": [
+      "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+      "--path",
+      "game",
+      "--headless",
+      "--fixed-fps",
+      "60",
+      "--log-file",
+      "D:\\Project\\Zhouzhu/build/walk6/far-anchor-only.godot.log",
+      "--script",
+      "res://tests/dev_group_jump_e2e.gd",
+      "--",
+      "--far-anchor-only"
+    ],
+    "timeout_s": 200
+  },
+  "shipped-retry": {
+    "exit_code": 0,
+    "elapsed_s": 21.20299999997951,
+    "args": [
+      "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+      "--path",
+      "game",
+      "--headless",
+      "--fixed-fps",
+      "60",
+      "--log-file",
+      "D:\\Project\\Zhouzhu/build/walk6/shipped-retry.godot.log",
+      "--script",
+      "res://tests/dev_group_jump_e2e.gd",
+      "--",
+      "--shipped-retry"
+    ],
+    "timeout_s": 200
+  },
+  "walk-release": {
+    "exit_code": 0,
+    "elapsed_s": 13.937999999849126,
+    "args": [
+      "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+      "--path",
+      "game",
+      "--log-file",
+      "D:/Project/Zhouzhu/build/walk6/walk-release.godot.log",
+      "--headless",
+      "--fixed-fps",
+      "60",
+      "--script",
+      "res://tests/riverbank_walk_e2e.gd",
+      "--",
+      "--terrain-package=D:/Project/Zhouzhu/build/island-body-6068-phase5/game/groups/6068",
+      "--probe-output=D:/Project/Zhouzhu/build/walk6/walk-release"
+    ],
+    "timeout_s": 200
+  },
+  "baseline": {
+    "exit_code": 1,
+    "elapsed_s": 12.719000000040978,
+    "args": [
+      "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+      "--path",
+      "game",
+      "--log-file",
+      "D:/Project/Zhouzhu/build/walk6/baseline.godot.log",
+      "--headless",
+      "--fixed-fps",
+      "60",
+      "--script",
+      "res://tests/riverbank_walk_e2e.gd",
+      "--",
+      "--terrain-package=D:/Project/Zhouzhu/build/island-body-6068-phase5/game/groups/6068",
+      "--probe-output=D:/Project/Zhouzhu/build/walk6/baseline"
+    ],
+    "timeout_s": 200
+  },
+  "outlet-before": {
+    "exit_code": 0,
+    "elapsed_s": 26.5,
+    "args": [
+      "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+      "--path",
+      "game",
+      "--log-file",
+      "D:/Project/Zhouzhu/build/walk6/outlet-before.godot.log",
+      "--position",
+      "-30000,-30000",
+      "--disable-vsync",
+      "--resolution",
+      "1440x810",
+      "--script",
+      "res://terrain_review/capture_outlet.gd",
+      "--",
+      "--terrain-package=D:/Project/Zhouzhu/build/island-body-6068-phase5/game/groups/6068",
+      "--probe-output=D:/Project/Zhouzhu/build/walk6/outlet-before"
+    ],
+    "timeout_s": 200
+  },
+  "outlet-release": {
+    "exit_code": 0,
+    "elapsed_s": 26.04700000002049,
+    "args": [
+      "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+      "--path",
+      "game",
+      "--log-file",
+      "D:/Project/Zhouzhu/build/walk6/outlet-release.godot.log",
+      "--position",
+      "-30000,-30000",
+      "--disable-vsync",
+      "--resolution",
+      "1440x810",
+      "--script",
+      "res://terrain_review/capture_outlet.gd",
+      "--",
+      "--terrain-package=D:/Project/Zhouzhu/build/island-body-6068-phase5/game/groups/6068",
+      "--probe-output=D:/Project/Zhouzhu/build/walk6/outlet-release"
+    ],
+    "timeout_s": 200
+  },
+  "grid2-walk": {
+    "exit_code": 1,
+    "elapsed_s": 12.640000000130385,
+    "args": [
+      "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+      "--path",
+      "game",
+      "--log-file",
+      "D:/Project/Zhouzhu/build/walk6/grid2-walk.godot.log",
+      "--headless",
+      "--fixed-fps",
+      "60",
+      "--script",
+      "res://tests/riverbank_walk_e2e.gd",
+      "--",
+      "--terrain-package=D:/Project/Zhouzhu/build/island-body-6068-phase5/game/groups/6068",
+      "--probe-output=D:/Project/Zhouzhu/build/walk6/grid2-walk"
+    ],
+    "timeout_s": 200
+  },
+  "grid1-walk": {
+    "exit_code": 1,
+    "elapsed_s": 13.0,
+    "args": [
+      "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+      "--path",
+      "game",
+      "--log-file",
+      "D:/Project/Zhouzhu/build/walk6/grid1-walk.godot.log",
+      "--headless",
+      "--fixed-fps",
+      "60",
+      "--script",
+      "res://tests/riverbank_walk_e2e.gd",
+      "--",
+      "--terrain-package=D:/Project/Zhouzhu/build/island-body-6068-phase5/game/groups/6068",
+      "--probe-output=D:/Project/Zhouzhu/build/walk6/grid1-walk"
+    ],
+    "timeout_s": 200
+  },
+  "exit-check": {
+    "exit_code": 0,
+    "elapsed_s": 10.952999999979511,
+    "args": [
+      "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+      "--path",
+      "game",
+      "--headless",
+      "--fixed-fps",
+      "60",
+      "--verbose",
+      "--resolution",
+      "1440x810",
+      "--log-file",
+      "D:\\Project\\Zhouzhu/build/walk6/exit-check.godot.log",
+      "--script",
+      "res://terrain_review/profile_body3d.gd",
+      "--",
+      "--terrain-package=D:\\Project\\Zhouzhu/build/island-body-6068-phase5/game/groups/6068",
+      "--perf-output=D:\\Project\\Zhouzhu/build/walk6/exit-check.json"
+    ],
+    "timeout_s": 200,
+    "diagnostic": [
+      "WARNING: ObjectDB instances leaked at exit (run with --verbose for details).",
+      "Leaked instance: RefCounted:9223375532320623761"
+    ]
+  }
+}

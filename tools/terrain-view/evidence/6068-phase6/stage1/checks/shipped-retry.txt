@@ -1,0 +1,5 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+PlanetView：行星天气场好了——8000 群有逐日天气，后台 9270 ms
+dev_group_jump_e2e: 群 #6067 落地，位置=(160.6869, 512.175, 24040.29)，耗时=635.0 ms，输入恢复
+dev_group_jump_e2e: PASS #6329 的后台读取发起后取消，通过 M 地图重试 #6067，锚点、落地、相机与行走正常

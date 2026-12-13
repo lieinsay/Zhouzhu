@@ -1,0 +1,15 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+Vulkan 1.4.341 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4080
+
+PlanetView：行星天气场好了——8000 群有逐日天气，后台 892 ms
+D:/Project/Zhouzhu/build/walk6/outlet-release-85-35400.png 0.81709211345765
+D:/Project/Zhouzhu/build/walk6/outlet-release-85-35400-low.png 0.81709211345765
+D:/Project/Zhouzhu/build/walk6/outlet-release-72-27000.png 0.32478302784375
+PlanetGlobe：行星天气场的贴图 1024 × 512 好了——各格的群与权 7440 ms（一回）、烘一回 130 ms（后台）
+D:/Project/Zhouzhu/build/walk6/outlet-release-85-27000.png 0.72048720954717
+D:/Project/Zhouzhu/build/walk6/outlet-release-86-27000.png 1.23211207113309
+D:/Project/Zhouzhu/build/walk6/outlet-release-87-27000.png 1.50245156994697
+D:/Project/Zhouzhu/build/walk6/outlet-release-94-27000.png 0.63877603485207
+D:/Project/Zhouzhu/build/walk6/outlet-release-177-27000.png 1.45926586117116
+PlanetGlobe：行星贴图 6 × 2048² 烘好——8271 群次（替身 0）、陆地 25009250 km²；后台 5652 ms（一面一面烘，墙钟 20654 ms），建纹理 5 ms；大气表 190 ms
+D:/Project/Zhouzhu/build/walk6/outlet-release-178-27000.png 1.87906717271107

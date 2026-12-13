@@ -1,0 +1,225 @@
+{
+	"failures": [
+		"physics settings",
+		"pool_bank ghost_d",
+		"pool_bank bad_n",
+		"pool_bank vdrop",
+		"pool_bed pops",
+		"pool_bed ghost_d",
+		"pool_bed bad_n",
+		"pool_bed vdrop",
+		"flat bad_n",
+		"outlet_bank pops",
+		"outlet_bank ghost_d",
+		"outlet_bank bad_n",
+		"outlet_bank vdrop"
+	],
+	"interpolation": false,
+	"jumps": [
+		{
+			"label": "station 1",
+			"position_error_m": {
+				"Camera3D": 0.0,
+				"CameraPivot": 0.0,
+				"Player": 0.0,
+				"SpringArm3D": 0.0
+			}
+		},
+		{
+			"label": "station 2",
+			"position_error_m": {
+				"Camera3D": 0.0,
+				"CameraPivot": 0.0,
+				"Player": 0.0,
+				"SpringArm3D": 0.0
+			}
+		},
+		{
+			"label": "station 3",
+			"position_error_m": {
+				"Camera3D": 0.0,
+				"CameraPivot": 0.0,
+				"Player": 0.0,
+				"SpringArm3D": 0.0
+			}
+		},
+		{
+			"label": "station 4",
+			"position_error_m": {
+				"Camera3D": 0.0,
+				"CameraPivot": 0.0,
+				"Player": 0.0,
+				"SpringArm3D": 0.0
+			}
+		},
+		{
+			"label": "pool_bank",
+			"position_error_m": {
+				"Camera3D": 0.0,
+				"CameraPivot": 0.0,
+				"Player": 0.0,
+				"SpringArm3D": 0.0
+			}
+		},
+		{
+			"label": "pool_bed",
+			"position_error_m": {
+				"Camera3D": 0.0,
+				"CameraPivot": 0.0,
+				"Player": 0.0,
+				"SpringArm3D": 0.0
+			}
+		},
+		{
+			"label": "flat",
+			"position_error_m": {
+				"Camera3D": 0.0,
+				"CameraPivot": 0.0,
+				"Player": 0.0,
+				"SpringArm3D": 0.0
+			}
+		},
+		{
+			"label": "outlet_bank",
+			"position_error_m": {
+				"Camera3D": 0.0,
+				"CameraPivot": 0.0,
+				"Player": 0.0,
+				"SpringArm3D": 0.0
+			}
+		},
+		{
+			"label": "inlet_bank",
+			"position_error_m": {
+				"Camera3D": 0.0,
+				"CameraPivot": 0.0,
+				"Player": 0.0,
+				"SpringArm3D": 0.0
+			}
+		}
+	],
+	"ok": false,
+	"physics": "DEFAULT",
+	"routes": {
+		"flat": {
+			"air": 0,
+			"bad_n": 1,
+			"dir": "(-0.871308, -0.490737)",
+			"end": "(23184.99, 1125.128, -34770.99)",
+			"frames": 360,
+			"ghost_d": 0,
+			"max_depth": 0.0195621252059937,
+			"max_gap_at": "(23199.01, 1125.358, -34763.4)",
+			"max_gap_m": 0.0000606775283813477,
+			"max_pop": 0.0123291015625,
+			"max_slope": 4.77438675342989,
+			"max_source_delta_m": 0.012501398454333,
+			"max_wet": 0.0,
+			"min_speed": 4.62178140878677,
+			"min_wet": 0.0,
+			"miss": 0,
+			"pops": 0,
+			"shapes": {
+				"ConcavePolygonShape3D": 360
+			},
+			"start": "(23211.0, -34756.9)",
+			"vdrop": 0
+		},
+		"inlet_bank": {
+			"air": 0,
+			"bad_n": 0,
+			"dir": "(0.707107, 0.707107)",
+			"end": "(23516.29, 1127.058, -34561.51)",
+			"frames": 360,
+			"ghost_d": 0,
+			"max_depth": 0.0176390539854765,
+			"max_gap_at": "(23511.78, 1127.024, -34566.02)",
+			"max_gap_m": 0.00006103515625,
+			"max_pop": 0.012451171875,
+			"max_slope": 1.35292877999459,
+			"max_source_delta_m": 0.0055812607581629,
+			"max_wet": 0.0335988112274208,
+			"min_speed": 4.97184455394745,
+			"min_wet": 0.0,
+			"miss": 0,
+			"pops": 0,
+			"shapes": {
+				"ConcavePolygonShape3D": 360
+			},
+			"start": "(23495.2, -34582.6)",
+			"vdrop": 0
+		},
+		"outlet_bank": {
+			"air": 0,
+			"bad_n": 12,
+			"dir": "(-0.999201, 0.039968)",
+			"end": "(23016.3, 1104.076, -35821.23)",
+			"frames": 360,
+			"ghost_d": 1,
+			"max_depth": 0.0473865568637848,
+			"max_gap_at": "(23036.25, 1104.834, -35820.01)",
+			"max_gap_m": 0.0000607835054324823,
+			"max_pop": 0.3992919921875,
+			"max_slope": 30.447945131163,
+			"max_source_delta_m": 0.0392429732314667,
+			"max_wet": 1.71212732100207,
+			"min_speed": -29.6060138940811,
+			"min_wet": 0.385847624290363,
+			"miss": 0,
+			"pops": 5,
+			"shapes": {
+				"ConcavePolygonShape3D": 360
+			},
+			"start": "(23045.0, -35821.3)",
+			"vdrop": 14
+		},
+		"pool_bank": {
+			"air": 0,
+			"bad_n": 6,
+			"dir": "(-0.871308, -0.490737)",
+			"end": "(23190.5, 1124.899, -34775.4)",
+			"frames": 360,
+			"ghost_d": 20,
+			"max_depth": 1.05112624168396,
+			"max_gap_at": "(23203.71, 1125.032, -34769.52)",
+			"max_gap_m": 0.0000607979920914659,
+			"max_pop": 0.1171875,
+			"max_slope": 30.0877926713228,
+			"max_source_delta_m": 0.076504757388193,
+			"max_wet": 0.383596476599678,
+			"min_speed": -22.3213970661163,
+			"min_wet": 0.0,
+			"miss": 0,
+			"pops": 0,
+			"shapes": {
+				"ConcavePolygonShape3D": 360
+			},
+			"start": "(23215.8, -34763.8)",
+			"vdrop": 21
+		},
+		"pool_bed": {
+			"air": 0,
+			"bad_n": 3,
+			"dir": "(-0.879989, -0.474994)",
+			"end": "(23192.77, 1121.346, -34785.07)",
+			"frames": 360,
+			"ghost_d": 1,
+			"max_depth": 0.131421372294426,
+			"max_gap_at": "(23209.29, 1121.385, -34775.16)",
+			"max_gap_m": 0.0000607766469329363,
+			"max_pop": 0.190185546875,
+			"max_slope": 26.6695510766564,
+			"max_source_delta_m": 0.12649141514089,
+			"max_wet": 3.36411677868296,
+			"min_speed": -18.0161798000336,
+			"min_wet": 2.96330082718805,
+			"miss": 0,
+			"pops": 2,
+			"shapes": {
+				"ConcavePolygonShape3D": 360
+			},
+			"start": "(23220.0, -34769.8)",
+			"vdrop": 6
+		}
+	}
+}

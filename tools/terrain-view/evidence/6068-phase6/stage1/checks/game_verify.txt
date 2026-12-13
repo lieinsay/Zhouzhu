@@ -1,0 +1,5 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+PlanetView：行星天气场好了——8000 群有逐日天气，后台 846 ms
+WARNING: [Physics interpolation] Non-interpolated instance triggered from physics process: "/root/TerrainSample/World/Tile_11_446_410/@MeshInstance3D@991" (possibly benign).
+   at: instance_set_transform (servers/rendering/renderer_scene_cull.cpp:966)

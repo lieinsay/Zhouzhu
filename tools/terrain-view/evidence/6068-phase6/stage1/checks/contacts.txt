@@ -1,0 +1,16 @@
+  pool first water 12303 / 37590 faces
+  pool LOD0 faces 37590 edges 201 flipped 0
+  pool LOD1 faces 11114 edges 201 flipped 0
+  pool LOD2 faces 3308 edges 201 flipped 0
+  lake first water 12100 / 22808 faces
+  lake LOD0 faces 22808 edges 574 flipped 0
+  lake LOD1 faces 7541 edges 574 flipped 0
+  lake LOD2 faces 5176 edges 574 flipped 0
+  narrow first water 8660 / 13722 faces
+  narrow LOD0 faces 13722 edges 25 flipped 0
+  narrow LOD1 faces 7755 edges 25 flipped 0
+  narrow LOD2 faces 7755 edges 25 flipped 0
+ZIB1 contacts 14 tiles, 42012 faces, 33302 required, 243144 heights, max delta 0.000000 m
+terrain_tile
+  可耕地 | 林地的叶块：4225 个顶点，红通道 0.20 … 0.54，相邻顶点最多差 0.059
+113 项检查，0 项失败

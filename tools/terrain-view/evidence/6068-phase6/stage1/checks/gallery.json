@@ -1,0 +1,32 @@
+[
+  {
+    "viewport_width": 1464,
+    "scroll_width": 1449,
+    "pairs": 9,
+    "images": 18,
+    "before_after_links": true,
+    "split_percent": [
+      100,
+      50,
+      0,
+      63
+    ],
+    "exit_code": 0,
+    "timeout_s": 30
+  },
+  {
+    "viewport_width": 500,
+    "scroll_width": 500,
+    "pairs": 9,
+    "images": 18,
+    "before_after_links": true,
+    "split_percent": [
+      100,
+      50,
+      0,
+      63
+    ],
+    "exit_code": 0,
+    "timeout_s": 30
+  }
+]
