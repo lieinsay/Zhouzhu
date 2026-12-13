@@ -53,13 +53,56 @@ func run() -> void:
 		check_jump("station %d" % (i+1))
 	for label in ROUTES:
 		await walk(label, ROUTES[label][0], ROUTES[label][1].normalized())
+	check(report.routes.size() == ROUTES.size(),"missing routes")
+	await check_modes()
 	report.ok = report.failures.is_empty()
 	if not prefix.is_empty():
 		var file := FileAccess.open(prefix+".json",FileAccess.WRITE)
 		file.store_string(JSON.stringify(report,"\t"))
 		file.close()
 	print(report.failures)
+	current_scene.queue_free()
+	await process_frame
+	await process_frame
 	quit(int(not report.ok))
+
+func check_modes() -> void:
+	for i in 40:
+		await physics_frame
+	var y := player.position.y
+	Input.action_press("jump")
+	await physics_frame
+	Input.action_release("jump")
+	for i in 10:
+		await physics_frame
+	report.jump_m = player.position.y-y
+	check(report.jump_m > .2 and not player.is_on_floor(),"jump")
+	for i in 90:
+		await physics_frame
+	check(player.is_on_floor(),"jump landing")
+	player.set_carrying(true)
+	var start := player.position
+	Input.action_press("jump")
+	Input.action_press("move_forward")
+	for i in 60:
+		await physics_frame
+	Input.action_release("jump")
+	Input.action_release("move_forward")
+	report.carry_m = start.distance_to(player.position)
+	check(player.is_on_floor() and report.carry_m > .7*player.carry_speed and report.carry_m <= player.carry_speed+.2,"carry")
+	player.set_carrying(false)
+	var dev := root.get_node("DeveloperTools")
+	dev.toggle_god()
+	check(player.is_god_mode(),"F3 on")
+	y = player.position.y
+	Input.action_press("ascend")
+	for i in 15:
+		await physics_frame
+	Input.action_release("ascend")
+	report.fly_m = player.position.y-y
+	check(report.fly_m > .3,"flight")
+	dev.toggle_god()
+	check(not player.is_god_mode(),"F3 off")
 
 func check_jump(label: String) -> void:
 	# Immediately after the transaction, before another physics tick can hide trailing transforms.
@@ -144,9 +187,12 @@ func walk(label: String, start: Vector2, dir: Vector2) -> void:
 		var p := player.position
 		var delta := p-prev
 		var speed := Vector2(delta.x,delta.z).dot(dir)/STEP
+		if speed < .5*player.walk_speed or speed > 1.5*player.walk_speed:
+			print("motion ",label," ",i," ",delta," ",player.get_floor_normal()," ",player.velocity)
 		stats.max_pop = maxf(stats.max_pop,delta.y)
 		stats.pops += int(delta.y > .12)
 		stats.air += int(not player.is_on_floor())
+		stats.bad_n += int(player.is_on_floor() and player.get_floor_normal().y <= 0.)
 		stats.vdrop += int(speed < .5*player.walk_speed)
 		stats.min_speed = minf(stats.min_speed,speed)
 		for k in player.get_slide_collision_count():
@@ -155,6 +201,8 @@ func walk(label: String, start: Vector2, dir: Vector2) -> void:
 			stats.max_depth = maxf(stats.max_depth,col.get_depth())
 			for j in col.get_collision_count():
 				stats.bad_n += int(col.get_normal(j).y <= 0.)
+				if (col.get_normal(j).y <= 0. or speed < 2.5) and stats.bad_n < 5:
+					print("diag ",label," ",i," ",speed," ",col.get_normal(j)," ",col.get_depth()," ",col.get_position(j)," ",player.get_floor_normal())
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p+Vector3.UP*2,p-Vector3.UP*3,1))
 		var y := visual(Vector2(p.x,p.z))
 		if hit.is_empty() or not is_finite(y):
@@ -163,6 +211,10 @@ func walk(label: String, start: Vector2, dir: Vector2) -> void:
 		var shape: String = hit.collider.shape_owner_get_owner(hit.collider.shape_find_owner(hit.shape)).shape.get_class()
 		stats.shapes[shape] = stats.shapes.get(shape,0)+1
 		stats.max_slope = maxf(stats.max_slope,rad_to_deg(hit.normal.angle_to(Vector3.UP)))
+		stats.bad_n += int(hit.normal.y <= 0.)
+		# A floor snap need not generate a slide. Check the capsule bottom independently too.
+		stats.max_penetration_m = maxf(stats.get("max_penetration_m",0.),hit.position.y-p.y)
+		stats.max_feet_above_m = maxf(stats.get("max_feet_above_m",0.),p.y-hit.position.y)
 		var gap := absf(y-hit.position.y)
 		if gap > stats.max_gap_m:
 			stats.max_gap_m = gap
@@ -178,3 +230,6 @@ func walk(label: String, start: Vector2, dir: Vector2) -> void:
 	for key in ["pops","ghost_d","bad_n","vdrop","miss","air"]:
 		check(stats[key] == 0,label+" "+key)
 	check(stats.max_gap_m <= MAX_GAP,label+" visual gap")
+	check(stats.get("max_penetration_m",INF) <= .04,label+" penetration")
+	check(stats.shapes.get("HeightMapShape3D",0) == FRAMES,label+" missing floor")
+	check(stats.max_slope < rad_to_deg(player.floor_max_angle),label+" unwalkable")

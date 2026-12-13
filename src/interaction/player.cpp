@@ -7,6 +7,9 @@
 #include <cmath>
 
 #include <godot_cpp/classes/area3d.hpp>
+#include <godot_cpp/classes/collision_shape3d.hpp>
+#include <godot_cpp/classes/height_map_shape3d.hpp>
+#include <godot_cpp/classes/kinematic_collision3d.hpp>
 #include <godot_cpp/classes/box_mesh.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
@@ -165,6 +168,34 @@ void Player::update_arm(double p_delta) {
     arm->set_length(real_t(length + (target - length) * (1.0 - std::exp(-ARM_RATE * p_delta))));
 }
 
+// 水平扫掠前检查可用净空和下一步承重点。整段抬升短于胶囊中柱，
+// 当前与抬升后两体积覆盖整个竖直扫掠区间。水平位移仍由 move_and_slide
+// 处理障碍物，向下用引擎的胶囊吸附，不按中心射线覆盖实际落点。
+static bool prepare_floor_step(Player &player,Vector3 &velocity,real_t speed,double delta) {
+    const Vector3 normal=player.get_floor_normal();
+    const real_t walkable=std::cos(player.get_floor_max_angle());
+    if (normal.y<walkable || velocity.length_squared()<.001f) return false;
+    const real_t rise=-velocity.dot(normal)/normal.y;
+    const real_t scale=velocity.length()/std::hypot(velocity.length(),rise);
+    // 按坡长限制目标步速，避免每帧再对已经降过速的水平分量乘一次余弦。
+    const Vector3 along=velocity.limit_length(speed*scale);
+    const real_t snap=player.get_floor_snap_length(),margin=player.get_safe_margin();
+    const real_t lift=std::min(snap*.5f,real_t(along.length()*delta*std::tan(player.get_floor_max_angle()))+margin);
+    auto raised=player.get_global_transform();
+    raised.origin.y+=lift;
+    if (player.test_move(raised,Vector3(),nullptr,margin,true)) return false;
+    auto next=raised;
+    next.origin+=along*real_t(delta);
+    Ref<KinematicCollision3D> support;
+    support.instantiate();
+    if (!player.test_move(next,Vector3(0,-snap,0),support,margin) || support->get_normal().y<walkable) return false;
+    auto *slot=Object::cast_to<CollisionShape3D>(support->get_collider_shape());
+    if (!slot || !Object::cast_to<HeightMapShape3D>(slot->get_shape().ptr())) return false;
+    player.set_global_transform(raised);
+    velocity=along;
+    return true;
+}
+
 void Player::_physics_process(double p_delta) {
     if(avatar){const auto velocity=get_velocity();avatar->animate(p_delta,controlled&&is_on_floor()?Vector2(velocity.x,velocity.z).length():0);}
     if (!controlled) {
@@ -209,6 +240,7 @@ void Player::_physics_process(double p_delta) {
     // 沿梯子：面朝墙按前是上、背对墙按前是下；站在地上要往下时就当普通走路（走出梯顶的缺口自然会掉进梯子区域）
     double climb = 0.0;
     Vector3 outward;
+    bool follow_ground=false;
     if (is_on_ladder()) {
         outward = ladders.back()->get_global_transform().basis.get_column(2);
         const Vector3 look = Basis(Vector3(0, 1, 0), real_t(look_yaw)).xform(Vector3(0, 0, -1));
@@ -231,13 +263,21 @@ void Player::_physics_process(double p_delta) {
         velocity.x += (wish.x * real_t(speed) - velocity.x) * blend;
         velocity.z += (wish.z * real_t(speed) - velocity.z) * blend;
         if (grounded) {
-            velocity.y = !input_blocked && !carrying && input->is_action_just_pressed(input_actions::JUMP) ? real_t(jump_speed) : 0;
+            const bool jump=!input_blocked && !carrying && input->is_action_just_pressed(input_actions::JUMP);
+            velocity.y=jump ? real_t(jump_speed) : 0;
+            follow_ground=!jump && prepare_floor_step(*this,velocity,real_t(speed),p_delta);
         } else {
             velocity.y -= real_t(gravity * p_delta);
         }
     }
     set_velocity(velocity);
     move_and_slide();
+    if (follow_ground) {
+        apply_floor_snap();
+        Vector3 result=get_velocity();
+        result.y=0;
+        set_velocity(result);
+    }
     turn_body(wish, p_delta);
 }
 

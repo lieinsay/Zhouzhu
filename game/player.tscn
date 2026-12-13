@@ -11,8 +11,9 @@ size = Vector3(0.8, 1.6, 0.8)
 collision_layer = 4
 collision_mask = 3
 floor_max_angle = 0.872665
-floor_snap_length = 0.5
-safe_margin = 0.01
+floor_constant_speed = true
+floor_snap_length = 0.28
+safe_margin = 0.025
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.9, 0)
