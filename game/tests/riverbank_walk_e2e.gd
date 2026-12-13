@@ -2,6 +2,12 @@ extends SceneTree
 ## Run with --headless --fixed-fps 60 --script res://tests/riverbank_walk_e2e.gd
 ## -- --terrain-package=.../game/groups/6068 --probe-output=<absolute report prefix>
 ## Reproducible camera-independent routes in the survey package, in metres (east, south).
+# 新岸线加测。保留原轨迹，另取同向、横跨实际干湿边界的岸坡。
+const SHORES := {
+	"pool_shore":[Vector2(23213.84,-34760.32),Vector2(-.87,-.49)],
+	"outlet_shore":[Vector2(23044.52,-35833.3),Vector2(-1.,.04)],
+	"inlet_shore":[Vector2(23475.2,-34602.6),Vector2(1.,1.)]
+}
 const ROUTES := {
 	"pool_bank":[Vector2(23215.8,-34763.8),Vector2(-.87,-.49)],
 	"pool_bed":[Vector2(23220.0,-34769.8),Vector2(-.88,-.475)],
@@ -51,9 +57,12 @@ func run() -> void:
 		await process_frame
 		check(review.visit_station(i), "station %d" % i)
 		check_jump("station %d" % (i+1))
-	for label in ROUTES:
-		await walk(label, ROUTES[label][0], ROUTES[label][1].normalized())
-	check(report.routes.size() == ROUTES.size(),"missing routes")
+	var routes := ROUTES.duplicate()
+	if "--shore-routes" in OS.get_cmdline_user_args():
+		routes.merge(SHORES)
+	for label in routes:
+		await walk(label, routes[label][0], routes[label][1].normalized())
+	check(report.routes.size() == routes.size(),"missing routes")
 	await check_modes()
 	report.ok = report.failures.is_empty()
 	if not prefix.is_empty():
@@ -230,6 +239,8 @@ func walk(label: String, start: Vector2, dir: Vector2) -> void:
 		stats.min_wet = minf(stats.min_wet,depth)
 	Input.action_release("move_forward")
 	stats.end = str(player.position)
+	if label in SHORES:
+		check(stats.min_wet == 0. and stats.max_wet > .08,label+" missed shoreline")
 	report.routes[label] = stats
 	print(label, " ", JSON.stringify(stats))
 	for key in ["pops","ghost_d","bad_n","vdrop","miss","air"]:
