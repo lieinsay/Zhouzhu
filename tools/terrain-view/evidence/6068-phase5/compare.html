@@ -2,7 +2,179 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>6068 群 1 号岛 · 岸线精修</title>
-<meta http-equiv="refresh" content="0;url=stage1/compare.html">
-<a href="stage1/compare.html">精修阶段 1 · 八组实机对比与双台原图</a>
+<title>河岸影像对照 · 6068 群 1 号岛</title>
+<style>
+:root{color-scheme:dark;--ink:#eef4ef;--hint:#acbdbd;--line:#334544;--mint:#92e0cd;--split:50%}
+*{box-sizing:border-box}
+body{margin:0;background:#101818;color:var(--ink);font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(1440px,96vw,max(780px,calc((100svh - 225px)*16/9)));margin:0 auto;padding:18px 0}
+header,.row,footer,.tools,nav,.caption{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer,.caption,.tools{justify-content:space-between}
+header{padding-bottom:12px;border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:22px;letter-spacing:.05em}
+.sub{color:var(--hint);font-size:13px}
+.badge{color:var(--mint);border-left:1px solid var(--line);padding-left:12px}
+a{color:var(--mint);text-underline-offset:4px;text-decoration-color:#466c67}
+button{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:6px 11px;cursor:pointer;font:inherit;font-size:13px}
+button:hover{background:#223534}
+button[aria-pressed=true]{background:#b7ebdc;border-color:#b7ebdc;color:#102f29;font-weight:650}
+.tools{padding:12px 0;gap:8px}
+nav{gap:6px}
+.group{color:var(--hint);font-size:13px;margin-right:4px}
+.group:not(:first-child){margin-left:12px}
+.frame{position:relative;width:100%;aspect-ratio:16/9;background:#1e2b2c;overflow:hidden;border-radius:8px;isolation:isolate}
+.frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none}
+#old{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#divider{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 4px #16232588;left:var(--split);transform:translateX(-50%);pointer-events:none}
+#divider::after{content:"‹  ›";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:grid;place-items:center;background:#102827ed;width:40px;height:40px;border-radius:50%;border:2px solid white;font:24px/1 "Segoe UI";white-space:pre;color:white}
+#slider{position:absolute;inset:0;margin:0;width:100%;height:100%;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.frame:focus-within{outline:2px solid var(--mint);outline-offset:3px}
+.side{position:absolute;bottom:14px;padding:5px 10px;background:#101b1de6;pointer-events:none;border-radius:5px;color:#f9e3b9}
+.left{left:14px}.right{right:14px;color:#aaf1df}
+.caption{margin:10px 0 14px}
+#subject{font-size:16px;font-weight:650}
+#count{letter-spacing:.05em;font-size:12px;color:var(--mint)}
+footer{border-top:1px solid var(--line);padding-top:12px;color:var(--hint);font-size:13px}
+#error{position:absolute;inset:30% 0 auto;text-align:center;background:#581e16;padding:14px}
+@media(max-width:800px){main{width:96vw;padding:10px 0}.row,nav{gap:6px}.group{font-size:12px}button{padding:6px 9px}.badge{font-size:12px}h1{font-size:18px}.tools{justify-content:space-between}nav{flex-wrap:nowrap}.side{font-size:11px;bottom:7px;padding:3px 6px}.left{left:7px}.right{right:7px}.caption,footer{gap:6px}.sub{font-size:12px}}
+@media(max-width:555px){nav{display:grid;grid-template-columns:repeat(6,auto);width:100%}.group{grid-column:1}.group:not(:first-child){margin-left:0}#subject{font-size:14px}}
+</style>
+<main>
+<header>
+  <div class="row"><h1>河岸影像对照</h1><span class="badge">6068 群 · 1 号岛</span></div>
+  <span class="sub">岛历 0 年 · 07:30　/　1440 × 810　/　38°</span>
+</header>
+<div class="tools">
+  <nav id="shots" aria-label="按机位和历日选择"></nav>
+  <div class="row"><button id="prev" aria-label="上一组">←</button><span id="count"></span><button id="next" aria-label="下一组">→</button></div>
+</div>
+<div class="frame">
+  <img id="now" alt=""><img id="old" alt="">
+  <span class="side left">精修前 · Phase 4</span><span class="side right">最终版 · Phase 5</span>
+  <div id="divider"></div>
+  <input id="slider" type="range" min="0" max="100" step="0.1" value="50" aria-label="精修前画面占比">
+  <span id="error" hidden>原图加载失败，请保留同目录下的 stage1 和 stage3 文件夹。</span>
+</div>
+<div class="caption">
+  <div class="row" aria-live="polite"><span id="subject"></span><span id="depth" class="sub"></span></div>
+  <div class="row"><a id="old-src" target="_blank">基线原图</a><a id="now-src" target="_blank">最终原图</a><button id="reset">左右各半</button></div>
+</div>
+<footer>
+  <span>拖动画面比较同一位置。水深取自各版本的同一测点，雨丝和动态波纹逐帧变化。</span>
+  <div class="row"><a href="stage3/frames.json">机位校验</a><a href="stage3/perf.json">性能实测</a><a href="stage1/compare.html">阶段一</a><a href="stage2/compare.html">阶段二</a></div>
+</footer>
+</main>
+<script>
+const frames = [
+  {
+    "site": "inlet",
+    "image": "inlet-day72.png",
+    "day": 72,
+    "before": 1.498458,
+    "after": 1.498477
+  },
+  {
+    "site": "inlet",
+    "image": "inlet-day85.png",
+    "day": 85,
+    "before": 1.866952,
+    "after": 1.858988
+  },
+  {
+    "site": "inlet",
+    "image": "inlet-day86.png",
+    "day": 86,
+    "before": 2.400327,
+    "after": 2.400641
+  },
+  {
+    "site": "inlet",
+    "image": "inlet-day87.png",
+    "day": 87,
+    "before": 2.667643,
+    "after": 2.667537
+  },
+  {
+    "site": "inlet",
+    "image": "inlet-day94.png",
+    "day": 94,
+    "before": 1.813063,
+    "after": 1.813969
+  },
+  {
+    "site": "pool",
+    "image": "pool-day72.png",
+    "day": 72,
+    "before": 3.048464,
+    "after": 3.048484
+  },
+  {
+    "site": "pool",
+    "image": "pool-day85.png",
+    "day": 85,
+    "before": 3.36479,
+    "after": 3.358903
+  },
+  {
+    "site": "pool",
+    "image": "pool-day87.png",
+    "day": 87,
+    "before": 3.872617,
+    "after": 3.872557
+  }
+];
+const $ = id => document.getElementById(id);
+const sites = {inlet:'入湖口',pool:'深潭'};
+const seasons = {72:'久旱',85:'开局大雨',86:'涨水',87:'涨水',94:'晴天退水'};
+const buttons = [];
+let index = -1;
+for (const [site,name] of Object.entries(sites)) {
+  const label = document.createElement('span');
+  label.className='group'; label.textContent=name;
+  $('shots').append(label);
+  for (const [i,item] of frames.entries()) {
+    if (item.site!==site) continue;
+    const b = document.createElement('button');
+    b.textContent=item.day+' 天';
+    b.setAttribute('aria-label',name+'第 '+item.day+' 天');
+    b.onclick=()=>choose(i);
+    $('shots').append(b);
+    buttons[i]=b;
+  }
+}
+function split(value) {
+  $('slider').value=value;
+  document.documentElement.style.setProperty('--split',$('slider').value+'%');
+  document.querySelector('.left').hidden=value<20;
+  document.querySelector('.right').hidden=value>80;
+}
+function choose(i) {
+  index=(i+frames.length)%frames.length;
+  const item=frames[index], key=item.image.replace('.png','');
+  const title=sites[item.site]+' · 第 '+item.day+' 天 · '+seasons[item.day];
+  $('count').textContent=String(index+1).padStart(2,'0')+' / 08';
+  $('subject').textContent=title;
+  $('depth').textContent='测点水深　'+item.before.toFixed(3)+' → '+item.after.toFixed(3)+' m';
+  $('error').hidden=true;
+  for (const [id,dir,version] of [['old','stage1/baseline','精修前'],['now','stage3/banks','最终版']]) {
+    const path=dir+'/'+item.image;
+    $(id).alt=title+' '+version;
+    $(id).onerror=()=>$('error').hidden=false;
+    $(id).src=path;
+    $(id+'-src').href=path;
+  }
+  buttons.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===index)));
+  history.replaceState(null,'','#'+key);
+}
+$('slider').oninput=e=>split(Number(e.target.value));
+$('reset').onclick=()=>split(50);
+$('prev').onclick=()=>choose(index-1);
+$('next').onclick=()=>choose(index+1);
+function restore() {
+  const i=frames.findIndex(f=>'#'+f.image.replace('.png','')===location.hash);
+  choose(i<0?frames.findIndex(f=>f.site==='inlet'&&f.day===85):i);
+}
+window.addEventListener('hashchange',restore);
+restore();
+</script>
 </html>

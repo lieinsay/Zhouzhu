@@ -1,0 +1,189 @@
+{
+  "before": "../stage1/baseline",
+  "after": "banks",
+  "size": [
+    1440,
+    810
+  ],
+  "fov": 38,
+  "year": 0,
+  "seconds": 27000,
+  "frames": [
+    {
+      "image": "inlet-day72.png",
+      "site": "inlet",
+      "day": 72,
+      "before": 1.49845800163985,
+      "after": 1.4984768013037,
+      "camera": {
+        "eye": [
+          23555.6833764909,
+          1129.67939218099,
+          -34522.1066235091
+        ],
+        "target": [
+          23453.86,
+          1126.82574373077,
+          -34623.93
+        ]
+      },
+      "same_camera": true,
+      "sha256_before": "60d220fc74c961606fe1f60e620f859210f593edc1bdeaf74605e8130134fb4c",
+      "sha256_after": "ccd4df7ec0b1fff53ec613220a59ef3edc5f6f418873b6e04210a0763209d3fa"
+    },
+    {
+      "image": "inlet-day85.png",
+      "site": "inlet",
+      "day": 85,
+      "before": 1.86695235554453,
+      "after": 1.8589880529571,
+      "camera": {
+        "eye": [
+          23555.6833764909,
+          1129.67939218099,
+          -34522.1066235091
+        ],
+        "target": [
+          23453.86,
+          1126.82574373077,
+          -34623.93
+        ]
+      },
+      "same_camera": true,
+      "sha256_before": "5f641adca22740bd40411405d180a041c2e0d9abee2d9c2a37cea03579c269a9",
+      "sha256_after": "b048028faa1fad7b823f450b6f6d342da1ae5468d3b288dbe88029f1946fe201"
+    },
+    {
+      "image": "inlet-day86.png",
+      "site": "inlet",
+      "day": 86,
+      "before": 2.40032742540143,
+      "after": 2.40064052303387,
+      "camera": {
+        "eye": [
+          23555.6833764909,
+          1129.67939218099,
+          -34522.1066235091
+        ],
+        "target": [
+          23453.86,
+          1126.82574373077,
+          -34623.93
+        ]
+      },
+      "same_camera": true,
+      "sha256_before": "39f43f021397445bbbfb8b7bbf9c48864efba1f818bcb74669066ffd283703a8",
+      "sha256_after": "31293b6fcb7ab96d4d89db9660f1a6bc41bd26fa9c0fa6da655bcc6533998a4b"
+    },
+    {
+      "image": "inlet-day87.png",
+      "site": "inlet",
+      "day": 87,
+      "before": 2.66764257104251,
+      "after": 2.66753743372215,
+      "camera": {
+        "eye": [
+          23555.6833764909,
+          1129.67939218099,
+          -34522.1066235091
+        ],
+        "target": [
+          23453.86,
+          1126.82574373077,
+          -34623.93
+        ]
+      },
+      "same_camera": true,
+      "sha256_before": "9ed1b0217835ca4c4e60b02603f2de64f7f201b0e759b1b0574ed2702a03f791",
+      "sha256_after": "5f8df2fc4265df564405c1672ac264ffa20d80f0ba9cbbc91b91be2f7e9d84b4"
+    },
+    {
+      "image": "inlet-day94.png",
+      "site": "inlet",
+      "day": 94,
+      "before": 1.81306347628606,
+      "after": 1.81396928026493,
+      "camera": {
+        "eye": [
+          23555.6833764909,
+          1129.67939218099,
+          -34522.1066235091
+        ],
+        "target": [
+          23453.86,
+          1126.82574373077,
+          -34623.93
+        ]
+      },
+      "same_camera": true,
+      "sha256_before": "e87aaea82cdfff8fe1c2ac133ab245b4cf4e6a325da3564912625f4276b5fed5",
+      "sha256_after": "581382e5413b4db145300e7637a0f2b0d9ce19794f71eb16aacfffd5bd484bca"
+    },
+    {
+      "image": "pool-day72.png",
+      "site": "pool",
+      "day": 72,
+      "before": 3.04846366027277,
+      "after": 3.04848362479152,
+      "camera": {
+        "eye": [
+          23202.4936802886,
+          1126.85388280362,
+          -34789.172021816
+        ],
+        "target": [
+          23207.4685649094,
+          1124.71788775791,
+          -34777.1615878934
+        ]
+      },
+      "same_camera": true,
+      "sha256_before": "e0d829c5d946c6ff0ad3d8f414945b29ae08fc3d2045b959629cfdff909edc4d",
+      "sha256_after": "1b19ab35a46550fbfe228f3645fdc1c30b5651e59f46a8657029e82cdd73748c"
+    },
+    {
+      "image": "pool-day85.png",
+      "site": "pool",
+      "day": 85,
+      "before": 3.36478953272808,
+      "after": 3.35890285885625,
+      "camera": {
+        "eye": [
+          23202.4936802886,
+          1126.85388280362,
+          -34789.172021816
+        ],
+        "target": [
+          23207.4685649094,
+          1124.71788775791,
+          -34777.1615878934
+        ]
+      },
+      "same_camera": true,
+      "sha256_before": "b3969c0e5a6318bb9c4aa2a0ab5a519b6b2465831f0d0f1d8541b20bcfe8c81f",
+      "sha256_after": "a3d51f25634806815ae91c70022c0a26226de0080ef6691899455a07d38084fd"
+    },
+    {
+      "image": "pool-day87.png",
+      "site": "pool",
+      "day": 87,
+      "before": 3.87261737988888,
+      "after": 3.87255741878494,
+      "camera": {
+        "eye": [
+          23202.4936802886,
+          1126.85388280362,
+          -34789.172021816
+        ],
+        "target": [
+          23207.4685649094,
+          1124.71788775791,
+          -34777.1615878934
+        ]
+      },
+      "same_camera": true,
+      "sha256_before": "938b5da1717f49f7efbe44f827d633f681904a8ab9d5080e517be8ee171ddcc7",
+      "sha256_after": "dd0bd83f8adeb3a2ec62a2bbf526a99bc35492f09a6a845043becef8eabe374c"
+    }
+  ]
+}

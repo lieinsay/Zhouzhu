@@ -1,0 +1,295 @@
+{
+  "report": [
+    {
+      "width": 1440,
+      "hash": "#inlet-day72",
+      "shots": 8,
+      "images": [
+        [
+          1440,
+          810
+        ],
+        [
+          1440,
+          810
+        ]
+      ],
+      "overflow": false,
+      "hidden": true,
+      "split": "50"
+    },
+    {
+      "width": 1440,
+      "hash": "#inlet-day85",
+      "shots": 8,
+      "images": [
+        [
+          1440,
+          810
+        ],
+        [
+          1440,
+          810
+        ]
+      ],
+      "overflow": false,
+      "hidden": true,
+      "split": "50"
+    },
+    {
+      "width": 1440,
+      "hash": "#inlet-day86",
+      "shots": 8,
+      "images": [
+        [
+          1440,
+          810
+        ],
+        [
+          1440,
+          810
+        ]
+      ],
+      "overflow": false,
+      "hidden": true,
+      "split": "50"
+    },
+    {
+      "width": 1440,
+      "hash": "#inlet-day87",
+      "shots": 8,
+      "images": [
+        [
+          1440,
+          810
+        ],
+        [
+          1440,
+          810
+        ]
+      ],
+      "overflow": false,
+      "hidden": true,
+      "split": "50",
+      "dragged": 72.3
+    },
+    {
+      "width": 1440,
+      "hash": "#inlet-day94",
+      "shots": 8,
+      "images": [
+        [
+          1440,
+          810
+        ],
+        [
+          1440,
+          810
+        ]
+      ],
+      "overflow": false,
+      "hidden": true,
+      "split": "50"
+    },
+    {
+      "width": 1440,
+      "hash": "#pool-day72",
+      "shots": 8,
+      "images": [
+        [
+          1440,
+          810
+        ],
+        [
+          1440,
+          810
+        ]
+      ],
+      "overflow": false,
+      "hidden": true,
+      "split": "50"
+    },
+    {
+      "width": 1440,
+      "hash": "#pool-day85",
+      "shots": 8,
+      "images": [
+        [
+          1440,
+          810
+        ],
+        [
+          1440,
+          810
+        ]
+      ],
+      "overflow": false,
+      "hidden": true,
+      "split": "50"
+    },
+    {
+      "width": 1440,
+      "hash": "#pool-day87",
+      "shots": 8,
+      "images": [
+        [
+          1440,
+          810
+        ],
+        [
+          1440,
+          810
+        ]
+      ],
+      "overflow": false,
+      "hidden": true,
+      "split": "50"
+    },
+    {
+      "width": 390,
+      "hash": "#inlet-day72",
+      "shots": 8,
+      "images": [
+        [
+          1440,
+          810
+        ],
+        [
+          1440,
+          810
+        ]
+      ],
+      "overflow": false,
+      "hidden": true,
+      "split": "50"
+    },
+    {
+      "width": 390,
+      "hash": "#inlet-day85",
+      "shots": 8,
+      "images": [
+        [
+          1440,
+          810
+        ],
+        [
+          1440,
+          810
+        ]
+      ],
+      "overflow": false,
+      "hidden": true,
+      "split": "50"
+    },
+    {
+      "width": 390,
+      "hash": "#inlet-day86",
+      "shots": 8,
+      "images": [
+        [
+          1440,
+          810
+        ],
+        [
+          1440,
+          810
+        ]
+      ],
+      "overflow": false,
+      "hidden": true,
+      "split": "50"
+    },
+    {
+      "width": 390,
+      "hash": "#inlet-day87",
+      "shots": 8,
+      "images": [
+        [
+          1440,
+          810
+        ],
+        [
+          1440,
+          810
+        ]
+      ],
+      "overflow": false,
+      "hidden": true,
+      "split": "50",
+      "dragged": 73
+    },
+    {
+      "width": 390,
+      "hash": "#inlet-day94",
+      "shots": 8,
+      "images": [
+        [
+          1440,
+          810
+        ],
+        [
+          1440,
+          810
+        ]
+      ],
+      "overflow": false,
+      "hidden": true,
+      "split": "50"
+    },
+    {
+      "width": 390,
+      "hash": "#pool-day72",
+      "shots": 8,
+      "images": [
+        [
+          1440,
+          810
+        ],
+        [
+          1440,
+          810
+        ]
+      ],
+      "overflow": false,
+      "hidden": true,
+      "split": "50"
+    },
+    {
+      "width": 390,
+      "hash": "#pool-day85",
+      "shots": 8,
+      "images": [
+        [
+          1440,
+          810
+        ],
+        [
+          1440,
+          810
+        ]
+      ],
+      "overflow": false,
+      "hidden": true,
+      "split": "50"
+    },
+    {
+      "width": 390,
+      "hash": "#pool-day87",
+      "shots": 8,
+      "images": [
+        [
+          1440,
+          810
+        ],
+        [
+          1440,
+          810
+        ]
+      ],
+      "overflow": false,
+      "hidden": true,
+      "split": "50"
+    }
+  ],
+  "errors": []
+}
