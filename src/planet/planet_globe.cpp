@@ -321,6 +321,7 @@ void PlanetGlobe::build_overlay() {
         quad->set_material(overlay_mat);
         overlay = memnew(MeshInstance3D);
         overlay->set_name("CloudOverlay");
+        overlay->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
         overlay->set_mesh(quad);
         overlay->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
         overlay->set_custom_aabb(AABB(Vector3(-1e5f, -1e5f, -1e5f), Vector3(2e5f, 2e5f, 2e5f))); // 顶点着色器直接写裁剪坐标：包围盒只要永远在视锥里

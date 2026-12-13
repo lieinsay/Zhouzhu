@@ -433,6 +433,8 @@ void PlanetView::build_deck() {
     mesh->set_custom_aabb(AABB(Vector3(-R, -drop, -R), Vector3(2 * R, drop + 200.0f, 2 * R)));
     deck = memnew(MeshInstance3D);
     deck->set_name("CloudDeck");
+    // 云层网格在绘制帧重定中心，瞬移时不应在两帧的世界原点间滑行。
+    deck->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
     deck->set_mesh(mesh);
     deck->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
     deck->set_as_top_level(true);

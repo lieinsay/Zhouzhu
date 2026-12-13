@@ -1139,6 +1139,8 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
     }
     MeshInstance3D *view = memnew(MeshInstance3D);
     view->set_name(vformat("River_%d_%d", m.key.ix, m.key.iz));
+    // 水块和地块按绝对格点异步挂载，换锚直接换位；水流由材质驱动。
+    view->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
     view->set_mesh(mesh);
     view->set_meta("near_water_only",bool(m.near_water));
     view->set_meta("water_lod",m.body_lod);
@@ -1677,6 +1679,7 @@ void GroupWorld::adopt(std::unique_ptr<TileArrays> p_tile) {
 
         Node3D *root = memnew(Node3D);
         root->set_name(vformat("Tile_%d_%d_%d", key.level, key.ix, key.iz));
+        root->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
         root->set_position(Vector3(real_t(m.origin_x), 0, real_t(m.origin_z)));
         MeshInstance3D *view = memnew(MeshInstance3D);
         view->set_mesh(mesh);
