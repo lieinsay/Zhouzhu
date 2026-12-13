@@ -87,6 +87,7 @@ const std::vector<DevManualEntry> &dev_manual() {
                 { "从清单选择地图，也可按数字键切换。F2 或 Esc 合上。",
                         "选「地形验收 · 6068 岛 1」，M 查看地图水深。独立 ZIB1 样板按 Alt+1 到主河深潭、Alt+2 到湖湾、Alt+3 到裸岩崖、Alt+4 到入湖口干岸。",
                         "用 tools/terrain-sample/Play-Body3D.cmd --phase5 启动独立岸线精修样板。按 Alt+1～4 回到原机位，F6 换日复查雨涨与退水。",
+                        "用 tools/terrain-sample/Play-Body3D.cmd --phase6 查看湖口、深湖与宽深河槽。Alt+1 看深潭，Alt+4 看入湖口，M 核对湿岸。",
                         "用 tools/terrain-sample/Play-Body3D.cmd --visits 启动独立走访档。F2 选「行星」，选中普通群后按 T。剧情群只读，缓存回收保留改地和田地。",
                         "快速地貌旧包按 Alt+1 到坡面、Alt+2 到原河槽、Alt+3 到原洼地出口、Alt+4 到反馈截图原位、Alt+5 到直条水痕、Alt+6 到支流汇口。",
                         "有行星数据时另有「行星」（地球仪：悬停读数，点选后 T / 双击瞬移过去、H 设为航向、C 换着色）、「新建世界（随机种子）」与最近五个「继续：世界 seedN」。",

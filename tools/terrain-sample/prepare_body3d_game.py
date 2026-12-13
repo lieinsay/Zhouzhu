@@ -18,6 +18,7 @@ WORK = ROOT / "build/island-body-6068"
 PHASE1 = ROOT / "build/island-body-6068-phase1"
 PHASE2 = ROOT / "build/island-body-6068-phase2"
 PHASE4 = ROOT / "build/island-body-6068-phase4"
+PHASE6 = ROOT / "build/island-body-6068-phase6"
 PHASE5 = ROOT / "build/island-body-6068-phase5"
 SOURCE = ROOT / "build/reach-review-6068/both-6m/groups/6068"
 OUTPUT = WORK / "game/groups/6068"
@@ -105,6 +106,31 @@ def scan_around(x, z, radii, samples=32):
             yield x+r*math.cos(az), z+r*math.sin(az)
 
 
+def dry_bank(body, states, origin, point, radii, height=None, max_slope=10., across_dates=False):
+    def wet(x, z, state=states[85]):
+        return body.evaluate_water_at(x, z, state)
+
+    x, z = point
+    for a, b in scan_around(x, z, radii):
+        s = body.sample_surface(a, b)
+        w = wet(a, b)
+        # The dry clearance is measured against the station water level, not the -25 m no-source sentinel.
+        if s["land"] and s["slope_deg"] < max_slope and w["signed_depth_m"] <= -.4 and (
+                height is None or s["ground_y"] >= height+.4):
+            if across_dates and any(wet(a,b,state)["signed_depth_m"] > -.4 for state in states.values()):
+                continue
+            # 落脚须同时平缓且与实际两米碰撞三角面的高度相合。
+            gx = origin[0] + 2*math.floor((a-origin[0])/2)
+            gz = origin[1] + 2*math.floor((b-origin[1])/2)
+            u,v = (a-gx)/2,(b-gz)/2
+            verts = [(gx+2,gz,u),(gx,gz+2,v),(gx,gz,1-u-v)] if u+v<=1 else [
+                (gx+2,gz,1-v),(gx,gz+2,1-u),(gx+2,gz+2,u+v-1)]
+            surfaces = [(body.sample_surface(px,pz),f) for px,pz,f in verts]
+            if all(q["land"] for q,f in surfaces) and abs(sum(q["ground_y"]*f for q,f in surfaces)-s["ground_y"])<.035:
+                return [a-x, b-z]
+    return None
+
+
 def select_points(body, states, neighbor, origin):
     from audit_body3d import thalweg_samples
 
@@ -120,26 +146,8 @@ def select_points(body, states, neighbor, origin):
         return (s["land"] and s["lake_id"] == lake_id and
                 s["lake_basin_w"] >= s["chan_valley_w"] and wet(x, z)["depth_m"] >= .08)
 
-    def bank(point, radii, height=None, max_slope=10., across_dates=False):
-        x, z = point
-        for a, b in scan_around(x, z, radii):
-            s = body.sample_surface(a, b)
-            w = wet(a, b)
-            # The dry clearance is measured against the station water level, not the -25 m no-source sentinel.
-            if s["land"] and s["slope_deg"] < max_slope and w["signed_depth_m"] <= -.4 and (
-                    height is None or s["ground_y"] >= height+.4):
-                if across_dates and any(wet(a,b,state)["signed_depth_m"] > -.4 for state in states.values()):
-                    continue
-                # 落脚须同时平缓且与实际两米碰撞三角面的高度相合。
-                gx = origin[0] + 2*math.floor((a-origin[0])/2)
-                gz = origin[1] + 2*math.floor((b-origin[1])/2)
-                u,v = (a-gx)/2,(b-gz)/2
-                verts = [(gx+2,gz,u),(gx,gz+2,v),(gx,gz,1-u-v)] if u+v<=1 else [
-                    (gx+2,gz,1-v),(gx,gz+2,1-u),(gx+2,gz+2,u+v-1)]
-                surfaces = [(body.sample_surface(px,pz),f) for px,pz,f in verts]
-                if all(q["land"] for q,f in surfaces) and abs(sum(q["ground_y"]*f for q,f in surfaces)-s["ground_y"])<.035:
-                    return [a-x, b-z]
-        return None
+    def bank(*args, **kwargs):
+        return dry_bank(body, states, origin, *args, **kwargs)
 
     def station(name, p, offset, span):
         x, z = p
@@ -460,6 +468,7 @@ def regression_points(body, rain, origin):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     stages = parser.add_mutually_exclusive_group()
+    stages.add_argument("--phase6", action="store_true", help="湖口与河槽独立分页包和已登记的原机位")
     stages.add_argument("--phase5", action="store_true", help="使用精修阶段一分页包和已登记的原机位")
     stages.add_argument("--phase4", action="store_true", help="使用阶段四分页包和已登记的原机位")
     stages.add_argument("--phase2", action="store_true", help="使用阶段二独立样板和登记的原机位")
@@ -467,8 +476,8 @@ def main():
     parser.add_argument("--group", type=Path, help="与网页登记一致的独立 6068 同源底包")
     parser.add_argument("--reuse-stations", action="store_true", help="同档水情改版保留测点、固定机位与交互探针，重采全岛湿点")
     args = parser.parse_args()
-    rework = args.phase1 or args.phase2 or args.phase4 or args.phase5
-    work = PHASE5 if args.phase5 else PHASE4 if args.phase4 else PHASE2 if args.phase2 else PHASE1 if rework else WORK
+    rework = args.phase1 or args.phase2 or args.phase4 or args.phase5 or args.phase6
+    work = PHASE6 if args.phase6 else PHASE5 if args.phase5 else PHASE4 if args.phase4 else PHASE2 if args.phase2 else PHASE1 if rework else WORK
     output = work / "game/groups/6068"
     group = (args.group or (WORK / "baseline/groups/6068" if rework else SOURCE)).resolve()
     digest = BODY_SHA256
@@ -480,7 +489,7 @@ def main():
             digest = record["sha256"]
             if record["v4_sha256"] != json.loads((ROOT / "build/island-body-6068-phase3/connections.json").read_bytes())["sha256"]:
                 raise ValueError("阶段四岛体须还原阶段三连通验收包")
-        if args.phase2 or args.phase5:
+        if args.phase2 or args.phase5 or args.phase6:
             record = json.loads((work / "body-generation.json").read_bytes())
             digest = record["sha256"]
             check = json.loads((work / "connections.json").read_bytes())
@@ -492,7 +501,7 @@ def main():
     if group == output.resolve():
         raise ValueError("不能原地覆盖输入群包")
     stamp, raw, body, states, timing = load_source(group, work, digest)
-    if (args.phase4 or args.phase5) and (int.from_bytes(raw[4:8], "little") != 5 or
+    if (args.phase4 or args.phase5 or args.phase6) and (int.from_bytes(raw[4:8], "little") != 5 or
                         hashlib.sha256(body.serialize_zib1()).hexdigest() != record["v4_sha256"]):
         raise ValueError("分页岛体与对应的 v4 实体不同")
     world=json.loads(source_file(group,"world.json").read_bytes())
@@ -522,9 +531,16 @@ def main():
     if args.reuse_stations or rework:
         for point in stations:
             if "bank_camera" in point:
-                x, _, z = point["bank_camera"]["eye"]
-                if any(body.evaluate_water_at(x, z, state)["depth_m"] > 0. for state in states.values()):
-                    raise ValueError(f"{point['name']}原岸边机位已被淹没，不能沿用")
+                x, y, z = point["bank_camera"]["eye"]
+                readings = [body.evaluate_water_at(x, z, state) for state in states.values()]
+                if any(r["depth_m"] > 0. for r in readings):
+                    if not args.phase6 or y <= max(r["stage_m"] for r in readings):
+                        raise ValueError(f"{point['name']}原岸边机位已被淹没，不能沿用")
+                    # 旧相机和测点不动。河槽展宽淹过脚下时，仅把人物落点移到附近干岸。
+                    move = dry_bank(body, states, origin, (x,z), range(1, 33), across_dates=True)
+                    if not move:
+                        raise ValueError(f"{point['name']}原岸附近没有跨日干岸")
+                    point["standing_offset_m"] = [x+move[0]-point["x"], z+move[1]-point["z"]]
     world["hydro"]=dict(island_body_version=1,island_body_islands=[1],
                         watershed_calendar_day=OPENING,watershed_weather_rim_m=rim)
     survey=dict(zib_version=int.from_bytes(raw[4:8], "little"),node=6068,island=1,island_sha1=stamp["run"]["island_sha1"],replace_stations=True,

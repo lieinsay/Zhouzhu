@@ -20,13 +20,15 @@ def main():
     stages.add_argument("--phase3", action="store_true", help="重建地下地质体和暗河水账独立样板")
     stages.add_argument("--phase4", action="store_true", help="对已验收的 v4 原包无损分页")
     stages.add_argument("--phase5", action="store_true", help="由原始输入重新生成精修阶段一分页样板")
+    stages.add_argument("--phase6", action="store_true", help="重建湖口、岩溶湖盆与复合河槽分页样板")
     args = parser.parse_args()
+    paged = args.phase5 or args.phase6
     output = ROOT / "build/island-body-6068-phase3" if args.phase3 else (
         ROOT / "build/island-body-6068-phase2" if args.phase2 else OUTPUT)
     if args.phase4:
         output = ROOT / "build/island-body-6068-phase4"
-    if args.phase5:
-        output = ROOT / "build/island-body-6068-phase5"
+    if paged:
+        output = ROOT / ("build/island-body-6068-phase6" if args.phase6 else "build/island-body-6068-phase5")
     sys.path.insert(0, str(GEN))
     import skyisle_gen
     native = output / "native"
@@ -57,10 +59,10 @@ def main():
     flat = flat_config(cfg["island"])
     if {k: len(v) for k, v in flat.items()} != record["merged_config_keys"]:
         raise ValueError("岛屿输入字段不匹配")
-    if args.phase2 or args.phase3 or args.phase5:
+    if args.phase2 or args.phase3 or paged:
         flat["num"]["surface.alluvial_banks"] = 1.0
         record["sample_overrides"] = {"surface.alluvial_banks": 1.0}
-    if args.phase3 or args.phase5:
+    if args.phase3 or paged:
         flat["num"]["surface.subsurface_network"] = 1.0
         record["sample_overrides"]["surface.subsurface_network"] = 1.0
     if args.phase4:
@@ -79,7 +81,7 @@ def main():
         body = _core.IslandBody3D.build_from_planet(
             inputs(ctx, 6068, _node_inputs(ctx, 6068)), planet_obj(ctx), flat, 1, record["threads"])
         raw = body.serialize_zib1()
-        if args.phase5:
+        if paged:
             v4 = raw
             raw = body.serialize_zib1(paged=True)
             record.update(v4_sha256=hashlib.sha256(v4).hexdigest(), index_bytes=16 + int.from_bytes(raw[8:12], "little"))
@@ -88,7 +90,7 @@ def main():
     if args.phase2 and int.from_bytes(raw[4:8], "little") != 3:
         raise ValueError("阶段二要求能读取冲积断面的 ZIB1 v3 生成器")
     restored, ms = _core.IslandBody3D.deserialize_zib1(raw)
-    if (args.phase4 or args.phase5) and (int.from_bytes(raw[4:8], "little") != 5 or restored.serialize_zib1() != v4):
+    if (args.phase4 or paged) and (int.from_bytes(raw[4:8], "little") != 5 or restored.serialize_zib1() != v4):
         raise ValueError("ZIB1 v5 未能逐字节还原 v4 数据")
     if (restored.seed, restored.node_id, restored.island_id) != (42, 6068, 1):
         raise ValueError("样板岛身份错误")
@@ -108,6 +110,8 @@ def main():
         label = "分块读取与落地碰撞 · 阶段四"
     if args.phase5:
         label = "连续岸线 · 精修阶段一"
+    if args.phase6:
+        label = "湖口连续、岩溶湖盆与复合河槽"
     run["source_label"] = ("地下地质体与暗河 · 阶段三" if args.phase3 else label) + " · 原机位"
     catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2), "utf-8")
     print(record["sha256"], len(raw), body.build_seconds, ms)
