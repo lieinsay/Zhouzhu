@@ -8402,6 +8402,34 @@ void test_island_body_view() {
     if (!parse_world_grid(reinterpret_cast<const uint8_t *>(bytes_grid.data()),bytes_grid.size(),grid,error)) {check(false,error);return;}
     WorldTerrain t(grid,{{0},{1}},42);
     t.set_island_body(1,wet);
+    // 沿所有真实外泄场的零值边，在格线上与外侧 1 mm 直接读取游戏材质权重。
+    // 只核查可达的岸带，干燥分水脊、断面归属跳转不是外泄掩码的材料边界。
+    if (body->alluvial_banks) {
+        size_t seams=0,active=0,jumps=0;
+        double worst=0.;
+        for (const auto &meta:body->lakes) {
+            const auto &lake=body->spatial_lake(meta.id);
+            const auto &a=lake.access;
+            for (int r=1;r<a.rows-1;++r) for (int c=1;c<a.cols-1;++c) {
+                const int k=r*a.cols+c;
+                if (a.spill_loss[k]!=0 || a.head[k]>=lake.natural_flood_ceiling_m()) continue;
+                for (int offset:{1,-1,a.cols,-a.cols}) {
+                    if (a.spill_loss[k+offset]<=0) continue;
+                    const double x=a.west+c*a.step,z=a.north+r*a.step;
+                    const double dx=.001*(offset%a.cols),dz=.001*(offset/a.cols);
+                    const auto left=t.sample(x,z,false),right=t.sample(x+dx,z+dz,false);
+                    if (!left.land || !right.land || left.rain_site.reach!=right.rain_site.reach) continue;
+                    const double diff=std::abs(left.bank_surface.drawdown-right.bank_surface.drawdown);
+                    ++seams;
+                    active+=left.bank_surface.drawdown>.5f;
+                    worst=std::max(worst,diff);
+                    jumps+=diff>.01;
+                }
+            }
+        }
+        std::printf("  湖口材质零损失边 %zu，强沉积 %zu，1 mm 最大变化 %.7f，突跳 %zu\n",seams,active,worst,jumps);
+        check(seams && active && !jumps,"湖口泄流损失起点不切断泥草消落带");
+    }
     std::map<std::string,std::vector<finite_grid::Point>> named;
     std::istringstream probes(read_bytes(folder+"body3d_probes.tsv"));
     std::string probe_name;

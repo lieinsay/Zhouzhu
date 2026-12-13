@@ -90,7 +90,8 @@ BankSurface bank_surface(const IslandBodySnapshot &snap,const skyisle::island::C
             const auto &a=*(b-1);
             const double t=std::clamp((sf.reach_s_m-a.s_m)/std::max(1.e-6,b->s_m-a.s_m),0.,1.);
             const double grain=a.d50_mm+t*(b->d50_mm-a.d50_mm);
-            out.grain+=float(grain/(grain+32.));
+            // 断面粒径只在河谷覆盖的区域生效，流出断面索引时也不切出白砂边。
+            out.grain+=float(grain/(grain+32.)*smooth01(sf.chan_valley_w));
             const double top=a.z_orig+t*(b->z_orig-a.z_orig);
             const double depth=a.d_bf_m+t*(b->d_bf_m-a.d_bf_m);
             out.drawdown=float(smooth01((top-sf.ground_y)/std::max(.01,depth))*std::clamp(sf.chan_valley_w,0.,1.));
@@ -99,20 +100,23 @@ BankSurface bank_surface(const IslandBodySnapshot &snap,const skyisle::island::C
     if (!body.buckets.empty() && !snap.natural_lake_flood.lake_stage_m.empty()) {
         const int c=std::clamp(int(std::floor((x-body.x0_m)/body.CHUNK_SIZE_M)),0,body.bucket_cols-1);
         const int r=std::clamp(int(std::floor((z-body.z0_m)/body.CHUNK_SIZE_M)),0,body.bucket_rows-1);
+        double lake_band=0.;
         for (int id:body.buckets[size_t(r)*body.bucket_cols+c].lake_ids) {
             const auto &a=body.lakes[id].access;
             const double high=snap.natural_lake_flood.lake_stage_m[id];
             if (sf.ground_y>=high || x<a.west || z<a.north ||
                     x>=a.west+(a.cols-1)*a.step || z>=a.north+(a.rows-1)*a.step) continue;
-            // access 已经在原生岛体索引中沿实床传播过，不再对每个地面顶点
-            // 重走三条湖心路径。付过越槛损失的外流通路不算静水消落带。
+            // 常水溢口到天然洪水上限的沉积带。可达水头已含沿途损失；
+            // 同一损失只从实床上方的可用水柱中扣一次，绝不按有无损失切断。
             const auto &lake=body.spatial_lake(id);
-            const auto head=skyisle::island::lake_storage::sample_lake_access(lake,x,z);
-            if (head>=high || skyisle::island::lake_storage::sample_lake_spill_loss(lake,x,z)>0.) continue;
-            out.drawdown=std::max(out.drawdown,float(smooth01((high-std::max(sf.ground_y,head))/
-                    std::max(.01,high-lake.spill_m))));
-            break;
+            const double low=lake.spill_m;
+            const double head=skyisle::island::lake_storage::sample_lake_access(lake,x,z);
+            const double loss=skyisle::island::lake_storage::sample_lake_spill_loss(lake,x,z);
+            const double margin=high-std::max(head,sf.ground_y+loss);
+            lake_band=std::max(lake_band,smooth01(margin/std::max(.01,high-low)));
         }
+        // 只给河道沉积尚未覆盖的份额叠加湖滩。换日时实际湿润深度仍由水情单独更新。
+        out.drawdown+=float((1.-out.drawdown)*lake_band);
     }
     return out;
 }
@@ -318,7 +322,12 @@ TerrainSample WorldTerrain::body_sample(double p_x,double p_z,const IslandBodySn
     const double channel=smooth01((sf.chan_valley_w-0.88)/0.34);
     const double talus=sf.surface_mat==skyisle::island::SUB_TALUS ? 0.35*smooth01((sf.talus_m-0.15)/0.45) : 0.;
     const double gravel=(1.-rock)*std::max(channel,talus);
-    s.source_surface={float(sf.nx),float(sf.ny),float(sf.nz),float(rock),float(gravel)};
+    // 薄覆土露岩门槛为 8 cm。若这层主要是冲积物，缓坡还会露出砂砾，
+    // 不能将带薄砾层的石灰岩滩一概画成整片浅色裸岩。盖土加厚或转陡时退出。
+    const double veneer=ib.body->alluvial_banks && rock>0. && sf.alluvium_m>0. ?
+            rock*smooth01(sf.alluvium_m/.08)*(1.-smooth01((sf.soil_m-sf.alluvium_m)/.08))*
+                    smooth01((sf.ny-.70)/.20) : 0.;
+    s.source_surface={float(sf.nx),float(sf.ny),float(sf.nz),float(rock-veneer),float(gravel+veneer)};
     s.bed=float(gravel);
     s.bank=island_body_bank(sf);
     // 冲积漫滩的外缘按实际沉积厚度与河谷份额渐退，保留稀疏岸草的季相。

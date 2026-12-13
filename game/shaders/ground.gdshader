@@ -161,7 +161,8 @@ void fragment() {
 		base = mix(base, mix(base, vec3(0.23, 0.205, 0.175), 0.32) * (0.82 + 0.32 * strata), rock);
 		base *= 0.79 + 0.20 * large + 0.13 * patch + 0.09 * chip;
 		float mosaic = smoothstep(0.19, 0.81, 0.39 * large + 0.36 * patch + 0.25 * chip);
-		float bar = clamp(max(exposure, v_surface.g) * (1.0 - rock), 0.0, 1.0);
+		float deposit = exposure + (1.0 - exposure) * v_surface.g;
+		float bar = clamp(deposit * (1.0 - rock), 0.0, 1.0);
 		// 只移动现有草砾混合带内部的权重，保留纯草、净砾两端和真实干湿界线。
 		float edge = 4.0 * bar * (1.0 - bar);
 		bar = clamp(bar + edge * (0.50 - mosaic), 0.0, 1.0);
@@ -170,10 +171,11 @@ void fragment() {
 		base *= mix(vec3(1.0), shoots_tint, edge * mosaic * herb * (1.0 - wet_bank));
 		float grass = smoothstep(0.30, 0.69, mosaic) * (1.0 - smoothstep(0.15, 0.85, bar));
 		float sand_fraction = clamp(0.25 + 0.40 * grain + 0.65 * (patch - 0.5) + 0.28 * (chip - 0.5), 0.0, 1.0);
-		vec3 sand = mix(vec3(0.155, 0.105, 0.062), vec3(0.39, 0.305, 0.191), sand_fraction);
+		// 细泥与含水砾石的漫反射较弱，岸缘保留底色和颗粒细节。
+		vec3 sand = mix(vec3(0.155, 0.105, 0.062), vec3(0.32, 0.248, 0.157), sand_fraction);
 		if (bar > 0.005) {
 			sand = shore_gravel(p, grain, pixel, sand);
-			base = mix(base, sand, smoothstep(0.0, 0.82, bar) * (1.0 - grass * 0.85) * 0.86);
+			base = mix(base, sand, smoothstep(0.0, 1.0, bar) * (1.0 - grass * 0.85) * 0.83);
 		}
 		// 土面砂砾和岸草沿沉积带聚散。用多个非同轴尺度，让近景能分辨小草纹和砂粒。
 		float resolved = 1.0 - smoothstep(0.045, 0.18, pixel);
@@ -231,7 +233,8 @@ void fragment() {
 	float damp = wet_bank * (1.0 - cover);
 	base *= (1.0 - 0.23 * wet) * (1.0 - 0.29 * damp);
 	float rough = mix(mix(0.94, 0.64, wet), 0.75, cover);
-	rough = mix(rough, 0.35, damp);
+	// 砾滩的湿砂保留粗糙度，避免低掠角下高光把颗粒洗成白带。
+	rough = mix(rough, 0.35 + 0.16 * v_surface.g, damp);
 	float spec = mix(0.33, 0.42, max(wet, damp));
 	if (v_hydro.x > 0.0 && cover < 1.0 && up.y > 0.99904822 && pixel < 0.60) {
 		float depth = puddle_depth(p, up, v_hydro.x, pixel) * (1.0 - cover);
