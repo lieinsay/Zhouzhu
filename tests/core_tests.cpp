@@ -8860,6 +8860,16 @@ void test_island_body_view() {
     check(WorldGround(t,0,0).water_depth(x,z)>.1 && covers(dug),"挖沟降低真实床面并改变实水几何");
     const int edit_i=EditGrid::chunk_of(e.cell_i(z)),edit_j=EditGrid::chunk_of(e.cell_j(x));
     const auto patch=build_edit_patch(t,lod,*t.get_edits(),edit_i,edit_j,&natural);
+    int patch_faces=0,patch_walls=0;
+    bool clean=true;
+    for (size_t k=0;k<patch.collision.size();k+=9) {
+        const auto *v=patch.collision.data()+k;
+        for (int j=0;j<3;++j) clean&=std::isfinite(v[3*j+1]) && std::fmod(v[3*j],.5f)==0 && std::fmod(v[3*j+2],.5f)==0;
+        const auto area2=(v[3]-v[0])*(v[8]-v[2])-(v[5]-v[2])*(v[6]-v[0]);
+        if (area2==0.) ++patch_walls;
+        else { ++patch_faces;clean&=area2==.25f; }
+    }
+    check(clean && patch_faces==32*32*2 && patch_walls==16,"16 m 补丁保持规则顶面与单格四条竖坎，无岸线碎切");
     const double before_y=top_height(natural,natural.indices,unaffected.x,unaffected.z);
     const double after_y=top_height(patch,patch.indices,unaffected.x,unaffected.z);
     // 未改面的裁片顶点重新存为 float，比较时允许一次顶点高程量化。

@@ -1539,6 +1539,24 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
         const auto range=[&](int i,int j) {
             return base.natural_top_cells[size_t(q0i+i/fine)*N+q0j+j/fine];
         };
+        // 原岸线三角只用于补丁的渲染裁切；挖填碰撞另取规则高程，竖坎也不继承切线碎边。
+        b.collide=false;
+        const auto &g=base.ground;
+        constexpr int div=2; // 每米两个跨距，改地中心与四角都有原始承重点。
+        using Foot=std::array<float,3>;
+        auto support=[&](int r,int c,int d)->Foot {
+            const int i=std::min(r/(div*fine),per-1),j=std::min(c/(div*fine),per-1);
+            const double x=q0j*step+double(c)/div,z=q0i*step+double(r)/div;
+            // 外圈同相邻 2 m 槽共边。海岸没有完整高程图，沿用整格双三角。
+            const bool rim=!r || !c || r==div*C || c==div*C;
+            const double y=rim || g.heights.empty() ?
+                interp(i,j,double(c)/(div*fine)-j,double(r)/(div*fine)-i).y :
+                g.heights[size_t(std::lround(z/g.step))*g.width+std::lround(x/g.step)];
+            return {float(x),float(y+d*H),float(z)};
+        };
+        auto face=[&](const Foot &a,const Foot &p,const Foot &c) {
+            for (const Foot *v:{&a,&p,&c}) mesh.collision.insert(mesh.collision.end(),v->begin(),v->end());
+        };
         struct Vertex { finite_grid::Point p;double y;std::array<double,3> normal;GroundColor color;GroundSeason season; };
         auto load=[&](int id) {
             const size_t i=size_t(id);
@@ -1632,6 +1650,11 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
             const auto limits=range(i,j);
             if (limits[0]==limits[1]) continue;
             const int d=p_edits.step_at(gi0+i,gj0+j);
+            for (int r=i*div;r<(i+1)*div;++r) for (int c=j*div;c<(j+1)*div;++c) {
+                const auto a=support(r,c,d),p=support(r,c+1,d),q=support(r+1,c,d),v=support(r+1,c+1,d);
+                face(a,p,q);
+                face(p,v,q);
+            }
             for (const auto &dir:directions) {
                 const int ni=i+dir[0],nj=j+dir[1],other=p_edits.step_at(gi0+ni,gj0+nj);
                 if (other==d) continue;
@@ -1639,6 +1662,18 @@ TileMesh build_edit_patch(const WorldTerrain &p_terrain, const TileLayout &p_lay
                 if (inside && range(ni,nj)[0]==range(ni,nj)[1]) continue;
                 const bool neighbor=inside || p_edits.chunk_active(EditGrid::chunk_of(gi0+ni),EditGrid::chunk_of(gj0+nj));
                 if (neighbor && d<other) continue;
+                const int r0=(i+std::max(0,dir[0]))*div,c0=(j+std::max(0,dir[1]))*div;
+                const int dr=std::abs(dir[1]),dc=std::abs(dir[0]);
+                const int hi_step=std::max(d,other),lo_step=std::min(d,other);
+                for (int s=0;s<div;++s) {
+                    const int r=r0+s*dr,c=c0+s*dc;
+                    auto p=support(r,c,hi_step),q=support(r+dr,c+dc,hi_step);
+                    auto u=support(r,c,lo_step),v=support(r+dr,c+dc,lo_step);
+                    // 从高地看向低地，墙面法线朝低地。
+                    if ((dir[0]-dir[1])*(d-other)<0) {std::swap(p,q);std::swap(u,v);}
+                    face(p,q,v);
+                    face(p,v,u);
+                }
                 const double x=local_x(j)+std::max(0,dir[1]),z=local_z(i)+std::max(0,dir[0]);
                 const finite_grid::Point a{x,z},end{x+std::abs(dir[0]),z+std::abs(dir[1])};
                 std::vector<std::pair<double,double>> heights;
