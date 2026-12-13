@@ -3,6 +3,7 @@ std::string island_body_review_folder() {
     const std::string suffix="/game/groups/6068/";
     if (std::filesystem::exists(root+"-phase6"+suffix+"watershed/island-1.zib")) return root+"-phase6"+suffix;
     if (std::filesystem::exists(root+"-phase5"+suffix+"watershed/island-1.zib")) return root+"-phase5"+suffix;
+    if (std::filesystem::exists(root+"-phase4"+suffix+"watershed/island-1.zib")) return root+"-phase4"+suffix;
     if (std::filesystem::exists(root+"-phase2"+suffix+"watershed/island-1.zib")) return root+"-phase2"+suffix;
     return root+"-phase1"+suffix;
 }

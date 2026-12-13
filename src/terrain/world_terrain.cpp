@@ -9,6 +9,10 @@
 
 namespace {
 
+int64_t pad_key(int p_i, int p_j) {
+    return (int64_t(p_i) << 32) ^ int64_t(uint32_t(p_j));
+}
+
 // Equal-spacing Fritsch–Butland slopes. Both ends of an interval stay within
 // the surveyed height range even where an adjacent steep hillside turns flat.
 double lake_profile(double a, double b, double c, double d, double t) {
@@ -311,10 +315,17 @@ double WorldTerrain::base_height(double p_x, double p_z, double *r_pond) const {
 
 TerrainSample WorldTerrain::body_sample(double p_x,double p_z,const IslandBodySnapshot &ib,TerrainSample s,
         bool p_query_stream,bool p_defer_hollow,bool p_contact) const {
-    const auto sf=ib.body->sample_surface(p_x,p_z);
+    // 只有码头坪按岸带份额让河。保守覆盖整个码头桶，避免精简碰撞采样改变削坡。
+    const bool geometry_only=p_contact && (pad_buckets.empty() ||
+            !pad_buckets.count(pad_key(int(std::floor(p_z/PAD_BUCKET_M)),int(std::floor(p_x/PAD_BUCKET_M)))));
+    const auto sf=geometry_only ? ib.body->sample_collision_surface(p_x,p_z) : ib.body->sample_surface(p_x,p_z);
     s.soil_m=float(sf.soil_m);
     s.shore=sf.coast_dist_m; s.land=sf.land; s.top=sf.ground_y;
     s.bottom=std::min(s.top-2.,std::max(VerticalDatum::ISLAND_BOTTOM_MIN_Y,sf.bottom_y));
+    if (geometry_only) {
+        s.source_surface={float(sf.nx),float(sf.ny),float(sf.nz),0.f,0.f};
+        return s;
+    }
     s.lith=sf.bedrock_lith;
     // 河岸、湖岸和覆土坡沿用源场法线，陡坡本身不能证明有裸岩硬棱。
     s.rockwall=sf.zone==4 && sf.soil_m<0.08 ? float(std::max(1.,sf.slope_deg)) : 0.f;
@@ -435,14 +446,6 @@ TerrainSample WorldTerrain::sample_raw(double p_x, double p_z, bool p_query_stre
     s.bottom = std::min(s.bottom, s.top - MIN_THICKNESS_M);
     return s;
 }
-
-namespace {
-
-int64_t pad_key(int p_i, int p_j) {
-    return (int64_t(p_i) << 32) ^ int64_t(uint32_t(p_j));
-}
-
-} // namespace
 
 void WorldTerrain::set_pads(const std::vector<DockPlan> &p_pads) {
     pads.clear();
