@@ -42,7 +42,8 @@ func run() -> void:
 	camera.make_current()
 	var tile := "River_%d_%d" % [floori(AT.x / 512.), floori(AT.z / 512.)]
 	var previous := -1
-	for date in DATES:
+	var close_views := "--close-views" in OS.get_cmdline_user_args()
+	for date in ([] if close_views else DATES):
 		var day: int = date[0]
 		var seconds: int = date[1]
 		clock.restart(seconds / 3600.)
@@ -86,7 +87,7 @@ func run() -> void:
 			frames.append({"image":name.get_file(),"eye":str(view[0]),"target":str(view[1]),"error_m":error_m,
 				"water":water,"revision":revision,"weather":world.get_weather_at(AT.x,AT.z),"teleport_error_m":errors})
 			print(name, " ", water.depth)
-	if "--overview" in OS.get_cmdline_user_args() and not await overview(world,player,camera,clock):
+	if ("--overview" in OS.get_cmdline_user_args() or close_views) and not await overview(world,player,camera,clock,close_views):
 		fail("全景验收未完成")
 		return
 	save_manifest()
@@ -100,7 +101,7 @@ func save_manifest() -> void:
 
 
 # 仅用于独立样板回归。两版共用绝对机位和日期，地图直接采集游戏的 WorldMap。
-func overview(world: World, player: Player, camera: Camera3D, clock: WorldClock) -> bool:
+func overview(world: World, player: Player, camera: Camera3D, clock: WorldClock, close_views: bool) -> bool:
 	var shots := [
 		["outlet29", Vector3(23060,0,-35780), Vector3(23060,1270,-35833), Vector3(23060,1107,-35785),85],
 		["outlet25", Vector3(23245,0,-34716),Vector3(23206,1310,-34678),Vector3(23206,1125,-34740),85],
@@ -116,6 +117,17 @@ func overview(world: World, player: Player, camera: Camera3D, clock: WorldClock)
 		var sunny: Array = shots[i].duplicate()
 		sunny[4] = 94
 		shots.append(sunny)
+	var maps := [["map29",23090,-35760,780],["map25",23405,-34745,1260],
+			["map5",23560,-33170,3300],["map5-mouth",23476,-33811,780]]
+	if close_views:
+		# 大雨近看谷肩，晴日复核岩壁和半岛。最后从远离出口的站点开图，避免玩家标记盖住湖口。
+		shots = [
+			["throat25",Vector3(23245,0,-34716),Vector3(23234,1167,-34702),Vector3(23227,1125,-34730),85],
+			["throat5",Vector3(23476,0,-33811),Vector3(23477,1170,-33822),Vector3(23475,1131,-33806),85],
+			["cliff",Vector3(36587,0,-22594),Vector3(36523,2330,-22531),Vector3(36587,2220,-22594),72],
+			["bay",Vector3(44713,0,-20622),Vector3(44779,1248,-20615),Vector3(44713,1179,-20622),72]
+		]
+		maps = [["map5-wide",23560,-33280,4900],["map5-clear",23476,-33811,780]]
 	for shot in shots:
 		var at: Vector3 = shot[1]
 		var day: int = shot[4]
@@ -167,8 +179,7 @@ func overview(world: World, player: Player, camera: Camera3D, clock: WorldClock)
 	if not current_scene.is_map_open() or not panel.is_visible_in_tree() or not player.is_input_blocked():
 		push_error("未进入 M 群地图")
 		return false
-	for view in [["map29",23090,-35760,780],["map25",23405,-34745,1260],
-			["map5",23560,-33170,3300],["map5-mouth",23476,-33811,780]]:
+	for view in maps:
 		var x: float = view[1]
 		var z: float = view[2]
 		world.map_refresh_panel(panel,false)
