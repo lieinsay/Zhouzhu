@@ -1,0 +1,40 @@
+{
+  "water_and_scene": {
+    "contacts": {
+      "groups": [
+        "dev_manual",
+        "island_body_contacts",
+        "island_body_pages",
+        "terrain_normals"
+      ],
+      "checks": 29070,
+      "failures": 0,
+      "code": 0
+    },
+    "scene": {
+      "groups": [
+        "far_group_mesh",
+        "island_body_view",
+        "scatter",
+        "terrain_colors",
+        "village_prep",
+        "weather_model",
+        "island_body_connections"
+      ],
+      "checks": 238,
+      "failures": 0,
+      "code": 0
+    }
+  },
+  "total": 29308,
+  "ctest": {
+    "exit_code": 8,
+    "registered": 6,
+    "passed": 5,
+    "failed": "core (SEGFAULT)",
+    "log": "ctest.log",
+    "reason": "旧河网测试 test_world_rivers 对当前源河包取到空的旧河网，随后解引用空干流。崩溃前另有远近村落结算、源地形与码头断言失败。全量失败独立列账，没有调整历史金标。",
+    "sha256": "e9b209c583c46e8fd5b8dc34d3d543d8386df8e156038280bbb64aff4f4ca3f7"
+  },
+  "diagnostic": "排错时在测试副本临时加空指针保护，另见采集、村落与行星旧断言失败。该辅助运行手动结束，未计作完整测试。保护已撤回并恢复测试目标。"
+}

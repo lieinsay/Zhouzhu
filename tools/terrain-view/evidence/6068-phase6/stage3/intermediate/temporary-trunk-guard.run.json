@@ -1,0 +1,8 @@
+{
+  "exit_code": 4294967295,
+  "elapsed_s": 180.4680000001099,
+  "args": [
+    "cmake-build-debug/zhouzhu_core_tests.exe"
+  ],
+  "timeout_s": 900
+}

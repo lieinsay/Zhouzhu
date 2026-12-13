@@ -1,0 +1,15 @@
+{
+  "exit_code": 0,
+  "elapsed_s": 56.563000000081956,
+  "args": [
+    "cmake-build-debug/zhouzhu_core_tests.exe",
+    "far_group_mesh",
+    "island_body_view",
+    "scatter",
+    "terrain_colors",
+    "village_prep",
+    "weather_model",
+    "island_body_connections"
+  ],
+  "timeout_s": 900
+}

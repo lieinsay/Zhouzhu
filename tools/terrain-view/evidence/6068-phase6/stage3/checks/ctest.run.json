@@ -1,0 +1,13 @@
+{
+  "exit_code": 8,
+  "elapsed_s": 79.9680000001099,
+  "args": [
+    "C:/Program Files/CMake/bin/ctest.exe",
+    "--test-dir",
+    "cmake-build-debug",
+    "--timeout",
+    "720",
+    "-V"
+  ],
+  "timeout_s": 900
+}

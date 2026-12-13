@@ -1,0 +1,14 @@
+{
+  "at": "2a7bb1a8e61fdc3592d09aa4726a6e18a1b23b54",
+  "baseline": "ebf88df12d622632c82f538a65a63f5c0826dc1f",
+  "generator": "12d1515efd4612a4352a8e190f3add8d9f278c85",
+  "protected": [
+    "game/planet/seed42",
+    ".run/zhouzhu.run.xml"
+  ],
+  "status": [],
+  "diff": [],
+  "submodule_status": [],
+  "branch": "main",
+  "submodule_branch": "main"
+}

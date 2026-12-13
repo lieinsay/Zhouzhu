@@ -1,0 +1,14 @@
+{
+  "errors": 0,
+  "first_error": [],
+  "kinds": [
+    "furniture.loom",
+    "furniture.shelf",
+    "furniture.sacks",
+    "furniture.bench",
+    "furniture.bed",
+    "furniture.chest"
+  ],
+  "objects": 7,
+  "surfaces": 32
+}

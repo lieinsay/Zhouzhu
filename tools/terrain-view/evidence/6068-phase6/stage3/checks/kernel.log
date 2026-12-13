@@ -1,0 +1,25 @@
+-- Configuring done (0.1s)
+-- Generating done (0.0s)
+-- Build files have been written to: D:/Project/Zhouzhu/extern/skyisle-gen/build/core
+[1/11] Building CXX object CMakeFiles\skyisle_core.dir\src\island\island_body_survey.cpp.obj
+[2/11] Building CXX object CMakeFiles\skyisle_core.dir\src\island\island_body_lake.cpp.obj
+[3/11] Building CXX object CMakeFiles\skyisle_core.dir\src\island\island_body_mesh.cpp.obj
+[4/11] Building CXX object CMakeFiles\skyisle_core.dir\src\island\generate.cpp.obj
+[5/11] Building CXX object CMakeFiles\_core.dir\python\bind_island_body.cpp.obj
+[6/11] Building CXX object CMakeFiles\skyisle_core.dir\src\island\island_body_views.cpp.obj
+[7/11] Building CXX object CMakeFiles\skyisle_core.dir\src\island\island_body_3d.cpp.obj
+[8/11] Linking CXX static library skyisle_core.lib
+[9/11] Linking CXX shared module D:\Project\Zhouzhu\build\finish6\native\_core.cp312-win_amd64.pyd
+[10/11] Building CXX object CMakeFiles\core_selftest.dir\tests\selftest.cpp.obj
+D:\Project\Zhouzhu\extern\skyisle-gen\core\tests\../src/island/territory_capacity.hpp(150): warning C4996: 'getenv': This function or variable may be unsafe. Consider using _dupenv_s instead. To disable deprecation, use _CRT_SECURE_NO_WARNINGS. See online help for details.
+[11/11] Linking CXX executable core_selftest.exe
+Test project D:/Project/Zhouzhu/extern/skyisle-gen/build/core
+    Start 1: core_selftest
+1/1 Test #1: core_selftest ....................   Passed    0.53 sec
+
+100% tests passed out of 1
+
+Total Test time (real) =   0.56 sec
+cmake -S D:\Project\Zhouzhu\extern\skyisle-gen\core -B D:\Project\Zhouzhu\extern\skyisle-gen\build\core -G Ninja -DCMAKE_BUILD_TYPE=Release -DPython_EXECUTABLE=C:\Users\Liein\AppData\Local\venvs\skyisle\Scripts\python.exe -Dnanobind_DIR=C:\Users\Liein\AppData\Local\venvs\skyisle\Lib\site-packages\nanobind\cmake -DSKYISLE_PYTHON_OUTPUT_DIR=D:\Project\Zhouzhu\build\finish6\native
+cmake --build D:\Project\Zhouzhu\extern\skyisle-gen\build\core --config Release --parallel 8
+扩展：D:\Project\Zhouzhu\build\finish6\native\_core.cp312-win_amd64.pyd

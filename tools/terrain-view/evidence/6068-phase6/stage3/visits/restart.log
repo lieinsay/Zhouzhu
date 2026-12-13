@@ -1,0 +1,8 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+GroupProvider：群 #6068 上回离开时的账从存档目录补回（1332 处村子、农田采场散布）
+PlanetView：行星天气场好了——8000 群有逐日天气，后台 12985 ms
+VISIT_START D:/Project/Zhouzhu/build/island-body-6068-phase6/visits-v5/close1/profile/visits-v5-42-64d22b021543f8e15d649dc1a3be581c6dfd9fad
+VISIT_JUMP {"cached":true,"evictions":0,"floor_ms":976.13,"frames":109,"generator":"?","loaded_ms":816.014,"node":5760,"package":{"bytes":14050872,"islands":17,"parts":{"lakes.tsv":114284,"lod.bin":45830,"lod.wx":1548,"resources.tsv":84600,"rivers.bin":1763676,"sites.tsv":43946,"stamp.json":767,"terrain.bin":3781334,"visit.id":13,"watershed/config.tsv":42191,"watershed/weather.bin":9290,"weather.tsv":10459,"world.json":174811,"zib":7978123}},"package_ms":5.524,"peak_bytes":14050872,"seconds":{"body_cpu_sum":32.32,"generate":28.18,"lod":0.0,"native_hydro":2.54,"native_layout":1.9,"native_terrain":2.82,"projection":0.28,"settlements":0.43,"write":0.92},"visit_bytes":14050872,"where":"主码头 #1","worst_frame_ms":34.672,"worst_request_jump_stage":"3/0"}
+VISIT_JUMP {"cached":true,"evictions":0,"floor_ms":59.03,"frames":4,"loaded_ms":11.625,"node":6068,"package_ms":11.625,"peak_bytes":14050872,"visit_bytes":14050872,"where":"主码头 #1","worst_frame_ms":29.686,"worst_request_jump_stage":"3/0"}
+VISIT_PASS true

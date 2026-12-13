@@ -1,0 +1,12 @@
+{
+  "exit_code": 0,
+  "elapsed_s": 2.7339999999385327,
+  "args": [
+    "cmake-build-debug/zhouzhu_core_tests.exe",
+    "dev_manual",
+    "island_body_contacts",
+    "island_body_pages",
+    "terrain_normals"
+  ],
+  "timeout_s": 900
+}

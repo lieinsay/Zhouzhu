@@ -1,0 +1,19 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+body open 1011815/2467986 bytes, index 12661 us, water 23100 us, grid 0/110 lake 0/30
+body landing 6 contacts, 1544321 bytes, grid 44/110 lake 5/30
+body prepare (24790.0, 0.0, -32330.0): tiles 6/6702 us, water 0/14023 us, tail 12165 us
+body teleport (24790.0, 0.0, -32330.0) terrain 36488 us sites 2994 us scatter 3305 us
+PlanetView：行星天气场好了——8000 群有逐日天气，后台 1275 ms
+body landing 4 contacts, 1573548 bytes, grid 44/110 lake 6/30
+body prepare (23202.49, 1125.276, -34789.17): tiles 4/12487 us, water 0/14903 us, tail 3326 us
+body teleport (23202.49, 1125.276, -34789.17) terrain 33186 us sites 3246 us scatter 1019 us
+body landing 4 contacts, 1573548 bytes, grid 44/110 lake 6/30
+body prepare (44755.98, 1180.211, -20621.51): tiles 4/6074 us, water 0/16270 us, tail 1381 us
+body teleport (44755.98, 1180.211, -20621.51) terrain 25014 us sites 2813 us scatter 1220 us
+body landing 5 contacts, 1590323 bytes, grid 46/110 lake 6/30
+body prepare (36591.44, 2219.286, -22604.61): tiles 5/8075 us, water 0/13661 us, tail 2308 us
+body teleport (36591.44, 2219.286, -22604.61) terrain 25470 us sites 649 us scatter 560 us
+body landing 5 contacts, 1608001 bytes, grid 48/110 lake 6/30
+body prepare (23555.68, 1128.078, -34522.11): tiles 5/9758 us, water 0/11195 us, tail 1384 us
+body teleport (23555.68, 1128.078, -34522.11) terrain 24832 us sites 4446 us scatter 543 us

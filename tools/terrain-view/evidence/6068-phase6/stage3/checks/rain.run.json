@@ -1,0 +1,23 @@
+{
+  "exit_code": 0,
+  "elapsed_s": 3.015000000130385,
+  "args": [
+    "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+    "--path",
+    "game",
+    "--log-file",
+    "D:/Project/Zhouzhu/build/finish6/rain.godot.log",
+    "--position",
+    "-30000,-30000",
+    "--disable-vsync",
+    "--resolution",
+    "1440x810",
+    "--script",
+    "D:\\Project\\Zhouzhu\\build\\island-body-6068-phase5\\rain_review.gd",
+    "--",
+    "--terrain-package=D:/Project/Zhouzhu/build/island-body-6068-phase6/game/groups/6068",
+    "--probe-output=D:/Project/Zhouzhu/build/finish6/rain",
+    "--bank-output=D:\\Project\\Zhouzhu\\build\\finish6"
+  ],
+  "timeout_s": 900
+}

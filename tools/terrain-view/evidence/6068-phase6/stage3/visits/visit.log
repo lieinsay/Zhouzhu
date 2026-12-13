@@ -1,0 +1,32 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+PlanetView：行星天气场好了——8000 群有逐日天气，后台 12849 ms
+VISIT_START D:/Project/Zhouzhu/build/island-body-6068-phase6/visits-v5/close1/profile/visits-v5-42-64d22b021543f8e15d649dc1a3be581c6dfd9fad
+PlanetGlobe：行星天气场的贴图 1024 × 512 好了——各格的群与权 20178 ms（一回）、烘一回 179 ms（后台）
+PlanetGlobe：行星贴图 6 × 2048² 烘好——8271 群次（替身 0）、陆地 25009250 km²；后台 8286 ms（一面一面烘，墙钟 26830 ms），建纹理 0 ms；大气表 265 ms
+GroupProvider：群 #5760 生成好了，33.9 s（排队 0.0 s）→ D:/Project/Zhouzhu/build/island-body-6068-phase6/visits-v5/close1/profile/visits-v5-42-64d22b021543f8e15d649dc1a3be581c6dfd9fad/groups/5760
+WARNING: [Physics interpolation] Non-interpolated instance triggered from physics process: "/root/WorldSeed42/World/Tile_6_16_11/@MeshInstance3D@611" (possibly benign).
+   at: instance_set_transform (servers/rendering/renderer_scene_cull.cpp:966)
+VISIT_JUMP {"cached":false,"evictions":0,"floor_ms":35746.73,"frames":4284,"generator":"?","loaded_ms":35435.315,"node":5760,"package":{"bytes":14050873,"islands":17,"parts":{"lakes.tsv":114284,"lod.bin":45830,"lod.wx":1548,"resources.tsv":84600,"rivers.bin":1763676,"sites.tsv":43946,"stamp.json":768,"terrain.bin":3781334,"visit.id":13,"watershed/config.tsv":42191,"watershed/weather.bin":9290,"weather.tsv":10459,"world.json":174811,"zib":7978123}},"package_ms":33926.993,"peak_bytes":14050873,"seconds":{"body_cpu_sum":29.21,"generate":31.34,"lod":0.0,"native_hydro":2.46,"native_layout":6.97,"native_terrain":7.85,"projection":0.26,"settlements":0.35,"write":0.88},"visit_bytes":14050873,"where":"主码头 #1","worst_frame_ms":34.102,"worst_request_jump_stage":"3/1"}
+VISIT_EDIT (-14490.75, 211.5507, 6998.75) (2799, -5800)
+VISIT_JUMP {"cached":true,"evictions":0,"floor_ms":233.02,"frames":22,"loaded_ms":16.608,"node":6068,"package_ms":16.608,"peak_bytes":14050873,"visit_bytes":14050873,"where":"主码头 #1","worst_frame_ms":31.311,"worst_request_jump_stage":"3/1"}
+PlanetGlobe：行星贴图 6 × 2048² 烘好——8271 群次（替身 0）、陆地 25009250 km²；后台 8692 ms（一面一面烘，墙钟 8728 ms），建纹理 0 ms；大气表 265 ms
+GroupProvider：群 #6069 生成好了，30.1 s（排队 0.0 s）→ D:/Project/Zhouzhu/build/island-body-6068-phase6/visits-v5/close1/profile/visits-v5-42-64d22b021543f8e15d649dc1a3be581c6dfd9fad/groups/6069
+WARNING: [Physics interpolation] Non-interpolated instance triggered from physics process: "/root/WorldSeed42/World/River_50_-76" (possibly benign).
+   at: instance_set_transform (servers/rendering/renderer_scene_cull.cpp:966)
+VISIT_SLOW 6069 60.352 ms 0 shift 2.18 channels { "tiles": 28.581, "rivers": 0.002, "hinterland": 0.116 }
+VISIT_JUMP {"cached":false,"evictions":1,"floor_ms":31499.596,"frames":3768,"generator":"?","loaded_ms":31334.422,"node":6069,"package":{"bytes":23614025,"islands":24,"parts":{"lakes.tsv":218747,"lod.bin":90886,"lod.wx":1533,"resources.tsv":125623,"rivers.bin":3568853,"sites.tsv":89233,"stamp.json":768,"terrain.bin":7247747,"visit.id":13,"watershed/config.tsv":42191,"watershed/weather.bin":9519,"weather.tsv":10403,"world.json":341753,"zib":11866756}},"package_ms":30105.932,"peak_bytes":37664898,"seconds":{"body_cpu_sum":39.75,"generate":28.15,"lod":0.0,"native_hydro":3.61,"native_layout":1.94,"native_terrain":2.93,"projection":0.44,"settlements":0.63,"write":1.87},"visit_bytes":23614025,"where":"主码头 #1","worst_frame_ms":60.352,"worst_request_jump_stage":"3/0"}
+VISIT_EVICTED {"memory":{"bytes":58212,"sha256":"7b6db3655e23868fb43326dbc5555720e501c75afeb52e1398dffb1ce5e62807"},"works":{"bytes":167,"sha256":"d3363c379549901d927f9b9ad3b442cfde6b8ab0e6002213cab758b4a7a64fd3"}}
+VISIT_JUMP {"cached":true,"evictions":1,"floor_ms":1922.993,"frames":230,"loaded_ms":1667.218,"node":6329,"package_ms":3.461,"peak_bytes":37664898,"visit_bytes":23614025,"where":"主码头 #1","worst_frame_ms":29.508,"worst_request_jump_stage":"3/1"}
+VISIT_SLOW 5760 55.952 ms 1 shift 1.861 channels {  }
+VISIT_SLOW 5760 64.626 ms 1 shift 1.861 channels {  }
+PlanetGlobe：行星贴图 6 × 2048² 烘好——8271 群次（替身 0）、陆地 25009250 km²；后台 9246 ms（一面一面烘，墙钟 18278 ms），建纹理 0 ms；大气表 265 ms
+GroupProvider：群 #5760 生成好了，29.1 s（排队 0.0 s）→ D:/Project/Zhouzhu/build/island-body-6068-phase6/visits-v5/close1/profile/visits-v5-42-64d22b021543f8e15d649dc1a3be581c6dfd9fad/groups/5760
+WARNING: [Physics interpolation] Interpolated instance triggered from outside physics process: "/root/WorldSeed42/GroupStream/Group5760/World/Farm/Plot_2799_-5800" (possibly benign).
+   at: instance_set_transform (servers/rendering/renderer_scene_cull.cpp:1032)
+VISIT_JUMP {"cached":false,"evictions":2,"floor_ms":30087.386,"frames":3589,"generator":"?","loaded_ms":29898.888,"node":5760,"package":{"bytes":14050872,"islands":17,"parts":{"lakes.tsv":114284,"lod.bin":45830,"lod.wx":1548,"resources.tsv":84600,"rivers.bin":1763676,"sites.tsv":43946,"stamp.json":767,"terrain.bin":3781334,"visit.id":13,"watershed/config.tsv":42191,"watershed/weather.bin":9290,"weather.tsv":10459,"world.json":174811,"zib":7978123}},"package_ms":29157.763,"peak_bytes":37664898,"seconds":{"body_cpu_sum":32.32,"generate":28.18,"lod":0.0,"native_hydro":2.54,"native_layout":1.9,"native_terrain":2.82,"projection":0.28,"settlements":0.43,"write":0.92},"visit_bytes":14050872,"where":"主码头 #1","worst_frame_ms":64.626,"worst_request_jump_stage":"2/1"}
+VISIT_SLOW 6068 52.937 ms 1 shift 1.069 channels {  }
+VISIT_JUMP {"cached":true,"evictions":2,"floor_ms":1355.331,"frames":145,"loaded_ms":1123.762,"node":6068,"package_ms":31.761,"peak_bytes":37664898,"visit_bytes":14050872,"where":"主码头 #1","worst_frame_ms":52.937,"worst_request_jump_stage":"3/1"}
+VISIT_SLOW_LEAVE 5760 120.288 ms
+VISIT_SLOW_LEAVE 5760 51.605 ms
+VISIT_PASS false

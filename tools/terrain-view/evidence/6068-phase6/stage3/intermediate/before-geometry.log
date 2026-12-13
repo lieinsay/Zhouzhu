@@ -1,0 +1,159 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+
+body open 1011815/2467986 bytes, index 12044 us, water 22065 us, grid 0/110 lake 0/30
+body landing 6 contacts, 1544321 bytes, grid 44/110 lake 5/30
+body prepare (24790.0, 0.0, -32330.0): tiles 6/6653 us, water 0/1 us, tail 12380 us
+body teleport (24790.0, 0.0, -32330.0) terrain 22545 us sites 3423 us scatter 2070 us
+PlanetView：行星天气场好了——8000 群有逐日天气，后台 1237 ms
+body landing 4 contacts, 1573548 bytes, grid 44/110 lake 6/30
+body prepare (23202.49, 1125.276, -34789.17): tiles 4/52568 us, water 0/3 us, tail 2741 us
+body teleport (23202.49, 1125.276, -34789.17) terrain 59100 us sites 3667 us scatter 1082 us
+ERROR: 第 1 站完整 80 m 同步瞬移耗时 65.668 ms，超过 50 ms
+   at: push_error (core/variant/variant_utility.cpp:1098)
+body landing 4 contacts, 1604414 bytes, grid 44/110 lake 8/30
+body prepare (44755.98, 1180.211, -20621.51): tiles 4/7636 us, water 0/1 us, tail 1590 us
+body teleport (44755.98, 1180.211, -20621.51) terrain 11422 us sites 2382 us scatter 994 us
+body landing 5 contacts, 1621189 bytes, grid 46/110 lake 8/30
+body prepare (36591.44, 2219.286, -22604.61): tiles 5/6442 us, water 0/2 us, tail 1775 us
+body teleport (36591.44, 2219.286, -22604.61) terrain 9506 us sites 668 us scatter 1028 us
+body landing 5 contacts, 1638867 bytes, grid 48/110 lake 8/30
+body prepare (23555.68, 1128.078, -34522.11): tiles 5/17921 us, water 0/1 us, tail 1550 us
+body teleport (23555.68, 1128.078, -34522.11) terrain 20793 us sites 3792 us scatter 817 us
+body landing 1 contacts, 1656807 bytes, grid 50/110 lake 8/30
+body prepare (23202.49, 1125.276, -34789.17): tiles 1/46211 us, water 0/2 us, tail 1931 us
+body teleport (23202.49, 1125.276, -34789.17) terrain 49411 us sites 2480 us scatter 1544 us
+body edit terrain 11271 us water 16686 us
+body edit terrain 2269 us water 14370 us
+body edit terrain 2955 us water 13281 us
+body prepare (23813.08, 1144.874, -30954.88): tiles 4/103439 us, water 1/2121 us, tail 3591 us
+body edit terrain 3 us water 30922 us
+body edit terrain 5 us water 1327 us
+body prepare (44270.58, 1134.711, -21890.66): tiles 1/21204 us, water 1/1062 us, tail 606 us
+body prepare (45581.11, 1177.905, -19365.25): tiles 1/31836 us, water 1/641 us, tail 713 us
+body prepare (45416.16, 1178.336, -21579.5): tiles 1/27568 us, water 1/1604 us, tail 723 us
+body prepare (44513.96, 1179.167, -23976.06): tiles 1/27389 us, water 1/1125 us, tail 755 us
+body prepare (43094.36, 1178.416, -22213.11): tiles 1/31826 us, water 1/848 us, tail 1396 us
+body prepare (43567.49, 1179.237, -19599.46): tiles 1/48885 us, water 1/1225 us, tail 553 us
+body prepare (33664.17, 1917.321, -17064.91): tiles 1/23457 us, water 1/836 us, tail 635 us
+body prepare (33418.89, 1941.537, -16441.06): tiles 1/26987 us, water 1/949 us, tail 689 us
+body prepare (32988.8, 1944.538, -16826.61): tiles 1/22257 us, water 1/879 us, tail 682 us
+body prepare (33449.02, 1941.189, -17493.22): tiles 1/22700 us, water 1/985 us, tail 597 us
+body prepare (34354.46, 1944.285, -17417.36): tiles 1/17562 us, water 1/545 us, tail 741 us
+body prepare (34165.71, 1942.896, -16709.92): tiles 1/24650 us, water 1/810 us, tail 916 us
+body prepare (44263.39, 1237.888, -28392.54): tiles 1/21475 us, water 1/1548 us, tail 733 us
+body prepare (44415.88, 1253.901, -27772.94): tiles 1/55085 us, water 1/911 us, tail 608 us
+body prepare (44603.88, 1247.776, -28604.77): tiles 1/22560 us, water 1/641 us, tail 514 us
+body prepare (44279.34, 1252.273, -29018.96): tiles 1/40979 us, water 1/824 us, tail 467 us
+body prepare (43851.58, 1253.608, -28614.63): tiles 1/24706 us, water 1/629 us, tail 569 us
+body prepare (25813.72, 1359.162, -15409.68): tiles 1/20008 us, water 1/4704 us, tail 703 us
+body prepare (25725.43, 1371.995, -15051.02): tiles 1/32651 us, water 1/1117 us, tail 588 us
+body prepare (26177.26, 1372.015, -15104.96): tiles 1/25426 us, water 1/566 us, tail 653 us
+body prepare (26184.21, 1371.944, -15645.1): tiles 1/53605 us, water 1/698 us, tail 624 us
+body prepare (25330.41, 1371.912, -15379.58): tiles 1/26700 us, water 1/591 us, tail 616 us
+body prepare (44126.88, 1253.557, -30005.89): tiles 1/22642 us, water 1/1775 us, tail 534 us
+body prepare (44383.85, 1269.567, -29673.51): tiles 1/46454 us, water 1/657 us, tail 953 us
+body prepare (44020.28, 1267.526, -30412.38): tiles 1/27023 us, water 1/885 us, tail 717 us
+body prepare (43760.72, 1269.266, -30024.2): tiles 1/30372 us, water 1/940 us, tail 1114 us
+body prepare (23591.64, 1116.386, -33046.15): tiles 1/28260 us, water 1/12192 us, tail 818 us
+body prepare (23549.22, 1116.045, -33088.58): tiles 0/419 us, water 1/49590 us, tail 694 us
+body prepare (23667.02, 1125.015, -32514.86): tiles 1/29802 us, water 1/20737 us, tail 858 us
+body prepare (23660.12, 1130.757, -33699.72): tiles 1/43998 us, water 1/5665 us, tail 665 us
+body prepare (23480.64, 1127.302, -32411.15): tiles 1/28165 us, water 1/15153 us, tail 799 us
+body prepare (42572.95, 1251.773, -31938.38): tiles 1/26703 us, water 1/1143 us, tail 754 us
+body prepare (42498.16, 1266.861, -31565.63): tiles 1/25235 us, water 1/611 us, tail 634 us
+body prepare (42803.89, 1267.054, -32259.14): tiles 1/26665 us, water 1/17238 us, tail 516 us
+body prepare (42421.02, 1260.882, -32198.76): tiles 1/24087 us, water 1/601 us, tail 547 us
+body prepare (36492.41, 1860.716, -16882.65): tiles 1/23673 us, water 1/828 us, tail 780 us
+body prepare (36256.45, 1869.992, -16636.98): tiles 1/21654 us, water 1/459 us, tail 704 us
+body prepare (36847.6, 1870.172, -17039.78): tiles 1/29869 us, water 1/1423 us, tail 593 us
+body prepare (36159.85, 1869.393, -16928.9): tiles 1/21762 us, water 1/446 us, tail 514 us
+body prepare (22907.38, 1462.362, -19062.65): tiles 1/24928 us, water 1/948 us, tail 602 us
+body prepare (22690.79, 1472.322, -18803.4): tiles 1/27857 us, water 1/812 us, tail 754 us
+body prepare (23057.2, 1472.177, -18819.2): tiles 1/23558 us, water 1/519 us, tail 681 us
+body prepare (23214.51, 1472.113, -19250.53): tiles 1/25694 us, water 1/901 us, tail 691 us
+body prepare (34109.72, 1985.192, -32587.75): tiles 1/21963 us, water 1/1020 us, tail 625 us
+body prepare (34318.72, 1993.893, -32446.15): tiles 1/20423 us, water 1/790 us, tail 463 us
+body prepare (34375.27, 1994.044, -32773.04): tiles 1/24526 us, water 1/537 us, tail 467 us
+body prepare (34027.27, 1993.493, -32820.24): tiles 1/22664 us, water 1/18804 us, tail 528 us
+body prepare (22278.33, 1239.057, -26465.04): tiles 1/25112 us, water 1/9775 us, tail 1129 us
+body prepare (21955.66, 1251.387, -26590.49): tiles 1/30821 us, water 1/661 us, tail 621 us
+body prepare (22249.58, 1251.531, -26871.21): tiles 1/82894 us, water 1/880 us, tail 556 us
+body prepare (37746.89, 1786.145, -18223.59): tiles 1/24848 us, water 1/14129 us, tail 572 us
+body prepare (38004.52, 1787.557, -18305.56): tiles 1/27613 us, water 1/676 us, tail 556 us
+body prepare (37830.0, 1789.645, -18468.57): tiles 1/24799 us, water 1/906 us, tail 582 us
+body prepare (23733.03, 1419.364, -23880.95): tiles 1/29859 us, water 1/828 us, tail 742 us
+body prepare (23504.03, 1423.622, -23330.97): tiles 1/33521 us, water 1/1074 us, tail 669 us
+body prepare (23959.64, 1423.415, -24215.03): tiles 1/29263 us, water 1/581 us, tail 513 us
+body prepare (20671.58, 1356.355, -23774.09): tiles 1/31073 us, water 1/26491 us, tail 807 us
+body prepare (20700.09, 1364.637, -23401.16): tiles 1/67389 us, water 1/699 us, tail 469 us
+body prepare (20459.26, 1363.956, -23881.88): tiles 1/27047 us, water 1/566 us, tail 590 us
+body prepare (22249.5, 1393.971, -22095.76): tiles 1/27361 us, water 1/10931 us, tail 747 us
+body prepare (22690.51, 1402.391, -22034.15): tiles 1/61708 us, water 1/9128 us, tail 659 us
+body prepare (22361.47, 1402.198, -21889.03): tiles 1/30886 us, water 1/1088 us, tail 495 us
+body prepare (35408.67, 1845.301, -15472.13): tiles 1/28292 us, water 1/754 us, tail 947 us
+body prepare (35595.77, 1850.823, -15224.92): tiles 1/85806 us, water 1/1856 us, tail 500 us
+body prepare (35167.82, 1850.095, -15435.49): tiles 1/26196 us, water 1/626 us, tail 658 us
+body prepare (23157.63, 1394.843, -22202.24): tiles 1/33244 us, water 1/18221 us, tail 828 us
+body prepare (20711.57, 1392.645, -17840.88): tiles 1/30325 us, water 1/22848 us, tail 513 us
+body prepare (20744.66, 1394.419, -18006.13): tiles 1/2455 us, water 1/28187 us, tail 554 us
+body prepare (26204.09, 1617.631, -20795.29): tiles 1/32687 us, water 1/13273 us, tail 749 us
+body prepare (26022.23, 1625.367, -20994.47): tiles 1/2813 us, water 1/38107 us, tail 784 us
+body prepare (26093.01, 1624.391, -20741.82): tiles 1/2105 us, water 1/14559 us, tail 811 us
+body prepare (22961.84, 1124.626, -33060.85): tiles 1/28859 us, water 1/624 us, tail 779 us
+body prepare (44141.8, 1267.457, -30870.12): tiles 1/26176 us, water 1/600 us, tail 695 us
+body prepare (44150.01, 1269.475, -30719.21): tiles 1/40306 us, water 1/968 us, tail 581 us
+body prepare (23813.69, 1300.039, -14998.9): tiles 1/31989 us, water 1/16686 us, tail 654 us
+body prepare (23723.42, 1306.924, -14823.89): tiles 1/79959 us, water 1/781 us, tail 1081 us
+body prepare (23752.0, 1284.953, -26929.33): tiles 1/39962 us, water 1/17709 us, tail 735 us
+body prepare (21580.53, 1294.201, -14985.27): tiles 1/25806 us, water 1/514 us, tail 517 us
+body prepare (21516.56, 1300.177, -14795.83): tiles 1/52782 us, water 1/497 us, tail 427 us
+body prepare (23603.66, 1467.935, -20892.83): tiles 1/28853 us, water 1/666 us, tail 549 us
+body prepare (23523.01, 1472.662, -21075.44): tiles 1/33574 us, water 1/596 us, tail 547 us
+body prepare (23505.79, 1472.821, -20871.55): tiles 0/473 us, water 1/9481 us, tail 608 us
+body prepare (23518.29, 1120.442, -34754.26): tiles 1/104352 us, water 1/54508 us, tail 576 us
+body prepare (23560.71, 1120.506, -34796.68): tiles 0/425 us, water 1/54875 us, tail 621 us
+body prepare (23532.42, 1126.198, -34908.25): tiles 1/1874 us, water 1/43280 us, tail 663 us
+body prepare (34944.79, 1831.334, -34873.49): tiles 1/37011 us, water 1/4724 us, tail 954 us
+body prepare (34806.11, 1836.899, -34706.14): tiles 1/56883 us, water 1/732 us, tail 536 us
+body prepare (34996.78, 1836.805, -34774.16): tiles 1/2208 us, water 1/11039 us, tail 685 us
+body prepare (39497.6, 1658.984, -21546.58): tiles 1/33145 us, water 1/18086 us, tail 657 us
+body prepare (39390.15, 1660.517, -21488.64): tiles 1/2596 us, water 1/5855 us, tail 552 us
+body prepare (21527.38, 1354.509, -24196.43): tiles 1/39559 us, water 1/16864 us, tail 804 us
+body prepare (21365.3, 1359.581, -24050.61): tiles 1/53261 us, water 1/736 us, tail 643 us
+body prepare (21336.37, 1360.109, -24181.04): tiles 1/59270 us, water 1/617 us, tail 452 us
+body prepare (23157.88, 1101.598, -35740.36): tiles 1/74576 us, water 1/865 us, tail 657 us
+body prepare (23468.26, 1130.015, -33755.72): tiles 1/2036 us, water 1/40478 us, tail 725 us
+body prepare (23499.3, 1130.833, -33792.62): tiles 1/2408 us, water 1/54683 us, tail 653 us
+body prepare (23754.07, 1123.484, -32196.35): tiles 1/76536 us, water 1/1326 us, tail 727 us
+body prepare (45091.41, 1168.686, -18933.4): tiles 1/62001 us, water 1/21460 us, tail 643 us
+body prepare (45047.73, 1169.402, -18905.48): tiles 0/485 us, water 1/122865 us, tail 636 us
+body prepare (22008.77, 1400.692, -22236.52): tiles 1/73519 us, water 1/918 us, tail 594 us
+body prepare (43443.82, 1177.511, -19781.09): tiles 1/65741 us, water 1/855 us, tail 680 us
+body prepare (38024.56, 1793.621, -18468.7): tiles 1/55395 us, water 1/785 us, tail 564 us
+body prepare (25330.88, 1371.131, -15148.16): tiles 1/63166 us, water 1/1024 us, tail 587 us
+body prepare (33111.0, 1945.533, -16153.58): tiles 1/54908 us, water 1/5399 us, tail 786 us
+body prepare (44260.29, 1178.237, -24722.16): tiles 1/75669 us, water 1/640 us, tail 631 us
+body prepare (44355.57, 1253.933, -27647.31): tiles 1/58988 us, water 1/607 us, tail 883 us
+body prepare (37375.14, 1793.207, -18117.66): tiles 1/69476 us, water 1/869 us, tail 644 us
+body prepare (22453.98, 1472.473, -18941.14): tiles 1/51258 us, water 1/558 us, tail 852 us
+body prepare (42321.12, 1263.203, -31712.27): tiles 1/45835 us, water 1/705 us, tail 767 us
+body prepare (29130.0, 1475.127, -37294.0): tiles 1/47459 us, water 1/5470 us, tail 543 us
+body prepare (23444.0, 1131.172, -33822.0): tiles 1/1803 us, water 1/57757 us, tail 691 us
+body prepare (23444.0, 1131.178, -33814.0): tiles 0/614 us, water 0/1 us, tail 738 us
+body prepare (28962.0, 1458.149, -37238.0): tiles 1/63023 us, water 1/942 us, tail 601 us
+body prepare (29034.0, 1465.462, -37238.0): tiles 1/1922 us, water 0/365 us, tail 486 us
+body prepare (28898.0, 1453.6, -37182.0): tiles 0/499 us, water 0/1 us, tail 522 us
+body prepare (28874.0, 1450.77, -37158.0): tiles 0/470 us, water 0/1 us, tail 626 us
+body prepare (28850.0, 1448.585, -37142.0): tiles 1/32608 us, water 0/369 us, tail 653 us
+body prepare (29154.0, 1475.396, -37070.0): tiles 1/25820 us, water 0/439 us, tail 546 us
+body landing 0 contacts, 2398810 bytes, grid 75/110 lake 30/30
+body prepare (20834.81, 1181.76, -34789.17): tiles 4/63988 us, water 0/21691 us, tail 1563 us
+body teleport (20834.81, 1181.76, -34789.17) terrain 89489 us sites 2194 us scatter 941 us
+WARNING: [Physics interpolation] Non-interpolated instance triggered from physics process: "/root/TerrainSample/World/Tile_11_511_390/@MeshInstance3D@852" (possibly benign).
+   at: instance_set_transform (servers/rendering/renderer_scene_cull.cpp:966)
+body landing 0 contacts, 2398810 bytes, grid 75/110 lake 30/30
+body prepare (23202.49, 1064.166, -36827.92): tiles 4/84712 us, water 0/29528 us, tail 1741 us
+body teleport (23202.49, 1064.166, -36827.92) terrain 117595 us sites 1173 us scatter 547 us
+body landing 2 contacts, 2398810 bytes, grid 75/110 lake 30/30
+body prepare (23202.49, 1133.809, -12214.39): tiles 6/99884 us, water 0/30580 us, tail 1674 us
+body teleport (23202.49, 1133.809, -12214.39) terrain 133486 us sites 2080 us scatter 594 us

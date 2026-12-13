@@ -1,0 +1,23 @@
+{
+  "exit_code": 0,
+  "elapsed_s": 9.093000000109896,
+  "args": [
+    "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+    "--path",
+    "game",
+    "--log-file",
+    "D:/Project/Zhouzhu/build/finish6/furn.godot.log",
+    "--position",
+    "-30000,-30000",
+    "--disable-vsync",
+    "--resolution",
+    "1440x810",
+    "--script",
+    "D:\\Project\\Zhouzhu\\build\\island-body-6068-phase5\\check_furniture.gd",
+    "--",
+    "--terrain-package=D:/Project/Zhouzhu/build/island-body-6068-phase6/game/groups/6068",
+    "--probe-output=D:/Project/Zhouzhu/build/finish6/furn",
+    "--perf-output=D:\\Project\\Zhouzhu\\build\\finish6/furniture.json"
+  ],
+  "timeout_s": 900
+}

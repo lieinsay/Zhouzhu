@@ -1,0 +1,21 @@
+{
+  "exit_code": 0,
+  "elapsed_s": 24.17200000002049,
+  "args": [
+    "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+    "--path",
+    "game",
+    "--log-file",
+    "D:/Project/Zhouzhu/build/finish6/walk-final.godot.log",
+    "--headless",
+    "--fixed-fps",
+    "60",
+    "--script",
+    "res://tests/riverbank_walk_e2e.gd",
+    "--",
+    "--terrain-package=D:/Project/Zhouzhu/build/island-body-6068-phase6/game/groups/6068",
+    "--probe-output=D:/Project/Zhouzhu/build/finish6/walk-final",
+    "--shore-routes"
+  ],
+  "timeout_s": 900
+}

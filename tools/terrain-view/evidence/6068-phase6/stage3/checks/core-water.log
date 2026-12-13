@@ -1,0 +1,19 @@
+dev_manual
+  pool first water 9855 / 38641 faces
+  pool LOD0 faces 38641 edges 201 flipped 0
+  pool LOD1 faces 10905 edges 201 flipped 0
+  pool LOD2 faces 2840 edges 201 flipped 0
+  lake first water 14410 / 26738 faces
+  lake LOD0 faces 26738 edges 597 flipped 0
+  lake LOD1 faces 8761 edges 597 flipped 0
+  lake LOD2 faces 5425 edges 597 flipped 0
+  narrow first water 9704 / 15689 faces
+  narrow LOD0 faces 15689 edges 33 flipped 0
+  narrow LOD1 faces 8415 edges 33 flipped 0
+  narrow LOD2 faces 7545 edges 33 flipped 0
+ZIB1 contacts 12 tiles, 42012 faces, 33300 required, 243029 heights, max delta 0.000000 m
+ZIB1 v5 1003838/2052811 index, 1020011 first, 110 grid, 30 lake, 28896 samples
+[terrain_normals]
+  width=20.000000 center=184 left=184 right=184
+  width=0.020000 center=184 left=184 right=184
+29070 项检查，0 项失败

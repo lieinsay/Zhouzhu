@@ -1,0 +1,38 @@
+{
+  "archives": {
+    "phase1": {
+      "bytes": 1646891,
+      "sha256": "0489c8169d27c211fcbc598d22621afd7ccb8da35a2cc566000c49f55985cc95"
+    },
+    "phase2": {
+      "bytes": 1835088,
+      "sha256": "a83e0ab9b6f5a9a7f037a345c23de155e3eca1096160ebc8ff45eb2830b43e93"
+    },
+    "phase3": {
+      "bytes": 2018384,
+      "sha256": "6b7427b9f4d51f950f11a65c9212db1d7721a9973e5b126017ad087e4edfe0b4"
+    },
+    "phase4": {
+      "bytes": 2053513,
+      "sha256": "8a51617f55e33e96d3d3cfa4ca0b094aa460952dc1b6590e5cffc0e9b1e7f046"
+    },
+    "phase5": {
+      "bytes": 2370376,
+      "sha256": "1439dff27b7ad6b4e6dea5b66533332db71e543c011dc727e4fa4dea0872e2d7"
+    },
+    "phase6": {
+      "bytes": 2467986,
+      "sha256": "14b9798f531bd9078e286e3ecc59e6a9d88f398931e6bdb224f9d145967d159e"
+    }
+  },
+  "game_sha256": "14b9798f531bd9078e286e3ecc59e6a9d88f398931e6bdb224f9d145967d159e",
+  "dll_sha256": "25557fae9ec070d6cfe5dee6aa9037a9e6db1de69097af853604295f5705bedd",
+  "shader_sha256": {
+    "island_water.gdshader": "42ea6de2fb0e322bb77f2cce763a9bc63b1b62ddc6cd683acb563b307d1a12cc",
+    "water_optics.gdshaderinc": "4265c338fa15d8d50882e873f7557ab0b77e0331e253a4c9eed178e4e11a5168",
+    "ground.gdshader": "a176b83e850c53beec89249039a069e19f03be1fed9c1d8dfba25ec3097eb1e8",
+    "shore_contact.gdshaderinc": "1432852c1ee1a2a5a035340a1424443fb6f2748d92deff48447c058c9c00043c"
+  },
+  "weather_sha256": "1a26da48d0162612608a4f1ecf93a77865b86d6f7dc9a0713b2ec7b331311d4f",
+  "same_as_stage2": true
+}
