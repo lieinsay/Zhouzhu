@@ -62,6 +62,7 @@ struct TileArrays : JobResult {
     // 碰撞三角面（只有叶块有），切成几段：一段一个凹多边形，主线程一段段挂（整块一次挂要十几毫秒）
     std::vector<godot::PackedVector3Array> face_parts;
     std::vector<int> face_part_slots;
+    TileHeightField ground;
     bool contact_only=false;
     godot::Ref<godot::ConcavePolygonShape3D> landing_shape;
 

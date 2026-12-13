@@ -7986,6 +7986,8 @@ void test_island_body_contacts() {
     double x,z;
     using Face=std::array<float,9>;
     int tiles=0,contacts=0,inside=0;
+    size_t samples=0;
+    double worst=0.;
     enable_island_body_mesh_workers();
     start_island_body_mesh_workers();
     while (points>>name>>x>>z) {
@@ -8061,6 +8063,29 @@ void test_island_body_contacts() {
                 }
                 return out;
             };
+            const auto &g=a.ground,&base_grid=b.ground;
+            bool heights=!g.heights.empty() && g.step==base_grid.step && base_grid.width==base_grid.depth &&
+                base_grid.width==int(layout.LEAF_M/g.step)+1 && g.width*g.depth==int(g.heights.size());
+            const int left=int(g.x/g.step),top=int(g.z/g.step);
+            if (heights) for (int r=0;r<base_grid.depth;++r) for (int c=0;c<base_grid.width;++c) {
+                if (std::hypot(c*g.step-cx,r*g.step-cz)>80.) continue;
+                ++samples;
+                if (c<left || c>=left+g.width || r<top || r>=top+g.depth) { heights=false;continue; }
+                const float dh=std::abs(g.heights[(r-top)*g.width+c-left]-base_grid.heights[r*base_grid.width+c]);
+                heights&=dh<.001f;
+                worst=std::max(worst,double(dh));
+            }
+            check(heights,"80 m 窗和完整叶块的物理高程逐点对齐，不漏点、不留 NaN");
+            bool regular=b.collision_edit_slots.size()==b.collision.size()/9;
+            size_t top_count=0;
+            for (size_t k=0;k<b.collision_edit_slots.size();++k) if (b.collision_edit_slots[k]>=0) {
+                const auto *v=b.collision.data()+9*k;
+                ++top_count;
+                const double area2=(v[3]-v[0])*(v[8]-v[2])-(v[5]-v[2])*(v[6]-v[0]);
+                regular&=area2==4.;
+                for (int j=0;j<3;++j) regular&=std::fmod(v[j*3],2.f)==0 && std::fmod(v[j*3+2],2.f)==0;
+            }
+            check(regular && top_count==2*TileLayout::CELLS*TileLayout::CELLS,"开挖分槽回退的顶面严格是 2 m 规则双三角");
             const auto partial=triangles(a.collision),full=triangles(b.collision);
             check(!partial.empty() && std::includes(full.begin(),full.end(),partial.begin(),partial.end()),
                   "落地碰撞的每个顶面和底壳三角都来自正式叶块，顶点及绕序完全相同");
@@ -8075,7 +8100,7 @@ void test_island_body_contacts() {
                     complete&=partial.count(f)>0;
                 }
             }
-            check(complete,"80 米内碰撞面完整，包括顺岸切线与底壳");
+            check(complete,"80 米内规则回退面和独立底壳完整");
             check(build_tile_mesh(terrain,layout,key,{1},false,false,&window).collision.empty(),"改地叶块交回完整构建");
             contacts+=int(partial.size());
             ++tiles;
@@ -8083,7 +8108,7 @@ void test_island_body_contacts() {
     }
     check(tiles>0 && inside>0,"已覆盖实测落点");
     stop_island_body_mesh_workers();
-    std::printf("ZIB1 contacts %d tiles, %d faces, %d required\n",tiles,contacts,inside);
+    std::printf("ZIB1 contacts %d tiles, %d faces, %d required, %zu heights, max delta %.6f m\n",tiles,contacts,inside,samples,worst);
 }
 
 // 存储压力夹具。使用同一张地形、实际改地网原点和正式存档协议，大小含每群文件头。

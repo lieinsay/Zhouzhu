@@ -58,6 +58,13 @@ public:
     TileKey leaf_of_chunk(int p_ci, int p_cj) const;
 };
 
+// 规则裸地接触面，行序沿 +z，起点相对于叶块西北角。高程单位为米。
+struct TileHeightField {
+    int width=0, depth=0;
+    float x=0, z=0, step=2;
+    std::vector<float> heights;
+};
+
 struct TileMesh {
     TileKey key;
     double origin_x = 0.0, origin_z = 0.0; // 块的西北角：顶点坐标相对它（远离原点时 float 也够准）
@@ -72,7 +79,8 @@ struct TileMesh {
     // 实际表面语义：岩、砂砾、草基底、林地；余量为土。仅渲染属性，不改变源数据或碰撞。
     std::vector<uint8_t> surface;
     std::vector<int32_t> indices; // 正面顺时针（Godot 约定）
-    std::vector<float> collision; // 每三个点（xyz）一个三角面；只有叶块才有
+    TileHeightField ground;
+    std::vector<float> collision; // 壳面以及开挖时按槽使用的规则地面。绝不存顺岸细分三角。
     std::vector<TerrainSample> natural_samples; // 仅为可编辑 ZIB1 叶块保留的 (64+3)^2 粗格。
     std::vector<std::array<size_t,2>> natural_top_cells; // 每个实心粗格顶面在 indices 中的起止位置。
     std::vector<TerrainRainSite> rain_sites;

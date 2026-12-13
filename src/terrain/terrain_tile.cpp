@@ -151,6 +151,26 @@ GroundColor ground_color(const WorldTerrain &p_terrain, const TerrainSample &p_s
     return { out.r * shade, out.g * shade, out.b * shade };
 }
 
+// 由连续实床的同一批测点向规则采样点插值，只交付标量高程。直接重采样
+// 解析函数在尖锐坡脚会偏离两个已绘测点间的弦；用局部坐标保住厘米级精度。
+// 物理网格步距与对角线由高度场决定，不继承河岸裁切的任何顶点索引或窄边。
+void sample_ground_plane(TileHeightField &g,const float *a,const float *b,const float *c) {
+    using namespace finite_grid;
+    const Point p{a[0],a[2]},q{b[0],b[2]},r{c[0],c[2]};
+    const double det=cross(p,q,r);
+    if (det<=1.e-14) return;
+    const int x0=std::max(0,int(std::ceil((std::min({p.x,q.x,r.x})-g.x)/g.step)));
+    const int z0=std::max(0,int(std::ceil((std::min({p.z,q.z,r.z})-g.z)/g.step)));
+    const int x1=std::min(g.width-1,int((std::max({p.x,q.x,r.x})-g.x)/g.step));
+    const int z1=std::min(g.depth-1,int((std::max({p.z,q.z,r.z})-g.z)/g.step));
+    for (int i=z0;i<=z1;++i) for (int j=x0;j<=x1;++j) {
+        const Point at{g.x+j*g.step,g.z+i*g.step};
+        const double u=cross(p,at,r),v=cross(p,q,at);
+        if (u>=0. && v>=0. && u+v<=det)
+            g.heights[size_t(i)*g.width+j]=float(a[1]+(u*(b[1]-a[1])+v*(c[1]-a[1]))/det);
+    }
+}
+
 struct Builder {
     TileMesh &mesh;
     bool collide;
@@ -177,14 +197,16 @@ struct Builder {
     void triangle(int a, int b, int c, bool p_solid) {
         if (!contact_only) mesh.indices.insert(mesh.indices.end(), { a, b, c });
         if (track_edit_slots) mesh.face_edit_slots.push_back(edit_slot);
-        if (collide && p_solid) {
-            if (track_edit_slots) mesh.collision_edit_slots.push_back(edit_slot);
-            for (int v : { a, b, c }) {
-                mesh.collision.insert(mesh.collision.end(), mesh.positions.begin() + v * 3, mesh.positions.begin() + v * 3 + 3);
-            }
-        }
+        if (collide && p_solid) contact(a,b,c);
+    }
+    void contact(int a,int b,int c) {
+        if (track_edit_slots || contact_only) mesh.collision_edit_slots.push_back(edit_slot);
+        for (int v : {a,b,c})
+            mesh.collision.insert(mesh.collision.end(),mesh.positions.begin()+v*3,mesh.positions.begin()+v*3+3);
     }
     void top_face(int a, int b, int c, bool flat) {
+        if (!collide && !mesh.ground.heights.empty())
+            sample_ground_plane(mesh.ground,&mesh.positions[a*3],&mesh.positions[b*3],&mesh.positions[c*3]);
         if (flat && !contact_only) {
             const auto p=[&](int i,int k){return double(mesh.positions[i*3+k]);};
             const double ux=p(b,0)-p(a,0), uy=p(b,1)-p(a,1), uz=p(b,2)-p(a,2);
@@ -432,7 +454,8 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
         if (!p_contact) return true;
         const double dx=mesh.origin_x+c*step-p_contact->x,dz=mesh.origin_z+r*step-p_contact->z;
         const double x=std::max({dx,-dx-step*stride,0.}),z=std::max({dz,-dz-step*stride,0.});
-        return x*x+z*z<=p_contact->radius*p_contact->radius;
+        // 高程图必须是完整矩形，含圆周接触的两侧格。底壳仍按原先的整格粒度。
+        return std::max(x,z)<=p_contact->radius;
     };
     std::shared_ptr<const IslandBodySnapshot> source_tile;
     bool crop=false;
@@ -573,6 +596,20 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
         }
     }
     const int bottom_stride = (crop || interior) ? UNDERSIDE_STRIDE : 1;
+    if (leaf && (crop || interior) && (cache_edit || p_contact) && joined_rim) {
+        int r0=N,c0=N,r1=0,c1=0;
+        for (int i=0;i<N;++i) for (int j=0;j<N;++j) if (needed(i,j)) {
+            r0=std::min(r0,i); c0=std::min(c0,j);
+            r1=std::max(r1,i+1); c1=std::max(c1,j+1);
+        }
+        if (r0>=r1 || c0>=c1) return mesh;
+        auto &field=mesh.ground;
+        field.x=float(c0*step); field.z=float(r0*step);
+        constexpr int samples=4;
+        field.step=float(step/samples);
+        field.width=(c1-c0)*samples+1; field.depth=(r1-r0)*samples+1;
+        field.heights.assign(size_t(field.width)*field.depth,std::numeric_limits<float>::quiet_NaN());
+    }
     // 画出来的岛底在节点 (i, j) 处多高：隔格铺时是所在那片的四角插值（块边上就是沿边的线性插值）
     auto rendered_bottom = [&](int i, int j) {
         if (bottom_stride == 1) {
@@ -1147,7 +1184,14 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                 const size_t first=mesh.indices.size();
                 b.edit_slot=edit_slot;
                 const bool body=has_body(at(i,j).island);
-                if((body && !body_quad(i,j)) || (!body && !watershed_quad(i,j) && !river_quad(i,j))) {
+                // 岸线、深泓和崖线只改变画面。碰撞与落地窗口共用同一规则采样；
+                // 带空洞的格网退回按 16 m 分槽的整格面，海岸外裁边由 clipped_triangle 保留。
+                if (leaf && body) {
+                    b.contact(top_id[k00],top_id[k01],top_id[k10]);
+                    b.contact(top_id[k01],top_id[k11],top_id[k10]);
+                    b.collide=false;
+                }
+                if ((body && !body_quad(i,j)) || (!body && !watershed_quad(i,j) && !river_quad(i,j))) {
                     const bool smooth=body && alluvial(at(i,j).island);
                     const bool split=body && !smooth && step<=8.;
                     // 在两种接法间比较跨对角的高差与解析法线转角（弦长）。
@@ -1169,6 +1213,7 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
                         b.top_face(top_id[k01],top_id[k11],top_id[k10],split && hard_top_face(at(i,j+1),at(i+1,j+1),at(i+1,j)));
                     }
                 }
+                b.collide=leaf;
                 b.edit_slot=-1;
                 if (cache_edit) mesh.natural_top_cells[size_t(i)*N+j]={first,mesh.indices.size()};
             }
@@ -1243,6 +1288,9 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             }
         }
     }
+    // 混合岛、海岸或无法覆盖整幅矩形的输入一律走规则双三角，不能让 NaN 进入物理。
+    if (std::any_of(mesh.ground.heights.begin(),mesh.ground.heights.end(),[](float y){return !std::isfinite(y);}))
+        mesh.ground={};
     if (cache_edit) mesh.natural_samples=std::move(s);
     return mesh;
 }

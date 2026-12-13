@@ -11,6 +11,7 @@
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/collision_shape3d.hpp>
+#include <godot_cpp/classes/height_map_shape3d.hpp>
 #include <godot_cpp/classes/concave_polygon_shape3d.hpp>
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/os.hpp>
@@ -116,6 +117,41 @@ PackedVector3Array vec3s(const std::vector<float> &p_flat) {
         w[k] = Vector3(p_flat[size_t(k) * 3], p_flat[size_t(k) * 3 + 1], p_flat[size_t(k) * 3 + 2]);
     }
     return out;
+}
+
+// 仅在主线程创建物理资源。等比缩放，避免 GodotPhysics 非均匀缩放的法线误差。
+void mount_ground(StaticBody3D *body,const TileHeightField &grid) {
+    if (grid.heights.empty()) return;
+    PackedFloat32Array samples;
+    samples.resize(int64_t(grid.heights.size()));
+    float *dst=samples.ptrw();
+    for (float y:grid.heights) *dst++=y/grid.step;
+    Ref<HeightMapShape3D> shape;
+    shape.instantiate();
+    shape->set_map_width(grid.width);
+    shape->set_map_depth(grid.depth);
+    shape->set_map_data(samples);
+    auto *collider=memnew(CollisionShape3D);
+    collider->set_shape(shape);
+    collider->set_position(Vector3(grid.x+(grid.width-1)*grid.step*.5f,0,grid.z+(grid.depth-1)*grid.step*.5f));
+    collider->set_scale(Vector3(1,1,1)*grid.step);
+    body->add_child(collider);
+}
+
+// 高程图与底壳同属一个 StaticBody。只有带洞叶块才取回整格的碰撞面。
+void natural_contacts(TileArrays &out,const TileMesh &m) {
+    if (m.ground.heights.empty()) {
+        out.face_parts.push_back(vec3s(m.collision));
+    } else {
+        out.ground=m.ground;
+        std::vector<float> shell;
+        for (size_t i=0;i<m.collision_edit_slots.size();++i) if (m.collision_edit_slots[i]<0) {
+            const auto *f=m.collision.data()+9*i;
+            shell.insert(shell.end(),f,f+9);
+        }
+        out.face_parts.push_back(vec3s(shell));
+    }
+    out.face_part_slots.push_back(-1);
 }
 
 PackedInt32Array int32s(const std::vector<int32_t> &p_values) {
@@ -1461,7 +1497,7 @@ JobPool::Work GroupWorld::tile_job(const TileKey &p_key,bool p_parallel_body,Til
                 out->origin_x=contact.origin_x;
                 out->origin_z=contact.origin_z;
                 out->contact_only=true;
-                out->face_parts.push_back(vec3s(contact.collision));
+                natural_contacts(*out,contact);
                 return out;
             }
         }
@@ -1509,11 +1545,7 @@ JobPool::Work GroupWorld::tile_job(const TileKey &p_key,bool p_parallel_body,Til
         out->indices = int32s(mask ? masked_indices : m.indices);
         // 碰撞按生成的先后切段（一行行生成的，相邻的三角面挨着：每段是一条带子）
         if (out->natural && holes.empty()) {
-            // 天然叶块的全部面共用一个 BVH，顶面、底壳及原始绕序都保留。
-            if (!m.collision.empty()) {
-                out->face_parts.push_back(vec3s(m.collision));
-                out->face_part_slots.push_back(-1);
-            }
+            if (!m.collision.empty()) natural_contacts(*out,m);
             return out;
         }
         if (out->natural) {
@@ -1656,6 +1688,7 @@ void GroupWorld::adopt(std::unique_ptr<TileArrays> p_tile) {
             tile.body = memnew(StaticBody3D);
             // 邻群的地面块照样建碰撞体，只是撤出物理（DISABLE_MODE_REMOVE）：换锚成了锚群时不用重建
             tile.body->set_process_mode(physics_on && !landing_bodies.count(key) ? PROCESS_MODE_INHERIT : PROCESS_MODE_DISABLED);
+            mount_ground(tile.body,m.ground);
             root->add_child(tile.body);
             tile.parts_left = int(m.face_parts.size());
             for (size_t i=0;i<m.face_parts.size();++i) {
@@ -1682,6 +1715,7 @@ void GroupWorld::mount_landing(const TileArrays &p_data) {
     body->set_name(vformat("Landing_%d_%d",p_data.key.ix,p_data.key.iz));
     body->set_position(Vector3(real_t(p_data.origin_x),0,real_t(p_data.origin_z)));
     body->set_process_mode(physics_on ? PROCESS_MODE_INHERIT : PROCESS_MODE_DISABLED);
+    mount_ground(body,p_data.ground);
     Ref<ConcavePolygonShape3D> shape=p_data.landing_shape;
     if (shape.is_null()) {
         shape.instantiate();
