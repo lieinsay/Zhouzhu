@@ -136,6 +136,28 @@ def dry_bank(body, states, origin, point, radii, height=None, max_slope=10., acr
     return None
 
 
+def find_peninsula(body, state, lid, candidates):
+    """用同一湖三侧有水、后方有陆的约束复核实际岸线。"""
+    def depth(x, z):
+        return body.evaluate_water_at(x, z, state)["signed_depth_m"]
+
+    def lake_at(x, z):
+        s = body.sample_surface(x, z)
+        return (s["land"] and s["lake_id"] == lid and
+                s["lake_basin_w"] >= s["chan_valley_w"] and depth(x, z) >= .08)
+
+    for a, b in candidates:
+        if not body.sample_surface(a, b)["land"] or depth(a, b) > -.15:
+            continue
+        for d in (8., 16., 24., 40., 64.):
+            for i in range(8):
+                dx, dz = d*math.cos(i*math.pi/4), d*math.sin(i*math.pi/4)
+                if (lake_at(a+dx, b+dz) and lake_at(a-dz, b+dx) and lake_at(a+dz, b-dx)
+                        and body.sample_surface(a-dx, b-dz)["land"] and depth(a-dx, b-dz) < -.1):
+                    return [a, b]
+    return None
+
+
 def select_points(body, states, neighbor, origin):
     from audit_body3d import thalweg_samples
 
@@ -215,27 +237,10 @@ def select_points(body, states, neighbor, origin):
         lp = max(centers, key=lambda p: wet(*p)["depth_m"])
         if wet(*lp)["depth_m"] <= .5:
             continue
-        peninsula = None
         shore = lake["shoreline"][::max(1, len(lake["shoreline"])//160)]
         shore_points = ((a, b) for xz in shore for a, b in [
             tuple(map(float, xz)), *scan_around(*map(float, xz), (3, 8, 16, 24, 40), 8)])
-        for a, b in shore_points:
-            if not body.sample_surface(a, b)["land"] or wet(a, b)["signed_depth_m"] > -.15:
-                continue
-            for d in (8., 16., 24., 40., 64.):
-                for i in range(8):
-                    tx, tz = math.cos(i*math.pi/4), math.sin(i*math.pi/4)
-                    if not (lake_at(a+d*tx,b+d*tz,lid) and lake_at(a-d*tz,b+d*tx,lid)
-                            and lake_at(a+d*tz,b-d*tx,lid)):
-                        continue
-                    back = body.sample_surface(a-d*tx,b-d*tz)
-                    if back["land"] and wet(a-d*tx,b-d*tz)["signed_depth_m"] < -.1:
-                        peninsula = [a,b]
-                        break
-                if peninsula:
-                    break
-            if peninsula:
-                break
+        peninsula = find_peninsula(body, rain, lid, shore_points)
         if peninsula:
             # 测点在同一湖的湿岸内侧。湖湾过浅时沿湖心到岸实测，
             # 不强行把 0.5 m 深度点和半岛挤在同一个岸段。
@@ -523,7 +528,19 @@ def main():
             y = body.sample_surface(old["x"], old["z"])["ground_y"]
             if dict(old, natural_bed=y) != current:
                 raise ValueError("独立样板必须沿用原世界坐标与岸边机位，并核对现床高")
-        probes = interaction_probes(body, states, neighbor, origin, stations, prior["probes"]["peninsula"])
+        old_tip = prior["probes"]["peninsula"]
+        probes = interaction_probes(body, states, neighbor, origin, stations, old_tip)
+        if args.phase6:
+            lake = stations[1]
+            lid = body.sample_surface(lake["x"], lake["z"])["lake_id"]
+            tip = find_peninsula(body, states[85], lid,
+                                 [old_tip, *scan_around(*old_tip, range(2, 129, 2), 48)])
+            if tip is None:
+                raise ValueError("原湖岸附近找不到三面环水、背后接陆的干半岛")
+            probes["peninsula"] = tip
+            former = body.evaluate_water_at(*old_tip, states[85])
+            if former["depth_m"] > 0.:
+                probes["former_tip"] = dict(xz=old_tip, depth_m=former["depth_m"])
     elif args.reuse_stations:
         prior = json.loads((output / "terrain_review.json").read_bytes())
         if (prior["source_sha256"] != hashlib.sha256(raw).hexdigest() or

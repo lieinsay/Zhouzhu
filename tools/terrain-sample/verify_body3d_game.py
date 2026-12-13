@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 
-from prepare_body3d_game import PHASE1, PHASE2, PHASE4, PHASE5, ROOT, WORK
+from prepare_body3d_game import PHASE1, PHASE2, PHASE4, PHASE5, PHASE6, ROOT, WORK
 
 
 def status_seed42():
@@ -42,7 +42,26 @@ def verify_calendar(data, work=WORK):
         raise ValueError("网页与游戏样板的岛体或天气不一致")
     body, _ = _core.IslandBody3D.deserialize_zib1(raw)
     points = registered_points(info["entry"], body, info["zib_path"])
-    if points != survey["points"]:
+    if work == PHASE6:
+        # 原站位、世界坐标和固定相机仍须相同。制包只允许在原落点被淹时
+        # 就近寻找干岸，重新核对整个验收序列，不能仅凭开局干燥放行。
+        moves = []
+        for src, dst in zip(points, survey["points"], strict=True):
+            old, new = src["standing_offset_m"], dst["standing_offset_m"]
+            if dict(src, standing_offset_m=new) != dst or math.dist(old, new) > 32.00001:
+                raise ValueError("测点、相机或跨日落脚范围错误")
+            if old != new:
+                moves.append((src, old, new))
+        if moves:
+            times = [(day, 27000.) for day in (72, 85, 86, 87, 94, 177, 178)] + [(85, 35400.)]
+            moments = [water_at_date(ctx, info, body, 6068, 0, d, t)[0] for d, t in times]
+            for src, old, new in moves:
+                def wet(offset):
+                    x, z = src["x"] + offset[0], src["z"] + offset[1]
+                    return any(body.evaluate_water_at(x, z, wm)["depth_m"] > 0. for wm in moments)
+                if not wet(old) or wet(new):
+                    raise ValueError("落脚修正与源水情不符")
+    elif points != survey["points"]:
         raise ValueError("网页与游戏样板的登记测点不同")
     readings = [(points[0], row) for row in data["sequence"] + data["calendar"]]
     readings.extend((points[3], row) for row in data["inlet"])
@@ -96,12 +115,13 @@ def main():
     parser.add_argument("--output-dir", type=Path, help="只写此目录，保留原样板的日志与报告")
     parser.add_argument("--landings-only", action="store_true", help="只测首次进场及四站瞬移，独立于完整验收报告")
     stages = parser.add_mutually_exclusive_group()
+    stages.add_argument("--phase6", action="store_true", help="验收湖口与宽深河湖独立样板")
     stages.add_argument("--phase5", action="store_true", help="验收精修阶段一分页包和近岸画面")
     stages.add_argument("--phase4", action="store_true", help="验收阶段四分块读包与瞬移")
     stages.add_argument("--phase2", action="store_true", help="验收阶段二独立样板，报告单独存放")
     stages.add_argument("--phase1", action="store_true", help="验收阶段一独立样板，报告单独存放")
     args = parser.parse_args()
-    work = PHASE5 if args.phase5 else PHASE4 if args.phase4 else PHASE2 if args.phase2 else PHASE1 if args.phase1 else WORK
+    work = PHASE6 if args.phase6 else PHASE5 if args.phase5 else PHASE4 if args.phase4 else PHASE2 if args.phase2 else PHASE1 if args.phase1 else WORK
     output = work / "game/groups/6068"
     if os.name == "nt":
         import ctypes

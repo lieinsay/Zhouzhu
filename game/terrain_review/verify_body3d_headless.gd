@@ -380,6 +380,12 @@ func run() -> void:
 		if i==1 and not timed_only:
 			results.peninsula_has_water_mesh=water_mesh_covers(probes.peninsula)
 			check(not results.peninsula_has_water_mesh,"非凸湖湾的干半岛上有水面三角形")
+			if probes.has("former_tip"):
+				var tip := water(probes.former_tip.xz)
+				tip.mesh = water_mesh_covers(probes.former_tip.xz)
+				results.former_tip = tip
+				check(tip.mesh and tip.wet and absf(tip.depth - probes.former_tip.depth_m) < .001,
+					"旧半岛尖端与新湖岸水深或实挂水面不符")
 		var source_error: float = abs(reading.get("bed", INF) - float(p.natural_bed))
 		check(source_error < .001, "第 %d 站床高与 C++ 原生采样不符" % (i+1))
 		check(not dry_foot.get("wet", true), "第 %d 站落脚点不是干地" % (i+1))
