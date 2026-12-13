@@ -182,7 +182,8 @@ void preflight_zib1(const std::vector<uint8_t>& payload,int node,int island,uint
     }
     if (r.remaining()) {
         const auto tag=r.read<uint32_t>();
-        const bool packed=tag==isl::ContinuousLake::packed_lake_cache_archive_tag;
+        const bool packed=tag==isl::ContinuousLake::packed_lake_cache_archive_tag ||
+                          tag==isl::ContinuousLake::solution_cache_tag;
         const bool cached=packed || tag==isl::ContinuousLake::lake_cache_archive_tag;
         if (!cached && tag!=isl::ContinuousLake::basin_archive_tag)
             throw std::invalid_argument("ZIB1 湖盆拓扑记录标记无效");
@@ -275,8 +276,15 @@ using WaterTriangles=std::vector<IslandWaterVertex>;
 
 void emit_water_triangle(const std::array<WaterVertex,3> &tri,double x0,double z0,WaterTriangles &out) {
     const auto draw=[&](const WaterVertex &v) {
-        return IslandWaterVertex{float(v.x-x0),float(v.stage),float(v.z-z0),float(v.gx),float(v.gz),
-            float(v.current.vx),float(v.current.vz),float(v.blend),float(std::max(0.,v.depth))};
+        // 共边插值后再量化。若静水权重已舍入为 1，与它一起提交的流速及梯度也须为零。
+        const float blend=float(v.blend);
+        const bool still=blend==1.f;
+        // 裁切与插值始终用原始双精度水柱。只在提交顶点时将量化后与床面
+        // 同高的点登记为岸线，避免在二分前改变湿区拓扑。
+        const float depth=float(v.stage)==float(v.bed) ? 0.f : float(std::max(0.,v.depth));
+        return IslandWaterVertex{float(v.x-x0),float(v.stage),float(v.z-z0),
+            still ? 0.f : float(v.gx),still ? 0.f : float(v.gz),
+            still ? 0.f : float(v.current.vx),still ? 0.f : float(v.current.vz),blend,depth};
     };
     const auto a=draw(tri[0]),b=draw(tri[1]),c=draw(tri[2]);
     // 裁剪交点投到 GPU 精度后可能重合。
@@ -405,12 +413,13 @@ IslandBodyWaterReading island_body_water_at(const IslandBodySnapshot &s,double x
         const isl::ContinuousSurfaceSample &sf,double bed) {
     if (!sf.land) return {};
     int32_t wet_lake=-1;
-    const auto [stage,signed_depth]=s.body->evaluate_continuous_water(x,z,sf,s.water,&wet_lake,bed);
+    double current=1.;
+    const auto [stage,signed_depth]=s.body->evaluate_continuous_water(x,z,sf,s.water,&wet_lake,bed,false,nullptr,&current);
     // 无源时 -25 是协议哨兵，不是可被挖掘接触到的水位。
     if (signed_depth==-25. && stage==sf.ground_y-25.) return {};
     const double depth=stage-bed;
     // 源求解器已按分水梁、实床和当刻水位判定连通。淹没的谷地依然可以是湖湾。
-    return {stage,std::max(0.,depth),depth,true,depth>0. ? wet_lake : -1};
+    return {stage,std::max(0.,depth),depth,true,depth>0. ? wet_lake : -1,current};
 }
 
 bool island_body_may_be_wet(const IslandBodySnapshot &s,double x,double z,double bed) {
@@ -459,6 +468,7 @@ static IslandBodyCurrent sample_current(const IslandBodySnapshot &s,const isl::C
             blend=submerged*submerged*(3.-2.*submerged);
         }
     }
+    blend=1.-water.throat_river_w*(1.-blend);
     if (vertex) {
         const auto slope=[&](size_t j) {
             const size_t a=j ? j-1 : j,b=std::min(j+1,st.size()-1);

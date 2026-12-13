@@ -1,6 +1,7 @@
 std::string island_body_review_folder() {
     const std::string root=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068";
     const std::string suffix="/game/groups/6068/";
+    if (std::filesystem::exists(root+"-phase6"+suffix+"watershed/island-1.zib")) return root+"-phase6"+suffix;
     if (std::filesystem::exists(root+"-phase5"+suffix+"watershed/island-1.zib")) return root+"-phase5"+suffix;
     if (std::filesystem::exists(root+"-phase2"+suffix+"watershed/island-1.zib")) return root+"-phase2"+suffix;
     return root+"-phase1"+suffix;
@@ -70,7 +71,7 @@ void test_island_body_connections() {
         auto snapshot=solve_island_body_snapshot(body,weather,day+.3125);
         terrain.set_island_body(1,snapshot);
         const auto sources=terrain.island_body_sources();
-        size_t tested=0,dry=0,missing=0,overlap=0,paired=0;
+        size_t tested=0,dry=0,missing=0,overlap=0,paired=0,still=0,spikes=0,transition=0;
         double longest=0.,worst=0.;
         // 只比较两侧分块都在本次路径内的共享边，包含高程、流速、混合、深度和梯度。
         std::set<std::array<float,19>> boundary;
@@ -104,6 +105,15 @@ void test_island_body_connections() {
                 ++tested;
                 const auto sf=body->sample_hydraulic_surface(p.x,p.z);
                 const auto water=island_body_water_at(*snapshot,p.x,p.z,sf,sf.ground_y);
+                if (water.depth>0. && sf.reach_id>=0) {
+                    const auto &r=body->reaches[sf.reach_id];
+                    const bool approach=r.from_lake>=0 && sf.reach_s_m<=body->lakes[r.from_lake].outlet_crest_s_m;
+                    if (water.lake>=0 || approach) {
+                        const auto v=island_body_current(*snapshot,sf,water);
+                        ++still;
+                        spikes+=water.throat_river_w!=0. || v.vx!=0. || v.vz!=0.;
+                    } else if (water.throat_river_w>0. && water.throat_river_w<1.) ++transition;
+                }
                 const double x=p.x-512.*col,z=p.z-512.*row;
                 int hits=0;
                 double level=0.;
@@ -131,6 +141,8 @@ void test_island_body_connections() {
         }
         std::printf("  第 %d 天 %zu 点，源干 %zu、缺 %zu、重叠 %zu，跨块共边 %zu、不匹配 %zu，最长边 %.4f m，最大水位差 %.5f m\n",
             day,tested,dry,missing,overlap,paired,boundary.size(),longest,worst);
+        std::printf("  静水 %zu 点，错误流速 %zu，过槛渐变 %zu 点\n",still,spikes,transition);
+        check(still && !spikes && transition,"游戏测线槛前静水无流速，槛后有连续过渡");
         check(tested>0 && dry==0 && !missing && !overlap,"主河、河湖口和湖心路径逐点单层连续覆盖");
         check(paired && boundary.empty() && longest<=8.,"跨块共享边和属性一致，无长水片");
     }

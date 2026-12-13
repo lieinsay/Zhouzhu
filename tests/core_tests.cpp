@@ -8534,10 +8534,19 @@ void test_island_body_view() {
     size_t trees=0;
     const auto days=std::array<const IslandBodySnapshot *,4>{dry.get(),wet.get(),recession.get(),peak.get()};
     std::array<size_t,4> submerged{};
-    check(body->lakes.size()>29 && peak->water.lake_stage_m[29]>body->lakes[29].level_curve_m.back()+.15 &&
-        std::equal(peak->water.lake_stage_m.begin(),peak->water.lake_stage_m.end(),
-            wet->natural_lake_flood.lake_stage_m.begin(),[](double stage,double ceiling){return stage<=ceiling;}),
-        "第 177 天湖泊超越旧禁种水位，全年求解上界覆盖实测洪峰");
+    // 宽堰降低了超溢水头。用全湖实际涨水和禁种上界复核，保留旧窄堰越过库容表的测试。
+    double peak_head=0.,past_curve=0.;
+    bool covered=true;
+    for (const auto &lake:body->lakes) {
+        const double stage=peak->water.lake_stage_m[lake.id];
+        const double ceiling=wet->natural_lake_flood.lake_stage_m[lake.id];
+        covered &= stage<=ceiling && lake.level_curve_m.back()<ceiling;
+        peak_head=std::max(peak_head,stage-lake.spill_m);
+        past_curve=std::max(past_curve,stage-lake.level_curve_m.back());
+    }
+    std::printf("  第 177 天末最大溢流水头 %.4f m，禁种上界覆盖 %d\n",peak_head,int(covered));
+    check(covered && peak_head>0. && (body->solution_bed || past_curve>.15),
+        "全年禁种上界高于库容表并覆盖全部实测洪峰，旧窄堰样板还要越过库容表");
     const WorldGround real_ground(t,0,0);
     scatter_baseline.reserve(scatter_keys.size());
     for (const auto &entry:scatter_keys) {
