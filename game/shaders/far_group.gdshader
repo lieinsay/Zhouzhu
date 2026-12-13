@@ -10,6 +10,7 @@ global uniform float planet_cloud_top_y;
 render_mode cull_back, specular_schlick_ggx, world_vertex_coords;
 
 #include "res://shaders/weather.gdshaderinc"
+#include "res://shaders/cliff_strata.gdshaderinc"
 #include "res://shaders/planet_curve.gdshaderinc"
 
 uniform vec3 straw : source_color = vec3(0.62, 0.55, 0.34);
@@ -22,12 +23,15 @@ instance uniform vec4 season_lines = vec4(100000.0, 100000.0, 0.0, 1.0);
 
 varying vec4 v_season;
 varying float v_alt;
+varying vec2 v_group_xz;
 varying float v_top;
 varying float v_up;
 
 void vertex() {
 	v_season = CUSTOM0;
 	v_alt = UV.x;
+	// 压远前取群内坐标，换锚和平移相机时层纹仍贴着同一片岩面。
+	v_group_xz = (transpose(mat3(MODEL_MATRIX)) * (VERTEX - MODEL_MATRIX[3].xyz)).xz;
 	v_top = UV.y;
 	v_up = (transpose(mat3(MODEL_MATRIX)) * NORMAL).y; // 群的切平面里的朝上（弯过的倾斜只有零点几度）
 	COLOR.rgb = wx_srgb_to_linear(COLOR.rgb);
@@ -43,6 +47,11 @@ void fragment() {
 		discard;
 	}
 	vec3 base = COLOR.rgb;
+	float footprint = fwidth(v_alt);
+	if (v_top < 0.5) {
+		vec3 axis = normalize(mat3(VIEW_MATRIX) * MODEL_MATRIX[1].xyz);
+		cliff_strata(vec3(v_group_xz.x, v_alt, v_group_xz.y), v_up, footprint, axis, base, NORMAL);
+	}
 	float herb = v_season.r;
 	float field = v_season.g;
 	float shrub = v_season.b;

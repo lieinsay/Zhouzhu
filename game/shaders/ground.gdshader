@@ -10,6 +10,7 @@ shader_type spatial;
 render_mode cull_back, specular_schlick_ggx, world_vertex_coords;
 
 #include "res://shaders/weather.gdshaderinc"
+#include "res://shaders/cliff_strata.gdshaderinc"
 #include "res://shaders/shore_contact.gdshaderinc"
 #include "res://shaders/planet_curve.gdshaderinc"
 #include "res://shaders/ground_detail.gdshaderinc"
@@ -191,6 +192,19 @@ void fragment() {
 			float grit = (wx_value(ground_q * 38.4) - 0.5) * (1.0 - smoothstep(0.006, 0.028, pixel));
 			base *= 1.0 + 0.30 * grit;
 			relief += (soil - 0.5) * 0.008 + (blade - 0.5) * mix(0.003, 0.011, grassland) + grit * 0.002;
+		}
+	}
+	// 同群的远岛走地块材质。只让远处的临空岩壁和底壳与邻群低模共用层理。
+	if (up.y < 0.1 && v_surface.r > 0.99 && v_bank.y < 0.5) {
+		float far_rock = smoothstep(350.0, 1400.0, distance(v_world, CAMERA_POSITION_WORLD))
+			* (1.0 - smoothstep(0.0, 0.1, up.y));
+		if (far_rock > 0.0) {
+			vec3 axis = transpose(mat3(wx_group_inv)) * vec3(0.0, 1.0, 0.0);
+			axis = mat3(VIEW_MATRIX) * planet_visual_normal(v_world, axis);
+			vec3 rock = base, rock_normal = NORMAL;
+			cliff_strata(v_group, up.y, footprint.y, axis, rock, rock_normal);
+			base = mix(base, rock, far_rock);
+			NORMAL = normalize(mix(NORMAL, rock_normal, far_rock));
 		}
 	}
 	// 雪层覆盖岩面、沉积带和上部岸草。
