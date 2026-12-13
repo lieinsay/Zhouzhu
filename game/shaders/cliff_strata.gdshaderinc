@@ -8,9 +8,9 @@ void cliff_strata(vec3 p, float up, float footprint, vec3 axis, inout vec3 base,
 	float flank = smoothstep(-0.92, -0.40, up);
 	float tone = 0.54 * (beds - 0.5) * (1.0 - smoothstep(16.0, 64.0, footprint))
 		+ 0.24 * (fine - 0.5) * (1.0 - smoothstep(5.0, 20.0, footprint));
-	base = mix(base, vec3(0.094, 0.077, 0.066), 0.89 * flank);
+	base = mix(base, vec3(0.094, 0.077, 0.066), 0.95 * flank);
 	base *= 0.90 + 0.20 * fold + tone * mix(0.38, 1.0, flank);
 	// 柔化低模在崖脚重复顶点处跳变的受光法线，深部沿用原法线。
 	vec3 tangent = normal - dot(normal, axis) * axis;
-	normal = normalize(mix(normal, tangent - axis * (0.28 + 0.28 * fold), 0.96 * flank));
+	normal = normalize(mix(normal, tangent - axis * (0.50 + 0.30 * fold), 0.96 * flank));
 }
