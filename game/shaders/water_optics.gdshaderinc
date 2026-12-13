@@ -5,7 +5,12 @@
 // 每米衰减与散射色是「淡水」色类的轻量预设（复核稿 X8：色类附吸收色与清度级），不是实测水质。
 uniform sampler2D water_screen : hint_screen_texture, filter_linear;
 uniform sampler2D water_depth : hint_depth_texture, filter_nearest;
+#ifdef ISLAND_FRESHWATER
+// 连续实床的淡水预设。红光先衰减，其次是绿光；薄水层仍以底色为主。
+uniform vec3 water_absorb = vec3(0.52, 0.23, 0.125);
+#else
 uniform vec3 water_absorb = vec3(0.42, 0.15, 0.10);
+#endif
 uniform vec3 water_scatter : source_color = vec3(0.09, 0.24, 0.27);
 global uniform float water_time;
 
@@ -26,6 +31,18 @@ vec4 water_transmit(vec2 p_uv, vec3 p_vertex, mat4 p_inv_projection, mat4 p_inv_
 	return vec4(exp(-water_absorb * path), vertical);
 }
 
+#ifdef ISLAND_FRESHWATER
+// 透底用实际视线光程，散射还受从水面向下的入射光衰减控制。
+// 取实测水柱和场景交点垂差的较小值，防止掠岸长光程把薄水染成深潭。
+vec3 freshwater_scatter(float column) {
+	vec2 lost = vec2(1.0) - exp(-water_absorb.rg * column);
+	vec3 green = vec3(0.009, 0.135, 0.122);
+	vec3 blue = vec3(0.006, 0.051, 0.153);
+	vec3 volume = mix(green, blue, smoothstep(0.34, 0.76, lost.g));
+	return mix(water_scatter, volume, smoothstep(0.16, 0.64, lost.r));
+}
+#endif
+
 // Two separately transformed float surfaces cannot be reliably ordered within
 // their world/view coordinate precision. Fade that contact on every water path.
 float water_contact_visibility(float gap, float world_scale, vec3 view_pos) {
@@ -35,12 +52,16 @@ float water_contact_visibility(float gap, float world_scale, vec3 view_pos) {
 
 // The alpha blend already transmits the common part of all three channels.
 // Add only the coloured remainder of the scene and the water's own scattering.
-void water_surface(vec3 transmission, vec2 uv, float fresnel, out vec3 albedo, out vec3 emission, out float opacity) {
+void water_surface(vec3 transmission, vec2 uv, float fresnel, vec3 scatter, out vec3 albedo, out vec3 emission, out float opacity) {
 	float through = min(transmission.r, min(transmission.g, transmission.b));
 	float keep = 1.0 - fresnel;
 	opacity = max(0.000001, 1.0 - keep * through);
-	albedo = keep * water_scatter * (vec3(1.0) - transmission) / opacity;
+	albedo = keep * scatter * (vec3(1.0) - transmission) / opacity;
 	emission = keep * textureLod(water_screen, uv, 0.0).rgb * (transmission - vec3(through)) / opacity;
+}
+
+void water_surface(vec3 transmission, vec2 uv, float fresnel, out vec3 albedo, out vec3 emission, out float opacity) {
+	water_surface(transmission, uv, fresnel, water_scatter, albedo, emission, opacity);
 }
 
 // 切线空间的水纹（NORMAL_MAP）：x 顺着切线（河是顺水方向），y 横着；p_phase 已乘过流速。

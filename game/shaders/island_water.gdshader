@@ -6,6 +6,7 @@ render_mode blend_mix, cull_back, depth_draw_always, specular_schlick_ggx;
 #include "res://shaders/weather.gdshaderinc"
 #include "res://shaders/shore_contact.gdshaderinc"
 #include "res://shaders/planet_curve.gdshaderinc"
+#define ISLAND_FRESHWATER
 #include "res://shaders/water_optics.gdshaderinc"
 
 uniform vec3 ice_color : source_color = vec3(0.80, 0.87, 0.92);
@@ -87,15 +88,13 @@ void fragment() {
 	vec2 slope = mix(ra, rb, abs(2.0 * a - 1.0)) * mix(0.38, 1.0, motion) * shallow * (1.0 - v_ice);
 	NORMAL_MAP = water_finite_ripple(slope, depth);
 
-	// 近岸斜视的光程仍取真实场景交点。浅滩透出泥沙卵石，深潭用水柱散射补入青碧色。
+	// 屏幕透射和接触边沿沿用同一条真实视线。
 	vec3 albedo;
 	vec3 emission;
 	float opacity;
 	vec3 transmit = trans.rgb;
 	float fresnel = water_fresnel(NORMAL, VIEW);
-	water_surface(transmit, SCREEN_UV, fresnel, albedo, emission, opacity);
-	vec3 deep = (1.0 - fresnel) * vec3(0.009, 0.132, 0.120) * (vec3(1.0) - transmit) / opacity;
-	albedo = mix(albedo, deep, smoothstep(0.3, 3.8, depth));
+	water_surface(transmit, SCREEN_UV, fresnel, freshwater_scatter(depth), albedo, emission, opacity);
 	ALBEDO = mix(albedo, ice_color, v_ice);
 	EMISSION = emission * (1.0 - v_ice);
 	ALPHA = mix(opacity, 1.0, v_ice) * visibility;
