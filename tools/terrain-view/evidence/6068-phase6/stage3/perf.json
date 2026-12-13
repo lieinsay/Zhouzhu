@@ -1,0 +1,446 @@
+{
+  "cpu": {
+    "device": "headless",
+    "raw": "profile/comparable/cpu.json",
+    "warnings": 0,
+    "frames": 5464,
+    "cases": {
+      "day85_station1": {
+        "n": 120,
+        "steady": true,
+        "mean_ms": 1.41970833333333,
+        "p95_ms": 1.987,
+        "max_ms": 2.561,
+        "over25": 0,
+        "village_max_ms": 0.082,
+        "weather": "大雨",
+        "depth_m": 4.80960369039917
+      },
+      "day85_station1_switch": {
+        "n": 3039,
+        "steady": false,
+        "mean_ms": 1.50844587035209,
+        "p95_ms": 2.59,
+        "max_ms": 10.887,
+        "over25": 0,
+        "village_max_ms": 1.762
+      },
+      "day85_station4": {
+        "n": 120,
+        "steady": true,
+        "mean_ms": 1.21798333333333,
+        "p95_ms": 1.794,
+        "max_ms": 2.392,
+        "over25": 0,
+        "village_max_ms": 0.052,
+        "weather": "大雨",
+        "depth_m": 1.39993519626955
+      },
+      "day85_station4_switch": {
+        "n": 1345,
+        "steady": false,
+        "mean_ms": 1.31434646840149,
+        "p95_ms": 2.27,
+        "max_ms": 8.159,
+        "over25": 0,
+        "village_max_ms": 0.169
+      },
+      "switch_1": {
+        "n": 120,
+        "steady": false,
+        "mean_ms": 1.42036666666667,
+        "p95_ms": 2.768,
+        "max_ms": 5.522,
+        "over25": 0,
+        "village_max_ms": 0.024
+      },
+      "switch_2": {
+        "n": 120,
+        "steady": false,
+        "mean_ms": 1.27585,
+        "p95_ms": 1.784,
+        "max_ms": 13.48,
+        "over25": 0,
+        "village_max_ms": 0.081
+      },
+      "switch_3": {
+        "n": 120,
+        "steady": false,
+        "mean_ms": 1.134825,
+        "p95_ms": 1.769,
+        "max_ms": 4.95,
+        "over25": 0,
+        "village_max_ms": 0.006
+      },
+      "switch_4": {
+        "n": 120,
+        "steady": false,
+        "mean_ms": 1.223425,
+        "p95_ms": 2.447,
+        "max_ms": 4.433,
+        "over25": 0,
+        "village_max_ms": 0.008
+      },
+      "walk": {
+        "n": 360,
+        "steady": false,
+        "mean_ms": 2.01691666666667,
+        "p95_ms": 3.366,
+        "max_ms": 4.024,
+        "over25": 0,
+        "village_max_ms": 0.007
+      }
+    },
+    "pass_sum_mismatches": 0
+  },
+  "gpu": {
+    "device": "NVIDIA GeForce RTX 4080",
+    "raw": "profile/comparable/gpu.json",
+    "warnings": 1,
+    "frames": 3030,
+    "cases": {
+      "day85_station1": {
+        "n": 120,
+        "steady": true,
+        "mean_ms": 4.85755,
+        "p95_ms": 7.754,
+        "max_ms": 10.456,
+        "over25": 0,
+        "village_max_ms": 0.072,
+        "weather": "大雨",
+        "depth_m": 4.80960369039917,
+        "camera": "(23200.6, 1127.587, -34793.73)",
+        "frame": "profile/comparable/day85_station1.png",
+        "frame_sha256": "8fa780017b0ff4533222331e23148d56b1f84b120808430cdd4a7d687c67a7bd",
+        "fps": 205.865096602197,
+        "gpu_p95_ms": 6.43900012969971,
+        "max_primitives": 3118454,
+        "max_calls": 461
+      },
+      "day85_station1_switch": {
+        "n": 1159,
+        "steady": false,
+        "mean_ms": 3.53750733390854,
+        "p95_ms": 7.358,
+        "max_ms": 17.039,
+        "over25": 0,
+        "village_max_ms": 1.589,
+        "fps": 282.684926308015,
+        "gpu_p95_ms": 6.16300010681152,
+        "max_primitives": 4178837,
+        "max_calls": 461
+      },
+      "day85_station4": {
+        "n": 120,
+        "steady": true,
+        "mean_ms": 3.53374166666667,
+        "p95_ms": 6.701,
+        "max_ms": 6.936,
+        "over25": 0,
+        "village_max_ms": 0.097,
+        "weather": "大雨",
+        "depth_m": 1.39993519626955,
+        "camera": "(23559.22, 1129.677, -34518.57)",
+        "frame": "profile/comparable/day85_station4.png",
+        "frame_sha256": "6533fe9dd3c6b5e0baeb397c6a8a946c23370cce047ea85ea856b4db8916e08f",
+        "fps": 282.986164334782,
+        "gpu_p95_ms": 5.69399976730347,
+        "max_primitives": 2624446,
+        "max_calls": 408
+      },
+      "day85_station4_switch": {
+        "n": 403,
+        "steady": false,
+        "mean_ms": 4.00817121588089,
+        "p95_ms": 7.131,
+        "max_ms": 11.066,
+        "over25": 0,
+        "village_max_ms": 0.09,
+        "fps": 249.490340142624,
+        "gpu_p95_ms": 5.88899993896484,
+        "max_primitives": 3153516,
+        "max_calls": 461
+      },
+      "day94_station1": {
+        "n": 120,
+        "steady": true,
+        "mean_ms": 5.09549166666667,
+        "p95_ms": 7.81,
+        "max_ms": 8.344,
+        "over25": 0,
+        "village_max_ms": 0.081,
+        "weather": "多云",
+        "depth_m": 4.7439088330957,
+        "camera": "(23200.6, 1127.587, -34793.73)",
+        "frame": "profile/comparable/day94_station1.png",
+        "frame_sha256": "31199fc4ce8361c60a75f82975fd039c4b2485b73a567112027ce7e9b1eccd50",
+        "fps": 196.251915500467,
+        "gpu_p95_ms": 6.49900007247925,
+        "max_primitives": 3216141,
+        "max_calls": 472
+      },
+      "day94_station1_switch": {
+        "n": 753,
+        "steady": false,
+        "mean_ms": 5.12483532536521,
+        "p95_ms": 7.926,
+        "max_ms": 14.196,
+        "over25": 0,
+        "village_max_ms": 0.088,
+        "fps": 195.128221008494,
+        "gpu_p95_ms": 6.47700023651123,
+        "max_primitives": 3680801,
+        "max_calls": 514
+      },
+      "day94_station4": {
+        "n": 120,
+        "steady": true,
+        "mean_ms": 3.702175,
+        "p95_ms": 6.929,
+        "max_ms": 7.213,
+        "over25": 0,
+        "village_max_ms": 0.072,
+        "weather": "多云",
+        "depth_m": 1.36638145698043,
+        "camera": "(23559.22, 1129.677, -34518.57)",
+        "frame": "profile/comparable/day94_station4.png",
+        "frame_sha256": "bda57124551ebac8a719c8fd0d4d9ff0ca7537de98e636e8f193c90ec75db1df",
+        "fps": 270.111488516885,
+        "gpu_p95_ms": 5.84200000762939,
+        "max_primitives": 2575638,
+        "max_calls": 391
+      },
+      "day94_station4_switch": {
+        "n": 235,
+        "steady": false,
+        "mean_ms": 4.07205957446809,
+        "p95_ms": 7.208,
+        "max_ms": 12.074,
+        "over25": 0,
+        "village_max_ms": 0.077,
+        "fps": 245.57597493662,
+        "gpu_p95_ms": 6.06500005722046,
+        "max_primitives": 3216141,
+        "max_calls": 472
+      }
+    },
+    "pass_sum_mismatches": 0
+  },
+  "peak": {
+    "primitives": 4178837,
+    "draw_calls": 514,
+    "steady_primitives": 3216141,
+    "steady_draw_calls": 472,
+    "shadow_casters": 119,
+    "collision_shapes": 73,
+    "cpu_p95_ms": 1.987,
+    "cpu_max_ms": 13.48,
+    "cpu_over25": 0,
+    "village_max_ms": 1.762,
+    "gpu_switch_max_ms": 17.039,
+    "gpu_switch_over25": 0,
+    "fps_min": 196.251915500467,
+    "frame_p95_ms": 7.81,
+    "device_p95_ms": 6.49900007247925,
+    "sync_ms": 40.521
+  },
+  "metadata": {
+    "date": "2026-12-13",
+    "code_commit": "2a7bb1a8e61fdc3592d09aa4726a6e18a1b23b54",
+    "baseline": "ebf88df12d622632c82f538a65a63f5c0826dc1f",
+    "generator": "12d1515efd4612a4352a8e190f3add8d9f278c85",
+    "engine": "Godot 4.4.1 / GodotPhysics3D",
+    "backend": "Vulkan Forward+",
+    "resolution": [
+      1440,
+      810
+    ],
+    "sample_sha256": "14b9798f531bd9078e286e3ecc59e6a9d88f398931e6bdb224f9d145967d159e",
+    "dll_sha256": "25557fae9ec070d6cfe5dee6aa9037a9e6db1de69097af853604295f5705bedd",
+    "primary": "comparable"
+  },
+  "gates": {
+    "valid_trace": true,
+    "render_primitives_le_4500000": true,
+    "draw_calls_le_550": true,
+    "casters_le_180": true,
+    "shapes_le_400": true,
+    "cpu_steady_p95_le_2_5ms": true,
+    "cpu_switch_walk_no_frame_over_25ms": true,
+    "gpu_switch_no_frame_over_25ms": true,
+    "village_le_4ms": true,
+    "gpu_steady_60fps_frame_and_device_p95_le_16_6ms": true,
+    "80m_synchronous_le_50ms_and_rays": true,
+    "near_and_full_handoff": true,
+    "zero_uncovered_and_overlap": true,
+    "depth_error_lt_1mm": true,
+    "verify_game": true,
+    "core": true,
+    "rain_probe": true,
+    "same_camera_8_pairs": true,
+    "web": true,
+    "sample_unchanged": true,
+    "installed_unchanged_and_planet_lt_10GB": true,
+    "furniture_surfaces": true,
+    "slider": true
+  },
+  "passed": 23,
+  "count": 23,
+  "failed": [],
+  "opening": {
+    "sync_ms": [
+      25.234,
+      8.942,
+      8.876,
+      13.516
+    ],
+    "rays": 384,
+    "max_floor_error_m": 0.00194346248554211,
+    "requested_calendar": [
+      85.3125,
+      85.3125,
+      85.3125,
+      85.3125
+    ],
+    "exit_code": 0,
+    "ok": true,
+    "near_ms": [
+      190.558,
+      25.211,
+      0.0,
+      73.602
+    ],
+    "handoff_ms": [
+      278.391,
+      48.922,
+      0.0,
+      252.775
+    ]
+  },
+  "live": {
+    "sync_ms": [
+      40.521,
+      30.549,
+      28.319,
+      31.542
+    ],
+    "rays": 384,
+    "max_floor_error_m": 0.00194346248554211,
+    "requested_calendar": [
+      85.3130972222222,
+      85.3131041666667,
+      85.3131180555555,
+      85.3131319444445
+    ],
+    "exit_code": 0,
+    "ok": true
+  },
+  "regression": {
+    "blocks": 110,
+    "dry_mouths": 0,
+    "indices": 6418917,
+    "lakes": 30,
+    "meadow_candidates": 8,
+    "meadow_points": 8,
+    "mesh_stage_error_m": 0.00432795188476121,
+    "outer_lake_points": 0,
+    "overlap": 0,
+    "single_surface_blocks": 110,
+    "transition_vertices": 16558,
+    "uncovered": 0,
+    "vertices": 1175177,
+    "wet_mouths": 49,
+    "wet_points": 702,
+    "window_stage_error_m": 0.000152707024199117,
+    "game_web_pairs": 18,
+    "map_web_pairs": 11,
+    "max_game_error_m": 4.440892098500626e-15,
+    "max_map_error_m": 4.440892098500626e-15
+  },
+  "walk": {
+    "frames": 2880,
+    "routes": 8,
+    "pops": 0,
+    "ghost_d": 0,
+    "bad_n": 0,
+    "vdrop": 0,
+    "air": 0,
+    "miss": 0,
+    "max_pop": 0.0230712890625,
+    "max_depth": 0.0,
+    "max_gap_m": 0.0377460682084347,
+    "max_penetration_m": 0.0,
+    "max_slope": 29.7427144389808,
+    "jump_checks": 12,
+    "max_pose_delta_m": 0.0
+  },
+  "capacity_bytes": [
+    4471988111,
+    5239460111
+  ],
+  "walk_pass": true,
+  "core_scope": {
+    "water_and_scene": {
+      "contacts": {
+        "groups": [
+          "dev_manual",
+          "island_body_contacts",
+          "island_body_pages",
+          "terrain_normals"
+        ],
+        "checks": 29070,
+        "failures": 0,
+        "code": 0
+      },
+      "scene": {
+        "groups": [
+          "far_group_mesh",
+          "island_body_view",
+          "scatter",
+          "terrain_colors",
+          "village_prep",
+          "weather_model",
+          "island_body_connections"
+        ],
+        "checks": 238,
+        "failures": 0,
+        "code": 0
+      }
+    },
+    "total": 29308,
+    "ctest": {
+      "exit_code": 8,
+      "registered": 6,
+      "passed": 5,
+      "failed": "core (SEGFAULT)",
+      "log": "ctest.log",
+      "reason": "旧河网测试 test_world_rivers 对当前源河包取到空的旧河网，随后解引用空干流。崩溃前另有远近村落结算、源地形与码头断言失败。全量失败独立列账，没有调整历史金标。",
+      "sha256": "e9b209c583c46e8fd5b8dc34d3d543d8386df8e156038280bbb64aff4f4ca3f7"
+    },
+    "diagnostic": "排错时在测试副本临时加空指针保护，另见采集、村落与行星旧断言失败。该辅助运行手动结束，未计作完整测试。保护已撤回并恢复测试目标。"
+  },
+  "shared": "profile/shared/summary.json",
+  "notes": [
+    "23 项沿用阶段五，分组 core 覆盖当时 9 个分组并加分页、连通。全量 CTest 独立列账，5/6，未通过。",
+    "切站和步行最大帧为岛内切站、步行，跨群加载帧另见 visits.json。",
+    "98% GPU 背景负载下的原始帧时单列保存。没有删除慢帧。第 94 天实机天气标签为多云。",
+    "三端深度差为同点查询，不等于水面三角形插值误差。",
+    "主测在显卡负载降低后整轮顺序重跑，无头前后 63% / 63%，生产渲染前后 63% / 65%，与阶段五开测时同为 63%。仍有并行负载。首轮 98% / 95% 保留在 shared。",
+    "profile/load.csv 含两段等待及主测时段的采样，22:51:31 至 22:52:01 含本次探针。用于区分空闲与其他负载，不能从中单独扣除任何进程的帧时。"
+  ],
+  "gpu_load": {
+    "first": "22:33:03",
+    "last": "22:52:44",
+    "samples": 375,
+    "min_pct": 21,
+    "max_pct": 99,
+    "mean_pct": 87.0,
+    "file": "profile/load.csv"
+  },
+  "method": [
+    "原生 60 Hz 无头物理，按真实墙钟。切站到稳定，另开钟切 2、3、4、1 各 120 帧和 360 帧步行。",
+    "Vulkan Forward+ 全层屏外不限帧。GPU 每站稳态 120 连帧。FPS = 1000 / 平均帧毫秒数，p95 取升序 ceil(0.95 × n) 项。墙钟、设备和渲染 CPU 各自复算。",
+    "每帧核对可见、阴影、画布之和与引擎总数，取稳态和切站合计峰值。投影节点与碰撞数取开局及各站稳态。",
+    "显卡利用率为 nvidia-smi 设备总值。CSV 无表头，依次为时间、设备、驱动、利用率 %、温度 °C、功耗 W。等待期间约每 3 秒一次，连续 4 次低于 20% 才触发空闲复测。"
+  ]
+}

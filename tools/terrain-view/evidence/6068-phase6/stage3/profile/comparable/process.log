@@ -1,0 +1,7 @@
+pre 63
+start CPU 63
+final-cpu {'exit_code': 0, 'elapsed_s': 11.889999999897555, 'timeout_s': 300, 'args': ['--headless', '--fixed-fps', '60']}
+end CPU 63
+start GPU 63
+final-gpu {'exit_code': 0, 'elapsed_s': 17.875, 'timeout_s': 300, 'args': ['--position', '-30000,-30000', '--disable-vsync']}
+end GPU 65

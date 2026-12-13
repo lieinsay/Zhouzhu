@@ -1,0 +1,2 @@
+name, driver_version, utilization.gpu [%], temperature.gpu, power.draw [W]
+NVIDIA GeForce RTX 4080, 610.88, 95 %, 65, 232.01 W
