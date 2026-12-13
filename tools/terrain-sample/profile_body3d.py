@@ -9,13 +9,14 @@ from verify_body3d_game import PHASE5, ROOT, status_seed42
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gpu", action="store_true")
+    parser.add_argument("--output-dir", help="日志与报告目录，可与只读样板完全分离")
     parser.add_argument("--label", default="final")
     parser.add_argument("--godot", default="D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe")
     args = parser.parse_args()
     status_seed42()
     name = args.label + ("-gpu" if args.gpu else "-cpu")
-    folder = PHASE5 / "perf"
-    folder.mkdir(exist_ok=True)
+    folder = ROOT / args.output_dir if args.output_dir else PHASE5 / "perf"
+    folder.mkdir(parents=True, exist_ok=True)
     options = ["--position","-30000,-30000","--disable-vsync"] if args.gpu else ["--headless","--fixed-fps","60"]
     command = [args.godot, "--path", "game", *options, "--resolution", "1440x810", "--log-file",
                (folder/(name+".godot.log")).as_posix(), "--script","res://terrain_review/profile_body3d.gd",

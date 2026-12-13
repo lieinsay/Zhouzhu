@@ -63,10 +63,10 @@ def verify_calendar(data, work=WORK):
             data["ok"] = False
 
 
-def capture_banks(godot: Path, work: Path) -> int:
+def capture_banks(godot: Path, work: Path, destination: Path) -> int:
     """与 game/tests/water_view_e2e.gd 一样在屏外使用生产渲染器。"""
     output = work / "game/groups/6068"
-    folder = work / "banks"
+    folder = destination / "banks"
     folder.mkdir(exist_ok=True)
     command = [str(godot), "--path", "game", "--position", "-30000,-30000", "--resolution", "1440x810",
                "--log-file", (folder / "godot.log").as_posix(), "--script", "res://terrain_review/capture_body3d_banks.gd",
@@ -93,6 +93,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", type=Path, default=Path("D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe"))
     parser.add_argument("--banks", action="store_true", help="仅运行屏外 GPU 岸边定点拍摄")
+    parser.add_argument("--output-dir", type=Path, help="只写此目录，保留原样板的日志与报告")
     parser.add_argument("--landings-only", action="store_true", help="只测首次进场及四站瞬移，独立于完整验收报告")
     stages = parser.add_mutually_exclusive_group()
     stages.add_argument("--phase5", action="store_true", help="验收精修阶段一分页包和近岸画面")
@@ -107,12 +108,14 @@ def main():
         ctypes.windll.kernel32.SetErrorMode(0x0001 | 0x0002)
     status_seed42()
     prefix = "landings" if args.landings_only else "game_verify"
-    report = work / f"{prefix}_report.json"
-    log = work / f"{prefix}.log"
+    destination = args.output_dir.resolve() if args.output_dir else work
+    destination.mkdir(parents=True, exist_ok=True)
+    report = destination / f"{prefix}_report.json"
+    log = destination / f"{prefix}.log"
     if not (output / "terrain_review.json").is_file():
         raise FileNotFoundError("先运行 prepare_body3d_game.py")
     if args.banks:
-        return capture_banks(args.godot, work)
+        return capture_banks(args.godot, work, destination)
     report.write_text("{}", encoding="utf-8")
     before = time.perf_counter()
     command = [str(args.godot), "--headless", "--path", "game", "--log-file", log.as_posix(),
@@ -121,7 +124,7 @@ def main():
     if args.landings_only:
         command.append("--landings-only")
     try:
-        with (work / f"{prefix}_console.log").open("wb") as console:
+        with (destination / f"{prefix}_console.log").open("wb") as console:
             result = subprocess.run(command, cwd=ROOT, stdout=console, stderr=subprocess.STDOUT, timeout=90)
         code = result.returncode
     except subprocess.TimeoutExpired:
