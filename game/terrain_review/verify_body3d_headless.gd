@@ -219,6 +219,44 @@ func meadow_vertex(p: Vector3) -> bool:
 	return false
 
 
+# 从样板的内陆测站沿水平截线找真实的陆空边界。这里走海岸裁切回退，
+# 同时要求崖壁可撞、崖内有支撑、崖外没有高程图补出的隐形地面。
+func verify_rim(player: Node3D, origin: Vector3) -> void:
+	results.rim = []
+	var space := player.get_world_3d().direct_space_state
+	for outward: Vector3 in [Vector3.LEFT,Vector3.FORWARD,Vector3.BACK]:
+		var land := origin
+		var air := land + outward*16.
+		while is_finite(world.get_surface_height(air.x,air.z)) and air.distance_to(origin) < 65536.:
+			land = air
+			air += outward*16.
+		check(not is_finite(world.get_surface_height(air.x,air.z)), "找不到岛缘")
+		if is_finite(world.get_surface_height(air.x,air.z)):
+			continue
+		for i in 12:
+			var mid := (land+air)*.5
+			if is_finite(world.get_surface_height(mid.x,mid.z)):
+				land = mid
+			else:
+				air = mid
+		land.y = world.get_surface_height(land.x,land.z)
+		check((get_parent().get_parent() as Expedition).teleport_to(land-outward*4.), "无法落在岛缘内侧")
+		# 等物理空间接收新挂载的静态体，再从岛外朝内打射线。
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		# WorldTerrain::body_sample 对低岸只保证 2 m 封边，取这段的中点。
+		# 固定下移 8 m 会穿过薄岸下方的空气或先打到斜底壳。
+		var cut := land-Vector3.UP
+		var outside := cut+outward*4.
+		var wall := space.intersect_ray(PhysicsRayQueryParameters3D.create(outside,cut-outward*4.,1,[player.get_rid()]))
+		var void_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(outside+Vector3.UP*50.,outside-Vector3.UP*50.,1,[player.get_rid()]))
+		var top := ray(land-outward*4.,player)
+		check(wall and wall.normal.dot(outward) > 0. and absf(wall.normal.y) < .01, "岛缘缺少外向崖壁碰撞")
+		check(not top.is_empty() and void_hit.is_empty(), "岛缘内侧缺顶面或虚空生成了隐形地面")
+		results.rim.append({"edge":str(land),"top":not top.is_empty(),"void_clear":void_hit.is_empty(),
+			"wall":str(wall.get("position")),"normal":str(wall.get("normal"))})
+
+
 func run() -> void:
 	var started := Time.get_ticks_usec()
 	var review := get_parent()
@@ -616,4 +654,6 @@ func run() -> void:
 		(scene as Expedition).is_inside_house()
 	results.anchor_works_handoff=handed_off
 	verify_island_mesh(survey.regression)
+	if paged:
+		await verify_rim(player,focus)
 	finish()
