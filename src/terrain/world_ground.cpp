@@ -190,6 +190,9 @@ WorldGround::ScatterGround WorldGround::scatter_ground(double p_x,double p_z,boo
             if (sf.ground_y<=lake.spill_m+0.35) result.water=WaterKind::POND;
             result.floodplain=sf.ground_y<=lake.level_curve_m.back()+0.15;
         }
+        // 生成器已用同一溶蚀半径标记落水漏斗和返泉潭。洞口冲刷区可能
+        // 比原漫滩更宽，按天然形态避让乔木，不能根据当天水面改变散点序号。
+        if (body.subsurface_network && sf.zone==5) result.floodplain=true;
         if (!body.buckets.empty()) {
             const auto col=std::clamp(int(std::floor((x-body.x0_m)/body.CHUNK_SIZE_M)),0,body.bucket_cols-1);
             const auto row=std::clamp(int(std::floor((z-body.z0_m)/body.CHUNK_SIZE_M)),0,body.bucket_rows-1);

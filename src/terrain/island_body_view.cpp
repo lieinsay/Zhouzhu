@@ -621,8 +621,16 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
         if (!reach_box(s,r,i,b) || !intersects(b,halo)) continue;
         const auto &st=body.reaches[r].stations;
         const auto &u=st[i],&v=st[i+1];
-        // 正水深在源断面的洪泛宽内消隐。包围盒和水位上界仍使用完整查询胶囊。
-        const double radius=.5*std::max(u.w_fp_m,v.w_fp_m)+bank_step+reach_overbank_extra(s,r,i);
+        // 连续床的洪水可穿过漫滩线，直至 10 m 接坡段回到母床。落水漏斗和
+        // 返泉潭还会超出接坡段，洞口相邻段用完整查询半径。这里只筛候选格，
+        // 每格是否有水仍由源水面与实床求交决定。
+        const auto &reach=body.reaches[r];
+        const auto adjacent=[i](int station){return station==i || station==i+1;};
+        const bool portal=body.subsurface_network && reach.into_cavity>=0 &&
+            (adjacent(reach.sink_station) || adjacent(reach.spring_station));
+        const double shoulder=body.solution_bed && s.water.reach_dam_influence.empty() ? 10. : 0.;
+        const double radius=bank_step+(portal ? reach_water_radius(s,r,i) :
+            .5*std::max(u.w_fp_m,v.w_fp_m)+shoulder+reach_overbank_extra(s,r,i));
         corridors.push_back({{{u.x,u.z},{v.x,v.z}},b,radius});
         const auto &width=s.water.reach_wet_width_m[r];
         const double wet_width=std::min(width[i],width[i+1]);
