@@ -133,8 +133,8 @@ def measure(body, summary, traces, state, anchors, tracks):
                                min_depth=float(depths[part].min()), core_min_depth=minimum,
                                reverse_m=float(np.diff(h).max(initial=0.)) if not outlet or core is not None else None))
     fixed = [body.evaluate_water_at(p["x"], p["z"], state)["depth_m"] for p in anchors]
-    pool = body.survey_rivers(state, anchors[0]["x"], anchors[0]["z"])["deep_pool"]
-    return dict(day=state.day, mouths=mouths, gaps=gaps, lengths=lengths, pool=pool, anchors=fixed)
+    pool = body.survey_rivers(state, anchors[0]["x"], anchors[0]["z"])["deep_pool"] if anchors else {}
+    return dict(day=state.day, seconds=state.seconds, mouths=mouths, gaps=gaps, lengths=lengths, pool=pool, anchors=fixed)
 
 
 def reversals(summary, states):
@@ -157,15 +157,38 @@ def reversals(summary, states):
                         if end == "from_lake":
                             bad &= arc <= summary["lakes"][lid]["outlet_crest_s_m"]+150.
                         for j in np.flatnonzero(bad):
-                            rows.append(dict(days=[low.day, high.day], reach=k, station=int(j),
-                                             end=end, lake=lid, s_m=arc[j], drop_m=drop[j]))
+                            # 解回水时，每站的下游边界为下一站。在有侧向入流或地下
+                            # 分流的河道，本站来水增大不保证下游各站来水也在增大。
+                            dv = np.subtract(q1[k][j:], q0[k][j:])
+                            tail = r["into_lake"]
+                            dh = high.lake_stage_m[tail] - low.lake_stage_m[tail] if tail >= 0 else None
+                            j1 = min(j+1, len(arc)-1)
+                            rows.append(dict(days=[low.day, high.day], seconds=[low.seconds, high.seconds],
+                                             reach=k, station=int(j), end=end, lake=lid, s_m=arc[j],
+                                             drop_m=drop[j], below_m=h1[k][j1]-h0[k][j1],
+                                             min_downstream_dq_m3s=float(dv.min()), tailwater_dh_m=dh))
     return rows
+
+
+def backwater_changes(raw):
+    """保留全部双日命中。仅在下一站水位及实际下游强迫同时降低时，单列为回水变化。"""
+    return [m for m in raw if m["below_m"] < 0 and
+            (m["min_downstream_dq_m3s"] < 0 or (m["tailwater_dh_m"] or 0) < 0)]
+
+
+def lake_mapping(summary, reference):
+    centers = np.array([l["center"] for l in reference["lakes"]])
+    ids = [int(np.argmin(np.linalg.norm(centers-l["center"], axis=1))) for l in summary["lakes"]]
+    if sorted(ids) != list(range(len(centers))):
+        raise ValueError("新旧湖盆中心不能一一对应")
+    return ids
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--sample", type=Path, required=True)
     ap.add_argument("--source", type=Path, default=WORK)
+    ap.add_argument("--reference", type=Path, help="旧样板岛体，按湖盆中心匹配库容排序变化")
     ap.add_argument("--report", type=Path, required=True)
     args = ap.parse_args()
     group = args.source / "baseline/groups/6068"
@@ -190,7 +213,13 @@ def main():
     states = [body.solve_water_moment(weather, d, 27000)[0] for d in DAYS]
     with ThreadPoolExecutor(max_workers=len(DAYS)) as workers:
         rows = list(workers.map(lambda t: measure(body, summary, traces, t, review["points"], tracks), states))
-    drops = reversals(summary, states)
+    raw = reversals(summary, states)
+    changes = backwater_changes(raw)
+    drops = [m for m in raw if m not in changes]
+    ids = list(range(len(summary["lakes"])))
+    if args.reference:
+        baseline, _ = _core.IslandBody3D.deserialize_zib1(args.reference.read_bytes())
+        ids = lake_mapping(summary, baseline.summary())
     old = {(m["reach"], m["end"], m["lake"]) for m in review["regression"]["mouths"]}
     failures = set()
     geometry = {}
@@ -210,7 +239,7 @@ def main():
             failures.add("bends")
     for row in rows:
         mouths = row["mouths"]
-        if old != {(m["reach"], m["end"], m["lake"]) for m in mouths}:
+        if old != {(m["reach"], m["end"], ids[m["lake"]]) for m in mouths}:
             failures.add("topology")
         dry = [m for m in mouths if m["flow"] > 0 and m["dry_m"]]
         if tracks and any(m["flow"] > 0 and m["core_min_depth"] <= 0. for m in mouths):
@@ -235,7 +264,8 @@ def main():
     report = dict(bytes=len(data), decode_ms=ms, sha256=hashlib.sha256(data).hexdigest(),
                   weather_sha256=hashlib.sha256(path.read_bytes()).hexdigest(), year=0, seconds=27000,
                   axis="spline" if hasattr(body, "river_axis") else "station chords",
-                  geometry=geometry, days=rows, falling_stage=drops, failed=sorted(failures))
+                  geometry=geometry, days=rows, old_lake_ids=ids, raw_reversals=raw,
+                  backwater_changes=changes, falling_stage=drops, failed=sorted(failures))
     args.report.write_text(json.dumps(report, indent=2, allow_nan=False), "utf-8")
     print("drops", len(drops), "failed", sorted(failures))
     return int(bool(failures))
