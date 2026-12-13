@@ -32,6 +32,8 @@ constexpr double HOUSE_MARGIN_M = 1.2; // 别的
 constexpr double VILLAGE_REACH_M = 30.0; // 离村子外接圆这么远以内的才查房子
 constexpr double IN_VIEW_COS = 0.7071; // 挑够得着的那一株：面前 ±45° 以内的算「看着的」，按偏离视线的角度挑
 constexpr double UNDERFOOT_M = 0.6; // 中心离人这么近的（人站在它里头）当它偏 17°
+// 逐株筛选余量与重选步长必须相等。控制细模越过淡出终点后仍被多级阴影重复提交的范围。
+constexpr float EYE_STEP_M = 4.0f;
 constexpr double LOD_BAND_M = 20.0; // 细模与低模在 NEAR_LOD_M 上下这么宽里交接
 constexpr double FAR_BAND_M = 40.0; // 低模与远处的林子在 FAR_LOD_M 上下这么宽里交接
 constexpr double FAR_FADE_M = 500.0; // 远处的林子在 far_radius 以内这么宽里淡掉
@@ -244,7 +246,7 @@ void ScatterStream::update_eye() {
     const Vector3 eye = camera ? camera->get_global_position() : to_global(focus);
     meshes.set_eye(eye);
     const Vector3 local = to_local(eye);
-    if (visual_eye.distance_squared_to(local) <= 100.f) return;
+    if (visual_eye.distance_squared_to(local) <= EYE_STEP_M * EYE_STEP_M) return;
     visual_eye = local;
     for (auto &[key, chunk] : chunks) {
         if (chunk_distance(chunk.key, focus) <= radius * hysteresis && select_visuals(chunk)) mark_visuals(chunk.key);
@@ -659,15 +661,15 @@ void ScatterStream::snapshot_standing(Chunk &r_chunk) const {
 bool ScatterStream::select_visuals(Chunk &chunk) {
     bool changed = false;
     chunk.bands.resize(chunk.items.size());
-    // 相机走满 10 m 才重筛。逐株留同样宽度，着色器仍在原始位置做连续过渡。
+    // 相机走满一步才重筛。逐株预留整步宽度，着色器仍在原始位置做连续过渡。
     for (size_t k=0;k<chunk.items.size();++k) {
         const auto &item=chunk.items[k];
         const double dx=item.x-visual_eye.x,dy=item.y-visual_eye.y,dz=item.z-visual_eye.z;
         const double d2=dx*dx+dy*dy+dz*dz;
-        const double end=look_fade(item.kind(),!chunk.standing[k]).out1+10.;
+        const double end=look_fade(item.kind(),!chunk.standing[k]).out1+EYE_STEP_M;
         uint8_t band=d2<=end*end ? 1 : 0;
         if (chunk.standing[k] && (item.kind()==ScatterLook::BROADLEAF || item.kind()==ScatterLook::CONIFER)) {
-            constexpr double begin=NEAR_LOD_M-LOD_BAND_M-10., far=FAR_LOD_M+FAR_BAND_M+10.;
+            constexpr double begin=NEAR_LOD_M-LOD_BAND_M-EYE_STEP_M, far=FAR_LOD_M+FAR_BAND_M+EYE_STEP_M;
             if (d2>=begin*begin && d2<=far*far) band|=2;
         }
         changed |= band!=chunk.bands[k];
