@@ -1,0 +1,3727 @@
+{
+  "sha256": "944299217e28b9c726bafae60a1b320bb0d2bd57f6a7ff721c4dbfbeda0eb8f2",
+  "grid_m": 2,
+  "edge_m": 0.0009765625,
+  "days": [
+    {
+      "day": 72,
+      "seconds": 27000.0,
+      "zones": [
+        {
+          "zone": "lake",
+          "id": 0,
+          "points": 3757257,
+          "wet": 1812653,
+          "upstream": 329,
+          "raw_dry": 839,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00159724160175765,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 1,
+          "points": 2568377,
+          "wet": 1139632,
+          "upstream": 600,
+          "raw_dry": 490,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016922454727744327,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 2,
+          "points": 901945,
+          "wet": 280732,
+          "upstream": 887,
+          "raw_dry": 717,
+          "raw_jump": 1,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0019137984338613023,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 3,
+          "points": 506769,
+          "wet": 142261,
+          "upstream": 274,
+          "raw_dry": 199,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0011909263115512658,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 4,
+          "points": 416409,
+          "wet": 94096,
+          "upstream": 818,
+          "raw_dry": 728,
+          "raw_jump": 8,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016644400600481293,
+            0.00047585855077159067
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 5,
+          "points": 314657,
+          "wet": 67314,
+          "upstream": 226,
+          "raw_dry": 538,
+          "raw_jump": 12,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018416810243024884,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 6,
+          "points": 390049,
+          "wet": 73709,
+          "upstream": 339,
+          "raw_dry": 290,
+          "raw_jump": 24,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0013447667730771065,
+            0.00030199935838481906
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 7,
+          "points": 256377,
+          "wet": 35828,
+          "upstream": 693,
+          "raw_dry": 673,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018002243526780148,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 8,
+          "points": 225593,
+          "wet": 27411,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 9,
+          "points": 245985,
+          "wet": 24425,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 10,
+          "points": 197625,
+          "wet": 13772,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 0,
+          "points": 46740,
+          "wet": 10850,
+          "upstream": 887,
+          "raw_dry": 321,
+          "raw_jump": 1,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0019137984338613023,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 1,
+          "points": 40698,
+          "wet": 16845,
+          "upstream": 0,
+          "raw_dry": 352,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0015544166277823013,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 1,
+          "points": 44100,
+          "wet": 9958,
+          "upstream": 629,
+          "raw_dry": 325,
+          "raw_jump": 8,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016644400600481293,
+            0.00047585855077159067
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 2,
+          "points": 42200,
+          "wet": 12031,
+          "upstream": 0,
+          "raw_dry": 318,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00159724160175765,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 2,
+          "points": 42488,
+          "wet": 11658,
+          "upstream": 329,
+          "raw_dry": 333,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00159724160175765,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 3,
+          "points": 47817,
+          "wet": 11238,
+          "upstream": 693,
+          "raw_dry": 302,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018002243526780148,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 4,
+          "points": 41548,
+          "wet": 13758,
+          "upstream": 0,
+          "raw_dry": 297,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016922454727744327,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 4,
+          "points": 41238,
+          "wet": 8619,
+          "upstream": 600,
+          "raw_dry": 335,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016922454727744327,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 5,
+          "points": 38868,
+          "wet": 12700,
+          "upstream": 226,
+          "raw_dry": 296,
+          "raw_jump": 12,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018416810243024884,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 6,
+          "points": 42244,
+          "wet": 10010,
+          "upstream": 274,
+          "raw_dry": 231,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0011909263115512658,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 7,
+          "points": 38076,
+          "wet": 12078,
+          "upstream": 0,
+          "raw_dry": 312,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0014450759481213563,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 7,
+          "points": 42840,
+          "wet": 12273,
+          "upstream": 339,
+          "raw_dry": 293,
+          "raw_jump": 24,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0013447667730771065,
+            0.00030199935838481906
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 9,
+          "points": 24963,
+          "wet": 15661,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 10,
+          "points": 24964,
+          "wet": 13716,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        }
+      ],
+      "points": 10339827,
+      "wet": 3883228,
+      "upstream": 8143,
+      "raw_dry": 8189,
+      "raw_jump": 90,
+      "cliffs": 0,
+      "jumps": 0,
+      "spikes": 0,
+      "overlaps": 0
+    },
+    {
+      "day": 85,
+      "seconds": 27000.0,
+      "zones": [
+        {
+          "zone": "lake",
+          "id": 0,
+          "points": 3757257,
+          "wet": 1814288,
+          "upstream": 329,
+          "raw_dry": 803,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001736434924914522,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 1,
+          "points": 2568377,
+          "wet": 1140913,
+          "upstream": 600,
+          "raw_dry": 456,
+          "raw_jump": 1,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001589647273122767,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 2,
+          "points": 901945,
+          "wet": 282279,
+          "upstream": 905,
+          "raw_dry": 707,
+          "raw_jump": 1,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018042394914774898,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 3,
+          "points": 506769,
+          "wet": 142793,
+          "upstream": 274,
+          "raw_dry": 198,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0013550167258244983,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 4,
+          "points": 416409,
+          "wet": 94950,
+          "upstream": 818,
+          "raw_dry": 762,
+          "raw_jump": 13,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001736434924914522,
+            0.0005114055106787418
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 5,
+          "points": 314657,
+          "wet": 67732,
+          "upstream": 226,
+          "raw_dry": 541,
+          "raw_jump": 20,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0014309888645129831,
+            0.0007471974200825571
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 6,
+          "points": 390049,
+          "wet": 74345,
+          "upstream": 339,
+          "raw_dry": 282,
+          "raw_jump": 34,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0013306494685841816,
+            0.0006450161316706726
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 7,
+          "points": 256377,
+          "wet": 36656,
+          "upstream": 694,
+          "raw_dry": 666,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0019003949812486098,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 8,
+          "points": 225593,
+          "wet": 27733,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 9,
+          "points": 245985,
+          "wet": 25073,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 10,
+          "points": 197625,
+          "wet": 14091,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 0,
+          "points": 46740,
+          "wet": 11153,
+          "upstream": 905,
+          "raw_dry": 336,
+          "raw_jump": 1,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018042394914774898,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 1,
+          "points": 40698,
+          "wet": 16989,
+          "upstream": 0,
+          "raw_dry": 327,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0013878740554641653,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 1,
+          "points": 44100,
+          "wet": 10333,
+          "upstream": 629,
+          "raw_dry": 328,
+          "raw_jump": 13,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0015850033819507156,
+            0.0005114055106787418
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 2,
+          "points": 42200,
+          "wet": 12136,
+          "upstream": 0,
+          "raw_dry": 340,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001736434924914522,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 2,
+          "points": 42488,
+          "wet": 11757,
+          "upstream": 329,
+          "raw_dry": 350,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001736434924914522,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 3,
+          "points": 47817,
+          "wet": 11661,
+          "upstream": 694,
+          "raw_dry": 276,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0019003949812486098,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 4,
+          "points": 41548,
+          "wet": 13950,
+          "upstream": 0,
+          "raw_dry": 301,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001589647273122767,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 4,
+          "points": 41238,
+          "wet": 8947,
+          "upstream": 600,
+          "raw_dry": 349,
+          "raw_jump": 1,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001589647273122767,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 5,
+          "points": 38868,
+          "wet": 12885,
+          "upstream": 226,
+          "raw_dry": 294,
+          "raw_jump": 20,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0014309888645129831,
+            0.0007471974200825571
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 6,
+          "points": 42244,
+          "wet": 10216,
+          "upstream": 274,
+          "raw_dry": 238,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0013550167258244983,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 7,
+          "points": 38076,
+          "wet": 12156,
+          "upstream": 0,
+          "raw_dry": 305,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0012855582780007119,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 7,
+          "points": 42840,
+          "wet": 12619,
+          "upstream": 339,
+          "raw_dry": 284,
+          "raw_jump": 34,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0013306494685841816,
+            0.0006450161316706726
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 9,
+          "points": 24963,
+          "wet": 15708,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 10,
+          "points": 24964,
+          "wet": 13771,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        }
+      ],
+      "points": 10339827,
+      "wet": 3895134,
+      "upstream": 8181,
+      "raw_dry": 8143,
+      "raw_jump": 138,
+      "cliffs": 0,
+      "jumps": 0,
+      "spikes": 0,
+      "overlaps": 0
+    },
+    {
+      "day": 85,
+      "seconds": 35400.0,
+      "zones": [
+        {
+          "zone": "lake",
+          "id": 0,
+          "points": 3757257,
+          "wet": 1814837,
+          "upstream": 329,
+          "raw_dry": 779,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016511971506876777,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 1,
+          "points": 2568377,
+          "wet": 1141290,
+          "upstream": 600,
+          "raw_dry": 450,
+          "raw_jump": 1,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016508924207055131,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 2,
+          "points": 901945,
+          "wet": 282989,
+          "upstream": 912,
+          "raw_dry": 708,
+          "raw_jump": 1,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018563467921398416,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 3,
+          "points": 506769,
+          "wet": 142944,
+          "upstream": 274,
+          "raw_dry": 195,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0012076904095010832,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 4,
+          "points": 416409,
+          "wet": 95289,
+          "upstream": 818,
+          "raw_dry": 739,
+          "raw_jump": 13,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016511971506876777,
+            0.0005285645278263473
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 5,
+          "points": 314657,
+          "wet": 67885,
+          "upstream": 226,
+          "raw_dry": 528,
+          "raw_jump": 21,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016296079113544693,
+            0.000775849896967884
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 6,
+          "points": 390049,
+          "wet": 74616,
+          "upstream": 339,
+          "raw_dry": 284,
+          "raw_jump": 35,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0012837722189914663,
+            0.0007422150607681033
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 7,
+          "points": 256377,
+          "wet": 36950,
+          "upstream": 694,
+          "raw_dry": 677,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018765024459000065,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 8,
+          "points": 225593,
+          "wet": 27855,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 9,
+          "points": 245985,
+          "wet": 25246,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 10,
+          "points": 197625,
+          "wet": 14191,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 0,
+          "points": 46740,
+          "wet": 11297,
+          "upstream": 912,
+          "raw_dry": 341,
+          "raw_jump": 1,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018563467921398416,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 1,
+          "points": 40698,
+          "wet": 17042,
+          "upstream": 0,
+          "raw_dry": 321,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0014406252706269176,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 1,
+          "points": 44100,
+          "wet": 10473,
+          "upstream": 629,
+          "raw_dry": 322,
+          "raw_jump": 13,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0015844269337686526,
+            0.0005285645278263473
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 2,
+          "points": 42200,
+          "wet": 12187,
+          "upstream": 0,
+          "raw_dry": 331,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016511971506876777,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 2,
+          "points": 42488,
+          "wet": 11794,
+          "upstream": 329,
+          "raw_dry": 338,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016511971506876777,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 3,
+          "points": 47817,
+          "wet": 11796,
+          "upstream": 694,
+          "raw_dry": 279,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018765024459000065,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 4,
+          "points": 41548,
+          "wet": 14021,
+          "upstream": 0,
+          "raw_dry": 310,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016508924207055131,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 4,
+          "points": 41238,
+          "wet": 9030,
+          "upstream": 600,
+          "raw_dry": 353,
+          "raw_jump": 1,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016508924207055131,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 5,
+          "points": 38868,
+          "wet": 12957,
+          "upstream": 226,
+          "raw_dry": 289,
+          "raw_jump": 21,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016296079113544693,
+            0.000775849896967884
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 6,
+          "points": 42244,
+          "wet": 10272,
+          "upstream": 274,
+          "raw_dry": 232,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0012076904095010832,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 7,
+          "points": 38076,
+          "wet": 12175,
+          "upstream": 0,
+          "raw_dry": 297,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0015932603740267254,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 7,
+          "points": 42840,
+          "wet": 12774,
+          "upstream": 339,
+          "raw_dry": 286,
+          "raw_jump": 35,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0012837722189914663,
+            0.0007422150607681033
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 9,
+          "points": 24963,
+          "wet": 15728,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 10,
+          "points": 24964,
+          "wet": 13790,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        }
+      ],
+      "points": 10339827,
+      "wet": 3899428,
+      "upstream": 8195,
+      "raw_dry": 8059,
+      "raw_jump": 142,
+      "cliffs": 0,
+      "jumps": 0,
+      "spikes": 0,
+      "overlaps": 0
+    },
+    {
+      "day": 86,
+      "seconds": 27000.0,
+      "zones": [
+        {
+          "zone": "lake",
+          "id": 0,
+          "points": 3757257,
+          "wet": 1818873,
+          "upstream": 329,
+          "raw_dry": 667,
+          "raw_jump": 5,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016351700234000233,
+            0.00043523804413325706
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 1,
+          "points": 2568377,
+          "wet": 1144452,
+          "upstream": 600,
+          "raw_dry": 396,
+          "raw_jump": 6,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016961677923056778,
+            0.0008380962698311123
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 2,
+          "points": 901945,
+          "wet": 287242,
+          "upstream": 922,
+          "raw_dry": 678,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001866850268649231,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 3,
+          "points": 506769,
+          "wet": 144198,
+          "upstream": 274,
+          "raw_dry": 165,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0010985600766844072,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 4,
+          "points": 416409,
+          "wet": 96837,
+          "upstream": 818,
+          "raw_dry": 711,
+          "raw_jump": 24,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016351700234000233,
+            0.0006108962933240036
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 5,
+          "points": 314657,
+          "wet": 68774,
+          "upstream": 226,
+          "raw_dry": 476,
+          "raw_jump": 22,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0015597698569536078,
+            0.0009419942656450075
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 6,
+          "points": 390049,
+          "wet": 76155,
+          "upstream": 339,
+          "raw_dry": 249,
+          "raw_jump": 37,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0013067809996916493,
+            0.0009989926583102715
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 7,
+          "points": 256377,
+          "wet": 38048,
+          "upstream": 695,
+          "raw_dry": 662,
+          "raw_jump": 2,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00182014853636972,
+            0.0002647390714400899
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 8,
+          "points": 225593,
+          "wet": 28411,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 9,
+          "points": 245985,
+          "wet": 26193,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 10,
+          "points": 197625,
+          "wet": 14675,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 0,
+          "points": 46740,
+          "wet": 12130,
+          "upstream": 922,
+          "raw_dry": 304,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001866850268649231,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 1,
+          "points": 40698,
+          "wet": 17315,
+          "upstream": 0,
+          "raw_dry": 327,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0015489200392330912,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 1,
+          "points": 44100,
+          "wet": 11079,
+          "upstream": 629,
+          "raw_dry": 300,
+          "raw_jump": 19,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0015865982894879976,
+            0.0006108962933240036
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 2,
+          "points": 42200,
+          "wet": 12390,
+          "upstream": 0,
+          "raw_dry": 332,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016351700234000233,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 2,
+          "points": 42488,
+          "wet": 12109,
+          "upstream": 329,
+          "raw_dry": 332,
+          "raw_jump": 5,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016351700234000233,
+            0.00043523804413325706
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 3,
+          "points": 47817,
+          "wet": 12299,
+          "upstream": 695,
+          "raw_dry": 272,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00182014853636972,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 4,
+          "points": 41548,
+          "wet": 14313,
+          "upstream": 0,
+          "raw_dry": 299,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016961677923056778,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 4,
+          "points": 41238,
+          "wet": 9734,
+          "upstream": 600,
+          "raw_dry": 344,
+          "raw_jump": 6,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016961677923056778,
+            0.0008380962698311123
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 5,
+          "points": 38868,
+          "wet": 13347,
+          "upstream": 226,
+          "raw_dry": 258,
+          "raw_jump": 22,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0015597698569536078,
+            0.0009419942656450075
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 6,
+          "points": 42244,
+          "wet": 10706,
+          "upstream": 274,
+          "raw_dry": 206,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0010985600766844072,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 7,
+          "points": 38076,
+          "wet": 12342,
+          "upstream": 0,
+          "raw_dry": 277,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0014952517456199022,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 7,
+          "points": 42840,
+          "wet": 13594,
+          "upstream": 339,
+          "raw_dry": 251,
+          "raw_jump": 37,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0013067809996916493,
+            0.0009989926583102715
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 9,
+          "points": 24963,
+          "wet": 15874,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 10,
+          "points": 24964,
+          "wet": 13949,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        }
+      ],
+      "points": 10339827,
+      "wet": 3925039,
+      "upstream": 8217,
+      "raw_dry": 7506,
+      "raw_jump": 185,
+      "cliffs": 0,
+      "jumps": 0,
+      "spikes": 0,
+      "overlaps": 0
+    },
+    {
+      "day": 87,
+      "seconds": 27000.0,
+      "zones": [
+        {
+          "zone": "lake",
+          "id": 0,
+          "points": 3757257,
+          "wet": 1822288,
+          "upstream": 329,
+          "raw_dry": 585,
+          "raw_jump": 13,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001602292834922088,
+            0.0004937108672038448
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 1,
+          "points": 2568377,
+          "wet": 1147228,
+          "upstream": 600,
+          "raw_dry": 340,
+          "raw_jump": 8,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016275915598067195,
+            0.0009101946842520192
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 2,
+          "points": 901945,
+          "wet": 289352,
+          "upstream": 923,
+          "raw_dry": 641,
+          "raw_jump": 1,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0017428184009550124,
+            0.00042712792787824583
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 3,
+          "points": 506769,
+          "wet": 144952,
+          "upstream": 274,
+          "raw_dry": 120,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00020465797535962338,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 4,
+          "points": 416409,
+          "wet": 97728,
+          "upstream": 818,
+          "raw_dry": 646,
+          "raw_jump": 33,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001686900438197074,
+            0.0006559434106065964
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 5,
+          "points": 314657,
+          "wet": 69202,
+          "upstream": 226,
+          "raw_dry": 435,
+          "raw_jump": 23,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0009371211519919598,
+            0.0010251881418525954
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 6,
+          "points": 390049,
+          "wet": 76892,
+          "upstream": 339,
+          "raw_dry": 204,
+          "raw_jump": 42,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0008544665295769638,
+            0.0010743693424046796
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 7,
+          "points": 256377,
+          "wet": 38735,
+          "upstream": 695,
+          "raw_dry": 598,
+          "raw_jump": 3,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018534382501917204,
+            0.0004362520710401441
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 8,
+          "points": 225593,
+          "wet": 28661,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 9,
+          "points": 245985,
+          "wet": 26586,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 10,
+          "points": 197625,
+          "wet": 14896,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 0,
+          "points": 46740,
+          "wet": 12536,
+          "upstream": 923,
+          "raw_dry": 279,
+          "raw_jump": 1,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0017428184009550124,
+            0.00042712792787824583
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 1,
+          "points": 40698,
+          "wet": 17476,
+          "upstream": 0,
+          "raw_dry": 321,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0013191598744422203,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 1,
+          "points": 44100,
+          "wet": 11376,
+          "upstream": 629,
+          "raw_dry": 280,
+          "raw_jump": 20,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001686900438197074,
+            0.0006559434106065964
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 2,
+          "points": 42200,
+          "wet": 12518,
+          "upstream": 0,
+          "raw_dry": 298,
+          "raw_jump": 1,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001602292834922088,
+            0.00019046713339321286
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 2,
+          "points": 42488,
+          "wet": 12422,
+          "upstream": 329,
+          "raw_dry": 288,
+          "raw_jump": 13,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001602292834922088,
+            0.0004937108672038448
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 3,
+          "points": 47817,
+          "wet": 12575,
+          "upstream": 695,
+          "raw_dry": 263,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018534382501917204,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 4,
+          "points": 41548,
+          "wet": 14498,
+          "upstream": 0,
+          "raw_dry": 266,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016275915598067195,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 4,
+          "points": 41238,
+          "wet": 10344,
+          "upstream": 600,
+          "raw_dry": 295,
+          "raw_jump": 8,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016275915598067195,
+            0.0009101946842520192
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 5,
+          "points": 38868,
+          "wet": 13537,
+          "upstream": 226,
+          "raw_dry": 234,
+          "raw_jump": 23,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0009371211519919598,
+            0.0010251881418525954
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 6,
+          "points": 42244,
+          "wet": 10968,
+          "upstream": 274,
+          "raw_dry": 162,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0002628230082764374,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 7,
+          "points": 38076,
+          "wet": 12417,
+          "upstream": 0,
+          "raw_dry": 256,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0007281384443024487,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 7,
+          "points": 42840,
+          "wet": 13953,
+          "upstream": 339,
+          "raw_dry": 206,
+          "raw_jump": 42,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0008544665295769638,
+            0.0010743693424046796
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 9,
+          "points": 24963,
+          "wet": 15992,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 10,
+          "points": 24964,
+          "wet": 14096,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        }
+      ],
+      "points": 10339827,
+      "wet": 3941228,
+      "upstream": 8219,
+      "raw_dry": 6717,
+      "raw_jump": 231,
+      "cliffs": 0,
+      "jumps": 0,
+      "spikes": 0,
+      "overlaps": 0
+    },
+    {
+      "day": 94,
+      "seconds": 27000.0,
+      "zones": [
+        {
+          "zone": "lake",
+          "id": 0,
+          "points": 3757257,
+          "wet": 1818875,
+          "upstream": 329,
+          "raw_dry": 638,
+          "raw_jump": 7,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016644078744932136,
+            0.0004541156581581163
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 1,
+          "points": 2568377,
+          "wet": 1144541,
+          "upstream": 600,
+          "raw_dry": 387,
+          "raw_jump": 7,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0017564035953047813,
+            0.000845652963221255
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 2,
+          "points": 901945,
+          "wet": 283298,
+          "upstream": 915,
+          "raw_dry": 710,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0017168825929729792,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 3,
+          "points": 506769,
+          "wet": 143122,
+          "upstream": 274,
+          "raw_dry": 194,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0014122718072258067,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 4,
+          "points": 416409,
+          "wet": 95306,
+          "upstream": 818,
+          "raw_dry": 723,
+          "raw_jump": 20,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016644078744932136,
+            0.0005170479337266443
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 5,
+          "points": 314657,
+          "wet": 67825,
+          "upstream": 226,
+          "raw_dry": 533,
+          "raw_jump": 21,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0017666593172407374,
+            0.0007650907690504027
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 6,
+          "points": 390049,
+          "wet": 74650,
+          "upstream": 339,
+          "raw_dry": 288,
+          "raw_jump": 35,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001426437755873533,
+            0.0007460691884944026
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 7,
+          "points": 256377,
+          "wet": 36788,
+          "upstream": 694,
+          "raw_dry": 656,
+          "raw_jump": 2,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018735801124876161,
+            0.00026428517981003097
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 8,
+          "points": 225593,
+          "wet": 27795,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 9,
+          "points": 245985,
+          "wet": 25134,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 10,
+          "points": 197625,
+          "wet": 14108,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 0,
+          "points": 46740,
+          "wet": 11356,
+          "upstream": 915,
+          "raw_dry": 340,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0017114644613212965,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 1,
+          "points": 40698,
+          "wet": 17048,
+          "upstream": 0,
+          "raw_dry": 320,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0014629189163904155,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 1,
+          "points": 44100,
+          "wet": 10384,
+          "upstream": 629,
+          "raw_dry": 326,
+          "raw_jump": 13,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0015980705479532592,
+            0.0005170479337266443
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 2,
+          "points": 42200,
+          "wet": 12220,
+          "upstream": 0,
+          "raw_dry": 318,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016644078744932136,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 2,
+          "points": 42488,
+          "wet": 12215,
+          "upstream": 329,
+          "raw_dry": 311,
+          "raw_jump": 7,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016644078744932136,
+            0.0004541156581581163
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 3,
+          "points": 47817,
+          "wet": 11642,
+          "upstream": 694,
+          "raw_dry": 274,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018735801124876161,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 4,
+          "points": 41548,
+          "wet": 13998,
+          "upstream": 0,
+          "raw_dry": 297,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0017564035953047813,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 4,
+          "points": 41238,
+          "wet": 9795,
+          "upstream": 600,
+          "raw_dry": 332,
+          "raw_jump": 7,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0017564035953047813,
+            0.000845652963221255
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 5,
+          "points": 38868,
+          "wet": 12927,
+          "upstream": 226,
+          "raw_dry": 293,
+          "raw_jump": 21,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0017666593172407374,
+            0.0007650907690504027
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 6,
+          "points": 42244,
+          "wet": 10334,
+          "upstream": 274,
+          "raw_dry": 233,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0014122718072258067,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 7,
+          "points": 38076,
+          "wet": 12174,
+          "upstream": 0,
+          "raw_dry": 298,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0014412222329276206,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 7,
+          "points": 42840,
+          "wet": 12790,
+          "upstream": 339,
+          "raw_dry": 290,
+          "raw_jump": 35,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001426437755873533,
+            0.0007460691884944026
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 9,
+          "points": 24963,
+          "wet": 15881,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 10,
+          "points": 24964,
+          "wet": 13973,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        }
+      ],
+      "points": 10339827,
+      "wet": 3908179,
+      "upstream": 8201,
+      "raw_dry": 7761,
+      "raw_jump": 175,
+      "cliffs": 0,
+      "jumps": 0,
+      "spikes": 0,
+      "overlaps": 0
+    },
+    {
+      "day": 177,
+      "seconds": 27000.0,
+      "zones": [
+        {
+          "zone": "lake",
+          "id": 0,
+          "points": 3757257,
+          "wet": 1821105,
+          "upstream": 329,
+          "raw_dry": 598,
+          "raw_jump": 8,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00164553512097642,
+            0.00047357953860682755
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 1,
+          "points": 2568377,
+          "wet": 1146251,
+          "upstream": 600,
+          "raw_dry": 354,
+          "raw_jump": 8,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0015989213896763846,
+            0.0008845799781056485
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 2,
+          "points": 901945,
+          "wet": 288227,
+          "upstream": 922,
+          "raw_dry": 667,
+          "raw_jump": 1,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018614281894734283,
+            0.00042712792787824583
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 3,
+          "points": 506769,
+          "wet": 144618,
+          "upstream": 274,
+          "raw_dry": 144,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0008875517141859746,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 4,
+          "points": 416409,
+          "wet": 97428,
+          "upstream": 818,
+          "raw_dry": 671,
+          "raw_jump": 29,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00164553512097642,
+            0.0006403402072692188
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 5,
+          "points": 314657,
+          "wet": 69042,
+          "upstream": 226,
+          "raw_dry": 447,
+          "raw_jump": 22,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001106429620108429,
+            0.000994060575635558
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 6,
+          "points": 390049,
+          "wet": 76571,
+          "upstream": 339,
+          "raw_dry": 227,
+          "raw_jump": 39,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0012092083406169303,
+            0.0010411623743493692
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 7,
+          "points": 256377,
+          "wet": 38581,
+          "upstream": 695,
+          "raw_dry": 608,
+          "raw_jump": 3,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001860636099194575,
+            0.00040993709160375147
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 8,
+          "points": 225593,
+          "wet": 28584,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 9,
+          "points": 245985,
+          "wet": 26476,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 10,
+          "points": 197625,
+          "wet": 14845,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 0,
+          "points": 46740,
+          "wet": 12320,
+          "upstream": 922,
+          "raw_dry": 298,
+          "raw_jump": 1,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018614281894734283,
+            0.00042712792787824583
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 1,
+          "points": 40698,
+          "wet": 17403,
+          "upstream": 0,
+          "raw_dry": 326,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0013814260671174,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 1,
+          "points": 44100,
+          "wet": 11279,
+          "upstream": 629,
+          "raw_dry": 289,
+          "raw_jump": 21,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001612585750043194,
+            0.0006403402072692188
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 2,
+          "points": 42200,
+          "wet": 12470,
+          "upstream": 0,
+          "raw_dry": 311,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00164553512097642,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 2,
+          "points": 42488,
+          "wet": 12323,
+          "upstream": 329,
+          "raw_dry": 299,
+          "raw_jump": 8,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00164553512097642,
+            0.00047357953860682755
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 3,
+          "points": 47817,
+          "wet": 12529,
+          "upstream": 695,
+          "raw_dry": 259,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001860636099194575,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 4,
+          "points": 41548,
+          "wet": 14454,
+          "upstream": 0,
+          "raw_dry": 270,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0015989213896763846,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 4,
+          "points": 41238,
+          "wet": 10139,
+          "upstream": 600,
+          "raw_dry": 306,
+          "raw_jump": 8,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0015776188684228781,
+            0.0008845799781056485
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 5,
+          "points": 38868,
+          "wet": 13464,
+          "upstream": 226,
+          "raw_dry": 243,
+          "raw_jump": 22,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001106429620108429,
+            0.000994060575635558
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 6,
+          "points": 42244,
+          "wet": 10866,
+          "upstream": 274,
+          "raw_dry": 185,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0008875517141859746,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 7,
+          "points": 38076,
+          "wet": 12388,
+          "upstream": 0,
+          "raw_dry": 263,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.000888402512443414,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 7,
+          "points": 42840,
+          "wet": 13802,
+          "upstream": 339,
+          "raw_dry": 229,
+          "raw_jump": 39,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0012092083406169303,
+            0.0010411623743493692
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 9,
+          "points": 24963,
+          "wet": 15942,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 10,
+          "points": 24964,
+          "wet": 14038,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        }
+      ],
+      "points": 10339827,
+      "wet": 3935145,
+      "upstream": 8217,
+      "raw_dry": 6994,
+      "raw_jump": 209,
+      "cliffs": 0,
+      "jumps": 0,
+      "spikes": 0,
+      "overlaps": 0
+    },
+    {
+      "day": 178,
+      "seconds": 27000.0,
+      "zones": [
+        {
+          "zone": "lake",
+          "id": 0,
+          "points": 3757257,
+          "wet": 1827396,
+          "upstream": 329,
+          "raw_dry": 542,
+          "raw_jump": 21,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016531912277571031,
+            0.0005866669725946849
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 1,
+          "points": 2568377,
+          "wet": 1151152,
+          "upstream": 600,
+          "raw_dry": 275,
+          "raw_jump": 23,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001503691983557126,
+            0.0010179177693316888
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 2,
+          "points": 901945,
+          "wet": 292810,
+          "upstream": 923,
+          "raw_dry": 513,
+          "raw_jump": 7,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018294889836624403,
+            0.0004494503524483662
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 3,
+          "points": 506769,
+          "wet": 146112,
+          "upstream": 274,
+          "raw_dry": 31,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00011747183735411754,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 4,
+          "points": 416409,
+          "wet": 99131,
+          "upstream": 818,
+          "raw_dry": 577,
+          "raw_jump": 45,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016531912277571031,
+            0.000730348075535403
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 5,
+          "points": 314657,
+          "wet": 70073,
+          "upstream": 226,
+          "raw_dry": 198,
+          "raw_jump": 26,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00015052521166580846,
+            0.0011557134442909955
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 6,
+          "points": 390049,
+          "wet": 78143,
+          "upstream": 339,
+          "raw_dry": 16,
+          "raw_jump": 37,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00036413889688446943,
+            0.0011595952865945947
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 7,
+          "points": 256377,
+          "wet": 39733,
+          "upstream": 695,
+          "raw_dry": 504,
+          "raw_jump": 15,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0015330281158343478,
+            0.0010047404483657374
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 8,
+          "points": 225593,
+          "wet": 29010,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 9,
+          "points": 245985,
+          "wet": 27203,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "lake",
+          "id": 10,
+          "points": 197625,
+          "wet": 15228,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 0,
+          "points": 46740,
+          "wet": 13224,
+          "upstream": 923,
+          "raw_dry": 215,
+          "raw_jump": 7,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0018294889836624403,
+            0.0004494503524483662
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 1,
+          "points": 40698,
+          "wet": 17726,
+          "upstream": 0,
+          "raw_dry": 265,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001158763083390208,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 1,
+          "points": 44100,
+          "wet": 11859,
+          "upstream": 629,
+          "raw_dry": 242,
+          "raw_jump": 24,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0015387337454929248,
+            0.000730348075535403
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 2,
+          "points": 42200,
+          "wet": 12706,
+          "upstream": 0,
+          "raw_dry": 278,
+          "raw_jump": 2,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016531912277571031,
+            0.00029190332884354575
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 2,
+          "points": 42488,
+          "wet": 12903,
+          "upstream": 329,
+          "raw_dry": 264,
+          "raw_jump": 21,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0016531912277571031,
+            0.0005866669725946849
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 3,
+          "points": 47817,
+          "wet": 12960,
+          "upstream": 695,
+          "raw_dry": 231,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0015330281158343478,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 4,
+          "points": 41548,
+          "wet": 14759,
+          "upstream": 0,
+          "raw_dry": 242,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001503691983557126,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 4,
+          "points": 41238,
+          "wet": 11207,
+          "upstream": 600,
+          "raw_dry": 234,
+          "raw_jump": 23,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.001503691983557126,
+            0.0010179177693316888
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 5,
+          "points": 38868,
+          "wet": 13989,
+          "upstream": 226,
+          "raw_dry": 68,
+          "raw_jump": 23,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00017933307115564068,
+            0.0011557134442909955
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 6,
+          "points": 42244,
+          "wet": 11414,
+          "upstream": 274,
+          "raw_dry": 68,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00011747183735411754,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 7,
+          "points": 38076,
+          "wet": 12599,
+          "upstream": 0,
+          "raw_dry": 161,
+          "raw_jump": 3,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00011520100676712386,
+            0.0005724106106299587
+          ],
+          "examples": []
+        },
+        {
+          "zone": "from_lake",
+          "id": 7,
+          "points": 42840,
+          "wet": 14650,
+          "upstream": 339,
+          "raw_dry": 17,
+          "raw_jump": 37,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.00036413889688446943,
+            0.0011595952865945947
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 9,
+          "points": 24963,
+          "wet": 16159,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        },
+        {
+          "zone": "into_lake",
+          "id": 10,
+          "points": 24964,
+          "wet": 14288,
+          "upstream": 0,
+          "raw_dry": 0,
+          "raw_jump": 0,
+          "cliffs": 0,
+          "jumps": 0,
+          "spikes": 0,
+          "overlaps": 0,
+          "max_mm_edge_m": [
+            0.0,
+            0.0
+          ],
+          "examples": []
+        }
+      ],
+      "points": 10339827,
+      "wet": 3966434,
+      "upstream": 8219,
+      "raw_dry": 4941,
+      "raw_jump": 314,
+      "cliffs": 0,
+      "jumps": 0,
+      "spikes": 0,
+      "overlaps": 0
+    }
+  ]
+}

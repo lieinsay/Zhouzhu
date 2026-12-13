@@ -1,0 +1,286 @@
+{
+  "data": {
+    "url": "http://127.0.0.1:8678/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400&station=4&above=1",
+    "status": 200,
+    "stations": [
+      {
+        "side": {
+          "name": "非凸湖岸与半岛",
+          "station": 2,
+          "tools": true,
+          "pressed": "true",
+          "eye": [
+            44736.98452229444,
+            1180.8660457688532,
+            -20621.505700891215
+          ],
+          "target": [
+            44712.98452229444,
+            1179.8043830598874,
+            -20621.505700891215
+          ],
+          "dist": 24.023470351046463,
+          "pitch": 0.044207126124347546,
+          "surface": true,
+          "gl": 0
+        },
+        "above": {
+          "name": "非凸湖岸与半岛",
+          "station": 2,
+          "tools": true,
+          "pressed": "false",
+          "eye": [
+            45188.49994257904,
+            1687.609992548765,
+            -20621.505700891215
+          ],
+          "target": [
+            44712.98452229444,
+            1177.993591302325,
+            -20621.505700891215
+          ],
+          "dist": 697.0106106421975,
+          "pitch": 0.82,
+          "surface": true,
+          "gl": 0
+        }
+      },
+      {
+        "side": {
+          "name": "裸岩陡崖硬棱",
+          "station": 3,
+          "tools": true,
+          "pressed": "true",
+          "eye": [
+            36591.43595118838,
+            2222.156588223595,
+            -22604.608038765135
+          ],
+          "target": [
+            36586.84375,
+            2220.4369939088165,
+            -22593.521484375
+          ],
+          "dist": 12.122582423205088,
+          "pitch": 0.14233056343513403,
+          "surface": true,
+          "gl": 0
+        },
+        "above": {
+          "name": "裸岩陡崖硬棱",
+          "station": 3,
+          "tools": true,
+          "pressed": "false",
+          "eye": [
+            36655.0832024414,
+            2411.1931443762314,
+            -22758.26609594791
+          ],
+          "target": [
+            36586.84375,
+            2220.0869939088166,
+            -22593.521484375
+          ],
+          "dist": 261.37897899082407,
+          "pitch": 0.82,
+          "surface": true,
+          "gl": 0
+        }
+      },
+      {
+        "side": {
+          "name": "主河3m+独立深潭",
+          "station": 1,
+          "tools": true,
+          "pressed": "true",
+          "eye": [
+            23202.49368028863,
+            1126.8538828036158,
+            -34789.17202181603
+          ],
+          "target": [
+            23207.468564909377,
+            1124.7178877579079,
+            -34777.16158789339
+          ],
+          "dist": 13.174311171187382,
+          "pitch": 0.16285221373262787,
+          "surface": true,
+          "gl": 0
+        },
+        "above": {
+          "name": "主河3m+独立深潭",
+          "station": 1,
+          "tools": true,
+          "pressed": "false",
+          "eye": [
+            23131.646951085586,
+            1331.6365775383058,
+            -34960.21115630773
+          ],
+          "target": [
+            23207.468564909377,
+            1119.2964103522893,
+            -34777.16158789339
+          ],
+          "dist": 290.4210877675823,
+          "pitch": 0.82,
+          "surface": true,
+          "gl": 0
+        }
+      },
+      {
+        "side": {
+          "name": "河段 2 入湖 25",
+          "station": 4,
+          "tools": true,
+          "pressed": "true",
+          "eye": [
+            23555.683376490862,
+            1129.6793921809933,
+            -34522.106623509135
+          ],
+          "target": [
+            23453.86,
+            1126.8257437307693,
+            -34623.93
+          ],
+          "dist": 144.0282726046445,
+          "pitch": 0.01981440960200374,
+          "surface": true,
+          "gl": 0
+        },
+        "above": {
+          "name": "河段 2 入湖 25",
+          "station": 4,
+          "tools": true,
+          "pressed": "false",
+          "eye": [
+            23748.070155961752,
+            1571.1042733947997,
+            -34329.719844038234
+          ],
+          "target": [
+            23453.86,
+            1125.1899223041648,
+            -34623.93
+          ],
+          "dist": 609.8842843119228,
+          "pitch": 0.82,
+          "surface": true,
+          "gl": 0
+        }
+      }
+    ],
+    "tip": {
+      "open": true,
+      "depth": 1.3768178770718569,
+      "text": "水深 1.377 m",
+      "detail": "1号主河流域 · 湖盆蓄水 · 水深 1.377 m · 水面高程 1,126.63 m。蓄水体 #26 在溢口以下占 124,003.286 m²，蓄水 274,751.773 m³。",
+      "scale": "rgba(9, 24, 28, 0.78)",
+      "closed": true
+    },
+    "catchments": [
+      [
+        1,
+        1,
+        1
+      ],
+      [
+        2,
+        2,
+        2
+      ],
+      [
+        3,
+        3,
+        3
+      ],
+      [
+        7,
+        7,
+        7
+      ]
+    ],
+    "gl": 0
+  },
+  "errors": [],
+  "report": [
+    [
+      200,
+      "http://127.0.0.1:8678/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400&station=4&above=1"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/water.css"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/water-catchments.js"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/water-calendar.js"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/water-profile.js"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/water.js"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/water/version"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/water/calendar?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/water?prepare=1&run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/water/status?view=04d5887fa3e87a0c47c6c8479dd7654e"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/water/status?view=04d5887fa3e87a0c47c6c8479dd7654e"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/water/status?view=04d5887fa3e87a0c47c6c8479dd7654e"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/water/status?view=04d5887fa3e87a0c47c6c8479dd7654e"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/water/status?view=04d5887fa3e87a0c47c6c8479dd7654e"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/water/status?view=04d5887fa3e87a0c47c6c8479dd7654e"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/water/status?view=04d5887fa3e87a0c47c6c8479dd7654e"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/water/asset?view=980a67ae64dac45de949e2b33025ab7e&part=terrain"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/water/asset?view=04d5887fa3e87a0c47c6c8479dd7654e&part=surface"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/water/cell?view=04d5887fa3e87a0c47c6c8479dd7654e&cell=28322&body=25"
+    ]
+  ]
+}

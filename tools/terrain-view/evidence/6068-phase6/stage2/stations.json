@@ -1,0 +1,359 @@
+{
+  "sha256": "693a0386f18e2a3bd8beccfa485f071ccacce6bb7b91346d3f5672c8aa33e1ad",
+  "stations": [
+    {
+      "name": "主河3m+独立深潭",
+      "point": [
+        23207.468564909377,
+        -34777.16158789339
+      ],
+      "original": [
+        -4.974884620747616,
+        -12.010433922645461
+      ],
+      "offset": [
+        5.0253795736061875,
+        -26.97688694408862
+      ],
+      "adjusted_m": 17.999999999998327,
+      "slope_deg": 1.7982435998790791,
+      "moments": [
+        {
+          "day": 72,
+          "seconds": 27000.0,
+          "depth_m": 4.428197453269149,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0,
+          "clearance_m": 1.577638630326419
+        },
+        {
+          "day": 85,
+          "seconds": 27000.0,
+          "depth_m": 4.807146712442773,
+          "prior_feet_depth_m": 0.08198126047635529,
+          "feet_depth_m": 0.0,
+          "clearance_m": 1.4956573698500506
+        },
+        {
+          "day": 85,
+          "seconds": 35400.0,
+          "depth_m": 4.885808302506803,
+          "prior_feet_depth_m": 0.14671005448383162,
+          "feet_depth_m": 0.0,
+          "clearance_m": 1.4309285758426995
+        },
+        {
+          "day": 86,
+          "seconds": 27000.0,
+          "depth_m": 5.168255388190801,
+          "prior_feet_depth_m": 0.40596794997055663,
+          "feet_depth_m": 0.0,
+          "clearance_m": 1.1716706803558736
+        },
+        {
+          "day": 87,
+          "seconds": 27000.0,
+          "depth_m": 5.3278168899487355,
+          "prior_feet_depth_m": 0.5701649061098139,
+          "feet_depth_m": 0.0,
+          "clearance_m": 1.007473724216652
+        },
+        {
+          "day": 94,
+          "seconds": 27000.0,
+          "depth_m": 4.744237103789374,
+          "prior_feet_depth_m": 0.03263786808307094,
+          "feet_depth_m": 0.0,
+          "clearance_m": 1.5450007622432622
+        },
+        {
+          "day": 177,
+          "seconds": 27000.0,
+          "depth_m": 5.302582791672194,
+          "prior_feet_depth_m": 0.5433730359585921,
+          "feet_depth_m": 0.0,
+          "clearance_m": 1.0342655943677528
+        },
+        {
+          "day": 178,
+          "seconds": 27000.0,
+          "depth_m": 5.529926892427966,
+          "prior_feet_depth_m": 0.7955339718865245,
+          "feet_depth_m": 0.0,
+          "clearance_m": 0.7821046584399483
+        }
+      ]
+    },
+    {
+      "name": "非凸湖岸与半岛",
+      "point": [
+        44712.98452229444,
+        -20621.505700891215
+      ],
+      "original": [
+        24.0,
+        0.0
+      ],
+      "offset": [
+        40.0,
+        0.0
+      ],
+      "adjusted_m": 16.0,
+      "slope_deg": 2.909586919579426,
+      "moments": [
+        {
+          "day": 72,
+          "seconds": 27000.0,
+          "depth_m": 1.418187233458866,
+          "prior_feet_depth_m": 0.19566645386635173,
+          "feet_depth_m": 0.0
+        },
+        {
+          "day": 85,
+          "seconds": 27000.0,
+          "depth_m": 1.4499816089905835,
+          "prior_feet_depth_m": 0.2274608293980691,
+          "feet_depth_m": 0.0
+        },
+        {
+          "day": 85,
+          "seconds": 35400.0,
+          "depth_m": 1.460791757562447,
+          "prior_feet_depth_m": 0.23827097796993257,
+          "feet_depth_m": 0.0
+        },
+        {
+          "day": 86,
+          "seconds": 27000.0,
+          "depth_m": 1.568201255134909,
+          "prior_feet_depth_m": 0.34568047554239456,
+          "feet_depth_m": 0.0
+        },
+        {
+          "day": 87,
+          "seconds": 27000.0,
+          "depth_m": 1.6669271403884522,
+          "prior_feet_depth_m": 0.44440636079593787,
+          "feet_depth_m": 0.0
+        },
+        {
+          "day": 94,
+          "seconds": 27000.0,
+          "depth_m": 1.584927605880921,
+          "prior_feet_depth_m": 0.3624068262884066,
+          "feet_depth_m": 0.0
+        },
+        {
+          "day": 177,
+          "seconds": 27000.0,
+          "depth_m": 1.624384811773325,
+          "prior_feet_depth_m": 0.4018640321808107,
+          "feet_depth_m": 0.0
+        },
+        {
+          "day": 178,
+          "seconds": 27000.0,
+          "depth_m": 1.808368073224301,
+          "prior_feet_depth_m": 0.5858472936317867,
+          "feet_depth_m": 0.0
+        }
+      ]
+    },
+    {
+      "name": "裸岩陡崖硬棱",
+      "point": [
+        36586.84375,
+        -22593.521484375
+      ],
+      "original": [
+        4.592201188381296,
+        -11.086554390134552
+      ],
+      "offset": [
+        4.592201188381296,
+        -11.086554390134552
+      ],
+      "adjusted_m": 0.0,
+      "slope_deg": 10.472832844982287,
+      "moments": [
+        {
+          "day": 72,
+          "seconds": 27000.0,
+          "depth_m": 0.0,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0
+        },
+        {
+          "day": 85,
+          "seconds": 27000.0,
+          "depth_m": 0.0,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0
+        },
+        {
+          "day": 85,
+          "seconds": 35400.0,
+          "depth_m": 0.0,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0
+        },
+        {
+          "day": 86,
+          "seconds": 27000.0,
+          "depth_m": 0.0,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0
+        },
+        {
+          "day": 87,
+          "seconds": 27000.0,
+          "depth_m": 0.0,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0
+        },
+        {
+          "day": 94,
+          "seconds": 27000.0,
+          "depth_m": 0.0,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0
+        },
+        {
+          "day": 177,
+          "seconds": 27000.0,
+          "depth_m": 0.0,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0
+        },
+        {
+          "day": 178,
+          "seconds": 27000.0,
+          "depth_m": 0.0,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0
+        }
+      ]
+    },
+    {
+      "name": "河段 2 入湖 25",
+      "point": [
+        23453.86,
+        -34623.93
+      ],
+      "original": [
+        101.82337649086185,
+        101.82337649086548
+      ],
+      "offset": [
+        101.82337649086185,
+        101.82337649086548
+      ],
+      "adjusted_m": 0.0,
+      "slope_deg": 1.5242315439438823,
+      "moments": [
+        {
+          "day": 72,
+          "seconds": 27000.0,
+          "depth_m": 1.2337051768383844,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0,
+          "clearance_m": 1.6015669869486828
+        },
+        {
+          "day": 85,
+          "seconds": 27000.0,
+          "depth_m": 1.3986445448695122,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0,
+          "clearance_m": 1.6015669869486828
+        },
+        {
+          "day": 85,
+          "seconds": 35400.0,
+          "depth_m": 1.4413241756292337,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0,
+          "clearance_m": 1.6015669869486828
+        },
+        {
+          "day": 86,
+          "seconds": 27000.0,
+          "depth_m": 1.6170746358100132,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0,
+          "clearance_m": 1.6015669869486828
+        },
+        {
+          "day": 87,
+          "seconds": 27000.0,
+          "depth_m": 1.731225502666348,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0,
+          "clearance_m": 1.6015669869486828
+        },
+        {
+          "day": 94,
+          "seconds": 27000.0,
+          "depth_m": 1.3665441570651637,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0,
+          "clearance_m": 1.6015669869486828
+        },
+        {
+          "day": 177,
+          "seconds": 27000.0,
+          "depth_m": 1.7124818409847649,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0,
+          "clearance_m": 1.6015669869486828
+        },
+        {
+          "day": 178,
+          "seconds": 27000.0,
+          "depth_m": 1.8903852919620476,
+          "prior_feet_depth_m": 0.0,
+          "feet_depth_m": 0.0,
+          "clearance_m": 1.6015669869486828
+        }
+      ]
+    }
+  ],
+  "by_reach": [
+    {
+      "reach": 0,
+      "min_q_m3s": 7.1383,
+      "max_q_m3s": 7.1406,
+      "total": 120,
+      "main": 120,
+      "main_width_m": 28.549999999999997,
+      "main_normal_m": 3.460251939400223
+    },
+    {
+      "reach": 1,
+      "min_q_m3s": 6.9982,
+      "max_q_m3s": 7.0097,
+      "total": 198,
+      "main": 198,
+      "main_width_m": 29.0,
+      "main_normal_m": 3.696575047775127
+    },
+    {
+      "reach": 2,
+      "min_q_m3s": 6.7149,
+      "max_q_m3s": 6.7275,
+      "total": 143,
+      "main": 143,
+      "main_width_m": 28.75,
+      "main_normal_m": 2.6117551116956292
+    },
+    {
+      "reach": 3,
+      "min_q_m3s": 0.5835,
+      "max_q_m3s": 5.9727,
+      "total": 1131,
+      "main": 113,
+      "main_width_m": 25.09,
+      "main_normal_m": 3.4689208559796043
+    }
+  ]
+}

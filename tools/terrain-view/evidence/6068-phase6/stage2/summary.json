@@ -1,0 +1,627 @@
+{
+  "stage": 2,
+  "date": "2026-12-13",
+  "sample": "build/island-body-6068-phase6",
+  "generator": "7ff0234d38d91482c547638e8a02a3d1f12fc02e",
+  "game": "54f6793026ef6923d104a80aa5bc568a8ef22416",
+  "protected_status": "",
+  "native_sha256": "ff8f770af097e9ba438dd31a7864511d80e173de02f9e6ddc8bbbf6728209f60",
+  "weather_sha256": "1a26da48d0162612608a4f1ecf93a77865b86d6f7dc9a0713b2ec7b331311d4f",
+  "zib_sha256": "693a0386f18e2a3bd8beccfa485f071ccacce6bb7b91346d3f5672c8aa33e1ad",
+  "zib_bytes": 2461281,
+  "old_packages": {
+    "phase1": {
+      "sha256": "0489c8169d27c211fcbc598d22621afd7ccb8da35a2cc566000c49f55985cc95",
+      "bytes": 1646891,
+      "matches_manifest": true
+    },
+    "phase2": {
+      "sha256": "a83e0ab9b6f5a9a7f037a345c23de155e3eca1096160ebc8ff45eb2830b43e93",
+      "bytes": 1835088,
+      "matches_manifest": true
+    },
+    "phase3": {
+      "sha256": "6b7427b9f4d51f950f11a65c9212db1d7721a9973e5b126017ad087e4edfe0b4",
+      "bytes": 2018384,
+      "matches_manifest": true
+    },
+    "phase4": {
+      "sha256": "8a51617f55e33e96d3d3cfa4ca0b094aa460952dc1b6590e5cffc0e9b1e7f046",
+      "bytes": 2053513,
+      "matches_manifest": true
+    },
+    "phase5": {
+      "sha256": "1439dff27b7ad6b4e6dea5b66533332db71e543c011dc727e4fa4dea0872e2d7",
+      "bytes": 2370376,
+      "matches_manifest": true
+    }
+  },
+  "islands": [
+    {
+      "island": 1,
+      "sha256": "693a0386f18e2a3bd8beccfa485f071ccacce6bb7b91346d3f5672c8aa33e1ad",
+      "bytes": 2461281,
+      "v5_roundtrip": true,
+      "lakes": 30,
+      "reaches": 76,
+      "mouths": 49,
+      "annual_peak_day": 178,
+      "annual_peak_m3s": 82.62652837249313,
+      "total": {
+        "points": 148873528,
+        "wet": 45007236,
+        "upstream": 349185,
+        "raw_dry": 236476,
+        "raw_jump": 23129,
+        "cliffs": 0,
+        "jumps": 0,
+        "spikes": 0,
+        "overlaps": 0
+      },
+      "active_samples": 3564220,
+      "active_station_pairs": 221528,
+      "rises": 0,
+      "broken": 0,
+      "raw_reversals": 19,
+      "backwater_changes": 19,
+      "falling": 0,
+      "max_rise_m": 0.0,
+      "geology": {
+        "ore": {
+          "faces": 13900,
+          "checked": 20915,
+          "min_margin_m": 22.74563517439583
+        },
+        "pumice": {
+          "faces": 45280,
+          "checked": 68112,
+          "min_margin_m": 642.0984813437894
+        }
+      },
+      "kinds": {
+        "0": 36,
+        "1": 5,
+        "2": 8
+      },
+      "medium_through": {
+        "count": 9,
+        "mean_m": {
+          "min": 2.2502339674761727,
+          "p25": 2.8554831292720606,
+          "median": 3.5769109185850723,
+          "p75": 4.41071910704559,
+          "max": 4.8646806738223205
+        },
+        "max_m": {
+          "min": 5.669416843153158,
+          "p25": 5.866612882937261,
+          "median": 6.526792072031867,
+          "p75": 7.073852389369449,
+          "max": 7.872310715986032
+        }
+      },
+      "shallow_ids": [],
+      "min_radius_width": 2.2003016842271528,
+      "failed": [],
+      "max_balance_error_m3s": 8.881784197001252e-16,
+      "residual_edge_m": [
+        0.0019124448863294674,
+        0.003741057598745101
+      ],
+      "stations": {
+        "main": {
+          "count": 574,
+          "reaches": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "width_m": {
+            "min": 23.64,
+            "p25": 28.39,
+            "median": 28.99,
+            "p75": 35.4075,
+            "max": 65.47
+          },
+          "normal_m": {
+            "min": 0.17593495667733805,
+            "p25": 2.704434150864529,
+            "median": 3.4584377142575704,
+            "p75": 4.0757974988499655,
+            "max": 5.609963165589306
+          },
+          "drought_m": {
+            "min": 0.06569972600595975,
+            "p25": 2.454928023778848,
+            "median": 3.233444141339305,
+            "p75": 3.847500223620841,
+            "max": 5.34749918001944
+          }
+        },
+        "secondary": {
+          "count": 3526,
+          "reaches": [
+            3,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            15,
+            41
+          ],
+          "width_m": {
+            "min": 8.96,
+            "p25": 11.16,
+            "median": 13.53,
+            "p75": 15.52,
+            "max": 33.83
+          },
+          "normal_m": {
+            "min": 0.09066636379043302,
+            "p25": 1.5091944237345274,
+            "median": 1.8191676650482123,
+            "p75": 2.2294216740800152,
+            "max": 3.9314143658996272
+          },
+          "drought_m": {
+            "min": 0.032243455230400286,
+            "p25": 1.395484695110781,
+            "median": 1.686635509665166,
+            "p75": 2.078519353952231,
+            "max": 3.753255848899471
+          }
+        },
+        "trunk_full": {
+          "count": 1592,
+          "reaches": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "width_m": {
+            "min": 7.03,
+            "p25": 10.84,
+            "median": 17.11,
+            "p75": 28.4,
+            "max": 65.47
+          },
+          "normal_m": {
+            "min": 0.07193944373329941,
+            "p25": 1.670859655995912,
+            "median": 2.4100563175862817,
+            "p75": 3.3687608251418624,
+            "max": 5.609963165589306
+          },
+          "drought_m": {
+            "min": 0.026731331300652528,
+            "p25": 1.5456274810032937,
+            "median": 2.269086191634301,
+            "p75": 3.1385395293048077,
+            "max": 5.34749918001944
+          }
+        }
+      },
+      "old_lake_ids": [
+        0,
+        1,
+        2,
+        3,
+        5,
+        4,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29
+      ],
+      "inlet_degrees": {
+        "min": 1.1914262476438917,
+        "p25": 2.476571169595409,
+        "median": 2.706462750037919,
+        "p75": 3.000624788096884,
+        "max": 3.922885998492793
+      }
+    },
+    {
+      "island": 2,
+      "sha256": "86f814b95e5347182fa0a6169e902d8aa1d5f6f0ec5fd2ca31d3d749a4e19736",
+      "bytes": 1657307,
+      "v5_roundtrip": true,
+      "lakes": 31,
+      "reaches": 26,
+      "mouths": 39,
+      "annual_peak_day": 178,
+      "annual_peak_m3s": 33.59555408568203,
+      "total": {
+        "points": 238123560,
+        "wet": 69636237,
+        "upstream": 257502,
+        "raw_dry": 184568,
+        "raw_jump": 7960,
+        "cliffs": 0,
+        "jumps": 0,
+        "spikes": 0,
+        "overlaps": 0
+      },
+      "active_samples": 672749,
+      "active_station_pairs": 42367,
+      "rises": 0,
+      "broken": 0,
+      "raw_reversals": 2,
+      "backwater_changes": 2,
+      "falling": 0,
+      "max_rise_m": 0.0,
+      "geology": {
+        "ore": {
+          "faces": 3760,
+          "checked": 5666,
+          "min_margin_m": 6.8399303945973315
+        },
+        "pumice": {
+          "faces": 36080,
+          "checked": 54268,
+          "min_margin_m": 402.5050589444487
+        }
+      },
+      "kinds": {
+        "0": 4,
+        "1": 2,
+        "2": 8
+      },
+      "medium_through": {
+        "count": 6,
+        "mean_m": {
+          "min": 0.5197212624154822,
+          "p25": 1.2414320177889153,
+          "median": 1.7966088496024013,
+          "p75": 3.8658348144094057,
+          "max": 6.025906873105671
+        },
+        "max_m": {
+          "min": 1.0805989749569562,
+          "p25": 2.912805284048318,
+          "median": 4.272757200003184,
+          "p75": 6.667059153360469,
+          "max": 9.696995556772436
+        }
+      },
+      "shallow_ids": [
+        23,
+        25,
+        26,
+        28,
+        29
+      ],
+      "min_radius_width": 2.2014899408998967,
+      "failed": [],
+      "max_balance_error_m3s": 2.220446049250313e-16,
+      "residual_edge_m": [
+        0.0018855544476537034,
+        0.0015142409274631063
+      ],
+      "stations": {
+        "secondary": {
+          "count": 673,
+          "reaches": [
+            0,
+            1,
+            2,
+            25
+          ],
+          "width_m": {
+            "min": 11.14,
+            "p25": 11.23,
+            "median": 12.01,
+            "p75": 13.01,
+            "max": 37.06
+          },
+          "normal_m": {
+            "min": 0.0893672799104479,
+            "p25": 1.5502946420481294,
+            "median": 1.8583947815891406,
+            "p75": 2.138973775006889,
+            "max": 2.9908607204945383
+          },
+          "drought_m": {
+            "min": 0.03217874210645277,
+            "p25": 1.4413533160122824,
+            "median": 1.6728825514298933,
+            "p75": 1.9315124470538194,
+            "max": 2.927368023819554
+          }
+        }
+      }
+    },
+    {
+      "island": 3,
+      "sha256": "944299217e28b9c726bafae60a1b320bb0d2bd57f6a7ff721c4dbfbeda0eb8f2",
+      "bytes": 715162,
+      "v5_roundtrip": true,
+      "lakes": 11,
+      "reaches": 11,
+      "mouths": 14,
+      "annual_peak_day": 178,
+      "annual_peak_m3s": 19.65739646094446,
+      "total": {
+        "points": 82718616,
+        "wet": 31353815,
+        "upstream": 65592,
+        "raw_dry": 58310,
+        "raw_jump": 1484,
+        "cliffs": 0,
+        "jumps": 0,
+        "spikes": 0,
+        "overlaps": 0
+      },
+      "active_samples": 219296,
+      "active_station_pairs": 13760,
+      "rises": 0,
+      "broken": 0,
+      "raw_reversals": 0,
+      "backwater_changes": 0,
+      "falling": 0,
+      "max_rise_m": 0.0,
+      "geology": {
+        "ore": {
+          "faces": 5520,
+          "checked": 8306,
+          "min_margin_m": 32.039954472931186
+        },
+        "pumice": {
+          "faces": 21480,
+          "checked": 32298,
+          "min_margin_m": 350.0751795768032
+        }
+      },
+      "kinds": {
+        "0": 1,
+        "1": 2,
+        "2": 6
+      },
+      "medium_through": {
+        "count": 1,
+        "mean_m": {
+          "min": 5.031454038298939,
+          "p25": 5.031454038298939,
+          "median": 5.031454038298939,
+          "p75": 5.031454038298939,
+          "max": 5.031454038298939
+        },
+        "max_m": {
+          "min": 7.949580091932717,
+          "p25": 7.949580091932717,
+          "median": 7.949580091932717,
+          "p75": 7.949580091932717,
+          "max": 7.949580091932717
+        }
+      },
+      "shallow_ids": [
+        10
+      ],
+      "min_radius_width": 2.200560748217293,
+      "failed": [],
+      "max_balance_error_m3s": 5.551115123125783e-17,
+      "residual_edge_m": [
+        0.0019137984338613023,
+        0.0011595952865945947
+      ],
+      "stations": {
+        "secondary": {
+          "count": 613,
+          "reaches": [
+            0,
+            1,
+            2
+          ],
+          "width_m": {
+            "min": 9.23,
+            "p25": 11.17,
+            "median": 13.81,
+            "p75": 14.08,
+            "max": 30.58
+          },
+          "normal_m": {
+            "min": 0.0973096185225586,
+            "p25": 1.4899924783999268,
+            "median": 1.701941286322949,
+            "p75": 2.0161190865205754,
+            "max": 2.926093981053782
+          },
+          "drought_m": {
+            "min": 0.014145575678639943,
+            "p25": 1.3066117026920665,
+            "median": 1.540609806523662,
+            "p75": 1.8499820271290446,
+            "max": 2.7657361162067673
+          }
+        }
+      }
+    }
+  ],
+  "web": {
+    "water": {
+      "url": "http://127.0.0.1:8678/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400&station=4&above=1",
+      "http": 200,
+      "stations": 4,
+      "gl": 0,
+      "errors": []
+    },
+    "terrain3d": {
+      "url": "http://127.0.0.1:8678/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400&station=4&above=1",
+      "http": 200,
+      "stations": 4,
+      "gl": 0,
+      "errors": []
+    }
+  },
+  "core": {
+    "dev_manual": {
+      "exit_code": 0,
+      "timeout_s": 600,
+      "summary": "48 项检查，0 项失败"
+    },
+    "island_body_view": {
+      "exit_code": 0,
+      "timeout_s": 600,
+      "summary": "77 项检查，0 项失败"
+    },
+    "island_body_connections": {
+      "exit_code": 0,
+      "timeout_s": 600,
+      "summary": "68 项检查，0 项失败"
+    }
+  },
+  "times": [
+    [
+      72,
+      27000
+    ],
+    [
+      85,
+      27000
+    ],
+    [
+      85,
+      35400
+    ],
+    [
+      86,
+      27000
+    ],
+    [
+      87,
+      27000
+    ],
+    [
+      94,
+      27000
+    ],
+    [
+      177,
+      27000
+    ],
+    [
+      178,
+      27000
+    ]
+  ],
+  "generator_checks": [
+    {
+      "action": "run",
+      "seed": 42,
+      "seconds": 1.922000000020489,
+      "exit": 0
+    },
+    {
+      "action": "check",
+      "seed": 42,
+      "seconds": 51.67200000002049,
+      "exit": 0
+    },
+    {
+      "action": "run",
+      "seed": 7,
+      "seconds": 1.952999999979511,
+      "exit": 0
+    },
+    {
+      "action": "check",
+      "seed": 7,
+      "seconds": 55.15599999995902,
+      "exit": 0
+    },
+    {
+      "action": "run",
+      "seed": 2026,
+      "seconds": 2.2810000001918525,
+      "exit": 0
+    },
+    {
+      "action": "check",
+      "seed": 2026,
+      "seconds": 55.125,
+      "exit": 0
+    }
+  ],
+  "uncached_run": [
+    {
+      "action": "run",
+      "seed": 42,
+      "seconds": 106.98499999986961,
+      "exit": 0
+    },
+    {
+      "action": "check",
+      "seed": 42,
+      "seconds": 52.54700000002049,
+      "exit": 0
+    },
+    {
+      "action": "run",
+      "seed": 7,
+      "seconds": 78.875,
+      "exit": 0
+    },
+    {
+      "action": "check",
+      "seed": 7,
+      "seconds": 43.54600000008941,
+      "exit": 0
+    },
+    {
+      "action": "run",
+      "seed": 2026,
+      "seconds": 77.5319999998901,
+      "exit": 0
+    },
+    {
+      "action": "check",
+      "seed": 2026,
+      "seconds": 42.70299999997951,
+      "exit": 0
+    }
+  ],
+  "pytest": {
+    "kernel_before_direct_outflow_fix": "kernel 98daf232ff0f40b6eb3ab5f8be9881e772b4fc3eb07b45da8649487bf0d98312",
+    "previous": "d1a371b + phase5/native",
+    "passed": 415,
+    "skipped": 1,
+    "failed": [
+      "tests/test_core_float.py::test_float_bounds_and_is_float[2026]",
+      "tests/test_core_float.py::test_float_bounds_and_is_float[42]",
+      "tests/test_core_float.py::test_float_bounds_and_is_float[7]",
+      "tests/test_core_float.py::test_old_bridge_keys_make_no_bridges[2026]",
+      "tests/test_core_float.py::test_old_bridge_keys_make_no_bridges[42]",
+      "tests/test_core_float.py::test_old_bridge_keys_make_no_bridges[7]",
+      "tests/test_core_p6b.py::test_generate_p6b_manage"
+    ],
+    "same_failures_in_previous_order": true,
+    "isolated_bounds_current": "3 passed in 14.19s"
+  }
+}

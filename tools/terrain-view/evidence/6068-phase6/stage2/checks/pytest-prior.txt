@@ -1,0 +1,47 @@
+kernel a1586249e0f01a09296398f48c18ec0d7c6aa657df6584d1950aa4308f228f70
+.F.F.FF                                                                  [100%]
+================================== FAILURES ===================================
+__________________ test_old_bridge_keys_make_no_bridges[42] ___________________
+tests\test_core_float.py:184: in test_old_bridge_keys_make_no_bridges
+    assert sorted(pb) == sorted(pn) and not [k for k in pb if pb[k] != pn[k]], node
+E   AssertionError: 6
+E   assert (['climate.jso...ith.png', ...] == ['climate.jso...ith.png', ...]
+E
+E     Use -v to get more diff and not ['island.json'])
+___________________ test_old_bridge_keys_make_no_bridges[7] ___________________
+tests\test_core_float.py:184: in test_old_bridge_keys_make_no_bridges
+    assert sorted(pb) == sorted(pn) and not [k for k in pb if pb[k] != pn[k]], node
+E   AssertionError: 1
+E   assert (['climate.jso...ith.png', ...] == ['climate.jso...ith.png', ...]
+E
+E     Use -v to get more diff and not ['island.json'])
+_________________ test_old_bridge_keys_make_no_bridges[2026] __________________
+tests\test_core_float.py:184: in test_old_bridge_keys_make_no_bridges
+    assert sorted(pb) == sorted(pn) and not [k for k in pb if pb[k] != pn[k]], node
+E   AssertionError: 5
+E   assert (['climate.jso...ith.png', ...] == ['climate.jso...ith.png', ...]
+E
+E     Use -v to get more diff and not ['island.json'])
+__________________________ test_generate_p6b_manage ___________________________
+tests\test_core_p6b.py:281: in test_generate_p6b_manage
+    assert {"圩村", "挂圩田", "废塘", "废渠首", "废渠", "改造1", "改造3", "改造4", "改造5"} <= seen, seen
+E   AssertionError: {'废塘', '废渠', '废渠首', '挂圩田', '改造0', '改造1', ...}
+E   assert {'圩村', '废塘', ...', '改造1', ...} <= {'废塘', '废渠', ...', '改造1', ...}
+E
+E     Extra items in the left set:
+E     '圩村'
+---------------------------- Captured stdout setup ----------------------------
+[s01_planet] running …
+[s01_planet] done in 0.0s  circumference_days=80.1; band_scale=1.0; year_days=336.0; star_msun=0.963; a_au=0.936; tidal_lock_gyr=72.77; sea_pressure_atm=2.34; sea_o2_atm=0.49
+[s02_wind] running …
+[s02_wind] done in 0.0s  G_lat=37.5; G_lon=-10.0
+[s03_islands] running …
+[s03_islands] done in 0.1s  n_islands=1600; n_edges=8542; n_expedition=6; n_fallback=2; n_g_chords=5; layered_share=0.263; main_area_median_km2=5331.0; stack_share=0.133; age_median=0.36; wall_median_m=573.0; land_total_km2=25000000.0; land_target_km2=25000000.0; territory_total_km2=334501239.0; land_frac_f0=0.10515; land_frac_mean=0.0747; land_frac_capped_share=0.128; area_median_km2=11589.6; area_p95_km2=39124.1; area_max_km2=153231.3; arable_frac_mean=0.1; arable_total_km2=2477681.0; implied_population_M=247.8
+[s04_climate] running …
+[s04_climate] done in 0.6s  arid_island_share=0.172; precip_mm_median=818.0; arable_eff_ratio=0.776; storm_max=1.0; band_shift_max_deg=3.5; obstacle_max=1.0; wind_speed_median=3.77; catch_median=227.6; river_share=0.828; year_days=336.0; season_range_island_median=23.2
+=========================== short test summary info ===========================
+FAILED tests/test_core_float.py::test_old_bridge_keys_make_no_bridges[42] - A...
+FAILED tests/test_core_float.py::test_old_bridge_keys_make_no_bridges[7] - As...
+FAILED tests/test_core_float.py::test_old_bridge_keys_make_no_bridges[2026]
+FAILED tests/test_core_p6b.py::test_generate_p6b_manage - AssertionError: {'...
+4 failed, 3 passed in 45.74s

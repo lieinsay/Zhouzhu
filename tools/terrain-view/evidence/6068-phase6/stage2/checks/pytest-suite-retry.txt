@@ -1,0 +1,54 @@
+kernel 98daf232ff0f40b6eb3ab5f8be9881e772b4fc3eb07b45da8649487bf0d98312
+.......F.F..F.F..F.F....F.....................................s......... [ 75%]
+.......................                                                  [100%]
+================================== FAILURES ===================================
+_____________________ test_float_bounds_and_is_float[42] ______________________
+tests\test_core_float.py:132: in test_float_bounds_and_is_float
+    assert fc["enabled"] and any(i["float_m"] != 0.0 for i in c["islands"][1:])
+E   assert (False)
+__________________ test_old_bridge_keys_make_no_bridges[42] ___________________
+tests\test_core_float.py:184: in test_old_bridge_keys_make_no_bridges
+    assert sorted(pb) == sorted(pn) and not [k for k in pb if pb[k] != pn[k]], node
+E   AssertionError: 6
+E   assert (['climate.jso...ith.png', ...] == ['climate.jso...ith.png', ...]
+E
+E     Use -v to get more diff and not ['island.json'])
+______________________ test_float_bounds_and_is_float[7] ______________________
+tests\test_core_float.py:132: in test_float_bounds_and_is_float
+    assert fc["enabled"] and any(i["float_m"] != 0.0 for i in c["islands"][1:])
+E   assert (False)
+___________________ test_old_bridge_keys_make_no_bridges[7] ___________________
+tests\test_core_float.py:184: in test_old_bridge_keys_make_no_bridges
+    assert sorted(pb) == sorted(pn) and not [k for k in pb if pb[k] != pn[k]], node
+E   AssertionError: 1
+E   assert (['climate.jso...ith.png', ...] == ['climate.jso...ith.png', ...]
+E
+E     Use -v to get more diff and not ['island.json'])
+____________________ test_float_bounds_and_is_float[2026] _____________________
+tests\test_core_float.py:132: in test_float_bounds_and_is_float
+    assert fc["enabled"] and any(i["float_m"] != 0.0 for i in c["islands"][1:])
+E   assert (False)
+_________________ test_old_bridge_keys_make_no_bridges[2026] __________________
+tests\test_core_float.py:184: in test_old_bridge_keys_make_no_bridges
+    assert sorted(pb) == sorted(pn) and not [k for k in pb if pb[k] != pn[k]], node
+E   AssertionError: 5
+E   assert (['climate.jso...ith.png', ...] == ['climate.jso...ith.png', ...]
+E
+E     Use -v to get more diff and not ['island.json'])
+__________________________ test_generate_p6b_manage ___________________________
+tests\test_core_p6b.py:281: in test_generate_p6b_manage
+    assert {"圩村", "挂圩田", "废塘", "废渠首", "废渠", "改造1", "改造3", "改造4", "改造5"} <= seen, seen
+E   AssertionError: {'废塘', '废渠', '废渠首', '挂圩田', '改造0', '改造1', ...}
+E   assert {'圩村', '废塘', ...', '改造1', ...} <= {'废塘', '废渠', ...', '改造1', ...}
+E
+E     Extra items in the left set:
+E     '圩村'
+=========================== short test summary info ===========================
+FAILED tests/test_core_float.py::test_float_bounds_and_is_float[42] - assert ...
+FAILED tests/test_core_float.py::test_old_bridge_keys_make_no_bridges[42] - A...
+FAILED tests/test_core_float.py::test_float_bounds_and_is_float[7] - assert (...
+FAILED tests/test_core_float.py::test_old_bridge_keys_make_no_bridges[7] - As...
+FAILED tests/test_core_float.py::test_float_bounds_and_is_float[2026] - asser...
+FAILED tests/test_core_float.py::test_old_bridge_keys_make_no_bridges[2026]
+FAILED tests/test_core_p6b.py::test_generate_p6b_manage - AssertionError: {'...
+7 failed, 87 passed, 1 skipped in 324.11s (0:05:24)

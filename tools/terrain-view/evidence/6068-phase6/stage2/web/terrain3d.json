@@ -1,0 +1,257 @@
+{
+  "data": {
+    "url": "http://127.0.0.1:8678/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400&station=4&above=1",
+    "status": 200,
+    "stations": [
+      {
+        "station": 1,
+        "reading": "主河3m+独立深潭 · X 23,207.5，Z -34,777.2 · 连续地表高程 1,119.3 m",
+        "dist": 290.4210877675823,
+        "gl": 0
+      },
+      {
+        "station": 2,
+        "reading": "非凸湖岸与半岛 · X 44,713，Z -20,621.5 · 连续地表高程 1,177.99 m",
+        "dist": 697.0106106421975,
+        "gl": 0
+      },
+      {
+        "station": 3,
+        "reading": "裸岩陡崖硬棱 · X 36,586.8，Z -22,593.5 · 连续地表高程 2,220.09 m",
+        "dist": 261.37897899082407,
+        "gl": 0
+      },
+      {
+        "station": 4,
+        "reading": "河段 2 入湖 25 · X 23,453.9，Z -34,623.9 · 连续地表高程 1,125.19 m",
+        "dist": 609.8842843119228,
+        "gl": 0
+      }
+    ],
+    "bottom": [
+      {
+        "width": 1000,
+        "boxes": [
+          [
+            37,
+            664.125,
+            603,
+            726.125
+          ],
+          [
+            160.84375,
+            734.125,
+            479.140625,
+            757.375
+          ],
+          [
+            39,
+            763.375,
+            77.03125,
+            785.5
+          ],
+          [
+            289.8125,
+            768.25,
+            601,
+            785.5
+          ]
+        ]
+      },
+      {
+        "width": 860,
+        "boxes": [
+          [
+            37,
+            699.625,
+            498,
+            761.625
+          ],
+          [
+            108.34375,
+            769.625,
+            426.640625,
+            792.875
+          ],
+          [
+            39,
+            798.875,
+            77.03125,
+            821
+          ],
+          [
+            184.8125,
+            803.75,
+            496,
+            821
+          ]
+        ]
+      },
+      {
+        "width": 1520,
+        "boxes": [
+          [
+            37,
+            695.625,
+            644.953125,
+            727.625
+          ],
+          [
+            420.84375,
+            735.625,
+            739.140625,
+            758.875
+          ],
+          [
+            39,
+            764.875,
+            77.03125,
+            787
+          ],
+          [
+            809.8125,
+            769.75,
+            1121,
+            787
+          ]
+        ]
+      }
+    ],
+    "gl": 0
+  },
+  "errors": [],
+  "report": [
+    [
+      200,
+      "http://127.0.0.1:8678/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400&station=4&above=1"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/water.css"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/water-catchments.js"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/water-calendar.js"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/water-profile.js"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/water.js"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/water/version"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/water/calendar?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/water?prepare=1&run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/water/status?view=04d5887fa3e87a0c47c6c8479dd7654e"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/water/status?view=04d5887fa3e87a0c47c6c8479dd7654e"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/water/status?view=04d5887fa3e87a0c47c6c8479dd7654e"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/water/status?view=04d5887fa3e87a0c47c6c8479dd7654e"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/water/status?view=04d5887fa3e87a0c47c6c8479dd7654e"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/water/status?view=04d5887fa3e87a0c47c6c8479dd7654e"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/water/status?view=04d5887fa3e87a0c47c6c8479dd7654e"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/water/asset?view=980a67ae64dac45de949e2b33025ab7e&part=terrain"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/water/asset?view=04d5887fa3e87a0c47c6c8479dd7654e&part=surface"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/water/cell?view=04d5887fa3e87a0c47c6c8479dd7654e&cell=28322&body=25"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400&station=4&above=1"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/terrain3d.css"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/terrain3d.js"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/terrain3d?prepare=1&run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/terrain3d/status?view=a9517a5e013551e30aa6e0de6ee631e1"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/terrain3d/status?view=a9517a5e013551e30aa6e0de6ee631e1"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/terrain3d/status?view=a9517a5e013551e30aa6e0de6ee631e1"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/terrain3d/status?view=a9517a5e013551e30aa6e0de6ee631e1"
+    ],
+    [
+      202,
+      "http://127.0.0.1:8678/api/island/terrain3d/status?view=a9517a5e013551e30aa6e0de6ee631e1"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/terrain3d/status?view=a9517a5e013551e30aa6e0de6ee631e1"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/terrain3d/flow?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400&view=a9517a5e013551e30aa6e0de6ee631e1"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/terrain3d/asset?view=a9517a5e013551e30aa6e0de6ee631e1&part=surface"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/terrain3d/asset?view=a9517a5e013551e30aa6e0de6ee631e1&part=subsurface"
+    ],
+    [
+      200,
+      "http://127.0.0.1:8678/api/island/terrain3d/section?view=a9517a5e013551e30aa6e0de6ee631e1&run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400&x0=18445.56&z0=-26315.70&x1=48072.94&z1=-26315.70&nx=1200&ny=600"
+    ]
+  ]
+}
