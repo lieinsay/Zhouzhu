@@ -59,6 +59,7 @@ func run() -> void:
 		for view in views:
 			camera.global_position = view[0]
 			camera.look_at(view[1],Vector3.UP)
+			camera.get_global_transform_interpolated()
 			camera.reset_physics_interpolation()
 			await RenderingServer.frame_post_draw
 			var error_m := camera.get_global_transform_interpolated().origin.distance_to(camera.global_position)

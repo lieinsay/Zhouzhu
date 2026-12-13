@@ -1001,6 +1001,7 @@ void GroupStream::place(Group &r_group, const Transform3D &p_placement) {
     for (Node3D *n : { static_cast<Node3D *>(r_group.world), static_cast<Node3D *>(r_group.site_stream), static_cast<Node3D *>(r_group.scatter_stream) }) {
         if (n) {
             n->set_transform(p_placement);
+            n->reset_physics_interpolation();
         }
     }
 }

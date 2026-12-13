@@ -205,6 +205,8 @@ func visit_station(index: int) -> bool:
 		var along := Vector2(eye[0] - target[0], eye[2] - target[2])
 		player.set_look_yaw(atan2(along.x, along.y))
 		player.set_look_pitch(atan2(target[1] - eye[1], along.length()))
+		# teleport_to 后还调整了站点视线，首帧也要使用最终的相机臂变换。
+		player.reset_view_history()
 	var depth := "水情载入中"
 	if reading.get("source_snapshot", false):
 		var moment := float(reading.source_calendar_day)

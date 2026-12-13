@@ -1,4 +1,5 @@
 #include "ship.h"
+#include "interaction/view_interpolation.h"
 #include "art/art_mesh.h"
 #include "art/model_art.h"
 #include "art/shared_looks.h"
@@ -643,6 +644,7 @@ void Ship::rebuild() {
     if (camera_rig && camera) {
         camera_rig->set_position(Vector3(0, 3.0f + real_t(cell_deck_y(std::max(0, layout.levels() - 1))), 0));
         camera->set_position(Vector3(0, 0, std::max(26.0f, real_t(stern_z(layout)) + 16.0f)));
+        camera_rig->reset_physics_interpolation();
     }
 
     emit_signal("refitted");
@@ -946,6 +948,10 @@ void Ship::_physics_process(double p_delta) {
     }
 }
 
+void Ship::reset_view_history() {
+    ::reset_view_history(this,camera);
+}
+
 void Ship::shift(const Vector3 &p_origin, double p_dyaw, const Basis &p_rotation) {
     const Vector3 v = p_rotation.xform(Vector3(real_t(state.vx), real_t(state.vy), real_t(state.vz)));
     state.vx = v.x;
@@ -956,6 +962,7 @@ void Ship::shift(const Vector3 &p_origin, double p_dyaw, const Basis &p_rotation
     set_global_position(p_origin);
     set_rotation(Vector3(0, real_t(state.yaw), 0));
     set_velocity(v);
+    reset_view_history();
 }
 
 double Ship::get_floor_y() const {
@@ -968,6 +975,7 @@ void Ship::set_pose(const Vector3 &p_origin, double p_yaw) {
     set_global_position(p_origin);
     set_rotation(Vector3(0, real_t(p_yaw), 0));
     set_velocity(Vector3());
+    reset_view_history();
 }
 
 void Ship::step_flight(double p_delta) {
@@ -1097,6 +1105,7 @@ void Ship::place_at(const Transform3D &p_contact, bool p_keep_heading) {
     set_global_position(origin_for(p_contact, yaw));
     set_rotation(Vector3(0, real_t(yaw), 0));
     set_velocity(Vector3());
+    reset_view_history();
 }
 
 void Ship::moor_at(const Transform3D &p_contact) {

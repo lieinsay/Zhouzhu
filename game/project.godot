@@ -14,6 +14,10 @@ BuildingTemplates="*res://building_templates.tscn"
 GameMenu="*res://pause_menu.tscn"
 DeveloperTools="*res://dev_tools.tscn"
 
+[physics]
+
+common/physics_interpolation=true
+
 [shader_globals]
 
 planet_sea_y={

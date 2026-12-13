@@ -430,7 +430,10 @@ void FarGroups::place_all() {
         // 锚群（换锚之后它的粗版可能还在）、GroupStream 载入了的群：不画粗版
         inside = inside && !hidden.count(it.first) && it.first != planet->get_anchor_node();
         if (inside) {
+            // 远景按锚点直接投放，重新进入视锥或换锚时不能从旧群位置滑入。
+            const bool relocated=!g.shown || !g.mesh->get_global_transform().is_equal_approx(xf);
             g.mesh->set_global_transform(xf);
+            if (relocated) g.mesh->reset_physics_interpolation();
         }
         if (inside != g.shown) {
             g.mesh->set_visible(inside);

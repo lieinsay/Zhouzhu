@@ -36,6 +36,8 @@ void Helm::board() {
     const Transform3D seat = ship->get_seat_transform();
     player->set_global_position(seat.origin);
     player->set_facing_yaw(yaw_of(seat));
+    player->reset_view_history();
+    ship->reset_view_history();
     state = PILOTING;
 }
 
@@ -46,6 +48,8 @@ void Helm::disembark() {
     player->set_look_yaw(yaw_of(exit));
     player->set_controlled(true);
     player->get_camera()->make_current();
+    player->reset_view_history();
+    ship->reset_view_history();
     state = ON_FOOT;
 }
 

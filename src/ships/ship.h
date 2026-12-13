@@ -104,6 +104,7 @@ public:
 
     // 立刻贴到接触线上并清零速度（开局、读档、召回、改完船重新坐定）。
     // p_keep_heading：保留现在的船头朝向（接触线的两个方向里取转得少的），否则船头顺着接触线的 Z
+    void reset_view_history();
     void place_at(const godot::Transform3D &p_contact, bool p_keep_heading = false);
     // 开始向接触线滑行（两舷都有舷门，船头朝哪边都能靠：取转得少的）；到位后发 moored 信号
     void moor_at(const godot::Transform3D &p_contact);

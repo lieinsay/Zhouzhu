@@ -345,6 +345,8 @@ void Expedition::initialize_expedition(bool p_direct_landing) {
             if (p_direct_landing) spawn_at_dock();
         }
     }
+    // Godot 递归清除角色和 CameraPivot / SpringArm3D / Camera3D 的插值历史。
+    player->reset_view_history();
     spawn_point = player->get_global_position();
     player->get_camera()->make_current();
     if (DisplayServer::get_singleton()->get_name() != String("headless")) {
@@ -1629,6 +1631,7 @@ void Expedition::respawn() {
     map->map_prepare(target);
     player->set_velocity(Vector3());
     player->set_global_position(target + Vector3(0, 0.5f, 0));
+    player->reset_view_history();
     say(String(U"坠入云海，回到了上一个落脚点"));
     // 人回来了船却漂在远处，这一局就死了：把船召回离落脚点最近的码头
     if (ship && ship->get_global_position().distance_to(target) > recall_distance) {
@@ -1777,6 +1780,7 @@ void Expedition::update_jump() {
         player->set_velocity(Vector3());
         player->set_look_yaw(yaw_of(spawn));
         player->set_facing_yaw(yaw_of(spawn));
+        player->reset_view_history();
         safe_footing = jump_spawn;
         has_safe_footing = true;
         jump_stage = JUMP_LAND;
@@ -1792,6 +1796,7 @@ void Expedition::update_jump() {
             }
             player->set_global_position(jump_spawn + Vector3(0, 0.1f, 0));
             player->set_velocity(Vector3());
+            player->reset_view_history();
             jump_land_frames++;
             return;
         }
@@ -1828,6 +1833,7 @@ bool Expedition::teleport_to(const Vector3 &p_position) {
     }
     map->map_prepare(target);
     player->set_global_position(target + Vector3(0, 0.3f, 0));
+    player->reset_view_history();
     player->set_velocity(Vector3());
     safe_footing = target;
     has_safe_footing = true;

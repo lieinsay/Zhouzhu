@@ -1,4 +1,5 @@
 #include "player.h"
+#include "view_interpolation.h"
 #include "art/scene_character.h"
 #include "art/model_art.h"
 
@@ -45,6 +46,7 @@ void Player::_bind_methods() {
     ClassDB::bind_method(D_METHOD("is_controlled"), &Player::is_controlled);
     ClassDB::bind_method(D_METHOD("set_input_blocked", "blocked"), &Player::set_input_blocked);
     ClassDB::bind_method(D_METHOD("is_input_blocked"), &Player::is_input_blocked);
+    ClassDB::bind_method(D_METHOD("reset_view_history"), &Player::reset_view_history);
     ClassDB::bind_method(D_METHOD("set_look_yaw", "yaw"), &Player::set_look_yaw);
     ClassDB::bind_method(D_METHOD("set_look_pitch", "pitch"), &Player::set_look_pitch);
     ClassDB::bind_method(D_METHOD("get_look_pitch"), &Player::get_look_pitch);
@@ -189,6 +191,7 @@ void Player::_physics_process(double p_delta) {
             if (at.y < floor_y) {
                 at.y = real_t(floor_y);
                 set_global_position(at);
+                reset_view_history();
                 velocity.y = std::max(velocity.y, real_t(0));
                 set_velocity(velocity);
             }
@@ -343,6 +346,11 @@ void Player::shift(const Vector3 &p_position, double p_dyaw, const Basis &p_rota
     if (body) {
         body->set_rotation(body->get_rotation() + Vector3(0, real_t(p_dyaw), 0));
     }
+    reset_view_history();
+}
+
+void Player::reset_view_history() {
+    ::reset_view_history(this,camera);
 }
 
 void Player::set_facing_yaw(double p_yaw) {

@@ -89,6 +89,7 @@ public:
     void set_carry_speed(double p_value) { carry_speed = p_value; }
     double get_carry_speed() const { return carry_speed; }
     bool is_god_mode() const { return god_mode; }
+    void reset_view_history();
     void set_look_yaw(double p_yaw);
     double get_look_yaw() const { return look_yaw; }
     void set_look_pitch(double p_pitch); // 测试、截图摆视角（准星的射线跟着相机）
