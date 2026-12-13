@@ -1,0 +1,1999 @@
+{
+  "previous": "d96d731",
+  "prior_generator": "7ff0234d38d91482c547638e8a02a3d1f12fc02e",
+  "before_after": "p0-section.json",
+  "note": "前后均用原始 2 m 双点与全河谷同里程差值统计。原始数量未扣真实岸坎、跌水或相交支流。区域重叠按次保留。",
+  "islands": [
+    {
+      "island": 1,
+      "before": {
+        "sha256": "693a0386f18e2a3bd8beccfa485f071ccacce6bb7b91346d3f5672c8aa33e1ad",
+        "lakes": 30,
+        "reaches": 76,
+        "outflow_peak_m3s": 82.62652837249313,
+        "peak_day": 178,
+        "shallow_ids": [],
+        "medium_through": {
+          "count": 9,
+          "mean_m": {
+            "min": 2.2502339674761727,
+            "p25": 2.8554831292720606,
+            "median": 3.5769109185850723,
+            "p75": 4.41071910704559,
+            "max": 4.8646806738223205
+          },
+          "max_m": {
+            "min": 5.669416843153158,
+            "p25": 5.866612882937261,
+            "median": 6.526792072031867,
+            "p75": 7.073852389369449,
+            "max": 7.872310715986032
+          }
+        },
+        "depth_m": {
+          "all": 0.6915108969012635,
+          "main": 3.4584377142575704,
+          "secondary": 1.8191676650482123,
+          "trunk_full": 2.4100563175862817
+        },
+        "max_residual_m3s": 8.881784197001252e-16
+      },
+      "after": {
+        "sha256": "14b9798f531bd9078e286e3ecc59e6a9d88f398931e6bdb224f9d145967d159e",
+        "lakes": 30,
+        "reaches": 76,
+        "outflow_peak_m3s": 82.62888982616225,
+        "peak_day": 178,
+        "shallow_ids": [],
+        "medium_through": {
+          "count": 9,
+          "mean_m": {
+            "min": 2.4228039516555997,
+            "p25": 2.8766978230044677,
+            "median": 3.7080936768964823,
+            "p75": 4.434994346882103,
+            "max": 4.873364960963347
+          },
+          "max_m": {
+            "min": 5.669416843153158,
+            "p25": 5.866612882937261,
+            "median": 6.526792072031867,
+            "p75": 7.073852389369449,
+            "max": 7.872310715986032
+          }
+        },
+        "depth_m": {
+          "all": 0.6915105649684392,
+          "main": 3.458301169196602,
+          "secondary": 1.8191443532607536,
+          "trunk_full": 2.410027142879926
+        },
+        "max_residual_m3s": 8.881784197001252e-16
+      },
+      "lake_level_curves_equal": true,
+      "lake_max_depth_equal": true,
+      "outlet_widths_equal": true,
+      "river_geometry_statistics_equal": true,
+      "weather_equal": true,
+      "max_change_in_mean_depth_m": 0.17256998417942704,
+      "scans": [
+        {
+          "day": 85,
+          "seconds": 35400.0,
+          "samples": 18609191,
+          "bank_points": 1166714,
+          "before": {
+            "raw_A": 521,
+            "raw_B": 6409,
+            "outlet_max_drop_2m": 2.869374973705135
+          },
+          "after": {
+            "raw_A": 19,
+            "raw_B": 231,
+            "outlet_max_drop_2m": 0.24622096642497127
+          },
+          "outlets": [
+            {
+              "lake": 29,
+              "reach": 0,
+              "points": 22148,
+              "before": {
+                "raw_A": 15,
+                "raw_B": 168,
+                "max_drop_2m": 1.3249455478564869
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.15724883151392532
+              }
+            },
+            {
+              "lake": 25,
+              "reach": 1,
+              "points": 35623,
+              "before": {
+                "raw_A": 105,
+                "raw_B": 3457,
+                "max_drop_2m": 1.341816792448526
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.18142048775598596
+              }
+            },
+            {
+              "lake": 5,
+              "reach": 2,
+              "points": 25239,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 271,
+                "max_drop_2m": 0.28378139909568745
+              },
+              "after": {
+                "raw_A": 1,
+                "raw_B": 0,
+                "max_drop_2m": 0.21905949498682276
+              }
+            },
+            {
+              "lake": 22,
+              "reach": 3,
+              "points": 201330,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 476,
+                "max_drop_2m": 0.5941399858397745
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 132,
+                "max_drop_2m": 0.14445095516566653
+              }
+            },
+            {
+              "lake": 0,
+              "reach": 4,
+              "points": 35389,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 258,
+                "max_drop_2m": 0.4078618772507525
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1909741705419492
+              }
+            },
+            {
+              "lake": 28,
+              "reach": 5,
+              "points": 47091,
+              "before": {
+                "raw_A": 10,
+                "raw_B": 330,
+                "max_drop_2m": 0.4648247244238064
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.12676858129293578
+              }
+            },
+            {
+              "lake": 13,
+              "reach": 6,
+              "points": 7936,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1937934168290667
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.17718673195599877
+              }
+            },
+            {
+              "lake": 14,
+              "reach": 7,
+              "points": 45260,
+              "before": {
+                "raw_A": 12,
+                "raw_B": 167,
+                "max_drop_2m": 0.8235775824996381
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.17426351714607335
+              }
+            },
+            {
+              "lake": 11,
+              "reach": 8,
+              "points": 111573,
+              "before": {
+                "raw_A": 1,
+                "raw_B": 30,
+                "max_drop_2m": 0.20297977939026168
+              },
+              "after": {
+                "raw_A": 1,
+                "raw_B": 30,
+                "max_drop_2m": 0.1893147131359001
+              }
+            },
+            {
+              "lake": 16,
+              "reach": 9,
+              "points": 2639,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.13347537636855122
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.05397960736127061
+              }
+            },
+            {
+              "lake": 21,
+              "reach": 10,
+              "points": 46661,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.12096530245389658
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.12096523192371933
+              }
+            },
+            {
+              "lake": 3,
+              "reach": 11,
+              "points": 23693,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 13,
+                "max_drop_2m": 0.3373542324090977
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.17437664865587976
+              }
+            },
+            {
+              "lake": 18,
+              "reach": 13,
+              "points": 55912,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 24,
+                "max_drop_2m": 0.1524079651323973
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 5,
+                "max_drop_2m": 0.15239177068247045
+              }
+            },
+            {
+              "lake": 1,
+              "reach": 16,
+              "points": 90825,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 190,
+                "max_drop_2m": 0.53680178519744
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 10,
+                "max_drop_2m": 0.12566119938901466
+              }
+            },
+            {
+              "lake": 2,
+              "reach": 17,
+              "points": 61380,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1672436845053653
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1672436845053653
+              }
+            },
+            {
+              "lake": 17,
+              "reach": 22,
+              "points": 8717,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 119,
+                "max_drop_2m": 0.5588854461923347
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.11748816626368352
+              }
+            },
+            {
+              "lake": 27,
+              "reach": 23,
+              "points": 53757,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 20,
+                "max_drop_2m": 0.38127065655203296
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.24622096642497127
+              }
+            },
+            {
+              "lake": 26,
+              "reach": 25,
+              "points": 75923,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 2,
+                "max_drop_2m": 0.19713949903189132
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.13585215700391018
+              }
+            },
+            {
+              "lake": 8,
+              "reach": 28,
+              "points": 24570,
+              "before": {
+                "raw_A": 16,
+                "raw_B": 2,
+                "max_drop_2m": 2.869374973705135
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.19544153501828987
+              }
+            },
+            {
+              "lake": 15,
+              "reach": 31,
+              "points": 34694,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 649,
+                "max_drop_2m": 0.515884272123003
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1796300682826768
+              }
+            },
+            {
+              "lake": 4,
+              "reach": 33,
+              "points": 8349,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 88,
+                "max_drop_2m": 0.4799420367355651
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.20583413784220284
+              }
+            },
+            {
+              "lake": 23,
+              "reach": 35,
+              "points": 11466,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 14,
+                "max_drop_2m": 1.1901500617939291
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.16301402315480118
+              }
+            },
+            {
+              "lake": 9,
+              "reach": 36,
+              "points": 31349,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 55,
+                "max_drop_2m": 0.44451903910908186
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.23430164117166896
+              }
+            },
+            {
+              "lake": 10,
+              "reach": 41,
+              "points": 97965,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 52,
+                "max_drop_2m": 0.21333036334544886
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 52,
+                "max_drop_2m": 0.2133297982975364
+              }
+            },
+            {
+              "lake": 6,
+              "reach": 45,
+              "points": 7225,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 24,
+                "max_drop_2m": 0.11763212238224696
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 2,
+                "max_drop_2m": 0.10461381769732725
+              }
+            }
+          ]
+        },
+        {
+          "day": 178,
+          "seconds": 27000.0,
+          "samples": 18609191,
+          "bank_points": 1166714,
+          "before": {
+            "raw_A": 492,
+            "raw_B": 10797,
+            "outlet_max_drop_2m": 3.0061828487507682
+          },
+          "after": {
+            "raw_A": 22,
+            "raw_B": 209,
+            "outlet_max_drop_2m": 0.22009767123472557
+          },
+          "outlets": [
+            {
+              "lake": 29,
+              "reach": 0,
+              "points": 22148,
+              "before": {
+                "raw_A": 7,
+                "raw_B": 631,
+                "max_drop_2m": 1.4250583519451538
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.15628024506918337
+              }
+            },
+            {
+              "lake": 25,
+              "reach": 1,
+              "points": 35623,
+              "before": {
+                "raw_A": 38,
+                "raw_B": 4682,
+                "max_drop_2m": 1.5474140866938342
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.153093144390823
+              }
+            },
+            {
+              "lake": 5,
+              "reach": 2,
+              "points": 25239,
+              "before": {
+                "raw_A": 18,
+                "raw_B": 631,
+                "max_drop_2m": 0.6883825251143207
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1654135405535726
+              }
+            },
+            {
+              "lake": 22,
+              "reach": 3,
+              "points": 201330,
+              "before": {
+                "raw_A": 5,
+                "raw_B": 994,
+                "max_drop_2m": 0.6297812768505082
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 117,
+                "max_drop_2m": 0.12909951934807395
+              }
+            },
+            {
+              "lake": 0,
+              "reach": 4,
+              "points": 35389,
+              "before": {
+                "raw_A": 5,
+                "raw_B": 760,
+                "max_drop_2m": 1.202283630322654
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.14062825233827425
+              }
+            },
+            {
+              "lake": 28,
+              "reach": 5,
+              "points": 47091,
+              "before": {
+                "raw_A": 4,
+                "raw_B": 440,
+                "max_drop_2m": 0.7801131237699792
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.13793404370176177
+              }
+            },
+            {
+              "lake": 13,
+              "reach": 6,
+              "points": 7936,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.18332724770289133
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.16155492229472657
+              }
+            },
+            {
+              "lake": 14,
+              "reach": 7,
+              "points": 45260,
+              "before": {
+                "raw_A": 2,
+                "raw_B": 323,
+                "max_drop_2m": 0.9282315246111921
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.17163947161657234
+              }
+            },
+            {
+              "lake": 11,
+              "reach": 8,
+              "points": 111573,
+              "before": {
+                "raw_A": 1,
+                "raw_B": 22,
+                "max_drop_2m": 0.25576766532230977
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 21,
+                "max_drop_2m": 0.20420736072355794
+              }
+            },
+            {
+              "lake": 16,
+              "reach": 9,
+              "points": 2639,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.15035354029259906
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.078167706567001
+              }
+            },
+            {
+              "lake": 21,
+              "reach": 10,
+              "points": 46661,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.16330070987532963
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1139848988934773
+              }
+            },
+            {
+              "lake": 3,
+              "reach": 11,
+              "points": 23693,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 56,
+                "max_drop_2m": 0.3901993212530215
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.156882491221495
+              }
+            },
+            {
+              "lake": 18,
+              "reach": 13,
+              "points": 55912,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 86,
+                "max_drop_2m": 0.2932997379318749
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 4,
+                "max_drop_2m": 0.16058356391386042
+              }
+            },
+            {
+              "lake": 1,
+              "reach": 16,
+              "points": 90825,
+              "before": {
+                "raw_A": 1,
+                "raw_B": 584,
+                "max_drop_2m": 0.6646316562976153
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 18,
+                "max_drop_2m": 0.10242227023968553
+              }
+            },
+            {
+              "lake": 2,
+              "reach": 17,
+              "points": 61380,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.21505988588000946
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1522754303223337
+              }
+            },
+            {
+              "lake": 17,
+              "reach": 22,
+              "points": 8717,
+              "before": {
+                "raw_A": 6,
+                "raw_B": 190,
+                "max_drop_2m": 0.585298441539635
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.10306466974452633
+              }
+            },
+            {
+              "lake": 27,
+              "reach": 23,
+              "points": 53757,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 21,
+                "max_drop_2m": 0.31949104373507
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.22009767123472557
+              }
+            },
+            {
+              "lake": 26,
+              "reach": 25,
+              "points": 75923,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 1,
+                "max_drop_2m": 0.18372310780364387
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.10744415333260804
+              }
+            },
+            {
+              "lake": 8,
+              "reach": 28,
+              "points": 24570,
+              "before": {
+                "raw_A": 16,
+                "raw_B": 3,
+                "max_drop_2m": 3.0061828487507682
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1795000406773397
+              }
+            },
+            {
+              "lake": 15,
+              "reach": 31,
+              "points": 34694,
+              "before": {
+                "raw_A": 3,
+                "raw_B": 908,
+                "max_drop_2m": 0.5022538930779774
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.13668099433402858
+              }
+            },
+            {
+              "lake": 4,
+              "reach": 33,
+              "points": 8349,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 217,
+                "max_drop_2m": 0.5553457881997019
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.15313690553443848
+              }
+            },
+            {
+              "lake": 23,
+              "reach": 35,
+              "points": 11466,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 23,
+                "max_drop_2m": 1.2501247077443622
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.14701966765619545
+              }
+            },
+            {
+              "lake": 9,
+              "reach": 36,
+              "points": 31349,
+              "before": {
+                "raw_A": 8,
+                "raw_B": 145,
+                "max_drop_2m": 0.6945700906933325
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.2071960419837069
+              }
+            },
+            {
+              "lake": 10,
+              "reach": 41,
+              "points": 97965,
+              "before": {
+                "raw_A": 1,
+                "raw_B": 46,
+                "max_drop_2m": 0.29698338027401405
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 47,
+                "max_drop_2m": 0.21854621937291085
+              }
+            },
+            {
+              "lake": 6,
+              "reach": 45,
+              "points": 7225,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 34,
+                "max_drop_2m": 0.235841698969125
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 2,
+                "max_drop_2m": 0.11350878921894036
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "island": 2,
+      "before": {
+        "sha256": "86f814b95e5347182fa0a6169e902d8aa1d5f6f0ec5fd2ca31d3d749a4e19736",
+        "lakes": 31,
+        "reaches": 26,
+        "outflow_peak_m3s": 33.59555408568203,
+        "peak_day": 178,
+        "shallow_ids": [
+          23,
+          25,
+          26,
+          28,
+          29
+        ],
+        "medium_through": {
+          "count": 6,
+          "mean_m": {
+            "min": 0.5197212624154822,
+            "p25": 1.2414320177889153,
+            "median": 1.7966088496024013,
+            "p75": 3.8658348144094057,
+            "max": 6.025906873105671
+          },
+          "max_m": {
+            "min": 1.0805989749569562,
+            "p25": 2.912805284048318,
+            "median": 4.272757200003184,
+            "p75": 6.667059153360469,
+            "max": 9.696995556772436
+          }
+        },
+        "depth_m": {
+          "all": 1.125397786217036,
+          "secondary": 1.8583947815891406
+        },
+        "max_residual_m3s": 2.220446049250313e-16
+      },
+      "after": {
+        "sha256": "09c47bc15a5237233d81423534422a64f3c361261867ad72c2c4aa77d664ff2d",
+        "lakes": 31,
+        "reaches": 26,
+        "outflow_peak_m3s": 33.560903642477065,
+        "peak_day": 178,
+        "shallow_ids": [
+          23,
+          25,
+          26,
+          28,
+          29
+        ],
+        "medium_through": {
+          "count": 6,
+          "mean_m": {
+            "min": 0.520102893418005,
+            "p25": 1.2434513195754189,
+            "median": 1.8031508002226357,
+            "p75": 3.867311462298317,
+            "max": 6.025906873105671
+          },
+          "max_m": {
+            "min": 1.0805989749569562,
+            "p25": 2.912805284048318,
+            "median": 4.272757200003184,
+            "p75": 6.667059153360469,
+            "max": 9.696995556772436
+          }
+        },
+        "depth_m": {
+          "all": 1.125393640120592,
+          "secondary": 1.858379506610163
+        },
+        "max_residual_m3s": 2.220446049250313e-16
+      },
+      "lake_level_curves_equal": true,
+      "lake_max_depth_equal": true,
+      "outlet_widths_equal": true,
+      "river_geometry_statistics_equal": true,
+      "weather_equal": true,
+      "max_change_in_mean_depth_m": 0.057638200926566796,
+      "scans": [
+        {
+          "day": 85,
+          "seconds": 35400.0,
+          "samples": 29765445,
+          "bank_points": 540194,
+          "before": {
+            "raw_A": 146,
+            "raw_B": 3918,
+            "outlet_max_drop_2m": 1.225672876792487
+          },
+          "after": {
+            "raw_A": 2,
+            "raw_B": 0,
+            "outlet_max_drop_2m": 0.22608090936410008
+          },
+          "outlets": [
+            {
+              "lake": 15,
+              "reach": 0,
+              "points": 26196,
+              "before": {
+                "raw_A": 47,
+                "raw_B": 2741,
+                "max_drop_2m": 0.7670195797311408
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.14223880609301887
+              }
+            },
+            {
+              "lake": 26,
+              "reach": 1,
+              "points": 6510,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.11563856573025078
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.11540808958216076
+              }
+            },
+            {
+              "lake": 18,
+              "reach": 2,
+              "points": 32241,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 100,
+                "max_drop_2m": 0.206334901163018
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.186095198178009
+              }
+            },
+            {
+              "lake": 5,
+              "reach": 3,
+              "points": 35211,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 97,
+                "max_drop_2m": 0.41601589345032153
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.14205699084686785
+              }
+            },
+            {
+              "lake": 13,
+              "reach": 4,
+              "points": 18328,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 192,
+                "max_drop_2m": 0.576619536164344
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.15824593277466192
+              }
+            },
+            {
+              "lake": 9,
+              "reach": 5,
+              "points": 80475,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1170923202432732
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.09913921023439798
+              }
+            },
+            {
+              "lake": 2,
+              "reach": 6,
+              "points": 56840,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.13850314487467585
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.13849873182653027
+              }
+            },
+            {
+              "lake": 0,
+              "reach": 7,
+              "points": 71393,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.10941794529958315
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.10941773421359358
+              }
+            },
+            {
+              "lake": 8,
+              "reach": 8,
+              "points": 57510,
+              "before": {
+                "raw_A": 6,
+                "raw_B": 218,
+                "max_drop_2m": 0.6652839430985296
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.22608090936410008
+              }
+            },
+            {
+              "lake": 10,
+              "reach": 9,
+              "points": 21,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.0006824535830673994
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.009518808559960235
+              }
+            },
+            {
+              "lake": 1,
+              "reach": 10,
+              "points": 2646,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.13649899823462874
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.13649899737106352
+              }
+            },
+            {
+              "lake": 11,
+              "reach": 11,
+              "points": 1725,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.07121832021221053
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.031841933661098665
+              }
+            },
+            {
+              "lake": 17,
+              "reach": 12,
+              "points": 32575,
+              "before": {
+                "raw_A": 4,
+                "raw_B": 0,
+                "max_drop_2m": 1.225672876792487
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1524025887802054
+              }
+            },
+            {
+              "lake": 7,
+              "reach": 13,
+              "points": 2673,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.07960312855834673
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.08066246064413463
+              }
+            },
+            {
+              "lake": 24,
+              "reach": 14,
+              "points": 55900,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1455997534992548
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1455997534992548
+              }
+            },
+            {
+              "lake": 4,
+              "reach": 15,
+              "points": 2205,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.21035493293425134
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.20174537506272827
+              }
+            },
+            {
+              "lake": 6,
+              "reach": 16,
+              "points": 6825,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 30,
+                "max_drop_2m": 0.5198336143466804
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.18321273187962106
+              }
+            },
+            {
+              "lake": 3,
+              "reach": 17,
+              "points": 5543,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 43,
+                "max_drop_2m": 0.368678096366466
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.18657941461401606
+              }
+            },
+            {
+              "lake": 21,
+              "reach": 19,
+              "points": 2392,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 122,
+                "max_drop_2m": 0.46243426331784576
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.15954596929123
+              }
+            },
+            {
+              "lake": 25,
+              "reach": 22,
+              "points": 10925,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 375,
+                "max_drop_2m": 0.4391989423822906
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.19319637219314245
+              }
+            },
+            {
+              "lake": 27,
+              "reach": 24,
+              "points": 10815,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.7093120772665316
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.15633473518255414
+              }
+            },
+            {
+              "lake": 28,
+              "reach": 25,
+              "points": 21245,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.12376275499264011
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.12375923574040826
+              }
+            }
+          ]
+        },
+        {
+          "day": 178,
+          "seconds": 27000.0,
+          "samples": 29765445,
+          "bank_points": 540194,
+          "before": {
+            "raw_A": 152,
+            "raw_B": 5314,
+            "outlet_max_drop_2m": 1.2884859123394108
+          },
+          "after": {
+            "raw_A": 18,
+            "raw_B": 0,
+            "outlet_max_drop_2m": 0.22557345058521605
+          },
+          "outlets": [
+            {
+              "lake": 15,
+              "reach": 0,
+              "points": 26196,
+              "before": {
+                "raw_A": 2,
+                "raw_B": 3053,
+                "max_drop_2m": 0.6803302240393805
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.15716996229184588
+              }
+            },
+            {
+              "lake": 26,
+              "reach": 1,
+              "points": 6510,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.19350754946390225
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1028718995505642
+              }
+            },
+            {
+              "lake": 18,
+              "reach": 2,
+              "points": 32241,
+              "before": {
+                "raw_A": 5,
+                "raw_B": 139,
+                "max_drop_2m": 0.5577879702409518
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.18298602312552248
+              }
+            },
+            {
+              "lake": 5,
+              "reach": 3,
+              "points": 35211,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 264,
+                "max_drop_2m": 0.6239342220289927
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1049270728844931
+              }
+            },
+            {
+              "lake": 13,
+              "reach": 4,
+              "points": 18328,
+              "before": {
+                "raw_A": 1,
+                "raw_B": 354,
+                "max_drop_2m": 0.9697229103130667
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.131169815382691
+              }
+            },
+            {
+              "lake": 9,
+              "reach": 5,
+              "points": 80475,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 11,
+                "max_drop_2m": 0.23181744691419226
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.09746910139756437
+              }
+            },
+            {
+              "lake": 2,
+              "reach": 6,
+              "points": 56840,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 88,
+                "max_drop_2m": 0.1817733949119429
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.11497204735201194
+              }
+            },
+            {
+              "lake": 0,
+              "reach": 7,
+              "points": 71393,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 28,
+                "max_drop_2m": 0.19282120103957823
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.09105318603269552
+              }
+            },
+            {
+              "lake": 8,
+              "reach": 8,
+              "points": 57510,
+              "before": {
+                "raw_A": 4,
+                "raw_B": 352,
+                "max_drop_2m": 0.7140276086872746
+              },
+              "after": {
+                "raw_A": 2,
+                "raw_B": 0,
+                "max_drop_2m": 0.22557345058521605
+              }
+            },
+            {
+              "lake": 10,
+              "reach": 9,
+              "points": 21,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.0678694001983331
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.06869774425376818
+              }
+            },
+            {
+              "lake": 1,
+              "reach": 10,
+              "points": 2646,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1698792323950329
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.11049257099034548
+              }
+            },
+            {
+              "lake": 11,
+              "reach": 11,
+              "points": 1725,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.18889212310818948
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.09842634638698655
+              }
+            },
+            {
+              "lake": 17,
+              "reach": 12,
+              "points": 32575,
+              "before": {
+                "raw_A": 4,
+                "raw_B": 7,
+                "max_drop_2m": 1.2884859123394108
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.13543154404806046
+              }
+            },
+            {
+              "lake": 7,
+              "reach": 13,
+              "points": 2673,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.17279702905739214
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.11282441812636534
+              }
+            },
+            {
+              "lake": 24,
+              "reach": 14,
+              "points": 55900,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1632835145981062
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.13093200933985827
+              }
+            },
+            {
+              "lake": 4,
+              "reach": 15,
+              "points": 2205,
+              "before": {
+                "raw_A": 5,
+                "raw_B": 0,
+                "max_drop_2m": 0.345357905722949
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1944262177496512
+              }
+            },
+            {
+              "lake": 6,
+              "reach": 16,
+              "points": 6825,
+              "before": {
+                "raw_A": 2,
+                "raw_B": 197,
+                "max_drop_2m": 0.5948422304520591
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.13803424548109433
+              }
+            },
+            {
+              "lake": 3,
+              "reach": 17,
+              "points": 5543,
+              "before": {
+                "raw_A": 4,
+                "raw_B": 99,
+                "max_drop_2m": 0.5856452412208455
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.21390754191202177
+              }
+            },
+            {
+              "lake": 21,
+              "reach": 19,
+              "points": 2392,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 185,
+                "max_drop_2m": 0.5121315837600378
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1243591953871146
+              }
+            },
+            {
+              "lake": 25,
+              "reach": 22,
+              "points": 10925,
+              "before": {
+                "raw_A": 2,
+                "raw_B": 536,
+                "max_drop_2m": 0.43597817402292094
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1666753973595405
+              }
+            },
+            {
+              "lake": 27,
+              "reach": 24,
+              "points": 10815,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.7497042702052568
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.12525593431769266
+              }
+            },
+            {
+              "lake": 28,
+              "reach": 25,
+              "points": 21245,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 1,
+                "max_drop_2m": 0.15742016554645488
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.11720101582045572
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "island": 3,
+      "before": {
+        "sha256": "944299217e28b9c726bafae60a1b320bb0d2bd57f6a7ff721c4dbfbeda0eb8f2",
+        "lakes": 11,
+        "reaches": 11,
+        "outflow_peak_m3s": 19.65739646094446,
+        "peak_day": 178,
+        "shallow_ids": [
+          10
+        ],
+        "medium_through": {
+          "count": 1,
+          "mean_m": {
+            "min": 5.031454038298939,
+            "p25": 5.031454038298939,
+            "median": 5.031454038298939,
+            "p75": 5.031454038298939,
+            "max": 5.031454038298939
+          },
+          "max_m": {
+            "min": 7.949580091932717,
+            "p25": 7.949580091932717,
+            "median": 7.949580091932717,
+            "p75": 7.949580091932717,
+            "max": 7.949580091932717
+          }
+        },
+        "depth_m": {
+          "all": 1.1862259281924707,
+          "secondary": 1.701941286322949
+        },
+        "max_residual_m3s": 5.551115123125783e-17
+      },
+      "after": {
+        "sha256": "e689dfa2b0290282e4c884577513f01a1cd2d88ceb3ecc5c1d8c810ff37a3a04",
+        "lakes": 11,
+        "reaches": 11,
+        "outflow_peak_m3s": 19.656279509468924,
+        "peak_day": 178,
+        "shallow_ids": [
+          10
+        ],
+        "medium_through": {
+          "count": 1,
+          "mean_m": {
+            "min": 5.031454038298939,
+            "p25": 5.031454038298939,
+            "median": 5.031454038298939,
+            "p75": 5.031454038298939,
+            "max": 5.031454038298939
+          },
+          "max_m": {
+            "min": 7.949580091932717,
+            "p25": 7.949580091932717,
+            "median": 7.949580091932717,
+            "p75": 7.949580091932717,
+            "max": 7.949580091932717
+          }
+        },
+        "depth_m": {
+          "all": 1.1861926866561134,
+          "secondary": 1.7019332504635258
+        },
+        "max_residual_m3s": 5.551115123125783e-17
+      },
+      "lake_level_curves_equal": true,
+      "lake_max_depth_equal": true,
+      "outlet_widths_equal": true,
+      "river_geometry_statistics_equal": true,
+      "weather_equal": true,
+      "max_change_in_mean_depth_m": 0.0093585617381855,
+      "scans": [
+        {
+          "day": 85,
+          "seconds": 35400.0,
+          "samples": 10339827,
+          "bank_points": 166648,
+          "before": {
+            "raw_A": 10,
+            "raw_B": 538,
+            "outlet_max_drop_2m": 0.5413542682455272
+          },
+          "after": {
+            "raw_A": 0,
+            "raw_B": 0,
+            "outlet_max_drop_2m": 0.20242745283508157
+          },
+          "outlets": [
+            {
+              "lake": 2,
+              "reach": 0,
+              "points": 41811,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 24,
+                "max_drop_2m": 0.2502863053424562
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.14542322925490225
+              }
+            },
+            {
+              "lake": 4,
+              "reach": 1,
+              "points": 25761,
+              "before": {
+                "raw_A": 5,
+                "raw_B": 111,
+                "max_drop_2m": 0.5413542682455272
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.14661641153725213
+              }
+            },
+            {
+              "lake": 0,
+              "reach": 2,
+              "points": 7076,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 6,
+                "max_drop_2m": 0.21547203540558257
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.14548315385434307
+              }
+            },
+            {
+              "lake": 7,
+              "reach": 3,
+              "points": 42346,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.11816614434053463
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.11816614434053463
+              }
+            },
+            {
+              "lake": 1,
+              "reach": 4,
+              "points": 7424,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 202,
+                "max_drop_2m": 0.37654211703329565
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1429149785183199
+              }
+            },
+            {
+              "lake": 5,
+              "reach": 5,
+              "points": 17342,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 73,
+                "max_drop_2m": 0.44214623862137614
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.14554961028011348
+              }
+            },
+            {
+              "lake": 3,
+              "reach": 6,
+              "points": 14952,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.14238702766715505
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.15135536865864196
+              }
+            },
+            {
+              "lake": 6,
+              "reach": 7,
+              "points": 9936,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 122,
+                "max_drop_2m": 0.4932607860439475
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.20242745283508157
+              }
+            }
+          ]
+        },
+        {
+          "day": 178,
+          "seconds": 27000.0,
+          "samples": 10339827,
+          "bank_points": 166648,
+          "before": {
+            "raw_A": 101,
+            "raw_B": 1155,
+            "outlet_max_drop_2m": 0.7534207591370432
+          },
+          "after": {
+            "raw_A": 0,
+            "raw_B": 0,
+            "outlet_max_drop_2m": 0.1539781903908306
+          },
+          "outlets": [
+            {
+              "lake": 2,
+              "reach": 0,
+              "points": 41811,
+              "before": {
+                "raw_A": 1,
+                "raw_B": 74,
+                "max_drop_2m": 0.5076201756977525
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.14579017997925803
+              }
+            },
+            {
+              "lake": 4,
+              "reach": 1,
+              "points": 25761,
+              "before": {
+                "raw_A": 4,
+                "raw_B": 183,
+                "max_drop_2m": 0.7534207591370432
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.15091370648940483
+              }
+            },
+            {
+              "lake": 0,
+              "reach": 2,
+              "points": 7076,
+              "before": {
+                "raw_A": 0,
+                "raw_B": 163,
+                "max_drop_2m": 0.5309573609173412
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.14182796452041657
+              }
+            },
+            {
+              "lake": 7,
+              "reach": 3,
+              "points": 42346,
+              "before": {
+                "raw_A": 1,
+                "raw_B": 0,
+                "max_drop_2m": 0.24555094807078603
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.12608117758577464
+              }
+            },
+            {
+              "lake": 1,
+              "reach": 4,
+              "points": 7424,
+              "before": {
+                "raw_A": 1,
+                "raw_B": 340,
+                "max_drop_2m": 0.603106020230257
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.11453255892752168
+              }
+            },
+            {
+              "lake": 5,
+              "reach": 5,
+              "points": 17342,
+              "before": {
+                "raw_A": 5,
+                "raw_B": 173,
+                "max_drop_2m": 0.49062006852170725
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1539781903908306
+              }
+            },
+            {
+              "lake": 3,
+              "reach": 6,
+              "points": 14952,
+              "before": {
+                "raw_A": 1,
+                "raw_B": 0,
+                "max_drop_2m": 0.16267873069546113
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.13375207114779641
+              }
+            },
+            {
+              "lake": 6,
+              "reach": 7,
+              "points": 9936,
+              "before": {
+                "raw_A": 2,
+                "raw_B": 222,
+                "max_drop_2m": 0.5105727843174463
+              },
+              "after": {
+                "raw_A": 0,
+                "raw_B": 0,
+                "max_drop_2m": 0.1527336427592445
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

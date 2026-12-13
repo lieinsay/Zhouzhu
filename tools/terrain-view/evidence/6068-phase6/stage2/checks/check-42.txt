@@ -1,4 +1,4 @@
-kernel ff8f770af097e9ba438dd31a7864511d80e173de02f9e6ddc8bbbf6728209f60
+kernel da5c5a2e57403a7ffac842b7ed5d4e31273d446143c1be265de6fa255beb5d85
 [PASS] IL-ji 原则己：世界的每个角落都有人（史前扩散全覆盖、槽位归一、地区归属、连通）
 [PASS] IL-yi 原则乙：地理不决定贵贱（社会推导模块不读 height_m）
 [PASS] IL-t12 铁律一/二/原则甲：浮石与地质不参与任何计算

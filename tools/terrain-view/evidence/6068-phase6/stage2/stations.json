@@ -1,5 +1,5 @@
 {
-  "sha256": "693a0386f18e2a3bd8beccfa485f071ccacce6bb7b91346d3f5672c8aa33e1ad",
+  "sha256": "14b9798f531bd9078e286e3ecc59e6a9d88f398931e6bdb224f9d145967d159e",
   "stations": [
     {
       "name": "主河3m+独立深潭",
@@ -12,16 +12,16 @@
         -12.010433922645461
       ],
       "offset": [
-        5.0253795736061875,
-        -26.97688694408862
+        -4.974884620747616,
+        -12.010433922645461
       ],
-      "adjusted_m": 17.999999999998327,
-      "slope_deg": 1.7982435998790791,
+      "adjusted_m": 0.0,
+      "slope_deg": 0.013025506804426492,
       "moments": [
         {
           "day": 72,
           "seconds": 27000.0,
-          "depth_m": 4.428197453269149,
+          "depth_m": 4.428208158819416,
           "prior_feet_depth_m": 0.0,
           "feet_depth_m": 0.0,
           "clearance_m": 1.577638630326419
@@ -29,58 +29,58 @@
         {
           "day": 85,
           "seconds": 27000.0,
-          "depth_m": 4.807146712442773,
-          "prior_feet_depth_m": 0.08198126047635529,
+          "depth_m": 4.809603690399172,
+          "prior_feet_depth_m": 0.0,
           "feet_depth_m": 0.0,
-          "clearance_m": 1.4956573698500506
+          "clearance_m": 1.577638630326419
         },
         {
           "day": 85,
           "seconds": 35400.0,
-          "depth_m": 4.885808302506803,
-          "prior_feet_depth_m": 0.14671005448383162,
+          "depth_m": 4.8865492191130215,
+          "prior_feet_depth_m": 0.0,
           "feet_depth_m": 0.0,
-          "clearance_m": 1.4309285758426995
+          "clearance_m": 1.577638630326419
         },
         {
           "day": 86,
           "seconds": 27000.0,
-          "depth_m": 5.168255388190801,
-          "prior_feet_depth_m": 0.40596794997055663,
+          "depth_m": 5.168105223116527,
+          "prior_feet_depth_m": 0.0,
           "feet_depth_m": 0.0,
-          "clearance_m": 1.1716706803558736
+          "clearance_m": 1.577638630326419
         },
         {
           "day": 87,
           "seconds": 27000.0,
-          "depth_m": 5.3278168899487355,
-          "prior_feet_depth_m": 0.5701649061098139,
+          "depth_m": 5.327725405950559,
+          "prior_feet_depth_m": 0.0,
           "feet_depth_m": 0.0,
-          "clearance_m": 1.007473724216652
+          "clearance_m": 1.577638630326419
         },
         {
           "day": 94,
           "seconds": 27000.0,
-          "depth_m": 4.744237103789374,
-          "prior_feet_depth_m": 0.03263786808307094,
+          "depth_m": 4.743908833095702,
+          "prior_feet_depth_m": 0.0,
           "feet_depth_m": 0.0,
-          "clearance_m": 1.5450007622432622
+          "clearance_m": 1.577638630326419
         },
         {
           "day": 177,
           "seconds": 27000.0,
-          "depth_m": 5.302582791672194,
-          "prior_feet_depth_m": 0.5433730359585921,
+          "depth_m": 5.3031492305051415,
+          "prior_feet_depth_m": 0.0,
           "feet_depth_m": 0.0,
-          "clearance_m": 1.0342655943677528
+          "clearance_m": 1.577638630326419
         },
         {
           "day": 178,
           "seconds": 27000.0,
-          "depth_m": 5.529926892427966,
-          "prior_feet_depth_m": 0.7955339718865245,
+          "depth_m": 5.529377317815943,
+          "prior_feet_depth_m": 0.0,
           "feet_depth_m": 0.0,
-          "clearance_m": 0.7821046584399483
+          "clearance_m": 1.577638630326419
         }
       ]
     },
@@ -95,66 +95,66 @@
         0.0
       ],
       "offset": [
-        40.0,
+        43.0,
         0.0
       ],
-      "adjusted_m": 16.0,
-      "slope_deg": 2.909586919579426,
+      "adjusted_m": 19.0,
+      "slope_deg": 2.5516729139747594,
       "moments": [
         {
           "day": 72,
           "seconds": 27000.0,
-          "depth_m": 1.418187233458866,
-          "prior_feet_depth_m": 0.19566645386635173,
+          "depth_m": 1.418188487896714,
+          "prior_feet_depth_m": 0.19566770830419955,
           "feet_depth_m": 0.0
         },
         {
           "day": 85,
           "seconds": 27000.0,
-          "depth_m": 1.4499816089905835,
-          "prior_feet_depth_m": 0.2274608293980691,
+          "depth_m": 1.4499966319594932,
+          "prior_feet_depth_m": 0.22747585236697887,
           "feet_depth_m": 0.0
         },
         {
           "day": 85,
           "seconds": 35400.0,
-          "depth_m": 1.460791757562447,
-          "prior_feet_depth_m": 0.23827097796993257,
+          "depth_m": 1.4608118520197877,
+          "prior_feet_depth_m": 0.23829107242727332,
           "feet_depth_m": 0.0
         },
         {
           "day": 86,
           "seconds": 27000.0,
-          "depth_m": 1.568201255134909,
-          "prior_feet_depth_m": 0.34568047554239456,
+          "depth_m": 1.568264248755213,
+          "prior_feet_depth_m": 0.3457434691626986,
           "feet_depth_m": 0.0
         },
         {
           "day": 87,
           "seconds": 27000.0,
-          "depth_m": 1.6669271403884522,
-          "prior_feet_depth_m": 0.44440636079593787,
+          "depth_m": 1.6670106195067547,
+          "prior_feet_depth_m": 0.4444898399142403,
           "feet_depth_m": 0.0
         },
         {
           "day": 94,
           "seconds": 27000.0,
-          "depth_m": 1.584927605880921,
-          "prior_feet_depth_m": 0.3624068262884066,
+          "depth_m": 1.5848890955824118,
+          "prior_feet_depth_m": 0.3623683159898974,
           "feet_depth_m": 0.0
         },
         {
           "day": 177,
           "seconds": 27000.0,
-          "depth_m": 1.624384811773325,
-          "prior_feet_depth_m": 0.4018640321808107,
+          "depth_m": 1.6244462098268286,
+          "prior_feet_depth_m": 0.40192543023431426,
           "feet_depth_m": 0.0
         },
         {
           "day": 178,
           "seconds": 27000.0,
-          "depth_m": 1.808368073224301,
-          "prior_feet_depth_m": 0.5858472936317867,
+          "depth_m": 1.808469375548384,
+          "prior_feet_depth_m": 0.5859485959558697,
           "feet_depth_m": 0.0
         }
       ]
@@ -254,7 +254,7 @@
         {
           "day": 72,
           "seconds": 27000.0,
-          "depth_m": 1.2337051768383844,
+          "depth_m": 1.2337088071540165,
           "prior_feet_depth_m": 0.0,
           "feet_depth_m": 0.0,
           "clearance_m": 1.6015669869486828
@@ -262,7 +262,7 @@
         {
           "day": 85,
           "seconds": 27000.0,
-          "depth_m": 1.3986445448695122,
+          "depth_m": 1.3999351962695528,
           "prior_feet_depth_m": 0.0,
           "feet_depth_m": 0.0,
           "clearance_m": 1.6015669869486828
@@ -270,7 +270,7 @@
         {
           "day": 85,
           "seconds": 35400.0,
-          "depth_m": 1.4413241756292337,
+          "depth_m": 1.4417395093737468,
           "prior_feet_depth_m": 0.0,
           "feet_depth_m": 0.0,
           "clearance_m": 1.6015669869486828
@@ -278,7 +278,7 @@
         {
           "day": 86,
           "seconds": 27000.0,
-          "depth_m": 1.6170746358100132,
+          "depth_m": 1.616972152580047,
           "prior_feet_depth_m": 0.0,
           "feet_depth_m": 0.0,
           "clearance_m": 1.6015669869486828
@@ -286,7 +286,7 @@
         {
           "day": 87,
           "seconds": 27000.0,
-          "depth_m": 1.731225502666348,
+          "depth_m": 1.7311570884889989,
           "prior_feet_depth_m": 0.0,
           "feet_depth_m": 0.0,
           "clearance_m": 1.6015669869486828
@@ -294,7 +294,7 @@
         {
           "day": 94,
           "seconds": 27000.0,
-          "depth_m": 1.3665441570651637,
+          "depth_m": 1.3663814569804345,
           "prior_feet_depth_m": 0.0,
           "feet_depth_m": 0.0,
           "clearance_m": 1.6015669869486828
@@ -302,7 +302,7 @@
         {
           "day": 177,
           "seconds": 27000.0,
-          "depth_m": 1.7124818409847649,
+          "depth_m": 1.7128998967755251,
           "prior_feet_depth_m": 0.0,
           "feet_depth_m": 0.0,
           "clearance_m": 1.6015669869486828
@@ -310,7 +310,7 @@
         {
           "day": 178,
           "seconds": 27000.0,
-          "depth_m": 1.8903852919620476,
+          "depth_m": 1.8899310512761076,
           "prior_feet_depth_m": 0.0,
           "feet_depth_m": 0.0,
           "clearance_m": 1.6015669869486828
@@ -326,7 +326,7 @@
       "total": 120,
       "main": 120,
       "main_width_m": 28.549999999999997,
-      "main_normal_m": 3.460251939400223
+      "main_normal_m": 3.460231887355576
     },
     {
       "reach": 1,
@@ -335,7 +335,7 @@
       "total": 198,
       "main": 198,
       "main_width_m": 29.0,
-      "main_normal_m": 3.696575047775127
+      "main_normal_m": 3.696275824620102
     },
     {
       "reach": 2,
@@ -344,7 +344,7 @@
       "total": 143,
       "main": 143,
       "main_width_m": 28.75,
-      "main_normal_m": 2.6117551116956292
+      "main_normal_m": 2.611712533515174
     },
     {
       "reach": 3,
@@ -353,7 +353,7 @@
       "total": 1131,
       "main": 113,
       "main_width_m": 25.09,
-      "main_normal_m": 3.4689208559796043
+      "main_normal_m": 3.468902702836658
     }
   ]
 }
