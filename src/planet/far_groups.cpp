@@ -368,6 +368,8 @@ void FarGroups::adopt_ready() {
             mesh->set_mesh(am);
             mesh->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
             mesh->set_as_top_level(true);
+            // 远景由绘制帧按当前锚点和视锥直接放置，两个锚点之间没有物理轨迹。
+            mesh->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
             add_child(mesh);
             mesh->set_global_transform(planet->group_transform(a->node));
         }
@@ -429,11 +431,9 @@ void FarGroups::place_all() {
         }
         // 锚群（换锚之后它的粗版可能还在）、GroupStream 载入了的群：不画粗版
         inside = inside && !hidden.count(it.first) && it.first != planet->get_anchor_node();
-        if (inside) {
-            // 远景按锚点直接投放，重新进入视锥或换锚时不能从旧群位置滑入。
-            const bool relocated=!g.shown || !g.mesh->get_global_transform().is_equal_approx(xf);
+        if (inside && g.mesh->get_global_transform() != xf) {
             g.mesh->set_global_transform(xf);
-            if (relocated) g.mesh->reset_physics_interpolation();
+            g.mesh->reset_physics_interpolation();
         }
         if (inside != g.shown) {
             g.mesh->set_visible(inside);

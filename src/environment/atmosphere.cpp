@@ -93,6 +93,8 @@ Ref<ArrayMesh> rain_streak_mesh(const Ref<Material> &p_material) {
 GPUParticles3D *make_particles(bool p_snow, const Ref<StandardMaterial3D> &p_material) {
     GPUParticles3D *p = memnew(GPUParticles3D);
     p->set_name(p_snow ? "Snow" : "Rain");
+    // 发射器跟随当前绘制帧的视点，跨站也不能从上一站拖出一条雨幕。
+    p->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
     Ref<ParticleProcessMaterial> m;
     m.instantiate();
     m->set_emission_shape(ParticleProcessMaterial::EMISSION_SHAPE_BOX);
@@ -233,6 +235,8 @@ void Atmosphere::_ready() {
         base_fog_sky = env->get_fog_sky_affect();
     }
     if (sun) {
+        // 日月方向每次 _process 由历时和视点重算，不参与物理步进。
+        sun->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
         base_sun = sun->get_param(Light3D::PARAM_ENERGY);
     }
     build();
@@ -266,6 +270,7 @@ void Atmosphere::build() {
     // 月亮
     moon = memnew(DirectionalLight3D);
     moon->set_name("Moon");
+    moon->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
     moon->set_color(Color(0.62f, 0.7f, 0.95f));
     moon->set_param(Light3D::PARAM_ENERGY, 0.0f);
     moon->set_shadow(false);

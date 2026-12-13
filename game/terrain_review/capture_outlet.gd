@@ -19,9 +19,20 @@ func run() -> void:
 	while not (world.is_loaded() and current_scene.can_process()):
 		await process_frame
 	await process_frame
+	var rig := [player,player.get_node("CameraPivot"),player.get_camera().get_parent(),player.get_camera()]
+	for node in rig:
+		node.get_global_transform_interpolated()
 	if not current_scene.teleport_to(AT):
 		fail("湖口落地失败")
 		return
+	var errors := {}
+	for node in rig:
+		var pose: Transform3D = node.get_global_transform_interpolated()
+		var actual: Transform3D = node.global_transform
+		errors[str(node.name)] = pose.origin.distance_to(actual.origin)
+		if errors[str(node.name)] > .001 or not pose.basis.is_equal_approx(actual.basis):
+			fail("瞬移首帧偏移 " + str(node.name))
+			return
 	hide_ui(current_scene)
 	player.visible = false
 	var camera := Camera3D.new()
@@ -69,7 +80,7 @@ func run() -> void:
 				fail("相机首帧偏移或图像读回失败")
 				return
 			frames.append({"image":name.get_file(),"eye":str(view[0]),"target":str(view[1]),"error_m":error_m,
-				"water":water,"revision":revision,"weather":world.get_weather_at(AT.x,AT.z)})
+				"water":water,"revision":revision,"weather":world.get_weather_at(AT.x,AT.z),"teleport_error_m":errors})
 			print(name, " ", water.depth)
 	var f := FileAccess.open(output+".json",FileAccess.WRITE)
 	f.store_string(JSON.stringify(frames,"\t"))
