@@ -33,8 +33,8 @@ varying vec2 v_hydro;
 varying vec2 v_bank;
 
 // 只在实床凹地内解析比地块网格小的土面碎斑。坡向高差压低下坡侧的溢流口。
-// 单元内随机偏心的浅碟与小尺度泥粒混合，未到 5 mm 的水膜只改变粗糙度。
-float puddle_cover(vec2 p, vec3 up, float capacity, float pixel) {
+// 返回米。容量已经包含土层饱和度、渗透率和实床凹度，纹理起伏不能在干地凭空蓄水。
+float puddle_depth(vec2 p, vec3 up, float capacity, float pixel) {
 	// 用不规则微地势割开大洼，起伏高于局部溢流水位的砂脊仍然露出。
 	vec2 distortion = vec2(wx_value(p * 0.85), wx_value(1.17 * p + vec2(3.0, 19.0))) - 0.5;
 	vec2 q = (p + distortion * 0.74) / 3.8;
@@ -45,11 +45,11 @@ float puddle_cover(vec2 p, vec3 up, float capacity, float pixel) {
 	vec2 local = r / radius;
 	float edge = dot(local, local);
 	float grains = 0.68 * wx_value(p * 2.17) + 0.32 * wx_value(p * 5.07);
-	float lip = 0.06 * min(1.0, 1.35 * capacity) - length(up.xz * radius) * 3.8;
-	float depth = min(0.06, lip - 0.055 * edge + 0.066 * (grains - 0.58));
-	float aa = min(0.018, pixel * 0.060);
-	return smoothstep(0.005, 0.010 + aa, depth) * (1.0 - smoothstep(0.75, 1.0, edge))
-		* smoothstep(0.99904822, 0.99965, up.y) * (1.0 - smoothstep(0.15, 0.60, pixel));
+	float supply = 0.06 * clamp(capacity, 0.0, 1.0);
+	float lip = supply - length(up.xz * radius) * 3.8;
+	float depth = clamp(lip - 0.055 * edge + 0.066 * (grains - 0.58), 0.0, supply);
+	return depth * (1.0 - smoothstep(0.68, 1.0, edge))
+		* smoothstep(0.99904822, 0.99965, up.y) * (1.0 - smoothstep(0.12, 0.60, pixel));
 }
 
 // 每个落点独立计时，水环扩散到边缘前衰减。按屏幕足迹滤掉不可分辨的短波。
@@ -178,19 +178,24 @@ void fragment() {
 	float rough = mix(mix(0.94, 0.64, wet), 0.75, cover);
 	rough = mix(rough, 0.35, damp);
 	float spec = mix(0.33, 0.42, max(wet, damp));
-	if (v_hydro.x > 0.06 && cover < 0.5 && up.y > 0.99904822 && pixel < 0.60) {
-		float puddle = puddle_cover(p, up, v_hydro.x, pixel) * (1.0 - cover);
-		if (puddle > 0.001) {
-			vec2 ring = rain_ring(p, pixel, TIME) + rain_ring(p + vec2(0.37, 0.19), pixel, TIME * 0.91);
+	if (v_hydro.x > 0.0 && cover < 1.0 && up.y > 0.99904822 && pixel < 0.60) {
+		float depth = puddle_depth(p, up, v_hydro.x, pixel) * (1.0 - cover);
+		// 先润湿颗粒，再形成连续水膜。按像素足迹拉宽外圈，消退时镜面先于潮泥消失。
+		float mud = smoothstep(0.0, 0.015 + min(0.012, pixel * 0.06), depth);
+		float film = smoothstep(0.015, 0.060, depth);
+		base *= mix(vec3(1.0), vec3(0.78, 0.81, 0.84), mud);
+		rough = mix(mix(rough, 0.26, mud), 0.095, film);
+		spec = mix(spec, 0.50, film);
+		if (film > 0.0) {
 			vec3 flat_n = vec3(0.0, 1.0, 0.0);
-			flat_n.xz = 0.092 * ring * sqrt(wx_misc.z);
+			if (wx_misc.z > 0.0 && pixel < 0.056) {
+				vec2 ring = rain_ring(p, pixel, TIME) + rain_ring(p + vec2(0.37, 0.19), pixel, TIME * 0.91);
+				flat_n.xz = 0.068 * ring * sqrt(wx_misc.z);
+			}
+			// 仅调制地表反射，天空沿用同一环境探针。
 			flat_n = transpose(mat3(wx_group_inv)) * normalize(flat_n);
 			vec3 flat_view = mat3(VIEW_MATRIX) * planet_visual_normal(v_world, flat_n);
-			NORMAL = normalize(mix(NORMAL, flat_view, puddle));
-			// 水膜只改变表层 BRDF，天空环境和光照由游戏同一环境探针提供。
-			base = mix(base, base * vec3(0.73, 0.78, 0.80), puddle);
-			rough = mix(rough, 0.095, puddle);
-			spec = mix(spec, 0.52, puddle);
+			NORMAL = normalize(mix(NORMAL, flat_view, film));
 		}
 	}
 	ALBEDO = base;

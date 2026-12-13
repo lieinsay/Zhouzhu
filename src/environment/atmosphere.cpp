@@ -22,6 +22,7 @@
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/packed_float64_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
+#include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
 #include <godot_cpp/variant/projection.hpp>
 
@@ -56,10 +57,15 @@ Color mix_color(const Color &p_a, const Color &p_b, double p_t) {
     return p_a.lerp(p_b, float(std::clamp(p_t, 0.0, 1.0)));
 }
 
+Color rain_tint(double bright, double precip) {
+    return Color(float(0.62 * bright), float(0.70 * bright), float(0.79 * bright), float(0.19 + 0.13 * precip));
+}
+
 // 一道雨丝：两片交叉的细长条（绕 y 轴互相垂直），哪个方向看都有；粒子按速度把 y 轴对过去
 Ref<ArrayMesh> rain_streak_mesh(const Ref<Material> &p_material) {
     PackedVector3Array v, n;
-    const float w = 0.012f, h = 0.45f;
+    PackedVector2Array uv;
+    const float w = 0.0045f, h = 0.45f;
     const Vector3 quads[2][4] = {
         { Vector3(-w, -h, 0), Vector3(w, -h, 0), Vector3(w, h, 0), Vector3(-w, h, 0) },
         { Vector3(0, -h, -w), Vector3(0, -h, w), Vector3(0, h, w), Vector3(0, h, -w) },
@@ -68,6 +74,7 @@ Ref<ArrayMesh> rain_streak_mesh(const Ref<Material> &p_material) {
         const int order[6] = { 0, 2, 1, 0, 3, 2 };
         for (int k : order) {
             v.push_back(q[k]);
+            uv.push_back(Vector2(k < 2 ? 0.f : 1.f, 0.5f));
             n.push_back(Vector3(0, 0, 1));
         }
     }
@@ -75,6 +82,7 @@ Ref<ArrayMesh> rain_streak_mesh(const Ref<Material> &p_material) {
     arrays.resize(Mesh::ARRAY_MAX);
     arrays[Mesh::ARRAY_VERTEX] = v;
     arrays[Mesh::ARRAY_NORMAL] = n;
+    arrays[Mesh::ARRAY_TEX_UV] = uv;
     Ref<ArrayMesh> mesh;
     mesh.instantiate();
     mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
@@ -115,7 +123,7 @@ GPUParticles3D *make_particles(bool p_snow, const Ref<StandardMaterial3D> &p_mat
     } else {
         p->set_draw_pass_mesh(0, rain_streak_mesh(p_material));
     }
-    p->set_amount(p_snow ? 3500 : 6000);
+    p->set_amount(p_snow ? 3500 : 3200);
     p->set_lifetime(p_snow ? 9.0 : 1.9);
     p->set_use_local_coordinates(false);
     p->set_visibility_aabb(AABB(Vector3(-45, -70, -45), Vector3(90, 90, 90)));
@@ -268,7 +276,16 @@ void Atmosphere::build() {
     rain_material->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
     rain_material->set_transparency(BaseMaterial3D::TRANSPARENCY_ALPHA);
     rain_material->set_cull_mode(BaseMaterial3D::CULL_DISABLED);
-    rain_material->set_albedo(Color(0.75f, 0.8f, 0.88f, 0.3f));
+    rain_material->set_albedo(rain_tint(1.0, 0.0));
+    // 沿长轴共用一条透明度曲线，两片交叉面都在端点淡出，不加分段或额外绘制。
+    constexpr int samples = 32;
+    const Ref<Image> fade = Image::create_empty(samples, 1, false, Image::FORMAT_RGBA8);
+    for (int i = 0; i < samples; ++i) {
+        const double t = double(i) / (samples - 1);
+        fade->set_pixel(i, 0, Color(1, 1, 1, float(smooth01(0., 0.42, std::min(t, 1. - t)))));
+    }
+    rain_material->set_texture_filter(BaseMaterial3D::TEXTURE_FILTER_LINEAR);
+    rain_material->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, ImageTexture::create_from_image(fade));
     // 贴着相机的雨丝别糊一脸：两米以内淡掉
     rain_material->set_distance_fade(BaseMaterial3D::DISTANCE_FADE_PIXEL_ALPHA);
     rain_material->set_distance_fade_min_distance(0.8f);
@@ -743,7 +760,7 @@ Array Atmosphere::get_cloud_slots() const {
 void Atmosphere::update_particles(const Vector3 &p_eye, double p_delta) {
     const double shelter = (1.0 - indoor) * (1.0 - above_clouds); // 屋里、云层以上不下
     // 雨丝、雪片跟 drops（比天色跟得快）：此地此刻没有降水（HUD 报晴、多云），一两秒内就停
-    rain_ratio = precipitation ? std::clamp(look.drops * 1.5, 0.0, 1.0) * (1.0 - look.drops_snow) * shelter : 0.0;
+    rain_ratio = precipitation ? std::clamp(look.drops, 0.0, 1.0) * (1.0 - look.drops_snow) * shelter : 0.0;
     snow_ratio = precipitation ? std::clamp(look.drops * 1.8, 0.0, 1.0) * look.drops_snow * shelter : 0.0;
     const double bright = 0.15 + 0.85 * smooth01(-0.12, 0.2, sun_state.dir_y);
     if (rain) {
@@ -754,7 +771,7 @@ void Atmosphere::update_particles(const Vector3 &p_eye, double p_delta) {
             m->set_direction(Vector3(real_t(look.wind_x * 0.07), -1.0f, real_t(look.wind_z * 0.07)).normalized());
             m->set_gravity(Vector3(real_t(look.wind_x * 0.5), -6.0f, real_t(look.wind_z * 0.5)));
         }
-        rain_material->set_albedo(Color(float(0.75 * bright), float(0.8 * bright), float(0.88 * bright), float(0.22 + 0.18 * look.precip)));
+        rain_material->set_albedo(rain_tint(bright, look.precip));
     }
     if (snow) {
         snow->set_amount_ratio(real_t(snow_ratio));
