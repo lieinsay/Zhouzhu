@@ -1,0 +1,15 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+Vulkan 1.4.341 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4080
+
+PlanetView：行星天气场好了——8000 群有逐日天气，后台 1285 ms
+D:/Project/Zhouzhu/build/finish6/old/close-throat25-85-35400.png
+D:/Project/Zhouzhu/build/finish6/old/close-throat5-85-35400.png
+PlanetGlobe：行星天气场的贴图 1024 × 512 好了——各格的群与权 8815 ms（一回）、烘一回 183 ms（后台）
+D:/Project/Zhouzhu/build/finish6/old/close-cliff-72-27000.png
+WARNING: [Physics interpolation] Interpolated instance triggered from outside physics process: "/root/TerrainSample/ScatterStream/Scatter_348_-165/shrub" (possibly benign).
+   at: instance_set_transform (servers/rendering/renderer_scene_cull.cpp:1032)
+D:/Project/Zhouzhu/build/finish6/old/close-bay-72-27000.png
+等待 M 地图 ["map5-wide", 23560, -33280, 4900]
+D:/Project/Zhouzhu/build/finish6/old/close-map5-wide-85-35400.png
+等待 M 地图 ["map5-clear", 23476, -33811, 780]
+D:/Project/Zhouzhu/build/finish6/old/close-map5-clear-85-35400.png

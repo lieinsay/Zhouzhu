@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>湖口与深水 · 6068 群 1 号岛</title>
+<style>
+:root{color-scheme:dark;--bg:#0a161d;--panel:#12232d;--rule:#263e48;--fg:#eff7f7;--dim:#a9c1c8;--foam:#82e3d3;--gold:#f0d4a3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 "Microsoft YaHei UI",sans-serif}
+main{max-width:1600px;margin:auto;padding:23px clamp(14px,3vw,48px) 38px}
+h1,h2,p{margin:0}h1{font-size:clamp(21px,2vw,31px);letter-spacing:1px}h2{font-size:20px}
+small,.muted{color:var(--dim)}a{color:var(--foam);text-decoration:none}a:hover{text-decoration:underline}
+button,select{font:inherit;cursor:pointer;background:var(--panel);color:inherit;border:1px solid var(--rule);border-radius:7px;padding:7px 13px}
+button:hover,select:hover{background:#213946}button[aria-pressed=true]{background:var(--foam);color:#052f32;font-weight:bold}
+header,.bar,.tools,.links,.meta,.group,.act{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.bar,.tools{justify-content:space-between}header{padding-bottom:17px;border-bottom:1px solid var(--rule)}
+.indicator{font:600 12px/1.5 Consolas,monospace;letter-spacing:1.5px;color:var(--foam)}
+.links{gap:17px;font-size:13px}.links a:last-child{color:var(--gold)}
+.bar{margin:17px 0 12px;gap:12px}.meta{gap:16px;font-variant-numeric:tabular-nums;color:var(--dim)}
+#title{color:var(--fg)}#number{font:15px Consolas,monospace;color:var(--foam)}
+.sheet{display:grid;grid-template-columns:minmax(0,1fr) 264px;gap:19px}
+.viewport{min-width:0}
+#scene{position:relative;aspect-ratio:16/9;overflow:hidden;isolation:isolate;border-radius:10px;box-shadow:0 0 0 1px var(--rule);background:#07121a;--split:50%;cursor:ew-resize}
+#scene img{width:100%;height:100%;object-fit:contain;display:block;position:absolute;inset:0;user-select:none;pointer-events:none}
+#old{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#handle{position:absolute;left:var(--split);height:100%;border-left:2px solid white;transform:translateX(-1px);box-shadow:0 0 4px #0c2126}
+#handle::after{content:"‹  ›";white-space:pre;font:600 23px/35px system-ui;position:absolute;border-radius:22px;left:-20px;top:calc(50% - 19px);text-align:center;width:35px;height:35px;border:2px solid white;background:#032228cf}
+.badge{position:absolute;bottom:12px;background:#03131cdb;border-radius:5px;padding:5px 10px;font-size:12px}
+#left{left:12px;color:var(--gold)}#right{right:12px;color:var(--foam)}
+#slide{position:absolute;margin:0;inset:0;width:100%;height:100%;cursor:ew-resize;opacity:0;touch-action:pan-y}
+#scene:focus-within{outline:2px solid var(--foam);outline-offset:3px}
+#loading{position:absolute;top:15px;left:50%;transform:translateX(-50%);background:#081f2acc;padding:5px 12px;border-radius:20px}
+.tools{padding:12px 0}.links,.group,.act{gap:10px}
+#inspector{background:var(--panel);border-radius:9px;padding:13px 16px;display:grid;grid-template-columns:max-content 1fr;align-items:center;gap:18px}
+#depth{color:var(--fg);font:600 18px/1.6 Consolas,monospace;display:block;font-variant-numeric:tabular-nums}#note{color:#c1d4d9;border-left:1px solid #38535b;padding-left:18px}
+aside{position:relative}#rail{position:absolute;inset:0;overflow-y:auto;scrollbar-color:#31535d #0e1b23;padding-right:6px}
+#rail button{width:100%;display:flex;justify-content:space-between;align-items:center;padding:9px;margin-bottom:3px;border:1px solid transparent;background:transparent;text-align:left;gap:4px}
+#rail button:hover{background:var(--panel)}#rail button.active{color:var(--foam);border-color:#347a76;background:#113633}
+#rail button small{white-space:nowrap;font-size:12px}.section{padding:13px 10px 6px;color:#87acb4;font-size:12px;letter-spacing:1px;border-top:1px solid var(--rule)}
+#rail .section:first-child{padding-top:0;border:0}
+footer{color:var(--dim);font-size:13px;border-top:1px solid var(--rule);margin-top:20px;padding-top:14px}
+#choose{display:none}#scene:fullscreen{width:100vw;height:100vh;aspect-ratio:auto}
+[hidden]{display:none!important}
+@media(max-width:1040px){.sheet{display:block}aside{display:none}#choose{display:block;max-width:100%}.bar{align-items:flex-start}.meta{gap:9px}.act{gap:6px}#inspector{gap:12px}}
+@media(max-width:670px){.bar{margin-top:10px}.badge{font-size:10px;padding:4px 6px;bottom:7px}#left{left:7px}#right{right:7px}#handle::after{font-size:18px;width:27px;height:27px;line-height:25px;left:-16px}button,select{font-size:13px;padding:7px 9px}.act{width:100%}#choose{order:4;flex:1;min-width:0}#inspector{grid-template-columns:1fr;gap:5px}#note{border:none;padding:0}#title{width:100%}.group,.links{gap:8px}.tools{align-items:flex-start}header{padding-bottom:10px}main{padding-top:12px}footer{font-size:12px}}
+</style></head>
+<body>
+<main>
+<header><div><div class="indicator">6068 / 01　·　ZIB1 v5　/　03</div><h1>湖口与深水　<span style="color:var(--dim);font-weight:400">实机对照</span></h1></div>
+<div class="links"><a href="stage3/perf.json">性能账单</a><a href="stage3/walk.json">沿岸行走</a><a href="stage3/visits.json">整星容量</a><a href="stage2/summary.json">三岛水文</a><a href="stage1/compare.html">泥草阶梯修复前后 ↗</a></div></header>
+<div class="bar"><div class="meta"><h2 id="title"></h2><span id="date"></span><span id="weather"></span></div>
+<div class="act"><button id="prev" aria-label="上一组">←</button><span id="number"></span><button id="next" aria-label="下一组">→</button><select id="choose" aria-label="选择机位"></select></div></div>
+<div class="sheet">
+<section class="viewport">
+<div id="scene"><img id="now" alt="第六版实机画面"><img id="old" alt="第五版实机画面"><div id="handle"></div>
+<span class="badge" id="left">PHASE 5 · 基线</span><span class="badge" id="right">PHASE 6 · 终版</span>
+<span id="loading" role="status">正在读取原图</span><input id="slide" aria-label="左右分界，方向键微调" type="range" min="0" max="100" value="50"></div>
+<div class="tools"><div class="group"><button data-at="100">仅基线</button><button data-at="50">对照</button><button data-at="0">仅终版</button><button id="full">全屏</button></div>
+<div class="links"><a id="oldlink" target="_blank">基线原图 ↗</a><a id="newlink" target="_blank">终版原图 ↗</a><a id="origin" target="_blank" hidden>修复前原图 ↗</a></div></div>
+<div id="inspector"><div><small id="metric"></small><span id="depth"></span></div><p id="note"></p></div></section>
+<aside><nav id="rail" aria-label="按场景浏览"></nav></aside>
+</div>
+<footer><p>拖动画面查看同一位置。按 A / D 切换机位，滑块聚焦后用方向键微调。原图为 1440 × 810，Vulkan Forward+，RTX 4080。</p>
+<p>左侧为 phase5，右侧为 phase6。32 组主对照使用各版光学。6 组补拍统一用终版光学，单看地形差异。两版均已应用第一阶段泥草修复。湖 29 固定机位可另看修复前原图。日期为岛历，天气按实机标签显示。湖 5 对应旧编号 4。</p></footer>
+</main>
+<script>
+const rows=[
+  {
+    "common": false,
+    "image": "estuary-lake25-94-27000.png",
+    "title": "湖 25 · 深湖中心",
+    "group": "湖口与深水",
+    "day": 94,
+    "time": "07:30",
+    "weather": "多云",
+    "before": 1.90333642195264,
+    "after": 6.11463875196273,
+    "original": null,
+    "key": "lake25"
+  },
+  {
+    "common": false,
+    "image": "estuary-river-94-27000.png",
+    "title": "1 号站 · 河湾俯视",
+    "group": "湖口与深水",
+    "day": 94,
+    "time": "07:30",
+    "weather": "多云",
+    "before": 3.318185213893,
+    "after": 4.7444194366833,
+    "original": null,
+    "key": "river"
+  },
+  {
+    "common": true,
+    "image": "close-throat25-85-35400.png",
+    "title": "湖 25 · 雨中近看",
+    "group": "湖口与深水",
+    "day": 85,
+    "time": "09:50",
+    "weather": "大雨",
+    "before": 0.777577199482266,
+    "after": 0.384610266894697,
+    "original": null,
+    "key": "throat25"
+  },
+  {
+    "common": true,
+    "image": "close-throat5-85-35400.png",
+    "title": "湖 5 · 雨中近看",
+    "group": "湖口与深水",
+    "day": 85,
+    "time": "09:50",
+    "weather": "大雨",
+    "before": 0.460050762725587,
+    "after": 0.206697133460011,
+    "original": null,
+    "key": "throat5"
+  },
+  {
+    "common": false,
+    "image": "estuary-outlet29-85-35400.png",
+    "title": "湖 29 · 出口上空",
+    "group": "湖口与深水",
+    "day": 85,
+    "time": "09:50",
+    "weather": "大雨",
+    "before": 0.816893864099256,
+    "after": 0.197481579529949,
+    "original": null,
+    "key": "outlet29"
+  },
+  {
+    "common": false,
+    "image": "estuary-outlet25-85-35400.png",
+    "title": "湖 25 · 西北出口",
+    "group": "湖口与深水",
+    "day": 85,
+    "time": "09:50",
+    "weather": "大雨",
+    "before": 0.777577199482266,
+    "after": 0.384610266894697,
+    "original": null,
+    "key": "outlet25"
+  },
+  {
+    "common": false,
+    "image": "estuary-outlet5-85-35400.png",
+    "title": "湖 5 · 出口上空",
+    "group": "湖口与深水",
+    "day": 85,
+    "time": "09:50",
+    "weather": "大雨",
+    "before": 0.460050762725587,
+    "after": 0.206697133460011,
+    "original": null,
+    "key": "outlet5"
+  },
+  {
+    "common": false,
+    "image": "estuary-outlet29-94-27000.png",
+    "title": "湖 29 · 出口上空",
+    "group": "湖口与深水",
+    "day": 94,
+    "time": "07:30",
+    "weather": "多云",
+    "before": 0.638496702776592,
+    "after": 0.12504719095773,
+    "original": null,
+    "key": "outlet29"
+  },
+  {
+    "common": false,
+    "image": "estuary-outlet25-94-27000.png",
+    "title": "湖 25 · 西北出口",
+    "group": "湖口与深水",
+    "day": 94,
+    "time": "07:30",
+    "weather": "多云",
+    "before": 0.625122268743326,
+    "after": 0.309594936723443,
+    "original": null,
+    "key": "outlet25"
+  },
+  {
+    "common": false,
+    "image": "estuary-outlet5-94-27000.png",
+    "title": "湖 5 · 出口上空",
+    "group": "湖口与深水",
+    "day": 94,
+    "time": "07:30",
+    "weather": "多云",
+    "before": 0.541676888553184,
+    "after": 0.180129791089712,
+    "original": null,
+    "key": "outlet5"
+  },
+  {
+    "common": false,
+    "image": "estuary-map29-85-35400.png",
+    "title": "湖 29 · 全景",
+    "group": "M 地图",
+    "day": 85,
+    "time": "09:50",
+    "weather": "",
+    "before": 1.41633862885737,
+    "after": 4.11707630309888,
+    "original": null,
+    "key": "map29"
+  },
+  {
+    "common": false,
+    "image": "estuary-map25-85-35400.png",
+    "title": "湖 25 · 湖湾与出口",
+    "group": "M 地图",
+    "day": 85,
+    "time": "09:50",
+    "weather": "",
+    "before": 0.788716256863381,
+    "after": 0.638562531344405,
+    "original": null,
+    "key": "map25"
+  },
+  {
+    "common": true,
+    "image": "close-map5-wide-85-35400.png",
+    "title": "湖 5 · 全湖",
+    "group": "M 地图",
+    "day": 85,
+    "time": "09:50",
+    "weather": "",
+    "before": 6.5418238467721,
+    "after": 11.8490526670466,
+    "original": null,
+    "key": "map5-wide"
+  },
+  {
+    "common": true,
+    "image": "close-map5-clear-85-35400.png",
+    "title": "湖 5 · 出口",
+    "group": "M 地图",
+    "day": 85,
+    "time": "09:50",
+    "weather": "",
+    "before": 0.460050762725587,
+    "after": 0.206697133460011,
+    "original": null,
+    "key": "map5-clear"
+  },
+  {
+    "common": false,
+    "image": "estuary-map5-85-35400.png",
+    "title": "湖 5 · 主湖湾",
+    "group": "M 地图",
+    "day": 85,
+    "time": "09:50",
+    "weather": "",
+    "before": 9.25466503612824,
+    "after": 14.5774900003712,
+    "original": null,
+    "key": "map5"
+  },
+  {
+    "common": false,
+    "image": "estuary-map5-mouth-85-35400.png",
+    "title": "湖 5 · 出口近看",
+    "group": "M 地图",
+    "day": 85,
+    "time": "09:50",
+    "weather": "",
+    "before": 0.460050762725587,
+    "after": 0.206697133460011,
+    "original": null,
+    "key": "map5-mouth"
+  },
+  {
+    "common": false,
+    "image": "pool-day72.png",
+    "title": "1 号站 · 深潭平视",
+    "group": "四站实景",
+    "day": 72,
+    "time": "07:30",
+    "weather": "晴",
+    "before": 3.04848362479152,
+    "after": 4.42820815881942,
+    "original": null,
+    "key": "pool"
+  },
+  {
+    "common": false,
+    "image": "pool-day85.png",
+    "title": "1 号站 · 深潭平视",
+    "group": "四站实景",
+    "day": 85,
+    "time": "07:30",
+    "weather": "大雨",
+    "before": 3.35890285885625,
+    "after": 4.80960369039917,
+    "original": null,
+    "key": "pool"
+  },
+  {
+    "common": false,
+    "image": "pool-day87.png",
+    "title": "1 号站 · 深潭平视",
+    "group": "四站实景",
+    "day": 87,
+    "time": "07:30",
+    "weather": "大雨",
+    "before": 3.87255741878494,
+    "after": 5.32772540595056,
+    "original": null,
+    "key": "pool"
+  },
+  {
+    "common": false,
+    "image": "estuary-pool-94-27000.png",
+    "title": "1 号站 · 深潭平视",
+    "group": "四站实景",
+    "day": 94,
+    "time": "07:30",
+    "weather": "多云",
+    "before": 3.318185213893,
+    "after": 4.7444194366833,
+    "original": null,
+    "key": "pool"
+  },
+  {
+    "common": true,
+    "image": "close-bay-72-27000.png",
+    "title": "2 号站 · 半岛湖湾",
+    "group": "四站实景",
+    "day": 72,
+    "time": "07:30",
+    "weather": "晴",
+    "before": 0.484278676816302,
+    "after": 1.41874177317641,
+    "original": null,
+    "key": "bay"
+  },
+  {
+    "common": true,
+    "image": "close-cliff-72-27000.png",
+    "title": "3 号站 · 岩壁",
+    "group": "四站实景",
+    "day": 72,
+    "time": "07:30",
+    "weather": "晴",
+    "before": 0.0,
+    "after": 0.0,
+    "original": null,
+    "key": "cliff"
+  },
+  {
+    "common": false,
+    "image": "estuary-bay-85-35400.png",
+    "title": "2 号站 · 半岛湖湾",
+    "group": "四站实景",
+    "day": 85,
+    "time": "09:50",
+    "weather": "大雨",
+    "before": 0.520526430507516,
+    "after": 1.46136513729948,
+    "original": null,
+    "key": "bay"
+  },
+  {
+    "common": false,
+    "image": "estuary-cliff-85-35400.png",
+    "title": "3 号站 · 岩壁",
+    "group": "四站实景",
+    "day": 85,
+    "time": "09:50",
+    "weather": "大雨",
+    "before": 0.0,
+    "after": 0.0,
+    "original": null,
+    "key": "cliff"
+  },
+  {
+    "common": false,
+    "image": "inlet-day72.png",
+    "title": "4 号站 · 入湖口",
+    "group": "四站实景",
+    "day": 72,
+    "time": "07:30",
+    "weather": "晴",
+    "before": 1.4984768013037,
+    "after": 1.23370880715402,
+    "original": null,
+    "key": "inlet"
+  },
+  {
+    "common": false,
+    "image": "inlet-day85.png",
+    "title": "4 号站 · 入湖口",
+    "group": "四站实景",
+    "day": 85,
+    "time": "07:30",
+    "weather": "大雨",
+    "before": 1.8589880529571,
+    "after": 1.39993519626955,
+    "original": null,
+    "key": "inlet"
+  },
+  {
+    "common": false,
+    "image": "inlet-day86.png",
+    "title": "4 号站 · 入湖口",
+    "group": "四站实景",
+    "day": 86,
+    "time": "07:30",
+    "weather": "大雨",
+    "before": 2.40064052303387,
+    "after": 1.61697215258005,
+    "original": null,
+    "key": "inlet"
+  },
+  {
+    "common": false,
+    "image": "inlet-day87.png",
+    "title": "4 号站 · 入湖口",
+    "group": "四站实景",
+    "day": 87,
+    "time": "07:30",
+    "weather": "大雨",
+    "before": 2.66753743372215,
+    "after": 1.731157088489,
+    "original": null,
+    "key": "inlet"
+  },
+  {
+    "common": false,
+    "image": "inlet-day94.png",
+    "title": "4 号站 · 入湖口",
+    "group": "四站实景",
+    "day": 94,
+    "time": "07:30",
+    "weather": "多云",
+    "before": 1.81396928026493,
+    "after": 1.36638145698043,
+    "original": null,
+    "key": "inlet"
+  },
+  {
+    "common": false,
+    "image": "estuary-85-35400.png",
+    "title": "湖 29 · 固定机位",
+    "group": "湖 29 历日",
+    "day": 85,
+    "time": "09:50",
+    "weather": "大雨",
+    "before": 0.816893864099256,
+    "after": 0.197481579529949,
+    "original": "stage1/outlet/outlet-before-85-35400.png",
+    "key": "base"
+  },
+  {
+    "common": false,
+    "image": "estuary-85-35400-low.png",
+    "title": "湖 29 · 低机位",
+    "group": "湖 29 历日",
+    "day": 85,
+    "time": "09:50",
+    "weather": "大雨",
+    "before": 0.816893864099256,
+    "after": 0.197481579529949,
+    "original": "stage1/outlet/outlet-before-85-35400-low.png",
+    "key": "base"
+  },
+  {
+    "common": false,
+    "image": "estuary-72-27000.png",
+    "title": "湖 29 · 固定机位",
+    "group": "湖 29 历日",
+    "day": 72,
+    "time": "07:30",
+    "weather": "晴",
+    "before": 0.32438063677273,
+    "after": 0.0575229801354453,
+    "original": "stage1/outlet/outlet-before-72-27000.png",
+    "key": "base"
+  },
+  {
+    "common": false,
+    "image": "estuary-85-27000.png",
+    "title": "湖 29 · 固定机位",
+    "group": "湖 29 历日",
+    "day": 85,
+    "time": "07:30",
+    "weather": "大雨",
+    "before": 0.720244872177545,
+    "after": 0.160825528400437,
+    "original": "stage1/outlet/outlet-before-85-27000.png",
+    "key": "base"
+  },
+  {
+    "common": false,
+    "image": "estuary-86-27000.png",
+    "title": "湖 29 · 固定机位",
+    "group": "湖 29 历日",
+    "day": 86,
+    "time": "07:30",
+    "weather": "大雨",
+    "before": 1.23207340292652,
+    "after": 0.368920509568852,
+    "original": "stage1/outlet/outlet-before-86-27000.png",
+    "key": "base"
+  },
+  {
+    "common": false,
+    "image": "estuary-87-27000.png",
+    "title": "湖 29 · 固定机位",
+    "group": "湖 29 历日",
+    "day": 87,
+    "time": "07:30",
+    "weather": "大雨",
+    "before": 1.50245156994697,
+    "after": 0.48485786342917,
+    "original": "stage1/outlet/outlet-before-87-27000.png",
+    "key": "base"
+  },
+  {
+    "common": false,
+    "image": "estuary-94-27000.png",
+    "title": "湖 29 · 固定机位",
+    "group": "湖 29 历日",
+    "day": 94,
+    "time": "07:30",
+    "weather": "多云",
+    "before": 0.638496702776592,
+    "after": 0.12504719095773,
+    "original": "stage1/outlet/outlet-before-94-27000.png",
+    "key": "base"
+  },
+  {
+    "common": false,
+    "image": "estuary-177-27000.png",
+    "title": "湖 29 · 固定机位",
+    "group": "湖 29 历日",
+    "day": 177,
+    "time": "07:30",
+    "weather": "大雨",
+    "before": 1.45926484560096,
+    "after": 0.467395626440748,
+    "original": "stage1/outlet/outlet-before-177-27000.png",
+    "key": "base"
+  },
+  {
+    "common": false,
+    "image": "estuary-178-27000.png",
+    "title": "湖 29 · 固定机位",
+    "group": "湖 29 历日",
+    "day": 178,
+    "time": "07:30",
+    "weather": "晴",
+    "before": 1.87906717271107,
+    "after": 0.648497355490008,
+    "original": "stage1/outlet/outlet-before-178-27000.png",
+    "key": "base"
+  }
+];
+const $=id=>document.getElementById(id);
+const notes={
+ lake25:'从浅滩向湖心看。泥沙底色透过薄水，青绿色过渡到深蓝。水深取湖心测点，画面中的反光也受视角影响。',
+ river:'查看退水后弯道的主槽、砾滩和两侧岸脚。数值取河心测点，不代表整段河道的平均深度。',
+ pool:'沿主槽观察深潭水色、浅滩和外岸的反光。旧测站与岸边相机位置不变。',
+ inlet:'比较同一入湖口在多日水位、雨幕与退水下的岸带。数值取入湖口测点，不是相机脚下的深度。',
+ base:'测点在东 23060 m、南 −35780 m。观察出口水下泥草边界。可另开第一阶段修复前原图，检查 16 m 方格边界。',
+ bay:'对照非凸湖湾的干湿边界。原半岛尖端已入水，岸线探针在同一湖湾重新核实三面环水的干地。',
+ cliff:'裸岩陡崖为干地对照。核对硬棱、坡面与悬崖轮廓。'
+};
+let index=0,revision=0,group='';
+rows.forEach((r,i)=>{
+ if(r.group!==group){group=r.group;const head=document.createElement('div');head.className='section';head.textContent=group;$('rail').append(head)}
+ const b=document.createElement('button');b.id='row'+i;b.innerHTML='<span>'+r.title+'</span><small>'+r.day+' 日 · '+r.time+'</small>';b.onclick=()=>show(i);$('rail').append(b);
+ $('choose').add(new Option(r.day+' 日 '+r.title,i))
+});
+function slide(v){
+ $('slide').value=v;$('scene').style.setProperty('--split',v+'%');
+ $('left').hidden=v<22;$('right').hidden=v>78;$('handle').hidden=v==0||v==100;
+ document.querySelectorAll('[data-at]').forEach(el=>el.setAttribute('aria-pressed',Number(el.dataset.at)===Number(v)));
+}
+async function show(i){
+ index=(i+rows.length)%rows.length;const r=rows[index],seq=++revision;
+ $('title').textContent=r.title;$('date').textContent='第 '+r.day+' 天　'+r.time;$('weather').textContent=r.weather||'M 地图';
+ $('number').textContent=String(index+1).padStart(2,'0')+' / '+rows.length;$('choose').value=index;
+ document.querySelectorAll('#rail button').forEach((el,k)=>el.classList.toggle('active',k===index));
+ const el=$('row'+index),nav=$('rail');
+ if(el.offsetTop<nav.scrollTop||el.offsetTop+el.offsetHeight>nav.scrollTop+nav.clientHeight)nav.scrollTop=el.offsetTop-nav.clientHeight/2;
+ $('metric').textContent=(r.key.startsWith('map')?'地图中心':'测点')+'水深 · 基线 / 终版';
+ $('depth').textContent=r.before.toFixed(2)+' → '+r.after.toFixed(2)+' m';
+ $('note').textContent=notes[r.key]||(r.key.startsWith('map')?'游戏 M 地图，蓝色为湖盆，青色为河道。对照岸线是否有两侧尖角、湖内突入的青色细尖，以及出流河槽和湖面的衔接。':'对照出口两侧的水边和下游漫滩。大雨俯视有真实雾幕，可切到第 94 天相同视角复核。');
+ $('left').textContent=r.common?'PHASE 5 · 同光学':'PHASE 5 · 基线';
+ if(r.common)$('note').textContent+=' 补拍时两侧均用终版光学。';
+ $('origin').hidden=!r.original;$('origin').href=r.original||'#';
+ $('loading').textContent='正在读取原图';$('loading').hidden=false;
+ $('old').src=$('oldlink').href='stage3/phase5/'+r.image;$('now').src=$('newlink').href='stage3/phase6/'+r.image;
+ history.replaceState(null,'','#'+(index+1));
+ try{await Promise.all([$('old').decode(),$('now').decode()]);if(seq===revision)$('loading').hidden=true}
+ catch(e){if(seq===revision)$('loading').textContent='原图未加载，请检查相对路径'}
+}
+$('slide').oninput=e=>slide(e.target.value);
+document.querySelectorAll('[data-at]').forEach(el=>el.onclick=()=>slide(+el.dataset.at));
+$('prev').onclick=()=>show(index-1);$('next').onclick=()=>show(index+1);$('choose').onchange=e=>show(+e.target.value);
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('scene').requestFullscreen();
+if(!document.fullscreenEnabled)$('full').hidden=true;
+document.onkeydown=e=>{if(e.altKey||e.metaKey||e.ctrlKey||e.target.tagName==='SELECT')return;let k=e.key.toLowerCase();if(k==='a'||k==='d')show(index+(k==='d'?1:-1))};
+const requested=Number(location.hash.slice(1));slide(50);show(Number.isInteger(requested)&&requested>0?requested-1:0);
+</script></body></html>

@@ -1,0 +1,23 @@
+{
+  "exit_code": 0,
+  "elapsed_s": 24.062000000150874,
+  "args": [
+    "D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe",
+    "--path",
+    "game",
+    "--log-file",
+    "D:/Project/Zhouzhu/build/finish6/old/close.godot.log",
+    "--position",
+    "-30000,-30000",
+    "--disable-vsync",
+    "--resolution",
+    "1440x810",
+    "--script",
+    "res://terrain_review/capture_outlet.gd",
+    "--",
+    "--terrain-package=D:/Project/Zhouzhu/build/island-body-6068-phase5/game/groups/6068",
+    "--probe-output=D:/Project/Zhouzhu/build/finish6/old/close",
+    "--close-views"
+  ],
+  "timeout_s": 900
+}

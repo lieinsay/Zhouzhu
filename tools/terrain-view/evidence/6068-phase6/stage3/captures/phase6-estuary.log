@@ -1,0 +1,36 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+Vulkan 1.4.341 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4080
+
+PlanetView：行星天气场好了——8000 群有逐日天气，后台 987 ms
+D:/Project/Zhouzhu/build/finish6/new/estuary-85-35400.png 0.19748157952995
+D:/Project/Zhouzhu/build/finish6/new/estuary-85-35400-low.png 0.19748157952995
+D:/Project/Zhouzhu/build/finish6/new/estuary-72-27000.png 0.05752298013545
+PlanetGlobe：行星天气场的贴图 1024 × 512 好了——各格的群与权 8547 ms（一回）、烘一回 152 ms（后台）
+D:/Project/Zhouzhu/build/finish6/new/estuary-85-27000.png 0.16082552840044
+D:/Project/Zhouzhu/build/finish6/new/estuary-86-27000.png 0.36892050956885
+D:/Project/Zhouzhu/build/finish6/new/estuary-87-27000.png 0.48485786342917
+D:/Project/Zhouzhu/build/finish6/new/estuary-94-27000.png 0.12504719095773
+D:/Project/Zhouzhu/build/finish6/new/estuary-177-27000.png 0.46739562644075
+PlanetGlobe：行星贴图 6 × 2048² 烘好——8271 群次（替身 0）、陆地 25009250 km²；后台 6623 ms（一面一面烘，墙钟 24018 ms），建纹理 6 ms；大气表 206 ms
+D:/Project/Zhouzhu/build/finish6/new/estuary-178-27000.png 0.64849735549001
+D:/Project/Zhouzhu/build/finish6/new/estuary-outlet29-85-35400.png
+D:/Project/Zhouzhu/build/finish6/new/estuary-outlet25-85-35400.png
+WARNING: [Physics interpolation] Interpolated instance triggered from outside physics process: "/root/TerrainSample/ScatterStream/Scatter_180_-267/shrub" (possibly benign).
+   at: instance_set_transform (servers/rendering/renderer_scene_cull.cpp:1032)
+D:/Project/Zhouzhu/build/finish6/new/estuary-outlet5-85-35400.png
+D:/Project/Zhouzhu/build/finish6/new/estuary-bay-85-35400.png
+D:/Project/Zhouzhu/build/finish6/new/estuary-cliff-85-35400.png
+D:/Project/Zhouzhu/build/finish6/new/estuary-lake25-94-27000.png
+D:/Project/Zhouzhu/build/finish6/new/estuary-river-94-27000.png
+D:/Project/Zhouzhu/build/finish6/new/estuary-pool-94-27000.png
+D:/Project/Zhouzhu/build/finish6/new/estuary-outlet29-94-27000.png
+D:/Project/Zhouzhu/build/finish6/new/estuary-outlet25-94-27000.png
+D:/Project/Zhouzhu/build/finish6/new/estuary-outlet5-94-27000.png
+等待 M 地图 ["map29", 23090, -35760, 780]
+D:/Project/Zhouzhu/build/finish6/new/estuary-map29-85-35400.png
+等待 M 地图 ["map25", 23405, -34745, 1260]
+D:/Project/Zhouzhu/build/finish6/new/estuary-map25-85-35400.png
+等待 M 地图 ["map5", 23560, -33170, 3300]
+D:/Project/Zhouzhu/build/finish6/new/estuary-map5-85-35400.png
+等待 M 地图 ["map5-mouth", 23476, -33811, 780]
+D:/Project/Zhouzhu/build/finish6/new/estuary-map5-mouth-85-35400.png

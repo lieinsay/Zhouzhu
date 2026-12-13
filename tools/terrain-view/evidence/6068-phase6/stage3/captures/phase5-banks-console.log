@@ -1,0 +1,14 @@
+Godot Engine v4.4.1.stable.official.49a5bc7b6 - https://godotengine.org
+Vulkan 1.4.341 - Forward+ - Using Device #0: NVIDIA - NVIDIA GeForce RTX 4080
+
+PlanetView：行星天气场好了——8000 群有逐日天气，后台 1129 ms
+inlet-day85.png  1.8589880529571 m  River_45_-68  0
+PlanetGlobe：行星天气场的贴图 1024 × 512 好了——各格的群与权 7571 ms（一回）、烘一回 161 ms（后台）
+inlet-day86.png  2.40064052303387 m  River_45_-68  1
+inlet-day87.png  2.66753743372215 m  River_45_-68  2
+inlet-day94.png  1.81396928026493 m  River_45_-68  3
+PlanetGlobe：行星贴图 6 × 2048² 烘好——8271 群次（替身 0）、陆地 25009250 km²；后台 7007 ms（一面一面烘，墙钟 21776 ms），建纹理 11 ms；大气表 253 ms
+inlet-day72.png  1.4984768013037 m  River_45_-68  4
+pool-day72.png  3.04848362479152 m  River_45_-68  4
+pool-day85.png  3.35890285885625 m  River_45_-68  5
+pool-day87.png  3.87255741878494 m  River_45_-68  6
