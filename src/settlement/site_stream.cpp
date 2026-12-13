@@ -402,11 +402,20 @@ void SiteStream::refresh_villages() {
 }
 
 void SiteStream::step(uint64_t p_deadline_usec) {
+    // 碰撞挂载本身可能超过整帧的流式预算。推迟一帧再开始不可中断的资源实例化，
+    // 持续移动时仍保证进度。ensure_near 的同步落脚和近处建筑不经过此处。
+    const auto *spent = world->get_meter().frame(Engine::get_singleton()->get_process_frames());
+    const bool busy = spent && spent->usec[size_t(StreamChannel::TILES)] >= uint64_t(mount_budget_usec);
+    if (busy && !deferred_mount) {
+        deferred_mount = true;
+        return;
+    }
+    deferred_mount = false;
     // 村壳、代理、单座建筑和装饰共用截止时间，首个也不能透支。
     {
         StreamTimer timer(world, StreamChannel::VILLAGES);
-        // 给最后一次不能中断的 Godot 资源实例化留出余量。
-        p_deadline_usec = std::min(p_deadline_usec, now_usec() + 1800);
+        // 4 ms 内给最后一次不能中断的资源实例化预留 3 ms。
+        p_deadline_usec = std::min(p_deadline_usec, now_usec() + (busy ? 500 : 1000));
         world->get_looks().collect_requests();
         std::vector<std::pair<double, int>> order;
         for (const auto &entry : prepared) {
@@ -454,8 +463,7 @@ void SiteStream::step(uint64_t p_deadline_usec) {
     }
     if (best >= 0) {
         // 展开远处账本不可中断。碰撞树已经占满本帧挂载预算时，把导航格留到下帧。
-        const auto *spent=world->get_meter().frame(Engine::get_singleton()->get_process_frames());
-        if (spent && spent->usec[size_t(StreamChannel::TILES)]>=uint64_t(mount_budget_usec)) return;
+        if (busy) return;
         villages[best]->set_folk(true, per_house, max_folk, navs[best].nav, true);
         navs.erase(best);
     }

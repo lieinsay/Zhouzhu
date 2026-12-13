@@ -34,6 +34,9 @@ public:
         godot::Dictionary binding;
         godot::Ref<godot::PackedScene> scene;
         bool requested = false;
+        // 只缓存绑定里已指定底色的项目材质。其余材质要等实例提供原始底色。
+        godot::Dictionary prepared_materials;
+        int next_material = 0;
     };
     std::map<std::string, Furniture> furniture;
 private:

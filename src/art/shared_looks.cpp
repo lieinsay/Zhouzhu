@@ -31,6 +31,8 @@ bool SharedLooks::prepare_part(PartMaterial part) {
 }
 
 void SharedLooks::collect_requests(bool finish) {
+    // 正常流送时每次只交接一种材质或家具，避免多个 GLB 同帧就绪时集中接管。
+    // 地图退树时仍要收完全部后台请求。
     auto *loader = ResourceLoader::get_singleton();
     for (auto it = pending_parts.begin(); it != pending_parts.end();) {
         if (!finish && loader->load_threaded_get_status(it->second) == ResourceLoader::THREAD_LOAD_IN_PROGRESS) {
@@ -40,13 +42,14 @@ void SharedLooks::collect_requests(bool finish) {
         const auto texture = loader->load_threaded_get(it->second);
         if (!finish) part_material(it->first); // 保持引用到材质接管
         it = pending_parts.erase(it);
-        if (!finish) break;
+        if (!finish) return;
     }
     for (auto &[kind, asset] : furniture) if (asset.requested) {
         const String path = asset.binding["path"];
         if (!finish && loader->load_threaded_get_status(path) == ResourceLoader::THREAD_LOAD_IN_PROGRESS) continue;
         asset.scene = loader->load_threaded_get(path);
         asset.requested = false;
+        if (!finish) return;
     }
 }
 

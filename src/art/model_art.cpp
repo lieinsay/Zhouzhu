@@ -65,14 +65,26 @@ Node3D *model_art::instantiate(const String &id) {
 
 namespace {
 Color color_value(const Variant &raw,const Color &fallback){if(raw.get_type()!=Variant::ARRAY)return fallback;const Array a=raw;if(a.size()!=3)return fallback;return Color(a[0],a[1],a[2]);}
-void style(Node *node,SharedLooks &looks,const String &id,const Dictionary &appearance){
+Ref<Material> project_surface(const Dictionary &info, const Color &fallback) {
+    const String asset = info.get("asset", String());
+    return curved_material::surface(color_value(info.get("color", Variant()), fallback),
+            float(double(info.get("roughness", .9))), asset, float(double(info.get("metallic", 0.0))));
+}
+
+void style(Node *node,SharedLooks &looks,const String &id,const Dictionary &appearance,
+        const Dictionary &prepared = Dictionary()){
     if(auto *instance=Object::cast_to<MeshInstance3D>(node)){
         instance->set_visibility_range_end(90);const Ref<Mesh> mesh=instance->get_mesh();
         if(mesh.is_valid())for(int surface=0;surface<mesh->get_surface_count();++surface){const Ref<BaseMaterial3D> original=instance->get_active_material(surface);if(original.is_null())continue;
             const String name=original->get_name();const Dictionary named=appearance.get("projectMaterials",Dictionary());const Variant raw=named.get(name,Variant());
+            if (prepared.has(name)) {
+                const Ref<Material> ready = prepared[name];
+                instance->set_surface_override_material(surface, ready);
+                continue;
+            }
             const std::string cache=std::string(id.utf8().get_data())+"_"+std::to_string(uint64_t(original->get_instance_id()));
             const Ref<Material> material=looks.imported_material(cache,[&](){
-                if(raw.get_type()==Variant::DICTIONARY){const Dictionary info=raw;const String asset=info.get("asset",String());return curved_material::surface(color_value(info.get("color",Variant()),original->get_albedo()),float(double(info.get("roughness",.9))),asset,float(double(info.get("metallic",0.0))));}
+                if (raw.get_type() == Variant::DICTIONARY) return project_surface(raw, original->get_albedo());
                 Ref<ShaderMaterial> m;m.instantiate();m->set_shader(ResourceLoader::get_singleton()->load("res://shaders/model_surface.gdshader"));
                 const Ref<Texture2D> texture=original->get_texture(BaseMaterial3D::TEXTURE_ALBEDO);m->set_shader_parameter("model_has_texture",texture.is_valid());if(texture.is_valid())m->set_shader_parameter("model_tex",texture);
                 const String project=appearance.get("projectMaterial",String());m->set_shader_parameter("model_role",project.is_empty()?5:2);
@@ -86,7 +98,7 @@ void style(Node *node,SharedLooks &looks,const String &id,const Dictionary &appe
             });instance->set_surface_override_material(surface,material);
         }
     }
-    const auto children=node->get_children();for(int i=0;i<children.size();++i)style(Object::cast_to<Node>(children[i]),looks,id,appearance);
+    const auto children=node->get_children();for(int i=0;i<children.size();++i)style(Object::cast_to<Node>(children[i]),looks,id,appearance,prepared);
 }
 }
 Node3D *model_art::instantiate_styled(const String &id,SharedLooks &looks){Node3D *node=instantiate(id);if(!node)return nullptr;const Dictionary entry=binding(id);style(node,looks,id,entry.get("appearance",Dictionary()));return node;}
@@ -111,7 +123,26 @@ static bool load_furniture(const std::string &kind, SharedLooks &looks, bool wai
 }
 
 bool model_art::prepare_furniture(const std::string &kind, SharedLooks &looks) {
-    return load_furniture(kind, looks, false);
+    if (!load_furniture(kind, looks, false)) return false;
+    auto &asset = looks.furniture.at(kind);
+    if (asset.scene.is_null() || asset.next_material < 0) return true;
+    // 多材质模型首次装配时，逐个准备带纹理的项目材质；每次都回到外层检查帧预算。
+    const Dictionary appearance = asset.binding.get("appearance", Dictionary());
+    const Dictionary named = appearance.get("projectMaterials", Dictionary());
+    const Array names = named.keys();
+    while (asset.next_material < names.size()) {
+        const String name = names[asset.next_material++];
+        const Variant raw = named[name];
+        if (raw.get_type() != Variant::DICTIONARY) continue;
+        const Dictionary info = raw;
+        const Variant color = info.get("color", Variant());
+        if (color.get_type() != Variant::ARRAY || Array(color).size() != 3) continue;
+        const auto material = project_surface(info, Color());
+        if (material.is_valid()) asset.prepared_materials[name] = material;
+        return false;
+    }
+    asset.next_material = -1;
+    return true;
 }
 
 Node3D *model_art::furniture(const std::string &kind, SharedLooks &looks) {
@@ -119,7 +150,7 @@ Node3D *model_art::furniture(const std::string &kind, SharedLooks &looks) {
     const auto &asset = looks.furniture.at(kind);
     const String id = String("furniture.") + String::utf8(kind.c_str());
     if (Node3D *model = instantiate_model(id, asset.binding, asset.scene)) {
-        style(model, looks, id, asset.binding.get("appearance", Dictionary()));
+        style(model, looks, id, asset.binding.get("appearance", Dictionary()), asset.prepared_materials);
         return model;
     }
     if(!::furniture::by_id(kind))return nullptr;auto *root=memnew(Node3D);root->set_meta("art_model_id",id);root->set_meta("art_model_fallback",true);

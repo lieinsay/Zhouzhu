@@ -49,6 +49,7 @@ class SiteStream : public godot::Node3D {
     godot::Vector3 focus;
     bool has_focus = false;
     double since_check = 0.0;
+    bool deferred_mount = false; // 避开碰撞挂载尖峰，至多让一帧
     std::map<int, WorldDock *> docks; // World 的码头下标 → 节点
     std::map<int, WorldVillage *> villages; // sites.settlements 下标 → 节点
     std::map<int, WorldResource *> resources; // World 的采场下标 → 节点
