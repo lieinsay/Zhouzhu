@@ -113,6 +113,11 @@ func check_jump(label: String) -> void:
 		var distance := pose.origin.distance_to(actual.origin)
 		errors[str(node.name)] = distance
 		check(distance <= .001 and pose.basis.is_equal_approx(actual.basis), label+" "+str(node.name))
+	var rid := player.get_rid()
+	var body: Transform3D = PhysicsServer3D.body_get_state(rid,PhysicsServer3D.BODY_STATE_TRANSFORM)
+	errors["physics"] = body.origin.distance_to(player.global_position)
+	check(PhysicsServer3D.body_get_mode(rid) == PhysicsServer3D.BODY_MODE_KINEMATIC
+		and errors.physics <= .001 and body.basis.is_equal_approx(player.global_basis),label+" physics")
 	report.jumps.append({"label":label,"position_error_m":errors})
 
 # Measure against installed visual triangles, not WorldTerrain's smooth analytic bed.
