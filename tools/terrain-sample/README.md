@@ -1,5 +1,23 @@
 # 6068 群 1 号岛的地形与水系验收
 
+## 一期 A0 天然水文输入
+
+在仓库根目录使用生成器专用环境，先核对 NumPy 为 2.5.2。下列命令读取封存的 `build/island-body-6068-phase6/game/groups/6068/` 和[阶段六逐日河口流量](../terrain-view/evidence/6068-phase6/stage2/island-1-result.json)。主仓测试目标按 [Rider 说明](../../docs/BUILD-RIDER.md) 构建。
+
+```powershell
+$py = "$env:LOCALAPPDATA\venvs\skyisle\Scripts\python.exe"
+Push-Location extern/skyisle-gen
+& $py core/build.py --test
+& $py -B ../../tools/terrain-sample/prepare_hydro1.py
+& $py -B -m pytest -q tests/test_hydro_input.py
+Pop-Location
+.\cmake-build-debug\zhouzhu_core_tests.exe hydro_a0 dev_manual
+```
+
+产物位于 `build/island-body-6068-hydro1/`。脚本逐字节复制源群包，在 `game/groups/6068/watershed/` 增加 `island-1.hydro`，同目录下保留原岛体和天气。根目录 `hydro_audit.json` 的 `samples` 给出两侧同刻读数、逐湖和逐暗河差值以及河口出流差分解。`year0_integrated` 单列全年体积账。日号从零起。第 85 天 07:30 是开局。阶段六逐日数据的均值与封存摘要约 12.69 m³/s 有差异，报告保留两者和逐日复核误差。
+
+`tools\terrain-sample\Play-Body3D.cmd --hydro1` 检查两份岛档后启动独立样板。A0 的 86400 秒只用于[伴生水文契约](../../extern/skyisle-gen/docs/DATA-GUIDE.md)与离线对账。游戏场景仍用原时钟和水面。主仓 C++ 入口为 [read_island_hydro](../../src/generation/island_hydro.h)，由调用者传入世界身份和三个文件的原始字节。
+
 ## 自然主河深段
 
 [主河对照](http://127.0.0.1:8660/reach.html?case=terrain-sample-both6&day=94)默认对比下游逐步下切、坡面送土与河流搬沙交替的试算与原样板。原河岸保留玩家反馈的机位，第二条主河另登记最初河潭、上游浅滩与下游对照潭。可换第 72、74、79、85、94 天，比相同天气下的床面、湿面、宽度、通流与流速。表中的“贯穿 200 米”只针对原机位。其他位置各按真实深水的长度与中部湿宽报告。

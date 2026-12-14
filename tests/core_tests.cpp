@@ -104,6 +104,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall SetErrorMode(unsigned l
 #include "environment/cloud_band.h"
 #include "environment/sea_state.h"
 #include "generation/gen_config.h"
+#include "generation/island_hydro.h"
 #include "generation/gen_core.h"
 #include "generation/gen_export.h"
 #include "generation/watershed_archive.h"
@@ -7758,6 +7759,9 @@ void test_dev_manual() {
           manual_text.find("Alt+4 到入湖口干岸")!=std::string::npos &&
           manual_text.find("固定岸边视角")!=std::string::npos, "ZIB1 独立样板列出深潭、河口与网页跨日复查入口");
     check(manual_text.find("Play-Body3D.cmd --phase5")!=std::string::npos, "岸线精修独立入口可查");
+    check(manual_text.find("Play-Body3D.cmd --hydro1")!=std::string::npos &&
+          manual_text.find("prepare_hydro1.py")!=std::string::npos && manual_text.find("hydro_audit.json")!=std::string::npos,
+          "天然水文独立样板制包、启动与水账入口可查");
     check(manual_text.find("Play-Body3D.cmd --phase6")!=std::string::npos, "湖口深湖独立入口可查");
     check(manual_text.find("tools/terrain-sample/profile_body3d.py")!=std::string::npos &&
           manual_text.find("--gpu")!=std::string::npos, "样板无头与屏外性能复查入口可查");
@@ -7913,6 +7917,7 @@ void test_walking_actions() {
 #include "watershed_checks.inc"
 #include "watershed_archive_checks.inc"
 #include "island_body_connection_checks.inc"
+#include "island_hydro_checks.inc"
 
 void test_island_body_pages() {
     namespace ib=skyisle::island;
@@ -8953,6 +8958,7 @@ int main(int argc, char **argv) {
             { "terrain_seams", test_terrain_seams },
             { "far_islands", test_far_islands },
             { "story_lods", test_story_lods },
+            { "hydro_a0", test_island_hydro },
             { "island_body_connections", test_island_body_connections }, { "island_body_pages", test_island_body_pages },
             { "island_body_contacts", test_island_body_contacts },
             { "island_body_storage", test_island_body_storage }, { "visit_cache", test_visit_cache },
