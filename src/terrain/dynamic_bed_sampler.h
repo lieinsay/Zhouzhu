@@ -38,4 +38,9 @@ public:
     virtual DynamicBedSample sample(double x, double z) const = 0;
     // 窄槽可能只穿过格子一角。提供足迹宽度供适配器做相交查询。
     virtual DynamicBedSample sample_cell(double x, double z, double /*cell_m*/) const { return sample(x, z); }
+    // 仅当整个正方形内所有细格均与返回值相同时才能返回 true。
+    // 无法证明均匀性时默认逐级细查，不能从少数等高点推断没有窄堤。
+    virtual bool uniform_patch(double /*x*/, double /*z*/, double /*span_m*/, DynamicBedSample &) const {
+        return false;
+    }
 };

@@ -34,7 +34,9 @@ void require(bool ok, const char *message) {
     if (!ok) throw std::invalid_argument(message);
 }
 
-Section section_at(const DynamicBedSample &bed, double x, double z, double dx) {
+} // namespace
+
+Section Section::at(const DynamicBedSample &bed, double x, double z, double dx) {
     if (!bed.channel) return {};
     const auto &c = *bed.channel;
     require((c.axis == BedChannel::Axis::x || c.axis == BedChannel::Axis::z) &&
@@ -47,6 +49,8 @@ Section section_at(const DynamicBedSample &bed, double x, double z, double dx) {
     require(std::min(1.0, hi) > std::max(0.0, lo), "SWE: channel outside cell footprint");
     return {std::max(0.0, lo), std::min(1.0, hi), c.bank_height_m, c.width_m, along_x, lo < 0.0, hi > 1.0};
 }
+
+namespace {
 
 // 水深与平面等效水深互换时保持速度不变。
 State with_depth(State s, double h) {
@@ -114,14 +118,9 @@ double sill(const Section &s, bool along_x, bool high_side, double at) {
     return (high_side ? s.crosses_high : s.crosses_low) ? 0.0 : s.bank_m;
 }
 
-Flux face_flux(Trace a, Trace b, const Section &left, const Section &right, bool along_x, double dz, double g) {
-    const double delta = dz + b.bed_shift - a.bed_shift;
-    auto strip = [&](double za, double zb) {
-        const auto l = reconstruct(a, std::max(za, delta + zb), g);
-        const auto r = reconstruct(b, std::max(zb, za - delta), g);
-        return l.h == 0.0 && r.h == 0.0 ? Flux{} : hll(l, r, g);
-    };
-    if (!left.bank_m && !right.bank_m) return strip(0.0, 0.0);
+} // namespace
+
+FaceStrips::FaceStrips(const Section &left, const Section &right, bool along_x) {
     std::array<double, 6> cuts{0.0, 1.0};
     int n = 2;
     for (const auto *s : {&left, &right}) {
@@ -131,12 +130,30 @@ Flux face_flux(Trace a, Trace b, const Section &left, const Section &right, bool
         }
     }
     std::sort(cuts.begin(), cuts.begin() + n);
-    Flux total{};
     for (int i = 1; i < n; ++i) {
         const double width = cuts[i] - cuts[i - 1];
         if (width == 0.0) continue;
         const double at = 0.5 * (cuts[i] + cuts[i - 1]);
-        const auto f = strip(sill(left, along_x, true, at), sill(right, along_x, false, at));
+        strips[count++] = {cuts[i-1], cuts[i], sill(left, along_x, true, at), sill(right, along_x, false, at)};
+    }
+}
+
+namespace {
+
+Flux face_flux(Trace a, Trace b, const Section &left, const Section &right, bool along_x, double dz, double g) {
+    const double delta = dz + b.bed_shift - a.bed_shift;
+    auto strip = [&](double za, double zb) {
+        const auto l = reconstruct(a, std::max(za, delta + zb), g);
+        const auto r = reconstruct(b, std::max(zb, za - delta), g);
+        return l.h == 0.0 && r.h == 0.0 ? Flux{} : hll(l, r, g);
+    };
+    if (!left.bank_m && !right.bank_m) return strip(0.0, 0.0);
+    const FaceStrips profile(left, right, along_x);
+    Flux total{};
+    for (int i = 0; i < profile.count; ++i) {
+        const auto &part = profile.strips[i];
+        const double width = part.hi - part.lo;
+        const auto f = strip(part.left_m, part.right_m);
         total.water += width * f.water;
         total.tangent += width * f.tangent;
         total.normal_left += width * f.normal_left;
@@ -163,7 +180,7 @@ void apply_manning(State &s, double radius, double n, double g, double dt) {
 }
 
 double Audit::residual_m3() const {
-    return std::abs((current_m3 - initial_m3) - injected_m3 + out_m3());
+    return std::abs((current_m3 - initial_m3) - injected_m3 + out_m3() - exchange_m3);
 }
 
 Solver::Solver(Grid grid, const DynamicBedSampler &sampler, const Initial &initial)
@@ -192,7 +209,7 @@ Solver::Solver(Grid grid, const DynamicBedSampler &sampler, const Initial &initi
         const auto b = sampler.sample_cell(x, z, dx);
         require(std::isfinite(b.bed_y) && std::isfinite(b.manning_n) && b.manning_n >= 0.0 &&
                 std::isfinite(b.infiltration_m_s) && b.infiltration_m_s >= 0.0, "SWE: invalid bed sample");
-        sections_.push_back(section_at(b, x, z, dx));
+        sections_.push_back(Section::at(b, x, z, dx));
         bed_.push_back(b);
         cells_.push_back(b.holds_water() && initial ? initial(x, z, b) : State{});
         check_state(cells_.back());
@@ -249,7 +266,8 @@ void Solver::distribute(const std::vector<Source> &sources) {
     }
 }
 
-double Solver::transport(const std::vector<State> &field, double max_dt, double &escape_rate) {
+double Solver::transport(const std::vector<State> &field, double max_dt, double &escape_rate,
+                         ExchangeBoundary *boundary, int stage) {
     std::fill(changes_.begin(), changes_.end(), Change{});
     const double dx = grid_.cell_m, g = grid_.gravity_m_s2;
     escape_rate = 0.0;
@@ -305,31 +323,43 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
             auto &momentum = along_x ? changes_[k].hu : changes_[k].hv;
             momentum -= sign * sections_[k].stored_depth(s.h) * u * (u + wave);
         };
-        auto face = [&](int a, int b, Trace ta, Trace tb, double fall) {
+        auto face = [&](int a, int b, Trace ta, Trace tb, double fall, ExchangePort *port = nullptr) {
             const bool left = a >= 0 && bed_[a].holds_water();
             const bool right = b >= 0 && bed_[b].holds_water();
+            if (port && !port->active) port = nullptr;
+            if (port && !left && !right) return;
+            const bool coupled = port && port->bed.holds_water();
+            const double ha = left ? cells_[a].h : coupled ? port->state.h : 0.0;
+            const double hb = right ? cells_[b].h : coupled ? port->state.h : 0.0;
             // 整步使用同一个已湿连通域。预测阶段刚收到水的干格不能在
             // 修正阶段再把这份水传给下一干格，避免一个 CFL 步跨越两条干边。
-            if ((!left || cells_[a].h == 0.0) && (!right || cells_[b].h == 0.0)) return;
+            if (ha == 0.0 && hb == 0.0) return;
+            if (coupled && port->state.h > 0.0) {
+                const auto &q = port->state;
+                (a < 0 ? ta : tb) = {q.h, (along_x ? q.hu : q.hv) / q.h, (along_x ? q.hv : q.hu) / q.h, 0.0};
+            }
             if (ta.h == 0.0 && tb.h == 0.0) return;
-            if (blocked(a, b) || (a < 0 && low == Boundary::wall) || (b < 0 && high == Boundary::wall)) {
+            const bool outer_wall = port ? (a < 0 ? (along_x ? port->bed.blocked.east : port->bed.blocked.south)
+                                                   : (along_x ? port->bed.blocked.west : port->bed.blocked.north))
+                                         : (a < 0 && low == Boundary::wall) || (b < 0 && high == Boundary::wall);
+            if (blocked(a, b) || outer_wall) {
                 if (left) wall(a, 1.0, ta);
                 if (right) wall(b, -1.0, tb);
                 return;
             }
-            const double dz = left && right ? bed_[b].bed_y - bed_[a].bed_y - fall : 0.0;
+            const double dz = coupled ? (left ? port->bed.bed_y - bed_[a].bed_y : bed_[b].bed_y - port->bed.bed_y)
+                                      : left && right ? bed_[b].bed_y - bed_[a].bed_y - fall : 0.0;
             // 新淹没的床阶以步初已接受的水头判定开通。预测场可能仅短暂越槛，
             // 在邻格确认越槛前沿用反射边界，两侧共用同一开闭判定。
-            if ((dz > 0.0 && cells_[b].h == 0.0 && cells_[a].h <= dz) ||
-                    (dz < 0.0 && cells_[a].h == 0.0 && cells_[b].h <= -dz)) {
-                wall(a, 1.0, ta);
-                wall(b, -1.0, tb);
+            if ((dz > 0.0 && hb == 0.0 && ha <= dz) || (dz < 0.0 && ha == 0.0 && hb <= -dz)) {
+                if (left) wall(a, 1.0, ta);
+                if (right) wall(b, -1.0, tb);
                 return;
             }
             const Section plain{};
-            const auto &sa = left ? sections_[a] : plain;
-            const auto &sb = right ? sections_[b] : plain;
-            const Flux f = face_flux(ta, tb, sa, sb, along_x, dz, g);
+            const auto &sa = left ? sections_[a] : coupled ? port->section : plain;
+            const auto &sb = right ? sections_[b] : coupled ? port->section : plain;
+            Flux f = face_flux(ta, tb, sa, sb, along_x, dz, g);
             if (f.speed == 0.0) {
                 if (left) wall(a, 1.0, ta);
                 if (right) wall(b, -1.0, tb);
@@ -337,6 +367,19 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
             }
             // 最窄湿宽占比限制槽内小控制体的时间步。
             speed = std::max(speed, f.speed / std::min(sa.hi - sa.lo, sb.hi - sb.lo));
+            if (coupled) {
+                // 先在同一条数值通量上落实外侧可用库存，再交给 RK 和回写账。
+                const double sign = left ? -1.0 : 1.0;
+                const double incoming = sign * f.water * dx;
+                if (incoming > port->max_in_m3s) {
+                    const double scale = port->max_in_m3s / incoming;
+                    f.water *= scale;
+                    f.tangent *= scale;
+                    f.normal_left *= scale;
+                    f.normal_right *= scale;
+                }
+                port->rates[stage] = sign * f.water * dx;
+            }
             auto add = [&](int k, double sign, double normal) {
                 auto &d = changes_[k];
                 const double into = sign * f.water;
@@ -346,9 +389,9 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
                 d.hv += sign * (along_x ? f.tangent : normal);
             };
             if (left) add(a, -1.0, f.normal_left);
-            else escape_rate -= f.water * dx;
+            else if (!coupled) escape_rate -= f.water * dx;
             if (right) add(b, 1.0, f.normal_right);
-            else escape_rate += f.water * dx;
+            else if (!coupled) escape_rate += f.water * dx;
             if (a >= 0) {
                 auto &out = changes_[a].faces;
                 (along_x ? out.east : out.south) = f.water * dx;
@@ -357,7 +400,8 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
         for (int j = 0; j < lines; ++j) {
             const int first = along_x ? j * grid_.columns : j;
             const auto start = traces(first, 0);
-            if (!periodic) face(-1, first, {}, start.minus, 0.0);
+            if (!periodic) face(-1, first, {}, start.minus, 0.0,
+                    boundary ? &(along_x ? boundary->west : boundary->north)[j] : nullptr);
             Trace previous = start.plus;
             int k = first;
             for (int i = 1; i < length; ++i) {
@@ -367,7 +411,7 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
                 previous = current.plus;
             }
             if (periodic) face(k, first, previous, start.minus, drop);
-            else face(k, -1, previous, {}, 0.0);
+            else face(k, -1, previous, {}, 0.0, boundary ? &(along_x ? boundary->east : boundary->south)[j] : nullptr);
         }
         return speed;
     };
@@ -414,17 +458,31 @@ State Solver::friction(size_t i, const State &stored, double dt) {
     return s;
 }
 
-double Solver::step(double max_dt_s, const std::vector<Source> &sources) {
+double Solver::step(double max_dt_s, const std::vector<Source> &sources, ExchangeBoundary *boundary) {
     require(max_dt_s > 0.0 && std::isfinite(max_dt_s), "SWE: invalid time interval");
     std::fill(forcing_.begin(), forcing_.end(), Forcing{});
     distribute(sources);
     const double dx = grid_.cell_m, area = dx * dx;
+    if (boundary) {
+        require(grid_.west != Boundary::periodic && grid_.north != Boundary::periodic &&
+                boundary->west.size() == size_t(grid_.rows) && boundary->east.size() == size_t(grid_.rows) &&
+                boundary->south.size() == size_t(grid_.columns) && boundary->north.size() == size_t(grid_.columns),
+                "SWE: inconsistent exchange perimeter");
+        for (auto *side : {&boundary->west, &boundary->east, &boundary->north, &boundary->south})
+            for (const auto &port : *side) if (port.active) {
+                require(std::isfinite(port.bed.bed_y) && port.max_in_m3s >= 0.0 &&
+                        std::isfinite(port.max_in_m3s), "SWE: invalid external head or budget");
+                check_state(port.state);
+            }
+    }
     double escape0, escape1, dt;
     // SSP-RK2 的两个 Euler 候选都须满足本阶段 CFL 和排空时限。
     // 预测场需要更短的步长时，回到同一原场重算，不提交试算通量。
     double limit = max_dt_s;
     for (;;) {
-        dt = transport(cells_, limit, escape0);
+        if (boundary) for (auto *side : {&boundary->west, &boundary->east, &boundary->north, &boundary->south})
+            for (auto &port : *side) port.rates[0] = port.rates[1] = 0.0;
+        dt = transport(cells_, limit, escape0, boundary, 0);
         if (audit_.elapsed_s + dt == audit_.elapsed_s)
             throw std::domain_error("SWE: time step below clock resolution");
         for (size_t i = 0; i < cells_.size(); ++i) {
@@ -442,7 +500,7 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources) {
             predictor_[i] = friction(i, q, dt);
             stage_faces_[i] = changes_[i].faces;
         }
-        const double bound = transport(predictor_, dt, escape1);
+        const double bound = transport(predictor_, dt, escape1, boundary, 1);
         if (bound >= dt) break;
         limit = 0.95 * bound;
     }
@@ -476,6 +534,11 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources) {
     next.injected_m3 += injected;
     next.pumped_m3 += pumped;
     next.boundary_out_m3 += 0.5 * (escape0 + escape1) * dt;
+    if (boundary) for (auto *side : {&boundary->west, &boundary->east, &boundary->north, &boundary->south})
+        for (auto &port : *side) {
+            port.volume_m3 = 0.5 * (port.rates[0] + port.rates[1]) * dt;
+            next.exchange_m3 += port.volume_m3;
+        }
     next.current_m3 = volume(next_, sections_, area);
     next.elapsed_s += dt;
     ++next.steps;

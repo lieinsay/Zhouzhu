@@ -215,12 +215,16 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/flat_ground.cpp
     src/terrain/flat_ground.h
     src/terrain/ground_query.h
+    src/terrain/hydraulic_table.cpp
+    src/terrain/hydraulic_table.h
     src/terrain/island_field.cpp
     src/terrain/island_field.h
     src/terrain/island_ground.cpp
     src/terrain/island_ground.h
     src/terrain/island_river.cpp
     src/terrain/island_river.h
+    src/terrain/macro_water.cpp
+    src/terrain/macro_water.h
     src/terrain/map_ground.cpp
     src/terrain/map_ground.h
     src/terrain/river_mesh.cpp
@@ -255,6 +259,7 @@ set(ZHOUZHU_CORE_SOURCES
 # 和生成器一样给纯数值热循环保留 PDB 与精确浮点，同时在 Debug 构建中优化。
 # 在子目录取本地 flags，避免 /RTC1 与 /O2 冲突，不改变其他扩展、测试或 Rider 缓存的 Debug 设置。
 set(ZHOUZHU_TERRAIN_KERNELS
+    src/terrain/hydraulic_table.cpp src/terrain/macro_water.cpp
     src/terrain/shallow_water.cpp
     src/terrain/island_body_view.cpp src/terrain/terrain_tile.cpp src/terrain/world_terrain.cpp
     src/terrain/world_ground.cpp src/terrain/cover_blend.cpp src/resources/resource_scatter.cpp
@@ -492,6 +497,8 @@ set_target_properties(zhouzhu_core_tests PROPERTIES CXX_STANDARD 17 CXX_EXTENSIO
 target_link_libraries(zhouzhu_core_tests PRIVATE zhouzhu_gen)
 if(MSVC)
     target_compile_options(zhouzhu_core_tests PRIVATE /utf-8)
+    # 同一入口包含各组验收夹具，Debug 编译已超出普通 COFF 的节数限制。
+    set_property(SOURCE tests/core_tests.cpp APPEND PROPERTY COMPILE_OPTIONS /bigobj)
 endif()
 add_test(NAME core COMMAND zhouzhu_core_tests)
 add_test(NAME core_rejects_unknown_group COMMAND zhouzhu_core_tests __missing_core_group__)

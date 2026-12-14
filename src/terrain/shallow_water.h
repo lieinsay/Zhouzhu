@@ -2,6 +2,7 @@
 
 #include "dynamic_bed_sampler.h"
 
+#include <array>
 #include <cstddef>
 #include <functional>
 #include <vector>
@@ -35,6 +36,30 @@ struct Section {
     double stored_depth(double h) const; // V / dx²，也即纵向 A / dx
     double depth(double stored) const;
     double hydraulic_radius(double h, double dx) const;
+    static Section at(const DynamicBedSample &bed, double x, double z, double dx);
+};
+
+// 两侧共用同一组槽底和岸肩切分，偏移量分别相对两侧床底。
+struct FaceStrips {
+    struct Strip { double lo, hi, left_m, right_m; };
+    std::array<Strip, 5> strips;
+    int count = 0;
+    FaceStrips(const Section &a, const Section &b, bool along_x);
+};
+
+// 外侧状态只借用一个子步。volume_m3 为该接受步两次通量的时间积分，流入为正。
+struct ExchangePort {
+    bool active = false;
+    DynamicBedSample bed;
+    Section section;
+    State state;
+    double max_in_m3s = 0.0;
+    double volume_m3 = 0.0;
+    double rates[2]{};
+};
+
+struct ExchangeBoundary {
+    std::vector<ExchangePort> west, east, north, south;
 };
 
 // 点隐式求解二次阻力。动量方向不变，质量不参与此步。
@@ -53,6 +78,7 @@ struct Source {
 struct Audit {
     double initial_m3 = 0.0, current_m3 = 0.0;
     double injected_m3 = 0.0, pumped_m3 = 0.0, boundary_out_m3 = 0.0;
+    double exchange_m3 = 0.0; // 仅精细子域的有符号内部交换。全域账不计新增。
     double clamped_volume_m3 = 0.0;
     uint64_t negative_depth_events = 0, nan_inf_events = 0;
     uint64_t steps = 0;
@@ -69,7 +95,7 @@ public:
 
     // 推进一个 CFL 子步，返回实际经过秒数，不跨过调用方指定的时段末尾。
     // 湿格连续注入参与通量预测，干格首次注入和按库存封顶的抽排在步末结算。
-    double step(double max_dt_s, const std::vector<Source> &sources = {});
+    double step(double max_dt_s, const std::vector<Source> &sources = {}, ExchangeBoundary *boundary = nullptr);
 
     const Grid &grid() const { return grid_; }
     uint64_t terrain_version() const { return terrain_version_; }
@@ -102,7 +128,8 @@ private:
     Audit audit_;
 
     void distribute(const std::vector<Source> &sources);
-    double transport(const std::vector<State> &field, double max_dt_s, double &escape_rate);
+    double transport(const std::vector<State> &field, double max_dt_s, double &escape_rate,
+            ExchangeBoundary *boundary, int stage);
     State euler(size_t i, const State &stored, double ratio);
     State friction(size_t i, const State &stored, double dt);
     void check_state(const State &state);
