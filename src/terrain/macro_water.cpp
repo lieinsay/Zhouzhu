@@ -65,6 +65,9 @@ struct MacroWater::Patch {
     std::vector<Reflux> registers;
     std::vector<Contact> contacts;
     std::vector<InteriorFace> interior;
+    // 仅保存子步真正会提交的两组数组。床面、断面和中间量不参与回滚。
+    std::vector<State> saved_cells;
+    std::vector<Solver::Discharge> saved_faces;
     int stride;
 
     bool contains(int x, int z) const {
@@ -130,11 +133,26 @@ struct MacroWater::Step {
     double dt;
     std::vector<double> storage, discharge, supply, pump;
     std::vector<Source> fine_sources;
+    std::vector<double> heads, stiffness, demand, scale, available, wet_area, substep;
+    std::vector<FaceProperty> properties;
+    std::vector<Reflux> registers;
     Audit audit;
     uint64_t substeps = 0;
 
-    Step(double limit, const MacroWater &m) : dt(limit), storage(m.volumes_), discharge(m.flows_.size()),
-            supply(storage.size()), pump(storage.size()), audit(m.audit_) {}
+    void reset(double limit, const MacroWater &m) {
+        dt = limit;
+        audit = m.audit_;
+        substeps = 0;
+        storage = m.volumes_;
+        discharge.assign(m.flows_.size(),0.0);
+        supply.assign(storage.size(),0.0);
+        pump.assign(storage.size(),0.0);
+        heads.resize(storage.size());
+        stiffness.assign(storage.size(),0.0);
+        demand.assign(storage.size(),0.0);
+        scale.assign(storage.size(),1.0);
+        properties.assign(discharge.size(),{});
+    }
 };
 
 MacroWater::MacroWater(HydraulicTable table, std::optional<double> level)
@@ -242,8 +260,8 @@ void MacroWater::advance_macro(Step &step) {
     const auto &links = table_.links();
     const auto &g = table_.grid();
     const size_t count = zones.size();
-    std::vector<double> heads(count), stiffness(count), demand(count), scale(count, 1.0);
-    std::vector<FaceProperty> properties(links.size());
+    auto &heads = step.heads, &stiffness = step.stiffness, &demand = step.demand, &scale = step.scale;
+    auto &properties = step.properties;
     for (size_t i = 0; i < count; ++i) heads[i] = zones[i].storage.stage(volumes_[i]);
     auto covered = [&](int zone) { return zone >= 0 && owned_by_fine(zones[zone].cell); };
 
@@ -316,12 +334,14 @@ void MacroWater::advance_macro(Step &step) {
 
 // 相邻宏观区只提供水位与可用库存。精细侧的速度零梯度外推，
 // 由同一个 HLL 问题决定流向，包括外水位上升后的反向通量。
-void MacroWater::subcycle(Step &step, Solver &fine, std::vector<Reflux> &registers) {
+void MacroWater::subcycle(Step &step, Solver &fine, std::vector<Reflux> &registers, JobPool *pool) {
     const auto &zones = table_.zones();
     const auto &links = table_.links();
     const auto before = fine.audit();
-    auto available = step.storage;
-    std::vector<double> stages(zones.size()), wet_area(zones.size()), substep(registers.size());
+    auto &available = step.available, &stages = step.heads, &wet_area = step.wet_area, &substep = step.substep;
+    available = step.storage;
+    wet_area.resize(zones.size());
+    substep.resize(registers.size());
     for (auto &r : registers) r.step_m3 = 0.0;
     double remaining = step.dt;
     while (remaining > 0.0) {
@@ -352,7 +372,7 @@ void MacroWater::subcycle(Step &step, Solver &fine, std::vector<Reflux> &registe
             contact.port->max_in_m3s = contact.open_area > 0.0 && mobile > 0.0 ?
                     (0.9 * mobile / remaining) * (contact.open_area / wet_area[z]) : 0.0;
         }
-        const double dt = fine.step(remaining, step.fine_sources, &patch_->boundary);
+        const double dt = fine.step(remaining, step.fine_sources, &patch_->boundary, pool);
         ++step.substeps;
         for (const auto &part : patch_->interior) {
             const auto &q = fine.discharges()[part.site];
@@ -396,37 +416,49 @@ void MacroWater::subcycle(Step &step, Solver &fine, std::vector<Reflux> &registe
     step.audit.boundary_out_m3 += after.boundary_out_m3 - before.boundary_out_m3;
 }
 
-double MacroWater::step(double max_dt, const std::vector<WaterPoint> &sources) {
+double MacroWater::step(double max_dt, const std::vector<WaterPoint> &sources, JobPool *pool) {
     if (!(max_dt > 0.0 && std::isfinite(max_dt))) throw std::invalid_argument("SWE: invalid macro time");
-    Step candidate(max_dt, *this);
+    if (!workspace_) workspace_ = std::make_unique<Step>();
+    auto &candidate = *workspace_;
+    candidate.reset(max_dt,*this);
+    size_t used = 0;
     for (const auto &p : sources) {
         const int site = table_.site_at(p.x, p.z);
         const int zone = table_.sites()[site].zone;
         if (zone < 0 || !std::isfinite(p.flow_m3s)) throw std::invalid_argument("SWE: invalid water point");
         if (owned_by_fine(table_.zones()[zone].cell)) {
             const int k = patch_->local(site), width = patch_->solver.grid().columns;
-            candidate.fine_sources.push_back({p.flow_m3s, {{k % width, k / width}}});
+            if (used == candidate.fine_sources.size()) candidate.fine_sources.emplace_back();
+            auto &src = candidate.fine_sources[used++];
+            src.flow_m3s = p.flow_m3s;
+            src.cells.assign(1, {k % width, k / width});
         } else if (p.flow_m3s > 0.0) candidate.supply[zone] += p.flow_m3s;
         else candidate.pump[zone] -= p.flow_m3s;
     }
+    candidate.fine_sources.resize(used);
     advance_macro(candidate);
     candidate.audit.elapsed_s += candidate.dt;
     ++candidate.audit.steps;
     if (!(candidate.audit.elapsed_s > audit_.elapsed_s)) throw std::domain_error("SWE: no macro time progress");
     if (patch_) {
         // 整个耦合步一次提交，包括所有子步。中途失败不留下半步库存或重复回写。
-        Solver trial = patch_->solver;
-        auto registers = patch_->registers;
+        auto &trial = patch_->solver;
+        const Audit before = trial.audit_;
+        patch_->saved_cells = trial.cells_;
+        patch_->saved_faces = trial.discharges_;
+        candidate.registers = patch_->registers;
         try {
-            subcycle(candidate, trial, registers);
+            subcycle(candidate, trial, candidate.registers, pool);
+            verify(candidate.storage, &trial, candidate.audit);
         } catch (...) {
-            audit_.negative_depth_events += trial.audit().negative_depth_events - patch_->solver.audit().negative_depth_events;
-            audit_.nan_inf_events += trial.audit().nan_inf_events - patch_->solver.audit().nan_inf_events;
+            audit_.negative_depth_events += trial.audit_.negative_depth_events - before.negative_depth_events;
+            audit_.nan_inf_events += trial.audit_.nan_inf_events - before.nan_inf_events;
+            trial.cells_.swap(patch_->saved_cells);
+            trial.discharges_.swap(patch_->saved_faces);
+            trial.audit_ = before;
             throw;
         }
-        verify(candidate.storage, &trial, candidate.audit);
-        patch_->solver = std::move(trial);
-        patch_->registers.swap(registers);
+        patch_->registers.swap(candidate.registers);
     } else verify(candidate.storage, nullptr, candidate.audit);
     volumes_.swap(candidate.storage);
     flows_.swap(candidate.discharge);

@@ -43,6 +43,7 @@ enum class JobKind : uint8_t {
     GROUP_LOAD = 10, // 读一个岛群的包、建连续地形与规划（行星计划 P3：GroupWorld 在后台载入）
     GENERATE = 11, // 进程内生成：新建世界、生成岛群与粗版（行星计划 P6e：生成器的 C++ 核心库，GenJob）
     WATERSHED = 12, // 从原地貌、库存及天气推进可见岛的水情。
+    SWE = 13, // 同步数值批次，各批只取回自己提交的条带。
     TEST = 200, // 单元测试用
 };
 
@@ -108,7 +109,10 @@ public:
     // 大批网格子任务可在 Windows 上以低于主线程的优先级运行，不影响池内的取件次序。
     void start(int p_threads, bool p_background = false);
     void stop();
-    int thread_count() const { return int(threads.size()); }
+    int thread_count() const {
+        std::lock_guard<std::mutex> lock(mutex);
+        return int(threads.size());
+    }
 
     // 交一件活：排上了（或换掉了排着的同键活）返回 true；同键正在做或做完没取返回 false
     bool submit(uint64_t p_key, double p_priority, Work p_work);

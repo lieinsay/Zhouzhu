@@ -7,6 +7,8 @@
 #include <functional>
 #include <vector>
 
+class JobPool;
+
 namespace swe {
 
 enum class Boundary { wall, open, periodic };
@@ -95,7 +97,9 @@ public:
 
     // 推进一个 CFL 子步，返回实际经过秒数，不跨过调用方指定的时段末尾。
     // 湿格连续注入参与通量预测，干格首次注入和按库存封顶的抽排在步末结算。
-    double step(double max_dt_s, const std::vector<Source> &sources = {}, ExchangeBoundary *boundary = nullptr);
+    // pool 只借用到本步结束。默认单线程，两轴依次扫描，条带之间没有共享写入。
+    double step(double max_dt_s, const std::vector<Source> &sources = {}, ExchangeBoundary *boundary = nullptr,
+                JobPool *pool = nullptr);
 
     const Grid &grid() const { return grid_; }
     uint64_t terrain_version() const { return terrain_version_; }
@@ -108,6 +112,7 @@ public:
     const std::vector<Discharge> &discharges() const { return discharges_; }
 
 private:
+    friend class MacroWater; // 宏步回滚仅保存已发布的水柱、面通量与审计账
     struct Change {
         double in = 0.0, out = 0.0; // 四面的入流和出流分别求和，单位 m²/s
         double hu = 0.0, hv = 0.0;
@@ -116,6 +121,7 @@ private:
     struct Forcing {
         State supply; // 注入水深与动量的每秒增量
         double pump = 0.0; // 请求抽排深度 m/s
+        double taken = 0.0; // 接受步的实际抽水深度
     };
     Grid grid_;
     uint64_t terrain_version_;
@@ -125,14 +131,16 @@ private:
     std::vector<Change> changes_;
     std::vector<Forcing> forcing_;
     std::vector<Discharge> discharges_, stage_faces_;
+    struct Line { double speed, escaped; };
+    std::vector<Line> lines_;
     Audit audit_;
 
     void distribute(const std::vector<Source> &sources);
     double transport(const std::vector<State> &field, double max_dt_s, double &escape_rate,
-            ExchangeBoundary *boundary, int stage);
+            ExchangeBoundary *boundary, int stage, JobPool *pool);
     State euler(size_t i, const State &stored, double ratio);
     State friction(size_t i, const State &stored, double dt);
-    void check_state(const State &state);
+    static void check_state(const State &state);
 };
 
 } // namespace swe

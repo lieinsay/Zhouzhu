@@ -1,0 +1,25 @@
+#pragma once
+
+#include "dynamic_bed_sampler.h"
+#include <memory>
+#include <string_view>
+
+namespace skyisle::island { class IslandBody3D; }
+
+namespace swe {
+
+// 只读岛体。解析后持有底档及其按需解码页，允许同时采样不同位置。
+class IslandBedSampler final : public DynamicBedSampler {
+public:
+    IslandBedSampler(std::string_view bytes, int node, int island);
+    uint64_t terrain_version() const override { return version_; }
+    DynamicBedSample sample(double x, double z) const override;
+    const skyisle::island::IslandBody3D &body() const { return *body_; }
+    // 样条与切槽叠加后无法从角点证明整片均匀，保留基类的 false。
+
+private:
+    std::shared_ptr<const skyisle::island::IslandBody3D> body_;
+    uint64_t version_;
+};
+
+} // namespace swe

@@ -231,6 +231,7 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/river_mesh.h
     src/terrain/shallow_water.cpp
     src/terrain/shallow_water.h
+    src/terrain/swe_parallel.h
     src/terrain/terrain_edits.cpp
     src/terrain/terrain_edits.h
     src/terrain/terrain_tile.cpp
@@ -238,6 +239,8 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/watershed_view.cpp
     src/terrain/island_body_view.cpp
     src/terrain/island_body_view.h
+    src/terrain/island_bed_sampler.cpp
+    src/terrain/island_bed_sampler.h
     src/terrain/world_grid.cpp
     src/terrain/world_grid.h
     src/terrain/world_ground.cpp
@@ -259,6 +262,7 @@ set(ZHOUZHU_CORE_SOURCES
 # 和生成器一样给纯数值热循环保留 PDB 与精确浮点，同时在 Debug 构建中优化。
 # 在子目录取本地 flags，避免 /RTC1 与 /O2 冲突，不改变其他扩展、测试或 Rider 缓存的 Debug 设置。
 set(ZHOUZHU_TERRAIN_KERNELS
+    src/terrain/island_bed_sampler.cpp
     src/terrain/hydraulic_table.cpp src/terrain/macro_water.cpp
     src/terrain/shallow_water.cpp
     src/terrain/island_body_view.cpp src/terrain/terrain_tile.cpp src/terrain/world_terrain.cpp

@@ -32,7 +32,7 @@ public:
     // 一次仅持有一个矩形精细窗口，交接不改变外部水账。
     void activate(MacroRect rect);
     void sleep();
-    double step(double max_dt_s, const std::vector<WaterPoint> &sources = {});
+    double step(double max_dt_s, const std::vector<WaterPoint> &sources = {}, JobPool *pool = nullptr);
 
     const HydraulicTable &table() const { return table_; }
     const Audit &audit() const { return audit_; }
@@ -51,9 +51,10 @@ private:
     Audit audit_;
     uint64_t fine_substeps_ = 0;
     std::unique_ptr<Patch> patch_;
+    std::unique_ptr<Step> workspace_;
 
     void advance_macro(Step &step);
-    void subcycle(Step &step, Solver &fine, std::vector<Reflux> &registers);
+    void subcycle(Step &step, Solver &fine, std::vector<Reflux> &registers, JobPool *pool);
     void verify(const std::vector<double> &volumes, const Solver *fine, Audit &next);
 };
 

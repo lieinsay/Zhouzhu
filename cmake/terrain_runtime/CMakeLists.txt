@@ -9,3 +9,16 @@ target_link_libraries(zhouzhu_terrain_runtime PRIVATE skyisle_core)
 if(MSVC)
     target_compile_options(zhouzhu_terrain_runtime PRIVATE /utf-8)
 endif()
+
+# 基准驱动和受测数值核使用同一 Debug 优化选项。单独构建，无 Godot 依赖。
+set(SWE_SUPPORT ${ZHOUZHU_INLINE_CORE_SOURCES})
+list(TRANSFORM SWE_SUPPORT PREPEND "${PROJECT_SOURCE_DIR}/")
+add_executable(zhouzhu_swe_bench EXCLUDE_FROM_ALL "${PROJECT_SOURCE_DIR}/tools/swe_bench.cpp" ${SWE_SUPPORT})
+target_link_libraries(zhouzhu_swe_bench PRIVATE zhouzhu_terrain_runtime zhouzhu_gen)
+target_compile_definitions(zhouzhu_swe_bench PRIVATE ZHOUZHU_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+set_target_properties(zhouzhu_swe_bench PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF
+    RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+if(MSVC)
+    target_compile_options(zhouzhu_swe_bench PRIVATE /utf-8 /fp:precise)
+    target_link_libraries(zhouzhu_swe_bench PRIVATE psapi)
+endif()

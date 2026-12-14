@@ -1,4 +1,5 @@
 #include "shallow_water.h"
+#include "swe_parallel.h"
 
 #include <algorithm>
 #include <array>
@@ -215,6 +216,7 @@ Solver::Solver(Grid grid, const DynamicBedSampler &sampler, const Initial &initi
         check_state(cells_.back());
     }
     require(terrain_version_ == sampler.terrain_version(), "SWE: terrain changed while sampling");
+    lines_.resize(std::max(grid.rows,grid.columns));
     predictor_.resize(count);
     forcing_.resize(count);
     stage_faces_.resize(count);
@@ -225,15 +227,21 @@ Solver::Solver(Grid grid, const DynamicBedSampler &sampler, const Initial &initi
     require(std::isfinite(audit_.initial_m3), "SWE: initial volume overflow");
 }
 
+// 工人不写共享审计计数。异常在汇合后由主调线程登记一次。
+namespace {
+struct InvalidState : std::domain_error {
+    bool negative;
+    InvalidState(const char *why, bool depth) : std::domain_error(why), negative(depth) {}
+};
+}
+
 void Solver::check_state(const State &s) {
     if (!std::isfinite(s.h) || !std::isfinite(s.hu) || !std::isfinite(s.hv) ||
             (s.h > 0.0 && (!std::isfinite(s.hu / s.h) || !std::isfinite(s.hv / s.h)))) {
-        ++audit_.nan_inf_events;
-        throw std::domain_error("SWE: non-finite water state");
+        throw InvalidState("SWE: non-finite water state",false);
     }
     if (s.h < 0.0) {
-        ++audit_.negative_depth_events;
-        throw std::domain_error("SWE: negative depth, update rejected");
+        throw InvalidState("SWE: negative depth, update rejected",true);
     }
     if (s.h == 0.0 && (s.hu != 0.0 || s.hv != 0.0))
         throw std::domain_error("SWE: dry cell has momentum");
@@ -267,137 +275,137 @@ void Solver::distribute(const std::vector<Source> &sources) {
 }
 
 double Solver::transport(const std::vector<State> &field, double max_dt, double &escape_rate,
-                         ExchangeBoundary *boundary, int stage) {
+                         ExchangeBoundary *boundary, int stage, JobPool *pool) {
     std::fill(changes_.begin(), changes_.end(), Change{});
     const double dx = grid_.cell_m, g = grid_.gravity_m_s2;
     escape_rate = 0.0;
     auto sweep = [&](bool along_x, int length, int lines, Boundary low, Boundary high, double drop) {
         const bool periodic = low == Boundary::periodic;
         const int stride = along_x ? 1 : grid_.columns;
-        double speed = 0.0;
-        auto blocked = [&](int a, int b) {
-            return (a >= 0 && (along_x ? bed_[a].blocked.east : bed_[a].blocked.south)) ||
-                   (b >= 0 && (along_x ? bed_[b].blocked.west : bed_[b].blocked.north));
-        };
-        struct Pair { Trace minus, plus; };
-        auto traces = [&](int k, int i) -> Pair {
-            const State &s = field[k];
-            if (s.h == 0.0) return {};
-            auto normal = [&](const State &q) { return q.h ? (along_x ? q.hu : q.hv) / q.h : 0.0; };
-            auto tangent = [&](const State &q) { return q.h ? (along_x ? q.hv : q.hu) / q.h : 0.0; };
-            const Trace center{s.h, normal(s), tangent(s), 0.0};
-            // 边界、阻水面和非矩形断面不跨界拟合斜率，退回保正的常值重构。
-            if ((!periodic && (i == 0 || i == length - 1)) || sections_[k].bank_m) return {center, center};
-            const int m = i == 0 ? k + (length - 1) * stride : k - stride;
-            const int p = i == length - 1 ? k - (length - 1) * stride : k + stride;
-            if (blocked(m, k) || blocked(k, p) || !bed_[m].holds_water() || !bed_[p].holds_water() ||
-                    sections_[m].bank_m || sections_[p].bank_m) return {center, center};
-            const auto &l = field[m], &r = field[p];
-            const double dl = bed_[k].bed_y - bed_[m].bed_y - (i == 0 ? drop : 0.0);
-            const double dr = bed_[p].bed_y - bed_[k].bed_y - (i == length - 1 ? drop : 0.0);
-            // 干前沿没有双侧湿样本。床阶达到任一侧水柱高度时也不延拓水位坡，
-            // 避免把未淹没台阶当成浸没坡面，向退水薄膜施加过大加速度。
-            if (std::abs(dl) >= std::min(l.h, s.h) || std::abs(dr) >= std::min(r.h, s.h))
-                return {center, center};
-            const double dh = half_slope(s.h - l.h, r.h - s.h);
-            const double eta = half_slope(s.h - l.h + dl, r.h - s.h + dr);
-            const double du = half_slope(center.u - normal(l), normal(r) - center.u);
-            const double dv = half_slope(center.v - tangent(l), tangent(r) - center.v);
-            // 面通量中已经消去两端重构水柱各自的静压。格内床坡与压差
-            // 合并成 -g h Δη，水平静湖时该项严格消失。
-            auto &rate = along_x ? changes_[k].hu : changes_[k].hv;
-            rate -= 2.0 * g * s.h * eta;
-            auto edge = [&](double sign) {
-                const double scale = sign * (1.0 - sign * dh / s.h);
-                return Trace{s.h + sign * dh, center.u + scale * du, center.v + scale * dv, sign * (eta - dh)};
+        auto line = [&](int j) {
+            double speed = 0.0, escaped = 0.0;
+            auto blocked = [&](int a, int b) {
+                return (a >= 0 && (along_x ? bed_[a].blocked.east : bed_[a].blocked.south)) ||
+                       (b >= 0 && (along_x ? bed_[b].blocked.west : bed_[b].blocked.north));
             };
-            // 用另一侧水深加权速度增量，两端 hu、hv 的平均保持格心值。
-            return {edge(-1.0), edge(1.0)};
-        };
+            struct Pair { Trace minus, plus; };
+            auto traces = [&](int k, int i) -> Pair {
+                const State &s = field[k];
+                if (s.h == 0.0) return {};
+                auto normal = [&](const State &q) { return q.h ? (along_x ? q.hu : q.hv) / q.h : 0.0; };
+                auto tangent = [&](const State &q) { return q.h ? (along_x ? q.hv : q.hu) / q.h : 0.0; };
+                const Trace center{s.h, normal(s), tangent(s), 0.0};
+                // 边界、阻水面和非矩形断面不跨界拟合斜率，退回保正的常值重构。
+                if ((!periodic && (i == 0 || i == length - 1)) || sections_[k].bank_m) return {center, center};
+                const int m = i == 0 ? k + (length - 1) * stride : k - stride;
+                const int p = i == length - 1 ? k - (length - 1) * stride : k + stride;
+                if (blocked(m, k) || blocked(k, p) || !bed_[m].holds_water() || !bed_[p].holds_water() ||
+                        sections_[m].bank_m || sections_[p].bank_m) return {center, center};
+                const auto &l = field[m], &r = field[p];
+                const double dl = bed_[k].bed_y - bed_[m].bed_y - (i == 0 ? drop : 0.0);
+                const double dr = bed_[p].bed_y - bed_[k].bed_y - (i == length - 1 ? drop : 0.0);
+                // 干前沿没有双侧湿样本。床阶达到任一侧水柱高度时也不延拓水位坡，
+                // 避免把未淹没台阶当成浸没坡面，向退水薄膜施加过大加速度。
+                if (std::abs(dl) >= std::min(l.h, s.h) || std::abs(dr) >= std::min(r.h, s.h))
+                    return {center, center};
+                const double dh = half_slope(s.h - l.h, r.h - s.h);
+                const double eta = half_slope(s.h - l.h + dl, r.h - s.h + dr);
+                const double du = half_slope(center.u - normal(l), normal(r) - center.u);
+                const double dv = half_slope(center.v - tangent(l), tangent(r) - center.v);
+                // 面通量中已经消去两端重构水柱各自的静压。格内床坡与压差
+                // 合并成 -g h Δη，水平静湖时该项严格消失。
+                auto &rate = along_x ? changes_[k].hu : changes_[k].hv;
+                rate -= 2.0 * g * s.h * eta;
+                auto edge = [&](double sign) {
+                    const double scale = sign * (1.0 - sign * dh / s.h);
+                    return Trace{s.h + sign * dh, center.u + scale * du, center.v + scale * dv, sign * (eta - dh)};
+                };
+                // 用另一侧水深加权速度增量，两端 hu、hv 的平均保持格心值。
+                return {edge(-1.0), edge(1.0)};
+            };
 
-        auto wall = [&](int k, double sign, Trace s) {
-            if (s.h == 0.0) return;
-            const double u = sign * s.u;
-            const double wave = std::abs(u) + std::sqrt(g * s.h);
-            speed = std::max(speed, wave);
-            auto &momentum = along_x ? changes_[k].hu : changes_[k].hv;
-            momentum -= sign * sections_[k].stored_depth(s.h) * u * (u + wave);
-        };
-        auto face = [&](int a, int b, Trace ta, Trace tb, double fall, ExchangePort *port = nullptr) {
-            const bool left = a >= 0 && bed_[a].holds_water();
-            const bool right = b >= 0 && bed_[b].holds_water();
-            if (port && !port->active) port = nullptr;
-            if (port && !left && !right) return;
-            const bool coupled = port && port->bed.holds_water();
-            const double ha = left ? cells_[a].h : coupled ? port->state.h : 0.0;
-            const double hb = right ? cells_[b].h : coupled ? port->state.h : 0.0;
-            // 整步使用同一个已湿连通域。预测阶段刚收到水的干格不能在
-            // 修正阶段再把这份水传给下一干格，避免一个 CFL 步跨越两条干边。
-            if (ha == 0.0 && hb == 0.0) return;
-            if (coupled && port->state.h > 0.0) {
-                const auto &q = port->state;
-                (a < 0 ? ta : tb) = {q.h, (along_x ? q.hu : q.hv) / q.h, (along_x ? q.hv : q.hu) / q.h, 0.0};
-            }
-            if (ta.h == 0.0 && tb.h == 0.0) return;
-            const bool outer_wall = port ? (a < 0 ? (along_x ? port->bed.blocked.east : port->bed.blocked.south)
-                                                   : (along_x ? port->bed.blocked.west : port->bed.blocked.north))
-                                         : (a < 0 && low == Boundary::wall) || (b < 0 && high == Boundary::wall);
-            if (blocked(a, b) || outer_wall) {
-                if (left) wall(a, 1.0, ta);
-                if (right) wall(b, -1.0, tb);
-                return;
-            }
-            const double dz = coupled ? (left ? port->bed.bed_y - bed_[a].bed_y : bed_[b].bed_y - port->bed.bed_y)
-                                      : left && right ? bed_[b].bed_y - bed_[a].bed_y - fall : 0.0;
-            // 新淹没的床阶以步初已接受的水头判定开通。预测场可能仅短暂越槛，
-            // 在邻格确认越槛前沿用反射边界，两侧共用同一开闭判定。
-            if ((dz > 0.0 && hb == 0.0 && ha <= dz) || (dz < 0.0 && ha == 0.0 && hb <= -dz)) {
-                if (left) wall(a, 1.0, ta);
-                if (right) wall(b, -1.0, tb);
-                return;
-            }
-            const Section plain{};
-            const auto &sa = left ? sections_[a] : coupled ? port->section : plain;
-            const auto &sb = right ? sections_[b] : coupled ? port->section : plain;
-            Flux f = face_flux(ta, tb, sa, sb, along_x, dz, g);
-            if (f.speed == 0.0) {
-                if (left) wall(a, 1.0, ta);
-                if (right) wall(b, -1.0, tb);
-                return;
-            }
-            // 最窄湿宽占比限制槽内小控制体的时间步。
-            speed = std::max(speed, f.speed / std::min(sa.hi - sa.lo, sb.hi - sb.lo));
-            if (coupled) {
-                // 先在同一条数值通量上落实外侧可用库存，再交给 RK 和回写账。
-                const double sign = left ? -1.0 : 1.0;
-                const double incoming = sign * f.water * dx;
-                if (incoming > port->max_in_m3s) {
-                    const double scale = port->max_in_m3s / incoming;
-                    f.water *= scale;
-                    f.tangent *= scale;
-                    f.normal_left *= scale;
-                    f.normal_right *= scale;
-                }
-                port->rates[stage] = sign * f.water * dx;
-            }
-            auto add = [&](int k, double sign, double normal) {
-                auto &d = changes_[k];
-                const double into = sign * f.water;
-                if (into > 0.0) d.in += into;
-                else d.out -= into;
-                d.hu += sign * (along_x ? normal : f.tangent);
-                d.hv += sign * (along_x ? f.tangent : normal);
+            auto wall = [&](int k, double sign, Trace s) {
+                if (s.h == 0.0) return;
+                const double u = sign * s.u;
+                const double wave = std::abs(u) + std::sqrt(g * s.h);
+                speed = std::max(speed, wave);
+                auto &momentum = along_x ? changes_[k].hu : changes_[k].hv;
+                momentum -= sign * sections_[k].stored_depth(s.h) * u * (u + wave);
             };
-            if (left) add(a, -1.0, f.normal_left);
-            else if (!coupled) escape_rate -= f.water * dx;
-            if (right) add(b, 1.0, f.normal_right);
-            else if (!coupled) escape_rate += f.water * dx;
-            if (a >= 0) {
-                auto &out = changes_[a].faces;
-                (along_x ? out.east : out.south) = f.water * dx;
-            }
-        };
-        for (int j = 0; j < lines; ++j) {
+            auto face = [&](int a, int b, Trace ta, Trace tb, double fall, ExchangePort *port = nullptr) {
+                const bool left = a >= 0 && bed_[a].holds_water();
+                const bool right = b >= 0 && bed_[b].holds_water();
+                if (port && !port->active) port = nullptr;
+                if (port && !left && !right) return;
+                const bool coupled = port && port->bed.holds_water();
+                const double ha = left ? cells_[a].h : coupled ? port->state.h : 0.0;
+                const double hb = right ? cells_[b].h : coupled ? port->state.h : 0.0;
+                // 整步使用同一个已湿连通域。预测阶段刚收到水的干格不能在
+                // 修正阶段再把这份水传给下一干格，避免一个 CFL 步跨越两条干边。
+                if (ha == 0.0 && hb == 0.0) return;
+                if (coupled && port->state.h > 0.0) {
+                    const auto &q = port->state;
+                    (a < 0 ? ta : tb) = {q.h, (along_x ? q.hu : q.hv) / q.h, (along_x ? q.hv : q.hu) / q.h, 0.0};
+                }
+                if (ta.h == 0.0 && tb.h == 0.0) return;
+                const bool outer_wall = port ? (a < 0 ? (along_x ? port->bed.blocked.east : port->bed.blocked.south)
+                                                       : (along_x ? port->bed.blocked.west : port->bed.blocked.north))
+                                             : (a < 0 && low == Boundary::wall) || (b < 0 && high == Boundary::wall);
+                if (blocked(a, b) || outer_wall) {
+                    if (left) wall(a, 1.0, ta);
+                    if (right) wall(b, -1.0, tb);
+                    return;
+                }
+                const double dz = coupled ? (left ? port->bed.bed_y - bed_[a].bed_y : bed_[b].bed_y - port->bed.bed_y)
+                                          : left && right ? bed_[b].bed_y - bed_[a].bed_y - fall : 0.0;
+                // 新淹没的床阶以步初已接受的水头判定开通。预测场可能仅短暂越槛，
+                // 在邻格确认越槛前沿用反射边界，两侧共用同一开闭判定。
+                if ((dz > 0.0 && hb == 0.0 && ha <= dz) || (dz < 0.0 && ha == 0.0 && hb <= -dz)) {
+                    if (left) wall(a, 1.0, ta);
+                    if (right) wall(b, -1.0, tb);
+                    return;
+                }
+                const Section plain{};
+                const auto &sa = left ? sections_[a] : coupled ? port->section : plain;
+                const auto &sb = right ? sections_[b] : coupled ? port->section : plain;
+                Flux f = face_flux(ta, tb, sa, sb, along_x, dz, g);
+                if (f.speed == 0.0) {
+                    if (left) wall(a, 1.0, ta);
+                    if (right) wall(b, -1.0, tb);
+                    return;
+                }
+                // 最窄湿宽占比限制槽内小控制体的时间步。
+                speed = std::max(speed, f.speed / std::min(sa.hi - sa.lo, sb.hi - sb.lo));
+                if (coupled) {
+                    // 先在同一条数值通量上落实外侧可用库存，再交给 RK 和回写账。
+                    const double sign = left ? -1.0 : 1.0;
+                    const double incoming = sign * f.water * dx;
+                    if (incoming > port->max_in_m3s) {
+                        const double scale = port->max_in_m3s / incoming;
+                        f.water *= scale;
+                        f.tangent *= scale;
+                        f.normal_left *= scale;
+                        f.normal_right *= scale;
+                    }
+                    port->rates[stage] = sign * f.water * dx;
+                }
+                auto add = [&](int k, double sign, double normal) {
+                    auto &d = changes_[k];
+                    const double into = sign * f.water;
+                    if (into > 0.0) d.in += into;
+                    else d.out -= into;
+                    d.hu += sign * (along_x ? normal : f.tangent);
+                    d.hv += sign * (along_x ? f.tangent : normal);
+                };
+                if (left) add(a, -1.0, f.normal_left);
+                else if (!coupled) escaped -= f.water * dx;
+                if (right) add(b, 1.0, f.normal_right);
+                else if (!coupled) escaped += f.water * dx;
+                if (a >= 0) {
+                    auto &out = changes_[a].faces;
+                    (along_x ? out.east : out.south) = f.water * dx;
+                }
+            };
             const int first = along_x ? j * grid_.columns : j;
             const auto start = traces(first, 0);
             if (!periodic) face(-1, first, {}, start.minus, 0.0,
@@ -412,6 +420,16 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
             }
             if (periodic) face(k, first, previous, start.minus, drop);
             else face(k, -1, previous, {}, 0.0, boundary ? &(along_x ? boundary->east : boundary->south)[j] : nullptr);
+            lines_[j] = {speed,escaped};
+        };
+        parallel_ranges(pool,lines,[&](int begin, int end) {
+            for (int j = begin; j < end; ++j) line(j);
+        });
+        // 两轴间显式汇合，避免交叉面同时更新同一水柱。固定按行（列）号归约。
+        double speed = 0.0;
+        for (int j = 0; j < lines; ++j) {
+            speed = std::max(speed,lines_[j].speed);
+            escape_rate += lines_[j].escaped;
         }
         return speed;
     };
@@ -458,7 +476,7 @@ State Solver::friction(size_t i, const State &stored, double dt) {
     return s;
 }
 
-double Solver::step(double max_dt_s, const std::vector<Source> &sources, ExchangeBoundary *boundary) {
+double Solver::step(double max_dt_s, const std::vector<Source> &sources, ExchangeBoundary *boundary, JobPool *pool) try {
     require(max_dt_s > 0.0 && std::isfinite(max_dt_s), "SWE: invalid time interval");
     std::fill(forcing_.begin(), forcing_.end(), Forcing{});
     distribute(sources);
@@ -482,53 +500,60 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
     for (;;) {
         if (boundary) for (auto *side : {&boundary->west, &boundary->east, &boundary->north, &boundary->south})
             for (auto &port : *side) port.rates[0] = port.rates[1] = 0.0;
-        dt = transport(cells_, limit, escape0, boundary, 0);
+        dt = transport(cells_, limit, escape0, boundary, 0, pool);
         if (audit_.elapsed_s + dt == audit_.elapsed_s)
             throw std::domain_error("SWE: time step below clock resolution");
-        for (size_t i = 0; i < cells_.size(); ++i) {
-            const auto a = with_depth(cells_[i], sections_[i].stored_depth(cells_[i].h));
-            auto q = euler(i, a, dt / dx);
-            // 连续注水和阻力都参与预测面流速，均匀流的预测阶段也应平衡。
-            // 纯干格的首次注水在步末落地，预测通量不预支这份新库存。
-            if (a.h > 0.0) {
-                const auto &rate = forcing_[i].supply;
-                q.h += dt * rate.h;
-                q.hu += dt * rate.hu;
-                q.hv += dt * rate.hv;
+        parallel_ranges(pool,int(cells_.size()),[&](int begin, int end) {
+            for (int i = begin; i < end; ++i) {
+                const auto a = with_depth(cells_[i], sections_[i].stored_depth(cells_[i].h));
+                auto q = euler(i, a, dt / dx);
+                // 连续注水和阻力都参与预测面流速，均匀流的预测阶段也应平衡。
+                // 纯干格的首次注水在步末落地，预测通量不预支这份新库存。
+                if (a.h > 0.0) {
+                    const auto &rate = forcing_[i].supply;
+                    q.h += dt * rate.h;
+                    q.hu += dt * rate.hu;
+                    q.hv += dt * rate.hv;
+                }
+                next_[i] = q;
+                predictor_[i] = friction(i, q, dt);
+                stage_faces_[i] = changes_[i].faces;
             }
-            next_[i] = q;
-            predictor_[i] = friction(i, q, dt);
-            stage_faces_[i] = changes_[i].faces;
-        }
-        const double bound = transport(predictor_, dt, escape1, boundary, 1);
+        });
+        const double bound = transport(predictor_, dt, escape1, boundary, 1, pool);
         if (bound >= dt) break;
         limit = 0.95 * bound;
     }
-    double injected = 0.0, pumped = 0.0;
-    for (size_t i = 0; i < cells_.size(); ++i) {
-        const auto &section = sections_[i];
-        const auto a = with_depth(cells_[i], section.stored_depth(cells_[i].h));
-        // 第二次面通量用已受阻的预测速度，但修正时从阻力前的守恒量
-        // 起算，最终动量只隐式扣一次完整 dt 的阻力。
-        const auto b = euler(i, next_[i], dt / dx);
-        const auto &src = forcing_[i];
-        const double remaining = a.h > 0.0 ? 0.5 * dt : dt;
-        State s{0.5 * (a.h + b.h) + remaining * src.supply.h,
-                0.5 * (a.hu + b.hu) + remaining * src.supply.hu,
-                0.5 * (a.hv + b.hv) + remaining * src.supply.hv};
-        injected += dt * src.supply.h * area;
-        if (src.pump > 0.0 && s.h > 0.0) {
-            const double take = std::min(s.h, dt * src.pump);
-            pumped += take * area;
-            const double keep = (s.h - take) / s.h;
-            s.hu *= keep;
-            s.hv *= keep;
-            s.h -= take;
+    parallel_ranges(pool,int(cells_.size()),[&](int begin, int end) {
+        for (int i = begin; i < end; ++i) {
+            const auto &section = sections_[i];
+            const auto a = with_depth(cells_[i], section.stored_depth(cells_[i].h));
+            // 第二次面通量用已受阻的预测速度，但修正时从阻力前的守恒量
+            // 起算，最终动量只隐式扣一次完整 dt 的阻力。
+            const auto b = euler(i, next_[i], dt / dx);
+            auto &src = forcing_[i];
+            const double remaining = a.h > 0.0 ? 0.5 * dt : dt;
+            State s{0.5 * (a.h + b.h) + remaining * src.supply.h,
+                    0.5 * (a.hu + b.hu) + remaining * src.supply.hu,
+                    0.5 * (a.hv + b.hv) + remaining * src.supply.hv};
+            if (src.pump > 0.0 && s.h > 0.0) {
+                const double take = std::min(s.h, dt * src.pump);
+                src.taken = take;
+                const double keep = (s.h - take) / s.h;
+                s.hu *= keep;
+                s.hv *= keep;
+                s.h -= take;
+            }
+            next_[i] = friction(i, s, dt);
+            auto &flux = stage_faces_[i];
+            flux.east = 0.5 * (flux.east + changes_[i].faces.east);
+            flux.south = 0.5 * (flux.south + changes_[i].faces.south);
         }
-        next_[i] = friction(i, s, dt);
-        auto &flux = stage_faces_[i];
-        flux.east = 0.5 * (flux.east + changes_[i].faces.east);
-        flux.south = 0.5 * (flux.south + changes_[i].faces.south);
+    });
+    double injected = 0.0, pumped = 0.0;
+    for (const auto &src : forcing_) {
+        injected += dt * src.supply.h * area;
+        pumped += src.taken * area;
     }
     Audit next = audit_;
     next.injected_m3 += injected;
@@ -550,6 +575,10 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
     discharges_.swap(stage_faces_);
     audit_ = next;
     return dt;
+} catch (const InvalidState &error) {
+    if (error.negative) ++audit_.negative_depth_events;
+    else ++audit_.nan_inf_events;
+    throw;
 }
 
 } // namespace swe

@@ -13,6 +13,7 @@ public:
     double surface(double stage_m) const; // V 的右导数，最低点包含首层面积
     double floor() const;
     bool empty() const { return levels_.empty(); }
+    const auto &levels() const { return levels_; }
 
 private:
     friend class HydraulicTable;
@@ -78,7 +79,9 @@ class HydraulicTable {
 public:
     static constexpr int ratio = 16;
     static constexpr double coarse_m = 32.0, fine_m = 2.0;
-    explicit HydraulicTable(const DynamicBedSampler &sampler, Grid grid = Grid{16, 16, coarse_m});
+    // 传入线程池时，采样器必须允许并发只读查询。
+    explicit HydraulicTable(const DynamicBedSampler &sampler, Grid grid = Grid{16, 16, coarse_m},
+                            JobPool *pool = nullptr);
 
     const Grid &grid() const { return grid_; }
     uint64_t terrain_version() const { return version_; }
@@ -90,6 +93,7 @@ public:
     const auto &links() const { return links_; }
     const auto &stats() const { return stats_; }
     int site_at(double x, double z) const;
+    size_t resident_bytes() const; // 对象及所有持有的 vector 容量，排除分配器和共享岛体
 
 private:
     Grid grid_;
@@ -100,8 +104,8 @@ private:
     std::vector<HydraulicZone> zones_;
     std::vector<HydraulicLink> links_;
 
-    void sample(const DynamicBedSampler &sampler, int x, int z, int count);
-    void partition(int cell);
+    void sample(const DynamicBedSampler &sampler, int x, int z, int count, SamplingStats &stats);
+    void partition(int cell, std::vector<HydraulicZone> &local);
     void build_links();
 };
 

@@ -1,4 +1,5 @@
 #include "hydraulic_table.h"
+#include "swe_parallel.h"
 
 #include <algorithm>
 #include <cmath>
@@ -110,7 +111,7 @@ FaceProperty FaceProfile::at(double stage_m) const {
     return result;
 }
 
-HydraulicTable::HydraulicTable(const DynamicBedSampler &sampler, Grid grid)
+HydraulicTable::HydraulicTable(const DynamicBedSampler &sampler, Grid grid, JobPool *pool)
         : grid_(grid), version_(sampler.terrain_version()) {
     if (grid.columns <= 0 || grid.rows <= 0 || grid.columns > std::numeric_limits<int>::max() / ratio / ratio / grid.rows ||
             grid.cell_m != coarse_m || !std::isfinite(grid.west_m + grid.columns * coarse_m) ||
@@ -122,13 +123,31 @@ HydraulicTable::HydraulicTable(const DynamicBedSampler &sampler, Grid grid)
             throw std::invalid_argument("SWE: unsupported macro boundary");
     cells_.resize(grid.columns * grid.rows);
     sites_.resize(width() * height());
-    for (int cell = 0; cell < int(cells_.size()); ++cell) {
-        const size_t before = stats_.sampled_sites;
-        sample(sampler, cell % grid.columns * ratio, cell / grid.columns * ratio, ratio);
-        if (stats_.sampled_sites != before) ++stats_.refined_cells;
-        partition(cell);
-    }
+    // 每格只写自己的 16×16 足迹、曲线和局部分区。全局编号绝不取决于完成顺序。
+    struct Local { SamplingStats stats; std::vector<HydraulicZone> zones; };
+    std::vector<Local> pieces(cells_.size());
+    parallel_ranges(pool,int(cells_.size()),[&](int begin,int end) {
+        for (int cell = begin; cell < end; ++cell) {
+            auto &piece = pieces[cell];
+            sample(sampler,cell % grid.columns * ratio,cell / grid.columns * ratio,ratio,piece.stats);
+            partition(cell,piece.zones);
+        }
+    });
     if (version_ != sampler.terrain_version()) throw std::runtime_error("SWE: mixed terrain versions");
+    size_t count = 0;
+    for (const auto &piece : pieces) count += piece.zones.size();
+    zones_.reserve(count);
+    for (size_t cell = 0; cell < cells_.size(); ++cell) {
+        auto &piece = pieces[cell];
+        stats_.uniform_patches += piece.stats.uniform_patches;
+        stats_.sampled_sites += piece.stats.sampled_sites;
+        stats_.refined_cells += piece.stats.sampled_sites != 0;
+        cells_[cell].first_zone = int(zones_.size());
+        for (auto &zone : piece.zones) zones_.push_back(std::move(zone));
+        cells_[cell].end_zone = int(zones_.size());
+    }
+    for (int k = 0; k < int(sites_.size()); ++k) if (sites_[k].zone >= 0)
+        sites_[k].zone += cells_[k / width() / ratio * grid_.columns + k % width() / ratio].first_zone;
     build_links();
 }
 
@@ -139,22 +158,22 @@ int HydraulicTable::site_at(double x, double z) const {
     return int(row) * width() + int(col);
 }
 
-void HydraulicTable::sample(const DynamicBedSampler &sampler, int x, int z, int count) {
+void HydraulicTable::sample(const DynamicBedSampler &sampler, int x, int z, int count, SamplingStats &stats) {
     const double span = fine_m * count;
     const double west = grid_.west_m + x * fine_m, north = grid_.north_m + z * fine_m;
     DynamicBedSample b;
     if (count > 1) {
         if (sampler.uniform_patch(west + span/2, north + span/2, span, b) && b.holds_water() &&
                 !b.channel && !b.blocked.west && !b.blocked.east && !b.blocked.north && !b.blocked.south) {
-            ++stats_.uniform_patches;
+            ++stats.uniform_patches;
         } else {
             const int half = count / 2;
-            for (int j : {0, half}) for (int i : {0, half}) sample(sampler, x+i, z+j, half);
+            for (int j : {0, half}) for (int i : {0, half}) sample(sampler, x+i, z+j, half, stats);
             return;
         }
     } else {
         b = sampler.sample_cell(west + span/2, north + span/2, span);
-        ++stats_.sampled_sites;
+        ++stats.sampled_sites;
     }
     if (!std::isfinite(b.bed_y) || !std::isfinite(b.manning_n) || b.manning_n < 0 ||
             !std::isfinite(b.infiltration_m_s) || b.infiltration_m_s < 0)
@@ -166,10 +185,9 @@ void HydraulicTable::sample(const DynamicBedSampler &sampler, int x, int z, int 
 
 // 从最低床面向上合并等高连片。新片只能并入一个具有不升高路径的下游区，
 // 绝不在山脊处合并两侧既有的洼地。其余相邻分区通过真实鞍高的面交换。
-void HydraulicTable::partition(int cell) {
+void HydraulicTable::partition(int cell, std::vector<HydraulicZone> &local) {
     const int x0 = cell % grid_.columns * ratio, z0 = cell / grid_.columns * ratio;
     auto &macro = cells_[cell];
-    macro.first_zone = int(zones_.size());
     std::vector<int> ordered, plateau;
     for (int z = z0; z < z0+ratio; ++z) for (int x = x0; x < x0+ratio; ++x) {
         const int k = z*width()+x;
@@ -209,22 +227,21 @@ void HydraulicTable::partition(int cell) {
             if (z+1 < z0+ratio) visit(k+width(), false);
         }
         if (parent < 0) {
-            parent = int(zones_.size());
-            zones_.push_back({cell, {}});
+            parent = int(local.size());
+            local.push_back({cell, {}});
         }
         for (int k : plateau) {
             auto &site = sites_[k];
             site.zone = parent;
             const double low = site.section.hi - site.section.lo;
-            for (auto *curve : {&macro.storage, &zones_[parent].storage}) {
+            for (auto *curve : {&macro.storage, &local[parent].storage}) {
                 curve->add(y, fine_m * fine_m * low);
                 curve->add(y + site.section.bank_m, fine_m * fine_m * (1.0 - low));
             }
         }
     }
-    macro.end_zone = int(zones_.size());
     macro.storage.finish();
-    for (int i = macro.first_zone; i < macro.end_zone; ++i) zones_[i].storage.finish();
+    for (auto &zone : local) zone.storage.finish();
 }
 
 void HydraulicTable::build_links() {
@@ -261,6 +278,16 @@ void HydraulicTable::build_links() {
         if (z+1 < height()) connect(k, k+width(), false);
         else if (grid_.south == Boundary::open) connect(k, -1, false);
     }
+}
+
+size_t HydraulicTable::resident_bytes() const {
+    auto payload = [](const auto &v) { return v.capacity() * sizeof(v[0]); };
+    size_t bytes = sizeof(*this) + payload(sites_) + payload(cells_) + payload(zones_) + payload(links_);
+    for (const auto &c : cells_)
+        bytes += payload(c.storage.levels()) + payload(c.east.bands()) + payload(c.south.bands());
+    for (const auto &z : zones_) bytes += payload(z.storage.levels());
+    for (const auto &link : links_) bytes += payload(link.profile.bands());
+    return bytes;
 }
 
 } // namespace swe
