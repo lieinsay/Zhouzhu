@@ -1,6 +1,17 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
+
+// 矩形主槽沿网格轴延伸，bed_y 为槽底。给出整个断面的宽度和横向中心世界坐标，
+// 由求解器按单元实际覆盖裁出每格所占部分。相邻格可描述同一物理断面。
+struct BedChannel {
+    enum class Axis { x, z };
+    Axis axis = Axis::x;
+    double center_m = 0.0; // 沿 X 的槽填世界 Z，沿 Z 的槽填世界 X
+    double width_m = 0.0;
+    double bank_height_m = 0.0; // 槽底至岸肩
+};
 
 // 世界 X/Z 平面，Y 向上，长度单位 m。任一侧标明阻水即封闭该共享面。
 struct DynamicBedSample {
@@ -13,6 +24,7 @@ struct DynamicBedSample {
     struct {
         bool west = false, east = false, north = false, south = false;
     } blocked;
+    std::optional<BedChannel> channel;
 
     bool holds_water() const { return valid_land && !through_void; }
 };
@@ -24,4 +36,6 @@ public:
     virtual ~DynamicBedSampler() = default;
     virtual uint64_t terrain_version() const = 0;
     virtual DynamicBedSample sample(double x, double z) const = 0;
+    // 窄槽可能只穿过格子一角。提供足迹宽度供适配器做相交查询。
+    virtual DynamicBedSample sample_cell(double x, double z, double /*cell_m*/) const { return sample(x, z); }
 };

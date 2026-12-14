@@ -7921,6 +7921,7 @@ void test_walking_actions() {
 #include "island_body_connection_checks.inc"
 #include "island_hydro_checks.inc"
 #include "swe_a1_checks.inc"
+#include "swe_a2_checks.inc"
 
 void test_island_body_pages() {
     namespace ib=skyisle::island;
@@ -8963,6 +8964,7 @@ int main(int argc, char **argv) {
             { "story_lods", test_story_lods },
             { "hydro_a0", test_island_hydro },
             { "swe_a1", test_swe_a1 },
+            { "swe_a2", test_swe_a2 },
             { "island_body_connections", test_island_body_connections }, { "island_body_pages", test_island_body_pages },
             { "island_body_contacts", test_island_body_contacts },
             { "island_body_storage", test_island_body_storage }, { "visit_cache", test_visit_cache },
@@ -9067,6 +9069,7 @@ int main(int argc, char **argv) {
     test_ship_bay();
     test_terrain_edits();
     test_swe_a1();
+    test_swe_a2();
     test_god_works();
     test_dev_manual();
     test_watershed_view();

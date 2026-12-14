@@ -8,7 +8,7 @@
 
 namespace swe {
 
-enum class Boundary { wall, open };
+enum class Boundary { wall, open, periodic };
 
 struct Grid {
     int columns = 0, rows = 0;
@@ -18,12 +18,27 @@ struct Grid {
     Boundary north = Boundary::wall, south = Boundary::wall;
     double gravity_m_s2 = 9.81;
     double cfl = 0.45;
+    // 周期配对时，跨一个完整域的床面落差。状态和通量周期，绝对高程可有落差。
+    double period_drop_x_m = 0.0, period_drop_z_m = 0.0;
 };
 
-// h 为水深 (m)，hu、hv 为单宽流量 (m²/s)，分别沿 +X、+Z。
+// 对外 h 为自床底量起的真实水深 (m)，hu、hv 为水深乘 +X、+Z 速度 (m²/s)。
+// 内部按单位平面面积的体积及其动量更新，亚格槽的 h 不等于体积除以格面积。
 struct State {
     double h = 0.0, hu = 0.0, hv = 0.0;
 };
+
+struct Section {
+    // 槽底在该格横断面上的归一化区间。无槽时整格连通。
+    double lo = 0.0, hi = 1.0, bank_m = 0.0, full_width_m = 0.0;
+    bool along_x = false, crosses_low = true, crosses_high = true;
+    double stored_depth(double h) const; // V / dx²，也即纵向 A / dx
+    double depth(double stored) const;
+    double hydraulic_radius(double h, double dx) const;
+};
+
+// 点隐式求解二次阻力。动量方向不变，质量不参与此步。
+void apply_manning(State &state, double radius_m, double manning_n, double gravity_m_s2, double dt_s);
 
 struct Source {
     struct Cell {
@@ -46,37 +61,50 @@ struct Audit {
     double residual_m3() const;
 };
 
-// 一阶非分裂有限体积定床清水模型。A1 仅保存糙率和入渗参数，不施加这些源项。
+// 非分裂定床清水有限体积模型。入渗参数仍只随床面保存。
 class Solver {
 public:
     using Initial = std::function<State(double x, double z, const DynamicBedSample &)>;
     Solver(Grid grid, const DynamicBedSampler &sampler, const Initial &initial = {});
 
     // 推进一个 CFL 子步，返回实际经过秒数，不跨过调用方指定的时段末尾。
-    // 源汇在通量结算后施加，调用方可在下一步更换覆盖、速率或方向。
+    // 湿格连续注入参与通量预测，干格首次注入和按库存封顶的抽排在步末结算。
     double step(double max_dt_s, const std::vector<Source> &sources = {});
 
     const Grid &grid() const { return grid_; }
     uint64_t terrain_version() const { return terrain_version_; }
     const std::vector<DynamicBedSample> &bed() const { return bed_; }
+    const std::vector<Section> &sections() const { return sections_; }
     const std::vector<State> &cells() const { return cells_; } // 行优先
     const Audit &audit() const { return audit_; }
+    // 上一接受步的东面、南面平均体积流量 (m³/s)，正号指向 +X、+Z。
+    struct Discharge { double east = 0.0, south = 0.0; };
+    const std::vector<Discharge> &discharges() const { return discharges_; }
 
 private:
     struct Change {
         double in = 0.0, out = 0.0; // 四面的入流和出流分别求和，单位 m²/s
         double hu = 0.0, hv = 0.0;
+        Discharge faces;
+    };
+    struct Forcing {
         State supply; // 注入水深与动量的每秒增量
         double pump = 0.0; // 请求抽排深度 m/s
     };
     Grid grid_;
     uint64_t terrain_version_;
     std::vector<DynamicBedSample> bed_;
-    std::vector<State> cells_, next_;
+    std::vector<Section> sections_;
+    std::vector<State> cells_, predictor_, next_;
     std::vector<Change> changes_;
+    std::vector<Forcing> forcing_;
+    std::vector<Discharge> discharges_, stage_faces_;
     Audit audit_;
 
     void distribute(const std::vector<Source> &sources);
+    double transport(const std::vector<State> &field, double max_dt_s, double &escape_rate);
+    State euler(size_t i, const State &stored, double ratio);
+    State friction(size_t i, const State &stored, double dt);
     void check_state(const State &state);
 };
 
