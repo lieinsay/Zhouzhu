@@ -1,0 +1,176 @@
+#include "world.h"
+#include "terrain/dynamic_water_mesh.h"
+#include "terrain/dynamic_water_runtime.h"
+
+#include <algorithm>
+#include <cmath>
+#include <godot_cpp/classes/array_mesh.hpp>
+#include <godot_cpp/classes/mesh_instance3d.hpp>
+#include <godot_cpp/classes/resource_loader.hpp>
+#include <godot_cpp/classes/shader.hpp>
+
+using namespace godot;
+
+namespace {
+Ref<ArrayMesh> surface(Array &arrays,const std::vector<int32_t> &indices,const Ref<ShaderMaterial> &material,
+                       uint64_t format=0) {
+    PackedInt32Array packed;
+    packed.resize(int64_t(indices.size()));
+    std::copy(indices.begin(),indices.end(),packed.ptrw());
+    arrays[Mesh::ARRAY_INDEX]=packed;
+    Ref<ArrayMesh> mesh;
+    mesh.instantiate();
+    mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES,arrays,Array(),Dictionary(),BitField<Mesh::ArrayFormat>(format));
+    mesh->surface_set_material(0,material);
+    AABB box=mesh->get_aabb().grow(5.f);
+    box.position.y-=30.f;
+    box.size.y+=30.f;
+    mesh->set_custom_aabb(box);
+    return mesh;
+}
+
+Ref<ArrayMesh> water_surface(const swe::DynamicWaterMesh &m,const Ref<ShaderMaterial> &material) {
+    if (m.indices.empty()) return {};
+    const auto count=int64_t(m.vertices.size());
+    PackedVector3Array vertices,normals;
+    PackedFloat32Array tangents,water;
+    vertices.resize(count);
+    normals.resize(count);
+    tangents.resize(count*4);
+    water.resize(count*4);
+    auto *v=vertices.ptrw(), *normal=normals.ptrw();
+    auto *t=tangents.ptrw(), *w=water.ptrw();
+    for (int64_t i=0;i<count;++i) {
+        const auto &p=m.vertices[i];
+        v[i]=Vector3(p.x,p.y,p.z);
+        normal[i]=Vector3(-p.gx,1.f,-p.gz).normalized();
+        const float inv=1.f/std::sqrt(1.f+p.gx*p.gx);
+        t[4*i]=inv; t[4*i+1]=p.gx*inv; t[4*i+2]=0.f; t[4*i+3]=1.f;
+        // 动态水柱没有静态湖泊归属，材质以真实速度判断平静水域。
+        w[4*i]=p.vx; w[4*i+1]=p.vz; w[4*i+2]=0.f; w[4*i+3]=p.depth;
+    }
+    Array arrays;
+    arrays.resize(Mesh::ARRAY_MAX);
+    arrays[Mesh::ARRAY_VERTEX]=vertices;
+    arrays[Mesh::ARRAY_NORMAL]=normals;
+    arrays[Mesh::ARRAY_TANGENT]=tangents;
+    arrays[Mesh::ARRAY_CUSTOM0]=water;
+    const auto format=uint64_t(Mesh::ARRAY_CUSTOM_RGBA_FLOAT)<<Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT;
+    return surface(arrays,m.indices,material,format);
+}
+
+Ref<ArrayMesh> dam_surface(const swe::DynamicDamMesh &m,const Ref<ShaderMaterial> &material) {
+    if (m.indices.empty()) return {};
+    PackedVector3Array vertices,normals;
+    for (const auto &p:m.vertices) {
+        vertices.push_back(Vector3(p.x,p.y,p.z));
+        normals.push_back(Vector3(p.nx,p.ny,p.nz));
+    }
+    Array arrays;
+    arrays.resize(Mesh::ARRAY_MAX);
+    arrays[Mesh::ARRAY_VERTEX]=vertices;
+    arrays[Mesh::ARRAY_NORMAL]=normals;
+    return surface(arrays,m.indices,material);
+}
+
+void release_view(MeshInstance3D *&node) {
+    if (!node) return;
+    node->hide();
+    if (node->is_inside_tree()) node->get_parent()->remove_child(node);
+    node->queue_free();
+    node=nullptr;
+}
+
+void install_water_mesh(GroupWorld *world,MeshInstance3D *&view,const char *name,const Ref<ArrayMesh> &mesh,
+             const Vector3 &origin) {
+    if (mesh.is_null()) {
+        release_view(view);
+        return;
+    }
+    if (!view) {
+        view=memnew(MeshInstance3D);
+        view->set_name(name);
+        view->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
+        view->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+        view->set_position(origin);
+        view->set_mesh(mesh);
+        world->add_child(view);
+    } else {
+        view->set_position(origin);
+        view->set_mesh(mesh);
+    }
+}
+} // namespace
+
+void GroupWorld::clip_river_node(Node3D *view) const {
+    if (!view) return;
+    const auto &clip=dynamic_draw.clip;
+    bool inside=false;
+    if (clip.z>clip.x && view->has_meta("body_footprint")) {
+        const AABB bounds=view->get_meta("body_footprint");
+        const Vector3 lo=bounds.position+view->get_position(),hi=lo+bounds.size;
+        inside=bounds.size.x>0 && bounds.size.z>0 && lo.x>=clip.x && lo.z>=clip.y && hi.x<=clip.z && hi.z<=clip.w;
+    }
+    // 只恢复本通道隐藏的实例，异步整块替换首批近水时也按新范围重新判定。
+    if (inside && view->is_visible()) {
+        view->set_meta("hidden_by_dynamic_water",true);
+        view->hide();
+    } else if (!inside && view->has_meta("hidden_by_dynamic_water")) {
+        view->remove_meta("hidden_by_dynamic_water");
+        view->show();
+    }
+}
+
+void GroupWorld::set_static_water_clip(const Vector4 &clip) {
+    if (dynamic_draw.clip==clip) return;
+    dynamic_draw.clip=clip;
+    if (body_water_material.is_valid()) body_water_material->set_shader_parameter("dynamic_water_clip",clip);
+    if (far_water_material.is_valid()) far_water_material->set_shader_parameter("dynamic_water_clip",clip);
+    for (const auto &entry:river_nodes) clip_river_node(entry.second);
+}
+
+void GroupWorld::refresh_dynamic_water_view(const swe::WaterWorks &works) {
+    const auto &frame=*dynamic_frame;
+    auto &draw=dynamic_draw;
+    if (!draw.water_material.is_valid()) {
+        if (body_water_material.is_null()) return;
+        // 着色器共享，材质独立，保证静态裁剪框不会裁掉动态水本身。
+        draw.water_material.instantiate();
+        draw.water_material->set_shader(body_water_material->get_shader());
+        draw.water_material->set_shader_parameter("dynamic_water_clip",Vector4(0,0,-1,-1));
+        track_shading(draw.water_material);
+    }
+    const auto m=swe::build_dynamic_water_mesh(frame);
+    const Vector3 origin(real_t(m.west_m),real_t(m.base_y),real_t(m.north_m));
+    install_water_mesh(this,draw.water,"DynamicWater",water_surface(m,draw.water_material),origin);
+    if (draw.window!=frame.window_id || draw.works_revision!=frame.works_revision || draw.bed_version!=frame.bed_version) {
+        if (works.dams.empty()) release_view(draw.dams);
+        else {
+            if (draw.dam_material.is_null()) {
+                Ref<Shader> shader=ResourceLoader::get_singleton()->load("res://shaders/dynamic_water_dam.gdshader");
+                if (shader.is_valid()) {
+                    draw.dam_material.instantiate();
+                    draw.dam_material->set_shader(shader);
+                } else ERR_PRINT(String(U"无法加载临时坝材质"));
+            }
+            if (draw.dam_material.is_valid()) {
+                const auto dams=swe::build_dynamic_dam_mesh(frame,works,m.base_y);
+                install_water_mesh(this,draw.dams,"DynamicWaterDams",dam_surface(dams,draw.dam_material),origin);
+            }
+        }
+        draw.works_revision=frame.works_revision;
+        draw.bed_version=frame.bed_version;
+    }
+    draw.window=frame.window_id;
+    set_static_water_clip(Vector4(origin.x,origin.z,origin.x+512.f,origin.z+512.f));
+}
+
+void GroupWorld::clear_dynamic_water_view() {
+    auto &draw=dynamic_draw;
+    set_static_water_clip(Vector4(0,0,-1,-1));
+    release_view(draw.water);
+    release_view(draw.dams);
+    if (draw.water_material.is_valid())
+        shaded.erase(std::remove(shaded.begin(),shaded.end(),draw.water_material),shaded.end());
+    draw=DynamicDraw{};
+}

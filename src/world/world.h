@@ -6,7 +6,7 @@
 #include <memory>
 #include <set>
 #include <vector>
-namespace godot {class CollisionShape3D;}
+namespace godot {class CollisionShape3D; class MeshInstance3D;}
 
 #include <godot_cpp/classes/geometry_instance3d.hpp>
 #include <godot_cpp/classes/concave_polygon_shape3d.hpp>
@@ -125,7 +125,7 @@ struct RiverArrays : JobResult {
 //   在相机处取线性近似），地面块照样建碰撞体但撤出物理（physics_on = false）。剔除、自己按视锥剔都按全局变换算。
 // World（下面）是它的兼容名：场景里摆的、只有一个群的那种。
 struct GroupWatershedRuntime;
-namespace swe { class DynamicWaterRuntime; struct DynamicWaterSnapshot; }
+namespace swe { class DynamicWaterRuntime; struct DynamicWaterSnapshot; struct WaterWorks; }
 class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     GDCLASS(GroupWorld, godot::Node3D)
 
@@ -156,6 +156,16 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     uint64_t dynamic_window = 0;
     uint64_t dynamic_wall_usec = 0;
     godot::String dynamic_work_error;
+    struct DynamicDraw {
+        godot::MeshInstance3D *water=nullptr, *dams=nullptr;
+        godot::Ref<godot::ShaderMaterial> water_material, dam_material;
+        godot::Vector4 clip{0,0,-1,-1};
+        uint64_t window=0, works_revision=0, bed_version=0;
+    } dynamic_draw;
+    void refresh_dynamic_water_view(const swe::WaterWorks &works);
+    void clear_dynamic_water_view();
+    void set_static_water_clip(const godot::Vector4 &clip);
+    void clip_river_node(godot::Node3D *view) const;
     bool dynamic_source(int island) const;
     std::map<int, std::vector<RiverChunkKey>> watershed_chunk_index;
     bool load_watershed_manifest(std::string &error);

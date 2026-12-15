@@ -7,9 +7,12 @@ render_mode blend_mix, cull_back, depth_draw_always, specular_schlick_ggx;
 
 varying float depth_m;
 varying float ice;
+uniform vec4 dynamic_water_clip = vec4(0.0, 0.0, -1.0, -1.0);
+varying vec2 v_world;
 
 void vertex() {
 	vec3 p = (MODEL_MATRIX * vec4(VERTEX,1.0)).xyz;
+	v_world = p.xz;
 	depth_m = CUSTOM0.w;
 	float flowing = (1.0 - CUSTOM0.z) * smoothstep(0.02,0.22,length(CUSTOM0.xy));
 	float freeze = mix(8.0, CUSTOM0.w < 1.2 ? 8.0 : 20.0, flowing);
@@ -19,6 +22,8 @@ void vertex() {
 }
 
 void fragment() {
+	if (dynamic_water_clip.z > dynamic_water_clip.x && all(greaterThanEqual(v_world, dynamic_water_clip.xy))
+			&& all(lessThan(v_world, dynamic_water_clip.zw))) discard;
 	float grazing = pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),5.0);
 	float deep = 1.0-exp(-0.85*max(depth_m,0.0));
 	vec3 water = mix(vec3(0.13,0.25,0.20),vec3(0.014,0.09,0.10),deep);

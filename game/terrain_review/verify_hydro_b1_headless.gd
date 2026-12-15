@@ -151,6 +151,11 @@ func run() -> void:
 			report.legacy_advance_s = clock.get_seconds() - previous
 			check(report.legacy_advance_s > 0.0 and not report.first_query.get("dynamic_water", false) and
 				report.first_query.source_snapshot and clock.day_seconds == 2400.0, "旧时钟或原生点查退化")
+			var legacy := world.get_dynamic_water_stats()
+			report.no_dynamic_mesh = not world.has_node("DynamicWater") and not world.has_node("DynamicWaterDams")
+			report.static_clip_disabled = legacy.static_water_clip.z < legacy.static_water_clip.x and \
+				legacy.static_far_clip.z < legacy.static_far_clip.x
+			check(report.no_dynamic_mesh and report.static_clip_disabled, "阶段六意外启用动态网格或裁剪")
 	current_scene.queue_free()
 	await process_frame
 	await process_frame

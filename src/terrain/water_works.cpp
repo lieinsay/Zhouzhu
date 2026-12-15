@@ -130,6 +130,11 @@ void TemporaryDam::validate(const Grid &g, const std::vector<uint8_t> &land, con
     require_work(coverage(g,land,x,z,yaw_rad,length_m,thickness_m,true)>0,"dam covers no land cell center");
 }
 
+double TemporaryDam::gate_height(double bed) const {
+    const double sill=std::max(bed,gate_sill_y_m.value_or(bed));
+    return std::max(bed,(1-gate_open)*crest_y_m+gate_open*sill);
+}
+
 DamBedSampler::DamBedSampler(const DynamicBedSampler &natural, const WaterWorks &works)
     : natural_(natural), version_(works.bed_version) {
     for (const auto &item : works.dams) {
@@ -145,9 +150,7 @@ double DamBedSampler::height(double x, double z, double bed) const {
         const double dx=x-d.x, dz=z-d.z;
         const double along=dx*s.dx+dz*s.dz;
         if (!inside(along,d.length_m) || !inside(dz*s.dx-dx*s.dz,d.thickness_m)) continue;
-        const double open=inside(along,d.gate_width_m) ? d.gate_open : 0.;
-        const double sill=std::max(bed,d.gate_sill_y_m.value_or(bed));
-        result=std::max(result,(1-open)*d.crest_y_m+open*sill);
+        result=std::max(result,inside(along,d.gate_width_m) ? d.gate_height(bed) : d.crest_y_m);
     }
     return result;
 }

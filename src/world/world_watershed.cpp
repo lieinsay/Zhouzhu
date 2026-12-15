@@ -494,6 +494,7 @@ bool GroupWorld::set_dynamic_water_center(double x, double z) try {
     }
     if (dynamic_island != id) return false;
     dynamic_window = dynamic_water->set_center(x,z,dynamic_frame);
+    if (dynamic_draw.window && dynamic_draw.window!=dynamic_window) clear_dynamic_water_view();
     dynamic_wall_usec = Time::get_singleton()->get_ticks_usec();
     return dynamic_window != 0;
 } catch (const std::exception &e) {
@@ -516,13 +517,15 @@ void GroupWorld::_physics_process(double /*delta*/) {
     const auto fresh = dynamic_water->poll_snapshot();
     if (!fresh) return;
     if (!fresh->error.empty()) {
+        clear_dynamic_water_view();
         if (fresh != dynamic_frame) ERR_PRINT(String(U"动态水后台错误 ")+String::utf8(fresh->error.c_str()));
         dynamic_frame = fresh;
         clock->set_target_rate(0.0);
         return;
     }
     // 命令以宿主验收帧为起点。旧命令已完成但尚未接收的帧不能抢先拨钟。
-    if (fresh->window_id != dynamic_window || fresh->works_revision!=dynamic_water->works()->revision) return;
+    const auto works=dynamic_water->works();
+    if (fresh->window_id != dynamic_window || fresh->works_revision!=works->revision) return;
     if (fresh != dynamic_frame) {
         const double previous = dynamic_frame ? dynamic_frame->sim_time_s : 0.0;
         const double accepted = fresh->sim_time_s-previous;
@@ -530,6 +533,7 @@ void GroupWorld::_physics_process(double /*delta*/) {
         const double rate = target == fresh->target_rate ? fresh->actual_rate : 0.0;
         if (accepted < 0.0 || (accepted > 0.0 && !clock->advance_external(accepted,rate))) return;
         dynamic_frame = fresh;
+        refresh_dynamic_water_view(*works);
     }
     if (target > 0.0) dynamic_water->request_advance_wall_dt(wall);
 }
@@ -542,6 +546,10 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["requested_window"] = int64_t(dynamic_window);
     d["island"] = dynamic_island;
     d["last_work_error"] = dynamic_work_error;
+    d["dynamic_shading_tracked"] = dynamic_draw.water_material.is_valid() &&
+        std::find(shaded.begin(),shaded.end(),dynamic_draw.water_material)!=shaded.end();
+    if (body_water_material.is_valid()) d["static_water_clip"]=body_water_material->get_shader_parameter("dynamic_water_clip");
+    if (far_water_material.is_valid()) d["static_far_clip"]=far_water_material->get_shader_parameter("dynamic_water_clip");
     const auto *clock = WorldClock::get_singleton();
     d["target_rate"] = clock ? clock->get_target_rate() : 0.0;
     d["actual_rate"] = clock ? clock->get_actual_rate() : 0.0;
@@ -744,6 +752,7 @@ Dictionary GroupWorld::get_dynamic_water_works() const {
 
 void GroupWorld::stop_watersheds() {
     if (dynamic_water) {
+        clear_dynamic_water_view();
         dynamic_water->stop();
         dynamic_water.reset();
         dynamic_frame.reset();

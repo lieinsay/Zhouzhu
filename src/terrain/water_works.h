@@ -24,6 +24,7 @@ struct TemporaryDam {
     double x = 0, z = 0, yaw_rad = 0, length_m = 0, thickness_m = 2;
     double crest_y_m = 0, gate_open = 0, gate_width_m = 0;
     std::optional<double> gate_sill_y_m;
+    double gate_height(double natural_y) const;
     void validate(const Grid &grid, const std::vector<uint8_t> &land, const TemporaryDam *previous = nullptr) const;
 };
 

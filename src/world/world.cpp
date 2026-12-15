@@ -499,10 +499,12 @@ void GroupWorld::install() {
         if (shader.is_valid()) {
             body_water_material.instantiate();
             body_water_material->set_shader(shader);
+            body_water_material->set_shader_parameter("dynamic_water_clip",dynamic_draw.clip);
             const Ref<Shader> far_shader=ResourceLoader::get_singleton()->load("res://shaders/island_water_far.gdshader");
             if (far_shader.is_valid()) {
                 far_water_material.instantiate();
                 far_water_material->set_shader(far_shader);
+                far_water_material->set_shader_parameter("dynamic_water_clip",dynamic_draw.clip);
             }
         } else {
             ERR_PRINT(String::utf8("无法加载岛体水面着色器 ")+ISLAND_WATER_SHADER);
@@ -1143,9 +1145,16 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
         source_box.size.y+=30.f;
         box=draw_river || draw_lake ? box.merge(source_box) : source_box;
     }
+    // 隐藏判定用原始几何范围，不能用含岸边和行星下弯余量的剔除盒。
+    const AABB footprint=mesh->get_aabb();
     mesh->set_custom_aabb(box);
+    const auto update_clip=[&](Node3D *view) {
+        if (draw_body && !draw_lake && !draw_river) view->set_meta("body_footprint",footprint);
+        if (dynamic_draw.window) clip_river_node(view);
+    };
     if (old!=river_nodes.end() && old->second) {
         Object::cast_to<MeshInstance3D>(old->second)->set_mesh(mesh);
+        update_clip(old->second);
         old->second->set_meta("near_water_only",false);
         old->second->set_meta("water_lod",m.body_lod);
         old->second->set_meta("water_revision",int64_t(m.water_revision));
@@ -1161,6 +1170,7 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
     view->set_meta("water_revision",int64_t(m.water_revision));
     view->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
     view->set_position(Vector3(real_t(m.origin_x), 0, real_t(m.origin_z)));
+    update_clip(view);
     add_child(view);
     river_nodes[m.key.packed()] = view;
 }

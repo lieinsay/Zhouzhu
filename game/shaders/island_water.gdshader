@@ -11,6 +11,8 @@ render_mode blend_mix, cull_back, depth_draw_always, specular_schlick_ggx;
 
 uniform vec3 ice_color : source_color = vec3(0.80, 0.87, 0.92);
 uniform float ice_small_depth = 1.2;
+// 仅本群静态水材质在动态窗口发布后启用，动态材质及旧场景保持空框。
+uniform vec4 dynamic_water_clip = vec4(0.0, 0.0, -1.0, -1.0);
 
 varying float v_ice;
 varying vec2 v_world;
@@ -60,6 +62,8 @@ vec2 wind_waves(vec2 p, vec2 axis, float pixel) {
 }
 
 void fragment() {
+	if (dynamic_water_clip.z > dynamic_water_clip.x && all(greaterThanEqual(v_world, dynamic_water_clip.xy))
+			&& all(lessThan(v_world, dynamic_water_clip.zw))) discard;
 	vec2 footprint = fwidth(v_world);
 	float pixel = max(footprint.x, footprint.y);
 	float gap;
