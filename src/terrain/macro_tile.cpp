@@ -75,7 +75,7 @@ MacroTerrain MacroTerrain::island(std::shared_ptr<const IslandBodySnapshot> open
     return {bed,std::move(input),[opening](double x,double z,const DynamicBedSample &b) {
         const auto sf = opening->body->sample_surface(x,z);
         return island_body_water_at(*opening,x,z,sf,b.bed_y).depth;
-    }};
+    },{},opening};
 }
 
 MacroCurve::MacroCurve(const StorageCurve &curve) {

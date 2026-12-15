@@ -88,7 +88,8 @@ func measure(rate: float) -> void:
 	check(report.snapshots - count >= 8 and progressed > 0.0 and s.target_rate == rate and
 		s.actual_rate > 0.0 and is_finite(s.actual_rate) and s.actual_rate == clock.get_actual_rate(),
 		"未获得指定倍率的连续动态快照")
-	check(s.injected_m3 > first.injected_m3 and s.boundary_out_m3 >= first.boundary_out_m3, "供水或开放边界账未接续")
+	check(s.injected_m3 > first.injected_m3 and s.boundary_out_m3 >= first.boundary_out_m3 and
+		s.boundary_out_m3 == s.rim_outflow_m3, "供水或岛缘外排账未接续")
 	report.rates.append({"target": rate, "wall_s": wall, "accepted_s": progressed,
 		"observed_rate": progressed / wall, "actual_rate": s.actual_rate, "revision": s.revision,
 		"published_frames": report.snapshots - count, "clock_s": clock.get_seconds(), "sim_time_s": s.sim_time_s})
@@ -187,7 +188,8 @@ func verify_dynamic(review: Node) -> void:
 	await pause_probe()
 	report.final = world.get_dynamic_water_stats()
 	report.final_query = world.get_river_at(probe.x, probe.z)
-	check(report.final.boundary_out_m3 > 0 and report.final.hydro_supply_m3 > 0, "真实进出水没有入账")
+	check(report.final.reflux_out_m3 > 0 and report.final.reflux_in_m3 > 0 and
+		report.final.hydro_supply_m3 > 0, "粗细双向交换或天然供水没有入账")
 	# 在停钟状态走 Alt 切站的实际落点预读和瞬移路径，不接收迟到的时间。
 	var old_window: int = report.final.window_id
 	review.request_station(1)

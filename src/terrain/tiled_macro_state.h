@@ -1,0 +1,170 @@
+#pragma once
+
+#include "tiled_macro_water.h"
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+namespace swe {
+namespace tiled {
+constexpr Side sides[] = {Side::west,Side::east,Side::north,Side::south};
+constexpr double gravity = Grid{}.gravity_m_s2, cfl = Grid{}.cfl;
+constexpr double cell_m = HydraulicTable::coarse_m, dx = HydraulicTable::fine_m;
+constexpr int cells = MacroTile::cells, n = MacroTile::sites;
+constexpr double span = n*dx;
+
+struct Motion {
+    double qx = 0.0, qz = 0.0, ax = 0.0, az = 0.0;
+    double vx() const { return ax > 0 ? qx/ax : 0.0; }
+    double vz() const { return az > 0 ? qz/az : 0.0; }
+    void add(bool x,double q,double a) {
+        (x ? qx : qz) += q;
+        (x ? ax : az) += a;
+    }
+};
+
+struct Zone {
+    const MacroZone *bed;
+    double volume;
+    MacroCurve::Level level;
+    Motion velocity;
+    std::vector<size_t> incident;
+    TileKey key;
+    bool listed = false, opened = false, fine = false, awake = true;
+    double signal_m = 0.0, distance_m = 0.0;
+    double available = 0.0, wet_area = 0.0, stage = 0.0;
+    double supply = 0.0, pump = 0.0;
+    double stiffness = 0.0, demand = 0.0, scale = 1.0, next = 0.0;
+};
+
+struct Block {
+    const MacroTile *tile;
+    std::vector<Zone> zones;
+    std::array<double,4> sills;
+    std::bitset<cells*cells> owned_by_fine;
+    explicit Block(const MacroTile &t) : tile(&t) {
+        zones.reserve(t.zones().size());
+        for (const auto &z : t.zones()) zones.push_back({&z,z.initial_m3,z.storage.level(z.initial_m3)});
+        sills.fill(std::numeric_limits<double>::infinity());
+        for (const auto &f : t.fronts()) sills[size_t(f.side)] = std::min(sills[size_t(f.side)],f.sill_m);
+    }
+};
+
+struct Face {
+    const HydraulicLink *link;
+    Zone *a, *b;
+    double q = 0.0;
+    double held_a = 0.0, held_b = 0.0; // 槛下不可用库存
+    size_t outlet = 0;
+    bool listed = false;
+    FaceProperty p;
+    double trial = 0.0, head = 0.0;
+};
+
+struct Totals {
+    double initial = 0.0, current = 0.0, hydro = 0.0, artificial = 0.0, pump = 0.0, rim = 0.0, reflux = 0.0;
+};
+} // namespace tiled
+
+struct TiledPatch {
+    using Zone = tiled::Zone;
+    struct Contact {
+        size_t iface, begin, end;
+        ExchangePort *port;
+        Zone *outer;
+        int inside;
+        double area;
+    };
+    struct Interior { size_t face; int site; };
+    struct Rim {
+        size_t face, first, end;
+        int site;
+        const ExchangePort *port;
+        double volume;
+    };
+    struct Part { size_t index; double fraction; };
+    Grid grid;
+    std::unique_ptr<Solver> solver;
+    std::vector<Zone *> sites; // 只在精细窗中常驻，逐格指向唯一的交回分区
+    std::vector<double> natural_y;
+    std::vector<uint8_t> land;
+    std::vector<Part> parts;
+    std::vector<Source> sources;
+    WaterWorkForcing forcing;
+    ExchangeBoundary boundary;
+    std::vector<Contact> contacts;
+    std::vector<Zone *> neighbors;
+    std::vector<Interior> interior;
+    std::vector<Rim> rims;
+    std::shared_ptr<const WaterWorks> works;
+    size_t natural_count = 0;
+    double supply_area = 0.0, hydro = 0.0, artificial = 0.0, roundoff = 0.0;
+    int index(double x,double z) const;
+    void map_supply(const MacroTerrain &terrain);
+    void add(double x,double z,double flow);
+    void subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,std::vector<tiled::Face> &faces,
+                  std::vector<TileInterface> &interfaces,std::vector<RimOutlet> &outlets,
+                  MacroBudget &next,tiled::Totals &sums);
+};
+
+struct TiledMacroWater::Domain {
+    using Block = tiled::Block;
+    using Face = tiled::Face;
+    using Totals = tiled::Totals;
+    using Zone = tiled::Zone;
+    MacroTileCache cache;
+    JobPool &pool;
+    std::unique_ptr<TiledPatch> patch;
+    std::vector<TileKey> order;
+    bool sparse = false;
+    void bind();
+    void return_water();
+    void activate(double west,double north);
+    void seed(Zone &z);
+    void reconcile(double fine);
+    double horizon;
+    MacroBudget audit;
+    Totals correction;
+    // map 节点和已接管表不迁移。分区数组只在建块时一次分配，面只借用这些稳定地址。
+    std::map<TileKey,Block> blocks;
+    std::map<std::pair<TileKey,bool>,std::vector<HydraulicLink>> seams;
+    std::vector<Face> faces;
+    std::vector<Zone *> active;
+    std::vector<size_t> watched;
+    std::vector<Face *> wet_faces; // 仅单步内有效，接纳新块后重新收集
+    std::vector<RimOutlet> outlets;
+    std::vector<TileInterface> interfaces;
+
+    Domain(MacroTerrain t,JobPool &p,size_t bytes,double seconds,unsigned limit)
+        : cache(std::move(t),p,bytes,limit),pool(p),horizon(seconds) {
+        if (!(seconds >= 0.0 && std::isfinite(seconds))) throw std::invalid_argument("SWE: invalid lookahead");
+    }
+
+    // 一个初始无水、无源且从未受水的洼地不可能主动越槛。只在接触湿面时
+    // 将它加入步长及库存结算；首次接水即展开全部相邻面，不能延后下一步传播。
+    void include(Zone &z) {
+        if (z.listed) return;
+        active.push_back(&z);
+        z.listed = true;
+    }
+    void watch(size_t index) {
+        if (faces[index].listed) return;
+        watched.push_back(index);
+        faces[index].listed = true;
+    }
+    void open(Zone &z) {
+        if (z.opened) return;
+        include(z);
+        for (size_t i : z.incident) watch(i);
+        z.opened = true;
+    }
+    void connect(Block &left,Block &right,const std::vector<HydraulicLink> &links);
+    void load(TileKey key);
+    MacroStep prepare(const std::vector<WaterPoint> &points,const std::vector<WaterRegion> &regions);
+    void sources(const std::vector<WaterPoint> &points,const std::vector<WaterRegion> &regions);
+    void prefetch(double dt);
+    double advance(double limit);
+    void commit(double dt,MacroBudget next,Totals sums);
+};
+
+} // namespace swe

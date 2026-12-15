@@ -271,7 +271,8 @@ func verify_window_and_list() -> void:
 	press(panel,"MoveWindow")
 	var moved := await settled()
 	check(moved.window_id != s.window_id and moved.sim_time_s == t and
-		absf(moved.west_m+span/2-remote.x) <= 1.0 and absf(moved.north_m+span/2-remote.y) <= 1.0,
+		fmod(moved.west_m,32.0)==0.0 and fmod(moved.north_m,32.0)==0.0 and
+		absf(moved.west_m+span/2-remote.x) <= 16.0 and absf(moved.north_m+span/2-remote.y) <= 16.0,
 		"活跃窗未对齐新位置")
 	position_player(origin)
 	press(panel,"MoveWindow")

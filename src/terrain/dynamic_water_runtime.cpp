@@ -25,139 +25,49 @@ int cell_at(const Grid &g, double x, double z) {
     return int(j)*g.columns + int(i);
 }
 
-Grid open_grid(double west, double north) {
-    Grid g{side,side,dx,west,north};
-    g.west = g.east = g.north = g.south = Boundary::open;
-    return g;
-}
-
-// A0 母格是以控制点为中心的面积单元。先按实际相交面积确定本窗口份额，
-// 再把这份水按同一批面积分给 SWE 格。海岸外不分配，不将剩余面积回灌到陆地。
-struct SupplyMap {
-    struct Part { size_t index; double fraction; };
-    std::vector<Part> parts;
-    std::vector<Source> sources;
-    double area_m2 = 0.0;
-
-    SupplyMap(const isl::HydroInput &input, const Solver &solver) {
-        const auto &g = input.grid();
-        const double west = solver.grid().west_m, north = solver.grid().north_m;
-        for (size_t i = 0; i < input.cells().size(); ++i) {
-            const auto &cell = input.cells()[i];
-            const int col = int(cell.grid % g.cols), row = int(cell.grid / g.cols);
-            const double x0 = g.x0_m + (col - 0.5)*g.spacing_m - west;
-            const double z0 = g.z0_m + (row - 0.5)*g.spacing_m - north;
-            const double x1 = g.x0_m + (col + 0.5)*g.spacing_m - west;
-            const double z1 = g.z0_m + (row + 0.5)*g.spacing_m - north;
-            if (x1 <= 0.0 || x0 >= span || z1 <= 0.0 || z0 >= span) continue;
-            Source src;
-            double covered = 0.0;
-            for (int z = int(std::max(0.0,z0)/dx); z < side && z*dx < z1; ++z) {
-                const double height = std::min((z+1)*dx,z1) - std::max(z*dx,z0);
-                for (int x = int(std::max(0.0,x0)/dx); x < side && x*dx < x1; ++x) {
-                    if (!solver.bed()[z*side+x].holds_water()) continue;
-                    const double area = height * (std::min((x+1)*dx,x1) - std::max(x*dx,x0));
-                    if (area <= 0.0) continue;
-                    covered += area;
-                    src.cells.push_back({x,z,area});
-                }
-            }
-            if (covered == 0.0) continue;
-            if (covered > cell.area_m2 * (1.0 + 1.e-10))
-                throw std::domain_error("B1: inconsistent source cell area");
-            area_m2 += covered;
-            parts.push_back({i,covered / cell.area_m2});
-            sources.push_back(std::move(src));
-        }
-        if (area_m2 > span*span + 1.e-6) throw std::domain_error("B1: overlapping supply cells");
-    }
-
-    double integrate(const isl::HydroInput &input, double t0, double t1, double duration) {
-        double supplied = 0.0;
-        for (size_t i = 0; i < parts.size(); ++i) {
-            const auto &p = parts[i];
-            const double v = input.integrate_cell(p.index,t0,t1).supply_m3() * p.fraction;
-            sources[i].flow_m3s = v / duration;
-            supplied += v;
-        }
-        return supplied;
-    }
-};
-
-struct Window {
-    uint64_t id;
-    double start_s, supply_m3 = 0.0;
-    Solver solver;
-    SupplyMap forcing;
-    std::vector<double> natural_y;
-    std::vector<uint8_t> land;
-    WaterWorkForcing artificial;
-    double artificial_in_m3 = 0;
-    double artificial_roundoff = 0;
-    std::shared_ptr<const WaterWorks> works;
-
-    Window(uint64_t generation, double time, Grid grid, const IslandBedSampler &bed,
-           const IslandBodySnapshot &natural, const isl::HydroInput &input, const DynamicWaterSnapshot *previous)
-        : id(generation), start_s(time),
-          solver(grid,bed,[&](double x, double z, const DynamicBedSample &b) {
-              if (previous) {
-                  const int k = previous->index_at(x,z);
-                  if (k >= 0) {
-                      const double h = previous->depth_m.at(k);
-                      return State{h,h*previous->vx_m_s.at(k),h*previous->vz_m_s.at(k)};
-                  }
-              }
-              const auto sf = natural.body->sample_surface(x,z);
-              const auto water = island_body_water_at(natural,x,z,sf,b.bed_y);
-              if (!water.has_source || water.depth <= 0.0) return State{};
-              const auto current = island_body_current(natural,sf,water);
-              return State{water.depth,water.depth*current.vx,water.depth*current.vz};
-          }), forcing(input,solver) {
-        natural_y.reserve(solver.bed().size());
-        land.reserve(solver.bed().size());
-        for (const auto &b : solver.bed()) {
-            natural_y.push_back(b.bed_y);
-            land.push_back(b.holds_water());
-        }
-    }
-
-    void install(const IslandBedSampler &bed, std::shared_ptr<const WaterWorks> next) {
-        WaterWorkForcing sources(*next,solver.grid(),land);
-        if (!works || next->bed_version!=works->bed_version)
-            DamBedSampler(bed,*next).apply(solver,natural_y);
-        artificial=std::move(sources);
-        works=std::move(next);
-    }
-};
-
-void capture(DynamicWaterSnapshot &s, const Window &w) {
-    const auto &solver = w.solver;
-    const size_t n = solver.cells().size();
+void capture(DynamicWaterSnapshot &s,const TiledMacroWater &water,uint64_t generation,
+             double start,const WaterWorks &works,const std::vector<double> &natural) {
+    const auto &solver = *water.fine();
+    const size_t count = solver.cells().size();
+    s.window_id = generation;
+    s.window_start_s = start;
     s.grid = solver.grid();
-    s.window_id = w.id;
-    s.window_start_s = w.start_s;
-    s.natural_bed_y = w.natural_y;
     s.bed_version = solver.terrain_version();
-    s.works_revision = w.works->revision;
-    s.source_count = w.works->sources.size();
-    s.dam_count = w.works->dams.size();
-    s.artificial_in_m3 = w.artificial_in_m3;
-    s.artificial_pump_m3 = solver.audit().pumped_m3;
-    s.bed_y.resize(n);
-    s.depth_m.resize(n);
-    s.vx_m_s.resize(n);
-    s.vz_m_s.resize(n);
-    s.land = w.land;
-    for (size_t k = 0; k < n; ++k) {
+    s.works_revision = works.revision;
+    s.source_count = works.sources.size();
+    s.dam_count = works.dams.size();
+    s.natural_bed_y = natural;
+    s.bed_y.resize(count);
+    s.depth_m.resize(count);
+    s.vx_m_s.resize(count);
+    s.vz_m_s.resize(count);
+    s.land.resize(count);
+    for (size_t k=0; k<count; ++k) {
         const auto &cell = solver.cells()[k];
         s.bed_y[k] = solver.bed()[k].bed_y;
+        s.land[k] = solver.bed()[k].holds_water();
         s.depth_m[k] = cell.h;
-        s.vx_m_s[k] = cell.h > 0.0 ? cell.hu / cell.h : 0.0;
-        s.vz_m_s[k] = cell.h > 0.0 ? cell.hv / cell.h : 0.0;
+        s.vx_m_s[k] = cell.h > 0.0 ? cell.hu/cell.h : 0.0;
+        s.vz_m_s[k] = cell.h > 0.0 ? cell.hv/cell.h : 0.0;
     }
     s.audit = solver.audit();
-    s.hydro_supply_m3 = w.supply_m3;
-    s.supply_area_m2 = w.forcing.area_m2;
+    s.hydro_supply_m3 = water.fine_hydro_supply();
+    s.artificial_in_m3 = water.fine_artificial_in();
+    s.artificial_pump_m3 = s.audit.pumped_m3;
+    s.supply_area_m2 = water.fine_supply_area();
+    s.window_exchange_m3 = 0.0;
+    for (const auto &i : water.interfaces())
+        s.window_exchange_m3 += (i.exchange.fine_on_positive_side ? 1 : -1)*i.exchange.net_m3();
+    s.macro_coupled = true;
+    s.macro = water.snapshot();
+    s.island = water.audit();
+    s.seam_max_m = water.seam_difference();
+    s.macro_tiles_loaded = water.loaded().size();
+    s.macro_cache_bytes = water.cache().stats().resident_bytes;
+    s.macro_cache_pressure = water.cache().stats().pressure;
+    s.waiting_steps = s.island.waiting_steps;
+    s.waiting_for_tiles = false;
+    s.missing_tile_count = 0;
 }
 
 } // namespace
@@ -198,7 +108,7 @@ void DynamicWaterRuntime::cancel_pending() {
 
 uint64_t DynamicWaterRuntime::set_center(double x, double z, Snapshot accepted) {
     if (!std::isfinite(x) || !std::isfinite(z)) throw std::invalid_argument("B1: invalid center");
-    const double west = std::round(x/dx)*dx - span/2, north = std::round(z/dx)*dx - span/2;
+    const double west = std::round(x/32.0)*32.0 - span/2, north = std::round(z/32.0)*32.0 - span/2;
     std::lock_guard<std::mutex> lock(control_);
     if (stopping_ || failed_) return 0;
     if (requested_ && west_ == west && north_ == north) return requested_;
@@ -378,148 +288,125 @@ void DynamicWaterRuntime::stop() {
 }
 
 void DynamicWaterRuntime::run() try {
-    JobPool swe_pool;
-    if (threads_ > 1) swe_pool.start(int(threads_),true);
-    const IslandBedSampler bed(opening_->body,version_);
-    std::unique_ptr<Window> window;
-    std::vector<State> saved_cells;
-    std::vector<Solver::Discharge> saved_faces;
+    JobPool pool;
+    pool.start(int(threads_),true);
+    TiledMacroWater water(MacroTerrain::island(opening_,input_,version_),pool,384ull<<20);
     std::shared_ptr<DynamicWaterSnapshot> buffers[2];
+    Snapshot last;
+    std::vector<double> natural;
     uint64_t revision = 0, rate_epoch = 0;
     auto rate_start = Clock::now();
-    double rate_sim = 0.0;
-    const auto &id = input_->identity();
-    const double opening_s = id.start_day*input_->day_seconds + id.start_seconds;
-
+    double rate_sim = 0.0, start = 0.0, total_ms = 0.0;
+    bool waiting = false;
     for (;;) {
         std::unique_lock<std::mutex> lock(control_);
         changed_.wait(lock,[&] {
-            return stopping_ || requested_ != ready_ || applied_!=works_->revision ||
+            return stopping_ || requested_ != ready_ || applied_ != works_->revision ||
                 (ready_ && !paused_ && rate_ > 0.0 && (pending_s_ >= 1.e-8 || sync_until_ > sim_time_));
         });
         if (stopping_) return;
         const uint64_t epoch = epoch_, generation = requested_;
         const bool relocating = ready_ != generation;
         const auto works = works_;
-        const bool editing = !relocating && applied_!=works->revision;
-        // 工作线程可能比已停钟的宿主多完成一帧。新区与重叠水柱都从同一验收时刻接管。
+        const bool editing = !relocating && applied_ != works->revision;
         const auto from = relocating ? relocate_from_ : edit_from_;
-        const double now = from ? from->sim_time_s : sim_time_;
         const double west = west_, north = north_;
-        const double dt = (relocating || editing) ? 0.0 :
-            std::min(max_batch_s,sync_until_ ? sync_until_ - now : pending_s_);
-        if (!sync_until_) pending_s_ -= dt;
+        const double limit = std::min(max_batch_s,sync_until_ ? sync_until_-sim_time_ : pending_s_);
         lock.unlock();
 
-        auto &buffer = buffers[revision % 2];
-        // 外部仍持有旧帧时绝不就地改写。常态轮换两个缓冲，慢读者按需延长旧帧寿命。
-        if (!buffer || buffer.use_count() != 1) buffer = std::make_shared<DynamicWaterSnapshot>();
-        // 旧窗口和临时天然水情要在释放控制锁之后析构。
-        std::unique_ptr<Window> next;
-        std::shared_ptr<const IslandBodySnapshot> natural;
-        const double end = now + dt;
+        // 以宿主真正接收的整帧为起点，不能只回退精细水深而保留超前的宏观流量。
+        if (from && from->macro_coupled && last && (from->revision != last->revision ||
+                (waiting && water.loaded().size()!=from->macro_tiles_loaded))) {
+            water.restore(from->macro);
+            total_ms = from->coupled_total_ms;
+            start = from->window_start_s;
+            natural = from->natural_bed_y;
+            last = from;
+        }
+        const auto begin = Clock::now();
+        MacroStep step;
+        if (relocating) step = water.prepare_window(west,north);
+        else if (!editing) step = water.step(limit);
+        if (step.waiting_for_tiles) {
+            // 发布状态而不更改已接收的图像、版本或时间。停钟、编辑、移窗可随时打断等待。
+            auto previous = poll_snapshot();
+            if (!previous || !previous->waiting_for_tiles || previous->missing_tile_count != step.missing.size() ||
+                    previous->macro_cache_bytes != water.cache().stats().resident_bytes) {
+                auto status = last ? std::make_shared<DynamicWaterSnapshot>(*last) :
+                                     std::make_shared<DynamicWaterSnapshot>();
+                status->waiting_for_tiles = true;
+                status->missing_tile_count = step.missing.size();
+                status->waiting_steps = water.audit().waiting_steps;
+                status->macro_cache_bytes = water.cache().stats().resident_bytes;
+                status->macro_cache_pressure = water.cache().stats().pressure;
+                status->actual_rate = 0.0;
+                lock.lock();
+                if (stopping_) return;
+                if (epoch_ == epoch) std::atomic_store_explicit(&published_,Snapshot(status),std::memory_order_release);
+            } else lock.lock();
+            waiting = true;
+            changed_.wait_for(lock,std::chrono::milliseconds(3),[&]{ return stopping_ || epoch_!=epoch; });
+            continue;
+        }
         if (relocating) {
-            natural = now == 0.0 ? opening_ :
-                solve_island_body_snapshot(opening_->body,weather_,opening_->calendar_day+now/input_->day_seconds);
-            next = std::make_unique<Window>(generation,now,open_grid(west,north),bed,*natural,*input_,from.get());
-            next->install(bed,works);
-            capture(*buffer,*next);
-            lock.lock();
-            if (stopping_) return;
-            if (requested_ != generation) {
-                lock.unlock();
-                continue;
+            water.activate(west,north);
+            natural.clear();
+            for (const auto &b : water.fine()->bed()) natural.push_back(b.bed_y);
+            start = water.audit().elapsed_s;
+        }
+        if (relocating || editing) water.install(*works);
+        const auto &a = water.audit();
+        const auto &f = water.fine()->audit();
+        const double step_ms = step.dt>0.0 ? std::chrono::duration<double,std::milli>(Clock::now()-begin).count() : 0.0;
+        if (a.nan_inf_events || a.negative_volume_events || a.clamped_volume_m3 != 0.0 ||
+                a.residual_m3() > 1.e-8*std::max(1.0,a.initial_m3+a.hydro_supply_m3+a.artificial_in_m3+
+                                                a.pumped_m3+a.rim_outflow_m3) ||
+                std::abs(f.injected_m3-(water.fine_hydro_supply()+water.fine_artificial_in())) > 1.e-8)
+            throw std::domain_error("C2: supply or conservation mismatch");
+
+        auto &buffer = buffers[revision%2];
+        if (!buffer || buffer.use_count()!=1) buffer = std::make_shared<DynamicWaterSnapshot>();
+        capture(*buffer,water,generation,start,*works,natural);
+        lock.lock();
+        if (stopping_) return;
+        if (requested_!=generation || works_!=works || (step.dt>0.0 && epoch_!=epoch)) {
+            lock.unlock();
+            if (last) {
+                water.restore(last->macro);
+                natural = last->natural_bed_y;
+                start = last->window_start_s;
             }
-            window.swap(next);
+            continue;
+        }
+        if (relocating) {
             ready_ = generation;
             relocate_from_.reset();
-            rate_start = Clock::now();
-            rate_sim = now;
-            rate_epoch = epoch_;
-            buffer->actual_rate = buffer->last_step_ms = 0.0;
-        } else if (editing) {
-            auto &solver=window->solver;
-            // 若工作线程比停钟帧超前，回到宿主已验收的水柱和三笔账，再应用整份登记表。
-            if (from->audit.steps!=solver.audit_.steps) {
-                for (size_t i=0;i<solver.cells_.size();++i) {
-                    const double h=from->depth_m[i];
-                    solver.cells_[i]={h,h*from->vx_m_s[i],h*from->vz_m_s[i]};
-                }
-                solver.audit_=from->audit;
-                std::fill(solver.discharges_.begin(),solver.discharges_.end(),Solver::Discharge{});
-                window->supply_m3=from->hydro_supply_m3;
-                window->artificial_in_m3=from->artificial_in_m3;
-                window->artificial_roundoff=0;
-            }
-            window->install(bed,works);
-            capture(*buffer,*window);
-            lock.lock();
-            if (stopping_) return;
-            if (requested_!=generation || works!=works_) continue;
-            edit_from_.reset();
-            buffer->actual_rate=buffer->last_step_ms=0.;
-        } else {
-            auto &solver = window->solver;
-            const Audit before = solver.audit();
-            saved_cells = solver.cells_;
-            saved_faces = solver.discharges_;
-            const double supply_before = window->supply_m3;
-            const double artificial_before = window->artificial_in_m3;
-            const double roundoff_before = window->artificial_roundoff;
-            // 将每笔精确区间积分作为本批常值通量，所有 CFL 步共享同一物理区间。
-            // 只有完整走完区间才发布，不按预测步或线程数重复积分。
-            const double added = window->forcing.integrate(*input_,opening_s+now,opening_s+end,dt);
-            const double until = before.elapsed_s + dt;
-            if (!(until > before.elapsed_s && end > now)) throw std::domain_error("B1: time resolution exhausted");
-            while (solver.audit().elapsed_s < until) {
-                const auto step_start = Clock::now();
-                const double t=now+(solver.audit().elapsed_s-before.elapsed_s);
-                double injected=0;
-                window->artificial.step(solver,t,until-solver.audit().elapsed_s,window->forcing.sources,
-                                        threads_ > 1 ? &swe_pool : nullptr,injected);
-                accumulate_volume(window->artificial_in_m3,window->artificial_roundoff,injected);
-                buffer->last_step_ms = std::chrono::duration<double,std::milli>(Clock::now()-step_start).count();
-                std::lock_guard<std::mutex> check(control_);
-                if (stopping_ || epoch != epoch_) break;
-            }
-            window->supply_m3 += added;
-            capture(*buffer,*window);
-            lock.lock();
-            if (stopping_) return;
-            if (epoch != epoch_) {
-                // 停钟、换挡、换窗期间在途的结果不可越过控制边界。
-                solver.cells_.swap(saved_cells);
-                solver.discharges_.swap(saved_faces);
-                solver.audit_ = before;
-                window->supply_m3 = supply_before;
-                window->artificial_in_m3 = artificial_before;
-                window->artificial_roundoff = roundoff_before;
-                continue;
-            }
-            const auto &a = buffer->audit;
-            if (a.nan_inf_events || a.negative_depth_events || a.clamped_volume_m3 != 0.0 ||
-                a.residual_m3() > 1.e-8*std::max(1.0,a.initial_m3+a.injected_m3+a.out_m3()) ||
-                std::abs(a.injected_m3-(window->supply_m3+window->artificial_in_m3)) > 1.e-8)
-                throw std::domain_error("B1: water supply or conservation mismatch");
-            if (rate_epoch != epoch) {
-                rate_start = rate_changed_;
-                rate_sim = now;
-                rate_epoch = epoch;
-            }
-            const auto finished = Clock::now();
-            const double elapsed = std::chrono::duration<double>(finished-rate_start).count();
-            buffer->actual_rate = elapsed > 0.0 ? (end-rate_sim)/elapsed : 0.0;
-            if (elapsed >= 0.5) {
-                rate_start = finished;
-                rate_sim = end;
-            }
         }
+        edit_from_.reset();
+        if (rate_epoch!=epoch || relocating || editing || waiting) {
+            rate_start = waiting || relocating || editing ? begin : rate_changed_;
+            rate_sim = a.elapsed_s-step.dt;
+            rate_epoch = epoch;
+        }
+        waiting = false;
+        const auto finished = Clock::now();
+        const double elapsed = std::chrono::duration<double>(finished-rate_start).count();
+        buffer->actual_rate = step.dt>0.0 && elapsed>0.0 ? (a.elapsed_s-rate_sim)/elapsed : 0.0;
+        if (elapsed>=0.5 || relocating || editing) {
+            rate_start = finished;
+            rate_sim = a.elapsed_s;
+        }
+        if (step.dt>0.0 && !sync_until_) pending_s_ = std::max(0.0,pending_s_-step.dt);
+        total_ms += step_ms;
+        buffer->coupled_total_ms = total_ms;
+        buffer->last_step_ms = buffer->coupled_step_ms = step_ms;
         buffer->revision = ++revision;
-        applied_=works->revision;
-        buffer->sim_time_s = sim_time_ = end;
-        buffer->calendar_day = opening_->calendar_day + end/input_->day_seconds;
+        applied_ = works->revision;
+        buffer->sim_time_s = sim_time_ = a.elapsed_s;
+        buffer->calendar_day = opening_->calendar_day+sim_time_/input_->day_seconds;
         buffer->target_rate = paused_ ? 0.0 : rate_;
-        std::atomic_store_explicit(&published_,Snapshot(buffer),std::memory_order_release);
+        last = buffer;
+        std::atomic_store_explicit(&published_,last,std::memory_order_release);
         if (sync_until_ && sim_time_ >= sync_until_) sync_until_ = 0.0;
         lock.unlock();
         changed_.notify_all();

@@ -56,7 +56,7 @@ public:
     WaterWorkForcing() = default;
     WaterWorkForcing(const WaterWorks &works, const Grid &g, const std::vector<uint8_t> &land);
     double step(Solver &solver, double time_s, double limit, const std::vector<Source> &natural,
-                JobPool *pool, double &artificial_in_m3);
+                JobPool *pool, double &artificial_in_m3, ExchangeBoundary *boundary = nullptr);
 private:
     struct Entry { WaterWorkSource source; double fraction; };
     std::vector<Entry> entries_;

@@ -385,6 +385,8 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
                         f.normal_right *= scale;
                     }
                     port->rates[stage] = sign * f.water * dx;
+                } else if (port) {
+                    port->rates[stage] = (left ? f.water : -f.water)*dx;
                 }
                 auto add = [&](int k, double sign, double normal) {
                     auto &d = changes_[k];
@@ -566,7 +568,9 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
     next.boundary_out_m3 += 0.5 * (escape0 + escape1) * dt;
     if (boundary) for (auto *side : {&boundary->west, &boundary->east, &boundary->north, &boundary->south})
         for (auto &port : *side) {
-            port.volume_m3 = 0.5 * (port.rates[0] + port.rates[1]) * dt;
+            const double v = 0.5 * (port.rates[0] + port.rates[1]) * dt;
+            port.volume_m3 = port.bed.holds_water() ? v : 0.0;
+            port.rim_m3 = port.bed.holds_water() ? 0.0 : v;
             next.exchange_m3 += port.volume_m3;
         }
     next.current_m3 = volume(next_, sections_, area);

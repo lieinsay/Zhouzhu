@@ -2,6 +2,7 @@
 
 #include "macro_tile_cache.h"
 #include "macro_water.h"
+#include "water_works.h"
 
 namespace swe {
 
@@ -10,6 +11,8 @@ struct MacroBudget {
     double hydro_supply_m3 = 0.0, artificial_in_m3 = 0.0, pumped_m3 = 0.0, rim_outflow_m3 = 0.0;
     double elapsed_s = 0.0, clamped_volume_m3 = 0.0;
     uint64_t steps = 0, negative_volume_events = 0, nan_inf_events = 0, waiting_steps = 0;
+    double macro_current_m3 = 0.0, fine_current_m3 = 0.0, reflux_net_m3 = 0.0;
+    double reflux_in_m3 = 0.0, reflux_out_m3 = 0.0; // 以流入精细窗为正
     double residual_m3() const;
 };
 
@@ -40,6 +43,12 @@ struct TileInterface {
     Reflux exchange;
 };
 
+struct MacroFrame {
+    struct State;
+    std::shared_ptr<const State> state;
+    std::optional<MacroReading> read(double x,double z) const;
+};
+
 class TiledMacroWater {
 public:
     TiledMacroWater(MacroTerrain terrain, JobPool &pool, size_t budget_bytes,
@@ -49,6 +58,19 @@ public:
     TiledMacroWater &operator=(const TiledMacroWater &) = delete;
 
     void load(TileKey key);
+    // prepare_window 仅调度并收取周边表，不改变现有所有权；可在停钟时反复调用。
+    MacroStep prepare_window(double west,double north);
+    void activate(double west,double north);
+    void sleep();
+    const Solver *fine() const;
+    void install(const WaterWorks &works);
+    double fine_supply_area() const;
+    double fine_hydro_supply() const;
+    double fine_artificial_in() const;
+    double seam_difference() const;
+    // 同一窗口的不可变发布帧。仅宿主驳回在途进度时回到最后接受的时间点。
+    MacroFrame snapshot() const;
+    void restore(const MacroFrame &frame);
     MacroStep step(double max_dt_s, const std::vector<WaterPoint> &points = {},
                    const std::vector<WaterRegion> &regions = {});
     const MacroBudget &audit() const;

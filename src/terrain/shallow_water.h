@@ -58,6 +58,7 @@ struct ExchangePort {
     double max_in_m3s = 0.0;
     double volume_m3 = 0.0;
     double rates[2]{};
+    double rim_m3 = 0.0; // 外侧为云海或贯穿洞时，只记外排，不进入 Reflux
 };
 
 struct ExchangeBoundary {
@@ -124,6 +125,8 @@ public:
 
 private:
     friend class MacroWater; // 宏步回滚仅保存已发布的水柱、面通量与审计账
+    friend class TiledMacroWater;
+    friend struct TiledPatch;
     friend class DynamicWaterRuntime; // 换站或停钟使在途批次失效时恢复上个已发布步
     friend class DamBedSampler; // 仅替换有效床高与版本，不重建水柱或审计账
     struct Change {

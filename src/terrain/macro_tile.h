@@ -31,6 +31,7 @@ struct MacroTerrain {
     std::function<double(double,double,const DynamicBedSample &)> initial_depth;
     // 默认全部已接管陆地。区域产流试验可只指定降水/产流足迹，不裁剪床面、初态或交换。
     std::set<TileKey> supply_tiles;
+    std::shared_ptr<const IslandBodySnapshot> opening; // 只在零时刻恢复天然流向
     static MacroTerrain island(std::shared_ptr<const IslandBodySnapshot> opening,
                                std::shared_ptr<const skyisle::island::HydroInput> input, uint64_t version);
 };

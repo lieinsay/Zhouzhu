@@ -1,0 +1,436 @@
+#include "tiled_macro_state.h"
+#include "island_body_view.h"
+#include "skyisle/island/hydro_input.hpp"
+
+namespace swe {
+using namespace tiled;
+
+namespace {
+std::set<TileKey> footprint(double west,double north) {
+    if (std::fmod(west,cell_m) != 0.0 || std::fmod(north,cell_m) != 0.0)
+        throw std::invalid_argument("SWE: fine window must align to 32 m");
+    std::set<TileKey> keys;
+    // 窗内格心及四条外侧条带。角点不参与 HLL 通量。
+    for (int j = -1; j <= cells; ++j) for (int i = -1; i <= cells; ++i) {
+        if ((i < 0 || i == cells) && (j < 0 || j == cells)) continue;
+        keys.insert(TileKey::at(west+cell_m*(i+0.5),north+cell_m*(j+0.5)));
+    }
+    return keys;
+}
+
+int local_site(const TiledPatch &p,TileKey key,int k) {
+    return p.index(key.west()+dx*(k%n+0.5),key.north()+dx*(k/n+0.5));
+}
+} // namespace
+
+int TiledPatch::index(double x,double z) const {
+    const double i = (x-grid.west_m)/dx, j = (z-grid.north_m)/dx;
+    return i>=0 && i<n && j>=0 && j<n ? int(j)*n+int(i) : -1;
+}
+
+void TiledPatch::add(double x,double z,double flow) {
+    const int k = index(x,z);
+    sources.push_back({flow,{{k%n,k/n}}});
+}
+
+// A0 同一有效陆地面积，切到精细侧之后按相交面积分配到 2 m 单元。
+void TiledPatch::map_supply(const MacroTerrain &terrain) {
+    if (!terrain.hydro) return;
+    const auto &input = *terrain.hydro;
+    const auto &g = input.grid();
+    const double west = solver->grid().west_m, north = solver->grid().north_m;
+    for (size_t i = 0; i < input.cells().size(); ++i) {
+        const auto &cell = input.cells()[i];
+        const int col = int(cell.grid % g.cols), row = int(cell.grid / g.cols);
+        const double x0 = g.x0_m + (col - 0.5)*g.spacing_m - west;
+        const double z0 = g.z0_m + (row - 0.5)*g.spacing_m - north;
+        const double x1 = g.x0_m + (col + 0.5)*g.spacing_m - west;
+        const double z1 = g.z0_m + (row + 0.5)*g.spacing_m - north;
+        if (x1 <= 0.0 || x0 >= span || z1 <= 0.0 || z0 >= span) continue;
+        Source src;
+        double covered = 0.0;
+        for (int z = int(std::max(0.0,z0)/dx); z < n && z*dx < z1; ++z) {
+            const double height = std::min((z+1)*dx,z1) - std::max(z*dx,z0);
+            for (int x = int(std::max(0.0,x0)/dx); x < n && x*dx < x1; ++x) {
+                if (!terrain.supply_tiles.empty() && !terrain.supply_tiles.count(
+                        TileKey::at(west+dx*(x+0.5),north+dx*(z+0.5)))) continue;
+                if (!solver->bed()[z*n+x].holds_water()) continue;
+                const double area = height * (std::min((x+1)*dx,x1) - std::max(x*dx,x0));
+                if (area <= 0.0) continue;
+                covered += area;
+                src.cells.push_back({x,z,area});
+            }
+        }
+        if (covered == 0.0) continue;
+        if (covered > cell.area_m2 * (1.0 + 1.e-10))
+            throw std::domain_error("C2: inconsistent source cell area");
+        supply_area += covered;
+        parts.push_back({i,covered / cell.area_m2});
+        sources.push_back(std::move(src));
+    }
+    if (supply_area > span*span + 1.e-6) throw std::domain_error("C2: overlapping supply cells");
+    natural_count = sources.size();
+}
+
+MacroStep TiledMacroWater::prepare_window(double west,double north) {
+    auto &d = *domain_;
+    d.cache.poll();
+    MacroStep result;
+    for (auto key : footprint(west,north)) {
+        d.cache.request(key,true);
+        if (!d.cache.find(key)) result.missing.push_back(key);
+    }
+    if (!result.missing.empty()) {
+        result.waiting_for_tiles = true;
+        ++d.audit.waiting_steps;
+    }
+    return result;
+}
+
+void TiledMacroWater::Domain::seed(Zone &z) {
+    z.awake = true;
+    open(z);
+}
+
+void TiledMacroWater::Domain::reconcile(double fine) {
+    double total = 0.0, error = 0.0;
+    for (const auto *z : active) {
+        if (z->fine && z->volume != 0.0) throw std::logic_error("SWE: overlapping ownership");
+        accumulate_volume(total,error,z->volume);
+    }
+    const double current = total+fine;
+    if (!std::isfinite(current) || std::abs(current-audit.current_m3) > 1.e-10*std::max(1.0,audit.current_m3))
+        throw std::domain_error("SWE: non-conservative window transfer");
+    audit.macro_current_m3 = total;
+    audit.fine_current_m3 = fine;
+    // 交接没有外部收支。全岛账不因重排求和顺序而改变，分域独立求和已在上面核验。
+}
+
+// 逐细格按原生床面连通分区交回实际体积。临时坝只改变床高，不改变存水截面。
+void TiledMacroWater::Domain::return_water() {
+    if (!patch) return;
+    const auto &fine = *patch->solver;
+    for (auto &[key,b] : blocks) {
+        if (b.owned_by_fine.none()) continue;
+        for (auto &z : b.zones) if (z.fine) {
+            z.velocity = {};
+            z.available = 0.0;
+        }
+        b.owned_by_fine.reset();
+    }
+    for (size_t k = 0; k < patch->sites.size(); ++k) {
+        auto *z = patch->sites[k];
+        if (!z) continue;
+        const auto &s = fine.cells()[k];
+        const double v = dx*dx*fine.sections()[k].stored_depth(s.h);
+        accumulate_volume(z->volume,z->available,v);
+        if (v > 0.0) {
+            z->velocity.add(true,v*(s.hu/s.h),v);
+            z->velocity.add(false,v*(s.hv/s.h),v);
+        }
+    }
+    for (auto *z : active) if (z->fine) {
+        z->fine = false;
+        z->level = z->bed->storage.level(z->volume);
+        seed(*z);
+    }
+    interfaces.clear();
+    reconcile(0.0);
+}
+
+void TiledMacroWater::sleep() {
+    if (!domain_->patch) throw std::logic_error("SWE: no fine patch");
+    domain_->return_water();
+    domain_->patch.reset();
+}
+
+void TiledMacroWater::activate(double west,double north) {
+    auto &d = *domain_;
+    // 实岛从活跃窗和一圈共享面开始唤醒。外围未参与交换的分区仍按真实足迹接收 A0。
+    d.sparse = bool(d.cache.terrain().opening);
+    for (auto k : footprint(west,north)) d.load(k);
+    d.activate(west,north);
+}
+
+void TiledMacroWater::Domain::activate(double west,double north) {
+    auto p = std::make_unique<TiledPatch>();
+    p->grid = Grid{n,n,dx,west,north};
+    const auto &terrain = cache.terrain();
+    // 窗口总是整格接管。重叠的分区完整保留全部细格状态，绝不拆半个洼地。
+    return_water();
+    p->sites.resize(n*n);
+    const auto initial = [&](double x,double z,const DynamicBedSample &bed) {
+        const auto &b = blocks.at(TileKey::at(x,z));
+        const auto &q = b.zones.at(b.tile->zone_at(x,z));
+        const int old = patch ? patch->index(x,z) : -1;
+        if (old >= 0) return patch->solver->cells()[old];
+        const double h = std::max(0.0,q.level.stage_m-bed.bed_y);
+        if (terrain.opening && audit.elapsed_s == 0.0 && h > 0.0) {
+            const auto &s = *terrain.opening;
+            const auto sf = s.body->sample_surface(x,z);
+            const auto water = island_body_water_at(s,x,z,sf,bed.bed_y);
+            const auto v = island_body_current(s,sf,water);
+            return State{h,h*v.vx,h*v.vz};
+        }
+        return State{h,h*q.velocity.vx(),h*q.velocity.vz()};
+    };
+    p->solver = std::make_unique<Solver>(p->grid,*terrain.bed,initial);
+    p->natural_y.reserve(n*n);
+    p->land.reserve(n*n);
+    for (const auto &bed : p->solver->bed()) {
+        p->natural_y.push_back(bed.bed_y);
+        p->land.push_back(bed.holds_water());
+    }
+    p->map_supply(terrain);
+    patch = std::move(p);
+    bind();
+    reconcile(patch->solver->audit().current_m3);
+}
+
+// 列举现有共享面，按法向区分正负侧。无论同块还是跨块，一个面仅有一组寄存器。
+void TiledMacroWater::Domain::bind() {
+    auto &p = *patch;
+    const double west = p.grid.west_m, north = p.grid.north_m;
+    p.interior.clear();
+    p.rims.clear();
+    p.contacts.clear();
+    p.neighbors.clear();
+    interfaces.clear();
+    for (int j = 0; j < cells; ++j) for (int i = 0; i < cells; ++i) {
+        const double x = west+cell_m*i, z = north+cell_m*j;
+        auto &b = blocks.at(TileKey::at(x,z));
+        const auto &g = b.tile->grid();
+        const int c = int((z-g.north_m)/cell_m)*cells + int((x-g.west_m)/cell_m);
+        b.owned_by_fine.set(c);
+        for (auto &q : b.zones) if (q.bed->cell == c) {
+            include(q);
+            q.volume = q.next = 0.0;
+            q.level = q.bed->storage.level(0.0);
+            q.fine = true;
+        }
+        for (int r = j*16; r < j*16+16; ++r) for (int col = i*16; col < i*16+16; ++col) {
+            const int id = b.tile->zone_at(west+dx*(col+0.5),north+dx*(r+0.5));
+            p.sites[r*n+col] = id < 0 ? nullptr : &b.zones[id];
+        }
+    }
+    auto &edge = p.boundary;
+    const auto &bed = *cache.terrain().bed;
+    auto border = [&](auto &ports,bool x,bool high) {
+        ports.assign(n,{});
+        for (int j=0; j<n; ++j) {
+            const double outer = high ? span+dx/2 : -dx/2;
+            const double px = west+(x ? outer : dx*(j+0.5));
+            const double pz = north+(x ? dx*(j+0.5) : outer);
+            auto &port = ports[j];
+            port.bed = bed.sample_cell(px,pz,dx);
+            port.section = Section::at(port.bed,px,pz,dx);
+            port.active = !port.bed.holds_water(); // 真实岛缘。陆地仅从确实连通的条带开启。
+        }
+    };
+    border(edge.west,true,false);
+    border(edge.east,true,true);
+    border(edge.north,false,false);
+    border(edge.south,false,true);
+    std::set<Zone *> unique;
+    for (size_t i = 0; i < faces.size(); ++i) {
+        auto &face = faces[i];
+        if (!face.a || !face.b) {
+            const auto *land = face.a ? face.a : face.b;
+            if (!land->fine) continue;
+            const auto &bands = face.link->profile.bands();
+            const bool x = face.link->along_x;
+            for (size_t j = 0, end; j < bands.size(); j = end) {
+                end = j+1;
+                while (end < bands.size() && bands[end].a == bands[j].a && bands[end].b == bands[j].b) ++end;
+                const int k = local_site(p,land->key,face.a ? bands[j].a : bands[j].b);
+                const ExchangePort *port = nullptr;
+                if (!face.a && (x ? k%n : k/n) == 0)
+                    port = x ? &edge.west[k/n] : &edge.north[k%n];
+                p.rims.push_back({i,j,end,face.a ? k : k-(x ? 1 : n),port,0.0});
+            }
+            continue;
+        }
+        const bool left = face.a->fine, right = face.b->fine;
+        if (!left && !right) continue;
+        const auto &e = *face.link;
+        if (left && right) {
+            int previous = -1;
+            for (const auto &band : e.profile.bands()) if (band.a != previous) {
+                p.interior.push_back({i,local_site(p,face.a->key,band.a)});
+                previous = band.a;
+            }
+            continue;
+        }
+        auto *outer = left ? face.b : face.a;
+        if (unique.insert(outer).second) {
+            seed(*outer);
+            p.neighbors.push_back(outer);
+        }
+        interfaces.push_back({face.a->key,face.b->key,{int(i),right}});
+        const auto &bands = e.profile.bands();
+        for (size_t j = 0, end; j < bands.size(); j = end) {
+            end = j+1;
+            while (end < bands.size() && bands[end].a == bands[j].a && bands[end].b == bands[j].b) ++end;
+            const int k = left ? local_site(p,face.a->key,bands[j].a) : local_site(p,face.b->key,bands[j].b);
+            auto &port = e.along_x ? (left ? edge.east : edge.west).at(k/n) :
+                                    (left ? edge.south : edge.north).at(k%n);
+            if (port.active || !port.bed.holds_water()) throw std::logic_error("SWE: mismatched fine edge");
+            port.active = true;
+            p.contacts.push_back({interfaces.size()-1,j,end,&port,outer,k,0.0});
+        }
+    }
+}
+
+void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,std::vector<Face> &faces,
+                          std::vector<TileInterface> &interfaces,std::vector<RimOutlet> &outlets,
+                          MacroBudget &next,Totals &sums) {
+    const auto before = solver->audit();
+    double supplied = 0.0;
+    if (const auto &input = terrain.hydro) {
+        const auto &id = input->identity();
+        const double start = id.start_day*input->day_seconds+id.start_seconds;
+        for (size_t i = 0; i < natural_count; ++i) {
+            const auto part = parts[i];
+            const auto q = input->integrate_cell(part.index,start+next.elapsed_s,start+(next.elapsed_s+dt));
+            const double v = part.fraction*q.supply_m3();
+            sources[i].flow_m3s = v/dt;
+            supplied += v;
+        }
+    }
+    for (size_t i = natural_count; i < sources.size(); ++i)
+        if (sources[i].flow_m3s > 0.0) accumulate_volume(next.artificial_in_m3,sums.artificial,sources[i].flow_m3s*dt);
+    for (auto *outer : neighbors) outer->available = outer->next;
+    for (auto &f : interfaces) f.exchange.step_m3 = 0.0;
+    for (const auto &inside : interior) faces[inside.face].trial = 0.0;
+    for (auto &rim : rims) rim.volume = 0.0;
+    std::vector<double> accepted(interfaces.size());
+    double remaining = dt;
+    while (remaining > 0.0) {
+        for (auto *z : neighbors) {
+            z->stage = z->bed->storage.level(z->available).stage_m;
+            z->wet_area = 0.0;
+        }
+        for (auto &c : contacts) {
+            const auto &profile = faces[interfaces[c.iface].exchange.link].link->profile;
+            auto &ghost = *c.port;
+            auto &z = *c.outer;
+            const double h = std::max(0.0,z.stage-ghost.bed.bed_y);
+            const auto &inside = solver->cells()[c.inside];
+            // A3 的零梯度速度外推；水头与可用量始终由宏观供方给出。
+            ghost.state = inside.h > 0.0 ? State{h,h*(inside.hu/inside.h),h*(inside.hv/inside.h)} : State{h};
+            c.area = 0.0;
+            for (size_t i = c.begin; i < c.end; ++i) {
+                const auto &band = profile.bands()[i];
+                c.area += band.width_m*std::max(0.0,z.stage-band.sill_m);
+            }
+            z.wet_area += c.area;
+        }
+        for (const auto &c : contacts) {
+            const auto &r = interfaces[c.iface].exchange;
+            const auto &f = faces[r.link];
+            const double mobile = c.outer->available-(r.fine_on_positive_side ? f.held_a : f.held_b);
+            c.port->max_in_m3s = c.area > 0.0 && mobile > 0.0 ?
+                (0.9*mobile/remaining)*(c.area/c.outer->wet_area) : 0.0;
+        }
+        double injected = 0.0;
+        const double sub = forcing.step(*solver,next.elapsed_s+(dt-remaining),remaining,sources,&pool,injected,&boundary);
+        accumulate_volume(next.artificial_in_m3,sums.artificial,injected);
+        accumulate_volume(artificial,roundoff,injected);
+        for (auto &rim : rims) {
+            if (rim.port) rim.volume += rim.port->rim_m3;
+            else {
+                const auto &f = faces[rim.face];
+                const auto &q = solver->discharges()[rim.site];
+                rim.volume += sub*(f.a ? 1 : -1)*(f.link->along_x ? q.east : q.south);
+            }
+        }
+        for (const auto &i : interior) {
+            const auto &q = solver->discharges()[i.site];
+            auto &f = faces[i.face];
+            f.trial += sub*(f.link->along_x ? q.east : q.south);
+        }
+        std::fill(accepted.begin(),accepted.end(),0.0);
+        for (const auto &c : contacts) {
+            const double v = c.port->volume_m3;
+            c.outer->available -= v;
+            auto &r = interfaces[c.iface].exchange;
+            accepted[c.iface] += r.fine_on_positive_side ? v : -v;
+            r.peak_fine_face_m3s = std::max(r.peak_fine_face_m3s,std::abs(v)/sub);
+        }
+        for (size_t i = 0; i < interfaces.size(); ++i) {
+            auto &r = interfaces[i].exchange;
+            const double v = accepted[i];
+            r.step_m3 += v;
+            r.peak_abs_m3s = std::max(r.peak_abs_m3s,std::abs(v)/sub);
+            if (v > 0) r.positive_m3 += v;
+            else r.negative_m3 -= v;
+            const double into = r.fine_on_positive_side ? v : -v;
+            if (into > 0) next.reflux_in_m3 += into;
+            else next.reflux_out_m3 -= into;
+        }
+        if (remaining-sub == remaining) throw std::domain_error("SWE: no fine progress");
+        remaining -= sub;
+    }
+    // available 仅用于预测。宏观接收端只消费一次 HLL 已接受的真实净体积。
+    for (const auto &f : interfaces) {
+        const auto &r = f.exchange;
+        auto &face = faces[r.link];
+        const double into = r.fine_on_positive_side ? r.step_m3 : -r.step_m3;
+        (r.fine_on_positive_side ? face.a : face.b)->next -= into;
+        face.q = r.step_m3/dt;
+        accumulate_volume(next.reflux_net_m3,sums.reflux,into);
+    }
+    for (const auto &i : interior) faces[i.face].q = faces[i.face].trial/dt;
+    // 细侧每个 2 m 面已合并亚格槽肩，出口按同面各条带宽度分摊，不再次求通量。
+    for (const auto &rim : rims) {
+        auto &f = faces[rim.face];
+        const auto &bands = f.link->profile.bands();
+        double width = 0.0;
+        for (size_t j=rim.first; j<rim.end; ++j) width += bands[j].width_m;
+        for (size_t j=rim.first; j<rim.end; ++j) {
+            auto &o = outlets[f.outlet+j];
+            const double volume = rim.volume*(bands[j].width_m/width);
+            o.volume_m3 += volume;
+            o.flow_m3s = volume/dt;
+        }
+    }
+    const auto &after = solver->audit();
+    hydro += supplied;
+    next.fine_current_m3 = after.current_m3;
+    accumulate_volume(next.hydro_supply_m3,sums.hydro,supplied);
+    accumulate_volume(next.pumped_m3,sums.pump,after.pumped_m3-before.pumped_m3);
+    accumulate_volume(next.rim_outflow_m3,sums.rim,after.boundary_out_m3-before.boundary_out_m3);
+    if (after.negative_depth_events || after.nan_inf_events || after.clamped_volume_m3 != 0.0 ||
+            after.residual_m3() > 1.e-8*std::max(1.0,after.initial_m3+after.injected_m3+after.out_m3()+std::abs(after.exchange_m3)))
+        throw std::domain_error("SWE: fine ledger failed");
+}
+
+const Solver *TiledMacroWater::fine() const {
+    return domain_->patch ? domain_->patch->solver.get() : nullptr;
+}
+
+void TiledMacroWater::install(const WaterWorks &works) {
+    if (!fine()) throw std::logic_error("SWE: no fine window for works");
+    auto &p = *domain_->patch;
+    p.forcing = WaterWorkForcing(works,p.grid,p.land);
+    p.works = std::make_shared<const WaterWorks>(works);
+    DamBedSampler(*domain_->cache.terrain().bed,works).apply(*p.solver,p.natural_y);
+}
+
+double TiledMacroWater::fine_supply_area() const { return domain_->patch ? domain_->patch->supply_area : 0.0; }
+double TiledMacroWater::fine_hydro_supply() const { return domain_->patch ? domain_->patch->hydro : 0.0; }
+double TiledMacroWater::fine_artificial_in() const { return domain_->patch ? domain_->patch->artificial : 0.0; }
+
+double TiledMacroWater::seam_difference() const {
+    if (!fine()) return 0.0;
+    double maximum = 0.0;
+    for (auto &c : domain_->patch->contacts) {
+        const auto &f = *fine();
+        const double h = f.cells()[c.inside].h;
+        if (h <= 0.0 || c.outer->level.stage_m <= c.port->bed.bed_y) continue;
+        maximum = std::max(maximum,std::abs(f.bed()[c.inside].bed_y+h-c.outer->level.stage_m));
+    }
+    return maximum;
+}
+
+} // namespace swe

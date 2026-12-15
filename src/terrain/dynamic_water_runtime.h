@@ -1,6 +1,6 @@
 #pragma once
 
-#include "water_works.h"
+#include "tiled_macro_water.h"
 #include "skyisle/island/hydro_input.hpp"
 
 #include <chrono>
@@ -14,7 +14,7 @@ struct IslandBodySnapshot;
 
 namespace swe {
 
-// sim_time_s 从伴生档开局时刻计数。库存和收支从当前窗口接管时刻 window_start_s 起计。
+// sim_time_s 从伴生档开局时刻计数。island 为跨窗总账，audit 保留精细窗自 window_start_s 起的独立审计。
 struct DynamicWaterSnapshot {
     uint64_t revision = 0, window_id = 0;
     uint64_t bed_version = 0, works_revision = 0;
@@ -23,6 +23,14 @@ struct DynamicWaterSnapshot {
     Grid grid;
     std::vector<double> natural_bed_y, bed_y, depth_m, vx_m_s, vz_m_s;
     std::vector<uint8_t> land;
+    MacroBudget island;
+    MacroFrame macro;
+    bool macro_coupled = false, waiting_for_tiles = false, macro_cache_pressure = false;
+    size_t missing_tile_count = 0, macro_tiles_loaded = 0, macro_cache_bytes = 0;
+    uint64_t waiting_steps = 0;
+    double seam_max_m = 0.0, window_exchange_m3 = 0.0;
+    double coupled_step_ms = 0.0, coupled_total_ms = 0.0;
+    // 下列审计、天然量和水工量维持逐窗口径，宿主统一对外发布 island 的全岛收支。
     Audit audit;
     double hydro_supply_m3 = 0.0, supply_area_m2 = 0.0;
     double artificial_in_m3 = 0.0, artificial_pump_m3 = 0.0;

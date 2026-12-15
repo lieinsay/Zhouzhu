@@ -21,7 +21,8 @@ double inspect(const Runtime::Snapshot &s) {
     if (std::abs(volume-a.current_m3)>1.e-10*scale || a.residual_m3()>1.e-8*scale ||
             a.negative_depth_events || a.nan_inf_events || a.clamped_volume_m3!=0.0 ||
             std::abs(s->hydro_supply_m3-a.injected_m3)>1.e-9*std::max(1.0,a.injected_m3) ||
-            a.exchange_m3!=0.0 || a.pumped_m3!=0.0 ||
+            std::abs(a.exchange_m3-s->window_exchange_m3)>1.e-9 || a.pumped_m3!=0.0 ||
+            !s->macro_coupled || s->island.residual_m3()>1.e-8*std::max(1.0,s->island.initial_m3+s->island.hydro_supply_m3) ||
             std::abs(s->window_start_s+a.elapsed_s-s->sim_time_s)>1.e-9)
         throw std::runtime_error("B1 volume, forcing or timeline failure");
     return a.residual_m3()/scale;
@@ -83,14 +84,32 @@ void run() {
           start->supply_area_m2==512.0*512.0,"开局控制区完整覆盖内陆河口");
     check(start->index_at(start->grid.west_m+512,z)==-1 && start->index_at(x,start->grid.north_m-1)<0,
           "窗口边界采用半开区间");
+    // 接管时按 A3 原整表独立积分天然水柱，再逐洼地反解，不能用全格平均代替。
+    const swe::HydraulicTable table(swe::IslandBedSampler(body,version),
+                                   swe::Grid{16,16,32.0,start->grid.west_m,start->grid.north_m});
+    const auto terrain=swe::MacroTerrain::island(natural,input,version);
+    std::vector<double> volume(table.zones().size()),roundoff(volume.size());
+    double source_error=0.0;
+    for (int k=0;k<256*256;++k) {
+        const int zone=table.sites()[k].zone;
+        if (zone<0) continue;
+        const double px=start->grid.west_m+2*(k%256)+1, pz=start->grid.north_m+2*(k/256)+1;
+        const auto sf=body->sample_surface(px,pz);
+        const auto water=island_body_water_at(*natural,px,pz,sf,sf.ground_y);
+        source_error=std::max(source_error,std::abs(terrain.initial_depth(px,pz,table.sites()[k].bed)-water.depth));
+        swe::accumulate_volume(volume[zone],roundoff[zone],4*water.depth);
+    }
+    check(source_error==0.0,"开局天然输入逐细格水深与原生源完全一致");
     double max_error=0.0;
     for (int j=0;j<256;j+=13) for (int i=0;i<256;i+=13) {
         const double px=start->grid.west_m+2*i+1, pz=start->grid.north_m+2*j+1;
         const auto sf=body->sample_surface(px,pz);
-        const auto water=island_body_water_at(*natural,px,pz,sf,sf.ground_y);
-        max_error=std::max(max_error,std::abs(start->depth_m[j*256+i]-water.depth));
+        const int zone=table.sites()[j*256+i].zone;
+        const double level=table.zones()[zone].storage.stage(volume[zone]);
+        max_error=std::max(max_error,std::abs(start->depth_m[j*256+i]-std::max(0.0,level-sf.ground_y)));
     }
-    check(max_error==0.0,"初始水深与天然源同格心一致");
+    check(max_error==0.0 && std::abs(std::accumulate(volume.begin(),volume.end(),0.0)-start->audit.current_m3)<1.e-8,
+          "同格心反解水深逐点一致，接管总量与原生天然水柱一致");
     const auto retained=start->depth_m;
     const auto advanced=runtime.advance_sync_for_test(3.0);
     worst=std::max(worst,inspect(advanced));
@@ -112,8 +131,9 @@ void run() {
     }
     const auto &a=advanced->audit;
     check(area==start->supply_area_m2 && land_supply>0 && lake_supply>0 && input->days()[85].rain_mm>0 &&
-          std::abs(a.injected_m3-land_supply-lake_supply)<1.e-9 && a.boundary_out_m3>0.0 &&
-          advanced->sim_time_s==3.0,"暴雨期间独立面积积分与实收一致，四边只外排");
+          std::abs(a.injected_m3-land_supply-lake_supply)<1.e-9 && a.boundary_out_m3==0.0 &&
+          advanced->island.reflux_out_m3>0.0 && advanced->island.reflux_in_m3>0.0 &&
+          advanced->sim_time_s==3.0,"暴雨期间精细区独立面积积分与实收一致，内陆四边双向交换");
     check(start->revision<advanced->revision && start->depth_m==retained && start->audit.steps==0,
           "旧快照在后续多次发布后仍只读");
     std::printf("  B1 day=%.12f grid=%dx%d area=%.12g threads=%u steps=%llu init=%.15g land=%.15g lake=%.15g "
@@ -170,11 +190,11 @@ void run() {
             check(ahead->sim_time_s>first->sim_time_s,"重定位前后台有尚未被宿主接收的进度");
             moving.set_paused(true);
         }
-        const auto id2=moving.set_center(x+8.0,z,i==4 ? first : nullptr);
+        const auto id2=moving.set_center(x+32.0,z,i==4 ? first : nullptr);
         const auto second=moving.advance_sync_for_test(0.0);
         worst=std::max({worst,inspect(first),inspect(second)});
         check(second->window_id==id2 && second->revision>first->revision &&
-              second->sim_time_s==first->sim_time_s && second->grid.west_m-first->grid.west_m==8.0 &&
+              second->sim_time_s==first->sim_time_s && second->grid.west_m-first->grid.west_m==32.0 &&
               first->depth_m[first->index_at(x,z)]==second->depth_m[second->index_at(x,z)],
               "重定位不拨钟，重叠格的动态状态不被天然场覆盖");
         moving.set_paused(false);

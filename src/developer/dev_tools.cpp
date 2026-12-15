@@ -1042,6 +1042,13 @@ void DevTools::_process(double p_delta) {
     if (pace && pace->is_external_pace()) {
         lines.push_back(HydroPanel::pace_text(*pace)+(is_time_lapse() ? String(U" · F4 切回 ×1") :
             vformat(String(U" · F4 切到 ×%d"),int(physical_fast_rate))));
+        auto *scene = get_tree()->get_current_scene();
+        auto *world = scene ? Object::cast_to<GroupWorld>(scene->get_node_or_null("World")) : nullptr;
+        if (world && world->has_dynamic_water()) {
+            const auto s = world->get_dynamic_water_stats();
+            if (bool(s["waiting_for_tiles"]))
+                lines.push_back(vformat(String(U"等待预取分块 · %d 块"),s["missing_tile_count"]));
+        }
     } else if (is_time_lapse()) {
         lines.push_back(vformat(String(U"快进 ×%d · F4 关"), int(WorldClock::get_singleton()->get_fast_scale())));
     }

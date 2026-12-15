@@ -319,10 +319,10 @@ void island() {
     rt.update_source(source_id,src);
     rt.add_dam(d);
     const auto paused=advance(0.);
-    rt.set_center(x+8,z,paused);
+    rt.set_center(x+32,z,paused);
     const auto moved=advance(0.);
     const int kk=moved->index_at(x,z);
-    check(moved->dam_count==1 && moved->source_count==2 && moved->bed_y[kk]==d.crest_y_m &&
+    check(moved->grid.west_m-paused->grid.west_m==32.0 && moved->dam_count==1 && moved->source_count==2 && moved->bed_y[kk]==d.crest_y_m &&
         moved->depth_m[kk]==paused->depth_m[k] && moved->sim_time_s==paused->sim_time_s,
         "停钟切窗按世界坐标恢复坝线，重叠区水柱不丢");
     rt.set_center(x+600,z,moved);

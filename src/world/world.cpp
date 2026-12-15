@@ -1315,26 +1315,34 @@ Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
     if (dynamic_frame) {
         const auto &frame = *dynamic_frame;
         const int k = frame.index_at(p_x,p_z);
-        if (k >= 0) {
-            const double h = frame.depth_m[k], bed = frame.bed_y[k];
+        // 与精细网格属于同一验收版本，只读发布帧，绝不借用后台可变容器。
+        const auto macro = k<0 ? frame.macro.read(p_x,p_z) : std::nullopt;
+        if (k >= 0 || macro) {
+            const double h = macro ? macro->depth_m : frame.depth_m[k];
+            const double bed = macro ? macro->bed_m : frame.bed_y[k];
+            const double vx = macro ? macro->vx_m_s : frame.vx_m_s[k];
+            const double vz = macro ? macro->vz_m_s : frame.vz_m_s[k];
             out["dynamic_water"] = true;
+            out["dynamic_scope"] = macro ? "macro" : "fine";
             out["dynamic_revision"] = int64_t(frame.revision);
             out["sim_time_s"] = frame.sim_time_s;
             out["source_snapshot"] = true;
             out["island_body"] = true;
             out["source_calendar_day"] = frame.calendar_day;
-            out["land"] = bool(frame.land[k]);
-            out["natural_bed"] = frame.natural_bed_y[k];
+            out["land"] = macro || bool(frame.land[k]);
+            out["natural_bed"] = macro ? bed : frame.natural_bed_y[k];
             out["bed_version"] = int64_t(frame.bed_version);
             out["bed"] = bed;
             out["depth"] = h;
             out["level"] = bed+h;
             out["wet"] = h >= ISLAND_BODY_WET_DEPTH_M;
-            out["current_x_m_s"] = frame.vx_m_s[k];
-            out["current_z_m_s"] = frame.vz_m_s[k];
-            out["current_speed_m_s"] = std::hypot(frame.vx_m_s[k],frame.vz_m_s[k]);
+            out["current_x_m_s"] = vx;
+            out["current_z_m_s"] = vz;
+            out["current_speed_m_s"] = std::hypot(vx,vz);
             return out;
         }
+        out["dynamic_water"] = false;
+        out["dynamic_scope"] = "natural";
     }
     const int id=grid.island[grid.nearest_cell(p_x,p_z)];
     if (const auto s=terrain.get_island_body_at(id)) {

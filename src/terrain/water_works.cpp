@@ -187,8 +187,8 @@ WaterWorkForcing::WaterWorkForcing(const WaterWorks &works, const Grid &g, const
 }
 
 double WaterWorkForcing::step(Solver &solver, double t, double limit, const std::vector<Source> &natural,
-                              JobPool *pool, double &artificial_in_m3) {
-    if (entries_.empty()) return solver.step(limit,natural,nullptr,pool);
+                              JobPool *pool, double &artificial_in_m3, ExchangeBoundary *boundary) {
+    if (entries_.empty()) return solver.step(limit,natural,boundary,pool);
     // 正负切换分开积分，抽水永远不能抵消同一步其他水源的注入账。
     for (const auto &e : entries_) {
         const auto &s=e.source;
@@ -201,7 +201,7 @@ double WaterWorkForcing::step(Solver &solver, double t, double limit, const std:
             rates_[i].flow_m3s=entries_[i].source.volume(t,dt)*entries_[i].fraction/dt;
         return rates_;
     };
-    const double dt=solver.step(limit,natural,nullptr,pool,timed);
+    const double dt=solver.step(limit,natural,boundary,pool,timed);
     for (const auto &e : entries_)
         artificial_in_m3+=std::max(0.,e.source.volume(t,dt))*e.fraction;
     return dt;

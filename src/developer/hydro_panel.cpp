@@ -273,6 +273,10 @@ bool HydroPanel::refresh() {
     if (list_revision!=int64_t(works["revision"])) rebuild_list(works);
     PackedStringArray lines;
     lines.push_back(pace_text(*clock));
+    if (bool(s["waiting_for_tiles"]))
+        lines.push_back(vformat(String(U"等待预取分块 · %d 块"),s["missing_tile_count"]));
+    lines.push_back(vformat(String(U"宏观 %d 块  ·  缓存 %.2f MiB%s"),s["macro_tiles_loaded"],
+        double(s["macro_cache_bytes"])/1048576.0,bool(s["macro_cache_pressure"]) ? String(U" · 超预算") : String()));
     if (!bool(s["ready"])) {
         const String error=s.get("error",String());
         lines.push_back(error.is_empty() ? String(U"正在准备活跃窗…") : error);
@@ -286,16 +290,18 @@ bool HydroPanel::refresh() {
         lines.push_back(vformat(String(U"床面 v%d  ·  水工 v%d  ·  %d m 窗 #%d%s"),s["bed_version"],s["works_revision"],
             int(length),s["window_id"],int64_t(s["works_revision"])==list_revision ? String() : String(U" · 待应用")));
         lines.push_back(vformat(String(U"X [%.0f, %.0f)   Z [%.0f, %.0f)"),west,west+length,north,north+length));
-        lines.push_back(vformat(String(U"库存 %.3f m³  ·  A0 天然 %.6f m³"),s["current_m3"],s["hydro_supply_m3"]));
+        lines.push_back(vformat(String(U"全岛库存 %.2f  ·  A0 天然 %.6f m³"),s["current_m3"],s["hydro_supply_m3"]));
+        lines.push_back(vformat(String(U"窗内精细 %.2f  ·  窗外宏观 %.2f m³"),s["fine_current_m3"],s["macro_current_m3"]));
         lines.push_back(vformat(String(U"人工注入 %.3f  ·  实抽 %.3f m³"),s["artificial_in_m3"],s["artificial_pump_m3"]));
-        lines.push_back(vformat(String(U"外排 %.3f m³  ·  归一化残差 %s"),s["boundary_out_m3"],String::num_scientific(residual)));
+        lines.push_back(vformat(String(U"岛缘外排 %.3f m³  ·  归一化残差 %s"),s["rim_outflow_m3"],String::num_scientific(residual)));
         lines.push_back(vformat(String(U"负深 %d  ·  NaN/Inf %d  ·  钳位 %s m³"),s["negative_depth_events"],
             s["nan_inf_events"],String::num_scientific(double(s["clamped_volume_m3"]))));
     }
     const auto p=placement(*world,*player).position;
     const auto q=world->get_river_at(p.x,p.z);
+    const String scope=q.get("dynamic_scope",String());
     lines.push_back(vformat(String(U"脚下 X %.1f  Z %.1f  ·  %s"),p.x,p.z,
-        bool(q.get("dynamic_water",false)) ? String(U"窗内") : String(U"窗外")));
+        scope=="fine" ? String(U"窗内精细") : scope=="macro" ? String(U"窗外宏观") : String(U"窗外天然")));
     if (q.has("natural_bed") && q.has("bed") && q.has("depth") && q.has("current_speed_m_s")) {
         lines.push_back(vformat(String(U"原床 %.2f  ·  水力床 %.2f m"),q["natural_bed"],q["bed"]));
         lines.push_back(vformat(String(U"水深 %.3f m  ·  流速 %.3f m/s"),q["depth"],q["current_speed_m_s"]));

@@ -523,6 +523,14 @@ void GroupWorld::_physics_process(double /*delta*/) {
         clock->set_target_rate(0.0);
         return;
     }
+    if (fresh->waiting_for_tiles) {
+        // 保留上一接受帧及其绘制，只将实际倍率置零。继续投递请求以支持停钟后的恢复。
+        if (target > 0.0) {
+            clock->advance_external(0.0,0.0);
+            dynamic_water->request_advance_wall_dt(wall);
+        }
+        return;
+    }
     // 命令以宿主验收帧为起点。旧命令已完成但尚未接收的帧不能抢先拨钟。
     const auto works=dynamic_water->works();
     if (fresh->window_id != dynamic_window || fresh->works_revision!=works->revision) return;
@@ -553,6 +561,17 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     const auto *clock = WorldClock::get_singleton();
     d["target_rate"] = clock ? clock->get_target_rate() : 0.0;
     d["actual_rate"] = clock ? clock->get_actual_rate() : 0.0;
+    const auto pending = dynamic_water ? dynamic_water->poll_snapshot() : nullptr;
+    const bool waiting = pending && pending->waiting_for_tiles && pending->error.empty();
+    d["waiting_for_tiles"] = waiting;
+    d["missing_tile_count"] = waiting ? int64_t(pending->missing_tile_count) : 0;
+    d["macro_coupled"] = dynamic_frame && dynamic_frame->macro_coupled;
+    const auto *status = waiting ? pending.get() : dynamic_frame.get();
+    d["waiting_steps"] = status ? int64_t(status->waiting_steps) : 0;
+    d["macro_tiles_loaded"] = dynamic_frame ? int64_t(dynamic_frame->macro_tiles_loaded) : 0;
+    d["macro_cache_bytes"] = status ? int64_t(status->macro_cache_bytes) : 0;
+    d["macro_cache_pressure"] = status && status->macro_cache_pressure;
+    if (waiting) d["actual_rate"] = 0.0;
     if (!dynamic_frame) return d;
     const auto &s = *dynamic_frame;
     const auto &a = s.audit;
@@ -571,18 +590,31 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["threads"] = int(dynamic_water->threads());
     d["last_step_ms"] = s.last_step_ms;
     d["steps"] = int64_t(a.steps);
-    d["initial_m3"] = a.initial_m3;
-    d["current_m3"] = a.current_m3;
-    d["injected_m3"] = a.injected_m3;
-    d["pumped_m3"] = a.pumped_m3;
-    d["boundary_out_m3"] = a.boundary_out_m3;
-    d["residual_m3"] = a.residual_m3();
-    d["negative_depth_events"] = int64_t(a.negative_depth_events);
-    d["nan_inf_events"] = int64_t(a.nan_inf_events);
-    d["clamped_volume_m3"] = a.clamped_volume_m3;
-    d["hydro_supply_m3"] = s.hydro_supply_m3;
-    d["artificial_in_m3"] = s.artificial_in_m3;
-    d["artificial_pump_m3"] = s.artificial_pump_m3;
+    const auto &all = s.island;
+    d["coupled_steps"] = int64_t(all.steps);
+    d["coupled_total_ms"] = s.coupled_total_ms;
+    d["initial_m3"] = all.initial_m3;
+    d["loaded_initial_m3"] = all.loaded_initial_m3;
+    d["current_m3"] = all.current_m3;
+    d["macro_current_m3"] = all.macro_current_m3;
+    d["fine_current_m3"] = all.fine_current_m3;
+    d["injected_m3"] = all.hydro_supply_m3+all.artificial_in_m3;
+    d["pumped_m3"] = all.pumped_m3;
+    d["boundary_out_m3"] = all.rim_outflow_m3;
+    d["rim_outflow_m3"] = all.rim_outflow_m3;
+    d["reflux_net_m3"] = all.reflux_net_m3;
+    d["reflux_in_m3"] = all.reflux_in_m3;
+    d["reflux_out_m3"] = all.reflux_out_m3;
+    d["seam_max_m"] = s.seam_max_m;
+    d["residual_m3"] = all.residual_m3();
+    d["negative_depth_events"] = int64_t(a.negative_depth_events+all.negative_volume_events);
+    d["negative_volume_events"] = int64_t(all.negative_volume_events);
+    d["nan_inf_events"] = int64_t(a.nan_inf_events+all.nan_inf_events);
+    d["clamped_volume_m3"] = a.clamped_volume_m3+all.clamped_volume_m3;
+    d["hydro_supply_m3"] = all.hydro_supply_m3;
+    d["fine_hydro_supply_m3"] = s.hydro_supply_m3;
+    d["artificial_in_m3"] = all.artificial_in_m3;
+    d["artificial_pump_m3"] = all.pumped_m3;
     d["bed_version"] = int64_t(s.bed_version);
     d["works_revision"] = int64_t(s.works_revision);
     d["source_count"] = int64_t(s.source_count);

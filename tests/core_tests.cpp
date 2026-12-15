@@ -7882,6 +7882,9 @@ void test_dev_manual() {
           water_help.find("不计入水账")!=std::string::npos && water_help.find("活跃窗")!=std::string::npos &&
           water_help.find("抽水")!=std::string::npos && water_help.find("撤坝")!=std::string::npos,
           "F4/F6/F9 说明覆盖物理钟、视觉天气、移窗、抽水和闸坝");
+    check(water_help.find("等待预取分块")!=std::string::npos && water_help.find("窗外宏观")!=std::string::npos &&
+          water_help.find("岛缘外排")!=std::string::npos && water_help.find("保留登记")!=std::string::npos,
+          "F9 说明覆盖宏观水账、等块和跨窗水工寿命");
     std::string map_help;
     for (const DevManualEntry &e : dev_manual()) {
         if (std::string(e.keys) == "M") {
@@ -7943,6 +7946,7 @@ void test_walking_actions() {
 #include "swe_b2_checks.inc"
 #include "swe_b3_checks.inc"
 #include "swe_c1_checks.inc"
+#include "swe_c2_checks.inc"
 
 void test_island_body_pages() {
     namespace ib=skyisle::island;
@@ -8992,6 +8996,7 @@ int main(int argc, char **argv) {
             { "swe_b2", test_swe_b2 },
             { "swe_b3", test_swe_b3 },
             { "swe_c1", test_swe_c1 },
+            { "swe_c2", test_swe_c2 },
             { "island_body_connections", test_island_body_connections }, { "island_body_pages", test_island_body_pages },
             { "island_body_contacts", test_island_body_contacts },
             { "island_body_storage", test_island_body_storage }, { "visit_cache", test_visit_cache },
