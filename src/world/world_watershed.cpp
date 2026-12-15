@@ -521,7 +521,8 @@ void GroupWorld::_physics_process(double /*delta*/) {
         clock->set_target_rate(0.0);
         return;
     }
-    if (fresh->window_id != dynamic_window) return;
+    // 命令以宿主验收帧为起点。旧命令已完成但尚未接收的帧不能抢先拨钟。
+    if (fresh->window_id != dynamic_window || fresh->works_revision!=dynamic_water->works()->revision) return;
     if (fresh != dynamic_frame) {
         const double previous = dynamic_frame ? dynamic_frame->sim_time_s : 0.0;
         const double accepted = fresh->sim_time_s-previous;
@@ -540,6 +541,7 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["body_water_revision"] = int64_t(body_water_revision);
     d["requested_window"] = int64_t(dynamic_window);
     d["island"] = dynamic_island;
+    d["last_work_error"] = dynamic_work_error;
     const auto *clock = WorldClock::get_singleton();
     d["target_rate"] = clock ? clock->get_target_rate() : 0.0;
     d["actual_rate"] = clock ? clock->get_actual_rate() : 0.0;
@@ -571,6 +573,12 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["nan_inf_events"] = int64_t(a.nan_inf_events);
     d["clamped_volume_m3"] = a.clamped_volume_m3;
     d["hydro_supply_m3"] = s.hydro_supply_m3;
+    d["artificial_in_m3"] = s.artificial_in_m3;
+    d["artificial_pump_m3"] = s.artificial_pump_m3;
+    d["bed_version"] = int64_t(s.bed_version);
+    d["works_revision"] = int64_t(s.works_revision);
+    d["source_count"] = int64_t(s.source_count);
+    d["dam_count"] = int64_t(s.dam_count);
     d["supply_area_m2"] = s.supply_area_m2;
     return d;
 }
@@ -583,10 +591,154 @@ Dictionary GroupWorld::get_dynamic_water_cell(int column, int row) const {
     const int i = row*s.grid.columns+column;
     result["revision"] = int64_t(s.revision);
     result["bed_y"] = s.bed_y[i];
+    result["natural_bed_y"] = s.natural_bed_y[i];
+    result["bed_version"] = int64_t(s.bed_version);
     result["depth_m"] = s.depth_m[i];
     result["vx_m_s"] = s.vx_m_s[i];
     result["vz_m_s"] = s.vz_m_s[i];
     result["land"] = bool(s.land[i]);
+    return result;
+}
+
+namespace {
+// 从同一份字段表导出登记值和解析局部修改。Dictionary 的隐式数值转换不能代替类型检查。
+struct InvalidWorkField { std::string reason; };
+Dictionary work_fields(const swe::WaterWorkSource &s) {
+    Dictionary d;
+    d["x"]=s.x; d["z"]=s.z; d["yaw_rad"]=s.yaw_rad;
+    d["length_m"]=s.length_m; d["width_m"]=s.width_m;
+    d["flow_m3s"]=s.flow_m3s; d["speed_m_s"]=s.speed_m_s;
+    d["enabled"]=s.enabled; d["ramp_s"]=s.ramp_s;
+    return d;
+}
+
+Dictionary work_fields(const swe::TemporaryDam &s) {
+    Dictionary d;
+    d["x"]=s.x; d["z"]=s.z; d["yaw_rad"]=s.yaw_rad;
+    d["length_m"]=s.length_m; d["thickness_m"]=s.thickness_m; d["crest_y_m"]=s.crest_y_m;
+    d["gate_width_m"]=s.gate_width_m; d["gate_open"]=s.gate_open;
+    d["gate_sill_y_m"]=s.gate_sill_y_m ? Variant(*s.gate_sill_y_m) : Variant();
+    return d;
+}
+
+void read_work_fields(Dictionary &d, const Dictionary &patch, int64_t id) {
+    if (patch.is_empty() || (!id && (!patch.has("x") || !patch.has("z"))))
+        throw InvalidWorkField{"missing water work parameters or position"};
+    const Array keys=patch.keys();
+    for (int i=0;i<keys.size();++i) {
+        const Variant key=keys[i], value=patch[key];
+        if (key.get_type()!=Variant::STRING && key.get_type()!=Variant::STRING_NAME)
+            throw InvalidWorkField{"water work field name must be a string"};
+        const String name=key;
+        if (name=="id" && id>0 && value.get_type()==Variant::INT && int64_t(value)==id) continue;
+        if (!d.has(name)) throw InvalidWorkField{"unknown water work field: "+std::string(name.utf8().get_data())};
+        const auto type=value.get_type();
+        if (name=="enabled" ? type!=Variant::BOOL :
+                !(type==Variant::FLOAT || type==Variant::INT || (type==Variant::NIL && name=="gate_sill_y_m")))
+            throw InvalidWorkField{"invalid water work field: "+std::string(name.utf8().get_data())};
+        d[name]=value;
+    }
+}
+
+swe::WaterWorkSource read_source(const Dictionary &patch, int64_t id=0, swe::WaterWorkSource s={}) {
+    auto d=work_fields(s);
+    read_work_fields(d,patch,id);
+    s.x=d["x"]; s.z=d["z"]; s.yaw_rad=d["yaw_rad"];
+    s.length_m=d["length_m"]; s.width_m=d["width_m"];
+    s.flow_m3s=d["flow_m3s"]; s.speed_m_s=d["speed_m_s"];
+    s.ramp_s=d["ramp_s"]; s.enabled=d["enabled"];
+    return s;
+}
+
+swe::TemporaryDam read_dam(const Dictionary &patch, int64_t id=0, swe::TemporaryDam s={}) {
+    if (!id && !patch.has("crest_y_m")) throw InvalidWorkField{"missing crest_y_m"};
+    auto d=work_fields(s);
+    read_work_fields(d,patch,id);
+    s.x=d["x"]; s.z=d["z"]; s.yaw_rad=d["yaw_rad"];
+    s.length_m=d["length_m"]; s.thickness_m=d["thickness_m"]; s.crest_y_m=d["crest_y_m"];
+    s.gate_width_m=d["gate_width_m"]; s.gate_open=d["gate_open"];
+    s.gate_sill_y_m.reset();
+    if (d["gate_sill_y_m"].get_type()!=Variant::NIL) s.gate_sill_y_m=double(d["gate_sill_y_m"]);
+    return s;
+}
+
+template<class Action>
+int64_t run_work(const std::shared_ptr<swe::DynamicWaterRuntime> &runtime, String &error, Action action) try {
+    if (!runtime) throw InvalidWorkField{"dynamic water is inactive"};
+    const auto result=action(*runtime);
+    error=result ? String() : String::utf8(runtime->last_work_error().c_str());
+    return int64_t(result);
+} catch (const InvalidWorkField &e) {
+    error=String::utf8(e.reason.c_str());
+    return 0;
+} catch (...) {
+    error=String(U"动态水工命令异常");
+    return 0;
+}
+} // namespace
+
+int64_t GroupWorld::add_dynamic_water_source(const Dictionary &params) {
+    return run_work(dynamic_water,dynamic_work_error,[&](auto &r) {
+        return r.add_source(read_source(params),dynamic_frame);
+    });
+}
+
+bool GroupWorld::update_dynamic_water_source(int64_t id,const Dictionary &params) {
+    return run_work(dynamic_water,dynamic_work_error,[&](auto &r) {
+        const auto w=r.works();
+        const auto found=w->sources.find(id);
+        if (found==w->sources.end()) throw InvalidWorkField{"unknown source id"};
+        return r.update_source(id,read_source(params,id,found->second),dynamic_frame);
+    })!=0;
+}
+
+bool GroupWorld::remove_dynamic_water_source(int64_t id) {
+    return run_work(dynamic_water,dynamic_work_error,[&](auto &r) {return r.remove_source(id,dynamic_frame);})!=0;
+}
+
+int64_t GroupWorld::add_dynamic_water_dam(const Dictionary &params) {
+    return run_work(dynamic_water,dynamic_work_error,[&](auto &r) {
+        return r.add_dam(read_dam(params),dynamic_frame);
+    });
+}
+
+bool GroupWorld::update_dynamic_water_dam(int64_t id,const Dictionary &params) {
+    return run_work(dynamic_water,dynamic_work_error,[&](auto &r) {
+        const auto w=r.works();
+        const auto found=w->dams.find(id);
+        if (found==w->dams.end()) throw InvalidWorkField{"unknown dam id"};
+        return r.update_dam(id,read_dam(params,id,found->second),dynamic_frame);
+    })!=0;
+}
+
+bool GroupWorld::remove_dynamic_water_dam(int64_t id) {
+    return run_work(dynamic_water,dynamic_work_error,[&](auto &r) {return r.remove_dam(id,dynamic_frame);})!=0;
+}
+
+bool GroupWorld::clear_dynamic_water_works() {
+    return run_work(dynamic_water,dynamic_work_error,[&](auto &r) {return r.clear_works(dynamic_frame);})!=0;
+}
+
+Dictionary GroupWorld::get_dynamic_water_works() const {
+    Dictionary result;
+    Array sources,dams;
+    const auto works=dynamic_water ? dynamic_water->works() : nullptr;
+    if (works) {
+        for (const auto &p : works->sources) {
+            auto d=work_fields(p.second);
+            d["id"]=int64_t(p.first);
+            sources.append(d);
+        }
+        for (const auto &p : works->dams) {
+            auto d=work_fields(p.second);
+            d["id"]=int64_t(p.first);
+            dams.append(d);
+        }
+    }
+    result["sources"]=sources;
+    result["dams"]=dams;
+    result["revision"]=works ? int64_t(works->revision) : 0;
+    result["last_error"]=dynamic_work_error;
     return result;
 }
 

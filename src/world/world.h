@@ -155,6 +155,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     int dynamic_island = -1;
     uint64_t dynamic_window = 0;
     uint64_t dynamic_wall_usec = 0;
+    godot::String dynamic_work_error;
     bool dynamic_source(int island) const;
     std::map<int, std::vector<RiverChunkKey>> watershed_chunk_index;
     bool load_watershed_manifest(std::string &error);
@@ -379,6 +380,14 @@ public:
     bool set_dynamic_water_center(double x, double z);
     godot::Dictionary get_dynamic_water_stats() const;
     godot::Dictionary get_dynamic_water_cell(int column, int row) const;
+    int64_t add_dynamic_water_source(const godot::Dictionary &params);
+    bool update_dynamic_water_source(int64_t id, const godot::Dictionary &params);
+    bool remove_dynamic_water_source(int64_t id);
+    int64_t add_dynamic_water_dam(const godot::Dictionary &params);
+    bool update_dynamic_water_dam(int64_t id, const godot::Dictionary &params);
+    bool remove_dynamic_water_dam(int64_t id);
+    bool clear_dynamic_water_works();
+    godot::Dictionary get_dynamic_water_works() const;
     godot::Dictionary get_geology_at(double p_x, double p_y, double p_z) const;
     bool set_hydraulic_overrides(int p_island, const godot::Array &p_overrides);
     int get_river_chunk_count() const;

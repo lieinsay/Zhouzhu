@@ -85,21 +85,32 @@ struct Audit {
     uint64_t negative_depth_events = 0, nan_inf_events = 0;
     uint64_t steps = 0;
     double elapsed_s = 0.0;
+    double injected_roundoff = 0.0; // 随审计账回滚的注水求和误差补偿
     double out_m3() const { return pumped_m3 + boundary_out_m3; }
     double residual_m3() const;
 };
+
+// 同步累计细格微量产流与大流量注水时保留被舍入的低位。
+inline void accumulate_volume(double &sum, double &roundoff, double volume) {
+    const double term=volume-roundoff;
+    const double next=sum+term;
+    roundoff=(next-sum)-term;
+    sum=next;
+}
 
 // 非分裂定床清水有限体积模型。入渗参数仍只随床面保存。
 class Solver {
 public:
     using Initial = std::function<State(double x, double z, const DynamicBedSample &)>;
+    // 以候选步长重新计算时变源的区间平均流量。试步不允许在外部记账。
+    using TimedSources = std::function<const std::vector<Source> &(double)>;
     Solver(Grid grid, const DynamicBedSampler &sampler, const Initial &initial = {});
 
     // 推进一个 CFL 子步，返回实际经过秒数，不跨过调用方指定的时段末尾。
     // 湿格连续注入参与通量预测，干格首次注入和按库存封顶的抽排在步末结算。
     // pool 只借用到本步结束。默认单线程，两轴依次扫描，条带之间没有共享写入。
     double step(double max_dt_s, const std::vector<Source> &sources = {}, ExchangeBoundary *boundary = nullptr,
-                JobPool *pool = nullptr);
+                JobPool *pool = nullptr, const TimedSources &timed = {});
 
     const Grid &grid() const { return grid_; }
     uint64_t terrain_version() const { return terrain_version_; }
@@ -114,6 +125,7 @@ public:
 private:
     friend class MacroWater; // 宏步回滚仅保存已发布的水柱、面通量与审计账
     friend class DynamicWaterRuntime; // 换站或停钟使在途批次失效时恢复上个已发布步
+    friend class DamBedSampler; // 仅替换有效床高与版本，不重建水柱或审计账
     struct Change {
         double in = 0.0, out = 0.0; // 四面的入流和出流分别求和，单位 m²/s
         double hu = 0.0, hv = 0.0;

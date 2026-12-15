@@ -1,6 +1,6 @@
 #pragma once
 
-#include "shallow_water.h"
+#include "water_works.h"
 #include "skyisle/island/hydro_input.hpp"
 
 #include <chrono>
@@ -17,12 +17,15 @@ namespace swe {
 // sim_time_s 从伴生档开局时刻计数。库存和收支从当前窗口接管时刻 window_start_s 起计。
 struct DynamicWaterSnapshot {
     uint64_t revision = 0, window_id = 0;
+    uint64_t bed_version = 0, works_revision = 0;
+    size_t source_count = 0, dam_count = 0;
     double sim_time_s = 0.0, calendar_day = 0.0, window_start_s = 0.0;
     Grid grid;
-    std::vector<double> bed_y, depth_m, vx_m_s, vz_m_s;
+    std::vector<double> natural_bed_y, bed_y, depth_m, vx_m_s, vz_m_s;
     std::vector<uint8_t> land;
     Audit audit;
     double hydro_supply_m3 = 0.0, supply_area_m2 = 0.0;
+    double artificial_in_m3 = 0.0, artificial_pump_m3 = 0.0;
     double last_step_ms = 0.0, actual_rate = 0.0, target_rate = 0.0;
     std::string error;
     // 取包含该点的 2 m 半开控制体。负值表示不在有效窗口内。
@@ -45,6 +48,16 @@ public:
     void set_paused(bool paused);
     void request_advance_wall_dt(double wall_dt_s);
     Snapshot poll_snapshot() const;
+    // 返回的是已登记命令。快照的 works_revision 与之相同时，床面、应用计数和水账才一起可见。
+    std::shared_ptr<const WaterWorks> works() const;
+    std::string last_work_error() const;
+    uint64_t add_source(WaterWorkSource value, Snapshot accepted = {});
+    bool update_source(uint64_t id, WaterWorkSource value, Snapshot accepted = {});
+    bool remove_source(uint64_t id, Snapshot accepted = {});
+    uint64_t add_dam(TemporaryDam value, Snapshot accepted = {});
+    bool update_dam(uint64_t id, TemporaryDam value, Snapshot accepted = {});
+    bool remove_dam(uint64_t id, Snapshot accepted = {});
+    bool clear_works(Snapshot accepted = {});
     unsigned threads() const { return threads_; }
     void stop();
 
@@ -59,9 +72,14 @@ private:
     unsigned threads_;
     Snapshot published_;
 
-    std::mutex control_, join_;
+    mutable std::mutex control_;
+    std::mutex join_;
     std::condition_variable changed_;
     Snapshot relocate_from_;
+    Snapshot edit_from_;
+    std::shared_ptr<const WaterWorks> works_ = std::make_shared<WaterWorks>();
+    uint64_t applied_ = 0;
+    std::string work_error_;
     std::chrono::steady_clock::time_point rate_changed_;
     uint64_t requested_ = 0, ready_ = 0, epoch_ = 0;
     double west_ = 0.0, north_ = 0.0, rate_ = 1.0, pending_s_ = 0.0;
@@ -70,6 +88,7 @@ private:
     std::thread worker_;
 
     void cancel_pending();
+    uint64_t edit(Snapshot accepted, const std::function<uint64_t(WaterWorks &, const DynamicWaterSnapshot &)> &change);
     void run();
 };
 

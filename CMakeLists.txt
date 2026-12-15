@@ -213,6 +213,8 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/dynamic_bed_sampler.h
     src/terrain/dynamic_water_runtime.h
     src/terrain/dynamic_water_runtime.cpp
+    src/terrain/water_works.h
+    src/terrain/water_works.cpp
     src/terrain/finite_grid_faces.h
     src/terrain/flat_ground.cpp
     src/terrain/flat_ground.h
@@ -265,6 +267,7 @@ set(ZHOUZHU_CORE_SOURCES
 # 在子目录取本地 flags，避免 /RTC1 与 /O2 冲突，不改变其他扩展、测试或 Rider 缓存的 Debug 设置。
 set(ZHOUZHU_TERRAIN_KERNELS
     src/terrain/dynamic_water_runtime.cpp
+    src/terrain/water_works.cpp
     src/terrain/island_bed_sampler.cpp
     src/terrain/hydraulic_table.cpp src/terrain/macro_water.cpp
     src/terrain/shallow_water.cpp

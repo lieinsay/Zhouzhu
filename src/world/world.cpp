@@ -212,6 +212,14 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_dynamic_water_center", "x", "z"), &GroupWorld::set_dynamic_water_center);
     ClassDB::bind_method(D_METHOD("get_dynamic_water_stats"), &GroupWorld::get_dynamic_water_stats);
     ClassDB::bind_method(D_METHOD("get_dynamic_water_cell", "column", "row"), &GroupWorld::get_dynamic_water_cell);
+    ClassDB::bind_method(D_METHOD("add_dynamic_water_source", "params"), &GroupWorld::add_dynamic_water_source);
+    ClassDB::bind_method(D_METHOD("update_dynamic_water_source", "id", "params"), &GroupWorld::update_dynamic_water_source);
+    ClassDB::bind_method(D_METHOD("remove_dynamic_water_source", "id"), &GroupWorld::remove_dynamic_water_source);
+    ClassDB::bind_method(D_METHOD("add_dynamic_water_dam", "params"), &GroupWorld::add_dynamic_water_dam);
+    ClassDB::bind_method(D_METHOD("update_dynamic_water_dam", "id", "params"), &GroupWorld::update_dynamic_water_dam);
+    ClassDB::bind_method(D_METHOD("remove_dynamic_water_dam", "id"), &GroupWorld::remove_dynamic_water_dam);
+    ClassDB::bind_method(D_METHOD("clear_dynamic_water_works"), &GroupWorld::clear_dynamic_water_works);
+    ClassDB::bind_method(D_METHOD("get_dynamic_water_works"), &GroupWorld::get_dynamic_water_works);
     ClassDB::bind_method(D_METHOD("get_geology_at", "x", "y", "z"), &GroupWorld::get_geology_at);
     ClassDB::bind_method(D_METHOD("set_hydraulic_overrides", "island", "overrides"), &GroupWorld::set_hydraulic_overrides);
     ClassDB::bind_method(D_METHOD("get_river_chunk_count"), &GroupWorld::get_river_chunk_count);
@@ -1306,7 +1314,8 @@ Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
             out["island_body"] = true;
             out["source_calendar_day"] = frame.calendar_day;
             out["land"] = bool(frame.land[k]);
-            out["natural_bed"] = bed;
+            out["natural_bed"] = frame.natural_bed_y[k];
+            out["bed_version"] = int64_t(frame.bed_version);
             out["bed"] = bed;
             out["depth"] = h;
             out["level"] = bed+h;

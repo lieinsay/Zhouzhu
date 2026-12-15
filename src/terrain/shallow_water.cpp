@@ -63,10 +63,7 @@ State with_depth(State s, double h) {
 double volume(const std::vector<State> &states, const std::vector<Section> &sections, double area) {
     double sum = 0.0, correction = 0.0;
     for (size_t k = 0; k < states.size(); ++k) {
-        const double term = sections[k].stored_depth(states[k].h) - correction;
-        const double next = sum + term;
-        correction = (next - sum) - term;
-        sum = next;
+        accumulate_volume(sum,correction,sections[k].stored_depth(states[k].h));
     }
     return sum * area;
 }
@@ -476,10 +473,15 @@ State Solver::friction(size_t i, const State &stored, double dt) {
     return s;
 }
 
-double Solver::step(double max_dt_s, const std::vector<Source> &sources, ExchangeBoundary *boundary, JobPool *pool) try {
+double Solver::step(double max_dt_s, const std::vector<Source> &sources, ExchangeBoundary *boundary, JobPool *pool,
+                    const TimedSources &timed) try {
     require(max_dt_s > 0.0 && std::isfinite(max_dt_s), "SWE: invalid time interval");
-    std::fill(forcing_.begin(), forcing_.end(), Forcing{});
-    distribute(sources);
+    const auto prepare = [&](double dt) {
+        std::fill(forcing_.begin(), forcing_.end(), Forcing{});
+        distribute(sources);
+        if (timed) distribute(timed(dt));
+    };
+    prepare(max_dt_s);
     const double dx = grid_.cell_m, area = dx * dx;
     if (boundary) {
         require(grid_.west != Boundary::periodic && grid_.north != Boundary::periodic &&
@@ -501,6 +503,8 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
         if (boundary) for (auto *side : {&boundary->west, &boundary->east, &boundary->north, &boundary->south})
             for (auto &port : *side) port.rates[0] = port.rates[1] = 0.0;
         dt = transport(cells_, limit, escape0, boundary, 0, pool);
+        // 首次输运取决于原场。CFL 缩短候选区间后，预测及最终入账都须用新区间。
+        if (timed && dt != limit) prepare(dt);
         if (audit_.elapsed_s + dt == audit_.elapsed_s)
             throw std::domain_error("SWE: time step below clock resolution");
         parallel_ranges(pool,int(cells_.size()),[&](int begin, int end) {
@@ -523,6 +527,7 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
         const double bound = transport(predictor_, dt, escape1, boundary, 1, pool);
         if (bound >= dt) break;
         limit = 0.95 * bound;
+        if (timed) prepare(limit);
     }
     parallel_ranges(pool,int(cells_.size()),[&](int begin, int end) {
         for (int i = begin; i < end; ++i) {
@@ -550,13 +555,13 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
             flux.south = 0.5 * (flux.south + changes_[i].faces.south);
         }
     });
-    double injected = 0.0, pumped = 0.0;
+    double injected = 0.0, pumped = 0.0, correction = 0.0;
     for (const auto &src : forcing_) {
-        injected += dt * src.supply.h * area;
+        if (src.supply.h>0.0) accumulate_volume(injected,correction,dt * src.supply.h * area);
         pumped += src.taken * area;
     }
     Audit next = audit_;
-    next.injected_m3 += injected;
+    accumulate_volume(next.injected_m3,next.injected_roundoff,injected);
     next.pumped_m3 += pumped;
     next.boundary_out_m3 += 0.5 * (escape0 + escape1) * dt;
     if (boundary) for (auto *side : {&boundary->west, &boundary->east, &boundary->north, &boundary->south})
