@@ -231,6 +231,13 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/island_river.h
     src/terrain/macro_water.cpp
     src/terrain/macro_water.h
+    src/terrain/macro_flow.h
+    src/terrain/macro_tile.cpp
+    src/terrain/macro_tile.h
+    src/terrain/macro_tile_cache.cpp
+    src/terrain/macro_tile_cache.h
+    src/terrain/tiled_macro_water.cpp
+    src/terrain/tiled_macro_water.h
     src/terrain/map_ground.cpp
     src/terrain/map_ground.h
     src/terrain/river_mesh.cpp
@@ -273,6 +280,7 @@ set(ZHOUZHU_TERRAIN_KERNELS
     src/terrain/water_works.cpp
     src/terrain/island_bed_sampler.cpp
     src/terrain/hydraulic_table.cpp src/terrain/macro_water.cpp
+    src/terrain/macro_tile.cpp src/terrain/macro_tile_cache.cpp src/terrain/tiled_macro_water.cpp
     src/terrain/shallow_water.cpp
     src/terrain/island_body_view.cpp src/terrain/terrain_tile.cpp src/terrain/world_terrain.cpp
     src/terrain/world_ground.cpp src/terrain/cover_blend.cpp src/resources/resource_scatter.cpp

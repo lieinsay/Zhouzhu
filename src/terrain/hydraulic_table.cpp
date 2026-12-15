@@ -89,6 +89,12 @@ void FaceProfile::append(Band band, int stride) {
     sill_ = std::min(sill_, band.sill_m);
 }
 
+void FaceProfile::connect(const HydraulicSite &l, const HydraulicSite &r, bool x, int a, int b, int stride) {
+    const double nl = l.bed.manning_n, nr = r.bed.manning_n;
+    const double n2 = l.zone < 0 ? nr*nr : r.zone < 0 ? nl*nl : 0.5*(nl*nl + nr*nr);
+    openings(l,r,x,[&](double y, double w) { append({a,b,y,w,n2,0.0},stride); });
+}
+
 FaceProperty FaceProfile::at(double stage_m) const {
     if (!std::isfinite(stage_m)) throw std::invalid_argument("SWE: invalid face stage");
     FaceProperty result;
@@ -252,22 +258,21 @@ void HydraulicTable::build_links() {
         const auto &r = b >= 0 ? sites_[b] : outside;
         if (l.zone == r.zone) return;
         const int stride = along_x ? width() : 1;
-        const double nl = l.bed.manning_n, nr = r.bed.manning_n;
-        const double n2 = l.zone < 0 ? nr*nr : r.zone < 0 ? nl*nl : 0.5*(nl*nl + nr*nr);
-        openings(l, r, along_x, [&](double y, double w) {
-            auto result = indices.emplace(std::make_tuple(l.zone, r.zone, along_x), int(links_.size()));
-            if (result.second) {
-                const bool internal = l.zone >= 0 && r.zone >= 0 && zones_[l.zone].cell == zones_[r.zone].cell;
-                const double distance = internal ? fine_m : coarse_m;
-                links_.push_back({l.zone, r.zone, along_x, distance, {}});
-            }
-            FaceProfile::Band band{a, b, y, w, n2, 0.0};
-            links_[result.first->second].profile.append(band, stride);
-            if (a >= 0 && b >= 0 && (along_x ? (a % width()+1) % ratio : (a / width()+1) % ratio) == 0) {
-                auto &cell = cells_[a / width() / ratio * grid_.columns + a % width() / ratio];
-                (along_x ? cell.east : cell.south).append(band, stride);
-            }
-        });
+        if (blocked(l.bed,r.bed,along_x)) return;
+        auto result = indices.emplace(std::make_tuple(l.zone, r.zone, along_x), int(links_.size()));
+        if (result.second) {
+            const bool internal = l.zone >= 0 && r.zone >= 0 && zones_[l.zone].cell == zones_[r.zone].cell;
+            const double distance = internal ? fine_m : coarse_m;
+            links_.push_back({l.zone, r.zone, along_x, distance, {}});
+        }
+        auto &profile = links_[result.first->second].profile;
+        const auto first = profile.bands().size();
+        profile.connect(l,r,along_x,a,b,stride);
+        if (a >= 0 && b >= 0 && (along_x ? (a % width()+1) % ratio : (a / width()+1) % ratio) == 0) {
+            auto &cell = cells_[a / width() / ratio * grid_.columns + a % width() / ratio];
+            for (auto k = first; k < profile.bands().size(); ++k)
+                (along_x ? cell.east : cell.south).append(profile.bands()[k], stride);
+        }
     };
     for (int k = 0; k < int(sites_.size()); ++k) {
         const int x = k % width(), z = k / width();

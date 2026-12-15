@@ -1,4 +1,5 @@
 #include "macro_water.h"
+#include "macro_flow.h"
 
 #include <algorithm>
 #include <cmath>
@@ -284,18 +285,8 @@ void MacroWater::advance_macro(Step &step) {
         if (p.area_m2 == 0.0) continue;
         const auto &e = links[i];
         const double sill = e.profile.sill();
-        double q;
-        if (e.a < 0 || e.b < 0) {
-            // 以实际水力深 A/T 的临界流速自由出岛。
-            const double out = p.area_m2 * std::sqrt(g.gravity_m_s2 * p.area_m2 / p.width_m);
-            q = e.a < 0 ? -out : out;
-        } else {
-            const double slope = (std::max(sill, heads[e.a]) - std::max(sill, heads[e.b])) / e.distance_m;
-            const double trial = flows_[i] + step.dt * g.gravity_m_s2 * p.area_m2 * slope;
-            State velocity{1.0, trial / p.area_m2, 0.0};
-            apply_manning(velocity, p.radius_m, p.manning_n, g.gravity_m_s2, step.dt);
-            q = p.area_m2 * velocity.hu;
-        }
+        const double q = macro_flux(e,p,e.a < 0 ? sill : heads[e.a],e.b < 0 ? sill : heads[e.b],
+                                    flows_[i],step.dt,g.gravity_m_s2);
         if (!std::isfinite(q)) {
             ++audit_.nan_inf_events;
             throw std::domain_error("SWE: non-finite macro flux");

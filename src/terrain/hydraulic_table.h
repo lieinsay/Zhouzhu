@@ -27,6 +27,8 @@ struct FaceProperty {
     double area_m2 = 0.0, width_m = 0.0, radius_m = 0.0, manning_n = 0.0;
 };
 
+struct HydraulicSite;
+
 class FaceProfile {
 public:
     struct Band {
@@ -37,6 +39,9 @@ public:
     double sill() const { return sill_; }
     FaceProperty at(double stage_m) const;
     const std::vector<Band> &bands() const { return bands_; }
+    // 整表、跨块接缝及岛缘共用相同的阻水、槽肩切分和底质合成。
+    void connect(const HydraulicSite &left, const HydraulicSite &right, bool along_x,
+                 int a, int b, int stride);
 
 private:
     friend class HydraulicTable;

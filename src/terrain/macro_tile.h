@@ -1,0 +1,112 @@
+#pragma once
+
+#include "hydraulic_table.h"
+#include <atomic>
+#include <bitset>
+#include <memory>
+#include <set>
+#include <tuple>
+
+struct IslandBodySnapshot;
+namespace skyisle::island { class HydroInput; }
+
+namespace swe {
+
+struct TileKey {
+    int tx = 0, tz = 0;
+    static TileKey at(double x, double z);
+    bool operator<(TileKey b) const { return std::tie(tz,tx) < std::tie(b.tz,b.tx); }
+    bool operator==(TileKey b) const { return tx == b.tx && tz == b.tz; }
+    double west() const { return tx*512.0; }
+    double north() const { return tz*512.0; }
+};
+
+enum class Side { west, east, north, south };
+TileKey neighbor(TileKey key, Side side);
+
+// 建表线程只读。天然初态与区间产流独立，可分别用于静湖、对照及真实开局。
+struct MacroTerrain {
+    std::shared_ptr<const DynamicBedSampler> bed;
+    std::shared_ptr<const skyisle::island::HydroInput> hydro;
+    std::function<double(double,double,const DynamicBedSample &)> initial_depth;
+    // 默认全部已接管陆地。区域产流试验可只指定降水/产流足迹，不裁剪床面、初态或交换。
+    std::set<TileKey> supply_tiles;
+    static MacroTerrain island(std::shared_ptr<const IslandBodySnapshot> opening,
+                               std::shared_ptr<const skyisle::island::HydroInput> input, uint64_t version);
+};
+
+// 高程保留 double。每 16 个拐点存一份前缀库容，中间按 A3 同顺序恢复。
+// 普通整格每层增加 4 m²，只有带亚格槽肩的分区需另存实际累积面积。
+class MacroCurve {
+public:
+    explicit MacroCurve(const StorageCurve &curve);
+    struct Level { double stage_m, surface_m2; };
+    Level level(double volume_m3) const;
+    double volume(double stage_m) const;
+    double floor() const { return y_.front(); }
+    size_t payload_bytes() const;
+
+private:
+    static constexpr size_t stride = 16;
+    std::vector<double> y_, prefix_, area_;
+    double area(size_t index) const { return area_.empty() ? (index+1)*4.0 : area_[index]; }
+};
+
+struct MacroZone {
+    int cell;
+    MacroCurve storage;
+    double initial_m3 = 0.0;
+    double effective_m2 = 0.0, lake_m2 = 0.0; // A0 的产流当量面积和直落湖面面积
+};
+
+struct MacroFront {
+    int zone;
+    Side side;
+    double sill_m; // 含相邻陆地的真实 2 m 门槛。空洞与海岸已作为内部外排面结算。
+};
+
+struct TileMemory {
+    size_t curves, links, edges, index;
+    size_t total() const { return curves+links+edges+index; }
+};
+
+class MacroTile {
+public:
+    static constexpr int cells = 16, sites = 256;
+    MacroTile(const MacroTerrain &terrain, TileKey key, const std::atomic_bool *cancel = nullptr);
+    // 用同一压缩路径核对以地物居中的既有整表样本。缓存只使用全局对齐构造。
+    MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_bool *cancel = nullptr);
+
+    uint64_t terrain_version() const { return version_; }
+    const Grid &grid() const { return grid_; }
+    const auto &zones() const { return zones_; }
+    const auto &links() const { return links_; }
+    const auto &fronts() const { return fronts_; }
+    const auto &stats() const { return stats_; }
+    int zone_at(double x, double z) const;
+    double initial_m3() const { return initial_m3_; }
+    double supply_area_m2() const { return supply_area_m2_; }
+    TileMemory memory() const;
+    size_t resident_bytes() const { return memory().total(); }
+    // 当前块在西/北，a 与 b 各自用所在块的局部编号，条带也用各自 2 m 局部编号。
+    std::vector<HydraulicLink> stitch(const MacroTile &positive, bool along_x) const;
+
+private:
+    struct Cell { int first, offset; };
+    Grid grid_;
+    uint64_t version_;
+    SamplingStats stats_;
+    std::array<Cell,cells*cells> cells_;
+    std::bitset<sites*sites> land_;
+    std::vector<uint8_t> subzones_; // 仅多洼地格需要 0..255 局部编号
+    std::vector<MacroZone> zones_;
+    std::vector<HydraulicLink> links_;
+    std::vector<MacroFront> fronts_;
+    std::array<std::vector<HydraulicSite>,4> edges_;
+    double initial_m3_ = 0.0, supply_area_m2_ = 0.0;
+
+    void build_edges(const HydraulicTable &table, const DynamicBedSampler &sampler);
+    void build_supply(const HydraulicTable &table, const skyisle::island::HydroInput &input);
+};
+
+} // namespace swe
