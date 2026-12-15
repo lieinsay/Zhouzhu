@@ -8,6 +8,9 @@ var caption: Label
 var package_dir := GROUP
 var started_usec: int
 var paged_package := false
+var dynamic_package := false
+var prior_day_seconds := 0.0
+var prior_paused := false
 
 
 func resolve_default_package(args: PackedStringArray) -> String:
@@ -19,7 +22,8 @@ func resolve_default_package(args: PackedStringArray) -> String:
 			return GROUP
 	if OS.has_feature("editor"):
 		var dev_pkg := ProjectSettings.globalize_path("res://").path_join(BODY3D_DEV_REL).simplify_path()
-		if FileAccess.file_exists(dev_pkg.path_join("watershed/island-1.zib")) and FileAccess.file_exists(dev_pkg.path_join("world.json")):
+		var survey: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(STATIONS))
+		if FileAccess.file_exists(dev_pkg.path_join("watershed/island-%d.zib" % int(survey.island))) and FileAccess.file_exists(dev_pkg.path_join("world.json")):
 			return dev_pkg
 	return GROUP
 
@@ -40,9 +44,23 @@ func _enter_tree() -> void:
 	provider.prefetch = false
 	var clock := get_node("/root/GameClock") as WorldClock
 	var source: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(package_dir.path_join("world.json")))
-	var opening := float(source.get("hydro", {}).get("watershed_calendar_day", 85.3125))
+	var hydro: Dictionary = source.get("hydro", {})
+	var opening := float(hydro.get("watershed_calendar_day", 85.3125))
+	for id in hydro.get("island_body_islands", []):
+		if int(id) == int(survey.island) and FileAccess.file_exists(package_dir.path_join("watershed/island-%d.hydro" % int(id))):
+			dynamic_package = true
+			break
+	if dynamic_package:
+		# Review 先于 World 进树。先确定物理日长，开局秒数才能和伴生档对齐。
+		group.async_load = true
+		prior_day_seconds = clock.day_seconds
+		prior_paused = clock.paused
+		clock.day_seconds = 86400.0
 	clock.restart(fmod(opening, 1.0) * 24.0)
 	clock.calendar_shift = floori(opening) - clock.calendar_start
+	if dynamic_package:
+		clock.set_external_pace(true)
+		clock.set_target_rate(1.0)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--body3d-verify=") and DisplayServer.get_name() == "headless":
 			# 对照原生水账时按指定日期停钟。快速连续瞬移另测时保持开局走时。
@@ -50,6 +68,15 @@ func _enter_tree() -> void:
 			var verifier: Node = load("res://terrain_review/verify_body3d_headless.gd").new()
 			verifier.report_path = arg.trim_prefix("--body3d-verify=")
 			add_child(verifier)
+
+
+func _exit_tree() -> void:
+	if dynamic_package:
+		var clock := get_node_or_null("/root/GameClock") as WorldClock
+		if clock:
+			clock.set_external_pace(false)
+			clock.day_seconds = prior_day_seconds
+			clock.paused = prior_paused
 
 
 func append_package_stations(survey: Dictionary) -> void:
@@ -138,9 +165,12 @@ func _ready() -> void:
 	caption.add_theme_constant_override("outline_size", 4)
 	layer.add_child(caption)
 	var world := get_node("../World") as World
-	if paged_package and not world.is_loaded():
+	if (paged_package or dynamic_package) and not world.is_loaded():
 		caption.text = "正在载入岛体和当日水情…"
 		await world.rebuilt
+	if dynamic_package and not world.set_dynamic_water_center(stations[0].x, stations[0].z):
+		push_error("无法启动样板的动态水区域")
+		return
 	while paged_package and not get_parent().can_process():
 		await get_tree().process_frame
 	caption.text = "地形验收 · 6068 岛 1    " + station_keys()
@@ -197,6 +227,8 @@ func visit_station(index: int) -> bool:
 	if not main.teleport_to(Vector3(p.x + offset[0], 0, p.z + offset[1])):
 		return false
 	var world := get_node("../World") as World
+	if dynamic_package and not world.set_dynamic_water_center(p.x, p.z):
+		return false
 	var reading := world.get_river_at(p.x, p.z)
 	if p.has("bank_camera"):
 		var player := main.get_node("Player") as Player

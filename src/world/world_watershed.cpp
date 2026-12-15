@@ -2,12 +2,16 @@
 
 #include "environment/world_clock.h"
 #include "generation/gen_core.h"
+#include "generation/island_hydro.h"
 #include "generation/watershed_archive.h"
 #include "skyisle/island/generate.hpp"
 #include "terrain/watershed_view.h"
 #include "terrain/island_body_view.h"
+#include "terrain/island_bed_sampler.h"
+#include "terrain/dynamic_water_runtime.h"
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/classes/time.hpp>
 #include <chrono>
 #include <mutex>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -60,8 +64,11 @@ struct GroupWatershedRuntime {
     std::set<int> body_islands;
     // 与旧版后台回放分开，后者可跨年扩展自己的天气序列。
     isl::LocalWaterForcing body_weather;
+    PackedByteArray body_weather_bytes; // 只在 GROUP_LOAD 期间保留，验签和读天气共用同一份字节
     struct IslandCalendar {
         std::shared_ptr<const isl::IslandBody3D> body;
+        std::shared_ptr<const isl::HydroInput> hydro;
+        uint64_t terrain_version = 0;
         std::unique_ptr<isl::IslandWaterCalendar> archive, remote;
         int remote_year=-1;
     };
@@ -218,6 +225,7 @@ bool GroupWorld::load_watershed_manifest(std::string &error) try {
         if (runtime->weather.rain_mm.size()%runtime->weather.reference_temp_c.size()!=0)
             throw std::invalid_argument("岛体天气没有覆盖完整历年");
         runtime->body_weather=runtime->weather;
+        runtime->body_weather_bytes=bytes;
     }
     runtime->sample_days=runtime->config.island.get("local.max_water_step_s")/runtime->weather.day_seconds;
     if (!(runtime->initial_day>=0 && runtime->initial_day<double(runtime->weather.rain_mm.size()) && runtime->sample_days>0 && std::isfinite(runtime->rim)))
@@ -275,22 +283,40 @@ bool GroupWorld::load_island_bodies(std::string &error) try {
     // 与地形、码头共同装载，失败时不安装半成品。后续换日、视距变动都不再打开 ZIB1。
     for (int id:runtime.body_islands) {
         const auto start=std::chrono::steady_clock::now();
-        const auto file=FileAccess::open(runtime.dir.path_join(String("island-")+itos(id)+".zib"),FileAccess::READ);
-        if (file.is_null()) throw std::invalid_argument("无法读取 ZIB1 岛体文件");
-        const size_t total=size_t(file->get_length());
-        // 文件句柄随最后一份岛体快照释放。后台任务共享游标，只串行化 seek 和读取。
-        auto read=[file,guard=std::make_shared<std::mutex>()](size_t offset,size_t count) {
-            std::lock_guard<std::mutex> lock(*guard);
-            file->seek(offset);
-            const auto data=file->get_buffer(count);
-            if (size_t(data.size())!=count) throw std::invalid_argument("岛体页读取不完整");
-            return std::vector<uint8_t>(data.ptr(),data.ptr()+count);
-        };
-        std::shared_ptr<const isl::IslandBody3D> body;
-        if (!open_island_body_zib1(total,std::move(read),node_id,id,body,error)) return false;
-        const auto opened=std::chrono::steady_clock::now();
         auto &entry=runtime.calendars[id];
-        entry.body=std::move(body);
+        const String base=runtime.dir.path_join(String("island-")+itos(id));
+        size_t total=0;
+        const String hydro_path=base+String(".hydro"), zib_path=base+String(".zib");
+        if (FileAccess::file_exists(hydro_path)) {
+            // 验签在原 GROUP_LOAD 中完成。发布给数值线程的岛体不再借用 Godot 文件句柄。
+            const auto zib=FileAccess::get_file_as_bytes(zib_path);
+            const auto hydro=FileAccess::get_file_as_bytes(hydro_path);
+            const auto view=[](const PackedByteArray &data) {
+                if (data.is_empty()) throw std::invalid_argument("动态水的岛体、天气或伴生档为空");
+                return std::string_view(reinterpret_cast<const char *>(data.ptr()),size_t(data.size()));
+            };
+            const int day=int(runtime.initial_day);
+            const isl::HydroIdentity expected{runtime.seed,node_id,id,runtime.config.island_sha1,day,
+                    (runtime.initial_day-day)*runtime.weather.day_seconds};
+            entry.hydro=std::make_shared<const isl::HydroInput>(
+                    gen_export::read_island_hydro(expected,view(zib),view(runtime.body_weather_bytes),view(hydro),&entry.body));
+            entry.terrain_version=swe::IslandBedSampler::archive_version(view(zib));
+            total=size_t(zib.size());
+        } else {
+            const auto file=FileAccess::open(zib_path,FileAccess::READ);
+            if (file.is_null()) throw std::invalid_argument("无法读取 ZIB1 岛体文件");
+            total=size_t(file->get_length());
+            // 旧样板仍分页读取。后台任务共享游标，只串行化 seek 和读取。
+            auto read=[file,guard=std::make_shared<std::mutex>()](size_t offset,size_t count) {
+                std::lock_guard<std::mutex> lock(*guard);
+                file->seek(offset);
+                const auto data=file->get_buffer(count);
+                if (size_t(data.size())!=count) throw std::invalid_argument("岛体页读取不完整");
+                return std::vector<uint8_t>(data.ptr(),data.ptr()+count);
+            };
+            if (!open_island_body_zib1(total,std::move(read),node_id,id,entry.body,error)) return false;
+        }
+        const auto opened=std::chrono::steady_clock::now();
         entry.archive=std::make_unique<isl::IslandWaterCalendar>(*entry.body,runtime.body_weather);
         auto snapshot=runtime.body_snapshot(id,runtime.initial_day,river_mesh_rules.chunk_m);
         terrain.set_island_body(id,std::move(snapshot));
@@ -304,6 +330,7 @@ bool GroupWorld::load_island_bodies(std::string &error) try {
                     int(stats.grid_count),int(stats.lake_reads),int(stats.lake_count)));
         }
     }
+    runtime.body_weather_bytes.clear();
     return true;
 } catch (const std::exception &e) { error=e.what(); return false; }
 
@@ -323,7 +350,7 @@ std::future<std::shared_ptr<const IslandBodySnapshot>> GroupWorld::solve_landing
         const std::shared_ptr<const IslandBodySnapshot> &p_current, bool archive_only) {
     const auto runtime = watershed_runtime;
     const auto *clock = WorldClock::get_singleton();
-    if (!runtime || !clock || runtime->body_islands.size() != runtime->bounds.size()) return {};
+    if (!runtime || !clock || dynamic_source(p_current->island) || runtime->body_islands.size() != runtime->bounds.size()) return {};
     const double day = clock->get_calendar_day();
     if (day == p_current->calendar_day || !(day >= 0 && day < std::numeric_limits<int>::max())) return {};
     // 登记年日历内部带锁，寿命与 runtime 相同。远年日历可被替换，不借到下一帧。
@@ -338,6 +365,7 @@ std::future<std::shared_ptr<const IslandBodySnapshot>> GroupWorld::solve_landing
 }
 
 void GroupWorld::publish_island_body_water(int island,std::shared_ptr<const IslandBodySnapshot> snapshot) {
+    if (dynamic_source(island)) return;
     const auto old=terrain.get_island_body_at(island);
     if (!old || old->body!=snapshot->body) return;
     sync_body_weather_year(snapshot->calendar_day);
@@ -395,7 +423,7 @@ void GroupWorld::publish_island_body_water(int island,std::shared_ptr<const Isla
 }
 
 bool GroupWorld::set_hydraulic_overrides(int island,const Array &values) try {
-    if (!loaded || !watershed_runtime) return false;
+    if (!loaded || !watershed_runtime || dynamic_source(island)) return false;
     const auto old=terrain.get_island_body_at(island);
     if (!old) return false;
     auto next=std::make_shared<std::vector<isl::HydraulicNodeOverride>>();
@@ -438,8 +466,144 @@ bool GroupWorld::set_hydraulic_overrides(int island,const Array &values) try {
     return false;
 }
 
+bool GroupWorld::dynamic_source(int island) const {
+    return dynamic_water && dynamic_island == island;
+}
+
+bool GroupWorld::set_dynamic_water_center(double x, double z) try {
+    if (!loaded || loading || !std::isfinite(x) || !std::isfinite(z) || !watershed_runtime ||
+            watershed_runtime->stopping.load()) return false;
+    const auto *clock = WorldClock::get_singleton();
+    if (!clock || !clock->is_external_pace() || clock->get_day_seconds() != PhysicalPace::day_seconds) return false;
+    const int id = get_island_at(x,z);
+    const auto it = watershed_runtime->calendars.find(id);
+    if (it == watershed_runtime->calendars.end() || !it->second.hydro) {
+        ERR_PRINT(String(U"动态水中心缺少已校验的 .hydro 伴生档"));
+        return false;
+    }
+    if (!dynamic_water) {
+        const auto snapshot = terrain.get_island_body_at(id);
+        if (!snapshot || std::abs(snapshot->calendar_day-clock->get_calendar_day()) > 1.e-10)
+            throw std::invalid_argument("动态水开局与世界时钟不一致");
+        dynamic_water = std::make_shared<swe::DynamicWaterRuntime>(snapshot,it->second.hydro,
+                watershed_runtime->body_weather,it->second.terrain_version);
+        dynamic_island = id;
+        dynamic_water->set_target_rate(clock->get_target_rate());
+        set_physics_process_priority(-999); // 时钟之后、其他物理消费者之前
+        set_physics_process(true);
+    }
+    if (dynamic_island != id) return false;
+    dynamic_window = dynamic_water->set_center(x,z,dynamic_frame);
+    dynamic_wall_usec = Time::get_singleton()->get_ticks_usec();
+    return dynamic_window != 0;
+} catch (const std::exception &e) {
+    ERR_PRINT(String(U"动态水激活失败 ")+String::utf8(e.what()));
+    return false;
+}
+
+void GroupWorld::_physics_process(double /*delta*/) {
+    if (!dynamic_water) return;
+    auto *clock = WorldClock::get_singleton();
+    if (!clock || !clock->is_external_pace()) {
+        dynamic_water->set_target_rate(0.0);
+        return;
+    }
+    const auto now = Time::get_singleton()->get_ticks_usec();
+    const double wall = double(now-dynamic_wall_usec)*1.e-6;
+    dynamic_wall_usec = now;
+    const double target = clock->get_target_rate();
+    dynamic_water->set_target_rate(target);
+    const auto fresh = dynamic_water->poll_snapshot();
+    if (!fresh) return;
+    if (!fresh->error.empty()) {
+        if (fresh != dynamic_frame) ERR_PRINT(String(U"动态水后台错误 ")+String::utf8(fresh->error.c_str()));
+        dynamic_frame = fresh;
+        clock->set_target_rate(0.0);
+        return;
+    }
+    if (fresh->window_id != dynamic_window) return;
+    if (fresh != dynamic_frame) {
+        const double previous = dynamic_frame ? dynamic_frame->sim_time_s : 0.0;
+        const double accepted = fresh->sim_time_s-previous;
+        // 读数和时钟只在这里一起更新。暂停期间不接收迟到的进度。
+        const double rate = target == fresh->target_rate ? fresh->actual_rate : 0.0;
+        if (accepted < 0.0 || (accepted > 0.0 && !clock->advance_external(accepted,rate))) return;
+        dynamic_frame = fresh;
+    }
+    if (target > 0.0) dynamic_water->request_advance_wall_dt(wall);
+}
+
+Dictionary GroupWorld::get_dynamic_water_stats() const {
+    Dictionary d;
+    d["enabled"] = has_dynamic_water();
+    d["ready"] = dynamic_frame && dynamic_frame->window_id == dynamic_window && dynamic_frame->error.empty();
+    d["body_water_revision"] = int64_t(body_water_revision);
+    d["requested_window"] = int64_t(dynamic_window);
+    d["island"] = dynamic_island;
+    const auto *clock = WorldClock::get_singleton();
+    d["target_rate"] = clock ? clock->get_target_rate() : 0.0;
+    d["actual_rate"] = clock ? clock->get_actual_rate() : 0.0;
+    if (!dynamic_frame) return d;
+    const auto &s = *dynamic_frame;
+    const auto &a = s.audit;
+    d["error"] = String::utf8(s.error.c_str());
+    d["revision"] = int64_t(s.revision);
+    d["dynamic_revision"] = int64_t(s.revision);
+    d["window_id"] = int64_t(s.window_id);
+    d["sim_time_s"] = s.sim_time_s;
+    d["window_start_s"] = s.window_start_s;
+    d["calendar_day"] = s.calendar_day;
+    d["west_m"] = s.grid.west_m;
+    d["north_m"] = s.grid.north_m;
+    d["cell_m"] = s.grid.cell_m;
+    d["columns"] = s.grid.columns;
+    d["rows"] = s.grid.rows;
+    d["threads"] = int(dynamic_water->threads());
+    d["last_step_ms"] = s.last_step_ms;
+    d["steps"] = int64_t(a.steps);
+    d["initial_m3"] = a.initial_m3;
+    d["current_m3"] = a.current_m3;
+    d["injected_m3"] = a.injected_m3;
+    d["pumped_m3"] = a.pumped_m3;
+    d["boundary_out_m3"] = a.boundary_out_m3;
+    d["residual_m3"] = a.residual_m3();
+    d["negative_depth_events"] = int64_t(a.negative_depth_events);
+    d["nan_inf_events"] = int64_t(a.nan_inf_events);
+    d["clamped_volume_m3"] = a.clamped_volume_m3;
+    d["hydro_supply_m3"] = s.hydro_supply_m3;
+    d["supply_area_m2"] = s.supply_area_m2;
+    return d;
+}
+
+Dictionary GroupWorld::get_dynamic_water_cell(int column, int row) const {
+    Dictionary result;
+    if (!dynamic_frame || !dynamic_frame->error.empty()) return result;
+    const auto &s = *dynamic_frame;
+    if (column < 0 || row < 0 || column >= s.grid.columns || row >= s.grid.rows) return result;
+    const int i = row*s.grid.columns+column;
+    result["revision"] = int64_t(s.revision);
+    result["bed_y"] = s.bed_y[i];
+    result["depth_m"] = s.depth_m[i];
+    result["vx_m_s"] = s.vx_m_s[i];
+    result["vz_m_s"] = s.vz_m_s[i];
+    result["land"] = bool(s.land[i]);
+    return result;
+}
+
 void GroupWorld::stop_watersheds() {
+    if (dynamic_water) {
+        dynamic_water->stop();
+        dynamic_water.reset();
+        dynamic_frame.reset();
+        dynamic_island=-1;
+        dynamic_window=0;
+    }
     if (watershed_runtime) watershed_runtime->stopping.store(true);
+}
+
+void GroupWorld::_exit_tree() {
+    // 尚在后台装包时不读其成员，动态线程只在主线程安装完成后才可创建。
+    if (!loading && dynamic_water) stop_watersheds();
 }
 
 void GroupWorld::begin_retirement() {
@@ -505,6 +669,7 @@ void GroupWorld::update_watersheds(bool immediate) {
     }
     const int under=grid.island[grid.nearest_cell(focus.x,focus.z)];
     for (int id:runtime->body_islands) {
+        if (dynamic_source(id)) continue;
         const auto snapshot=terrain.get_island_body_at(id);
         if (!snapshot || (id!=under && (immediate || runtime->bounds.at(id).distance(focus.x,focus.z)>river_radius))) continue;
         const double last=snapshot->calendar_day;

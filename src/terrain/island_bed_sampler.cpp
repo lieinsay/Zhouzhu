@@ -11,9 +11,19 @@ IslandBedSampler::IslandBedSampler(std::string_view bytes, int node, int island)
     if (!parse_island_body_zib1(reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size(),
                                 node, island, body_, error))
         throw std::invalid_argument(error);
+    version_ = archive_version(bytes);
+}
+
+IslandBedSampler::IslandBedSampler(std::shared_ptr<const isl::IslandBody3D> body, uint64_t version)
+        : body_(std::move(body)), version_(version) {
+    if (!body_) throw std::invalid_argument("SWE: missing island body");
+}
+
+uint64_t IslandBedSampler::archive_version(std::string_view bytes) {
     // 用整份档案标记快照版本，不用文件时间或对象地址。格式与 CRC 校验由原读包器负责。
-    version_ = 14695981039346656037ULL;
-    for (unsigned char c : bytes) version_ = (version_ ^ c) * 1099511628211ULL;
+    uint64_t version = 14695981039346656037ULL;
+    for (unsigned char c : bytes) version = (version ^ c) * 1099511628211ULL;
+    return version;
 }
 
 DynamicBedSample IslandBedSampler::sample(double x, double z) const {

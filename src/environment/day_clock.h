@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <string>
 
 // 钟点：一天多长、几点出工几点收工、午间歇晌、什么时候吃饭；时辰名。不含 Godot 头。
@@ -12,6 +13,23 @@ struct DayRules {
     double lunch_start = 11.5; // 歇晌（也是午饭）
     double lunch_end = 12.5;
     double work_end = 18.5; // 收工（也是晚饭）
+};
+
+// 外控时由已经验收的物理步授时。目标倍率只决定请求量，不直接改变世界秒数。
+struct PhysicalPace {
+    static constexpr double day_seconds = 86400.0;
+    double target = 1.0, actual = 0.0;
+
+    static bool supported(double rate) {
+        return rate == 0.0 || rate == 1.0 || rate == 5.0 || rate == 10.0 || rate == 36.0 || rate == 100.0;
+    }
+    bool accept(double &seconds, double dt, double measured) {
+        if (target == 0.0 || !(dt >= 0.0 && std::isfinite(seconds + dt)) ||
+                !(measured >= 0.0 && std::isfinite(measured))) return false;
+        seconds += dt;
+        actual = measured;
+        return true;
+    }
 };
 
 struct ClockReading {

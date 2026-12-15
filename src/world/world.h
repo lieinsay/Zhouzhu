@@ -125,6 +125,7 @@ struct RiverArrays : JobResult {
 //   在相机处取线性近似），地面块照样建碰撞体但撤出物理（physics_on = false）。剔除、自己按视锥剔都按全局变换算。
 // World（下面）是它的兼容名：场景里摆的、只有一个群的那种。
 struct GroupWatershedRuntime;
+namespace swe { class DynamicWaterRuntime; struct DynamicWaterSnapshot; }
 class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     GDCLASS(GroupWorld, godot::Node3D)
 
@@ -148,6 +149,13 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     WorldGrid grid;
     WorldTerrain terrain;
     std::shared_ptr<GroupWatershedRuntime> watershed_runtime;
+    // 以下指针只由主线程切换。动态快照不参与地形/旧水面的版本和流式队列。
+    std::shared_ptr<swe::DynamicWaterRuntime> dynamic_water;
+    std::shared_ptr<const swe::DynamicWaterSnapshot> dynamic_frame;
+    int dynamic_island = -1;
+    uint64_t dynamic_window = 0;
+    uint64_t dynamic_wall_usec = 0;
+    bool dynamic_source(int island) const;
     std::map<int, std::vector<RiverChunkKey>> watershed_chunk_index;
     bool load_watershed_manifest(std::string &error);
     bool load_island_bodies(std::string &error);
@@ -340,6 +348,8 @@ public:
     void begin_retirement();
     bool ready_to_reap();
     void _ready() override;
+    void _exit_tree() override;
+    void _physics_process(double p_delta) override;
     void _process(double p_delta) override;
 
     void set_focus(const godot::Vector3 &p_focus) { focus = p_focus; }
@@ -365,6 +375,10 @@ public:
     // 有则 { distance, bankfull_width, bankfull_depth, floodplain, level, depth, width, flow, wet, bed, acc_km2 }
     double get_runoff() const { return runoff; }
     godot::Dictionary get_river_at(double p_x, double p_z) const;
+    bool has_dynamic_water() const { return bool(dynamic_water); }
+    bool set_dynamic_water_center(double x, double z);
+    godot::Dictionary get_dynamic_water_stats() const;
+    godot::Dictionary get_dynamic_water_cell(int column, int row) const;
     godot::Dictionary get_geology_at(double p_x, double p_y, double p_z) const;
     bool set_hydraulic_overrides(int p_island, const godot::Array &p_overrides);
     int get_river_chunk_count() const;

@@ -7,7 +7,7 @@ set_target_properties(zhouzhu_terrain_runtime PROPERTIES CXX_STANDARD 17 CXX_EXT
 target_include_directories(zhouzhu_terrain_runtime PRIVATE "${PROJECT_SOURCE_DIR}/src")
 target_link_libraries(zhouzhu_terrain_runtime PRIVATE skyisle_core)
 if(MSVC)
-    target_compile_options(zhouzhu_terrain_runtime PRIVATE /utf-8)
+    target_compile_options(zhouzhu_terrain_runtime PRIVATE /utf-8 /fp:precise)
 endif()
 
 # 基准驱动和受测数值核使用同一 Debug 优化选项。单独构建，无 Godot 依赖。

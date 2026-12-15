@@ -19,6 +19,11 @@ void WorldClock::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_hour", "hour"), &WorldClock::set_hour);
     ClassDB::bind_method(D_METHOD("restart", "hour"), &WorldClock::restart);
     ClassDB::bind_method(D_METHOD("get_rate"), &WorldClock::get_rate);
+    ClassDB::bind_method(D_METHOD("set_external_pace", "enabled"), &WorldClock::set_external_pace);
+    ClassDB::bind_method(D_METHOD("is_external_pace"), &WorldClock::is_external_pace);
+    ClassDB::bind_method(D_METHOD("set_target_rate", "rate"), &WorldClock::set_target_rate);
+    ClassDB::bind_method(D_METHOD("get_target_rate"), &WorldClock::get_target_rate);
+    ClassDB::bind_method(D_METHOD("get_actual_rate"), &WorldClock::get_actual_rate);
     ClassDB::bind_method(D_METHOD("set_day_seconds", "value"), &WorldClock::set_day_seconds);
     ClassDB::bind_method(D_METHOD("get_day_seconds"), &WorldClock::get_day_seconds);
     ClassDB::bind_method(D_METHOD("set_start_hour", "value"), &WorldClock::set_start_hour);
@@ -40,7 +45,9 @@ void WorldClock::_bind_methods() {
     ClassDB::bind_method(D_METHOD("step_hours", "hours"), &WorldClock::step_hours);
     ClassDB::bind_method(D_METHOD("set_date", "day_of_year", "hour"), &WorldClock::set_date);
 
-    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "day_seconds", PROPERTY_HINT_RANGE, "10,14400,1,suffix:s"), "set_day_seconds", "get_day_seconds");
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "day_seconds", PROPERTY_HINT_RANGE, "10,86400,1,suffix:s"), "set_day_seconds", "get_day_seconds");
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "target_rate", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_target_rate", "get_target_rate");
+    ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "actual_rate", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "", "get_actual_rate");
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "start_hour", PROPERTY_HINT_RANGE, "0,23.99,0.25"), "set_start_hour", "get_start_hour");
     ADD_PROPERTY(PropertyInfo(Variant::INT, "calendar_start", PROPERTY_HINT_RANGE, "0,335,1"), "set_calendar_start", "get_calendar_start");
     ADD_PROPERTY(PropertyInfo(Variant::INT, "calendar_shift", PROPERTY_HINT_NONE, "", PROPERTY_USAGE_NONE), "set_calendar_shift", "get_calendar_shift");
@@ -77,7 +84,24 @@ void WorldClock::_ready() {
 }
 
 void WorldClock::_physics_process(double p_delta) {
-    seconds += p_delta * get_rate();
+    if (!external_pace) seconds += p_delta * get_rate();
+}
+
+void WorldClock::set_external_pace(bool enabled) {
+    if (enabled == external_pace) return;
+    external_pace = enabled;
+    pace = {};
+}
+
+void WorldClock::set_target_rate(double rate) {
+    if (!external_pace || !PhysicalPace::supported(rate)) return;
+    if (get_target_rate() != rate) pace.actual = 0.0;
+    paused = rate == 0.0;
+    if (!paused) pace.target = rate;
+}
+
+bool WorldClock::advance_external(double accepted_dt_s, double actual_rate) {
+    return external_pace && !paused && pace.accept(seconds, accepted_dt_s, actual_rate);
 }
 
 String WorldClock::get_clock_text() const {
@@ -102,10 +126,12 @@ Dictionary WorldClock::get_date() const {
 }
 
 void WorldClock::shift_days(int p_days) {
+    if (external_pace) return;
     calendar_shift += p_days;
 }
 
 void WorldClock::step_hours(double p_hours) {
+    if (external_pace) return;
     if (p_hours >= 0.0) {
         seconds += game_seconds(p_hours, rules);
         return;
@@ -116,6 +142,7 @@ void WorldClock::step_hours(double p_hours) {
 }
 
 void WorldClock::set_date(int p_day_of_year, double p_hour) {
+    if (external_pace) return;
     const double hour = Math::clamp(p_hour, 0.0, 23.999);
     const double now_hour = get_hour();
     const int year = std::max(1, calendar.year_days);
@@ -128,17 +155,20 @@ void WorldClock::set_date(int p_day_of_year, double p_hour) {
 }
 
 void WorldClock::set_hour(double p_hour) {
+    if (external_pace) return;
     const ClockReading now = read_clock(seconds, rules);
     const double hour = Math::clamp(p_hour, 0.0, 23.999);
     seconds = clock_at(now.day + (hour < now.hour ? 1 : 0), hour, rules);
 }
 
 void WorldClock::restart(double p_hour) {
+    if (external_pace) return;
     seconds = clock_at(0, Math::clamp(p_hour, 0.0, 23.999), rules);
     calendar_shift = 0;
 }
 
 void WorldClock::set_day_seconds(double p_value) {
+    if (external_pace) return;
     const double hours = game_hours(seconds, rules); // 换一天的长度时钟点不跳
     rules.day_seconds = p_value > 1.0 ? p_value : 1.0;
     seconds = game_seconds(hours, rules);

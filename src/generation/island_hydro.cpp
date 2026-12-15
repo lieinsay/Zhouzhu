@@ -16,8 +16,13 @@ isl::HydroSource read_hydro_source(const isl::HydroIdentity &expected, std::stri
 }
 
 isl::HydroInput read_island_hydro(const isl::HydroIdentity &expected,
-        std::string_view zib, std::string_view weather, std::string_view hydro) {
-    return isl::HydroInput::decode(hydro, read_hydro_source(expected, zib, weather));
+        std::string_view zib, std::string_view weather, std::string_view hydro,
+        std::shared_ptr<const isl::IslandBody3D> *validated_body) {
+    auto source = read_hydro_source(expected, zib, weather);
+    auto input = isl::HydroInput::decode(hydro, source);
+    // A0 已验证整岛控制场、湖盆和归属。把这份已解码的岛体交给宿主复用。
+    if (validated_body) *validated_body = std::make_shared<const isl::IslandBody3D>(std::move(source.body));
+    return input;
 }
 
 } // namespace gen_export

@@ -113,6 +113,7 @@ public:
 
 private:
     friend class MacroWater; // 宏步回滚仅保存已发布的水柱、面通量与审计账
+    friend class DynamicWaterRuntime; // 换站或停钟使在途批次失效时恢复上个已发布步
     struct Change {
         double in = 0.0, out = 0.0; // 四面的入流和出流分别求和，单位 m²/s
         double hu = 0.0, hv = 0.0;

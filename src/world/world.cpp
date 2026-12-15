@@ -1,6 +1,7 @@
 #include "world.h"
 #include "terrain/watershed_view.h"
 #include "terrain/island_body_view.h"
+#include "terrain/dynamic_water_runtime.h"
 #include "art/art_surface.h"
 
 #include <algorithm>
@@ -207,6 +208,10 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_dock_position", "index"), &GroupWorld::get_dock_position);
     ClassDB::bind_method(D_METHOD("get_runoff"), &GroupWorld::get_runoff);
     ClassDB::bind_method(D_METHOD("get_river_at", "x", "z"), &GroupWorld::get_river_at);
+    ClassDB::bind_method(D_METHOD("has_dynamic_water"), &GroupWorld::has_dynamic_water);
+    ClassDB::bind_method(D_METHOD("set_dynamic_water_center", "x", "z"), &GroupWorld::set_dynamic_water_center);
+    ClassDB::bind_method(D_METHOD("get_dynamic_water_stats"), &GroupWorld::get_dynamic_water_stats);
+    ClassDB::bind_method(D_METHOD("get_dynamic_water_cell", "column", "row"), &GroupWorld::get_dynamic_water_cell);
     ClassDB::bind_method(D_METHOD("get_geology_at", "x", "y", "z"), &GroupWorld::get_geology_at);
     ClassDB::bind_method(D_METHOD("set_hydraulic_overrides", "island", "overrides"), &GroupWorld::set_hydraulic_overrides);
     ClassDB::bind_method(D_METHOD("get_river_chunk_count"), &GroupWorld::get_river_chunk_count);
@@ -275,8 +280,8 @@ GroupWorld::~GroupWorld() {
         }
     } done{ trace_t0, node_id };
     // 线程读着 terrain / layout / scatter（这一群的通道上的活：地面块、水面块、散布、村子……）：先等它们做完，成员再析构
+    if (!loading) stop_watersheds();
     if (pool) {
-        if (!loading) stop_watersheds();
         pool->drain_lane(lane);
     }
     if (landfall_pool) landfall_pool->drain_lane(lane);
@@ -327,6 +332,7 @@ void GroupWorld::submit_background_load(bool p_opening) {
 }
 
 void GroupWorld::_ready() {
+    set_physics_process(false);
     if (Engine::get_singleton()->is_editor_hint()) {
         set_process(false);
         return;
@@ -1288,6 +1294,29 @@ double GroupWorld::get_snow_line() const {
 Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
     Dictionary out;
     if (!loaded || !std::isfinite(p_x) || !std::isfinite(p_z)) return out;
+    if (dynamic_frame) {
+        const auto &frame = *dynamic_frame;
+        const int k = frame.index_at(p_x,p_z);
+        if (k >= 0) {
+            const double h = frame.depth_m[k], bed = frame.bed_y[k];
+            out["dynamic_water"] = true;
+            out["dynamic_revision"] = int64_t(frame.revision);
+            out["sim_time_s"] = frame.sim_time_s;
+            out["source_snapshot"] = true;
+            out["island_body"] = true;
+            out["source_calendar_day"] = frame.calendar_day;
+            out["land"] = bool(frame.land[k]);
+            out["natural_bed"] = bed;
+            out["bed"] = bed;
+            out["depth"] = h;
+            out["level"] = bed+h;
+            out["wet"] = h >= ISLAND_BODY_WET_DEPTH_M;
+            out["current_x_m_s"] = frame.vx_m_s[k];
+            out["current_z_m_s"] = frame.vz_m_s[k];
+            out["current_speed_m_s"] = std::hypot(frame.vx_m_s[k],frame.vz_m_s[k]);
+            return out;
+        }
+    }
     const int id=grid.island[grid.nearest_cell(p_x,p_z)];
     if (const auto s=terrain.get_island_body_at(id)) {
         const auto sf=s->body->sample_surface(p_x,p_z);
@@ -2059,7 +2088,7 @@ void GroupWorld::discard_pending_landing() {
 bool GroupWorld::prefetch_landing(const Vector3 &point) {
     if (!loaded || !terrain.has_island_body()) return true;
     const auto here=terrain.get_island_body_at(grid.island[grid.nearest_cell(point.x,point.z)]);
-    if (!here || !here->body->page_stats().index_bytes) return true;
+    if (!here || (!here->body->page_stats().index_bytes && !dynamic_source(here->island))) return true;
     const Vector2 target_xz(point.x,point.z);
     JobPool &jobs=landfall_jobs();
     if (!pending_landing) {
@@ -2071,7 +2100,7 @@ bool GroupWorld::prefetch_landing(const Vector3 &point) {
         const auto *clock=WorldClock::get_singleton();
         request.day=clock ? clock->get_calendar_day() : here->calendar_day;
         request.water=solve_landing_water(here,true);
-        if (request.day!=here->calendar_day && !request.water.valid()) {
+        if (!dynamic_source(here->island) && request.day!=here->calendar_day && !request.water.valid()) {
             pending_landing.reset();
             return true; // 远年或不能开线程时仍走完整同步入口。
         }
@@ -2091,7 +2120,7 @@ bool GroupWorld::prefetch_landing(const Vector3 &point) {
     // 快速连按时只确认最新目的地。不允许前一个圆裁出的几何被同一叶块里的另一落点复用。
     const auto *clock=WorldClock::get_singleton();
     if (request.target!=target_xz || request.revision!=body_water_revision ||
-            (clock && std::abs(request.day-clock->get_calendar_day())>=.002)) {
+            (!dynamic_source(here->island) && clock && std::abs(request.day-clock->get_calendar_day())>=.002)) {
         for (const auto id:request.tickets) if (jobs.state(id)==JobPool::State::RUNNING) return false;
         discard_pending_landing();
         return false;
@@ -2163,7 +2192,7 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p
     const auto ticks=[](){return Time::get_singleton()->get_ticks_usec();};
     const uint64_t t0=ticks();
     const auto here = p_landing ? terrain.get_island_body_at(grid.island[grid.nearest_cell(p_point.x, p_point.z)]) : nullptr;
-    const bool local = here && here->body->page_stats().index_bytes > 0;
+    const bool local = here && (here->body->page_stats().index_bytes > 0 || dynamic_source(here->island));
     std::future<std::shared_ptr<const IslandBodySnapshot>> water;
     const bool prefetched=local && pending_landing && pending_landing->ready &&
             pending_landing->target==Vector2(p_point.x,p_point.z) && pending_landing->revision==body_water_revision;

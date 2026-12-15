@@ -29,6 +29,8 @@ class WorldClock : public godot::Node {
     bool fast_forward = false;
     double fast_scale = 30.0;
     bool paused = false;
+    bool external_pace = false;
+    PhysicalPace pace;
 
 protected:
     static void _bind_methods();
@@ -77,11 +79,17 @@ public:
     bool is_fast_forward() const { return fast_forward; }
     void set_fast_scale(double p_value) { fast_scale = p_value > 1.0 ? p_value : 1.0; }
     double get_fast_scale() const { return fast_scale; }
-    double get_rate() const { return paused ? 0.0 : (fast_forward ? fast_scale : 1.0); }
-    void set_paused(bool p_value) { paused = p_value; }
+    double get_rate() const { return paused ? 0.0 : (external_pace ? pace.actual : (fast_forward ? fast_scale : 1.0)); }
+    void set_external_pace(bool enabled);
+    bool is_external_pace() const { return external_pace; }
+    void set_target_rate(double rate);
+    double get_target_rate() const { return external_pace ? (paused ? 0.0 : pace.target) : get_rate(); }
+    double get_actual_rate() const { return get_rate(); }
+    bool advance_external(double accepted_dt_s, double actual_rate);
+    void set_paused(bool p_value) { paused = p_value; if (paused) pace.actual = 0.0; }
     bool is_paused() const { return paused; }
-    void set_calendar_start(int p_value) { calendar_start = p_value; }
+    void set_calendar_start(int p_value) { if (!external_pace) calendar_start = p_value; }
     int get_calendar_start() const { return calendar_start; }
-    void set_calendar_shift(int p_value) { calendar_shift = p_value; }
+    void set_calendar_shift(int p_value) { if (!external_pace) calendar_shift = p_value; }
     int get_calendar_shift() const { return calendar_shift; }
 };

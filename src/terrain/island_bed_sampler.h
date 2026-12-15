@@ -12,6 +12,8 @@ namespace swe {
 class IslandBedSampler final : public DynamicBedSampler {
 public:
     IslandBedSampler(std::string_view bytes, int node, int island);
+    IslandBedSampler(std::shared_ptr<const skyisle::island::IslandBody3D> body, uint64_t version);
+    static uint64_t archive_version(std::string_view bytes);
     uint64_t terrain_version() const override { return version_; }
     DynamicBedSample sample(double x, double z) const override;
     const skyisle::island::IslandBody3D &body() const { return *body_; }

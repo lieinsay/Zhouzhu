@@ -1,0 +1,76 @@
+#pragma once
+
+#include "shallow_water.h"
+#include "skyisle/island/hydro_input.hpp"
+
+#include <chrono>
+#include <condition_variable>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <thread>
+
+struct IslandBodySnapshot;
+
+namespace swe {
+
+// sim_time_s 从伴生档开局时刻计数。库存和收支从当前窗口接管时刻 window_start_s 起计。
+struct DynamicWaterSnapshot {
+    uint64_t revision = 0, window_id = 0;
+    double sim_time_s = 0.0, calendar_day = 0.0, window_start_s = 0.0;
+    Grid grid;
+    std::vector<double> bed_y, depth_m, vx_m_s, vz_m_s;
+    std::vector<uint8_t> land;
+    Audit audit;
+    double hydro_supply_m3 = 0.0, supply_area_m2 = 0.0;
+    double last_step_ms = 0.0, actual_rate = 0.0, target_rate = 0.0;
+    std::string error;
+    // 取包含该点的 2 m 半开控制体。负值表示不在有效窗口内。
+    int index_at(double x, double z) const;
+};
+
+class DynamicWaterRuntime {
+public:
+    using Snapshot = std::shared_ptr<const DynamicWaterSnapshot>;
+    DynamicWaterRuntime(std::shared_ptr<const IslandBodySnapshot> opening,
+            std::shared_ptr<const skyisle::island::HydroInput> input,
+            skyisle::island::LocalWaterForcing weather, uint64_t terrain_version, unsigned threads = 0);
+    ~DynamicWaterRuntime();
+    DynamicWaterRuntime(const DynamicWaterRuntime &) = delete;
+    DynamicWaterRuntime &operator=(const DynamicWaterRuntime &) = delete;
+
+    // 宿主切站传入与它的时钟一起验收的上一帧。省略时沿用本运行时最新完成的帧。
+    uint64_t set_center(double x, double z, Snapshot accepted = {});
+    bool set_target_rate(double rate);
+    void set_paused(bool paused);
+    void request_advance_wall_dt(double wall_dt_s);
+    Snapshot poll_snapshot() const;
+    unsigned threads() const { return threads_; }
+    void stop();
+
+    // 仍由后台线程运行。测试独占请求队列，传 0 仅等待指定中心就绪。
+    Snapshot advance_sync_for_test(double seconds);
+
+private:
+    std::shared_ptr<const IslandBodySnapshot> opening_;
+    std::shared_ptr<const skyisle::island::HydroInput> input_;
+    skyisle::island::LocalWaterForcing weather_;
+    uint64_t version_;
+    unsigned threads_;
+    Snapshot published_;
+
+    std::mutex control_, join_;
+    std::condition_variable changed_;
+    Snapshot relocate_from_;
+    std::chrono::steady_clock::time_point rate_changed_;
+    uint64_t requested_ = 0, ready_ = 0, epoch_ = 0;
+    double west_ = 0.0, north_ = 0.0, rate_ = 1.0, pending_s_ = 0.0;
+    double sim_time_ = 0.0, sync_until_ = 0.0;
+    bool paused_ = false, stopping_ = false, failed_ = false;
+    std::thread worker_;
+
+    void cancel_pending();
+    void run();
+};
+
+} // namespace swe

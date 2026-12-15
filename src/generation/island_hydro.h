@@ -1,6 +1,7 @@
 #pragma once
 
 #include "skyisle/island/hydro_input.hpp"
+#include <memory>
 
 namespace gen_export {
 
@@ -9,6 +10,7 @@ namespace gen_export {
 skyisle::island::HydroSource read_hydro_source(const skyisle::island::HydroIdentity &expected,
         std::string_view zib, std::string_view weather);
 skyisle::island::HydroInput read_island_hydro(const skyisle::island::HydroIdentity &expected,
-        std::string_view zib, std::string_view weather, std::string_view hydro);
+        std::string_view zib, std::string_view weather, std::string_view hydro,
+        std::shared_ptr<const skyisle::island::IslandBody3D> *validated_body = nullptr);
 
 } // namespace gen_export
