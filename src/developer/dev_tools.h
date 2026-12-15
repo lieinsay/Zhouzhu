@@ -14,13 +14,15 @@
 #include "world/world_session.h"
 
 class Atmosphere;
+class HydroPanel;
 class Player;
 class PlanetMap;
 
 // 全局开发者工具（autoload，见 game/dev_tools.tscn），哪张地图里都在：
 //   F2 开合「换地图」清单（maps：场景路径 → 名字），点一项或按数字键就换过去；
 //   F3 开关 god 模式——当前场景里的 Player 能飞、飞得快（Player::set_god_mode），换了地图照样开着；
-//   F4 开关时间快进——全局的世界时钟（WorldClock）按它的 fast_scale 倍走，近处远处的村子、农田都跟着快；
+//   F4 开关时间快进——普通钟用 fast_scale，动态水物理钟只调目标倍率；
+//   F9 动态水工调试台，读已验收快照并向当前岛群提交水工；
 //   F6 开合「时间与天气」面板——读出此时此地的日期、日出日落、天气、雪线；拨钟点（往回拨是日历退一天、钟往前走）、拨日子 / 月 / 季、
 //      暂停与快进档；天气默认「自动」（此时此地该有的），可换成晴、多云、小雨……并偏气温——改在当前场景的天与光（Atmosphere）上，
 //      按它的 override_fade 渐入渐出，村子、庄稼跟着变；换了地图照样生效；
@@ -45,6 +47,9 @@ class DevTools : public godot::Node {
     bool menu_open = false;
     bool weather_open = false;
     bool blocked_before_weather = false;
+    HydroPanel *hydro_panel = nullptr;
+    bool blocked_before_hydro = false;
+    double physical_fast_rate = 10.0;
     godot::String weather_kind; // 覆盖成什么天气（id）；空 = 自动
     double weather_temp = 0.0; // 气温偏移
     godot::ObjectID atmosphere_id;
@@ -64,6 +69,9 @@ class DevTools : public godot::Node {
     godot::VBoxContainer *menu_rows = nullptr;
     godot::PanelContainer *weather_panel = nullptr;
     godot::Label *weather_text = nullptr;
+    godot::Control *legacy_rates = nullptr, *physical_rates = nullptr;
+    godot::Label *legacy_hint = nullptr, *physical_hint = nullptr;
+    std::vector<godot::Button *> calendar_buttons;
     std::vector<godot::Button *> menu_buttons;
     double notice_time = 0.0;
 
@@ -133,7 +141,11 @@ public:
     void switch_to_index(int p_index);
     void switch_to(const godot::String &p_path);
     bool is_menu_open() const { return menu_open; }
-    bool has_input_overlay() const { return menu_open || planet_open || weather_open; }
+    bool has_input_overlay() const { return menu_open || planet_open || weather_open || is_hydro_open(); }
+    bool is_hydro_open() const;
+    void set_hydro_open(bool open);
+    HydroPanel *get_hydro_panel() const { return hydro_panel; }
+    godot::String get_badge_text() const { return badge ? badge->get_text() : godot::String(); }
     void set_menu_open_for_tests(bool p_open) { set_menu_open(p_open); }
     void close_menu() { set_menu_open(false); }
     // F2 清单的第 p_index 项（地图、行星、新建世界、继续某个世界）

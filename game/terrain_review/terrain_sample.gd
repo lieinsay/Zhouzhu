@@ -178,6 +178,8 @@ func _ready() -> void:
 
 func station_keys() -> String:
 	var names := PackedStringArray()
+	if dynamic_package:
+		names.append("F9 动态水工")
 	for i in stations.size():
 		names.append("Alt+%d %s" % [i+1, stations[i].name])
 	names.append("M 地图")

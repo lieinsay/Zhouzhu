@@ -7871,6 +7871,16 @@ void test_dev_manual() {
     check(filled, "每条都有键、名字、在哪儿、说明");
     check(keys.size() == dev_manual().size() && titles.size() == dev_manual().size(), "键、名字不重复");
     check(!dev_manual_intro().empty() && dev_manual_covers("god_mode") && !dev_manual_covers("interact"), "开头几行；查得到 god、不认玩法动作");
+    std::string water_help;
+    for (const auto &entry : dev_manual()) {
+        const std::string key=entry.keys;
+        if (key=="F4" || key=="F6" || key=="F9")
+            for (const auto &line:entry.lines) water_help+=line+"\n";
+    }
+    check(dev_manual_covers("hydro_panel") && water_help.find("物理钟")!=std::string::npos &&
+          water_help.find("不计入水账")!=std::string::npos && water_help.find("活跃窗")!=std::string::npos &&
+          water_help.find("抽水")!=std::string::npos && water_help.find("撤坝")!=std::string::npos,
+          "F4/F6/F9 说明覆盖物理钟、视觉天气、移窗、抽水和闸坝");
     std::string map_help;
     for (const DevManualEntry &e : dev_manual()) {
         if (std::string(e.keys) == "M") {

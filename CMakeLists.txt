@@ -328,6 +328,8 @@ target_sources(
 
         src/developer/dev_tools.cpp
         src/developer/dev_tools.h
+        src/developer/hydro_panel.cpp
+        src/developer/hydro_panel.h
         src/developer/dev_works_panel.cpp
         src/developer/dev_works_panel.h
         src/developer/orbit_camera.cpp

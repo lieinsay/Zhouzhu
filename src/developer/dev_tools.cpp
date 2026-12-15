@@ -1,4 +1,5 @@
 #include "dev_tools.h"
+#include "hydro_panel.h"
 
 #include <utility>
 
@@ -17,6 +18,7 @@
 
 #include "environment/atmosphere.h"
 #include "world/group_provider.h"
+#include "world/world.h"
 #include "world/group_stream.h"
 #include "interaction/input_actions.h"
 #include "maps/planet_map.h"
@@ -33,6 +35,7 @@ namespace {
 
 constexpr double NOTICE_SECONDS = 4.0;
 constexpr int UI_LAYER = 100; // 压在各场景自己的 HUD 上面
+constexpr auto NO_CLOCK_JUMP = U"动态水模式不可跳时或拨日，请用快进或暂停。";
 
 String hour_text(double p_hour) {
     const int minutes = int(std::floor(std::fmod(p_hour + 24.0, 24.0) * 60.0 + 0.5)) % (24 * 60);
@@ -63,6 +66,11 @@ void DevTools::_bind_methods() {
     ClassDB::bind_method(D_METHOD("switch_to", "path"), &DevTools::switch_to);
     ClassDB::bind_method(D_METHOD("is_menu_open"), &DevTools::is_menu_open);
     ClassDB::bind_method(D_METHOD("get_notice"), &DevTools::get_notice);
+    ClassDB::bind_method(D_METHOD("get_badge_text"), &DevTools::get_badge_text);
+    ClassDB::bind_method(D_METHOD("has_input_overlay"), &DevTools::has_input_overlay);
+    ClassDB::bind_method(D_METHOD("set_hydro_open", "open"), &DevTools::set_hydro_open);
+    ClassDB::bind_method(D_METHOD("is_hydro_open"), &DevTools::is_hydro_open);
+    ClassDB::bind_method(D_METHOD("get_hydro_panel"), &DevTools::get_hydro_panel);
     ClassDB::bind_method(D_METHOD("set_weather_open", "open"), &DevTools::set_weather_open);
     ClassDB::bind_method(D_METHOD("is_weather_open"), &DevTools::is_weather_open);
     ClassDB::bind_method(D_METHOD("step_hours", "hours"), &DevTools::step_hours);
@@ -215,22 +223,35 @@ void DevTools::build_weather_panel(Node *p_layer) {
         p_line->add_child(b);
     };
     HBoxContainer *hours = row(String(U"钟点"));
+    hours->set_name("Hours");
     button(hours, String(U"−1 时"), Callable(this, "step_hours").bind(-1.0));
     button(hours, String(U"+1 时"), Callable(this, "step_hours").bind(1.0));
     button(hours, String(U"−6 时"), Callable(this, "step_hours").bind(-6.0));
     button(hours, String(U"+6 时"), Callable(this, "step_hours").bind(6.0));
     HBoxContainer *days = row(String(U"日子"));
+    days->set_name("Days");
     button(days, String(U"−1 天"), Callable(this, "shift_days").bind(-1));
     button(days, String(U"+1 天"), Callable(this, "shift_days").bind(1));
     button(days, String(U"−1 月"), Callable(this, "shift_days").bind(-28));
     button(days, String(U"+1 月"), Callable(this, "shift_days").bind(28));
     button(days, String(U"−1 季"), Callable(this, "shift_days").bind(-84));
     button(days, String(U"+1 季"), Callable(this, "shift_days").bind(84));
+    for (auto *line : {hours,days}) {
+        for (int i=0;i<line->get_child_count();++i)
+            if (auto *b=Object::cast_to<Button>(line->get_child(i))) calendar_buttons.push_back(b);
+    }
     HBoxContainer *speed = row(String(U"钟"));
+    legacy_rates=speed;
+    speed->set_name("LegacyRates");
     button(speed, String(U"暂停 / 继续"), Callable(this, "toggle_pause"));
     for (double scale : { 1.0, 30.0, 120.0, 480.0 }) {
         button(speed, vformat(String(U"×%d"), int(scale)), Callable(this, "set_speed").bind(scale));
     }
+    auto *physical=row(String(U"钟"));
+    physical_rates=physical;
+    physical->set_name("PhysicalRates");
+    HydroPanel::add_rates(physical,this);
+    physical->hide();
     HBoxContainer *kinds[2] = { row(String(U"天气")), row(String()) };
     button(kinds[0], String(U"自动"), Callable(this, "set_weather").bind(String()));
     for (int k = 0; k < int(WeatherKind::COUNT); k++) {
@@ -245,6 +266,42 @@ void DevTools::build_weather_panel(Node *p_layer) {
     hint->set_text(String(U"← / → 拨钟点（Shift 六个钟头）· ↑ / ↓ 拨日子 · PgUp / PgDn 拨月 · Home / End 拨季 · P 暂停\n"
                           U"0 自动、1–9 换天气 · − / = 偏气温（Shift 五度）· F6 / Esc 合上"));
     rows->add_child(hint);
+    legacy_hint=hint;
+    physical_hint=make_label(14,Color(0.72f,0.87f,0.84f));
+    physical_hint->set_text(String(U"物理钟不能跳时或拨日 · P 暂停 / 继续 · F6 / Esc 合上\n"
+                                  U"0 自动、1–9 换天气 · − / = 偏气温 · 仅视觉天气（不计入水账）"));
+    rows->add_child(physical_hint);
+    physical_hint->hide();
+}
+
+bool DevTools::is_hydro_open() const {
+    return hydro_panel && hydro_panel->is_visible();
+}
+
+void DevTools::set_hydro_open(bool open) {
+    if (open==is_hydro_open()) return;
+    Player *player=find_player();
+    if (open) {
+        Node *scene=get_tree()->get_current_scene();
+        auto *world=scene ? Object::cast_to<GroupWorld>(scene->get_node_or_null("World")) : nullptr;
+        if (!allowed() || !world || !world->has_dynamic_water() || !player) {
+            show_notice(String(U"F9 仅在启用动态水的样板中可用，请用 Play-Body3D.cmd --hydro1 启动。"));
+            return;
+        }
+        set_menu_open(false);
+        set_weather_open(false);
+        if (planet_open) set_planet_open(false);
+        blocked_before_hydro=player->is_input_blocked();
+        if (!hydro_panel) {
+            hydro_panel=memnew(HydroPanel);
+            get_node<Node>("DevToolsHud")->add_child(hydro_panel);
+            hydro_panel->build(this);
+        }
+        hydro_panel->attach(world,player);
+    } else {
+        hydro_panel->attach(nullptr,nullptr);
+    }
+    refresh_overlay_input(player,blocked_before_hydro);
 }
 
 void DevTools::set_weather_open(bool p_open) {
@@ -254,6 +311,7 @@ void DevTools::set_weather_open(bool p_open) {
     if (p_open && menu_open) {
         set_menu_open(false);
     }
+    if (p_open) set_hydro_open(false);
     weather_open = p_open;
     weather_panel->set_visible(weather_open);
     Player *player = find_player();
@@ -266,6 +324,7 @@ void DevTools::set_weather_open(bool p_open) {
 
 void DevTools::step_hours(double p_hours) {
     if (WorldClock *clock = WorldClock::get_singleton()) {
+        if (clock->is_external_pace()) {show_notice(String(NO_CLOCK_JUMP));return;}
         clock->step_hours(p_hours);
         show_notice(vformat(String(U"拨钟：%s%s 个钟头 → %s"), p_hours >= 0.0 ? "+" : "", String::num(p_hours, 2), clock->get_clock_text()));
     }
@@ -273,6 +332,7 @@ void DevTools::step_hours(double p_hours) {
 
 void DevTools::shift_days(int p_days) {
     if (WorldClock *clock = WorldClock::get_singleton()) {
+        if (clock->is_external_pace()) {show_notice(String(NO_CLOCK_JUMP));return;}
         clock->shift_days(p_days);
         show_notice(vformat(String(U"拨日子：%+d 天 → %s"), p_days, String(clock->get_date()["text"])));
     }
@@ -281,12 +341,27 @@ void DevTools::shift_days(int p_days) {
 void DevTools::toggle_pause() {
     if (WorldClock *clock = WorldClock::get_singleton()) {
         clock->set_paused(!clock->is_paused());
+        if (clock->is_external_pace()) {
+            show_notice(HydroPanel::pace_text(*clock));
+            return;
+        }
         show_notice(clock->is_paused() ? String(U"时间停了（村子、庄稼都停着）· P 继续") : String(U"时间照常走"));
     }
 }
 
 void DevTools::set_speed(double p_scale) {
     if (WorldClock *clock = WorldClock::get_singleton()) {
+        if (clock->is_external_pace()) {
+            if (!PhysicalPace::supported(p_scale)) {
+                show_notice(String(U"物理钟只支持暂停、×1、×5、×10、×36 和 ×100。"));
+                return;
+            }
+            if (p_scale>1.) physical_fast_rate=p_scale;
+            clock->set_target_rate(p_scale);
+            if (weather_open) refresh_weather_panel();
+            if (is_hydro_open()) hydro_panel->refresh();
+            return;
+        }
         clock->set_paused(false);
         if (p_scale <= 1.0) {
             clock->set_fast_forward(false);
@@ -356,8 +431,20 @@ void DevTools::refresh_weather_panel() {
     }
     const WorldClock *clock = WorldClock::get_singleton();
     Atmosphere *atmosphere = find_atmosphere();
+    const bool physical=clock && clock->is_external_pace();
+    legacy_rates->set_visible(!physical);
+    physical_rates->set_visible(physical);
+    legacy_hint->set_visible(!physical);
+    physical_hint->set_visible(physical);
+    for (auto *b : calendar_buttons) b->set_disabled(physical);
     PackedStringArray lines;
-    if (clock) {
+    if (physical) {
+        HydroPanel::sync_rates(physical_rates,clock->get_target_rate());
+        lines.push_back(vformat(String(U"%s · 历日 %s · 日长 %d s"),clock->get_clock_text(),
+                String::num(clock->get_calendar_day(),6),int(clock->get_day_seconds())));
+        lines.push_back(HydroPanel::pace_text(*clock));
+        lines.push_back(String(U"仅视觉天气（不计入水账）"));
+    } else if (clock) {
         const Dictionary date = clock->get_date();
         lines.push_back(vformat(String(U"%s · 一年第 %d 天 · 钟：%s"), clock->get_clock_text(), int(date["day_of_year"]) + 1,
                 clock->is_paused() ? String(U"停着") : (clock->is_fast_forward() ? vformat(String(U"快进 ×%d"), int(clock->get_fast_scale())) : String(U"照常"))));
@@ -489,6 +576,7 @@ void DevTools::menu_pick(int p_index) {
 }
 
 void DevTools::set_menu_open(bool p_open) {
+    if (p_open) set_hydro_open(false);
     if (menu_open == p_open) {
         return;
     }
@@ -564,6 +652,11 @@ Player *DevTools::find_player() {
 
 void DevTools::set_time_lapse(bool p_enabled) {
     if (WorldClock *clock = WorldClock::get_singleton()) {
+        if (clock->is_external_pace()) {
+            set_speed(p_enabled ? physical_fast_rate : 1.);
+            show_notice(HydroPanel::pace_text(*clock));
+            return;
+        }
         clock->set_fast_forward(p_enabled);
         show_notice(p_enabled ? vformat(String(U"时间快进 ×%d（远近的村子、庄稼都跟着快）· F4 关"), int(clock->get_fast_scale())) : String(U"时间照常走"));
     }
@@ -571,7 +664,7 @@ void DevTools::set_time_lapse(bool p_enabled) {
 
 bool DevTools::is_time_lapse() const {
     const WorldClock *clock = WorldClock::get_singleton();
-    return clock && clock->is_fast_forward();
+    return clock && (clock->is_external_pace() ? clock->get_target_rate()>1. : clock->is_fast_forward());
 }
 
 void DevTools::set_god(bool p_enabled) {
@@ -828,7 +921,9 @@ void DevTools::_input(const Ref<InputEvent> &p_event) {
         return;
     }
     // 叠层先接 Esc，随后才轮到下层控件的焦点和场景的未处理输入。
-    if (planet_open) {
+    if (is_hydro_open()) {
+        set_hydro_open(false);
+    } else if (planet_open) {
         set_planet_open(false);
     } else if (weather_open) {
         set_weather_open(false);
@@ -855,6 +950,11 @@ void DevTools::_unhandled_input(const Ref<InputEvent> &p_event) {
     }
     if (p_event->is_action_pressed(input_actions::WEATHER_PANEL)) {
         set_weather_open(!weather_open);
+        get_viewport()->set_input_as_handled();
+        return;
+    }
+    if (p_event->is_action_pressed(input_actions::HYDRO_PANEL)) {
+        set_hydro_open(!is_hydro_open());
         get_viewport()->set_input_as_handled();
         return;
     }
@@ -938,7 +1038,11 @@ void DevTools::_process(double p_delta) {
         lines.push_back(vformat(String(U"GOD · %d m/s（Shift ×%s%s）· F3 关"), int(player->get_god_speed() * scale), String::num(player->get_god_boost(), 1),
                 scale > 1.05 ? vformat(String(U"，离地高 ×%s"), String::num(scale, 1)) : String()));
     }
-    if (is_time_lapse()) {
+    const auto *pace=WorldClock::get_singleton();
+    if (pace && pace->is_external_pace()) {
+        lines.push_back(HydroPanel::pace_text(*pace)+(is_time_lapse() ? String(U" · F4 切回 ×1") :
+            vformat(String(U" · F4 切到 ×%d"),int(physical_fast_rate))));
+    } else if (is_time_lapse()) {
         lines.push_back(vformat(String(U"快进 ×%d · F4 关"), int(WorldClock::get_singleton()->get_fast_scale())));
     }
     if (const OrbitCamera *orbit = Object::cast_to<OrbitCamera>(ObjectDB::get_instance(orbit_id))) {
@@ -955,7 +1059,7 @@ void DevTools::_process(double p_delta) {
     if (const WorldClock *clock = WorldClock::get_singleton()) {
         const String hint = clock->get_meta("observation_clock_hint", String());
         if (!hint.is_empty()) lines.push_back(hint);
-        else if (clock->is_paused()) lines.push_back(String(U"时间停着 · F6 面板里 P 继续"));
+        else if (clock->is_paused() && !clock->is_external_pace()) lines.push_back(String(U"时间停着 · F6 面板里 P 继续"));
     }
     // 天气覆盖：换了地图也接着推给新场景的天与光
     push_weather();
@@ -964,13 +1068,22 @@ void DevTools::_process(double p_delta) {
         if (weather_temp != 0.0) {
             what += vformat(String(U"，气温偏 %+d °C"), int(std::lround(weather_temp)));
         }
-        lines.push_back(String(U"天气（开发者）：") + what + String(U" · F6"));
+        const String prefix=pace && pace->is_external_pace() ? String(U"仅视觉天气（不计入水账） · ") : String(U"天气（开发者）：");
+        lines.push_back(prefix + what + String(U" · F6"));
     }
     if (weather_open) {
         refresh_weather_panel();
     }
     badge->set_visible(!lines.is_empty());
     badge->set_text(String("\n").join(lines));
+    if (is_hydro_open()) {
+        if (!allowed() || !hydro_panel->refresh()) set_hydro_open(false);
+        else {
+            // 飞行和视觉天气会给角标增加行数，右侧面板始终留出实际文字高度。
+            const auto top=std::max(96.f,badge->get_position().y+badge->get_minimum_size().y+8.f);
+            if (hydro_panel->get_offset(SIDE_TOP)!=top) hydro_panel->set_offset(SIDE_TOP,top);
+        }
+    }
     if (notice_time > 0.0) {
         notice_time -= p_delta;
         if (notice_time <= 0.0) {
