@@ -2,6 +2,7 @@
 
 #include <godot_cpp/classes/h_box_container.hpp>
 #include <godot_cpp/classes/label.hpp>
+#include <godot_cpp/classes/button.hpp>
 #include <godot_cpp/classes/panel_container.hpp>
 #include <godot_cpp/classes/v_box_container.hpp>
 #include <godot_cpp/core/object_id.hpp>
@@ -17,6 +18,8 @@ class HydroPanel : public godot::PanelContainer {
 
     godot::ObjectID world_id, player_id;
     godot::Label *monitor=nullptr, *feedback=nullptr;
+    godot::Button *follow=nullptr;
+    godot::Label *storage=nullptr;
     godot::HBoxContainer *rates=nullptr, *heights=nullptr, *lengths=nullptr;
     godot::VBoxContainer *list=nullptr;
     int height_m=8, length_m=80;
@@ -42,6 +45,8 @@ public:
     bool refresh();
 
     bool move_window();
+    void toggle_follow();
+    void water_file(int action);
     int64_t add_source(int flow);
     bool set_source_enabled(int64_t id, bool enabled);
     bool set_source_flow(int64_t id, int flow);

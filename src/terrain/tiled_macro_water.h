@@ -6,6 +6,9 @@
 
 namespace swe {
 
+struct DynamicWaterState;
+struct WaterIdentity;
+
 struct MacroBudget {
     double initial_m3 = 0.0, loaded_initial_m3 = 0.0, current_m3 = 0.0;
     double hydro_supply_m3 = 0.0, artificial_in_m3 = 0.0, pumped_m3 = 0.0, rim_outflow_m3 = 0.0;
@@ -47,6 +50,9 @@ struct MacroFrame {
     struct State;
     std::shared_ptr<const State> state;
     std::optional<MacroReading> read(double x,double z) const;
+    std::vector<TileKey> keys() const;
+    std::shared_ptr<const WaterWorks> works() const;
+    DynamicWaterState export_state(const WaterIdentity &id,bool follow) const;
 };
 
 class TiledMacroWater {
@@ -63,7 +69,13 @@ public:
     void activate(double west,double north);
     void sleep();
     const Solver *fine() const;
+    const std::vector<double> &natural_bed() const;
     void install(const WaterWorks &works);
+    void catchup_macro(double elapsed_s,const std::function<bool()> &cancel = {});
+    void import_state(const DynamicWaterState &state,const WaterIdentity &expected,bool activate_window,
+                      const std::function<bool()> &cancel = {});
+    size_t rebuilt_tiles() const;
+    double migration_error() const;
     double fine_supply_area() const;
     double fine_hydro_supply() const;
     double fine_artificial_in() const;

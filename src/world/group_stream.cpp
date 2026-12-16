@@ -291,6 +291,7 @@ bool GroupStream::setup() {
             Group *g = add_group(node, home->get_data_dir());
             g->parent = home->get_parent();
             g->world = home;
+            if (provider && !home->has_dynamic_water()) provider->restore_group_water(home);
             home->set_player_works(g->works); // 存档里的营造账换上（场景里的 World 开局自己建了一份空的）
             g->site_stream = home->get_site_stream();
             g->scatter_stream = home->get_scatter_stream();
@@ -453,6 +454,7 @@ void GroupStream::save_world() {
             g.hinterland->save_states(m.ledgers, m.ledgers_at);
         }
         if (g.world && g.world->is_loaded()) {
+            provider->save_group_water(g.world);
             m.has_world = true;
             m.plots.clear();
             if (Farm *farm = g.world->host_farm()) {
@@ -852,6 +854,7 @@ void GroupStream::unload_world(Group &r_group) {
     GroupWorld *w = r_group.world;
     if (w->is_loaded()) {
         TraceStep t("world memory", r_group.node);
+        if (provider) provider->save_group_water(w);
         GroupMemory &m = r_group.memory;
         m.has_world = true;
         m.plots.clear();
@@ -1189,6 +1192,10 @@ void GroupStream::commit_shift() {
     // 新锚归位、挂上碰撞；旧锚按焦点摆上刚体变换、撤掉碰撞
     place(*b, Transform3D());
     b->placed = false;
+    if (provider) {
+        provider->save_group_water(a->world);
+        provider->restore_group_water(b->world);
+    }
     b->world->set_physics_on(true);
     a->world->set_physics_on(false);
     a->placed = false;

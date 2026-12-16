@@ -123,11 +123,7 @@ void TiledMacroWater::Domain::return_water() {
         if (!z) continue;
         const auto &s = fine.cells()[k];
         const double v = dx*dx*fine.sections()[k].stored_depth(s.h);
-        accumulate_volume(z->volume,z->available,v);
-        if (v > 0.0) {
-            z->velocity.add(true,v*(s.hu/s.h),v);
-            z->velocity.add(false,v*(s.hv/s.h),v);
-        }
+        return_column(z->volume,z->available,z->velocity,v,s);
     }
     for (auto *z : active) if (z->fine) {
         z->fine = false;
@@ -142,6 +138,7 @@ void TiledMacroWater::sleep() {
     if (!domain_->patch) throw std::logic_error("SWE: no fine patch");
     domain_->return_water();
     domain_->patch.reset();
+    domain_->distribute_works();
 }
 
 void TiledMacroWater::activate(double west,double north) {
@@ -150,6 +147,7 @@ void TiledMacroWater::activate(double west,double north) {
     d.sparse = bool(d.cache.terrain().opening);
     for (auto k : footprint(west,north)) d.load(k);
     d.activate(west,north);
+    d.distribute_works();
 }
 
 void TiledMacroWater::Domain::activate(double west,double north) {
@@ -174,15 +172,19 @@ void TiledMacroWater::Domain::activate(double west,double north) {
         }
         return State{h,h*q.velocity.vx(),h*q.velocity.vz()};
     };
-    p->solver = std::make_unique<Solver>(p->grid,*terrain.bed,initial);
+    const DamBedSampler overlay(*terrain.bed,*works);
+    p->solver = std::make_unique<Solver>(p->grid,works->dams.empty()?*terrain.bed:overlay,initial);
     p->natural_y.reserve(n*n);
     p->land.reserve(n*n);
     for (const auto &bed : p->solver->bed()) {
-        p->natural_y.push_back(bed.bed_y);
+        const int k=int(p->natural_y.size());
+        p->natural_y.push_back(works->dams.empty()?bed.bed_y:
+            terrain.bed->sample_cell(west+(k%n+0.5)*dx,north+(k/n+0.5)*dx,dx).bed_y);
         p->land.push_back(bed.holds_water());
     }
     p->map_supply(terrain);
     patch = std::move(p);
+    last_grid=patch->grid;
     bind();
     reconcile(patch->solver->audit().current_m3);
 }
@@ -214,7 +216,7 @@ void TiledMacroWater::Domain::bind() {
         }
     }
     auto &edge = p.boundary;
-    const auto &bed = *cache.terrain().bed;
+    const DamBedSampler bed(*cache.terrain().bed,*works);
     auto border = [&](auto &ports,bool x,bool high) {
         ports.assign(n,{});
         for (int j=0; j<n; ++j) {
@@ -409,13 +411,7 @@ const Solver *TiledMacroWater::fine() const {
     return domain_->patch ? domain_->patch->solver.get() : nullptr;
 }
 
-void TiledMacroWater::install(const WaterWorks &works) {
-    if (!fine()) throw std::logic_error("SWE: no fine window for works");
-    auto &p = *domain_->patch;
-    p.forcing = WaterWorkForcing(works,p.grid,p.land);
-    p.works = std::make_shared<const WaterWorks>(works);
-    DamBedSampler(*domain_->cache.terrain().bed,works).apply(*p.solver,p.natural_y);
-}
+const std::vector<double> &TiledMacroWater::natural_bed() const { return domain_->patch->natural_y; }
 
 double TiledMacroWater::fine_supply_area() const { return domain_->patch ? domain_->patch->supply_area : 0.0; }
 double TiledMacroWater::fine_hydro_supply() const { return domain_->patch ? domain_->patch->hydro : 0.0; }

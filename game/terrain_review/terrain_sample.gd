@@ -168,9 +168,20 @@ func _ready() -> void:
 	if (paged_package or dynamic_package) and not world.is_loaded():
 		caption.text = "正在载入岛体和当日水情…"
 		await world.rebuilt
-	if dynamic_package and not world.set_dynamic_water_center(stations[0].x, stations[0].z):
-		push_error("无法启动样板的动态水区域")
-		return
+	if dynamic_package:
+		var slot := ""
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--hydro-save="):
+				slot = arg.trim_prefix("--hydro-save=")
+		if not slot.is_empty():
+			world.set_dynamic_water_slot(slot)
+		if not slot.is_empty() and FileAccess.file_exists(slot):
+			if not world.load_dynamic_water_file(slot,true):
+				push_error("水情存档校验失败 " + str(world.get_dynamic_water_stats().storage_error))
+				return
+		elif not world.set_dynamic_water_center(stations[0].x, stations[0].z):
+			push_error("无法启动样板的动态水区域")
+			return
 	while paged_package and not get_parent().can_process():
 		await get_tree().process_frame
 	caption.text = "地形验收 · 6068 岛 1    " + station_keys()

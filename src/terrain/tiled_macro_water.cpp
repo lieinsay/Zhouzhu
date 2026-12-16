@@ -227,6 +227,18 @@ double TiledMacroWater::Domain::advance(double limit) {
     double dt = limit;
     for (auto *z : active)
         if (z->stiffness > 0.0) dt = std::min(dt,cfl*std::sqrt(z->level.surface_m2/z->stiffness));
+    for (const auto &share:shares) {
+        const auto &s=*share.source;
+        if (!s.enabled || s.ramp_s<=0 || (s.start_flow_m3s<0)==(s.flow_m3s<0)) continue;
+        const double zero=s.start_s+s.ramp_s*s.start_flow_m3s/(s.start_flow_m3s-s.flow_m3s);
+        if (zero>audit.elapsed_s) dt=std::min(dt,zero-audit.elapsed_s);
+    }
+    for (const auto &share:shares) {
+        const double rate=share.source->volume(audit.elapsed_s,dt)*share.fraction/dt;
+        if (share.zone->fine) throw std::logic_error("SWE: duplicate work owner");
+        if (rate>0) share.zone->supply+=rate;
+        else share.zone->pump-=rate;
+    }
     if (!(audit.elapsed_s+dt > audit.elapsed_s && std::isfinite(audit.elapsed_s+dt))) invalid();
     prefetch(dt);
 
@@ -410,7 +422,7 @@ std::optional<MacroReading> TiledMacroWater::read(double x,double z) const {
     const auto &sampler = *domain_->cache.terrain().bed;
     if (sampler.terrain_version() != it->second.tile->terrain_version())
         throw std::runtime_error("SWE: stale terrain query");
-    const auto bed = sampler.sample_cell(dx*std::floor(x/dx)+dx/2,dx*std::floor(z/dx)+dx/2,dx);
+    const auto bed = DamBedSampler(sampler,*domain_->works).sample_cell(dx*std::floor(x/dx)+dx/2,dx*std::floor(z/dx)+dx/2,dx);
     const double stage = zone.level.stage_m;
     const double h = std::max(0.0,stage-bed.bed_y);
     return MacroReading{key,i,zone.bed->cell,bed.bed_y,stage,h,h > 0 ? zone.velocity.vx() : 0.0,

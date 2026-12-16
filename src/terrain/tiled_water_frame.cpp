@@ -1,4 +1,7 @@
 #include "tiled_macro_state.h"
+#include "dynamic_water_state.h"
+#include "island_body_view.h"
+#include "island_bed_sampler.h"
 
 namespace swe {
 using namespace tiled;
@@ -15,6 +18,7 @@ struct MacroFrame::State {
         std::vector<Stored> zones;
     };
     std::shared_ptr<const DynamicBedSampler> bed;
+    std::shared_ptr<const DamBedSampler> overlay;
     std::map<TileKey,Page> pages;
     std::vector<TileKey> order;
     std::vector<double> discharge;
@@ -24,6 +28,7 @@ struct MacroFrame::State {
     MacroBudget audit;
     Totals correction;
     Grid grid;
+    bool sparse=false;
     Audit fine;
     double hydro = 0.0, artificial = 0.0, roundoff = 0.0;
     std::vector<swe::State> cells;
@@ -39,7 +44,7 @@ std::optional<MacroReading> MacroFrame::read(double x,double z) const {
     const int i = page.tile->zone_at(x,z);
     if (i < 0 || page.zones[i].fine || page.tile->terrain_version() != state->bed->terrain_version()) return {};
     const auto &q = page.zones[i];
-    const auto bed = state->bed->sample_cell(dx*std::floor(x/dx)+dx/2,dx*std::floor(z/dx)+dx/2,dx);
+    const auto bed = state->overlay->sample_cell(dx*std::floor(x/dx)+dx/2,dx*std::floor(z/dx)+dx/2,dx);
     const double h = std::max(0.0,q.stage-bed.bed_y);
     return MacroReading{key,i,page.tile->zones()[i].cell,bed.bed_y,q.stage,h,
                         h > 0.0 ? q.vx : 0.0,h > 0.0 ? q.vz : 0.0};
@@ -49,6 +54,10 @@ MacroFrame TiledMacroWater::snapshot() const {
     const auto &d = *domain_;
     auto s = std::make_shared<MacroFrame::State>();
     s->bed = d.cache.terrain().bed;
+    s->works=d.works;
+    s->overlay=std::make_shared<DamBedSampler>(*s->bed,*d.works);
+    s->sparse=d.sparse;
+    s->grid=d.last_grid;
     s->order = d.order;
     s->audit = d.audit;
     s->correction = d.correction;
@@ -82,21 +91,20 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     if (!frame.state || frame.state->bed != d.cache.terrain().bed)
         throw std::invalid_argument("SWE: foreign coupled frame");
     const auto &s = *frame.state;
-    if (d.order != s.order) {
+    const bool changed=std::any_of(s.pages.begin(),s.pages.end(),[&](const auto &entry){
+        return d.cache.find(entry.first)!=entry.second.tile.get();
+    });
+    d.sparse=s.sparse;
+    d.last_grid=s.grid;
+    d.works=s.works;
+    if (d.order != s.order || changed) {
         // 在途推进可能刚接管新地块。清掉未验收的连接，按原顺序复用不可变的缓存表。
         d.patch.reset();
-        d.faces.clear();
-        d.blocks.clear();
-        d.seams.clear();
-        d.active.clear();
-        d.watched.clear();
-        d.wet_faces.clear();
-        d.order.clear();
-        d.outlets.clear();
-        d.interfaces.clear();
-        d.audit = {};
-        d.correction = {};
-        for (auto k : s.order) d.load(k);
+        for (const auto &[key,page]:s.pages) {
+            d.cache.load(key);
+            d.cache.replace(key,page.tile);
+        }
+        d.reset_links(s.order);
     }
     d.active.clear();
     d.watched.clear();
@@ -127,6 +135,7 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     d.interfaces.clear();
     if (s.cells.empty()) {
         d.patch.reset();
+        d.distribute_works();
         return;
     }
     if (!d.patch || d.patch->grid.west_m != s.grid.west_m || d.patch->grid.north_m != s.grid.north_m) {
@@ -150,7 +159,191 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     p.hydro = s.hydro;
     p.artificial = s.artificial;
     p.roundoff = s.roundoff;
-    if (s.works) install(*s.works);
+    d.distribute_works();
+}
+
+std::vector<TileKey> MacroFrame::keys() const { return state ? state->order : std::vector<TileKey>{}; }
+std::shared_ptr<const WaterWorks> MacroFrame::works() const { return state ? state->works : nullptr; }
+
+DynamicWaterState MacroFrame::export_state(const WaterIdentity &id,bool follow) const {
+    if (!state) throw std::logic_error("ZHWS missing frame");
+    const auto &s=*state;
+    DynamicWaterState out;
+    out.id=id;
+    out.follow=follow;
+    out.sparse=s.sparse;
+    out.works=*s.works;
+    out.budget=s.audit;
+    out.calendar_day=id.opening_day+s.audit.elapsed_s/86400.;
+    out.center_x=s.grid.west_m+span/2;
+    out.center_z=s.grid.north_m+span/2;
+    out.has_shape=!s.cells.empty();
+    const auto &c=s.correction;
+    out.corrections={c.initial,c.current,c.hydro,c.artificial,c.pump,c.rim,c.reflux};
+    struct Sum { double volume=0,correction=0; Motion velocity; };
+    std::map<const State::Stored*,Sum> returned;
+    std::vector<const State::Stored*> owners;
+    // 在不可变接受帧上做与 sleep 相同的归并，保存不需要暂停或改写运行中的 Solver。
+    const bool native=dynamic_cast<const IslandBedSampler*>(s.bed.get())!=nullptr;
+    for (int i=0;i<int(s.cells.size());++i) {
+        const auto &water=s.cells[i];
+        if (water.h==0.0) continue;
+        const double x=s.grid.west_m+dx*(i%n+0.5),z=s.grid.north_m+dx*(i/n+0.5);
+        const auto &page=s.pages.at(TileKey::at(x,z));
+        const auto &owner=page.zones.at(page.tile->zone_at(x,z));
+        if (!owner.fine || owner.volume!=0.0) throw std::logic_error("ZHWS duplicate ownership");
+        // 岛体已将河槽刻入实床，2 m 单元没有亚格槽肩，无需在主线程逐点再解码地形。
+        const double v=dx*dx*(native ? water.h : Section::at(s.bed->sample_cell(x,z,dx),x,z,dx).stored_depth(water.h));
+        auto &sum=returned[&owner];
+        return_column(sum.volume,sum.correction,sum.velocity,v,water);
+        owners.push_back(&owner);
+        out.shape.push_back({uint32_t(i),v,water.hu/water.h,water.hv/water.h});
+    }
+    for (size_t i=0;i<out.shape.size();++i) out.shape[i].fraction/=returned.at(owners[i]).volume;
+    double actual=0,roundoff=0;
+    for (auto key:s.order) {
+        const auto &p=s.pages.at(key);
+        DynamicWaterState::Page page{key,uint32_t(p.zones.size()),{}};
+        for (uint32_t i=0;i<page.zone_count;++i) {
+            const auto &q=p.zones[i];
+            const Sum empty{};
+            const auto &sum=q.fine?returned[&q]:empty;
+            const double v=q.fine?sum.volume:q.volume;
+            accumulate_volume(actual,roundoff,v);
+            if (!q.fine && !q.awake && !q.opened && v==p.tile->zones()[i].initial_m3 &&
+                    q.vx==0 && q.vz==0 && q.signal==0 && q.distance==0) continue;
+            page.changes.push_back({i,v,q.fine?sum.velocity.vx():q.vx,q.fine?sum.velocity.vz():q.vz,
+                                    q.signal,q.distance,q.awake||q.fine,q.opened||q.fine});
+        }
+        out.pages.push_back(std::move(page));
+    }
+    if (std::abs(actual-s.audit.current_m3)>1.e-10*std::max(1.,actual)) throw std::logic_error("ZHWS export inventory");
+    out.budget.macro_current_m3=out.budget.current_m3;
+    out.budget.fine_current_m3=0;
+    out.face_count=uint32_t(s.discharge.size());
+    for (uint32_t i=0;i<out.face_count;++i) if (s.discharge[i]!=0.0) out.flows.push_back({i,s.discharge[i]});
+    out.outlet_count=uint32_t(s.outlets.size());
+    for (uint32_t i=0;i<out.outlet_count;++i) {
+        const auto &o=s.outlets[i];
+        if (o.volume_m3!=0 || o.flow_m3s!=0) out.outlets.push_back({i,o.flow_m3s,o.volume_m3});
+    }
+    validate_water_state(out,id);
+    return out;
+}
+
+void TiledMacroWater::import_state(const DynamicWaterState &s,const WaterIdentity &expected,bool reactivate,
+                                   const std::function<bool()> &cancel) {
+    validate_water_state(s,expected);
+    auto &old=*domain_;
+    const auto &terrain=old.cache.terrain();
+    if (expected.terrain_version!=terrain.bed->terrain_version()) throw std::invalid_argument("ZHWS foreign terrain");
+    if (terrain.opening) {
+        const auto &body=*terrain.opening->body;
+        if (expected.seed!=body.seed || expected.node!=body.node_id || expected.island!=body.island_id ||
+            expected.opening_day!=terrain.opening->calendar_day ||
+            s.center_x<body.x0_m-span || s.center_x>body.x0_m+body.cols*body.spacing_m+span ||
+            s.center_z<body.z0_m-span || s.center_z>body.z0_m+body.rows*body.spacing_m+span)
+            throw std::invalid_argument("ZHWS foreign island or center");
+    }
+    TiledMacroWater candidate(terrain,old.pool,old.cache.stats().budget_bytes,old.horizon);
+    auto &d=*candidate.domain_;
+    d.sparse=s.sparse;
+    d.last_grid=Grid{n,n,dx,s.center_x-span/2,s.center_z-span/2};
+    // 全部重建与校验只修改候选域。仅在索引、地形和全账都相符时替换。
+    for (const auto &page:s.pages) {
+        if (cancel && cancel()) throw std::runtime_error("ZHWS cancelled");
+        if (terrain.opening) {
+            const auto &b=*terrain.opening->body;
+            if (page.key.west()+2*span<b.x0_m || page.key.north()+2*span<b.z0_m ||
+                page.key.west()>b.x0_m+b.cols*b.spacing_m+span ||
+                page.key.north()>b.z0_m+b.rows*b.spacing_m+span) throw std::invalid_argument("ZHWS tile outside island");
+        }
+        d.load(page.key);
+        if (d.blocks.at(page.key).zones.empty() && page.zone_count) throw std::invalid_argument("ZHWS empty tile");
+    }
+    for (auto &[key,p]:s.works.sources) {
+        const auto area=work_footprint(*terrain.bed,p).area;
+        if (area!=p.area_m2) throw std::invalid_argument("ZHWS source area mismatch");
+    }
+    candidate.install(s.works);
+    if (d.order.size()!=s.pages.size() || d.faces.size()!=s.face_count || d.outlets.size()!=s.outlet_count ||
+        std::abs(d.audit.initial_m3-s.budget.initial_m3)>1.e-10*std::max(1.,s.budget.initial_m3))
+        throw std::invalid_argument("ZHWS topology mismatch");
+    d.active.clear();
+    d.watched.clear();
+    for (auto &f:d.faces) f.listed=false;
+    for (const auto &page:s.pages) {
+        auto &b=d.blocks.at(page.key);
+        if (page.zone_count!=b.zones.size()) throw std::invalid_argument("ZHWS partition mismatch");
+        for (auto &q:b.zones) {
+            q.velocity={};
+            q.volume=q.bed->initial_m3;
+            q.opened=q.listed=q.awake=false;
+        }
+        for (const auto &saved:page.changes) {
+            auto &q=b.zones.at(saved.index);
+            q.volume=saved.volume;
+            q.velocity={saved.vx,saved.vz,1.,1.};
+            q.signal_m=saved.signal;
+            q.distance_m=saved.distance;
+            q.awake=saved.awake;
+            if (saved.opened) d.open(q);
+        }
+        for (auto &q:b.zones) {
+            q.level=q.bed->storage.level(q.volume);
+            if (q.volume>0 || q.bed->effective_m2>0 || q.bed->lake_m2>0) d.include(q);
+        }
+    }
+    for (auto &v:s.flows) d.faces.at(v.index).q=v.value;
+    for (auto &o:s.outlets) {
+        auto &r=d.outlets.at(o.index);
+        r.flow_m3s=o.flow;
+        r.volume_m3=o.volume;
+    }
+    d.audit=s.budget;
+    const auto &c=s.corrections;
+    d.correction={c[0],c[1],c[2],c[3],c[4],c[5],c[6]};
+    d.reconcile(0.0);
+    d.distribute_works();
+    std::vector<State> restored;
+    if (s.has_shape) {
+        std::map<Zone*,double> fractions;
+        if (reactivate) restored.resize(n*n);
+        for (const auto &r:s.shape) {
+            const double x=d.last_grid.west_m+dx*(r.site%n+0.5),z=d.last_grid.north_m+dx*(r.site/n+0.5);
+            auto &b=d.blocks.at(TileKey::at(x,z));
+            auto &q=b.zones.at(b.tile->zone_at(x,z));
+            if (q.volume<=0) throw std::invalid_argument("ZHWS dry shape");
+            fractions[&q]+=r.fraction;
+            if (reactivate) {
+                const double stored=q.volume*r.fraction/(dx*dx);
+                restored[r.site]={stored,r.vx,r.vz};
+            }
+        }
+        for (auto &[key,b]:d.blocks) for (auto &q:b.zones) {
+            const double x=key.west()+(q.bed->cell%cells+0.5)*cell_m;
+            const double z=key.north()+(q.bed->cell/cells+0.5)*cell_m;
+            if (x>=s.center_x-span/2 && x<s.center_x+span/2 && z>=s.center_z-span/2 && z<s.center_z+span/2 &&
+                q.volume>0 && std::abs(fractions[&q]-1.)>1.e-12) throw std::invalid_argument("ZHWS shape mismatch");
+        }
+    }
+    if (reactivate) {
+        candidate.activate(d.last_grid.west_m,d.last_grid.north_m);
+        if (!restored.empty()) {
+            auto &solver=*d.patch->solver;
+            double v=0,err=0;
+            for (size_t i=0;i<solver.cells_.size();++i) {
+                const auto &r=restored[i];
+                const auto h=solver.sections_[i].depth(r.h);
+                solver.cells_[i]={h,h*r.hu,h*r.hv};
+                if (!std::isfinite(h*r.hu) || !std::isfinite(h*r.hv)) throw std::invalid_argument("ZHWS invalid momentum");
+                accumulate_volume(v,err,dx*dx*solver.sections_[i].stored_depth(h));
+            }
+            solver.audit_.initial_m3=solver.audit_.current_m3=v;
+            d.reconcile(v);
+        }
+    }
+    domain_.swap(candidate.domain_);
 }
 
 } // namespace swe

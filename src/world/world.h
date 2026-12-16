@@ -125,7 +125,7 @@ struct RiverArrays : JobResult {
 //   在相机处取线性近似），地面块照样建碰撞体但撤出物理（physics_on = false）。剔除、自己按视锥剔都按全局变换算。
 // World（下面）是它的兼容名：场景里摆的、只有一个群的那种。
 struct GroupWatershedRuntime;
-namespace swe { class DynamicWaterRuntime; struct DynamicWaterSnapshot; struct WaterWorks; }
+namespace swe { class DynamicWaterRuntime; struct DynamicWaterSnapshot; struct WaterWorks; struct DynamicWaterState; }
 class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     GDCLASS(GroupWorld, godot::Node3D)
 
@@ -156,6 +156,16 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     uint64_t dynamic_window = 0;
     uint64_t dynamic_wall_usec = 0;
     godot::String dynamic_work_error;
+    bool dynamic_follow=true, dynamic_pending_follow=true, dynamic_anchor_valid=false;
+    godot::Vector2 dynamic_anchor;
+    uint64_t dynamic_moved_at=0;
+    int dynamic_pending_island=-1;
+    std::shared_ptr<swe::DynamicWaterRuntime> dynamic_candidate;
+    godot::String dynamic_slot, dynamic_storage_error, dynamic_storage_status;
+    double dynamic_absence=0;
+    bool stage_water_state(swe::DynamicWaterState state,double absence);
+    void poll_water_state();
+    void follow_water_focus(bool force);
     struct DynamicDraw {
         godot::MeshInstance3D *water=nullptr, *dams=nullptr;
         godot::Ref<godot::ShaderMaterial> water_material, dam_material;
@@ -386,7 +396,18 @@ public:
     // 有则 { distance, bankfull_width, bankfull_depth, floodplain, level, depth, width, flow, wet, bed, acc_km2 }
     double get_runoff() const { return runoff; }
     godot::Dictionary get_river_at(double p_x, double p_z) const;
-    bool has_dynamic_water() const { return bool(dynamic_water); }
+    bool has_dynamic_water() const { return dynamic_water || dynamic_candidate; }
+    std::shared_ptr<const swe::DynamicWaterSnapshot> water_frame() const { return dynamic_frame; }
+    int dynamic_water_island() const { return dynamic_island; }
+    void set_dynamic_water_follow(bool follow);
+    bool is_dynamic_water_follow() const { return dynamic_follow; }
+    void set_dynamic_water_slot(const godot::String &path);
+    godot::String get_dynamic_water_slot() const;
+    bool save_dynamic_water_file(const godot::String &path);
+    bool load_dynamic_water_file(const godot::String &path,bool revisit=false);
+    bool clear_dynamic_water_file(const godot::String &path);
+    bool catchup_dynamic_water(double seconds);
+    bool restore_group_water(const godot::String &directory);
     bool set_dynamic_water_center(double x, double z);
     godot::Dictionary get_dynamic_water_stats() const;
     godot::Dictionary get_dynamic_water_cell(int column, int row) const;

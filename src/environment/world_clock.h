@@ -86,6 +86,7 @@ public:
     double get_target_rate() const { return external_pace ? (paused ? 0.0 : pace.target) : get_rate(); }
     double get_actual_rate() const { return get_rate(); }
     bool advance_external(double accepted_dt_s, double actual_rate);
+    bool restore_water_time(double opening_day,double sim_time_s);
     void set_paused(bool p_value) { paused = p_value; if (paused) pace.actual = 0.0; }
     bool is_paused() const { return paused; }
     void set_calendar_start(int p_value) { if (!external_pace) calendar_start = p_value; }

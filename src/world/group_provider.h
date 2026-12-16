@@ -35,6 +35,7 @@ struct WorldConfig;
 //   存进存档目录的 lods/<节点>.bin，加进行星包（PlanetView::add_lod_file），远处的替身陆续换成粗版。
 // 行星场景在子节点进树前交齐包与缓存配置。直接打开场景时可沿用场景属性和仓库里的包。
 // _ready（World 已经读完、账房还没开账）：这个世界存着场景里那一群上回离开时的账，交给它的账房、农田。
+class GroupWorld;
 class GroupProvider : public godot::Node {
     GDCLASS(GroupProvider, godot::Node)
 
@@ -160,6 +161,9 @@ public:
     bool has_paged_visits() const { return visit_budget > 0; }
     // 岛群包、远景和依附这份地形的存档共用同一版本目录。
     godot::String get_island_data_dir() const;
+    godot::String get_dynamic_water_path(int node,int island) const;
+    bool save_group_water(GroupWorld *world) const;
+    bool restore_group_water(GroupWorld *world) const;
     void _ready() override;
     void _process(double p_delta) override;
 

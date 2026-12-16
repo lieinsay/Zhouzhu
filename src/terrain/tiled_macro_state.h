@@ -23,6 +23,14 @@ struct Motion {
     }
 };
 
+inline void return_column(double &volume,double &roundoff,Motion &motion,double v,const State &s) {
+    accumulate_volume(volume,roundoff,v);
+    if (v>0) {
+        motion.add(true,v*(s.hu/s.h),v);
+        motion.add(false,v*(s.hv/s.h),v);
+    }
+}
+
 struct Zone {
     const MacroZone *bed;
     double volume;
@@ -117,6 +125,15 @@ struct TiledMacroWater::Domain {
     std::unique_ptr<TiledPatch> patch;
     std::vector<TileKey> order;
     bool sparse = false;
+    std::shared_ptr<const WaterWorks> works = std::make_shared<WaterWorks>();
+    struct WorkShare { Zone *zone; const WaterWorkSource *source; double fraction; };
+    std::vector<WorkShare> shares;
+    size_t rebuilt = 0;
+    double migration_error = 0.0;
+    Grid last_grid;
+    void distribute_works();
+    void change_dams(const WaterWorks &next);
+    void reset_links(const std::vector<TileKey> &keys);
     void bind();
     void return_water();
     void activate(double west,double north);

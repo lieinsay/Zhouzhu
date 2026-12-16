@@ -65,6 +65,8 @@ void capture(DynamicWaterSnapshot &s,const TiledMacroWater &water,uint64_t gener
     s.macro_tiles_loaded = water.loaded().size();
     s.macro_cache_bytes = water.cache().stats().resident_bytes;
     s.macro_cache_pressure = water.cache().stats().pressure;
+    s.rebuilt_tiles = water.rebuilt_tiles();
+    s.migration_error_m3 = water.migration_error();
     s.waiting_steps = s.island.waiting_steps;
     s.waiting_for_tiles = false;
     s.missing_tile_count = 0;
@@ -128,6 +130,32 @@ uint64_t DynamicWaterRuntime::set_center(double x, double z, Snapshot accepted) 
 std::shared_ptr<const WaterWorks> DynamicWaterRuntime::works() const {
     std::lock_guard<std::mutex> lock(control_);
     return works_;
+}
+
+uint64_t DynamicWaterRuntime::resume_macro(DynamicWaterState state,const WaterIdentity &expected,double elapsed,
+                                           uint64_t window,uint64_t revision) try {
+    validate_water_state(state,expected);
+    const auto &id=input_->identity();
+    if (id.seed!=expected.seed || id.node!=expected.node || id.island!=expected.island ||
+        version_!=expected.terrain_version || !(elapsed>=0.0) ||
+        !(state.calendar_day+elapsed/input_->day_seconds < input_->days().size()))
+        throw std::invalid_argument("ZHWS incompatible island or time");
+    std::lock_guard<std::mutex> lock(control_);
+    if (requested_ || stopping_) throw std::logic_error("ZHWS requires a fresh runtime");
+    west_=state.center_x-span/2;
+    north_=state.center_z-span/2;
+    works_=std::make_shared<const WaterWorks>(state.works);
+    resume_identity_=expected;
+    absence_=elapsed;
+    resume_revision_=revision;
+    resume_=std::make_shared<const DynamicWaterState>(std::move(state));
+    requested_=window+1;
+    cancel_pending();
+    return requested_;
+} catch (const std::exception &e) {
+    std::lock_guard<std::mutex> lock(control_);
+    work_error_=e.what();
+    return 0;
 }
 
 std::string DynamicWaterRuntime::last_work_error() const {
@@ -308,6 +336,7 @@ void DynamicWaterRuntime::run() try {
         const uint64_t epoch = epoch_, generation = requested_;
         const bool relocating = ready_ != generation;
         const auto works = works_;
+        const auto resume = resume_;
         const bool editing = !relocating && applied_ != works->revision;
         const auto from = relocating ? relocate_from_ : edit_from_;
         const double west = west_, north = north_;
@@ -325,7 +354,15 @@ void DynamicWaterRuntime::run() try {
         }
         const auto begin = Clock::now();
         MacroStep step;
-        if (relocating) step = water.prepare_window(west,north);
+        if (resume) {
+            auto cancelled=[this] { std::lock_guard<std::mutex> guard(control_); return stopping_; };
+            water.import_state(*resume,resume_identity_,absence_==0.0,cancelled);
+            if (absence_>0) {
+                water.catchup_macro(absence_,cancelled);
+                water.activate(west,north);
+            }
+            revision=resume_revision_;
+        } else if (relocating) step = water.prepare_window(west,north);
         else if (!editing) step = water.step(limit);
         if (step.waiting_for_tiles) {
             // 发布状态而不更改已接收的图像、版本或时间。停钟、编辑、移窗可随时打断等待。
@@ -349,9 +386,8 @@ void DynamicWaterRuntime::run() try {
             continue;
         }
         if (relocating) {
-            water.activate(west,north);
-            natural.clear();
-            for (const auto &b : water.fine()->bed()) natural.push_back(b.bed_y);
+            if (!resume) water.activate(west,north);
+            natural=water.natural_bed();
             start = water.audit().elapsed_s;
         }
         if (relocating || editing) water.install(*works);
@@ -380,6 +416,7 @@ void DynamicWaterRuntime::run() try {
         }
         if (relocating) {
             ready_ = generation;
+            resume_.reset();
             relocate_from_.reset();
         }
         edit_from_.reset();

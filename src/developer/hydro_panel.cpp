@@ -104,6 +104,8 @@ const Color accent(0.48f,0.86f,0.83f);
 
 void HydroPanel::_bind_methods() {
     ClassDB::bind_method(D_METHOD("move_window"),&HydroPanel::move_window);
+    ClassDB::bind_method(D_METHOD("toggle_follow"),&HydroPanel::toggle_follow);
+    ClassDB::bind_method(D_METHOD("water_file","action"),&HydroPanel::water_file);
     ClassDB::bind_method(D_METHOD("add_source","flow"),&HydroPanel::add_source);
     ClassDB::bind_method(D_METHOD("set_source_enabled","id","enabled"),&HydroPanel::set_source_enabled);
     ClassDB::bind_method(D_METHOD("set_source_flow","id","flow"),&HydroPanel::set_source_flow);
@@ -179,7 +181,17 @@ void HydroPanel::build(DevTools *tools) {
     controls->set_h_size_flags(SIZE_EXPAND_FILL);
     controls->add_theme_constant_override("separation",5);
     scroll->add_child(controls);
-    button(controls,"MoveWindow",String(U"活跃窗移到当前位置"),Callable(this,"move_window"));
+    auto *window=row(controls);
+    follow=button(window,"Follow",String(U"自动跟随"),Callable(this,"toggle_follow"));
+    button(window,"MoveWindow",String(U"活跃窗移到当前位置"),Callable(this,"move_window"));
+    auto *files=row(controls);
+    button(files,"SaveWater",String(U"保存水情"),Callable(this,"water_file").bind(0));
+    button(files,"LoadWater",String(U"读档恢复"),Callable(this,"water_file").bind(1));
+    auto *offline=row(controls);
+    button(offline,"Catchup60",String(U"离岛续算 +60 s"),Callable(this,"water_file").bind(2));
+    button(offline,"ClearSave",String(U"清除存档"),Callable(this,"water_file").bind(3));
+    storage=label(controls,String());
+    storage->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
     label(controls,String(U"脚下放置 · 沿视线水平出水   m³/s"),14,accent);
     HBoxContainer *line=nullptr;
     int index=0;
@@ -270,6 +282,11 @@ bool HydroPanel::refresh() {
     sync_rates(rates,clock->get_target_rate());
     const auto s=world->get_dynamic_water_stats();
     const auto works=world->get_dynamic_water_works();
+    follow->set_text(bool(s["follow_player"])?String(U"自动跟随 · 开"):String(U"锁定当前窗"));
+    String status=s["storage_error"];
+    if (status.is_empty()) status=s["storage_status"];
+    storage->set_text((status.is_empty()?String(U"存档槽位"):status)+String("  ")+String(s["save_path"]).get_file());
+    storage->set_tooltip_text(s["save_path"]);
     if (list_revision!=int64_t(works["revision"])) rebuild_list(works);
     PackedStringArray lines;
     lines.push_back(pace_text(*clock));
@@ -359,6 +376,25 @@ void HydroPanel::rebuild_list(const Dictionary &works) {
         }
         button(line,vformat("RemoveDam%d",id),String(U"撤坝"),Callable(this,"remove_dam").bind(id));
     }
+}
+
+void HydroPanel::toggle_follow() {
+    if (auto *world=active_world()) {
+        world->set_dynamic_water_follow(!world->is_dynamic_water_follow());
+        refresh();
+    }
+}
+
+void HydroPanel::water_file(int action) {
+    auto *world=active_world();
+    if (!world) return;
+    const bool ok=action==0 ? world->save_dynamic_water_file({}) :
+                  action==1 ? world->load_dynamic_water_file({}) :
+                  action==2 ? world->catchup_dynamic_water(60.) : world->clear_dynamic_water_file({});
+    const auto s=world->get_dynamic_water_stats();
+    message(ok,String(s[ok?"storage_status":"storage_error"]));
+    list_revision=-1;
+    refresh();
 }
 
 bool HydroPanel::move_window() {

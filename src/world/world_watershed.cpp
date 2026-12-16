@@ -10,9 +10,11 @@
 #include "terrain/island_bed_sampler.h"
 #include "terrain/dynamic_water_runtime.h"
 #include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/time.hpp>
 #include <chrono>
+#include <cstring>
 #include <mutex>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <algorithm>
@@ -69,6 +71,7 @@ struct GroupWatershedRuntime {
         std::shared_ptr<const isl::IslandBody3D> body;
         std::shared_ptr<const isl::HydroInput> hydro;
         uint64_t terrain_version = 0;
+        uint64_t hydro_version = 0;
         std::unique_ptr<isl::IslandWaterCalendar> archive, remote;
         int remote_year=-1;
     };
@@ -301,6 +304,7 @@ bool GroupWorld::load_island_bodies(std::string &error) try {
             entry.hydro=std::make_shared<const isl::HydroInput>(
                     gen_export::read_island_hydro(expected,view(zib),view(runtime.body_weather_bytes),view(hydro),&entry.body));
             entry.terrain_version=swe::IslandBedSampler::archive_version(view(zib));
+            entry.hydro_version=swe::IslandBedSampler::archive_version(view(hydro));
             total=size_t(zib.size());
         } else {
             const auto file=FileAccess::open(zib_path,FileAccess::READ);
@@ -466,12 +470,236 @@ bool GroupWorld::set_hydraulic_overrides(int island,const Array &values) try {
     return false;
 }
 
+namespace {
+struct SlotError { const char *reason; };
+swe::WaterIdentity water_identity(const GroupWatershedRuntime &w,int island) {
+    const auto &entry=w.calendars.at(island);
+    if (!entry.hydro) throw SlotError{"ZHWS missing hydro"};
+    const auto &id=entry.hydro->identity();
+    return {id.seed,id.node,id.island,entry.terrain_version,entry.hydro_version,w.initial_day};
+}
+
+String water_path(const String &path) {
+    const auto clean=path.replace("\\","/").simplify_path();
+    const auto lower=clean.to_lower();
+    // 只接受显式的水情文件；样板和资源包目录始终只读。
+    if (!clean.is_absolute_path() || lower.begins_with("res://") || !lower.ends_with(".zhws") ||
+        lower.contains("/game/planet/") || lower.contains("/build/island-body-") ||
+        lower.contains("/.git/") || lower.contains("/../")) throw SlotError{"ZHWS invalid save path"};
+    return clean;
+}
+} // namespace
+
+void GroupWorld::set_dynamic_water_slot(const String &path) {
+    dynamic_slot=path;
+}
+
+String GroupWorld::get_dynamic_water_slot() const {
+    if (!dynamic_slot.is_empty()) return dynamic_slot;
+    return String("user://hydro1-sandbox/node-")+itos(node_id)+"-island-"+itos(dynamic_island)+".zhws";
+}
+
+bool GroupWorld::save_dynamic_water_file(const String &path) try {
+    if (!dynamic_water || dynamic_candidate || !dynamic_frame || !dynamic_frame->error.empty() ||
+        dynamic_frame->window_id!=dynamic_window || dynamic_frame->works_revision!=dynamic_water->works()->revision)
+        throw SlotError{"ZHWS pending changes"};
+    const String file=water_path(path.is_empty()?get_dynamic_water_slot():path);
+    swe::DynamicWaterState state;
+    std::string raw,reason;
+    if (!swe::try_export_water_state(dynamic_frame->macro,water_identity(*watershed_runtime,dynamic_island),
+                                      dynamic_follow,state,&raw,reason)) {
+        dynamic_storage_error=String::utf8(reason.c_str());
+        return false;
+    }
+    PackedByteArray payload;
+    payload.resize(int64_t(raw.size()));
+    std::memcpy(payload.ptrw(),raw.data(),raw.size());
+    if (DirAccess::make_dir_recursive_absolute(file.get_base_dir())!=OK)
+        throw SlotError{"ZHWS cannot create directory"};
+    const auto temp=file+String(".tmp");
+    auto f=FileAccess::open(temp,FileAccess::WRITE);
+    if (f.is_null() || !f->store_buffer(payload)) throw SlotError{"ZHWS write failed"};
+    f->close();
+    if (FileAccess::get_file_as_bytes(temp)!=payload || DirAccess::rename_absolute(temp,file)!=OK)
+        throw SlotError{"ZHWS replacement failed"};
+    dynamic_storage_error=String();
+    dynamic_storage_status=vformat(String(U"已保存 %.2f s"),dynamic_frame->sim_time_s);
+    return true;
+} catch (const SlotError &e) {
+    dynamic_storage_error=String::utf8(e.reason);
+    return false;
+} catch (...) {
+    dynamic_storage_error=String(U"水情文件操作失败");
+    return false;
+}
+
+bool GroupWorld::clear_dynamic_water_file(const String &path) try {
+    const auto file=water_path(path.is_empty()?get_dynamic_water_slot():path);
+    if (dynamic_candidate) throw SlotError{"ZHWS busy"};
+    if (FileAccess::file_exists(file)) {
+        auto f=FileAccess::open(file,FileAccess::READ);
+        if (f.is_null() || f->get_buffer(4).get_string_from_ascii()!="ZHWS")
+            throw SlotError{"ZHWS invalid slot"};
+        f->close();
+        if (DirAccess::remove_absolute(file)!=OK) throw SlotError{"ZHWS removal failed"};
+    }
+    dynamic_storage_error=String();
+    dynamic_storage_status=String(U"已清除存档");
+    return true;
+} catch (const SlotError &e) {
+    dynamic_storage_error=String::utf8(e.reason);
+    return false;
+} catch (...) {
+    dynamic_storage_error=String(U"水情文件操作失败");
+    return false;
+}
+
+bool GroupWorld::load_dynamic_water_file(const String &path,bool revisit) try {
+    if (!loaded || !watershed_runtime || dynamic_candidate) throw SlotError{"ZHWS not ready"};
+    const auto file=water_path(path.is_empty()?get_dynamic_water_slot():path);
+    const auto f=FileAccess::open(file,FileAccess::READ);
+    if (f.is_null() || f->get_length()<12 || f->get_length()>swe::water_file_limit)
+        throw SlotError{"ZHWS missing or invalid file"};
+    const auto bytes=f->get_buffer(int64_t(f->get_length()));
+    if (uint64_t(bytes.size())!=f->get_length()) throw SlotError{"ZHWS truncated"};
+    const std::string_view raw(reinterpret_cast<const char*>(bytes.ptr()),size_t(bytes.size()));
+    // 从已验签的岛体集合取期望身份。文件自身的身份从不充当期望值。
+    std::string error="ZHWS missing hydro";
+    for (const auto &[island,entry]:watershed_runtime->calendars) {
+        if (!entry.hydro || (dynamic_water && island!=dynamic_island)) continue;
+        swe::DynamicWaterState state;
+        if (!swe::try_read_water_state(raw,water_identity(*watershed_runtime,island),state,error)) continue;
+        const auto *clock=WorldClock::get_singleton();
+        // 以秒相减，避免在历日大数上舍入，造成同刻档被误判为极短的离岛续算。
+        const double origin=clock ? (state.id.opening_day-clock->get_calendar_offset())*86400. : 0.;
+        const double elapsed=revisit && clock ? std::max(0.,clock->get_seconds()-(origin+state.budget.elapsed_s)) : 0.;
+        return stage_water_state(std::move(state),elapsed);
+    }
+    dynamic_storage_error=String::utf8(error.c_str());
+    return false;
+} catch (const SlotError &e) {
+    dynamic_storage_error=String::utf8(e.reason);
+    return false;
+} catch (...) {
+    dynamic_storage_error=String(U"水情文件操作失败");
+    return false;
+}
+
+bool GroupWorld::catchup_dynamic_water(double seconds) try {
+    if (!dynamic_water || !dynamic_frame || dynamic_candidate || !(seconds>0 && std::isfinite(seconds)) ||
+        dynamic_frame->works_revision!=dynamic_water->works()->revision || dynamic_frame->window_id!=dynamic_window)
+        throw SlotError{"ZHWS catchup unavailable"};
+    swe::DynamicWaterState state;
+    std::string reason;
+    if (!swe::try_export_water_state(dynamic_frame->macro,water_identity(*watershed_runtime,dynamic_island),
+                                      dynamic_follow,state,nullptr,reason)) {
+        dynamic_storage_error=String::utf8(reason.c_str());
+        return false;
+    }
+    return stage_water_state(std::move(state),seconds);
+} catch (const SlotError &e) {
+    dynamic_storage_error=String::utf8(e.reason);
+    return false;
+} catch (...) {
+    dynamic_storage_error=String(U"水情文件操作失败");
+    return false;
+}
+
+bool GroupWorld::stage_water_state(swe::DynamicWaterState state,double absence) {
+    auto *clock=WorldClock::get_singleton();
+    if (!clock || !clock->is_external_pace()) throw SlotError{"ZHWS physical clock required"};
+    const int id=state.id.island;
+    auto &w=*watershed_runtime;
+    const auto &entry=w.calendars.at(id);
+    auto opening=terrain.get_island_body_at(id);
+    if (!opening || opening->calendar_day!=w.initial_day) opening=w.body_snapshot(id,w.initial_day,river_mesh_rules.chunk_m);
+    auto candidate=std::make_shared<swe::DynamicWaterRuntime>(opening,entry.hydro,w.body_weather,entry.terrain_version);
+    const bool follow=state.follow;
+    if (!candidate->resume_macro(std::move(state),water_identity(w,id),absence,dynamic_window,
+                                 dynamic_frame?dynamic_frame->revision:0)) {
+        dynamic_storage_error=String::utf8(candidate->last_work_error().c_str());
+        return false;
+    }
+    if (dynamic_water) dynamic_water->set_paused(true);
+    dynamic_candidate=std::move(candidate);
+    dynamic_pending_follow=follow;
+    dynamic_pending_island=id;
+    dynamic_absence=absence;
+    dynamic_storage_error=String();
+    dynamic_storage_status=absence>0 ? String(U"离岛宏观续算中") : String(U"正在恢复水情");
+    clock->advance_external(0,0);
+    set_physics_process_priority(-999);
+    set_physics_process(true);
+    return true;
+}
+
+void GroupWorld::poll_water_state() {
+    const auto frame=dynamic_candidate->poll_snapshot();
+    if (!frame || frame->waiting_for_tiles) return;
+    auto *clock=WorldClock::get_singleton();
+    if (!frame->error.empty() || !clock || !clock->restore_water_time(watershed_runtime->initial_day,frame->sim_time_s)) {
+        dynamic_storage_error=frame->error.empty()?String(U"物理钟无法恢复"):String::utf8(frame->error.c_str());
+        dynamic_storage_status=String(U"恢复失败");
+        dynamic_candidate.reset();
+        if (dynamic_water) dynamic_water->set_paused(false);
+        return;
+    }
+    dynamic_water=std::move(dynamic_candidate);
+    dynamic_frame=frame;
+    dynamic_island=dynamic_pending_island;
+    dynamic_window=frame->window_id;
+    dynamic_follow=dynamic_pending_follow;
+    dynamic_anchor=Vector2(focus.x,focus.z);
+    dynamic_anchor_valid=true;
+    dynamic_moved_at=0;
+    dynamic_wall_usec=Time::get_singleton()->get_ticks_usec();
+    dynamic_water->set_target_rate(clock->get_target_rate());
+    dynamic_storage_status=vformat(String(U"已恢复 %.2f s"),frame->sim_time_s);
+    refresh_dynamic_water_view(*dynamic_water->works());
+}
+
+void GroupWorld::set_dynamic_water_follow(bool follow) {
+    if (dynamic_candidate) return;
+    dynamic_follow=follow;
+    dynamic_moved_at=0;
+    if (follow) follow_water_focus(true);
+}
+
+void GroupWorld::follow_water_focus(bool force) {
+    if (!dynamic_follow || !dynamic_frame || !dynamic_water || dynamic_candidate ||
+        dynamic_frame->window_id!=dynamic_window || !focus.is_finite()) return;
+    const auto published=dynamic_water->poll_snapshot();
+    if (!published || published->waiting_for_tiles || !published->error.empty()) return;
+    const Vector2 here(focus.x,focus.z);
+    if (!dynamic_anchor_valid) {dynamic_anchor=here; dynamic_anchor_valid=true;}
+    const Vector2 center(real_t(dynamic_frame->grid.west_m+256),real_t(dynamic_frame->grid.north_m+256));
+    if ((!force && here.distance_squared_to(dynamic_anchor)<0.0625f) || here.distance_squared_to(center)<=96.f*96.f) {
+        dynamic_moved_at=0;
+        return;
+    }
+    const auto now=Time::get_singleton()->get_ticks_usec();
+    // 跨出滞回圈后短暂去抖，给同帧显式切站和瞬移落点更新留出时间。
+    if (!dynamic_moved_at) dynamic_moved_at=now;
+    if (!force && now-dynamic_moved_at<150000) return;
+    if (get_island_at(here.x,here.y)!=dynamic_island || !std::isfinite(get_surface_height(here.x,here.y))) return;
+    set_dynamic_water_center(here.x,here.y);
+}
+
+bool GroupWorld::restore_group_water(const String &directory) {
+    if (directory.is_empty() || !loaded || !watershed_runtime || dynamic_candidate) return false;
+    for (const auto &[id,entry]:watershed_runtime->calendars) if (entry.hydro) {
+        const auto file=directory.path_join("dynamic_water").path_join("node-"+itos(node_id)+"-island-"+itos(id)+".zhws");
+        if (FileAccess::file_exists(file)) return load_dynamic_water_file(file,true);
+    }
+    return false;
+}
+
 bool GroupWorld::dynamic_source(int island) const {
-    return dynamic_water && dynamic_island == island;
+    return (dynamic_water && dynamic_island == island) || (dynamic_candidate && dynamic_pending_island==island);
 }
 
 bool GroupWorld::set_dynamic_water_center(double x, double z) try {
-    if (!loaded || loading || !std::isfinite(x) || !std::isfinite(z) || !watershed_runtime ||
+    if (!loaded || loading || dynamic_candidate || !std::isfinite(x) || !std::isfinite(z) || !watershed_runtime ||
             watershed_runtime->stopping.load()) return false;
     const auto *clock = WorldClock::get_singleton();
     if (!clock || !clock->is_external_pace() || clock->get_day_seconds() != PhysicalPace::day_seconds) return false;
@@ -494,6 +722,9 @@ bool GroupWorld::set_dynamic_water_center(double x, double z) try {
     }
     if (dynamic_island != id) return false;
     dynamic_window = dynamic_water->set_center(x,z,dynamic_frame);
+    dynamic_anchor=Vector2(focus.x,focus.z);
+    dynamic_anchor_valid=bool(dynamic_frame);
+    dynamic_moved_at=0;
     if (dynamic_draw.window && dynamic_draw.window!=dynamic_window) clear_dynamic_water_view();
     dynamic_wall_usec = Time::get_singleton()->get_ticks_usec();
     return dynamic_window != 0;
@@ -503,6 +734,8 @@ bool GroupWorld::set_dynamic_water_center(double x, double z) try {
 }
 
 void GroupWorld::_physics_process(double /*delta*/) {
+    if (!physics_on) return;
+    if (dynamic_candidate) { poll_water_state(); return; }
     if (!dynamic_water) return;
     auto *clock = WorldClock::get_singleton();
     if (!clock || !clock->is_external_pace()) {
@@ -543,13 +776,20 @@ void GroupWorld::_physics_process(double /*delta*/) {
         dynamic_frame = fresh;
         refresh_dynamic_water_view(*works);
     }
+    follow_water_focus(false);
     if (target > 0.0) dynamic_water->request_advance_wall_dt(wall);
 }
 
 Dictionary GroupWorld::get_dynamic_water_stats() const {
     Dictionary d;
     d["enabled"] = has_dynamic_water();
-    d["ready"] = dynamic_frame && dynamic_frame->window_id == dynamic_window && dynamic_frame->error.empty();
+    d["ready"] = !dynamic_candidate && dynamic_frame && dynamic_frame->window_id == dynamic_window && dynamic_frame->error.empty();
+    d["follow_player"]=dynamic_follow;
+    d["storage_busy"]=bool(dynamic_candidate);
+    d["storage_status"]=dynamic_storage_status;
+    d["storage_error"]=dynamic_storage_error;
+    d["save_path"]=get_dynamic_water_slot();
+    d["catchup_s"]=dynamic_absence;
     d["body_water_revision"] = int64_t(body_water_revision);
     d["requested_window"] = int64_t(dynamic_window);
     d["island"] = dynamic_island;
@@ -616,6 +856,8 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["artificial_in_m3"] = all.artificial_in_m3;
     d["artificial_pump_m3"] = all.pumped_m3;
     d["bed_version"] = int64_t(s.bed_version);
+    d["rebuilt_tiles"] = int64_t(s.rebuilt_tiles);
+    d["migration_error_m3"] = s.migration_error_m3;
     d["works_revision"] = int64_t(s.works_revision);
     d["source_count"] = int64_t(s.source_count);
     d["dam_count"] = int64_t(s.dam_count);
@@ -718,13 +960,13 @@ int64_t run_work(const std::shared_ptr<swe::DynamicWaterRuntime> &runtime, Strin
 } // namespace
 
 int64_t GroupWorld::add_dynamic_water_source(const Dictionary &params) {
-    return run_work(dynamic_water,dynamic_work_error,[&](auto &r) {
+    return run_work(dynamic_candidate ? nullptr : dynamic_water,dynamic_work_error,[&](auto &r) {
         return r.add_source(read_source(params),dynamic_frame);
     });
 }
 
 bool GroupWorld::update_dynamic_water_source(int64_t id,const Dictionary &params) {
-    return run_work(dynamic_water,dynamic_work_error,[&](auto &r) {
+    return run_work(dynamic_candidate ? nullptr : dynamic_water,dynamic_work_error,[&](auto &r) {
         const auto w=r.works();
         const auto found=w->sources.find(id);
         if (found==w->sources.end()) throw InvalidWorkField{"unknown source id"};
@@ -733,17 +975,17 @@ bool GroupWorld::update_dynamic_water_source(int64_t id,const Dictionary &params
 }
 
 bool GroupWorld::remove_dynamic_water_source(int64_t id) {
-    return run_work(dynamic_water,dynamic_work_error,[&](auto &r) {return r.remove_source(id,dynamic_frame);})!=0;
+    return run_work(dynamic_candidate ? nullptr : dynamic_water,dynamic_work_error,[&](auto &r) {return r.remove_source(id,dynamic_frame);})!=0;
 }
 
 int64_t GroupWorld::add_dynamic_water_dam(const Dictionary &params) {
-    return run_work(dynamic_water,dynamic_work_error,[&](auto &r) {
+    return run_work(dynamic_candidate ? nullptr : dynamic_water,dynamic_work_error,[&](auto &r) {
         return r.add_dam(read_dam(params),dynamic_frame);
     });
 }
 
 bool GroupWorld::update_dynamic_water_dam(int64_t id,const Dictionary &params) {
-    return run_work(dynamic_water,dynamic_work_error,[&](auto &r) {
+    return run_work(dynamic_candidate ? nullptr : dynamic_water,dynamic_work_error,[&](auto &r) {
         const auto w=r.works();
         const auto found=w->dams.find(id);
         if (found==w->dams.end()) throw InvalidWorkField{"unknown dam id"};
@@ -752,11 +994,11 @@ bool GroupWorld::update_dynamic_water_dam(int64_t id,const Dictionary &params) {
 }
 
 bool GroupWorld::remove_dynamic_water_dam(int64_t id) {
-    return run_work(dynamic_water,dynamic_work_error,[&](auto &r) {return r.remove_dam(id,dynamic_frame);})!=0;
+    return run_work(dynamic_candidate ? nullptr : dynamic_water,dynamic_work_error,[&](auto &r) {return r.remove_dam(id,dynamic_frame);})!=0;
 }
 
 bool GroupWorld::clear_dynamic_water_works() {
-    return run_work(dynamic_water,dynamic_work_error,[&](auto &r) {return r.clear_works(dynamic_frame);})!=0;
+    return run_work(dynamic_candidate ? nullptr : dynamic_water,dynamic_work_error,[&](auto &r) {return r.clear_works(dynamic_frame);})!=0;
 }
 
 Dictionary GroupWorld::get_dynamic_water_works() const {
@@ -783,6 +1025,10 @@ Dictionary GroupWorld::get_dynamic_water_works() const {
 }
 
 void GroupWorld::stop_watersheds() {
+    if (dynamic_candidate) {
+        dynamic_candidate->stop();
+        dynamic_candidate.reset();
+    }
     if (dynamic_water) {
         clear_dynamic_water_view();
         dynamic_water->stop();
@@ -796,7 +1042,7 @@ void GroupWorld::stop_watersheds() {
 
 void GroupWorld::_exit_tree() {
     // 尚在后台装包时不读其成员，动态线程只在主线程安装完成后才可创建。
-    if (!loading && dynamic_water) stop_watersheds();
+    if (!loading && has_dynamic_water()) stop_watersheds();
 }
 
 void GroupWorld::begin_retirement() {

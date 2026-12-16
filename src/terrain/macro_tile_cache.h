@@ -24,6 +24,7 @@ public:
 
     const MacroTile *find(TileKey key) const;
     std::shared_ptr<const MacroTile> share(TileKey key) const { return tiles_.at(key).tile; }
+    void replace(TileKey key,std::shared_ptr<const MacroTile> tile);
     const MacroTile &load(TileKey key); // 显式同步接管，重复调用返回同一份
     bool request(TileKey key, bool required = false);
     void poll();

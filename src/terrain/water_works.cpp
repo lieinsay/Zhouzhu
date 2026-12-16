@@ -72,7 +72,11 @@ double coverage(const Grid &g, const std::vector<uint8_t> &land, double x, doubl
         const double dx=g.west_m+(i+0.5)*g.cell_m-x, dz=g.north_m+(j+0.5)*g.cell_m-z;
         const double along=u*dx+v*dz, across=u*dz-v*dx;
         if (dam) {
-            if (inside(along,length) && inside(across,width)) return g.cell_m*g.cell_m;
+            if (inside(along,length) && inside(across,width)) {
+                if (!out) return g.cell_m*g.cell_m;
+                area+=g.cell_m*g.cell_m;
+                out->cells.push_back({i,j,g.cell_m*g.cell_m});
+            }
             continue;
         }
         const double weight=overlap(along,across,u,v,length*0.5,width*0.5,g.cell_m);
@@ -82,7 +86,34 @@ double coverage(const Grid &g, const std::vector<uint8_t> &land, double x, doubl
     }
     return area;
 }
+WorkFootprint footprint(const DynamicBedSampler &bed,double x,double z,double yaw,double length,double width,bool dam) {
+    require_work(std::isfinite(x) && std::isfinite(z) && std::isfinite(yaw) &&
+                 length>0 && width>0 && length<=1024 && width<=1024,"invalid water work footprint");
+    const double r=0.5*std::hypot(length,width);
+    const double west=2*std::floor((x-r)/2),north=2*std::floor((z-r)/2);
+    const int n=int(std::ceil(r))+2;
+    Grid grid{n,n,2,west,north};
+    Source parts;
+    coverage(grid,std::vector<uint8_t>(n*n,1),x,z,yaw,length,width,dam,&parts);
+    WorkFootprint result;
+    for (auto &c : parts.cells) {
+        const double px=west+c.column*2+1,pz=north+c.row*2+1;
+        if (!bed.sample_cell(px,pz,2).holds_water()) continue;
+        result.sites.push_back({px,pz,c.weight});
+        result.area+=c.weight;
+    }
+    require_work(result.area>0.0,"no land under water work");
+    return result;
+}
 } // namespace
+
+WorkFootprint work_footprint(const DynamicBedSampler &bed,const WaterWorkSource &s) {
+    return footprint(bed,s.x,s.z,s.yaw_rad,s.length_m,s.width_m,false);
+}
+
+WorkFootprint work_footprint(const DynamicBedSampler &bed,const TemporaryDam &d) {
+    return footprint(bed,d.x,d.z,d.yaw_rad,d.length_m,d.thickness_m,true);
+}
 
 double WaterWorkSource::flow_at(double t) const {
     const double goal=enabled ? flow_m3s : 0;
@@ -99,6 +130,7 @@ double WaterWorkSource::volume(double t, double dt) const {
 
 void WaterWorkSource::prepare(const Grid &g, const std::vector<uint8_t> &land, double t,
                               const WaterWorkSource *old) {
+    require_work(length_m<=1024 && width_m<=1024,"invalid work dimensions");
     require_work(std::isfinite(flow_m3s) && flow_m3s!=0 && flow_m3s<=5000,"invalid flow_m3s");
     require_work(speed_m_s>=0 && std::isfinite(speed_m_s) && std::isfinite(speed_m_s*flow_m3s),
                  "invalid speed_m_s");
@@ -120,6 +152,7 @@ void WaterWorkSource::prepare(const Grid &g, const std::vector<uint8_t> &land, d
 }
 
 void TemporaryDam::validate(const Grid &g, const std::vector<uint8_t> &land, const TemporaryDam *old) const {
+    require_work(length_m<=1024 && thickness_m<=1024,"invalid work dimensions");
     require_work(thickness_m>=2 && std::isfinite(crest_y_m),"invalid dam thickness or crest");
     require_work(gate_open>=0 && gate_open<=1 && gate_width_m>=0 && gate_width_m<=length_m,
                  "invalid gate opening or width");
@@ -157,6 +190,12 @@ double DamBedSampler::height(double x, double z, double bed) const {
 
 DynamicBedSample DamBedSampler::sample(double x,double z) const {
     auto b=natural_.sample(x,z);
+    if (b.holds_water()) b.bed_y=height(x,z,b.bed_y);
+    return b;
+}
+
+DynamicBedSample DamBedSampler::sample_cell(double x,double z,double span) const {
+    auto b=natural_.sample_cell(x,z,span);
     if (b.holds_water()) b.bed_y=height(x,z,b.bed_y);
     return b;
 }

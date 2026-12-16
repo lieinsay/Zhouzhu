@@ -47,6 +47,17 @@ void MacroTileCache::set_budget(size_t bytes) {
     trim();
 }
 
+void MacroTileCache::replace(TileKey key,std::shared_ptr<const MacroTile> tile) {
+    auto &entry=tiles_.at(key);
+    if (!entry.pinned || !tile || tile->terrain_version()!=version_ ||
+        tile->grid().west_m!=key.west() || tile->grid().north_m!=key.north())
+        throw std::logic_error("SWE: mismatched replacement tile");
+    stats_.resident_bytes-=entry.tile->resident_bytes();
+    entry.tile=std::move(tile);
+    stats_.resident_bytes+=entry.tile->resident_bytes();
+    trim();
+}
+
 void MacroTileCache::trim() {
     while (stats_.resident_bytes > stats_.budget_bytes) {
         auto victim = tiles_.end();

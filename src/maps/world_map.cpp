@@ -8,6 +8,7 @@
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/classes/input_event_mouse_motion.hpp>
 #include <godot_cpp/classes/viewport.hpp>
+#include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/variant/packed_vector2_array.hpp>
@@ -16,6 +17,8 @@
 #include "map_image.h"
 #include "terrain/watershed_view.h"
 #include "terrain/island_body_view.h"
+#include "terrain/dynamic_water_runtime.h"
+#include "world/world.h"
 
 using namespace godot;
 
@@ -146,6 +149,7 @@ void WorldMap::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_zoom"), &WorldMap::get_zoom);
     ClassDB::bind_method(D_METHOD("poll_island_body_layers"), &WorldMap::update_island_body_layers);
     ClassDB::bind_method(D_METHOD("get_water_reading","x","z"), &WorldMap::get_water_reading);
+    ClassDB::bind_method(D_METHOD("get_dynamic_water_map_stats"),&WorldMap::get_dynamic_water_map_stats);
     ClassDB::bind_method(D_METHOD("get_dock_marker", "id"), &WorldMap::get_dock_marker);
     ClassDB::bind_method(D_METHOD("is_village_marked_built", "id"), &WorldMap::is_village_marked_built);
     ClassDB::bind_method(D_METHOD("is_dock_marked_berthable", "id"), &WorldMap::is_dock_marked_berthable);
@@ -183,6 +187,7 @@ SurveyedIslands WorldMap::surveyed_islands(const Dictionary &p_info, const Water
 void WorldMap::setup(const WorldGrid &p_grid, const Dictionary &p_info, const WaterSources &sources,
         const WorldTerrain *p_body_terrain, ObjectID p_host_id, const MapBackground *p_background) {
     ++body_map_revision; ++body_land_revision;
+    dynamic=DynamicLayer{};
     if (body_map_jobs) {
         body_map_jobs->cancel_kind(JobKind::TILE);
         body_map_jobs->cancel_kind(JobKind::RIVER);
@@ -263,6 +268,7 @@ void WorldMap::set_island_body_sources(std::shared_ptr<const IslandBodySources> 
 
 bool WorldMap::update_island_body_layers() {
     if (!has_live_grid() || !body_terrain || !body_sources || !is_visible_in_tree()) return false;
+    refresh_dynamic_layer();
     if (!body_map_grid) body_map_grid=std::make_shared<const WorldGrid>(*grid);
     if (!body_map_jobs) {
         body_map_jobs=std::make_unique<JobPool>();
@@ -354,6 +360,25 @@ Dictionary WorldMap::get_water_reading(double x,double z) const {
     Dictionary result;
     if (!has_live_grid() || !std::isfinite(x) || !std::isfinite(z)) return result;
     const int island=grid->island[grid->nearest_cell(x,z)];
+    const auto *host=Object::cast_to<GroupWorld>(ObjectDB::get_instance(host_id));
+    if (host && host->has_dynamic_water()) {
+        const auto q=host->get_river_at(x,z);
+        // 海岸的控制格中心可能已在云海外。动态查询以实际 2 m 足迹为准。
+        if ((bool(q.get("dynamic_water",false)) || host->dynamic_water_island()==island) &&
+                q.has("depth") && q.has("current_speed_m_s")) {
+            result=q.duplicate();
+            result["bed_m"]=q["bed"];
+            result["depth_m"]=q["depth"];
+            result["mapped"]=q["wet"];
+            result["lake_id"]=q.get("lake_id",-1);
+            const String scope=q.get("dynamic_scope","natural");
+            const String label=scope=="fine"?String(U"窗内精细"):scope=="macro"?String(U"窗外宏观"):String(U"天然水情");
+            result["label"]=vformat(String(U"%s · %s · 床高 %.2f m · 水深 %.3f m · 流速 %.2f m/s · 历日 %.6f"),
+                label,bool(q["wet"])?String(U"湿面"):String(U"露地"),q["bed"],q["depth"],q["current_speed_m_s"],
+                q["source_calendar_day"]);
+            return result;
+        }
+    }
     if (const auto s=body_terrain ? body_terrain->get_island_body_at(island) : nullptr) {
         const auto sf=s->body->sample_surface(x,z);
         double bed=0.;
@@ -400,6 +425,130 @@ Dictionary WorldMap::get_water_reading(double x,double z) const {
         result["label"]=vformat(String(U"%s · 水深 %s m"),type,String::num(depth,3));
     }
     return result;
+}
+
+// 动态页的透明像素代表露地。覆盖整块时暂停绘制旧水面，底图及静态网格仍保留。
+void WorldMap::refresh_dynamic_layer() {
+    if (!is_visible_in_tree()) return;
+    const auto *world=Object::cast_to<GroupWorld>(ObjectDB::get_instance(host_id));
+    const auto frame=world ? world->water_frame() : nullptr;
+    if (!frame || !frame->error.empty()) {
+        if (!dynamic.pages.empty()) { dynamic=DynamicLayer{}; queue_redraw(); }
+        return;
+    }
+    auto &layer=dynamic;
+    const auto &s=*frame;
+    const uint64_t now=Time::get_singleton()->get_ticks_usec();
+    const bool changed=layer.force || layer.window!=s.window_id || layer.bed!=s.bed_version ||
+                       layer.works!=s.works_revision;
+    if (!changed && (layer.revision==s.revision || now-layer.last_usec<300000)) return;
+    auto previous=std::move(layer.pages);
+    layer.pages.clear();
+    layer.wet_fine=layer.wet_macro=0;
+    layer.west=s.grid.west_m;
+    layer.north=s.grid.north_m;
+    layer.revision=s.revision;
+    layer.works=s.works_revision;
+    layer.window=s.window_id;
+    layer.bed=s.bed_version;
+    layer.last_usec=now;
+    layer.force=false;
+    ++layer.refreshes;
+    for (auto key:s.macro.keys()) {
+        const auto id=RiverChunkKey{key.tx,key.tz}.packed();
+        // 宏观页按 32 m 采样，有精细覆盖时把相应的宏观格逐个换为 16×16 细格。
+        const bool fine=key.west()+512>layer.west && key.west()<layer.west+512 &&
+                        key.north()+512>layer.north && key.north()<layer.north+512;
+        const int side=fine?256:16,scale=side/16;
+        PackedByteArray bytes;
+        bytes.resize(side*side*4);
+        bytes.fill(0);
+        auto *pixels=bytes.ptrw();
+        auto paint=[&](int i,int j,double h) {
+            const double t=h/(h+2.0);
+            auto *rgba=pixels+4*(j*side+i);
+            rgba[0]=uint8_t(50-19*t);
+            rgba[1]=uint8_t(216-91*t);
+            rgba[2]=uint8_t(216+25*t);
+            rgba[3]=245;
+        };
+        for (int j=0;j<16;++j) for (int i=0;i<16;++i) {
+            const double x=key.west()+32*i,z=key.north()+32*j;
+            const int k=s.index_at(x+1,z+1);
+            if (k>=0) {
+                for (int r=0;r<16;++r) for (int c=0;c<16;++c) {
+                    const double h=s.depth_m[k+r*256+c];
+                    if (h<ISLAND_BODY_WET_DEPTH_M) continue;
+                    ++layer.wet_fine;
+                    paint(i*16+c,j*16+r,h);
+                }
+            } else {
+                const auto q=s.macro.read(x+16,z+16);
+                if (!q || q->depth_m<ISLAND_BODY_WET_DEPTH_M) continue;
+                ++layer.wet_macro;
+                for (int r=0;r<scale;++r) for (int c=0;c<scale;++c) paint(i*scale+c,j*scale+r,q->depth_m);
+            }
+        }
+        auto image=Image::create_from_data(side,side,false,Image::FORMAT_RGBA8,bytes);
+        auto &page=layer.pages[id];
+        page.x=key.west(); page.z=key.north();
+        page.pixels=bytes;
+        auto it=previous.find(id);
+        if (it!=previous.end() && it->second.texture.is_valid() && it->second.texture->get_width()==side) {
+            const auto *last=it->second.pixels.ptr();
+            for (int k=3;k<side*side*4;k+=4) {
+                layer.newly_wet+=!last[k] && pixels[k];
+                layer.newly_dry+=last[k] && !pixels[k];
+            }
+            page.texture=it->second.texture;
+            page.texture->update(image);
+        } else page.texture=ImageTexture::create_from_image(image);
+    }
+    layer.marks.clear();
+    if (const auto works=s.macro.works()) {
+        for (const auto &[id,p]:works->sources) layer.marks.push_back({p.x,p.z,p.yaw_rad,0,p.flow_m3s<0,false});
+        for (const auto &[id,d]:works->dams) layer.marks.push_back({d.x,d.z,d.yaw_rad,d.length_m,false,true});
+    }
+    queue_redraw();
+}
+
+void WorldMap::draw_dynamic_layer() {
+    if (dynamic.pages.empty()) return;
+    const auto bounds=[&](double x,double z) {
+        const auto a=world_to_screen(x,z);
+        return Rect2(a,world_to_screen(x+512,z+512)-a);
+    };
+    for (const auto &[id,page]:dynamic.pages)
+        draw_texture_rect(page.texture,bounds(page.x,page.z),false);
+    draw_rect(bounds(dynamic.west,dynamic.north),Color(0.72f,1.f,0.94f,0.8f),false,1.5f);
+    for (const auto &m:dynamic.marks) {
+        if (m.dam) {
+            const double x=std::cos(m.yaw)*m.length/2,z=std::sin(m.yaw)*m.length/2;
+            draw_line(world_to_screen(m.x-x,m.z-z),world_to_screen(m.x+x,m.z+z),Color(1,0.74f,0.28f),3.f);
+        } else draw_circle(world_to_screen(m.x,m.z),4.f,m.pump?Color(1,0.46f,0.4f):Color(0.38f,1,0.86f));
+    }
+}
+
+Dictionary WorldMap::get_dynamic_water_map_stats() const {
+    Dictionary d;
+    int skipped=0;
+    for (auto &[id,mesh]:body_water_shapes) if (mesh.is_valid() && dynamic.pages.count(id)) ++skipped;
+    d["refreshes"]=int64_t(dynamic.refreshes);
+    d["covered_tiles"]=int64_t(dynamic.pages.size());
+    d["skipped_static_tiles"]=skipped;
+    d["static_cached_tiles"]=int64_t(body_water_shapes.size());
+    d["body_map_revision"]=int64_t(body_map_revision);
+    d["dynamic_revision"]=int64_t(dynamic.revision);
+    d["window_id"]=int64_t(dynamic.window);
+    d["bed_version"]=int64_t(dynamic.bed);
+    d["works_revision"]=int64_t(dynamic.works);
+    d["fine_wet_cells"]=dynamic.wet_fine;
+    d["macro_wet_cells"]=dynamic.wet_macro;
+    d["wet_transitions"]=int64_t(dynamic.newly_wet);
+    d["dry_transitions"]=int64_t(dynamic.newly_dry);
+    d["work_markers"]=int64_t(dynamic.marks.size());
+    d["min_interval_s"]=0.3;
+    return d;
 }
 
 void WorldMap::set_player(const Vector3 &p_position, double p_yaw) {
@@ -517,6 +666,7 @@ void WorldMap::_notification(int p_what) {
         return;
     }
     if (p_what == NOTIFICATION_VISIBILITY_CHANGED && !is_visible_in_tree()) {
+        dynamic.force=true;
         water_shapes.clear();
         water_sources.clear();
         if (body_map_jobs) body_map_jobs->cancel_kind(JobKind::RIVER);
@@ -557,7 +707,8 @@ void WorldMap::_notification(int p_what) {
         for (const auto &entry : water_shapes)
             if (entry.second.is_valid()) draw_mesh(entry.second,Ref<Texture2D>(),transform);
         for (const auto &entry : body_water_shapes)
-            if (entry.second.is_valid()) draw_mesh(entry.second,Ref<Texture2D>(),transform);
+            if (!dynamic.pages.count(entry.first) && entry.second.is_valid()) draw_mesh(entry.second,Ref<Texture2D>(),transform);
+        draw_dynamic_layer();
     }
 
     // 标记：岛号总写；村名放大了才写；码头放大了才画（主码头总画）

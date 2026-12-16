@@ -1,6 +1,6 @@
 #pragma once
 
-#include "tiled_macro_water.h"
+#include "dynamic_water_state.h"
 #include "skyisle/island/hydro_input.hpp"
 
 #include <chrono>
@@ -30,6 +30,8 @@ struct DynamicWaterSnapshot {
     uint64_t waiting_steps = 0;
     double seam_max_m = 0.0, window_exchange_m3 = 0.0;
     double coupled_step_ms = 0.0, coupled_total_ms = 0.0;
+    size_t rebuilt_tiles = 0;
+    double migration_error_m3 = 0.0;
     // 下列审计、天然量和水工量维持逐窗口径，宿主统一对外发布 island 的全岛收支。
     Audit audit;
     double hydro_supply_m3 = 0.0, supply_area_m2 = 0.0;
@@ -52,6 +54,9 @@ public:
 
     // 宿主切站传入与它的时钟一起验收的上一帧。省略时沿用本运行时最新完成的帧。
     uint64_t set_center(double x, double z, Snapshot accepted = {});
+    // 只在尚未启动首窗的候选运行时调用。验证、纯宏观补算和激活全部在工作线程完成。
+    uint64_t resume_macro(DynamicWaterState state,const WaterIdentity &expected,double elapsed_s,
+                          uint64_t previous_window,uint64_t previous_revision);
     bool set_target_rate(double rate);
     void set_paused(bool paused);
     void request_advance_wall_dt(double wall_dt_s);
@@ -85,6 +90,10 @@ private:
     std::condition_variable changed_;
     Snapshot relocate_from_;
     Snapshot edit_from_;
+    std::shared_ptr<const DynamicWaterState> resume_;
+    WaterIdentity resume_identity_;
+    double absence_ = 0.0;
+    uint64_t resume_revision_ = 0;
     std::shared_ptr<const WaterWorks> works_ = std::make_shared<WaterWorks>();
     uint64_t applied_ = 0;
     std::string work_error_;

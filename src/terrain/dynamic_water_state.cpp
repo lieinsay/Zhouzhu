@@ -1,0 +1,265 @@
+#include "dynamic_water_state.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <stdexcept>
+#include <type_traits>
+
+namespace swe {
+namespace {
+constexpr uint32_t version=1;
+constexpr uint32_t max_records=1u<<24;
+void require(bool ok,const char *message) {
+    if (!ok) throw std::invalid_argument(message);
+}
+
+struct Writer {
+    static constexpr bool reading=false;
+    std::string data;
+    template<class T> void operator()(const T &v) {
+        if constexpr (std::is_same_v<T,bool>) (*this)(uint8_t(v));
+        else {
+            uint64_t bits=0;
+            if constexpr (std::is_same_v<T,double>) std::memcpy(&bits,&v,8);
+            else bits=uint64_t(v);
+            for (size_t i=0;i<sizeof(T);++i) data.push_back(char((bits>>(8*i))&255));
+        }
+    }
+    uint32_t count(size_t n,size_t) { require(n<=max_records,"ZHWS record count"); (*this)(uint32_t(n)); return uint32_t(n); }
+};
+
+struct Reader {
+    static constexpr bool reading=true;
+    std::string_view data;
+    template<class T> void operator()(T &v) {
+        require(data.size()>=sizeof(T),"ZHWS truncated field");
+        uint64_t bits=0;
+        for (size_t i=0;i<sizeof(T);++i) bits|=uint64_t(uint8_t(data[i]))<<(i*8);
+        data.remove_prefix(sizeof(T));
+        if constexpr (std::is_same_v<T,double>) {
+            std::memcpy(&v,&bits,8);
+            require(std::isfinite(v),"ZHWS non-finite value");
+        } else if constexpr (std::is_same_v<T,bool>) {
+            require(bits<=1,"ZHWS invalid flag");
+            v=bits!=0;
+        } else v=T(bits);
+    }
+    uint32_t count(size_t,size_t minimum) {
+        uint32_t n;
+        (*this)(n);
+        require(n<=max_records && n<=data.size()/minimum,"ZHWS invalid count");
+        return n;
+    }
+};
+
+template<class IO,class Vec,class Field>
+void list(IO &io,Vec &items,size_t bytes,Field field) {
+    const auto n=io.count(items.size(),bytes);
+    if constexpr (IO::reading) items.resize(n);
+    for (auto &item:items) field(item);
+}
+
+template<class IO,class Map,class Field>
+void registry(IO &io,Map &items,size_t bytes,Field field) {
+    const auto n=io.count(items.size(),bytes);
+    if constexpr (IO::reading) {
+        for (uint32_t i=0;i<n;++i) {
+            uint64_t id;
+            io(id);
+            const auto r=items.try_emplace(id);
+            require(r.second,"ZHWS duplicate work");
+            field(r.first->second);
+        }
+    } else for (auto &[id,v]:items) { io(id); field(v); }
+}
+
+template<class IO,class State>
+void fields(IO &io,State &s) {
+    auto &id=s.id;
+    io(id.seed); io(id.node); io(id.island); io(id.terrain_version); io(id.hydro_version); io(id.opening_day);
+    io(s.calendar_day); io(s.center_x); io(s.center_z); io(s.follow); io(s.sparse); io(s.has_shape);
+    auto &a=s.budget;
+    io(a.elapsed_s); io(a.initial_m3); io(a.loaded_initial_m3); io(a.current_m3); io(a.hydro_supply_m3);
+    io(a.artificial_in_m3); io(a.pumped_m3); io(a.rim_outflow_m3); io(a.clamped_volume_m3);
+    io(a.steps); io(a.negative_volume_events); io(a.nan_inf_events); io(a.waiting_steps);
+    io(a.macro_current_m3); io(a.fine_current_m3); io(a.reflux_net_m3); io(a.reflux_in_m3); io(a.reflux_out_m3);
+    for (auto &c:s.corrections) io(c);
+    auto &w=s.works;
+    io(w.revision); io(w.next_id); io(w.bed_version);
+    registry(io,w.sources,97,[&](auto &p) {
+        io(p.x); io(p.z); io(p.yaw_rad); io(p.length_m); io(p.width_m); io(p.flow_m3s); io(p.speed_m_s);
+        io(p.ramp_s); io(p.enabled); io(p.start_s); io(p.start_flow_m3s); io(p.area_m2);
+    });
+    registry(io,w.dams,73,[&](auto &p) {
+        io(p.x); io(p.z); io(p.yaw_rad); io(p.length_m); io(p.thickness_m); io(p.crest_y_m);
+        io(p.gate_open); io(p.gate_width_m);
+        bool present=p.gate_sill_y_m.has_value();
+        io(present);
+        if (present) {
+            if constexpr (IO::reading) p.gate_sill_y_m.emplace();
+            io(*p.gate_sill_y_m);
+        }
+    });
+    list(io,s.pages,16,[&](auto &page) {
+        io(page.key.tx); io(page.key.tz); io(page.zone_count);
+        list(io,page.changes,46,[&](auto &q) {
+            io(q.index); io(q.volume); io(q.vx); io(q.vz); io(q.signal); io(q.distance); io(q.awake); io(q.opened);
+        });
+    });
+    io(s.face_count);
+    list(io,s.flows,12,[&](auto &v){io(v.index); io(v.value);});
+    io(s.outlet_count);
+    list(io,s.outlets,20,[&](auto &v){io(v.index); io(v.flow); io(v.volume);});
+    list(io,s.shape,28,[&](auto &v){io(v.site); io(v.fraction); io(v.vx); io(v.vz);});
+}
+
+bool finite(std::initializer_list<double> values) {
+    for (double v:values) if (!std::isfinite(v)) return false;
+    return true;
+}
+
+void extent(double x,double z,double yaw,double length,double width) {
+    require(finite({x,z,yaw,length,width}) && length>0 && length<=1024 && width>0 && width<=1024,
+            "ZHWS invalid geometry");
+    (void)TileKey::at(x,z);
+}
+
+void index(uint32_t id,uint32_t count,uint32_t &next) {
+    require(id>=next && id<count,"ZHWS unordered, duplicate or out-of-bounds index");
+    next=id+1;
+}
+} // namespace
+
+uint32_t water_crc32(std::string_view data) {
+    static const auto table=[] {
+        std::array<uint32_t,256> values{};
+        for (uint32_t i=0;i<256;++i) {
+            uint32_t v=i;
+            for (int j=0;j<8;++j) v=(v>>1)^((v&1)?0xedb88320u:0u);
+            values[i]=v;
+        }
+        return values;
+    }();
+    uint32_t crc=0xffffffff;
+    for (unsigned char c:data) crc=table[(crc^c)&255]^(crc>>8);
+    return ~crc;
+}
+
+void validate_water_state(const DynamicWaterState &s,const WaterIdentity &expected) {
+    const auto &id=s.id;
+    require(id.seed==expected.seed && id.node==expected.node && id.island==expected.island &&
+        id.terrain_version==expected.terrain_version && id.hydro_version==expected.hydro_version &&
+        id.opening_day==expected.opening_day,"ZHWS island, terrain or hydro mismatch");
+    const auto &a=s.budget;
+    require(std::isfinite(s.calendar_day) && s.calendar_day==id.opening_day+a.elapsed_s/86400. &&
+        std::fmod(s.center_x,32.)==0 && std::fmod(s.center_z,32.)==0,"ZHWS clock or center");
+    for (double v:{a.elapsed_s,a.initial_m3,a.loaded_initial_m3,a.current_m3,a.hydro_supply_m3,a.artificial_in_m3,
+                   a.pumped_m3,a.rim_outflow_m3,a.reflux_in_m3,a.reflux_out_m3})
+        require(std::isfinite(v) && v>=0,"ZHWS invalid budget field");
+    require(a.loaded_initial_m3==a.initial_m3 && a.macro_current_m3==a.current_m3 && a.fine_current_m3==0 &&
+        !a.negative_volume_events && !a.nan_inf_events && a.clamped_volume_m3==0 &&
+        std::abs(a.reflux_in_m3-a.reflux_out_m3-a.reflux_net_m3)<=1.e-8*std::max(1.,a.reflux_in_m3+a.reflux_out_m3) &&
+        a.residual_m3()<=1.e-8*std::max(1.,a.initial_m3+a.hydro_supply_m3+a.artificial_in_m3),
+        "ZHWS inconsistent ledger");
+    for (double c:s.corrections) require(std::isfinite(c) && std::abs(c)<=1.e-10*std::max(1.,a.current_m3+a.initial_m3+
+        a.artificial_in_m3+a.hydro_supply_m3+a.reflux_in_m3+a.reflux_out_m3),"ZHWS invalid summation correction");
+    const auto &w=s.works;
+    require(w.next_id>0 && w.next_id<INT64_MAX && w.revision<INT64_MAX && w.bed_version>0 &&
+            w.bed_version<INT64_MAX,"ZHWS invalid sequence");
+    for (auto &[key,p]:w.sources) {
+        extent(p.x,p.z,p.yaw_rad,p.length_m,p.width_m);
+        require(key>0 && key<w.next_id && !w.dams.count(key) && finite({p.flow_m3s,p.start_s,p.start_flow_m3s,
+                    p.speed_m_s,p.ramp_s,p.area_m2,p.speed_m_s*p.flow_m3s,p.start_s+p.ramp_s}) &&
+                p.start_s>=0 && p.start_s<=a.elapsed_s && p.flow_m3s!=0 && p.flow_m3s<=5000 && p.start_flow_m3s<=5000 &&
+                p.ramp_s>=0 && p.speed_m_s>=0 && p.area_m2>0 && p.area_m2<=p.length_m*p.width_m*(1.+1.e-9) &&
+                std::max(p.flow_m3s,p.ramp_s>0 ? p.start_flow_m3s : 0.)*WaterWorkForcing::max_batch_s<=2*p.area_m2,
+                "ZHWS invalid source");
+    }
+    for (auto &[key,p]:w.dams) {
+        extent(p.x,p.z,p.yaw_rad,p.length_m,p.thickness_m);
+        require(key>0 && key<w.next_id && finite({p.crest_y_m,p.gate_open,p.gate_width_m}) && p.thickness_m>=2 &&
+            p.gate_open>=0 && p.gate_open<=1 && p.gate_width_m>=0 && p.gate_width_m<=p.length_m &&
+            (!p.gate_sill_y_m || (std::isfinite(*p.gate_sill_y_m) && *p.gate_sill_y_m<=p.crest_y_m)),
+            "ZHWS invalid dam");
+    }
+    std::set<TileKey> keys;
+    for (auto &p:s.pages) {
+        require(keys.insert(p.key).second && p.zone_count<=65536 && TileKey::at(p.key.west(),p.key.north())==p.key,
+                "ZHWS invalid tile");
+        uint32_t next=0;
+        for (auto &q:p.changes) {
+            index(q.index,p.zone_count,next);
+            require(finite({q.volume,q.vx,q.vz,q.signal,q.distance}) && q.volume>=0 && q.signal>=0 && q.distance>=0 &&
+                    (!q.opened || q.awake),"ZHWS invalid storage");
+        }
+    }
+    require(!keys.empty() && (!s.has_shape || keys.count(TileKey::at(s.center_x,s.center_z))),"ZHWS missing domain");
+    uint32_t next=0;
+    for (const auto &f:s.flows) { index(f.index,s.face_count,next); require(std::isfinite(f.value),"ZHWS invalid face"); }
+    double total=0,roundoff=0;
+    next=0;
+    for (const auto &o:s.outlets) {
+        index(o.index,s.outlet_count,next);
+        require(finite({o.flow,o.volume}) && o.flow>=0 && o.volume>=0,"ZHWS invalid rim");
+        accumulate_volume(total,roundoff,o.volume);
+    }
+    require(std::abs(total-a.rim_outflow_m3)<=1.e-8*std::max(1.,total),"ZHWS rim budget mismatch");
+    next=0;
+    for (const auto &h:s.shape) {
+        index(h.site,65536,next);
+        require(s.has_shape && finite({h.fraction,h.vx,h.vz}) && h.fraction>0 && h.fraction<=1.0,
+                "ZHWS invalid fine shape");
+    }
+}
+
+std::string encode_water_state(const DynamicWaterState &s) {
+    validate_water_state(s,s.id);
+    Writer out;
+    out.data="ZHWS";
+    out(version);
+    fields(out,s);
+    out(water_crc32(out.data));
+    require(out.data.size()<=water_file_limit,"ZHWS file too large");
+    return std::move(out.data);
+}
+
+DynamicWaterState decode_water_state(std::string_view bytes,const WaterIdentity &expected) {
+    require(bytes.size()>=12 && bytes.size()<=water_file_limit && bytes.substr(0,4)=="ZHWS","ZHWS magic or length");
+    Reader in{bytes.substr(4,bytes.size()-8)},tail{bytes.substr(bytes.size()-4)};
+    uint32_t v,crc;
+    in(v);
+    require(v==version,"ZHWS unsupported version");
+    tail(crc);
+    require(crc==water_crc32(bytes.substr(0,bytes.size()-4)),"ZHWS CRC mismatch");
+    DynamicWaterState state;
+    fields(in,state);
+    require(in.data.empty(),"ZHWS trailing bytes");
+    validate_water_state(state,expected);
+    return state;
+}
+
+bool try_read_water_state(std::string_view bytes,const WaterIdentity &expected,
+                          DynamicWaterState &out,std::string &error) try {
+    auto parsed=decode_water_state(bytes,expected);
+    out=std::move(parsed);
+    error.clear();
+    return true;
+} catch (const std::exception &e) {
+    error=e.what();
+    return false;
+}
+
+bool try_export_water_state(const MacroFrame &frame,const WaterIdentity &id,bool follow,
+                            DynamicWaterState &out,std::string *encoded,std::string &error) try {
+    auto state=frame.export_state(id,follow);
+    if (encoded) *encoded=encode_water_state(state);
+    out=std::move(state);
+    error.clear();
+    return true;
+} catch (const std::exception &e) {
+    error=e.what();
+    return false;
+}
+
+} // namespace swe

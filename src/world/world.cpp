@@ -211,6 +211,14 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("has_dynamic_water"), &GroupWorld::has_dynamic_water);
     ClassDB::bind_method(D_METHOD("set_dynamic_water_center", "x", "z"), &GroupWorld::set_dynamic_water_center);
     ClassDB::bind_method(D_METHOD("get_dynamic_water_stats"), &GroupWorld::get_dynamic_water_stats);
+    ClassDB::bind_method(D_METHOD("set_dynamic_water_follow","follow"),&GroupWorld::set_dynamic_water_follow);
+    ClassDB::bind_method(D_METHOD("is_dynamic_water_follow"),&GroupWorld::is_dynamic_water_follow);
+    ClassDB::bind_method(D_METHOD("set_dynamic_water_slot","path"),&GroupWorld::set_dynamic_water_slot);
+    ClassDB::bind_method(D_METHOD("get_dynamic_water_slot"),&GroupWorld::get_dynamic_water_slot);
+    ClassDB::bind_method(D_METHOD("save_dynamic_water_file","path"),&GroupWorld::save_dynamic_water_file,DEFVAL(String()));
+    ClassDB::bind_method(D_METHOD("load_dynamic_water_file","path","revisit"),&GroupWorld::load_dynamic_water_file,DEFVAL(String()),DEFVAL(false));
+    ClassDB::bind_method(D_METHOD("clear_dynamic_water_file","path"),&GroupWorld::clear_dynamic_water_file,DEFVAL(String()));
+    ClassDB::bind_method(D_METHOD("catchup_dynamic_water","seconds"),&GroupWorld::catchup_dynamic_water);
     ClassDB::bind_method(D_METHOD("get_dynamic_water_cell", "column", "row"), &GroupWorld::get_dynamic_water_cell);
     ClassDB::bind_method(D_METHOD("add_dynamic_water_source", "params"), &GroupWorld::add_dynamic_water_source);
     ClassDB::bind_method(D_METHOD("update_dynamic_water_source", "id", "params"), &GroupWorld::update_dynamic_water_source);
@@ -1330,7 +1338,8 @@ Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
             out["island_body"] = true;
             out["source_calendar_day"] = frame.calendar_day;
             out["land"] = macro || bool(frame.land[k]);
-            out["natural_bed"] = macro ? bed : frame.natural_bed_y[k];
+            out["natural_bed"] = macro ? terrain.get_island_body_at(dynamic_island)->body->sample_surface(
+                    2*std::floor(p_x/2)+1,2*std::floor(p_z/2)+1).ground_y : frame.natural_bed_y[k];
             out["bed_version"] = int64_t(frame.bed_version);
             out["bed"] = bed;
             out["depth"] = h;

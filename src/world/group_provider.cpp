@@ -70,6 +70,9 @@ void GroupProvider::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_world_dir"), &GroupProvider::get_world_dir);
     ClassDB::bind_method(D_METHOD("enable_paged_visits", "cache_bytes"), &GroupProvider::enable_paged_visits, DEFVAL(int64_t(800000000)));
     ClassDB::bind_method(D_METHOD("get_island_data_dir"), &GroupProvider::get_island_data_dir);
+    ClassDB::bind_method(D_METHOD("get_dynamic_water_path","node","island"),&GroupProvider::get_dynamic_water_path);
+    ClassDB::bind_method(D_METHOD("save_group_water","world"),&GroupProvider::save_group_water);
+    ClassDB::bind_method(D_METHOD("restore_group_water","world"),&GroupProvider::restore_group_water);
     ClassDB::bind_method(D_METHOD("set_repo_dir", "value"), &GroupProvider::set_repo_dir);
     ClassDB::bind_method(D_METHOD("get_repo_dir"), &GroupProvider::get_repo_dir);
     ClassDB::bind_method(D_METHOD("set_story", "value"), &GroupProvider::set_story);
@@ -169,6 +172,21 @@ String GroupProvider::get_island_data_dir() const {
     if (!config || !config->generates_watersheds()) return world_dir;
     if (has_paged_visits()) return world_dir.path_join("visits-v5-" + itos(seed) + "-" + String::utf8(config->sha1.c_str()));
     return world_dir.path_join("islands-" + String::utf8(config->island_sha1.c_str()));
+}
+
+String GroupProvider::get_dynamic_water_path(int node,int island) const {
+    if (world_dir.is_empty() || node<0 || island<0) return {};
+    return get_island_data_dir().path_join("dynamic_water").path_join("node-"+itos(node)+"-island-"+itos(island)+".zhws");
+}
+
+bool GroupProvider::save_group_water(GroupWorld *world) const {
+    if (!world || !world->is_loaded() || !world->has_dynamic_water() || world_dir.is_empty()) return false;
+    const String path=get_dynamic_water_path(world->get_node_id(),world->dynamic_water_island());
+    return !path.is_empty() && world->save_dynamic_water_file(path);
+}
+
+bool GroupProvider::restore_group_water(GroupWorld *world) const {
+    return world && !world_dir.is_empty() && world->restore_group_water(get_island_data_dir());
 }
 
 void GroupProvider::warm_up(double p_delta) {

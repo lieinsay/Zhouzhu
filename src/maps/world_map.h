@@ -67,6 +67,19 @@ class WorldMap : public godot::Control {
     std::map<int,BodyLayer> body_layers;
     std::map<int64_t,godot::Ref<godot::ArrayMesh>> body_water_shapes;
     uint64_t body_map_revision = 0;
+    struct DynamicLayer {
+        struct Page { double x,z; godot::Ref<godot::ImageTexture> texture; godot::PackedByteArray pixels; };
+        struct Mark { double x,z,yaw,length; bool pump,dam; };
+        std::map<int64_t,Page> pages;
+        std::vector<Mark> marks;
+        uint64_t revision=0,window=0,bed=0,works=0,last_usec=0,refreshes=0;
+        double west=0,north=0;
+        int wet_fine=0,wet_macro=0;
+        uint64_t newly_wet=0,newly_dry=0;
+        bool force=true;
+    } dynamic;
+    void refresh_dynamic_layer();
+    void draw_dynamic_layer();
     uint64_t body_land_revision = 0;
     std::unique_ptr<JobPool> body_map_jobs;
     void stop_body_map_jobs();
@@ -114,6 +127,7 @@ public:
     void set_water_sources(const WaterSources &sources);
     void set_island_body_sources(std::shared_ptr<const IslandBodySources> sources);
     godot::Dictionary get_water_reading(double x, double z) const;
+    godot::Dictionary get_dynamic_water_map_stats() const;
     void set_player(const godot::Vector3 &p_position, double p_yaw);
     void set_teleport_enabled(bool p_enabled);
     bool is_teleport_enabled() const { return teleport_enabled; }

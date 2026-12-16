@@ -91,6 +91,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall SetErrorMode(unsigned l
 #include "terrain/dynamic_water_mesh.h"
 #include "terrain/macro_water.h"
 #include "terrain/tiled_macro_water.h"
+#include "terrain/dynamic_water_state.h"
 #include "terrain/world_grid.h"
 #include "terrain/world_ground.h"
 #include "terrain/world_lakes.h"
@@ -7885,6 +7886,9 @@ void test_dev_manual() {
     check(water_help.find("等待预取分块")!=std::string::npos && water_help.find("窗外宏观")!=std::string::npos &&
           water_help.find("岛缘外排")!=std::string::npos && water_help.find("保留登记")!=std::string::npos,
           "F9 说明覆盖宏观水账、等块和跨窗水工寿命");
+    check(water_help.find("自动跟随")!=std::string::npos && water_help.find("锁定当前窗")!=std::string::npos &&
+          water_help.find("M 地图")!=std::string::npos && water_help.find("离岛续算")!=std::string::npos &&
+          water_help.find("--hydro-save=")!=std::string::npos,"F9 说明覆盖跟随、地图、存档和离岛续算");
     std::string map_help;
     for (const DevManualEntry &e : dev_manual()) {
         if (std::string(e.keys) == "M") {
@@ -7947,6 +7951,7 @@ void test_walking_actions() {
 #include "swe_b3_checks.inc"
 #include "swe_c1_checks.inc"
 #include "swe_c2_checks.inc"
+#include "swe_d2_checks.inc"
 
 void test_island_body_pages() {
     namespace ib=skyisle::island;
@@ -8997,6 +9002,7 @@ int main(int argc, char **argv) {
             { "swe_b3", test_swe_b3 },
             { "swe_c1", test_swe_c1 },
             { "swe_c2", test_swe_c2 },
+            { "swe_d2", test_swe_d2 },
             { "island_body_connections", test_island_body_connections }, { "island_body_pages", test_island_body_pages },
             { "island_body_contacts", test_island_body_contacts },
             { "island_body_storage", test_island_body_storage }, { "visit_cache", test_visit_cache },

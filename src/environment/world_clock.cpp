@@ -104,6 +104,14 @@ bool WorldClock::advance_external(double accepted_dt_s, double actual_rate) {
     return external_pace && !paused && pace.accept(seconds, accepted_dt_s, actual_rate);
 }
 
+bool WorldClock::restore_water_time(double opening_day,double sim_time_s) {
+    const double t=(opening_day-get_calendar_offset())*PhysicalPace::day_seconds+sim_time_s;
+    if (!external_pace || rules.day_seconds!=PhysicalPace::day_seconds || !std::isfinite(t) || t<0) return false;
+    seconds=t;
+    pace.actual=0.0;
+    return true;
+}
+
 String WorldClock::get_clock_text() const {
     // 「三月初四 · 巳时 · 第 1 日 · 09:40」：历日在前，后面是原来的钟点
     const CalendarDate date = calendar_date(get_calendar_day(), calendar);
