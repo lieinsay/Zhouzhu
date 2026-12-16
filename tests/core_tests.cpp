@@ -92,6 +92,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall SetErrorMode(unsigned l
 #include "terrain/macro_water.h"
 #include "terrain/tiled_macro_water.h"
 #include "terrain/dynamic_water_state.h"
+#include "terrain/steady_water.h"
 #include "terrain/world_grid.h"
 #include "terrain/world_ground.h"
 #include "terrain/world_lakes.h"
@@ -7952,6 +7953,7 @@ void test_walking_actions() {
 #include "swe_c1_checks.inc"
 #include "swe_c2_checks.inc"
 #include "swe_d2_checks.inc"
+#include "swe_15a_checks.inc"
 
 void test_island_body_pages() {
     namespace ib=skyisle::island;
@@ -9003,6 +9005,7 @@ int main(int argc, char **argv) {
             { "swe_c1", test_swe_c1 },
             { "swe_c2", test_swe_c2 },
             { "swe_d2", test_swe_d2 },
+            { "swe_15a", test_swe_15a },
             { "island_body_connections", test_island_body_connections }, { "island_body_pages", test_island_body_pages },
             { "island_body_contacts", test_island_body_contacts },
             { "island_body_storage", test_island_body_storage }, { "visit_cache", test_visit_cache },

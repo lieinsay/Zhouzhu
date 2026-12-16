@@ -614,6 +614,7 @@ bool GroupWorld::stage_water_state(swe::DynamicWaterState state,double absence) 
     auto opening=terrain.get_island_body_at(id);
     if (!opening || opening->calendar_day!=w.initial_day) opening=w.body_snapshot(id,w.initial_day,river_mesh_rules.chunk_m);
     auto candidate=std::make_shared<swe::DynamicWaterRuntime>(opening,entry.hydro,w.body_weather,entry.terrain_version);
+    candidate->set_steady_cache(dynamic_steady_enabled,entry.hydro_version);
     const bool follow=state.follow;
     if (!candidate->resume_macro(std::move(state),water_identity(w,id),absence,dynamic_window,
                                  dynamic_frame?dynamic_frame->revision:0)) {
@@ -663,6 +664,25 @@ void GroupWorld::set_dynamic_water_follow(bool follow) {
     dynamic_follow=follow;
     dynamic_moved_at=0;
     if (follow) follow_water_focus(true);
+}
+
+void GroupWorld::set_dynamic_water_steady_cache(bool enabled) {
+    if (dynamic_candidate || dynamic_steady_enabled==enabled) return;
+    dynamic_steady_enabled=enabled;
+    if (dynamic_water && watershed_runtime) {
+        const auto &entry=watershed_runtime->calendars.at(dynamic_island);
+        dynamic_window=dynamic_water->set_steady_cache(enabled,entry.hydro_version);
+    }
+}
+
+bool GroupWorld::wake_dynamic_water() {
+    return !dynamic_candidate && dynamic_water && dynamic_water->wake_steady();
+}
+
+std::shared_ptr<const swe::DynamicWaterSnapshot> GroupWorld::steady_water_frame() const {
+    return !dynamic_candidate && dynamic_frame && dynamic_frame->window_id==dynamic_window &&
+            dynamic_frame->steady_reference && dynamic_frame->steady.last.converged ?
+            dynamic_frame : nullptr;
 }
 
 void GroupWorld::follow_water_focus(bool force) {
@@ -716,6 +736,7 @@ bool GroupWorld::set_dynamic_water_center(double x, double z) try {
         dynamic_water = std::make_shared<swe::DynamicWaterRuntime>(snapshot,it->second.hydro,
                 watershed_runtime->body_weather,it->second.terrain_version);
         dynamic_island = id;
+        dynamic_water->set_steady_cache(dynamic_steady_enabled,it->second.hydro_version);
         dynamic_water->set_target_rate(clock->get_target_rate());
         set_physics_process_priority(-999); // 时钟之后、其他物理消费者之前
         set_physics_process(true);
@@ -785,6 +806,35 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["enabled"] = has_dynamic_water();
     d["ready"] = !dynamic_candidate && dynamic_frame && dynamic_frame->window_id == dynamic_window && dynamic_frame->error.empty();
     d["follow_player"]=dynamic_follow;
+    d["steady_cache_enabled"]=dynamic_steady_enabled;
+    d["steady_building"]=dynamic_water && dynamic_water->steady_building();
+    const swe::SteadyStats empty;
+    const auto &cache=dynamic_frame ? dynamic_frame->steady : empty;
+    d["steady_cache_hits"]=int64_t(cache.hits);
+    d["steady_cache_misses"]=int64_t(cache.misses);
+    d["steady_cache_entries"]=int64_t(cache.entries);
+    d["steady_cache_bytes"]=int64_t(cache.bytes);
+    d["steady_cache_budget_bytes"]=int64_t(cache.budget_bytes);
+    d["steady_cache_evictions"]=int64_t(cache.evictions);
+    d["steady_last_hit"]=cache.last_hit;
+    d["steady_last_build_ms"]=cache.last_build_ms;
+    d["steady_entry_build_ms"]=cache.last.build_ms;
+    d["steady_last_hit_ms"]=cache.last_hit_ms;
+    d["steady_last_entry_bytes"]=int64_t(cache.last.bytes);
+    d["steady_reference"]=dynamic_frame && dynamic_frame->steady_reference;
+    d["steady_converged"]=bool(steady_water_frame());
+    d["steady_dormant_tiles"]=dynamic_frame && dynamic_frame->window_id==dynamic_window &&
+                              dynamic_frame->steady_dormant ? 1 : 0;
+    d["steady_wake_count"]=dynamic_frame ? int64_t(dynamic_frame->steady_wake_count) : 0;
+    d["steady_relaxation_s"]=cache.last.seconds;
+    d["steady_steps"]=int64_t(cache.last.steps);
+    d["steady_fine_steps"]=int64_t(cache.last.fine_steps);
+    d["steady_quiet_cells"]=int64_t(cache.last.quiet_cells);
+    d["steady_max_drift_m_s"]=cache.last.max_drift_m_s;
+    d["steady_flux_change_m2_s2"]=cache.last.flux_change_m2_s2;
+    d["steady_relative_volume_rate"]=cache.last.relative_volume_rate;
+    d["steady_max_residual"]=cache.last.max_residual;
+    d["steady_hydro_supply_m3"]=cache.last.hydro_supply_m3;
     d["storage_busy"]=bool(dynamic_candidate);
     d["storage_status"]=dynamic_storage_status;
     d["storage_error"]=dynamic_storage_error;

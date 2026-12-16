@@ -277,9 +277,12 @@ double TiledMacroWater::Domain::advance(double limit) {
     if (const auto &input = cache.terrain().hydro) {
         const auto &id = input->identity();
         const double start = id.start_day*input->day_seconds + id.start_seconds;
-        const auto water = input->integrate(start+audit.elapsed_s,start+(audit.elapsed_s+dt));
-        if (input->area().effective_m2 > 0) runoff = water.runoff_m3()/input->area().effective_m2;
-        rain = water.rain_mm*0.001;
+        const auto &reference=cache.terrain().reference_s;
+        const double t=reference.value_or(audit.elapsed_s);
+        const auto water = input->integrate(start+t,start+(t+(reference ? 1.0 : dt)));
+        const double fraction=reference ? dt : 1.0;
+        if (input->area().effective_m2 > 0) runoff = water.runoff_m3()*fraction/input->area().effective_m2;
+        rain = water.rain_mm*0.001*fraction;
     }
 
     for (auto *zone : active) {
@@ -372,11 +375,34 @@ TiledMacroWater::TiledMacroWater(MacroTerrain t,JobPool &p,size_t bytes,double h
     : domain_(std::make_unique<Domain>(std::move(t),p,bytes,horizon,limit)) {}
 TiledMacroWater::~TiledMacroWater() = default;
 
-void TiledMacroWater::load(TileKey key) { domain_->load(key); }
+void TiledMacroWater::load(TileKey key) {
+    if (!domain_->blocks.count(key)) wake();
+    domain_->load(key);
+}
 
 MacroStep TiledMacroWater::step(double limit, const std::vector<WaterPoint> &points,
                                const std::vector<WaterRegion> &regions) {
     if (!(limit > 0.0 && std::isfinite(limit))) throw std::invalid_argument("SWE: invalid time limit");
+    if (domain_->dormant) {
+        // 新的天然供水、外来水工或非平衡外域均要求解，绝不跳过未结算的外部收支。
+        bool idle=points.empty() && regions.empty() && domain_->passive;
+        const auto &input=domain_->cache.terrain().hydro;
+        if (idle && input) {
+            const auto &id=input->identity();
+            const double begin=id.start_day*input->day_seconds+id.start_seconds+domain_->audit.elapsed_s;
+            idle=input->integrate(begin,begin+limit).supply_m3()==0.0;
+        }
+        if (idle) {
+            auto &a=domain_->audit;
+            auto &f=domain_->patch->solver->audit_;
+            if (!std::isfinite(a.elapsed_s+limit) || a.elapsed_s+limit<=a.elapsed_s)
+                throw std::domain_error("SWE: invalid idle interval");
+            a.elapsed_s+=limit;
+            f.elapsed_s+=limit;
+            return {limit,false,{},true};
+        }
+        wake();
+    }
     auto result = domain_->prepare(points,regions);
     if (!result.waiting_for_tiles) {
         domain_->sources(points,regions);

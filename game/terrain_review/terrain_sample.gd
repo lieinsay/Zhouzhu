@@ -170,6 +170,8 @@ func _ready() -> void:
 		await world.rebuilt
 	if dynamic_package:
 		var slot := ""
+		if OS.get_cmdline_user_args().has("--hydro-steady"):
+			world.set_dynamic_water_steady_cache(true)
 		for arg in OS.get_cmdline_user_args():
 			if arg.begins_with("--hydro-save="):
 				slot = arg.trim_prefix("--hydro-save=")

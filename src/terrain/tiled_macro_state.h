@@ -125,6 +125,9 @@ struct TiledMacroWater::Domain {
     std::unique_ptr<TiledPatch> patch;
     std::vector<TileKey> order;
     bool sparse = false;
+    bool dormant = false;
+    bool passive = false;
+    uint64_t wakes = 0;
     std::shared_ptr<const WaterWorks> works = std::make_shared<WaterWorks>();
     struct WorkShare { Zone *zone; const WaterWorkSource *source; double fraction; };
     std::vector<WorkShare> shares;

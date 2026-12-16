@@ -25,6 +25,7 @@ public:
     const MacroTile *find(TileKey key) const;
     std::shared_ptr<const MacroTile> share(TileKey key) const { return tiles_.at(key).tile; }
     void replace(TileKey key,std::shared_ptr<const MacroTile> tile);
+    void adopt(TileKey key,std::shared_ptr<const MacroTile> tile);
     const MacroTile &load(TileKey key); // 显式同步接管，重复调用返回同一份
     bool request(TileKey key, bool required = false);
     void poll();
@@ -34,6 +35,7 @@ public:
     size_t size() const { return tiles_.size(); }
     const MacroCacheStats &stats() const { return stats_; }
     const MacroTerrain &terrain() const { return terrain_; }
+    void finish_reference() { terrain_.reference_s.reset(); }
 
 private:
     struct Entry {

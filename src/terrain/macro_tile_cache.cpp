@@ -58,6 +58,18 @@ void MacroTileCache::replace(TileKey key,std::shared_ptr<const MacroTile> tile) 
     trim();
 }
 
+// 只用于新求解域接管同一不可变地形上的天然参考帧。已有块不得被此路径覆盖。
+void MacroTileCache::adopt(TileKey key,std::shared_ptr<const MacroTile> tile) {
+    check_version();
+    if (!tile || tile->terrain_version()!=version_ || tile->grid().west_m!=key.west() ||
+        tile->grid().north_m!=key.north() || pending_.count(key) || tiles_.count(key))
+        throw std::logic_error("SWE: invalid reference page");
+    const auto bytes=tile->resident_bytes();
+    tiles_.emplace(key,Entry{std::move(tile),true,++stamp_});
+    stats_.resident_bytes+=bytes;
+    trim();
+}
+
 void MacroTileCache::trim() {
     while (stats_.resident_bytes > stats_.budget_bytes) {
         auto victim = tiles_.end();

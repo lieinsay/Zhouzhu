@@ -217,6 +217,7 @@ void TiledMacroWater::Domain::distribute_works() {
 
 void TiledMacroWater::install(const WaterWorks &works) {
     auto &d=*domain_;
+    if (works.revision || !works.sources.empty() || !works.dams.empty()) wake();
     auto next=std::make_shared<WaterWorks>(works);
     for (auto &[id,s]:next->sources) s.area_m2=work_footprint(*d.cache.terrain().bed,s).area;
     const size_t before=d.rebuilt;

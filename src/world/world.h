@@ -157,6 +157,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     uint64_t dynamic_wall_usec = 0;
     godot::String dynamic_work_error;
     bool dynamic_follow=true, dynamic_pending_follow=true, dynamic_anchor_valid=false;
+    bool dynamic_steady_enabled=false;
     godot::Vector2 dynamic_anchor;
     uint64_t dynamic_moved_at=0;
     int dynamic_pending_island=-1;
@@ -400,6 +401,10 @@ public:
     std::shared_ptr<const swe::DynamicWaterSnapshot> water_frame() const { return dynamic_frame; }
     int dynamic_water_island() const { return dynamic_island; }
     void set_dynamic_water_follow(bool follow);
+    void set_dynamic_water_steady_cache(bool enabled);
+    bool wake_dynamic_water();
+    // 仅已达标且尚未推进的参考帧。共享所有权保证切站后旧帧仍能读取 2 m 水柱。
+    std::shared_ptr<const swe::DynamicWaterSnapshot> steady_water_frame() const;
     bool is_dynamic_water_follow() const { return dynamic_follow; }
     void set_dynamic_water_slot(const godot::String &path);
     godot::String get_dynamic_water_slot() const;

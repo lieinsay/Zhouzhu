@@ -32,6 +32,10 @@ struct MacroFrame::State {
     Audit fine;
     double hydro = 0.0, artificial = 0.0, roundoff = 0.0;
     std::vector<swe::State> cells;
+    std::vector<DynamicBedSample> reference_bed;
+    bool dormant=false;
+    bool passive=false;
+    uint64_t wakes=0;
     std::vector<Solver::Discharge> fine_discharge;
 };
 
@@ -50,13 +54,34 @@ std::optional<MacroReading> MacroFrame::read(double x,double z) const {
                         h > 0.0 ? q.vx : 0.0,h > 0.0 ? q.vz : 0.0};
 }
 
-MacroFrame TiledMacroWater::snapshot() const {
+const std::vector<swe::State> &MacroFrame::columns() const {
+    if (!state) throw std::logic_error("SWE: missing frame");
+    return state->cells;
+}
+
+size_t MacroFrame::resident_bytes() const {
+    if (!state) return 0;
+    const auto &s=*state;
+    const auto bytes=[](const auto &v) {return v.capacity()*sizeof(v[0]);};
+    size_t total=sizeof(State)+bytes(s.order)+bytes(s.cells)+bytes(s.fine_discharge)+bytes(s.reference_bed)+
+                 bytes(s.discharge)+bytes(s.outlets)+bytes(s.interfaces)+sizeof(DamBedSampler)+sizeof(WaterWorks);
+    for (const auto &item:s.pages)
+        total+=sizeof(item)+bytes(item.second.zones)+item.second.tile->resident_bytes();
+    return total;
+}
+
+MacroFrame TiledMacroWater::snapshot() const { return capture_frame(false); }
+
+MacroFrame TiledMacroWater::capture_frame(bool include_bed) const {
     const auto &d = *domain_;
     auto s = std::make_shared<MacroFrame::State>();
     s->bed = d.cache.terrain().bed;
     s->works=d.works;
     s->overlay=std::make_shared<DamBedSampler>(*s->bed,*d.works);
     s->sparse=d.sparse;
+    s->dormant=d.dormant;
+    s->passive=d.passive;
+    s->wakes=d.wakes;
     s->grid=d.last_grid;
     s->order = d.order;
     s->audit = d.audit;
@@ -78,6 +103,7 @@ MacroFrame TiledMacroWater::snapshot() const {
         s->works = p->works;
         s->fine = p->solver->audit_;
         s->cells = p->solver->cells_;
+        if (include_bed) s->reference_bed=p->solver->bed_;
         s->fine_discharge = p->solver->discharges_;
         s->hydro = p->hydro;
         s->artificial = p->artificial;
@@ -85,6 +111,19 @@ MacroFrame TiledMacroWater::snapshot() const {
     }
     return {std::move(s)};
 }
+
+namespace {
+// 只用于命中热缓存后在新求解器中重建工作区。坐标全是原窗口的 2 m 格心。
+struct ReferenceBed final : DynamicBedSampler {
+    const MacroFrame::State &s;
+    explicit ReferenceBed(const MacroFrame::State &frame) : s(frame) {}
+    uint64_t terrain_version() const override { return s.bed->terrain_version(); }
+    DynamicBedSample sample(double x,double z) const override {
+        const auto &g=s.grid;
+        return s.reference_bed.at(int((z-g.north_m)/g.cell_m)*g.columns+int((x-g.west_m)/g.cell_m));
+    }
+};
+} // namespace
 
 void TiledMacroWater::restore(const MacroFrame &frame) {
     auto &d = *domain_;
@@ -95,14 +134,20 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
         return d.cache.find(entry.first)!=entry.second.tile.get();
     });
     d.sparse=s.sparse;
+    d.dormant=s.dormant;
+    d.passive=s.passive;
+    d.wakes=s.wakes;
     d.last_grid=s.grid;
     d.works=s.works;
     if (d.order != s.order || changed) {
         // 在途推进可能刚接管新地块。清掉未验收的连接，按原顺序复用不可变的缓存表。
         d.patch.reset();
         for (const auto &[key,page]:s.pages) {
-            d.cache.load(key);
-            d.cache.replace(key,page.tile);
+            if (!d.cache.find(key) && !s.reference_bed.empty()) d.cache.adopt(key,page.tile);
+            else {
+                d.cache.load(key);
+                d.cache.replace(key,page.tile);
+            }
         }
         d.reset_links(s.order);
     }
@@ -143,7 +188,8 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
         auto &p = *d.patch;
         p.grid = s.grid;
         p.sites.resize(n*n);
-        p.solver = std::make_unique<Solver>(p.grid,*s.bed);
+        const ReferenceBed sampled(s);
+        p.solver = std::make_unique<Solver>(p.grid,s.reference_bed.empty()?*s.bed:sampled);
         for (const auto &b : p.solver->bed()) {
             p.natural_y.push_back(b.bed_y);
             p.land.push_back(b.holds_water());

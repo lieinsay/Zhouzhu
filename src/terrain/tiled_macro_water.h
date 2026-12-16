@@ -8,6 +8,7 @@ namespace swe {
 
 struct DynamicWaterState;
 struct WaterIdentity;
+class SteadyWaterCache;
 
 struct MacroBudget {
     double initial_m3 = 0.0, loaded_initial_m3 = 0.0, current_m3 = 0.0;
@@ -38,6 +39,7 @@ struct MacroStep {
     double dt = 0.0;
     bool waiting_for_tiles = false;
     std::vector<TileKey> missing;
+    bool dormant = false; // 无强迫封闭稳态只接受时间，未运行任何通量步
 };
 
 // C2 的面编号需同时指明所属块，正向共享面只登记一次。
@@ -52,6 +54,8 @@ struct MacroFrame {
     std::optional<MacroReading> read(double x,double z) const;
     std::vector<TileKey> keys() const;
     std::shared_ptr<const WaterWorks> works() const;
+    const std::vector<swe::State> &columns() const;
+    size_t resident_bytes() const;
     DynamicWaterState export_state(const WaterIdentity &id,bool follow) const;
 };
 
@@ -68,6 +72,11 @@ public:
     MacroStep prepare_window(double west,double north);
     void activate(double west,double north);
     void sleep();
+    // 保留 Solver 的稳态休眠不同于撤窗交回库存的 sleep()。
+    bool dormant() const;
+    uint64_t wake_count() const;
+    bool wake();
+    bool notify_boundary(double stage_change_m,double flux_change_m3s);
     const Solver *fine() const;
     const std::vector<double> &natural_bed() const;
     void install(const WaterWorks &works);
@@ -98,6 +107,9 @@ public:
     void set_budget(size_t bytes);
 
 private:
+    friend class SteadyWaterCache;
+    MacroFrame capture_frame(bool include_bed) const;
+    void finish_relaxation(bool converged);
     struct Domain;
     std::unique_ptr<Domain> domain_;
 };

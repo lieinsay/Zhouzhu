@@ -132,6 +132,33 @@ std::shared_ptr<const WaterWorks> DynamicWaterRuntime::works() const {
     return works_;
 }
 
+uint64_t DynamicWaterRuntime::set_steady_cache(bool enabled,uint64_t hydro_version) {
+    std::lock_guard<std::mutex> lock(control_);
+    if (stopping_ || failed_) return 0;
+    if (steady_enabled_==enabled && (!enabled || hydro_version_==hydro_version)) return requested_;
+    steady_enabled_=enabled;
+    hydro_version_=hydro_version;
+    if (requested_) {
+        if (pristine_ && (enabled || ready_!=requested_)) ++requested_;
+        ++steady_command_;
+        cancel_pending();
+    }
+    return requested_;
+}
+
+bool DynamicWaterRuntime::steady_building() const {
+    std::lock_guard<std::mutex> lock(control_);
+    return steady_building_;
+}
+
+bool DynamicWaterRuntime::wake_steady() {
+    std::lock_guard<std::mutex> lock(control_);
+    if (stopping_ || failed_ || !ready_ || requested_!=ready_) return false;
+    ++steady_command_;
+    cancel_pending();
+    return true;
+}
+
 uint64_t DynamicWaterRuntime::resume_macro(DynamicWaterState state,const WaterIdentity &expected,double elapsed,
                                            uint64_t window,uint64_t revision) try {
     validate_water_state(state,expected);
@@ -149,6 +176,7 @@ uint64_t DynamicWaterRuntime::resume_macro(DynamicWaterState state,const WaterId
     absence_=elapsed;
     resume_revision_=revision;
     resume_=std::make_shared<const DynamicWaterState>(std::move(state));
+    pristine_=false;
     requested_=window+1;
     cancel_pending();
     return requested_;
@@ -182,6 +210,7 @@ uint64_t DynamicWaterRuntime::edit(Snapshot accepted,
         const uint64_t id=change(*next,*accepted);
         ++next->revision;
         works_=std::move(next);
+        pristine_=false;
         edit_from_=std::move(accepted);
         cancel_pending();
         return id;
@@ -318,7 +347,12 @@ void DynamicWaterRuntime::stop() {
 void DynamicWaterRuntime::run() try {
     JobPool pool;
     pool.start(int(threads_),true);
-    TiledMacroWater water(MacroTerrain::island(opening_,input_,version_),pool,384ull<<20);
+    constexpr size_t macro_budget=384ull<<20;
+    const auto terrain=MacroTerrain::island(opening_,input_,version_);
+    auto active=std::make_unique<TiledMacroWater>(terrain,pool,macro_budget);
+    SteadyWaterCache cache(192ull<<20);
+    bool reference=false;
+    uint64_t wake_count=0;
     std::shared_ptr<DynamicWaterSnapshot> buffers[2];
     Snapshot last;
     std::vector<double> natural;
@@ -329,7 +363,7 @@ void DynamicWaterRuntime::run() try {
     for (;;) {
         std::unique_lock<std::mutex> lock(control_);
         changed_.wait(lock,[&] {
-            return stopping_ || requested_ != ready_ || applied_ != works_->revision ||
+            return stopping_ || requested_ != ready_ || applied_ != works_->revision || steady_command_!=steady_applied_ ||
                 (ready_ && !paused_ && rate_ > 0.0 && (pending_s_ >= 1.e-8 || sync_until_ > sim_time_));
         });
         if (stopping_) return;
@@ -337,14 +371,41 @@ void DynamicWaterRuntime::run() try {
         const bool relocating = ready_ != generation;
         const auto works = works_;
         const auto resume = resume_;
+        const auto command=steady_command_;
+        const bool control=command!=steady_applied_;
+        const bool enabled=steady_enabled_;
+        const bool warm=enabled && relocating && pristine_ && !resume;
+        const uint64_t hydro_version=hydro_version_;
         const bool editing = !relocating && applied_ != works->revision;
         const auto from = relocating ? relocate_from_ : edit_from_;
         const double west = west_, north = north_;
         const double limit = std::min(max_batch_s,sync_until_ ? sync_until_-sim_time_ : pending_s_);
         lock.unlock();
 
+        std::unique_ptr<TiledMacroWater> prepared;
+        if (warm) {
+            const auto &src=input_->identity();
+            const WaterIdentity id{src.seed,src.node,src.island,version_,hydro_version,opening_->calendar_day};
+            lock.lock();
+            steady_building_=true;
+            lock.unlock();
+            prepared=cache.prepare(terrain,id,west,north,pool,macro_budget,[&] {
+                std::lock_guard<std::mutex> guard(control_);
+                return stopping_ || generation!=requested_ || !steady_enabled_;
+            });
+            lock.lock();
+            steady_building_=false;
+            const bool obsolete=!prepared || generation!=requested_ || !steady_enabled_;
+            const bool stop=stopping_;
+            lock.unlock();
+            if (stop) return;
+            if (obsolete) continue;
+        } else if (!enabled && control) cache.clear();
+        // 候选在发布前独立持有，切站取消不卸载上个已接受的域。
+        auto &water=prepared ? *prepared : *active;
+
         // 以宿主真正接收的整帧为起点，不能只回退精细水深而保留超前的宏观流量。
-        if (from && from->macro_coupled && last && (from->revision != last->revision ||
+        if (!warm && from && from->macro_coupled && last && (from->revision != last->revision ||
                 (waiting && water.loaded().size()!=from->macro_tiles_loaded))) {
             water.restore(from->macro);
             total_ms = from->coupled_total_ms;
@@ -353,6 +414,7 @@ void DynamicWaterRuntime::run() try {
             last = from;
         }
         const auto begin = Clock::now();
+        const bool resting=water.dormant();
         MacroStep step;
         if (resume) {
             auto cancelled=[this] { std::lock_guard<std::mutex> guard(control_); return stopping_; };
@@ -362,7 +424,10 @@ void DynamicWaterRuntime::run() try {
                 water.activate(west,north);
             }
             revision=resume_revision_;
-        } else if (relocating) step = water.prepare_window(west,north);
+        } else if (relocating) {
+            if (!warm) step = water.prepare_window(west,north);
+        }
+        else if (control) water.wake();
         else if (!editing) step = water.step(limit);
         if (step.waiting_for_tiles) {
             // 发布状态而不更改已接收的图像、版本或时间。停钟、编辑、移窗可随时打断等待。
@@ -386,7 +451,7 @@ void DynamicWaterRuntime::run() try {
             continue;
         }
         if (relocating) {
-            if (!resume) water.activate(west,north);
+            if (!resume && !warm) water.activate(west,north);
             natural=water.natural_bed();
             start = water.audit().elapsed_s;
         }
@@ -408,17 +473,28 @@ void DynamicWaterRuntime::run() try {
         if (requested_!=generation || works_!=works || (step.dt>0.0 && epoch_!=epoch)) {
             lock.unlock();
             if (last) {
-                water.restore(last->macro);
+                if (!prepared) water.restore(last->macro);
                 natural = last->natural_bed_y;
                 start = last->window_start_s;
             }
             continue;
         }
         if (relocating) {
+            if (prepared) active.swap(prepared);
             ready_ = generation;
+            reference=warm;
             resume_.reset();
             relocate_from_.reset();
         }
+        if (resting && !water.dormant()) ++wake_count;
+        if (step.dt>0.0 || editing) pristine_=false;
+        if (!pristine_ || !enabled) reference=false;
+        steady_applied_=command;
+        buffer->steady=cache.stats();
+        buffer->steady_reference=reference;
+        buffer->steady_cache_enabled=enabled;
+        buffer->steady_dormant=water.dormant();
+        buffer->steady_wake_count=wake_count;
         edit_from_.reset();
         if (rate_epoch!=epoch || relocating || editing || waiting) {
             rate_start = waiting || relocating || editing ? begin : rate_changed_;
@@ -455,6 +531,7 @@ void DynamicWaterRuntime::run() try {
     fault->error = e.what();
     std::lock_guard<std::mutex> lock(control_);
     failed_ = true;
+    steady_building_=false;
     std::atomic_store_explicit(&published_,Snapshot(fault),std::memory_order_release);
     changed_.notify_all();
 }

@@ -136,12 +136,14 @@ void TiledMacroWater::Domain::return_water() {
 
 void TiledMacroWater::sleep() {
     if (!domain_->patch) throw std::logic_error("SWE: no fine patch");
+    wake();
     domain_->return_water();
     domain_->patch.reset();
     domain_->distribute_works();
 }
 
 void TiledMacroWater::activate(double west,double north) {
+    wake();
     auto &d = *domain_;
     // 实岛从活跃窗和一圈共享面开始唤醒。外围未参与交换的分区仍按真实足迹接收 A0。
     d.sparse = bool(d.cache.terrain().opening);
@@ -163,7 +165,7 @@ void TiledMacroWater::Domain::activate(double west,double north) {
         const int old = patch ? patch->index(x,z) : -1;
         if (old >= 0) return patch->solver->cells()[old];
         const double h = std::max(0.0,q.level.stage_m-bed.bed_y);
-        if (terrain.opening && audit.elapsed_s == 0.0 && h > 0.0) {
+        if (terrain.opening && audit.elapsed_s == 0.0 && audit.hydro_supply_m3 == 0.0 && h > 0.0) {
             const auto &s = *terrain.opening;
             const auto sf = s.body->sample_surface(x,z);
             const auto water = island_body_water_at(s,x,z,sf,bed.bed_y);
@@ -293,8 +295,9 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
         const double start = id.start_day*input->day_seconds+id.start_seconds;
         for (size_t i = 0; i < natural_count; ++i) {
             const auto part = parts[i];
-            const auto q = input->integrate_cell(part.index,start+next.elapsed_s,start+(next.elapsed_s+dt));
-            const double v = part.fraction*q.supply_m3();
+            const double t=terrain.reference_s.value_or(next.elapsed_s);
+            const auto q = input->integrate_cell(part.index,start+t,start+(t+(terrain.reference_s ? 1.0 : dt)));
+            const double v = part.fraction*q.supply_m3()*(terrain.reference_s ? dt : 1.0);
             sources[i].flow_m3s = v/dt;
             supplied += v;
         }

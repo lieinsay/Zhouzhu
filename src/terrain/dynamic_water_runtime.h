@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dynamic_water_state.h"
+#include "steady_water.h"
 #include "skyisle/island/hydro_input.hpp"
 
 #include <chrono>
@@ -32,6 +33,9 @@ struct DynamicWaterSnapshot {
     double coupled_step_ms = 0.0, coupled_total_ms = 0.0;
     size_t rebuilt_tiles = 0;
     double migration_error_m3 = 0.0;
+    SteadyStats steady;
+    bool steady_cache_enabled=false, steady_reference=false, steady_dormant=false;
+    uint64_t steady_wake_count=0;
     // 下列审计、天然量和水工量维持逐窗口径，宿主统一对外发布 island 的全岛收支。
     Audit audit;
     double hydro_supply_m3 = 0.0, supply_area_m2 = 0.0;
@@ -54,6 +58,9 @@ public:
 
     // 宿主切站传入与它的时钟一起验收的上一帧。省略时沿用本运行时最新完成的帧。
     uint64_t set_center(double x, double z, Snapshot accepted = {});
+    uint64_t set_steady_cache(bool enabled,uint64_t hydro_version);
+    bool steady_building() const;
+    bool wake_steady();
     // 只在尚未启动首窗的候选运行时调用。验证、纯宏观补算和激活全部在工作线程完成。
     uint64_t resume_macro(DynamicWaterState state,const WaterIdentity &expected,double elapsed_s,
                           uint64_t previous_window,uint64_t previous_revision);
@@ -94,6 +101,8 @@ private:
     WaterIdentity resume_identity_;
     double absence_ = 0.0;
     uint64_t resume_revision_ = 0;
+    bool steady_enabled_=false, steady_building_=false, pristine_=true;
+    uint64_t hydro_version_=0, steady_command_=0, steady_applied_=0;
     std::shared_ptr<const WaterWorks> works_ = std::make_shared<WaterWorks>();
     uint64_t applied_ = 0;
     std::string work_error_;

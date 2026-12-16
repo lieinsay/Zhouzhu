@@ -10,7 +10,9 @@ if /i "%~1"=="--phase5" set "SAMPLE=island-body-6068-phase5"
 if /i "%~1"=="--phase6" set "SAMPLE=island-body-6068-phase6"
 if /i "%~1"=="--hydro1" set "SAMPLE=island-body-6068-hydro1"
 set "PKG=%CD:\=/%/build/%SAMPLE%/game/groups/6068"
+set "STEADY="
 if /i "%~1"=="--hydro1" (
+    if /i "%~2"=="--hydro-steady" set "STEADY=--hydro-steady"
     if not exist "%PKG%/watershed/island-1.zib" goto missing_hydro
     if not exist "%PKG%/watershed/island-1.hydro" goto missing_hydro
 )
@@ -19,7 +21,7 @@ if not exist "build\%SAMPLE%\game\groups\6068\watershed\island-1.zib" (
     pause
     exit /b 1
 )
-"D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe" --path game res://terrain_review/terrain_sample.tscn -- "--terrain-package=%PKG%"
+"D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe" --path game res://terrain_review/terrain_sample.tscn -- "--terrain-package=%PKG%" %STEADY%
 exit /b %errorlevel%
 
 :missing_hydro
