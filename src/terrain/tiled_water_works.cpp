@@ -169,12 +169,14 @@ void TiledMacroWater::Domain::change_dams(const WaterWorks &next) {
         if (auto it=moved.find(key);it!=moved.end()) {
             const auto &v=it->second[i];
             z.volume=v.volume;
+            z.evolved=true;
             z.velocity={v.mx,v.mz,v.volume,v.volume};
             z.awake=v.awake; opened=v.opened;
             z.signal_m=v.signal; z.distance_m=v.distance;
         } else {
             const auto &v=old.at(key).zones.at(i);
             z.volume=v.volume; z.velocity=v.velocity;
+            z.evolved=v.evolved;
             z.awake=v.awake; opened=v.opened;
             z.signal_m=v.signal_m; z.distance_m=v.distance_m;
         }
@@ -222,6 +224,7 @@ void TiledMacroWater::install(const WaterWorks &works) {
     for (auto &[id,s]:next->sources) s.area_m2=work_footprint(*d.cache.terrain().bed,s).area;
     const size_t before=d.rebuilt;
     d.change_dams(*next);
+    if (d.rebuilt!=before || d.works->bed_version!=next->bed_version) d.memory={};
     d.works=std::move(next);
     if (d.rebuilt!=before) {
         if (d.patch) d.bind();

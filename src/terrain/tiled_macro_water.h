@@ -10,6 +10,12 @@ struct DynamicWaterState;
 struct WaterIdentity;
 class SteadyWaterCache;
 
+struct WindowTransfer {
+    int initial_zones=0, slope_zones=0, cached_zones=0, slots=0;
+    size_t bytes=0;
+    double max_error_m3=0, slope_ms=0;
+};
+
 struct MacroBudget {
     double initial_m3 = 0.0, loaded_initial_m3 = 0.0, current_m3 = 0.0;
     double hydro_supply_m3 = 0.0, artificial_in_m3 = 0.0, pumped_m3 = 0.0, rim_outflow_m3 = 0.0;
@@ -85,6 +91,7 @@ public:
                       const std::function<bool()> &cancel = {});
     size_t rebuilt_tiles() const;
     double migration_error() const;
+    WindowTransfer transfer() const;
     double fine_supply_area() const;
     double fine_hydro_supply() const;
     double fine_artificial_in() const;

@@ -328,6 +328,7 @@ void TiledMacroWater::Domain::commit(double dt,MacroBudget next,Totals sums) {
         auto &z = *zone;
         if (z.fine) continue;
         if (z.awake && z.next > 0.0 && !z.opened) open(z);
+        z.evolved |= z.volume != z.next;
         z.volume = z.next;
         z.velocity = {};
         if (z.volume > 0.0 || z.level.stage_m != z.bed->storage.floor()) z.level = z.bed->storage.level(z.volume);

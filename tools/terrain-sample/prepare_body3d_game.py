@@ -485,11 +485,16 @@ def main():
     stages.add_argument("--phase1", action="store_true", help="使用阶段一独立样板和登记的原机位")
     parser.add_argument("--group", type=Path, help="与网页登记一致的独立 6068 同源底包")
     parser.add_argument("--reuse-stations", action="store_true", help="同档水情改版保留测点、固定机位与交互探针，重采全岛湿点")
+    stages.add_argument("--hydro2", action="store_true", help="岛缘河口样板和原登记机位")
     args = parser.parse_args()
-    rework = args.phase1 or args.phase2 or args.phase4 or args.phase5 or args.phase6
+    paged_rivers = args.phase6 or args.hydro2
+    rework = args.phase1 or args.phase2 or args.phase4 or args.phase5 or paged_rivers
     work = PHASE6 if args.phase6 else PHASE5 if args.phase5 else PHASE4 if args.phase4 else PHASE2 if args.phase2 else PHASE1 if rework else WORK
+    if args.hydro2:
+        work = ROOT / "build/island-body-6068-hydro2"
     output = work / "game/groups/6068"
-    group = (args.group or (WORK / "baseline/groups/6068" if rework else SOURCE)).resolve()
+    original = PHASE6 / "original" if args.hydro2 else WORK
+    group = (args.group or (original / "baseline/groups/6068" if rework else SOURCE)).resolve()
     digest = BODY_SHA256
     if rework:
         evidence = json.loads((ROOT / "tools/terrain-view/evidence/6068-phase1/acceptance.json").read_bytes())
@@ -499,7 +504,7 @@ def main():
             digest = record["sha256"]
             if record["v4_sha256"] != json.loads((ROOT / "build/island-body-6068-phase3/connections.json").read_bytes())["sha256"]:
                 raise ValueError("阶段四岛体须还原阶段三连通验收包")
-        if args.phase2 or args.phase5 or args.phase6:
+        if args.phase2 or args.phase5 or paged_rivers:
             record = json.loads((work / "body-generation.json").read_bytes())
             digest = record["sha256"]
             check = json.loads((work / "connections.json").read_bytes())
@@ -510,8 +515,8 @@ def main():
             raise ValueError("独立样板群天气指纹不符")
     if group == output.resolve():
         raise ValueError("不能原地覆盖输入群包")
-    stamp, raw, body, states, timing = load_source(group, work, digest, check["days"] if args.phase6 else ())
-    if (args.phase4 or args.phase5 or args.phase6) and (int.from_bytes(raw[4:8], "little") != 5 or
+    stamp, raw, body, states, timing = load_source(group, work, digest, check["days"] if paged_rivers else ())
+    if (args.phase4 or args.phase5 or paged_rivers) and (int.from_bytes(raw[4:8], "little") != 5 or
                         hashlib.sha256(body.serialize_zib1()).hexdigest() != record["v4_sha256"]):
         raise ValueError("分页岛体与对应的 v4 实体不同")
     world=json.loads(source_file(group,"world.json").read_bytes())
@@ -519,7 +524,7 @@ def main():
     rim=world["hydro"]["watershed_weather_rim_m"]
     terrain,neighbor,origin=patch_grid(source_file(group,"terrain.bin").read_bytes(),body)
     if rework:
-        prior = json.loads((OUTPUT / "terrain_review.json").read_bytes())
+        prior = json.loads((original / "game/groups/6068/terrain_review.json").read_bytes())
         registered = json.loads((work / "sources.json").read_bytes())["runs"]["seed42-body3d"]["review"]
         stations = registered["points"]
         if prior["source_sha256"] != BODY_SHA256 or registered["source_sha256"] != digest or len(stations) != 4:
@@ -530,7 +535,7 @@ def main():
                 raise ValueError("独立样板必须沿用原世界坐标与岸边机位，并核对现床高")
         old_tip = prior["probes"]["peninsula"]
         probes = interaction_probes(body, states, neighbor, origin, stations, old_tip)
-        if args.phase6:
+        if paged_rivers:
             lake = stations[1]
             lid = body.sample_surface(lake["x"], lake["z"])["lake_id"]
             tip = find_peninsula(body, states[85], lid,
@@ -555,9 +560,9 @@ def main():
             if "bank_camera" in point:
                 x, y, z = point["bank_camera"]["eye"]
                 readings = [body.evaluate_water_at(x, z, state) for state in states.values()]
-                if any(r["depth_m"] > 0. and (not args.phase6 or r["stage_m"] >= y) for r in readings):
+                if any(r["depth_m"] > 0. and (not paged_rivers or r["stage_m"] >= y) for r in readings):
                     raise ValueError(f"{point['name']}原岸边机位已被淹没，不能沿用")
-            if args.phase6:
+            if paged_rivers:
                 # 测点与原相机不动。所有站都要检验角色脚下，包括无固定相机的半岛。
                 dx, dz = point["standing_offset_m"]
                 x, z = point["x"]+dx, point["z"]+dz

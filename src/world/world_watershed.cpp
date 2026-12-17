@@ -905,6 +905,13 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["reflux_in_m3"] = all.reflux_in_m3;
     d["reflux_out_m3"] = all.reflux_out_m3;
     d["seam_max_m"] = s.seam_max_m;
+    d["window_cache_slots"]=s.transfer.slots;
+    d["window_cache_bytes"]=int64_t(s.transfer.bytes);
+    d["window_initial_zones"]=s.transfer.initial_zones;
+    d["window_slope_zones"]=s.transfer.slope_zones;
+    d["window_cached_zones"]=s.transfer.cached_zones;
+    d["window_zone_error_m3"]=s.transfer.max_error_m3;
+    d["window_slope_ms"]=s.transfer.slope_ms;
     d["residual_m3"] = all.residual_m3();
     d["negative_depth_events"] = int64_t(a.negative_depth_events+all.negative_volume_events);
     d["negative_volume_events"] = int64_t(all.negative_volume_events);

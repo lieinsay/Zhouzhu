@@ -1,5 +1,23 @@
 # 6068 群 1 号岛的地形与水系验收
 
+## 岛缘河口与动态水独立样板
+
+从主仓根目录开始，复用阶段六封存的 `original`、配置指纹与登记点。扩展和所有新产物放在独立的 `hydro2` 目录。每步成功后再执行下一步。
+
+```powershell
+$py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
+$sample = Join-Path $PWD "build/island-body-6068-hydro2"
+Set-Location extern/skyisle-gen
+& $py -B core/build.py --test --extension-dir "$sample/native"
+& $py -B ../../tools/terrain-sample/prepare_body3d_rework.py --hydro2
+& $py -B ../../tools/terrain-sample/audit_connections.py --sample $sample --source ../../build/island-body-6068-phase6 --report "$sample/connections.json"
+& $py -B ../../tools/terrain-sample/prepare_body3d_game.py --hydro2
+& $py -B ../../tools/terrain-sample/prepare_hydro1.py --hydro2
+Set-Location ../..
+```
+
+从根目录用 `tools/terrain-sample/Play-Body3D.cmd --hydro2` 启动。追加 `--hydro-steady` 开启天然稳态缓存。逐日历史对照始终读阶段六，供水与库存审计读新生成的岛体和同源天气。
+
 ## 一期 A0 天然水文输入
 
 在仓库根目录使用生成器专用环境，先核对 NumPy 为 2.5.2。下列命令读取封存的 `build/island-body-6068-phase6/game/groups/6068/` 和[阶段六逐日河口流量](../terrain-view/evidence/6068-phase6/stage2/island-1-result.json)。主仓测试目标按 [Rider 说明](../../docs/BUILD-RIDER.md) 构建。

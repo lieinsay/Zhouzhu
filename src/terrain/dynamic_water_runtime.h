@@ -27,6 +27,7 @@ struct DynamicWaterSnapshot {
     std::vector<uint8_t> land;
     WetShore shore;
     MacroBudget island;
+    WindowTransfer transfer;
     MacroFrame macro;
     bool macro_coupled = false, waiting_for_tiles = false, macro_cache_pressure = false;
     size_t missing_tile_count = 0, macro_tiles_loaded = 0, macro_cache_bytes = 0;

@@ -38,7 +38,7 @@ struct Zone {
     Motion velocity;
     std::vector<size_t> incident;
     TileKey key;
-    bool listed = false, opened = false, fine = false, awake = true;
+    bool listed = false, opened = false, fine = false, awake = true, evolved = false;
     double signal_m = 0.0, distance_m = 0.0;
     double available = 0.0, wet_area = 0.0, stage = 0.0;
     double supply = 0.0, pump = 0.0;
@@ -71,6 +71,21 @@ struct Face {
 
 struct Totals {
     double initial = 0.0, current = 0.0, hydro = 0.0, artificial = 0.0, pump = 0.0, rim = 0.0, reflux = 0.0;
+};
+
+// 只保存当前床面之上的相对水位，消掉千米级绝对高程的 float 舍入。
+// 宏观分区始终是离窗后的唯一库存所有者。
+struct WindowMemory {
+    struct Column { float head, vx, vz; };
+    struct Slot {
+        double west=0, north=0;
+        uint64_t stamp=0, written=0;
+        std::unique_ptr<Column[]> data;
+    };
+    std::array<Slot,4> slots;
+    uint64_t clock=0;
+    void remember(const TiledPatch &patch);
+    const Column *lookup(double west,double north);
 };
 } // namespace tiled
 
@@ -123,6 +138,9 @@ struct TiledMacroWater::Domain {
     MacroTileCache cache;
     JobPool &pool;
     std::unique_ptr<TiledPatch> patch;
+    tiled::WindowMemory memory;
+    WindowTransfer transfer;
+    void expand(TiledPatch &next);
     std::vector<TileKey> order;
     bool sparse = false;
     bool dormant = false;
@@ -137,7 +155,8 @@ struct TiledMacroWater::Domain {
     void distribute_works();
     void change_dams(const WaterWorks &next);
     void reset_links(const std::vector<TileKey> &keys);
-    void bind();
+    void assign_sites(TiledPatch &p);
+    void bind(bool sites_ready=false);
     void return_water();
     void activate(double west,double north);
     void seed(Zone &z);

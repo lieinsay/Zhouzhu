@@ -7955,6 +7955,7 @@ void test_walking_actions() {
 #include "swe_d2_checks.inc"
 #include "swe_15a_checks.inc"
 #include "swe_15b_checks.inc"
+#include "swe_rim_fix_checks.inc"
 
 void test_island_body_pages() {
     namespace ib=skyisle::island;
@@ -9008,6 +9009,7 @@ int main(int argc, char **argv) {
             { "swe_d2", test_swe_d2 },
             { "swe_15a", test_swe_15a },
             { "swe_15b", test_swe_15b },
+            { "swe_rim_fix", test_swe_rim_fix },
             { "island_body_connections", test_island_body_connections }, { "island_body_pages", test_island_body_pages },
             { "island_body_contacts", test_island_body_contacts },
             { "island_body_storage", test_island_body_storage }, { "visit_cache", test_visit_cache },

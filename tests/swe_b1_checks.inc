@@ -84,12 +84,13 @@ void run() {
           start->supply_area_m2==512.0*512.0,"开局控制区完整覆盖内陆河口");
     check(start->index_at(start->grid.west_m+512,z)==-1 && start->index_at(x,start->grid.north_m-1)<0,
           "窗口边界采用半开区间");
-    // 接管时按 A3 原整表独立积分天然水柱，再逐洼地反解，不能用全格平均代替。
+    // 首次接管保留逐柱天然水深。仍以 A3 原整表独立积分，再逐洼地核对库存。
     const swe::HydraulicTable table(swe::IslandBedSampler(body,version),
                                    swe::Grid{16,16,32.0,start->grid.west_m,start->grid.north_m});
     const auto terrain=swe::MacroTerrain::island(natural,input,version);
     std::vector<double> volume(table.zones().size()),roundoff(volume.size());
-    double source_error=0.0;
+    std::vector<double> actual(volume.size()),errors(volume.size());
+    double source_error=0.0,max_error=0.0;
     for (int k=0;k<256*256;++k) {
         const int zone=table.sites()[k].zone;
         if (zone<0) continue;
@@ -98,18 +99,13 @@ void run() {
         const auto water=island_body_water_at(*natural,px,pz,sf,sf.ground_y);
         source_error=std::max(source_error,std::abs(terrain.initial_depth(px,pz,table.sites()[k].bed)-water.depth));
         swe::accumulate_volume(volume[zone],roundoff[zone],4*water.depth);
+        swe::accumulate_volume(actual[zone],errors[zone],4*start->depth_m[k]);
+        max_error=std::max(max_error,std::abs(start->depth_m[k]-water.depth));
     }
     check(source_error==0.0,"开局天然输入逐细格水深与原生源完全一致");
-    double max_error=0.0;
-    for (int j=0;j<256;j+=13) for (int i=0;i<256;i+=13) {
-        const double px=start->grid.west_m+2*i+1, pz=start->grid.north_m+2*j+1;
-        const auto sf=body->sample_surface(px,pz);
-        const int zone=table.sites()[j*256+i].zone;
-        const double level=table.zones()[zone].storage.stage(volume[zone]);
-        max_error=std::max(max_error,std::abs(start->depth_m[j*256+i]-std::max(0.0,level-sf.ground_y)));
-    }
-    check(max_error==0.0 && std::abs(std::accumulate(volume.begin(),volume.end(),0.0)-start->audit.current_m3)<1.e-8,
-          "同格心反解水深逐点一致，接管总量与原生天然水柱一致");
+    check(max_error==0.0 && actual==volume &&
+          std::abs(std::accumulate(volume.begin(),volume.end(),0.0)-start->audit.current_m3)<1.e-8,
+          "首窗全部格心水深、各分区库存与接管总量均同源");
     const auto retained=start->depth_m;
     const auto advanced=runtime.advance_sync_for_test(3.0);
     worst=std::max(worst,inspect(advanced));

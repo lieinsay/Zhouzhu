@@ -127,6 +127,7 @@ void TiledMacroWater::Domain::return_water() {
     }
     for (auto *z : active) if (z->fine) {
         z->fine = false;
+        z->evolved = true;
         z->level = z->bed->storage.level(z->volume);
         seed(*z);
     }
@@ -138,6 +139,7 @@ void TiledMacroWater::sleep() {
     if (!domain_->patch) throw std::logic_error("SWE: no fine patch");
     wake();
     domain_->return_water();
+    domain_->memory.remember(*domain_->patch);
     domain_->patch.reset();
     domain_->distribute_works();
 }
@@ -159,23 +161,12 @@ void TiledMacroWater::Domain::activate(double west,double north) {
     // 窗口总是整格接管。重叠的分区完整保留全部细格状态，绝不拆半个洼地。
     return_water();
     p->sites.resize(n*n);
-    const auto initial = [&](double x,double z,const DynamicBedSample &bed) {
-        const auto &b = blocks.at(TileKey::at(x,z));
-        const auto &q = b.zones.at(b.tile->zone_at(x,z));
-        const int old = patch ? patch->index(x,z) : -1;
-        if (old >= 0) return patch->solver->cells()[old];
-        const double h = std::max(0.0,q.level.stage_m-bed.bed_y);
-        if (terrain.opening && audit.elapsed_s == 0.0 && audit.hydro_supply_m3 == 0.0 && h > 0.0) {
-            const auto &s = *terrain.opening;
-            const auto sf = s.body->sample_surface(x,z);
-            const auto water = island_body_water_at(s,x,z,sf,bed.bed_y);
-            const auto v = island_body_current(s,sf,water);
-            return State{h,h*v.vx,h*v.vz};
-        }
-        return State{h,h*q.velocity.vx(),h*q.velocity.vz()};
-    };
     const DamBedSampler overlay(*terrain.bed,*works);
-    p->solver = std::make_unique<Solver>(p->grid,works->dams.empty()?*terrain.bed:overlay,initial);
+    p->solver = std::make_unique<Solver>(p->grid,works->dams.empty()?*terrain.bed:overlay);
+    assign_sites(*p);
+    expand(*p);
+    // 先读取目标窗口，避免满四槽时先把正要回访的最老窗口挤掉。
+    if (patch) memory.remember(*patch);
     p->natural_y.reserve(n*n);
     p->land.reserve(n*n);
     for (const auto &bed : p->solver->bed()) {
@@ -187,13 +178,26 @@ void TiledMacroWater::Domain::activate(double west,double north) {
     p->map_supply(terrain);
     patch = std::move(p);
     last_grid=patch->grid;
-    bind();
+    bind(true);
     reconcile(patch->solver->audit().current_m3);
 }
 
+// 接管和归还共用同一张逐柱归属表，在可并行重建之前一次解析。
+void TiledMacroWater::Domain::assign_sites(TiledPatch &p) {
+    const double west=p.grid.west_m,north=p.grid.north_m;
+    for (int j=0;j<cells;++j) for (int i=0;i<cells;++i) {
+        auto &b=blocks.at(TileKey::at(west+cell_m*i,north+cell_m*j));
+        for (int r=j*16;r<j*16+16;++r) for (int col=i*16;col<i*16+16;++col) {
+            const int id=b.tile->zone_at(west+dx*(col+.5),north+dx*(r+.5));
+            p.sites[r*n+col]=id<0 ? nullptr : &b.zones[id];
+        }
+    }
+}
+
 // 列举现有共享面，按法向区分正负侧。无论同块还是跨块，一个面仅有一组寄存器。
-void TiledMacroWater::Domain::bind() {
+void TiledMacroWater::Domain::bind(bool sites_ready) {
     auto &p = *patch;
+    if (!sites_ready) assign_sites(p);
     const double west = p.grid.west_m, north = p.grid.north_m;
     p.interior.clear();
     p.rims.clear();
@@ -206,15 +210,13 @@ void TiledMacroWater::Domain::bind() {
         const auto &g = b.tile->grid();
         const int c = int((z-g.north_m)/cell_m)*cells + int((x-g.west_m)/cell_m);
         b.owned_by_fine.set(c);
-        for (auto &q : b.zones) if (q.bed->cell == c) {
+        const auto range=b.tile->zone_range(c);
+        for (int id=range.first;id<range.second;++id) {
+            auto &q=b.zones[id];
             include(q);
             q.volume = q.next = 0.0;
             q.level = q.bed->storage.level(0.0);
             q.fine = true;
-        }
-        for (int r = j*16; r < j*16+16; ++r) for (int col = i*16; col < i*16+16; ++col) {
-            const int id = b.tile->zone_at(west+dx*(col+0.5),north+dx*(r+0.5));
-            p.sites[r*n+col] = id < 0 ? nullptr : &b.zones[id];
         }
     }
     auto &edge = p.boundary;

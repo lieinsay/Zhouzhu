@@ -24,6 +24,14 @@ def trace(body, reach):
     # 旧版扩展没有沿样条取样接口，保留原站间折线量测以复现旧档。
     if hasattr(body, "river_axis"):
         xy = body.river_axis(reach["id"], s)[:, :2].copy()
+        # 自由出口的端盖放在岛外。湿断面量到最后一个陆上采样点，另查切穿余量。
+        if reach["down_reach"] < 0 and reach["into_lake"] < 0:
+            n = len(s)
+            while n and not body.sample_surface(*xy[n-1])["land"]:
+                n -= 1
+            if not n:
+                raise ValueError("整段河道都在岛外")
+            s, xy = s[:n], xy[:n]
     else:
         xy = np.column_stack([np.interp(s, arc, v) for v in thalweg_samples(reach).T])
     return s, xy
@@ -198,7 +206,9 @@ def main():
     ap.add_argument("--reference", type=Path, help="旧样板岛体，按湖盆中心匹配库容排序变化")
     ap.add_argument("--report", type=Path, required=True)
     args = ap.parse_args()
-    group = args.source / "baseline/groups/6068"
+    # 阶段六封存的同源底包在 original 下，连通拓扑以阶段六交付版登记为准。
+    original = args.source / "original" if (args.source / "original/baseline").is_dir() else args.source
+    group = original / "baseline/groups/6068"
     native = (args.sample / "native").resolve()
     sys.path.insert(0, str(ROOT / "extern/skyisle-gen"))
     import skyisle_gen

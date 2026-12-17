@@ -246,13 +246,18 @@ void transect(const Island &a,double x,double z,const TiledMacroWater &m,const D
     int crossings=0,wet_pairs=0;
     double prior_source_h=0,last_bed=0;
     int last_exterior=-1,changes=0,source_pairs=0,live_pairs=0;
-    double source_jump=0,opening_jump=0,pre_jump=0,end_jump=0;
+    double source_jump=0,opening_jump=0,c2_jump=0,last_c2=0,pre_jump=0,end_jump=0;
     double cut_static=0,cut_pre=0,cut_live=0;
     bool continuous=true;
     for (int j=-40;j<=40;++j) {
         const double pz=z0+2*j;
         const auto sf=a.body->sample_surface(section_x,pz);
         const auto q=island_body_water_at(*a.opening,section_x,pz,sf,sf.ground_y);
+        // 保留 1.5A 的 C2 对照。用同一张初始库容表重放旧水平投影；
+        // 新直启另与全部天然水柱逐点核对，不再把二者当成同一基线。
+        const auto *tile=m.tile(swe::TileKey::at(section_x,pz));
+        const auto &zone=tile->zones().at(tile->zone_at(section_x,pz));
+        const double c2=std::max(0.,zone.storage.level(zone.initial_m3).stage_m-sf.ground_y);
         const int k=int((pz-g.north_m)/2)*256+int((section_x-g.west_m)/2);
         const auto row=std::lround((pz-basin.north)/basin.step);
         const auto col=std::lround((section_x-basin.west)/basin.step);
@@ -281,6 +286,7 @@ void transect(const Island &a,double x,double z,const TiledMacroWater &m,const D
                 continuous &= h>0 && prior_wet>0 && f.cells()[k].h>0 && f.cells()[k-256].h>0;
                 source_jump=std::max(source_jump,source);
                 opening_jump=std::max(opening_jump,direct);
+                c2_jump=std::max(c2_jump,std::abs(dy+c2-last_c2));
                 pre_jump=std::max(pre_jump,pre);
                 end_jump=std::max(end_jump,live);
             }
@@ -293,6 +299,7 @@ void transect(const Island &a,double x,double z,const TiledMacroWater &m,const D
             }
         }
         last_bed=sf.ground_y;
+        last_c2=c2;
         prior_source_h=q.depth;
         last_exterior=outside;
         prior_wet=h;
@@ -310,7 +317,9 @@ void transect(const Island &a,double x,double z,const TiledMacroWater &m,const D
                 source_jump,opening_jump,pre_jump,end_jump);
     check(basin.step==16 && crossings>0 && mask_peak<raw_peak && changes>0 &&
           cut_pre<cut_static && cut_live<cut_static,"16 m 网格边和真实掩膜换侧处的瞬态与水位阶差减小");
-    check(source_pairs>0 && continuous && pre_jump<opening_jump && end_jump<opening_jump,
+    std::printf("C2 horizontal projection dH=%.12g natural opening dH=%.12g\n",c2_jump,opening_jump);
+    check(opening_jump==source_jump && opening_jump<c2_jump,"首窗恢复原生水面，消除水平投影的格间阶差");
+    check(source_pairs>0 && continuous && pre_jump<c2_jump && end_jump<c2_jump,
           "固定湿段全部相邻格有水，预热后和续跑后最大水位差均低于 C2 直启");
     std::fflush(stdout);
     check(anchor_slope>0.8 && anchor_slope<1.0 && missing>0 && max_change<0.01 && h_pre<0.01 && h_live<0.01,

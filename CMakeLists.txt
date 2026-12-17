@@ -248,6 +248,7 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/wet_shore.h
     src/terrain/wet_shore.cpp
     src/terrain/tiled_water_patch.cpp
+    src/terrain/tiled_water_reconstruction.cpp
     src/terrain/map_ground.cpp
     src/terrain/map_ground.h
     src/terrain/river_mesh.cpp
@@ -292,6 +293,7 @@ set(ZHOUZHU_TERRAIN_KERNELS
     src/terrain/hydraulic_table.cpp src/terrain/macro_water.cpp
     src/terrain/macro_tile.cpp src/terrain/macro_tile_cache.cpp src/terrain/tiled_macro_water.cpp
     src/terrain/tiled_water_frame.cpp src/terrain/tiled_water_patch.cpp
+    src/terrain/tiled_water_reconstruction.cpp
     src/terrain/tiled_water_works.cpp src/terrain/dynamic_water_state.cpp
     src/terrain/steady_water.cpp
     src/terrain/wet_shore.cpp

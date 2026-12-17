@@ -87,6 +87,9 @@ public:
     const auto &fronts() const { return fronts_; }
     const auto &stats() const { return stats_; }
     int zone_at(double x, double z) const;
+    std::pair<int,int> zone_range(int cell) const {
+        return {cells_[cell].first,cell+1<cells*cells ? cells_[cell+1].first : int(zones_.size())};
+    }
     double initial_m3() const { return initial_m3_; }
     double supply_area_m2() const { return supply_area_m2_; }
     TileMemory memory() const;

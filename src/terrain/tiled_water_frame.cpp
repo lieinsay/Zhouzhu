@@ -11,7 +11,7 @@ using namespace tiled;
 struct MacroFrame::State {
     struct Stored {
         double volume, stage, vx, vz, signal, distance;
-        bool fine, awake, opened;
+        bool fine, awake, opened, evolved;
     };
     struct Page {
         std::shared_ptr<const MacroTile> tile;
@@ -94,7 +94,7 @@ MacroFrame TiledMacroWater::capture_frame(bool include_bed) const {
         page.zones.reserve(b.zones.size());
         for (const auto &z : b.zones)
             page.zones.push_back({z.volume,z.level.stage_m,z.velocity.vx(),z.velocity.vz(),
-                                  z.signal_m,z.distance_m,z.fine,z.awake,z.opened});
+                                  z.signal_m,z.distance_m,z.fine,z.awake,z.opened,z.evolved});
     }
     s->discharge.reserve(d.faces.size());
     for (const auto &f : d.faces) s->discharge.push_back(f.q);
@@ -138,6 +138,7 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     d.passive=s.passive;
     d.wakes=s.wakes;
     d.last_grid=s.grid;
+    if (d.works->bed_version!=s.works->bed_version) d.memory={};
     d.works=s.works;
     if (d.order != s.order || changed) {
         // 在途推进可能刚接管新地块。清掉未验收的连接，按原顺序复用不可变的缓存表。
@@ -167,6 +168,7 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
             z.signal_m = saved.signal;
             z.distance_m = saved.distance;
             z.awake = saved.awake;
+            z.evolved = saved.evolved;
             z.fine = z.opened = z.listed = false;
             z.next = z.stiffness = z.demand = z.supply = z.pump = 0.0;
             if (saved.opened) d.open(z);
@@ -329,6 +331,7 @@ void TiledMacroWater::import_state(const DynamicWaterState &s,const WaterIdentit
         for (const auto &saved:page.changes) {
             auto &q=b.zones.at(saved.index);
             q.volume=saved.volume;
+            q.evolved=true;
             q.velocity={saved.vx,saved.vz,1.,1.};
             q.signal_m=saved.signal;
             q.distance_m=saved.distance;

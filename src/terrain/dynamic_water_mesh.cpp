@@ -59,7 +59,11 @@ struct Builder {
         auto &id=lookup[j*(n+1)+i];
         if (id>=0) return id;
         const int k=cell(i,j);
-        if (wet[k]) return id=vertex(i*dx,j*dx,k);
+        // 共角的任一侧通向岛外时，角点本身未必在陆上。落到确实采过的陆格心，
+        // 不沿矩形 LOD 边伸入空中。干岸和岛外必须分开处理。
+        const bool rim=!s.land[k] || (i && !s.land[cell(i-1,j)]) || (j && !s.land[cell(i,j-1)]) ||
+                       (i && j && !s.land[cell(i-1,j-1)]);
+        if (wet[k]) return id=rim ? vertex((k%n+.5)*dx,(k/n+.5)*dx,k) : vertex(i*dx,j*dx,k);
         // 干侧顶点收至岸缘，深度渐隐到零。陡岸、坝顶的干格不得把水面拉上岸。
         // 最远只看相接的 8 m 绘制单元，不从远处另一片水体借水位。
         int nearest=-1, distance=100;
@@ -68,14 +72,20 @@ struct Builder {
                 const int d=(x-i)*(x-i)+(y-j)*(y-j);
                 if (wet[y*n+x] && d<distance) { nearest=y*n+x; distance=d; }
             }
-        double y=s.bed_y[k];
-        if (nearest>=0) y=s.land[k] ? std::min(y,level(nearest)) : level(nearest);
+        if (!s.land[k] && nearest<0) return -1;
+        const int land=s.land[k] ? k : nearest;
+        const double x=rim ? (land%n+.5)*dx : i*dx;
+        const double z=rim ? (land/n+.5)*dx : j*dx;
+        const double y=nearest>=0 ? std::min(s.bed_y[land],level(nearest)) : s.bed_y[land];
         id=int32_t(mesh.vertices.size());
-        mesh.vertices.push_back({float(i*dx),float(y-mesh.base_y),float(j*dx),0,0,0,0,0});
+        mesh.vertices.push_back({float(x),float(y-mesh.base_y),float(z),0,0,0,0,0});
         return id;
     }
 
     void tri(int32_t a,int32_t b,int32_t c) {
+        if (a<0 || b<0 || c<0) return;
+        const auto &u=mesh.vertices[a],&v=mesh.vertices[b],&w=mesh.vertices[c];
+        if ((v.x-u.x)*(w.z-u.z)<=(v.z-u.z)*(w.x-u.x)) return;
         mesh.indices.push_back(a);
         mesh.indices.push_back(b);
         mesh.indices.push_back(c);
@@ -101,7 +111,7 @@ struct Builder {
         // 从上向下看，西北、东北、东南、西南是 Godot 的顺时针正面。
         const int32_t p[]={corner(i,j),corner(i+step,j),corner(i+step,j+step),corner(i,j+step)};
         const int32_t mid=side<0 ? -1 : corner(mx,mz);
-        if (water>=0 && std::all_of(p,p+4,[&](int k){return mesh.vertices[k].depth==0;}) &&
+        if (water>=0 && std::all_of(p,p+4,[&](int k){return k<0 || mesh.vertices[k].depth==0;}) &&
                 (mid<0 || mesh.vertices[mid].depth==0)) {
             // 窄水带藏在粗格内部，四角全干时保留一个真实湿格心，避免整片被透明度剔掉。
             const int center=vertex((water%n+0.5)*dx,(water/n+0.5)*dx,water);

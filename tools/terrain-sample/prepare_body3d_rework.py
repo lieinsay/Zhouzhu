@@ -21,14 +21,17 @@ def main():
     stages.add_argument("--phase4", action="store_true", help="对已验收的 v4 原包无损分页")
     stages.add_argument("--phase5", action="store_true", help="由原始输入重新生成精修阶段一分页样板")
     stages.add_argument("--phase6", action="store_true", help="重建湖口、岩溶湖盆与复合河槽分页样板")
+    stages.add_argument("--hydro2", action="store_true", help="重建切穿岛缘的河槽与连续底壳")
     args = parser.parse_args()
-    paged = args.phase5 or args.phase6
+    paged = args.phase5 or args.phase6 or args.hydro2
     output = ROOT / "build/island-body-6068-phase3" if args.phase3 else (
         ROOT / "build/island-body-6068-phase2" if args.phase2 else OUTPUT)
     if args.phase4:
         output = ROOT / "build/island-body-6068-phase4"
     if paged:
         output = ROOT / ("build/island-body-6068-phase6" if args.phase6 else "build/island-body-6068-phase5")
+    if args.hydro2:
+        output = ROOT / "build/island-body-6068-hydro2"
     sys.path.insert(0, str(GEN))
     import skyisle_gen
     native = output / "native"
@@ -39,13 +42,18 @@ def main():
     from skyisle_gen.island.engine import flat_config, inputs, planet_obj
     from skyisle_gen.pipeline import Context
 
-    record = json.loads((DEFAULT_OUT / "body-generation.json").read_bytes())
-    original = DEFAULT_OUT / "game/groups/6068"
-    group = DEFAULT_OUT / "baseline/groups/6068"
+    source = ROOT / "build/island-body-6068-phase6/original" if args.hydro2 else DEFAULT_OUT
+    record = json.loads((source / "body-generation.json").read_bytes())
+    original = source / "game/groups/6068"
+    group = source / "baseline/groups/6068"
+    if args.hydro2:
+        record["original_generator_commit"] = record.pop("generator_commit")
+        record["original_build_note"] = record.pop("build_note", "")
+        record["native_sha256"] = hashlib.sha256(Path(_core.__file__).read_bytes()).hexdigest()
     review = json.loads((original / "terrain_review.json").read_bytes())
     if (Path(_core.__file__).parent != native or
             record["sha256"] != review["source_sha256"] or
-            record["sha256"] != hashlib.sha256((DEFAULT_OUT / "island-1.zib").read_bytes()).hexdigest() or
+            record["sha256"] != hashlib.sha256((source / "island-1.zib").read_bytes()).hexdigest() or
             review["island_sha1"] != json.loads((group / "stamp.json").read_bytes())["run"]["island_sha1"] or
             (original / "watershed/weather.bin").read_bytes() != (group / "watershed/weather.bin").read_bytes()):
         raise ValueError("原始岛体、测站、群天气或候选内核不匹配")
@@ -112,6 +120,8 @@ def main():
         label = "连续岸线 · 精修阶段一"
     if args.phase6:
         label = "湖口连续、岩溶湖盆与复合河槽"
+    if args.hydro2:
+        label = "岛缘河口贯通与连续底壳"
     run["source_label"] = ("地下地质体与暗河 · 阶段三" if args.phase3 else label) + " · 原机位"
     catalog_path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2), "utf-8")
     print(record["sha256"], len(raw), body.build_seconds, ms)

@@ -1,6 +1,7 @@
 """用封存的 6068 岛 1 制作独立 A0 样板。水文计算只调用本次构建的 _core。"""
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import math
@@ -12,11 +13,12 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "extern/skyisle-gen"))
-from skyisle_gen import _core
+import skyisle_gen
 from skyisle_gen.web.water_source import Archive, published_weather
 
 PHASE6 = ROOT / "build/island-body-6068-phase6"
 DEST = ROOT / "build/island-body-6068-hydro1"
+HYDRO2 = ROOT / "build/island-body-6068-hydro2"
 GROUP = Path("game/groups/6068")
 ZIB = "14b9798f531bd9078e286e3ecc59e6a9d88f398931e6bdb224f9d145967d159e"
 WEATHER = "1a26da48d0162612608a4f1ecf93a77865b86d6f7dc9a0713b2ec7b331311d4f"
@@ -35,15 +37,16 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def read_sources():
-    group = PHASE6 / GROUP
+def read_sources(root=PHASE6, expected_zib=ZIB):
+    from skyisle_gen import _core
+    group = root / GROUP
     stamp = json.loads((group / "stamp.json").read_bytes())
     review = json.loads((group / "terrain_review.json").read_bytes())
     world = json.loads((group / "world.json").read_bytes())["source"]
     require((world["seed"], world["node"], stamp["run"]["seed"], stamp["node"],
              stamp["run"]["island_sha1"]) == (42, 6068, 42, 6068, PROFILE), "世界或配置不匹配")
     require((review["node"], review["island"], review["zib_version"], review["island_sha1"],
-             review["source_sha256"]) == (6068, 1, 5, PROFILE, ZIB), "登记测点与地形不匹配")
+             review["source_sha256"]) == (6068, 1, 5, PROFILE, expected_zib), "登记测点与地形不匹配")
     terrain = (group / "terrain.bin").read_bytes()
     if terrain[:4] == b"ZZG1":
         expected, = struct.unpack_from("<Q", terrain, 4)
@@ -53,9 +56,9 @@ def read_sources():
     zib = (group / "watershed/island-1.zib").read_bytes()
     path = group / "watershed/weather.bin"
     raw = path.read_bytes()
-    require(digest(zib) == ZIB and digest(raw) == WEATHER, "封存源指纹不符")
+    require(digest(zib) == expected_zib and digest(raw) == WEATHER, "封存源指纹不符")
     source = _core.HydroSource(zib, raw, 42, 6068, 1, PROFILE, *OPEN)
-    require((source.zib_sha256, source.weather_sha256) == (ZIB, WEATHER), "C++ 指纹不符")
+    require((source.zib_sha256, source.weather_sha256) == (expected_zib, WEATHER), "C++ 指纹不符")
     weather = published_weather(Archive(path, b"ZWW1", 6068, PROFILE))
     require(len(weather["rain_mm"]) == YEAR * 6 and weather["day_seconds"] == DAY, "天气日历不符")
     return source, weather
@@ -239,10 +242,10 @@ def audit(source, h, weather, archive):
                 ])
 
 
-def publish(path, data):
+def publish(path, data, root=DEST):
     # Resolve all parents before writing and replace files, never write through
     # a pre-existing link to a sealed sample.
-    require(path.resolve() == path.absolute() and DEST in path.parents, f"拒绝写入链接或外部目录 {path}")
+    require(path.resolve() == path.absolute() and root in path.parents, f"拒绝写入链接或外部目录 {path}")
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as temp:
         temp.write(data)
@@ -250,23 +253,42 @@ def publish(path, data):
 
 
 def main():
-    source, weather = read_sources()
+    parser = argparse.ArgumentParser(description=__doc__)
+    stages = parser.add_mutually_exclusive_group()
+    stages.add_argument("--hydro1", action="store_true", help="从阶段六制备原样板（默认）")
+    stages.add_argument("--hydro2", action="store_true", help="对独立切穿岛缘群包制备同源伴生档")
+    args = parser.parse_args()
+    dest = HYDRO2 if args.hydro2 else DEST
+    if args.hydro2:
+        skyisle_gen.__path__.insert(0, str(dest / "native"))
+        from skyisle_gen import _core
+        record = json.loads((dest / "body-generation.json").read_bytes())
+        require(Path(_core.__file__).parent == dest / "native" and
+                digest(Path(_core.__file__).read_bytes()) == record["native_sha256"], "生成器内核不匹配")
+    reference, weather = read_sources()
+    source = read_sources(dest, record["sha256"])[0] if args.hydro2 else reference
     archive = source.build().encode()
     h = source.decode(archive)
     require(h.encode() == archive and zlib.crc32(archive[16:]) == struct.unpack_from("<I", archive, 12)[0],
             "伴生档往返或 CRC 不符")
-    report = audit(source, h, weather, archive)
-    for f in sorted((PHASE6 / GROUP).rglob("*")):
+    # 历史逐日基准仍由封存包独立回放。候选供水、配对与守恒取自新档。
+    report = audit(reference, h, weather, archive)
+    if args.hydro2:
+        report.update(zib_sha256=source.zib_sha256, sample="hydro2", reference_zib_sha256=ZIB)
+        for row in report["samples"].values():
+            row["hydro2"] = row.pop("hydro1")
+        report["definitions"] = [line.replace("hydro1", "hydro2") for line in report["definitions"]]
+    for f in ([] if args.hydro2 else sorted((PHASE6 / GROUP).rglob("*"))):
         if f.is_file():
             target = DEST / f.relative_to(PHASE6)
             publish(target, f.read_bytes())
             require(digest(target.read_bytes()) == digest(f.read_bytes()), "样板复制不一致")
-    publish(DEST / GROUP / "watershed/island-1.hydro", archive)
-    path = DEST / "hydro_audit.json"
-    publish(path, (json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False)+"\n").encode())
+    publish(dest / GROUP / "watershed/island-1.hydro", archive, dest)
+    path = dest / "hydro_audit.json"
+    publish(path, (json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False)+"\n").encode(), dest)
     print(path, report["bytes"], report["hydro_sha256"])
     for key, row in report["samples"].items():
-        print(key, "river m3/s", row["phase6"]["river_out_m3s"], row["hydro1"]["river_out_m3s"])
+        print(key, "river m3/s", row["phase6"]["river_out_m3s"], row["hydro2" if args.hydro2 else "hydro1"]["river_out_m3s"])
     print({k: v for k, v in report["integrals"].items() if k != "partitions"})
 
 
