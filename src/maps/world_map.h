@@ -16,6 +16,7 @@
 
 #include "terrain/world_grid.h"
 #include "maps/map_image.h"
+#include "maps/water_map_layer.h"
 #include "skyisle/island/watershed_geometry.hpp"
 #include "terrain/world_terrain.h"
 #include "support/job_pool.h"
@@ -67,17 +68,11 @@ class WorldMap : public godot::Control {
     std::map<int,BodyLayer> body_layers;
     std::map<int64_t,godot::Ref<godot::ArrayMesh>> body_water_shapes;
     uint64_t body_map_revision = 0;
-    struct DynamicLayer {
-        struct Page { double x,z; godot::Ref<godot::ImageTexture> texture; godot::PackedByteArray pixels; };
-        struct Mark { double x,z,yaw,length; bool pump,dam; };
-        std::map<int64_t,Page> pages;
-        std::vector<Mark> marks;
-        uint64_t revision=0,window=0,bed=0,works=0,last_usec=0,refreshes=0;
-        double west=0,north=0;
-        int wet_fine=0,wet_macro=0;
-        uint64_t newly_wet=0,newly_dry=0;
-        bool force=true;
-    } dynamic;
+    WaterMapLayer dynamic{WaterMapLayer::Style::Geography};
+    godot::Rect2 hover_rect;
+    godot::String hover_text;
+    float hover_longest=0;
+    int hover_lines=0;
     void refresh_dynamic_layer();
     void draw_dynamic_layer();
     uint64_t body_land_revision = 0;

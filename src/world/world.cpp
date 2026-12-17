@@ -223,6 +223,7 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("clear_dynamic_water_file","path"),&GroupWorld::clear_dynamic_water_file,DEFVAL(String()));
     ClassDB::bind_method(D_METHOD("catchup_dynamic_water","seconds"),&GroupWorld::catchup_dynamic_water);
     ClassDB::bind_method(D_METHOD("get_dynamic_water_cell", "column", "row"), &GroupWorld::get_dynamic_water_cell);
+    ClassDB::bind_method(D_METHOD("get_dynamic_water_natural_bed_at","x","z"),&GroupWorld::get_dynamic_water_natural_bed_at);
     ClassDB::bind_method(D_METHOD("add_dynamic_water_source", "params"), &GroupWorld::add_dynamic_water_source);
     ClassDB::bind_method(D_METHOD("update_dynamic_water_source", "id", "params"), &GroupWorld::update_dynamic_water_source);
     ClassDB::bind_method(D_METHOD("remove_dynamic_water_source", "id"), &GroupWorld::remove_dynamic_water_source);
@@ -1319,6 +1320,10 @@ Dictionary GroupWorld::get_weather_at(double p_x, double p_z, double p_y) const 
 double GroupWorld::get_snow_line() const {
     const WorldClock *clock = WorldClock::get_singleton();
     return loaded ? weather.snow_line(clock ? clock->get_calendar_day() : 0.0) : 1e9;
+}
+
+double GroupWorld::get_dynamic_water_natural_bed_at(double x,double z) const {
+    return get_river_at(x,z).get("natural_bed",std::numeric_limits<double>::quiet_NaN());
 }
 
 Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {

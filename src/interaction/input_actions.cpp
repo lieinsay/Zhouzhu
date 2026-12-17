@@ -55,6 +55,7 @@ void input_actions::register_all() {
     bind(TIME_LAPSE, { KEY_F4 });
     bind(WEATHER_PANEL, { KEY_F6 });
     bind(HYDRO_PANEL, { KEY_F9 });
+    bind(HYDRO_VIEW, { KEY_F10 });
     bind(ORBIT_CAMERA, { KEY_F7 });
     bind(FLY_DOWN, { KEY_CTRL, KEY_C });
     bind(NEXT_STYLE, { KEY_V });

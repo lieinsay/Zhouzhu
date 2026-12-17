@@ -1,5 +1,6 @@
 #include "dev_tools.h"
 #include "hydro_panel.h"
+#include "hydro_view.h"
 
 #include <utility>
 
@@ -71,6 +72,9 @@ void DevTools::_bind_methods() {
     ClassDB::bind_method(D_METHOD("set_hydro_open", "open"), &DevTools::set_hydro_open);
     ClassDB::bind_method(D_METHOD("is_hydro_open"), &DevTools::is_hydro_open);
     ClassDB::bind_method(D_METHOD("get_hydro_panel"), &DevTools::get_hydro_panel);
+    ClassDB::bind_method(D_METHOD("set_hydro_view_open","open"),&DevTools::set_hydro_view_open);
+    ClassDB::bind_method(D_METHOD("is_hydro_view_open"),&DevTools::is_hydro_view_open);
+    ClassDB::bind_method(D_METHOD("get_hydro_view"),&DevTools::get_hydro_view);
     ClassDB::bind_method(D_METHOD("set_weather_open", "open"), &DevTools::set_weather_open);
     ClassDB::bind_method(D_METHOD("is_weather_open"), &DevTools::is_weather_open);
     ClassDB::bind_method(D_METHOD("step_hours", "hours"), &DevTools::step_hours);
@@ -120,6 +124,7 @@ void DevTools::build_ui() {
     add_child(layer);
 
     badge = make_label(18, Color(1.0f, 0.85f, 0.35f));
+    badge->set_name("Badge");
     const Ref<Font> font = ResourceLoader::get_singleton()->load("res://art/hud_font.tres");
     if (font.is_valid()) badge->add_theme_font_override("font", font);
     badge->set_anchors_preset(Control::PRESET_TOP_RIGHT);
@@ -274,6 +279,43 @@ void DevTools::build_weather_panel(Node *p_layer) {
     physical_hint->hide();
 }
 
+HydroView *DevTools::get_hydro_view() const {
+    return Object::cast_to<HydroView>(ObjectDB::get_instance(hydro_view_id));
+}
+
+bool DevTools::is_hydro_view_open() const {
+    const auto *view=get_hydro_view();
+    return view && view->is_visible();
+}
+
+void DevTools::set_hydro_view_open(bool open) {
+    if (open==is_hydro_view_open()) return;
+    auto *view=get_hydro_view();
+    auto *player=find_player();
+    if (open) {
+        auto *scene=get_tree()->get_current_scene();
+        auto *world=scene ? Object::cast_to<GroupWorld>(scene->get_node_or_null("World")) : nullptr;
+        if (!allowed() || !world || !world->has_dynamic_water() || !player) {
+            show_notice(String(U"F10 全局水流图需要动态水，请用 Play-Body3D.cmd --hydro1 启动。"));
+            return;
+        }
+        set_menu_open(false);
+        set_weather_open(false);
+        set_planet_open(false);
+        set_hydro_open(false);
+        blocked_before_view=player->is_input_blocked();
+        if (!view) {
+            view=memnew(HydroView);
+            hydro_view_id=view->get_instance_id();
+            get_node<Node>("DevToolsHud")->add_child(view);
+            view->build(this);
+        }
+        badge->hide();
+        view->attach(world,player);
+    } else view->attach(nullptr,nullptr);
+    refresh_overlay_input(player,blocked_before_view);
+}
+
 bool DevTools::is_hydro_open() const {
     return hydro_panel && hydro_panel->is_visible();
 }
@@ -291,6 +333,7 @@ void DevTools::set_hydro_open(bool open) {
         set_menu_open(false);
         set_weather_open(false);
         if (planet_open) set_planet_open(false);
+        set_hydro_view_open(false);
         blocked_before_hydro=player->is_input_blocked();
         if (!hydro_panel) {
             hydro_panel=memnew(HydroPanel);
@@ -305,6 +348,7 @@ void DevTools::set_hydro_open(bool open) {
 }
 
 void DevTools::set_weather_open(bool p_open) {
+    if (p_open) set_hydro_view_open(false);
     if (weather_open == p_open || !weather_panel) {
         return;
     }
@@ -576,6 +620,7 @@ void DevTools::menu_pick(int p_index) {
 }
 
 void DevTools::set_menu_open(bool p_open) {
+    if (p_open) set_hydro_view_open(false);
     if (p_open) set_hydro_open(false);
     if (menu_open == p_open) {
         return;
@@ -774,6 +819,7 @@ void DevTools::open_planet_map() {
 }
 
 void DevTools::set_planet_open(bool p_open) {
+    if (p_open) set_hydro_view_open(false);
     if (!planet_map || planet_open == p_open) {
         return;
     }
@@ -917,11 +963,22 @@ void DevTools::_notification(int p_what) {
 }
 
 void DevTools::_input(const Ref<InputEvent> &p_event) {
+    if (!get_tree()->is_paused() && allowed() && p_event->is_action_pressed(input_actions::HYDRO_VIEW)) {
+        set_hydro_view_open(!is_hydro_view_open());
+        get_viewport()->set_input_as_handled();
+        return;
+    }
+    if (is_hydro_view_open() && p_event->is_action_pressed(input_actions::MAP)) {
+        get_viewport()->set_input_as_handled();
+        return;
+    }
     if (!has_input_overlay() || !p_event->is_action_pressed("ui_cancel") || get_tree()->is_paused() || !allowed()) {
         return;
     }
     // 叠层先接 Esc，随后才轮到下层控件的焦点和场景的未处理输入。
-    if (is_hydro_open()) {
+    if (is_hydro_view_open()) {
+        set_hydro_view_open(false);
+    } else if (is_hydro_open()) {
         set_hydro_open(false);
     } else if (planet_open) {
         set_planet_open(false);
@@ -1081,7 +1138,10 @@ void DevTools::_process(double p_delta) {
     if (weather_open) {
         refresh_weather_panel();
     }
-    badge->set_visible(!lines.is_empty());
+    if (is_hydro_view_open() && (!allowed() || !get_hydro_view()->refresh())) set_hydro_view_open(false);
+    const auto *expedition=Object::cast_to<Expedition>(get_tree()->get_current_scene());
+    const bool full_map=planet_open || is_hydro_view_open() || (expedition && expedition->is_map_open());
+    badge->set_visible(!lines.is_empty() && !full_map);
     badge->set_text(String("\n").join(lines));
     if (is_hydro_open()) {
         if (!allowed() || !hydro_panel->refresh()) set_hydro_open(false);

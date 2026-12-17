@@ -352,6 +352,8 @@ target_sources(
         src/developer/dev_tools.h
         src/developer/hydro_panel.cpp
         src/developer/hydro_panel.h
+        src/developer/hydro_view.cpp
+        src/developer/hydro_view.h
         src/developer/dev_works_panel.cpp
         src/developer/dev_works_panel.h
         src/developer/orbit_camera.cpp
@@ -401,6 +403,9 @@ target_sources(
         src/maps/planet_map.h
         src/maps/world_map.cpp
         src/maps/world_map.h
+        src/maps/map_caption.h
+        src/maps/water_map_layer.cpp
+        src/maps/water_map_layer.h
 
         src/placement/place_hand.cpp
         src/placement/place_hand.h

@@ -116,7 +116,9 @@ func reading(pt: Vector2,scope: String) -> Dictionary:
 	report.map_samples+=1
 	check(delta<=1.e-6 and q.bed==r.bed_m and q.wet==r.mapped and q.source_calendar_day==r.source_calendar_day and
 		q.current_speed_m_s==r.current_speed_m_s and r.dynamic_scope==scope and q.dynamic_scope==scope and
-		"床高" in r.label and "流速" in r.label and "历日" in r.label,"地图点查分歧 "+scope)
+		"床高" not in r.label and "流速" not in r.label and "历日" not in r.label and
+		"窗内精细" not in r.label and "窗外宏观" not in r.label and
+		(not q.wet or "水深" in r.label),"地图点查分歧 "+scope)
 	return q
 
 
@@ -242,7 +244,8 @@ func write_stage(review: Node) -> void:
 	check(built.dam_count==1 and built.rebuilt_tiles>0 and built.current_m3==steady.current_m3,"筑坝库存改变或没有局部更新")
 	await open_map()
 	var first:=atlas.get_dynamic_water_map_stats()
-	check(first.bed_version==built.bed_version and first.work_markers==2,"坝与源标记未刷新")
+	check(first.bed_version==built.bed_version and first.work_markers==0 and
+		first.static_cached_tiles>=natural.static_cached_tiles and built.body_water_revision==0,"玩家地图叠层、静态缓存或床面版本异常")
 	await advance_time(16)
 	var closed:=await map_settled()
 	report.map_closed=closed

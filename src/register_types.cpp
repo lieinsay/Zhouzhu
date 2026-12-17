@@ -10,6 +10,7 @@
 #include "construction/build_panel.h"
 #include "developer/dev_tools.h"
 #include "developer/hydro_panel.h"
+#include "developer/hydro_view.h"
 #include "interaction/expedition.h"
 #include "planet/far_groups.h"
 #include "farming/farm.h"
@@ -107,6 +108,7 @@ void initialize_zhouzhu_module(ModuleInitializationLevel p_level) {
     GDREGISTER_CLASS(Expedition);
     GDREGISTER_CLASS(PlanetScene);
     GDREGISTER_CLASS(HydroPanel);
+    GDREGISTER_CLASS(HydroView);
     GDREGISTER_CLASS(DevTools);
     GDREGISTER_CLASS(Atmosphere);
     GDREGISTER_CLASS(PlanetView);

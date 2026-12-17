@@ -184,6 +184,7 @@ void HydroPanel::build(DevTools *tools) {
     auto *window=row(controls);
     follow=button(window,"Follow",String(U"自动跟随"),Callable(this,"toggle_follow"));
     button(window,"MoveWindow",String(U"活跃窗移到当前位置"),Callable(this,"move_window"));
+    button(controls,"GlobalFlow",String(U"全局水流图（F10）"),Callable(tools,"set_hydro_view_open").bind(true));
     auto *files=row(controls);
     button(files,"SaveWater",String(U"保存水情"),Callable(this,"water_file").bind(0));
     button(files,"LoadWater",String(U"读档恢复"),Callable(this,"water_file").bind(1));

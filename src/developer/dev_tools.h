@@ -15,6 +15,7 @@
 
 class Atmosphere;
 class HydroPanel;
+class HydroView;
 class Player;
 class PlanetMap;
 
@@ -49,6 +50,8 @@ class DevTools : public godot::Node {
     bool blocked_before_weather = false;
     HydroPanel *hydro_panel = nullptr;
     bool blocked_before_hydro = false;
+    godot::ObjectID hydro_view_id;
+    bool blocked_before_view=false;
     double physical_fast_rate = 10.0;
     godot::String weather_kind; // 覆盖成什么天气（id）；空 = 自动
     double weather_temp = 0.0; // 气温偏移
@@ -141,7 +144,10 @@ public:
     void switch_to_index(int p_index);
     void switch_to(const godot::String &p_path);
     bool is_menu_open() const { return menu_open; }
-    bool has_input_overlay() const { return menu_open || planet_open || weather_open || is_hydro_open(); }
+    bool has_input_overlay() const { return menu_open || planet_open || weather_open || is_hydro_open() || is_hydro_view_open(); }
+    HydroView *get_hydro_view() const;
+    bool is_hydro_view_open() const;
+    void set_hydro_view_open(bool open);
     bool is_hydro_open() const;
     void set_hydro_open(bool open);
     HydroPanel *get_hydro_panel() const { return hydro_panel; }

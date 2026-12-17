@@ -1,4 +1,5 @@
 #include "world_map.h"
+#include "map_caption.h"
 
 #include <algorithm>
 #include <cmath>
@@ -187,7 +188,7 @@ SurveyedIslands WorldMap::surveyed_islands(const Dictionary &p_info, const Water
 void WorldMap::setup(const WorldGrid &p_grid, const Dictionary &p_info, const WaterSources &sources,
         const WorldTerrain *p_body_terrain, ObjectID p_host_id, const MapBackground *p_background) {
     ++body_map_revision; ++body_land_revision;
-    dynamic=DynamicLayer{};
+    dynamic.clear();
     if (body_map_jobs) {
         body_map_jobs->cancel_kind(JobKind::TILE);
         body_map_jobs->cancel_kind(JobKind::RIVER);
@@ -367,15 +368,29 @@ Dictionary WorldMap::get_water_reading(double x,double z) const {
         if ((bool(q.get("dynamic_water",false)) || host->dynamic_water_island()==island) &&
                 q.has("depth") && q.has("current_speed_m_s")) {
             result=q.duplicate();
+            // 首窗仍在预热时宿主只返回天然读数，也提供完整的地图字段。
+            result["dynamic_water"]=q.get("dynamic_water",false);
+            result["dynamic_scope"]=q.get("dynamic_scope","natural");
             result["bed_m"]=q["bed"];
             result["depth_m"]=q["depth"];
             result["mapped"]=q["wet"];
             result["lake_id"]=q.get("lake_id",-1);
-            const String scope=q.get("dynamic_scope","natural");
-            const String label=scope=="fine"?String(U"窗内精细"):scope=="macro"?String(U"窗外宏观"):String(U"天然水情");
-            result["label"]=vformat(String(U"%s · %s · 床高 %.2f m · 水深 %.3f m · 流速 %.2f m/s · 历日 %.6f"),
-                label,bool(q["wet"])?String(U"湿面"):String(U"露地"),q["bed"],q["depth"],q["current_speed_m_s"],
-                q["source_calendar_day"]);
+            bool lake=bool(q.get("lake",false));
+            bool river=bool(q.get("stream",false));
+            if (bool(q.get("dynamic_water",false)) && body_terrain) {
+                if (const auto body=body_terrain->get_island_body_at(host->dynamic_water_island())) {
+                    const auto sf=body->body->sample_surface(x,z);
+                    // 地形里的候选湖盆可能覆盖过水河道，沿用天然地理层的连通判定。
+                    const auto natural=island_body_water_at(*body,x,z,sf,sf.ground_y);
+                    lake=natural.lake>=0;
+                    river=sf.reach_id>=0;
+                    if (lake && bool(q["wet"])) result["lake_id"]=natural.lake;
+                }
+            }
+            const String kind=lake ? String(U"湖盆蓄水") : river ? String(U"河道流水") :
+                double(q["depth"])<1. ? String(U"漫滩浅水") : String(U"地表蓄水");
+            result["label"]=bool(q["wet"]) ? vformat(String(U"%s · 水深 %.2f m"),kind,q["depth"]) :
+                    String(U"当刻露地");
             return result;
         }
     }
@@ -431,123 +446,56 @@ Dictionary WorldMap::get_water_reading(double x,double z) const {
 void WorldMap::refresh_dynamic_layer() {
     if (!is_visible_in_tree()) return;
     const auto *world=Object::cast_to<GroupWorld>(ObjectDB::get_instance(host_id));
-    const auto frame=world ? world->water_frame() : nullptr;
-    if (!frame || !frame->error.empty()) {
-        if (!dynamic.pages.empty()) { dynamic=DynamicLayer{}; queue_redraw(); }
-        return;
-    }
-    auto &layer=dynamic;
-    const auto &s=*frame;
-    const uint64_t now=Time::get_singleton()->get_ticks_usec();
-    const bool changed=layer.force || layer.window!=s.window_id || layer.bed!=s.bed_version ||
-                       layer.works!=s.works_revision;
-    if (!changed && (layer.revision==s.revision || now-layer.last_usec<300000)) return;
-    auto previous=std::move(layer.pages);
-    layer.pages.clear();
-    layer.wet_fine=layer.wet_macro=0;
-    layer.west=s.grid.west_m;
-    layer.north=s.grid.north_m;
-    layer.revision=s.revision;
-    layer.works=s.works_revision;
-    layer.window=s.window_id;
-    layer.bed=s.bed_version;
-    layer.last_usec=now;
-    layer.force=false;
-    ++layer.refreshes;
-    for (auto key:s.macro.keys()) {
-        const auto id=RiverChunkKey{key.tx,key.tz}.packed();
-        // 宏观页按 32 m 采样，有精细覆盖时把相应的宏观格逐个换为 16×16 细格。
-        const bool fine=key.west()+512>layer.west && key.west()<layer.west+512 &&
-                        key.north()+512>layer.north && key.north()<layer.north+512;
-        const int side=fine?256:16,scale=side/16;
-        PackedByteArray bytes;
-        bytes.resize(side*side*4);
-        bytes.fill(0);
-        auto *pixels=bytes.ptrw();
-        auto paint=[&](int i,int j,double h) {
-            const double t=h/(h+2.0);
-            auto *rgba=pixels+4*(j*side+i);
-            rgba[0]=uint8_t(50-19*t);
-            rgba[1]=uint8_t(216-91*t);
-            rgba[2]=uint8_t(216+25*t);
-            rgba[3]=245;
-        };
-        for (int j=0;j<16;++j) for (int i=0;i<16;++i) {
-            const double x=key.west()+32*i,z=key.north()+32*j;
-            const int k=s.index_at(x+1,z+1);
-            if (k>=0) {
-                for (int r=0;r<16;++r) for (int c=0;c<16;++c) {
-                    const double h=s.depth_m[k+r*256+c];
-                    if (h<ISLAND_BODY_WET_DEPTH_M) continue;
-                    ++layer.wet_fine;
-                    paint(i*16+c,j*16+r,h);
-                }
-            } else {
-                const auto q=s.macro.read(x+16,z+16);
-                if (!q || q->depth_m<ISLAND_BODY_WET_DEPTH_M) continue;
-                ++layer.wet_macro;
-                for (int r=0;r<scale;++r) for (int c=0;c<scale;++c) paint(i*scale+c,j*scale+r,q->depth_m);
-            }
-        }
-        auto image=Image::create_from_data(side,side,false,Image::FORMAT_RGBA8,bytes);
-        auto &page=layer.pages[id];
-        page.x=key.west(); page.z=key.north();
-        page.pixels=bytes;
-        auto it=previous.find(id);
-        if (it!=previous.end() && it->second.texture.is_valid() && it->second.texture->get_width()==side) {
-            const auto *last=it->second.pixels.ptr();
-            for (int k=3;k<side*side*4;k+=4) {
-                layer.newly_wet+=!last[k] && pixels[k];
-                layer.newly_dry+=last[k] && !pixels[k];
-            }
-            page.texture=it->second.texture;
-            page.texture->update(image);
-        } else page.texture=ImageTexture::create_from_image(image);
-    }
-    layer.marks.clear();
-    if (const auto works=s.macro.works()) {
-        for (const auto &[id,p]:works->sources) layer.marks.push_back({p.x,p.z,p.yaw_rad,0,p.flow_m3s<0,false});
-        for (const auto &[id,d]:works->dams) layer.marks.push_back({d.x,d.z,d.yaw_rad,d.length_m,false,true});
-    }
-    queue_redraw();
+    if (dynamic.refresh(world ? world->water_frame() : nullptr)) queue_redraw();
 }
 
 void WorldMap::draw_dynamic_layer() {
-    if (dynamic.pages.empty()) return;
-    const auto bounds=[&](double x,double z) {
+    const auto &fine=dynamic.patch();
+    if (fine.texture.is_null()) return;
+    const auto rect=[&](double x,double z,double width,double height) {
         const auto a=world_to_screen(x,z);
-        return Rect2(a,world_to_screen(x+512,z+512)-a);
+        return Rect2(a,world_to_screen(x+width,z+height)-a);
     };
-    for (const auto &[id,page]:dynamic.pages)
-        draw_texture_rect(page.texture,bounds(page.x,page.z),false);
-    draw_rect(bounds(dynamic.west,dynamic.north),Color(0.72f,1.f,0.94f,0.8f),false,1.5f);
-    for (const auto &m:dynamic.marks) {
-        if (m.dam) {
-            const double x=std::cos(m.yaw)*m.length/2,z=std::sin(m.yaw)*m.length/2;
-            draw_line(world_to_screen(m.x-x,m.z-z),world_to_screen(m.x+x,m.z+z),Color(1,0.74f,0.28f),3.f);
-        } else draw_circle(world_to_screen(m.x,m.z),4.f,m.pump?Color(1,0.46f,0.4f):Color(0.38f,1,0.86f));
+    const Rect2 viewport(Vector2(),get_size());
+    for (const auto &[id,page]:dynamic.pages()) {
+        const auto area=rect(page.x,page.z,512,512);
+        if (!viewport.intersects(area)) continue;
+        const double left=std::max(page.x,fine.x),right=std::min(page.x+512,fine.x+512);
+        const double top=std::max(page.z,fine.z),bottom=std::min(page.z+512,fine.z+512);
+        if (left>=right || top>=bottom) {
+            draw_texture_rect(page.texture,area,false);
+            continue;
+        }
+        // 细窗内只画 2 m 页，绝不让旧宏观湿格从退水后的透明处透出。
+        const auto strip=[&](double x,double z,double w,double h) {
+            if (w<=0 || h<=0) return;
+            const auto u=page.texture->get_width()/512.;
+            const Rect2 src(real_t((x-page.x)*u),real_t((z-page.z)*u),real_t(w*u),real_t(h*u));
+            draw_texture_rect_region(page.texture,rect(x,z,w,h),src,Color(1,1,1),false,false);
+        };
+        strip(page.x,page.z,512,top-page.z);
+        strip(page.x,bottom,512,page.z+512-bottom);
+        strip(page.x,top,left-page.x,bottom-top);
+        strip(right,top,page.x+512-right,bottom-top);
     }
+    draw_texture_rect(fine.texture,rect(fine.x,fine.z,512,512),false);
 }
 
 Dictionary WorldMap::get_dynamic_water_map_stats() const {
-    Dictionary d;
+    auto d=dynamic.stats();
     int skipped=0;
-    for (auto &[id,mesh]:body_water_shapes) if (mesh.is_valid() && dynamic.pages.count(id)) ++skipped;
-    d["refreshes"]=int64_t(dynamic.refreshes);
-    d["covered_tiles"]=int64_t(dynamic.pages.size());
+    for (const auto &[id,mesh]:body_water_shapes)
+        if (mesh.is_valid() && dynamic.pages().count(id)) ++skipped;
     d["skipped_static_tiles"]=skipped;
     d["static_cached_tiles"]=int64_t(body_water_shapes.size());
     d["body_map_revision"]=int64_t(body_map_revision);
-    d["dynamic_revision"]=int64_t(dynamic.revision);
-    d["window_id"]=int64_t(dynamic.window);
-    d["bed_version"]=int64_t(dynamic.bed);
-    d["works_revision"]=int64_t(dynamic.works);
-    d["fine_wet_cells"]=dynamic.wet_fine;
-    d["macro_wet_cells"]=dynamic.wet_macro;
-    d["wet_transitions"]=int64_t(dynamic.newly_wet);
-    d["dry_transitions"]=int64_t(dynamic.newly_dry);
-    d["work_markers"]=int64_t(dynamic.marks.size());
-    d["min_interval_s"]=0.3;
+    d["work_markers"]=0;
+    d["window_outline"]=false;
+    d["hover_rect"]=hover_rect;
+    d["hover_width"]=hover_rect.size.x;
+    d["hover_longest"]=hover_longest;
+    d["hover_lines"]=hover_lines;
+    d["hover_text"]=hover_text;
     return d;
 }
 
@@ -662,11 +610,12 @@ void WorldMap::_gui_input(const Ref<InputEvent> &p_event) {
 
 void WorldMap::_notification(int p_what) {
     if (p_what==NOTIFICATION_EXIT_TREE) {
+        dynamic.clear();
         stop_body_map_jobs();
         return;
     }
     if (p_what == NOTIFICATION_VISIBILITY_CHANGED && !is_visible_in_tree()) {
-        dynamic.force=true;
+        dynamic.suspend();
         water_shapes.clear();
         water_sources.clear();
         if (body_map_jobs) body_map_jobs->cancel_kind(JobKind::RIVER);
@@ -688,8 +637,9 @@ void WorldMap::_notification(int p_what) {
     }
     const Ref<Font> font = get_theme_default_font();
     auto text = [&](const Vector2 &p_at, const String &p_text, int p_size, const Color &p_color, HorizontalAlignment p_align = HORIZONTAL_ALIGNMENT_LEFT) {
-        const real_t width = p_align == HORIZONTAL_ALIGNMENT_LEFT ? -1 : 600;
-        const Vector2 at = p_align == HORIZONTAL_ALIGNMENT_CENTER ? p_at - Vector2(300, 0) : p_at;
+        const real_t width=p_align==HORIZONTAL_ALIGNMENT_CENTER ?
+                std::ceil(font->get_string_size(p_text,HORIZONTAL_ALIGNMENT_LEFT,-1,p_size).x)+2.f : -1.f;
+        const Vector2 at=p_align==HORIZONTAL_ALIGNMENT_CENTER ? p_at-Vector2(width*.5f,0) : p_at;
         draw_string_outline(font, at, p_text, p_align, width, p_size, 4, OUTLINE);
         draw_string(font, at, p_text, p_align, width, p_size, p_color);
     };
@@ -707,7 +657,7 @@ void WorldMap::_notification(int p_what) {
         for (const auto &entry : water_shapes)
             if (entry.second.is_valid()) draw_mesh(entry.second,Ref<Texture2D>(),transform);
         for (const auto &entry : body_water_shapes)
-            if (!dynamic.pages.count(entry.first) && entry.second.is_valid()) draw_mesh(entry.second,Ref<Texture2D>(),transform);
+            if (!dynamic.pages().count(entry.first) && entry.second.is_valid()) draw_mesh(entry.second,Ref<Texture2D>(),transform);
         draw_dynamic_layer();
     }
 
@@ -893,7 +843,19 @@ void WorldMap::_notification(int p_what) {
         if (!picked.is_empty()) {
             line += String(U" · ") + picked;
         }
-        text(Vector2(size.x * 0.5f, size.y - 30), line, 18, TEXT, HORIZONTAL_ALIGNMENT_CENTER);
+        const float left=bar_at.x+bar_px+24;
+        const MapCaption caption(font,line,size.x-left-24,18);
+        hover_text=line;
+        hover_lines=int(caption.lines.size());
+        hover_longest=caption.longest;
+        const float pitch=std::ceil(font->get_height(caption.size))+3.f;
+        hover_rect=Rect2(left,size.y-14-hover_lines*pitch,caption.width,hover_lines*pitch);
+        auto at=hover_rect.position+Vector2(0,font->get_ascent(caption.size));
+        draw_rect(hover_rect.grow(5),Color(.035f,.053f,.074f,.86f));
+        for (const auto &part:caption.lines) {
+            draw_string(font,at,part,HORIZONTAL_ALIGNMENT_CENTER,caption.width,caption.size,TEXT);
+            at.y+=pitch;
+        }
     }
 }
 

@@ -426,6 +426,7 @@ public:
     bool set_dynamic_water_center(double x, double z);
     godot::Dictionary get_dynamic_water_stats() const;
     godot::Dictionary get_dynamic_water_cell(int column, int row) const;
+    double get_dynamic_water_natural_bed_at(double x,double z) const;
     int64_t add_dynamic_water_source(const godot::Dictionary &params);
     bool update_dynamic_water_source(int64_t id, const godot::Dictionary &params);
     bool remove_dynamic_water_source(int64_t id);
