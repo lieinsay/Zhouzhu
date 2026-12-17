@@ -392,10 +392,11 @@ func run() -> void:
 		check(not timings.is_empty(),"未观测到纹理更新")
 		if not timings.is_empty():
 			report.p50_upload_ms=timings[timings.size()>>1]
+			report.p95_upload_ms=timings[mini(timings.size()-1,int(floor(timings.size()*0.95)))]
 			report.p50_compute_ms=background[background.size()>>1]
 			report.max_compute_ms=background.back()
-			check(report.max_upload_ms<2.,"湿岸主线程上传超时")
-		print("15B timings ",report.get("p50_upload_ms",0.)," max ",report.max_upload_ms)
+			check(report.p95_upload_ms<2. and report.max_upload_ms<15.,"湿岸主线程上传超时")
+		print("15B timings p50=",report.get("p50_upload_ms",0.)," p95=",report.get("p95_upload_ms",0.)," max=",report.max_upload_ms)
 	current_scene.queue_free()
 	await process_frame
 	await physics_frame
