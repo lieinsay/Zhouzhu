@@ -3,8 +3,11 @@
 #include "terrain/dynamic_water_runtime.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstring>
 #include <godot_cpp/classes/array_mesh.hpp>
+#include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/shader.hpp>
@@ -129,7 +132,63 @@ void GroupWorld::set_static_water_clip(const Vector4 &clip) {
     for (const auto &entry:river_nodes) clip_river_node(entry.second);
 }
 
+void GroupWorld::upload_wet_shore() {
+    const auto start=std::chrono::steady_clock::now();
+    const Ref<ShaderMaterial> material=ground_material;
+    if (material.is_null()) return;
+    const auto &s=dynamic_frame->shore;
+    constexpr int side=swe::WetShore::side;
+    constexpr double span=side*swe::WetShore::cell_m;
+    // Image 持有上次的字节数组。轮换写另一块避免每步触发写时复制。
+    // 同一组量化结果仍随帧换框与更新版本，但无需重复提交纹理。
+    const bool changed=wet_texture.is_null() ||
+        std::memcmp(wet_bytes[wet_front].ptr(),s.rg.data(),s.rg.size())!=0;
+    if (changed) {
+        wet_front=1-wet_front;
+        auto &bytes=wet_bytes[wet_front];
+        if (bytes.size()!=int64_t(s.rg.size())) bytes.resize(int64_t(s.rg.size()));
+        std::memcpy(bytes.ptrw(),s.rg.data(),s.rg.size());
+        if (wet_texture.is_null()) {
+            wet_image=Image::create_from_data(side,side,false,Image::FORMAT_RG8,bytes);
+            wet_texture=ImageTexture::create_from_image(wet_image);
+            material->set_shader_parameter("dynamic_wet_shore",wet_texture);
+        } else {
+            wet_image->set_data(side,side,false,Image::FORMAT_RG8,bytes);
+            wet_texture->update(wet_image);
+        }
+    }
+    const Vector4 rect(real_t(s.west),real_t(s.north),real_t(s.west+span),real_t(s.north+span));
+    if (wet_rect!=rect) {
+        wet_rect=rect;
+        material->set_shader_parameter("dynamic_wet_rect",rect);
+    }
+    wet_revision=dynamic_frame->revision;
+    wet_upload_ms=changed ? std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count() : 0.;
+    wet_max_upload_ms=std::max(wet_max_upload_ms,wet_upload_ms);
+}
+
+Dictionary GroupWorld::get_dynamic_wet_shore_at(double x,double z) const {
+    Dictionary out;
+    if (!wet_revision || !dynamic_frame || wet_revision!=dynamic_frame->revision) return out;
+    const int k=dynamic_frame->index_at(x,z);
+    if (k<0) return out;
+    const auto &s=dynamic_frame->shore;
+    const double distance=std::min({x-wet_rect.x,z-wet_rect.y,wet_rect.z-x,wet_rect.w-z});
+    const double t=std::clamp(distance/16.,0.,1.);
+    out["revision"]=int64_t(wet_revision);
+    out["target"]=s.target[k];
+    out["moisture"]=s.moisture[k];
+    out["depth_m"]=dynamic_frame->depth_m[k];
+    out["receding"]=s.moisture[k]>s.target[k];
+    // 实际发往地皮的 RG8 双线性读数。边缘混合和像素级噪声分别在着色器中应用。
+    out["wet_bank"]=s.sample(x,z);
+    out["submerged"]=s.sample(x,z,1);
+    out["blend"]=t*t*(3.-2.*t);
+    return out;
+}
+
 void GroupWorld::refresh_dynamic_water_view(const swe::WaterWorks &works) {
+    upload_wet_shore();
     const auto &frame=*dynamic_frame;
     auto &draw=dynamic_draw;
     if (!draw.water_material.is_valid()) {
@@ -165,7 +224,20 @@ void GroupWorld::refresh_dynamic_water_view(const swe::WaterWorks &works) {
     set_static_water_clip(Vector4(origin.x,origin.z,origin.x+512.f,origin.z+512.f));
 }
 
-void GroupWorld::clear_dynamic_water_view() {
+void GroupWorld::clear_dynamic_water_view(bool keep_shore) {
+    if (!keep_shore && wet_texture.is_valid()) {
+        const Ref<ShaderMaterial> material=ground_material;
+        wet_rect=Vector4(0,0,-1,-1);
+        if (material.is_valid()) {
+            material->set_shader_parameter("dynamic_wet_rect",wet_rect);
+            material->set_shader_parameter("dynamic_wet_shore",Variant());
+        }
+        wet_texture.unref();
+        wet_image.unref();
+        for (auto &bytes:wet_bytes) bytes.clear();
+        wet_revision=0;
+        wet_upload_ms=wet_max_upload_ms=0;
+    }
     auto &draw=dynamic_draw;
     set_static_water_clip(Vector4(0,0,-1,-1));
     release_view(draw.water);

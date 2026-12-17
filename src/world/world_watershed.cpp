@@ -617,7 +617,7 @@ bool GroupWorld::stage_water_state(swe::DynamicWaterState state,double absence) 
     candidate->set_steady_cache(dynamic_steady_enabled,entry.hydro_version);
     const bool follow=state.follow;
     if (!candidate->resume_macro(std::move(state),water_identity(w,id),absence,dynamic_window,
-                                 dynamic_frame?dynamic_frame->revision:0)) {
+                                 dynamic_frame?dynamic_frame->revision:0,dynamic_frame)) {
         dynamic_storage_error=String::utf8(candidate->last_work_error().c_str());
         return false;
     }
@@ -746,7 +746,8 @@ bool GroupWorld::set_dynamic_water_center(double x, double z) try {
     dynamic_anchor=Vector2(focus.x,focus.z);
     dynamic_anchor_valid=bool(dynamic_frame);
     dynamic_moved_at=0;
-    if (dynamic_draw.window && dynamic_draw.window!=dynamic_window) clear_dynamic_water_view();
+    // 预读期间重叠地面继续用已接受的湿痕，候选帧就绪再一起换框。
+    if (dynamic_draw.window && dynamic_draw.window!=dynamic_window) clear_dynamic_water_view(true);
     dynamic_wall_usec = Time::get_singleton()->get_ticks_usec();
     return dynamic_window != 0;
 } catch (const std::exception &e) {
@@ -841,6 +842,14 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["save_path"]=get_dynamic_water_slot();
     d["catchup_s"]=dynamic_absence;
     d["body_water_revision"] = int64_t(body_water_revision);
+    d["wet_shore_enabled"]=wet_texture.is_valid();
+    d["wet_shore_revision"]=int64_t(wet_revision);
+    d["wet_shore_wet_cells"]=wet_revision ? dynamic_frame->shore.wet_cells : 0;
+    d["wet_shore_receding_cells"]=wet_revision ? dynamic_frame->shore.receding_cells : 0;
+    d["wet_shore_compute_ms"]=wet_revision ? dynamic_frame->shore.compute_ms : 0.;
+    d["wet_shore_upload_ms"]=wet_upload_ms;
+    d["wet_shore_max_upload_ms"]=wet_max_upload_ms;
+    d["dynamic_wet_rect"]=wet_rect;
     d["requested_window"] = int64_t(dynamic_window);
     d["island"] = dynamic_island;
     d["last_work_error"] = dynamic_work_error;

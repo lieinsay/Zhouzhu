@@ -160,7 +160,7 @@ bool DynamicWaterRuntime::wake_steady() {
 }
 
 uint64_t DynamicWaterRuntime::resume_macro(DynamicWaterState state,const WaterIdentity &expected,double elapsed,
-                                           uint64_t window,uint64_t revision) try {
+                                           uint64_t window,uint64_t revision,Snapshot accepted) try {
     validate_water_state(state,expected);
     const auto &id=input_->identity();
     if (id.seed!=expected.seed || id.node!=expected.node || id.island!=expected.island ||
@@ -175,6 +175,11 @@ uint64_t DynamicWaterRuntime::resume_macro(DynamicWaterState state,const WaterId
     resume_identity_=expected;
     absence_=elapsed;
     resume_revision_=revision;
+    // 仅同刻重载可借用仍显示着的湿痕。重建 Solver 后还须逐格核对床面与水柱。
+    if (accepted && elapsed==0 && accepted->window_id==window && accepted->revision==revision && accepted->error.empty() &&
+        accepted->sim_time_s==state.budget.elapsed_s && accepted->works_revision==state.works.revision &&
+        accepted->grid.west_m==west_ && accepted->grid.north_m==north_)
+        relocate_from_=std::move(accepted);
     resume_=std::make_shared<const DynamicWaterState>(std::move(state));
     pristine_=false;
     requested_=window+1;
@@ -468,6 +473,13 @@ void DynamicWaterRuntime::run() try {
         auto &buffer = buffers[revision%2];
         if (!buffer || buffer.use_count()!=1) buffer = std::make_shared<DynamicWaterSnapshot>();
         capture(*buffer,water,generation,start,*works,natural);
+        // 只把已接受的光学记忆接给同态读档。ZHWS 的分区归并再展开存在双精度舍入。
+        // 跨时刻、离岛补算、新进程或水柱不同的读档一律由恢复水场重新初始化。
+        const auto &prior=from ? from : last;
+        const bool inherit=prior && (!resume || (prior->bed_y==buffer->bed_y && prior->land==buffer->land &&
+            std::equal(prior->depth_m.begin(),prior->depth_m.end(),buffer->depth_m.begin(),buffer->depth_m.end(),
+                       [](double before,double after){return std::abs(before-after)<=1.e-12;})));
+        buffer->shore.update(*buffer,inherit ? &prior->shore : nullptr,step.dt,water.fine()->bed());
         lock.lock();
         if (stopping_) return;
         if (requested_!=generation || works_!=works || (step.dt>0.0 && epoch_!=epoch)) {

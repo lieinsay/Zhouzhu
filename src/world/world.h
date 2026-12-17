@@ -16,6 +16,7 @@ namespace godot {class CollisionShape3D; class MeshInstance3D;}
 #include <godot_cpp/classes/standard_material3d.hpp>
 #include <godot_cpp/classes/static_body3d.hpp>
 #include <godot_cpp/variant/dictionary.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
@@ -173,8 +174,16 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
         godot::Vector4 clip{0,0,-1,-1};
         uint64_t window=0, works_revision=0, bed_version=0;
     } dynamic_draw;
+    godot::Ref<godot::ImageTexture> wet_texture;
+    godot::Ref<godot::Image> wet_image;
+    godot::PackedByteArray wet_bytes[2];
+    int wet_front=0;
+    godot::Vector4 wet_rect{0,0,-1,-1};
+    uint64_t wet_revision=0;
+    double wet_upload_ms=0, wet_max_upload_ms=0;
+    void upload_wet_shore();
     void refresh_dynamic_water_view(const swe::WaterWorks &works);
-    void clear_dynamic_water_view();
+    void clear_dynamic_water_view(bool keep_shore=false);
     void set_static_water_clip(const godot::Vector4 &clip);
     void clip_river_node(godot::Node3D *view) const;
     bool dynamic_source(int island) const;
@@ -397,6 +406,7 @@ public:
     // 有则 { distance, bankfull_width, bankfull_depth, floodplain, level, depth, width, flow, wet, bed, acc_km2 }
     double get_runoff() const { return runoff; }
     godot::Dictionary get_river_at(double p_x, double p_z) const;
+    godot::Dictionary get_dynamic_wet_shore_at(double x,double z) const;
     bool has_dynamic_water() const { return dynamic_water || dynamic_candidate; }
     std::shared_ptr<const swe::DynamicWaterSnapshot> water_frame() const { return dynamic_frame; }
     int dynamic_water_island() const { return dynamic_island; }

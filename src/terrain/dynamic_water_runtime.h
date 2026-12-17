@@ -2,6 +2,7 @@
 
 #include "dynamic_water_state.h"
 #include "steady_water.h"
+#include "wet_shore.h"
 #include "skyisle/island/hydro_input.hpp"
 
 #include <chrono>
@@ -24,6 +25,7 @@ struct DynamicWaterSnapshot {
     Grid grid;
     std::vector<double> natural_bed_y, bed_y, depth_m, vx_m_s, vz_m_s;
     std::vector<uint8_t> land;
+    WetShore shore;
     MacroBudget island;
     MacroFrame macro;
     bool macro_coupled = false, waiting_for_tiles = false, macro_cache_pressure = false;
@@ -63,7 +65,7 @@ public:
     bool wake_steady();
     // 只在尚未启动首窗的候选运行时调用。验证、纯宏观补算和激活全部在工作线程完成。
     uint64_t resume_macro(DynamicWaterState state,const WaterIdentity &expected,double elapsed_s,
-                          uint64_t previous_window,uint64_t previous_revision);
+                          uint64_t previous_window,uint64_t previous_revision,Snapshot accepted = {});
     bool set_target_rate(double rate);
     void set_paused(bool paused);
     void request_advance_wall_dt(double wall_dt_s);

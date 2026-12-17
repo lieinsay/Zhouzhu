@@ -24,6 +24,9 @@ uniform vec3 autumn_leaf : source_color = vec3(0.60, 0.38, 0.17);
 uniform vec3 bare_wood : source_color = vec3(0.37, 0.32, 0.27);
 uniform vec3 spring_leaf : source_color = vec3(0.40, 0.58, 0.24);
 uniform vec3 snow_color : source_color = vec3(0.93, 0.95, 0.98);
+// 线性数据，格心在半个纹素处。R 保留退水湿痕，G 仅跟随当前水柱。
+uniform sampler2D dynamic_wet_shore : filter_linear, repeat_disable;
+uniform vec4 dynamic_wet_rect = vec4(0.0, 0.0, -1.0, -1.0);
 
 varying vec3 v_world;
 varying vec3 v_group; // 这一群的平面坐标（碎斑按它取：邻群摆了刚体变换，换锚前后花样不变）
@@ -140,6 +143,7 @@ void fragment() {
 	vec3 relief = vec3(0.0);
 	vec2 shore_pixel = fwidth(v_world.xz);
 	float wet_bank = 0.0;
+	float submerged = 0.0;
 	if (v_bank.y >= 1.0 - 0.0001) {
 		float grain = clamp(v_bank.y - 1.0, 0.0, 1.0);
 		float exposure = v_bank.x;
@@ -150,6 +154,18 @@ void fragment() {
 			contact += 0.04 * span * shore_contact_noise(v_world.xz, max(shore_pixel.x, shore_pixel.y));
 		}
 		wet_bank = smoothstep(-0.45, -0.15, contact);
+		vec2 inside = min(p - dynamic_wet_rect.xy, dynamic_wet_rect.zw - p);
+		float margin = min(inside.x, inside.y);
+		if (margin > 0.0) {
+			vec2 uv = (p - dynamic_wet_rect.xy) / (dynamic_wet_rect.zw - dynamic_wet_rect.xy);
+			vec2 shore = textureLod(dynamic_wet_shore, uv, 0.0).rg;
+			float blend = smoothstep(0.0, 16.0, margin);
+			// 在干湿过渡中保留细砾噪声，纯干、满湿两端不受扰动。
+			float detail = 0.16 * shore.r * (1.0 - shore.r);
+			float bank = shore.r + detail * shore_contact_noise(v_world.xz, max(shore_pixel.x, shore_pixel.y));
+			wet_bank = mix(wet_bank, bank, blend);
+			submerged = shore.g * blend;
+		}
 		// 河漫滩主斑、草簇与砾堆用交错方向，退远后按像素足迹逐级归回均值。
 		vec2 q = mat2(vec2(0.8, 0.6), vec2(-0.6, 0.8)) * p;
 		float large = wx_value(p / 25.0);
@@ -238,6 +254,7 @@ void fragment() {
 	float spec = mix(0.33, 0.42, max(wet, damp));
 	if (v_hydro.x > 0.0 && cover < 1.0 && up.y > 0.99904822 && pixel < 0.60) {
 		float depth = puddle_depth(p, up, v_hydro.x, pixel) * (1.0 - cover);
+		depth *= 1.0 - submerged;
 		// 先润湿颗粒，再形成连续水膜。按像素足迹拉宽外圈，消退时镜面先于潮泥消失。
 		float mud = smoothstep(0.0, 0.015 + min(0.012, pixel * 0.06), depth);
 		// 剩余蓄水不足一圈时颗粒间只有吸附水，低掠角也不再像连续亮膜。

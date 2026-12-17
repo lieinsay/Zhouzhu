@@ -208,6 +208,7 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_dock_position", "index"), &GroupWorld::get_dock_position);
     ClassDB::bind_method(D_METHOD("get_runoff"), &GroupWorld::get_runoff);
     ClassDB::bind_method(D_METHOD("get_river_at", "x", "z"), &GroupWorld::get_river_at);
+    ClassDB::bind_method(D_METHOD("get_dynamic_wet_shore_at", "x", "z"), &GroupWorld::get_dynamic_wet_shore_at);
     ClassDB::bind_method(D_METHOD("has_dynamic_water"), &GroupWorld::has_dynamic_water);
     ClassDB::bind_method(D_METHOD("set_dynamic_water_center", "x", "z"), &GroupWorld::set_dynamic_water_center);
     ClassDB::bind_method(D_METHOD("get_dynamic_water_stats"), &GroupWorld::get_dynamic_water_stats);
@@ -461,6 +462,7 @@ void GroupWorld::install() {
         Ref<ShaderMaterial> m;
         m.instantiate();
         m->set_shader(ground_shader);
+        m->set_shader_parameter("dynamic_wet_rect",Vector4(0,0,-1,-1));
         for (const char *key : {"stone","soil","grass","gravel","litter"}) ArtSurface::configure(m,String("ground_")+String(key),String("material.")+String(key));
         ground_material = m;
     } else {
