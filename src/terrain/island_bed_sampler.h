@@ -5,14 +5,17 @@
 #include <string_view>
 
 namespace skyisle::island { class IslandBody3D; }
+class MacroTerrainEdits;
 
 namespace swe {
 
 // 只读岛体。解析后持有底档及其按需解码页，允许同时采样不同位置。
 class IslandBedSampler final : public DynamicBedSampler {
 public:
-    IslandBedSampler(std::string_view bytes, int node, int island);
-    IslandBedSampler(std::shared_ptr<const skyisle::island::IslandBody3D> body, uint64_t version);
+    IslandBedSampler(std::string_view bytes, int node, int island,
+                     std::shared_ptr<const MacroTerrainEdits> edits = {});
+    IslandBedSampler(std::shared_ptr<const skyisle::island::IslandBody3D> body, uint64_t version,
+                     std::shared_ptr<const MacroTerrainEdits> edits = {});
     static uint64_t archive_version(std::string_view bytes);
     uint64_t terrain_version() const override { return version_; }
     DynamicBedSample sample(double x, double z) const override;
@@ -21,6 +24,7 @@ public:
 
 private:
     std::shared_ptr<const skyisle::island::IslandBody3D> body_;
+    std::shared_ptr<const MacroTerrainEdits> edits_;
     uint64_t version_;
 };
 

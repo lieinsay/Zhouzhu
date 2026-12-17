@@ -75,6 +75,9 @@ set(CMAKE_CXX_FLAGS_DEBUG "${ZHOUZHU_SAVED_CXX_FLAGS_DEBUG}")
 set_target_properties(skyisle_core PROPERTIES INTERFACE_COMPILE_OPTIONS "")
 
 # 不含 Godot 头的纯算法文件：扩展与单元测试各编一份。
+set(ZHOUZHU_MACRO_GEOLOGY
+    src/terrain/macro_terrain_edits.cpp
+    src/terrain/macro_geology.cpp)
 set(ZHOUZHU_CORE_SOURCES
     src/construction/build_pieces.cpp
     src/construction/build_pieces.h
@@ -260,6 +263,9 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/swe_parallel.h
     src/terrain/terrain_edits.cpp
     src/terrain/terrain_edits.h
+    ${ZHOUZHU_MACRO_GEOLOGY}
+    src/terrain/macro_terrain_edits.h
+    src/terrain/macro_geology.h
     src/terrain/terrain_tile.cpp
     src/terrain/terrain_tile.h
     src/terrain/watershed_view.cpp
@@ -306,7 +312,7 @@ set(ZHOUZHU_TERRAIN_KERNELS
     src/maps/map_image.cpp src/environment/sea_state.cpp src/planet/planet_data.cpp
     src/support/job_pool.cpp) # 岛体按行及水面子窗共享的任务队列
 set(ZHOUZHU_INLINE_CORE_SOURCES ${ZHOUZHU_CORE_SOURCES})
-list(REMOVE_ITEM ZHOUZHU_INLINE_CORE_SOURCES ${ZHOUZHU_TERRAIN_KERNELS})
+list(REMOVE_ITEM ZHOUZHU_INLINE_CORE_SOURCES ${ZHOUZHU_TERRAIN_KERNELS} ${ZHOUZHU_MACRO_GEOLOGY})
 add_subdirectory(cmake/terrain_runtime)
 
 add_library(zhouzhu SHARED)
