@@ -32,6 +32,7 @@ namespace godot {class CollisionShape3D; class MeshInstance3D;}
 #include "maps/map_image.h"
 #include "resources/resource_scatter.h"
 #include "terrain/river_mesh.h"
+#include "terrain/waterfall_mesh.h"
 #include "terrain/world_lakes.h"
 #include "art/shared_looks.h"
 #include "developer/stream_meter.h"
@@ -174,6 +175,19 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
         godot::Vector4 clip{0,0,-1,-1};
         uint64_t window=0, works_revision=0, bed_version=0;
     } dynamic_draw;
+    swe::WaterfallBatch waterfalls;
+    godot::MeshInstance3D *waterfall_view=nullptr; // World 子节点，一直持有到退场
+    godot::Ref<godot::ShaderMaterial> waterfall_material;
+    godot::RID waterfall_rid; // 由挂树网格持有，换拓扑时同步换句柄
+    godot::PackedByteArray waterfall_attributes;
+    size_t waterfall_bytes=0;
+    bool waterfall_visible=false;
+    double waterfall_update_ms=0,waterfall_peak_ms=0;
+    double waterfall_total_ms=0,waterfall_peak_scan_ms=0,waterfall_peak_time=0;
+    int waterfall_peak_kind=0;
+    int64_t waterfall_updates=0,waterfall_uploads=0;
+    void install_waterfalls();
+    void update_waterfalls();
     godot::Ref<godot::ImageTexture> wet_texture;
     godot::Ref<godot::Image> wet_image;
     godot::PackedByteArray wet_bytes[2];
@@ -425,6 +439,7 @@ public:
     bool restore_group_water(const godot::String &directory);
     bool set_dynamic_water_center(double x, double z);
     godot::Dictionary get_dynamic_water_stats() const;
+    godot::Dictionary get_waterfall_stats() const;
     godot::Dictionary get_dynamic_water_cell(int column, int row) const;
     double get_dynamic_water_natural_bed_at(double x,double z) const;
     int64_t add_dynamic_water_source(const godot::Dictionary &params);

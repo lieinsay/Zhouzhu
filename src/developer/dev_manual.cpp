@@ -90,6 +90,7 @@ const std::vector<DevManualEntry> &dev_manual() {
                         "用 tools/terrain-sample/Play-Body3D.cmd --phase6 查看湖口、深湖与宽深河槽。Alt+1 看深潭，Alt+4 看入湖口，M 核对湿岸。",
                         "用生成器专用 Python 运行 tools/terrain-sample/prepare_hydro1.py 制包，再用 Play-Body3D.cmd --hydro1 进入独立样板。天然供水见 hydro_audit.json。物理钟跟随后台求解进度，512 米活跃区按三圈网格绘制动态水面。",
                         "用 Play-Body3D.cmd --hydro1 --hydro-steady 试验天然稳态缓存。冷启动在后台弛豫，达到上限仍有漂移的窗口不休眠。物理时间推进或操作水工后沿用当前库存，读档优先。",
+                        "用 Play-Body3D.cmd --hydro2 查看贯通岛缘的河槽，可追加 --hydro-steady。Alt+1、Alt+2 往返保留局部水包。岛缘瀑布在静态样板按开局流量显示，动态样板按实际崖口外排变化。F9 闭闸可观察下游退水。",
                         "用 tools/terrain-sample/Play-Body3D.cmd --visits 启动独立走访档。F2 选「行星」，选中普通群后按 T。剧情群只读，缓存回收保留改地和田地。",
                         "快速地貌旧包按 Alt+1 到坡面、Alt+2 到原河槽、Alt+3 到原洼地出口、Alt+4 到反馈截图原位、Alt+5 到直条水痕、Alt+6 到支流汇口。",
                         "有行星数据时另有「行星」（地球仪：悬停读数，点选后 T / 双击瞬移过去、H 设为航向、C 换着色）、「新建世界（随机种子）」与最近五个「继续：世界 seedN」。",

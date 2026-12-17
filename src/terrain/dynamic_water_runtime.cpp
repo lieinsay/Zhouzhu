@@ -355,6 +355,8 @@ void DynamicWaterRuntime::run() try {
     pool.start(int(threads_),true);
     constexpr size_t macro_budget=384ull<<20;
     const auto terrain=MacroTerrain::island(opening_,input_,version_);
+    WaterfallFlow natural_falls;
+    natural_falls.add_island(*opening_);
     auto active=std::make_unique<TiledMacroWater>(terrain,pool,macro_budget);
     SteadyWaterCache cache(192ull<<20);
     bool reference=false;
@@ -477,6 +479,11 @@ void DynamicWaterRuntime::run() try {
         // 只把已接受的光学记忆接给同态读档。ZHWS 的分区归并再展开存在双精度舍入。
         // 跨时刻、离岛补算、新进程或水柱不同的读档一律由恢复水场重新初始化。
         const auto &prior=from ? from : last;
+        // 复用同一已接受宏步的崖口条带。驳回试帧时流量平滑和新溢口计时也随之丢弃。
+        // 缓冲的 sim_time_s 在发布时才更新，可能仍是上次使用它的时刻。
+        buffer->waterfalls=prior && !resume && prior->sim_time_s<=a.elapsed_s ?
+                prior->waterfalls : natural_falls;
+        buffer->waterfalls.update(opening_->island,buffer->macro.rim_outlets(),a.elapsed_s,buffer.get());
         const bool inherit=prior && (!resume || (prior->bed_y==buffer->bed_y && prior->land==buffer->land &&
             std::equal(prior->depth_m.begin(),prior->depth_m.end(),buffer->depth_m.begin(),buffer->depth_m.end(),
                        [](double before,double after){return std::abs(before-after)<=1.e-12;})));

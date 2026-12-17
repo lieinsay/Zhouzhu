@@ -54,6 +54,11 @@ std::optional<MacroReading> MacroFrame::read(double x,double z) const {
                         h > 0.0 ? q.vx : 0.0,h > 0.0 ? q.vz : 0.0};
 }
 
+const std::vector<RimOutlet> &MacroFrame::rim_outlets() const {
+    static const std::vector<RimOutlet> empty;
+    return state ? state->outlets : empty;
+}
+
 const std::vector<swe::State> &MacroFrame::columns() const {
     if (!state) throw std::logic_error("SWE: missing frame");
     return state->cells;

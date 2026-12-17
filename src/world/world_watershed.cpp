@@ -280,6 +280,7 @@ bool GroupWorld::load_watershed_manifest(std::string &error) try {
 } catch(const std::exception &e) { error=e.what(); return false; }
 
 bool GroupWorld::load_island_bodies(std::string &error) try {
+    waterfalls={};
     if (!watershed_runtime) return true;
     auto &runtime=*watershed_runtime;
     if (!runtime.body_islands.empty()) start_island_body_mesh_workers();
@@ -323,6 +324,7 @@ bool GroupWorld::load_island_bodies(std::string &error) try {
         const auto opened=std::chrono::steady_clock::now();
         entry.archive=std::make_unique<isl::IslandWaterCalendar>(*entry.body,runtime.body_weather);
         auto snapshot=runtime.body_snapshot(id,runtime.initial_day,river_mesh_rules.chunk_m);
+        waterfalls.field.add_island(*snapshot);
         terrain.set_island_body(id,std::move(snapshot));
         runtime.accepted[id]=runtime.initial_day;
         if (OS::get_singleton()->has_environment("ZHOUZHU_BODY3D_TRACE")) {
@@ -334,6 +336,7 @@ bool GroupWorld::load_island_bodies(std::string &error) try {
                     int(stats.grid_count),int(stats.lake_reads),int(stats.lake_count)));
         }
     }
+    waterfalls.mesh.build(waterfalls.field.falls);
     runtime.body_weather_bytes.clear();
     return true;
 } catch (const std::exception &e) { error=e.what(); return false; }

@@ -89,6 +89,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall SetErrorMode(unsigned l
 #include "terrain/island_bed_sampler.h"
 #include "terrain/dynamic_water_runtime.h"
 #include "terrain/dynamic_water_mesh.h"
+#include "terrain/waterfall_mesh.h"
 #include "terrain/macro_water.h"
 #include "terrain/tiled_macro_water.h"
 #include "terrain/dynamic_water_state.h"
@@ -7772,6 +7773,9 @@ void test_dev_manual() {
           manual_text.find("prepare_hydro1.py")!=std::string::npos && manual_text.find("hydro_audit.json")!=std::string::npos,
           "天然水文独立样板制包、启动与水账入口可查");
     check(manual_text.find("Play-Body3D.cmd --phase6")!=std::string::npos, "湖口深湖独立入口可查");
+    check(manual_text.find("Play-Body3D.cmd --hydro2")!=std::string::npos &&
+          manual_text.find("岛缘瀑布")!=std::string::npos && manual_text.find("--hydro-steady")!=std::string::npos,
+          "贯通河口与瀑布流量联动说明可查");
     check(manual_text.find("tools/terrain-sample/profile_body3d.py")!=std::string::npos &&
           manual_text.find("--gpu")!=std::string::npos, "样板无头与屏外性能复查入口可查");
     check(manual_text.find("Play-Body3D.cmd --visits")!=std::string::npos &&

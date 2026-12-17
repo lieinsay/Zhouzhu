@@ -212,6 +212,7 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("has_dynamic_water"), &GroupWorld::has_dynamic_water);
     ClassDB::bind_method(D_METHOD("set_dynamic_water_center", "x", "z"), &GroupWorld::set_dynamic_water_center);
     ClassDB::bind_method(D_METHOD("get_dynamic_water_stats"), &GroupWorld::get_dynamic_water_stats);
+    ClassDB::bind_method(D_METHOD("get_waterfall_stats"), &GroupWorld::get_waterfall_stats);
     ClassDB::bind_method(D_METHOD("set_dynamic_water_follow","follow"),&GroupWorld::set_dynamic_water_follow);
     ClassDB::bind_method(D_METHOD("set_dynamic_water_steady_cache","enabled"),&GroupWorld::set_dynamic_water_steady_cache);
     ClassDB::bind_method(D_METHOD("wake_dynamic_water"),&GroupWorld::wake_dynamic_water);
@@ -529,6 +530,7 @@ void GroupWorld::install() {
     track_shading(far_water_material);
     track_shading(river_material);
     track_shading(lake_material);
+    install_waterfalls();
     update_runoff();
     if (!player_works) {
         player_works = std::make_shared<GroundWorks>(); // 场景里单独摆的 World（没有 GroupStream 交账）：自己一份，只在这一局

@@ -9,6 +9,7 @@
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/shader.hpp>
 
@@ -105,6 +106,111 @@ void install_water_mesh(GroupWorld *world,MeshInstance3D *&view,const char *name
 }
 } // namespace
 
+void GroupWorld::install_waterfalls() {
+    const auto &m=waterfalls.mesh;
+    if (m.indices.empty()) {
+        release_view(waterfall_view);
+        waterfall_rid=RID();
+        waterfall_visible=false;
+        return;
+    }
+    if (!waterfall_material.is_valid()) {
+        Ref<Shader> shader=ResourceLoader::get_singleton()->load("res://shaders/waterfall.gdshader");
+        if (shader.is_null()) {ERR_PRINT(String(U"无法加载岛缘瀑布着色器")); return;}
+        waterfall_material.instantiate();
+        waterfall_material->set_shader(shader);
+        track_shading(waterfall_material);
+    }
+    PackedVector3Array vertices,normals;
+    PackedFloat32Array data;
+    const int64_t count=int64_t(m.positions.size());
+    vertices.resize(count);
+    normals.resize(count);
+    data.resize(4*count);
+    auto *v=vertices.ptrw(),*n=normals.ptrw();
+    for (size_t i=0;i<m.positions.size();++i) {
+        const auto &p=m.positions[i],&normal=m.normals[i];
+        v[i]=Vector3(p[0],p[1],p[2]);
+        n[i]=Vector3(normal[0],normal[1],normal[2]);
+    }
+    std::memcpy(data.ptrw(),m.attributes.data(),m.attributes.size()*sizeof(m.attributes[0]));
+    Array arrays;
+    arrays.resize(Mesh::ARRAY_MAX);
+    arrays[Mesh::ARRAY_VERTEX]=vertices;
+    arrays[Mesh::ARRAY_NORMAL]=normals;
+    arrays[Mesh::ARRAY_CUSTOM0]=data;
+    const auto format=(uint64_t(Mesh::ARRAY_CUSTOM_RGBA_FLOAT)<<Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT) |
+        uint64_t(Mesh::ARRAY_FLAG_USE_DYNAMIC_UPDATE);
+    const auto mesh=surface(arrays,m.indices,waterfall_material,format);
+    waterfall_rid=mesh->get_rid();
+    install_water_mesh(this,waterfall_view,"Waterfalls",mesh,Vector3());
+    waterfall_visible=waterfall_view->is_visible();
+}
+
+void GroupWorld::update_waterfalls() {
+    const auto start=std::chrono::steady_clock::now();
+    const auto &s=*dynamic_frame;
+    const auto change=waterfalls.accept(dynamic_island,s.waterfalls);
+    const auto scan_end=std::chrono::steady_clock::now();
+    if (change==swe::WaterfallBatch::Change::topology) install_waterfalls();
+    else if (change==swe::WaterfallBatch::Change::attributes && waterfall_view) {
+        // CUSTOM0 是唯一的属性流，顶点、法线和索引保持原缓冲。
+        const auto &m=waterfalls.mesh;
+        const auto *start_attr=m.attributes.data()+m.dirty_first;
+        const auto bytes=(m.dirty_end-m.dirty_first)*sizeof(*start_attr);
+        if (waterfall_bytes!=bytes) {
+            waterfall_attributes.resize(int64_t(bytes));
+            waterfall_bytes=bytes;
+        }
+        std::memcpy(waterfall_attributes.ptrw(),start_attr,bytes);
+        RenderingServer::get_singleton()->mesh_surface_update_attribute_region(
+            waterfall_rid,0,int32_t(m.dirty_first*sizeof(*start_attr)),waterfall_attributes);
+        ++waterfall_uploads;
+    }
+    if (waterfall_view && change!=swe::WaterfallBatch::Change::none) {
+        const bool active=std::any_of(waterfalls.field.falls.begin(),waterfalls.field.falls.end(),
+                [](const auto &f){return f.strength>0;});
+        if (waterfall_visible!=active) {
+            waterfall_view->set_visible(active);
+            waterfall_visible=active;
+        }
+    }
+    ++waterfall_updates;
+    waterfall_update_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
+    waterfall_total_ms+=waterfall_update_ms;
+    if (waterfall_update_ms>waterfall_peak_ms) {
+        waterfall_peak_ms=waterfall_update_ms;
+        waterfall_peak_time=s.sim_time_s;
+        waterfall_peak_kind=int(change);
+        waterfall_peak_scan_ms=std::chrono::duration<double,std::milli>(scan_end-start).count();
+    }
+}
+
+Dictionary GroupWorld::get_waterfall_stats() const {
+    Dictionary stats;
+    if (!loaded || loading) return stats;
+    Array rows;
+    for (const auto &f:waterfalls.field.falls) {
+        Dictionary row;
+        row["island"]=f.island; row["reach"]=f.reach;
+        row["x"]=f.x; row["z"]=f.z; row["y"]=f.y+f.lift;
+        row["nx"]=f.nx; row["nz"]=f.nz;
+        row["width_m"]=f.width; row["flow_m3s"]=f.flow;
+        row["strength"]=f.strength; row["measured"]=f.measured;
+        rows.push_back(row);
+    }
+    stats["falls"]=rows;
+    stats["updates"]=waterfall_updates;
+    stats["uploads"]=waterfall_uploads;
+    stats["last_ms"]=waterfall_update_ms;
+    stats["peak_ms"]=waterfall_peak_ms;
+    stats["mean_ms"]=waterfall_updates ? waterfall_total_ms/double(waterfall_updates) : 0.;
+    stats["peak_scan_ms"]=waterfall_peak_scan_ms;
+    stats["peak_time_s"]=waterfall_peak_time;
+    stats["peak_change"]=waterfall_peak_kind;
+    return stats;
+}
+
 void GroupWorld::clip_river_node(Node3D *view) const {
     if (!view) return;
     const auto &clip=dynamic_draw.clip;
@@ -188,6 +294,7 @@ Dictionary GroupWorld::get_dynamic_wet_shore_at(double x,double z) const {
 }
 
 void GroupWorld::refresh_dynamic_water_view(const swe::WaterWorks &works) {
+    update_waterfalls();
     upload_wet_shore();
     const auto &frame=*dynamic_frame;
     auto &draw=dynamic_draw;

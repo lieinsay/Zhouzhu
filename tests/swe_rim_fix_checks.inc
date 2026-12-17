@@ -92,11 +92,57 @@ void cliff() {
     std::printf("  cliff vertices=%zu outside=%d triangles=%zu\n",m.vertices.size(),outside,m.indices.size()/3);
     check(!m.vertices.empty() && outside==0,"斜切崖岸三个层级都在陆地收口");
 }
+
+void curtains() {
+    WaterfallBatch draw;
+    WaterfallFlow batch;
+    for (int i=0;i<14;++i)
+        batch.falls.push_back({1,i,100.*i,0.,1070.,.6,-.8,12.,2.,2.,1.});
+    auto &m=draw.mesh;
+    draw.accept(1,batch);
+    auto nonzero=[&] {
+        for (size_t i=0;i<m.indices.size();i+=3) {
+            const auto &a=m.positions.at(m.indices[i]),&b=m.positions.at(m.indices[i+1]),&c=m.positions.at(m.indices[i+2]);
+            double area2=0;
+            for (int j=0;j<3;++j) {
+                const int k=(j+1)%3;
+                const double cross=(b[j]-a[j])*(c[k]-a[k])-(b[k]-a[k])*(c[j]-a[j]);
+                area2+=cross*cross;
+            }
+            if (!(area2>1.e-12 && std::isfinite(area2))) return false;
+        }
+        return true;
+    };
+    check(m.indices.size()==14*120*3 && nonzero() && m.positions.size()==m.attributes.size(),
+          "十四口同批，水幕各三角形均有面积");
+    const auto &top=m.positions[0],&bottom=m.positions[m.vertices_per_strip-1];
+    check(top[1]-bottom[1]>=120 && top[1]-bottom[1]<=240,"下落范围");
+    std::vector<RimOutlet> o{{0,0,1066,1.,1.,1,0},{2000,0,1080,.05,1.,0,-1}};
+    batch.update(1,o,.1);
+    check(batch.falls.size()==14,"短时溢流不挂帘");
+    batch.update(1,o,.5);
+    draw.accept(1,batch);
+    check(batch.falls.size()==15 && batch.falls.back().strength>0 && nonzero(),"持续新崖口合入原批次");
+    o[1].flow_m3s=0;
+    o[0].flow_m3s=0;
+    batch.update(1,o,6.);
+    draw.accept(1,batch);
+    check(batch.falls.size()==14 && batch.falls.front().strength==0. && m.attributes.front()[2]==0.,
+          "停水时收零天然帘、回收新溢口");
+    o[0].flow_m3s=20.;
+    batch.update(1,o,8.);
+    draw.accept(1,batch);
+    check(m.attributes.front()[2]>1.,"开闸加强水幕");
+    for (int i=0;i<64;++i) batch.falls.push_back(batch.falls.front());
+    m.build(batch.falls);
+    check(m.indices.size()/3<=3500 && nonzero(),"密集崖口也不超全岛预算");
+}
 } // namespace swe_rim_fix_checks
 
 void test_swe_rim_fix() {
     try {
         swe_rim_fix_checks::moves();
         swe_rim_fix_checks::cliff();
+        swe_rim_fix_checks::curtains();
     } catch (const std::exception &e) {check(false,std::string("swe_rim_fix: ")+e.what());}
 }

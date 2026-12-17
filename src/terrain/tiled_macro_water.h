@@ -35,6 +35,7 @@ struct MacroReading {
 struct RimOutlet {
     double x, z, sill_m;
     double flow_m3s = 0.0, volume_m3 = 0.0;
+    int8_t nx=0,nz=0; // 外排面的陆侧指向空侧
 };
 
 struct WaterRegion {
@@ -61,6 +62,7 @@ struct MacroFrame {
     std::vector<TileKey> keys() const;
     std::shared_ptr<const WaterWorks> works() const;
     const std::vector<swe::State> &columns() const;
+    const std::vector<RimOutlet> &rim_outlets() const;
     size_t resident_bytes() const;
     DynamicWaterState export_state(const WaterIdentity &id,bool follow) const;
 };

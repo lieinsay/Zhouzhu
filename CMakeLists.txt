@@ -214,6 +214,8 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/dynamic_water_runtime.h
     src/terrain/dynamic_water_runtime.cpp
     src/terrain/dynamic_water_mesh.h
+    src/terrain/waterfall_mesh.h
+    src/terrain/waterfall_mesh.cpp
     src/terrain/dynamic_water_mesh.cpp
     src/terrain/water_works.h
     src/terrain/water_works.cpp
@@ -286,6 +288,7 @@ set(ZHOUZHU_CORE_SOURCES
 # 和生成器一样给纯数值热循环保留 PDB 与精确浮点，同时在 Debug 构建中优化。
 # 在子目录取本地 flags，避免 /RTC1 与 /O2 冲突，不改变其他扩展、测试或 Rider 缓存的 Debug 设置。
 set(ZHOUZHU_TERRAIN_KERNELS
+    src/terrain/waterfall_mesh.cpp
     src/terrain/dynamic_water_runtime.cpp
     src/terrain/dynamic_water_mesh.cpp
     src/terrain/water_works.cpp

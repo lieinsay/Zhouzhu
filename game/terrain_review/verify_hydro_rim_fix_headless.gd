@@ -25,6 +25,11 @@ func relocate(review: Node, station: int) -> void:
 		var s := inspect()
 		if not s.ready or s.window_id==old.window_id: continue
 		if station>=0 and review.request_serial!=review.completed_request: continue
+		var reconcile:=absf(s.macro_current_m3+s.fine_current_m3-s.current_m3)/maxf(1.,s.current_m3)
+		report.max_reconcile=maxf(report.get("max_reconcile",0.),reconcile)
+		check(reconcile<1.e-10,"粗细域库存交接误差超限")
+		if s.loaded_initial_m3==old.loaded_initial_m3:
+			check(s.current_m3==old.current_m3,"无新增块的移窗改变全岛库存")
 		check(s.sim_time_s==old.sim_time_s and s.window_zone_error_m3<1.e-11 and s.window_cache_bytes<=4194304,
 			"移窗改钟、缓存越界或分区库存传递异常")
 		print("window ",station," t=",last_t," cached=",s.window_cached_zones," slope=",s.window_slope_zones)
@@ -114,6 +119,7 @@ func verify_river(review: Node) -> void:
 	var highest:=-INF
 	for z in range(-36543,-36574,-2):
 		var p:=world.get_river_at(22901+(-36543-z)*.09,z)
+		check(p.land and p.depth>0,"旧末站到南口出现断流")
 		path.append([z,p.bed,p.depth])
 		highest=maxf(highest,p.bed)
 	report.stages.south={"wall":wall,"path":path,"vertices":points.size(),"outside":outside,"stats":s}
@@ -123,6 +129,74 @@ func verify_river(review: Node) -> void:
 	var end:=inspect()
 	check(end.rim_outflow_m3>s.rim_outflow_m3,"崖口未外排")
 	report.stages.outflow=end
+	await block_outlet()
+	# 坝床版本改变后同一站强制走无缓存的湿面斜坡重建。
+	await relocate(review,0)
+	var uncached:=inspect()
+	check(uncached.window_cached_zones==0 and uncached.window_slope_zones>0 and uncached.window_slope_ms<.5,
+		"坝床版本未清空旧形貌或斜坡重建超过 0.5 ms")
+	print("uncached zones=",uncached.window_slope_zones," slope_ms=",uncached.window_slope_ms)
+	river("uncached")
+	var final_south:=curtains("final_curtains")
+	for f in report.stages.reopened.falls:
+		if f.reach==0: check(final_south==f,"停钟切窗后崖口形貌或强度跳变")
+
+
+func curtains(label: String) -> Dictionary:
+	var batch:=world.get_waterfall_stats()
+	var node:=world.get_node_or_null("Waterfalls") as MeshInstance3D
+	if not node or not node.mesh:
+		check(false,"缺少合批瀑布")
+		return {}
+	batch.triangles=node.mesh.surface_get_array_index_len(0)/3
+	batch.calls=node.mesh.get_surface_count()
+	batch.shadows=node.cast_shadow
+	batch.visible=node.is_visible_in_tree()
+	var shader:=node.mesh.surface_get_material(0) as ShaderMaterial
+	var arr:=node.mesh.surface_get_arrays(0)
+	check(batch.visible and batch.calls==1 and batch.triangles>0 and batch.triangles<=3500 and
+		batch.shadows==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and node.get_child_count()==0 and
+		shader.shader.resource_path=="res://shaders/waterfall.gdshader" and
+		arr[Mesh.ARRAY_CUSTOM0].size()==4*arr[Mesh.ARRAY_VERTEX].size(),"瀑布挂树、属性或面数异常")
+	check(batch.peak_ms<.25,"瀑布动态更新超出 0.25 ms")
+	report.stages[label]=batch
+	var south: Dictionary={}
+	var east:=false
+	for f in batch.falls:
+		if f.reach==0: south=f
+		if f.reach==15: east=true
+	check(east and not south.is_empty(),"缺少南口或东口")
+	print(label," south=",south," triangles=",batch.triangles," peak=",batch.peak_ms)
+	return south
+
+
+func block_outlet() -> void:
+	var before:=curtains("open")
+	if before.is_empty(): return
+	check(before.measured and before.flow_m3s>0 and before.strength>0,"南口未接到动态断面")
+	var normal:=Vector2(before.nx,before.nz)
+	var at:=Vector2(before.x,before.z)-normal*14.
+	var bed: float=world.get_river_at(at.x,at.y).natural_bed
+	var id:=world.add_dynamic_water_dam({"x":at.x,"z":at.y,"yaw_rad":normal.angle()+PI*.5,
+		"length_m":before.width_m*3.,"thickness_m":4.,"gate_width_m":before.width_m,"gate_open":0.,
+		"crest_y_m":maxf(before.y,bed)+6.,"gate_sill_y_m":bed})
+	check(id>0,"南口临时坝被拒绝")
+	await settled()
+	var trace: Array=[]
+	for i in 10:
+		await elapse(2.)
+		for f in world.get_waterfall_stats().falls:
+			if f.reach==0: trace.append([last_t,f.flow_m3s,f.strength])
+	report.discharge=trace
+	var after:=curtains("closed")
+	report.stages.dammed=inspect()
+	check(after.measured and after.flow_m3s<before.flow_m3s*.3 and after.strength<before.strength*.5 and
+		report.stages.closed.uploads>report.stages.open.uploads,"闭闸未衰减真实外排或水幕")
+	check(world.update_dynamic_water_dam(id,{"gate_open":1.}),"南口开闸失败")
+	await settled()
+	await elapse(4.)
+	var reopened:=curtains("reopened")
+	check(reopened.flow_m3s>after.flow_m3s and reopened.strength>after.strength,"开闸未恢复飞瀑")
 
 
 func run() -> void:
@@ -166,18 +240,39 @@ func run() -> void:
 	check(world.is_loaded() and current_scene.can_process() and world.has_dynamic_water()==physical, "样板未正常加载")
 	check(("F9 动态水工" in review.station_keys())==physical,"样板提示条未隔离")
 	body_revision = world.get_dynamic_water_stats().body_water_revision
+	var initial:=curtains("initial")
+	check(initial.get("strength",0.)>0 and report.stages.initial.falls.size()==14,"天然瀑布缺口")
 	if physical and report.failures.is_empty(): await verify_river(review)
+	if not physical:
+		var day:=clock.get_calendar_day()
+		for i in 30: await process_frame
+		var later:=curtains("static")
+		check(clock.get_calendar_day()>day and world.get_river_at(origin.x,origin.y).wet and
+			later==initial and report.stages.static.updates==0,"静态时钟、河水或常驻瀑布发生异常")
 	if tools.is_hydro_open(): tools.set_hydro_open(false)
 	if tools.is_weather_open(): tools.set_weather_open(false)
-	await process_frame
+	# 最后一次瞬移会启动地形和水面的流式任务。待落点挂树后再验证退出树的资源回收。
+	var drain:=Time.get_ticks_usec()+30000000
+	while world.get_pending_count()>0 and Time.get_ticks_usec()<drain:
+		await process_frame
+	report.pending_at_exit=world.get_pending_count()
+	await physics_frame
 	current_scene.queue_free()
 	await process_frame
+	await physics_frame
 	await process_frame
 	report.retired = not is_instance_valid(world)
 	report.restored_day_seconds = clock.day_seconds
 	report.restored_external = clock.is_external_pace()
 	check(report.retired and clock.day_seconds==2400.0 and not clock.is_external_pace() and not tools.has_input_overlay(),
 		"退场后世界、物理钟或面板未复位")
+	review=null
+	world=null
+	player=null
+	finish_rim.call_deferred()
+
+
+func finish_rim() -> void:
 	report.ok = report.failures.is_empty()
 	var file := FileAccess.open(output,FileAccess.WRITE)
 	if file==null:

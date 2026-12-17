@@ -67,6 +67,8 @@ func category(node: Node) -> String:
 		return "dynamic_water"
 	if label == "DynamicWaterDams" and node.get_parent() == world:
 		return "dams"
+	if label == "Waterfalls" and node.get_parent() == world:
+		return "waterfalls"
 	if label.begins_with("River_"):
 		return "static_water"
 	if label.begins_with("Tile_") or parent_name.begins_with("Tile_"):
@@ -123,6 +125,10 @@ func inventory(clip: Vector4) -> Dictionary:
 	var tris_dynamic: int = groups.get("dynamic_water",{}).get("triangles",0) + groups.get("dams",{}).get("triangles",0)
 	var calls: int = groups.get("dynamic_water",{}).get("calls",0) + groups.get("dams",{}).get("calls",0)
 	var shadows: int = groups.get("dynamic_water",{}).get("shadows",0) + groups.get("dams",{}).get("shadows",0)
+	var falls: Dictionary = groups.get("waterfalls",{})
+	tris_dynamic += falls.get("triangles",0)
+	calls += falls.get("calls",0)
+	shadows += falls.get("shadows",0)
 	if count > peak_scene:
 		report.peak_mounted_groups = groups
 	if visible > peak_in_range:

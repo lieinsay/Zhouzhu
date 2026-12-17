@@ -27,7 +27,8 @@ void TiledMacroWater::Domain::connect(Block &left,Block &right,const std::vector
                 const double sign = f.a ? 0.5 : -0.5;
                 const double x = grid.west_m+(k%n+0.5+(e.along_x ? sign : 0))*dx;
                 const double z = grid.north_m+(k/n+0.5+(e.along_x ? 0 : sign))*dx;
-                outlets.push_back({x,z,band.sill_m});
+                const int8_t normal=f.a ? 1 : -1;
+                outlets.push_back({x,z,band.sill_m,0.,0.,int8_t(e.along_x ? normal : 0),int8_t(e.along_x ? 0 : normal)});
             }
         }
         const auto index = faces.size();
