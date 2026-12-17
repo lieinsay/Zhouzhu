@@ -1,5 +1,6 @@
 #include "world_terrain.h"
 #include "island_body_view.h"
+#include "macro_geology.h"
 #include "watershed_view.h"
 
 #include <algorithm>
@@ -198,9 +199,37 @@ double WorldTerrain::lowest_bottom() const {
 void WorldTerrain::set_island_body(int p_island, std::shared_ptr<const IslandBodySnapshot> p_source) {
     const auto old=island_body_sources();
     auto next=old ? std::make_shared<IslandBodySources>(*old) : std::make_shared<IslandBodySources>();
+    if (p_source && next->count(p_island) && next->at(p_island)->macro &&
+        next->at(p_island)->body==p_source->body && !p_source->macro) {
+        auto updated=std::make_shared<IslandBodySnapshot>(*p_source);
+        updated->macro=next->at(p_island)->macro;
+        p_source=std::move(updated);
+    }
     if (p_source) (*next)[p_island]=std::move(p_source);
     else next->erase(p_island);
     std::atomic_store(&island_bodies,std::shared_ptr<const IslandBodySources>(std::move(next)));
+}
+
+// 与岛体一起原子发布，读者取得的始终是相互匹配的地层、改地和水情。
+void WorldTerrain::set_macro_edits(int island,std::shared_ptr<const MacroTerrainEdits> edits) {
+    const auto current=island_body_sources();
+    if (!current || !current->count(island)) return;
+    auto next=std::make_shared<IslandBodySources>(*current);
+    auto copy=std::make_shared<IslandBodySnapshot>(*next->at(island));
+    copy->macro=std::move(edits);
+    (*next)[island]=std::move(copy);
+    const bool active=std::any_of(next->begin(),next->end(),[](const auto &e) {
+        return e.second->macro && !e.second->macro->empty();
+    });
+    if (active) edit_slot->has_macro.store(true);
+    std::atomic_store(&island_bodies,std::shared_ptr<const IslandBodySources>(std::move(next)));
+    if (!active) edit_slot->has_macro.store(false);
+}
+
+std::shared_ptr<const IslandBodySnapshot> WorldTerrain::macro_at(double x,double z) const {
+    if (!edit_slot->has_macro.load(std::memory_order_relaxed)) return {};
+    auto ib=get_island_body_at(grid->island[grid->nearest_cell(x,z)]);
+    return ib && ib->macro && ib->macro->at(x,z) ? ib : nullptr;
 }
 
 std::shared_ptr<const IslandBodySnapshot> WorldTerrain::get_island_body_at(int p_island) const {
@@ -315,11 +344,28 @@ double WorldTerrain::base_height(double p_x, double p_z, double *r_pond) const {
 
 TerrainSample WorldTerrain::body_sample(double p_x,double p_z,const IslandBodySnapshot &ib,TerrainSample s,
         bool p_query_stream,bool p_defer_hollow,bool p_contact) const {
+    if (ib.macro && ib.macro->at(p_x,p_z)) {
+        const auto c=MacroGeology::resolve(*ib.body,ib.macro.get(),p_x,p_z);
+        if (c.edited) {
+            s.land=c.valid_land;
+            s.macro_edited=true;
+            s.through_void=c.through_void;
+            s.top=c.top_y;
+            s.bottom=c.bottom_y;
+            s.shore=ib.body->sample_surface(p_x,p_z).coast_dist_m;
+            s.soil_m=0;
+            s.lith=c.bedrock_lith;
+            s.surface_mat=c.surface_mat;
+            s.landcover=0;
+            return s;
+        }
+    }
     // 只有码头坪按岸带份额让河。保守覆盖整个码头桶，避免精简碰撞采样改变削坡。
     const bool geometry_only=p_contact && (pad_buckets.empty() ||
             !pad_buckets.count(pad_key(int(std::floor(p_z/PAD_BUCKET_M)),int(std::floor(p_x/PAD_BUCKET_M)))));
     const auto sf=geometry_only ? ib.body->sample_collision_surface(p_x,p_z) : ib.body->sample_surface(p_x,p_z);
     s.soil_m=float(sf.soil_m);
+    s.surface_mat=sf.surface_mat;
     s.shore=sf.coast_dist_m; s.land=sf.land; s.top=sf.ground_y;
     s.bottom=std::min(s.top-2.,std::max(VerticalDatum::ISLAND_BOTTOM_MIN_Y,sf.bottom_y));
     if (geometry_only) {
@@ -472,6 +518,7 @@ TerrainSample WorldTerrain::sample(double p_x, double p_z, bool p_query_stream, 
 }
 
 TerrainSample WorldTerrain::apply_surface_works(double p_x, double p_z, TerrainSample s) const {
+    if (s.macro_edited) return s;
     const double source_top=s.top;
     if (!pad_buckets.empty()) {
         const auto found = pad_buckets.find(pad_key(int(std::floor(p_z / PAD_BUCKET_M)), int(std::floor(p_x / PAD_BUCKET_M))));
@@ -522,6 +569,8 @@ void WorldTerrain::set_yards(const std::vector<YardPlan> &p_yards, const YardRul
 }
 
 bool WorldTerrain::is_land(double p_x, double p_z) const {
+    if (const auto ib=macro_at(p_x,p_z))
+        return MacroGeology::resolve(*ib->body,ib->macro.get(),p_x,p_z).valid_land;
     if (const auto ib=get_island_body_at(grid->island[grid->nearest_cell(p_x,p_z)]))
         return ib->body->sample_surface(p_x,p_z).land;
     return grid->shore_at(p_x, p_z) + (grid->source_landscape ? 0.0 : COAST_AMP_M) * coast_noise(p_x, p_z) > 0.0;
@@ -529,6 +578,11 @@ bool WorldTerrain::is_land(double p_x, double p_z) const {
 
 bool WorldTerrain::island_body_surface(double p_x, double p_z, const skyisle::island::ContinuousSurfaceSample &sf, double &r_y,
         bool p_include_edits) const {
+    if (const auto ib=macro_at(p_x,p_z)) {
+        const auto c=MacroGeology::resolve(*ib->body,ib->macro.get(),p_x,p_z);
+        r_y=c.top_y+(c.valid_land && p_include_edits ? edit_delta(p_x,p_z) : 0.);
+        return c.valid_land;
+    }
     TerrainSample s;
     s.land=sf.land;
     s.top=sf.ground_y;

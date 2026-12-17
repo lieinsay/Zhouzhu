@@ -2,6 +2,7 @@
 #include "terrain/watershed_view.h"
 #include "terrain/island_body_view.h"
 #include "terrain/dynamic_water_runtime.h"
+#include "terrain/macro_geology.h"
 #include "art/art_surface.h"
 
 #include <algorithm>
@@ -234,6 +235,15 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("clear_dynamic_water_works"), &GroupWorld::clear_dynamic_water_works);
     ClassDB::bind_method(D_METHOD("get_dynamic_water_works"), &GroupWorld::get_dynamic_water_works);
     ClassDB::bind_method(D_METHOD("get_geology_at", "x", "y", "z"), &GroupWorld::get_geology_at);
+    ClassDB::bind_method(D_METHOD("macro_cut_bowl","x","z","radius_m","depth_m"),&GroupWorld::macro_cut_bowl);
+    ClassDB::bind_method(D_METHOD("macro_cut_top","west","north","east","south","top_m"),&GroupWorld::macro_cut_top);
+    ClassDB::bind_method(D_METHOD("macro_raise_bottom","west","north","east","south","bottom_m"),&GroupWorld::macro_raise_bottom);
+    ClassDB::bind_method(D_METHOD("macro_punch","west","north","east","south"),&GroupWorld::macro_punch);
+    ClassDB::bind_method(D_METHOD("macro_clear_box","west","north","east","south"),&GroupWorld::macro_clear_box);
+    ClassDB::bind_method(D_METHOD("macro_clear_all"),&GroupWorld::macro_clear_all);
+    ClassDB::bind_method(D_METHOD("get_macro_terrain_stats"),&GroupWorld::get_macro_terrain_stats);
+    ClassDB::bind_method(D_METHOD("save_macro_terrain_file","path"),&GroupWorld::save_macro_terrain_file);
+    ClassDB::bind_method(D_METHOD("load_macro_terrain_file","path"),&GroupWorld::load_macro_terrain_file);
     ClassDB::bind_method(D_METHOD("set_hydraulic_overrides", "island", "overrides"), &GroupWorld::set_hydraulic_overrides);
     ClassDB::bind_method(D_METHOD("get_river_chunk_count"), &GroupWorld::get_river_chunk_count);
     ClassDB::bind_method(D_METHOD("get_weather_at", "x", "z", "y"), &GroupWorld::get_weather_at, DEFVAL(NAN));
@@ -1369,7 +1379,7 @@ Dictionary GroupWorld::get_river_at(double p_x, double p_z) const {
         const auto sf=s->body->sample_surface(p_x,p_z);
         double bed=0.;
         const bool land=terrain.island_body_surface(p_x,p_z,sf,bed);
-        const auto water=island_body_water_at(*s,p_x,p_z,sf,bed);
+        const auto water=land ? island_body_water_at(*s,p_x,p_z,sf,bed) : IslandBodyWaterReading{};
         const double level=water.has_source ? water.stage : bed;
         const double depth=water.depth;
         const bool wet=depth>=ISLAND_BODY_WET_DEPTH_M;
@@ -1439,7 +1449,19 @@ Dictionary GroupWorld::get_geology_at(double p_x,double p_y,double p_z) const {
     if (!loaded || !std::isfinite(p_x) || !std::isfinite(p_y) || !std::isfinite(p_z)) return out;
     const auto s=terrain.get_island_body_at(grid.island[grid.nearest_cell(p_x,p_z)]);
     if (!s) return out;
-    const auto g=s->body->sample_geology_3d(p_x,p_y,p_z);
+    auto g=s->body->sample_geology_3d(p_x,p_y,p_z);
+    const auto c=MacroGeology::resolve(*s->body,s->macro.get(),p_x,p_z);
+    if (c.edited) {
+        if (!c.valid_land || p_y>c.top_y || p_y<c.bottom_y) g={};
+        g.ground_y=c.top_y;
+        g.bottom_y=c.bottom_y;
+        g.rock_y=std::min(g.rock_y,c.top_y);
+    }
+    out["macro_edited"]=c.edited; out["valid_land"]=c.valid_land; out["through_void"]=c.through_void;
+    out["surface_mat"]=int(c.surface_mat); out["bedrock_lith"]=int(c.bedrock_lith);
+    out["surface_name"]=String::utf8(skyisle::island::subsurface_mat_name(c.surface_mat));
+    out["exposed_cavity"]=c.exposed_cavity; out["exposed_cavity_id"]=c.cavity_id;
+    out["cavity_kind"]=c.cavity_kind; out["cavity_water_hit"]=c.cavity_water_hit;
     out["inside_island"]=g.inside_island; out["mat"]=int(g.mat);
     out["mat_name"]=String::utf8(skyisle::island::subsurface_mat_name(g.mat));
     out["saturated"]=g.saturated; out["ground_y"]=g.ground_y; out["rock_y"]=g.rock_y;
@@ -1565,7 +1587,9 @@ JobPool::Work GroupWorld::tile_job(const TileKey &p_key,bool p_parallel_body,Til
     const bool refresh=it!=tiles.end() && it->second.needs_surface_refresh && it->second.holes==holes;
     const bool keep_natural=p_key.level==layout.get_max_level() && terrain.has_island_body();
     const auto sources=terrain.island_body_sources();
-    return [t,l,p_key,holes,revision,cached,keep_natural,refresh,sources,p_parallel_body,p_window]() -> std::unique_ptr<JobResult> {
+    const auto generation=macro_tile_revisions.find(p_key.packed());
+    const auto macro=generation==macro_tile_revisions.end()?0:generation->second;
+    return [t,l,p_key,holes,revision,cached,keep_natural,refresh,sources,p_parallel_body,p_window,macro]() -> std::unique_ptr<JobResult> {
         if (p_window.radius>0 && !cached && holes.empty()) {
             auto contact=build_tile_mesh(*t,*l,p_key,{},false,true,&p_window);
             if (!contact.collision.empty()) {
@@ -1575,6 +1599,7 @@ JobPool::Work GroupWorld::tile_job(const TileKey &p_key,bool p_parallel_body,Til
                 out->origin_x=contact.origin_x;
                 out->origin_z=contact.origin_z;
                 out->contact_only=true;
+                out->macro_revision=macro;
                 natural_contacts(*out,contact);
                 return out;
             }
@@ -1589,10 +1614,29 @@ JobPool::Work GroupWorld::tile_job(const TileKey &p_key,bool p_parallel_body,Til
         const TileMesh &m=*raw;
         std::unique_ptr<TileArrays> out = std::make_unique<TileArrays>();
         out->key = p_key;
+        out->macro_revision=macro;
         out->water_revision=revision;
         out->holes = holes;
         out->origin_x = m.origin_x;
         out->origin_z = m.origin_z;
+        if (p_window.radius>0 && holes.empty() && m.ground.heights.empty() && !m.collision.empty()) {
+            // 岸崖、改地落脚不能用高程图。只剔除完全位于 80 m 落地区外的三角形，
+            // 相交的整面（含切壁、底壳）逐字保留，完整叶块按原流程异步接替。
+            const double x=p_window.x-m.origin_x,z=p_window.z-m.origin_z,r=p_window.radius;
+            std::vector<float> faces;
+            for (size_t i=0;i<m.collision.size();i+=9) {
+                const auto *v=m.collision.data()+i;
+                if (std::max({v[0],v[3],v[6]})<x-r || std::min({v[0],v[3],v[6]})>x+r ||
+                    std::max({v[2],v[5],v[8]})<z-r || std::min({v[2],v[5],v[8]})>z+r) continue;
+                faces.insert(faces.end(),v,v+9);
+            }
+            if (!faces.empty()) {
+                out->face_parts.push_back(vec3s(faces));
+                out->face_part_slots.push_back(-1);
+                out->contact_only=true;
+                return out;
+            }
+        }
         if (!m.natural_samples.empty()) out->natural=raw;
         if (m.empty()) {
             return out;
@@ -1705,6 +1749,8 @@ void GroupWorld::adopt(std::unique_ptr<TileArrays> p_tile) {
         return;
     }
     if (m.water_revision!=body_water_revision) { has_target=false; return; }
+    const auto version=macro_tile_revisions.find(key.packed());
+    if (m.macro_revision!=(version==macro_tile_revisions.end()?0:version->second)) {has_target=false;return;}
     // 叶块的洞要与此刻的账对得上：挂着的对得上（或交来的这份是旧账的）就不换；挂着的是旧的、交来的是新的，就换掉
     const bool leaf = key.level == layout.get_max_level();
     const std::vector<int64_t> want = leaf ? wanted_holes(key) : std::vector<int64_t>();
@@ -1771,7 +1817,8 @@ void GroupWorld::adopt(std::unique_ptr<TileArrays> p_tile) {
             root->add_child(tile.body);
             tile.parts_left = int(m.face_parts.size());
             for (size_t i=0;i<m.face_parts.size();++i) {
-                collision_ready.push_back({key,tile.serial,m.face_parts[i],m.face_part_slots[i]});
+                collision_ready.push_back({key,tile.serial,m.face_parts[i],m.face_part_slots[i],
+                    i<m.landing_shapes.size()?m.landing_shapes[i]:Ref<ConcavePolygonShape3D>()});
             }
         }
         add_child(root);
@@ -1795,7 +1842,8 @@ void GroupWorld::mount_landing(const TileArrays &p_data) {
     body->set_position(Vector3(real_t(p_data.origin_x),0,real_t(p_data.origin_z)));
     body->set_process_mode(physics_on ? PROCESS_MODE_INHERIT : PROCESS_MODE_DISABLED);
     mount_ground(body,p_data.ground);
-    Ref<ConcavePolygonShape3D> shape=p_data.landing_shape;
+    Ref<ConcavePolygonShape3D> shape;
+    if (!p_data.landing_shapes.empty()) shape=p_data.landing_shapes.front();
     if (shape.is_null()) {
         shape.instantiate();
         shape->set_faces(p_data.face_parts.front());
@@ -1823,9 +1871,11 @@ void GroupWorld::mount_collision(const CollisionPart &p_part) {
     if (found == tiles.end() || !found->second.body || found->second.serial != p_part.serial) {
         return; // 块已经拆了（或拆了又挂了一回：这是上一回的段）
     }
-    Ref<ConcavePolygonShape3D> shape;
-    shape.instantiate();
-    shape->set_faces(p_part.faces);
+    auto shape=p_part.prepared;
+    if (shape.is_null()) {
+        shape.instantiate();
+        shape->set_faces(p_part.faces);
+    }
     CollisionShape3D *collider = memnew(CollisionShape3D);
     collider->set_shape(shape);
     if (p_part.slot>=0) {
@@ -2195,13 +2245,21 @@ bool GroupWorld::prefetch_landing(const Vector3 &point) {
         if (state!=JobPool::State::DONE || JobPool::kind_of(id)!=JobKind::TILE) continue;
         auto tile=std::unique_ptr<TileArrays>(static_cast<TileArrays *>(jobs.run_now(id).release()));
         if (!tile) continue;
-        if (tile->contact_only) {
-            tile->landing_shape.instantiate();
-            tile->landing_shape->set_faces(tile->face_parts.front());
-        }
         request.contacts.emplace(id,std::move(tile));
-        if (Time::get_singleton()->get_ticks_usec()>=deadline) return false;
         waiting=true; // 这批形状和正式进树在不同帧提交。
+    }
+    // 海岸与开挖叶块不能裁成高度图，完整三角碰撞也要在预读阶段建好 BVH。
+    // 仅主线程创建资源，未正式提交的形状随落点请求一起释放。
+    for (auto &entry:request.contacts) {
+        auto &tile=*entry.second;
+        while (tile.landing_shapes.size()<tile.face_parts.size()) {
+            const auto &faces=tile.face_parts[tile.landing_shapes.size()];
+            auto &shape=tile.landing_shapes.emplace_back();
+            shape.instantiate();
+            shape->set_faces(faces);
+            waiting=true;
+            if (Time::get_singleton()->get_ticks_usec()>=deadline) return false;
+        }
     }
     if (waiting) return false;
     request.ready=true;
@@ -2406,6 +2464,9 @@ Dictionary GroupWorld::get_landscape_at(double p_x, double p_z) const {
     out["shore"] = sample.shore;
     out["top"] = sample.top;
     out["bottom"] = sample.bottom;
+    out["surface_mat"]=int(sample.surface_mat);
+    out["macro_edited"]=sample.macro_edited;
+    out["through_void"]=sample.through_void;
     if (grid.source_landscape) {
         out["lith"] = sample.lith;
         out["rockwall_m"] = sample.rockwall;
@@ -2870,7 +2931,7 @@ void GroupWorld::rebuild_tile_now(uint64_t p_packed) {
         margins_dirty=true;
         return;
     }
-    std::unique_ptr<JobResult> result = tile_job(key)();
+    std::unique_ptr<JobResult> result = tile_job(key,true)();
     // 旧块当场撤出场景（这一帧物理就看不到它了），新块挂上、碰撞一次挂齐
     if (found->second.node) {
         remove_child(found->second.node);
@@ -2886,6 +2947,62 @@ void GroupWorld::rebuild_tile_now(uint64_t p_packed) {
             ++it;
         }
     }
+}
+
+void GroupWorld::refresh_macro_tiles(const MacroImpact &impact) {
+    drain_landfall_geometry();
+    std::set<TileKey> keys;
+    for (auto key:impact.leaves) {
+        release_landing(key);
+        for (;;) {
+            keys.insert(key);
+            if (!key.level) break;
+            key={key.level-1,key.ix/2,key.iz/2};
+        }
+    }
+    tile_ready.erase(std::remove_if(tile_ready.begin(),tile_ready.end(),[&](const auto &item) {
+        return keys.count(item->key)!=0;
+    }),tile_ready.end());
+    for (const auto &key:keys) {
+        const auto packed=key.packed();
+        ++macro_tile_revisions[packed];
+        pool->cancel(job_key(JobKind::TILE,packed));
+        auto it=tiles.find(packed);
+        if (it!=tiles.end()) {
+            it->second.natural.reset();
+            it->second.water_surface_only=false;
+            if (target_has(key)) rebuild_tile_now(packed);
+            else {
+                if (it->second.node) {
+                    remove_child(it->second.node);
+                    it->second.node->queue_free();
+                }
+                tiles.erase(it);
+            }
+        } else if (target_has(key) && key.level==layout.get_max_level()) {
+            // 可能只有落地用的 HeightMap，立刻接上完整三角碰撞。
+            auto built=tile_job(key,true)();
+            adopt(std::unique_ptr<TileArrays>(static_cast<TileArrays *>(built.release())));
+            for (auto part=collision_ready.begin();part!=collision_ready.end();) {
+                if (part->key==key) { mount_collision(*part); part=collision_ready.erase(part); }
+                else ++part;
+            }
+        }
+    }
+    for (const auto &k:impact.water_tiles) {
+        const double chunk=river_mesh_rules.chunk_m;
+        for (int z=int(std::floor(k.north()/chunk));z*chunk<k.north()+512.;++z)
+            for (int x=int(std::floor(k.west()/chunk));x*chunk<k.west()+512.;++x) {
+                const RiverChunkKey key{x,z};
+                if (!island_body_water_keys.count(key.packed())) continue;
+                ++river_edit_revisions[key.packed()];
+                pool->cancel(job_key(JobKind::RIVER,river_id(key)));
+                body_water_mesh_cache.erase(key.packed());
+                dirty_body_water_keys.insert(key.packed());
+            }
+    }
+    has_target=river_targeted=false;
+    margins_dirty=true;
 }
 
 void GroupWorld::refresh_edit_chunks(const std::vector<int64_t> &p_chunks) {

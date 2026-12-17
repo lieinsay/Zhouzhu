@@ -20,6 +20,9 @@ struct MacroBudget {
     double initial_m3 = 0.0, loaded_initial_m3 = 0.0, current_m3 = 0.0;
     double hydro_supply_m3 = 0.0, artificial_in_m3 = 0.0, pumped_m3 = 0.0, rim_outflow_m3 = 0.0;
     double elapsed_s = 0.0, clamped_volume_m3 = 0.0;
+    double terrain_removed_m3 = 0.0; // 改地瞬间随柱消失的水，区别于随后经洞壁流出的水
+    double retired_rim_m3 = 0.0; // 已封闭出口的历史量，已含在 rim_outflow_m3 内
+    double initial_bed_delta_m3 = 0.0; // 原开局库存减去新拓扑的参考开局库存，供读档验算
     uint64_t steps = 0, negative_volume_events = 0, nan_inf_events = 0, waiting_steps = 0;
     double macro_current_m3 = 0.0, fine_current_m3 = 0.0, reflux_net_m3 = 0.0;
     double reflux_in_m3 = 0.0, reflux_out_m3 = 0.0; // 以流入精细窗为正
@@ -88,6 +91,7 @@ public:
     const Solver *fine() const;
     const std::vector<double> &natural_bed() const;
     void install(const WaterWorks &works);
+    std::unique_ptr<TiledMacroWater> with_bed(MacroTerrain terrain,const std::set<TileKey> &changed) const;
     void catchup_macro(double elapsed_s,const std::function<bool()> &cancel = {});
     void import_state(const DynamicWaterState &state,const WaterIdentity &expected,bool activate_window,
                       const std::function<bool()> &cancel = {});

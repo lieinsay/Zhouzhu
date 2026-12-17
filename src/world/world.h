@@ -49,7 +49,10 @@ class SiteStream;
 class WorksView;
 
 // 后台备好的一块地面：网格与碰撞面都已转成引擎的数组（主线程只建节点、挂上）
+struct MacroBounds;
+struct MacroImpact;
 struct TileArrays : JobResult {
+    uint64_t macro_revision=0;
     TileKey key;
     uint64_t water_revision = 0;
     std::shared_ptr<const TileMesh> natural;
@@ -66,7 +69,7 @@ struct TileArrays : JobResult {
     std::vector<int> face_part_slots;
     TileHeightField ground;
     bool contact_only=false;
-    godot::Ref<godot::ConcavePolygonShape3D> landing_shape;
+    std::vector<godot::Ref<godot::ConcavePolygonShape3D>> landing_shapes;
 
     bool empty() const { return indices.is_empty(); }
 };
@@ -150,6 +153,17 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
 
     WorldGrid grid;
     WorldTerrain terrain;
+    std::map<uint64_t,uint64_t> macro_tile_revisions;
+    int macro_island=-1;
+    double macro_rebuild_ms=0;
+    godot::String macro_error;
+    int macro_target(double x,double z) const;
+    int macro_selected() const;
+    bool macro_change(int island, MacroBounds box,
+        const std::function<MacroTerrainEdits(const IslandBodySnapshot &,const MacroTerrainEdits &)> &change,
+        bool whole=false);
+    void refresh_macro_tiles(const MacroImpact &impact);
+    void bind_macro_water(int island,std::shared_ptr<const MacroTerrainEdits> edits);
     std::shared_ptr<GroupWatershedRuntime> watershed_runtime;
     // 以下指针只由主线程切换。动态快照不参与地形/旧水面的版本和流式队列。
     std::shared_ptr<swe::DynamicWaterRuntime> dynamic_water;
@@ -258,6 +272,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
         uint64_t serial = 0; // 哪一回挂上的块的段
         godot::PackedVector3Array faces;
         int slot=-1;
+        godot::Ref<godot::ConcavePolygonShape3D> prepared;
     };
     uint64_t tile_serial = 0;
     std::vector<CollisionPart> collision_ready; // 挂上了网格、碰撞还没挂完的段
@@ -451,6 +466,15 @@ public:
     bool clear_dynamic_water_works();
     godot::Dictionary get_dynamic_water_works() const;
     godot::Dictionary get_geology_at(double p_x, double p_y, double p_z) const;
+    bool macro_cut_bowl(double x,double z,double radius,double depth);
+    bool macro_cut_top(double west,double north,double east,double south,double top);
+    bool macro_raise_bottom(double west,double north,double east,double south,double bottom);
+    bool macro_punch(double west,double north,double east,double south);
+    bool macro_clear_box(double west,double north,double east,double south);
+    bool macro_clear_all();
+    godot::Dictionary get_macro_terrain_stats() const;
+    bool save_macro_terrain_file(const godot::String &path);
+    bool load_macro_terrain_file(const godot::String &path);
     bool set_hydraulic_overrides(int p_island, const godot::Array &p_overrides);
     int get_river_chunk_count() const;
     // 天气：此刻（全局钟的历日）该处（世界 xz；y 缺省取地面高）的天气，见 WeatherSample：{ kind, kind_name, day_kind, day_kind_name, cloud, cloud_cover, coverage,

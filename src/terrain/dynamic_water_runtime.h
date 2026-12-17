@@ -14,6 +14,7 @@
 #include <thread>
 
 struct IslandBodySnapshot;
+class MacroTerrainEdits;
 
 namespace swe {
 
@@ -83,6 +84,8 @@ public:
     bool update_dam(uint64_t id, TemporaryDam value, Snapshot accepted = {});
     bool remove_dam(uint64_t id, Snapshot accepted = {});
     bool clear_works(Snapshot accepted = {});
+    // 主线程提交后等待同一物理时刻的新接受帧，失败保留旧域。
+    Snapshot replace_bed(std::shared_ptr<const MacroTerrainEdits> edits,std::set<TileKey> changed,Snapshot accepted);
     unsigned threads() const { return threads_; }
     void stop();
 
@@ -102,6 +105,8 @@ private:
     std::condition_variable changed_;
     Snapshot relocate_from_;
     Snapshot edit_from_;
+    std::shared_ptr<const DynamicBedSampler> pending_bed_;
+    std::set<TileKey> changed_tiles_;
     std::shared_ptr<const DynamicWaterState> resume_;
     WaterIdentity resume_identity_;
     double absence_ = 0.0;

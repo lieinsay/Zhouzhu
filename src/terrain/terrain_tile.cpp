@@ -2,6 +2,8 @@
 #include "skyisle/island/watershed_geometry.hpp"
 #include "island_body_view.h"
 #include "finite_grid_faces.h"
+#include "macro_geology.h"
+#include <unordered_set>
 
 #include <algorithm>
 #include <cmath>
@@ -437,7 +439,9 @@ static void simplify_bank_segments(finite_grid::Bounds box,std::vector<finite_gr
     lines.erase(std::remove_if(lines.begin(),lines.end(),[](const auto &s){return equal(s.a,s.b);}),lines.end());
 }
 
-TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layout, const TileKey &p_key,
+#include "macro_tile_surface.inc"
+
+TileMesh build_tile_mesh(const WorldTerrain &source, const TileLayout &p_layout, const TileKey &p_key,
         const std::vector<int64_t> &p_holes,bool p_keep_natural,bool p_parallel_body,
         const TileContactWindow *p_contact) {
     constexpr int N = TileLayout::CELLS;
@@ -447,6 +451,23 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
     p_layout.corner(p_key, mesh.origin_x, mesh.origin_z);
     const double step = p_layout.step(p_key.level);
     const bool leaf = p_key.level == p_layout.get_max_level();
+
+    std::unique_ptr<CutPatch> patch;
+    std::optional<WorldTerrain> uncut;
+    const auto current=source.island_body_sources();
+    const MacroBounds box{mesh.origin_x,mesh.origin_z,mesh.origin_x+step*N,mesh.origin_z+step*N};
+    if (current) for (const auto &[id,ib]:*current) {
+        if (!ib->macro || !ib->macro->bounds().intersects(box)) continue;
+        patch=std::make_unique<CutPatch>(*current,box.west,box.north,step,p_parallel_body);
+        if (patch->split.back().empty()) { patch.reset(); break; }
+        // 带切口时落地调用方直接使用完整三角面。基网采样保持天然，避免洞口被海岸裁剪二次封盖。
+        if (p_contact) return mesh;
+        uncut=source.copy_for_map(source.get_grid());
+        for (const auto &[island,snapshot]:*current)
+            if (snapshot->macro) uncut->set_macro_edits(island,{});
+        break;
+    }
+    const WorldTerrain &p_terrain=uncut ? *uncut : source;
 
     std::vector<TerrainSample> s(size_t(W) * W);
     auto at = [&](int i, int j) -> TerrainSample & { return s[size_t(i + 1) * W + size_t(j + 1)]; };
@@ -595,8 +616,8 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
             interior = solid(i, j);
         }
     }
-    const int bottom_stride = (crop || interior) ? UNDERSIDE_STRIDE : 1;
-    if (leaf && (crop || interior) && (cache_edit || p_contact) && joined_rim) {
+    const int bottom_stride = !patch && (crop || interior) ? UNDERSIDE_STRIDE : 1;
+    if (!patch && leaf && (crop || interior) && (cache_edit || p_contact) && joined_rim) {
         int r0=N,c0=N,r1=0,c1=0;
         for (int i=0;i<N;++i) for (int j=0;j<N;++j) if (needed(i,j)) {
             r0=std::min(r0,i); c0=std::min(c0,j);
@@ -1166,6 +1187,14 @@ TileMesh build_tile_mesh(const WorldTerrain &p_terrain, const TileLayout &p_layo
     for (int i = 0; i < N; i++) {
         for (int j = 0; j < N; j++) {
             if (p_contact && !needed(i,j) && (i%bottom_stride || j%bottom_stride || !needed(i,j,bottom_stride))) continue;
+            if (patch && patch->split.back().count(CutPatch::key(j,i))) {
+                if (!holed(i,j)) {
+                    b.edit_slot=leaf ? int8_t((i/per_chunk)*(N/per_chunk)+j/per_chunk) : int8_t(-1);
+                    patch->draw(b,p_terrain,j,i,int(patch->split.size())-1);
+                    b.edit_slot=-1;
+                }
+                continue;
+            }
             if (!crop && !solid(i, j)) {
                 const bool body=has_body(at(i,j).island) || has_body(at(i,j+1).island) ||
                     has_body(at(i+1,j).island) || has_body(at(i+1,j+1).island);
@@ -1317,6 +1346,7 @@ void filter_tile_edit_mesh(const TileMesh &m,const std::vector<int64_t> &holes,
 
 void update_tile_rain(TileMesh &m,const IslandBodySources &sources) {
     for (size_t k=0;k<m.rain_sites.size();++k) {
+        if (m.uvs[2*k]<0.f) continue; // 当前地质剖面不沿用旧地表的浅雨洼
         const auto &site=m.rain_sites[k];
         const auto it=sources.find(site.island);
         if (it==sources.end()) continue;

@@ -1,4 +1,7 @@
 #include "tiled_macro_state.h"
+#include "island_bed_sampler.h"
+#include "macro_terrain_edits.h"
+#include "swe_parallel.h"
 
 #include <chrono>
 #include <thread>
@@ -42,7 +45,8 @@ struct Transfer {
 
 // 按旧连通分区原水位、含旧坝的原床和真实存水断面拆分；最后一份取剩余量。
 // 未拆分的洼地直接转交原 double，不经过一次水位反解的舍入。
-std::vector<Transfer> migrate(const Block &old,const MacroTile &next,const DamBedSampler &bed,double &error) {
+std::vector<Transfer> migrate(const Block &old,const MacroTile &next,const DamBedSampler &bed,double &error,
+                              double *removed=nullptr) {
     std::vector<std::map<int,double>> weights(old.zones.size());
     const auto &g=next.grid();
     for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
@@ -52,7 +56,7 @@ std::vector<Transfer> migrate(const Block &old,const MacroTile &next,const DamBe
         auto &from=old.zones[k];
         if (from.fine) continue; // 同一批精细水柱仍在 Solver 中，bind 重指向所有者。
         const int to=next.zone_at(x,z);
-        if (to<0) throw std::logic_error("SWE: dam removed land");
+        if (to<0 && !removed) throw std::logic_error("SWE: dam removed land");
         double &weight=weights[k][to];
         if (from.volume==0) continue;
         const auto b=bed.sample_cell(x,z,dx);
@@ -68,15 +72,19 @@ std::vector<Transfer> migrate(const Block &old,const MacroTile &next,const DamBe
         for (auto &p:parts) total+=p.second;
         if (parts.empty()) throw std::logic_error("SWE: missing dam transfer");
         const auto largest=std::max_element(parts.begin(),parts.end(),[](auto &a,auto &b){return a.second<b.second;});
+        auto give=[&](int index,double amount) {
+            if (index<0) *removed+=amount;
+            else result[index].add(from,amount);
+        };
         double sent=0.0, correction=0.0;
         for (auto it=parts.begin();it!=parts.end();++it) if (it!=largest) {
             const double take=total>0 ? from.volume*(it->second/total) : 0.0;
-            result[it->first].add(from,take);
+            give(it->first,take);
             accumulate_volume(sent,correction,take);
         }
         const double remaining=from.volume-sent;
         if (!(remaining>=0.0 && std::isfinite(remaining))) throw std::domain_error("SWE: bad dam transfer");
-        result[largest->first].add(from,remaining);
+        give(largest->first,remaining);
         error=std::max(error,std::abs((sent+remaining)-from.volume));
     }
     return result;
@@ -191,6 +199,137 @@ void TiledMacroWater::Domain::change_dams(const WaterWorks &next) {
         auto &b=blocks.at(TileKey::at(site.x,site.z));
         seed(b.zones.at(b.tile->zone_at(site.x,site.z)));
     }
+}
+
+// 在独立候选域准备地形。旧域和发布帧仍可读；任何建表、交接或水工校验失败都不替换它。
+std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
+                                                          const std::set<TileKey> &changed) const {
+    const auto &old=*domain_;
+    if (!old.patch) throw std::logic_error("SWE: missing active window");
+    auto result=std::make_unique<TiledMacroWater>(terrain,old.pool,old.cache.stats().budget_bytes,old.horizon);
+    auto &d=*result->domain_;
+    d.sparse=old.sparse;
+    d.rebuilt=old.rebuilt;
+    d.last_grid=old.last_grid;
+    d.wakes=old.wakes+old.dormant;
+    auto works=std::make_shared<WaterWorks>(*old.works);
+    ++works->bed_version;
+    ++works->revision;
+    for (auto &[id,source]:works->sources) source.area_m2=work_footprint(*terrain.bed,source).area;
+    for (const auto &[id,dam]:works->dams) work_footprint(*terrain.bed,dam);
+    d.works=works;
+    const DamBedSampler previous(*old.cache.terrain().bed,*old.works);
+    auto overlay=*works;
+    overlay.bed_version=terrain.bed->terrain_version();
+    auto with_dams=terrain;
+    if (!works->dams.empty()) with_dams.bed=std::make_shared<DamBedSampler>(*terrain.bed,overlay);
+    std::map<TileKey,std::vector<Transfer>> moved;
+    double removed=0.;
+    for (const auto &key:old.order) {
+        const auto &block=old.blocks.at(key);
+        std::shared_ptr<MacroTile> tile;
+        if (changed.count(key)) {
+            tile=std::make_shared<MacroTile>(with_dams,Grid{16,16,32.,key.west(),key.north()},nullptr,&d.pool);
+            moved[key]=migrate(block,*tile,previous,d.migration_error,&removed);
+            ++d.rebuilt;
+        } else {
+            // 已证明不触及块或其共享面。复用水力曲线和区划，旧发布帧的版本不可原地改写。
+            tile=std::make_shared<MacroTile>(*block.tile);
+            tile->version_=overlay.bed_version;
+        }
+        d.cache.adopt(key,tile);
+    }
+    d.reset_links(old.order);
+    d.active.clear();
+    d.watched.clear();
+    std::map<FaceId,const Face *> flow;
+    for (const auto &f:old.faces) if (f.q!=0) flow.emplace(face_id(f),&f);
+    for (auto &f:d.faces) {
+        f.listed=false;
+        auto it=flow.find(face_id(f));
+        if (it!=flow.end() && same_face(it->second->link->profile,f.link->profile)) f.q=it->second->q;
+    }
+    const double initial=d.audit.initial_m3;
+    d.audit=old.audit;
+    d.audit.initial_bed_delta_m3=old.audit.initial_m3-initial;
+    d.correction=old.correction;
+    std::map<std::tuple<double,double,int,int>,RimOutlet> history;
+    for (const auto &o:old.outlets) {
+        auto &r=history[{o.x,o.z,o.nx,o.nz}];
+        r.volume_m3+=o.volume_m3;
+        r.flow_m3s+=o.flow_m3s;
+    }
+    for (auto &o:d.outlets) {
+        auto it=history.find({o.x,o.z,o.nx,o.nz});
+        if (it==history.end()) continue;
+        o.volume_m3=it->second.volume_m3;
+        o.flow_m3s=it->second.flow_m3s;
+        history.erase(it);
+    }
+    for (auto &entry:history) d.audit.retired_rim_m3+=entry.second.volume_m3;
+    for (auto &[key,b]:d.blocks) for (size_t i=0;i<b.zones.size();++i) {
+        auto &z=b.zones[i];
+        bool opened;
+        if (auto it=moved.find(key);it!=moved.end()) {
+            const auto &v=it->second[i];
+            z.volume=v.volume;
+            z.velocity={v.mx,v.mz,v.volume,v.volume};
+            z.signal_m=v.signal; z.distance_m=v.distance;
+            z.evolved=true; z.awake=true; opened=true;
+        } else {
+            const auto &v=old.blocks.at(key).zones[i];
+            z.volume=v.volume; z.velocity=v.velocity;
+            z.signal_m=v.signal_m; z.distance_m=v.distance_m;
+            z.evolved=v.evolved; z.awake=v.awake; opened=v.opened;
+        }
+        z.listed=z.opened=false;
+        z.level=z.bed->storage.level(z.volume);
+        if (opened) d.open(z);
+        else if (z.volume>0 || z.bed->effective_m2>0 || z.bed->lake_m2>0) d.include(z);
+    }
+    // 同一精细窗口逐格交接 h、hu、hv，绝不先汇总再按新水位铺平。
+    d.patch=std::make_unique<TiledPatch>();
+    auto &p=*d.patch;
+    p.grid=old.patch->grid;
+    const auto &cells=old.patch->solver->cells();
+    const auto *prior=dynamic_cast<const IslandBedSampler *>(old.cache.terrain().bed.get());
+    const auto *next=dynamic_cast<const IslandBedSampler *>(terrain.bed.get());
+    if (!prior || !next || &prior->body()!=&next->body()) throw std::logic_error("SWE: unrelated island edits");
+    p.solver=std::make_unique<Solver>(*old.patch->solver);
+    p.natural_y=old.patch->natural_y;
+    p.land=old.patch->land;
+    auto &solver=*p.solver;
+    parallel_ranges(&d.pool,int(cells.size()),[&](int begin,int end) {
+        for (int k=begin;k<end;++k) {
+            const double x=p.grid.west_m+dx*(k%n+.5),z=p.grid.north_m+dx*(k/n+.5);
+            const auto *a=prior->edits()?prior->edits()->at(x,z):nullptr;
+            const auto *b=next->edits()?next->edits()->at(x,z):nullptr;
+            if (a==b || (a && b && *a==*b)) continue;
+            auto &bed=solver.bed_[k];
+            bed=next->sample(x,z);
+            solver.sections_[k]=Section::at(bed,x,z,dx);
+            p.natural_y[k]=bed.bed_y;
+            p.land[k]=bed.holds_water();
+            if (!p.land[k]) solver.cells_[k]={};
+        }
+    });
+    p.sites.resize(cells.size());
+    double fine=0.,roundoff=0.;
+    for (size_t i=0;i<cells.size();++i) {
+        if (!p.land[i]) removed+=cells[i].h*dx*dx;
+        else accumulate_volume(fine,roundoff,cells[i].h*dx*dx);
+    }
+    solver.audit_={};
+    solver.audit_.initial_m3=solver.audit_.current_m3=fine;
+    std::fill(solver.discharges_.begin(),solver.discharges_.end(),Solver::Discharge{});
+    p.map_supply(terrain);
+    d.bind();
+    d.audit.terrain_removed_m3+=removed;
+    d.audit.current_m3-=removed;
+    d.reconcile(p.solver->audit().current_m3);
+    d.audit.current_m3=d.audit.fine_current_m3+d.audit.macro_current_m3;
+    d.distribute_works();
+    return result;
 }
 
 void TiledMacroWater::Domain::distribute_works() {

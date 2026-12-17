@@ -31,6 +31,7 @@ struct WaterfallMesh {
 struct WaterfallFlow {
     std::vector<Waterfall> falls;
     void add_island(const IslandBodySnapshot &snapshot);
+    void retain_outlets(const std::vector<RimOutlet> &outlets);
     void update(int island,const std::vector<RimOutlet> &outlets,double time_s,
                 const DynamicWaterSnapshot *fine=nullptr);
 

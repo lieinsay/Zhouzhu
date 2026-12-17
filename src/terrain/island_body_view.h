@@ -9,7 +9,9 @@
 inline constexpr double ISLAND_BODY_WET_DEPTH_M = 0.08;
 
 // 已发布的快照只读。换日只替换水情，共用反序列化后的岛体。
+class MacroTerrainEdits;
 struct IslandBodySnapshot {
+    std::shared_ptr<const MacroTerrainEdits> macro;
     int island = -1;
     double calendar_day = -1.0;
     double chunk_m=512.;

@@ -71,7 +71,7 @@ struct TileMesh {
     std::vector<float> positions; // xyz
     std::vector<float> normals; // xyz
     std::vector<float> colors; // rgba，sRGB
-    std::vector<float> uvs; // 每顶点浅雨洼权重、当刻带符号水深
+    std::vector<float> uvs; // 每顶点浅雨洼权重（-1 剖面，-2 富矿脉）、当刻带符号水深
     std::vector<float> banks; // 仅冲积地表有 UV2，存消落带和粒径
     // 季相份额（每顶点 4 个字节，0..255）：草（枯黄）、田（休耕 / 青苗 / 黄熟）、灌丛（冬天发褐）、林（落叶的秋色、光秃）；
     // 崖壁、岛底、露岩、河床是 0。地皮着色器（game/shaders/ground.gdshader）按它与时令给顶点色换季

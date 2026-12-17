@@ -20,6 +20,7 @@ public:
     uint64_t terrain_version() const override { return version_; }
     DynamicBedSample sample(double x, double z) const override;
     const skyisle::island::IslandBody3D &body() const { return *body_; }
+    const MacroTerrainEdits *edits() const { return edits_.get(); }
     // 样条与切槽叠加后无法从角点证明整片均匀，保留基类的 false。
 
 private:

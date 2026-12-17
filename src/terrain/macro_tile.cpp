@@ -1,6 +1,7 @@
 #include "macro_tile.h"
 #include "island_bed_sampler.h"
 #include "island_body_view.h"
+#include "swe_parallel.h"
 #include "skyisle/island/hydro_input.hpp"
 
 #include <algorithm>
@@ -71,10 +72,10 @@ MacroTerrain MacroTerrain::island(std::shared_ptr<const IslandBodySnapshot> open
     if (id.island != opening->island || id.node != opening->body->node_id ||
             opening->calendar_day != id.start_day + id.start_seconds/input->day_seconds)
         throw std::invalid_argument("SWE: mismatched island opening");
-    auto bed = std::make_shared<const IslandBedSampler>(opening->body,version);
+    auto bed = std::make_shared<const IslandBedSampler>(opening->body,version,opening->macro);
     return {bed,std::move(input),[opening](double x,double z,const DynamicBedSample &b) {
         const auto sf = opening->body->sample_surface(x,z);
-        return island_body_water_at(*opening,x,z,sf,b.bed_y).depth;
+        return island_body_water_at(*opening,x,z,sf,sf.ground_y).depth;
     },{},opening};
 }
 
@@ -130,13 +131,13 @@ size_t MacroCurve::payload_bytes() const { return bytes(y_)+bytes(prefix_)+bytes
 MacroTile::MacroTile(const MacroTerrain &terrain, TileKey key, const std::atomic_bool *cancel)
     : MacroTile(terrain,Grid{cells,cells,32.0,key.west(),key.north()},cancel) {}
 
-MacroTile::MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_bool *cancel) : grid_(grid) {
+MacroTile::MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_bool *cancel,JobPool *pool) : grid_(grid) {
     if (!terrain.bed || grid.columns != cells || grid.rows != cells || grid.west != Boundary::wall ||
             grid.east != Boundary::wall || grid.north != Boundary::wall || grid.south != Boundary::wall)
         throw std::invalid_argument("SWE: invalid tile");
     checkpoint(cancel);
     // 整表只在本次构建内存在，保留 A3 的相同分区顺序、连通面和采样证明。
-    const HydraulicTable table(Sampling(*terrain.bed,cancel),grid);
+    const HydraulicTable table(Sampling(*terrain.bed,cancel),grid,pool);
     checkpoint(cancel);
     version_ = table.terrain_version();
     stats_ = table.stats();
@@ -151,6 +152,18 @@ MacroTile::MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_b
         }
     }
     std::vector<double> corrections(zones_.size());
+    // 改地由水文宿主独占池。仅并行无状态的天然参考查询，入账仍按原行序。
+    std::vector<double> reference;
+    if (pool && terrain.initial_depth) {
+        reference.resize(n*n);
+        parallel_ranges(pool,n*n,[&](int first,int end) {
+            for (int k=first;k<end;++k) {
+                const auto &site=table.sites()[k];
+                if (site.zone>=0) reference[k]=terrain.initial_depth(
+                    grid.west_m+dx*(k%n+0.5),grid.north_m+dx*(k/n+0.5),site.bed);
+            }
+        });
+    }
     for (int j = 0; j < n; ++j) {
         checkpoint(cancel);
         for (int i = 0; i < n; ++i) {
@@ -163,7 +176,8 @@ MacroTile::MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_b
             if (cell.offset >= 0)
                 subzones_[cell.offset + (j%ratio)*ratio + i%ratio] = uint8_t(site.zone-cell.first);
             if (terrain.initial_depth) {
-                const double h = terrain.initial_depth(grid.west_m+dx*(i+0.5),grid.north_m+dx*(j+0.5),site.bed);
+                const double h = pool ? reference[k] :
+                    terrain.initial_depth(grid.west_m+dx*(i+0.5),grid.north_m+dx*(j+0.5),site.bed);
                 if (!(h >= 0.0 && std::isfinite(h))) throw std::domain_error("SWE: invalid tile opening");
                 accumulate_volume(zone.initial_m3,corrections[site.zone],dx*dx*site.section.stored_depth(h));
             }

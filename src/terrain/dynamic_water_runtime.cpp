@@ -96,6 +96,7 @@ DynamicWaterRuntime::DynamicWaterRuntime(std::shared_ptr<const IslandBodySnapsho
             throw std::invalid_argument("B1: inconsistent weather");
     }
     const unsigned cores = std::max(1u,std::thread::hardware_concurrency());
+    if (opening_->macro) pristine_=false;
     threads_ = std::min(cores,threads ? threads : std::clamp(cores/2,1u,8u));
     worker_ = std::thread(&DynamicWaterRuntime::run,this);
 }
@@ -165,7 +166,7 @@ uint64_t DynamicWaterRuntime::resume_macro(DynamicWaterState state,const WaterId
     validate_water_state(state,expected);
     const auto &id=input_->identity();
     if (id.seed!=expected.seed || id.node!=expected.node || id.island!=expected.island ||
-        version_!=expected.terrain_version || !(elapsed>=0.0) ||
+        IslandBedSampler(opening_->body,version_,opening_->macro).terrain_version()!=expected.terrain_version || !(elapsed>=0.0) ||
         !(state.calendar_day+elapsed/input_->day_seconds < input_->days().size()))
         throw std::invalid_argument("ZHWS incompatible island or time");
     std::lock_guard<std::mutex> lock(control_);
@@ -350,11 +351,28 @@ void DynamicWaterRuntime::stop() {
     if (worker_.joinable()) worker_.join();
 }
 
+DynamicWaterRuntime::Snapshot DynamicWaterRuntime::replace_bed(std::shared_ptr<const MacroTerrainEdits> edits,
+        std::set<TileKey> changed,Snapshot accepted) {
+    std::unique_lock<std::mutex> lock(control_);
+    work_error_.clear();
+    if (failed_ || stopping_ || pending_bed_ || !accepted || !ready_ || ready_!=requested_ ||
+        accepted->window_id!=ready_ || accepted->works_revision!=works_->revision || applied_!=works_->revision) {
+        work_error_="SWE: wait for the accepted window";
+        return {};
+    }
+    pending_bed_=std::make_shared<IslandBedSampler>(opening_->body,version_,std::move(edits));
+    changed_tiles_=std::move(changed);
+    edit_from_=std::move(accepted);
+    cancel_pending();
+    changed_.wait(lock,[&]{return !pending_bed_ || failed_ || stopping_;});
+    return stopping_ || failed_ || !work_error_.empty() ? Snapshot{} : poll_snapshot();
+}
+
 void DynamicWaterRuntime::run() try {
     JobPool pool;
     pool.start(int(threads_),true);
     constexpr size_t macro_budget=384ull<<20;
-    const auto terrain=MacroTerrain::island(opening_,input_,version_);
+    auto terrain=MacroTerrain::island(opening_,input_,version_);
     WaterfallFlow natural_falls;
     natural_falls.add_island(*opening_);
     auto active=std::make_unique<TiledMacroWater>(terrain,pool,macro_budget);
@@ -371,13 +389,15 @@ void DynamicWaterRuntime::run() try {
     for (;;) {
         std::unique_lock<std::mutex> lock(control_);
         changed_.wait(lock,[&] {
-            return stopping_ || requested_ != ready_ || applied_ != works_->revision || steady_command_!=steady_applied_ ||
+            return stopping_ || pending_bed_ || requested_ != ready_ || applied_ != works_->revision || steady_command_!=steady_applied_ ||
                 (ready_ && !paused_ && rate_ > 0.0 && (pending_s_ >= 1.e-8 || sync_until_ > sim_time_));
         });
         if (stopping_) return;
         const uint64_t epoch = epoch_, generation = requested_;
         const bool relocating = ready_ != generation;
-        const auto works = works_;
+        const auto pending=pending_bed_;
+        const auto requested_works=works_;
+        auto works = works_;
         const auto resume = resume_;
         const auto command=steady_command_;
         const bool control=command!=steady_applied_;
@@ -410,18 +430,36 @@ void DynamicWaterRuntime::run() try {
             if (obsolete) continue;
         } else if (!enabled && control) cache.clear();
         // 候选在发布前独立持有，切站取消不卸载上个已接受的域。
-        auto &water=prepared ? *prepared : *active;
+        auto &prior_domain=prepared ? *prepared : *active;
 
         // 以宿主真正接收的整帧为起点，不能只回退精细水深而保留超前的宏观流量。
         if (!warm && from && from->macro_coupled && last && (from->revision != last->revision ||
-                (waiting && water.loaded().size()!=from->macro_tiles_loaded))) {
-            water.restore(from->macro);
+                (waiting && prior_domain.loaded().size()!=from->macro_tiles_loaded))) {
+            prior_domain.restore(from->macro);
             total_ms = from->coupled_total_ms;
             start = from->window_start_s;
             natural = from->natural_bed_y;
             last = from;
         }
         const auto begin = Clock::now();
+        if (pending) {
+            auto next=terrain;
+            next.bed=pending;
+            try {
+                prepared=active->with_bed(next,changed_tiles_);
+                works=prepared->snapshot().works();
+                natural=prepared->natural_bed();
+                start=prepared->audit().elapsed_s;
+            } catch (const std::exception &e) {
+                lock.lock();
+                work_error_=e.what();
+                pending_bed_.reset();
+                edit_from_.reset();
+                changed_.notify_all();
+                continue;
+            }
+        }
+        auto &water=prepared ? *prepared : *active;
         const bool resting=water.dormant();
         MacroStep step;
         if (resume) {
@@ -436,7 +474,7 @@ void DynamicWaterRuntime::run() try {
             if (!warm) step = water.prepare_window(west,north);
         }
         else if (control) water.wake();
-        else if (!editing) step = water.step(limit);
+        else if (!editing && !pending) step = water.step(limit);
         if (step.waiting_for_tiles) {
             // 发布状态而不更改已接收的图像、版本或时间。停钟、编辑、移窗可随时打断等待。
             auto previous = poll_snapshot();
@@ -483,14 +521,15 @@ void DynamicWaterRuntime::run() try {
         // 缓冲的 sim_time_s 在发布时才更新，可能仍是上次使用它的时刻。
         buffer->waterfalls=prior && !resume && prior->sim_time_s<=a.elapsed_s ?
                 prior->waterfalls : natural_falls;
+        if (pending) buffer->waterfalls.retain_outlets(buffer->macro.rim_outlets());
         buffer->waterfalls.update(opening_->island,buffer->macro.rim_outlets(),a.elapsed_s,buffer.get());
-        const bool inherit=prior && (!resume || (prior->bed_y==buffer->bed_y && prior->land==buffer->land &&
+        const bool inherit=prior && !pending && (!resume || (prior->bed_y==buffer->bed_y && prior->land==buffer->land &&
             std::equal(prior->depth_m.begin(),prior->depth_m.end(),buffer->depth_m.begin(),buffer->depth_m.end(),
                        [](double before,double after){return std::abs(before-after)<=1.e-12;})));
         buffer->shore.update(*buffer,inherit ? &prior->shore : nullptr,step.dt,water.fine()->bed());
         lock.lock();
         if (stopping_) return;
-        if (requested_!=generation || works_!=works || (step.dt>0.0 && epoch_!=epoch)) {
+        if (requested_!=generation || works_!=requested_works || (step.dt>0.0 && epoch_!=epoch)) {
             lock.unlock();
             if (last) {
                 if (!prepared) water.restore(last->macro);
@@ -499,7 +538,14 @@ void DynamicWaterRuntime::run() try {
             }
             continue;
         }
-        if (relocating) {
+        if (pending) {
+            active.swap(prepared);
+            terrain.bed=pending;
+            works_=works;
+            pending_bed_.reset();
+            pristine_=false;
+            cache.clear();
+        } else if (relocating) {
             if (prepared) active.swap(prepared);
             ready_ = generation;
             reference=warm;

@@ -69,9 +69,12 @@ struct BankSurface {
     float grain=0.f; // 0 为旧地表，1 + D50/(D50+32) 为冲积岸坡
 };
 
+class MacroTerrainEdits;
 struct TerrainSample {
     BankSurface bank_surface;
     uint8_t lith = 0;
+    uint8_t surface_mat = 0;
+    bool macro_edited = false, through_void = false;
     float rockwall = 0;
     bool land = false;
     double top = 0.0; // 顶面 y
@@ -114,6 +117,7 @@ class WorldTerrain {
         std::mutex mutex;
         std::shared_ptr<const TerrainEdits> edits;
         std::atomic<double> min_x{ 1.0 }, min_z{ 1.0 }, max_x{ -1.0 }, max_z{ -1.0 };
+        std::atomic<bool> has_macro{false};
     };
     std::shared_ptr<EditSlot> edit_slot = std::make_shared<EditSlot>();
 
@@ -173,6 +177,8 @@ public:
     const auto &watershed_sources() const { return watersheds; }
     // 主线程发布，后台查询持有独立的只读引用。组装阶段也可在加载线程调用。
     void set_island_body(int p_island, std::shared_ptr<const IslandBodySnapshot> p_source);
+    void set_macro_edits(int island, std::shared_ptr<const MacroTerrainEdits> edits);
+    std::shared_ptr<const IslandBodySnapshot> macro_at(double x,double z) const;
     std::shared_ptr<const IslandBodySnapshot> get_island_body_at(int p_island) const;
     bool has_island_body_at(int p_island) const { return bool(get_island_body_at(p_island)); }
     bool has_island_body() const;
@@ -183,6 +189,7 @@ public:
         out.seed=seed; out.islands=islands; out.bodies=bodies;
         out.rivers=rivers; out.watersheds=watersheds; out.calm=calm;
         out.island_bodies=island_body_sources();
+        out.edit_slot->has_macro.store(edit_slot->has_macro.load());
         out.cover_blend=CoverBlend(p_grid,seed,cover_blend.get_rules());
         out.pads=pads; out.pad_buckets=pad_buckets; out.yards=yards; out.yard_rules=yard_rules;
         out.set_edits(get_edits());

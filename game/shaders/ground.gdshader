@@ -220,7 +220,8 @@ void fragment() {
 		}
 	}
 	// 同群的远岛走地块材质。只让远处的临空岩壁和底壳与邻群低模共用层理。
-	if (up.y < 0.1 && v_surface.r > 0.99 && v_bank.y < 0.5) {
+	// 剖面按源岩层写入顶点色，远处不再叠加天然岛壁的示意层理。
+	if (v_hydro.x >= 0.0 && up.y < 0.1 && v_surface.r > 0.99 && v_bank.y < 0.5) {
 		float far_rock = smoothstep(350.0, 1400.0, distance(v_world, CAMERA_POSITION_WORLD))
 			* (1.0 - smoothstep(0.0, 0.1, up.y));
 		if (far_rock > 0.0) {
@@ -276,6 +277,7 @@ void fragment() {
 		}
 	}
 	ALBEDO = base;
+	METALLIC = step(1.5, -v_hydro.x) * (1.0 - cover);
 	ROUGHNESS = rough;
 	SPECULAR = spec;
 }

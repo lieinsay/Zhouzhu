@@ -52,26 +52,84 @@ ResolvedColumn through(ResolvedColumn col) {
     return col;
 }
 
-// 从切面向下找第一处实体。不可对整根柱一次二分，下面还可能有另一层空腔。
+const auto &bucket(const isl::IslandBody3D &body, double x, double z) {
+    const int i = std::clamp(int(std::floor((z - body.z0_m) / body.CHUNK_SIZE_M)), 0, body.bucket_rows - 1);
+    const int j = std::clamp(int(std::floor((x - body.x0_m) / body.CHUNK_SIZE_M)), 0, body.bucket_cols - 1);
+    return body.buckets[size_t(i) * body.bucket_cols + j];
+}
+
+// ZIB1 geology_in_column 的非断层管段内界。投影参数 t 随 y 单调，y-cy 也单调，
+// 水平距离平方为 t 的凸函数。两端的最大距离配最小半径，可以证明整段都在同一洞内。
+// 粗糙系数 1+0.14*sin(...)*cos(0.23*y) 用弦插值误差 |f''|*h²/8 给出下界。
+// 只跳过有证明的洞内区间，绝不凭两个空端点跨过叠洞间的实体。最终端点仍查源岛体。
+struct Passage {
+    struct End { double h2, dy, rx, ry; };
+    double x,z,y,vx,vz,vy,u,len2,rx,ry,drx,dry;
+    End at(double height) const {
+        const double t=len2>1.e-9 ? std::clamp((u+(height-y)*vy)/len2,0.,1.) : 0.;
+        const double a=x-t*vx, b=z-t*vz;
+        return {a*a+b*b,height-y-t*vy,std::max(.5,rx+t*drx),std::max(.5,ry+t*dry)};
+    }
+    bool covers(double hi,double lo,double rough) const {
+        const auto a=at(hi), b=at(lo);
+        const double w=std::min(a.rx,b.rx)*rough;
+        const double v=std::max(a.dy/rough,-b.dy/.72)/std::min(a.ry,b.ry);
+        return std::max(a.h2,b.h2)/(w*w)+v*v < 1.-1.e-10;
+    }
+};
+
 void descend(const isl::IslandBody3D &body, double x, double z, double inside,
              const isl::GeologyPoint3D &hit, ResolvedColumn &col) {
     col.exposed_cavity = true;
     col.cavity_id = hit.cavity_id;
     col.cavity_water_hit = hit.mat == isl::SUB_CAVE_WATER;
-    for (const auto &c : body.cavities) {
-        if (c.id == hit.cavity_id) {
-            col.cavity_kind = c.kind;
-            break;
-        }
+    std::vector<Passage> segments;
+    bool fault=false;
+    for (int index:bucket(body,x,z).cavity_ids) {
+        const auto &c=body.cavities[index];
+        if (c.kind==1) fault=true; // 矿脉有实体及小晶洞，不能按普通椭圆管段跳过
+        if (c.id!=hit.cavity_id) continue;
+        col.cavity_kind=c.kind;
+        if (c.kind==1) continue;
+        c.each_path([&](const auto &path) {
+            for (size_t i=1;i<path.size();++i) {
+                const auto &a=path[i-1], &b=path[i];
+                const double r=1.14*std::max({.5,a.rx_m,b.rx_m});
+                if (x<std::min(a.x,b.x)-r || x>std::max(a.x,b.x)+r ||
+                    z<std::min(a.z,b.z)-r || z>std::max(a.z,b.z)+r) continue;
+                const double vx=b.x-a.x, vz=b.z-a.z, vy=b.y-a.y;
+                segments.push_back({x-a.x,z-a.z,a.y,vx,vz,vy,(x-a.x)*vx+(z-a.z)*vz,
+                    vx*vx+vy*vy+vz*vz,a.rx_m,a.ry_m,b.rx_m-a.rx_m,b.ry_m-a.ry_m});
+            }
+        });
     }
+    const double amplitude=.14*std::sin(.19*x+.13*z);
     const auto in_cave = [&](double y) {
+        ++col.descent_queries;
         const auto g = body.sample_geology_3d(x, y, z);
         if (g.mat == isl::SUB_CAVE_WATER) col.cavity_water_hit = true;
         return hollow(g);
     };
     while (inside > col.bottom_y) {
-        double below = std::max(col.bottom_y, inside - 0.001);
+        double stride=std::min(16.,inside-col.bottom_y);
+        if (!fault) {
+            while (stride>.001) {
+                const double rough=std::max(.86,1.+std::min(amplitude*std::cos(.23*inside),
+                        amplitude*std::cos(.23*(inside-stride)))-.14*.23*.23*stride*stride/8.);
+                if (std::any_of(segments.begin(),segments.end(),[&](const auto &s) {
+                    return s.covers(inside,inside-stride,rough);
+                })) break;
+                stride*=.5;
+            }
+            if (stride>.001) {
+                inside=std::max(col.bottom_y,inside-stride);
+                continue;
+            }
+        }
+        // 未获证明的边界和断层按最小探距分辨。到达新底面时仍检查最后一小段。
+        double below = std::max(col.bottom_y, inside - .001);
         if (!in_cave(below)) {
+            in_cave(inside); // 紧邻底板的暗河水带
             while (inside - below > 1.e-6) {
                 const double mid = (inside + below) * 0.5;
                 if (in_cave(mid)) inside = mid;
@@ -82,6 +140,7 @@ void descend(const isl::IslandBody3D &body, double x, double z, double inside,
         }
         inside = below;
     }
+    in_cave(col.bottom_y);
     col.top_y = col.bottom_y;
 }
 
@@ -140,9 +199,7 @@ MacroImpact affected(const isl::IslandBody3D &body, const MacroTerrainEdits &edi
         }
         // 沿用 ZIB1 的空间索引。这里只需确认切面命中的洞号，不必为整个区域逐柱搜索洞底。
         if (body.buckets.empty()) return;
-        const int i = std::clamp(int(std::floor((z - body.z0_m) / body.CHUNK_SIZE_M)), 0, body.bucket_rows - 1);
-        const int j = std::clamp(int(std::floor((x - body.x0_m) / body.CHUNK_SIZE_M)), 0, body.bucket_cols - 1);
-        if (body.buckets[size_t(i) * body.bucket_cols + j].cavity_ids.empty()) return;
+        if (bucket(body,x,z).cavity_ids.empty()) return;
         const auto col = candidate(body.sample_surface(x, z), &edits, x, z);
         if (!col.edited || col.top_y <= col.bottom_y) return;
         const auto hit = body.sample_geology_3d(x, probe_y(col), z);

@@ -155,7 +155,7 @@ void validate_water_state(const DynamicWaterState &s,const WaterIdentity &expect
     require(std::isfinite(s.calendar_day) && s.calendar_day==id.opening_day+a.elapsed_s/86400. &&
         std::fmod(s.center_x,32.)==0 && std::fmod(s.center_z,32.)==0,"ZHWS clock or center");
     for (double v:{a.elapsed_s,a.initial_m3,a.loaded_initial_m3,a.current_m3,a.hydro_supply_m3,a.artificial_in_m3,
-                   a.pumped_m3,a.rim_outflow_m3,a.reflux_in_m3,a.reflux_out_m3})
+                   a.pumped_m3,a.rim_outflow_m3,a.reflux_in_m3,a.reflux_out_m3,a.terrain_removed_m3,a.retired_rim_m3})
         require(std::isfinite(v) && v>=0,"ZHWS invalid budget field");
     require(a.loaded_initial_m3==a.initial_m3 && a.macro_current_m3==a.current_m3 && a.fine_current_m3==0 &&
         !a.negative_volume_events && !a.nan_inf_events && a.clamped_volume_m3==0 &&
@@ -204,7 +204,8 @@ void validate_water_state(const DynamicWaterState &s,const WaterIdentity &expect
         require(finite({o.flow,o.volume}) && o.flow>=0 && o.volume>=0,"ZHWS invalid rim");
         accumulate_volume(total,roundoff,o.volume);
     }
-    require(std::abs(total-a.rim_outflow_m3)<=1.e-8*std::max(1.,total),"ZHWS rim budget mismatch");
+    require(std::isfinite(a.initial_bed_delta_m3) && std::abs(total+a.retired_rim_m3-a.rim_outflow_m3)
+            <=1.e-8*std::max(1.,a.rim_outflow_m3),"ZHWS rim budget mismatch");
     next=0;
     for (const auto &h:s.shape) {
         index(h.site,65536,next);
@@ -217,8 +218,11 @@ std::string encode_water_state(const DynamicWaterState &s) {
     validate_water_state(s,s.id);
     Writer out;
     out.data="ZHWS";
-    out(version);
+    const auto &a=s.budget;
+    const bool extended=a.terrain_removed_m3!=0 || a.retired_rim_m3!=0 || a.initial_bed_delta_m3!=0;
+    out(extended ? 2u : version);
     fields(out,s);
+    if (extended) { out(a.terrain_removed_m3); out(a.retired_rim_m3); out(a.initial_bed_delta_m3); }
     out(water_crc32(out.data));
     require(out.data.size()<=water_file_limit,"ZHWS file too large");
     return std::move(out.data);
@@ -229,11 +233,15 @@ DynamicWaterState decode_water_state(std::string_view bytes,const WaterIdentity 
     Reader in{bytes.substr(4,bytes.size()-8)},tail{bytes.substr(bytes.size()-4)};
     uint32_t v,crc;
     in(v);
-    require(v==version,"ZHWS unsupported version");
+    require(v==version || v==2,"ZHWS unsupported version");
     tail(crc);
     require(crc==water_crc32(bytes.substr(0,bytes.size()-4)),"ZHWS CRC mismatch");
     DynamicWaterState state;
     fields(in,state);
+    if (v==2) {
+        auto &a=state.budget;
+        in(a.terrain_removed_m3); in(a.retired_rim_m3); in(a.initial_bed_delta_m3);
+    }
     require(in.data.empty(),"ZHWS trailing bytes");
     validate_water_state(state,expected);
     return state;

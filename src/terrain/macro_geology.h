@@ -16,6 +16,7 @@ struct ResolvedColumn {
     double tensile_mpa = 0, repose_deg = 0;
     bool exposed_cavity = false, cavity_water_hit = false;
     int cavity_id = -1, cavity_kind = -1;
+    int descent_queries = 0; // 向下搜索中实际调用三维源查询的次数
 };
 
 struct MacroImpact {

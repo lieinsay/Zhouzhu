@@ -320,7 +320,7 @@ void TiledMacroWater::import_state(const DynamicWaterState &s,const WaterIdentit
     }
     candidate.install(s.works);
     if (d.order.size()!=s.pages.size() || d.faces.size()!=s.face_count || d.outlets.size()!=s.outlet_count ||
-        std::abs(d.audit.initial_m3-s.budget.initial_m3)>1.e-10*std::max(1.,s.budget.initial_m3))
+        std::abs(d.audit.initial_m3+s.budget.initial_bed_delta_m3-s.budget.initial_m3)>1.e-10*std::max(1.,s.budget.initial_m3))
         throw std::invalid_argument("ZHWS topology mismatch");
     d.active.clear();
     d.watched.clear();

@@ -498,6 +498,7 @@ target_sources(
         src/world/world.cpp
         src/world/world_dynamic_water.cpp
         src/world/world_watershed.cpp
+        src/world/world_macro_terrain.cpp
         src/world/world.h
         src/world/world_session.cpp
         src/world/world_session.h

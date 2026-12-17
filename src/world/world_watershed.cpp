@@ -69,6 +69,7 @@ struct GroupWatershedRuntime {
     PackedByteArray body_weather_bytes; // 只在 GROUP_LOAD 期间保留，验签和读天气共用同一份字节
     struct IslandCalendar {
         std::shared_ptr<const isl::IslandBody3D> body;
+        std::shared_ptr<const MacroTerrainEdits> macro;
         std::shared_ptr<const isl::HydroInput> hydro;
         uint64_t terrain_version = 0;
         uint64_t hydro_version = 0;
@@ -479,7 +480,8 @@ swe::WaterIdentity water_identity(const GroupWatershedRuntime &w,int island) {
     const auto &entry=w.calendars.at(island);
     if (!entry.hydro) throw SlotError{"ZHWS missing hydro"};
     const auto &id=entry.hydro->identity();
-    return {id.seed,id.node,id.island,entry.terrain_version,entry.hydro_version,w.initial_day};
+    const swe::IslandBedSampler bed(entry.body,entry.terrain_version,entry.macro);
+    return {id.seed,id.node,id.island,bed.terrain_version(),entry.hydro_version,w.initial_day};
 }
 
 String water_path(const String &path) {
@@ -608,6 +610,10 @@ bool GroupWorld::catchup_dynamic_water(double seconds) try {
     return false;
 }
 
+void GroupWorld::bind_macro_water(int island,std::shared_ptr<const MacroTerrainEdits> edits) {
+    if (watershed_runtime) watershed_runtime->calendars.at(island).macro=std::move(edits);
+}
+
 bool GroupWorld::stage_water_state(swe::DynamicWaterState state,double absence) {
     auto *clock=WorldClock::get_singleton();
     if (!clock || !clock->is_external_pace()) throw SlotError{"ZHWS physical clock required"};
@@ -616,6 +622,11 @@ bool GroupWorld::stage_water_state(swe::DynamicWaterState state,double absence) 
     const auto &entry=w.calendars.at(id);
     auto opening=terrain.get_island_body_at(id);
     if (!opening || opening->calendar_day!=w.initial_day) opening=w.body_snapshot(id,w.initial_day,river_mesh_rules.chunk_m);
+    if (entry.macro && opening->macro!=entry.macro) {
+        auto current=std::make_shared<IslandBodySnapshot>(*opening);
+        current->macro=entry.macro;
+        opening=current;
+    }
     auto candidate=std::make_shared<swe::DynamicWaterRuntime>(opening,entry.hydro,w.body_weather,entry.terrain_version);
     candidate->set_steady_cache(dynamic_steady_enabled,entry.hydro_version);
     const bool follow=state.follow;
@@ -904,6 +915,8 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["pumped_m3"] = all.pumped_m3;
     d["boundary_out_m3"] = all.rim_outflow_m3;
     d["rim_outflow_m3"] = all.rim_outflow_m3;
+    d["terrain_removed_m3"] = all.terrain_removed_m3;
+    d["retired_rim_m3"] = all.retired_rim_m3;
     d["reflux_net_m3"] = all.reflux_net_m3;
     d["reflux_in_m3"] = all.reflux_in_m3;
     d["reflux_out_m3"] = all.reflux_out_m3;

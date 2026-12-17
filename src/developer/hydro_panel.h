@@ -3,6 +3,7 @@
 #include <godot_cpp/classes/h_box_container.hpp>
 #include <godot_cpp/classes/label.hpp>
 #include <godot_cpp/classes/button.hpp>
+#include <godot_cpp/classes/option_button.hpp>
 #include <godot_cpp/classes/panel_container.hpp>
 #include <godot_cpp/classes/v_box_container.hpp>
 #include <godot_cpp/core/object_id.hpp>
@@ -19,6 +20,10 @@ class HydroPanel : public godot::PanelContainer {
     godot::ObjectID world_id, player_id;
     godot::Label *monitor=nullptr, *feedback=nullptr;
     godot::Button *follow=nullptr;
+    godot::VBoxContainer *cut_panel=nullptr;
+    godot::Label *cut_stats=nullptr;
+    godot::OptionButton *position_mode=nullptr,*radius=nullptr,*depth=nullptr,*hole_width=nullptr;
+    void terrain_action(int action);
     godot::Label *storage=nullptr;
     godot::HBoxContainer *rates=nullptr, *heights=nullptr, *lengths=nullptr;
     godot::VBoxContainer *list=nullptr;

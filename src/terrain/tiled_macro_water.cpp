@@ -11,7 +11,7 @@ namespace swe {
 using namespace tiled;
 
 double MacroBudget::residual_m3() const {
-    return std::abs((initial_m3+hydro_supply_m3+artificial_in_m3)-(pumped_m3+rim_outflow_m3+current_m3));
+    return std::abs((initial_m3+hydro_supply_m3+artificial_in_m3)-(pumped_m3+rim_outflow_m3+current_m3+terrain_removed_m3));
 }
 
 void TiledMacroWater::Domain::connect(Block &left,Block &right,const std::vector<HydraulicLink> &links) {

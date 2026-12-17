@@ -78,7 +78,7 @@ public:
     static constexpr int cells = 16, sites = 256;
     MacroTile(const MacroTerrain &terrain, TileKey key, const std::atomic_bool *cancel = nullptr);
     // 用同一压缩路径核对以地物居中的既有整表样本。缓存只使用全局对齐构造。
-    MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_bool *cancel = nullptr);
+    MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_bool *cancel = nullptr,JobPool *pool=nullptr);
 
     uint64_t terrain_version() const { return version_; }
     const Grid &grid() const { return grid_; }
@@ -98,6 +98,7 @@ public:
     std::vector<HydraulicLink> stitch(const MacroTile &positive, bool along_x) const;
 
 private:
+    friend class TiledMacroWater;
     struct Cell { int first, offset; };
     Grid grid_;
     uint64_t version_;

@@ -1,4 +1,6 @@
 #include "hydro_panel.h"
+#include "terrain/macro_terrain_edits.h"
+#include "terrain/island_body_view.h"
 
 #include "dev_tools.h"
 #include "environment/world_clock.h"
@@ -103,6 +105,7 @@ const Color accent(0.48f,0.86f,0.83f);
 } // namespace
 
 void HydroPanel::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("terrain_action","action"),&HydroPanel::terrain_action);
     ClassDB::bind_method(D_METHOD("move_window"),&HydroPanel::move_window);
     ClassDB::bind_method(D_METHOD("toggle_follow"),&HydroPanel::toggle_follow);
     ClassDB::bind_method(D_METHOD("water_file","action"),&HydroPanel::water_file);
@@ -184,6 +187,40 @@ void HydroPanel::build(DevTools *tools) {
     auto *window=row(controls);
     follow=button(window,"Follow",String(U"自动跟随"),Callable(this,"toggle_follow"));
     button(window,"MoveWindow",String(U"活跃窗移到当前位置"),Callable(this,"move_window"));
+    button(controls,"MacroToggle",String(U"宏观削山（二期 A） · 展开 / 收起"),Callable(this,"terrain_action").bind(0));
+    cut_panel=memnew(VBoxContainer);
+    cut_panel->set_name("MacroPanel");
+    controls->add_child(cut_panel);
+    cut_panel->hide();
+    const auto option=[](Node *parent,const String &name) {
+        auto *menu=memnew(OptionButton);
+        menu->set_name(name);
+        menu->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+        parent->add_child(menu);
+        return menu;
+    };
+    auto *target=row(cut_panel);
+    position_mode=option(target,"CutTarget");
+    position_mode->add_item(String(U"前方 32 m"));
+    position_mode->add_item(String(U"脚下"));
+    auto *bowl=row(cut_panel);
+    radius=option(bowl,"Radius");
+    for (int r:{48,96,160}) radius->add_item(vformat(String(U"半径 %d m"),r),r);
+    depth=option(bowl,"Depth");
+    for (int d:{30,120,400}) depth->add_item(vformat(String(U"深 %d m"),d),d);
+    button(bowl,"CutBowl",String(U"削山碗"),Callable(this,"terrain_action").bind(1));
+    auto *punch=row(cut_panel);
+    hole_width=option(punch,"PunchSize");
+    for (int w:{16,32}) hole_width->add_item(vformat(String(U"%d × %d m"),w,w),w);
+    button(punch,"Punch",String(U"凿穿云海"),Callable(this,"terrain_action").bind(2));
+    auto *restore=row(cut_panel);
+    button(restore,"RestoreArea",String(U"恢复当前区"),Callable(this,"terrain_action").bind(3));
+    button(restore,"RestoreIsland",String(U"清空本岛改地"),Callable(this,"terrain_action").bind(4));
+    auto *slots=row(cut_panel);
+    button(slots,"SaveTerrain",String(U"保存改地"),Callable(this,"terrain_action").bind(5));
+    button(slots,"LoadTerrain",String(U"读取改地"),Callable(this,"terrain_action").bind(6));
+    cut_stats=label(cut_panel,String(),14,accent);
+    cut_stats->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
     button(controls,"GlobalFlow",String(U"全局水流图（F10）"),Callable(tools,"set_hydro_view_open").bind(true));
     auto *files=row(controls);
     button(files,"SaveWater",String(U"保存水情"),Callable(this,"water_file").bind(0));
@@ -316,6 +353,17 @@ bool HydroPanel::refresh() {
             s["nan_inf_events"],String::num_scientific(double(s["clamped_volume_m3"]))));
     }
     const auto p=placement(*world,*player).position;
+    if (cut_panel->is_visible_in_tree()) {
+        const auto &terrain=world->get_terrain();
+        const auto island=terrain.get_island_body_at(world->get_island_at(p.x,p.z));
+        const auto edits=island ? island->macro : nullptr;
+        const auto col=terrain.sample(p.x,p.z,false);
+        static const char32_t *const names[]={U"空气",U"冲积层",U"风化层",U"崩积层",U"石灰岩",U"泥灰岩",
+            U"辉长岩",U"蛇纹岩",U"富矿脉",U"浮石核心",U"洞气",U"洞水"};
+        cut_stats->set_text(vformat(String(U"改地 v%d · %d 块 · 脚下 %s\n凿穿移除 %.2f m³"),
+            int64_t(edits?edits->revision():0),int64_t(edits?edits->chunk_count():0),
+            String(col.through_void?U"贯穿云海":names[col.surface_mat]),s.get("terrain_removed_m3",0.)));
+    }
     const auto q=world->get_river_at(p.x,p.z);
     const String scope=q.get("dynamic_scope",String());
     lines.push_back(vformat(String(U"脚下 X %.1f  Z %.1f  ·  %s"),p.x,p.z,
@@ -384,6 +432,35 @@ void HydroPanel::toggle_follow() {
         world->set_dynamic_water_follow(!world->is_dynamic_water_follow());
         refresh();
     }
+}
+
+void HydroPanel::terrain_action(int action) {
+    auto *world=active_world();
+    auto *player=actor();
+    if (!world || !player) return;
+    if (!action) {
+        cut_panel->set_visible(!cut_panel->is_visible());
+        refresh();
+        return;
+    }
+    const auto pose=placement(*world,*player);
+    const double distance=position_mode->get_selected()==0 ? 32. : 0.;
+    const double x=pose.position.x+distance*pose.forward.x,z=pose.position.z+distance*pose.forward.y;
+    const int r=radius->get_selected_id(),w=hole_width->get_selected_id()/2;
+    const auto file=vformat("user://macro-%d-%d.zmte",world->get_terrain_seed(),world->dynamic_water_island());
+    bool ok=false;
+    switch (action) {
+        case 1: ok=world->macro_cut_bowl(x,z,r,depth->get_selected_id()); break;
+        case 2: ok=world->macro_punch(x-w,z-w,x+w,z+w); break;
+        case 3: ok=world->macro_clear_box(x-r,z-r,x+r,z+r); break;
+        case 4: ok=world->macro_clear_all(); break;
+        case 5: ok=world->save_macro_terrain_file(file); break;
+        case 6: ok=world->load_macro_terrain_file(file); break;
+    }
+    const auto state=world->get_macro_terrain_stats();
+    message(ok,ok ? vformat(String(U"改地 v%d · %d 块 · 重建 %.1f ms"),state["revision"],state["chunk_count"],
+                                state["last_rebuild_ms"]) : String(state["last_error"]));
+    refresh();
 }
 
 void HydroPanel::water_file(int action) {

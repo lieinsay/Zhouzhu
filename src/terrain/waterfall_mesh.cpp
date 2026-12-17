@@ -124,6 +124,17 @@ void WaterfallMesh::update_attributes(const std::vector<Waterfall> &falls) {
     }
 }
 
+void WaterfallFlow::retain_outlets(const std::vector<RimOutlet> &outlets) {
+    // 改地不推进时钟。只撤掉已封闭或改高的溢口，保留未触及水幕及其挂帘计时。
+    const auto closed=[&](const Waterfall &f) {
+        return f.reach<0 && std::none_of(outlets.begin(),outlets.end(),[&](const auto &o) {
+            return o.x==f.x && o.z==f.z && o.sill_m==f.y && o.nx==f.nx && o.nz==f.nz;
+        });
+    };
+    falls.erase(std::remove_if(falls.begin(),falls.end(),closed),falls.end());
+    spills.erase(std::remove_if(spills.begin(),spills.end(),[&](const Spill &s){return closed(s.fall);}),spills.end());
+}
+
 void WaterfallFlow::update(int island,const std::vector<RimOutlet> &outlets,
                            double time,const DynamicWaterSnapshot *fine) {
     // 所有时间常数只控制表现。暂停、反复接收同一帧不能累积溢流时长。
