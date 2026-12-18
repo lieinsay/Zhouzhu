@@ -41,7 +41,7 @@ void WetShore::update(const DynamicWaterSnapshot &s,const WetShore *old,double d
         target[i]=p;
         if (p>cell_m/reach_m && permeable(i)) queue.push_back(i);
     }
-    // 每条边至少消耗 2/12 的水平预算，同时支付上坡代价，下降不返还。
+    // 每条边至少消耗 2/6 的水平预算（岸线外有效毛细润湿约 3～4 m），同时支付上坡代价，下降不返还。
     // 只有本格真实水柱的首跳可从 H 出发。传来的余量一律从床面算，
     // 故任一路径的最高床面都不得超过原水头 + 45 cm，湿痕不能二次供湿。
     for (size_t k=0;k<queue.size();++k) {
@@ -54,9 +54,9 @@ void WetShore::update(const DynamicWaterSnapshot &s,const WetShore *old,double d
             const double rise=s.bed_y[j]-bed;
             const auto incoming=float(std::max(p-std::max(cost,rise/lift_m),
                                                 local-std::max(cost,(rise-h)/lift_m)));
-            if (incoming<=target[j]) return;
+            if (incoming<=target[j]+1.e-6f) return;
             target[j]=incoming;
-            if (incoming>cost) queue.push_back(j);
+            if (incoming>cost+1.e-6) queue.push_back(j);
         };
         const auto &b=sites[i].blocked;
         if (i%side>0 && !b.west && !sites[i-1].blocked.east) offer(i-1);

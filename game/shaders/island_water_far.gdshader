@@ -24,11 +24,13 @@ void vertex() {
 void fragment() {
 	if (dynamic_water_clip.z > dynamic_water_clip.x && all(greaterThanEqual(v_world, dynamic_water_clip.xy))
 			&& all(lessThan(v_world, dynamic_water_clip.zw))) discard;
+	float shallow = smoothstep(0.018, 0.17, depth_m);
+	if (shallow <= 0.0 && ice <= 0.0) discard;
 	float grazing = pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),5.0);
 	float deep = 1.0-exp(-0.85*max(depth_m,0.0));
 	vec3 water = mix(vec3(0.13,0.25,0.20),vec3(0.014,0.09,0.10),deep);
 	ALBEDO = mix(water,vec3(0.60,0.72,0.82),ice);
 	ROUGHNESS = mix(0.18,0.42,ice);
 	SPECULAR = mix(0.28,0.5,grazing);
-	ALPHA = mix(0.28+0.58*deep,0.96,max(grazing,ice));
+	ALPHA = mix(0.28+0.58*deep,0.96,max(grazing,ice)) * mix(shallow,1.0,ice);
 }

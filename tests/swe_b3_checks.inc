@@ -88,6 +88,27 @@ void full(const DynamicWaterSnapshot &s) {
     std::printf("  full vertices=%zu triangles=%zu rings=%d/%d/%d area=%.12g seams=%d/%d boundary=%d "
                 "centroids=%d max_dH=%.12g max_dV=%.12g\n",v.size(),ids.size()/3,m.triangles[0],m.triangles[1],
                 m.triangles[2],area,seams[0],seams[1],boundary,samples,max_level,max_velocity);
+
+    // 偏心焦点对齐三圈细环时，总面数、投影面积与所有内部双侧配对边必须同样严丝合缝。
+    const auto off=build_dynamic_water_mesh(s,s.grid.west_m+340.,s.grid.north_m+182.);
+    check(off.indices.size()==20736*3 && off.triangles==std::array<int,3>{8192,6272,6272},
+          "偏心三圈对齐保持总面数与各圈预算不变");
+    std::map<std::pair<int,int>,int> off_edges;
+    double off_area=0;
+    for (size_t k=0;k<off.indices.size();k+=3) {
+        const auto &a=off.vertices.at(off.indices[k]),&b=off.vertices.at(off.indices[k+1]),&c=off.vertices.at(off.indices[k+2]);
+        const double twice=(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x);
+        check(twice>0.,"偏心细环无零面积或反面");
+        off_area+=.5*twice;
+        for (int e=0;e<3;++e) ++off_edges[std::minmax(off.indices[k+e],off.indices[k+(e+1)%3])];
+    }
+    bool off_closed=true;
+    for (const auto &pair:off_edges) {
+        const auto &a=off.vertices[pair.first.first],&b=off.vertices[pair.first.second];
+        const bool outer=((a.x==b.x) && (a.x==0 || a.x==512)) || ((a.z==b.z) && (a.z==0 || a.z==512));
+        off_closed=off_closed && pair.second==(outer ? 1 : 2);
+    }
+    check(off_closed && off_area==512.*512.,"偏心细环两道过渡缝全部闭合并覆盖整窗");
 }
 
 void shore(DynamicWaterSnapshot s) {

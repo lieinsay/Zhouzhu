@@ -183,11 +183,13 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     bool stage_water_state(swe::DynamicWaterState state,double absence);
     void poll_water_state();
     void follow_water_focus(bool force);
+    bool relocate_dynamic_water_center(double x, double z, bool keep_view);
     struct DynamicDraw {
         godot::MeshInstance3D *water=nullptr, *dams=nullptr;
         godot::Ref<godot::ShaderMaterial> water_material, dam_material;
         godot::Vector4 clip{0,0,-1,-1};
         uint64_t window=0, works_revision=0, bed_version=0;
+        int ring_x=-1, ring_z=-1;
     } dynamic_draw;
     swe::WaterfallBatch waterfalls;
     godot::MeshInstance3D *waterfall_view=nullptr; // World 子节点，一直持有到退场

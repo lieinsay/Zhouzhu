@@ -11,7 +11,7 @@ struct DynamicWaterSnapshot;
 // 随已接受的 2 m 水柱帧发布。纯表土光学量，不是 Solver 库存或 ZHWS 状态。
 struct WetShore {
     static constexpr int side=256;
-    static constexpr double cell_m=2., lift_m=.45, reach_m=12., film_m=.01, drying_s=300.;
+    static constexpr double cell_m=2., lift_m=.45, reach_m=6., film_m=.01, drying_s=300.;
     double west=0, north=0;
     std::vector<float> target;
     std::vector<double> moisture;

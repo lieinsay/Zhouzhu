@@ -18,14 +18,15 @@ void synthetic() {
     WetShore slope,barrier,back,paused,dry,next,moved;
     slope.update(s,nullptr,0,sites);
     constexpr int a=128*side+100;
+    constexpr int span=int(WetShore::reach_m/WetShore::cell_m);
     double gradient=0;
     bool falling=true;
-    for (int i=a;i<a+6;++i) {
+    for (int i=a;i<a+span;++i) {
         const double change=slope.moisture[i]-slope.moisture[i+1];
         falling &= change>0;
         gradient=std::max(gradient,change);
     }
-    check(falling && gradient<.26 && slope.rg[2*(a+6)]==0,"缓坡沿程连续单调衰减并受水平范围限制");
+    check(falling && gradient<.50 && slope.rg[2*(a+span)]==0,"缓坡沿程连续单调衰减并受水平范围限制");
     check(s.depth_m==h && slope.sample(201,257)==1 && slope.sample(203,257)==slope.rg[2*(a+1)]/255. &&
           std::abs(slope.sample(202,257)-.5*(1+slope.sample(203,257)))<1.e-12,"格心及双线性纹理采样，水柱未改");
     // 2 m 脊后是低于水面的干洼。分别用床高、单侧闭面、非陆地截断。
@@ -68,7 +69,7 @@ void synthetic() {
     s.depth_m[a+16]=.08+1.e-6;
     barrier.update(s,nullptr,0,sites);
     check(barrier.target[a]==1 && barrier.target[a+16]==1 && barrier.rg[2*a+1]==255 &&
-          barrier.moisture[a+5]>0 && barrier.moisture[side-1]==0,"80 mm 无跳变，重建无旧痕");
+          barrier.moisture[a+span-1]>0 && barrier.moisture[a+span]==0 && barrier.moisture[side-1]==0,"80 mm 无跳变，重建无旧痕");
     std::printf("shore_slope peak=%.8g back=%.12g pause=%.12g t60=%.12g t300=%.12g film=%.9g\n",
                 gradient,back.moisture[a],paused.moisture[a],dry.moisture[a],next.moisture[a],moved.moisture[side-1]);
 
@@ -82,6 +83,15 @@ void synthetic() {
     DamBedSampler dam(flat,works);
     s.grid.west_m=s.grid.north_m=0;
     s.natural_bed_y.assign(count,0.);
+    WetShore before_dam;
+    std::vector<DynamicBedSample> open_sites(count);
+    s.bed_y.assign(count,0.);
+    s.depth_m.assign(count,0.);
+    for (int i=0;i<count;++i) {
+        open_sites[i]=flat.sample(2*(i%side)+1,2*(i/side)+1);
+        s.depth_m[i]=i%side<=101 ? .1 : 0.;
+    }
+    before_dam.update(s,nullptr,0,open_sites);
     for (int i=0;i<count;++i) {
         sites[i]=dam.sample(2*(i%side)+1,2*(i/side)+1);
         s.bed_y[i]=sites[i].bed_y;
@@ -89,7 +99,7 @@ void synthetic() {
     }
     barrier.update(s,nullptr,0,sites);
     check(s.bed_y[a+2]==1 && barrier.moisture[a+3]==0,"实际临时坝闭闸挡住毛细传播");
-    barrier.update(s,&slope,0,sites);
+    barrier.update(s,&before_dam,0,sites);
     check(barrier.target[a+3]==0 && barrier.moisture[a+3]>0,"闭闸退干保留原有湿痕");
     dry.update(s,&barrier,300,sites);
     check(dry.moisture[a+3]>0 && dry.moisture[a+3]<barrier.moisture[a+3],"闭闸干床湿痕衰减");
@@ -196,15 +206,16 @@ void scan(const swe_c1_checks::Island &isle,const TiledMacroWater &m,const char 
     }
     if (dump) std::fwrite(pixels_log.data(),1,pixels_log.size(),stdout);
     // 对整窗干坡额外查证：在传播半径内即使取最高源水面，也无法润湿的坡面。
-    for (int j=6;j<side-6;++j) for (int i=6;i<side-6;++i) {
+    constexpr int radius=int(WetShore::reach_m/WetShore::cell_m);
+    for (int j=radius;j<side-radius;++j) for (int i=radius;i<side-radius;++i) {
         const int k=j*side+i;
         // 弛豫后 A0 微量降雨可遍布全域。单列仅自身薄膜、无可传播水源的干坡。
         constexpr double supply=WetShore::film_m*WetShore::cell_m/WetShore::reach_m;
         if (!s.land[k] || s.depth_m[k]>supply) continue;
         double highest=-1.e9;
-        for (int dz=-6;dz<=6;++dz) for (int dx=-6;dx<=6;++dx) {
+        for (int dz=-radius;dz<=radius;++dz) for (int dx=-radius;dx<=radius;++dx) {
             const int q=k+dz*side+dx;
-            if (dx*dx+dz*dz<=36 && s.depth_m[q]>supply && s.land[q])
+            if (dx*dx+dz*dz<=radius*radius && s.depth_m[q]>supply && s.land[q])
                 highest=std::max(highest,s.bed_y[q]+s.depth_m[q]);
         }
         if (highest>-1.e9 && s.bed_y[k]>highest+WetShore::lift_m) {
@@ -225,7 +236,8 @@ void scan(const swe_c1_checks::Island &isle,const TiledMacroWater &m,const char 
     constexpr double bound=1.5*WetShore::cell_m/WetShore::reach_m+1./255.;
     check(basin.step==16 && flat_grid.static_jumps>0 && flat.static_jumps>0 && flat.wet_jumps==0 &&
           flat_grid.wet<=bound && flat_other.wet<=bound && flat.wet<flat.raw*.5,"台地格界和格内均无陡跳");
-    check(edge.count>0 && edge.wet<=bound && edge.wet<edge.raw && missing.static_jumps>0 &&
+    // 水平毛细收束至 6 m（岸外有效湿带 3～4 m）后，掩膜边界仍须零跳变、满足理论光滑上界且均值优于静态场。
+    check(edge.count>0 && edge.wet<=bound && edge.wet_jumps==0 && edge.sum_wet<edge.sum_raw && missing.static_jumps>0 &&
           missing.wet<=bound && south.wet<=bound && flat_east.wet<=bound &&
           south.wet<south.raw*.5 && flat_east.wet<flat_east.raw*.5,"掩膜换侧、无源边与两个剖面均连续");
     std::fflush(stdout);

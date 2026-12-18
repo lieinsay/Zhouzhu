@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
@@ -280,7 +281,7 @@ Dictionary GroupWorld::get_dynamic_wet_shore_at(double x,double z) const {
     if (k<0) return out;
     const auto &s=dynamic_frame->shore;
     const double distance=std::min({x-wet_rect.x,z-wet_rect.y,wet_rect.z-x,wet_rect.w-z});
-    const double t=std::clamp(distance/16.,0.,1.);
+    const double t=std::clamp(distance/32.,0.,1.);
     out["revision"]=int64_t(wet_revision);
     out["target"]=s.target[k];
     out["moisture"]=s.moisture[k];
@@ -294,8 +295,10 @@ Dictionary GroupWorld::get_dynamic_wet_shore_at(double x,double z) const {
 }
 
 void GroupWorld::refresh_dynamic_water_view(const swe::WaterWorks &works) {
-    update_waterfalls();
-    upload_wet_shore();
+    if (wet_revision!=dynamic_frame->revision) {
+        update_waterfalls();
+        upload_wet_shore();
+    }
     const auto &frame=*dynamic_frame;
     auto &draw=dynamic_draw;
     if (!draw.water_material.is_valid()) {
@@ -306,7 +309,15 @@ void GroupWorld::refresh_dynamic_water_view(const swe::WaterWorks &works) {
         draw.water_material->set_shader_parameter("dynamic_water_clip",Vector4(0,0,-1,-1));
         track_shading(draw.water_material);
     }
-    const auto m=swe::build_dynamic_water_mesh(frame);
+    const double fx=focus.is_finite() ? double(focus.x) : std::numeric_limits<double>::quiet_NaN();
+    const double fz=focus.is_finite() ? double(focus.z) : std::numeric_limits<double>::quiet_NaN();
+    const auto m=swe::build_dynamic_water_mesh(frame,fx,fz);
+    if (std::isfinite(fx+fz)) {
+        draw.ring_x=int(std::llround((fx-frame.grid.west_m)/4.));
+        draw.ring_z=int(std::llround((fz-frame.grid.north_m)/4.));
+    } else {
+        draw.ring_x=draw.ring_z=-1;
+    }
     const Vector3 origin(real_t(m.west_m),real_t(m.base_y),real_t(m.north_m));
     install_water_mesh(this,draw.water,"DynamicWater",water_surface(m,draw.water_material),origin);
     if (draw.window!=frame.window_id || draw.works_revision!=frame.works_revision || draw.bed_version!=frame.bed_version) {

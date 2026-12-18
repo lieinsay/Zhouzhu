@@ -782,7 +782,9 @@ void GroupWorld::follow_water_focus(bool force) {
     if (!dynamic_moved_at) dynamic_moved_at=now;
     if (!force && now-dynamic_moved_at<150000) return;
     if (get_island_at(here.x,here.y)!=dynamic_island || !std::isfinite(get_surface_height(here.x,here.y))) return;
-    set_dynamic_water_center(here.x,here.y);
+    // 沿河连续跟随仅移动约 96 m 时新旧 512 m 窗高度重叠，保留当前动态水面直至新帧原子交接，避免闪回静态水。
+    const bool overlap_follow=!force && here.distance_squared_to(center)<200.f*200.f;
+    relocate_dynamic_water_center(here.x,here.y,overlap_follow);
 }
 
 bool GroupWorld::restore_group_water(const String &directory) {
@@ -798,7 +800,11 @@ bool GroupWorld::dynamic_source(int island) const {
     return (dynamic_water && dynamic_island == island) || (dynamic_candidate && dynamic_pending_island==island);
 }
 
-bool GroupWorld::set_dynamic_water_center(double x, double z) try {
+bool GroupWorld::set_dynamic_water_center(double x, double z) {
+    return relocate_dynamic_water_center(x,z,false);
+}
+
+bool GroupWorld::relocate_dynamic_water_center(double x, double z, bool keep_view) try {
     if (!loaded || loading || dynamic_candidate || !std::isfinite(x) || !std::isfinite(z) || !watershed_runtime ||
             watershed_runtime->stopping.load()) return false;
     const auto *clock = WorldClock::get_singleton();
@@ -826,8 +832,8 @@ bool GroupWorld::set_dynamic_water_center(double x, double z) try {
     dynamic_anchor=Vector2(focus.x,focus.z);
     dynamic_anchor_valid=bool(dynamic_frame);
     dynamic_moved_at=0;
-    // 预读期间重叠地面继续用已接受的湿痕，候选帧就绪再一起换框。
-    if (dynamic_draw.window && dynamic_draw.window!=dynamic_window) clear_dynamic_water_view(true);
+    // 显式切窗/远距瞬移时立即释放旧动态水面并恢复旧静态块；短距沿河自动跟随保留重叠水面直到新帧就绪。
+    if (!keep_view && dynamic_draw.window && dynamic_draw.window!=dynamic_window) clear_dynamic_water_view(true);
     dynamic_wall_usec = Time::get_singleton()->get_ticks_usec();
     return dynamic_window != 0;
 } catch (const std::exception &e) {
@@ -877,6 +883,10 @@ void GroupWorld::_physics_process(double /*delta*/) {
         if (accepted < 0.0 || (accepted > 0.0 && !clock->advance_external(accepted,rate))) return;
         dynamic_frame = fresh;
         refresh_dynamic_water_view(*works);
+    } else if (dynamic_frame && focus.is_finite() && dynamic_draw.water) {
+        const int rx=int(std::llround((double(focus.x)-dynamic_frame->grid.west_m)/4.));
+        const int rz=int(std::llround((double(focus.z)-dynamic_frame->grid.north_m)/4.));
+        if (rx!=dynamic_draw.ring_x || rz!=dynamic_draw.ring_z) refresh_dynamic_water_view(*works);
     }
     follow_water_focus(false);
     if (target > 0.0) dynamic_water->request_advance_wall_dt(wall);

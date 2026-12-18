@@ -73,8 +73,8 @@ func binding(s: Dictionary,label: String) -> void:
 	check(texture_id==tex.get_instance_id(),"湿岸纹理重复分配")
 	report.bindings.append({"station":label,"rect":[rect.x,rect.y,rect.z,rect.w],"width":tex.get_width(),
 		"height":tex.get_height(),"format":tex.get_format(),"revision":s.wet_shore_revision})
-	var middle:=world.get_dynamic_wet_shore_at(rect.x+8,rect.y+256)
-	check(middle.blend==0.5 and world.get_dynamic_wet_shore_at(rect.x+16,rect.y+256).blend==1 and
+	var middle:=world.get_dynamic_wet_shore_at(rect.x+16,rect.y+256)
+	check(middle.blend==0.5 and world.get_dynamic_wet_shore_at(rect.x+32,rect.y+256).blend==1 and
 		world.get_dynamic_wet_shore_at(rect.x,rect.y+256).blend==0 and
 		world.get_dynamic_wet_shore_at(rect.z,rect.y+256).is_empty(),"湿岸边缘过渡或框外采样错误")
 

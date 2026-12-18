@@ -11,6 +11,8 @@ namespace swe {
 namespace {
 constexpr int n=256;
 constexpr double dx=2.;
+// 几何起画门槛放宽至 2 cm，配合着色器浅水区间 ALPHA 淡入，消除 8 cm 硬开关引起的岸缘冒片。
+constexpr double render_wet_depth_m=0.02;
 
 bool complete(const DynamicWaterSnapshot &s) {
     return s.error.empty() && s.grid.columns==n && s.grid.rows==n && s.grid.cell_m==dx &&
@@ -37,7 +39,7 @@ struct Builder {
         const auto &bed=s.natural_bed_y.size()==n*n ? s.natural_bed_y : s.bed_y;
         mesh.base_y=std::round(bed[cell(128,128)]);
         for (int k=0;k<n*n;++k)
-            wet[k]=s.land[k] && s.depth_m[k]>=ISLAND_BODY_WET_DEPTH_M;
+            wet[k]=s.land[k] && s.depth_m[k]>=render_wet_depth_m;
     }
 
     double level(int k) const { return s.bed_y[k]+s.depth_m[k]; }
@@ -91,17 +93,16 @@ struct Builder {
         mesh.indices.push_back(c);
     }
 
-    void tile(int i,int j,int step,int inner) {
+    void tile(int i,int j,int step,int ix0,int iz0,int ix1,int iz1) {
         int water=-1;
         for (int y=j;y<j+step && water<0;++y) for (int x=i;x<i+step;++x)
             if (wet[y*n+x]) {water=y*n+x;break;}
         int side=-1;
-        if (inner>0) {
-            const int hi=n-inner;
-            if (i>=inner && i<hi && j==hi) side=0;
-            if (j>=inner && j<hi && i+step==inner) side=1;
-            if (i>=inner && i<hi && j+step==inner) side=2;
-            if (j>=inner && j<hi && i==hi) side=3;
+        if (ix1>ix0) {
+            if (i>=ix0 && i<ix1 && j==iz1) side=0;
+            if (j>=iz0 && j<iz1 && i+step==ix0) side=1;
+            if (i>=ix0 && i<ix1 && j+step==iz0) side=2;
+            if (j>=iz0 && j<iz1 && i==ix1) side=3;
         }
         // 沿东、南半开边界至多借相邻一格。过渡边中点也参与岸缘判定。
         const int mx=i+(side==1 ? step : side==3 ? 0 : step/2);
@@ -128,26 +129,36 @@ struct Builder {
         }
     }
 
-    void ring(int index,int begin,int inner,int step) {
+    void ring(int index,int bx0,int bz0,int bx1,int bz1,int ix0,int iz0,int ix1,int iz1,int step) {
         const size_t before=mesh.indices.size();
-        for (int j=begin;j<n-begin;j+=step) for (int i=begin;i<n-begin;i+=step) {
-            if (inner && i>=inner && i<n-inner && j>=inner && j<n-inner) continue;
-            tile(i,j,step,inner);
+        for (int j=bz0;j<bz1;j+=step) for (int i=bx0;i<bx1;i+=step) {
+            if (ix1>ix0 && i>=ix0 && i<ix1 && j>=iz0 && j<iz1) continue;
+            tile(i,j,step,ix0,iz0,ix1,iz1);
         }
         mesh.triangles[index]=int((mesh.indices.size()-before)/3);
     }
 };
 } // namespace
 
-DynamicWaterMesh build_dynamic_water_mesh(const DynamicWaterSnapshot &s) {
+DynamicWaterMesh build_dynamic_water_mesh(const DynamicWaterSnapshot &s,double focus_x,double focus_z) {
     if (!complete(s)) return {};
     Builder b(s);
     if (std::find(b.wet.begin(),b.wet.end(),uint8_t(1))!=b.wet.end()) {
+        int r1x0=64,r1z0=64,r0x0=96,r0z0=96;
+        if (std::isfinite(focus_x+focus_z)) {
+            // 中圈按 8 m（4 格）对齐，细圈按 4 m（2 格）对齐，并始终保留外圈至少一格用于严格 2:1 封边。
+            const double fx=(focus_x-s.grid.west_m)/dx;
+            const double fz=(focus_z-s.grid.north_m)/dx;
+            r1x0=std::clamp(int(std::llround((fx-64.)/4.))*4,4,124);
+            r1z0=std::clamp(int(std::llround((fz-64.)/4.))*4,4,124);
+            r0x0=std::clamp(int(std::llround((fx-32.)/2.))*2,r1x0+2,r1x0+62);
+            r0z0=std::clamp(int(std::llround((fz-32.)/2.))*2,r1z0+2,r1z0+62);
+        }
         b.mesh.vertices.reserve(11000);
         b.mesh.indices.reserve(20736*3);
-        b.ring(0,96,0,1);
-        b.ring(1,64,96,2);
-        b.ring(2,0,64,4);
+        b.ring(0,r0x0,r0z0,r0x0+64,r0z0+64,0,0,0,0,1);
+        b.ring(1,r1x0,r1z0,r1x0+128,r1z0+128,r0x0,r0z0,r0x0+64,r0z0+64,2);
+        b.ring(2,0,0,n,n,r1x0,r1z0,r1x0+128,r1z0+128,4);
     }
     return std::move(b.mesh);
 }

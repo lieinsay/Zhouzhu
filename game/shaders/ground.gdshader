@@ -159,7 +159,7 @@ void fragment() {
 		if (margin > 0.0) {
 			vec2 uv = (p - dynamic_wet_rect.xy) / (dynamic_wet_rect.zw - dynamic_wet_rect.xy);
 			vec2 shore = textureLod(dynamic_wet_shore, uv, 0.0).rg;
-			float blend = smoothstep(0.0, 16.0, margin);
+			float blend = smoothstep(0.0, 32.0, margin);
 			// 在干湿过渡中保留细砾噪声，纯干、满湿两端不受扰动。
 			float detail = 0.16 * shore.r * (1.0 - shore.r);
 			float bank = shore.r + detail * shore_contact_noise(v_world.xz, max(shore_pixel.x, shore_pixel.y));
@@ -246,24 +246,29 @@ void fragment() {
 		NORMAL = normalize(NORMAL - strength * mat3(VIEW_MATRIX) * planet_visual_normal(v_world, world_slope));
 	}
 
-	float wet = max(wx_wet, 1.0 - COLOR.a) * (1.0 - cover);
+	float rain_wet_gate = smoothstep(0.08, 0.55, max(wx_wet, wx_misc.z));
+	float wet = max(wx_wet, (1.0 - COLOR.a) * rain_wet_gate) * (1.0 - cover);
 	float damp = wet_bank * (1.0 - cover);
-	base *= (1.0 - 0.23 * wet) * (1.0 - 0.29 * damp);
+	// 湿岸与潮泥主要表现为表土压暗变润，压低低掠角镜面泛白，避免平滩与缓岸像水溢出干地。
+	base *= (1.0 - 0.23 * wet) * (1.0 - 0.30 * damp);
 	float rough = mix(mix(0.94, 0.64, wet), 0.75, cover);
-	// 砾滩的湿砂保留粗糙度，避免低掠角下高光把颗粒洗成白带。
-	rough = mix(rough, 0.35 + 0.16 * v_surface.g, damp);
-	float spec = mix(0.33, 0.42, max(wet, damp));
-	if (v_hydro.x > 0.0 && cover < 1.0 && up.y > 0.99904822 && pixel < 0.60) {
-		float depth = puddle_depth(p, up, v_hydro.x, pixel) * (1.0 - cover);
+	rough = mix(rough, 0.66 + 0.14 * v_surface.g, damp);
+	float spec = mix(0.30, 0.36, wet);
+	spec = mix(spec, 0.24, damp * (1.0 - 0.5 * wet));
+	// 晴天时由当前视觉湿润度调制并退净烘焙雨洼，雨天与刚停雨仍正常显现。
+	float puddle_wx = smoothstep(0.18, 0.72, max(wx_wet, wx_misc.z));
+	float puddle_cap = v_hydro.x * puddle_wx;
+	if (puddle_cap > 0.001 && cover < 1.0 && up.y > 0.99904822 && pixel < 0.60) {
+		float depth = puddle_depth(p, up, puddle_cap, pixel) * (1.0 - cover);
 		depth *= 1.0 - submerged;
 		// 先润湿颗粒，再形成连续水膜。按像素足迹拉宽外圈，消退时镜面先于潮泥消失。
 		float mud = smoothstep(0.0, 0.015 + min(0.012, pixel * 0.06), depth);
 		// 剩余蓄水不足一圈时颗粒间只有吸附水，低掠角也不再像连续亮膜。
-		mud *= smoothstep(0.0, 0.5, v_hydro.x);
+		mud *= smoothstep(0.0, 0.5, puddle_cap);
 		float film = smoothstep(0.015, 0.060, depth);
 		base *= mix(vec3(1.0), vec3(0.78, 0.81, 0.84), mud);
-		rough = mix(mix(rough, 0.26, mud), 0.095, film);
-		spec = mix(spec, 0.50, film);
+		rough = mix(mix(rough, 0.32, mud), 0.11, film);
+		spec = mix(spec, 0.46, film);
 		if (film > 0.0) {
 			vec3 flat_n = vec3(0.0, 1.0, 0.0);
 			if (wx_misc.z > 0.0 && pixel < 0.056) {
