@@ -23,3 +23,4 @@ assets/art/external/quaternius/** -text -whitespace
 
 # 水域验收证据按原始字节保存，确保跨检出后仍符合来源SHA。
 docs/water-evidence/** -text whitespace=cr-at-eol
+docs/archive/evidence/water-evidence/** -text whitespace=cr-at-eol
