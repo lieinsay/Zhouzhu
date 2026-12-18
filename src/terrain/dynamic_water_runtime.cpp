@@ -81,8 +81,9 @@ int DynamicWaterSnapshot::index_at(double x, double z) const {
 
 DynamicWaterRuntime::DynamicWaterRuntime(std::shared_ptr<const IslandBodySnapshot> opening,
         std::shared_ptr<const isl::HydroInput> input, isl::LocalWaterForcing weather,
-        uint64_t version, unsigned threads)
-    : opening_(std::move(opening)), input_(std::move(input)), weather_(std::move(weather)), version_(version) {
+        uint64_t version, unsigned threads,std::optional<CalendarRules> calendar)
+    : opening_(std::move(opening)), input_(std::move(input)), weather_(std::move(weather)), version_(version),
+      calendar_(std::move(calendar)) {
     if (!opening_ || !opening_->body || !input_) throw std::invalid_argument("B1: missing natural inputs");
     const auto &id = input_->identity();
     const auto &body = *opening_->body;
@@ -372,7 +373,7 @@ void DynamicWaterRuntime::run() try {
     JobPool pool;
     pool.start(int(threads_),true);
     constexpr size_t macro_budget=384ull<<20;
-    auto terrain=MacroTerrain::island(opening_,input_,version_);
+    auto terrain=MacroTerrain::island(opening_,input_,version_,calendar_);
     WaterfallFlow natural_falls;
     natural_falls.add_island(*opening_);
     auto active=std::make_unique<TiledMacroWater>(terrain,pool,macro_budget);

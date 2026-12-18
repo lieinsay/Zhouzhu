@@ -114,6 +114,20 @@ void fields(IO &io,State &s) {
     list(io,s.shape,28,[&](auto &v){io(v.site); io(v.fraction); io(v.vx); io(v.vz);});
 }
 
+// v1 和 A2 v2 的前缀保持原样。只有存在局地库或历史移除/交还账时才追加陆面记录。
+template<class IO,class Columns>
+void land_fields(IO &io,Columns &columns) {
+    uint32_t tag=0x314c4f43; // COL1
+    io(tag);
+    require(tag==0x314c4f43,"ZHWS missing column marker");
+    auto &a=columns.audit;
+    io(a.initial_m3); io(a.rain_m3); io(a.loss_m3); io(a.supplied_m3); io(a.current_m3);
+    io(a.terrain_removed_snow_m3); io(a.terrain_removed_subsurface_m3); io(a.returned_m3);
+    list(io,columns.entries,28,[&](auto &e) {
+        io(e.index); io(e.stores.snow_mm); io(e.stores.fast_mm); io(e.stores.slow_mm);
+    });
+}
+
 bool finite(std::initializer_list<double> values) {
     for (double v:values) if (!std::isfinite(v)) return false;
     return true;
@@ -147,6 +161,18 @@ uint32_t water_crc32(std::string_view data) {
 }
 
 void validate_water_state(const DynamicWaterState &s,const WaterIdentity &expected) {
+    const auto &land=s.columns.audit;
+    for (double v:{land.initial_m3,land.rain_m3,land.loss_m3,land.supplied_m3,land.current_m3,
+                   land.terrain_removed_snow_m3,land.terrain_removed_subsurface_m3,land.returned_m3})
+        require(std::isfinite(v) && v>=0,"ZHWS invalid land ledger");
+    require(land.relative()<=1.e-8 && (!s.columns.entries.empty() || land.current_m3==0),"ZHWS land budget mismatch");
+    uint32_t column_index=0;
+    for (const auto &e:s.columns.entries) {
+        index(e.index,max_records,column_index);
+        const auto &w=e.stores;
+        require(finite({w.snow_mm,w.fast_mm,w.slow_mm}) && w.snow_mm>=0 && w.fast_mm>=0 && w.slow_mm>=0,
+                "ZHWS invalid column stock");
+    }
     const auto &id=s.id;
     require(id.seed==expected.seed && id.node==expected.node && id.island==expected.island &&
         id.terrain_version==expected.terrain_version && id.hydro_version==expected.hydro_version &&
@@ -219,10 +245,12 @@ std::string encode_water_state(const DynamicWaterState &s) {
     Writer out;
     out.data="ZHWS";
     const auto &a=s.budget;
-    const bool extended=a.terrain_removed_m3!=0 || a.retired_rim_m3!=0 || a.initial_bed_delta_m3!=0;
+    const bool land=!s.columns.entries.empty() || s.columns.audit.initial_m3>0 || s.columns.audit.rain_m3>0;
+    const bool extended=land || a.terrain_removed_m3!=0 || a.retired_rim_m3!=0 || a.initial_bed_delta_m3!=0;
     out(extended ? 2u : version);
     fields(out,s);
     if (extended) { out(a.terrain_removed_m3); out(a.retired_rim_m3); out(a.initial_bed_delta_m3); }
+    if (land) land_fields(out,s.columns);
     out(water_crc32(out.data));
     require(out.data.size()<=water_file_limit,"ZHWS file too large");
     return std::move(out.data);
@@ -241,6 +269,7 @@ DynamicWaterState decode_water_state(std::string_view bytes,const WaterIdentity 
     if (v==2) {
         auto &a=state.budget;
         in(a.terrain_removed_m3); in(a.retired_rim_m3); in(a.initial_bed_delta_m3);
+        if (!in.data.empty()) land_fields(in,state.columns);
     }
     require(in.data.empty(),"ZHWS trailing bytes");
     validate_water_state(state,expected);

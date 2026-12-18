@@ -105,7 +105,7 @@ struct TiledPatch {
         const ExchangePort *port;
         double volume;
     };
-    struct Part { size_t index; double fraction; };
+    struct Part { size_t index; double fraction; double local_area=0.; bool lake=false; };
     Grid grid;
     std::unique_ptr<Solver> solver;
     std::vector<Zone *> sites; // 只在精细窗中常驻，逐格指向唯一的交回分区
@@ -127,7 +127,7 @@ struct TiledPatch {
     void add(double x,double z,double flow);
     void subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,std::vector<tiled::Face> &faces,
                   std::vector<TileInterface> &interfaces,std::vector<RimOutlet> &outlets,
-                  MacroBudget &next,tiled::Totals &sums);
+                  MacroBudget &next,tiled::Totals &sums,const std::map<uint32_t,ColumnFlux> &local,double &distributed);
 };
 
 struct TiledMacroWater::Domain {
@@ -163,6 +163,9 @@ struct TiledMacroWater::Domain {
     void reconcile(double fine);
     double horizon;
     MacroBudget audit;
+    ColumnState columns;
+    std::map<uint32_t,ColumnFlux> local_flux;
+    std::set<TileKey> column_tiles;
     Totals correction;
     // map 节点和已接管表不迁移。分区数组只在建块时一次分配，面只借用这些稳定地址。
     std::map<TileKey,Block> blocks;

@@ -47,7 +47,10 @@ void TiledPatch::map_supply(const MacroTerrain &terrain) {
         const double x1 = g.x0_m + (col + 0.5)*g.spacing_m - west;
         const double z1 = g.z0_m + (row + 0.5)*g.spacing_m - north;
         if (x1 <= 0.0 || x0 >= span || z1 <= 0.0 || z0 >= span) continue;
-        Source src;
+        Source src,lake;
+        const auto *local=terrain.overlay && terrain.overlay->cells.count(uint32_t(i)) ?
+            &terrain.overlay->cells.at(uint32_t(i)):nullptr;
+        double lake_area=0.;
         double covered = 0.0;
         for (int z = int(std::max(0.0,z0)/dx); z < n && z*dx < z1; ++z) {
             const double height = std::min((z+1)*dx,z1) - std::max(z*dx,z0);
@@ -58,15 +61,24 @@ void TiledPatch::map_supply(const MacroTerrain &terrain) {
                 const double area = height * (std::min((x+1)*dx,x1) - std::max(x*dx,x0));
                 if (area <= 0.0) continue;
                 covered += area;
-                src.cells.push_back({x,z,area});
+                if (local && !local->at(west+dx*(x+.5),north+dx*(z+.5)).land) {
+                    lake_area+=area;
+                    lake.cells.push_back({x,z,area});
+                } else src.cells.push_back({x,z,area});
             }
         }
         if (covered == 0.0) continue;
         if (covered > cell.area_m2 * (1.0 + 1.e-10))
             throw std::domain_error("C2: inconsistent source cell area");
         supply_area += covered;
-        parts.push_back({i,covered / cell.area_m2});
-        sources.push_back(std::move(src));
+        if (!src.cells.empty()) {
+            parts.push_back({i,covered/cell.area_m2,local ? covered-lake_area : 0.,false});
+            sources.push_back(std::move(src));
+        }
+        if (!lake.cells.empty()) {
+            parts.push_back({i,0.,lake_area,true});
+            sources.push_back(std::move(lake));
+        }
     }
     if (supply_area > span*span + 1.e-6) throw std::domain_error("C2: overlapping supply cells");
     natural_count = sources.size();
@@ -289,7 +301,7 @@ void TiledMacroWater::Domain::bind(bool sites_ready) {
 
 void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,std::vector<Face> &faces,
                           std::vector<TileInterface> &interfaces,std::vector<RimOutlet> &outlets,
-                          MacroBudget &next,Totals &sums) {
+                          MacroBudget &next,Totals &sums,const std::map<uint32_t,ColumnFlux> &local,double &distributed) {
     const auto before = solver->audit();
     double supplied = 0.0;
     if (const auto &input = terrain.hydro) {
@@ -298,8 +310,14 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
         for (size_t i = 0; i < natural_count; ++i) {
             const auto part = parts[i];
             const double t=terrain.reference_s.value_or(next.elapsed_s);
-            const auto q = input->integrate_cell(part.index,start+t,start+(t+(terrain.reference_s ? 1.0 : dt)));
-            const double v = part.fraction*q.supply_m3()*(terrain.reference_s ? dt : 1.0);
+            double v;
+            if (part.local_area>0.) {
+                v=local.at(uint32_t(part.index)).volume(part.local_area,part.lake);
+                distributed+=v;
+            } else {
+                const auto q=input->integrate_cell(part.index,start+t,start+(t+(terrain.reference_s ? 1.0 : dt)));
+                v=part.fraction*q.supply_m3()*(terrain.reference_s ? dt : 1.0);
+            }
             sources[i].flow_m3s = v/dt;
             supplied += v;
         }

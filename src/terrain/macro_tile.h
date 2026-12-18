@@ -1,6 +1,7 @@
 #pragma once
 
 #include "hydraulic_table.h"
+#include "hydro_recalc.h"
 #include <atomic>
 #include <bitset>
 #include <memory>
@@ -34,8 +35,12 @@ struct MacroTerrain {
     std::shared_ptr<const IslandBodySnapshot> opening; // 只在零时刻恢复天然流向
     // 弛豫时冻结天然参考时刻，实际推进时按接受时钟取 A0。
     std::optional<double> reference_s;
+    std::optional<CalendarRules> calendar;
+    std::shared_ptr<const HydroOverlay> overlay;
+    void recalculate();
     static MacroTerrain island(std::shared_ptr<const IslandBodySnapshot> opening,
-                               std::shared_ptr<const skyisle::island::HydroInput> input, uint64_t version);
+                               std::shared_ptr<const skyisle::island::HydroInput> input, uint64_t version,
+                               const std::optional<CalendarRules> &calendar={});
 };
 
 // 高程保留 double。每 16 个拐点存一份前缀库容，中间按 A3 同顺序恢复。
@@ -59,7 +64,10 @@ struct MacroZone {
     int cell;
     MacroCurve storage;
     double initial_m3 = 0.0;
-    double effective_m2 = 0.0, lake_m2 = 0.0; // A0 的产流当量面积和直落湖面面积
+    double effective_m2 = 0.0, lake_m2 = 0.0; // 仅未编辑列的 A0 产流当量面积与直落湖面
+    struct Footprint { uint32_t index; double land=0, lake=0; };
+    std::vector<Footprint> local;
+    bool receives() const { return effective_m2>0 || lake_m2>0 || !local.empty(); }
 };
 
 struct MacroFront {
@@ -113,7 +121,7 @@ private:
     double initial_m3_ = 0.0, supply_area_m2_ = 0.0;
 
     void build_edges(const HydraulicTable &table, const DynamicBedSampler &sampler);
-    void build_supply(const HydraulicTable &table, const skyisle::island::HydroInput &input);
+    void build_supply(const HydraulicTable &table, const MacroTerrain &terrain);
 };
 
 } // namespace swe

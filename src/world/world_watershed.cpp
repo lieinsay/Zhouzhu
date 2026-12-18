@@ -70,6 +70,7 @@ struct GroupWatershedRuntime {
     struct IslandCalendar {
         std::shared_ptr<const isl::IslandBody3D> body;
         std::shared_ptr<const MacroTerrainEdits> macro;
+        std::shared_ptr<const swe::CatchmentSummary> catchments;
         std::shared_ptr<const isl::HydroInput> hydro;
         uint64_t terrain_version = 0;
         uint64_t hydro_version = 0;
@@ -611,7 +612,72 @@ bool GroupWorld::catchup_dynamic_water(double seconds) try {
 }
 
 void GroupWorld::bind_macro_water(int island,std::shared_ptr<const MacroTerrainEdits> edits) {
-    if (watershed_runtime) watershed_runtime->calendars.at(island).macro=std::move(edits);
+    if (!watershed_runtime) return;
+    auto &entry=watershed_runtime->calendars.at(island);
+    entry.macro=std::move(edits);
+    entry.catchments.reset();
+}
+
+Dictionary GroupWorld::get_macro_catchment_summary() const {
+    Dictionary result;
+    if (!watershed_runtime || !dynamic_frame || !dynamic_frame->macro.state || dynamic_candidate) return result;
+    auto &entry=watershed_runtime->calendars.at(dynamic_island);
+    const auto &h=*entry.hydro;
+    const auto overlay=dynamic_frame->macro.hydro_overlay();
+    // 由主线程首次查询时按已接受版本重算。F9 的逐帧读数只消费水账。
+    if (!entry.catchments) entry.catchments=std::make_shared<swe::CatchmentSummary>(
+        swe::recalculate_catchments(*entry.body,h,overlay.get()));
+    const auto &s=*entry.catchments;
+    Array owners,columns;
+    double land=0,lake=0,effective=0,captured=0;
+    for (int i=0;i<int(s.areas.size());++i) {
+        const auto &a=s.areas[i];
+        const auto old=i<=s.rim?h.areas()[i]:isl::HydroArea{};
+        land+=a.land_m2;
+        lake+=a.lake_m2;
+        effective+=a.effective_m2;
+        if (i>s.rim) captured+=s.captured_m2[i];
+        Dictionary d;
+        d["owner"]=i;
+        d["kind"]=i<h.reaches()?"reach":i<s.rim?"lake":i==s.rim?"rim":"void";
+        d["land_m2"]=a.land_m2;
+        d["lake_m2"]=a.lake_m2;
+        d["effective_m2"]=a.effective_m2;
+        d["delta_m2"]=a.land_m2+a.lake_m2-old.land_m2-old.lake_m2;
+        d["effective_delta_m2"]=a.effective_m2-old.effective_m2;
+        d["captured_m2"]=s.captured_m2[i];
+        d["lost_m2"]=s.lost_m2[i];
+        owners.push_back(d);
+    }
+    if (overlay) for (const auto &e:dynamic_frame->macro.hydro_columns().entries) {
+        const auto &c=overlay->cells.at(e.index);
+        Dictionary d;
+        d["index"]=int64_t(e.index);
+        d["land_m2"]=c.land_m2;
+        d["lake_m2"]=c.lake_m2;
+        d["source_y"]=c.original.elevation_m;
+        d["top_y"]=c.current.elevation_m;
+        d["precipitation_scale"]=c.current.precipitation_scale;
+        d["warming_c"]=c.current.offset_c-c.original.offset_c;
+        d["source_runoff_ratio"]=c.original.runoff_ratio;
+        d["runoff_ratio"]=c.current.runoff_ratio;
+        d["ksat_m_day"]=c.ksat_m_day;
+        d["material"]=int(c.material);
+        d["bfi"]=c.current.bfi;
+        d["snow_mm"]=e.stores.snow_mm;
+        d["fast_mm"]=e.stores.fast_mm;
+        d["slow_mm"]=e.stores.slow_mm;
+        columns.push_back(d);
+    }
+    result["owners"]=owners;
+    result["columns"]=columns;
+    result["land_m2"]=land;
+    result["lake_m2"]=lake;
+    result["effective_m2"]=effective;
+    result["removed_m2"]=s.removed_m2;
+    result["void_captured_m2"]=captured;
+    result["bed_version"]=int64_t(dynamic_frame->bed_version);
+    return result;
 }
 
 bool GroupWorld::stage_water_state(swe::DynamicWaterState state,double absence) {
@@ -627,7 +693,7 @@ bool GroupWorld::stage_water_state(swe::DynamicWaterState state,double absence) 
         current->macro=entry.macro;
         opening=current;
     }
-    auto candidate=std::make_shared<swe::DynamicWaterRuntime>(opening,entry.hydro,w.body_weather,entry.terrain_version);
+    auto candidate=std::make_shared<swe::DynamicWaterRuntime>(opening,entry.hydro,w.body_weather,entry.terrain_version,0,weather.calendar());
     candidate->set_steady_cache(dynamic_steady_enabled,entry.hydro_version);
     const bool follow=state.follow;
     if (!candidate->resume_macro(std::move(state),water_identity(w,id),absence,dynamic_window,
@@ -748,7 +814,7 @@ bool GroupWorld::set_dynamic_water_center(double x, double z) try {
         if (!snapshot || std::abs(snapshot->calendar_day-clock->get_calendar_day()) > 1.e-10)
             throw std::invalid_argument("动态水开局与世界时钟不一致");
         dynamic_water = std::make_shared<swe::DynamicWaterRuntime>(snapshot,it->second.hydro,
-                watershed_runtime->body_weather,it->second.terrain_version);
+                watershed_runtime->body_weather,it->second.terrain_version,0,weather.calendar());
         dynamic_island = id;
         dynamic_water->set_steady_cache(dynamic_steady_enabled,it->second.hydro_version);
         dynamic_water->set_target_rate(clock->get_target_rate());
@@ -916,6 +982,22 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["boundary_out_m3"] = all.rim_outflow_m3;
     d["rim_outflow_m3"] = all.rim_outflow_m3;
     d["terrain_removed_m3"] = all.terrain_removed_m3;
+    if (s.macro.state) {
+        const auto &columns=s.macro.hydro_columns();
+        const auto &land=columns.audit;
+        const auto overlay=s.macro.hydro_overlay();
+        d["edited_hydro_cells"]=int64_t(columns.entries.size());
+        d["hydro_effective_area_delta_m2"]=overlay ? overlay->effective_delta_m2 : 0.;
+        d["terrain_removed_snow_m3"]=land.terrain_removed_snow_m3;
+        d["terrain_removed_subsurface_m3"]=land.terrain_removed_subsurface_m3;
+        d["hydro_column_initial_m3"]=land.initial_m3;
+        d["hydro_column_rain_m3"]=land.rain_m3;
+        d["hydro_column_loss_m3"]=land.loss_m3;
+        d["hydro_column_supply_m3"]=land.supplied_m3;
+        d["hydro_column_current_m3"]=land.current_m3;
+        d["hydro_column_returned_m3"]=land.returned_m3;
+        d["hydro_column_residual"]=land.relative();
+    }
     d["retired_rim_m3"] = all.retired_rim_m3;
     d["reflux_net_m3"] = all.reflux_net_m3;
     d["reflux_in_m3"] = all.reflux_in_m3;

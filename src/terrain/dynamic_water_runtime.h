@@ -57,7 +57,8 @@ public:
     using Snapshot = std::shared_ptr<const DynamicWaterSnapshot>;
     DynamicWaterRuntime(std::shared_ptr<const IslandBodySnapshot> opening,
             std::shared_ptr<const skyisle::island::HydroInput> input,
-            skyisle::island::LocalWaterForcing weather, uint64_t terrain_version, unsigned threads = 0);
+            skyisle::island::LocalWaterForcing weather, uint64_t terrain_version, unsigned threads = 0,
+            std::optional<CalendarRules> calendar = {});
     ~DynamicWaterRuntime();
     DynamicWaterRuntime(const DynamicWaterRuntime &) = delete;
     DynamicWaterRuntime &operator=(const DynamicWaterRuntime &) = delete;
@@ -97,6 +98,7 @@ private:
     std::shared_ptr<const skyisle::island::HydroInput> input_;
     skyisle::island::LocalWaterForcing weather_;
     uint64_t version_;
+    std::optional<CalendarRules> calendar_;
     unsigned threads_;
     Snapshot published_;
 

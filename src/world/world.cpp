@@ -242,6 +242,7 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("macro_clear_box","west","north","east","south"),&GroupWorld::macro_clear_box);
     ClassDB::bind_method(D_METHOD("macro_clear_all"),&GroupWorld::macro_clear_all);
     ClassDB::bind_method(D_METHOD("get_macro_terrain_stats"),&GroupWorld::get_macro_terrain_stats);
+    ClassDB::bind_method(D_METHOD("get_macro_catchment_summary"),&GroupWorld::get_macro_catchment_summary);
     ClassDB::bind_method(D_METHOD("save_macro_terrain_file","path"),&GroupWorld::save_macro_terrain_file);
     ClassDB::bind_method(D_METHOD("load_macro_terrain_file","path"),&GroupWorld::load_macro_terrain_file);
     ClassDB::bind_method(D_METHOD("set_hydraulic_overrides", "island", "overrides"), &GroupWorld::set_hydraulic_overrides);

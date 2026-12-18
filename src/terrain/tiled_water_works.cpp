@@ -191,7 +191,7 @@ void TiledMacroWater::Domain::change_dams(const WaterWorks &next) {
         z.level=z.bed->storage.level(z.volume);
         z.opened=z.listed=false;
         if (opened) open(z);
-        else if (z.volume>0 || z.bed->effective_m2>0 || z.bed->lake_m2>0) include(z);
+        else if (z.volume>0 || z.bed->receives()) include(z);
     }
     audit=history;
     correction=sums;
@@ -206,9 +206,16 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
                                                           const std::set<TileKey> &changed) const {
     const auto &old=*domain_;
     if (!old.patch) throw std::logic_error("SWE: missing active window");
+    terrain.recalculate();
     auto result=std::make_unique<TiledMacroWater>(terrain,old.pool,old.cache.stats().budget_bytes,old.horizon);
     auto &d=*result->domain_;
     d.sparse=old.sparse;
+    if (terrain.hydro) {
+        const auto &id=terrain.hydro->identity();
+        d.columns=old.columns;
+        d.columns.replace(*terrain.hydro,id.start_day*terrain.hydro->day_seconds+id.start_seconds+old.audit.elapsed_s,
+                          old.cache.terrain().overlay.get(),terrain.overlay.get());
+    }
     d.rebuilt=old.rebuilt;
     d.last_grid=old.last_grid;
     d.wakes=old.wakes+old.dormant;
@@ -228,7 +235,8 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
     for (const auto &key:old.order) {
         const auto &block=old.blocks.at(key);
         std::shared_ptr<MacroTile> tile;
-        if (changed.count(key)) {
+        // 同一控格可覆盖两页。即使几何切口在邻页，另一半的供水归属也要换版。
+        if (changed.count(key) || old.column_tiles.count(key) || d.column_tiles.count(key)) {
             tile=std::make_shared<MacroTile>(with_dams,Grid{16,16,32.,key.west(),key.north()},nullptr,&d.pool);
             moved[key]=migrate(block,*tile,previous,d.migration_error,&removed);
             ++d.rebuilt;
@@ -285,7 +293,7 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
         z.listed=z.opened=false;
         z.level=z.bed->storage.level(z.volume);
         if (opened) d.open(z);
-        else if (z.volume>0 || z.bed->effective_m2>0 || z.bed->lake_m2>0) d.include(z);
+        else if (z.volume>0 || z.bed->receives()) d.include(z);
     }
     // 同一精细窗口逐格交接 h、hu、hv，绝不先汇总再按新水位铺平。
     d.patch=std::make_unique<TiledPatch>();

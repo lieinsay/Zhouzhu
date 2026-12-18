@@ -66,6 +66,8 @@ struct MacroFrame {
     std::shared_ptr<const WaterWorks> works() const;
     const std::vector<swe::State> &columns() const;
     const std::vector<RimOutlet> &rim_outlets() const;
+    const ColumnState &hydro_columns() const;
+    std::shared_ptr<const HydroOverlay> hydro_overlay() const;
     size_t resident_bytes() const;
     DynamicWaterState export_state(const WaterIdentity &id,bool follow) const;
 };
@@ -108,6 +110,7 @@ public:
     MacroStep step(double max_dt_s, const std::vector<WaterPoint> &points = {},
                    const std::vector<WaterRegion> &regions = {});
     const MacroBudget &audit() const;
+    const ColumnState &hydro_columns() const;
     std::vector<TileKey> loaded() const;
     const MacroTile *tile(TileKey key) const;
     double volume(TileKey key,int zone) const;

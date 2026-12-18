@@ -7895,6 +7895,8 @@ void test_dev_manual() {
     check(water_help.find("宏观削山")!=std::string::npos && water_help.find("凿穿")!=std::string::npos &&
           water_help.find("恢复当前区")!=std::string::npos && water_help.find("ZMTE")!=std::string::npos,
           "F9 说明覆盖削山、贯穿、区域恢复与独立存读");
+    check(water_help.find("地形雨")!=std::string::npos && water_help.find("移除积雪")!=std::string::npos &&
+          water_help.find("ZHWS v2")!=std::string::npos,"F9 手册说明重算与移除库存");
     check(water_help.find("自动跟随")!=std::string::npos && water_help.find("锁定当前窗")!=std::string::npos &&
           water_help.find("M 地图")!=std::string::npos && water_help.find("离岛续算")!=std::string::npos &&
           water_help.find("--hydro-save=")!=std::string::npos,"F9 说明覆盖跟随、地图、存档和离岛续算");
@@ -7966,6 +7968,7 @@ void test_walking_actions() {
 #include "swe_rim_fix_checks.inc"
 #include "macro_geo_2a1_checks.inc"
 #include "macro_geo_2a2_checks.inc"
+#include "hydro_recalc_2b1_checks.inc"
 
 void test_island_body_pages() {
     namespace ib=skyisle::island;
@@ -9022,6 +9025,7 @@ int main(int argc, char **argv) {
             { "swe_rim_fix", test_swe_rim_fix },
             { "macro_geo_2a1", test_macro_geo_2a1 },
             { "macro_geo_2a2", test_macro_geo_2a2 },
+            { "hydro_recalc_2b1", test_hydro_recalc_2b1 },
             { "island_body_connections", test_island_body_connections }, { "island_body_pages", test_island_body_pages },
             { "island_body_contacts", test_island_body_contacts },
             { "island_body_storage", test_island_body_storage }, { "visit_cache", test_visit_cache },

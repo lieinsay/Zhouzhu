@@ -65,18 +65,27 @@ TileKey neighbor(TileKey k, Side s) {
     return k;
 }
 
+void MacroTerrain::recalculate() {
+    overlay.reset();
+    const auto *source=dynamic_cast<const IslandBedSampler *>(bed.get());
+    if (source && hydro && source->edits()) overlay=HydroOverlay::build(source->body(),*hydro,source->edits(),calendar);
+}
+
 MacroTerrain MacroTerrain::island(std::shared_ptr<const IslandBodySnapshot> opening,
-                                  std::shared_ptr<const isl::HydroInput> input, uint64_t version) {
+                                  std::shared_ptr<const isl::HydroInput> input, uint64_t version,
+                                  const std::optional<CalendarRules> &calendar) {
     if (!opening || !opening->body || !input) throw std::invalid_argument("SWE: missing island input");
     const auto &id = input->identity();
     if (id.island != opening->island || id.node != opening->body->node_id ||
             opening->calendar_day != id.start_day + id.start_seconds/input->day_seconds)
         throw std::invalid_argument("SWE: mismatched island opening");
     auto bed = std::make_shared<const IslandBedSampler>(opening->body,version,opening->macro);
-    return {bed,std::move(input),[opening](double x,double z,const DynamicBedSample &b) {
+    MacroTerrain terrain{bed,std::move(input),[opening](double x,double z,const DynamicBedSample &) {
         const auto sf = opening->body->sample_surface(x,z);
         return island_body_water_at(*opening,x,z,sf,sf.ground_y).depth;
-    },{},opening};
+    },{},opening,{},calendar};
+    terrain.recalculate();
+    return terrain;
 }
 
 MacroCurve::MacroCurve(const StorageCurve &curve) {
@@ -190,7 +199,7 @@ MacroTile::MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_b
     build_edges(table,*terrain.bed);
     if (terrain.hydro && (terrain.supply_tiles.empty() ||
             terrain.supply_tiles.count(TileKey::at(grid.west_m,grid.north_m))))
-        build_supply(table,*terrain.hydro);
+        build_supply(table,terrain);
     checkpoint(cancel);
     if (version_ != terrain.bed->terrain_version()) throw std::runtime_error("SWE: mixed tile versions");
 }
@@ -268,13 +277,16 @@ std::vector<HydraulicLink> MacroTile::stitch(const MacroTile &b,bool x) const {
 
 // A0 控制点的 Voronoi 方格与有效 2 m 足迹求交。只累加实际覆盖的面积，
 // 不把落到空洞或块外的部分再次归一化到本块。时间积分见 TiledMacroWater。
-void MacroTile::build_supply(const HydraulicTable &table,const isl::HydroInput &input) {
+void MacroTile::build_supply(const HydraulicTable &table,const MacroTerrain &terrain) {
+    const auto &input=*terrain.hydro;
     const auto &g = input.grid();
-    for (const auto &cell : input.cells()) {
+    for (uint32_t index=0;index<input.cells().size();++index) {
+        const auto &cell=input.cells()[index];
         const double x = g.x0_m + (cell.grid%g.cols)*g.spacing_m-grid_.west_m;
         const double z = g.z0_m + (cell.grid/g.cols)*g.spacing_m-grid_.north_m;
         const double r = g.spacing_m*0.5;
         if (x+r <= 0 || x-r >= span || z+r <= 0 || z-r >= span) continue;
+        const auto *local=terrain.overlay && terrain.overlay->cells.count(index)?&terrain.overlay->cells.at(index):nullptr;
         double covered = 0.0;
         for (int j = int(std::max(0.0,z-r)/dx); j < n && j*dx < z+r; ++j) {
             const double height = std::min((j+1)*dx,z+r)-std::max(j*dx,z-r);
@@ -283,7 +295,13 @@ void MacroTile::build_supply(const HydraulicTable &table,const isl::HydroInput &
                 if (k < 0) continue;
                 const double area = height*(std::min((i+1)*dx,x+r)-std::max(i*dx,x-r));
                 covered += area;
-                if (cell.lake_surface) zones_[k].lake_m2 += area;
+                if (local) {
+                    auto &parts=zones_[k].local;
+                    if (parts.empty() || parts.back().index!=index) parts.push_back({index});
+                    auto &part=parts.back();
+                    const auto &site=local->at(grid_.west_m+dx*(i+.5),grid_.north_m+dx*(j+.5));
+                    (site.land?part.land:part.lake)+=area;
+                } else if (cell.lake_surface) zones_[k].lake_m2 += area;
                 else zones_[k].effective_m2 += area*cell.runoff_ratio;
             }
         }
@@ -295,7 +313,7 @@ void MacroTile::build_supply(const HydraulicTable &table,const isl::HydroInput &
 
 TileMemory MacroTile::memory() const {
     TileMemory m{bytes(zones_),bytes(links_),bytes(fronts_),sizeof(*this)+bytes(subzones_)};
-    for (const auto &zone : zones_) m.curves += zone.storage.payload_bytes();
+    for (const auto &zone : zones_) m.curves += zone.storage.payload_bytes()+bytes(zone.local);
     for (const auto &link : links_) m.links += bytes(link.profile.bands());
     for (const auto &edge : edges_) m.edges += bytes(edge);
     return m;

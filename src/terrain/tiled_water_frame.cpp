@@ -26,6 +26,8 @@ struct MacroFrame::State {
     std::vector<TileInterface> interfaces;
     std::shared_ptr<const WaterWorks> works;
     MacroBudget audit;
+    ColumnState columns;
+    std::shared_ptr<const HydroOverlay> overlay_hydro;
     Totals correction;
     Grid grid;
     bool sparse=false;
@@ -54,6 +56,12 @@ std::optional<MacroReading> MacroFrame::read(double x,double z) const {
                         h > 0.0 ? q.vx : 0.0,h > 0.0 ? q.vz : 0.0};
 }
 
+const ColumnState &MacroFrame::hydro_columns() const {
+    if (!state) throw std::logic_error("SWE: missing hydro frame");
+    return state->columns;
+}
+std::shared_ptr<const HydroOverlay> MacroFrame::hydro_overlay() const { return state?state->overlay_hydro:nullptr; }
+
 const std::vector<RimOutlet> &MacroFrame::rim_outlets() const {
     static const std::vector<RimOutlet> empty;
     return state ? state->outlets : empty;
@@ -68,7 +76,7 @@ size_t MacroFrame::resident_bytes() const {
     if (!state) return 0;
     const auto &s=*state;
     const auto bytes=[](const auto &v) {return v.capacity()*sizeof(v[0]);};
-    size_t total=sizeof(State)+bytes(s.order)+bytes(s.cells)+bytes(s.fine_discharge)+bytes(s.reference_bed)+
+    size_t total=sizeof(State)+bytes(s.columns.entries)+bytes(s.order)+bytes(s.cells)+bytes(s.fine_discharge)+bytes(s.reference_bed)+
                  bytes(s.discharge)+bytes(s.outlets)+bytes(s.interfaces)+sizeof(DamBedSampler)+sizeof(WaterWorks);
     for (const auto &item:s.pages)
         total+=sizeof(item)+bytes(item.second.zones)+item.second.tile->resident_bytes();
@@ -90,6 +98,8 @@ MacroFrame TiledMacroWater::capture_frame(bool include_bed) const {
     s->grid=d.last_grid;
     s->order = d.order;
     s->audit = d.audit;
+    s->columns=d.columns;
+    s->overlay_hydro=d.cache.terrain().overlay;
     s->correction = d.correction;
     s->outlets = d.outlets;
     s->interfaces = d.interfaces;
@@ -177,12 +187,13 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
             z.fine = z.opened = z.listed = false;
             z.next = z.stiffness = z.demand = z.supply = z.pump = 0.0;
             if (saved.opened) d.open(z);
-            else if (z.volume > 0.0 || z.bed->effective_m2 > 0.0 || z.bed->lake_m2 > 0.0) d.include(z);
+            else if (z.volume > 0.0 || z.bed->receives()) d.include(z);
         }
     }
     for (size_t i = 0; i < d.faces.size(); ++i) d.faces[i].q = s.discharge.at(i);
     d.outlets = s.outlets;
     d.audit = s.audit;
+    d.columns=s.columns;
     d.correction = s.correction;
     d.interfaces.clear();
     if (s.cells.empty()) {
@@ -227,6 +238,7 @@ DynamicWaterState MacroFrame::export_state(const WaterIdentity &id,bool follow) 
     out.sparse=s.sparse;
     out.works=*s.works;
     out.budget=s.audit;
+    out.columns=s.columns;
     out.calendar_day=id.opening_day+s.audit.elapsed_s/86400.;
     out.center_x=s.grid.west_m+span/2;
     out.center_z=s.grid.north_m+span/2;
@@ -345,7 +357,7 @@ void TiledMacroWater::import_state(const DynamicWaterState &s,const WaterIdentit
         }
         for (auto &q:b.zones) {
             q.level=q.bed->storage.level(q.volume);
-            if (q.volume>0 || q.bed->effective_m2>0 || q.bed->lake_m2>0) d.include(q);
+            if (q.volume>0 || q.bed->receives()) d.include(q);
         }
     }
     for (auto &v:s.flows) d.faces.at(v.index).q=v.value;
@@ -355,6 +367,16 @@ void TiledMacroWater::import_state(const DynamicWaterState &s,const WaterIdentit
         r.volume_m3=o.volume;
     }
     d.audit=s.budget;
+    if (s.columns.entries.empty() && terrain.overlay) {
+        // A2 的旧扩展仅有地表账，无局地库。按原态重放到存档时刻后一次性挂接。
+        const auto &id=terrain.hydro->identity();
+        d.columns={};
+        d.columns.replace(*terrain.hydro,id.start_day*terrain.hydro->day_seconds+id.start_seconds+s.budget.elapsed_s,
+                          nullptr,terrain.overlay.get());
+    } else {
+        s.columns.validate(terrain.overlay.get());
+        d.columns=s.columns;
+    }
     const auto &c=s.corrections;
     d.correction={c[0],c[1],c[2],c[3],c[4],c[5],c[6]};
     d.reconcile(0.0);

@@ -220,6 +220,7 @@ void HydroPanel::build(DevTools *tools) {
     button(slots,"SaveTerrain",String(U"保存改地"),Callable(this,"terrain_action").bind(5));
     button(slots,"LoadTerrain",String(U"读取改地"),Callable(this,"terrain_action").bind(6));
     cut_stats=label(cut_panel,String(),14,accent);
+    cut_stats->set_name("MacroHydro");
     cut_stats->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
     button(controls,"GlobalFlow",String(U"全局水流图（F10）"),Callable(tools,"set_hydro_view_open").bind(true));
     auto *files=row(controls);
@@ -362,7 +363,10 @@ bool HydroPanel::refresh() {
             U"辉长岩",U"蛇纹岩",U"富矿脉",U"浮石核心",U"洞气",U"洞水"};
         cut_stats->set_text(vformat(String(U"改地 v%d · %d 块 · 脚下 %s\n凿穿移除 %.2f m³"),
             int64_t(edits?edits->revision():0),int64_t(edits?edits->chunk_count():0),
-            String(col.through_void?U"贯穿云海":names[col.surface_mat]),s.get("terrain_removed_m3",0.)));
+            String(col.through_void?U"贯穿云海":names[col.surface_mat]),s.get("terrain_removed_m3",0.))+
+            vformat(String(U"\n重算 %d 格 · 累计供水 %.3f m³\n移除积雪 %.2f · 地下水 %.2f m³"),
+                s.get("edited_hydro_cells",0),s.get("hydro_column_supply_m3",0.),
+                s.get("terrain_removed_snow_m3",0.),s.get("terrain_removed_subsurface_m3",0.)));
     }
     const auto q=world->get_river_at(p.x,p.z);
     const String scope=q.get("dynamic_scope",String());
