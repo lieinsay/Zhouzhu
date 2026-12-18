@@ -337,29 +337,102 @@ void HydroView::update_arrows() {
     min_arrow_speed=0;
     const auto &frame=water.sample();
     if (!layers[0] || !frame) return;
-    // 每个屏幕格取最快的真实湿格，避免稀疏定点查漏掉窄河。
+    // 每个屏幕格按局部湿面积 × 水深（过流权重）求主槽加权平均流向，再选取与平均流向最吻合的主槽真实湿格，
+    // 彻底抑制岸边极浅高速横刺箭头，同时保持点位与实际水流读数严格同源。
     const auto area=canvas();
     const int cols=int(std::ceil(area.size.x/pitch)),rows=int(std::ceil(area.size.y/pitch));
-    std::vector<Arrow> bins(cols*rows);
-    std::vector<bool> fine(cols*rows);
-    const auto add=[&](double x,double z,double vx,double vz,bool inside) {
+    const size_t total=size_t(cols)*size_t(rows);
+    struct Bin {
+        double sum_w=0.,sum_vx=0.,sum_vz=0.,sum_x=0.,sum_y=0.;
+        float max_depth=0.f;
+        int count=0;
+        bool has_fine=false;
+    };
+    struct Candidate {
+        size_t key;
+        Vector2 p;
+        float vx,vz,speed,depth;
+        bool inside;
+    };
+    std::vector<Bin> bins(total);
+    std::vector<Candidate> candidates;
+    candidates.reserve(4096);
+
+    const auto push=[&](double x,double z,double vx,double vz,double depth,double cell_area,bool inside) {
         const auto p=area.get_center()+(Vector2(real_t(x),real_t(z))-center)*real_t(scale);
         if (!area.has_point(p)) return;
         const auto cell=(p-area.position)/pitch;
-        const int key=int(cell.y)*cols+int(cell.x);
+        const int gx=int(cell.x),gy=int(cell.y);
+        if (gx<0 || gy<0 || gx>=cols || gy>=rows) return;
+        const size_t key=size_t(gy)*size_t(cols)+size_t(gx);
         const auto speed=std::hypot(vx,vz);
-        if (speed<WaterMapLayer::min_speed || key>=int(bins.size()) || speed<=bins[key].speed) return;
-        bins[key]={p,Vector2(real_t(vx/speed),real_t(vz/speed)),float(speed)};
-        fine[key]=inside;
+        if (speed<WaterMapLayer::min_speed) return;
+        auto &bin=bins[key];
+        if (!inside && bin.has_fine) return;
+        if (inside && !bin.has_fine) {
+            bin={};
+            bin.has_fine=true;
+        }
+        const double w=cell_area*std::max(.08,depth);
+        bin.sum_w+=w;
+        bin.sum_vx+=w*vx;
+        bin.sum_vz+=w*vz;
+        bin.sum_x+=w*double(p.x);
+        bin.sum_y+=w*double(p.y);
+        bin.max_depth=std::max(bin.max_depth,float(depth));
+        ++bin.count;
+        candidates.push_back({key,p,float(vx),float(vz),float(speed),float(depth),inside});
     };
-    for (const auto &v:water.currents()) add(v.x,v.z,v.vx,v.vz,false);
+
     const auto &s=*frame;
-    for (int k=0;k<256*256;++k) if (s.land[k] && s.depth_m[k]>=ISLAND_BODY_WET_DEPTH_M)
-        add(s.grid.west_m+2*(k%256)+1,s.grid.north_m+2*(k/256)+1,s.vx_m_s[k],s.vz_m_s[k],true);
-    for (size_t k=0;k<bins.size();++k) if (bins[k].speed>0) {
-        if (fine[k]) ++fine_arrows; else ++macro_arrows;
-        if (arrows.empty() || min_arrow_speed>bins[k].speed) min_arrow_speed=bins[k].speed;
-        arrows.push_back(bins[k]);
+    for (int k=0;k<256*256;++k) {
+        if (!s.land[k] || s.depth_m[k]<ISLAND_BODY_WET_DEPTH_M) continue;
+        // 过滤孤立单格极浅岸边溅流，避免孤点拉偏局部主槽流向。
+        if (s.depth_m[k]<.25) {
+            const int ix=k%256,iz=k/256;
+            int wet_nb=0;
+            if (ix>0 && s.land[k-1] && s.depth_m[k-1]>=ISLAND_BODY_WET_DEPTH_M) ++wet_nb;
+            if (ix<255 && s.land[k+1] && s.depth_m[k+1]>=ISLAND_BODY_WET_DEPTH_M) ++wet_nb;
+            if (iz>0 && s.land[k-256] && s.depth_m[k-256]>=ISLAND_BODY_WET_DEPTH_M) ++wet_nb;
+            if (iz<255 && s.land[k+256] && s.depth_m[k+256]>=ISLAND_BODY_WET_DEPTH_M) ++wet_nb;
+            if (wet_nb==0) continue;
+        }
+        push(s.grid.west_m+2*(k%256)+1,s.grid.north_m+2*(k/256)+1,s.vx_m_s[k],s.vz_m_s[k],s.depth_m[k],4.,true);
+    }
+    for (const auto &v:water.currents()) push(v.x,v.z,v.vx,v.vz,v.depth,64.,false);
+
+    std::vector<Arrow> chosen(total);
+    std::vector<double> best_score(total,1.e30);
+    std::vector<bool> chosen_fine(total,false);
+
+    for (const auto &c:candidates) {
+        const auto &bin=bins[c.key];
+        if (bin.sum_w<=0. || (bin.has_fine && !c.inside)) continue;
+        // 仅擦到几格极浅陡岸边沿的屏幕格不放离河横刺箭头，主槽邻格已承担河道流向表达。
+        if (bin.has_fine && bin.count<4 && bin.max_depth<.45f) continue;
+        const double mean_vx=bin.sum_vx/bin.sum_w,mean_vz=bin.sum_vz/bin.sum_w;
+        const double mean_speed=std::hypot(mean_vx,mean_vz);
+        if (mean_speed<WaterMapLayer::min_speed) continue;
+        const double mean_ux=mean_vx/mean_speed,mean_uz=mean_vz/mean_speed;
+        const double align=(double(c.vx)*mean_ux+double(c.vz)*mean_uz)/double(c.speed);
+        if (align<.60) continue;
+        const double dv=std::hypot(double(c.vx)-mean_vx,double(c.vz)-mean_vz)/std::max(.25,mean_speed);
+        const double depth_ratio=double(c.depth)/std::max(.1,double(bin.max_depth));
+        const double depth_pen=depth_ratio<.4 ? 2.5 : (1.-depth_ratio)*.45;
+        const double cx=bin.sum_x/bin.sum_w,cy=bin.sum_y/bin.sum_w;
+        const double dist_pen=std::hypot(double(c.p.x)-cx,double(c.p.y)-cy)/double(pitch)*.35;
+        const double score=dv+depth_pen+dist_pen;
+        if (score<best_score[c.key]) {
+            best_score[c.key]=score;
+            chosen[c.key]={c.p,Vector2(c.vx/c.speed,c.vz/c.speed),c.speed};
+            chosen_fine[c.key]=c.inside;
+        }
+    }
+
+    for (size_t k=0;k<chosen.size();++k) if (chosen[k].speed>0) {
+        if (chosen_fine[k]) ++fine_arrows; else ++macro_arrows;
+        if (arrows.empty() || min_arrow_speed>chosen[k].speed) min_arrow_speed=chosen[k].speed;
+        arrows.push_back(chosen[k]);
     }
 }
 

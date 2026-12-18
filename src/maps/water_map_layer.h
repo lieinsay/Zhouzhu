@@ -16,7 +16,7 @@ namespace swe { struct DynamicWaterSnapshot; }
 class WaterMapLayer {
 public:
     using Frame=std::shared_ptr<const swe::DynamicWaterSnapshot>;
-    struct Flow { float x,z,vx,vz; };
+    struct Flow { float x,z,vx,vz,depth; };
     struct Page {
         double x=0,z=0;
         godot::Ref<godot::ImageTexture> texture;
