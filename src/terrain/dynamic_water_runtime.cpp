@@ -523,7 +523,7 @@ void DynamicWaterRuntime::run() try {
         buffer->waterfalls=prior && !resume && prior->sim_time_s<=a.elapsed_s ?
                 prior->waterfalls : natural_falls;
         if (pending) buffer->waterfalls.retain_outlets(buffer->macro.rim_outlets());
-        buffer->waterfalls.update(opening_->island,buffer->macro.rim_outlets(),a.elapsed_s,buffer.get());
+        buffer->waterfalls.update(opening_->island,buffer->macro.rim_outlets(),a.elapsed_s,buffer.get(),opening_->body.get());
         const bool inherit=prior && !pending && (!resume || (prior->bed_y==buffer->bed_y && prior->land==buffer->land &&
             std::equal(prior->depth_m.begin(),prior->depth_m.end(),buffer->depth_m.begin(),buffer->depth_m.end(),
                        [](double before,double after){return std::abs(before-after)<=1.e-12;})));

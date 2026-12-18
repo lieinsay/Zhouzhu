@@ -113,16 +113,18 @@ void curtains() {
         }
         return true;
     };
-    check(m.indices.size()==14*120*3 && nonzero() && m.positions.size()==m.attributes.size(),
-          "十四口同批，水幕各三角形均有面积");
+    check(m.indices.size()/3>14*120 && m.indices.size()/3<=3500 && nonzero() && m.positions.size()==m.attributes.size(),
+          "十四口闭合立体拱壳同批且不超预算，水幕各三角形均有面积");
     const auto &top=m.positions[0],&bottom=m.positions[m.vertices_per_strip-1];
     check(top[1]-bottom[1]>=120 && top[1]-bottom[1]<=240,"下落范围");
-    std::vector<RimOutlet> o{{0,0,1066,1.,1.,1,0},{2000,0,1080,.05,1.,0,-1}};
+    std::vector<RimOutlet> o{{0,0,1066,1.,1.,1,0},{2000,0,1080,.12,1.,0,-1},{2002,0,1080,.14,1.,0,-1}};
     batch.update(1,o,.1);
     check(batch.falls.size()==14,"短时溢流不挂帘");
     batch.update(1,o,.5);
     draw.accept(1,batch);
-    check(batch.falls.size()==15 && batch.falls.back().strength>0 && nonzero(),"持续新崖口合入原批次");
+    check(batch.falls.size()==15 && batch.falls.back().strength>0 && batch.falls.back().width>3. &&
+          batch.falls.back().width<=4. && nonzero(),"同法向相邻持续新崖口合并成单条立体水幕");
+    o[2].flow_m3s=0;
     o[1].flow_m3s=0;
     o[0].flow_m3s=0;
     batch.update(1,o,6.);

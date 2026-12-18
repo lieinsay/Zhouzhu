@@ -4,6 +4,7 @@
 #include <vector>
 
 struct IslandBodySnapshot;
+namespace skyisle::island { class IslandBody3D; }
 namespace swe {
 struct DynamicWaterSnapshot;
 struct RimOutlet;
@@ -13,6 +14,7 @@ struct Waterfall {
     double x=0,z=0,y=0,nx=0,nz=0,width=0,reference=0;
     double flow=0,strength=0,lift=0;
     bool measured=false;
+    double drop=0,speed=0;
 };
 
 struct WaterfallMesh {
@@ -33,7 +35,8 @@ struct WaterfallFlow {
     void add_island(const IslandBodySnapshot &snapshot);
     void retain_outlets(const std::vector<RimOutlet> &outlets);
     void update(int island,const std::vector<RimOutlet> &outlets,double time_s,
-                const DynamicWaterSnapshot *fine=nullptr);
+                const DynamicWaterSnapshot *fine=nullptr,
+                const skyisle::island::IslandBody3D *body=nullptr);
 
 private:
     struct Spill { Waterfall fall; double age=0; };
