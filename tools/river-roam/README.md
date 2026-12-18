@@ -26,20 +26,20 @@
 
 ## 11 月 25 日的高滩记录
 
-在玩家第二张截图的位置（东 24.11、南 −32.25 公里）往坡下看，能看到上方的过水浅滩和下方的山湖。开局暴雨中，旧版一片 150 × 80 米的高滩上有 9764 平方米铺着 5～20 厘米深的水。按水流能带走多少新来砂砾重算地形后，这片浅水缩到 3301 平方米，原先 12 厘米深的高处测点露地，坡下原测点还有约 9.85 米水。[同机位修正前](../../docs/water-evidence/20261125-terrace-repair/before.png) · [修正后](../../docs/water-evidence/20261125-terrace-repair/after.png) · [沿坡剖面](../../docs/water-evidence/20261125-terrace-repair/section.png)
+在玩家第二张截图的位置（东 24.11、南 −32.25 公里）往坡下看，能看到上方的过水浅滩和下方的山湖。开局暴雨中，旧版一片 150 × 80 米的高滩上有 9764 平方米铺着 5～20 厘米深的水。按水流能带走多少新来砂砾重算地形后，这片浅水缩到 3301 平方米，原先 12 厘米深的高处测点露地，坡下原测点还有约 9.85 米水。[同机位修正前](../../docs/archive/evidence/water-evidence/20261125-terrace-repair/before.png) · [修正后](../../docs/archive/evidence/water-evidence/20261125-terrace-repair/after.png) · [沿坡剖面](../../docs/archive/evidence/water-evidence/20261125-terrace-repair/section.png)
 
-平水时，原出生断面宽约 66 米、最深约 6 米。沿同一河谷向西约 0.9 公里，有约 419 米连续深过 3 米，深度主要靠湖口蓄水。最枯 30 个正午，两处原潭位都通过水面与主河相通，镜头前的老潭位是过水浅滩，较深的潭留有约 17 万立方米。重新细分地貌网格会改变松沙岸的位置。[现场量测与误差](../../docs/water-evidence/20261125-terrace-repair/README.md)
+平水时，原出生断面宽约 66 米、最深约 6 米。沿同一河谷向西约 0.9 公里，有约 419 米连续深过 3 米，深度主要靠湖口蓄水。最枯 30 个正午，两处原潭位都通过水面与主河相通，镜头前的老潭位是过水浅滩，较深的潭留有约 17 万立方米。重新细分地貌网格会改变松沙岸的位置。[现场量测与误差](../../docs/archive/evidence/water-evidence/20261125-terrace-repair/README.md)
 
-游戏中三个水情各抽查 20 处地面和水深，并核对步行、飞行和原地调天气。下列三幅图使用原出生镜头。[开局实景](../../docs/water-evidence/20261125-terrace-repair/opening-game.png) · [平水实景](../../docs/water-evidence/20261125-terrace-repair/normal-game.png) · [枯水实景](../../docs/water-evidence/20261125-terrace-repair/dry-game.png)
+游戏中三个水情各抽查 20 处地面和水深，并核对步行、飞行和原地调天气。下列三幅图使用原出生镜头。[开局实景](../../docs/archive/evidence/water-evidence/20261125-terrace-repair/opening-game.png) · [平水实景](../../docs/archive/evidence/water-evidence/20261125-terrace-repair/normal-game.png) · [枯水实景](../../docs/archive/evidence/water-evidence/20261125-terrace-repair/dry-game.png)
 
 ## 上一版的暴雨坡面记录
 
-旧版把坡上流过的几毫米雨水画成一小片片水平水面，水集中到了每个三角形最低的一角。隐藏水面后，玩家报告的两处地面都连续。修正版根据水实际流过的边和坡度，让薄水贴着坡面，湖盆积水仍按实测水位绘制。出生谷平水时连续深过 3 米的 269.5 米河段已逐面核对。三种水情里，每个单元恢复的水量与源值相差均小于 5 微升。[地形、水量与实机核对](../../docs/water-evidence/20261125-slope-runoff/evidence.json)
+旧版把坡上流过的几毫米雨水画成一小片片水平水面，水集中到了每个三角形最低的一角。隐藏水面后，玩家报告的两处地面都连续。修正版根据水实际流过的边和坡度，让薄水贴着坡面，湖盆积水仍按实测水位绘制。出生谷平水时连续深过 3 米的 269.5 米河段已逐面核对。三种水情里，每个单元恢复的水量与源值相差均小于 5 微升。[地形、水量与实机核对](../../docs/archive/evidence/water-evidence/20261125-slope-runoff/evidence.json)
 
 | 游戏中的坐标（东、南，公里） | 开局当天早上 7:30 的实机画面 |
 |---|---|
-| 24.21，−32.23 | [修正前](../../docs/water-evidence/20261125-slope-runoff/A-baseline.png) · [修正后](../../docs/water-evidence/20261125-slope-runoff/A-fixed.png) |
-| 23.93，−32.23 | [修正前](../../docs/water-evidence/20261125-slope-runoff/B-baseline.png) · [旧版仅隐藏水面](../../docs/water-evidence/20261125-slope-runoff/B-baseline-ground.png) · [修正后](../../docs/water-evidence/20261125-slope-runoff/B-fixed.png) |
+| 24.21，−32.23 | [修正前](../../docs/archive/evidence/water-evidence/20261125-slope-runoff/A-baseline.png) · [修正后](../../docs/archive/evidence/water-evidence/20261125-slope-runoff/A-fixed.png) |
+| 23.93，−32.23 | [修正前](../../docs/archive/evidence/water-evidence/20261125-slope-runoff/B-baseline.png) · [旧版仅隐藏水面](../../docs/archive/evidence/water-evidence/20261125-slope-runoff/B-baseline-ground.png) · [修正后](../../docs/archive/evidence/water-evidence/20261125-slope-runoff/B-fixed.png) |
 
 ## 重新准备
 
@@ -49,4 +49,4 @@
 & "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe" -X utf8 ../../tools/river-roam/prepare.py
 ```
 
-先前的整岛成谷与汇流对照保留在[原出生谷的地形研究](../../docs/REGIONAL-RIVER-VALLEYS-20261124.md)。
+先前的整岛成谷与汇流对照保留在[原出生谷的地形研究](../../docs/archive/reports/REGIONAL-RIVER-VALLEYS-20261124.md)。

@@ -2,9 +2,9 @@
 
 日期：2026-12-13（起草） · 2026-12-14（用户拍板定案）  
 范围：`seed42-body3d` · 6068 群 1 号岛新建独立样板 `build/island-body-6068-hydro1/`（`Play-Body3D.cmd --hydro1`）；正式 `game/planet/seed42` 与已封存 `build/island-body-6068-phase1..phase6/` 保持**只读零改动**  
-承接：[项目长期上下文](PROJECT-CONTEXT.md) · [玩家核心要求总表](DISCUSS-ISLAND-TERRAIN-WATER.md)  
-已封存基线：[阶段一～四](DISCUSS-TERRAIN-WATER-REWORK-20261212.md) · [阶段五](DISCUSS-TERRAIN-WATER-POLISH-PERF-20261212.md) · [阶段六](DISCUSS-WATER-OUTLET-DEPTH-WALK-20261213.md)（历史实测档案，**新会话无需通读全文**，全部不可退化基线已提炼在本文第 0 节）  
-文档状态：**已定案（2026-12-14 用户确认，进入一期 A / A0 执行阶段；严格按切片交付、每片经审核验收后再推进下一片）**
+承接：[项目长期上下文](../PROJECT-CONTEXT.md) · [玩家核心要求总表](../archive/discussions/DISCUSS-ISLAND-TERRAIN-WATER.md)  
+已封存基线：[阶段一～四](../archive/discussions/DISCUSS-TERRAIN-WATER-REWORK-20261212.md) · [阶段五](../archive/discussions/DISCUSS-TERRAIN-WATER-POLISH-PERF-20261212.md) · [阶段六](../archive/discussions/DISCUSS-WATER-OUTLET-DEPTH-WALK-20261213.md)（历史实测档案，**新会话无需通读全文**，全部不可退化基线已提炼在本文第 0 节）  
+文档状态：**总纲已主体落地（2026-12-14 定案；一期 A–D、1.5 期、岛缘瀑布、二期 A–B 均已完成并推送至 `1d5c001`；后续水体与跨系统演进转入 [全尺度统一水体架构](DISCUSS-UNIFIED-WATER-ARCHITECTURE-20261218.md) 与 [全局多尺度仿真折叠规范](DISCUSS-GLOBAL-SIMULATION-FOLDING-20261218.md)；本文第 0 节红线速查卡、1:1 物理钟原则与 3B 四层架构边界持续生效）**
 
 ---
 
@@ -23,7 +23,7 @@
 **当前已封存基线复核入口**：
 - `8678` 双台：http://127.0.0.1:8678/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400&station=1&above=1 · http://127.0.0.1:8678/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=35400
 - 游戏基线样板：`.\tools\terrain-sample\Play-Body3D.cmd --phase6`（`Alt+1～4` 切站，`F3` 飞行，`M` 地图，`F6` 调天气/时间）
-- 最终对比页：[6068-phase6 compare.html](../tools/terrain-view/evidence/6068-phase6/compare.html)
+- 最终对比页：[6068-phase6 compare.html](../../tools/terrain-view/evidence/6068-phase6/compare.html)
 
 ---
 
@@ -36,7 +36,7 @@
 1. **实机超平缓台地的直角锯齿湿岸带（非水网格，而是地表 `wet_bank`）**：
    - 18 号湖溢口西北侧地面坡度仅 `0.87°`（实床高 `1625.04～1625.45 m`，低于当时湖面 `1625.57 m`）。
    - 静态求值 `evaluate_continuous_water` 依赖 `16 m` 步长的 `basin.exterior` / `access` 可达场将湖水截停在溢口内，导致平地 `shore_depth` 沿 `16 m` 粗格边从 `-0.03 m` 突跌至 `-0.64 m` 再到无源哨兵 `-25.0 m`。
-   - [ground.gdshader](../game/shaders/ground.gdshader#L146-L152) 对 `shore_depth ∈ [-0.45, -0.15 m]` 绘制低糙度暗灰反光湿泥，30 cm 垂直高差在 `0.87°` 平地上横向放大为 20～50 m 宽的直角锯齿灰面，大雨阴天下外观酷似水面延伸却呈生硬方块折角。
+   - [ground.gdshader](../../game/shaders/ground.gdshader#L146-L152) 对 `shore_depth ∈ [-0.45, -0.15 m]` 绘制低糙度暗灰反光湿泥，30 cm 垂直高差在 `0.87°` 平地上横向放大为 20～50 m 宽的直角锯齿灰面，大雨阴天下外观酷似水面延伸却呈生硬方块折角。
 2. **静态水文拓扑导致的地图岸形僵硬**：
    - 全岛 30 湖中部分湖泊（如 18、1、7、12、17 号湖）在 M 地图上呈现偏直斜切岸、圆角多边形或溢口青蓝杂刺。本质在于纯静水近似在低于湖面的超缓外坡上必须依靠人为截断拦水，无法仅靠继续打静态补丁从物理根源根治。
 
@@ -44,10 +44,10 @@
 
 仓库当前已有两块底层预留，但尚未构成真正的运行时动态水文引擎：
 
-- **水工节点覆写**（[island_body_3d.hpp](../extern/skyisle-gen/core/include/skyisle/island/island_body_3d.hpp#L224-L231)、[island_body_3d.cpp](../extern/skyisle-gen/core/src/island/island_body_3d.cpp#L4599-L4640)、[world_watershed.cpp](../src/world/world_watershed.cpp#L397-L439)）：
+- **水工节点覆写**（[island_body_3d.hpp](../../extern/skyisle-gen/core/include/skyisle/island/island_body_3d.hpp#L224-L231)、[island_body_3d.cpp](../../extern/skyisle-gen/core/src/island/island_body_3d.cpp#L4599-L4640)、[world_watershed.cpp](../../src/world/world_watershed.cpp#L397-L439)）：
   - `GroupWorld::set_hydraulic_overrides` 已接入 `HydraulicNodeOverride`（支持河站 `crest_elev_m` 坝顶、`gate_width_m == 0` 关闸、`source_sink_m3s` 源汇）。
   - **四项硬局限**：① 不推动下游湖泊涨蓄；② 无时间演进与洪峰传播（瞬时稳态跳变）；③ 水被锁死在原河道与原湖盆外框内，不能漫滩或越鞍改道；④ 缺少交互式创造模式调试入口。
-- **局部改地账本**（[terrain_edits.h](../src/terrain/terrain_edits.h)）：
+- **局部改地账本**（[terrain_edits.h](../../src/terrain/terrain_edits.h)）：
   - 仅记录 `1 m × 0.5 m` 的局部方块级挖垒增量 `TerrainEdits`，与全岛集水面积、分水岭、海拔降水/融雪及宏观汇流拓扑脱钩，无法表达“湮灭一座山”之类的大尺度地形变动及其连锁水文/地质反应。
 
 ---
@@ -101,7 +101,7 @@
 ### 3.3 统一 `1:1` 物理时间线与新独立样板隔离
 
 1. **星球日长核实与统一物理钟**：
-   - 现行世界设定与代码（[default.toml](../extern/skyisle-gen/config/default.toml#L52)、[almanac.h](../src/environment/almanac.h#L13)）中，星球自转周期即为 **24 小时（`86,400 s`）**，历年为 `336` 天（4 季 × 3 月 × 28 天）；现行 `2400 s`（40 分钟一天）是人为 `36×` 游戏节奏加速。
+   - 现行世界设定与代码（[default.toml](../../extern/skyisle-gen/config/default.toml#L52)、[almanac.h](../../src/environment/almanac.h#L13)）中，星球自转周期即为 **24 小时（`86,400 s`）**，历年为 `336` 天（4 季 × 3 月 × 28 天）；现行 `2400 s`（40 分钟一天）是人为 `36×` 游戏节奏加速。
    - 新水文方向确立长期时间基准：**全世界共享一只 1:1 物理钟（游戏运行时 1 现实秒 = 1 世界秒，不绑定电脑现实日期、关游戏暂停），由玩家自由控制快慢**——默认 `1×` 正常活动与观察，主动快进提供 `暂停 / 1× / 5× / 10× / 36× / 100×`（延时摄影模式，快进时太阳/天气/水流同频加速），支持真正的睡眠/等待向前结算（途中爆发洪灾或大坝险情可打断唤醒）。
 2. **隔离落地策略（不打断现有剧情、植物与 NPC）**：
    - 新独立样板目录：`build/island-body-6068-hydro1/`，启动入口：`.\tools\terrain-sample\Play-Body3D.cmd --hydro1`，直接启用 `day_seconds = 86400` 物理时间线；
@@ -134,16 +134,17 @@
 
 ### 4.1 总分期路线图
 
-| 分期 | 交付目标 | 核心验收要点 |
-| --- | --- | --- |
-| **一期 A（A0～A4）** | 生成器补天然水文输入契约（`--hydro1` 新样板）+ 纯 C++ 水动力核心 + 小范围粗细耦合 + 性能摸底 | 见 4.2 节硬指标（不接 GPU 渲染、先证可信与守恒） |
-| **一期 B** | 游戏接入 `512 m @ 2 m` 活跃区 + 定向无限水源 / 抽水 / 临时坝 + 1:1 物理钟场景接入 | 定向水头推进、绕流、漫滩、撤坝泄洪、三圈绘制省面生效 |
-| **一期 C** | 全岛 32 m 宏观二维（亚格水力表 + 三级预取）与局部精细守恒耦合 | 洪峰传播、下游湖泊涨蓄扩张、漫过新低鞍改道、岛缘泄水瀑布 |
-| **一期 D** | 创造模式调试面板（同步 `dev_manual.cpp`）、M 地图节流联动、存档持久化与离岛续算 | 同源水深查询、离岛续算、重访恢复、动态水净增 `≤ 3 万` / 总图元 `≤ 450 万` |
-| **1.5 期（必经）** | 同一套 SWE 稳态收敛缓存与原地唤醒 + 干岸连续湿泥材质带（受阻水脊截断、结合退水记录） | **彻底消除 18 号湖锯齿**、无人工源稳态不漂移、动静切换零跳变、80 m 瞬移 `< 50 ms` |
-| **二期 A** | 宏观地形削除（新顶/底面）与三维地质剖露 | 地形、碰撞、五层岩性、矿脉、溶洞开口与贯通云海一致 |
-| **二期 B** | 集水面积与海拔产流重算、暗河双向水力连接、泄湖溃坝 | 瞬时决口/暗河守恒分流、数日支流萎缩、跨季供水变化、全账守恒 |
-| **后续** | 泥沙冲淤、松土溃堤、植被/动物生态与村落灾损 | 长期地貌与玩法演变 |
+| 分期 | 交付目标 | 状态（2026-12-18 核对） | 核心验收要点 |
+| --- | --- | --- | --- |
+| **一期 A（A0～A4）** | 生成器补天然水文输入契约（`--hydro1` 新样板）+ 纯 C++ 水动力核心 + 小范围粗细耦合 + 性能摸底 | **已完成**（`030e60f..8eed0a5`） | 见 4.2 节硬指标（不接 GPU 渲染、先证可信与守恒） |
+| **一期 B（B1～B3）** | 游戏接入 `512 m @ 2 m` 活跃区 + 定向无限水源 / 抽水 / 临时坝 + 1:1 物理钟场景接入 | **已完成**（`432f51b..ae9799d`） | 定向水头推进、绕流、漫滩、撤坝泄洪、三圈绘制省面生效 |
+| **一期 D1（前置）** | 物理钟调试工具适配 + `F9` 动态水工操控台 | **已完成**（`709a389`） | 物理钟联动 `F4/F6`，场景内放源/抽排/筑坝/开闸与水账查看 |
+| **一期 C（C1～C2）** | 全岛 32 m 宏观二维（亚格水力表 + 三级预取）与局部精细守恒耦合 | **已完成**（`d30d12b..792d5ab`） | 洪峰传播、下游湖泊涨蓄扩张、漫过新低鞍改道 |
+| **一期 D2** | 跨窗持续生效、存档持久化（`ZHWS`）、离岛续算与地图联动 | **已完成**（`c9fcfff`） | 同源水深查询、离岛续算、重访恢复、动态水预算守恒 |
+| **1.5 期 + 岛缘与工具拆分** | SWE 稳态收敛缓存与原地唤醒 + 2 m 连通湿岸 + `M` 地图净化 / `F10` 全局水流图 + `hydro2` 岛缘瀑布 | **已完成**（`287dc88..691bd53`） | 消除 18 号湖锯齿、稳态零漂移、动静切换平滑、80 m 瞬移 `< 50 ms` |
+| **二期 A（A1～A2）** | 宏观地形削除（新顶/底面）、三维地质剖露、剖面碰撞与贯穿天窗守恒排水 | **已完成**（`d72003d..17558b3`） | 地形、碰撞、五层岩性、矿脉、溶洞开口与贯通云海一致 |
+| **二期 B（B1～B2）** | 集水面积与海拔产流重算、暗河双向水力连接、泄湖溃坝 | **已完成**（`7cb2930..1d5c001`） | 瞬时决口/暗河守恒分流、支流萎缩、土岩与全账守恒 |
+| **后续主线** | 统一水体光学/离床水流/真实水洼/管网（S1–S4）、全局折叠与三期物理冲击破坏 | **已立项定案** | 见 [全尺度统一水体架构](DISCUSS-UNIFIED-WATER-ARCHITECTURE-20261218.md)、[全局折叠规范](DISCUSS-GLOBAL-SIMULATION-FOLDING-20261218.md) 与 [物理冲击破坏讨论](DISCUSS-PHYSICAL-IMPACT-DESTRUCTION-20261215.md) |
 
 ### 4.2 一期 A（A0～A4）原子切片与硬验收标准（开工红线）
 
@@ -186,8 +187,7 @@
 ## 六、不可逾越的既有项目约束与协作验收流程
 
 - **数据成因与红线**：禁止编造水量、强凑倍率或恢复已撤回的“集水核”机制；不写按群号/岛号/湖号/坐标的特判；所有 `res://` / `user://` 读写经 Godot `FileAccess` / `DirAccess`；新增开发者工具同步 `src/developer/dev_manual.cpp` 并过 `test_dev_manual`。
-- **保护只读资产与工具链**：严禁修改 `game/planet/seed42/` 及已封存 `build/island-body-6068-phase1..phase6/`；Windows 编译沿用 Rider 既有 MSVC x64 + Ninja + `cmake-build-debug`（`VSLANG=2052`）；生成器使用专用 venv `%LOCALAPPDATA%\venvs\skyisle\Scripts\python.exe`（保持 numpy 2.5.2，不引入 scipy/networkx/pandas）。
-- **协作交付闭环（用户已定）**：
-  1. 严格按切片推进（一次只做一个原子切片，从 **A0** 起步，不跨步偷跑）；
-  2. **Codex 负责具体代码实现、定向自检与实测取证**（未获明确要求不自行推送远端）；
-  3. **主 Agent（Gemini）负责审核验收**（核对改动范围、数据/架构红线与实测证据，必要时独立复跑校验），并明确告知 Codex **「通过，继续推进下一切片」** 或给出具体 **「返工清单」**。
+- **保护只读资产与工具链**：严禁修改 `game/planet/seed42/` 及已封存 `build/island-body-6068-phase1..phase6/`；Windows 编译沿用 Rider 既有 MSVC x64 + Ninja + `cmake-build-debug`，命令行构建前按 `rules.ninja` 实际前缀字节匹配 `VSLANG`（见 [BUILD-RIDER.md](../BUILD-RIDER.md)）；生成器使用专用 venv `%LOCALAPPDATA%\venvs\skyisle\Scripts\python.exe`（保持 numpy 2.5.2，不引入 scipy/networkx/pandas）。
+- **原子切片交付原则**：
+  1. 严格按可独立验证的原子切片推进，每片落地后须通过对应核心单测与无头验收并核对红线，再推进下一片；
+  2. 完成并验通后及时创建中文原子本地提交，推送远端须经用户明确要求（注：早期的 `GEMINI.md` 双 Agent 分工流程已于 `033846e` 移除）。

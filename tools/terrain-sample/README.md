@@ -296,7 +296,7 @@ $py = "$env:LOCALAPPDATA/venvs/skyisle/Scripts/python.exe"
 
 ### 6068 岛 1 的阶段四分页验收
 
-[8676 地形与地下台](http://127.0.0.1:8676/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&explode=1&structure=1) · [8676 水系台](http://127.0.0.1:8676/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station=4&above=1) · [阶段四口径](../../docs/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#九阶段四分页与容量实测) · [实测](../terrain-view/evidence/6068-phase4/acceptance.json) · [容量](../terrain-view/evidence/6068-phase4/budget.json)
+[8676 地形与地下台](http://127.0.0.1:8676/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&explode=1&structure=1) · [8676 水系台](http://127.0.0.1:8676/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station=4&above=1) · [阶段四口径](../../docs/archive/discussions/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#九阶段四分页与容量实测) · [实测](../terrain-view/evidence/6068-phase4/acceptance.json) · [容量](../terrain-view/evidence/6068-phase4/budget.json)
 
 已有样板与本次 DLL 时，在项目根运行 `.\tools\terrain-sample\Play-Body3D.cmd --phase4`。等左上出现站名，用 Alt+1 至 Alt+4 到主河深潭、半岛、陡崖和入湖口，M 打开地图。可以连续切站检查落脚，再在各站等待近景水面和整块地形接管。场景只将包路径指向 `build/island-body-6068-phase4/game/groups/6068`，未替换正式行星资料。无参数启动仍沿用原样板。
 
@@ -368,7 +368,7 @@ $story = "$env:APPDATA/Godot/app_userdata/州渚/worlds/seed42-valley-v3-6d4b081
 
 [本机地形台](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&explode=1&structure=1) · [第④层单看](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&structure=1&layer=4) · [#0 洞厅剖面](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&cavity=0&section=1) · [#36 矿脉](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&cavity=36) · [#41 浮石巨洞](http://127.0.0.1:8675/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&cavity=41) · [水系台入湖口](http://127.0.0.1:8675/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station=4&above=1)
 
-[19 张原图和逐项入口](../terrain-view/evidence/6068-phase3/review.html)读取本机 `build/island-body-6068-phase3/web-check/` 下的原始网页截图。截图不随 Git 分发，页面内的在线链接可独立使用。[测量与指纹](../terrain-view/evidence/6068-phase3/acceptance.json)和[水账口径、验证边界](../../docs/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#八阶段三地下地质体验收)随仓库保留。
+[19 张原图和逐项入口](../terrain-view/evidence/6068-phase3/review.html)读取本机 `build/island-body-6068-phase3/web-check/` 下的原始网页截图。截图不随 Git 分发，页面内的在线链接可独立使用。[测量与指纹](../terrain-view/evidence/6068-phase3/acceptance.json)和[水账口径、验证边界](../../docs/archive/discussions/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#八阶段三地下地质体验收)随仓库保留。
 
 在地形台右栏选择地下空间。岩溶通路可切到落水漏斗和返泉潭，点“回到地下体”查看廊道。点“过此处剖切”按本体高程窗口看局部，单击切面查岩柱。整岛剖面下点“重新点选 A-B”，在岛上单击两点，完成后自动转向剖面。用“正对剖面”恢复视角。结构放大和剖面垂向倍率分别控制分层示意和切面观察。
 
@@ -410,7 +410,7 @@ try {
 
 打开[八组同机位对照](../terrain-view/evidence/6068-phase2/compare.html)，拖动分界线比较左侧阶段一与右侧阶段二，按 `1` 或 `2` 看对应整图。对照页直接读取本地 `build/island-body-6068-phase1/banks/` 和 `build/island-body-6068-phase2/banks/` 下的原图。深潭拍第 72、85、87 天，入湖口拍第 85、86、87、94、72 天。第 72、94 天的入湖口主要是露滩，可在 [8674 入湖口俯视与剖面](http://127.0.0.1:8674/water.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000&station=4&above=1) 查看水下展宽，再到 [8674 地形台](http://127.0.0.1:8674/terrain3d.html?run=seed42-body3d&node=6068&island=1&year=0&day=85&seconds=27000) 看岛缘和底壳。
 
-[实测摘要和逐帧指纹](../terrain-view/evidence/6068-phase2/acceptance.json) · [判读范围和六日测量](../../docs/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#七阶段二实机网格与水体复核)
+[实测摘要和逐帧指纹](../terrain-view/evidence/6068-phase2/acceptance.json) · [判读范围和六日测量](../../docs/archive/discussions/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#七阶段二实机网格与水体复核)
 
 #### 从原样板复现阶段二
 
@@ -474,7 +474,7 @@ Set-Location extern/skyisle-gen
 & $python -B ../../tools/water-view/serve.py --port 8673 --out "$sample/web" --native-dir "$sample/native" --water-cache "$sample/views-water" --water-sources "$sample/sources.json"
 ```
 
-若已有完整候选，只需设好路径并执行最后一条命令。本轮验收服务使用同一扩展的 `serve-8673` 副本，便于隔离编译产物。旧版可将 `audit_connections.py` 的 `--sample` 改为原目录并将 `--report` 写入候选目录的 `baseline.json`。旧包会检出原问题并返回非零。旧内核缺少深泓样条接口，站间直线复测的旧档数量只用于定位。[六日摘要](../terrain-view/evidence/6068-phase1/acceptance.json) · [测量范围与验收状态](../../docs/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#五阶段一网页候选复核)
+若已有完整候选，只需设好路径并执行最后一条命令。本轮验收服务使用同一扩展的 `serve-8673` 副本，便于隔离编译产物。旧版可将 `audit_connections.py` 的 `--sample` 改为原目录并将 `--report` 写入候选目录的 `baseline.json`。旧包会检出原问题并返回非零。旧内核缺少深泓样条接口，站间直线复测的旧档数量只用于定位。[六日摘要](../terrain-view/evidence/6068-phase1/acceptance.json) · [测量范围与验收状态](../../docs/archive/discussions/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#五阶段一网页候选复核)
 
 ### 6068 岛 1 的阶段一游戏验收
 
@@ -495,7 +495,7 @@ try {
 & $python -B tools/terrain-sample/verify_body3d_game.py --phase1 --banks
 ```
 
-`island_body_view` 和 `island_body_connections` 在阶段二包存在时优先检查阶段二，缺少时回到阶段一。后者逐日检查主河、河湖口、湖心路径和相邻分块。`--banks` 用生产渲染器在屏外拍摄，重拍会覆盖同名文件。新包、`game_verify_report.json` 与 `banks/` 都在 `build/island-body-6068-phase1/`，旧包和正式包保持原样。[实测摘要](../terrain-view/evidence/6068-phase1/game.json) · [画面判读与限制](../../docs/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#六阶段一游戏和地图复核)
+`island_body_view` 和 `island_body_connections` 在阶段二包存在时优先检查阶段二，缺少时回到阶段一。后者逐日检查主河、河湖口、湖心路径和相邻分块。`--banks` 用生产渲染器在屏外拍摄，重拍会覆盖同名文件。新包、`game_verify_report.json` 与 `banks/` 都在 `build/island-body-6068-phase1/`，旧包和正式包保持原样。[实测摘要](../terrain-view/evidence/6068-phase1/game.json) · [画面判读与限制](../../docs/archive/discussions/DISCUSS-TERRAIN-WATER-REWORK-20261212.md#六阶段一游戏和地图复核)
 
 ### 6068 岛 1 的 ZIB1 游戏验收
 

@@ -6,11 +6,11 @@
 
 - `zhouzhu-memory/`：`C:/Users/15357/.claude/projects/D--Project-My-Zhouzhu/memory/` 的全部 Markdown 记忆及索引。
 - `skyisle-memory/`：`C:/Users/15357/.claude/projects/D--Project-My-skyisle-gen/memory/` 的全部 Markdown 记忆及索引。
-- 生成器当前规范直接读取 [CLAUDE.md](../../extern/skyisle-gen/CLAUDE.md)，不另造一份易过期的规范副本。主仓库当前未发现独立 `CLAUDE.md`；工作约定使用 [AGENTS.md](../../AGENTS.md)。
+- 生成器当前规范直接读取 [CLAUDE.md](../../../extern/skyisle-gen/CLAUDE.md)，不另造一份易过期的规范副本。主仓库当前未发现独立 `CLAUDE.md`；工作约定使用 [AGENTS.md](../../../AGENTS.md)。
 
 ## 使用边界
 
-当前有效上下文见 [PROJECT-CONTEXT.md](../PROJECT-CONTEXT.md)，编译约定见 [BUILD-RIDER.md](../BUILD-RIDER.md)。用户最新要求、当前代码和已验证配置优先于历史档案。
+当前有效上下文见 [PROJECT-CONTEXT.md](../../PROJECT-CONTEXT.md)，编译约定见 [BUILD-RIDER.md](../../BUILD-RIDER.md)。用户最新要求、当前代码和已验证配置优先于历史档案。
 
 历史文件中的 UE 架构、`build/` 构建目录、公用 Python312、河宽倍率、集水核、旧参数、旧远端/分支状态与测试成绩均不能直接当作现状。历史推送、合并和窗口操作授权不延续到新任务。十月五日撤回与十月六日重新授权的具体边界按项目长期上下文执行。
 

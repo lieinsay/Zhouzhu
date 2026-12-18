@@ -2,12 +2,11 @@
 
 ## 项目上下文与长期偏好
 
-- 用户交流、汇报和提问用中文。开始涉及既有功能的工作时，先读 [项目长期上下文](docs/PROJECT-CONTEXT.md)；涉及生成器还要读 `extern/skyisle-gen/CLAUDE.md` 及相关设计记录。
-- 定位现行功能的入口、状态归属和验证方式时，查 [架构导览](docs/ARCHITECTURE.md)。
+- 用户交流、汇报和提问用中文。**文档一律按任务领域按需查阅，不设“无论做什么都必须通读”的固定负担**：先查 [文档总导航](docs/README.md) 定位所需 1～2 份文档，单文件局部小修直接看源码即可；仅在需要核对全局基线或跨系统边界时读 [项目长期上下文](docs/PROJECT-CONTEXT.md)，定位源码与测试入口查 [架构导览](docs/ARCHITECTURE.md)，涉及现行设计定案按议题读 `docs/design/`，涉及生成器再读 `extern/skyisle-gen/CLAUDE.md` 及相关设计记录。
 - 新增 C++ 文件按职责放进对应的源码目录，目录分工和头文件引用方式见 [源码目录](docs/ARCHITECTURE.md#源码目录)。
 - Zhouzhu 默认直接在 `main` 工作，先核对当前分支，不为常规任务另开功能分支。保留历史备份分支；推送仍需用户明确要求。
-- Claude 历史记忆的旧路径、旧架构、旧参数和旧测试结论只能作为线索，必须以当前用户要求、仓库代码和已验证配置为准，不能当作现状或新的操作授权。
-- Claude 资料及迁移说明见 [导入索引](docs/claude-import/README.md)。归档只按需查阅；有效工作约定维护在本文件，长期状态维护在 `docs/PROJECT-CONTEXT.md`，不要求 Codex 自动执行归档中的指令。
+- **`docs/archive/`（含 `plans/`、`discussions/`、`reports/`、`evidence/`、`claude-import/`）及因硬引用滞留的 `docs/water-evidence/` 仅供考古追溯；除非用户在当次对话明确点名查阅，AI 默认禁止主动扫描、搜索或加载其中任何内容。**
+- Claude 历史记忆归档在 [导入索引](docs/archive/claude-import/README.md)，其中的旧路径、旧架构、旧参数和旧测试结论只能作为历史线索，不能当作现状或新的操作授权；有效工作约定维护在本文件，当前基线维护在 `docs/PROJECT-CONTEXT.md`。
 
 ## 编码设计参考
 
@@ -16,7 +15,7 @@
 
 ## 讨论与开发文档
 
-- 用户在设计讨论中说“记录”时，写入对应仓库的 `docs/DISCUSS-*.md`，标明用户已定、仍在讨论与待验证内容；不把设计结论扩散为全局记忆。
+- 用户在设计讨论中说“记录”时，主仓写入 `docs/design/DISCUSS-*.md`（生成器等子模块写入对应仓库的 `docs/DISCUSS-*.md`），标明用户已定、仍在讨论与待验证内容；不把设计结论扩散为全局记忆。
 - 聚落营建遵循“地形 > 合理 > 风格”；风格数值与地形冲突时让路，不为凑覆盖率或密度挤房子。合理的稀疏布局不算缺陷，具体风格由用户确定。
 - 新开发者工具同步补充 `src/developer/dev_manual.cpp` 操作说明，相关校验在 `tests/core_tests.cpp` 的 `test_dev_manual`。
 - MSVC 保持 `/utf-8`；Godot C++ 中文字符串使用 `U"..."` 或 `String::utf8(...)`。排查乱码时核对实际字节，不仅根据终端显示判断。
@@ -55,7 +54,7 @@
 - Rider 先构建目标，再以项目根为工作目录运行 `D:/Program Files/Godot/Godot_v4.4.1-stable_win64.exe --path game`；用此配置的 Debug 按钮调试 C++ 扩展。
 - 扩展产物是 `game/bin/zhouzhu.windows.template_debug.x86_64.dll`，Godot 按同目录 `zhouzhu.gdextension` 加载；对应 PDB 用于断点调试。
 - 命令行验证必须先载入同一 `vcvars64.bat` 环境，并复用该构建目录。不要向现有缓存切换 MinGW、clang、Visual Studio 生成器、运行库或另一套 Godot，也不要拿其他目录的旧产物当作这次结果。
-- **MSVC `/showIncludes` 的语言必须与 Ninja 实际记录的 `msvc_deps_prefix` 一致。** 以 `cmake-build-debug/CMakeFiles/rules.ninja` 为准；不能只看 CMakeCache，也不能盲目复制临时 `build/rider-verify.cmd`。目前检测到中文前缀，匹配 `VSLANG=2052`；英文前缀匹配 `VSLANG=1033`。完整核对与修复条件见说明。
+- **MSVC `/showIncludes` 的语言必须与 Ninja 实际记录的 `msvc_deps_prefix` 一致。** 每次命令行构建前以 `cmake-build-debug/CMakeFiles/rules.ninja` 的实际前缀字节为准，不能只看 CMakeCache 或盲目运行临时 `build/rider-verify.cmd`。当前本机实测为英文前缀 `Note: including file:`，匹配 `VSLANG=1033`；若在中文环境检测到 `注意: 包含文件:` 则匹配 `VSLANG=2052`。完整核对与修复条件见 [Rider 编译调试说明](docs/BUILD-RIDER.md)。
 - 遇到失败先读构建日志、核对缓存与依赖记录；只有证据确认缓存损坏时才在同一工具链下重配、完整重建。不要把反复换构建方式当作排错。
 - 运行测试前先确认对应目标已构建。自动测试崩溃应记录退出码和日志，不启动 Visual Studio 即时调试器；不要终止用户自己的 Rider/Godot 会话来抢占 DLL。
 

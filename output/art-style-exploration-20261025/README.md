@@ -27,7 +27,7 @@
 | 批量制作难度 | 相对较低：共享材质、模块、色板与有限纹理 | 中等至偏高：笔触、变形和材质概括要统一规则 | 相对较高：比例、模型边缘、纹理密度、磨损位置需共同达标 |
 | 当前程序化世界结合成本 | 相对较低，易从顶点色与共享材质逐步提升 | 中等至偏高，地形、植被、天气和LOD也需服从同一笔触/色块语言 | 相对较高，精细船屋会暴露周边地形与散布物的细节差距 |
 
-程序化接入判断依据是本地当前实现：[共享材质](../../src/shared_looks.cpp)、[地表着色器](../../game/shaders/ground.gdshader) 和 [资产需求清单](../../docs/ART-ASSET-INVENTORY.md)。当前已有顶点色、共享材料、时令/积雪/湿润度表达；后续风格工作应协调这些系统，而非改造源地形去模仿设定图。Godot 4.4 的标准材质也具备顶点色、粗糙度和三平面纹理等基础能力：[官方文档](https://docs.godotengine.org/en/4.4/tutorials/3d/standard_material_3d.html)。这些能力不等于已经完成三种风格的接入。
+程序化接入判断依据是本地当前实现：[共享材质](../../src/shared_looks.cpp)、[地表着色器](../../game/shaders/ground.gdshader) 和 [资产需求清单](../../docs/archive/reports/ART-ASSET-INVENTORY.md)。当前已有顶点色、共享材料、时令/积雪/湿润度表达；后续风格工作应协调这些系统，而非改造源地形去模仿设定图。Godot 4.4 的标准材质也具备顶点色、粗糙度和三平面纹理等基础能力：[官方文档](https://docs.godotengine.org/en/4.4/tutorials/3d/standard_material_3d.html)。这些能力不等于已经完成三种风格的接入。
 
 ## 当前建议，待用户选择
 

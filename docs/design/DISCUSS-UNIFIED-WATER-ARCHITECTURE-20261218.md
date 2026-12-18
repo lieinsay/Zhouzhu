@@ -99,7 +99,7 @@ WaterParcel {
 ## 四、建议分片落地路线与待验证项
 
 1. **切片 S1 · 统一水体光学 + 通用离床自由水流 + 高崖雾帘（最优先，彻底根治瀑布与天窗“两张皮”）**
-   - 抽取公共 `water_optics.gdshaderinc`（折射 + Beer-Lambert 吸收 + 菲涅尔 + `aeration` + 预留 `turbidity`）；
+   - 扩展并复用已有 [water_optics.gdshaderinc](../../game/shaders/water_optics.gdshaderinc)（在既有折射 + Beer-Lambert 吸收 + 菲涅尔底座上补入 `aeration` 与预留 `turbidity` 参数，令 `FreeFallStream` 与贴床水面共享同一套光学）；
    - 重构 `WaterfallFlow / WaterfallMesh` 为通用 `FreeFallStream`（吃 `WaterParcel` 与逐列变深湿边界轮廓，直接咬合 `DynamicWaterMesh` 临崖/临洞湿边，同时兼容圆截面细流与未来坝顶/闸口水舌）；
    - 高崖中下段叠加 1 层轻量体积雾帘与崖壁浸润表现。
    - *待验证*：RTX 4070 同机位确认河面→翻唇→瀑布光学无缝一体、天窗零断缝/零干坡穿帮、503 m 高崖摆脱细棍感；GPU 增量 `≤ 0.35 ms`、总 Draw Calls 与面数不破红线、既有 C++ 与 Godot 无头回归全绿。

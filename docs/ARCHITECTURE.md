@@ -1,6 +1,6 @@
-# 州渚现行架构
+# 周渚现行架构
 
-从实际入口沿调用走，一次查清三件事。谁读取输入，谁拥有状态，哪个验证能观察到结果。背景与当前工作范围见 [项目长期上下文](PROJECT-CONTEXT.md)，历史功能切片和验收入口见 [FeatureMap](../.fmap/map.json)。
+从实际入口沿调用走，一次查清三件事：谁读取输入，谁拥有状态，哪个验证能观察到结果。文档总览见 [文档总导航](README.md)，项目基线与长期边界见 [项目长期上下文](PROJECT-CONTEXT.md)，历史功能切片见 [FeatureMap](../.fmap/map.json)。
 
 ## 源码目录
 
@@ -10,9 +10,9 @@
 | --- | --- |
 | 世界会话、场景装配、岛群换锚与流式加载 | [world](../src/world) |
 | 行星坐标、行星表现和远景岛群 | [planet](../src/planet) |
-| 源地形、河湖、网格与地面查询 | [terrain](../src/terrain) |
-| 进程内生成与游戏包转换 | [generation](../src/generation) |
-| 地图浏览、区域地图和行星地图 | [maps](../src/maps) |
+| 源地形、河湖、动态水文、宏观地质与网格 | [terrain](../src/terrain) |
+| 进程内生成、游戏包转换与天然水文伴生档 | [generation](../src/generation) |
+| 地图浏览、区域地图、动态水图层和行星地图 | [maps](../src/maps) |
 | 时钟、历法、季节、天气、海面和天空 | [environment](../src/environment) |
 | 玩家与步行操作、输入归属和暂停菜单 | [interaction](../src/interaction) |
 | 物品目录、背包和合成 | [items](../src/items) |
@@ -23,34 +23,33 @@
 | 空艇、停泊、改装和货运 | [ships](../src/ships) |
 | 采集、资源点与散布物 | [resources](../src/resources) |
 | 共享材质、模型绑定和角色外观 | [art](../src/art) |
-| 开发者工具、手册和流式计时 | [developer](../src/developer) |
+| 开发者工具、手册、水工调试台与全局水流图 | [developer](../src/developer) |
 | 任务池、随机数、通用网格类型和解压 | [support](../src/support) |
 
 ## 从这里读代码
 
 | 想查什么 | 正常入口与状态归属 | 定向验证 |
 | --- | --- | --- |
-| 开局、换场景、进入存档 | [项目入口](../game/project.godot)加载 [boot.gd](../game/boot.gd)，由 [DevTools](../src/developer/dev_tools.cpp) 发起换场景。[WorldSession](../src/world/world_session.h) 在请求成功后登记一次性配置，[PlanetScene](../src/world/planet_scene.cpp) 进树时按场景路径领取并装配子节点。 | [world_entry_e2e.gd](../game/tests/world_entry_e2e.gd) 验证剧情开局和失败重试，加 `-- --survival` 验证已有真实包的生存读档和重进。新建世界另查 [planet_world_e2e](../game/tests/planet_world_e2e.tscn)。 |
-| 步行操作、背包和提示 | [Expedition](../src/interaction/expedition.cpp) 接 Godot 输入，[步行交互](../src/interaction/walking_interaction.cpp) 汇集候选并使用 [WalkingTargets](../src/interaction/walking_actions.h) 决定 E/X 归属和对应提示。`Expedition::refresh_panel_input` 根据当前面板与 [DevTools](../src/developer/dev_tools.cpp) 叠层应用步行输入锁、鼠标与 HUD 提示。[PlaceHand](../src/placement/place_hand.cpp) 将家具取放交给 [prop_transfer](../src/placement/prop_transfer.cpp)。背包格状态归 [ItemSlots](../src/items/item_slots.h)，合成由 [recipes](../src/items/recipes.cpp) 处理。 | 核心组 `walking_actions` 查抢占顺序，`prop_transfer` 与 `placeables` 查取放和摆放规则。[dev_group_jump_e2e.gd](../game/tests/dev_group_jump_e2e.gd) 加 `-- --panel-input-only` 可查背包、地图和 F2 之间的输入交接。[house_e2e](../game/tests/house_e2e.tscn) 和 [craft_e2e](../game/tests/craft_e2e.tscn) 加 `-- --actions-only` 可定向查门、合成与摆放。[cabin_e2e](../game/tests/cabin_e2e.tscn) 查船舱和甲板摆放，[farm_e2e](../game/tests/farm_e2e.tscn) 查长按农事。 |
-| 跨群移动、瞬移和流式加载 | [GroupStream](../src/world/group_stream.cpp) 持有载入、存账、分档、锚点和瞬移请求。[GroupProvider](../src/world/group_provider.cpp) 查包、调度生成并提供同一份请求状态，C++ 读取类型化结果，行星地图与脚本读取 Godot 字典。[PlanetHost](../src/planet/planet_host.cpp) 查询码头、坐标和进度，编排在同一物理帧应用换锚和落点。[FarGroups](../src/planet/far_groups.cpp) 按分辨率和代次应用远景网格。 | [group_request_e2e.gd](../game/tests/group_request_e2e.gd) 校验请求字段、入队后失败和真实细包登记落地。[dev_group_jump_e2e.gd](../game/tests/dev_group_jump_e2e.gd) 用 `--script` 启动，可加 `-- --shipped-retry`、`-- --failure-only` 或 `-- --far-anchor-only`。 |
-| 世界包、地形和河湖 | [生成器源码导览](../extern/skyisle-gen/docs/SOURCE-GUIDE.md)从正常入口追到生成规则、配置、状态和产物。[gen_core](../src/generation/gen_core.cpp) 发起岛群请求，[gen_export](../src/generation/gen_export.h) 把结果转成游戏包。[GroupWorld](../src/world/world.cpp) 用 Godot 读包，[WorldGrid](../src/terrain/world_grid.h)、[WorldLakes](../src/terrain/world_lakes.h) 解析源数据，[WorldTerrain](../src/terrain/world_terrain.h) 与[地形块](../src/terrain/terrain_tile.h)还原连续地面、网格与碰撞。 | 按改动选核心组 `gen_format`、`story_lods`、`source_rivers` 或 `world_lakes`。字段口径查 [生成器数据契约](../extern/skyisle-gen/docs/DATA-GUIDE.md)，游戏读入兼容查旧包和 PCK 路径。 |
-| 精细河湖的生成、读包和续算 | 离线命令和游戏的 `GroupProvider` 都调用 `gen_core::make_group`，由同一份岛群配置和请求历日决定结果。生成器逐岛写出成熟岩土与水量检查点。玩家接近一座岛时，游戏读取该岛的源面，按当地逐日天气推进到游戏时刻。[生成入口](../src/generation/gen_core.cpp) · [流域包格式](../src/generation/watershed_archive.cpp) · [场景续算](../src/world/world_watershed.cpp) | 从空缓存逐文件比对离线包和游戏按需包，剧情开局另查实际玩家位置与水面。[按需生成对照](../game/tests/watershed_generation_parity.gd) · [剧情开局验收](../game/tests/seed42_rivers_e2e.gd) · [源数据实测](water-evidence/20261128-unified-source/README.md) |
-| 本机岛屿地形调查 | [地形调查台](../tools/terrain-view/README.md) 同机位比较两份实际床面，也可按岩土指纹登记细档。[TerrainStudy](../extern/skyisle-gen/core/include/skyisle/island/terrain_study.hpp) 提供剖面、水平切面和局部出口。 | [真实成形和当天水面核对](../tools/terrain-sample/verify_creep.py)、[插值试验实测](../tools/terrain-view/evidence/profile-2.json)和[土量与接边用例](../extern/skyisle-gen/tests/test_terrain_study.py)。 |
-| 河湖岸成形验收 | 同一调试服务的 `/shore.html` 按生成源指纹调取旧版和候选的原机位水深、分类、裸地形以及分别开启河岸、湖岸后的高差。 | [原生阶段观测、固定剖面、同历日水情与泥沙收支](../tools/terrain-sample/verify_shores.py) |
-| 河槽跨日验收 | 地形台 `/channel.html` 在固定跨谷线上对照真实面通量、湿宽和床面，复用同一相机的源水面图；开局可比 v4、v5、v6 与独立细档。 | [实际时序回放](../tools/terrain-sample/channel_states.py)、[断面收支](../tools/terrain-sample/channel_sections.py) 与[验证入口](../tools/terrain-sample/verify_channel.py)。 |
-| 内容工坊 | [目录读取器](../tools/content-studio/studio/catalog.py)解析 C++ 内容表，提供结构化目录与源码指纹。[草稿存储](../tools/content-studio/studio/store.py)在进程内读取，[模型导出](../tools/content-studio/model-export/export-models.mjs)与前端测试通过 [Node 适配](../tools/content-studio/lib/catalog.mjs)读取同一份 JSON。 | 目录、字段类型与源变动检查见 [test_server.py](../tools/content-studio/test_python/test_server.py)，模型覆盖见 [model-export.test.mjs](../tools/content-studio/test/model-export.test.mjs)。 |
-| 图片与模型资产库 | [资产草稿存储](../tools/content-studio/studio/asset_drafts.py)归档图片、BLEND 和 GLB，沿用原草稿与主参考图，独立管理回收站。 | [资产库 HTTP 测试](../tools/content-studio/test_python/test_asset_drafts.py)覆盖导入下载、旧草稿与删除恢复，[GLB 预览测试](../tools/content-studio/test/glb-preview.test.mjs)检查场景坐标和模型数据。 |
+| 开局、换场景、进入存档 | [项目入口](../game/project.godot) 加载 [boot.gd](../game/boot.gd)，由 [DevTools](../src/developer/dev_tools.cpp) 发起换场景。[WorldSession](../src/world/world_session.h) 在请求成功后登记一次性配置，[PlanetScene](../src/world/planet_scene.cpp) 进树时按场景路径领取并装配子节点。 | [world_entry_e2e.gd](../game/tests/world_entry_e2e.gd) 验证剧情开局和失败重试，加 `-- --survival` 验证生存读档和重进；新建世界查 [planet_world_e2e](../game/tests/planet_world_e2e.tscn)。 |
+| 步行操作、背包和提示 | [Expedition](../src/interaction/expedition.cpp) 接 Godot 输入，[步行交互](../src/interaction/walking_interaction.cpp) 汇集候选并由 [WalkingTargets](../src/interaction/walking_actions.h) 决定 E/X 归属与提示。`Expedition::refresh_panel_input` 协调面板、输入锁与 [DevTools](../src/developer/dev_tools.cpp)。[PlaceHand](../src/placement/place_hand.cpp) 经 [prop_transfer](../src/placement/prop_transfer.cpp) 处理家具取放；背包归 [ItemSlots](../src/items/item_slots.h)，合成由 [recipes](../src/items/recipes.cpp) 处理。 | 核心组 `walking_actions`、`prop_transfer`、`placeables`；[dev_group_jump_e2e.gd](../game/tests/dev_group_jump_e2e.gd) `-- --panel-input-only`；[house_e2e](../game/tests/house_e2e.tscn)、[craft_e2e](../game/tests/craft_e2e.tscn)、[cabin_e2e](../game/tests/cabin_e2e.tscn)、[farm_e2e](../game/tests/farm_e2e.tscn)。 |
+| 跨群移动、瞬移和流式加载 | [GroupStream](../src/world/group_stream.cpp) 持有载入、存账、分档、锚点和瞬移请求；[GroupProvider](../src/world/group_provider.cpp) 查包并调度生成；[VisitCache](../src/world/visit_cache.h) 负责走访群包的 FIFO 淘汰与重访。[PlanetHost](../src/planet/planet_host.cpp) 编排换锚落点，[FarGroups](../src/planet/far_groups.cpp) 按代次更新远景。 | 核心组 `visit_cache`、`story_lods`；[group_request_e2e.gd](../game/tests/group_request_e2e.gd)、[dev_group_jump_e2e.gd](../game/tests/dev_group_jump_e2e.gd) 与 [paged_visits_e2e.gd](../game/tests/paged_visits_e2e.gd)。 |
+| 世界包、源地形与静态河湖 | [生成器源码导览](../extern/skyisle-gen/docs/SOURCE-GUIDE.md) 追生成规则与产物。[gen_core](../src/generation/gen_core.cpp) 发起岛群生成，[gen_export](../src/generation/gen_export.h) 转游戏包；[watershed_archive](../src/generation/watershed_archive.cpp) 与 [world_watershed](../src/world/world_watershed.cpp) 管流域包与续算。[GroupWorld](../src/world/world.cpp) 读包，[WorldGrid](../src/terrain/world_grid.h)、[WorldLakes](../src/terrain/world_lakes.h)、[WorldTerrain](../src/terrain/world_terrain.h) 与 [TerrainTile](../src/terrain/terrain_tile.h) 还原地面、网格与碰撞。 | 核心组 `gen_format`、`source_rivers`、`world_lakes`、`watershed_archive`；字段口径查 [生成器数据契约](../extern/skyisle-gen/docs/DATA-GUIDE.md)；E2E 查 [watershed_generation_parity.gd](../game/tests/watershed_generation_parity.gd) 与 [seed42_rivers_e2e.gd](../game/tests/seed42_rivers_e2e.gd)。 |
+| `ZIB1 v5` 连续三维岛体与河岸行走 | [IslandBodyView](../src/terrain/island_body_view.h) 承载 `ZIB1 v5` 无损分页读取、河湖水面与五层三维地质采样；内陆叶块与 80 m 落地窗用 `0.5 m` 规则 `HeightMapShape3D`（海岸/开挖回退 2 m 双三角）配合物理插值保障河岸流畅行走。 | 核心组 `island_body_connections`、`island_body_pages`、`island_body_contacts`、`island_body_storage`、`island_body_view`；无头 E2E 查 [riverbank_walk_e2e.gd](../game/tests/riverbank_walk_e2e.gd) 与 [verify_body3d_headless.gd](../game/terrain_review/verify_body3d_headless.gd)；样板启动 [Play-Body3D.cmd](../tools/terrain-sample/Play-Body3D.cmd)（`--phase6` / `--visits`）。 |
+| 运行时动态水文、湿岸与瀑布 | 伴生天然水文输入由 [island_hydro](../src/generation/island_hydro.h) 读写；纯 C++17 核心包括 2D 浅水 [shallow_water](../src/terrain/shallow_water.h)、亚格水力表 [hydraulic_table](../src/terrain/hydraulic_table.h)、全岛 32 m 宏观分块与双向 Reflux 耦合 [tiled_macro_water](../src/terrain/tiled_macro_water.h)、稳态收敛缓存 [steady_water](../src/terrain/steady_water.h) 与水工覆写 [water_works](../src/terrain/water_works.h)。场景桥接在 [dynamic_water_runtime](../src/terrain/dynamic_water_runtime.h) 与 [world_dynamic_water](../src/world/world_dynamic_water.cpp)，三圈水面/湿岸/瀑布渲染在 [dynamic_water_mesh](../src/terrain/dynamic_water_mesh.h)、[wet_shore](../src/terrain/wet_shore.h)、[waterfall_mesh](../src/terrain/waterfall_mesh.h) 及 [island_water.gdshader](../game/shaders/island_water.gdshader)、[water_optics.gdshaderinc](../game/shaders/water_optics.gdshaderinc)、[waterfall.gdshader](../game/shaders/waterfall.gdshader)。 | 核心组 `hydro_a0`、`swe_a1`..`swe_a4`、`swe_b1`..`swe_b3`、`swe_c1`、`swe_c2`、`swe_d2`、`swe_15a`、`swe_15b`、`swe_rim_fix`；无头 E2E 查 `game/terrain_review/verify_hydro_*_headless.gd`；样板启动 `Play-Body3D.cmd --hydro1` / `--hydro2`。 |
+| 宏观改地、三维地质与暗河水账 | 四层轻量化宏观削除账本在 [macro_terrain_edits](../src/terrain/macro_terrain_edits.h)，地质剖露与贯穿判定在 [macro_geology](../src/terrain/macro_geology.h)，改地后集水/海拔产流重算在 [hydro_recalc](../src/terrain/hydro_recalc.h)，地表与有限暗河双向水力连接在 [conduit](../src/terrain/conduit.h)，场景接入在 [world_macro_terrain](../src/world/world_macro_terrain.cpp)。开发者交互与观测在 `F9` [HydroPanel](../src/developer/hydro_panel.h) 与 `F10` [HydroView](../src/developer/hydro_view.h)，玩家地图动态水层在 [water_map_layer](../src/maps/water_map_layer.h)。 | 核心组 `macro_geo_2a1`、`macro_geo_2a2`、`hydro_recalc_2b1`、`hydro_conduit_2b2`；无头 E2E 查 [verify_phase2a2_headless.gd](../game/terrain_review/verify_phase2a2_headless.gd)、[verify_phase2b1_headless.gd](../game/terrain_review/verify_phase2b1_headless.gd)、[verify_phase2b2_headless.gd](../game/terrain_review/verify_phase2b2_headless.gd) 与 [verify_hydro_view_headless.gd](../game/terrain_review/verify_hydro_view_headless.gd)。 |
+| 内容工坊与资产库 | [目录读取器](../tools/content-studio/studio/catalog.py) 解析 C++ 内容表与源码指纹；[草稿存储](../tools/content-studio/studio/store.py) 管玩法草稿；[资产草稿存储](../tools/content-studio/studio/asset_drafts.py) 管图片/BLEND/GLB 资产库；[模型导出](../tools/content-studio/model-export/export-models.mjs) 经 [Node 适配](../tools/content-studio/lib/catalog.mjs) 共读目录 JSON。正式美术绑定见 [CONTENT-STUDIO.md](CONTENT-STUDIO.md)。 | [test_server.py](../tools/content-studio/test_python/test_server.py)、[test_asset_drafts.py](../tools/content-studio/test_python/test_asset_drafts.py)、[model-export.test.mjs](../tools/content-studio/test/model-export.test.mjs)、[glb-preview.test.mjs](../tools/content-studio/test/glb-preview.test.mjs) 与核心组 `dev_manual`。 |
+| 历史本地地貌调查台（按需参考） | 早期床面/河岸本地调查工具位于 [terrain-view](../tools/terrain-view/README.md) 与 [terrain-sample](../tools/terrain-sample/README.md)（依赖生成器 [TerrainStudy](../extern/skyisle-gen/core/include/skyisle/island/terrain_study.hpp)）。 | [test_terrain_study.py](../extern/skyisle-gen/tests/test_terrain_study.py) 及 `tools/terrain-sample/verify_*.py`。 |
 
 ## 依赖与状态
 
-- [DevTools](../src/developer/dev_tools.cpp) 在 Godot 的 `_input` 阶段接收开发者叠层的 Esc，随后由 Expedition 根据仍打开的面板恢复输入锁和鼠标。M 地图上的编号框可保留焦点。
-- Godot 节点负责输入、场景装配、物理和显示。纯 C++ 规则由具体机制持有，例如村落模拟从 [VillageState](../src/settlement/village_state.h) 读取和更新村落账，由 [village_sim](../src/settlement/village_sim.h) 推进时间。编译入口的 [`ZHOUZHU_CORE_SOURCES`](../CMakeLists.txt) 与核心测试共用源码，核心规则可以脱离 Godot 执行。
-- 生成器产出地形、地貌与水文，游戏按世界包还原。包格式、缺失字段和版本兼容属于读入契约。`res://` 和 `user://` 的读写走 Godot 文件接口。
-- 后台计算使用现有 [JobPool](../src/support/job_pool.h) 与任务通道，场景线程应用结果。追流式加载问题时同时核对任务身份、结果代次、取消与宿主寿命。
-- 构建从 [Rider 编译调试说明](BUILD-RIDER.md)进入。定向核心验证使用 [core_tests.cpp](../tests/core_tests.cpp) 中已注册的组名。遇到未知组名时，程序会在执行任何检查前报出名称并退出 2。`.tscn` 用作测试场景，继承 `SceneTree` 的独立脚本按各自说明从 `--script` 启动。
+- [DevTools](../src/developer/dev_tools.cpp) 在 Godot `_input` 阶段接收开发者叠层（含 `F2`、`F6`、`F8`、`F9`、`F10`）的 Esc，随后由 `Expedition` 根据仍打开的面板恢复输入锁和鼠标。`M` 地图编号框保留输入焦点；工程级全岛水流观测已剥离至 `F10`，`M` 地图保持纯粹玩家舆图。
+- Godot 节点负责输入、场景装配、物理和显示；纯 C++ 规则由具体机制持有（如 [VillageState](../src/settlement/village_state.h) / [village_sim](../src/settlement/village_sim.h) 与全部 SWE / 宏观水文核心）。[`ZHOUZHU_CORE_SOURCES`](../CMakeLists.txt) 与核心测试共用源码，核心规则可脱离 Godot 执行。
+- 生成器产出初始地形、地质与水文；游戏负责还原与运行时演变。包格式、缺失字段和版本兼容属于读入契约；`res://` 与 `user://` 读写一律走 Godot `FileAccess` / `DirAccess`。
+- 后台计算使用 [JobPool](../src/support/job_pool.h) 与任务通道，场景线程应用快照/结果。排查流式加载或动态水异步问题时，同时核对任务身份、结果代次、取消与宿主寿命。
+- 构建从 [Rider 编译调试说明](BUILD-RIDER.md) 进入。定向核心验证使用 [core_tests.cpp](../tests/core_tests.cpp) 中已注册的组名；未知组名会在执行前报错并退出 2。`.tscn` 用作测试场景，继承 `SceneTree` 的脚本按各自入口经 `--script` 启动。
 
 ## 沿一次家具操作读代码
 
-1. **玩法业务**　从 [prop_transfer](../src/placement/prop_transfer.cpp) 查摆放或收回能否完成。它核对计划和选中格，协调背包 [ItemSlots](../src/items/item_slots.h) 与摆放账 [Placements](../src/placement/placeables.h)。有货的木箱或空间不足会返回原因。
-2. **操作编排**　从 [walking_interaction.cpp](../src/interaction/walking_interaction.cpp) 查这次 E/X 为什么归摆放。[PlaceHand](../src/placement/place_hand.cpp) 准备目标和预览，并根据取放结果刷新背包与提示。
-3. **底层 API**　从 [MapHost](../src/world/map_host.h) 和 [PlacedProps](../src/placement/placed_props.cpp) 查地面与碰撞查询。从 [WorksView](../src/construction/works_view.cpp) 查摆放账怎样变成实物，从 [Ship](../src/ships/ship.cpp) 查船上家具怎样跟船同步。
+1. **玩法业务**：从 [prop_transfer](../src/placement/prop_transfer.cpp) 查摆放或收回能否完成，核对背包 [ItemSlots](../src/items/item_slots.h) 与摆放账 [Placements](../src/placement/placeables.h)。
+2. **操作编排**：从 [walking_interaction.cpp](../src/interaction/walking_interaction.cpp) 查这次 E/X 为何归摆放，由 [PlaceHand](../src/placement/place_hand.cpp) 准备预览并刷新背包与提示。
+3. **底层 API**：从 [MapHost](../src/world/map_host.h) 与 [PlacedProps](../src/placement/placed_props.cpp) 查地面与碰撞查询；从 [WorksView](../src/construction/works_view.cpp) 查实物生成，从 [Ship](../src/ships/ship.cpp) 查船上家具同步。

@@ -2,7 +2,7 @@
 
 更新：2026-10-15。状态：**本轮讨论结束。用户已定采用需求驱动、逐种加入的方式，后续以切片任务添加动物；尚未确认具体生物方案。**
 
-[讨论方法图与分类动画](discussion-visuals/ecology-framework/index.html)。原六层固定推进框架已由本稿替换，不再作为前置流程。动画只解释逐种讨论的方法和审查方式，画面秒数没有生态或地质时间含义。
+[讨论方法图与分类动画](visuals/ecology-framework/index.html)。原六层固定推进框架已由本稿替换，不再作为前置流程。动画只解释逐种讨论的方法和审查方式，画面秒数没有生态或地质时间含义。
 
 ## 1. 用户已定
 
@@ -30,7 +30,7 @@
 | 水与地貌的新方案 | 七层水文讨论及长期保存补案已确认；水文候选湿地不等于生态湿地。最新生成器设计记录称 P01 水核心、P02 形成核心仍为有限切片，未接旧默认生成路径 | 引用真实水土与历时接口，避免另造生态水。已确认设计、代码切片和正式世界数据三者分列；不能宣布新动态环境已完成 |
 | 生物圈整体 | 初次所读自然覆盖、资源、农业和季相路径未提供闭合的全食物网、生产/分解、种群繁殖灭绝、跨岛生物定殖与谱系历史 | 这些缺口不是开始讨论单种生物的阻碍，也不要求整体补齐；只核对当次对象所需部分。不据文件命名或搜索未命中断言整个仓库绝无相关原型 |
 
-调查入口：根 `AGENTS.md`、[长期上下文](PROJECT-CONTEXT.md)、[河流与水总稿](DISCUSS-RIVERS-WATER.md)、[长期保存补案](DISCUSS-RIVERS-WATER-LAYER1-LONGEVITY.md)、[第二层水情](DISCUSS-RIVERS-WATER-LAYER2.md)、[第七层及水色调整](DISCUSS-RIVERS-WATER-LAYER7.md)。生成器已读取 `CLAUDE.md`、`docs/DESIGN-NOTES.md` 的当前切片与自然/季相相关记录、`docs/DATA-GUIDE.md` 的大气/降水入口及规格相关条目。旧开局讨论仅用于辨识历史线索，不恢复旧候选或数据结论。
+调查入口：根 `AGENTS.md`、[长期上下文](../PROJECT-CONTEXT.md)、[河流与水总稿](../archive/discussions/DISCUSS-RIVERS-WATER.md)、[长期保存补案](../archive/discussions/DISCUSS-RIVERS-WATER-LAYER1-LONGEVITY.md)、[第二层水情](../archive/discussions/DISCUSS-RIVERS-WATER-LAYER2.md)、[第七层及水色调整](../archive/discussions/DISCUSS-RIVERS-WATER-LAYER7.md)。生成器已读取 `CLAUDE.md`、`docs/DESIGN-NOTES.md` 的当前切片与自然/季相相关记录、`docs/DATA-GUIDE.md` 的大气/降水入口及规格相关条目。旧开局讨论仅用于辨识历史线索，不恢复旧候选或数据结论。
 
 ## 3. 讨论单位与范围（用户已定）
 
