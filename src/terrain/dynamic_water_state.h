@@ -35,6 +35,7 @@ struct DynamicWaterState {
     WaterWorks works;
     MacroBudget budget;
     ColumnState columns;
+    ConduitState conduits;
     std::array<double,7> corrections{};
     std::vector<Page> pages; // 接管顺序确定跨块共享面的编号
     uint32_t face_count = 0, outlet_count = 0;

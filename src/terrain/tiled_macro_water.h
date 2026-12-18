@@ -1,6 +1,7 @@
 #pragma once
 
 #include "macro_tile_cache.h"
+#include "conduit.h"
 #include "macro_water.h"
 #include "water_works.h"
 
@@ -17,6 +18,7 @@ struct WindowTransfer {
 };
 
 struct MacroBudget {
+    ConduitAudit conduit;
     double initial_m3 = 0.0, loaded_initial_m3 = 0.0, current_m3 = 0.0;
     double hydro_supply_m3 = 0.0, artificial_in_m3 = 0.0, pumped_m3 = 0.0, rim_outflow_m3 = 0.0;
     double elapsed_s = 0.0, clamped_volume_m3 = 0.0;
@@ -67,6 +69,7 @@ struct MacroFrame {
     const std::vector<swe::State> &columns() const;
     const std::vector<RimOutlet> &rim_outlets() const;
     const ColumnState &hydro_columns() const;
+    const ConduitState &conduits() const;
     std::shared_ptr<const HydroOverlay> hydro_overlay() const;
     size_t resident_bytes() const;
     DynamicWaterState export_state(const WaterIdentity &id,bool follow) const;
@@ -91,6 +94,10 @@ public:
     bool wake();
     bool notify_boundary(double stage_change_m,double flux_change_m3s);
     const Solver *fine() const;
+    // 当前窗口的细面断面。按子步累计有向实测通量，切换窗口即失效。
+    struct Gauge { int edge=-1,begin=0,end=0; bool along_x=true; double volume_m3=0,peak_m3s=0; };
+    void watch_section(int edge,int begin,int end,bool along_x);
+    Gauge section() const;
     const std::vector<double> &natural_bed() const;
     void install(const WaterWorks &works);
     std::unique_ptr<TiledMacroWater> with_bed(MacroTerrain terrain,const std::set<TileKey> &changed) const;
@@ -110,6 +117,7 @@ public:
     MacroStep step(double max_dt_s, const std::vector<WaterPoint> &points = {},
                    const std::vector<WaterRegion> &regions = {});
     const MacroBudget &audit() const;
+    const ConduitState &conduits() const;
     const ColumnState &hydro_columns() const;
     std::vector<TileKey> loaded() const;
     const MacroTile *tile(TileKey key) const;

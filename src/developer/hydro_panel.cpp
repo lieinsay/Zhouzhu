@@ -366,7 +366,9 @@ bool HydroPanel::refresh() {
             String(col.through_void?U"贯穿云海":names[col.surface_mat]),s.get("terrain_removed_m3",0.))+
             vformat(String(U"\n重算 %d 格 · 累计供水 %.3f m³\n移除积雪 %.2f · 地下水 %.2f m³"),
                 s.get("edited_hydro_cells",0),s.get("hydro_column_supply_m3",0.),
-                s.get("terrain_removed_snow_m3",0.),s.get("terrain_removed_subsurface_m3",0.)));
+                s.get("terrain_removed_snow_m3",0.),s.get("terrain_removed_subsurface_m3",0.))+
+            vformat(String(U"\n暗河及腔体 %d · 连接口 %d · 管库 %.2f m³"),
+                s.get("active_conduits",0),s.get("conduit_portals",0),s.get("conduit_current_m3",0.)));
     }
     const auto q=world->get_river_at(p.x,p.z);
     const String scope=q.get("dynamic_scope",String());

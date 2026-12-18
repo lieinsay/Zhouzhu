@@ -23,7 +23,7 @@
 using namespace godot;
 
 namespace {
-constexpr const char *keys[]={"vectors","grid","window","works"};
+constexpr const char *keys[]={"vectors","grid","window","works","conduits"};
 const Color ink(.9f,.95f,.96f),muted(.62f,.74f,.78f),mint(.41f,.92f,.83f);
 const Color backdrop(.035f,.072f,.096f),panel(.058f,.111f,.14f),rule(.16f,.26f,.30f);
 constexpr float top=58,bottom=78,sidebar=292,pitch=42;
@@ -101,8 +101,8 @@ void HydroView::build(DevTools *tools) {
     button(bar,"Window",String(U"居中活跃窗"),nav.bind(1));
     button(bar,"Overview",String(U"全岛概览"),nav.bind(2));
     bar->add_spacer(false);
-    const char32_t *titles[]={U"流向矢量",U"宏块网格",U"活跃窗",U"水工标记"};
-    for (int i=0;i<4;++i)
+    const char32_t *titles[]={U"流向矢量",U"宏块网格",U"活跃窗",U"水工标记",U"地下通路"};
+    for (size_t i=0;i<layers.size();++i)
         button(bar,keys[i],String(titles[i]),Callable(this,"_toggle").bind(String(keys[i])),true)->set_pressed_no_signal(layers[i]);
     bar->add_spacer(false);
     button(bar,"Close",String(U"关闭 · F10"),Callable(tools,"set_hydro_view_open").bind(false));
@@ -162,7 +162,7 @@ void HydroView::navigate(int action) {
     else look_at_world(player_pos.x,player_pos.y,1152);
 }
 void HydroView::set_layer_visible(const String &key,bool visible) {
-    for (int i=0;i<4;++i) if (key==keys[i]) {
+    for (size_t i=0;i<layers.size();++i) if (key==keys[i]) {
         layers[i]=visible;
         if (auto *b=Object::cast_to<Button>(get_node_or_null(NodePath("Toolbar/"+key))))
             b->set_pressed_no_signal(visible);
@@ -388,8 +388,40 @@ Dictionary HydroView::get_stats() const {
     d["terrain_ready"]=terrain.is_valid();
     d["follow"]=follow;
     d["center"]=center;d["pixels_per_m"]=scale;
-    for (int i=0;i<4;++i) d[keys[i]]=layers[i];
+    for (size_t i=0;i<layers.size();++i) d[keys[i]]=layers[i];
+    int points=0,segments=0;
+    if (layers[4] && water.sample()) for (const auto &[id,c]:water.sample()->macro.conduits().active) {
+        points+=int(c.portals.size());
+        segments+=int(c.path->size())-1;
+    }
+    d["conduit_markers"]=points;
+    d["conduit_segments"]=segments;
     return d;
+}
+void HydroView::draw_conduits() {
+    const auto &frame=water.sample();
+    if (!frame) return;
+    const auto rect=canvas();
+    for (const auto &[id,c]:frame->macro.conduits().active) {
+        const auto &path=*c.path;
+        for (size_t i=1;i<path.size();++i) {
+            const auto a=world_to_screen(path[i-1].x,path[i-1].z),b=world_to_screen(path[i].x,path[i].z);
+            if (rect.has_point(a) || rect.has_point(b)) draw_line(a,b,Color(.82f,.65f,1.f,.85f),2.f,true);
+        }
+        for (const auto &p:c.portals) {
+            const auto pos=world_to_screen(p.x,p.z);
+            if (!rect.has_point(pos)) continue;
+            const Color color=p.drain?Color(1.f,.48f,.28f):p.flow_m3s>0?Color(.55f,.8f,1.f):mint;
+            draw_circle(pos,6.f,backdrop);
+            draw_arc(pos,5.f,0,6.2831853f,20,color,2.f,true);
+            if (scale>.08) {
+                const String type=p.type==swe::PortalType::cut?String(U"断口"):
+                    p.type==swe::PortalType::spring?String(U"返泉"):String(U"落水");
+                draw_string(get_theme_default_font(),pos+Vector2(8,-6),
+                    vformat(String(U"%s %d  %+.3f m³/s"),type,id,p.flow_m3s),HORIZONTAL_ALIGNMENT_LEFT,-1,13,color);
+            }
+        }
+    }
 }
 void HydroView::draw_works() {
     const auto &s=water.sample();
@@ -524,6 +556,7 @@ void HydroView::_notification(int what) {
         draw_string(get_theme_default_font(),r.position+Vector2(0,-7),
                     follow?String(U"512 m · 跟随"):String(U"512 m · 锁窗"),HORIZONTAL_ALIGNMENT_LEFT,-1,14,mint);
     }
+    if (layers[4]) draw_conduits();
     if (layers[3]) draw_works();
     const auto me=world_to_screen(player_pos.x,player_pos.y);
     if (canvas().has_point(me)) {

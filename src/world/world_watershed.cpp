@@ -882,6 +882,45 @@ void GroupWorld::_physics_process(double /*delta*/) {
     if (target > 0.0) dynamic_water->request_advance_wall_dt(wall);
 }
 
+Dictionary GroupWorld::get_conduit_summary() const {
+    Dictionary result;
+    if (!dynamic_frame || !dynamic_frame->macro.state) return result;
+    Array systems;
+    for (const auto &[id,c]:dynamic_frame->macro.conduits().active) {
+        Dictionary data;
+        data["cavity_id"]=id; data["kind"]=int(c.kind);
+        data["initial_m3"]=c.initial_m3; data["current_m3"]=c.current_m3();
+        data["in_m3"]=c.in_m3; data["out_m3"]=c.out_m3; data["removed_m3"]=c.removed_m3;
+        data["residual_m3"]=c.residual_m3();
+        Array sections,portals;
+        for (size_t i=0;i<c.volumes.size();++i) {
+            const auto &s=c.path->at(i);
+            Dictionary node;
+            node["x"]=s.x;node["z"]=s.z;node["arc_m"]=s.arc_m;node["length_m"]=s.length_m;
+            node["invert_m"]=s.invert;node["crown_m"]=s.crown;node["area_m2"]=s.area_m2;
+            node["capacity_m3"]=s.capacity_m3;node["volume_m3"]=c.volumes[i];
+            sections.push_back(node);
+        }
+        for (const auto &p:c.portals) {
+            Dictionary row;
+            row["type"]=p.type==swe::PortalType::sink?"sink":p.type==swe::PortalType::spring?"spring":"cut";
+            row["x"]=p.x;row["z"]=p.z;row["bed_y"]=p.bed;
+            row["section"]=int(p.section);row["arc_m"]=c.path->at(p.section).arc_m;
+            row["surface_head_m"]=p.surface_head;row["pipe_head_m"]=p.pipe_head;
+            row["flow_m3s"]=p.flow_m3s;row["in_m3"]=p.in_m3;row["out_m3"]=p.out_m3;
+            row["through_void"]=p.drain;row["removed_m3"]=p.removed_m3;
+            row["fine"]=dynamic_frame->index_at(p.x,p.z)>=0;
+            portals.push_back(row);
+        }
+        data["sections"]=sections;data["portals"]=portals;
+        systems.push_back(data);
+    }
+    result["conduits"]=systems;
+    result["revision"]=int64_t(dynamic_frame->revision);
+    result["sim_time_s"]=dynamic_frame->sim_time_s;
+    return result;
+}
+
 Dictionary GroupWorld::get_dynamic_water_stats() const {
     Dictionary d;
     d["enabled"] = has_dynamic_water();
@@ -970,6 +1009,18 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["last_step_ms"] = s.last_step_ms;
     d["steps"] = int64_t(a.steps);
     const auto &all = s.island;
+    const auto &underground=all.conduit;
+    d["active_conduits"]=int64_t(s.macro.conduits().active.size());
+    int ports=0;
+    for (const auto &entry:s.macro.conduits().active) ports+=int(entry.second.portals.size());
+    d["conduit_portals"]=ports;
+    d["conduit_initial_m3"]=underground.initial_m3;
+    d["conduit_current_m3"]=underground.current_m3;
+    d["conduit_in_m3"]=underground.in_m3;
+    d["conduit_out_m3"]=underground.out_m3;
+    d["conduit_removed_m3"]=underground.removed_m3;
+    d["conduit_exchange_m3s"]=underground.exchange_m3s;
+    d["conduit_residual"]=underground.residual_m3()/std::max(1.,underground.initial_m3+underground.in_m3);
     d["coupled_steps"] = int64_t(all.steps);
     d["coupled_total_ms"] = s.coupled_total_ms;
     d["initial_m3"] = all.initial_m3;

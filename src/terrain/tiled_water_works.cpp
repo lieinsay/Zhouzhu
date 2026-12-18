@@ -259,6 +259,8 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
     }
     const double initial=d.audit.initial_m3;
     d.audit=old.audit;
+    d.conduits.inherit(old.conduits.state);
+    d.audit.conduit=d.conduits.state.audit();
     d.audit.initial_bed_delta_m3=old.audit.initial_m3-initial;
     d.correction=old.correction;
     std::map<std::tuple<double,double,int,int>,RimOutlet> history;

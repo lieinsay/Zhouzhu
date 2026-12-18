@@ -90,6 +90,7 @@ struct WindowMemory {
 } // namespace tiled
 
 struct TiledPatch {
+    TiledMacroWater::Gauge gauge;
     using Zone = tiled::Zone;
     struct Contact {
         size_t iface, begin, end;
@@ -164,6 +165,8 @@ struct TiledMacroWater::Domain {
     double horizon;
     MacroBudget audit;
     ColumnState columns;
+    ConduitNetwork conduits;
+    void exchange_conduits(double dt,MacroBudget &next);
     std::map<uint32_t,ColumnFlux> local_flux;
     std::set<TileKey> column_tiles;
     Totals correction;

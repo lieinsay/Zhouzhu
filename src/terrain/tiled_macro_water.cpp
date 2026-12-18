@@ -11,7 +11,8 @@ namespace swe {
 using namespace tiled;
 
 double MacroBudget::residual_m3() const {
-    return std::abs((initial_m3+hydro_supply_m3+artificial_in_m3)-(pumped_m3+rim_outflow_m3+current_m3+terrain_removed_m3));
+    return std::abs((initial_m3+hydro_supply_m3+artificial_in_m3+conduit.initial_m3)-
+        (pumped_m3+rim_outflow_m3+current_m3+terrain_removed_m3+conduit.current_m3+conduit.removed_m3));
 }
 
 void TiledMacroWater::Domain::connect(Block &left,Block &right,const std::vector<HydraulicLink> &links) {
@@ -45,6 +46,8 @@ void TiledMacroWater::Domain::load(TileKey key) {
     const MacroTile &tile = cache.load(key);
     auto &block = blocks.try_emplace(key,tile).first->second;
     order.push_back(key);
+    conduits.visit(key);
+    audit.conduit=conduits.state.audit();
     for (auto &z : block.zones) {
         z.key = key;
         z.awake = !sparse;
@@ -95,6 +98,8 @@ MacroStep TiledMacroWater::Domain::prepare(const std::vector<WaterPoint> &points
     }
     MacroStep result;
     for (;;) {
+        // 新接管页本身可能命中另一条管道。缺任何一端时不推进、不扣库存。
+        for (auto k:conduits.required()) if (!blocks.count(k)) required.insert(k);
         for (const auto &[key,b] : blocks) for (const auto &f : b.tile->fronts()) {
             const auto &zone = b.zones[f.zone];
             if (zone.awake && !zone.fine && zone.volume > 0.0 && zone.level.stage_m > f.sill_m) {
@@ -321,6 +326,7 @@ double TiledMacroWater::Domain::advance(double limit) {
     if (patch) patch->subcycle(dt,pool,cache.terrain(),faces,interfaces,outlets,next,sums,local_flux,distributed);
     if (trial && std::abs(supplied-distributed)>1.e-10*std::max(1.,supplied))
         throw std::domain_error("B1 incomplete or duplicate surface transfer");
+    if (!conduits.state.active.empty()) exchange_conduits(dt,next);
     next.macro_current_m3 = 0.0;
     double correction_now = 0.0;
     for (const auto *z : active) {
@@ -339,6 +345,60 @@ double TiledMacroWater::Domain::advance(double limit) {
     commit(dt,next,sums);
     if (trial) columns=std::move(*trial);
     return dt;
+}
+
+void TiledMacroWater::Domain::exchange_conduits(double dt,MacroBudget &next) {
+    // 通量与回流均已结算。只修改该接受步唯一的接收者，不登记为水工或 A0 供水。
+    const auto owner=[&](const ConduitPortal &p)->Zone & {
+        auto &b=blocks.at(TileKey::at(p.x,p.z));
+        return b.zones.at(b.tile->zone_at(p.x,p.z));
+    };
+    // 同一宏分区或同一精细水柱上的多口可能同时求解。分摊供方可动上限，
+    // 避免每个断口都把同一份库存当成独占库存。
+    const auto owner_id=[&](const ConduitPortal &p)->const void * {
+        auto &z=owner(p);
+        if (!z.fine) return &z;
+        return &patch->solver->cells().at(patch->index(p.x,p.z));
+    };
+    std::map<const void *,int> sharing;
+    for (const auto &[id,c]:conduits.state.active)
+        for (const auto &p:c.portals) if (!p.drain) ++sharing[owner_id(p)];
+    DamBedSampler bed(*cache.terrain().bed,*works);
+    const auto read=[&](const ConduitPortal &p,double invert) {
+        const double count=sharing.at(owner_id(p));
+        auto &z=owner(p);
+        if (z.fine) {
+            const auto k=patch->index(p.x,p.z);
+            const double bottom=patch->solver->bed().at(k).bed_y;
+            const double h=patch->solver->cells().at(k).h;
+            return SurfacePort{bottom,bottom+h,dx*dx*std::max(0.,h-std::max(0.,invert-bottom))/count};
+        }
+        const auto center=[](double v){return dx*(std::floor(v/dx)+.5);};
+        const double bottom=bed.sample_cell(center(p.x),center(p.z),dx).bed_y;
+        const double stage=z.bed->storage.level(z.next).stage_m;
+        return SurfacePort{bottom,std::max(stage,bottom),
+            std::max(0.,z.next-z.bed->storage.volume(std::max(invert,bottom)))/count};
+    };
+    const auto write=[&](const ConduitPortal &p,double volume) {
+        auto &z=owner(p);
+        if (z.fine) {
+            auto &solver=*patch->solver;
+            auto &s=solver.cells_.at(patch->index(p.x,p.z));
+            const double h=s.h+volume/(dx*dx);
+            if (!(h>=0 && std::isfinite(h))) throw std::domain_error("CND1 invalid fine transfer");
+            if (volume<0 && s.h>0) { s.hu*=h/s.h; s.hv*=h/s.h; }
+            s.h=h;
+            solver.audit_.current_m3+=volume;
+            solver.audit_.exchange_m3+=volume;
+            next.fine_current_m3=solver.audit_.current_m3;
+        } else {
+            seed(z);
+            z.next+=volume;
+            if (!(z.next>=0 && std::isfinite(z.next))) throw std::domain_error("CND1 invalid macro transfer");
+        }
+    };
+    conduits.step(dt,read,write);
+    next.conduit=conduits.state.audit();
 }
 
 void TiledMacroWater::Domain::commit(double dt,MacroBudget next,Totals sums) {
@@ -393,6 +453,8 @@ void TiledMacroWater::Domain::commit(double dt,MacroBudget next,Totals sums) {
 TiledMacroWater::TiledMacroWater(MacroTerrain t,JobPool &p,size_t bytes,double horizon,unsigned limit)
     : domain_(std::make_unique<Domain>(std::move(t),p,bytes,horizon,limit)) {
     const auto &terrain=domain_->cache.terrain();
+    domain_->conduits.configure(terrain);
+    domain_->audit.conduit=domain_->conduits.state.audit();
     if (const auto &overlay=terrain.overlay) {
         const auto &input=*terrain.hydro;
         const auto &id=input.identity();
@@ -418,7 +480,7 @@ void TiledMacroWater::load(TileKey key) {
 MacroStep TiledMacroWater::step(double limit, const std::vector<WaterPoint> &points,
                                const std::vector<WaterRegion> &regions) {
     if (!(limit > 0.0 && std::isfinite(limit))) throw std::invalid_argument("SWE: invalid time limit");
-    if (domain_->dormant && domain_->cache.terrain().overlay) wake();
+    if (domain_->dormant && (domain_->cache.terrain().overlay || !domain_->conduits.state.active.empty())) wake();
     if (domain_->dormant) {
         // 新的天然供水、外来水工或非平衡外域均要求解，绝不跳过未结算的外部收支。
         bool idle=points.empty() && regions.empty() && domain_->passive;
@@ -448,6 +510,7 @@ MacroStep TiledMacroWater::step(double limit, const std::vector<WaterPoint> &poi
 }
 
 const MacroBudget &TiledMacroWater::audit() const { return domain_->audit; }
+const ConduitState &TiledMacroWater::conduits() const { return domain_->conduits.state; }
 const ColumnState &TiledMacroWater::hydro_columns() const { return domain_->columns; }
 const MacroTileCache &TiledMacroWater::cache() const { return domain_->cache; }
 void TiledMacroWater::set_budget(size_t bytes) { domain_->cache.set_budget(bytes); }

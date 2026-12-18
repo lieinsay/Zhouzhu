@@ -22,7 +22,7 @@ class HydroView : public godot::Control {
     godot::Vector2 center,hover{-1,-1},player_pos,heading;
     double scale=1.;
     bool dragging=false,follow=false;
-    std::array<bool,4> layers{{true,true,true,true}};
+    std::array<bool,5> layers{{true,true,true,true,true}};
     struct Arrow { godot::Vector2 p,unit; float speed; };
     std::vector<Arrow> arrows;
     int fine_arrows=0,macro_arrows=0,sources=0,pumps=0,dams=0,disabled=0;
@@ -41,6 +41,7 @@ class HydroView : public godot::Control {
     void navigate(int action);
     void toggle(bool visible,const godot::String &key) { set_layer_visible(key,visible); }
     void draw_works();
+    void draw_conduits();
     void draw_readouts();
 
 protected:

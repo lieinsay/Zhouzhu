@@ -27,6 +27,7 @@ struct MacroFrame::State {
     std::shared_ptr<const WaterWorks> works;
     MacroBudget audit;
     ColumnState columns;
+    ConduitState conduits;
     std::shared_ptr<const HydroOverlay> overlay_hydro;
     Totals correction;
     Grid grid;
@@ -60,6 +61,10 @@ const ColumnState &MacroFrame::hydro_columns() const {
     if (!state) throw std::logic_error("SWE: missing hydro frame");
     return state->columns;
 }
+const ConduitState &MacroFrame::conduits() const {
+    static const ConduitState empty;
+    return state ? state->conduits : empty;
+}
 std::shared_ptr<const HydroOverlay> MacroFrame::hydro_overlay() const { return state?state->overlay_hydro:nullptr; }
 
 const std::vector<RimOutlet> &MacroFrame::rim_outlets() const {
@@ -80,6 +85,8 @@ size_t MacroFrame::resident_bytes() const {
                  bytes(s.discharge)+bytes(s.outlets)+bytes(s.interfaces)+sizeof(DamBedSampler)+sizeof(WaterWorks);
     for (const auto &item:s.pages)
         total+=sizeof(item)+bytes(item.second.zones)+item.second.tile->resident_bytes();
+    for (const auto &[id,c]:s.conduits.active)
+        total+=sizeof(c)+bytes(c.volumes)+bytes(c.portals)+bytes(*c.path);
     return total;
 }
 
@@ -99,6 +106,7 @@ MacroFrame TiledMacroWater::capture_frame(bool include_bed) const {
     s->order = d.order;
     s->audit = d.audit;
     s->columns=d.columns;
+    s->conduits=d.conduits.state;
     s->overlay_hydro=d.cache.terrain().overlay;
     s->correction = d.correction;
     s->outlets = d.outlets;
@@ -194,6 +202,8 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     d.outlets = s.outlets;
     d.audit = s.audit;
     d.columns=s.columns;
+    d.conduits.configure(d.cache.terrain());
+    d.conduits.restore(s.conduits);
     d.correction = s.correction;
     d.interfaces.clear();
     if (s.cells.empty()) {
@@ -239,6 +249,7 @@ DynamicWaterState MacroFrame::export_state(const WaterIdentity &id,bool follow) 
     out.works=*s.works;
     out.budget=s.audit;
     out.columns=s.columns;
+    out.conduits=s.conduits;
     out.calendar_day=id.opening_day+s.audit.elapsed_s/86400.;
     out.center_x=s.grid.west_m+span/2;
     out.center_z=s.grid.north_m+span/2;
@@ -367,6 +378,8 @@ void TiledMacroWater::import_state(const DynamicWaterState &s,const WaterIdentit
         r.volume_m3=o.volume;
     }
     d.audit=s.budget;
+    d.conduits.restore(s.conduits);
+    d.audit.conduit=d.conduits.state.audit();
     if (s.columns.entries.empty() && terrain.overlay) {
         // A2 的旧扩展仅有地表账，无局地库。按原态重放到存档时刻后一次性挂接。
         const auto &id=terrain.hydro->identity();

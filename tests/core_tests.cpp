@@ -7900,6 +7900,12 @@ void test_dev_manual() {
     check(water_help.find("自动跟随")!=std::string::npos && water_help.find("锁定当前窗")!=std::string::npos &&
           water_help.find("M 地图")!=std::string::npos && water_help.find("离岛续算")!=std::string::npos &&
           water_help.find("--hydro-save=")!=std::string::npos,"F9 说明覆盖跟随、地图、存档和离岛续算");
+    std::string flow_help;
+    for (const auto &e:dev_manual()) if (std::string(e.keys)=="F10")
+        for (const auto &line:e.lines) flow_help+=line;
+    check(water_help.find("管库")!=std::string::npos && water_help.find("倒灌")!=std::string::npos &&
+          flow_help.find("地下通路")!=std::string::npos && flow_help.find("返泉")!=std::string::npos,
+          "F9/F10 说明覆盖管库、倒灌和地下通路开关");
     std::string map_help;
     for (const DevManualEntry &e : dev_manual()) {
         if (std::string(e.keys) == "M") {
@@ -7969,6 +7975,7 @@ void test_walking_actions() {
 #include "macro_geo_2a1_checks.inc"
 #include "macro_geo_2a2_checks.inc"
 #include "hydro_recalc_2b1_checks.inc"
+#include "hydro_conduit_2b2_checks.inc"
 
 void test_island_body_pages() {
     namespace ib=skyisle::island;
@@ -9026,6 +9033,7 @@ int main(int argc, char **argv) {
             { "macro_geo_2a1", test_macro_geo_2a1 },
             { "macro_geo_2a2", test_macro_geo_2a2 },
             { "hydro_recalc_2b1", test_hydro_recalc_2b1 },
+            { "hydro_conduit_2b2", test_hydro_conduit_2b2 },
             { "island_body_connections", test_island_body_connections }, { "island_body_pages", test_island_body_pages },
             { "island_body_contacts", test_island_body_contacts },
             { "island_body_storage", test_island_body_storage }, { "visit_cache", test_visit_cache },

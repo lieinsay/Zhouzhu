@@ -128,6 +128,37 @@ void land_fields(IO &io,Columns &columns) {
     });
 }
 
+// CND1 只写库存和连接口历史，弧长、断面、阻力由身份匹配的 ZIB1 重建。
+template<class IO,class Network>
+void conduit_fields(IO &io,Network &network) {
+    uint32_t tag=0x31444e43;
+    io(tag);
+    require(tag==0x31444e43,"ZHWS missing CND1");
+    const auto n=io.count(network.active.size(),53);
+    require(n>0 && n<=65536,"CND1 invalid count");
+    const auto record=[&](auto &c) {
+        io(c.kind);
+        io(c.initial_m3); io(c.in_m3); io(c.out_m3); io(c.removed_m3);
+        list(io,c.volumes,8,[&](auto &v){io(v);});
+        list(io,c.portals,78,[&](auto &p) {
+            io(p.section);io(p.type);io(p.drain);
+            io(p.x);io(p.z);io(p.bed);io(p.surface_head);io(p.pipe_head);io(p.flow_m3s);
+            io(p.in_m3);io(p.out_m3);io(p.removed_m3);
+        });
+    };
+    if constexpr (IO::reading) {
+        int previous=-1;
+        for (uint32_t i=0;i<n;++i) {
+            int id;
+            io(id);
+            require(id>previous,"CND1 unordered id");
+            auto &c=network.active[id];
+            c.id=previous=id;
+            record(c);
+        }
+    } else for (auto &[id,c]:network.active) {io(id);record(c);}
+}
+
 bool finite(std::initializer_list<double> values) {
     for (double v:values) if (!std::isfinite(v)) return false;
     return true;
@@ -161,6 +192,12 @@ uint32_t water_crc32(std::string_view data) {
 }
 
 void validate_water_state(const DynamicWaterState &s,const WaterIdentity &expected) {
+    s.conduits.validate();
+    const auto summary=s.conduits.audit();
+    const auto &account=s.budget.conduit;
+    require(account.initial_m3==summary.initial_m3 && account.current_m3==summary.current_m3 &&
+            account.in_m3==summary.in_m3 && account.out_m3==summary.out_m3 &&
+            account.removed_m3==summary.removed_m3,"CND1 inconsistent ledger");
     const auto &land=s.columns.audit;
     for (double v:{land.initial_m3,land.rain_m3,land.loss_m3,land.supplied_m3,land.current_m3,
                    land.terrain_removed_snow_m3,land.terrain_removed_subsurface_m3,land.returned_m3})
@@ -186,7 +223,7 @@ void validate_water_state(const DynamicWaterState &s,const WaterIdentity &expect
     require(a.loaded_initial_m3==a.initial_m3 && a.macro_current_m3==a.current_m3 && a.fine_current_m3==0 &&
         !a.negative_volume_events && !a.nan_inf_events && a.clamped_volume_m3==0 &&
         std::abs(a.reflux_in_m3-a.reflux_out_m3-a.reflux_net_m3)<=1.e-8*std::max(1.,a.reflux_in_m3+a.reflux_out_m3) &&
-        a.residual_m3()<=1.e-8*std::max(1.,a.initial_m3+a.hydro_supply_m3+a.artificial_in_m3),
+        a.residual_m3()<=1.e-8*std::max(1.,a.initial_m3+a.conduit.initial_m3+a.hydro_supply_m3+a.artificial_in_m3),
         "ZHWS inconsistent ledger");
     for (double c:s.corrections) require(std::isfinite(c) && std::abs(c)<=1.e-10*std::max(1.,a.current_m3+a.initial_m3+
         a.artificial_in_m3+a.hydro_supply_m3+a.reflux_in_m3+a.reflux_out_m3),"ZHWS invalid summation correction");
@@ -246,11 +283,12 @@ std::string encode_water_state(const DynamicWaterState &s) {
     out.data="ZHWS";
     const auto &a=s.budget;
     const bool land=!s.columns.entries.empty() || s.columns.audit.initial_m3>0 || s.columns.audit.rain_m3>0;
-    const bool extended=land || a.terrain_removed_m3!=0 || a.retired_rim_m3!=0 || a.initial_bed_delta_m3!=0;
+    const bool extended=land || !s.conduits.active.empty() || a.terrain_removed_m3!=0 || a.retired_rim_m3!=0 || a.initial_bed_delta_m3!=0;
     out(extended ? 2u : version);
     fields(out,s);
     if (extended) { out(a.terrain_removed_m3); out(a.retired_rim_m3); out(a.initial_bed_delta_m3); }
     if (land) land_fields(out,s.columns);
+    if (!s.conduits.active.empty()) conduit_fields(out,s.conduits);
     out(water_crc32(out.data));
     require(out.data.size()<=water_file_limit,"ZHWS file too large");
     return std::move(out.data);
@@ -269,7 +307,11 @@ DynamicWaterState decode_water_state(std::string_view bytes,const WaterIdentity 
     if (v==2) {
         auto &a=state.budget;
         in(a.terrain_removed_m3); in(a.retired_rim_m3); in(a.initial_bed_delta_m3);
-        if (!in.data.empty()) land_fields(in,state.columns);
+        if (in.data.substr(0,4)=="COL1") land_fields(in,state.columns);
+        if (!in.data.empty()) {
+            conduit_fields(in,state.conduits);
+            a.conduit=state.conduits.audit();
+        }
     }
     require(in.data.empty(),"ZHWS trailing bytes");
     validate_water_state(state,expected);

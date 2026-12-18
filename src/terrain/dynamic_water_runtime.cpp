@@ -507,8 +507,8 @@ void DynamicWaterRuntime::run() try {
         const auto &f = water.fine()->audit();
         const double step_ms = step.dt>0.0 ? std::chrono::duration<double,std::milli>(Clock::now()-begin).count() : 0.0;
         if (a.nan_inf_events || a.negative_volume_events || a.clamped_volume_m3 != 0.0 ||
-                a.residual_m3() > 1.e-8*std::max(1.0,a.initial_m3+a.hydro_supply_m3+a.artificial_in_m3+
-                                                a.pumped_m3+a.rim_outflow_m3) ||
+                a.residual_m3() > 1.e-8*std::max(1.0,a.initial_m3+a.conduit.initial_m3+a.hydro_supply_m3+a.artificial_in_m3) ||
+                a.conduit.residual_m3() > 1.e-8*std::max(1.,a.conduit.initial_m3+a.conduit.in_m3) ||
                 std::abs(f.injected_m3-(water.fine_hydro_supply()+water.fine_artificial_in())) > 1.e-8)
             throw std::domain_error("C2: supply or conservation mismatch");
 

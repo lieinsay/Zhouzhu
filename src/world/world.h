@@ -474,6 +474,7 @@ public:
     bool macro_clear_all();
     godot::Dictionary get_macro_terrain_stats() const;
     godot::Dictionary get_macro_catchment_summary() const;
+    godot::Dictionary get_conduit_summary() const;
     bool save_macro_terrain_file(const godot::String &path);
     bool load_macro_terrain_file(const godot::String &path);
     bool set_hydraulic_overrides(int p_island, const godot::Array &p_overrides);

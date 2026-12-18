@@ -359,6 +359,14 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
         }
         double injected = 0.0;
         const double sub = forcing.step(*solver,next.elapsed_s+(dt-remaining),remaining,sources,&pool,injected,&boundary);
+        if (gauge.edge>=0) {
+            double q=0.;
+            for (int j=gauge.begin;j<gauge.end;++j)
+                q+=gauge.along_x ? solver->discharges()[j*n+gauge.edge].east :
+                                    solver->discharges()[gauge.edge*n+j].south;
+            gauge.volume_m3+=q*sub;
+            if (std::abs(q)>std::abs(gauge.peak_m3s)) gauge.peak_m3s=q;
+        }
         accumulate_volume(next.artificial_in_m3,sums.artificial,injected);
         accumulate_volume(artificial,roundoff,injected);
         for (auto &rim : rims) {
@@ -428,6 +436,16 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
     if (after.negative_depth_events || after.nan_inf_events || after.clamped_volume_m3 != 0.0 ||
             after.residual_m3() > 1.e-8*std::max(1.0,after.initial_m3+after.injected_m3+after.out_m3()+std::abs(after.exchange_m3)))
         throw std::domain_error("SWE: fine ledger failed");
+}
+
+void TiledMacroWater::watch_section(int edge,int begin,int end,bool along_x) {
+    if (!domain_->patch || edge<0 || edge>=n-1 || begin<0 || begin>=end || end>n)
+        throw std::invalid_argument("SWE: invalid section");
+    domain_->patch->gauge={edge,begin,end,along_x};
+}
+
+TiledMacroWater::Gauge TiledMacroWater::section() const {
+    return domain_->patch?domain_->patch->gauge:Gauge{};
 }
 
 const Solver *TiledMacroWater::fine() const {
