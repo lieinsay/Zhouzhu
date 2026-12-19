@@ -166,9 +166,12 @@ struct Trajectory {
         return {bridge_out+arc_out+(vx-launch)*drag+(launch-dx)*tau,down,dy/v,dx/v,v,arc_time+t0+t1};
     }
 
-    double wind_seconds(const Sample &s,double lag) const {
+    // 卷吸前两相共用同一条水平轨迹、同一阵风；下方雾滴的垂降时间单独积分。
+    double wind_seconds(const Sample &s) const {
         const double seconds=std::max(0.,s.time-onset_time);
-        return seconds+lag*std::expm1(-seconds/lag);
+        const double air=std::max(0.,s.down-breakup.onset_m);
+        constexpr double lag=1.25;
+        return (seconds+lag*std::expm1(-seconds/lag))*smooth(air/(breakup.break_m-breakup.onset_m));
     }
 
     Sample row(int i,int rows,double extent) const {
@@ -793,6 +796,35 @@ std::vector<Share> allocate(const std::vector<Waterfall> &falls,const MistBuildP
     return shares;
 }
 
+// 折去朝岩壁的分量。高空风只代表出口附近的局地采样，沿程去相关，
+// 等效同向输运最多 9 秒且位移不超过 30 m。垂直圆射流传零法向。
+WaterfallMesh::UV wind_offset(double vx,double vz,double nx,double nz,double shore_x,double shore_z,double seconds) {
+    if (seconds<=0.) return {};
+    // 曲折湿边的局部法线会偏离唇口整体朝向。先约束共同弦线，再约束每列。
+    // 两法线同侧时，第二次投影只会增加第一方向的余量。
+    if (nx*shore_x+nz*shore_z>0.) {
+        const double across=std::min(0.,vx*shore_x+vz*shore_z);
+        vx-=across*shore_x; vz-=across*shore_z;
+    }
+    const double inward=std::min(0.,vx*nx+vz*nz);
+    vx-=inward*nx; vz-=inward*nz;
+    const double span=30./std::max(30./9.,std::hypot(vx,vz));
+    const double dt=span*std::tanh(seconds/span);
+    return {float(vx*dt),float(vz*dt)};
+}
+
+// 沿每列的出流射线求它与其他湿格心垂直平分线的最早交点。
+// 保留 20% 间距，让壳面始终留在本列一侧，涵盖直角后不相邻的对向列。
+void limit_inside_turn(StreamLipPoint &p,const Waterfall &f) {
+    for (const auto &q:f.lip) {
+        const double x=q.x-p.x,z=q.z-p.z;
+        const double forward=x*p.nx+z*p.nz;
+        if (forward<=1.e-6) continue;
+        const double limit=.8*(x*x+z*z)/(2.*forward);
+        if (!p.max_reach_m || limit<p.max_reach_m) p.max_reach_m=limit;
+    }
+}
+
 struct Column {
     StreamLipPoint p;
     double u,thickness;
@@ -839,6 +871,7 @@ std::vector<Column> section(const Waterfall &f,int count,const Breakup &breakup,
             p=lip[k];
         }
         normalize(p.nx,p.nz);
+        if (!tube && (f.closed_loop || p.max_reach_m>0.)) limit_inside_turn(p,f);
         if (j) arc+=distance(p,cols.back().p);
         // 开链两翼共用前后壳尖点，原始湿格的 depth_m 留在发布快照内。
         const double edge=f.closed_loop && lip.size()>=3 ? 1. : std::min({1.,6.*u,6.*(1.-u)});
@@ -921,12 +954,13 @@ void liquid_strip(WaterfallMesh &m,const Waterfall &f,const Share &share) {
             // 首行不随法线偏离湿格心。后续行沿解析法线收薄，开链双翼共点。
             const double half=.5*thick;
             const double offset=i || tube ? half*s.pn*normal : 0.;
-            m.positions.push_back({float(p.x+(s.out+offset)*p.nx-half*side*p.nz+tx*widen),
+            const double out=s.out+offset-std::min(0.,widen*(tx*p.nx+tz*p.nz));
+            m.positions.push_back({float(p.x+out*p.nx-half*side*p.nz+tx*widen),
                                    float(p.y-s.down-center+half*(i || tube ? dy : normal)),
-                                   float(p.z+(s.out+offset)*p.nz+half*side*p.nx+tz*widen)});
-            // 水丝的风响应慢于细雨。受对壁限制的窄槽与洞内列不允许侧穿。
-            const double wind=spread || tube ? path.wind_seconds(s,1.25)*smooth(air/(breakup.break_m-breakup.onset_m)) : 0.;
-            m.wind_origin.push_back({m.positions.back()[0],m.positions.back()[2],float(wind)});
+                                   float(p.z+out*p.nz+half*side*p.nx+tz*widen)});
+            const double wind=spread || tube ? path.wind_seconds(s) : 0.;
+            m.wind_origin.push_back({m.positions.back()[0],m.positions.back()[2],float(wind),
+                                     float(tube ? 0. : p.nx),float(tube ? 0. : p.nz),float(tz),float(-tx)});
             m.normals.push_back({float(dx),float(dy),float(dz)});
             // N × T 沿下落切向，圆管随圆周平行旋转。背壳 U 仍递增，反转手性。
             const double tu=back ? -normal : normal;
@@ -988,8 +1022,9 @@ void WaterfallMesh::build(const std::vector<Waterfall> &falls) {
 void WaterfallMesh::apply_wind(double vx,double vz) {
     for (size_t i=0;i<positions.size();++i) {
         const auto &p=wind_origin[i];
-        positions[i][0]=float(p[0]+p[2]*vx);
-        positions[i][2]=float(p[1]+p[2]*vz);
+        const auto offset=wind_offset(vx,vz,p.nx,p.nz,p.shore_x,p.shore_z,p.seconds);
+        positions[i][0]=p.x+offset[0];
+        positions[i][2]=p.z+offset[1];
     }
 }
 
@@ -1036,9 +1071,16 @@ void WaterfallMistMesh::build(const std::vector<FreeFallStream> &streams,const M
         const double spread=open || tube ? .11+.14*amount : 0.;
         double tx=cols.back().p.x-cols.front().p.x,tz=cols.back().p.z-cols.front().p.z;
         normalize(tx,tz);
+        // 不加面数。前半行数给液雾交接，余下用增长的行距铺到落点。
+        const double join=std::min(f.drop,1.5*breakup.break_m);
+        const int dense=join==f.drop ? rows : rows/2;
         for (int i=0;i<=rows;++i) {
-            const double t=double(i)/rows;
-            const double down=start+t*(f.drop-start);
+            const bool near_lip=i<=dense && dense>0;
+            const double u_row=near_lip ? double(i)/dense : double(i-dense)/(rows-dense);
+            const double fraction=u_row*(.4+.6*u_row);
+            const double down=near_lip ? start+fraction*(join-start) :
+                (dense ? join : start)+fraction*(f.drop-(dense ? join : start));
+            const double t=(down-start)/(f.drop-start);
             const double air=down-start;
             const double extra=spread*air*smooth(air/std::max(1.,breakup.break_m-start));
             for (int j=0;j<n;++j) {
@@ -1046,21 +1088,26 @@ void WaterfallMistMesh::build(const std::vector<FreeFallStream> &streams,const M
                 const int col_j=tube ? 0 : (loop && j==segments ? 0 : j);
                 const auto &col=cols[col_j];
                 const auto &p=col.p;
-                const auto s=col.path.at(down,true);
-                const double seconds=std::max(0.,s.time-col.path.onset_time);
-                const double lag=.55+.65*amount;
-                const double drift=spread ? col.path.wind_seconds(s,lag) : 0.;
+                const auto s=col.path.at(down);
+                const auto rain=col.path.at(down,true);
+                const double seconds=std::max(0.,rain.time-col.path.onset_time);
+                const auto wind=wind_offset(params.wind_x,params.wind_z,tube ? 0. : p.nx,tube ? 0. : p.nz,
+                                            tz,-tx,spread ? col.path.wind_seconds(s) : 0.);
                 const double side=(u-.5)*((tube ? width : 0.)+extra);
                 const double dx=(tube ? -p.nz : tx)*side;
                 const double dz=(tube ? p.nx : tz)*side;
-                positions.push_back({float(p.x+p.nx*s.out+dx+params.wind_x*drift),
-                                     float(p.y-down+f.lift*(1.-t)),
-                                     float(p.z+p.nz*s.out+dz+params.wind_z*drift)});
+                const double out=s.out-std::min(0.,dx*p.nx+dz*p.nz);
+                positions.push_back({float(p.x+p.nx*out+dx+wind[0]),
+                                     float(p.y-down+f.lift*(1.-smooth(breakup.progress(down)/.55))),
+                                     float(p.z+p.nz*out+dz+wind[1])});
                 normals.push_back({float(p.nx),0.f,float(p.nz)});
                 tangents.push_back({float(-p.nz),0.f,float(p.nx),1.f});
-                const double u_m=tube ? u*width : (loop && j==segments ? perimeter : col.u);
-                uvs.push_back({float(u_m+side*(tube ? 0. : 1.)),float(seconds)});
-                attributes.push_back({float(u),float(t),float(strength),float(.14+.86*amount)});
+                // 插值米制横距和本行全宽，到片元再相除。两段宽的梯形也没有对角线折痕。
+                const double lateral=tube ? side : loop ? (j==segments ? perimeter : col.u) :
+                                           col.u-.5*perimeter+side;
+                uvs.push_back({float(lateral),float(seconds)});
+                attributes.push_back({float(loop ? u : -((tube ? width : perimeter)+extra)),float(t),
+                                      float(strength),float(.14+.86*amount)});
             }
         }
         for (int i=0;i<rows;++i) for (int j=0;j<segments;++j) {

@@ -460,8 +460,14 @@ void mist() {
     thin.build({high});
     strong.build({stronger});
     const double end=thin.uv2s.front()[1],start=high.y-m.positions.at(strip.vertex_offset)[1];
-    const auto last_row=thin.positions.size()-4,mid=strip.vertex_offset+(strip.vertex_count/3/2)*3;
-    const double mist_width=m.positions.at(mid+2)[2]-m.positions.at(mid)[2];
+    const auto last_row=thin.positions.size()-4;
+    // 雾帘纵向非等距，在相同的物理半高处插值测量宽度。
+    const double half_y=high.y-.5*(start+high.drop);
+    size_t mid=strip.vertex_offset;
+    while (m.positions.at(mid+3)[1]>half_y) mid+=3;
+    const double t=(m.positions.at(mid)[1]-half_y)/(m.positions.at(mid)[1]-m.positions.at(mid+3)[1]);
+    const double mist_width=(1.-t)*(m.positions.at(mid+2)[2]-m.positions.at(mid)[2])+
+                              t*(m.positions.at(mid+5)[2]-m.positions.at(mid+3)[2]);
     check(liquid(thin) && end>0. && end<strong.uv2s.front()[1] && strong.uv2s.front()[1]<.38 &&
           std::abs(start-waterfall_breakup(high).onset_m)<.001 && mist_width>=30. && mist_width<=40. &&
           thin.positions.at(last_row+2)[2]-thin.positions.at(last_row)[2]>high.width,

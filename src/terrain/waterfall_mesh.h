@@ -71,7 +71,8 @@ struct WaterfallMesh {
     using Attribute=std::array<float,4>; // 横向坐标、破碎进度、强度、顶缘水位差
     std::vector<Point> positions,normals;
     // 无风时的平面位置、起裂后积分得到的受风秒数。只在 CPU 建网使用。
-    std::vector<Point> wind_origin;
+    struct WindOrigin { float x,z,seconds,nx,nz,shore_x,shore_z; };
+    std::vector<WindOrigin> wind_origin;
     void apply_wind(double vx,double vz);
     std::vector<Attribute> tangents; // 沿 U 的单位切线及 V 手性
     std::vector<Attribute> attributes;
@@ -98,7 +99,7 @@ struct WaterfallMistMesh {
     std::vector<WaterfallMesh::Point> positions,normals;
     std::vector<WaterfallMesh::Attribute> tangents;
     std::vector<WaterfallMesh::UV> uvs;
-    std::vector<WaterfallMesh::Attribute> attributes; // u、v 份额，强度，透明度提示
+    std::vector<WaterfallMesh::Attribute> attributes; // 开链负宽度（闭环 u）、垂降份额、强度、密度
     std::vector<int32_t> indices;
     std::vector<StripRange> strips;
     size_t dirty_first=0,dirty_end=0;

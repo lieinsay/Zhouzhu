@@ -7,6 +7,7 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <set>
 
 namespace swe {
 namespace {
@@ -88,22 +89,82 @@ struct Builder {
         }
     }
 
+    // U 形等非星形湿周的质心可能落在岩壁上。按孔内实格铺接到距质心最近
+    // 的贯穿格，只在该格四邻形成的菱形内下卷，避免径向三角形横跨陆地。
+    void inset_shaft(const DrainShaftState &d,double &cx,double &cz,std::vector<int> &outer) {
+        const auto &p=d.wet_rim.front();
+        const int first=s.index_at(p.x+dx*p.nx,p.z+dx*p.nz);
+        std::map<int,int> cells{{first,-1}};
+        std::vector<int> queue{first};
+        std::set<int> tiles;
+        double nearest=std::numeric_limits<double>::infinity();
+        int center=first;
+        for (size_t i=0;i<queue.size();++i) {
+            const int k=queue[i];
+            if (k<n || k>=n*(n-1) || k%n==0 || k%n==n-1) {outer.clear(); return;}
+            const double x=(k%n+.5)*dx,z=(k/n+.5)*dx;
+            const double dist=std::hypot(x-cx,z-cz);
+            if (dist<nearest) { center=k; nearest=dist; }
+            for (int t:{k,k-1,k-n,k-n-1}) tiles.insert(t);
+            for (int b:{k-1,k+1,k-n,k+n})
+                if (!s.land[b] && cells.emplace(b,-1).second) queue.push_back(b);
+        }
+        cx=(center%n+.5)*dx; cz=(center/n+.5)*dx;
+        const auto point=[&](int k) {
+            const auto it=cells.find(k);
+            if (it==cells.end()) return corner(k%n,k/n);
+            if (it->second<0) {
+                it->second=int(mesh.vertices.size());
+                mesh.vertices.push_back({float((k%n+.5)*dx),float(d.surface_y-mesh.base_y),
+                    float((k/n+.5)*dx),0,0,0,0,float(d.mean_depth_m)});
+            }
+            return it->second;
+        };
+        for (int k:tiles) {
+            const int v[]={k,k+1,k+n+1,k+n};
+            int count=0,a=0;
+            for (int j=0;j<4;++j) if (cells.count(v[j])) {
+                if (!count || v[j]==center) a=j;
+                ++count;
+            }
+            // 单个空角的另一半三角形已由 shaft_tile 覆盖。
+            const int b=point(v[(a+1)%4]),c=point(v[(a+3)%4]);
+            if (v[a]!=center) tri(point(v[a]),b,c);
+            if (count>1) tri(b,point(v[(a+2)%4]),c);
+        }
+        outer={point(center-n),point(center+1),point(center+n),point(center-1)};
+    }
+
     void shaft_surfaces() {
         const auto before=mesh.indices.size();
         for (const auto &opening:openings) {
             const auto &d=*opening.state;
             if (d.regime==DrainRegime::FreeFallShaft) continue;
             const bool funnel=d.regime==DrainRegime::AirCoreVortex;
-            const double cx=d.x-mesh.west_m,cz=d.z-mesh.north_m;
+            double cx=d.x-mesh.west_m,cz=d.z-mesh.north_m;
             const double radius=.5*d.equiv_diameter_m;
             const double t=std::clamp((1.5-d.submergence_ratio)/1.05,0.,1.);
-            const double eye=.72*radius*t*t*(3.-2.*t);
             const double drop=funnel ? d.surface_y-d.bed_y+1.5 : std::clamp(.45/d.submergence_ratio,.04,.30);
-            const int count=int(opening.rim.size());
             const int rings=funnel ? 8 : 3;
             // 同一索引流上直接引用外圈湿格心，封盖不与原水面重叠。
             std::vector<int> outer,prev;
             for (int k:opening.rim) outer.push_back(corner(k%n,k/n));
+            double min_rim_length=std::numeric_limits<double>::infinity(),clearance=min_rim_length;
+            for (size_t i=0;i<outer.size();++i) {
+                const auto &a=mesh.vertices[outer[i]],&b=mesh.vertices[outer[(i+1)%outer.size()]];
+                const double x=b.x-a.x,z=b.z-a.z;
+                min_rim_length=std::min(min_rim_length,std::hypot(a.x-cx,a.z-cz));
+                clearance=std::min(clearance,(x*(cz-a.z)-z*(cx-a.x))/std::max(1.e-6,std::hypot(x,z)));
+            }
+            if (clearance<=.5*dx) {
+                inset_shaft(d,cx,cz,outer);
+                if (outer.empty()) continue;
+                min_rim_length=dx;
+                clearance=dx/std::sqrt(2.);
+            }
+            // 等效半径不能代表细槽短轴。留出格心到实际孔壁的半格，再给内环保留余量。
+            const double eye=std::min({.72*radius*t*t*(3.-2.*t),.8*min_rim_length,.9*(clearance-.5*dx)});
+            const int count=int(outer.size());
             prev=outer;
             for (int row=1;row<=rings;++row) {
                 const double a=double(row)/rings;
@@ -112,16 +173,16 @@ struct Builder {
                 for (int i=0;i<count;++i) {
                     if (center && i) { curr.push_back(curr.front()); continue; }
                     const auto p=mesh.vertices[outer[i]];
-                    const double length=std::hypot(p.x-cx,p.z-cz);
+                    const double length=std::max(1.e-6,std::hypot(p.x-cx,p.z-cz));
                     const double nx=(p.x-cx)/length,nz=(p.z-cz)/length;
                     const double r=length+(eye-length)*a;
                     // Rankine 涡外区压降与 1/r² 成正比，核心内以固体旋转的抛物面延拓。
-                    const double core=std::max(eye,.28*radius);
+                    const double core=std::max({1.e-6,eye,.28*std::min(radius,min_rim_length)});
                     const auto potential=[&](double u) {
                         return u>core ? (core/u)*(core/u) : 2.-(u/core)*(u/core);
                     };
-                    const double scale=potential(eye)-potential(length);
-                    const double q=funnel ? (potential(r)-potential(length))/scale : a*a*(3.-2.*a);
+                    const double scale=std::max(1.e-9,potential(eye)-potential(length));
+                    const double q=funnel ? std::clamp((potential(r)-potential(length))/scale,0.,1.) : a*a*(3.-2.*a);
                     const double slope=funnel ? drop*2.*potential(std::max(core,r))*std::min(1.,r/core)/
                             (std::max(core,r)*scale) : drop*6.*a*(1.-a)/length;
                     const double h=d.mean_depth_m+(p.depth-d.mean_depth_m)*(1.-a);

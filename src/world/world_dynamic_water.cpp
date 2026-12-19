@@ -30,6 +30,10 @@ double elapsed_ms(Clock::time_point start) {
     return std::chrono::duration<double,std::milli>(Clock::now()-start).count();
 }
 
+float water_border_offset(const Vector4 &clip,double chunk) {
+    return clip.z>clip.x && chunk==512. && std::fmod(clip.x,chunk)==0. && std::fmod(clip.y,chunk)==0. ? 8.f : 0.f;
+}
+
 AABB water_bounds(const AABB &bounds) {
     AABB box=bounds.grow(5.f);
     box.position.y-=30.f;
@@ -808,8 +812,7 @@ void GroupWorld::set_static_water_clip(const Vector4 &clip) {
     dynamic_draw.clip=clip;
     // 静态材质排除框与动态材质保留框始终来自同一份未弯曲坐标。
     // 恰好整块覆盖时静态实例已隐藏，抖动带移到有双方几何的外裙上。
-    const double chunk=river_mesh_rules.chunk_m;
-    const float offset=chunk==512. && std::fmod(clip.x,chunk)==0. && std::fmod(clip.y,chunk)==0. ? 8.f : 0.f;
+    const float offset=water_border_offset(clip,river_mesh_rules.chunk_m);
     for (const auto &material:{body_water_material,far_water_material,dynamic_draw.water_material}) {
         if (material.is_null()) continue;
         material->set_shader_parameter(material==dynamic_draw.water_material ? "dynamic_water_keep" : "dynamic_water_clip",clip);
@@ -887,6 +890,8 @@ void GroupWorld::refresh_dynamic_water_view(const swe::WaterWorks &works) {
         draw.water_material->set_shader(body_water_material->get_shader());
         draw.water_material->set_shader_parameter("dynamic_water_clip",Vector4(0,0,-1,-1));
         draw.water_material->set_shader_parameter("dynamic_water_keep",draw.clip);
+        draw.water_material->set_shader_parameter("dynamic_water_border_offset",
+                water_border_offset(draw.clip,river_mesh_rules.chunk_m));
         draw.water_material->set_shader_parameter("water_lips",body_water_material->get_shader_parameter("water_lips"));
         draw.water_material->set_shader_parameter("water_lip_count",spray_count);
         track_shading(draw.water_material);

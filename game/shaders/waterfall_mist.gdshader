@@ -1,4 +1,4 @@
-// 高崖液柱破碎后的单层薄雾。风的平均漂移已在建网时积分，顶点只加渐强的摆动。
+// 高崖液柱破碎后的单层薄雾。位移由 CPU 按崖面约束，摆动仅改变帘内密度。
 shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_never;
 
@@ -11,8 +11,6 @@ varying vec4 veil;
 
 void vertex() {
 	veil = CUSTOM0;
-	float sway = 0.19 + 0.13 * sin(0.78 * water_time - 0.038 * UV.y + 0.23 * UV.x);
-	VERTEX.xz += wx_wind.xy * sway * veil.y * veil.y;
 	planet_curve_model(MODEL_MATRIX, VERTEX, NORMAL);
 }
 
@@ -36,7 +34,12 @@ void fragment() {
 	float resolved = 1.0 - smoothstep(0.22, 0.84, max(footprint.x, footprint.y));
 	float rain = mix(0.38, smoothstep(0.38, 0.79, wx_value(rain_uv)), resolved);
 	float density = smoothstep(0.1, 0.89, mix(plume, wisp, 0.38));
-	float sides = smoothstep(0.0, 0.35 - 0.14 * plume, min(veil.x, 1.0 - veil.x));
+	// 对展开后的真实半宽作连续羽化，避免把低段数梯形的分片线性 u 当作横向距离。
+	float width_m = max(0.001, -veil.x);
+	float across = 2.0 * UV.x / width_m;
+	float soft_edge = min(0.18, fwidth(across));
+	float edge = 1.0 - abs(across);
+	float sides = veil.x < 0.0 ? smoothstep(0.0, 0.88 + soft_edge - 0.31 * wisp, edge) : 1.0;
 	// 对数百米高的细瀑，起雾也要在液核消散前完成，不能按整段落差延迟几十米。
 	float onset = max(smoothstep(0.0, 0.07, veil.y), smoothstep(0.0, 0.72, UV.y));
 	float shape = onset * (1.0 - smoothstep(0.51, 1.0, veil.y));

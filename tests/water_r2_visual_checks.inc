@@ -193,6 +193,168 @@ void shore() {
     }
 }
 
+// 在实际三角带上按世界高程插值，避免用同一行号误判不同采样密度的轨迹。
+using Point=WaterfallMesh::Point;
+Point at_height(const std::vector<Point> &v,size_t column,size_t stride,double y) {
+    for (size_t k=column;k+stride<v.size();k+=stride) {
+        const auto &a=v[k],&b=v[k+stride];
+        if (b[1]>y) continue;
+        const double t=std::clamp((a[1]-y)/(a[1]-b[1]),0.,1.);
+        return {float(a[0]+t*(b[0]-a[0])),float(y),float(a[2]+t*(b[2]-a[2]))};
+    }
+    return v.at(v.size()-stride+column);
+}
+
+void handoff() {
+    Waterfall f{1,31,0.,0.,650.,1.,0.,4.,1.,1.115,1.};
+    f.measured=true; f.drop=503.; f.speed=1.7;
+    for (double z:{-2.,0.,2.}) f.lip.push_back({0.,z,f.y,1.,0.,.30,f.speed});
+    const auto b=waterfall_breakup(f);
+    WaterfallMesh liquid;
+    WaterfallMistMesh rain,still;
+    liquid.build({f}); still.build({f});
+    const auto &v=still.positions;
+    int near_rows=0;
+    for (size_t i=0;i<v.size();i+=3) near_rows+=f.y-v[i][1]<=1.5*b.break_m+.001;
+    const double first=v.at(0)[1]-v.at(3)[1];
+    double min_out=1.e9,worst=0.,drift=0.;
+    for (const auto &w:std::vector<MistBuildParams>{{-3.,0.},{-2.4,1.8},{0.,3.},{3.,0.}}) {
+        liquid.apply_wind(w.wind_x,w.wind_z);
+        rain.build({f},w);
+        for (const auto &p:liquid.positions) min_out=std::min(min_out,double(p[0]));
+        for (size_t i=0;i<v.size();++i) {
+            const auto &p=rain.positions.at(i);
+            min_out=std::min(min_out,double(p[0]));
+            drift=std::max(drift,std::hypot(double(p[0]-v[i][0]),double(p[2]-v[i][2])));
+        }
+        for (double down=b.onset_m;down<=1.35*b.break_m;down+=.1) {
+            const auto a=at_height(liquid.positions,1,4,f.y-down);
+            const auto c=at_height(liquid.positions,3,4,f.y-down);
+            const auto m=at_height(rain.positions,1,3,f.y-down);
+            worst=std::max(worst,std::hypot(.5*(a[0]+c[0])-m[0],.5*(a[2]+c[2])-m[2]));
+        }
+    }
+    std::printf("  handoff H=503 near_rows=%d first_m=%.8g min_out_m=%.8g drift_m=%.8g max_gap_m=%.8g mist_faces=%zu\n",
+                near_rows,first,min_out,drift,worst,rain.indices.size()/3);
+    check(near_rows>=7 && first<3. && rain.indices.size()/3<=56,"R2 细瀑起裂至溃散加密，不增加雾帘面数");
+    check(min_out>=0. && drift>5. && drift<=30.,"R2 逆风下液柱双壳和整幅雾帘不穿崖，轻风飘距有界");
+    check(worst<.30,"R2 503 米细瀑交接区液雾同高程中心偏差小于 30 cm");
+
+    // 实岛 31 号口：三列保持同一条东西向湿边，局部法线逐渐向西偏转。
+    f.drop=568.;
+    for (int i=0;i<3;++i) {
+        auto &p=f.lip[i];
+        p.x=1.-i; p.z=0.;
+        p.nx=-std::sin((i+1)*pi/16.); p.nz=std::cos((i+1)*pi/16.);
+    }
+    liquid.build({f});
+    liquid.apply_wind(-3.113,-1.195);
+    rain.build({f},{-3.113,-1.195});
+    double chord=1.e9,normal=1.e9;
+    const auto measure=[&](const auto &points,size_t stride) {
+        for (size_t i=0;i<points.size();++i) {
+            const auto &p=f.lip[i%stride==3 ? 1 : i%stride];
+            const auto &v=points[i];
+            chord=std::min(chord,double(v[2]));
+            normal=std::min(normal,(v[0]-p.x)*p.nx+v[2]*p.nz);
+        }
+    };
+    measure(liquid.positions,4); measure(rain.positions,3);
+    check(chord>=0. && normal>=0.,"R2 局部法线偏离湿边时同时约束弦线和逐列出射方向");
+}
+
+void loop_corners() {
+    auto s=lake(8,1.);
+    const auto &shaft=s.drain_shafts.front();
+    for (const auto &p:shaft.wet_rim) {
+        const int k=s.index_at(p.x,p.z);
+        s.vx_m_s[k]=4.*p.nx; s.vz_m_s[k]=4.*p.nz;
+    }
+    WaterfallFlow flow;
+    flow.update(1,{},1.,&s);
+    auto &f=flow.falls.at(0);
+    f.drop=120.;
+    WaterfallMesh m;
+    m.build(flow.falls);
+    const size_t n=f.lip.size(),stride=2*(n+1);
+    const auto cross=[](const Point &a,const Point &b,const Point &p) {
+        return (b[0]-a[0])*(p[2]-a[2])-(b[2]-a[2])*(p[0]-a[0]);
+    };
+    int crossings=0,flips=0;
+    double min_edge=1.e9;
+    for (size_t start=0;start<m.positions.size();start+=stride) for (bool back:{false,true}) {
+        const auto point=[&](size_t j)->const Point & {
+            return m.positions.at(start+(back ? stride-1-j : j));
+        };
+        for (size_t i=0;i<n;++i) {
+            const auto &a=point(i),&b=point(i+1);
+            const auto &p=f.lip[i],&q=f.lip[(i+1)%n];
+            min_edge=std::min(min_edge,.5*((b[2]-a[2])*(p.nx+q.nx)-(b[0]-a[0])*(p.nz+q.nz)));
+            for (size_t j=i+2;j<n;++j) {
+                if (!i && j==n-1) continue;
+                const auto &c=point(j),&d=point(j+1);
+                crossings+=cross(a,b,c)*cross(a,b,d)<0 && cross(c,d,a)*cross(c,d,b)<0;
+            }
+        }
+    }
+    for (size_t t=0;t<m.indices.size();t+=3) {
+        const int i=m.indices[t],j=m.indices[t+1],k=m.indices[t+2];
+        if (i/stride==j/stride && j/stride==k/stride) continue; // 底封口
+        const auto &a=m.positions[i],&b=m.positions[j],&c=m.positions[k];
+        double facing=0.;
+        for (int axis=0;axis<3;++axis) {
+            const int u=(axis+1)%3,v=(axis+2)%3;
+            facing+=((c[u]-a[u])*(b[v]-a[v])-(c[v]-a[v])*(b[u]-a[u]))*
+                    (m.normals[i][axis]+m.normals[j][axis]+m.normals[k][axis]);
+        }
+        flips+=!(facing>0.);
+    }
+    std::printf("  corner side=8 columns=%zu rows=%zu crossings=%d flips=%d min_edge_m=%.9g\n",
+                n,m.positions.size()/stride,crossings,flips,min_edge);
+    check(f.closed_loop && n==16 && crossings==0 && min_edge>.05,"R2 八米天窗逐层检查双壳内角，无自交或逆序");
+    check(!flips && water_s1a_checks::liquid(m),"R2 八米天窗逐三角形核对前后壳朝向，无翻面");
+}
+
+void irregular_shafts() {
+    for (bool bend:{false,true}) {
+        std::vector<DrainShaft::Cell> cells;
+        for (int j=123;j<133;++j) {
+            cells.emplace_back(125,j);
+            if (bend) cells.emplace_back(131,j);
+        }
+        if (bend) for (int i=126;i<131;++i) cells.emplace_back(i,132);
+        auto s=lake(0,bend ? 5.5 : 3.4);
+        for (const auto &[i,j]:cells) { s.land[j*256+i]=0; s.depth_m[j*256+i]=0.; }
+        const auto cluster=DrainShaft::cluster(cells,2.,s.grid.west_m,s.grid.north_m,
+            [&](int i,int j){return s.land[j*256+i]!=0;});
+        auto d=cluster.at(0).state;
+        d.wet_rim=cluster.front().perimeter;
+        for (auto &r:d.wet_rim) {r.depth_m=bend ? 5.5 : 3.4; r.bed_y=100.;}
+        d.limit(200.,9.81);
+        s.drain_shafts.push_back(d);
+        const auto m=build_dynamic_water_mesh(s);
+        double area=0.,eye=0.;
+        int invalid=0,inner=0;
+        for (const auto &v:m.vertices) {
+            invalid+=!std::isfinite(v.x+v.y+v.z+v.gx+v.gz+v.depth+v.vx+v.vz+v.aeration);
+            if (v.aeration>.94f) ++inner;
+            if (!bend && v.aeration>.94f)
+                eye=std::max(eye,std::hypot(v.x+m.west_m-d.x,v.z+m.north_m-d.z));
+        }
+        for (size_t i=0;i<m.indices.size();i+=3) {
+            const double a=twice(m,i);
+            invalid+=!(a>0.);
+            area+=.5*a;
+        }
+        const double missing=512.*512.-area;
+        std::printf("  irregular bend=%d faces=%d invalid=%d inner=%d slot_eye_m=%.8g uncovered_m2=%.9g\n",
+                    int(bend),m.shaft_triangles,invalid,inner,eye,missing);
+        check(d.regime==DrainRegime::AirCoreVortex && m.shaft_triangles>0 && !invalid &&
+              missing>0. && missing<12. && inner>=4 && (bend || (eye>0. && eye<1.)),
+              bend ? "R2 U 形孔不跨陆面或翻面" : "R2 2×20 米槽气眼小于窄向湿周半径，漏斗有限且正向");
+    }
+}
+
 void shafts() {
     for (int side:{4,12,16}) {
         auto s=lake(side,side==16 ? 1. : 14.);
@@ -374,7 +536,7 @@ void packing() {
 
 void test_water_r2_visual_core() {
     using namespace water_r2_checks;
-    for (auto run:{falls,shore,shafts,border,packing}) {
+    for (auto run:{falls,shore,shafts,border,packing,handoff,loop_corners,irregular_shafts}) {
         try { run(); }
         catch (const std::exception &e) { check(false,std::string("water_r2_visual_core: ")+e.what()); }
     }
