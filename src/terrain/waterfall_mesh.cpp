@@ -813,13 +813,16 @@ WaterfallMesh::UV wind_offset(double vx,double vz,double nx,double nz,double sho
     return {float(vx*dt),float(vz*dt)};
 }
 
-// 沿每列的出流射线求它与其他湿格心垂直平分线的最早交点。
-// 保留 20% 间距，让壳面始终留在本列一侧，涵盖直角后不相邻的对向列。
+// 沿每列的出流射线求它与真正迎面/垂直汇入的湿格心垂直平分线的最早交点。
+// 忽略同向斜崖阶梯列，只约束 90° 凹角与对壁，保留 20% 间距防止壳面交叉。
 void limit_inside_turn(StreamLipPoint &p,const Waterfall &f) {
     for (const auto &q:f.lip) {
         const double x=q.x-p.x,z=q.z-p.z;
         const double forward=x*p.nx+z*p.nz;
         if (forward<=1.e-6) continue;
+        double qnx=q.nx,qnz=q.nz;
+        normalize(qnx,qnz);
+        if (p.nx*qnx+p.nz*qnz>.25 || -(x*qnx+z*qnz)<=1.e-6) continue;
         const double limit=.8*(x*x+z*z)/(2.*forward);
         if (!p.max_reach_m || limit<p.max_reach_m) p.max_reach_m=limit;
     }

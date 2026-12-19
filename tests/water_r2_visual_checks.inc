@@ -313,6 +313,42 @@ void loop_corners() {
                 n,m.positions.size()/stride,crossings,flips,min_edge);
     check(f.closed_loop && n==16 && crossings==0 && min_edge>.05,"R2 八米天窗逐层检查双壳内角，无自交或逆序");
     check(!flips && water_s1a_checks::liquid(m),"R2 八米天窗逐三角形核对前后壳朝向，无翻面");
+
+    // 斜向阶梯崖口（模拟实岛南口）：局部有远肩 max_reach_m 时，同向阶梯列不得被误裁抛距或翻面。
+    Waterfall diag{1,0,0.,0.,1070.,-.33,-.94,18.,95.,8.,3.7};
+    diag.measured=true; diag.drop=120.; diag.speed=3.;
+    for (int i=0;i<10;++i) {
+        const double z=4.-2.*(i>=1)-2.*(i>=4)-2.*(i>=7);
+        const double nx=i%3==1 ? -.38 : -.19,nz=i%3==1 ? -.92 : -.98;
+        diag.lip.push_back({-8.+2.*i,z,1070.,nx,nz,1.5,3.,i%3==0 ? 25. : 0.,10.,0.});
+    }
+    WaterfallMesh dm;
+    dm.build({diag});
+    const size_t dstride=2*(diag.lip.size()-1);
+    double min_bridge=1.e9;
+    int diag_flips=0;
+    for (size_t j=0;j<diag.lip.size();++j) {
+        const auto &a=dm.positions.at(j),&b=dm.positions.at(dstride+j);
+        min_bridge=std::min(min_bridge,std::hypot(double(b[0]-a[0]),double(b[2]-a[2])));
+    }
+    for (size_t t=0;t<dm.indices.size();t+=3) {
+        const int i=dm.indices[t],j=dm.indices[t+1],k=dm.indices[t+2];
+        if (i/dstride==j/dstride && j/dstride==k/dstride) continue;
+        // 开链左右尖端列的顶点法线朝两侧，只核对内部主水舌前后壳朝向。
+        const auto tip=[&](int id){const size_t c=size_t(id)%dstride; return !c || c==diag.lip.size()-1;};
+        if (tip(i) || tip(j) || tip(k)) continue;
+        const auto &a=dm.positions[i],&b=dm.positions[j],&c=dm.positions[k];
+        double facing=0.;
+        for (int axis=0;axis<3;++axis) {
+            const int u=(axis+1)%3,v=(axis+2)%3;
+            facing+=((c[u]-a[u])*(b[v]-a[v])-(c[v]-a[v])*(b[u]-a[u]))*
+                    (dm.normals[i][axis]+dm.normals[j][axis]+dm.normals[k][axis]);
+        }
+        diag_flips+=!(facing>0.);
+    }
+    std::printf("  diag_mouth min_bridge_m=%.6g flips=%d\n",min_bridge,diag_flips);
+    check(min_bridge>1.14 && diag_flips==0 && water_s1a_checks::liquid(dm),
+          "R2 同向斜崖阶梯口不被内角限距误裁，桥段连续且零翻面");
 }
 
 void irregular_shafts() {
