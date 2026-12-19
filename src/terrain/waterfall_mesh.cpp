@@ -41,7 +41,7 @@ double fall_height(const Waterfall &f) {
 double liquid_fraction(const Waterfall &f) {
     if (f.drop<25.) return 1.;
     const double scale=65.+32.*std::sqrt(std::max(0.,f.flow));
-    return .55+.30*scale/(scale+f.drop-25.);
+    return .38+.47*scale/(scale+f.drop-25.);
 }
 
 double exit_speed(const Waterfall &f) {
@@ -60,11 +60,11 @@ double distance(const StreamLipPoint &a,const StreamLipPoint &b) {
     return std::hypot(a.x-b.x,a.z-b.z);
 }
 
-// 短圆弧从水平翻到 45°，随后按弧尾切速抛出，水平速度指数衰减。
-// 弧段和弹道共用截面法向，双壳、落点、雾帘从同一条轨迹取样。
+// 先由湿格心平伸到岩唇外，短圆弧翻到 45° 后按弧尾切速抛出。
+// 过唇段仍贴床，下落时间从圆弧起点算，双壳、落点、雾帘共用轨迹。
 struct Trajectory {
     struct Sample { double out,down,pn,py,speed,time; };
-    double height,v0,radius,arc_drop,arc_out,arc_time,vx,vy,drag,duration;
+    double height,v0,bridge_out,bridge_drop,radius,arc_drop,arc_out,arc_time,vx,vy,drag,duration;
     static constexpr double diagonal=.7071067811865475;
 
     Trajectory(const Waterfall &f,const StreamLipPoint &p) {
@@ -73,33 +73,49 @@ struct Trajectory {
         const bool vertical=f.kind==StreamKind::CircularJet && !f.nx && !f.nz;
         double reach=f.max_reach_m>0 ? f.max_reach_m : 1.e9;
         if (p.max_reach_m>0) reach=std::min(reach,p.max_reach_m);
-        radius=vertical ? 0. : std::min({.85,height*.6,reach*.75});
+        const bool fine=f.measured && !f.lip.empty() && f.kind!=StreamKind::CircularJet;
+        bridge_out=fine ? 1.15 : (!f.measured && f.kind==StreamKind::CliffMouth ? .30 : 0.);
+        bridge_out=std::min(bridge_out,std::max(0.,reach*.45));
+        bridge_drop=std::min({.04,bridge_out*.14,height*.10});
+        // 在剩余抛距内同时容纳圆弧、外壳半厚和水平惯性。厚度上限与 section 一致。
+        const double remaining=reach-bridge_out;
+        radius=vertical ? 0. : std::min({.85,(height-bridge_drop)*.6,remaining*.55});
+        const double half=f.kind==StreamKind::CircularJet ? 0. : .5*std::min(p.depth_m,1.9*radius);
         arc_drop=radius*(1.-diagonal);
         arc_out=radius*diagonal;
         vx=vertical ? 0. : std::sqrt(.5*v0*v0+gravity*arc_drop);
         vy=vertical ? v0 : vx;
         arc_time=.5*pi*radius/(v0+std::hypot(vx,vy));
-        drag=vertical ? .8 : std::min(.8,(reach-arc_out)/vx);
-        duration=(std::sqrt(vy*vy+2.*gravity*(height-arc_drop))-vy)/gravity;
+        drag=vertical ? .8 : std::min(.8,(remaining-half-arc_out)/vx);
+        duration=(std::sqrt(vy*vy+2.*gravity*(height-bridge_drop-arc_drop))-vy)/gravity;
     }
 
     Sample at(double down) const {
-        if (down<arc_drop) {
-            const double py=1.-down/radius,pn=std::sqrt(std::max(0.,1.-py*py));
+        if (down<bridge_drop) return {bridge_out*down/bridge_drop,down,0.,1.,v0,0.};
+        const double fall=down-bridge_drop;
+        if (fall<arc_drop) {
+            const double py=1.-fall/radius,pn=std::sqrt(std::max(0.,1.-py*py));
             const double time=arc_time*(std::asin(pn)/(.25*pi));
-            return {radius*pn,down,pn,py,std::sqrt(v0*v0+2.*gravity*down),time};
+            return {bridge_out+radius*pn,down,pn,py,std::sqrt(v0*v0+2.*gravity*fall),time};
         }
-        const double dy=std::sqrt(vy*vy+2.*gravity*(down-arc_drop));
+        const double dy=std::sqrt(vy*vy+2.*gravity*(fall-arc_drop));
         const double t=(dy-vy)/gravity, dx=vx*std::exp(-t/drag);
         const double v=std::hypot(dx,dy);
-        return {arc_out+(vx-dx)*drag,down,dy/v,dx/v,v,arc_time+t};
+        return {bridge_out+arc_out+(vx-dx)*drag,down,dy/v,dx/v,v,arc_time+t};
     }
 
     Sample row(int i,int rows) const {
+        // 最低两段预算只保留贴床首行、桥端和末行，不能再挤入一个圆弧采样。
+        if (i==rows) return at(height);
+        if (bridge_out>0.) {
+            if (!i) return at(0.);
+            --i;
+            --rows;
+        }
         const int arc_rows=radius>0 ? (rows>=6 ? 2 : 1) : 0;
-        if (i<arc_rows) return at(radius*(1.-std::cos(.25*pi*i/arc_rows)));
+        if (i<arc_rows) return at(bridge_drop+radius*(1.-std::cos(.25*pi*i/arc_rows)));
         const double t=duration*(i-arc_rows)/(rows-arc_rows);
-        return at(i==rows ? height : arc_drop+vy*t+.5*gravity*t*t);
+        return at(bridge_drop+arc_drop+vy*t+.5*gravity*t*t);
     }
 };
 
@@ -622,6 +638,12 @@ struct Column {
     Trajectory path;
 };
 
+// 只沿整条开链的共同切向展开，避免在拐角按各自的局部法线撕开前后壳。
+bool free_sheet(const Waterfall &f) {
+    return f.kind!=StreamKind::CircularJet && !f.closed_loop && f.max_reach_m<=0. &&
+        std::none_of(f.lip.begin(),f.lip.end(),[](const auto &p){return p.max_reach_m>0.;});
+}
+
 std::vector<Column> section(const Waterfall &f,int count) {
     const auto &lip=f.lip;
     std::vector<Column> cols;
@@ -699,6 +721,9 @@ void liquid_strip(WaterfallMesh &m,const Waterfall &f,const Share &share) {
     const int rows=std::min((budget-caps)/(2*ring_edges),std::clamp(10+int(std::sqrt(fall_height(f))),10,36));
     const auto cols=section(f,tube ? 1 : n);
     const double perimeter=loop ? cols.back().u+distance(cols.back().p,cols.front().p) : cols.back().u;
+    const bool spread=f.drop>=25. && free_sheet(f);
+    double tx=cols.back().p.x-cols.front().p.x,tz=cols.back().p.z-cols.front().p.z;
+    normalize(tx,tz);
     const double end=liquid_fraction(f);
     const int start=int(m.positions.size());
     // 每行按正面顺序、背面逆序写入。开链两端共点；圆管与闭环在末列复制首列位置以保持 UV 连续单调。
@@ -728,9 +753,11 @@ void liquid_strip(WaterfallMesh &m,const Waterfall &f,const Share &share) {
             const double dx=normal*s.pn*p.nx-side*p.nz,dz=normal*s.pn*p.nz+side*p.nx;
             const double dy=normal*s.py;
             const double center=tube ? 0. : .5*col.thickness*(1.-s.down/path.height);
-            m.positions.push_back({float(p.x+s.out*p.nx+.5*thick*dx),
+            const double widen=spread && s.down>6. ?
+                (col.u-.5*perimeter)*std::min(.65,.035*std::sqrt(s.down-6.)) : 0.;
+            m.positions.push_back({float(p.x+s.out*p.nx+.5*thick*dx+tx*widen),
                                    float(p.y-s.down-center+.5*thick*dy),
-                                   float(p.z+s.out*p.nz+.5*thick*dz)});
+                                   float(p.z+s.out*p.nz+.5*thick*dz+tz*widen)});
             m.normals.push_back({float(dx),float(dy),float(dz)});
             m.attributes.push_back({float(2.*u_ring),float(s.time/(path.arc_time+path.duration)),float(f.strength),float(f.lift)});
             const double u_m=tube ? 2.*pi*f.radius_m*u_ring : seam_j==n ? perimeter : col.u;
@@ -817,23 +844,29 @@ void WaterfallMistMesh::build(const std::vector<FreeFallStream> &streams,const M
         const int n=segments+1;
         const auto cols=section(f,tube ? 1 : (loop ? segments : n));
         const double perimeter=loop ? cols.back().u+distance(cols.back().p,cols.front().p) : cols.back().u;
-        const double start=std::max(.15,liquid_fraction(f)-.26)*f.drop;
+        const double start=std::max(.10,liquid_fraction(f)-.28)*f.drop;
         const double width=tube ? 2.*f.radius_m : std::max(f.width,perimeter);
         const double strength=f.strength>0 ? f.strength : intensity(f.flow,f.reference);
-        const double spread=.11*std::sqrt(f.drop)*std::sqrt(std::max(1.,width));
+        // spread 是两翼合计增加的宽度。用共同切向，近壁和闭环保持原断面。
+        const bool open=free_sheet(f);
+        const double spread=open ? std::max(.9*width,.32*std::sqrt(f.drop*std::max(2.,width))+.055*f.drop) :
+            tube ? .22*std::sqrt(f.drop*std::max(1.,width)) : 0.;
+        double tx=cols.back().p.x-cols.front().p.x,tz=cols.back().p.z-cols.front().p.z;
+        normalize(tx,tz);
         for (int i=0;i<=rows;++i) {
             const double t=double(i)/rows;
             const double down=start+t*(f.drop-start);
             const double drift=t*t*std::sqrt(2.*(f.drop-start)/gravity);
+            const double extra=spread*t*(tube ? t : 2.-t);
             for (int j=0;j<n;++j) {
                 const double u=double(j)/segments;
                 const int col_j=tube ? 0 : (loop && j==segments ? 0 : j);
                 const auto &col=cols[col_j];
                 const auto &p=col.p;
                 const auto s=col.path.at(down);
-                const double side=(u-.5)*((tube ? width : 0.)+2.*spread*t*t);
-                const double dx=loop ? (p.x-f.x)*.18*t*t : -p.nz*side;
-                const double dz=loop ? (p.z-f.z)*.18*t*t : p.nx*side;
+                const double side=(u-.5)*((tube ? width : 0.)+extra);
+                const double dx=(tube ? -p.nz : tx)*side;
+                const double dz=(tube ? p.nx : tz)*side;
                 positions.push_back({float(p.x+p.nx*s.out+dx+params.wind_x*drift),
                                      float(p.y-down+f.lift*(1.-t)),
                                      float(p.z+p.nz*s.out+dz+params.wind_z*drift)});

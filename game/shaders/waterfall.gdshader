@@ -9,10 +9,13 @@ render_mode blend_mix, cull_back, depth_draw_never, specular_schlick_ggx;
 
 varying vec3 sheet;
 varying float world_scale;
+varying float wing;
 
 void vertex() {
 	// 顶点处取环相位，使左裙 2 → 0 的共边不会插值穿过整个背壳。
 	sheet = vec3(sin(3.14159265 * CUSTOM0.x), CUSTOM0.yz);
+	// 只有开链的共边尖点同时满足零厚度和环相位过零。闭环与圆射流的 UV 接缝不羽化。
+	wing = UV2.x <= 1e-6 && abs(sheet.x) < 0.001 ? 1.0 : 0.0;
 	VERTEX.y += CUSTOM0.w * (1.0 - smoothstep(0.0, 0.55, CUSTOM0.y));
 	vec3 p = abs((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	world_scale = max(p.x, max(p.y, p.z));
@@ -37,10 +40,12 @@ void fragment() {
 	vec2 footprint = fwidth(strand_uv);
 	float resolved = 1.0 - smoothstep(0.24, 0.87, max(footprint.x, footprint.y));
 	float strands = mix(0.5, wx_value(strand_uv), resolved);
-	float silk = smoothstep(0.17, 0.87, mix(broad, strands, 0.62));
-	float broken = smoothstep(0.15, 5.0 + 3.0 * broad, fall_m);
-	float aeration = mix(0.10 * surge, 0.31 + 0.40 * silk + 0.26 * surge, broken);
-	aeration += 0.16 * smoothstep(6.0, 48.0, fall_m) * (1.0 - 0.55 * silk);
+	float silk = smoothstep(0.23, 0.79, mix(broad, strands, 0.62));
+	// 桥面和翻唇留住上游水色。六米后只让水丝波峰充分卷气，谷间仍透出青绿水体。
+	float clear_air = mix(0.02, 0.22, smoothstep(0.04, 6.0, fall_m));
+	float broken = smoothstep(6.0, 14.0 + 5.0 * broad, fall_m);
+	float crest = 0.79 + 0.13 * surge + 0.07 * smoothstep(14.0, 48.0, fall_m);
+	float aeration = mix(clear_air, mix(0.21 + 0.05 * surge, crest, silk), broken);
 
 	vec3 n = normalize(NORMAL);
 	float ndv = abs(dot(n, VIEW));
@@ -65,8 +70,10 @@ void fragment() {
 	ROUGHNESS = rough;
 	SPECULAR = spec;
 	float coverage = contact * smoothstep(0.0, 0.08, strength);
+	float feather = smoothstep(0.60 + 0.22 * silk, 1.0, wing);
+	coverage *= 1.0 - feather * smoothstep(0.35, 2.0, fall_m) * (1.0 - back);
 	if (end < 0.99) {
-		float fade = smoothstep(end - 0.10 + 0.055 * silk, end + 0.045, sheet.y);
+		float fade = smoothstep(end - 0.055 + 0.04 * silk, end + 0.065, sheet.y);
 		coverage *= 1.0 - fade;
 	}
 	ALPHA = mix(opacity, 1.0, shade) * coverage;

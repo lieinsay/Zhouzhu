@@ -124,7 +124,7 @@ void water_optics_shade(vec2 uv, vec3 vertex_pos, mat4 inv_proj, vec3 n, vec3 v,
 	// 微泡使透射逐渐转为漫散射。薄水丝破碎后仍有柔和泡沫，亮度留给环境照明。
 	float foam = smoothstep(0.28, 1.0, air);
 	transmission *= (1.0 - air) * (1.0 - 0.82 * foam);
-	vec3 bubbles = mix(vec3(0.125, 0.35, 0.38), vec3(0.62, 0.785, 0.81), foam);
+	vec3 bubbles = mix(vec3(0.125, 0.35, 0.38), vec3(0.76, 0.86, 0.89), foam);
 	scatter = mix(scatter, bubbles, air * (2.0 - air));
 	float fresnel = water_fresnel(n, v) * (1.0 - 0.84 * air);
 	roughness = mix(roughness, 0.81, air);

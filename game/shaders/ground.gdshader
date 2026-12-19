@@ -286,9 +286,12 @@ void fragment() {
 	// 垂直岛壁和精细窗外崖面均参与。湿土仅压暗，只有硬岩形成微润薄膜。
 	float spray_wet = cliff_spray(up) * (1.0 - cover);
 	float stone = smoothstep(0.42, 0.91, v_surface.r);
-	base *= 1.0 - spray_wet * mix(0.24, 0.37, stone);
-	rough = mix(rough, mix(max(rough, 0.80), 0.56, stone), spray_wet);
-	spec = mix(spec, mix(0.19, 0.29, stone), spray_wet);
+	base *= 1.0 - spray_wet * mix(0.24, 0.44, stone);
+	if (spray_wet > 0.0) {
+		rough = max(rough, mix(0.80, 0.46, stone));
+		rough = mix(rough, 0.46, spray_wet * stone);
+		spec = mix(spec, mix(0.19, 0.34, stone), spray_wet);
+	}
 	// 晴天时由当前视觉湿润度调制并退净烘焙雨洼，雨天与刚停雨仍正常显现。
 	float puddle_wx = smoothstep(0.18, 0.72, max(wx_wet, wx_misc.z));
 	float puddle_cap = v_hydro.x * puddle_wx;

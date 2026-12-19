@@ -26,16 +26,18 @@ float mist_contact(vec2 uv, float z, mat4 inv_proj) {
 void fragment() {
 	if (veil.z <= 0.0) discard;
 	float soft = mist_contact(SCREEN_UV, VERTEX.z, INV_PROJECTION_MATRIX);
-	float view_fade = smoothstep(0.02, 0.5, abs(dot(normalize(NORMAL), VIEW)));
+	float view_fade = smoothstep(0.0, 0.28, abs(dot(normalize(NORMAL), VIEW)));
 	float plume = wx_value(vec2(UV.x * 0.15, (UV.y - water_time * 13.0) * 0.043));
 	float wisp = wx_value(vec2(UV.x * 0.44 + plume, (UV.y - water_time * 17.0) * 0.096));
 	float density = smoothstep(0.05, 0.92, mix(plume, wisp, 0.36));
-	float sides = smoothstep(0.0, 0.18, min(veil.x, 1.0 - veil.x));
-	float shape = smoothstep(0.0, 0.075, veil.y) * (1.0 - smoothstep(0.46, 1.0, veil.y));
-	float amount = 1.0 - exp(-1.7 * veil.z);
-	float light = 1.0 - 0.62 * wx_misc.y - 0.13 * wx_misc.z;
-	ALBEDO = mix(vec3(0.31, 0.52, 0.57), vec3(0.62, 0.755, 0.78), density) * light;
+	// 在液柱交接区迅速托起。强度和几何提示调节核心浓度，边界才乘覆盖率。
+	float sides = smoothstep(0.0, 0.26 - 0.10 * plume, min(veil.x, 1.0 - veil.x));
+	float shape = smoothstep(0.0, 0.045, veil.y) * (1.0 - smoothstep(0.56, 1.0, veil.y));
+	float amount = smoothstep(0.0, 0.60, veil.z);
+	float core = mix(0.35, 0.62, 0.85 * density + 0.15 * veil.w);
+	float light = (1.0 - 0.60 * wx_misc.y) * (1.0 - 0.07 * wx_misc.z);
+	ALBEDO = mix(vec3(0.66, 0.78, 0.82), vec3(0.90, 0.94, 0.97), density) * light;
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.0;
-	ALPHA = soft * view_fade * sides * shape * amount * (0.64 + 0.36 * veil.w) * (0.15 + 0.46 * density);
+	ALPHA = core * amount * min(soft, view_fade) * sides * shape;
 }

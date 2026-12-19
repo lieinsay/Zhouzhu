@@ -204,6 +204,10 @@ void mouth() {
     }
     check(anchored && gap<1.e-4 && run.flux.flow_m3s==3.5 && run.landing.kind==LandingKind::CloudSea,
           "逐列对照实际贴床三角形，顶缘咬合且流量落点齐备");
+    const size_t bridge=2*(run.lip.size()-1)+3;
+    const auto &tip=mesh.positions.at(bridge);
+    check(std::abs(tip[2]-run.lip[3].z-1.15)<1.e-4 && std::abs(tip[1]-run.lip[3].y+.04)<.001 &&
+          mesh.normals.at(bridge)[1]>.999f,"精细口第二行平伸越过一米岩唇，向上法线与贴床水面衔接");
     check(liquid(mesh) && mesh.uv2s.at(3)[0]>mesh.uv2s.at(1)[0] && mesh.uv2s[3][0]>mesh.uv2s.at(5)[0] &&
           !mesh.uv2s[0][0] && !mesh.uv2s.at(6)[0] && mesh.uvs[6][0]==12 && mesh.uvs.back()[1]>100,
           "U 口端角收薄，中间更深，米制弧长、落距与闭合双壳有效");
@@ -413,6 +417,9 @@ void natural() {
     check(f.kind==StreamKind::CliffMouth && f.reach==0 && f.lip.size()>=4 && f.lip.size()<=16 &&
           f.lip.front().depth_m==0 && f.lip.back().depth_m==0 && depth>0 && coast_error<1.e-4 &&
           f.flux.flow_m3s==8. && liquid(m),"窗外天然口保留沿弧岸采样的变深断面与真实流量");
+    const auto &tip=m.positions.at(2*(f.lip.size()-1)+1);
+    check(std::abs(std::hypot(tip[0]-f.lip[1].x,tip[2]-f.lip[1].z)-.30)<1.e-4,
+          "天然岸线起弯前仅平伸三十厘米");
     std::printf("  natural_columns=%zu depth_m=%.9g coast_error_m=%.9g\n",f.lip.size(),depth,coast_error);
 }
 
@@ -428,6 +435,8 @@ void mist() {
           "只保留达到落差和流量门槛的未实测天然流，不给实测停水挂雾");
     auto high=f;
     high.drop=503.; high.flow=.175; high.measured=true;
+    high.width=4.;
+    high.lip={{0.,-2.,250.,1.,0.,0.,2.},{0.,0.,250.,1.,0.,.4,2.},{0.,2.,250.,1.,0.,0.,2.}};
     std::vector<Waterfall> flows{f,low,high,empty};
     m.build(flows);
     const bool original=m.strips.size()==1 && m.strips[0].stream_index==0;
@@ -435,6 +444,20 @@ void mist() {
     params.min_power_m4s=12.5;
     m.build(flows,params);
     const auto strip=m.strips.at(1);
+    auto stronger=high;
+    stronger.flow=.8;
+    WaterfallMesh thin,strong;
+    thin.build({high});
+    strong.build({stronger});
+    const double end=thin.uv2s.front()[1],start=high.y-m.positions.at(strip.vertex_offset)[1];
+    const auto last_row=thin.positions.size()-4,mid=strip.vertex_offset+(strip.vertex_count/3/2)*3;
+    const double mist_width=m.positions.at(mid+2)[2]-m.positions.at(mid)[2];
+    check(liquid(thin) && end>=.38 && end<strong.uv2s.front()[1] && strong.uv2s.front()[1]<=.50 &&
+          std::abs(start-(end-.28)*high.drop)<.001 && mist_width>=30. && mist_width<=40. &&
+          thin.positions.at(last_row+2)[2]-thin.positions.at(last_row)[2]>high.width,
+          "503 米高崖低流量先破碎，单层雾帘提前重叠并展宽，开链液柱温和外扩");
+    std::printf("  high_cliff_end=%.6f stronger_end=%.6f mist_start_m=%.3f mist_mid_width_m=%.3f\n",
+                end,strong.uv2s.front()[1],start,mist_width);
     const auto before=m.attributes;
     flows[2].flow=flows[2].strength=0.;
     m.update_attributes(flows);
@@ -471,13 +494,17 @@ void mist() {
     water.build(many);
     m.build(many,{3.,1.});
     check(liquid(water) && water.strips.size()==64 && water.strips.back().index_count>water.strips.front().index_count &&
-          water.uv2s.front()[1]<=.85f && water.uv2s.back()[1]>=.55f && water.uv2s.back()[1]<water.uv2s.front()[1],
+          water.uv2s.front()[1]<=.85f && water.uv2s.back()[1]>=.38f && water.uv2s.back()[1]<water.uv2s.front()[1],
           "64 条高崖按宽和落差分配液柱预算，落差越大液态段占比越低");
     check(valid(m,false) && m.strips.size()==64 && m.indices.size()/3<=1600,"64 条单层雾帘全部建网且不超预算");
     std::printf("  stress_streams=64 liquid_triangles=%zu mist_triangles=%zu\n",water.indices.size()/3,m.indices.size()/3);
     m.build(many,{0.,0.,25.,.5,128});
     check(valid(m,false) && m.indices.size()==128*3 && m.strips.size()==64 &&
           m.attributes.front()[3]>0,"极低预算仍给每条达标流带一个可见四边形");
+    many.front().width=2.; // 另压低首条份额，触发 rows == 2。
+    water.build(many);
+    check(liquid(water) && water.strips.at(0).vertex_count==12 && std::abs(water.uvs.at(4)[1]-.04f)<1.e-6f &&
+          water.uvs.at(8)[1]==many.front().drop,"最低两段预算仍保留首行、过唇桥和完整落差");
 }
 } // namespace water_s1a_checks
 
