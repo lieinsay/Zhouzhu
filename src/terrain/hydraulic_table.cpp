@@ -32,6 +32,17 @@ void StorageCurve::add(double y, double area) {
     if (area > 0.0) levels_.push_back({y, area, 0.0});
 }
 
+void StorageCurve::add_profile(double y,double area,const DatumRange &d,double offset) {
+    if (!(area>0.)) return;
+    const double start=d.parameter(y,offset);
+    add(start,area);
+    if (offset==0. || start>=d.flat+d.span) return;
+    // 槽底和岸肩各贡献一条折线，面积的变化可为负，但总右导数始终为正。
+    const double change=area*offset/d.span;
+    levels_.push_back({std::max(start,d.flat),-change,0.});
+    levels_.push_back({d.flat+d.span,change,0.});
+}
+
 void StorageCurve::finish() {
     std::sort(levels_.begin(), levels_.end(), [](const Level &a, const Level &b) { return a.y < b.y; });
     size_t count = 0;
@@ -111,10 +122,50 @@ FaceProperty FaceProfile::at(double stage_m) const {
     }
     // 同断面共享流速与水力半径，按实际过流面积合成 n²，保持平均摩阻坡降。
     if (result.area_m2 > 0.0) {
+        result.perimeter_m=perimeter;
         result.radius_m = result.area_m2 / perimeter;
         result.manning_n = std::sqrt(n2_area / result.area_m2);
     }
     return result;
+}
+
+void FaceProfile::attach(const ZoneDatum *a,const ZoneDatum *b) {
+    if (a) left_=*a;
+    if (b) right_=*b;
+    open_a_=open_b_=std::numeric_limits<double>::infinity();
+    for (auto &band:bands_) {
+        if (a) band.da=a->points[ZoneDatum::index(band.a)].delta;
+        if (b) band.db=b->points[ZoneDatum::index(band.b)].delta;
+        open_a_=std::min(open_a_,left_.parameter(band.sill_m,band.da));
+        open_b_=std::min(open_b_,right_.parameter(band.sill_m,band.db));
+    }
+}
+
+FaceProperty FaceProfile::at(double a,double b) const {
+    const double wa=left_.weight(a),wb=right_.weight(b);
+    FaceProperty p;
+    double n2=0.;
+    for (const auto &band:bands_) {
+        const double ha=a+wa*band.da-band.sill_m,hb=b+wb*band.db-band.sill_m;
+        const double h=std::max(ha,hb);
+        p.perimeter_m+=std::abs(std::max(0.,h)-std::max(0.,h-band.step_m));
+        if (h<=0.) continue;
+        const double area=h*band.width_m;
+        p.wet_a_m2+=std::max(0.,ha)*band.width_m;
+        p.wet_b_m2+=std::max(0.,hb)*band.width_m;
+        p.max_ha=std::max(p.max_ha,ha);
+        p.max_hb=std::max(p.max_hb,hb);
+        p.area_m2+=area;
+        p.width_m+=band.width_m;
+        p.perimeter_m+=band.width_m;
+        p.critical_area+=area*std::sqrt(h);
+        n2+=area*band.n_squared;
+    }
+    if (p.area_m2>0.) {
+        p.radius_m=p.area_m2/p.perimeter_m;
+        p.manning_n=std::sqrt(n2/p.area_m2);
+    }
+    return p;
 }
 
 HydraulicTable::HydraulicTable(const DynamicBedSampler &sampler, Grid grid, JobPool *pool)
@@ -248,6 +299,81 @@ void HydraulicTable::partition(int cell, std::vector<HydraulicZone> &local) {
     }
     macro.storage.finish();
     for (auto &zone : local) zone.storage.finish();
+}
+
+// 斜河在栅格斜穿处常出现厘米级局部洼地。只有低于最低出水鞍点的那部分
+// 真正封闭蓄水。已漫过鞍点的上游坡面按连通片单独持有库存，各片仍走真实面交换。
+void HydraulicTable::split_backwaters(const std::vector<double> &depth) {
+    struct Pond {
+        double spill=std::numeric_limits<double>::infinity(),low=spill,high=-spill;
+        bool edited=false;
+    };
+    std::vector<Pond> ponds(zones_.size());
+    for (const auto &e:links_) for (int id:{e.a,e.b}) if (id>=0)
+        ponds[id].spill=std::min(ponds[id].spill,e.profile.sill());
+    for (int k=0;k<int(sites_.size());++k) {
+        const auto &s=sites_[k];
+        if (s.zone<0) continue;
+        auto &p=ponds[s.zone];
+        p.edited|=s.bed.dam || s.bed.edited;
+        if (depth[k]<=0.) continue;
+        p.low=std::min(p.low,s.bed.bed_y+depth[k]);
+        p.high=std::max(p.high,s.bed.bed_y+depth[k]);
+    }
+    bool changed=false;
+    for (size_t j=0;j<ponds.size();++j) {
+        auto &p=ponds[j];
+        if (p.edited || p.high-p.low<.12 || p.spill>=p.low || p.spill<=zones_[j].storage.floor()) p.spill=-std::numeric_limits<double>::infinity();
+        else changed=true;
+    }
+    if (!changed) return;
+    std::vector<HydraulicZone> zones;
+    std::vector<int> owner(sites_.size(),-1),remap(ponds.size(),-1);
+    for (int c=0;c<int(cells_.size());++c) {
+        auto &cell=cells_[c];
+        const int origin=(c/grid_.columns*width()+c%grid_.columns)*ratio;
+        const auto first=int(zones.size());
+        for (int id=cell.first_zone;id<cell.end_zone;++id) {
+            const double spill=ponds[id].spill;
+            if (spill<zones_[id].storage.floor()) {
+                remap[id]=int(zones.size());
+                zones.push_back(std::move(zones_[id]));
+                continue;
+            }
+            for (int i=0;i<ratio*ratio;++i) {
+                const int seed=origin+i/ratio*width()+i%ratio;
+                if (sites_[seed].zone!=id || owner[seed]>=0) continue;
+                const bool held=sites_[seed].bed.bed_y<spill;
+                const int part=int(zones.size());
+                zones.push_back({c,{}});
+                auto &curve=zones.back().storage;
+                int queue[ratio*ratio]={seed},end=1;
+                owner[seed]=part;
+                for (int head=0;head<end;++head) {
+                    const int k=queue[head];
+                    const auto &s=sites_[k];
+                    const double w=s.section.hi-s.section.lo;
+                    curve.add(s.bed.bed_y,4.*w);
+                    curve.add(s.bed.bed_y+s.section.bank_m,4.*(1.-w));
+                    for (int j:{k-1,k+1,k-width(),k+width()}) {
+                        if (j<0 || j>=int(sites_.size()) || sites_[j].zone!=id || owner[j]>=0 ||
+                            (sites_[j].bed.bed_y<spill)!=held || blocked(sites_[std::min(k,j)].bed,
+                                sites_[std::max(k,j)].bed,std::abs(k-j)==1)) continue;
+                        owner[j]=part;
+                        queue[end++]=j;
+                    }
+                }
+                curve.finish();
+            }
+        }
+        cell.first_zone=first;
+        cell.end_zone=int(zones.size());
+        cell.east={};cell.south={};
+    }
+    for (size_t k=0;k<sites_.size();++k) if (sites_[k].zone>=0) sites_[k].zone=owner[k]>=0?owner[k]:remap[sites_[k].zone];
+    zones_=std::move(zones);
+    links_.clear();
+    build_links();
 }
 
 void HydraulicTable::build_links() {

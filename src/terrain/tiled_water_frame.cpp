@@ -23,6 +23,8 @@ struct MacroFrame::State {
     std::vector<TileKey> order;
     std::vector<double> discharge;
     std::vector<RimOutlet> outlets;
+    std::vector<DrainShaftState> shafts;
+    size_t sloped=0,flat=0;
     std::vector<TileInterface> interfaces;
     std::shared_ptr<const WaterWorks> works;
     MacroBudget audit;
@@ -52,9 +54,13 @@ std::optional<MacroReading> MacroFrame::read(double x,double z) const {
     if (i < 0 || page.zones[i].fine || page.tile->terrain_version() != state->bed->terrain_version()) return {};
     const auto &q = page.zones[i];
     const auto bed = state->overlay->sample_cell(dx*std::floor(x/dx)+dx/2,dx*std::floor(z/dx)+dx/2,dx);
-    const double h = std::max(0.0,q.stage-bed.bed_y);
-    return MacroReading{key,i,page.tile->zones()[i].cell,bed.bed_y,q.stage,h,
-                        h > 0.0 ? q.vx : 0.0,h > 0.0 ? q.vz : 0.0};
+    const auto &zone=page.tile->zones()[i];
+    const double stage=zone.stage(q.stage,page.tile->site_at(x,z));
+    const double h = std::max(0.0,stage-bed.bed_y);
+    const auto *d=zone.datum.get();
+    return MacroReading{key,i,zone.cell,bed.bed_y,stage,h,
+                        h > 0.0 ? q.vx : 0.0,h > 0.0 ? q.vz : 0.0,q.stage,d?d->weight(q.stage):0.,
+                        d?d->points[ZoneDatum::index(page.tile->site_at(x,z))].delta:0.};
 }
 
 const ColumnState &MacroFrame::hydro_columns() const {
@@ -72,6 +78,13 @@ const std::vector<RimOutlet> &MacroFrame::rim_outlets() const {
     return state ? state->outlets : empty;
 }
 
+const std::vector<DrainShaftState> &MacroFrame::drain_shafts() const {
+    static const std::vector<DrainShaftState> empty;
+    return state ? state->shafts : empty;
+}
+size_t MacroFrame::sloped_zones() const {return state?state->sloped:0;}
+size_t MacroFrame::flat_zones() const {return state?state->flat:0;}
+
 const std::vector<swe::State> &MacroFrame::columns() const {
     if (!state) throw std::logic_error("SWE: missing frame");
     return state->cells;
@@ -83,6 +96,8 @@ size_t MacroFrame::resident_bytes() const {
     const auto bytes=[](const auto &v) {return v.capacity()*sizeof(v[0]);};
     size_t total=sizeof(State)+bytes(s.columns.entries)+bytes(s.order)+bytes(s.cells)+bytes(s.fine_discharge)+bytes(s.reference_bed)+
                  bytes(s.discharge)+bytes(s.outlets)+bytes(s.interfaces)+sizeof(DamBedSampler)+sizeof(WaterWorks);
+    total+=bytes(s.shafts);
+    for (const auto &d:s.shafts) total+=bytes(d.wet_rim);
     for (const auto &item:s.pages)
         total+=sizeof(item)+bytes(item.second.zones)+item.second.tile->resident_bytes();
     for (const auto &[id,c]:s.conduits.active)
@@ -110,14 +125,18 @@ MacroFrame TiledMacroWater::capture_frame(bool include_bed) const {
     s->overlay_hydro=d.cache.terrain().overlay;
     s->correction = d.correction;
     s->outlets = d.outlets;
+    for (const auto &shaft:d.drains)
+        s->shafts.push_back(shaft.fine<0 ? shaft.geometry.state : d.patch->solver->shafts_[shaft.fine].state);
     s->interfaces = d.interfaces;
     for (const auto &[key,b] : d.blocks) {
         auto &page = s->pages[key];
         page.tile = d.cache.share(key);
         page.zones.reserve(b.zones.size());
-        for (const auto &z : b.zones)
+        for (const auto &z : b.zones) {
+            if (!z.fine) ++(z.bed->datum?s->sloped:s->flat);
             page.zones.push_back({z.volume,z.level.stage_m,z.velocity.vx(),z.velocity.vz(),
                                   z.signal_m,z.distance_m,z.fine,z.awake,z.opened,z.evolved});
+        }
     }
     s->discharge.reserve(d.faces.size());
     for (const auto &f : d.faces) s->discharge.push_back(f.q);
@@ -167,7 +186,7 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
         // 在途推进可能刚接管新地块。清掉未验收的连接，按原顺序复用不可变的缓存表。
         d.patch.reset();
         for (const auto &[key,page]:s.pages) {
-            if (!d.cache.find(key) && !s.reference_bed.empty()) d.cache.adopt(key,page.tile);
+            if (!d.cache.find(key) && (d.order.empty() || !s.reference_bed.empty())) d.cache.adopt(key,page.tile);
             else {
                 d.cache.load(key);
                 d.cache.replace(key,page.tile);
@@ -206,9 +225,16 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     d.conduits.restore(s.conduits);
     d.correction = s.correction;
     d.interfaces.clear();
+    const auto restore_works=[&]() {
+        d.distribute_works();
+        for (auto &shaft:d.drains) for (const auto &saved:s.shafts) if (shaft.geometry.state.id==saved.id) {
+            if (shaft.fine<0) shaft.geometry.state=saved;
+            else d.patch->solver->shafts_[shaft.fine].state=saved;
+        }
+    };
     if (s.cells.empty()) {
         d.patch.reset();
-        d.distribute_works();
+        restore_works();
         return;
     }
     if (!d.patch || d.patch->grid.west_m != s.grid.west_m || d.patch->grid.north_m != s.grid.north_m) {
@@ -233,7 +259,7 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     p.hydro = s.hydro;
     p.artificial = s.artificial;
     p.roundoff = s.roundoff;
-    d.distribute_works();
+    restore_works();
 }
 
 std::vector<TileKey> MacroFrame::keys() const { return state ? state->order : std::vector<TileKey>{}; }
@@ -429,6 +455,7 @@ void TiledMacroWater::import_state(const DynamicWaterState &s,const WaterIdentit
                 accumulate_volume(v,err,dx*dx*solver.sections_[i].stored_depth(h));
             }
             solver.audit_.initial_m3=solver.audit_.current_m3=v;
+            if (!d.drains.empty()) d.rebuild_drains();
             d.reconcile(v);
         }
     }

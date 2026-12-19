@@ -1,6 +1,7 @@
 #pragma once
 
 #include "dynamic_bed_sampler.h"
+#include "drain_shaft.h"
 
 #include <array>
 #include <cstddef>
@@ -122,6 +123,7 @@ public:
     // 上一接受步的东面、南面平均体积流量 (m³/s)，正号指向 +X、+Z。
     struct Discharge { double east = 0.0, south = 0.0; };
     const std::vector<Discharge> &discharges() const { return discharges_; }
+    const auto &drain_shafts() const {return shafts_;}
 
 private:
     friend class MacroWater; // 宏步回滚仅保存已发布的水柱、面通量与审计账
@@ -149,6 +151,11 @@ private:
     std::vector<Discharge> discharges_, stage_faces_;
     struct Line { double speed, escaped; };
     std::vector<Line> lines_;
+    std::vector<DrainShaft> shafts_;
+    std::vector<std::array<int,4>> shaft_at_;
+    void index_shafts();
+    void build_shafts();
+    void limit_shafts(const std::vector<State> &field,int stage);
     Audit audit_;
 
     void distribute(const std::vector<Source> &sources);

@@ -151,7 +151,7 @@ void TiledMacroWater::sleep() {
     if (!domain_->patch) throw std::logic_error("SWE: no fine patch");
     wake();
     domain_->return_water();
-    domain_->memory.remember(*domain_->patch);
+    domain_->memory.remember(*domain_->patch,domain_->audit.elapsed_s);
     domain_->patch.reset();
     domain_->distribute_works();
 }
@@ -177,8 +177,8 @@ void TiledMacroWater::Domain::activate(double west,double north) {
     p->solver = std::make_unique<Solver>(p->grid,works->dams.empty()?*terrain.bed:overlay);
     assign_sites(*p);
     expand(*p);
-    // 先读取目标窗口，避免满四槽时先把正要回访的最老窗口挤掉。
-    if (patch) memory.remember(*patch);
+    // 先读取目标窗口，避免满槽时先把正要回访的最老窗口挤掉。
+    if (patch) memory.remember(*patch,audit.elapsed_s);
     p->natural_y.reserve(n*n);
     p->land.reserve(n*n);
     for (const auto &bed : p->solver->bed()) {
@@ -329,36 +329,47 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
     for (const auto &inside : interior) faces[inside.face].trial = 0.0;
     for (auto &rim : rims) rim.volume = 0.0;
     std::vector<double> accepted(interfaces.size());
+    std::vector<double> cross(interfaces.size());
     double remaining = dt;
     while (remaining > 0.0) {
         for (auto *z : neighbors) {
             z->stage = z->bed->storage.level(z->available).stage_m;
             z->wet_area = 0.0;
         }
+        std::fill(cross.begin(),cross.end(),0.);
         for (auto &c : contacts) {
-            const auto &profile = faces[interfaces[c.iface].exchange.link].link->profile;
+            const auto &r=interfaces[c.iface].exchange;
+            const auto &profile = faces[r.link].link->profile;
             auto &ghost = *c.port;
             auto &z = *c.outer;
-            const double h = std::max(0.0,z.stage-ghost.bed.bed_y);
-            const auto &inside = solver->cells()[c.inside];
-            // A3 的零梯度速度外推；水头与可用量始终由宏观供方给出。
-            ghost.state = inside.h > 0.0 ? State{h,h*(inside.hu/inside.h),h*(inside.hv/inside.h)} : State{h};
+            const double stage=profile.local(r.fine_on_positive_side,profile.bands()[c.begin],z.stage);
+            ghost.state={std::max(0.,stage-ghost.bed.bed_y)};
             c.area = 0.0;
             for (size_t i = c.begin; i < c.end; ++i) {
                 const auto &band = profile.bands()[i];
-                c.area += band.width_m*std::max(0.0,z.stage-band.sill_m);
+                c.area += band.width_m*std::max(0.0,stage-band.sill_m);
             }
             z.wet_area += c.area;
+            cross[c.iface]+=c.area;
         }
         for (const auto &c : contacts) {
             const auto &r = interfaces[c.iface].exchange;
             const auto &f = faces[r.link];
+            auto &ghost=c.port->state;
+            if (c.area>0. && ghost.h>0.) {
+                const double cap=2.*std::sqrt(gravity*ghost.h);
+                const double raw=f.q/cross[c.iface];
+                // 常规流速保留 Q/A，浅水极限平滑收敛到两倍重力波速。
+                const double velocity=raw*cap/std::sqrt(std::hypot(raw*raw,cap*cap));
+                (f.link->along_x?ghost.hu:ghost.hv)=ghost.h*velocity;
+            }
             const double mobile = c.outer->available-(r.fine_on_positive_side ? f.held_a : f.held_b);
             c.port->max_in_m3s = c.area > 0.0 && mobile > 0.0 ?
                 (0.9*mobile/remaining)*(c.area/c.outer->wet_area) : 0.0;
         }
         double injected = 0.0;
         const double sub = forcing.step(*solver,next.elapsed_s+(dt-remaining),remaining,sources,&pool,injected,&boundary);
+        for (auto &d:solver->shafts_) d.integrated_scale+=sub*.5*(d.first_scale+d.scale);
         if (gauge.edge>=0) {
             double q=0.;
             for (int j=gauge.begin;j<gauge.end;++j)
@@ -464,8 +475,11 @@ double TiledMacroWater::seam_difference() const {
     for (auto &c : domain_->patch->contacts) {
         const auto &f = *fine();
         const double h = f.cells()[c.inside].h;
-        if (h <= 0.0 || c.outer->level.stage_m <= c.port->bed.bed_y) continue;
-        maximum = std::max(maximum,std::abs(f.bed()[c.inside].bed_y+h-c.outer->level.stage_m));
+        const auto &r=domain_->interfaces[c.iface].exchange;
+        const auto &profile=domain_->faces[r.link].link->profile;
+        const double stage=profile.local(r.fine_on_positive_side,profile.bands()[c.begin],c.outer->level.stage_m);
+        if (h <= 0.0 || stage<=c.port->bed.bed_y) continue;
+        maximum = std::max(maximum,std::abs(f.bed()[c.inside].bed_y+h-stage));
     }
     return maximum;
 }

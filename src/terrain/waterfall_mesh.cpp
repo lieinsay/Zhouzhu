@@ -484,7 +484,37 @@ void WaterfallFlow::update(int island,const std::vector<RimOutlet> &outlets,
     const double dt=std::max(0.,time-last_s);
     const bool rewind=time<last_s;
     last_s=time;
-    if (!rewind && dt==0) return;
+    // 由同一接受步的孔口解直接发布射流，不再把同一笔通量挂到孔壁。
+    const auto covered=[&](double x,double z) {
+        if (fine) for (const auto &s:fine->drain_shafts) if (s.regime!=DrainRegime::FreeFallShaft)
+            for (const auto &p:s.wet_rim)
+                if ((p.x+p.nx==x && p.z+p.nz==z) || (p.x==x && p.z==z)) return true;
+        return false;
+    };
+    const auto obsolete=[&](const Waterfall &f) {
+        if (f.island!=island) return false;
+        return f.shaft_jet || (f.kind==StreamKind::RimSpill && std::any_of(f.lip.begin(),f.lip.end(),
+            [&](const auto &p){return covered(p.x,p.z);}));
+    };
+    falls.erase(std::remove_if(falls.begin(),falls.end(),obsolete),falls.end());
+    spills.erase(std::remove_if(spills.begin(),spills.end(),[&](const auto &s){return obsolete(s.fall);}),spills.end());
+    const auto jets=[&]() {
+        if (!fine) return;
+        for (const auto &s:fine->drain_shafts) {
+            if (s.regime==DrainRegime::FreeFallShaft || !(s.flow_m3s>0.)) continue;
+            Waterfall f;
+            f.kind=StreamKind::CircularJet;
+            f.island=island; f.measured=f.shaft_jet=true; f.shaft_id=s.id;
+            f.x=s.x; f.z=s.z; f.y=s.bed_y;
+            f.radius_m=s.jet_radius_m; f.width=2.*f.radius_m; f.speed=s.jet_speed_m_s;
+            f.flow=f.reference=s.flow_m3s; f.strength=intensity(f.flow,f.reference);
+            if (body) f.drop=cliff_drop_from_body(*body,f.x,f.z,0.,0.,f.y,f.width,false);
+            f.landing={LandingKind::CloudSea,f.x,f.y-fall_height(f),f.z};
+            summarize(f);
+            falls.push_back(std::move(f));
+        }
+    };
+    if (!rewind && dt==0) {jets();return;}
     if (rewind) spills.clear();
     const double blend=rewind ? 1. : -std::expm1(-dt/.35);
     for (auto &f:falls) if (f.island==island) {
@@ -499,6 +529,7 @@ void WaterfallFlow::update(int island,const std::vector<RimOutlet> &outlets,
     std::map<int,std::vector<Face>> groups;
     for (const auto &o:outlets) {
         if (!(o.flow_m3s>0.) || !std::isfinite(o.flow_m3s)) continue;
+        if (covered(o.x,o.z)) continue;
         int owner=unclaimed;
         double best=1.e30;
         for (int i=0;i<int(falls.size());++i) {
@@ -598,6 +629,7 @@ void WaterfallFlow::update(int island,const std::vector<RimOutlet> &outlets,
     falls.erase(std::remove_if(falls.begin(),falls.end(),[](const Waterfall &f){
         return f.reach<0 && f.strength==0 && f.flow==0;
     }),falls.end());
+    jets();
 }
 
 namespace {

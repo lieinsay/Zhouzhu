@@ -147,7 +147,11 @@ void descend(const isl::IslandBody3D &body, double x, double z, double inside,
 } // namespace
 
 ResolvedColumn resolve(const isl::IslandBody3D &body, const MacroTerrainEdits *edits, double x, double z) {
-    const auto sf = body.sample_surface(x, z);
+    return resolve(body,edits,x,z,body.sample_surface(x,z));
+}
+
+ResolvedColumn resolve(const isl::IslandBody3D &body,const MacroTerrainEdits *edits,double x,double z,
+                       const isl::ContinuousSurfaceSample &sf) {
     auto col = candidate(sf, edits, x, z);
     if (!sf.land) return col;
     if (!col.edited) {

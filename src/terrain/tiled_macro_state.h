@@ -42,13 +42,14 @@ struct Zone {
     double signal_m = 0.0, distance_m = 0.0;
     double available = 0.0, wet_area = 0.0, stage = 0.0;
     double supply = 0.0, pump = 0.0;
-    double stiffness = 0.0, demand = 0.0, scale = 1.0, next = 0.0;
+    double stiffness = 0.0, demand = 0.0, scale = 1.0, next = 0.0, net_flow=0.;
 };
 
 struct Block {
     const MacroTile *tile;
     std::vector<Zone> zones;
     std::array<double,4> sills;
+    std::bitset<4> connected;
     std::bitset<cells*cells> owned_by_fine;
     explicit Block(const MacroTile &t) : tile(&t) {
         zones.reserve(t.zones().size());
@@ -64,7 +65,7 @@ struct Face {
     double q = 0.0;
     double held_a = 0.0, held_b = 0.0; // 槛下不可用库存
     size_t outlet = 0;
-    bool listed = false;
+    bool listed = false, shaft = false;
     FaceProperty p;
     double trial = 0.0, head = 0.0;
 };
@@ -78,14 +79,15 @@ struct Totals {
 struct WindowMemory {
     struct Column { float head, vx, vz; };
     struct Slot {
-        double west=0, north=0;
+        double west=0, north=0, time=0;
         uint64_t stamp=0, written=0;
         std::unique_ptr<Column[]> data;
     };
-    std::array<Slot,4> slots;
+    std::array<Slot,16> slots;
+    size_t capacity=16;
     uint64_t clock=0;
-    void remember(const TiledPatch &patch);
-    const Column *lookup(double west,double north);
+    void remember(const TiledPatch &patch,double time);
+    const Column *lookup(double west,double north,double &saved_time);
 };
 } // namespace tiled
 
@@ -179,6 +181,18 @@ struct TiledMacroWater::Domain {
     std::vector<Face *> wet_faces; // 仅单步内有效，接纳新块后重新收集
     std::vector<RimOutlet> outlets;
     std::vector<TileInterface> interfaces;
+    struct Drain {
+        struct Band {size_t face,outlet;};
+        DrainShaft geometry;
+        std::vector<Band> bands;
+        int fine=-1;
+    };
+    std::vector<Drain> drains;
+    std::set<TileKey> shaft_tiles;
+    bool drains_dirty=false;
+    void rebuild_drains();
+    void prepare_drains(double dt);
+    void settle_drains(double dt,MacroBudget &next,Totals &sums);
 
     Domain(MacroTerrain t,JobPool &p,size_t bytes,double seconds,unsigned limit)
         : cache(std::move(t),p,bytes,limit),pool(p),horizon(seconds) {

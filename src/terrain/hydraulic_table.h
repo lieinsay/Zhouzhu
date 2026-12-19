@@ -2,10 +2,31 @@
 
 #include "shallow_water.h"
 #include <limits>
+#include <memory>
 
 namespace swe {
 
-// 每层由若干同高的水平面积组成。拐点之间 V 为严格递增线段。
+// 折叠水位参数与真实水面之间可逆。静水区不分配任何逐格偏移。
+struct DatumRange {
+    double flat=0.,span=0.;
+    double weight(double eta) const {
+        if (span==0. || eta>=flat+span) return 0.;
+        return eta<=flat ? 1. : 1.-(eta-flat)/span;
+    }
+    double parameter(double y,double delta) const {
+        if (span==0. || y>=flat+span) return y;
+        if (y<=flat+delta) return y-delta;
+        return flat+(y-flat-delta)/(1.-delta/span);
+    }
+};
+
+struct ZoneDatum : DatumRange {
+    struct Point { float delta=0; int16_t tx=0,tz=0; };
+    std::array<Point,256> points{};
+    static int index(int site,int width=256) {return (site/width%16)*16+site%16;}
+};
+
+// 每层记录累积有效面积。拐点之间 V 为严格递增线段。
 class StorageCurve {
 public:
     double volume(double stage_m) const;
@@ -17,14 +38,19 @@ public:
 
 private:
     friend class HydraulicTable;
+    friend class MacroTile;
     struct Level { double y, area, volume; };
     std::vector<Level> levels_;
     void add(double y, double area);
     void finish();
+    void add_profile(double y,double area,const DatumRange &range,double offset);
 };
 
 struct FaceProperty {
     double area_m2 = 0.0, width_m = 0.0, radius_m = 0.0, manning_n = 0.0;
+    double perimeter_m=0.,critical_area=0.;
+    double wet_a_m2=0.,wet_b_m2=0.;
+    double max_ha=0.,max_hb=0.;
 };
 
 struct HydraulicSite;
@@ -35,9 +61,17 @@ public:
         int a, b; // 两侧 2 m 单元的全域编号，域外为 -1
         double sill_m, width_m, n_squared;
         double step_m; // 本条带与前一相邻条带之间的竖直床阶
+        float da=0.,db=0.;
     };
     double sill() const { return sill_; }
     FaceProperty at(double stage_m) const;
+    FaceProperty at(double left,double right) const;
+    void attach(const ZoneDatum *left,const ZoneDatum *right);
+    double opening(bool left) const {return left?open_a_:open_b_;}
+    bool profiled() const {return left_.span>0 || right_.span>0;}
+    double local(bool left,const Band &band,double eta) const {
+        return eta+(left?left_.weight(eta)*band.da:right_.weight(eta)*band.db);
+    }
     const std::vector<Band> &bands() const { return bands_; }
     // 整表、跨块接缝及岛缘共用相同的阻水、槽肩切分和底质合成。
     void connect(const HydraulicSite &left, const HydraulicSite &right, bool along_x,
@@ -46,6 +80,8 @@ public:
 private:
     friend class HydraulicTable;
     double sill_ = std::numeric_limits<double>::infinity();
+    double open_a_=0.,open_b_=0.;
+    DatumRange left_,right_;
     std::vector<Band> bands_;
     void append(Band band, int stride);
 };
@@ -101,6 +137,8 @@ public:
     size_t resident_bytes() const; // 对象及所有持有的 vector 容量，排除分配器和共享岛体
 
 private:
+    friend class MacroTile;
+    void split_backwaters(const std::vector<double> &depth);
     Grid grid_;
     uint64_t version_;
     SamplingStats stats_;

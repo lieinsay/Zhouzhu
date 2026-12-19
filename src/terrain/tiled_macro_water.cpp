@@ -1,5 +1,6 @@
 #include "tiled_macro_state.h"
 #include "macro_flow.h"
+#include "swe_parallel.h"
 #include "skyisle/island/hydro_input.hpp"
 
 #include <algorithm>
@@ -9,6 +10,15 @@
 
 namespace swe {
 using namespace tiled;
+namespace {
+// 大域只并行无共享写的逐面/逐区计算。邻接、供方限额及水账归约仍按稳定键序。
+template<class T,class F>
+void independent(JobPool &pool,const std::vector<T *> &items,F visit) {
+    parallel_ranges(items.size()>=8192?&pool:nullptr,int(items.size()),[&](int first,int end) {
+        for (int i=first;i<end;++i) visit(*items[i]);
+    });
+}
+}
 
 double MacroBudget::residual_m3() const {
     return std::abs((initial_m3+hydro_supply_m3+artificial_in_m3+conduit.initial_m3)-
@@ -18,8 +28,8 @@ double MacroBudget::residual_m3() const {
 void TiledMacroWater::Domain::connect(Block &left,Block &right,const std::vector<HydraulicLink> &links) {
     for (const auto &e : links) {
         Face f{&e,e.a < 0 ? nullptr : &left.zones[e.a],e.b < 0 ? nullptr : &right.zones[e.b]};
-        if (f.a) f.held_a = f.a->bed->storage.volume(e.profile.sill());
-        if (f.b) f.held_b = f.b->bed->storage.volume(e.profile.sill());
+        if (f.a) f.held_a = f.a->bed->storage.volume(e.profile.opening(true));
+        if (f.b) f.held_b = f.b->bed->storage.volume(e.profile.opening(false));
         if (!f.a || !f.b) {
             const auto &grid = left.tile->grid();
             f.outlet = outlets.size();
@@ -44,6 +54,14 @@ void TiledMacroWater::Domain::connect(Block &left,Block &right,const std::vector
 void TiledMacroWater::Domain::load(TileKey key) {
     if (blocks.count(key)) return;
     const MacroTile &tile = cache.load(key);
+    for (const int k:tile.holes()) {
+        const double x=key.west()+dx*(k%n+.5),z=key.north()+dx*(k/n+.5);
+        for (int sign:{-1,1}) {
+            shaft_tiles.insert(TileKey::at(x+sign*dx,z));
+            shaft_tiles.insert(TileKey::at(x,z+sign*dx));
+        }
+    }
+    drains_dirty|=shaft_tiles.count(key)>0;
     auto &block = blocks.try_emplace(key,tile).first->second;
     order.push_back(key);
     conduits.visit(key);
@@ -64,6 +82,8 @@ void TiledMacroWater::Domain::load(TileKey key) {
         const bool first = s == Side::east || s == Side::south;
         auto &l = first ? block : it->second;
         auto &r = first ? it->second : block;
+        l.connected.set(size_t(x?Side::east:Side::south));
+        r.connected.set(size_t(x?Side::west:Side::north));
         auto &links = seams[{first ? key : other,x}];
         links = l.tile->stitch(*r.tile,x);
         connect(l,r,links);
@@ -100,11 +120,14 @@ MacroStep TiledMacroWater::Domain::prepare(const std::vector<WaterPoint> &points
     for (;;) {
         // 新接管页本身可能命中另一条管道。缺任何一端时不推进、不扣库存。
         for (auto k:conduits.required()) if (!blocks.count(k)) required.insert(k);
-        for (const auto &[key,b] : blocks) for (const auto &f : b.tile->fronts()) {
-            const auto &zone = b.zones[f.zone];
-            if (zone.awake && !zone.fine && zone.volume > 0.0 && zone.level.stage_m > f.sill_m) {
-                const auto other = neighbor(key,f.side);
-                if (!blocks.count(other)) required.insert(other);
+        for (auto k:shaft_tiles) if (!blocks.count(k)) required.insert(k);
+        for (const auto &[key,b] : blocks) {
+            if (b.connected.all()) continue;
+            for (const auto &f : b.tile->fronts()) {
+                if (b.connected[size_t(f.side)]) continue;
+                const auto &zone = b.zones[f.zone];
+                if (zone.awake && !zone.fine && zone.volume > 0.0 && zone.level.stage_m > f.sill_m)
+                    required.insert(neighbor(key,f.side));
             }
         }
         for (auto k : required) {
@@ -120,17 +143,17 @@ MacroStep TiledMacroWater::Domain::prepare(const std::vector<WaterPoint> &points
         required.clear(); // 新块的天然库存可能刚好也压在另一条陆地边上
     }
     result.waiting_for_tiles = !result.missing.empty();
+    if (!result.waiting_for_tiles && drains_dirty) rebuild_drains();
     if (result.waiting_for_tiles) ++audit.waiting_steps;
     return result;
 }
 
 void TiledMacroWater::Domain::sources(const std::vector<WaterPoint> &points,
                                       const std::vector<WaterRegion> &regions) {
-    for (auto *zone : active) {
-        auto &z = *zone;
-        z.stiffness = z.demand = z.supply = z.pump = 0.0;
+    independent(pool,active,[](Zone &z) {
+        z.net_flow=z.stiffness = z.demand = z.supply = z.pump = 0.0;
         z.next = z.volume;
-    }
+    });
     if (patch) patch->sources.resize(patch->natural_count);
     auto add = [&](Zone &z,double q) {
         if (!z.awake) seed(z);
@@ -213,20 +236,28 @@ double TiledMacroWater::Domain::advance(double limit) {
         throw std::domain_error("SWE: non-finite tiled state");
     };
     wet_faces.clear();
+    for (const auto &d:drains) for (const auto &b:d.bands) faces[b.face].trial=0.;
     for (auto i : watched) {
         auto &f = faces[i];
         if ((f.a && f.a->fine) || (f.b && f.b->fine)) continue;
-        const auto &e = *f.link;
-        const double head = !f.a ? f.b->level.stage_m : !f.b ? f.a->level.stage_m :
-                            std::max(f.a->level.stage_m,f.b->level.stage_m);
         // 上一步有流量的面也要结清，包含外排由湿变干时的逐出口归零。
-        if (head <= e.profile.sill() && f.q == 0.0) continue;
+        if (f.q==0. && (!f.a || f.a->volume<=f.held_a) && (!f.b || f.b->volume<=f.held_b)) continue;
         wet_faces.push_back(&f);
-        f.head = head;
-        f.p = e.profile.at(head);
+    }
+    independent(pool,wet_faces,[](Face &f) {
+        const auto &e=*f.link;
+        const double dry=-std::numeric_limits<double>::infinity();
+        f.p = e.profile.at(f.a && f.a->volume>0 ? f.a->level.stage_m : dry,
+                           f.b && f.b->volume>0 ? f.b->level.stage_m : dry);
+        f.head=f.a?f.a->level.stage_m:f.b->level.stage_m;
         f.trial = 0.0;
+    });
+    for (auto *face:wet_faces) {
+        auto &f=*face;
         if (f.p.area_m2 == 0.0) continue;
-        const double stiffness = gravity*f.p.area_m2/e.distance_m;
+        const double stiffness = gravity*f.p.area_m2/f.link->distance_m;
+        if (f.a) f.a->net_flow-=f.q;
+        if (f.b) f.b->net_flow+=f.q;
         for (auto *z : {f.a,f.b}) if (z) {
             include(*z);
             z->stiffness += stiffness;
@@ -251,23 +282,49 @@ double TiledMacroWater::Domain::advance(double limit) {
     prefetch(dt);
 
     // 所有内部面与共享面都只产生一次候选体积。同一供方的全部面合并排空限额。
-    for (auto face : wet_faces) {
-        auto &f = *face;
-        if (f.p.area_m2 == 0.0) continue;
+    independent(pool,wet_faces,[dt](Face &f) {
+        if (f.p.area_m2 == 0.0) return;
         const auto &e = *f.link;
-        const double q = macro_flux(e,f.p,f.a ? f.a->level.stage_m : 0.0,f.b ? f.b->level.stage_m : 0.0,
+        // 对相通的湿区，用已接受通量的散度预估半步压力。均匀流散度为零；
+        // 顶托水域的长波随时间衰减，不会在低速 Manning 摩阻下反复来回振荡。
+        const bool coupled=f.a && f.b && f.a->volume>f.held_a && f.b->volume>f.held_b;
+        const auto pressure=[&](const Zone *z) {
+            if (!z) return 0.;
+            return z->level.stage_m+(coupled?.5*dt*(z->net_flow+z->supply-z->pump)/z->level.surface_m2:0.);
+        };
+        const double q = macro_flux(e,f.p,pressure(f.a),pressure(f.b),
                                     f.q,dt,gravity);
-        if (!std::isfinite(q)) invalid();
+        if (!std::isfinite(q)) {f.trial=q;return;}
         Zone *donor = q > 0.0 ? f.a : f.b;
-        if (!donor || donor->level.stage_m <= e.profile.sill()) continue;
+        if (!donor || donor->level.stage_m <= e.profile.opening(q>0.)) return;
         const double mobile = donor->volume - (q > 0.0 ? f.held_a : f.held_b);
-        if (mobile <= 0.0) continue;
-        const double amount = std::min(std::abs(q)*dt,mobile);
+        if (mobile <= 0.0) return;
+        double rate=std::abs(q);
+        // 斜槽尾段受回水顶托时，不可按下游宽水面把上游一整段槽水抽空。
+        // 只有面流速和整段排空速度都超过供侧可达波前才限流。斜穿狭口仅有
+        // 少量接触湿带时，不把局部断面当成整段平均断面。水平库仍由原水头控制。
+        const double wet=q>0.?f.p.wet_a_m2:f.p.wet_b_m2;
+        // 亚临界段两侧特征均可越面，原局部惯性压差负责回水。
+        // 只有整个断面超临界时，才需要排除收侧水柱对顺坡出流的虚假贡献。
+        const double wave2=gravity*std::max(f.p.max_ha,f.p.max_hb);
+        if (f.a && f.b && donor->bed->datum && wet<f.p.area_m2 &&
+                rate*rate>wave2*f.p.area_m2*f.p.area_m2) {
+            const auto *receiver=q>0.?f.b:f.a;
+            const double drop=std::max(0.,donor->level.stage_m-std::max(e.profile.opening(q<0.),receiver->level.stage_m));
+            const double u=f.q/f.p.area_m2;
+            const double speed=std::sqrt(u*u+2.*gravity*drop)+2.*std::sqrt(gravity*(q>0.?f.p.max_ha:f.p.max_hb));
+            rate=std::min(rate,std::max(wet,mobile/e.distance_m)*speed);
+        }
+        const double amount = std::min(rate*dt,mobile);
         f.trial = std::copysign(amount,q);
-        donor->demand += amount;
+    });
+    for (auto *f:wet_faces) if (f->trial!=0.) {
+        if (!std::isfinite(f->trial)) invalid();
+        (f->trial>0.?f->a:f->b)->demand+=std::abs(f->trial);
     }
-    for (auto *z : active)
-        z->scale = z->demand > 0.0 ? std::min(1.0,0.9*z->volume/z->demand) : 1.0;
+    independent(pool,active,[](Zone &z) {
+        z.scale = z.demand > 0.0 ? std::min(1.0,0.9*z.volume/z.demand) : 1.0;
+    });
 
     auto next = audit;
     auto sums = correction;
@@ -280,6 +337,7 @@ double TiledMacroWater::Domain::advance(double limit) {
         if (!f.a || !f.b) accumulate_volume(next.rim_outflow_m3,sums.rim,std::abs(f.trial));
     }
 
+    if (!drains.empty()) prepare_drains(dt);
     // A0 各格共享日内积分核。径流按有效面积，湖雨按湖面交集，均只取接受的半开时间段。
     double runoff = 0.0, rain = 0.0;
     std::optional<ColumnState> trial;
@@ -324,6 +382,7 @@ double TiledMacroWater::Domain::advance(double limit) {
         accumulate_volume(next.pumped_m3,sums.pump,pump);
     }
     if (patch) patch->subcycle(dt,pool,cache.terrain(),faces,interfaces,outlets,next,sums,local_flux,distributed);
+    if (!drains.empty()) settle_drains(dt,next,sums);
     if (trial && std::abs(supplied-distributed)>1.e-10*std::max(1.,supplied))
         throw std::domain_error("B1 incomplete or duplicate surface transfer");
     if (!conduits.state.active.empty()) exchange_conduits(dt,next);
@@ -375,9 +434,10 @@ void TiledMacroWater::Domain::exchange_conduits(double dt,MacroBudget &next) {
         }
         const auto center=[](double v){return dx*(std::floor(v/dx)+.5);};
         const double bottom=bed.sample_cell(center(p.x),center(p.z),dx).bed_y;
-        const double stage=z.bed->storage.level(z.next).stage_m;
+        const int site=blocks.at(z.key).tile->site_at(p.x,p.z);
+        const double stage=z.bed->stage(z.bed->storage.level(z.next).stage_m,site);
         return SurfacePort{bottom,std::max(stage,bottom),
-            std::max(0.,z.next-z.bed->storage.volume(std::max(invert,bottom)))/count};
+            std::max(0.,z.next-z.bed->storage.volume(z.bed->parameter(std::max(invert,bottom),site)))/count};
     };
     const auto write=[&](const ConduitPortal &p,double volume) {
         auto &z=owner(p);
@@ -402,31 +462,31 @@ void TiledMacroWater::Domain::exchange_conduits(double dt,MacroBudget &next) {
 }
 
 void TiledMacroWater::Domain::commit(double dt,MacroBudget next,Totals sums) {
-    for (auto *zone : active) {
-        auto &z = *zone;
-        if (z.fine) continue;
-        if (z.awake && z.next > 0.0 && !z.opened) open(z);
-        z.evolved |= z.volume != z.next;
-        z.volume = z.next;
+    for (auto *z:active) if (!z->fine && z->awake && z->next>0. && !z->opened) open(*z);
+    independent(pool,active,[](Zone &z) {
+        if (z.fine) return;
         z.velocity = {};
-        if (z.volume > 0.0 || z.level.stage_m != z.bed->storage.floor()) z.level = z.bed->storage.level(z.volume);
-    }
+        if (z.volume==z.next) return;
+        z.evolved=true;
+        z.volume=z.next;
+        z.level=z.bed->storage.level(z.volume);
+    });
     for (auto face : wet_faces) {
         auto &f = *face;
         const auto &e = *f.link;
         f.q = f.trial/dt;
         if (f.q != 0.0 && sparse) for (auto *z : {f.a,f.b}) if (z && !z->awake)
             z->distance_m = z->distance_m > 0.0 ? std::min(z->distance_m,e.distance_m) : e.distance_m;
-        for (auto z : {f.a,f.b}) if (z && z->level.stage_m > e.profile.sill())
+        for (auto z : {f.a,f.b}) if (z && z->level.stage_m > e.profile.opening(z==f.a))
             z->velocity.add(e.along_x,f.q,f.p.area_m2);
         if (f.a && f.b) continue;
-        // 同一水力断面的条带共享法向流速，用实际淹没面积分解已限流的外排。
+        // 用各带临界出流的占比分解已限流的外排。
         size_t k = f.outlet;
         const double head = f.head;
         for (const auto &band : e.profile.bands()) {
             auto &o = outlets[k++];
-            const double area = band.width_m*std::max(0.0,head-band.sill_m);
-            o.flow_m3s = f.p.area_m2 > 0.0 ? std::abs(f.q)*area/f.p.area_m2 : 0.0;
+            const double h=std::max(0.,e.profile.local(f.a!=nullptr,band,head)-band.sill_m);
+            if (!f.shaft) o.flow_m3s = f.p.critical_area>0. ? std::abs(f.q)*band.width_m*h*std::sqrt(h)/f.p.critical_area : 0.;
             o.volume_m3 += o.flow_m3s*dt;
         }
     }
@@ -434,8 +494,10 @@ void TiledMacroWater::Domain::commit(double dt,MacroBudget next,Totals sums) {
         auto &f = faces[r.exchange.link];
         auto *outer = r.exchange.fine_on_positive_side ? f.a : f.b;
         if (!outer->awake && f.q != 0.0) seed(*outer);
-        if (outer->level.stage_m > f.link->profile.sill()) {
-            const double a = f.link->profile.at(outer->level.stage_m).area_m2;
+        if (outer->level.stage_m > f.link->profile.opening(outer==f.a)) {
+            const double dry=-std::numeric_limits<double>::infinity();
+            const double a=f.link->profile.at(outer==f.a ? outer->level.stage_m : dry,
+                                              outer==f.b ? outer->level.stage_m : dry).area_m2;
             outer->velocity.add(f.link->along_x,f.q,a);
         }
     }
@@ -475,6 +537,7 @@ TiledMacroWater::~TiledMacroWater() = default;
 void TiledMacroWater::load(TileKey key) {
     if (!domain_->blocks.count(key)) wake();
     domain_->load(key);
+    if (domain_->drains_dirty) domain_->rebuild_drains();
 }
 
 MacroStep TiledMacroWater::step(double limit, const std::vector<WaterPoint> &points,
@@ -549,13 +612,25 @@ std::optional<MacroReading> TiledMacroWater::read(double x,double z) const {
     if (sampler.terrain_version() != it->second.tile->terrain_version())
         throw std::runtime_error("SWE: stale terrain query");
     const auto bed = DamBedSampler(sampler,*domain_->works).sample_cell(dx*std::floor(x/dx)+dx/2,dx*std::floor(z/dx)+dx/2,dx);
-    const double stage = zone.level.stage_m;
+    const double stage=zone.bed->stage(zone.level.stage_m,it->second.tile->site_at(x,z));
     const double h = std::max(0.0,stage-bed.bed_y);
+    const auto *d=zone.bed->datum.get();
     return MacroReading{key,i,zone.bed->cell,bed.bed_y,stage,h,h > 0 ? zone.velocity.vx() : 0.0,
-                        h > 0 ? zone.velocity.vz() : 0.0};
+                        h > 0 ? zone.velocity.vz() : 0.0,zone.level.stage_m,d?d->weight(zone.level.stage_m):0.,
+                        d?d->points[ZoneDatum::index(it->second.tile->site_at(x,z))].delta:0.};
 }
 
 const std::vector<RimOutlet> &TiledMacroWater::outlets() const { return domain_->outlets; }
+double TiledMacroWater::macro_discharge(double coordinate,bool along_x) const {
+    double total=0.;
+    for (const auto &f:domain_->faces) {
+        if (!f.a || !f.b || f.link->along_x!=along_x || f.link->distance_m!=cell_m) continue;
+        const int k=f.link->profile.bands().front().a;
+        const double edge=along_x ? f.a->key.west()+dx*(k%n+1) : f.a->key.north()+dx*(k/n+1);
+        if (edge==coordinate) total+=f.q;
+    }
+    return total;
+}
 bool TiledMacroWater::owned_by_fine(TileKey key,int cell) const {
     return domain_->blocks.at(key).owned_by_fine.test(cell);
 }

@@ -60,6 +60,10 @@ void capture(DynamicWaterSnapshot &s,const TiledMacroWater &water,uint64_t gener
         s.window_exchange_m3 += (i.exchange.fine_on_positive_side ? 1 : -1)*i.exchange.net_m3();
     s.macro_coupled = true;
     s.macro = water.snapshot();
+    s.drain_shafts=s.macro.drain_shafts();
+    s.sloped_macro_zones=s.macro.sloped_zones();
+    s.flat_macro_zones=s.macro.flat_zones();
+    s.fold_state=water.dormant()?sim::FoldState::Dormant:sim::FoldState::Unfolded;
     s.transfer = water.transfer();
     s.island = water.audit();
     s.seam_max_m = water.seam_difference();

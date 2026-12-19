@@ -16,6 +16,7 @@ void moves() {
     TiledMacroWater m({std::make_shared<Ramp>(),{},[](double x,double z,const DynamicBedSample &) {
         return x>=0 && x<1024 && z>=226 && z<238 ? 3.0 : 0.;
     }},pool,swe_c2_checks::budget);
+    m.set_window_memory_slots(4); // 在原来的 4 MiB 小预算下继续验证第五次移窗淘汰。
     swe_c2_checks::Check audit;
     const auto move=[&](int i) {m.activate(512.*i,0);audit.scan(m);};
     const auto inspect=[&] {

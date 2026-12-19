@@ -1065,6 +1065,11 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["reflux_out_m3"] = all.reflux_out_m3;
     d["seam_max_m"] = s.seam_max_m;
     d["window_cache_slots"]=s.transfer.slots;
+    d["water_fold_state"]=int(s.fold_state);
+    d["sloped_macro_zones"]=int64_t(s.sloped_macro_zones);
+    d["flat_macro_zones"]=int64_t(s.flat_macro_zones);
+    d["drain_shaft_count"]=int64_t(s.drain_shafts.size());
+    d["revisit_max_stage_jump_m"]=s.transfer.revisit_max_stage_jump_m;
     d["window_cache_bytes"]=int64_t(s.transfer.bytes);
     d["window_initial_zones"]=s.transfer.initial_zones;
     d["window_slope_zones"]=s.transfer.slope_zones;

@@ -10,8 +10,7 @@ struct Field {
     uint64_t version,hydro_version;
     CalendarRules calendar;
     double start;
-    Field() {
-        const std::string root=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068-hydro2/game/groups/6068/";
+    explicit Field(const std::string &root=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068-hydro2/game/groups/6068/") {
         const auto path=root+"watershed/";
         auto raw=read_bytes(path+"island-1.hydro"),zib=read_bytes(path+"island-1.zib"),w=read_bytes(path+"weather.bin");
         std::string err;

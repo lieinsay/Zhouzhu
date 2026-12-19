@@ -23,10 +23,10 @@ double elapsed(Clock::time_point start) {
 }
 }
 
-// 每个 8 m 样点落在实际的 2 m 控制体中心。分区内只需重读最低采样点，
-// 同一分区共用水头和速度，若最低点干涸，其余样点也干涸。分区之间不共享库存。
+// 每个 8 m 样点缓存对应控制体的实床和纵剖面偏移。每区只重读一次水位参数与拉平权重。
 struct WaterMapLayer::Bed {
     std::array<double,n*n> y{};
+    std::array<float,n*n> delta{};
     std::array<int16_t,n*n> owner;
     std::vector<int> representatives;
     size_t bytes() const { return sizeof(Bed)+representatives.capacity()*sizeof(int); }
@@ -96,6 +96,7 @@ std::unique_ptr<JobResult> raster(const Layer::Frame &s,bool heat,
                 const auto p=zones.emplace(q->zone,int(zones.size()));
                 const int slot=p.first->second;
                 b->y[k]=q->bed_m;
+                b->delta[k]=float(q->delta);
                 b->owner[k]=int16_t(slot);
                 if (p.second) b->representatives.push_back(k);
                 else if (b->y[k]<b->y[b->representatives[slot]]) b->representatives[slot]=k;
@@ -117,7 +118,7 @@ std::unique_ptr<JobResult> raster(const Layer::Frame &s,bool heat,
             for (int k=0;k<n*n;++k) {
                 const int slot=b.owner[k];
                 if (slot<0) continue;
-                const double d=readings[slot].stage_m-b.y[k];
+                const double d=readings[slot].stage_at(b.delta[k])-b.y[k];
                 if (d>=wet) depths[k]=float(d);
             }
             const auto neighbor_wet=[&](int ix,int iz) -> bool {
@@ -168,19 +169,20 @@ std::unique_ptr<JobResult> raster(const Layer::Frame &s,bool heat,
                 continue;
             }
             const auto &q=readings[slot];
-            const double depth=q.stage_m-b.y[k];
+            const double stage=q.stage_at(b.delta[k]);
+            const double depth=stage-b.y[k];
             if (depth<wet) continue;
             ++result->wet_count;
             auto *out=tile.pixels.data()+4*k;
             // 仅在相邻水柱有共同湿断面时平滑水头，高岸另一侧不会被插值淹没。
             // 靠近精细窗时沿用同一帧内侧水柱。岸缘按相邻干面和浅水厚度抗锯齿。
-            double head=4*q.stage_m;
+            double head=4*stage;
             int weight=4,dry=0;
             const auto tap=[&](int j) {
                 double h,y;
                 if (b.owner[j]>=0) {
                     y=b.y[j];
-                    h=readings[b.owner[j]].stage_m;
+                    h=readings[b.owner[j]].stage_at(b.delta[j]);
                 } else {
                     const int f=s->index_at(x(j),z(j));
                     if (f<0 || !s->land[f]) {++dry;return;}
@@ -188,7 +190,7 @@ std::unique_ptr<JobResult> raster(const Layer::Frame &s,bool heat,
                     h=y+s->depth_m[f];
                 }
                 if (h-y<wet) {++dry;return;}
-                if (std::min(h,q.stage_m)-std::max(y,b.y[k])>=wet) {head+=h;++weight;}
+                if (std::min(h,stage)-std::max(y,b.y[k])>=wet) {head+=h;++weight;}
             };
             if (k%n) tap(k-1);
             if (k%n+1<n) tap(k+1);

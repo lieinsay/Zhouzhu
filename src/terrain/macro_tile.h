@@ -67,6 +67,13 @@ struct MacroZone {
     double effective_m2 = 0.0, lake_m2 = 0.0; // 仅未编辑列的 A0 产流当量面积与直落湖面
     struct Footprint { uint32_t index; double land=0, lake=0; };
     std::vector<Footprint> local;
+    std::shared_ptr<const ZoneDatum> datum;
+    double stage(double eta,int site) const {
+        return datum ? eta+datum->weight(eta)*datum->points[ZoneDatum::index(site)].delta : eta;
+    }
+    double parameter(double y,int site) const {
+        return datum ? datum->parameter(y,datum->points[ZoneDatum::index(site)].delta) : y;
+    }
     bool receives() const { return effective_m2>0 || lake_m2>0 || !local.empty(); }
 };
 
@@ -91,10 +98,14 @@ public:
     uint64_t terrain_version() const { return version_; }
     const Grid &grid() const { return grid_; }
     const auto &zones() const { return zones_; }
+    const auto &holes() const {return holes_;}
     const auto &links() const { return links_; }
     const auto &fronts() const { return fronts_; }
     const auto &stats() const { return stats_; }
     int zone_at(double x, double z) const;
+    int site_at(double x,double z) const {
+        return int((z-grid_.north_m)/2.)*sites+int((x-grid_.west_m)/2.);
+    }
     std::pair<int,int> zone_range(int cell) const {
         return {cells_[cell].first,cell+1<cells*cells ? cells_[cell+1].first : int(zones_.size())};
     }
@@ -115,12 +126,14 @@ private:
     std::bitset<sites*sites> land_;
     std::vector<uint8_t> subzones_; // 仅多洼地格需要 0..255 局部编号
     std::vector<MacroZone> zones_;
+    std::vector<uint16_t> holes_;
     std::vector<HydraulicLink> links_;
     std::vector<MacroFront> fronts_;
     std::array<std::vector<HydraulicSite>,4> edges_;
     double initial_m3_ = 0.0, supply_area_m2_ = 0.0;
 
     void build_edges(const HydraulicTable &table, const DynamicBedSampler &sampler);
+    void build_profiles(const HydraulicTable &table,const MacroTerrain &terrain,const std::vector<double> &depth);
     void build_supply(const HydraulicTable &table, const MacroTerrain &terrain);
 };
 

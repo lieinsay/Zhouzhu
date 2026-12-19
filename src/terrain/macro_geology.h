@@ -5,6 +5,7 @@
 #include "terrain_tile.h"
 #include <set>
 
+namespace skyisle::island { struct ContinuousSurfaceSample; }
 struct ResolvedColumn {
     bool valid_land = false, edited = false, through_void = false;
     double top_y = 0, bottom_y = 0;
@@ -29,6 +30,8 @@ namespace MacroGeology {
 // 地质查询均落在剩余柱内。对薄于两倍探深的岩片取中点。
 constexpr double probe_m = 0.0001;
 ResolvedColumn resolve(const skyisle::island::IslandBody3D &body, const MacroTerrainEdits *edits, double x, double z);
+ResolvedColumn resolve(const skyisle::island::IslandBody3D &body, const MacroTerrainEdits *edits, double x, double z,
+                       const skyisle::island::ContinuousSurfaceSample &sf);
 
 // 覆盖格及共享边界的重建块。洞号取自与水力表相同的 2 m 格心，按 ID 去重。
 // 清除时对清除前的快照查询，替换时取新旧快照受影响块的并集。

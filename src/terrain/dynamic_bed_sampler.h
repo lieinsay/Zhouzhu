@@ -25,6 +25,8 @@ struct DynamicBedSample {
         bool west = false, east = false, north = false, south = false;
     } blocked;
     std::optional<BedChannel> channel;
+    bool edited=false,dam=false,subcell=false;
+    int16_t river_tx=0,river_tz=0; // 实测河轴单位切向，包括不宜设置水位坡度的短弯
 
     bool holds_water() const { return valid_land && !through_void; }
 };

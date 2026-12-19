@@ -196,7 +196,11 @@ DynamicBedSample DamBedSampler::sample(double x,double z) const {
 
 DynamicBedSample DamBedSampler::sample_cell(double x,double z,double span) const {
     auto b=natural_.sample_cell(x,z,span);
-    if (b.holds_water()) b.bed_y=height(x,z,b.bed_y);
+    if (b.holds_water()) {
+        const double y=height(x,z,b.bed_y);
+        b.dam=y>b.bed_y;
+        b.bed_y=y;
+    }
     return b;
 }
 

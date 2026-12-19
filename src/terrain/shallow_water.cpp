@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <set>
 #include <stdexcept>
 
 namespace swe {
@@ -177,6 +178,124 @@ void apply_manning(State &s, double radius, double n, double g, double dt) {
     s.hv *= keep;
 }
 
+std::vector<DrainShaft> DrainShaft::cluster(const std::vector<Cell> &points,double dx,double west,double north,
+                                            const std::function<bool(int,int)> &land) {
+    const std::set<Cell> all(points.begin(),points.end());
+    auto remaining=all;
+    std::vector<DrainShaft> result;
+    while (!remaining.empty()) {
+        DrainShaft d;
+        const auto origin=*remaining.begin();
+        d.holes.push_back(origin);
+        remaining.erase(origin);
+        bool coast=false;
+        for (size_t k=0;k<d.holes.size();++k) {
+            const auto [i,j]=d.holes[k];
+            d.state.x+=west+(i+.5)*dx;
+            d.state.z+=north+(j+.5)*dx;
+            for (auto [di,dj]:{Cell{-1,0},Cell{1,0},Cell{0,-1},Cell{0,1}}) {
+                const Cell other{i+di,j+dj};
+                if (remaining.erase(other)) d.holes.push_back(other);
+                else if (land(i+di,j+dj))
+                    d.perimeter.push_back({west+(i+di+.5)*dx,north+(j+dj+.5)*dx,0.,0.,-di,-dj});
+                else if (!all.count(other)) coast=true;
+            }
+        }
+        if (coast || d.perimeter.empty()) continue;
+        auto &s=d.state;
+        s.x/=d.holes.size();s.z/=d.holes.size();
+        s.id=(uint64_t(uint32_t(int64_t(std::floor(west/dx))+origin.first))<<32) |
+            uint32_t(int64_t(std::floor(north/dx))+origin.second);
+        s.area_m2=d.holes.size()*dx*dx;
+        s.equiv_diameter_m=std::sqrt(4.*s.area_m2/3.141592653589793);
+        result.push_back(std::move(d));
+    }
+    return result;
+}
+
+void DrainShaftState::jet(double gravity) {
+    submergence_ratio=mean_depth_m/equiv_diameter_m;
+    regime=submergence_ratio<=.45 ? DrainRegime::FreeFallShaft :
+        submergence_ratio>=1.5 ? DrainRegime::SubmergedOrifice : DrainRegime::AirCoreVortex;
+    jet_speed_m_s=regime==DrainRegime::FreeFallShaft ? 0. : std::sqrt(2.*gravity*mean_depth_m);
+    jet_radius_m=jet_speed_m_s>0. ? std::sqrt(flow_m3s/(3.141592653589793*jet_speed_m_s)) : 0.;
+}
+
+double DrainShaftState::limit(double raw,double gravity) {
+    double h=0.,bed=0.;
+    for (const auto &p:wet_rim) {h+=p.depth_m;bed+=p.bed_y;}
+    mean_depth_m=wet_rim.empty()?0.:h/wet_rim.size();
+    if (!wet_rim.empty()) bed_y=bed/wet_rim.size();
+    surface_y=bed_y+mean_depth_m;
+    const double u=std::clamp((mean_depth_m/equiv_diameter_m-.45)/1.05,0.,1.);
+    const double capacity=.62*area_m2*std::sqrt(2.*gravity*mean_depth_m);
+    raw_flow_m3s=raw;
+    flow_m3s=raw-u*u*(3.-2.*u)*std::max(0.,raw-capacity);
+    jet(gravity);
+    return raw>0. ? flow_m3s/raw : 1.;
+}
+
+void Solver::build_shafts() {
+    const int w=grid_.columns;
+    std::vector<DrainShaft::Cell> holes;
+    for (int k=0;k<int(bed_.size());++k) if (bed_[k].through_void) holes.emplace_back(k%w,k/w);
+    shafts_=DrainShaft::cluster(holes,grid_.cell_m,grid_.west_m,grid_.north_m,[&](int i,int j) {
+        return i>=0 && i<w && j>=0 && j<grid_.rows && bed_[j*w+i].holds_water();
+    });
+    index_shafts();
+}
+
+void Solver::index_shafts() {
+    shaft_at_.clear();
+    if (shafts_.empty()) return;
+    shaft_at_.assign(bed_.size(),{-1,-1,-1,-1});
+    for (int id=0;id<int(shafts_.size());++id) for (const auto &p:shafts_[id].perimeter) {
+        const int i=int((p.x-grid_.west_m)/grid_.cell_m),j=int((p.z-grid_.north_m)/grid_.cell_m);
+        shaft_at_.at(j*grid_.columns+i)[(p.nz?2:0)+(p.nx+p.nz>0)]=id;
+    }
+    limit_shafts(cells_,0);
+}
+
+// 孔边的相邻格因一侧为空而采用常值重构，先用完全相同的 HLL 通量按固定顺序归约。
+// 只缩放孔边，不动其他面；并行扫描时只读本阶段的系数。
+void Solver::limit_shafts(const std::vector<State> &field,int stage) {
+    const double dx=grid_.cell_m,g=grid_.gravity_m_s2;
+    for (auto &d:shafts_) {
+        auto &s=d.state;
+        s.wet_rim=d.outside;
+        double raw=d.outside_flow;
+        for (auto p:d.perimeter) {
+            const int k=int((p.z-grid_.north_m)/dx)*grid_.columns+int((p.x-grid_.west_m)/dx);
+            const auto &b=bed_[k];
+            const auto &q=field[k];
+            if (!(q.h>0. && cells_[k].h>0.) || (p.nx>0?b.blocked.east:p.nx<0?b.blocked.west:
+                    p.nz>0?b.blocked.south:b.blocked.north)) continue;
+            const bool x=p.nx!=0;
+            const Trace a{q.h,(x?q.hu:q.hv)/q.h,(x?q.hv:q.hu)/q.h,0.};
+            const auto &sec=sections_[k];
+            const bool positive=p.nx+p.nz>0;
+            const auto f=positive ? face_flux(a,{},sec,{},x,0.,g) : face_flux({},a,{},sec,x,0.,g);
+            raw+=dx*(positive ? f.water : -f.water);
+            p.depth_m=q.h; p.bed_y=b.bed_y;
+            s.wet_rim.push_back(p);
+        }
+        d.scale=s.limit(raw,g);
+        if (!stage) {
+            d.first_scale=d.scale;
+            d.first_flow=s.flow_m3s; d.first_raw=raw;
+            d.first_depth=s.mean_depth_m; d.first_bed=s.bed_y;
+        } else {
+            // 发布两个阶段的等权实测流量，与 outflow 账本使用同一个时间积分。
+            s.flow_m3s=.5*(d.first_flow+s.flow_m3s);
+            s.raw_flow_m3s=.5*(d.first_raw+raw);
+            s.mean_depth_m=.5*(d.first_depth+s.mean_depth_m);
+            s.bed_y=.5*(d.first_bed+s.bed_y);
+            s.surface_y=s.bed_y+s.mean_depth_m;
+            s.jet(g);
+        }
+    }
+}
+
 double Audit::residual_m3() const {
     return std::abs((current_m3 - initial_m3) - injected_m3 + out_m3() - exchange_m3);
 }
@@ -221,6 +340,7 @@ Solver::Solver(Grid grid, const DynamicBedSampler &sampler, const Initial &initi
     next_.resize(count);
     changes_.resize(count);
     audit_.initial_m3 = audit_.current_m3 = volume(cells_, sections_, area);
+    build_shafts();
     require(std::isfinite(audit_.initial_m3), "SWE: initial volume overflow");
 }
 
@@ -274,6 +394,7 @@ void Solver::distribute(const std::vector<Source> &sources) {
 double Solver::transport(const std::vector<State> &field, double max_dt, double &escape_rate,
                          ExchangeBoundary *boundary, int stage, JobPool *pool) {
     std::fill(changes_.begin(), changes_.end(), Change{});
+    if (!shafts_.empty()) limit_shafts(field,stage);
     const double dx = grid_.cell_m, g = grid_.gravity_m_s2;
     escape_rate = 0.0;
     auto sweep = [&](bool along_x, int length, int lines, Boundary low, Boundary high, double drop) {
@@ -321,13 +442,13 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
                 return {edge(-1.0), edge(1.0)};
             };
 
-            auto wall = [&](int k, double sign, Trace s) {
+            auto wall = [&](int k, double sign, Trace s,double fraction=1.) {
                 if (s.h == 0.0) return;
                 const double u = sign * s.u;
                 const double wave = std::abs(u) + std::sqrt(g * s.h);
                 speed = std::max(speed, wave);
                 auto &momentum = along_x ? changes_[k].hu : changes_[k].hv;
-                momentum -= sign * sections_[k].stored_depth(s.h) * u * (u + wave);
+                momentum -= fraction * sign * sections_[k].stored_depth(s.h) * u * (u + wave);
             };
             auto face = [&](int a, int b, Trace ta, Trace tb, double fall, ExchangePort *port = nullptr) {
                 const bool left = a >= 0 && bed_[a].holds_water();
@@ -373,6 +494,17 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
                 }
                 // 最窄湿宽占比限制槽内小控制体的时间步。
                 speed = std::max(speed, f.speed / std::min(sa.hi - sa.lo, sb.hi - sb.lo));
+                if (!shaft_at_.empty() && !coupled && left!=right) {
+                    const int id=shaft_at_[left?a:b][(along_x?0:2)+int(left)];
+                    if (id>=0) {
+                        const double scale=shafts_[id].scale;
+                        if (scale<1.) {
+                            wall(left?a:b,left?1.:-1.,left?ta:tb,1.-scale);
+                            f.water*=scale; f.tangent*=scale;
+                            f.normal_left*=scale; f.normal_right*=scale;
+                        }
+                    }
+                }
                 if (coupled) {
                     // 先在同一条数值通量上落实外侧可用库存，再交给 RK 和回写账。
                     const double sign = left ? -1.0 : 1.0;

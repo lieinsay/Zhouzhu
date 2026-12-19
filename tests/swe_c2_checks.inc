@@ -81,7 +81,7 @@ struct Terrain : DynamicBedSampler {
     }
 };
 
-void still() {
+double still() {
     JobPool pool;
     pool.start(8);
     constexpr double stage=0.06;
@@ -133,6 +133,7 @@ void still() {
     std::fflush(stdout);
     check(m.loaded().size()==4 && m.interfaces().size()>=64 && drift<=1.e-5 && speed<=1.e-5 &&
           flux<=1.e-9 && dry==0 && m.audit().rim_outflow_m3==0,"2×2 分块交点跨窗静湖、干岸和零假流");
+    return drift;
 }
 
 void reverse() {

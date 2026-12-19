@@ -253,6 +253,7 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/tiled_macro_water.h
     src/terrain/tiled_macro_state.h
     src/terrain/tiled_water_frame.cpp
+    src/terrain/tiled_water_drains.cpp
     src/terrain/tiled_water_works.cpp
     src/terrain/dynamic_water_state.cpp
     src/terrain/dynamic_water_state.h
@@ -268,6 +269,7 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/river_mesh.h
     src/terrain/shallow_water.cpp
     src/terrain/shallow_water.h
+    src/terrain/drain_shaft.h
     src/terrain/swe_parallel.h
     src/terrain/terrain_edits.cpp
     src/terrain/terrain_edits.h
@@ -312,6 +314,7 @@ set(ZHOUZHU_TERRAIN_KERNELS
     src/terrain/conduit.cpp
     src/terrain/macro_tile.cpp src/terrain/macro_tile_cache.cpp src/terrain/tiled_macro_water.cpp
     src/terrain/tiled_water_frame.cpp src/terrain/tiled_water_patch.cpp
+    src/terrain/tiled_water_drains.cpp
     src/terrain/tiled_water_reconstruction.cpp
     src/terrain/tiled_water_works.cpp src/terrain/dynamic_water_state.cpp
     src/terrain/steady_water.cpp
@@ -562,6 +565,7 @@ set_target_properties(zhouzhu_core_tests PROPERTIES CXX_STANDARD 17 CXX_EXTENSIO
 target_link_libraries(zhouzhu_core_tests PRIVATE zhouzhu_gen)
 if(MSVC)
     target_compile_options(zhouzhu_core_tests PRIVATE /utf-8)
+    target_link_options(zhouzhu_core_tests PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
     # 同一入口包含各组验收夹具，Debug 编译已超出普通 COFF 的节数限制。
     set_property(SOURCE tests/core_tests.cpp APPEND PROPERTY COMPILE_OPTIONS /bigobj)
 endif()

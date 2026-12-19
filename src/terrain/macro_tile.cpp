@@ -1,6 +1,7 @@
 #include "macro_tile.h"
 #include "island_bed_sampler.h"
 #include "island_body_view.h"
+#include "skyisle/island/island_body_survey.hpp"
 #include "swe_parallel.h"
 #include "skyisle/island/hydro_input.hpp"
 
@@ -80,9 +81,9 @@ MacroTerrain MacroTerrain::island(std::shared_ptr<const IslandBodySnapshot> open
             opening->calendar_day != id.start_day + id.start_seconds/input->day_seconds)
         throw std::invalid_argument("SWE: mismatched island opening");
     auto bed = std::make_shared<const IslandBedSampler>(opening->body,version,opening->macro);
-    MacroTerrain terrain{bed,std::move(input),[opening](double x,double z,const DynamicBedSample &) {
+    MacroTerrain terrain{bed,std::move(input),[opening](double x,double z,const DynamicBedSample &b) {
         const auto sf = opening->body->sample_surface(x,z);
-        return island_body_water_at(*opening,x,z,sf,sf.ground_y).depth;
+        return island_body_water_at(*opening,x,z,sf,b.subcell ? b.bed_y : sf.ground_y).depth;
     },{},opening,{},calendar};
     terrain.recalculate();
     return terrain;
@@ -146,10 +147,22 @@ MacroTile::MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_b
         throw std::invalid_argument("SWE: invalid tile");
     checkpoint(cancel);
     // 整表只在本次构建内存在，保留 A3 的相同分区顺序、连通面和采样证明。
-    const HydraulicTable table(Sampling(*terrain.bed,cancel),grid,pool);
+    HydraulicTable table(Sampling(*terrain.bed,cancel),grid,pool);
     checkpoint(cancel);
     version_ = table.terrain_version();
     stats_ = table.stats();
+    // 仅并行无状态的天然参考查询。先分离实际被鞍点锁住的库底，再按原行序入账。
+    std::vector<double> reference(n*n);
+    if (terrain.initial_depth) {
+        parallel_ranges(pool,n*n,[&](int first,int end) {
+            for (int k=first;k<end;++k) {
+                const auto &site=table.sites()[k];
+                if (site.zone>=0) reference[k]=terrain.initial_depth(
+                    grid.west_m+dx*(k%n+0.5),grid.north_m+dx*(k/n+0.5),site.bed);
+            }
+        });
+        if (terrain.opening) table.split_backwaters(reference);
+    }
     zones_.reserve(table.zones().size());
     for (const auto &z : table.zones()) zones_.push_back({z.cell,MacroCurve(z.storage)});
     for (int c = 0; c < cells*cells; ++c) {
@@ -161,23 +174,12 @@ MacroTile::MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_b
         }
     }
     std::vector<double> corrections(zones_.size());
-    // 改地由水文宿主独占池。仅并行无状态的天然参考查询，入账仍按原行序。
-    std::vector<double> reference;
-    if (pool && terrain.initial_depth) {
-        reference.resize(n*n);
-        parallel_ranges(pool,n*n,[&](int first,int end) {
-            for (int k=first;k<end;++k) {
-                const auto &site=table.sites()[k];
-                if (site.zone>=0) reference[k]=terrain.initial_depth(
-                    grid.west_m+dx*(k%n+0.5),grid.north_m+dx*(k/n+0.5),site.bed);
-            }
-        });
-    }
     for (int j = 0; j < n; ++j) {
         checkpoint(cancel);
         for (int i = 0; i < n; ++i) {
             const int k = j*n+i;
             const auto &site = table.sites()[k];
+            if (site.bed.through_void) holes_.push_back(uint16_t(k));
             if (site.zone < 0) continue;
             land_.set(k);
             auto &zone = zones_[site.zone];
@@ -185,8 +187,7 @@ MacroTile::MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_b
             if (cell.offset >= 0)
                 subzones_[cell.offset + (j%ratio)*ratio + i%ratio] = uint8_t(site.zone-cell.first);
             if (terrain.initial_depth) {
-                const double h = pool ? reference[k] :
-                    terrain.initial_depth(grid.west_m+dx*(i+0.5),grid.north_m+dx*(j+0.5),site.bed);
+                const double h = reference[k];
                 if (!(h >= 0.0 && std::isfinite(h))) throw std::domain_error("SWE: invalid tile opening");
                 accumulate_volume(zone.initial_m3,corrections[site.zone],dx*dx*site.section.stored_depth(h));
             }
@@ -196,12 +197,165 @@ MacroTile::MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_b
     for (const auto &z : zones_) accumulate_volume(initial_m3_,correction,z.initial_m3);
     if (!std::isfinite(initial_m3_)) throw std::domain_error("SWE: invalid initial inventory");
     links_ = table.links();
+    build_profiles(table,terrain,reference);
     build_edges(table,*terrain.bed);
+    for (auto &e:links_) e.profile.attach(e.a<0?nullptr:zones_[e.a].datum.get(),e.b<0?nullptr:zones_[e.b].datum.get());
     if (terrain.hydro && (terrain.supply_tiles.empty() ||
             terrain.supply_tiles.count(TileKey::at(grid.west_m,grid.north_m))))
         build_supply(table,terrain);
     checkpoint(cancel);
     if (version_ != terrain.bed->terrain_version()) throw std::runtime_error("SWE: mixed tile versions");
+}
+
+// 对水平连通域逐个拟合。先检验最低点有真实的外向通道，不能把封闭洼地拟合成斜槽。
+void MacroTile::build_profiles(const HydraulicTable &table,const MacroTerrain &terrain,const std::vector<double> &depth) {
+    const auto &sites=table.sites();
+    const double inf=std::numeric_limits<double>::infinity();
+    std::vector<double> outlet(zones_.size(),inf);
+    struct Center {double x=0.,z=0.,volume=0.;};
+    std::vector<Center> centers(zones_.size());
+    for (const auto &e:links_) for (int id:{e.a,e.b}) if (id>=0)
+        outlet[id]=std::min(outlet[id],e.profile.sill());
+    for (int id=0;id<int(zones_.size());++id) {
+        auto &zone=zones_[id];
+        const double bottom=zone.storage.floor();
+        const int first=(zone.cell/cells*n+zone.cell%cells)*ratio;
+        const auto index=[&](int i){return first+i/ratio*n+i%ratio;};
+        const auto x=[&](int k){return grid_.west_m+dx*(k%n+.5);};
+        const auto z=[&](int k){return grid_.north_m+dx*(k/n+.5);};
+        bool open=outlet[id]<=bottom,dam=false,edited=false,lake=false;
+        double top=bottom,wet_min=inf,wet_max=-inf,max_depth=0.;
+        int ids[256],count=0;
+        for (int i=0;i<256;++i) {
+            const int k=index(i);
+            if (sites[k].zone!=id) continue;
+            ids[count++]=i;
+            const auto &b=sites[k].bed;
+            dam|=b.dam; edited|=b.edited;
+            top=std::max(top,b.bed_y);
+            if (depth[k]>0.) {
+                centers[id].x+=x(k)*depth[k];centers[id].z+=z(k)*depth[k];
+                centers[id].volume+=depth[k];
+                wet_min=std::min(wet_min,b.bed_y+depth[k]);
+                wet_max=std::max(wet_max,b.bed_y+depth[k]);
+                max_depth=std::max(max_depth,depth[k]);
+            }
+            if (open || b.bed_y>bottom) continue;
+            const auto exit=[&](int di,int dj) {
+                const auto other=terrain.bed->sample_cell(x(k)+di*dx,z(k)+dj*dx,dx);
+                const bool wall=di ? (di<0?other.blocked.east:other.blocked.west) :
+                                      (dj<0?other.blocked.south:other.blocked.north);
+                return !wall && (!other.holds_water() || other.bed_y<=bottom);
+            };
+            open=(k%n==0 && !b.blocked.west && exit(-1,0)) || (k%n==n-1 && !b.blocked.east && exit(1,0)) ||
+                 (k/n==0 && !b.blocked.north && exit(0,-1)) || (k/n==n-1 && !b.blocked.south && exit(0,1));
+        }
+        if (!open || dam || top-bottom<.12 || (wet_min<inf && wet_max-wet_min<1.e-9)) continue;
+        const bool natural=terrain.opening && !edited;
+        if (natural && (wet_max-wet_min<.12 || !max_depth)) continue;
+        double raw[256]{},tx[256]{},tz[256]{},mean=0.,weight=0.;
+        if (natural) {
+            // 同一开局连续场给出跨块统一的河道纵剖面和切向。只外推横向岸坡，绝不抬高干岸。
+            int queue[256],tail=0;
+            bool seen[256]{};
+            for (int j=0;j<count;++j) {
+                const int i=ids[j],k=index(i);
+                if (depth[k]<=0.) continue;
+                const auto &o=*terrain.opening;
+                const auto sf=o.body->sample_surface(x(k),z(k));
+                const auto w=island_body_water_at(o,x(k),z(k),sf,sites[k].bed.bed_y);
+                if (w.lake>=0) {lake=true;break;}
+                if (sf.reach_id<0) continue;
+                const auto a=isl::sample_river_axis(o.body->reaches[sf.reach_id],sf.reach_s_m);
+                raw[i]=sites[k].bed.bed_y+depth[k];
+                tx[i]=a.nz; tz[i]=-a.nx;
+                mean+=raw[i]*depth[k]; weight+=depth[k];
+                seen[i]=true; queue[tail++]=i;
+            }
+            if (lake || !tail) continue;
+            for (int head=0;head<tail;++head) {
+                const int i=queue[head];
+                for (int j:{i-ratio,i+ratio,i-1,i+1}) {
+                    if (j<0 || j>=256 || seen[j] || (std::abs(j-i)==1 && j/ratio!=i/ratio) || sites[index(j)].zone!=id) continue;
+                    raw[j]=std::min(raw[i],sites[index(j)].bed.bed_y);
+                    tx[j]=tx[i];tz[j]=tz[i];
+                    seen[j]=true;queue[tail++]=j;
+                }
+            }
+            if (tail!=count) continue;
+            mean/=weight;
+        } else {
+            // 无天然纵剖面时，从两套横断面最低路径中选取连续且有单向落差的长轴。
+            // 回折、陡坎或跨脊的断面保留原水平库容。
+            struct Line {
+                double y[16],center[16]{};
+                int samples[16]{},lo=16,hi=-1;
+                Line(){std::fill_n(y,16,std::numeric_limits<double>::infinity());}
+                void add(int u,int v,double h) {
+                    lo=std::min(lo,u);hi=std::max(hi,u);
+                    if (h<y[u]) {y[u]=h;center[u]=0;samples[u]=0;}
+                    if (h==y[u]) {center[u]+=v;++samples[u];}
+                }
+                double score() {
+                    if (hi-lo<2) return 0.;
+                    const double d=y[hi]-y[lo];
+                    if (std::abs(d)<.12) return 0.;
+                    for (int i=lo;i<=hi;++i) {
+                        if (!samples[i]) return 0.;
+                        center[i]/=samples[i];
+                        if (i>lo && ((y[i]-y[i-1])*d<0 || std::abs(y[i]-y[i-1])>1.0)) return 0.;
+                    }
+                    return std::abs(d);
+                }
+            } a,b;
+            for (int j=0;j<count;++j) {
+                const int i=ids[j]; const double y=sites[index(i)].bed.bed_y;
+                a.add(i%16,i/16,y); b.add(i/16,i%16,y);
+            }
+            const auto sa=a.score(),sb=b.score();
+            if (sa==0. && sb==0.) continue;
+            const bool along=sa>=sb;
+            const auto &line=along?a:b;
+            const double sign=line.y[line.hi]<line.y[line.lo]?1.:-1.;
+            for (int i=line.lo;i<=line.hi;++i) mean+=line.y[i];
+            mean/=line.hi-line.lo+1;
+            for (int j=0;j<count;++j) {
+                const int i=ids[j],u=along?i%16:i/16;
+                const int l=std::max(line.lo,u-1),r=std::min(line.hi,u+1);
+                const double tangent=(line.center[r]-line.center[l])/(r-l);
+                const double v=sign/std::hypot(1.,tangent);
+                raw[i]=line.y[u];tx[i]=along?v:v*tangent;tz[i]=along?v*tangent:v;
+            }
+        }
+        auto profile=std::make_shared<ZoneDatum>();
+        profile->flat=mean+(natural ? std::max(.25,.35*max_depth) : std::max(.6,max_depth));
+        for (int j=0;j<count;++j) {
+            const int i=ids[j];
+            auto &p=profile->points[i];
+            p.delta=float(std::clamp(raw[i]-mean,bottom-top,top-bottom));
+            p.tx=int16_t(std::round(tx[i]*32767.)); p.tz=int16_t(std::round(tz[i]*32767.));
+            profile->span=std::max(profile->span,2.*std::abs(double(p.delta)));
+        }
+        if (profile->span<.12) continue;
+        StorageCurve curve;
+        for (int j=0;j<count;++j) {
+            const int i=ids[j];
+            const auto &s=sites[index(i)];
+            const double w=s.section.hi-s.section.lo;
+            curve.add_profile(s.bed.bed_y,dx*dx*w,*profile,profile->points[i].delta);
+            curve.add_profile(s.bed.bed_y+s.section.bank_m,dx*dx*(1.-w),*profile,profile->points[i].delta);
+        }
+        curve.finish();
+        zone.storage=MacroCurve(curve);
+        zone.datum=std::move(profile);
+    }
+    // 真实鞍点两边的落差取自两个水体中心，不能把整段河道的落差压到单个 2 m 边。
+    for (auto &e:links_) if (e.a>=0 && e.b>=0 && e.distance_m==dx &&
+                            (zones_[e.a].datum || zones_[e.b].datum)) {
+        const auto &a=centers[e.a],&b=centers[e.b];
+        if (a.volume>0. && b.volume>0.) e.distance_m=std::max(dx,
+            std::hypot(a.x/a.volume-b.x/b.volume,a.z/a.volume-b.z/b.volume));
+    }
 }
 
 int MacroTile::zone_at(double x,double z) const {
@@ -242,8 +396,9 @@ void MacroTile::build_edges(const HydraulicTable &table,const DynamicBedSampler 
             join(probe);
             if (probe.bands().empty()) continue;
             if (land) {
-                auto it = sills.emplace(local.zone,probe.sill()).first;
-                it->second = std::min(it->second,probe.sill());
+                const double level=zones_[local.zone].parameter(probe.sill(),k);
+                auto it = sills.emplace(local.zone,level).first;
+                it->second = std::min(it->second,level);
             } else {
                 auto index = rims.emplace(local.zone,links_.size());
                 if (index.second) links_.push_back({positive ? local.zone : -1,positive ? -1 : local.zone,
@@ -272,6 +427,7 @@ std::vector<HydraulicLink> MacroTile::stitch(const MacroTile &b,bool x) const {
     links.erase(std::remove_if(links.begin(),links.end(),[](const auto &e) {
         return e.profile.bands().empty();
     }),links.end());
+    for (auto &e:links) e.profile.attach(zones_[e.a].datum.get(),b.zones_[e.b].datum.get());
     return links;
 }
 
@@ -313,7 +469,8 @@ void MacroTile::build_supply(const HydraulicTable &table,const MacroTerrain &ter
 
 TileMemory MacroTile::memory() const {
     TileMemory m{bytes(zones_),bytes(links_),bytes(fronts_),sizeof(*this)+bytes(subzones_)};
-    for (const auto &zone : zones_) m.curves += zone.storage.payload_bytes()+bytes(zone.local);
+    m.index+=bytes(holes_);
+    for (const auto &zone : zones_) m.curves += zone.storage.payload_bytes()+bytes(zone.local)+(zone.datum?sizeof(ZoneDatum):0);
     for (const auto &link : links_) m.links += bytes(link.profile.bands());
     for (const auto &edge : edges_) m.edges += bytes(edge);
     return m;

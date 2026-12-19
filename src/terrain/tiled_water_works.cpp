@@ -60,7 +60,7 @@ std::vector<Transfer> migrate(const Block &old,const MacroTile &next,const DamBe
         double &weight=weights[k][to];
         if (from.volume==0) continue;
         const auto b=bed.sample_cell(x,z,dx);
-        const double h=std::max(0.,from.level.stage_m-b.bed_y);
+        const double h=std::max(0.,from.bed->stage(from.level.stage_m,j*n+i)-b.bed_y);
         weight+=dx*dx*Section::at(b,x,z,dx).stored_depth(h);
     }
     std::vector<Transfer> result(next.zones().size());
@@ -101,6 +101,9 @@ void TiledMacroWater::Domain::reset_links(const std::vector<TileKey> &keys) {
     shares.clear();
     order.clear();
     outlets.clear();
+    shaft_tiles.clear();
+    drains.clear();
+    drains_dirty=false;
     interfaces.clear();
     audit={};
     correction={};
@@ -316,7 +319,7 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
             const auto *b=next->edits()?next->edits()->at(x,z):nullptr;
             if (a==b || (a && b && *a==*b)) continue;
             auto &bed=solver.bed_[k];
-            bed=next->sample(x,z);
+            bed=next->sample_cell(x,z,dx);
             solver.sections_[k]=Section::at(bed,x,z,dx);
             p.natural_y[k]=bed.bed_y;
             p.land[k]=bed.holds_water();
@@ -330,6 +333,7 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
         else accumulate_volume(fine,roundoff,cells[i].h*dx*dx);
     }
     solver.audit_={};
+    solver.build_shafts();
     solver.audit_.initial_m3=solver.audit_.current_m3=fine;
     std::fill(solver.discharges_.begin(),solver.discharges_.end(),Solver::Discharge{});
     p.map_supply(terrain);
@@ -364,6 +368,7 @@ void TiledMacroWater::Domain::distribute_works() {
         patch->forcing=WaterWorkForcing(*works,patch->grid,patch->land);
         DamBedSampler(*cache.terrain().bed,*works).apply(*patch->solver,patch->natural_y);
     }
+    if (!shaft_tiles.empty() || !drains.empty()) rebuild_drains();
 }
 
 void TiledMacroWater::install(const WaterWorks &works) {

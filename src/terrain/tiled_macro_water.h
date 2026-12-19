@@ -14,7 +14,7 @@ class SteadyWaterCache;
 struct WindowTransfer {
     int initial_zones=0, slope_zones=0, cached_zones=0, slots=0;
     size_t bytes=0;
-    double max_error_m3=0, slope_ms=0;
+    double max_error_m3=0, slope_ms=0,revisit_max_stage_jump_m=0;
 };
 
 struct MacroBudget {
@@ -35,6 +35,9 @@ struct MacroReading {
     TileKey tile;
     int zone, cell;
     double bed_m, stage_m, depth_m, vx_m_s, vz_m_s;
+    // 地图低频缓存地形偏移，动态帧仅需按分区读取一次 eta 和拉平权重。
+    double eta=0.,profile_weight=0.,delta=0.;
+    double stage_at(double offset) const {return eta+profile_weight*offset;}
 };
 
 struct RimOutlet {
@@ -68,6 +71,9 @@ struct MacroFrame {
     std::shared_ptr<const WaterWorks> works() const;
     const std::vector<swe::State> &columns() const;
     const std::vector<RimOutlet> &rim_outlets() const;
+    const std::vector<DrainShaftState> &drain_shafts() const;
+    size_t sloped_zones() const;
+    size_t flat_zones() const;
     const ColumnState &hydro_columns() const;
     const ConduitState &conduits() const;
     std::shared_ptr<const HydroOverlay> hydro_overlay() const;
@@ -98,6 +104,8 @@ public:
     struct Gauge { int edge=-1,begin=0,end=0; bool along_x=true; double volume_m3=0,peak_m3s=0; };
     void watch_section(int edge,int begin,int end,bool along_x);
     Gauge section() const;
+    // 穿过整条 32 m 网格线的有向实测总流量，包括各个独立槽口。
+    double macro_discharge(double coordinate,bool along_x) const;
     const std::vector<double> &natural_bed() const;
     void install(const WaterWorks &works);
     std::unique_ptr<TiledMacroWater> with_bed(MacroTerrain terrain,const std::set<TileKey> &changed) const;
@@ -107,6 +115,7 @@ public:
     size_t rebuilt_tiles() const;
     double migration_error() const;
     WindowTransfer transfer() const;
+    void set_window_memory_slots(size_t capacity);
     double fine_supply_area() const;
     double fine_hydro_supply() const;
     double fine_artificial_in() const;

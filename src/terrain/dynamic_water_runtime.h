@@ -4,6 +4,7 @@
 #include "steady_water.h"
 #include "wet_shore.h"
 #include "waterfall_mesh.h"
+#include "sim/fold_contract.h"
 #include "skyisle/island/hydro_input.hpp"
 
 #include <chrono>
@@ -30,6 +31,9 @@ struct DynamicWaterSnapshot {
     WetShore shore;
     MacroBudget island;
     WindowTransfer transfer;
+    sim::FoldState fold_state=sim::FoldState::Unfolded;
+    size_t sloped_macro_zones=0,flat_macro_zones=0;
+    std::vector<DrainShaftState> drain_shafts;
     WaterfallFlow waterfalls;
     MacroFrame macro;
     bool macro_coupled = false, waiting_for_tiles = false, macro_cache_pressure = false;

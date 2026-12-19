@@ -38,6 +38,8 @@ struct FreeFallStream {
     Landing landing{};
     double max_reach_m=0;
     double liquid_end_frac=1;
+    bool shaft_jet=false;
+    uint64_t shaft_id=0;
 };
 using Waterfall=FreeFallStream;
 
