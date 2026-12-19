@@ -12,7 +12,7 @@
 | 核对项目最新成果基线、只读红线与历史禁区 | [PROJECT-CONTEXT.md](PROJECT-CONTEXT.md) |
 | 定位某个子系统的 C++ 源码目录、状态归属与定向测试组 | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Windows Rider / CMake / Ninja 编译调试、LFS 拉取或依赖前缀排查 | [BUILD-RIDER.md](BUILD-RIDER.md) |
-| **水体统一重构（当前主线：S1–S4、统一光学、`FreeFallStream`、`WaterParcel`、真实水洼与水井管网）** | [DISCUSS-UNIFIED-WATER-ARCHITECTURE-20261218.md](design/DISCUSS-UNIFIED-WATER-ARCHITECTURE-20261218.md) |
+| **水体统一重构（当前主线：S1–S4、统一光学、`FreeFallStream`、`WaterParcel`、真实水洼与水井管网）** | [DISCUSS-UNIFIED-WATER-ARCHITECTURE-20261218.md](design/DISCUSS-UNIFIED-WATER-ARCHITECTURE-20261218.md) · S1 开发方案：[DISCUSS-WATER-S1-PLAN-20261219.md](design/DISCUSS-WATER-S1-PLAN-20261219.md) |
 | **跨系统架构与性能优化（全星 $O(1)$ 多尺度折叠、4 类端口、`FieldGuard`、固态三态与 `DebrisPile`）** | [DISCUSS-GLOBAL-SIMULATION-FOLDING-20261218.md](design/DISCUSS-GLOBAL-SIMULATION-FOLDING-20261218.md) |
 | 查阶段一～六不可退化基线速查卡、统一 1:1 物理钟与二期 3B 四层地质边界 | [DISCUSS-DYNAMIC-HYDRO-TERRAIN-SANDBOX-20261213.md](design/DISCUSS-DYNAMIC-HYDRO-TERRAIN-SANDBOX-20261213.md) |
 | 规划三期统一物理冲击载荷、万物毁灭破坏或极端水跃破碎表现 | [DISCUSS-PHYSICAL-IMPACT-DESTRUCTION-20261215.md](design/DISCUSS-PHYSICAL-IMPACT-DESTRUCTION-20261215.md) |
