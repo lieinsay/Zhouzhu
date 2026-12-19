@@ -121,7 +121,9 @@ uint64_t DynamicWaterRuntime::set_center(double x, double z, Snapshot accepted) 
             !(accepted->sim_time_s >= 0.0 && accepted->sim_time_s <= sim_time_) ||
             accepted->calendar_day != opening_->calendar_day + accepted->sim_time_s/input_->day_seconds))
         throw std::invalid_argument("B1: invalid accepted frame");
-    relocate_from_ = accepted ? std::move(accepted) : (edit_from_ ? edit_from_ : poll_snapshot());
+    auto current = poll_snapshot();
+    if (current && (!current->revision || current->waiting_for_tiles)) current.reset();
+    relocate_from_ = accepted ? std::move(accepted) : (edit_from_ ? edit_from_ : std::move(current));
     edit_from_.reset();
     west_ = west;
     north_ = north;
@@ -520,7 +522,7 @@ void DynamicWaterRuntime::run() try {
         const auto &prior=from ? from : last;
         // 复用同一已接受宏步的崖口条带。驳回试帧时流量平滑和新溢口计时也随之丢弃。
         // 缓冲的 sim_time_s 在发布时才更新，可能仍是上次使用它的时刻。
-        buffer->waterfalls=prior && !resume && prior->sim_time_s<=a.elapsed_s ?
+        buffer->waterfalls=prior && prior->revision && !prior->waiting_for_tiles && !resume && prior->sim_time_s<=a.elapsed_s ?
                 prior->waterfalls : natural_falls;
         if (pending) buffer->waterfalls.retain_outlets(buffer->macro.rim_outlets());
         buffer->waterfalls.update(opening_->island,buffer->macro.rim_outlets(),a.elapsed_s,buffer.get(),opening_->body.get());
