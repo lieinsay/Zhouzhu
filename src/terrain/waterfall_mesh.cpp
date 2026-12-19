@@ -694,30 +694,36 @@ void liquid_strip(WaterfallMesh &m,const Waterfall &f,const Share &share) {
     const int limit=f.lip.empty() ? budget/24+1 : loop ? budget/12 : (budget+4)/12+1;
     const int n=tube ? (budget>=44 ? 8 : 6) : std::clamp(limit,3,desired);
     const int segments=tube || loop ? n : n-1;
-    const int stride=tube ? n : 2*segments;
-    const int caps=2*(stride-(loop ? 0 : 2));
-    const int rows=std::min((budget-caps)/(2*stride),std::clamp(10+int(std::sqrt(fall_height(f))),10,36));
+    const int ring_edges=tube ? n : 2*segments;
+    const int stride=tube ? n+1 : loop ? 2*(n+1) : 2*segments;
+    const int caps=2*(ring_edges-(loop ? 0 : 2));
+    const int rows=std::min((budget-caps)/(2*ring_edges),std::clamp(10+int(std::sqrt(fall_height(f))),10,36));
     const auto cols=section(f,tube ? 1 : n);
+    const double perimeter=loop ? cols.back().u+distance(cols.back().p,cols.front().p) : cols.back().u;
     const double end=liquid_fraction(f);
     const int start=int(m.positions.size());
-    // 每行按正面顺序、背面逆序写入。开链两端共点，闭环两圈分别绕回第零列。
+    // 每行按正面顺序、背面逆序写入。开链两端共点；圆管与闭环在末列复制首列位置以保持 UV 连续单调。
     const auto ring=[&](int i,int j,bool back=false) {
-        if (j==n) j=0;
-        return start+i*stride+(!back ? j : loop ? stride-1-j : j ? stride-j : 0);
+        if (!back) return start+i*stride+j;
+        if (loop) return start+i*stride+(n+1)+(n-j);
+        return start+i*stride+(j ? stride-j : 0);
     };
     for (int i=0;i<=rows;++i) {
         for (int k=0;k<stride;++k) {
-            const bool back=k>=n;
-            const int j=back ? stride-k-int(loop) : k;
+            const bool back=!tube && k>=(loop ? n+1 : n);
+            const int seam_j=tube ? k : loop ? (back ? 2*n+1-k : k) : (back ? stride-k : k);
+            const int j=seam_j==n ? 0 : seam_j;
             const auto &col=cols[tube ? 0 : j];
             const auto &p=col.p;
             const auto &path=col.path;
             const auto s=path.row(i,rows);
-            const double u=double(k)/stride;
+            const double u_ring=tube ? double(k)/n :
+                loop ? (back ? .5+.5*double(k-(n+1))/n : .5*double(k)/n) : double(k)/ring_edges;
+            const double u_geom=tube && k==n ? 0. : u_ring;
             const double ratio=path.v0/std::max(path.v0,s.speed);
             const double thick=col.thickness*(tube ? std::max(.04,std::sqrt(ratio)) : std::max(.06,ratio));
             const bool tip=!tube && !loop && (j==0 || j==n-1);
-            const double angle=2.*pi*u-.5*pi;
+            const double angle=2.*pi*u_geom-.5*pi;
             const double side=tube ? std::sin(angle) : tip ? (j ? 1. : -1.) : 0.;
             const double normal=tube ? std::cos(angle) : tip ? 0. : back ? -1. : 1.;
             const double dx=normal*s.pn*p.nx-side*p.nz,dz=normal*s.pn*p.nz+side*p.nx;
@@ -727,8 +733,9 @@ void liquid_strip(WaterfallMesh &m,const Waterfall &f,const Share &share) {
                                    float(p.y-s.down-center+.5*thick*dy),
                                    float(p.z+s.out*p.nz+.5*thick*dz)});
             m.normals.push_back({float(dx),float(dy),float(dz)});
-            m.attributes.push_back({float(2.*u),float(s.time/(path.arc_time+path.duration)),float(f.strength),float(f.lift)});
-            m.uvs.push_back({float(tube ? 2.*pi*f.radius_m*u : col.u),float(s.down)});
+            m.attributes.push_back({float(2.*u_ring),float(s.time/(path.arc_time+path.duration)),float(f.strength),float(f.lift)});
+            const double u_m=tube ? 2.*pi*f.radius_m*u_ring : seam_j==n ? perimeter : col.u;
+            m.uvs.push_back({float(u_m),float(s.down)});
             m.uv2s.push_back({float(thick),float(end)});
         }
     }
@@ -807,10 +814,11 @@ void WaterfallMistMesh::build(const std::vector<FreeFallStream> &streams,const M
         const int segments=std::clamp(share.triangles/12,loop ? 3 : 1,max_segments);
         const int rows=std::min(14,share.triangles/(2*segments));
         if (!rows) continue;
-        const int n=segments+int(!loop);
-        const auto cols=section(f,tube ? 1 : n);
+        const int n=segments+1;
+        const auto cols=section(f,tube ? 1 : (loop ? segments : n));
+        const double perimeter=loop ? cols.back().u+distance(cols.back().p,cols.front().p) : cols.back().u;
         const double start=std::max(.15,liquid_fraction(f)-.26)*f.drop;
-        const double width=tube ? 2.*f.radius_m : std::max(f.width,cols.back().u);
+        const double width=tube ? 2.*f.radius_m : std::max(f.width,perimeter);
         const double strength=f.strength>0 ? f.strength : intensity(f.flow,f.reference);
         const double spread=.11*std::sqrt(f.drop)*std::sqrt(std::max(1.,width));
         for (int i=0;i<=rows;++i) {
@@ -819,7 +827,8 @@ void WaterfallMistMesh::build(const std::vector<FreeFallStream> &streams,const M
             const double drift=t*t*std::sqrt(2.*(f.drop-start)/gravity);
             for (int j=0;j<n;++j) {
                 const double u=double(j)/segments;
-                const auto &col=cols[tube ? 0 : j];
+                const int col_j=tube ? 0 : (loop && j==segments ? 0 : j);
+                const auto &col=cols[col_j];
                 const auto &p=col.p;
                 const auto s=col.path.at(down);
                 const double side=(u-.5)*((tube ? width : 0.)+2.*spread*t*t);
@@ -829,13 +838,14 @@ void WaterfallMistMesh::build(const std::vector<FreeFallStream> &streams,const M
                                      float(p.y-down+f.lift*(1.-t)),
                                      float(p.z+p.nz*s.out+dz+params.wind_z*drift)});
                 normals.push_back({float(p.nx),0.f,float(p.nz)});
-                uvs.push_back({float(tube ? u*width : col.u),float(down-start)});
+                const double u_m=tube ? u*width : (loop && j==segments ? perimeter : col.u);
+                uvs.push_back({float(u_m),float(down-start)});
                 attributes.push_back({float(u),float(t),float(strength),float(rows==1 ? .5 : 4.*t*(1.-t))});
             }
         }
         for (int i=0;i<rows;++i) for (int j=0;j<segments;++j) {
-            const int a=int(v)+i*n+j,b=int(v)+i*n+(j+1)%n;
-            quad(*this,a,a+n,b,b+n);
+            const int a=int(v)+i*n+j;
+            quad(*this,a,a+n,a+1,a+n+1);
         }
         record_strip(*this,share.index,v,index);
     }

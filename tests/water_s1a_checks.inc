@@ -126,7 +126,7 @@ bool valid(const Mesh &m,bool closed) {
         for (float v:m.attributes[i]) if (!std::isfinite(v)) return false;
         for (float v:m.uvs[i]) if (!std::isfinite(v)) return false;
     }
-    std::map<std::pair<int,int>,int> edges;
+    std::map<std::pair<WaterfallMesh::Point,WaterfallMesh::Point>,int> edges;
     for (size_t i=0;i<m.indices.size();i+=3) {
         const auto &a=m.positions.at(m.indices[i]),&b=m.positions.at(m.indices[i+1]),&c=m.positions.at(m.indices[i+2]);
         double area=0.;
@@ -134,7 +134,7 @@ bool valid(const Mesh &m,bool closed) {
             const int k=(j+1)%3;
             const double t=(b[j]-a[j])*(c[k]-a[k])-(b[k]-a[k])*(c[j]-a[j]);
             area+=t*t;
-            if (closed) ++edges[{m.indices[i+j],m.indices[i+k]}];
+            if (closed) ++edges[{m.positions.at(m.indices[i+j]),m.positions.at(m.indices[i+k])}];
         }
         if (!(area>1.e-12 && std::isfinite(area))) return false;
     }
@@ -256,15 +256,38 @@ void corners() {
     bool inside=n>0;
     for (size_t v=0;v<m.positions.size() && n;++v) {
         const auto &p=m.positions[v];
-        const size_t j=v%(2*n);
-        const auto &lip=ring.lip[j<n ? j : 2*n-1-j];
+        const size_t stride=2*(n+1);
+        const size_t k=v%stride;
+        const size_t seam_j=k<=n ? k : 2*n+1-k;
+        const auto &lip=ring.lip[seam_j==n ? 0 : seam_j];
         const double x=p[0]-west,z=p[2]-north;
         // 顶缘从陆侧一米处的湿格心起，按该列实际所属的壁量到对侧陆格边界。
         inside&=x>=-1 && z>=-1 && x<=span+1 && z<=span+1 && lip.max_reach_m>0;
         const double d=lip.x<west ? span-x : lip.x>west+span ? x : lip.z<north ? span-z : z;
         clearance=std::min(clearance,d);
     }
-    check(inside && clearance>0 && liquid(m),"高速窄天窗双壳首尾闭合，前后壳所有顶点严格不穿对壁");
+    bool seam_continuous=true;
+    const size_t loop_stride=2*(n+1);
+    for (size_t j=0;j<n;++j) {
+        seam_continuous&=m.uvs.at(j+1)[0]>m.uvs.at(j)[0] &&
+                         m.attributes.at(j+1)[0]>m.attributes.at(j)[0];
+    }
+    seam_continuous&=m.positions.at(n)==m.positions.at(0) &&
+                     m.uvs.at(n)[0]>m.uvs.at(n-1)[0] &&
+                     m.attributes.at(n)[0]==1.f &&
+                     m.positions.at(loop_stride-1)==m.positions.at(n+1) &&
+                     std::abs(m.attributes.at(loop_stride-1)[0]-2.f)<1.e-6f;
+    check(inside && clearance>0 && seam_continuous && liquid(m),"高速窄天窗双壳首尾闭合，接缝 UV 连续无倒插，前后壳所有顶点严格不穿对壁");
+    auto loop_mist_fall=ring;
+    loop_mist_fall.drop=80.;
+    WaterfallMistMesh loop_mist;
+    loop_mist.build({loop_mist_fall});
+    size_t mist_cols=1;
+    while (mist_cols<loop_mist.positions.size() && !loop_mist.attributes[mist_cols][1]) ++mist_cols;
+    check(valid(loop_mist,false) && mist_cols==n+1 &&
+          loop_mist.positions.at(n)==loop_mist.positions.at(0) &&
+          loop_mist.uvs.at(n)[0]>loop_mist.uvs.at(n-1)[0] &&
+          loop_mist.attributes.at(n)[0]==1.f,"闭环高崖雾帘接缝首尾重合且横向 UV 连续无倒插");
     std::printf("  window_loops=%zu wall_min_clearance_m=%.12g\n",field.falls.size(),clearance);
     field.retain_outlets(o);
     check(field.falls.size()==1,"改床保留未变的拐角流带");
@@ -315,9 +338,14 @@ void jet() {
     m.build(flow.falls);
     const auto radius=[&](size_t i) {const auto &v=m.positions.at(i); return std::hypot(v[0],v[2]);};
     const double r0=radius(0),r1=radius(m.positions.size()-1);
-    check(liquid(m) && std::abs(r0-.08)<1.e-6 && r1<r0 && r1>0 &&
+    size_t tube_cols=1;
+    while (tube_cols<m.positions.size() && m.attributes[tube_cols][1]==0.f) ++tube_cols;
+    bool tube_uv_ok=tube_cols>=7 && m.positions.at(tube_cols-1)==m.positions.at(0) &&
+                    std::abs(m.attributes.at(tube_cols-1)[0]-2.f)<1.e-6f;
+    for (size_t j=0;j+1<tube_cols;++j) tube_uv_ok&=m.uvs.at(j+1)[0]>m.uvs.at(j)[0];
+    check(liquid(m) && tube_uv_ok && std::abs(r0-.08)<1.e-6 && r1<r0 && r1>0 &&
           std::abs(r1*r1*std::sqrt(1.5*1.5+2.*9.81*8.)-r0*r0*1.5)<1.e-7 &&
-          m.uv2s.front()[1]==1. && std::abs(m.uv2s.back()[0]-2.*r1)<1.e-6,"低落差小圆管闭合收缩，截面积乘流速守恒");
+          m.uv2s.front()[1]==1. && std::abs(m.uv2s.back()[0]-2.*r1)<1.e-6,"低落差小圆管闭合收缩，接缝 UV 单调连续且截面积乘流速守恒");
     std::printf("  jet_radius_m=%.9g -> %.9g\n",r0,r1);
 
     Waterfall wide{1,3,0.,0.,100.,1.,0.,18.,2.,2.,1.};
