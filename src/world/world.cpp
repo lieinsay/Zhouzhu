@@ -213,6 +213,7 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("has_dynamic_water"), &GroupWorld::has_dynamic_water);
     ClassDB::bind_method(D_METHOD("set_dynamic_water_center", "x", "z"), &GroupWorld::set_dynamic_water_center);
     ClassDB::bind_method(D_METHOD("get_dynamic_water_stats"), &GroupWorld::get_dynamic_water_stats);
+    ClassDB::bind_method(D_METHOD("_sample_water_reference_for_test","points"), &GroupWorld::sample_water_reference_for_test);
     ClassDB::bind_method(D_METHOD("get_waterfall_stats"), &GroupWorld::get_waterfall_stats);
     ClassDB::bind_method(D_METHOD("set_dynamic_water_follow","follow"),&GroupWorld::set_dynamic_water_follow);
     ClassDB::bind_method(D_METHOD("set_dynamic_water_steady_cache","enabled"),&GroupWorld::set_dynamic_water_steady_cache);

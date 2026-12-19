@@ -115,6 +115,18 @@ void fields(IO &io,State &s) {
 }
 
 // v1 和 A2 v2 的前缀保持原样。只有存在局地库或历史移除/交还账时才追加陆面记录。
+template<class IO,class Data>
+void fold_fields(IO &io,Data &s) {
+    uint32_t tag=0x31463257; // W2F1
+    io(tag);
+    require(tag==0x31463257,"ZHWS missing W2F1");
+    list(io,s.protected_windows,16,[&](auto &p){io(p.first);io(p.second);});
+    list(io,s.exact,24,[&](auto &q) {io(q.h);io(q.hu);io(q.hv);});
+    list(io,s.detail,32,[&](auto &p) {
+        io(p.page); io(p.site); io(p.water.h); io(p.water.hu); io(p.water.hv);
+    });
+}
+
 template<class IO,class Columns>
 void land_fields(IO &io,Columns &columns) {
     uint32_t tag=0x314c4f43; // COL1
@@ -270,6 +282,26 @@ void validate_water_state(const DynamicWaterState &s,const WaterIdentity &expect
     require(std::isfinite(a.initial_bed_delta_m3) && std::abs(total+a.retired_rim_m3-a.rim_outflow_m3)
             <=1.e-8*std::max(1.,a.rim_outflow_m3),"ZHWS rim budget mismatch");
     next=0;
+    require(s.exact.empty() || s.exact.size()==s.shape.size(),"ZHWS invalid W2F1 shape");
+    require(s.protected_windows.size()<=max_protected_windows,"ZHWS protected budget");
+    std::vector<std::pair<double,double>> used{{s.center_x-256.,s.center_z-256.}};
+    for (const auto &[x,z]:s.protected_windows) {
+        require(s.has_shape && std::fmod(x,32.)==0. && std::fmod(z,32.)==0.,"ZHWS invalid protected extent");
+        for (const auto &[i,j]:used)
+            require(std::max(std::abs(i-x),std::abs(j-z))>=544.,"ZHWS overlapping windows");
+        used.emplace_back(x,z);
+        for (int j=0;j<16;++j) for (int i=0;i<16;++i)
+            require(keys.count(TileKey::at(x+i*32.,z+j*32.))!=0,"ZHWS missing protected tile");
+    }
+    for (const auto &q:s.exact)
+        require(q.h>0 && finite({q.h,q.hu,q.hv}),"ZHWS invalid exact column");
+    uint64_t previous=0;
+    for (const auto &p:s.detail) {
+        const uint64_t code=uint64_t(p.page)*65536+p.site+1;
+        require(p.page<s.pages.size() && p.site<65536 && code>previous && p.water.h>0 &&
+                finite({p.water.h,p.water.hu,p.water.hv}),"ZHWS invalid detail column");
+        previous=code;
+    }
     for (const auto &h:s.shape) {
         index(h.site,65536,next);
         require(s.has_shape && finite({h.fraction,h.vx,h.vz}) && h.fraction>0 && h.fraction<=1.0,
@@ -287,6 +319,7 @@ std::string encode_water_state(const DynamicWaterState &s) {
     out(extended ? 2u : version);
     fields(out,s);
     if (extended) { out(a.terrain_removed_m3); out(a.retired_rim_m3); out(a.initial_bed_delta_m3); }
+    if (!s.protected_windows.empty() || !s.exact.empty() || !s.detail.empty()) fold_fields(out,s);
     if (land) land_fields(out,s.columns);
     if (!s.conduits.active.empty()) conduit_fields(out,s.conduits);
     out(water_crc32(out.data));
@@ -307,10 +340,13 @@ DynamicWaterState decode_water_state(std::string_view bytes,const WaterIdentity 
     if (v==2) {
         auto &a=state.budget;
         in(a.terrain_removed_m3); in(a.retired_rim_m3); in(a.initial_bed_delta_m3);
+    }
+    if (in.data.substr(0,4)=="W2F1") fold_fields(in,state);
+    if (v==2) {
         if (in.data.substr(0,4)=="COL1") land_fields(in,state.columns);
         if (!in.data.empty()) {
             conduit_fields(in,state.conduits);
-            a.conduit=state.conduits.audit();
+            state.budget.conduit=state.conduits.audit();
         }
     }
     require(in.data.empty(),"ZHWS trailing bytes");

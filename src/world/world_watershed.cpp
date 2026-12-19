@@ -10,6 +10,7 @@
 #include "terrain/island_bed_sampler.h"
 #include "terrain/dynamic_water_runtime.h"
 #include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/display_server.hpp>
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/time.hpp>
@@ -931,6 +932,27 @@ Dictionary GroupWorld::get_conduit_summary() const {
     return result;
 }
 
+Dictionary GroupWorld::sample_water_reference_for_test(const PackedVector2Array &points) {
+    if (!dynamic_frame || DisplayServer::get_singleton()->get_name()!="headless") return {};
+    Dictionary d;
+    d["t"]=dynamic_frame->sim_time_s;
+    if (points.is_empty()) {
+        water_test_reference=dynamic_frame;
+        return d;
+    }
+    auto frame=std::move(water_test_reference);
+    if (!frame || frame->works_revision!=dynamic_frame->works_revision) return {};
+    std::vector<std::pair<double,double>> sites;
+    for (int i=0;i<points.size();++i) sites.emplace_back(points[i].x,points[i].y);
+    std::vector<swe::MacroReading> readings;
+    if (!frame->macro.reference_samples(dynamic_frame->sim_time_s,sites,readings)) return {};
+    Array samples;
+    for (const auto &p:readings)
+        samples.push_back(Array::make(p.stage_m,p.vx_m_s,p.vz_m_s,p.depth_m));
+    d["samples"]=samples;
+    return d;
+}
+
 Dictionary GroupWorld::get_dynamic_water_stats() const {
     Dictionary d;
     d["enabled"] = has_dynamic_water();
@@ -1264,6 +1286,7 @@ void GroupWorld::stop_watersheds() {
         dynamic_water->stop();
         dynamic_water.reset();
         dynamic_frame.reset();
+        water_test_reference.reset();
         dynamic_island=-1;
         dynamic_window=0;
     }

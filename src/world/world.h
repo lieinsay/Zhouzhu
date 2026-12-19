@@ -170,6 +170,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     // 以下指针只由主线程切换。动态快照不参与地形/旧水面的版本和流式队列。
     std::shared_ptr<swe::DynamicWaterRuntime> dynamic_water;
     std::shared_ptr<const swe::DynamicWaterSnapshot> dynamic_frame;
+    std::shared_ptr<const swe::DynamicWaterSnapshot> water_test_reference;
     int dynamic_island = -1;
     uint64_t dynamic_window = 0;
     uint64_t dynamic_wall_usec = 0;
@@ -495,6 +496,7 @@ public:
     bool restore_group_water(const godot::String &directory);
     bool set_dynamic_water_center(double x, double z);
     godot::Dictionary get_dynamic_water_stats() const;
+    godot::Dictionary sample_water_reference_for_test(const godot::PackedVector2Array &points);
     godot::Dictionary get_waterfall_stats() const;
     godot::Dictionary get_dynamic_water_cell(int column, int row) const;
     double get_dynamic_water_natural_bed_at(double x,double z) const;

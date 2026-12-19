@@ -333,6 +333,8 @@ MacroTile::MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_b
         });
         if (terrain.opening) table.split_backwaters(reference);
     }
+    std::vector<RiverSite> tags;
+    if (terrain.opening || terrain.river_site) partition_rivers(table,terrain,reference,tags);
     zones_.reserve(table.zones().size());
     for (const auto &z : table.zones()) zones_.push_back({z.cell,MacroCurve(z.storage)});
     for (int c = 0; c < cells*cells; ++c) {
@@ -363,8 +365,11 @@ MacroTile::MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_b
                 accumulate_volume(zone.initial_m3,corrections[site.zone],dx*dx*site.section.stored_depth(h));
                 if (!initial.empty()) {
                     accumulate_volume(reference_m3_,original_correction,dx*dx*site.section.stored_depth(original[k]));
-                    zone.initial_vx+=dx*dx*initial[k].hu;
-                    zone.initial_vz+=dx*dx*initial[k].hv;
+                    if (h>0.) {
+                        const double scale=dx*dx*site.section.stored_depth(h)/h;
+                        zone.initial_vx+=scale*initial[k].hu;
+                        zone.initial_vz+=scale*initial[k].hv;
+                    }
                 }
             }
         }
@@ -381,6 +386,25 @@ MacroTile::MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_b
     if (!std::isfinite(initial_m3_)) throw std::domain_error("SWE: invalid initial inventory");
     links_ = table.links();
     build_profiles(table,terrain,reference);
+    if (!tags.empty()) for (size_t id=0;id<zones_.size();++id) {
+        auto &zone=zones_[id];
+        const int origin=(zone.cell/cells*n+zone.cell%cells)*ratio;
+        std::shared_ptr<RiverSection> reach;
+        for (int j=0;j<256;++j) {
+            const int k=origin+j/ratio*n+j%ratio;
+            const auto &site=table.sites()[k];
+            if (site.zone!=int(id)) continue;
+            const auto &tag=tags[k];
+            if (tag.lake>=0) zone.lake=tag.lake;
+            if (tag.reach<0) continue;
+            if (!reach) reach=std::make_shared<RiverSection>();
+            reach->add(tag,site,zone.datum ? zone.datum->points[j].delta : 0.);
+        }
+        if (reach) {
+            reach->finish();
+            zone.river=std::move(reach);
+        }
+    }
     build_edges(table,*terrain.bed);
     for (auto &e:links_) e.profile.attach(e.a<0?nullptr:zones_[e.a].datum.get(),e.b<0?nullptr:zones_[e.b].datum.get());
     if (terrain.hydro && (terrain.supply_tiles.empty() ||
@@ -433,6 +457,10 @@ void MacroTile::build_profiles(const HydraulicTable &table,const MacroTerrain &t
             open=(k%n==0 && !b.blocked.west && exit(-1,0)) || (k%n==n-1 && !b.blocked.east && exit(1,0)) ||
                  (k/n==0 && !b.blocked.north && exit(0,-1)) || (k/n==n-1 && !b.blocked.south && exit(0,1));
         }
+        zone.modified=dam || edited;
+        // 没有岛体标签时只识别实测水平、无初动量的静水片，后续还要过湿槛连通检查。
+        if (!terrain.opening && !terrain.river_site && !edited && !dam && wet_min<inf &&
+                wet_max-wet_min<1.e-10 && !zone.initial_vx && !zone.initial_vz) zone.lake=0;
         const bool natural=terrain.opening && !edited;
         // 低点本身不越坎，上方动水仍可能沿湿断面越槛。用已算出的实际水头判断，
         // 保留相邻湖库的水平样本；孤立洼地和人工坝不引入天然坡度。
@@ -658,7 +686,8 @@ void MacroTile::build_supply(const HydraulicTable &table,const MacroTerrain &ter
 TileMemory MacroTile::memory() const {
     TileMemory m{bytes(zones_),bytes(links_),bytes(fronts_),sizeof(*this)+bytes(subzones_)};
     m.index+=bytes(holes_);
-    for (const auto &zone : zones_) m.curves += zone.storage.payload_bytes()+bytes(zone.local)+(zone.datum?sizeof(ZoneDatum):0);
+    for (const auto &zone : zones_) m.curves += zone.storage.payload_bytes()+bytes(zone.local)+(zone.datum?sizeof(ZoneDatum):0)
+        +(zone.river ? sizeof(RiverSection)+bytes(zone.river->strips) : 0);
     for (const auto &link : links_) m.links += bytes(link.profile.bands());
     for (const auto &edge : edges_) m.edges += bytes(edge);
     return m;

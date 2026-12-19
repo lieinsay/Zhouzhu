@@ -518,6 +518,8 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
                         f.normal_right *= scale;
                     }
                     port->rates[stage] = sign * f.water * dx;
+                    port->normal[stage]=sign*(left?f.normal_right:f.normal_left)*dx;
+                    port->tangent[stage]=sign*f.tangent*dx;
                 } else if (port) {
                     port->rates[stage] = (left ? f.water : -f.water)*dx;
                 }
@@ -637,7 +639,8 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
     double limit = max_dt_s;
     for (;;) {
         if (boundary) for (auto *side : {&boundary->west, &boundary->east, &boundary->north, &boundary->south})
-            for (auto &port : *side) port.rates[0] = port.rates[1] = 0.0;
+            for (auto &port : *side) for (int i:{0,1})
+                port.rates[i]=port.normal[i]=port.tangent[i]=0.;
         dt = transport(cells_, limit, escape0, boundary, 0, pool);
         // 首次输运取决于原场。CFL 缩短候选区间后，预测及最终入账都须用新区间。
         if (timed && dt != limit) prepare(dt);
@@ -704,6 +707,8 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
         for (auto &port : *side) {
             const double v = 0.5 * (port.rates[0] + port.rates[1]) * dt;
             port.volume_m3 = port.bed.holds_water() ? v : 0.0;
+            port.normal_m4_s=.5*dt*(port.normal[0]+port.normal[1]);
+            port.tangent_m4_s=.5*dt*(port.tangent[0]+port.tangent[1]);
             port.rim_m3 = port.bed.holds_water() ? 0.0 : v;
             next.exchange_m3 += port.volume_m3;
         }

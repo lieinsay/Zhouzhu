@@ -42,6 +42,18 @@ void moves() {
     };
     advance(240);
     const auto a=*m.read(239,233),b=*m.read(237,233);
+    // 同一注水瞬态在随后的 0.25 秒仍会传播，持续精细轨与回访轨使用同一外力和物理时刻。
+    TiledMacroWater control(m.cache().terrain(),pool,swe_c2_checks::budget);
+    control.restore(m.snapshot());
+    for (const double flow:{240.,-50.}) {
+        const double end=control.audit().elapsed_s+.125;
+        while (control.audit().elapsed_s<end) {
+            if (control.step(end-control.audit().elapsed_s,{{239,233,flow}}).waiting_for_tiles)
+                throw std::runtime_error("missing reference tile");
+            audit.scan(control);
+        }
+    }
+    const auto u=*control.read(239,233),v=*control.read(237,233);
     move(1);
     const double old=m.volume(a.tile,a.zone);
     advance(240);
@@ -58,8 +70,12 @@ void moves() {
     std::printf("  volume=%.12g -> %.12g -> %.12g actual=%.12g pulse=%.8g -> %.8g velocity=%.8g -> %.8g\n",
         old,added,target,sum,a.depth_m-b.depth_m,c.depth_m-d.depth_m,a.vx_m_s,c.vx_m_s);
     check(added>old && target<added && std::abs(sum-target)<1.e-11 && m.transfer().cached_zones==16 &&
-          a.depth_m>b.depth_m+.1 && std::abs((a.depth_m-b.depth_m)-(c.depth_m-d.depth_m))<1.e-5 &&
-          std::abs(a.vx_m_s)>.01 && std::abs(c.vx_m_s-a.vx_m_s)<1.e-5,"水包及流速延续，离窗增减按当前库存结算");
+          control.audit().elapsed_s==m.audit().elapsed_s && a.depth_m>b.depth_m+.1 &&
+          std::abs((u.depth_m-v.depth_m)-(c.depth_m-d.depth_m))<1.e-5 &&
+          std::abs(a.vx_m_s)>.01 && std::hypot(c.vx_m_s-u.vx_m_s,c.vz_m_s-u.vz_m_s)<1.e-5,
+          "回访水包及流速与同刻持续精细轨一致，离窗增减按当前库存结算");
+    std::printf("  reference t=%.6f delta_h=%.12g delta_v=%.12g\n",control.audit().elapsed_s,
+        (u.depth_m-v.depth_m)-(c.depth_m-d.depth_m),std::hypot(c.vx_m_s-u.vx_m_s,c.vz_m_s-u.vz_m_s));
     inspect();
     move(2);move(3);move(4);move(5);
     const auto t=m.transfer();

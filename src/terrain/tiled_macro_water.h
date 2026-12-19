@@ -4,8 +4,26 @@
 #include "conduit.h"
 #include "macro_water.h"
 #include "water_works.h"
+#include "sim/fold_contract.h"
 
 namespace swe {
+
+constexpr size_t max_protected_windows=2;
+
+struct LakeBuffer {
+    int id=-1;
+    double stage=0,volume=0,surface=0,margin=0;
+    sim::FoldState state=sim::FoldState::Unfolded;
+    bool decoupled(double delta_m3,double tolerance_m) const {
+        return surface>0 && std::abs(delta_m3)<surface*std::min(margin,tolerance_m);
+    }
+};
+
+struct RiverAudit {
+    size_t segments=0, bank_ports=0, guarded_zones=0;
+    double bank_out_m3[2]{}, bank_in_m3[2]{};
+    std::vector<LakeBuffer> basins;
+};
 
 struct DynamicWaterState;
 struct WaterIdentity;
@@ -13,6 +31,8 @@ class SteadyWaterCache;
 
 struct WindowTransfer {
     int initial_zones=0, slope_zones=0, cached_zones=0, slots=0;
+    int exact_zones=0;
+    bool refused=false;
     size_t bytes=0;
     double max_error_m3=0, slope_ms=0,revisit_max_stage_jump_m=0;
 };
@@ -79,6 +99,9 @@ struct MacroFrame {
     std::shared_ptr<const HydroOverlay> hydro_overlay() const;
     size_t resident_bytes() const;
     DynamicWaterState export_state(const WaterIdentity &id,bool follow) const;
+    // 无头对拍。复制同一接受帧，保留原窗至目标物理时刻，不影响宿主。
+    bool reference_samples(double until,const std::vector<std::pair<double,double>> &points,
+                           std::vector<MacroReading> &samples) const;
 };
 
 class TiledMacroWater {
@@ -122,6 +145,7 @@ public:
     size_t rebuilt_tiles() const;
     double migration_error() const;
     WindowTransfer transfer() const;
+    RiverAudit river_audit() const;
     void set_window_memory_slots(size_t capacity);
     double fine_supply_area() const;
     double fine_hydro_supply() const;

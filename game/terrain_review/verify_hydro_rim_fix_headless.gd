@@ -84,21 +84,32 @@ func verify_river(review: Node) -> void:
 	await elapse(2.)
 	var a:=pulse(pos)
 	report.stages.pulse=a
+	# 从离站的同一接受帧派生独立精细轨，持续注水期间保留原窗口。
+	var start: Dictionary=world._sample_water_reference_for_test(PackedVector2Array())
+	check(start.get("t",-1.)==a.stats.sim_time_s,"精细对照起点不一致")
 	await relocate(review,0)
 	river("return")
 	await elapse(.5)
 	await relocate(review,1)
 	var b:=pulse(pos)
 	report.stages.restored=b
+	var sites:=PackedVector2Array()
+	for i in range(-3,4):
+		sites.append(pos+Vector2(2*i,0))
+	var reference: Dictionary=world._sample_water_reference_for_test(sites)
+	report.stages.continuous=reference
+	if reference.get("t",-1.)!=b.stats.sim_time_s or reference.get("samples",[]).size()!=a.samples.size():
+		check(false,"持续精细对照未到达同一时刻")
+		return
 	var maxdv:=0.
 	var maxdh:=0.
 	var speed:=0.
 	for i in a.samples.size():
-		var p: Array=a.samples[i]
+		var p: Array=reference.samples[i]
 		var q: Array=b.samples[i]
-		speed=maxf(speed,Vector2(p[1],p[2]).length())
+		speed=maxf(speed,Vector2(a.samples[i][1],a.samples[i][2]).length())
 		maxdv=maxf(maxdv,Vector2(p[1]-q[1],p[2]-q[2]).length())
-		maxdh=maxf(maxdh,absf((p[0]-a.samples[3][0])-(q[0]-b.samples[3][0])))
+		maxdh=maxf(maxdh,absf((p[0]-reference.samples[3][0])-(q[0]-b.samples[3][0])))
 	report.continuity={"peak_speed":speed,"velocity_error":maxdv,"shape_error":maxdh}
 	print("pulse ",report.continuity)
 	check(b.stats.window_cached_zones>0 and speed>.1 and maxdv<.001 and maxdh<.001 and

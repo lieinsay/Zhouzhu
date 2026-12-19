@@ -42,6 +42,11 @@ struct DynamicWaterState {
     std::vector<Flow> flows;
     std::vector<Outlet> outlets;
     std::vector<Shape> shape;
+    // 可选 W2F1。分区库存与比例不变，保留除法往返会损失的原始位以及保护区的子格状态。
+    struct Detail { uint32_t page,site; State water; };
+    std::vector<State> exact;
+    std::vector<Detail> detail;
+    std::vector<std::pair<double,double>> protected_windows;
 };
 
 constexpr size_t water_file_limit = 256ull<<20;

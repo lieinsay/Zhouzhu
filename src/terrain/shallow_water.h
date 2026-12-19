@@ -2,6 +2,7 @@
 
 #include "dynamic_bed_sampler.h"
 #include "drain_shaft.h"
+#include "sim/sim_ports.h"
 
 #include <array>
 #include <cstddef>
@@ -51,14 +52,14 @@ struct FaceStrips {
 };
 
 // 外侧状态只借用一个子步。volume_m3 为该接受步两次通量的时间积分，流入为正。
-struct ExchangePort {
+struct ExchangePort : sim::FluxPort {
     bool active = false;
     DynamicBedSample bed;
     Section section;
     State state;
     double max_in_m3s = 0.0;
-    double volume_m3 = 0.0;
     double rates[2]{};
+    double normal[2]{},tangent[2]{};
     double rim_m3 = 0.0; // 外侧为云海或贯穿洞时，只记外排，不进入 Reflux
 };
 

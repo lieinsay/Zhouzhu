@@ -143,15 +143,18 @@ void TiledMacroWater::Domain::return_water() {
         z->level = z->bed->storage.level(z->volume);
         seed(*z);
     }
+    preserve(*patch);
     interfaces.clear();
+    lakes_dirty=true;
     reconcile(0.0);
 }
 
 void TiledMacroWater::sleep() {
     if (!domain_->patch) throw std::logic_error("SWE: no fine patch");
     wake();
+    domain_->release_guards();
     domain_->return_water();
-    domain_->memory.remember(*domain_->patch,domain_->audit.elapsed_s);
+    domain_->memory.remember(*domain_->patch);
     domain_->patch.reset();
     domain_->distribute_works();
 }
@@ -171,14 +174,60 @@ void TiledMacroWater::Domain::activate(double west,double north) {
     p->grid = Grid{n,n,dx,west,north};
     const auto &terrain = cache.terrain();
     // 窗口总是整格接管。重叠的分区完整保留全部细格状态，绝不拆半个洼地。
+    const auto separated=[&](const TiledPatch &old) {
+        return std::max(std::abs(west-old.grid.west_m),std::abs(north-old.grid.north_m))>=span+cell_m;
+    };
+    for (size_t i=guards.size();i>0;--i)
+        if (!separated(*guards[i-1])) release_guard(i-1);
+    auto previous=std::move(interfaces);
     return_water();
     p->sites.resize(n*n);
     const DamBedSampler overlay(*terrain.bed,*works);
     p->solver = std::make_unique<Solver>(p->grid,works->dams.empty()?*terrain.bed:overlay);
     assign_sites(*p);
     expand(*p);
-    // 先读取目标窗口，避免满槽时先把正要回访的最老窗口挤掉。
-    if (patch) memory.remember(*patch,audit.elapsed_s);
+    if (patch) {
+        memory.remember(*patch);
+        const bool protect=guards.size()<max_protected_windows && drains.empty() && needs_detail(*patch);
+        if (protect && separated(*patch)) {
+            transfer.refused=true;
+            guards.push_back(std::move(patch));
+            auto &guard=guards.back();
+            guard->solver->meters_.clear();
+            guard->edges=std::move(previous);
+            for (auto *z:guard->sites) if (z && !z->guarded) {
+                z->guarded=guard.get();
+                z->shape.reset();
+                guard->owners.push_back(z);
+            }
+        } else if (protect) {
+            // 相邻窗口共边时退一格，在两块 HLL 域之间保留一带真实 L0 库存。
+            // 先补齐退让后外侧的两角页，不能把未加载页当作空边。
+            auto g=patch->grid;
+            const double sx=west-g.west_m,sz=north-g.north_m;
+            if (std::max(std::abs(sx),std::abs(sz))==span) {
+                if (std::abs(sx)==span) g.west_m-=std::copysign(cell_m,sx);
+                else g.north_m-=std::copysign(cell_m,sz);
+                const auto keys=footprint(g.west_m,g.north_m);
+                const bool overlap=std::any_of(guards.begin(),guards.end(),[&](const auto &q) {
+                    return std::max(std::abs(q->grid.west_m-g.west_m),std::abs(q->grid.north_m-g.north_m))<span+cell_m;
+                });
+                if (!overlap) for (auto key:keys) load(key);
+                if (!overlap && !drains_dirty) {
+                    TiledPatch shifted;
+                    shifted.grid=g;
+                    shifted.sites.resize(n*n);
+                    shifted.solver=std::make_unique<Solver>(g,overlay);
+                    assign_sites(shifted);
+                    const auto main=transfer;
+                    expand(shifted);
+                    restore_guard(g,shifted.solver->cells());
+                    transfer=main;
+                    transfer.refused=true;
+                }
+            }
+        }
+    }
     p->natural_y.reserve(n*n);
     p->land.reserve(n*n);
     for (const auto &bed : p->solver->bed()) {
@@ -197,11 +246,18 @@ void TiledMacroWater::Domain::activate(double west,double north) {
 // 接管和归还共用同一张逐柱归属表，在可并行重建之前一次解析。
 void TiledMacroWater::Domain::assign_sites(TiledPatch &p) {
     const double west=p.grid.west_m,north=p.grid.north_m;
+    p.indices.resize(n*n);
+    p.hot.reset();
     for (int j=0;j<cells;++j) for (int i=0;i<cells;++i) {
-        auto &b=blocks.at(TileKey::at(west+cell_m*i,north+cell_m*j));
-        for (int r=j*16;r<j*16+16;++r) for (int col=i*16;col<i*16+16;++col) {
-            const int id=b.tile->zone_at(west+dx*(col+.5),north+dx*(r+.5));
-            p.sites[r*n+col]=id<0 ? nullptr : &b.zones[id];
+        const double x=west+cell_m*i,z=north+cell_m*j;
+        auto &b=blocks.at(TileKey::at(x,z));
+        const int *cached=memory.lookup(x,z);
+        if (cached) p.hot.set(j*cells+i);
+        for (int r=0;r<16;++r) for (int col=0;col<16;++col) {
+            const int k=(j*16+r)*n+i*16+col;
+            const int id=cached?cached[r*n+col]:b.tile->zone_at(x+dx*(col+.5),z+dx*(r+.5));
+            p.indices[k]=id;
+            p.sites[k]=id<0 ? nullptr : &b.zones.at(id);
         }
     }
 }
@@ -211,6 +267,7 @@ void TiledMacroWater::Domain::bind(bool sites_ready) {
     auto &p = *patch;
     if (!sites_ready) assign_sites(p);
     const double west = p.grid.west_m, north = p.grid.north_m;
+    lakes_dirty=true;
     p.interior.clear();
     p.rims.clear();
     p.contacts.clear();
@@ -229,8 +286,15 @@ void TiledMacroWater::Domain::bind(bool sites_ready) {
             q.volume = q.next = 0.0;
             q.level = q.bed->storage.level(0.0);
             q.fine = true;
+            q.shape.reset();
         }
     }
+    bind_edges(p,interfaces,false);
+}
+
+void TiledMacroWater::Domain::bind_edges(TiledPatch &p,std::vector<TileInterface> &edges,bool retained) {
+    const double west=p.grid.west_m,north=p.grid.north_m;
+    const auto inside=[&](const Zone *z){return retained?z->guarded==&p:z->fine;};
     auto &edge = p.boundary;
     const DamBedSampler bed(*cache.terrain().bed,*works);
     auto border = [&](auto &ports,bool x,bool high) {
@@ -254,7 +318,7 @@ void TiledMacroWater::Domain::bind(bool sites_ready) {
         auto &face = faces[i];
         if (!face.a || !face.b) {
             const auto *land = face.a ? face.a : face.b;
-            if (!land->fine) continue;
+            if (!inside(land)) continue;
             const auto &bands = face.link->profile.bands();
             const bool x = face.link->along_x;
             for (size_t j = 0, end; j < bands.size(); j = end) {
@@ -268,7 +332,7 @@ void TiledMacroWater::Domain::bind(bool sites_ready) {
             }
             continue;
         }
-        const bool left = face.a->fine, right = face.b->fine;
+        const bool left = inside(face.a), right = inside(face.b);
         if (!left && !right) continue;
         const auto &e = *face.link;
         if (left && right) {
@@ -284,7 +348,7 @@ void TiledMacroWater::Domain::bind(bool sites_ready) {
             seed(*outer);
             p.neighbors.push_back(outer);
         }
-        interfaces.push_back({face.a->key,face.b->key,{int(i),right}});
+        edges.push_back({face.a->key,face.b->key,{int(i),right}});
         const auto &bands = e.profile.bands();
         for (size_t j = 0, end; j < bands.size(); j = end) {
             end = j+1;
@@ -294,7 +358,7 @@ void TiledMacroWater::Domain::bind(bool sites_ready) {
                                     (left ? edge.south : edge.north).at(k%n);
             if (port.active || !port.bed.holds_water()) throw std::logic_error("SWE: mismatched fine edge");
             port.active = true;
-            p.contacts.push_back({interfaces.size()-1,j,end,&port,outer,k,0.0});
+            p.contacts.push_back({edges.size()-1,j,end,&port,outer,k,0.0});
         }
     }
 }
@@ -343,7 +407,8 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
             auto &ghost = *c.port;
             auto &z = *c.outer;
             const double stage=profile.local(r.fine_on_positive_side,profile.bands()[c.begin],z.stage);
-            ghost.state={std::max(0.,stage-ghost.bed.bed_y)};
+            ghost.head_m=stage;
+            ghost.state={std::max(0.,ghost.head_m-ghost.bed.bed_y)};
             c.area = 0.0;
             for (size_t i = c.begin; i < c.end; ++i) {
                 const auto &band = profile.bands()[i];
@@ -361,7 +426,11 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
                 const double raw=f.q/cross[c.iface];
                 // 常规流速保留 Q/A，浅水极限平滑收敛到两倍重力波速。
                 const double velocity=raw*cap/std::sqrt(std::hypot(raw*raw,cap*cap));
-                (f.link->along_x?ghost.hu:ghost.hv)=ghost.h*velocity;
+                const auto &motion=c.outer->velocity;
+                const double normal=f.link->along_x?motion.vx():motion.vz();
+                const double tangent=f.link->along_x?motion.vz():motion.vx();
+                (f.link->along_x?ghost.hu:ghost.hv)=ghost.h*(c.outer->bed->river ? normal : velocity);
+                (f.link->along_x?ghost.hv:ghost.hu)=ghost.h*tangent;
             }
             const double mobile = c.outer->available-(r.fine_on_positive_side ? f.held_a : f.held_b);
             c.port->max_in_m3s = c.area > 0.0 && mobile > 0.0 ?
@@ -398,6 +467,9 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
             const double v = c.port->volume_m3;
             c.outer->available -= v;
             auto &r = interfaces[c.iface].exchange;
+            const bool x=faces[r.link].link->along_x;
+            c.outer->mx-=x?c.port->normal_m4_s:c.port->tangent_m4_s;
+            c.outer->mz-=x?c.port->tangent_m4_s:c.port->normal_m4_s;
             accepted[c.iface] += r.fine_on_positive_side ? v : -v;
             r.peak_fine_face_m3s = std::max(r.peak_fine_face_m3s,std::abs(v)/sub);
         }
@@ -426,8 +498,10 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
     }
     for (const auto &i : interior) faces[i.face].q = faces[i.face].trial/dt;
     // 细侧每个 2 m 面已合并亚格槽肩，出口按同面各条带宽度分摊，不再次求通量。
+    for (const auto &rim:rims) faces[rim.face].q=0.;
     for (const auto &rim : rims) {
         auto &f = faces[rim.face];
+        f.q+=(f.a?1.:-1.)*rim.volume/dt;
         const auto &bands = f.link->profile.bands();
         double width = 0.0;
         for (size_t j=rim.first; j<rim.end; ++j) width += bands[j].width_m;

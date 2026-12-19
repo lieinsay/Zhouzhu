@@ -1,6 +1,7 @@
 #pragma once
 
 #include "tiled_macro_water.h"
+#include "sim/fold_contract.h"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -31,6 +32,19 @@ inline void return_column(double &volume,double &roundoff,Motion &motion,double 
     }
 }
 
+// 只在投影不能表达原水柱时携带子格矩。分区体积始终是唯一库存。
+struct FoldShape {
+    struct Point { int offset; State water; };
+    std::vector<Point> points;
+    double energy=0, kinetic=0;
+    bool exact_mean=true;
+    State at(int offset) const {
+        auto it=std::lower_bound(points.begin(),points.end(),offset,
+            [](const auto &p,int k){return p.offset<k;});
+        return it!=points.end() && it->offset==offset ? it->water : State{};
+    }
+};
+
 struct Zone {
     const MacroZone *bed;
     double volume;
@@ -38,11 +52,16 @@ struct Zone {
     Motion velocity;
     std::vector<size_t> incident;
     TileKey key;
-    bool listed = false, opened = false, fine = false, awake = true, evolved = false;
+    bool listed = false, opened = false, fine = false, awake = true, evolved = false, shape_listed=false;
     double signal_m = 0.0, distance_m = 0.0;
     double available = 0.0, wet_area = 0.0, stage = 0.0;
     double supply = 0.0, pump = 0.0;
     double stiffness = 0.0, demand = 0.0, scale = 1.0, next = 0.0, net_flow=0.;
+    double mx=0,mz=0,signal_rate=0,basin_exchange=0;
+    std::shared_ptr<FoldShape> shape;
+    int basin=-1;
+    TiledPatch *guarded=nullptr;
+    bool detailed() const {return fine || guarded;}
 };
 
 struct Block {
@@ -69,26 +88,36 @@ struct Face {
     bool listed = false, shaft = false;
     FaceProperty p;
     double trial = 0.0, head = 0.0;
+    bool dynamic=false;
+    RiverFlux flux;
+    BankPort bank;
+    void solve_river();
+    void transport(double dt);
+};
+
+struct LakeBasin {
+    LakeBuffer buffer;
+    bool disturbed=false;
+    std::vector<Zone *> members;
+    void settle();
 };
 
 struct Totals {
     double initial = 0.0, current = 0.0, hydro = 0.0, artificial = 0.0, pump = 0.0, rim = 0.0, reflux = 0.0;
 };
 
-// 只保存当前床面之上的相对水位，消掉千米级绝对高程的 float 舍入。
-// 宏观分区始终是离窗后的唯一库存所有者。
-struct WindowMemory {
-    struct Column { float head, vx, vz; };
+// 仅缓存床面归属索引，不存水位、动量、时间戳衰减或任何物理量。
+struct WindowStencil {
     struct Slot {
-        double west=0, north=0, time=0;
-        uint64_t stamp=0, written=0;
-        std::unique_ptr<Column[]> data;
+        double west=0,north=0;
+        uint64_t stamp=0;
+        std::vector<int> indices;
     };
     std::array<Slot,16> slots;
     size_t capacity=16;
     uint64_t clock=0;
-    void remember(const TiledPatch &patch,double time);
-    const Column *lookup(double west,double north,double &saved_time);
+    void remember(const TiledPatch &patch);
+    const int *lookup(double west,double north);
 };
 } // namespace tiled
 
@@ -112,6 +141,8 @@ struct TiledPatch {
     struct Part { size_t index; double fraction; double local_area=0.; bool lake=false; };
     Grid grid;
     std::unique_ptr<Solver> solver;
+    std::bitset<tiled::cells*tiled::cells> hot;
+    std::vector<int> indices;
     std::vector<Zone *> sites; // 只在精细窗中常驻，逐格指向唯一的交回分区
     std::vector<double> natural_y;
     std::vector<uint8_t> land;
@@ -121,6 +152,8 @@ struct TiledPatch {
     ExchangeBoundary boundary;
     std::vector<Contact> contacts;
     std::vector<Zone *> neighbors;
+    std::vector<Zone *> owners;
+    std::vector<TileInterface> edges;
     std::vector<Interior> interior;
     std::vector<Rim> rims;
     std::shared_ptr<const WaterWorks> works;
@@ -142,7 +175,24 @@ struct TiledMacroWater::Domain {
     MacroTileCache cache;
     JobPool &pool;
     std::unique_ptr<TiledPatch> patch;
-    tiled::WindowMemory memory;
+    tiled::WindowStencil memory;
+    // 两个离窗求解区的硬预算，容纳相邻两次不同方向的瞬移。
+    std::vector<std::unique_ptr<TiledPatch>> guards;
+    void release_guard(size_t index);
+    void release_guards();
+    void restore_guard(Grid grid,const std::vector<State> &water);
+    void restrict_guard(TiledPatch &p);
+    void preserve(TiledPatch &p);
+    bool needs_detail(const TiledPatch &p) const;
+    void bind_edges(TiledPatch &p,std::vector<TileInterface> &edges,bool retained);
+    void clear_shapes();
+    std::vector<Zone *> shaped;
+    void list_shape(Zone &z) {
+        if (!z.shape_listed) {
+            shaped.push_back(&z);
+            z.shape_listed=true;
+        }
+    }
     WindowTransfer transfer;
     void expand(TiledPatch &next);
     std::vector<TileKey> order;
@@ -157,7 +207,8 @@ struct TiledMacroWater::Domain {
     double migration_error = 0.0;
     Grid last_grid;
     void distribute_works();
-    void change_dams(const WaterWorks &next);
+    using ProtectedWater=std::vector<std::pair<Grid,std::vector<State>>>;
+    void change_dams(const WaterWorks &next,ProtectedWater &retained);
     void reset_links(const std::vector<TileKey> &keys);
     void assign_sites(TiledPatch &p);
     void bind(bool sites_ready=false);
@@ -182,6 +233,9 @@ struct TiledMacroWater::Domain {
     std::vector<Face *> wet_faces; // 仅单步内有效，接纳新块后重新收集
     std::vector<RimOutlet> outlets;
     std::vector<TileInterface> interfaces;
+    std::vector<tiled::LakeBasin> lakes;
+    bool lakes_dirty=true;
+    void group_lakes();
     struct Drain {
         struct Band {size_t face,outlet;};
         DrainShaft geometry;

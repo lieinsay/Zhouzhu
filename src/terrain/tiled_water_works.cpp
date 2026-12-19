@@ -61,7 +61,9 @@ std::vector<Transfer> migrate(const Block &old,const MacroTile &next,const DamBe
         double &weight=weights[k][to];
         if (from.volume==0) continue;
         const auto b=bed.sample_cell(x,z,dx);
-        const double h=std::max(0.,from.bed->stage(from.level.stage_m,j*n+i)-b.bed_y);
+        const double h=from.guarded ? from.guarded->solver->cells().at(from.guarded->index(x,z)).h :
+            from.shape ? from.shape->at(ZoneDatum::index(j*n+i)).h :
+            std::max(0.,from.bed->stage(from.level.stage_m,j*n+i)-b.bed_y);
         weight+=dx*dx*Section::at(b,x,z,dx).stored_depth(h);
     }
     std::vector<Transfer> result(next.zones().size());
@@ -93,6 +95,10 @@ std::vector<Transfer> migrate(const Block &old,const MacroTile &next,const DamBe
 } // namespace
 
 void TiledMacroWater::Domain::reset_links(const std::vector<TileKey> &keys) {
+    clear_shapes();
+    guards.clear();
+    lakes.clear();
+    lakes_dirty=true;
     faces.clear();
     blocks.clear();
     seams.clear();
@@ -111,7 +117,7 @@ void TiledMacroWater::Domain::reset_links(const std::vector<TileKey> &keys) {
     for (auto k:keys) load(k);
 }
 
-void TiledMacroWater::Domain::change_dams(const WaterWorks &next) {
+void TiledMacroWater::Domain::change_dams(const WaterWorks &next,ProtectedWater &retained) {
     const auto &base=cache.terrain();
     std::set<TileKey> keys;
     std::vector<WorkFootprint::Site> changed;
@@ -128,6 +134,13 @@ void TiledMacroWater::Domain::change_dams(const WaterWorks &next) {
     affected(next,*works);
     migration_error=0;
     if (keys.empty()) return;
+    // 水工版本全局递增，只撤回实际触及坝床的保护区。其余在新面图上按坐标重接。
+    for (size_t i=guards.size();i>0;--i) {
+        const auto &p=*guards[i-1];
+        if (std::any_of(changed.begin(),changed.end(),[&](const auto &s){return p.index(s.x,s.z)>=0;}))
+            release_guard(i-1);
+    }
+    for (const auto &p:guards) retained.emplace_back(p->grid,p->solver->cells());
     const DamBedSampler previous(*base.bed,*works);
     WaterWorks overlay=next;
     overlay.bed_version=base.bed->terrain_version(); // 同一原生地形版本，水工版本独立管理
@@ -343,6 +356,14 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
     std::fill(solver.discharges_.begin(),solver.discharges_.end(),Solver::Discharge{});
     p.map_supply(terrain);
     d.bind();
+    for (const auto &protected_patch:old.guards) {
+        const auto &g=protected_patch->grid;
+        const bool affected=std::any_of(changed.begin(),changed.end(),[&](TileKey key){
+            return key.west()<g.west_m+span && key.west()+span>g.west_m &&
+                key.north()<g.north_m+span && key.north()+span>g.north_m;
+        });
+        if (!affected && d.shaft_tiles.empty()) d.restore_guard(g,protected_patch->solver->cells());
+    }
     d.audit.terrain_removed_m3+=removed;
     d.audit.current_m3-=removed;
     d.reconcile(p.solver->audit().current_m3);
@@ -361,12 +382,16 @@ void TiledMacroWater::Domain::distribute_works() {
             load(key);
             auto &b=blocks.at(key);
             auto &z=b.zones.at(b.tile->zone_at(p.x,p.z));
-            if (!z.fine) weights[&z]+=p.area;
+            if (!z.detailed()) weights[&z]+=p.area;
         }
         for (auto &[z,a]:weights) {
             seed(*z);
             shares.push_back({z,&s,a/footprint.area});
         }
+    }
+    for (auto &p:guards) {
+        p->works=works;
+        p->forcing=WaterWorkForcing(*works,p->grid,p->land);
     }
     if (patch) {
         patch->works=works;
@@ -382,11 +407,13 @@ void TiledMacroWater::install(const WaterWorks &works) {
     auto next=std::make_shared<WaterWorks>(works);
     for (auto &[id,s]:next->sources) s.area_m2=work_footprint(*d.cache.terrain().bed,s).area;
     const size_t before=d.rebuilt;
-    d.change_dams(*next);
+    Domain::ProtectedWater retained;
+    d.change_dams(*next,retained);
     if (d.rebuilt!=before || d.works->bed_version!=next->bed_version) d.memory={};
     d.works=std::move(next);
     if (d.rebuilt!=before) {
         if (d.patch) d.bind();
+        for (auto &[g,water]:retained) d.restore_guard(g,water);
         d.reconcile(fine()?fine()->audit().current_m3:0.0);
     }
     d.distribute_works();

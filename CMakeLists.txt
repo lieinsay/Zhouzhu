@@ -252,6 +252,9 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/tiled_macro_water.cpp
     src/terrain/tiled_macro_water.h
     src/terrain/tiled_macro_state.h
+    src/terrain/river_network_1d.h
+    src/terrain/river_network_1d.cpp
+    src/terrain/lake_basin_state.cpp
     src/terrain/tiled_water_frame.cpp
     src/terrain/tiled_water_drains.cpp
     src/terrain/tiled_water_works.cpp
@@ -314,6 +317,7 @@ set(ZHOUZHU_TERRAIN_KERNELS
     src/terrain/conduit.cpp
     src/terrain/macro_tile.cpp src/terrain/macro_tile_cache.cpp src/terrain/tiled_macro_water.cpp
     src/terrain/tiled_water_frame.cpp src/terrain/tiled_water_patch.cpp
+    src/terrain/river_network_1d.cpp src/terrain/lake_basin_state.cpp
     src/terrain/tiled_water_drains.cpp
     src/terrain/tiled_water_reconstruction.cpp
     src/terrain/tiled_water_works.cpp src/terrain/dynamic_water_state.cpp
@@ -509,7 +513,7 @@ target_sources(
         src/world/story_start_api.cpp
         src/world/story_start_api.h
         src/world/world.cpp
-        src/world/world_dynamic_water.cpp
+        $<TARGET_OBJECTS:zhouzhu_water_snapshot>
         src/world/world_watershed.cpp
         src/world/world_macro_terrain.cpp
         src/world/world.h

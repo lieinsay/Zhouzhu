@@ -1,6 +1,7 @@
 #pragma once
 
 #include "hydraulic_table.h"
+#include "river_network_1d.h"
 #include "hydro_recalc.h"
 #include <atomic>
 #include <bitset>
@@ -39,6 +40,8 @@ struct MacroTerrain {
     std::shared_ptr<const HydroOverlay> overlay;
     // 仅首载。参考库存与运行时库存分别按相同实床面积积分，稳态差额不是运行期源项。
     std::function<State(double,double,const DynamicBedSample &,double *)> initial_column;
+    // 无 ZIB1 的实测渠道可直接提供断面归属和链距，床高和湿宽仍取样于 2 m 床。
+    std::function<RiverSite(double,double)> river_site;
     void recalculate();
     static MacroTerrain island(std::shared_ptr<const IslandBodySnapshot> opening,
                                std::shared_ptr<const skyisle::island::HydroInput> input, uint64_t version,
@@ -71,6 +74,9 @@ struct MacroZone {
     std::vector<Footprint> local;
     std::shared_ptr<const ZoneDatum> datum;
     double initial_vx=0.,initial_vz=0.;
+    std::shared_ptr<const RiverSection> river;
+    int lake=-1;
+    bool modified=false;
     double stage(double eta,int site) const {
         return datum ? eta+datum->weight(eta)*datum->points[ZoneDatum::index(site)].delta : eta;
     }
@@ -138,6 +144,8 @@ private:
 
     void build_edges(const HydraulicTable &table, const DynamicBedSampler &sampler);
     void build_profiles(const HydraulicTable &table,const MacroTerrain &terrain,const std::vector<double> &depth);
+    void partition_rivers(HydraulicTable &table,const MacroTerrain &terrain,const std::vector<double> &depth,
+                          std::vector<RiverSite> &tags);
     void build_supply(const HydraulicTable &table, const MacroTerrain &terrain);
 };
 

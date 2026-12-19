@@ -98,11 +98,14 @@ DynamicBedSample IslandBedSampler::sample_cell(double x,double z,double cell_m) 
     const auto &reach=body_->reaches.at(sf.reach_id);
     const auto a=isl::sample_river_axis(reach,sf.reach_s_m);
     channel_resistance(sf,reach,a,b);
-    if (sf.zone!=1 && sf.zone!=2) return b; // 湖盆标签可盖过河槽；保持原有床面采样范围不变。
+    const double width=reach.stations[a.next-1].w_bf_m*(1.-a.fraction)+reach.stations[a.next].w_bf_m*a.fraction;
+    // 河轴斜穿格角时，两相邻格心可能同时落在历日湿区外。满岸内的干肩仍有链距，
+    // 保留其天然切向，不把历日水面标签当作 1D 槽段的连通判据。
+    const bool marked=sf.zone==1 || sf.zone==2;
+    if (!marked && std::abs(sf.reach_n_m)>.5*width) return b;
     b.river_tx=int16_t(std::round(a.nz*32767.));
     b.river_tz=int16_t(std::round(-a.nx*32767.));
-    const double width=reach.stations[a.next-1].w_bf_m*(1.-a.fraction)+reach.stations[a.next].w_bf_m*a.fraction;
-    if (width<=0. || width>8.) return b;
+    if (!marked || width<=0. || width>8.) return b;
     // 将实测轴线的局部切线裁到格子。只在确实相交通道内沿弦三点积分，不能从相邻格借床。
     double lo=-cell_m,hi=cell_m;
     const auto clip=[&](double d,double slope) {

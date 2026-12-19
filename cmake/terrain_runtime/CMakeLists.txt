@@ -11,6 +11,16 @@ if(MSVC)
     target_compile_options(zhouzhu_terrain_runtime PRIVATE /utf-8 /fp:precise)
 endif()
 
+# 主线程逐帧核对已接受的水力断面和动态水柱。仅快照适配文件与数值核共用
+# 本目录的 Debug 优化和 PDB，Godot 依赖不传入纯算法测试和基准驱动。
+add_library(zhouzhu_water_snapshot OBJECT "${PROJECT_SOURCE_DIR}/src/world/world_dynamic_water.cpp")
+set_target_properties(zhouzhu_water_snapshot PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
+target_include_directories(zhouzhu_water_snapshot PRIVATE "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(zhouzhu_water_snapshot PRIVATE godot-cpp zhouzhu_gen)
+if(MSVC)
+    target_compile_options(zhouzhu_water_snapshot PRIVATE /utf-8 /fp:precise)
+endif()
+
 # 基准驱动和受测数值核使用同一 Debug 优化选项。单独构建，无 Godot 依赖。
 set(SWE_SUPPORT ${ZHOUZHU_INLINE_CORE_SOURCES})
 list(TRANSFORM SWE_SUPPORT PREPEND "${PROJECT_SOURCE_DIR}/")

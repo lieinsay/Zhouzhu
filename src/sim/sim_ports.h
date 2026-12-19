@@ -4,6 +4,12 @@
 
 namespace sim {
 
+// 接受步的有向水力交换。符号取流入求解区为正，动量通量含水静压修正，单位除以水密度。
+struct FluxPort {
+    double head_m=0, volume_m3=0;
+    double normal_m4_s=0, tangent_m4_s=0;
+};
+
 struct FluxProposal {
     uint32_t consumer_id = 0;
     int32_t priority = 0;
