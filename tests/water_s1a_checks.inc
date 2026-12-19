@@ -426,6 +426,30 @@ void mist() {
     m.build({low,small,empty,off,threshold});
     check(m.strips.size()==1 && m.strips.front().stream_index==4 && valid(m,false),
           "只保留达到落差和流量门槛的未实测天然流，不给实测停水挂雾");
+    auto high=f;
+    high.drop=503.; high.flow=.175; high.measured=true;
+    std::vector<Waterfall> flows{f,low,high,empty};
+    m.build(flows);
+    const bool original=m.strips.size()==1 && m.strips[0].stream_index==0;
+    MistBuildParams params;
+    params.min_power_m4s=12.5;
+    m.build(flows,params);
+    const auto strip=m.strips.at(1);
+    const auto before=m.attributes;
+    flows[2].flow=flows[2].strength=0.;
+    m.update_attributes(flows);
+    bool closed=m.dirty_first==strip.vertex_offset && m.dirty_end==strip.vertex_offset+strip.vertex_count;
+    for (size_t i=0;i<before.size();++i) {
+        auto expected=before[i];
+        if (i>=strip.vertex_offset) expected[2]=0.f;
+        closed=closed && m.attributes[i]==expected;
+    }
+    flows[2]=high;
+    m.update_attributes(flows);
+    const bool reopened=m.attributes==before && m.dirty_first==strip.vertex_offset && m.dirty_end==before.size();
+    m.update_attributes(flows);
+    check(original && m.strips.size()==2 && strip.stream_index==2 && closed && reopened && !m.dirty_end,
+          "可选势能门槛仅补入高崖细流，闭闸开闸只更新对应雾帘强度，无变化不上传");
     WaterfallMistMesh still;
     still.build({f});
     m.build({f},{2.,-1.});

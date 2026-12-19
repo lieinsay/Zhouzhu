@@ -69,6 +69,8 @@ func category(node: Node) -> String:
 		return "dams"
 	if label == "Waterfalls" and node.get_parent() == world:
 		return "waterfalls"
+	if label == "WaterfallMist" and node.get_parent() == world:
+		return "waterfall_mist"
 	if label.begins_with("River_"):
 		return "static_water"
 	if label.begins_with("Tile_") or parent_name.begins_with("Tile_"):
@@ -122,13 +124,25 @@ func inventory(clip: Vector4) -> Dictionary:
 			# 只扣原本在距离范围内、由本通道整块隐藏的静态面。部分裁剪的三角形仍按全额统计。
 			if obj.get_meta("hidden_by_dynamic_water",false) and in_range and obj.get_parent().is_visible_in_tree():
 				replaced += tris
-	var tris_dynamic: int = groups.get("dynamic_water",{}).get("triangles",0) + groups.get("dams",{}).get("triangles",0)
-	var calls: int = groups.get("dynamic_water",{}).get("calls",0) + groups.get("dams",{}).get("calls",0)
-	var shadows: int = groups.get("dynamic_water",{}).get("shadows",0) + groups.get("dams",{}).get("shadows",0)
-	var falls: Dictionary = groups.get("waterfalls",{})
-	tris_dynamic += falls.get("triangles",0)
-	calls += falls.get("calls",0)
-	shadows += falls.get("shadows",0)
+	var tris_dynamic := 0
+	var calls := 0
+	var shadows := 0
+	var peaks: Dictionary = report.get("water_peaks", {})
+	for key in ["dynamic_water", "dams", "waterfalls", "waterfall_mist"]:
+		var group: Dictionary = groups.get(key, {})
+		tris_dynamic += group.get("triangles", 0)
+		calls += group.get("calls", 0)
+		shadows += group.get("shadows", 0)
+		peaks[key] = maxi(peaks.get(key, 0), group.get("triangles", 0))
+	peaks.total = maxi(peaks.get("total", 0), tris_dynamic)
+	peaks.calls = maxi(peaks.get("calls", 0), calls)
+	peaks.shadows = maxi(peaks.get("shadows", 0), shadows)
+	var falls := world.get_waterfall_stats()
+	peaks.peak_ms = falls.get("peak_ms", 0.0)
+	peaks.peak_change = falls.get("peak_change", 0)
+	peaks.peak_time_s = falls.get("peak_time_s", 0.0)
+	peaks.peak_scan_ms = falls.get("peak_scan_ms", 0.0)
+	report.water_peaks = peaks
 	if count > peak_scene:
 		report.peak_mounted_groups = groups
 	if visible > peak_in_range:

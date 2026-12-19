@@ -13,15 +13,19 @@ uniform vec3 ice_color : source_color = vec3(0.80, 0.87, 0.92);
 uniform float ice_small_depth = 1.2;
 // 仅本群静态水材质在动态窗口发布后启用，动态材质及旧场景保持空框。
 uniform vec4 dynamic_water_clip = vec4(0.0, 0.0, -1.0, -1.0);
+uniform int water_lip_count = 0;
+uniform vec4 water_lips[8]; // 与临崖喷雾共用的近处翻唇中心和半径，未弯曲世界坐标
 
 varying float v_ice;
 varying vec2 v_world;
+varying float v_level;
 varying float v_world_scale;
 varying vec4 v_water;
 
 void vertex() {
 	vec3 flat_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world = flat_pos.xz;
+	v_level = flat_pos.y;
 	v_world_scale = max(abs(flat_pos.y), max(abs(flat_pos.x), abs(flat_pos.z)));
 	v_water = CUSTOM0;
 	float flowing = (1.0 - CUSTOM0.z) * smoothstep(0.02, 0.22, length(CUSTOM0.xy));
@@ -59,6 +63,20 @@ vec2 wind_waves(vec2 p, vec2 axis, float pixel) {
 	if (pixel <= 0.4) short_wave = wave_band(p, a, 0.30, pixel, 0.046);
 	return short_wave + wave_band(p, axis, 1.2, pixel, 0.032)
 		+ wave_band(p, b, 3.5, pixel, 0.015);
+}
+
+float lip_aeration() {
+	if (water_lip_count == 0 || v_water.w <= 0.02 || v_water.z > 0.0) return 0.0;
+	float fr = length(v_water.xy) / sqrt(9.81 * max(v_water.w, 0.05));
+	if (fr <= 1.1) return 0.0;
+	float proximity = 0.0;
+	for (int i = 0; i < water_lip_count; ++i) {
+		vec4 lip = water_lips[i];
+		vec2 d = v_world - lip.xz;
+		float near_lip = 1.0 - smoothstep(0.04, 1.0, dot(d, d) / (lip.w * lip.w));
+		proximity = max(proximity, near_lip * (1.0 - smoothstep(1.0, 4.0, abs(v_level - lip.y))));
+	}
+	return 0.15 * proximity * smoothstep(1.1, 2.6, fr) * (1.0 - v_ice);
 }
 
 void fragment() {
@@ -104,9 +122,9 @@ void fragment() {
 		ROUGHNESS = mix(0.14, 0.32, v_ice);
 		SPECULAR = 0.35;
 	} else {
-		float gap;
-		vec4 trans = water_transmit(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, gap);
-		float depth = max(0.0, min(v_water.w, trans.a));
+		float vertical;
+		float gap = water_scene_gap(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, vertical);
+		float depth = max(0.0, min(v_water.w, vertical));
 		float contact = depth;
 		if (depth < 0.16 && pixel < 1.15) {
 			float edge = smoothstep(0.015, 0.04, depth) * (1.0 - smoothstep(0.08, 0.16, depth));
@@ -124,14 +142,15 @@ void fragment() {
 		vec3 albedo;
 		vec3 emission;
 		float opacity;
-		vec3 transmit = trans.rgb;
-		float fresnel = water_fresnel(NORMAL, VIEW);
-		water_surface(transmit, SCREEN_UV, fresnel, freshwater_scatter(depth), albedo, emission, opacity);
+		float rough = 0.16 + 0.065 * motion + 0.055 * (1.0 - shallow);
+		float spec = 0.36;
+		water_optics_shade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, NORMAL, VIEW,
+			gap, depth, false, vec2(0.0), lip_aeration(), 0.0, rough, spec, albedo, emission, opacity);
 		ALBEDO = mix(albedo, ice_color, v_ice);
 		EMISSION = emission * (1.0 - v_ice);
 		ALPHA = mix(opacity, 1.0, v_ice) * visibility;
-		ROUGHNESS = mix(0.16 + 0.065 * motion + 0.055 * (1.0 - shallow), 0.3, v_ice);
-		SPECULAR = 0.36;
+		ROUGHNESS = mix(rough, 0.3, v_ice);
+		SPECULAR = spec;
 
 		// 从陡岸向下看时，遮住水面的可能是前方干岸肩，真实的浅缘在其后。
 		// 只在水侧用已有不透明深度估算近景轮廓覆盖率。沿投影重力方向找前景，

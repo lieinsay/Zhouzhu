@@ -1268,6 +1268,7 @@ void GroupWorld::stop_watersheds() {
 void GroupWorld::_exit_tree() {
     // 尚在后台装包时不读其成员，动态线程只在主线程安装完成后才可创建。
     if (!loading && has_dynamic_water()) stop_watersheds();
+    if (!loading && (waterfall_draw.view || mist_draw.view)) clear_waterfalls();
 }
 
 void GroupWorld::begin_retirement() {

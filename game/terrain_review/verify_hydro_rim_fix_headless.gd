@@ -137,13 +137,18 @@ func verify_river(review: Node) -> void:
 		"坝床版本未清空旧形貌或斜坡重建超过 0.5 ms")
 	print("uncached zones=",uncached.window_slope_zones," slope_ms=",uncached.window_slope_ms)
 	river("uncached")
-	var final_south:=curtains("final_curtains")
+	var final_south:=await curtains("final_curtains")
 	for f in report.stages.reopened.falls:
 		if f.reach==0: check(final_south==f,"停钟切窗后崖口形貌或强度跳变")
 
 
 func curtains(label: String) -> Dictionary:
 	var batch:=world.get_waterfall_stats()
+	var deadline:=Time.get_ticks_usec()+5000000
+	while batch.render_pending and Time.get_ticks_usec()<deadline:
+		await process_frame
+		batch=world.get_waterfall_stats()
+	check(not batch.render_pending,"最新瀑布批次未挂树")
 	var node:=world.get_node_or_null("Waterfalls") as MeshInstance3D
 	if not node or not node.mesh:
 		check(false,"缺少合批瀑布")
@@ -154,10 +159,42 @@ func curtains(label: String) -> Dictionary:
 	batch.visible=node.is_visible_in_tree()
 	var shader:=node.mesh.surface_get_material(0) as ShaderMaterial
 	var arr:=node.mesh.surface_get_arrays(0)
-	check(batch.visible and batch.calls==1 and batch.triangles>0 and batch.triangles<=3500 and
+	var vertices: int=arr[Mesh.ARRAY_VERTEX].size()
+	check(batch.visible and batch.calls==1 and batch.triangles>0 and batch.triangles<=5500 and
 		batch.shadows==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and node.get_child_count()==0 and
 		shader.shader.resource_path=="res://shaders/waterfall.gdshader" and
-		arr[Mesh.ARRAY_CUSTOM0].size()==4*arr[Mesh.ARRAY_VERTEX].size(),"瀑布挂树、属性或面数异常")
+		shader.shader.get_shader_uniform_list().size()>0 and
+		arr[Mesh.ARRAY_TEX_UV] is PackedVector2Array and arr[Mesh.ARRAY_TEX_UV].size()==vertices and
+		arr[Mesh.ARRAY_TEX_UV2] is PackedVector2Array and arr[Mesh.ARRAY_TEX_UV2].size()==vertices and
+		arr[Mesh.ARRAY_CUSTOM0].size()==4*vertices,"瀑布挂树、属性或面数异常")
+	var mist:=world.get_node_or_null("WaterfallMist") as MeshInstance3D
+	if mist:
+		var mat:=mist.mesh.surface_get_material(0) as ShaderMaterial
+		batch.mist={"triangles":mist.mesh.surface_get_array_index_len(0)/3, "calls":mist.mesh.get_surface_count(),
+			"shadows":mist.cast_shadow, "interpolation":mist.physics_interpolation_mode}
+		check(batch.mist.calls==1 and batch.mist.triangles>0 and batch.mist.triangles<=1600 and
+			mist.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and
+			mist.physics_interpolation_mode==Node.PHYSICS_INTERPOLATION_MODE_OFF and
+			mat.shader.resource_path=="res://shaders/waterfall_mist.gdshader" and
+			mat.shader.get_shader_uniform_list().size()>0,"雾帘挂树、材质或面数异常")
+	var peaks: Dictionary=report.get("water_peaks",{})
+	var total:=0
+	var calls:=0
+	var shadows:=0
+	for key in ["DynamicWater","DynamicWaterDams","Waterfalls","WaterfallMist"]:
+		var view:=world.get_node_or_null(key) as MeshInstance3D
+		var tris:=0
+		if view and view.mesh:
+			tris=view.mesh.surface_get_array_index_len(0)/3
+			calls+=view.mesh.get_surface_count()
+			shadows+=int(view.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		total+=tris
+		peaks[key]=maxi(peaks.get(key,0),tris)
+	peaks.total=maxi(peaks.get("total",0),total)
+	peaks.calls=maxi(peaks.get("calls",0),calls)
+	peaks.shadows=maxi(peaks.get("shadows",0),shadows)
+	peaks.peak_ms=batch.peak_ms
+	report.water_peaks=peaks
 	check(batch.peak_ms<.25,"瀑布动态更新超出 0.25 ms")
 	report.stages[label]=batch
 	var south: Dictionary={}
@@ -171,7 +208,7 @@ func curtains(label: String) -> Dictionary:
 
 
 func block_outlet() -> void:
-	var before:=curtains("open")
+	var before:=await curtains("open")
 	if before.is_empty(): return
 	check(before.measured and before.flow_m3s>0 and before.strength>0,"南口未接到动态断面")
 	var normal:=Vector2(before.nx,before.nz)
@@ -188,14 +225,14 @@ func block_outlet() -> void:
 		for f in world.get_waterfall_stats().falls:
 			if f.reach==0: trace.append([last_t,f.flow_m3s,f.strength])
 	report.discharge=trace
-	var after:=curtains("closed")
+	var after:=await curtains("closed")
 	report.stages.dammed=inspect()
 	check(after.measured and after.flow_m3s<before.flow_m3s*.3 and after.strength<before.strength*.5 and
 		report.stages.closed.uploads>report.stages.open.uploads,"闭闸未衰减真实外排或水幕")
 	check(world.update_dynamic_water_dam(id,{"gate_open":1.}),"南口开闸失败")
 	await settled()
 	await elapse(4.)
-	var reopened:=curtains("reopened")
+	var reopened:=await curtains("reopened")
 	check(reopened.flow_m3s>after.flow_m3s and reopened.strength>after.strength,"开闸未恢复飞瀑")
 
 
@@ -240,22 +277,26 @@ func run() -> void:
 	check(world.is_loaded() and current_scene.can_process() and world.has_dynamic_water()==physical, "样板未正常加载")
 	check(("F9 动态水工" in review.station_keys())==physical,"样板提示条未隔离")
 	body_revision = world.get_dynamic_water_stats().body_water_revision
-	var initial:=curtains("initial")
+	var initial:=await curtains("initial")
 	check(initial.get("strength",0.)>0 and report.stages.initial.falls.size()==14,"天然瀑布缺口")
 	if physical and report.failures.is_empty(): await verify_river(review)
 	if not physical:
 		var day:=clock.get_calendar_day()
 		for i in 30: await process_frame
-		var later:=curtains("static")
+		var later:=await curtains("static")
 		check(clock.get_calendar_day()>day and world.get_river_at(origin.x,origin.y).wet and
 			later==initial and report.stages.static.updates==0,"静态时钟、河水或常驻瀑布发生异常")
 	if tools.is_hydro_open(): tools.set_hydro_open(false)
 	if tools.is_weather_open(): tools.set_weather_open(false)
 	# 最后一次瞬移会启动地形和水面的流式任务。待落点挂树后再验证退出树的资源回收。
 	var drain:=Time.get_ticks_usec()+30000000
-	while world.get_pending_count()>0 and Time.get_ticks_usec()<drain:
+	var quiet:=0
+	while quiet<4 and Time.get_ticks_usec()<drain:
+		await physics_frame
 		await process_frame
+		quiet=quiet+1 if world.get_pending_count()==0 else 0
 	report.pending_at_exit=world.get_pending_count()
+	check(quiet==4,"退场前流式任务未稳定清空")
 	await physics_frame
 	current_scene.queue_free()
 	await process_frame

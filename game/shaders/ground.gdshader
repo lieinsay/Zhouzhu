@@ -27,6 +27,9 @@ uniform vec3 snow_color : source_color = vec3(0.93, 0.95, 0.98);
 // 线性数据，格心在半个纹素处。R 保留退水湿痕，G 仅跟随当前水柱。
 uniform sampler2D dynamic_wet_shore : filter_linear, repeat_disable;
 uniform vec4 dynamic_wet_rect = vec4(0.0, 0.0, -1.0, -1.0);
+uniform int spray_zone_count = 0;
+uniform vec4 spray_zone_a[8]; // 世界翻唇中心、影响半径
+uniform vec4 spray_zone_b[8]; // 水平外法向 xz、底端 y、湿润度
 
 varying vec3 v_world;
 varying vec3 v_group; // 这一群的平面坐标（碎斑按它取：邻群摆了刚体变换，换锚前后花样不变）
@@ -108,6 +111,31 @@ void vertex() {
 	COLOR.rgb = wx_srgb_to_linear(COLOR.rgb);
 	VERTEX = planet_visual(v_world);
 	NORMAL = planet_visual_normal(v_world, NORMAL);
+}
+
+float cliff_spray(vec3 up) {
+	float wet = 0.0;
+	vec3 world_up = transpose(mat3(wx_group_inv)) * up;
+	for (int i = 0; i < spray_zone_count; ++i) {
+		vec4 lip = spray_zone_a[i];
+		vec4 axis = spray_zone_b[i];
+		float down = lip.y - v_world.y;
+		float above = v_world.y - axis.y;
+		if (down <= -4.0 || above <= 0.0) continue;
+		float radius = lip.w;
+		vec2 wind = wx_wind.xy / max(1.0, length(wx_wind.xy) / 8.0);
+		vec2 to_axis = lip.xz - v_world.xz + wind * min(0.035 * radius, max(0.0, down) * 0.004);
+		float d2 = dot(to_axis, to_axis);
+		if (d2 >= radius * radius) continue;
+		// 水柱离唇稍向外抛。只有同侧且朝向水柱的坡面和崖壁能收到水雾。
+		vec2 to_spray = to_axis + axis.xz * min(3.0, 0.25 * radius);
+		float outward = dot(world_up.xz, axis.xz);
+		float facing = dot(world_up.xz, to_spray) / max(length(to_spray), 0.1);
+		float side = smoothstep(0.0, 0.42, outward) * smoothstep(0.0, 0.36, facing);
+		float band = smoothstep(-4.0, 0.5, down) * smoothstep(0.0, min(8.0, radius), above);
+		wet = max(wet, axis.w * side * band * (1.0 - smoothstep(0.015, 1.0, d2 / (radius * radius))));
+	}
+	return wet;
 }
 
 void fragment() {
@@ -255,6 +283,12 @@ void fragment() {
 	rough = mix(rough, 0.66 + 0.14 * v_surface.g, damp);
 	float spec = mix(0.30, 0.36, wet);
 	spec = mix(spec, 0.24, damp * (1.0 - 0.5 * wet));
+	// 垂直岛壁和精细窗外崖面均参与。湿土仅压暗，只有硬岩形成微润薄膜。
+	float spray_wet = cliff_spray(up) * (1.0 - cover);
+	float stone = smoothstep(0.42, 0.91, v_surface.r);
+	base *= 1.0 - spray_wet * mix(0.24, 0.37, stone);
+	rough = mix(rough, mix(max(rough, 0.80), 0.56, stone), spray_wet);
+	spec = mix(spec, mix(0.19, 0.29, stone), spray_wet);
 	// 晴天时由当前视觉湿润度调制并退净烘焙雨洼，雨天与刚停雨仍正常显现。
 	float puddle_wx = smoothstep(0.18, 0.72, max(wx_wet, wx_misc.z));
 	float puddle_cap = v_hydro.x * puddle_wx;

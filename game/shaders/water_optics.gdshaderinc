@@ -15,20 +15,37 @@ uniform vec3 water_scatter : source_color = vec3(0.09, 0.24, 0.27);
 global uniform float water_time;
 
 // 不透明几何在视空间的位置（Forward+ / Vulkan：NDC 的 z 就是深度缓冲原值，反向 Z）
-vec3 water_bed_view(vec2 p_uv, mat4 p_inv_projection) {
+vec3 water_scene_view(vec2 p_uv, mat4 p_inv_projection, out bool sky) {
 	float raw = texture(water_depth, p_uv).r;
+	sky = raw <= 1e-6;
+	// 反向 Z 的天空没有交点，不能对无穷远齐次坐标做透视除法。
+	if (sky) return vec3(0.0, 0.0, -1e6);
 	vec4 view = p_inv_projection * vec4(p_uv * 2.0 - 1.0, raw, 1.0);
 	return view.xyz / view.w;
 }
 
+vec3 water_bed_view(vec2 p_uv, mat4 p_inv_projection) {
+	bool sky;
+	return water_scene_view(p_uv, p_inv_projection, sky);
+}
+
+float water_scene_gap(vec2 uv, vec3 vertex_pos, mat4 inv_proj, mat4 inv_view, out float vertical) {
+	bool sky;
+	vec3 bed = water_scene_view(uv, inv_proj, sky);
+	if (sky) {
+		vertical = 1e4;
+		return 1e4;
+	}
+	vec3 separation = bed - vertex_pos;
+	vertical = max(-(mat3(inv_view) * separation).y, 0.0);
+	return max(dot(separation, normalize(vertex_pos)), 0.0);
+}
+
 // rgb 为透射率，a 为水面到背景交点的垂直高差（米）。
 vec4 water_transmit(vec2 p_uv, vec3 p_vertex, mat4 p_inv_projection, mat4 p_inv_view, out float ray_gap) {
-	vec3 bed = water_bed_view(p_uv, p_inv_projection);
-	vec3 separation = bed - p_vertex;
-	float path = max(dot(separation, normalize(p_vertex)), 0.0);
-	ray_gap = path;
-	float vertical = max(-(mat3(p_inv_view) * separation).y, 0.0);
-	return vec4(exp(-water_absorb * path), vertical);
+	float vertical;
+	ray_gap = water_scene_gap(p_uv, p_vertex, p_inv_projection, p_inv_view, vertical);
+	return vec4(exp(-water_absorb * ray_gap), vertical);
 }
 
 #ifdef ISLAND_FRESHWATER
@@ -91,3 +108,37 @@ float water_fresnel(vec3 p_normal, vec3 p_view) {
 	float c = clamp(dot(p_normal, p_view), 0.0, 1.0);
 	return 0.04 + 0.96 * pow(1.0 - c, 5.0);
 }
+
+#ifdef ISLAND_FRESHWATER
+// 原视线只测一次，供岸线覆盖率与光程共用。贴床时 thickness 是实测水柱，离床时是局部壳厚。
+void water_optics_shade(vec2 uv, vec3 vertex_pos, mat4 inv_proj, vec3 n, vec3 v,
+		float ray_gap, float thickness, bool detached, vec2 refr_offset, float aeration, float turbidity,
+		inout float roughness, inout float specular, out vec3 albedo, out vec3 emission, out float opacity) {
+	float path = ray_gap;
+	if (detached) path = min(ray_gap, thickness / max(0.25, abs(dot(n, v))));
+	float air = clamp(aeration, 0.0, 1.0);
+	float silt = clamp(turbidity, 0.0, 1.0);
+	vec3 absorb = water_absorb + silt * vec3(0.67, 1.03, 1.42);
+	vec3 transmission = exp(-absorb * path);
+	vec3 scatter = mix(freshwater_scatter(thickness), vec3(0.33, 0.215, 0.094), silt);
+	// 微泡使透射逐渐转为漫散射。薄水丝破碎后仍有柔和泡沫，亮度留给环境照明。
+	float foam = smoothstep(0.28, 1.0, air);
+	transmission *= (1.0 - air) * (1.0 - 0.82 * foam);
+	vec3 bubbles = mix(vec3(0.125, 0.35, 0.38), vec3(0.62, 0.785, 0.81), foam);
+	scatter = mix(scatter, bubbles, air * (2.0 - air));
+	float fresnel = water_fresnel(n, v) * (1.0 - 0.84 * air);
+	roughness = mix(roughness, 0.81, air);
+	specular *= 1.0 - 0.78 * air;
+	if (any(notEqual(refr_offset, vec2(0.0)))) {
+		vec2 probe_uv = clamp(uv + refr_offset, vec2(0.002), vec2(0.998));
+		// 视空间朝 -Z，偏移处更靠近相机的崖缘不能被拉到水里。
+		if (water_bed_view(probe_uv, inv_proj).z > vertex_pos.z) probe_uv = uv;
+		float keep = 1.0 - fresnel;
+		albedo = keep * scatter * (vec3(1.0) - transmission);
+		emission = keep * textureLod(water_screen, probe_uv, 0.0).rgb * transmission;
+		opacity = 1.0; // 覆盖以外才显露原背景，透射全部来自上面的单次采样。
+	} else {
+		water_surface(transmission, uv, fresnel, scatter, albedo, emission, opacity);
+	}
+}
+#endif

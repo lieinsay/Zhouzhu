@@ -67,6 +67,12 @@ struct MistBuildParams {
     double wind_x=0,wind_z=0;
     double min_drop_m=25.,min_flow_m3s=.5;
     int max_triangles=1600;
+    double min_power_m4s=0.; // 落差 × 流量，0 表示只用原流量门槛
+    bool accepts(const FreeFallStream &f) const {
+        return f.drop>=min_drop_m && f.flow>0. && (f.flow>=min_flow_m3s ||
+                (min_power_m4s>0. && f.drop*f.flow>=min_power_m4s)) &&
+                (f.strength>0. || (!f.measured && f.kind==StreamKind::CliffMouth));
+    }
 };
 
 struct WaterfallMistMesh {
@@ -75,7 +81,9 @@ struct WaterfallMistMesh {
     std::vector<WaterfallMesh::Attribute> attributes; // u、v 份额，强度，透明度提示
     std::vector<int32_t> indices;
     std::vector<StripRange> strips;
+    size_t dirty_first=0,dirty_end=0;
     void build(const std::vector<FreeFallStream> &streams,const MistBuildParams &params={});
+    void update_attributes(const std::vector<FreeFallStream> &streams);
 };
 
 // 只消费已发布的外排断面。水幕没有体积、碰撞体或自己的物理时钟。

@@ -600,8 +600,7 @@ std::vector<Share> allocate(const std::vector<Waterfall> &falls,const MistBuildP
         const auto &f=falls[i];
         const bool tube=f.kind==StreamKind::CircularJet;
         if (tube ? !(f.radius_m>0.) : f.lip.empty() && !(f.width>0.)) continue;
-        if (mist && (f.drop<mist->min_drop_m || !(f.flow>0.) || f.flow<mist->min_flow_m3s ||
-                     !(f.strength>0. || (!f.measured && f.kind==StreamKind::CliffMouth)))) continue;
+        if (mist && !mist->accepts(f)) continue;
         // 液柱至少两段、首尾封口。雾帘只有单面，最低一个四边形。
         const int minimum=mist ? (f.closed_loop ? 6 : 2) : tube ? 32 : f.closed_loop ? 36 : 20;
         if (minimum>left) continue;
@@ -804,6 +803,7 @@ void WaterfallMesh::update_attributes(const std::vector<Waterfall> &falls) {
 
 void WaterfallMistMesh::build(const std::vector<FreeFallStream> &streams,const MistBuildParams &params) {
     positions.clear(); normals.clear(); uvs.clear(); attributes.clear(); indices.clear(); strips.clear();
+    dirty_first=dirty_end=0;
     for (const auto &share:allocate(streams,&params)) {
         const auto &f=streams[share.index];
         const size_t v=positions.size(),index=indices.size();
@@ -848,6 +848,19 @@ void WaterfallMistMesh::build(const std::vector<FreeFallStream> &streams,const M
             quad(*this,a,a+n,a+1,a+n+1);
         }
         record_strip(*this,share.index,v,index);
+    }
+}
+
+void WaterfallMistMesh::update_attributes(const std::vector<FreeFallStream> &streams) {
+    dirty_first=dirty_end=0;
+    for (const auto &strip:strips) {
+        const auto &f=streams[strip.stream_index];
+        const float strength=float(f.strength);
+        const size_t first=strip.vertex_offset;
+        if (attributes[first][2]==strength) continue;
+        if (!dirty_end) dirty_first=first;
+        dirty_end=first+strip.vertex_count;
+        for (size_t i=first;i<dirty_end;++i) attributes[i][2]=strength;
     }
 }
 

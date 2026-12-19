@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cmath>
 #include <future>
 #include <map>
@@ -192,12 +193,48 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
         int ring_x=-1, ring_z=-1;
     } dynamic_draw;
     swe::WaterfallBatch waterfalls;
-    godot::MeshInstance3D *waterfall_view=nullptr; // World 子节点，一直持有到退场
-    godot::Ref<godot::ShaderMaterial> waterfall_material;
-    godot::RID waterfall_rid; // 由挂树网格持有，换拓扑时同步换句柄
-    godot::PackedByteArray waterfall_attributes;
-    size_t waterfall_bytes=0;
-    bool waterfall_visible=false;
+    std::vector<uint8_t> waterfall_in_range;
+    struct WaterfallLayout {
+        uint64_t packed_format=0;
+        uint32_t stride=0,uv=0,uv2=0,custom=0;
+    };
+    struct WaterfallWork;
+    std::shared_ptr<WaterfallWork> waterfall_back;
+    struct WaterfallDraw : WaterfallLayout {
+        godot::MeshInstance3D *view=nullptr;
+        godot::Ref<godot::ShaderMaterial> material;
+        godot::RID rid; // 由挂树网格持有，换拓扑时同步换句柄和布局
+        godot::PackedByteArray bytes;
+        godot::PackedByteArray index_data,base_attributes;
+        int vertex_count=0;
+        bool visible=false;
+        void clear(GroupWorld &world);
+        template<class Data> void install(GroupWorld &world,const Data &m,godot::Array &arrays,
+                const char *name,const char *shader_path);
+        template<class Data> void sync(const Data &m,const std::vector<uint8_t> &in_range);
+    } waterfall_draw,mist_draw;
+    struct SprayZone {
+        int island=-1,reach=-1;
+        godot::Vector3 lip,normal;
+        float drop=0,radius=0,wet=0;
+    };
+    std::array<SprayZone,8> spray_zones{};
+    std::array<SprayZone,8> spray_uploaded{};
+    godot::StringName spray_a_key{"spray_zone_a"},spray_b_key{"spray_zone_b"},lip_key{"water_lips"};
+    int spray_count=0;
+    double spray_time=-1.;
+    bool spray_settled=false;
+    godot::Vector3 spray_focus;
+    godot::Transform3D spray_transform;
+    void update_spray_zones();
+    void clear_waterfalls();
+    swe::MistBuildParams mist_params() const;
+    void mount_waterfalls(godot::Array &liquid,godot::Array &mist);
+    uint64_t waterfall_job=0;
+    JobPool *waterfall_queue=nullptr; // 借用本群任务池，清理时按完整键排空
+    void record_waterfall_update(swe::WaterfallBatch::Change change,double ms,double scan_ms,double worker_ms);
+    double waterfall_peak_worker_ms=0.,waterfall_dispatch_ms=0.;
+    double waterfall_liquid_ms=0.,waterfall_mist_ms=0.,waterfall_peak_liquid_ms=0.,waterfall_peak_mist_ms=0.;
     double waterfall_update_ms=0,waterfall_peak_ms=0;
     double waterfall_total_ms=0,waterfall_peak_scan_ms=0,waterfall_peak_time=0;
     int waterfall_peak_kind=0;
@@ -404,6 +441,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
 
 protected:
     static void _bind_methods();
+    void _notification(int what);
 
 public:
     ~GroupWorld();
@@ -414,7 +452,7 @@ public:
     void _physics_process(double p_delta) override;
     void _process(double p_delta) override;
 
-    void set_focus(const godot::Vector3 &p_focus) { focus = p_focus; }
+    void set_focus(const godot::Vector3 &p_focus);
     godot::Vector3 get_focus() const { return focus; }
     // 焦点挪到该处，并同步建好它周围 p_radius 以内的叶块（瞬移用）
     bool prefetch_landing(const godot::Vector3 &point);
