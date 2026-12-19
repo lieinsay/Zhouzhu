@@ -70,14 +70,21 @@ void rim() {
     }
     const auto m=build_dynamic_water_mesh(s);
     bool on_land=true,truth=true,facing=true;
-    int dry=0;
+    std::set<int> dry;
+    int cuts=0;
     std::map<int,int> wet_centers;
     for (const auto &p:m.vertices) {
         const int i=std::min(255,int(p.x/2)),j=std::min(255,int(p.z/2)),k=j*256+i;
         on_land&=s.land[k] && p.x<=289 && p.x+p.z<=536;
         if (s.depth_m[k]==0) {
-            ++dry;
-            truth&=p.depth==0 && p.y<2.;
+            truth=false; // 陡坝干格中心不再被引用
+        } else if (!p.depth && p.z>=209 && p.z<=213 && p.x>=237 && p.x<=253) {
+            const int col=std::clamp(i,119,125);
+            const double t=s.depth_m[k]/(140.-s.bed_y[k]);
+            const double x=2*i+1+2*(col-i)*t,z=2*j+1+2*(105-j)*t;
+            truth&=std::hypot(x-p.x,z-p.z)<.0001 && std::abs(p.y-s.depth_m[k])<.0001;
+            dry.insert(col);
+            ++cuts;
         } else if (p.depth>0) {
             truth&=p.depth==s.depth_m[k] && p.y+m.base_y==s.bed_y[k]+s.depth_m[k] &&
                    p.vx==s.vx_m_s[k] && p.vz==s.vz_m_s[k];
@@ -100,7 +107,7 @@ void rim() {
         const auto &a=m.vertices.at(m.indices[i]),&b=m.vertices.at(m.indices[i+1]),&c=m.vertices.at(m.indices[i+2]);
         facing&=(b.x-a.x)*(c.z-a.z)>(b.z-a.z)*(c.x-a.x);
     }
-    check(empty>50 && dry==7 && truth,"直崖、斜崖和天窗湿格心高程、深度、速度精确回查，干坝仍为零深");
+    check(empty>50 && dry.size()==7 && cuts==16 && truth,"直崖、斜崖和天窗湿格心高程、深度、速度精确回查，干坝仍为零深");
     check(on_land && facing && !m.indices.empty(),"三圈所有顶点在陆内，三角形正向且非退化");
     // 外圈 8 m 单元的远空角同样回落在湿格心，但不能复制整根水柱。
     auto isolated=field();
@@ -110,7 +117,7 @@ void rim() {
     check(std::count_if(coarse.vertices.begin(),coarse.vertices.end(),[](const auto &v) {
         return v.x==5 && v.z==5 && v.depth==0;
     })==4,"非紧邻的四个空角只取床高，保留零深回退");
-    std::printf("  adjacent_void_corners=%d dry_bank=%d\n",empty,dry);
+    std::printf("  adjacent_void_corners=%d dry_bank=%d\n",empty,int(dry.size()));
 }
 
 template<class Mesh>
@@ -138,8 +145,11 @@ bool valid(const Mesh &m,bool closed) {
         }
         if (!(area>1.e-12 && std::isfinite(area))) return false;
     }
+    // R2 贴床断面向上游开放，只有两端均为首行的入流边允许单侧。
+    std::set<WaterfallMesh::Point> inlet;
+    if (closed) for (size_t i=0;i<n;++i) if (m.uvs[i][1]==0.f) inlet.insert(m.positions[i]);
     for (const auto &[e,count]:edges)
-        if (count!=1 || !edges.count({e.second,e.first})) return false;
+        if (count!=1 || (!edges.count({e.second,e.first}) && !(inlet.count(e.first) && inlet.count(e.second)))) return false;
     size_t vertices=0,indices=0;
     for (const auto &r:m.strips) {
         if (r.index_offset!=indices || r.vertex_offset!=vertices || !r.vertex_count || !r.index_count) return false;
@@ -347,8 +357,10 @@ void jet() {
     bool tube_uv_ok=tube_cols>=7 && m.positions.at(tube_cols-1)==m.positions.at(0) &&
                     std::abs(m.attributes.at(tube_cols-1)[0]-2.f)<1.e-6f;
     for (size_t j=0;j+1<tube_cols;++j) tube_uv_ok&=m.uvs.at(j+1)[0]>m.uvs.at(j)[0];
+    const double onset=12.*.16+.6*1.5,vt=12.+6.*.16/(.35+.16);
+    const double v=std::sqrt(vt*vt+(1.5*1.5+2.*9.81*onset-vt*vt)*std::exp(-2.*9.81*(8.-onset)/(vt*vt)));
     check(liquid(m) && tube_uv_ok && std::abs(r0-.08)<1.e-6 && r1<r0 && r1>0 &&
-          std::abs(r1*r1*std::sqrt(1.5*1.5+2.*9.81*8.)-r0*r0*1.5)<1.e-7 &&
+          std::abs(r1*r1*v-r0*r0*1.5)<1.e-7 &&
           m.uv2s.front()[1]==1. && std::abs(m.uv2s.back()[0]-2.*r1)<1.e-6,"低落差小圆管闭合收缩，接缝 UV 单调连续且截面积乘流速守恒");
     std::printf("  jet_radius_m=%.9g -> %.9g\n",r0,r1);
 
@@ -427,8 +439,8 @@ void mist() {
     Waterfall f{1,0,0.,0.,250.,1.,0.,12.,2.,2.,1.};
     f.drop=120.;
     auto low=f,small=f,off=f,empty=f,threshold=f;
-    low.drop=24.99; small.flow=.49; empty.flow=0.; off.measured=true; off.strength=0.;
-    threshold.flow=.5; threshold.drop=25.; threshold.strength=0.;
+    low.drop=11.99; small.flow=.079; empty.flow=0.; off.measured=true; off.strength=0.;
+    threshold.flow=.08; threshold.drop=25.; threshold.strength=0.;
     WaterfallMistMesh m;
     m.build({low,small,empty,off,threshold});
     check(m.strips.size()==1 && m.strips.front().stream_index==4 && valid(m,false),
@@ -439,21 +451,19 @@ void mist() {
     high.lip={{0.,-2.,250.,1.,0.,0.,2.},{0.,0.,250.,1.,0.,.4,2.},{0.,2.,250.,1.,0.,0.,2.}};
     std::vector<Waterfall> flows{f,low,high,empty};
     m.build(flows);
-    const bool original=m.strips.size()==1 && m.strips[0].stream_index==0;
-    MistBuildParams params;
-    params.min_power_m4s=12.5;
-    m.build(flows,params);
+    const bool original=m.strips.size()==2 && m.strips[0].stream_index==0;
     const auto strip=m.strips.at(1);
     auto stronger=high;
     stronger.flow=.8;
+    stronger.lip[1].depth_m=.6;
     WaterfallMesh thin,strong;
     thin.build({high});
     strong.build({stronger});
     const double end=thin.uv2s.front()[1],start=high.y-m.positions.at(strip.vertex_offset)[1];
     const auto last_row=thin.positions.size()-4,mid=strip.vertex_offset+(strip.vertex_count/3/2)*3;
     const double mist_width=m.positions.at(mid+2)[2]-m.positions.at(mid)[2];
-    check(liquid(thin) && end>=.38 && end<strong.uv2s.front()[1] && strong.uv2s.front()[1]<=.50 &&
-          std::abs(start-(end-.28)*high.drop)<.001 && mist_width>=30. && mist_width<=40. &&
+    check(liquid(thin) && end>0. && end<strong.uv2s.front()[1] && strong.uv2s.front()[1]<.38 &&
+          std::abs(start-waterfall_breakup(high).onset_m)<.001 && mist_width>=30. && mist_width<=40. &&
           thin.positions.at(last_row+2)[2]-thin.positions.at(last_row)[2]>high.width,
           "503 米高崖低流量先破碎，单层雾帘提前重叠并展宽，开链液柱温和外扩");
     std::printf("  high_cliff_end=%.6f stronger_end=%.6f mist_start_m=%.3f mist_mid_width_m=%.3f\n",
@@ -472,7 +482,7 @@ void mist() {
     const bool reopened=m.attributes==before && m.dirty_first==strip.vertex_offset && m.dirty_end==before.size();
     m.update_attributes(flows);
     check(original && m.strips.size()==2 && strip.stream_index==2 && closed && reopened && !m.dirty_end,
-          "可选势能门槛仅补入高崖细流，闭闸开闸只更新对应雾帘强度，无变化不上传");
+          "高崖细流自然挂雾，闭闸开闸只更新对应雾帘强度，无变化不上传");
     WaterfallMistMesh still;
     still.build({f});
     m.build({f},{2.,-1.});
@@ -494,17 +504,18 @@ void mist() {
     water.build(many);
     m.build(many,{3.,1.});
     check(liquid(water) && water.strips.size()==64 && water.strips.back().index_count>water.strips.front().index_count &&
-          water.uv2s.front()[1]<=.85f && water.uv2s.back()[1]>=.38f && water.uv2s.back()[1]<water.uv2s.front()[1],
+          water.uv2s.front()[1]<=.85f && water.uv2s.back()[1]>0.f && water.uv2s.back()[1]<water.uv2s.front()[1],
           "64 条高崖按宽和落差分配液柱预算，落差越大液态段占比越低");
     check(valid(m,false) && m.strips.size()==64 && m.indices.size()/3<=1600,"64 条单层雾帘全部建网且不超预算");
     std::printf("  stress_streams=64 liquid_triangles=%zu mist_triangles=%zu\n",water.indices.size()/3,m.indices.size()/3);
     m.build(many,{0.,0.,25.,.5,128});
     check(valid(m,false) && m.indices.size()==128*3 && m.strips.size()==64 &&
           m.attributes.front()[3]>0,"极低预算仍给每条达标流带一个可见四边形");
-    many.front().width=2.; // 另压低首条份额，触发 rows == 2。
+    many.front().width=2.; // 另压低首条份额，核对最低细分。
     water.build(many);
-    check(liquid(water) && water.strips.at(0).vertex_count==12 && std::abs(water.uvs.at(4)[1]-.04f)<1.e-6f &&
-          water.uvs.at(8)[1]==many.front().drop,"最低两段预算仍保留首行、过唇桥和完整落差");
+    check(liquid(water) && water.strips.at(0).vertex_count>=40 && std::abs(water.uvs.at(4)[1]-.04f)<1.e-6f &&
+          std::abs(water.uvs.at(water.strips.front().vertex_count-1)[1]-many.front().drop*many.front().liquid_end_frac)<1.e-4,
+          "最低预算仍保留首行、过唇桥、四段翻唇和物理液柱末端");
 }
 } // namespace water_s1a_checks
 

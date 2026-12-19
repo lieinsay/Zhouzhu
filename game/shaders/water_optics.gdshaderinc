@@ -3,8 +3,6 @@
 //   水中路程 = 不透明几何（深度缓冲）到相机的距离 − 水面到相机的距离：浅滩薄、深槽厚，靠同一份几何自然分出深浅。
 //   按光程连续计算透射，贴岸处透出实际地面；水源几何的边界不会生成色带或白线。
 // 每米衰减与散射色是「淡水」色类的轻量预设（复核稿 X8：色类附吸收色与清度级），不是实测水质。
-uniform sampler2D water_screen : hint_screen_texture, filter_linear;
-uniform sampler2D water_depth : hint_depth_texture, filter_nearest;
 #ifdef ISLAND_FRESHWATER
 // 连续实床的淡水预设。红光先衰减，其次是绿光；薄水层仍以底色为主。
 uniform vec3 water_absorb = vec3(0.52, 0.23, 0.125);
@@ -12,6 +10,44 @@ uniform vec3 water_absorb = vec3(0.52, 0.23, 0.125);
 uniform vec3 water_absorb = vec3(0.42, 0.15, 0.10);
 #endif
 uniform vec3 water_scatter : source_color = vec3(0.09, 0.24, 0.27);
+
+// 菲涅耳：反射交给引擎的高光（SPECULAR 0.5 ≈ F0 0.04），透过来的与水自身散射按 1 − F 减掉，免得掠射处又亮又透
+float water_fresnel(vec3 p_normal, vec3 p_view) {
+	float c = clamp(dot(p_normal, p_view), 0.0, 1.0);
+	return 0.04 + 0.96 * pow(1.0 - c, 5.0);
+}
+
+#ifdef ISLAND_FRESHWATER
+uniform float dynamic_water_border_offset = 0.0;
+
+// 动态与近、远静水复用这一判定。屏幕行列和未弯曲世界坐标不随材质角色改变。
+float bayer4x4(vec2 pixel) {
+    ivec2 p = ivec2(pixel) & ivec2(3);
+    int lo = ((p.x ^ p.y) & 1) * 2 + (p.y & 1);
+    int hi = ((p.x ^ p.y) & 2) + ((p.y >> 1) & 1);
+    return (float(4 * lo + hi) + 0.5) / 16.0;
+}
+
+bool dynamic_water_pixel(vec2 world_xz, vec4 rect, vec2 pixel) {
+    vec2 d = min(world_xz - rect.xy, rect.zw - world_xz);
+    return bayer4x4(pixel) < smoothstep(0.0, 8.0, min(d.x, d.y) + dynamic_water_border_offset);
+}
+
+// 透底用实际视线光程，散射还受从水面向下的入射光衰减控制。
+// 取实测水柱和场景交点垂差的较小值，防止掠岸长光程把薄水染成深潭。
+vec3 freshwater_scatter(float column) {
+	vec2 lost = vec2(1.0) - exp(-water_absorb.rg * column);
+	vec3 green = vec3(0.009, 0.135, 0.122);
+	vec3 blue = vec3(0.006, 0.051, 0.153);
+	vec3 volume = mix(green, blue, smoothstep(0.34, 0.76, lost.g));
+	return mix(water_scatter, volume, smoothstep(0.16, 0.64, lost.r));
+}
+#endif
+
+
+#ifndef DISTANT_FRESHWATER
+uniform sampler2D water_screen : hint_screen_texture, filter_linear;
+uniform sampler2D water_depth : hint_depth_texture, filter_nearest;
 global uniform float water_time;
 
 // 不透明几何在视空间的位置（Forward+ / Vulkan：NDC 的 z 就是深度缓冲原值，反向 Z）
@@ -49,15 +85,34 @@ vec4 water_transmit(vec2 p_uv, vec3 p_vertex, mat4 p_inv_projection, mat4 p_inv_
 }
 
 #ifdef ISLAND_FRESHWATER
-// 透底用实际视线光程，散射还受从水面向下的入射光衰减控制。
-// 取实测水柱和场景交点垂差的较小值，防止掠岸长光程把薄水染成深潭。
-vec3 freshwater_scatter(float column) {
-	vec2 lost = vec2(1.0) - exp(-water_absorb.rg * column);
-	vec3 green = vec3(0.009, 0.135, 0.122);
-	vec3 blue = vec3(0.006, 0.051, 0.153);
-	vec3 volume = mix(green, blue, smoothstep(0.34, 0.76, lost.g));
-	return mix(water_scatter, volume, smoothstep(0.16, 0.64, lost.r));
+// 对各自米制波段的平滑随机高度场求梯度。各格的浪峰由邻域共同决定，
+// 避免恒定相位波列在低角度视线下形成横贯整条河的亮带。
+vec2 wave_band(vec2 p, vec2 dir, float wavelength, float pixel, float amplitude) {
+	float fade = 1.0 - smoothstep(0.10, 0.39, pixel / wavelength);
+	if (fade <= 0.0) return vec2(0.0);
+	vec2 side = vec2(-dir.y, dir.x);
+	vec2 q = vec2(2.0 * dot(p, dir), 1.48 * dot(p, side)) / wavelength;
+	ivec2 cell = ivec2(floor(q));
+	vec2 f = fract(q);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	vec2 du = 6.0 * f * (1.0 - f);
+	float a = wx_rand(cell);
+	float b = wx_rand(cell + ivec2(1, 0));
+	float c = wx_rand(cell + ivec2(0, 1));
+	float d = wx_rand(cell + ivec2(1, 1));
+	vec2 grad = du * vec2(mix(b - a, d - c, u.y), mix(c - a, d - b, u.x));
+	return amplitude * fade * (dir * grad.x + side * (0.74 * grad.y));
 }
+
+vec2 wind_waves(vec2 p, vec2 axis, float pixel) {
+	vec2 a = vec2(0.86 * axis.x - 0.51 * axis.y, 0.51 * axis.x + 0.86 * axis.y);
+	vec2 b = vec2(0.63 * axis.x + 0.78 * axis.y, -0.78 * axis.x + 0.63 * axis.y);
+	vec2 short_wave = vec2(0.0);
+	if (pixel <= 0.4) short_wave = wave_band(p, a, 0.30, pixel, 0.046);
+	return short_wave + wave_band(p, axis, 1.2, pixel, 0.032)
+		+ wave_band(p, b, 3.5, pixel, 0.015);
+}
+
 #endif
 
 // Two separately transformed float surfaces cannot be reliably ordered within
@@ -103,12 +158,6 @@ float water_ripple_fade(float p_along, float p_lateral) {
 	return clamp(1.0 - 0.65 * max(fwidth(p_along), fwidth(p_lateral)), 0.0, 1.0);
 }
 
-// 菲涅耳：反射交给引擎的高光（SPECULAR 0.5 ≈ F0 0.04），透过来的与水自身散射按 1 − F 减掉，免得掠射处又亮又透
-float water_fresnel(vec3 p_normal, vec3 p_view) {
-	float c = clamp(dot(p_normal, p_view), 0.0, 1.0);
-	return 0.04 + 0.96 * pow(1.0 - c, 5.0);
-}
-
 #ifdef ISLAND_FRESHWATER
 // 原视线只测一次，供岸线覆盖率与光程共用。贴床时 thickness 是实测水柱，离床时是局部壳厚。
 void water_optics_shade(vec2 uv, vec3 vertex_pos, mat4 inv_proj, vec3 n, vec3 v,
@@ -141,4 +190,5 @@ void water_optics_shade(vec2 uv, vec3 vertex_pos, mat4 inv_proj, vec3 n, vec3 v,
 		water_surface(transmission, uv, fresnel, scatter, albedo, emission, opacity);
 	}
 }
+#endif
 #endif

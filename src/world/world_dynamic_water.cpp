@@ -2,9 +2,11 @@
 #include "environment/world_clock.h"
 #include "terrain/dynamic_water_mesh.h"
 #include "terrain/dynamic_water_runtime.h"
+#include "terrain/island_body_view.h"
 #include "terrain/swe_parallel.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -21,7 +23,6 @@
 using namespace godot;
 
 namespace {
-constexpr double mist_min_power=12.5; // 25 m × 0.5 m³/s
 using Clock=std::chrono::steady_clock;
 using Change=swe::WaterfallBatch::Change;
 
@@ -37,20 +38,21 @@ AABB water_bounds(const AABB &bounds) {
 }
 
 Ref<ArrayMesh> surface(Array &arrays,const std::vector<int32_t> &indices,const Ref<ShaderMaterial> &material,
-                       uint64_t format=0) {
+                       uint64_t format=0,Ref<ArrayMesh> mesh={}) {
     if (!indices.empty()) {
         PackedInt32Array packed;
         packed.resize(int64_t(indices.size()));
         std::copy(indices.begin(),indices.end(),packed.ptrw());
         arrays[Mesh::ARRAY_INDEX]=packed;
     }
-    Ref<ArrayMesh> mesh;
-    mesh.instantiate();
+    if (mesh.is_null()) mesh.instantiate();
+    else mesh->clear_surfaces();
     if (arrays.size()==1) mesh->set("_surfaces",arrays);
     else mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES,arrays,Array(),Dictionary(),BitField<Mesh::ArrayFormat>(format));
     ERR_FAIL_COND_V(mesh->get_surface_count()!=1,Ref<ArrayMesh>());
     mesh->surface_set_material(0,material);
-    mesh->set_custom_aabb(water_bounds(mesh->get_aabb()));
+    // 已打包的瀑布由实例直接接收后台包围盒，不再回读或重复通知 Mesh。
+    if (arrays.size()!=1) mesh->set_custom_aabb(water_bounds(mesh->get_aabb()));
     return mesh;
 }
 
@@ -59,6 +61,9 @@ Ref<ArrayMesh> water_surface(const swe::DynamicWaterMesh &m,const Ref<ShaderMate
     const auto count=int64_t(m.vertices.size());
     PackedVector3Array vertices,normals;
     PackedFloat32Array tangents,water;
+    PackedVector2Array border;
+    if (m.skirt_triangles) border.resize(count);
+    auto *lift=border.is_empty() ? nullptr : border.ptrw();
     vertices.resize(count);
     normals.resize(count);
     tangents.resize(count*4);
@@ -68,11 +73,12 @@ Ref<ArrayMesh> water_surface(const swe::DynamicWaterMesh &m,const Ref<ShaderMate
     for (int64_t i=0;i<count;++i) {
         const auto &p=m.vertices[i];
         v[i]=Vector3(p.x,p.y,p.z);
+        if (lift) lift[i]=Vector2(p.border_lift,0.f);
         normal[i]=Vector3(-p.gx,1.f,-p.gz).normalized();
         const float inv=1.f/std::sqrt(1.f+p.gx*p.gx);
         t[4*i]=inv; t[4*i+1]=p.gx*inv; t[4*i+2]=0.f; t[4*i+3]=1.f;
         // 动态水柱没有静态湖泊归属，材质以真实速度判断平静水域。
-        w[4*i]=p.vx; w[4*i+1]=p.vz; w[4*i+2]=0.f; w[4*i+3]=p.depth;
+        w[4*i]=p.vx; w[4*i+1]=p.vz; w[4*i+2]=-p.aeration; w[4*i+3]=p.depth;
     }
     Array arrays;
     arrays.resize(Mesh::ARRAY_MAX);
@@ -80,6 +86,7 @@ Ref<ArrayMesh> water_surface(const swe::DynamicWaterMesh &m,const Ref<ShaderMate
     arrays[Mesh::ARRAY_NORMAL]=normals;
     arrays[Mesh::ARRAY_TANGENT]=tangents;
     arrays[Mesh::ARRAY_CUSTOM0]=water;
+    if (lift) arrays[Mesh::ARRAY_TEX_UV]=border;
     const auto format=uint64_t(Mesh::ARRAY_CUSTOM_RGBA_FLOAT)<<Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT;
     return surface(arrays,m.indices,material,format);
 }
@@ -154,14 +161,6 @@ void select_waterfalls(const swe::WaterfallBatch &batch,const Vector3 &eye,doubl
     for (size_t i=0;i<falls.size();++i) in_range[i]=waterfall_in_view(falls[i],eye,radius);
 }
 
-template<class Data,class Layout>
-void pack_attribute(uint8_t *dst,const Layout &layout,const Data &m,size_t i) {
-    std::memcpy(dst+layout.uv,m.uvs.data()+i,sizeof(m.uvs[0]));
-    if constexpr (std::is_same_v<Data,swe::WaterfallMesh>)
-        std::memcpy(dst+layout.uv2,m.uv2s.data()+i,sizeof(m.uv2s[0]));
-    std::memcpy(dst+layout.custom,m.attributes.data()+i,sizeof(m.attributes[0]));
-}
-
 // Godot 4.4 ArrayMesh 序列化格式。只在首批实测为未压缩 float3、八面体法线和切线、
 // 16 位索引时走此路径。后台只写独占字节，主线程再把单个 surface 交给 ArrayMesh。
 template<class Data,class Layout>
@@ -179,6 +178,7 @@ Array packed_waterfall(const Data &m,const std::vector<uint8_t> &in_range,const 
     auto *attr=attributes.ptrw(),*idx=indices.ptrw();
     size_t dst=0;
     AABB box;
+    uint64_t hash=swe::waterfall_hash_seed;
     for (const auto &s:m.strips) if (in_range[s.stream_index]) {
         const size_t v=s.vertex_offset;
         std::memcpy(positions+dst*sizeof(Vector3),m.positions.data()+v,s.vertex_count*sizeof(Vector3));
@@ -187,16 +187,18 @@ Array packed_waterfall(const Data &m,const std::vector<uint8_t> &in_range,const 
             const Vector3 pos(p[0],p[1],p[2]),normal(n[0],n[1],n[2]);
             if (!dst && i==v) box=AABB(pos,Vector3(1.e-5f,1.e-5f,1.e-5f));
             else box.expand_to(pos);
-            const Vector3 axis=std::abs(normal.y)<.9f ? Vector3(0,1,0) : Vector3(1,0,0);
-            const Oct basis[]={encode(normal.octahedron_encode()),encode(normal.cross(axis).octahedron_tangent_encode(1.f))};
+            const auto &t=m.tangents[i];
+            const Vector3 tangent(t[0],t[1],t[2]);
+            const Oct basis[]={encode(normal.octahedron_encode()),encode(tangent.octahedron_tangent_encode(t[3]))};
             std::memcpy(normals,basis,sizeof(basis));
             normals+=sizeof(basis);
-            pack_attribute(attr,layout,m,i);
+            swe::pack_waterfall_attribute(attr,layout,m,i);
             attr+=layout.stride;
         }
         const auto *src=m.indices.data()+s.index_offset;
         for (size_t i=0;i<s.index_count;++i) {
             const uint16_t index=uint16_t(src[i]-v+dst);
+            hash=swe::waterfall_hash_index(hash,index);
             std::memcpy(idx,&index,sizeof(index));
             idx+=sizeof(index);
         }
@@ -209,6 +211,7 @@ Array packed_waterfall(const Data &m,const std::vector<uint8_t> &in_range,const 
     part["vertex_data"]=vertices;
     part["attribute_data"]=attributes;
     part["index_count"]=int64_t(index_count);
+    part["index_hash"]=int64_t(hash);
     part["index_data"]=indices;
     part["aabb"]=box;
     part["uv_scale"]=Vector4();
@@ -231,17 +234,18 @@ Array waterfall_arrays(const Data &m,const std::vector<uint8_t> &in_range,const 
     if (layout.packed_format && count<65536) return packed_waterfall(m,in_range,layout,count,faces);
     PackedVector3Array vertices,normals;
     PackedVector2Array uv,uv2;
-    PackedFloat32Array attributes;
+    PackedFloat32Array attributes,tangents;
     PackedInt32Array indices;
     vertices.resize(count);
     normals.resize(count);
     uv.resize(count);
     if constexpr (liquid) uv2.resize(count);
     attributes.resize(4*count);
+    tangents.resize(4*count);
     indices.resize(faces);
     auto *pos=vertices.ptrw(),*n=normals.ptrw();
     auto *tex=uv.ptrw(),*tex2=liquid ? uv2.ptrw() : nullptr;
-    auto *custom=attributes.ptrw();
+    auto *custom=attributes.ptrw(),*tangent=tangents.ptrw();
     auto *index=indices.ptrw();
     static_assert(sizeof(*pos)==sizeof(m.positions[0]) && sizeof(*tex)==sizeof(m.uvs[0]));
     size_t dst=0;
@@ -251,6 +255,7 @@ Array waterfall_arrays(const Data &m,const std::vector<uint8_t> &in_range,const 
         std::memcpy(n+dst,m.normals.data()+v,len*sizeof(*n));
         std::memcpy(tex+dst,m.uvs.data()+v,len*sizeof(*tex));
         if constexpr (liquid) std::memcpy(tex2+dst,m.uv2s.data()+v,len*sizeof(*tex2));
+        std::memcpy(tangent+4*dst,m.tangents.data()+v,len*sizeof(m.tangents[0]));
         std::memcpy(custom+4*dst,m.attributes.data()+v,len*sizeof(m.attributes[0]));
         const auto *src=m.indices.data()+s.index_offset;
         const auto skipped=int32_t(v-dst);
@@ -260,6 +265,7 @@ Array waterfall_arrays(const Data &m,const std::vector<uint8_t> &in_range,const 
     arrays.resize(Mesh::ARRAY_MAX);
     arrays[Mesh::ARRAY_VERTEX]=vertices;
     arrays[Mesh::ARRAY_NORMAL]=normals;
+    arrays[Mesh::ARRAY_TANGENT]=tangents;
     arrays[Mesh::ARRAY_TEX_UV]=uv;
     if constexpr (liquid) arrays[Mesh::ARRAY_TEX_UV2]=uv2;
     arrays[Mesh::ARRAY_CUSTOM0]=attributes;
@@ -286,47 +292,55 @@ void GroupWorld::WaterfallDraw::install(GroupWorld &world,const Data &m,Array &a
     const auto flags=(uint64_t(Mesh::ARRAY_CUSTOM_RGBA_FLOAT)<<Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT) |
         uint64_t(Mesh::ARRAY_FLAG_USE_DYNAMIC_UPDATE);
     auto *server=RenderingServer::get_singleton();
-    // S1A 因轮廓变化重建后，条带连接方式仍可能完全相同。此时同一批直接换两块数据。
-    if (arrays.size()==1) {
+    const bool packed=arrays.size()==1;
+    AABB bounds;
+    swe::WaterfallTopology next;
+    uint64_t layout=0;
+    if (packed) {
         const Dictionary part=arrays[0];
-        const PackedByteArray indices=part["index_data"];
+        next={int(part["vertex_count"]),int(part["index_count"]),uint64_t(int64_t(part["index_hash"]))};
+        layout=uint64_t(int64_t(part["format"]));
+        bounds=part["aabb"];
         base_attributes=part["attribute_data"];
-        if (view && vertex_count==int(part["vertex_count"]) && index_data==indices) {
+        if (view && layout==packed_format && matches(next)) {
+            ++reuses;
             server->mesh_surface_update_vertex_region(rid,0,0,part["vertex_data"]);
             server->mesh_surface_update_attribute_region(rid,0,0,base_attributes);
-            view->set_custom_aabb(water_bounds(part["aabb"]));
-            sync(m,world.waterfall_in_range);
+            view->set_custom_aabb(water_bounds(bounds));
+            update_visibility(m,world.waterfall_in_range);
             return;
         }
-        index_data=indices;
-    } else {
-        index_data.clear();
-        base_attributes.clear();
-    }
-    const auto mesh=surface(arrays,{},material,flags);
+    } else base_attributes.clear();
+    // 不同列数也能复用离树的 ArrayMesh。节点仍持有旧网格，直到新面及布局验妥。
+    if (spare.is_valid()) ++recycles;
+    const auto mesh=surface(arrays,{},material,flags,spare);
     if (mesh.is_null()) { clear(world); return; }
-    const BitField<RenderingServer::ArrayFormat> format(uint64_t(mesh->surface_get_format(0)));
-    const int count=mesh->surface_get_array_len(0);
-    vertex_count=count;
-    stride=server->mesh_surface_get_format_attribute_stride(format,count);
-    uv=server->mesh_surface_get_format_offset(format,count,Mesh::ARRAY_TEX_UV);
-    if constexpr (liquid) uv2=server->mesh_surface_get_format_offset(format,count,Mesh::ARRAY_TEX_UV2);
-    custom=server->mesh_surface_get_format_offset(format,count,Mesh::ARRAY_CUSTOM0);
-    packed_format=server->mesh_surface_get_format_vertex_stride(format,count)==sizeof(Vector3) &&
-        server->mesh_surface_get_format_normal_tangent_stride(format,count)==4*sizeof(uint16_t) &&
-        server->mesh_surface_get_format_offset(format,count,Mesh::ARRAY_NORMAL)==count*sizeof(Vector3) &&
-        server->mesh_surface_get_format_offset(format,count,Mesh::ARRAY_TANGENT)==count*sizeof(Vector3)+2*sizeof(uint16_t)
-        ? uint64_t(format) : 0;
-    if (uv+sizeof(m.uvs[0])>stride || (liquid && uv2+sizeof(m.uvs[0])>stride) ||
-            custom+sizeof(m.attributes[0])>stride) {
-        clear(world);
-        ERR_FAIL_MSG(String(U"离床水流顶点属性布局无效"));
+    ++rebuilds;
+    static_cast<swe::WaterfallTopology &>(*this)=next;
+    if (!packed || !packed_format || layout!=packed_format) {
+        const BitField<RenderingServer::ArrayFormat> format(uint64_t(mesh->surface_get_format(0)));
+        const int count=mesh->surface_get_array_len(0);
+        vertex_count=count;
+        stride=server->mesh_surface_get_format_attribute_stride(format,count);
+        uv=server->mesh_surface_get_format_offset(format,count,Mesh::ARRAY_TEX_UV);
+        if constexpr (liquid) uv2=server->mesh_surface_get_format_offset(format,count,Mesh::ARRAY_TEX_UV2);
+        custom=server->mesh_surface_get_format_offset(format,count,Mesh::ARRAY_CUSTOM0);
+        packed_format=server->mesh_surface_get_format_vertex_stride(format,count)==sizeof(Vector3) &&
+            server->mesh_surface_get_format_normal_tangent_stride(format,count)==4*sizeof(uint16_t) &&
+            server->mesh_surface_get_format_offset(format,count,Mesh::ARRAY_NORMAL)==count*sizeof(Vector3) &&
+            server->mesh_surface_get_format_offset(format,count,Mesh::ARRAY_TANGENT)==count*sizeof(Vector3)+2*sizeof(uint16_t)
+            ? uint64_t(format) : 0;
+        if (!valid(liquid)) {
+            clear(world);
+            ERR_FAIL_MSG(String(U"离床水流顶点属性布局无效"));
+        }
     }
+    if (view) spare=view->get_mesh();
     rid=mesh->get_rid();
     install_water_mesh(&world,view,name,mesh,Vector3());
-    view->set_custom_aabb(mesh->get_custom_aabb());
+    view->set_custom_aabb(packed ? water_bounds(bounds) : mesh->get_custom_aabb());
     visible=view->is_visible();
-    sync(m,world.waterfall_in_range);
+    update_visibility(m,world.waterfall_in_range);
 }
 
 template<class Data>
@@ -351,12 +365,17 @@ void GroupWorld::WaterfallDraw::sync(const Data &m,const std::vector<uint8_t> &i
                 if (!in_range[s.stream_index] || s.vertex_offset<m.dirty_first || s.vertex_offset>=m.dirty_end) continue;
                 for (size_t i=s.vertex_offset;i<s.vertex_offset+s.vertex_count;++i,dst+=stride) {
                     if (packed) std::memcpy(dst+custom,attr+i,sizeof(*attr));
-                    else pack_attribute(dst,*this,m,i);
+                    else swe::pack_waterfall_attribute(dst,*this,m,i);
                 }
             }
             RenderingServer::get_singleton()->mesh_surface_update_attribute_region(rid,0,int32_t(first*stride),bytes);
         }
     }
+    update_visibility(m,in_range);
+}
+
+template<class Data>
+void GroupWorld::WaterfallDraw::update_visibility(const Data &m,const std::vector<uint8_t> &in_range) {
     const bool active=std::any_of(m.strips.begin(),m.strips.end(),
             [&](const auto &strip){return in_range[strip.stream_index] && m.attributes[strip.vertex_offset][2]>0.f;});
     if (visible!=active) {
@@ -367,10 +386,11 @@ void GroupWorld::WaterfallDraw::sync(const Data &m,const std::vector<uint8_t> &i
 
 swe::MistBuildParams GroupWorld::mist_params() const {
     swe::MistBuildParams params;
-    params.min_power_m4s=mist_min_power;
     const auto *clock=WorldClock::get_singleton();
     const auto at=focus.is_finite() ? focus : Vector3();
     const auto wind=weather.sample(clock ? clock->get_calendar_day() : 0.,at.x,at.z,at.y);
+    params.has_eye=focus.is_finite() && !focus.is_zero_approx();
+    params.eye_x=at.x; params.eye_z=at.z;
     params.wind_x=wind.wind_x;
     params.wind_z=wind.wind_z;
     return params;
@@ -395,7 +415,9 @@ void GroupWorld::install_waterfalls() {
         clear_waterfalls();
         return;
     }
-    waterfalls.build_mist(mist_params());
+    const auto params=mist_params();
+    waterfalls.mesh.apply_wind(params.wind_x,params.wind_z);
+    waterfalls.build_mist(params);
     select_waterfalls(waterfalls,focus,river_radius,waterfall_in_range);
     auto liquid=waterfall_arrays(waterfalls.mesh,waterfall_in_range,WaterfallLayout{});
     auto mist=waterfall_arrays(waterfalls.mist_mesh,waterfall_in_range,WaterfallLayout{});
@@ -403,15 +425,6 @@ void GroupWorld::install_waterfalls() {
 }
 
 namespace {
-// 完全未动的断面无需等后台线程。只作严格相等的快判，任何几何差别仍由 S1A 判定是否重建。
-bool same_section(const swe::FreeFallStream &a,const swe::FreeFallStream &b) {
-    return a.island==b.island && a.reach==b.reach && a.kind==b.kind && a.radius_m==b.radius_m &&
-           a.x==b.x && a.y==b.y && a.z==b.z && a.nx==b.nx && a.nz==b.nz && a.width==b.width &&
-           a.speed==b.speed && a.drop==b.drop && a.max_reach_m==b.max_reach_m && a.closed_loop==b.closed_loop &&
-           a.lip.size()==b.lip.size() && (a.lip.empty() ||
-               !std::memcmp(a.lip.data(),b.lip.data(),a.lip.size()*sizeof(swe::StreamLipPoint)));
-}
-
 bool needs_mist(const std::vector<swe::FreeFallStream> &falls,const std::vector<swe::StripRange> &strips,
                 const swe::MistBuildParams &params) {
     size_t next=0;
@@ -429,18 +442,31 @@ struct GroupWorld::WaterfallWork {
     swe::WaterfallBatch batch;
     std::vector<uint8_t> in_range;
     Array liquid,mist;
+    // 后台保留最后验收的断面与本次候选，前台只在帧和视距校验通过后交换。
+    std::vector<swe::Waterfall> accepted,candidate;
+    bool has_accepted=false;
+    double weather_time=-1.;
+    Vector3 weather_eye;
+    swe::MistBuildParams params;
+    WaterfallLayout water_layout,mist_layout;
+    Vector3 eye;
+    double radius=0.;
+    int island=-1;
     bool topology=false,rebuild_mist=false;
     double worker_ms=0.;
+    std::atomic<bool> prepared{false};
 
-    void prepare(int island,Vector3 eye,double radius,const swe::MistBuildParams &params,
-                 const WaterfallLayout &water_layout,const WaterfallLayout &mist_layout) {
+    void prepare() {
         const auto start=Clock::now();
         // 只复制上次的轮廓，沿用 S1A 的几何身份判断。原网格留在主线程，属性变化时就地更新。
+        batch.field.falls=accepted;
         batch.mesh.strips.clear(); // 复用的是上一批存储，旧条带不能索引新断面。
         topology=batch.accept(island,frame->waterfalls)==Change::topology;
         const auto &falls=batch.field.falls;
+        candidate=falls;
         select_waterfalls(batch,eye,radius,in_range);
         if (topology) {
+            batch.mesh.apply_wind(params.wind_x,params.wind_z);
             liquid=waterfall_arrays(batch.mesh,in_range,water_layout);
             rebuild_mist=true;
         } else {
@@ -452,6 +478,7 @@ struct GroupWorld::WaterfallWork {
             mist=waterfall_arrays(batch.mist_mesh,in_range,mist_layout);
         }
         worker_ms=elapsed_ms(start);
+        prepared.store(true,std::memory_order_release);
     }
 };
 
@@ -460,11 +487,9 @@ void GroupWorld::update_waterfalls() {
     const auto start=Clock::now();
     const auto &fresh=dynamic_frame->waterfalls;
     const auto &prior=waterfalls.field.falls;
-    const bool same=std::equal(prior.begin(),prior.end(),fresh.falls.begin(),fresh.falls.end(),same_section);
-    if (same && spray_settled && dynamic_frame->sim_time_s>=spray_time &&
-            std::equal(prior.begin(),prior.end(),fresh.falls.begin(),[](const auto &a,const auto &b) {
-                return a.measured==b.measured && a.flow==b.flow && a.strength==b.strength && a.lift==b.lift;
-            })) {
+    bool unchanged=false;
+    const bool same=waterfalls.same_sections(fresh,unchanged);
+    if (same && unchanged && spray_settled && dynamic_frame->sim_time_s>=spray_time) {
         // 窗口在内陆时常常只有河湖在演化。崖口与湿痕都未变，只同步计时基准。
         spray_time=dynamic_frame->sim_time_s;
         const double scan_ms=elapsed_ms(start);
@@ -472,9 +497,8 @@ void GroupWorld::update_waterfalls() {
         return;
     }
     swe::MistBuildParams gate;
-    gate.min_power_m4s=mist_min_power;
     if (same && !needs_mist(fresh.falls,waterfalls.mist_mesh.strips,gate)) {
-        const auto change=waterfalls.accept(dynamic_island,fresh);
+        const auto change=waterfalls.refresh_attributes(fresh);
         const double scan_ms=elapsed_ms(start);
         if (change==Change::attributes) {
             waterfalls.mist_mesh.update_attributes(waterfalls.field.falls);
@@ -490,14 +514,23 @@ void GroupWorld::update_waterfalls() {
     waterfall_queue=landfall_pool ? landfall_pool.get() : pool.get();
     // 双缓冲，旧几何容量留给下一次重建，避免在挂树帧释放整批数据。提交至收件间只由该任务写。
     if (!waterfall_back) waterfall_back=std::make_shared<WaterfallWork>();
-    waterfall_back->frame=dynamic_frame;
-    waterfall_back->batch.field.falls=prior;
-    waterfall_back->batch.mist_mesh.strips=waterfalls.mist_mesh.strips;
-    const bool queued=waterfall_queue->submit(key,0.,[work=waterfall_back,
-            params=mist_params(),eye=focus,radius=river_radius,
-            water_layout=WaterfallLayout(waterfall_draw),mist_layout=WaterfallLayout(mist_draw),
-            island=dynamic_island]() -> std::unique_ptr<JobResult> {
-        work->prepare(island,eye,radius,params,water_layout,mist_layout);
+    auto &work=*waterfall_back;
+    work.frame=dynamic_frame;
+    work.prepared.store(false,std::memory_order_relaxed);
+    if (!work.has_accepted) work.accepted=prior;
+    work.batch.mist_mesh.strips=waterfalls.mist_mesh.strips;
+    // 局部天气场的空间尺度远大于一格。倒带、跨格或间隔一秒时重新采风。
+    const double now=dynamic_frame->sim_time_s;
+    if (work.weather_time<0. || now<work.weather_time || now-work.weather_time>=1. ||
+        !focus.is_finite() || work.weather_eye.distance_squared_to(focus)>4.f) {
+        work.params=mist_params();
+        work.weather_time=now;
+        work.weather_eye=focus;
+    }
+    work.eye=focus; work.radius=river_radius; work.island=dynamic_island;
+    work.water_layout=waterfall_draw; work.mist_layout=mist_draw;
+    const bool queued=waterfall_queue->submit(key,0.,[task=waterfall_back]() -> std::unique_ptr<JobResult> {
+        task->prepare();
         return {};
     });
     ERR_FAIL_COND_MSG(!queued,String(U"离床水流任务投递失败"));
@@ -509,7 +542,9 @@ void GroupWorld::update_waterfalls() {
 void GroupWorld::_notification(int what) {
     if (what!=NOTIFICATION_INTERNAL_PROCESS || !waterfall_job) return;
     const auto start=Clock::now();
-    if (waterfall_queue->state(waterfall_job)!=JobPool::State::DONE) {
+    // 备料期间免去对共享任务池的锁竞争。仍由池确认 DONE，并按原键领取。
+    if (!waterfall_back->prepared.load(std::memory_order_acquire) ||
+            waterfall_queue->state(waterfall_job)!=JobPool::State::DONE) {
         waterfall_dispatch_ms+=elapsed_ms(start);
         return;
     }
@@ -520,13 +555,16 @@ void GroupWorld::_notification(int what) {
     const auto frame=std::move(work.frame);
     if (!dynamic_frame || !dynamic_water) return;
     // 等待期间可能瞬移、换档或切换远景。旧帧不覆盖新帧，也不应用旧的索引映射。
-    std::vector<uint8_t> current_range;
-    select_waterfalls(work.batch,focus,river_radius,current_range);
-    if (frame!=dynamic_frame || work.in_range!=current_range ||
+    const auto &ready=work.batch.field.falls;
+    const bool range_ok=(focus==work.eye && river_radius==work.radius) || std::equal(ready.begin(),ready.end(),work.in_range.begin(),work.in_range.end(),
+        [&](const auto &f,uint8_t selected){return waterfall_in_view(f,focus,river_radius)==bool(selected);});
+    if (frame!=dynamic_frame || !range_ok ||
             (!work.topology && work.in_range!=waterfall_in_range)) {
         update_waterfalls();
         return;
     }
+    work.accepted.swap(work.candidate);
+    work.has_accepted=true;
     auto change=Change::none;
     const double scan_ms=waterfall_dispatch_ms+elapsed_ms(start);
     if (work.topology) {
@@ -719,6 +757,12 @@ Dictionary GroupWorld::get_waterfall_stats() const {
     stats["falls"]=rows;
     stats["updates"]=waterfall_updates;
     stats["uploads"]=waterfall_uploads;
+    stats["liquid_rebuilds"]=waterfall_draw.rebuilds;
+    stats["liquid_reuses"]=waterfall_draw.reuses;
+    stats["liquid_recycles"]=waterfall_draw.recycles;
+    stats["mist_rebuilds"]=mist_draw.rebuilds;
+    stats["mist_reuses"]=mist_draw.reuses;
+    stats["mist_recycles"]=mist_draw.recycles;
     stats["attribute_stride"]=waterfall_draw.stride;
     stats["mist_attribute_stride"]=mist_draw.stride;
     stats["full_triangles"]=int64_t(waterfalls.mesh.indices.size()/3);
@@ -762,8 +806,15 @@ void GroupWorld::clip_river_node(Node3D *view) const {
 void GroupWorld::set_static_water_clip(const Vector4 &clip) {
     if (dynamic_draw.clip==clip) return;
     dynamic_draw.clip=clip;
-    if (body_water_material.is_valid()) body_water_material->set_shader_parameter("dynamic_water_clip",clip);
-    if (far_water_material.is_valid()) far_water_material->set_shader_parameter("dynamic_water_clip",clip);
+    // 静态材质排除框与动态材质保留框始终来自同一份未弯曲坐标。
+    // 恰好整块覆盖时静态实例已隐藏，抖动带移到有双方几何的外裙上。
+    const double chunk=river_mesh_rules.chunk_m;
+    const float offset=chunk==512. && std::fmod(clip.x,chunk)==0. && std::fmod(clip.y,chunk)==0. ? 8.f : 0.f;
+    for (const auto &material:{body_water_material,far_water_material,dynamic_draw.water_material}) {
+        if (material.is_null()) continue;
+        material->set_shader_parameter(material==dynamic_draw.water_material ? "dynamic_water_keep" : "dynamic_water_clip",clip);
+        material->set_shader_parameter("dynamic_water_border_offset",offset);
+    }
     for (const auto &entry:river_nodes) clip_river_node(entry.second);
 }
 
@@ -835,13 +886,27 @@ void GroupWorld::refresh_dynamic_water_view(const swe::WaterWorks &works) {
         draw.water_material.instantiate();
         draw.water_material->set_shader(body_water_material->get_shader());
         draw.water_material->set_shader_parameter("dynamic_water_clip",Vector4(0,0,-1,-1));
+        draw.water_material->set_shader_parameter("dynamic_water_keep",draw.clip);
         draw.water_material->set_shader_parameter("water_lips",body_water_material->get_shader_parameter("water_lips"));
         draw.water_material->set_shader_parameter("water_lip_count",spray_count);
         track_shading(draw.water_material);
     }
     const double fx=focus.is_finite() ? double(focus.x) : std::numeric_limits<double>::quiet_NaN();
     const double fz=focus.is_finite() ? double(focus.z) : std::numeric_limits<double>::quiet_NaN();
-    const auto m=swe::build_dynamic_water_mesh(frame,fx,fz);
+    const auto body=terrain.get_island_body_at(dynamic_island);
+    const auto outside=[&](double x,double z)->std::optional<double> {
+        const auto macro=frame.macro.read(x,z);
+        if (frame.macro.state && (!macro || macro->depth_m<.02)) return {};
+        if (body && body->body) {
+            const auto sf=body->body->sample_hydraulic_surface(x,z);
+            if (sf.coast_dist_m<=0.) return {};
+            const auto w=island_body_water_at(*body,x,z,sf,sf.ground_y);
+            if (w.has_source && w.depth>=.02) return w.stage;
+        }
+        if (macro) return macro->stage_m;
+        return {};
+    };
+    const auto m=swe::build_dynamic_water_mesh(frame,fx,fz,outside);
     if (std::isfinite(fx+fz)) {
         draw.ring_x=int(std::llround((fx-frame.grid.west_m)/4.));
         draw.ring_z=int(std::llround((fz-frame.grid.north_m)/4.));

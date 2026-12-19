@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <vector>
+#include <type_traits>
+#include <cstring>
 
 struct IslandBodySnapshot;
 namespace skyisle::island { class IslandBody3D; }
@@ -22,6 +24,7 @@ struct Landing {
 struct StreamLipPoint {
     double x=0,z=0,y=0,nx=0,nz=0;
     double depth_m=0,speed_m_s=0,max_reach_m=0; // 抛距为 0 表示未遇到对壁
+    double flow_m3s=0, slope=0; // 实测面流量及顺流方向的上游水面坡度
 };
 
 struct FreeFallStream {
@@ -43,6 +46,19 @@ struct FreeFallStream {
 };
 using Waterfall=FreeFallStream;
 
+struct Breakup {
+    double thickness_m, onset_m, break_m, end_fraction;
+    double progress(double down) const;
+};
+Breakup waterfall_breakup(const FreeFallStream &f);
+
+// 两条上传路径共用 CPU 顶点布局及同一套 16 位索引签名。
+constexpr uint64_t waterfall_hash_seed=14695981039346656037ull;
+inline uint64_t waterfall_hash_index(uint64_t hash,uint16_t index) {
+    constexpr uint64_t prime=1099511628211ull;
+    return ((hash^(index&255))*prime^(index>>8))*prime;
+}
+
 struct StripRange {
     size_t stream_index=0;
     size_t vertex_offset=0,vertex_count=0;
@@ -52,8 +68,12 @@ struct StripRange {
 struct WaterfallMesh {
     using Point=std::array<float,3>;
     using UV=std::array<float,2>;
-    using Attribute=std::array<float,4>; // 横向坐标、下落时间份额、强度、顶缘水位差
+    using Attribute=std::array<float,4>; // 横向坐标、破碎进度、强度、顶缘水位差
     std::vector<Point> positions,normals;
+    // 无风时的平面位置、起裂后积分得到的受风秒数。只在 CPU 建网使用。
+    std::vector<Point> wind_origin;
+    void apply_wind(double vx,double vz);
+    std::vector<Attribute> tangents; // 沿 U 的单位切线及 V 手性
     std::vector<Attribute> attributes;
     std::vector<UV> uvs,uv2s;
     std::vector<int32_t> indices;
@@ -67,18 +87,16 @@ struct WaterfallMesh {
 
 struct MistBuildParams {
     double wind_x=0,wind_z=0;
-    double min_drop_m=25.,min_flow_m3s=.5;
+    double min_drop_m=12.,min_flow_m3s=.08;
     int max_triangles=1600;
-    double min_power_m4s=0.; // 落差 × 流量，0 表示只用原流量门槛
-    bool accepts(const FreeFallStream &f) const {
-        return f.drop>=min_drop_m && f.flow>0. && (f.flow>=min_flow_m3s ||
-                (min_power_m4s>0. && f.drop*f.flow>=min_power_m4s)) &&
-                (f.strength>0. || (!f.measured && f.kind==StreamKind::CliffMouth));
-    }
+    double eye_x=0,eye_z=0;
+    bool has_eye=false;
+    bool accepts(const FreeFallStream &f) const;
 };
 
 struct WaterfallMistMesh {
     std::vector<WaterfallMesh::Point> positions,normals;
+    std::vector<WaterfallMesh::Attribute> tangents;
     std::vector<WaterfallMesh::UV> uvs;
     std::vector<WaterfallMesh::Attribute> attributes; // u、v 份额，强度，透明度提示
     std::vector<int32_t> indices;
@@ -86,6 +104,30 @@ struct WaterfallMistMesh {
     size_t dirty_first=0,dirty_end=0;
     void build(const std::vector<FreeFallStream> &streams,const MistBuildParams &params={});
     void update_attributes(const std::vector<FreeFallStream> &streams);
+};
+
+struct WaterfallLayout {
+    uint64_t packed_format=0;
+    uint32_t stride=0,uv=0,uv2=0,custom=0;
+    bool valid(bool liquid) const {
+        return uv==0 && (!liquid || uv2==8) && custom==(liquid ? 16u : 8u) && stride==custom+16;
+    }
+};
+template<class Data>
+void pack_waterfall_attribute(uint8_t *dst,const WaterfallLayout &layout,const Data &m,size_t i) {
+    std::memcpy(dst+layout.uv,m.uvs.data()+i,sizeof(m.uvs[0]));
+    if constexpr (std::is_same_v<Data,swe::WaterfallMesh>)
+        std::memcpy(dst+layout.uv2,m.uv2s.data()+i,sizeof(m.uv2s[0]));
+    std::memcpy(dst+layout.custom,m.attributes.data()+i,sizeof(m.attributes[0]));
+}
+
+struct WaterfallTopology {
+    int vertex_count=0,index_count=0;
+    uint64_t index_hash=0;
+    bool matches(const WaterfallTopology &other) const {
+        return index_count>0 && vertex_count==other.vertex_count && index_count==other.index_count &&
+               index_hash==other.index_hash;
+    }
 };
 
 // 只消费已发布的外排断面。水幕没有体积、碰撞体或自己的物理时钟。
@@ -112,5 +154,8 @@ struct WaterfallBatch {
     void build_mist(const MistBuildParams &params={}) { mist_mesh.build(field.falls,params); }
     enum class Change { none, attributes, topology };
     Change accept(int island,const WaterfallFlow &published);
+    // 断面一致时只同步已由发布帧汇总好的可变属性。
+    bool same_sections(const WaterfallFlow &published,bool &unchanged) const;
+    Change refresh_attributes(const WaterfallFlow &published);
 };
 } // namespace swe

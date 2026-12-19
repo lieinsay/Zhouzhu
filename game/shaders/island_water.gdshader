@@ -11,7 +11,8 @@ render_mode blend_mix, cull_disabled, depth_draw_always, specular_schlick_ggx;
 
 uniform vec3 ice_color : source_color = vec3(0.80, 0.87, 0.92);
 uniform float ice_small_depth = 1.2;
-// 仅本群静态水材质在动态窗口发布后启用，动态材质及旧场景保持空框。
+// 两个角色分别启用排除框和保留框，旧场景两者均为空。
+uniform vec4 dynamic_water_keep = vec4(0.0, 0.0, -1.0, -1.0);
 uniform vec4 dynamic_water_clip = vec4(0.0, 0.0, -1.0, -1.0);
 uniform int water_lip_count = 0;
 uniform vec4 water_lips[8]; // 与临崖喷雾共用的近处翻唇中心和半径，未弯曲世界坐标
@@ -23,12 +24,14 @@ varying float v_world_scale;
 varying vec4 v_water;
 
 void vertex() {
+	// 窗界接平和球面曲率都是绘制位移。保留网格原始 y 与水柱逐点对应。
+	if (dynamic_water_keep.z > dynamic_water_keep.x) VERTEX.y += UV.x;
 	vec3 flat_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_world = flat_pos.xz;
 	v_level = flat_pos.y;
 	v_world_scale = max(abs(flat_pos.y), max(abs(flat_pos.x), abs(flat_pos.z)));
 	v_water = CUSTOM0;
-	float flowing = (1.0 - CUSTOM0.z) * smoothstep(0.02, 0.22, length(CUSTOM0.xy));
+	float flowing = (1.0 - max(CUSTOM0.z, 0.0)) * smoothstep(0.02, 0.22, length(CUSTOM0.xy));
 	float freeze = mix(8.0, CUSTOM0.w < ice_small_depth ? 8.0 : 20.0, flowing);
 	v_ice = smoothstep(freeze - 2.0, freeze + 2.0, wx_elev_row(flat_pos.y - CUSTOM0.w * flowing, 0).g);
 	VERTEX += planet_visual(flat_pos) - flat_pos;
@@ -37,36 +40,8 @@ void vertex() {
 	BINORMAL = planet_visual_normal(flat_pos, BINORMAL);
 }
 
-// 对各自米制波段的平滑随机高度场求梯度。各格的浪峰由邻域共同决定，
-// 避免恒定相位波列在低角度视线下形成横贯整条河的亮带。
-vec2 wave_band(vec2 p, vec2 dir, float wavelength, float pixel, float amplitude) {
-	float fade = 1.0 - smoothstep(0.10, 0.39, pixel / wavelength);
-	if (fade <= 0.0) return vec2(0.0);
-	vec2 side = vec2(-dir.y, dir.x);
-	vec2 q = vec2(2.0 * dot(p, dir), 1.48 * dot(p, side)) / wavelength;
-	ivec2 cell = ivec2(floor(q));
-	vec2 f = fract(q);
-	vec2 u = f * f * (3.0 - 2.0 * f);
-	vec2 du = 6.0 * f * (1.0 - f);
-	float a = wx_rand(cell);
-	float b = wx_rand(cell + ivec2(1, 0));
-	float c = wx_rand(cell + ivec2(0, 1));
-	float d = wx_rand(cell + ivec2(1, 1));
-	vec2 grad = du * vec2(mix(b - a, d - c, u.y), mix(c - a, d - b, u.x));
-	return amplitude * fade * (dir * grad.x + side * (0.74 * grad.y));
-}
-
-vec2 wind_waves(vec2 p, vec2 axis, float pixel) {
-	vec2 a = vec2(0.86 * axis.x - 0.51 * axis.y, 0.51 * axis.x + 0.86 * axis.y);
-	vec2 b = vec2(0.63 * axis.x + 0.78 * axis.y, -0.78 * axis.x + 0.63 * axis.y);
-	vec2 short_wave = vec2(0.0);
-	if (pixel <= 0.4) short_wave = wave_band(p, a, 0.30, pixel, 0.046);
-	return short_wave + wave_band(p, axis, 1.2, pixel, 0.032)
-		+ wave_band(p, b, 3.5, pixel, 0.015);
-}
-
 float lip_aeration() {
-	if (water_lip_count == 0 || v_water.w <= 0.02 || v_water.z > 0.0) return 0.0;
+	if (water_lip_count == 0 || v_water.w <= 0.02 || v_water.z != 0.0) return 0.0;
 	float fr = length(v_water.xy) / sqrt(9.81 * max(v_water.w, 0.05));
 	if (fr <= 1.1) return 0.0;
 	float proximity = 0.0;
@@ -80,8 +55,9 @@ float lip_aeration() {
 }
 
 void fragment() {
-	if (dynamic_water_clip.z > dynamic_water_clip.x && all(greaterThanEqual(v_world, dynamic_water_clip.xy))
-			&& all(lessThan(v_world, dynamic_water_clip.zw))) discard;
+	bool dynamic_surface = dynamic_water_keep.z > dynamic_water_keep.x;
+	vec4 rect = dynamic_surface ? dynamic_water_keep : dynamic_water_clip;
+	if (rect.z > rect.x && dynamic_water_pixel(v_world, rect, FRAGCOORD.xy) != dynamic_surface) discard;
 	vec2 footprint = fwidth(v_world);
 	float pixel = max(footprint.x, footprint.y);
 
@@ -145,7 +121,7 @@ void fragment() {
 		float rough = 0.16 + 0.065 * motion + 0.055 * (1.0 - shallow);
 		float spec = 0.36;
 		water_optics_shade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, NORMAL, VIEW,
-			gap, depth, false, vec2(0.0), lip_aeration(), 0.0, rough, spec, albedo, emission, opacity);
+			gap, depth, false, vec2(0.0), max(-v_water.z, lip_aeration()), 0.0, rough, spec, albedo, emission, opacity);
 		ALBEDO = mix(albedo, ice_color, v_ice);
 		EMISSION = emission * (1.0 - v_ice);
 		ALPHA = mix(opacity, 1.0, v_ice) * visibility;

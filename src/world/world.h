@@ -12,6 +12,7 @@ namespace godot {class CollisionShape3D; class MeshInstance3D;}
 #include <godot_cpp/classes/geometry_instance3d.hpp>
 #include <godot_cpp/classes/concave_polygon_shape3d.hpp>
 #include <godot_cpp/classes/image_texture.hpp>
+#include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
@@ -194,23 +195,23 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     } dynamic_draw;
     swe::WaterfallBatch waterfalls;
     std::vector<uint8_t> waterfall_in_range;
-    struct WaterfallLayout {
-        uint64_t packed_format=0;
-        uint32_t stride=0,uv=0,uv2=0,custom=0;
-    };
+    using WaterfallLayout=swe::WaterfallLayout;
     struct WaterfallWork;
     std::shared_ptr<WaterfallWork> waterfall_back;
-    struct WaterfallDraw : WaterfallLayout {
+    struct WaterfallDraw : WaterfallLayout,swe::WaterfallTopology {
         godot::MeshInstance3D *view=nullptr;
         godot::Ref<godot::ShaderMaterial> material;
         godot::RID rid; // 由挂树网格持有，换拓扑时同步换句柄和布局
         godot::PackedByteArray bytes;
-        godot::PackedByteArray index_data,base_attributes;
-        int vertex_count=0;
+        godot::PackedByteArray base_attributes;
+        // 只有上一张已经离树的网格才能作为重建缓冲，当前 RID 一直可用到替换完成。
+        godot::Ref<godot::ArrayMesh> spare;
+        int64_t rebuilds=0,reuses=0,recycles=0;
         bool visible=false;
         void clear(GroupWorld &world);
         template<class Data> void install(GroupWorld &world,const Data &m,godot::Array &arrays,
                 const char *name,const char *shader_path);
+        template<class Data> void update_visibility(const Data &m,const std::vector<uint8_t> &in_range);
         template<class Data> void sync(const Data &m,const std::vector<uint8_t> &in_range);
     } waterfall_draw,mist_draw;
     struct SprayZone {
