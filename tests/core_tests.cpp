@@ -7972,6 +7972,7 @@ void test_walking_actions() {
 #include "swe_15a_checks.inc"
 #include "swe_15b_checks.inc"
 #include "swe_rim_fix_checks.inc"
+#include "water_s1a_checks.inc"
 #include "macro_geo_2a1_checks.inc"
 #include "macro_geo_2a2_checks.inc"
 #include "hydro_recalc_2b1_checks.inc"
@@ -9030,6 +9031,7 @@ int main(int argc, char **argv) {
             { "swe_15a", test_swe_15a },
             { "swe_15b", test_swe_15b },
             { "swe_rim_fix", test_swe_rim_fix },
+            { "water_s1a", test_water_s1a },
             { "macro_geo_2a1", test_macro_geo_2a1 },
             { "macro_geo_2a2", test_macro_geo_2a2 },
             { "hydro_recalc_2b1", test_hydro_recalc_2b1 },
@@ -9141,6 +9143,7 @@ int main(int argc, char **argv) {
     test_swe_a2();
     test_swe_a3();
     test_swe_a4();
+    test_water_s1a();
     test_god_works();
     test_dev_manual();
     test_watershed_view();

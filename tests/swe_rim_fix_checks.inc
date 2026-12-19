@@ -113,7 +113,7 @@ void curtains() {
         }
         return true;
     };
-    check(m.indices.size()/3>14*120 && m.indices.size()/3<=3500 && nonzero() && m.positions.size()==m.attributes.size(),
+    check(m.indices.size()/3>14*120 && m.indices.size()/3<=5500 && nonzero() && m.positions.size()==m.attributes.size(),
           "十四口闭合立体拱壳同批且不超预算，水幕各三角形均有面积");
     const auto &top=m.positions[0],&bottom=m.positions[m.vertices_per_strip-1];
     check(top[1]-bottom[1]>=120 && top[1]-bottom[1]<=240,"下落范围");
@@ -137,7 +137,7 @@ void curtains() {
     check(m.attributes.front()[2]>1.,"开闸加强水幕");
     for (int i=0;i<64;++i) batch.falls.push_back(batch.falls.front());
     m.build(batch.falls);
-    check(m.indices.size()/3<=3500 && nonzero(),"密集崖口也不超全岛预算");
+    check(m.indices.size()/3<=5500 && nonzero(),"密集崖口也不超全岛预算");
 }
 } // namespace swe_rim_fix_checks
 

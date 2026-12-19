@@ -75,6 +75,9 @@ struct Builder {
                 if (wet[y*n+x] && d<distance) { nearest=y*n+x; distance=d; }
             }
         if (!s.land[k] && nearest<0) return -1;
+        // 临空紧邻的湿边与离床水流共用格心和整根水柱，远空角仍按干边收口。
+        if (!s.land[k] && distance<=2)
+            return id=vertex((nearest%n+.5)*dx,(nearest/n+.5)*dx,nearest);
         const int land=s.land[k] ? k : nearest;
         const double x=rim ? (land%n+.5)*dx : i*dx;
         const double z=rim ? (land/n+.5)*dx : j*dx;
