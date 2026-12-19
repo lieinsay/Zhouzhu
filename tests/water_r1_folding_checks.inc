@@ -448,6 +448,7 @@ void scan(const Field &f) {
     const auto measure=[&](const char *label) {
         const auto frame=m.snapshot();
         int wet=0,at[4]={},n[4]={},map_wet=0,raster_wet=0,mismatch=0,live=0,visible=0,water=0;
+        int perennial=0,flowing=0,by_phase[4]={},wet_by_phase[4]={};
         std::map<std::pair<swe::TileKey,int>,MacroReading> representatives;
         const auto pixel=[&](double x,double z,double threshold) {
             auto q=frame.read(x,z);
@@ -469,6 +470,10 @@ void scan(const Field &f) {
             water+=q && q->depth_m>0.;
             raster_wet+=pixel(8.*std::floor(p.x/8.)+5.,8.*std::floor(p.z/8.)+5.,ISLAND_BODY_WET_DEPTH_M);
             wet+=good;at[p.phase]+=good;++n[p.phase];
+            if (!f.body->reaches.at(p.reach).is_ephemeral) {
+                ++perennial;flowing+=good;
+                ++by_phase[p.phase];wet_by_phase[p.phase]+=good;
+            }
             auto &counts=reaches[p.reach];++counts.first;counts.second+=good;
         }
         std::printf("continuity phase=%s total=%zu wet=%d rate=%.8f bins=%d/%d,%d/%d,%d/%d,%d/%d\n",
@@ -479,12 +484,22 @@ void scan(const Field &f) {
         std::printf("fold phase=%s slope=%zu flat=%zu positive=%d visible=%d\n",
                     label,frame.sloped_zones(),frame.flat_zones(),water,visible);
         check(mismatch==0 && wet==map_wet && wet==live,"R1 宏观快照、实时读数及地图分区代表点还原一致");
-        double low=1.,high=0.;
+        // V2-1 的供水来自当刻快慢库。不能要求临时山溪持续复现 ZIB1 历日湿点。
+        // 保留全样本地图、四相位与逐河统计，连续率和分相位再单独检验常流河。
+        std::printf("perennial phase=%s total=%d wet=%d ephemeral_total=%zu ephemeral_wet=%d bins=%d/%d,%d/%d,%d/%d,%d/%d\n",
+            label,perennial,flowing,sites.size()-perennial,wet-flowing,wet_by_phase[0],by_phase[0],
+            wet_by_phase[1],by_phase[1],wet_by_phase[2],by_phase[2],wet_by_phase[3],by_phase[3]);
+        double low=1.,high=0.,min_perennial=1.,max_perennial=0.;
         for (int i=0;i<4;++i) {
             const double rate=double(at[i])/n[i];
             low=std::min(low,rate); high=std::max(high,rate);
+            if (!by_phase[i]) throw std::runtime_error("R1 missing perennial phase");
+            const double fraction=double(wet_by_phase[i])/by_phase[i];
+            min_perennial=std::min(min_perennial,fraction);
+            max_perennial=std::max(max_perennial,fraction);
         }
-        check(wet>.9*sites.size() && high-low<.03,"R1 沿程连续率超过九成且四相位差小于三个百分点");
+        check(flowing>.9*perennial && high-low<.03 && max_perennial-min_perennial<.03,
+              "R1 常流河沿程连续率超过九成，常流及全部测点四相位差均小于三个百分点");
     };
     measure("opening");
     double worst=0.;

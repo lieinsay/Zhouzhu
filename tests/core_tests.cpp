@@ -86,6 +86,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall SetErrorMode(unsigned l
 #include "resources/resource_sites.h"
 #include "terrain/river_mesh.h"
 #include "terrain/shallow_water.h"
+#include "terrain/river_hydraulics.h"
 #include "terrain/island_bed_sampler.h"
 #include "terrain/macro_geology.h"
 #include "terrain/dynamic_water_runtime.h"
@@ -7979,6 +7980,7 @@ void test_walking_actions() {
 #include "hydro_recalc_2b1_checks.inc"
 #include "hydro_conduit_2b2_checks.inc"
 #include "water_r1_folding_checks.inc"
+#include "water_v2_1_hydraulics_checks.inc"
 
 void test_island_body_pages() {
     namespace ib=skyisle::island;
@@ -9036,6 +9038,7 @@ int main(int argc, char **argv) {
             { "water_s1a", test_water_s1a },
             { "water_r2_visual_core", test_water_r2_visual_core },
             { "water_r1_folding", test_water_r1_folding },
+            { "water_v2_1_hydraulics", test_water_v2_1_hydraulics },
             { "macro_geo_2a1", test_macro_geo_2a1 },
             { "macro_geo_2a2", test_macro_geo_2a2 },
             { "hydro_recalc_2b1", test_hydro_recalc_2b1 },
@@ -9150,6 +9153,7 @@ int main(int argc, char **argv) {
     test_water_s1a();
     test_water_r2_visual_core();
     test_water_r1_folding();
+    test_water_v2_1_hydraulics();
     test_god_works();
     test_dev_manual();
     test_watershed_view();

@@ -125,6 +125,13 @@ public:
     const std::vector<Discharge> &discharges() const { return discharges_; }
     const auto &drain_shafts() const {return shafts_;}
 
+    // 诊断只累计指定单元的接受步。东、南均为有符号过面体积，阻力冲量除以密度。
+    struct Meter {
+        int site;
+        double east=0, south=0, supply=0, drag_x=0, drag_z=0, dissipation=0;
+    };
+    const auto &meters() const { return meters_; }
+
 private:
     friend class MacroWater; // 宏步回滚仅保存已发布的水柱、面通量与审计账
     friend class TiledMacroWater;
@@ -149,6 +156,7 @@ private:
     std::vector<Change> changes_;
     std::vector<Forcing> forcing_;
     std::vector<Discharge> discharges_, stage_faces_;
+    std::vector<Meter> meters_;
     struct Line { double speed, escaped; };
     std::vector<Line> lines_;
     std::vector<DrainShaft> shafts_;

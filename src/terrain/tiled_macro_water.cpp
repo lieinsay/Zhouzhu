@@ -30,6 +30,11 @@ void TiledMacroWater::Domain::connect(Block &left,Block &right,const std::vector
         Face f{&e,e.a < 0 ? nullptr : &left.zones[e.a],e.b < 0 ? nullptr : &right.zones[e.b]};
         if (f.a) f.held_a = f.a->bed->storage.volume(e.profile.opening(true));
         if (f.b) f.held_b = f.b->bed->storage.volume(e.profile.opening(false));
+        if (f.a && f.b && f.a->volume>f.held_a && f.b->volume>f.held_b && cache.terrain().initial_column) {
+            const auto section=e.profile.at(f.a->level.stage_m,f.b->level.stage_m);
+            const auto speed=[&](const Zone &z){return e.along_x ? z.velocity.vx() : z.velocity.vz();};
+            f.q=.5*(speed(*f.a)+speed(*f.b))*std::min(section.wet_a_m2,section.wet_b_m2);
+        }
         if (!f.a || !f.b) {
             const auto &grid = left.tile->grid();
             f.outlet = outlets.size();
@@ -570,6 +575,64 @@ MacroStep TiledMacroWater::step(double limit, const std::vector<WaterPoint> &poi
         result.dt = domain_->advance(limit);
     }
     return result;
+}
+
+void TiledMacroWater::watch_cells(const std::vector<int> &sites) {
+    if (!domain_->patch) throw std::logic_error("no active water window");
+    auto &s=*domain_->patch->solver;
+    s.meters_.clear();
+    for (int i:sites) {
+        if (i<0 || size_t(i)>=s.cells_.size()) throw std::out_of_range("water meter");
+        s.meters_.push_back({i});
+    }
+}
+
+// 32 m 控制体包含格内全部洼地。区间净出入使用已限额的面通量，不重复算内部鞍点。
+TiledMacroWater::ZoneMeter TiledMacroWater::measure_zone(double x,double z,double dt) const {
+    const auto &d=*domain_;
+    const auto &b=d.blocks.at(TileKey::at(x,z));
+    const int cell=int((z-b.tile->grid().north_m)/cell_m)*cells+int((x-b.tile->grid().west_m)/cell_m);
+    const auto ids=b.tile->zone_range(cell);
+    const auto &terrain=d.cache.terrain();
+    ZoneMeter m;
+    double rain=0,runoff=0;
+    if (dt>0 && terrain.hydro) {
+        const auto &input=*terrain.hydro;
+        const auto &id=input.identity();
+        const double t=id.start_day*input.day_seconds+id.start_seconds+
+            terrain.reference_s.value_or(d.audit.elapsed_s-dt);
+        const double span_s=terrain.reference_s ? 1. : dt;
+        const auto h=input.integrate(t,t+span_s);
+        rain=h.rain_mm*.001*dt/span_s;
+        if (input.area().effective_m2>0) runoff=h.runoff_m3()*dt/span_s/input.area().effective_m2;
+    }
+    for (int i=ids.first;i<ids.second;++i) {
+        const auto &a=b.zones[i];
+        if (a.fine) throw std::logic_error("fine water has its own meter");
+        m.volume+=a.volume;
+        m.local+=runoff*a.bed->effective_m2+rain*a.bed->lake_m2;
+        for (const auto &part:a.bed->local) if (dt>0) {
+            const auto &q=d.local_flux.at(part.index);
+            m.local+=q.volume(part.land,false)+q.volume(part.lake,true);
+        }
+        for (auto j:a.incident) {
+            const auto &f=d.faces[j];
+            if (f.q==0 || !dt) continue;
+            const auto *other=f.a==&a?f.b:f.a;
+            const double v=(f.a==&a?f.q:-f.q)*dt;
+            if (!other) {m.rim+=v;continue;}
+            if (!(other->key==a.key && other->bed->cell==cell))
+                (v>0 ? m.out:m.in)+=std::abs(v);
+            // 面控制体各侧分摊一半长度。限额后的宏观阻力为等效估计。
+            if (other->fine || f.p.area_m2<=0 || f.p.radius_m<=0) continue;
+            const double u=f.q/f.p.area_m2,nm=f.p.manning_n;
+            const double loss=gravity*nm*nm*std::abs(u)*u/std::pow(f.p.radius_m,4./3.);
+            const double impulse=.5*dt*f.link->distance_m*f.p.area_m2*loss;
+            (f.link->along_x?m.drag_x:m.drag_z)-=impulse;
+            m.dissipation+=impulse*u;
+        }
+    }
+    return m;
 }
 
 const MacroBudget &TiledMacroWater::audit() const { return domain_->audit; }

@@ -91,6 +91,7 @@ double StorageCurve::stage(double v) const {
 }
 
 void FaceProfile::append(Band band, int stride) {
+    channel_|=band.left_drag.active() || band.right_drag.active();
     if (!bands_.empty()) {
         const auto &prev = bands_.back();
         const int delta = band.a >= 0 ? band.a - prev.a : band.b - prev.b;
@@ -103,14 +104,17 @@ void FaceProfile::append(Band band, int stride) {
 void FaceProfile::connect(const HydraulicSite &l, const HydraulicSite &r, bool x, int a, int b, int stride) {
     const double nl = l.bed.manning_n, nr = r.bed.manning_n;
     const double n2 = l.zone < 0 ? nr*nr : r.zone < 0 ? nl*nl : 0.5*(nl*nl + nr*nr);
-    openings(l,r,x,[&](double y, double w) { append({a,b,y,w,n2,0.0},stride); });
+    const auto gl=l.bed.exposed_drag(),gr=r.bed.exposed_drag();
+    openings(l,r,x,[&](double y, double w) {
+        append({a,b,y,w,n2,0.0,0,0,l.zone<0?gr:gl,r.zone<0?gl:gr},stride);
+    });
 }
 
 FaceProperty FaceProfile::at(double stage_m) const {
     if (!std::isfinite(stage_m)) throw std::invalid_argument("SWE: invalid face stage");
     FaceProperty result;
     if (stage_m <= sill_) return result;
-    double perimeter = 0.0, n2_area = 0.0;
+    double perimeter = 0.0, n2_area = 0.0, conveyance=0.;
     for (const auto &b : bands_) {
         const double h = stage_m - b.sill_m;
         perimeter += std::abs(std::max(0.0, h) - std::max(0.0, h - b.step_m));
@@ -119,12 +123,14 @@ FaceProperty FaceProfile::at(double stage_m) const {
         perimeter += b.width_m;
         result.area_m2 += h * b.width_m;
         n2_area += b.n_squared * h * b.width_m;
+        if (channel_) conveyance+=h*b.width_m*std::cbrt(h*h)/std::sqrt(b.resistance_squared(h));
     }
     // 同断面共享流速与水力半径，按实际过流面积合成 n²，保持平均摩阻坡降。
     if (result.area_m2 > 0.0) {
         result.perimeter_m=perimeter;
         result.radius_m = result.area_m2 / perimeter;
         result.manning_n = std::sqrt(n2_area / result.area_m2);
+        if (conveyance>0) result.manning_n=result.area_m2*std::cbrt(result.radius_m*result.radius_m)/conveyance;
     }
     return result;
 }
@@ -143,11 +149,15 @@ void FaceProfile::attach(const ZoneDatum *a,const ZoneDatum *b) {
 
 FaceProperty FaceProfile::at(double a,double b) const {
     const double wa=left_.weight(a),wb=right_.weight(b);
+    // 坡面分区的库容水位是断面势参数，和局部湿带的水深排序可能相反。
+    // 与 macro_flux 用同一势差定位供侧。下游深潭不能为上游浅柱提供过流面积。
+    const double left_head=std::max(a,open_a_),right_head=std::max(b,open_b_);
+    const bool upstream=channel_ && profiled() && left_head!=right_head && std::isfinite(a) && std::isfinite(b);
     FaceProperty p;
-    double n2=0.;
+    double n2=0.,conveyance=0.;
     for (const auto &band:bands_) {
         const double ha=a+wa*band.da-band.sill_m,hb=b+wb*band.db-band.sill_m;
-        const double h=std::max(ha,hb);
+        const double h=upstream ? (left_head>right_head?ha:hb) : std::max(ha,hb);
         p.perimeter_m+=std::abs(std::max(0.,h)-std::max(0.,h-band.step_m));
         if (h<=0.) continue;
         const double area=h*band.width_m;
@@ -160,10 +170,12 @@ FaceProperty FaceProfile::at(double a,double b) const {
         p.perimeter_m+=band.width_m;
         p.critical_area+=area*std::sqrt(h);
         n2+=area*band.n_squared;
+        if (channel_) conveyance+=area*std::cbrt(h*h)/std::sqrt(band.resistance_squared(h));
     }
     if (p.area_m2>0.) {
         p.radius_m=p.area_m2/p.perimeter_m;
         p.manning_n=std::sqrt(n2/p.area_m2);
+        if (conveyance>0) p.manning_n=p.area_m2*std::cbrt(p.radius_m*p.radius_m)/conveyance;
     }
     return p;
 }

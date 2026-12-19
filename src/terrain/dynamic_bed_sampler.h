@@ -2,6 +2,27 @@
 
 #include <cstdint>
 #include <optional>
+#include <cmath>
+#include <limits>
+
+// 颗粒相对淹没和深潭过流面积是两种独立的损失。仅前者在浅水时随 R 减小而增大。
+struct HydraulicDrag {
+    double grain_k=0., pool_n2=0., bankfull_m=0.;
+    bool active() const { return grain_k>0. || pool_n2>0.; }
+    bool operator==(const HydraulicDrag &b) const {
+        return grain_k==b.grain_k && pool_n2==b.pool_n2 && bankfull_m==b.bankfull_m;
+    }
+    double extra_n2(double radius) const {
+        if (radius<=0. || !active()) return 0.;
+        const double r=std::cbrt(radius);
+        const double power=radius*r*r;
+        // 极薄膜只防浮点除零，不对真实水深或速度设限。
+        const double grain=grain_k>0. ? grain_k/(power+grain_k/std::sqrt(std::numeric_limits<double>::max())) : 0.;
+        if (pool_n2==0. || radius<=bankfull_m) return grain+pool_n2;
+        const double ratio=bankfull_m/radius;
+        return grain+pool_n2*ratio*std::cbrt(ratio*ratio);
+    }
+};
 
 // 矩形主槽沿网格轴延伸，bed_y 为槽底。给出整个断面的宽度和横向中心世界坐标，
 // 由求解器按单元实际覆盖裁出每格所占部分。相邻格可描述同一物理断面。
@@ -27,6 +48,14 @@ struct DynamicBedSample {
     std::optional<BedChannel> channel;
     bool edited=false,dam=false,subcell=false;
     int16_t river_tx=0,river_tz=0; // 实测河轴单位切向，包括不宜设置水位坡度的短弯
+    HydraulicDrag drag;
+
+    // 淹没修正来自裸露的槽底。覆盖它的实体坝面不再具有坝身下的深潭和卵石。
+    HydraulicDrag exposed_drag() const { return dam ? HydraulicDrag{} : drag; }
+    double resistance(double radius) const {
+        if (dam || !drag.active()) return manning_n;
+        return std::sqrt(manning_n*manning_n+drag.extra_n2(radius));
+    }
 
     bool holds_water() const { return valid_land && !through_void; }
 };

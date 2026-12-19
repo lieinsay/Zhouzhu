@@ -212,6 +212,7 @@ void DamBedSampler::apply(Solver &solver, const std::vector<double> &natural_y) 
         const double x=g.west_m+(i%g.columns+0.5)*g.cell_m;
         const double z=g.north_m+(i/g.columns+0.5)*g.cell_m;
         solver.bed_[i].bed_y=height(x,z,natural_y[i]);
+        solver.bed_[i].dam=solver.bed_[i].bed_y>natural_y[i];
     }
     solver.terrain_version_=version_;
 }

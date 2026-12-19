@@ -9,6 +9,42 @@ namespace swe {
 namespace isl = skyisle::island;
 
 namespace {
+// 2 m 足迹内的颗粒和形状阻力。只计未展开的迎水面积，几何坡降仍由 SWE 求解。
+// 用等效输水系数表示深潭滞流，储水始终是整根水柱，漫滩也不设任何侧墙。
+void channel_resistance(const isl::ContinuousSurfaceSample &sf,const isl::ContinuousReach &r,
+                        const isl::RiverAxisPoint &a,DynamicBedSample &bed) {
+    const double material=bed.manning_n;
+    const auto &l=r.stations[a.next-1],&h=r.stations[a.next];
+    const auto mix=[&](double x,double y){return x+a.fraction*(y-x);};
+    const double d=mix(l.d_bf_m,h.d_bf_m),deep=mix(l.d_max_m,h.d_max_m);
+    const double width=mix(l.w_bf_m,h.w_bf_m);
+    if (!(d>0 && width>0 && deep>0)) return;
+    const double d50=mix(l.d50_mm,h.d50_mm)*.001;
+    const double grain=d50>0 ? std::pow(d50,1./6.)/21.1 : material;
+    const double cover=sf.alluvium_m+sf.soil_m;
+    const double loose=cover>0 ? cover/(cover+std::max(0.,d50)) : 0.;
+    const bool hard=sf.bedrock_lith==isl::LI_GABBRO || sf.bedrock_lith==isl::LI_LIME;
+    const double rock=hard?.040:material;
+    const double skin2=loose*grain*grain+(1.-loose)*rock*rock;
+    // 湖槛下平岸线可以近水平而深泓已陡降，阻力尺度用实槽纵坡补足。
+    const double fall=(l.z_thalweg-h.z_thalweg)/std::max(1.,h.s_m-l.s_m);
+    const double slope=std::max(mix(l.slope,h.slope),fall);
+    const double bend=std::abs(mix(l.curvature,h.curvature))*width;
+    // τ_form/ρ = 0.5 C_D a_f |u|²。块石投影随比降、弯曲与相对粒径增加。
+    const double frontal=slope*(1.+d50/d)+.04*bend;
+    const double form2=.5*frontal*std::cbrt(d)/9.81;
+    // 抛物线超深区的均值是峰高的 2/3。χ 同时作用于 A 和 R，K 随 χ^(5/3) 变化。
+    const double pocket=2./3.*std::max(0.,deep-d);
+    const double mobile=d/(d+pocket);
+    const double factor=std::pow(mobile,-10./3.);
+    const double weight=std::clamp(sf.chan_valley_w,0.,1.);
+    const double base=skin2+form2;
+    bed.manning_n=std::sqrt(weight*base+(1.-weight)*material*material);
+    // Ferguson 变幂阻力的浅水项。包内只有 D50，按已知粒径计算，不猜 D84。
+    // 超深区只折算基础输水能力，低于满岸平均深度后不再加重这项损失。
+    bed.drag={weight*d50*d50/(2.5*2.5*9.81),weight*(factor-1.)*base,d};
+}
+
 uint64_t bed_version(uint64_t archive, const MacroTerrainEdits *edits) {
     if (!edits || edits->empty()) return archive;
     const uint64_t delta = edits->revision() * 0x9e3779b97f4a7c15ULL + edits->fingerprint();
@@ -57,10 +93,12 @@ DynamicBedSample IslandBedSampler::sample(double x, double z) const {
 DynamicBedSample IslandBedSampler::sample_cell(double x,double z,double cell_m) const {
     const auto sf=body_->sample_surface(x,z);
     auto b=column_bed(MacroGeology::resolve(*body_,edits_.get(),x,z,sf));
-    if (!b.holds_water() || b.edited || cell_m!=2. || sf.reach_id<0 || (sf.zone!=1 && sf.zone!=2) ||
+    if (!b.holds_water() || b.edited || cell_m!=2. || sf.reach_id<0 ||
             (edits_ && edits_->at(x,z))) return b;
     const auto &reach=body_->reaches.at(sf.reach_id);
     const auto a=isl::sample_river_axis(reach,sf.reach_s_m);
+    channel_resistance(sf,reach,a,b);
+    if (sf.zone!=1 && sf.zone!=2) return b; // 湖盆标签可盖过河槽；保持原有床面采样范围不变。
     b.river_tx=int16_t(std::round(a.nz*32767.));
     b.river_tz=int16_t(std::round(-a.nx*32767.));
     const double width=reach.stations[a.next-1].w_bf_m*(1.-a.fraction)+reach.stations[a.next].w_bf_m*a.fraction;

@@ -397,6 +397,7 @@ void TiledMacroWater::import_state(const DynamicWaterState &s,const WaterIdentit
             if (q.volume>0 || q.bed->receives()) d.include(q);
         }
     }
+    for (auto &f:d.faces) f.q=0.; // 存档稀疏表中缺席的面为零，不继承天然开局流量。
     for (auto &v:s.flows) d.faces.at(v.index).q=v.value;
     for (auto &o:s.outlets) {
         auto &r=d.outlets.at(o.index);

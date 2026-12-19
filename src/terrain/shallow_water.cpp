@@ -422,9 +422,10 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
                 const auto &l = field[m], &r = field[p];
                 const double dl = bed_[k].bed_y - bed_[m].bed_y - (i == 0 ? drop : 0.0);
                 const double dr = bed_[p].bed_y - bed_[k].bed_y - (i == length - 1 ? drop : 0.0);
-                // 干前沿没有双侧湿样本。床阶达到任一侧水柱高度时也不延拓水位坡，
-                // 避免把未淹没台阶当成浸没坡面，向退水薄膜施加过大加速度。
-                if (std::abs(dl) >= std::min(l.h, s.h) || std::abs(dr) >= std::min(r.h, s.h))
+                // 连续陡坡上单格落差也能超过水深。若两侧同向且床面二阶差小于
+                // 最浅水柱，保留格内 -gh Δη 与摩阻的平衡。干前沿、凸槛和突阶仍回退。
+                const bool step=std::abs(dl)>=std::min(l.h,s.h) || std::abs(dr)>=std::min(r.h,s.h);
+                if (step && (dl*dr<=0. || std::abs(dl-dr)>=std::min({l.h,s.h,r.h})))
                     return {center, center};
                 const double dh = half_slope(s.h - l.h, r.h - s.h);
                 const double eta = half_slope(s.h - l.h + dl, r.h - s.h + dr);
@@ -601,7 +602,8 @@ State Solver::friction(size_t i, const State &stored, double dt) {
     State s = with_depth(stored, section.depth(stored.h));
     check_state(s);
     if (bed_[i].manning_n > 0.0 && s.h > 0.0) {
-        apply_manning(s, section.hydraulic_radius(s.h, grid_.cell_m), bed_[i].manning_n, grid_.gravity_m_s2, dt);
+        const double radius=section.hydraulic_radius(s.h,grid_.cell_m);
+        apply_manning(s,radius,bed_[i].resistance(radius),grid_.gravity_m_s2,dt);
         check_state(s);
     }
     return s;
@@ -711,6 +713,23 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
     if (!std::isfinite(next.residual_m3()) || !std::isfinite(next.elapsed_s)) {
         ++audit_.nan_inf_events;
         throw std::domain_error("SWE: non-finite water budget");
+    }
+    for (auto &m:meters_) {
+        const int k=m.site;
+        m.east+=dt*stage_faces_[k].east;
+        m.south+=dt*stage_faces_[k].south;
+        m.supply+=area*(dt*forcing_[k].supply.h-forcing_[k].taken);
+        // 点隐式阻力的逆关系 u* = (1 + dt g n² |u| / R^(4/3)) u。
+        const auto &s=next_[k];
+        if (s.h<=0.) continue;
+        const auto &sec=sections_[k];
+        const double u=s.hu/s.h,v=s.hv/s.h,speed=std::hypot(u,v);
+        const double r=sec.hydraulic_radius(s.h,dx),n=bed_[k].resistance(r);
+        const double drag=dt*grid_.gravity_m_s2*n*n*speed/std::pow(r,4./3.);
+        const double impulse=area*sec.stored_depth(s.h)*drag;
+        m.drag_x-=impulse*u;
+        m.drag_z-=impulse*v;
+        m.dissipation+=impulse*speed*speed*(1.+.5*drag);
     }
     cells_.swap(next_);
     discharges_.swap(stage_faces_);

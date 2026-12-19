@@ -104,6 +104,13 @@ public:
     struct Gauge { int edge=-1,begin=0,end=0; bool along_x=true; double volume_m3=0,peak_m3s=0; };
     void watch_section(int edge,int begin,int end,bool along_x);
     Gauge section() const;
+    // 仅限诊断。换窗后按新所有权重挂，未挂表时无逐格记录成本。
+    void watch_cells(const std::vector<int> &sites);
+    struct ZoneMeter {
+        double volume=0, in=0, out=0, rim=0, local=0;
+        double drag_x=0, drag_z=0, dissipation=0;
+    };
+    ZoneMeter measure_zone(double x,double z,double dt) const;
     // 穿过整条 32 m 网格线的有向实测总流量，包括各个独立槽口。
     double macro_discharge(double coordinate,bool along_x) const;
     const std::vector<double> &natural_bed() const;

@@ -62,6 +62,11 @@ public:
         double sill_m, width_m, n_squared;
         double step_m; // 本条带与前一相邻条带之间的竖直床阶
         float da=0.,db=0.;
+        // 两侧的满岸深度不同，先按各自淹没曲线求阻力，再等长平均 n²。
+        HydraulicDrag left_drag,right_drag;
+        double resistance_squared(double radius) const {
+            return n_squared+.5*(left_drag.extra_n2(radius)+right_drag.extra_n2(radius));
+        }
     };
     double sill() const { return sill_; }
     FaceProperty at(double stage_m) const;
@@ -80,6 +85,7 @@ public:
 private:
     friend class HydraulicTable;
     double sill_ = std::numeric_limits<double>::infinity();
+    bool channel_=false;
     double open_a_=0.,open_b_=0.;
     DatumRange left_,right_;
     std::vector<Band> bands_;

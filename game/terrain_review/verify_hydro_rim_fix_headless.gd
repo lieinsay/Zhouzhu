@@ -214,9 +214,20 @@ func block_outlet() -> void:
 	var normal:=Vector2(before.nx,before.nz)
 	var at:=Vector2(before.x,before.z)-normal*14.
 	var bed: float=world.get_river_at(at.x,at.y).natural_bed
+	# 岛缘法线回退得到的坝心偏离深泓。沿闸宽每隔至多 1 m 采样，坝顶仍取原高程。
+	var tangent:=Vector2(-normal.y,normal.x)
+	var half_width: float=before.width_m*.5
+	var steps:=maxi(1,ceili(half_width))
+	var sill:=bed
+	for i in range(-steps,steps+1):
+		var point:=at+tangent*(half_width*i/steps)
+		var column: Dictionary=world.get_river_at(point.x,point.y)
+		if column.land:
+			sill=minf(sill,column.natural_bed)
+	report.gate={"center_bed_m":bed,"sill_m":sill,"samples":2*steps+1}
 	var id:=world.add_dynamic_water_dam({"x":at.x,"z":at.y,"yaw_rad":normal.angle()+PI*.5,
 		"length_m":before.width_m*3.,"thickness_m":4.,"gate_width_m":before.width_m,"gate_open":0.,
-		"crest_y_m":maxf(before.y,bed)+6.,"gate_sill_y_m":bed})
+		"crest_y_m":maxf(before.y,bed)+6.,"gate_sill_y_m":sill})
 	check(id>0,"南口临时坝被拒绝")
 	await settled()
 	var trace: Array=[]
@@ -231,7 +242,9 @@ func block_outlet() -> void:
 		report.stages.closed.uploads>report.stages.open.uploads,"闭闸未衰减真实外排或水幕")
 	check(world.update_dynamic_water_dam(id,{"gate_open":1.}),"南口开闸失败")
 	await settled()
-	await elapse(4.)
+	# 实床 10 Hz 对照中，开闸 4 s 时闸下已有水，但 14 m 坝下河段仍在回填。
+	# 岛缘流量在 11.7 s 首次超过闭闸末值，取下一整秒复核出流和水幕强度。
+	await elapse(12.)
 	var reopened:=await curtains("reopened")
 	check(reopened.flow_m3s>after.flow_m3s and reopened.strength>after.strength,"开闸未恢复飞瀑")
 

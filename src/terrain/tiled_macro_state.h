@@ -53,7 +53,8 @@ struct Block {
     std::bitset<cells*cells> owned_by_fine;
     explicit Block(const MacroTile &t) : tile(&t) {
         zones.reserve(t.zones().size());
-        for (const auto &z : t.zones()) zones.push_back({&z,z.initial_m3,z.storage.level(z.initial_m3)});
+        for (const auto &z : t.zones()) zones.push_back({&z,z.initial_m3,z.storage.level(z.initial_m3),
+                                                        {z.initial_vx,z.initial_vz,1.,1.}});
         sills.fill(std::numeric_limits<double>::infinity());
         for (const auto &f : t.fronts()) sills[size_t(f.side)] = std::min(sills[size_t(f.side)],f.sill_m);
     }

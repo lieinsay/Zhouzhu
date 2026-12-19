@@ -215,13 +215,8 @@ void TiledMacroWater::Domain::expand(TiledPatch &p) {
                 else {
                     const double px=x+dx*(c+.5),pz=z+dx*(r+.5);
                     const auto native=works->dams.empty() ? fine.bed_[k] : terrain.bed->sample_cell(px,pz,dx);
-                    s.h=terrain.initial_depth(px,pz,native);
-                    if (s.h>0 && terrain.opening) {
-                        const auto &o=*terrain.opening;
-                        const auto sf=o.body->sample_surface(px,pz);
-                        const auto v=island_body_current(o,sf,island_body_water_at(o,px,pz,sf,native.bed_y));
-                        s.hu=s.h*v.vx; s.hv=s.h*v.vz;
-                    }
+                    s=terrain.initial_column ? terrain.initial_column(px,pz,native,nullptr) :
+                        State{terrain.initial_depth(px,pz,native)};
                 }
                 accumulate_volume(storage,roundoff,area*fine.sections_[k].stored_depth(s.h));
             }

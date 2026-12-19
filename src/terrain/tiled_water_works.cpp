@@ -25,7 +25,8 @@ bool same_face(const FaceProfile &a,const FaceProfile &b) {
     const auto &left=a.bands(),&right=b.bands();
     return std::equal(left.begin(),left.end(),right.begin(),right.end(),[](const auto &p,const auto &q) {
         return p.a==q.a && p.b==q.b && p.width_m==q.width_m && p.sill_m==q.sill_m &&
-               p.step_m==q.step_m && p.n_squared==q.n_squared;
+               p.step_m==q.step_m && p.n_squared==q.n_squared &&
+               p.left_drag==q.left_drag && p.right_drag==q.right_drag;
     });
 }
 
@@ -134,6 +135,9 @@ void TiledMacroWater::Domain::change_dams(const WaterWorks &next) {
     terrain.bed=std::make_shared<DamBedSampler>(*base.bed,overlay);
     if (base.initial_depth) terrain.initial_depth=[&base](double x,double z,const DynamicBedSample &) {
         return base.initial_depth(x,z,base.bed->sample_cell(x,z,dx));
+    };
+    if (base.initial_column) terrain.initial_column=[&base](double x,double z,const DynamicBedSample &,double *ref) {
+        return base.initial_column(x,z,base.bed->sample_cell(x,z,dx),ref);
     };
     std::map<TileKey,std::shared_ptr<const MacroTile>> replacement;
     std::map<TileKey,std::vector<Transfer>> moved;
@@ -257,6 +261,7 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
     for (const auto &f:old.faces) if (f.q!=0) flow.emplace(face_id(f),&f);
     for (auto &f:d.faces) {
         f.listed=false;
+        f.q=0.; // 拓扑重建不重放天然初场。仅恢复两侧断面完全相同的接受通量。
         auto it=flow.find(face_id(f));
         if (it!=flow.end() && same_face(it->second->link->profile,f.link->profile)) f.q=it->second->q;
     }

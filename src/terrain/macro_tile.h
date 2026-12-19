@@ -37,6 +37,8 @@ struct MacroTerrain {
     std::optional<double> reference_s;
     std::optional<CalendarRules> calendar;
     std::shared_ptr<const HydroOverlay> overlay;
+    // 仅首载。参考库存与运行时库存分别按相同实床面积积分，稳态差额不是运行期源项。
+    std::function<State(double,double,const DynamicBedSample &,double *)> initial_column;
     void recalculate();
     static MacroTerrain island(std::shared_ptr<const IslandBodySnapshot> opening,
                                std::shared_ptr<const skyisle::island::HydroInput> input, uint64_t version,
@@ -68,6 +70,7 @@ struct MacroZone {
     struct Footprint { uint32_t index; double land=0, lake=0; };
     std::vector<Footprint> local;
     std::shared_ptr<const ZoneDatum> datum;
+    double initial_vx=0.,initial_vz=0.;
     double stage(double eta,int site) const {
         return datum ? eta+datum->weight(eta)*datum->points[ZoneDatum::index(site)].delta : eta;
     }
@@ -110,6 +113,7 @@ public:
         return {cells_[cell].first,cell+1<cells*cells ? cells_[cell+1].first : int(zones_.size())};
     }
     double initial_m3() const { return initial_m3_; }
+    double reference_m3() const { return reference_m3_; }
     double supply_area_m2() const { return supply_area_m2_; }
     TileMemory memory() const;
     size_t resident_bytes() const { return memory().total(); }
@@ -130,7 +134,7 @@ private:
     std::vector<HydraulicLink> links_;
     std::vector<MacroFront> fronts_;
     std::array<std::vector<HydraulicSite>,4> edges_;
-    double initial_m3_ = 0.0, supply_area_m2_ = 0.0;
+    double initial_m3_ = 0.0, reference_m3_=0., supply_area_m2_ = 0.0;
 
     void build_edges(const HydraulicTable &table, const DynamicBedSampler &sampler);
     void build_profiles(const HydraulicTable &table,const MacroTerrain &terrain,const std::vector<double> &depth);
