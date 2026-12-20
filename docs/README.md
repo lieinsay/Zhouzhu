@@ -14,6 +14,7 @@
 | Windows Rider / CMake / Ninja 编译调试、LFS 拉取或依赖前缀排查 | [BUILD-RIDER.md](BUILD-RIDER.md) |
 | **水体统一重构（当前主线 V2：河流水力统一、L0/L1 折叠、在途自由水、统一渲染与高倍速）** | **现行 V2 定案：[DISCUSS-UNIFIED-WATER-V2-20261220.md](design/DISCUSS-UNIFIED-WATER-V2-20261220.md)** · 愿景与 `WaterParcel` 扩展参考：[DISCUSS-UNIFIED-WATER-ARCHITECTURE-20261218.md](design/DISCUSS-UNIFIED-WATER-ARCHITECTURE-20261218.md) |
 | **跨系统架构与性能优化（全星 $O(1)$ 多尺度折叠、4 类端口、`FieldGuard`、固态三态与 `DebrisPile`）** | [DISCUSS-GLOBAL-SIMULATION-FOLDING-20261218.md](design/DISCUSS-GLOBAL-SIMULATION-FOLDING-20261218.md) |
+| **世界计算折叠观测服务（人 + AI 共用、样板岛/全星通用、纯只读快照与瓶颈归因、M1～M3 路线）** | [DISCUSS-FOLD-OBSERVABILITY-SERVICE-20261221.md](design/DISCUSS-FOLD-OBSERVABILITY-SERVICE-20261221.md) |
 | 查阶段一～六不可退化基线速查卡、统一 1:1 物理钟与二期 3B 四层地质边界 | [DISCUSS-DYNAMIC-HYDRO-TERRAIN-SANDBOX-20261213.md](design/DISCUSS-DYNAMIC-HYDRO-TERRAIN-SANDBOX-20261213.md) |
 | 规划三期统一物理冲击载荷、万物毁灭破坏或极端水跃破碎表现 | [DISCUSS-PHYSICAL-IMPACT-DESTRUCTION-20261215.md](design/DISCUSS-PHYSICAL-IMPACT-DESTRUCTION-20261215.md) |
 | 查中长期实机工程备忘（非水图元/聚落合批警报、110–350 m 崖壁死区、未来挖矿方向、交互小修） | [DISCUSS-LIVE-AUDIT-NOTES-20261217.md](design/DISCUSS-LIVE-AUDIT-NOTES-20261217.md) |
