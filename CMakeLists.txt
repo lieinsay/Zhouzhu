@@ -205,6 +205,8 @@ set(ZHOUZHU_CORE_SOURCES
     src/ships/yard_site.h
 
     src/sim/fold_contract.h
+    src/sim/fold_observability.cpp
+    src/sim/fold_observability.h
     src/sim/sim_ports.h
     src/sim/water_parcel.h
 

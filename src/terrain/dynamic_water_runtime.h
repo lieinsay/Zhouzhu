@@ -5,6 +5,7 @@
 #include "wet_shore.h"
 #include "waterfall_mesh.h"
 #include "sim/fold_contract.h"
+#include "sim/fold_observability.h"
 #include "skyisle/island/hydro_input.hpp"
 
 #include <chrono>
@@ -43,6 +44,12 @@ struct DynamicWaterSnapshot {
     WindowTransfer transfer;
     sim::FoldState fold_state=sim::FoldState::Unfolded;
     size_t sloped_macro_zones=0,flat_macro_zones=0;
+    RiverAudit river_audit;
+    int island_node_id = -1, island_id = -1;
+    uint64_t fine_substeps_last_step = 0, active_fine_cells = 0;
+    double physics_solve_ms = 0.0, fold_transition_ms = 0.0;
+    double snapshot_capture_ms = 0.0, render_prep_ms = 0.0;
+    bool backlog_capped = false;
     std::vector<DrainShaftState> drain_shafts;
     WaterfallFlow waterfalls;
     std::shared_ptr<const WaterRenderPayload> render;
@@ -104,6 +111,8 @@ public:
     // 主线程提交后等待同一物理时刻的新接受帧，失败保留旧域。
     Snapshot replace_bed(std::shared_ptr<const MacroTerrainEdits> edits,std::set<TileKey> changed,Snapshot accepted);
     unsigned threads() const { return threads_; }
+    void bind_fold_registry(sim::FoldRegistry *registry);
+    std::string fold_provider_id() const;
     void stop();
 
     // 仍由后台线程运行。测试独占请求队列，传 0 仅等待指定中心就绪。
@@ -140,7 +149,10 @@ private:
     uint64_t requested_ = 0, ready_ = 0, epoch_ = 0;
     double west_ = 0.0, north_ = 0.0, rate_ = 1.0, pending_s_ = 0.0;
     double sim_time_ = 0.0, sync_until_ = 0.0;
-    bool paused_ = false, stopping_ = false, failed_ = false;
+    bool paused_ = false, stopping_ = false, failed_ = false, backlog_capped_ = false;
+    struct FoldTelemetrySlot;
+    std::shared_ptr<FoldTelemetrySlot> fold_slot_;
+    sim::FoldRegistration fold_registration_;
     std::thread worker_;
 
     void cancel_pending();

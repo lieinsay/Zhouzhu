@@ -225,6 +225,8 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     double waterfall_peak_publish_ms=0,water_peak_bed_ms=0,water_peak_flight_ms=0;
     double water_peak_shore_ms=0,water_peak_profile_ms=0,water_peak_when=0;
     double water_view_ms=0,water_view_peak_ms=0,water_bed_ms=0,water_profiles_ms=0;
+    double water_sync_ms=0,water_sync_peak_ms=0;
+    void publish_water_fold_sideband() const;
     int64_t waterfall_updates=0,waterfall_uploads=0;
     godot::Ref<godot::Texture2DArray> wet_texture;
     godot::Ref<godot::ImageTexture> fine_shore;
@@ -477,6 +479,14 @@ public:
     bool restore_group_water(const godot::String &directory);
     bool set_dynamic_water_center(double x, double z);
     godot::Dictionary get_dynamic_water_stats() const;
+    godot::String get_fold_summary_json(int top_k = 8) const;
+    godot::String get_fold_events_json(int64_t since_seq = 0, int limit = 64) const;
+    godot::String get_fold_unit_json(const godot::String &scope_path) const;
+    godot::String query_fold_units_json(const godot::String &system = godot::String(),
+                                        const godot::String &state = godot::String(),
+                                        int limit = 64) const;
+    godot::Dictionary get_fold_summary(int top_k = 8) const;
+    bool export_fold_report_json(const godot::String &path, int top_k = 8, int event_limit = 128) const;
     godot::Dictionary sample_water_reference_for_test(const godot::PackedVector2Array &points);
     godot::Dictionary get_waterfall_stats() const;
     godot::Dictionary get_dynamic_water_cell(int column, int row) const;

@@ -213,6 +213,12 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("has_dynamic_water"), &GroupWorld::has_dynamic_water);
     ClassDB::bind_method(D_METHOD("set_dynamic_water_center", "x", "z"), &GroupWorld::set_dynamic_water_center);
     ClassDB::bind_method(D_METHOD("get_dynamic_water_stats"), &GroupWorld::get_dynamic_water_stats);
+    ClassDB::bind_method(D_METHOD("get_fold_summary_json", "top_k"), &GroupWorld::get_fold_summary_json, DEFVAL(8));
+    ClassDB::bind_method(D_METHOD("get_fold_events_json", "since_seq", "limit"), &GroupWorld::get_fold_events_json, DEFVAL(int64_t(0)), DEFVAL(64));
+    ClassDB::bind_method(D_METHOD("get_fold_unit_json", "scope_path"), &GroupWorld::get_fold_unit_json);
+    ClassDB::bind_method(D_METHOD("query_fold_units_json", "system", "state", "limit"), &GroupWorld::query_fold_units_json, DEFVAL(String()), DEFVAL(String()), DEFVAL(64));
+    ClassDB::bind_method(D_METHOD("get_fold_summary", "top_k"), &GroupWorld::get_fold_summary, DEFVAL(8));
+    ClassDB::bind_method(D_METHOD("export_fold_report_json", "path", "top_k", "event_limit"), &GroupWorld::export_fold_report_json, DEFVAL(8), DEFVAL(128));
     ClassDB::bind_method(D_METHOD("_sample_water_reference_for_test","points"), &GroupWorld::sample_water_reference_for_test);
     ClassDB::bind_method(D_METHOD("get_waterfall_stats"), &GroupWorld::get_waterfall_stats);
     ClassDB::bind_method(D_METHOD("set_dynamic_water_follow","follow"),&GroupWorld::set_dynamic_water_follow);

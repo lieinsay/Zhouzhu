@@ -9,9 +9,11 @@
 #include "terrain/island_body_view.h"
 #include "terrain/island_bed_sampler.h"
 #include "terrain/dynamic_water_runtime.h"
+#include "sim/fold_observability.h"
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/display_server.hpp>
 #include <godot_cpp/classes/dir_access.hpp>
+#include <godot_cpp/classes/json.hpp>
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/time.hpp>
 #include <chrono>
@@ -738,6 +740,7 @@ void GroupWorld::poll_water_state() {
     dynamic_water->set_target_rate(clock->get_target_rate());
     dynamic_storage_status=vformat(String(U"已恢复 %.2f s"),frame->sim_time_s);
     refresh_dynamic_water_view(*dynamic_water->works());
+    publish_water_fold_sideband();
 }
 
 void GroupWorld::set_dynamic_water_follow(bool follow) {
@@ -877,16 +880,93 @@ void GroupWorld::_physics_process(double /*delta*/) {
     const auto works=dynamic_water->works();
     if (fresh->window_id != dynamic_window || fresh->works_revision!=works->revision) return;
     if (fresh != dynamic_frame) {
+        const auto sync_begin = std::chrono::steady_clock::now();
         const double previous = dynamic_frame ? dynamic_frame->sim_time_s : 0.0;
         const double accepted = fresh->sim_time_s-previous;
         // 读数和时钟只在这里一起更新。暂停期间不接收迟到的进度。
         const double rate = target == fresh->target_rate ? fresh->actual_rate : 0.0;
         if (accepted < 0.0 || (accepted > 0.0 && !clock->advance_external(accepted,rate))) return;
         dynamic_frame = fresh;
+        water_sync_ms = std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-sync_begin).count();
+        water_sync_peak_ms = std::max(water_sync_peak_ms, water_sync_ms);
         refresh_dynamic_water_view(*works);
+        publish_water_fold_sideband();
+    } else if (dynamic_frame) {
+        publish_water_fold_sideband();
     }
     follow_water_focus(false);
     if (target > 0.0) dynamic_water->request_advance_wall_dt(wall);
+}
+
+void GroupWorld::publish_water_fold_sideband() const {
+    sim::FoldSidebandTiming sb;
+    sb.snapshot_sync_ms = water_sync_ms;
+    sb.snapshot_sync_peak_ms = water_sync_peak_ms;
+    sb.render_submit_ms = water_view_ms;
+    sb.render_submit_peak_ms = water_view_peak_ms;
+    sb.gpu_water_ms = -1.0;
+    if (const auto *clock = WorldClock::get_singleton()) {
+        sb.has_clock_override = true;
+        sb.target_time_scale = clock->get_target_rate();
+        sb.actual_time_scale = clock->get_actual_rate();
+        sb.paused = !(sb.target_time_scale > 0.0);
+    }
+    sim::FoldRegistry::global().update_sideband_timing("water", sb);
+}
+
+String GroupWorld::get_fold_summary_json(int top_k) const {
+    const size_t k = top_k > 0 ? size_t(top_k) : size_t(8);
+    const std::string json = sim::FoldRegistry::global().summary_json(k);
+    return String::utf8(json.c_str(), int64_t(json.size()));
+}
+
+String GroupWorld::get_fold_events_json(int64_t since_seq, int limit) const {
+    const uint64_t since = since_seq > 0 ? uint64_t(since_seq) : 0;
+    const size_t cap = limit > 0 ? size_t(limit) : size_t(64);
+    const std::string json = sim::FoldRegistry::global().events_json(since, cap);
+    return String::utf8(json.c_str(), int64_t(json.size()));
+}
+
+String GroupWorld::get_fold_unit_json(const String &scope_path) const {
+    const CharString utf8 = scope_path.utf8();
+    const std::string path(utf8.get_data(), size_t(utf8.length()));
+    const std::string json = sim::FoldRegistry::global().unit_json(path);
+    return String::utf8(json.c_str(), int64_t(json.size()));
+}
+
+String GroupWorld::query_fold_units_json(const String &system, const String &state, int limit) const {
+    sim::FoldUnitQuery q;
+    if (!system.is_empty()) {
+        const CharString utf8 = system.utf8();
+        q.system.assign(utf8.get_data(), size_t(utf8.length()));
+    }
+    if (!state.is_empty()) {
+        const CharString utf8 = state.utf8();
+        q.state = sim::parse_fold_state(std::string(utf8.get_data(), size_t(utf8.length())));
+    }
+    q.limit = limit > 0 ? size_t(limit) : size_t(64);
+    const std::string json = sim::FoldRegistry::global().query_units_json(q);
+    return String::utf8(json.c_str(), int64_t(json.size()));
+}
+
+Dictionary GroupWorld::get_fold_summary(int top_k) const {
+    const Variant parsed = JSON::parse_string(get_fold_summary_json(top_k));
+    if (parsed.get_type() == Variant::DICTIONARY) return parsed;
+    return Dictionary();
+}
+
+bool GroupWorld::export_fold_report_json(const String &path, int top_k, int event_limit) const {
+    if (path.is_empty()) return false;
+    const String dir = path.get_base_dir();
+    if (!dir.is_empty()) DirAccess::make_dir_recursive_absolute(dir);
+    auto file = FileAccess::open(path, FileAccess::WRITE);
+    if (file.is_null()) return false;
+    const size_t k = top_k > 0 ? size_t(top_k) : size_t(8);
+    const size_t ev = event_limit > 0 ? size_t(event_limit) : size_t(128);
+    const std::string payload = sim::FoldRegistry::global().full_report_json(k, ev);
+    const bool ok = file->store_string(String::utf8(payload.c_str(), int64_t(payload.size())) + String("\n"));
+    file->close();
+    return ok;
 }
 
 Dictionary GroupWorld::get_conduit_summary() const {
@@ -1045,6 +1125,13 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["rows"] = s.grid.rows;
     d["threads"] = int(dynamic_water->threads());
     d["last_step_ms"] = s.last_step_ms;
+    d["physics_solve_ms"] = s.physics_solve_ms;
+    d["fold_transition_ms"] = s.fold_transition_ms;
+    d["snapshot_capture_ms"] = s.snapshot_capture_ms;
+    d["render_prep_ms"] = s.render_prep_ms;
+    d["fine_substeps_last_step"] = int64_t(s.fine_substeps_last_step);
+    d["active_fine_cells"] = int64_t(s.active_fine_cells);
+    d["backlog_capped"] = s.backlog_capped;
     d["steps"] = int64_t(a.steps);
     const auto &all = s.island;
     const auto &underground=all.conduit;
@@ -1296,6 +1383,8 @@ void GroupWorld::stop_watersheds() {
         dynamic_island=-1;
         dynamic_window=0;
     }
+    water_sync_ms = water_sync_peak_ms = 0.0;
+    sim::FoldRegistry::global().clear_sideband_timing("water");
     if (watershed_runtime) watershed_runtime->stopping.store(true);
 }
 
