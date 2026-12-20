@@ -12,7 +12,7 @@
 
 ## 正式美术资源与应用
 
-2026-10-27 场景补齐批次使用独立工作空间 `workspace/scene-art-20261027` 和回环端口4178，保留原有内容/美术草稿。表面定义在 `game/art/scene-slots.json`，新增材质仍通过同一正式登记和独立应用。真实开局读取检查为 `res://tests/scene_materials_e2e.tscn`；完整执行与验收见 `docs/art-assets/SCENE-COMPLETION-20261027.md`。木构件采用逐构件米制UV，梁端单次映射端纹；没有该属性的原生网格保留三平面回退。
+2026-10-27 场景补齐批次使用独立工作空间 `workspace/scene-art-20261027` 和回环端口4178，保留原有内容/美术草稿。表面定义在 `game/art/scene-slots.json`，新增材质仍通过同一正式登记和独立应用。真实开局读取检查为 `res://tests/scene_materials_e2e.tscn`（历史验收记录存 Git）。木构件采用逐构件米制UV，梁端单次映射端纹；没有该属性的原生网格保留三平面回退。
 
 启动后进入 <http://127.0.0.1:4176/art.html>（主页右上角「正式美术资源」）。查看各命名空间身份、版本、来源、SHA、提示词、代理审图与用户逐项确认状态；选择版本 →「暂存美术绑定」→「应用美术到游戏」。暂存保存在独立 `workspace/art-draft.json`，不读取 `draft.json` 或 `project.visuals`。应用校验原图/派生指纹和代理审图结果，检查并发版本，原子更新 `game/art/bindings.json`，并保存 `assets/art/applications/` 前后快照。
 
@@ -129,7 +129,7 @@ node tools/content-studio/model-export/export-models.mjs
 
 工具的内容草稿仍是独立管理与设计工作区，没有内容草稿的「应用到游戏」操作。正式美术由上方独立入口接入游戏。未来接入内容草稿时，仍须明确格式、迁移和旧存档规则，再执行相应验证，不得为生成器补造资源或地貌数据。
 
-2026-10-25 早期全项目图片盘点与分类草案归档见 [美术图片资源需求清单](archive/reports/ART-ASSET-INVENTORY.md) 与 [inventory.json](art-assets/inventory.json)（仅供历史追溯，不构成自动生图队列）。正式美术资源已通过上方独立入口经 `assets/art/registry.json` / `model-registry.json` 与 `game/art/bindings.json` / `model-bindings.json` 接入游戏。
+2026-10-25 早期全项目图片盘点与分类草案数据见 [inventory.json](art-assets/inventory.json)（仅供历史追溯，不构成自动生图队列）。正式美术资源已通过上方独立入口经 `assets/art/registry.json` / `model-registry.json` 与 `game/art/bindings.json` / `model-bindings.json` 接入游戏。
 
 ## 验证记录
 
@@ -178,7 +178,7 @@ VPN 入口扩展的 10 项定向检查通过，覆盖实际双地址同端口、
 - `res://tests/scene_materials_e2e.tscn`无头检查正式材质与源地表属性；`res://tests/scene_visuals_e2e.tscn`集中检查真实模型、人物、散布及游戏界面。先无头预验，再在用户明确允许的可见窗口中截图；`--skip-interfaces`只做受影响的场景复验。
 - 同源模型先导出到新的版本目录；`python tools/art-preview/render.py --model-directory <新模型目录> --furniture-directory <新家具目录> --version vN --rendered-directory <scene_visuals_e2e成功输出目录>`登记真实Godot透明渲染预览。不可覆盖旧模型、原图或把AI设定图登记成模型渲染。
 
-完整进展和限制见`docs/art-assets/SCENE-COMPLETION-20261027.md`。GPU日志有编译错误时，即使脚本加载断言通过，也不能记为像素通过。受控雨湿/积雪样件只改渲染输入，真实世界截图沿原开局时间与自动天气。
+GPU日志有编译错误时，即使脚本加载断言通过，也不能记为像素通过。受控雨湿/积雪样件只改渲染输入，真实世界截图沿原开局时间与自动天气。
 定向更新预览时：渲染场景可加 --previews-only --namespace=building --skip-interfaces；登记命令加 --namespace building，仅为受影响类别增加新版本并保留其他缺口记录。当前模型源目录从 assets/art/model-library.json 读取，旧快照不覆盖。
 
 
@@ -190,7 +190,7 @@ VPN 入口扩展的 10 项定向检查通过，覆盖实际双地址同端口、
 
 模型API定向检查：`python -m unittest discover -s tools/content-studio/test_python -p test_model_art.py`。页面切换图片/实体时保留各自未暂存选择，应用只影响当前类。
 
-作者器物：`prepare_furniture.py`在Blender精修，`publish_furniture.py`按已审GPU SHA登记实体与同源图片。`furniture_models_e2e.tscn`验13家具/统一货箱；`scene_visuals_e2e.tscn -- --world-only --skip-interfaces`仅检查原始开局，不重新跑已通过的预览。完整流程与CLI见`tools/art-models/README.md`，本轮验收见`docs/art-assets/MODEL-UPGRADE-20261027.md`。
+作者器物：`prepare_furniture.py`在Blender精修，`publish_furniture.py`按已审GPU SHA登记实体与同源图片。`furniture_models_e2e.tscn`验13家具/统一货箱；`scene_visuals_e2e.tscn -- --world-only --skip-interfaces`仅检查原始开局，不重新跑已通过的预览。完整流程与CLI见`tools/art-models/README.md`（2026-10-27 历史验收记录存 Git）。
 
 ### NPC自然动作观察
 
@@ -198,4 +198,4 @@ VPN 入口扩展的 10 项定向检查通过，覆盖实际双地址同端口、
 
 衣裤适配在Blender后台运行`tools/art-models/fit_workwear.py`，新GLB经`externalize_textures.py`保留原作者图片字节，并以显式试绑定进行GPU审图；`python tools/art-models/publish_workwear.py --review <目录>`保存女式v2的编辑源、透明预览、SHA及父版本，通过独立ModelLibrary应用。历史v1不覆盖；原骨骼/权重/UV保留，放松的是上衣后腰和衣摆。`--debug-surfaces`只供直接运行观察场景时的材质分类诊断，其图片带诊断标识，不得记为最终美术通过；该选项不改人物任务和时钟。
 
-剧情村心可能离可见房门超过65米近景范围。`--follow-nearest`按距离选择已有可见NPC；`--follow-person 3`可随行检查同一名已有村民。两者仅每10秒移动玩家观察者，保留正常流式加载、时钟和原任务，不会强制该人出门或工作。完整原始抓图留在本机输出目录，仓库提交精选原图、原始报告和压缩轨迹；见`docs/art-assets/NPC-ACCEPTANCE-20261028.md`。
+剧情村心可能离可见房门超过65米近景范围。`--follow-nearest`按距离选择已有可见NPC；`--follow-person 3`可随行检查同一名已有村民。两者仅每10秒移动玩家观察者，保留正常流式加载、时钟和原任务，不会强制该人出门或工作（2026-10-28 历史验收记录存 Git）。

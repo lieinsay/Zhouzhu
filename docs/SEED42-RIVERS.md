@@ -1,7 +1,7 @@
 # seed42 正式发布包与 6068 开局契约
 
 > 本文件仅记录当前仓库**只读正式发布包 `game/planet/seed42/`** 的有效契约与 6068 开局基线。  
-> 2026-10-06 / 10-10 / 10-31 早期四群发布过程与旧哈希表已归档至 [SEED42-RIVERS-HISTORY-202610.md](archive/reports/SEED42-RIVERS-HISTORY-202610.md)。
+> 2026-10-06 / 10-10 / 10-31 早期四群发布过程与旧哈希表已移除工作树，完整历史留存于 Git 提交记录。
 
 ## 当前正式岛群现状（只读基线）
 
@@ -16,7 +16,7 @@
 
 - **出生位置与时间**：默认入口（`boot.tscn`）进入 6068 群 1 号岛干岸坐标 **`(24790, -32330)`**，面向西，初始历日索引 **第 85 天**，地方时 **07:30**；船停泊于源主码头泊位，不补造内陆泊地。
 - **开局实测水情口径**：第 85 天 07:30 向西逐米量测，首个湿点在 45 m 处，500 m 测线最大水深 0.283 m；含原测点 `(24531.25, -32260.42)` 的连通蓄水体面积 2.23 公顷、蓄水约 11.84 万 m³。
-- **历史验收参考**：[四岛河湖验收图](water-evidence/20261128-unified-source/island-review.html) · [四岛验收说明](water-evidence/20261128-unified-source/README.md) · [6068 湖床沉积验收](archive/evidence/water-evidence/6068-lakebed-deposition/README.md) · [正式包与行星指纹](water-evidence/20261128-unified-source/seed42-publication.json)。
+- **历史验收参考**：[四岛河湖验收图](water-evidence/20261128-unified-source/island-review.html) · [四岛验收说明](water-evidence/20261128-unified-source/README.md) · [正式包与行星指纹](water-evidence/20261128-unified-source/seed42-publication.json)（其余早期截图与过程记录留存 Git 历史）。
 
 ## 保护与隔离红线
 

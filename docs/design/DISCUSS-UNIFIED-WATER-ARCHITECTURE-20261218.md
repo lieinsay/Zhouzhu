@@ -2,7 +2,7 @@
 
 日期：2026-12-18  
 关联：遵循 [全局多尺度仿真与跨系统折叠规范](DISCUSS-GLOBAL-SIMULATION-FOLDING-20261218.md)，承接 [2026-12-17～18 实机巡检与中长期工程备忘](DISCUSS-LIVE-AUDIT-NOTES-20261217.md)、[运行时动态水文定案与分期执行规范](DISCUSS-DYNAMIC-HYDRO-TERRAIN-SANDBOX-20261213.md) 与 [统一物理冲击载荷与世界毁灭破坏讨论记录](DISCUSS-PHYSICAL-IMPACT-DESTRUCTION-20261215.md)  
-文档状态：**全尺度统一水体原则、物质包扩展（温度/泥沙/溶解物）、硬质岩石交互与性能红线已定案；各切片具体数值阈值与视觉细节待按分片实测验收**
+文档状态：**愿景与长期扩展参考（2026-12-20 施工主线与分期验收已升版为 [DISCUSS-UNIFIED-WATER-V2-20261220.md](DISCUSS-UNIFIED-WATER-V2-20261220.md)，旧 S1 计划已移除；本文保留作为统一水体光学原则、`WaterParcel` 物质包与远期扩展参考）**
 
 ---
 

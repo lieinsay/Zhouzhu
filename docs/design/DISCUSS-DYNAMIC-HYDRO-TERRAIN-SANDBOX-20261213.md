@@ -2,9 +2,9 @@
 
 日期：2026-12-13（起草） · 2026-12-14（用户拍板定案）  
 范围：`seed42-body3d` · 6068 群 1 号岛新建独立样板 `build/island-body-6068-hydro1/`（`Play-Body3D.cmd --hydro1`）；正式 `game/planet/seed42` 与已封存 `build/island-body-6068-phase1..phase6/` 保持**只读零改动**  
-承接：[项目长期上下文](../PROJECT-CONTEXT.md) · [玩家核心要求总表](../archive/discussions/DISCUSS-ISLAND-TERRAIN-WATER.md)  
-已封存基线：[阶段一～四](../archive/discussions/DISCUSS-TERRAIN-WATER-REWORK-20261212.md) · [阶段五](../archive/discussions/DISCUSS-TERRAIN-WATER-POLISH-PERF-20261212.md) · [阶段六](../archive/discussions/DISCUSS-WATER-OUTLET-DEPTH-WALK-20261213.md)（历史实测档案，**新会话无需通读全文**，全部不可退化基线已提炼在本文第 0 节）  
-文档状态：**总纲已主体落地（2026-12-14 定案；一期 A–D、1.5 期、岛缘瀑布、二期 A–B 均已完成并推送至 `1d5c001`；后续水体与跨系统演进转入 [全尺度统一水体架构](DISCUSS-UNIFIED-WATER-ARCHITECTURE-20261218.md) 与 [全局多尺度仿真折叠规范](DISCUSS-GLOBAL-SIMULATION-FOLDING-20261218.md)；本文第 0 节红线速查卡、1:1 物理钟原则与 3B 四层架构边界持续生效）**
+承接：[项目长期上下文](../PROJECT-CONTEXT.md)  
+已封存基线：阶段一～六全部不可退化硬指标已提炼在本文第 0 节（原始过程记录留存于 Git 历史）  
+文档状态：**总纲已主体落地（2026-12-14 定案；一期 A–D、1.5 期、岛缘瀑布、二期 A–B 均已完成；后续水体与跨系统演进转入 [统一水系统 V2 定案](DISCUSS-UNIFIED-WATER-V2-20261220.md) 与 [全局多尺度仿真折叠规范](DISCUSS-GLOBAL-SIMULATION-FOLDING-20261218.md)；本文第 0 节红线速查卡、1:1 物理钟原则与 3B 四层架构边界持续生效）**
 
 ---
 
