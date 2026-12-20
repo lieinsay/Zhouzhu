@@ -14,6 +14,10 @@ struct WetShore {
     static constexpr double cell_m=2., lift_m=.45, reach_m=6., film_m=.01, drying_s=300.;
     double west=0, north=0;
     std::vector<float> target;
+    std::vector<uint8_t> barrier; // 东西南北的阻水面，渲染外场与细窗共用
+    static uint8_t mask(const DynamicBedSample &site);
+    static void spread(const DynamicWaterSnapshot &field,const std::vector<uint8_t> &barriers,
+                       std::vector<float> &strength);
     std::vector<double> moisture;
     std::vector<uint8_t> rg; // R 湿痕，G 当前淹没程度，不能用退水痕屏蔽雨洼
     int wet_cells=0, receding_cells=0;

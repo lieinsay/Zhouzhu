@@ -71,6 +71,8 @@ struct IslandBodyWaterWindow { double west,north,east,south; }; // 与 2 m 地�
 struct IslandWaterVertex {
     float x,y,z,gx,gz;
     float vx,vz,lake_blend,depth;
+    int island=-1,lake=-1,reach=-1;
+    float station=0;
 };
 // 单个水块的两次顺序调用。保存首次生成、尚未剔除浅水连通分量的三角形。
 struct IslandBodyWaterPass {

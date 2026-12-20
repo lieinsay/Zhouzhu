@@ -104,9 +104,9 @@ int DynamicWaterSnapshot::index_at(double x, double z) const {
 
 DynamicWaterRuntime::DynamicWaterRuntime(std::shared_ptr<const IslandBodySnapshot> opening,
         std::shared_ptr<const isl::HydroInput> input, isl::LocalWaterForcing weather,
-        uint64_t version, unsigned threads,std::optional<CalendarRules> calendar)
+        uint64_t version, unsigned threads,std::optional<CalendarRules> calendar, PrepareWaterRender render)
     : opening_(std::move(opening)), input_(std::move(input)), weather_(std::move(weather)), version_(version),
-      calendar_(std::move(calendar)) {
+      calendar_(std::move(calendar)),prepare_render_(std::move(render)) {
     if (!opening_ || !opening_->body || !input_) throw std::invalid_argument("B1: missing natural inputs");
     const auto &id = input_->identity();
     const auto &body = *opening_->body;
@@ -562,6 +562,12 @@ void DynamicWaterRuntime::run() try {
             std::equal(prior->depth_m.begin(),prior->depth_m.end(),buffer->depth_m.begin(),buffer->depth_m.end(),
                        [](double before,double after){return std::abs(before-after)<=1.e-12;})));
         buffer->shore.update(*buffer,inherit ? &prior->shore : nullptr,step.dt,water.fine()->bed());
+        if (prepare_render_) {
+            buffer->revision=revision+1;
+            buffer->sim_time_s=a.elapsed_s;
+            buffer->calendar_day=opening_->calendar_day+a.elapsed_s/input_->day_seconds;
+            buffer->render=prepare_render_(*buffer,prior ? prior->render.get() : nullptr);
+        }
         lock.lock();
         if (stopping_) return;
         if (requested_!=generation || works_!=requested_works || (step.dt>0.0 && epoch_!=epoch)) {

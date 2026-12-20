@@ -35,6 +35,7 @@ namespace godot {class CollisionShape3D; class MeshInstance3D;}
 #include "resources/resource_scatter.h"
 #include "terrain/river_mesh.h"
 #include "terrain/waterfall_mesh.h"
+#include <godot_cpp/classes/texture2d_array.hpp>
 #include "terrain/world_lakes.h"
 #include "art/shared_looks.h"
 #include "developer/stream_meter.h"
@@ -94,7 +95,7 @@ struct RiverArrays : JobResult {
     godot::PackedInt32Array indices;
     // ZIB1 的动水、静水和浅缘共用一张索引网。
     godot::PackedVector3Array body_vertices, body_normals;
-    godot::PackedFloat32Array body_tangents, body_water;
+    godot::PackedFloat32Array body_tangents, body_water, body_profile;
     godot::PackedInt32Array body_indices;
     // 同一块里的湖面（lakes.tsv，W1a）：平的，y 就是水位
     godot::PackedVector3Array lake_vertices;
@@ -132,7 +133,7 @@ struct RiverArrays : JobResult {
 //   在相机处取线性近似），地面块照样建碰撞体但撤出物理（physics_on = false）。剔除、自己按视锥剔都按全局变换算。
 // World（下面）是它的兼容名：场景里摆的、只有一个群的那种。
 struct GroupWatershedRuntime;
-namespace swe { class DynamicWaterRuntime; struct DynamicWaterSnapshot; struct WaterWorks; struct DynamicWaterState; }
+namespace swe { class DynamicWaterRuntime; struct DynamicWaterSnapshot; struct WaterRenderPayload; struct WaterWorks; struct DynamicWaterState; }
 class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     GDCLASS(GroupWorld, godot::Node3D)
 
@@ -188,65 +189,46 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     void follow_water_focus(bool force);
     bool relocate_dynamic_water_center(double x, double z, bool keep_view);
     struct DynamicDraw {
-        godot::MeshInstance3D *water=nullptr, *dams=nullptr;
+        godot::MeshInstance3D *dams=nullptr;
         godot::Ref<godot::ShaderMaterial> water_material, dam_material;
         godot::Vector4 clip{0,0,-1,-1};
         uint64_t window=0, works_revision=0, bed_version=0;
-        int ring_x=-1, ring_z=-1;
     } dynamic_draw;
-    swe::WaterfallBatch waterfalls;
-    std::vector<uint8_t> waterfall_in_range;
-    using WaterfallLayout=swe::WaterfallLayout;
-    struct WaterfallWork;
-    std::shared_ptr<WaterfallWork> waterfall_back;
-    struct WaterfallDraw : WaterfallLayout,swe::WaterfallTopology {
+    swe::WaterfallFlow natural_falls;
+    struct PreparedWater;
+    using WaterEye=std::atomic<std::array<float,2>>;
+    std::shared_ptr<WaterEye> water_eye=std::make_shared<WaterEye>(std::array<float,2>{NAN,NAN});
+    using WaterPrepare=std::function<std::shared_ptr<const swe::WaterRenderPayload>(
+            const swe::DynamicWaterSnapshot &,const swe::WaterRenderPayload *)>;
+    WaterPrepare water_preparer() const;
+    struct WaterDraw {
         godot::MeshInstance3D *view=nullptr;
+        godot::Ref<godot::ArrayMesh> mesh;
         godot::Ref<godot::ShaderMaterial> material;
-        godot::RID rid; // 由挂树网格持有，换拓扑时同步换句柄和布局
-        godot::PackedByteArray bytes;
-        godot::PackedByteArray base_attributes;
-        // 只有上一张已经离树的网格才能作为重建缓冲，当前 RID 一直可用到替换完成。
-        godot::Ref<godot::ArrayMesh> spare;
-        int64_t rebuilds=0,reuses=0,recycles=0;
-        bool visible=false;
+        godot::RID rid;
+        int capacity=0;
+        int64_t rebuilds=0,reuses=0;
         void clear(GroupWorld &world);
-        template<class Data> void install(GroupWorld &world,const Data &m,godot::Array &arrays,
-                const char *name,const char *shader_path);
-        template<class Data> void update_visibility(const Data &m,const std::vector<uint8_t> &in_range);
-        template<class Data> void sync(const Data &m,const std::vector<uint8_t> &in_range);
-    } waterfall_draw,mist_draw;
-    struct SprayZone {
-        int island=-1,reach=-1;
-        godot::Vector3 lip,normal;
-        float drop=0,radius=0,wet=0;
-    };
-    std::array<SprayZone,8> spray_zones{};
-    std::array<SprayZone,8> spray_uploaded{};
-    godot::StringName spray_a_key{"spray_zone_a"},spray_b_key{"spray_zone_b"},lip_key{"water_lips"};
-    int spray_count=0;
-    double spray_time=-1.;
-    bool spray_settled=false;
-    godot::Vector3 spray_focus;
-    godot::Transform3D spray_transform;
-    void update_spray_zones();
+    } surface_draw,outer_draw,waterfall_draw,mist_draw;
+    std::shared_ptr<const PreparedWater> water_view;
+    // 宿主将替换下来的大数组交回下一次备料。候选运行时只共享此槽与相机坐标。
+    using RetiredWater=std::shared_ptr<const PreparedWater>;
+    std::shared_ptr<RetiredWater> retired_water=std::make_shared<RetiredWater>();
+    godot::Ref<godot::Texture2DArray> profile_texture;
+    int spray_count=0,waterfall_peak_change=0;
     void clear_waterfalls();
-    swe::MistBuildParams mist_params() const;
-    void mount_waterfalls(godot::Array &liquid,godot::Array &mist);
-    uint64_t waterfall_job=0;
-    JobPool *waterfall_queue=nullptr; // 借用本群任务池，清理时按完整键排空
-    void record_waterfall_update(swe::WaterfallBatch::Change change,double ms,double scan_ms,double worker_ms);
-    double waterfall_peak_worker_ms=0.,waterfall_dispatch_ms=0.;
-    double waterfall_liquid_ms=0.,waterfall_mist_ms=0.,waterfall_peak_liquid_ms=0.,waterfall_peak_mist_ms=0.;
-    double waterfall_update_ms=0,waterfall_peak_ms=0;
-    double waterfall_total_ms=0,waterfall_peak_scan_ms=0,waterfall_peak_time=0;
-    int waterfall_peak_kind=0;
-    int64_t waterfall_updates=0,waterfall_uploads=0;
     void install_waterfalls();
-    void update_waterfalls();
-    godot::Ref<godot::ImageTexture> wet_texture;
-    godot::Ref<godot::Image> wet_image;
-    godot::PackedByteArray wet_bytes[2];
-    int wet_front=0;
+    void prepare_natural_waterfalls();
+    void apply_water(const std::shared_ptr<const PreparedWater> &packet,bool dynamic);
+    double waterfall_update_ms=0,waterfall_peak_ms=0,waterfall_total_ms=0,waterfall_peak_time=0;
+    double waterfall_peak_worker_ms=0,waterfall_peak_liquid_ms=0,waterfall_peak_mist_ms=0;
+    double waterfall_peak_publish_ms=0,water_peak_bed_ms=0,water_peak_flight_ms=0;
+    double water_peak_shore_ms=0,water_peak_profile_ms=0,water_peak_when=0;
+    double water_view_ms=0,water_view_peak_ms=0,water_bed_ms=0,water_profiles_ms=0;
+    int64_t waterfall_updates=0,waterfall_uploads=0;
+    godot::Ref<godot::Texture2DArray> wet_texture;
+    godot::Ref<godot::ImageTexture> fine_shore;
+    godot::Ref<godot::Image> fine_image;
     godot::Vector4 wet_rect{0,0,-1,-1};
     uint64_t wet_revision=0;
     double wet_upload_ms=0, wet_max_upload_ms=0;
@@ -443,7 +425,6 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
 
 protected:
     static void _bind_methods();
-    void _notification(int what);
 
 public:
     ~GroupWorld();

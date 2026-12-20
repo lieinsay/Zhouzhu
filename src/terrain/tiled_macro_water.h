@@ -87,11 +87,22 @@ struct TileInterface {
     Reflux exchange;
 };
 
+// 渲染只读通道。湖按实际连通库容反解，河段按 16 m 链距和真实断面合并。
+struct WaterProfile {
+    int lake=-1,reach=-1;
+    double station=0,stage=0,vx=0,vz=0,area=0;
+    bool wet=false;
+};
+
 struct MacroFrame {
     struct State;
     std::shared_ptr<const State> state;
     std::optional<MacroReading> read(double x,double z) const;
     std::vector<TileKey> keys() const;
+    std::vector<WaterProfile> render_profiles() const;
+    // 缓存只属于一个床面版本的渲染器。水位、动量和形貌一律从本帧读取。
+    std::optional<MacroReading> render_sample(double x,double z,double &cached_bed,uint8_t &barrier) const;
+    FlightVector render_wind(FlightVector point) const;
     std::shared_ptr<const WaterWorks> works() const;
     const std::vector<swe::State> &columns() const;
     const std::vector<RimOutlet> &rim_outlets() const;

@@ -2,6 +2,7 @@
 #include "dynamic_water_state.h"
 #include "island_body_view.h"
 #include "island_bed_sampler.h"
+#include "wet_shore.h"
 #include <chrono>
 #include <thread>
 
@@ -28,6 +29,7 @@ struct MacroFrame::State {
     std::vector<double> discharge;
     std::vector<RimOutlet> outlets;
     std::vector<DrainShaftState> shafts;
+    std::vector<LakeBuffer> basins;
     size_t sloped=0,flat=0;
     std::vector<TileInterface> interfaces;
     std::shared_ptr<const WaterWorks> works;
@@ -52,6 +54,12 @@ struct MacroFrame::State {
 };
 
 std::optional<MacroReading> MacroFrame::read(double x,double z) const {
+    double bed=std::numeric_limits<double>::quiet_NaN();
+    uint8_t barrier=0;
+    return render_sample(x,z,bed,barrier);
+}
+
+std::optional<MacroReading> MacroFrame::render_sample(double x,double z,double &cached_bed,uint8_t &barrier) const {
     if (!state || !std::isfinite(x) || !std::isfinite(z)) return {};
     const auto key = TileKey::at(x,z);
     auto it = state->pages.find(key);
@@ -60,7 +68,11 @@ std::optional<MacroReading> MacroFrame::read(double x,double z) const {
     const int i = page.tile->zone_at(x,z);
     if (i < 0 || page.zones[i].fine || page.tile->terrain_version() != state->bed->terrain_version()) return {};
     const auto &q = page.zones[i];
-    const auto bed = state->overlay->sample_cell(dx*std::floor(x/dx)+dx/2,dx*std::floor(z/dx)+dx/2,dx);
+    if (!std::isfinite(cached_bed)) {
+        const auto bed=state->overlay->sample_cell(dx*std::floor(x/dx)+dx/2,dx*std::floor(z/dx)+dx/2,dx);
+        cached_bed=bed.bed_y;
+        barrier=bed.dam ? 15 : WetShore::mask(bed);
+    }
     const auto &zone=page.tile->zones()[i];
     const auto *d=zone.datum.get();
     const auto site=page.tile->site_at(x,z);
@@ -74,13 +86,77 @@ std::optional<MacroReading> MacroFrame::read(double x,double z) const {
     if (guarded || q.shape) {
         // 逐点查询保留受保护的真实柱。低频地图仍按该分区同刻等库容水面栅格化。
         const auto a=guarded?*guarded:q.shape->at(ZoneDatum::index(site));
-        return MacroReading{key,i,zone.cell,bed.bed_y,bed.bed_y+a.h,a.h,a.h?a.hu/a.h:0.,a.h?a.hv/a.h:0.,
+        return MacroReading{key,i,zone.cell,cached_bed,cached_bed+a.h,a.h,a.h?a.hu/a.h:0.,a.h?a.hv/a.h:0.,
                             q.stage,weight,delta};
     }
     const double stage=zone.stage(q.stage,site);
-    const double h = std::max(0.0,stage-bed.bed_y);
-    return MacroReading{key,i,zone.cell,bed.bed_y,stage,h,
+    const double h = std::max(0.0,stage-cached_bed);
+    return MacroReading{key,i,zone.cell,cached_bed,stage,h,
                         h > 0.0 ? q.vx : 0.0,h > 0.0 ? q.vz : 0.0,q.stage,weight,delta};
+}
+
+FlightVector MacroFrame::render_wind(FlightVector point) const {
+    return state && state->wind ? state->wind(point,state->audit.elapsed_s) : FlightVector{};
+}
+
+std::vector<WaterProfile> MacroFrame::render_profiles() const {
+    std::vector<WaterProfile> result;
+    if (!state) return result;
+    // 相同湖号经改床分隔后不平均两边水头。非接管区取最大连通库区，
+    // 已接管的扰动、保护区和水工区仍按各自实际柱态读。
+    std::map<int,WaterProfile> lakes;
+    for (const auto &b:state->basins)
+        if (b.surface>lakes[b.id].area) lakes[b.id]={b.id,-1,0,b.stage,0,0,b.surface,b.volume>0};
+    for (const auto &[key,page]:state->pages) {
+        const auto &zones=page.tile->zones();
+        for (size_t i=0;i<zones.size();++i) {
+            const auto &z=zones[i];
+            const auto &p=page.zones[i];
+            if (p.fine) continue;
+            if (z.river) {
+                const auto &r=*z.river;
+                double stage=0;
+                const double w=z.datum ? z.datum->weight(p.stage) : 0.;
+                for (const auto &s:r.strips) stage+=p.stage+w*s.offset;
+                if (!r.strips.empty())
+                    result.push_back({-1,r.reach,r.center,stage/r.strips.size(),p.vx,p.vz,
+                                      4.*r.strips.size(),p.volume>0});
+            } else if (z.lake>=0 && !z.datum && !z.modified && p.volume>0 && !lakes.count(z.lake)) {
+                lakes[z.lake]={z.lake,-1,0,p.stage,0,0,z.storage.level(p.volume).surface_m2,true};
+            }
+        }
+    }
+    // 尚未展开的页仍由 V2-1 初始断面持有，沿用物理帧自己的准稳态水头和
+    // 动量。已接管的库区与断面优先，包括排干到零的段，绝不从绘制网格反推。
+    const auto &owner=state->terrain.opening;
+    if (owner && owner->body) {
+        const auto &w=owner->water;
+        for (int i=0;i<int(w.lake_stage_m.size());++i) if (!lakes.count(i))
+            lakes[i]={i,-1,0,w.lake_stage_m[i],0,0,1.,w.lake_volume_m3[i]>0};
+        std::set<std::pair<int,int>> owned;
+        for (const auto &p:result) owned.emplace(p.reach,int(p.station/16.));
+        for (const auto &r:owner->body->reaches) {
+            const auto &stations=r.stations;
+            if (stations.size()<2 || r.id<0 || r.id>=int(w.reach_stage_m.size())) continue;
+            const auto &stage=w.reach_stage_m[r.id],&velocity=w.reach_velocity_ms[r.id];
+            const auto &width=w.reach_wet_width_m[r.id];
+            if (stage.size()!=stations.size() || velocity.size()!=stage.size() || width.size()!=stage.size()) continue;
+            size_t j=1;
+            for (int i=0;i*16.<r.length_m;++i) {
+                if (owned.count({r.id,i})) continue;
+                const double along=std::min(r.length_m,i*16.+8.);
+                while (j+1<stations.size() && stations[j].s_m<along) ++j;
+                const auto &a=stations[j-1],&b=stations[j];
+                const double u=std::clamp((along-a.s_m)/std::max(1.e-6,b.s_m-a.s_m),0.,1.);
+                const auto mix=[&](double x,double y) {return x+u*(y-x);};
+                const double v=mix(velocity[j-1],velocity[j]);
+                result.push_back({-1,r.id,i*16.+8.,mix(stage[j-1],stage[j]),
+                                  v*mix(a.tx,b.tx),v*mix(a.tz,b.tz),1.,mix(width[j-1],width[j])>0});
+            }
+        }
+    }
+    for (const auto &[id,lake]:lakes) result.push_back(lake);
+    return result;
 }
 
 const ColumnState &MacroFrame::hydro_columns() const {
@@ -151,6 +227,7 @@ MacroFrame TiledMacroWater::capture_frame(bool include_bed) const {
     s->order = d.order;
     s->audit = d.audit;
     s->flight=d.flight;
+    for (const auto &l:d.lakes) if (!l.members.empty() && l.buffer.surface>0) s->basins.push_back(l.buffer);
     s->wind=d.wind;
     s->columns=d.columns;
     s->conduits=d.conduits.state;

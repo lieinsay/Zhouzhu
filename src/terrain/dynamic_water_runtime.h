@@ -19,6 +19,14 @@ class MacroTerrainEdits;
 
 namespace swe {
 
+// 引擎适配可在候选帧上准备只读绘制数据，不向数值层引入场景对象。
+// 驳回、换床或换窗时与所属快照一起失效。
+struct WaterRenderPayload {
+    virtual ~WaterRenderPayload() = default;
+};
+using PrepareWaterRender=std::function<std::shared_ptr<const WaterRenderPayload>(
+        const DynamicWaterSnapshot &,const WaterRenderPayload *)>;
+
 // sim_time_s 从伴生档开局时刻计数。island 为跨窗总账，audit 保留精细窗自 window_start_s 起的独立审计。
 struct DynamicWaterSnapshot {
     uint64_t revision = 0, window_id = 0;
@@ -37,6 +45,7 @@ struct DynamicWaterSnapshot {
     size_t sloped_macro_zones=0,flat_macro_zones=0;
     std::vector<DrainShaftState> drain_shafts;
     WaterfallFlow waterfalls;
+    std::shared_ptr<const WaterRenderPayload> render;
     MacroFrame macro;
     bool macro_coupled = false, waiting_for_tiles = false, macro_cache_pressure = false;
     size_t missing_tile_count = 0, macro_tiles_loaded = 0, macro_cache_bytes = 0;
@@ -64,7 +73,7 @@ public:
     DynamicWaterRuntime(std::shared_ptr<const IslandBodySnapshot> opening,
             std::shared_ptr<const skyisle::island::HydroInput> input,
             skyisle::island::LocalWaterForcing weather, uint64_t terrain_version, unsigned threads = 0,
-            std::optional<CalendarRules> calendar = {});
+            std::optional<CalendarRules> calendar = {}, PrepareWaterRender render = {});
     ~DynamicWaterRuntime();
     DynamicWaterRuntime(const DynamicWaterRuntime &) = delete;
     DynamicWaterRuntime &operator=(const DynamicWaterRuntime &) = delete;
@@ -108,6 +117,7 @@ private:
     std::optional<CalendarRules> calendar_;
     unsigned threads_;
     FlightWind wind_;
+    const PrepareWaterRender prepare_render_;
     Snapshot published_;
 
     mutable std::mutex control_;

@@ -18,21 +18,6 @@ float water_fresnel(vec3 p_normal, vec3 p_view) {
 }
 
 #ifdef ISLAND_FRESHWATER
-uniform float dynamic_water_border_offset = 0.0;
-
-// 动态与近、远静水复用这一判定。屏幕行列和未弯曲世界坐标不随材质角色改变。
-float bayer4x4(vec2 pixel) {
-    ivec2 p = ivec2(pixel) & ivec2(3);
-    int lo = ((p.x ^ p.y) & 1) * 2 + (p.y & 1);
-    int hi = ((p.x ^ p.y) & 2) + ((p.y >> 1) & 1);
-    return (float(4 * lo + hi) + 0.5) / 16.0;
-}
-
-bool dynamic_water_pixel(vec2 world_xz, vec4 rect, vec2 pixel) {
-    vec2 d = min(world_xz - rect.xy, rect.zw - world_xz);
-    return bayer4x4(pixel) < smoothstep(0.0, 8.0, min(d.x, d.y) + dynamic_water_border_offset);
-}
-
 // 透底用实际视线光程，散射还受从水面向下的入射光衰减控制。
 // 取实测水柱和场景交点垂差的较小值，防止掠岸长光程把薄水染成深潭。
 vec3 freshwater_scatter(float column) {
@@ -113,6 +98,43 @@ vec2 wind_waves(vec2 p, vec2 axis, float pixel) {
 		+ wave_band(p, b, 3.5, pixel, 0.015);
 }
 
+float freshwater_ice(vec4 column, float height, float small_depth) {
+    float flowing = (1.0 - max(column.z, 0.0)) * smoothstep(0.02, 0.22, length(column.xy));
+    float freeze = mix(8.0, column.w < small_depth ? 8.0 : 20.0, flowing);
+    return smoothstep(freeze - 2.0, freeze + 2.0, wx_elev_row(height - column.w * flowing, 0).g);
+}
+
+float freshwater_edge(vec2 p, float depth, float pixel) {
+    float contact = depth;
+    if (depth < 0.16 && pixel < 1.15) {
+        float edge = smoothstep(0.015, 0.04, depth) * (1.0 - smoothstep(0.08, 0.16, depth));
+        contact += 0.016 * edge * shore_contact_noise(p, pixel);
+    }
+    return smoothstep(0.018, 0.17, contact);
+}
+
+// 贴床与首排自由水使用同一世界相位、表层漂移和卷气输运量。
+vec2 freshwater_waves(vec2 p, vec2 velocity, float pixel, out float motion) {
+    vec2 axis = vec2(0.91, 0.41461);
+    vec2 drift = velocity + 0.03 * wx_wind.xy;
+    float a = fract(water_time * 0.5);
+    float b = fract(a + 0.5);
+    vec2 warp = vec2(wx_value(p * 0.74), wx_value(p * 0.62 + vec2(24.0, 7.0))) - 0.5;
+    vec2 q = p + warp * 0.38;
+    vec2 ra = wind_waves(q - 2.0 * a * drift, axis, pixel);
+    vec2 rb = wind_waves(q - 2.0 * b * drift, axis, pixel);
+    motion = max(smoothstep(0.05, 1.0, length(velocity)), smoothstep(0.0, 7.0, length(wx_wind.xy)));
+    return mix(ra, rb, abs(2.0 * a - 1.0));
+}
+
+float freshwater_air(vec2 p, vec2 velocity, float alpha, float energy) {
+    if (alpha <= 0.0 && energy <= 0.0) return 0.0;
+    float a = fract(water_time * 0.5);
+    float b = fract(a + 0.5);
+    float foam = mix(wx_value(3.7 * (p - 2.0 * a * velocity)), wx_value(3.7 * (p - 2.0 * b * velocity)), abs(2.0 * a - 1.0));
+    float shear = 1.0 - exp(-0.24 * max(energy, 0.0));
+    return clamp((1.0 - (1.0 - alpha) * (1.0 - 0.58 * shear)) * (0.65 + 0.7 * foam), 0.0, 1.0);
+}
 #endif
 
 // Two separately transformed float surfaces cannot be reliably ordered within
@@ -163,8 +185,8 @@ float water_ripple_fade(float p_along, float p_lateral) {
 void water_optics_shade(vec2 uv, vec3 vertex_pos, mat4 inv_proj, vec3 n, vec3 v,
 		float ray_gap, float thickness, bool detached, vec2 refr_offset, float aeration, float turbidity,
 		inout float roughness, inout float specular, out vec3 albedo, out vec3 emission, out float opacity) {
-	float path = ray_gap;
-	if (detached) path = min(ray_gap, thickness / max(0.25, abs(dot(n, v))));
+	// 崖下看穿天空时，水中光程仍由当地液层给出。
+    float path = min(ray_gap, thickness / max(0.25, abs(dot(n, v))));
 	float air = clamp(aeration, 0.0, 1.0);
 	float silt = clamp(turbidity, 0.0, 1.0);
 	vec3 absorb = water_absorb + silt * vec3(0.67, 1.03, 1.42);
@@ -178,7 +200,7 @@ void water_optics_shade(vec2 uv, vec3 vertex_pos, mat4 inv_proj, vec3 n, vec3 v,
 	float fresnel = water_fresnel(n, v) * (1.0 - 0.84 * air);
 	roughness = mix(roughness, 0.81, air);
 	specular *= 1.0 - 0.78 * air;
-	if (any(notEqual(refr_offset, vec2(0.0)))) {
+	if (detached && any(notEqual(refr_offset, vec2(0.0)))) {
 		vec2 probe_uv = clamp(uv + refr_offset, vec2(0.002), vec2(0.998));
 		// 视空间朝 -Z，偏移处更靠近相机的崖缘不能被拉到水里。
 		if (water_bed_view(probe_uv, inv_proj).z > vertex_pos.z) probe_uv = uv;

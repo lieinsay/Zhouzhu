@@ -324,11 +324,11 @@ void loop_corners() {
     WaterfallMesh dm;
     dm.build({diag});
     const size_t dstride=2*(diag.lip.size()-1);
-    double min_bridge=1.e9;
+    double min_travel=1.e9;
     int diag_flips=0;
     for (size_t j=0;j<diag.lip.size();++j) {
         const auto &a=dm.positions.at(j),&b=dm.positions.at(dstride+j);
-        min_bridge=std::min(min_bridge,std::hypot(double(b[0]-a[0]),double(b[2]-a[2])));
+        min_travel=std::min(min_travel,std::hypot(double(b[0]-a[0]),double(b[2]-a[2])));
     }
     for (size_t t=0;t<dm.indices.size();t+=3) {
         const int i=dm.indices[t],j=dm.indices[t+1],k=dm.indices[t+2];
@@ -345,9 +345,9 @@ void loop_corners() {
         }
         diag_flips+=!(facing>0.);
     }
-    std::printf("  diag_mouth min_bridge_m=%.6g flips=%d\n",min_bridge,diag_flips);
-    check(min_bridge>1.14 && diag_flips==0 && water_s1a_checks::liquid(dm),
-          "R2 同向斜崖阶梯口不被内角限距误裁，桥段连续且零翻面");
+    std::printf("  diag_mouth min_travel_m=%.6g flips=%d\n",min_travel,diag_flips);
+    check(min_travel>0. && diag_flips==0 && water_s1a_checks::liquid(dm),
+          "R2 同向斜崖阶梯口不被内角限距误裁，离床连续且零翻面");
 }
 
 void irregular_shafts() {
@@ -373,8 +373,8 @@ void irregular_shafts() {
         int invalid=0,inner=0;
         for (const auto &v:m.vertices) {
             invalid+=!std::isfinite(v.x+v.y+v.z+v.gx+v.gz+v.depth+v.vx+v.vz+v.aeration);
-            if (v.aeration>.94f) ++inner;
-            if (!bend && v.aeration>.94f)
+            if (v.well>.94f) ++inner;
+            if (!bend && v.well>.94f)
                 eye=std::max(eye,std::hypot(v.x+m.west_m-d.x,v.z+m.north_m-d.z));
         }
         for (size_t i=0;i<m.indices.size();i+=3) {
@@ -400,7 +400,7 @@ void shafts() {
             d.limit(5000.,9.81);
         }
         const auto m=build_dynamic_water_mesh(s);
-        const size_t first=m.indices.size()-3*(m.shaft_triangles+m.skirt_triangles);
+        const size_t first=m.indices.size()-3*(m.shaft_triangles);
         std::set<int> water(m.indices.begin(),m.indices.begin()+first),joint;
         std::map<std::pair<int,int>,int> pairs;
         double min_r=1.e9,min_y=1.e9,gap=0.,area=0.,foam=0.;
@@ -468,7 +468,7 @@ void shafts() {
                   std::abs(d.surface_y-min_y-d.depression)<1.e-4 &&
                   area==512.*512. && foam==0.,"R2 淹没封盖无孔、无叠片且微凹");
         } else {
-            check(unpaired==24 && min_r>0 && m.shaft_triangles==8*24*2 && std::abs(min_y-d.bed_y)<1.e-4 && foam>.9,"R2 漏斗八环且仅气眼开放，压降到达床面");
+            check(unpaired==24 && min_r>0 && m.shaft_triangles==8*24*2 && std::abs(min_y-d.bed_y)<1.e-4 && foam==0 && m.eyes.size()==1,"R2 漏斗八环且仅气眼开放，压降到达床面");
             const auto coarse=build_dynamic_water_mesh(s,s.grid.west_m+50.,s.grid.north_m+50.);
             double footprint=0.;
             for (size_t i=0;i<coarse.indices.size();i+=3) footprint+=.5*twice(coarse,i);
@@ -493,34 +493,17 @@ void shafts() {
 
 void border() {
     auto s=lake(0,14.);
-    const auto m=build_dynamic_water_mesh(s,NAN,NAN,[](double,double){return 114.25;});
-    double lo=1.e9,hi=-1.e9,area=0.,delta=0.;
-    for (const auto &p:m.vertices) {
-        lo=std::min(lo,double(std::min(p.x,p.z)));
-        hi=std::max(hi,double(std::max(p.x,p.z)));
-        if (p.x<=0 || p.z<=0 || p.x>=512 || p.z>=512) delta=std::max(delta,std::abs(p.y+p.border_lift-14.25));
-    }
+    const auto m=build_dynamic_water_mesh(s);
+    double area=0.;
     for (size_t i=0;i<m.indices.size();i+=3) area+=.5*twice(m,i);
-    check(m.triangles[0]==8192 && lo==-8 && hi==520 && delta==0 && area==528.*528. &&
-          m.skirt_triangles==512 && m.indices.size()/3<=25000,"R2 湖面裙边四角闭合，16 米内接平外侧水位");
+    check(m.triangles[0]==8192 && area==512.*512. && m.indices.size()/3<=25000,
+          "R2 真实湿面无重复外裙，四角闭合");
     const auto land=[](double x,double z){return 3.*(x-1)+2.*(z-1)<1248.;};
     for (int i=0;i<65536;++i) s.land[i]=land(2*(i%256)+1,2*(i/256)+1);
-    const auto cliff=build_dynamic_water_mesh(s,NAN,NAN,[&](double x,double z)->std::optional<double> {
-        if (land(x-s.grid.west_m,z-s.grid.north_m)) return 114.;
-        return {};
-    });
+    const auto cliff=build_dynamic_water_mesh(s);
     int outside=0;
     for (const auto &p:cliff.vertices) if (!land(p.x,p.z)) ++outside;
-    std::printf("  border min=%.7g max=%.7g skirt=%d triangles=%zu area=%.10g stage_error=%.7g cliff_skirt=%d outside=%d\n",
-        lo,hi,m.skirt_triangles,m.indices.size()/3,area,delta,cliff.skirt_triangles,outside);
-    check(cliff.skirt_triangles>0 && cliff.skirt_triangles<512 && !outside,"R2 斜崖外缘不向空格延伸");
-    int masks=0;
-    for (int p=0;p<16;++p) {
-        const int x=p%4,y=p/4;
-        const int rank=4*(2*((x^y)&1)+(y&1))+((x^y)&2)+((y>>1)&1);
-        masks|=1<<rank;
-    }
-    check(masks==65535,"R2 Bayer 4×4 恰取十六个不重复的有序阈值");
+    check(!outside && !cliff.indices.empty(),"R2 斜崖外缘不向空格延伸");
 }
 
 void packing() {

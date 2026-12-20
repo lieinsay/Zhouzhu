@@ -11,73 +11,51 @@ render_mode blend_mix, cull_disabled, depth_draw_always, specular_schlick_ggx;
 
 uniform vec3 ice_color : source_color = vec3(0.80, 0.87, 0.92);
 uniform float ice_small_depth = 1.2;
-// 两个角色分别启用排除框和保留框，旧场景两者均为空。
-uniform vec4 dynamic_water_keep = vec4(0.0, 0.0, -1.0, -1.0);
-uniform vec4 dynamic_water_clip = vec4(0.0, 0.0, -1.0, -1.0);
-uniform int water_lip_count = 0;
-uniform vec4 water_lips[8]; // 与临崖喷雾共用的近处翻唇中心和半径，未弯曲世界坐标
+#include "res://shaders/water_field.gdshaderinc"
+uniform bool water_refined = false;
 
+varying vec3 v_detail;
+varying vec2 v_group_xz;
+varying float v_active;
 varying float v_ice;
 varying vec2 v_world;
-varying float v_level;
 varying float v_world_scale;
 varying vec4 v_water;
 
 void vertex() {
-	// 窗界接平和球面曲率都是绘制位移。保留网格原始 y 与水柱逐点对应。
-	if (dynamic_water_keep.z > dynamic_water_keep.x) VERTEX.y += UV.x;
-	vec3 flat_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	v_world = flat_pos.xz;
-	v_level = flat_pos.y;
+    v_water = CUSTOM0;
+    bool owner = water_field_island >= 0 && int(CUSTOM1.x) == water_field_island && dynamic_water_clip.z > dynamic_water_clip.x;
+    v_detail = water_refined ? vec3(UV2.x, CUSTOM1.z, CUSTOM1.x) : vec3(0.0);
+    v_active = water_refined ? CUSTOM1.w : (owner ? 1.0 : -1.0);
+    if (owner && !water_refined) water_elevation(CUSTOM1, VERTEX, v_water);
+    vec3 flat_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    v_world = flat_pos.xz;
+    v_group_xz = (wx_group_inv * vec4(flat_pos, 1.0)).xz;
 	v_world_scale = max(abs(flat_pos.y), max(abs(flat_pos.x), abs(flat_pos.z)));
-	v_water = CUSTOM0;
-	float flowing = (1.0 - max(CUSTOM0.z, 0.0)) * smoothstep(0.02, 0.22, length(CUSTOM0.xy));
-	float freeze = mix(8.0, CUSTOM0.w < ice_small_depth ? 8.0 : 20.0, flowing);
-	v_ice = smoothstep(freeze - 2.0, freeze + 2.0, wx_elev_row(flat_pos.y - CUSTOM0.w * flowing, 0).g);
+    v_ice = freshwater_ice(v_water, flat_pos.y, ice_small_depth);
 	VERTEX += planet_visual(flat_pos) - flat_pos;
 	NORMAL = planet_visual_normal(flat_pos, NORMAL);
 	TANGENT = planet_visual_normal(flat_pos, TANGENT);
 	BINORMAL = planet_visual_normal(flat_pos, BINORMAL);
-}
-
-float lip_aeration() {
-	if (water_lip_count == 0 || v_water.w <= 0.02 || v_water.z != 0.0) return 0.0;
-	float fr = length(v_water.xy) / sqrt(9.81 * max(v_water.w, 0.05));
-	if (fr <= 1.1) return 0.0;
-	float proximity = 0.0;
-	for (int i = 0; i < water_lip_count; ++i) {
-		vec4 lip = water_lips[i];
-		vec2 d = v_world - lip.xz;
-		float near_lip = 1.0 - smoothstep(0.04, 1.0, dot(d, d) / (lip.w * lip.w));
-		proximity = max(proximity, near_lip * (1.0 - smoothstep(1.0, 4.0, abs(v_level - lip.y))));
-	}
-	return 0.15 * proximity * smoothstep(1.1, 2.6, fr) * (1.0 - v_ice);
+    // 空闲槽不进入光栅化，避免在首个三角形上重复运行透明片元。
+    if (v_active == 0.0) VERTEX = vec3(0.0);
 }
 
 void fragment() {
-	bool dynamic_surface = dynamic_water_keep.z > dynamic_water_keep.x;
-	vec4 rect = dynamic_surface ? dynamic_water_keep : dynamic_water_clip;
-	if (rect.z > rect.x && dynamic_water_pixel(v_world, rect, FRAGCOORD.xy) != dynamic_surface) discard;
-	vec2 footprint = fwidth(v_world);
-	float pixel = max(footprint.x, footprint.y);
-
-	// 水流沿统一网格平流。风只携带表层扰动，不改水动力或湖面高程。
-	float speed = length(wx_wind.xy);
-	vec2 axis = vec2(0.91, 0.41461); // 波基稳定在世界坐标，风向变化由平流矢量承担。
-	vec2 drift = v_water.xy + 0.03 * wx_wind.xy;
-	float a = fract(water_time * 0.5);
-	float b = fract(a + 0.5);
-	vec2 warp = vec2(wx_value(v_world * 0.74), wx_value(v_world * 0.62 + vec2(24.0,7.0))) - 0.5;
-	vec2 water_p = v_world + warp * 0.38;
-	vec2 ra = wind_waves(water_p - 2.0 * a * drift, axis, pixel);
-	vec2 rb = wind_waves(water_p - 2.0 * b * drift, axis, pixel);
-	float motion = max(smoothstep(0.05, 1.0, length(v_water.xy)), smoothstep(0.0, 7.0, speed));
+    float coverage = v_active < 0.0 ? 1.0 : water_detail(v_group_xz);
+    if (!water_refined && v_active > 0.0) coverage = 1.0 - coverage;
+    if (coverage <= 0.0 || v_active == 0.0) discard;
+    vec2 footprint = fwidth(v_world);
+    float pixel = max(footprint.x, footprint.y);
+    float motion;
+    vec2 waves = freshwater_waves(v_world, v_water.xy, pixel, motion);
+    float air = freshwater_air(v_world, v_water.xy, max(-v_water.z, 0.0), v_detail.x);
 
 	// 水下抬头仰视水面：呈现斯涅尔窗口（折射天光与云影）及临界角外的暗青全内反射。
 	if (!FRONT_FACING) {
 		float under_edge = smoothstep(0.018, 0.10, v_water.w);
 		if (under_edge <= 0.0) discard;
-		vec2 under_slope = mix(ra, rb, abs(2.0 * a - 1.0)) * mix(0.42, 1.0, motion) * (1.0 - v_ice);
+		vec2 under_slope = waves * mix(0.42, 1.0, motion) * (1.0 - v_ice);
 		NORMAL_MAP = water_finite_ripple(under_slope * 1.15, max(v_water.w, 0.12));
 		float cos_v = abs(dot(normalize(NORMAL), normalize(VIEW)));
 		float cos_eff = clamp(cos_v + dot(under_slope, vec2(0.45, 0.45)), 0.0, 1.0);
@@ -101,17 +79,11 @@ void fragment() {
 		float vertical;
 		float gap = water_scene_gap(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, vertical);
 		float depth = max(0.0, min(v_water.w, vertical));
-		float contact = depth;
-		if (depth < 0.16 && pixel < 1.15) {
-			float edge = smoothstep(0.015, 0.04, depth) * (1.0 - smoothstep(0.08, 0.16, depth));
-			contact += 0.016 * edge * shore_contact_noise(v_world, pixel);
-		}
-		// 与动态水 2 cm 几何起画门槛衔接，浅水区平滑淡入消除岸缘冒片。
-		float shallow = smoothstep(0.018, 0.17, contact);
+        float shallow = freshwater_edge(v_world, depth, pixel);
 		float visibility = water_contact_visibility(gap, v_world_scale, VERTEX) * shallow;
 		if (visibility <= 0.0) discard;
 
-		vec2 slope = mix(ra, rb, abs(2.0 * a - 1.0)) * mix(0.38, 1.0, motion) * shallow * (1.0 - v_ice);
+		vec2 slope = waves * mix(0.38, 1.0, motion) * shallow * (1.0 - v_ice);
 		NORMAL_MAP = water_finite_ripple(slope, depth);
 
 		// 屏幕透射和接触边沿沿用同一条真实视线。
@@ -121,7 +93,7 @@ void fragment() {
 		float rough = 0.16 + 0.065 * motion + 0.055 * (1.0 - shallow);
 		float spec = 0.36;
 		water_optics_shade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, NORMAL, VIEW,
-			gap, depth, false, vec2(0.0), max(-v_water.z, lip_aeration()), 0.0, rough, spec, albedo, emission, opacity);
+			gap, depth, false, vec2(0.0), air, 0.0, rough, spec, albedo, emission, opacity);
 		ALBEDO = mix(albedo, ice_color, v_ice);
 		EMISSION = emission * (1.0 - v_ice);
 		ALPHA = mix(opacity, 1.0, v_ice) * visibility;
@@ -159,4 +131,14 @@ void fragment() {
 			}
 		}
 	}
+    if (v_detail.y > 0.0) {
+        // 暗井只衰减透射和镜面，不把空气核面积误作白沫浓度。
+        float dark = smoothstep(0.0, 1.0, v_detail.y);
+        float wall = step(4.5, v_detail.z);
+        ALBEDO = mix(ALBEDO, vec3(0.003, 0.026, 0.035), max(wall, dark));
+        EMISSION = mix(EMISSION, vec3(0.001, 0.007, 0.011), max(wall, dark));
+        SPECULAR *= 1.0 - 0.95 * max(wall, dark);
+        ALPHA = mix(ALPHA, 1.0, max(wall, dark));
+    }
+    ALPHA = water_coverage(ALPHA, coverage);
 }

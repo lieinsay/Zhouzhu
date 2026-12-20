@@ -263,6 +263,8 @@ struct WaterVertex {
     bool valid = false;
     int lake = -1;
     IslandBodyCurrent current;
+    int island=-1;
+    double station=0.;
     double gx = 0., gz = 0., blend = 1.;
 };
 
@@ -284,7 +286,7 @@ void emit_water_triangle(const std::array<WaterVertex,3> &tri,double x0,double z
         const float depth=float(v.stage)==float(v.bed) ? 0.f : float(std::max(0.,v.depth));
         return IslandWaterVertex{float(v.x-x0),float(v.stage),float(v.z-z0),
             still ? 0.f : float(v.gx),still ? 0.f : float(v.gz),
-            still ? 0.f : float(v.current.vx),still ? 0.f : float(v.current.vz),blend,depth};
+            still ? 0.f : float(v.current.vx),still ? 0.f : float(v.current.vz),blend,depth,v.island,v.lake,v.current.reach,float(v.station)};
     };
     const auto a=draw(tri[0]),b=draw(tri[1]),c=draw(tri[2]);
     // 裁剪交点投到 GPU 精度后可能重合。
@@ -558,6 +560,7 @@ WaterVertex lerp_water(const WaterVertex &a,const WaterVertex &b,double f) {
     q.stage=mix(a.stage,b.stage); q.depth=mix(a.depth,b.depth);
     q.gx=mix(a.gx,b.gx); q.gz=mix(a.gz,b.gz);
     q.blend=mix(a.blend,b.blend);
+    q.station=mix(a.station,b.station);
     q.lake=a.lake==b.lake ? a.lake : -1;
     q.current={mix(a.current.vx,b.current.vx),mix(a.current.vz,b.current.vz),
         mix(a.current.width,b.current.width),std::max(a.current.reach,b.current.reach)};
@@ -685,6 +688,8 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
         out.v.x=x; out.v.z=z;
         if (!land(x,z)) return out;
         const auto surface=body.sample_hydraulic_surface(x,z);
+        out.v.island=s.island;
+        out.v.station=surface.reach_s_m;
         out.v.valid=t.island_body_surface(x,z,surface,out.v.bed,false);
         out.coast=surface.coast_dist_m;
         if (!out.v.valid) return out;

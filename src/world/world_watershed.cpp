@@ -283,7 +283,7 @@ bool GroupWorld::load_watershed_manifest(std::string &error) try {
 } catch(const std::exception &e) { error=e.what(); return false; }
 
 bool GroupWorld::load_island_bodies(std::string &error) try {
-    waterfalls={};
+    natural_falls={};
     if (!watershed_runtime) return true;
     auto &runtime=*watershed_runtime;
     if (!runtime.body_islands.empty()) start_island_body_mesh_workers();
@@ -327,7 +327,7 @@ bool GroupWorld::load_island_bodies(std::string &error) try {
         const auto opened=std::chrono::steady_clock::now();
         entry.archive=std::make_unique<isl::IslandWaterCalendar>(*entry.body,runtime.body_weather);
         auto snapshot=runtime.body_snapshot(id,runtime.initial_day,river_mesh_rules.chunk_m);
-        waterfalls.field.add_island(*snapshot);
+        natural_falls.add_island(*snapshot);
         terrain.set_island_body(id,std::move(snapshot));
         runtime.accepted[id]=runtime.initial_day;
         if (OS::get_singleton()->has_environment("ZHOUZHU_BODY3D_TRACE")) {
@@ -339,7 +339,7 @@ bool GroupWorld::load_island_bodies(std::string &error) try {
                     int(stats.grid_count),int(stats.lake_reads),int(stats.lake_count)));
         }
     }
-    waterfalls.mesh.build(waterfalls.field.falls);
+    prepare_natural_waterfalls();
     runtime.body_weather_bytes.clear();
     return true;
 } catch (const std::exception &e) { error=e.what(); return false; }
@@ -694,7 +694,7 @@ bool GroupWorld::stage_water_state(swe::DynamicWaterState state,double absence) 
         current->macro=entry.macro;
         opening=current;
     }
-    auto candidate=std::make_shared<swe::DynamicWaterRuntime>(opening,entry.hydro,w.body_weather,entry.terrain_version,0,weather.calendar());
+    auto candidate=std::make_shared<swe::DynamicWaterRuntime>(opening,entry.hydro,w.body_weather,entry.terrain_version,0,weather.calendar(),water_preparer());
     candidate->set_steady_cache(dynamic_steady_enabled,entry.hydro_version);
     const bool follow=state.follow;
     if (!candidate->resume_macro(std::move(state),water_identity(w,id),absence,dynamic_window,
@@ -821,7 +821,7 @@ bool GroupWorld::relocate_dynamic_water_center(double x, double z, bool keep_vie
         if (!snapshot || std::abs(snapshot->calendar_day-clock->get_calendar_day()) > 1.e-10)
             throw std::invalid_argument("动态水开局与世界时钟不一致");
         dynamic_water = std::make_shared<swe::DynamicWaterRuntime>(snapshot,it->second.hydro,
-                watershed_runtime->body_weather,it->second.terrain_version,0,weather.calendar());
+                watershed_runtime->body_weather,it->second.terrain_version,0,weather.calendar(),water_preparer());
         dynamic_island = id;
         dynamic_water->set_steady_cache(dynamic_steady_enabled,it->second.hydro_version);
         dynamic_water->set_target_rate(clock->get_target_rate());
@@ -884,10 +884,6 @@ void GroupWorld::_physics_process(double /*delta*/) {
         if (accepted < 0.0 || (accepted > 0.0 && !clock->advance_external(accepted,rate))) return;
         dynamic_frame = fresh;
         refresh_dynamic_water_view(*works);
-    } else if (dynamic_frame && focus.is_finite() && dynamic_draw.water) {
-        const int rx=int(std::llround((double(focus.x)-dynamic_frame->grid.west_m)/4.));
-        const int rz=int(std::llround((double(focus.z)-dynamic_frame->grid.north_m)/4.));
-        if (rx!=dynamic_draw.ring_x || rz!=dynamic_draw.ring_z) refresh_dynamic_water_view(*works);
     }
     follow_water_focus(false);
     if (target > 0.0) dynamic_water->request_advance_wall_dt(wall);
@@ -998,6 +994,16 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["wet_shore_wet_cells"]=wet_revision ? dynamic_frame->shore.wet_cells : 0;
     d["wet_shore_receding_cells"]=wet_revision ? dynamic_frame->shore.receding_cells : 0;
     d["wet_shore_compute_ms"]=wet_revision ? dynamic_frame->shore.compute_ms : 0.;
+    d["water_render_ms"]=water_view_ms;
+    d["water_render_peak_ms"]=water_view_peak_ms;
+    d["water_peak_when"]=water_peak_when;
+    d["water_peak_bed_ms"]=water_peak_bed_ms;
+    d["water_peak_flight_ms"]=water_peak_flight_ms;
+    d["water_peak_shore_ms"]=water_peak_shore_ms;
+    d["water_peak_profile_ms"]=water_peak_profile_ms;
+    d["water_bed_ms"]=water_bed_ms;
+    d["water_profiles_ms"]=water_profiles_ms;
+    d["water_flight_ms"]=waterfall_update_ms;
     d["wet_shore_upload_ms"]=wet_upload_ms;
     d["wet_shore_max_upload_ms"]=wet_max_upload_ms;
     d["dynamic_wet_rect"]=wet_rect;

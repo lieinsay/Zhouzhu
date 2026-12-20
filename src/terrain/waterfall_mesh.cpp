@@ -114,15 +114,13 @@ bool MistBuildParams::accepts(const FreeFallStream &f) const {
 }
 
 namespace {
-// 湿格心、桥端、圆弧和抛物线相切。破碎后按二次阻力的距离解积分，
-// d(v²)/dy = 2g(1-v²/vt²)，时间积分在 v0 高于终端速度时同样连续。
+// 未接管的解析断面对照也直接从湿边出射。曲率来自重力和速度，
+// 离床后才施加阻力。实景在途水逐组读取 FlightPacket。
 struct Trajectory {
     struct Sample { double out,down,pn,py,speed,time; };
     Breakup breakup;
-    double height,v0,bridge_out,bridge_drop,radius,arc_drop,arc_out,arc_time,vx,vy,drag;
-    double slope,terminal,onset_time;
-    std::array<double,3> turns{};
-    static constexpr double diagonal=.7071067811865475;
+    double height,v0,vx,vy,drag,terminal,onset_time,half_limit;
+    std::array<double,8> turns{};
 
     Trajectory(const Waterfall &f,const StreamLipPoint &p,const Breakup &scale,bool sample_turns=false) : breakup(scale) {
         height=fall_height(f);
@@ -130,32 +128,22 @@ struct Trajectory {
         const bool vertical=f.kind==StreamKind::CircularJet && !f.nx && !f.nz;
         double reach=f.max_reach_m>0 ? f.max_reach_m : 1.e9;
         if (p.max_reach_m>0) reach=std::min(reach,p.max_reach_m);
-        const bool fine=f.measured && !f.lip.empty() && f.kind!=StreamKind::CircularJet;
-        bridge_out=fine ? 1.15 : (!f.measured && f.kind==StreamKind::CliffMouth ? .30 : 0.);
-        bridge_out=std::min(bridge_out,std::max(0.,reach*.45));
-        bridge_drop=std::min({.04,bridge_out*.14,height*.10});
-        slope=bridge_out>0. ? std::clamp(p.slope,-.25,.25) : 0.;
-        const double remaining=reach-bridge_out;
-        radius=vertical ? 0. : std::min({.85,(height-bridge_drop)*.6,remaining*.55});
-        const double half=f.kind==StreamKind::CircularJet ? 0. : .5*std::min(p.depth_m,1.9*radius);
-        arc_drop=radius*(1.-diagonal);
-        arc_out=radius*diagonal;
-        vx=vertical ? 0. : std::sqrt(.5*v0*v0+gravity*arc_drop);
-        vy=vertical ? v0 : vx;
-        arc_time=.5*pi*radius/(v0+std::hypot(vx,vy));
-        drag=vertical ? 1. : std::min(2.4,(remaining-half-arc_out)/vx);
+        vx=vertical ? 0. : v0;
+        vy=vertical ? v0 : 0.;
+        half_limit=std::min(.4*reach,.5*p.depth_m);
+        drag=vertical ? 1. : std::min(2.4,(reach-half_limit)/vx);
         terminal=12.+6.*scale.thickness_m/(.35+scale.thickness_m);
         onset_time=at(breakup.onset_m).time;
-        // 45° 到近垂直也按法线角等分。每列只求一次，前后壳共用。
-        if (sample_turns && radius>0.) {
+        if (sample_turns && vx>0.) {
             const double limit=.9*height*breakup.end_fraction;
             const auto last=at(limit);
             const double end=std::min(std::atan2(last.pn,last.py),.46*pi);
-            double lo=bridge_drop+arc_drop;
-            for (int i=0;i<3;++i) {
-                const double ratio=std::tan(.25*pi+(end-.25*pi)*(i+1)/3.);
+            double lo=0.;
+            for (int i=0;i<8;++i) {
+                const double ratio=std::tan(i<5 ? std::min(end*.625,pi*.25)*(i+1)/5. :
+                    std::min(end*.625,pi*.25)+(end-std::min(end*.625,pi*.25))*(i-4)/3.);
                 double hi=limit;
-                for (int k=0;k<24;++k) {
+                for (int k=0;k<32;++k) {
                     const double mid=(lo+hi)*.5;
                     const auto s=at(mid);
                     if (s.pn<ratio*s.py) lo=mid; else hi=mid;
@@ -166,18 +154,8 @@ struct Trajectory {
     }
 
     Sample at(double down,bool mist=false) const {
-        if (down<bridge_drop) {
-            const double py=1./std::hypot(1.,slope);
-            return {bridge_out*down/bridge_drop,down,-slope*py,py,v0,0.};
-        }
-        const double fall=down-bridge_drop;
-        if (fall<arc_drop) {
-            const double py=1.-fall/radius,pn=std::sqrt(std::max(0.,1.-py*py));
-            const double time=arc_time*(std::asin(pn)/(.25*pi));
-            return {bridge_out+radius*pn,down,pn,py,std::sqrt(v0*v0+2.*gravity*fall),time};
-        }
         const double air=std::max(0.,down-breakup.onset_m);
-        const double initial=std::sqrt(vy*vy+2.*gravity*std::max(0.,fall-arc_drop-air));
+        const double initial=std::sqrt(vy*vy+2.*gravity*std::max(0.,down-air));
         const double vt=mist ? 5.+(terminal-12.)*2./3. : terminal;
         const double dy=air>0. ? std::sqrt(vt*vt+(initial*initial-vt*vt)*std::exp(-2.*gravity*air/(vt*vt))) : initial;
         const double t0=(initial-vy)/gravity;
@@ -185,7 +163,7 @@ struct Trajectory {
         const double launch=vx*std::exp(-t0/drag);
         const double tau=std::min(drag,mist ? .55 : 1.25);
         const double dx=launch*std::exp(-t1/tau),v=std::hypot(dx,dy);
-        return {bridge_out+arc_out+(vx-launch)*drag+(launch-dx)*tau,down,dy/v,dx/v,v,arc_time+t0+t1};
+        return {(vx-launch)*drag+(launch-dx)*tau,down,dy/v,dx/v,v,t0+t1};
     }
 
     // 卷吸前两相共用同一条水平轨迹、同一阵风；下方雾滴的垂降时间单独积分。
@@ -198,19 +176,11 @@ struct Trajectory {
 
     Sample row(int i,int rows,double extent) const {
         if (i==rows) return at(extent);
-        if (bridge_out>0.) {
-            if (!i) return at(0.);
-            --i; --rows;
-        }
-        const int arc=radius>0 ? std::clamp(rows-6,4,6) : 0;
-        if (i<=arc) return at(bridge_drop+radius*(1.-std::cos(.25*pi*i/std::max(1,arc))));
-        i-=arc; rows-=arc;
-        double lo=bridge_drop+arc_drop;
-        if (arc) {
-            if (i<=3) return at(turns[i-1]);
-            lo=turns[2];
-            i-=3; rows-=3;
-        }
+        if (!i) return at(0.);
+        const int bend=vx>0. ? std::min(rows-1,8) : 0;
+        if (i<=bend) return at(turns[(i*8-1)/bend]);
+        const double lo=bend ? turns.back() : 0.;
+        i-=bend; rows-=bend;
         const double t=double(i)/rows;
         const double tail=extent;
         return at(lo+(std::max(lo,tail)-lo)*t*t);
@@ -920,7 +890,7 @@ std::vector<Share> allocate(const std::vector<Waterfall> &falls,const MistBuildP
         if (tube ? !(f.radius_m>0.) : f.lip.empty() && !(f.width>0.)) continue;
         if (!f.flight.visible() || (!mist && f.flight.tracked && f.flight.core==0.)) continue;
         if (mist && !mist->accepts(f)) continue;
-        // 两段宽的开链也要保住桥、四段圆弧、三段转向与末段。底封口两面。
+        // 两段宽的开链也要保住八段重力转向和末段。底封口两面。
         const int minimum=mist ? (f.closed_loop ? 6 : 2) : tube ? 32 : f.closed_loop ? 114 : 74;
         if (minimum>left) continue;
         double weight=std::max(.1,tube ? 2.*f.radius_m : f.width)*fall_height(f);
@@ -1031,7 +1001,7 @@ std::vector<Column> section(const Waterfall &f,int count,const Breakup &breakup,
         // 开链两翼共用前后壳尖点，原始湿格的 depth_m 留在发布快照内。
         const double edge=f.closed_loop && lip.size()>=3 ? 1. : std::min({1.,6.*u,6.*(1.-u)});
         const Trajectory path(f,p,breakup,liquid);
-        const double thickness=tube ? 2.*f.radius_m : std::min(p.depth_m,1.9*path.radius)*edge;
+        const double thickness=tube ? 2.*f.radius_m : std::min(p.depth_m,2.*path.half_limit)*edge;
         cols.push_back({p,arc,thickness,path});
     }
     return cols;

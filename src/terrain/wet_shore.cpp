@@ -13,25 +13,19 @@ double smooth(double t) { return t*t*(3.-2.*t); }
 uint8_t encode(double x) { return uint8_t(255.*x+.5); }
 } // namespace
 
-void WetShore::update(const DynamicWaterSnapshot &s,const WetShore *old,double dt,
-                      const std::vector<DynamicBedSample> &sites) {
-    const auto start=std::chrono::steady_clock::now();
-    constexpr int n=side*side;
-    if (old==this || !(dt>=0 && std::isfinite(dt)) || s.grid.columns!=side || s.grid.rows!=side ||
-        s.grid.cell_m!=cell_m || s.depth_m.size()!=n || s.bed_y.size()!=n || s.land.size()!=n || sites.size()!=n ||
-        (!s.natural_bed_y.empty() && s.natural_bed_y.size()!=n))
-        throw std::invalid_argument("invalid wet shore frame");
-    west=s.grid.west_m;
-    north=s.grid.north_m;
-    wet_cells=receding_cells=0;
-    target.resize(n);
-    moisture.resize(n);
-    rg.resize(2*n);
+uint8_t WetShore::mask(const DynamicBedSample &site) {
+    const auto &b=site.blocked;
+    return uint8_t(int(b.west)+2*int(b.east)+4*int(b.north)+8*int(b.south));
+}
 
+void WetShore::spread(const DynamicWaterSnapshot &s,const std::vector<uint8_t> &barriers,
+                      std::vector<float> &target) {
+    const int width=s.grid.columns,n=width*s.grid.rows;
+    target.resize(n);
     // 满湿表层的参考厚度取 1 cm，毫米薄膜同样参与。先传播归一化余量，
     // 最后统一作平滑映射。只走共享边，不能斜穿两处障碍物的角点。
     const auto permeable=[&](int i) {
-        return s.land[i] && (s.natural_bed_y.empty() || s.bed_y[i]<=s.natural_bed_y[i]);
+        return s.land[i] && barriers[i]!=15;
     };
     const auto direct=[&](int i) {return float(std::min(1.,s.depth_m[i]/film_m));};
     std::vector<int> queue;
@@ -58,12 +52,32 @@ void WetShore::update(const DynamicWaterSnapshot &s,const WetShore *old,double d
             target[j]=incoming;
             if (incoming>cost+1.e-6) queue.push_back(j);
         };
-        const auto &b=sites[i].blocked;
-        if (i%side>0 && !b.west && !sites[i-1].blocked.east) offer(i-1);
-        if (i%side+1<side && !b.east && !sites[i+1].blocked.west) offer(i+1);
-        if (i>=side && !b.north && !sites[i-side].blocked.south) offer(i-side);
-        if (i<n-side && !b.south && !sites[i+side].blocked.north) offer(i+side);
+        const auto b=barriers[i];
+        if (i%width>0 && !(b&1) && !(barriers[i-1]&2)) offer(i-1);
+        if (i%width+1<width && !(b&2) && !(barriers[i+1]&1)) offer(i+1);
+        if (i>=width && !(b&4) && !(barriers[i-width]&8)) offer(i-width);
+        if (i<n-width && !(b&8) && !(barriers[i+width]&4)) offer(i+width);
     }
+}
+
+void WetShore::update(const DynamicWaterSnapshot &s,const WetShore *old,double dt,
+                      const std::vector<DynamicBedSample> &sites) {
+    const auto start=std::chrono::steady_clock::now();
+    constexpr int n=side*side;
+    if (old==this || !(dt>=0 && std::isfinite(dt)) || s.grid.columns!=side || s.grid.rows!=side ||
+        s.grid.cell_m!=cell_m || s.depth_m.size()!=n || s.bed_y.size()!=n || s.land.size()!=n || sites.size()!=n ||
+        (!s.natural_bed_y.empty() && s.natural_bed_y.size()!=n))
+        throw std::invalid_argument("invalid wet shore frame");
+    west=s.grid.west_m;
+    north=s.grid.north_m;
+    wet_cells=receding_cells=0;
+    moisture.resize(n);
+    rg.resize(2*n);
+
+    barrier.resize(n);
+    for (int i=0;i<n;++i)
+        barrier[i]=!s.natural_bed_y.empty() && s.bed_y[i]>s.natural_bed_y[i] ? 15 : mask(sites[i]);
+    spread(s,barrier,target);
 
     // 以下标平移保留重叠格。风干使用接受的物理秒数，不受后台弛豫、墙钟或帧率影响。
     const bool overlap=old && old->moisture.size()==n &&

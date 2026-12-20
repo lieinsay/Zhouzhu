@@ -989,6 +989,8 @@ JobPool::Work GroupWorld::river_job(const RiverChunkKey &p_key,const IslandBodyW
             out->body_normals.resize(count);
             out->body_tangents.resize(4*count);
             out->body_water.resize(4*count);
+            out->body_profile.resize(4*count);
+            auto *profile=out->body_profile.ptrw();
             auto *positions=out->body_vertices.ptrw(), *normals=out->body_normals.ptrw();
             auto *tangents=out->body_tangents.ptrw(), *water=out->body_water.ptrw();
             for (int64_t i=0;i<count;++i) {
@@ -1000,6 +1002,8 @@ JobPool::Work GroupWorld::river_job(const RiverChunkKey &p_key,const IslandBodyW
                 tangents[4*i+2]=0.f; tangents[4*i+3]=1.f;
                 water[4*i]=p.vx; water[4*i+1]=p.vz;
                 water[4*i+2]=p.lake_blend; water[4*i+3]=p.depth;
+                profile[4*i]=float(p.island); profile[4*i+1]=float(p.lake);
+                profile[4*i+2]=float(p.reach); profile[4*i+3]=p.station;
             }
             out->body_indices=int32s(body->indices);
             out->island_body_mesh=std::move(body);
@@ -1163,8 +1167,10 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
         arrays[Mesh::ARRAY_NORMAL]=m.body_normals;
         arrays[Mesh::ARRAY_TANGENT]=m.body_tangents;
         arrays[Mesh::ARRAY_CUSTOM0]=m.body_water;
+        arrays[Mesh::ARRAY_CUSTOM1]=m.body_profile;
         arrays[Mesh::ARRAY_INDEX]=m.body_indices;
-        const uint64_t format=uint64_t(Mesh::ARRAY_CUSTOM_RGBA_FLOAT)<<Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT;
+        const uint64_t format=(uint64_t(Mesh::ARRAY_CUSTOM_RGBA_FLOAT)<<Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT) |
+                              (uint64_t(Mesh::ARRAY_CUSTOM_RGBA_FLOAT)<<Mesh::ARRAY_FORMAT_CUSTOM1_SHIFT);
         mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES,arrays,Array(),Dictionary(),BitField<Mesh::ArrayFormat>(format));
         mesh->surface_set_material(mesh->get_surface_count()-1,
                 m.body_lod==2 && far_water_material.is_valid() ? far_water_material : body_water_material);

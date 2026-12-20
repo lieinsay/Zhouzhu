@@ -1,108 +1,91 @@
-// UV 为横向弧长和垂降（米），UV2 为实测壳厚和液核结束距离份额。
-// CUSTOM0.y 在起裂、溃散、尾丝终点分别为 0.25、0.75、1。
+// UV 是横向米数（大滴为归一化侧距）与在途年龄。UV2 为 k、竖向速度。
+// CUSTOM0 与贴床淡水共用水平速度、负卷气率和光学厚度，CUSTOM1 为层、质量份额、密度和有效位。
 shader_type spatial;
-render_mode blend_mix, cull_back, depth_draw_never, specular_schlick_ggx;
+render_mode blend_mix, cull_disabled, depth_draw_never, specular_schlick_ggx;
 
 #include "res://shaders/planet_curve.gdshaderinc"
 #include "res://shaders/weather.gdshaderinc"
+#include "res://shaders/shore_contact.gdshaderinc"
 #define ISLAND_FRESHWATER
 #include "res://shaders/water_optics.gdshaderinc"
 
-varying vec3 sheet;
-varying float world_scale;
-varying float wing;
-varying vec2 lip_world;
-varying vec2 across;
+uniform vec3 ice_color : source_color = vec3(0.80, 0.87, 0.92);
+uniform float ice_small_depth = 1.2;
+varying float v_ice;
+varying vec3 v_flat;
+varying vec4 v_column;
+varying vec4 v_group;
 
 void vertex() {
-	sheet = vec3(sin(3.14159265 * CUSTOM0.x), CUSTOM0.yz);
-	wing = UV2.x <= 1e-6 && abs(sheet.x) < 0.001 ? 1.0 : 0.0;
-	VERTEX.y += CUSTOM0.w * (1.0 - smoothstep(0.0, 0.55, CUSTOM0.y));
-	vec3 p = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	lip_world = p.xz;
-	across = (mat3(MODEL_MATRIX) * TANGENT).xz;
-	world_scale = max(abs(p.x), max(abs(p.y), abs(p.z)));
-	VERTEX += planet_visual(p) - p;
-	NORMAL = planet_visual_normal(p, NORMAL);
-	TANGENT = planet_visual_normal(p, TANGENT);
-	BINORMAL = planet_visual_normal(p, BINORMAL);
+    v_flat = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+    v_column = CUSTOM0;
+    v_group = CUSTOM1;
+    v_ice = freshwater_ice(v_column, v_flat.y, ice_small_depth);
+    VERTEX += planet_visual(v_flat) - v_flat;
+    NORMAL = planet_visual_normal(v_flat, NORMAL);
+    TANGENT = planet_visual_normal(v_flat, TANGENT);
+    BINORMAL = planet_visual_normal(v_flat, BINORMAL);
+    if (v_group.w == 0.0) VERTEX = vec3(0.0);
 }
 
 void fragment() {
-	if (sheet.z <= 0.0) discard;
-	float vertical;
-	float gap = water_scene_gap(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, vertical);
-	float contact = water_contact_visibility(gap, world_scale, VERTEX);
-	if (contact <= 0.0) discard;
-	float fall_m = UV.y;
-	float broken = smoothstep(0.25, 0.75, sheet.y);
-	float thickness = max(0.0, UV2.x);
-	float surge = sheet.z / (1.0 + sheet.z);
-	float back = smoothstep(0.0, 0.65, -sheet.x);
-
-	// 桥面在世界空间与河面同相。过唇后转入沿弧长、流向展开的切平面，
-	// 用飞行时间拉长纵向波长，液丝段收敛到终端速度。
-	float v0 = 1.0 + 2.5 * surge;
-	float seconds = (sqrt(v0*v0 + 19.62*fall_m) - v0) / 9.81;
-	seconds = max(seconds, fall_m / 15.0);
-	float travel_m = v0 * seconds;
-	vec2 u = across / max(length(across), 0.001);
-	vec2 v = vec2(u.y, -u.x);
-	mat2 basis = mat2(u, v);
-	float roll = smoothstep(0.04, 1.4, fall_m);
-	vec2 flow_p = vec2(UV.x, travel_m);
-	vec2 world_warp = vec2(wx_value(lip_world * 0.74), wx_value(lip_world * 0.62 + vec2(24.0,7.0))) - 0.5;
-	vec2 drift = v * v0 + 0.03 * wx_wind.xy;
-	vec2 axis = vec2(0.91, 0.41461);
-	float a = fract(water_time * 0.5);
-	float b = fract(a + 0.5);
-	float phase = abs(2.0 * a - 1.0);
-	vec2 width_lip = fwidth(lip_world);
-	vec2 width_flow = fwidth(flow_p);
-	vec2 ripples = vec2(0.0);
-	// 只混合梯度，避免直接插值大世界与局部 UV 造成频率突变。
-	if (roll < 1.0) {
-		float pixel = max(width_lip.x, width_lip.y);
-		vec2 p = lip_world + world_warp * 0.38;
-		vec2 ra = wind_waves(p - 2.0 * a * drift, axis, pixel);
-		vec2 rb = wind_waves(p - 2.0 * b * drift, axis, pixel);
-		ripples = mix(ra, rb, phase) * basis;
-	}
-	if (roll > 0.0) {
-		float pixel = max(width_flow.x, width_flow.y);
-		vec2 ra = wind_waves(flow_p - vec2(0.0, 2.0 * a * v0), axis, pixel);
-		vec2 rb = wind_waves(flow_p - vec2(0.0, 2.0 * b * v0), axis, pixel);
-		ripples = mix(ripples, mix(ra, rb, phase), roll);
-	}
-
-	float travel = seconds - water_time;
-	float broad = wx_value(vec2(UV.x * 0.46, travel * 1.23));
-	vec2 strand_uv = vec2(UV.x * 2.35 + 0.55 * broad, travel * 3.45 + 17.0);
-	vec2 size_uv = fwidth(strand_uv);
-	float resolved = 1.0 - smoothstep(0.24, 0.87, max(size_uv.x, size_uv.y));
-	float strands = mix(0.5, wx_value(strand_uv), resolved);
-	float silk = smoothstep(0.23, 0.79, mix(broad, strands, 0.62));
-	vec2 fibers = vec2(0.30 * (strands - 0.5), 0.066 * (broad - 0.5));
-	NORMAL_MAP = water_finite_ripple(mix(ripples, fibers, broken), max(thickness, 0.32 * broken));
-	float aeration = broken * mix(0.49, 0.88 + 0.09 * surge, silk);
-	float froth = smoothstep(0.0, 0.48, aeration);
-	vec3 n = normalize(NORMAL);
-	float rough = 0.225;
-	float spec = 0.36;
-	float bend = min(0.012, 0.18 * thickness / max(1.0, -VERTEX.z));
-	vec2 refr_offset = (n.xy + fibers) * bend * smoothstep(0.04, 0.38, fall_m) * (1.0 - broken);
-	vec3 albedo, emission;
-	float opacity;
-	water_optics_shade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, n, VIEW,
-		gap, thickness, true, refr_offset, aeration, 0.0, rough, spec, albedo, emission, opacity);
-	ALBEDO = albedo * mix(1.0, 0.78, back);
-	EMISSION = emission;
-	ROUGHNESS = mix(rough, 0.89, froth);
-	SPECULAR = mix(spec, 0.022, froth);
-	float edge = smoothstep(0.68 - broken * 0.42 + 0.21 * silk, 1.0, wing);
-	float torn = smoothstep(0.10, 0.44, silk + 0.17 * broad);
-	float coverage = contact * smoothstep(0.0, 0.08, sheet.z) * (1.0 - edge);
-	coverage *= mix(1.0, torn, broken * resolved);
-	coverage *= 1.0 - smoothstep(0.60 + 0.15 * silk, 1.0, sheet.y);
-	ALPHA = opacity * coverage;
+    if (v_group.w < 0.5 || v_group.y <= 0.0) discard;
+    float vertical;
+    float gap = water_scene_gap(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, vertical);
+    float scale = max(abs(v_flat.x), max(abs(v_flat.y), abs(v_flat.z)));
+    float contact = water_contact_visibility(gap, scale, VERTEX);
+    if (contact <= 0.0) discard;
+    float speed = length(vec3(v_column.xy, UV2.y));
+    float age = UV.y;
+    float height = max(0.0, -UV2.y * age * 0.5);
+    float clock_s = age - water_time;
+    float broken = 1.0 - v_group.y;
+    bool drops = v_group.x > 1.5;
+    float lateral = drops ? UV.x * v_column.w : UV.x;
+    // 以年龄为纵向坐标，等时纹理随真实速度拉长。世界相位只在离床之后过渡。
+    float roll = drops ? 1.0 : smoothstep(0.0, max(0.05, v_column.w), height);
+    vec2 path = vec2(lateral, clock_s);
+    float coarse = wx_value(path * vec2(1.7, 2.3));
+    vec2 streak = path * vec2(6.3, 5.1) + vec2(0.55 * coarse, 0.0);
+    vec2 pixel_size = fwidth(streak);
+    float detail = 1.0 - smoothstep(0.25, 0.85, max(pixel_size.x, pixel_size.y));
+    float filament = mix(coarse, wx_value(streak), 0.78 * detail);
+    vec2 waves = vec2(0.0);
+    float motion = 1.0;
+    vec2 dp = fwidth(v_flat.xz);
+    if (roll < 1.0) {
+        waves = freshwater_waves(v_flat.xz, v_column.xy, max(dp.x, dp.y), motion);
+    }
+    float depth = mix(min(v_column.w, vertical), v_column.w, roll);
+    float shallow = mix(freshwater_edge(v_flat.xz, depth, max(dp.x, dp.y)), 1.0, roll);
+    float ice = v_ice * (1.0 - roll);
+    vec2 ripples = waves * mix(0.38, 1.0, motion) * shallow * (1.0 - ice);
+    vec2 fibers = vec2(0.18 * (filament - 0.5), 0.09 * (coarse - 0.5));
+    NORMAL_MAP = water_finite_ripple(mix(ripples, fibers, roll), max(depth, roll * 0.12));
+    float air = drops ? 0.0 : freshwater_air(v_flat.xz, v_column.xy, -v_column.z, UV2.x);
+    air = mix(air, mix(0.38, 0.92, filament), drops ? 1.0 : roll * broken);
+    float rough = 0.16 + 0.065 * motion + 0.055 * (1.0 - shallow);
+    float spec = 0.36;
+    vec3 n = normalize(NORMAL);
+    vec2 refract_uv = (n.xy + fibers) * min(0.012, 0.18 * depth / max(1.0, -VERTEX.z)) * roll;
+    vec3 albedo;
+    vec3 emission;
+    float opacity;
+    water_optics_shade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, n, VIEW,
+        gap, depth, true, refract_uv, air, 0.0, rough, spec, albedo, emission, opacity);
+    float coverage = contact * shallow;
+    if (drops) {
+        float edge = 1.0 - smoothstep(0.45, 1.0, abs(UV.x));
+        float clumps = smoothstep(0.42, 0.76, filament + 0.12 * coarse);
+        float optical = 1.0 - exp(-500.0 * v_group.z * v_column.w);
+        coverage *= edge * optical * mix(0.16, 1.0, clumps) * smoothstep(0.0, 1.5, speed);
+    } else {
+        float tear = smoothstep(0.16, 0.65, filament);
+        coverage *= sqrt(v_group.y) * mix(1.0, tear, broken * roll);
+    }
+    ALBEDO = mix(albedo, ice_color, ice);
+    EMISSION = emission * (1.0 - ice);
+    ALPHA = mix(opacity, 1.0, ice) * coverage;
+    ROUGHNESS = mix(rough, 0.3, ice);
+    SPECULAR = spec;
 }

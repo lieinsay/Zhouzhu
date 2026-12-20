@@ -25,11 +25,12 @@ uniform vec3 bare_wood : source_color = vec3(0.37, 0.32, 0.27);
 uniform vec3 spring_leaf : source_color = vec3(0.40, 0.58, 0.24);
 uniform vec3 snow_color : source_color = vec3(0.93, 0.95, 0.98);
 // 线性数据，格心在半个纹素处。R 保留退水湿痕，G 仅跟随当前水柱。
+#include "res://shaders/water_coverage.gdshaderinc"
 uniform sampler2D dynamic_wet_shore : filter_linear, repeat_disable;
 uniform vec4 dynamic_wet_rect = vec4(0.0, 0.0, -1.0, -1.0);
 uniform int spray_zone_count = 0;
-uniform vec4 spray_zone_a[8]; // 世界翻唇中心、影响半径
-uniform vec4 spray_zone_b[8]; // 水平外法向 xz、底端 y、湿润度
+uniform vec4 spray_zone_a[8]; // 群内的真实雾团或碰壁位置、作用半径
+uniform vec4 spray_zone_b[8]; // 来自湿壁记忆或在途雾量的强度
 
 varying vec3 v_world;
 varying vec3 v_group; // 这一群的平面坐标（碎斑按它取：邻群摆了刚体变换，换锚前后花样不变）
@@ -115,27 +116,23 @@ void vertex() {
 
 float cliff_spray(vec3 up) {
 	float wet = 0.0;
-	vec3 world_up = transpose(mat3(wx_group_inv)) * up;
 	for (int i = 0; i < spray_zone_count; ++i) {
-		vec4 lip = spray_zone_a[i];
-		vec4 axis = spray_zone_b[i];
-		float down = lip.y - v_world.y;
-		float above = v_world.y - axis.y;
-		if (down <= -4.0 || above <= 0.0) continue;
-		float radius = lip.w;
-		vec2 wind = wx_wind.xy / max(1.0, length(wx_wind.xy) / 8.0);
-		vec2 to_axis = lip.xz - v_world.xz + wind * min(0.035 * radius, max(0.0, down) * 0.004);
-		float d2 = dot(to_axis, to_axis);
-		if (d2 >= radius * radius) continue;
-		// 水柱离唇稍向外抛。只有同侧且朝向水柱的坡面和崖壁能收到水雾。
-		vec2 to_spray = to_axis + axis.xz * min(3.0, 0.25 * radius);
-		float outward = dot(world_up.xz, axis.xz);
-		float facing = dot(world_up.xz, to_spray) / max(length(to_spray), 0.1);
-		float side = smoothstep(0.0, 0.42, outward) * smoothstep(0.0, 0.36, facing);
-		float band = smoothstep(-4.0, 0.5, down) * smoothstep(0.0, min(8.0, radius), above);
-		wet = max(wet, axis.w * side * band * (1.0 - smoothstep(0.015, 1.0, d2 / (radius * radius))));
-	}
-	return wet;
+        vec4 site = spray_zone_a[i];
+        vec3 delta = v_group - site.xyz;
+        // wet_wall 按水平控制体存储。带高度的撞击和雾团只润湿真正触及的岩面。
+        if (site.y == 0.0) delta.y = 0.0;
+        float radial = 1.0 - smoothstep(0.05, 1.0, dot(delta, delta) / max(0.001, site.w * site.w));
+        wet = max(wet, spray_zone_b[i].x * radial);
+    }
+    vec2 span = dynamic_wet_rect.zw - dynamic_wet_rect.xy;
+    if (span.x > 0.0) {
+        vec2 radial = v_group.xz - 0.5 * (dynamic_wet_rect.xy + dynamic_wet_rect.zw);
+        vec2 uv = radial / 832.0 + 0.5;
+        float fade = 1.0 - smoothstep(366.0, 400.0, length(radial));
+        wet = max(wet, fade * water_bank(uv).a);
+    }
+    wet *= 1.0 - smoothstep(0.58, 0.98, up.y);
+    return wet;
 }
 
 void fragment() {
@@ -182,12 +179,16 @@ void fragment() {
 			contact += 0.04 * span * shore_contact_noise(v_world.xz, max(shore_pixel.x, shore_pixel.y));
 		}
 		wet_bank = smoothstep(-0.45, -0.15, contact);
-		vec2 inside = min(p - dynamic_wet_rect.xy, dynamic_wet_rect.zw - p);
-		float margin = min(inside.x, inside.y);
-		if (margin > 0.0) {
-			vec2 uv = (p - dynamic_wet_rect.xy) / (dynamic_wet_rect.zw - dynamic_wet_rect.xy);
-			vec2 shore = textureLod(dynamic_wet_shore, uv, 0.0).rg;
-			float blend = smoothstep(0.0, 32.0, margin);
+		vec2 wet_center = 0.5 * (dynamic_wet_rect.xy + dynamic_wet_rect.zw);
+        float radius = distance(p, wet_center);
+        if (dynamic_wet_rect.z > dynamic_wet_rect.x && radius < 400.0) {
+            vec3 shore = water_bank((p - wet_center) / 832.0 + 0.5).rgb;
+            float blend = shore.b * (1.0 - smoothstep(366.0, 400.0, radius));
+            if (radius < 256.0) {
+                vec2 uv = (p - dynamic_wet_rect.xy) / (dynamic_wet_rect.zw - dynamic_wet_rect.xy);
+                vec2 detail_rg = textureLod(dynamic_wet_shore, uv, 0.0).rg;
+                shore.rg = mix(shore.rg, detail_rg, 1.0 - smoothstep(224.0, 256.0, radius));
+            }
 			// 在干湿过渡中保留细砾噪声，纯干、满湿两端不受扰动。
 			float detail = 0.16 * shore.r * (1.0 - shore.r);
 			float bank = shore.r + detail * shore_contact_noise(v_world.xz, max(shore_pixel.x, shore_pixel.y));

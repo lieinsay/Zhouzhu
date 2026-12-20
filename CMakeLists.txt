@@ -221,12 +221,14 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/dynamic_water_runtime.h
     src/terrain/dynamic_water_runtime.cpp
     src/terrain/dynamic_water_mesh.h
+    src/terrain/water_render_frame.h
     src/terrain/waterfall_mesh.h
     src/terrain/flight_water.h
     src/terrain/flight_water.cpp src/terrain/tiled_water_flight.cpp
     src/terrain/vertical_drain.cpp
     src/terrain/waterfall_mesh.cpp
     src/terrain/dynamic_water_mesh.cpp
+    src/terrain/water_render_frame.cpp
     src/terrain/water_works.h
     src/terrain/water_works.cpp
     src/terrain/finite_grid_faces.h
@@ -313,6 +315,7 @@ set(ZHOUZHU_TERRAIN_KERNELS
     src/terrain/waterfall_mesh.cpp
     src/terrain/dynamic_water_runtime.cpp
     src/terrain/dynamic_water_mesh.cpp
+    src/terrain/water_render_frame.cpp
     src/terrain/water_works.cpp
     src/terrain/island_bed_sampler.cpp
     src/terrain/hydraulic_table.cpp src/terrain/macro_water.cpp

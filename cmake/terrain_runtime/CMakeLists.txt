@@ -1,7 +1,7 @@
 if(MSVC)
     set(CMAKE_CXX_FLAGS_DEBUG "/Zi /O2 /Ob2")
 endif()
-# 在途水和竖孔与贴床水同属 ZHOUZHU_TERRAIN_KERNELS，扩展、基准和核心测试共用对象。
+# 在途水、竖孔和统一渲染快照与贴床水共用同一份优化对象。
 list(APPEND ZHOUZHU_TERRAIN_KERNELS ${ZHOUZHU_FLIGHT_KERNELS} ${ZHOUZHU_MACRO_GEOLOGY})
 list(TRANSFORM ZHOUZHU_TERRAIN_KERNELS PREPEND "${PROJECT_SOURCE_DIR}/")
 add_library(zhouzhu_terrain_runtime OBJECT ${ZHOUZHU_TERRAIN_KERNELS})
@@ -12,7 +12,7 @@ if(MSVC)
     target_compile_options(zhouzhu_terrain_runtime PRIVATE /utf-8 /fp:precise)
 endif()
 
-# 主线程逐帧核对已接受的水力断面和动态水柱。仅快照适配文件与数值核共用
+# 工作线程打包已接受的水面与自由水，主线程上传。仅快照适配文件与数值核共用
 # 本目录的 Debug 优化和 PDB，Godot 依赖不传入纯算法测试和基准驱动。
 add_library(zhouzhu_water_snapshot OBJECT "${PROJECT_SOURCE_DIR}/src/world/world_dynamic_water.cpp")
 set_target_properties(zhouzhu_water_snapshot PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)

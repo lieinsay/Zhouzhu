@@ -214,10 +214,10 @@ void mouth() {
     }
     check(anchored && gap<1.e-4 && run.flux.flow_m3s==3.5 && run.landing.kind==LandingKind::CloudSea,
           "逐列对照实际贴床三角形，顶缘咬合且流量落点齐备");
-    const size_t bridge=2*(run.lip.size()-1)+3;
-    const auto &tip=mesh.positions.at(bridge);
-    check(std::abs(tip[2]-run.lip[3].z-1.15)<1.e-4 && std::abs(tip[1]-run.lip[3].y+.04)<.001 &&
-          mesh.normals.at(bridge)[1]>.999f,"精细口第二行平伸越过一米岩唇，向上法线与贴床水面衔接");
+    const size_t next_row=2*(run.lip.size()-1)+3;
+    const auto &tip=mesh.positions.at(next_row);
+    check(tip[2]>run.lip[3].z && tip[1]<run.lip[3].y && mesh.normals.at(next_row)[1]>.98f,
+          "精细口第二行沿真实出速按重力下弯，法线与湿面连续");
     check(liquid(mesh) && mesh.uv2s.at(3)[0]>mesh.uv2s.at(1)[0] && mesh.uv2s[3][0]>mesh.uv2s.at(5)[0] &&
           !mesh.uv2s[0][0] && !mesh.uv2s.at(6)[0] && mesh.uvs[6][0]==12 && mesh.uvs.back()[1]>100,
           "U 口端角收薄，中间更深，米制弧长、落距与闭合双壳有效");
@@ -430,8 +430,8 @@ void natural() {
           f.lip.front().depth_m==0 && f.lip.back().depth_m==0 && depth>0 && coast_error<1.e-4 &&
           f.flux.flow_m3s==8. && liquid(m),"窗外天然口保留沿弧岸采样的变深断面与真实流量");
     const auto &tip=m.positions.at(2*(f.lip.size()-1)+1);
-    check(std::abs(std::hypot(tip[0]-f.lip[1].x,tip[2]-f.lip[1].z)-.30)<1.e-4,
-          "天然岸线起弯前仅平伸三十厘米");
+    check(std::hypot(tip[0]-f.lip[1].x,tip[2]-f.lip[1].z)>0 && tip[1]<f.lip[1].y,
+          "天然岸线从真实出口起弯");
     std::printf("  natural_columns=%zu depth_m=%.9g coast_error_m=%.9g\n",f.lip.size(),depth,coast_error);
 }
 
@@ -519,9 +519,9 @@ void mist() {
           m.attributes.front()[3]>0,"极低预算仍给每条达标流带一个可见四边形");
     many.front().width=2.; // 另压低首条份额，核对最低细分。
     water.build(many);
-    check(liquid(water) && water.strips.at(0).vertex_count>=40 && std::abs(water.uvs.at(4)[1]-.04f)<1.e-6f &&
+    check(liquid(water) && water.strips.at(0).vertex_count>=40 && water.uvs.at(4)[1]>0 && water.uvs.at(4)[1]<water.uvs.at(8)[1] &&
           std::abs(water.uvs.at(water.strips.front().vertex_count-1)[1]-many.front().drop*many.front().liquid_end_frac)<1.e-4,
-          "最低预算仍保留首行、过唇桥、四段翻唇和物理液柱末端");
+          "最低预算仍保留首行、连续重力转向和物理液柱末端");
 }
 } // namespace water_s1a_checks
 
