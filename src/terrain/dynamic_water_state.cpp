@@ -127,6 +127,58 @@ void fold_fields(IO &io,Data &s) {
     });
 }
 
+template<class IO,class State>
+void flight_fields(IO &io,State &s) {
+    uint32_t tag=0x31463357; // W3F1
+    io(tag);
+    require(tag==0x31463357,"ZHWS flight marker");
+    auto &a=s.budget;
+    io(a.flight_m3);io(a.initial_flight_m3);io(a.dislodged_m3);io(a.landed_m3);
+    auto &f=s.flight;
+    const auto xyz=[&](auto &v){io(v.x);io(v.y);io(v.z);};
+    const auto source=[&](auto &v) {
+        io(v.id);xyz(v.point);xyz(v.velocity);io(v.width);io(v.turbulence);io(v.air);io(v.shaft);
+    };
+    const auto parcel=[&](auto &v) {
+        io(v.volume_m3);io(v.enthalpy_m3_c);io(v.sediment_m3);io(v.solutes.raw);
+    };
+    list(io,f.packets,420,[&](auto &p){
+        source(p.source);io(p.begin);io(p.end);io(p.rate);io(p.area);parcel(p.water);
+        for (auto &q:p.groups) {
+            io(q.volume);io(q.diameter);xyz(q.point);xyz(q.velocity);io(q.arrival);io(q.contact);xyz(q.normal);io(q.cell_i);io(q.cell_j);
+        }
+        io(p.k);io(p.alpha);
+    });
+    list(io,f.columns,133,[&](auto &c){
+        source(c.source);parcel(c.water);io(c.area);io(c.down_speed);io(c.original);
+    });
+    const auto map=[&](auto &m,size_t size,auto value) {
+        const auto n=io.count(m.size(),size);
+        if constexpr (IO::reading) {
+            for (uint32_t i=0;i<n;++i) {
+                FlightCell cell;
+                io(cell.first);io(cell.second);
+                auto r=m.try_emplace(cell);
+                require(r.second,"ZHWS duplicate aeration cell");
+                value(r.first->second);
+            }
+        } else for (auto &[cell,v]:m) {io(cell.first);io(cell.second);value(v);}
+    };
+    map(f.foam,24,[&](auto &q){io(q.energy);io(q.air);});
+    map(f.wet_wall,16,[&](auto &w){io(w);});
+    list(io,s.drains,200,[&](auto &d) {
+        io(d.id);io(d.x);io(d.z);io(d.bed_y);io(d.surface_y);io(d.mean_depth_m);io(d.area_m2);
+        io(d.equiv_diameter_m);io(d.submergence_ratio);io(d.regime);
+        io(d.flow_m3s);io(d.jet_speed_m_s);io(d.jet_radius_m);io(d.raw_flow_m3s);
+        io(d.head_m);io(d.effective_area_m2);io(d.back_pressure_pa);io(d.circulation);io(d.core_radius);
+        io(d.air_core);io(d.depression);io(d.stock_m3);io(d.vertical_momentum);io(d.vx);io(d.vz);io(d.ventilated);
+        const auto rim=[&](auto &r) {
+            io(r.x);io(r.z);io(r.bed_y);io(r.depth_m);io(r.nx);io(r.nz);io(r.flow);io(r.vx);io(r.vz);
+        };
+        list(io,d.wet_rim,64,rim);list(io,d.polygon,64,rim);
+    });
+}
+
 template<class IO,class Columns>
 void land_fields(IO &io,Columns &columns) {
     uint32_t tag=0x314c4f43; // COL1
@@ -279,8 +331,46 @@ void validate_water_state(const DynamicWaterState &s,const WaterIdentity &expect
         require(finite({o.flow,o.volume}) && o.flow>=0 && o.volume>=0,"ZHWS invalid rim");
         accumulate_volume(total,roundoff,o.volume);
     }
-    require(std::isfinite(a.initial_bed_delta_m3) && std::abs(total+a.retired_rim_m3-a.rim_outflow_m3)
-            <=1.e-8*std::max(1.,a.rim_outflow_m3),"ZHWS rim budget mismatch");
+    require(std::isfinite(a.initial_bed_delta_m3) && std::abs(total+a.retired_rim_m3-a.emitted_m3())
+            <=1.e-8*std::max(1.,total+a.retired_rim_m3),"ZHWS rim budget mismatch");
+    const auto &flight=s.flight;
+    for (double v:{a.flight_m3,a.initial_flight_m3,a.landed_m3,a.dislodged_m3})
+        require(v>=0 && std::isfinite(v),"ZHWS flight ledger");
+    require(flight.volume()==a.flight_m3,"ZHWS flight inventory mismatch");
+    const auto source=[](const FlightSource &v,const sim::WaterParcel &p) {
+        require(finite({v.point.x,v.point.y,v.point.z,v.velocity.x,v.velocity.y,v.velocity.z,
+                   v.turbulence,v.width,p.enthalpy_m3_c,p.volume_m3}) &&
+                v.width>=0 && v.turbulence>=0 && v.air>=0 && v.air<=1 &&
+                p.volume_m3>0 && p.sediment_m3>=0 && p.sediment_m3<=p.volume_m3,"ZHWS invalid jet");
+    };
+    for (const auto &p:flight.packets) {
+        source(p.source,p.water);
+        require(p.begin<p.end && p.end<=a.elapsed_s+1.e-8 && p.rate>0 && p.area>=0 &&
+                p.alpha>=0 && p.alpha<=1 && p.k>=0,"ZHWS flight clock");
+        double mass=0.;
+        for (const auto &g:p.groups) {
+            require(g.volume>=0 && g.diameter>=0 && g.contact<=ImpactKind::Cloud &&
+                    finite({g.point.x,g.point.y,g.point.z,g.velocity.x,g.velocity.y,g.velocity.z}) &&
+                    std::abs(g.point.x)<1.e9 && std::abs(g.point.z)<1.e9,"ZHWS invalid flight group");
+            mass+=g.volume;
+        }
+        require(std::abs(mass-p.water.volume_m3)<=1.e-12*p.water.volume_m3,"ZHWS invalid group mass");
+    }
+    for (const auto &c:flight.columns) {
+        source(c.source,c.water);
+        require(c.area>0 && c.down_speed>=0 && c.original>=0 && c.original<=c.water.volume_m3,
+                "ZHWS invalid vertical stock");
+    }
+    for (auto &[key,v]:flight.foam) require(v.energy>=0 && v.air>=0,"ZHWS invalid foam");
+    for (auto &[key,w]:flight.wet_wall) require(w>=0 && w<=1,"ZHWS invalid wall wetness");
+    std::set<uint64_t> drains;
+    for (const auto &d:s.drains) {
+        require(drains.insert(d.id).second && d.area_m2>0 && d.flow_m3s>=0 && d.stock_m3>=0 &&
+            d.air_core>=0 && d.air_core<=1 && d.regime<=DrainRegime::SubmergedOrifice &&
+            std::isfinite(d.circulation),"ZHWS invalid drain");
+        for (const auto &r:d.wet_rim)
+            require(std::abs(double(r.nx))+std::abs(double(r.nz))==1 && r.depth_m>0,"ZHWS drain rim");
+    }
     next=0;
     require(s.exact.empty() || s.exact.size()==s.shape.size(),"ZHWS invalid W2F1 shape");
     require(s.protected_windows.size()<=max_protected_windows,"ZHWS protected budget");
@@ -320,6 +410,8 @@ std::string encode_water_state(const DynamicWaterState &s) {
     fields(out,s);
     if (extended) { out(a.terrain_removed_m3); out(a.retired_rim_m3); out(a.initial_bed_delta_m3); }
     if (!s.protected_windows.empty() || !s.exact.empty() || !s.detail.empty()) fold_fields(out,s);
+    if (a.flight_m3 || a.initial_flight_m3 || a.landed_m3 || a.dislodged_m3 ||
+            !s.drains.empty() || !s.flight.foam.empty() || !s.flight.wet_wall.empty()) flight_fields(out,s);
     if (land) land_fields(out,s.columns);
     if (!s.conduits.active.empty()) conduit_fields(out,s.conduits);
     out(water_crc32(out.data));
@@ -342,6 +434,7 @@ DynamicWaterState decode_water_state(std::string_view bytes,const WaterIdentity 
         in(a.terrain_removed_m3); in(a.retired_rim_m3); in(a.initial_bed_delta_m3);
     }
     if (in.data.substr(0,4)=="W2F1") fold_fields(in,state);
+    if (in.data.substr(0,4)=="W3F1") flight_fields(in,state);
     if (v==2) {
         if (in.data.substr(0,4)=="COL1") land_fields(in,state.columns);
         if (!in.data.empty()) {

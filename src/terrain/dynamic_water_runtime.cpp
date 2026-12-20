@@ -66,6 +66,25 @@ void capture(DynamicWaterSnapshot &s,const TiledMacroWater &water,uint64_t gener
     s.fold_state=water.dormant()?sim::FoldState::Dormant:sim::FoldState::Unfolded;
     s.transfer = water.transfer();
     s.island = water.audit();
+    // 旧宿主的全岛 current 与 macro 含离窗世界库存；求解和 ZHWS 的 current 仍只计地表。
+    s.flight_m3=s.island.flight_m3;
+    s.initial_flight_m3=s.island.initial_flight_m3;
+    s.island.current_m3+=s.flight_m3;
+    s.island.macro_current_m3+=s.flight_m3;
+    s.island.initial_m3+=s.initial_flight_m3;
+    s.island.loaded_initial_m3=s.island.initial_m3;
+    s.island.flight_m3=s.island.initial_flight_m3=0.;
+    s.turbulence.clear();s.air_fraction.clear();
+    if (!s.macro.flight().foam.empty()) {
+        s.turbulence.resize(count);s.air_fraction.resize(count);
+        for (const auto &[cell,value]:s.macro.flight().foam) {
+            const int k=s.index_at(2.*cell.first+1.,2.*cell.second+1.);
+            if (k<0 || s.depth_m[k]<=0.) continue;
+            const double v=4.*solver.sections()[k].stored_depth(s.depth_m[k]);
+            s.turbulence[k]=float(value.energy/v);
+            s.air_fraction[k]=float(std::min(1.,value.air/v));
+        }
+    }
     s.seam_max_m = water.seam_difference();
     s.macro_tiles_loaded = water.loaded().size();
     s.macro_cache_bytes = water.cache().stats().resident_bytes;
@@ -375,6 +394,11 @@ DynamicWaterRuntime::Snapshot DynamicWaterRuntime::replace_bed(std::shared_ptr<c
     return stopping_ || failed_ || !work_error_.empty() ? Snapshot{} : poll_snapshot();
 }
 
+void DynamicWaterRuntime::set_flight_wind(FlightWind wind) {
+    std::lock_guard<std::mutex> guard(control_);
+    wind_=std::move(wind);
+}
+
 void DynamicWaterRuntime::run() try {
     JobPool pool;
     pool.start(int(threads_),true);
@@ -403,6 +427,7 @@ void DynamicWaterRuntime::run() try {
         const uint64_t epoch = epoch_, generation = requested_;
         const bool relocating = ready_ != generation;
         const auto pending=pending_bed_;
+        const auto wind=wind_;
         const auto requested_works=works_;
         auto works = works_;
         const auto resume = resume_;
@@ -467,6 +492,7 @@ void DynamicWaterRuntime::run() try {
             }
         }
         auto &water=prepared ? *prepared : *active;
+        water.set_wind(wind);
         const bool resting=water.dormant();
         MacroStep step;
         if (resume) {
@@ -505,6 +531,7 @@ void DynamicWaterRuntime::run() try {
         }
         if (relocating) {
             if (!resume && !warm) water.activate(west,north);
+            if (!resume && !warm && !last) water.prime_falls(natural_falls);
             natural=water.natural_bed();
             start = water.audit().elapsed_s;
         }
@@ -530,6 +557,7 @@ void DynamicWaterRuntime::run() try {
                 prior->waterfalls : natural_falls;
         if (pending) buffer->waterfalls.retain_outlets(buffer->macro.rim_outlets());
         buffer->waterfalls.update(opening_->island,buffer->macro.rim_outlets(),a.elapsed_s,buffer.get(),opening_->body.get());
+        buffer->waterfalls.track_flight(opening_->island,buffer->macro.flight(),a.elapsed_s);
         const bool inherit=prior && !pending && (!resume || (prior->bed_y==buffer->bed_y && prior->land==buffer->land &&
             std::equal(prior->depth_m.begin(),prior->depth_m.end(),buffer->depth_m.begin(),buffer->depth_m.end(),
                        [](double before,double after){return std::abs(before-after)<=1.e-12;})));

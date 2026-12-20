@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <unordered_map>
 
 namespace swe {
 namespace tiled {
@@ -87,7 +88,7 @@ struct Face {
     size_t outlet = 0;
     bool listed = false, shaft = false;
     FaceProperty p;
-    double trial = 0.0, head = 0.0;
+    double trial = 0.0, head = 0.0, exit_vx=0,exit_vz=0;
     bool dynamic=false;
     RiverFlux flux;
     BankPort bank;
@@ -132,6 +133,8 @@ struct TiledPatch {
         double area;
     };
     struct Interior { size_t face; int site; };
+    struct Release { size_t outlet; double width,h,vx,vz,t,dt,volume; };
+    std::vector<Release> releases;
     struct Rim {
         size_t face, first, end;
         int site;
@@ -218,6 +221,16 @@ struct TiledMacroWater::Domain {
     void reconcile(double fine);
     double horizon;
     MacroBudget audit;
+    FlightWater flight;
+    FlightWind wind;
+    using FlightBed=std::unordered_map<uint64_t,FlightSite>;
+    std::vector<FlightBed> flight_bed;
+    FlightSite flight_site(FlightBed &samples,int i,int j) const;
+    void advance_flight(double dt);
+    void accept_impact(const WaterImpact &impact);
+    void emit_rim(const RimOutlet &o,double width,double h,double vx,double vz,double t,double dt,double volume);
+    void drain_stock(double dt);
+    void restore_drains(const std::vector<DrainShaftState> &saved);
     ColumnState columns;
     ConduitNetwork conduits;
     void exchange_conduits(double dt,MacroBudget &next);
@@ -241,13 +254,16 @@ struct TiledMacroWater::Domain {
         DrainShaft geometry;
         std::vector<Band> bands;
         int fine=-1;
+        double accepted=0;
+        std::vector<DrainRimPoint> inflow;
     };
     std::vector<Drain> drains;
     std::set<TileKey> shaft_tiles;
     bool drains_dirty=false;
     void rebuild_drains();
     void prepare_drains(double dt);
-    void settle_drains(double dt,MacroBudget &next,Totals &sums);
+    void settle_drains(double dt);
+    void propose_drains(double dt);
 
     Domain(MacroTerrain t,JobPool &p,size_t bytes,double seconds,unsigned limit)
         : cache(std::move(t),p,bytes,limit),pool(p),horizon(seconds) {

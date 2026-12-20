@@ -12,6 +12,7 @@ enum class DrainRegime : uint8_t { FreeFallShaft, AirCoreVortex, SubmergedOrific
 struct DrainRimPoint {
     double x=0,z=0,bed_y=0,depth_m=0;
     int nx=0,nz=0; // 湿格心指向孔内相邻格
+    double flow=0,vx=0,vz=0;
 };
 
 struct DrainShaftState {
@@ -22,7 +23,17 @@ struct DrainShaftState {
     double flow_m3s=0,jet_speed_m_s=0,jet_radius_m=0,raw_flow_m3s=0;
     std::vector<DrainRimPoint> wet_rim;
 
+    std::vector<DrainRimPoint> polygon; // 有向边集，包含干边及凹角
+    double head_m=0,effective_area_m2=0,back_pressure_pa=0;
+    double circulation=0,core_radius=0,air_core=0,depression=0;
+    double stock_m3=0,vertical_momentum=0;
+    double vx=0,vz=0;
+    bool ventilated=true;
+
     double limit(double raw,double gravity);
+    void integrate(double dt,double gravity);
+    double swirl(double r) const;
+    double drawdown(double r,double gravity) const;
     void jet(double gravity);
 };
 

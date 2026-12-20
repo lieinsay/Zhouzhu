@@ -222,6 +222,9 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/dynamic_water_runtime.cpp
     src/terrain/dynamic_water_mesh.h
     src/terrain/waterfall_mesh.h
+    src/terrain/flight_water.h
+    src/terrain/flight_water.cpp src/terrain/tiled_water_flight.cpp
+    src/terrain/vertical_drain.cpp
     src/terrain/waterfall_mesh.cpp
     src/terrain/dynamic_water_mesh.cpp
     src/terrain/water_works.h
@@ -328,8 +331,9 @@ set(ZHOUZHU_TERRAIN_KERNELS
     src/terrain/world_ground.cpp src/terrain/cover_blend.cpp src/resources/resource_scatter.cpp
     src/maps/map_image.cpp src/environment/sea_state.cpp src/planet/planet_data.cpp
     src/support/job_pool.cpp) # 岛体按行及水面子窗共享的任务队列
+set(ZHOUZHU_FLIGHT_KERNELS src/terrain/flight_water.cpp src/terrain/tiled_water_flight.cpp src/terrain/vertical_drain.cpp)
 set(ZHOUZHU_INLINE_CORE_SOURCES ${ZHOUZHU_CORE_SOURCES})
-list(REMOVE_ITEM ZHOUZHU_INLINE_CORE_SOURCES ${ZHOUZHU_TERRAIN_KERNELS} ${ZHOUZHU_MACRO_GEOLOGY})
+list(REMOVE_ITEM ZHOUZHU_INLINE_CORE_SOURCES ${ZHOUZHU_FLIGHT_KERNELS} ${ZHOUZHU_TERRAIN_KERNELS} ${ZHOUZHU_MACRO_GEOLOGY})
 add_subdirectory(cmake/terrain_runtime)
 
 add_library(zhouzhu SHARED)

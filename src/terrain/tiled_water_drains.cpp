@@ -9,7 +9,10 @@ void TiledMacroWater::Domain::rebuild_drains() {
     using Cell=DrainShaft::Cell;
     drains_dirty=false;
     for (const auto &d:drains) for (auto b:d.bands) faces[b.face].shaft=false;
+    std::map<uint64_t,DrainShaftState> previous;
+    for (auto &d:drains) previous.emplace(d.geometry.state.id,std::move(d.geometry.state));
     drains.clear();
+    for (auto &o:outlets) o.shaft=-1;
     if (patch) patch->solver->shafts_.clear();
     std::vector<Cell> holes;
     for (auto key:shaft_tiles) {
@@ -27,6 +30,14 @@ void TiledMacroWater::Domain::rebuild_drains() {
         for (auto cell:g.holes) by_void.emplace(cell,drains.size());
         drains.push_back({std::move(g)});
         auto &d=drains.back();
+        auto &state=d.geometry.state;
+        if (auto it=previous.find(state.id);it!=previous.end()) {
+            state.circulation=it->second.circulation;
+            state.back_pressure_pa=it->second.back_pressure_pa;
+            state.ventilated=it->second.ventilated;
+            state.stock_m3=it->second.stock_m3;
+            state.vertical_momentum=it->second.vertical_momentum;
+        }
         DrainShaft local;
         local.state=d.geometry.state;
         for (const auto &p:d.geometry.perimeter)
@@ -41,11 +52,13 @@ void TiledMacroWater::Domain::rebuild_drains() {
         auto &f=faces[i];
         if (f.a && f.b) continue;
         auto &z=*(f.a?f.a:f.b);
-        if (z.fine) continue;
+
         for (size_t j=0;j<f.link->profile.bands().size();++j) {
             const auto &o=outlets[f.outlet+j];
             const auto it=by_void.find({int(std::floor((o.x+o.nx)/dx)),int(std::floor((o.z+o.nz)/dx))});
             if (it==by_void.end()) continue;
+            outlets[f.outlet+j].shaft=int(it->second);
+            if (z.fine) continue;
             auto &d=drains[it->second];
             d.bands.push_back({i,f.outlet+j});
             f.shaft=true;
@@ -55,18 +68,10 @@ void TiledMacroWater::Domain::rebuild_drains() {
     if (patch) patch->solver->index_shafts();
     prepare_drains(0.);
     if (patch) patch->solver->limit_shafts(patch->solver->cells_,0);
+    for (auto &d:drains) if (d.fine>=0) d.geometry.state=patch->solver->shafts_[d.fine].state;
 }
 
 void TiledMacroWater::Domain::prepare_drains(double dt) {
-    // 按各带自身的临界流分摊供方已经限额的候选量。同一面可能还有别的孔或普通崖口。
-    if (dt>0.) for (auto *f:wet_faces) if (f->shaft) {
-        size_t k=f->outlet;
-        for (const auto &b:f->link->profile.bands()) {
-            const double h=std::max(0.,f->link->profile.local(f->a!=nullptr,b,f->head)-b.sill_m);
-            outlets[k++].flow_m3s=f->p.critical_area>0. ?
-                std::abs(f->trial)/dt*b.width_m*h*std::sqrt(h)/f->p.critical_area : 0.;
-        }
-    }
     for (auto &d:drains) {
         auto &s=d.geometry.state;
         s.wet_rim.clear();
@@ -79,7 +84,9 @@ void TiledMacroWater::Domain::prepare_drains(double dt) {
             const double h=f.link->profile.local(f.a!=nullptr,band,zone.level.stage_m)-o.sill_m;
             if (h<=0. || zone.volume<=0.) continue;
             s.wet_rim.push_back({o.x-o.nx,o.z-o.nz,o.sill_m,h,o.nx,o.nz});
-            if (dt>0. && f.trial!=0.) raw+=o.flow_m3s;
+            auto &p=s.wet_rim.back();
+            p.vx=zone.velocity.vx();p.vz=zone.velocity.vz();
+            if (dt>0. && f.trial!=0.) raw+=p.flow=o.flow_m3s;
         }
         if (d.fine<0) d.geometry.scale=s.limit(raw,gravity);
         else {
@@ -91,10 +98,28 @@ void TiledMacroWater::Domain::prepare_drains(double dt) {
     }
 }
 
-void TiledMacroWater::Domain::settle_drains(double dt,MacroBudget &next,Totals &sums) {
-    // 精细侧每个 RK 阶段已经按本阶段系数扣款。宏观侧预留了全额原始出流，
-    // 将各子步未用部分退给原供方，逐带外排、面动量和总账只记同一笔净量。
-    for (const auto &d:drains) {
+// 与精细干侧 HLL 一致的稀疏波界 sl=u-c, sr=u+2c。只有孔边使用这条边界，
+// 同一宏观面上的普通崖口仍按原来的临界流算。供方排空仲裁之前替换候选。
+void TiledMacroWater::Domain::propose_drains(double dt) {
+    for (auto *f:wet_faces) if (f->shaft) {
+        auto &z=*(f->a?f->a:f->b);
+        size_t k=f->outlet;
+        double sum=0.;
+        for (const auto &b:f->link->profile.bands()) {
+            const double h=std::max(0.,f->link->profile.local(f->a!=nullptr,b,f->head)-b.sill_m);
+            auto &o=outlets[k++];
+            const double u=o.nx*z.velocity.vx()+o.nz*z.velocity.vz(),c=std::sqrt(gravity*h);
+            const double speed=o.shaft<0 ? c : std::max({0.,u,(u+2.*c)/3.});
+            sum+=o.flow_m3s=b.width_m*h*speed;
+        }
+        const double mobile=std::max(0.,z.volume-(f->a?f->held_a:f->held_b));
+        f->trial=(f->a?1.:-1.)*std::min(sum*dt,mobile);
+        if (sum>0) for (size_t i=f->outlet;i<k;++i) outlets[i].flow_m3s*=std::abs(f->trial)/(sum*dt);
+    }
+}
+
+void TiledMacroWater::Domain::settle_drains(double dt) {
+    for (auto &d:drains) {
         const double scale=d.fine<0 ? d.geometry.scale :
             std::clamp(patch->solver->shafts_[d.fine].integrated_scale/dt,0.,1.);
         for (auto b:d.bands) {
@@ -105,9 +130,16 @@ void TiledMacroWater::Domain::settle_drains(double dt,MacroBudget &next,Totals &
             o.flow_m3s*=scale;
             f.trial+=f.a ? -refund : refund;
             (f.a?f.a:f.b)->next+=refund;
-            accumulate_volume(next.rim_outflow_m3,sums.rim,-refund);
         }
     }
 }
 
+void TiledMacroWater::Domain::restore_drains(const std::vector<DrainShaftState> &saved) {
+    for (auto &d:drains) for (const auto &s:saved) if (d.geometry.state.id==s.id) {
+        if (s.area_m2!=d.geometry.state.area_m2 || s.x!=d.geometry.state.x || s.z!=d.geometry.state.z)
+            throw std::invalid_argument("ZHWS mismatched shaft");
+        d.geometry.state=s;
+        if (d.fine>=0) patch->solver->shafts_[d.fine].state=s;
+    }
+}
 } // namespace swe

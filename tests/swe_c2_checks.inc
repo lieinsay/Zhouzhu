@@ -261,13 +261,14 @@ void waterfalls() {
         audit.scan(m);
         double volume=0;
         for (const auto &o:m.outlets()) volume+=o.volume_m3;
-        worst=std::max(worst,std::abs(volume-m.audit().rim_outflow_m3));
+        worst=std::max(worst,std::abs(volume-m.audit().emitted_m3()));
         if (s.waiting_for_tiles) throw std::runtime_error("island rim requested next tile");
     }
     std::printf("fine_rim=%.12g outlet_error=%.12g reflux=%.12g rel=%.12g\n",m.audit().rim_outflow_m3,
                 worst,m.audit().reflux_net_m3,audit.worst);
-    check(worst<1.e-8 && m.audit().rim_outflow_m3>0 && m.audit().reflux_net_m3==0 &&
-          m.fine()->audit().boundary_out_m3==m.audit().rim_outflow_m3,"精细四边与中部贯穿洞只计一次真实外排");
+    check(worst<1.e-8 && m.audit().flight_m3>0 && m.audit().rim_outflow_m3==0 && m.audit().reflux_net_m3==0 &&
+          std::abs(m.fine()->audit().boundary_out_m3-m.audit().emitted_m3())<1.e-8,
+          "精细四边与中部贯穿洞只计一次离床，前锋到达云海前不外排");
 }
 
 // 同床、同一批 2 m 初态与有效控制格，独立重放原先四边自由外排的对照。

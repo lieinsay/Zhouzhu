@@ -357,7 +357,7 @@ void jet() {
     bool tube_uv_ok=tube_cols>=7 && m.positions.at(tube_cols-1)==m.positions.at(0) &&
                     std::abs(m.attributes.at(tube_cols-1)[0]-2.f)<1.e-6f;
     for (size_t j=0;j+1<tube_cols;++j) tube_uv_ok&=m.uvs.at(j+1)[0]>m.uvs.at(j)[0];
-    const double onset=12.*.16+.6*1.5,vt=12.+6.*.16/(.35+.16);
+    const double onset=waterfall_breakup(jet).onset_m,vt=12.+6.*.16/(.35+.16);
     const double v=std::sqrt(vt*vt+(1.5*1.5+2.*9.81*onset-vt*vt)*std::exp(-2.*9.81*(8.-onset)/(vt*vt)));
     check(liquid(m) && tube_uv_ok && std::abs(r0-.08)<1.e-6 && r1<r0 && r1>0 &&
           std::abs(r1*r1*v-r0*r0*1.5)<1.e-7 &&

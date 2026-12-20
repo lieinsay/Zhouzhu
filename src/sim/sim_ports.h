@@ -55,6 +55,8 @@ struct SpatialLoad {
     double water_depth_m = 0.0;
     uint64_t bed_version = 0;
     bool support_lost = false;
+    double impulse_x_ns=0, impulse_y_ns=0, impulse_z_ns=0; // 水传给接收者的冲量
+    double impact_power_w=0, contact_s=0;
 };
 
 struct FieldGuard {

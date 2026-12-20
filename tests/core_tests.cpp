@@ -7982,6 +7982,7 @@ void test_walking_actions() {
 #include "water_r1_folding_checks.inc"
 #include "water_v2_1_hydraulics_checks.inc"
 #include "water_v2_2_folding_checks.inc"
+#include "water_v2_3_flight_drains_checks.inc"
 
 void test_island_body_pages() {
     namespace ib=skyisle::island;
@@ -9041,6 +9042,7 @@ int main(int argc, char **argv) {
             { "water_r1_folding", test_water_r1_folding },
             { "water_v2_1_hydraulics", test_water_v2_1_hydraulics },
             { "water_v2_2_folding", test_water_v2_2_folding },
+            { "water_v2_3_flight_drains", test_water_v2_3_flight_drains },
             { "macro_geo_2a1", test_macro_geo_2a1 },
             { "macro_geo_2a2", test_macro_geo_2a2 },
             { "hydro_recalc_2b1", test_hydro_recalc_2b1 },
@@ -9157,6 +9159,7 @@ int main(int argc, char **argv) {
     test_water_r1_folding();
     test_water_v2_1_hydraulics();
     test_water_v2_2_folding();
+    test_water_v2_3_flight_drains();
     test_god_works();
     test_dev_manual();
     test_watershed_view();

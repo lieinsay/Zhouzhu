@@ -28,6 +28,8 @@ struct DynamicWaterSnapshot {
     Grid grid;
     std::vector<double> natural_bed_y, bed_y, depth_m, vx_m_s, vz_m_s;
     std::vector<uint8_t> land;
+    std::vector<float> turbulence,air_fraction; // m²/s²，体积分数。无冲击时为空
+    double flight_m3=0,initial_flight_m3=0;
     WetShore shore;
     MacroBudget island;
     WindowTransfer transfer;
@@ -75,6 +77,7 @@ public:
     // 只在尚未启动首窗的候选运行时调用。验证、纯宏观补算和激活全部在工作线程完成。
     uint64_t resume_macro(DynamicWaterState state,const WaterIdentity &expected,double elapsed_s,
                           uint64_t previous_window,uint64_t previous_revision,Snapshot accepted = {});
+    void set_flight_wind(FlightWind wind);
     bool set_target_rate(double rate);
     void set_paused(bool paused);
     void request_advance_wall_dt(double wall_dt_s);
@@ -104,6 +107,7 @@ private:
     uint64_t version_;
     std::optional<CalendarRules> calendar_;
     unsigned threads_;
+    FlightWind wind_;
     Snapshot published_;
 
     mutable std::mutex control_;

@@ -2,6 +2,7 @@
 
 #include "macro_tile_cache.h"
 #include "conduit.h"
+#include "flight_water.h"
 #include "macro_water.h"
 #include "water_works.h"
 #include "sim/fold_contract.h"
@@ -42,7 +43,9 @@ struct MacroBudget {
     double initial_m3 = 0.0, loaded_initial_m3 = 0.0, current_m3 = 0.0;
     double hydro_supply_m3 = 0.0, artificial_in_m3 = 0.0, pumped_m3 = 0.0, rim_outflow_m3 = 0.0;
     double elapsed_s = 0.0, clamped_volume_m3 = 0.0;
-    double terrain_removed_m3 = 0.0; // 改地瞬间随柱消失的水，区别于随后经洞壁流出的水
+    double terrain_removed_m3 = 0.0; // 兼容历史存档。贯穿原水柱交给 flight
+    double flight_m3=0,initial_flight_m3=0,dislodged_m3=0,landed_m3=0;
+    double emitted_m3() const {return flight_m3+landed_m3+rim_outflow_m3-initial_flight_m3-dislodged_m3;}
     double retired_rim_m3 = 0.0; // 已封闭出口的历史量，已含在 rim_outflow_m3 内
     double initial_bed_delta_m3 = 0.0; // 原开局库存减去新拓扑的参考开局库存，供读档验算
     uint64_t steps = 0, negative_volume_events = 0, nan_inf_events = 0, waiting_steps = 0;
@@ -64,6 +67,7 @@ struct RimOutlet {
     double x, z, sill_m;
     double flow_m3s = 0.0, volume_m3 = 0.0;
     int8_t nx=0,nz=0; // 外排面的陆侧指向空侧
+    int shaft=-1;
 };
 
 struct WaterRegion {
@@ -92,6 +96,7 @@ struct MacroFrame {
     const std::vector<swe::State> &columns() const;
     const std::vector<RimOutlet> &rim_outlets() const;
     const std::vector<DrainShaftState> &drain_shafts() const;
+    const FlightWater &flight() const;
     size_t sloped_zones() const;
     size_t flat_zones() const;
     const ColumnState &hydro_columns() const;
@@ -157,6 +162,9 @@ public:
     MacroStep step(double max_dt_s, const std::vector<WaterPoint> &points = {},
                    const std::vector<WaterRegion> &regions = {});
     const MacroBudget &audit() const;
+    const FlightWater &flight() const;
+    void set_wind(FlightWind wind);
+    void prime_falls(const struct WaterfallFlow &natural);
     const ConduitState &conduits() const;
     const ColumnState &hydro_columns() const;
     std::vector<TileKey> loaded() const;

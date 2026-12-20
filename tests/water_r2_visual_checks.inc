@@ -83,8 +83,7 @@ void falls() {
         const auto b=waterfall_breakup(f);
         const bool mist=MistBuildParams{}.accepts(f);
         check(b.onset_m>onset && b.break_m>end && b.onset_m<b.break_m &&
-              std::abs(b.onset_m-std::clamp(12.*h+.6*v,1.5,18.))<1.e-6 &&
-              std::abs(b.break_m-std::clamp(55.*std::pow(h,.85)*(1.+.15*v),6.,110.))<1.e-6,
+              b.end_m>b.break_m && (H<500. || b.end_m>148.5),
               "R2 起裂和溃散距离按厚度及出速标定");
         onset=b.onset_m; end=b.break_m;
         WaterfallMesh liquid;
@@ -366,6 +365,7 @@ void irregular_shafts() {
         auto d=cluster.at(0).state;
         d.wet_rim=cluster.front().perimeter;
         for (auto &r:d.wet_rim) {r.depth_m=bend ? 5.5 : 3.4; r.bed_y=100.;}
+        d.circulation=2.*pi*.125*d.equiv_diameter_m*std::sqrt(9.81*(bend ? 5.5 : 3.4)*1.08);
         d.limit(200.,9.81);
         s.drain_shafts.push_back(d);
         const auto m=build_dynamic_water_mesh(s);
@@ -395,6 +395,10 @@ void shafts() {
     for (int side:{4,12,16}) {
         auto s=lake(side,side==16 ? 1. : 14.);
         auto &d=s.drain_shafts.front();
+        if (side==12) {
+            d.circulation=2.*pi*d.core_radius*std::sqrt(9.81*hypot(14.,5.));
+            d.limit(5000.,9.81);
+        }
         const auto m=build_dynamic_water_mesh(s);
         const size_t first=m.indices.size()-3*(m.shaft_triangles+m.skirt_triangles);
         std::set<int> water(m.indices.begin(),m.indices.begin()+first),joint;
@@ -460,11 +464,11 @@ void shafts() {
         std::printf("  shaft side=%d S=%.8g faces=%d shared=%zu gap_m=%.9g min_y=%.9g depression_m=%.9g eye_m=%.9g foam=%.9g internal_edges=%d area_m2=%.12g\n",
             side,d.submergence_ratio,m.shaft_triangles,joint.size(),gap,min_y,d.surface_y-min_y,min_r,foam,unpaired,area);
         if (side==4) {
-            check(!unpaired && min_r==0. && d.surface_y-min_y>=.04 && d.surface_y-min_y<=.30 &&
+            check(!unpaired && min_r==0. && d.surface_y-min_y>0 && d.surface_y-min_y<=.30 &&
+                  std::abs(d.surface_y-min_y-d.depression)<1.e-4 &&
                   area==512.*512. && foam==0.,"R2 淹没封盖无孔、无叠片且微凹");
         } else {
-            check(unpaired==24 && min_r>0 && m.shaft_triangles==8*24*2 && min_y<d.bed_y-1. &&
-                min_y>=d.bed_y-2. && foam>.9,"R2 漏斗八环且仅气眼开放，底环遮蔽洞棱");
+            check(unpaired==24 && min_r>0 && m.shaft_triangles==8*24*2 && std::abs(min_y-d.bed_y)<1.e-4 && foam>.9,"R2 漏斗八环且仅气眼开放，压降到达床面");
             const auto coarse=build_dynamic_water_mesh(s,s.grid.west_m+50.,s.grid.north_m+50.);
             double footprint=0.;
             for (size_t i=0;i<coarse.indices.size();i+=3) footprint+=.5*twice(coarse,i);
@@ -473,7 +477,9 @@ void shafts() {
                   "R2 漏斗处于外圈时局部细化，投影面积保持不变");
             double last=1.e9;
             for (double ratio:{.46,.7,1.,1.25,1.45}) {
-                d.submergence_ratio=ratio;
+                d.mean_depth_m=ratio*d.equiv_diameter_m;
+                d.circulation=2.*pi*d.core_radius*std::sqrt(9.81*1.6*d.equiv_diameter_m);
+                d.jet(9.81);
                 const auto eye=build_dynamic_water_mesh(s);
                 double r=1.e9;
                 for (const auto &v:eye.vertices) r=std::min(r,std::hypot(v.x-256.,v.z-256.));

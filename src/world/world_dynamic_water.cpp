@@ -341,7 +341,9 @@ void GroupWorld::WaterfallDraw::install(GroupWorld &world,const Data &m,Array &a
     }
     if (view) spare=view->get_mesh();
     rid=mesh->get_rid();
-    install_water_mesh(&world,view,name,mesh,Vector3());
+    // 水幕始终使用同一世界原点，换面时不重复设置节点变换。
+    if (view) view->set_mesh(mesh);
+    else install_water_mesh(&world,view,name,mesh,Vector3());
     view->set_custom_aabb(packed ? water_bounds(bounds) : mesh->get_custom_aabb());
     visible=view->is_visible();
     update_visibility(m,world.waterfall_in_range);
@@ -401,7 +403,7 @@ swe::MistBuildParams GroupWorld::mist_params() const {
 }
 
 void GroupWorld::mount_waterfalls(Array &liquid,Array &mist) {
-    if (liquid.is_empty()) {
+    if (liquid.is_empty() && mist.is_empty()) {
         clear_waterfalls();
         return;
     }
@@ -415,7 +417,7 @@ void GroupWorld::mount_waterfalls(Array &liquid,Array &mist) {
 }
 
 void GroupWorld::install_waterfalls() {
-    if (waterfalls.mesh.indices.empty()) {
+    if (waterfalls.mesh.indices.empty() && waterfalls.mist_mesh.indices.empty()) {
         clear_waterfalls();
         return;
     }
@@ -457,6 +459,37 @@ struct GroupWorld::WaterfallWork {
     double radius=0.;
     int island=-1;
     bool topology=false,rebuild_mist=false;
+    // 前锋变化通常只移动原顶点。在工作线程验证索引签名并拆包，挂树时分别复核当前布局。
+    struct Motion {
+        swe::WaterfallTopology installed;
+        PackedByteArray positions,attributes;
+        AABB bounds;
+        bool ready=false;
+        void prepare(const Array &surface,const WaterfallLayout &layout) {
+            if (surface.size()!=1) return;
+            const Dictionary part=surface[0];
+            if (layout.packed_format!=uint64_t(int64_t(part["format"])) ||
+                !installed.matches({int(part["vertex_count"]),int(part["index_count"]),uint64_t(int64_t(part["index_hash"]))}))
+                return;
+            positions=part["vertex_data"];
+            attributes=part["attribute_data"];
+            bounds=part["aabb"];
+            ready=true;
+        }
+        bool fits(const WaterfallDraw &draw,const WaterfallLayout &layout) const {
+            return ready && draw.view && installed.matches(draw) && layout.packed_format==draw.packed_format;
+        }
+        template<class Data>
+        void upload(WaterfallDraw &draw,const Data &mesh,const std::vector<uint8_t> &visible) const {
+            auto *server=RenderingServer::get_singleton();
+            server->mesh_surface_update_vertex_region(draw.rid,0,0,positions);
+            draw.base_attributes=attributes;
+            server->mesh_surface_update_attribute_region(draw.rid,0,0,draw.base_attributes);
+            draw.view->set_custom_aabb(water_bounds(bounds));
+            draw.update_visibility(mesh,visible);
+            ++draw.reuses;
+        }
+    } sheet,spray;
     double worker_ms=0.;
     std::atomic<bool> prepared{false};
 
@@ -465,6 +498,7 @@ struct GroupWorld::WaterfallWork {
         // 只复制上次的轮廓，沿用 S1A 的几何身份判断。原网格留在主线程，属性变化时就地更新。
         batch.field.falls=accepted;
         batch.mesh.strips.clear(); // 复用的是上一批存储，旧条带不能索引新断面。
+        sheet.ready=spray.ready=false;
         topology=batch.accept(island,frame->waterfalls)==Change::topology;
         const auto &falls=batch.field.falls;
         candidate=falls;
@@ -472,6 +506,7 @@ struct GroupWorld::WaterfallWork {
         if (topology) {
             batch.mesh.apply_wind(params.wind_x,params.wind_z);
             liquid=waterfall_arrays(batch.mesh,in_range,water_layout);
+            sheet.prepare(liquid,water_layout);
             rebuild_mist=true;
         } else {
             // 停水时保留旧条带跟随强度消退。若恰在停水时重建过，开闸后只补建雾帘。
@@ -480,6 +515,7 @@ struct GroupWorld::WaterfallWork {
         if (rebuild_mist) {
             batch.build_mist(params);
             mist=waterfall_arrays(batch.mist_mesh,in_range,mist_layout);
+            spray.prepare(mist,mist_layout);
         }
         worker_ms=elapsed_ms(start);
         prepared.store(true,std::memory_order_release);
@@ -533,6 +569,7 @@ void GroupWorld::update_waterfalls() {
     }
     work.eye=focus; work.radius=river_radius; work.island=dynamic_island;
     work.water_layout=waterfall_draw; work.mist_layout=mist_draw;
+    work.sheet.installed=waterfall_draw; work.spray.installed=mist_draw;
     const bool queued=waterfall_queue->submit(key,0.,[task=waterfall_back]() -> std::unique_ptr<JobResult> {
         task->prepare();
         return {};
@@ -571,23 +608,37 @@ void GroupWorld::_notification(int what) {
     work.has_accepted=true;
     auto change=Change::none;
     const double scan_ms=waterfall_dispatch_ms+elapsed_ms(start);
-    if (work.topology) {
+    const bool moving=work.sheet.fits(waterfall_draw,work.water_layout) && work.in_range==waterfall_in_range;
+    if (work.topology && !moving) {
         change=Change::topology;
         std::swap(waterfalls,work.batch);
         waterfall_in_range.swap(work.in_range);
-        mount_waterfalls(work.liquid,work.mist);
+        // 液核的列数可能改变而雾帘仍可原位更新。两份布局独立核验，保留原挂树计时。
+        if (work.spray.fits(mist_draw,work.mist_layout)) {
+            const auto begin=Clock::now();
+            waterfall_draw.install(*this,waterfalls.mesh,work.liquid,"Waterfalls","res://shaders/waterfall.gdshader");
+            waterfall_liquid_ms=elapsed_ms(begin);
+            const auto middle=Clock::now();
+            work.spray.upload(mist_draw,waterfalls.mist_mesh,waterfall_in_range);
+            waterfall_mist_ms=elapsed_ms(middle);
+            update_spray_zones();
+        } else mount_waterfalls(work.liquid,work.mist);
     } else {
         waterfalls.field.falls.swap(work.batch.field.falls);
         const auto &falls=waterfalls.field.falls;
-        waterfalls.mesh.update_attributes(falls);
-        if (waterfalls.mesh.dirty_end) {
+        if (moving) std::swap(waterfalls.mesh,work.batch.mesh);
+        else waterfalls.mesh.update_attributes(falls);
+        if (moving || waterfalls.mesh.dirty_end) {
             change=Change::attributes;
-            waterfall_draw.sync(waterfalls.mesh,waterfall_in_range);
+            if (moving) work.sheet.upload(waterfall_draw,waterfalls.mesh,waterfall_in_range);
+            else waterfall_draw.sync(waterfalls.mesh,waterfall_in_range);
             ++waterfall_uploads;
         }
         if (work.rebuild_mist) {
             std::swap(waterfalls.mist_mesh,work.batch.mist_mesh);
-            mist_draw.install(*this,waterfalls.mist_mesh,work.mist,"WaterfallMist","res://shaders/waterfall_mist.gdshader");
+            if (work.spray.fits(mist_draw,work.mist_layout))
+                work.spray.upload(mist_draw,waterfalls.mist_mesh,waterfall_in_range);
+            else mist_draw.install(*this,waterfalls.mist_mesh,work.mist,"WaterfallMist","res://shaders/waterfall_mist.gdshader");
         } else {
             waterfalls.mist_mesh.update_attributes(falls);
             mist_draw.sync(waterfalls.mist_mesh,waterfall_in_range);
@@ -615,7 +666,8 @@ void GroupWorld::record_waterfall_update(Change change,double ms,double scan_ms,
 void GroupWorld::set_focus(const Vector3 &p_focus) {
     focus=p_focus;
     // 静态岛和停钟移窗也要重选远景条带和近处崖壁。
-    if (!loaded || loading || waterfalls.mesh.indices.empty() || !is_inside_tree()) return;
+    if (!loaded || loading || (waterfalls.mesh.indices.empty() && waterfalls.mist_mesh.indices.empty()) ||
+        !is_inside_tree()) return;
     if (spray_focus.is_finite() && focus.is_finite() && focus.distance_squared_to(spray_focus)<16.f &&
             get_global_transform().is_equal_approx(spray_transform)) return;
     const auto &falls=waterfalls.field.falls;
@@ -878,6 +930,15 @@ Dictionary GroupWorld::get_dynamic_wet_shore_at(double x,double z) const {
 
 void GroupWorld::refresh_dynamic_water_view(const swe::WaterWorks &works) {
     if (wet_revision!=dynamic_frame->revision) {
+        // 工作线程只持有只读天气副本，按水段的世界坐标和物理钟采样，不借用场景树。
+        if (dynamic_water && (!wet_revision || dynamic_frame->sim_time_s==dynamic_frame->window_start_s)) {
+            const double day=dynamic_frame->calendar_day-dynamic_frame->sim_time_s/86400.;
+            dynamic_water->set_flight_wind([wx=std::make_shared<const WeatherModel>(weather),day]
+                    (swe::FlightVector p,double time) {
+                const auto w=wx->sample(day+time/86400.,p.x,p.z,p.y);
+                return swe::FlightVector{w.wind_x,0.,w.wind_z};
+            });
+        }
         update_waterfalls();
         upload_wet_shore();
     }

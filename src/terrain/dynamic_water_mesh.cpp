@@ -143,8 +143,7 @@ struct Builder {
             const bool funnel=d.regime==DrainRegime::AirCoreVortex;
             double cx=d.x-mesh.west_m,cz=d.z-mesh.north_m;
             const double radius=.5*d.equiv_diameter_m;
-            const double t=std::clamp((1.5-d.submergence_ratio)/1.05,0.,1.);
-            const double drop=funnel ? d.surface_y-d.bed_y+1.5 : std::clamp(.45/d.submergence_ratio,.04,.30);
+            const double drop=std::min(d.mean_depth_m,d.depression);
             const int rings=funnel ? 8 : 3;
             // 同一索引流上直接引用外圈湿格心，封盖不与原水面重叠。
             std::vector<int> outer,prev;
@@ -163,7 +162,7 @@ struct Builder {
                 clearance=dx/std::sqrt(2.);
             }
             // 等效半径不能代表细槽短轴。留出格心到实际孔壁的半格，再给内环保留余量。
-            const double eye=std::min({.72*radius*t*t*(3.-2.*t),.8*min_rim_length,.9*(clearance-.5*dx)});
+            const double eye=std::min({radius*std::sqrt(d.air_core),.8*min_rim_length,.9*(clearance-.5*dx)});
             const int count=int(outer.size());
             prev=outer;
             for (int row=1;row<=rings;++row) {
@@ -177,18 +176,18 @@ struct Builder {
                     const double nx=(p.x-cx)/length,nz=(p.z-cz)/length;
                     const double r=length+(eye-length)*a;
                     // Rankine 涡外区压降与 1/r² 成正比，核心内以固体旋转的抛物面延拓。
-                    const double core=std::max({1.e-6,eye,.28*std::min(radius,min_rim_length)});
+                    const double core=std::max({1.e-6,eye,d.core_radius});
                     const auto potential=[&](double u) {
                         return u>core ? (core/u)*(core/u) : 2.-(u/core)*(u/core);
                     };
                     const double scale=std::max(1.e-9,potential(eye)-potential(length));
-                    const double q=funnel ? std::clamp((potential(r)-potential(length))/scale,0.,1.) : a*a*(3.-2.*a);
-                    const double slope=funnel ? drop*2.*potential(std::max(core,r))*std::min(1.,r/core)/
+                    const double q=d.circulation!=0. ? std::clamp((potential(r)-potential(length))/scale,0.,1.) : a*a*(3.-2.*a);
+                    const double slope=d.circulation!=0. ? drop*2.*potential(std::max(core,r))*std::min(1.,r/core)/
                             (std::max(core,r)*scale) : drop*6.*a*(1.-a)/length;
                     const double h=d.mean_depth_m+(p.depth-d.mean_depth_m)*(1.-a);
                     const double y=p.y+(d.surface_y-mesh.base_y-p.y)*a-drop*q;
                     const double radial=d.flow_m3s/(6.28318530718*std::max(.05,h)*std::max(core,r))*std::min(1.,r/core);
-                    const double swirl=radial*(funnel ? 1.7 : .26);
+                    const double swirl=d.swirl(r);
                     const double foam=funnel ? .95*std::sqrt(q) : 0.;
                     curr.push_back(int(mesh.vertices.size()));
                     mesh.vertices.push_back({float(cx+nx*r),float(y),float(cz+nz*r),float(slope*nx),float(slope*nz),
@@ -216,7 +215,8 @@ struct Builder {
     int32_t vertex(double x,double z,int k) {
         const auto id=int32_t(mesh.vertices.size());
         mesh.vertices.push_back({float(x),float(level(k)-mesh.base_y),float(z),
-            gradient(k,1,k%n),gradient(k,n,k/n),float(s.vx_m_s[k]),float(s.vz_m_s[k]),float(s.depth_m[k])});
+            gradient(k,1,k%n),gradient(k,n,k/n),float(s.vx_m_s[k]),float(s.vz_m_s[k]),float(s.depth_m[k]),
+            s.air_fraction.empty()?0.f:s.air_fraction[k]});
         return id;
     }
 

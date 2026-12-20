@@ -21,8 +21,8 @@ void independent(JobPool &pool,const std::vector<T *> &items,F visit) {
 }
 
 double MacroBudget::residual_m3() const {
-    return std::abs((initial_m3+hydro_supply_m3+artificial_in_m3+conduit.initial_m3)-
-        (pumped_m3+rim_outflow_m3+current_m3+terrain_removed_m3+conduit.current_m3+conduit.removed_m3));
+    return std::abs((initial_m3+initial_flight_m3+hydro_supply_m3+artificial_in_m3+conduit.initial_m3)-
+        (pumped_m3+rim_outflow_m3+current_m3+flight_m3+terrain_removed_m3+conduit.current_m3+conduit.removed_m3));
 }
 
 void TiledMacroWater::Domain::connect(Block &left,Block &right,const std::vector<HydraulicLink> &links) {
@@ -275,6 +275,10 @@ double TiledMacroWater::Domain::advance(double limit) {
         f.p = e.profile.at(f.a && f.a->volume>0 ? f.a->level.stage_m : dry,
                            f.b && f.b->volume>0 ? f.b->level.stage_m : dry);
         f.head=f.a?f.a->level.stage_m:f.b->level.stage_m;
+        if (!f.a || !f.b) {
+            const auto &u=(f.a?f.a:f.b)->velocity;
+            f.exit_vx=u.vx();f.exit_vz=u.vz();
+        }
         f.trial = 0.0;
         if (f.dynamic) f.solve_river();
     });
@@ -358,6 +362,7 @@ double TiledMacroWater::Domain::advance(double limit) {
         const double amount = std::min(rate*dt,mobile);
         f.trial = std::copysign(amount,q);
     });
+    if (!drains.empty()) propose_drains(dt);
     for (auto *f:wet_faces) if (f->trial!=0.) {
         if (!std::isfinite(f->trial)) invalid();
         (f->trial>0.?f->a:f->b)->demand+=std::abs(f->trial);
@@ -375,7 +380,8 @@ double TiledMacroWater::Domain::advance(double limit) {
         if (f.trial == 0.0) continue;
         if (f.a) f.a->next -= f.trial;
         if (f.b) f.b->next += f.trial;
-        if (!f.a || !f.b) accumulate_volume(next.rim_outflow_m3,sums.rim,std::abs(f.trial));
+        if (f.shaft) for (size_t j=0;j<f.link->profile.bands().size();++j)
+            outlets[f.outlet+j].flow_m3s*=(f.a?f.a:f.b)->scale;
     }
 
     if (!drains.empty()) prepare_drains(dt);
@@ -432,7 +438,7 @@ double TiledMacroWater::Domain::advance(double limit) {
         next.fine_current_m3=fine;
     }
     if (patch) patch->subcycle(dt,pool,cache.terrain(),faces,interfaces,outlets,next,sums,local_flux,distributed);
-    if (!drains.empty()) settle_drains(dt,next,sums);
+    if (!drains.empty()) settle_drains(dt);
     if (trial && std::abs(supplied-distributed)>1.e-10*std::max(1.,supplied))
         throw std::domain_error("B1 incomplete or duplicate surface transfer");
     if (!conduits.state.active.empty()) exchange_conduits(dt,next);
@@ -455,6 +461,7 @@ double TiledMacroWater::Domain::advance(double limit) {
     if (!std::isfinite(next.residual_m3())) invalid();
     clear_shapes();
     commit(dt,next,sums);
+    advance_flight(dt);
     bool released=false;
     for (size_t i=guards.size();i>0;--i) if (!needs_detail(*guards[i-1])) {
         release_guard(i-1);
@@ -563,6 +570,9 @@ void TiledMacroWater::Domain::commit(double dt,MacroBudget next,Totals sums) {
             const double h=std::max(0.,e.profile.local(f.a!=nullptr,band,head)-band.sill_m);
             if (!f.shaft) o.flow_m3s = f.p.critical_area>0. ? std::abs(f.q)*band.width_m*h*std::sqrt(h)/f.p.critical_area : 0.;
             o.volume_m3 += o.flow_m3s*dt;
+            if (o.flow_m3s>0) {
+                emit_rim(o,band.width_m,h,f.exit_vx,f.exit_vz,audit.elapsed_s,dt,o.flow_m3s*dt);
+            }
         }
     }
     for (const auto &r : interfaces) {
@@ -618,7 +628,7 @@ void TiledMacroWater::load(TileKey key) {
 MacroStep TiledMacroWater::step(double limit, const std::vector<WaterPoint> &points,
                                const std::vector<WaterRegion> &regions) {
     if (!(limit > 0.0 && std::isfinite(limit))) throw std::invalid_argument("SWE: invalid time limit");
-    if (domain_->dormant && (domain_->cache.terrain().overlay || !domain_->conduits.state.active.empty())) wake();
+    if (domain_->dormant && (domain_->audit.flight_m3>0 || !domain_->flight.foam.empty() || domain_->cache.terrain().overlay || !domain_->conduits.state.active.empty())) wake();
     if (domain_->dormant) {
         // 新的天然供水、外来水工或非平衡外域均要求解，绝不跳过未结算的外部收支。
         bool idle=points.empty() && regions.empty() && domain_->passive;

@@ -32,6 +32,8 @@ struct MacroFrame::State {
     std::vector<TileInterface> interfaces;
     std::shared_ptr<const WaterWorks> works;
     MacroBudget audit;
+    FlightWater flight;
+    FlightWind wind;
     ColumnState columns;
     ConduitState conduits;
     std::shared_ptr<const HydroOverlay> overlay_hydro;
@@ -96,6 +98,11 @@ const std::vector<RimOutlet> &MacroFrame::rim_outlets() const {
     return state ? state->outlets : empty;
 }
 
+const FlightWater &MacroFrame::flight() const {
+    static const FlightWater empty;
+    return state?state->flight:empty;
+}
+
 const std::vector<DrainShaftState> &MacroFrame::drain_shafts() const {
     static const std::vector<DrainShaftState> empty;
     return state ? state->shafts : empty;
@@ -115,8 +122,9 @@ size_t MacroFrame::resident_bytes() const {
     size_t total=sizeof(State)+bytes(s.columns.entries)+bytes(s.order)+bytes(s.guards)+bytes(s.cells)+bytes(s.fine_discharge)+bytes(s.reference_bed)+
                  bytes(s.discharge)+bytes(s.outlets)+bytes(s.interfaces)+sizeof(DamBedSampler)+sizeof(WaterWorks);
     for (const auto &p:s.guards) total+=bytes(p.second);
-    total+=bytes(s.shafts);
-    for (const auto &d:s.shafts) total+=bytes(d.wet_rim);
+    total+=bytes(s.shafts)+bytes(s.flight.packets)+bytes(s.flight.columns)+bytes(s.flight.impacts);
+    total+=s.flight.foam.size()*sizeof(std::pair<FlightCell,Foam>)+s.flight.wet_wall.size()*sizeof(std::pair<FlightCell,double>);
+    for (const auto &d:s.shafts) total+=bytes(d.wet_rim)+bytes(d.polygon);
     for (const auto &item:s.pages) {
         total+=sizeof(item)+bytes(item.second.zones)+item.second.tile->resident_bytes();
         for (const auto &z:item.second.zones) if (z.shape) total+=sizeof(FoldShape)+bytes(z.shape->points);
@@ -142,6 +150,8 @@ MacroFrame TiledMacroWater::capture_frame(bool include_bed) const {
     s->grid=d.last_grid;
     s->order = d.order;
     s->audit = d.audit;
+    s->flight=d.flight;
+    s->wind=d.wind;
     s->columns=d.columns;
     s->conduits=d.conduits.state;
     s->overlay_hydro=d.cache.terrain().overlay;
@@ -278,6 +288,9 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     for (size_t i = 0; i < d.faces.size(); ++i) d.faces[i].q = s.discharge.at(i);
     d.outlets = s.outlets;
     d.audit = s.audit;
+    d.flight=s.flight;
+    d.wind=s.wind;
+    d.flight_bed.clear();
     d.columns=s.columns;
     d.conduits.configure(d.cache.terrain());
     d.conduits.restore(s.conduits);
@@ -285,10 +298,7 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     d.interfaces.clear();
     const auto restore_works=[&]() {
         d.distribute_works();
-        for (auto &shaft:d.drains) for (const auto &saved:s.shafts) if (shaft.geometry.state.id==saved.id) {
-            if (shaft.fine<0) shaft.geometry.state=saved;
-            else d.patch->solver->shafts_[shaft.fine].state=saved;
-        }
+        d.restore_drains(s.shafts);
     };
     if (s.cells.empty()) {
         d.patch.reset();
@@ -333,6 +343,9 @@ DynamicWaterState MacroFrame::export_state(const WaterIdentity &id,bool follow) 
     out.sparse=s.sparse;
     out.works=*s.works;
     out.budget=s.audit;
+    out.flight=s.flight;
+    out.flight.impacts.clear(); // 本步送出的载荷不能在读档后重复施加
+    out.drains=s.shafts;
     out.columns=s.columns;
     out.conduits=s.conduits;
     out.calendar_day=id.opening_day+s.audit.elapsed_s/86400.;
@@ -486,6 +499,8 @@ void TiledMacroWater::import_state(const DynamicWaterState &s,const WaterIdentit
         r.volume_m3=o.volume;
     }
     d.audit=s.budget;
+    d.flight=s.flight;
+    d.wind=old.wind;
     d.conduits.restore(s.conduits);
     d.audit.conduit=d.conduits.state.audit();
     if (s.columns.entries.empty() && terrain.overlay) {
@@ -592,6 +607,7 @@ void TiledMacroWater::import_state(const DynamicWaterState &s,const WaterIdentit
         for (const auto &[g,water]:retained) d.restore_guard(g,water);
         if (!retained.empty()) d.distribute_works();
     }
+    d.restore_drains(s.drains);
     domain_.swap(candidate.domain_);
 }
 

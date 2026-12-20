@@ -36,7 +36,7 @@ double cliff_drop_from_body(const skyisle::island::IslandBody3D &body,double x,d
 }
 
 double fall_height(const Waterfall &f) {
-    return f.drop>0. ? f.drop : 120.+std::min(120.,4.*f.width);
+    return f.flight.tracked ? std::max(f.flight.front,1.e-8) : f.drop>0. ? f.drop : 120.+std::min(120.,4.*f.width);
 }
 
 double exit_speed(const Waterfall &f) {
@@ -71,23 +71,45 @@ Breakup waterfall_breakup(const FreeFallStream &f) {
         weight+=q;
     }
     const double depth=weight>0. ? sum/weight : std::max(f.flow,f.reference)/(v*std::max(.01,f.width));
-    const double h=f.kind==StreamKind::CircularJet ? 2.*f.radius_m : std::clamp(depth,.03,3.);
-    const double onset=std::clamp(12.*h+.6*v,1.5,18.);
-    const double breakup=std::clamp(55.*std::pow(h,.85)*(1.+.15*v),6.,110.);
+    const bool tube=f.kind==StreamKind::CircularJet;
+    const double h=std::max(.0001,tube?2.*f.radius_m:depth);
+    const double area=tube?pi*.25*h*h:h;
+    // 对未接管的静态口，按同一质量损失率积分一个单位宽水幕或一个圆射流。
+    // 纵向距离由无阻液核的飞行时间反解，不设落差上限。
     const double height=fall_height(f);
-    return {h,onset,breakup,height<=onset ? 1. : std::min(1.,1.35*breakup/height)};
+    double onset=0.,middle=0.,end=0.,loss=0.,last=0.;
+    const double down=tube?v:0.;
+    for (double t=.025;t<120. && !end;t*=1.16) {
+        const double mid=.5*(last+t);
+        const double speed=tube?v+gravity*mid:std::hypot(v,gravity*mid);
+        const double k=breakup_rate(area*v/speed,tube?0.:1.,speed,speed,.05);
+        const double next=loss+(t-last)*k;
+        const auto at=[&](double threshold,double &y) {
+            if (!y && next>=threshold) {
+                const double age=last+(threshold-loss)/k;
+                y=age*(down+.5*gravity*age);
+            }
+        };
+        at(.018,onset);at(.45,middle);at(1.,end);
+        last=t;loss=next;
+    }
+    if (!onset) onset=height+1.;
+    if (!middle) middle=std::max(height,onset)+1.;
+    if (!end) end=std::max(height,middle)+1.;
+    return {h,onset,middle,f.flight.tracked?1.:std::min(1.,end/height),end};
 }
 
-// 分段线性编码保留起裂、溃散、尾丝终点，避免把距离份额当成飞行时间。
 double Breakup::progress(double down) const {
     if (down<=onset_m) return .25*down/onset_m;
     if (down<=break_m) return .25+.5*(down-onset_m)/(break_m-onset_m);
-    return .75+.25*(down-break_m)/(.35*break_m);
+    return std::min(1.,.75+.25*(down-break_m)/(end_m-break_m));
 }
 
 bool MistBuildParams::accepts(const FreeFallStream &f) const {
+    if (f.flight.tracked) return f.flight.spray_front>=min_drop_m && f.flight.spray_front>
+        std::max(f.flight.spray_top,waterfall_breakup(f).onset_m) && f.flight.volume>0;
     return f.flow>=min_flow_m3s && f.drop>=min_drop_m &&
-        (f.drop>=25. || f.drop>1.05*waterfall_breakup(f).break_m) &&
+        (f.drop>=25. || f.drop>waterfall_breakup(f).break_m) &&
         (f.strength>0. || (!f.measured && f.kind==StreamKind::CliffMouth));
 }
 
@@ -190,7 +212,7 @@ struct Trajectory {
             i-=3; rows-=3;
         }
         const double t=double(i)/rows;
-        const double tail=std::min(extent,1.35*breakup.break_m);
+        const double tail=extent;
         return at(lo+(std::max(lo,tail)-lo)*t*t);
     }
 };
@@ -199,7 +221,7 @@ void summarize(Waterfall &f) {
     if (f.flux.flow_m3s!=f.flow) f.flux=sim::WaterFlux::from_flow(f.flow);
     const auto breakup=waterfall_breakup(f);
     f.liquid_end_frac=breakup.end_fraction;
-    if (f.kind!=StreamKind::CliffMouth && f.kind!=StreamKind::RimSpill) return;
+    if (f.flight.tracked || (f.kind!=StreamKind::CliffMouth && f.kind!=StreamKind::RimSpill)) return;
     if (f.landing.kind!=LandingKind::Pending && f.landing.kind!=LandingKind::CloudSea) return;
     auto p=f.lip.empty() ? StreamLipPoint{f.x,f.z,f.y,f.nx,f.nz} : f.lip[f.lip.size()/2];
     normalize(p.nx,p.nz);
@@ -507,7 +529,7 @@ bool same_lip(const Waterfall &a,const Waterfall &b,double stage_tolerance,doubl
 }
 
 bool same_geometry(const Waterfall &a,const Waterfall &b) {
-    return a.reach==b.reach && a.kind==b.kind && a.radius_m==b.radius_m &&
+    return a.flight.matches(b.flight) && a.reach==b.reach && a.kind==b.kind && a.radius_m==b.radius_m &&
         std::abs(a.x-b.x)<=1.e-4 && std::abs(a.z-b.z)<=1.e-4 && std::abs(a.y-b.y)<=1.e-4 &&
         a.nx==b.nx && a.nz==b.nz && std::abs(a.width-b.width)<=1.e-4 &&
         std::abs(a.drop-b.drop)<=1.e-4 && a.max_reach_m==b.max_reach_m &&
@@ -566,6 +588,8 @@ void WaterfallFlow::retain_outlets(const std::vector<RimOutlet> &outlets) {
 void WaterfallFlow::update(int island,const std::vector<RimOutlet> &outlets,
                            double time,const DynamicWaterSnapshot *fine,
                            const skyisle::island::IslandBody3D *body) {
+    falls.erase(std::remove_if(falls.begin(),falls.end(),[](const auto &f){return f.flight.detached;}),falls.end());
+    for (auto &f:falls) f.flight={};
     const double dt=std::max(0.,time-last_s);
     const bool rewind=time<last_s;
     last_s=time;
@@ -731,7 +755,7 @@ void WaterfallFlow::update(int island,const std::vector<RimOutlet> &outlets,
     for (auto &s:spills) {
         if (s.fall.flow<spill_threshold) {s.age=-1.;continue;}
         s.age+=dt;
-        if (s.age>=.3) {
+        if ((fine && fine->macro_coupled) || s.age>=.3) {
             falls.push_back(std::move(s.fall));
             s.age=-1.;
         }
@@ -751,7 +775,134 @@ void WaterfallFlow::update(int island,const std::vector<RimOutlet> &outlets,
     jets();
 }
 
+void WaterfallFlow::track_flight(int island,const FlightWater &water,double now) {
+    using Packets=std::vector<const FlightPacket *>;
+    std::map<std::pair<bool,uint64_t>,size_t> owners;
+    std::map<size_t,Packets> runs;
+    for (auto &f:falls) if (f.island==island) {
+        f.flight={};f.flight.tracked=true;
+        f.landing={};
+    }
+    for (const auto &p:water.packets) {
+        const auto &src=p.source;
+        const auto id=std::make_pair(src.shaft,src.id);
+        auto it=owners.find(id);
+        if (it==owners.end()) {
+            size_t nearest=falls.size();
+            double best=1.e30;
+            for (size_t j=0;j<falls.size();++j) {
+                const auto &f=falls[j];
+                if (f.island!=island) continue;
+                if (src.shaft) {
+                    if ((f.shaft_jet || f.closed_loop) && f.shaft_id==src.id) {nearest=j;break;}
+                    continue;
+                }
+                if (f.shaft_jet || f.closed_loop) continue;
+                const double dist=distance2(f,src.point.x,src.point.z),reach=std::max(4.,f.width*.65+2.);
+                if (dist<best && dist<=reach*reach) {nearest=j;best=dist;}
+            }
+            if (nearest==falls.size()) {
+                // 冷返或拆口后可能只剩尾水。用发射记录恢复其自身的断面，不能重置飞行钟。
+                if (!src.shaft && p.rate<cell_spill_threshold) continue;
+                Waterfall f;
+                f.island=island;f.measured=true;f.shaft_jet=src.shaft;f.shaft_id=src.id;
+                f.kind=src.shaft?StreamKind::CircularJet:StreamKind::RimSpill;
+                f.x=src.point.x;f.y=src.point.y;f.z=src.point.z;
+                f.speed=src.velocity.norm();
+                if (src.shaft) {
+                    f.radius_m=std::sqrt(p.rate/(pi*std::max(f.speed,1.e-9)));
+                    f.width=2.*f.radius_m;
+                } else {
+                    f.width=src.width;f.nx=src.velocity.x;f.nz=src.velocity.z;normalize(f.nx,f.nz);
+                }
+                f.flight.detached=true;
+                falls.push_back(std::move(f));
+            }
+            it=owners.emplace(id,nearest).first;
+        }
+        runs[it->second].push_back(&p);
+    }
+    for (auto &[index,packets]:runs) {
+        std::sort(packets.begin(),packets.end(),[](auto a,auto b){return a->end>b->end;});
+        size_t first=0;
+        while (first<packets.size()) {
+            size_t last=first+1;
+            double begin=packets[first]->begin;
+            while (last<packets.size() && packets[last]->end>=begin-1.e-8) {
+                begin=std::min(begin,packets[last]->begin);++last;
+            }
+            if (first) {
+                auto copy=falls[index];
+                copy.flight.detached=true;copy.reach=-1;copy.flow=0.;
+                falls.push_back(std::move(copy));
+            }
+            auto &f=first?falls.back():falls[index];
+            auto &r=f.flight;
+            r={true,r.detached};
+            const auto &tail=*packets[first];
+            if (f.shaft_jet) {
+                // 柱塞尚在加速时，射流断面取竖向控制体的实际出流，孔周径向流量仍留在底孔状态中。
+                f.speed=tail.source.velocity.norm();
+                f.radius_m=std::sqrt(tail.rate/(pi*std::max(f.speed,1.e-9)));
+                f.width=2.*f.radius_m;
+                f.flow=tail.end>=now-1.e-8?tail.rate:0.;
+            }
+            const auto offset=tail.tail(now)-tail.source.point;
+            r.top=std::max(0.,-offset.y);r.tail_x=offset.x;r.tail_z=offset.z;
+            r.spray_top=1.e30;
+            for (size_t j=first;j<last;++j) {
+                const auto &p=*packets[j];
+                r.volume+=p.water.volume_m3;
+                r.core+=p.groups[0].volume;
+                r.drops+=p.groups[1].volume;
+                r.mist+=p.groups[2].volume;
+                for (int k=0;k<3;++k) if (p.groups[k].volume>0) {
+                    const auto d=p.groups[k].point-p.source.point;
+                    if (!k) {
+                        if (-d.y>r.front) {r.front=-d.y;r.dx=d.x;r.dz=d.z;}
+                    } else {
+                        if (-d.y>r.spray_front) {r.spray_front=-d.y;r.spray_x=d.x;r.spray_z=d.z;}
+                        if (-d.y<r.spray_top) {r.spray_top=-d.y;r.spray_tail_x=d.x;r.spray_tail_z=d.z;}
+                    }
+                }
+            }
+            if (r.volume>0) {r.core/=r.volume;r.drops/=r.volume;r.mist/=r.volume;}
+            if (r.spray_top>r.spray_front) r.spray_top=r.spray_front;
+            if (!r.core) {r.top=r.spray_top;r.front=r.spray_front;}
+            // 按实际水段所在高度归约破碎份额。局部断流分开建带，不把整幕平均值铺满高度。
+            std::array<double,9> mass{},spray{};
+            for (size_t j=first;j<last;++j) {
+                const auto &p=*packets[j];
+                for (int k=0;k<3;++k) if (p.groups[k].volume>0) {
+                    const double h=p.source.point.y-p.groups[k].point.y;
+                    const int row=int(std::clamp(h/std::max(1.e-12,r.front),0.,1.)*8.+.5);
+                    mass[row]+=p.groups[k].volume;
+                    if (k) spray[row]+=p.groups[k].volume;
+                }
+            }
+            for (int j=0;j<=8;++j) r.broken[j]=mass[j]>0?float(spray[j]/mass[j]):(j?r.broken[j-1]:0.f);
+            if (tail.end<now-1.e-8 || r.detached) f.strength=intensity(tail.rate,f.reference);
+            summarize(f);
+            first=last;
+        }
+    }
+    for (const auto &hit:water.impacts) {
+        auto owner=owners.find({hit.shaft,hit.emitter});
+        if (owner==owners.end()) continue;
+        const auto kind=hit.kind==ImpactKind::Water?LandingKind::WaterSurface:
+            hit.kind==ImpactKind::Ground?LandingKind::Ground:
+            hit.kind==ImpactKind::Wall?LandingKind::Wall:LandingKind::CloudSea;
+        falls[owner->second].landing={kind,hit.point.x,hit.point.y,hit.point.z};
+    }
+    for (auto &f:falls) if (f.island==island && !f.flight.visible()) f.strength=0.;
+}
+
 namespace {
+double flight_fraction(const FlightRange &r,double down) {
+    return std::clamp((std::sqrt(down)-std::sqrt(r.top))/
+        std::max(1.e-12,std::sqrt(r.front)-std::sqrt(r.top)),0.,1.);
+}
+
 // 先为每条可见流带保留最粗网格，余量按宽 × 落差分摊。余数按剩余权重逐条结算。
 struct Share {
     size_t index;
@@ -767,6 +918,7 @@ std::vector<Share> allocate(const std::vector<Waterfall> &falls,const MistBuildP
         const auto &f=falls[i];
         const bool tube=f.kind==StreamKind::CircularJet;
         if (tube ? !(f.radius_m>0.) : f.lip.empty() && !(f.width>0.)) continue;
+        if (!f.flight.visible() || (!mist && f.flight.tracked && f.flight.core==0.)) continue;
         if (mist && !mist->accepts(f)) continue;
         // 两段宽的开链也要保住桥、四段圆弧、三段转向与末段。底封口两面。
         const int minimum=mist ? (f.closed_loop ? 6 : 2) : tube ? 32 : f.closed_loop ? 114 : 74;
@@ -938,7 +1090,10 @@ void liquid_strip(WaterfallMesh &m,const Waterfall &f,const Share &share) {
             const auto &col=cols[tube ? 0 : j];
             const auto &p=col.p;
             const auto &path=col.path;
-            const auto s=path.row(i,rows,path.height*(f.drop>0. ? end : 1.));
+            const auto &range=f.flight;
+            const double a=double(i)/rows;
+            const auto s=range.tracked ? path.at(range.top+a*a*(range.front-range.top)) :
+                path.row(i,rows,path.height*(f.drop>0. ? end : 1.));
             const double u_ring=tube ? double(k)/n :
                 loop ? (back ? .5+.5*double(k-(n+1))/n : .5*double(k)/n) : double(k)/ring_edges;
             const double u_geom=tube && k==n ? 0. : u_ring;
@@ -961,7 +1116,14 @@ void liquid_strip(WaterfallMesh &m,const Waterfall &f,const Share &share) {
             m.positions.push_back({float(p.x+out*p.nx-half*side*p.nz+tx*widen),
                                    float(p.y-s.down-center+half*(i || tube ? dy : normal)),
                                    float(p.z+out*p.nz+half*side*p.nx+tz*widen)});
-            const double wind=spread || tube ? path.wind_seconds(s) : 0.;
+            if (range.tracked) {
+                auto &pt=m.positions.back();
+                const double u=flight_fraction(range,s.down);
+                pt[0]=float(p.x+range.tail_x+(range.dx-range.tail_x)*u+offset*p.nx-half*side*p.nz+tx*widen);
+                pt[1]=float(p.y-s.down);
+                pt[2]=float(p.z+range.tail_z+(range.dz-range.tail_z)*u+offset*p.nz+half*side*p.nx+tz*widen);
+            }
+            const double wind=!range.tracked && (spread || tube) ? path.wind_seconds(s) : 0.;
             m.wind_origin.push_back({m.positions.back()[0],m.positions.back()[2],float(wind),
                                      float(tube ? 0. : p.nx),float(tube ? 0. : p.nz),float(tz),float(-tx)});
             m.normals.push_back({float(dx),float(dy),float(dz)});
@@ -969,7 +1131,7 @@ void liquid_strip(WaterfallMesh &m,const Waterfall &f,const Share &share) {
             const double tu=back ? -normal : normal;
             m.tangents.push_back({float(-side*s.pn*p.nx-tu*p.nz),float(-side*s.py),
                                   float(-side*s.pn*p.nz+tu*p.nx),back ? -1.f : 1.f});
-            m.attributes.push_back({float(2.*u_ring),float(breakup.progress(s.down)),float(f.strength),float(f.lift)});
+            m.attributes.push_back({float(2.*u_ring),range.tracked?range.breakup(s.down/path.height):float(breakup.progress(s.down)),float(f.strength),float(f.lift)});
             const double u_m=tube ? 2.*pi*f.radius_m*u_ring : seam_j==n ? perimeter : col.u;
             m.uvs.push_back({float(u_m),float(s.down)});
             m.uv2s.push_back({float(thick),float(end)});
@@ -1037,10 +1199,11 @@ void WaterfallMesh::update_attributes(const std::vector<Waterfall> &falls) {
     for (const auto &strip:strips) {
         const auto &f=falls[strip.stream_index];
         const auto first=strip.vertex_offset,end=first+strip.vertex_count;
-        if (attributes[first][2]==float(f.strength) && attributes[first][3]==float(f.lift)) continue;
+        if (!f.flight.tracked && attributes[first][2]==float(f.strength) && attributes[first][3]==float(f.lift)) continue;
         dirty_first=std::min(dirty_first,first);
         dirty_end=end;
         for (size_t v=first;v<end;++v) {
+            if (f.flight.tracked) attributes[v][1]=f.flight.breakup(uvs[v][1]/std::max(1.e-12f,uvs[end-1][1]));
             attributes[v][2]=float(f.strength);
             attributes[v][3]=float(f.lift);
         }
@@ -1065,7 +1228,8 @@ void WaterfallMistMesh::build(const std::vector<FreeFallStream> &streams,const M
         const auto breakup=waterfall_breakup(f);
         const auto cols=section(f,tube ? 1 : (loop ? segments : n),breakup);
         const double perimeter=loop ? cols.back().u+distance(cols.back().p,cols.front().p) : cols.back().u;
-        const double start=breakup.onset_m;
+        const double start=std::max(f.flight.spray_top,breakup.onset_m);
+        const double extent=f.flight.tracked?f.flight.spray_front:fall_height(f);
         const double width=tube ? 2.*f.radius_m : std::max(f.width,perimeter);
         const double strength=f.strength>0 ? f.strength : intensity(f.flow,f.reference);
         const double amount=std::sqrt(f.flow/(f.flow+4.));
@@ -1075,15 +1239,15 @@ void WaterfallMistMesh::build(const std::vector<FreeFallStream> &streams,const M
         double tx=cols.back().p.x-cols.front().p.x,tz=cols.back().p.z-cols.front().p.z;
         normalize(tx,tz);
         // 不加面数。前半行数给液雾交接，余下用增长的行距铺到落点。
-        const double join=std::min(f.drop,1.5*breakup.break_m);
-        const int dense=join==f.drop ? rows : rows/2;
+        const double join=std::clamp(1.5*breakup.break_m,start,extent);
+        const int dense=join==extent ? rows : rows/2;
         for (int i=0;i<=rows;++i) {
             const bool near_lip=i<=dense && dense>0;
             const double u_row=near_lip ? double(i)/dense : double(i-dense)/(rows-dense);
             const double fraction=u_row*(.4+.6*u_row);
             const double down=near_lip ? start+fraction*(join-start) :
-                (dense ? join : start)+fraction*(f.drop-(dense ? join : start));
-            const double t=(down-start)/(f.drop-start);
+                (dense ? join : start)+fraction*(extent-(dense ? join : start));
+            const double t=(down-start)/(extent-start);
             const double air=down-start;
             const double extra=spread*air*smooth(air/std::max(1.,breakup.break_m-start));
             for (int j=0;j<n;++j) {
@@ -1103,6 +1267,13 @@ void WaterfallMistMesh::build(const std::vector<FreeFallStream> &streams,const M
                 positions.push_back({float(p.x+p.nx*out+dx+wind[0]),
                                      float(p.y-down+f.lift*(1.-smooth(breakup.progress(down)/.55))),
                                      float(p.z+p.nz*out+dz+wind[1])});
+                if (f.flight.tracked) {
+                    const auto &r=f.flight;
+                    // 各粒径组已经积分过局地风，不能再叠加相机位置的第二股风。
+                    const double t0=(down-r.spray_top)/(r.spray_front-r.spray_top);
+                    positions.back()={float(p.x+r.spray_tail_x+(r.spray_x-r.spray_tail_x)*t0+dx),
+                        float(p.y-down),float(p.z+r.spray_tail_z+(r.spray_z-r.spray_tail_z)*t0+dz)};
+                }
                 normals.push_back({float(p.nx),0.f,float(p.nz)});
                 tangents.push_back({float(-p.nz),0.f,float(p.nx),1.f});
                 // 插值米制横距和本行全宽，到片元再相除。两段宽的梯形也没有对角线折痕。
@@ -1110,7 +1281,7 @@ void WaterfallMistMesh::build(const std::vector<FreeFallStream> &streams,const M
                                            col.u-.5*perimeter+side;
                 uvs.push_back({float(lateral),float(seconds)});
                 attributes.push_back({float(loop ? u : -((tube ? width : perimeter)+extra)),float(t),
-                                      float(strength),float(.14+.86*amount)});
+                                      float(strength),float(f.flight.tracked?f.flight.mist+f.flight.drops:.14+.86*amount)});
             }
         }
         for (int i=0;i<rows;++i) for (int j=0;j<segments;++j) {
@@ -1127,10 +1298,14 @@ void WaterfallMistMesh::update_attributes(const std::vector<FreeFallStream> &str
         const auto &f=streams[strip.stream_index];
         const float strength=float(f.strength);
         const size_t first=strip.vertex_offset;
-        if (attributes[first][2]==strength) continue;
+        const float density=f.flight.tracked?float(f.flight.mist+f.flight.drops):attributes[first][3];
+        if (attributes[first][2]==strength && attributes[first][3]==density) continue;
         if (!dirty_end) dirty_first=first;
         dirty_end=first+strip.vertex_count;
-        for (size_t i=first;i<dirty_end;++i) attributes[i][2]=strength;
+        for (size_t i=first;i<dirty_end;++i) {
+            attributes[i][2]=strength;
+            attributes[i][3]=density;
+        }
     }
 }
 
@@ -1140,12 +1315,13 @@ bool WaterfallBatch::same_sections(const WaterfallFlow &published,bool &unchange
     unchanged=true;
     for (size_t i=0;i<v.size();++i) {
         const auto &a=v[i],&b=published.falls[i];
-        if (a.island!=b.island || a.reach!=b.reach || a.kind!=b.kind || a.radius_m!=b.radius_m ||
+        if (!a.flight.matches(b.flight) || a.island!=b.island || a.reach!=b.reach || a.kind!=b.kind || a.radius_m!=b.radius_m ||
             a.x!=b.x || a.y!=b.y || a.z!=b.z || a.nx!=b.nx || a.nz!=b.nz || a.width!=b.width ||
             a.speed!=b.speed || a.drop!=b.drop || a.max_reach_m!=b.max_reach_m || a.closed_loop!=b.closed_loop ||
             a.lip.size()!=b.lip.size() || (!a.lip.empty() &&
                 std::memcmp(a.lip.data(),b.lip.data(),a.lip.size()*sizeof(StreamLipPoint)))) return false;
-        unchanged&=a.measured==b.measured && a.flow==b.flow && a.strength==b.strength && a.lift==b.lift;
+        unchanged&=a.measured==b.measured && a.flow==b.flow && a.strength==b.strength && a.lift==b.lift &&
+            a.flight.core==b.flight.core && a.flight.mist==b.flight.mist;
     }
     return true;
 }
@@ -1157,6 +1333,8 @@ WaterfallBatch::Change WaterfallBatch::refresh_attributes(const WaterfallFlow &p
         const auto &b=published.falls[i];
         a.strength=b.strength; a.flow=b.flow; a.lift=b.lift; a.measured=b.measured;
         a.flux=b.flux; a.landing=b.landing; a.liquid_end_frac=b.liquid_end_frac;
+        a.flight.core=b.flight.core; a.flight.drops=b.flight.drops; a.flight.mist=b.flight.mist;
+        a.flight.volume=b.flight.volume; a.flight.broken=b.flight.broken;
     }
     mesh.update_attributes(current);
     return mesh.dirty_end ? Change::attributes : Change::none;

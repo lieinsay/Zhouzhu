@@ -391,6 +391,7 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
     for (auto *outer : neighbors) outer->available = outer->next;
     for (auto &f : interfaces) f.exchange.step_m3 = 0.0;
     for (const auto &inside : interior) faces[inside.face].trial = 0.0;
+    releases.clear();
     for (auto &rim : rims) rim.volume = 0.0;
     std::vector<double> accepted(interfaces.size());
     std::vector<double> cross(interfaces.size());
@@ -450,11 +451,22 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
         accumulate_volume(next.artificial_in_m3,sums.artificial,injected);
         accumulate_volume(artificial,roundoff,injected);
         for (auto &rim : rims) {
+            const double previous=rim.volume;
             if (rim.port) rim.volume += rim.port->rim_m3;
             else {
                 const auto &f = faces[rim.face];
                 const auto &q = solver->discharges()[rim.site];
                 rim.volume += sub*(f.a ? 1 : -1)*(f.link->along_x ? q.east : q.south);
+            }
+            if (rim.volume>previous) {
+                const auto &f=faces[rim.face];
+                const auto &bands=f.link->profile.bands();
+                const auto &o=outlets[f.outlet+rim.first];
+                const auto &water=solver->cells()[index(o.x-o.nx,o.z-o.nz)];
+                double width=0.;
+                for (auto j=rim.first;j<rim.end;++j) width+=bands[j].width_m;
+                releases.push_back({f.outlet+rim.first,width,water.h,water.h>0?water.hu/water.h:0.,
+                    water.h>0?water.hv/water.h:0.,next.elapsed_s+(dt-remaining),sub,rim.volume-previous});
             }
         }
         for (const auto &i : interior) {
@@ -517,7 +529,7 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
     next.fine_current_m3 = after.current_m3;
     accumulate_volume(next.hydro_supply_m3,sums.hydro,supplied);
     accumulate_volume(next.pumped_m3,sums.pump,after.pumped_m3-before.pumped_m3);
-    accumulate_volume(next.rim_outflow_m3,sums.rim,after.boundary_out_m3-before.boundary_out_m3);
+    // 各子步离床量由 releases 交给在途库存。离岛由实际撞击结算。
     if (after.negative_depth_events || after.nan_inf_events || after.clamped_volume_m3 != 0.0 ||
             after.residual_m3() > 1.e-8*std::max(1.0,after.initial_m3+after.injected_m3+after.out_m3()+std::abs(after.exchange_m3)))
         throw std::domain_error("SWE: fine ledger failed");

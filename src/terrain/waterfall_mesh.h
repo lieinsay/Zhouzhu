@@ -1,11 +1,13 @@
 #pragma once
 #include "sim/water_parcel.h"
 #include <array>
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
 #include <type_traits>
 #include <cstring>
+#include <cmath>
 
 struct IslandBodySnapshot;
 namespace skyisle::island { class IslandBody3D; }
@@ -14,7 +16,7 @@ struct DynamicWaterSnapshot;
 struct RimOutlet;
 
 enum class StreamKind : uint8_t { CliffMouth, RimSpill, SpillwayJet, CircularJet };
-enum class LandingKind : uint8_t { Pending, CloudSea, WaterSurface, Ground };
+enum class LandingKind : uint8_t { Pending, CloudSea, WaterSurface, Ground, Wall };
 
 struct Landing {
     LandingKind kind=LandingKind::Pending;
@@ -25,6 +27,33 @@ struct StreamLipPoint {
     double x=0,z=0,y=0,nx=0,nz=0;
     double depth_m=0,speed_m_s=0,max_reach_m=0; // 抛距为 0 表示未遇到对壁
     double flow_m3s=0, slope=0; // 实测面流量及顺流方向的上游水面坡度
+};
+
+// 同一连续发射时段的在途包络。上下端均从库存读取，断流间隙单独成带。
+struct FlightRange {
+    bool tracked=false,detached=false;
+    double top=0,front=0,dx=0,dz=0,tail_x=0,tail_z=0;
+    double core=0,drops=0,mist=0,volume=0;
+    double spray_top=0,spray_front=0,spray_x=0,spray_z=0,spray_tail_x=0,spray_tail_z=0;
+    std::array<float,9> broken{};
+    float breakup(double fraction) const {
+        const double u=std::clamp(fraction,0.,1.)*(broken.size()-1);
+        const int row=std::min(int(broken.size()-2),int(u));
+        return float(broken[row]+(broken[row+1]-broken[row])*(u-row));
+    }
+    bool visible() const {return !tracked || (volume>0 && front>top);}
+    bool matches(const FlightRange &b) const {
+        if (tracked!=b.tracked || visible()!=b.visible() || (core>0)!=(b.core>0)) return false;
+        if (!tracked) return true;
+        // 沿用过唇断面的几何精度。首段、断开的尾端及短段始终按实际端点重建。
+        if (top!=b.top || tail_x!=b.tail_x || tail_z!=b.tail_z) return false;
+        const double tolerance=top>0. || front<1. || b.front<1. ? 0. : .02;
+        return std::abs(front-b.front)<=tolerance && std::abs(dx-b.dx)<=tolerance &&
+            std::abs(dz-b.dz)<=tolerance && std::abs(spray_front-b.spray_front)<=tolerance &&
+            std::abs(spray_top-b.spray_top)<=tolerance && std::abs(spray_x-b.spray_x)<=tolerance &&
+            std::abs(spray_z-b.spray_z)<=tolerance && std::abs(spray_tail_x-b.spray_tail_x)<=tolerance &&
+            std::abs(spray_tail_z-b.spray_tail_z)<=tolerance;
+    }
 };
 
 struct FreeFallStream {
@@ -43,11 +72,12 @@ struct FreeFallStream {
     double liquid_end_frac=1;
     bool shaft_jet=false;
     uint64_t shaft_id=0;
+    FlightRange flight;
 };
 using Waterfall=FreeFallStream;
 
 struct Breakup {
-    double thickness_m, onset_m, break_m, end_fraction;
+    double thickness_m, onset_m, break_m, end_fraction, end_m;
     double progress(double down) const;
 };
 Breakup waterfall_breakup(const FreeFallStream &f);
@@ -135,6 +165,7 @@ struct WaterfallTopology {
 struct WaterfallFlow {
     std::vector<Waterfall> falls;
     void add_island(const IslandBodySnapshot &snapshot);
+    void track_flight(int island,const struct FlightWater &water,double now);
     void retain_outlets(const std::vector<RimOutlet> &outlets);
     void update(int island,const std::vector<RimOutlet> &outlets,double time_s,
                 const DynamicWaterSnapshot *fine=nullptr,

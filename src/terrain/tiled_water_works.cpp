@@ -30,6 +30,10 @@ bool same_face(const FaceProfile &a,const FaceProfile &b) {
     });
 }
 
+struct LostColumn {
+    double x,z,bed,volume,vx,vz;
+};
+
 struct Transfer {
     double volume=0, correction=0, mx=0, mz=0, signal=0, distance=0;
     bool awake=false,opened=false;
@@ -47,7 +51,7 @@ struct Transfer {
 // 按旧连通分区原水位、含旧坝的原床和真实存水断面拆分；最后一份取剩余量。
 // 未拆分的洼地直接转交原 double，不经过一次水位反解的舍入。
 std::vector<Transfer> migrate(const Block &old,const MacroTile &next,const DamBedSampler &bed,double &error,
-                              double *removed=nullptr) {
+                              std::vector<LostColumn> *lost=nullptr) {
     std::vector<std::map<int,double>> weights(old.zones.size());
     const auto &g=next.grid();
     for (int j=0;j<n;++j) for (int i=0;i<n;++i) {
@@ -57,8 +61,8 @@ std::vector<Transfer> migrate(const Block &old,const MacroTile &next,const DamBe
         auto &from=old.zones[k];
         if (from.fine) continue; // 同一批精细水柱仍在 Solver 中，bind 重指向所有者。
         const int to=next.zone_at(x,z);
-        if (to<0 && !removed) throw std::logic_error("SWE: dam removed land");
-        double &weight=weights[k][to];
+        if (to<0 && !lost) throw std::logic_error("SWE: dam removed land");
+        double &weight=weights[k][to<0?-1-j*n-i:to];
         if (from.volume==0) continue;
         const auto b=bed.sample_cell(x,z,dx);
         const double h=from.guarded ? from.guarded->solver->cells().at(from.guarded->index(x,z)).h :
@@ -76,7 +80,14 @@ std::vector<Transfer> migrate(const Block &old,const MacroTile &next,const DamBe
         if (parts.empty()) throw std::logic_error("SWE: missing dam transfer");
         const auto largest=std::max_element(parts.begin(),parts.end(),[](auto &a,auto &b){return a.second<b.second;});
         auto give=[&](int index,double amount) {
-            if (index<0) *removed+=amount;
+            if (index<0) {
+                const int site=-1-index;
+                const double x=g.west_m+dx*(site%n+.5),z=g.north_m+dx*(site/n+.5);
+                const auto q=from.guarded?from.guarded->solver->cells().at(from.guarded->index(x,z)):
+                    from.shape?from.shape->at(ZoneDatum::index(site)):State{};
+                if (amount>0) lost->push_back({x,z,bed.sample_cell(x,z,dx).bed_y,amount,
+                    q.h>0?q.hu/q.h:from.velocity.vx(),q.h>0?q.hv/q.h:from.velocity.vz()});
+            }
             else result[index].add(from,amount);
         };
         double sent=0.0, correction=0.0;
@@ -95,6 +106,7 @@ std::vector<Transfer> migrate(const Block &old,const MacroTile &next,const DamBe
 } // namespace
 
 void TiledMacroWater::Domain::reset_links(const std::vector<TileKey> &keys) {
+    flight_bed.clear();
     clear_shapes();
     guards.clear();
     lakes.clear();
@@ -173,6 +185,7 @@ void TiledMacroWater::Domain::change_dams(const WaterWorks &next,ProtectedWater 
     const auto sums=correction;
     const auto original_order=order;
     auto old=std::move(blocks);
+    auto retained_drains=std::move(drains);
     for (auto &[key,tile]:replacement) cache.replace(key,tile);
     reset_links(original_order);
     rebuilt+=keys.size();
@@ -213,7 +226,13 @@ void TiledMacroWater::Domain::change_dams(const WaterWorks &next,ProtectedWater 
         if (opened) open(z);
         else if (z.volume>0 || z.bed->receives()) include(z);
     }
+    for (auto &dr:retained_drains) {
+        dr.bands.clear();
+        dr.fine=-1;
+    }
+    drains=std::move(retained_drains);
     audit=history;
+    for (const auto &entry:old_rim) audit.retired_rim_m3+=entry.second.volume_m3;
     correction=sums;
     for (const auto &site:changed) {
         auto &b=blocks.at(TileKey::at(site.x,site.z));
@@ -230,6 +249,8 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
     auto result=std::make_unique<TiledMacroWater>(terrain,old.pool,old.cache.stats().budget_bytes,old.horizon);
     auto &d=*result->domain_;
     d.sparse=old.sparse;
+    d.flight=old.flight;
+    d.wind=old.wind;
     if (terrain.hydro) {
         const auto &id=terrain.hydro->identity();
         d.columns=old.columns;
@@ -251,14 +272,14 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
     auto with_dams=terrain;
     if (!works->dams.empty()) with_dams.bed=std::make_shared<DamBedSampler>(*terrain.bed,overlay);
     std::map<TileKey,std::vector<Transfer>> moved;
-    double removed=0.;
+    std::vector<LostColumn> lost;
     for (const auto &key:old.order) {
         const auto &block=old.blocks.at(key);
         std::shared_ptr<MacroTile> tile;
         // 同一控格可覆盖两页。即使几何切口在邻页，另一半的供水归属也要换版。
         if (changed.count(key) || old.column_tiles.count(key) || d.column_tiles.count(key)) {
             tile=std::make_shared<MacroTile>(with_dams,Grid{16,16,32.,key.west(),key.north()},nullptr,&d.pool);
-            moved[key]=migrate(block,*tile,previous,d.migration_error,&removed);
+            moved[key]=migrate(block,*tile,previous,d.migration_error,&lost);
             ++d.rebuilt;
         } else {
             // 已证明不触及块或其共享面。复用水力曲线和区划，旧发布帧的版本不可原地改写。
@@ -347,8 +368,11 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
     p.sites.resize(cells.size());
     double fine=0.,roundoff=0.;
     for (size_t i=0;i<cells.size();++i) {
-        if (!p.land[i]) removed+=cells[i].h*dx*dx;
-        else accumulate_volume(fine,roundoff,cells[i].h*dx*dx);
+        const auto &q=cells[i];
+        const double v=old.patch->solver->sections_[i].stored_depth(q.h)*dx*dx;
+        if (p.land[i]) accumulate_volume(fine,roundoff,v);
+        else if (v>0) lost.push_back({p.grid.west_m+dx*(i%n+.5),p.grid.north_m+dx*(i/n+.5),
+            old.patch->solver->bed_[i].bed_y,v,q.hu/q.h,q.hv/q.h});
     }
     solver.audit_={};
     solver.build_shafts();
@@ -364,11 +388,50 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
         });
         if (!affected && d.shaft_tiles.empty()) d.restore_guard(g,protected_patch->solver->cells());
     }
-    d.audit.terrain_removed_m3+=removed;
-    d.audit.current_m3-=removed;
+    d.distribute_works();
+    for (auto &dr:d.drains) for (auto &before:old.drains) {
+        auto &s=dr.geometry.state;
+        const auto &last=before.geometry.state;
+        if (s.id==last.id) {
+            s.circulation=last.circulation;
+            s.back_pressure_pa=last.back_pressure_pa;
+            s.ventilated=last.ventilated;
+        }
+    }
+    // 原柱按孔的世界键交接。接触岸线的开口没有封闭湿周，各列仍独立失撑下落。
+    double moved_volume=0.,lost_error=0.;
+    for (auto &c:lost) {
+        const DrainShaft::Cell cell{int(std::floor(c.x/dx)),int(std::floor(c.z/dx))};
+        uint64_t id=(uint64_t(uint32_t(cell.first))<<32)|uint32_t(cell.second);
+        for (auto &dr:d.drains) if (std::find(dr.geometry.holes.begin(),dr.geometry.holes.end(),cell)!=dr.geometry.holes.end()) {
+            id=dr.geometry.state.id;
+            break;
+        }
+        auto &stocks=d.flight.columns;
+        auto it=std::find_if(stocks.begin(),stocks.end(),[&](auto &s){return s.source.id==id;});
+        if (it==stocks.end()) {
+            FlightSource from{id,{c.x,c.bed,c.z},{},0.,.05,0.,true};
+            stocks.push_back({from});
+            it=stocks.end()-1;
+        }
+        auto &a=*it;
+        const double prior_v=a.water.volume_m3;
+        a.water.merge(sim::WaterParcel::from_volume(c.volume));
+        a.area+=dx*dx;
+        a.original+=c.volume;
+        a.source.velocity=(a.source.velocity*prior_v+FlightVector{c.vx,0,c.vz}*c.volume)*(1./a.water.volume_m3);
+        accumulate_volume(moved_volume,lost_error,c.volume);
+    }
+    for (auto &dr:d.drains) {
+        auto &s=dr.geometry.state;
+        for (const auto &c:d.flight.columns) if (c.source.id==s.id) s.stock_m3=c.water.volume_m3;
+        if (dr.fine>=0) d.patch->solver->shafts_[dr.fine].state=s;
+    }
+    d.audit.dislodged_m3+=moved_volume;
+    d.audit.flight_m3=d.flight.volume();
+    d.audit.current_m3-=moved_volume;
     d.reconcile(p.solver->audit().current_m3);
     d.audit.current_m3=d.audit.fine_current_m3+d.audit.macro_current_m3;
-    d.distribute_works();
     return result;
 }
 

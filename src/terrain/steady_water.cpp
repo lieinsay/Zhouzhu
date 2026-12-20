@@ -196,6 +196,7 @@ void TiledMacroWater::finish_relaxation(bool converged) {
     d.cache.finish_reference();
     d.cache.cancel_pending();
     // 准备量另记，参考态水账原样保留。不以重设初始库容抹掉准备期收支。
+    d.flight.shift_clock(-d.audit.elapsed_s);
     d.audit.elapsed_s=0;
     d.audit.steps=0;
     auto &fine=d.patch->solver->audit_;

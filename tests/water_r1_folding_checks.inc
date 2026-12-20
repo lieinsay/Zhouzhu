@@ -253,7 +253,7 @@ void shafts(const Field &f) {
         auto m=original.with_bed(f.bed(edits),keys);
         double error=0.;
         auto test=[&](const char *owner) {
-            const auto before=m->audit().rim_outflow_m3;
+            const auto before=m->audit().emitted_m3();
             advance(*m,.001,error,.001);
             const auto frame=m->snapshot();
             if (frame.drain_shafts().size()!=1) throw std::runtime_error("底孔分量数错误");
@@ -261,22 +261,21 @@ void shafts(const Field &f) {
             const double speed=std::sqrt(2.*Grid{}.gravity_m_s2*s.mean_depth_m);
             const double cap=.62*s.area_m2*speed;
             if (which<0) check(std::abs(s.mean_depth_m-14.)<.2,"R1 同湖实际 14 米等深线工况");
-            const double q=(m->audit().rim_outflow_m3-before)/.001;
-            const double u=std::clamp((s.submergence_ratio-.45)/1.05,0.,1.);
-            const double limit=s.raw_flow_m3s-u*u*(3.-2.*u)*std::max(0.,s.raw_flow_m3s-cap);
+            const double q=(m->audit().emitted_m3()-before)/.001;
+            const double limit=std::min(s.raw_flow_m3s,cap);
             std::printf("shaft side=%d owner=%s x=%.3f z=%.3f id=%llu area=%.6g D=%.8g wet=%zu h=%.10g S=%.9g regime=%d raw=%.10g cap=%.10g Q=%.10g debit=%.10g limit=%.10g speed=%.10g radius=%.10g rel=%.12g\n",
                 side,owner,s.x,s.z,s.id,s.area_m2,s.equiv_diameter_m,s.wet_rim.size(),s.mean_depth_m,s.submergence_ratio,
                 int(s.regime),s.raw_flow_m3s,cap,s.flow_m3s,q,limit,s.jet_speed_m_s,s.jet_radius_m,error);
             check(s.area_m2==side*side && s.x==x && s.z==z && s.wet_rim.size()==2*side,"R1 贯穿孔实测面积、中心和湿面轮廓");
             check(std::abs(s.flow_m3s-limit)<.001*limit && std::abs(q-s.flow_m3s)<1.e-7*std::max(1.,q) && error<=1.e-8,
-                  "R1 通量按阶段平滑封顶且与实测外排账一致");
+                  "R1 通量按整孔封顶且与离床量一致");
             if (side==4)
                 check(s.regime==DrainRegime::SubmergedOrifice && s.submergence_ratio>2.5 &&
                       std::abs(q/cap-1.)<=.03 && std::abs(speed-s.jet_speed_m_s)<1.e-12,"R1 深湖 4 米孔托里拆利封顶与底喷速度");
             else if (side==12)
-                check(s.regime==DrainRegime::AirCoreVortex && s.submergence_ratio>.5 && s.submergence_ratio<1.5 &&
-                      q>cap && q<s.raw_flow_m3s,"R1 深湖 12 米孔平滑吸气漩涡");
-            else check(s.regime==DrainRegime::FreeFallShaft && s.submergence_ratio<.2 && s.flow_m3s==s.raw_flow_m3s,
+                check(s.regime==DrainRegime::SubmergedOrifice && s.submergence_ratio>.5 && s.submergence_ratio<1.5 &&
+                      std::abs(q/cap-1.)<=.03 && q<s.raw_flow_m3s && !s.air_core,"R1 深湖 12 米孔同一孔口容量，无虚假气眼");
+            else check(s.regime==DrainRegime::FreeFallShaft && s.submergence_ratio<.2 && std::abs(s.flow_m3s-s.raw_flow_m3s)<1.e-7,
                        "R1 浅湖大孔维持自由跌水");
             DynamicWaterSnapshot snapshot;
             snapshot.drain_shafts=frame.drain_shafts();

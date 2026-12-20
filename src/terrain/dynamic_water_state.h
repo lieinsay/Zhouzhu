@@ -34,6 +34,8 @@ struct DynamicWaterState {
     bool follow = true, sparse = false, has_shape = false;
     WaterWorks works;
     MacroBudget budget;
+    FlightWater flight;
+    std::vector<DrainShaftState> drains;
     ColumnState columns;
     ConduitState conduits;
     std::array<double,7> corrections{};

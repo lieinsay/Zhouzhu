@@ -206,33 +206,12 @@ std::vector<DrainShaft> DrainShaft::cluster(const std::vector<Cell> &points,doub
         s.x/=d.holes.size();s.z/=d.holes.size();
         s.id=(uint64_t(uint32_t(int64_t(std::floor(west/dx))+origin.first))<<32) |
             uint32_t(int64_t(std::floor(north/dx))+origin.second);
+        s.polygon=d.perimeter;
         s.area_m2=d.holes.size()*dx*dx;
         s.equiv_diameter_m=std::sqrt(4.*s.area_m2/3.141592653589793);
         result.push_back(std::move(d));
     }
     return result;
-}
-
-void DrainShaftState::jet(double gravity) {
-    submergence_ratio=mean_depth_m/equiv_diameter_m;
-    regime=submergence_ratio<=.45 ? DrainRegime::FreeFallShaft :
-        submergence_ratio>=1.5 ? DrainRegime::SubmergedOrifice : DrainRegime::AirCoreVortex;
-    jet_speed_m_s=regime==DrainRegime::FreeFallShaft ? 0. : std::sqrt(2.*gravity*mean_depth_m);
-    jet_radius_m=jet_speed_m_s>0. ? std::sqrt(flow_m3s/(3.141592653589793*jet_speed_m_s)) : 0.;
-}
-
-double DrainShaftState::limit(double raw,double gravity) {
-    double h=0.,bed=0.;
-    for (const auto &p:wet_rim) {h+=p.depth_m;bed+=p.bed_y;}
-    mean_depth_m=wet_rim.empty()?0.:h/wet_rim.size();
-    if (!wet_rim.empty()) bed_y=bed/wet_rim.size();
-    surface_y=bed_y+mean_depth_m;
-    const double u=std::clamp((mean_depth_m/equiv_diameter_m-.45)/1.05,0.,1.);
-    const double capacity=.62*area_m2*std::sqrt(2.*gravity*mean_depth_m);
-    raw_flow_m3s=raw;
-    flow_m3s=raw-u*u*(3.-2.*u)*std::max(0.,raw-capacity);
-    jet(gravity);
-    return raw>0. ? flow_m3s/raw : 1.;
 }
 
 void Solver::build_shafts() {
@@ -275,7 +254,9 @@ void Solver::limit_shafts(const std::vector<State> &field,int stage) {
             const auto &sec=sections_[k];
             const bool positive=p.nx+p.nz>0;
             const auto f=positive ? face_flux(a,{},sec,{},x,0.,g) : face_flux({},a,{},sec,x,0.,g);
-            raw+=dx*(positive ? f.water : -f.water);
+            p.flow=dx*(positive ? f.water : -f.water);
+            raw+=p.flow;
+            p.vx=q.hu/q.h;p.vz=q.hv/q.h;
             p.depth_m=q.h; p.bed_y=b.bed_y;
             s.wet_rim.push_back(p);
         }
