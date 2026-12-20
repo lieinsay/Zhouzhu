@@ -30,7 +30,6 @@ vec3 freshwater_scatter(float column) {
 #endif
 
 
-#ifndef DISTANT_FRESHWATER
 uniform sampler2D water_screen : hint_screen_texture, filter_linear;
 uniform sampler2D water_depth : hint_depth_texture, filter_nearest;
 global uniform float water_time;
@@ -115,6 +114,8 @@ float freshwater_edge(vec2 p, float depth, float pixel) {
 
 // 贴床与首排自由水使用同一世界相位、表层漂移和卷气输运量。
 vec2 freshwater_waves(vec2 p, vec2 velocity, float pixel, out float motion) {
+    motion = max(smoothstep(0.05, 1.0, length(velocity)), smoothstep(0.0, 7.0, length(wx_wind.xy)));
+    if (pixel >= 0.39 * 3.5) return vec2(0.0);
     vec2 axis = vec2(0.91, 0.41461);
     vec2 drift = velocity + 0.03 * wx_wind.xy;
     float a = fract(water_time * 0.5);
@@ -123,7 +124,6 @@ vec2 freshwater_waves(vec2 p, vec2 velocity, float pixel, out float motion) {
     vec2 q = p + warp * 0.38;
     vec2 ra = wind_waves(q - 2.0 * a * drift, axis, pixel);
     vec2 rb = wind_waves(q - 2.0 * b * drift, axis, pixel);
-    motion = max(smoothstep(0.05, 1.0, length(velocity)), smoothstep(0.0, 7.0, length(wx_wind.xy)));
     return mix(ra, rb, abs(2.0 * a - 1.0));
 }
 
@@ -212,5 +212,4 @@ void water_optics_shade(vec2 uv, vec3 vertex_pos, mat4 inv_proj, vec3 n, vec3 v,
 		water_surface(transmission, uv, fresnel, scatter, albedo, emission, opacity);
 	}
 }
-#endif
 #endif

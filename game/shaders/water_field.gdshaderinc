@@ -36,14 +36,12 @@ void water_elevation(vec4 key, inout vec3 pos, inout vec4 column) {
     }
 }
 
-float water_detail(vec2 group_xz) {
-    vec2 r = group_xz - water_field_center;
-    float fine = 1.0 - smoothstep(366.0, 400.0, length(r));
-    if (fine <= 0.0) return 0.0;
-    return fine * water_bank(r / 832.0 + 0.5).b;
-}
-
-float water_coverage(float opacity, float coverage) {
-    if (coverage >= 1.0) return opacity;
-    return 1.0 - pow(max(0.001, 1.0 - opacity), coverage);
+// 两种网格的原切线可能分别沿河和沿格边，统一到同一个米制波场坐标系。
+// 铺面、外圈和静态承载面共享法线方向约定，也都经过行星曲率变换。
+void water_basis(vec3 p, inout vec3 n, out vec3 t, out vec3 b) {
+    vec3 east = vec3(n.y, -n.x, 0.0);
+    east = dot(east, east) > 0.000001 ? normalize(east) : vec3(1.0, 0.0, 0.0);
+    t = planet_visual_normal(p, east);
+    b = planet_visual_normal(p, cross(n, east));
+    n = planet_visual_normal(p, n);
 }

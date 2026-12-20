@@ -14,6 +14,8 @@ struct WaterRenderVertex {
     V3 position{},normal{},velocity{};
     float thickness=0,alpha=0,k=0;
     float across=0,age=0,weight=1,density=0;
+    float longitudinal=0; // 滴、雾的带内弧长占比
+    float front_age=0; // 自由水幕的在途前锋年龄，零表示有下一段接续或已触地
     WaterLayer layer=WaterLayer::Bed;
 };
 struct WaterTriangles {

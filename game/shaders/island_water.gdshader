@@ -34,18 +34,15 @@ void vertex() {
 	v_world_scale = max(abs(flat_pos.y), max(abs(flat_pos.x), abs(flat_pos.z)));
     v_ice = freshwater_ice(v_water, flat_pos.y, ice_small_depth);
 	VERTEX += planet_visual(flat_pos) - flat_pos;
-	NORMAL = planet_visual_normal(flat_pos, NORMAL);
-	TANGENT = planet_visual_normal(flat_pos, TANGENT);
-	BINORMAL = planet_visual_normal(flat_pos, BINORMAL);
+    water_basis(flat_pos, NORMAL, TANGENT, BINORMAL);
     // 空闲槽不进入光栅化，避免在首个三角形上重复运行透明片元。
     if (v_active == 0.0) VERTEX = vec3(0.0);
 }
 
 void fragment() {
-    float coverage = v_active < 0.0 ? 1.0 : water_detail(v_group_xz);
-    if (!water_refined && v_active > 0.0) coverage = 1.0 - coverage;
-    if (coverage <= 0.0 || v_active == 0.0) discard;
     vec2 footprint = fwidth(v_world);
+    if (v_active == 0.0) discard;
+    if (v_active > 0.0 && water_field_owner(v_group_xz - water_field_center) != water_refined) discard;
     float pixel = max(footprint.x, footprint.y);
     float motion;
     vec2 waves = freshwater_waves(v_world, v_water.xy, pixel, motion);
@@ -140,5 +137,4 @@ void fragment() {
         SPECULAR *= 1.0 - 0.95 * max(wall, dark);
         ALPHA = mix(ALPHA, 1.0, max(wall, dark));
     }
-    ALPHA = water_coverage(ALPHA, coverage);
 }

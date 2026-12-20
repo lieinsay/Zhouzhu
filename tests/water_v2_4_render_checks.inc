@@ -57,6 +57,105 @@ void mouth() {
           gap<=.001 && std::max({dv,dn,da,dk,dh})<1.e-6,"W4 真实 HLL 公共边的位置、矢量、法线、卷气、能量、光程和版本");
 }
 
+void curtain() {
+    FlightWater water;
+    DynamicWaterSnapshot s;
+    s.sim_time_s=1.;
+    // 三类物理上仍在记账的支流。极小流量和 2 mm 水膜应完全消隐，
+    // 位于过渡区的湿边应有部分光学贡献。
+    for (auto [x,q,speed]:std::vector<std::array<double,3>>{{101.,3.7e-12,.01},{109.,.008,4.},{61.,.021,1.}}) {
+        water.emit({uint64_t(x),{x,100.,0.},{0,0,speed},2.},0.,1.,sim::WaterParcel::from_volume(2.*q));
+    }
+    water.emit({1000,{7.,100.,0.},{0,0,3.5},22.},-1.4,0.,sim::WaterParcel::from_volume(42.));
+    for (int j=0;j<7;++j) {
+        const double x=1.+2.*j;
+        water.emit({uint64_t(j),{x,100.,0.},{j<3?-4.:4.,0,3.5},2.},0.,1.,sim::WaterParcel::from_volume(4.));
+    }
+    water.advance(-1.4,2.4,{});
+    Frame r;
+    r.build_flight(s,water,{});
+    int fence=0,partial=0,tips=0,cut_seam=0;
+    std::map<float,std::set<Pos>> rows;
+    std::map<std::pair<Pos,Pos>,int> seam;
+    for (const auto *mesh:{&r.liquid,&r.mist}) for (size_t i=0;i<mesh->points.size();++i) {
+        const auto &v=mesh->points[i];
+        fence+=v.position[0]>80;
+        if (v.layer!=WaterLayer::Core) continue;
+        if (v.position[0]>40) {partial+=v.density>0 && v.density<1;continue;}
+        rows[v.age].insert(v.position);
+        tips+=v.front_age>2.f && v.age==v.front_age;
+        cut_seam+=v.age==1.f && v.front_age==1.f;
+        const auto &q=mesh->points[i-i%3+(i+1)%3];
+        if (v.age==1.f && q.age==1.f) ++seam[std::minmax(v.position,q.position)];
+    }
+    double widest=0,smallest=100.;
+    bool connected=true;
+    for (const auto &[age,row]:rows) {
+        connected&=row.size()==8;
+        smallest=std::min(smallest,double((*row.rbegin())[0]-(*row.begin())[0]));
+        for (auto it=std::next(row.begin());it!=row.end();++it)
+            widest=std::max(widest,norm(*it,*std::prev(it)));
+    }
+    const double dv=std::accumulate(r.mass.begin(),r.mass.end(),0.)-water.volume();
+    std::printf("W4 curtain fence=%d partial=%d rows=%zu seam=%zu width_min=%.7g gap_max=%.7g dv=%.9g\n",
+        fence,partial,rows.size(),seam.size(),smallest,widest,dv);
+    check(!fence && partial>0 && std::abs(dv)<1.e-10,"W4 干崖微流和毫米水膜零栅栏，过渡区光学淡入且不改水账");
+    check(tips && !cut_seam && connected && rows.size()>12 && rows.rbegin()->first>2.f && smallest>=13.9 && widest<3.6 &&
+        seam.size()==7 && std::all_of(seam.begin(),seam.end(),[](const auto &a){return a.second==2;}),
+        "W4 相向与分叉流速的七面水幕逐排连通，负时间历史与实时前锋共用七条边");
+}
+
+void spray() {
+    FlightWater water;
+    FlightScene scene;
+    scene.cloud_y=-570.;
+    scene.wind=[](FlightVector,double){return FlightVector{3,0,-1};};
+    water.emit({31,{0,0,0},{0,0,.5},3.927},-10.,0.,sim::WaterParcel::from_volume(1.74537));
+    water.advance(-10.,10.,scene);
+    Frame frame;
+    frame.build_flight({},water,{});
+    double core_end=0,drop_start=1.e6,drop_end=0,fog_start=1.e6,fog_end=0;
+    for (const auto &p:frame.liquid.points) if (p.layer==WaterLayer::Core && p.weight>.05)
+        core_end=std::max(core_end,-double(p.position[1]));
+    for (const auto *mesh:{&frame.liquid,&frame.mist}) {
+        WaterUpload packed;
+        packed.pack(*mesh);
+        int start=0,end=0,body=0,errors=0;
+        for (size_t i=0;i<mesh->points.size();++i) {
+            const auto &p=mesh->points[i];
+            if (p.layer==WaterLayer::Core) continue;
+            // 从上传字节读 UV.y、密度和独立年龄，防止只在 CPU 结构体上通过。
+            float a[12];
+            std::memcpy(a,packed.attributes.data()+i*WaterUpload::attribute_size,sizeof(a));
+            const float u=a[1];
+            errors+=u<0 || u>1 || u!=p.longitudinal || a[11]!=1.f+p.age || a[7]>6.f;
+            if (u==0 || u==1) {
+                start+=u==0;end+=u==1;
+                errors+=a[10]!=0.f;
+            } else if (a[10]>0.f) {
+                ++body;
+                const double d=-double(p.position[1]);
+                const bool fog=p.layer==WaterLayer::Mist;
+                auto &low=fog?fog_start:drop_start;
+                auto &high=fog?fog_end:drop_end;
+                low=std::min(low,d);high=std::max(high,d);
+            }
+        }
+        check(start && end && body && !errors,"W4 雾与滴层上传的 UV.y=0/1 两端光学贡献严格归零，内部非空且扩散有界");
+    }
+    std::printf("W4 spray core_to=%.7g drops=%.7g..%.7g fog=%.7g..%.7g\n",
+        core_end,drop_start,drop_end,fog_start,fog_end);
+    check(core_end>drop_start && drop_end>fog_start && fog_end>core_end,"W4 高崖小流量液核、大滴和随风细雾的实际覆盖区间相交");
+    const auto path=std::string(ZHOUZHU_SOURCE_DIR)+"/game/shaders/";
+    const auto envelope=read_bytes(path+"waterfall_spray.gdshaderinc");
+    check(envelope.find("smoothstep(0.0, 0.10, uv.y)")!=std::string::npos &&
+          envelope.find("1.0 - smoothstep(0.82, 1.0, uv.y)")!=std::string::npos &&
+          envelope.find("abs(view_y)")!=std::string::npos &&
+          read_bytes(path+"waterfall_mist.gdshader").find("spray_envelope(UV,")!=std::string::npos &&
+          read_bytes(path+"waterfall.gdshader").find("spray_envelope(UV,")!=std::string::npos,
+          "W4 两种切片在片元端共用纵向软边和俯视淡出，含只有两排的撞击片");
+}
+
 void front() {
     FlightWater water;
     FlightScene scene;
@@ -158,7 +257,7 @@ void shafts() {
                 check(a.weight>0 && std::min({ab+bc-ac,ab+ac-bc,bc+ac-ab})>0,"W4 竖向飞滴三维面积为正");
                 continue;
             }
-            if (area(*m,i)<=0) ++flips;
+            flips+=area(*m,i)<=0;
             for (int k=0;k<3;++k) {
                 const auto &p=m->points[i+k];
                 const auto &a=p.position,&b=m->points[i+(k+1)%3].position;
@@ -287,12 +386,79 @@ void window() {
     WaterAtlas sections;
     sections.build({{-1,7,8.,103.,2.,-1.,12,true},{-1,7,24.,101.,4.,1.,8,true}});
     check(sections.sample(-1,7,16.)==WaterAtlas::Texel{102.f,3.f,0.f,1.f},"W4 实时 1D 链距、断面流速与水头插值");
-    for (const auto name:{"island_water.gdshader","island_water_far.gdshader","water_optics.gdshaderinc",
+    const auto path=std::string(ZHOUZHU_SOURCE_DIR)+"/game/shaders/";
+    for (const auto name:{"island_water.gdshader","island_water_far.gdshader"}) {
+        const auto shader=read_bytes(path+name);
+        check(shader.find("water_field_owner(v_group_xz - water_field_center)")!=std::string::npos &&
+              shader.find("water_coverage(")==std::string::npos && shader.find("water_basis(")!=std::string::npos &&
+              shader.find("freshwater_waves(")!=std::string::npos && shader.find("water_optics_shade(")!=std::string::npos,
+              "W4 跨窗近远水共用覆盖判定、切线和波场，透射只绘制一次");
+    }
+    for (const auto name:{"water_coverage.gdshaderinc","island_water.gdshader","island_water_far.gdshader","water_optics.gdshaderinc",
                            "water_field.gdshaderinc","ground.gdshader"}) {
         const auto shader=read_bytes(std::string(ZHOUZHU_SOURCE_DIR)+"/game/shaders/"+name);
         check(!shader.empty() && shader.find("dynamic_water_pixel")==std::string::npos &&
               shader.find("bayer4x4")==std::string::npos && shader.find("dynamic_water_keep")==std::string::npos &&
               shader.find("min(inside.x, inside.y)")==std::string::npos,"W4 水面、湿岸无矩形抖动裁剪");
+    }
+}
+
+void real_shaft() {
+    JobPool pool;pool.start(4);
+    const hydro_recalc_checks::Field f;
+    constexpr double x=45202.,z=-19786.;
+    TiledMacroWater initial(f.bed(),pool,water_r1_checks::budget,0.);
+    initial.activate(water_r1_checks::origin(x),water_r1_checks::origin(z));
+    const auto edits=std::make_shared<const MacroTerrainEdits>(MacroTerrainEdits{}.punch(*f.body,
+        {x-8,z-8,x+8,z+8}));
+    std::set<swe::TileKey> keys;
+    for (int i:{-1,1}) for (int j:{-1,1}) keys.insert(swe::TileKey::at(x+i*8,z+j*8));
+    auto m=initial.with_bed(f.bed(edits),keys);
+    double error=0;
+    for (double t:{.5,2.}) {
+        water_r1_checks::advance(*m,t-m->audit().elapsed_s,error,.05);
+        const auto s=snapshot(*m,10);
+        Frame frame;
+        frame.build(s,s.macro.flight(),nullptr,x,z);
+        const auto &d=s.drain_shafts.at(0);
+        double min_r=1.e9,deep=0,min_all=1.e9,min_ratio=1.,max_error=0.;
+        std::map<float,Pos> edge;
+        std::set<float> tested;
+        int flips=0;
+        for (const auto &joint:frame.joints) edge[joint.core.across]=joint.core.position;
+        for (size_t i=0;i<frame.liquid.points.size();++i) {
+            const auto &v=frame.liquid.points[i];
+            if (v.layer!=WaterLayer::Core) continue;
+            const auto radius=std::hypot(v.position[0]+frame.x-x,v.position[2]+frame.z-z);
+            if (radius>20.) continue;
+            const double down=d.bed_y-v.position[1]-frame.y;
+            if (down>=1. && down<=2.) {
+                min_r=std::min(min_r,radius);
+                const auto &a=edge.at(v.across);
+                const double ox=a[0]+frame.x,oz=a[2]+frame.z;
+                min_ratio=std::min(min_ratio,radius/std::hypot(ox-x,oz-z));
+                const auto it=std::find_if(d.wet_rim.begin(),d.wet_rim.end(),[&](const auto &q){
+                    return std::hypot(q.x-ox,q.z-oz)<.001;
+                });
+                if (it==d.wet_rim.end()) continue;
+                const double speed=it->vx*it->nx+it->vz*it->nz;
+                if (speed<=0.) continue;
+                const double seconds=std::sqrt(2.*(a[1]-v.position[1])/9.81);
+                const double distance=(v.position[0]-a[0])*it->nx+(v.position[2]-a[2])*it->nz;
+                max_error=std::max(max_error,std::abs(distance-1.-speed*seconds));
+                tested.insert(v.across);
+            }
+            if (!(i%3) && area(frame.liquid,i)<=0.) ++flips;
+            deep=std::max(deep,down);
+            min_all=std::min(min_all,radius);
+        }
+        std::printf("W4 real_shaft t=%.7g rim=%zu joints=%zu down=%.9g min_r=%.8g all=%.8g ratio=%.8g columns=%zu dx_err=%.8g flips=%d\n",
+            s.sim_time_s,d.wet_rim.size(),frame.joints.size(),deep,min_r,min_all,min_ratio,tested.size(),max_error,flips);
+        check(d.regime==DrainRegime::FreeFallShaft && frame.joints.size()==32 && !flips &&
+              tested.size()==32 && min_ratio>=.5 && min_all>4. && max_error<.001,
+              "W4 实岛 16 米浅孔下落 1–2 米时逐面服从局部入流抛距，全部湿周半径至少保留一半");
+        check(std::abs(deep-water_v2_3::front(s.macro.flight()))<.001 &&
+              (t<1. ? deep>1. && deep<1.5 : deep>19. && deep<21.),"W4 浅孔整圈前锋取自同一真实在途截面");
     }
 }
 
@@ -404,23 +570,97 @@ void publication() {
         auto old=static_cast<const Published *>(prior);
         data->time=s.sim_time_s;
         data->window=s.window_id;
-        data->mesh.build(s,s.macro.flight(),old ? &old->mesh.cache : nullptr,22904.,-36573.);
+        data->mesh.build(s,s.macro.flight(),old ? &old->mesh.cache : nullptr,
+            s.grid.west_m+256.,s.grid.north_m+256.);
         return data;
     };
+    {
+        DynamicWaterRuntime east(island.opening,island.input,weather,island.version,4,island.calendar,prepare);
+        east.set_center(45242.65,-17275.99);
+        const auto initial=east.advance_sync_for_test(0.);
+        east.stop();
+        if (!initial || !initial->render) throw std::runtime_error("east opening missing");
+        const auto &mesh=static_cast<const Published &>(*initial->render).mesh;
+        std::map<Pos,int> boundary;
+        for (const auto &joint:mesh.joints) ++boundary[joint.core.position];
+        const int ends=int(std::count_if(boundary.begin(),boundary.end(),[](auto &e){return e.second==1;}));
+        std::map<std::pair<float,Pos>,Pos> normals;
+        double seam=0;
+        for (const auto &v:mesh.liquid.points) {
+            if (v.layer!=WaterLayer::Core || std::hypot(v.position[0]+mesh.x-45242.65,v.position[2]+mesh.z+17275.99)>25.) continue;
+            const auto [it,added]=normals.emplace(std::make_pair(v.age,v.position),v.normal);
+            if (!added) seam=std::max(seam,norm(v.normal,it->second));
+        }
+        std::printf("W4 east edges=%zu unique=%zu ends=%d samples=%zu seam=%.7g\n",
+            mesh.joints.size()/2,boundary.size(),ends,normals.size(),seam);
+        check(ends==2 && boundary.size()>=4 && mesh.joints.size()==2*(boundary.size()-1) &&
+              normals.size()>boundary.size() && seam<1.e-6,
+              "W4 实岛东岸开局弯折崖唇连续，液核下落共边法线一致");
+    }
     DynamicWaterRuntime runtime(island.opening,island.input,weather,island.version,4,island.calendar,prepare);
     runtime.set_center(22904.,-36573.);
     auto first=runtime.advance_sync_for_test(0.);
     auto next=runtime.advance_sync_for_test(.25);
-    runtime.set_center(22968.,-36573.,next);
+    const auto audit=runtime.advance_sync_for_test(1.01983-.25);
+    runtime.set_center(22968.,-36573.,audit);
     auto last=runtime.advance_sync_for_test(0.);
+    runtime.set_center(34595.,-12327.,last);
+    auto high=runtime.advance_sync_for_test(0.);
     runtime.stop();
     int joints=0;
     double worst=0;
-    for (auto &s:{first,next,last}) {
+    for (auto &s:{first,next,audit,last,high}) {
         if (!s || !s->error.empty() || !s->render) throw std::runtime_error(s?s->error:"runtime missing frame");
         auto &payload=static_cast<const Published &>(*s->render);
         const auto &f=payload.mesh;
         const double live=std::accumulate(f.mass.begin(),f.mass.end(),0.);
+        if (s==audit || s==high) {
+            const auto &falls=first->waterfalls.falls;
+            const int reach=s==audit ? 0 : 31;
+            const auto fall=std::find_if(falls.begin(),falls.end(),[&](const auto &q){return q.reach==reach;});
+            if (fall==falls.end()) throw std::runtime_error("missing natural opening");
+            std::map<float,std::set<Pos>> rows;
+            int stray=0,drops=0,fog=0;
+            for (const auto *mesh:{&f.liquid,&f.mist}) for (const auto &v:mesh->points) {
+                const double lateral=std::hypot(v.position[0]+f.x-fall->x,v.position[2]+f.z-fall->z);
+                if (lateral>=100.) continue;
+                if (v.layer==WaterLayer::Core && v.age<=1.01984f) {
+                    if (lateral>15.) ++stray;
+                    else rows[v.age].insert(v.position);
+                }
+                if (v.density>0.) {
+                    drops+=v.layer==WaterLayer::Droplets;
+                    fog+=v.layer==WaterLayer::Mist;
+                }
+            }
+            int wall=0,impact=0,full=0;
+            double extent=0,wet_extent=0,depth_extent=0;
+            for (const auto &[cell,w]:s->macro.flight().wet_wall) {
+                const auto dist=std::hypot(2.*cell.first+1-fall->x,2.*cell.second+1-fall->z);
+                if (dist>400.) continue;
+                ++wall;
+                wet_extent=std::max(wet_extent,dist);
+            }
+            for (const auto &hit:s->macro.flight().impacts)
+                if (std::hypot(hit.point.x-fall->x,hit.point.z-fall->z)<400.) ++impact;
+            for (const auto *mesh:{&f.liquid,&f.mist}) for (const auto &v:mesh->points) {
+                const double lateral=std::hypot(v.position[0]+f.x-fall->x,v.position[2]+f.z-fall->z);
+                if (lateral>400. || v.density==0.f || (v.layer==WaterLayer::Core && v.thickness<.00008)) continue;
+                extent=std::max(extent,lateral);
+                depth_extent=std::max(depth_extent,fall->y-v.position[1]-f.y);
+                full+=lateral>50.;
+            }
+            std::printf("W4 cliff reach=%d n_wet_wall=%d r_wet=%.7g n_impact=%d extent=%.7g depth=%.7g outer=%d\n",
+                reach,wall,wet_extent,impact,extent,depth_extent,full);
+            if (reach==31) check(!full && extent>0 && extent<2.*fall->width,
+                "W4 实岛高崖可见水帘和雾不超宽，侧面没有大面积切片");
+            int broken=0;
+            for (const auto &[age,row]:rows) if (row.size()!=(reach==0?6:2)) ++broken;
+            std::printf("W4 island reach=%d rows=%zu broken=%d stray=%d drop_samples=%d mist_samples=%d\n",
+                reach,rows.size(),broken,stray,drops,fog);
+            check(!stray && !broken && rows.size()>=8 && drops && fog,
+                  "W4 实岛南口五个相邻湿面与高崖主流逐排成幕，干崖无孤立发射，滴雾均有采样");
+        }
         int invalid=0;
         for (const auto *mesh:{&f.bed,&f.outer}) for (size_t i=0;i<mesh->points.size();i+=3)
             invalid+=area(*mesh,i)<=0;
@@ -473,7 +713,7 @@ void impact() {
 
 void test_water_v2_4_render() {
     using namespace water_v2_4;
-    for (auto run:{mouth,front,shafts,window,crossing,updates,impact,publication}) {
+    for (auto run:{mouth,curtain,spray,front,shafts,real_shaft,window,crossing,updates,impact,publication}) {
         try {run();}
         catch (const std::exception &e) {check(false,std::string("W4 ")+e.what());}
     }

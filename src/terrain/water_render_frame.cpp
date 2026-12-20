@@ -269,9 +269,18 @@ struct Run {
     const FlightSource &source() const {return packets.front()->source;}
 };
 
+// q 为单宽体积流量，h 为该发射断面的液层厚度。只调制光学贡献，
+// 不用已经因自由落体收缩的末段厚度判定整条瀑布是否存在。
+double sheet_visibility(const FlightPacket &p) {
+    if (p.source.shaft || !(p.source.width>0.)) return 1.;
+    const double q=p.rate/p.source.width;
+    const double h=q/std::max(.001,p.source.velocity.norm());
+    return smooth((q-.002)/.038)*smooth((h-.003)/.027);
+}
+
 struct Knot {
     V p,v;
-    double age,weight,area,air,k,rate;
+    double age,weight,area,air,k,rate,support;
 };
 
 // 发射时段的后端和最前端均保留。雾和液滴只对同组的在途位置插值。
@@ -297,17 +306,28 @@ std::vector<Knot> trajectory(const Run &run,int layer,double now,int segments) {
                 pos.y=std::clamp(pos.y,g.point.y,std::max(g.point.y,p->source.point.y));
                 vel=g.velocity;
             }
-            points.push_back({pos,vel,age-dt,fraction,p->area,p->alpha,p->k,rate});
+            points.push_back({pos,vel,age-dt,fraction,p->area,p->alpha,p->k,rate,sheet_visibility(*p)});
         }
-        points.push_back({g.point,g.velocity,age,fraction,p->area,p->alpha,p->k,rate});
+        points.push_back({g.point,g.velocity,age,fraction,p->area,p->alpha,p->k,rate,sheet_visibility(*p)});
     }
     if (points.size()<2 || points.back().age<=points.front().age) return {};
     std::vector<Knot> output;
+    // 末端常只剩 10⁻⁵⁰ 量级的组分。优先把纵向采样给仍有光学厚度的
+    // 破碎段，同时保留真实末端，不用全程等距插值越过液核与大滴的交接区。
     const double duration=points.back().age-points.front().age;
+    double visible=duration;
+    if (layer!=2 && segments>=3) {
+        size_t last=points.size()-1;
+        while (last>1 && points[last].weight<1.e-5) --last;
+        if (layer==1) points.resize(std::min(last+1,points.size()-1)+1);
+        visible=points[std::min(last+1,points.size()-1)].age-points.front().age;
+    }
     size_t i=1;
     for (int row=0;row<=segments;++row) {
-        const double u=double(row)/segments;
-        const double t=points.front().age+duration*(layer ? u : u*(.24+.76*u));
+        const int inner=layer==0 && visible<duration ? segments-1 : segments;
+        const double u=double(row)/inner;
+        const double t=row==segments ? points.back().age :
+            points.front().age+visible*(layer==2 ? u : u*(.24+.76*u));
         while (i+1<points.size() && points[i].age<t) ++i;
         const auto &a=points[i-1],&b=points[i];
         const double dt=b.age-a.age;
@@ -317,7 +337,7 @@ std::vector<Knot> trajectory(const Run &run,int layer,double now,int segments) {
         // 无阻段的重力弧矢修正，不能让短包插值越过任一实测前锋。
         if (!layer) pos.y=std::min(std::max(a.p.y,b.p.y),pos.y+4.905*dt*dt*f*(1.-f));
         output.push_back({pos,a.v+(b.v-a.v)*f,t,mix(a.weight,b.weight),mix(a.area,b.area),
-                          mix(a.air,b.air),mix(a.k,b.k),mix(a.rate,b.rate)});
+                          mix(a.air,b.air),mix(a.k,b.k),mix(a.rate,b.rate),mix(a.support,b.support)});
     }
     output.front()=points.front();output.back()=points.back();
     return output;
@@ -327,6 +347,8 @@ struct Lip {
     std::array<P,2> ends;
     P bank;
     bool attached=false;
+    bool grid_face=false,continuation=false;
+    std::array<float,2> history_across{};
 };
 
 struct Junction {
@@ -363,9 +385,17 @@ std::vector<Lip> outlets(WaterRenderFrame &out,const DynamicWaterSnapshot &s,
         V direction=unit({src.velocity.x,0,src.velocity.z},{1,0,0});
         const auto face=faces.find({int(src.point.x),int(src.point.z)});
         if (face!=faces.end()) direction={double(face->second->nx),0,double(face->second->nz)};
+        else if (src.width==2. && run.begin>=0.) {
+            // 断流尾段可能已不在当前出口列表，仍按发射面在 2 m 网格上的朝向展开。
+            if (std::fmod(src.point.x,2.)==0. && std::abs(std::fmod(src.point.z,2.))==1.)
+                direction={std::copysign(1.,src.velocity.x),0,0};
+            if (std::fmod(src.point.z,2.)==0. && std::abs(std::fmod(src.point.x,2.))==1.)
+                direction={0,0,std::copysign(1.,src.velocity.z)};
+        }
         const V center=src.point-origin;
         const V bank=center-direction;
         auto &lip=lips[i];
+        lip.grid_face=run.begin>=0. && src.width==2. && (direction.x==0. || direction.z==0.);
         const int k=cell(int(std::round(bank.x)),int(std::round(bank.z)));
         lip.attached=run.end>=s.sim_time_s-1.e-8 && k>=0 && centers[k]>=0 && src.width<=2.00001 &&
                 run.packets.front()->groups[0].volume>0;
@@ -420,12 +450,12 @@ std::vector<Lip> outlets(WaterRenderFrame &out,const DynamicWaterSnapshot &s,
 std::vector<Lip> opening_profile(const WaterRenderFrame &out,const DynamicWaterSnapshot &s,
         const DynamicWaterMesh &surface,const Run &run) {
     const auto &src=run.source();
-    if (src.shaft || run.end<s.sim_time_s-1.e-8 || run.begin>=0.) return {};
+    if (src.shaft || run.begin>=0.) return {};
     const auto near=src.point-V{out.x,out.y,out.z};
     const auto forward=unit({src.velocity.x,0,src.velocity.z},{1,0,0});
     const V across{-forward.z,0,forward.x};
     std::vector<Lip> result;
-    if (std::hypot(near.x-256.,near.z-256.)<=400.) {
+    if (run.end>=s.sim_time_s-1.e-8 && std::hypot(near.x-256.,near.z-256.)<=400.) {
         std::map<std::pair<int,int>,bool> boundary;
         for (size_t i=0;i<surface.indices.size();i+=3) for (int j=0;j<3;++j) {
             const int a=surface.indices[i+j],b=surface.indices[i+(j+1)%3];
@@ -454,9 +484,12 @@ std::vector<Lip> opening_profile(const WaterRenderFrame &out,const DynamicWaterS
             v.thickness=float(p.depth_m);v.across=float((vector(v.position)-near).dot(across));
             return v;
         };
-        for (size_t i=1;i<f.lip.size();++i) {
+        // 远处按等分索引抽稀，但相邻段仍共享同一个真实断面点。
+        const size_t last=f.lip.size()-1;
+        const size_t count=std::min(last,size_t(std::ceil(src.width/6.)));
+        for (size_t i=1;i<=count;++i) {
             auto &l=result.emplace_back();
-            l.ends={vertex(f.lip[i-1]),vertex(f.lip[i])};
+            l.ends={vertex(f.lip[last*(i-1)/count]),vertex(f.lip[last*i/count])};
             if (l.ends[0].across>l.ends[1].across) std::swap(l.ends[0],l.ends[1]);
         }
         break;
@@ -469,15 +502,197 @@ P liquid_point(const Knot &q,V origin,double width) {
     v.position=point(q.p-origin); v.velocity=point(q.v);
     v.age=float(q.age);v.weight=float(q.weight);v.alpha=float(q.air);v.k=float(q.k);
     v.thickness=float(width>0 ? q.area*q.weight/width : 2.*std::sqrt(q.area*q.weight/pi));
-    v.layer=WaterLayer::Core;
+    v.layer=WaterLayer::Core;v.density=float(q.support);
     return v;
+}
+
+// 在同一个时间切片上构造整条湿边。相邻 2 m 格共享从顶到底的列，
+// 不能只焊上端，再按每个台阶各自的法向把水幕分开。
+struct Band {
+    std::vector<size_t> runs;
+    std::vector<P> front;
+    size_t predecessor=SIZE_MAX;
+    bool history=false,continues=false;
+};
+
+std::vector<Band> bands(const std::vector<Run> &runs,const std::vector<Lip> &lips) {
+    using Key=std::pair<float,float>;
+    const auto key=[](const P &p){return Key{p.position[0],p.position[2]};};
+    std::map<Key,std::vector<size_t>> starts;
+    const size_t n=runs.size();
+    std::vector<size_t> prev(n,n),next(n,n);
+    for (size_t i=0;i<n;++i) if (lips[i].grid_face) starts[key(lips[i].ends[0])].push_back(i);
+    for (size_t i=0;i<n;++i) if (lips[i].grid_face) {
+        auto it=starts.find(key(lips[i].ends[1]));
+        if (it==starts.end()) continue;
+        for (auto j:it->second) {
+            if (i==j || prev[j]!=n || std::abs(runs[i].end-runs[j].end)>1.e-7 ||
+                std::abs(lips[i].ends[1].position[1]-lips[j].ends[0].position[1])>2.) continue;
+            next[i]=j;prev[j]=i;
+            break;
+        }
+    }
+    std::vector<bool> used(n);
+    std::vector<Band> result;
+    // 正时间带先建。仅在相同发射时刻、同一口的真实历史段上复用在途截面。
+    for (bool history:{false,true}) for (size_t i=0;i<n;++i) {
+        if (used[i] || (runs[i].begin<0.)!=history) continue;
+        size_t head=i;
+        while (prev[head]!=n && prev[head]!=i) head=prev[head];
+        Band b;
+        b.history=history;
+        for (size_t j=head;j<n && !used[j];j=next[j]) {
+            used[j]=true;
+            b.runs.push_back(j);
+        }
+        if (history && !runs[i].source().shaft) {
+            const auto &src=runs[i].source();
+            double best=0.;
+            for (size_t j=0;j<result.size();++j) {
+                const auto &candidate=result[j];
+                if (candidate.history) break;
+                double score=0.;
+                for (auto r:candidate.runs) {
+                    const auto &a=runs[r];
+                    const auto delta=a.source().point-src.point;
+                    if (!lips[r].grid_face || std::abs(a.begin-runs[i].end)>1.e-7 ||
+                        std::hypot(delta.x,delta.z)>.5*src.width+2. || std::abs(delta.y)>src.width) continue;
+                    score+=a.mass/(1.+delta.dot(delta));
+                }
+                if (score>best) {best=score;b.predecessor=j;}
+            }
+        }
+        if (b.predecessor!=SIZE_MAX) result[b.predecessor].continues=true;
+        result.push_back(std::move(b));
+    }
+    return result;
+}
+
+P shared_point(P a,const P &b) {
+    a.position=point((vector(a.position)+vector(b.position))*.5);
+    a.velocity=point((vector(a.velocity)+vector(b.velocity))*.5);
+    a.normal=point(unit(vector(a.normal)+vector(b.normal)));
+    a.thickness=.5f*(a.thickness+b.thickness);
+    a.alpha=.5f*(a.alpha+b.alpha);a.k=.5f*(a.k+b.k);
+    a.weight=.5f*(a.weight+b.weight);a.density=.5f*(a.density+b.density);
+    return a;
+}
+
+Knot sample_at(const std::vector<Knot> &path,double age,bool ballistic) {
+    auto it=std::lower_bound(path.begin(),path.end(),age,[](const Knot &k,double t){return k.age<t;});
+    if (it==path.begin()) return path.front();
+    if (it==path.end()) return path.back();
+    const auto &a=*(it-1),&b=*it;
+    const double u=(age-a.age)/(b.age-a.age);
+    const auto mix=[&](double x,double y){return x+u*(y-x);};
+    auto p=a.p+(b.p-a.p)*u;
+    if (ballistic) p.y=std::min(std::max(a.p.y,b.p.y),p.y+4.905*(age-a.age)*(b.age-age));
+    return {p,a.v+(b.v-a.v)*u,age,mix(a.weight,b.weight),mix(a.area,b.area),
+            mix(a.air,b.air),mix(a.k,b.k),mix(a.rate,b.rate),mix(a.support,b.support)};
+}
+
+void joined_sheet(WaterRenderFrame &out,const DynamicWaterSnapshot &s,const std::vector<Run> &runs,
+                  const std::vector<Lip> &lips,Band &band,int rows) {
+    const size_t n=band.runs.size();
+    std::vector<std::vector<Knot>> paths;
+    std::vector<double> ages;
+    double begin=1.e30,end=0.;
+    for (auto id:band.runs) {
+        paths.push_back(trajectory(runs[id],0,s.sim_time_s,rows));
+        if (paths.back().empty()) continue;
+        begin=std::min(begin,paths.back().front().age);
+        end=std::max(end,paths.back().back().age);
+        ages.push_back(paths.back().back().age);
+    }
+    if (begin>=end) return;
+    // 前锋间有实际时差时在短段末端加一排，长段继续，不延长短段。
+    std::sort(ages.begin(),ages.end());
+    ages.erase(std::unique(ages.begin(),ages.end()),ages.end());
+    const int regular=std::max(1,rows+1-int(ages.size()));
+    for (int j=0;j<regular;++j) {
+        const double t=double(j)/regular;
+        ages.push_back(begin+(end-begin)*t*(.24+.76*t));
+    }
+    std::sort(ages.begin(),ages.end());
+    ages.erase(std::unique(ages.begin(),ages.end()),ages.end());
+    if (ages.size()>size_t(rows+1)) {
+        // 超出行数时保留最早发射与最晚前锋，按时序抽稀中间切片。
+        for (int j=1;j<=rows;++j) ages[j]=ages[j*(ages.size()-1)/rows];
+        ages.resize(rows+1);
+    }
+    std::vector<P> last(n+1),row(n+1);
+    std::vector<Knot> knots(n);
+    std::vector<int> count(n+1);
+    double previous_age=begin;
+    for (double age:ages) {
+        const auto active=[&](size_t j) {
+            return !paths[j].empty() && previous_age<paths[j].back().age;
+        };
+        std::fill(count.begin(),count.end(),0);
+        V momentum{};
+        double mass=0.;
+        for (size_t j=0;j<n;++j) if (active(j)) {
+            const auto &q=knots[j]=sample_at(paths[j],age,true);
+            momentum=momentum+(q.p-runs[band.runs[j]].source().point)*q.rate;
+            mass+=q.rate;
+        }
+        if (!(mass>0.)) continue;
+        const V drift=momentum*(1./mass);
+        for (size_t j=0;j<n;++j) {
+            if (!active(j)) continue;
+            const auto id=band.runs[j];
+            const auto &src=runs[id].source();
+            const auto &q=knots[j];
+            const V displacement=q.p-src.point;
+            const V local{displacement.x-drift.x,0,displacement.z-drift.z};
+            // 共用质量中心的平移，保留亚格相对速度。限制横向剪切，防止
+            // 直角台阶的两列互相超越。垂向仍来自各自实际水包。
+            const double length=local.norm(),limit=.35*src.width;
+            const V travel=V{drift.x,displacement.y,drift.z}+local*(limit/std::hypot(limit,length));
+            const auto &lip=lips[id];
+            const V across=vector(lip.ends[1].position)-vector(lip.ends[0].position);
+            for (int k=0;k<2;++k) {
+                const auto &p=lip.ends[k];
+                auto v=liquid_point(q,V{out.x,out.y,out.z},src.width);
+                const double blend=smooth(age*src.velocity.norm()/std::max(.1,double(p.thickness)));
+                v.position=point(vector(p.position)+travel);
+                v.normal=point(unit(vector(p.normal)*(1.-blend)+unit(cross(across,q.v))*blend));
+                v.thickness=float(p.thickness+(v.thickness-p.thickness)*blend);
+                v.alpha=float(p.alpha+(v.alpha-p.alpha)*blend);
+                v.k=float(p.k+(v.k-p.k)*blend);
+                if (lip.attached && age<1.e-8) {
+                    v=p;v.layer=WaterLayer::Core;v.density=float(q.support);
+                    out.joints.push_back({p,v});
+                }
+                if (count[j+k]++) v=shared_point(row[j+k],v);
+                if (!band.continues && runs[id].packets.back()->groups[0].contact==ImpactKind::Air)
+                    v.front_age=float(paths[j].back().age);
+                v.across=float(2.*(j+k)-n);
+                row[j+k]=v;
+            }
+        }
+        if (age!=begin) for (size_t j=0;j<n;++j)
+            if (active(j)) quad(out.liquid,last[j],row[j],last[j+1],row[j+1]);
+        previous_age=age;
+        row.swap(last);
+    }
+    // 边缘若晚开始出流，只接上真正抵达换手时刻的连续湿段。
+    for (size_t j=0;j<n;) {
+        if (paths[j].empty() || paths[j].back().age<end) {++j;continue;}
+        const auto first=j;
+        while (j<n && !paths[j].empty() && paths[j].back().age==end) ++j;
+        if (j-first+1>band.front.size()) band.front.assign(last.begin()+first,last.begin()+j+1);
+    }
 }
 
 void sheet(WaterRenderFrame &out,const Run &run,const Lip &lip,const std::vector<Knot> &path) {
     const auto &src=run.source();
     const V origin{out.x,out.y,out.z};
     const V tangent=vector(lip.ends[1].position)-vector(lip.ends[0].position);
-    const V across=unit({tangent.x,0,tangent.z},{0,0,1});
+    // 一个历史包只有一组发射速度。在弯折湿边上也用相同的离床方向，
+    // 否则两段共享同一列位置却带有不同的法线，整条折线都成为亮条。
+    const V along=unit({src.velocity.x,0,src.velocity.z},{1,0,0});
+    const V across=run.begin<0. ? V{-along.z,0,along.x} : unit({tangent.x,0,tangent.z},{0,0,1});
     std::array<P,2> last;
     for (size_t i=0;i<path.size();++i) {
         const auto &q=path[i];
@@ -495,9 +710,23 @@ void sheet(WaterRenderFrame &out,const Run &run,const Lip &lip,const std::vector
             const double height_blend=smooth(drop/std::min(reach,std::max(.05,3.*std::abs(offset.y))));
             v.position=point(q.p-origin+V{offset.x,offset.y*(1.-height_blend),offset.z});
             v.normal=point(unit(vector(p.normal)*(1.-f)+n*f));
-            if (lip.attached || run.begin<0.) {
+            if (lip.continuation) {
+                const double travel=(q.p-path.front().p).norm();
+                const double t=smooth(travel/std::max(1.,src.width));
+                const V goal=q.p-origin+across*lip.history_across[j];
+                const V from=vector(p.position)+q.p-path.front().p;
+                v.position=point(from*(1.-t)+goal*t);
+                v.normal=point(unit(vector(p.normal)*(1.-t)+n*t));
+                v.velocity=point(vector(p.velocity)*(1.-t)+q.v*t);
+                v.across=float(p.across+(lip.history_across[j]-p.across)*t);
+                v.thickness=float(p.thickness+(v.thickness-p.thickness)*t);
+                v.density=float(p.density+(v.density-p.density)*t);
+                v.alpha=float(p.alpha+(v.alpha-p.alpha)*t);
+                v.k=float(p.k+(v.k-p.k)*t);
+                if (!i) v=p;
+            } else if (lip.attached || run.begin<0.) {
                 if (!i && q.age<=1.e-8) {
-                    v=p;v.layer=WaterLayer::Core;
+                    v=p;v.layer=WaterLayer::Core;v.density=float(q.support);
                     if (lip.attached) out.joints.push_back({p,v});
                 } else {
                     v.thickness=float(p.thickness+(v.thickness-p.thickness)*f);
@@ -506,100 +735,229 @@ void sheet(WaterRenderFrame &out,const Run &run,const Lip &lip,const std::vector
                 }
             }
         }
+        if (run.packets.back()->groups[0].contact==ImpactKind::Air)
+            for (auto &v:row) v.front_age=float(path.back().age);
         if (i) quad(out.liquid,last[0],row[0],last[1],row[1]);
         last=row;
     }
 }
 
-// 浅孔用整条湿周的极角参数。向心速度由本孔的流量和垂向控制体给定。
-// 每个横断面保持原来的环序，四角和直边共用同一个收缩函数。
-void jet(WaterRenderFrame &out,const DynamicWaterMesh &surface,const DynamicWaterMesh::Mouth *mouth,
-         const std::vector<Knot> &path,int sides) {
-    const V origin{out.x,out.y,out.z};
-    std::vector<P> rim;
-    if (mouth) for (int v:mouth->rim) rim.push_back(bed_point(surface.vertices[v]));
-    std::vector<P> previous(sides),row(sides);
-    const V top=path.front().p-origin;
-    double clearance=1.e20;
-    for (const auto &p:rim) {
-        const V v=vector(p.position)-top;
-        clearance=std::min(clearance,std::hypot(v.x,v.z));
+// 宽浅孔的竖向控制体提供发射时段和垂直前锋。横向展开必须保留各湿面的
+// 入射动量。圆射流只用于淹没孔下方，不以它的半径反推方孔水舌的收缩。
+struct RimColumn {
+    P edge;
+    V inward,side;
+    double speed=0,along=0,normal_distance=0,lateral=0,clearance=0,arc=0;
+
+    V offset(double seconds,double entry) const {
+        // 先跨过格心到孔边的半格。自由段的法向抛距为 u_n t，接近对侧
+        // 汇流区才逐渐限制行程，不允许穿过对壁。角点两侧沿等距线合拢。
+        const double room=std::max(.01,.45*normal_distance-1.);
+        const double raw=speed*seconds;
+        const double pivot=.78*room;
+        const double beyond=std::max(0.,raw-pivot);
+        const double travel=std::min(raw,pivot)+(room-pivot)*beyond/(room-pivot+beyond);
+        const double d=entry+travel;
+        const double aligned=-lateral*d/normal_distance;
+        const double limit=clearance*(1.-d/normal_distance);
+        const double slide=aligned+std::clamp(along*seconds-aligned,-limit,limit);
+        return inward*d+side*slide;
     }
+};
+
+std::vector<RimColumn> rim_columns(const WaterRenderFrame &out,const DynamicWaterSnapshot &s,
+        const DynamicWaterMesh &surface,const DynamicWaterMesh::Mouth &mouth) {
+    const auto drain=std::find_if(s.drain_shafts.begin(),s.drain_shafts.end(),
+            [&](const auto &d){return d.id==mouth.shaft;});
+    if (drain==s.drain_shafts.end() || drain->regime!=DrainRegime::FreeFallShaft) return {};
+    const V center{drain->x-out.x,0,drain->z-out.z};
+    double section=0;
+    for (const auto &p:drain->wet_rim) section+=2.*p.depth_m;
+    std::vector<RimColumn> rim;
+    for (int id:mouth.rim) {
+        const auto &v=surface.vertices[id];
+        const auto at=std::find_if(drain->wet_rim.begin(),drain->wet_rim.end(),[&](const auto &r){
+            return std::abs(r.x-out.x-v.x)<.001 && std::abs(r.z-out.z-v.z)<.001;
+        });
+        if (at==drain->wet_rim.end()) return {};
+        RimColumn c;
+        c.edge=bed_point(v);
+        c.inward={double(at->nx),0,double(at->nz)};
+        c.side={-c.inward.z,0,c.inward.x};
+        const V from=vector(c.edge.position)-center;
+        c.normal_distance=std::max(2.,-from.dot(c.inward));
+        c.lateral=from.dot(c.side);
+        V velocity{at->vx,0,at->vz};
+        if (velocity.norm()<1.e-9) velocity=vector(c.edge.velocity);
+        c.speed=std::max(0.,velocity.dot(c.inward));
+        if (c.speed<=1.e-9 && at->depth_m>0.) c.speed=at->flow/(2.*at->depth_m);
+        // 只有合计流量的历史断面用湿周有效面积恢复断面平均速度。
+        if (c.speed<=1.e-9 && section>0.) c.speed=drain->flow_m3s/section;
+        c.along=velocity.dot(c.side);
+        if (!rim.empty()) c.arc=rim.back().arc+(vector(c.edge.position)-vector(rim.back().edge.position)).norm();
+        c.edge.across=float(c.arc);
+        rim.push_back(c);
+    }
+    // 将切向输运限制在相邻湿边中线之间。方孔角上的两条边共用一列索引，
+    // 沿程截面保持循环次序，不在角上建四片独立的幕布。
+    for (size_t j=0;j<rim.size();++j) {
+        auto &c=rim[j];
+        double gap=2.;
+        for (auto k:{(j+rim.size()-1)%rim.size(),(j+1)%rim.size()}) {
+            const auto other=vector(rim[k].edge.position)-center;
+            const double a=-other.dot(c.inward);
+            if (a>0.) gap=std::min(gap,std::abs(other.dot(c.side)*c.normal_distance/a-c.lateral));
+        }
+        c.clearance=.42*gap;
+    }
+    return rim;
+}
+
+constexpr int entry_rows=3;
+void rim_sheet(WaterRenderFrame &out,const std::vector<RimColumn> &rim,const std::vector<Knot> &path,
+               bool attached) {
+    std::vector<P> previous(rim.size()),row(rim.size());
+    const double width=2.*rim.size();
+    const int first=attached ? -entry_rows : 0;
+    for (int i=first;i<int(path.size());++i) {
+        const auto &q=path[std::max(0,i)];
+        const double u=i<0 ? 1.+double(i)/entry_rows : 1.;
+        for (size_t j=0;j<rim.size();++j) {
+            const auto &c=rim[j];
+            auto &v=row[j];
+            if (i==-entry_rows) {
+                v=c.edge;v.layer=WaterLayer::Core;v.density=1;
+                out.joints.push_back({c.edge,v});
+                continue;
+            }
+            v=liquid_point(q,{out.x,out.y,out.z},width);
+            const auto p=vector(c.edge.position);
+            const double fall=std::max(0.,p.y+out.y-q.p.y);
+            const double seconds=std::sqrt(2.*fall/9.81)*u;
+            const auto slip=c.offset(seconds,u);
+            v.position=point(p+slip);
+            v.position[1]=float(p.y+(q.p.y-out.y-p.y)*u*u);
+            v.velocity=point(c.inward*c.speed+c.side*c.along+V{0,-9.81*seconds,0});
+            v.normal=point(c.inward);
+            v.thickness=float(c.edge.thickness+(v.thickness-c.edge.thickness)*smooth(u));
+            v.across=float(c.arc);
+        }
+        if (i>first) for (size_t j=0;j<rim.size();++j) {
+            const size_t k=(j+1)%rim.size(),h=(j+rim.size()-1)%rim.size();
+            const auto side=vector(row[k].position)-vector(row[h].position);
+            const auto tangent=vector(row[j].position)-vector(previous[j].position);
+            row[j].normal=point(unit(cross(tangent,side),rim[j].inward));
+        }
+        if (i>first) for (size_t j=0;j<rim.size();++j) {
+            const size_t k=(j+1)%rim.size();
+            quad(out.liquid,previous[j],previous[k],row[j],row[k]);
+        }
+        previous.swap(row);
+    }
+}
+
+void jet(WaterRenderFrame &out,const std::vector<Knot> &path,int sides) {
+    const V origin{out.x,out.y,out.z};
+    std::vector<P> previous(sides),row(sides);
     for (size_t i=0;i<path.size();++i) {
         const auto &q=path[i];
-        const double radius=std::min(.9*clearance,std::sqrt(q.weight*q.area/pi));
-        const V center=q.p-origin;
-        const double down=std::max(0.,top.y-center.y);
+        const double radius=std::sqrt(q.weight*q.area/pi);
         for (int j=0;j<sides;++j) {
+            const double a=2.*pi*j/sides;
+            const V radial{std::cos(a),0,std::sin(a)};
             auto &v=row[j];
             v=liquid_point(q,origin,0);
-            const double a=2.*pi*j/sides;
-            V radial{std::cos(a),0,std::sin(a)};
-            double r=radius;
-            if (mouth) {
-                const auto &p=rim[j];
-                if (!i) {
-                    v=p;v.layer=WaterLayer::Core;
-                    out.joints.push_back({p,v});
-                    continue;
-                }
-                const V from=vector(p.position)-top;
-                const double length=std::hypot(from.x,from.z);
-                radial=unit({from.x,0,from.z});
-                const double h=std::max(.01,double(p.thickness));
-                const double t=std::sqrt(down/(down+h));
-                r=length+(radius-length)*t;
-                // 只把床面以上的落差分配给入流段，末排严格落在真实水包前端。
-                const double entry=std::max(1.e-9,std::min(h,path.front().p.y-path.back().p.y));
-                v.position=point(center+radial*r+V{0,from.y*(1.-smooth(down/entry)),0});
-                v.normal=point(unit(vector(p.normal)*(1.-t)-radial*t));
-                v.thickness=float(h+(v.thickness/sides-h)*t);
-            } else {
-                v.position=point(center+radial*r);v.normal=point(radial);
-            }
-            v.across=float(a*r);
+            v.position=point(q.p-origin+radial*radius);v.normal=point(radial);
+            v.across=float(a*radius);
         }
         if (i) for (int j=0;j<sides;++j) {
             const int k=(j+1)%sides;
-            if (mouth) quad(out.liquid,previous[j],previous[k],row[j],row[k]);
-            else quad(out.liquid,previous[k],previous[j],row[k],row[j]);
+            quad(out.liquid,previous[k],previous[j],row[k],row[j]);
         }
         row.swap(previous);
     }
 }
 
-void plume(WaterRenderFrame &out,const DynamicWaterSnapshot &s,const Run &run,int layer,
-           const std::vector<Knot> &path,int slices) {
+// 同一湿边的滴群按各自的实际通量汇成一条带，不能为每个面叠一组交叉板。
+// 只在分组仍在途的时段取样，末排取最长的真实前锋。
+std::vector<Knot> spray_path(const std::vector<Run> &runs,const Band &band,int layer,
+                             double now,int rows) {
+    if (band.runs.size()==1) return trajectory(runs[band.runs.front()],layer,now,rows);
+    std::vector<std::vector<Knot>> paths;
+    double begin=1.e30,end=0.;
+    for (auto id:band.runs) {
+        auto path=trajectory(runs[id],layer,now,rows);
+        if (path.empty()) continue;
+        begin=std::min(begin,path.front().age);
+        end=std::max(end,path.back().age);
+        paths.push_back(std::move(path));
+    }
+    std::vector<Knot> result;
+    for (int i=0;i<=rows && end>begin;++i) {
+        const double t=i==rows ? end : begin+(end-begin)*i/rows;
+        Knot sum{};
+        for (const auto &path:paths) {
+            if (t<path.front().age || t>path.back().age) continue;
+            const auto q=sample_at(path,t,false);
+            sum.p=sum.p+q.p*q.rate;
+            sum.v=sum.v+q.v*q.rate;
+            sum.weight+=q.weight*q.rate;
+            sum.support+=q.support*q.rate;
+            sum.rate+=q.rate;
+        }
+        if (!(sum.rate>0.)) continue;
+        sum.p=sum.p*(1./sum.rate);sum.v=sum.v*(1./sum.rate);
+        sum.weight/=sum.rate;sum.support/=sum.rate;sum.age=t;
+        result.push_back(sum);
+    }
+    return result;
+}
+
+// 每个切片有自己的横向轴，纵向坐标取组分的真实弧长份额。世界年龄
+// 单独打包，端部羽化不改变运动相位，也不增加任何未抵达的下落长度。
+void plume(WaterRenderFrame &out,const DynamicWaterSnapshot &s,const FlightSource &src,int layer,
+           const std::vector<Knot> &path,int slices,const std::vector<RimColumn> &rim) {
     auto &mesh=layer==1 ? out.liquid:out.mist;
     const V origin{out.x,out.y,out.z};
-    const auto &src=run.source();
     const auto wind=s.macro.render_wind(path[path.size()/2].p);
-
     const double angle=std::atan2(src.velocity.z,src.velocity.x);
-    for (int sheet=0;sheet<slices;++sheet) {
-        const double a=angle+sheet*pi/slices;
-        const V axis{-std::sin(a),0,std::cos(a)};
+    std::vector<double> distance(path.size());
+    for (size_t i=1;i<path.size();++i) distance[i]=distance[i-1]+(path[i].p-path[i-1].p).norm();
+    if (distance.back()<1.e-5) return;
+    for (int slice=0;slice<slices;++slice) {
+        const double a=angle+slice*pi/slices;
+        const auto *guide=rim.empty()?nullptr:&rim[(2*slice+1)*rim.size()/(2*slices)];
+        const V axis=guide ? guide->side : V{-std::sin(a),0,std::cos(a)};
         std::array<P,2> previous;
         for (size_t i=0;i<path.size();++i) {
             const auto &q=path[i];
+            const double u=distance[i]/distance.back();
             const double speed=std::max(.01,q.v.norm());
-            const double near_radius=src.width>0 ? src.width*.5 : std::sqrt(q.area/pi);
-            const double age=std::sqrt(q.age);
-            const double r=near_radius+(layer==1?.19:1.6)*age;
-            // 质量流率除以实际扫过的体积流率。不可用全幕平均比例填满前锋。
-            const double concentration=q.rate/(speed*pi*r*r);
+            const double half=guide ? .7 : src.width>0 ? src.width*.5 : std::sqrt(q.area/pi);
+            const double spread=layer==1 ? .28 : 1.35;
+            const double limit=guide ? .8 : layer==1 ? 1.1 : 4.;
+            const double radius=half+limit*std::tanh(spread*std::sqrt(q.age)/limit);
+            V center=q.p-origin;
+            if (guide) {
+                const auto p=vector(guide->edge.position);
+                const double t=std::sqrt(2.*std::max(0.,p.y-center.y)/9.81);
+                const auto shift=guide->offset(t,1.);
+                center.x=p.x+shift.x;center.z=p.z+shift.z;
+            }
+            const double concentration=q.rate/(speed*pi*radius*radius);
+            const double fade=smooth(u/.07)*smooth((1.-u)/.12);
             std::array<P,2> row;
             for (int side=0;side<2;++side) {
                 auto &v=row[side];
                 v.layer=layer==1 ? WaterLayer::Droplets:WaterLayer::Mist;
                 v.weight=float(q.weight);
                 v.across=side?1.f:-1.f;
-                v.position=point(q.p-origin+axis*(double(v.across)*r));
+                v.position=point(center+axis*(v.across*radius));
                 v.velocity=point(q.v);v.normal=point(unit(cross(axis,q.v)));
-                v.thickness=float(r);
-                v.density=float(concentration/slices);
+                v.thickness=float(radius);
+                v.density=float(concentration*q.support*fade/slices);
                 v.k=float(wind.x);v.alpha=float(wind.z);
-                v.age=float(q.age);
+                v.age=float(q.age);v.longitudinal=float(u);
             }
             if (i) quad(mesh,previous[0],row[0],previous[1],row[1]);
             previous=row;
@@ -607,7 +965,7 @@ void plume(WaterRenderFrame &out,const DynamicWaterSnapshot &s,const Run &run,in
     }
     if (layer==2) {
         const auto &q=path[path.size()/2];
-        out.contacts.push_back({q.p,2.*std::sqrt(q.age)+.5*src.width,std::min(1.,q.rate)});
+        out.contacts.push_back({q.p,2.*std::sqrt(q.age)+.5*src.width,std::min(1.,q.rate)*q.support});
     }
 }
 
@@ -639,7 +997,7 @@ void impacts(WaterRenderFrame &out,const FlightWater &water) {
             a.velocity=point((normal+d)*std::sqrt(9.81*r));
             a.normal=point(normal);a.weight=float(1.-std::exp(-scale));
             a.density=float(.001*scale);a.thickness=float(r);
-            b=a;b.age=1;
+            b=a;b.age=1;b.longitudinal=1;
             auto corner=[&](P q,V pos,double side) {
                 q.across=float(side);q.position=point(pos+width*side);
                 return q;
@@ -659,8 +1017,8 @@ void WaterRenderFrame::build_flight(const DynamicWaterSnapshot &s,const FlightWa
     impacts(*this,flight);
     std::map<EmitterKey,std::vector<const FlightPacket *>> sources;
     for (const auto &p:flight.packets) if (p.water.volume_m3>0.) {
-        sources[{p.source.shaft,p.source.id}].push_back(&p);
         for (int k=0;k<3;++k) mass[k]+=p.groups[k].volume;
+        if (sheet_visibility(p)>0.) sources[{p.source.shaft,p.source.id}].push_back(&p);
     }
     std::vector<Run> runs;
     for (auto &[key,packets]:sources) {
@@ -684,37 +1042,67 @@ void WaterRenderFrame::build_flight(const DynamicWaterSnapshot &s,const FlightWa
     }
     std::sort(runs.begin(),runs.end(),[](const Run &a,const Run &b){return a.priority>b.priority;});
     const auto lips=runs.empty() ? std::vector<Lip>{}:outlets(*this,s,surface,runs);
-    for (size_t i=0;i<runs.size();++i) {
-        const auto &r=runs[i];
+    auto groups=bands(runs,lips);
+    for (size_t i=0;i<groups.size();++i) {
+        auto &band=groups[i];
+        const auto id=band.runs.front();
+        const auto &r=runs[id];
         const auto &src=r.source();
-        const DynamicWaterMesh::Mouth *mouth=nullptr;
-        if (src.shaft && r.end>=s.sim_time_s-1.e-8) for (const auto &p:surface.mouths)
-            if (p.shaft==src.id) mouth=&p;
-        auto profile=opening_profile(*this,s,surface,r);
-        const bool tube=src.shaft || !src.width;
-        const int sides=mouth ? int(mouth->rim.size()) : tube ? 12 : std::max(1,int(profile.size()));
-        const int remaining=fall_limit-liquid.triangles();
-        const int visible=std::clamp(int(runs.size()-i),1,48);
-        const int rows_min=mouth ? 12 : !profile.empty() && profile.front().attached ? 10 : 4;
-        const int allocation=std::min(remaining,std::max(remaining/visible,(2*sides+2)*rows_min));
-        const int rows=std::min(48,allocation/(2*sides+2));
-        if (rows>0) {
-            const auto path=trajectory(r,0,s.sim_time_s,rows);
-            if (!path.empty()) {
-                if (tube) jet(*this,surface,mouth,path,sides);
-                else if (!profile.empty()) for (const auto &l:profile) sheet(*this,r,l,path);
-                else sheet(*this,r,lips[i],path);
-            }
-            const int drops=std::min({24,rows,(fall_limit-liquid.triangles())/2});
-            if (drops>0) {
-                const auto spray=trajectory(r,1,s.sim_time_s,drops);
-                if (!spray.empty()) plume(*this,s,r,1,spray,1);
+        std::vector<RimColumn> rim;
+        if (src.shaft) for (const auto &p:surface.mouths)
+            if (p.shaft==src.id) rim=rim_columns(*this,s,surface,p);
+        std::vector<Lip> profile;
+        if (band.predecessor!=SIZE_MAX) {
+            const auto &front=groups[band.predecessor].front;
+            // 历史段从真正的换手截面起步。仅在两段的发射区间相接时建立共边。
+            for (size_t j=1;j<front.size();++j) {
+                auto &l=profile.emplace_back();
+                l.ends={front[j-1],front[j]};l.continuation=true;
+                for (int k=0;k<2;++k)
+                    l.history_across[k]=float(src.width*((j-1.+k)/(front.size()-1)-.5));
             }
         }
-        const int mist_rows=std::min(32,(mist_limit-mist.triangles())/(6*visible));
-        if (mist_rows>0) {
-            const auto fog=trajectory(r,2,s.sim_time_s,mist_rows);
-            if (!fog.empty()) plume(*this,s,r,2,fog,3);
+        if (profile.empty()) profile=opening_profile(*this,s,surface,r);
+        const bool tube=src.shaft || !src.width;
+        const int sides=!rim.empty() ? int(rim.size()) : tube ? 12 :
+                int(std::max(band.runs.size(),profile.size()));
+        // 保留独立的破碎段采样预算。远口抽稀断面而非耗尽所有三角形后
+        // 再跳过整组。近处完整湿周、接力截面和离床首行优先。
+        const int remaining=fall_limit-liquid.triangles();
+        const int visible=std::clamp(int(groups.size()-i),1,48);
+        const bool attached=!rim.empty() && r.end>=s.sim_time_s-1.e-8;
+        const int extra=attached?2*sides*entry_rows:0;
+        const bool near=std::hypot(src.point.x-x-256.,src.point.z-z-256.)<400.;
+        const int guides=rim.empty()?1:4;
+        const int required=near ? (rim.empty()?12:16) : 3;
+        const int quota=std::min(remaining,std::max(remaining/visible,extra+2*(sides+guides)*required));
+        const int drops=std::min({24,std::max(required,quota/(6*guides)),quota/(2*guides)});
+        const int rows=std::min(48,(quota-extra-2*guides*drops)/(2*sides));
+        if (rows>0) {
+            if (lips[id].grid_face) joined_sheet(*this,s,runs,lips,band,rows);
+            else {
+                const auto path=trajectory(r,0,s.sim_time_s,rows);
+                if (!path.empty()) {
+                    if (!rim.empty()) rim_sheet(*this,rim,path,attached);
+                    else if (tube) jet(*this,path,sides);
+                    else if (!profile.empty()) for (const auto &l:profile) sheet(*this,r,l,path);
+                    else sheet(*this,r,lips[id],path);
+                }
+            }
+        }
+        auto emitter=src;
+        if (band.runs.size()>1) {
+            const auto span=vector(lips[band.runs.back()].ends[1].position)-vector(lips[id].ends[0].position);
+            emitter.velocity={span.z,0,-span.x};
+            emitter.width=emitter.velocity.norm();
+        }
+        const int layers=rim.empty() ? (near?3:2) : 4;
+        const int mist_rows=std::min(32,(mist_limit-mist.triangles())/(2*layers*visible));
+        for (int layer:{1,2}) {
+            const int samples=layer==1 ? drops : mist_rows;
+            if (samples<2) continue;
+            const auto path=spray_path(runs,band,layer,s.sim_time_s,samples);
+            if (path.size()>1) plume(*this,s,emitter,layer,path,layer==1 ? guides : layers,rim);
         }
     }
     std::sort(contacts.begin(),contacts.end(),[&](const Contact &u,const Contact &v){
@@ -766,9 +1154,10 @@ void WaterUpload::pack(const WaterTriangles &mesh,int capacity) {
         std::memcpy(vertices.data()+12*i,p.position.data(),12);
         std::memcpy(vertices.data()+12*count+8*i,normal.data(),4);
         std::memcpy(vertices.data()+12*count+8*i+4,tangent.data(),4);
-        const float values[]={p.across,p.age,p.k,p.velocity[1],
+        const bool spray=p.layer==WaterLayer::Mist || p.layer==WaterLayer::Droplets || p.layer==WaterLayer::Splash;
+        const float values[]={p.across,spray ? p.longitudinal : p.age,p.k,p.velocity[1],
             p.velocity[0],p.velocity[2],-p.alpha,p.thickness,
-            float(p.layer),p.weight,p.density,1.f};
+            float(p.layer),p.weight,p.density,1.f+(spray ? p.age : p.front_age)};
         static_assert(sizeof(values)==attribute_size);
         std::memcpy(attributes.data()+attribute_size*i,values,sizeof(values));
     }
