@@ -106,7 +106,7 @@ void capture(DynamicWaterSnapshot &s,const TiledMacroWater &water,uint64_t gener
         u.state=std::max(u.state,state);
         if (p.end>=water.audit().elapsed_s-1.e-8) u.flow+=p.rate;
         if (!p.source.folded_mouth()) for (const auto &g:p.groups) if (g.volume>0.) {
-            const double event=g.contact==ImpactKind::Air ? flight_time(g.point.y,-g.velocity.y)
+            const double event=g.contact==ImpactKind::Air ? flight_time(g.point.y-water.cache().terrain().cloud_y,-g.velocity.y)
                 : std::max(0.,g.arrival+p.end-p.begin-water.audit().elapsed_s);
             u.event=std::min(u.event,event);
         }

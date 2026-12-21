@@ -10,6 +10,7 @@ inline constexpr double ISLAND_BODY_WET_DEPTH_M = 0.08;
 
 // 已发布的快照只读。换日只替换水情，共用反序列化后的岛体。
 class MacroTerrainEdits;
+namespace swe { struct InitialProfile; }
 struct IslandBodySnapshot {
     std::shared_ptr<const MacroTerrainEdits> macro;
     int island = -1;
@@ -26,7 +27,12 @@ struct IslandBodySnapshot {
     std::vector<float> stage_ceiling;
     // 生成器当前将这一查询记录命名为 RetainedLake。
     std::vector<skyisle::island::RetainedLake> retained_lakes;
+    std::shared_ptr<const swe::InitialProfile> calibration;
+    double cloud_y=0.; // 独立样板的局部云海面
+    const IslandBodySnapshot &archive() const;
 };
+
+void index_island_body_water(IslandBodySnapshot &p_snapshot);
 
 bool open_island_body_zib1(size_t p_size, skyisle::island::IslandBody3D::ArchiveRead p_read,
         int p_expected_node, int p_expected_island,

@@ -44,7 +44,11 @@ void water_elevation(vec4 key, inout vec3 pos, inout vec4 column) {
         column.xy = vec2(0.0);
     } else if (field.w > 0.0) {
         // X 是同一断面相对开局的水头增量。干岸保留原床交线，退水最多降到本点床面。
-        float depth = column.w <= 0.0001 ? 0.0 : column.w;
+        if (column.w <= 0.0001) {
+            column.xy = vec2(0.0);
+            return;
+        }
+        float depth = column.w;
         float delta = max(-depth, field.x);
         column.w = depth + delta;
         column.xy = column.w > 0.0 ? field.yz : vec2(0.0);
@@ -54,10 +58,10 @@ void water_elevation(vec4 key, inout vec3 pos, inout vec4 column) {
 
 // 两种网格的原切线可能分别沿河和沿格边，统一到同一个米制波场坐标系。
 // 铺面、外圈和静态承载面共享法线方向约定，也都经过行星曲率变换。
-void water_basis(vec3 p, inout vec3 n, out vec3 t, out vec3 b) {
+void water_basis(mat4 model, vec3 p, inout vec3 v, inout vec3 n, out vec3 t, out vec3 b) {
     vec3 east = vec3(n.y, -n.x, 0.0);
     east = dot(east, east) > 0.000001 ? normalize(east) : vec3(1.0, 0.0, 0.0);
-    t = planet_visual_normal(p, east);
-    b = planet_visual_normal(p, cross(n, east));
-    n = planet_visual_normal(p, n);
+    t = east;
+    b = cross(n, east);
+    planet_curve_frame(model, p, v, n, t, b);
 }

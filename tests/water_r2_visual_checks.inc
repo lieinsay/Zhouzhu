@@ -421,8 +421,8 @@ void shafts() {
                 if (water.count(id)) {
                     joint.insert(id);
                     double err=1.e9;
-                    for (const auto &v:d.wet_rim) err=std::min(err,std::hypot(p.x+m.west_m-v.x,
-                        p.y+m.base_y-v.bed_y-v.depth_m,p.z+m.north_m-v.z));
+                    for (const auto &v:d.polygon) err=std::min(err,std::hypot(p.x+m.west_m-(v.x+v.nx-v.nz),
+                        p.y+m.base_y-d.surface_y,p.z+m.north_m-(v.z+v.nz+v.nx)));
                     gap=std::max(gap,err);
                 }
             }

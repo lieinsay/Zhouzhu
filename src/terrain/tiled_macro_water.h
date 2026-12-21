@@ -119,6 +119,8 @@ struct MacroFrame {
     std::optional<MacroReading> read(double x,double z) const;
     std::vector<TileKey> keys() const;
     std::vector<WaterProfile> render_profiles() const;
+    const IslandBodySnapshot *opening() const;
+    const DynamicBedSampler *solid_bed() const;
     // 缓存只属于一个床面版本的渲染器。水位、动量和形貌一律从本帧读取。
     std::optional<MacroReading> render_sample(double x,double z,double &cached_bed,uint8_t &barrier) const;
     FlightVector render_wind(FlightVector point) const;

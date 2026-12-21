@@ -33,8 +33,7 @@ void vertex() {
     v_group_xz = (wx_group_inv * vec4(flat_pos, 1.0)).xz;
 	v_world_scale = max(abs(flat_pos.y), max(abs(flat_pos.x), abs(flat_pos.z)));
     v_ice = freshwater_ice(v_water, flat_pos.y, ice_small_depth);
-	VERTEX += planet_visual(flat_pos) - flat_pos;
-    water_basis(flat_pos, NORMAL, TANGENT, BINORMAL);
+	water_basis(MODEL_MATRIX, flat_pos, VERTEX, NORMAL, TANGENT, BINORMAL);
     // 空槽已在打包时整面共点退化，禁止按单顶点标志移到原点。
 }
 
@@ -128,12 +127,11 @@ void fragment() {
 		}
 	}
     if (v_detail.y > 0.0) {
-        // 暗井只衰减透射和镜面，不把空气核面积误作白沫浓度。
-        float dark = smoothstep(0.0, 1.0, v_detail.y);
-        float wall = step(4.5, v_detail.z);
-        ALBEDO = mix(ALBEDO, vec3(0.003, 0.026, 0.035), max(wall, dark));
-        EMISSION = mix(EMISSION, vec3(0.001, 0.007, 0.011), max(wall, dark));
-        SPECULAR *= 1.0 - 0.95 * max(wall, dark);
-        ALPHA = mix(ALPHA, 1.0, max(wall, dark));
+        // 真实下卷液层的斜光程随折射角增加，气眼没有遮光底盖。
+        float path = v_detail.y * v_water.w / max(0.18, abs(dot(normalize(NORMAL), VIEW)));
+        vec3 transmittance = exp(-water_absorb * path);
+        ALBEDO *= transmittance;
+        EMISSION *= transmittance;
+        ALPHA = 1.0 - (1.0 - ALPHA) * transmittance.g;
     }
 }

@@ -23,10 +23,7 @@ void vertex() {
     v_column = CUSTOM0;
     v_group = CUSTOM1;
     v_ice = freshwater_ice(v_column, v_flat.y, ice_small_depth);
-    VERTEX += planet_visual(v_flat) - v_flat;
-    NORMAL = planet_visual_normal(v_flat, NORMAL);
-    TANGENT = planet_visual_normal(v_flat, TANGENT);
-    BINORMAL = planet_visual_normal(v_flat, BINORMAL);
+    planet_curve_frame(MODEL_MATRIX, v_flat, VERTEX, NORMAL, TANGENT, BINORMAL);
     // 空槽已在打包时整面共点退化，禁止按单顶点标志移到原点。
 }
 

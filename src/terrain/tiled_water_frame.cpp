@@ -105,6 +105,14 @@ FlightVector MacroFrame::render_wind(FlightVector point) const {
     return state && state->wind ? state->wind(point,state->audit.elapsed_s) : FlightVector{};
 }
 
+const IslandBodySnapshot *MacroFrame::opening() const {
+    return state ? state->terrain.opening.get() : nullptr;
+}
+
+const DynamicBedSampler *MacroFrame::solid_bed() const {
+    return state ? state->overlay.get() : nullptr;
+}
+
 std::vector<WaterProfile> MacroFrame::render_profiles() const {
     std::vector<WaterProfile> result;
     if (!state) return result;

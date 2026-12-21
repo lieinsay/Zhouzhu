@@ -24,8 +24,7 @@ void vertex() {
     v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     v_group_xz = (wx_group_inv * vec4(v_world, 1.0)).xz;
     ice = freshwater_ice(v_water, v_world.y, ice_small_depth);
-    VERTEX += planet_visual(v_world) - v_world;
-    water_basis(v_world, NORMAL, TANGENT, BINORMAL);
+    water_basis(MODEL_MATRIX, v_world, VERTEX, NORMAL, TANGENT, BINORMAL);
 }
 
 void fragment() {

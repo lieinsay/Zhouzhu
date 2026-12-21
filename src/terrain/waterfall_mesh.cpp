@@ -200,7 +200,10 @@ void summarize(Waterfall &f) {
 }
 } // namespace
 
-void WaterfallFlow::add_island(const IslandBodySnapshot &snapshot) {
+void WaterfallFlow::add_island(const IslandBodySnapshot &opening) {
+    // 岛缘历史延迟线、出口捕获范围和水工放样用原档断面。若改用格心标定的瞬时湿宽，
+    // 会改变既有发射库存和闸门尺寸。已接管水幕首排由实际湿边提供。
+    const auto &snapshot=opening.archive();
     if (!snapshot.body) return;
     const auto &body=*snapshot.body;
     const auto coast=[&](double x,double z) {return body.sample_hydraulic_surface(x,z).coast_dist_m;};
@@ -332,7 +335,9 @@ void WaterfallFlow::add_island(const IslandBodySnapshot &snapshot) {
         f.width=width; f.reference=a.q_mean_m3s;
         f.flow=flow; f.strength=intensity(flow,f.reference); f.speed=speed;
         f.drop=cliff_drop_from_body(body,x,z,nx,nz,y,width,true);
+        if (opening.calibration || opening.cloud_y!=0.) f.drop=std::max(0.,y-opening.cloud_y);
         summarize(f);
+        if (opening.calibration || opening.cloud_y!=0.) f.landing.y=opening.cloud_y;
         falls.push_back(std::move(f));
     }
 }

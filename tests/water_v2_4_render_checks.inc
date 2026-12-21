@@ -267,12 +267,10 @@ void shafts() {
                     invalid_air+=p.alpha>flight.packets.front().alpha+1.e-6;
                 } else foam=std::max(foam,double(p.alpha));
                 if (p.layer==WaterLayer::Core) rings[p.age].insert(a);
-                if (p.layer==WaterLayer::Well) {
-                    ++well;
-                    if (p.density<1) {
-                        const double radius=std::hypot(a[0]-256.,a[2]-256.);
-                        eye_min=std::min(eye_min,radius);eye_max=std::max(eye_max,radius);
-                    }
+                if (p.layer==WaterLayer::Well) ++well;
+                if (p.layer==WaterLayer::Bed && p.density==1.f) {
+                    const double radius=std::hypot(a[0]-256.,a[2]-256.);
+                    eye_min=std::min(eye_min,radius);eye_max=std::max(eye_max,radius);
                 }
             }
         }
@@ -292,12 +290,13 @@ void shafts() {
             }
         }
         std::printf("W4 shaft side=%d core=%.9g min_y=%.9g well=%d eye_spread=%.9g flips=%d open=%d crossings=%d foam=%.9g\n",
-            side,d.air_core,minimum,well,well?eye_max-eye_min:0.,flips,open,crossings,foam);
+            side,d.air_core,minimum,well,eye_max?eye_max-eye_min:0.,flips,open,crossings,foam);
         check(!flips && !crossings && !invalid_air && foam==0.,"W4 孔口无反面、自交或无来源白框");
         if (side==4) check(!well && !open && !d.air_core && std::abs(d.surface_y-minimum-d.depression)<.001,
             "W4 深孔微凹封盖闭合");
-        if (side==12) check(well && !open && d.air_core>0 && eye_max-eye_min<.001 && minimum<d.bed_y,
-            "W4 Rankine 圆形眼缘连到暗井封底");
+        if (side==12) check(!well && open==int(d.polygon.size()) && d.air_core>0 && eye_max>0 &&
+            eye_max-eye_min<.001 && std::abs(minimum-d.bed_y)<.001,
+            "W4 Rankine 圆形眼缘开放至床面，未发射液柱时没有假井底");
         if (side==16) check(rings.size()>=8 && open==int(d.wet_rim.size()) && !well &&
             std::abs(minimum-(d.bed_y-.2-4.905*.04))<.001,"W4 浅孔唯一开放边是尚在下落的前锋");
     }
@@ -451,14 +450,21 @@ void real_shaft() {
                 const double ox=a[0]+frame.x,oz=a[2]+frame.z;
                 min_ratio=std::min(min_ratio,radius/std::hypot(ox-x,oz-z));
                 const auto it=std::find_if(d.wet_rim.begin(),d.wet_rim.end(),[&](const auto &q){
-                    return std::hypot(q.x-ox,q.z-oz)<.001;
+                    return std::hypot(q.x+q.nx-q.nz-ox,q.z+q.nz+q.nx-oz)<.001;
                 });
                 if (it==d.wet_rim.end()) continue;
-                const double speed=it->vx*it->nx+it->vz*it->nz;
+                const auto other=std::find_if(d.wet_rim.begin(),d.wet_rim.end(),[&](const auto &q){
+                    return std::hypot(q.x+q.nx+q.nz-ox,q.z+q.nz-q.nx-oz)<.001;
+                });
+                check(other!=d.wet_rim.end(),"W4 直段及转角由相邻两个湿面共用");
+                if (other==d.wet_rim.end()) continue;
+                double speed=it->vx*it->nx+it->vz*it->nz;
+                if (it->nx==other->nx && it->nz==other->nz)
+                    speed=.5*(speed+other->vx*other->nx+other->vz*other->nz);
                 if (speed<=0.) continue;
                 const double seconds=std::sqrt(2.*(a[1]-v.position[1])/9.81);
                 const double distance=(v.position[0]-a[0])*it->nx+(v.position[2]-a[2])*it->nz;
-                max_error=std::max(max_error,std::abs(distance-1.-speed*seconds));
+                max_error=std::max(max_error,std::abs(distance-speed*seconds));
                 tested.insert(v.across);
             }
             if (!(i%3) && area(frame.liquid,i)<=0.) ++flips;
@@ -592,7 +598,7 @@ void publication() {
         east.set_center(45242.65,-17275.99);
         const auto initial=east.advance_sync_for_test(0.);
         east.stop();
-        if (!initial || !initial->render) throw std::runtime_error("east opening missing");
+        if (!initial || !initial->render) throw std::runtime_error("east opening missing: "+east.diagnostics().render_error);
         const auto &mesh=static_cast<const Published &>(*initial->render).mesh;
         std::map<Pos,int> boundary;
         for (const auto &joint:mesh.joints) ++boundary[joint.core.position];
@@ -623,7 +629,7 @@ void publication() {
     int joints=0;
     double worst=0;
     for (auto &s:{first,next,audit,last,high}) {
-        if (!s || !s->error.empty() || !s->render) throw std::runtime_error(s?s->error:"runtime missing frame");
+        if (!s || !s->error.empty() || !s->render) throw std::runtime_error(s?s->error+runtime.diagnostics().render_error:"runtime missing frame");
         auto &payload=static_cast<const Published &>(*s->render);
         const auto &f=payload.mesh;
         const double live=std::accumulate(f.mass.begin(),f.mass.end(),0.);

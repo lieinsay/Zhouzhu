@@ -9,6 +9,7 @@
 #include "terrain/island_body_view.h"
 #include "terrain/island_bed_sampler.h"
 #include "terrain/dynamic_water_runtime.h"
+#include "terrain/water_render_frame.h"
 #include "sim/fold_observability.h"
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/display_server.hpp>
@@ -61,7 +62,7 @@ struct GroupWatershedRuntime {
     String dir;
     int node=-1;
     uint64_t seed=0;
-    double rim=0, initial_day=0, sample_days=0;
+    double rim=0, initial_day=0, sample_days=0, cloud_y=0;
     GenConfig config;
     isl::LocalWaterForcing weather;
     uint32_t weather_checksum=0;
@@ -149,7 +150,15 @@ struct GroupWatershedRuntime {
             }
             calendar=entry.remote.get();
         }
-        return solve_island_body_snapshot(entry.body,body_weather,day,std::move(overrides),chunk_m,calendar);
+        auto snap=solve_island_body_snapshot(entry.body,body_weather,day,std::move(overrides),chunk_m,calendar);
+        if (cloud_y!=snap->cloud_y) {
+            auto local=std::make_shared<IslandBodySnapshot>(*snap);
+            local->cloud_y=cloud_y;
+            snap=std::move(local);
+        }
+        if (entry.hydro && day==initial_day && !snap->overrides)
+            return swe::MacroTerrain::calibrated_opening(snap,entry.hydro,entry.terrain_version);
+        return snap;
     }
 
     // 同一群一次只推进一个岛，工作线程独占该岛可变的库存。主线程只读已发布的几何和时刻。
@@ -223,6 +232,8 @@ bool GroupWorld::load_watershed_manifest(std::string &error) try {
     const CharString text=FileAccess::get_file_as_string(runtime->dir.path_join("config.tsv")).utf8();
     if (!parse_gen_config(std::string(text.get_data(),size_t(text.length())),runtime->config,error)) return false;
     const auto bytes=FileAccess::get_file_as_bytes(runtime->dir.path_join("weather.bin"));
+    runtime->cloud_y=hydro.get("cloud_y",info.get("cloud_y",has_planet_weather()?VerticalDatum::CLOUD_TOP_Y:0.));
+    if (!std::isfinite(runtime->cloud_y)) throw std::invalid_argument("云海高度无效");
     runtime->node=node_id;
     runtime->seed=uint64_t(int64_t(Dictionary(info["source"])["seed"]));
     runtime->initial_day=hydro.get("watershed_calendar_day",-1.);
@@ -1300,6 +1311,71 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["dam_count"] = int64_t(s.dam_count);
     d["supply_area_m2"] = s.supply_area_m2;
     return d;
+}
+
+// 巡检只借用当前接受帧，不推动日历或触发新的地形页。
+double GroupWorld::water_support_height(double x,double z) const {
+    const double y=get_surface_height(x,z);
+    if (!dynamic_frame || !dynamic_frame->dam_count || !std::isfinite(y)) return y;
+    if (const auto *overlay=dynamic_frame->macro.solid_bed()) {
+        const auto b=overlay->sample(x,z);
+        if (b.holds_water()) return std::max(y,b.bed_y);
+    }
+    return y;
+}
+
+Dictionary GroupWorld::water_geometry_for_test(bool survey) const {
+    Dictionary out;
+    if (!dynamic_frame) return out;
+    const auto &s=*dynamic_frame;
+    out["revision"]=int64_t(s.revision);
+    PackedByteArray links;
+    links.resize(int64_t(s.land.size()));
+    auto *link=links.ptrw();
+    for (int i=0;i<int(s.land.size());++i) {
+        const auto connected=[&](int j) {
+            return swe::hydraulic_face(s,i,j)==swe::HydraulicFace::Connected;
+        };
+        link[i]=uint8_t((i%s.grid.columns+1<s.grid.columns && connected(i+1)?1:0) |
+                       (i+s.grid.columns<int(s.land.size()) && connected(i+s.grid.columns)?2:0));
+    }
+    out["connected"]=links;
+    if (!survey) return out;
+    const auto resident=terrain.get_island_body_at(dynamic_island);
+    const auto *active=s.macro.opening();
+    if (!active || !resident || !resident->calibration) return out;
+    int stations=0,mismatch=0;
+    double maximum=0.;
+    const auto &a=resident->water,&b=active->water;
+    swe::WaterAtlas atlas;
+    atlas.build(s.macro.render_profiles());
+    for (const auto &reach:resident->body->reaches) {
+        const int r=reach.id;
+        for (size_t i=0;i<reach.stations.size();++i) {
+            const double delta=atlas.sample(-1,r,reach.stations[i].s_m)[0];
+            const double diff=std::abs(a.reach_stage_m[r][i]+delta-b.reach_stage_m[r][i]);
+            const double depth=std::abs(a.reach_max_depth_m[r][i]-b.reach_max_depth_m[r][i]);
+            maximum=std::max({maximum,diff,depth});
+            mismatch+=!std::isfinite(diff+depth) || diff>.005 || depth>.005;
+            ++stations;
+        }
+    }
+    out["stations"]=stations;
+    out["reaches"]=int(resident->body->reaches.size());
+    out["mismatch"]=mismatch;
+    out["max_error_m"]=maximum;
+    out["cloud_y"]=active->cloud_y;
+    Array sites;
+    for (const auto &lake:resident->body->lakes) {
+        Dictionary site;
+        site["lake"]=lake.id;
+        site["x"]=lake.cx;site["z"]=lake.cz;
+        site["stage"]=a.lake_stage_m[lake.id];
+        site["volume"]=a.lake_volume_m3[lake.id];
+        sites.push_back(site);
+    }
+    out["lakes"]=sites;
+    return out;
 }
 
 Dictionary GroupWorld::get_dynamic_water_cell(int column, int row) const {

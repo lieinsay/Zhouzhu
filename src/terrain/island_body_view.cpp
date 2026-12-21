@@ -347,6 +347,17 @@ std::shared_ptr<const IslandBodySnapshot> solve_island_body_snapshot(std::shared
     const double seconds=(p_calendar_day-day)*p_weather.day_seconds;
     s->water=p_calendar ? p_calendar->solve(day,seconds,s->overrides.get()) :
         s->body->solve_water_moment(p_weather,day,seconds,s->overrides.get());
+    index_island_body_water(*s);
+    return s;
+}
+
+void index_island_body_water(IslandBodySnapshot &snapshot) {
+    auto *s=&snapshot;
+    const double p_chunk_m=s->chunk_m;
+    s->natural_lake_flood={};
+    s->retained_lakes.clear();
+    s->water_chunks.clear();
+    s->stage_ceiling.clear();
     if (!island_body_water_representable(s->water)) throw std::invalid_argument("岛体水位或流量不能用游戏浮点格式表示");
     const auto stage_key=[](double x){return int(std::floor(x/CEILING_CELL_M));};
     const auto &body=*s->body;
@@ -408,7 +419,6 @@ std::shared_ptr<const IslandBodySnapshot> solve_island_body_snapshot(std::shared
             s->water.lake_area_m2[i],s->water.lake_volume_m3[i],l.west,l.east,l.north,l.south});
     }
     std::sort(s->water_chunks.begin(),s->water_chunks.end(),[](const auto &a,const auto &b){return a.packed()<b.packed();});
-    return s;
 }
 
 IslandBodyWaterReading island_body_water_at(const IslandBodySnapshot &s,double x,double z,

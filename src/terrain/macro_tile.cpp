@@ -74,27 +74,29 @@ void MacroTerrain::recalculate() {
     if (source && hydro && source->edits()) overlay=HydroOverlay::build(source->body(),*hydro,source->edits(),calendar);
 }
 
-namespace {
 // 固定床、开局时刻的断面水头迭代。没有时变河网和额外的水量所有者。
 // 在实岛 2 m 采样上对每条湿带并联积分；静水时 K 可非零，Q 和动量仍为零。
 struct InitialProfile {
     struct Strip { double y, width, n2; HydraulicDrag drag; };
-    IslandBodySnapshot surface;
+    std::shared_ptr<const IslandBodySnapshot> original;
+    std::shared_ptr<const isl::HydroInput> source;
     std::vector<std::vector<double>> root_slope;
     std::vector<uint8_t> done;
 
-    InitialProfile(const IslandBodySnapshot &opening,const isl::HydroInput &hydro,const IslandBedSampler &bed)
-        : surface(opening),done(surface.body->reaches.size()) {
+    InitialProfile(IslandBodySnapshot &surface,std::shared_ptr<const IslandBodySnapshot> opening,
+                   std::shared_ptr<const isl::HydroInput> input,const IslandBedSampler &bed)
+        : original(std::move(opening)),source(std::move(input)),done(surface.body->reaches.size()) {
+        const auto &hydro=*source;
         auto &w=surface.water;
         w.reach_flow_m3s=opening_discharges(*surface.body,hydro);
         w.lake_stage_m=hydro.initial().lake_stage_m;
         w.lake_volume_m3=hydro.initial().lake_volume_m3;
         w.lake_outflow_m3s=hydro.initial().lake_outflow_m3s;
         root_slope.resize(done.size());
-        for (const auto &r:surface.body->reaches) solve(r,bed);
+        for (const auto &r:surface.body->reaches) solve(surface,r,bed);
     }
 
-    void solve(const isl::ContinuousReach &reach,const IslandBedSampler &sampler) {
+    void solve(IslandBodySnapshot &surface,const isl::ContinuousReach &reach,const IslandBedSampler &sampler) {
         const int id=reach.id;
         if (done[id]) return;
         auto &w=surface.water;
@@ -102,7 +104,7 @@ struct InitialProfile {
         double tail=-std::numeric_limits<double>::infinity();
         if (reach.into_lake>=0) tail=w.lake_stage_m.at(reach.into_lake);
         if (reach.down_reach>=0) {
-            solve(surface.body->reaches.at(reach.down_reach),sampler);
+            solve(surface,surface.body->reaches.at(reach.down_reach),sampler);
             tail=w.reach_stage_m.at(reach.down_reach).at(reach.down_station);
         }
         const auto *lake=reach.from_lake>=0 ? &surface.body->lakes.at(reach.from_lake) : nullptr;
@@ -187,7 +189,7 @@ struct InitialProfile {
         done[id]=1;
     }
 
-    State point(const DynamicBedSample &bed,const isl::ContinuousSurfaceSample &sf,const IslandBodyWaterReading &w) const {
+    State point(const IslandBodySnapshot &surface,const DynamicBedSample &bed,const isl::ContinuousSurfaceSample &sf,const IslandBodyWaterReading &w) const {
         State out{w.depth};
         if (!out.h || w.lake>=0 || sf.reach_id<0 || bed.manning_n<=0.) return out;
         const auto &r=surface.body->reaches[sf.reach_id];
@@ -199,9 +201,9 @@ struct InitialProfile {
         return out;
     }
 
-    State column(double x,double z,const DynamicBedSample &bed,const isl::ContinuousSurfaceSample &sf) const {
+    State column(const IslandBodySnapshot &surface,double x,double z,const DynamicBedSample &bed,const isl::ContinuousSurfaceSample &sf) const {
         const auto w=island_body_water_at(surface,x,z,sf,bed.subcell?bed.bed_y:sf.ground_y);
-        const auto center=point(bed,sf,w);
+        const auto center=point(surface,bed,sf,w);
         if (!w.has_source || w.lake>=0 || sf.reach_id<0 || bed.edited || bed.subcell) return center;
         const auto &r=surface.body->reaches[sf.reach_id];
         const auto a=isl::sample_river_axis(r,sf.reach_s_m);
@@ -221,7 +223,7 @@ struct InitialProfile {
                 if (!sample.land || sample.reach_id!=sf.reach_id) return center;
                 const auto value=island_body_water_at(surface,px,pz,sample,sample.ground_y);
                 if (value.lake>=0) return center;
-                u=point(bed,sample,value);
+                u=point(surface,bed,sample,value);
             }
             const double f=weight[i+1]*weight[j+1];
             result.h+=f*u.h; result.hu+=f*u.hu; result.hv+=f*u.hv;
@@ -229,26 +231,44 @@ struct InitialProfile {
         return result;
     }
 };
-} // namespace
+} // namespace swe
 
-MacroTerrain MacroTerrain::island(std::shared_ptr<const IslandBodySnapshot> opening,
-                                  std::shared_ptr<const isl::HydroInput> input, uint64_t version,
-                                  const std::optional<CalendarRules> &calendar) {
+const IslandBodySnapshot &IslandBodySnapshot::archive() const {
+    return calibration ? *calibration->original : *this;
+}
+
+namespace swe {
+std::shared_ptr<const IslandBodySnapshot> MacroTerrain::calibrated_opening(
+        std::shared_ptr<const IslandBodySnapshot> opening,std::shared_ptr<const isl::HydroInput> input,uint64_t version) {
     if (!opening || !opening->body || !input) throw std::invalid_argument("SWE: missing island input");
     const auto &id = input->identity();
     if (id.island != opening->island || id.node != opening->body->node_id ||
             opening->calendar_day != id.start_day + id.start_seconds/input->day_seconds)
         throw std::invalid_argument("SWE: mismatched island opening");
+    if (opening->calibration && opening->calibration->source==input) return opening;
+    auto snap=std::make_shared<IslandBodySnapshot>(*opening);
+    const IslandBedSampler bed(opening->body,version,opening->macro);
+    snap->calibration=std::make_shared<const InitialProfile>(*snap,opening,input,bed);
+    index_island_body_water(*snap);
+    return snap;
+}
+
+MacroTerrain MacroTerrain::island(std::shared_ptr<const IslandBodySnapshot> opening,
+                                  std::shared_ptr<const isl::HydroInput> input, uint64_t version,
+                                  const std::optional<CalendarRules> &calendar) {
+    opening=calibrated_opening(opening,input,version);
     auto bed = std::make_shared<const IslandBedSampler>(opening->body,version,opening->macro);
-    const auto profile=std::make_shared<const InitialProfile>(*opening,*input,*bed);
-    const auto column=[opening,profile](double x,double z,const DynamicBedSample &b,double *reference) {
+    const auto column=[opening](double x,double z,const DynamicBedSample &b,double *reference) {
         const auto sf = opening->body->sample_surface(x,z);
-        if (reference) *reference=island_body_water_at(*opening,x,z,sf,b.subcell?b.bed_y:sf.ground_y).depth;
-        return profile->column(x,z,b,sf);
+        // 原档仅用于 B1 开局库存差额，静态承载面和图集都引用标定后的 opening。
+        const auto &profile=*opening->calibration;
+        if (reference) *reference=island_body_water_at(*profile.original,x,z,sf,b.subcell?b.bed_y:sf.ground_y).depth;
+        return profile.column(*opening,x,z,b,sf);
     };
     const auto depth=[column](double x,double z,const DynamicBedSample &b){return column(x,z,b,nullptr).h;};
-    MacroTerrain terrain{bed,std::move(input),depth,{},std::shared_ptr<const IslandBodySnapshot>(profile,&profile->surface),
+    MacroTerrain terrain{bed,std::move(input),depth,{},opening,
                          {},calendar,{},column};
+    terrain.cloud_y=opening->cloud_y;
     terrain.recalculate();
     return terrain;
 }

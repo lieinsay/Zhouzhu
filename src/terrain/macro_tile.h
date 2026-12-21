@@ -42,7 +42,11 @@ struct MacroTerrain {
     std::function<State(double,double,const DynamicBedSample &,double *)> initial_column;
     // 无 ZIB1 的实测渠道可直接提供断面归属和链距，床高和湿宽仍取样于 2 m 床。
     std::function<RiverSite(double,double)> river_site;
+    double cloud_y=-100.; // 无岛体的独立试验床
     void recalculate();
+    static std::shared_ptr<const IslandBodySnapshot> calibrated_opening(
+            std::shared_ptr<const IslandBodySnapshot> opening,
+            std::shared_ptr<const skyisle::island::HydroInput> input,uint64_t version);
     static MacroTerrain island(std::shared_ptr<const IslandBodySnapshot> opening,
                                std::shared_ptr<const skyisle::island::HydroInput> input, uint64_t version,
                                const std::optional<CalendarRules> &calendar={});

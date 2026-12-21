@@ -55,7 +55,7 @@ void TiledMacroWater::prime_falls(const WaterfallFlow &natural) {
     const double retained=d.flight.volume();
     // 稳态口按延迟线持有一份 Qτ 开局库存。未接管时入、出同为 Q，净变化为零。
     // 只有开局天然河口进入此表，新增孔、闸门、漫溢均只能走 emit_rim。
-    for (const auto &f:natural.falls) if (f.reach>=0 && f.flow>0 && f.y>0) {
+    for (const auto &f:natural.falls) if (f.reach>=0 && f.flow>0 && f.y>d.cache.terrain().cloud_y) {
         // 已弛豫的本地出口已有实际历史，不能叠加天然历史。
         if (retained>0 && std::any_of(d.flight.packets.begin(),d.flight.packets.end(),[&](const auto &p){
             return !p.source.natural() && !p.source.shaft &&
@@ -67,7 +67,7 @@ void TiledMacroWater::prime_falls(const WaterfallFlow &natural) {
         Domain::FlightBed samples;
         // 断面定位在连续岸线。穿出格心离散形成的最后半格后才可能再撞陆。
         const auto lip=cell_at(src.point);
-        FlightScene scene{0.,[&](int i,int j) {
+        FlightScene scene{d.cache.terrain().cloud_y,[&](int i,int j) {
             if (FlightCell{i,j}==lip) return FlightSite{};
             return d.flight_site(samples,i,j);
         },d.wind};
@@ -408,7 +408,7 @@ void TiledMacroWater::Domain::advance_flight(double dt) {
     // 按口门归并后只需要一个扫掠缓存。风场在当前接受步按 32 m 单元复用。
     auto &samples=flight_bed;
     if (samples.size()>65536) samples.clear();
-    FlightScene scene{cache.terrain().opening?0.:-100.,
+    FlightScene scene{cache.terrain().cloud_y,
         [this,&samples](int i,int j){return flight_site(samples,i,j);},wind,works->bed_version};
     for (auto &p:flight.packets) if (p.source.folded_mouth()) {
         audit.remote_through_m3+=p.rate*dt;

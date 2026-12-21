@@ -36,6 +36,7 @@ struct WaterFieldCache {
     uint64_t version=0;
     double x=0,z=0;
     std::vector<double> bed;
+    SolidSamples solid;
     std::vector<uint8_t> barrier;
     std::vector<float> moisture;
     double time=0;
@@ -68,6 +69,8 @@ struct WaterUpload {
     static constexpr size_t attribute_size=48;
     std::vector<uint8_t> vertices,attributes;
     int count=0;
+    static int capacity_for(int used,int previous,int target,bool fixed);
+    std::vector<uint8_t> indices() const;
     void pack(const WaterTriangles &mesh,int capacity=0);
     struct Range { size_t offset=0,size=0; };
     static Range dirty(const uint8_t *prior,const uint8_t *next,size_t bytes,size_t align);

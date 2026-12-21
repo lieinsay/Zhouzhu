@@ -2,6 +2,7 @@
 #include "terrain/dynamic_water_mesh.h"
 #include "terrain/dynamic_water_runtime.h"
 #include "terrain/water_render_frame.h"
+#include "terrain/island_body_view.h"
 
 #include <algorithm>
 #include <chrono>
@@ -9,6 +10,7 @@
 #include <cstring>
 #include <godot_cpp/variant/packed_vector4_array.hpp>
 #include <godot_cpp/classes/array_mesh.hpp>
+#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -141,22 +143,21 @@ struct SurfaceUpdate {
 
     void prepare(const swe::WaterTriangles &mesh,int limit,const SurfaceUpdate *old,bool fixed) {
         triangles=mesh.triangles();
-        if (!triangles && !fixed) return;
-        capacity=fixed ? limit : std::max(512,old ? old->capacity : 0);
-        while (capacity<triangles && capacity<limit) capacity=std::min(2*capacity,limit);
-        if (capacity<triangles) throw std::length_error("water mesh budget");
+        if (!triangles && !fixed) {
+            // 跟随窗跨过一段干地只暂停绘制。保留已分配的槽位和索引，回到湿区时
+            // 用完整数据覆盖旧顶点，不在主线程反复拆建 ArrayMesh。
+            if (old) {capacity=old->capacity;indices=old->indices;}
+            return;
+        }
+        capacity=swe::WaterUpload::capacity_for(triangles,old ? old->capacity : 0,limit,fixed);
         swe::WaterUpload upload;
         upload.pack(mesh,capacity);
         vertices.prepare(upload.vertices,old ? &old->vertices : nullptr,4,12*upload.count);
         attributes.prepare(upload.attributes,old ? &old->attributes : nullptr,48);
         if (old && old->capacity==capacity) indices=old->indices;
         else {
-            indices.resize(6*capacity);
-            auto *dst=indices.ptrw();
-            for (int i=0;i<upload.count;++i) {
-                const auto index=uint16_t(i);
-                std::memcpy(dst+2*i,&index,2);
-            }
+            const auto data=upload.indices();
+            indices=bytes_of(data.data(),data.size());
         }
         bool first=true;
         for (const auto &p:mesh.points) {
@@ -280,7 +281,11 @@ struct GroupWorld::PreparedWater final : swe::WaterRenderPayload {
 };
 
 GroupWorld::WaterPrepare GroupWorld::water_preparer() const {
-    return [eye=water_eye,leases=std::vector<RetiredWater>{}](const swe::DynamicWaterSnapshot &s,
+    // 读档或回访会连同旧备料线程一起换掉。让候选线程也持有当前显示包，
+    // 否则切换时最后一个引用会落在主线程，逐点析构整张实床采样表。
+    std::vector<RetiredWater> handover;
+    if (water_view) handover.push_back(water_view);
+    return [eye=water_eye,leases=std::move(handover)](const swe::DynamicWaterSnapshot &s,
             const swe::WaterRenderPayload *prior) mutable {
         const auto start=Clock::now();
         // 备料线程是唯一写者，保留已交付包直到快照与场景都已换绑。
@@ -319,7 +324,7 @@ void GroupWorld::apply_water(const std::shared_ptr<const PreparedWater> &packet,
     // RenderingServer 的 CPU 镜像以保证 surface_get_arrays 与真实帧一致。
     static const bool cpu_only=!server->get_rendering_device() && server->get_video_adapter_name().is_empty();
     const auto upload=[&](WaterDraw &draw,const SurfaceUpdate &m,const char *name) {
-        if (!m.capacity) {
+        if (m.part.is_empty()) {
             if (draw.view) draw.view->hide();
             return false;
         }
@@ -429,13 +434,18 @@ void GroupWorld::prepare_natural_waterfalls() {
     swe::FlightWater water;
     double history=0.;
     uint64_t id=0;
-    for (const auto &f:natural_falls.falls) if (f.flow>0 && f.y>0 && f.width>0) {
-        const double t=swe::flight_time(f.y);
+    swe::FlightScene scene;
+    if (!natural_falls.falls.empty()) {
+        const auto body=terrain.get_island_body_at(natural_falls.falls.front().island);
+        if (body) scene.cloud_y=body->cloud_y;
+    }
+    for (const auto &f:natural_falls.falls) if (f.flow>0 && f.y>scene.cloud_y && f.width>0) {
+        const double t=swe::flight_time(f.y-scene.cloud_y);
         history=std::max(history,t);
         water.emit({++id,{f.x,f.y,f.z},{f.speed*f.nx,0,f.speed*f.nz},f.width},
                    -t,0.,sim::WaterParcel::from_volume(f.flow*t));
     }
-    if (history>0.) water.advance(-history,history,{});
+    if (history>0.) water.advance(-history,history,scene);
     Frame frame;
     swe::DynamicWaterSnapshot opening;
     opening.waterfalls=natural_falls;
@@ -611,7 +621,23 @@ Dictionary GroupWorld::get_dynamic_wet_shore_at(double x,double z) const {
     return out;
 }
 
+void GroupWorld::publish_pending_water_view() {
+    if (!water_view_pending) return;
+    water_view_pending=false;
+    if (!is_inside_tree() || !dynamic_water || !dynamic_frame || dynamic_frame->window_id!=dynamic_window) return;
+    const auto works=dynamic_water->works();
+    if (works && dynamic_frame->works_revision==works->revision) refresh_dynamic_water_view(*works);
+}
+
 void GroupWorld::refresh_dynamic_water_view(const swe::WaterWorks &works) {
+    // 水面、液幕和坝均关闭物理插值。移窗时在绘制帧开始一起换绑，防止
+    // 物理帧重新显示实例时把旧网格的变换推给渲染器。物理接受与授时不等绘制。
+    if (Engine::get_singleton()->is_in_physics_frame() &&
+            (water_view_pending || dynamic_draw.window!=dynamic_frame->window_id)) {
+        water_view_pending=true;
+        return;
+    }
+    water_view_pending=false;
     const auto start=Clock::now();
     const auto packet=std::static_pointer_cast<const PreparedWater>(dynamic_frame->render);
     if (!packet || packet->revision!=dynamic_frame->revision) return; // 备料失败时保留有效的场景提交
@@ -668,6 +694,7 @@ void GroupWorld::refresh_dynamic_water_view(const swe::WaterWorks &works) {
 }
 
 void GroupWorld::clear_dynamic_water_view(bool keep_shore) {
+    water_view_pending=false;
     if (!keep_shore) clear_waterfalls();
     if (!keep_shore && wet_texture.is_valid()) {
         const Ref<ShaderMaterial> material=ground_material;

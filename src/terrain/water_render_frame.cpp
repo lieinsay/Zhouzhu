@@ -141,13 +141,13 @@ DynamicWaterMesh field_mesh(WaterRenderFrame &out,const DynamicWaterSnapshot &s,
                 out.shore[4*k+1]=s.shore.rg[2*a+1];
             }
         } else {
-            if (!coverage[k]) continue;
+            if (!coverage[k]) {field.bed_y[k]=bed;continue;}
             if (reuse && i+ox>=0 && j+oz>=0 && i+ox<n && j+oz<n) {
                 const int last=(j+oz)*n+i+ox;
                 bed=old->bed[last];cache.barrier[k]=old->barrier[last];
             }
             const auto sample=s.macro.render_sample(cache.x+2*i+1,cache.z+2*j+1,bed,cache.barrier[k]);
-            if (!sample) continue;
+            if (!sample) {field.bed_y[k]=bed;continue;}
             field.land[k]=1;field.depth_m[k]=sample->depth_m;
             field.vx_m_s[k]=sample->vx_m_s;field.vz_m_s[k]=sample->vz_m_s;
             const double h=field.depth_m[k];
@@ -194,37 +194,11 @@ DynamicWaterMesh field_mesh(WaterRenderFrame &out,const DynamicWaterSnapshot &s,
         if (k+n<n*n) coverage[k]=uint8_t(std::min<int>(coverage[k],coverage[k+n]+20));
         out.shore[4*k+2]=uint8_t(255.*smooth(coverage[k]/255.)+.5);
     }
-    return build_water_field_mesh(field,m,focus_x,focus_z,WaterRenderFrame::bed_limit-512,WaterRenderFrame::outer_limit-512);
+    field.shore.barrier=cache.barrier;
+    return build_water_field_mesh(field,m,focus_x,focus_z,WaterRenderFrame::bed_limit-512,WaterRenderFrame::outer_limit-512,
+            &cache.solid,reuse && !ox && !oz ? &old->solid : nullptr);
 }
 
-// 内壁收束到不透光的井底。外圈直接复用 Rankine 曲面的眼缘，
-// 井底仅是遮光面，不延长液核也不改变竖井库存。
-void wells(WaterTriangles &m,const DynamicWaterMesh &surface) {
-    for (const auto &loop:surface.eyes) {
-        V center{};
-        for (int i:loop) center=center+vector(bed_point(surface.vertices[i]).position);
-        center=center*(1./loop.size());
-        const double radius=(vector(bed_point(surface.vertices[loop[0]]).position)-center).norm();
-        const double depth=std::max(.5,2.*radius);
-        P bottom;bottom.layer=WaterLayer::Well;bottom.normal={0,1,0};
-        bottom.position=point(center-V{0,depth,0});bottom.density=1;
-        std::vector<P> high,low;
-        for (int i:loop) {
-            auto p=bed_point(surface.vertices[i]);
-            p.layer=WaterLayer::Well;
-            const auto r=vector(p.position)-center;
-            p.normal=point(unit(r*(-1.)));p.density=.55f;
-            high.push_back(p);
-            p.position=point(center+r*.65-V{0,depth,0});p.density=1;
-            low.push_back(p);
-        }
-        for (size_t j=0;j<loop.size();++j) {
-            const size_t k=(j+1)%loop.size();
-            quad(m,high[j],high[k],low[j],low[k]);
-            m.triangle(low[j],low[k],bottom);
-        }
-    }
-}
 } // namespace
 
 void WaterRenderFrame::build(const DynamicWaterSnapshot &s,const FlightWater &flight,
@@ -235,37 +209,20 @@ void WaterRenderFrame::build(const DynamicWaterSnapshot &s,const FlightWater &fl
     const auto surface=field_mesh(*this,s,old,focus_x,focus_z);
     x=surface.west_m; y=surface.base_y; z=surface.north_m;
     bed.points.reserve(surface.indices.size());
-    // Godot 的细窗读回接口只接收 L1 所有的三角形。分批不改变任何共边属性，
-    // 横跨所有权边界的面整体进入同材质第二批。
+    // 细窗的逐柱读回仅含原生湿格心与零深岸线。重建点、孔缘和跨所有权
+    // 边界的面进入连续水场批次，共用原点、材质和顶点数据。
     for (size_t i=0;i<surface.indices.size();i+=3) {
         bool inside=true;
         for (int j=0;j<3;++j) {
             const auto &p=surface.vertices[surface.indices[i+j]];
-            inside&=p.x>=0 && p.z>=0 && p.x<512 && p.z<512;
+            inside&=p.x>=0 && p.z>=0 && p.x<512 && p.z<512 &&
+                (p.depth==0 || p.column);
+            if (inside && s.macro.state) inside=s.land[int(p.z/2)*256+int(p.x/2)]!=0;
         }
         auto &points=inside || !s.macro.state ? bed.points : outer.points;
         for (int j=0;j<3;++j) points.push_back(bed_point(surface.vertices[surface.indices[i+j]]));
     }
-    wells(bed,surface);
-    // 刚开孔、尚未发射第一包时，只有竖向控制体里的真实原柱可以封住湿周。
-    for (const auto &mouth:surface.mouths) {
-        const auto has_jet=[&](const auto &p){return p.source.shaft && p.source.id==mouth.shaft &&
-            p.end>=s.sim_time_s-1.e-8 && p.groups[0].volume>0;};
-        if (std::any_of(flight.packets.begin(),flight.packets.end(),has_jet)) continue;
-        for (const auto &c:flight.columns) if (c.source.id==mouth.shaft && c.water.volume_m3>0 && c.area>0) {
-            P cap;
-            cap.thickness=float(c.water.volume_m3/c.area);
-            cap.position=point(c.source.point-V{x,y,z}+V{0,cap.thickness,0});
-            cap.normal={0,1,0};
-            cap.velocity=point(c.source.velocity);
-            for (size_t i=0;i<mouth.rim.size();++i) {
-                const int a=mouth.rim[i],b=mouth.rim[(i+1)%mouth.rim.size()];
-                const auto u=bed_point(surface.vertices[a]),v=bed_point(surface.vertices[b]);
-                if (cross(vector(v.position)-vector(u.position),vector(cap.position)-vector(u.position)).y<0.)
-                    outer.triangle(u,v,cap);
-            }
-        }
-    }
+    // 气眼始终开放。首包尚未发射时没有离床面，不用质心扇形伪造孔口或井底。
     build_flight(s,flight,surface);
 }
 
@@ -446,6 +403,31 @@ std::vector<Lip> outlets(WaterRenderFrame &out,const DynamicWaterSnapshot &s,
         for (auto p:j.ends) {
             p->position[1]=float(h*w);p->velocity=point(velocity*w);p->normal=point(unit(normal));
             p->alpha=float(alpha*w);p->k=float(k*w);p->thickness=float(depth*w);
+        }
+        // 出口的 HLL 公共角可能在真实弯岸内部。沿相邻湿格心到公共角的
+        // 线段回求床交线，整列一起收回，不能只改液幕或只改贴床三角形。
+        if (const auto *bed=s.macro.solid_bed()) {
+            const auto target=vector(j.ends.front()->position);
+            V start{};
+            for (const auto &b:j.banks) start=start+vector(b.position);
+            start=start*(1./j.banks.size());
+            const auto solid=[&](V p) {
+                const auto b=bed->sample(p.x+origin.x,p.z+origin.z);
+                return b.holds_water() && b.bed_y>p.y+origin.y;
+            };
+            const auto blocked=[&](V p) {
+                if (solid(p)) return true;
+                for (const auto &b:j.banks) if (solid((p+vector(b.position))*.5)) return true;
+                return false;
+            };
+            if (blocked(target)) {
+                double lo=0.,hi=1.;
+                for (int i=0;i<16;++i) {
+                    const double t=.5*(lo+hi);
+                    if (blocked(start+(target-start)*t)) hi=t;else lo=t;
+                }
+                for (auto *p:j.ends) p->position=point(start+(target-start)*lo);
+            }
         }
         if (j.banks.size()==2) {
             const auto &p=*j.ends.front();
@@ -701,6 +683,8 @@ void joined_sheet(WaterRenderFrame &out,const DynamicWaterSnapshot &s,const std:
                 auto v=liquid_point(q,V{out.x,out.y,out.z},src.width);
                 const double blend=smooth(age*src.velocity.norm()/std::max(.1,double(p.thickness)));
                 v.position=point(vector(p.position)+travel);
+                if (age==paths[j].back().age && runs[id].packets.back()->groups[0].contact==ImpactKind::Cloud)
+                    v.position[1]=float(q.p.y-out.y);
                 v.normal=point(unit(vector(p.normal)*(1.-blend)+unit(cross(across,q.v))*blend));
                 v.thickness=float(p.thickness+(v.thickness-p.thickness)*blend);
                 v.alpha=float(p.alpha+(v.alpha-p.alpha)*blend);
@@ -792,21 +776,15 @@ void sheet(WaterRenderFrame &out,const Run &run,const Lip &lip,const std::vector
 struct RimColumn {
     P edge;
     V inward,side;
-    double speed=0,along=0,normal_distance=0,lateral=0,clearance=0,arc=0;
+    double speed=0,along=0,room=0,arc=0,slide=0;
+    bool end=false;
 
-    V offset(double seconds,double entry) const {
-        // 先跨过格心到孔边的半格。自由段的法向抛距为 u_n t，接近对侧
-        // 汇流区才逐渐限制行程，不允许穿过对壁。角点两侧沿等距线合拢。
-        const double room=std::max(.01,.45*normal_distance-1.);
+    V offset(double seconds,double) const {
         const double raw=speed*seconds;
         const double pivot=.78*room;
         const double beyond=std::max(0.,raw-pivot);
         const double travel=std::min(raw,pivot)+(room-pivot)*beyond/(room-pivot+beyond);
-        const double d=entry+travel;
-        const double aligned=-lateral*d/normal_distance;
-        const double limit=clearance*(1.-d/normal_distance);
-        const double slide=aligned+std::clamp(along*seconds-aligned,-limit,limit);
-        return inward*d+side*slide;
+        return (inward+side*slide)*travel;
     }
 };
 
@@ -814,46 +792,60 @@ std::vector<RimColumn> rim_columns(const WaterRenderFrame &out,const DynamicWate
         const DynamicWaterMesh &surface,const DynamicWaterMesh::Mouth &mouth) {
     const auto drain=std::find_if(s.drain_shafts.begin(),s.drain_shafts.end(),
             [&](const auto &d){return d.id==mouth.shaft;});
-    if (drain==s.drain_shafts.end() || drain->regime!=DrainRegime::FreeFallShaft) return {};
-    const V center{drain->x-out.x,0,drain->z-out.z};
+    if (drain==s.drain_shafts.end() || mouth.inward.empty()) return {};
     double section=0;
     for (const auto &p:drain->wet_rim) section+=2.*p.depth_m;
-    std::vector<RimColumn> rim;
-    for (int id:mouth.rim) {
-        const auto &v=surface.vertices[id];
-        const auto at=std::find_if(drain->wet_rim.begin(),drain->wet_rim.end(),[&](const auto &r){
-            return std::abs(r.x-out.x-v.x)<.001 && std::abs(r.z-out.z-v.z)<.001;
+    const size_t n=mouth.rim.size();
+    std::vector<RimColumn> rim(n);
+    std::vector<double> speed(mouth.inward.size());
+    int turns=0;
+    const auto normal=[&](size_t i) {const auto a=mouth.inward[i];return V{a[0],0,a[1]};};
+    for (size_t i=0;i<speed.size();++i) {
+        const auto &a=surface.vertices[mouth.rim[i]],&b=surface.vertices[mouth.rim[(i+1)%n]];
+        const auto dir=normal(i);
+        if (!mouth.eye && (dir-normal((i+1)%speed.size())).norm()>0.) ++turns;
+        const auto it=std::find_if(drain->wet_rim.begin(),drain->wet_rim.end(),[&](const auto &p) {
+            return std::abs(p.x+dir.x-out.x-.5*(a.x+b.x))<.001 &&
+                   std::abs(p.z+dir.z-out.z-.5*(a.z+b.z))<.001;
         });
-        if (at==drain->wet_rim.end()) return {};
-        RimColumn c;
-        c.edge=bed_point(v);
-        c.inward={double(at->nx),0,double(at->nz)};
-        c.side={-c.inward.z,0,c.inward.x};
-        const V from=vector(c.edge.position)-center;
-        c.normal_distance=std::max(2.,-from.dot(c.inward));
-        c.lateral=from.dot(c.side);
-        V velocity{at->vx,0,at->vz};
-        if (velocity.norm()<1.e-9) velocity=vector(c.edge.velocity);
-        c.speed=std::max(0.,velocity.dot(c.inward));
-        if (c.speed<=1.e-9 && at->depth_m>0.) c.speed=at->flow/(2.*at->depth_m);
-        // 只有合计流量的历史断面用湿周有效面积恢复断面平均速度。
-        if (c.speed<=1.e-9 && section>0.) c.speed=drain->flow_m3s/section;
-        c.along=velocity.dot(c.side);
-        if (!rim.empty()) c.arc=rim.back().arc+(vector(c.edge.position)-vector(rim.back().edge.position)).norm();
-        c.edge.across=float(c.arc);
-        rim.push_back(c);
-    }
-    // 将切向输运限制在相邻湿边中线之间。方孔角上的两条边共用一列索引，
-    // 沿程截面保持循环次序，不在角上建四片独立的幕布。
-    for (size_t j=0;j<rim.size();++j) {
-        auto &c=rim[j];
-        double gap=2.;
-        for (auto k:{(j+rim.size()-1)%rim.size(),(j+1)%rim.size()}) {
-            const auto other=vector(rim[k].edge.position)-center;
-            const double a=-other.dot(c.inward);
-            if (a>0.) gap=std::min(gap,std::abs(other.dot(c.side)*c.normal_distance/a-c.lateral));
+        if (it!=drain->wet_rim.end()) {
+            speed[i]=it->vx*dir.x+it->vz*dir.z;
+            if (speed[i]<=0. && it->depth_m>0.) speed[i]=it->flow/(2.*it->depth_m);
         }
-        c.clearance=.42*gap;
+        if (speed[i]<=0. && section>0.) speed[i]=drain->flow_m3s/section;
+    }
+    // 每个直角的两条法线分别携带本面的抛距。非凸环限于相邻的实孔格，
+    // 多环间绝不向全孔质心收缩。开链端点只接受本端的湿面。
+    double area=0.;
+    for (size_t i=0;i<n;++i) {
+        const auto &a=surface.vertices[mouth.rim[i]],&b=surface.vertices[mouth.rim[(i+1)%n]];
+        area+=double(a.x)*b.z-double(a.z)*b.x;
+    }
+    for (size_t i=0;i<n;++i) {
+        auto &c=rim[i];
+        c.edge=bed_point(surface.vertices[mouth.rim[i]]);
+        const size_t next=std::min(i,speed.size()-1),prev=i?i-1:mouth.closed?n-1:0;
+        const auto a=normal(prev),b=normal(next);
+        const bool corner=!mouth.eye && (a-b).norm()>0.;
+        const V velocity=corner?a*speed[prev]+b*speed[next]:b*(.5*(speed[next]+speed[prev]));
+        c.speed=velocity.norm();
+        c.inward=unit(velocity,b);c.side={-c.inward.z,0,c.inward.x};
+        c.end=!mouth.closed && i+1==n;
+        c.room=.85;
+        if (mouth.eye) {
+            const auto &p=surface.vertices[mouth.rim[(i+1)%n]];
+            const auto &q=surface.vertices[mouth.rim[i]];
+            const double radius=std::hypot(p.x-q.x,p.z-q.z)/std::max(1.e-8,(b-normal((i+1)%n)).norm());
+            c.room=.45*radius;
+        } else if (turns==4 && mouth.closed && area>0. && std::abs(.5*area-drain->area_m2)<.001) {
+            const V from=vector(c.edge.position)-V{drain->x-out.x,0,drain->z-out.z};
+            const double width=std::min(-from.dot(a),-from.dot(b));
+            c.room=std::max(.01,.45*width);
+            if (!corner) c.slide=-from.dot(c.side)/std::max(.01,width);
+            else c.room*=std::sqrt(2.);
+        }
+        if (i) c.arc=rim[i-1].arc+(vector(c.edge.position)-vector(rim[i-1].edge.position)).norm();
+        c.edge.across=float(c.arc);
     }
     return rim;
 }
@@ -888,31 +880,37 @@ void rim_sheet(WaterRenderFrame &out,const std::vector<RimColumn> &rim,const std
             v.across=float(c.arc);
         }
         if (i>first) for (size_t j=0;j<rim.size();++j) {
-            const size_t k=(j+1)%rim.size(),h=(j+rim.size()-1)%rim.size();
+            const size_t k=rim[j].end?j:(j+1)%rim.size();
+            const size_t h=!j && rim.back().end?j:(j+rim.size()-1)%rim.size();
             const auto side=vector(row[k].position)-vector(row[h].position);
             const auto tangent=vector(row[j].position)-vector(previous[j].position);
             row[j].normal=point(unit(cross(tangent,side),rim[j].inward));
         }
         if (i>first) for (size_t j=0;j<rim.size();++j) {
             const size_t k=(j+1)%rim.size();
-            quad(out.liquid,previous[j],previous[k],row[j],row[k]);
+            if (!rim[j].end) quad(out.liquid,previous[j],previous[k],row[j],row[k]);
         }
         previous.swap(row);
     }
 }
 
-void jet(WaterRenderFrame &out,const std::vector<Knot> &path,int sides) {
+void jet(WaterRenderFrame &out,const std::vector<Knot> &path,int sides,const DynamicWaterMesh::Throat *hole) {
     const V origin{out.x,out.y,out.z};
     std::vector<P> previous(sides),row(sides);
     for (size_t i=0;i<path.size();++i) {
         const auto &q=path[i];
-        const double radius=std::sqrt(q.weight*q.area/pi);
+        double radius=std::sqrt(q.weight*q.area/pi);
+        auto center=q.p-origin;
+        if (hole) {
+            // 深孔的圆射流位于水下，不能在凹孔或内岛的面积质心穿出岩层。
+            center.x=hole->x;center.z=hole->z;radius=std::min(radius,hole->radius);
+        }
         for (int j=0;j<sides;++j) {
             const double a=2.*pi*j/sides;
             const V radial{std::cos(a),0,std::sin(a)};
             auto &v=row[j];
             v=liquid_point(q,origin,0);
-            v.position=point(q.p-origin+radial*radius);v.normal=point(radial);
+            v.position=point(center+radial*radius);v.normal=point(radial);
             v.across=float(a*radius);
         }
         if (i) for (int j=0;j<sides;++j) {
@@ -1094,8 +1092,15 @@ void WaterRenderFrame::build_flight(const DynamicWaterSnapshot &s,const FlightWa
         const auto &r=runs[id];
         const auto &src=r.source();
         std::vector<RimColumn> rim;
-        if (src.shaft) for (const auto &p:surface.mouths)
-            if (p.shaft==src.id) rim=rim_columns(*this,s,surface,p);
+        std::vector<std::vector<RimColumn>> other_rims;
+        int columns=0;
+        if (src.shaft) for (const auto &p:surface.mouths) if (p.shaft==src.id) {
+            auto strip=rim_columns(*this,s,surface,p);
+            if (strip.empty()) continue;
+            columns+=int(strip.size());
+            if (rim.empty()) rim=std::move(strip);
+            else other_rims.push_back(std::move(strip));
+        }
         std::vector<Lip> profile;
         if (band.predecessor!=SIZE_MAX) {
             const auto &front=groups[band.predecessor].front;
@@ -1109,7 +1114,7 @@ void WaterRenderFrame::build_flight(const DynamicWaterSnapshot &s,const FlightWa
         }
         if (profile.empty()) profile=opening_profile(*this,s,surface,r);
         const bool tube=src.shaft || !src.width;
-        const int sides=!rim.empty() ? int(rim.size()) : tube ? 12 :
+        const int sides=!rim.empty() ? columns : tube ? 12 :
                 int(std::max(band.runs.size(),profile.size()));
         // 保留独立的破碎段采样预算。远口抽稀断面而非耗尽所有三角形后
         // 再跳过整组。近处完整湿周、接力截面和离床首行优先。
@@ -1120,7 +1125,8 @@ void WaterRenderFrame::build_flight(const DynamicWaterSnapshot &s,const FlightWa
         const bool near=std::hypot(src.point.x-x-256.,src.point.z-z-256.)<400.;
         const int guides=rim.empty()?1:4;
         const int required=near ? (rim.empty()?24:16) : 3;
-        const int quota=std::min(remaining,std::max(remaining/visible,extra+2*(sides+guides)*required));
+        const int quota=std::max(extra+2*(sides+guides)*3,
+            std::min(remaining,std::max(remaining/visible,extra+2*(sides+guides)*required)));
         const int drops=std::min({24,std::max(required,quota/(6*guides)),quota/(2*guides)});
         const int rows=std::min(48,(quota-extra-2*guides*drops)/(2*sides));
         if (rows>0) {
@@ -1128,8 +1134,15 @@ void WaterRenderFrame::build_flight(const DynamicWaterSnapshot &s,const FlightWa
             else {
                 const auto path=trajectory(r,0,s.sim_time_s,rows);
                 if (!path.empty()) {
-                    if (!rim.empty()) rim_sheet(*this,rim,path,attached);
-                    else if (tube) jet(*this,path,sides);
+                    if (!rim.empty()) {
+                        rim_sheet(*this,rim,path,attached);
+                        for (const auto &strip:other_rims) rim_sheet(*this,strip,path,attached);
+                    }
+                    else if (tube) {
+                        const auto it=std::find_if(surface.throats.begin(),surface.throats.end(),
+                            [&](const auto &t){return src.shaft && t.shaft==src.id;});
+                        jet(*this,path,sides,it==surface.throats.end()?nullptr:&*it);
+                    }
                     else if (!profile.empty()) for (const auto &l:profile) sheet(*this,r,l,path);
                     else sheet(*this,r,lips[id],path);
                 }
@@ -1174,10 +1187,26 @@ std::array<uint16_t,2> oct(V n,bool tangent) {
 }
 }
 
+int WaterUpload::capacity_for(int used,int previous,int target,bool fixed) {
+    if (!used && !fixed) return 0;
+    int slots=std::max(previous,fixed ? target : 512);
+    while (slots<used && slots<target) slots=std::min(2*slots,target);
+    // 目标是常规工况的复用桶。复杂岸线继续按整页增长，不改变有效索引。
+    if (slots<used) slots=(used+1023)/1024*1024;
+    return slots;
+}
+
+std::vector<uint8_t> WaterUpload::indices() const {
+    const size_t width=count>65535 ? 4 : 2;
+    std::vector<uint8_t> bytes(width*count);
+    for (uint32_t i=0;i<uint32_t(count);++i) std::memcpy(bytes.data()+i*width,&i,width);
+    return bytes;
+}
+
 void WaterUpload::pack(const WaterTriangles &mesh,int capacity) {
     const int used=int(mesh.points.size());
     count=capacity>0 ? capacity*3 : used;
-    if (used%3 || used>count || count>65535) throw std::length_error("water surface exceeds index capacity");
+    if (used%3 || used>count) throw std::length_error("water surface exceeds index capacity");
     vertices.resize(size_t(count)*20);
     attributes.resize(size_t(count)*attribute_size);
     // 固定索引槽的空闲区没有光学贡献。每个空三角的三个顶点都使用同一点，

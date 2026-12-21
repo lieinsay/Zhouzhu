@@ -105,3 +105,15 @@ void planet_curve_model(mat4 model, inout vec3 v, inout vec3 n) {
 	v += inv * (planet_visual(w) - w);
 	n = normalize(inv * planet_visual_normal(w, m * n));
 }
+
+// 水面与水幕的同一局部切线框架。位移和方向经模型线性部逆变换，
+// 法线是协向量，非等比缩放时使用逆转置及其逆。
+void planet_curve_frame(mat4 model, vec3 p, inout vec3 v, inout vec3 n, inout vec3 t, inout vec3 b) {
+    if (planet_curve_on < 0.5) return;
+    mat3 m = mat3(model);
+    mat3 inv = inverse(m);
+    v += inv * (planet_visual(p) - p);
+    n = normalize(transpose(m) * planet_visual_normal(p, transpose(inv) * n));
+    t = normalize(inv * planet_visual_normal(p, m * t));
+    b = normalize(inv * planet_visual_normal(p, m * b));
+}

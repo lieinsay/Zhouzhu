@@ -237,6 +237,8 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     uint64_t wet_revision=0;
     double wet_upload_ms=0, wet_max_upload_ms=0;
     void upload_wet_shore();
+    bool water_view_pending=false;
+    void publish_pending_water_view();
     void refresh_dynamic_water_view(const swe::WaterWorks &works);
     void clear_dynamic_water_view(bool keep_shore=false);
     void set_static_water_clip(const godot::Vector4 &clip);
@@ -493,6 +495,8 @@ public:
     bool recover_dynamic_water();
     godot::Dictionary sample_water_reference_for_test(const godot::PackedVector2Array &points);
     godot::PackedFloat32Array water_profiles_for_test() const;
+    godot::Dictionary water_geometry_for_test(bool survey) const;
+    double water_support_height(double x,double z) const;
     godot::Dictionary get_waterfall_stats() const;
     godot::Dictionary get_dynamic_water_cell(int column, int row) const;
     double get_dynamic_water_natural_bed_at(double x,double z) const;

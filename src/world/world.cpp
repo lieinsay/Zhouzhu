@@ -16,6 +16,7 @@
 #include <godot_cpp/classes/height_map_shape3d.hpp>
 #include <godot_cpp/classes/concave_polygon_shape3d.hpp>
 #include <godot_cpp/classes/engine.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/image.hpp>
@@ -222,6 +223,8 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_fold_summary", "top_k"), &GroupWorld::get_fold_summary, DEFVAL(8));
     ClassDB::bind_method(D_METHOD("export_fold_report_json", "path", "top_k", "event_limit"), &GroupWorld::export_fold_report_json, DEFVAL(8), DEFVAL(128));
     ClassDB::bind_method(D_METHOD("_sample_water_reference_for_test","points"), &GroupWorld::sample_water_reference_for_test);
+    ClassDB::bind_method(D_METHOD("water_support_height","x","z"), &GroupWorld::water_support_height);
+    ClassDB::bind_method(D_METHOD("_water_geometry_for_test","survey"), &GroupWorld::water_geometry_for_test);
     ClassDB::bind_method(D_METHOD("_water_profiles_for_test"), &GroupWorld::water_profiles_for_test);
     ClassDB::bind_method(D_METHOD("get_waterfall_stats"), &GroupWorld::get_waterfall_stats);
     ClassDB::bind_method(D_METHOD("set_dynamic_water_follow","follow"),&GroupWorld::set_dynamic_water_follow);
@@ -380,6 +383,7 @@ void GroupWorld::_ready() {
         set_process(false);
         return;
     }
+    get_tree()->connect("process_frame",callable_mp(this,&GroupWorld::publish_pending_water_view));
     site_stream = Object::cast_to<SiteStream>(get_node_or_null(sites_path));
     scatter_stream = Object::cast_to<ScatterStream>(get_node_or_null(scatter_path));
     attach_pool();
