@@ -5,6 +5,7 @@
 #include "flight_water.h"
 #include "macro_water.h"
 #include "water_works.h"
+#include "water_time_folding.h"
 #include "sim/fold_contract.h"
 
 namespace swe {
@@ -15,12 +16,24 @@ struct LakeBuffer {
     int id=-1;
     double stage=0,volume=0,surface=0,margin=0;
     sim::FoldState state=sim::FoldState::Unfolded;
+    uint64_t key=0;
+    double discharge=0.,next_event=sim::GuardSet::never,cooldown=0.;
     bool decoupled(double delta_m3,double tolerance_m) const {
         return surface>0 && std::abs(delta_m3)<surface*std::min(margin,tolerance_m);
     }
 };
 
+struct WaterUnit {
+    enum Type : uint8_t { Reach, Floodplain, Partition, Flight, Drain } type;
+    uint64_t id;
+    sim::FoldState state=sim::FoldState::Dormant;
+    uint64_t count=0;
+    double volume=0.,flow=0.,margin=sim::GuardSet::never,event=sim::GuardSet::never;
+};
+
 struct RiverAudit {
+    std::vector<WaterUnit> units;
+    sim::FoldState macro_state=sim::FoldState::Dormant;
     size_t segments=0, bank_ports=0, guarded_zones=0;
     double bank_out_m3[2]{}, bank_in_m3[2]{};
     std::vector<LakeBuffer> basins;
@@ -45,6 +58,9 @@ struct MacroBudget {
     double elapsed_s = 0.0, clamped_volume_m3 = 0.0;
     double terrain_removed_m3 = 0.0; // 兼容历史存档。贯穿原水柱交给 flight
     double flight_m3=0,initial_flight_m3=0,dislodged_m3=0,landed_m3=0;
+    // 未接管区经稳态口的等量输入与外排。开局在途库存另列，交接时无需补水。
+    double remote_through_m3=0;
+    uint64_t catchup_jumps=0;
     double emitted_m3() const {return flight_m3+landed_m3+rim_outflow_m3-initial_flight_m3-dislodged_m3;}
     double retired_rim_m3 = 0.0; // 已封闭出口的历史量，已含在 rim_outflow_m3 内
     double initial_bed_delta_m3 = 0.0; // 原开局库存减去新拓扑的参考开局库存，供读档验算
@@ -90,7 +106,7 @@ struct TileInterface {
 // 渲染只读通道。湖按实际连通库容反解，河段按 16 m 链距和真实断面合并。
 struct WaterProfile {
     int lake=-1,reach=-1;
-    double station=0,stage=0,vx=0,vz=0,area=0;
+    double station=0,stage=std::numeric_limits<double>::quiet_NaN(),vx=0,vz=0,area=0;
     bool wet=false;
 };
 
@@ -155,6 +171,11 @@ public:
     const std::vector<double> &natural_bed() const;
     void install(const WaterWorks &works);
     std::unique_ptr<TiledMacroWater> with_bed(MacroTerrain terrain,const std::set<TileKey> &changed) const;
+    // 控制事件采用水系统绝对秒。离岛和在线步进共享守卫、结算和观测窗。
+    void schedule_works(double time_s,WaterWorks works);
+    void set_periodic_port(double x,double z,std::vector<WaterPhase> phases);
+    MacroStep advance_time(double requested_s,bool away=false);
+    FoldReport fold_report() const;
     void catchup_macro(double elapsed_s,const std::function<bool()> &cancel = {});
     void import_state(const DynamicWaterState &state,const WaterIdentity &expected,bool activate_window,
                       const std::function<bool()> &cancel = {});

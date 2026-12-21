@@ -7,7 +7,12 @@ using namespace tiled;
 // 允许经过 L1 足迹寻找同一湖体，但只把 L0 成员计入待反解的库容。
 void TiledMacroWater::Domain::group_lakes() {
     if (!lakes_dirty) return;
+    // 新接管相邻页会重建连通分组。对成员完全不变的湖保留观测窗与冷却，
+    // 不能把一次预取命中误记成全岛所有湖同时展开。
+    auto previous=std::move(lakes);
     lakes.clear();
+    std::map<uint64_t,const LakeBasin *> history;
+    for (const auto &old:previous) history.emplace(old.buffer.key,&old);
     for (auto *z:active) z->basin=-1;
     std::vector<Zone *> queue;
     for (auto *z:active) {
@@ -18,6 +23,8 @@ void TiledMacroWater::Domain::group_lakes() {
         z->basin=id;
         LakeBasin lake;
         lake.buffer.id=z->bed->lake;
+        lake.buffer.key=(uint64_t(uint32_t(z->key.tx)&0xffffff)<<40) |
+            (uint64_t(uint32_t(z->key.tz)&0xffffff)<<16) | uint16_t(z-blocks.at(z->key).zones.data());
         lake.buffer.stage=level;
         for (size_t j=0;j<queue.size();++j) {
             auto *a=queue[j];
@@ -34,6 +41,22 @@ void TiledMacroWater::Domain::group_lakes() {
                 queue.push_back(b);
             }
         }
+        if (const auto it=history.find(lake.buffer.key);it!=history.end()) {
+            const auto &old=*it->second;
+            if (lake.members==old.members && lake.disturbed==old.disturbed) {
+                lake.buffer=old.buffer;
+                lake.stable_s=old.stable_s;
+                lake.residual=old.residual;
+                lake.idle_s=old.idle_s;
+            } else {
+                // 新岸段加入后至少观察一次跨格重力波往返。下一页到达会重置此窗，
+                // 防止正在展开的同一个湖在每次增加成员后短暂重折。
+                const double h=old.buffer.volume/std::max(1.,old.buffer.surface);
+                const double crossing=2.*cell_m/std::sqrt(gravity*std::max(.01,h));
+                lake.residual.update(1.,0.);
+                lake.residual.cooldown_s=std::max(lake.residual.cooldown_s,crossing);
+            }
+        }
         lakes.push_back(std::move(lake));
     }
     lakes_dirty=false;
@@ -41,8 +64,10 @@ void TiledMacroWater::Domain::group_lakes() {
 
 // 各片 next 只暂存已仲裁的净交换。一个非线性方程、一个公共水头。
 // 对分段线性单调凸 V(η) 用活动湿面积作牛顿斜率，干涸时从最低床重启。
-void LakeBasin::settle() {
+void LakeBasin::settle(double dt) {
     if (members.empty()) return;
+    if (!disturbed && buffer.state==sim::FoldState::Dormant && buffer.surface>0 &&
+            std::all_of(members.begin(),members.end(),[](auto z){return z->next==z->volume;})) return;
     // 拓扑改变的泄槽会在整个库区产生长波。保留局部 δη 及其面动量，
     // 仍求解同一个总库容水头，避免在精细窗边界制造瞬时等压反射。
     double v=0,err=0;
@@ -70,11 +95,23 @@ void LakeBasin::settle() {
                 deep->next+=v-sum;
                 for (auto *z:members) z->basin_exchange+=z->next;
             }
+            const double net=buffer.surface>0?(v-buffer.volume)/dt:0.;
+            const double dh=buffer.surface>0?(eta-buffer.stage)/dt:0.;
+            const double deviation=std::abs(net-buffer.discharge)/surface;
+            const bool idle=buffer.surface>0 && net==0. && !disturbed &&
+                std::all_of(members.begin(),members.end(),[](auto *z){return z->next==z->volume && !z->pump && !z->supply;});
+            idle_s=idle?idle_s+dt:0.;
+            residual.update(disturbed?1.:std::max(std::abs(dh),deviation),dt);
+            stable_s=residual.can_refold()?stable_s+dt:0.;
+            buffer.cooldown=residual.cooldown_s;
+            buffer.discharge=net;
+            buffer.next_event=net<0?v/-net:sim::GuardSet::never;
             buffer.stage=eta;
             buffer.volume=v;
             buffer.surface=surface;
             buffer.margin=eta-low;
-            buffer.state=disturbed?sim::FoldState::Unfolded:v==0?sim::FoldState::Dormant:sim::FoldState::Steady;
+            buffer.state=stable_s<.5?sim::FoldState::Unfolded:
+                idle_s>=3.?sim::FoldState::Dormant:sim::FoldState::Steady;
             return;
         }
         eta=h;
@@ -84,9 +121,40 @@ void LakeBasin::settle() {
 
 RiverAudit TiledMacroWater::river_audit() const {
     RiverAudit r;
-    for (const auto &[key,b]:domain_->blocks) for (const auto &z:b.zones) {
-        r.segments+=bool(z.bed->river) && !z.detailed();
-        r.guarded_zones+=z.guarded!=nullptr;
+    using sim::FoldState;
+    const auto &d=*domain_;
+    const auto &model=d.time_model;
+    const bool joined=!model.local && model.report.state==FoldState::Steady;
+    std::map<int,WaterUnit> reaches;
+    for (const auto &[key,b]:d.blocks) {
+        const auto id=(uint64_t(uint32_t(key.tx))<<32)|uint32_t(key.tz);
+        WaterUnit plain{WaterUnit::Floodplain,id};
+        for (const auto &z:b.zones) {
+            r.guarded_zones+=z.guarded!=nullptr;
+            if (z.detailed()) continue;
+            auto *unit=&plain;
+            if (const auto &river=z.bed->river) {
+                ++r.segments;
+                unit=&reaches.try_emplace(river->reach,WaterUnit{WaterUnit::Reach,uint64_t(river->reach)}).first->second;
+            }
+            ++unit->count;
+            unit->volume+=z.volume;
+            if (z.listed && (z.volume>0 || z.bed->receives())) {
+                if (joined) unit->state=FoldState::Steady;
+                else if (z.awake || z.bed->receives()) unit->state=FoldState::Unfolded;
+                if (z.volume>0) unit->margin=std::min(unit->margin,z.level.stage_m-z.bed->storage.floor());
+                for (auto i:z.incident) {
+                    const auto &f=d.faces[i];
+                    unit->flow+=std::max(0.,f.a==&z?f.q:-f.q);
+                }
+            }
+        }
+        r.units.push_back(plain);
+        r.macro_state=std::max(r.macro_state,plain.state);
+    }
+    for (auto &[key,u]:reaches) {
+        if (u.flow>0) u.event=u.volume/u.flow;
+        r.units.push_back(u);
     }
     for (const auto &f:domain_->faces) if (f.bank.side) {
         ++r.bank_ports;

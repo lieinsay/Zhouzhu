@@ -27,7 +27,7 @@ void vertex() {
     NORMAL = planet_visual_normal(v_flat, NORMAL);
     TANGENT = planet_visual_normal(v_flat, TANGENT);
     BINORMAL = planet_visual_normal(v_flat, BINORMAL);
-    if (v_group.w == 0.0) VERTEX = vec3(0.0);
+    // 空槽已在打包时整面共点退化，禁止按单顶点标志移到原点。
 }
 
 void fragment() {

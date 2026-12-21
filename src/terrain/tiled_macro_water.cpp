@@ -66,6 +66,7 @@ void TiledMacroWater::Domain::connect(Block &left,Block &right,const std::vector
 
 void TiledMacroWater::Domain::load(TileKey key) {
     if (blocks.count(key)) return;
+    if (!time_model.nodes.empty() && !time_model.local) invalidate_time();
     const MacroTile &tile = cache.load(key);
     for (const int k:tile.holes()) {
         const double x=key.west()+dx*(k%n+.5),z=key.north()+dx*(k/n+.5);
@@ -437,13 +438,13 @@ double TiledMacroWater::Domain::advance(double limit) {
         guard->subcycle(dt,pool,cache.terrain(),faces,guard->edges,outlets,next,sums,local_flux,distributed);
         next.fine_current_m3=fine;
     }
-    if (patch) patch->subcycle(dt,pool,cache.terrain(),faces,interfaces,outlets,next,sums,local_flux,distributed);
+    if (patch && (!time_model.local || !local_step(dt,next,sums))) patch->subcycle(dt,pool,cache.terrain(),faces,interfaces,outlets,next,sums,local_flux,distributed);
     if (!drains.empty()) settle_drains(dt);
     if (trial && std::abs(supplied-distributed)>1.e-10*std::max(1.,supplied))
         throw std::domain_error("B1 incomplete or duplicate surface transfer");
     if (!conduits.state.active.empty()) exchange_conduits(dt,next);
     for (auto &guard:guards) restrict_guard(*guard);
-    for (auto &lake:lakes) lake.settle();
+    for (auto &lake:lakes) lake.settle(dt);
     next.macro_current_m3 = 0.0;
     double correction_now = 0.0;
     for (const auto *z : active) {
@@ -511,6 +512,7 @@ void TiledMacroWater::Domain::exchange_conduits(double dt,MacroBudget &next) {
         auto &z=owner(p);
         if (z.detailed()) {
             auto *owner_patch=z.fine?patch.get():z.guarded;
+            owner_patch->level_checked=owner_patch->still=false;
             auto &solver=*owner_patch->solver;
             auto &s=solver.cells_.at(owner_patch->index(p.x,p.z));
             const double h=s.h+volume/(dx*dx);
@@ -628,6 +630,7 @@ void TiledMacroWater::load(TileKey key) {
 MacroStep TiledMacroWater::step(double limit, const std::vector<WaterPoint> &points,
                                const std::vector<WaterRegion> &regions) {
     if (!(limit > 0.0 && std::isfinite(limit))) throw std::invalid_argument("SWE: invalid time limit");
+    if (!domain_->time_model.nodes.empty() || !points.empty() || !regions.empty()) domain_->invalidate_time();
     if (domain_->dormant && (domain_->audit.flight_m3>0 || !domain_->flight.foam.empty() || domain_->cache.terrain().overlay || !domain_->conduits.state.active.empty())) wake();
     if (domain_->dormant) {
         // 新的天然供水、外来水工或非平衡外域均要求解，绝不跳过未结算的外部收支。
@@ -655,6 +658,7 @@ MacroStep TiledMacroWater::step(double limit, const std::vector<WaterPoint> &poi
             domain_->release_guards();
             domain_->distribute_works();
         }
+        if (domain_->audit.initial_flight_m3>0) domain_->unfold_mouths();
         domain_->sources(points,regions);
         result.dt = domain_->advance(limit);
     }

@@ -40,7 +40,8 @@ void quad(WaterTriangles &m,const P &a,const P &b,const P &c,const P &d) {
 void WaterTriangles::triangle(const P &a,const P &b,const P &c) {
     const auto ab=vector(b.position)-vector(a.position),ac=vector(c.position)-vector(a.position);
     const auto area=cross(ab,ac);
-    if (area.dot(area)<=1.e-20) return;
+    const double squared=area.dot(area);
+    if (!(squared>1.e-20 && std::isfinite(squared))) return;
     points.push_back(a); points.push_back(b); points.push_back(c);
 }
 
@@ -51,7 +52,8 @@ void WaterAtlas::build(const std::vector<WaterProfile> &profiles) {
         rivers=std::max(rivers,p.reach+1);
     }
     std::vector<int> counts(rivers);
-    for (const auto &p:profiles) if (p.reach>=0)
+    const auto valid_station=[](double s) {return s>=0. && s<16.*(1<<24);};
+    for (const auto &p:profiles) if (p.reach>=0 && valid_station(p.station))
         counts[p.reach]=std::max(counts[p.reach],1+int(p.station/16.));
     int size=1+lakes+rivers;
     texels.assign((size+std::accumulate(counts.begin(),counts.end(),0)+width-1)/width*width,{});
@@ -62,14 +64,19 @@ void WaterAtlas::build(const std::vector<WaterProfile> &profiles) {
     }
     std::vector<double> areas(size);
     for (const auto &p:profiles) {
-        if (p.lake<0 && p.reach<0) continue;
+        if (p.lake<0 && (p.reach<0 || !valid_station(p.station))) continue;
         const int i=p.lake>=0 ? 1+p.lake : int(texels[1+lakes+p.reach][0])+int(p.station/16.);
         auto &t=texels[i];
         // 同一链距可跨页，逐断面按实际投影面积归约，干段留独立标志。
+        if (!p.wet || !(p.area>0.) || !std::isfinite(areas[i]+p.area) ||
+                !std::isfinite(float(p.stage)) || !std::isfinite(float(p.vx)) || !std::isfinite(float(p.vz))) {
+            if (!areas[i]) t={0,0,0,-1};
+            continue;
+        }
         const double a=p.area/(areas[i]+p.area);
         areas[i]+=p.area;
         t={float(t[0]+a*(p.stage-t[0])),float(t[1]+a*(p.vx-t[1])),
-           float(t[2]+a*(p.vz-t[2])),p.wet || t[3]>0 ? 1.f:-1.f};
+           float(t[2]+a*(p.vz-t[2])),1.f};
     }
 }
 
@@ -77,11 +84,11 @@ WaterAtlas::Texel WaterAtlas::sample(int lake,int reach,double station) const {
     if (texels.empty()) return {};
     const int lakes=int(texels[0][0]);
     if (lake>=0 && lake<lakes) return texels[1+lake];
-    if (reach<0 || reach>=int(texels[0][1])) return {};
+    if (reach<0 || reach>=int(texels[0][1]) || !std::isfinite(station)) return {};
     const auto header=texels[1+lakes+reach];
     const double u=std::max(0.,station/16.-.5);
+    if (u>=header[1]) return {};
     const int j=int(u);
-    if (j>=int(header[1])) return {};
     auto a=texels[int(header[0])+j];
     if (j+1<int(header[1])) {
         const auto b=texels[int(header[0])+j+1];
@@ -267,6 +274,7 @@ struct Run {
     std::vector<const FlightPacket *> packets;
     double begin=0,end=0,mass=0,priority=0;
     const FlightSource &source() const {return packets.front()->source;}
+    bool history() const {return begin<0. || source().natural();}
 };
 
 // q 为单宽体积流量，h 为该发射断面的液层厚度。只调制光学贡献，
@@ -385,7 +393,7 @@ std::vector<Lip> outlets(WaterRenderFrame &out,const DynamicWaterSnapshot &s,
         V direction=unit({src.velocity.x,0,src.velocity.z},{1,0,0});
         const auto face=faces.find({int(src.point.x),int(src.point.z)});
         if (face!=faces.end()) direction={double(face->second->nx),0,double(face->second->nz)};
-        else if (src.width==2. && run.begin>=0.) {
+        else if (src.width==2. && !run.history()) {
             // 断流尾段可能已不在当前出口列表，仍按发射面在 2 m 网格上的朝向展开。
             if (std::fmod(src.point.x,2.)==0. && std::abs(std::fmod(src.point.z,2.))==1.)
                 direction={std::copysign(1.,src.velocity.x),0,0};
@@ -395,7 +403,7 @@ std::vector<Lip> outlets(WaterRenderFrame &out,const DynamicWaterSnapshot &s,
         const V center=src.point-origin;
         const V bank=center-direction;
         auto &lip=lips[i];
-        lip.grid_face=run.begin>=0. && src.width==2. && (direction.x==0. || direction.z==0.);
+        lip.grid_face=!run.history() && src.width==2. && (direction.x==0. || direction.z==0.);
         const int k=cell(int(std::round(bank.x)),int(std::round(bank.z)));
         lip.attached=run.end>=s.sim_time_s-1.e-8 && k>=0 && centers[k]>=0 && src.width<=2.00001 &&
                 run.packets.front()->groups[0].volume>0;
@@ -450,7 +458,7 @@ std::vector<Lip> outlets(WaterRenderFrame &out,const DynamicWaterSnapshot &s,
 std::vector<Lip> opening_profile(const WaterRenderFrame &out,const DynamicWaterSnapshot &s,
         const DynamicWaterMesh &surface,const Run &run) {
     const auto &src=run.source();
-    if (src.shaft || run.begin>=0.) return {};
+    if (src.shaft || !run.history()) return {};
     const auto near=src.point-V{out.x,out.y,out.z};
     const auto forward=unit({src.velocity.x,0,src.velocity.z},{1,0,0});
     const V across{-forward.z,0,forward.x};
@@ -536,7 +544,7 @@ std::vector<Band> bands(const std::vector<Run> &runs,const std::vector<Lip> &lip
     std::vector<Band> result;
     // 正时间带先建。仅在相同发射时刻、同一口的真实历史段上复用在途截面。
     for (bool history:{false,true}) for (size_t i=0;i<n;++i) {
-        if (used[i] || (runs[i].begin<0.)!=history) continue;
+        if (used[i] || runs[i].history()!=history) continue;
         size_t head=i;
         while (prev[head]!=n && prev[head]!=i) head=prev[head];
         Band b;
@@ -692,7 +700,7 @@ void sheet(WaterRenderFrame &out,const Run &run,const Lip &lip,const std::vector
     // 一个历史包只有一组发射速度。在弯折湿边上也用相同的离床方向，
     // 否则两段共享同一列位置却带有不同的法线，整条折线都成为亮条。
     const V along=unit({src.velocity.x,0,src.velocity.z},{1,0,0});
-    const V across=run.begin<0. ? V{-along.z,0,along.x} : unit({tangent.x,0,tangent.z},{0,0,1});
+    const V across=run.history() ? V{-along.z,0,along.x} : unit({tangent.x,0,tangent.z},{0,0,1});
     std::array<P,2> last;
     for (size_t i=0;i<path.size();++i) {
         const auto &q=path[i];
@@ -724,7 +732,7 @@ void sheet(WaterRenderFrame &out,const Run &run,const Lip &lip,const std::vector
                 v.alpha=float(p.alpha+(v.alpha-p.alpha)*t);
                 v.k=float(p.k+(v.k-p.k)*t);
                 if (!i) v=p;
-            } else if (lip.attached || run.begin<0.) {
+            } else if (lip.attached || run.history()) {
                 if (!i && q.age<=1.e-8) {
                     v=p;v.layer=WaterLayer::Core;v.density=float(q.support);
                     if (lip.attached) out.joints.push_back({p,v});
@@ -1132,16 +1140,16 @@ std::array<uint16_t,2> oct(V n,bool tangent) {
 void WaterUpload::pack(const WaterTriangles &mesh,int capacity) {
     const int used=int(mesh.points.size());
     count=capacity>0 ? capacity*3 : used;
-    if (used>count || count>65535) throw std::length_error("water surface exceeds index capacity");
+    if (used%3 || used>count || count>65535) throw std::length_error("water surface exceeds index capacity");
     vertices.resize(size_t(count)*20);
     attributes.resize(size_t(count)*attribute_size);
-    // 固定索引槽的空闲区没有光学贡献。复用首个有效三角形的陆侧坐标，
+    // 固定索引槽的空闲区没有光学贡献。每个空三角的三个顶点都使用同一点，
     // 不把保留容量放在世界零点，也不让零长度法线进入八面体编码。
     if (count>used) {
         std::memset(attributes.data()+attribute_size*used,0,attribute_size*(count-used));
         const uint16_t up[]={32767,65535,65535,49151};
         for (int i=used;i<count;++i) {
-            const F3 pos=used ? mesh.points[i%3].position : F3{float(i%3==1),0,float(i%3==2)};
+            const F3 pos=used ? mesh.points.front().position : F3{};
             std::memcpy(vertices.data()+12*i,pos.data(),12);
             std::memcpy(vertices.data()+12*count+8*i,up,8);
         }

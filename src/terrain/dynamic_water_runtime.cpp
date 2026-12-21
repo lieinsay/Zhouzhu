@@ -17,7 +17,8 @@ namespace isl = skyisle::island;
 using Clock = std::chrono::steady_clock;
 constexpr int side = 256;
 constexpr double dx = 2.0, span = side * dx;
-constexpr double max_batch_s = WaterWorkForcing::max_batch_s, max_backlog_s = 0.5;
+// 限制一次可取消的工作量，未完成的请求完整保留在标量时间债里。
+constexpr double max_slice_s=8.;
 std::atomic<uint64_t> next_fold_instance_id{1};
 
 double ms_since(Clock::time_point start) {
@@ -53,12 +54,24 @@ void capture(DynamicWaterSnapshot &s,const TiledMacroWater &water,uint64_t gener
     s.vz_m_s.resize(count);
     s.land.resize(count);
     uint64_t active_cells = 0;
+    s.fold=water.fold_report();
+    s.fold_state=s.fold.state;
+    s.river_audit=water.river_audit();
+    auto &units=s.river_audit.units;
+    const size_t first=units.size();
+    for (int i=0;i<256;++i) units.push_back({WaterUnit::Partition,uint64_t(i),s.fold_state});
     for (size_t k=0; k<count; ++k) {
         const auto &cell = solver.cells()[k];
         s.bed_y[k] = solver.bed()[k].bed_y;
         s.land[k] = solver.bed()[k].holds_water();
         s.depth_m[k] = cell.h;
         if (cell.h > 1.e-6) ++active_cells;
+        if (cell.h>0.) {
+            auto &zone=units[first+(k/side/16)*16+k%side/16];
+            ++zone.count;
+            zone.volume+=dx*dx*solver.sections()[k].stored_depth(cell.h);
+            zone.flow+=dx*(std::abs(cell.hu)+std::abs(cell.hv));
+        }
         s.vx_m_s[k] = cell.h > 0.0 ? cell.hu/cell.h : 0.0;
         s.vz_m_s[k] = cell.h > 0.0 ? cell.hv/cell.h : 0.0;
     }
@@ -76,8 +89,33 @@ void capture(DynamicWaterSnapshot &s,const TiledMacroWater &water,uint64_t gener
     s.drain_shafts=s.macro.drain_shafts();
     s.sloped_macro_zones=s.macro.sloped_zones();
     s.flat_macro_zones=s.macro.flat_zones();
-    s.river_audit = water.river_audit();
-    s.fold_state=water.dormant()?sim::FoldState::Dormant:sim::FoldState::Unfolded;
+    for (size_t i=first;i<units.size();++i) {
+        auto &u=units[i];
+        if (s.fold_state==sim::FoldState::Steady && !u.count) u.state=sim::FoldState::Dormant;
+        u.margin=s.fold.margin;
+    }
+    std::map<std::pair<uint64_t,bool>,WaterUnit> streams;
+    for (const auto &p:s.macro.flight().packets) {
+        auto &u=streams[{p.source.id,p.source.shaft}];
+        u.type=WaterUnit::Flight;u.id=p.source.id;
+        ++u.count;u.volume+=p.water.volume_m3;
+        const auto state=p.source.folded_mouth() || p.delay_segment?sim::FoldState::Steady:sim::FoldState::Unfolded;
+        u.state=std::max(u.state,state);
+        if (p.end>=water.audit().elapsed_s-1.e-8) u.flow+=p.rate;
+        if (!p.source.folded_mouth()) for (const auto &g:p.groups) if (g.volume>0.) {
+            const double event=g.contact==ImpactKind::Air ? flight_time(g.point.y,-g.velocity.y)
+                : std::max(0.,g.arrival+p.end-p.begin-water.audit().elapsed_s);
+            u.event=std::min(u.event,event);
+        }
+        u.margin=u.event;
+    }
+    for (auto &entry:streams) units.push_back(entry.second);
+    for (const auto &shaft:s.drain_shafts) {
+        const bool wet=shaft.stock_m3>0 || shaft.flow_m3s>0;
+        units.push_back({WaterUnit::Drain,shaft.id,wet?sim::FoldState::Unfolded:sim::FoldState::Dormant,
+            uint64_t(shaft.wet_rim.size()),shaft.stock_m3,shaft.flow_m3s,shaft.head_m,
+            shaft.flow_m3s>0?shaft.stock_m3/shaft.flow_m3s:sim::GuardSet::never});
+    }
     s.transfer = water.transfer();
     s.island = water.audit();
     // 旧宿主的全岛 current 与 macro 含离窗世界库存；求解和 ZHWS 的 current 仍只计地表。
@@ -117,7 +155,7 @@ int DynamicWaterSnapshot::index_at(double x, double z) const {
 }
 
 struct DynamicWaterRuntime::FoldTelemetrySlot final : sim::IFoldProvider {
-    std::string provider_id_;
+    std::string provider_id_,prefix;
     int node_id = -1;
     int island_id = -1;
 
@@ -142,23 +180,25 @@ struct DynamicWaterRuntime::FoldTelemetrySlot final : sim::IFoldProvider {
     sim::FoldState last_l1_state = sim::FoldState::Unfolded;
     double l1_state_since_s = 0.0;
     uint64_t last_window_id = 0;
-    std::map<std::string, std::pair<sim::FoldState, double>> lake_states;
-
-    static std::vector<std::string> lake_scope_paths(const std::string &prefix, const std::vector<LakeBuffer> &basins) {
-        std::map<int, size_t> totals;
-        for (const auto &b : basins) ++totals[b.id];
-        std::map<int, size_t> seen;
-        std::vector<std::string> paths;
-        paths.reserve(basins.size());
-        for (const auto &b : basins) {
-            const size_t idx = seen[b.id]++;
-            if (totals[b.id] > 1) {
-                paths.push_back(prefix + "/l0_lake/lake_" + std::to_string(b.id) + "_" + std::to_string(idx));
-            } else {
-                paths.push_back(prefix + "/l0_lake/lake_" + std::to_string(b.id));
-            }
-        }
-        return paths;
+    using Key=std::pair<int,uint64_t>;
+    using States=std::map<Key,std::pair<sim::FoldState,double>>;
+    States states;
+    static constexpr int lake_type=5;
+    static const char *representation(int kind) {
+        constexpr const char *types[]={"RiverReach","FloodplainTile","SWEPartition","FlightStream","DrainShaft","L0_Lake"};
+        return types[kind];
+    }
+    static std::string path(const std::string &prefix,Key key) {
+        constexpr const char *paths[]={"/l0_river/reach_","/macro_grid/tile_","/l1_swe/part_","/flight/stream_","/drain/","/l0_lake/lake_"};
+        return prefix+paths[key.first]+std::to_string(key.second);
+    }
+    static sim::FoldStateReason reason(sim::FoldState state,const FoldReport &fold) {
+        using R=sim::FoldStateReason;
+        if (state==sim::FoldState::Dormant) return R::IdleZeroFlux;
+        if (state==sim::FoldState::Steady) return R::SteadyConverged;
+        if (state==sim::FoldState::Periodic) return R::PeriodicLocked;
+        if (fold.tripped) return R::GuardTripped;
+        return fold.cooldown>0?R::CooldownWaiting:R::UnconvergedTransient;
     }
 
     void clear_snapshot() {
@@ -195,73 +235,41 @@ struct DynamicWaterRuntime::FoldTelemetrySlot final : sim::IFoldProvider {
                 peak_render_prep_ms = std::max(peak_render_prep_ms, snap->render_prep_ms);
             }
 
-            const std::string prefix = "planet/g" + std::to_string(node_id) + "/i" + std::to_string(island_id) + "/water";
-            const auto basin_paths = lake_scope_paths(prefix, snap->river_audit.basins);
-            if (!state_initialized) {
-                state_initialized = true;
-                last_l1_state = snap->fold_state;
-                l1_state_since_s = snap->sim_time_s;
-                last_window_id = snap->window_id;
-                for (size_t i = 0; i < snap->river_audit.basins.size(); ++i) {
-                    lake_states[basin_paths[i]] = {snap->river_audit.basins[i].state, snap->sim_time_s};
+            if (prefix.empty()) prefix="planet/g"+std::to_string(node_id)+"/i"+std::to_string(island_id)+"/water";
+            const bool moved=state_initialized && snap->window_id && snap->window_id!=last_window_id;
+            const auto event=[&](const std::string &scope,const char *repr,sim::FoldState old,sim::FoldState state,
+                                 const char *guard) {
+                sim::FoldTransitionEvent ev;
+                ev.sim_time_s=snap->sim_time_s;
+                ev.scope_path=scope;
+                ev.system="water";
+                ev.from_state=old;ev.to_state=state;
+                ev.from_repr=ev.to_repr=repr;
+                ev.reason=moved?sim::FoldStateReason::ForcedFineNearPlayer:reason(state,snap->fold);
+                ev.guard_name=guard;
+                ev.transition_us=snap->fold_transition_ms*1000.;
+                ev.mass_residual_m3=snap->island.residual_m3();
+                pending_events.push_back(std::move(ev));
+            };
+            if (moved) states.clear();
+            const auto update=[&](Key key,sim::FoldState state,const char *guard) {
+                auto [it,added]=states.try_emplace(key,state,snap->sim_time_s);
+                if (!added && it->second.first!=state) {
+                    event(path(prefix,key),representation(key.first),it->second.first,state,guard);
+                    it->second={state,snap->sim_time_s};
                 }
-            } else {
-                const bool state_changed = snap->fold_state != last_l1_state;
-                const bool window_changed = snap->window_id != 0 && snap->window_id != last_window_id;
-                if (state_changed || window_changed) {
-                    sim::FoldTransitionEvent ev;
-                    ev.sim_time_s = snap->sim_time_s;
-                    ev.scope_path = prefix + "/l1_swe/win";
-                    ev.system = "water";
-                    ev.from_state = last_l1_state;
-                    ev.to_state = snap->fold_state;
-                    ev.from_repr = "L1_SWE2D";
-                    ev.to_repr = "L1_SWE2D";
-                    if (snap->fold_state == sim::FoldState::Dormant) {
-                        ev.reason = sim::FoldStateReason::SteadyConverged;
-                    } else if (window_changed) {
-                        ev.reason = sim::FoldStateReason::ForcedFineNearPlayer;
-                        ev.guard_name = "window_relocate";
-                    } else if (snap->source_count > 0 || snap->dam_count > 0) {
-                        ev.reason = sim::FoldStateReason::PlayerEditing;
-                        ev.guard_name = "water_works";
-                    } else {
-                        ev.reason = sim::FoldStateReason::GuardTripped;
-                        ev.guard_name = "wake";
-                    }
-                    ev.transition_us = snap->fold_transition_ms * 1000.0;
-                    ev.mass_residual_m3 = snap->migration_error_m3;
-                    pending_events.push_back(std::move(ev));
-                    if (state_changed) {
-                        last_l1_state = snap->fold_state;
-                        l1_state_since_s = snap->sim_time_s;
-                    }
-                    last_window_id = snap->window_id;
-                }
-
-                for (size_t i = 0; i < snap->river_audit.basins.size(); ++i) {
-                    const auto &basin = snap->river_audit.basins[i];
-                    const auto &path = basin_paths[i];
-                    auto it = lake_states.find(path);
-                    if (it == lake_states.end()) {
-                        lake_states[path] = {basin.state, snap->sim_time_s};
-                    } else if (it->second.first != basin.state) {
-                        sim::FoldTransitionEvent ev;
-                        ev.sim_time_s = snap->sim_time_s;
-                        ev.scope_path = path;
-                        ev.system = "water";
-                        ev.from_state = it->second.first;
-                        ev.to_state = basin.state;
-                        ev.from_repr = "L0_Lake";
-                        ev.to_repr = "L0_Lake";
-                        ev.reason = basin.state == sim::FoldState::Unfolded
-                            ? sim::FoldStateReason::GuardTripped
-                            : sim::FoldStateReason::SteadyConverged;
-                        ev.guard_name = "head_margin";
-                        pending_events.push_back(std::move(ev));
-                        it->second = {basin.state, snap->sim_time_s};
-                    }
-                }
+            };
+            if (snap->macro.state && !snap->waiting_for_tiles) {
+                for (const auto &u:snap->river_audit.units) update({u.type,u.id},u.state,
+                    u.type==WaterUnit::Flight?"exit_flux":u.type==WaterUnit::Drain?"submergence":"field_guard");
+                for (const auto &b:snap->river_audit.basins) update({lake_type,b.key},b.state,"head_margin");
+                if (state_initialized && (moved || last_l1_state!=snap->fold_state))
+                    event(prefix+"/l1_swe/win","L1_SWE2D",last_l1_state,snap->fold_state,
+                        moved?"window_relocate":snap->fold.guards.tightest());
+                if (!state_initialized || moved || last_l1_state!=snap->fold_state) l1_state_since_s=snap->sim_time_s;
+                last_l1_state=snap->fold_state;
+                last_window_id=snap->window_id;
+                state_initialized=true;
             }
         }
         if (target_registry) {
@@ -280,7 +288,7 @@ struct DynamicWaterRuntime::FoldTelemetrySlot final : sim::IFoldProvider {
         double ema_phys = 0.0, ema_fold = 0.0, ema_cap = 0.0, ema_prep = 0.0;
         double pk_phys = 0.0, pk_fold = 0.0, pk_cap = 0.0, pk_prep = 0.0;
         double l1_since = 0.0;
-        std::map<std::string, std::pair<sim::FoldState, double>> lakes_copy;
+        States history;
         {
             std::lock_guard<std::mutex> lock(mutex);
             snap = latest;
@@ -293,7 +301,7 @@ struct DynamicWaterRuntime::FoldTelemetrySlot final : sim::IFoldProvider {
             pk_cap = peak_capture_ms;
             pk_prep = peak_render_prep_ms;
             l1_since = l1_state_since_s;
-            lakes_copy = lake_states;
+            history=states;
         }
         if (!snap) return out;
 
@@ -305,6 +313,7 @@ struct DynamicWaterRuntime::FoldTelemetrySlot final : sim::IFoldProvider {
         out.clock.paused = !(snap->target_rate > 0.0);
         out.clock.waiting_for_tiles = snap->waiting_for_tiles;
         out.clock.scheduler_backlog_capped = snap->backlog_capped;
+        out.clock.asynchronous_render=true;
 
         out.has_timing = true;
         out.timing.physics_solve_ms = ema_phys;
@@ -316,32 +325,31 @@ struct DynamicWaterRuntime::FoldTelemetrySlot final : sim::IFoldProvider {
         out.timing.snapshot_sync_peak_ms = pk_cap;
         out.timing.render_prep_peak_ms = pk_prep;
 
-        const std::string prefix = "planet/g" + std::to_string(node_id) + "/i" + std::to_string(island_id) + "/water";
+
 
         // 1. L1 2D SWE Window
-        {
+        if (snap->grid.columns>0) {
             sim::FoldUnitRecord u;
             u.scope_path = prefix + "/l1_swe/win";
             u.system = "water";
             u.representation = "L1_SWE2D";
-            u.fold_layer = snap->steady_dormant ? sim::FoldLayer::Bounded : sim::FoldLayer::None;
-            u.fold_state = snap->fold_state;
-            if (snap->fold_state == sim::FoldState::Dormant) {
-                u.state_reason = snap->active_fine_cells == 0
-                    ? sim::FoldStateReason::IdleZeroFlux
-                    : sim::FoldStateReason::SteadyConverged;
-            } else if (snap->waiting_for_tiles) {
-                u.state_reason = sim::FoldStateReason::BudgetThrottled;
-                u.reason_detail = "waiting_for_tiles";
-            } else if (snap->source_count > 0 || snap->dam_count > 0) {
-                u.state_reason = sim::FoldStateReason::PlayerEditing;
-                u.reason_detail = "water_works";
-            } else if (snap->steady_cache_enabled && !snap->steady_dormant) {
-                u.state_reason = sim::FoldStateReason::UnconvergedTransient;
-                u.reason_detail = "steady_cache_awake";
-            } else {
-                u.state_reason = sim::FoldStateReason::ForcedFineNearPlayer;
-            }
+            u.fold_state=snap->fold_state;
+            u.fold_layer=u.fold_state==sim::FoldState::Unfolded?sim::FoldLayer::None:
+                u.fold_state==sim::FoldState::Dormant?sim::FoldLayer::Exact:sim::FoldLayer::Bounded;
+            u.state_reason=reason(u.fold_state,snap->fold);
+            if (snap->waiting_for_tiles || (snap->pending_s>snap->target_rate*.1 && u.fold_state==sim::FoldState::Unfolded))
+                u.state_reason=sim::FoldStateReason::BudgetThrottled;
+            else if (snap->works_revision && !snap->last_step_ms) u.state_reason=sim::FoldStateReason::PlayerEditing;
+            u.tightest_guard=snap->fold.guards.tightest();
+            u.guard_margin=snap->fold.margin;
+            u.cooldown_remaining_s=snap->fold.cooldown;
+            u.next_event_s=snap->sim_time_s+snap->fold.guards.span(sim::GuardSet::never);
+            u.guards.push_back({u.tightest_guard,u.guard_margin,snap->fold.tripped});
+            u.metrics.emplace_back("pending_s",snap->pending_s);
+            u.metrics.emplace_back("jumps",double(snap->fold.jumps));
+            u.metrics.emplace_back("cycles",double(snap->fold.cycles));
+            u.metrics.emplace_back("stage_residual",snap->fold.stage_error);
+            u.metrics.emplace_back("flux_residual",snap->fold.flux_error);
             u.state_age_s = std::max(0.0, snap->sim_time_s - l1_since);
             u.cpu_us_ema = snap->steady_dormant ? 0.0 : ema_phys * 1000.0;
             u.substeps_last_frame = snap->fine_substeps_last_step;
@@ -362,23 +370,21 @@ struct DynamicWaterRuntime::FoldTelemetrySlot final : sim::IFoldProvider {
         // 2. L0 Lake Basins (Decoupling Buffers)
         {
             const auto &basins = snap->river_audit.basins;
-            const auto basin_paths = lake_scope_paths(prefix, basins);
-            const size_t direct_limit = basins.size() <= 16 ? basins.size() : 12;
-            for (size_t i = 0; i < direct_limit; ++i) {
-                const auto &b = basins[i];
+            for (const auto &b:basins) {
                 sim::FoldUnitRecord u;
-                u.scope_path = basin_paths[i];
-                u.system = "water";
-                u.representation = "L0_Lake";
-                u.fold_layer = sim::FoldLayer::Bounded;
-                u.fold_state = b.state;
-                u.state_reason = b.state == sim::FoldState::Dormant
-                    ? sim::FoldStateReason::IdleZeroFlux
-                    : (b.state == sim::FoldState::Steady
-                        ? sim::FoldStateReason::SteadyConverged
-                        : sim::FoldStateReason::ForcedFineNearPlayer);
-                const auto lit = lakes_copy.find(u.scope_path);
-                if (lit != lakes_copy.end()) u.state_age_s = std::max(0.0, snap->sim_time_s - lit->second.second);
+                const Key key{lake_type,b.key};
+                u.scope_path=path(prefix,key);
+                u.system="water";
+                u.representation="L0_Lake";
+                u.fold_layer=sim::FoldLayer::Bounded;
+                u.fold_state=b.state;
+                u.state_reason=reason(b.state,snap->fold);
+                const auto it=history.find(key);
+                if (it!=history.end()) u.state_age_s=std::max(0.,snap->sim_time_s-it->second.second);
+                u.next_event_s=snap->sim_time_s+b.next_event;
+                u.cooldown_remaining_s=b.cooldown;
+                u.metrics.emplace_back("lake_id",b.id);
+                u.metrics.emplace_back("net_m3s",b.discharge);
                 u.is_decoupling_buffer = true;
                 u.tightest_guard = "head_margin";
                 u.guard_margin = b.margin;
@@ -389,40 +395,32 @@ struct DynamicWaterRuntime::FoldTelemetrySlot final : sim::IFoldProvider {
                 u.metrics.emplace_back("surface_m2", b.surface);
                 out.units.push_back(std::move(u));
             }
-            if (basins.size() > direct_limit) {
-                sim::FoldUnitRecord agg;
-                agg.scope_path = prefix + "/l0_lake/other_bucket";
-                agg.system = "water";
-                agg.representation = "L0_Lake";
-                agg.is_aggregate = true;
-                agg.aggregated_count = basins.size() - direct_limit;
-                agg.fold_layer = sim::FoldLayer::Bounded;
-                sim::FoldState bucket_state = sim::FoldState::Dormant;
-                double total_vol = 0.0;
-                double min_margin = std::numeric_limits<double>::infinity();
-                uint64_t wet_basins = 0;
-                for (size_t i = direct_limit; i < basins.size(); ++i) {
-                    const auto &b = basins[i];
-                    total_vol += b.volume;
-                    if (b.volume > 0.0) ++wet_basins;
-                    min_margin = std::min(min_margin, b.margin);
-                    if (static_cast<uint8_t>(b.state) > static_cast<uint8_t>(bucket_state)) {
-                        bucket_state = b.state;
-                    }
-                }
-                agg.fold_state = bucket_state;
-                agg.state_reason = bucket_state == sim::FoldState::Steady
-                    ? sim::FoldStateReason::SteadyConverged
-                    : (bucket_state == sim::FoldState::Dormant
-                        ? sim::FoldStateReason::IdleZeroFlux
-                        : sim::FoldStateReason::FarDistanceFolded);
-                agg.is_decoupling_buffer = true;
-                agg.tightest_guard = "head_margin";
-                agg.guard_margin = min_margin;
-                agg.active_elements = wet_basins;
-                agg.metrics.emplace_back("volume_m3", total_vol);
-                out.units.push_back(std::move(agg));
-            }
+        }
+
+        sim::FoldState rivers=sim::FoldState::Dormant,streams=sim::FoldState::Dormant;
+        for (const auto &data:snap->river_audit.units) {
+            sim::FoldUnitRecord u;
+            const Key key{data.type,data.id};
+            u.scope_path=path(prefix,key);
+            u.system="water";
+            u.representation=representation(data.type);
+            u.fold_state=data.state;
+            u.fold_layer=u.fold_state==sim::FoldState::Unfolded?sim::FoldLayer::None:
+                u.fold_state==sim::FoldState::Dormant?sim::FoldLayer::Exact:sim::FoldLayer::Bounded;
+            u.state_reason=reason(data.state,snap->fold);
+            if (data.type==WaterUnit::Reach) rivers=std::max(rivers,data.state);
+            if (data.type==WaterUnit::Flight || data.type==WaterUnit::Drain)
+                streams=std::max(streams,data.state);
+            u.tightest_guard=data.type==WaterUnit::Flight?"collision":data.type==WaterUnit::Drain?"submergence":
+                data.type==WaterUnit::Reach?"dryout":"field_guard";
+            u.guard_margin=data.margin;
+            u.next_event_s=snap->sim_time_s+data.event;
+            u.cooldown_remaining_s=data.state==sim::FoldState::Unfolded?snap->fold.cooldown:0.;
+            u.active_elements=data.count;
+            u.metrics.emplace_back("volume_m3",data.volume);
+            u.metrics.emplace_back("flow_m3s",data.flow);
+            if (auto it=history.find(key);it!=history.end()) u.state_age_s=std::max(0.,snap->sim_time_s-it->second.second);
+            out.units.push_back(std::move(u));
         }
 
         // 3. L0 1D Saint-Venant River Network
@@ -434,10 +432,8 @@ struct DynamicWaterRuntime::FoldTelemetrySlot final : sim::IFoldProvider {
             u.is_aggregate = true;
             u.aggregated_count = std::max<uint64_t>(1, snap->river_audit.segments);
             u.fold_layer = sim::FoldLayer::Bounded;
-            u.fold_state = snap->steady_dormant ? sim::FoldState::Dormant : sim::FoldState::Unfolded;
-            u.state_reason = snap->steady_dormant
-                ? sim::FoldStateReason::SteadyConverged
-                : sim::FoldStateReason::ForcedFineNearPlayer;
+            u.fold_state=rivers;
+            u.state_reason=reason(rivers,snap->fold);
             u.state_age_s = std::max(0.0, snap->sim_time_s - l1_since);
             u.active_elements = snap->river_audit.segments;
             u.metrics.emplace_back("segments", double(snap->river_audit.segments));
@@ -450,27 +446,24 @@ struct DynamicWaterRuntime::FoldTelemetrySlot final : sim::IFoldProvider {
 
         // 4. 3D In-Flight Free Water & Vertical Drains
         {
-            const auto &flight = snap->macro.state ? snap->macro.flight() : FlightWater{};
-            const uint64_t active_flight =
-                flight.packets.size() + flight.columns.size() + snap->drain_shafts.size();
-            const bool dormant_flight = active_flight == 0 && snap->flight_m3 <= 0.0;
+            const auto &flight=snap->macro.flight();
+            const auto active_flight=flight.packets.size()+flight.columns.size();
             sim::FoldUnitRecord u;
-            u.scope_path = prefix + "/flight/bundle";
-            u.system = "water";
-            u.representation = "Flight3D";
-            u.is_aggregate = true;
-            u.aggregated_count = std::max<uint64_t>(1, active_flight);
-            u.fold_layer = dormant_flight ? sim::FoldLayer::Exact : sim::FoldLayer::None;
-            u.fold_state = dormant_flight ? sim::FoldState::Dormant : sim::FoldState::Unfolded;
-            u.state_reason = dormant_flight
-                ? sim::FoldStateReason::IdleZeroFlux
-                : sim::FoldStateReason::ForcedFineNearPlayer;
+            u.scope_path=prefix+"/flight/bundle";
+            u.system="water";
+            u.representation="Flight3D";
+            u.is_aggregate=true;
+            u.aggregated_count=std::max<uint64_t>(1,active_flight);
+            u.fold_layer=streams==sim::FoldState::Dormant?sim::FoldLayer::Exact:sim::FoldLayer::Bounded;
+            u.fold_state=streams;
+            u.state_reason=reason(streams,snap->fold);
+            u.metrics.emplace_back("remote_through_m3",snap->island.remote_through_m3);
             u.active_elements = active_flight;
             u.metrics.emplace_back("flight_m3", snap->flight_m3);
             u.metrics.emplace_back("packets", double(flight.packets.size()));
             u.metrics.emplace_back("vertical_columns", double(flight.columns.size()));
             u.metrics.emplace_back("drain_shafts", double(snap->drain_shafts.size()));
-            u.metrics.emplace_back("waterfalls", double(snap->waterfalls.falls.size()));
+            u.metrics.emplace_back("waterfalls", double(std::count_if(snap->river_audit.units.begin(),snap->river_audit.units.end(),[](const auto &a){return a.type==WaterUnit::Flight;})));
             out.units.push_back(std::move(u));
         }
 
@@ -483,10 +476,9 @@ struct DynamicWaterRuntime::FoldTelemetrySlot final : sim::IFoldProvider {
             u.is_aggregate = true;
             u.aggregated_count = std::max<uint64_t>(1, snap->macro_tiles_loaded);
             u.fold_layer = sim::FoldLayer::Bounded;
-            u.fold_state = snap->steady_dormant ? sim::FoldState::Dormant : sim::FoldState::Unfolded;
-            u.state_reason = snap->waiting_for_tiles
-                ? sim::FoldStateReason::BudgetThrottled
-                : (snap->steady_dormant ? sim::FoldStateReason::SteadyConverged : sim::FoldStateReason::FarDistanceFolded);
+            u.fold_state=snap->river_audit.macro_state;
+            u.state_reason=snap->waiting_for_tiles?sim::FoldStateReason::BudgetThrottled:reason(u.fold_state,snap->fold);
+            u.metrics.emplace_back("catchup_jumps",double(snap->island.catchup_jumps));
             if (snap->waiting_for_tiles) u.reason_detail = "waiting_for_tiles";
             u.state_age_s = std::max(0.0, snap->sim_time_s - l1_since);
             u.active_elements = snap->sloped_macro_zones + snap->flat_macro_zones;
@@ -530,7 +522,36 @@ DynamicWaterRuntime::DynamicWaterRuntime(std::shared_ptr<const IslandBodySnapsho
     fold_slot_->provider_id_ = "water:g" + std::to_string(id.node) + ":i" + std::to_string(id.island) + "#" +
                               std::to_string(next_fold_instance_id.fetch_add(1, std::memory_order_relaxed));
     bind_fold_registry(&sim::FoldRegistry::global());
-    worker_ = std::thread(&DynamicWaterRuntime::run,this);
+    renderer_=std::thread(&DynamicWaterRuntime::render_loop,this);
+    try { worker_=std::thread(&DynamicWaterRuntime::run,this); }
+    catch (...) { stop(); throw; }
+}
+
+std::shared_ptr<const sim::IFoldProvider> DynamicWaterRuntime::observe_domain(
+        const TiledMacroWater &water,int node,int island) {
+    auto slot=std::make_shared<FoldTelemetrySlot>();
+    slot->provider_id_="water:frame:"+std::to_string(next_fold_instance_id.fetch_add(1,std::memory_order_relaxed));
+    slot->node_id=node;
+    slot->island_id=island;
+    auto s=std::make_shared<DynamicWaterSnapshot>();
+    if (water.fine()) {
+        const auto works=water.snapshot().works();
+        capture(*s,water,1,0.,*works,water.natural_bed());
+    } else {
+        s->macro=water.snapshot();
+        s->island=water.audit();
+        s->flight_m3=s->island.flight_m3;
+        s->macro_tiles_loaded=water.loaded().size();
+        s->drain_shafts=s->macro.drain_shafts();
+        s->river_audit=water.river_audit();
+        s->fold=water.fold_report();
+        s->fold_state=s->fold.state;
+        s->river_audit.macro_state=s->fold_state;
+    }
+    s->revision=water.audit().steps+1;
+    s->sim_time_s=water.audit().elapsed_s;
+    slot->publish(s);
+    return slot;
 }
 
 void DynamicWaterRuntime::bind_fold_registry(sim::FoldRegistry *registry) {
@@ -554,7 +575,8 @@ DynamicWaterRuntime::~DynamicWaterRuntime() { stop(); }
 void DynamicWaterRuntime::cancel_pending() {
     ++epoch_;
     rate_changed_ = Clock::now();
-    pending_s_ = sync_until_ = 0.0;
+    // 改速/暂停只是打断在算的试步，已投递的物理秒仍留在队列。
+    sync_until_=0.;
     changed_.notify_all();
 }
 
@@ -766,10 +788,14 @@ void DynamicWaterRuntime::request_advance_wall_dt(double wall_dt_s) {
     if (!(wall_dt_s > 0.0 && std::isfinite(wall_dt_s))) return;
     std::lock_guard<std::mutex> lock(control_);
     if (stopping_ || failed_ || paused_ || !rate_ || !ready_ || ready_ != requested_ || sync_until_) return;
-    const double requested_backlog = pending_s_ + std::min(wall_dt_s,0.25)*rate_;
-    if (requested_backlog >= max_backlog_s - 1.e-9) backlog_capped_ = true;
-    pending_s_ = std::min(max_backlog_s, requested_backlog);
+    const double requested_backlog = pending_s_ + wall_dt_s*rate_;
+    if (!std::isfinite(requested_backlog)) return;
+    pending_s_=requested_backlog;
     changed_.notify_one();
+}
+
+DynamicWaterRuntime::Snapshot DynamicWaterRuntime::poll_physics() const {
+    return std::atomic_load_explicit(&solved_,std::memory_order_acquire);
 }
 
 DynamicWaterRuntime::Snapshot DynamicWaterRuntime::poll_snapshot() const {
@@ -790,6 +816,11 @@ DynamicWaterRuntime::Snapshot DynamicWaterRuntime::advance_sync_for_test(double 
         changed_.notify_all();
         changed_.wait(lock,[&] { return stopping_ || failed_ || epoch != epoch_ || !sync_until_; });
     }
+    const auto solved=poll_physics();
+    if (solved && (solved->target_rate==0 || (!paused_ && rate_))) changed_.wait(lock,[&] {
+        const auto ready=poll_snapshot();
+        return stopping_ || failed_ || epoch!=epoch_ || (ready && ready->revision>=solved->revision);
+    });
     return poll_snapshot();
 }
 
@@ -800,7 +831,9 @@ void DynamicWaterRuntime::stop() {
         stopping_ = true;
         cancel_pending();
     }
+    render_ready_.notify_all();
     if (worker_.joinable()) worker_.join();
+    if (renderer_.joinable()) renderer_.join();
     fold_registration_.reset();
     if (fold_slot_) fold_slot_->clear_snapshot();
 }
@@ -818,7 +851,11 @@ DynamicWaterRuntime::Snapshot DynamicWaterRuntime::replace_bed(std::shared_ptr<c
     changed_tiles_=std::move(changed);
     edit_from_=std::move(accepted);
     cancel_pending();
-    changed_.wait(lock,[&]{return !pending_bed_ || failed_ || stopping_;});
+    changed_.wait(lock,[&]{
+        const auto frame=poll_snapshot();
+        return failed_ || stopping_ || (!pending_bed_ && (!work_error_.empty() ||
+            (frame && frame->revision==poll_physics()->revision)));
+    });
     return stopping_ || failed_ || !work_error_.empty() ? Snapshot{} : poll_snapshot();
 }
 
@@ -834,6 +871,7 @@ void DynamicWaterRuntime::run() try {
     auto terrain=MacroTerrain::island(opening_,input_,version_,calendar_);
     WaterfallFlow natural_falls;
     natural_falls.add_island(*opening_);
+    std::shared_ptr<const std::vector<DynamicBedSample>> render_bed;
     auto active=std::make_unique<TiledMacroWater>(terrain,pool,macro_budget);
     SteadyWaterCache cache(192ull<<20);
     bool reference=false;
@@ -849,10 +887,10 @@ void DynamicWaterRuntime::run() try {
     for (;;) {
         std::unique_lock<std::mutex> lock(control_);
         changed_.wait(lock,[&] {
-            return stopping_ || pending_bed_ || requested_ != ready_ || applied_ != works_->revision || steady_command_!=steady_applied_ ||
-                (ready_ && !paused_ && rate_ > 0.0 && (pending_s_ >= 1.e-8 || sync_until_ > sim_time_));
+            return stopping_ || failed_ || pending_bed_ || requested_ != ready_ || applied_ != works_->revision || steady_command_!=steady_applied_ ||
+                (ready_ && !command_frame_ && !paused_ && rate_ > 0.0 && (pending_s_ >= 1.e-8 || sync_until_ > sim_time_));
         });
-        if (stopping_) return;
+        if (stopping_ || failed_) return;
         const uint64_t epoch = epoch_, generation = requested_;
         const bool relocating = ready_ != generation;
         const auto pending=pending_bed_;
@@ -868,7 +906,7 @@ void DynamicWaterRuntime::run() try {
         const bool editing = !relocating && applied_ != works->revision;
         const auto from = relocating ? relocate_from_ : edit_from_;
         const double west = west_, north = north_;
-        const double limit = std::min(max_batch_s,sync_until_ ? sync_until_-sim_time_ : pending_s_);
+        const double limit = std::min(max_slice_s,sync_until_ ? sync_until_-sim_time_ : pending_s_);
         lock.unlock();
 
         std::unique_ptr<TiledMacroWater> prepared;
@@ -950,15 +988,29 @@ void DynamicWaterRuntime::run() try {
         }
         else if (!editing && !pending) {
             const auto t_solve = Clock::now();
-            step = water.step(limit);
-            physics_solve_ms = ms_since(t_solve);
+            const double origin=water.audit().elapsed_s;
+            const auto initial_state=water.fold_report().state;
+            do {
+                const double remaining=limit-(water.audit().elapsed_s-origin);
+                if (!(origin+limit>water.audit().elapsed_s && remaining>0.)) break;
+                auto part=water.advance_time(remaining);
+                if (part.waiting_for_tiles) {
+                    if (!step.dt) step=std::move(part);
+                    break;
+                }
+                step.dt=water.audit().elapsed_s-origin;
+                const auto report=water.fold_report();
+                fold_transition_ms+=report.transition_ms;
+                if (report.state!=initial_state || report.tripped || ms_since(t_solve)>=6.) break;
+            } while (step.dt<limit);
+            physics_solve_ms=std::max(0.,ms_since(t_solve)-fold_transition_ms);
         }
         if (step.waiting_for_tiles) {
             // 发布状态而不更改已接收的图像、版本或时间。停钟、编辑、移窗可随时打断等待。
             auto previous = poll_snapshot();
             if (!previous || !previous->waiting_for_tiles || previous->missing_tile_count != step.missing.size() ||
                     previous->macro_cache_bytes != water.cache().stats().resident_bytes) {
-                auto status = last ? std::make_shared<DynamicWaterSnapshot>(*last) :
+                auto status = previous ? std::make_shared<DynamicWaterSnapshot>(*previous) :
                                      std::make_shared<DynamicWaterSnapshot>();
                 status->island_node_id = identity.node;
                 status->island_id = identity.island;
@@ -973,6 +1025,7 @@ void DynamicWaterRuntime::run() try {
                 if (epoch_ == epoch) {
                     const Snapshot published_status(status);
                     std::atomic_store_explicit(&published_,published_status,std::memory_order_release);
+                    std::atomic_store_explicit(&solved_,published_status,std::memory_order_release);
                     if (fold_slot_) fold_slot_->publish(published_status);
                 }
             } else lock.lock();
@@ -983,7 +1036,7 @@ void DynamicWaterRuntime::run() try {
         if (relocating) {
             const auto t_fold = Clock::now();
             if (!resume && !warm) water.activate(west,north);
-            if (!resume && !warm && !last) water.prime_falls(natural_falls);
+            if (!resume && (!last || warm)) water.prime_falls(natural_falls);
             natural=water.natural_bed();
             start = water.audit().elapsed_s;
             fold_transition_ms += ms_since(t_fold);
@@ -1008,30 +1061,9 @@ void DynamicWaterRuntime::run() try {
         capture(*buffer,water,generation,start,*works,natural);
         buffer->island_node_id = identity.node;
         buffer->island_id = identity.island;
-        // 只把已接受的光学记忆接给同态读档。ZHWS 的分区归并再展开存在双精度舍入。
-        // 跨时刻、离岛补算、新进程或水柱不同的读档一律由恢复水场重新初始化。
-        const auto &prior=from ? from : last;
-        // 复用同一已接受宏步的崖口条带。驳回试帧时流量平滑和新溢口计时也随之丢弃。
-        // 缓冲的 sim_time_s 在发布时才更新，可能仍是上次使用它的时刻。
-        buffer->waterfalls=prior && prior->revision && !prior->waiting_for_tiles && !resume && prior->sim_time_s<=a.elapsed_s ?
-                prior->waterfalls : natural_falls;
-        if (pending) buffer->waterfalls.retain_outlets(buffer->macro.rim_outlets());
-        buffer->waterfalls.update(opening_->island,buffer->macro.rim_outlets(),a.elapsed_s,buffer.get(),opening_->body.get());
-        buffer->waterfalls.track_flight(opening_->island,buffer->macro.flight(),a.elapsed_s);
-        const bool inherit=prior && !pending && (!resume || (prior->bed_y==buffer->bed_y && prior->land==buffer->land &&
-            std::equal(prior->depth_m.begin(),prior->depth_m.end(),buffer->depth_m.begin(),buffer->depth_m.end(),
-                       [](double before,double after){return std::abs(before-after)<=1.e-12;})));
-        buffer->shore.update(*buffer,inherit ? &prior->shore : nullptr,step.dt,water.fine()->bed());
-        const double snapshot_capture_ms = ms_since(t_capture);
-        double render_prep_ms = 0.0;
-        if (prepare_render_) {
-            const auto t_render = Clock::now();
-            buffer->revision=revision+1;
-            buffer->sim_time_s=a.elapsed_s;
-            buffer->calendar_day=opening_->calendar_day+a.elapsed_s/input_->day_seconds;
-            buffer->render=prepare_render_(*buffer,prior ? prior->render.get() : nullptr);
-            render_prep_ms = ms_since(t_render);
-        }
+        if (!render_bed || relocating || pending || editing)
+            render_bed=std::make_shared<const std::vector<DynamicBedSample>>(water.fine()->bed());
+        const double snapshot_capture_ms=ms_since(t_capture);
         lock.lock();
         if (stopping_) return;
         if (requested_!=generation || works_!=requested_works || (step.dt>0.0 && epoch_!=epoch)) {
@@ -1082,7 +1114,6 @@ void DynamicWaterRuntime::run() try {
         }
         if (step.dt>0.0 && !sync_until_) {
             pending_s_ = std::max(0.0,pending_s_-step.dt);
-            if (pending_s_ < max_backlog_s * 0.5) backlog_capped_ = false;
         }
         const uint64_t substeps = (relocating || pending || resume || f.steps < prev_fine_steps)
             ? f.steps : (f.steps - prev_fine_steps);
@@ -1091,7 +1122,8 @@ void DynamicWaterRuntime::run() try {
         buffer->physics_solve_ms = physics_solve_ms;
         buffer->fold_transition_ms = fold_transition_ms;
         buffer->snapshot_capture_ms = snapshot_capture_ms;
-        buffer->render_prep_ms = render_prep_ms;
+        buffer->render_prep_ms = render_ms_;
+        buffer->pending_s=pending_s_;
         buffer->backlog_capped = backlog_capped_;
         total_ms += step_ms;
         buffer->coupled_total_ms = total_ms;
@@ -1102,21 +1134,67 @@ void DynamicWaterRuntime::run() try {
         buffer->calendar_day = opening_->calendar_day+sim_time_/input_->day_seconds;
         buffer->target_rate = paused_ ? 0.0 : rate_;
         last = buffer;
-        std::atomic_store_explicit(&published_,last,std::memory_order_release);
+        std::atomic_store_explicit(&solved_,last,std::memory_order_release);
+        // 单槽覆盖，绘制工作只读不可变帧。换床、移窗及重载用宿主接受帧接续光学记忆。
+        render_job_={last,from,render_bed,epoch_,bool(pending),bool(resume),step.dt>0};
+        // 仅首帧、编辑与换窗是交接点，保证命令的同刻帧不会被随后的连续步覆盖。
+        if (!step.dt) command_frame_=last->revision;
         if (sync_until_ && sim_time_ >= sync_until_) sync_until_ = 0.0;
         lock.unlock();
         if (fold_slot_) fold_slot_->publish(last);
+        render_ready_.notify_one();
         changed_.notify_all();
     }
-} catch (const std::exception &e) {
+} catch (const std::exception &e) { fail(e.what()); }
+
+void DynamicWaterRuntime::render_loop() try {
+    WaterfallFlow natural;
+    natural.add_island(*opening_);
+    Snapshot displayed;
+    for (;;) {
+        std::unique_lock<std::mutex> lock(control_);
+        render_ready_.wait(lock,[&]{return stopping_ || failed_ || render_job_.frame;});
+        if (stopping_ || failed_) return;
+        auto job=std::move(render_job_);
+        lock.unlock();
+        const auto start=Clock::now();
+        const auto &prior=job.inherit?job.inherit:displayed;
+        auto s=std::make_shared<DynamicWaterSnapshot>(*job.frame);
+        const bool related=prior && prior->revision && prior->sim_time_s<=s->sim_time_s;
+        s->waterfalls=related && !job.resume?prior->waterfalls:natural;
+        if (job.replace_bed) s->waterfalls.retain_outlets(s->macro.rim_outlets());
+        s->waterfalls.update(opening_->island,s->macro.rim_outlets(),s->sim_time_s,s.get(),opening_->body.get());
+        s->waterfalls.track_flight(opening_->island,s->macro.flight(),s->sim_time_s);
+        const bool inherit=related && !job.replace_bed && (!job.resume ||
+            (prior->bed_y==s->bed_y && prior->land==s->land &&
+             std::equal(prior->depth_m.begin(),prior->depth_m.end(),s->depth_m.begin(),s->depth_m.end(),
+                         [](double a,double b){return std::abs(a-b)<=1.e-12;})));
+        s->shore.update(*s,inherit?&prior->shore:nullptr,inherit?s->sim_time_s-prior->sim_time_s:0.,*job.bed);
+        if (prepare_render_) s->render=prepare_render_(*s,related?prior->render.get():nullptr);
+        s->render_prep_ms=ms_since(start);
+        lock.lock();
+        if (stopping_ || failed_) return;
+        if (requested_!=s->window_id || s->works_revision!=works_->revision ||
+                (job.advance && epoch_!=job.epoch)) continue;
+        render_ms_=s->render_prep_ms;
+        displayed=s;
+        if (command_frame_==s->revision) command_frame_=0;
+        std::atomic_store_explicit(&published_,displayed,std::memory_order_release);
+        changed_.notify_all();
+    }
+} catch (const std::exception &e) { fail(e.what()); }
+
+void DynamicWaterRuntime::fail(const char *message) {
     auto last = poll_snapshot();
     auto fault = last ? std::make_shared<DynamicWaterSnapshot>(*last) : std::make_shared<DynamicWaterSnapshot>();
     ++fault->revision;
-    fault->error = e.what();
+    fault->error = message;
     std::lock_guard<std::mutex> lock(control_);
     failed_ = true;
     steady_building_=false;
     std::atomic_store_explicit(&published_,Snapshot(fault),std::memory_order_release);
+    std::atomic_store_explicit(&solved_,Snapshot(fault),std::memory_order_release);
+    render_ready_.notify_all();
     changed_.notify_all();
 }
 

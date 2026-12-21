@@ -17,7 +17,7 @@ void vertex() {
     v_cloud = vec4(CUSTOM0.w, UV2.x, -CUSTOM0.z, UV2.y);
     v_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     planet_curve_model(MODEL_MATRIX, VERTEX, NORMAL);
-    if (v_group.w == 0.0) VERTEX = vec3(0.0);
+    // 空槽已在打包时整面共点退化，禁止按单顶点标志移到原点。
 }
 
 void fragment() {

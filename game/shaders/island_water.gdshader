@@ -35,8 +35,7 @@ void vertex() {
     v_ice = freshwater_ice(v_water, flat_pos.y, ice_small_depth);
 	VERTEX += planet_visual(flat_pos) - flat_pos;
     water_basis(flat_pos, NORMAL, TANGENT, BINORMAL);
-    // 空闲槽不进入光栅化，避免在首个三角形上重复运行透明片元。
-    if (v_active == 0.0) VERTEX = vec3(0.0);
+    // 空槽已在打包时整面共点退化，禁止按单顶点标志移到原点。
 }
 
 void fragment() {

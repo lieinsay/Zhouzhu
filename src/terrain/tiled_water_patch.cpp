@@ -152,6 +152,7 @@ void TiledMacroWater::Domain::return_water() {
 void TiledMacroWater::sleep() {
     if (!domain_->patch) throw std::logic_error("SWE: no fine patch");
     wake();
+    domain_->invalidate_time(false);
     domain_->release_guards();
     domain_->return_water();
     domain_->memory.remember(*domain_->patch);
@@ -163,9 +164,11 @@ void TiledMacroWater::activate(double west,double north) {
     wake();
     auto &d = *domain_;
     // 实岛从活跃窗和一圈共享面开始唤醒。外围未参与交换的分区仍按真实足迹接收 A0。
+    d.invalidate_time(false);
     d.sparse = bool(d.cache.terrain().opening);
     for (auto k : footprint(west,north)) d.load(k);
     d.activate(west,north);
+    d.unfold_mouths();
     d.distribute_works();
 }
 
@@ -268,6 +271,7 @@ void TiledMacroWater::Domain::bind(bool sites_ready) {
     if (!sites_ready) assign_sites(p);
     const double west = p.grid.west_m, north = p.grid.north_m;
     lakes_dirty=true;
+    p.level_checked=p.still=false;
     p.interior.clear();
     p.rims.clear();
     p.contacts.clear();
@@ -363,6 +367,55 @@ void TiledMacroWater::Domain::bind_edges(TiledPatch &p,std::vector<TileInterface
     }
 }
 
+bool TiledPatch::stationary(double dt,const std::vector<Face> &faces,
+                            const std::vector<TileInterface> &interfaces) {
+    if (!level_checked) {
+        level_checked=true;
+        plane=-std::numeric_limits<double>::infinity();
+        double floor=std::numeric_limits<double>::infinity();
+        still=true;
+        for (int k=0;k<n*n;++k) {
+            const auto &s=solver->cells()[k];
+            const auto &bed=solver->bed()[k];
+            if (!bed.holds_water()) continue;
+            if (!s.h) {floor=std::min(floor,bed.bed_y);continue;}
+            const double h=bed.bed_y+s.h;
+            if (s.hu!=0 || s.hv!=0 || (std::isfinite(plane) && std::abs(plane-h)>1.e-12)) {
+                still=false; break;
+            }
+            plane=h;
+        }
+        still=still && plane<=floor && solver->shafts_.empty();
+        if (still) for (const auto &r:rims) {
+            const auto &face=faces[r.face];
+            const int k=r.site+(face.a?0:face.link->along_x?1:n);
+            if (solver->cells()[k].h>0) {still=false;break;}
+        }
+        field={int(grid.west_m/cell_m),int(grid.north_m/cell_m),1.e-12,0};
+    }
+    if (!still) return false;
+    // 仅查询四周实际相交的水力端口。干岸两侧均在槛下时不触发。
+    for (const auto &c:contacts) {
+        const auto &r=interfaces[c.iface].exchange;
+        const auto &f=faces[r.link];
+        const auto &profile=f.link->profile;
+        const auto &z=*c.outer;
+        const double eta=z.bed->storage.level(z.next).stage_m;
+        for (auto j=c.begin;j<c.end;++j) {
+            const auto &band=profile.bands()[j];
+            const double h=profile.local(r.fine_on_positive_side,band,eta);
+            if (std::max(h,plane)<=band.sill_m) continue;
+            if (field.triggered(std::abs(h-plane)) || f.q!=0 || z.velocity.vx()!=0 || z.velocity.vz()!=0) {
+                quiet_guard.update(1.,0);
+                level_checked=still=false;
+                return false;
+            }
+        }
+    }
+    quiet_guard.update(0,dt);
+    return quiet_guard.can_refold();
+}
+
 void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,std::vector<Face> &faces,
                           std::vector<TileInterface> &interfaces,std::vector<RimOutlet> &outlets,
                           MacroBudget &next,Totals &sums,const std::map<uint32_t,ColumnFlux> &local,double &distributed) {
@@ -388,6 +441,18 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
     }
     for (size_t i = natural_count; i < sources.size(); ++i)
         if (sources[i].flow_m3s > 0.0) accumulate_volume(next.artificial_in_m3,sums.artificial,sources[i].flow_m3s*dt);
+    const bool forcing_active=supplied!=0 || sources.size()!=natural_count ||
+        (works && !works->sources.empty());
+    if (!forcing_active && stationary(dt,faces,interfaces)) {
+        for (auto &r:interfaces) r.exchange.step_m3=0.;
+        next.fine_current_m3=before.current_m3;
+        solver->audit_.elapsed_s+=dt;
+        return;
+    }
+    if (forcing_active && still) {
+        quiet_guard.update(1.,0.);
+        level_checked=still=false;
+    }
     for (auto *outer : neighbors) outer->available = outer->next;
     for (auto &f : interfaces) f.exchange.step_m3 = 0.0;
     for (const auto &inside : interior) faces[inside.face].trial = 0.0;

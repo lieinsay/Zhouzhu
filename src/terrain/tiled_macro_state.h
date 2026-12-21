@@ -62,6 +62,7 @@ struct Zone {
     std::shared_ptr<FoldShape> shape;
     int basin=-1;
     TiledPatch *guarded=nullptr;
+    size_t fold_index=0;
     bool detailed() const {return fine || guarded;}
 };
 
@@ -100,7 +101,9 @@ struct LakeBasin {
     LakeBuffer buffer;
     bool disturbed=false;
     std::vector<Zone *> members;
-    void settle();
+    double stable_s=0.,idle_s=0.;
+    sim::GuardBound residual{.05,.025,-.05,-.025,3.};
+    void settle(double dt);
 };
 
 struct Totals {
@@ -124,6 +127,13 @@ struct WindowStencil {
 
 struct TiledPatch {
     TiledMacroWater::Gauge gauge;
+    // 平湖证书只在换床、换窗、端口变化或收到撞击时失效。
+    bool level_checked=false,still=false;
+    double plane=0;
+    sim::FieldGuard field;
+    sim::GuardBound quiet_guard{1.e-10,1.e-12,-1.e-10,-1.e-12,3.};
+    bool stationary(double dt,const std::vector<tiled::Face> &faces,
+                    const std::vector<TileInterface> &interfaces);
     using Zone = tiled::Zone;
     struct Contact {
         size_t iface, begin, end;
@@ -227,6 +237,7 @@ struct TiledMacroWater::Domain {
     std::vector<FlightBed> flight_bed;
     FlightSite flight_site(FlightBed &samples,int i,int j) const;
     void advance_flight(double dt);
+    void unfold_mouths();
     void accept_impact(const WaterImpact &impact);
     void emit_rim(const RimOutlet &o,double width,double h,double vx,double vz,double t,double dt,double volume);
     void drain_stock(double dt);
@@ -249,6 +260,44 @@ struct TiledMacroWater::Domain {
     std::vector<tiled::LakeBasin> lakes;
     bool lakes_dirty=true;
     void group_lakes();
+
+    // 折叠缓存仅由此域独占。面和柱都用本代索引，换床、切窗、恢复时重测。
+    struct TimeModel {
+        FoldReport report;
+        sim::GuardBound error{1.,.8,-1.,-.8,3.};
+        bool local=false,remeasure=false;
+        double drain_area=0.,drain_head=0.;
+        double observed=0,anchor=0,elapsed=0;
+        std::vector<double> outer_stage;
+        std::vector<size_t> inside;
+        std::vector<size_t> wet_edges;
+        std::vector<std::vector<std::pair<size_t,double>>> fractions;
+        std::vector<State> previous;
+        std::vector<double> discharge;
+        struct Node {
+            double initial=0,held=0,out=0,area=0,crest=sim::GuardSet::never;
+            double volume=0,delta=0,in=0,send=0,supply=0,pump=0;
+            int low=-1;
+        };
+        std::vector<Node> nodes;
+        struct Edge {size_t face; double q;};
+        std::vector<Edge> edges;
+        std::vector<int> wet;
+    } time_model;
+    std::map<double,WaterWorks> controls;
+    std::optional<PeriodicPort> periodic;
+    double port_x=0,port_z=0;
+    void invalidate_time(bool trip=true);
+    void observe(double dt);
+    void compile_routes();
+    double jump(double seconds,bool away);
+    double advance_periodic(double limit);
+    bool measure_orifice(double dt);
+    double advance_orifice(double limit);
+    bool fold_candidate() const;
+    bool local_step(double dt,MacroBudget &next,Totals &sums);
+    double apply_columns();
+
     struct Drain {
         struct Band {size_t face,outlet;};
         DrainShaft geometry;

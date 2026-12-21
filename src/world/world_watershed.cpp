@@ -872,7 +872,8 @@ void GroupWorld::_physics_process(double /*delta*/) {
         // 保留上一接受帧及其绘制，只将实际倍率置零。继续投递请求以支持停钟后的恢复。
         if (target > 0.0) {
             clock->advance_external(0.0,0.0);
-            dynamic_water->request_advance_wall_dt(wall);
+            // 保留先前投递的时间。等待必需页时物理钟停在最后接受帧。
+            publish_water_fold_sideband();
         }
         return;
     }
@@ -1181,6 +1182,17 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["seam_max_m"] = s.seam_max_m;
     d["window_cache_slots"]=s.transfer.slots;
     d["water_fold_state"]=int(s.fold_state);
+    d["fold_jumps"]=int64_t(s.fold.jumps);
+    d["fold_cycles"]=int64_t(s.fold.cycles);
+    d["fold_cooldown_s"]=s.fold.cooldown;
+    d["fold_guard_margin"]=s.fold.margin;
+    d["catchup_jumps"]=int64_t(s.island.catchup_jumps);
+    d["pending_s"]=s.pending_s;
+    d["remote_through_m3"]=s.island.remote_through_m3;
+    d["flight_packets"]=int64_t(s.macro.flight().packets.size());
+    const auto solved=dynamic_water ? dynamic_water->poll_physics() : nullptr;
+    d["solved_time_s"]=solved?solved->sim_time_s:s.sim_time_s;
+    d["solved_revision"]=int64_t(solved?solved->revision:s.revision);
     d["sloped_macro_zones"]=int64_t(s.sloped_macro_zones);
     d["flat_macro_zones"]=int64_t(s.flat_macro_zones);
     d["drain_shaft_count"]=int64_t(s.drain_shafts.size());

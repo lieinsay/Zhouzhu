@@ -118,6 +118,7 @@ void TiledMacroWater::Domain::reset_links(const std::vector<TileKey> &keys) {
     watched.clear();
     wet_faces.clear();
     shares.clear();
+    if (patch) patch->level_checked=patch->still=false;
     order.clear();
     outlets.clear();
     shaft_tiles.clear();
@@ -437,6 +438,7 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
 
 void TiledMacroWater::Domain::distribute_works() {
     shares.clear();
+    if (patch) patch->level_checked=patch->still=false;
     for (const auto &[id,s]:works->sources) {
         auto footprint=work_footprint(*cache.terrain().bed,s);
         std::map<Zone*,double> weights;
@@ -466,7 +468,10 @@ void TiledMacroWater::Domain::distribute_works() {
 
 void TiledMacroWater::install(const WaterWorks &works) {
     auto &d=*domain_;
-    if (works.revision || !works.sources.empty() || !works.dams.empty()) wake();
+    if (works.revision || !works.sources.empty() || !works.dams.empty()) {
+        wake();
+        d.invalidate_time();
+    }
     auto next=std::make_shared<WaterWorks>(works);
     for (auto &[id,s]:next->sources) s.area_m2=work_footprint(*d.cache.terrain().bed,s).area;
     const size_t before=d.rebuilt;
@@ -491,7 +496,8 @@ void TiledMacroWater::catchup_macro(double seconds,const std::function<bool()> &
     const double end=audit().elapsed_s+seconds;
     while (audit().elapsed_s<end) {
         if (cancel && cancel()) throw std::runtime_error("macro catchup cancelled");
-        const auto r=step(std::min(1.0,end-audit().elapsed_s));
+        const auto r=advance_time(end-audit().elapsed_s,true);
+        if (r.dt>0) ++domain_->audit.catchup_jumps;
         if (r.waiting_for_tiles) std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
 }

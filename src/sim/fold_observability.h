@@ -129,6 +129,7 @@ struct FoldClockFrame {
     bool paused = false;
     bool waiting_for_tiles = false;
     bool scheduler_backlog_capped = false;
+    bool asynchronous_render=false;
 };
 
 struct FoldTransitionEvent {

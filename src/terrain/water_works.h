@@ -62,6 +62,7 @@ private:
 // 只在换窗或变更登记表时裁剪。超出窗口的有效面积不向窗内转嫁。
 class WaterWorkForcing {
 public:
+    // 仅供旧档源强校验与固定采样的精细参考轨，不限制运行时调度。
     static constexpr double max_batch_s = 0.125;
     WaterWorkForcing() = default;
     WaterWorkForcing(const WaterWorks &works, const Grid &g, const std::vector<uint8_t> &land);

@@ -396,7 +396,7 @@ void classify_bottleneck(FoldSummary &summary) {
         return;
     }
 
-    const double render_side_ms = t.render_prep_ms + t.render_submit_ms + t.snapshot_sync_ms;
+    const double render_side_ms = (c.asynchronous_render?0.:t.render_prep_ms) + t.render_submit_ms + t.snapshot_sync_ms;
     char buf[160];
     if (render_side_ms > t.physics_solve_ms && render_side_ms >= 1.0) {
         summary.rate_bottleneck = RateBottleneckKind::RenderSyncBackpressure;
@@ -875,10 +875,20 @@ std::vector<FoldUnitRecord> FoldRegistry::query_units(const FoldUnitQuery &query
 }
 
 std::string FoldRegistry::summary_json(size_t top_k) const {
-    const auto s = summarize(top_k);
+    auto s = summarize(top_k);
     std::string out;
     out.reserve(4096);
     append_summary_body(out, s);
+    // 丰富的守卫明细可下钻查询。仅逐条缩短热点尾部，计数、归因和报警保持完整。
+    while (out.size()>8192) {
+        auto *list=&s.top_unfolded_age;
+        if (s.top_cpu.size()>list->size()) list=&s.top_cpu;
+        if (s.top_substeps.size()>list->size()) list=&s.top_substeps;
+        if (list->size()<=1) break;
+        list->pop_back();
+        out.clear();
+        append_summary_body(out,s);
+    }
     return out;
 }
 

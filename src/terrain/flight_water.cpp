@@ -1,6 +1,7 @@
 #include "flight_water.h"
 #include "swe_parallel.h"
 #include <stdexcept>
+#include <unordered_map>
 
 namespace swe {
 namespace {
@@ -234,6 +235,39 @@ void FlightWater::advance(double start,double dt,const FlightScene &scene) {
 void FlightWater::advance_stripes(double start,double dt,const FlightScene *scenes,int count,JobPool *pool) {
     impacts.clear();
     if (packets.empty()) return;
+    // 仅合并紧邻且仍在自由飞行中的同源时段。前锋保持原抛物线，
+    // 后缘与停流时刻由 end 决定。接触后 integrate 按 [arrival,arrival+Δt] 交割。
+    // 0.8 s 限制分组破碎率的求积窗，风、床面或出口突变即另开瞬态段。
+    std::unordered_map<uint64_t,size_t> latest;
+    const auto &scene=scenes[0];
+    for (size_t i=0;i<packets.size();++i) {
+        auto &p=packets[i];
+        if (p.source.natural() || p.end<start-1.e-8) continue;
+        if (p.begin>=start-1.e-8) {
+            p.sampled_wind=scene.wind ? scene.wind(p.source.point,p.begin) : FlightVector{};
+            p.bed_revision=scene.bed_revision;
+        }
+        auto [it,inserted]=latest.try_emplace(p.source.id,i);
+        if (inserted) continue;
+        auto &q=packets[it->second];
+        if (p.end<=q.end) continue;
+        const auto &a=p.source,&b=q.source;
+        if (std::abs(p.begin-q.end)>1.e-8 || p.end-q.begin>.8 || a.shaft!=b.shaft ||
+                a.width!=b.width || std::abs(p.rate-q.rate)>.005*q.rate ||
+                (a.velocity-b.velocity).norm()>.01 || (a.point-b.point).norm()>.002 ||
+                std::abs(a.air-b.air)>.002 || std::abs(a.turbulence-b.turbulence)>.002 ||
+                (p.sampled_wind-q.sampled_wind).norm()>.05 || p.bed_revision!=q.bed_revision ||
+                std::any_of(q.groups.begin(),q.groups.end(),[](const auto &g){return g.contact!=ImpactKind::Air;})) {
+            it->second=i;
+            continue;
+        }
+        q.end=p.end;
+        q.water.merge(p.water);
+        q.rate=q.water.volume_m3/(q.end-q.begin);
+        q.groups[0].volume+=p.water.volume_m3;
+        q.delay_segment=true;
+        p.water={};
+    }
     // 每个条带只推进自己的一段库存，地形和风场只读，触地消息按发射顺序归并。
     std::vector<std::vector<WaterImpact>> events(count);
     parallel_ranges(pool,count,[&](int begin,int end) {
@@ -242,9 +276,11 @@ void FlightWater::advance_stripes(double start,double dt,const FlightScene *scen
             auto &hits=count==1?impacts:events[job];
             for (size_t k=packets.size()*job/count;k<limit;++k) {
                 auto &p=packets[k];
+                if (p.source.folded_mouth() || p.water.volume_m3<=0) continue;
                 const double first=std::max(start,p.begin);
                 const double span=start+dt-first;
                 if (!(span>0)) continue;
+                // 年级追算只对尚未落地的尾水执行碰撞步，无论请求多长都保持 0.1 s 上限。
                 const int steps=int(std::ceil(span/.1));
                 for (int i=0;i<steps && p.water.volume_m3>0;++i)
                     integrate(p,first+i*(span/steps),span/steps,scenes[job],hits);

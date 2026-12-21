@@ -42,6 +42,7 @@ struct DynamicWaterSnapshot {
     WetShore shore;
     MacroBudget island;
     WindowTransfer transfer;
+    FoldReport fold;
     sim::FoldState fold_state=sim::FoldState::Unfolded;
     size_t sloped_macro_zones=0,flat_macro_zones=0;
     RiverAudit river_audit;
@@ -50,6 +51,7 @@ struct DynamicWaterSnapshot {
     double physics_solve_ms = 0.0, fold_transition_ms = 0.0;
     double snapshot_capture_ms = 0.0, render_prep_ms = 0.0;
     bool backlog_capped = false;
+    double pending_s=0;
     std::vector<DrainShaftState> drain_shafts;
     WaterfallFlow waterfalls;
     std::shared_ptr<const WaterRenderPayload> render;
@@ -98,6 +100,7 @@ public:
     void set_paused(bool paused);
     void request_advance_wall_dt(double wall_dt_s);
     Snapshot poll_snapshot() const;
+    Snapshot poll_physics() const; // 最新已求解水账，渲染包由 poll_snapshot 整帧交付
     // 返回的是已登记命令。快照的 works_revision 与之相同时，床面、应用计数和水账才一起可见。
     std::shared_ptr<const WaterWorks> works() const;
     std::string last_work_error() const;
@@ -113,6 +116,8 @@ public:
     unsigned threads() const { return threads_; }
     void bind_fold_registry(sim::FoldRegistry *registry);
     std::string fold_provider_id() const;
+    // 离岛快照也走同一只读 Provider。调用者在物理线程完成拷贝，查询端不借用求解域。
+    static std::shared_ptr<const sim::IFoldProvider> observe_domain(const TiledMacroWater &water,int node,int island);
     void stop();
 
     // 仍由后台线程运行。测试独占请求队列，传 0 仅等待指定中心就绪。
@@ -127,7 +132,20 @@ private:
     unsigned threads_;
     FlightWind wind_;
     const PrepareWaterRender prepare_render_;
-    Snapshot published_;
+    Snapshot published_,solved_;
+    struct RenderJob {
+        Snapshot frame,inherit;
+        std::shared_ptr<const std::vector<DynamicBedSample>> bed;
+        uint64_t epoch=0;
+        bool replace_bed=false,resume=false,advance=false;
+    };
+    RenderJob render_job_;
+    uint64_t command_frame_=0;
+    std::condition_variable render_ready_;
+    std::thread renderer_;
+    double render_ms_=0;
+    void render_loop();
+    void fail(const char *message);
 
     mutable std::mutex control_;
     std::mutex join_;

@@ -31,6 +31,7 @@ struct FlightScene {
     double cloud_y=0;
     std::function<FlightSite(int,int)> site; // 世界 2 m 列，空格与贯通孔均无支撑
     FlightWind wind;
+    uint64_t bed_revision=0;
 };
 
 struct WaterImpact {
@@ -60,6 +61,12 @@ struct FlightSource {
     double width=0; // 水幕用实际宽度，圆射流为 0
     double turbulence=.05,air=0;
     bool shaft=false;
+    // 格边键的高 32 位是有符号世界米坐标。保留物理世界范围外的两个值，
+    // 让 ZHWS 原有 source.id 能无损区分未接管天然口和接管后的历史尾水。
+    static constexpr uint64_t remote = 0x7fffffff00000000ULL;
+    static constexpr uint64_t history = 0x7ffffffe00000000ULL;
+    bool folded_mouth() const { return !shaft && (id>>32)==(remote>>32); }
+    bool natural() const { return folded_mouth() || (!shaft && (id>>32)==(history>>32)); }
 };
 
 struct FlightPacket {
@@ -69,6 +76,9 @@ struct FlightPacket {
     std::array<FlightGroup,3> groups; // 连续液核、液丝/大滴、雾滴。分量是 water 的分解，不能重复入账
     double k=0,alpha=0;
     FlightVector tail(double now) const;
+    bool delay_segment=false;
+    FlightVector sampled_wind;
+    uint64_t bed_revision=0;
 };
 
 // 刚失去支撑的柱塞。独立于窗口和孔周水力网格，封孔也不能抹去离床水。

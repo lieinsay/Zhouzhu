@@ -9,6 +9,20 @@ namespace sim {
 
 enum class FoldState : uint8_t { Dormant, Steady, Periodic, Unfolded };
 
+// 各期限均为相对当前接受时刻的秒数，零表示立即交回事件处理者。
+struct GuardSet {
+    static constexpr double never=std::numeric_limits<double>::infinity();
+    double input=never,threshold=never,collision=never,error=never;
+    double span(double request) const noexcept {
+        return std::max(0.,std::min({request,input,threshold,collision,error}));
+    }
+    const char *tightest() const noexcept {
+        const double t=span(never);
+        if (!std::isfinite(t)) return "field_guard";
+        return t==input?"input":t==threshold?"storage":t==collision?"collision":"head_error";
+    }
+};
+
 struct GuardBound {
     double trigger_high = std::numeric_limits<double>::infinity();
     double release_high = trigger_high;

@@ -387,6 +387,19 @@ void window() {
     sections.build({{-1,7,8.,103.,2.,-1.,12,true},{-1,7,24.,101.,4.,1.,8,true}});
     check(sections.sample(-1,7,16.)==WaterAtlas::Texel{102.f,3.f,0.f,1.f},"W4 实时 1D 链距、断面流速与水头插值");
     const auto path=std::string(ZHOUZHU_SOURCE_DIR)+"/game/shaders/";
+    sections.build({{0,-1,0,NAN,0,0,0,false},{1,-1,0,INFINITY,0,0,1,true},
+                    {-1,2,8,NAN,0,0,0,true},{-1,2,8,73.,1,2,4,true},{-1,2,8,0,0,0,8,false}});
+    WaterUpload padding;
+    padding.pack(a.bed,a.bed.triangles()+1);
+    const auto *last=padding.vertices.data()+12*(padding.count-3);
+    const auto field=read_bytes(path+"water_field.gdshaderinc");
+    check(sections.sample(0,-1,0)[3]<0 && sections.sample(1,-1,0)[3]<0 &&
+          sections.sample(-1,2,8)==WaterAtlas::Texel{73,1,2,1} &&
+          std::memcmp(last,last+12,12)==0 && std::memcmp(last,last+24,12)==0 &&
+          field.find("else if (field.w > 0.0)")!=std::string::npos &&
+          std::all_of(sections.texels.begin(),sections.texels.end(),[](auto t){
+              return std::all_of(t.begin(),t.end(),[](float v){return std::isfinite(v);});
+          }),"W4 远景干段与零面积不污染湿水头，废弃槽整面退化防竖针");
     for (const auto name:{"island_water.gdshader","island_water_far.gdshader"}) {
         const auto shader=read_bytes(path+name);
         check(shader.find("water_field_owner(v_group_xz - water_field_center)")!=std::string::npos &&

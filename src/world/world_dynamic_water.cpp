@@ -274,9 +274,14 @@ struct GroupWorld::PreparedWater final : swe::WaterRenderPayload {
 };
 
 GroupWorld::WaterPrepare GroupWorld::water_preparer() const {
-    return [eye=water_eye,retired=retired_water](const swe::DynamicWaterSnapshot &s,const swe::WaterRenderPayload *prior) {
+    return [eye=water_eye,leases=std::vector<RetiredWater>{}](const swe::DynamicWaterSnapshot &s,
+            const swe::WaterRenderPayload *prior) mutable {
         const auto start=Clock::now();
-        std::atomic_store(retired.get(),RetiredWater{});
+        // 备料线程是唯一写者，保留已交付包直到快照与场景都已换绑。
+        // 最后一份引用由此线程释放，主线程无需争用全局 shared_ptr 自旋锁。
+        leases.erase(std::remove_if(leases.begin(),leases.end(),[](const auto &p){
+            return p.use_count()==1;
+        }),leases.end());
         const auto *old=dynamic_cast<const PreparedWater *>(prior);
         const auto at=eye->load(std::memory_order_relaxed);
         auto packet=std::make_shared<PreparedWater>();
@@ -285,6 +290,7 @@ GroupWorld::WaterPrepare GroupWorld::water_preparer() const {
         packet->prepare(frame,old);
         packet->fine_rg=bytes_of(s.shore.rg.data(),s.shore.rg.size());
         packet->same_fine=old && packet->fine_rg==old->fine_rg;
+        leases.push_back(packet);
         packet->worker_ms=elapsed_ms(start);
         return packet;
     };
@@ -376,7 +382,6 @@ void GroupWorld::apply_water(const std::shared_ptr<const PreparedWater> &packet,
     spray_count=work.contacts;
     // 退役包在渲染器和本帧完成换绑后才移交。这里不释放顶点、属性或地形缓存。
     if (!dynamic) return;
-    std::atomic_store(retired_water.get(),std::move(water_view));
     water_view=packet;
     ++waterfall_updates;
     if (sheet || spray) ++waterfall_uploads;

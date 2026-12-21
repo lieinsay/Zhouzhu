@@ -313,8 +313,10 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     const bool changed=std::any_of(s.pages.begin(),s.pages.end(),[&](const auto &entry){
         return d.cache.find(entry.first)!=entry.second.tile.get();
     });
+    d.invalidate_time(false);
     d.guards.clear();
     d.clear_shapes();
+    d.lakes.clear();
     d.lakes_dirty=true;
     d.sparse=s.sparse;
     d.dormant=s.dormant;

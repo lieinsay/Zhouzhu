@@ -218,13 +218,25 @@ bool TiledMacroWater::wake() {
     auto &d=*domain_;
     if (!d.dormant) return false;
     d.dormant=false;
+    d.invalidate_time();
+    if (d.patch) d.patch->level_checked=d.patch->still=false;
     ++d.wakes;
     return true;
 }
 
 bool TiledMacroWater::notify_boundary(double dh,double dq) {
     if (!std::isfinite(dh) || !std::isfinite(dq)) throw std::invalid_argument("SWE: invalid incoming disturbance");
-    return (dh!=0 || dq!=0) && wake();
+    if (!dh && !dq) return false;
+    if (wake()) return true;
+    auto &d=*domain_;
+    if (d.time_model.nodes.empty() && !(d.patch && d.patch->still)) return false;
+    d.invalidate_time();
+    if (d.patch) {
+        d.patch->level_checked=d.patch->still=false;
+        d.patch->quiet_guard.update(1.,0.);
+    }
+    ++d.wakes;
+    return true;
 }
 
 } // namespace swe

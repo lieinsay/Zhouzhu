@@ -29,8 +29,12 @@ vec4 water_section(vec4 key) {
 
 void water_elevation(vec4 key, inout vec3 pos, inout vec4 column) {
     vec4 field = water_section(key);
-    if (field.w != 0.0) {
-        column.w = field.w < 0.0 ? 0.0 : max(0.0, column.w + field.x - pos.y);
+    // 河块只平移 XZ，静态承载面和物理图集共享群内 Y。干段保留原顶点。
+    if (field.w < 0.0 || any(isnan(field)) || any(isinf(field))) {
+        column.w = 0.0;
+        column.xy = vec2(0.0);
+    } else if (field.w > 0.0) {
+        column.w = max(0.0, column.w + field.x - pos.y);
         column.xy = field.yz;
         pos.y = field.x;
     }
