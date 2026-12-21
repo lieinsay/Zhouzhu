@@ -767,6 +767,7 @@ void WaterfallFlow::track_flight(int island,const FlightWater &water,double now)
                     if ((f.shaft_jet || f.closed_loop) && f.shaft_id==src.id) {nearest=j;break;}
                     continue;
                 }
+                if (src.natural() && f.reach==int(uint32_t(src.id))) {nearest=j;break;}
                 if (f.shaft_jet || f.closed_loop) continue;
                 const double dist=distance2(f,src.point.x,src.point.z),reach=std::max(4.,f.width*.65+2.);
                 if (dist<best && dist<=reach*reach) {nearest=j;best=dist;}
@@ -798,7 +799,7 @@ void WaterfallFlow::track_flight(int island,const FlightWater &water,double now)
         while (first<packets.size()) {
             size_t last=first+1;
             double begin=packets[first]->begin;
-            while (last<packets.size() && packets[last]->end>=begin-1.e-8) {
+            while (last<packets.size() && flight_contiguous(packets[last]->end,begin)) {
                 begin=std::min(begin,packets[last]->begin);++last;
             }
             if (first) {
@@ -810,6 +811,11 @@ void WaterfallFlow::track_flight(int island,const FlightWater &water,double now)
             auto &r=f.flight;
             r={true,r.detached};
             const auto &tail=*packets[first];
+            if (tail.source.folded_mouth()) {
+                f.flow=tail.rate;
+                f.strength=intensity(f.flow,f.reference);
+                f.measured=true;
+            }
             if (f.shaft_jet) {
                 // 柱塞尚在加速时，射流断面取竖向控制体的实际出流，孔周径向流量仍留在底孔状态中。
                 f.speed=tail.source.velocity.norm();

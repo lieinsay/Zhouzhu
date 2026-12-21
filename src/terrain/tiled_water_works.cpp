@@ -147,6 +147,7 @@ void TiledMacroWater::Domain::change_dams(const WaterWorks &next,ProtectedWater 
     affected(next,*works);
     migration_error=0;
     if (keys.empty()) return;
+    if (patch) for (const auto &site:changed) patch->disturb(site.x,site.z);
     // 水工版本全局递增，只撤回实际触及坝床的保护区。其余在新面图上按坐标重接。
     for (size_t i=guards.size();i>0;--i) {
         const auto &p=*guards[i-1];
@@ -186,6 +187,7 @@ void TiledMacroWater::Domain::change_dams(const WaterWorks &next,ProtectedWater 
     const auto sums=correction;
     const auto original_order=order;
     auto old=std::move(blocks);
+    shaped.clear(); // 旧页仍拥有未受坝体触及的实柱剖面，重接时按新地址登记
     auto retained_drains=std::move(drains);
     for (auto &[key,tile]:replacement) cache.replace(key,tile);
     reset_links(original_order);
@@ -219,6 +221,9 @@ void TiledMacroWater::Domain::change_dams(const WaterWorks &next,ProtectedWater 
             const auto &v=old.at(key).zones.at(i);
             z.volume=v.volume; z.velocity=v.velocity;
             z.evolved=v.evolved;
+            z.compiled=v.compiled;
+            z.shape=v.shape;
+            if (z.shape) list_shape(z);
             z.awake=v.awake; opened=v.opened;
             z.signal_m=v.signal_m; z.distance_m=v.distance_m;
         }
@@ -250,6 +255,7 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
     auto result=std::make_unique<TiledMacroWater>(terrain,old.pool,old.cache.stats().budget_bytes,old.horizon);
     auto &d=*result->domain_;
     d.sparse=old.sparse;
+    d.event_clock=old.event_clock;
     d.flight=old.flight;
     d.wind=old.wind;
     if (terrain.hydro) {
@@ -334,6 +340,9 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
             z.volume=v.volume; z.velocity=v.velocity;
             z.signal_m=v.signal_m; z.distance_m=v.distance_m;
             z.evolved=v.evolved; z.awake=v.awake; opened=v.opened;
+            z.compiled=v.compiled;
+            z.shape=v.shape;
+            if (z.shape) d.list_shape(z);
         }
         z.listed=z.opened=false;
         z.level=z.bed->storage.level(z.volume);
@@ -344,6 +353,8 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
     d.patch=std::make_unique<TiledPatch>();
     auto &p=*d.patch;
     p.grid=old.patch->grid;
+    p.disturbed=old.patch->disturbed;
+    d.invalidate_time();
     const auto &cells=old.patch->solver->cells();
     const auto *prior=dynamic_cast<const IslandBedSampler *>(old.cache.terrain().bed.get());
     const auto *next=dynamic_cast<const IslandBedSampler *>(terrain.bed.get());
@@ -369,12 +380,71 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
     p.sites.resize(cells.size());
     double fine=0.,roundoff=0.;
     for (size_t i=0;i<cells.size();++i) {
+        if (p.land[i]!=old.patch->land[i] || p.natural_y[i]!=old.patch->natural_y[i])
+            p.disturbed.set(TiledPatch::partition(int(i)));
         const auto &q=cells[i];
         const double v=old.patch->solver->sections_[i].stored_depth(q.h)*dx*dx;
         if (p.land[i]) accumulate_volume(fine,roundoff,v);
         else if (v>0) lost.push_back({p.grid.west_m+dx*(i%n+.5),p.grid.north_m+dx*(i/n+.5),
             old.patch->solver->bed_[i].bed_y,v,q.hu/q.h,q.hv/q.h});
     }
+    // 封孔时，尚未穿过孔底的柱塞重新获得支撑。沿原孔的实际湿足迹
+    // 反解共同自由面，不能把整根库存当成下一帧打回孔心单格的射流。
+    // 已经发射出去的时段仍在 flight.packets 中沿自己的时钟传播。
+    for (auto &stock:d.flight.columns) {
+        const auto drain=std::find_if(old.drains.begin(),old.drains.end(),[&](const auto &entry) {
+            return entry.geometry.state.id==stock.source.id;
+        });
+        if (drain==old.drains.end()) continue;
+        const auto &holes=drain->geometry.holes;
+        struct Support {int site; Zone *outer; double bed;};
+        std::vector<Support> support;
+        for (auto [i,j]:holes) {
+            const double x=(i+.5)*dx,z=(j+.5)*dx;
+            const int k=p.index(x,z);
+            if (k>=0) {
+                if (p.land[k]) support.push_back({k,nullptr,solver.bed_[k].bed_y});
+            } else {
+                auto &b=d.blocks.at(TileKey::at(x,z));
+                const int zone=b.tile->zone_at(x,z);
+                if (zone>=0) support.push_back({-1,&b.zones[zone],terrain.bed->sample_cell(x,z,dx).bed_y});
+            }
+        }
+        if (support.empty()) continue;
+        const double fraction=double(support.size())/holes.size();
+        const double amount=stock.water.split(stock.water.volume_m3*fraction).volume_m3;
+        stock.area*=1.-fraction;
+        stock.original=std::min(stock.original*(1.-fraction),stock.water.volume_m3);
+        std::sort(support.begin(),support.end(),[](auto a,auto b){return a.bed<b.bed;});
+        double head=support.front().bed+amount/(dx*dx);
+        size_t wet=1;
+        while (wet<support.size() && support[wet].bed<head) {
+            head+=(support[wet].bed-head)/(wet+1);
+            ++wet;
+        }
+        double left=amount;
+        for (size_t j=wet;j>0;--j) {
+            const auto &cell=support[j-1];
+            const double v=j==1?left:std::min(left,dx*dx*(head-cell.bed));
+            left-=v;
+            const auto &u=stock.source.velocity;
+            if (auto *z=cell.outer) {
+                const double prior=z->volume;
+                z->volume+=v;
+                z->velocity={prior*z->velocity.vx()+v*u.x,prior*z->velocity.vz()+v*u.z,z->volume,z->volume};
+                z->level=z->bed->storage.level(z->volume);
+                d.seed(*z);
+            } else {
+                const double h=solver.sections_[cell.site].depth(v/(dx*dx));
+                solver.cells_[cell.site]={h,h*u.x,h*u.z};
+                accumulate_volume(fine,roundoff,v);
+            }
+        }
+        d.audit.landed_m3+=amount;
+        d.audit.current_m3+=amount;
+    }
+    auto &columns=d.flight.columns;
+    columns.erase(std::remove_if(columns.begin(),columns.end(),[](const auto &c){return !c.water.volume_m3;}),columns.end());
     solver.audit_={};
     solver.build_shafts();
     solver.audit_.initial_m3=solver.audit_.current_m3=fine;
@@ -468,7 +538,13 @@ void TiledMacroWater::Domain::distribute_works() {
 
 void TiledMacroWater::install(const WaterWorks &works) {
     auto &d=*domain_;
-    if (works.revision || !works.sources.empty() || !works.dams.empty()) {
+    const bool changed=works.revision!=d.works->revision || works.bed_version!=d.works->bed_version ||
+        works.sources.size()!=d.works->sources.size() || works.dams.size()!=d.works->dams.size();
+    if (changed) {
+        if (d.patch) for (const auto *table:{d.works.get(),&works})
+            for (const auto &[id,source]:table->sources)
+                for (const auto &site:work_footprint(*d.cache.terrain().bed,source).sites)
+                    d.patch->disturb(site.x,site.z);
         wake();
         d.invalidate_time();
     }
@@ -485,6 +561,8 @@ void TiledMacroWater::install(const WaterWorks &works) {
         d.reconcile(fine()?fine()->audit().current_m3:0.0);
     }
     d.distribute_works();
+    if (changed && d.event_clock && d.patch && d.cache.terrain().opening && d.patch->disturbed.none() &&
+            !d.patch->forced(d.audit.elapsed_s)) d.compile_window();
 }
 
 size_t TiledMacroWater::rebuilt_tiles() const { return domain_->rebuilt; }

@@ -1186,6 +1186,9 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["fold_cycles"]=int64_t(s.fold.cycles);
     d["fold_cooldown_s"]=s.fold.cooldown;
     d["fold_guard_margin"]=s.fold.margin;
+    d["fold_stage_error"]=s.fold.stage_error;
+    d["fold_flux_error"]=s.fold.flux_error;
+    d["fold_guarded_zones"]=int64_t(s.river_audit.guarded_zones);
     d["catchup_jumps"]=int64_t(s.island.catchup_jumps);
     d["pending_s"]=s.pending_s;
     d["remote_through_m3"]=s.island.remote_through_m3;

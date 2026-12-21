@@ -488,6 +488,7 @@ public:
     godot::Dictionary get_fold_summary(int top_k = 8) const;
     bool export_fold_report_json(const godot::String &path, int top_k = 8, int event_limit = 128) const;
     godot::Dictionary sample_water_reference_for_test(const godot::PackedVector2Array &points);
+    godot::PackedFloat32Array water_profiles_for_test() const;
     godot::Dictionary get_waterfall_stats() const;
     godot::Dictionary get_dynamic_water_cell(int column, int row) const;
     double get_dynamic_water_natural_bed_at(double x,double z) const;

@@ -12,7 +12,7 @@ FlightCell cell_at(FlightVector p) {return {int(std::floor(p.x/dx)),int(std::flo
 
 // 矩形断面水跃的比能损失 ΔE=(h₂-h₁)³/(4h₁h₂)，不能超过入射动能。
 // 只在有真实过面量且沿程从超临界变为亚临界时记源，静水床阶不会冒泡。
-void jump_foam(FlightWater &flight,const TiledPatch &patch,double dt) {
+void jump_foam(FlightWater &flight,const TiledPatch &patch,double dt,bool steady=false) {
     const auto &cells=patch.solver->cells();
     const auto &faces=patch.solver->discharges();
     const int west=int(patch.grid.west_m/dx),north=int(patch.grid.north_m/dx);
@@ -27,15 +27,18 @@ void jump_foam(FlightWater &flight,const TiledPatch &patch,double dt) {
             if (v*v>=gravity*b.h) return;
             const double delta=b.h-a.h;
             const double head=std::min(.5*u*u/gravity,delta*delta*delta/(4.*a.h*b.h));
-            const double volume=dt*rate;
-            if (volume*head>1.e-10)
+            const double energy=rate*(steady?2.*(-std::expm1(-dt/2.)):dt);
+            const double air=rate*(steady?5.*(-std::expm1(-dt/5.)):dt);
+            if (energy*head>1.e-10)
                 flight.foam[{west+neighbor%n,north+neighbor/n}].add(
-                    {.1*gravity*head*volume,volume*(-std::expm1(-head/b.h))});
+                    {.1*gravity*head*energy,air*(-std::expm1(-head/b.h))});
         };
-        if (a.hu>0 && k%n<n-1) offer(k+1,faces[k].east,true);
-        if (a.hu<0 && k%n>0) offer(k-1,-faces[k-1].east,true);
-        if (a.hv>0 && k<n*(n-1)) offer(k+n,faces[k].south,false);
-        if (a.hv<0 && k>=n) offer(k-n,-faces[k-n].south,false);
+        // 未跑过子步的天然断面由同一稳态柱的单位宽流量 hu、hv 给出过面量。
+        const bool opening=steady && !patch.solver->audit().steps;
+        if (a.hu>0 && k%n<n-1) offer(k+1,opening?dx*a.hu:faces[k].east,true);
+        if (a.hu<0 && k%n>0) offer(k-1,opening?-dx*a.hu:-faces[k-1].east,true);
+        if (a.hv>0 && k<n*(n-1)) offer(k+n,opening?dx*a.hv:faces[k].south,false);
+        if (a.hv<0 && k>=n) offer(k-n,opening?-dx*a.hv:-faces[k-n].south,false);
     }
 }
 }
@@ -45,7 +48,10 @@ void TiledMacroWater::set_wind(FlightWind wind) {domain_->wind=std::move(wind);}
 
 void TiledMacroWater::prime_falls(const WaterfallFlow &natural) {
     auto &d=*domain_;
+    d.event_clock=true;
     if (d.audit.steps || d.audit.initial_flight_m3 || d.audit.elapsed_s!=0.) return;
+    if (d.patch && d.cache.terrain().opening && d.time_model.nodes.empty() && !d.patch->forced(0.) &&
+            !d.cache.terrain().overlay && d.drains.empty()) d.compile_window();
     const double retained=d.flight.volume();
     // 稳态口按延迟线持有一份 Qτ 开局库存。未接管时入、出同为 Q，净变化为零。
     // 只有开局天然河口进入此表，新增孔、闸门、漫溢均只能走 emit_rim。
@@ -55,47 +61,116 @@ void TiledMacroWater::prime_falls(const WaterfallFlow &natural) {
             return !p.source.natural() && !p.source.shaft &&
                 std::hypot(f.x-p.source.point.x,f.z-p.source.point.z)<std::max(4.,f.width);
         })) continue;
-        auto &p=d.flight.packets.emplace_back();
-        p.source={FlightSource::remote|uint32_t(f.reach),{f.x,f.y,f.z},{f.speed*f.nx,0,f.speed*f.nz},f.width};
-        p.begin=-flight_time(f.y);
-        p.rate=f.flow;
-        p.water=sim::WaterParcel::from_volume(-p.begin*p.rate);
-        p.groups[0]={p.water.volume_m3,0.,p.source.point-p.source.velocity*p.begin,
-                     p.source.velocity+FlightVector{0,9.81*p.begin,0}};
-        p.groups[0].point.y=0.;
-        p.area=f.flow/std::max(f.speed,1.e-9);
-        p.delay_segment=true;
+        FlightSource src{FlightSource::remote|uint32_t(f.reach),{f.x,f.y,f.z},
+                         {f.speed*f.nx,0,f.speed*f.nz},f.width};
+        d.flight.mouths.push_back(src);
+        Domain::FlightBed samples;
+        // 断面定位在连续岸线。穿出格心离散形成的最后半格后才可能再撞陆。
+        const auto lip=cell_at(src.point);
+        FlightScene scene{0.,[&](int i,int j) {
+            if (FlightCell{i,j}==lip) return FlightSite{};
+            return d.flight_site(samples,i,j);
+        },d.wind};
+        d.flight.prime(src,f.flow,0.,scene);
     }
-    d.unfold_mouths();
     d.audit.flight_m3=d.flight.volume();
     d.audit.initial_flight_m3=d.audit.flight_m3-retained;
 }
 
-void TiledMacroWater::Domain::unfold_mouths() {
-    // 页预取不接管。以陆侧格的真实所有权为准，在首个实测通量之前原位移交。
-    const double now=audit.elapsed_s;
-    FlightWater expanded;
-    for (auto &p:flight.packets) if (p.source.folded_mouth()) {
-        auto src=p.source;
-        const auto pos=src.point-src.velocity*(dx/std::max(src.velocity.norm(),1.e-9));
-        const auto b=blocks.find(TileKey::at(pos.x,pos.z));
-        const int k=b==blocks.end()?-1:b->second.tile->zone_at(pos.x,pos.z);
-        const bool near=patch && patch->index(pos.x,pos.z)>=0;
-        if (!near && (k<0 || (!b->second.zones[k].awake && !b->second.zones[k].detailed()))) continue;
-        const double age=p.water.volume_m3/p.rate;
-        src.id=FlightSource::history|uint32_t(src.id);
-        FlightWater line;
-        line.emit(src,now-age,now,p.water);
-        // 历史口只有云海端点。首次接触恰在 now，不能预结未来的落地量。
-        line.advance(now-age,age,{-1.,{},wind});
-        for (auto &q:line.packets) expanded.packets.push_back(std::move(q));
-        p.water={};
+// 一次接受步只向每个口门交付一次各边实测的质量和动量。四邻共享端点
+// 确定人工溢口，天然口按断面归属。逐边数据仍在 outlets 中供湿周取样。
+void TiledMacroWater::Domain::flush_rim(double start) {
+    if (rim_flux.empty()) return;
+    std::map<FlightCell,std::vector<uint64_t>> vertices;
+    const auto corner=[](const RimFlux &r,int side) {
+        return FlightCell{int(r.source.point.x)+side*r.nz,int(r.source.point.z)-side*r.nx};
+    };
+    for (const auto &[key,r]:rim_flux)
+        for (int side:{-1,1}) vertices[corner(r,side)].push_back(key);
+    std::map<uint64_t,RimFlux> mouths;
+    std::map<uint64_t,std::vector<FlightVector>> ports;
+    while (!rim_flux.empty()) {
+        auto id=rim_flux.begin()->first;
+        std::vector<uint64_t> queue{id};
+        RimFlux sum;
+        std::vector<FlightVector> points;
+        double best=sim::GuardSet::never;
+        for (size_t j=0;j<queue.size();++j) {
+            const auto it=rim_flux.find(queue[j]);
+            if (it==rim_flux.end()) continue;
+            const auto r=it->second;
+            points.push_back(r.source.point);
+            rim_flux.erase(it);
+            for (int side:{-1,1}) {
+                auto &adj=vertices[corner(r,side)];
+                queue.insert(queue.end(),adj.begin(),adj.end());
+                adj.clear();
+            }
+            for (const auto &mouth:flight.mouths) {
+                const auto d=mouth.point-r.source.point;
+                const double distance=std::hypot(d.x,d.z);
+                if (distance<best && distance<=std::max(4.,.65*mouth.width+2.)) {
+                    id=FlightSource::history|uint32_t(mouth.id);
+                    best=distance;
+                }
+            }
+            if (!sum.volume) sum=r;
+            else {
+                const double w=r.volume/(r.volume+sum.volume);
+                auto &a=sum.source;
+                const auto &b=r.source;
+                a.point=a.point+(b.point-a.point)*w;
+                a.velocity=a.velocity+(b.velocity-a.velocity)*w;
+                a.turbulence+=w*(b.turbulence-a.turbulence);
+                a.air+=w*(b.air-a.air);
+                a.width+=b.width;
+                sum.volume+=r.volume;
+                sum.begin=std::min(sum.begin,r.begin);
+                sum.end=std::max(sum.end,r.end);
+            }
+        }
+        if (!std::isfinite(best)) {
+            // 湿边涨缩时沿用与本段相交的上一时刻口门键。
+            for (auto &p:flight.packets) if (!p.source.natural() && !p.source.shaft &&
+                    flight_contiguous(p.end,start) && (sum.source.point-p.source.point).norm()<=
+                    .5*(sum.source.width+p.source.width) && !mouths.count(p.source.id)) {
+                id=p.source.id;
+                break;
+            }
+        }
+        ports[id].insert(ports[id].end(),points.begin(),points.end());
+        sum.source.id=id;
+        auto [it,inserted]=mouths.try_emplace(id,sum);
+        if (!inserted) {
+            auto &a=it->second;
+            const double w=sum.volume/(sum.volume+a.volume);
+            a.source.velocity=a.source.velocity+(sum.source.velocity-a.source.velocity)*w;
+            a.source.point=a.source.point+(sum.source.point-a.source.point)*w;
+            a.source.width+=sum.source.width;
+            a.volume+=sum.volume;
+            a.begin=std::min(a.begin,sum.begin);a.end=std::max(a.end,sum.end);
+        }
     }
-    if (expanded.packets.empty()) return;
-    auto &v=flight.packets;
-    v.erase(std::remove_if(v.begin(),v.end(),[](const auto &p){return !p.water.volume_m3;}),v.end());
-    v.insert(v.end(),expanded.packets.begin(),expanded.packets.end());
-    audit.flight_m3=flight.volume();
+    for (auto &[id,r]:mouths) {
+        // 预取、移窗不改变发射时钟。只有真实接管的流量才使原延迟段开始排空。
+        for (auto &p:flight.packets) if (p.source.folded_mouth() &&
+                id==(FlightSource::history|uint32_t(p.source.id))) {
+            p.source.id=id;
+            for (auto &g:p.groups) if (g.contact!=ImpactKind::Air) g.arrival=start;
+        }
+        // 凹岸各面形心可能落在陆地内部。以最外侧的实测湿面作扫掠起点，
+        // 获得同一条离床轨迹，同时保留汇合动量与逐列几何。
+        const auto &points=ports[id];
+        const auto center=r.source.point;
+        const auto along=r.source.velocity;
+        const auto port=*std::max_element(points.begin(),points.end(),[&](auto u,auto v) {
+            const double a=u.dot(along),b=v.dot(along);
+            return a==b?(u-center).norm()>(v-center).norm():a<b;
+        });
+        r.source.point.x=port.x;
+        r.source.point.z=port.z;
+        flight.emit(r.source,r.begin,r.end,sim::WaterParcel::from_volume(r.volume));
+    }
 }
 
 void TiledMacroWater::Domain::emit_rim(const RimOutlet &o,double width,double h,double vx,double vz,
@@ -121,7 +196,15 @@ void TiledMacroWater::Domain::emit_rim(const RimOutlet &o,double width,double h,
         const double keep=1.-volume/total;
         foam.air*=keep;foam.energy*=keep;
     }
-    flight.emit(source,t,t+dt,sim::WaterParcel::from_volume(volume));
+    auto [it,added]=rim_flux.try_emplace(source.id,RimFlux{source,volume,t,t+dt,o.nx,o.nz});
+    if (!added) {
+        auto &r=it->second;
+        const double w=volume/(r.volume+volume);
+        r.source.velocity=r.source.velocity+(source.velocity-r.source.velocity)*w;
+        r.source.point.y+=w*(source.point.y-r.source.point.y);
+        r.volume+=volume;
+        r.end=std::max(r.end,t+dt);
+    }
 }
 
 void TiledMacroWater::Domain::drain_stock(double dt) {
@@ -273,7 +356,11 @@ void TiledMacroWater::Domain::accept_impact(const WaterImpact &hit) {
         }
         solver.audit_.current_m3+=v;
         solver.audit_.exchange_m3+=v;
-        if (zone.fine) audit.fine_current_m3=solver.audit_.current_m3;
+        if (zone.fine) {
+            audit.fine_current_m3=solver.audit_.current_m3;
+            p.disturb(x,z);
+            invalidate_time();
+        }
         else {restrict_guard(p);audit.macro_current_m3+=v;}
     } else {
         seed(zone);
@@ -283,6 +370,13 @@ void TiledMacroWater::Domain::accept_impact(const WaterImpact &hit) {
         zone.level=zone.bed->storage.level(zone.volume);
         zone.evolved=true;
         audit.macro_current_m3+=v;
+        if (!time_model.nodes.empty()) {
+            if (zone.fold_index<time_model.nodes.size() && active[zone.fold_index]==&zone) {
+                auto &node=time_model.nodes[zone.fold_index];
+                node.volume=zone.volume;
+                node.routed=true;
+            } else invalidate_time();
+        }
     }
     audit.landed_m3+=v;
     audit.current_m3=audit.macro_current_m3+audit.fine_current_m3;
@@ -297,27 +391,21 @@ void TiledMacroWater::Domain::advance_flight(double dt) {
     };
     if (patch) receive(*patch);
     for (auto &p:guards) receive(*p);
+    flush_rim(audit.elapsed_s-dt);
     if (!drains.empty() || !flight.columns.empty()) drain_stock(dt);
     if (flight.packets.empty() && flight.foam.empty() && flight.wet_wall.empty() && !patch && guards.empty()) {
         flight.impacts.clear();audit.flight_m3=flight.vertical_volume();return;
     }
-    // 外部风场回调没有线程安全保证。静风大批量求交只读同一接受帧，每个任务自持床面缓存。
-    const int count=!wind && flight.packets.size()>=8192?std::max(1,pool.thread_count()):1;
-    if (flight_bed.size()<size_t(count)) flight_bed.resize(count);
-    std::vector<FlightScene> scenes(count);
-    for (int job=0;job<count;++job) {
-        auto &samples=flight_bed[job];
-        if (samples.size()>65536) samples.clear();
-        scenes[job]={cache.terrain().opening?0.:-100.,
-            [this,&samples](int i,int j){return flight_site(samples,i,j);},wind};
-    }
-    for (auto &s:scenes) s.bed_revision=works->bed_version;
+    // 按口门归并后只需要一个扫掠缓存。风场在当前接受步按 32 m 单元复用。
+    auto &samples=flight_bed;
+    if (samples.size()>65536) samples.clear();
+    FlightScene scene{cache.terrain().opening?0.:-100.,
+        [this,&samples](int i,int j){return flight_site(samples,i,j);},wind,works->bed_version};
     for (auto &p:flight.packets) if (p.source.folded_mouth()) {
         audit.remote_through_m3+=p.rate*dt;
         p.end=audit.elapsed_s;
         p.begin=p.end-p.water.volume_m3/p.rate;
     }
-    auto &scene=scenes.front();
     std::map<FlightCell,FlightVector> local_wind;
     if (wind) scene.wind=[&](FlightVector p,double time) {
         const FlightCell key{int(std::floor(p.x/32.)),int(std::floor(p.z/32.))};
@@ -325,10 +413,32 @@ void TiledMacroWater::Domain::advance_flight(double dt) {
         if (inserted) it->second=wind(p,time);
         return it->second;
     };
+    // 读档后延迟剖面由真值重建，风场改变只更新破碎和雾滴轨迹，库存、到达钟不重置。
+    for (auto &p:flight.packets) if (p.source.folded_mouth()) {
+        const auto sampled=scene.wind?scene.wind(p.source.point,p.end):FlightVector{};
+        if (p.profile && (sampled-p.sampled_wind).norm()<=.05) continue;
+        FlightWater replacement;
+        const auto lip=cell_at(p.source.point);
+        FlightScene path{scene.cloud_y,[&](int i,int j) {
+            return FlightCell{i,j}==lip?FlightSite{}:scene.site(i,j);
+        },scene.wind};
+        replacement.prime(p.source,p.rate,p.end,path,p.end-p.begin);
+        if (replacement.packets.empty()) continue;
+        auto &q=replacement.packets.front();
+        if (std::abs(q.begin-p.begin)>1.e-6) continue;
+        p.sampled_wind=sampled;
+        p.profile=std::move(q.profile);
+        p.groups=q.groups;
+        for (auto &phase:p.groups) phase.volume*=p.water.volume_m3/q.water.volume_m3;
+        p.k=q.k;
+        p.alpha=q.alpha;
+        p.area=q.area;
+    }
     flight.transport(dt,scene);
-    if (patch && !patch->still && (!time_model.local || time_model.remeasure)) jump_foam(flight,*patch,dt);
+    if (patch && !patch->still)
+        jump_foam(flight,*patch,dt,time_model.report.state==sim::FoldState::Steady && !time_model.remeasure);
     for (auto &p:guards) jump_foam(flight,*p,dt);
-    flight.advance_stripes(audit.elapsed_s-dt,dt,scenes.data(),count,&pool);
+    flight.advance(audit.elapsed_s-dt,dt,scene);
     for (auto &impact:flight.impacts) accept_impact(impact);
     audit.flight_m3=flight.volume();
 

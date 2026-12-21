@@ -278,7 +278,7 @@ void test_real_water_runtime_integration() {
 
         const auto stepped = runtime.advance_sync_for_test(0.5);
         check(stepped && stepped->error.empty() && stepped->physics_solve_ms > 0.0 &&
-              stepped->fine_substeps_last_step > 0 && stepped->active_fine_cells > 0,
+              stepped->fine_substeps_last_step == 0 && stepped->fold_state==sim::FoldState::Steady && stepped->active_fine_cells > 0,
               "DynamicWaterRuntime 分阶段拆解记录物理求解耗时、子步数与活跃水格");
 
         const auto sum = isolated_reg.summarize(8);
@@ -295,7 +295,7 @@ void test_real_water_runtime_integration() {
               "水系统映射覆盖 L1_SWE2D / Macro32m / Flight3D 表示层");
 
         const auto l1_unit = isolated_reg.find_unit("planet/g6068/i1/water/l1_swe/win");
-        check(l1_unit.has_value() && l1_unit->has_bounds && l1_unit->substeps_last_frame > 0,
+        check(l1_unit.has_value() && l1_unit->has_bounds && l1_unit->substeps_last_frame == 0 && l1_unit->fold_state==sim::FoldState::Steady,
               "可按 Scope Path 下钻查到 L1 SWE 单元与空间包围盒");
 
         // 切窗触发一次跃迁事件

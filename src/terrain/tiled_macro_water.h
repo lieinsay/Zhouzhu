@@ -14,7 +14,7 @@ constexpr size_t max_protected_windows=2;
 
 struct LakeBuffer {
     int id=-1;
-    double stage=0,volume=0,surface=0,margin=0;
+    double stage=0,volume=0,surface=0,margin=0,initial_stage=0;
     sim::FoldState state=sim::FoldState::Unfolded;
     uint64_t key=0;
     double discharge=0.,next_event=sim::GuardSet::never,cooldown=0.;
@@ -108,6 +108,7 @@ struct WaterProfile {
     int lake=-1,reach=-1;
     double station=0,stage=std::numeric_limits<double>::quiet_NaN(),vx=0,vz=0,area=0;
     bool wet=false;
+    double initial_stage=0.; // 与 stage 同断面、同权重，入图集前做双精度差
 };
 
 struct MacroFrame {
@@ -176,6 +177,7 @@ public:
     void set_periodic_port(double x,double z,std::vector<WaterPhase> phases);
     MacroStep advance_time(double requested_s,bool away=false);
     FoldReport fold_report() const;
+    sim::FoldState partition_state(size_t i) const;
     void catchup_macro(double elapsed_s,const std::function<bool()> &cancel = {});
     void import_state(const DynamicWaterState &state,const WaterIdentity &expected,bool activate_window,
                       const std::function<bool()> &cancel = {});

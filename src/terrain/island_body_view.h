@@ -74,6 +74,13 @@ struct IslandWaterVertex {
     int island=-1,lake=-1,reach=-1;
     float station=0;
 };
+// 不同水体的弧长坐标不能平均，裁剪和岸线共用同一归属规则。
+struct WaterProfileKey {
+    int island,lake,reach;
+    double station;
+    WaterProfileKey interpolate(WaterProfileKey other,bool wet,bool other_wet,double t) const;
+};
+
 // 单个水块的两次顺序调用。保存首次生成、尚未剔除浅水连通分量的三角形。
 struct IslandBodyWaterPass {
     IslandBodyWaterWindow area{};

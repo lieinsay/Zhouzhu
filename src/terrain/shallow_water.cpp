@@ -389,6 +389,7 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
             };
             struct Pair { Trace minus, plus; };
             auto traces = [&](int k, int i) -> Pair {
+                if (!decoded_.empty() && !decoded_[k]) return {};
                 const State &s = field[k];
                 if (s.h == 0.0) return {};
                 auto normal = [&](const State &q) { return q.h ? (along_x ? q.hu : q.hv) / q.h : 0.0; };
@@ -433,6 +434,7 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
                 momentum -= fraction * sign * sections_[k].stored_depth(s.h) * u * (u + wave);
             };
             auto face = [&](int a, int b, Trace ta, Trace tb, double fall, ExchangePort *port = nullptr) {
+                if (!decoded_.empty() && (a<0 || !decoded_[a]) && (b<0 || !decoded_[b])) return;
                 const bool left = a >= 0 && bed_[a].holds_water();
                 const bool right = b >= 0 && bed_[b].holds_water();
                 if (port && !port->active) port = nullptr;
@@ -640,7 +642,8 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
                     q.hv += dt * rate.hv;
                 }
                 next_[i] = q;
-                predictor_[i] = friction(i, q, dt);
+                predictor_[i] = !decoded_.empty() && !decoded_[i] && !changes_[i].in && !changes_[i].out ?
+                    with_depth(q,sections_[i].depth(q.h)) : friction(i, q, dt);
                 stage_faces_[i] = changes_[i].faces;
             }
         });
@@ -669,7 +672,8 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
                 s.hv *= keep;
                 s.h -= take;
             }
-            next_[i] = friction(i, s, dt);
+            next_[i] = !decoded_.empty() && !decoded_[i] && !changes_[i].in && !changes_[i].out ?
+                with_depth(s,section.depth(s.h)) : friction(i, s, dt);
             auto &flux = stage_faces_[i];
             flux.east = 0.5 * (flux.east + changes_[i].faces.east);
             flux.south = 0.5 * (flux.south + changes_[i].faces.south);

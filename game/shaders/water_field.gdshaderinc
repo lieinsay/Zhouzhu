@@ -15,7 +15,8 @@ vec4 water_section(vec4 key) {
     int lake = int(key.y);
     int reach = int(key.z);
     if (lake >= 0 && lake < int(counts.x)) return profile_texel(lake + 1);
-    if (reach < 0 || reach >= int(counts.y)) return vec4(0.0);
+    if (lake >= 0 || reach < 0 || reach >= int(counts.y) || key.w < 0.0 || isnan(key.w) || isinf(key.w))
+        return vec4(0.0);
     vec4 head = profile_texel(1 + int(counts.x) + reach);
     float u = max(key.w / 16.0 - 0.5, 0.0);
     if (u >= head.y) return vec4(0.0);
@@ -29,14 +30,25 @@ vec4 water_section(vec4 key) {
 
 void water_elevation(vec4 key, inout vec3 pos, inout vec4 column) {
     vec4 field = water_section(key);
+    // 远景河道的变化场按 16 m 取样。孤立的多米级尖峰同时偏离上下游，
+    // 而整座湖库的同步涨落及真实连续回水不受此检查影响。
+    if (key.y < 0.0 && field.w > 0.0 && abs(field.x) > 8.0) {
+        vec4 left = water_section(key - vec4(0.0, 0.0, 0.0, 16.0));
+        vec4 right = water_section(key + vec4(0.0, 0.0, 0.0, 16.0));
+        if ((left.w <= 0.0 || abs(left.x - field.x) > 8.0) &&
+            (right.w <= 0.0 || abs(right.x - field.x) > 8.0)) field = vec4(0.0);
+    }
     // 河块只平移 XZ，静态承载面和物理图集共享群内 Y。干段保留原顶点。
     if (field.w < 0.0 || any(isnan(field)) || any(isinf(field))) {
         column.w = 0.0;
         column.xy = vec2(0.0);
     } else if (field.w > 0.0) {
-        column.w = max(0.0, column.w + field.x - pos.y);
-        column.xy = field.yz;
-        pos.y = field.x;
+        // X 是同一断面相对开局的水头增量。干岸保留原床交线，退水最多降到本点床面。
+        float depth = column.w <= 0.0001 ? 0.0 : column.w;
+        float delta = max(-depth, field.x);
+        column.w = depth + delta;
+        column.xy = column.w > 0.0 ? field.yz : vec2(0.0);
+        pos.y += delta;
     }
 }
 

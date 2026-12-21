@@ -220,6 +220,7 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_fold_summary", "top_k"), &GroupWorld::get_fold_summary, DEFVAL(8));
     ClassDB::bind_method(D_METHOD("export_fold_report_json", "path", "top_k", "event_limit"), &GroupWorld::export_fold_report_json, DEFVAL(8), DEFVAL(128));
     ClassDB::bind_method(D_METHOD("_sample_water_reference_for_test","points"), &GroupWorld::sample_water_reference_for_test);
+    ClassDB::bind_method(D_METHOD("_water_profiles_for_test"), &GroupWorld::water_profiles_for_test);
     ClassDB::bind_method(D_METHOD("get_waterfall_stats"), &GroupWorld::get_waterfall_stats);
     ClassDB::bind_method(D_METHOD("set_dynamic_water_follow","follow"),&GroupWorld::set_dynamic_water_follow);
     ClassDB::bind_method(D_METHOD("set_dynamic_water_steady_cache","enabled"),&GroupWorld::set_dynamic_water_steady_cache);

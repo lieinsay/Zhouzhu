@@ -3,6 +3,7 @@
 #include "island_body_view.h"
 #include "island_bed_sampler.h"
 #include "wet_shore.h"
+#include "waterfall_mesh.h"
 #include <chrono>
 #include <thread>
 
@@ -14,7 +15,7 @@ using namespace tiled;
 struct MacroFrame::State {
     struct Stored {
         double volume, stage, vx, vz, signal, distance;
-        bool fine, awake, opened, evolved;
+        bool fine, awake, opened, evolved, compiled;
         std::shared_ptr<FoldShape> shape;
     };
     struct Page {
@@ -48,7 +49,8 @@ struct MacroFrame::State {
     std::vector<swe::State> cells;
     std::vector<DynamicBedSample> reference_bed;
     bool dormant=false,settled=false;
-    bool passive=false;
+    std::bitset<256> disturbed;
+    bool passive=false,event_clock=false;
     uint64_t wakes=0;
     std::vector<Solver::Discharge> fine_discharge;
 };
@@ -106,7 +108,7 @@ std::vector<WaterProfile> MacroFrame::render_profiles() const {
     // 已接管的扰动、保护区和水工区仍按各自实际柱态读。
     std::map<int,WaterProfile> lakes;
     for (const auto &b:state->basins)
-        if (b.surface>lakes[b.id].area) lakes[b.id]={b.id,-1,0,b.stage,0,0,b.surface,b.volume>0};
+        if (b.surface>lakes[b.id].area) lakes[b.id]={b.id,-1,0,b.stage,0,0,b.surface,b.volume>0,b.initial_stage};
     for (const auto &[key,page]:state->pages) {
         const auto &zones=page.tile->zones();
         for (size_t i=0;i<zones.size();++i) {
@@ -115,14 +117,18 @@ std::vector<WaterProfile> MacroFrame::render_profiles() const {
             if (p.fine) continue;
             if (z.river) {
                 const auto &r=*z.river;
-                double stage=0;
-                const double w=z.datum ? z.datum->weight(p.stage) : 0.;
-                for (const auto &s:r.strips) stage+=p.stage+w*s.offset;
+                const auto mean=[&](double eta) {
+                    double total=0.;
+                    const double w=z.datum?z.datum->weight(eta):0.;
+                    for (const auto &strip:r.strips) total+=eta+w*strip.offset;
+                    return total/r.strips.size();
+                };
                 if (!r.strips.empty())
-                    result.push_back({-1,r.reach,r.center,stage/r.strips.size(),p.vx,p.vz,
-                                      4.*r.strips.size(),p.volume>0});
+                    result.push_back({-1,r.reach,r.center,mean(p.stage),p.vx,p.vz,
+                                      4.*r.strips.size(),p.volume>0,mean(z.storage.level(z.initial_m3).stage_m)});
             } else if (z.lake>=0 && !z.datum && !z.modified && p.volume>0 && !lakes.count(z.lake)) {
-                lakes[z.lake]={z.lake,-1,0,p.stage,0,0,z.storage.level(p.volume).surface_m2,true};
+                lakes[z.lake]={z.lake,-1,0,p.stage,0,0,z.storage.level(p.volume).surface_m2,true,
+                               z.storage.level(z.initial_m3).stage_m};
             }
         }
     }
@@ -132,7 +138,7 @@ std::vector<WaterProfile> MacroFrame::render_profiles() const {
     if (owner && owner->body) {
         const auto &w=owner->water;
         for (int i=0;i<int(w.lake_stage_m.size());++i) if (!lakes.count(i))
-            lakes[i]={i,-1,0,w.lake_stage_m[i],0,0,1.,w.lake_volume_m3[i]>0};
+            lakes[i]={i,-1,0,w.lake_stage_m[i],0,0,1.,w.lake_volume_m3[i]>0,w.lake_stage_m[i]};
         std::set<std::pair<int,int>> owned;
         for (const auto &p:result) owned.emplace(p.reach,int(p.station/16.));
         for (const auto &r:owner->body->reaches) {
@@ -151,11 +157,16 @@ std::vector<WaterProfile> MacroFrame::render_profiles() const {
                 const auto mix=[&](double x,double y) {return x+u*(y-x);};
                 const double v=mix(velocity[j-1],velocity[j]);
                 result.push_back({-1,r.id,i*16.+8.,mix(stage[j-1],stage[j]),
-                                  v*mix(a.tx,b.tx),v*mix(a.tz,b.tz),1.,mix(width[j-1],width[j])>0});
+                                  v*mix(a.tx,b.tx),v*mix(a.tz,b.tz),1.,mix(width[j-1],width[j])>0,
+                                  mix(stage[j-1],stage[j])});
             }
         }
     }
-    for (const auto &[id,lake]:lakes) result.push_back(lake);
+    for (auto &[id,lake]:lakes) {
+        if (std::abs(lake.stage-lake.initial_stage)<=4.*std::numeric_limits<double>::epsilon()*
+                std::max(1.,std::abs(lake.initial_stage))) lake.stage=lake.initial_stage;
+        result.push_back(lake);
+    }
     return result;
 }
 
@@ -198,7 +209,8 @@ size_t MacroFrame::resident_bytes() const {
     size_t total=sizeof(State)+bytes(s.columns.entries)+bytes(s.order)+bytes(s.guards)+bytes(s.cells)+bytes(s.fine_discharge)+bytes(s.reference_bed)+
                  bytes(s.discharge)+bytes(s.outlets)+bytes(s.interfaces)+sizeof(DamBedSampler)+sizeof(WaterWorks);
     for (const auto &p:s.guards) total+=bytes(p.second);
-    total+=bytes(s.shafts)+bytes(s.flight.packets)+bytes(s.flight.columns)+bytes(s.flight.impacts);
+    total+=bytes(s.shafts)+bytes(s.flight.packets)+bytes(s.flight.columns)+bytes(s.flight.impacts)+bytes(s.flight.mouths);
+    for (const auto &packet:s.flight.packets) if (packet.profile) total+=bytes(*packet.profile);
     total+=s.flight.foam.size()*sizeof(std::pair<FlightCell,Foam>)+s.flight.wet_wall.size()*sizeof(std::pair<FlightCell,double>);
     for (const auto &d:s.shafts) total+=bytes(d.wet_rim)+bytes(d.polygon);
     for (const auto &item:s.pages) {
@@ -225,6 +237,8 @@ MacroFrame TiledMacroWater::capture_frame(bool include_bed) const {
     const auto state=fold_report().state;
     s->settled=d.time_model.restored_steady || state==sim::FoldState::Steady || state==sim::FoldState::Dormant;
     s->passive=d.passive;
+    s->event_clock=d.event_clock;
+    if (d.patch) s->disturbed=d.patch->disturbed;
     s->wakes=d.wakes;
     s->grid=d.last_grid;
     s->order = d.order;
@@ -247,7 +261,7 @@ MacroFrame TiledMacroWater::capture_frame(bool include_bed) const {
         for (const auto &z : b.zones) {
             if (!z.fine) ++(z.bed->datum?s->sloped:s->flat);
             page.zones.push_back({z.volume,z.level.stage_m,z.velocity.vx(),z.velocity.vz(),
-                                  z.signal_m,z.distance_m,z.fine,z.awake,z.opened,z.evolved,z.shape});
+                                  z.signal_m,z.distance_m,z.fine,z.awake,z.opened,z.evolved,z.compiled,z.shape});
         }
     }
     s->discharge.reserve(d.faces.size());
@@ -325,6 +339,7 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     d.sparse=s.sparse;
     d.dormant=s.dormant;
     d.passive=s.passive;
+    d.event_clock=s.event_clock;
     d.wakes=s.wakes;
     d.last_grid=s.grid;
     if (d.works->bed_version!=s.works->bed_version) d.memory={};
@@ -359,6 +374,7 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
             z.distance_m = saved.distance;
             z.awake = saved.awake;
             z.evolved = saved.evolved;
+            z.compiled=saved.compiled;
             z.guarded=nullptr;
             z.shape=saved.shape;
             if (z.shape) d.list_shape(z);
@@ -405,6 +421,7 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     d.bind();
     d.interfaces = s.interfaces;
     for (const auto &[g,water]:s.guards) d.restore_guard(g,water);
+    p.disturbed=s.disturbed;
     p.solver->cells_ = s.cells;
     p.solver->discharges_ = s.fine_discharge;
     p.solver->audit_ = s.fine;
@@ -584,6 +601,13 @@ void TiledMacroWater::import_state(const DynamicWaterState &s,const WaterIdentit
     }
     d.audit=s.budget;
     d.flight=s.flight;
+    if (terrain.opening && d.flight.mouths.empty()) {
+        WaterfallFlow falls;
+        falls.add_island(*terrain.opening);
+        for (const auto &f:falls.falls) if (f.reach>=0 && f.flow>0.)
+            d.flight.mouths.push_back({FlightSource::remote|uint32_t(f.reach),{f.x,f.y,f.z},
+                                      {f.speed*f.nx,0,f.speed*f.nz},f.width});
+    }
     d.wind=old.wind;
     d.conduits.restore(s.conduits);
     d.audit.conduit=d.conduits.state.audit();

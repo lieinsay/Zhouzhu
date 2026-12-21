@@ -270,7 +270,8 @@ struct Builder {
         const int land=s.land[k] ? k : nearest;
         const double x=rim ? (land%n+.5)*dx : i*dx;
         const double z=rim ? (land/n+.5)*dx : j*dx;
-        const double y=nearest>=0 ? std::min(s.bed_y[land],level(nearest)) : s.bed_y[land];
+        if (nearest<0) return -1;
+        const double y=level(nearest);
         id=int32_t(mesh.vertices.size());
         mesh.vertices.push_back({float(x),float(y-mesh.base_y),float(z),0,0,0,0,0});
         return id;
@@ -279,7 +280,13 @@ struct Builder {
     void tri(int32_t a,int32_t b,int32_t c) {
         if (a<0 || b<0 || c<0) return;
         const auto &u=mesh.vertices[a],&v=mesh.vertices[b],&w=mesh.vertices[c];
-        if ((v.x-u.x)*(w.z-u.z)<=(v.z-u.z)*(w.x-u.x)) return;
+        if (std::max({u.depth,v.depth,w.depth})<float(render_wet_depth_m)) return;
+        const auto finite=[](const DynamicWaterVertex &p) {
+            return std::isfinite(p.x+p.y+p.z+p.gx+p.gz+p.vx+p.vz+p.depth+p.aeration+p.turbulence+p.well);
+        };
+        if (!finite(u) || !finite(v) || !finite(w)) return;
+        const double area=double(v.x-u.x)*(w.z-u.z)-double(v.z-u.z)*(w.x-u.x);
+        if (!(area>0.)) return;
         mesh.indices.push_back(a);
         mesh.indices.push_back(b);
         mesh.indices.push_back(c);
@@ -300,9 +307,12 @@ struct Builder {
         const auto pair=std::make_pair(u,v);
         auto it=shore.find(pair);
         if (it!=shore.end()) return it->second;
-        const double d=s.depth_m[u],dry=std::min(0.,level(u)-s.bed_y[v]);
-        const double t=std::clamp(d/(d-dry),.02,.98);
-        const double bed=s.bed_y[u]+t*(s.bed_y[v]-s.bed_y[u]);
+        // 陡岸沿实床与湿侧自由面求交，绝不钳制交点再反推高度。
+        // 低干床尚未接受水柱，波前只延展到本湿控制体的面，厚度收敛到零。
+        const double rise=s.bed_y[v]-s.bed_y[u];
+        const bool film=rise>0. && rise<s.depth_m[u] && s.depth_m[u]-rise<=render_wet_depth_m;
+        const double t=rise>=s.depth_m[u]?s.depth_m[u]/rise:film?1.:.5;
+        const double bed=film?s.bed_y[v]:level(u);
         const double x=(u%n+.5+t*(v%n-u%n))*dx;
         const double z=(u/n+.5+t*(v/n-u/n))*dx;
         const double speed=1.-t;
@@ -313,16 +323,72 @@ struct Builder {
         return id;
     }
 
+    // 床阶和刚改地形成的涌波在格心之间可能没有连续水柱。此时按控制体
+    // 重建四个半格，贴床面止于公共面。只让两边确有重叠的水柱共用水头。
+    bool front(int i,int j) {
+        const int k=j*n+i;
+        const int v[]={k,k+1,k+n+1,k+n};
+        double low=1.e30,high=-1.e30,floor=1.e30,crest=-1.e30,thin=1.e30;
+        for (int a:v) {
+            if (!s.land[a]) return false;
+            floor=std::min(floor,s.bed_y[a]);
+            crest=std::max(crest,s.bed_y[a]);
+            if (!wet[a]) continue;
+            thin=std::min(thin,s.depth_m[a]);
+            low=std::min(low,level(a));high=std::max(high,level(a));
+        }
+        // 等水头连续湿槽完全沿实床截岸，坡度本身不是断开的水舌。
+        const bool step=std::any_of(v,v+4,[&](int a){return !wet[a] && s.bed_y[a]<high-.5;});
+        if (high-low<=.5*dx && (thin>=.24 || crest-floor<=.5 || (!step && high-low<=render_wet_depth_m)))
+            return false;
+        for (int a=0;a<4;++a) if (wet[v[a]]) {
+            const int u=v[a];
+            const int id=corner(u%n,u/n);
+            const auto face=[&](int b) {
+                if (!wet[b]) return shore_point(u,b);
+                const double x=.5*(u%n+b%n+1)*dx,z=.5*(u/n+b/n+1)*dx;
+                const double sill=std::max(s.bed_y[u],s.bed_y[b]);
+                const bool attached=sill+render_wet_depth_m<std::min(level(u),level(b)) &&
+                    std::abs(level(u)-level(b))<=.5*dx && thin>=.24;
+                // 读回水柱以半开格为准。共面点和中心点必须使用实际持有格的
+                // 全部属性，不可把两格均值伪装成另一根真实水柱。
+                const int pt=vertex(x,z,attached?std::max(u,b):u);
+                if (!attached) mesh.vertices[pt].depth=0.f;
+                return pt;
+            };
+            const int b=face(v[(a+1)%4]),d=face(v[(a+3)%4]);
+            const auto &q=mesh.vertices[b],&r=mesh.vertices[d];
+            const double x=q.x+r.x-mesh.vertices[id].x,z=q.z+r.z-mesh.vertices[id].z;
+            const int owner=int(z/dx)*n+int(x/dx);
+            const bool continuous=q.depth>0 && r.depth>0 && wet[owner] &&
+                std::max({level(owner),level(u),mesh.base_y+q.y,mesh.base_y+r.y})-
+                std::min({level(owner),level(u),mesh.base_y+q.y,mesh.base_y+r.y})<=.5*dx;
+            const int center=vertex(x,z,continuous?owner:u);
+            if (!continuous) mesh.vertices[center].depth=0.f;
+            tri(id,b,center);
+            tri(id,center,d);
+        }
+        return true;
+    }
+
     bool clip_land(int i,int j,int step=1) {
         const int k=j*n+i;
         const int v[]={k,k+step,k+(n+1)*step,k+n*step};
         int count=0;
         double ref=0.;
         for (int a:v) {
-            if (!s.land[a]) return false;
+            if (!s.land[a]) {
+                if (!world_grid) return false;
+                // 空列的外排面由离床幕接管。只连接实际存在的三个相邻湿格心。
+                int ids[4],used=0;
+                for (int k0:v) if (wet[k0]) ids[used++]=corner(k0%n,k0/n);
+                if (used==3) tri(ids[0],ids[1],ids[2]);
+                return true;
+            }
             if (wet[a]) { ++count; ref+=level(a); }
         }
-        if (!count || count==4) return false;
+        if (!count) return true;
+        if (count==4) return false;
         ref/=count;
         double sum=0.;
         for (int a:v) sum+=wet[a] ? s.depth_m[a] : std::min(0.,ref-s.bed_y[a]);
@@ -337,6 +403,8 @@ struct Builder {
             }
             if (!split && wet[u]!=wet[b]) ids[size++]=shore_point(u,b);
         }
+        // 从湿角扇出，避免两条切岸边构成零水深耳片。
+        if (size && mesh.vertices[ids[0]].depth==0.f) std::rotate(ids,ids+1,ids+size);
         for (int a=2;a<size;++a) tri(ids[0],ids[a-1],ids[a]);
         return true;
     }
@@ -408,7 +476,7 @@ struct Builder {
                 (side<0 || !wet[cell(mx,mz)])) return;
         // 孔内纯空的格不能为邻格细分而借用别处的湿格心。
         if (!hole.empty() && shaft_tile(i,j,step,side)) return;
-        if (step==1 && clip_land(i,j)) return;
+        if (step==1 && (front(i,j) || clip_land(i,j))) return;
         // 从上向下看，西北、东北、东南、西南是 Godot 的顺时针正面。
         const int32_t p[]={corner(i,j),corner(i+step,j),corner(i+step,j+step),corner(i,j+step)};
         const int32_t mid=side<0 ? -1 : corner(mx,mz);
@@ -447,18 +515,26 @@ struct Builder {
         const double x=(i+.5*size+.5)*dx,z=(j+.5*size+.5)*dx;
         if (std::hypot(x-n,z-n)>400.+1.5*size) return;
         bool any=false,all=true,edge=false,air=false;
+        double high=-1.e30,low=1.e30,bed_low=1.e30,thin=1.e30;
         for (int v=j;v<=j+size;++v) for (int u=i;u<=i+size;++u) {
             const int k=v*n+u;
             any|=bool(wet[k]);all&=bool(wet[k]);
             air|=!s.land[k];
             edge|=bool(anchor[k] || hole[k]);
+            if (s.land[k]) bed_low=std::min(bed_low,s.bed_y[k]);
+            if (wet[k]) {
+                high=std::max(high,level(k));low=std::min(low,level(k));
+                thin=std::min(thin,s.depth_m[k]);
+            }
         }
         if (!any) return;
         const double distance=std::hypot(x-eye_x,z-eye_z);
         const double factor=1./(1.+pass*.5);
         const int detail=distance<48*factor ? 1 : distance<108*factor ? 2 : distance<220*factor ? 4 : 8;
         const int bank=pass<2 || distance<144. ? 1 : pass==2 ? 2 : 4;
-        if (size>1 && (size>detail || edge || air || (!all && size>bank))) {
+        // 粗叶的四角不足以描述中间的陡岸或窄槽，先细分再求交。
+        const bool narrow=(!all || thin<.24) && high-bed_low>.5;
+        if (size>1 && (size>detail || edge || air || narrow || high-low>dx*.5 || (!all && size>bank))) {
             const int h=size/2;
             partition(i,j,h,pass); partition(i+h,j,h,pass);
             partition(i,j+h,h,pass); partition(i+h,j+h,h,pass);
@@ -470,7 +546,11 @@ struct Builder {
 
     void leaf(Leaf l) {
         const int i=l.i,j=l.j,size=l.size;
-        if (l.mixed && clip_land(i,j,size)) return;
+        if (size==1 && front(i,j)) return;
+        if (l.mixed) {
+            clip_land(i,j,size);
+            return;
+        }
         const int x[]={i,i+size,i+size,i},z[]={j,j,j+size,j+size};
         int ids[32],count=0;
         for (int a=0;a<4;++a) {
@@ -485,6 +565,7 @@ struct Builder {
             tri(ids[0],ids[1],ids[2]);tri(ids[0],ids[2],ids[3]);
         }
         if (count>4) {
+            if (!wet[(j+size/2)*n+i+size/2]) return;
             const int mid=corner(i+size/2,j+size/2);
             for (int k=0;k<count;++k) tri(ids[k],ids[(k+1)%count],mid);
         }

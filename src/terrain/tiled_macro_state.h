@@ -69,6 +69,7 @@ struct Zone {
     std::vector<size_t> incident;
     TileKey key;
     bool listed = false, opened = false, fine = false, awake = true, evolved = false, shape_listed=false;
+    bool compiled=false; // 稳态剖面仍持有库存，只有实际抵达的波前使其重解动量
     double signal_m = 0.0, distance_m = 0.0;
     double available = 0.0, wet_area = 0.0, stage = 0.0;
     double supply = 0.0, pump = 0.0;
@@ -116,7 +117,7 @@ struct LakeBasin {
     LakeBuffer buffer;
     bool disturbed=false;
     std::vector<Zone *> members;
-    double stable_s=0.,idle_s=0.;
+    double stable_s=0.,idle_s=0.,recovery_s=0.;
     sim::GuardBound residual{.05,.025,-.05,-.025,3.};
     void settle(double dt);
 };
@@ -147,7 +148,14 @@ struct TiledPatch {
         sim::GuardBound residual{1.,.8,-1.,-.8,3.};
         double quiet_s=0.;
     } departure;
+    double protected_s=0.;
     bool forced(double now) const;
+    // 16×16 个 32 m 分区。解码集合由编辑足迹和实际湿连通传播决定。
+    std::bitset<256> disturbed;
+    static int partition(int site) {return (site/4096)*16+(site%256)/16;}
+    void disturb(double x,double z);
+    void decode();
+    double round_trip() const;
     bool settled(double dt,double now);
     // 平湖证书只在换床、换窗、端口变化或收到撞击时失效。
     bool level_checked=false,still=false;
@@ -235,6 +243,9 @@ struct TiledMacroWater::Domain {
     bool sparse = false;
     bool dormant = false;
     bool passive = false;
+    // 显式 step 对拍轨保持所有尚未观测的剖面；运行时用 prime_falls 或
+    // advance_time 选用事件时钟。两条轨的几何和守恒状态完全相同。
+    bool event_clock=false;
     uint64_t wakes = 0;
     std::shared_ptr<const WaterWorks> works = std::make_shared<WaterWorks>();
     struct WorkShare { Zone *zone; const WaterWorkSource *source; double fraction; };
@@ -257,10 +268,16 @@ struct TiledMacroWater::Domain {
     FlightWater flight;
     FlightWind wind;
     using FlightBed=std::unordered_map<uint64_t,FlightSite>;
-    std::vector<FlightBed> flight_bed;
+    FlightBed flight_bed;
     FlightSite flight_site(FlightBed &samples,int i,int j) const;
     void advance_flight(double dt);
-    void unfold_mouths();
+    struct RimFlux {
+        FlightSource source;
+        double volume=0.,begin=0.,end=0.;
+        int nx=0,nz=0;
+    };
+    std::map<uint64_t,RimFlux> rim_flux;
+    void flush_rim(double start);
     void accept_impact(const WaterImpact &impact);
     void emit_rim(const RimOutlet &o,double width,double h,double vx,double vz,double t,double dt,double volume);
     void drain_stock(double dt);
@@ -288,7 +305,7 @@ struct TiledMacroWater::Domain {
     struct TimeModel {
         FoldReport report;
         sim::GuardBound error{1.,.8,-1.,-.8,3.};
-        bool local=false,remeasure=false,restored_steady=false,refresh_macro=false;
+        bool equilibrium=false,local=false,remeasure=false,restored_steady=false,refresh_macro=false;
         double drain_area=0.,drain_head=0.;
         double observed=0,anchor=0,elapsed=0;
         std::vector<double> outer_stage;
@@ -303,10 +320,18 @@ struct TiledMacroWater::Domain {
             double volume=0,delta=0,in=0,send=0,supply=0,pump=0;
             int low=-1;
             bool remote=false;
+            double head_reference=0.,quiet_s=0.,reference_vx=0.,reference_vz=0.;
+            double wave_extent_m=0.,quiet_volume=0.;
+            bool routed=false;
         };
         std::vector<Node> nodes;
         struct Edge {size_t face; double q;};
         std::vector<Edge> edges;
+        // 真实外排与内部路由共享供水者，出口另保留每列的发射数据。
+        struct Exit {size_t face,port,node;double q,width,head,vx,vz;};
+        std::vector<Exit> exits;
+        struct Spill {size_t face; int from,to; double sill,width,held;};
+        std::vector<Spill> spills;
         struct Wet {int site; size_t node;};
         std::vector<Wet> wet;
     } time_model;
@@ -320,7 +345,10 @@ struct TiledMacroWater::Domain {
     double advance_periodic(double limit);
     bool measure_orifice(double dt);
     double advance_orifice(double limit);
-    bool fold_candidate() const;
+    bool needs_observation() const;
+    bool coupled_macro() const;
+    void compile_window();
+    void route_l0(double dt);
     bool local_step(double dt,MacroBudget &next,Totals &sums);
     double apply_columns();
 

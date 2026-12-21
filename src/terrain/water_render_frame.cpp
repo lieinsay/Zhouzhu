@@ -6,6 +6,7 @@
 #include <cstring>
 #include <map>
 #include <numeric>
+#include <set>
 #include <stdexcept>
 
 namespace swe {
@@ -69,13 +70,13 @@ void WaterAtlas::build(const std::vector<WaterProfile> &profiles) {
         auto &t=texels[i];
         // 同一链距可跨页，逐断面按实际投影面积归约，干段留独立标志。
         if (!p.wet || !(p.area>0.) || !std::isfinite(areas[i]+p.area) ||
-                !std::isfinite(float(p.stage)) || !std::isfinite(float(p.vx)) || !std::isfinite(float(p.vz))) {
+                !std::isfinite(float(p.stage-p.initial_stage)) || !std::isfinite(float(p.vx)) || !std::isfinite(float(p.vz))) {
             if (!areas[i]) t={0,0,0,-1};
             continue;
         }
         const double a=p.area/(areas[i]+p.area);
         areas[i]+=p.area;
-        t={float(t[0]+a*(p.stage-t[0])),float(t[1]+a*(p.vx-t[1])),
+        t={float(t[0]+a*((p.stage-p.initial_stage)-t[0])),float(t[1]+a*(p.vx-t[1])),
            float(t[2]+a*(p.vz-t[2])),1.f};
     }
 }
@@ -84,7 +85,7 @@ WaterAtlas::Texel WaterAtlas::sample(int lake,int reach,double station) const {
     if (texels.empty()) return {};
     const int lakes=int(texels[0][0]);
     if (lake>=0 && lake<lakes) return texels[1+lake];
-    if (reach<0 || reach>=int(texels[0][1]) || !std::isfinite(station)) return {};
+    if (lake>=0 || reach<0 || reach>=int(texels[0][1]) || station<0 || !std::isfinite(station)) return {};
     const auto header=texels[1+lakes+reach];
     const double u=std::max(0.,station/16.-.5);
     if (u>=header[1]) return {};
@@ -273,7 +274,8 @@ using EmitterKey=std::pair<bool,uint64_t>;
 struct Run {
     std::vector<const FlightPacket *> packets;
     double begin=0,end=0,mass=0,priority=0;
-    const FlightSource &source() const {return packets.front()->source;}
+    std::optional<FlightSource> column;
+    const FlightSource &source() const {return column?*column:packets.front()->source;}
     bool history() const {return begin<0. || source().natural();}
 };
 
@@ -298,6 +300,15 @@ std::vector<Knot> trajectory(const Run &run,int layer,double now,int segments) {
     for (const auto *p:run.packets) {
         const auto &g=p->groups[layer];
         if (!(g.volume>0.)) continue;
+        if (p->profile && flight_contiguous(p->end,now)) {
+            for (const auto &section:*p->profile) {
+                const auto &phase=section.phase[layer];
+                if (phase.volume>0.)
+                    points.push_back({phase.point,phase.velocity,section.age,phase.volume,section.area,
+                        section.alpha,section.k,p->rate*phase.volume,sheet_visibility(*p)});
+            }
+            continue;
+        }
         const double age=std::max(0.,now-p->begin);
         const double fraction=g.volume/p->water.volume_m3;
         const double span_s=p->end-p->begin;
@@ -307,7 +318,7 @@ std::vector<Knot> trajectory(const Run &run,int layer,double now,int segments) {
             const double dt=std::min(age,p->end-p->begin);
             V pos=p->tail(now);
             V vel=p->source.velocity-V{0,9.81*std::max(0.,now-p->end),0};
-            if (layer || g.contact!=ImpactKind::Air) {
+            if (layer) {
                 const double span=g.contact==ImpactKind::Air ? dt :
                     std::clamp(g.arrival+p->end-p->begin-now,0.,dt);
                 pos=g.point-g.velocity*span;
@@ -455,15 +466,40 @@ std::vector<Lip> outlets(WaterRenderFrame &out,const DynamicWaterSnapshot &s,
 
 // 负时间宽口历史只有一组发射矢量。按实际湿表面的单侧边展开，
 // 不把弯曲河口退化成过中心的一条直线。远景保留天然断面的宽深分布。
-std::vector<Lip> opening_profile(const WaterRenderFrame &out,const DynamicWaterSnapshot &s,
+std::vector<Lip> opening_profile(WaterRenderFrame &out,const DynamicWaterSnapshot &s,
         const DynamicWaterMesh &surface,const Run &run) {
     const auto &src=run.source();
-    if (src.shaft || !run.history()) return {};
+    if (src.shaft || (!run.history() && src.width<=2.)) return {};
     const auto near=src.point-V{out.x,out.y,out.z};
     const auto forward=unit({src.velocity.x,0,src.velocity.z},{1,0,0});
     const V across{-forward.z,0,forward.x};
     std::vector<Lip> result;
     if (run.end>=s.sim_time_s-1.e-8 && std::hypot(near.x-256.,near.z-256.)<=400.) {
+        // 物理只持有一个时段，首行则按实际 2 m 湿边建立共享端点。
+        // 同一格边的亚格条带只出现一次，干侧与空角不参与端点归约。
+        std::vector<Run> columns;
+        std::set<std::pair<int,int>> used;
+        for (const auto &edge:s.macro.rim_outlets()) {
+            if (edge.shaft>=0 || std::hypot(edge.x-src.point.x,edge.z-src.point.z)>.65*src.width+2. ||
+                    edge.nx*forward.x+edge.nz*forward.z<-.2) continue;
+            const int k=s.index_at(edge.x-edge.nx,edge.z-edge.nz);
+            if (k<0 || !s.land[k] || s.depth_m[k]<.02 ||
+                    !used.emplace(int(edge.x),int(edge.z)).second) continue;
+            auto &col=columns.emplace_back();
+            col.packets.push_back(run.packets.front());
+            col.end=run.end;
+            col.column=src;
+            col.column->point={edge.x,s.bed_y[k]+s.depth_m[k],edge.z};
+            col.column->width=2.;
+        }
+        if (!columns.empty()) {
+            auto edges=outlets(out,s,surface,columns);
+            for (auto &l:edges) if (l.attached) {
+                for (auto &v:l.ends) v.across=float((vector(v.position)-near).dot(across));
+                result.push_back(l);
+            }
+            if (!result.empty()) return result;
+        }
         std::map<std::pair<int,int>,bool> boundary;
         for (size_t i=0;i<surface.indices.size();i+=3) for (int j=0;j<3;++j) {
             const int a=surface.indices[i+j],b=surface.indices[i+(j+1)%3];
@@ -483,7 +519,8 @@ std::vector<Lip> opening_profile(const WaterRenderFrame &out,const DynamicWaterS
     }
     if (!result.empty()) return result;
     for (const auto &f:s.waterfalls.falls) {
-        if (std::hypot(f.x-src.point.x,f.z-src.point.z)>.01 || f.lip.size()<2) continue;
+        if (f.lip.size()<2 || (src.natural()?f.reach!=int(uint32_t(src.id)):
+                std::hypot(f.x-src.point.x,f.z-src.point.z)>.01)) continue;
         const auto vertex=[&](const StreamLipPoint &p) {
             P v;
             v.position=point(V{p.x-out.x,p.y-out.y,p.z-out.z});
@@ -943,7 +980,7 @@ void plume(WaterRenderFrame &out,const DynamicWaterSnapshot &s,const FlightSourc
             const double speed=std::max(.01,q.v.norm());
             const double half=guide ? .7 : src.width>0 ? src.width*.5 : std::sqrt(q.area/pi);
             const double spread=layer==1 ? .28 : 1.35;
-            const double limit=guide ? .8 : layer==1 ? 1.1 : 4.;
+            const double limit=guide ? .8 : layer==1 ? 1.1 : std::min(4.,.65*src.width+.8);
             const double radius=half+limit*std::tanh(spread*std::sqrt(q.age)/limit);
             V center=q.p-origin;
             if (guide) {
@@ -1033,12 +1070,12 @@ void WaterRenderFrame::build_flight(const DynamicWaterSnapshot &s,const FlightWa
         std::sort(packets.begin(),packets.end(),[](auto a,auto b){return a->end>b->end;});
         Run *run=nullptr;
         for (auto p:packets) {
-            if (!run || p->end<run->begin-1.e-8) {
+            if (!run || !flight_contiguous(p->end,run->begin)) {
                 run=&runs.emplace_back();
                 run->end=p->end;
             }
             run->packets.push_back(p);
-            run->begin=p->begin;
+            run->begin=run->packets.size()==1?p->begin:std::min(run->begin,p->begin);
             run->mass+=p->water.volume_m3;
         }
     }
@@ -1082,7 +1119,7 @@ void WaterRenderFrame::build_flight(const DynamicWaterSnapshot &s,const FlightWa
         const int extra=attached?2*sides*entry_rows:0;
         const bool near=std::hypot(src.point.x-x-256.,src.point.z-z-256.)<400.;
         const int guides=rim.empty()?1:4;
-        const int required=near ? (rim.empty()?12:16) : 3;
+        const int required=near ? (rim.empty()?24:16) : 3;
         const int quota=std::min(remaining,std::max(remaining/visible,extra+2*(sides+guides)*required));
         const int drops=std::min({24,std::max(required,quota/(6*guides)),quota/(2*guides)});
         const int rows=std::min(48,(quota-extra-2*guides*drops)/(2*sides));

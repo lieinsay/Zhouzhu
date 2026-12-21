@@ -214,7 +214,7 @@ void flight(JobPool &pool,const Field &island) {
     const auto take=m.flight().volume();
     m.activate(origin(reach->x),origin(reach->z));
     double begin=30.,end=0.,front=0.,volume=0.;
-    for (const auto &p:m.flight().packets) if (p.source.id==FlightSource::history) {
+    for (const auto &p:m.flight().packets) if (p.source.natural() && uint32_t(p.source.id)==0) {
         begin=std::min(begin,p.begin);
         end=std::max(end,p.end);
         front=std::max(front,p.source.point.y-p.groups[0].point.y);
@@ -327,7 +327,8 @@ void transfer(const Field &island,const skyisle::island::LocalWaterForcing &weat
         audit(first);
         const auto dt=first->sim_time_s-lake->sim_time_s;
         std::printf("W5 guard owners=%zu dt=%.8g pending=%.8g actual=%.8g\n",guards,dt,first->pending_s,first->actual_rate);
-        check(first->river_audit.guarded_zones==guards && first->fold_state==FoldState::Unfolded &&
+        check(first->river_audit.guarded_zones==guards && first->fold_state==FoldState::Steady &&
+              first->fine_substeps_last_step==0 &&
               dt>0 && dt<.5 && std::abs(first->pending_s+dt-.5)<1.e-9 && first->actual_rate<95. &&
               first->island.artificial_in_m3>river->island.artificial_in_m3 &&
               first->macro.read(x,z)->depth_m!=before.depth_m &&

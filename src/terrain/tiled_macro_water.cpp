@@ -141,7 +141,7 @@ MacroStep TiledMacroWater::Domain::prepare(const std::vector<WaterPoint> &points
             for (const auto &f : b.tile->fronts()) {
                 if (b.connected[size_t(f.side)]) continue;
                 const auto &zone = b.zones[f.zone];
-                if (zone.awake && !zone.detailed() && zone.volume > 0.0 && zone.level.stage_m > f.sill_m)
+                if (zone.awake && !zone.compiled && !zone.detailed() && zone.volume > 0.0 && zone.level.stage_m > f.sill_m)
                     required.insert(neighbor(key,f.side));
             }
         }
@@ -265,6 +265,7 @@ double TiledMacroWater::Domain::advance(double limit) {
     for (auto i : watched) {
         auto &f = faces[i];
         if ((f.a && f.a->detailed()) || (f.b && f.b->detailed())) continue;
+        if ((!f.a || f.a->compiled) && (!f.b || f.b->compiled)) continue;
         if (f.a && f.b && f.a->basin>=0 && f.a->basin==f.b->basin &&
                 !lakes[f.a->basin].disturbed) {f.q=0.; continue;}
         // 上一步有流量的面也要结清，包含外排由湿变干时的逐出口归零。
@@ -435,6 +436,7 @@ double TiledMacroWater::Domain::advance(double limit) {
         accumulate_volume(next.pumped_m3,sums.pump,pump);
     }
     for (const auto &guard:guards) {
+        guard->protected_s+=dt;
         const double fine=next.fine_current_m3;
         guard->subcycle(dt,pool,cache.terrain(),faces,guard->edges,outlets,next,sums,local_flux,distributed);
         next.fine_current_m3=fine;
@@ -522,7 +524,21 @@ void TiledMacroWater::Domain::exchange_conduits(double dt,MacroBudget &next) {
             s.h=h;
             solver.audit_.current_m3+=volume;
             solver.audit_.exchange_m3+=volume;
-            if (z.fine) next.fine_current_m3=solver.audit_.current_m3;
+            if (z.fine) {
+                next.fine_current_m3=solver.audit_.current_m3;
+                // L0 独立重测和事件跃迁共用本写口。洞口实交割必须同时更新
+                // 当前剖面的库存，否则下一次 apply_columns 会回放洞口上一步的水头。
+                auto &m=time_model;
+                if (!m.nodes.empty() && z.fold_index<m.nodes.size()) {
+                    m.nodes[z.fold_index].volume+=volume;
+                    const int k=owner_patch->index(p.x,p.z);
+                    if (volume!=0. && (!h || h==volume/(dx*dx))) {
+                        const auto it=std::find_if(m.wet.begin(),m.wet.end(),[&](auto w){return w.site==k;});
+                        if (!h && it!=m.wet.end()) m.wet.erase(it);
+                        if (h && it==m.wet.end()) m.wet.push_back({k,z.fold_index});
+                    }
+                }
+            }
         } else {
             seed(z);
             z.next+=volume;
@@ -537,6 +553,17 @@ void TiledMacroWater::Domain::commit(double dt,MacroBudget next,Totals sums) {
     for (auto *z:active) if (!z->fine && z->awake && z->next>0. && !z->opened) open(*z);
     independent(pool,active,[this,dt](Zone &z) {
         if (z.detailed()) return;
+        if (z.compiled) {
+            const double dh=std::abs(z.next-z.volume)/std::max(4.,z.level.surface_m2);
+            if (dh>.02) {z.awake=false;z.distance_m=cell_m;}
+            if (z.volume!=z.next) {
+                z.evolved=true;
+                z.volume=z.next;
+                z.level=z.bed->storage.level(z.volume);
+                if (!z.volume) z.velocity={};
+            }
+            return;
+        }
         z.velocity = {};
         if (const auto &r=z.bed->river; r && z.next>0) {
             const auto &d=z.bed->datum;
@@ -631,7 +658,13 @@ void TiledMacroWater::load(TileKey key) {
 MacroStep TiledMacroWater::step(double limit, const std::vector<WaterPoint> &points,
                                const std::vector<WaterRegion> &regions) {
     if (!(limit > 0.0 && std::isfinite(limit))) throw std::invalid_argument("SWE: invalid time limit");
-    if (!domain_->time_model.nodes.empty() || !points.empty() || !regions.empty()) domain_->invalidate_time();
+    // 显式 step 是对拍用全展开入口。不能把观察窗的编译证书带进参考轨。
+    if (!domain_->time_model.nodes.empty() || !points.empty() || !regions.empty()) {
+        if (!domain_->time_model.nodes.empty()) {
+            for (auto &[key,b]:domain_->blocks) for (auto &z:b.zones) z.compiled=false;
+        }
+        domain_->invalidate_time();
+    }
     if (domain_->dormant && (domain_->audit.flight_m3>0 || !domain_->flight.foam.empty() || domain_->cache.terrain().overlay || !domain_->conduits.state.active.empty())) wake();
     if (domain_->dormant) {
         // 新的天然供水、外来水工或非平衡外域均要求解，绝不跳过未结算的外部收支。
@@ -659,7 +692,6 @@ MacroStep TiledMacroWater::step(double limit, const std::vector<WaterPoint> &poi
             domain_->release_guards();
             domain_->distribute_works();
         }
-        if (domain_->audit.initial_flight_m3>0) domain_->unfold_mouths();
         domain_->sources(points,regions);
         result.dt = domain_->advance(limit);
     }

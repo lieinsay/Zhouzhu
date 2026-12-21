@@ -380,8 +380,8 @@ void window() {
     const auto tris=std::max(a.triangles(),batch.triangles());
     std::printf("W4 window near=%.12g far=%.12g atlas=%.12g moved=%.12g dh=%.12g dn=%.12g material=%.12g bank=%.12g triangles=%d\n",
         near.stage_m,far.stage_m,level[0],next[0],dh,dn,color,bank,tris);
-    check(level[3]>0 && next[3]>0 && std::abs(level[0]-near.stage_m)<.0001 &&
-          std::abs(next[0]-near.stage_m)<.0001 && dh<.0001 && dn<1.e-5 && color<1.e-5 && bank<1.e-5 &&
+    check(level[3]>0 && next[3]>0 && std::abs(level[0]+114.-near.stage_m)<.0001 &&
+          std::abs(next[0]+114.-near.stage_m)<.0001 && dh<.0001 && dn<1.e-5 && color<1.e-5 && bank<1.e-5 &&
           tris<=35000,"W4 固定机位跨精细窗的渲染顶点、L0 纹理、法线、吸收及湿岸连续");
     WaterAtlas sections;
     sections.build({{-1,7,8.,103.,2.,-1.,12,true},{-1,7,24.,101.,4.,1.,8,true}});

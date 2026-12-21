@@ -182,12 +182,22 @@ struct SurfaceUpdate {
 struct WaterLayers {
     static constexpr int tiles=4,inner=Frame::side/tiles,extent=inner+2,rows=8;
     std::vector<PackedByteArray> data;
+    std::vector<Ref<Image>> images;
     std::vector<int> changed;
 
-    void add(const PackedByteArray &layer,const WaterLayers *old) {
+    // 和几何上传包一道准备只读像素图。每个换窗批次最多有十六层湿岸，
+    // 发布线程只绑定纹理，不在同一帧中构造、销毁整批 Image。
+    void add(const PackedByteArray &layer,const WaterLayers *old,bool shore) {
         const int i=int(data.size());
-        if (old && i<int(old->data.size()) && layer==old->data[i]) data.push_back(old->data[i]);
-        else {changed.push_back(i);data.push_back(layer);}
+        if (old && i<int(old->data.size()) && layer==old->data[i]) {
+            data.push_back(old->data[i]);
+            images.push_back(old->images[i]);
+        } else {
+            changed.push_back(i);
+            data.push_back(layer);
+            images.push_back(Image::create_from_data(shore ? extent : swe::WaterAtlas::width,
+                shore ? extent : rows,false,shore ? Image::FORMAT_RGBA8 : Image::FORMAT_RGBAF,layer));
+        }
     }
     void split_shore(const std::vector<uint8_t> &src,const WaterLayers *old) {
         if (src.empty()) return;
@@ -203,7 +213,7 @@ struct WaterLayers {
                 std::memcpy(dst+4*(inner+1),row+4*(inner-int(x==tiles-1)),4);
                 dst+=4*extent;
             }
-            add(layer,old);
+            add(layer,old,true);
         }
     }
     void split_profiles(const swe::WaterAtlas &atlas,const WaterLayers *old) {
@@ -216,25 +226,21 @@ struct WaterLayers {
                 layer.resize(count*sizeof(src[0]));
                 std::memset(layer.ptrw()+used*sizeof(src[0]),0,(count-used)*sizeof(src[0]));
             }
-            add(layer,old);
+            add(layer,old,false);
         }
     }
-    bool upload(Ref<Texture2DArray> &texture,bool related,bool shore) const {
+    bool upload(Ref<Texture2DArray> &texture,bool related) const {
         if (data.empty()) return false;
-        const auto image=[&](int i) {
-            return Image::create_from_data(shore ? extent : swe::WaterAtlas::width,shore ? extent : rows,
-                    false,shore ? Image::FORMAT_RGBA8 : Image::FORMAT_RGBAF,data[i]);
-        };
         if (texture.is_null() || texture->get_layers()!=int(data.size())) {
             TypedArray<Ref<Image>> layers;
-            for (int i=0;i<int(data.size());++i) layers.push_back(image(i));
+            for (int i=0;i<int(data.size());++i) layers.push_back(images[i]);
             texture.instantiate();
             ERR_FAIL_COND_V(texture->create_from_images(layers)!=OK,false);
             return true;
         }
         if (related) {
-            for (int i:changed) texture->update_layer(image(i),i);
-        } else for (int i=0;i<int(data.size());++i) texture->update_layer(image(i),i);
+            for (int i:changed) texture->update_layer(images[i],i);
+        } else for (int i=0;i<int(data.size());++i) texture->update_layer(images[i],i);
         return false;
     }
 };
@@ -453,6 +459,13 @@ void GroupWorld::clear_waterfalls() {
     spray_count=0;
 }
 
+PackedFloat32Array GroupWorld::water_profiles_for_test() const {
+    PackedFloat32Array result;
+    if (water_view) for (const auto &layer:water_view->profiles.data)
+        result.append_array(layer.to_float32_array());
+    return result;
+}
+
 Dictionary GroupWorld::get_waterfall_stats() const {
     Dictionary stats;
     if (!loaded || loading) return stats;
@@ -465,6 +478,11 @@ Dictionary GroupWorld::get_waterfall_stats() const {
         row["nx"]=f.nx; row["nz"]=f.nz;
         row["width_m"]=f.width; row["flow_m3s"]=f.flow;
         row["strength"]=f.strength; row["measured"]=f.measured;
+        row["tracked"]=f.flight.tracked;
+        row["top_m"]=f.flight.top;
+        row["front_m"]=f.flight.front;
+        row["drop_m"]=f.drop;
+        row["flight_m3"]=f.flight.volume;
         rows.push_back(row);
     }
     stats["render_pending"]=false;
@@ -517,6 +535,7 @@ void GroupWorld::clip_river_node(Node3D *view) const {
 
 void GroupWorld::set_static_water_clip(const Vector4 &clip) {
     if (dynamic_draw.clip==clip) return;
+    const auto previous=dynamic_draw.clip;
     dynamic_draw.clip=clip;
     // 保留宿主查询的求解足迹及被完全覆盖块的粗剔除。像素权重只读径向 LOD。
     for (const auto &material:{body_water_material,far_water_material}) if (material.is_valid()) {
@@ -526,7 +545,16 @@ void GroupWorld::set_static_water_clip(const Vector4 &clip) {
     }
     if (dynamic_draw.water_material.is_valid())
         dynamic_draw.water_material->set_shader_parameter("water_field_center",Vector2(.5f*(clip.x+clip.z),.5f*(clip.y+clip.w)));
-    for (const auto &entry:river_nodes) clip_river_node(entry.second);
+    // 只有旧窗与新窗接触的水块可能改变整块隐藏状态。裁剪后水块均在
+    // 自己的 512 m 范围内，换窗无需逐个向 Godot 查询远景实例的元数据。
+    for (const auto &bounds:{previous,clip}) if (bounds.z>bounds.x) {
+        const auto size=river_mesh_rules.chunk_m;
+        for (int z=int(std::floor(bounds.y/size));z*size<bounds.w;++z)
+            for (int x=int(std::floor(bounds.x/size));x*size<bounds.z;++x) {
+                const auto it=river_nodes.find(RiverChunkKey{x,z}.packed());
+                if (it!=river_nodes.end()) clip_river_node(it->second);
+            }
+    }
 }
 
 void GroupWorld::upload_wet_shore() {
@@ -548,7 +576,7 @@ void GroupWorld::upload_wet_shore() {
         fine_image->set_data(side,side,false,Image::FORMAT_RG8,s.fine_rg);
         fine_shore->update(fine_image);
     }
-    if (changed && s.shore_tiles.upload(wet_texture,related,true)) {
+    if (changed && s.shore_tiles.upload(wet_texture,related)) {
         for (const auto &mat:{material,body_water_material,far_water_material,dynamic_draw.water_material})
             if (mat.is_valid()) mat->set_shader_parameter("water_coverage_map",wet_texture);
     }
@@ -611,7 +639,7 @@ void GroupWorld::refresh_dynamic_water_view(const swe::WaterWorks &works) {
     upload_wet_shore();
     const auto profiles=Clock::now();
     const bool related=water_view && packet->prior_revision && water_view->revision==packet->prior_revision;
-    if (packet->profiles.upload(profile_texture,related,false)) {
+    if (packet->profiles.upload(profile_texture,related)) {
         for (const auto &mat:{body_water_material,far_water_material})
             if (mat.is_valid()) mat->set_shader_parameter("water_profiles",profile_texture);
     }

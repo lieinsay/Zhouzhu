@@ -100,6 +100,7 @@ MacroStep TiledMacroWater::prepare_window(double west,double north) {
 }
 
 void TiledMacroWater::Domain::seed(Zone &z) {
+    z.compiled=false;
     z.awake = true;
     open(z);
 }
@@ -142,6 +143,7 @@ void TiledMacroWater::Domain::return_water(bool retain) {
         z->evolved = true;
         z->level = z->bed->storage.level(z->volume);
         seed(*z);
+        z->compiled=retain;
     }
     preserve(*patch,retain);
     interfaces.clear();
@@ -172,8 +174,11 @@ void TiledMacroWater::activate(double west,double north) {
     d.sparse = bool(d.cache.terrain().opening);
     for (auto k : footprint(west,north)) d.load(k);
     d.activate(west,north,settled);
-    d.unfold_mouths();
     d.distribute_works();
+    // 天然首载沿用 ZIB1 运行时标定断面。观察窗平移本身不是控制事件。
+    if (d.event_clock && d.cache.terrain().opening && !d.patch->forced(d.audit.elapsed_s) &&
+            !d.cache.terrain().overlay && d.drains.empty())
+        d.compile_window();
 }
 
 void TiledMacroWater::Domain::activate(double west,double north,bool settled) {

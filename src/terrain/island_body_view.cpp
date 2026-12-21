@@ -548,6 +548,15 @@ double island_body_lower_bound(const isl::IslandBody3D &b) {
     return std::max(floor,b.rim_m-wall-1.045*keel);
 }
 
+WaterProfileKey WaterProfileKey::interpolate(WaterProfileKey b,bool wet,bool other_wet,double t) const {
+    if (wet!=other_wet) return wet?*this:b;
+    if (wet && island==b.island && lake<0 && b.lake<0 && reach>=0 && reach==b.reach &&
+            station>=0 && b.station>=0 && std::isfinite(station+b.station))
+        return {island,lake,reach,station+t*(b.station-station)};
+    if (t==.5) return std::tie(island,lake,reach,station)<std::tie(b.island,b.lake,b.reach,b.station)?*this:b;
+    return t<.5?*this:b;
+}
+
 namespace {
 struct WaterPoly {
     std::array<WaterVertex,16> v{};
@@ -560,10 +569,17 @@ WaterVertex lerp_water(const WaterVertex &a,const WaterVertex &b,double f) {
     q.stage=mix(a.stage,b.stage); q.depth=mix(a.depth,b.depth);
     q.gx=mix(a.gx,b.gx); q.gz=mix(a.gz,b.gz);
     q.blend=mix(a.blend,b.blend);
-    q.station=mix(a.station,b.station);
-    q.lake=a.lake==b.lake ? a.lake : -1;
+    // CUSTOM1 是离散的水体键。裁切生成的岸点沿用湿端的完整键，
+    // 汇合点选距离最近的一支，只有同一河段内部才有共同的弧长坐标。
+    const auto key=[](const WaterVertex &v) {
+        return WaterProfileKey{v.island,v.lake,v.current.reach,v.station};
+    };
+    const auto owner=key(a).interpolate(key(b),a.depth>0.,b.depth>0.,f);
+    q.island=owner.island;
+    q.lake=owner.lake;
+    q.station=owner.station;
     q.current={mix(a.current.vx,b.current.vx),mix(a.current.vz,b.current.vz),
-        mix(a.current.width,b.current.width),std::max(a.current.reach,b.current.reach)};
+        mix(a.current.width,b.current.width),owner.reach};
     return q;
 }
 template<class Distance>
@@ -741,7 +757,7 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
                     else {outside.x=x;outside.z=z;}
                 }
                 inside.bed=get(inside.x,inside.z).v.bed;
-                inside.stage=inside.bed;inside.depth=0.;inside.lake=-1;
+                inside.stage=inside.bed;inside.depth=0.;
                 poly.v[poly.n++]=inside;
             } else {
                 if (std::pair<double,double>{w.x,w.z}<std::pair<double,double>{u.x,u.z}) std::swap(u,w);
@@ -765,6 +781,10 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
                 // 否则两条极短裁切边可能只有一条在转 float 后坍缩，留下悬边。
                 const bool contact=dry.depth!=-25. && float(dry.bed)==float(dry.stage);
                 auto p=contact ? dry : lerp_water(u,w,du/(du-dw));
+                p.island=wet.island;
+                p.lake=wet.lake;
+                p.current.reach=wet.current.reach;
+                p.station=wet.station;
                 if (lake_edge) {
                     p.lake=wet.lake;p.blend=1.;
                     p.current={};
@@ -1119,7 +1139,7 @@ static void collect_water_triangles(const WorldTerrain &t,const IslandBodySnapsh
 
 namespace {
 struct PositionHash {
-    size_t operator()(const std::array<float,3> &p) const {
+    size_t operator()(const std::array<float,6> &p) const {
         size_t h=0;
         for (float v:p) h^=std::hash<float>{}(v)+0x9e3779b9u+(h<<6)+(h>>2);
         return h;
@@ -1129,7 +1149,7 @@ struct PositionHash {
 // 分块内只存一份顶点。正水深顶点组成连通分量，恰好接触的两条岸线不传水。
 // 每棵树以最深顶点为根，窗口合并前不按 8 cm 删除任何浅缘面。
 struct WaterIndex {
-    std::unordered_map<std::array<float,3>,int32_t,PositionHash> ids;
+    std::unordered_map<std::array<float,6>,int32_t,PositionHash> ids;
     std::vector<int32_t> parent;
     std::vector<IslandWaterVertex> vertices;
     std::vector<int32_t> faces;
@@ -1142,7 +1162,8 @@ struct WaterIndex {
         return i;
     }
     int32_t insert(const IslandWaterVertex &v) {
-        const auto entry=ids.try_emplace(std::array<float,3>{v.x,v.y,v.z},int32_t(vertices.size()));
+        const auto entry=ids.try_emplace(std::array<float,6>{v.x,v.y,v.z,
+                float(v.island),float(v.lake),float(v.reach)},int32_t(vertices.size()));
         if (entry.second) {
             vertices.push_back(v);
             parent.push_back(entry.first->second);

@@ -1,5 +1,6 @@
 #include "flight_water.h"
-#include "swe_parallel.h"
+#include <algorithm>
+#include <tuple>
 #include <stdexcept>
 #include <unordered_map>
 
@@ -41,7 +42,10 @@ Hit sweep(const FlightScene &scene,FlightVector a,FlightVector b,double sag) {
         const double uz=d.z==0?2.:(2.*(z+(sz>0))-a.z)/d.z;
         const double stop=std::min({h.u,ux,uz});
         const auto s=scene.site(x,z);
-        if (s.land && height(u)>=s.bottom) {
+        // 关闸或封孔不能把已经低于新床的下行水段反向吸回顶面。
+        // 后续进入其它列仍正常求侧壁及落点。
+        const bool below=u==0. && a.y<s.bed && b.y<=a.y;
+        if (s.land && !below && height(u)>=s.bottom) {
             const double top=s.bed+s.depth;
             if (height(u)<s.bed && u>0.)
                 return {ImpactKind::Wall,u,side,s,x,z};
@@ -86,7 +90,8 @@ void transfer(FlightGroup &from,FlightGroup &to,double rate,double dt) {
     to.point=to.point+(from.point-to.point)*weight;
     to.velocity=to.velocity+(from.velocity-to.velocity)*weight;
     to.volume+=amount;
-    from.volume-=amount;
+    // 高崖薄幕的剩余液核可能小于一次减法的舍入精度，仍须推进重力前锋。
+    from.volume=amount==from.volume ? from.volume*std::exp(-rate*dt) : from.volume-amount;
 }
 
 // 二次阻力子步。冻结相对方向时速度衰减因子 1/(1+β|u|dt)，对雾滴隐式求模，
@@ -210,40 +215,84 @@ FlightVector FlightPacket::tail(double now) const {
     return source.point+source.velocity*age+gravity*(.5*age*age);
 }
 
+void FlightWater::prime(const FlightSource &source,double rate,double now,const FlightScene &scene,double age_limit) {
+    const double tau=std::min(age_limit,flight_time(source.point.y-scene.cloud_y,-source.velocity.y));
+    if (!(tau>0 && rate>0)) return;
+    FlightPacket sample;
+    sample.source=source;
+    sample.begin=now-tau; sample.end=now; sample.rate=rate;
+    sample.water=sim::WaterParcel::from_volume(1.);
+    sample.groups[0]={1.,0.,source.point,source.velocity};
+    sample.groups[1].diameter=.006;
+    sample.groups[2].diameter=.00045;
+    sample.area=rate/std::max(1.e-9,source.velocity.norm());
+    auto profile=std::make_shared<std::vector<FlightSection>>();
+    const int count=int(std::ceil(tau/.1));
+    profile->reserve(count+1);
+    std::array<double,3> mass{};
+    std::vector<WaterImpact> hits;
+    // 用同一个重力、破碎、风阻与扫掠核测得沿程分布。首个真实接收面截断延迟。
+    double duration=0.;
+    for (int i=0;i<=count;++i) {
+        const auto &core=sample.groups.front();
+        double age=i*tau/count;
+        if (i) {
+            const auto previous=sample;
+            integrate(sample,now-tau+duration,age-duration,scene,hits);
+            if (core.contact!=ImpactKind::Air && core.arrival<now-tau+age) {
+                age=core.arrival-(now-tau);
+                if (age<=duration) break;
+                sample=previous;
+                integrate(sample,now-tau+duration,age-duration,scene,hits);
+            }
+            for (int j=0;j<3;++j)
+                mass[j]+=.5*(age-duration)*(previous.groups[j].volume+sample.groups[j].volume);
+        }
+        if (!core.volume && core.contact==ImpactKind::Air) {
+            sample.groups[0].point=source.point+source.velocity*age+gravity*(.5*age*age);
+            sample.groups[0].velocity=source.velocity+gravity*age;
+        }
+        profile->push_back({age,sample.area,sample.k,sample.alpha,sample.groups});
+        duration=age;
+        if (core.contact!=ImpactKind::Air) break;
+    }
+    if (!(duration>0.)) return;
+    auto &p=packets.emplace_back(sample);
+    p.profile=std::move(profile);
+    p.begin=now-duration; p.end=now;
+    p.water=sim::WaterParcel::from_volume(rate*duration);
+    p.delay_segment=true;
+    const double integrated=mass[0]+mass[1]+mass[2];
+    for (int j=0;j<3;++j) p.groups[j].volume=mass[j]/integrated*p.water.volume_m3;
+}
+
 void FlightWater::emit(const FlightSource &from,double begin,double end,sim::WaterParcel water) {
     if (!(water.volume_m3>0)) return;
     if (!(end>begin && std::isfinite(end-begin))) throw std::invalid_argument("invalid flight interval");
-    const int count=std::max(1,int(std::ceil((end-begin)/.2)));
-    const double dt=(end-begin)/count;
-    const double rate=water.volume_m3/(end-begin);
-    for (int i=0;i<count;++i) {
-        auto &p=packets.emplace_back();
-        p.source=from;p.begin=begin+i*dt;p.end=i+1==count?end:begin+(i+1)*dt;p.rate=rate;
-        p.water=water.split(i+1==count?water.volume_m3:rate*dt);
-        p.groups[0]={p.water.volume_m3,0.,from.point,from.velocity};
-        p.groups[1].diameter=.006;
-        p.groups[2].diameter=.00045;
-        p.area=rate/std::max(1.e-9,from.velocity.norm());
-        p.alpha=from.air;
-    }
+    auto &p=packets.emplace_back();
+    p.source=from;
+    p.begin=begin; p.end=end;
+    p.rate=water.volume_m3/(end-begin);
+    p.water=water;
+    p.groups[0]={water.volume_m3,0.,from.point,from.velocity};
+    p.groups[1].diameter=.006;
+    p.groups[2].diameter=.00045;
+    p.area=p.rate/std::max(1.e-9,from.velocity.norm());
+    p.alpha=from.air;
+    p.delay_segment=end-begin>.2;
 }
 
 void FlightWater::advance(double start,double dt,const FlightScene &scene) {
-    advance_stripes(start,dt,&scene,1,nullptr);
-}
-
-void FlightWater::advance_stripes(double start,double dt,const FlightScene *scenes,int count,JobPool *pool) {
     impacts.clear();
     if (packets.empty()) return;
     // 仅合并紧邻且仍在自由飞行中的同源时段。前锋保持原抛物线，
     // 后缘与停流时刻由 end 决定。接触后 integrate 按 [arrival,arrival+Δt] 交割。
-    // 0.8 s 限制分组破碎率的求积窗，风、床面或出口突变即另开瞬态段。
+    // 恒定源按整段年龄积分，变化的湿周按宏观接受区间保留流量波前。
     std::unordered_map<uint64_t,size_t> latest;
-    const auto &scene=scenes[0];
     for (size_t i=0;i<packets.size();++i) {
         auto &p=packets[i];
-        if (p.source.natural() || p.end<start-1.e-8) continue;
-        if (p.begin>=start-1.e-8) {
+        if (p.source.folded_mouth() || !flight_contiguous(p.end,start)) continue;
+        if (flight_contiguous(p.begin,start)) {
             p.sampled_wind=scene.wind ? scene.wind(p.source.point,p.begin) : FlightVector{};
             p.bed_revision=scene.bed_revision;
         }
@@ -252,47 +301,99 @@ void FlightWater::advance_stripes(double start,double dt,const FlightScene *scen
         auto &q=packets[it->second];
         if (p.end<=q.end) continue;
         const auto &a=p.source,&b=q.source;
-        if (std::abs(p.begin-q.end)>1.e-8 || p.end-q.begin>.8 || a.shaft!=b.shaft ||
+        const bool same=flight_contiguous(q.end,p.begin) && flight_contiguous(p.begin,q.end);
+        const bool uniform=a.width==b.width && std::abs(p.rate-q.rate)<=1.e-8*q.rate &&
+            (a.velocity-b.velocity).norm()<=1.e-8 && (a.point-b.point).norm()<=1.e-8;
+        const bool bundled=!uniform && scene.site && p.end-q.begin<=.8 && !q.profile;
+        if (!same || a.shaft!=b.shaft || (!bundled && (
                 a.width!=b.width || std::abs(p.rate-q.rate)>.005*q.rate ||
                 (a.velocity-b.velocity).norm()>.01 || (a.point-b.point).norm()>.002 ||
-                std::abs(a.air-b.air)>.002 || std::abs(a.turbulence-b.turbulence)>.002 ||
+                std::abs(a.air-b.air)>.002 || std::abs(a.turbulence-b.turbulence)>.002)) ||
                 (p.sampled_wind-q.sampled_wind).norm()>.05 || p.bed_revision!=q.bed_revision ||
                 std::any_of(q.groups.begin(),q.groups.end(),[](const auto &g){return g.contact!=ImpactKind::Air;})) {
             it->second=i;
             continue;
         }
+        if (bundled) {
+            const double w=p.water.volume_m3/(q.water.volume_m3+p.water.volume_m3);
+            q.source.velocity=q.source.velocity+(p.source.velocity-q.source.velocity)*w;
+            q.source.width+=w*(p.source.width-q.source.width);
+        }
         q.end=p.end;
         q.water.merge(p.water);
         q.rate=q.water.volume_m3/(q.end-q.begin);
         q.groups[0].volume+=p.water.volume_m3;
-        q.delay_segment=true;
+        q.delay_segment=!bundled;
         p.water={};
     }
-    // 每个条带只推进自己的一段库存，地形和风场只读，触地消息按发射顺序归并。
-    std::vector<std::vector<WaterImpact>> events(count);
-    parallel_ranges(pool,count,[&](int begin,int end) {
-        for (int job=begin;job<end;++job) {
-            const size_t limit=packets.size()*(job+1)/count;
-            auto &hits=count==1?impacts:events[job];
-            for (size_t k=packets.size()*job/count;k<limit;++k) {
-                auto &p=packets[k];
-                if (p.source.folded_mouth() || p.water.volume_m3<=0) continue;
-                const double first=std::max(start,p.begin);
-                const double span=start+dt-first;
-                if (!(span>0)) continue;
-                // 年级追算只对尚未落地的尾水执行碰撞步，无论请求多长都保持 0.1 s 上限。
-                const int steps=int(std::ceil(span/.1));
-                for (int i=0;i<steps && p.water.volume_m3>0;++i)
-                    integrate(p,first+i*(span/steps),span/steps,scenes[job],hits);
+    for (size_t k=0;k<packets.size();++k) {
+        auto &p=packets[k];
+        if (p.source.folded_mouth() || p.water.volume_m3<=0) continue;
+        const double now=start+dt;
+        // 同一恒定流束只持有一个守恒包。沿程各相的份额按发射时间求积，
+        // 不用老前锋的破碎率作用于刚离床的整段新水。
+        if (p.delay_segment && flight_contiguous(p.end,now) &&
+                now-p.begin<=flight_time(p.source.point.y-scene.cloud_y,-p.source.velocity.y)) {
+            FlightWater line;
+            line.prime(p.source,p.rate,now,scene,now-p.begin);
+            if (!line.packets.empty() && std::abs(line.packets.front().begin-p.begin)<1.e-8) {
+                auto &sample=line.packets.front();
+                p.groups=sample.groups;
+                for (auto &g:p.groups) g.volume*=p.water.volume_m3/sample.water.volume_m3;
+                p.profile=std::move(sample.profile);
+                p.k=sample.k;p.alpha=sample.alpha;p.area=sample.area;
+                continue;
             }
         }
-    });
-    for (auto &hits:events) impacts.insert(impacts.end(),hits.begin(),hits.end());
-    // 只回收已清空的槽，避免每个 CFL 步移动全部高崖库存。
+        p.profile.reset();
+        const double first=std::max(start,p.begin);
+        const double span=start+dt-first;
+        if (!(span>0)) continue;
+        // 年级追算只对尚未落地的尾水执行碰撞步，无论请求多长都保持 0.1 s 上限。
+        const int steps=int(std::ceil(span/.1));
+        for (int i=0;i<steps && p.water.volume_m3>0;++i)
+            integrate(p,first+i*(span/steps),span/steps,scene,impacts);
+    }
+    // 只回收三种组分皆已交割的时段。
     for (size_t i=0;i<packets.size();) {
         if (packets[i].water.volume_m3>0) {++i;continue;}
         if (i+1<packets.size()) packets[i]=std::move(packets.back());
         packets.pop_back();
+    }
+    // 瞬态细分沿同一条连续时间线做有界归并。按波前间距从小到大处理，
+    // 永不穿越停发间隙、不同受水面或不同的口门。保留前锋轨迹和最后发射时刻。
+    if (packets.size()>128) {
+        std::sort(packets.begin(),packets.end(),[](const auto &a,const auto &b) {
+            return std::tie(a.source.shaft,a.source.id,a.begin)<std::tie(b.source.shaft,b.source.id,b.begin);
+        });
+        for (double span=1.;packets.size()>128 && span<=64.;span*=2.) {
+            size_t kept=0;
+            for (size_t i=0;i<packets.size();++i) {
+                auto &b=packets[i];
+                const auto merge=[&](FlightPacket &a) {
+                    if (a.source.id!=b.source.id || a.source.shaft!=b.source.shaft ||
+                            a.source.folded_mouth() || b.end-a.begin>span ||
+                            !flight_contiguous(a.end,b.begin) || !flight_contiguous(b.begin,a.end)) return false;
+                    for (size_t j=0;j<a.groups.size();++j) {
+                        const auto &u=a.groups[j],&v=b.groups[j];
+                        if (u.contact!=v.contact || u.cell_i!=v.cell_i || u.cell_j!=v.cell_j) return false;
+                    }
+                    const double w=b.water.volume_m3/(a.water.volume_m3+b.water.volume_m3);
+                    a.source.velocity=a.source.velocity+(b.source.velocity-a.source.velocity)*w;
+                    a.rate+=(b.rate-a.rate)*(b.end-b.begin)/(b.end-a.begin);
+                    a.water.merge(b.water);
+                    for (size_t j=0;j<a.groups.size();++j) a.groups[j].volume+=b.groups[j].volume;
+                    a.end=b.end;
+                    a.profile.reset();
+                    a.delay_segment=false;
+                    return true;
+                };
+                if (kept && merge(packets[kept-1])) continue;
+                if (kept!=i) packets[kept]=std::move(b);
+                ++kept;
+            }
+            packets.resize(kept);
+        }
     }
     for (auto &i:impacts) if (i.kind==ImpactKind::Wall)
         wet_wall[{cell(i.point.x-i.normal.x*.01),cell(i.point.z-i.normal.z*.01)}]=1.;

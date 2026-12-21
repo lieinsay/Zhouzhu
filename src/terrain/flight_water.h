@@ -1,12 +1,13 @@
 #pragma once
 
 #include "sim/sim_ports.h"
+#include <algorithm>
 #include <array>
+#include <limits>
 #include <functional>
 #include <map>
+#include <memory>
 #include <vector>
-
-class JobPool;
 
 namespace swe {
 
@@ -69,7 +70,15 @@ struct FlightSource {
     bool natural() const { return folded_mouth() || (!shaft && (id>>32)==(history>>32)); }
 };
 
+// 沿同一条延迟线的无量纲截面。只有 FlightPacket::water 持有库存。
+struct FlightSection {
+    double age,area,k,alpha;
+    std::array<FlightGroup,3> phase;
+};
+
 struct FlightPacket {
+    // 静态延迟线可随快照共享。碰撞或控制改变后保留前锋，尾端由 end 定位。
+    std::shared_ptr<const std::vector<FlightSection>> profile;
     FlightSource source;
     double begin=0,end=0,rate=0,area=0;
     sim::WaterParcel water;
@@ -95,13 +104,15 @@ struct Foam {
 using FlightCell=std::pair<int,int>;
 struct FlightWater {
     std::vector<FlightPacket> packets;
+    std::vector<FlightSource> mouths; // 天然口门的空间锚点，关闸后仍可识别同一条流束
     std::vector<VerticalStock> columns;
     std::vector<WaterImpact> impacts;
     std::map<FlightCell,Foam> foam;
     std::map<FlightCell,double> wet_wall;
     void emit(const FlightSource &from,double begin,double end,sim::WaterParcel water);
+    void prime(const FlightSource &source,double rate,double now,const FlightScene &scene,
+               double age=std::numeric_limits<double>::infinity());
     void advance(double start,double dt,const FlightScene &scene);
-    void advance_stripes(double start,double dt,const FlightScene *scenes,int count,JobPool *pool);
     void transport(double dt,const FlightScene &scene);
     double volume() const;
     double vertical_volume() const;
@@ -109,6 +120,12 @@ struct FlightWater {
 };
 
 // 质量损失率 1/s。局部 A=Q/v，幕厚 A/W；圆柱的毛细时间按半径计算。
+// 同一宏观接受步已经合并了各条湿边，时钟误差按绝对时间尺度估计。
+// 断流必须保留真实间隔，不能因两个时段位置接近便抹掉关闸。
+inline bool flight_contiguous(double end,double begin) {
+    return begin-end<=std::max(1.e-6,32.*std::numeric_limits<double>::epsilon()*std::abs(end));
+}
+
 double breakup_rate(double area,double width,double speed,double relative_speed,double turbulence);
 double flight_time(double height,double down_speed=0.);
 

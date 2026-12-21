@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <deque>
 #include <cmath>
 #include <stdexcept>
 
@@ -59,7 +60,7 @@ void capture(DynamicWaterSnapshot &s,const TiledMacroWater &water,uint64_t gener
     s.river_audit=water.river_audit();
     auto &units=s.river_audit.units;
     const size_t first=units.size();
-    for (int i=0;i<256;++i) units.push_back({WaterUnit::Partition,uint64_t(i),s.fold_state});
+    for (int i=0;i<256;++i) units.push_back({WaterUnit::Partition,uint64_t(i),water.partition_state(i)});
     for (size_t k=0; k<count; ++k) {
         const auto &cell = solver.cells()[k];
         s.bed_y[k] = solver.bed()[k].bed_y;
@@ -91,7 +92,8 @@ void capture(DynamicWaterSnapshot &s,const TiledMacroWater &water,uint64_t gener
     s.flat_macro_zones=s.macro.flat_zones();
     for (size_t i=first;i<units.size();++i) {
         auto &u=units[i];
-        if (s.fold_state==sim::FoldState::Steady && !u.count) u.state=sim::FoldState::Dormant;
+        if (u.state==sim::FoldState::Steady && !u.count && !s.supply_area_m2)
+            u.state=sim::FoldState::Dormant;
         u.margin=s.fold.margin;
     }
     std::map<std::pair<uint64_t,bool>,WaterUnit> streams;
@@ -99,7 +101,8 @@ void capture(DynamicWaterSnapshot &s,const TiledMacroWater &water,uint64_t gener
         auto &u=streams[{p.source.id,p.source.shaft}];
         u.type=WaterUnit::Flight;u.id=p.source.id;
         ++u.count;u.volume+=p.water.volume_m3;
-        const auto state=p.source.folded_mouth() || p.delay_segment?sim::FoldState::Steady:sim::FoldState::Unfolded;
+        const auto state=p.source.folded_mouth() || (p.delay_segment && p.profile &&
+            flight_contiguous(p.end,water.audit().elapsed_s))?sim::FoldState::Steady:sim::FoldState::Unfolded;
         u.state=std::max(u.state,state);
         if (p.end>=water.audit().elapsed_s-1.e-8) u.flow+=p.rate;
         if (!p.source.folded_mouth()) for (const auto &g:p.groups) if (g.volume>0.) {
@@ -112,7 +115,9 @@ void capture(DynamicWaterSnapshot &s,const TiledMacroWater &water,uint64_t gener
     for (auto &entry:streams) units.push_back(entry.second);
     for (const auto &shaft:s.drain_shafts) {
         const bool wet=shaft.stock_m3>0 || shaft.flow_m3s>0;
-        units.push_back({WaterUnit::Drain,shaft.id,wet?sim::FoldState::Unfolded:sim::FoldState::Dormant,
+        const auto state=!wet?sim::FoldState::Dormant:shaft.stock_m3>0.?sim::FoldState::Unfolded:
+            s.fold_state==sim::FoldState::Steady?sim::FoldState::Steady:sim::FoldState::Unfolded;
+        units.push_back({WaterUnit::Drain,shaft.id,state,
             uint64_t(shaft.wet_rim.size()),shaft.stock_m3,shaft.flow_m3s,shaft.head_m,
             shaft.flow_m3s>0?shaft.stock_m3/shaft.flow_m3s:sim::GuardSet::never});
     }
@@ -126,9 +131,8 @@ void capture(DynamicWaterSnapshot &s,const TiledMacroWater &water,uint64_t gener
     s.island.initial_m3+=s.initial_flight_m3;
     s.island.loaded_initial_m3=s.island.initial_m3;
     s.island.flight_m3=s.island.initial_flight_m3=0.;
-    s.turbulence.clear();s.air_fraction.clear();
+    s.turbulence.assign(count,0.f);s.air_fraction.assign(count,0.f);
     if (!s.macro.flight().foam.empty()) {
-        s.turbulence.resize(count);s.air_fraction.resize(count);
         for (const auto &[cell,value]:s.macro.flight().foam) {
             const int k=s.index_at(2.*cell.first+1.,2.*cell.second+1.);
             if (k<0 || s.depth_m[k]<=0.) continue;
@@ -881,8 +885,8 @@ void DynamicWaterRuntime::run() try {
     std::vector<double> natural;
     uint64_t revision = 0, rate_epoch = 0, prev_fine_steps = 0;
     const auto &identity = input_->identity();
-    auto rate_start = Clock::now();
-    double rate_sim = 0.0, start = 0.0, total_ms = 0.0;
+    std::deque<std::pair<Clock::time_point,double>> progress;
+    double start = 0.0, total_ms = 0.0;
     bool waiting = false;
     for (;;) {
         std::unique_lock<std::mutex> lock(control_);
@@ -1053,7 +1057,11 @@ void DynamicWaterRuntime::run() try {
                 a.residual_m3() > 1.e-8*std::max(1.0,a.initial_m3+a.conduit.initial_m3+a.hydro_supply_m3+a.artificial_in_m3) ||
                 a.conduit.residual_m3() > 1.e-8*std::max(1.,a.conduit.initial_m3+a.conduit.in_m3) ||
                 std::abs(f.injected_m3-(water.fine_hydro_supply()+water.fine_artificial_in())) > 1.e-8)
-            throw std::domain_error("C2: supply or conservation mismatch");
+            throw std::domain_error("C2: supply or conservation mismatch t="+std::to_string(a.elapsed_s)+
+                " dt="+std::to_string(step.dt)+" surface="+std::to_string(a.residual_m3())+
+                " supply_nl="+std::to_string(1.e9*(f.injected_m3-(water.fine_hydro_supply()+water.fine_artificial_in())))+
+                " pipe_nl="+std::to_string(1.e9*a.conduit.residual_m3())+" negative="+
+                std::to_string(a.negative_volume_events)+" nan="+std::to_string(a.nan_inf_events));
 
         const auto t_capture = Clock::now();
         auto &buffer = buffers[revision%2];
@@ -1099,19 +1107,18 @@ void DynamicWaterRuntime::run() try {
         buffer->steady_dormant=water.dormant();
         buffer->steady_wake_count=wake_count;
         edit_from_.reset();
-        if (rate_epoch!=epoch || relocating || editing || waiting) {
-            rate_start = waiting || relocating || editing ? begin : rate_changed_;
-            rate_sim = a.elapsed_s-step.dt;
-            rate_epoch = epoch;
+        // 连续滑动实钟区间。整段重置会让每个半秒的第一帧只测到调度抖动。
+        if (progress.empty() || rate_epoch!=epoch || relocating || editing || waiting) {
+            progress.clear();
+            progress.emplace_back(waiting || relocating || editing ? begin : rate_changed_,a.elapsed_s-step.dt);
+            rate_epoch=epoch;
         }
-        waiting = false;
-        const auto finished = Clock::now();
-        const double elapsed = std::chrono::duration<double>(finished-rate_start).count();
-        buffer->actual_rate = step.dt>0.0 && elapsed>0.0 ? (a.elapsed_s-rate_sim)/elapsed : 0.0;
-        if (elapsed>=0.5 || relocating || editing) {
-            rate_start = finished;
-            rate_sim = a.elapsed_s;
-        }
+        waiting=false;
+        const auto finished=Clock::now();
+        while (progress.size()>1 && finished-progress[1].first>=std::chrono::seconds(1)) progress.pop_front();
+        const double elapsed=std::chrono::duration<double>(finished-progress.front().first).count();
+        buffer->actual_rate=step.dt>0. && elapsed>0. ? (a.elapsed_s-progress.front().second)/elapsed : 0.;
+        if (step.dt>0.) progress.emplace_back(finished,a.elapsed_s);
         if (step.dt>0.0 && !sync_until_) {
             pending_s_ = std::max(0.0,pending_s_-step.dt);
         }

@@ -155,6 +155,7 @@ private:
     std::vector<Section> sections_;
     std::vector<State> cells_, predictor_, next_;
     std::vector<Change> changes_;
+    std::vector<uint8_t> decoded_; // 为空时为全精细参考轨。仅用于已断开水力联系的休眠区
     std::vector<Forcing> forcing_;
     std::vector<Discharge> discharges_, stage_faces_;
     std::vector<Meter> meters_;

@@ -25,7 +25,7 @@ void TiledMacroWater::Domain::group_lakes() {
         lake.buffer.id=z->bed->lake;
         lake.buffer.key=(uint64_t(uint32_t(z->key.tx)&0xffffff)<<40) |
             (uint64_t(uint32_t(z->key.tz)&0xffffff)<<16) | uint16_t(z-blocks.at(z->key).zones.data());
-        lake.buffer.stage=level;
+        lake.buffer.stage=lake.buffer.initial_stage=level;
         for (size_t j=0;j<queue.size();++j) {
             auto *a=queue[j];
             if (!a->detailed()) lake.members.push_back(a);
@@ -64,6 +64,7 @@ void TiledMacroWater::Domain::group_lakes() {
                 lake.stable_s=old.stable_s;
                 lake.residual=old.residual;
                 lake.idle_s=old.idle_s;
+                lake.recovery_s=old.recovery_s;
             } else {
                 // 新岸段加入后至少观察一次跨格重力波往返。下一页到达会重置此窗，
                 // 防止正在展开的同一个湖在每次增加成员后短暂重折。
@@ -118,16 +119,22 @@ void LakeBasin::settle(double dt) {
                 std::all_of(members.begin(),members.end(),[](auto *z){return z->next==z->volume && !z->pump && !z->supply;});
             idle_s=idle?idle_s+dt:0.;
             residual.update(disturbed?1.:std::max(std::abs(dh),deviation),dt);
+            // 库区水头扰动至少观测一轮重力波往返。停流同样要越过观察窗，
+            // 不因某个时段流量恰好舍入为零就把持续过水的湖切换为空闲。
+            const double crossing=2.*std::max(cell_m,std::sqrt(surface))/
+                std::sqrt(gravity*std::max(.02,v/surface));
+            if (residual.active) recovery_s=std::max(recovery_s,crossing);
             stable_s=residual.can_refold()?stable_s+dt:0.;
-            buffer.cooldown=residual.cooldown_s;
+            buffer.cooldown=residual.cooldown_s+std::max(0.,recovery_s-stable_s);
             buffer.discharge=net;
             buffer.next_event=net<0?v/-net:sim::GuardSet::never;
             buffer.stage=eta;
             buffer.volume=v;
             buffer.surface=surface;
             buffer.margin=eta-low;
-            buffer.state=stable_s<.5?sim::FoldState::Unfolded:
-                idle_s>=3.?sim::FoldState::Dormant:sim::FoldState::Steady;
+            buffer.state=stable_s<std::max(.5,recovery_s)?sim::FoldState::Unfolded:
+                idle_s>=std::max(3.,crossing)?sim::FoldState::Dormant:sim::FoldState::Steady;
+            if (buffer.state!=sim::FoldState::Unfolded) recovery_s=0.;
             return;
         }
         eta=h;
@@ -156,7 +163,9 @@ RiverAudit TiledMacroWater::river_audit() const {
             ++unit->count;
             unit->volume+=z.volume;
             if (z.listed && (z.volume>0 || z.bed->receives())) {
-                if (joined) unit->state=FoldState::Steady;
+                if (z.fold_index<model.nodes.size() && model.nodes[z.fold_index].routed)
+                    unit->state=FoldState::Unfolded;
+                else if (joined || z.compiled) unit->state=std::max(unit->state,FoldState::Steady);
                 else if (z.awake || z.bed->receives()) unit->state=FoldState::Unfolded;
                 if (z.volume>0) unit->margin=std::min(unit->margin,z.level.stage_m-z.bed->storage.floor());
                 for (auto i:z.incident) {

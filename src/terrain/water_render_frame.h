@@ -25,7 +25,7 @@ struct WaterTriangles {
 };
 
 struct WaterAtlas {
-    // 第 0 项为湖数、河段数，随后依湖号存水头，依河号存链距表的首地址和长度。
+    // 第 0 项为湖数、河段数，随后依湖号存水头增量，依河号存链距表的首地址和长度。
     using Texel=std::array<float,4>;
     static constexpr int width=256;
     std::vector<Texel> texels;
