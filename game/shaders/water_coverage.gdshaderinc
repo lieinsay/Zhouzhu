@@ -9,10 +9,15 @@ vec4 water_bank(vec2 uv) {
 }
 
 // 近、远网格都写深度。两次透明绘制的次序不确定，分摊光学厚度时
-// 后一层可能被深度测试剔除。用同一群坐标决定唯一覆盖者，等值线归近网格。
+// 后一层可能被深度测试剔除。用同一群坐标决定唯一覆盖者，等值线归近网格，
+// 并为近网格保留亚像素宽度的交接保护带，避免跨曲率插值在 0.5 等值线处双侧同时丢弃产生 1 px 针孔。
 // 岸线仍取连续的场权重，液面只在所属网格上做一次完整透射。
-bool water_field_owner(vec2 radial) {
+float water_field_weight(vec2 radial) {
     float fine = 1.0 - smoothstep(366.0, 400.0, length(radial));
-    if (fine < 0.5) return false;
-    return fine * water_bank(radial / 832.0 + 0.5).b >= 0.5;
+    if (fine < 0.45) return 0.0;
+    return fine * water_bank(radial / 832.0 + 0.5).b;
+}
+
+bool water_field_owner(vec2 radial) {
+    return water_field_weight(radial) >= 0.5;
 }

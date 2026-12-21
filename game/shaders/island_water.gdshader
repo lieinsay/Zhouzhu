@@ -40,7 +40,12 @@ void vertex() {
 void fragment() {
     vec2 footprint = fwidth(v_world);
     if (v_active == 0.0) discard;
-    if (v_active > 0.0 && water_field_owner(v_group_xz - water_field_center) != water_refined) discard;
+    if (v_active > 0.0) {
+        bool drop = water_refined
+            ? water_field_weight(v_group_xz - water_field_center) < 0.49
+            : water_field_owner(v_group_xz - water_field_center);
+        if (drop) discard;
+    }
     float pixel = max(footprint.x, footprint.y);
     float motion;
     vec2 waves = freshwater_waves(v_world, v_water.xy, pixel, motion);
