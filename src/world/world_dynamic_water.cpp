@@ -614,7 +614,7 @@ Dictionary GroupWorld::get_dynamic_wet_shore_at(double x,double z) const {
 void GroupWorld::refresh_dynamic_water_view(const swe::WaterWorks &works) {
     const auto start=Clock::now();
     const auto packet=std::static_pointer_cast<const PreparedWater>(dynamic_frame->render);
-    ERR_FAIL_COND(!packet || packet->revision!=dynamic_frame->revision);
+    if (!packet || packet->revision!=dynamic_frame->revision) return; // 备料失败时保留有效的场景提交
     if (wet_revision!=dynamic_frame->revision) {
         // 工作线程只持有只读天气副本，按水段的世界坐标和物理钟采样，不借用场景树。
         if (dynamic_water && (!wet_revision || dynamic_frame->sim_time_s==dynamic_frame->window_start_s)) {

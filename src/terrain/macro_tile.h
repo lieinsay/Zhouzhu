@@ -56,12 +56,20 @@ public:
     struct Level { double stage_m, surface_m2; };
     Level level(double volume_m3) const;
     double volume(double stage_m) const;
-    double floor() const { return y_.front(); }
+    double floor() const { return height(0); }
     size_t payload_bytes() const;
 
 private:
+    friend struct ControlStorage;
     static constexpr size_t stride = 16;
-    std::vector<double> y_, prefix_, area_;
+    // 同一分区通常只需 48 位差量即可无损表示双精度高程的位模式。
+    // 跨符号或大落差时逐项保留全部 64 位。
+    uint64_t origin_=0;
+    size_t words_=4;
+    std::vector<uint16_t> heights_;
+    std::vector<double> prefix_,area_;
+    size_t count() const {return heights_.size()/words_;}
+    double height(size_t i) const;
     double area(size_t index) const { return area_.empty() ? (index+1)*4.0 : area_[index]; }
 };
 
@@ -120,6 +128,8 @@ public:
     }
     double initial_m3() const { return initial_m3_; }
     double reference_m3() const { return reference_m3_; }
+    struct SupplyPart {uint32_t index,zone;double area;};
+    const auto &natural_parts() const {return natural_parts_;}
     double supply_area_m2() const { return supply_area_m2_; }
     TileMemory memory() const;
     size_t resident_bytes() const { return memory().total(); }
@@ -136,10 +146,17 @@ private:
     std::bitset<sites*sites> land_;
     std::vector<uint8_t> subzones_; // 仅多洼地格需要 0..255 局部编号
     std::vector<MacroZone> zones_;
+    std::vector<SupplyPart> natural_parts_;
     std::vector<uint16_t> holes_;
     std::vector<HydraulicLink> links_;
     std::vector<MacroFront> fronts_;
-    std::array<std::vector<HydraulicSite>,4> edges_;
+    struct EdgeSite {
+        double bed,n;
+        int zone,extra;
+    };
+    std::array<std::vector<EdgeSite>,4> edges_;
+    std::vector<HydraulicSite> special_edges_;
+    HydraulicSite edge_site(Side side,int i) const;
     double initial_m3_ = 0.0, reference_m3_=0., supply_area_m2_ = 0.0;
 
     void build_edges(const HydraulicTable &table, const DynamicBedSampler &sampler);

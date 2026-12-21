@@ -175,6 +175,8 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     int dynamic_island = -1;
     uint64_t dynamic_window = 0;
     uint64_t dynamic_wall_usec = 0;
+    std::shared_ptr<const swe::DynamicWaterSnapshot> water_waiting_display;
+    void align_water_time();
     godot::String dynamic_work_error;
     bool dynamic_follow=true, dynamic_pending_follow=true, dynamic_anchor_valid=false;
     bool dynamic_steady_enabled=false;
@@ -487,6 +489,8 @@ public:
                                         int limit = 64) const;
     godot::Dictionary get_fold_summary(int top_k = 8) const;
     bool export_fold_report_json(const godot::String &path, int top_k = 8, int event_limit = 128) const;
+    bool inject_water_failure_for_test(bool render,bool reject);
+    bool recover_dynamic_water();
     godot::Dictionary sample_water_reference_for_test(const godot::PackedVector2Array &points);
     godot::PackedFloat32Array water_profiles_for_test() const;
     godot::Dictionary get_waterfall_stats() const;

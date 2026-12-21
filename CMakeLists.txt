@@ -259,6 +259,7 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/tiled_macro_water.cpp
     src/terrain/tiled_macro_water.h
     src/terrain/water_time_folding.h
+    src/terrain/hydraulic_graph.cpp
     src/terrain/water_time_folding.cpp
     src/terrain/tiled_macro_state.h
     src/terrain/river_network_1d.h
@@ -327,6 +328,7 @@ set(ZHOUZHU_TERRAIN_KERNELS
     src/terrain/conduit.cpp
     src/terrain/macro_tile.cpp src/terrain/macro_tile_cache.cpp src/terrain/tiled_macro_water.cpp
     src/terrain/tiled_water_frame.cpp src/terrain/tiled_water_patch.cpp
+    src/terrain/hydraulic_graph.cpp
     src/terrain/water_time_folding.cpp
     src/terrain/river_network_1d.cpp src/terrain/lake_basin_state.cpp
     src/terrain/tiled_water_drains.cpp

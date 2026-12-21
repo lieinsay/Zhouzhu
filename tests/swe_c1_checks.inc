@@ -9,8 +9,8 @@ struct Island {
     std::shared_ptr<const IslandBodySnapshot> opening;
     std::shared_ptr<const IslandBedSampler> bed;
 
-    Island() {
-        const std::string path=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068-hydro1/game/groups/6068/watershed/";
+    explicit Island(const char *package="hydro1") {
+        const std::string path=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068-"+package+"/game/groups/6068/watershed/";
         zib=read_bytes(path+"island-1.zib");
         const auto wx=read_bytes(path+"weather.bin"), raw=read_bytes(path+"island-1.hydro");
         GenConfig cfg;
@@ -252,9 +252,9 @@ void still_lake() {
     AuditScan audit;
     while (m.audit().elapsed_s<600.0) {
         const double target=600.0-m.audit().elapsed_s;
-        auto step=m.step(target);
-        if (step.waiting_for_tiles) throw std::runtime_error("closed lake requested outside blocks");
         const double dt=single.step(target);
+        auto step=m.step(dt);
+        if (step.waiting_for_tiles) throw std::runtime_error("closed lake requested outside blocks");
         if (std::abs(dt-step.dt)>1.e-9) throw std::runtime_error("inconsistent CFL");
         audit.inspect(m);
         for (int j=0; j<32; ++j) for (int i=0; i<32; ++i) {
@@ -279,10 +279,14 @@ void still_lake() {
         const double other=single.step(0.1,src);
         if (std::abs(dt-other)>1.e-10) throw std::runtime_error("cross-tile CFL mismatch");
         audit.inspect(m);
+        // 对照大表保留显式传播，V2 的连通库取整个湿盆的唯一等势根。
+        // 全部柱保持淹没，库容导数恒为实际湖面积。
+        const auto &vs=single.volumes();
+        double total=0.,err=0.;
+        for (auto v:vs) accumulate_volume(total,err,v);
+        const double expected=2.+(total-m.audit().initial_m3)/(1024.*1024.);
         for (int z=433;z<600;z+=32) for (int x=433;x<600;x+=32) {
-            const int i=t.sites()[t.site_at(x,z)].zone;
-            const double h=t.zones()[i].storage.stage(single.volumes()[i]);
-            moving=std::max(moving,std::abs(m.read(x,z)->stage_m-h));
+            moving=std::max(moving,std::abs(m.read(x,z)->stage_m-expected));
         }
     }
     std::printf("moving_max_difference_m=%.12g\n",moving);
@@ -517,7 +521,7 @@ void edges() {
               "已知陆地高槛未越顶可安全前进，贯穿洞不等待邻块");
         double sum=0;
         for (const auto &o:m.outlets()) sum+=o.volume_m3;
-        check((hole ? sum>0 && m.outlets().size()==16 : sum==0) && std::abs(sum-m.audit().rim_outflow_m3)<1.e-10,
+        check((hole ? sum>0 && m.outlets().size()==16 : sum==0) && std::abs(sum-m.audit().emitted_m3())<1.e-10,
               "接缝只有真实贯穿洞向外排水");
         scan.report(hole?"void":"dry_sill",m);
     }
@@ -669,7 +673,7 @@ std::vector<Observation> measure(const Island &a,const Selection &s,const RiverT
                 if (o.flow_m3s>maximum) { maximum=o.flow_m3s; best=o; peak_time=m.audit().elapsed_s; }
             }
             peak_sum=std::max(peak_sum,mouth);
-            max_discrepancy=std::max(max_discrepancy,std::abs(sum-m.audit().rim_outflow_m3));
+            max_discrepancy=std::max(max_discrepancy,std::abs(sum-m.audit().emitted_m3()));
         }
         Observation o{gauge.read(m)};
         for (const auto &station:trial.gauges) o.stages.push_back(m.read(station.x,station.z).value().stage_m);
@@ -697,7 +701,7 @@ std::vector<Observation> measure(const Island &a,const Selection &s,const RiverT
                 "cumulative_error=%.10g\n",rim.tx,rim.tz,peak_time,best.x,best.z,best.sill_m,maximum,peak_sum,max_discrepancy);
     const bool shore=a.bed->sample(best.x-1,best.z).holds_water()!=a.bed->sample(best.x+1,best.z).holds_water() ||
                      a.bed->sample(best.x,best.z-1).holds_water()!=a.bed->sample(best.x,best.z+1).holds_water();
-    check(shore && maximum>0.0 && m.audit().rim_outflow_m3>0.0 && max_discrepancy<1.e-8*std::max(1.0,m.audit().rim_outflow_m3),
+    check(shore && maximum>0.0 && m.audit().rim_outflow_m3>0.0 && max_discrepancy<1.e-8*std::max(1.0,m.audit().emitted_m3()),
           "实岛主河末段所在块有真实岛缘外排，逐条带累计体积与总账闭合");
     audit.report(pulse?"pulse":"reference",m);
     return series;
@@ -733,7 +737,7 @@ void river(const Island &a,const Selection &s) {
           "天然湖盆独立积分涨蓄超过 5%，水位、淹没面积与湿润分区数真实增加");
 }
 void run() {
-    Island a;
+    Island a("hydro2"); // 同一主河、湖盆及洪峰工况，使用已切穿岛缘的实床版本。
     Selection selection(*a.body);
     still_lake();
     divide(511);

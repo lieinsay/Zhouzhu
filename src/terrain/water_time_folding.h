@@ -3,6 +3,7 @@
 #include "sim/fold_contract.h"
 #include "sim/sim_ports.h"
 
+#include <array>
 #include <vector>
 
 namespace swe {
@@ -11,7 +12,9 @@ struct FoldReport {
     sim::FoldState state=sim::FoldState::Unfolded;
     sim::GuardSet guards;
     double margin=1.,cooldown=0.,stage_error=0.,flux_error=0.;
-    uint64_t jumps=0,cycles=0;
+    uint64_t jumps=0,cycles=0,retries=0;
+    unsigned events=0;
+    std::array<double,5> crossing_s{};
     bool tripped=false;
     double transition_ms=0.;
 };

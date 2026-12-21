@@ -82,13 +82,23 @@ double overlap(double start,double end,double x,double tolerance) {
     return cell_m-length<tolerance ? cell_m : length;
 }
 
+} // namespace
+
+HydroFootprint::HydroFootprint(const isl::HydroInput::Grid &g,uint32_t cell):
+    x(g.x0_m+cell%g.cols*g.spacing_m),z(g.z0_m+cell/g.cols*g.spacing_m),
+    r(.5*g.spacing_m),tolerance(grid_error(g)) {}
+
+double HydroFootprint::area(double wx,double wz) const {
+    return overlap(x-r,x+r,wx,tolerance)*overlap(z-r,z+r,wz,tolerance);
+}
+
+namespace {
 HydroColumn sample_column(const isl::IslandBody3D &body,const isl::HydroInput &input,
                           const MacroTerrainEdits &edits,const Seasons &seasons,const isl::HydroCell &cell) {
     const auto &g=input.grid();
     const auto &p=input.parameters();
-    const double cx=g.x0_m+cell.grid%g.cols*g.spacing_m,cz=g.z0_m+cell.grid/g.cols*g.spacing_m;
-    const double r=g.spacing_m*.5;
-    const double tolerance=grid_error(g);
+    const HydroFootprint footprint(g,cell.grid);
+    const double cx=footprint.x,cz=footprint.z,r=footprint.r;
     HydroColumn c;
     c.x0=int(std::floor((cx-r)/cell_m)); c.z0=int(std::floor((cz-r)/cell_m));
     c.width=int(std::ceil((cx+r)/cell_m))-c.x0;
@@ -99,7 +109,7 @@ HydroColumn sample_column(const isl::IslandBody3D &body,const isl::HydroInput &i
     double original=0.,current=0.,area=0.;
     for (int i=0;i<height;++i) for (int j=0;j<c.width;++j) {
         const double x=cell_m*(c.x0+j+.5),z=cell_m*(c.z0+i+.5);
-        const double a=overlap(cx-r,cx+r,x,tolerance)*overlap(cz-r,cz+r,z,tolerance);
+        const double a=footprint.area(x,z);
         const auto sf=body.sample_surface(x,z);
         bool wet=false;
         if (sf.land && sf.lake_id>=0) {

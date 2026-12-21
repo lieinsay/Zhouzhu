@@ -212,6 +212,8 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_dynamic_wet_shore_at", "x", "z"), &GroupWorld::get_dynamic_wet_shore_at);
     ClassDB::bind_method(D_METHOD("has_dynamic_water"), &GroupWorld::has_dynamic_water);
     ClassDB::bind_method(D_METHOD("set_dynamic_water_center", "x", "z"), &GroupWorld::set_dynamic_water_center);
+    ClassDB::bind_method(D_METHOD("_inject_water_failure_for_test","render","reject"), &GroupWorld::inject_water_failure_for_test);
+    ClassDB::bind_method(D_METHOD("recover_dynamic_water"), &GroupWorld::recover_dynamic_water);
     ClassDB::bind_method(D_METHOD("get_dynamic_water_stats"), &GroupWorld::get_dynamic_water_stats);
     ClassDB::bind_method(D_METHOD("get_fold_summary_json", "top_k"), &GroupWorld::get_fold_summary_json, DEFVAL(8));
     ClassDB::bind_method(D_METHOD("get_fold_events_json", "since_seq", "limit"), &GroupWorld::get_fold_events_json, DEFVAL(int64_t(0)), DEFVAL(64));

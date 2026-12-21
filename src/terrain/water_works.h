@@ -74,7 +74,8 @@ public:
     double step(Solver &solver, double time_s, double limit, const std::vector<Source> &natural,
                 JobPool *pool, double &artificial_in_m3, ExchangeBoundary *boundary = nullptr);
 private:
-    struct Entry { WaterWorkSource source; double fraction; };
+    friend struct TiledPatch;
+    struct Entry { WaterWorkSource source; double fraction; uint64_t id; };
     std::vector<Entry> entries_;
     std::vector<Source> rates_;
 };

@@ -117,6 +117,17 @@ void TiledMacroWater::Domain::preserve(TiledPatch &p,bool retain) {
         }
         auto &shape=*z.shape;
         const auto &section=s.sections()[k];
+        // 沿坡河段以局部比能 h+u²/(2g) 为参数。固定湿宽下 Manning 的
+        // du/dh=2u/(3h)，故 dh/dH 始终为正，急流浅滩有较小的水深响应。
+        // 对静水或无纵坡的库区直接取 1，绝不按库存比例缩放水深。
+        const double u=q.hu/q.h,w=q.hv/q.h;
+        const double speed2=u*u+w*w;
+        const double slope=z.bed->datum?1./(1.+(2./3.)*speed2/(gravity*q.h)):1.;
+        if (retain) {
+            auto scaled=section;
+            scaled.bank_m/=slope;
+            shape.profile.add(-q.h/slope,scaled,area*slope);
+        }
         if (retain && (section.bank_m>0 || !shape.sections.empty())) {
             if (shape.sections.empty()) shape.sections.resize(shape.points.size());
             shape.sections.push_back(section);
@@ -125,7 +136,6 @@ void TiledMacroWater::Domain::preserve(TiledPatch &p,bool retain) {
         const double upper=std::max(0.,q.h-section.bank_m);
         const double integral=.5*area*((section.hi-section.lo)*q.h*q.h+
             (1.-section.hi+section.lo)*upper*upper);
-        const double u=q.hu/q.h,w=q.hv/q.h;
         const double kinetic=.5*v*(u*u+w*w);
         shape.kinetic+=kinetic;
         shape.energy+=kinetic+gravity*(v*(s.bed()[k].bed_y+q.h)-integral);
@@ -136,7 +146,12 @@ void TiledMacroWater::Domain::preserve(TiledPatch &p,bool retain) {
         const bool level_rest=retain && !q.hu && !q.hv && std::abs(bed+q.h-level)<=1.e-12;
         shape.exact_mean&=(q.h==level-bed || level_rest) &&
             q.hu==q.h*z.velocity.vx() && q.hv==q.h*z.velocity.vz();
-        shape.points.push_back({ZoneDatum::index(k),q});
+        shape.points.push_back({ZoneDatum::index(k),q,slope});
+    }
+    if (retain) for (int k=0;k<n*n;++k) {
+        auto *z=p.sites[k];
+        if (z && z->shape && s.cells()[k].h && ZoneDatum::index(k)==z->shape->points.back().offset)
+            z->shape->profile.finish();
     }
     // 平水静湖与断面等速流若可逐位表达，不常驻水柱副本。总动量给出动能的严格下界。
     for (int k=0;k<n*n;++k) if (!s.cells()[k].h) {
@@ -159,7 +174,11 @@ void TiledMacroWater::Domain::expire_shapes() {
     size_t kept=0;
     for (auto *z:shaped) {
         auto &data=z->shape;
-        if (!data || !data->volume || !z->volume || z->detailed()) {
+        // 弯道急流的横向水头差只在实测点邻域有效。平均水头越过交接
+        // 残差界后，改用当前库存对应的实床纵坡曲线，不能永久外推旧横坡。
+        const bool expired=data && data->volume && z->bed->datum &&
+            std::abs(z->level.stage_m-z->bed->storage.level(data->volume).stage_m)>.02;
+        if (!data || !data->volume || !z->volume || z->detailed() || expired) {
             data.reset();
             z->shape_listed=false;
             continue;
@@ -275,9 +294,10 @@ void TiledMacroWater::Domain::expand(TiledPatch &p) {
         if (q.shape) {
             double v=0.,err=0.;
             const double vx=q.velocity.vx(),vz=q.velocity.vz();
+            const auto delta=q.shape->shift(q.volume,vx,vz);
             for (const auto &point:q.shape->points) {
                 const int site=origin+point.offset/ratio*n+point.offset%ratio;
-                water[site]=q.shape->projected(point,q.volume,vx,vz);
+                water[site]=q.shape->projected(point,delta);
                 accumulate_volume(v,err,area*fine.sections_[site].stored_depth(water[site].h));
             }
             return std::abs(v-q.volume);

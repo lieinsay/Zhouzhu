@@ -51,6 +51,10 @@ struct MacroFrame::State {
     bool dormant=false,settled=false;
     std::bitset<256> disturbed;
     bool passive=false,event_clock=false;
+    std::map<double,WaterWorks> controls;
+    std::optional<PeriodicPort> periodic;
+    double port_x=0.,port_z=0.;
+    std::vector<double> guard_seconds;
     uint64_t wakes=0;
     std::vector<Solver::Discharge> fine_discharge;
 };
@@ -215,7 +219,8 @@ size_t MacroFrame::resident_bytes() const {
     for (const auto &d:s.shafts) total+=bytes(d.wet_rim)+bytes(d.polygon);
     for (const auto &item:s.pages) {
         total+=sizeof(item)+bytes(item.second.zones)+item.second.tile->resident_bytes();
-        for (const auto &z:item.second.zones) if (z.shape) total+=sizeof(FoldShape)+bytes(z.shape->points)+bytes(z.shape->sections);
+        for (const auto &z:item.second.zones) if (z.shape) total+=sizeof(FoldShape)+bytes(z.shape->points)+
+            bytes(z.shape->sections)+bytes(z.shape->profile.curve.levels());
     }
     for (const auto &[id,c]:s.conduits.active)
         total+=sizeof(c)+bytes(c.volumes)+bytes(c.portals)+bytes(*c.path);
@@ -238,6 +243,9 @@ MacroFrame TiledMacroWater::capture_frame(bool include_bed) const {
     s->settled=d.time_model.restored_steady || state==sim::FoldState::Steady || state==sim::FoldState::Dormant;
     s->passive=d.passive;
     s->event_clock=d.event_clock;
+    s->controls=d.controls;s->periodic=d.periodic;
+    s->port_x=d.port_x;s->port_z=d.port_z;
+    for (const auto &p:d.guards) s->guard_seconds.push_back(p->protected_s);
     if (d.patch) s->disturbed=d.patch->disturbed;
     s->wakes=d.wakes;
     s->grid=d.last_grid;
@@ -340,6 +348,8 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     d.dormant=s.dormant;
     d.passive=s.passive;
     d.event_clock=s.event_clock;
+    d.controls=s.controls;d.periodic=s.periodic;
+    d.port_x=s.port_x;d.port_z=s.port_z;
     d.wakes=s.wakes;
     d.last_grid=s.grid;
     if (d.works->bed_version!=s.works->bed_version) d.memory={};
@@ -421,7 +431,12 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     d.bind();
     d.interfaces = s.interfaces;
     for (const auto &[g,water]:s.guards) d.restore_guard(g,water);
+    for (size_t i=0;i<d.guards.size();++i) d.guards[i]->protected_s=s.guard_seconds[i];
     p.disturbed=s.disturbed;
+    p.mask_blocks.reset();
+    p.baseline.clear();
+    p.solver->decoded_.clear();
+    p.solver->volume_roundoff_=0.;
     p.solver->cells_ = s.cells;
     p.solver->discharges_ = s.fine_discharge;
     p.solver->audit_ = s.fine;
@@ -440,6 +455,9 @@ DynamicWaterState MacroFrame::export_state(const WaterIdentity &id,bool follow) 
     DynamicWaterState out;
     out.id=id;
     out.follow=follow;
+    out.event_clock=s.event_clock;
+    out.disturbed=s.disturbed;
+    out.settled=s.settled && s.disturbed.none();
     out.sparse=s.sparse;
     out.works=*s.works;
     out.budget=s.audit;
@@ -487,9 +505,11 @@ DynamicWaterState MacroFrame::export_state(const WaterIdentity &id,bool follow) 
             if (q.shape) {
                 const int c=p.tile->zones()[i].cell;
                 const int base=(c/16*n+c%16)*16;
-                for (const auto &pt:q.shape->points)
-                    out.detail.push_back({page_id,uint32_t(base+pt.offset/16*n+pt.offset%16),
-                                          q.shape->projected(pt,q.volume,q.vx,q.vz)});
+                const auto delta=q.shape->shift(q.volume,q.vx,q.vz);
+                for (const auto &pt:q.shape->points) {
+                    const auto water=q.shape->projected(pt,delta);
+                    if (water.h>0.) out.detail.push_back({page_id,uint32_t(base+pt.offset/16*n+pt.offset%16),water});
+                }
             }
             const Sum empty{};
             const auto &sum=q.fine?returned[&q]:empty;
@@ -529,7 +549,7 @@ DynamicWaterState MacroFrame::export_state(const WaterIdentity &id,bool follow) 
 }
 
 void TiledMacroWater::import_state(const DynamicWaterState &s,const WaterIdentity &expected,bool reactivate,
-                                   const std::function<bool()> &cancel) {
+                                   const std::function<bool()> &cancel,const MacroFrame *geometry) {
     validate_water_state(s,expected);
     auto &old=*domain_;
     const auto &terrain=old.cache.terrain();
@@ -554,6 +574,15 @@ void TiledMacroWater::import_state(const DynamicWaterState &s,const WaterIdentit
             if (page.key.west()+2*span<b.x0_m || page.key.north()+2*span<b.z0_m ||
                 page.key.west()>b.x0_m+b.cols*b.spacing_m+span ||
                 page.key.north()>b.z0_m+b.rows*b.spacing_m+span) throw std::invalid_argument("ZHWS tile outside island");
+        }
+        // 热重建只借用已验签的不可变水力表，不复用旧库存或速度。
+        if (geometry && geometry->state) {
+            const auto &prior=*geometry->state;
+            auto it=prior.pages.find(page.key);
+            if (it!=prior.pages.end() && prior.bed->terrain_version()==expected.terrain_version &&
+                    prior.works->bed_version==s.works.bed_version && prior.works->dams.empty() &&
+                    s.works.dams.empty() && it->second.tile->terrain_version()==expected.terrain_version)
+                d.cache.adopt(page.key,it->second.tile);
         }
         d.load(page.key);
         if (d.blocks.at(page.key).zones.empty() && page.zone_count) throw std::invalid_argument("ZHWS empty tile");
@@ -716,6 +745,11 @@ void TiledMacroWater::import_state(const DynamicWaterState &s,const WaterIdentit
         if (!retained.empty()) d.distribute_works();
     }
     d.restore_drains(s.drains);
+    d.event_clock=s.event_clock;
+    if (reactivate && d.patch && s.event_clock) {
+        d.patch->disturbed=s.disturbed;
+        if (s.settled && !d.needs_observation()) d.compile_window();
+    }
     domain_.swap(candidate.domain_);
 }
 

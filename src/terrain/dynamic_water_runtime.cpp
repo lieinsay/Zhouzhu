@@ -115,7 +115,11 @@ void capture(DynamicWaterSnapshot &s,const TiledMacroWater &water,uint64_t gener
     for (auto &entry:streams) units.push_back(entry.second);
     for (const auto &shaft:s.drain_shafts) {
         const bool wet=shaft.stock_m3>0 || shaft.flow_m3s>0;
-        const auto state=!wet?sim::FoldState::Dormant:shaft.stock_m3>0.?sim::FoldState::Unfolded:
+        const auto &columns=water.flight().columns;
+        const bool plug=std::any_of(columns.begin(),columns.end(),[&](const auto &c) {
+            return shaft.id==c.source.id && c.original>0.;
+        });
+        const auto state=!wet?sim::FoldState::Dormant:plug?sim::FoldState::Unfolded:
             s.fold_state==sim::FoldState::Steady?sim::FoldState::Steady:sim::FoldState::Unfolded;
         units.push_back({WaterUnit::Drain,shaft.id,state,
             uint64_t(shaft.wet_rim.size()),shaft.stock_m3,shaft.flow_m3s,shaft.head_m,
@@ -350,6 +354,15 @@ struct DynamicWaterRuntime::FoldTelemetrySlot final : sim::IFoldProvider {
             u.next_event_s=snap->sim_time_s+snap->fold.guards.span(sim::GuardSet::never);
             u.guards.push_back({u.tightest_guard,u.guard_margin,snap->fold.tripped});
             u.metrics.emplace_back("pending_s",snap->pending_s);
+            u.metrics.emplace_back("requested_s",snap->requested_s);
+            u.metrics.emplace_back("solved_s",snap->sim_time_s);
+            u.metrics.emplace_back("accepted_s",snap->accepted_s);
+            u.metrics.emplace_back("displayed_s",snap->displayed_s);
+            u.metrics.emplace_back("debt_s",snap->debt_s);
+            u.metrics.emplace_back("solve_rate",snap->solve_rate);
+            u.metrics.emplace_back("recovery_s",snap->recovery_s);
+            u.metrics.emplace_back("render_errors",double(snap->render_errors));
+            u.metrics.emplace_back("trial_rejections",double(snap->rejected));
             u.metrics.emplace_back("jumps",double(snap->fold.jumps));
             u.metrics.emplace_back("cycles",double(snap->fold.cycles));
             u.metrics.emplace_back("stage_residual",snap->fold.stage_error);
@@ -579,7 +592,11 @@ DynamicWaterRuntime::~DynamicWaterRuntime() { stop(); }
 void DynamicWaterRuntime::cancel_pending() {
     ++epoch_;
     rate_changed_ = Clock::now();
-    // 改速/暂停只是打断在算的试步，已投递的物理秒仍留在队列。
+    // 改速取消未解预算，已完成的超前量继续由主线程逐帧消费。
+    auto &c=diagnostics_.clock;
+    c.cancelled+=std::min(c.debt(),pending_s_);
+    pending_s_=0.;
+    backlog_capped_=false;
     sync_until_=0.;
     changed_.notify_all();
 }
@@ -654,7 +671,7 @@ uint64_t DynamicWaterRuntime::resume_macro(DynamicWaterState state,const WaterId
     absence_=elapsed;
     resume_revision_=revision;
     // 仅同刻重载可借用仍显示着的湿痕。重建 Solver 后还须逐格核对床面与水柱。
-    if (accepted && elapsed==0 && accepted->window_id==window && accepted->revision==revision && accepted->error.empty() &&
+    if (accepted && accepted->window_id==window && accepted->revision==revision && accepted->error.empty() &&
         accepted->sim_time_s==state.budget.elapsed_s && accepted->works_revision==state.works.revision &&
         accepted->grid.west_m==west_ && accepted->grid.north_m==north_)
         relocate_from_=std::move(accepted);
@@ -788,13 +805,60 @@ void DynamicWaterRuntime::set_paused(bool paused) {
     }
 }
 
+WaterDiagnostics DynamicWaterRuntime::diagnostics() const {
+    std::lock_guard<std::mutex> lock(control_);
+    auto d=diagnostics_;
+    d.failed=failed_;
+    return d;
+}
+
+void DynamicWaterRuntime::inject_for_test(bool render,bool reject) {
+    std::lock_guard<std::mutex> lock(control_);
+    fail_render_=render;
+    reject_trial_=reject;
+}
+
+double DynamicWaterRuntime::accept_wall(double wall,double rate,double displayed,bool waiting) {
+    std::lock_guard<std::mutex> lock(control_);
+    auto &c=diagnostics_.clock;
+    c.displayed=std::max(c.displayed,displayed);
+    const auto solved=poll_physics();
+    const bool blocked=waiting || !solved || failed_ || ready_!=requested_ ||
+        applied_!=works_->revision || solved->waiting_for_tiles;
+    const double dt=c.advance(wall,rate,blocked?c.accepted:solved->sim_time_s,blocked);
+    if (!blocked && !paused_ && rate>0.) {
+        const double grant=c.grant(wall);
+        backlog_capped_=grant<wall*rate;
+        pending_s_+=grant;
+        changed_.notify_one();
+        if (solved->fold_state==sim::FoldState::Unfolded) c.transient+=wall;
+        else if (c.transient>0.) {c.recovery=c.transient;c.transient=0.;}
+    }
+    return dt;
+}
+
+// 编辑、保存或切窗必须落在精确的接受时刻，不能把后台超前量交给新地形。
+DynamicWaterRuntime::Snapshot DynamicWaterRuntime::align(Snapshot frame,double until) {
+    std::unique_lock<std::mutex> lock(control_);
+    if (!frame || failed_ || stopping_ || frame->sim_time_s>=until || frame->window_id!=ready_ ||
+            requested_!=ready_ || frame->works_revision!=works_->revision) return frame;
+    cancel_pending();
+    align_from_=frame;
+    align_until_=until;
+    changed_.notify_all();
+    changed_.wait(lock,[&]{return failed_ || stopping_ || (!align_from_ && !command_frame_);});
+    return failed_ || stopping_?frame:poll_snapshot();
+}
+
 void DynamicWaterRuntime::request_advance_wall_dt(double wall_dt_s) {
     if (!(wall_dt_s > 0.0 && std::isfinite(wall_dt_s))) return;
     std::lock_guard<std::mutex> lock(control_);
     if (stopping_ || failed_ || paused_ || !rate_ || !ready_ || ready_ != requested_ || sync_until_) return;
     const double requested_backlog = pending_s_ + wall_dt_s*rate_;
     if (!std::isfinite(requested_backlog)) return;
-    pending_s_=requested_backlog;
+    const double cap=std::max(max_slice_s,.25*rate_);
+    pending_s_=std::min(requested_backlog,cap);
+    backlog_capped_=requested_backlog>cap;
     changed_.notify_one();
 }
 
@@ -823,7 +887,7 @@ DynamicWaterRuntime::Snapshot DynamicWaterRuntime::advance_sync_for_test(double 
     const auto solved=poll_physics();
     if (solved && (solved->target_rate==0 || (!paused_ && rate_))) changed_.wait(lock,[&] {
         const auto ready=poll_snapshot();
-        return stopping_ || failed_ || epoch!=epoch_ || (ready && ready->revision>=solved->revision);
+        return stopping_ || failed_ || epoch!=epoch_ || (ready && ready->revision>=solved->revision) || render_attempted_>=solved->revision;
     });
     return poll_snapshot();
 }
@@ -891,7 +955,7 @@ void DynamicWaterRuntime::run() try {
     for (;;) {
         std::unique_lock<std::mutex> lock(control_);
         changed_.wait(lock,[&] {
-            return stopping_ || failed_ || pending_bed_ || requested_ != ready_ || applied_ != works_->revision || steady_command_!=steady_applied_ ||
+            return stopping_ || failed_ || align_from_ || pending_bed_ || requested_ != ready_ || applied_ != works_->revision || steady_command_!=steady_applied_ ||
                 (ready_ && !command_frame_ && !paused_ && rate_ > 0.0 && (pending_s_ >= 1.e-8 || sync_until_ > sim_time_));
         });
         if (stopping_ || failed_) return;
@@ -908,9 +972,13 @@ void DynamicWaterRuntime::run() try {
         const bool warm=enabled && relocating && pristine_ && !resume;
         const uint64_t hydro_version=hydro_version_;
         const bool editing = !relocating && applied_ != works->revision;
-        const auto from = relocating ? relocate_from_ : edit_from_;
+        const auto aligning=align_from_;
+        const double until=align_until_;
+        const auto from = aligning ? aligning : relocating ? relocate_from_ : edit_from_;
+        const bool reject=reject_trial_ && !relocating && !editing && !pending && !aligning;
+        if (reject) reject_trial_=false;
         const double west = west_, north = north_;
-        const double limit = std::min(max_slice_s,sync_until_ ? sync_until_-sim_time_ : pending_s_);
+        const double limit = aligning ? until-aligning->sim_time_s : std::min(max_slice_s,sync_until_ ? sync_until_-sim_time_ : pending_s_);
         lock.unlock();
 
         std::unique_ptr<TiledMacroWater> prepared;
@@ -973,7 +1041,7 @@ void DynamicWaterRuntime::run() try {
         if (resume) {
             const auto t_fold = Clock::now();
             auto cancelled=[this] { std::lock_guard<std::mutex> guard(control_); return stopping_; };
-            water.import_state(*resume,resume_identity_,absence_==0.0,cancelled);
+            water.import_state(*resume,resume_identity_,absence_==0.0,cancelled,from?&from->macro:nullptr);
             if (absence_>0) {
                 water.catchup_macro(absence_,cancelled);
                 water.activate(west,north);
@@ -994,10 +1062,20 @@ void DynamicWaterRuntime::run() try {
             const auto t_solve = Clock::now();
             const double origin=water.audit().elapsed_s;
             const auto initial_state=water.fold_report().state;
+            bool retry=reject;
             do {
                 const double remaining=limit-(water.audit().elapsed_s-origin);
                 if (!(origin+limit>water.audit().elapsed_s && remaining>0.)) break;
-                auto part=water.advance_time(remaining);
+                const double budget=aligning?0.:std::max(.001,6.-ms_since(t_solve));
+                auto part=water.advance_time(remaining,false,budget);
+                if (retry && part.dt>0.) {
+                    // 拒绝发生在完整试算之后，回滚整个域，包括时延线和控制列。
+                    water.restore(last->macro);
+                    retry=false;
+                    part=water.advance_time(remaining*.5,false,budget);
+                    std::lock_guard<std::mutex> guard(control_);
+                    ++diagnostics_.rejected;
+                }
                 if (part.waiting_for_tiles) {
                     if (!step.dt) step=std::move(part);
                     break;
@@ -1005,7 +1083,8 @@ void DynamicWaterRuntime::run() try {
                 step.dt=water.audit().elapsed_s-origin;
                 const auto report=water.fold_report();
                 fold_transition_ms+=report.transition_ms;
-                if (report.state!=initial_state || report.tripped || ms_since(t_solve)>=6.) break;
+                if (!aligning && (report.state!=initial_state || report.tripped ||
+                        (last && last->river_audit.guarded_zones) || ms_since(t_solve)>=6.)) break;
             } while (step.dt<limit);
             physics_solve_ms=std::max(0.,ms_since(t_solve)-fold_transition_ms);
         }
@@ -1045,7 +1124,7 @@ void DynamicWaterRuntime::run() try {
             start = water.audit().elapsed_s;
             fold_transition_ms += ms_since(t_fold);
         }
-        if (relocating || editing) {
+        if ((relocating && !resume) || editing) {
             const auto t_fold = Clock::now();
             water.install(*works);
             fold_transition_ms += ms_since(t_fold);
@@ -1119,7 +1198,24 @@ void DynamicWaterRuntime::run() try {
         const double elapsed=std::chrono::duration<double>(finished-progress.front().first).count();
         buffer->actual_rate=step.dt>0. && elapsed>0. ? (a.elapsed_s-progress.front().second)/elapsed : 0.;
         if (step.dt>0.) progress.emplace_back(finished,a.elapsed_s);
-        if (step.dt>0.0 && !sync_until_) {
+        buffer->solve_rate=buffer->actual_rate;
+        auto &pace=diagnostics_.clock;
+        if (resume) pace.restore(a.elapsed_s);
+        if (relocating || editing || pending || aligning) {
+            pace.cancel();
+            if (aligning) align_from_.reset();
+        }
+        pace.solved=std::max(pace.solved,a.elapsed_s);
+        buffer->accepted_s=pace.accepted;
+        buffer->displayed_s=pace.displayed;
+        buffer->requested_s=pace.requested;
+        buffer->debt_s=pace.debt();
+        buffer->recovery_s=pace.recovery;
+        buffer->render_errors=diagnostics_.render_errors;
+        buffer->render_error=diagnostics_.render_error;
+        buffer->rejected=diagnostics_.rejected;
+        if (pace.target>0.) buffer->actual_rate=pace.actual;
+        if (step.dt>0.0 && !sync_until_ && !aligning) {
             pending_s_ = std::max(0.0,pending_s_-step.dt);
         }
         const uint64_t substeps = (relocating || pending || resume || f.steps < prev_fine_steps)
@@ -1145,7 +1241,7 @@ void DynamicWaterRuntime::run() try {
         // 单槽覆盖，绘制工作只读不可变帧。换床、移窗及重载用宿主接受帧接续光学记忆。
         render_job_={last,from,render_bed,epoch_,bool(pending),bool(resume),step.dt>0};
         // 仅首帧、编辑与换窗是交接点，保证命令的同刻帧不会被随后的连续步覆盖。
-        if (!step.dt) command_frame_=last->revision;
+        if (!step.dt || aligning) command_frame_=last->revision;
         if (sync_until_ && sim_time_ >= sync_until_) sync_until_ = 0.0;
         lock.unlock();
         if (fold_slot_) fold_slot_->publish(last);
@@ -1154,45 +1250,69 @@ void DynamicWaterRuntime::run() try {
     }
 } catch (const std::exception &e) { fail(e.what()); }
 
-void DynamicWaterRuntime::render_loop() try {
-    WaterfallFlow natural;
-    natural.add_island(*opening_);
+void DynamicWaterRuntime::render_loop() {
+    std::optional<WaterfallFlow> natural;
     Snapshot displayed;
     for (;;) {
         std::unique_lock<std::mutex> lock(control_);
         render_ready_.wait(lock,[&]{return stopping_ || failed_ || render_job_.frame;});
         if (stopping_ || failed_) return;
         auto job=std::move(render_job_);
+        const bool fail=fail_render_;
+        fail_render_=false;
         lock.unlock();
-        const auto start=Clock::now();
-        const auto &prior=job.inherit?job.inherit:displayed;
-        auto s=std::make_shared<DynamicWaterSnapshot>(*job.frame);
-        const bool related=prior && prior->revision && prior->sim_time_s<=s->sim_time_s;
-        s->waterfalls=related && !job.resume?prior->waterfalls:natural;
-        if (job.replace_bed) s->waterfalls.retain_outlets(s->macro.rim_outlets());
-        s->waterfalls.update(opening_->island,s->macro.rim_outlets(),s->sim_time_s,s.get(),opening_->body.get());
-        s->waterfalls.track_flight(opening_->island,s->macro.flight(),s->sim_time_s);
-        const bool inherit=related && !job.replace_bed && (!job.resume ||
-            (prior->bed_y==s->bed_y && prior->land==s->land &&
-             std::equal(prior->depth_m.begin(),prior->depth_m.end(),s->depth_m.begin(),s->depth_m.end(),
-                         [](double a,double b){return std::abs(a-b)<=1.e-12;})));
-        s->shore.update(*s,inherit?&prior->shore:nullptr,inherit?s->sim_time_s-prior->sim_time_s:0.,*job.bed);
-        if (prepare_render_) s->render=prepare_render_(*s,related?prior->render.get():nullptr);
-        s->render_prep_ms=ms_since(start);
-        lock.lock();
-        if (stopping_ || failed_) return;
-        if (requested_!=s->window_id || s->works_revision!=works_->revision ||
-                (job.advance && epoch_!=job.epoch)) continue;
-        render_ms_=s->render_prep_ms;
-        displayed=s;
-        if (command_frame_==s->revision) command_frame_=0;
-        std::atomic_store_explicit(&published_,displayed,std::memory_order_release);
-        changed_.notify_all();
+        try {
+            if (fail) throw std::runtime_error("water mesh budget (injected)");
+            if (!natural) {
+                WaterfallFlow prepared;
+                prepared.add_island(*opening_);
+                natural=std::move(prepared);
+            }
+            const auto start=Clock::now();
+            const auto &prior=job.inherit?job.inherit:displayed;
+            auto s=std::make_shared<DynamicWaterSnapshot>(*job.frame);
+            const bool related=prior && prior->revision && prior->sim_time_s<=s->sim_time_s;
+            s->waterfalls=related && !job.resume?prior->waterfalls:*natural;
+            if (job.replace_bed) s->waterfalls.retain_outlets(s->macro.rim_outlets());
+            s->waterfalls.update(opening_->island,s->macro.rim_outlets(),s->sim_time_s,s.get(),opening_->body.get());
+            s->waterfalls.track_flight(opening_->island,s->macro.flight(),s->sim_time_s);
+            const bool inherit=related && !job.replace_bed && (!job.resume ||
+                (prior->bed_y==s->bed_y && prior->land==s->land &&
+                 std::equal(prior->depth_m.begin(),prior->depth_m.end(),s->depth_m.begin(),s->depth_m.end(),
+                             [](double a,double b){return std::abs(a-b)<=1.e-12;})));
+            s->shore.update(*s,inherit?&prior->shore:nullptr,inherit?s->sim_time_s-prior->sim_time_s:0.,*job.bed);
+            if (prepare_render_) s->render=prepare_render_(*s,related?prior->render.get():nullptr);
+            s->render_prep_ms=ms_since(start);
+            lock.lock();
+            if (stopping_ || failed_) return;
+            if (requested_!=s->window_id || s->works_revision!=works_->revision ||
+                    (job.advance && epoch_!=job.epoch)) continue;
+            render_ms_=s->render_prep_ms;
+            displayed=s;
+            render_attempted_=s->revision;
+            if (command_frame_==s->revision) command_frame_=0;
+            std::atomic_store_explicit(&published_,displayed,std::memory_order_release);
+            changed_.notify_all();
+        } catch (...) {
+            std::string reason="water render preparation failed";
+            try {throw;} catch (const std::exception &e) {reason=e.what();} catch (...) {}
+            if (!lock.owns_lock()) lock.lock();
+            ++diagnostics_.render_errors;
+            diagnostics_.render_error=std::move(reason);
+            render_attempted_=job.frame->revision;
+            if (command_frame_==render_attempted_) {
+                // 命令必须回执，允许无绘制包的物理帧完成换床。场景保留上一有效提交。
+                command_frame_=0;
+                if (requested_==job.frame->window_id && works_->revision==job.frame->works_revision)
+                    std::atomic_store_explicit(&published_,job.frame,std::memory_order_release);
+            }
+            changed_.notify_all();
+        }
     }
-} catch (const std::exception &e) { fail(e.what()); }
+}
 
 void DynamicWaterRuntime::fail(const char *message) {
-    auto last = poll_snapshot();
+    auto last = poll_physics();
     auto fault = last ? std::make_shared<DynamicWaterSnapshot>(*last) : std::make_shared<DynamicWaterSnapshot>();
     ++fault->revision;
     fault->error = message;

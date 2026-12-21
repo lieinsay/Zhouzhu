@@ -179,6 +179,27 @@ void flight_fields(IO &io,State &s) {
     });
 }
 
+// 可选 WG01。重建图只借用守恒态和几何，不能重复发射已在飞行的时段。
+template<class IO,class Data>
+void graph_fields(IO &io,Data &s) {
+    uint32_t tag=0x31304757;
+    io(tag);
+    require(tag==0x31304757,"ZHWS graph marker");
+    io(s.settled);
+    io(s.budget.remote_through_m3);
+    io(s.budget.catchup_jumps);
+    for (size_t i=0;i<256;i+=8) {
+        uint8_t bits=0;
+        if constexpr (!IO::reading) for (int j=0;j<8;++j) if (s.disturbed[i+j]) bits|=uint8_t(1u<<j);
+        io(bits);
+        if constexpr (IO::reading) for (int j=0;j<8;++j) s.disturbed[i+j]=bool(bits&(1u<<j));
+    }
+    for (auto &p:s.flight.packets) {
+        io(p.delay_segment);io(p.bed_revision);
+        io(p.sampled_wind.x);io(p.sampled_wind.y);io(p.sampled_wind.z);
+    }
+}
+
 template<class IO,class Columns>
 void land_fields(IO &io,Columns &columns) {
     uint32_t tag=0x314c4f43; // COL1
@@ -336,6 +357,8 @@ void validate_water_state(const DynamicWaterState &s,const WaterIdentity &expect
     const auto &flight=s.flight;
     for (double v:{a.flight_m3,a.initial_flight_m3,a.landed_m3,a.dislodged_m3})
         require(v>=0 && std::isfinite(v),"ZHWS flight ledger");
+    require(std::isfinite(a.remote_through_m3) && a.remote_through_m3>=0. &&
+            !(s.settled && s.disturbed.any()),"ZHWS invalid event clock");
     require(flight.volume()==a.flight_m3,"ZHWS flight inventory mismatch");
     const auto source=[](const FlightSource &v,const sim::WaterParcel &p) {
         require(finite({v.point.x,v.point.y,v.point.z,v.velocity.x,v.velocity.y,v.velocity.z,
@@ -368,6 +391,9 @@ void validate_water_state(const DynamicWaterState &s,const WaterIdentity &expect
         require(drains.insert(d.id).second && d.area_m2>0 && d.flow_m3s>=0 && d.stock_m3>=0 &&
             d.air_core>=0 && d.air_core<=1 && d.regime<=DrainRegime::SubmergedOrifice &&
             std::isfinite(d.circulation),"ZHWS invalid drain");
+        double stock=0.;
+        for (const auto &c:flight.columns) if (c.source.id==d.id) stock+=c.water.volume_m3;
+        require(std::abs(d.stock_m3-stock)<1.e-12*std::max(1.,stock),"ZHWS duplicate or missing vertical owner");
         for (const auto &r:d.wet_rim)
             require(std::abs(double(r.nx))+std::abs(double(r.nz))==1 && r.depth_m>0,"ZHWS drain rim");
     }
@@ -412,6 +438,7 @@ std::string encode_water_state(const DynamicWaterState &s) {
     if (!s.protected_windows.empty() || !s.exact.empty() || !s.detail.empty()) fold_fields(out,s);
     if (a.flight_m3 || a.initial_flight_m3 || a.landed_m3 || a.dislodged_m3 ||
             !s.drains.empty() || !s.flight.foam.empty() || !s.flight.wet_wall.empty()) flight_fields(out,s);
+    if (s.event_clock) graph_fields(out,s);
     if (land) land_fields(out,s.columns);
     if (!s.conduits.active.empty()) conduit_fields(out,s.conduits);
     out(water_crc32(out.data));
@@ -435,6 +462,10 @@ DynamicWaterState decode_water_state(std::string_view bytes,const WaterIdentity 
     }
     if (in.data.substr(0,4)=="W2F1") fold_fields(in,state);
     if (in.data.substr(0,4)=="W3F1") flight_fields(in,state);
+    if (in.data.substr(0,4)=="WG01") {
+        state.event_clock=true;
+        graph_fields(in,state);
+    }
     if (v==2) {
         if (in.data.substr(0,4)=="COL1") land_fields(in,state.columns);
         if (!in.data.empty()) {

@@ -1,4 +1,5 @@
 #include "macro_tile.h"
+#include <cstring>
 #include "island_bed_sampler.h"
 #include "island_body_view.h"
 #include "river_hydraulics.h"
@@ -263,18 +264,32 @@ MacroCurve::MacroCurve(const StorageCurve &curve) {
     if (curve.levels().size()*2 < previous/4.0) whole = false;
     if (!whole) area_.reserve(curve.levels().size());
     const size_t size = whole ? size_t(previous/4.0) : curve.levels().size();
-    y_.reserve(size);
+    auto bits=[](double h) {uint64_t b;std::memcpy(&b,&h,8);return b;};
+    origin_=bits(curve.floor());
+    if (curve.floor()>=0. && (bits(curve.levels().back().y)-origin_)<(1ULL<<48)) words_=3;
+    heights_.reserve(size*words_);
     prefix_.reserve((size+stride-1)/stride);
     previous = 0.0;
     for (const auto &p : curve.levels()) {
         const int count = whole ? int((p.area-previous)/4.0) : 1;
         for (int i = 0; i < count; ++i) {
-            if (y_.size()%stride == 0) prefix_.push_back(p.volume);
-            y_.push_back(p.y);
+            if (heights_.size()%(stride*words_)==0) prefix_.push_back(p.volume);
+            uint64_t delta=bits(p.y)-origin_;
+            for (size_t j=0;j<words_;++j,delta>>=16) heights_.push_back(uint16_t(delta));
         }
         if (!whole) area_.push_back(p.area);
         previous = p.area;
     }
+}
+
+double MacroCurve::height(size_t i) const {
+    const auto *p=heights_.data()+i*words_;
+    uint64_t b=uint64_t(p[0])|(uint64_t(p[1])<<16)|(uint64_t(p[2])<<32);
+    if (words_==4) b|=uint64_t(p[3])<<48;
+    b+=origin_;
+    double y;
+    std::memcpy(&y,&b,8);
+    return y;
 }
 
 MacroCurve::Level MacroCurve::level(double v) const {
@@ -282,24 +297,29 @@ MacroCurve::Level MacroCurve::level(double v) const {
     const size_t block = std::upper_bound(prefix_.begin(),prefix_.end(),v)-prefix_.begin()-1;
     double below = prefix_[block];
     size_t i = block*stride;
-    for (; i+1 < y_.size(); ++i) {
-        const double next = below + (y_[i+1]-y_[i])*area(i);
+    for (; i+1 < count(); ++i) {
+        const double next = below + (height(i+1)-height(i))*area(i);
         if (next > v) break;
         below = next;
     }
-    return {y_[i]+(v-below)/area(i),area(i)};
+    return {height(i)+(v-below)/area(i),area(i)};
 }
 
 double MacroCurve::volume(double stage) const {
     if (!std::isfinite(stage)) throw std::invalid_argument("SWE: invalid macro stage");
-    if (stage <= y_.front()) return 0.0;
-    const size_t i = std::upper_bound(y_.begin(),y_.end(),stage)-y_.begin()-1;
+    if (stage <= floor()) return 0.0;
+    size_t i=0,end=count();
+    while (i+1<end) {
+        const auto mid=(i+end)/2;
+        if (height(mid)<=stage) i=mid;
+        else end=mid;
+    }
     double v = prefix_[i/stride];
-    for (size_t j = i/stride*stride; j < i; ++j) v += (y_[j+1]-y_[j])*area(j);
-    return v + (stage-y_[i])*area(i);
+    for (size_t j = i/stride*stride; j < i; ++j) v += (height(j+1)-height(j))*area(j);
+    return v + (stage-height(i))*area(i);
 }
 
-size_t MacroCurve::payload_bytes() const { return bytes(y_)+bytes(prefix_)+bytes(area_); }
+size_t MacroCurve::payload_bytes() const { return bytes(heights_)+bytes(prefix_)+bytes(area_); }
 
 MacroTile::MacroTile(const MacroTerrain &terrain, TileKey key, const std::atomic_bool *cancel)
     : MacroTile(terrain,Grid{cells,cells,32.0,key.west(),key.north()},cancel) {}
@@ -385,7 +405,8 @@ MacroTile::MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_b
     if (initial.empty()) reference_m3_=initial_m3_;
     if (!std::isfinite(initial_m3_)) throw std::domain_error("SWE: invalid initial inventory");
     links_ = table.links();
-    build_profiles(table,terrain,reference);
+    // 纯床面表没有可标定的纵向水面。保留实床原始库容及窄槽底宽。
+    if (terrain.initial_depth || terrain.river_site) build_profiles(table,terrain,reference);
     if (!tags.empty()) for (size_t id=0;id<zones_.size();++id) {
         auto &zone=zones_[id];
         const int origin=(zone.cell/cells*n+zone.cell%cells)*ratio;
@@ -406,6 +427,9 @@ MacroTile::MacroTile(const MacroTerrain &terrain, Grid grid, const std::atomic_b
         }
     }
     build_edges(table,*terrain.bed);
+    links_.shrink_to_fit();
+    special_edges_.shrink_to_fit();
+    for (auto &link:links_) link.profile.compact();
     for (auto &e:links_) e.profile.attach(e.a<0?nullptr:zones_[e.a].datum.get(),e.b<0?nullptr:zones_[e.b].datum.get());
     if (terrain.hydro && (terrain.supply_tiles.empty() ||
             terrain.supply_tiles.count(TileKey::at(grid.west_m,grid.north_m))))
@@ -466,7 +490,7 @@ void MacroTile::build_profiles(const HydraulicTable &table,const MacroTerrain &t
         // 保留相邻湖库的水平样本；孤立洼地和人工坝不引入天然坡度。
         if (natural && wet_min<inf && outlet[id]<wet_max &&
                 (zone.initial_vx!=0. || zone.initial_vz!=0.)) open=true;
-        if (!open || dam || top-bottom<.12 || (wet_min<inf && wet_max-wet_min<1.e-9)) continue;
+        if ((!natural && wet_min==inf && !terrain.river_site) || !open || dam || top-bottom<.12 || (wet_min<inf && wet_max-wet_min<1.e-9)) continue;
         if (natural && (wet_max-wet_min<.12 || !max_depth)) continue;
         double raw[256]{},tx[256]{},tz[256]{},mean=0.,weight=0.;
         if (natural) {
@@ -597,7 +621,11 @@ void MacroTile::build_edges(const HydraulicTable &table,const DynamicBedSampler 
         for (int i = 0; i < n; ++i) {
             const int k = edge_index(side,i);
             const auto &local = table.sites()[k];
-            edge.push_back(local);
+            const auto &b=local.bed;
+            const bool special=b.drag.active() || b.blocked.west || b.blocked.east ||
+                b.blocked.north || b.blocked.south || b.channel;
+            edge.push_back({b.bed_y,b.manning_n,local.zone,special?int(special_edges_.size()):-1});
+            if (special) special_edges_.push_back(local);
             if (local.zone < 0) continue;
             const double px = grid_.west_m+dx*(k%n+0.5+(x ? sign : 0));
             const double pz = grid_.north_m+dx*(k/n+0.5+(x ? 0 : sign));
@@ -626,6 +654,17 @@ void MacroTile::build_edges(const HydraulicTable &table,const DynamicBedSampler 
     }
 }
 
+HydraulicSite MacroTile::edge_site(Side side,int i) const {
+    const auto &s=edges_[size_t(side)][i];
+    if (s.extra>=0) return special_edges_[s.extra];
+    HydraulicSite site;
+    site.bed.valid_land=s.zone>=0;
+    site.bed.bed_y=s.bed;
+    site.bed.manning_n=s.n;
+    site.zone=s.zone;
+    return site;
+}
+
 std::vector<HydraulicLink> MacroTile::stitch(const MacroTile &b,bool x) const {
     if (version_ != b.version_ || grid_.west_m+(x ? span : 0.0) != b.grid_.west_m ||
             grid_.north_m+(x ? 0.0 : span) != b.grid_.north_m)
@@ -634,7 +673,7 @@ std::vector<HydraulicLink> MacroTile::stitch(const MacroTile &b,bool x) const {
     std::vector<HydraulicLink> links;
     std::map<std::pair<int,int>,size_t> indices;
     for (int i = 0; i < n; ++i) {
-        const auto &l = edges_[size_t(left)][i], &r = b.edges_[size_t(right)][i];
+        const auto l=edge_site(left,i),r=b.edge_site(right,i);
         if (l.zone < 0 || r.zone < 0) continue; // 外排已由本地生成，不能再记第二次
         auto index = indices.emplace(std::make_pair(l.zone,r.zone),links.size());
         if (index.second) links.push_back({l.zone,r.zone,x,grid_.cell_m,{}});
@@ -654,18 +693,18 @@ void MacroTile::build_supply(const HydraulicTable &table,const MacroTerrain &ter
     const auto &g = input.grid();
     for (uint32_t index=0;index<input.cells().size();++index) {
         const auto &cell=input.cells()[index];
-        const double x = g.x0_m + (cell.grid%g.cols)*g.spacing_m-grid_.west_m;
-        const double z = g.z0_m + (cell.grid/g.cols)*g.spacing_m-grid_.north_m;
-        const double r = g.spacing_m*0.5;
+        const HydroFootprint footprint(g,cell.grid);
+        const double x=footprint.x-grid_.west_m,z=footprint.z-grid_.north_m,r=footprint.r;
         if (x+r <= 0 || x-r >= span || z+r <= 0 || z-r >= span) continue;
         const auto *local=terrain.overlay && terrain.overlay->cells.count(index)?&terrain.overlay->cells.at(index):nullptr;
         double covered = 0.0;
+        std::map<int,double> natural;
         for (int j = int(std::max(0.0,z-r)/dx); j < n && j*dx < z+r; ++j) {
-            const double height = std::min((j+1)*dx,z+r)-std::max(j*dx,z-r);
             for (int i = int(std::max(0.0,x-r)/dx); i < n && i*dx < x+r; ++i) {
                 const int k = table.sites()[j*n+i].zone;
                 if (k < 0) continue;
-                const double area = height*(std::min((i+1)*dx,x+r)-std::max(i*dx,x-r));
+                const double area=footprint.area(grid_.west_m+dx*(i+.5),grid_.north_m+dx*(j+.5));
+                if (!area) continue;
                 covered += area;
                 if (local) {
                     auto &parts=zones_[k].local;
@@ -673,22 +712,28 @@ void MacroTile::build_supply(const HydraulicTable &table,const MacroTerrain &ter
                     auto &part=parts.back();
                     const auto &site=local->at(grid_.west_m+dx*(i+.5),grid_.north_m+dx*(j+.5));
                     (site.land?part.land:part.lake)+=area;
-                } else if (cell.lake_surface) zones_[k].lake_m2 += area;
-                else zones_[k].effective_m2 += area*cell.runoff_ratio;
+                } else {
+                    natural[k]+=area;
+                    if (cell.lake_surface) zones_[k].lake_m2 += area;
+                    else zones_[k].effective_m2 += area*cell.runoff_ratio;
+                }
             }
         }
         if (covered > cell.area_m2*(1.0+1.e-10)) throw std::domain_error("SWE: invalid A0 coverage");
+        for (auto [id,a]:natural) natural_parts_.push_back({index,uint32_t(id),a});
         supply_area_m2_ += covered;
     }
+    natural_parts_.shrink_to_fit();
     if (supply_area_m2_ > span*span+1.e-6) throw std::domain_error("SWE: duplicate A0 coverage");
 }
 
 TileMemory MacroTile::memory() const {
     TileMemory m{bytes(zones_),bytes(links_),bytes(fronts_),sizeof(*this)+bytes(subzones_)};
-    m.index+=bytes(holes_);
+    m.index+=bytes(holes_)+bytes(natural_parts_);
+    m.edges+=bytes(special_edges_);
     for (const auto &zone : zones_) m.curves += zone.storage.payload_bytes()+bytes(zone.local)+(zone.datum?sizeof(ZoneDatum):0)
-        +(zone.river ? sizeof(RiverSection)+bytes(zone.river->strips) : 0);
-    for (const auto &link : links_) m.links += bytes(link.profile.bands());
+        +(zone.river ? sizeof(RiverSection)+bytes(zone.river->strips)+bytes(zone.river->sections) : 0);
+    for (const auto &link : links_) m.links += link.profile.payload_bytes();
     for (const auto &edge : edges_) m.edges += bytes(edge);
     return m;
 }

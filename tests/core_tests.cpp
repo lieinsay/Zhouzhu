@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <set>
@@ -31,6 +32,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall SetErrorMode(unsigned l
 #include "construction/build_pieces.h"
 #include "ships/ship_cabins.h"
 #include "terrain/cover_blend.h"
+#include "terrain/hydraulic_graph.h"
 #include "construction/earthworks.h"
 #include "construction/ground_works.h"
 #include "construction/piece_mesh.h"
@@ -7989,6 +7991,7 @@ void test_walking_actions() {
 #include "fold_observability_checks.inc"
 #include "water_v2_5_time_folding_checks.inc"
 #include "water_v2_5b_checks.inc"
+#include "water_v2_5c1_core_checks.inc"
 
 void test_island_body_pages() {
     namespace ib=skyisle::island;
@@ -8806,7 +8809,20 @@ void test_island_body_view() {
             if ((n!=1 && missing+overlap<=16) || (s.window && n==1 && error>.5 && high_error<=8))
                 std::printf("  湿点异常 %.6f %.6f，覆盖 %d 层，水位偏差 %.3f m\n",s.p.x,s.p.z,n,error);
         }
+        // WaterIndex 按水体归属拆开渲染顶点。仅在三维位置完全相同且
+        // 归属不同的接缝上配对，仍要求每条内部几何边恰有反向的另一面。
         std::unordered_map<uint64_t,int> edges;
+        std::map<std::array<float,3>,uint32_t> positions;
+        std::vector<uint32_t> geometric;
+        for (uint32_t j=0;j<mesh.vertices.size();++j) {
+            const auto &v=mesh.vertices[j];
+            auto [it,added]=positions.emplace(std::array<float,3>{v.x,v.y,v.z},j);
+            const auto &p=mesh.vertices[it->second];
+            if (!added) check(p.island==v.island && (p.lake!=v.lake || p.reach!=v.reach),
+                "同一水体重复插入几何顶点");
+            geometric.push_back(it->second);
+        }
+        std::unordered_map<uint64_t,int> winding;
         for (const auto &v:mesh.vertices) {
             if (!(v.lake_blend>=0.f && v.lake_blend<=1.f && v.depth>=0.f &&
                     std::isfinite(v.vx+v.vz+v.depth+v.gx+v.gz+v.y))) ++bad_attributes;
@@ -8818,8 +8834,12 @@ void test_island_body_view() {
             for (size_t j=0;j<3;++j) {
                 auto a=mesh.indices[i+j],b=mesh.indices[i+(j+1)%3];
                 deepest=std::max(deepest,mesh.vertices[a].depth);
+                a=geometric[a];b=geometric[b];
+                const int sign=a<b?1:-1;
                 if (a>b) std::swap(a,b);
-                ++edges[(uint64_t(a)<<32)|uint32_t(b)];
+                const auto id=(uint64_t(a)<<32)|uint32_t(b);
+                ++edges[id];
+                winding[id]+=sign;
             }
             shallow+=deepest>0.f && deepest<float(ISLAND_BODY_WET_DEPTH_M);
         }
@@ -8829,7 +8849,7 @@ void test_island_body_view() {
             if ((a.depth==0.f && b.depth==0.f) || (a.x==b.x && (a.x==0 || a.x==512)) ||
                     (a.z==b.z && (a.z==0 || a.z==512))) continue;
             ++seam_edges;
-            if (n!=2) {
+            if (n!=2 || winding.at(pair)!=0) {
                 if (bad_seam_edges<8) std::printf("  内边 %d 层 (%.6f,%.6f,%.5f) 到 (%.6f,%.6f,%.5f) 深 %.5f、%.5f\n",
                     n,512.*k.ix+a.x,512.*k.iz+a.z,a.y,512.*k.ix+b.x,512.*k.iz+b.z,b.y,a.depth,b.depth);
                 ++bad_seam_edges;
@@ -8845,7 +8865,7 @@ void test_island_body_view() {
     check(points>0 && missing==0 && overlap==0,"实水探针在统一网格中恰有一层");
     check(window_points>0 && high_error==0,"截图窗口水面不出现脱离源水位的断崖");
     std::printf("  连通浅缘 %zu 面，过渡顶点 %zu，属性异常 %zu，最长水平边 %.4f m\n",shallow,blended,bad_attributes,longest);
-    check(seam_edges>0 && bad_seam_edges==0,"水域内部索引边均成对");
+    check(seam_edges>0 && bad_seam_edges==0,"水域内部几何边逐位反向成对");
     check(blended && !bad_attributes && shallow && longest<=8.,"动静水连续过渡、保留浅缘且无过长水片");
     size_t grass=0;
     std::map<int64_t,TileMesh> meadow_tiles;
@@ -9052,6 +9072,7 @@ int main(int argc, char **argv) {
             { "water_v2_4_render", test_water_v2_4_render },
             { "fold_observability", test_fold_observability },
             { "water_v2_5_time_folding", test_water_v2_5_time_folding },
+            { "water_v2_5c1_core", test_water_v2_5c1_core },
             { "water_v2_5b", test_water_v2_5b },
             { "macro_geo_2a1", test_macro_geo_2a1 },
             { "macro_geo_2a2", test_macro_geo_2a2 },
@@ -9174,6 +9195,7 @@ int main(int argc, char **argv) {
     test_fold_observability();
     test_water_v2_5_time_folding();
     test_water_v2_5b();
+    test_water_v2_5c1_core();
     test_god_works();
     test_dev_manual();
     test_watershed_view();

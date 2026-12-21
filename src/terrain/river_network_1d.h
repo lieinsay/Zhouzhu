@@ -16,11 +16,11 @@ struct RiverSection {
     struct Strip {
         double bed, offset, n, station;
         HydraulicDrag drag;
-        Section section;
     };
     int reach=-1;
     double tx=0,tz=0,center=0,length=0,slope=0;
     std::vector<Strip> strips;
+    std::vector<Section> sections;
     void add(RiverSite tag,const HydraulicSite &site,double offset);
     void finish();
     // 水力半径与等效阻力，与 HydraulicTable 共用湿带并联输水口径。

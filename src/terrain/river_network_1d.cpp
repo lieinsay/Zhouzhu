@@ -19,7 +19,17 @@ void MacroTile::partition_rivers(HydraulicTable &t,const MacroTerrain &terrain,
     bool any=false;
     for (int k=0;k<n*n;++k) {
         const auto &s=t.sites_[k];
-        if (s.zone<0 || invalid[t.zones_[s.zone].cell]) continue;
+        if (s.zone<0) continue;
+        // 改地使旧河轴分区失效。凿穿格周围仍有支撑的湖床保留湖号，
+        // 实际是否共库由新床湿槛和水头连通性判定。
+        if (invalid[t.zones_[s.zone].cell]) {
+            if (terrain.opening && depth[k]>0. && !s.bed.edited && !s.bed.dam) {
+                const double x=grid_.west_m+2*(k%n)+1,z=grid_.north_m+2*(k/n)+1;
+                const auto &o=*terrain.opening;
+                tags[k].lake=island_body_water_at(o,x,z,o.body->sample_surface(x,z),s.bed.bed_y).lake;
+            }
+            continue;
+        }
         const double x=grid_.west_m+2*(k%n)+1,z=grid_.north_m+2*(k/n)+1;
         auto &tag=tags[k];
         if (terrain.river_site) tag=terrain.river_site(x,z);
@@ -90,10 +100,16 @@ void MacroTile::partition_rivers(HydraulicTable &t,const MacroTerrain &terrain,
 void RiverSection::add(RiverSite tag,const HydraulicSite &s,double offset) {
     reach=tag.reach;
     tx+=tag.tx; tz+=tag.tz; center+=tag.station_m;
-    strips.push_back({s.bed.bed_y,offset,s.bed.manning_n,tag.station_m,s.bed.exposed_drag(),s.section});
+    if (!sections.empty() || s.section.bank_m>0.) {
+        if (sections.empty()) sections.resize(strips.size());
+        sections.push_back(s.section);
+    }
+    strips.push_back({s.bed.bed_y,offset,s.bed.manning_n,tag.station_m,s.bed.exposed_drag()});
 }
 
 void RiverSection::finish() {
+    strips.shrink_to_fit();
+    sections.shrink_to_fit();
     const double norm=std::hypot(tx,tz);
     if (!(norm>0)) throw std::domain_error("SWE: invalid reach tangent");
     tx/=norm; tz/=norm;
@@ -117,8 +133,8 @@ void RiverSection::resist(State &p,double eta,double weight,double g,double dt) 
     for (const auto &s:strips) {
         const double h=eta+weight*s.offset-s.bed;
         if (h<=0) continue;
-        const double radius=s.section.hydraulic_radius(h,2.);
-        const double a=4.*s.section.stored_depth(h)/length;
+        const double radius=sections.empty()?h:sections[&s-strips.data()].hydraulic_radius(h,2.);
+        const double a=4.*(sections.empty()?h:sections[&s-strips.data()].stored_depth(h))/length;
         const double n=std::sqrt(s.n*s.n+s.drag.extra_n2(radius));
         if (!n) return;
         area+=a;

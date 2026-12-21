@@ -607,7 +607,15 @@ void Villagers::_physics_process(double p_delta) {
     const double t = now();
     if (t - state->clock > CATCH_UP_S) {
         // 钟一下跳远了（拨钟）：这一段估着走过去，再从各自此刻的位置重新找路
-        advance_village(*state, world(false), t);
+        // 恢复离岛水情会重定位外部钟。暂停期间保持村民账原样，恢复后
+        // 每帧只消费一段已授权时间，余量由 state->clock 跨帧保留。
+        const auto *clock=WorldClock::get_singleton();
+        if (clock && clock->is_external_pace()) {
+            if (!clock->get_target_rate()) return;
+            const double until=std::min(t,state->clock+game_seconds(.25,day()));
+            advance_village(*state,world(false),until);
+            if (until<t) return;
+        } else advance_village(*state, world(false), t);
         deploy_village(*state, world(true), farm ? &farm->edit_model() : nullptr);
     } else {
         advance_village(*state, world(true), t);

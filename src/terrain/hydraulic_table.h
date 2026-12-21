@@ -37,6 +37,7 @@ public:
     const auto &levels() const { return levels_; }
 
 private:
+    friend struct ControlStorage;
     friend class HydraulicTable;
     friend class MacroTile;
     struct Level { double y, area, volume; };
@@ -62,11 +63,6 @@ public:
         double sill_m, width_m, n_squared;
         double step_m; // 本条带与前一相邻条带之间的竖直床阶
         float da=0.,db=0.;
-        // 两侧的满岸深度不同，先按各自淹没曲线求阻力，再等长平均 n²。
-        HydraulicDrag left_drag,right_drag;
-        double resistance_squared(double radius) const {
-            return n_squared+.5*(left_drag.extra_n2(radius)+right_drag.extra_n2(radius));
-        }
     };
     double sill() const { return sill_; }
     FaceProperty at(double stage_m) const;
@@ -77,7 +73,31 @@ public:
     double local(bool left,const Band &band,double eta) const {
         return eta+(left?left_.weight(eta)*band.da:right_.weight(eta)*band.db);
     }
-    const std::vector<Band> &bands() const { return bands_; }
+    // 固定 2 m 面只保存不可推导的数值，床阶由相邻带的双精度槛高恢复。
+    struct Bands {
+        const FaceProfile &face;
+        size_t size() const {return face.bands_.size();}
+        bool empty() const {return !size();}
+        Band operator[](size_t i) const {return face.band(i);}
+        Band front() const {return face.band(0);}
+        struct Iterator {
+            const FaceProfile &face;
+            size_t index;
+            mutable Band value{};
+            const Band &operator*() const {value=face.band(index);return value;}
+            void operator++() {++index;}
+            bool operator!=(const Iterator &other) const {return index!=other.index;}
+        };
+        Iterator begin() const {return {face,0};}
+        Iterator end() const {return {face,size()};}
+    };
+    Bands bands() const {return {*this};}
+    size_t payload_bytes() const {
+        return bands_.capacity()*sizeof(Base)+resistance_.capacity()*sizeof(Drag)+
+            widths_.capacity()*sizeof(double)+offsets_.capacity()*sizeof(Offset);
+    }
+    const auto &resistance() const {return resistance_;}
+    void compact() {bands_.shrink_to_fit();resistance_.shrink_to_fit();}
     // 整表、跨块接缝及岛缘共用相同的阻水、槽肩切分和底质合成。
     void connect(const HydraulicSite &left, const HydraulicSite &right, bool along_x,
                  int a, int b, int stride);
@@ -85,11 +105,33 @@ public:
 private:
     friend class HydraulicTable;
     double sill_ = std::numeric_limits<double>::infinity();
-    bool channel_=false;
+    // 没有颗粒和深潭附加阻力的普通面无需常驻两套满岸参数。
+    using Drag=std::pair<HydraulicDrag,HydraulicDrag>;
+    std::vector<Drag> resistance_;
+    double resistance_squared(size_t k,const Band &b,double radius) const {
+        const auto &p=resistance_[k];
+        return b.n_squared+.5*(p.first.extra_n2(radius)+p.second.extra_n2(radius));
+    }
     double open_a_=0.,open_b_=0.;
     DatumRange left_,right_;
-    std::vector<Band> bands_;
-    void append(Band band, int stride);
+    struct Base {int a,b;double sill_m,n_squared;};
+    struct Offset {float a,b;};
+    int stride_=0;
+    std::vector<Base> bands_;
+    std::vector<double> widths_;
+    std::vector<Offset> offsets_;
+    Band band(size_t i) const {
+        const auto &b=bands_[i];
+        double step=0.;
+        if (i) {
+            const auto &p=bands_[i-1];
+            const int d=b.a>=0?b.a-p.a:b.b-p.b;
+            if (!d || d==stride_) step=p.sill_m-b.sill_m;
+        }
+        const auto offset=offsets_.empty()?Offset{}:offsets_[i];
+        return {b.a,b.b,b.sill_m,widths_.empty()?2.:widths_[i],b.n_squared,step,offset.a,offset.b};
+    }
+    void append(Band band,int stride,const HydraulicDrag &a,const HydraulicDrag &b);
 };
 
 struct HydraulicCell {

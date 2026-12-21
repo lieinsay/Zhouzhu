@@ -351,8 +351,17 @@ void FlightWater::advance(double start,double dt,const FlightScene &scene) {
         if (!(span>0)) continue;
         // 年级追算只对尚未落地的尾水执行碰撞步，无论请求多长都保持 0.1 s 上限。
         const int steps=int(std::ceil(span/.1));
-        for (int i=0;i<steps && p.water.volume_m3>0;++i)
-            integrate(p,first+i*(span/steps),span/steps,scene,impacts);
+        for (int i=0;i<steps && p.water.volume_m3>0;++i) {
+            const double time=first+i*(span/steps);
+            // 各相前锋均已命中接收面后，按到达区间一次交付剩余时间的水量。
+            if (std::none_of(p.groups.begin(),p.groups.end(),[](const auto &q){
+                    return q.volume>0 && q.contact==ImpactKind::Air;
+                })) {
+                integrate(p,time,now-time,scene,impacts);
+                break;
+            }
+            integrate(p,time,span/steps,scene,impacts);
+        }
     }
     // 只回收三种组分皆已交割的时段。
     for (size_t i=0;i<packets.size();) {

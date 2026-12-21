@@ -51,7 +51,9 @@ struct DynamicWaterSnapshot {
     double physics_solve_ms = 0.0, fold_transition_ms = 0.0;
     double snapshot_capture_ms = 0.0, render_prep_ms = 0.0;
     bool backlog_capped = false;
-    double pending_s=0;
+    double pending_s=0,solve_rate=0,accepted_s=0,requested_s=0,displayed_s=0,debt_s=0,recovery_s=0;
+    uint64_t render_errors=0,rejected=0;
+    std::string render_error;
     std::vector<DrainShaftState> drain_shafts;
     WaterfallFlow waterfalls;
     std::shared_ptr<const WaterRenderPayload> render;
@@ -74,6 +76,48 @@ struct DynamicWaterSnapshot {
     std::string error;
     // 取包含该点的 2 m 半开控制体。负值表示不在有效窗口内。
     int index_at(double x, double z) const;
+};
+
+// 每次调用只消费这一帧新取得的授权。历史积压只影响可供消费的库存，
+// 不能增加授权量。取消未求解工作另记，不把旧债折入新倍率。
+struct WaterPace {
+    double requested=0,solved=0,accepted=0,displayed=0,cancelled=0;
+    double target=0,actual=0,wall=0,consumed=0,peak_debt=0,recovery=0,transient=0;
+    double debt() const {return std::max(0.,requested-cancelled-accepted);}
+    void cancel() {
+        cancelled+=std::max(0.,requested-cancelled-accepted);
+        wall=consumed=actual=0.;
+    }
+    void restore(double t) { *this={}; requested=solved=accepted=displayed=t; }
+    double advance(double seconds,double rate,double complete,bool waiting=false) {
+        if (target!=rate) {
+            target=rate;
+            wall=consumed=actual=0.;
+        }
+        solved=std::max(solved,complete);
+        if (!(seconds>0 && rate>0.) || waiting) {actual=0.;return 0.;}
+        const double budget=seconds*rate;
+        const double dt=std::min(budget,std::max(0.,std::min(complete,requested-cancelled)-accepted));
+        accepted+=dt;
+        if (wall>=.5) {wall*=.5;consumed*=.5;}
+        wall+=seconds;
+        consumed+=dt;
+        actual=consumed/wall;
+        peak_debt=std::max(peak_debt,debt());
+        return dt;
+    }
+    double grant(double seconds) {
+        const double dt=std::min(seconds*target,std::max(0.,std::max(2.,target*.12)-debt()));
+        requested+=dt;
+        return dt;
+    }
+};
+
+struct WaterDiagnostics {
+    WaterPace clock;
+    uint64_t render_errors=0,rejected=0;
+    std::string render_error;
+    bool failed=false;
 };
 
 class DynamicWaterRuntime {
@@ -100,6 +144,10 @@ public:
     void set_paused(bool paused);
     void request_advance_wall_dt(double wall_dt_s);
     Snapshot poll_snapshot() const;
+    WaterDiagnostics diagnostics() const;
+    double accept_wall(double wall,double rate,double displayed,bool waiting);
+    void inject_for_test(bool render,bool reject);
+    Snapshot align(Snapshot frame,double until);
     Snapshot poll_physics() const; // 最新已求解水账，渲染包由 poll_snapshot 整帧交付
     // 返回的是已登记命令。快照的 works_revision 与之相同时，床面、应用计数和水账才一起可见。
     std::shared_ptr<const WaterWorks> works() const;
@@ -144,6 +192,11 @@ private:
     std::condition_variable render_ready_;
     std::thread renderer_;
     double render_ms_=0;
+    WaterDiagnostics diagnostics_;
+    bool reject_trial_=false,fail_render_=false;
+    uint64_t render_attempted_=0;
+    Snapshot align_from_;
+    double align_until_=0.;
     void render_loop();
     void fail(const char *message);
 

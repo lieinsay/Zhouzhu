@@ -35,8 +35,11 @@ void DrainShaftState::jet(double gravity) {
         air_core=std::min(1.,r2/(radius*radius));
     }
     effective_area_m2=area_m2*(1.-air_core);
-    regime=air_core>0 ? DrainRegime::AirCoreVortex :
-        submergence_ratio<=.25 ? DrainRegime::FreeFallShaft : DrainRegime::SubmergedOrifice;
+    // 在临界深度两侧保留 1 mm 回差。流量仍由连续的供流与容量较小值决定。
+    const double excess=mean_depth_m-.25*equiv_diameter_m;
+    if (air_core>0.) regime=DrainRegime::AirCoreVortex;
+    else if (excess>.001) regime=DrainRegime::SubmergedOrifice;
+    else if (excess<-.001 || regime==DrainRegime::AirCoreVortex) regime=DrainRegime::FreeFallShaft;
     jet_speed_m_s=std::sqrt(2.*gravity*head_m);
     jet_radius_m=jet_speed_m_s>0 ? std::sqrt(flow_m3s/(pi*jet_speed_m_s)) : 0.;
 }
@@ -44,7 +47,7 @@ void DrainShaftState::jet(double gravity) {
 double DrainShaftState::limit(double raw,double gravity) {
     double h=0.,bed=0.;
     for (const auto &p:wet_rim) {h+=p.depth_m;bed+=p.bed_y;}
-    mean_depth_m=wet_rim.empty()?0.:h/wet_rim.size();
+    mean_depth_m=wet_rim.empty()?0.:h/std::max(polygon.size(),wet_rim.size());
     if (!wet_rim.empty()) bed_y=bed/wet_rim.size();
     surface_y=bed_y+mean_depth_m;
     raw_flow_m3s=raw;

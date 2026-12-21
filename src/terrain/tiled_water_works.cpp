@@ -23,11 +23,13 @@ FaceId face_id(const Face &f) {
 
 bool same_face(const FaceProfile &a,const FaceProfile &b) {
     const auto &left=a.bands(),&right=b.bands();
-    return std::equal(left.begin(),left.end(),right.begin(),right.end(),[](const auto &p,const auto &q) {
-        return p.a==q.a && p.b==q.b && p.width_m==q.width_m && p.sill_m==q.sill_m &&
-               p.step_m==q.step_m && p.n_squared==q.n_squared &&
-               p.left_drag==q.left_drag && p.right_drag==q.right_drag;
-    });
+    if (a.resistance()!=b.resistance() || left.size()!=right.size()) return false;
+    for (size_t i=0;i<left.size();++i) {
+        const auto p=left[i],q=right[i];
+        if (p.a!=q.a || p.b!=q.b || p.width_m!=q.width_m || p.sill_m!=q.sill_m ||
+                p.step_m!=q.step_m || p.n_squared!=q.n_squared) return false;
+    }
+    return true;
 }
 
 struct LostColumn {
@@ -521,7 +523,7 @@ void TiledMacroWater::Domain::distribute_works() {
         }
         for (auto &[z,a]:weights) {
             seed(*z);
-            shares.push_back({z,&s,a/footprint.area});
+            shares.push_back({z,id,a/footprint.area});
         }
     }
     for (auto &p:guards) {
@@ -570,6 +572,7 @@ double TiledMacroWater::migration_error() const { return domain_->migration_erro
 
 void TiledMacroWater::catchup_macro(double seconds,const std::function<bool()> &cancel) {
     if (!(seconds>=0 && std::isfinite(seconds+audit().elapsed_s))) throw std::invalid_argument("invalid absence");
+    const auto begin=std::chrono::steady_clock::now();
     if (fine()) sleep();
     const double end=audit().elapsed_s+seconds;
     while (audit().elapsed_s<end) {
@@ -578,6 +581,7 @@ void TiledMacroWater::catchup_macro(double seconds,const std::function<bool()> &
         if (r.dt>0) ++domain_->audit.catchup_jumps;
         if (r.waiting_for_tiles) std::this_thread::sleep_for(std::chrono::milliseconds(2));
     }
+    domain_->audit.catchup_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();
 }
 
 } // namespace swe

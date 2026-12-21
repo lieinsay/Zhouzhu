@@ -32,6 +32,8 @@ struct DynamicWaterState {
     WaterIdentity id;
     double calendar_day = 0.0, center_x = 0.0, center_z = 0.0;
     bool follow = true, sparse = false, has_shape = false;
+    bool event_clock=false,settled=false;
+    std::bitset<256> disturbed;
     WaterWorks works;
     MacroBudget budget;
     FlightWater flight;

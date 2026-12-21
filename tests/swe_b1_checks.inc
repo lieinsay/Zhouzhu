@@ -84,7 +84,7 @@ void run() {
           start->supply_area_m2==512.0*512.0,"开局控制区完整覆盖内陆河口");
     check(start->index_at(start->grid.west_m+512,z)==-1 && start->index_at(x,start->grid.north_m-1)<0,
           "窗口边界采用半开区间");
-    // 首次接管保留逐柱天然水深。仍以 A3 原整表独立积分，再逐洼地核对库存。
+    // 原生参考和标定后开局逐柱独立核对。坡河干湿交线的开局水柱包含格内求积。
     const swe::HydraulicTable table(swe::IslandBedSampler(body,version),
                                    swe::Grid{16,16,32.0,start->grid.west_m,start->grid.north_m});
     const auto terrain=swe::MacroTerrain::island(natural,input,version);
@@ -97,10 +97,12 @@ void run() {
         const double px=start->grid.west_m+2*(k%256)+1, pz=start->grid.north_m+2*(k/256)+1;
         const auto sf=body->sample_surface(px,pz);
         const auto water=island_body_water_at(*natural,px,pz,sf,sf.ground_y);
-        source_error=std::max(source_error,std::abs(terrain.initial_depth(px,pz,table.sites()[k].bed)-water.depth));
-        swe::accumulate_volume(volume[zone],roundoff[zone],4*water.depth);
+        double original=-1.;
+        const auto calibrated=terrain.initial_column(px,pz,table.sites()[k].bed,&original);
+        source_error=std::max(source_error,std::abs(original-water.depth));
+        swe::accumulate_volume(volume[zone],roundoff[zone],4*calibrated.h);
         swe::accumulate_volume(actual[zone],errors[zone],4*start->depth_m[k]);
-        max_error=std::max(max_error,std::abs(start->depth_m[k]-water.depth));
+        max_error=std::max(max_error,std::abs(start->depth_m[k]-calibrated.h));
     }
     check(source_error==0.0,"开局天然输入逐细格水深与原生源完全一致");
     check(max_error==0.0 && actual==volume &&
@@ -125,10 +127,20 @@ void run() {
         land_supply+=q.runoff_m3()*a/c.area_m2;
         lake_supply+=q.lake_rain_m3*a/c.area_m2;
     }
+    // 编译基流两端等量平衡，正负回流由同一地形的展开轨单独检查。
+    JobPool pool;
+    pool.start(4);
+    swe::TiledMacroWater explicit_water(terrain,pool,384ull<<20,0.);
+    explicit_water.activate(start->grid.west_m,start->grid.north_m);
+    while (explicit_water.audit().elapsed_s<.125) {
+        const auto part=explicit_water.step(.125-explicit_water.audit().elapsed_s);
+        if (part.waiting_for_tiles) std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
     const auto &a=advanced->audit;
     check(area==start->supply_area_m2 && land_supply>0 && lake_supply>0 && input->days()[85].rain_mm>0 &&
           std::abs(a.injected_m3-land_supply-lake_supply)<1.e-9 && a.boundary_out_m3==0.0 &&
-          advanced->island.reflux_out_m3>0.0 && advanced->island.reflux_in_m3>0.0 &&
+          explicit_water.audit().reflux_out_m3>0.0 && explicit_water.audit().reflux_in_m3>0.0 &&
+          std::abs(explicit_water.fine()->audit().exchange_m3-explicit_water.audit().reflux_net_m3)<1.e-9 &&
           advanced->sim_time_s==3.0,"暴雨期间精细区独立面积积分与实收一致，内陆四边双向交换");
     check(start->revision<advanced->revision && start->depth_m==retained && start->audit.steps==0,
           "旧快照在后续多次发布后仍只读");

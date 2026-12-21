@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 
 namespace swe {
@@ -23,6 +24,20 @@ void independent(JobPool &pool,const std::vector<T *> &items,F visit) {
 double MacroBudget::residual_m3() const {
     return std::abs((initial_m3+initial_flight_m3+hydro_supply_m3+artificial_in_m3+conduit.initial_m3)-
         (pumped_m3+rim_outflow_m3+current_m3+flight_m3+terrain_removed_m3+conduit.current_m3+conduit.removed_m3));
+}
+
+// 竖向柱塞已计入 flight。改地列转交地表的水是域内交换，仅核销一次。
+double MacroBudget::relative_mass(const ColumnAudit &col) const {
+    double sum=0.,err=0.;
+    for (double v:{initial_m3,initial_flight_m3,conduit.initial_m3,col.initial_m3,
+            hydro_supply_m3,-col.supplied_m3,col.rain_m3,artificial_in_m3})
+        accumulate_volume(sum,err,v);
+    const double scale=std::max(1.,sum);
+    for (double v:{current_m3,flight_m3,conduit.current_m3,col.current_m3,pumped_m3,
+            rim_outflow_m3,terrain_removed_m3,conduit.removed_m3,col.loss_m3,
+            col.terrain_removed_snow_m3,col.terrain_removed_subsurface_m3,col.returned_m3})
+        accumulate_volume(sum,err,-v);
+    return std::abs(sum)/scale;
 }
 
 void TiledMacroWater::Domain::connect(Block &left,Block &right,const std::vector<HydraulicLink> &links) {
@@ -66,7 +81,7 @@ void TiledMacroWater::Domain::connect(Block &left,Block &right,const std::vector
 
 void TiledMacroWater::Domain::load(TileKey key) {
     if (blocks.count(key)) return;
-    if (!time_model.nodes.empty() && !time_model.local) invalidate_time();
+    if (!time_model.graph.nodes.empty()) invalidate_time();
     const MacroTile &tile = cache.load(key);
     for (const int k:tile.holes()) {
         const double x=key.west()+dx*(k%n+.5),z=key.north()+dx*(k/n+.5);
@@ -253,6 +268,156 @@ void TiledMacroWater::Domain::prefetch(double dt) {
     for (const auto &p : candidates) if (!cache.request(p.second)) break;
 }
 
+SourcePlan::SourcePlan(const MacroTerrain &t,const ColumnState &accepted,const WaterWorks &w,double now,double span)
+    :terrain(t),start(now),dt(span) {
+    for (const auto &[id,s]:w.sources) works[id]=s.volume(start,dt);
+    if (!t.hydro) return;
+    const auto &input=*t.hydro;
+    const auto &id=input.identity();
+    const double epoch=id.start_day*input.day_seconds+id.start_seconds;
+    const auto from=epoch+t.reference_s.value_or(start);
+    const auto q=input.integrate(from,from+(t.reference_s?1.:dt));
+    const double scale=t.reference_s?dt:1.;
+    if (input.area().effective_m2>0) runoff=q.runoff_m3()*scale/input.area().effective_m2;
+    rain=q.rain_mm*.001*scale;
+    if (!t.overlay) return;
+    columns=accepted;
+    columns->advance(input,*t.overlay,epoch+now,epoch+(now+dt),flux);
+    for (const auto &[i,c]:t.overlay->cells) {
+        const auto &f=flux.at(i);
+        auto &r=receipts[i];
+        r.supplied=f.volume(c.land_m2,false)+f.volume(c.lake_m2,true);
+        r.expected_land=c.land_m2;r.expected_lake=c.lake_m2;
+    }
+}
+
+double SourcePlan::claim(uint32_t i,double land,double lake,unsigned owner) {
+    auto &r=receipts[i];
+    const auto it=flux.find(i);
+    const double v=it==flux.end()?runoff*terrain.hydro->cells().at(i).runoff_ratio*land+rain*lake:
+        it->second.volume(land,false)+it->second.volume(lake,true);
+    if (it==flux.end() && !r.owners) {
+        const auto p=std::lower_bound(natural->begin(),natural->end(),i,
+            [](const auto &a,uint32_t k){return a.index<k;});
+        if (p!=natural->end() && p->index==i) {
+            (p->lake?r.expected_lake:r.expected_land)=p->expected;
+            (p->lake?r.lake:r.land)=p->macro;
+            const double rate=p->lake?rain:runoff*p->factor;
+            r.supplied=rate*p->expected;
+            r.distributed=rate*p->macro;
+            if (p->macro>0.) r.owners=1;
+        }
+    }
+    r.land+=land;
+    r.lake+=lake;
+    r.owners|=owner;
+    accumulate_volume(r.distributed,r.error,v);
+    return v;
+}
+
+double SourcePlan::supply(const Zone &z) {
+    double sum=runoff*z.bed->effective_m2+rain*z.bed->lake_m2,error=0.;
+    for (const auto &p:z.bed->local) accumulate_volume(sum,error,claim(p.index,p.land,p.lake,1));
+    return sum;
+}
+
+void SourcePlan::verify() const {
+    const auto equal=[](double a,double b){return std::abs(a-b)<=1.e-12*std::max(1.,a);};
+    // 没有精细领取的列同样逐列检查。面积和径流系数在接管/换床时编译，
+    // 本期供水和实际领取分开乘以本期通量，干期也要核验面积。
+    uint32_t i=UINT32_MAX;
+    if (natural) for (const auto &p:*natural) {
+        const double rate=p.lake?rain:runoff*p.factor;
+        if (equal(p.expected,p.macro) && equal(rate*p.expected,rate*p.macro)) continue;
+        if (!receipts.count(p.index)) {
+            i=p.index;
+            break;
+        }
+    }
+    for (const auto &[index,r]:receipts) {
+        if (equal(r.supplied,r.distributed) && equal(r.expected_land,r.land) && equal(r.expected_lake,r.lake)) continue;
+        i=std::min(i,index);
+    }
+    if (i!=UINT32_MAX) {
+        Receipt missing;
+        if (!receipts.count(i)) {
+            const auto &a=*std::find_if(natural->begin(),natural->end(),[&](const auto &p){return p.index==i;});
+            (a.lake?missing.expected_lake:missing.expected_land)=a.expected;
+            (a.lake?missing.lake:missing.land)=a.macro;
+            missing.supplied=a.expected*(a.lake?rain:runoff*a.factor);
+            missing.distributed=a.macro*(a.lake?rain:runoff*a.factor);
+            missing.owners=a.macro>0.?1:0;
+        }
+        const auto &r=receipts.count(i)?receipts.at(i):missing;
+        std::ostringstream error;
+        error.precision(17);
+        error<<"B1 incomplete or duplicate surface transfer column="<<i<<" owner="
+             <<(r.owners&1?"L0 ":"")<<(r.owners&2?"L1 ":"")<<(r.owners&4?"guard ":"")
+             <<"["<<start<<","<<start+dt<<") supplied="<<r.supplied<<" distributed="<<r.distributed
+             <<" land="<<r.land<<"/"<<r.expected_land<<" lake="<<r.lake<<"/"<<r.expected_lake;
+        throw std::domain_error(error.str());
+    }
+}
+
+double TiledMacroWater::Domain::control_span(double limit) const {
+    const double t=audit.elapsed_s;
+    const auto event=[&](double at){if (at>t) limit=std::min(limit,at-t);};
+    for (const auto &[id,s]:works->sources) {
+        event(s.start_s);
+        event(s.start_s+s.ramp_s);
+        if (s.enabled && s.ramp_s>0 && (s.start_flow_m3s<0)!=(s.flow_m3s<0))
+            event(s.start_s+s.ramp_s*s.start_flow_m3s/(s.start_flow_m3s-s.flow_m3s));
+    }
+    return limit;
+}
+
+// 天然列的径流权重与有效面积仅在所有权变化时重新求积。宏区的线性组合
+// 与逐列底账分别推导，避免每次细步扫描全岛的全部 2 m 足迹。
+void TiledMacroWater::Domain::compile_areas() {
+    source_areas.clear();
+    const auto &input=cache.terrain().hydro;
+    if (!input) return;
+    std::unordered_map<uint32_t,size_t> key;
+    for (const auto &[id,b]:blocks) {
+        std::vector<double> land(b.zones.size()),lake(b.zones.size());
+        for (const auto &p:b.tile->natural_parts()) {
+            const auto &c=input->cells()[p.index];
+            const auto [it,added]=key.emplace(p.index,source_areas.size());
+            if (added) source_areas.push_back({p.index,0.,0.,c.runoff_ratio,bool(c.lake_surface)});
+            auto &a=source_areas[it->second];
+            a.expected+=p.area;
+            const auto &z=b.zones[p.zone];
+            if (z.detailed()) continue;
+            if (z.listed || (!a.lake && !a.factor)) a.macro+=p.area;
+            if (a.lake) lake[p.zone]+=p.area;
+            else land[p.zone]+=p.area*a.factor;
+        }
+        for (size_t i=0;i<b.zones.size();++i) {
+            const auto &z=b.zones[i];
+            if (z.detailed()) continue;
+            if (std::abs(land[i]-z.bed->effective_m2)>1.e-12*std::max(1.,land[i]) ||
+                    std::abs(lake[i]-z.bed->lake_m2)>1.e-12*std::max(1.,lake[i]))
+                throw std::domain_error("B1 invalid zone coefficients");
+        }
+    }
+    std::sort(source_areas.begin(),source_areas.end(),[](auto a,auto b){return a.index<b.index;});
+}
+
+SourcePlan TiledMacroWater::Domain::plan_sources(double dt) {
+    SourcePlan plan(cache.terrain(),columns,*works,audit.elapsed_s,dt);
+    plan.natural=&source_areas;
+    if (patch) patch->plan_sources(plan);
+    for (auto &g:guards) g->plan_sources(plan);
+    return plan;
+}
+
+void TiledMacroWater::Domain::accept_sources(SourcePlan &&plan) {
+    if (plan.columns) {
+        columns=std::move(*plan.columns);
+        local_flux=std::move(plan.flux);
+    }
+}
+
 double TiledMacroWater::Domain::advance(double limit) {
     time_model.restored_steady=false;
     auto invalid = [&]() {
@@ -309,14 +474,10 @@ double TiledMacroWater::Domain::advance(double limit) {
         if (z->signal_rate>0. && z->volume>0.)
             dt=std::min(dt,2*cfl*z->level.surface_m2/z->signal_rate);
     }
+    dt=control_span(dt);
+    auto plan=plan_sources(dt);
     for (const auto &share:shares) {
-        const auto &s=*share.source;
-        if (!s.enabled || s.ramp_s<=0 || (s.start_flow_m3s<0)==(s.flow_m3s<0)) continue;
-        const double zero=s.start_s+s.ramp_s*s.start_flow_m3s/(s.start_flow_m3s-s.flow_m3s);
-        if (zero>audit.elapsed_s) dt=std::min(dt,zero-audit.elapsed_s);
-    }
-    for (const auto &share:shares) {
-        const double rate=share.source->volume(audit.elapsed_s,dt)*share.fraction/dt;
+        const double rate=plan.works.at(share.id)*share.fraction/dt;
         if (share.zone->fine) throw std::logic_error("SWE: duplicate work owner");
         if (rate>0) share.zone->supply+=rate;
         else share.zone->pump-=rate;
@@ -388,36 +549,11 @@ double TiledMacroWater::Domain::advance(double limit) {
     }
 
     if (!drains.empty()) prepare_drains(dt);
-    // A0 各格共享日内积分核。径流按有效面积，湖雨按湖面交集，均只取接受的半开时间段。
-    double runoff = 0.0, rain = 0.0;
-    std::optional<ColumnState> trial;
-    double supplied=0.,distributed=0.;
-    if (const auto &input = cache.terrain().hydro) {
-        const auto &id = input->identity();
-        const double start = id.start_day*input->day_seconds + id.start_seconds;
-        const auto &reference=cache.terrain().reference_s;
-        const double t=reference.value_or(audit.elapsed_s);
-        const auto water = input->integrate(start+t,start+(t+(reference ? 1.0 : dt)));
-        const double fraction=reference ? dt : 1.0;
-        if (input->area().effective_m2 > 0) runoff = water.runoff_m3()*fraction/input->area().effective_m2;
-        rain = water.rain_mm*0.001*fraction;
-        if (const auto &overlay=cache.terrain().overlay) {
-            trial=columns;
-            supplied=trial->advance(*input,*overlay,start+audit.elapsed_s,start+(audit.elapsed_s+dt),local_flux);
-        }
-    }
-
     for (auto *zone : active) {
         auto &z = *zone;
         if (z.detailed()) continue;
         if (z.next == 0.0 && z.supply == 0.0 && !z.bed->receives()) continue;
-        double hydro = runoff*z.bed->effective_m2 + rain*z.bed->lake_m2;
-        if (trial) for (const auto &part:z.bed->local) {
-            const auto &q=local_flux.at(part.index);
-            const double v=q.volume(part.land,false)+q.volume(part.lake,true);
-            hydro+=v;
-            distributed+=v;
-        }
+        const double hydro=plan.supply(z);
         const double in = dt*z.supply;
         z.next += hydro+in;
         const double pump = std::min(z.next,dt*z.pump);
@@ -435,19 +571,18 @@ double TiledMacroWater::Domain::advance(double limit) {
         accumulate_volume(next.artificial_in_m3,sums.artificial,in);
         accumulate_volume(next.pumped_m3,sums.pump,pump);
     }
+    plan.verify();
     for (const auto &guard:guards) {
         guard->protected_s+=dt;
         const double fine=next.fine_current_m3;
-        guard->subcycle(dt,pool,cache.terrain(),faces,guard->edges,outlets,next,sums,local_flux,distributed);
+        guard->subcycle(dt,pool,faces,guard->edges,outlets,next,sums);
         next.fine_current_m3=fine;
     }
-    if (patch && (!time_model.local || !local_step(dt,next,sums))) patch->subcycle(dt,pool,cache.terrain(),faces,interfaces,outlets,next,sums,local_flux,distributed);
+    if (patch) patch->subcycle(dt,pool,faces,interfaces,outlets,next,sums);
     if (!drains.empty()) settle_drains(dt);
-    if (trial && std::abs(supplied-distributed)>1.e-10*std::max(1.,supplied))
-        throw std::domain_error("B1 incomplete or duplicate surface transfer");
     if (!conduits.state.active.empty()) exchange_conduits(dt,next);
     for (auto &guard:guards) restrict_guard(*guard);
-    for (auto &lake:lakes) lake.settle(dt);
+    for (auto &lake:lakes) lake.project(dt);
     next.macro_current_m3 = 0.0;
     double correction_now = 0.0;
     for (const auto *z : active) {
@@ -472,7 +607,7 @@ double TiledMacroWater::Domain::advance(double limit) {
         released=true;
     }
     if (released) distribute_works();
-    if (trial) columns=std::move(*trial);
+    accept_sources(std::move(plan));
     return dt;
 }
 
@@ -526,18 +661,7 @@ void TiledMacroWater::Domain::exchange_conduits(double dt,MacroBudget &next) {
             solver.audit_.exchange_m3+=volume;
             if (z.fine) {
                 next.fine_current_m3=solver.audit_.current_m3;
-                // L0 独立重测和事件跃迁共用本写口。洞口实交割必须同时更新
-                // 当前剖面的库存，否则下一次 apply_columns 会回放洞口上一步的水头。
-                auto &m=time_model;
-                if (!m.nodes.empty() && z.fold_index<m.nodes.size()) {
-                    m.nodes[z.fold_index].volume+=volume;
-                    const int k=owner_patch->index(p.x,p.z);
-                    if (volume!=0. && (!h || h==volume/(dx*dx))) {
-                        const auto it=std::find_if(m.wet.begin(),m.wet.end(),[&](auto w){return w.site==k;});
-                        if (!h && it!=m.wet.end()) m.wet.erase(it);
-                        if (h && it==m.wet.end()) m.wet.push_back({k,z.fold_index});
-                    }
-                }
+                if (!time_model.graph.nodes.empty()) time_model.graph.nodes[z.fold_index].volume+=volume;
             }
         } else {
             seed(z);
@@ -658,9 +782,13 @@ void TiledMacroWater::load(TileKey key) {
 MacroStep TiledMacroWater::step(double limit, const std::vector<WaterPoint> &points,
                                const std::vector<WaterRegion> &regions) {
     if (!(limit > 0.0 && std::isfinite(limit))) throw std::invalid_argument("SWE: invalid time limit");
+    if (auto &p=domain_->patch) {
+        if (!p->local_trial) p->solver->decoded_.clear();
+        p->local_trial=false;
+    }
     // 显式 step 是对拍用全展开入口。不能把观察窗的编译证书带进参考轨。
-    if (!domain_->time_model.nodes.empty() || !points.empty() || !regions.empty()) {
-        if (!domain_->time_model.nodes.empty()) {
+    if (!domain_->time_model.graph.nodes.empty() || !points.empty() || !regions.empty()) {
+        if (!domain_->time_model.graph.nodes.empty()) {
             for (auto &[key,b]:domain_->blocks) for (auto &z:b.zones) z.compiled=false;
         }
         domain_->invalidate_time();

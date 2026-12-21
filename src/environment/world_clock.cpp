@@ -12,6 +12,7 @@ using namespace godot;
 WorldClock *WorldClock::singleton = nullptr;
 
 void WorldClock::_bind_methods() {
+    ADD_SIGNAL(MethodInfo("external_pause"));
     ClassDB::bind_method(D_METHOD("get_seconds"), &WorldClock::get_seconds);
     ClassDB::bind_method(D_METHOD("get_hour"), &WorldClock::get_hour);
     ClassDB::bind_method(D_METHOD("get_day"), &WorldClock::get_day);
@@ -96,8 +97,10 @@ void WorldClock::set_external_pace(bool enabled) {
 void WorldClock::set_target_rate(double rate) {
     if (!external_pace || !PhysicalPace::supported(rate)) return;
     if (get_target_rate() != rate) pace.actual = 0.0;
+    const bool stopping=!paused && rate==0.;
     paused = rate == 0.0;
     if (!paused) pace.target = rate;
+    if (stopping) emit_signal("external_pause");
 }
 
 bool WorldClock::advance_external(double accepted_dt_s, double actual_rate) {

@@ -728,6 +728,7 @@ void GroupWorld::poll_water_state() {
         if (dynamic_water) dynamic_water->set_paused(false);
         return;
     }
+    water_waiting_display.reset();
     dynamic_water=std::move(dynamic_candidate);
     dynamic_frame=frame;
     dynamic_island=dynamic_pending_island;
@@ -820,6 +821,9 @@ bool GroupWorld::relocate_dynamic_water_center(double x, double z, bool keep_vie
         return false;
     }
     if (!dynamic_water) {
+        auto *source=WorldClock::get_singleton();
+        auto pause=callable_mp(this,&GroupWorld::align_water_time);
+        if (!source->is_connected("external_pause",pause)) source->connect("external_pause",pause);
         const auto snapshot = terrain.get_island_body_at(id);
         if (!snapshot || std::abs(snapshot->calendar_day-clock->get_calendar_day()) > 1.e-10)
             throw std::invalid_argument("动态水开局与世界时钟不一致");
@@ -832,6 +836,7 @@ bool GroupWorld::relocate_dynamic_water_center(double x, double z, bool keep_vie
         set_physics_process(true);
     }
     if (dynamic_island != id) return false;
+    water_waiting_display.reset();
     dynamic_window = dynamic_water->set_center(x,z,dynamic_frame);
     dynamic_anchor=Vector2(focus.x,focus.z);
     dynamic_anchor_valid=bool(dynamic_frame);
@@ -843,6 +848,37 @@ bool GroupWorld::relocate_dynamic_water_center(double x, double z, bool keep_vie
 } catch (const std::exception &e) {
     ERR_PRINT(String(U"动态水激活失败 ")+String::utf8(e.what()));
     return false;
+}
+
+bool GroupWorld::inject_water_failure_for_test(bool render,bool reject) {
+    if (!dynamic_water || DisplayServer::get_singleton()->get_name()!="headless") return false;
+    dynamic_water->inject_for_test(render,reject);
+    return true;
+}
+
+bool GroupWorld::recover_dynamic_water() {
+    if (!dynamic_water || !dynamic_water->diagnostics().failed || !dynamic_frame || dynamic_candidate) return false;
+    swe::DynamicWaterState state;
+    std::string reason;
+    if (!swe::try_export_water_state(dynamic_frame->macro,water_identity(*watershed_runtime,dynamic_island),
+                                    dynamic_follow,state,nullptr,reason)) {
+        dynamic_storage_error=String::utf8(reason.c_str());
+        return false;
+    }
+    return stage_water_state(std::move(state),0.);
+}
+
+void GroupWorld::align_water_time() {
+    if (!dynamic_water || !dynamic_frame || dynamic_candidate || dynamic_frame->window_id!=dynamic_window) return;
+    dynamic_water->set_target_rate(0.);
+    const double t=dynamic_water->diagnostics().clock.accepted;
+    if (dynamic_frame->sim_time_s>=t) return;
+    const auto aligned=dynamic_water->align(dynamic_frame,t);
+    if (aligned && aligned!=dynamic_frame && aligned->error.empty()) {
+        water_waiting_display.reset();
+        dynamic_frame=aligned;
+        refresh_dynamic_water_view(*dynamic_water->works());
+    }
 }
 
 void GroupWorld::_physics_process(double /*delta*/) {
@@ -858,45 +894,47 @@ void GroupWorld::_physics_process(double /*delta*/) {
     const double wall = double(now-dynamic_wall_usec)*1.e-6;
     dynamic_wall_usec = now;
     const double target = clock->get_target_rate();
+    const auto prior=dynamic_water->diagnostics();
     dynamic_water->set_target_rate(target);
-    const auto fresh = dynamic_water->poll_snapshot();
-    if (!fresh) return;
-    if (!fresh->error.empty()) {
-        clear_dynamic_water_view();
-        if (fresh != dynamic_frame) ERR_PRINT(String(U"动态水后台错误 ")+String::utf8(fresh->error.c_str()));
-        dynamic_frame = fresh;
-        clock->set_target_rate(0.0);
-        return;
-    }
-    if (fresh->waiting_for_tiles) {
-        // 保留上一接受帧及其绘制，只将实际倍率置零。继续投递请求以支持停钟后的恢复。
-        if (target > 0.0) {
-            clock->advance_external(0.0,0.0);
-            // 保留先前投递的时间。等待必需页时物理钟停在最后接受帧。
-            publish_water_fold_sideband();
+    const auto solved=dynamic_water->poll_physics();
+    if (!solved) return;
+    if (!solved->error.empty()) {
+        if (dynamic_work_error!=String::utf8(solved->error.c_str())) {
+            dynamic_work_error=String::utf8(solved->error.c_str());
+            ERR_PRINT(String(U"动态水物理故障，可从上次接受帧重建 ")+dynamic_work_error);
         }
+        clock->set_target_rate(0.);
         return;
     }
-    // 命令以宿主验收帧为起点。旧命令已完成但尚未接收的帧不能抢先拨钟。
+
     const auto works=dynamic_water->works();
-    if (fresh->window_id != dynamic_window || fresh->works_revision!=works->revision) return;
-    if (fresh != dynamic_frame) {
-        const auto sync_begin = std::chrono::steady_clock::now();
-        const double previous = dynamic_frame ? dynamic_frame->sim_time_s : 0.0;
-        const double accepted = fresh->sim_time_s-previous;
-        // 读数和时钟只在这里一起更新。暂停期间不接收迟到的进度。
-        const double rate = target == fresh->target_rate ? fresh->actual_rate : 0.0;
-        if (accepted < 0.0 || (accepted > 0.0 && !clock->advance_external(accepted,rate))) return;
-        dynamic_frame = fresh;
-        water_sync_ms = std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-sync_begin).count();
-        water_sync_peak_ms = std::max(water_sync_peak_ms, water_sync_ms);
-        refresh_dynamic_water_view(*works);
-        publish_water_fold_sideband();
-    } else if (dynamic_frame) {
-        publish_water_fold_sideband();
+    const bool waiting=solved->waiting_for_tiles || solved->window_id!=dynamic_window ||
+        solved->works_revision!=works->revision;
+    const double dt=dynamic_water->accept_wall(wall,target,dynamic_frame && dynamic_frame->render?
+        dynamic_frame->sim_time_s:prior.clock.displayed,waiting);
+    const auto pace=dynamic_water->diagnostics().clock;
+    if (target>0.) clock->advance_external(dt,pace.actual);
+    if (waiting) {publish_water_fold_sideband();return;}
+    auto fresh=dynamic_water->poll_snapshot();
+    const auto valid=[&](const auto &s) {
+        return s && !s->waiting_for_tiles && s->error.empty() && s->window_id==dynamic_window &&
+            s->works_revision==works->revision && (!dynamic_frame || s->revision>dynamic_frame->revision);
+    };
+    if (!valid(water_waiting_display)) water_waiting_display.reset();
+    if (valid(fresh) && fresh->sim_time_s>pace.accepted+1.e-9) {
+        if (!water_waiting_display) water_waiting_display=fresh;
+        fresh=water_waiting_display;
     }
+    if (valid(fresh) && fresh->sim_time_s<=pace.accepted+1.e-9) {
+        const auto sync_begin=std::chrono::steady_clock::now();
+        dynamic_frame=fresh;
+        water_waiting_display.reset();
+        water_sync_ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-sync_begin).count();
+        water_sync_peak_ms=std::max(water_sync_peak_ms,water_sync_ms);
+        refresh_dynamic_water_view(*works);
+    }
+    publish_water_fold_sideband();
     follow_water_focus(false);
-    if (target > 0.0) dynamic_water->request_advance_wall_dt(wall);
 }
 
 void GroupWorld::publish_water_fold_sideband() const {
@@ -1098,7 +1136,20 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     const auto *clock = WorldClock::get_singleton();
     d["target_rate"] = clock ? clock->get_target_rate() : 0.0;
     d["actual_rate"] = clock ? clock->get_actual_rate() : 0.0;
-    const auto pending = dynamic_water ? dynamic_water->poll_snapshot() : nullptr;
+    const auto pending = dynamic_water ? dynamic_water->poll_physics() : nullptr;
+    const auto diag=dynamic_water?dynamic_water->diagnostics():swe::WaterDiagnostics{};
+    d["physics_failed"]=diag.failed;
+    d["render_failures"]=int64_t(diag.render_errors);
+    d["render_error"]=String::utf8(diag.render_error.c_str());
+    d["trial_rejections"]=int64_t(diag.rejected);
+    d["requested_time_s"]=diag.clock.requested;
+    d["cancelled_time_s"]=diag.clock.cancelled;
+    d["accepted_time_s"]=diag.clock.accepted;
+    d["displayed_time_s"]=diag.clock.displayed;
+    d["time_debt_s"]=diag.clock.debt();
+    d["peak_debt_s"]=diag.clock.peak_debt;
+    d["recovery_wall_s"]=diag.clock.recovery;
+    d["solve_rate"]=pending?pending->solve_rate:0.;
     const bool waiting = pending && pending->waiting_for_tiles && pending->error.empty();
     d["waiting_for_tiles"] = waiting;
     d["missing_tile_count"] = waiting ? int64_t(pending->missing_tile_count) : 0;
@@ -1112,11 +1163,17 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     if (!dynamic_frame) return d;
     const auto &s = *dynamic_frame;
     const auto &a = s.audit;
-    d["error"] = String::utf8(s.error.c_str());
+    d["error"] = String::utf8(diag.failed && pending?pending->error.c_str():s.error.c_str());
     d["revision"] = int64_t(s.revision);
     d["dynamic_revision"] = int64_t(s.revision);
     d["window_id"] = int64_t(s.window_id);
-    d["sim_time_s"] = s.sim_time_s;
+    d["sim_time_s"] = diag.clock.accepted;
+    d["snapshot_time_s"]=s.sim_time_s;
+    d["guard_events"]=int64_t(s.fold.events);
+    Array crossings;
+    for (double t:s.fold.crossing_s) crossings.push_back(t);
+    d["guard_crossings_s"]=crossings;
+    d["graph_retries"]=int64_t(s.fold.retries);
     d["window_start_s"] = s.window_start_s;
     d["calendar_day"] = s.calendar_day;
     d["west_m"] = s.grid.west_m;
@@ -1194,11 +1251,20 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["remote_through_m3"]=s.island.remote_through_m3;
     d["flight_packets"]=int64_t(s.macro.flight().packets.size());
     const auto solved=dynamic_water ? dynamic_water->poll_physics() : nullptr;
-    d["solved_time_s"]=solved?solved->sim_time_s:s.sim_time_s;
+    d["solved_time_s"]=diag.clock.solved;
     d["solved_revision"]=int64_t(solved?solved->revision:s.revision);
     d["sloped_macro_zones"]=int64_t(s.sloped_macro_zones);
     d["flat_macro_zones"]=int64_t(s.flat_macro_zones);
     d["drain_shaft_count"]=int64_t(s.drain_shafts.size());
+    double q=0.,plug=0.;
+    for (const auto &shaft:s.drain_shafts) q+=shaft.flow_m3s;
+    for (const auto &c:s.macro.flight().columns) plug+=c.original;
+    d["shaft_flow_m3s"]=q;
+    d["initial_plug_m3"]=plug;
+    d["vertical_m3"]=s.macro.flight().vertical_volume();
+    d["flight_m3"]=s.flight_m3-s.macro.flight().vertical_volume();
+    d["surface_m3"]=s.island.current_m3-s.flight_m3;
+    d["graph_catchup_ms"]=s.island.catchup_ms;
     d["revisit_max_stage_jump_m"]=s.transfer.revisit_max_stage_jump_m;
     d["window_cache_bytes"]=int64_t(s.transfer.bytes);
     d["window_initial_zones"]=s.transfer.initial_zones;
@@ -1207,6 +1273,17 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["window_zone_error_m3"]=s.transfer.max_error_m3;
     d["window_slope_ms"]=s.transfer.slope_ms;
     d["residual_m3"] = all.residual_m3();
+    const auto &column_state=s.macro.hydro_columns();
+    double snow=0.,soil=0.;
+    if (const auto overlay=s.macro.hydro_overlay()) for (const auto &e:column_state.entries) {
+        const double area=overlay->cells.at(e.index).land_m2*.001;
+        snow+=e.stores.snow_mm*area;
+        soil+=(e.stores.fast_mm+e.stores.slow_mm)*area;
+    }
+    d["snow_m3"]=snow;
+    d["soil_m3"]=soil;
+    d["total_stock_m3"]=all.current_m3+underground.current_m3+soil+snow;
+    d["relative_mass"]=all.relative_mass(column_state.audit);
     d["negative_depth_events"] = int64_t(a.negative_depth_events+all.negative_volume_events);
     d["negative_volume_events"] = int64_t(all.negative_volume_events);
     d["nan_inf_events"] = int64_t(a.nan_inf_events+all.nan_inf_events);
@@ -1395,6 +1472,7 @@ void GroupWorld::stop_watersheds() {
         dynamic_water.reset();
         dynamic_frame.reset();
         water_test_reference.reset();
+        water_waiting_display.reset();
         dynamic_island=-1;
         dynamic_window=0;
     }

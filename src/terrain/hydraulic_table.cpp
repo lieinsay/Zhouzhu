@@ -90,14 +90,17 @@ double StorageCurve::stage(double v) const {
     return p.y + (v - p.volume) / p.area;
 }
 
-void FaceProfile::append(Band band, int stride) {
-    channel_|=band.left_drag.active() || band.right_drag.active();
-    if (!bands_.empty()) {
-        const auto &prev = bands_.back();
-        const int delta = band.a >= 0 ? band.a - prev.a : band.b - prev.b;
-        if (delta == 0 || delta == stride) band.step_m = prev.sill_m - band.sill_m;
+void FaceProfile::append(Band band,int stride,const HydraulicDrag &a,const HydraulicDrag &b) {
+    if (!resistance_.empty() || a.active() || b.active()) {
+        if (resistance_.empty()) resistance_.resize(bands_.size());
+        resistance_.emplace_back(a,b);
     }
-    bands_.push_back(band);
+    stride_=stride;
+    if (band.width_m!=2. || !widths_.empty()) {
+        if (widths_.empty()) widths_.resize(bands_.size(),2.);
+        widths_.push_back(band.width_m);
+    }
+    bands_.push_back({band.a,band.b,band.sill_m,band.n_squared});
     sill_ = std::min(sill_, band.sill_m);
 }
 
@@ -106,7 +109,7 @@ void FaceProfile::connect(const HydraulicSite &l, const HydraulicSite &r, bool x
     const double n2 = l.zone < 0 ? nr*nr : r.zone < 0 ? nl*nl : 0.5*(nl*nl + nr*nr);
     const auto gl=l.bed.exposed_drag(),gr=r.bed.exposed_drag();
     openings(l,r,x,[&](double y, double w) {
-        append({a,b,y,w,n2,0.0,0,0,l.zone<0?gr:gl,r.zone<0?gl:gr},stride);
+        append({a,b,y,w,n2,0.0},stride,l.zone<0?gr:gl,r.zone<0?gl:gr);
     });
 }
 
@@ -115,7 +118,8 @@ FaceProperty FaceProfile::at(double stage_m) const {
     FaceProperty result;
     if (stage_m <= sill_) return result;
     double perimeter = 0.0, n2_area = 0.0, conveyance=0.;
-    for (const auto &b : bands_) {
+    for (size_t i=0;i<bands_.size();++i) {
+        const auto b=band(i);
         const double h = stage_m - b.sill_m;
         perimeter += std::abs(std::max(0.0, h) - std::max(0.0, h - b.step_m));
         if (h <= 0.0) continue;
@@ -123,7 +127,7 @@ FaceProperty FaceProfile::at(double stage_m) const {
         perimeter += b.width_m;
         result.area_m2 += h * b.width_m;
         n2_area += b.n_squared * h * b.width_m;
-        if (channel_) conveyance+=h*b.width_m*std::cbrt(h*h)/std::sqrt(b.resistance_squared(h));
+        if (!resistance_.empty()) conveyance+=h*b.width_m*std::cbrt(h*h)/std::sqrt(resistance_squared(i,b,h));
     }
     // 同断面共享流速与水力半径，按实际过流面积合成 n²，保持平均摩阻坡降。
     if (result.area_m2 > 0.0) {
@@ -139,9 +143,12 @@ void FaceProfile::attach(const ZoneDatum *a,const ZoneDatum *b) {
     if (a) left_=*a;
     if (b) right_=*b;
     open_a_=open_b_=std::numeric_limits<double>::infinity();
-    for (auto &band:bands_) {
+    if (a || b) offsets_.resize(bands_.size());
+    for (size_t i=0;i<bands_.size();++i) {
+        auto band=this->band(i);
         if (a) band.da=a->points[ZoneDatum::index(band.a)].delta;
         if (b) band.db=b->points[ZoneDatum::index(band.b)].delta;
+        if (a || b) offsets_[i]={band.da,band.db};
         open_a_=std::min(open_a_,left_.parameter(band.sill_m,band.da));
         open_b_=std::min(open_b_,right_.parameter(band.sill_m,band.db));
     }
@@ -152,10 +159,11 @@ FaceProperty FaceProfile::at(double a,double b) const {
     // 坡面分区的库容水位是断面势参数，和局部湿带的水深排序可能相反。
     // 与 macro_flux 用同一势差定位供侧。下游深潭不能为上游浅柱提供过流面积。
     const double left_head=std::max(a,open_a_),right_head=std::max(b,open_b_);
-    const bool upstream=channel_ && profiled() && left_head!=right_head && std::isfinite(a) && std::isfinite(b);
+    const bool upstream=!resistance_.empty() && profiled() && left_head!=right_head && std::isfinite(a) && std::isfinite(b);
     FaceProperty p;
     double n2=0.,conveyance=0.;
-    for (const auto &band:bands_) {
+    for (size_t i=0;i<bands_.size();++i) {
+        const auto band=this->band(i);
         const double ha=a+wa*band.da-band.sill_m,hb=b+wb*band.db-band.sill_m;
         const double h=upstream ? (left_head>right_head?ha:hb) : std::max(ha,hb);
         p.perimeter_m+=std::abs(std::max(0.,h)-std::max(0.,h-band.step_m));
@@ -170,7 +178,7 @@ FaceProperty FaceProfile::at(double a,double b) const {
         p.perimeter_m+=band.width_m;
         p.critical_area+=area*std::sqrt(h);
         n2+=area*band.n_squared;
-        if (channel_) conveyance+=area*std::cbrt(h*h)/std::sqrt(band.resistance_squared(h));
+        if (!resistance_.empty()) conveyance+=area*std::cbrt(h*h)/std::sqrt(resistance_squared(i,band,h));
     }
     if (p.area_m2>0.) {
         p.radius_m=p.area_m2/p.perimeter_m;
@@ -408,8 +416,10 @@ void HydraulicTable::build_links() {
         profile.connect(l,r,along_x,a,b,stride);
         if (a >= 0 && b >= 0 && (along_x ? (a % width()+1) % ratio : (a / width()+1) % ratio) == 0) {
             auto &cell = cells_[a / width() / ratio * grid_.columns + a % width() / ratio];
-            for (auto k = first; k < profile.bands().size(); ++k)
-                (along_x ? cell.east : cell.south).append(profile.bands()[k], stride);
+            for (auto k=first;k<profile.bands().size();++k) {
+                const auto drag=profile.resistance_.empty()?FaceProfile::Drag{}:profile.resistance_[k];
+                (along_x?cell.east:cell.south).append(profile.band(k),stride,drag.first,drag.second);
+            }
         }
     };
     for (int k = 0; k < int(sites_.size()); ++k) {
@@ -427,9 +437,9 @@ size_t HydraulicTable::resident_bytes() const {
     auto payload = [](const auto &v) { return v.capacity() * sizeof(v[0]); };
     size_t bytes = sizeof(*this) + payload(sites_) + payload(cells_) + payload(zones_) + payload(links_);
     for (const auto &c : cells_)
-        bytes += payload(c.storage.levels()) + payload(c.east.bands()) + payload(c.south.bands());
+        bytes += payload(c.storage.levels()) + c.east.payload_bytes() + c.south.payload_bytes();
     for (const auto &z : zones_) bytes += payload(z.storage.levels());
-    for (const auto &link : links_) bytes += payload(link.profile.bands());
+    for (const auto &link : links_) bytes += link.profile.payload_bytes();
     return bytes;
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "tiled_macro_water.h"
+#include "hydraulic_graph.h"
 #include "sim/fold_contract.h"
 #include <algorithm>
 #include <cmath>
@@ -35,29 +36,41 @@ inline void return_column(double &volume,double &roundoff,Motion &motion,double 
 
 // 只在投影不能表达原水柱时携带子格矩。分区体积始终是唯一库存。
 struct FoldShape {
-    struct Point { int offset; State water; };
+    struct Point {int offset;State water;double head_slope=1.;};
     // 已收敛的非均匀剖面只保存分布，库存和平均速度始终取自当前 L0 分区。
     double volume=0.,vx=0.,vz=0.;
     std::vector<Section> sections; // 有亚格槽肩时才需要逐柱截面
     std::vector<Point> points;
     double energy=0, kinetic=0;
     bool exact_mean=true;
-    // 逐柱按当前库存还原，快照共用不可变剖面，避免每步改写全部离窗水柱。
-    State projected(const Point &p,double current,double u,double w) const {
-        const auto &a=p.water;
-        if (!volume || (volume==current && vx==u && vz==w)) return a;
-        const double ratio=current/volume;
-        double h=a.h*ratio;
-        if (!sections.empty()) {
-            const auto &section=sections[&p-points.data()];
-            h=section.depth(section.stored_depth(a.h)*ratio);
+    // 保留的波形给出局部水头偏移。库存变化时只移动一个公共水头，
+    // 按新湿面积重算平均速度以保持分区总动量。零时间往返仍逐位还原。
+    ControlStorage profile;
+    struct Offset {double h=0.,u=0.,w=0.;};
+    Offset shift(double current,double u,double w) const {
+        if (!volume) return {};
+        if (current==volume) return {0.,u-vx,w-vz};
+        const double dh=profile.level(current).stage_m;
+        double mx=0.,mz=0.,cx=0.,cz=0.;
+        for (size_t i=0;i<points.size();++i) {
+            const auto &q=points[i].water;
+            const double h=std::max(0.,q.h+points[i].head_slope*dh);
+            const double v=dx*dx*(sections.empty()?h:sections[i].stored_depth(h));
+            accumulate_volume(mx,cx,v*(q.hu/q.h));
+            accumulate_volume(mz,cz,v*(q.hv/q.h));
         }
-        return {h,h*(a.hu/a.h+(u-vx)),h*(a.hv/a.h+(w-vz))};
+        return {dh,current?u-mx/current:0.,current?w-mz/current:0.};
+    }
+    static State projected(const Point &p,Offset delta) {
+        const auto &q=p.water;
+        if (!delta.h && !delta.u && !delta.w) return q;
+        const double h=std::max(0.,q.h+p.head_slope*delta.h);
+        return {h,h*(q.hu/q.h+delta.u),h*(q.hv/q.h+delta.w)};
     }
     State at(int offset,double current,double u,double w) const {
         auto it=std::lower_bound(points.begin(),points.end(),offset,
             [](const auto &p,int k){return p.offset<k;});
-        return it!=points.end() && it->offset==offset ? projected(*it,current,u,w) : State{};
+        return it!=points.end() && it->offset==offset ? projected(*it,shift(current,u,w)) : State{};
     }
 };
 
@@ -119,7 +132,8 @@ struct LakeBasin {
     std::vector<Zone *> members;
     double stable_s=0.,idle_s=0.,recovery_s=0.;
     sim::GuardBound residual{.05,.025,-.05,-.025,3.};
-    void settle(double dt);
+    ControlStorage storage;
+    void project(double dt);
 };
 
 struct Totals {
@@ -154,7 +168,14 @@ struct TiledPatch {
     std::bitset<256> disturbed;
     static int partition(int site) {return (site/4096)*16+(site%256)/16;}
     void disturb(double x,double z);
-    void decode();
+    void decode(double dt);
+    bool local_trial=false;
+    double last_cfl_s=0.,substep_ms=0.;
+    std::bitset<256> mask_blocks;
+    std::vector<State> baseline;
+    std::vector<Source> local_sources;
+    std::vector<double> local_weights;
+    std::vector<std::vector<Source::Cell>> remote_cells;
     double round_trip() const;
     bool settled(double dt,double now);
     // 平湖证书只在换床、换窗、端口变化或收到撞击时失效。
@@ -181,7 +202,7 @@ struct TiledPatch {
         const ExchangePort *port;
         double volume;
     };
-    struct Part { size_t index; double fraction; double local_area=0.; bool lake=false; };
+    struct Part { size_t index; double area; bool lake; };
     Grid grid;
     std::unique_ptr<Solver> solver;
     std::bitset<tiled::cells*tiled::cells> hot;
@@ -205,9 +226,36 @@ struct TiledPatch {
     int index(double x,double z) const;
     void map_supply(const MacroTerrain &terrain);
     void add(double x,double z,double flow);
-    void subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,std::vector<tiled::Face> &faces,
+    void plan_sources(struct SourcePlan &plan);
+    double planned_hydro=0.,planned_in=0.;
+    void subcycle(double dt,JobPool &pool,std::vector<tiled::Face> &faces,
                   std::vector<TileInterface> &interfaces,std::vector<RimOutlet> &outlets,
-                  MacroBudget &next,tiled::Totals &sums,const std::map<uint32_t,ColumnFlux> &local,double &distributed);
+                  MacroBudget &next,tiled::Totals &sums);
+};
+
+// 一份试算计划只属于一个半开区间。控制列和外部源在接受前不触及运行库存。
+struct SourcePlan {
+    struct Receipt {
+        double supplied=0,distributed=0,error=0,land=0,lake=0,expected_land=0,expected_lake=0;
+        unsigned owners=0;
+    };
+    const MacroTerrain &terrain;
+    const double start,dt;
+    double runoff=0.,rain=0.;
+    std::map<uint32_t,ColumnFlux> flux;
+    struct Footprint {
+        uint32_t index;
+        double expected=0.,macro=0.,factor=0.;
+        bool lake=false;
+    };
+    const std::vector<Footprint> *natural=nullptr;
+    std::unordered_map<uint32_t,Receipt> receipts;
+    std::optional<ColumnState> columns;
+    std::map<uint64_t,double> works;
+    SourcePlan(const MacroTerrain &,const ColumnState &,const WaterWorks &,double start,double dt);
+    double claim(uint32_t index,double land,double lake,unsigned owner);
+    double supply(const tiled::Zone &z);
+    void verify() const;
 };
 
 struct TiledMacroWater::Domain {
@@ -248,12 +296,15 @@ struct TiledMacroWater::Domain {
     bool event_clock=false;
     uint64_t wakes = 0;
     std::shared_ptr<const WaterWorks> works = std::make_shared<WaterWorks>();
-    struct WorkShare { Zone *zone; const WaterWorkSource *source; double fraction; };
+    struct WorkShare { Zone *zone; uint64_t id; double fraction; };
     std::vector<WorkShare> shares;
     size_t rebuilt = 0;
     double migration_error = 0.0;
     Grid last_grid;
     void distribute_works();
+    double control_span(double limit) const;
+    SourcePlan plan_sources(double dt);
+    void accept_sources(SourcePlan &&plan);
     using ProtectedWater=std::vector<std::pair<Grid,std::vector<State>>>;
     void change_dams(const WaterWorks &next,ProtectedWater &retained);
     void reset_links(const std::vector<TileKey> &keys);
@@ -298,6 +349,8 @@ struct TiledMacroWater::Domain {
     std::vector<RimOutlet> outlets;
     std::vector<TileInterface> interfaces;
     std::vector<tiled::LakeBasin> lakes;
+    std::vector<SourcePlan::Footprint> source_areas;
+    void compile_areas();
     bool lakes_dirty=true;
     void group_lakes();
 
@@ -305,35 +358,33 @@ struct TiledMacroWater::Domain {
     struct TimeModel {
         FoldReport report;
         sim::GuardBound error{1.,.8,-1.,-.8,3.};
-        bool equilibrium=false,local=false,remeasure=false,restored_steady=false,refresh_macro=false;
-        double drain_area=0.,drain_head=0.;
-        double observed=0,anchor=0,elapsed=0;
-        std::vector<double> outer_stage;
-        std::vector<size_t> inside;
-        std::vector<size_t> wet_edges;
-        std::vector<std::vector<std::pair<size_t,double>>> fractions;
+        bool restored_steady=false;
+        double observed=0;
+        std::vector<double> heads,rates;
         std::vector<State> previous;
         std::vector<double> discharge;
-        struct Node {
-            double base_out=0,response=0,scale=1.;
-            double initial=0,held=0,out=0,area=0,crest=sim::GuardSet::never;
-            double volume=0,delta=0,in=0,send=0,supply=0,pump=0;
-            int low=-1;
-            bool remote=false;
-            double head_reference=0.,quiet_s=0.,reference_vx=0.,reference_vz=0.;
-            double wave_extent_m=0.,quiet_volume=0.;
-            bool routed=false;
+        HydraulicGraph graph;
+        struct Column {int k;double datum;};
+        struct Owner {
+            std::vector<Zone *> macro;
+            std::vector<Column> fine;
+            TiledPatch *window=nullptr;
+            double compensation=0.;
+            int basin=-1;
+            size_t shared=HydraulicPort::outside;
         };
-        std::vector<Node> nodes;
-        struct Edge {size_t face; double q;};
-        std::vector<Edge> edges;
-        // 真实外排与内部路由共享供水者，出口另保留每列的发射数据。
-        struct Exit {size_t face,port,node;double q,width,head,vx,vz;};
-        std::vector<Exit> exits;
-        struct Spill {size_t face; int from,to; double sill,width,held;};
-        std::vector<Spill> spills;
-        struct Wet {int site; size_t node;};
-        std::vector<Wet> wet;
+        std::vector<Owner> owners;
+        struct Link {
+            size_t face,outlet=HydraulicPort::outside;
+            double sign=1.;
+            struct Band {size_t face,outlet;double sign;};
+            std::vector<Band> rim;
+        };
+        std::vector<Link> links;
+        struct Allocation {size_t source,node;double weight;TiledPatch *window;};
+        std::vector<Allocation> allocation;
+        std::vector<Allocation> work;
+        std::vector<double> reference;
     } time_model;
     std::map<double,WaterWorks> controls;
     std::optional<PeriodicPort> periodic;
@@ -341,16 +392,9 @@ struct TiledMacroWater::Domain {
     void invalidate_time(bool trip=true);
     void observe(double dt);
     void compile_routes();
-    double jump(double seconds,bool away);
-    double advance_periodic(double limit);
-    bool measure_orifice(double dt);
-    double advance_orifice(double limit);
+    double solve_graph(double limit);
     bool needs_observation() const;
-    bool coupled_macro() const;
     void compile_window();
-    void route_l0(double dt);
-    bool local_step(double dt,MacroBudget &next,Totals &sums);
-    double apply_columns();
 
     struct Drain {
         struct Band {size_t face,outlet;};

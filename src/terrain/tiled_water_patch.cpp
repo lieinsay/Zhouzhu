@@ -1,3 +1,4 @@
+#include <chrono>
 #include "tiled_macro_state.h"
 #include "island_body_view.h"
 #include "skyisle/island/hydro_input.hpp"
@@ -41,11 +42,9 @@ void TiledPatch::map_supply(const MacroTerrain &terrain) {
     const double west = solver->grid().west_m, north = solver->grid().north_m;
     for (size_t i = 0; i < input.cells().size(); ++i) {
         const auto &cell = input.cells()[i];
-        const int col = int(cell.grid % g.cols), row = int(cell.grid / g.cols);
-        const double x0 = g.x0_m + (col - 0.5)*g.spacing_m - west;
-        const double z0 = g.z0_m + (row - 0.5)*g.spacing_m - north;
-        const double x1 = g.x0_m + (col + 0.5)*g.spacing_m - west;
-        const double z1 = g.z0_m + (row + 0.5)*g.spacing_m - north;
+        const HydroFootprint footprint(g,cell.grid);
+        const double x0=footprint.x-footprint.r-west,z0=footprint.z-footprint.r-north;
+        const double x1=footprint.x+footprint.r-west,z1=footprint.z+footprint.r-north;
         if (x1 <= 0.0 || x0 >= span || z1 <= 0.0 || z0 >= span) continue;
         Source src,lake;
         const auto *local=terrain.overlay && terrain.overlay->cells.count(uint32_t(i)) ?
@@ -53,15 +52,14 @@ void TiledPatch::map_supply(const MacroTerrain &terrain) {
         double lake_area=0.;
         double covered = 0.0;
         for (int z = int(std::max(0.0,z0)/dx); z < n && z*dx < z1; ++z) {
-            const double height = std::min((z+1)*dx,z1) - std::max(z*dx,z0);
             for (int x = int(std::max(0.0,x0)/dx); x < n && x*dx < x1; ++x) {
                 if (!terrain.supply_tiles.empty() && !terrain.supply_tiles.count(
                         TileKey::at(west+dx*(x+0.5),north+dx*(z+0.5)))) continue;
                 if (!solver->bed()[z*n+x].holds_water()) continue;
-                const double area = height * (std::min((x+1)*dx,x1) - std::max(x*dx,x0));
+                const double area=footprint.area(west+dx*(x+.5),north+dx*(z+.5));
                 if (area <= 0.0) continue;
                 covered += area;
-                if (local && !local->at(west+dx*(x+.5),north+dx*(z+.5)).land) {
+                if (local ? !local->at(west+dx*(x+.5),north+dx*(z+.5)).land : cell.lake_surface) {
                     lake_area+=area;
                     lake.cells.push_back({x,z,area});
                 } else src.cells.push_back({x,z,area});
@@ -72,11 +70,11 @@ void TiledPatch::map_supply(const MacroTerrain &terrain) {
             throw std::domain_error("C2: inconsistent source cell area");
         supply_area += covered;
         if (!src.cells.empty()) {
-            parts.push_back({i,covered/cell.area_m2,local ? covered-lake_area : 0.,false});
+            parts.push_back({i,covered-lake_area,false});
             sources.push_back(std::move(src));
         }
         if (!lake.cells.empty()) {
-            parts.push_back({i,0.,lake_area,true});
+            parts.push_back({i,lake_area,true});
             sources.push_back(std::move(lake));
         }
     }
@@ -156,10 +154,13 @@ void TiledMacroWater::sleep() {
     wake();
     domain_->invalidate_time(false);
     domain_->release_guards();
+    auto shafts=std::vector<DrainShaftState>{};
+    for (auto &d:domain_->drains) shafts.push_back(d.geometry.state);
     domain_->return_water();
     domain_->memory.remember(*domain_->patch);
     domain_->patch.reset();
     domain_->distribute_works();
+    domain_->restore_drains(shafts);
 }
 
 void TiledMacroWater::activate(double west,double north) {
@@ -177,7 +178,7 @@ void TiledMacroWater::activate(double west,double north) {
     d.distribute_works();
     // 天然首载沿用 ZIB1 运行时标定断面。观察窗平移本身不是控制事件。
     if (d.event_clock && d.cache.terrain().opening && !d.patch->forced(d.audit.elapsed_s) &&
-            !d.cache.terrain().overlay && d.drains.empty())
+            d.patch->disturbed.none() && !d.needs_observation())
         d.compile_window();
 }
 
@@ -426,29 +427,30 @@ bool TiledPatch::stationary(double dt,const std::vector<Face> &faces,
     return quiet_guard.can_refold();
 }
 
-void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,std::vector<Face> &faces,
-                          std::vector<TileInterface> &interfaces,std::vector<RimOutlet> &outlets,
-                          MacroBudget &next,Totals &sums,const std::map<uint32_t,ColumnFlux> &local,double &distributed) {
-    const auto before = solver->audit();
-    double supplied = 0.0;
-    if (const auto &input = terrain.hydro) {
-        const auto &id = input->identity();
-        const double start = id.start_day*input->day_seconds+id.start_seconds;
-        for (size_t i = 0; i < natural_count; ++i) {
-            const auto part = parts[i];
-            const double t=terrain.reference_s.value_or(next.elapsed_s);
-            double v;
-            if (part.local_area>0.) {
-                v=local.at(uint32_t(part.index)).volume(part.local_area,part.lake);
-                distributed+=v;
-            } else {
-                const auto q=input->integrate_cell(part.index,start+t,start+(t+(terrain.reference_s ? 1.0 : dt)));
-                v=part.fraction*q.supply_m3()*(terrain.reference_s ? dt : 1.0);
-            }
-            sources[i].flow_m3s = v/dt;
-            supplied += v;
-        }
+void TiledPatch::plan_sources(SourcePlan &plan) {
+    planned_hydro=planned_in=0.;
+    double correction=0.;
+    for (size_t i=0;i<parts.size();++i) {
+        const auto &p=parts[i];
+        const double v=plan.claim(uint32_t(p.index),p.lake?0.:p.area,p.lake?p.area:0.,owners.empty()?2:4);
+        sources[i].flow_m3s=v/plan.dt;
+        accumulate_volume(planned_hydro,correction,v);
     }
+    for (size_t i=0;i<forcing.entries_.size();++i) {
+        const auto &e=forcing.entries_[i];
+        const double v=plan.works.at(e.id)*e.fraction;
+        forcing.rates_[i].flow_m3s=v/plan.dt;
+        if (v>0.) planned_in+=v;
+    }
+}
+
+void TiledPatch::subcycle(double dt,JobPool &pool,std::vector<Face> &faces,
+                          std::vector<TileInterface> &interfaces,std::vector<RimOutlet> &outlets,
+                          MacroBudget &next,Totals &sums) {
+    const auto before=solver->audit();
+    const double supplied=planned_hydro;
+    accumulate_volume(next.artificial_in_m3,sums.artificial,planned_in);
+    accumulate_volume(artificial,roundoff,planned_in);
     for (size_t i = natural_count; i < sources.size(); ++i)
         if (sources[i].flow_m3s > 0.0) accumulate_volume(next.artificial_in_m3,sums.artificial,sources[i].flow_m3s*dt);
     const bool forcing_active=supplied!=0 || sources.size()!=natural_count ||
@@ -470,6 +472,13 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
     for (auto &rim : rims) rim.volume = 0.0;
     std::vector<double> accepted(interfaces.size());
     std::vector<double> cross(interfaces.size());
+    const bool local=!solver->decoded_.empty();
+    if (local) {
+        local_sources.resize(natural_count);
+        for (size_t i=0;i<natural_count;++i)
+            local_sources[i].flow_m3s=sources[i].flow_m3s*local_weights[i]/parts[i].area;
+        local_sources.insert(local_sources.end(),sources.begin()+natural_count,sources.end());
+    }
     double remaining = dt;
     while (remaining > 0.0) {
         for (auto *z : neighbors) {
@@ -512,8 +521,12 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
             c.port->max_in_m3s = c.area > 0.0 && mobile > 0.0 ?
                 (0.9*mobile/remaining)*(c.area/c.outer->wet_area) : 0.0;
         }
-        double injected = 0.0;
-        const double sub = forcing.step(*solver,next.elapsed_s+(dt-remaining),remaining,sources,&pool,injected,&boundary);
+        const auto begin=std::chrono::steady_clock::now();
+        const double sub=solver->step(remaining,local?local_sources:sources,&boundary,&pool,
+            [&](double)->const std::vector<Source>& {return forcing.rates_;});
+        if (sub<remaining) last_cfl_s=sub;
+        const double cost=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();
+        substep_ms=std::max(cost,.9*substep_ms);
         for (auto &d:solver->shafts_) d.integrated_scale+=sub*.5*(d.first_scale+d.scale);
         if (gauge.edge>=0) {
             double q=0.;
@@ -523,8 +536,6 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
             gauge.volume_m3+=q*sub;
             if (std::abs(q)>std::abs(gauge.peak_m3s)) gauge.peak_m3s=q;
         }
-        accumulate_volume(next.artificial_in_m3,sums.artificial,injected);
-        accumulate_volume(artificial,roundoff,injected);
         for (auto &rim : rims) {
             const double previous=rim.volume;
             if (rim.port) rim.volume += rim.port->rim_m3;
@@ -573,6 +584,23 @@ void TiledPatch::subcycle(double dt,JobPool &pool,const MacroTerrain &terrain,st
         }
         if (remaining-sub == remaining) throw std::domain_error("SWE: no fine progress");
         remaining -= sub;
+    }
+    // 未解码柱只按区间计划承接面积源。没有重力通量时无需逐 CFL 重复注入。
+    if (local) {
+        auto &a=solver->audit_;
+        double add=0.,error=0.;
+        for (size_t i=0;i<natural_count;++i) if (sources[i].flow_m3s>0.) {
+            const double v=sources[i].flow_m3s*dt/parts[i].area;
+            for (auto &p:remote_cells[i]) {
+                const int k=p.row*n+p.column;
+                auto &q=solver->cells_[k];
+                const auto &sec=solver->sections_[k];
+                q.h=sec.depth(sec.stored_depth(q.h)+v*p.weight/(dx*dx));
+                accumulate_volume(add,error,v*p.weight);
+            }
+        }
+        accumulate_volume(a.current_m3,solver->volume_roundoff_,add);
+        accumulate_volume(a.injected_m3,a.injected_roundoff,add);
     }
     // available 仅用于预测。宏观接收端只消费一次 HLL 已接受的真实净体积。
     for (const auto &f : interfaces) {

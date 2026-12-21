@@ -61,6 +61,7 @@ struct MacroBudget {
     // 未接管区经稳态口的等量输入与外排。开局在途库存另列，交接时无需补水。
     double remote_through_m3=0;
     uint64_t catchup_jumps=0;
+    double catchup_ms=0.;
     double emitted_m3() const {return flight_m3+landed_m3+rim_outflow_m3-initial_flight_m3-dislodged_m3;}
     double retired_rim_m3 = 0.0; // 已封闭出口的历史量，已含在 rim_outflow_m3 内
     double initial_bed_delta_m3 = 0.0; // 原开局库存减去新拓扑的参考开局库存，供读档验算
@@ -68,6 +69,7 @@ struct MacroBudget {
     double macro_current_m3 = 0.0, fine_current_m3 = 0.0, reflux_net_m3 = 0.0;
     double reflux_in_m3 = 0.0, reflux_out_m3 = 0.0; // 以流入精细窗为正
     double residual_m3() const;
+    double relative_mass(const ColumnAudit &columns) const;
 };
 
 struct MacroReading {
@@ -175,12 +177,12 @@ public:
     // 控制事件采用水系统绝对秒。离岛和在线步进共享守卫、结算和观测窗。
     void schedule_works(double time_s,WaterWorks works);
     void set_periodic_port(double x,double z,std::vector<WaterPhase> phases);
-    MacroStep advance_time(double requested_s,bool away=false);
+    MacroStep advance_time(double requested_s,bool away=false,double wall_budget_ms=0.);
     FoldReport fold_report() const;
     sim::FoldState partition_state(size_t i) const;
     void catchup_macro(double elapsed_s,const std::function<bool()> &cancel = {});
     void import_state(const DynamicWaterState &state,const WaterIdentity &expected,bool activate_window,
-                      const std::function<bool()> &cancel = {});
+                      const std::function<bool()> &cancel = {},const MacroFrame *geometry=nullptr);
     size_t rebuilt_tiles() const;
     double migration_error() const;
     WindowTransfer transfer() const;

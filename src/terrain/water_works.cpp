@@ -117,6 +117,7 @@ WorkFootprint work_footprint(const DynamicBedSampler &bed,const TemporaryDam &d)
 
 double WaterWorkSource::flow_at(double t) const {
     const double goal=enabled ? flow_m3s : 0;
+    if (t<start_s) return start_flow_m3s;
     if (ramp_s==0 || t>=start_s+ramp_s) return goal;
     if (t<=start_s) return start_flow_m3s;
     const double f=(t-start_s)/ramp_s;
@@ -124,6 +125,8 @@ double WaterWorkSource::flow_at(double t) const {
 }
 
 double WaterWorkSource::volume(double t, double dt) const {
+    const double before=std::clamp(start_s-t,0.,dt);
+    if (before>0.) return before*start_flow_m3s+(dt>before?volume(start_s,dt-before):0.);
     const double ramp=std::clamp(start_s+ramp_s-t,0.,dt);
     return 0.5*(flow_at(t)+flow_at(t+ramp))*ramp+(dt-ramp)*(enabled ? flow_m3s : 0.);
 }
@@ -225,7 +228,7 @@ WaterWorkForcing::WaterWorkForcing(const WaterWorks &works, const Grid &g, const
         if (area==0) continue;
         rate.vx_m_s=s.speed_m_s*std::cos(s.yaw_rad);
         rate.vz_m_s=s.speed_m_s*std::sin(s.yaw_rad);
-        entries_.push_back({s,area/std::max(area,s.area_m2)});
+        entries_.push_back({s,area/std::max(area,s.area_m2),item.first});
         rates_.push_back(std::move(rate));
     }
 }

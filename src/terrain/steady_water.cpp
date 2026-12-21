@@ -229,7 +229,7 @@ bool TiledMacroWater::notify_boundary(double dh,double dq) {
     if (!dh && !dq) return false;
     if (wake()) return true;
     auto &d=*domain_;
-    if (d.time_model.nodes.empty() && !(d.patch && d.patch->still)) return false;
+    if (d.time_model.graph.nodes.empty() && !(d.patch && d.patch->still)) return false;
     d.invalidate_time();
     if (d.patch) {
         d.patch->level_checked=d.patch->still=false;

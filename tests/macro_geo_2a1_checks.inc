@@ -373,7 +373,7 @@ void drainage(const std::shared_ptr<const Body> &body, Point center, uint64_t ve
     valid = std::abs(f.initial_m3 - m.initial_m3) <= 1.e-12 * std::max(1., f.initial_m3);
     for (int i = 0; i < 12; ++i) {
         if (i == 8) {
-            coarse_out = m.rim_outflow_m3;
+            coarse_out = m.emitted_m3();
             macro.activate(key.west(), key.north());
         }
         const auto s = macro.step(.1);
@@ -393,11 +393,11 @@ void drainage(const std::shared_ptr<const Body> &body, Point center, uint64_t ve
         }
         valid &= std::isfinite(m.residual_m3()) && std::isfinite(drained);
         macro_error = std::max(macro_error, m.residual_m3() / std::max(1., m.initial_m3));
-        outlets_error = std::max(outlets_error, std::abs(m.rim_outflow_m3 - drained) / std::max(1., m.rim_outflow_m3));
+        outlets_error = std::max(outlets_error, std::abs(m.emitted_m3() - drained) / std::max(1., m.emitted_m3()));
     }
-    check(valid && coarse_out > 0 && m.rim_outflow_m3 > coarse_out && !m.negative_volume_events && !m.nan_inf_events &&
+    check(valid && coarse_out > 0 && m.emitted_m3() > coarse_out && !m.negative_volume_events && !m.nan_inf_events &&
           m.clamped_volume_m3 == 0 && macro_error <= 1.e-12 && outlets_error <= 1.e-12,
-          "分块宏观及精细接管全过程洞内无库存、洞边水量与外排总账严格闭合");
+          "粗细接管全过程空格无库存，洞边逐笔出流与在途、落地和离岛总账闭合");
     std::printf("  SWE %s x=%.1f z=%.1f floor=%.6f initial=%.12g holes=%d faces=%d stale_rejected=%d "
                 "fine_t=%.8g fine_out=%.12g residual=%.12g edge_error=%.12g neg=%llu nan=%llu clamp=%.6g "
                 "macro_t=%.8g coarse_out=%.12g rim_out=%.12g residual=%.12g outlets_error=%.12g neg=%llu nan=%llu clamp=%.6g\n",

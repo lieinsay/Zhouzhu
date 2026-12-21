@@ -62,7 +62,7 @@ void across_window() {
     std::printf("  A2 transfer initial=%.17g current=%.17g removed=%.17g residual=%.17g macro_h=%.17g fine_h=%.17g kept=%.17g\n",
         old.audit().current_m3,audit.current_m3,audit.terrain_removed_m3,audit.residual_m3(),prior.read(513,241).value().depth_m,
         old.read(511,241).value().depth_m,water->read(501,241).value().depth_m);
-    check(std::abs(audit.terrain_removed_m3-measured)<1.e-12*measured && std::abs(measured-256.)<1.e-10 &&
+    check(audit.terrain_removed_m3==0. && std::abs(water->flight().vertical_volume()-measured)<1.e-12*measured && std::abs(measured-256.)<1.e-10 &&
         std::abs(audit.current_m3+measured-old.audit().current_m3)<1.e-10 &&
         audit.residual_m3()==0 && prior.read(513,241).value().depth_m==old.read(513,241).value().depth_m &&
         old.read(511,241).value().depth_m==1. &&
@@ -75,13 +75,16 @@ void across_window() {
     copy.import_state(swe::decode_water_state(saved,id),id,true);
     std::printf("  A2 load current=%.17g restored=%.17g removed=%.17g\n",
         audit.current_m3,copy.audit().current_m3,copy.audit().terrain_removed_m3);
-    check(copy.audit().terrain_removed_m3==audit.terrain_removed_m3 && copy.audit().rim_outflow_m3>0 &&
+    check(copy.audit().terrain_removed_m3==audit.terrain_removed_m3 && copy.flight().volume()==water->flight().volume() && copy.audit().emitted_m3()>0 &&
           copy.audit().current_m3==audit.current_m3 && !copy.read(513,241),"新床身份与移除账随水情往返");
     const auto closed=copy.with_bed(terrain({}),keys);
     const auto &after=closed->audit();
-    check(closed->read(511,241)->depth_m==0 && after.retired_rim_m3>0 &&
-          std::abs(after.rim_outflow_m3-after.retired_rim_m3)<1.e-9 && after.residual_m3()<1.e-9,
-          "封口后旧出流水账保留，恢复的精细格从干床开始");
+    const double plug=copy.flight().vertical_volume();
+    check(closed->read(511,241)->depth_m>0 && after.retired_rim_m3>0 && plug>0 &&
+          std::abs(after.current_m3-copy.audit().current_m3-plug)<1.e-9 &&
+          std::abs(after.flight_m3-copy.audit().flight_m3+plug)<1.e-9 &&
+          std::abs(after.emitted_m3()-after.retired_rim_m3)<1.e-9 && after.residual_m3()<1.e-9,
+          "封口承接剩余柱塞，已离床射流和旧出口账完整保留");
     std::printf("  A2 cross removed=%.9g out=%.9g closed=%.9g rel=%.9g ZHWS=%zu\n",after.terrain_removed_m3,
         audit.rim_outflow_m3,after.retired_rim_m3,after.residual_m3()/after.initial_m3,saved.size());
 }

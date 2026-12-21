@@ -11,6 +11,13 @@ class MacroTerrainEdits;
 
 namespace swe {
 
+// 只在世界坐标上求交，避免减去不同页原点后在整格边界多分配一条窄带。
+struct HydroFootprint {
+    double x,z,r,tolerance;
+    HydroFootprint(const skyisle::island::HydroInput::Grid &grid,uint32_t cell);
+    double area(double world_x,double world_z) const;
+};
+
 // ZHY1 的参数和日界不变。局地快慢库直接存实际水深，不再乘第二遍径流率。
 struct HydroClimate {
     double elevation_m=0, offset_c=0, precipitation_scale=1, runoff_ratio=0, bfi=0;

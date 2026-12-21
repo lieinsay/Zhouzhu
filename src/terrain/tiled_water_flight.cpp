@@ -50,7 +50,7 @@ void TiledMacroWater::prime_falls(const WaterfallFlow &natural) {
     auto &d=*domain_;
     d.event_clock=true;
     if (d.audit.steps || d.audit.initial_flight_m3 || d.audit.elapsed_s!=0.) return;
-    if (d.patch && d.cache.terrain().opening && d.time_model.nodes.empty() && !d.patch->forced(0.) &&
+    if (d.patch && d.cache.terrain().opening && d.time_model.graph.nodes.empty() && !d.patch->forced(0.) &&
             !d.cache.terrain().overlay && d.drains.empty()) d.compile_window();
     const double retained=d.flight.volume();
     // 稳态口按延迟线持有一份 Qτ 开局库存。未接管时入、出同为 Q，净变化为零。
@@ -237,11 +237,17 @@ void TiledMacroWater::Domain::drain_stock(double dt) {
         if (it==flight.columns.end()) {
             flight.emit(from,time,time+dt,water);
         } else {
-            // 旧柱尚在孔中时，新汇入量进入同一控制体，不能再并列发射第二股满孔射流。
+            // 贯穿旧柱未落净时统一加速。周转期先按实测流量交割过量水，
+            // 余量仍由竖向运动方程限制，避免长时间段的入流被当成步初压头。
             auto &c=*it;
             const double v=c.water.volume_m3;
+            if (!c.original && d.accepted>0.) {
+                const double keep=std::min(d.accepted,.62*s.effective_area_m2*s.head_m);
+                if (d.accepted>keep) flight.emit(from,time,time+dt,water.split(d.accepted-keep));
+            }
+            const double incoming=water.volume_m3;
             c.water.merge(water);
-            from.velocity=(c.source.velocity*v+from.velocity*d.accepted)*(1./c.water.volume_m3);
+            from.velocity=(c.source.velocity*v+from.velocity*incoming)*(1./c.water.volume_m3);
             c.source=from;
         }
         d.accepted=0.;d.inflow.clear();
@@ -258,7 +264,16 @@ void TiledMacroWater::Domain::drain_stock(double dt) {
         const double distance=t*(u0+.5*gravity*t)+(dt-t)*terminal;
         const double area=.62*(s?s->effective_area_m2:c.area);
         auto moved=c.water.split(area*distance);
-        c.original=std::max(0.,c.original-moved.volume_m3);
+        if (c.original>0. && moved.volume_m3>=c.original) {
+            // 在加速段和匀速段分别反解初始柱尾离开时刻，新来水不重置哨兵。
+            const double path=c.original/area;
+            const double ramp=t*(u0+.5*gravity*t);
+            const double event=path<=ramp ? 2.*path/(u0+std::sqrt(u0*u0+2.*gravity*path))
+                : t+(path-ramp)/terminal;
+            time_model.report.events|=16u;
+            time_model.report.crossing_s[4]=time+event;
+        }
+        c.original-=std::min(c.original,moved.volume_m3);
         auto from=c.source;
         from.velocity.y=-distance/dt;
         flight.emit(from,time,time+dt,moved);
@@ -370,13 +385,7 @@ void TiledMacroWater::Domain::accept_impact(const WaterImpact &hit) {
         zone.level=zone.bed->storage.level(zone.volume);
         zone.evolved=true;
         audit.macro_current_m3+=v;
-        if (!time_model.nodes.empty()) {
-            if (zone.fold_index<time_model.nodes.size() && active[zone.fold_index]==&zone) {
-                auto &node=time_model.nodes[zone.fold_index];
-                node.volume=zone.volume;
-                node.routed=true;
-            } else invalidate_time();
-        }
+        if (!time_model.graph.nodes.empty()) invalidate_time();
     }
     audit.landed_m3+=v;
     audit.current_m3=audit.macro_current_m3+audit.fine_current_m3;
@@ -436,7 +445,7 @@ void TiledMacroWater::Domain::advance_flight(double dt) {
     }
     flight.transport(dt,scene);
     if (patch && !patch->still)
-        jump_foam(flight,*patch,dt,time_model.report.state==sim::FoldState::Steady && !time_model.remeasure);
+        jump_foam(flight,*patch,dt,time_model.report.state==sim::FoldState::Steady);
     for (auto &p:guards) jump_foam(flight,*p,dt);
     flight.advance(audit.elapsed_s-dt,dt,scene);
     for (auto &impact:flight.impacts) accept_impact(impact);

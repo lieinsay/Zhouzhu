@@ -348,6 +348,7 @@ void Solver::check_state(const State &s) {
 void Solver::distribute(const std::vector<Source> &sources) {
     const double area = grid_.cell_m * grid_.cell_m;
     for (const auto &src : sources) {
+        if (src.cells.empty() && !src.flow_m3s && !decoded_.empty()) continue;
         require(std::isfinite(src.flow_m3s) && std::isfinite(src.vx_m_s) && std::isfinite(src.vz_m_s),
                 "SWE: invalid source rate or velocity");
         double weights = 0.0;
@@ -374,7 +375,9 @@ void Solver::distribute(const std::vector<Source> &sources) {
 
 double Solver::transport(const std::vector<State> &field, double max_dt, double &escape_rate,
                          ExchangeBoundary *boundary, int stage, JobPool *pool) {
-    std::fill(changes_.begin(), changes_.end(), Change{});
+    const bool local=!decoded_.empty();
+    if (local) for (int k:active_) changes_[k]={};
+    else std::fill(changes_.begin(),changes_.end(),Change{});
     if (!shafts_.empty()) limit_shafts(field,stage);
     const double dx = grid_.cell_m, g = grid_.gravity_m_s2;
     escape_rate = 0.0;
@@ -389,14 +392,14 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
             };
             struct Pair { Trace minus, plus; };
             auto traces = [&](int k, int i) -> Pair {
-                if (!decoded_.empty() && !decoded_[k]) return {};
+
                 const State &s = field[k];
                 if (s.h == 0.0) return {};
                 auto normal = [&](const State &q) { return q.h ? (along_x ? q.hu : q.hv) / q.h : 0.0; };
                 auto tangent = [&](const State &q) { return q.h ? (along_x ? q.hv : q.hu) / q.h : 0.0; };
                 const Trace center{s.h, normal(s), tangent(s), 0.0};
                 // 边界、阻水面和非矩形断面不跨界拟合斜率，退回保正的常值重构。
-                if ((!periodic && (i == 0 || i == length - 1)) || sections_[k].bank_m) return {center, center};
+                if ((local && decoded_[k]==2) || (!periodic && (i == 0 || i == length - 1)) || sections_[k].bank_m) return {center, center};
                 const int m = i == 0 ? k + (length - 1) * stride : k - stride;
                 const int p = i == length - 1 ? k - (length - 1) * stride : k + stride;
                 if (blocked(m, k) || blocked(k, p) || !bed_[m].holds_water() || !bed_[p].holds_water() ||
@@ -524,19 +527,25 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
                 }
             };
             const int first = along_x ? j * grid_.columns : j;
-            const auto start = traces(first, 0);
-            if (!periodic) face(-1, first, {}, start.minus, 0.0,
-                    boundary ? &(along_x ? boundary->west : boundary->north)[j] : nullptr);
-            Trace previous = start.plus;
-            int k = first;
-            for (int i = 1; i < length; ++i) {
-                k += stride;
-                const auto current = traces(k, i);
-                face(k - stride, k, previous, current.minus, 0.0);
-                previous = current.plus;
-            }
-            if (periodic) face(k, first, previous, start.minus, drop);
-            else face(k, -1, previous, {}, 0.0, boundary ? &(along_x ? boundary->east : boundary->south)[j] : nullptr);
+            auto sweep_run=[&](int begin,int end) {
+                int k=first+begin*stride;
+                const auto start=traces(k,begin);
+                if (begin) face(k-stride,k,traces(k-stride,begin-1).plus,start.minus,0.);
+                else if (!periodic) face(-1,k,{},start.minus,0.,
+                    boundary?&(along_x?boundary->west:boundary->north)[j]:nullptr);
+                Trace previous=start.plus;
+                for (int i=begin+1;i<end;++i) {
+                    k+=stride;
+                    const auto current=traces(k,i);
+                    face(k-stride,k,previous,current.minus,0.);
+                    previous=current.plus;
+                }
+                if (end<length) face(k,k+stride,previous,traces(k+stride,end).minus,0.);
+                else if (periodic) face(k,first,previous,start.minus,drop);
+                else face(k,-1,previous,{},0.,boundary?&(along_x?boundary->east:boundary->south)[j]:nullptr);
+            };
+            if (local) for (const auto &r:(along_x?rows_:columns_)[j]) sweep_run(r.begin,r.end);
+            else sweep_run(0,length);
             lines_[j] = {speed,escaped};
         };
         parallel_ranges(pool,lines,[&](int begin, int end) {
@@ -553,7 +562,9 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
     double speed_x = sweep(true, grid_.columns, grid_.rows, grid_.west, grid_.east, grid_.period_drop_x_m);
     double speed_z = sweep(false, grid_.rows, grid_.columns, grid_.north, grid_.south, grid_.period_drop_z_m);
     double dt = max_dt;
-    for (size_t i = 0; i < field.size(); ++i) {
+    const auto count=local?active_.size():field.size();
+    for (size_t k=0;k<count;++k) {
+        const size_t i=local?active_[k]:k;
         const auto &s = sections_[i];
         const double water = s.stored_depth(field[i].h);
         if (changes_[i].out > 0.0) dt = std::min(dt, 0.9 * dx * (water / changes_[i].out));
@@ -597,8 +608,11 @@ State Solver::friction(size_t i, const State &stored, double dt) {
 double Solver::step(double max_dt_s, const std::vector<Source> &sources, ExchangeBoundary *boundary, JobPool *pool,
                     const TimedSources &timed) try {
     require(max_dt_s > 0.0 && std::isfinite(max_dt_s), "SWE: invalid time interval");
+    const bool local=!decoded_.empty();
+    const int count=int(local?active_.size():cells_.size());
     const auto prepare = [&](double dt) {
-        std::fill(forcing_.begin(), forcing_.end(), Forcing{});
+        if (local) for (int k:active_) forcing_[k]={};
+        else std::fill(forcing_.begin(), forcing_.end(), Forcing{});
         distribute(sources);
         if (timed) distribute(timed(dt));
     };
@@ -629,8 +643,9 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
         if (timed && dt != limit) prepare(dt);
         if (audit_.elapsed_s + dt == audit_.elapsed_s)
             throw std::domain_error("SWE: time step below clock resolution");
-        parallel_ranges(pool,int(cells_.size()),[&](int begin, int end) {
-            for (int i = begin; i < end; ++i) {
+        parallel_ranges(pool,count,[&](int begin, int end) {
+            for (int k=begin;k<end;++k) {
+                const int i=local?active_[k]:k;
                 const auto a = with_depth(cells_[i], sections_[i].stored_depth(cells_[i].h));
                 auto q = euler(i, a, dt / dx);
                 // 连续注水和阻力都参与预测面流速，均匀流的预测阶段也应平衡。
@@ -642,7 +657,7 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
                     q.hv += dt * rate.hv;
                 }
                 next_[i] = q;
-                predictor_[i] = !decoded_.empty() && !decoded_[i] && !changes_[i].in && !changes_[i].out ?
+                predictor_[i] = local && decoded_[i]==2 && !changes_[i].in && !changes_[i].out ?
                     with_depth(q,sections_[i].depth(q.h)) : friction(i, q, dt);
                 stage_faces_[i] = changes_[i].faces;
             }
@@ -652,8 +667,9 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
         limit = 0.95 * bound;
         if (timed) prepare(limit);
     }
-    parallel_ranges(pool,int(cells_.size()),[&](int begin, int end) {
-        for (int i = begin; i < end; ++i) {
+    parallel_ranges(pool,count,[&](int begin, int end) {
+        for (int k=begin;k<end;++k) {
+            const int i=local?active_[k]:k;
             const auto &section = sections_[i];
             const auto a = with_depth(cells_[i], section.stored_depth(cells_[i].h));
             // 第二次面通量用已受阻的预测速度，但修正时从阻力前的守恒量
@@ -672,7 +688,7 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
                 s.hv *= keep;
                 s.h -= take;
             }
-            next_[i] = !decoded_.empty() && !decoded_[i] && !changes_[i].in && !changes_[i].out ?
+            next_[i] = local && decoded_[i]==2 && !changes_[i].in && !changes_[i].out ?
                 with_depth(s,section.depth(s.h)) : friction(i, s, dt);
             auto &flux = stage_faces_[i];
             flux.east = 0.5 * (flux.east + changes_[i].faces.east);
@@ -680,7 +696,12 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
         }
     });
     double injected = 0.0, pumped = 0.0, correction = 0.0;
-    for (const auto &src : forcing_) {
+    double change=0.,err=0.;
+    for (int k=0;k<count;++k) {
+        const int i=local?active_[k]:k;
+        const auto &src=forcing_[i];
+        if (local) accumulate_volume(change,err,area*(sections_[i].stored_depth(next_[i].h)-
+            sections_[i].stored_depth(cells_[i].h)));
         if (src.supply.h>0.0) accumulate_volume(injected,correction,dt * src.supply.h * area);
         pumped += src.taken * area;
     }
@@ -697,7 +718,8 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
             port.rim_m3 = port.bed.holds_water() ? 0.0 : v;
             next.exchange_m3 += port.volume_m3;
         }
-    next.current_m3 = volume(next_, sections_, area);
+    if (local) accumulate_volume(next.current_m3,volume_roundoff_,change);
+    else {next.current_m3=volume(next_,sections_,area);volume_roundoff_=0.;}
     next.elapsed_s += dt;
     ++next.steps;
     if (!std::isfinite(next.residual_m3()) || !std::isfinite(next.elapsed_s)) {
@@ -706,6 +728,7 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
     }
     for (auto &m:meters_) {
         const int k=m.site;
+        if (local && !decoded_[k]) continue;
         m.east+=dt*stage_faces_[k].east;
         m.south+=dt*stage_faces_[k].south;
         m.supply+=area*(dt*forcing_[k].supply.h-forcing_[k].taken);
@@ -721,8 +744,13 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
         m.drag_z-=impulse*v;
         m.dissipation+=impulse*speed*speed*(1.+.5*drag);
     }
-    cells_.swap(next_);
-    discharges_.swap(stage_faces_);
+    if (local) for (int k:active_) {
+        cells_[k]=next_[k];
+        discharges_[k]=stage_faces_[k];
+    } else {
+        cells_.swap(next_);
+        discharges_.swap(stage_faces_);
+    }
     audit_ = next;
     return dt;
 } catch (const InvalidState &error) {

@@ -246,6 +246,7 @@ void transect(const Island &a,double x,double z,const TiledMacroWater &m,const D
     int crossings=0,wet_pairs=0;
     double prior_source_h=0,last_bed=0;
     int last_exterior=-1,changes=0,source_pairs=0,live_pairs=0;
+    double calibrated_error=0.;
     double source_jump=0,opening_jump=0,c2_jump=0,last_c2=0,pre_jump=0,end_jump=0;
     double cut_static=0,cut_pre=0,cut_live=0;
     bool continuous=true;
@@ -259,6 +260,9 @@ void transect(const Island &a,double x,double z,const TiledMacroWater &m,const D
         const auto &zone=tile->zones().at(tile->zone_at(section_x,pz));
         const double c2=std::max(0.,zone.storage.level(zone.initial_m3).stage_m-sf.ground_y);
         const int k=int((pz-g.north_m)/2)*256+int((section_x-g.west_m)/2);
+        const auto &terrain=m.cache().terrain();
+        const double calibrated=terrain.initial_depth(section_x,pz,f.bed()[k]);
+        calibrated_error=std::max(calibrated_error,std::abs(raw.start[k].h-calibrated));
         const auto row=std::lround((pz-basin.north)/basin.step);
         const auto col=std::lround((section_x-basin.west)/basin.step);
         const int outside=row>=0 && row<basin.rows && col>=0 && col<basin.cols ?
@@ -318,7 +322,7 @@ void transect(const Island &a,double x,double z,const TiledMacroWater &m,const D
     check(basin.step==16 && crossings>0 && mask_peak<raw_peak && changes>0 &&
           cut_pre<cut_static && cut_live<cut_static,"16 m 网格边和真实掩膜换侧处的瞬态与水位阶差减小");
     std::printf("C2 horizontal projection dH=%.12g natural opening dH=%.12g\n",c2_jump,opening_jump);
-    check(opening_jump==source_jump && opening_jump<c2_jump,"首窗恢复原生水面，消除水平投影的格间阶差");
+    check(calibrated_error==0. && opening_jump<c2_jump && source_jump<c2_jump,"逐柱恢复标定初场，原生与标定水面阶差均小于水平投影");
     check(source_pairs>0 && continuous && pre_jump<c2_jump && end_jump<c2_jump,
           "固定湿段全部相邻格有水，预热后和续跑后最大水位差均低于 C2 直启");
     std::fflush(stdout);
