@@ -254,6 +254,7 @@ void TiledMacroWater::Domain::prefetch(double dt) {
 }
 
 double TiledMacroWater::Domain::advance(double limit) {
+    time_model.restored_steady=false;
     auto invalid = [&]() {
         ++audit.nan_inf_events;
         throw std::domain_error("SWE: non-finite tiled state");
@@ -460,12 +461,12 @@ double TiledMacroWater::Domain::advance(double limit) {
     next.elapsed_s += dt;
     ++next.steps;
     if (!std::isfinite(next.residual_m3())) invalid();
-    clear_shapes();
     commit(dt,next,sums);
     advance_flight(dt);
+    expire_shapes();
     bool released=false;
-    for (size_t i=guards.size();i>0;--i) if (!needs_detail(*guards[i-1])) {
-        release_guard(i-1);
+    for (size_t i=guards.size();i>0;--i) if (guards[i-1]->settled(dt,audit.elapsed_s)) {
+        release_guard(i-1,true);
         released=true;
     }
     if (released) distribute_works();
@@ -765,7 +766,8 @@ std::optional<MacroReading> TiledMacroWater::read(double x,double z) const {
         throw std::runtime_error("SWE: stale terrain query");
     const auto bed = DamBedSampler(sampler,*domain_->works).sample_cell(dx*std::floor(x/dx)+dx/2,dx*std::floor(z/dx)+dx/2,dx);
     if (zone.shape) {
-        const auto q=zone.shape->at(ZoneDatum::index(it->second.tile->site_at(x,z)));
+        const auto q=zone.shape->at(ZoneDatum::index(it->second.tile->site_at(x,z)),
+                                    zone.volume,zone.velocity.vx(),zone.velocity.vz());
         return MacroReading{key,i,zone.bed->cell,bed.bed_y,bed.bed_y+q.h,q.h,q.h?q.hu/q.h:0.,q.h?q.hv/q.h:0.};
     }
     const double stage=zone.bed->stage(zone.level.stage_m,it->second.tile->site_at(x,z));

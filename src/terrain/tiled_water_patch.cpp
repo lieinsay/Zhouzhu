@@ -119,7 +119,7 @@ void TiledMacroWater::Domain::reconcile(double fine) {
 }
 
 // 逐细格按原生床面连通分区交回实际体积。临时坝只改变床高，不改变存水截面。
-void TiledMacroWater::Domain::return_water() {
+void TiledMacroWater::Domain::return_water(bool retain) {
     if (!patch) return;
     const auto &fine = *patch->solver;
     for (auto &[key,b] : blocks) {
@@ -143,7 +143,7 @@ void TiledMacroWater::Domain::return_water() {
         z->level = z->bed->storage.level(z->volume);
         seed(*z);
     }
-    preserve(*patch);
+    preserve(*patch,retain);
     interfaces.clear();
     lakes_dirty=true;
     reconcile(0.0);
@@ -161,18 +161,22 @@ void TiledMacroWater::sleep() {
 }
 
 void TiledMacroWater::activate(double west,double north) {
+    auto &d=*domain_;
+    // 在唤醒、换页和重建索引前读取离窗时刻的时间判据。几何误差只决定保留多少形貌。
+    const auto state=fold_report().state;
+    const bool settled=(state==sim::FoldState::Steady || state==sim::FoldState::Dormant ||
+                        d.time_model.restored_steady) && d.patch && !d.patch->forced(d.audit.elapsed_s);
     wake();
-    auto &d = *domain_;
     // 实岛从活跃窗和一圈共享面开始唤醒。外围未参与交换的分区仍按真实足迹接收 A0。
     d.invalidate_time(false);
     d.sparse = bool(d.cache.terrain().opening);
     for (auto k : footprint(west,north)) d.load(k);
-    d.activate(west,north);
+    d.activate(west,north,settled);
     d.unfold_mouths();
     d.distribute_works();
 }
 
-void TiledMacroWater::Domain::activate(double west,double north) {
+void TiledMacroWater::Domain::activate(double west,double north,bool settled) {
     auto p = std::make_unique<TiledPatch>();
     p->grid = Grid{n,n,dx,west,north};
     const auto &terrain = cache.terrain();
@@ -183,7 +187,7 @@ void TiledMacroWater::Domain::activate(double west,double north) {
     for (size_t i=guards.size();i>0;--i)
         if (!separated(*guards[i-1])) release_guard(i-1);
     auto previous=std::move(interfaces);
-    return_water();
+    return_water(settled);
     p->sites.resize(n*n);
     const DamBedSampler overlay(*terrain.bed,*works);
     p->solver = std::make_unique<Solver>(p->grid,works->dams.empty()?*terrain.bed:overlay);
@@ -191,7 +195,8 @@ void TiledMacroWater::Domain::activate(double west,double north) {
     expand(*p);
     if (patch) {
         memory.remember(*patch);
-        const bool protect=guards.size()<max_protected_windows && drains.empty() && needs_detail(*patch);
+        const bool protect=guards.size()<max_protected_windows && drains.empty() && !settled &&
+            (patch->forced(audit.elapsed_s) || needs_detail(*patch));
         if (protect && separated(*patch)) {
             transfer.refused=true;
             guards.push_back(std::move(patch));

@@ -65,6 +65,11 @@ public:
     // 仅供旧档源强校验与固定采样的精细参考轨，不限制运行时调度。
     static constexpr double max_batch_s = 0.125;
     WaterWorkForcing() = default;
+    bool active(double now) const {
+        for (const auto &e:entries_)
+            if (e.source.flow_at(now)!=0. || (e.source.enabled && e.source.flow_m3s!=0.)) return true;
+        return false;
+    }
     WaterWorkForcing(const WaterWorks &works, const Grid &g, const std::vector<uint8_t> &land);
     double step(Solver &solver, double time_s, double limit, const std::vector<Source> &natural,
                 JobPool *pool, double &artificial_in_m3, ExchangeBoundary *boundary = nullptr);

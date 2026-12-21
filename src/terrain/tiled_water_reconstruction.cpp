@@ -99,7 +99,7 @@ WindowTransfer TiledMacroWater::transfer() const {
 
 // 短时相继移窗可在同一物理时刻多次交接。零时长精确保留非零柱，
 // 不用与床面梯度可能不兼容的斜面去替换较低势能的波形。
-void TiledMacroWater::Domain::preserve(TiledPatch &p) {
+void TiledMacroWater::Domain::preserve(TiledPatch &p,bool retain) {
     const auto &s=*p.solver;
     for (auto *z:p.sites) if (z) z->shape.reset();
     for (int k=0;k<n*n;++k) {
@@ -109,9 +109,18 @@ void TiledMacroWater::Domain::preserve(TiledPatch &p) {
         if (!z.shape) {
             list_shape(z);
             z.shape=std::make_shared<FoldShape>();
+            if (retain) {
+                z.shape->volume=z.volume;
+                z.shape->vx=z.velocity.vx();
+                z.shape->vz=z.velocity.vz();
+            }
         }
         auto &shape=*z.shape;
         const auto &section=s.sections()[k];
+        if (retain && (section.bank_m>0 || !shape.sections.empty())) {
+            if (shape.sections.empty()) shape.sections.resize(shape.points.size());
+            shape.sections.push_back(section);
+        }
         const double v=area*section.stored_depth(q.h);
         const double upper=std::max(0.,q.h-section.bank_m);
         const double integral=.5*area*((section.hi-section.lo)*q.h*q.h+
@@ -120,14 +129,19 @@ void TiledMacroWater::Domain::preserve(TiledPatch &p) {
         const double kinetic=.5*v*(u*u+w*w);
         shape.kinetic+=kinetic;
         shape.energy+=kinetic+gravity*(v*(s.bed()[k].bed_y+q.h)-integral);
-        shape.exact_mean&=q.h==z.bed->stage(z.level.stage_m,k)-s.bed()[k].bed_y &&
+        // 静水沿用 stationary 的等势精度。舍入差若作为永久剖面随库存缩放，
+        // 会把同一湖泊的公共水头扭成斜面。真实动量和零时长瞬态仍逐位检查。
+        const double level=z.bed->stage(z.level.stage_m,k);
+        const double bed=s.bed()[k].bed_y;
+        const bool level_rest=retain && !q.hu && !q.hv && std::abs(bed+q.h-level)<=1.e-12;
+        shape.exact_mean&=(q.h==level-bed || level_rest) &&
             q.hu==q.h*z.velocity.vx() && q.hv==q.h*z.velocity.vz();
         shape.points.push_back({ZoneDatum::index(k),q});
     }
     // 平水静湖与断面等速流若可逐位表达，不常驻水柱副本。总动量给出动能的严格下界。
     for (int k=0;k<n*n;++k) if (!s.cells()[k].h) {
         auto *z=p.sites[k];
-        if (z && z->shape && z->bed->stage(z->level.stage_m,k)>s.bed()[k].bed_y)
+        if (z && z->shape && z->bed->stage(z->level.stage_m,k)>s.bed()[k].bed_y+(retain?1.e-12:0.))
             z->shape->exact_mean=false;
     }
     for (auto *z:p.sites) if (z && z->shape && z->shape->exact_mean) {
@@ -138,6 +152,21 @@ void TiledMacroWater::Domain::preserve(TiledPatch &p) {
             throw std::domain_error("SWE: inconsistent kinetic energy");
         z->shape.reset();
     }
+}
+
+// 零时长交接的水柱只存到下一步。已收敛的剖面随唯一库存投影，干涸或重新接管时作废。
+void TiledMacroWater::Domain::expire_shapes() {
+    size_t kept=0;
+    for (auto *z:shaped) {
+        auto &data=z->shape;
+        if (!data || !data->volume || !z->volume || z->detailed()) {
+            data.reset();
+            z->shape_listed=false;
+            continue;
+        }
+        shaped[kept++]=z;
+    }
+    shaped.resize(kept);
 }
 
 void TiledMacroWater::Domain::clear_shapes() {
@@ -165,9 +194,10 @@ bool TiledMacroWater::Domain::needs_detail(const TiledPatch &p) const {
     return false;
 }
 
-void TiledMacroWater::Domain::release_guard(size_t index) {
+void TiledMacroWater::Domain::release_guard(size_t index,bool settled) {
     auto &p=*guards.at(index);
-    preserve(p);
+    if (settled) memory.remember(p);
+    preserve(p,settled);
     for (auto *z:p.owners) z->guarded=nullptr;
     guards.erase(guards.begin()+index);
     lakes_dirty=true;
@@ -242,6 +272,16 @@ void TiledMacroWater::Domain::expand(TiledPatch &p) {
     };
     // 只读归属、湿面与床高。各分区独占其细格，输出顺序不影响库存求和。
     const auto project=[&](int origin,const Zone &q) {
+        if (q.shape) {
+            double v=0.,err=0.;
+            const double vx=q.velocity.vx(),vz=q.velocity.vz();
+            for (const auto &point:q.shape->points) {
+                const int site=origin+point.offset/ratio*n+point.offset%ratio;
+                water[site]=q.shape->projected(point,q.volume,vx,vz);
+                accumulate_volume(v,err,area*fine.sections_[site].stored_depth(water[site].h));
+            }
+            return std::abs(v-q.volume);
+        }
         Column columns[count];
         auto *end=columns;
         const auto *datum=q.bed->datum.get();
@@ -280,22 +320,8 @@ void TiledMacroWater::Domain::expand(TiledPatch &p) {
             const auto &q=block.zones[zone];
             if (q.volume<=0) continue;
             if (cached) ++transfer.cached_zones;
-            if (old<0 && q.shape) {
-                const auto start=std::chrono::steady_clock::now();
-                ++transfer.exact_zones;
-                if (!cached) ++transfer.slope_zones;
-                double v=0,err=0;
-                for (const auto &point:q.shape->points) {
-                    const int site=origin+point.offset/16*n+point.offset%16;
-                    water[site]=point.water;
-                    accumulate_volume(v,err,area*fine.sections_[site].stored_depth(point.water.h));
-                }
-                transfer.max_error_m3=std::max(transfer.max_error_m3,std::abs(v-q.volume));
-                if (!cached) transfer.slope_ms+=std::chrono::duration<double,std::milli>(
-                    std::chrono::steady_clock::now()-start).count();
-                continue;
-            }
-            if (old<0 && !natural(q)) {
+            if (old<0 && (q.shape || !natural(q))) {
+                if (q.shape) ++transfer.exact_zones;
                 if (!cached) ++transfer.slope_zones;
                 pending=true;
                 continue;
@@ -320,11 +346,12 @@ void TiledMacroWater::Domain::expand(TiledPatch &p) {
         if (pending) slopes[queued++]={origin,block.zones.data()+range.first,block.zones.data()+range.second,0.};
     }
     if (queued) {
+        // 同刻精确水柱与斜坡重建共用互不重叠的 32 m 作业，整批计时并逐区核对库存。
         const auto start=std::chrono::steady_clock::now();
         parallel_ranges(queued>24 ? &pool : nullptr,queued,[&](int begin,int end) {
             for (int k=begin;k<end;++k) {
                 auto &job=slopes[k];
-                for (auto *q=job.begin;q!=job.end;++q) if (q->volume>0 && !q->shape && !natural(*q))
+                for (auto *q=job.begin;q!=job.end;++q) if (q->volume>0 && (q->shape || !natural(*q)))
                     job.error=std::max(job.error,project(job.origin,*q));
             }
         });

@@ -66,7 +66,7 @@ std::vector<Transfer> migrate(const Block &old,const MacroTile &next,const DamBe
         if (from.volume==0) continue;
         const auto b=bed.sample_cell(x,z,dx);
         const double h=from.guarded ? from.guarded->solver->cells().at(from.guarded->index(x,z)).h :
-            from.shape ? from.shape->at(ZoneDatum::index(j*n+i)).h :
+            from.shape ? from.shape->at(ZoneDatum::index(j*n+i),from.volume,from.velocity.vx(),from.velocity.vz()).h :
             std::max(0.,from.bed->stage(from.level.stage_m,j*n+i)-b.bed_y);
         weight+=dx*dx*Section::at(b,x,z,dx).stored_depth(h);
     }
@@ -84,7 +84,7 @@ std::vector<Transfer> migrate(const Block &old,const MacroTile &next,const DamBe
                 const int site=-1-index;
                 const double x=g.west_m+dx*(site%n+.5),z=g.north_m+dx*(site/n+.5);
                 const auto q=from.guarded?from.guarded->solver->cells().at(from.guarded->index(x,z)):
-                    from.shape?from.shape->at(ZoneDatum::index(site)):State{};
+                    from.shape?from.shape->at(ZoneDatum::index(site),from.volume,from.velocity.vx(),from.velocity.vz()):State{};
                 if (amount>0) lost->push_back({x,z,bed.sample_cell(x,z,dx).bed_y,amount,
                     q.h>0?q.hu/q.h:from.velocity.vx(),q.h>0?q.hv/q.h:from.velocity.vz()});
             }

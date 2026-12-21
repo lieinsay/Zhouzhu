@@ -268,6 +268,131 @@ void flight(JobPool &pool,const Field &island) {
     std::printf("W5 flight real_peak=%zu emit=300 compressed=%zu new_drop=%.12g rel=%.12g\n",peak,compressed,fall,worst);
 }
 
+void transfer(const Field &island,const skyisle::island::LocalWaterForcing &weather,bool pulse) {
+    sim::FoldRegistry registry;
+    DynamicWaterRuntime rt(island.opening,island.input,weather,island.version,8,island.calendar);
+    rt.bind_fold_registry(&registry);
+    double residual=0.;
+    size_t alerts=0;
+    const auto audit=[&](DynamicWaterRuntime::Snapshot s) {
+        if (!s || !s->error.empty()) throw std::runtime_error(s?s->error:"missing transfer frame");
+        residual=std::max(residual,std::abs(s->island.residual_m3())/s->island.initial_m3);
+        const auto summary=registry.summarize(4);
+        if (!alerts && !summary.thrashing_alerts.empty()) {
+            const auto &path=summary.thrashing_alerts.front().scope_path;
+            std::printf("W5 transfer alert %s t=%.9g\n",path.c_str(),s->sim_time_s);
+            for (const auto &e:registry.events_since(0,512)) if (e.scope_path==path)
+                std::printf("  t=%.9g %s -> %s %s\n",e.sim_time_s,sim::fold_state_name(e.from_state),
+                    sim::fold_state_name(e.to_state),sim::fold_reason_name(e.reason));
+        }
+        alerts=std::max(alerts,summary.thrashing_alerts.size());
+        return s;
+    };
+    const auto advance=[&](double dt){return audit(rt.advance_sync_for_test(dt));};
+    constexpr double x=23207.,z=-34777.;
+    rt.set_center(x,z);
+    rt.set_target_rate(10.);
+    auto river=advance(10.);
+    check(river->fold_state==FoldState::Steady,"W5 移窗前主河已稳态");
+    uint64_t source=0;
+    if (pulse) {
+        source=rt.add_source({x,z,0.,8.,8.,120.,3.,.1},river);
+        river=advance(.4);
+        check(source && river->fold_state==FoldState::Unfolded && river->island.artificial_in_m3>0.,
+              "W5 主河脉冲真实入账并展开");
+    } else {
+        // 刻意留下后台超前帧，切窗必须按宿主已接收帧的稳态和库存交接。
+        advance(.1);
+    }
+    rt.set_target_rate(0.);
+    rt.set_center(45042.,-19488.,river);
+    auto lake=advance(0.);
+    const auto guards=lake->river_audit.guarded_zones;
+    const auto before=lake->macro.read(x,z).value();
+    const auto k=river->index_at(x,z);
+    if (k<0) throw std::runtime_error("missing river station");
+    check(lake->sim_time_s==river->sim_time_s && lake->window_id!=river->window_id &&
+          lake->transfer.refused==pulse && (guards>0)==pulse &&
+          before.depth_m==river->depth_m[k] && before.vx_m_s==river->vx_m_s[k] && before.vz_m_s==river->vz_m_s[k],
+          "W5 同刻移窗保留实柱，只有真实扰动进入保护区");
+    rt.set_target_rate(100.);
+    if (pulse) {
+        rt.request_advance_wall_dt(.005);
+        const auto start=Clock::now();
+        auto first=rt.poll_physics();
+        while (first && first->sim_time_s<=lake->sim_time_s && seconds(start)<10.) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            first=rt.poll_physics();
+        }
+        audit(first);
+        const auto dt=first->sim_time_s-lake->sim_time_s;
+        std::printf("W5 guard owners=%zu dt=%.8g pending=%.8g actual=%.8g\n",guards,dt,first->pending_s,first->actual_rate);
+        check(first->river_audit.guarded_zones==guards && first->fold_state==FoldState::Unfolded &&
+              dt>0 && dt<.5 && std::abs(first->pending_s+dt-.5)<1.e-9 && first->actual_rate<95. &&
+              first->island.artificial_in_m3>river->island.artificial_in_m3 &&
+              first->macro.read(x,z)->depth_m!=before.depth_m &&
+              registry.summarize(2).rate_bottleneck!=sim::RateBottleneckKind::None,
+              "W5 离窗脉冲继续精算，预算降速保留待解时长");
+        while (rt.poll_physics()->pending_s>1.e-8 && seconds(start)<15.)
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        auto last=advance(0.);
+        rt.set_target_rate(0.);
+        if (last->pending_s>1.e-8 || !rt.remove_source(source,last)) throw std::runtime_error("guard pulse timeout");
+        lake=advance(0.);
+        rt.set_target_rate(100.);
+        lake=advance(1.);
+        check(lake->river_audit.guarded_zones==guards && !lake->source_count,
+              "W5 停泵后仍保护传播中的余波");
+    }
+    const auto injected=lake->island.artificial_in_m3;
+    while ((lake->river_audit.guarded_zones || lake->fold_state!=FoldState::Steady) &&
+            lake->sim_time_s-river->sim_time_s<(pulse?200.:10.)) lake=advance(2.);
+    check(!lake->river_audit.guarded_zones && lake->fold_state==FoldState::Steady &&
+          lake->island.artificial_in_m3==injected,"W5 旧窗自动释放，深湖恢复稳态且无重复注水");
+    const auto start=Clock::now();
+    double sent=0.;
+    // 与同世界无头路径一样连续测满八秒，覆盖完整告警窗后再热返。
+    for (int i=1;i<=8*60;++i) {
+        std::this_thread::sleep_until(start+std::chrono::duration<double>(i/60.));
+        const double wall=seconds(start);
+        rt.request_advance_wall_dt(wall-sent);
+        sent=wall;
+        if (i%15==0) audit(rt.poll_physics());
+    }
+    const double wall=seconds(start);
+    const auto solved=audit(rt.poll_physics());
+    const auto rate=(solved->sim_time_s-lake->sim_time_s)/wall;
+    rt.set_target_rate(0.);
+    const auto shown=audit(rt.poll_snapshot());
+    rt.set_center(x,z,shown);
+    const auto back=advance(0.);
+    double dh=0.,dv=0.;
+    int wet=0;
+    for (int j=-16;j<=16;++j) for (int i=-16;i<=16;++i) {
+        const double px=x+2*i,pz=z+2*j;
+        const auto a=shown->macro.read(px,pz);
+        if (!a) continue;
+        const auto site=back->index_at(px,pz);
+        if (site<0) throw std::runtime_error("missing hot return site");
+        dh=std::max(dh,std::abs(a->depth_m-back->depth_m[site]));
+        if (a->depth_m>.02) {
+            ++wet;
+            dv=std::max(dv,std::hypot(a->vx_m_s-back->vx_m_s[site],a->vz_m_s-back->vz_m_s[site]));
+        }
+    }
+    std::printf("W5 transfer pulse=%d owners=%zu steady_s=%.8g actual=%.8g pending=%.8g alerts=%zu residual=%.12g hot=%d exact=%d wet=%d dh=%.9g dv=%.9g\n",
+        pulse,guards,lake->sim_time_s-river->sim_time_s,rate,solved->pending_s,alerts,residual,
+        back->transfer.cached_zones,back->transfer.exact_zones,wet,dh,dv);
+    std::fflush(stdout);
+    check(rate>=95. && rate<=100.1 && solved->fold_state==FoldState::Steady &&
+          solved->island.hydro_supply_m3>lake->island.hydro_supply_m3 && residual<1.e-10 && !alerts,
+          "W5 跨窗持续百倍速、全岛守恒且无乒乓");
+    check(back->sim_time_s==shown->sim_time_s && back->transfer.cached_zones && back->transfer.exact_zones &&
+          wet>0 && dh<1.e-10 && dv<1.e-10 && back->depth_m[k]!=river->depth_m[k],
+          "W5 热返交接继承当前库存、形貌和速度，不回放离窗旧水柱");
+    rt.stop();
+}
+
 void throughput(const Field &island) {
     const auto root=std::string(ZHOUZHU_SOURCE_DIR)+"/build/island-body-6068-hydro2/game/groups/6068/watershed/";
     GenConfig config;
@@ -275,6 +400,7 @@ void throughput(const Field &island) {
     if (!parse_gen_config(read_bytes(root+"config.tsv"),config,error)) throw std::runtime_error(error);
     const auto wx=read_bytes(root+"weather.bin");
     const auto weather=gen_export::read_watershed_weather(reinterpret_cast<const uint8_t*>(wx.data()),wx.size(),6068,config);
+    for (bool pulse:{false,true}) transfer(island,weather,pulse);
     struct Render final : WaterRenderPayload {uint64_t revision;};
     for (double target:{10.,100.}) {
         std::atomic<int> builds{0};

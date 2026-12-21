@@ -36,13 +36,28 @@ inline void return_column(double &volume,double &roundoff,Motion &motion,double 
 // 只在投影不能表达原水柱时携带子格矩。分区体积始终是唯一库存。
 struct FoldShape {
     struct Point { int offset; State water; };
+    // 已收敛的非均匀剖面只保存分布，库存和平均速度始终取自当前 L0 分区。
+    double volume=0.,vx=0.,vz=0.;
+    std::vector<Section> sections; // 有亚格槽肩时才需要逐柱截面
     std::vector<Point> points;
     double energy=0, kinetic=0;
     bool exact_mean=true;
-    State at(int offset) const {
+    // 逐柱按当前库存还原，快照共用不可变剖面，避免每步改写全部离窗水柱。
+    State projected(const Point &p,double current,double u,double w) const {
+        const auto &a=p.water;
+        if (!volume || (volume==current && vx==u && vz==w)) return a;
+        const double ratio=current/volume;
+        double h=a.h*ratio;
+        if (!sections.empty()) {
+            const auto &section=sections[&p-points.data()];
+            h=section.depth(section.stored_depth(a.h)*ratio);
+        }
+        return {h,h*(a.hu/a.h+(u-vx)),h*(a.hv/a.h+(w-vz))};
+    }
+    State at(int offset,double current,double u,double w) const {
         auto it=std::lower_bound(points.begin(),points.end(),offset,
             [](const auto &p,int k){return p.offset<k;});
-        return it!=points.end() && it->offset==offset ? it->water : State{};
+        return it!=points.end() && it->offset==offset ? projected(*it,current,u,w) : State{};
     }
 };
 
@@ -127,6 +142,13 @@ struct WindowStencil {
 
 struct TiledPatch {
     TiledMacroWater::Gauge gauge;
+    struct Departure {
+        std::vector<State> previous;
+        sim::GuardBound residual{1.,.8,-1.,-.8,3.};
+        double quiet_s=0.;
+    } departure;
+    bool forced(double now) const;
+    bool settled(double dt,double now);
     // 平湖证书只在换床、换窗、端口变化或收到撞击时失效。
     bool level_checked=false,still=false;
     double plane=0;
@@ -191,11 +213,12 @@ struct TiledMacroWater::Domain {
     tiled::WindowStencil memory;
     // 两个离窗求解区的硬预算，容纳相邻两次不同方向的瞬移。
     std::vector<std::unique_ptr<TiledPatch>> guards;
-    void release_guard(size_t index);
+    void release_guard(size_t index,bool settled=false);
     void release_guards();
     void restore_guard(Grid grid,const std::vector<State> &water);
     void restrict_guard(TiledPatch &p);
-    void preserve(TiledPatch &p);
+    void preserve(TiledPatch &p,bool retain=false);
+    void expire_shapes();
     bool needs_detail(const TiledPatch &p) const;
     void bind_edges(TiledPatch &p,std::vector<TileInterface> &edges,bool retained);
     void clear_shapes();
@@ -225,8 +248,8 @@ struct TiledMacroWater::Domain {
     void reset_links(const std::vector<TileKey> &keys);
     void assign_sites(TiledPatch &p);
     void bind(bool sites_ready=false);
-    void return_water();
-    void activate(double west,double north);
+    void return_water(bool retain=false);
+    void activate(double west,double north,bool settled);
     void seed(Zone &z);
     void reconcile(double fine);
     double horizon;
@@ -265,7 +288,7 @@ struct TiledMacroWater::Domain {
     struct TimeModel {
         FoldReport report;
         sim::GuardBound error{1.,.8,-1.,-.8,3.};
-        bool local=false,remeasure=false;
+        bool local=false,remeasure=false,restored_steady=false,refresh_macro=false;
         double drain_area=0.,drain_head=0.;
         double observed=0,anchor=0,elapsed=0;
         std::vector<double> outer_stage;
@@ -275,14 +298,17 @@ struct TiledMacroWater::Domain {
         std::vector<State> previous;
         std::vector<double> discharge;
         struct Node {
+            double base_out=0,response=0,scale=1.;
             double initial=0,held=0,out=0,area=0,crest=sim::GuardSet::never;
             double volume=0,delta=0,in=0,send=0,supply=0,pump=0;
             int low=-1;
+            bool remote=false;
         };
         std::vector<Node> nodes;
         struct Edge {size_t face; double q;};
         std::vector<Edge> edges;
-        std::vector<int> wet;
+        struct Wet {int site; size_t node;};
+        std::vector<Wet> wet;
     } time_model;
     std::map<double,WaterWorks> controls;
     std::optional<PeriodicPort> periodic;

@@ -177,6 +177,59 @@ bool TiledMacroWater::Domain::fold_candidate() const {
     return true;
 }
 
+namespace {
+struct TemporalChange {
+    double dh=0.,dq=0.,volume=0.,flow=0.,peak=0.;
+    size_t wet=0;
+    void sample(const std::vector<State> &now,const std::vector<State> &before) {
+        for (size_t k=0;k<now.size();++k) {
+            const auto &a=now[k],&b=before[k];
+            const double change=std::abs(a.hu-b.hu)+std::abs(a.hv-b.hv);
+            dh=std::max(dh,std::abs(a.h-b.h));
+            volume+=a.h;
+            wet+=a.h>0.;
+            flow+=std::abs(a.hu)+std::abs(a.hv);
+            dq+=change;
+            peak=std::max(peak,change);
+        }
+    }
+    double head_rate(double dt) const {return dh/dt;}
+    double flux_rate(double dt) const {return dq/(std::max({1.,flow,.01*volume})*dt);}
+    double residual(double dt) const {return std::max(head_rate(dt)/.05,flux_rate(dt)/.15);}
+};
+}
+
+bool TiledPatch::forced(double now) const {
+    if (forcing.active(now) || sources.size()>natural_count || !solver->drain_shafts().empty()) return true;
+    return works && !works->dams.empty() && std::any_of(solver->bed().begin(),solver->bed().end(),
+        [](const auto &b){return b.dam;});
+}
+
+bool TiledPatch::settled(double dt,double now) {
+    auto &a=departure;
+    const auto &cells=solver->cells();
+    // 每个保护窗独立观测。局部动量峰值另作上界，不能让大面积静水掩盖小范围脉冲。
+    const bool active=forced(now);
+    if (active || a.previous.empty()) {
+        a.residual.update(1.,0.);
+        a.quiet_s=0.;
+        if (active) a.previous.clear();
+        else a.previous=cells;
+        return false;
+    }
+    TemporalChange change;
+    change.sample(cells,a.previous);
+    a.previous=cells;
+    const double error=std::max(change.residual(dt),change.peak/(.15*dt));
+    a.residual.update(error,dt);
+    a.quiet_s=error<.8?a.quiet_s+dt:0.;
+    // 分区的缓慢回波可能在短观测窗内近似静止。留出重力波往返一格的时间，
+    // 水膜以下按湿干容差封顶，干窗仅需常规观测和冷却。
+    const double h=change.wet?change.volume/change.wet:0.;
+    const double travel=h>0.?2.*cell_m/std::sqrt(gravity*std::max(.02,h)):0.;
+    return a.quiet_s>=std::max(.5,travel) && a.residual.can_refold();
+}
+
 void TiledMacroWater::Domain::observe(double dt) {
     auto &m=time_model;
     if (!fold_candidate()) {
@@ -195,7 +248,7 @@ void TiledMacroWater::Domain::observe(double dt) {
         return;
     }
     r.tripped=false;
-    double dh=0.,dq=0.,volume=0.,flow=0.;
+    TemporalChange change;
     const bool initial=m.discharge.size()!=faces.size() || (patch && m.previous.empty()) ||
         (!patch && m.previous.size()!=active.size());
     m.discharge.resize(faces.size());
@@ -203,20 +256,14 @@ void TiledMacroWater::Domain::observe(double dt) {
         const auto &f=faces[i];
         if (!f.listed && !(f.a && f.a->fine) && !(f.b && f.b->fine)) continue;
         if (!patch || (f.a && f.a->fine) || (f.b && f.b->fine)) {
-            if (!initial) dq+=std::abs(f.q-m.discharge[i]);
-            flow+=std::abs(f.q);
+            if (!initial) change.dq+=std::abs(f.q-m.discharge[i]);
+            change.flow+=std::abs(f.q);
         }
         m.discharge[i]=f.q;
     }
     if (patch) {
         const auto &v=patch->solver->cells();
-        if (!initial) for (size_t i=0;i<v.size();++i) {
-            const auto &p=v[i],&q=m.previous[i];
-            dh=std::max(dh,std::abs(p.h-q.h));
-            volume+=p.h;
-            flow+=std::abs(p.hu)+std::abs(p.hv);
-            dq+=std::abs(p.hu-q.hu)+std::abs(p.hv-q.hv);
-        }
+        if (!initial) change.sample(v,m.previous);
         m.previous=v;
     }
     if (!patch) {
@@ -224,17 +271,17 @@ void TiledMacroWater::Domain::observe(double dt) {
         for (size_t i=0;i<active.size();++i) {
             const auto &z=*active[i];
             if (!initial && z.opened && z.volume>0.)
-                dh=std::max(dh,std::abs(m.previous[i].h-z.level.stage_m));
+                change.dh=std::max(change.dh,std::abs(m.previous[i].h-z.level.stage_m));
             m.previous[i].h=z.level.stage_m;
-            volume+=z.volume/(dx*dx);
+            change.volume+=z.volume/(dx*dx);
         }
     }
     if (initial) {m.observed=0;return;}
     // 以湿水柱体积约束静水附近的速度残差，避免用接近零的净通量作分母。
     const double interval=std::max(.01,dt);
-    r.stage_error=dh/interval;
-    r.flux_error=dq/(std::max({1.,flow,.01*volume})*interval);
-    const double residual=std::max(r.stage_error/.05,r.flux_error/.15);
+    r.stage_error=change.head_rate(interval);
+    r.flux_error=change.flux_rate(interval);
+    const double residual=change.residual(interval);
     m.error.update(residual,dt);
     r.cooldown=m.error.cooldown_s;
     r.margin=1.-residual;
@@ -244,17 +291,52 @@ void TiledMacroWater::Domain::observe(double dt) {
 
 void TiledMacroWater::Domain::compile_routes() {
     auto &m=time_model;
-    m.anchor=audit.elapsed_s;
+    // 宏观分区撞线后，L0 用完整动量步重新测流。未越界的 L1 仍拥有原承载剖面、
+    // 端口参考水头和产流面积，不能因远处重编而重置其误差基准。
+    const bool refresh=m.refresh_macro && m.nodes.size()==active.size() && m.discharge.size()==faces.size();
+    if (m.refresh_macro) {
+        if (!refresh) {
+            const auto report=m.report;
+            m={};
+            m.report=report;
+        }
+        m.discharge.resize(faces.size());
+        for (size_t i=0;i<faces.size();++i) m.discharge[i]=faces[i].q;
+        m.edges.clear();
+        m.local=m.refresh_macro=false;
+    }
+    if (!refresh) m.anchor=audit.elapsed_s;
+    // 只把与当前精细窗没有已加载连通路径的地块划为远域。连接一旦扩展便重新分组。
+    std::set<TileKey> connected;
+    std::vector<TileKey> queue;
+    if (patch && !refresh) {
+        for (const auto &[key,b]:blocks) if (b.owned_by_fine.any()) {
+            connected.insert(key);
+            queue.push_back(key);
+        }
+        for (size_t i=0;i<queue.size();++i) for (auto side:sides) {
+            const auto key=neighbor(queue[i],side);
+            if (blocks.count(key) && connected.insert(key).second) queue.push_back(key);
+        }
+    }
     m.nodes.resize(active.size());
     for (size_t i=0;i<active.size();++i) {
         auto &z=*active[i];
         z.fold_index=i;
         auto &node=m.nodes[i];
+        if (!refresh) node.remote=patch && works->sources.empty() && !connected.count(z.key);
+        if (refresh && z.fine) {
+            node.held=sim::GuardSet::never;
+            node.out=0.;
+            continue;
+        }
+        node.crest=sim::GuardSet::never;
+        node.out=0.;
         node.initial=z.volume;
         node.area=z.fine?0.:z.level.surface_m2;
         node.held=sim::GuardSet::never;
     }
-    if (patch) {
+    if (patch && !refresh) {
         const auto &solver=*patch->solver;
         for (int k=0;k<n*n;++k) if (const auto *z=patch->sites[k]) {
             auto &node=m.nodes[z->fold_index];
@@ -264,7 +346,7 @@ void TiledMacroWater::Domain::compile_routes() {
             const auto v=dx*dx*solver.sections()[k].stored_depth(h);
             node.initial+=v;
             node.area+=v/h;
-            m.wet.push_back(k);
+            m.wet.push_back({k,z->fold_index});
         }
     }
     // 只编译本观测窗实际接受的流向。未过水的门槛保留为场哨兵，不从坡度猜流量。
@@ -275,6 +357,7 @@ void TiledMacroWater::Domain::compile_routes() {
             auto &node=m.nodes[z->fold_index];
             if (f.a && f.b && !f.bank.side && (z->fine || f.q!=0)) continue;
             if (z->fine) {
+                if (refresh) continue;
                 // L1 仍持有不等水头的逐柱形貌。必须用临槛实柱的储水截面反解首次过槛，
                 // 不能拿 L0 的等水头库容阈值去比较整片 L1 库存。
                 for (const auto &band:f.link->profile.bands()) {
@@ -303,13 +386,14 @@ void TiledMacroWater::Domain::compile_routes() {
         node.out+=std::abs(f.q);
         m.edges.push_back({i,f.q});
     }
-    for (auto &node:m.nodes) {
-        node.volume=node.initial;
+    for (size_t i=0;i<m.nodes.size();++i) {
+        auto &node=m.nodes[i];
+        if (!refresh || !active[i]->fine) node.volume=node.initial;
         node.held=node.out?std::min(node.held,node.initial):0.;
     }
     // 有明显沿程动量时仅折叠局地水柱，外部 Saint-Venant 仍解完整动量方程。
     // 静湖与离岛样板则可直接在联合的库容图上推进。
-    if (patch) {
+    if (patch && !refresh) {
         double momentum=0.,volume=0.;
         for (const auto &a:patch->solver->cells()) {
             momentum+=std::abs(a.hu)+std::abs(a.hv);
@@ -337,7 +421,7 @@ void TiledMacroWater::Domain::compile_routes() {
     }
     m.report.state=FoldState::Steady;
     m.report.margin=1.;
-    m.elapsed=0.;
+    if (!refresh) m.elapsed=0.;
     m.previous.clear();
 }
 
@@ -389,6 +473,8 @@ double TiledMacroWater::Domain::jump(double seconds,bool away) {
     double dt=g.span(seconds);
     if (!(dt>0 && t+dt>t)) {invalidate_time();return 0.;}
     double hydro=0.,fine_supply=0.,in=0.,pump=0.,fine_in=0.,fine_pump=0.;
+    bool macro_event=false;
+    double fraction_used=0.;
     double error=0.;
     // 试算只写临时体积和面意图。降雨和非线性退水改变撞线时间时，
     // 对同一帧重新做区间积分，直到找出第一条触发的哨兵再统一提交。
@@ -431,11 +517,13 @@ double TiledMacroWater::Domain::jump(double seconds,bool away) {
         for (int pass=0;pass<3;++pass) {
             for (auto &v:m.nodes) if (v.out>0.) {
                 const double mobile=std::max(0.,v.volume-v.held);
-                const double k=v.out/std::max(1.e-12,v.initial-v.held);
-                const double decay=-std::expm1(-k*dt);
-                const double at=k*dt;
-                const double weight=at<1.e-6?at*(.5-at/6.):1.-decay/at;
-                const double request=mobile*decay+v.in*weight;
+                if (!pass) {
+                    const double at=dt*v.out/std::max(1.e-12,v.initial-v.held);
+                    const double decay=-std::expm1(-at);
+                    v.response=at<1.e-6?at*(.5-at/6.):1.-decay/at;
+                    v.base_out=mobile*decay;
+                }
+                const double request=v.base_out+v.in*v.response;
                 v.send=std::clamp(request,0.,std::max(0.,mobile+v.delta))/v.out;
                 v.in=v.delta;
             }
@@ -450,27 +538,87 @@ double TiledMacroWater::Domain::jump(double seconds,bool away) {
             auto &f=faces[e.face];
             auto &a=m.nodes[f.a->fold_index],&b=m.nodes[f.b->fold_index];
             f.trial=e.q*(e.q>0?a.send:b.send);
+            // 远端小湖口的过水面积可能只占一柱。按隐式局部惯性方程扣除本次
+            // 交换引起的反压，限于已仲裁的出水量，反向流由下一次动量步重测。
+            if (a.remote && (f.a->basin>=0 || f.b->basin>=0) &&
+                    a.area>0 && b.area>0 && f.p.area_m2>0.) {
+                const double k=dt*dt*gravity*f.p.area_m2/f.link->distance_m;
+                const double dh=f.a->level.stage_m-f.b->level.stage_m+a.delta/a.area-b.delta/b.area;
+                const double amount=(f.trial+k*dh)/(1.+k*(1./a.area+1./b.area));
+                f.trial=std::clamp(amount,std::min(0.,f.trial),std::max(0.,f.trial));
+            }
             a.delta-=f.trial;
             b.delta+=f.trial;
         }
-        for (const auto &v:m.nodes) {
-            const double final=v.volume+v.delta;
-            if (!std::isfinite(final) || final<-1.e-10) return false;
-            if (v.volume<v.crest && final>v.crest) return false;
-            if (v.area>0 && (!away || v.out>0.))
-                error=std::max(error,std::abs(final-v.initial)/v.area);
+        // 远端狭小河段不能将上一刻的断面流量外推至两侧水头反复倒置。
+        // 先算完所有端口净交换，再按浅水特征导纳 B c / 2 隐式校正新增的水头差。
+        // 均匀过流的净水头增量为零。仅收回已批准的面通量，不追加出流或改变方向。
+        for (const auto &e:m.edges) {
+            auto &f=faces[e.face];
+            if (!f.dynamic || !f.trial) continue;
+            auto &a=m.nodes[f.a->fold_index],&b=m.nodes[f.b->fold_index];
+            if (!a.remote || !a.area || !b.area) continue;
+            const double k=.5*dt*f.p.width_m*f.flux.wave;
+            const double dh=a.delta/a.area-b.delta/b.area;
+            const double adjust=std::clamp(k*dh/(1.+k*(1./a.area+1./b.area)),
+                std::min(0.,-f.trial),std::max(0.,-f.trial));
+            f.trial+=adjust;
+            a.delta-=adjust;
+            b.delta+=adjust;
         }
-        return error<=.05;
+        fraction_used=0.;
+        bool macro=false;
+        for (size_t i=0;i<m.nodes.size();++i) {
+            const auto &v=m.nodes[i];
+            const double final=v.volume+v.delta;
+            if (!std::isfinite(final) || final<-1.e-10) {
+                fraction_used=sim::GuardSet::never;
+                macro_event=false;
+                return false;
+            }
+            double room=sim::GuardSet::never;
+            if (v.volume<v.crest && v.delta>0.) room=v.crest-v.volume;
+            if (v.area>0 && (!away || v.out>0.)) {
+                error=std::max(error,std::abs(final-v.initial)/v.area);
+                room=std::min(room,.05*v.area+std::copysign(1.,v.delta)*(v.initial-v.volume));
+            }
+            const double used=room>0.?std::abs(v.delta)/room:sim::GuardSet::never;
+            if (used>fraction_used) {
+                fraction_used=used;
+                // 包括湖岸所在页的 L0。下一步全部宏观面按 CFL 重测，L1 继续由
+                // local_step 检查实际接触面的水头、湿槛和逐区误差，越界则立即展开。
+                macro=patch && !active[i]->fine && works->sources.empty();
+            }
+        }
+        if (fraction_used>1.) macro_event=macro;
+        return fraction_used<=1.;
     };
     bool reached=false;
     if (!predict()) {
-        double lo=0.,hi=dt;
+        // 取实际最紧守卫的余量比例做保区间割线求根。始终提交安全侧的试算，
+        // 强非线性、控线更换或舍入停滞时退回二分。
+        double lo=0.,hi=dt,low_use=0.,high_use=fraction_used;
         for (int iter=0;iter<52 && hi-lo>1.e-9;++iter) {
-            dt=lo+(hi-lo)*.5;
-            if (predict()) lo=dt; else hi=dt;
+            // 宏观分区由下一次 CFL 步直接接管，可以在界内提前交接，无需追到最后一位。
+            const double ratio=((macro_event?.98:1.)-low_use)/(high_use-low_use);
+            dt=lo+(hi-lo)*ratio;
+            if (!(dt>lo && dt<hi) || iter>=8) dt=lo+(hi-lo)*.5;
+            if (predict()) {
+                lo=dt;
+                low_use=fraction_used;
+                if (macro_event || 1.-low_use<1.e-10) break;
+            } else {
+                hi=dt;
+                high_use=fraction_used;
+            }
         }
+        const bool accepted=dt==lo;
         dt=lo;
-        if (!(t+dt>t) || !predict()) {invalidate_time();return 0.;}
+        if (!(t+dt>t) || (!accepted && !predict())) {
+            if (macro_event) m.local=m.refresh_macro=true;
+            else invalidate_time();
+            return 0.;
+        }
         reached=true;
     }
     r.margin=1.-error/.05;
@@ -491,6 +639,8 @@ double TiledMacroWater::Domain::jump(double seconds,bool away) {
         }
         accumulate_volume(macro,roundoff,z->volume);
     }
+    // 只对本次实际参与交割的共享面记回流。已经干涸或未编入路由的面不能沿用旧流量。
+    for (const auto &edge:interfaces) faces[edge.exchange.link].q=0.;
     for (const auto &e:m.edges) {
         auto &f=faces[e.face];
         f.q=f.trial/dt;
@@ -527,11 +677,13 @@ double TiledMacroWater::Domain::jump(double seconds,bool away) {
     audit.current_m3=fine+macro;
     audit.elapsed_s+=dt;
     ++audit.steps;
-    clear_shapes();
+    expire_shapes();
     advance_flight(dt);
     ++r.jumps;
     m.elapsed+=dt;
-    if (reached || dt>=g.span(sim::GuardSet::never)) {
+    if (reached && macro_event) {
+        m.local=m.refresh_macro=true;
+    } else if (reached || dt>=g.span(sim::GuardSet::never)) {
         // 无连通面的封闭库对输入线性响应，日界只更换 ZHY1 的快慢库积分区间。
         // 有水头反馈的域及外部控制变化必须撤销原通量模型。
         const bool day_only=!reached && m.edges.empty() && !patch && (controls.empty() || audit.elapsed_s<controls.begin()->first) &&
@@ -552,24 +704,32 @@ double TiledMacroWater::Domain::apply_columns() {
     auto &m=time_model;
     double roundoff=0.,fine=0.;
     auto &s=*patch->solver;
-    for (int k:m.wet) {
-        auto &w=s.cells_[k];
-        const auto &v=m.nodes[patch->sites[k]->fold_index];
-        if (!v.delta || !v.volume) continue;
-        const auto &section=s.sections_[k];
-        const double ratio=std::max(0.,1.+v.delta/v.volume);
-        const double h=section.depth(section.stored_depth(w.h)*ratio);
-        const double scale=w.h>0?h/w.h:0.;
-        w={h,w.hu*scale,w.hv*scale};
+    for (auto index:m.inside) {
+        auto &v=m.nodes[index];
+        v.scale=v.volume?std::max(0.,1.+v.delta/v.volume):1.;
     }
-    roundoff=0.;
+    size_t kept=0;
+    for (auto point:m.wet) {
+        const double ratio=m.nodes[point.node].scale;
+        if (ratio!=1.) {
+            auto &w=s.cells_[point.site];
+            const auto &section=s.sections_[point.site];
+            const double h=section.bank_m?section.depth(section.stored_depth(w.h)*ratio):w.h*ratio;
+            const double scale=section.bank_m?h/w.h:ratio;
+            w={h,w.hu*scale,w.hv*scale};
+            if (!h) continue;
+        }
+        if (m.wet[kept].site!=point.site) m.wet[kept]=point;
+        ++kept;
+    }
+    m.wet.resize(kept);
     for (auto index:m.inside) {
         auto &v=m.nodes[index];
         const double amount=std::max(0.,v.volume+v.delta);
         if (!v.volume && amount>0) {
             if (v.low<0) throw std::logic_error("missing fold receiver");
             s.cells_[v.low]={s.sections_[v.low].depth(amount/(dx*dx))};
-            m.wet.push_back(v.low);
+            m.wet.push_back({v.low,index});
         }
         v.volume=amount;
         accumulate_volume(fine,roundoff,amount);
@@ -799,6 +959,8 @@ MacroStep TiledMacroWater::advance_time(double requested,bool away) {
             for (const auto &f:d.faces) m.discharge.push_back(f.q);
             d.compile_routes();
         }
+    } else if (result.dt>0 && m.refresh_macro) {
+        d.compile_routes();
     } else if (result.dt>0 && !result.dormant && !m.local && !d.measure_orifice(result.dt)) d.observe(result.dt);
     m.report.transition_ms=scan_ms+std::chrono::duration<double,std::milli>(Clock::now()-after).count();
     return result;
@@ -885,7 +1047,7 @@ bool TiledMacroWater::Domain::local_step(double dt,MacroBudget &next,Totals &sum
     if (error>.05) {
         return reject();
     }
-    if (error>=.01 || audit.elapsed_s-m.anchor>=10.) {
+    if (error>=.01 || (!m.refresh_macro && audit.elapsed_s-m.anchor>=10.)) {
         m.previous=patch->solver->cells();
         m.remeasure=true;
         return false;

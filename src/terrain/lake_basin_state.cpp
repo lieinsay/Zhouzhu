@@ -43,8 +43,24 @@ void TiledMacroWater::Domain::group_lakes() {
         }
         if (const auto it=history.find(lake.buffer.key);it!=history.end()) {
             const auto &old=*it->second;
-            if (lake.members==old.members && lake.disturbed==old.disturbed) {
-                lake.buffer=old.buffer;
+            // 未演化的相邻页若本就与旧湖等水头，接管初始库存不构成入流脉冲。
+            // 把增量同时计入观测基准，下一次 settle 仍以真实水头、流量残差判定。
+            auto reference=old.buffer;
+            const auto extension=[&]() {
+                if (lake.disturbed || old.disturbed || !reference.surface ||
+                        lake.members.size()<=old.members.size()) return false;
+                std::set<const Zone *> pending(old.members.begin(),old.members.end());
+                for (const auto *q:lake.members) if (!pending.erase(q)) {
+                    if (q->evolved || q->volume!=q->bed->initial_m3 ||
+                            std::abs(q->level.stage_m-reference.stage)>.02 ||
+                            q->velocity.vx() || q->velocity.vz()) return false;
+                    reference.volume+=q->volume;
+                    reference.surface+=q->level.surface_m2;
+                }
+                return pending.empty();
+            };
+            if ((lake.members==old.members && lake.disturbed==old.disturbed) || extension()) {
+                lake.buffer=reference;
                 lake.stable_s=old.stable_s;
                 lake.residual=old.residual;
                 lake.idle_s=old.idle_s;
@@ -124,7 +140,7 @@ RiverAudit TiledMacroWater::river_audit() const {
     using sim::FoldState;
     const auto &d=*domain_;
     const auto &model=d.time_model;
-    const bool joined=!model.local && model.report.state==FoldState::Steady;
+    const bool joined=(!model.local || model.refresh_macro) && model.report.state==FoldState::Steady;
     std::map<int,WaterUnit> reaches;
     for (const auto &[key,b]:d.blocks) {
         const auto id=(uint64_t(uint32_t(key.tx))<<32)|uint32_t(key.tz);

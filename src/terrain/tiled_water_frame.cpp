@@ -47,7 +47,7 @@ struct MacroFrame::State {
     double hydro = 0.0, artificial = 0.0, roundoff = 0.0;
     std::vector<swe::State> cells;
     std::vector<DynamicBedSample> reference_bed;
-    bool dormant=false;
+    bool dormant=false,settled=false;
     bool passive=false;
     uint64_t wakes=0;
     std::vector<Solver::Discharge> fine_discharge;
@@ -85,7 +85,7 @@ std::optional<MacroReading> MacroFrame::render_sample(double x,double z,double &
     }
     if (guarded || q.shape) {
         // 逐点查询保留受保护的真实柱。低频地图仍按该分区同刻等库容水面栅格化。
-        const auto a=guarded?*guarded:q.shape->at(ZoneDatum::index(site));
+        const auto a=guarded?*guarded:q.shape->at(ZoneDatum::index(site),q.volume,q.vx,q.vz);
         return MacroReading{key,i,zone.cell,cached_bed,cached_bed+a.h,a.h,a.h?a.hu/a.h:0.,a.h?a.hv/a.h:0.,
                             q.stage,weight,delta};
     }
@@ -203,7 +203,7 @@ size_t MacroFrame::resident_bytes() const {
     for (const auto &d:s.shafts) total+=bytes(d.wet_rim)+bytes(d.polygon);
     for (const auto &item:s.pages) {
         total+=sizeof(item)+bytes(item.second.zones)+item.second.tile->resident_bytes();
-        for (const auto &z:item.second.zones) if (z.shape) total+=sizeof(FoldShape)+bytes(z.shape->points);
+        for (const auto &z:item.second.zones) if (z.shape) total+=sizeof(FoldShape)+bytes(z.shape->points)+bytes(z.shape->sections);
     }
     for (const auto &[id,c]:s.conduits.active)
         total+=sizeof(c)+bytes(c.volumes)+bytes(c.portals)+bytes(*c.path);
@@ -221,6 +221,9 @@ MacroFrame TiledMacroWater::capture_frame(bool include_bed) const {
     s->overlay=std::make_shared<DamBedSampler>(*s->bed,*d.works);
     s->sparse=d.sparse;
     s->dormant=d.dormant;
+    // 宿主切窗可能驳回后台超前帧。只传本接受时刻的结论，不复制可变通量模型。
+    const auto state=fold_report().state;
+    s->settled=d.time_model.restored_steady || state==sim::FoldState::Steady || state==sim::FoldState::Dormant;
     s->passive=d.passive;
     s->wakes=d.wakes;
     s->grid=d.last_grid;
@@ -314,6 +317,7 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
         return d.cache.find(entry.first)!=entry.second.tile.get();
     });
     d.invalidate_time(false);
+    d.time_model.restored_steady=s.settled;
     d.guards.clear();
     d.clear_shapes();
     d.lakes.clear();
@@ -467,7 +471,8 @@ DynamicWaterState MacroFrame::export_state(const WaterIdentity &id,bool follow) 
                 const int c=p.tile->zones()[i].cell;
                 const int base=(c/16*n+c%16)*16;
                 for (const auto &pt:q.shape->points)
-                    out.detail.push_back({page_id,uint32_t(base+pt.offset/16*n+pt.offset%16),pt.water});
+                    out.detail.push_back({page_id,uint32_t(base+pt.offset/16*n+pt.offset%16),
+                                          q.shape->projected(pt,q.volume,q.vx,q.vz)});
             }
             const Sum empty{};
             const auto &sum=q.fine?returned[&q]:empty;
