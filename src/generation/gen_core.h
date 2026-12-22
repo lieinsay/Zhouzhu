@@ -57,19 +57,20 @@ private:
     std::atomic<bool> cancelled_flag{ false };
 };
 
-// 一个世界的行星层：①–⑨（⑧ 跳过：游戏只要人口与邦）+ 第三层要的 PlanetView。算一回、之后只读，几件活可以同时读
+// 一个世界的行星层：默认仅算纯自然 ①–④（p_include_legacy_society = true 时仅用于历史归档对拍补算 ⑤–⑨）+ PlanetView。
 struct PlanetState {
     GenConfig config;
     uint64_t seed = 0;
+    bool legacy_society = false;
     std::string run; // 生成器 run 目录的名字：seed<N>（岛群包 world.json 的 source.run 照写）
     skyisle::planet::World world;
     skyisle::planet::Society society;
     skyisle::island::PlanetView view;
     double seconds = 0.0; // 算行星层用了多久
 };
-// 进程里按（配置的 SHA-1、种子）缓存最近的两份；同一份同时要的等先来的那个算完
-std::shared_ptr<const PlanetState> planet_state(const GenConfig &p_config, uint64_t p_seed);
-bool has_planet_state(const GenConfig &p_config, uint64_t p_seed);
+// 进程里按（配置的 SHA-1、种子、是否含旧政治层）缓存最近的两份；同一份同时要的等先来的那个算完
+std::shared_ptr<const PlanetState> planet_state(const GenConfig &p_config, uint64_t p_seed, bool p_include_legacy_society = false);
+bool has_planet_state(const GenConfig &p_config, uint64_t p_seed, bool p_include_legacy_society = false);
 void clear_planet_states();
 void extend_group_weather(const GenConfig &p_config, uint64_t p_seed, int p_node, double p_rim_m,
         skyisle::island::LocalWaterForcing &r_weather, size_t p_days);

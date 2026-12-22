@@ -6730,7 +6730,7 @@ void test_island_floor() {
             check(false, "读 seed42 的 config.tsv（" + error + "）");
             return;
         }
-        const std::shared_ptr<const gen_core::PlanetState> ps = gen_core::planet_state(cfg, 42);
+        const std::shared_ptr<const gen_core::PlanetState> ps = gen_core::planet_state(cfg, 42, true);
         for (const Big &g : bigs) {
             const int node = std::atoi(g.group);
             const auto t0 = std::chrono::steady_clock::now();
@@ -7063,7 +7063,7 @@ void test_gen_seed42() {
     std::string error;
     check(parse_gen_config(read_bytes(root + "/game/planet/seed42/config.tsv"), cfg, error), "读 seed42 的 config.tsv（" + error + "）");
     const auto t0 = std::chrono::steady_clock::now();
-    const std::shared_ptr<const gen_core::PlanetState> ps = gen_core::planet_state(cfg, 42);
+    const std::shared_ptr<const gen_core::PlanetState> ps = gen_core::planet_state(cfg, 42, true);
     const double planet_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
     // planet.bin：除了粗版量的 lod.* 五列（新建世界时没有粗版；仓库里的包是全行星粗版量的）逐字节相同，头里 source 行的提交号是子模块的
     {
@@ -7994,6 +7994,7 @@ void test_walking_actions() {
 #include "water_v2_5c1_core_checks.inc"
 #include "water_v2_5c2_geometry_checks.inc"
 #include "water_v2_6a_core_checks.inc"
+#include "human_surface_checks.inc"
 
 void test_island_body_pages() {
     namespace ib=skyisle::island;
@@ -9100,7 +9101,7 @@ int main(int argc, char **argv) {
             { "goldens", test_goldens }, { "planet_columns", test_planet_columns }, { "planet_data", test_planet_data },
             { "planet_add_lods", test_planet_add_lods }, { "planet_frame", test_planet_frame }, { "far_group_mesh", test_far_group_mesh },
             { "planet_surface", test_planet_surface }, { "walking_actions", test_walking_actions },
-            { "placeables", test_placeables }, { "prop_transfer", test_prop_transfer } };
+            { "placeables", test_placeables }, { "prop_transfer", test_prop_transfer }, { "human_surface", test_human_surface } };
         std::vector<TestGroup> selected;
         selected.reserve(size_t(argc - 1));
         for (int k = 1; k < argc; k++) {
@@ -9230,6 +9231,7 @@ int main(int argc, char **argv) {
     test_sea_descent();
     test_gen_format();
     test_gen_seed42();
+    test_human_surface();
     std::printf("%d 项检查，%d 项失败\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

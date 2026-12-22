@@ -25,12 +25,7 @@ void lateral(const RiverStem &p_stem, size_t p_i, double &r_lx, double &r_lz) {
 }
 
 bool blocked(const WorldTerrain &p_terrain, double p_x, double p_z, double p_margin) {
-    for (const YardPlan &yard : p_terrain.get_yards()) {
-        if (yard.contains(p_x, p_z, p_margin)) {
-            return true;
-        }
-    }
-    return false;
+    return p_terrain.excludes_water(p_x, p_z, p_margin);
 }
 
 struct Emit {

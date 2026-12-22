@@ -965,52 +965,57 @@ GroupFiles group_files(const isl::Group &g, const GroupMeta &m) {
     world.set("links", links);
 
     const Json &S = g.settle;
-    // 村：生成器的村，镇的非农户住进它所在的村；专业聚落接着村号往下编
+    const bool has_settle = g.has_settle && S.type() == Json::OBJ;
+    // 村：生成器的村，镇的非农户住进它所在的村；专业聚落接着村号往下编（纯自然模式无聚落时导出空表）
     Json villages = Json::arr();
     std::map<int64_t, size_t> by_id;
     std::map<std::string, int64_t> owner;
-    for (const Json &v : field(S, "villages").items()) {
-        Json row = place_row(v, { "name", "households", "seat", "elev_m", "landing" }, true);
-        by_id[field(row, "id").as_int()] = villages.items().size();
-        owner[field(row, "name").as_str()] = field(row, "id").as_int();
-        villages.push(row);
-    }
-    for (const Json &t : field(S, "towns").items()) {
-        Json &v = villages.items()[by_id.at(field(t, "village").as_int())];
-        const int64_t market = has_key(t, "households_market") ? field(t, "households_market").as_int() : 0;
-        v.set("households", field(v, "households").as_int() + market);
-        const std::string tname = town_zh(field(t, "name").as_str());
-        v.set("town", tname);
-        owner[tname] = field(v, "id").as_int();
-    }
-    int64_t next_id = (by_id.empty() ? 0 : by_id.rbegin()->first) + 1;
     std::map<int64_t, int64_t> special_ids; // 生成器的专业聚落号 → 游戏的村号
-    for (const Json &sp : field(S, "specials").items()) {
-        Json row = Json::obj();
-        row.set("id", next_id);
-        row.set("island", field(sp, "island"));
-        const Json &km = field(sp, "km");
-        row.set("pos", to_game(km.items()[0].as_num(), km.items()[1].as_num()));
-        const std::string nm = name_zh(field(sp, "name").as_str());
-        row.set("name", nm);
-        row.set("households", field(sp, "households"));
-        row.set("special", special_zh(field(sp, "kind").as_str()));
-        row.set("landing", has_key(sp, "landing") ? field(sp, "landing") : Json());
-        villages.push(row);
-        owner[nm] = next_id;
-        special_ids[field(sp, "id").as_int()] = next_id;
-        next_id++;
+    if (has_settle) {
+        for (const Json &v : field(S, "villages").items()) {
+            Json row = place_row(v, { "name", "households", "seat", "elev_m", "landing" }, true);
+            by_id[field(row, "id").as_int()] = villages.items().size();
+            owner[field(row, "name").as_str()] = field(row, "id").as_int();
+            villages.push(row);
+        }
+        for (const Json &t : field(S, "towns").items()) {
+            Json &v = villages.items()[by_id.at(field(t, "village").as_int())];
+            const int64_t market = has_key(t, "households_market") ? field(t, "households_market").as_int() : 0;
+            v.set("households", field(v, "households").as_int() + market);
+            const std::string tname = town_zh(field(t, "name").as_str());
+            v.set("town", tname);
+            owner[tname] = field(v, "id").as_int();
+        }
+        int64_t next_id = (by_id.empty() ? 0 : by_id.rbegin()->first) + 1;
+        for (const Json &sp : field(S, "specials").items()) {
+            Json row = Json::obj();
+            row.set("id", next_id);
+            row.set("island", field(sp, "island"));
+            const Json &km = field(sp, "km");
+            row.set("pos", to_game(km.items()[0].as_num(), km.items()[1].as_num()));
+            const std::string nm = name_zh(field(sp, "name").as_str());
+            row.set("name", nm);
+            row.set("households", field(sp, "households"));
+            row.set("special", special_zh(field(sp, "kind").as_str()));
+            row.set("landing", has_key(sp, "landing") ? field(sp, "landing") : Json());
+            villages.push(row);
+            owner[nm] = next_id;
+            special_ids[field(sp, "id").as_int()] = next_id;
+            next_id++;
+        }
     }
     world.set("villages", villages);
     Json hamlets = Json::arr();
-    for (const Json &v : field(S, "hamlets").items()) {
-        hamlets.push(place_row(v, { "name", "households", "elev_m" }, true));
+    if (has_settle) {
+        for (const Json &v : field(S, "hamlets").items()) {
+            hamlets.push(place_row(v, { "name", "households", "elev_m" }, true));
+        }
     }
     world.set("hamlets", hamlets);
 
     // 码头：从泊场推（docks_from_landings）
     Json docks = Json::arr();
-    {
+    if (has_settle) {
         const int H = g.H, W = g.W;
         std::vector<uint8_t> land(n);
         for (size_t q = 0; q < n; q++) {
@@ -1116,16 +1121,18 @@ GroupFiles group_files(const isl::Group &g, const GroupMeta &m) {
     }
     world.set("docks", docks);
     Json outposts = Json::arr();
-    for (const Json &o : field(S, "outposts").items()) {
-        outposts.push(place_row(o, { "settlement", "households" }, true));
+    if (has_settle) {
+        for (const Json &o : field(S, "outposts").items()) {
+            outposts.push(place_row(o, { "settlement", "households" }, true));
+        }
     }
     world.set("outposts", outposts);
     Json bridgeheads = Json::arr();
-    if (has_key(S, "bridgeheads")) for (const Json &b : field(S, "bridgeheads").items()) {
+    if (has_settle && has_key(S, "bridgeheads")) for (const Json &b : field(S, "bridgeheads").items()) {
         bridgeheads.push(place_row(b, { "to", "gap_km" }, false));
     }
     world.set("bridgeheads", bridgeheads);
-    world.set("population", has_key(S, "population") ? field(S, "population") : Json());
+    world.set("population", has_settle && has_key(S, "population") ? field(S, "population") : Json(int64_t(0)));
     Json landscape = Json::obj(), landforms = Json::arr();
     for (size_t i = 0; i < g.landforms.size(); ++i)
         landforms.push(isl::landform_json(g, g.landforms[i], int(i)));
@@ -1188,20 +1195,22 @@ GroupFiles group_files(const isl::Group &g, const GroupMeta &m) {
                          has_axis ? pyfmt::repr(axis) : std::string("None") }) +
                     "\n";
         }
-        for (const isl::Working &w : g.res.works) {
-            const Json xz = cell_game(w.ci, w.cj);
-            std::string users;
-            for (int v : w.villages) {
-                users += (users.empty() ? "" : ",") + std::to_string(v);
+        if (has_settle) {
+            for (const isl::Working &w : g.res.works) {
+                const Json xz = cell_game(w.ci, w.cj);
+                std::string users;
+                for (int v : w.villages) {
+                    users += (users.empty() ? "" : ",") + std::to_string(v);
+                }
+                if (w.special >= 0 && special_ids.count(w.special)) {
+                    users += (users.empty() ? "" : ",") + std::to_string(special_ids.at(w.special));
+                }
+                const auto it = occ_subtype.find(w.occurrence);
+                s += join_tab({ "working", std::to_string(w.id), isl::res_key(w.kind), std::to_string(w.island), py_str(xz.items()[0]), py_str(xz.items()[1]),
+                             std::to_string(w.occurrence), pyfmt::repr(w.grade), it == occ_subtype.end() ? std::string() : it->second,
+                             users.empty() ? std::string("-") : users }) +
+                        "\n";
             }
-            if (w.special >= 0) {
-                users += (users.empty() ? "" : ",") + std::to_string(special_ids.at(w.special));
-            }
-            const auto it = occ_subtype.find(w.occurrence);
-            s += join_tab({ "working", std::to_string(w.id), isl::res_key(w.kind), std::to_string(w.island), py_str(xz.items()[0]), py_str(xz.items()[1]),
-                         std::to_string(w.occurrence), pyfmt::repr(w.grade), it == occ_subtype.end() ? std::string() : it->second,
-                         users.empty() ? std::string("-") : users }) +
-                    "\n";
         }
         F.resources_tsv = s;
     }
@@ -1575,14 +1584,16 @@ std::string planet_bin(const skyisle::planet::World &w, const skyisle::planet::S
     cols.push_back(f32_column("s04.season_range", C.i_season_range));
     cols.push_back(f32_column("s04.temp_winter", C.i_temp_winter));
     cols.push_back(f32_column("s04.temp_summer", C.i_temp_summer));
-    // s09 polity.npz（pop state polity kind realm circle fief）
-    cols.push_back(f32_column("s09.pop", P.pop));
-    cols.push_back(int_column("s09.state", P.state));
-    cols.push_back(int_column("s09.polity", P.polity));
-    cols.push_back(int_column("s09.kind", P.kind));
-    cols.push_back(int_column("s09.realm", P.realm));
-    cols.push_back(int_column("s09.circle", P.circle));
-    cols.push_back(int_column("s09.fief", P.fief));
+    // s09 polity.npz（仅在旧政治社会层存在时导出；纯自然世界不写入任何政区与人口列）
+    if (P.pop.size() == N) {
+        cols.push_back(f32_column("s09.pop", P.pop));
+        cols.push_back(int_column("s09.state", P.state));
+        cols.push_back(int_column("s09.polity", P.polity));
+        cols.push_back(int_column("s09.kind", P.kind));
+        cols.push_back(int_column("s09.realm", P.realm));
+        cols.push_back(int_column("s09.circle", P.circle));
+        cols.push_back(int_column("s09.fief", P.fief));
+    }
     // 粗版量的（新建世界时还没有粗版）
     const std::vector<double> nan(N, std::numeric_limits<double>::quiet_NaN());
     cols.push_back(f32_column("lod.peak_m", nan));

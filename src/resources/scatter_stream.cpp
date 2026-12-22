@@ -855,6 +855,35 @@ void ScatterStream::refresh_chunk(const ScatterChunkKey &p_key) {
     }
 }
 
+void ScatterStream::rebuild_box(double p_x0, double p_z0, double p_x1, double p_z1) {
+    if (!world || !world->is_loaded() || !world->get_scatter().valid() || p_x0 > p_x1 || p_z0 > p_z1) {
+        return;
+    }
+    const ResourceScatter &scatter = world->get_scatter();
+    const double pad = scatter.get_rules().pad_margin_m + 2.0;
+    const ScatterChunkKey lo = scatter.chunk_at(p_x0 - pad, p_z0 - pad);
+    const ScatterChunkKey hi = scatter.chunk_at(p_x1 + pad, p_z1 + pad);
+    std::vector<ScatterChunkKey> touched;
+    for (int iz = lo.iz; iz <= hi.iz; ++iz) {
+        for (int ix = lo.ix; ix <= hi.ix; ++ix) {
+            const ScatterChunkKey key{ ix, iz };
+            const auto found = chunks.find(key.packed());
+            if (found != chunks.end()) {
+                drop(found->second);
+                chunks.erase(found);
+                touched.push_back(key);
+            }
+        }
+    }
+    for (const ScatterChunkKey &key : touched) {
+        auto ready = chunk_job(key)();
+        adopt(std::unique_ptr<ScatterChunkJob>(static_cast<ScatterChunkJob *>(ready.release())));
+    }
+    if (!touched.empty()) {
+        flush_visuals();
+    }
+}
+
 bool ScatterStream::nearest_item(const Vector3 &p_point, double p_facing_yaw, Hit &r_hit) const {
     if (!world || !world->get_scatter().valid()) {
         return false;

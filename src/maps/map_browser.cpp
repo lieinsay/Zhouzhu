@@ -20,6 +20,7 @@
 #include "world/group_provider.h"
 #include "planet/planet_frame.h"
 #include "planet_map.h"
+#include "terrain/world_grid.h"
 #include "world_map.h"
 
 using namespace godot;
@@ -148,7 +149,7 @@ void MapBrowser::build_ui() {
     OptionButton *color_mode = memnew(OptionButton);
     color_mode->add_item(String(U"岛群类型"));
     color_mode->add_item(String(U"年均温"));
-    color_mode->add_item(String(U"所属邦"));
+    color_mode->add_item(String(U"相对降水"));
     color_mode->connect("item_selected", Callable(this, "_color_mode"));
     tools->add_child(color_mode);
 
@@ -364,14 +365,14 @@ void MapBrowser::refresh_target(int p_node) {
     const PlanetNode &n = planet->node(p_node);
     const char *const names[] = { "密接", "中疏", "稀疏", "孤悬" };
     target_title->set_text(vformat(String(U"岛群 #%d"), p_node));
-    target_kind->set_text(String::utf8(names[std::clamp(n.cls, 0, 3)]) + (n.state >= 0 ? vformat(String(U" · 邦 %d"), n.state) : String(U" · 船团 / 部落")));
+    target_kind->set_text(String::utf8(names[std::clamp(n.cls, 0, 3)]) + String(U"岛群 · 台面 ") + itos(int64_t(std::lround(n.height_m))) + String(U" m"));
     const double distance = great_circle_m(player_lat, player_lon, n.lat, n.lon, planet->radius_km * 1000.0);
     const bool wide = get_size().x >= 980;
-    details->set_text(wide ? vformat(String(U"距当前位置 %s km · 方位 %d°\n%s %s° · %s %s°\n陆地 %s km² · 人口 %s\n台面年均温 %s °C"),
+    details->set_text(wide ? vformat(String(U"距当前位置 %s km · 方位 %d°\n%s %s° · %s %s°\n陆地 %s km²（主岛 %s km²）\n台面年均温 %s °C · 降水指数 %s"),
             String::num(distance / 1000.0, 1), int(std::lround(bearing_deg(player_lat, player_lon, n.lat, n.lon))),
             n.lat < 0 ? String(U"南纬") : String(U"北纬"), String::num(std::abs(n.lat), 2),
             n.lon < 0 ? String(U"西经") : String(U"东经"), String::num(std::abs(n.lon), 2),
-            String::num(n.area_km2, 0), n.pop >= 10000 ? String::num(n.pop / 10000.0, 1) + String(U" 万") : String::num(n.pop, 0), String::num(n.temp_c, 1))
+            String::num(n.area_km2, 0), String::num(n.main_area_km2, 0), String::num(n.temp_c, 1), String::num(n.precip, 2))
             : vformat(String(U"距当前位置 %s km · 方位 %d°\n陆地 %s km² · 年均温 %s °C"), String::num(distance / 1000.0, 1),
                       int(std::lround(bearing_deg(player_lat, player_lon, n.lat, n.lon))), String::num(n.area_km2, 0), String::num(n.temp_c, 1)));
     GroupProvider *provider = Object::cast_to<GroupProvider>(ObjectDB::get_instance(provider_id));
@@ -389,12 +390,13 @@ void MapBrowser::refresh_preview(int p_node) {
     if (preview_node == p_node && preview_generation == generation) return;
     preview_node = p_node;
     preview_generation = generation;
-    const PlanetLod lod = planet && p_node >= 0 ? planet->lod(p_node) : PlanetLod();
+    PlanetLod lod = planet && p_node >= 0 ? planet->lod(p_node) : PlanetLod();
     if (lod.empty()) {
         preview->set_texture(Ref<Texture2D>());
         preview_caption->set_text(p_node < 0 ? String(U"选择岛群以查看地形") : String(U"此群暂无粗略地形图"));
         return;
     }
+    restore_natural_lod_landcover(lod.landcover.data(), lod.land.data(), lod.island.data(), lod.rows, lod.cols);
     // 直接绘制已有LOD的陆地占比、地表与高程，不补猜岛形或细节。
     const Color covers[] = { Color(0,0,0,0), Color(0.48f,0.44f,0.35f), Color(0.53f,0.52f,0.46f), Color(0.60f,0.65f,0.49f),
         Color(0.29f,0.48f,0.37f), Color(0.44f,0.57f,0.39f), Color(0.61f,0.66f,0.44f), Color(0.72f,0.67f,0.43f),

@@ -344,16 +344,13 @@ void WorldGround::water_lines(double p_x0, double p_z0, double p_x1, double p_z1
 }
 
 bool WorldGround::on_dock(double p_x, double p_z, double p_margin) const {
-    return terrain.near_pad(origin_x + p_x, origin_z + p_z, rules.pad_shoulder_m + p_margin);
+    return (terrain.surface_zones(origin_x + p_x, origin_z + p_z, rules.pad_shoulder_m + p_margin) &
+                   TerrainSurfaceOverlay::ZONE_APRON) != 0;
 }
 
 bool WorldGround::on_yard(double p_x, double p_z, double p_margin) const {
-    for (const YardPlan &yard : terrain.get_yards()) {
-        if (yard.contains(origin_x + p_x, origin_z + p_z, p_margin)) {
-            return true;
-        }
-    }
-    return false;
+    return (terrain.surface_zones(origin_x + p_x, origin_z + p_z, p_margin) &
+                   TerrainSurfaceOverlay::ZONE_BASIN) != 0;
 }
 
 bool WorldGround::fertile(double p_x, double p_z) const {

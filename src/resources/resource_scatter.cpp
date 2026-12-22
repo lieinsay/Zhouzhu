@@ -237,7 +237,7 @@ uint8_t ResourceScatter::ore_sub(int p_island, double p_x, double p_z) const {
 }
 
 bool ResourceScatter::blocked(double p_x, double p_z) const {
-    return villages.hit(p_x, p_z) || works.hit(p_x, p_z) || terrain->near_pad(p_x, p_z, rules.pad_margin_m);
+    return villages.hit(p_x, p_z) || works.hit(p_x, p_z) || terrain->clears_scatter(p_x, p_z, rules.pad_margin_m);
 }
 
 ScatterChunkKey ResourceScatter::chunk_at(double p_x, double p_z) const {
@@ -316,6 +316,10 @@ std::vector<ScatterItem> ResourceScatter::chunk(const ScatterChunkKey &p_key) co
                 std::max(stone_chance(top[WorldGrid::FIELD_STONE]), classes[LC_ROCK] ? BARE_ROCK_STONES : 0.0);
         cap[LAYER_BANKS] = 0.35 * top[WorldGrid::FIELD_PLACER] + 0.4 * top[WorldGrid::FIELD_SULFUR] + (kinds[PATCH_GUANO] ? GUANO_CRUST : 0.0) +
                 0.22 * top[WorldGrid::FIELD_GRAVEL] + 0.12 * top[WorldGrid::FIELD_CLAY];
+        if (terrain->has_surface_overlay_near(0.5 * (x0 + x1), 0.5 * (z0 + z1), 0.75 * rules.chunk_m)) {
+            cap[LAYER_SHRUBS] = std::max(cap[LAYER_SHRUBS], shrub_chance(LC_SCRUB));
+            cap[LAYER_TREES] = std::max(cap[LAYER_TREES], tree_chance(LC_SCRUB));
+        }
     }
     const WorldGround ground(*terrain, 0.0, 0.0);
 
@@ -340,7 +344,7 @@ std::vector<ScatterItem> ResourceScatter::chunk(const ScatterChunkKey &p_key) co
                 }
                 // 这一点的地表份额（与地皮同一份）：交界处机会按份额渐变，林缘不再一刀切
                 const CoverStencil st = cover.stencil(x, z);
-                const CoverMix m = cover.mix(st, x, z);
+                const CoverMix m = terrain->cover(st, x, z);
                 if (m.w[LC_VOID] >= 0.999f) {
                     continue;
                 }

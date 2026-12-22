@@ -692,7 +692,7 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
     };
     auto land=[&](double x,double z) {
         if (g.island[g.nearest_cell(x,z)]!=s.island) return false;
-        for (const auto &yard:t.get_yards()) if (yard.contains(x,z,rules.yard_margin_m)) return false;
+        if (t.excludes_water(x,z,rules.yard_margin_m)) return false;
         return true;
     };
     struct PointHash {
@@ -868,10 +868,7 @@ static void append_water_window(const WorldTerrain &t,const IslandBodySnapshot &
         const bool river_here=std::any_of(corridors.begin(),corridors.end(),[&](const auto &c){return corridor_hits(c,box);});
         // 即使河位低于湖面，河谷权重也可能在共享边压过湖盆权重；交界保留细格。
         if (river_here || (edits && edits->near_edits(x+span*.5,z+span*.5,span*.875))) return cell;
-        for (const auto &yard:t.get_yards()) {
-            const double half=.5*(yard.length+yard.width)+rules.yard_margin_m;
-            if (intersects(box,{yard.x-half,yard.z-half,yard.x+half,yard.z+half})) return cell;
-        }
+        if (t.excludes_water_box(box.x0,box.z0,box.x1,box.z1,rules.yard_margin_m)) return cell;
         const finite_grid::Point points[]={{x,z},{x+span,z},{x,z+span},{x+span,z+span},{x+span*.5,z+span*.5}};
         bool deep=true,empty=true;
         int lake_id=-1;

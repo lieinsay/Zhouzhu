@@ -23,6 +23,7 @@
 #include "planet_jobs.h"
 #include "planet_surface.h"
 #include "planet_view.h"
+#include "terrain/world_grid.h"
 #include "world/world.h"
 #include "environment/world_clock.h"
 
@@ -254,6 +255,7 @@ void FarGroups::submit(Group &p_group) {
                 lod.islands[size_t(i)].rim_m = rim[size_t(i)] < 1e8 ? rim[size_t(i)] : 0.0;
             }
         }
+        restore_natural_lod_landcover(lod.landcover.data(), lod.land.data(), lod.island.data(), lod.rows, lod.cols);
         const FarGroupMesh m = build_far_group_mesh(lod, radius_m);
         out->res_m = m.res_m;
         if (m.empty()) {

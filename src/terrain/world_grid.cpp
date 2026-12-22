@@ -74,6 +74,114 @@ GroundColor landcover_color(int p_class) {
     return PALETTE[p_class >= 0 && p_class < n ? p_class : 0];
 }
 
+void restore_natural_landcover(WorldGrid &r_grid) {
+    if (r_grid.empty() || r_grid.landcover.size() != size_t(r_grid.rows) * size_t(r_grid.cols)) {
+        return;
+    }
+    const std::vector<uint8_t> src = r_grid.landcover;
+    const bool has_island = r_grid.island.size() == src.size();
+    const bool has_shore = r_grid.shore.size() == src.size();
+    const bool has_zone = r_grid.zone.size() == src.size();
+    for (int r = 0; r < r_grid.rows; ++r) {
+        for (int c = 0; c < r_grid.cols; ++c) {
+            const size_t k = r_grid.index(r, c);
+            const uint8_t lc = src[k];
+            if (lc != 7 && lc != 8) {
+                continue;
+            }
+            const uint8_t isl = has_island ? r_grid.island[k] : 0;
+            double votes[12] = {};
+            double total_vote = 0.0;
+            for (int rad = 1; rad <= 14 && total_vote < 1.5; ++rad) {
+                const int r0 = std::max(0, r - rad), r1 = std::min(r_grid.rows - 1, r + rad);
+                const int c0 = std::max(0, c - rad), c1 = std::min(r_grid.cols - 1, c + rad);
+                for (int rr = r0; rr <= r1; ++rr) {
+                    for (int cc = c0; cc <= c1; ++cc) {
+                        if (std::max(std::abs(rr - r), std::abs(cc - c)) != rad) {
+                            continue;
+                        }
+                        const size_t q = r_grid.index(rr, cc);
+                        if ((has_island && r_grid.island[q] != isl) || (has_shore && r_grid.shore[q] <= 0.0f)) {
+                            continue;
+                        }
+                        const uint8_t n_lc = src[q];
+                        // 仅采纳天然陆生植被：3 高山草甸、4 林地、5 灌丛、6 草坡（平田可邻接 9 湿地，坡梯田不还原为湿地）
+                        const bool valid_nat = (n_lc >= 3 && n_lc <= 6) || (lc == 7 && n_lc == 9);
+                        if (!valid_nat) {
+                            continue;
+                        }
+                        const double d2 = double((rr - r) * (rr - r) + (cc - c) * (cc - c));
+                        const double w = 1.0 / std::max(1.0, d2);
+                        votes[n_lc] += w;
+                        total_vote += w;
+                    }
+                }
+            }
+            if (total_vote > 0.0) {
+                int best = 4;
+                for (int cls : { 3, 4, 5, 6, 9 }) {
+                    if (votes[cls] > votes[best]) {
+                        best = cls;
+                    }
+                }
+                r_grid.landcover[k] = static_cast<uint8_t>(best);
+            } else {
+                const uint8_t z = has_zone ? r_grid.zone[k] : 0;
+                r_grid.landcover[k] = static_cast<uint8_t>(z == 1 ? 3 : (lc == 8 ? 5 : 4));
+            }
+        }
+    }
+}
+
+void restore_natural_lod_landcover(uint8_t *r_landcover, const uint8_t *p_land, const uint8_t *p_island, int p_rows, int p_cols) {
+    if (!r_landcover || p_rows <= 0 || p_cols <= 0) {
+        return;
+    }
+    const size_t n = size_t(p_rows) * size_t(p_cols);
+    std::vector<uint8_t> src(r_landcover, r_landcover + n);
+    for (int r = 0; r < p_rows; ++r) {
+        for (int c = 0; c < p_cols; ++c) {
+            const size_t k = size_t(r) * size_t(p_cols) + size_t(c);
+            if (src[k] != 7 && src[k] != 8) {
+                continue;
+            }
+            const uint8_t isl = p_island ? p_island[k] : 0;
+            double votes[12] = {};
+            double total = 0.0;
+            for (int rad = 1; rad <= 8 && total <= 0.0; ++rad) {
+                const int r0 = std::max(0, r - rad), r1 = std::min(p_rows - 1, r + rad);
+                const int c0 = std::max(0, c - rad), c1 = std::min(p_cols - 1, c + rad);
+                for (int rr = r0; rr <= r1; ++rr) {
+                    for (int cc = c0; cc <= c1; ++cc) {
+                        const size_t q = size_t(rr) * size_t(p_cols) + size_t(cc);
+                        if ((p_land && p_land[q] == 0) || (p_island && p_island[q] != isl)) {
+                            continue;
+                        }
+                        const uint8_t n_lc = src[q];
+                        if (n_lc >= 3 && n_lc <= 6) {
+                            const double d2 = double((rr - r) * (rr - r) + (cc - c) * (cc - c));
+                            const double w = 1.0 / std::max(1.0, d2);
+                            votes[n_lc] += w;
+                            total += w;
+                        }
+                    }
+                }
+            }
+            if (total > 0.0) {
+                int best = 4;
+                for (int cls : { 3, 4, 5, 6 }) {
+                    if (votes[cls] > votes[best]) {
+                        best = cls;
+                    }
+                }
+                r_landcover[k] = static_cast<uint8_t>(best);
+            } else {
+                r_landcover[k] = static_cast<uint8_t>(src[k] == 8 ? 5 : 4);
+            }
+        }
+    }
+}
+
 double WorldGrid::height_at(double p_x, double p_z) const {
     if (source_landscape && island.size() == height.size() && !island.empty()) {
         const double fc = col_of(p_x), fr = row_of(p_z);
