@@ -18,9 +18,8 @@
 | 查阶段一～六不可退化基线速查卡、统一 1:1 物理钟与二期 3B 四层地质边界 | [DISCUSS-DYNAMIC-HYDRO-TERRAIN-SANDBOX-20261213.md](design/DISCUSS-DYNAMIC-HYDRO-TERRAIN-SANDBOX-20261213.md) |
 | 规划三期统一物理冲击载荷、万物毁灭破坏或极端水跃破碎表现 | [DISCUSS-PHYSICAL-IMPACT-DESTRUCTION-20261215.md](design/DISCUSS-PHYSICAL-IMPACT-DESTRUCTION-20261215.md) |
 | 查中长期实机工程备忘（非水图元/聚落合批警报、110–350 m 崖壁死区、未来挖矿方向、交互小修） | [DISCUSS-LIVE-AUDIT-NOTES-20261217.md](design/DISCUSS-LIVE-AUDIT-NOTES-20261217.md) |
-| 启动未来“按需求逐种添加生物”的生态切片讨论 | [DISCUSS-ECOLOGY.md](design/DISCUSS-ECOLOGY.md) |
-| 美术风格规范（精绘日式三维）、物品图标与三维预览约束 | [ART-DIRECTION.md](ART-DIRECTION.md) |
-| 内容工坊启动、资产库、正式美术绑定与实体模型版本管理 | [CONTENT-STUDIO.md](CONTENT-STUDIO.md)（脚本配套数据在 `art-assets/`） |
+| **统一资产管理台（2D / PBR 材质 / 3D 模型 / 音频，支持局域网与免费资产拼装）** | [tools/asset-hub/README.md](../tools/asset-hub/README.md) |
+| 旧版内容工坊说明（仅因 `test_dev_manual` 暂保留，日常资产管理请用上方资产台） | [CONTENT-STUDIO.md](CONTENT-STUDIO.md) |
 | 核对正式只读发布包 `game/planet/seed42` 与 6068 开局契约 | [SEED42-RIVERS.md](SEED42-RIVERS.md) |
 | 修改地形/水文生成器算法或数据契约（`extern/skyisle-gen`） | 先看子模块 [AGENTS.md](../extern/skyisle-gen/AGENTS.md)、[DESIGN-NOTES.md](../extern/skyisle-gen/docs/DESIGN-NOTES.md) 与 [DATA-GUIDE.md](../extern/skyisle-gen/docs/DATA-GUIDE.md) |
 
@@ -34,11 +33,9 @@ docs/
 ├── PROJECT-CONTEXT.md        # 现行成果基线与长期约定（精简高信噪比）
 ├── ARCHITECTURE.md           # 源码目录分工、核心模块入口与定向测试清单
 ├── BUILD-RIDER.md            # Windows Rider / MSVC / Ninja 构建与排错
-├── ART-DIRECTION.md          # 美术规范 v1
-├── CONTENT-STUDIO.md         # 内容工坊与正式美术绑定说明（test_dev_manual 校验）
+├── CONTENT-STUDIO.md         # 旧版内容工坊说明（暂留供 test_dev_manual 校验）
 ├── SEED42-RIVERS.md          # 正式只读发布包 seed42 与 6068 开局契约
 ├── design/                   # B 档：现行有效设计定案、路线图与长期备忘（新讨论默认落此处）
-├── art-assets/               # 美术工具脚本直接读写的配套 JSON 数据（按需）
 └── water-evidence/           # 【禁止 AI 主动扫描】仅因旧工具脚本硬路径依赖滞留的 4 个数据目录
 ```
 

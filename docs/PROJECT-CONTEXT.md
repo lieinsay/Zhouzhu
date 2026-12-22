@@ -18,8 +18,9 @@
   - **1.5 期、工具拆分与岛缘样板**：同源 SWE 稳态收敛缓存与原地唤醒、2 m 水柱驱动连通湿岸与退水湿痕、`M` 地图净化回归纯粹玩家舆图 + 独立 `F10` 全局水流观测图、岛缘 `hydro2` 样板与合批瀑布。
   - **二期全套（A1/A2/B1/B2，`d72003d..1d5c001`）**：轻量化四层宏观地形削除与三维地质剖露、剖面碰撞与贯穿云海天窗守恒排水、改地后集水/海拔产流重算与土岩库存守恒、地表与有限暗河双向水账及实岛削坝泄湖。
   - **2026-12-20 统一水系统 V2 重构（`9a73760..32045a0`）**：已落地 V2-1（三轨物理诊断基线与实岛水力口径/准稳态初始化）、V2-2（湖库整体库容 + 1D Saint-Venant 河网 + 保动量不增能 L0↔L1 空间折叠）、V2-3（在途自由水 `FlightPacket`、竖向底孔与四类撞击结算）、V2-4（统一连续水面、河瀑共享湿边与三层破碎雾化）。
-- **美术与内容工坊基线**：
-  - 2026-10-26 选定「精绘日式三维」（规范见 [ART-DIRECTION.md](ART-DIRECTION.md)），正式资源经独立入口写入 `game/art/bindings.json` 与 `game/art/model-bindings.json`（已完成 101 项图片/材质绑定与 18 项三维作者实体，含 VRoid CC0 人物蒙皮、工作服 v2 与 NPC 自然动作验收），工具与流程见 [CONTENT-STUDIO.md](CONTENT-STUDIO.md)。
+- **美术、音频与资产管理基线**：
+  - 2026-12-21 已废止旧版「精绘日式三维 / 旧设定」约束（原 `ART-DIRECTION.md` 与 `docs/art-assets/` 已移除）；当前阶段不提前锁死终极美术与世界观，暂以**轻写实 / 免费资产拼装（按槽易替换）**推进，水体表现对齐偏摄影写实方向。
+  - 日常 2D / PBR 材质 / 3D 模型 / 音频统一使用独立网页工具 [舟渚资产台](../tools/asset-hub/README.md)（支持本机与 EasyTier 局域网双监听、拖拽入库、3D/PBR/波形实时预览与版权体检导出）；现有 `game/art/bindings.json` 与 `game/art/model-bindings.json` 保持向后兼容，旧 [CONTENT-STUDIO.md](CONTENT-STUDIO.md) 仅因 `test_dev_manual` 校验暂保留。
 
 ---
 
@@ -30,8 +31,7 @@
 - **延续参考与中长期备忘**：
   - [2026-12-17～18 实机巡检与中长期工程备忘](design/DISCUSS-LIVE-AUDIT-NOTES-20261217.md)（非水图元与聚落合批性能警报、110–350 m 崖壁着色器死区、实体块挖矿方向、交互小修与 `ObjectDB` 残留技术债）；
   - [统一物理冲击载荷与世界毁灭破坏讨论记录](design/DISCUSS-PHYSICAL-IMPACT-DESTRUCTION-20261215.md)（三期统一冲击载荷与四类受体破坏方向）；
-  - [运行时动态水文定案与分期执行规范](design/DISCUSS-DYNAMIC-HYDRO-TERRAIN-SANDBOX-20261213.md)（阶段一～六红线速查卡、1:1 物理钟与 3B 四层架构原则）；
-  - [生态环境与生物圈：按需求逐种添加生物](design/DISCUSS-ECOLOGY.md)（生态切片方法论定案，待具体物种立项时启用）。
+  - [运行时动态水文定案与分期执行规范](design/DISCUSS-DYNAMIC-HYDRO-TERRAIN-SANDBOX-20261213.md)（阶段一～六红线速查卡、1:1 物理钟与 3B 四层架构原则）。
 
 ---
 

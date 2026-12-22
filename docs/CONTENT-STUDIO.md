@@ -1,4 +1,6 @@
-# 舟渚·内容工坊
+# 舟渚·内容工坊（旧版存档说明）
+
+> **提示（2026-12-21）**：日常 2D 图片、PBR 材质、3D 模型与音频管理已迁移至新版独立工具 [舟渚资产台](../tools/asset-hub/README.md)。本文档当前仅因核心测试 `test_dev_manual` 校验暂保留，旧 `ART-DIRECTION.md` 与 `docs/art-assets/` 已移除。
 
 内容工坊是给开发人员使用的本地网页工具，独立于 Godot。它从当前仓库的 C++ 内容表建立只读基线，以草稿管理新增和修改，让配方、物品及相关设施可以一起审阅。内容草稿不会被游戏读取。2026-10-26 新增独立正式美术入口，只有该入口会写入游戏美术绑定，不修改源码、数值、存档或运行配置。
 
@@ -18,9 +20,9 @@
 
 游戏重新启动后从 `res://art/bindings.json` 读取正式图片，背包、快捷栏、木箱/船舱、拖拽物品、配方产物与材料共用 `item.<id>`。工具默认使用同一已应用版本；既有显式 `project.visuals` 工具草稿仍保留，可在正式资源页核对游戏实际应用。缺图继续颜色/名称回退，数量、快捷键、选择态和提示文字独立绘制。这里只应用美术，不顺带应用配方、经济、模型变换或其他草稿。
 
-制作入口：`python tools/art-assets.py --help`。`register` 非覆盖登记原图并生成统一 256 方图；`sheet` 输出明暗底32/48/64像素审图表；`review` 分别记录代理通过/拒绝。原图与旧 v1 均保留，内置生图提示词和参考指纹进入正式登记。制作脚本需要 Pillow；`register-material` 非覆盖登记受控基础色版本并计算线性色均值，铁自动限定为样件。工坊服务不新增第三方依赖。规范见 [ART-DIRECTION.md](ART-DIRECTION.md)。
+制作入口：`python tools/art-assets.py --help`。`register` 非覆盖登记原图并生成统一 256 方图；`sheet` 输出明暗底32/48/64像素审图表；`review` 分别记录代理通过/拒绝。原图与旧 v1 均保留，内置生图提示词和参考指纹进入正式登记。制作脚本需要 Pillow；`register-material` 非覆盖登记受控基础色版本并计算线性色均值，铁自动限定为样件。工坊服务不新增第三方依赖。
 
-真实模型预览：`python tools/art-preview/render.py --help`。先用已有模型导出器把本次真实模型快照写入新版本目录；家具导出命令为 `node tools/art-preview/export-furniture.mjs --output <新的版本目录>`，由 `tools/art-preview/furniture-export.cpp` 在独立MSVC构建中直接调用 `furniture_parts` / `mesh_kit`。渲染器需要numpy与Pillow，统一正交相机、柔光和透明背景，不改变米制尺寸、几何或原颜色。`--model-directory` 与 `--furniture-directory` 指定已核对来源；用 `--version vN` 增加版本，拒绝覆盖已登记版本。正式资源页可按物品、船模块、建筑、家具筛选；模块与建筑目录、游戏改装卡片、建筑面板、室内当前家具工具使用同一正式预览。当前模型的精绘造型/材质缺口见 `docs/art-assets/model-gaps.json`；代理仅确认快照预览准确，不将其当作风格化模型完成。
+真实模型预览：`python tools/art-preview/render.py --help`。先用已有模型导出器把本次真实模型快照写入新版本目录；家具导出命令为 `node tools/art-preview/export-furniture.mjs --output <新的版本目录>`，由 `tools/art-preview/furniture-export.cpp` 在独立MSVC构建中直接调用 `furniture_parts` / `mesh_kit`。渲染器需要numpy与Pillow，统一正交相机、柔光和透明背景，不改变米制尺寸、几何或原颜色。`--model-directory` 与 `--furniture-directory` 指定已核对来源；用 `--version vN` 增加版本，拒绝覆盖已登记版本。正式资源页可按物品、船模块、建筑、家具筛选；模块与建筑目录、游戏改装卡片、建筑面板、室内当前家具工具使用同一正式预览。
 
 ## 启动
 
@@ -129,7 +131,7 @@ node tools/content-studio/model-export/export-models.mjs
 
 工具的内容草稿仍是独立管理与设计工作区，没有内容草稿的「应用到游戏」操作。正式美术由上方独立入口接入游戏。未来接入内容草稿时，仍须明确格式、迁移和旧存档规则，再执行相应验证，不得为生成器补造资源或地貌数据。
 
-2026-10-25 早期全项目图片盘点与分类草案数据见 [inventory.json](art-assets/inventory.json)（仅供历史追溯，不构成自动生图队列）。正式美术资源已通过上方独立入口经 `assets/art/registry.json` / `model-registry.json` 与 `game/art/bindings.json` / `model-bindings.json` 接入游戏。
+正式美术资源曾通过上方独立入口经 `assets/art/registry.json` / `model-registry.json` 与 `game/art/bindings.json` / `model-bindings.json` 接入游戏（早期盘点草案已移除，历史留存于 Git）。
 
 ## 验证记录
 
