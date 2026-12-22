@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>舟渚资产台 · 2D / PBR / 3D / 音频</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">舟</span>
+        <div class="brand-text">
+          <h1>舟渚资产台</h1>
+          <span class="brand-sub">2D · PBR 材质 · 3D 模型 · 音频</span>
+        </div>
+      </div>
+
+      <nav class="view-tabs" role="tablist" aria-label="主视图切换">
+        <button id="tab-library" class="tab-btn active" role="tab" aria-selected="true" data-tab="library">
+          素材库 <span class="tab-hint">衣柜</span>
+          <span id="badge-library" class="pill-count">0</span>
+        </button>
+        <button id="tab-slots" class="tab-btn" role="tab" aria-selected="false" data-tab="slots">
+          游戏装配表 <span class="tab-hint">穿搭</span>
+          <span id="badge-slots" class="pill-count">0</span>
+        </button>
+      </nav>
+
+      <div class="top-actions">
+        <button id="btn-sources" class="btn btn-ghost" title="精选免费商用安全（CC0）素材网站">免费素材站</button>
+        <button id="btn-import" class="btn btn-primary">+ 导入素材</button>
+        <button id="btn-sync" class="btn btn-accent">
+          同步到游戏 <span id="badge-bound" class="pill-count dark">0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Column Studio -->
+    <div class="workspace">
+      <!-- Left Sidebar -->
+      <aside class="sidebar">
+        <div class="search-box">
+          <input id="search-input" type="search" placeholder="搜索名称、ID、标签… (按 /)" autocomplete="off" />
+        </div>
+
+        <section class="filter-section">
+          <div class="section-label">资源类型</div>
+          <div id="type-filters" class="filter-list"></div>
+        </section>
+
+        <section class="filter-section">
+          <div class="section-label" id="status-filter-title">阶段与状态</div>
+          <div id="status-filters" class="filter-list"></div>
+        </section>
+
+        <section id="extra-sidebar-section" class="filter-section">
+          <div class="section-label-row">
+            <span class="section-label" id="extra-filter-title">版权筛选</span>
+            <button id="btn-new-slot" class="btn-mini hidden">+ 新建坑位</button>
+          </div>
+          <div id="extra-filters" class="filter-list"></div>
+        </section>
+
+        <div class="sidebar-footer">
+          <div id="sync-status-hint" class="muted-note">尚未同步到游戏</div>
+        </div>
+      </aside>
+
+      <!-- Center Content -->
+      <main class="content-pane">
+        <div class="content-toolbar">
+          <div id="content-summary" class="content-summary">加载中…</div>
+          <div id="toolbar-controls" class="toolbar-right"></div>
+        </div>
+        <div id="grid-container" class="content-scroll"></div>
+      </main>
+
+      <!-- Right Inspector -->
+      <aside id="inspector" class="inspector">
+        <div class="inspector-empty">
+          <div class="empty-icon">🎛️</div>
+          <p>点击左侧任意素材或坑位</p>
+          <p class="muted">即可实时 3D 预览、PBR 看球、音频波形试听与微调绑定</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Global Drag & Drop Overlay -->
+  <div id="drop-overlay" class="drop-overlay hidden" aria-hidden="true">
+    <div class="drop-overlay-card">
+      <div class="drop-overlay-icon">📥</div>
+      <h2>松开鼠标立即导入素材库</h2>
+      <p>自动识别 2D 图片 · Poly Haven / ambientCG PBR 压缩包 · GLB/OBJ (+ .blend) · WAV/OGG/MP3 音频</p>
+    </div>
+  </div>
+
+  <!-- Hidden File Inputs -->
+  <input id="global-file-input" type="file" multiple class="hidden"
+    accept=".png,.jpg,.jpeg,.webp,.bmp,.tga,.svg,.glb,.gltf,.obj,.blend,.fbx,.wav,.ogg,.mp3,.flac,.m4a,.zip" />
+  <input id="slot-file-input" type="file" multiple class="hidden"
+    accept=".png,.jpg,.jpeg,.webp,.bmp,.tga,.svg,.glb,.gltf,.obj,.blend,.fbx,.wav,.ogg,.mp3,.flac,.m4a,.zip" />
+  <input id="attach-file-input" type="file" multiple class="hidden"
+    accept=".png,.jpg,.jpeg,.webp,.bmp,.tga,.blend,.fbx,.dae" />
+
+  <!-- Modal Backdrop -->
+  <div id="modal-root" class="modal-backdrop hidden" role="dialog" aria-modal="true"></div>
+
+  <!-- Toast Stack -->
+  <div id="toast-root" class="toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

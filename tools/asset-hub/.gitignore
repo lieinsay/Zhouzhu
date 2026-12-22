@@ -1,0 +1,4 @@
+library/
+workspace/
+__pycache__/
+*.pyc
