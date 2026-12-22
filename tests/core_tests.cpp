@@ -7993,6 +7993,7 @@ void test_walking_actions() {
 #include "water_v2_5b_checks.inc"
 #include "water_v2_5c1_core_checks.inc"
 #include "water_v2_5c2_geometry_checks.inc"
+#include "water_v2_6a_core_checks.inc"
 
 void test_island_body_pages() {
     namespace ib=skyisle::island;
@@ -9074,6 +9075,7 @@ int main(int argc, char **argv) {
             { "fold_observability", test_fold_observability },
             { "water_v2_5_time_folding", test_water_v2_5_time_folding },
             { "water_v2_5c1_core", test_water_v2_5c1_core },
+            { "water_v2_6a_core", test_water_v2_6a_core },
             { "water_v2_5c2_geometry", test_water_v2_5c2_geometry },
             { "water_v2_5b", test_water_v2_5b },
             { "macro_geo_2a1", test_macro_geo_2a1 },
@@ -9199,6 +9201,7 @@ int main(int argc, char **argv) {
     test_water_v2_5b();
     test_water_v2_5c1_core();
     test_water_v2_5c2_geometry();
+    test_water_v2_6a_core();
     test_god_works();
     test_dev_manual();
     test_watershed_view();

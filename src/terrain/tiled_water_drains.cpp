@@ -24,7 +24,7 @@ void TiledMacroWater::Domain::rebuild_drains() {
         const double x=(i+.5)*dx,z=(j+.5)*dx;
         const auto it=blocks.find(TileKey::at(x,z));
         return it!=blocks.end() && it->second.tile->zone_at(x,z)>=0;
-    });
+    },DrainShaft::Outlets::All);
     std::map<Cell,size_t> by_void;
     for (auto &g:groups) {
         for (auto cell:g.holes) by_void.emplace(cell,drains.size());
@@ -40,6 +40,7 @@ void TiledMacroWater::Domain::rebuild_drains() {
         }
         DrainShaft local;
         local.state=d.geometry.state;
+        local.open_width_m=d.geometry.open_width_m;
         for (const auto &p:d.geometry.perimeter)
             if (patch && patch->index(p.x,p.z)>=0) local.perimeter.push_back(p);
         if (!local.perimeter.empty()) {

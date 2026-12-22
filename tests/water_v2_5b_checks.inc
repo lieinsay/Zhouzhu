@@ -26,8 +26,8 @@ void partitions(JobPool &pool) {
     const auto local=fast.read(528.,528.).value(),other=fast.read(368.,368.).value();
     check(pulse.dt==exact.dt && local.depth_m==shadow.read(528.,528.)->depth_m &&
           local.vx_m_s==shadow.read(528.,528.)->vx_m_s && other.depth_m==13. &&
-          fast.partition_state(136)==FoldState::Unfolded && fast.partition_state(51)!=FoldState::Unfolded,
-          "V2-5B 双轨局部脉冲，另一深湖不解码");
+          fast.partition_state(136)==FoldState::Unfolded && fast.partition_state(51)==FoldState::Unfolded,
+          "V2-5B 整窗展开与参考轨一致，隔离深湖无扰动");
     input.sources.clear(); input.revision++;
     fast.install(input);
     const double end=fast.audit().elapsed_s+15.;
@@ -35,7 +35,7 @@ void partitions(JobPool &pool) {
     const auto steps=fast.fine()->audit().steps;
     fast.advance_time(10.);
     check(fast.fold_report().state==FoldState::Steady && steps==fast.fine()->audit().steps &&
-            fast.read(368.,368.)->depth_m==13. && fast.audit().residual_m3()/fast.audit().initial_m3<=1.e-12,
+            fast.read(368.,368.)->depth_m==13. && fast.audit().relative_mass(fast.hydro_columns().audit)<1.e-12 && fast.audit().residual_m3()/fast.audit().initial_m3<1.e-12,
           "V2-5B 收敛后复用实测剖面");
 }
 

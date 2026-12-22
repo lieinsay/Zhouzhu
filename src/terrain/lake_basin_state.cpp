@@ -1,12 +1,13 @@
 #include "tiled_macro_state.h"
+#include "island_body_view.h"
 
 namespace swe {
 using namespace tiled;
 
 // 同一湖号仍需存在连通湿槛。以实测平水等势面为连通基准，坝和改地单元由自由面求解。
 // 允许经过 L1 足迹寻找同一湖体，但只把 L0 成员计入待反解的库容。
-void TiledMacroWater::Domain::group_lakes() {
-    if (!lakes_dirty) return;
+void TiledMacroWater::Domain::group_lakes(bool equilibrium) {
+    if (!lakes_dirty && equilibrium_lakes==equilibrium) return;
     // 新接管相邻页会重建连通分组。对成员完全不变的湖保留观测窗与冷却，
     // 不能把一次预取命中误记成全岛所有湖同时展开。
     auto previous=std::move(lakes);
@@ -14,11 +15,18 @@ void TiledMacroWater::Domain::group_lakes() {
     std::map<uint64_t,const LakeBasin *> history;
     for (const auto &old:previous) history.emplace(old.buffer.key,&old);
     for (auto *z:active) z->basin=-1;
+    const auto &opening=cache.terrain().opening;
+    const auto datum=[&](const Zone &z) {
+        // 自动时钟的 L0 水库按湖号和测绘水位合库，免得岸线积分误差切出伪支流。
+        // 纯显式域用实际分区水位检查湿槛，保留局部波前。
+        return equilibrium && opening?opening->water.lake_stage_m.at(z.bed->lake):
+            z.bed->storage.level(z.bed->initial_m3).stage_m;
+    };
     std::vector<Zone *> queue;
     for (auto *z:active) {
         if (z->basin>=0 || z->bed->lake<0 || z->bed->datum || !z->bed->initial_m3) continue;
         const int id=int(lakes.size());
-        const double level=z->bed->storage.level(z->bed->initial_m3).stage_m;
+        const double level=datum(*z);
         queue.clear(); queue.push_back(z);
         z->basin=id;
         LakeBasin lake;
@@ -32,10 +40,14 @@ void TiledMacroWater::Domain::group_lakes() {
             for (auto i:a->incident) {
                 const auto &f=faces[i];
                 auto *b=a==f.a?f.b:f.a;
-                if (b && b->bed->modified) lake.disturbed=true;
+                // L1 孔周和坝前始终由整窗 SWE 解算。只有宏观成员本身被切开时，
+                // 才需要解开窗外的等势库存；否则保留实测进出量和可逆库容。
+                if (b && !b->detailed() && b->bed->modified) lake.disturbed=true;
                 if (!b || b->basin>=0 || b->bed->lake!=lake.buffer.id || b->bed->datum ||
                     !b->bed->initial_m3 || f.link->profile.sill()>=level) continue;
-                const auto h=b->bed->storage.level(b->bed->initial_m3).stage_m;
+                // 仅由平水初态推断的水面可能是穿窗河谷，不能隔着整窗瞬时等压。
+                if (a->detailed()!=b->detailed() && !cache.terrain().opening) continue;
+                const auto h=datum(*b);
                 if (std::abs(h-level)>1.e-8) continue;
                 b->basin=id;
                 queue.push_back(b);
@@ -82,6 +94,7 @@ void TiledMacroWater::Domain::group_lakes() {
         lakes.push_back(std::move(lake));
     }
     compile_areas();
+    equilibrium_lakes=equilibrium;
     lakes_dirty=false;
 }
 
@@ -174,7 +187,8 @@ RiverAudit TiledMacroWater::river_audit() const {
         if (u.flow>0) u.event=u.volume/u.flow;
         r.units.push_back(u);
     }
-    for (const auto &f:domain_->faces) if (f.bank.side) {
+    for (auto i:d.bank_faces) {
+        const auto &f=d.faces[i];
         ++r.bank_ports;
         const int side=f.bank.side>0;
         r.bank_out_m3[side]+=f.bank.outward_m3;

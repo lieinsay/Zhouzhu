@@ -1,4 +1,5 @@
 #include "tiled_macro_state.h"
+#include "swe_parallel.h"
 #include "dynamic_water_state.h"
 #include "island_body_view.h"
 #include "island_bed_sampler.h"
@@ -17,6 +18,7 @@ struct MacroFrame::State {
         double volume, stage, vx, vz, signal, distance;
         bool fine, awake, opened, evolved, compiled;
         std::shared_ptr<FoldShape> shape;
+        double shear;
     };
     struct Page {
         std::shared_ptr<const MacroTile> tile;
@@ -48,6 +50,7 @@ struct MacroFrame::State {
     double hydro = 0.0, artificial = 0.0, roundoff = 0.0;
     std::vector<swe::State> cells;
     std::vector<DynamicBedSample> reference_bed;
+    std::vector<std::pair<int,double>> subcell_storage;
     bool dormant=false,settled=false;
     std::bitset<256> disturbed;
     bool passive=false,event_clock=false;
@@ -218,7 +221,7 @@ size_t MacroFrame::resident_bytes() const {
     if (!state) return 0;
     const auto &s=*state;
     const auto bytes=[](const auto &v) {return v.capacity()*sizeof(v[0]);};
-    size_t total=sizeof(State)+bytes(s.columns.entries)+bytes(s.order)+bytes(s.guards)+bytes(s.cells)+bytes(s.fine_discharge)+bytes(s.reference_bed)+
+    size_t total=sizeof(State)+bytes(s.columns.entries)+bytes(s.order)+bytes(s.guards)+bytes(s.cells)+bytes(s.fine_discharge)+bytes(s.reference_bed)+bytes(s.subcell_storage)+
                  bytes(s.discharge)+bytes(s.outlets)+bytes(s.interfaces)+sizeof(DamBedSampler)+sizeof(WaterWorks);
     for (const auto &p:s.guards) total+=bytes(p.second);
     total+=bytes(s.shafts)+bytes(s.flight.packets)+bytes(s.flight.columns)+bytes(s.flight.impacts)+bytes(s.flight.mouths);
@@ -270,24 +273,45 @@ MacroFrame TiledMacroWater::capture_frame(bool include_bed) const {
     for (const auto &shaft:d.drains)
         s->shafts.push_back(shaft.fine<0 ? shaft.geometry.state : d.patch->solver->shafts_[shaft.fine].state);
     s->interfaces = d.interfaces;
-    for (const auto &[key,b] : d.blocks) {
-        auto &page = s->pages[key];
-        page.tile = d.cache.share(key);
-        page.zones.reserve(b.zones.size());
-        for (const auto &z : b.zones) {
-            if (!z.fine) ++(z.bed->datum?s->sloped:s->flat);
-            page.zones.push_back({z.volume,z.level.stage_m,z.velocity.vx(),z.velocity.vz(),
-                                  z.signal_m,z.distance_m,z.fine,z.awake,z.opened,z.evolved,z.compiled,z.shape});
-        }
+    // 先在主调线程固定页表和共享引用。并行复制互不重叠的页与面，发布前全部汇合。
+    struct Copy {
+        const Block *src;
+        MacroFrame::State::Page *dest;
+        size_t sloped=0,flat=0;
+    };
+    std::vector<Copy> jobs;
+    jobs.reserve(d.blocks.size());
+    for (const auto &[key,b]:d.blocks) {
+        auto &page=s->pages[key];
+        page.tile=d.cache.share(key);
+        jobs.push_back({&b,&page});
     }
-    s->discharge.reserve(d.faces.size());
-    for (const auto &f : d.faces) s->discharge.push_back(f.q);
+    s->discharge.resize(d.faces.size());
+    parallel_ranges(jobs.size()>=64?&d.pool:nullptr,int(jobs.size()),[&](int begin,int end) {
+        for (int k=begin;k<end;++k) {
+            auto &job=jobs[k];
+            auto &zones=job.dest->zones;
+            zones.reserve(job.src->zones.size());
+            for (const auto &z:job.src->zones) {
+                if (!z.fine) ++(z.bed->datum?job.sloped:job.flat);
+                zones.push_back({z.volume,z.level.stage_m,z.velocity.vx(),z.velocity.vz(),
+                    z.signal_m,z.distance_m,z.fine,z.awake,z.opened,z.evolved,z.compiled,z.shape,z.shear});
+            }
+        }
+        if (begin<end) {
+            const auto last=d.faces.size()*end/jobs.size();
+            for (size_t i=d.faces.size()*begin/jobs.size();i<last;++i) s->discharge[i]=d.faces[i].q;
+        }
+    });
+    for (const auto &job:jobs) {s->sloped+=job.sloped;s->flat+=job.flat;}
     for (const auto &p:d.guards) s->guards.emplace_back(p->grid,p->solver->cells());
     if (const auto &p = d.patch) {
         s->grid = p->grid;
         s->works = p->works;
         s->fine = p->solver->audit_;
         s->cells = p->solver->cells_;
+        for (int k=0;k<n*n;++k) if (s->cells[k].h && p->solver->sections_[k].bank_m)
+            s->subcell_storage.emplace_back(k,p->solver->sections_[k].stored_depth(s->cells[k].h));
         if (include_bed) s->reference_bed=p->solver->bed_;
         s->fine_discharge = p->solver->discharges_;
         s->hydro = p->hydro;
@@ -393,6 +417,7 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
             z.awake = saved.awake;
             z.evolved = saved.evolved;
             z.compiled=saved.compiled;
+            z.shear=saved.shear;
             z.guarded=nullptr;
             z.shape=saved.shape;
             if (z.shape) d.list_shape(z);
@@ -405,6 +430,7 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     for (size_t i = 0; i < d.faces.size(); ++i) d.faces[i].q = s.discharge.at(i);
     d.outlets = s.outlets;
     d.audit = s.audit;
+    d.rim_flux.clear();
     d.flight=s.flight;
     d.wind=s.wind;
     d.flight_bed.clear();
@@ -441,10 +467,7 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     for (const auto &[g,water]:s.guards) d.restore_guard(g,water);
     for (size_t i=0;i<d.guards.size();++i) d.guards[i]->protected_s=s.guard_seconds[i];
     p.disturbed=s.disturbed;
-    p.mask_blocks.reset();
-    p.baseline.clear();
-    p.solver->decoded_.clear();
-    p.solver->volume_roundoff_=0.;
+    p.releases.clear();
     p.solver->cells_ = s.cells;
     p.solver->discharges_ = s.fine_discharge;
     p.solver->audit_ = s.fine;
@@ -453,6 +476,8 @@ void TiledMacroWater::restore(const MacroFrame &frame) {
     p.roundoff = s.roundoff;
     restore_works();
 }
+
+const std::vector<Solver::Discharge> &MacroFrame::fine_discharge() const {return state->fine_discharge;}
 
 std::vector<TileKey> MacroFrame::keys() const { return state ? state->order : std::vector<TileKey>{}; }
 std::shared_ptr<const WaterWorks> MacroFrame::works() const { return state ? state->works : nullptr; }
@@ -484,7 +509,7 @@ DynamicWaterState MacroFrame::export_state(const WaterIdentity &id,bool follow) 
     std::map<const State::Stored*,Sum> returned;
     std::vector<const State::Stored*> owners;
     // 在不可变接受帧上做与 sleep 相同的归并，保存不需要暂停或改写运行中的 Solver。
-    const bool native=dynamic_cast<const IslandBedSampler*>(s.bed.get())!=nullptr;
+    auto subcell=s.subcell_storage.begin();
     for (int i=0;i<int(s.cells.size());++i) {
         const auto &water=s.cells[i];
         if (water.h==0.0) continue;
@@ -492,8 +517,9 @@ DynamicWaterState MacroFrame::export_state(const WaterIdentity &id,bool follow) 
         const auto &page=s.pages.at(TileKey::at(x,z));
         const auto &owner=page.zones.at(page.tile->zone_at(x,z));
         if (!owner.fine || owner.volume!=0.0) throw std::logic_error("ZHWS duplicate ownership");
-        // 岛体已将河槽刻入实床，2 m 单元没有亚格槽肩，无需在主线程逐点再解码地形。
-        const double v=dx*dx*(native ? water.h : Section::at(s.bed->sample_cell(x,z,dx),x,z,dx).stored_depth(water.h));
+        // 使用接受帧本身的储水截面。亚格槽的几何水深并不等于平面等效水深。
+        const double stored=subcell!=s.subcell_storage.end() && subcell->first==i?(subcell++)->second:water.h;
+        const double v=dx*dx*stored;
         auto &sum=returned[&owner];
         return_column(sum.volume,sum.correction,sum.velocity,v,water);
         owners.push_back(&owner);
@@ -636,7 +662,15 @@ void TiledMacroWater::import_state(const DynamicWaterState &s,const WaterIdentit
         r.flow_m3s=o.flow;
         r.volume_m3=o.volume;
     }
+    for (const auto &[id,l]:s.budget.lake_stock) {
+        if (!terrain.opening || id>=terrain.opening->water.lake_volume_m3.size() ||
+                (l.exchange!=0. && terrain.opening->water.lake_volume_m3[id]-l.claimed<l.exchange))
+            throw std::invalid_argument("ZHWS unavailable lake inventory");
+    }
+    auto stocks=d.audit.lake_stock;
     d.audit=s.budget;
+    if (s.budget.lake_stock.empty()) d.audit.lake_stock=std::move(stocks);
+    d.rim_flux.clear();
     d.flight=s.flight;
     if (terrain.opening && d.flight.mouths.empty()) {
         WaterfallFlow falls;

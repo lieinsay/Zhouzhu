@@ -201,9 +201,7 @@ void summarize(Waterfall &f) {
 } // namespace
 
 void WaterfallFlow::add_island(const IslandBodySnapshot &opening) {
-    // 岛缘历史延迟线、出口捕获范围和水工放样用原档断面。若改用格心标定的瞬时湿宽，
-    // 会改变既有发射库存和闸门尺寸。已接管水幕首排由实际湿边提供。
-    const auto &snapshot=opening.archive();
+    const auto &snapshot=opening;
     if (!snapshot.body) return;
     const auto &body=*snapshot.body;
     const auto coast=[&](double x,double z) {return body.sample_hydraulic_surface(x,z).coast_dist_m;};
@@ -332,6 +330,12 @@ void WaterfallFlow::add_island(const IslandBodySnapshot &opening) {
         }
         f.island=snapshot.island; f.reach=r.id;
         f.x=x; f.z=z; f.y=y; f.nx=nx; f.nz=nz;
+        // 连续岸线法向只用于裁剪唇口。河轴出岛时仍带有沿岸动量，
+        // 发射方向和垂直河道的水工基准取标定断面的实际出流切向。
+        if (opening.calibration && dx*nx+dz*nz>0.) {
+            f.nx=dx;f.nz=dz;
+            normalize(f.nx,f.nz);
+        }
         f.width=width; f.reference=a.q_mean_m3s;
         f.flow=flow; f.strength=intensity(flow,f.reference); f.speed=speed;
         f.drop=cliff_drop_from_body(body,x,z,nx,nz,y,width,true);
@@ -514,6 +518,8 @@ bool same_geometry(const Waterfall &a,const Waterfall &b) {
 // 相对上一次实际建网的水位计算 lift，避免小变化累积漂移。
 void refresh(Waterfall &f,Waterfall &&run,double blend) {
     f.flow=run.flow;
+    // 实际接管后，水工放样和湿边归属均采用本次实际出流的相邻面总宽。
+    if (f.reach>=0 && !run.lip.empty()) f.width=run.width;
     if (same_lip(f,run,.12,.12) && std::abs(f.y-run.y)<=.12 &&
             (f.reach>=0 || (f.x==run.x && f.z==run.z && f.width==run.width))) {
         f.lift+=blend*(run.y-f.y-f.lift);
@@ -691,7 +697,7 @@ void WaterfallFlow::update(int island,const std::vector<RimOutlet> &outlets,
             continue;
         }
         f->lip=std::move(it->lip);
-        f->y=it->y; f->speed=it->speed; f->closed_loop=it->closed_loop; f->lift=0.;
+        f->y=it->y; f->width=it->width; f->speed=it->speed; f->closed_loop=it->closed_loop; f->lift=0.;
         it=coast_profiles.erase(it);
     }
 
@@ -756,6 +762,15 @@ void WaterfallFlow::track_flight(int island,const FlightWater &water,double now)
     std::map<size_t,Packets> runs;
     for (auto &f:falls) if (f.island==island) {
         f.flight={};f.flight.tracked=true;
+        if (f.reach>=0 && std::any_of(water.mouths.begin(),water.mouths.end(),[&](const auto &mouth){
+            return int(uint32_t(mouth.id))==f.reach;
+        })) {
+            // 有新发射时 update 已按本区间的真实湿边求和，延迟段均值不能覆盖它。
+            if (std::none_of(water.packets.begin(),water.packets.end(),[&](const auto &p){
+                return p.source.natural() && int(uint32_t(p.source.id))==f.reach && flight_contiguous(p.end,now);
+            })) f.flow=0.;
+            f.measured=true;
+        }
         f.landing={};
     }
     for (const auto &p:water.packets) {
@@ -774,6 +789,10 @@ void WaterfallFlow::track_flight(int island,const FlightWater &water,double now)
                 }
                 if (src.natural() && f.reach==int(uint32_t(src.id))) {nearest=j;break;}
                 if (f.shaft_jet || f.closed_loop) continue;
+                // 真实支流漫溢可以和主口同帧抵达。不能按坐标就近把支流尾水
+                // 并入尚未接管的主口，让短前锋覆盖已贯通的标定延迟线。
+                if (!src.natural() && f.reach>=0 && std::any_of(water.packets.begin(),water.packets.end(),
+                        [&](const auto &a){return a.source.folded_mouth() && int(uint32_t(a.source.id))==f.reach;})) continue;
                 const double dist=distance2(f,src.point.x,src.point.z),reach=std::max(4.,f.width*.65+2.);
                 if (dist<best && dist<=reach*reach) {nearest=j;best=dist;}
             }

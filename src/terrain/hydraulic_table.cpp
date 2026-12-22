@@ -109,6 +109,8 @@ void FaceProfile::connect(const HydraulicSite &l, const HydraulicSite &r, bool x
     const double n2 = l.zone < 0 ? nr*nr : r.zone < 0 ? nl*nl : 0.5*(nl*nl + nr*nr);
     const auto gl=l.bed.exposed_drag(),gr=r.bed.exposed_drag();
     openings(l,r,x,[&](double y, double w) {
+        if (l.zone<0 && !l.bed.valid_land) y=std::max(y,r.bed.rim_crest);
+        if (r.zone<0 && !r.bed.valid_land) y=std::max(y,l.bed.rim_crest);
         append({a,b,y,w,n2,0.0},stride,l.zone<0?gr:gl,r.zone<0?gl:gr);
     });
 }

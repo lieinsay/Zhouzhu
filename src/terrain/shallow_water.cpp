@@ -49,7 +49,7 @@ Section Section::at(const DynamicBedSample &bed, double x, double z, double dx) 
     const double lo = 0.5 + (offset - 0.5 * c.width_m) / dx;
     const double hi = 0.5 + (offset + 0.5 * c.width_m) / dx;
     require(std::min(1.0, hi) > std::max(0.0, lo), "SWE: channel outside cell footprint");
-    return {std::max(0.0, lo), std::min(1.0, hi), c.bank_height_m, c.width_m, along_x, lo < 0.0, hi > 1.0};
+    return {std::max(0.0, lo), std::min(1.0, hi), c.bank_height_m, c.width_m, along_x, lo < 0.0, hi > 1.0,c.apertures};
 }
 
 namespace {
@@ -112,28 +112,34 @@ Flux hll(Side l, Side r, double g) {
 
 // 一条共享面上分别积分槽底条带和岸肩条带。横过主槽侧边时，
 // 只有槽底确实延伸到另一侧才允许低于肩高的水通过。
-double sill(const Section &s, bool along_x, bool high_side, double at) {
-    if (along_x == s.along_x) return at >= s.lo && at < s.hi ? 0.0 : s.bank_m;
-    return (high_side ? s.crosses_high : s.crosses_low) ? 0.0 : s.bank_m;
-}
+struct Aperture { double lo,hi; };
 
+Aperture aperture(const Section &s,bool along_x,bool high) {
+    if (s.apertures) {
+        const auto face=(along_x?0:2)+int(high);
+        const auto range=s.apertures>>(8*face);
+        return {double(range&7)/6.,double((range>>4)&7)/6.};
+    }
+    if (along_x==s.along_x) return {s.lo,s.hi};
+    return {0.,(high?s.crosses_high:s.crosses_low)?1.:0.};
+}
 } // namespace
 
 FaceStrips::FaceStrips(const Section &left, const Section &right, bool along_x) {
+    const auto a=aperture(left,along_x,true),b=aperture(right,along_x,false);
     std::array<double, 6> cuts{0.0, 1.0};
     int n = 2;
-    for (const auto *s : {&left, &right}) {
-        if (s->bank_m && along_x == s->along_x) {
-            cuts[n++] = s->lo;
-            cuts[n++] = s->hi;
-        }
+    for (auto p:{a,b}) {
+        if (p.lo>0.) cuts[n++]=p.lo;
+        if (p.hi<1.) cuts[n++]=p.hi;
     }
     std::sort(cuts.begin(), cuts.begin() + n);
     for (int i = 1; i < n; ++i) {
         const double width = cuts[i] - cuts[i - 1];
         if (width == 0.0) continue;
         const double at = 0.5 * (cuts[i] + cuts[i - 1]);
-        strips[count++] = {cuts[i-1], cuts[i], sill(left, along_x, true, at), sill(right, along_x, false, at)};
+        strips[count++] = {cuts[i-1],cuts[i],at>=a.lo && at<a.hi?0.:left.bank_m,
+                           at>=b.lo && at<b.hi?0.:right.bank_m};
     }
 }
 
@@ -179,7 +185,7 @@ void apply_manning(State &s, double radius, double n, double g, double dt) {
 }
 
 std::vector<DrainShaft> DrainShaft::cluster(const std::vector<Cell> &points,double dx,double west,double north,
-                                            const std::function<bool(int,int)> &land) {
+                                            const std::function<bool(int,int)> &land,Outlets outlets) {
     const std::set<Cell> all(points.begin(),points.end());
     auto remaining=all;
     std::vector<DrainShaft> result;
@@ -188,7 +194,6 @@ std::vector<DrainShaft> DrainShaft::cluster(const std::vector<Cell> &points,doub
         const auto origin=*remaining.begin();
         d.holes.push_back(origin);
         remaining.erase(origin);
-        bool coast=false;
         for (size_t k=0;k<d.holes.size();++k) {
             const auto [i,j]=d.holes[k];
             d.state.x+=west+(i+.5)*dx;
@@ -196,12 +201,14 @@ std::vector<DrainShaft> DrainShaft::cluster(const std::vector<Cell> &points,doub
             for (auto [di,dj]:{Cell{-1,0},Cell{1,0},Cell{0,-1},Cell{0,1}}) {
                 const Cell other{i+di,j+dj};
                 if (remaining.erase(other)) d.holes.push_back(other);
+                else if (all.count(other)) continue;
                 else if (land(i+di,j+dj))
                     d.perimeter.push_back({west+(i+di+.5)*dx,north+(j+dj+.5)*dx,0.,0.,-di,-dj});
-                else if (!all.count(other)) coast=true;
+                else d.open_width_m+=dx;
             }
         }
-        if (coast || d.perimeter.empty()) continue;
+        // 临岸孔仅以有支撑的一侧构成湿周，朝海的敞开边没有供方。
+        if (d.perimeter.empty() || (outlets==Outlets::ClosedLoops && d.open_width_m>0.)) continue;
         auto &s=d.state;
         s.x/=d.holes.size();s.z/=d.holes.size();
         s.id=(uint64_t(uint32_t(int64_t(std::floor(west/dx))+origin.first))<<32) |
@@ -220,7 +227,7 @@ void Solver::build_shafts() {
     for (int k=0;k<int(bed_.size());++k) if (bed_[k].through_void) holes.emplace_back(k%w,k/w);
     shafts_=DrainShaft::cluster(holes,grid_.cell_m,grid_.west_m,grid_.north_m,[&](int i,int j) {
         return i>=0 && i<w && j>=0 && j<grid_.rows && bed_[j*w+i].holds_water();
-    });
+    },DrainShaft::Outlets::All);
     index_shafts();
 }
 
@@ -348,7 +355,6 @@ void Solver::check_state(const State &s) {
 void Solver::distribute(const std::vector<Source> &sources) {
     const double area = grid_.cell_m * grid_.cell_m;
     for (const auto &src : sources) {
-        if (src.cells.empty() && !src.flow_m3s && !decoded_.empty()) continue;
         require(std::isfinite(src.flow_m3s) && std::isfinite(src.vx_m_s) && std::isfinite(src.vz_m_s),
                 "SWE: invalid source rate or velocity");
         double weights = 0.0;
@@ -375,9 +381,7 @@ void Solver::distribute(const std::vector<Source> &sources) {
 
 double Solver::transport(const std::vector<State> &field, double max_dt, double &escape_rate,
                          ExchangeBoundary *boundary, int stage, JobPool *pool) {
-    const bool local=!decoded_.empty();
-    if (local) for (int k:active_) changes_[k]={};
-    else std::fill(changes_.begin(),changes_.end(),Change{});
+    std::fill(changes_.begin(),changes_.end(),Change{});
     if (!shafts_.empty()) limit_shafts(field,stage);
     const double dx = grid_.cell_m, g = grid_.gravity_m_s2;
     escape_rate = 0.0;
@@ -392,14 +396,13 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
             };
             struct Pair { Trace minus, plus; };
             auto traces = [&](int k, int i) -> Pair {
-
                 const State &s = field[k];
                 if (s.h == 0.0) return {};
                 auto normal = [&](const State &q) { return q.h ? (along_x ? q.hu : q.hv) / q.h : 0.0; };
                 auto tangent = [&](const State &q) { return q.h ? (along_x ? q.hv : q.hu) / q.h : 0.0; };
                 const Trace center{s.h, normal(s), tangent(s), 0.0};
                 // 边界、阻水面和非矩形断面不跨界拟合斜率，退回保正的常值重构。
-                if ((local && decoded_[k]==2) || (!periodic && (i == 0 || i == length - 1)) || sections_[k].bank_m) return {center, center};
+                if ((!periodic && (i == 0 || i == length - 1)) || sections_[k].bank_m) return {center, center};
                 const int m = i == 0 ? k + (length - 1) * stride : k - stride;
                 const int p = i == length - 1 ? k - (length - 1) * stride : k + stride;
                 if (blocked(m, k) || blocked(k, p) || !bed_[m].holds_water() || !bed_[p].holds_water() ||
@@ -437,7 +440,6 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
                 momentum -= fraction * sign * sections_[k].stored_depth(s.h) * u * (u + wave);
             };
             auto face = [&](int a, int b, Trace ta, Trace tb, double fall, ExchangePort *port = nullptr) {
-                if (!decoded_.empty() && (a<0 || !decoded_[a]) && (b<0 || !decoded_[b])) return;
                 const bool left = a >= 0 && bed_[a].holds_water();
                 const bool right = b >= 0 && bed_[b].holds_water();
                 if (port && !port->active) port = nullptr;
@@ -460,6 +462,17 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
                     if (left) wall(a, 1.0, ta);
                     if (right) wall(b, -1.0, tb);
                     return;
+                }
+                // 临崖堰与 L0 共用同一出口槛高。坝下存水留在原列，越顶部分才进入 HLL。
+                if (!coupled && left!=right) {
+                    const int k=left?a:b,other=left?b:a;
+                    const auto &bank=bed_[k];
+                    if (bank.rim_crest>bank.bed_y && (other<0?!port || !port->bed.valid_land:!bed_[other].valid_land)) {
+                        auto &trace=left?ta:tb;
+                        const double rise=bank.rim_crest-bank.bed_y;
+                        if (trace.h<=rise) {wall(k,left?1.:-1.,trace);return;}
+                        trace.h-=rise;
+                    }
                 }
                 const double dz = coupled ? (left ? port->bed.bed_y - bed_[a].bed_y : bed_[b].bed_y - port->bed.bed_y)
                                           : left && right ? bed_[b].bed_y - bed_[a].bed_y - fall : 0.0;
@@ -527,25 +540,19 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
                 }
             };
             const int first = along_x ? j * grid_.columns : j;
-            auto sweep_run=[&](int begin,int end) {
-                int k=first+begin*stride;
-                const auto start=traces(k,begin);
-                if (begin) face(k-stride,k,traces(k-stride,begin-1).plus,start.minus,0.);
-                else if (!periodic) face(-1,k,{},start.minus,0.,
-                    boundary?&(along_x?boundary->west:boundary->north)[j]:nullptr);
-                Trace previous=start.plus;
-                for (int i=begin+1;i<end;++i) {
-                    k+=stride;
-                    const auto current=traces(k,i);
-                    face(k-stride,k,previous,current.minus,0.);
-                    previous=current.plus;
-                }
-                if (end<length) face(k,k+stride,previous,traces(k+stride,end).minus,0.);
-                else if (periodic) face(k,first,previous,start.minus,drop);
-                else face(k,-1,previous,{},0.,boundary?&(along_x?boundary->east:boundary->south)[j]:nullptr);
-            };
-            if (local) for (const auto &r:(along_x?rows_:columns_)[j]) sweep_run(r.begin,r.end);
-            else sweep_run(0,length);
+            int k=first;
+            const auto start=traces(k,0);
+            if (!periodic) face(-1,k,{},start.minus,0.,
+                boundary?&(along_x?boundary->west:boundary->north)[j]:nullptr);
+            Trace previous=start.plus;
+            for (int i=1;i<length;++i) {
+                k+=stride;
+                const auto current=traces(k,i);
+                face(k-stride,k,previous,current.minus,0.);
+                previous=current.plus;
+            }
+            if (periodic) face(k,first,previous,start.minus,drop);
+            else face(k,-1,previous,{},0.,boundary?&(along_x?boundary->east:boundary->south)[j]:nullptr);
             lines_[j] = {speed,escaped};
         };
         parallel_ranges(pool,lines,[&](int begin, int end) {
@@ -562,9 +569,7 @@ double Solver::transport(const std::vector<State> &field, double max_dt, double 
     double speed_x = sweep(true, grid_.columns, grid_.rows, grid_.west, grid_.east, grid_.period_drop_x_m);
     double speed_z = sweep(false, grid_.rows, grid_.columns, grid_.north, grid_.south, grid_.period_drop_z_m);
     double dt = max_dt;
-    const auto count=local?active_.size():field.size();
-    for (size_t k=0;k<count;++k) {
-        const size_t i=local?active_[k]:k;
+    for (size_t i=0;i<field.size();++i) {
         const auto &s = sections_[i];
         const double water = s.stored_depth(field[i].h);
         if (changes_[i].out > 0.0) dt = std::min(dt, 0.9 * dx * (water / changes_[i].out));
@@ -608,11 +613,9 @@ State Solver::friction(size_t i, const State &stored, double dt) {
 double Solver::step(double max_dt_s, const std::vector<Source> &sources, ExchangeBoundary *boundary, JobPool *pool,
                     const TimedSources &timed) try {
     require(max_dt_s > 0.0 && std::isfinite(max_dt_s), "SWE: invalid time interval");
-    const bool local=!decoded_.empty();
-    const int count=int(local?active_.size():cells_.size());
+    const int count=int(cells_.size());
     const auto prepare = [&](double dt) {
-        if (local) for (int k:active_) forcing_[k]={};
-        else std::fill(forcing_.begin(), forcing_.end(), Forcing{});
+        std::fill(forcing_.begin(), forcing_.end(), Forcing{});
         distribute(sources);
         if (timed) distribute(timed(dt));
     };
@@ -644,8 +647,7 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
         if (audit_.elapsed_s + dt == audit_.elapsed_s)
             throw std::domain_error("SWE: time step below clock resolution");
         parallel_ranges(pool,count,[&](int begin, int end) {
-            for (int k=begin;k<end;++k) {
-                const int i=local?active_[k]:k;
+            for (int i=begin;i<end;++i) {
                 const auto a = with_depth(cells_[i], sections_[i].stored_depth(cells_[i].h));
                 auto q = euler(i, a, dt / dx);
                 // 连续注水和阻力都参与预测面流速，均匀流的预测阶段也应平衡。
@@ -657,8 +659,7 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
                     q.hv += dt * rate.hv;
                 }
                 next_[i] = q;
-                predictor_[i] = local && decoded_[i]==2 && !changes_[i].in && !changes_[i].out ?
-                    with_depth(q,sections_[i].depth(q.h)) : friction(i, q, dt);
+                predictor_[i] = friction(i, q, dt);
                 stage_faces_[i] = changes_[i].faces;
             }
         });
@@ -668,8 +669,7 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
         if (timed) prepare(limit);
     }
     parallel_ranges(pool,count,[&](int begin, int end) {
-        for (int k=begin;k<end;++k) {
-            const int i=local?active_[k]:k;
+        for (int i=begin;i<end;++i) {
             const auto &section = sections_[i];
             const auto a = with_depth(cells_[i], section.stored_depth(cells_[i].h));
             // 第二次面通量用已受阻的预测速度，但修正时从阻力前的守恒量
@@ -688,20 +688,15 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
                 s.hv *= keep;
                 s.h -= take;
             }
-            next_[i] = local && decoded_[i]==2 && !changes_[i].in && !changes_[i].out ?
-                with_depth(s,section.depth(s.h)) : friction(i, s, dt);
+            next_[i] = friction(i, s, dt);
             auto &flux = stage_faces_[i];
             flux.east = 0.5 * (flux.east + changes_[i].faces.east);
             flux.south = 0.5 * (flux.south + changes_[i].faces.south);
         }
     });
     double injected = 0.0, pumped = 0.0, correction = 0.0;
-    double change=0.,err=0.;
-    for (int k=0;k<count;++k) {
-        const int i=local?active_[k]:k;
+    for (int i=0;i<count;++i) {
         const auto &src=forcing_[i];
-        if (local) accumulate_volume(change,err,area*(sections_[i].stored_depth(next_[i].h)-
-            sections_[i].stored_depth(cells_[i].h)));
         if (src.supply.h>0.0) accumulate_volume(injected,correction,dt * src.supply.h * area);
         pumped += src.taken * area;
     }
@@ -718,8 +713,7 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
             port.rim_m3 = port.bed.holds_water() ? 0.0 : v;
             next.exchange_m3 += port.volume_m3;
         }
-    if (local) accumulate_volume(next.current_m3,volume_roundoff_,change);
-    else {next.current_m3=volume(next_,sections_,area);volume_roundoff_=0.;}
+    next.current_m3=volume(next_,sections_,area);
     next.elapsed_s += dt;
     ++next.steps;
     if (!std::isfinite(next.residual_m3()) || !std::isfinite(next.elapsed_s)) {
@@ -728,7 +722,6 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
     }
     for (auto &m:meters_) {
         const int k=m.site;
-        if (local && !decoded_[k]) continue;
         m.east+=dt*stage_faces_[k].east;
         m.south+=dt*stage_faces_[k].south;
         m.supply+=area*(dt*forcing_[k].supply.h-forcing_[k].taken);
@@ -744,13 +737,8 @@ double Solver::step(double max_dt_s, const std::vector<Source> &sources, Exchang
         m.drag_z-=impulse*v;
         m.dissipation+=impulse*speed*speed*(1.+.5*drag);
     }
-    if (local) for (int k:active_) {
-        cells_[k]=next_[k];
-        discharges_[k]=stage_faces_[k];
-    } else {
-        cells_.swap(next_);
-        discharges_.swap(stage_faces_);
-    }
+    cells_.swap(next_);
+    discharges_.swap(stage_faces_);
     audit_ = next;
     return dt;
 } catch (const InvalidState &error) {

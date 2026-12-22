@@ -126,6 +126,8 @@ inline bool flight_contiguous(double end,double begin) {
     return begin-end<=std::max(1.e-6,32.*std::numeric_limits<double>::epsilon()*std::abs(end));
 }
 
+// 自由崖缘的薄膜能否在重力作用下脱离，沿用破碎模型的水密度与表面张力。
+bool gravity_spill(double depth_m);
 double breakup_rate(double area,double width,double speed,double relative_speed,double turbulence);
 double flight_time(double height,double down_speed=0.);
 

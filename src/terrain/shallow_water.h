@@ -37,6 +37,7 @@ struct Section {
     // 槽底在该格横断面上的归一化区间。无槽时整格连通。
     double lo = 0.0, hi = 1.0, bank_m = 0.0, full_width_m = 0.0;
     bool along_x = false, crosses_low = true, crosses_high = true;
+    uint32_t apertures=0;
     double stored_depth(double h) const; // V / dx²，也即纵向 A / dx
     double depth(double stored) const;
     double hydraulic_radius(double h, double dx) const;
@@ -155,12 +156,6 @@ private:
     std::vector<Section> sections_;
     std::vector<State> cells_, predictor_, next_;
     std::vector<Change> changes_;
-    // 1 为解码块，2 为与之共享通量的单格缓冲带。每个扫向只访问合并后的区间。
-    std::vector<uint8_t> decoded_;
-    std::vector<int> active_;
-    struct Run {int begin,end;};
-    std::vector<std::vector<Run>> rows_,columns_;
-    double volume_roundoff_=0.;
     std::vector<Forcing> forcing_;
     std::vector<Discharge> discharges_, stage_faces_;
     std::vector<Meter> meters_;

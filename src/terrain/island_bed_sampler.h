@@ -6,6 +6,7 @@
 
 namespace skyisle::island { class IslandBody3D; }
 class MacroTerrainEdits;
+struct IslandBodySnapshot;
 
 namespace swe {
 
@@ -25,6 +26,9 @@ public:
     // 样条与切槽叠加后无法从角点证明整片均匀，保留基类的 false。
 
 private:
+    friend struct MacroTerrain;
+    std::shared_ptr<const IslandBodySnapshot> opening_;
+    void cut_section(double x,double z,DynamicBedSample &b) const;
     std::shared_ptr<const skyisle::island::IslandBody3D> body_;
     std::shared_ptr<const MacroTerrainEdits> edits_;
     uint64_t version_;

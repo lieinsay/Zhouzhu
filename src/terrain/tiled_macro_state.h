@@ -82,6 +82,7 @@ struct Zone {
     std::vector<size_t> incident;
     TileKey key;
     bool listed = false, opened = false, fine = false, awake = true, evolved = false, shape_listed=false;
+    double shear=0.; // 撤窗时相对于分区平均流速的动能余量（除以密度）
     bool compiled=false; // 稳态剖面仍持有库存，只有实际抵达的波前使其重解动量
     double signal_m = 0.0, distance_m = 0.0;
     double available = 0.0, wet_area = 0.0, stage = 0.0;
@@ -155,29 +156,32 @@ struct WindowStencil {
 };
 } // namespace tiled
 
+// 相邻两个物理时间窗的逐项均值。采样时只累加已经接受的柱、面与口门。
+struct WaveHistory {
+    struct Sample { double sum=0.,prior=0.; };
+    struct Column { Sample h,hu,hv,east,south; };
+    struct Port { Sample h,q; };
+    std::vector<Column> column;
+    std::vector<Sample> face,rim,stage;
+    std::vector<Port> drain;
+    double span=0.,prior=0.,travel=0.;
+};
+
 struct TiledPatch {
     TiledMacroWater::Gauge gauge;
     struct Departure {
-        std::vector<State> previous;
+        WaveHistory history;
         sim::GuardBound residual{1.,.8,-1.,-.8,3.};
         double quiet_s=0.;
     } departure;
     double protected_s=0.;
     bool forced(double now) const;
-    // 16×16 个 32 m 分区。解码集合由编辑足迹和实际湿连通传播决定。
+    // 仅记录扰动起点，供传播时间估算及旧存档往返。整窗共享唯一求解状态。
     std::bitset<256> disturbed;
     static int partition(int site) {return (site/4096)*16+(site%256)/16;}
     void disturb(double x,double z);
-    void decode(double dt);
-    bool local_trial=false;
     double last_cfl_s=0.,substep_ms=0.;
-    std::bitset<256> mask_blocks;
-    std::vector<State> baseline;
-    std::vector<Source> local_sources;
-    std::vector<double> local_weights;
-    std::vector<std::vector<Source::Cell>> remote_cells;
-    double round_trip() const;
-    bool settled(double dt,double now);
+    bool settled(double dt,double now,const std::vector<RimOutlet> &outlets,const std::vector<tiled::Face> &faces);
     // 平湖证书只在换床、换窗、端口变化或收到撞击时失效。
     bool level_checked=false,still=false;
     double plane=0;
@@ -196,6 +200,7 @@ struct TiledPatch {
     struct Interior { size_t face; int site; };
     struct Release { size_t outlet; double width,h,vx,vz,t,dt,volume; };
     std::vector<Release> releases;
+    std::vector<Solver::Discharge> integrated;
     struct Rim {
         size_t face, first, end;
         int site;
@@ -326,6 +331,7 @@ struct TiledMacroWater::Domain {
         FlightSource source;
         double volume=0.,begin=0.,end=0.;
         int nx=0,nz=0;
+        bool measured=false;
     };
     std::map<uint64_t,RimFlux> rim_flux;
     void flush_rim(double start);
@@ -344,36 +350,43 @@ struct TiledMacroWater::Domain {
     std::map<std::pair<TileKey,bool>,std::vector<HydraulicLink>> seams;
     std::vector<Face> faces;
     std::vector<Zone *> active;
-    std::vector<size_t> watched;
+    std::vector<size_t> watched,bank_faces;
     std::vector<Face *> wet_faces; // 仅单步内有效，接纳新块后重新收集
     std::vector<RimOutlet> outlets;
     std::vector<TileInterface> interfaces;
     std::vector<tiled::LakeBasin> lakes;
     std::vector<SourcePlan::Footprint> source_areas;
     void compile_areas();
-    bool lakes_dirty=true;
-    void group_lakes();
+    bool lakes_dirty=true,equilibrium_lakes=false;
+    void group_lakes(bool equilibrium);
 
     // 折叠缓存仅由此域独占。面和柱都用本代索引，换床、切窗、恢复时重测。
     struct TimeModel {
         FoldReport report;
         sim::GuardBound error{1.,.8,-1.,-.8,3.};
         bool restored_steady=false;
-        double observed=0;
-        std::vector<double> heads,rates;
-        std::vector<State> previous;
-        std::vector<double> discharge;
+        double observed=0.,elapsed=0.;
+        WaveHistory history;
         HydraulicGraph graph;
-        struct Column {int k;double datum;};
+        struct Column {
+            int k;
+            double datum,reference,gap;
+            double depth(double h) const {
+                return std::max(0.,h-datum-std::clamp(h-reference,0.,gap));
+            }
+        };
         struct Owner {
             std::vector<Zone *> macro;
             std::vector<Column> fine;
             TiledPatch *window=nullptr;
             double compensation=0.;
-            int basin=-1;
-            size_t shared=HydraulicPort::outside;
+            int basin=-1,remote_lake=-1;
+            bool forced=false;
+            double runoff_area=0.,film=0.;
+            size_t shared=HydraulicPort::outside,first=HydraulicPort::outside;
         };
         std::vector<Owner> owners;
+        std::map<int,ControlStorage> unclaimed;
         struct Link {
             size_t face,outlet=HydraulicPort::outside;
             double sign=1.;
@@ -381,6 +394,16 @@ struct TiledMacroWater::Domain {
             std::vector<Band> rim;
         };
         std::vector<Link> links;
+        // 按供方索引干面。试算中只需检查有可动水的节点，已唤醒的面不再清零。
+        struct Sentry { size_t face,next; double held; };
+        std::vector<Sentry> dry;
+        std::vector<uint8_t> activated;
+        size_t cleared=0;
+        void watch(size_t face,size_t id,double held) {
+            auto &first=owners[id].first;
+            dry.push_back({face,first,held});
+            first=dry.size()-1;
+        }
         struct Allocation {size_t source,node;double weight;TiledPatch *window;};
         std::vector<Allocation> allocation;
         std::vector<Allocation> work;
@@ -392,6 +415,7 @@ struct TiledMacroWater::Domain {
     void invalidate_time(bool trip=true);
     void observe(double dt);
     void compile_routes();
+    void connect_lake_stock(const std::vector<size_t> &basins);
     double solve_graph(double limit);
     bool needs_observation() const;
     void compile_window();

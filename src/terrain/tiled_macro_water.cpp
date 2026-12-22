@@ -1,3 +1,4 @@
+#include "island_body_view.h"
 #include "tiled_macro_state.h"
 #include "macro_flow.h"
 #include "swe_parallel.h"
@@ -6,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <set>
+#include <iomanip>
 #include <sstream>
 #include <stdexcept>
 
@@ -21,23 +23,48 @@ void independent(JobPool &pool,const std::vector<T *> &items,F visit) {
 }
 }
 
+double MacroBudget::lake_exchange_m3() const {
+    double v=0.,err=0.;
+    for (const auto &[id,s]:lake_stock) accumulate_volume(v,err,s.exchange);
+    return v;
+}
+
 double MacroBudget::residual_m3() const {
-    return std::abs((initial_m3+initial_flight_m3+hydro_supply_m3+artificial_in_m3+conduit.initial_m3)-
+    return std::abs((initial_m3+initial_flight_m3+hydro_supply_m3+artificial_in_m3+conduit.initial_m3+lake_exchange_m3())-
         (pumped_m3+rim_outflow_m3+current_m3+flight_m3+terrain_removed_m3+conduit.current_m3+conduit.removed_m3));
 }
 
 // 竖向柱塞已计入 flight。改地列转交地表的水是域内交换，仅核销一次。
-double MacroBudget::relative_mass(const ColumnAudit &col) const {
+double MacroBudget::relative_mass(const ColumnAudit &col,double *difference) const {
     double sum=0.,err=0.;
     for (double v:{initial_m3,initial_flight_m3,conduit.initial_m3,col.initial_m3,
             hydro_supply_m3,-col.supplied_m3,col.rain_m3,artificial_in_m3})
         accumulate_volume(sum,err,v);
     const double scale=std::max(1.,sum);
+    accumulate_volume(sum,err,lake_exchange_m3());
     for (double v:{current_m3,flight_m3,conduit.current_m3,col.current_m3,pumped_m3,
             rim_outflow_m3,terrain_removed_m3,conduit.removed_m3,col.loss_m3,
             col.terrain_removed_snow_m3,col.terrain_removed_subsurface_m3,col.returned_m3})
         accumulate_volume(sum,err,-v);
+    if (difference) *difference=sum;
     return std::abs(sum)/scale;
+}
+
+std::string MacroBudget::inventory(const ColumnAudit &col) const {
+    double difference;
+    const double relative=relative_mass(col,&difference);
+    std::ostringstream out;
+    out<<std::setprecision(17)<<" t="<<elapsed_s<<" relative="<<relative<<" delta_m3="<<difference
+       <<" initial="<<initial_m3<<" initial_flight="<<initial_flight_m3<<" initial_pipe="<<conduit.initial_m3
+       <<" initial_columns="<<col.initial_m3<<" hydro="<<hydro_supply_m3<<" columns_to_surface="<<col.supplied_m3
+       <<" rain="<<col.rain_m3<<" artificial="<<artificial_in_m3<<" surface="<<current_m3
+       <<" fine="<<fine_current_m3<<" macro="<<macro_current_m3<<" flight="<<flight_m3
+       <<" remote_lake_exchange="<<lake_exchange_m3()
+       <<" pipe="<<conduit.current_m3<<" columns="<<col.current_m3<<" pumped="<<pumped_m3
+       <<" rim="<<rim_outflow_m3<<" removed="<<terrain_removed_m3<<" pipe_removed="<<conduit.removed_m3
+       <<" losses="<<col.loss_m3<<" snow_removed="<<col.terrain_removed_snow_m3
+       <<" ground_removed="<<col.terrain_removed_subsurface_m3<<" returned="<<col.returned_m3;
+    return out.str();
 }
 
 void TiledMacroWater::Domain::connect(Block &left,Block &right,const std::vector<HydraulicLink> &links) {
@@ -71,6 +98,7 @@ void TiledMacroWater::Domain::connect(Block &left,Block &right,const std::vector
             f.bank.side=normal>=0?1:-1;
         }
         const auto index = faces.size();
+        if (f.bank.side) bank_faces.push_back(index);
         faces.push_back(f);
         for (auto *z : {f.a,f.b}) if (z) {
             z->incident.push_back(index);
@@ -96,8 +124,26 @@ void TiledMacroWater::Domain::load(TileKey key) {
     lakes_dirty=true;
     conduits.visit(key);
     audit.conduit=conduits.state.audit();
+    double delta=0.,dc=0.;
     for (auto &z : block.zones) {
         z.key = key;
+        const auto &opening=cache.terrain().opening;
+        if (opening && z.bed->lake>=0 && z.bed->initial_m3>0.) {
+            const auto lake=z.bed->lake;
+            auto &stock=audit.lake_stock[lake];
+            const double initial=opening->water.lake_volume_m3.at(lake)-stock.claimed;
+            stock.claimed+=z.bed->initial_m3;
+            if (stock.exchange!=0.) {
+                const double available=initial-stock.exchange;
+                if (!(available>=0.)) throw std::domain_error("SWE: exhausted lake storage");
+                const double v=std::min(available,z.bed->storage.volume(stock.stage));
+                stock.exchange=(opening->water.lake_volume_m3.at(lake)-stock.claimed)-(available-v);
+                accumulate_volume(delta,dc,v-z.volume);
+                z.volume=z.next=v;z.level=z.bed->storage.level(v);
+                z.velocity={stock.vx,stock.vz,1.,1.};
+                z.evolved=true;
+            } else stock.stage=opening->water.lake_stage_m.at(lake);
+        }
         z.awake = !sparse;
         if (z.volume > 0.0 && z.awake) open(z);
         else if (z.volume > 0.0) include(z);
@@ -120,8 +166,8 @@ void TiledMacroWater::Domain::load(TileKey key) {
     }
     accumulate_volume(audit.initial_m3,correction.initial,tile.initial_m3());
     audit.loaded_initial_m3 = audit.initial_m3;
-    accumulate_volume(audit.current_m3,correction.current,tile.initial_m3());
-    audit.macro_current_m3 += tile.initial_m3();
+    accumulate_volume(audit.current_m3,correction.current,tile.initial_m3()+delta);
+    audit.macro_current_m3 += tile.initial_m3()+delta;
 }
 
 // 一步只在已知所有可能出流的陆地共享面均有对侧所有者后才可接受。
@@ -424,8 +470,11 @@ double TiledMacroWater::Domain::advance(double limit) {
         ++audit.nan_inf_events;
         throw std::domain_error("SWE: non-finite tiled state");
     };
-    group_lakes();
+    // 自动时钟下 L1 整窗唤醒不改变窗外 L0 湖泊的物理身份。若换床切断
+    // 湿槛，连通分组会重建，宏观受扰成员也会单独解算。纯显式轨保留局部波前。
+    group_lakes(event_clock);
     wet_faces.clear();
+    for (auto &o:outlets) {o.flow_m3s=0.;o.measured=false;}
     for (const auto &d:drains) for (const auto &b:d.bands) faces[b.face].trial=0.;
     for (auto i : watched) {
         auto &f = faces[i];
@@ -455,7 +504,7 @@ double TiledMacroWater::Domain::advance(double limit) {
         if (f.dynamic) {
             if (f.flux.wave>0) for (auto *z:{f.a,f.b}) if (z) {
                 include(*z);
-                z->signal_rate+=f.flux.wave*std::max(2.,f.p.width_m);
+                z->signal_rate+=f.flux.wave*f.p.width_m;
             }
             continue;
         }
@@ -602,7 +651,7 @@ double TiledMacroWater::Domain::advance(double limit) {
     advance_flight(dt);
     expire_shapes();
     bool released=false;
-    for (size_t i=guards.size();i>0;--i) if (guards[i-1]->settled(dt,audit.elapsed_s)) {
+    for (size_t i=guards.size();i>0;--i) if (guards[i-1]->settled(dt,audit.elapsed_s,outlets,faces)) {
         release_guard(i-1,true);
         released=true;
     }
@@ -723,6 +772,7 @@ void TiledMacroWater::Domain::commit(double dt,MacroBudget next,Totals sums) {
             auto &o = outlets[k++];
             const double h=std::max(0.,e.profile.local(f.a!=nullptr,band,head)-band.sill_m);
             if (!f.shaft) o.flow_m3s = f.p.critical_area>0. ? std::abs(f.q)*band.width_m*h*std::sqrt(h)/f.p.critical_area : 0.;
+            o.measured=o.flow_m3s>0. || (f.a?f.a:f.b)->bed->modified;
             o.volume_m3 += o.flow_m3s*dt;
             if (o.flow_m3s>0) {
                 emit_rim(o,band.width_m,h,f.exit_vx,f.exit_vz,audit.elapsed_s,dt,o.flow_m3s*dt);
@@ -782,10 +832,6 @@ void TiledMacroWater::load(TileKey key) {
 MacroStep TiledMacroWater::step(double limit, const std::vector<WaterPoint> &points,
                                const std::vector<WaterRegion> &regions) {
     if (!(limit > 0.0 && std::isfinite(limit))) throw std::invalid_argument("SWE: invalid time limit");
-    if (auto &p=domain_->patch) {
-        if (!p->local_trial) p->solver->decoded_.clear();
-        p->local_trial=false;
-    }
     // 显式 step 是对拍用全展开入口。不能把观察窗的编译证书带进参考轨。
     if (!domain_->time_model.graph.nodes.empty() || !points.empty() || !regions.empty()) {
         if (!domain_->time_model.graph.nodes.empty()) {

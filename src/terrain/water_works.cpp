@@ -202,7 +202,11 @@ DynamicBedSample DamBedSampler::sample_cell(double x,double z,double span) const
     if (b.holds_water()) {
         const double y=height(x,z,b.bed_y);
         b.dam=y>b.bed_y;
-        b.bed_y=y;
+        if (b.dam && (!natural_.sample_cell(x-span,z,span).valid_land ||
+                !natural_.sample_cell(x+span,z,span).valid_land ||
+                !natural_.sample_cell(x,z-span,span).valid_land ||
+                !natural_.sample_cell(x,z+span,span).valid_land)) b.rim_crest=y;
+        else b.bed_y=y;
     }
     return b;
 }
@@ -210,12 +214,12 @@ DynamicBedSample DamBedSampler::sample_cell(double x,double z,double span) const
 void DamBedSampler::apply(Solver &solver, const std::vector<double> &natural_y) const {
     const auto &g=solver.grid();
     require_work(natural_y.size()==solver.bed_.size(),"missing natural bed");
-    // 岛体实床没有亚格槽。只改底高，截面、h、hu、hv、库存和历史进出账原样保留。
+    // 坝床平移保留原格亚格截面、h、hu、hv、库存和历史进出账。
     for (size_t i=0;i<natural_y.size();++i) if (solver.bed_[i].holds_water()) {
         const double x=g.west_m+(i%g.columns+0.5)*g.cell_m;
         const double z=g.north_m+(i/g.columns+0.5)*g.cell_m;
-        solver.bed_[i].bed_y=height(x,z,natural_y[i]);
-        solver.bed_[i].dam=solver.bed_[i].bed_y>natural_y[i];
+        auto &bed=solver.bed_[i];
+        if (bed.dam || height(x,z,natural_y[i])>natural_y[i]) bed=sample_cell(x,z,g.cell_m);
     }
     solver.terrain_version_=version_;
 }

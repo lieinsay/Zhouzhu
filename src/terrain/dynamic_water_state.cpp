@@ -200,6 +200,16 @@ void graph_fields(IO &io,Data &s) {
     }
 }
 
+template<class IO,class State>
+void lake_fields(IO &io,State &s) {
+    uint32_t tag=0x31564b4c; // LKV1
+    io(tag);
+    require(tag==0x31564b4c,"ZHWS lake inventory marker");
+    registry(io,s.budget.lake_stock,48,[&](auto &l) {
+        io(l.claimed);io(l.exchange);io(l.stage);io(l.vx);io(l.vz);
+    });
+}
+
 template<class IO,class Columns>
 void land_fields(IO &io,Columns &columns) {
     uint32_t tag=0x314c4f43; // COL1
@@ -305,6 +315,8 @@ void validate_water_state(const DynamicWaterState &s,const WaterIdentity &expect
     for (double v:{a.elapsed_s,a.initial_m3,a.loaded_initial_m3,a.current_m3,a.hydro_supply_m3,a.artificial_in_m3,
                    a.pumped_m3,a.rim_outflow_m3,a.reflux_in_m3,a.reflux_out_m3,a.terrain_removed_m3,a.retired_rim_m3})
         require(std::isfinite(v) && v>=0,"ZHWS invalid budget field");
+    for (const auto &[key,l]:a.lake_stock)
+        require(key<=INT32_MAX && finite({l.claimed,l.exchange,l.stage,l.vx,l.vz}) && l.claimed>=0.,"ZHWS invalid lake account");
     require(a.loaded_initial_m3==a.initial_m3 && a.macro_current_m3==a.current_m3 && a.fine_current_m3==0 &&
         !a.negative_volume_events && !a.nan_inf_events && a.clamped_volume_m3==0 &&
         std::abs(a.reflux_in_m3-a.reflux_out_m3-a.reflux_net_m3)<=1.e-8*std::max(1.,a.reflux_in_m3+a.reflux_out_m3) &&
@@ -439,6 +451,7 @@ std::string encode_water_state(const DynamicWaterState &s) {
     if (a.flight_m3 || a.initial_flight_m3 || a.landed_m3 || a.dislodged_m3 ||
             !s.drains.empty() || !s.flight.foam.empty() || !s.flight.wet_wall.empty()) flight_fields(out,s);
     if (s.event_clock) graph_fields(out,s);
+    if (!a.lake_stock.empty()) lake_fields(out,s);
     if (land) land_fields(out,s.columns);
     if (!s.conduits.active.empty()) conduit_fields(out,s.conduits);
     out(water_crc32(out.data));
@@ -466,6 +479,7 @@ DynamicWaterState decode_water_state(std::string_view bytes,const WaterIdentity 
         state.event_clock=true;
         graph_fields(in,state);
     }
+    if (in.data.substr(0,4)=="LKV1") lake_fields(in,state);
     if (v==2) {
         if (in.data.substr(0,4)=="COL1") land_fields(in,state.columns);
         if (!in.data.empty()) {

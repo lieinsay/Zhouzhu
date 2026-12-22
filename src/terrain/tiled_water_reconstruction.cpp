@@ -22,32 +22,36 @@ struct Column {
 };
 
 double balance(Column *begin,Column *end,double target,std::vector<State> &cells) {
-    double shift=0, highest=begin->h;
+    // 把未知量移到最低床上方。微量库存可能比格间高差的一个 ulp 更小，
+    // 不得在世界高程上做近等数相减，也不得用固定绝对误差提前结束。
+    double highest=begin->h;
     for (auto p=begin+1;p<end;++p) highest=std::max(highest,p->h);
-    if (highest<=0) shift=-highest;
+    double surface_depth=std::max(0.,highest);
+    for (auto p=begin;p<end;++p) p->h=highest-p->h;
     for (int pass=0;pass<=2*count+2;++pass) {
         double volume=0,error=0,surface=0;
         for (auto p=begin;p<end;++p) {
-            const double h=p->h+shift;
+            const double h=surface_depth-p->h;
             if (h<0) continue;
             accumulate_volume(volume,error,area*p->storage(h));
             surface+=area*(h<p->bank ? p->fraction : 1.);
         }
         const double delta=target-volume;
-        if (std::abs(delta)<1.e-12) break;
+        if (std::abs(delta)<=8.*std::numeric_limits<double>::epsilon()*target) break;
         if (!(surface>0)) throw std::domain_error("SWE: missing wet transfer section");
-        if (shift+delta/surface==shift) break;
-        shift+=delta/surface;
+        const double estimate=surface_depth+delta/surface;
+        if (estimate==surface_depth) break;
+        surface_depth=estimate;
     }
     double volume=0,error=0;
     auto deepest=begin;
     for (auto p=begin;p<end;++p) {
-        const double h=std::max(0.,p->h+shift);
-        if (h>cells[deepest->id].h) deepest=p;
+        const double h=std::max(0.,surface_depth-p->h);
         cells[p->id]={h,h*p->vx,h*p->vz};
+        if (p->storage(h)>deepest->storage(cells[deepest->id].h)) deepest=p;
         accumulate_volume(volume,error,area*p->storage(h));
     }
-    // 最深柱吸收最后几个 ulp，保持该柱速度。按真实截面逆变换，绝不补负深。
+    // 储水最多的柱吸收最后几个 ulp，保持该柱速度。按真实截面逆变换，绝不补负深。
     auto &s=cells[deepest->id];
     const double old=deepest->storage(s.h);
     const double stored=old+(target-volume)/area;
@@ -101,7 +105,7 @@ WindowTransfer TiledMacroWater::transfer() const {
 // 不用与床面梯度可能不兼容的斜面去替换较低势能的波形。
 void TiledMacroWater::Domain::preserve(TiledPatch &p,bool retain) {
     const auto &s=*p.solver;
-    for (auto *z:p.sites) if (z) z->shape.reset();
+    for (auto *z:p.sites) if (z) {z->shape.reset();z->shear=0.;}
     for (int k=0;k<n*n;++k) {
         const auto &q=s.cells()[k];
         if (!q.h) continue;
@@ -178,6 +182,10 @@ void TiledMacroWater::Domain::expire_shapes() {
         // 残差界后，改用当前库存对应的实床纵坡曲线，不能永久外推旧横坡。
         const bool expired=data && data->volume && z->bed->datum &&
             std::abs(z->level.stage_m-z->bed->storage.level(data->volume).stage_m)>.02;
+        if (expired && z->bed->river) {
+            const double mean=.5*data->volume*(data->vx*data->vx+data->vz*data->vz);
+            z->shear=std::max(0.,data->kinetic-mean)*std::min(1.,z->volume/data->volume);
+        }
         if (!data || !data->volume || !z->volume || z->detailed() || expired) {
             data.reset();
             z->shape_listed=false;
@@ -325,7 +333,68 @@ void TiledMacroWater::Domain::expand(TiledPatch &p) {
             *end++={k,h,vx,vz,sec.bank_m,sec.hi-sec.lo};
         }
         if (end==columns) throw std::domain_error("SWE: wet zone without columns");
-        return balance(columns,end,q.volume,water);
+        const double error=balance(columns,end,q.volume,water);
+        if (!q.bed->river || !q.shear || !q.compiled) return error;
+        // 纵向平均动量不能替代两端的过水流量。由真实端口 Q/A 恢复端面速度头，
+        // 水位差在每一段内部等量归还，剩余动量由内柱均分。没有足够能量则保留均速解。
+        const auto &river=*q.bed->river;
+        const bool x=std::abs(river.tx)>=std::abs(river.tz);
+        const double normal=x?vx:vz;
+        double flux[2]{},wet[2]{};
+        const auto side=[&](int id){
+            const int offset=id-origin;
+            const int j=x?offset%n:offset/n;
+            return j==0?0:j==ratio-1?1:-1;
+        };
+        for (auto i:q.incident) {
+            const auto &f=faces[i];
+            if (!f.a || !f.b || f.link->along_x!=x) continue;
+            const int k=&q==f.a?f.link->profile.bands().front().a:f.link->profile.bands().front().b;
+            const int edge=side(origin+(k/n%ratio)*n+k%ratio);
+            if (edge>=0) flux[edge]+=f.q;
+        }
+        int inner=0;
+        for (auto c=columns;c<end;++c) {
+            if (c->bank) return error;
+            const int edge=side(c->id);
+            if (water[c->id].h>0.) {
+                if (edge<0) ++inner;
+                else wet[edge]+=dx*water[c->id].h;
+            }
+        }
+        if (!inner || (!wet[0] && !wet[1]) || (!wet[0] && flux[0]) || (!wet[1] && flux[1])) return error;
+        State proposed[count];
+        double delta=0.,cross[2]{};
+        for (auto c=columns;c<end;++c) {
+            const int edge=side(c->id);
+            auto &h=proposed[c-columns].h;
+            h=water[c->id].h;
+            if (edge<0 || !h) continue;
+            const double u=flux[edge]/wet[edge];
+            const double shift=.5*(normal*normal-u*u)/gravity;
+            if (h+shift<=0.) return error;
+            h+=shift;delta+=shift;cross[edge]+=dx*h;
+        }
+        const double inner_v=q.volume-dx*(cross[0]+cross[1]);
+        if (inner_v<=0.) return error;
+        const double mean=(q.volume*normal-dx*(flux[0]+flux[1]))/inner_v;
+        double extra=0.,transfer=0.;
+        for (auto c=columns;c<end;++c) {
+            const int edge=side(c->id);
+            auto &s=proposed[c-columns];
+            const double old=water[c->id].h;
+            if (!old) continue;
+            if (edge<0) s.h-=delta/inner;
+            if (s.h<=0.) return error;
+            const double u=edge<0?mean:flux[edge]/cross[edge];
+            s.hu=s.h*(x?u:vx);s.hv=s.h*(x?vz:u);
+            const double dz=fine.bed_[c->id].bed_y-eta+.5*(old+s.h);
+            extra+=area*(.5*s.h*(u-normal)*(u-normal)+gravity*(s.h-old)*dz);
+            transfer+=area*(s.h-old);
+        }
+        if (extra>q.shear || std::abs(transfer)>mass_tolerance*std::max(1.,q.volume)) return error;
+        for (auto c=columns;c<end;++c) water[c->id]=proposed[c-columns];
+        return error+std::abs(transfer);
     };
     for (int j=0;j<cells;++j) for (int i=0;i<cells;++i) {
         const double x=p.grid.west_m+i*cell_m,z=p.grid.north_m+j*cell_m;

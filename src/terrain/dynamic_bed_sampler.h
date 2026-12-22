@@ -32,6 +32,8 @@ struct BedChannel {
     double center_m = 0.0; // 沿 X 的槽填世界 Z，沿 Z 的槽填世界 X
     double width_m = 0.0;
     double bank_height_m = 0.0; // 槽底至岸肩
+    // 斜穿格角的实测亚格槽。四个字节依西、东、北、南存六等分条带的首末位置。
+    uint32_t apertures=0;
 };
 
 // 世界 X/Z 平面，Y 向上，长度单位 m。任一侧标明阻水即封闭该共享面。
@@ -49,6 +51,8 @@ struct DynamicBedSample {
     bool edited=false,dam=false,subcell=false;
     int16_t river_tx=0,river_tz=0; // 实测河轴单位切向，包括不宜设置水位坡度的短弯
     HydraulicDrag drag;
+    // 在最后一列陆地上筑临崖堰，堰顶只约束外排面，列内仍按真实床面蓄水。
+    double rim_crest=-std::numeric_limits<double>::infinity();
 
     // 淹没修正来自裸露的槽底。覆盖它的实体坝面不再具有坝身下的深潭和卵石。
     HydraulicDrag exposed_drag() const { return dam ? HydraulicDrag{} : drag; }

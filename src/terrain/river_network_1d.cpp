@@ -192,9 +192,13 @@ void Face::solve_river() {
         return x==normal ? z->velocity.vx() : z->velocity.vz();
     };
     double al=0,ar=0,wl=0,wr=0,dp=0;
+    // 两侧任一湿润即参加特征波传播，重叠部分只算一遍。
+    // CFL 与 HLL 用同一实测条带，不能把斜穿格角的窄开口统一放大到整格。
+    p.width_m=0.;
     for (const auto &band:profile.bands()) {
         const double l=a && a->volume>0?std::max(0.,profile.local(true,band,a->level.stage_m)-band.sill_m):0.;
         const double r=b && b->volume>0?std::max(0.,profile.local(false,band,b->level.stage_m)-band.sill_m):0.;
+        if (l>0. || r>0.) p.width_m+=band.width_m;
         al+=band.width_m*l; ar+=band.width_m*r;
         if (l>0) wl+=band.width_m;
         if (r>0) wr+=band.width_m;

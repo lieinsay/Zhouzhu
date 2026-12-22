@@ -41,14 +41,17 @@ struct DrainShaft {
     using Cell=std::pair<int,int>;
     std::vector<Cell> holes;
     std::vector<DrainRimPoint> perimeter;
+    double open_width_m=0.; // 接岸分量面向岛外的实际开边总长
     DrainShaftState state;
     // 两个 RK 阶段共用同一几何，限流系数只在本阶段的通量扫描中使用。
     double scale=1.,first_flow=0.,first_raw=0.,first_depth=0.,first_bed=0.;
     // 孔横跨精细窗边界时，宏观侧在整个粗步内保持相同的候选流量。
     std::vector<DrainRimPoint> outside;
     double outside_flow=0.,first_scale=1.,integrated_scale=0.;
+    // 闭环几何查询只需要封闭底孔。水力所有者还要接收临岸开边分量。
+    enum class Outlets { ClosedLoops, All };
     static std::vector<DrainShaft> cluster(const std::vector<Cell> &holes,double dx,double west,double north,
-                                          const std::function<bool(int,int)> &land);
+                                          const std::function<bool(int,int)> &land,Outlets outlets=Outlets::ClosedLoops);
 };
 
 } // namespace swe

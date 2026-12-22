@@ -200,6 +200,10 @@ double flight_time(double height,double down_speed) {
     return (std::sqrt(down_speed*down_speed+2*g*std::max(0.,height))-down_speed)/g;
 }
 
+bool gravity_spill(double h) {
+    return h>0. && rho*g*h*h>=sigma;
+}
+
 double breakup_rate(double area,double width,double speed,double relative_speed,double tu) {
     const double r=width>0 ? area/width : std::sqrt(area/pi);
     if (!(r>0)) return 0.;

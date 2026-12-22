@@ -233,7 +233,7 @@ void island(JobPool &pool,const Field &field) {
             trace+=5.;
         }
     }
-    check(first>0 && first<64,"5C1 单孔波前没有解码全湖");
+    check(first==256,"5C1 单孔扰动展开整窗");
     const auto before=m->fine()->audit().steps;
     const double stop=m->audit().elapsed_s+20.;
     while (m->audit().elapsed_s<stop) m->advance_time(std::min(1.666,stop-m->audit().elapsed_s));

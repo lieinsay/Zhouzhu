@@ -1,4 +1,6 @@
 #include <chrono>
+#include <iomanip>
+#include <sstream>
 #include "tiled_macro_state.h"
 #include "island_body_view.h"
 #include "skyisle/island/hydro_input.hpp"
@@ -110,11 +112,11 @@ void TiledMacroWater::Domain::reconcile(double fine) {
         accumulate_volume(total,error,z->volume);
     }
     const double current = total+fine;
-    if (!std::isfinite(current) || std::abs(current-audit.current_m3) > 1.e-10*std::max(1.0,audit.current_m3))
+    if (!std::isfinite(current) || std::abs(current-audit.current_m3) >= mass_tolerance*std::max(1.0,audit.current_m3))
         throw std::domain_error("SWE: non-conservative window transfer");
     audit.macro_current_m3 = total;
     audit.fine_current_m3 = fine;
-    // 交接没有外部收支。全岛账不因重排求和顺序而改变，分域独立求和已在上面核验。
+    // 交接没有外部收支。已接管域的账不因重排求和顺序而改变。
 }
 
 // 逐细格按原生床面连通分区交回实际体积。临时坝只改变床高，不改变存水截面。
@@ -156,7 +158,8 @@ void TiledMacroWater::sleep() {
     domain_->release_guards();
     auto shafts=std::vector<DrainShaftState>{};
     for (auto &d:domain_->drains) shafts.push_back(d.geometry.state);
-    domain_->return_water();
+    // 生产离窗仅保留静态剖面矩，时间演化由 L0 节点和端口独占。
+    domain_->return_water(domain_->event_clock);
     domain_->memory.remember(*domain_->patch);
     domain_->patch.reset();
     domain_->distribute_works();
@@ -448,6 +451,9 @@ void TiledPatch::subcycle(double dt,JobPool &pool,std::vector<Face> &faces,
                           std::vector<TileInterface> &interfaces,std::vector<RimOutlet> &outlets,
                           MacroBudget &next,Totals &sums) {
     const auto before=solver->audit();
+    releases.clear();
+    for (const auto &r:rims) for (size_t j=r.first;j<r.end;++j)
+        outlets[faces[r.face].outlet+j].flow_m3s=0.;
     const double supplied=planned_hydro;
     accumulate_volume(next.artificial_in_m3,sums.artificial,planned_in);
     accumulate_volume(artificial,roundoff,planned_in);
@@ -456,7 +462,13 @@ void TiledPatch::subcycle(double dt,JobPool &pool,std::vector<Face> &faces,
     const bool forcing_active=supplied!=0 || sources.size()!=natural_count ||
         (works && !works->sources.empty());
     if (!forcing_active && stationary(dt,faces,interfaces)) {
-        for (auto &r:interfaces) r.exchange.step_m3=0.;
+        for (auto &r:interfaces) {
+            r.exchange.step_m3=0.;
+            faces[r.exchange.link].q=0.;
+        }
+        for (const auto &i:interior) faces[i.face].q=0.;
+        for (const auto &r:rims) faces[r.face].q=0.;
+        std::fill(solver->discharges_.begin(),solver->discharges_.end(),Solver::Discharge{});
         next.fine_current_m3=before.current_m3;
         solver->audit_.elapsed_s+=dt;
         return;
@@ -468,21 +480,16 @@ void TiledPatch::subcycle(double dt,JobPool &pool,std::vector<Face> &faces,
     for (auto *outer : neighbors) outer->available = outer->next;
     for (auto &f : interfaces) f.exchange.step_m3 = 0.0;
     for (const auto &inside : interior) faces[inside.face].trial = 0.0;
-    releases.clear();
     for (auto &rim : rims) rim.volume = 0.0;
     std::vector<double> accepted(interfaces.size());
     std::vector<double> cross(interfaces.size());
-    const bool local=!solver->decoded_.empty();
-    if (local) {
-        local_sources.resize(natural_count);
-        for (size_t i=0;i<natural_count;++i)
-            local_sources[i].flow_m3s=sources[i].flow_m3s*local_weights[i]/parts[i].area;
-        local_sources.insert(local_sources.end(),sources.begin()+natural_count,sources.end());
-    }
     double remaining = dt;
     while (remaining > 0.0) {
         for (auto *z : neighbors) {
-            z->stage = z->bed->storage.level(z->available).stage_m;
+            // 供方限额用扣除本区间其他承诺后的可用量。压力只推进到本子步起点，
+            // 不能让 L0 的上游入量提前一个整步出现在 L1，而对应的排量还没发生。
+            const double stage_volume=z->available-(remaining/dt)*(z->next-z->volume);
+            z->stage = stage_volume>0.?z->bed->storage.level(stage_volume).stage_m:z->bed->storage.floor();
             z->wet_area = 0.0;
         }
         std::fill(cross.begin(),cross.end(),0.);
@@ -514,7 +521,9 @@ void TiledPatch::subcycle(double dt,JobPool &pool,std::vector<Face> &faces,
                 const auto &motion=c.outer->velocity;
                 const double normal=f.link->along_x?motion.vx():motion.vz();
                 const double tangent=f.link->along_x?motion.vz():motion.vx();
-                (f.link->along_x?ghost.hu:ghost.hv)=ghost.h*(c.outer->bed->river ? normal : velocity);
+                // 库区的入射特征取本期宏观水头。把已泄出的 Q/A 当入射速度会令长波反射增能。
+                const double incoming=c.outer->bed->river || c.outer->basin>=0?normal:velocity;
+                (f.link->along_x?ghost.hu:ghost.hv)=ghost.h*incoming;
                 (f.link->along_x?ghost.hv:ghost.hu)=ghost.h*tangent;
             }
             const double mobile = c.outer->available-(r.fine_on_positive_side ? f.held_a : f.held_b);
@@ -522,7 +531,7 @@ void TiledPatch::subcycle(double dt,JobPool &pool,std::vector<Face> &faces,
                 (0.9*mobile/remaining)*(c.area/c.outer->wet_area) : 0.0;
         }
         const auto begin=std::chrono::steady_clock::now();
-        const double sub=solver->step(remaining,local?local_sources:sources,&boundary,&pool,
+        const double sub=solver->step(remaining,sources,&boundary,&pool,
             [&](double)->const std::vector<Source>& {return forcing.rates_;});
         if (sub<remaining) last_cfl_s=sub;
         const double cost=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-begin).count();
@@ -582,25 +591,19 @@ void TiledPatch::subcycle(double dt,JobPool &pool,std::vector<Face> &faces,
             if (into > 0) next.reflux_in_m3 += into;
             else next.reflux_out_m3 -= into;
         }
+        // 只有多子步区间需要额外归约。发布的面流量与孔口、L0 一样是同一接受区间的均值。
+        if (sub<dt) {
+            if (remaining==dt) integrated.assign(n*n,{});
+            const double weight=sub/dt;
+            for (size_t k=0;k<integrated.size();++k) {
+                const auto &face=solver->discharges_[k];
+                integrated[k].east+=weight*face.east;
+                integrated[k].south+=weight*face.south;
+            }
+            if (sub==remaining) integrated.swap(solver->discharges_);
+        }
         if (remaining-sub == remaining) throw std::domain_error("SWE: no fine progress");
         remaining -= sub;
-    }
-    // 未解码柱只按区间计划承接面积源。没有重力通量时无需逐 CFL 重复注入。
-    if (local) {
-        auto &a=solver->audit_;
-        double add=0.,error=0.;
-        for (size_t i=0;i<natural_count;++i) if (sources[i].flow_m3s>0.) {
-            const double v=sources[i].flow_m3s*dt/parts[i].area;
-            for (auto &p:remote_cells[i]) {
-                const int k=p.row*n+p.column;
-                auto &q=solver->cells_[k];
-                const auto &sec=solver->sections_[k];
-                q.h=sec.depth(sec.stored_depth(q.h)+v*p.weight/(dx*dx));
-                accumulate_volume(add,error,v*p.weight);
-            }
-        }
-        accumulate_volume(a.current_m3,solver->volume_roundoff_,add);
-        accumulate_volume(a.injected_m3,a.injected_roundoff,add);
     }
     // available 仅用于预测。宏观接收端只消费一次 HLL 已接受的真实净体积。
     for (const auto &f : interfaces) {
@@ -623,6 +626,7 @@ void TiledPatch::subcycle(double dt,JobPool &pool,std::vector<Face> &faces,
         for (size_t j=rim.first; j<rim.end; ++j) {
             auto &o = outlets[f.outlet+j];
             const double volume = rim.volume*(bands[j].width_m/width);
+            o.measured=true;
             o.volume_m3 += volume;
             o.flow_m3s = volume/dt;
         }
@@ -634,8 +638,18 @@ void TiledPatch::subcycle(double dt,JobPool &pool,std::vector<Face> &faces,
     accumulate_volume(next.pumped_m3,sums.pump,after.pumped_m3-before.pumped_m3);
     // 各子步离床量由 releases 交给在途库存。离岛由实际撞击结算。
     if (after.negative_depth_events || after.nan_inf_events || after.clamped_volume_m3 != 0.0 ||
-            after.residual_m3() > 1.e-8*std::max(1.0,after.initial_m3+after.injected_m3+after.out_m3()+std::abs(after.exchange_m3)))
-        throw std::domain_error("SWE: fine ledger failed");
+            after.residual_m3() >= mass_tolerance*std::max(1.0,after.initial_m3+after.injected_m3+after.out_m3()+std::abs(after.exchange_m3)))
+    {
+        std::ostringstream detail;
+        detail<<std::setprecision(17)<<"SWE: fine ledger failed west="<<grid.west_m<<" north="<<grid.north_m
+              <<" guard="<<!owners.empty()<<" dt="<<dt<<" initial="<<after.initial_m3
+              <<" prior="<<before.current_m3<<" prior_error="<<before.residual_m3()
+              <<" stored="<<after.current_m3<<" sources="<<after.injected_m3
+              <<" exchange="<<after.exchange_m3<<" out="<<after.out_m3()
+              <<" error="<<after.residual_m3()<<" negative="<<after.negative_depth_events
+              <<" clamped="<<after.clamped_volume_m3<<" nonfinite="<<after.nan_inf_events;
+        throw std::domain_error(detail.str());
+    }
 }
 
 void TiledMacroWater::watch_section(int edge,int begin,int end,bool along_x) {

@@ -346,7 +346,7 @@ bool HydroPanel::refresh() {
         lines.push_back(vformat(String(U"床面 v%d  ·  水工 v%d  ·  %d m 窗 #%d%s"),s["bed_version"],s["works_revision"],
             int(length),s["window_id"],int64_t(s["works_revision"])==list_revision ? String() : String(U" · 待应用")));
         lines.push_back(vformat(String(U"X [%.0f, %.0f)   Z [%.0f, %.0f)"),west,west+length,north,north+length));
-        lines.push_back(vformat(String(U"全岛库存 %.2f  ·  A0 天然 %.6f m³"),s["current_m3"],s["hydro_supply_m3"]));
+        lines.push_back(vformat(String(U"已接管库存 %.2f  ·  A0 天然 %.6f m³"),s["acquired_m3"],s["hydro_supply_m3"]));
         lines.push_back(vformat(String(U"窗内精细 %.2f  ·  窗外宏观 %.2f m³"),s["fine_current_m3"],s["macro_current_m3"]));
         lines.push_back(vformat(String(U"人工注入 %.3f  ·  实抽 %.3f m³"),s["artificial_in_m3"],s["artificial_pump_m3"]));
         lines.push_back(vformat(String(U"岛缘外排 %.3f m³  ·  归一化残差 %s"),s["rim_outflow_m3"],String::num_scientific(residual)));

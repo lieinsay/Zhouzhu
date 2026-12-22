@@ -1,3 +1,4 @@
+#include <unordered_set>
 #include "macro_tile.h"
 #include <cstring>
 #include "island_bed_sampler.h"
@@ -71,6 +72,12 @@ TileKey neighbor(TileKey k, Side s) {
 void MacroTerrain::recalculate() {
     overlay.reset();
     const auto *source=dynamic_cast<const IslandBedSampler *>(bed.get());
+    if (source && opening && opening->calibration && source->opening_!=opening) {
+        auto measured=std::make_shared<IslandBedSampler>(*source);
+        measured->opening_=opening;
+        source=measured.get();
+        bed=std::move(measured);
+    }
     if (source && hydro && source->edits()) overlay=HydroOverlay::build(source->body(),*hydro,source->edits(),calendar);
 }
 
@@ -82,6 +89,12 @@ struct InitialProfile {
     std::shared_ptr<const isl::HydroInput> source;
     std::vector<std::vector<double>> root_slope;
     std::vector<uint8_t> done;
+    // 弯道处最近轴段的切线与实轴可落在格角两侧。沿真实链距采样登记足迹，
+    // 只决定是否需要积分，不向这些格子指定水深、流量或宽度。
+    std::unordered_set<uint64_t> axis_cells;
+    static uint64_t cell_key(double x,double z) {
+        return (uint64_t(uint32_t(int(std::floor(x/dx))))<<32)|uint32_t(int(std::floor(z/dx)));
+    }
 
     InitialProfile(IslandBodySnapshot &surface,std::shared_ptr<const IslandBodySnapshot> opening,
                    std::shared_ptr<const isl::HydroInput> input,const IslandBedSampler &bed)
@@ -93,7 +106,19 @@ struct InitialProfile {
         w.lake_volume_m3=hydro.initial().lake_volume_m3;
         w.lake_outflow_m3s=hydro.initial().lake_outflow_m3s;
         root_slope.resize(done.size());
-        for (const auto &r:surface.body->reaches) solve(surface,r,bed);
+        for (const auto &r:surface.body->reaches) {
+            solve(surface,r,bed);
+            for (size_t i=0;i<r.stations.size();++i) {
+                const auto &p=r.stations[i];
+                if (p.w_bf_m>4.*dx) continue;
+                const double end=i+1<r.stations.size()?r.stations[i+1].s_m:p.s_m;
+                const int n=std::max(1,int(std::ceil((end-p.s_m)/.25)));
+                for (int j=0;j<n;++j) {
+                    const auto a=isl::sample_river_axis(r,p.s_m+(end-p.s_m)*j/n);
+                    axis_cells.insert(cell_key(a.x,a.z));
+                }
+            }
+        }
     }
 
     void solve(IslandBodySnapshot &surface,const isl::ContinuousReach &reach,const IslandBedSampler &sampler) {
@@ -115,7 +140,8 @@ struct InitialProfile {
             const auto &s=stations[j];
             const double q=w.reach_flow_m3s[id][j];
             const double width=std::max(s.w_bf_m,s.w_fp_m);
-            const int count=std::max(1,int(std::ceil(width)));
+            const bool narrow=s.w_bf_m<=4.*dx;
+            const int count=std::max(1,int(std::ceil(width/(narrow?.25:1.))));
             const auto &l=stations[j?j-1:j],&h=stations[std::min(size_t(j+1),stations.size()-1)];
             const double tilt=(l.z_thalweg-h.z_thalweg)/std::max(1.,h.s_m-l.s_m);
             strips.clear();
@@ -128,7 +154,13 @@ struct InitialProfile {
                 const auto b=sampler.sample_cell(x,z,dx);
                 if (!b.holds_water() || !(b.manning_n>0)) continue;
                 // 圆整至格心后投回同一链距再作横断面积分，避免把顺流半格高差当成横坡。
-                const double y=b.bed_y+tilt*((x-s.x)*s.tx+(z-s.z)*s.tz);
+                // 窄槽按实床横断面积分。格心只提供本格材料，条带不可圆整到同一干肩。
+                double y=b.bed_y+tilt*((x-s.x)*s.tx+(z-s.z)*s.tz);
+                if (narrow) {
+                    const auto p=surface.body->sample_hydraulic_surface(s.x-d*s.tz,s.z+d*s.tx);
+                    if (!p.land) continue;
+                    y=p.ground_y;
+                }
                 bottom=std::min(bottom,y);
                 strips.push_back({y,width/count,b.manning_n*b.manning_n,b.exposed_drag()});
             }
@@ -204,12 +236,33 @@ struct InitialProfile {
     State column(const IslandBodySnapshot &surface,double x,double z,const DynamicBedSample &bed,const isl::ContinuousSurfaceSample &sf) const {
         const auto w=island_body_water_at(surface,x,z,sf,bed.subcell?bed.bed_y:sf.ground_y);
         const auto center=point(surface,bed,sf,w);
-        if (!w.has_source || w.lake>=0 || sf.reach_id<0 || bed.edited || bed.subcell) return center;
+        if (w.lake>=0 || sf.reach_id<0 || bed.edited) return center;
         const auto &r=surface.body->reaches[sf.reach_id];
         const auto a=isl::sample_river_axis(r,sf.reach_s_m);
         const auto &l=r.stations[a.next-1],&h=r.stations[a.next];
         const double drop=dx*std::abs(l.z_thalweg-h.z_thalweg)/std::max(1.,h.s_m-l.s_m);
-        if (std::abs(w.signed_depth)>=drop) return center;
+        const bool narrow=l.w_bf_m<=4.*dx && std::abs(sf.reach_n_m)<=.5*l.w_bf_m+dx;
+        if (!narrow && (!w.has_source || bed.subcell || std::abs(w.signed_depth)>=drop)) return center;
+        if (narrow) {
+            // 面积求积仅用于有水力支撑的控制列。轴穿格角时也保留足迹，
+            // 干肩格心若无水头且河轴不穿格，不能把邻近湿带平铺到这根高柱。
+            const double projected=.5*dx*(std::abs(a.nx)+std::abs(a.nz));
+            if (!bed.channel && !center.h && std::abs(sf.reach_n_m)>projected && !axis_cells.count(cell_key(x,z))) return center;
+            // 正部积分与取平均不可交换。直接积 h+,hu,hv，横向湿宽由格内实际湿足迹给出。
+            State result{};
+            constexpr int slices=6;
+            for (int i=0;i<slices;++i) for (int j=0;j<slices;++j) {
+                const double px=x+dx*((i+.5)/slices-.5),pz=z+dx*((j+.5)/slices-.5);
+                const auto sample=surface.body->sample_hydraulic_surface(px,pz);
+                if (!sample.land) continue;
+                const auto value=island_body_water_at(surface,px,pz,sample,sample.ground_y);
+                const auto u=point(surface,bed,sample,value);
+                result.h+=u.h;result.hu+=u.hu;result.hv+=u.hv;
+            }
+            if (!result.h) return {};
+            const double h=Section::at(bed,x,z,dx).depth(result.h/(slices*slices));
+            return {h,result.hu*(h/result.h),result.hv*(h/result.h)};
+        }
         // 单格纵降足以跨过干湿线时，格心不能代表整格。用 3×3 高斯积分
         // 同时投影真实水量与动量，湿格与干格执行同一求积，既不改床也不设保水值。
         constexpr double node=.7745966692414834;
@@ -231,6 +284,48 @@ struct InitialProfile {
         return result;
     }
 };
+// 轴线穿过干格心的格角时，水柱高度与平面等效水深不能混用。与 column 同一
+// 求积求槽底、槽肩和四面湿带。肩高以上恢复全宽，地质表面 sample() 不变。
+void IslandBedSampler::cut_section(double x,double z,DynamicBedSample &b) const {
+    const auto &o=*opening_;
+    const auto &profile=*o.calibration;
+    const auto sf=body_->sample_surface(x,z);
+    const auto w=island_body_water_at(o,x,z,sf,sf.ground_y);
+    if (w.lake>=0 || w.depth || sf.reach_id<0) return;
+    const auto &r=body_->reaches[sf.reach_id];
+    const auto a=isl::sample_river_axis(r,sf.reach_s_m);
+    if (r.stations[a.next-1].w_bf_m>4.*dx ||
+            (std::abs(sf.reach_n_m)>.5*dx*(std::abs(a.nx)+std::abs(a.nz)) &&
+             !profile.axis_cells.count(InitialProfile::cell_key(x,z)))) return;
+    constexpr int n=6;
+    double bottom=0.,shoulder=0.;
+    int wet=0;
+    int first[4]={n,n,n,n},end[4]{};
+    const auto mark=[&](int side,int k) {
+        first[side]=std::min(first[side],k);end[side]=std::max(end[side],k+1);
+    };
+    for (int i=0;i<n;++i) for (int j=0;j<n;++j) {
+        const double px=x+dx*((i+.5)/n-.5),pz=z+dx*((j+.5)/n-.5);
+        const auto s=body_->sample_hydraulic_surface(px,pz);
+        if (!s.land) return;
+        const auto v=island_body_water_at(o,px,pz,s,s.ground_y);
+        if (!v.depth) {shoulder+=s.ground_y;continue;}
+        if (v.lake>=0 || s.reach_id!=sf.reach_id) return;
+        ++wet;bottom+=s.ground_y;
+        if (!i) mark(0,j);
+        if (i==n-1) mark(1,j);
+        if (!j) mark(2,i);
+        if (j==n-1) mark(3,i);
+    }
+    if (!wet || wet==n*n) return;
+    bottom/=wet;shoulder/=n*n-wet;
+    if (bottom>=b.bed_y || shoulder<=bottom) return;
+    // 最高位仅区别普通矩形槽与带开口采样的槽。无开口的一面只在漫肩后通水。
+    uint32_t code=0x80000000u;
+    for (int i=0;i<4;++i) if (end[i]) code|=uint32_t(first[i]+16*end[i])<<(8*i);
+    b.bed_y=bottom;b.subcell=true;
+    b.channel=BedChannel{BedChannel::Axis::x,z,dx*wet/(n*n),shoulder-bottom,code};
+}
 } // namespace swe
 
 const IslandBodySnapshot &IslandBodySnapshot::archive() const {

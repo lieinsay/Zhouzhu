@@ -21,6 +21,7 @@
 #include <cstring>
 #include <mutex>
 #include <godot_cpp/variant/utility_functions.hpp>
+#include <godot_cpp/variant/packed_float64_array.hpp>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -912,6 +913,8 @@ void GroupWorld::_physics_process(double /*delta*/) {
     if (!solved->error.empty()) {
         if (dynamic_work_error!=String::utf8(solved->error.c_str())) {
             dynamic_work_error=String::utf8(solved->error.c_str());
+            if (auto log=FileAccess::open("user://water-physics-fault.log",FileAccess::WRITE);log.is_valid())
+                log->store_line(dynamic_work_error);
             ERR_PRINT(String(U"动态水物理故障，可从上次接受帧重建 ")+dynamic_work_error);
         }
         clock->set_target_rate(0.);
@@ -1219,8 +1222,10 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["coupled_total_ms"] = s.coupled_total_ms;
     d["initial_m3"] = all.initial_m3;
     d["loaded_initial_m3"] = all.loaded_initial_m3;
+    d["acquired_m3"] = all.current_m3; // 已接管页及在途水，不含待加载天然域
     d["current_m3"] = all.current_m3;
     d["macro_current_m3"] = all.macro_current_m3;
+    d["remote_lake_exchange_m3"]=all.lake_exchange_m3();
     d["fine_current_m3"] = all.fine_current_m3;
     d["injected_m3"] = all.hydro_supply_m3+all.artificial_in_m3;
     d["pumped_m3"] = all.pumped_m3;
@@ -1267,6 +1272,30 @@ Dictionary GroupWorld::get_dynamic_water_stats() const {
     d["sloped_macro_zones"]=int64_t(s.sloped_macro_zones);
     d["flat_macro_zones"]=int64_t(s.flat_macro_zones);
     d["drain_shaft_count"]=int64_t(s.drain_shafts.size());
+    int orphans=0;
+    const auto owned=[&](uint64_t id){
+        return std::any_of(s.drain_shafts.begin(),s.drain_shafts.end(),[&](const auto &shaft){return shaft.id==id;});
+    };
+    const auto &flight=s.macro.flight();
+    for (const auto &stock:flight.columns) if (!owned(stock.source.id)) ++orphans;
+    d["orphan_vertical_stocks"]=orphans;
+    d["vertical_stock_count"]=int64_t(flight.columns.size());
+    Dictionary mouths;
+    for (const auto &source:flight.mouths) {
+        double rate=0.,volume=0.;
+        bool remote=false;
+        for (const auto &p:flight.packets) if (p.source.natural() && uint32_t(p.source.id)==uint32_t(source.id)) {
+            remote|=p.source.folded_mouth();
+            if (p.end>=s.sim_time_s-1.e-8) rate+=p.rate;
+            volume+=p.water.volume_m3;
+        }
+        Dictionary mouth;
+        mouth["remote"]=remote;
+        mouth["rate"]=rate;
+        mouth["volume"]=volume;
+        mouths[int(uint32_t(source.id))]=mouth;
+    }
+    d["natural_mouths"]=mouths;
     double q=0.,plug=0.;
     for (const auto &shaft:s.drain_shafts) q+=shaft.flow_m3s;
     for (const auto &c:s.macro.flight().columns) plug+=c.original;
@@ -1382,13 +1411,32 @@ Dictionary GroupWorld::get_dynamic_water_cell(int column, int row) const {
     Dictionary result;
     if (!dynamic_frame || !dynamic_frame->error.empty()) return result;
     const auto &s = *dynamic_frame;
-    if (column < 0 || row < 0 || column >= s.grid.columns || row >= s.grid.rows) return result;
+    if (row < 0 || row >= s.grid.rows) return result;
+    // -1 读同一接受帧的整行南向通量，供断面仪表批量积分。折叠帧不提供历史细面。
+    if (column==-1 && s.macro.state && s.fold_state==sim::FoldState::Unfolded) {
+        const auto &q=s.macro.fine_discharge();
+        const int start=row*s.grid.columns;
+        if (start+s.grid.columns>int(q.size())) return result;
+        PackedFloat64Array flux;
+        flux.resize(s.grid.columns);
+        auto *out=flux.ptrw();
+        for (int k=0;k<s.grid.columns;++k) out[k]=q[start+k].south;
+        result["revision"]=int64_t(s.revision);
+        result["south_row_m3s"]=flux;
+        return result;
+    }
+    if (column < 0 || column >= s.grid.columns) return result;
     const int i = row*s.grid.columns+column;
     result["revision"] = int64_t(s.revision);
     result["bed_y"] = s.bed_y[i];
     result["natural_bed_y"] = s.natural_bed_y[i];
     result["bed_version"] = int64_t(s.bed_version);
     result["depth_m"] = s.depth_m[i];
+    if (s.macro.state && s.fold_state==sim::FoldState::Unfolded && i<int(s.macro.fine_discharge().size())) {
+        const auto &q=s.macro.fine_discharge()[i];
+        result["east_m3s"]=q.east;
+        result["south_m3s"]=q.south;
+    }
     result["vx_m_s"] = s.vx_m_s[i];
     result["vz_m_s"] = s.vz_m_s[i];
     result["land"] = bool(s.land[i]);

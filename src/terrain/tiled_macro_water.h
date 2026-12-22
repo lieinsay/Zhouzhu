@@ -1,6 +1,7 @@
 #pragma once
 
 #include "macro_tile_cache.h"
+#include <map>
 #include "conduit.h"
 #include "flight_water.h"
 #include "macro_water.h"
@@ -51,6 +52,8 @@ struct WindowTransfer {
     double max_error_m3=0, slope_ms=0,revisit_max_stage_jump_m=0;
 };
 
+inline constexpr double mass_tolerance=1.e-12;
+
 struct MacroBudget {
     ConduitAudit conduit;
     double initial_m3 = 0.0, loaded_initial_m3 = 0.0, current_m3 = 0.0;
@@ -60,6 +63,13 @@ struct MacroBudget {
     double flight_m3=0,initial_flight_m3=0,dislodged_m3=0,landed_m3=0;
     // 未接管区经稳态口的等量输入与外排。开局在途库存另列，交接时无需补水。
     double remote_through_m3=0;
+    // 未接管湖区单列。名义库存来自开局档，接管新页时扣除同一片的初始及现有水量。
+    // exchange 为窗外余库给已接管页的有符号净量，不能重复算入降水或人工源。
+    struct LakeStock {
+        double claimed=0.,exchange=0.,stage=0.,vx=0.,vz=0.;
+    };
+    std::map<uint64_t,LakeStock> lake_stock;
+    double lake_exchange_m3() const;
     uint64_t catchup_jumps=0;
     double catchup_ms=0.;
     double emitted_m3() const {return flight_m3+landed_m3+rim_outflow_m3-initial_flight_m3-dislodged_m3;}
@@ -69,7 +79,8 @@ struct MacroBudget {
     double macro_current_m3 = 0.0, fine_current_m3 = 0.0, reflux_net_m3 = 0.0;
     double reflux_in_m3 = 0.0, reflux_out_m3 = 0.0; // 以流入精细窗为正
     double residual_m3() const;
-    double relative_mass(const ColumnAudit &columns) const;
+    double relative_mass(const ColumnAudit &columns,double *difference=nullptr) const;
+    std::string inventory(const ColumnAudit &columns) const;
 };
 
 struct MacroReading {
@@ -86,6 +97,7 @@ struct RimOutlet {
     double flow_m3s = 0.0, volume_m3 = 0.0;
     int8_t nx=0,nz=0; // 外排面的陆侧指向空侧
     int shaft=-1;
+    bool measured=false; // 本次接受区间有真实供方，包含零出流
 };
 
 struct WaterRegion {
@@ -126,6 +138,7 @@ struct MacroFrame {
     FlightVector render_wind(FlightVector point) const;
     std::shared_ptr<const WaterWorks> works() const;
     const std::vector<swe::State> &columns() const;
+    const std::vector<Solver::Discharge> &fine_discharge() const;
     const std::vector<RimOutlet> &rim_outlets() const;
     const std::vector<DrainShaftState> &drain_shafts() const;
     const FlightWater &flight() const;
@@ -180,6 +193,9 @@ public:
     void schedule_works(double time_s,WaterWorks works);
     void set_periodic_port(double x,double z,std::vector<WaterPhase> phases);
     MacroStep advance_time(double requested_s,bool away=false,double wall_budget_ms=0.);
+    // 拒绝整个未发布区间后，重测波前和折叠证书。
+    void discard_prediction();
+    void inject_inventory_fault_for_test() { inject_fault_=true; }
     FoldReport fold_report() const;
     sim::FoldState partition_state(size_t i) const;
     void catchup_macro(double elapsed_s,const std::function<bool()> &cancel = {});
@@ -217,6 +233,7 @@ public:
     void set_budget(size_t bytes);
 
 private:
+    bool inject_fault_=false;
     friend class SteadyWaterCache;
     MacroFrame capture_frame(bool include_bed) const;
     void finish_relaxation(bool converged);

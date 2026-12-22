@@ -127,7 +127,7 @@ void capture(DynamicWaterSnapshot &s,const TiledMacroWater &water,uint64_t gener
     }
     s.transfer = water.transfer();
     s.island = water.audit();
-    // 旧宿主的全岛 current 与 macro 含离窗世界库存；求解和 ZHWS 的 current 仍只计地表。
+    // 旧宿主的 current 与 macro 含已接管域在途库存。求解和 ZHWS 的 current 只计地表。
     s.flight_m3=s.island.flight_m3;
     s.initial_flight_m3=s.island.initial_flight_m3;
     s.island.current_m3+=s.flight_m3;
@@ -938,7 +938,7 @@ void DynamicWaterRuntime::run() try {
     constexpr size_t macro_budget=384ull<<20;
     auto terrain=MacroTerrain::island(opening_,input_,version_,calendar_);
     WaterfallFlow natural_falls;
-    natural_falls.add_island(*opening_);
+    natural_falls.add_island(*terrain.opening);
     std::shared_ptr<const std::vector<DynamicBedSample>> render_bed;
     auto active=std::make_unique<TiledMacroWater>(terrain,pool,macro_budget);
     SteadyWaterCache cache(192ull<<20);
@@ -1062,19 +1062,34 @@ void DynamicWaterRuntime::run() try {
             const auto t_solve = Clock::now();
             const double origin=water.audit().elapsed_s;
             const auto initial_state=water.fold_report().state;
-            bool retry=reject;
+            if (reject) water.inject_inventory_fault_for_test();
+            double retry_limit=limit;
+            unsigned failures=0;
+            std::string first_failure;
             do {
-                const double remaining=limit-(water.audit().elapsed_s-origin);
+                const double remaining=retry_limit-(water.audit().elapsed_s-origin);
                 if (!(origin+limit>water.audit().elapsed_s && remaining>0.)) break;
                 const double budget=aligning?0.:std::max(.001,6.-ms_since(t_solve));
-                auto part=water.advance_time(remaining,false,budget);
-                if (retry && part.dt>0.) {
-                    // 拒绝发生在完整试算之后，回滚整个域，包括时延线和控制列。
+                MacroStep part;
+                try {
+                    part=water.advance_time(remaining,false,budget);
+                } catch (const std::domain_error &error) {
+                    const auto detail=std::string(error.what())+water.audit().inventory(water.hydro_columns().audit);
+                    if (!last) throw;
+                    if (failures==0) first_failure=detail;
+                    // 一个发布帧可能含多个已试算子区间。丢弃整批，包括尚未发布的时延线和水工。
                     water.restore(last->macro);
-                    retry=false;
-                    part=water.advance_time(remaining*.5,false,budget);
-                    std::lock_guard<std::mutex> guard(control_);
-                    ++diagnostics_.rejected;
+                    water.discard_prediction();
+                    step={};
+                    fold_transition_ms=0.;
+                    {
+                        std::lock_guard<std::mutex> guard(control_);
+                        ++diagnostics_.rejected;
+                    }
+                    retry_limit=.5*std::min(retry_limit,remaining);
+                    if (++failures>4 || !(origin+retry_limit>origin))
+                        throw std::domain_error("SWE: retries exhausted "+detail+" first="+first_failure);
+                    continue;
                 }
                 if (part.waiting_for_tiles) {
                     if (!step.dt) step=std::move(part);
@@ -1085,7 +1100,7 @@ void DynamicWaterRuntime::run() try {
                 fold_transition_ms+=report.transition_ms;
                 if (!aligning && (report.state!=initial_state || report.tripped ||
                         (last && last->river_audit.guarded_zones) || ms_since(t_solve)>=6.)) break;
-            } while (step.dt<limit);
+            } while (step.dt<retry_limit);
             physics_solve_ms=std::max(0.,ms_since(t_solve)-fold_transition_ms);
         }
         if (step.waiting_for_tiles) {
@@ -1265,7 +1280,7 @@ void DynamicWaterRuntime::render_loop() {
             if (fail) throw std::runtime_error("water mesh budget (injected)");
             if (!natural) {
                 WaterfallFlow prepared;
-                prepared.add_island(*opening_);
+                prepared.add_island(*job.frame->macro.opening());
                 natural=std::move(prepared);
             }
             const auto start=Clock::now();

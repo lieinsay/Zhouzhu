@@ -114,6 +114,7 @@ void TiledMacroWater::Domain::reset_links(const std::vector<TileKey> &keys) {
     lakes.clear();
     lakes_dirty=true;
     faces.clear();
+    bank_faces.clear();
     blocks.clear();
     seams.clear();
     active.clear();
@@ -376,7 +377,13 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
             solver.sections_[k]=Section::at(bed,x,z,dx);
             p.natural_y[k]=bed.bed_y;
             p.land[k]=bed.holds_water();
-            if (!p.land[k]) solver.cells_[k]={};
+            auto &q=solver.cells_[k];
+            if (!p.land[k]) q={};
+            else if (q.h>0.) {
+                const double stored=old.patch->solver->sections_[k].stored_depth(q.h);
+                const double h=solver.sections_[k].depth(stored);
+                q={h,q.hu*(h/q.h),q.hv*(h/q.h)};
+            }
         }
     });
     p.sites.resize(cells.size());
@@ -471,19 +478,21 @@ std::unique_ptr<TiledMacroWater> TiledMacroWater::with_bed(MacroTerrain terrain,
             s.ventilated=last.ventilated;
         }
     }
-    // 原柱按孔的世界键交接。接触岸线的开口没有封闭湿周，各列仍独立失撑下落。
+    // 原柱按孔的世界键交接。临岸孔和封闭孔共享控制体，失撑柱只交给所属孔一次。
     double moved_volume=0.,lost_error=0.;
     for (auto &c:lost) {
         const DrainShaft::Cell cell{int(std::floor(c.x/dx)),int(std::floor(c.z/dx))};
-        uint64_t id=(uint64_t(uint32_t(cell.first))<<32)|uint32_t(cell.second);
-        for (auto &dr:d.drains) if (std::find(dr.geometry.holes.begin(),dr.geometry.holes.end(),cell)!=dr.geometry.holes.end()) {
-            id=dr.geometry.state.id;
-            break;
-        }
+        const auto group=std::find_if(d.drains.begin(),d.drains.end(),[&](const auto &dr){
+            const auto &holes=dr.geometry.holes;
+            return std::find(holes.begin(),holes.end(),cell)!=holes.end();
+        });
+        if (group==d.drains.end()) throw std::domain_error("SWE: unsupported column without drain owner");
+        const auto &shaft=group->geometry.state;
+        const auto id=shaft.id;
         auto &stocks=d.flight.columns;
         auto it=std::find_if(stocks.begin(),stocks.end(),[&](auto &s){return s.source.id==id;});
         if (it==stocks.end()) {
-            FlightSource from{id,{c.x,c.bed,c.z},{},0.,.05,0.,true};
+            FlightSource from{id,{shaft.x,c.bed,shaft.z},{},group->geometry.open_width_m,.05,0.,true};
             stocks.push_back({from});
             it=stocks.end()-1;
         }

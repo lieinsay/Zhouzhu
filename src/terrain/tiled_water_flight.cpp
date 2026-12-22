@@ -80,7 +80,46 @@ void TiledMacroWater::prime_falls(const WaterfallFlow &natural) {
 // 一次接受步只向每个口门交付一次各边实测的质量和动量。四邻共享端点
 // 确定人工溢口，天然口按断面归属。逐边数据仍在 outlets 中供湿周取样。
 void TiledMacroWater::Domain::flush_rim(double start) {
+    // 回执由实际完成计算的断面签发。附近另一个自然漫溢口即使开通，
+    // 也不能接管仍由远域供流的整条主河延迟线。
+    const auto retire=[&](FlightPacket &p) {
+        p.source.id=FlightSource::history|uint32_t(p.source.id);
+        for (auto &g:p.groups) if (g.contact!=ImpactKind::Air) g.arrival=start;
+    };
+    for (auto &p:flight.packets) if (p.source.folded_mouth()) {
+        const auto &mouth=p.source;
+        const double radius=std::max(4.,.65*mouth.width+2.);
+        const auto &at=mouth.point;
+        if (std::any_of(outlets.begin(),outlets.end(),[&](const RimOutlet &o) {
+            return o.measured && o.shaft<0 && std::abs(o.x-at.x)<=radius &&
+                std::hypot(o.x-at.x,o.z-at.z)<=radius;
+        }) && std::none_of(outlets.begin(),outlets.end(),[&](const RimOutlet &o) {
+            return o.measured && o.shaft<0 && o.flow_m3s>0. && std::hypot(o.x-at.x,o.z-at.z)<=radius;
+        })) retire(p);
+    }
     if (rim_flux.empty()) return;
+    // 天然河已在远域稳态延迟线上。仅部分岸格越槛时，它们交来的水首先
+    // 替代同一河口同一时段的远域入量。未测完整个口门时不能重复发射两束水。
+    // 实解、筑坝和改地回执走下方的整口换手，超过标定的漫溢继续按格边交割。
+    for (const auto &p:flight.packets) if (p.source.folded_mouth()) {
+        double remaining=p.rate*(audit.elapsed_s-start);
+        for (auto it=rim_flux.begin();it!=rim_flux.end() && remaining>0.;) {
+            auto &r=it->second;
+            const double x=r.source.point.x-r.nx,z=r.source.point.z-r.nz;
+            const auto &block=blocks.at(TileKey::at(x,z));
+            const auto &a=block.zones.at(block.tile->zone_at(x,z));
+            if (r.measured || !a.bed->river || a.bed->river->reach!=int(uint32_t(p.source.id)) ||
+                    !flight_contiguous(r.begin,start) || !flight_contiguous(r.end,audit.elapsed_s)) {
+                ++it;continue;
+            }
+            const double local=std::min(r.volume,remaining);
+            accumulate_volume(audit.rim_outflow_m3,correction.rim,local);
+            audit.remote_through_m3-=local;
+            remaining-=local;r.volume-=local;
+            if (!r.volume) it=rim_flux.erase(it);
+            else ++it;
+        }
+    }
     std::map<FlightCell,std::vector<uint64_t>> vertices;
     const auto corner=[](const RimFlux &r,int side) {
         return FlightCell{int(r.source.point.x)+side*r.nz,int(r.source.point.z)-side*r.nx};
@@ -106,7 +145,7 @@ void TiledMacroWater::Domain::flush_rim(double start) {
                 queue.insert(queue.end(),adj.begin(),adj.end());
                 adj.clear();
             }
-            for (const auto &mouth:flight.mouths) {
+            if (r.measured) for (const auto &mouth:flight.mouths) {
                 const auto d=mouth.point-r.source.point;
                 const double distance=std::hypot(d.x,d.z);
                 if (distance<best && distance<=std::max(4.,.65*mouth.width+2.)) {
@@ -152,12 +191,23 @@ void TiledMacroWater::Domain::flush_rim(double start) {
         }
     }
     for (auto &[id,r]:mouths) {
-        // 预取、移窗不改变发射时钟。只有真实接管的流量才使原延迟段开始排空。
+        // 与原标定流量一致、已经贯通到云海的稳态流束保持 Qτ 不变。此时到达
+        // 端交付的恰好是同一接受区间的入量，不重复创建第二段相同的发射历史。
+        bool steady=false;
         for (auto &p:flight.packets) if (p.source.folded_mouth() &&
                 id==(FlightSource::history|uint32_t(p.source.id))) {
-            p.source.id=id;
-            for (auto &g:p.groups) if (g.contact!=ImpactKind::Air) g.arrival=start;
+            const double v=p.rate*(r.end-r.begin);
+            if (flight_contiguous(start,r.begin) && flight_contiguous(audit.elapsed_s,r.end) &&
+                    std::abs(v-r.volume)<=mass_tolerance*std::max(v,r.volume) &&
+                    std::all_of(p.groups.begin(),p.groups.end(),[](const auto &g){
+                        return !g.volume || g.contact==ImpactKind::Cloud;
+                    })) {
+                accumulate_volume(audit.rim_outflow_m3,correction.rim,r.volume);
+                audit.remote_through_m3-=v;
+                steady=true;
+            } else retire(p);
         }
+        if (steady) continue;
         // 凹岸各面形心可能落在陆地内部。以最外侧的实测湿面作扫掠起点，
         // 获得同一条离床轨迹，同时保留汇合动量与逐列几何。
         const auto &points=ports[id];
@@ -196,7 +246,7 @@ void TiledMacroWater::Domain::emit_rim(const RimOutlet &o,double width,double h,
         const double keep=1.-volume/total;
         foam.air*=keep;foam.energy*=keep;
     }
-    auto [it,added]=rim_flux.try_emplace(source.id,RimFlux{source,volume,t,t+dt,o.nx,o.nz});
+    auto [it,added]=rim_flux.try_emplace(source.id,RimFlux{source,volume,t,t+dt,o.nx,o.nz,o.measured});
     if (!added) {
         auto &r=it->second;
         const double w=volume/(r.volume+volume);
@@ -222,7 +272,7 @@ void TiledMacroWater::Domain::drain_stock(double dt) {
         }
         s.flow_m3s=d.accepted/dt;
         s.integrate(dt,gravity);
-        FlightSource from{s.id,{s.x,s.bed_y,s.z},{s.vx,-s.jet_speed_m_s,s.vz},0.,.05,s.air_core,true};
+        FlightSource from{s.id,{s.x,s.bed_y,s.z},{s.vx,-s.jet_speed_m_s,s.vz},d.geometry.open_width_m,.05,s.air_core,true};
         // 非凸孔的形心可能在陆地上，选取孔内最近的真实格心。
         const auto center=cell_at(from.point);
         if (std::find(d.geometry.holes.begin(),d.geometry.holes.end(),center)==d.geometry.holes.end()) {

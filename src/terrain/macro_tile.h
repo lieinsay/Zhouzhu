@@ -61,6 +61,7 @@ public:
     Level level(double volume_m3) const;
     double volume(double stage_m) const;
     double floor() const { return height(0); }
+    double footprint_m2() const { return area(count()-1); }
     size_t payload_bytes() const;
 
 private:

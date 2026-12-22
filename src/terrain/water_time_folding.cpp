@@ -1,6 +1,7 @@
 #include "water_time_folding.h"
 #include "tiled_macro_state.h"
 #include "macro_flow.h"
+#include "swe_parallel.h"
 #include "island_body_view.h"
 #include "skyisle/island/hydro_input.hpp"
 
@@ -192,95 +193,11 @@ bool TiledMacroWater::Domain::needs_observation() const {
 void TiledPatch::disturb(double x,double z) {
     const int k=index(x,z);
     if (k<0) return;
-    const int c=partition(k);
-    for (int j=std::max(0,c/16-1);j<=std::min(15,c/16+1);++j)
-        for (int i=std::max(0,c%16-1);i<=std::min(15,c%16+1);++i) disturbed.set(j*16+i);
-}
-
-void TiledPatch::decode(double dt) {
-    auto &s=*solver;
-    auto &mask=s.decoded_;
-    if (disturbed.none() || disturbed.all()) {mask.clear();return;}
-    const auto &v=s.cells();
-    if (baseline.empty()) baseline=v;
-    // 只比较当前波前一圈。按局部特征速度向内检查下一步能碰到分区界的柱，
-    // 含一个重构模板宽度，未改变的远端湿格不会继续扩张。
-    auto next=disturbed;
-    for (int c=0;c<256;++c) if (disturbed[c]) {
-        const int first=(c/16)*4096+(c%16)*16;
-        auto offer=[&](int dest,int k,int step,int stride) {
-            if (next[dest]) return;
-            for (int i=0;i<16;++i,k+=step) {
-                for (int j=0;j<16;++j) {
-                    const int a=k-j*stride;
-                    const auto &q=v[a],&old=baseline[a];
-                    const double speed=q.h>0.?std::sqrt(gravity*q.h)+
-                        std::max(std::abs(q.hu),std::abs(q.hv))/q.h:0.;
-                    if (j*dx>speed*dt+2*dx) continue;
-                    const double change=std::abs(q.h-old.h)+
-                        (std::abs(q.hu-old.hu)+std::abs(q.hv-old.hv))/std::max(1.,speed);
-                    if (change>1.e-5 || (!j && !s.bed()[a].holds_water() && v[a+stride].h>0.)) {
-                        next.set(dest);return;
-                    }
-                }
-            }
-        };
-        if (c%16) offer(c-1,first,n,-1);
-        if (c%16<15) offer(c+1,first+15,n,1);
-        if (c/16) offer(c-16,first,1,-n);
-        if (c/16<15) offer(c+16,first+15*n,1,n);
-    }
-    disturbed=next;
-    if (disturbed.all()) {mask.clear();return;}
-    if (mask_blocks==disturbed && !mask.empty()) return;
-    mask_blocks=disturbed;
-    s.active_.clear();
-    mask.assign(n*n,0);
-    s.rows_.assign(n,{});s.columns_.assign(n,{});
-    for (int c=0;c<256;++c) if (disturbed[c]) {
-        const int x=c%16*16,z=c/16*16;
-        for (int j=z;j<z+16;++j) {
-            for (int i=x;i<x+16;++i) mask[j*n+i]=1;
-            auto &row=s.rows_[j];
-            if (!row.empty() && row.back().end==x) row.back().end+=16;
-            else row.push_back({x,x+16});
-        }
-        for (int i=x;i<x+16;++i) {
-            auto &col=s.columns_[i];
-            if (!col.empty() && col.back().end==z) col.back().end+=16;
-            else col.push_back({z,z+16});
-        }
-    }
-    for (int j=0;j<n;++j) for (auto run:s.rows_[j]) for (int i=run.begin;i<run.end;++i) {
-        const int k=j*n+i;
-        for (int p:{i?k-1:k,i+1<n?k+1:k,j?k-n:k,j+1<n?k+n:k})
-            if (!mask[p]) mask[p]=2;
-    }
-    for (int k=0;k<n*n;++k) if (mask[k]) s.active_.push_back(k);
-    local_sources.assign(natural_count,{});
-    local_weights.assign(natural_count,0.);
-    remote_cells.assign(natural_count,{});
-    for (size_t i=0;i<natural_count;++i) for (auto &p:sources[i].cells) {
-        if (mask[p.row*n+p.column]) {
-            local_sources[i].cells.push_back(p);
-            local_weights[i]+=p.weight;
-        } else remote_cells[i].push_back(p);
-    }
-}
-
-double TiledPatch::round_trip() const {
-    double total=0.; size_t count=0;
-    const auto &v=solver->cells();
-    for (int k=0;k<n*n;++k) if (disturbed[partition(k)] && v[k].h>.02) {
-        total+=v[k].h;
-        ++count;
-    }
-    return count?2.*cell_m/std::sqrt(gravity*(total/count)):.5;
+    disturbed.set(partition(k));
 }
 
 void TiledMacroWater::Domain::compile_window() {
-    group_lakes();
-    auto &m=time_model;
+    group_lakes(true);
     // 干岸邻格也属于静态剖面。否则任何远端未登记的干格都会把相邻湿面
     // 拉回动量求解器，即使此处没有波前。
     for (auto &[key,block]:blocks) for (auto &z:block.zones)
@@ -291,23 +208,156 @@ void TiledMacroWater::Domain::compile_window() {
 
 namespace {
 struct TemporalChange {
-    double dh=0.,dq=0.,volume=0.,flow=0.,peak=0.;
-    size_t wet=0;
-    void sample(const std::vector<State> &now,const std::vector<State> &before) {
-        for (size_t k=0;k<now.size();++k) {
-            const auto &a=now[k],&b=before[k];
-            const double change=std::abs(a.hu-b.hu)+std::abs(a.hv-b.hv);
-            dh=std::max(dh,std::abs(a.h-b.h));
-            volume+=a.h;
-            wet+=a.h>0.;
-            flow+=std::abs(a.hu)+std::abs(a.hv);
-            dq+=change;
-            peak=std::max(peak,change);
+    double dh=0.,dq=0.,wave=0.,flow=0.,local=0.;
+    double weight=0.,square=0.,signal=0.,port_trip=0.;
+    // 离窗时还要投影到沿程剖面。狭长波包的等面积圆会低估纵向传播距离，
+    // 按各河段实测扰动的链距二阶中心矩估计半径，未受扰岸线不参与。
+    struct Envelope {
+        double weight=0.,mean=0.,moment=0.,signal=0.;
+        void add(double x,double w,double speed) {
+            const double d=x-mean;
+            weight+=w;
+            mean+=w*d/weight;
+            moment+=w*d*(x-mean);
+            signal+=w*speed;
         }
+        double travel() const {return signal>0.?2.*std::sqrt(std::max(0.,moment*weight))/signal:0.;}
+    };
+    std::map<int,Envelope> reaches;
+    void face(double q,double prior,double scale=1.) {
+        local=std::max(local,std::abs(q-prior)/std::max({scale,std::abs(q),std::abs(prior)}));
+    }
+    // 用达到分辨率的扰动能量的参与面积估计波包半径。相互隔离的点不会
+    // 因为相距一整窗而延长观测。孔周另算一次跨孔往返，不用远岸的水深。
+    double round_trip() const {
+        if (!signal) return port_trip;
+        const double radius=dx*weight/std::sqrt(3.141592653589793*square);
+        return std::max(port_trip,2.*radius*weight/signal);
     }
     double head_rate(double dt) const {return dh/dt;}
-    double flux_rate(double dt) const {return dq/(std::max({1.,flow,.01*volume})*dt);}
+    double flux_rate(double dt) const {return std::max(local,dq/std::max({1.,flow,wave}))/dt;}
     double residual(double dt) const {return std::max(head_rate(dt)/.05,flux_rate(dt)/.15);}
+
+    // 以接受区间为不可分样本。两窗均至少积满半秒，再按均值中心的真实时间差求导。
+    double observe(WaveHistory &a,double dt,const TiledPatch *patch,const std::vector<Face> &faces,
+                   const std::vector<RimOutlet> &outlets,const std::vector<Zone *> *zones) {
+        a.span+=dt;
+        const bool ready=a.span>=.5;
+        const double spacing=.5*(a.span+a.prior);
+        const auto finish=[&](WaveHistory::Sample &s) {
+            const double mean=s.sum/a.span,delta=mean-s.prior;
+            s.prior=mean;s.sum=0.;
+            return delta;
+        };
+        const auto discharge=[&](WaveHistory::Sample &s,double scale=1.) {
+            const double prior=s.prior;
+            finish(s);
+            face(s.prior,prior,scale);
+        };
+        if (patch) {
+            const auto &v=patch->solver->cells();
+            const auto &q=patch->solver->discharges();
+            a.column.resize(v.size());
+            for (size_t k=0;k<v.size();++k) {
+                auto &b=a.column[k];
+                b.h.sum+=dt*v[k].h;b.hu.sum+=dt*v[k].hu;b.hv.sum+=dt*v[k].hv;
+                b.east.sum+=dt*q[k].east;b.south.sum+=dt*q[k].south;
+                if (!ready) continue;
+                const double old=b.h.prior;
+                const double head=std::abs(finish(b.h));
+                const double change=std::abs(finish(b.hu))+std::abs(finish(b.hv));
+                const double h=std::max(old,b.h.prior),c=std::sqrt(gravity*h);
+                const double scale=std::max(1.,dx*(h*c+std::hypot(b.hu.prior,b.hv.prior)));
+                const auto adjacent=[&](size_t i) {
+                    const double d=i<v.size()?v[i].h:0.;
+                    return std::max(scale,dx*d*std::sqrt(gravity*d));
+                };
+                discharge(b.east,k%n==n-1?scale:adjacent(k+1));discharge(b.south,adjacent(k+n));
+                dh=std::max(dh,head);
+                local=std::max(local,change/scale);
+                const double flux=std::abs(b.hu.prior)+std::abs(b.hv.prior);
+                wave+=b.h.prior*c;flow+=flux;dq+=change;
+                if (c>0. && (head>.002 || change>.002*c)) {
+                    const double w=head*head+change*change/(c*c);
+                    weight+=w;square+=w*w;
+                    const double speed=c+flux/h;
+                    signal+=w*speed;
+                }
+                // 离窗会改变下一步的求解维度。即使相邻时间窗的均值近似不变，
+                // 弯道的横向速度头仍可能在降维后产生传播波。逐柱对拍当前库容
+                // 在 L0 的重建，以有可分辨损失的断面估计沿程影响区。
+                const auto *z=patch->sites[k];
+                if (!zones && z && z->bed->river) {
+                    const auto &r=*z->bed->river;
+                    const double expected=std::max(0.,z->bed->stage(z->level.stage_m,int(k))-patch->solver->bed()[k].bed_y);
+                    const double depth=std::max(h,expected);
+                    if (depth<=0.) continue;
+                    const double du=b.hu.prior-expected*z->velocity.vx();
+                    const double dv=b.hv.prior-expected*z->velocity.vz();
+                    const double d=b.h.prior-expected;
+                    const double error=d*d+(du*du+dv*dv)/(gravity*depth);
+                    const double transient=head*head+change*change/(gravity*depth);
+                    const double w=std::max(error,transient);
+                    if (w>.002*.002) reaches[r.reach].add(r.center,w,std::sqrt(gravity*depth)+flux/depth);
+                }
+            }
+            a.rim.resize(outlets.size());
+            for (const auto &r:patch->rims) for (auto j=r.first;j<r.end;++j) {
+                const auto i=faces[r.face].outlet+j;
+                a.rim[i].sum+=dt*outlets[i].flow_m3s;
+                if (ready) discharge(a.rim[i]);
+            }
+            const auto &shafts=patch->solver->drain_shafts();
+            a.drain.resize(shafts.size());
+            for (size_t i=0;i<shafts.size();++i) {
+                const auto &s=shafts[i].state;
+                auto &b=a.drain[i];
+                b.h.sum+=dt*s.mean_depth_m;b.q.sum+=dt*s.flow_m3s;
+                if (!ready) continue;
+                dh=std::max(dh,std::abs(finish(b.h)));discharge(b.q);
+                if (b.h.prior>0. && b.q.prior>0.)
+                    port_trip=std::max(port_trip,2.*s.equiv_diameter_m/std::sqrt(gravity*b.h.prior));
+            }
+        } else {
+            a.stage.resize(zones->size());
+            for (size_t i=0;i<zones->size();++i) {
+                const auto &z=*(*zones)[i];
+                a.stage[i].sum+=dt*z.level.stage_m;
+                if (!ready) continue;
+                const double change=std::abs(finish(a.stage[i]));
+                if (z.opened && z.volume>0.) dh=std::max(dh,change);
+
+            }
+        }
+        if (zones) {
+            a.face.resize(faces.size());
+            for (size_t i=0;i<faces.size();++i) {
+                const auto &f=faces[i];
+                if (patch ? !(f.a && f.a->fine) && !(f.b && f.b->fine) : !f.listed) continue;
+                a.face[i].sum+=dt*f.q;
+                if (ready) {
+                    // 聚合面与细面使用同一量纲。静水附近的双向特征通量由实际湿宽和水深给出。
+                    double scale=std::max(1.,double(f.link->profile.bands().size()));
+                    if (patch) {
+                        const auto level=[](const Zone *z) {
+                            return !z?-sim::GuardSet::never:z->fine?
+                                z->bed->storage.level(z->bed->initial_m3).stage_m:z->level.stage_m;
+                        };
+                        const auto p=f.link->profile.at(level(f.a),level(f.b));
+                        scale=std::max(scale,std::sqrt(gravity)*p.critical_area);
+                    }
+                    discharge(a.face[i],scale);
+                }
+            }
+        }
+        if (!ready) return 0.;
+        const bool first=!a.prior;
+        a.prior=a.span;a.span=0.;
+        if (first) return 0.;
+        a.travel=std::max(a.travel,round_trip());
+        for (const auto &[id,band]:reaches) a.travel=std::max(a.travel,band.travel());
+        return spacing;
+    }
 };
 }
 
@@ -317,35 +367,32 @@ bool TiledPatch::forced(double now) const {
         [](const auto &b){return b.dam;});
 }
 
-bool TiledPatch::settled(double dt,double now) {
+bool TiledPatch::settled(double dt,double now,const std::vector<RimOutlet> &outlets,
+                         const std::vector<Face> &faces) {
     auto &a=departure;
-    const auto &cells=solver->cells();
     // 每个保护窗独立观测。局部动量峰值另作上界，不能让大面积静水掩盖小范围脉冲。
-    const bool active=forced(now);
-    if (active || a.previous.empty()) {
+    const bool active=works && forcing.active(now) && std::any_of(works->sources.begin(),works->sources.end(),
+        [&](const auto &entry){const auto &s=entry.second;return s.start_s+s.ramp_s>now;});
+    if (active) {
         a.residual.update(1.,0.);
-        a.quiet_s=0.;
-        if (active) a.previous.clear();
-        else a.previous=cells;
+        a.quiet_s=0.;a.history={};
         return false;
     }
     TemporalChange change;
-    change.sample(cells,a.previous);
-    a.previous=cells;
-    const double error=std::max(change.residual(dt),change.peak/(.15*dt));
+    dt=change.observe(a.history,dt,this,faces,outlets,nullptr);
+    if (!dt) return false;
+    const double error=change.residual(dt);
     a.residual.update(error,dt);
     a.quiet_s=error<.8?a.quiet_s+dt:0.;
-    // 分区的缓慢回波可能在短观测窗内近似静止。留出重力波往返一格的时间，
-    // 水膜以下按湿干容差封顶，干窗仅需常规观测和冷却。
-    const double h=change.wet?change.volume/change.wet:0.;
-    const double travel=h>0.?2.*cell_m/std::sqrt(gravity*std::max(.02,h)):0.;
-    return a.quiet_s>=std::max(.5,travel) && a.residual.can_refold();
+    // 传播时间从触发时刻计算，最后一段须另外满足连续低残差。
+    return a.residual.can_refold() && a.quiet_s>=a.residual.min_refold_cooldown_s &&
+        protected_s>=a.history.travel;
 }
 
 void TiledMacroWater::Domain::observe(double dt) {
     auto &m=time_model;
     if (needs_observation()) {
-        if (m.observed || !m.graph.nodes.empty()) invalidate_time();
+        if (m.history.span || m.history.prior || !m.graph.nodes.empty()) invalidate_time();
         return;
     }
     auto &r=m.report;
@@ -361,60 +408,10 @@ void TiledMacroWater::Domain::observe(double dt) {
     }
     r.tripped=false;
     TemporalChange change;
-    // 新接管的远页只追加面，不能重置本窗的重力波观测期。
-    const bool initial=patch?m.previous.empty():
-        (m.discharge.size()!=faces.size() || m.previous.size()!=active.size());
-    m.discharge.resize(faces.size());
-    for (size_t i=0;i<faces.size();++i) {
-        const auto &f=faces[i];
-        if (!f.listed && !(f.a && f.a->fine) && !(f.b && f.b->fine)) continue;
-        if (!patch || (f.a && f.a->fine) || (f.b && f.b->fine)) {
-            if (!initial) change.dq+=std::abs(f.q-m.discharge[i]);
-            change.flow+=std::abs(f.q);
-        }
-        m.discharge[i]=f.q;
-    }
-    if (patch) {
-        const auto &v=patch->solver->cells();
-        if (!initial) change.sample(v,m.previous);
-    }
-    if (!patch) {
-        m.previous.resize(active.size());
-        for (size_t i=0;i<active.size();++i) {
-            const auto &z=*active[i];
-            if (!initial && z.opened && z.volume>0.)
-                change.dh=std::max(change.dh,std::abs(m.previous[i].h-z.level.stage_m));
-            m.previous[i].h=z.level.stage_m;
-            change.volume+=z.volume/(dx*dx);
-        }
-    }
-    if (patch && !drains.empty()) {
-        // 孔周已由竖向端口吸收的准稳态降深与外传波分开观测。守卫同时要求
-        // 库区净降深、每一个湿周水头和相对泄量在一整个往返期内稳定。
-        const bool first=m.heads.size()!=drains.size();
-        m.heads.resize(drains.size());m.rates.resize(drains.size());
-        double head_change=0.,flux_change=0.;
-        for (size_t i=0;i<drains.size();++i) {
-            const auto &s=drains[i].geometry.state;
-            head_change=std::max(head_change,std::abs(s.mean_depth_m-m.heads[i]));
-            flux_change=std::max(flux_change,std::abs(s.flow_m3s-m.rates[i])/std::max(1.,s.flow_m3s));
-            m.heads[i]=s.mean_depth_m;m.rates[i]=s.flow_m3s;
-        }
-        if (first || initial) {m.previous=patch->solver->cells();m.observed=0.;return;}
-        const auto &v=patch->solver->cells();
-        double dh=0.,wet=0.;
-        for (size_t k=0;k<v.size();++k) if (v[k].h>0. || m.previous[k].h>0.) {
-            const auto &sec=patch->solver->sections()[k];
-            dh+=sec.stored_depth(v[k].h)-sec.stored_depth(m.previous[k].h);
-            wet+=v[k].h<sec.bank_m?sec.hi-sec.lo:1.;
-        }
-        change.dh=std::max(head_change,wet?std::abs(dh)/wet:0.);
-        change.dq=std::max(change.dq,flux_change*change.flow);
-    }
-    if (patch) m.previous=patch->solver->cells();
-    if (initial) {m.observed=0;return;}
-    // 以湿水柱体积约束静水附近的速度残差，避免用接近零的净通量作分母。
-    const double interval=std::max(.01,dt);
+    m.elapsed+=dt;
+    const double interval=change.observe(m.history,dt,patch.get(),faces,outlets,&active);
+    if (!interval) return;
+    dt=m.history.prior;
     r.stage_error=change.head_rate(interval);
     r.flux_error=change.flux_rate(interval);
     const double residual=change.residual(interval);
@@ -422,8 +419,8 @@ void TiledMacroWater::Domain::observe(double dt) {
     r.cooldown=m.error.cooldown_s;
     r.margin=1.-residual;
     m.observed=residual<.8 ? m.observed+dt : 0.;
-    if (m.observed>=.5 && m.error.can_refold() &&
-            (!patch || patch->disturbed.none() || m.observed>=patch->round_trip())) {
+    if (m.observed>=.5 && m.error.can_refold() && (!patch ||
+            (m.observed>=m.error.min_refold_cooldown_s && m.elapsed>=m.history.travel))) {
         compile_routes();
     }
 }
@@ -439,8 +436,71 @@ double weather_span(const MacroTerrain &t,double now) {
 }
 }
 
+// 带孔湖进入等势编译态时，页界不能充当截断大湖的坝。用 ZIB1 实测库容扣除
+// 已接管的部分，余库仅接到一个存在湿共享边的连通分量，不跨越已隔断的坝槛。
+void TiledMacroWater::Domain::connect_lake_stock(const std::vector<size_t> &basins) {
+    const auto &opening=cache.terrain().opening;
+    if (!opening || !opening->body || audit.lake_stock.empty()) return;
+    auto &m=time_model;
+    std::set<int> draining;
+    for (const auto &d:drains) for (const auto &p:d.geometry.perimeter) {
+        const auto &b=blocks.at(TileKey::at(p.x,p.z));
+        const auto &z=b.zones.at(b.tile->zone_at(p.x,p.z));
+        if (z.basin>=0) draining.insert(z.basin);
+    }
+    std::map<int,size_t> selected;
+    for (const auto &[key,b]:blocks) if (!b.connected.all()) for (const auto &f:b.tile->fronts()) {
+        if (b.connected[size_t(f.side)]) continue;
+        const auto &z=b.zones[f.zone];
+        if (!z.listed || z.basin<0 || z.guarded) continue;
+        const int id=lakes[z.basin].buffer.id;
+        const auto &stock=audit.lake_stock.at(id);
+        if (!stock.exchange && !draining.count(z.basin)) continue;
+        const auto group=basins[z.basin];
+        if (f.sill_m>=std::min(m.reference[group],stock.stage)) continue;
+        const auto &owner=m.owners[group];
+        if (owner.macro.empty() || (owner.window && owner.shared==HydraulicPort::outside)) continue;
+        auto [it,added]=selected.emplace(id,group);
+        if (!added && m.graph.nodes[group].volume>m.graph.nodes[it->second].volume) it->second=group;
+    }
+    for (auto [id,group]:selected) {
+        const auto &stock=audit.lake_stock.at(id);
+        const double initial=opening->water.lake_volume_m3.at(id)-stock.claimed;
+        if (!(initial>0.)) continue;
+        const double available=initial-stock.exchange;
+        if (!(available>=0.)) throw std::domain_error("SWE: negative unclaimed lake stock");
+        const auto &lake=opening->body->lakes.at(id);
+        const double stage=opening->water.lake_stage_m.at(id);
+        const auto owned=[&](double h) {
+            double sum=0.,c=0.;
+            for (auto *z:active) if (z->bed->lake==id && z->bed->initial_m3>0.)
+                accumulate_volume(sum,c,z->bed->storage.volume(h));
+            return sum;
+        };
+        const double base=owned(stage);
+        if (!(base>0.)) continue;
+        std::map<double,double> rest;
+        for (size_t k=0;k<lake.level_curve_m.size();++k) {
+            const double h=lake.level_curve_m[k];
+            rest[h]=lake.vol_curve_m3[k]-stock.claimed*(owned(h)/base);
+        }
+        rest[stage]=initial;
+        // 若采样分辨率不足以分离两条严格递增的曲线，仍只使用实页库存。
+        if (rest.size()<2 || rest.begin()->second!=0. ||
+                std::adjacent_find(rest.begin(),rest.end(),[](const auto &a,const auto &b) {
+                    return !(b.second>a.second);
+                })!=rest.end()) continue;
+        auto &node=m.graph.nodes[group];
+        m.unclaimed[id].extend(rest);
+        node.storage.extend(rest);
+        node.volume+=available;
+        m.owners[group].remote_lake=id;
+        m.reference[group]=node.storage.level(node.volume).stage_m;
+    }
+}
+
 void TiledMacroWater::Domain::compile_routes() {
-    group_lakes();
+    group_lakes(true);
     auto &m=time_model;
     const auto prior=m.report;
     m={};
@@ -463,6 +523,13 @@ void TiledMacroWater::Domain::compile_routes() {
         z->fold_index=id;
         auto &owner=m.owners[id];
         owner.basin=z->basin;
+        // 未扰动陆面降水仍为面源。干坡承接的背景薄层不能在邻面初次到水时，
+        // 整片瞬间变成已经到达下一个控制面的集中径流。
+        if (cache.terrain().opening && !z->bed->modified && !z->bed->initial_m3 &&
+                !z->bed->river && z->bed->local.empty()) {
+            owner.runoff_area=z->bed->storage.footprint_m2();
+            owner.film=z->bed->effective_m2>0.?z->volume:0.;
+        }
         if (z->fine) {owner.window=patch.get();continue;}
         owner.macro.push_back(z);
         accumulate_volume(graph.nodes[id].volume,owner.compensation,z->volume);
@@ -471,20 +538,31 @@ void TiledMacroWater::Domain::compile_routes() {
         auto &s=*p.solver;
         for (int k=0;k<n*n;++k) if (auto *z=p.sites[k]) {
             const auto id=z->fold_index;
+            accumulate_volume(graph.nodes[id].volume,m.owners[id].compensation,
+                dx*dx*s.sections()[k].stored_depth(s.cells()[k].h));
+        }
+        std::vector<double> stages(graph.nodes.size());
+        for (auto *z:active) if (z->fine && z->basin<0) {
+            const auto id=z->fold_index;
+            stages[id]=z->bed->storage.level(graph.nodes[id].volume).stage_m;
+        }
+        for (int k=0;k<n*n;++k) if (auto *z=p.sites[k]) {
+            const auto id=z->fold_index;
             auto &node=graph.nodes[id];
             auto &owner=m.owners[id];
             const auto &q=s.cells()[k];
             const auto &section=s.sections()[k];
             // 沿坡采用 H_k=H+δ_k，故导数为 1。库区的 δ 恒为零。
             const double bed=s.bed()[k].bed_y;
-            double datum=bed;
-            if (z->basin<0 && (z->bed->datum || z->bed->river || z->guarded) && q.h>0.) {
-                const double reference=z->bed->storage.level(z->bed->initial_m3).stage_m;
-                datum=reference-q.h;
+            const double reference=stages[id];
+            double datum=bed,gap=0.;
+            if (z->basin<0 && (z->bed->datum || z->bed->river || z->guarded)) {
+                const double bottom=z->bed->parameter(bed,k);
+                datum=q.h>0.?reference-q.h:std::max(reference,bottom);
+                if (q.h>0. && bottom>reference) gap=bottom-datum;
             }
-            node.storage.add(datum,section,dx*dx);
-            owner.fine.push_back({k,datum});
-            accumulate_volume(node.volume,owner.compensation,dx*dx*section.stored_depth(q.h));
+            node.storage.add(datum,section,dx*dx,reference,gap);
+            owner.fine.push_back({k,datum,reference,gap});
         }
         for (size_t i=0;i<p.natural_count;++i) {
             std::map<size_t,double> weights;
@@ -514,11 +592,11 @@ void TiledMacroWater::Domain::compile_routes() {
         auto &s=*patch->solver;
         // 松弛缓存是一条已积分的参考轨，不能把时间平稳误作空间平坦。
         // 唤醒时先做一次零时长逐柱往返，采用与隐式步相同的水头误差界。
-        // 拒绝前保留解码掩码、原水柱和所有面动量，等待下一个稳定窗。
+        // 拒绝前保留原水柱和所有面动量，等待下一个稳定窗。
         if (wakes) {
             double error=0.;
             for (size_t i=0;i<m.owners.size();++i) for (const auto &c:m.owners[i].fine) {
-                const double h=std::max(0.,m.reference[i]-c.datum);
+                const double h=c.depth(m.reference[i]);
                 error=std::max(error,std::abs(h-s.cells()[c.k].h));
             }
             if (error>.002) {
@@ -530,20 +608,43 @@ void TiledMacroWater::Domain::compile_routes() {
             }
         }
         patch->disturbed.reset();
-        patch->baseline.clear();patch->mask_blocks.reset();
-        s.decoded_.clear();
     }
     for (size_t i=0;i<interfaces.size();++i) {
         const auto &f=faces[interfaces[i].exchange.link];
         if (f.a->fold_index==f.b->fold_index) m.owners[f.a->fold_index].shared=i;
     }
+    connect_lake_stock(basins);
+    m.activated.resize(faces.size());
     std::map<std::pair<int,size_t>,size_t> shafts;
     std::vector<double> perimeter(drains.size());
     for (auto &d:drains) perimeter[&d-drains.data()]=dx*d.geometry.perimeter.size();
     for (size_t i=0;i<faces.size();++i) {
         const auto &f=faces[i];
-        m.discharge.push_back(f.q);
-        if ((f.a && (!f.a->listed || f.a->guarded)) || (f.b && (!f.b->listed || f.b->guarded))) continue;
+        if ((f.a && f.a->guarded) || (f.b && f.b->guarded)) continue;
+        if (f.a && f.b && f.a->listed && f.b->listed && f.a->fold_index==f.b->fold_index) continue;
+        // 干面不进牛顿矩阵，保留两端真实开口的库容哨兵。试算越槛时连同新接收者
+        // 重编同一区间，之前的候选没有交割。无水无源节点由第一个湿邻居唤醒。
+        // 未改动坡面上的背景径流薄层只有在超过面流量分辨率或遇到真实波前后才参与回水。
+        const bool film=f.a && f.b && (!f.a->bed->initial_m3 || !f.b->bed->initial_m3) &&
+            !f.a->bed->modified && !f.b->bed->modified && std::abs(f.q)<.003 && cache.terrain().opening;
+        // 上一接受区间的平均出量不代表末时刻仍可供水。退水露槛后须重新越槛。
+        const auto *donor=f.q>0.?f.a:f.b;
+        const bool shut=donor && donor->listed && m.reference[donor->fold_index]
+            <=f.link->profile.opening(donor==f.a);
+        if ((!f.q || film || shut) && !f.shaft &&
+                !((!f.a || !f.b) && outlets[f.outlet].shaft>=0)) {
+            for (auto *z:{f.a,f.b}) if (z && z->listed) {
+                const auto id=z->fold_index;
+                const double held=graph.nodes[id].storage.stored(f.link->profile.opening(z==f.a));
+                m.watch(i,id,held);
+            }
+            continue;
+        }
+        if ((f.a && !f.a->listed) || (f.b && !f.b->listed)) {
+            for (auto *z:{f.a,f.b}) if (z && z->listed)
+                m.watch(i,z->fold_index,graph.nodes[z->fold_index].storage.stored(f.link->profile.opening(z==f.a)));
+            continue;
+        }
         if (!f.a || !f.b) {
             auto *z=f.a?f.a:f.b;
             const auto id=z->fold_index;
@@ -578,8 +679,12 @@ void TiledMacroWater::Domain::compile_routes() {
                     m.links[it->second].rim.push_back({i,index,f.a?1.:-1.});
                     continue;
                 } else {
-                    if (!(o.flow_m3s>0.)) continue;
-                    port.kind=HydraulicPort::River;
+                    // 未接管的天然负时延迟段独立结算，实际湿边接管后即使回到零流也保留出口。
+                    if (!o.flow_m3s && !z->bed->modified && cache.terrain().opening) {
+                        m.watch(i,id,graph.nodes[id].storage.stored(o.sill_m));
+                        continue;
+                    }
+                    port.kind=o.flow_m3s>0.?HydraulicPort::River:HydraulicPort::Gate;
                     port.flow=o.flow_m3s;
                     port.gain=1.5*port.flow/std::max(.01,port.reference-port.sill);
                 }
@@ -591,30 +696,48 @@ void TiledMacroWater::Domain::compile_routes() {
         const auto a=f.a->fold_index,b=f.b->fold_index;
         if (a==b) continue;
         const bool changed=f.a->bed->modified || f.b->bed->modified;
-        if (!changed && !f.bank.side && (!f.q || (!f.dynamic && cache.terrain().opening &&
-                !f.a->bed->datum && !f.b->bed->datum))) continue;
+        const auto &profile=f.link->profile;
+        const auto section=profile.at(m.reference[a],m.reference[b]);
+        const auto depth=std::max(.0,m.reference[f.q>=0.?a:b]-profile.opening(f.q>=0.));
+        // 正反两个单向端口是同一有向关系的正负部，任一时刻只有一个供方。
+        // 线性长波导纳 dQ/dH = T sqrt(g A/T)。水位沿特征线变化时，
+        // 回水由实测湿断面传递，不能用接近零的基流导数替代。
+        const double gain=std::max(1.5*std::abs(f.q)/std::max(.01,depth),
+            f.dynamic?std::sqrt(gravity*section.width_m*section.area_m2):0.);
         for (bool forward:{true,false}) {
             HydraulicPort port;
             port.from=forward?a:b;port.to=forward?b:a;
             port.reference=m.reference[port.from];
             port.tail=m.reference[port.to];
-            port.sill=f.link->profile.opening(forward);
-            if (changed || f.bank.side) {
+            port.sill=profile.opening(forward);
+            if (!f.q && (changed || !gain)) {
                 port.kind=changed?HydraulicPort::Gate:HydraulicPort::Bank;
-                port.characteristic=!changed;
-                // 每条带沿用含闸门高度的实际床槛。未达门槛前无可动库存。
-                for (const auto &band:f.link->profile.bands()) if (band.sill_m==f.link->profile.sill())
-                    port.width+=band.width_m;
-                if (!changed && port.reference>port.sill) continue;
+                for (const auto &band:profile.bands()) if (band.sill_m==profile.sill()) port.width+=band.width_m;
             } else {
-                if ((f.q>0.)!=forward) continue;
-                port.characteristic=bool(cache.terrain().opening);
-                port.flow=port.characteristic?0.:std::abs(f.q);
-                port.gain=1.5*std::abs(f.q)/std::max(.01,port.reference-port.sill);
-                for (const auto &band:f.link->profile.bands()) port.width+=band.width_m;
+                port.characteristic=true;
+                port.flow=forward?f.q:-f.q;
+                port.gain=gain;
+                port.width=section.width_m;
+                if (!port.width) for (const auto &band:profile.bands()) port.width+=band.width_m;
                 const auto &v=(forward?f.a:f.b)->velocity;
                 port.normal=(forward?1.:-1.)*(f.link->along_x?v.vx():v.vz());
-                if (port.characteristic) port.sill=std::max(port.sill,port.reference);
+            }
+            if (f.q && port.characteristic) {
+                const double crest=profile.opening(!forward);
+                const auto &up=graph.nodes[port.from],&down=graph.nodes[port.to];
+                const double held=up.storage.stored(port.sill);
+                port.retained=down.storage.stored(crest);
+                const double va=std::max(0.,up.volume-held),vb=std::max(0.,down.volume-port.retained);
+                const double ha=std::max(0.,port.reference-port.sill),hb=std::max(0.,port.tail-crest);
+                const double wave=va && vb?std::min(gain*std::min(ha,hb),
+                    std::min(va*std::sqrt(gravity*ha),vb*std::sqrt(gravity*hb))/cell_m):0.;
+                const auto rate=[&](double v,double h,double q,const Zone *z) {
+                    if (!v) return 0.;
+                    const double u=f.link->along_x?z->velocity.vx():z->velocity.vz();
+                    return std::min((wave+std::max(0.,q))/v,(std::abs(u)+2.*std::sqrt(gravity*h))/dx);
+                };
+                port.upstream=rate(va,ha,port.flow,forward?f.a:f.b);
+                port.downstream=rate(vb,hb,-port.flow,forward?f.b:f.a);
             }
             graph.ports.push_back(port);
             m.links.push_back({i,none,forward?1.:-1.});
@@ -637,6 +760,7 @@ void TiledMacroWater::Domain::compile_routes() {
     for (const auto &a:m.work) {
         const auto &s=works->sources.at(a.source);
         if (s.flow_m3s<0. || s.start_flow_m3s<0.) pumps.insert(a.node);
+        if (s.flow_m3s>0. || s.start_flow_m3s>0.) m.owners[a.node].forced=true;
     }
     for (auto id:pumps) {
         HydraulicPort p;
@@ -679,7 +803,14 @@ double TiledMacroWater::Domain::solve_graph(double limit) {
         std::vector<double> fine_net(graph.nodes.size()),pump(graph.nodes.size()),fine_demand(graph.nodes.size());
         double hydro=0.,err=0.,in=phase.in_m3,taken=phase.out_m3,fine_in=0.,fine_out=0.,fine_pump=0.;
         for (auto &v:graph.nodes) v.input=0.;
-        if (reservoir!=none) graph.nodes[reservoir].input=phase.in_m3-phase.out_m3;
+        if (reservoir!=none) {
+            graph.nodes[reservoir].input=phase.in_m3-phase.out_m3;
+            if (patch && patch->index(port_x,port_z)>=0) {
+                fine_net[reservoir]=phase.in_m3-phase.out_m3;
+                fine_in+=phase.in_m3;
+                fine_pump+=phase.out_m3;
+            }
+        }
         for (auto *z:active) if (!z->detailed()) {
             const double a=plan.supply(*z);
             graph.nodes[z->fold_index].input+=a;
@@ -708,7 +839,100 @@ double TiledMacroWater::Domain::solve_graph(double limit) {
             p.flow=pump[p.from]/dt;
         }
         HydraulicGraph::Result result;
-        if (!graph.solve(dt,result)) {++m.report.retries;continue;}
+        // 只新增本次越槛涉及的列和端口，原有库容、坡度和校准通量不因别处涨水重建。
+        if (!graph.solve(dt,result,&pool)) {++m.report.retries;continue;}
+        std::map<size_t,double> crossing;
+        for (size_t id=0;id<m.owners.size();++id) {
+            const auto &owner=m.owners[id];
+            const auto &q=graph.nodes[id];
+            const double v=result.volume[id];
+            if (owner.first==none || !v) continue;
+            // A0 产流分布在实测平面足迹上。不能把本地薄层当作邻面入射水，
+            // 让前锋在同一试算内无时延地穿过整片干坡。集中来水始终累积在原库中。
+            const bool sheet=owner.runoff_area && !owner.forced && id!=reservoir;
+            const double film=owner.film+q.input;
+            if (sheet && !gravity_spill((v-film)/owner.runoff_area)) continue;
+            for (size_t j=owner.first;j!=none;j=m.dry[j].next) {
+                const auto &s=m.dry[j];
+                if (v<=s.held || m.activated[s.face]) continue;
+                if (sheet && s.held>film && !gravity_spill((v-s.held)/owner.runoff_area)) continue;
+                const auto &f=faces[s.face];
+                const auto *z=f.a && f.a->listed && f.a->fold_index==id?f.a:f.b;
+                const bool shore=(!f.a || !f.b) && cache.terrain().opening && !z->bed->modified &&
+                    !z->bed->initial_m3 && !owner.forced && id!=reservoir;
+                if (q.volume>s.held && !sheet && !shore) continue;
+                const double h=q.storage.level(v).stage_m-q.storage.level(s.held).stage_m;
+                // 未接管崖缘达到重力主导（Bo≥1）才脱离，不裁减真实 2D 或改地交割量。
+                if (shore && !gravity_spill(h)) continue;
+                crossing[s.face]=std::max(crossing[s.face],h);
+            }
+        }
+        if (!crossing.empty()) {
+            const auto prior=m.links.size();
+            for (const auto &[i,head]:crossing) {
+                auto &f=faces[i];
+                for (auto *z:{f.a,f.b}) if (z && !z->listed) {
+                    include(*z);lakes_dirty=true;
+                    z->fold_index=graph.nodes.size();
+                    m.owners.emplace_back().macro.push_back(z);
+                    auto &node=graph.nodes.emplace_back();
+                    node.storage.compact=&z->bed->storage;
+                    node.volume=z->volume;
+                    m.reference.push_back(z->level.stage_m);
+                    for (const auto j:z->incident) {
+                        const auto &other=faces[j];
+                        m.watch(j,z->fold_index,node.storage.stored(other.link->profile.opening(z==other.a)));
+                    }
+                }
+                if (!f.a || !f.b) {
+                    auto *z=f.a?f.a:f.b;
+                    size_t j=f.outlet;
+                    for (const auto &band:f.link->profile.bands()) {
+                        if (std::any_of(m.links.begin(),m.links.end(),[&](const auto &l){return l.outlet==j;})) {
+                            ++j;continue;
+                        }
+                        HydraulicPort p;
+                        p.kind=HydraulicPort::Gate;
+                        p.from=z->fold_index;
+                        p.sill=outlets[j].sill_m;
+                        p.width=band.width_m;
+                        graph.ports.push_back(p);
+                        m.links.push_back({i,j++,f.a?1.:-1.});
+                    }
+                    continue;
+                }
+                const auto &profile=f.link->profile;
+                for (bool forward:{true,false}) {
+                    const auto *a=forward?f.a:f.b,*b=forward?f.b:f.a;
+                    HydraulicPort p;
+                    p.from=a->fold_index;p.to=b->fold_index;
+                    p.sill=profile.opening(forward);
+                    p.kind=HydraulicPort::Bank;
+                    for (auto &band:profile.bands()) if (band.sill_m==profile.sill()) p.width+=band.width_m;
+                    if (!a->bed->modified && !b->bed->modified && cache.terrain().opening && head>0.) {
+                        const double other=profile.opening(!forward);
+                        p.retained=graph.nodes[p.to].storage.stored(other);
+                        const double c=std::sqrt(gravity*head);
+                        const auto admission=[&](size_t n,double crest) {
+                            const auto &curve=graph.nodes[n].storage;
+                            const double v=curve.stored(crest+head)-curve.stored(crest);
+                            return v>0.?std::min(c/dx,(2./3.)*c*p.width*head/v):0.;
+                        };
+                        p.upstream=admission(p.from,p.sill);
+                        p.downstream=admission(p.to,other);
+                    }
+                    graph.ports.push_back(p);
+                    m.links.push_back({i,none,forward?1.:-1.});
+                }
+            }
+            std::rotate(graph.ports.begin()+prior,graph.ports.end()-(m.links.size()-prior),graph.ports.end());
+            for (const auto &[i,head]:crossing) m.activated[i]=true;
+            // 有泵时插入点移动了旧端口编号，必须全量重建。
+            if (graph.ports.size()==m.links.size()) graph.compile_appended();
+            else graph.compile();
+            --attempt;limit*=2.;
+            continue;
+        }
         for (size_t j=m.links.size();j<graph.ports.size();++j) {
             const auto &tx=result.transfers[j];
             if (!tx.volume) continue;
@@ -717,6 +941,45 @@ double TiledMacroWater::Domain::solve_graph(double limit) {
             fine_net[tx.from]-=local;
             fine_pump+=local;
         }
+        // 端口只搬运其实际接受量携带的动量。流经量超过原库存时，隐式混合后再流出，
+        // 与水量共用一个转移矩阵。每个接收速度都是供方速度的凸组合。
+        std::vector<HydraulicGraph::Motion> motion(graph.nodes.size());
+        JobPool *workers=motion.size()>=8192?&pool:nullptr;
+        parallel_ranges(workers,int(motion.size()),[&](int begin,int end) {
+            for (int i=begin;i<end;++i) {
+                auto &a=motion[i];
+                const auto &owner=m.owners[i];
+                const auto &node=graph.nodes[i];
+                a.weight=node.volume+std::max(0.,node.input);
+                if (owner.remote_lake>=0) {
+                    const auto &stock=audit.lake_stock.at(owner.remote_lake);
+                    const double v=cache.terrain().opening->water.lake_volume_m3.at(owner.remote_lake)
+                        -stock.claimed-stock.exchange;
+                    a.x=v*stock.vx;a.z=v*stock.vz;
+                }
+                for (const auto *z:owner.macro) {
+                    a.x+=z->volume*z->velocity.vx();
+                    a.z+=z->volume*z->velocity.vz();
+                }
+                if (owner.window) {
+                    const auto &s=*owner.window->solver;
+                    for (const auto &c:owner.fine) {
+                        const auto &q=s.cells()[c.k];
+                        if (!q.h) continue;
+                        const double scale=dx*dx*s.sections()[c.k].stored_depth(q.h)/q.h;
+                        a.x+=scale*q.hu;a.z+=scale*q.hv;
+                    }
+                }
+            }
+        });
+        for (const auto &a:m.work) {
+            const auto &source=works->sources.at(a.source);
+            const double p=std::max(0.,plan.works.at(a.source))*a.weight*source.speed_m_s;
+            motion[a.node].x+=p*std::cos(source.yaw_rad);
+            motion[a.node].z+=p*std::sin(source.yaw_rad);
+        }
+        if (!graph.mix(result,motion,&pool)) {++m.report.retries;continue;}
+
         // 通过守恒验算才允许写入面寄存器、精细动量、控制列和延迟线。
         double expected=0.,ec=0.,actual=0.,ac=0.;
         for (size_t i=0;i<graph.nodes.size();++i) {
@@ -724,7 +987,7 @@ double TiledMacroWater::Domain::solve_graph(double limit) {
             accumulate_volume(actual,ac,result.volume[i]);
         }
         for (const auto &tx:result.transfers) if (tx.to==none) accumulate_volume(actual,ac,tx.volume);
-        if (std::abs(expected-actual)>=1.e-12*std::max(1.,expected)) {++m.report.retries;continue;}
+        if (std::abs(expected-actual)>=mass_tolerance*std::max(1.,expected)) {++m.report.retries;continue;}
         if (control) {
             m.report=control->report();
             periodic=phase.hit?std::nullopt:std::move(control);
@@ -737,7 +1000,9 @@ double TiledMacroWater::Domain::solve_graph(double limit) {
         m.report.flux_error=result.flow_error;
         m.report.guards.input=weather_span(cache.terrain(),audit.elapsed_s+dt);
         ++m.report.jumps;
+        for (auto &o:outlets) {o.flow_m3s=0.;o.measured=false;}
         for (auto &r:interfaces) faces[r.exchange.link].trial=0.;
+        for (;m.cleared<m.dry.size();++m.cleared) faces[m.dry[m.cleared].face].q=0.;
         for (const auto &l:m.links) {
             auto &f=faces[l.face];
             f.trial=0.;
@@ -776,6 +1041,7 @@ double TiledMacroWater::Domain::solve_graph(double limit) {
                     if (k==0 || r.face!=link.rim[k-1].face) face.trial=0.;
                     face.trial+=r.sign*amount;
                     face.q=face.trial/dt;
+                    o.measured=true;
                     o.volume_m3+=amount;
                     o.flow_m3s=amount/dt;
                     if (h>0.) s.wet_rim.push_back({o.x-o.nx,o.z-o.nz,o.sill_m,h,o.nx,o.nz,o.flow_m3s});
@@ -788,11 +1054,12 @@ double TiledMacroWater::Domain::solve_graph(double limit) {
             if (from->fine) fine_net[tx.from]-=tx.volume;
             if (tx.to!=none) {
                 if ((link.sign>0?f.b:f.a)->fine) fine_net[tx.to]+=tx.volume;
-                f.q=(cache.terrain().opening?m.discharge[link.face]:0.)+f.trial/dt;
+                f.q=f.trial/dt;
                 if (f.bank.side) f.bank.accept((from->bed->river?1.:-1.)*tx.volume);
                 continue;
             }
             auto &o=outlets[link.outlet];
+            o.measured=from->bed->modified;
             o.volume_m3+=tx.volume;
             o.flow_m3s=tx.volume/dt;
             f.q=f.trial/dt;
@@ -808,28 +1075,48 @@ double TiledMacroWater::Domain::solve_graph(double limit) {
             s.limit(supply,gravity);
             if (d.fine>=0) patch->solver->shafts_[d.fine].state=s;
         }
-        double macro=0.,mc=0.,fine=0.,fc=0.;
-        for (size_t i=0;i<graph.nodes.size();++i) {
-            auto &node=graph.nodes[i];
-            auto &owner=m.owners[i];
-            const double target=result.volume[i];
-            node.volume=target;
-            if (node.storage.compact) {
+        // 单独持有一个分区的节点之间没有共享写入。回写后仍按节点编号
+        // 归约总量，共库与精细交界由主调线程逐面交割。
+        parallel_ranges(workers,int(graph.nodes.size()),[&](int begin,int end) {
+            for (int i=begin;i<end;++i) {
+                auto &node=graph.nodes[i];
+                if (!node.storage.compact) continue;
+                auto &owner=m.owners[i];
                 auto &z=*owner.macro.front();
+                const double target=result.volume[i];
+                const auto &mixed=motion[i];
+                if (!z.guarded && (mixed.weight!=node.volume || target!=node.volume)) {
+                    z.velocity={mixed.u,mixed.w,1.,1.};
+                    if (mixed.weight>0.) z.shear*=std::min(1.,target/mixed.weight);
+                }
+                if (owner.runoff_area) owner.film=std::min(target,owner.film+node.input);
                 if (z.volume!=target) {
                     z.volume=target;z.level=z.bed->storage.level(target);z.evolved=true;
                     if (!target) z.velocity={};
                 }
-                z.next=target;
+                node.volume=z.next=target;
+            }
+        });
+        double macro=0.,mc=0.,fine=0.,fc=0.;
+        for (size_t i=0;i<graph.nodes.size();++i) {
+            auto &node=graph.nodes[i];
+            const double target=result.volume[i];
+            if (node.storage.compact) {
                 accumulate_volume(macro,mc,target);
                 continue;
             }
+            auto &owner=m.owners[i];
+            const auto &mixed=motion[i];
+            const bool transport=mixed.weight!=node.volume || target!=node.volume;
+            node.volume=target;
+            if (owner.runoff_area) owner.film=std::min(target,owner.film+node.input);
             const auto level=node.storage.level(target);
             double sum=0.,roundoff=0.,old=0.,oc=0.,deep=0.;
             Zone *deep_zone=nullptr;
             int site=-1;
             for (auto *z:owner.macro) {
                 const double v=z->bed->storage.volume(level.stage_m);
+                if (transport) z->velocity={mixed.u,mixed.w,1.,1.};
                 if (v>deep) {deep=v;deep_zone=z;}
                 if (v!=z->volume) {
                     z->volume=v;z->evolved=true;
@@ -841,24 +1128,50 @@ double TiledMacroWater::Domain::solve_graph(double limit) {
                 accumulate_volume(sum,roundoff,v);
             }
             const double outer=sum;
+            // 精细窗只可能占共库的一小角。直接累加实柱，禁止用两份大湖库容
+            // 的差表示小窗库存，否则反复交接会把宏观舍入误差带进精细账本。
+            double inner=0.,ic=0.;
             if (auto *p=owner.window) {
                 auto &s=*p->solver;
                 for (const auto &c:owner.fine) {
                     auto &q=s.cells_[c.k];
                     const auto &sec=s.sections_[c.k];
                     accumulate_volume(old,oc,dx*dx*sec.stored_depth(q.h));
-                    const double h=std::max(0.,level.stage_m-c.datum);
-                    const double speed=q.h>0.?h/q.h:0.;
-                    q={h,q.hu*speed,q.hv*speed};
+                    const double h=c.depth(level.stage_m);
+                    // 水位变动时取给定节点动量下动能最小的公共速度。恒定剖面不改剪切。
+                    if (transport || h!=q.h) q={h,h*mixed.u,h*mixed.w};
                     const double v=dx*dx*sec.stored_depth(h);
                     if (v>deep) {deep=v;site=c.k;deep_zone=nullptr;}
+                    accumulate_volume(inner,ic,v);
                     accumulate_volume(sum,roundoff,v);
                 }
             }
             // 高海拔反解的尾数交给最深柱，不从零深柱借量。
-            const double residue=target-sum;
+            double residue=target-sum;
+            if (owner.remote_lake>=0) {
+                // 与已接管页的实算柱量作差，即为本步余库实际持有量。
+                // 余库耗尽时仅逆解的尾数留给实柱，总库存不能改变。
+                auto &stock=audit.lake_stock.at(owner.remote_lake);
+                const double initial=cache.terrain().opening->water.lake_volume_m3.at(owner.remote_lake)-stock.claimed;
+                const double expected_stock=m.unclaimed.at(owner.remote_lake).stored(level.stage_m);
+                if (std::abs(residue-expected_stock)>=mass_tolerance*std::max(1.,target))
+                    throw std::domain_error("SWE: lake storage inverse mismatch");
+                const double remaining=expected_stock>0.?residue:0.;
+                if (!(remaining>=0.)) throw std::domain_error("SWE: negative remaining lake volume");
+                if (transport || remaining!=initial-stock.exchange) {
+                    stock.vx=remaining?mixed.u:0.;
+                    stock.vz=remaining?mixed.w:0.;
+                }
+                stock.exchange=initial-remaining;
+                stock.stage=level.stage_m;
+                residue-=remaining;
+            }
             if (residue!=0.) {
                 if (deep+residue<0.) throw std::domain_error("C2 invalid storage inverse");
+                if (!deep_zone && site<0 && !owner.macro.empty()) {
+                    for (auto *z:owner.macro) if (!deep_zone || z->bed->storage.floor()<
+                            deep_zone->bed->storage.floor()) deep_zone=z;
+                }
                 if (deep_zone) {
                     deep_zone->volume=deep_zone->next=deep+residue;
                     deep_zone->level=deep_zone->bed->storage.level(deep_zone->volume);
@@ -868,22 +1181,22 @@ double TiledMacroWater::Domain::solve_graph(double limit) {
                         [](auto a,auto b){return a.datum<b.datum;})->k;
                     auto &q=s.cells_[site];
                     const double h=s.sections_[site].depth((deep+residue)/(dx*dx));
-                    const double w=q.h?h/q.h:0.;
-                    q={h,q.hu*w,q.hv*w};
+                    q={h,h*mixed.u,h*mixed.w};
+                    accumulate_volume(inner,ic,dx*dx*s.sections_[site].stored_depth(h)-deep);
                 }
             }
             if (patch && owner.window==patch.get()) {
                 const double outside=outer+(deep_zone?residue:0.);
                 accumulate_volume(macro,mc,outside);
-                accumulate_volume(fine,fc,target-outside);
+                accumulate_volume(fine,fc,inner);
                 if (owner.shared!=none) {
                     auto &r=interfaces[owner.shared].exchange;
-                    faces[r.link].trial+=(r.fine_on_positive_side?1.:-1.)*(target-outside-old-fine_net[i]);
+                    faces[r.link].trial+=(r.fine_on_positive_side?1.:-1.)*(inner-old-fine_net[i]);
                 }
-            } else accumulate_volume(macro,mc,target);
+            } else accumulate_volume(macro,mc,sum+residue);
             if (owner.basin>=0) {
                 auto &b=lakes[owner.basin].buffer;
-                b.volume=target;b.surface=level.surface_m2;b.stage=level.stage_m;
+                b.volume=sum+residue;b.surface=level.surface_m2;b.stage=level.stage_m;
                 b.state=FoldState::Steady;
             }
         }
@@ -892,6 +1205,7 @@ double TiledMacroWater::Domain::solve_graph(double limit) {
         for (auto &edge:interfaces) {
             auto &r=edge.exchange;
             r.step_m3=faces[r.link].trial;
+            faces[r.link].q=r.step_m3/dt;
             (r.step_m3>=0?r.positive_m3:r.negative_m3)+=std::abs(r.step_m3);
             const double amount=r.fine_on_positive_side?r.step_m3:-r.step_m3;
             accumulate_volume(reflux,rc,amount);
@@ -906,7 +1220,7 @@ double TiledMacroWater::Domain::solve_graph(double limit) {
             patch->hydro+=patch->planned_hydro;
             accumulate_volume(patch->artificial,patch->roundoff,fine_in);
             accumulate_volume(a.injected_m3,a.injected_roundoff,patch->planned_hydro+fine_in);
-            if (a.residual_m3()>1.e-9*std::max(1.,a.initial_m3+a.injected_m3+std::abs(a.exchange_m3)))
+            if (a.residual_m3()>=mass_tolerance*std::max(1.,a.initial_m3+a.injected_m3+std::abs(a.exchange_m3)))
                 throw std::domain_error("C2 unbalanced compiled interface "+std::to_string(a.residual_m3()));
         }
         accumulate_volume(audit.reflux_net_m3,correction.reflux,reflux);
@@ -916,7 +1230,7 @@ double TiledMacroWater::Domain::solve_graph(double limit) {
         audit.fine_current_m3=fine;audit.macro_current_m3=macro;
         audit.current_m3=fine+macro;
         // 热返保护期只对未平息的旧波前做精算。供水已在当前计划分配，
-        // 共享面按真实接受量回写对应图节点，冷却到期即移交。
+        // 共享面按真实接受量回写对应图节点。保护窗同样要求逐柱、逐面收敛。
         if (!guards.empty()) {
             for (auto &p:guards) {
                 p->protected_s+=dt;
@@ -953,6 +1267,12 @@ double TiledMacroWater::Domain::solve_graph(double limit) {
         ++audit.steps;
         expire_shapes();
         advance_flight(dt);
+        bool released=false;
+        for (size_t i=guards.size();i>0;--i) if (guards[i-1]->settled(dt,audit.elapsed_s,outlets,faces)) {
+            release_guard(i-1,true);
+            released=true;
+        }
+        if (released) {distribute_works();compile_routes();}
         return dt;
     }
     return 0.;
@@ -971,13 +1291,28 @@ void TiledMacroWater::set_periodic_port(double x,double z,std::vector<WaterPhase
     d.periodic.emplace(std::move(phases));
 }
 
+void TiledMacroWater::discard_prediction() {
+    auto &d=*domain_;
+    d.invalidate_time();
+    d.dormant=d.passive=false;
+    for (auto *z:d.active) z->compiled=false;
+    if (d.patch) d.patch->still=d.patch->level_checked=false;
+    d.event_clock=true;
+}
+
 MacroStep TiledMacroWater::advance_time(double requested,bool away,double wall_budget_ms) {
     if (!(requested>0 && std::isfinite(requested))) throw std::invalid_argument("invalid time request");
     auto &d=*domain_;
     auto &m=d.time_model;
     const auto checked=[&](MacroStep step) {
-        if (step.dt>0. && !(d.audit.relative_mass(d.columns.audit)<1.e-12))
-            throw std::domain_error("SWE: global inventory balance failed at "+std::to_string(d.audit.elapsed_s));
+        if (step.dt>0.) {
+            if (inject_fault_) {
+                inject_fault_=false;
+                d.audit.current_m3+=1.; // 在守恒提交前插入一笔无对应来源的库存。
+            }
+            if (!(d.audit.relative_mass(d.columns.audit)<mass_tolerance))
+                throw std::domain_error("SWE: global inventory balance failed"+d.audit.inventory(d.columns.audit));
+        }
         return step;
     };
     const auto start=Clock::now();
@@ -998,16 +1333,6 @@ MacroStep TiledMacroWater::advance_time(double requested,bool away,double wall_b
     const double limit=bounds.span(requested);
     if (m.restored_steady && m.graph.nodes.empty() && d.patch && d.guards.empty() &&
             !d.needs_observation() && d.patch->disturbed.none()) d.compile_window();
-    if (d.patch && !d.guards.empty() && d.cache.terrain().opening &&
-            d.guards.front()->protected_s>=d.guards.front()->departure.residual.min_refold_cooldown_s) {
-        // 短时间热返保持原窗的逐柱解。冷却后远端扰动交给 L0，方向和剖面跟随
-        // 真实库存保留，不再为远方水泵常驻额外的 2D 计算窗。
-        while (!d.guards.empty() && d.guards.front()->protected_s>=
-                d.guards.front()->departure.residual.min_refold_cooldown_s) d.release_guard(0,true);
-        d.distribute_works();
-        d.invalidate_time(false);
-        if (d.patch->disturbed.none() && !d.patch->forced(d.audit.elapsed_s)) d.compile_window();
-    }
     if (d.dormant && d.passive && d.patch && !d.cache.terrain().hydro) return checked(step(limit));
     // 空的宏观域既无库存也没有能接收产流的分区，只有定时命令可能打断。
     if (!d.patch && !d.periodic && d.active.empty() && !d.audit.current_m3 &&
@@ -1049,11 +1374,8 @@ MacroStep TiledMacroWater::advance_time(double requested,bool away,double wall_b
         span=std::min(span,step*std::max(1.,count));
     };
     for (const auto &g:d.guards) budget(*g);
-    if (d.patch) {
-        budget(*d.patch);
-        d.patch->decode(span);
-        d.patch->local_trial=true;
-    }
+    if (d.patch) budget(*d.patch);
+
     auto result=step(span);
 
     const auto after=Clock::now();
@@ -1062,10 +1384,7 @@ MacroStep TiledMacroWater::advance_time(double requested,bool away,double wall_b
     return checked(std::move(result));
 }
 
-sim::FoldState TiledMacroWater::partition_state(size_t i) const {
-    const auto &p=domain_->patch;
-    if (p && i<256 && p->disturbed.any())
-        return p->disturbed[i]?FoldState::Unfolded:FoldState::Steady;
+sim::FoldState TiledMacroWater::partition_state(size_t) const {
     return fold_report().state;
 }
 
