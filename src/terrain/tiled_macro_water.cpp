@@ -728,7 +728,7 @@ void TiledMacroWater::Domain::commit(double dt,MacroBudget next,Totals sums) {
         if (z.detailed()) return;
         if (z.compiled) {
             const double dh=std::abs(z.next-z.volume)/std::max(4.,z.level.surface_m2);
-            if (dh>.02) {z.awake=false;z.distance_m=cell_m;}
+            if (dh>.02) {z.awake=false;z.opened=false;z.compiled=false;z.distance_m=cell_m;}
             if (z.volume!=z.next) {
                 z.evolved=true;
                 z.volume=z.next;
