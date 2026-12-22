@@ -332,6 +332,13 @@ set(ZHOUZHU_HUMAN_CORE_SOURCES
     src/human/cluster/cluster_grower.h
     src/human/cluster/cluster_spec.h
     src/human/cluster/terrain_probe.h
+    src/human/economy/local_resource_pool.h
+    src/human/economy/npc_context.cpp
+    src/human/economy/npc_context.h
+    src/human/economy/settlement_economy.cpp
+    src/human/economy/settlement_economy.h
+    src/human/economy/supply_index.cpp
+    src/human/economy/supply_index.h
     src/human/shared/binary_codec.h
     src/human/shared/focus_window.h
     src/human/surface/human_surface.cpp
@@ -345,6 +352,8 @@ set(ZHOUZHU_HUMAN_GODOT_SOURCES
     src/human/building/human_building_node.h
     src/human/cluster/human_cluster_node.cpp
     src/human/cluster/human_cluster_node.h
+    src/human/economy/human_economy_node.cpp
+    src/human/economy/human_economy_node.h
     src/human/register_human_types.cpp
     src/human/register_human_types.h
     src/human/surface/human_surface_node.cpp
