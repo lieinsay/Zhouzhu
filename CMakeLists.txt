@@ -339,6 +339,10 @@ set(ZHOUZHU_HUMAN_CORE_SOURCES
     src/human/economy/settlement_economy.h
     src/human/economy/supply_index.cpp
     src/human/economy/supply_index.h
+    src/human/genesis/genesis_recipe.cpp
+    src/human/genesis/genesis_recipe.h
+    src/human/genesis/world_event_queue.cpp
+    src/human/genesis/world_event_queue.h
     src/human/shared/binary_codec.h
     src/human/shared/focus_window.h
     src/human/surface/human_surface.cpp
@@ -354,6 +358,8 @@ set(ZHOUZHU_HUMAN_GODOT_SOURCES
     src/human/cluster/human_cluster_node.h
     src/human/economy/human_economy_node.cpp
     src/human/economy/human_economy_node.h
+    src/human/genesis/human_world_host.cpp
+    src/human/genesis/human_world_host.h
     src/human/register_human_types.cpp
     src/human/register_human_types.h
     src/human/surface/human_surface_node.cpp
@@ -657,7 +663,7 @@ add_test(NAME skyisle_core_selftest COMMAND skyisle_core_selftest)
 # 岛群体检：把开局那群（src/world/story_start.h）的全部码头与村落离线铺一遍（见 tools/site_survey.cpp）
 add_executable(zhouzhu_site_survey ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/site_survey.cpp)
 target_include_directories(zhouzhu_site_survey PRIVATE src)
-target_link_libraries(zhouzhu_site_survey PRIVATE skyisle_core)
+target_link_libraries(zhouzhu_site_survey PRIVATE skyisle_core zhouzhu_zlib)
 set_target_properties(zhouzhu_site_survey PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
 if(MSVC)
     target_compile_options(zhouzhu_site_survey PRIVATE /utf-8)
