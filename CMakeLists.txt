@@ -326,6 +326,12 @@ set(ZHOUZHU_HUMAN_CORE_SOURCES
     src/human/building/facility_shell.h
     src/human/building/room_solver.cpp
     src/human/building/room_solver.h
+    src/human/cluster/circulation_solver.cpp
+    src/human/cluster/circulation_solver.h
+    src/human/cluster/cluster_grower.cpp
+    src/human/cluster/cluster_grower.h
+    src/human/cluster/cluster_spec.h
+    src/human/cluster/terrain_probe.h
     src/human/shared/binary_codec.h
     src/human/shared/focus_window.h
     src/human/surface/human_surface.cpp
@@ -337,6 +343,8 @@ set(ZHOUZHU_HUMAN_CORE_SOURCES
 set(ZHOUZHU_HUMAN_GODOT_SOURCES
     src/human/building/human_building_node.cpp
     src/human/building/human_building_node.h
+    src/human/cluster/human_cluster_node.cpp
+    src/human/cluster/human_cluster_node.h
     src/human/register_human_types.cpp
     src/human/register_human_types.h
     src/human/surface/human_surface_node.cpp

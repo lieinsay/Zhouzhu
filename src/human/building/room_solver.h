@@ -167,7 +167,9 @@ public:
     // 沿真实门户拓扑搜索最短步行距离（超过 p_max_walk_m 人力搬运上限立即截断，绝不穿墙画假圆）
     PortalRouteResult shortest_route(RegionId p_from, RegionId p_to, double p_max_walk_m,
             const VisitorContext *p_visitor = nullptr, double p_hour_of_day = 12.0,
-            const std::map<WallEdgeKey, EdgeWallPiece> *p_walls = nullptr) const;
+            const std::map<WallEdgeKey, EdgeWallPiece> *p_walls = nullptr,
+            double p_start_x = std::numeric_limits<double>::quiet_NaN(),
+            double p_start_z = std::numeric_limits<double>::quiet_NaN()) const;
 
     friend class BuildingWorld;
 };

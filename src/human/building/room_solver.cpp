@@ -63,7 +63,8 @@ bool PortalGraph::can_pass(const VisitorContext &p_visitor, PortalId p_portal_id
 
 PortalRouteResult PortalGraph::shortest_route(RegionId p_from, RegionId p_to, double p_max_walk_m,
         const VisitorContext *p_visitor, double p_hour_of_day,
-        const std::map<WallEdgeKey, EdgeWallPiece> *p_walls) const {
+        const std::map<WallEdgeKey, EdgeWallPiece> *p_walls,
+        double p_start_x, double p_start_z) const {
     PortalRouteResult out;
     if (p_from == 0 || p_to == 0) {
         return out;
@@ -147,6 +148,8 @@ PortalRouteResult PortalGraph::shortest_route(RegionId p_from, RegionId p_to, do
             double intra_m = 0.0;
             if (cur.entry_portal != 0) {
                 intra_m = rnode->distance_between_portals(cur.entry_portal, pid);
+            } else if (std::isfinite(p_start_x) && std::isfinite(p_start_z)) {
+                intra_m = std::hypot(pe->world_x - p_start_x, pe->world_z - p_start_z);
             } else {
                 intra_m = std::hypot(pe->world_x - rnode->center_x, pe->world_z - rnode->center_z);
             }

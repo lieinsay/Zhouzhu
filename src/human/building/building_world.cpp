@@ -771,21 +771,26 @@ void BuildingWorld::solve_chunks_incremental(const std::set<Chunk2> &p_target_ch
     // 5a. 墙边门洞与破墙洞门户 + 廊棚无墙敞口门户 + 室外邻块通行边
     for (const Chunk2 &ch : active_zone) {
         ensure_exterior_region(ch);
-        // 与东侧、南侧活跃室外区块建立 32 m 室外连通边（使跨区块室外路线具备精确几何距离）
-        for (Chunk2 nb_ch : { Chunk2{ ch.cx + 1, ch.cz }, Chunk2{ ch.cx, ch.cz + 1 } }) {
-            if (chunk_cells_.count(ch) || chunk_walls_.count(ch) || chunk_facilities_.count(ch) ||
-                    chunk_cells_.count(nb_ch) || chunk_walls_.count(nb_ch) || chunk_facilities_.count(nb_ch)) {
-                const RegionNode &ra = ensure_exterior_region(ch);
-                const RegionNode &rb = ensure_exterior_region(nb_ch);
-                PortalEdge ext_edge;
-                ext_edge.kind = PortalKind::OpenPassage;
-                ext_edge.region_a = ra.id;
-                ext_edge.region_b = rb.id;
-                ext_edge.world_x = 0.5 * (ra.center_x + rb.center_x);
-                ext_edge.world_z = 0.5 * (ra.center_z + rb.center_z);
-                ext_edge.traversal_cost_m = 2.0;
-                add_portal_edge(ch, ext_edge);
+        // 与四邻室外区块建立 32 m 室外连通边（若邻块也在 active_zone 内仅由较小块建一次避免重边）
+        for (Chunk2 nb_ch : { Chunk2{ ch.cx + 1, ch.cz }, Chunk2{ ch.cx, ch.cz + 1 },
+                     Chunk2{ ch.cx - 1, ch.cz }, Chunk2{ ch.cx, ch.cz - 1 } }) {
+            const bool is_neg = (nb_ch.cx < ch.cx || nb_ch.cz < ch.cz);
+            if (is_neg && active_zone.count(nb_ch)) {
+                continue;
             }
+            if (is_neg && portal_graph_.exterior_region_for_chunk(nb_ch) == 0) {
+                continue;
+            }
+            const RegionNode &ra = ensure_exterior_region(ch);
+            const RegionNode &rb = ensure_exterior_region(nb_ch);
+            PortalEdge ext_edge;
+            ext_edge.kind = PortalKind::OpenPassage;
+            ext_edge.region_a = ra.id;
+            ext_edge.region_b = rb.id;
+            ext_edge.world_x = 0.5 * (ra.center_x + rb.center_x);
+            ext_edge.world_z = 0.5 * (ra.center_z + rb.center_z);
+            ext_edge.traversal_cost_m = 2.0;
+            add_portal_edge(ch, ext_edge);
         }
 
         if (const auto wit = chunk_walls_.find(ch); wit != chunk_walls_.end()) {
@@ -1100,7 +1105,8 @@ PortalRouteResult BuildingWorld::find_walk_route(GridCell3 p_from, GridCell3 p_t
         }
         return same;
     }
-    return portal_graph_.shortest_route(ra, rb, p_max_walk_m, p_visitor, p_hour_of_day, &walls_);
+    return portal_graph_.shortest_route(ra, rb, p_max_walk_m, p_visitor, p_hour_of_day, &walls_,
+            cell_center_x(p_from.gx), cell_center_z(p_from.gz));
 }
 
 BuildingDeltaBatch BuildingWorld::take_pending_deltas() {
