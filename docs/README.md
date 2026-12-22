@@ -18,6 +18,7 @@
 | 查阶段一～六不可退化基线速查卡、统一 1:1 物理钟与二期 3B 四层地质边界 | [DISCUSS-DYNAMIC-HYDRO-TERRAIN-SANDBOX-20261213.md](design/DISCUSS-DYNAMIC-HYDRO-TERRAIN-SANDBOX-20261213.md) |
 | 规划三期统一物理冲击载荷、万物毁灭破坏或极端水跃破碎表现 | [DISCUSS-PHYSICAL-IMPACT-DESTRUCTION-20261215.md](design/DISCUSS-PHYSICAL-IMPACT-DESTRUCTION-20261215.md) |
 | 查中长期实机工程备忘（非水图元/聚落合批警报、110–350 m 崖壁死区、未来挖矿方向、交互小修） | [DISCUSS-LIVE-AUDIT-NOTES-20261217.md](design/DISCUSS-LIVE-AUDIT-NOTES-20261217.md) |
+| **人类影响解耦、统一设施/房间模型与聚落演化（`extend-settlements` 分支主线：5 模块单向路线与防爆机制）** | [DISCUSS-HUMAN-SETTLEMENT-ARCHITECTURE-20261222.md](design/DISCUSS-HUMAN-SETTLEMENT-ARCHITECTURE-20261222.md) |
 | **统一资产管理台（2D / PBR 材质 / 3D 模型 / 音频，支持局域网与免费资产拼装）** | [tools/asset-hub/README.md](../tools/asset-hub/README.md) |
 | 旧版内容工坊说明（仅因 `test_dev_manual` 暂保留，日常资产管理请用上方资产台） | [CONTENT-STUDIO.md](CONTENT-STUDIO.md) |
 | 核对正式只读发布包 `game/planet/seed42` 与 6068 开局契约 | [SEED42-RIVERS.md](SEED42-RIVERS.md) |
