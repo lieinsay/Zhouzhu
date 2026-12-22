@@ -577,7 +577,8 @@ void WaterfallFlow::update(int island,const std::vector<RimOutlet> &outlets,
     // 已知孔口按 R1 的湿周接续。一个方向的外排瞬时为零不能截断其余三壁。
     std::map<uint64_t,Waterfall> loops;
     if (fine) for (const auto &s:fine->drain_shafts) {
-        if (s.regime!=DrainRegime::FreeFallShaft || !(s.flow_m3s>0.) || s.wet_rim.size()<4) continue;
+        if ((s.regime!=DrainRegime::FreeFallShaft && s.open_edges.empty()) ||
+                !(s.flow_m3s>0.) || s.wet_rim.empty()) continue;
         std::vector<Face> edges;
         for (const auto &r:s.wet_rim) {
             const int k=fine->index_at(r.x,r.z);
@@ -593,7 +594,7 @@ void WaterfallFlow::update(int island,const std::vector<RimOutlet> &outlets,
         }
         if (edges.size()!=s.wet_rim.size()) continue;
         auto runs=chains(edges,fine,body);
-        if (runs.size()!=1 || !runs.front().closed_loop) continue;
+        if (runs.size()!=1 || (!runs.front().closed_loop && s.open_edges.empty())) continue;
         auto &f=runs.front();
         f.island=island; f.shaft_id=s.id;
         f.flow=s.flow_m3s; f.strength=intensity(f.flow,f.reference);
@@ -618,7 +619,7 @@ void WaterfallFlow::update(int island,const std::vector<RimOutlet> &outlets,
         if (!fine) return;
         for (auto &loop:loops) falls.push_back(std::move(loop.second));
         for (const auto &s:fine->drain_shafts) {
-            if (s.regime==DrainRegime::FreeFallShaft || !(s.flow_m3s>0.)) continue;
+            if (s.regime==DrainRegime::FreeFallShaft || loops.count(s.id) || !(s.flow_m3s>0.)) continue;
             Waterfall f;
             f.kind=StreamKind::CircularJet;
             f.island=island; f.measured=f.shaft_jet=true; f.shaft_id=s.id;
@@ -784,7 +785,7 @@ void WaterfallFlow::track_flight(int island,const FlightWater &water,double now)
                 const auto &f=falls[j];
                 if (f.island!=island) continue;
                 if (src.shaft) {
-                    if ((f.shaft_jet || f.closed_loop) && f.shaft_id==src.id) {nearest=j;break;}
+                    if ((f.shaft_jet || f.closed_loop || f.shaft_id) && f.shaft_id==src.id) {nearest=j;break;}
                     continue;
                 }
                 if (src.natural() && f.reach==int(uint32_t(src.id))) {nearest=j;break;}
@@ -824,6 +825,8 @@ void WaterfallFlow::track_flight(int island,const FlightWater &water,double now)
             size_t last=first+1;
             double begin=packets[first]->begin;
             while (last<packets.size() && flight_contiguous(packets[last]->end,begin)) {
+                const auto &a=*packets[last-1],&b=*packets[last];
+                if (a.source.id==b.source.id && !flight_join(a,b,now)) break;
                 begin=std::min(begin,packets[last]->begin);++last;
             }
             if (first) {
@@ -835,6 +838,11 @@ void WaterfallFlow::track_flight(int island,const FlightWater &water,double now)
             auto &r=f.flight;
             r={true,r.detached};
             const auto &tail=*packets[first];
+            if (first && !same_flight_origin(tail.source,packets.front()->source)) {
+                f.lip.clear();f.closed_loop=false;
+                f.x=tail.source.point.x;f.y=tail.source.point.y;f.z=tail.source.point.z;
+                f.width=tail.source.width;
+            }
             if (tail.source.folded_mouth()) {
                 f.flow=tail.rate;
                 f.strength=intensity(f.flow,f.reference);

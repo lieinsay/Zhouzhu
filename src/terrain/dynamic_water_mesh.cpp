@@ -127,7 +127,7 @@ bool connected(HydraulicFace face) {
 struct Builder {
     const int n;
     int cell(int i,int j) const {return std::min(j,n-1)*n+std::min(i,n-1);}
-    bool world_grid=false,full_extent=false;
+    bool world_grid=false,full_extent=false,wet_extent=false;
     const DynamicWaterSnapshot &s;
     DynamicWaterMesh mesh;
     std::vector<int32_t> lookup;
@@ -193,7 +193,7 @@ struct Builder {
             // 物理孔周只用来确定种子和缺页边界。按实格行扫描，不把外海、干岸或内岛吞进孔。
             Opening op{&d};
             std::map<int,std::vector<int>> rows;
-            for (const auto &p:d.polygon) if (p.nx) {
+            for (const auto *edges:{&d.polygon,&d.open_edges}) for (const auto &p:*edges) if (p.nx) {
                 const int z=int(std::floor((p.z-mesh.north_m)/dx));
                 if (z>=0 && z<n) rows[z].push_back(int(std::llround((p.x+p.nx-mesh.west_m)/dx)));
             }
@@ -220,7 +220,29 @@ struct Builder {
             if (op.cells.empty()) continue;
             op.loops=hole_rings(op.cells,n);
             for (auto &ring:op.loops) for (auto &e:ring.edges) if (e.bank>=0) anchor[e.bank]=1;
+            // 捕捉区独立于岩孔和相机 LOD。沿用共格采样以保留真实水位、内岛和湿岸。
+            if (d.regime!=DrainRegime::FreeFallShaft) {
+                const double x=d.x-mesh.west_m,z=d.z-mesh.north_m,r=d.capture_radius()+dx;
+                for (int j=std::max(0,int((z-r)/dx));j<std::min(n,int((z+r)/dx)+1);++j)
+                    for (int i=std::max(0,int((x-r)/dx));i<std::min(n,int((x+r)/dx)+1);++i)
+                        if (std::hypot((i+.5)*dx-x,(j+.5)*dx-z)<r) anchor[j*n+i]=1;
+            }
             openings.push_back(std::move(op));
+        }
+    }
+
+    // 孤立浅柱只有在下坡侧没有围床、没有通水邻格且不属于真实出口时才失去支撑。
+    // 保留凹地积水、窄槽和对角转弯，不借下一根低干柱的面积把水画到空中。
+    void supported_shore() {
+        for (int k=0;k<n*n;++k) {
+            if (!wet[k] || anchor[k] || s.depth_m[k]>=.24) continue;
+            bool flow=false,drop=false;
+            for (int j:{k-1,k+1,k-n,k+n}) {
+                if (j<0 || j>=n*n || std::abs(k%n-j%n)>1) continue;
+                if (wet[j] && connected(cell_face(s,k,j))) {flow=true;break;}
+                drop|=!s.land[j] || level(k)-s.bed_y[j]>.5;
+            }
+            if (!flow && drop) wet[k]=0;
         }
     }
 
@@ -321,6 +343,10 @@ struct Builder {
             if (inside(x0,x1,z1,z1+1)) ++z1;
             if (x1-x0+z1-z0==before) break;
         }
+        // 极狭长孔的远端仍由格网承载，避免从长槽端部跨过圆环切线。
+        const int short_side=std::min(x1-x0,z1-z0);
+        while (x1-x0>short_side+1) {++x0;--x1;}
+        while (z1-z0>short_side+1) {++z0;--z1;}
         cx=dx*.5*(x0+x1);cz=dx*.5*(z0+z1);
         const auto point=[&](int i,int j) {
             auto [it,add]=op.points.try_emplace(key(i,j),int(mesh.vertices.size()));
@@ -341,92 +367,187 @@ struct Builder {
         for (int j=z1;j>z0;--j) outer.push_back(point(x0,j));
     }
 
+    // 内接矩形只提供拓扑缝合边。内圈等角度布点，逐边拉链连接两个不同采样率的环。
+    // 此处尚未做任何压降，外部真实水面和孔内补片将在同一次变形中共享每一个顶点。
+    void stitch(const std::vector<int> &outer,const std::vector<int> &inner,double cx,double cz) {
+        constexpr double tau=6.283185307179586;
+        const auto angle=[&](int id) {
+            const auto &p=mesh.vertices[id];
+            return std::atan2(p.z-cz,p.x-cx);
+        };
+        const double start=angle(outer[0]);
+        size_t first=0;
+        for (size_t j=1;j<inner.size();++j)
+            if (std::abs(std::remainder(angle(inner[j])-start,tau))<
+                std::abs(std::remainder(angle(inner[first])-start,tau))) first=j;
+        const auto phase=[&](int id) {
+            const double a=angle(id)-start;
+            return a<0?a+tau:a;
+        };
+        size_t i=0,j=0;
+        while (i<outer.size() || j<inner.size()) {
+            const int a=outer[i%outer.size()],b=inner[(j+first)%inner.size()];
+            const int c=outer[(i+1)%outer.size()],d=inner[(j+1+first)%inner.size()];
+            const double x=i+1==outer.size()?tau:phase(c);
+            const double z=j+1==inner.size()?tau+std::remainder(angle(d)-start,tau):phase(d);
+            const double mid=i?(.5*(phase(a)+x)):.5*x;
+            if (j==inner.size() || (i<outer.size() && mid<=z)) {tri(a,c,b);++i;}
+            else {tri(a,d,b);++j;}
+        }
+    }
+
+    struct Bowl {
+        const DrainShaftState *state;
+        double x,z,eye;
+    };
+    std::vector<Bowl> bowls;
+    void basin(Opening &op) {
+        const auto &d=*op.state;
+        double cx=d.x-mesh.west_m,cz=d.z-mesh.north_m;
+        std::vector<int> outer;
+        inset_shaft(op,cx,cz,outer);
+        double clearance=1.e30;
+        for (size_t i=0;i<outer.size();++i) {
+            const auto &a=mesh.vertices[outer[i]],&b=mesh.vertices[outer[(i+1)%outer.size()]];
+            clearance=std::min(clearance,std::abs(a.x==b.x?a.x-cx:a.z-cz));
+        }
+        const double eye=std::min(.62*clearance,.5*d.equiv_diameter_m*std::sqrt(d.air_core));
+        bowls.push_back({&d,cx,cz,eye});
+        const auto sample=[&](double x,double z) {
+            return add({float(cx+x),float(d.surface_y-mesh.base_y),float(cz+z),
+                0,0,float(d.vx),float(d.vz),float(d.mean_depth_m)});
+        };
+        const double outer_r=.72*clearance;
+        const double inner_r=eye>0.?eye:std::min(.22,.15*outer_r);
+        const int sectors=eye>0.?48:32;
+        const auto ring=[&](double r) {
+            std::vector<int> result;
+            for (int j=0;j<sectors;++j) {
+                const double a=6.283185307179586*j/sectors;
+                result.push_back(sample(r*std::cos(a),r*std::sin(a)));
+            }
+            return result;
+        };
+        auto current=ring(outer_r);
+        stitch(outer,current,cx,cz);
+        // 同时限制径向步长和每圈高差。窄而深的气眼处自适应加密，不拉出十余米高的斜面。
+        double r=outer_r;
+        while (r>inner_r) {
+            double next=std::max(inner_r,r-std::min(.8,.22*r));
+            const double y=d.capture(r,eye).drop;
+            while (d.capture(next,eye).drop-y>.86 && r-next>.0001) next=.5*(r+next);
+            auto inner=ring(next);
+            for (int j=0;j<sectors;++j) {
+                const int k=(j+1)%sectors;
+                tri(current[j],current[k],inner[j]);tri(inner[j],current[k],inner[k]);
+            }
+            current.swap(inner);
+            r=next;
+        }
+        if (eye>0.) {
+            auto &mouth=mesh.mouths.emplace_back();
+            mouth.shaft=d.id;mouth.eye=true;mouth.rim=current;
+            for (int v:current) {
+                const auto &p=mesh.vertices[v];
+                mouth.inward.push_back({(cx-p.x)/eye,(cz-p.z)/eye});
+            }
+            mesh.eyes.push_back(std::move(current));
+        } else {
+            // 连续抛物顶以规则四边形网格过轴，禁止所有射线收敛到一点。
+            mesh.throats.push_back({d.id,cx,cz,clearance});
+            int patch[5][5];
+            for (int j=0;j<5;++j) for (int i=0;i<5;++i)
+                patch[j][i]=sample((i-2)*.30*r,(j-2)*.30*r);
+            std::vector<int> rim;
+            for (int i=0;i<4;++i) rim.push_back(patch[0][i]);
+            for (int j=0;j<4;++j) rim.push_back(patch[j][4]);
+            for (int i=4;i>0;--i) rim.push_back(patch[4][i]);
+            for (int j=4;j>0;--j) rim.push_back(patch[j][0]);
+            stitch(current,rim,cx,cz);
+            for (int j=0;j<4;++j) for (int i=0;i<4;++i) {
+                tri(patch[j][i],patch[j][i+1],patch[j+1][i+1]);
+                tri(patch[j][i],patch[j+1][i+1],patch[j+1][i]);
+            }
+        }
+    }
+
+    void deform() {
+        for (const auto &b:bowls) {
+            const auto &d=*b.state;
+            const double radius=d.capture_radius();
+            for (auto &p:mesh.vertices) {
+                const double x=p.x-b.x,z=p.z-b.z,r=std::hypot(x,z);
+                if (r>=radius || p.depth<=0.) continue;
+                const bool eye=b.eye>0 && std::abs(r-b.eye)<.00008;
+                const auto c=d.capture(eye?b.eye:r,b.eye);
+                const double w=c.weight*std::min(1.,p.depth/std::max(.02,d.mean_depth_m*.5));
+                // 岸坡和分层水头只允许向下形变，绝不把干岸抬到湖面。实测床高是下界。
+                const double level=d.surface_y-mesh.base_y;
+                const double target=p.y+w*(level-p.y)-c.drop;
+                const double bed=solid?ground(p.x,p.z)-mesh.base_y:level-d.mean_depth_m;
+                p.y=float(std::max(std::min(bed,double(p.y)),target));
+                const double width=std::max(d.core_radius,r);
+                const double radial=d.flow_m3s/(6.283185307179586*std::max(.05,d.mean_depth_m)*width*width);
+                const double spin=d.swirl(r)/std::max(1.e-12,r);
+                p.vx=float(p.vx+w*(-radial*x-spin*z-p.vx));
+                p.vz=float(p.vz+w*(-radial*z+spin*x-p.vz));
+                p.well=std::max(p.well,float(eye?1.:std::min(.999,c.drop/d.mean_depth_m)));
+                p.column=false;
+            }
+        }
+    }
+
+    // 临界淹没比附近，柱心读数会随方孔直边跳变。仅用真实全湿外环水头与
+    // 实测湿周拟合平顺来流坡面。遇岸、内岛和浅孔时保留原支撑。
+    void approach(const Opening &op) {
+        const auto &d=*op.state;
+        if (op.loops.size()!=1 || !d.open_edges.empty() || d.mean_depth_m<=1.5 ||
+                d.regime!=DrainRegime::FreeFallShaft || d.area_m2<64.) return;
+        for (const auto &e:op.loops.front().edges) if (e.bank<0 || !wet[e.bank]) return;
+        const double cx=d.x-mesh.west_m,cz=d.z-mesh.north_m;
+        const double lip=.42*d.equiv_diameter_m,outer=d.capture_radius();
+        double level_sum=0.;
+        int count=0;
+        for (int i=0;i<48;++i) {
+            const double a=i*6.283185307179586/48.;
+            const int k=s.index_at(d.x+outer*std::cos(a),d.z+outer*std::sin(a));
+            if (k<0 || !wet[k]) return;
+            level_sum+=level(k);++count;
+        }
+        const double upstream=level_sum/count;
+        const auto smooth=[](double t){t=std::clamp(t,0.,1.);return t*t*(3.-2.*t);};
+        const double gain=smooth((d.mean_depth_m-1.5)/4.)*smooth((upstream-d.surface_y)/2.);
+        if (!(gain>0.)) return;
+        for (auto &p:mesh.vertices) {
+            const double r=std::hypot(p.x-cx,p.z-cz);
+            if (r>=outer || p.depth<=.2f) continue;
+            const double u=smooth((r-lip)/(outer-lip));
+            const double target=d.surface_y+u*(upstream-d.surface_y);
+            const double depth=std::min(double(p.depth),clearance(p));
+            const double correction=std::clamp(target-mesh.base_y-p.y,-.65*std::max(0.,depth),0.);
+            const float dy=float(correction*gain*(1.-u));
+            p.y+=dy;p.depth+=dy;
+            p.well=std::max(p.well,float(.38*gain*(1.-u)));
+        }
+    }
+
     void shaft_surfaces() {
         shaft_banks();
+        for (const auto &op:openings) approach(op);
         constrain();
         const auto before=mesh.indices.size();
+        bowls.clear();
         for (auto &op:openings) {
             const auto &d=*op.state;
-            bool full=true;
+            bool full=d.open_edges.empty();
             for (const auto &loop:op.loops) for (const auto &e:loop.edges)
                 full&=e.bank>=0 && wet[e.bank];
             if (!full || d.regime==DrainRegime::FreeFallShaft) {
                 for (const auto &loop:op.loops) wet_runs(op,loop);
-                continue;
-            }
-            const bool funnel=d.air_core>0.;
-            double cx=d.x-mesh.west_m,cz=d.z-mesh.north_m;
-            const double radius=.5*d.equiv_diameter_m;
-            const double drop=std::min(d.mean_depth_m,d.depression);
-            const int rings=funnel ? 8 : 4;
-            std::vector<int> outer,prev;
-            for (const auto &e:op.loops.front().edges) outer.push_back(op.points.at(key(e.x,e.z)));
-            double clearance=1.e30;
-            for (const auto &e:op.loops.front().edges)
-                clearance=std::min(clearance,e.tx*(cz-e.z*dx)-e.tz*(cx-e.x*dx));
-            if (op.loops.size()>1 || clearance<=0.) {
-                inset_shaft(op,cx,cz,outer);
-                clearance=1.e30;
-                for (size_t i=0;i<outer.size();++i) {
-                    const auto &a=mesh.vertices[outer[i]],&b=mesh.vertices[outer[(i+1)%outer.size()]];
-                    clearance=std::min(clearance,std::abs(a.x==b.x?a.x-cx:a.z-cz));
-                }
-            }
-            const double eye=std::min(radius*std::sqrt(d.air_core),.8*clearance);
-            if (!funnel) mesh.throats.push_back({d.id,cx,cz,clearance});
-            const int count=int(outer.size());
-            prev=outer;
-            for (int row=1;row<=rings;++row) {
-                const double a=double(row)/rings;
-                const bool center=!funnel && row==rings;
-                std::vector<int> curr;
-                for (int i=0;i<count;++i) {
-                    if (center && i) { curr.push_back(curr.front()); continue; }
-                    const auto p=mesh.vertices[outer[i]];
-                    const double length=std::max(1.e-6,std::hypot(p.x-cx,p.z-cz));
-                    const double nx=(p.x-cx)/length,nz=(p.z-cz)/length;
-                    const double r=length+(eye-length)*a;
-                    // Rankine 涡外区压降与 1/r² 成正比，核心内以固体旋转的抛物面延拓。
-                    const double core=std::max({1.e-6,eye,d.core_radius});
-                    const auto potential=[&](double u) {
-                        return u>core ? (core/u)*(core/u) : 2.-(u/core)*(u/core);
-                    };
-                    // 等势线在实际湿周内取圆，不能把方孔到质心的分数直接当半径。
-                    const double outer_radius=clearance;
-                    const double u=std::clamp(1.-r/outer_radius,0.,1.);
-                    const double scale=std::max(1.e-9,potential(eye)-potential(outer_radius));
-                    const double q=d.circulation!=0. ? std::clamp((potential(r)-potential(outer_radius))/scale,0.,1.) : u*u*(3.-2.*u);
-                    const double slope=r>=outer_radius ? 0. : d.circulation!=0. ?
-                            drop*2.*potential(std::max(core,r))*std::min(1.,r/core)/(std::max(core,r)*scale) :
-                            drop*6.*u*(1.-u)/outer_radius;
-                    const double h=d.mean_depth_m+(p.depth-d.mean_depth_m)*(1.-a);
-                    const double y=p.y+(d.surface_y-mesh.base_y-p.y)*a-drop*q;
-                    const double radial=d.flow_m3s/(6.28318530718*std::max(.05,h)*std::max(core,r))*std::min(1.,r/core);
-                    const double swirl=d.swirl(r);
-                    // 气眼是通风面积，不是白沫。只有湿周实测标量能沿流线带入。
-                    const float air=p.aeration*float(1.-a),energy=p.turbulence*float(1.-a);
-                    curr.push_back(int(mesh.vertices.size()));
-                    mesh.vertices.push_back({float(cx+nx*r),float(y),float(cz+nz*r),float(slope*nx),float(slope*nz),
-                        float(-radial*nx-swirl*nz),float(-radial*nz+swirl*nx),float(h),air,energy,funnel ? float(q) : 0.f});
-                }
-                for (int i=0;i<count;++i) {
-                    const int j=(i+1)%count;
-                    tri(prev[i],prev[j],curr[i]);
-                    if (!center) tri(curr[i],prev[j],curr[j]);
-                }
-                prev.swap(curr);
-            }
-            if (funnel) {
-                auto &mouth=mesh.mouths.emplace_back();
-                mouth.shaft=d.id;mouth.eye=true;mouth.rim=prev;
-                for (int v:prev) {
-                    const auto &p=mesh.vertices[v];
-                    mouth.inward.push_back({(cx-p.x)/eye,(cz-p.z)/eye});
-                }
-                mesh.eyes.push_back(std::move(prev));
-            }
+            } else basin(op);
         }
         mesh.shaft_triangles=int((mesh.indices.size()-before)/3);
+        deform();
     }
 
     double level(int k) const { return s.bed_y[k]+s.depth_m[k]; }
@@ -468,7 +589,14 @@ struct Builder {
                        (i && j && !s.land[cell(i-1,j-1)]);
         if (wet[k]) {
             const bool center=rim || (!anchor.empty() && anchor[k]) || shore_center(i,j);
-            return id=center ? vertex((k%n+.5)*dx,(k/n+.5)*dx,k) : vertex(i*dx,j*dx,k);
+            id=center ? vertex((k%n+.5)*dx,(k/n+.5)*dx,k) : vertex(i*dx,j*dx,k);
+            // 只有整窗湿面在外边界继续外推斜率。裁到岸线的页仍用最后一根实测水柱。
+            if (wet_extent && !center && (i==n || j==n)) {
+                auto &p=mesh.vertices[id];
+                const float extra=float(dx*((i==n?p.gx:0.f)+(j==n?p.gz:0.f)));
+                if (p.depth+extra>=render_wet_depth_m) {p.y+=extra;p.depth+=extra;}
+            }
+            return id;
         }
         // 干侧顶点收至岸缘，深度渐隐到零。陡岸、坝顶的干格不得把水面拉上岸。
         // 最远只看相接的 8 m 绘制单元，不从远处另一片水体借水位。
@@ -529,10 +657,18 @@ struct Builder {
         double t=rise>=s.depth_m[u]?s.depth_m[u]/rise:film?1.:.5;
         double bed=film?s.bed_y[v]:level(u);
         if (solid) {
+            // 在陡岸上延续相邻受支撑水柱测得的缓坡，避免每个格边都锁到不同的水平面。
+            const int upstream=u+(u-v);
+            double delta=0.;
+            if (rise>=s.depth_m[u] && upstream>=0 && upstream<n*n &&
+                std::abs(upstream%n-u%n)<=1 && wet[upstream] && connected(face(u,upstream))) {
+                delta=std::clamp(level(u)-level(upstream),-.12,.12);
+                delta=std::clamp(delta,-.5*s.depth_m[u],.5*s.depth_m[u]);
+            }
             // 高岸从湿侧向外寻找第一次过零。低干床只让到控制面，不延伸到坑底格心。
             const double stop=rise>=s.depth_m[u] || film?1.:.5;
             const auto above=[&](double f) {
-                return ground((u%n+.5+f*(v%n-u%n))*dx,(u/n+.5+f*(v/n-u/n))*dx)>level(u);
+                return ground((u%n+.5+f*(v%n-u%n))*dx,(u/n+.5+f*(v/n-u/n))*dx)>level(u)+delta*f;
             };
             double lo=0.,hi=stop;
             if (above(.5)) hi=.5;
@@ -543,7 +679,19 @@ struct Builder {
                 }
                 t=lo;
             } else t=stop;
-            bed=level(u);
+            bed=level(u)+t*delta;
+        }
+        // 向低干岸延伸的接触线不能越过落差突变。按实测地表或格间线性床收回。
+        if (world_grid && level(u)-s.bed_y[v]>.5 && s.depth_m[u]<.24) {
+            if (solid) {
+                double lo=0.,hi=t;
+                for (int i=0;i<12;++i) {
+                    const double a=.5*(lo+hi);
+                    const double y=ground((u%n+.5+a*(v%n-u%n))*dx,(u/n+.5+a*(v/n-u/n))*dx);
+                    if (level(u)-y>.48) hi=a; else lo=a;
+                }
+                t=lo;
+            } else if (rise<0) t=std::min(t,(.48-s.depth_m[u])/-rise);
         }
         const double x=(u%n+.5+t*(v%n-u%n))*dx;
         const double z=(u/n+.5+t*(v/n-u/n))*dx;
@@ -717,6 +865,24 @@ struct Builder {
                 longest=i;length=span;
             }
         }
+        // 两个交点之间的直弦在凹岸可能退到实床交线以内。只对同一段有支撑的岸线
+        // 沿外法向求亚格零点，补足短弧，不外推到干格中心或越过阻隔。
+        if (solid && longest<0 && depth<4) for (int i=0;i<3;++i) {
+            const int j=ids[i],k=ids[(i+1)%3],tip=ids[(i+2)%3];
+            const auto p=mesh.vertices[j],q=mesh.vertices[k];
+            if (p.depth || q.depth || std::abs(p.y-q.y)>.15f) continue;
+            const double length=std::hypot(double(q.x-p.x),double(q.z-p.z));
+            if (length<.33 || length>3. || std::abs(clearance(p))>.003 || std::abs(clearance(q))>.003) continue;
+            const auto mid=mix(p,q,.5f);
+            if (!(clearance(mid)>.006 && clearance(mid)<.35)) continue;
+            auto end=mid;
+            const double reach=std::min(.20,.15*length);
+            end.x+=float((q.z-p.z)*reach/length);end.z-=float((q.x-p.x)*reach/length);
+            if (!(clearance(end)<0.)) continue;
+            const int contact_id=contact(add(mid),add(end));
+            conform(j,contact_id,tip,depth+1);conform(contact_id,k,tip,depth+1);
+            return;
+        }
         const auto center=mix(mix(u,v,.5f),w,1.f/3);
         const bool cut_interior=longest<0 && solid && clearance(center)<-.002;
         if (cut_interior) for (int i=0;i<3;++i) {
@@ -773,6 +939,7 @@ struct Builder {
             conform(a,b,mid,depth+1);conform(b,c,mid,depth+1);conform(c,a,mid,depth+1);
             return;
         }
+        if (solid && center.depth<.08f && clearance(center)>.5) return;
         tri(a,b,c);
     }
     // 实床裁切可能把一个插值区域分成两个不连通的多边形。仅从实测湿柱沿完整
@@ -825,6 +992,90 @@ struct Builder {
         middle.clear();
         for (size_t i=0;i<source.size();i+=3) conform(source[i],source[i+1],source[i+2]);
         if (solid) supported_components();
+    }
+
+    void finish(float origin_shift=0.f) {
+        // 孔周形变可能使原来近水平的边变陡。按边二分且复用同一索引，保持两侧剖分一致。
+        auto &ids=mesh.indices;
+        if (!bowls.empty()) {
+            std::vector<int32_t> original;
+            original.swap(ids);ids.reserve(original.size());
+            middle.clear();
+            const size_t end=original.size()-3*mesh.shaft_triangles;
+            size_t start=0;
+            for (size_t i=0;i<original.size();i+=3) {
+                if (i==end) start=ids.size();
+                refine_drop(original[i],original[i+1],original[i+2],origin_shift);
+            }
+            mesh.shaft_triangles=int((ids.size()-start)/3);
+        }
+        // Godot 正面 (c-a) × (b-a)。累加未归一化的面积矢量，所有权、LOD 和孔口均共享。
+        struct Sum { double x=0,y=0,z=0; };
+        std::vector<Sum> sums(mesh.vertices.size());
+        size_t count=0;
+        for (size_t i=0;i<ids.size();i+=3) {
+            const int u=ids[i],v=ids[i+1],w=ids[i+2];
+            const auto &a=mesh.vertices[u],&b=mesh.vertices[v],&c=mesh.vertices[w];
+            const float y=(b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x);
+            if (!(y>0) || std::max({a.depth,b.depth,c.depth})<render_wet_depth_m) continue;
+            const double x=(b.y-a.y)*double(c.z-a.z)-(b.z-a.z)*double(c.y-a.y);
+            const double z=(b.x-a.x)*double(c.y-a.y)-(b.y-a.y)*double(c.x-a.x);
+            for (int id:{u,v,w}) {
+                ids[count++]=id;
+                auto &q=sums[id];q.x+=x;q.y+=y;q.z+=z;
+            }
+        }
+        ids.resize(count);
+        for (size_t i=0;i<sums.size();++i) {
+            const auto &q=sums[i];
+            if (!(q.y>0.)) continue;
+            auto &p=mesh.vertices[i];
+            p.gx=float(q.x/q.y);p.gz=float(q.z/q.y);
+            for (const auto &b:bowls) {
+                const double x=p.x-b.x,z=p.z-b.z,r=std::hypot(x,z);
+                if (r>=b.state->capture_radius()) continue;
+                const auto f=b.state->capture(p.well==1.f?b.eye:r,b.eye);
+                if (std::abs(mesh.base_y+p.y-b.state->surface_y+f.drop)<.0001) {
+                    // 在未被实床或非平坦来流裁切的区域使用同一解析面的导数。
+                    const double slope=f.slope/std::max(1.e-9,r);
+                    p.gx=float(x*slope);p.gz=float(z*slope);
+                }
+            }
+        }
+    }
+
+    void refine_drop(int a,int b,int c,float origin_shift) {
+        const int v[]={a,b,c};
+        int longest=-1;
+        float dy=1.f;
+        for (int i=0;i<3;++i) {
+            const float h=std::abs(mesh.vertices[v[i]].y-mesh.vertices[v[(i+1)%3]].y);
+            if (h>dy) {dy=h;longest=i;}
+        }
+        if (longest<0) {tri(a,b,c);return;}
+        const int u=v[longest],w=v[(longest+1)%3],tip=v[(longest+2)%3];
+        auto [it,created]=middle.try_emplace(std::minmax(u,w),-1);
+        if (created) {
+            const auto &a=mesh.vertices[u],&b=mesh.vertices[w];
+            auto p=mix(a,b,.5f);
+            for (const auto &q:bowls) {
+                const auto &d=*q.state;
+                const auto pressure=[&](const DynamicWaterVertex &v) {
+                    return d.capture(std::max(q.eye,std::hypot(v.x-q.x,v.z-q.z)),q.eye).drop;
+                };
+                const double new_drop=pressure(p);
+                if (!(new_drop>0.)) continue;
+                const double head=p.y+.5*(pressure(a)+pressure(b));
+                const double floor=solid?ground(p.x+origin_shift,p.z+origin_shift)-mesh.base_y:
+                    d.bed_y-mesh.base_y;
+                const float height=float(std::max(floor,head-new_drop));
+                if (height>std::min(a.y,b.y) && height<std::max(a.y,b.y)) p.y=height;
+                p.well=float(std::min(.999,new_drop/d.mean_depth_m));
+            }
+            it->second=add(p);
+        }
+        const int mid=it->second;
+        refine_drop(u,mid,tip,origin_shift);refine_drop(mid,w,tip,origin_shift);
     }
 
     void seam(int a,int b,int c,int u,int v) {
@@ -1049,6 +1300,8 @@ DynamicWaterMesh build_dynamic_water_mesh(const DynamicWaterSnapshot &s,double f
             r0z0=std::clamp(int(std::llround((fz-32.)/2.))*2,r1z0+2,r1z0+62);
         }
         b.locate_shafts();
+        b.supported_shore();
+        b.wet_extent=std::all_of(b.wet.begin(),b.wet.end(),[](auto k){return k!=0;});
         b.mesh.vertices.reserve(11000);
         b.mesh.indices.reserve(20736*3);
         // 密集鞍点可能使一个格从两面变为四面。优先缩中圈，仍超限才缩细圈，
@@ -1073,11 +1326,13 @@ DynamicWaterMesh build_dynamic_water_mesh(const DynamicWaterSnapshot &s,double f
             if (b.mesh.indices.size()/3<=(s.macro.state ? 21600 : 25000)) break;
         }
     }
+    b.finish();
     return std::move(b.mesh);
 }
 
 DynamicWaterMesh build_water_field_mesh(const DynamicWaterSnapshot &s,int margin,
-        double focus_x,double focus_z,int near_limit,int outer_limit,SolidSamples *samples,const SolidSamples *prior) {
+        double focus_x,double focus_z,int near_limit,int outer_limit,SolidSamples *samples,const SolidSamples *prior,
+        const DynamicBedSampler *local_bed) {
     const int size=s.grid.columns;
     if (size!=256+2*margin || size!=s.grid.rows || s.grid.cell_m!=dx ||
         size_t(size)*size!=s.depth_m.size() || s.bed_y.size()!=s.depth_m.size() ||
@@ -1085,7 +1340,7 @@ DynamicWaterMesh build_water_field_mesh(const DynamicWaterSnapshot &s,int margin
         throw std::invalid_argument("incomplete water render field");
     Builder b(s);
     b.world_grid=true;b.full_extent=margin==0;
-    b.solid=s.macro.solid_bed();
+    b.solid=s.macro.solid_bed()?s.macro.solid_bed():local_bed;
     SolidSamples local;
     b.samples=samples?samples:&local;
     b.prior=prior;
@@ -1105,12 +1360,19 @@ DynamicWaterMesh build_water_field_mesh(const DynamicWaterSnapshot &s,int margin
             }
         }
     }
-    b.mesh.base_y=std::round(s.bed_y[b.cell(b.n/2,b.n/2)]);
+    const double center=s.bed_y[b.cell(b.n/2,b.n/2)];
+    if (std::isfinite(center)) b.mesh.base_y=std::round(center);
+    else {
+        // 窗心可能在真实空洞内。选同一页有效床高，防止非有限原点污染所有上传顶点。
+        auto valid=std::find_if(s.bed_y.begin(),s.bed_y.end(),[](double h){return std::isfinite(h);});
+        b.mesh.base_y=valid==s.bed_y.end()?0.:std::round(*valid);
+    }
     const auto eye=[&](double coordinate) {
         return std::isfinite(coordinate) ? std::clamp(coordinate,double(b.n-168),double(b.n+168)) : double(b.n);
     };
     b.eye_x=eye(focus_x-b.mesh.west_m);b.eye_z=eye(focus_z-b.mesh.north_m);
     b.locate_shafts();
+    b.supported_shore();
     b.cuts.resize(b.wet.size());
     b.mesh.vertices.reserve(13000);b.mesh.indices.reserve(72000);
     const float lo=float(margin*dx),hi=float((b.n-margin)*dx);
@@ -1134,7 +1396,9 @@ DynamicWaterMesh build_water_field_mesh(const DynamicWaterSnapshot &s,int margin
         }
         if (inner<=near_limit && outer<=outer_limit) break;
     }
+    for (auto &c:b.bowls) {c.x-=lo;c.z-=lo;}
     for (auto &p:b.mesh.vertices) {p.x-=lo;p.z-=lo;}
+    b.finish(lo);
     for (auto &p:b.mesh.throats) {p.x-=lo;p.z-=lo;}
     b.mesh.west_m+=lo; b.mesh.north_m+=lo;
     return std::move(b.mesh);

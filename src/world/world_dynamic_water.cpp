@@ -2,6 +2,7 @@
 #include "terrain/dynamic_water_mesh.h"
 #include "terrain/dynamic_water_runtime.h"
 #include "terrain/water_render_frame.h"
+#include "terrain/water_review.h"
 #include "terrain/island_body_view.h"
 
 #include <algorithm>
@@ -246,6 +247,53 @@ struct WaterLayers {
     }
 };
 } // namespace
+
+// 无需装载世界、创建后台线程或推进游戏钟。审图脚本直接读正式上传的 ArrayMesh。
+Dictionary GroupWorld::water_review_for_test(int course,int grade) {
+    ERR_FAIL_COND_V(course<1 || course>4 || grade<0 || grade>2,Dictionary());
+    const swe::review::Scene scene(course,grade);
+    const auto &s=scene.field;
+    Frame frame;
+    const auto begin=Clock::now();
+    frame.build(s,scene.flight,nullptr,0.,0.,scene.support());
+    Dictionary result;
+    result["build_ms"]=elapsed_ms(begin);
+    result["origin"]=Vector3(real_t(frame.x),real_t(frame.y),real_t(frame.z));
+    result["land"]=bytes_of(s.land.data(),s.land.size());
+    PackedFloat64Array bed;
+    bed.resize(int64_t(s.bed_y.size()));
+    std::copy(s.bed_y.begin(),s.bed_y.end(),bed.ptrw());
+    result["bed"]=bed;
+    PackedFloat64Array depths;
+    depths.resize(int64_t(s.depth_m.size()));
+    std::copy(s.depth_m.begin(),s.depth_m.end(),depths.ptrw());
+    result["depths"]=depths;
+    if (scene.support()) {
+        PackedFloat32Array heights;
+        heights.resize(129*385);
+        auto *dst=heights.ptrw();
+        for (int j=0;j<=384;++j) for (int i=0;i<=128;++i)
+            *dst++=float(scene.terrain(i*.25-16.,j*.25-48.));
+        result["detail"]=heights;
+    }
+    result["pulses"]=frame.pulses;
+    const auto layer=[&](const char *name,const swe::WaterTriangles &data) {
+        if (!data.triangles()) return;
+        SurfaceUpdate payload;
+        payload.prepare(data,data.triangles(),nullptr,true);
+        Ref<ArrayMesh> mesh;
+        mesh.instantiate();
+        mesh->set("_surfaces",payload.surfaces);
+        result[name]=mesh;
+    };
+    layer("DynamicWater",frame.bed);layer("WaterField",frame.outer);
+    layer("Waterfalls",frame.liquid);layer("WaterfallMist",frame.mist);
+    result["runs"]=frame.flight_runs;result["rock_stops"]=frame.rock_stops;
+    result["curtains"]=frame.curtains;result["slugs"]=frame.closed_slugs;
+    result["joints"]=int(frame.joints.size());result["banks"]=scene.banks;
+    result["flow"]=scene.flow;result["drop"]=scene.drop;
+    return result;
+}
 
 struct GroupWorld::PreparedWater final : swe::WaterRenderPayload {
     uint64_t revision=0,prior_revision=0;

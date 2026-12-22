@@ -128,7 +128,7 @@ void falls() {
 double twice(const DynamicWaterMesh &m,size_t index) {
     const auto &a=m.vertices.at(m.indices.at(index)),&b=m.vertices.at(m.indices.at(index+1)),
                &c=m.vertices.at(m.indices.at(index+2));
-    return (b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x);
+    return double(b.x-a.x)*(c.z-a.z)-double(b.z-a.z)*(c.x-a.x);
 }
 
 void shore() {
@@ -422,7 +422,8 @@ void shafts() {
                     joint.insert(id);
                     double err=1.e9;
                     for (const auto &v:d.polygon) err=std::min(err,std::hypot(p.x+m.west_m-(v.x+v.nx-v.nz),
-                        p.y+m.base_y-d.surface_y,p.z+m.north_m-(v.z+v.nz+v.nx)));
+                        p.y+m.base_y-d.surface_y+d.capture(r,.5*d.equiv_diameter_m*std::sqrt(d.air_core)).drop,
+                        p.z+m.north_m-(v.z+v.nz+v.nx)));
                     gap=std::max(gap,err);
                 }
             }
@@ -468,7 +469,7 @@ void shafts() {
                   std::abs(d.surface_y-min_y-d.depression)<1.e-4 &&
                   area==512.*512. && foam==0.,"R2 淹没封盖无孔、无叠片且微凹");
         } else {
-            check(unpaired==24 && min_r>0 && m.shaft_triangles==8*24*2 && std::abs(min_y-d.bed_y)<1.e-4 && foam==0 && m.eyes.size()==1,"R2 漏斗八环且仅气眼开放，压降到达床面");
+            check(unpaired==48 && min_r>0 && m.shaft_triangles>=8*48*2 && std::abs(min_y-d.bed_y)<1.e-4 && foam==0 && m.eyes.size()==1,"R2 漏斗至少八环且仅圆形气眼开放，压降到达床面");
             const auto coarse=build_dynamic_water_mesh(s,s.grid.west_m+50.,s.grid.north_m+50.);
             double footprint=0.;
             for (size_t i=0;i<coarse.indices.size();i+=3) footprint+=.5*twice(coarse,i);

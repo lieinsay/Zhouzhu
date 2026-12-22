@@ -214,6 +214,24 @@ double breakup_rate(double area,double width,double speed,double relative_speed,
     return capillary+shear*(.008+.12*tu)*(fr/(1.+fr))*(we/(1.+we));
 }
 
+bool same_flight_origin(const FlightSource &a,const FlightSource &b) {
+    const auto d=a.point-b.point;
+    return a.shaft==b.shaft && a.id==b.id && std::hypot(d.x,d.z)<=.5 && std::abs(d.y)<=(a.shaft && a.width>0.?2.:1.);
+}
+
+bool flight_join(const FlightPacket &newer,const FlightPacket &older,double now) {
+    if (!same_flight_origin(newer.source,older.source) ||
+        !flight_contiguous(older.end,newer.begin) || !flight_contiguous(newer.begin,older.end)) return false;
+    const auto &a=newer.groups[0];
+    if (a.volume<=0. || older.groups[0].volume<=0.) return false;
+    const auto d=a.point-older.tail(now);
+    const double half=.5*std::min(newer.source.width,older.source.width);
+    // 只允许相交的横断面接力。竖向流束由真实孔周确定横向形状。
+    const double r=std::max(.05,std::sqrt(std::min(newer.area,older.area)/pi));
+    const double vertical=newer.source.shaft && half>0.?2.:std::clamp(2.*r,.5,2.);
+    return std::hypot(d.x,d.z)<=std::clamp(half+r,.25,2.) && std::abs(d.y)<=vertical;
+}
+
 FlightVector FlightPacket::tail(double now) const {
     const double age=std::max(0.,now-end);
     return source.point+source.velocity*age+gravity*(.5*age*age);
@@ -309,7 +327,7 @@ void FlightWater::advance(double start,double dt,const FlightScene &scene) {
         const bool uniform=a.width==b.width && std::abs(p.rate-q.rate)<=1.e-8*q.rate &&
             (a.velocity-b.velocity).norm()<=1.e-8 && (a.point-b.point).norm()<=1.e-8;
         const bool bundled=!uniform && scene.site && p.end-q.begin<=.8 && !q.profile;
-        if (!same || a.shaft!=b.shaft || (!bundled && (
+        if (!same || !same_flight_origin(a,b) || (!bundled && (
                 a.width!=b.width || std::abs(p.rate-q.rate)>.005*q.rate ||
                 (a.velocity-b.velocity).norm()>.01 || (a.point-b.point).norm()>.002 ||
                 std::abs(a.air-b.air)>.002 || std::abs(a.turbulence-b.turbulence)>.002)) ||
@@ -384,7 +402,7 @@ void FlightWater::advance(double start,double dt,const FlightScene &scene) {
             for (size_t i=0;i<packets.size();++i) {
                 auto &b=packets[i];
                 const auto merge=[&](FlightPacket &a) {
-                    if (a.source.id!=b.source.id || a.source.shaft!=b.source.shaft ||
+                    if (!same_flight_origin(a.source,b.source) ||
                             a.source.folded_mouth() || b.end-a.begin>span ||
                             !flight_contiguous(a.end,b.begin) || !flight_contiguous(b.begin,a.end)) return false;
                     for (size_t j=0;j<a.groups.size();++j) {

@@ -225,6 +225,8 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("_sample_water_reference_for_test","points"), &GroupWorld::sample_water_reference_for_test);
     ClassDB::bind_method(D_METHOD("water_support_height","x","z"), &GroupWorld::water_support_height);
     ClassDB::bind_method(D_METHOD("_water_geometry_for_test","survey"), &GroupWorld::water_geometry_for_test);
+    ClassDB::bind_static_method("GroupWorld",D_METHOD("_water_review_for_test","course","grade"),
+        &GroupWorld::water_review_for_test);
     ClassDB::bind_method(D_METHOD("_water_profiles_for_test"), &GroupWorld::water_profiles_for_test);
     ClassDB::bind_method(D_METHOD("get_waterfall_stats"), &GroupWorld::get_waterfall_stats);
     ClassDB::bind_method(D_METHOD("set_dynamic_water_follow","follow"),&GroupWorld::set_dynamic_water_follow);

@@ -204,7 +204,10 @@ std::vector<DrainShaft> DrainShaft::cluster(const std::vector<Cell> &points,doub
                 else if (all.count(other)) continue;
                 else if (land(i+di,j+dj))
                     d.perimeter.push_back({west+(i+di+.5)*dx,north+(j+dj+.5)*dx,0.,0.,-di,-dj});
-                else d.open_width_m+=dx;
+                else {
+                    d.open_width_m+=dx;
+                    d.state.open_edges.push_back({west+(i+di+.5)*dx,north+(j+dj+.5)*dx,0.,0.,-di,-dj});
+                }
             }
         }
         // 临岸孔仅以有支撑的一侧构成湿周，朝海的敞开边没有供方。

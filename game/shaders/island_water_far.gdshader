@@ -48,12 +48,14 @@ void fragment() {
         if (visibility <= 0.0) discard;
         float motion;
         vec2 waves = freshwater_waves(v_world.xz, v_water.xy, pixel, motion);
-        NORMAL_MAP = water_finite_ripple(waves * mix(0.38, 1.0, motion) * shallow * (1.0 - ice), depth);
-        rough = 0.16 + 0.065 * motion + 0.055 * (1.0 - shallow);
+        vec2 slope = waves * mix(0.38, 1.0, motion) * shallow * (1.0 - ice);
+        NORMAL_MAP = water_finite_ripple(slope, depth);
+        vec2 shift = freshwater_refraction(NORMAL, VIEW, slope, depth, -VERTEX.z);
+        rough = 0.19 + 0.065 * motion + 0.055 * (1.0 - shallow);
         water_optics_shade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, NORMAL, VIEW,
-            gap, depth, false, vec2(0.0), 0.0, 0.0, rough, spec, water, emission, opacity);
+            gap, depth, false, shift, 0.0, 0.0, rough, spec, water, emission, opacity);
     } else {
-        visibility = mix(smoothstep(0.018, 0.17, depth), 1.0, ice);
+        visibility = freshwater_edge(v_world.xz, depth, max(footprint.x, footprint.y));
         if (visibility <= 0.0) discard;
         float fresnel = water_fresnel(NORMAL, VIEW);
         float path = depth / max(0.25, dot(NORMAL, VIEW));

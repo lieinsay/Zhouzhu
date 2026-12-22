@@ -90,6 +90,10 @@ struct FlightPacket {
     uint64_t bed_revision=0;
 };
 
+// 渲染连通只读已接受的发射面和同刻包端点。质量、接收面与时间戳仍由原库存持有。
+bool same_flight_origin(const FlightSource &a,const FlightSource &b);
+bool flight_join(const FlightPacket &newer,const FlightPacket &older,double now);
+
 // 刚失去支撑的柱塞。独立于窗口和孔周水力网格，封孔也不能抹去离床水。
 struct VerticalStock {
     FlightSource source;

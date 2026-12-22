@@ -9,14 +9,19 @@ struct WaterProfile;
 
 // 与 Godot 解耦。四类面共用一个局部原点、米制坐标和同一份流动光学属性。
 enum class WaterLayer { Bed, Core, Droplets, Mist, Splash, Well };
+enum class LiquidProfile : uint8_t { Sheet, Pulse, Lip, Throat, Pool };
+
 struct WaterRenderVertex {
     using V3=std::array<float,3>;
     V3 position{},normal{},velocity{};
     float thickness=0,alpha=0,k=0;
     float across=0,age=0,weight=1,density=0;
-    float longitudinal=0; // 滴、雾的带内弧长占比
+    float longitudinal=0; // 水幕的落距份额，滴和雾的弧长份额
+    float lateral=0; // 水幕有符号横距 / 半宽，脉冲水团的截面坐标
+    LiquidProfile profile=LiquidProfile::Sheet;
     float front_age=0; // 自由水幕的在途前锋年龄，零表示有下一段接续或已触地
     WaterLayer layer=WaterLayer::Bed;
+    bool lining=false; // 闭壳背面和侧边。与外表面共用光程、批次及 GPU 布局。
 };
 struct WaterTriangles {
     std::vector<WaterRenderVertex> points; // 三点一面，固定 GPU 索引顺序
@@ -58,9 +63,10 @@ struct WaterRenderFrame {
     struct Contact { FlightVector point; double radius,wet; };
     std::vector<Contact> contacts;
     double impact_power=0;
+    int flight_runs=0,rock_stops=0,curtains=0,closed_slugs=0,pulses=0;
     int triangles() const {return bed.triangles()+outer.triangles()+liquid.triangles()+mist.triangles();}
     void build(const DynamicWaterSnapshot &s,const FlightWater &flight,const WaterFieldCache *old=nullptr,
-               double focus_x=NAN,double focus_z=NAN);
+               double focus_x=NAN,double focus_z=NAN,const DynamicBedSampler *local_bed=nullptr);
     void build_flight(const DynamicWaterSnapshot &s,const FlightWater &flight,const DynamicWaterMesh &surface);
 };
 

@@ -11,10 +11,14 @@ uniform vec3 water_absorb = vec3(0.42, 0.15, 0.10);
 #endif
 uniform vec3 water_scatter : source_color = vec3(0.09, 0.24, 0.27);
 
-// 菲涅耳：反射交给引擎的高光（SPECULAR 0.5 ≈ F0 0.04），透过来的与水自身散射按 1 − F 减掉，免得掠射处又亮又透
+// 折射率 1.333 的空气/淡水界面。GGX 直射与天空探针由引擎计算，透射和散射分配剩余能量。
 float water_fresnel(vec3 p_normal, vec3 p_view) {
 	float c = clamp(dot(p_normal, p_view), 0.0, 1.0);
-	return 0.04 + 0.96 * pow(1.0 - c, 5.0);
+#ifdef ISLAND_FRESHWATER
+    return 0.02037 + 0.97963 * pow(1.0 - c, 5.0);
+#else
+    return 0.04 + 0.96 * pow(1.0 - c, 5.0);
+#endif
 }
 
 #ifdef ISLAND_FRESHWATER
@@ -104,12 +108,20 @@ float freshwater_ice(vec4 column, float height, float small_depth) {
 }
 
 float freshwater_edge(vec2 p, float depth, float pixel) {
-    float contact = depth;
-    if (depth < 0.16 && pixel < 1.15) {
-        float edge = smoothstep(0.015, 0.04, depth) * (1.0 - smoothstep(0.08, 0.16, depth));
-        contact += 0.016 * edge * shore_contact_noise(p, pixel);
+    // 接触羽化限于水侧，粗砾起伏随膜厚收敛，零深绝不会因噪声变湿。
+    float grains = 0.0;
+    if (depth < 0.07 && pixel < 1.15) {
+        grains = 0.11 * shore_contact_noise(p, pixel) * (1.0 - smoothstep(0.02, 0.07, depth));
     }
-    return smoothstep(0.018, 0.17, contact);
+    return smoothstep(0.003, 0.054, depth * (1.0 + grains));
+}
+
+// 视空间折射。偏移随有效水深和投影比例缩放，正对水面时只保留波纹位移。
+vec2 freshwater_refraction(vec3 normal, vec3 view_dir, vec2 slope, float depth, float distance_m) {
+    vec3 incident = -normalize(view_dir);
+    vec3 bent = refract(incident, normalize(normal), 0.75019);
+    float scale = min(0.045, 0.36 * depth / max(0.5, distance_m));
+    return clamp((bent.xy - incident.xy + slope) * vec2(1.0, -1.0) * scale, vec2(-0.014), vec2(0.014));
 }
 
 // 贴床与首排自由水使用同一世界相位、表层漂移和卷气输运量。
@@ -200,10 +212,11 @@ void water_optics_shade(vec2 uv, vec3 vertex_pos, mat4 inv_proj, vec3 n, vec3 v,
 	float fresnel = water_fresnel(n, v) * (1.0 - 0.84 * air);
 	roughness = mix(roughness, 0.81, air);
 	specular *= 1.0 - 0.78 * air;
-	if (detached && any(notEqual(refr_offset, vec2(0.0)))) {
+	if (any(notEqual(refr_offset, vec2(0.0)))) {
 		vec2 probe_uv = clamp(uv + refr_offset, vec2(0.002), vec2(0.998));
 		// 视空间朝 -Z，偏移处更靠近相机的崖缘不能被拉到水里。
-		if (water_bed_view(probe_uv, inv_proj).z > vertex_pos.z) probe_uv = uv;
+		vec3 hit = water_bed_view(probe_uv, inv_proj);
+        if (hit.z >= vertex_pos.z || (!detached && hit.z < vertex_pos.z - 2.0 * ray_gap - 0.04)) probe_uv = uv;
 		float keep = 1.0 - fresnel;
 		albedo = keep * scatter * (vec3(1.0) - transmission);
 		emission = keep * textureLod(water_screen, probe_uv, 0.0).rgb * transmission;

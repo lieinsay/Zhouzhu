@@ -1,6 +1,6 @@
-// 液核 UV 为横向米数和年龄。滴群 UV 为归一化侧距和弧长，年龄存入 CUSTOM1.w - 1。
-// CUSTOM1.z 在液核表示发射面可见度，在滴群表示液相体积分数。
-// 液核 CUSTOM1.w - 1 是自由前锋年龄，零为已触地或与下一段连续。
+// 液核 UV 为有符号相对横距和真实水龄，湿周横距保留弧长（米）。
+// CUSTOM1.w − 1 为 2 × 形态编号 + 纵向进度，接力截面不做端部淡出。
+// 滴群 UV 为归一化横距和弧长，CUSTOM1.z 为液相体积分数，w − 1 为物理水龄。
 shader_type spatial;
 render_mode blend_mix, cull_disabled, depth_draw_never, specular_schlick_ggx;
 
@@ -46,56 +46,99 @@ void fragment() {
         float breakup = dot(vec3(clump, tongue, beads), vec3(0.43, 0.35, 0.22));
         float view_y = (mat3(INV_VIEW_MATRIX) * VIEW).y;
         float envelope = spray_envelope(UV, breakup, dot(normalize(NORMAL), VIEW), view_y);
-        float optical = 1.0 - exp(-500.0 * v_group.z * v_column.w);
-        float fill = smoothstep(0.31, 0.72, breakup);
+        float optical = 1.0 - exp(-760.0 * v_group.z * v_column.w);
+        // 大滴的相位按发射年龄输运，亚像素处连续回归平均覆盖率。
+        vec2 seed = flow * vec2(22.0, 83.0) + vec2(tongue, clump);
+        float grain = spray_noise(seed);
+        vec2 drop = (fract(seed) - vec2(0.5)) * vec2(2.4, 1.5);
+        float beads_near = (1.0 - smoothstep(0.24, 0.62, length(drop))) * smoothstep(0.3, 0.63, grain);
+        float lod = smoothstep(0.18, 0.95, length(fwidth(seed)));
+        float fill = smoothstep(0.25, 0.68, breakup) * mix(0.35 + beads_near, 0.83, lod);
         vec3 tint = mix(vec3(0.45, 0.63, 0.72), vec3(0.85, 0.93, 0.98), fill);
         NORMAL_MAP = vec3(0.5, 0.5, 1.0);
         ALBEDO = tint * 0.63;
-        EMISSION = tint * (1.0 - 0.93 * wx_misc.y) * (0.22 + 0.18 * beads);
+        EMISSION = tint * (1.0 - 0.93 * wx_misc.y) * (0.08 + 0.12 * beads);
         ROUGHNESS = 0.56;
         SPECULAR = 0.12;
-        ALPHA = contact * envelope * optical * (0.05 + 0.63 * fill);
+        ALPHA = contact * envelope * optical * min(0.81, 0.08 + 0.84 * fill);
     } else {
+        // 液核有背面与封边，只让朝向相机的界面贡献一次折射。
+        if (!FRONT_FACING) discard;
+        float code = v_group.w - 1.0;
+        float kind = floor(0.5 * code + 0.0001);
+        float along = clamp(code - 2.0 * kind, 0.0, 1.0);
+        bool packet = kind == 1.0;
+        bool rim = kind == 2.0 || kind == 4.0;
+        bool deep = kind >= 3.0;
         float height = max(0.0, -UV2.y * UV.y * 0.5);
-        float roll = smoothstep(0.0, max(0.08, v_column.w), height);
+        float thickness = max(0.0, v_column.w);
+        float roll = packet ? 1.0 : smoothstep(0.0, max(0.055, 0.64 * thickness), height);
         float broken = clamp(1.0 - v_group.y, 0.0, 1.0);
-        vec2 flow = vec2(UV.x, UV.y - water_time);
-        float coarse = spray_noise(flow * vec2(1.25, 4.5));
-        float filament = spray_noise(flow * vec2(4.2, 11.0) + vec2(coarse, 0.31 * flow.x));
+        float speed = length(vec3(v_column.xy, UV2.y));
+        float entrained = smoothstep(0.6, 3.4, speed / sqrt(9.81 * max(0.035, thickness)));
+        // 慢尺度决定湿舌和缺口，快尺度随发射相位输运，远处退到解析平均值。
+        float lateral = rim ? UV.x : 2.6 * UV.x;
+        vec2 flow = vec2(lateral, UV.y - water_time);
+        float bank = spray_noise(flow * vec2(0.94, 1.6));
+        float warp = spray_noise(flow * vec2(1.8, 4.5) + vec2(0.64 * bank, 0.0));
+        float strand = spray_noise(flow * vec2(4.5, 5.6) + vec2(0.77 * warp, bank));
+        float thread = spray_noise(flow * vec2(11.7, 15.0) + vec2(1.5 * strand, 0.41 * warp));
+        float filament = smoothstep(0.22, 0.78, 0.30 * warp + 0.49 * strand + 0.21 * thread);
         float motion = 1.0;
         vec2 dp = fwidth(v_flat.xz);
         float pixel = max(dp.x, dp.y);
         vec2 waves = vec2(0.0);
         if (roll < 1.0) waves = freshwater_waves(v_flat.xz, v_column.xy, pixel, motion);
-        float depth = mix(min(v_column.w, vertical), v_column.w, roll);
-        float shallow = mix(freshwater_edge(v_flat.xz, depth, pixel), 1.0, roll);
-        float ice = v_ice * (1.0 - roll);
+        // 视线正对孔壁时，屏幕垂直差不是液膜厚度。翻唇在法线转向时使用实测光程。
+        float turn = max(roll, smoothstep(0.0, 0.25, abs(UV2.y)));
+        float depth = mix(min(thickness, vertical), thickness, turn);
+        float shallow = mix(freshwater_edge(v_flat.xz, depth, pixel), 1.0, turn);
+        float ice = v_ice * (1.0 - turn);
         vec2 ripples = waves * mix(0.38, 1.0, motion) * shallow * (1.0 - ice);
-        vec2 fibers = vec2(filament - 0.5, coarse - 0.5) * (0.055 + 0.12 * broken);
-        NORMAL_MAP = water_finite_ripple(mix(ripples, fibers, roll), max(depth, roll * 0.12));
+        vec2 fibers = vec2(filament - 0.5, warp - 0.5) * (0.12 + 0.19 * broken);
+        NORMAL_MAP = water_finite_ripple(mix(ripples, fibers, turn), max(depth, turn * 0.35));
         float air = freshwater_air(v_flat.xz, v_column.xy, -v_column.z, UV2.x);
-        air = mix(air, min(air, 0.12 + broken * (0.4 + 0.42 * filament)), roll);
-        float rough = 0.16 + 0.065 * motion + 0.055 * (1.0 - shallow);
+        float white = clamp(0.27 * roll + 0.36 * entrained + 0.52 * sqrt(broken), 0.0, 1.0);
+        float foam = white * (0.34 + 0.57 * filament);
+        if (rim) foam = max(foam, (0.2 + 0.48 * strand) * (1.0 - smoothstep(0.3, 2.6, height)));
+        if (packet) foam = max(foam, 0.3 + 0.48 * filament);
+        air = 1.0 - (1.0 - air) * (1.0 - foam * turn);
+        float rough = 0.19 + 0.065 * motion + 0.055 * (1.0 - shallow);
         float spec = 0.36;
         vec3 n = normalize(NORMAL);
-        vec2 refract_uv = (n.xy + fibers) * min(0.012, 0.18 * depth / max(1.0, -VERTEX.z)) * roll;
+        vec2 refract_uv = freshwater_refraction(n, VIEW, mix(ripples, fibers, turn), depth, -VERTEX.z);
         vec3 albedo;
         vec3 emission;
         float opacity;
         water_optics_shade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, n, VIEW,
-            gap, depth, true, refract_uv, air, 0.0, rough, spec, albedo, emission, opacity);
-        // 即使折射分支显式采样背景，也不能让已破碎成薄膜的液核遮满该像素。
-        float film = mix(1.0, smoothstep(0.00008, 0.0018, depth), roll);
-        float tear = mix(1.0, smoothstep(0.13, 0.67, filament), broken * roll);
-        // 只在真实自由前锋内侧打散最后几厘米。首排和连续历史交接线保持全覆盖。
-        float front = v_group.w - 1.0;
-        float tip = 1.0;
-        if (front > 0.0) {
-            float speed = max(0.5, length(vec3(v_column.xy, UV2.y)));
-            float span = min(0.07 * front, (0.035 + 0.12 * filament) / speed);
-            tip = smoothstep(0.0, span, front - UV.y);
+            gap, depth, turn > 0.0, refract_uv, air, 0.0, rough, spec, albedo, emission, opacity);
+        // 体积水汽在背光面也散射天光，深井内则按入射光程衰减。
+        emission += vec3(0.62, 0.78, 0.84) * (0.14 * air * (1.0 - 0.94 * wx_misc.y));
+        if (deep) {
+            float path_m = min(30.0, 0.78 * height + 0.28 * thickness);
+            vec3 trans = exp(-water_absorb * path_m);
+            emission = emission * trans + (1.0 - trans) * vec3(0.002, 0.009, 0.014);
+            albedo *= trans;
+            spec *= trans.g;
         }
-        float coverage = contact * shallow * v_group.z * film * tear * tip * sqrt(v_group.y);
+        float film = mix(1.0, smoothstep(0.00008, 0.0018, depth), roll);
+        float fray = smoothstep(0.14, 0.70, 0.55 * filament + 0.45 * bank);
+        float tear = mix(1.0, fray, roll * sqrt(broken));
+        float boundary = 1.0;
+        if (kind == 0.0 || packet) {
+            float erosion = 0.08 + (0.13 + 0.29 * broken) * (0.32 + 0.68 * warp);
+            float edge = 1.0 - smoothstep(1.0 - erosion, 1.0, abs(UV.x));
+            // 壳侧面用朝向羽化，让侧看仍可辨认厚度。
+            float side = smoothstep(0.05, 0.55, dot(n, VIEW));
+            boundary = mix(1.0, max(edge, 0.28 * side * filament), turn);
+        }
+        float tip = 1.0 - smoothstep(0.79 + 0.15 * bank - 0.17 * broken, 1.0, along);
+        if (packet) {
+            tip *= smoothstep(0.0, 0.13 + 0.21 * warp, along);
+            boundary *= smoothstep(0.0, 0.47, dot(n, VIEW));
+            tear *= mix(fray, 1.0, smoothstep(0.0, 0.76, along));
+        }
+        float coverage = contact * shallow * v_group.z * film * tear * boundary * tip * sqrt(v_group.y);
         ALBEDO = mix(albedo, ice_color, ice);
         EMISSION = emission * (1.0 - ice);
         ALPHA = mix(opacity, 1.0, ice) * coverage;

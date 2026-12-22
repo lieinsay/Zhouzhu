@@ -30,6 +30,12 @@ struct DrainShaftState {
     double vx=0,vz=0;
     bool ventilated=true;
 
+    // 只供重建岩孔轮廓，开边没有供水柱，不进入 polygon、wet_rim 或泄流方程。
+    std::vector<DrainRimPoint> open_edges;
+    struct Capture { double drop, slope, weight; };
+    double capture_radius() const;
+    Capture capture(double r,double eye) const;
+
     double limit(double raw,double gravity);
     void integrate(double dt,double gravity);
     double swirl(double r) const;

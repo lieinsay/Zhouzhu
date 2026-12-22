@@ -6,6 +6,8 @@
 #include <vector>
 #include <unordered_map>
 
+class DynamicBedSampler;
+
 namespace swe {
 
 struct DynamicWaterSnapshot;
@@ -67,7 +69,8 @@ DynamicWaterMesh build_dynamic_water_mesh(const DynamicWaterSnapshot &frame,
 // L0 和 L1 的 2 m 采样已经共格。按世界位置选细度，全湿块只存边界控制点。
 DynamicWaterMesh build_water_field_mesh(const DynamicWaterSnapshot &field,int margin,
         double focus_x,double focus_z,int near_limit,int outer_limit,
-        SolidSamples *samples=nullptr,const SolidSamples *prior=nullptr);
+        SolidSamples *samples=nullptr,const SolidSamples *prior=nullptr,
+        const DynamicBedSampler *local_bed=nullptr);
 DynamicDamMesh build_dynamic_dam_mesh(const DynamicWaterSnapshot &frame, const WaterWorks &works, double base_y);
 
 } // namespace swe

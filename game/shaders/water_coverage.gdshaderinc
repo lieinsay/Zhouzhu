@@ -18,6 +18,11 @@ float water_field_weight(vec2 radial) {
     return fine * water_bank(radial / 832.0 + 0.5).b;
 }
 
+bool water_field_visible(vec2 radial) {
+    // 近场额外覆盖半个细分像素以内的插值误差，远场与其共用场值和原点。
+    return water_field_weight(radial) >= 0.49;
+}
+
 bool water_field_owner(vec2 radial) {
     return water_field_weight(radial) >= 0.5;
 }

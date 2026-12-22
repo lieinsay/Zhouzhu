@@ -494,6 +494,7 @@ public:
     bool inject_water_failure_for_test(bool render,bool reject);
     bool recover_dynamic_water();
     godot::Dictionary sample_water_reference_for_test(const godot::PackedVector2Array &points);
+    static godot::Dictionary water_review_for_test(int course,int grade);
     godot::PackedFloat32Array water_profiles_for_test() const;
     godot::Dictionary water_geometry_for_test(bool survey) const;
     double water_support_height(double x,double z) const;

@@ -38,7 +38,7 @@ void mouth() {
     // 两个独立上传区间各自解出唯一实测端点。不能仅比较两份输入断面。
     std::map<Pos,Vertex> wet,free;
     for (const auto &v:render.outer.points) if (v.position[2]==252.f) wet[v.position]=v;
-    for (const auto &v:render.liquid.points) if (!v.age && v.layer==WaterLayer::Core) free[v.position]=v;
+    for (const auto &v:render.liquid.points) if (!v.lining && !v.age && v.layer==WaterLayer::Core) free[v.position]=v;
     double gap=0,dv=0,dn=0,da=0,dk=0,dh=0;
     bool actual=true;
     for (const auto &[pos,v]:wet) {
@@ -80,7 +80,7 @@ void curtain() {
     for (const auto *mesh:{&r.liquid,&r.mist}) for (size_t i=0;i<mesh->points.size();++i) {
         const auto &v=mesh->points[i];
         fence+=v.position[0]>80;
-        if (v.layer!=WaterLayer::Core) continue;
+        if (v.lining || v.layer!=WaterLayer::Core) continue;
         if (v.position[0]>40) {partial+=v.density>0 && v.density<1;continue;}
         rows[v.age].insert(v.position);
         tips+=v.front_age>2.f && v.age==v.front_age;
@@ -115,7 +115,7 @@ void spray() {
     Frame frame;
     frame.build_flight({},water,{});
     double core_end=0,drop_start=1.e6,drop_end=0,fog_start=1.e6,fog_end=0;
-    for (const auto &p:frame.liquid.points) if (p.layer==WaterLayer::Core && p.weight>.05)
+    for (const auto &p:frame.liquid.points) if (p.layer==WaterLayer::Core && !p.lining && p.weight>.05)
         core_end=std::max(core_end,-double(p.position[1]));
     for (const auto *mesh:{&frame.liquid,&frame.mist}) {
         WaterUpload packed;
@@ -178,6 +178,7 @@ void front() {
         std::map<float,float> weights;
         for (const auto &v:render.liquid.points) {
             if (v.layer==WaterLayer::Droplets) {++counts[1];continue;}
+            if (v.lining) continue;
             ++counts[0];
             tail=std::min(tail,-double(v.position[1]));
             if (-v.position[1]>head) {head=-v.position[1];last_weight=v.weight;}
@@ -257,6 +258,7 @@ void shafts() {
                 check(a.weight>0 && std::min({ab+bc-ac,ab+ac-bc,bc+ac-ab})>0,"W4 竖向飞滴三维面积为正");
                 continue;
             }
+            if (m->points[i].lining) continue;
             flips+=area(*m,i)<=0;
             for (int k=0;k<3;++k) {
                 const auto &p=m->points[i+k];
@@ -294,7 +296,7 @@ void shafts() {
         check(!flips && !crossings && !invalid_air && foam==0.,"W4 孔口无反面、自交或无来源白框");
         if (side==4) check(!well && !open && !d.air_core && std::abs(d.surface_y-minimum-d.depression)<.001,
             "W4 深孔微凹封盖闭合");
-        if (side==12) check(!well && open==int(d.polygon.size()) && d.air_core>0 && eye_max>0 &&
+        if (side==12) check(!well && open==48 && d.air_core>0 && eye_max>0 &&
             eye_max-eye_min<.001 && std::abs(minimum-d.bed_y)<.001,
             "W4 Rankine 圆形眼缘开放至床面，未发射液柱时没有假井底");
         if (side==16) check(rings.size()>=8 && open==int(d.wet_rim.size()) && !well &&
@@ -440,7 +442,7 @@ void real_shaft() {
         for (const auto &joint:frame.joints) edge[joint.core.across]=joint.core.position;
         for (size_t i=0;i<frame.liquid.points.size();++i) {
             const auto &v=frame.liquid.points[i];
-            if (v.layer!=WaterLayer::Core) continue;
+            if (v.lining || v.layer!=WaterLayer::Core) continue;
             const auto radius=std::hypot(v.position[0]+frame.x-x,v.position[2]+frame.z-z);
             if (radius>20.) continue;
             const double down=d.bed_y-v.position[1]-frame.y;
@@ -606,7 +608,7 @@ void publication() {
         std::map<std::pair<float,Pos>,Pos> normals;
         double seam=0;
         for (const auto &v:mesh.liquid.points) {
-            if (v.layer!=WaterLayer::Core || std::hypot(v.position[0]+mesh.x-45242.65,v.position[2]+mesh.z+17275.99)>25.) continue;
+            if (v.lining || v.layer!=WaterLayer::Core || std::hypot(v.position[0]+mesh.x-45242.65,v.position[2]+mesh.z+17275.99)>25.) continue;
             const auto [it,added]=normals.emplace(std::make_pair(v.age,v.position),v.normal);
             if (!added) seam=std::max(seam,norm(v.normal,it->second));
         }
@@ -643,7 +645,7 @@ void publication() {
             for (const auto *mesh:{&f.liquid,&f.mist}) for (const auto &v:mesh->points) {
                 const double lateral=std::hypot(v.position[0]+f.x-fall->x,v.position[2]+f.z-fall->z);
                 if (lateral>=100.) continue;
-                if (v.layer==WaterLayer::Core && v.age<=1.01984f) {
+                if (v.layer==WaterLayer::Core && !v.lining && v.age<=1.01984f) {
                     if (lateral>15.) ++stray;
                     else rows[v.age].insert(v.position);
                 }

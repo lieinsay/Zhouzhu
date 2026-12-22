@@ -42,7 +42,7 @@ void fragment() {
     if (v_active == 0.0) discard;
     if (v_active > 0.0) {
         bool drop = water_refined
-            ? water_field_weight(v_group_xz - water_field_center) < 0.49
+            ? !water_field_visible(v_group_xz - water_field_center)
             : water_field_owner(v_group_xz - water_field_center);
         if (drop) discard;
     }
@@ -50,10 +50,21 @@ void fragment() {
     float motion;
     vec2 waves = freshwater_waves(v_world, v_water.xy, pixel, motion);
     float air = freshwater_air(v_world, v_water.xy, max(-v_water.z, 0.0), v_detail.x);
+    float well = clamp(v_detail.y, 0.0, 1.0);
+    // 切向与径向速度都来自同一解析涡面，沿流线平流，避免用四条岩孔边或 UV 对角线做泡沫。
+    if (well > 0.0) {
+        float speed = length(v_water.xy);
+        vec2 along = v_water.xy / max(0.001, speed);
+        vec2 side = vec2(-along.y, along.x);
+        float shear = smoothstep(0.25, 3.5, speed) * sqrt(well);
+        float thread = freshwater_air(v_world, v_water.xy, 0.45, 0.0);
+        waves += side * (thread - 0.45) * 0.14 * shear;
+        air = mix(air, max(air, 0.22 * smoothstep(0.41, 0.62, thread)), shear);
+    }
 
 	// 水下抬头仰视水面：呈现斯涅尔窗口（折射天光与云影）及临界角外的暗青全内反射。
 	if (!FRONT_FACING) {
-		float under_edge = smoothstep(0.018, 0.10, v_water.w);
+		float under_edge = freshwater_edge(v_world, v_water.w, pixel);
 		if (under_edge <= 0.0) discard;
 		vec2 under_slope = waves * mix(0.42, 1.0, motion) * (1.0 - v_ice);
 		NORMAL_MAP = water_finite_ripple(under_slope * 1.15, max(v_water.w, 0.12));
@@ -90,10 +101,11 @@ void fragment() {
 		vec3 albedo;
 		vec3 emission;
 		float opacity;
-		float rough = 0.16 + 0.065 * motion + 0.055 * (1.0 - shallow);
+		float rough = 0.19 + 0.065 * motion + 0.055 * (1.0 - shallow) + 0.17 * sqrt(well);
 		float spec = 0.36;
-		water_optics_shade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, NORMAL, VIEW,
-			gap, depth, false, vec2(0.0), air, 0.0, rough, spec, albedo, emission, opacity);
+        vec2 shift = freshwater_refraction(NORMAL, VIEW, slope, depth, -VERTEX.z);
+        water_optics_shade(SCREEN_UV, VERTEX, INV_PROJECTION_MATRIX, normalize(NORMAL), VIEW,
+            gap, depth, false, shift, air, 0.0, rough, spec, albedo, emission, opacity);
 		ALBEDO = mix(albedo, ice_color, v_ice);
 		EMISSION = emission * (1.0 - v_ice);
 		ALPHA = mix(opacity, 1.0, v_ice) * visibility;
@@ -135,6 +147,7 @@ void fragment() {
         // 真实下卷液层的斜光程随折射角增加，气眼没有遮光底盖。
         float path = v_detail.y * v_water.w / max(0.18, abs(dot(normalize(NORMAL), VIEW)));
         vec3 transmittance = exp(-water_absorb * path);
+        SPECULAR *= mix(1.0, 0.34, well);
         ALBEDO *= transmittance;
         EMISSION *= transmittance;
         ALPHA = 1.0 - (1.0 - ALPHA) * transmittance.g;
