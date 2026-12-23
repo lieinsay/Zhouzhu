@@ -56,6 +56,7 @@
 #include "construction/template_library.h"
 #include "environment/world_clock.h"
 #include "human/register_human_types.h"
+#include "kernel/world_kernel_node.h"
 
 using namespace godot;
 
@@ -117,6 +118,7 @@ void initialize_zhouzhu_module(ModuleInitializationLevel p_level) {
     GDREGISTER_CLASS(PlanetGlobe);
     GDREGISTER_CLASS(SeaSurface);
     GDREGISTER_CLASS(OrbitCamera);
+    GDREGISTER_CLASS(WorldKernelNode);
     human::register_godot_types();
 }
 

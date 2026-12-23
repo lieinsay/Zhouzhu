@@ -1,6 +1,7 @@
 #include "services/water_hydrology/water_hydrology_service.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <limits>
 
@@ -245,6 +246,49 @@ std::shared_ptr<skyisle::island::Group> convert_terrain_group(const terrain::Ter
 
 } // namespace
 
+WaterHydrologyService::WaterHydrologyService() :
+        fold_provider_(std::make_unique<ServiceFoldProvider>(*this)) {}
+
+sim::ProviderFoldSnapshot WaterHydrologyService::ServiceFoldProvider::collect_fold_snapshot() const {
+    sim::ProviderFoldSnapshot snap;
+    snap.provider_id = provider_id();
+    snap.system = system_name();
+    snap.revision = owner_.fold_revision_;
+
+    const char *repr = "synthetic_channel";
+    if (owner_.mode_ == SourceMode::NativeGenesis) repr = "native_rivernet";
+    else if (owner_.mode_ == SourceMode::NaturalPack) repr = "natural_pack_rivers";
+
+    sim::FoldUnitRecord u;
+    u.scope_path = "/world/water_hydrology";
+    u.system = system_name();
+    u.representation = owner_.generated_ ? repr : "uninitialized";
+    u.fold_layer = owner_.generated_ ? sim::FoldLayer::Bounded : sim::FoldLayer::None;
+    u.fold_state = owner_.fold_state_;
+    u.state_reason = owner_.fold_reason_;
+    u.reason_detail = owner_.fold_detail_;
+    u.cpu_us_ema = owner_.last_step_us_;
+    u.active_elements = owner_.active_water_elements_;
+    u.metrics.emplace_back("calendar_day", owner_.calendar_day_);
+    u.metrics.emplace_back("climate_connected", owner_.climate_connected_ ? 1.0 : 0.0);
+    u.metrics.emplace_back("sim_time_s", owner_.sim_time_s_);
+    snap.units.push_back(std::move(u));
+    return snap;
+}
+
+const sim::IFoldProvider *WaterHydrologyService::fold_provider() const {
+    return fold_provider_.get();
+}
+
+void WaterHydrologyService::set_fold_observation(sim::FoldState state, sim::FoldStateReason reason, const std::string &detail) {
+    if (fold_state_ != state || fold_reason_ != reason || fold_detail_ != detail) {
+        fold_state_ = state;
+        fold_reason_ = reason;
+        fold_detail_ = detail;
+        ++fold_revision_;
+    }
+}
+
 zhouzhu::kernel::ModuleDescriptor WaterHydrologyService::descriptor() const {
     return zhouzhu::kernel::make_water_hydrology_descriptor();
 }
@@ -319,23 +363,39 @@ void WaterHydrologyService::bind_natural_pack(const WorldGrid &natural_grid,
 }
 
 bool WaterHydrologyService::genesis_step(std::string &r_error) {
+    const auto t0 = std::chrono::steady_clock::now();
     r_error.clear();
     if (terrain_view_ == nullptr) {
         r_error = "water_hydrology 缺少必须硬依赖 ITerrainSurfaceView";
+        set_fold_observation(sim::FoldState::Dormant, sim::FoldStateReason::IdleZeroFlux, "missing_terrain");
         return false;
     }
 
     if (mode_ == SourceMode::Synthetic) {
         generated_ = true;
+        active_water_elements_ = has_synthetic_channel_ ? 1 : 0;
+        last_step_us_ = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+        set_fold_observation(sim::FoldState::Steady, sim::FoldStateReason::ExactCompiled, "synthetic_channel");
         return true;
     }
 
     if (mode_ == SourceMode::NaturalPack) {
         if (pack_grid_ == nullptr || pack_grid_->empty() || pack_terrain_ == nullptr || !pack_terrain_->valid()) {
             r_error = "water_hydrology 实岛包模式未绑定有效的 WorldGrid / WorldTerrain";
+            set_fold_observation(sim::FoldState::Dormant, sim::FoldStateReason::IdleZeroFlux, "pack_invalid");
             return false;
         }
+        uint64_t water_elems = 0;
+        if (pack_terrain_->has_rivers()) {
+            water_elems += static_cast<uint64_t>(pack_terrain_->get_rivers().get_stems().size());
+        }
+        if (pack_lakes_ != nullptr) {
+            water_elems += static_cast<uint64_t>(pack_lakes_->lakes.size());
+        }
+        active_water_elements_ = water_elems > 0 ? water_elems : 1;
         generated_ = true;
+        last_step_us_ = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+        set_fold_observation(sim::FoldState::Periodic, sim::FoldStateReason::PeriodicLocked, "natural_stage_curve");
         return true;
     }
 
@@ -394,7 +454,19 @@ bool WaterHydrologyService::genesis_step(std::string &r_error) {
         }
 
         group_ = std::move(g);
+        uint64_t wet_cells = 0;
+        if (group_) {
+            for (size_t k = 0; k < group_->river.v.size(); ++k) {
+                if (group_->river.v[k] || (!group_->stream.v.empty() && group_->stream.v[k]) ||
+                    (!group_->lake.v.empty() && group_->lake.v[k])) {
+                    ++wet_cells;
+                }
+            }
+        }
+        active_water_elements_ = wet_cells;
         generated_ = true;
+        last_step_us_ = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+        set_fold_observation(sim::FoldState::Periodic, sim::FoldStateReason::PeriodicLocked, "native_hydro_rivernet");
         return true;
     } catch (const std::exception &e) {
         r_error = std::string("water_hydrology 原生水文与河网构建失败: ") + e.what();
@@ -403,6 +475,7 @@ bool WaterHydrologyService::genesis_step(std::string &r_error) {
 }
 
 void WaterHydrologyService::runtime_step(double dt_s) {
+    const auto t0 = std::chrono::steady_clock::now();
     if (!std::isfinite(dt_s) || dt_s < 0.0) {
         return;
     }
@@ -413,6 +486,8 @@ void WaterHydrologyService::runtime_step(double dt_s) {
     if (dt_s > 0.0 && mode_ == SourceMode::NaturalPack) {
         calendar_day_ += dt_s / day_s;
     }
+    last_step_us_ = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+    ++fold_revision_;
 }
 
 zhouzhu::kernel::WaterPointSample WaterHydrologyService::sample_synthetic(double x_m, double z_m) const {

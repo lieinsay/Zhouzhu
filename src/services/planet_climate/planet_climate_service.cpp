@@ -1,10 +1,56 @@
 #include "services/planet_climate/planet_climate_service.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <stdexcept>
 
 namespace zhouzhu::services::climate {
+
+PlanetClimateService::PlanetClimateService() :
+        fold_provider_(std::make_unique<ServiceFoldProvider>(*this)) {}
+
+sim::ProviderFoldSnapshot PlanetClimateService::ServiceFoldProvider::collect_fold_snapshot() const {
+    sim::ProviderFoldSnapshot snap;
+    snap.provider_id = provider_id();
+    snap.system = system_name();
+    snap.revision = owner_.fold_revision_;
+
+    size_t cached_years = 0;
+    {
+        std::lock_guard<std::mutex> lock(owner_.cache_mutex_);
+        cached_years = owner_.weather_cache_.size();
+    }
+
+    sim::FoldUnitRecord u;
+    u.scope_path = "/world/planet_climate";
+    u.system = system_name();
+    u.representation = owner_.generated_ ? "annual_climate_forcing" : "uninitialized";
+    u.fold_layer = owner_.generated_ ? sim::FoldLayer::Exact : sim::FoldLayer::None;
+    u.fold_state = owner_.fold_state_;
+    u.state_reason = owner_.fold_reason_;
+    u.reason_detail = owner_.fold_detail_;
+    u.cpu_us_ema = owner_.last_step_us_;
+    u.active_elements = static_cast<uint64_t>(owner_.generated_ ? (owner_.group_summaries_.size() + cached_years) : 0);
+    u.metrics.emplace_back("groups", static_cast<double>(owner_.group_summaries_.size()));
+    u.metrics.emplace_back("cached_weather_years", static_cast<double>(cached_years));
+    u.metrics.emplace_back("sim_time_s", owner_.sim_time_s_);
+    snap.units.push_back(std::move(u));
+    return snap;
+}
+
+const sim::IFoldProvider *PlanetClimateService::fold_provider() const {
+    return fold_provider_.get();
+}
+
+void PlanetClimateService::set_fold_observation(sim::FoldState state, sim::FoldStateReason reason, const std::string &detail) {
+    if (fold_state_ != state || fold_reason_ != reason || fold_detail_ != detail) {
+        fold_state_ = state;
+        fold_reason_ = reason;
+        fold_detail_ = detail;
+        ++fold_revision_;
+    }
+}
 
 zhouzhu::kernel::ModuleDescriptor PlanetClimateService::descriptor() const {
     return zhouzhu::kernel::make_planet_climate_descriptor();
@@ -89,6 +135,7 @@ bool PlanetClimateService::genesis_step(std::string &r_error) {
         return false;
     }
     try {
+        const auto t0 = std::chrono::steady_clock::now();
         // 仅运行纯自然行星阶段 ①–④，严禁运行旧 ⑤–⑨ 政治文明阶段
         World w = run(planet_cfg_, seed_);
         PlanetClimateSlice sl = make_planet_slice(w.planet, w.islands, w.climate, planet_cfg_);
@@ -150,6 +197,8 @@ bool PlanetClimateService::genesis_step(std::string &r_error) {
         generated_ = true;
         sim_time_s_ = 0.0;
         clear_weather_cache();
+        last_step_us_ = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+        set_fold_observation(sim::FoldState::Periodic, sim::FoldStateReason::PeriodicLocked, "season_calendar_table");
         return true;
     } catch (const std::exception &e) {
         r_error = std::string("planet_climate 创世生成失败: ") + e.what();
@@ -158,9 +207,12 @@ bool PlanetClimateService::genesis_step(std::string &r_error) {
 }
 
 void PlanetClimateService::runtime_step(double dt_s) {
+    const auto t0 = std::chrono::steady_clock::now();
     if (std::isfinite(dt_s) && dt_s > 0.0) {
         sim_time_s_ += dt_s;
     }
+    last_step_us_ = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+    ++fold_revision_;
 }
 
 double PlanetClimateService::year_days() const {

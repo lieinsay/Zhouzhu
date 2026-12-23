@@ -12,6 +12,7 @@
 #include "services/planet_climate/planet_slice.h"
 #include "services/terrain_geology/build_terrain.h"
 #include "services/terrain_geology/types.h"
+#include "sim/fold_observability.h"
 
 struct WorldGrid;
 class WorldTerrain;
@@ -50,6 +51,11 @@ public:
     void bind_context(const zhouzhu::kernel::KernelContext &ctx) override;
     bool genesis_step(std::string &r_error) override;
     void runtime_step(double dt_s) override;
+    const sim::IFoldProvider *fold_provider() const override;
+
+    void set_fold_observation(sim::FoldState state, sim::FoldStateReason reason, const std::string &detail = {});
+    sim::FoldState fold_state() const noexcept { return fold_state_; }
+    double last_step_us() const noexcept { return last_step_us_; }
 
     // ITerrainSurfaceView
     zhouzhu::kernel::TerrainSurfaceSample sample(double x_m, double z_m) const override;
@@ -109,6 +115,26 @@ private:
     const zhouzhu::kernel::ISettlementOverlayProvider *settlement_overlay_ = nullptr;
 
     double sim_time_s_ = 0.0;
+
+    class ServiceFoldProvider final : public sim::IFoldProvider {
+    public:
+        explicit ServiceFoldProvider(const TerrainGeologyService &owner) : owner_(owner) {}
+        std::string provider_id() const override { return "kernel:terrain_geology"; }
+        std::string system_name() const override { return "terrain_geology"; }
+        sim::ProviderFoldSnapshot collect_fold_snapshot() const override;
+
+    private:
+        const TerrainGeologyService &owner_;
+    };
+
+    uint64_t fold_revision_ = 0;
+    uint64_t active_land_cells_ = 0;
+    uint64_t last_seen_overlay_rev_ = 0;
+    sim::FoldState fold_state_ = sim::FoldState::Steady;
+    sim::FoldStateReason fold_reason_ = sim::FoldStateReason::ExactCompiled;
+    std::string fold_detail_;
+    double last_step_us_ = 0.0;
+    std::unique_ptr<ServiceFoldProvider> fold_provider_;
 };
 
 } // namespace zhouzhu::services::terrain

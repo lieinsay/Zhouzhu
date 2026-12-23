@@ -1,6 +1,7 @@
 #include "services/ecology_resources/ecology_resources_service.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 #include "resources/resource_sites.h"
@@ -91,6 +92,47 @@ double sample_u8_grid_bilinear(const Grid<uint8_t> &g, double row_f, double col_
 
 } // namespace
 
+EcologyResourcesService::EcologyResourcesService() :
+        fold_provider_(std::make_unique<ServiceFoldProvider>(*this)) {}
+
+sim::ProviderFoldSnapshot EcologyResourcesService::ServiceFoldProvider::collect_fold_snapshot() const {
+    sim::ProviderFoldSnapshot snap;
+    snap.provider_id = provider_id();
+    snap.system = system_name();
+    snap.revision = owner_.fold_revision_;
+
+    sim::FoldUnitRecord u;
+    u.scope_path = "/world/ecology_resources";
+    u.system = system_name();
+    u.representation = owner_.generated_
+            ? (owner_.mode_ == SourceMode::NaturalPack ? "natural_pack_ecology" : "native_ecology_deposits")
+            : "uninitialized";
+    u.fold_layer = owner_.generated_ ? sim::FoldLayer::Exact : sim::FoldLayer::None;
+    u.fold_state = owner_.fold_state_;
+    u.state_reason = owner_.fold_reason_;
+    u.reason_detail = owner_.fold_detail_;
+    u.cpu_us_ema = owner_.last_step_us_;
+    u.active_elements = owner_.active_eco_cells_ + static_cast<uint64_t>(owner_.deposit_records_.size());
+    u.metrics.emplace_back("deposits", static_cast<double>(owner_.deposit_records_.size()));
+    u.metrics.emplace_back("eco_cells", static_cast<double>(owner_.active_eco_cells_));
+    u.metrics.emplace_back("sim_time_s", owner_.sim_time_s_);
+    snap.units.push_back(std::move(u));
+    return snap;
+}
+
+const sim::IFoldProvider *EcologyResourcesService::fold_provider() const {
+    return fold_provider_.get();
+}
+
+void EcologyResourcesService::set_fold_observation(sim::FoldState state, sim::FoldStateReason reason, const std::string &detail) {
+    if (fold_state_ != state || fold_reason_ != reason || fold_detail_ != detail) {
+        fold_state_ = state;
+        fold_reason_ = reason;
+        fold_detail_ = detail;
+        ++fold_revision_;
+    }
+}
+
 zhouzhu::kernel::ModuleDescriptor EcologyResourcesService::descriptor() const {
     return zhouzhu::kernel::make_ecology_resources_descriptor();
 }
@@ -153,8 +195,16 @@ void EcologyResourcesService::bind_natural_pack(const WorldGrid &natural_grid, c
     restore_natural_landcover(copy);
     pack_natural_landcover_ = std::move(copy.landcover);
 
+    uint64_t valid_lc = 0;
+    for (uint8_t lc : pack_natural_landcover_) {
+        if (lc != LC_VOID) ++valid_lc;
+    }
+    active_eco_cells_ = valid_lc;
     rebuild_deposit_records_from_pack(natural_grid, natural_resources);
     generated_ = !natural_grid.empty();
+    set_fold_observation(generated_ ? sim::FoldState::Steady : sim::FoldState::Dormant,
+                         generated_ ? sim::FoldStateReason::SteadyConverged : sim::FoldStateReason::IdleZeroFlux,
+                         generated_ ? "natural_pack_static" : "empty_pack");
 }
 
 NaturalHydroInput EcologyResourcesService::build_baseline_hydro_from_terrain(const terrain::TerrainGroup &tg) const {
@@ -263,19 +313,44 @@ void EcologyResourcesService::rebuild_deposit_records_from_pack(const WorldGrid 
     }
 }
 
+void EcologyResourcesService::set_synthetic_mode() {
+    mode_ = SourceMode::Synthetic;
+    pack_grid_ = nullptr;
+    pack_resources_ = nullptr;
+    pack_natural_landcover_.clear();
+    deposit_records_.clear();
+    active_eco_cells_ = 0;
+    generated_ = false;
+    set_fold_observation(sim::FoldState::Steady, sim::FoldStateReason::ExactCompiled, "synthetic_ecology");
+}
+
 bool EcologyResourcesService::genesis_step(std::string &r_error) {
+    const auto t0 = std::chrono::steady_clock::now();
     r_error.clear();
     if (terrain_view_ == nullptr) {
         r_error = "ecology_resources 缺少必须硬依赖 ITerrainSurfaceView (terrain_geology)";
+        set_fold_observation(sim::FoldState::Dormant, sim::FoldStateReason::IdleZeroFlux, "missing_terrain");
         return false;
+    }
+
+    if (mode_ == SourceMode::Synthetic) {
+        deposit_records_.clear();
+        active_eco_cells_ = 1;
+        generated_ = true;
+        last_step_us_ = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+        set_fold_observation(sim::FoldState::Steady, sim::FoldStateReason::ExactCompiled, "synthetic_ecology");
+        return true;
     }
 
     if (mode_ == SourceMode::NaturalPack) {
         if (pack_grid_ == nullptr || pack_grid_->empty()) {
             r_error = "ecology_resources 实岛包模式未绑定有效 WorldGrid";
+            set_fold_observation(sim::FoldState::Dormant, sim::FoldStateReason::IdleZeroFlux, "pack_invalid");
             return false;
         }
         generated_ = true;
+        last_step_us_ = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+        set_fold_observation(sim::FoldState::Steady, sim::FoldStateReason::SteadyConverged, "natural_pack_static");
         return true;
     }
 
@@ -301,8 +376,15 @@ bool EcologyResourcesService::genesis_step(std::string &r_error) {
         build_resources(native_terrain_copy_, hydro_, state_, cfg);
         detect_landforms(native_terrain_copy_, hydro_, state_, cfg);
         native_terrain_snap_ptr_ = &native_terrain_copy_;
+        uint64_t valid_lc = 0;
+        for (uint8_t lc : hydro_.landcover.v) {
+            if (lc != LC_VOID) ++valid_lc;
+        }
+        active_eco_cells_ = valid_lc;
         rebuild_deposit_records_from_native(native_terrain_copy_);
         generated_ = true;
+        last_step_us_ = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+        set_fold_observation(sim::FoldState::Steady, sim::FoldStateReason::SteadyConverged, "native_ecology_static");
         return true;
     } catch (const std::exception &e) {
         r_error = std::string("ecology_resources 原生生态矿脉生成失败: ") + e.what();
@@ -311,14 +393,42 @@ bool EcologyResourcesService::genesis_step(std::string &r_error) {
 }
 
 void EcologyResourcesService::runtime_step(double dt_s) {
+    const auto t0 = std::chrono::steady_clock::now();
     if (std::isfinite(dt_s) && dt_s > 0.0) {
         sim_time_s_ += dt_s;
     }
+    last_step_us_ = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+    ++fold_revision_;
 }
 
 zhouzhu::kernel::EcologyPointSample EcologyResourcesService::sample_ecology(double x_m, double z_m) const {
     zhouzhu::kernel::EcologyPointSample out;
     if (!generated_) {
+        return out;
+    }
+
+    if (mode_ == SourceMode::Synthetic) {
+        if (terrain_view_ == nullptr) {
+            return out;
+        }
+        const auto ts = terrain_view_->sample(x_m, z_m);
+        if (!ts.land) {
+            return out;
+        }
+        out.valid = true;
+        if (ts.water) {
+            out.landcover_code = LC_RIVER;
+        } else if (ts.slope() > 0.50) {
+            out.landcover_code = LC_ROCK;
+        } else if (ts.shore_dist_m >= 0.0 && ts.shore_dist_m < 6.0 && ts.slope() < 0.25) {
+            out.landcover_code = LC_WET;
+        } else if (ts.slope() < 0.16 && std::abs(x_m) > 22.0) {
+            out.landcover_code = LC_FOREST;
+        } else {
+            out.landcover_code = LC_GRASS;
+        }
+        fill_cover_densities(out.landcover_code, out.forest_01, out.shrub_01, out.grass_01);
+        // 人造试块不补造虚假矿脉品位；仅反映地表覆被梯度
         return out;
     }
 
@@ -446,6 +556,7 @@ zhouzhu::kernel::EcologyReserveSummary EcologyResourcesService::query_reserves_i
 }
 
 std::string EcologyResourcesService::view_name() const {
+    if (mode_ == SourceMode::Synthetic) return "EcologyResourcesService(Synthetic)";
     return mode_ == SourceMode::NaturalPack ? "EcologyResourcesService(NaturalPack)" : "EcologyResourcesService(NativeGenesis)";
 }
 

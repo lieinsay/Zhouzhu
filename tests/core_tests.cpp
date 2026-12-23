@@ -7988,6 +7988,7 @@ void test_walking_actions() {
 #include "planet_climate_service_checks.inc"
 #include "terrain_ecology_service_checks.inc"
 #include "water_hydrology_service_checks.inc"
+#include "world_kernel_checks.inc"
 
 void test_island_body_pages() {
     namespace ib=skyisle::island;
@@ -9094,7 +9095,7 @@ int main(int argc, char **argv) {
             { "goldens", test_goldens }, { "planet_columns", test_planet_columns }, { "planet_data", test_planet_data },
             { "planet_add_lods", test_planet_add_lods }, { "planet_frame", test_planet_frame }, { "far_group_mesh", test_far_group_mesh },
             { "planet_surface", test_planet_surface }, { "walking_actions", test_walking_actions },
-            { "placeables", test_placeables }, { "prop_transfer", test_prop_transfer }, { "human_surface", test_human_surface }, { "human_building", test_human_building }, { "human_cluster", test_human_cluster }, { "human_economy", test_human_economy }, { "human_genesis", test_human_genesis }, { "kernel_registry", test_kernel_registry }, { "settlement_service", test_settlement_service }, { "planet_climate_service", test_planet_climate_service }, { "terrain_ecology_service", test_terrain_ecology_service }, { "water_hydrology_service", test_water_hydrology_service } };
+            { "placeables", test_placeables }, { "prop_transfer", test_prop_transfer }, { "human_surface", test_human_surface }, { "human_building", test_human_building }, { "human_cluster", test_human_cluster }, { "human_economy", test_human_economy }, { "human_genesis", test_human_genesis }, { "kernel_registry", test_kernel_registry }, { "settlement_service", test_settlement_service }, { "planet_climate_service", test_planet_climate_service }, { "terrain_ecology_service", test_terrain_ecology_service }, { "water_hydrology_service", test_water_hydrology_service }, { "world_kernel", test_world_kernel } };
         std::vector<TestGroup> selected;
         selected.reserve(size_t(argc - 1));
         for (int k = 1; k < argc; k++) {
@@ -9234,6 +9235,7 @@ int main(int argc, char **argv) {
     test_planet_climate_service();
     test_terrain_ecology_service();
     test_water_hydrology_service();
+    test_world_kernel();
     std::printf("%d 项检查，%d 项失败\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

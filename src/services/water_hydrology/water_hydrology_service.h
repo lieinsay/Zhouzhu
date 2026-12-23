@@ -10,6 +10,7 @@
 #include "kernel/terrain_surface_view.h"
 #include "kernel/water_surface_view.h"
 #include "services/gen_base/config.h"
+#include "sim/fold_observability.h"
 #include "skyisle/config.hpp"
 #include "skyisle/island/types.hpp"
 
@@ -58,7 +59,7 @@ public:
         NaturalPack = 2,
     };
 
-    WaterHydrologyService() = default;
+    WaterHydrologyService();
     ~WaterHydrologyService() override = default;
 
     // IWorldModule
@@ -67,6 +68,11 @@ public:
     void bind_context(const zhouzhu::kernel::KernelContext &ctx) override;
     bool genesis_step(std::string &r_error) override;
     void runtime_step(double dt_s) override;
+    const sim::IFoldProvider *fold_provider() const override;
+
+    void set_fold_observation(sim::FoldState state, sim::FoldStateReason reason, const std::string &detail = {});
+    sim::FoldState fold_state() const noexcept { return fold_state_; }
+    double last_step_us() const noexcept { return last_step_us_; }
 
     // IWaterSurfaceView
     zhouzhu::kernel::WaterPointSample sample_water(double x_m, double z_m) const override;
@@ -136,6 +142,25 @@ private:
     bool settlement_connected_ = false;
 
     double sim_time_s_ = 0.0;
+
+    class ServiceFoldProvider final : public sim::IFoldProvider {
+    public:
+        explicit ServiceFoldProvider(const WaterHydrologyService &owner) : owner_(owner) {}
+        std::string provider_id() const override { return "kernel:water_hydrology"; }
+        std::string system_name() const override { return "water_hydrology"; }
+        sim::ProviderFoldSnapshot collect_fold_snapshot() const override;
+
+    private:
+        const WaterHydrologyService &owner_;
+    };
+
+    uint64_t fold_revision_ = 0;
+    uint64_t active_water_elements_ = 0;
+    sim::FoldState fold_state_ = sim::FoldState::Dormant;
+    sim::FoldStateReason fold_reason_ = sim::FoldStateReason::IdleZeroFlux;
+    std::string fold_detail_;
+    double last_step_us_ = 0.0;
+    std::unique_ptr<ServiceFoldProvider> fold_provider_;
 };
 
 } // namespace zhouzhu::services::water

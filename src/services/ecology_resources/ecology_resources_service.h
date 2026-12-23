@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -11,6 +12,7 @@
 #include "services/ecology_resources/resources.h"
 #include "services/gen_base/config.h"
 #include "services/terrain_geology/terrain_geology_service.h"
+#include "sim/fold_observability.h"
 
 struct ResourceData;
 struct WorldGrid;
@@ -29,9 +31,10 @@ public:
     enum class SourceMode : uint8_t {
         NativeGenesis = 0,
         NaturalPack = 1,
+        Synthetic = 2,
     };
 
-    EcologyResourcesService() = default;
+    EcologyResourcesService();
     ~EcologyResourcesService() override = default;
 
     // IWorldModule
@@ -40,6 +43,11 @@ public:
     void bind_context(const zhouzhu::kernel::KernelContext &ctx) override;
     bool genesis_step(std::string &r_error) override;
     void runtime_step(double dt_s) override;
+    const sim::IFoldProvider *fold_provider() const override;
+
+    void set_fold_observation(sim::FoldState state, sim::FoldStateReason reason, const std::string &detail = {});
+    sim::FoldState fold_state() const noexcept { return fold_state_; }
+    double last_step_us() const noexcept { return last_step_us_; }
 
     // IEcologyResourceView
     zhouzhu::kernel::EcologyPointSample sample_ecology(double x_m, double z_m) const override;
@@ -52,6 +60,7 @@ public:
     void set_native_hydro_input(NaturalHydroInput hydro);
     void clear_native_hydro_input() noexcept { has_explicit_hydro_ = false; }
     void bind_natural_pack(const WorldGrid &natural_grid, const ResourceData *natural_resources = nullptr);
+    void set_synthetic_mode();
 
     // 依赖连接态与产物访问
     SourceMode source_mode() const noexcept { return mode_; }
@@ -104,6 +113,25 @@ private:
 
     std::vector<zhouzhu::kernel::NaturalDepositRecord> deposit_records_;
     double sim_time_s_ = 0.0;
+
+    class ServiceFoldProvider final : public sim::IFoldProvider {
+    public:
+        explicit ServiceFoldProvider(const EcologyResourcesService &owner) : owner_(owner) {}
+        std::string provider_id() const override { return "kernel:ecology_resources"; }
+        std::string system_name() const override { return "ecology_resources"; }
+        sim::ProviderFoldSnapshot collect_fold_snapshot() const override;
+
+    private:
+        const EcologyResourcesService &owner_;
+    };
+
+    uint64_t fold_revision_ = 0;
+    uint64_t active_eco_cells_ = 0;
+    sim::FoldState fold_state_ = sim::FoldState::Dormant;
+    sim::FoldStateReason fold_reason_ = sim::FoldStateReason::IdleZeroFlux;
+    std::string fold_detail_;
+    double last_step_us_ = 0.0;
+    std::unique_ptr<ServiceFoldProvider> fold_provider_;
 };
 
 } // namespace zhouzhu::services::ecology

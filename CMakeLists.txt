@@ -290,6 +290,18 @@ set(ZHOUZHU_KERNEL_SOURCES
     src/kernel/world_service_registry.h
 )
 
+# 顶层总服务 WorldKernel（纯 C++17，依赖五大服务静态库与 Human 核心，零 Godot 头文件）
+set(ZHOUZHU_WORLD_KERNEL_SOURCES
+    src/kernel/world_kernel.cpp
+    src/kernel/world_kernel.h
+)
+
+# Godot 表现层极薄只读挂载桥（仅编入 zhouzhu SHARED）
+set(ZHOUZHU_KERNEL_GODOT_SOURCES
+    src/kernel/world_kernel_node.cpp
+    src/kernel/world_kernel_node.h
+)
+
 # 独立吸收的纯 C++17 基础数值原语与行星气候服务（零 Godot、零 extern/skyisle-gen、零 ⑤–⑨ 政治逻辑）
 set(ZHOUZHU_SERVICE_CLIMATE_SOURCES
     src/services/gen_base/config.cpp
@@ -549,7 +561,7 @@ add_library(zhouzhu SHARED)
 target_sources(
     zhouzhu
     PRIVATE
-        ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} ${ZHOUZHU_HUMAN_GODOT_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime>
+        ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_WORLD_KERNEL_SOURCES} ${ZHOUZHU_KERNEL_GODOT_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} ${ZHOUZHU_HUMAN_GODOT_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime>
         src/art/art_mesh.cpp
         src/art/art_mesh.h
         src/art/art_surface.cpp
@@ -773,7 +785,7 @@ set_target_properties(
 #   cmake --build build --config Debug --target zhouzhu_core_tests
 #   ctest --test-dir build -C Debug --output-on-failure
 enable_testing()
-add_executable(zhouzhu_core_tests ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> tests/core_tests.cpp)
+add_executable(zhouzhu_core_tests ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_WORLD_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> tests/core_tests.cpp)
 target_include_directories(zhouzhu_core_tests PRIVATE src)
 # 有的测试读仓库里的真资产（game/planet/seed42/…：开局那群与它的邻群的细版，见 src/world/story_start.h）
 target_compile_definitions(zhouzhu_core_tests PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
@@ -820,6 +832,20 @@ if(MSVC)
     target_link_options(zhouzhu_settlement_lab PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
 endif()
 target_compile_definitions(zhouzhu_settlement_lab PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+
+# 全局总服务 WorldKernel 与跨模块折叠总控实验台（纯 C++17 核心 + ws2_32，严禁链接 godot-cpp）
+add_executable(zhouzhu_world_kernel_lab ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_WORLD_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/world_kernel_lab_main.cpp)
+target_include_directories(zhouzhu_world_kernel_lab PRIVATE src)
+target_link_libraries(zhouzhu_world_kernel_lab PRIVATE zhouzhu_water_hydrology zhouzhu_zlib zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
+if(WIN32)
+    target_link_libraries(zhouzhu_world_kernel_lab PRIVATE ws2_32)
+endif()
+set_target_properties(zhouzhu_world_kernel_lab PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
+if(MSVC)
+    target_compile_options(zhouzhu_world_kernel_lab PRIVATE /utf-8)
+    target_link_options(zhouzhu_world_kernel_lab PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
+endif()
+target_compile_definitions(zhouzhu_world_kernel_lab PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 add_test(NAME site_survey_start COMMAND zhouzhu_site_survey --start)
 # 行星包体检：摘要、邻群表、坐标自检、每群粗版对陆地（邻群叠没叠要 --overlap，手动跑）
 add_test(NAME site_survey_planet COMMAND zhouzhu_site_survey --planet ${CMAKE_CURRENT_SOURCE_DIR}/game/planet/seed42)

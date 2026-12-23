@@ -1,6 +1,7 @@
 #include "services/terrain_geology/terrain_geology_service.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <limits>
 
@@ -12,7 +13,51 @@
 namespace zhouzhu::services::terrain {
 
 TerrainGeologyService::TerrainGeologyService() :
-        synthetic_(zhouzhu::kernel::SyntheticTerrainSurface::make_flat(0.0, 120.0)) {}
+        synthetic_(zhouzhu::kernel::SyntheticTerrainSurface::make_flat(0.0, 120.0)),
+        fold_provider_(std::make_unique<ServiceFoldProvider>(*this)) {
+    active_land_cells_ = 1;
+    fold_detail_ = "synthetic_surface";
+}
+
+sim::ProviderFoldSnapshot TerrainGeologyService::ServiceFoldProvider::collect_fold_snapshot() const {
+    sim::ProviderFoldSnapshot snap;
+    snap.provider_id = provider_id();
+    snap.system = system_name();
+    snap.revision = owner_.fold_revision_;
+
+    const char *repr = "synthetic_surface";
+    if (owner_.mode_ == SourceMode::NativeGenesis) repr = "native_5layer_grid";
+    else if (owner_.mode_ == SourceMode::NaturalPack) repr = "natural_pack_readonly";
+
+    sim::FoldUnitRecord u;
+    u.scope_path = "/world/terrain_geology";
+    u.system = system_name();
+    u.representation = repr;
+    u.fold_layer = sim::FoldLayer::Exact;
+    u.fold_state = owner_.fold_state_;
+    u.state_reason = owner_.fold_reason_;
+    u.reason_detail = owner_.fold_detail_;
+    u.cpu_us_ema = owner_.last_step_us_;
+    u.active_elements = owner_.active_land_cells_;
+    u.metrics.emplace_back("settlement_overlay_connected", owner_.settlement_overlay_ != nullptr ? 1.0 : 0.0);
+    u.metrics.emplace_back("overlay_revision", static_cast<double>(owner_.last_seen_overlay_rev_));
+    u.metrics.emplace_back("sim_time_s", owner_.sim_time_s_);
+    snap.units.push_back(std::move(u));
+    return snap;
+}
+
+const sim::IFoldProvider *TerrainGeologyService::fold_provider() const {
+    return fold_provider_.get();
+}
+
+void TerrainGeologyService::set_fold_observation(sim::FoldState state, sim::FoldStateReason reason, const std::string &detail) {
+    if (fold_state_ != state || fold_reason_ != reason || fold_detail_ != detail) {
+        fold_state_ = state;
+        fold_reason_ = reason;
+        fold_detail_ = detail;
+        ++fold_revision_;
+    }
+}
 
 zhouzhu::kernel::ModuleDescriptor TerrainGeologyService::descriptor() const {
     return zhouzhu::kernel::make_terrain_geology_descriptor();
@@ -89,18 +134,28 @@ void TerrainGeologyService::bind_natural_pack(const WorldGrid &natural_grid, con
     pack_terrain_ = &natural_terrain;
     pack_adapter_ = std::make_unique<zhouzhu::kernel::WorldTerrainSurfaceAdapter>(natural_terrain, grad_eps_m);
     has_group_ = false;
+    active_land_cells_ = static_cast<uint64_t>(natural_grid.land_count());
+    set_fold_observation(sim::FoldState::Steady, sim::FoldStateReason::SteadyConverged, "natural_pack_static");
 }
 
 bool TerrainGeologyService::genesis_step(std::string &r_error) {
+    const auto t0 = std::chrono::steady_clock::now();
     r_error.clear();
     if (mode_ == SourceMode::Synthetic) {
+        active_land_cells_ = 1;
+        last_step_us_ = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+        set_fold_observation(sim::FoldState::Steady, sim::FoldStateReason::ExactCompiled, "synthetic_analytic");
         return true;
     }
     if (mode_ == SourceMode::NaturalPack) {
         if (!pack_adapter_ || !pack_terrain_ || !pack_terrain_->valid()) {
             r_error = "terrain_geology 实岛包模式未绑定有效的 WorldGrid / WorldTerrain";
+            set_fold_observation(sim::FoldState::Dormant, sim::FoldStateReason::IdleZeroFlux, "pack_invalid");
             return false;
         }
+        active_land_cells_ = pack_grid_ ? static_cast<uint64_t>(pack_grid_->land_count()) : 0;
+        last_step_us_ = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+        set_fold_observation(sim::FoldState::Steady, sim::FoldStateReason::SteadyConverged, "natural_pack_static");
         return true;
     }
 
@@ -142,6 +197,13 @@ bool TerrainGeologyService::genesis_step(std::string &r_error) {
         }
         group_ = std::move(g);
         has_group_ = true;
+        uint64_t land_cells = 0;
+        for (int16_t id : group_.island_id.v) {
+            if (id >= 0) ++land_cells;
+        }
+        active_land_cells_ = land_cells;
+        last_step_us_ = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+        set_fold_observation(sim::FoldState::Steady, sim::FoldStateReason::SteadyConverged, "native_5layer_static");
         return true;
     } catch (const std::exception &e) {
         r_error = std::string("terrain_geology 原生造山失败: ") + e.what();
@@ -150,9 +212,19 @@ bool TerrainGeologyService::genesis_step(std::string &r_error) {
 }
 
 void TerrainGeologyService::runtime_step(double dt_s) {
+    const auto t0 = std::chrono::steady_clock::now();
     if (std::isfinite(dt_s) && dt_s > 0.0) {
         sim_time_s_ += dt_s;
     }
+    if (settlement_overlay_ != nullptr) {
+        const uint64_t rev = settlement_overlay_->overlay_revision();
+        if (rev != last_seen_overlay_rev_) {
+            last_seen_overlay_rev_ = rev;
+            fold_detail_ = "grading_overlay_synced";
+        }
+    }
+    last_step_us_ = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - t0).count();
+    ++fold_revision_;
 }
 
 double TerrainGeologyService::lith_hardness_01(uint8_t lith) noexcept {

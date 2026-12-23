@@ -15,6 +15,7 @@
 #include "services/planet_climate/local_climate.h"
 #include "services/planet_climate/planet_slice.h"
 #include "services/planet_climate/planet_types.h"
+#include "sim/fold_observability.h"
 
 namespace zhouzhu::services::climate {
 
@@ -39,7 +40,7 @@ struct CachedGroupWeather {
 // - 支持从 seed + config.tsv 原生运行纯自然阶段 ①–④ 生成全部岛群气候，并按需生成缓存任意群任意年的逐日天气年历。
 class PlanetClimateService final : public zhouzhu::kernel::IWorldModule, public zhouzhu::kernel::IClimateForcingView {
 public:
-    PlanetClimateService() = default;
+    PlanetClimateService();
     ~PlanetClimateService() override = default;
 
     // IWorldModule
@@ -48,6 +49,11 @@ public:
     void bind_context(const zhouzhu::kernel::KernelContext &ctx) override;
     bool genesis_step(std::string &r_error) override;
     void runtime_step(double dt_s) override;
+    const sim::IFoldProvider *fold_provider() const override;
+
+    void set_fold_observation(sim::FoldState state, sim::FoldStateReason reason, const std::string &detail = {});
+    sim::FoldState fold_state() const noexcept { return fold_state_; }
+    double last_step_us() const noexcept { return last_step_us_; }
 
     // IClimateForcingView
     double year_days() const override;
@@ -139,6 +145,24 @@ private:
     std::unordered_map<int64_t, double> group_rim_overrides_;
     mutable std::unordered_map<int64_t, std::shared_ptr<const GroupBaseClimate>> base_cache_;
     mutable std::unordered_map<WeatherCacheKey, std::shared_ptr<const CachedGroupWeather>, WeatherCacheKeyHash> weather_cache_;
+
+    class ServiceFoldProvider final : public sim::IFoldProvider {
+    public:
+        explicit ServiceFoldProvider(const PlanetClimateService &owner) : owner_(owner) {}
+        std::string provider_id() const override { return "kernel:planet_climate"; }
+        std::string system_name() const override { return "planet_climate"; }
+        sim::ProviderFoldSnapshot collect_fold_snapshot() const override;
+
+    private:
+        const PlanetClimateService &owner_;
+    };
+
+    uint64_t fold_revision_ = 0;
+    sim::FoldState fold_state_ = sim::FoldState::Dormant;
+    sim::FoldStateReason fold_reason_ = sim::FoldStateReason::IdleZeroFlux;
+    std::string fold_detail_;
+    double last_step_us_ = 0.0;
+    std::unique_ptr<ServiceFoldProvider> fold_provider_;
 };
 
 } // namespace zhouzhu::services::climate
