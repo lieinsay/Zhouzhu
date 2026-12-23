@@ -6,6 +6,7 @@
 //   group 加 --lod-layout <已有 lods.bin>，按每群原有的远景档位从成熟床面重采样。未给 --lod-dir 时，远景随岛群包保存。
 //   单群可用 --watershed-island N --watershed-checkpoint <state-N.bin> 从匹配的床面、天气和历日继续制包。
 //   group --visit-bytes N 在空输出路径生成逐岛 ZIB1 v5、内置粗版和前期天气，限制整包逻辑字节。
+//   加 --hydro-island I|all 为指定岛或全群生成 ZHY1。--calendar-day D 指定首年开局历日（含小数，默认 0）。
 //   group --previous-weather-year 1 用同群前一年的降水与温度初始化积雪及快、慢产流库存。
 //   compact-watershed --config <config.tsv> --node N --watershed-island I --source <watershed目录> --out <新目录>
 //   zhouzhu_gen lods  --config <config.tsv> --seed N --nodes a,b,c --lod-dir <粗版目录>
@@ -26,6 +27,7 @@
 #include <filesystem>
 #include <limits>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -61,19 +63,22 @@ std::vector<int64_t> parse_nodes(const std::string &p_s) {
 
 int usage() {
     std::fprintf(stderr, "zhouzhu_gen group|lods|world|planet|near-lods|compact-watershed --config <config.tsv> ...（见 tools/zhouzhu_gen.cpp 开头）\n");
+    std::fprintf(stderr, "group --node N --out DIR --visit-bytes BYTES [--hydro-island I|all [--calendar-day D]]\n");
     return 2;
+}
+
+template<class T>
+bool parse_id(const std::string &text, T &value) {
+    const auto r = std::from_chars(text.data(), text.data() + text.size(), value);
+    return r.ec == std::errc{} && r.ptr == text.data() + text.size() && value >= 0;
 }
 
 int compact_watershed(const std::map<std::string,std::string>& args,const GenConfig& cfg) {
     namespace fs=std::filesystem;
     const auto node_arg=args.find("--node"),island_arg=args.find("--watershed-island");
     if(node_arg==args.end() || island_arg==args.end() || !args.count("--source") || !args.count("--out"))return usage();
-    auto id=[](const std::string& value,auto& number){
-        const auto r=std::from_chars(value.data(),value.data()+value.size(),number);
-        return r.ec==std::errc{} && r.ptr==value.data()+value.size() && number>=0;
-    };
     int64_t node;int island;
-    if(!id(node_arg->second,node)||!id(island_arg->second,island))return usage();
+    if(!parse_id(node_arg->second,node)||!parse_id(island_arg->second,island))return usage();
     const fs::path source=fs::u8path(args.at("--source")),target=fs::absolute(fs::u8path(args.at("--out")));
     if(source.empty() || fs::exists(target))throw std::invalid_argument("水文转码需要一个新的输出目录");
     const std::string suffix=std::to_string(island)+".bin",bed_file="bed-"+suffix,state_file="state-"+suffix;
@@ -214,8 +219,20 @@ int main(int argc, char **argv) {
         return gen_core::write_file(argv[3], out, error) ? 0 : 1;
     }
     std::map<std::string, std::string> a;
+    if (argc % 2 != 0) return usage();
     for (int k = 2; k + 1 < argc; k += 2) {
-        a[argv[k]] = argv[k + 1];
+        if (!a.emplace(argv[k], argv[k + 1]).second) return usage();
+    }
+    std::optional<int> hydro_island;
+    if (a.count("--hydro-island")) {
+        int island = -1;
+        int64_t node;
+        if (cmd != "group" || !a.count("--visit-bytes") || !a.count("--node") || a.count("--nodes") ||
+                !parse_id(a.at("--node"), node) || a.count("--watershed-island") || a.count("--previous-weather-year") ||
+                a.count("--out") == a.count("--out-root") ||
+                a.at(a.count("--out") ? "--out" : "--out-root").empty() ||
+                (a.at("--hydro-island") != "all" && !parse_id(a.at("--hydro-island"), island))) return usage();
+        hydro_island = island;
     }
     if (a.count("--watershed-checkpoint") && (cmd != "group" || !a.count("--node") || a.count("--nodes") ||
             !a.count("--watershed-island") || a["--watershed-checkpoint"].empty())) return usage();
@@ -235,7 +252,13 @@ int main(int argc, char **argv) {
         try {return compact_watershed(a,cfg);}
         catch(const std::exception& e){std::fprintf(stderr,"%s\n",e.what());return 1;}
     }
-    const uint64_t seed = uint64_t(std::atoll(a.count("--seed") ? a["--seed"].c_str() : "42"));
+    int64_t parsed_seed = 42;
+    if (a.count("--seed")) {
+        const auto &value = a.at("--seed");
+        const auto r = std::from_chars(value.data(), value.data() + value.size(), parsed_seed);
+        if (r.ec != std::errc{} || r.ptr != value.data() + value.size()) return usage();
+    }
+    const uint64_t seed = uint64_t(parsed_seed);
     const double t0 = now_s();
     double calendar_day = 0.0;
     if ((cmd == "group" || cmd == "world") && a.count("--calendar-day")) {
@@ -292,7 +315,7 @@ int main(int argc, char **argv) {
             const auto &value=a["--visit-bytes"];
             const auto parsed=std::from_chars(value.data(),value.data()+value.size(),visit_bytes);
             if (parsed.ec!=std::errc{} || parsed.ptr!=value.data()+value.size() || !visit_bytes ||
-                a.count("--calendar-day") || a.count("--lod-dir")) return usage();
+                (a.count("--calendar-day") && !hydro_island) || a.count("--lod-dir")) return usage();
         }
         int selected_island=-1;
         if (a.count("--watershed-island")) {
@@ -308,7 +331,8 @@ int main(int argc, char **argv) {
             auto generate = [&](gen_core::GenStatus *status) {
                 return gen_core::make_group(*ps, node, out, a.count("--lod-dir") ? a["--lod-dir"] : std::string(),
                     a["--config"], status, 0.0, 1.0, t, error, resolutions, calendar_day, selected_island,
-                    a.count("--watershed-checkpoint") ? a["--watershed-checkpoint"] : std::string(), a.count("--previous-weather-year")!=0, visit_bytes);
+                    a.count("--watershed-checkpoint") ? a["--watershed-checkpoint"] : std::string(), a.count("--previous-weather-year")!=0,
+                    visit_bytes, hydro_island);
             };
             bool ok;
             if (selected_island>=0) {

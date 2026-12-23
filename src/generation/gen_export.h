@@ -35,6 +35,8 @@ struct GroupMeta {
     int capture_passes = 1;
     std::vector<int> watershed_islands; // 有成熟床面和逐日天气可供回放的岛号。
     bool island_bodies = false; // 同一套原生格投影，细节源为逐岛 ZIB1。
+    std::vector<int> hydro_islands; // 仅这些岛有 ZHY1，岛体清单不因供水选择而缩小。
+    std::string hydro_config_sha1;
     double watershed_day = 0;
     std::vector<WatershedGridCell> watershed_grid;
     std::vector<double> watershed_peaks;

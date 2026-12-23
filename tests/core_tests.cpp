@@ -8027,6 +8027,7 @@ void test_walking_actions() {
 #include "water_v2_5c2_geometry_checks.inc"
 #include "water_v2_6a_core_checks.inc"
 #include "water_v2_6b_render_checks.inc"
+#include "visit_hydro_checks.inc"
 #include "human_surface_checks.inc"
 #include "human_building_checks.inc"
 #include "human_cluster_checks.inc"
@@ -8291,6 +8292,32 @@ void test_visit_cache() {
     try { unsafe.open(groups.u8string(),1); } catch (const std::runtime_error &) { rejected=true; }
     check(rejected && read_bytes((groups/"1"/"foreign.txt").u8string())=="preserve" &&
         fs::exists(groups/"1"/"terrain.bin"),"遇到非白名单内容拒绝接管或清理");
+
+    make(4);
+    const auto stage=fs::u8path(cache.incoming());
+    const auto companion=stage/"watershed/island-0.hydro";
+    std::ofstream(companion,std::ios::binary) << "ZHY1";
+    const auto invalid=[&](const char *suffix) {
+        std::ofstream(stage/"visit.id",std::ios::binary) << "ZIB5 4 1" << suffix << "\n";
+        try { cache.publish(4,free,removed); }
+        catch (const std::runtime_error &) { return fs::exists(companion); }
+        return false;
+    };
+    check(invalid("") && invalid(" ZHY2 1 0") && invalid(" ZHY1 1 1") && invalid(" ZHY1 1 0 0"),
+          "未声明、未知版本、越界和多余供水档均不接管或清理");
+    std::ofstream(stage/"visit.id",std::ios::binary) << "ZIB5 4 1 ZHY1 1 0\n";
+    fs::remove(companion);
+    rejected=false;
+    try { cache.publish(4,free,removed); } catch (const std::runtime_error &) { rejected=true; }
+    check(rejected && fs::exists(stage),"缺少登记的天然供水档时拒绝发布");
+    std::ofstream(companion,std::ios::binary) << "ZHY1";
+    // 单独开一个预算，不触碰上面故意留下的外来内容。
+    const auto separate=root/"hydro"/"groups";
+    fs::create_directories(separate);
+    fs::rename(stage,separate/"4");
+    VisitCache hydro;
+    hydro.open(separate.u8string(),100);
+    check(hydro.bytes()==std::string("ZIB5 4 1 ZHY1 1 0\n").size()+13+4,"供水伴生档与标记纳入走访限额");
 }
 
 void test_island_body_storage() {
@@ -9096,6 +9123,7 @@ int main(int argc, char **argv) {
             { "far_islands", test_far_islands },
             { "story_lods", test_story_lods },
             { "hydro_a0", test_island_hydro },
+            { "visit_hydro", test_visit_hydro },
             { "swe_a1", test_swe_a1 },
             { "swe_a2", test_swe_a2 },
             { "swe_a3", test_swe_a3 },

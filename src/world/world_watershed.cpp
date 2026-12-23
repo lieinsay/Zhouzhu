@@ -69,6 +69,7 @@ struct GroupWatershedRuntime {
     uint32_t weather_checksum=0;
     std::map<int,IslandBounds> bounds;
     std::set<int> body_islands;
+    std::optional<std::set<int>> supplied_islands; // 历史包无清单，沿用逐岛发现伴生档
     // 与旧版后台回放分开，后者可跨年扩展自己的天气序列。
     isl::LocalWaterForcing body_weather;
     PackedByteArray body_weather_bytes; // 只在 GROUP_LOAD 期间保留，验签和读天气共用同一份字节
@@ -220,9 +221,12 @@ struct GroupWatershedRuntime {
 bool GroupWorld::load_watershed_manifest(std::string &error) try {
     const Dictionary hydro=info.get("hydro",Dictionary());
     const bool legacy=hydro.has("watershed_source_version"), body=hydro.has("island_body_version");
+    const bool supplied = hydro.has("island_hydro_version") || hydro.has("island_hydro_islands") ||
+            hydro.has("island_hydro_config_sha1");
+    if (supplied && !body) throw std::invalid_argument("天然供水清单缺少岛体");
     if (!legacy && !body) return true;
     auto check_version=[&](const char *field) {
-        const Variant v=hydro[field];
+        const Variant v=hydro.get(field,Variant());
         if ((v.get_type()!=Variant::INT && v.get_type()!=Variant::FLOAT) || double(v)!=1.)
             throw std::invalid_argument(std::string("未知的整群流域数据版本：")+field);
     };
@@ -267,6 +271,26 @@ bool GroupWorld::load_watershed_manifest(std::string &error) try {
     };
     if (legacy) register_islands("watershed_source_islands",false);
     if (body) register_islands("island_body_islands",true);
+    if (supplied) {
+        check_version("island_hydro_version");
+        const Variant hash = hydro.get("island_hydro_config_sha1", Variant());
+        if (hash.get_type() != Variant::STRING || String(hash) != String::utf8(runtime->config.sha1.c_str()))
+            throw std::invalid_argument("天然供水配置不匹配");
+        const Variant raw = hydro.get("island_hydro_islands", Variant());
+        if (raw.get_type() != Variant::ARRAY) throw std::invalid_argument("缺少天然供水岛号清单");
+        const Array ids = raw;
+        auto &set = runtime->supplied_islands.emplace();
+        for (int i = 0; i < ids.size(); ++i) {
+            const Variant id = ids[i];
+            if (id.get_type() != Variant::INT && id.get_type() != Variant::FLOAT)
+                throw std::invalid_argument("天然供水岛号类型无效");
+            const double v = id;
+            if (!(v >= 0 && v < islands.size() && v == std::floor(v)) ||
+                    !runtime->body_islands.count(int(v)) || !set.insert(int(v)).second)
+                throw std::invalid_argument("天然供水岛号与岛体不配套或重复");
+        }
+        if (set.empty()) throw std::invalid_argument("天然供水岛号清单为空");
+    }
     if (runtime->bounds.empty()) throw std::invalid_argument("整群流域缺少有源地貌的岛");
     for (int r=0;r<grid.rows;++r) for (int c=0;c<grid.cols;++c) {
         const size_t k=grid.index(r,c);
@@ -308,7 +332,10 @@ bool GroupWorld::load_island_bodies(std::string &error) try {
         const String base=runtime.dir.path_join(String("island-")+itos(id));
         size_t total=0;
         const String hydro_path=base+String(".hydro"), zib_path=base+String(".zib");
-        if (FileAccess::file_exists(hydro_path)) {
+        const bool has_hydro = FileAccess::file_exists(hydro_path);
+        if (runtime.supplied_islands && has_hydro != (runtime.supplied_islands->count(id) != 0))
+            throw std::invalid_argument("天然供水伴生档与清单不符，岛号 " + std::to_string(id));
+        if (has_hydro) {
             // 验签在原 GROUP_LOAD 中完成。发布给数值线程的岛体不再借用 Godot 文件句柄。
             const auto zib=FileAccess::get_file_as_bytes(zib_path);
             const auto hydro=FileAccess::get_file_as_bytes(hydro_path);

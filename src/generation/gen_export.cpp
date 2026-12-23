@@ -916,6 +916,13 @@ GroupFiles group_files(const isl::Group &g, const GroupMeta &m) {
             hydro.set(m.island_bodies ? "island_body_islands" : "watershed_source_islands",ids);
             hydro.set("watershed_calendar_day",m.watershed_day);
             hydro.set("watershed_weather_rim_m",g.islands.front().rim_j);
+            if (!m.hydro_islands.empty()) {
+                Json supplied = Json::arr();
+                for (int island : m.hydro_islands) supplied.push(island);
+                hydro.set("island_hydro_version", 1);
+                hydro.set("island_hydro_islands", std::move(supplied));
+                hydro.set("island_hydro_config_sha1", m.hydro_config_sha1);
+            }
         }
         world.set("hydro",hydro);
         Json grid = Json::obj();

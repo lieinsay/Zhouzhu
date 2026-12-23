@@ -38,11 +38,24 @@ Package inspect(const fs::path &dir) {
     std::string version;
     std::ifstream marker(dir / "visit.id");
     if (!(marker >> version >> pack.node >> count) || version != "ZIB5" || pack.node < 0 ||
-            count < 1 || count > 256 || !(marker >> std::ws).eof())
+            count < 1 || count > 256)
         throw std::runtime_error("缺少合法的走访标记 " + dir.u8string());
     std::set<std::string> files{"visit.id", "stamp.json", "terrain.bin", "world.json", "sites.tsv", "resources.tsv",
         "weather.tsv", "lakes.tsv", "rivers.bin", "lod.bin", "lod.wx", "watershed/config.tsv", "watershed/weather.bin"};
     for (int i = 0; i < count; ++i) files.insert("watershed/island-" + std::to_string(i) + ".zib");
+    // 旧标记到岛数为止。新标记必须逐项声明供水岛号，仍按精确白名单清理。
+    if (!(marker >> std::ws).eof()) {
+        int supplied;
+        if (!(marker >> version >> supplied) || version != "ZHY1" || supplied < 1 || supplied > count)
+            throw std::runtime_error("非法的走访供水标记 " + dir.u8string());
+        for (int i = 0; i < supplied; ++i) {
+            int id;
+            if (!(marker >> id) || id < 0 || id >= count ||
+                    !files.insert("watershed/island-" + std::to_string(id) + ".hydro").second)
+                throw std::runtime_error("走访供水岛号无效或重复 " + dir.u8string());
+        }
+        if (!(marker >> std::ws).eof()) throw std::runtime_error("走访供水标记尾部异常 " + dir.u8string());
+    }
     const auto scan = [&](const fs::path &folder) {
         for (const auto &entry : fs::directory_iterator(folder)) {
             if (entry.path() == dir / "watershed") continue;

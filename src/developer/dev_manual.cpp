@@ -51,6 +51,8 @@
 // F2 地形验收使用 res://terrain_review/terrain_sample.tscn。Alt+1/2/3 定位坡面、河槽、洼地出口，Alt+4 到反馈截图原位，Alt+5 到直条水痕中段，Alt+6 到支流汇口。
 // 独立 ZIB1 包由 tools/terrain-sample/prepare_body3d_game.py 登记。水系网页选择同一测点，切第 85、86、87 天对照固定岸边视角。
 // 同源网页版、实际制包与检查点入口见 tools/terrain-sample/README.md。
+// 逐岛天然供水用 zhouzhu_gen group --config <配置> --seed N --node G --visit-bytes B --hydro-island I --calendar-day D --out <全新目录>。
+// I 可用 all 表示全群，D 是首年带小数的历日。zhouzhu_island_data_tests 独立校验 ZIB1、天气与 ZHY1，运行态另存 ZHWS。
 // 坡面输土样板由 tools/terrain-sample/Start-Web.ps1 -Creep 提供真实开局水情。地形调查台的“同机位看改前床面”切换两份源包。
 // 河湖岸原位对比由 tools/terrain-view/Start-Web.ps1 -Shores 提供。选“上方岸边”可叠放两次开局的水面或裸地形，下方分别显示河岸、湖岸造成的床面高差。
 // tools/terrain-sample/Start-Web.ps1 -Shores 进入对应三维水系，按第 85 天 07:30 的水情复核。

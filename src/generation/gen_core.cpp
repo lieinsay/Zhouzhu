@@ -20,6 +20,7 @@
 #include "skyisle/planet/view.hpp"
 
 #include "gen_export.h"
+#include "island_hydro.h"
 #include "py_format.h"
 #include "watershed_archive.h"
 
@@ -398,7 +399,8 @@ static void project_body(const isl::IslandBody3D &body, const isl::LocalWaterFor
 
 bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &p_out_dir, const std::string &p_lod_dir, const std::string &p_config_file,
         GenStatus *p_status, double p_p0, double p_p1, GroupTimes &r_times, std::string &r_error, const std::vector<double> &p_lod_resolutions,
-        double p_calendar_day, int p_watershed_island, const std::string &p_checkpoint, bool p_previous_weather_year, uint64_t p_visit_bytes) {
+        double p_calendar_day, int p_watershed_island, const std::string &p_checkpoint, bool p_previous_weather_year,
+        uint64_t p_visit_bytes, std::optional<int> p_hydro_island) {
     const GenConfig &cfg = p_planet.config;
     const int64_t n_nodes = int64_t(p_planet.world.islands.n());
     if (p_node < 0 || p_node >= n_nodes) {
@@ -409,6 +411,22 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
     const double t0 = now_s();
     try {
         const bool visit = p_visit_bytes != 0;
+        if (p_hydro_island) {
+            if (!visit || *p_hydro_island < -1)
+                throw std::invalid_argument("天然供水需要逐岛制包和有效的岛号");
+            if (!(p_calendar_day >= 0. && p_calendar_day < isl::HydroInput::year_days))
+                throw std::invalid_argument("逐岛天然供水的开局时刻超出首年天气");
+            // 配置表可由游戏调用方改写。制包前核对实际参数，避免用旧文本给新结果签名。
+            GenConfig parsed;
+            std::string error;
+            if (!parse_gen_config(cfg.text, parsed, error)) throw std::invalid_argument(error);
+            const auto same = [](const skyisle::Config &a, const skyisle::Config &b) {
+                return a.num == b.num && a.str == b.str && a.vec == b.vec;
+            };
+            if (cfg.sha1 != parsed.sha1 || cfg.island_sha1 != parsed.island_sha1 ||
+                    !same(cfg.planet, parsed.planet) || !same(cfg.island, parsed.island) || !same(cfg.engine, parsed.engine))
+                throw std::invalid_argument("天然供水的配置内容与 config.tsv 不匹配");
+        }
         if (visit && (!cfg.generates_watersheds() || !p_lod_dir.empty() || p_watershed_island >= 0 || p_previous_weather_year))
             throw std::invalid_argument("分页走访需要完整群、内置粗版和行星流域配置");
         if (p_previous_weather_year && !cfg.generates_watersheds())
@@ -567,6 +585,11 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
         if (visit) {
             fs::create_directories(dir);
             meta.island_bodies = true;
+            std::string weather_bytes;
+            if (p_hydro_island) {
+                meta.watershed_day = p_calendar_day;
+                meta.hydro_config_sha1 = cfg.sha1;
+            }
             auto config = cfg.island;
             config.num["surface.alluvial_banks"] = 1.;
             config.num["surface.subsurface_network"] = 1.;
@@ -576,17 +599,33 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
                     island_index = meta.watershed_islands.size();
                     report_island(body.island_id,"连续床面与 ZIB1 v5 分页");
                     if (!island_index) {
+                        if (p_hydro_island && *p_hydro_island >= int(island_count))
+                            throw std::invalid_argument("天然供水岛号超出本群范围");
                         save("config.tsv",cfg.text);
-                        save("weather.bin",gen_export::watershed_weather_bin(weather,p_node,cfg));
+                        weather_bytes = gen_export::watershed_weather_bin(weather,p_node,cfg);
+                        save("weather.bin",weather_bytes);
                     }
                     body_seconds += body.build_seconds;
                     const double projected_at = now_s();
                     project_body(body,weather,source,meta);
                     project_seconds += now_s() - projected_at;
                     const auto bytes = body.serialize_zib1(true);
-                    save("island-"+std::to_string(body.island_id)+".zib",
-                         std::string(reinterpret_cast<const char *>(bytes.data()),bytes.size()));
+                    const auto stem = "island-" + std::to_string(body.island_id);
+                    const std::string zib(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+                    save(stem + ".zib", zib);
+                    if (p_hydro_island && (*p_hydro_island == -1 || *p_hydro_island == body.island_id)) {
+                        report_island(body.island_id, "生成天然供水 ZHY1");
+                        const int day = int(p_calendar_day);
+                        const isl::HydroIdentity expected{p_planet.seed, p_node, body.island_id,
+                                cfg.island_sha1, day, (p_calendar_day - day) * weather.day_seconds};
+                        // 重新打开交付字节，沿用量化后的床面、湖盆及前期天气。初态只回放一次。
+                        const auto input = isl::HydroInput::build(gen_export::read_hydro_source(expected, zib, weather_bytes));
+                        const auto hydro = input.encode();
+                        save(stem + ".hydro", std::string(reinterpret_cast<const char *>(hydro.data()), hydro.size()));
+                        meta.hydro_islands.push_back(body.island_id);
+                    }
                 });
+            if (p_hydro_island && meta.hydro_islands.empty()) throw std::runtime_error("缺少选定的天然供水岛体");
             wx = gen_export::weather_entry(p_node,result.group,meta);
             result.group.has_settle = false;
             result.group.settle = skyisle::Json();
@@ -665,7 +704,14 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
         stamp.set("generator", generator_json());
         if (visit) {
             stamp.set("visit_zib_version",5);
-            const auto marker = "ZIB5 " + std::to_string(p_node) + " " + std::to_string(meta.watershed_islands.size()) + "\n";
+            auto marker = "ZIB5 " + std::to_string(p_node) + " " + std::to_string(meta.watershed_islands.size());
+            if (!meta.hydro_islands.empty()) {
+                marker += " ZHY1 " + std::to_string(meta.hydro_islands.size());
+                for (int id : meta.hydro_islands) marker += " " + std::to_string(id);
+                stamp.set("hydro_calendar_day", meta.watershed_day);
+                stamp.set("hydro_version", int(isl::HydroInput::version));
+            }
+            marker += "\n";
             charge(marker.size());
             if (!write_file((tmp / "visit.id").u8string(),marker,r_error)) return false;
         }
