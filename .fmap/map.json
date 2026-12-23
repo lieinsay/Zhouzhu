@@ -2064,8 +2064,8 @@
       "tag": "外部：skyisle-gen",
       "evidence": "6d4b081/版本12；三seed0硬0软0报警，7pytest通过。7226实际导出0源违例；8000/16026粗版全格pre-camera足迹全邻群safe，45资产SHA绑定44b39dd。",
       "sources": [
-        "extern/skyisle-gen/core/src/island/territory.cpp",
-        "extern/skyisle-gen/core/src/island/layout.cpp",
+        "src/generator/src/island/territory.cpp",
+        "src/generator/src/island/layout.cpp",
         "extern/skyisle-gen/docs/DESIGN-NOTES.md",
         "docs/seed42-geometry-verification.json"
       ],
@@ -2079,8 +2079,8 @@
       "tag": "外部：skyisle-gen",
       "evidence": "a4e2ccd原生接口与Python前端各2pytest通过；44b39dd安装14478新源LOD，1548历史LOD语义索引/负载逐字节保留。全8000/16026实地全格足迹safe，非全星球重新生成。",
       "sources": [
-        "extern/skyisle-gen/core/src/island/generate.cpp",
-        "extern/skyisle-gen/core/include/skyisle/island/generate.hpp",
+        "src/generator/src/island/generate.cpp",
+        "src/generator/include/skyisle/island/generate.hpp",
         "extern/skyisle-gen/tests/test_lod_capture.py",
         "docs/seed42-geometry-verification.json"
       ],
@@ -3018,19 +3018,19 @@
     },
     {
       "id": "skyisle-core",
-      "label": "生成器核心库（子模块）",
-      "detail": "extern/skyisle-gen提供行星与岛群C++核心。1fad421（ISLAND_VERSION11）以源线段欧氏谷距和连续参数场减少D8折角；支持圆guard连续回退双线性masked地面，阻止跨湖/虚空，复杂岸界保留部分D8误差。岸侵蚀不低于原对应源平岸水面；原src/dist保留河/溪涧分类、床高及宽深，汇流/receiver不变。该谷距历史接入四细版/10LOD。最终6d4b081/版本12新增共享容量群界与真实岛间距校验，仍保留guard边界误差；未恢复撤回实验。",
-      "tag": "外部：skyisle-gen",
-      "evidence": "1fad421/版本11；自检1/1、四群各32项全过及重复产物哈希/600年天气、三seed全0、pytest3项通过。6068固定步差8054→285；屏障801→0米，原源宽深/分类/汇流契约保留。最终6d4b081三seed0/0/0、7pytest通过；44b39dd接入六细版和7226节点现有全部LOD。",
+      "label": "自然世界生成核心",
+      "detail": "主仓 zhouzhu_generator 统一生成行星、岛群、地质、水文与资源。旧服务共用该实现。历史来源为 4f78407。1fad421（ISLAND_VERSION11）以源线段欧氏谷距和连续参数场减少D8折角；支持圆guard连续回退双线性masked地面，阻止跨湖/虚空，复杂岸界保留部分D8误差。岸侵蚀不低于原对应源平岸水面；原src/dist保留河/溪涧分类、床高及宽深，汇流/receiver不变。该谷距历史接入四细版/10LOD。最终6d4b081/版本12新增共享容量群界与真实岛间距校验，仍保留guard边界误差；未恢复撤回实验。",
+      "tag": "纯算法（不含 Godot 头）",
+      "evidence": "P1 9660a4c、e858313，主仓行星 8000 群与服务对照误差为零，6068 的 39 座岛体逐字节一致。历史验证记录如下。1fad421/版本11；自检1/1、四群各32项全过及重复产物哈希/600年天气、三seed全0、pytest3项通过。6068固定步差8054→285；屏障801→0米，原源宽深/分类/汇流契约保留。最终6d4b081三seed0/0/0、7pytest通过；44b39dd接入六细版和7226节点现有全部LOD。",
       "sources": [
-        "extern/skyisle-gen/core/CMakeLists.txt",
+        "cmake/generator/CMakeLists.txt",
         "CMakeLists.txt",
-        "extern/skyisle-gen/core/src/island/river.cpp",
-        "extern/skyisle-gen/core/src/island/valley_profile.hpp",
-        "extern/skyisle-gen/core/tests/selftest.cpp",
-        "extern/skyisle-gen/core/src/island/territory.cpp",
-        "extern/skyisle-gen/core/src/island/layout.cpp",
-        "docs/seed42-geometry-verification.json"
+        "src/generator/src/island/river.cpp",
+        "src/generator/src/island/valley_profile.hpp",
+        "tests/check_visit_6068.py",
+        "src/generator/src/island/territory.cpp",
+        "src/generator/src/island/layout.cpp",
+        "docs/design/P1-NATURAL-GENERATOR-20261223.md"
       ],
       "since": "e99"
     },
@@ -3061,12 +3061,14 @@
     {
       "id": "gen-core",
       "label": "进程内生成的编排",
-      "detail": "游戏与命令行共用的进程内生成编排。同一次原生地形和水系结束后、资源与聚落之前，捕获请求的现有全部粗版档；空格距表保留2km。各档粗版与天气成功写出后才公布细版包。",
+      "detail": "游戏与命令行共用的进程内生成编排。同一次原生地形和水系结束后、资源生成之前，捕获请求的现有全部粗版档；空格距表保留2km。各档粗版与天气成功写出后才公布细版包。逐岛路径可按开局历日输出同源天然供水伴生档，计入走访限额。",
       "tag": "纯算法（不含 Godot 头）",
-      "evidence": "a4e2ccd源可选接口与Python导出各2pytest通过。5d51d9d；最终core四组57项0失败（story_lods22）。同DLL无头25项0失败，exit0/5.560068s/timeout300未触发；限唯一6070 attached普通mesh与缓存行为，不含真实新源GPU像素。",
+      "evidence": "P1 b42124c 在真实水窗验证 ZHWS 存读续算，6068-1 两条路径的库存和供水相同。a4e2ccd源可选接口与Python导出各2pytest通过。5d51d9d；最终core四组57项0失败（story_lods22）。同DLL无头25项0失败，exit0/5.560068s/timeout300未触发；限唯一6070 attached普通mesh与缓存行为，不含真实新源GPU像素。",
       "sources": [
         "src/generation/gen_core.h",
         "src/generation/gen_core.cpp",
+        "src/island_data/island_package.h",
+        "tests/visit_hydro_checks.inc",
         "tests/story_lod_checks.inc"
       ],
       "since": "e101"
@@ -3088,10 +3090,13 @@
     {
       "id": "zhouzhu-gen-cli",
       "label": "命令行 zhouzhu_gen",
-      "detail": "与游戏同一份代码（group / lods / world / planet），不要 Godot、不要 Python：逐字节对照、量速度、离线补包。",
+      "detail": "与游戏同一份代码（group / lods / world / planet），不要 Godot、不要 Python：逐字节对照、量速度、离线补包。group --visit-bytes 支持 --hydro-island I 或 all 及 --calendar-day D。",
       "tag": "工具",
+      "evidence": "P1 b42124c，6068 全群 39 份 ZHY1 均按源重建一致，Godot 无头验证 1、2 号岛开局。",
       "sources": [
-        "tools/zhouzhu_gen.cpp"
+        "tools/zhouzhu_gen.cpp",
+        "tests/check_visit_hydro.py",
+        "tests/visit_hydro_headless.gd"
       ],
       "since": "e101"
     },
@@ -3181,7 +3186,7 @@
       "tag": "外部：skyisle-gen",
       "evidence": "skyisle-gen cea1566..8a2f12b：三 seed 全行星 |δ| 中位 405 m、p90 1,015–1,017 m、最高 +1,474 m、往上 69.7–69.8%、与岛龄差秩相关 −0.578；两后端逐字节；游戏 gen_seed42 进程内与 Python 路逐字节相同",
       "sources": [
-        "extern/skyisle-gen/core/src/island/build.cpp",
+        "src/generator/src/island/build.cpp",
         "extern/skyisle-gen/config/default.toml",
         "game/planet/seed42/config.tsv"
       ],
@@ -3669,23 +3674,26 @@
     {
       "id": "island-watershed-source",
       "label": "岛群河床与水情",
-      "detail": "原生岸线固定岛形，构造走向两侧的层面互验区域褶皱。两份早期岩面在共同覆盖范围内按初始覆土和母岩柱岩量登记露岩。每座岛从同一初态演化河床、松散层和湖盆，按逐日天气求实际历日的水头、库存及有向流量。群级天气包可带上一年雨温，接续积雪、快流和慢流。",
+      "detail": "原生岸线固定岛形，构造走向两侧的层面互验区域褶皱。两份早期岩面在共同覆盖范围内按初始覆土和母岩柱岩量登记露岩。每座岛从同一初态演化河床、松散层和湖盆，按逐日天气求实际历日的水头、库存及有向流量。群级天气包可带上一年雨温，接续积雪、快流和慢流。逐岛 ZHY1 绑定 ZIB1 v5、ZWW1 或 ZWW2、配置和开局时刻。",
       "tag": "生成数据",
       "evidence": "seed42 的 8000 群、254,092 座岛均有完整陆地方格，原生岸线与流域初态逐格相符。第 85 天 07:30，6320 原湖位深 10.51 米，3773 原湖位深 19.33 米。偏干的 seed2026 6312 两处原盆均可排水。6068 原岩顶在两档网格上相差 4.4 厘米，沙岸位置随分辨率变化。正式包包含 6 群 245 座岛的成熟地貌和水情。7914 的完整按需生成与离线生成有 35 个数据文件逐字节相同。 四岛离线图可核对单岛轮廓、地形分水岭、流向与同日实水。四岛的 6,220,306 个成熟地形顶点均可追到岛缘，偏干 6312 的薄水网格纹保留供目视判断。",
       "sources": [
-        "extern/skyisle-gen/core/src/island/generate.cpp",
-        "extern/skyisle-gen/core/src/island/structural_basins.cpp",
-        "extern/skyisle-gen/core/src/island/local_rock_detail.cpp",
-        "extern/skyisle-gen/core/src/island/watershed_formation.cpp",
-        "extern/skyisle-gen/core/src/island/watershed_detail.cpp",
-        "extern/skyisle-gen/core/src/island/local_terrain_projection.cpp",
-        "extern/skyisle-gen/core/src/island/local_water.cpp",
-        "extern/skyisle-gen/core/src/island/local_lakes.cpp",
-        "extern/skyisle-gen/core/src/island/local_channels.cpp",
+        "src/generator/src/island/hydro_input.cpp",
+        "src/generator/src/island/hydro_archive.cpp",
+        "tests/fixtures/p1-6068-1-zww2-zhy1.json",
+        "src/generator/src/island/generate.cpp",
+        "src/generator/src/island/structural_basins.cpp",
+        "src/generator/src/island/local_rock_detail.cpp",
+        "src/generator/src/island/watershed_formation.cpp",
+        "src/generator/src/island/watershed_detail.cpp",
+        "src/generator/src/island/local_terrain_projection.cpp",
+        "src/generator/src/island/local_water.cpp",
+        "src/generator/src/island/local_lakes.cpp",
+        "src/generator/src/island/local_channels.cpp",
         "src/generation/gen_core.cpp",
         "src/world/world_watershed.cpp",
         "docs/water-evidence/20261128-unified-source/README.md",
-        "extern/skyisle-gen/core/src/island/landforms.cpp",
+        "src/generator/src/island/landforms.cpp",
         "src/generation/watershed_archive.cpp",
         "src/terrain/watershed_view.cpp",
         "game/tests/seed42_rivers_e2e.gd",
@@ -3693,7 +3701,7 @@
         "src/world/world_session.cpp",
         "docs/water-evidence/20261128-unified-source/6068-player-view.png",
         "docs/water-evidence/20261128-unified-source/island-review.html",
-        "extern/skyisle-gen/core/src/island/watershed_direct.cpp",
+        "src/generator/src/island/watershed_direct.cpp",
         "tools/terrain-sample/acceptance.json"
       ],
       "since": "e133"

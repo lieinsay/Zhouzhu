@@ -7,7 +7,7 @@
 
 ## 一、当前工程基线（2026-12-23）
 
-- **P0 起点** 主仓 `main @ b10ea72` 已含液态水 V2-6B `cba1082`。旧生成器子模块最后引用 `4f78407`，已在 `e1ebfd8` 移出工作树。当前五服务实现处于迁移前状态。按[第一阶段计划](design/DISCUSS-PHASE1-DEVELOPMENT-20261223.md)核对样本、测试及交接条件，按[世界模块架构](design/DISCUSS-WORLD-MODULE-ARCHITECTURE-20261223.md)判断职责。
+- **P0 起点** 主仓 `main @ b10ea72` 已含液态水 V2-6B `cba1082`。旧生成器子模块最后引用 `4f78407`，已在 `e1ebfd8` 移出工作树。P1 已将自然生成算法归入主仓独立静态库，四个自然服务保留兼容入口。参见 [P1 验收与交接](design/P1-NATURAL-GENERATOR-20261223.md)。按[第一阶段计划](design/DISCUSS-PHASE1-DEVELOPMENT-20261223.md)核对样本、测试及交接条件，按[世界模块架构](design/DISCUSS-WORLD-MODULE-ARCHITECTURE-20261223.md)判断职责。
 - **正式只读发布包（严禁随意改动）**：`game/planet/seed42/` 保持只读零改动（6 剧情群 245 岛，默认出生点为 6068 岛 1 `(24790, -32330)` 朝西、第 85 日 07:30），详细契约见 [SEED42-RIVERS.md](SEED42-RIVERS.md)。
 - **阶段一～六已封存基线（`ZIB1 v5` 独立样板，`Play-Body3D.cmd --phase6`）**：
   - 锁定基线主仓 `389dd9f` / 生成器 `12d1515`（`build/island-body-6068-phase6/island-1.zib`）。
