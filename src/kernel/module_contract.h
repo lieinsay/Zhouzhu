@@ -11,7 +11,7 @@ class IFoldProvider;
 
 namespace zhouzhu::kernel {
 
-// 五大标准世界服务模块 ID（与 docs/design/DISCUSS-MODULAR-WORLD-SERVICES-20261223.md 第二节对齐）
+// 现有 WorldKernel 注册 ID。目标职责见 docs/design/DISCUSS-WORLD-MODULE-ARCHITECTURE-20261223.md。
 constexpr const char *MOD_PLANET_CLIMATE = "planet_climate";
 constexpr const char *MOD_TERRAIN_GEOLOGY = "terrain_geology";
 constexpr const char *MOD_WATER_HYDROLOGY = "water_hydrology";

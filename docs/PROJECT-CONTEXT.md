@@ -5,9 +5,9 @@
 
 ---
 
-## 一、当前已验收成果基线（2026-12-21）
+## 一、当前工程基线（2026-12-23）
 
-- **代码基线**：主仓 `main @ 32045a0`（统一水系统 V2-1～V2-4 已落地，正在推进后续验收与 V2-5/V2-6），生成器子模块 `extern/skyisle-gen`（`heads/main`）。
+- **P0 起点** 主仓 `main @ b10ea72` 已含液态水 V2-6B `cba1082`。旧生成器子模块最后引用 `4f78407`，已在 `e1ebfd8` 移出工作树。当前五服务实现处于迁移前状态。按[第一阶段计划](design/DISCUSS-PHASE1-DEVELOPMENT-20261223.md)核对样本、测试及交接条件，按[世界模块架构](design/DISCUSS-WORLD-MODULE-ARCHITECTURE-20261223.md)判断职责。
 - **正式只读发布包（严禁随意改动）**：`game/planet/seed42/` 保持只读零改动（6 剧情群 245 岛，默认出生点为 6068 岛 1 `(24790, -32330)` 朝西、第 85 日 07:30），详细契约见 [SEED42-RIVERS.md](SEED42-RIVERS.md)。
 - **阶段一～六已封存基线（`ZIB1 v5` 独立样板，`Play-Body3D.cmd --phase6`）**：
   - 锁定基线主仓 `389dd9f` / 生成器 `12d1515`（`build/island-body-6068-phase6/island-1.zib`）。
@@ -43,7 +43,7 @@
 - **历史备份分支**：`codex/backup-before-rollback-20261005` 等备份分支仅保留备查，不推送、不强推。
 
 ### 长期工作约定（精要）
-- 中文交流；主仓默认直接在 `main` 做原子中文提交，推送须经用户当次明确授权；生成器开发前核对子模块与独立仓的实际分支及提交（递归更新可能出现 detached HEAD）。
+- 中文交流。主仓默认直接在 `main` 做原子中文提交，推送须经用户当次明确授权。涉及原生成器时先查固定来源、分支与提交，按根目录 AGENTS.md 读取其约定与契约。
 - 数据与物理成因优先：生成器负责成因与初始状态，游戏负责还原与运行时演变；不倒推参数凑数值，不在游戏端补造河宽、水量或地貌。
 - 构建与验证：Windows 沿用 Rider 既有 MSVC x64 + Ninja + Debug 的 `cmake-build-debug`，命令行前须按 `rules.ninja` 实际字节匹配 `VSLANG`（见 [BUILD-RIDER.md](BUILD-RIDER.md)）；只在必要范围内定向验证，可见游戏窗口须先征得用户同意，不终止用户会话。
 - 业务红线：聚落营建遵循“地形 > 合理 > 风格”；人力搬运限几十米，远距离交由船/车/设施；新开发者工具同步更新 `src/developer/dev_manual.cpp` 并通过 `test_dev_manual`；导出包 `res://` / `user://` 经 Godot 文件接口读取；MSVC `/utf-8`，Godot C++ 中文使用 `U"..."` 或 `String::utf8(...)`。

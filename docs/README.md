@@ -10,6 +10,9 @@
 | 当前要做什么 | 只读哪份文档 |
 | :--- | :--- |
 | 核对项目最新成果基线、只读红线与历史禁区 | [PROJECT-CONTEXT.md](PROJECT-CONTEXT.md) |
+| **第一阶段 P0 基准、遗留改动去留、拆库顺序与液态水交接** | [第一阶段计划与验收](design/DISCUSS-PHASE1-DEVELOPMENT-20261223.md) |
+| **世界模块、自然生成与运行时分工、总服务和可选折叠** | [世界模块架构](design/DISCUSS-WORLD-MODULE-ARCHITECTURE-20261223.md) |
+| **独立与联合调试台、实验复现、资源库、性能与 AI 操作** | [调试台规范](design/DISCUSS-LAB-FRAMEWORK-20261223.md) |
 | 定位某个子系统的 C++ 源码目录、状态归属与定向测试组 | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Windows Rider / CMake / Ninja 编译调试、LFS 拉取或依赖前缀排查 | [BUILD-RIDER.md](BUILD-RIDER.md) |
 | **水体统一重构（当前主线 V2：河流水力统一、L0/L1 折叠、在途自由水、统一渲染与高倍速）** | **现行 V2 定案：[DISCUSS-UNIFIED-WATER-V2-20261220.md](design/DISCUSS-UNIFIED-WATER-V2-20261220.md)** · 愿景与 `WaterParcel` 扩展参考：[DISCUSS-UNIFIED-WATER-ARCHITECTURE-20261218.md](design/DISCUSS-UNIFIED-WATER-ARCHITECTURE-20261218.md) |
@@ -18,11 +21,11 @@
 | 查阶段一～六不可退化基线速查卡、统一 1:1 物理钟与二期 3B 四层地质边界 | [DISCUSS-DYNAMIC-HYDRO-TERRAIN-SANDBOX-20261213.md](design/DISCUSS-DYNAMIC-HYDRO-TERRAIN-SANDBOX-20261213.md) |
 | 规划三期统一物理冲击载荷、万物毁灭破坏或极端水跃破碎表现 | [DISCUSS-PHYSICAL-IMPACT-DESTRUCTION-20261215.md](design/DISCUSS-PHYSICAL-IMPACT-DESTRUCTION-20261215.md) |
 | 查中长期实机工程备忘（非水图元/聚落合批警报、110–350 m 崖壁死区、未来挖矿方向、交互小修） | [DISCUSS-LIVE-AUDIT-NOTES-20261217.md](design/DISCUSS-LIVE-AUDIT-NOTES-20261217.md) |
-| **人类影响解耦、统一设施/房间模型与聚落演化（`extend-settlements` 分支主线：5 模块单向路线与防爆机制）** | [DISCUSS-HUMAN-SETTLEMENT-ARCHITECTURE-20261222.md](design/DISCUSS-HUMAN-SETTLEMENT-ARCHITECTURE-20261222.md) |
+| 人类影响解耦、统一设施/房间模型与聚落演化 | [DISCUSS-HUMAN-SETTLEMENT-ARCHITECTURE-20261222.md](design/DISCUSS-HUMAN-SETTLEMENT-ARCHITECTURE-20261222.md) |
 | **统一资产管理台（2D / PBR 材质 / 3D 模型 / 音频，支持局域网与免费资产拼装）** | [tools/asset-hub/README.md](../tools/asset-hub/README.md) |
 | 旧版内容工坊说明（仅因 `test_dev_manual` 暂保留，日常资产管理请用上方资产台） | [CONTENT-STUDIO.md](CONTENT-STUDIO.md) |
 | 核对正式只读发布包 `game/planet/seed42` 与 6068 开局契约 | [SEED42-RIVERS.md](SEED42-RIVERS.md) |
-| 修改地形/水文生成器算法或数据契约（`extern/skyisle-gen`） | 先看子模块 [AGENTS.md](../extern/skyisle-gen/AGENTS.md)、[DESIGN-NOTES.md](../extern/skyisle-gen/docs/DESIGN-NOTES.md) 与 [DATA-GUIDE.md](../extern/skyisle-gen/docs/DATA-GUIDE.md) |
+| 确认现有生成器、旧子模块版本与 Hydro2 样板来源 | [P0 输入与生成路径](design/DISCUSS-PHASE1-DEVELOPMENT-20261223.md#输入与生成路径)。旧子模块已移出工作树，按仓库约定从指定提交查阅原文 |
 
 ---
 

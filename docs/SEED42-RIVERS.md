@@ -10,7 +10,7 @@
   - 统一源整群生成提交：`extern/skyisle-gen @ 052734e`（2026-11-29 写入）；
   - 6068 岛 1 湖床沉积重演化更新：`6b5c28b`（第 85 日 07:30，20 万年演化）；
   - 导出契约：`terrain_version = 8`（`ZZWG v8`）、`river_version = 2`（`rivers.tsv v2`）、`lake_version = 1`（`lakes.tsv`），各岛另附 `watershed/*.bin`（`ZWB1`/`ZWC1`/`ZWW1`，6068 共 80 个文件）成熟岩土与水量检查点。
-- **统一生成入口**：离线制包、游戏途中请求新群与新建世界出生群共用 `gen_core::make_group`（配置规则见 [watershed_group.toml](../extern/skyisle-gen/config/watershed_group.toml)，读包代码见 [ARCHITECTURE.md](ARCHITECTURE.md)）。剧情六群预制到第 85 天 07:30，玩家接近岛屿时从该岛检查点按当地逐日天气续算。
+- **统一生成入口** 离线制包、游戏途中请求新群与新建世界出生群共用 `gen_core::make_group`。正式包以随包配置为准。历史 `config/watershed_group.toml` 的出处与新版样板的区别见 [P0 输入与生成路径](design/DISCUSS-PHASE1-DEVELOPMENT-20261223.md#输入与生成路径)，读包代码见 [ARCHITECTURE.md](ARCHITECTURE.md)。剧情六群预制到第 85 天 07:30，玩家接近岛屿时从该岛检查点按当地逐日天气续算。
 
 ## 6068 正式开局基线
 
