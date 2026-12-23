@@ -16,7 +16,9 @@
 #include "human/shared/focus_window.h"
 #include "human/surface/human_surface.h"
 #include "kernel/climate_forcing_view.h"
+#include "kernel/ecology_resource_view.h"
 #include "kernel/module_contract.h"
+#include "kernel/settlement_overlay_view.h"
 #include "kernel/terrain_surface_view.h"
 #include "sim/fold_observability.h"
 
@@ -27,13 +29,25 @@ class WorldTerrain;
 namespace human::service {
 
 // building_settlement 服务对外导出的只读叠加层契约视图（CONTRACT_SETTLEMENT_OVERLAY）
-struct SettlementOverlayView {
+struct SettlementOverlayView final : public zhouzhu::kernel::ISettlementOverlayProvider {
     const surface::HumanSurface *surface = nullptr;
     const building::BuildingWorld *buildings = nullptr;
     std::shared_ptr<const TerrainSurfaceOverlay> surface_overlay;
     uint64_t surface_revision = 0;
     uint64_t building_revision = 0;
     size_t settlement_count = 0;
+
+    bool shape_grading_elevation(double x_m, double z_m, double raw_y_m, double &r_eff_y_m) const override {
+        if (!surface_overlay || !surface_overlay->active_near(x_m, z_m, 0.0)) {
+            return false;
+        }
+        r_eff_y_m = surface_overlay->shape_height(x_m, z_m, raw_y_m, 0.0f);
+        return true;
+    }
+
+    uint64_t overlay_revision() const noexcept override {
+        return surface_revision;
+    }
 };
 
 // 将 ITerrainSurfaceView（叠加可选 HumanSurface 台基挖填高度修正）统一适配为 NaturalTerrainProbe。
@@ -128,9 +142,11 @@ public:
     bool has_terrain_view() const noexcept { return terrain_view_ != nullptr; }
     bool has_water_borrow() const noexcept { return water_connected_; }
     bool has_ecology_borrow() const noexcept { return ecology_connected_; }
+    bool has_ecology_view() const noexcept { return ecology_view_ != nullptr; }
     bool has_climate_borrow() const noexcept { return climate_connected_; }
     bool has_climate_view() const noexcept { return climate_view_ != nullptr; }
     const zhouzhu::kernel::ITerrainSurfaceView *terrain_view() const noexcept { return terrain_view_; }
+    const zhouzhu::kernel::IEcologyResourceView *ecology_view() const noexcept { return ecology_view_; }
     const zhouzhu::kernel::IClimateForcingView *climate_view() const noexcept { return climate_view_; }
 
     // 统一高度尺子入口（选址/生长/地基网格/剖面/体检共用）
@@ -189,7 +205,7 @@ private:
 
     const zhouzhu::kernel::ITerrainSurfaceView *terrain_view_ = nullptr;
     const void *water_view_ = nullptr;
-    const void *ecology_view_ = nullptr;
+    const zhouzhu::kernel::IEcologyResourceView *ecology_view_ = nullptr;
     const zhouzhu::kernel::IClimateForcingView *climate_view_ = nullptr;
     bool water_connected_ = false;
     bool ecology_connected_ = false;

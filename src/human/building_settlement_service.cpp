@@ -159,7 +159,7 @@ zhouzhu::kernel::ModuleDescriptor BuildingSettlementService::descriptor() const 
 
 const void *BuildingSettlementService::export_view(const std::string &p_contract_name) const {
     if (p_contract_name == zhouzhu::kernel::CONTRACT_SETTLEMENT_OVERLAY) {
-        return &overlay_view_;
+        return static_cast<const zhouzhu::kernel::ISettlementOverlayProvider *>(&overlay_view_);
     }
     return nullptr;
 }
@@ -174,7 +174,12 @@ void BuildingSettlementService::bind_context(const zhouzhu::kernel::KernelContex
     water_connected_ = p_ctx.has_module(zhouzhu::kernel::MOD_WATER_HYDROLOGY);
     water_view_ = p_ctx.find_view(zhouzhu::kernel::MOD_WATER_HYDROLOGY, zhouzhu::kernel::CONTRACT_WATER_SURFACE);
     ecology_connected_ = p_ctx.has_module(zhouzhu::kernel::MOD_ECOLOGY_RESOURCES);
-    ecology_view_ = p_ctx.find_view(zhouzhu::kernel::MOD_ECOLOGY_RESOURCES, zhouzhu::kernel::CONTRACT_ECOLOGY_RESOURCE);
+    ecology_view_ = p_ctx.view_as<zhouzhu::kernel::IEcologyResourceView>(
+            zhouzhu::kernel::MOD_ECOLOGY_RESOURCES, zhouzhu::kernel::CONTRACT_ECOLOGY_RESOURCE);
+    if (ecology_view_ == nullptr) {
+        ecology_view_ = p_ctx.view_as<zhouzhu::kernel::IEcologyResourceView>(
+                zhouzhu::kernel::CONTRACT_ECOLOGY_RESOURCE);
+    }
     climate_connected_ = p_ctx.has_module(zhouzhu::kernel::MOD_PLANET_CLIMATE);
     climate_view_ = p_ctx.view_as<zhouzhu::kernel::IClimateForcingView>(
             zhouzhu::kernel::MOD_PLANET_CLIMATE, zhouzhu::kernel::CONTRACT_CLIMATE_FORCING);
@@ -239,6 +244,11 @@ bool BuildingSettlementService::genesis_step(std::string &r_error) {
         return apply_recipe(config_.recipe_id, config_.seed, config_.history_days, r_error);
     }
 
+    double bmin_x = 0.0, bmin_z = 0.0, bmax_x = 0.0, bmax_z = 0.0;
+    if (!config_.spawn_default_on_synthetic && terrain_view_->query_bounds(bmin_x, bmin_z, bmax_x, bmax_z)) {
+        return apply_recipe(config_.recipe_id, config_.seed, config_.history_days, r_error);
+    }
+
     if (config_.spawn_default_on_synthetic) {
         clear_world_data();
         const cluster::GrownClusterResult grown = spawn_custom_cluster(config_.synthetic_spec, true);
@@ -270,7 +280,10 @@ bool BuildingSettlementService::apply_recipe(const std::string &p_recipe_id, uin
 
     clear_world_data();
 
-    if (config_.natural_grid == nullptr || config_.natural_terrain == nullptr) {
+    double bmin_x = 0.0, bmin_z = 0.0, bmax_x = 0.0, bmax_z = 0.0;
+    const bool has_view_bounds = terrain_view_->query_bounds(bmin_x, bmin_z, bmax_x, bmax_z);
+
+    if ((config_.natural_grid == nullptr || config_.natural_terrain == nullptr) && !has_view_bounds) {
         // 人造试块下切换配方：按配方特征在 (0, 0) 附近直接生成一座代表聚落
         if (!recipe->inhabited) {
             sync_overlay_view();
@@ -313,9 +326,84 @@ bool BuildingSettlementService::apply_recipe(const std::string &p_recipe_id, uin
         return true;
     }
 
-    candidates_ = genesis::survey_natural_island_candidates(
-            *config_.natural_grid, *config_.natural_terrain, config_.natural_resources,
-            config_.sample_stride_cells);
+    auto apply_ecology_to_candidates = [&](std::vector<genesis::NaturalCandidateFeatures> &r_cands) {
+        if (ecology_view_ == nullptr) {
+            return;
+        }
+        std::vector<std::pair<double, double>> spring_pts;
+        for (const auto &d : ecology_view_->deposits()) {
+            if (d.kind == "spring" || d.kind == "hotspring") {
+                spring_pts.emplace_back(d.x_m, d.z_m);
+            }
+        }
+        for (auto &f : r_cands) {
+            const zhouzhu::kernel::EcologyPointSample es = ecology_view_->sample_ecology(f.x, f.z);
+            if (es.valid) {
+                f.forest_timber_score = std::clamp(es.forest_01, 0.0, 1.0);
+                const double mineral = std::max({
+                    es.ore_01,
+                    es.stone_01 * 0.85,
+                    es.clay_01 * 0.75,
+                    es.sulfur_01 * 0.90,
+                });
+                f.mineral_ore_score = std::clamp(mineral * 1.25, 0.0, 1.0);
+            }
+            for (const auto &sp : spring_pts) {
+                if (std::hypot(sp.first - f.x, sp.second - f.z) <= 180.0) {
+                    f.freshwater_flood_safe = std::max(f.freshwater_flood_safe, 0.82);
+                    break;
+                }
+            }
+        }
+    };
+
+    if (config_.natural_grid != nullptr && config_.natural_terrain != nullptr) {
+        candidates_ = genesis::survey_natural_island_candidates(
+                *config_.natural_grid, *config_.natural_terrain, config_.natural_resources,
+                config_.sample_stride_cells);
+        apply_ecology_to_candidates(candidates_);
+    } else {
+        // 原生四服务联调管线：直接经薄地形契约 ITerrainSurfaceView 扫描候选落点并借用 IEcologyResourceView
+        candidates_.clear();
+        const double span = std::max(bmax_x - bmin_x, bmax_z - bmin_z);
+        const double step_m = std::max(150.0, std::min(600.0, span / 32.0));
+        double max_elev = 100.0;
+        for (double z = bmin_z + step_m; z < bmax_z - step_m; z += step_m) {
+            for (double x = bmin_x + step_m; x < bmax_x - step_m; x += step_m) {
+                const auto s = terrain_view_->sample(x, z);
+                if (s.land && std::isfinite(s.raw_elevation_m)) {
+                    max_elev = std::max(max_elev, s.raw_elevation_m);
+                }
+            }
+        }
+        for (double z = bmin_z + step_m; z < bmax_z - step_m; z += step_m) {
+            for (double x = bmin_x + step_m; x < bmax_x - step_m; x += step_m) {
+                const auto s = terrain_view_->sample(x, z);
+                const double sl = s.slope();
+                if (!s.land || s.water || s.shore_dist_m < 24.0 || sl > 0.42) {
+                    continue;
+                }
+                genesis::NaturalCandidateFeatures f;
+                f.x = x;
+                f.z = z;
+                f.y = s.raw_elevation_m;
+                f.island_id = 0;
+                f.slope = sl;
+                f.shore_dist_m = s.shore_dist_m;
+                const double shore_band = 1.0 - std::abs(s.shore_dist_m - 95.0) / 140.0;
+                f.berth_reachability = std::clamp(shore_band, 0.0, 1.0) * std::clamp(1.0 - sl / 0.28, 0.0, 1.0);
+                f.freshwater_flood_safe = 0.25;
+                f.arable_terrace_score = 0.85 * std::clamp(1.0 - sl / 0.24, 0.0, 1.0);
+                f.forest_timber_score = 0.0;
+                f.mineral_ore_score = 0.0;
+                const double elev_norm = std::clamp(s.raw_elevation_m / std::max(200.0, max_elev * 0.85), 0.0, 1.0);
+                const double cliff_guard = (s.shore_dist_m >= 30.0 && s.shore_dist_m <= 120.0) ? 0.35 : 0.0;
+                f.defensive_vantage_score = std::clamp(0.65 * elev_norm + cliff_guard + 0.35 * std::clamp(sl / 0.35, 0.0, 1.0), 0.0, 1.0);
+                candidates_.push_back(f);
+            }
+        }
+        apply_ecology_to_candidates(candidates_);
+    }
 
     if (!recipe->inhabited) {
         sync_overlay_view();
@@ -340,8 +428,15 @@ bool BuildingSettlementService::apply_recipe(const std::string &p_recipe_id, uin
         st.food_stock = st.households * recipe->initial_food_per_household;
         st.timber_stock = st.households * recipe->initial_timber_per_household;
         st.ore_stock = recipe->initial_ore_stock;
-        st.local_forest_stock = 160.0 + 80.0 * site.features.forest_timber_score;
-        st.local_mineral_stock = 120.0 + 120.0 * site.features.mineral_ore_score;
+        if (ecology_view_ != nullptr) {
+            const auto resv = ecology_view_->query_reserves_in_radius(st.x, st.z, 260.0);
+            st.local_forest_stock = std::max(40.0, resv.timber_reserve > 0.0 ? resv.timber_reserve : 120.0 * site.features.forest_timber_score);
+            const double min_sum = resv.ore_reserve + resv.stone_reserve + resv.clay_reserve + resv.sulfur_reserve;
+            st.local_mineral_stock = std::max(20.0, min_sum > 0.0 ? min_sum : 120.0 * site.features.mineral_ore_score);
+        } else {
+            st.local_forest_stock = 160.0 + 80.0 * site.features.forest_timber_score;
+            st.local_mineral_stock = 120.0 + 120.0 * site.features.mineral_ore_score;
+        }
         world_sim_.register_settlement(std::move(st));
     }
 
@@ -356,6 +451,33 @@ bool BuildingSettlementService::apply_recipe(const std::string &p_recipe_id, uin
         const uint32_t sid = kv.first;
         auto [it, inserted] = economies_.emplace(sid, economy::SettlementEconomy(sid));
         (void)inserted;
+        if (ecology_view_ != nullptr) {
+            const auto &st = kv.second;
+            const auto resv = ecology_view_->query_reserves_in_radius(st.x, st.z, 260.0);
+            if (resv.timber_reserve > 0.0) {
+                economy::LocalResourcePool fp;
+                fp.id = 10;
+                fp.item = "standing_tree";
+                fp.x = st.x + 28.0;
+                fp.z = st.z + 24.0;
+                fp.current_stock = resv.timber_reserve;
+                fp.max_stock = std::max(resv.timber_reserve * 1.4, 120.0);
+                fp.regrowth_per_day = 1.2;
+                it->second.upsert_resource_pool(fp);
+            }
+            const double min_stock = resv.ore_reserve + resv.stone_reserve + resv.clay_reserve;
+            if (min_stock > 0.0) {
+                economy::LocalResourcePool mp;
+                mp.id = 11;
+                mp.item = (resv.ore_reserve >= resv.stone_reserve && resv.ore_reserve > 0.0) ? "iron_ore" : "stone";
+                mp.x = st.x - 32.0;
+                mp.z = st.z - 20.0;
+                mp.current_stock = min_stock;
+                mp.max_stock = min_stock;
+                mp.regrowth_per_day = 0.0;
+                it->second.upsert_resource_pool(mp);
+            }
+        }
         cluster::GrownClusterResult grown = world_sim_.materialize_settlement_3d(
                 sid, probe, surface_, buildings_, it->second);
         grown_clusters_[sid] = std::move(grown);
@@ -415,10 +537,30 @@ cluster::GrownClusterResult BuildingSettlementService::spawn_custom_cluster(
     forest.item = "standing_tree";
     forest.x = grown.hub_x + 24.0;
     forest.z = grown.hub_z + 20.0;
-    forest.current_stock = 180.0;
-    forest.max_stock = 300.0;
-    forest.regrowth_per_day = 1.2;
-    econ.upsert_resource_pool(forest);
+    if (ecology_view_ != nullptr) {
+        const auto resv = ecology_view_->query_reserves_in_radius(grown.hub_x, grown.hub_z, 260.0);
+        forest.current_stock = resv.timber_reserve > 0.0 ? resv.timber_reserve : 180.0;
+        forest.max_stock = std::max(300.0, forest.current_stock * 1.35);
+        forest.regrowth_per_day = 1.2;
+        econ.upsert_resource_pool(forest);
+        const double min_stock = resv.ore_reserve + resv.stone_reserve + resv.clay_reserve;
+        if (min_stock > 0.0) {
+            economy::LocalResourcePool mp;
+            mp.id = 2;
+            mp.item = (resv.ore_reserve >= resv.stone_reserve && resv.ore_reserve > 0.0) ? "iron_ore" : "stone";
+            mp.x = grown.hub_x - 28.0;
+            mp.z = grown.hub_z - 18.0;
+            mp.current_stock = min_stock;
+            mp.max_stock = min_stock;
+            mp.regrowth_per_day = 0.0;
+            econ.upsert_resource_pool(mp);
+        }
+    } else {
+        forest.current_stock = 180.0;
+        forest.max_stock = 300.0;
+        forest.regrowth_per_day = 1.2;
+        econ.upsert_resource_pool(forest);
+    }
 
     uint32_t aid = 1;
     for (size_t i = 0; i < grown.compounds.size(); ++i) {

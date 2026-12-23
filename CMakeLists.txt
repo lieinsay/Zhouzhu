@@ -314,10 +314,12 @@ set(ZHOUZHU_CORE_SOURCES
     src/world/story_start.h
 )
 
-# 顶层世界服务总注册表、依赖图引擎与薄地形/气候契约（纯 C++17，零 Godot 头文件）
+# 顶层世界服务总注册表、依赖图引擎与薄地形/气候/生态/叠加契约（纯 C++17，零 Godot 头文件）
 set(ZHOUZHU_KERNEL_SOURCES
     src/kernel/climate_forcing_view.h
+    src/kernel/ecology_resource_view.h
     src/kernel/module_contract.h
+    src/kernel/settlement_overlay_view.h
     src/kernel/terrain_surface_view.cpp
     src/kernel/terrain_surface_view.h
     src/kernel/world_service_registry.cpp
@@ -352,6 +354,54 @@ set(ZHOUZHU_SERVICE_CLIMATE_SOURCES
     src/services/planet_climate/stage4.cpp
 )
 add_subdirectory(cmake/planet_climate)
+
+# 独立吸收的纯 C++17 地形与五层岩土服务（零 Godot、零 extern/skyisle-gen、零旧聚落/农田/水利死代码）
+set(ZHOUZHU_SERVICE_TERRAIN_SOURCES
+    src/services/terrain_geology/basin_routing.cpp
+    src/services/terrain_geology/basin_routing.h
+    src/services/terrain_geology/bedrock_processes.cpp
+    src/services/terrain_geology/bedrock_processes.h
+    src/services/terrain_geology/build_terrain.cpp
+    src/services/terrain_geology/build_terrain.h
+    src/services/terrain_geology/coast.cpp
+    src/services/terrain_geology/coast.h
+    src/services/terrain_geology/colluvial_storm.cpp
+    src/services/terrain_geology/colluvial_storm.h
+    src/services/terrain_geology/hillslope_creep.cpp
+    src/services/terrain_geology/hillslope_mesh.cpp
+    src/services/terrain_geology/hillslope_mesh.h
+    src/services/terrain_geology/landform_pass.cpp
+    src/services/terrain_geology/landform_pass.h
+    src/services/terrain_geology/layout.cpp
+    src/services/terrain_geology/layout.h
+    src/services/terrain_geology/layout_footprint.h
+    src/services/terrain_geology/strat.cpp
+    src/services/terrain_geology/strat.h
+    src/services/terrain_geology/structural_basins.cpp
+    src/services/terrain_geology/structural_basins.h
+    src/services/terrain_geology/surface.cpp
+    src/services/terrain_geology/surface.h
+    src/services/terrain_geology/terrain.cpp
+    src/services/terrain_geology/terrain.h
+    src/services/terrain_geology/terrain_geology_service.cpp
+    src/services/terrain_geology/terrain_geology_service.h
+    src/services/terrain_geology/territory.cpp
+    src/services/terrain_geology/territory.h
+    src/services/terrain_geology/territory_capacity.h
+    src/services/terrain_geology/types.h
+)
+add_subdirectory(cmake/terrain_geology)
+
+# 独立吸收的纯 C++17 生态与 16 类天然矿脉服务（零 Godot、零 extern/skyisle-gen、硬依赖 terrain_geology）
+set(ZHOUZHU_SERVICE_ECOLOGY_SOURCES
+    src/services/ecology_resources/ecology_resources_service.cpp
+    src/services/ecology_resources/ecology_resources_service.h
+    src/services/ecology_resources/landform_detect.cpp
+    src/services/ecology_resources/landform_detect.h
+    src/services/ecology_resources/resources.cpp
+    src/services/ecology_resources/resources.h
+)
+add_subdirectory(cmake/ecology_resources)
 
 # 人类影响与聚落演化核心（独立分组以降低合回 main 冲突）
 set(ZHOUZHU_HUMAN_CORE_SOURCES
@@ -637,7 +687,7 @@ if(MSVC)
     # Debug 增量链接曾在 skyisle_core.lib 更新后沿用旧水面函数，DLL 与同次构建的测试程序结果不同。
     target_link_options(zhouzhu PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
 endif()
-target_link_libraries(zhouzhu PRIVATE godot-cpp zhouzhu_gen zhouzhu_planet_climate)
+target_link_libraries(zhouzhu PRIVATE godot-cpp zhouzhu_gen zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
 
 # godot-cpp 算好的平台后缀，例如 .windows.template_debug.x86_64
 get_target_property(GODOTCPP_SUFFIX godot-cpp GODOTCPP_SUFFIX)
@@ -673,7 +723,7 @@ target_include_directories(zhouzhu_core_tests PRIVATE src)
 # 有的测试读仓库里的真资产（game/planet/seed42/…：开局那群与它的邻群的细版，见 src/world/story_start.h）
 target_compile_definitions(zhouzhu_core_tests PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 set_target_properties(zhouzhu_core_tests PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
-target_link_libraries(zhouzhu_core_tests PRIVATE zhouzhu_gen zhouzhu_planet_climate)
+target_link_libraries(zhouzhu_core_tests PRIVATE zhouzhu_gen zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
 if(MSVC)
     target_compile_options(zhouzhu_core_tests PRIVATE /utf-8)
     target_link_options(zhouzhu_core_tests PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
@@ -704,7 +754,7 @@ add_test(NAME skyisle_core_selftest COMMAND skyisle_core_selftest)
 # 岛群体检：把开局那群（src/world/story_start.h）的全部码头与村落离线铺一遍（见 tools/site_survey.cpp）
 add_executable(zhouzhu_site_survey ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/site_survey.cpp)
 target_include_directories(zhouzhu_site_survey PRIVATE src)
-target_link_libraries(zhouzhu_site_survey PRIVATE skyisle_core zhouzhu_zlib zhouzhu_planet_climate)
+target_link_libraries(zhouzhu_site_survey PRIVATE skyisle_core zhouzhu_zlib zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
 set_target_properties(zhouzhu_site_survey PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
 if(MSVC)
     target_compile_options(zhouzhu_site_survey PRIVATE /utf-8)
@@ -714,7 +764,7 @@ target_compile_definitions(zhouzhu_site_survey PRIVATE ZHOUZHU_SOURCE_DIR="${CMA
 # 建筑聚落服务独立网页解剖台与 CLI 巡检（纯 C++17 核心 + ws2_32，严禁链接 godot-cpp，绝不占用 zhouzhu.dll）
 add_executable(zhouzhu_settlement_lab ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/settlement_lab_main.cpp)
 target_include_directories(zhouzhu_settlement_lab PRIVATE src)
-target_link_libraries(zhouzhu_settlement_lab PRIVATE skyisle_core zhouzhu_zlib zhouzhu_planet_climate)
+target_link_libraries(zhouzhu_settlement_lab PRIVATE skyisle_core zhouzhu_zlib zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
 if(WIN32)
     target_link_libraries(zhouzhu_settlement_lab PRIVATE ws2_32)
 endif()

@@ -29,6 +29,14 @@ class ITerrainSurfaceView {
 public:
     virtual ~ITerrainSurfaceView() = default;
     virtual TerrainSurfaceSample sample(double x_m, double z_m) const = 0;
+    // 若数据源有有限水平外包框，写入 [min_x, max_x] × [min_z, max_z]（米）并返回 true；无限域或未就绪返回 false。
+    virtual bool query_bounds(double &r_min_x, double &r_min_z, double &r_max_x, double &r_max_z) const {
+        (void)r_min_x;
+        (void)r_min_z;
+        (void)r_max_x;
+        (void)r_max_z;
+        return false;
+    }
     virtual std::string view_name() const { return "ITerrainSurfaceView"; }
 };
 
