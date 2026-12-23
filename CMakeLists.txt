@@ -11,7 +11,10 @@ cmake_minimum_required(VERSION 3.22)
 
 project(zhouzhu LANGUAGES C CXX)
 
-add_subdirectory(extern/godot-cpp)
+option(ZHOUZHU_GENERATOR_ONLY "只配置自然世界生成器、数据读取与命令行工具" OFF)
+if(NOT ZHOUZHU_GENERATOR_ONLY)
+    add_subdirectory(extern/godot-cpp)
+endif()
 
 # zlib 1.3.1（子模块 extern/zlib，与 Python 3.12 带的同一版）：只编压缩要的几个文件。
 # 进程内生成要写的逐日天气（weather.bin、lods/<节点>.wx）是 zlib.compress(…, 9) 压的，要与 Python 那条路逐字节相同就得用同一份 deflate；
@@ -31,11 +34,22 @@ if(MSVC)
 endif()
 set_target_properties(zhouzhu_zlib PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# 生成器核心算法已完整吸收为主仓纯自然模块化服务，固定内置来源标识
+# 保留历史制包来源字段，避免使既有缓存无端失效。
 set(ZHOUZHU_GENERATOR_COMMIT "absorbed-modular")
+add_subdirectory(cmake/generator)
+add_subdirectory(cmake/zhouzhu_gen)
 
-# 进程内生成的转换与编排（静态库 zhouzhu_gen，cmake/zhouzhu_gen：纯自然核心结果 → 游戏数据包）
-# 顶层与各服务子目录均在 Debug 下启用 /O2 /Zi /fp:precise（移除 /RTC1），保证生成与运行速度且不改浮点结果。
+# 进程内生成的命令行版（行星计划 P6e）：与游戏同一份代码，不要 Godot、不要 Python——逐字节对照、量速度、离线补包（见 tools/zhouzhu_gen.cpp）
+add_executable(zhouzhu_gen_cli tools/zhouzhu_gen.cpp)
+target_link_libraries(zhouzhu_gen_cli PRIVATE zhouzhu_gen)
+set_target_properties(zhouzhu_gen_cli PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF OUTPUT_NAME zhouzhu_gen)
+if(MSVC)
+    target_compile_options(zhouzhu_gen_cli PRIVATE /utf-8)
+endif()
+
+if(ZHOUZHU_GENERATOR_ONLY)
+    return()
+endif()
 
 # 不含 Godot 头的纯算法文件：扩展与单元测试各编一份。
 set(ZHOUZHU_MACRO_GEOLOGY
@@ -379,96 +393,12 @@ set(ZHOUZHU_SERVICE_ECOLOGY_SOURCES
 )
 add_subdirectory(cmake/ecology_resources)
 
-# 独立吸收的纯 C++17 水系与水动力服务（含纯自然流域/河湖/ZHY1/ZIB1 与 header-only eigen，零 Godot、零旧政治/聚落/农田/水利/town）
+# 旧水文服务仅保留内核适配，生成算法归自然世界生成器。
 set(ZHOUZHU_SERVICE_WATER_SOURCES
     src/services/water_hydrology/water_hydrology_service.cpp
     src/services/water_hydrology/water_hydrology_service.h
-    src/services/water_hydrology/src/config.cpp
-    src/services/water_hydrology/src/flow.cpp
-    src/services/water_hydrology/src/grid.cpp
-    src/services/water_hydrology/src/island/accepted_bedload.cpp
-    src/services/water_hydrology/src/island/bank_curve.cpp
-    src/services/water_hydrology/src/island/bank_curve_bed.cpp
-    src/services/water_hydrology/src/island/bank_curve_hydraulics.cpp
-    src/services/water_hydrology/src/island/bank_curve_rock.cpp
-    src/services/water_hydrology/src/island/bank_ribbon.cpp
-    src/services/water_hydrology/src/island/bedrock_processes.cpp
-    src/services/water_hydrology/src/island/build.cpp
-    src/services/water_hydrology/src/island/channel_evolution.cpp
-    src/services/water_hydrology/src/island/channel_shape.cpp
-    src/services/water_hydrology/src/island/climate.cpp
-    src/services/water_hydrology/src/island/coast.cpp
-    src/services/water_hydrology/src/island/colluvial_storm.cpp
-    src/services/water_hydrology/src/island/contact_solution.cpp
-    src/services/water_hydrology/src/island/generate.cpp
-    src/services/water_hydrology/src/island/groundwater.cpp
-    src/services/water_hydrology/src/island/hillslope_creep.cpp
-    src/services/water_hydrology/src/island/hydro.cpp
-    src/services/water_hydrology/src/island/hydro_archive.cpp
-    src/services/water_hydrology/src/island/hydro_input.cpp
-    src/services/water_hydrology/src/island/inlet_delta.cpp
-    src/services/water_hydrology/src/island/island_body_3d.cpp
-    src/services/water_hydrology/src/island/island_body_lake.cpp
-    src/services/water_hydrology/src/island/island_body_mesh.cpp
-    src/services/water_hydrology/src/island/island_body_survey.cpp
-    src/services/water_hydrology/src/island/island_body_views.cpp
-    src/services/water_hydrology/src/island/lake_shore.cpp
-    src/services/water_hydrology/src/island/lake_storage.cpp
-    src/services/water_hydrology/src/island/lakes.cpp
-    src/services/water_hydrology/src/island/landforms.cpp
-    src/services/water_hydrology/src/island/lateral_erosion.cpp
-    src/services/water_hydrology/src/island/layout.cpp
-    src/services/water_hydrology/src/island/local_bedload.cpp
-    src/services/water_hydrology/src/island/local_catchments.cpp
-    src/services/water_hydrology/src/island/local_channels.cpp
-    src/services/water_hydrology/src/island/local_coarsen_water.cpp
-    src/services/water_hydrology/src/island/local_facet_flow.cpp
-    src/services/water_hydrology/src/island/local_flow_surface.cpp
-    src/services/water_hydrology/src/island/local_lakes.cpp
-    src/services/water_hydrology/src/island/local_passages.cpp
-    src/services/water_hydrology/src/island/local_rock_detail.cpp
-    src/services/water_hydrology/src/island/local_runout.cpp
-    src/services/water_hydrology/src/island/local_terrain_appearance.cpp
-    src/services/water_hydrology/src/island/local_terrain_projection.cpp
-    src/services/water_hydrology/src/island/local_water.cpp
-    src/services/water_hydrology/src/island/local_watershed.cpp
-    src/services/water_hydrology/src/island/reach_drainage.cpp
-    src/services/water_hydrology/src/island/reach_gravel_routing.cpp
-    src/services/water_hydrology/src/island/reach_landform.cpp
-    src/services/water_hydrology/src/island/reach_lateral_load.cpp
-    src/services/water_hydrology/src/island/reach_repose.cpp
-    src/services/water_hydrology/src/island/resources.cpp
-    src/services/water_hydrology/src/island/river.cpp
-    src/services/water_hydrology/src/island/rivercurve.cpp
-    src/services/water_hydrology/src/island/rivernet.cpp
-    src/services/water_hydrology/src/island/shore_recharge.cpp
-    src/services/water_hydrology/src/island/strat.cpp
-    src/services/water_hydrology/src/island/structural_basins.cpp
-    src/services/water_hydrology/src/island/surface.cpp
-    src/services/water_hydrology/src/island/terrain.cpp
-    src/services/water_hydrology/src/island/terrain_study.cpp
-    src/services/water_hydrology/src/island/territory.cpp
-    src/services/water_hydrology/src/island/watershed_detail.cpp
-    src/services/water_hydrology/src/island/watershed_direct.cpp
-    src/services/water_hydrology/src/island/watershed_formation.cpp
-    src/services/water_hydrology/src/island/watershed_geometry.cpp
-    src/services/water_hydrology/src/island/watershed_season.cpp
-    src/services/water_hydrology/src/planet/graph.cpp
-    src/services/water_hydrology/src/planet/sphere.cpp
-    src/services/water_hydrology/src/planet/stage12.cpp
-    src/services/water_hydrology/src/planet/stage3.cpp
-    src/services/water_hydrology/src/planet/stage4.cpp
-    src/services/water_hydrology/src/planet/view.cpp
-    src/services/water_hydrology/src/rng.cpp
 )
 add_subdirectory(cmake/water_hydrology)
-
-set(ZHOUZHU_SAVED_CXX_FLAGS_DEBUG_GEN "${CMAKE_CXX_FLAGS_DEBUG}")
-if(MSVC)
-    set(CMAKE_CXX_FLAGS_DEBUG "/Zi /O2 /Ob2")
-endif()
-add_subdirectory(cmake/zhouzhu_gen)
-set(CMAKE_CXX_FLAGS_DEBUG "${ZHOUZHU_SAVED_CXX_FLAGS_DEBUG_GEN}")
 
 # 人类影响与聚落演化核心（独立分组以降低合回 main 冲突）
 set(ZHOUZHU_HUMAN_CORE_SOURCES
@@ -800,14 +730,6 @@ endif()
 add_test(NAME core COMMAND zhouzhu_core_tests)
 add_test(NAME core_rejects_unknown_group COMMAND zhouzhu_core_tests __missing_core_group__)
 set_tests_properties(core_rejects_unknown_group PROPERTIES WILL_FAIL TRUE)
-
-# 进程内生成的命令行版（行星计划 P6e）：与游戏同一份代码，不要 Godot、不要 Python——逐字节对照、量速度、离线补包（见 tools/zhouzhu_gen.cpp）
-add_executable(zhouzhu_gen_cli tools/zhouzhu_gen.cpp)
-target_link_libraries(zhouzhu_gen_cli PRIVATE zhouzhu_gen)
-set_target_properties(zhouzhu_gen_cli PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF OUTPUT_NAME zhouzhu_gen)
-if(MSVC)
-    target_compile_options(zhouzhu_gen_cli PRIVATE /utf-8)
-endif()
 
 # 岛群体检：把开局那群（src/world/story_start.h）的全部码头与村落离线铺一遍（见 tools/site_survey.cpp）
 add_executable(zhouzhu_site_survey ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/site_survey.cpp)

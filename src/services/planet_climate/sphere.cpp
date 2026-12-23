@@ -8,7 +8,7 @@
 #include <thread>
 
 #define POCKETFFT_NO_MULTITHREADING   // 与 numpy/fft/_pocketfft_umath.cpp 同
-#include "services/gen_base/third_party/pocketfft/pocketfft_hdronly.h"
+#include "generator/third_party/pocketfft/pocketfft_hdronly.h"
 
 namespace zhouzhu::services::climate {
 using namespace zhouzhu::gen_base;
