@@ -234,6 +234,7 @@ void test_human_surface() {
     check(parse_gen_config(read_bytes(std::string(ZHOUZHU_SOURCE_DIR) + "/game/planet/seed42/config.tsv"), cfg, error),
             "读 config.tsv（" + error + "）");
     cfg.island.num["watershed.group_refinement"] = 0.0; // 单测快速验证纯自然 ①–④ 与无聚落岛群导出，不跑多年流域床面预热
+    cfg.sha1 += ":no-watershed"; // 区分原地改写后的配置，避免命中前面测试缓存的原始 watershed 配置
     const auto natural_ps = gen_core::planet_state(cfg, 42);
     check(!natural_ps->legacy_society && natural_ps->society.polity.states.empty() && natural_ps->society.polity.pop.empty(),
             "默认 planet_state(cfg, 42) 不生成任何政治诸邦与预设人口");

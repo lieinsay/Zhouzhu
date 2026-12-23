@@ -176,7 +176,15 @@ void BuildingSettlementService::bind_context(const zhouzhu::kernel::KernelContex
     ecology_connected_ = p_ctx.has_module(zhouzhu::kernel::MOD_ECOLOGY_RESOURCES);
     ecology_view_ = p_ctx.find_view(zhouzhu::kernel::MOD_ECOLOGY_RESOURCES, zhouzhu::kernel::CONTRACT_ECOLOGY_RESOURCE);
     climate_connected_ = p_ctx.has_module(zhouzhu::kernel::MOD_PLANET_CLIMATE);
-    climate_view_ = p_ctx.find_view(zhouzhu::kernel::MOD_PLANET_CLIMATE, zhouzhu::kernel::CONTRACT_CLIMATE_FORCING);
+    climate_view_ = p_ctx.view_as<zhouzhu::kernel::IClimateForcingView>(
+            zhouzhu::kernel::MOD_PLANET_CLIMATE, zhouzhu::kernel::CONTRACT_CLIMATE_FORCING);
+    if (climate_view_ == nullptr) {
+        climate_view_ = p_ctx.view_as<zhouzhu::kernel::IClimateForcingView>(
+                zhouzhu::kernel::CONTRACT_CLIMATE_FORCING);
+    }
+    if (climate_view_ != nullptr && climate_view_->day_seconds() > 0.0) {
+        day_seconds_ = climate_view_->day_seconds();
+    }
     sync_overlay_view();
 }
 
@@ -444,13 +452,76 @@ void BuildingSettlementService::runtime_step(double p_dt_s) {
     if (!std::isfinite(p_dt_s) || p_dt_s < 0.0) {
         return;
     }
-    sim_time_s_ += p_dt_s;
-    if (p_dt_s > 0.0) {
-        world_sim_.advance_to(world_sim_.current_time_s() + p_dt_s);
+
+    const bool use_climate = auto_climate_driving_ && (climate_view_ != nullptr) && (climate_view_->group_count() > 0);
+    if (!use_climate) {
+        sim_time_s_ += p_dt_s;
+        if (p_dt_s > 0.0) {
+            world_sim_.advance_to(world_sim_.current_time_s() + p_dt_s);
+        }
+        surface_.advance(p_dt_s, focus_windows_, day_seconds_);
+        for (auto &kv : economies_) {
+            kv.second.advance(p_dt_s, focus_windows_, weather_, surface_, buildings_);
+        }
+        sync_overlay_view();
+        return;
     }
-    surface_.advance(p_dt_s, focus_windows_, day_seconds_);
-    for (auto &kv : economies_) {
-        kv.second.advance(p_dt_s, focus_windows_, weather_, surface_, buildings_);
+
+    const double ds = (climate_view_->day_seconds() > 0.0) ? climate_view_->day_seconds() : day_seconds_;
+    day_seconds_ = ds;
+    const int64_t gnode = active_climate_group();
+
+    double elev_m = 0.0;
+    if (!grown_clusters_.empty() && std::isfinite(grown_clusters_.begin()->second.hub_y)) {
+        elev_m = grown_clusters_.begin()->second.hub_y;
+    } else {
+        zhouzhu::kernel::GroupClimateSummary gs;
+        if (climate_view_->query_group_summary(gnode, gs) && std::isfinite(gs.height_m)) {
+            elev_m = gs.height_m;
+        }
+    }
+
+    auto sample_at_sim_time = [&](double t_s) -> bool {
+        const double abs_day_f = static_cast<double>(start_calendar_day_) + t_s / ds;
+        const double day_floor = std::floor(abs_day_f);
+        const int32_t cal_day = static_cast<int32_t>(day_floor);
+        const double tod01 = std::clamp(abs_day_f - day_floor, 0.0, 1.0);
+        zhouzhu::kernel::DailyWeatherSample sample;
+        if (!climate_view_->sample_daily_weather(gnode, cal_day, tod01, elev_m, sample) || !sample.valid) {
+            return false;
+        }
+        weather_.is_raining = sample.is_raining;
+        weather_.ambient_temp_c = sample.temp_c;
+        return true;
+    };
+
+    if (p_dt_s == 0.0) {
+        sample_at_sim_time(sim_time_s_);
+        surface_.advance(0.0, focus_windows_, ds);
+        for (auto &kv : economies_) {
+            kv.second.advance(0.0, focus_windows_, weather_, surface_, buildings_);
+        }
+        sync_overlay_view();
+        return;
+    }
+
+    // 按自然日界切分推进，取每段中点采样 IClimateForcingView，保证整日快进或零点起步均不漏雨日
+    double remained = p_dt_s;
+    while (remained > 1e-9) {
+        const double cur_day_idx = std::floor(sim_time_s_ / ds);
+        const double next_boundary_s = (cur_day_idx + 1.0) * ds;
+        const double to_boundary = next_boundary_s - sim_time_s_;
+        const double seg_dt = (to_boundary > 1e-9) ? std::min(remained, to_boundary) : std::min(remained, ds);
+        const double mid_t = sim_time_s_ + 0.5 * seg_dt;
+
+        sample_at_sim_time(mid_t);
+        sim_time_s_ += seg_dt;
+        remained -= seg_dt;
+        world_sim_.advance_to(world_sim_.current_time_s() + seg_dt);
+        surface_.advance(seg_dt, focus_windows_, ds);
+        for (auto &kv : economies_) {
+            kv.second.advance(seg_dt, focus_windows_, weather_, surface_, buildings_);
+        }
     }
     sync_overlay_view();
 }

@@ -314,14 +314,44 @@ set(ZHOUZHU_CORE_SOURCES
     src/world/story_start.h
 )
 
-# 顶层世界服务总注册表、依赖图引擎与薄地形契约（纯 C++17，零 Godot 头文件）
+# 顶层世界服务总注册表、依赖图引擎与薄地形/气候契约（纯 C++17，零 Godot 头文件）
 set(ZHOUZHU_KERNEL_SOURCES
+    src/kernel/climate_forcing_view.h
     src/kernel/module_contract.h
     src/kernel/terrain_surface_view.cpp
     src/kernel/terrain_surface_view.h
     src/kernel/world_service_registry.cpp
     src/kernel/world_service_registry.h
 )
+
+# 独立吸收的纯 C++17 基础数值原语与行星气候服务（零 Godot、零 extern/skyisle-gen、零 ⑤–⑨ 政治逻辑）
+set(ZHOUZHU_SERVICE_CLIMATE_SOURCES
+    src/services/gen_base/config.cpp
+    src/services/gen_base/config.h
+    src/services/gen_base/flow.cpp
+    src/services/gen_base/flow.h
+    src/services/gen_base/grid.cpp
+    src/services/gen_base/grid.h
+    src/services/gen_base/json.h
+    src/services/gen_base/rng.cpp
+    src/services/gen_base/rng.h
+    src/services/planet_climate/config_tsv.cpp
+    src/services/planet_climate/config_tsv.h
+    src/services/planet_climate/graph.cpp
+    src/services/planet_climate/graph.h
+    src/services/planet_climate/local_climate.cpp
+    src/services/planet_climate/local_climate.h
+    src/services/planet_climate/planet_climate_service.cpp
+    src/services/planet_climate/planet_climate_service.h
+    src/services/planet_climate/planet_slice.cpp
+    src/services/planet_climate/planet_slice.h
+    src/services/planet_climate/planet_types.h
+    src/services/planet_climate/sphere.cpp
+    src/services/planet_climate/stage12.cpp
+    src/services/planet_climate/stage3.cpp
+    src/services/planet_climate/stage4.cpp
+)
+add_subdirectory(cmake/planet_climate)
 
 # 人类影响与聚落演化核心（独立分组以降低合回 main 冲突）
 set(ZHOUZHU_HUMAN_CORE_SOURCES
@@ -607,7 +637,7 @@ if(MSVC)
     # Debug 增量链接曾在 skyisle_core.lib 更新后沿用旧水面函数，DLL 与同次构建的测试程序结果不同。
     target_link_options(zhouzhu PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
 endif()
-target_link_libraries(zhouzhu PRIVATE godot-cpp zhouzhu_gen)
+target_link_libraries(zhouzhu PRIVATE godot-cpp zhouzhu_gen zhouzhu_planet_climate)
 
 # godot-cpp 算好的平台后缀，例如 .windows.template_debug.x86_64
 get_target_property(GODOTCPP_SUFFIX godot-cpp GODOTCPP_SUFFIX)
@@ -643,7 +673,7 @@ target_include_directories(zhouzhu_core_tests PRIVATE src)
 # 有的测试读仓库里的真资产（game/planet/seed42/…：开局那群与它的邻群的细版，见 src/world/story_start.h）
 target_compile_definitions(zhouzhu_core_tests PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 set_target_properties(zhouzhu_core_tests PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
-target_link_libraries(zhouzhu_core_tests PRIVATE zhouzhu_gen)
+target_link_libraries(zhouzhu_core_tests PRIVATE zhouzhu_gen zhouzhu_planet_climate)
 if(MSVC)
     target_compile_options(zhouzhu_core_tests PRIVATE /utf-8)
     target_link_options(zhouzhu_core_tests PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
@@ -674,7 +704,7 @@ add_test(NAME skyisle_core_selftest COMMAND skyisle_core_selftest)
 # 岛群体检：把开局那群（src/world/story_start.h）的全部码头与村落离线铺一遍（见 tools/site_survey.cpp）
 add_executable(zhouzhu_site_survey ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/site_survey.cpp)
 target_include_directories(zhouzhu_site_survey PRIVATE src)
-target_link_libraries(zhouzhu_site_survey PRIVATE skyisle_core zhouzhu_zlib)
+target_link_libraries(zhouzhu_site_survey PRIVATE skyisle_core zhouzhu_zlib zhouzhu_planet_climate)
 set_target_properties(zhouzhu_site_survey PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
 if(MSVC)
     target_compile_options(zhouzhu_site_survey PRIVATE /utf-8)
@@ -684,7 +714,7 @@ target_compile_definitions(zhouzhu_site_survey PRIVATE ZHOUZHU_SOURCE_DIR="${CMA
 # 建筑聚落服务独立网页解剖台与 CLI 巡检（纯 C++17 核心 + ws2_32，严禁链接 godot-cpp，绝不占用 zhouzhu.dll）
 add_executable(zhouzhu_settlement_lab ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/settlement_lab_main.cpp)
 target_include_directories(zhouzhu_settlement_lab PRIVATE src)
-target_link_libraries(zhouzhu_settlement_lab PRIVATE skyisle_core zhouzhu_zlib)
+target_link_libraries(zhouzhu_settlement_lab PRIVATE skyisle_core zhouzhu_zlib zhouzhu_planet_climate)
 if(WIN32)
     target_link_libraries(zhouzhu_settlement_lab PRIVATE ws2_32)
 endif()

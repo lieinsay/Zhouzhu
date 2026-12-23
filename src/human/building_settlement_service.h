@@ -15,6 +15,7 @@
 #include "human/genesis/world_event_queue.h"
 #include "human/shared/focus_window.h"
 #include "human/surface/human_surface.h"
+#include "kernel/climate_forcing_view.h"
 #include "kernel/module_contract.h"
 #include "kernel/terrain_surface_view.h"
 #include "sim/fold_observability.h"
@@ -128,7 +129,9 @@ public:
     bool has_water_borrow() const noexcept { return water_connected_; }
     bool has_ecology_borrow() const noexcept { return ecology_connected_; }
     bool has_climate_borrow() const noexcept { return climate_connected_; }
+    bool has_climate_view() const noexcept { return climate_view_ != nullptr; }
     const zhouzhu::kernel::ITerrainSurfaceView *terrain_view() const noexcept { return terrain_view_; }
+    const zhouzhu::kernel::IClimateForcingView *climate_view() const noexcept { return climate_view_; }
 
     // 统一高度尺子入口（选址/生长/地基网格/剖面/体检共用）
     SurfaceViewTerrainProbe make_terrain_probe(bool p_apply_grading = true) const;
@@ -142,6 +145,12 @@ public:
     const FocusWindows &focus_windows() const noexcept { return focus_windows_; }
     void set_weather(const economy::WeatherForcing &p_weather) noexcept { weather_ = p_weather; }
     const economy::WeatherForcing &weather() const noexcept { return weather_; }
+    void set_auto_climate_driving(bool p_enabled) noexcept { auto_climate_driving_ = p_enabled; }
+    bool auto_climate_driving() const noexcept { return auto_climate_driving_; }
+    void set_start_calendar_day(int32_t p_day) noexcept { start_calendar_day_ = p_day; }
+    int32_t start_calendar_day() const noexcept { return start_calendar_day_; }
+    void set_active_climate_group(int64_t p_group_node) noexcept { active_climate_group_ = p_group_node; }
+    int64_t active_climate_group() const noexcept { return active_climate_group_ >= 0 ? active_climate_group_ : config_.group_node; }
     uint32_t dispatch_food_ship_to(uint32_t p_settlement_id, double p_amount = 45.0);
     building::BuildingFlushReport edit_wall_or_door(const building::BuildingCommand &p_cmd);
     void fast_forward_days(double p_days);
@@ -181,10 +190,13 @@ private:
     const zhouzhu::kernel::ITerrainSurfaceView *terrain_view_ = nullptr;
     const void *water_view_ = nullptr;
     const void *ecology_view_ = nullptr;
-    const void *climate_view_ = nullptr;
+    const zhouzhu::kernel::IClimateForcingView *climate_view_ = nullptr;
     bool water_connected_ = false;
     bool ecology_connected_ = false;
     bool climate_connected_ = false;
+    bool auto_climate_driving_ = true;
+    int32_t start_calendar_day_ = 0;
+    int64_t active_climate_group_ = -1;
 
     SettlementGenesisConfig config_;
     surface::HumanSurface surface_;
