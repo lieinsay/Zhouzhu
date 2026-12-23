@@ -109,3 +109,7 @@ GroundColor landcover_color(int p_class);
 
 // 失败返回 false，r_error 说为什么
 bool parse_world_grid(const uint8_t *p_data, size_t p_size, WorldGrid &r_grid, std::string &r_error);
+
+// 纯自然模式内存净化：将历史只读包中已烘焙的 7（可耕地）/ 8（梯田）按同岛原生植被邻域还原为自然林草灌，不改磁盘原文件。
+void restore_natural_landcover(WorldGrid &r_grid);
+void restore_natural_lod_landcover(uint8_t *r_landcover, const uint8_t *p_land, const uint8_t *p_island, int p_rows, int p_cols);

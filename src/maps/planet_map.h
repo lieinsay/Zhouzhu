@@ -24,8 +24,9 @@ public:
     enum ColorMode {
         COLOR_CLASS,
         COLOR_CLIMATE,
-        COLOR_STATE,
+        COLOR_PRECIP,
         COLOR_COUNT,
+        COLOR_STATE = COLOR_PRECIP,
     };
 
 private:

@@ -72,7 +72,7 @@ constexpr bool CRLF = false;
 
 Json generator_json() {
     Json g = Json::obj();
-    g.set("root", "extern/skyisle-gen");
+    g.set("root", "zhouzhu");
     g.set("commit", generator_commit());
     g.set("dirty", false);
     g.set("backend", "游戏内");
@@ -110,12 +110,11 @@ gen_export::GroupMeta meta_of(const PlanetState &p_planet, int64_t p_node) {
     return m;
 }
 
-// 本群的 NodeInputs（③④ + ⑨ 的人口与邦都）：与 Python 前端 island/engine.inputs(full=True) 同值
-isl::NodeInputs inputs_of(const PlanetState &p_planet, int64_t p_node, bool p_polity) {
+// 本群纯自然 NodeInputs：清零预画耕地份额与旧人口，保留 100% 原生植被。
+isl::NodeInputs inputs_of(const PlanetState &p_planet, int64_t p_node) {
     isl::NodeInputs x = pln::node_inputs(p_planet.world.islands, p_planet.world.climate, p_node, p_planet.seed, p_planet.config.planet);
-    if (p_polity) {
-        pln::apply_polity(p_planet.society.polity, p_node, p_planet.config.planet, x);
-    }
+    x.arable_frac = 0.0;
+    x.pop = 0.0;
     return x;
 }
 
@@ -153,10 +152,11 @@ static isl::GeneratedGroup generate_group_impl(const PlanetState &p_planet, int6
         gen_export::WeatherEntry *r_weather, const std::vector<double> &p_resolutions, isl::GenerationOptions options = {}) {
     const GenConfig &cfg = p_planet.config;
     options.threads = cfg.threads();
+    options.steps = std::min(options.steps, 4); // 纯自然生成：止步于第 4 步（无旧聚落步骤 5）
     if (r_lods) {
         options.lod_resolutions_m = group_lod_resolutions(p_resolutions);
     }
-    const isl::NodeInputs x = inputs_of(p_planet, p_node, true);
+    const isl::NodeInputs x = inputs_of(p_planet, p_node);
     isl::GeneratedGroup result = isl::generate(x, p_planet.view, cfg.island, options);
     if (r_lods) {
         *r_lods = encode_group_lods(p_node, result.group, result.lods);
@@ -184,7 +184,7 @@ isl::Group generate_group(const PlanetState &p_planet, int64_t p_node, std::vect
 // 粗版：同 lod.build_lod（cpp 后端）——原生分辨率的地形 + 水系 → 四季、逐日曲线、一年的逐日天气（岸缘取水系之后主岛的 rim_m）→ 块降采样
 void lod_only(const PlanetState &p_planet, int64_t p_node, gen_export::LodEntry &r_lod, gen_export::WeatherEntry &r_weather, double p_lod_res_m) {
     const GenConfig &cfg = p_planet.config;
-    const isl::NodeInputs x = inputs_of(p_planet, p_node, false);
+    const isl::NodeInputs x = inputs_of(p_planet, p_node);
     isl::Group g = isl::build_terrain(x, p_planet.view, cfg.island, 0.0, cfg.threads());
     isl::finalize_islands(g);
     isl::build_hydro(g, p_planet.view, cfg.island, cfg.threads());
@@ -308,9 +308,7 @@ std::shared_ptr<const PlanetState> planet_state(const GenConfig &p_config, uint6
     ps->config = p_config;
     ps->seed = p_seed;
     ps->run = "seed" + std::to_string(p_seed);
-    const int threads = p_config.threads();
     ps->world = pln::run(p_config.planet, p_seed);
-    ps->society = pln::run_society(p_config.planet, p_seed, ps->world, 9, /*skip_diffusion=*/true, threads);
     ps->view = pln::planet_view(ps->world.planet, ps->world.islands, ps->world.climate, p_config.planet);
     ps->seconds = now_s() - t0;
     std::lock_guard<std::mutex> lock(g_cache_mutex);
@@ -346,7 +344,7 @@ void clear_planet_states() {
 static isl::Group group_weather_source(const GenConfig &cfg, uint64_t seed, int node, double rim_m) {
     const auto planet = planet_state(cfg,seed);
     isl::Group group;
-    group.inp = inputs_of(*planet,node,false);
+    group.inp = inputs_of(*planet,node);
     group.clim = isl::build_climate(group.inp,planet->view,cfg.island);
     group.daily = isl::daily_curves(group.clim,group.inp);
     group.wparams = isl::season_params(group.clim,cfg.island);
@@ -572,7 +570,7 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
             auto config = cfg.island;
             config.num["surface.alluvial_banks"] = 1.;
             config.num["surface.subsurface_network"] = 1.;
-            result.group = isl::generate_body_group(inputs_of(p_planet,p_node,true),p_planet.view,config,cfg.threads(),
+            result.group = isl::generate_body_group(inputs_of(p_planet,p_node),p_planet.view,config,cfg.threads(),
                 [&](const isl::IslandBody3D &body, const isl::LocalWaterForcing &weather, const isl::Group &source) {
                     island_count = source.islands.size();
                     island_index = meta.watershed_islands.size();
@@ -590,6 +588,13 @@ bool make_group(const PlanetState &p_planet, int64_t p_node, const std::string &
                          std::string(reinterpret_cast<const char *>(bytes.data()),bytes.size()));
                 });
             wx = gen_export::weather_entry(p_node,result.group,meta);
+            result.group.has_settle = false;
+            result.group.settle = skyisle::Json();
+            for (size_t k = 0; k < result.group.landcover.size(); ++k) {
+                if (result.group.landcover.v[k] == 7 || result.group.landcover.v[k] == 8) {
+                    result.group.landcover.v[k] = 4;
+                }
+            }
         } else {
             result = generate_group_impl(p_planet, p_node, want_lod && !detailed ? &lods : nullptr, want_lod ? &wx : nullptr, p_lod_resolutions, std::move(options));
         }
@@ -747,25 +752,26 @@ bool make_lod(const PlanetState &p_planet, int64_t p_node, const std::string &p_
 // ---------------------------------------------------------------- 新建世界
 
 int64_t pick_spawn(const PlanetState &p_planet, std::string &r_reason) {
-    const pln::Polity &P = p_planet.society.polity;
-    for (int64_t s : P.open_a) {
-        if (s >= 0 && s < int64_t(P.states.size()) && P.states[size_t(s)].capital >= 0) {
-            r_reason = "开局候选 A（边陲小邦）邦" + std::string(s < 10 ? "00" : (s < 100 ? "0" : "")) + std::to_string(s) + " 的都城";
-            return P.states[size_t(s)].capital;
-        }
-    }
-    // np.where(cls == 1, pop（float32）, −1).argmax()
+    // 纯自然选点：在气候温润、有水系的中疏岛群（cls == 1）中按可生长平原与陆地规模挑选自然宜居岛群
     const pln::Islands &I = p_planet.world.islands;
+    const pln::Climate &C = p_planet.world.climate;
     int64_t best = 0;
-    float best_v = 0.0f;
+    double best_score = -1.0;
     for (size_t k = 0; k < I.n(); k++) {
-        const float v = I.cls[k] == 1 ? float(P.pop[k]) : -1.0f;
-        if (k == 0 || v > best_v) {
-            best_v = v;
+        if (I.cls[k] != 1) {
+            continue;
+        }
+        const double arable_eff = !C.i_arable_frac_eff.empty() ? C.i_arable_frac_eff[k] : I.arable_frac[k];
+        const double temp_c = !C.i_temp.empty() ? C.i_temp[k] : 15.0;
+        const double temp_fit = std::max(0.1, 1.0 - std::abs(temp_c - 15.0) / 22.0);
+        const double river_bonus = (!C.i_has_river.empty() && C.i_has_river[k]) ? 1.25 : 0.75;
+        const double score = I.area[k] * std::max(0.02, arable_eff) * temp_fit * river_bonus;
+        if (score > best_score) {
+            best_score = score;
             best = int64_t(k);
         }
     }
-    r_reason = "人口最多的中疏群";
+    r_reason = "自然温润宜居中疏岛群";
     return best;
 }
 
@@ -777,7 +783,7 @@ bool make_world(const GenConfig &p_config, uint64_t p_seed, const std::string &p
     fs::create_directories(world, ec);
     try {
         if (p_status) {
-            p_status->progress("planet", 0.02, "种子 " + std::to_string(p_seed) + "：行星层 ①–⑨（地形、风、岛群分布、气候、航路、文明、政治）");
+            p_status->progress("planet", 0.02, "种子 " + std::to_string(p_seed) + "：行星自然层 ①–④（板块、风带、岛群分布、全球气候）");
         }
         const std::shared_ptr<const PlanetState> ps = planet_state(p_config, p_seed);
         r_result.seconds.push_back({ "planet", now_s() - t0 });
@@ -789,7 +795,7 @@ bool make_world(const GenConfig &p_config, uint64_t p_seed, const std::string &p
         fs::create_directories(planet, ec);
         const std::string source = ps->run + " " + generator_commit();
         if (!write_file((planet / "config.tsv").u8string(), p_config.text, r_error) ||
-                !write_file((planet / "planet.bin").u8string(), gen_export::planet_bin(ps->world, ps->society, p_seed, source), r_error) ||
+                !write_file((planet / "planet.bin").u8string(), gen_export::planet_bin(ps->world, p_seed, source), r_error) ||
                 !write_file((planet / "lods.bin").u8string(), gen_export::lods_bin({}), r_error) ||
                 !write_file((planet / "weather.bin").u8string(), gen_export::weather_bin({}, precip_formula(p_config), source), r_error)) {
             return false;

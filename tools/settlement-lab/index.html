@@ -1,0 +1,1107 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>州渚 · 建筑聚落服务独立解剖台 (zhouzhu_settlement_lab)</title>
+<style>
+  :root {
+    --bg: #0f1419;
+    --panel: #161d25;
+    --panel-2: #1c2530;
+    --border: #2a3644;
+    --text: #e3ecf5;
+    --muted: #8ea1b5;
+    --ok: #2ecc71;
+    --warn: #f1c40f;
+    --bad: #e74c3c;
+    --accent: #38bdf8;
+    --earth: #6b8e5e;
+    --wood: #c08448;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+    font-size: 12px; overflow: hidden;
+  }
+  .app {
+    display: grid;
+    grid-template-rows: 48px 1fr;
+    height: 100vh; width: 100vw;
+  }
+  .topbar {
+    display: flex; align-items: center; gap: 8px; padding: 0 12px;
+    background: var(--panel); border-bottom: 1px solid var(--border);
+    overflow-x: auto; white-space: nowrap;
+  }
+  .brand { font-weight: 700; font-size: 13px; color: var(--accent); margin-right: 4px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 8px; border-radius: 999px; font-weight: 600; font-size: 11px;
+    background: var(--panel-2); border: 1px solid var(--border);
+  }
+  .badge.ok { color: var(--ok); border-color: rgba(46,204,113,.45); background: rgba(46,204,113,.1); }
+  .badge.bad { color: var(--bad); border-color: rgba(231,76,60,.55); background: rgba(231,76,60,.15); }
+  .badge.info { color: var(--accent); border-color: rgba(56,189,248,.4); }
+  select, button, input[type="number"] {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 4px;
+    padding: 4px 7px; font-size: 11px; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button.active { background: rgba(56,189,248,.18); border-color: var(--accent); color: #fff; }
+  button.primary { background: #1d4e6b; border-color: var(--accent); }
+  .sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; }
+  .main {
+    display: grid;
+    grid-template-columns: 1fr 330px;
+    height: 100%; min-height: 0;
+  }
+  .left-grid {
+    display: grid;
+    grid-template-rows: 1fr 220px;
+    min-width: 0; min-height: 0;
+  }
+  .views-top {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr 1fr;
+    gap: 6px; padding: 6px;
+    min-width: 0; min-height: 0;
+  }
+  .profile-wrap { padding: 0 6px 6px 6px; min-width: 0; min-height: 0; display: flex; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; flex: 1;
+  }
+  .card-hdr {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 5px 8px; background: var(--panel-2); border-bottom: 1px solid var(--border);
+    font-weight: 600; font-size: 11px; flex-wrap: wrap;
+  }
+  .card-body { position: relative; flex: 1; min-height: 0; min-width: 0; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+  .sidebar {
+    border-left: 1px solid var(--border); background: var(--panel);
+    overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .sec {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 7px;
+  }
+  .sec h3 {
+    margin: 0 0 6px 0; font-size: 11px; color: var(--accent);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .kv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; font-size: 11px; }
+  .kv-grid .k { color: var(--muted); }
+  .kv-grid .v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+  th, td {
+    padding: 3px 4px; border-bottom: 1px solid rgba(42,54,68,.7);
+    text-align: left; font-variant-numeric: tabular-nums;
+  }
+  th { color: var(--muted); font-weight: 600; }
+  tr.sel { background: rgba(56,189,248,.14); }
+  tr.clickable { cursor: pointer; }
+  tr.clickable:hover { background: rgba(255,255,255,.04); }
+  .pill {
+    display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 10px; font-weight: 600;
+  }
+  .p-Unfolded { background: rgba(46,204,113,.2); color: #5ef29b; }
+  .p-Periodic { background: rgba(56,189,248,.2); color: #7dd3fc; }
+  .p-Steady   { background: rgba(241,196,15,.18); color: #f7dc6f; }
+  .p-Dormant  { background: rgba(142,161,181,.18); color: #a7b6c7; }
+  .toolbar-sm { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+  .toast {
+    position: fixed; left: 12px; bottom: 12px; padding: 6px 10px;
+    background: rgba(22,29,37,.95); border: 1px solid var(--accent); border-radius: 5px;
+    color: var(--text); font-size: 11px; pointer-events: none; opacity: 0; transition: opacity .2s;
+  }
+  .toast.show { opacity: 1; }
+  pre.mermaid-src {
+    margin: 6px 0 0 0; padding: 6px; background: #0d1217; border: 1px solid var(--border);
+    border-radius: 4px; font-size: 10px; overflow-x: auto; color: #9ec0df; white-space: pre;
+  }
+  .tip {
+    position: absolute; pointer-events: none; background: rgba(15,20,25,.92);
+    border: 1px solid var(--border); border-radius: 4px; padding: 4px 6px;
+    font-size: 10.5px; white-space: pre; display: none; z-index: 5;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <span class="brand">州渚 · 聚落解剖台</span>
+    <span id="badgeFloat" class="badge ok">悬空: 0</span>
+    <span id="badgeBury" class="badge ok">埋土: 0</span>
+    <span id="badgeDoor" class="badge ok">门户: OK</span>
+    <span id="badgeTime" class="badge info">第 0.0 天</span>
+    <div class="sep"></div>
+    <select id="selTerrain" title="切换地形底片">
+      <option value="pack_6068">#6068 真实岛群</option>
+      <option value="slope_15">15° 人造斜坡</option>
+      <option value="slope_25">25° 人造陡坡</option>
+      <option value="v_valley">V 字河谷浅溪</option>
+    </select>
+    <select id="selRecipe" title="切换创世配方"></select>
+    <div class="sep"></div>
+    <button onclick="doAction({action:'step_1h'})">+1h</button>
+    <button onclick="doAction({action:'step_1d'})">+1d</button>
+    <button onclick="doAction({action:'step_30d'})">+30d</button>
+    <button id="btnRain" onclick="toggleRain()">降雨: 关</button>
+    <button onclick="doAction({action:'dispatch_trade', amount:45})">派运粮船(+45)</button>
+    <button class="primary" onclick="runShadowCheck()">影子双轨对拍</button>
+    <button onclick="refreshAll()">刷新</button>
+  </div>
+
+  <div class="main">
+    <div class="left-grid">
+      <div class="views-top">
+        <!-- ① 全岛/试块 2D 选址与折叠状态图 -->
+        <div class="card">
+          <div class="card-hdr">
+            <span>① 选址 / 折叠状态图</span>
+            <div class="toolbar-sm">
+              <button id="mSelect" class="active" onclick="setMapMode('focus')">焦点/选址</button>
+              <button id="mSpawn" onclick="setMapMode('spawn')">试长村子</button>
+              <button id="mCut" onclick="setMapMode('cut')">画剖面A-B</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <canvas id="cvMap"></canvas>
+            <div id="tipMap" class="tip"></div>
+          </div>
+        </div>
+
+        <!-- ② 局部 3D 自由旋转缩放视图 -->
+        <div class="card">
+          <div class="card-hdr">
+            <span>② 局部 3D (160m×160m)</span>
+            <div class="toolbar-sm">
+              <button id="btnRoof" onclick="toggle3D('hideRoof')">掀屋顶</button>
+              <button id="btnWire" onclick="toggle3D('wireframe')">线框</button>
+              <button id="btnGround" class="active" onclick="toggle3D('highlightGrounding')">高亮接地</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <canvas id="cv3d"></canvas>
+          </div>
+        </div>
+
+        <!-- ③ 2D 掀顶户型与门户图 -->
+        <div class="card">
+          <div class="card-hdr">
+            <span>③ 2D 掀顶户型</span>
+            <div class="toolbar-sm">
+              <select id="selWallOp" title="点击墙边执行操作">
+                <option value="breach_wall">点墙: 砸破墙</option>
+                <option value="lock_door">点门: 硬锁死</option>
+                <option value="unlock_door">点门: 解锁</option>
+                <option value="build_wall">点边: 砌墙</option>
+                <option value="remove_wall">点边: 拆墙</option>
+              </select>
+            </div>
+          </div>
+          <div class="card-body">
+            <canvas id="cvPlan"></canvas>
+            <div id="tipPlan" class="tip"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ④ 底部 A-B 横纵接地剖面尺 -->
+      <div class="profile-wrap">
+        <div class="card">
+          <div class="card-hdr">
+            <span id="profTitle">④ A—B 横纵接地剖面尺（绿=自然地面，橙虚=改地，棕/灰=木桩/台基扎入土下15cm）</span>
+            <div class="toolbar-sm">
+              <button onclick="resetProfileToRecommended()">对齐首户坡向</button>
+            </div>
+          </div>
+          <div class="card-body">
+            <canvas id="cvProfile"></canvas>
+            <div id="tipProf" class="tip"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右侧监控与控制面板 -->
+    <div class="sidebar">
+      <div class="sec">
+        <h3>接地体检账单 <span id="auditBadge" class="pill p-Unfolded">PASS</span></h3>
+        <div class="kv-grid" id="auditStats"></div>
+      </div>
+
+      <div class="sec">
+        <h3>
+          <span>总服务依赖图 (WorldServiceRegistry)</span>
+          <button onclick="toggleMermaid()" style="padding:1px 5px;font-size:10px">Mermaid</button>
+        </h3>
+        <svg id="depSvg" viewBox="0 0 300 175" style="width:100%;height:175px;background:#0e141a;border-radius:4px;border:1px solid #24303d"></svg>
+        <pre id="mermaidSrc" class="mermaid-src" style="display:none"></pre>
+      </div>
+
+      <div class="sec">
+        <h3>聚落列表与折叠态 <span id="foldSummaryTxt" style="color:var(--muted);font-weight:400"></span></h3>
+        <div class="toolbar-sm" style="margin-bottom:5px">
+          <label style="color:var(--muted)">试长户数</label>
+          <input id="inpHH" type="number" min="1" max="8" value="4" style="width:44px" />
+          <select id="selPolicy">
+            <option value="0">全吊脚(0土方)</option>
+            <option value="1" selected>自适应台基</option>
+          </select>
+          <select id="selTier">
+            <option value="0">0级无路</option>
+            <option value="1" selected>1级土径</option>
+            <option value="2">2级街巷</option>
+            <option value="3">3级栈桥</option>
+          </select>
+        </div>
+        <table>
+          <thead><tr><th>ID</th><th>户/人</th><th>折叠态</th><th>粮/木/矿</th><th>门</th></tr></thead>
+          <tbody id="tblSettlements"></tbody>
+        </table>
+      </div>
+
+      <div class="sec">
+        <h3>影子双轨对拍</h3>
+        <div id="shadowBox" style="font-size:11px;color:var(--muted)">点击顶部「影子双轨对拍」运行展开 vs 折叠守恒检查。</div>
+      </div>
+
+      <div class="sec">
+        <h3>设施库存与护盾账单 <span id="debrisTxt" style="color:var(--warn);font-weight:400"></span></h3>
+        <table>
+          <thead><tr><th>#</th><th>设施</th><th>存/容</th><th>雨盾</th><th>态</th></tr></thead>
+          <tbody id="tblFacilities"></tbody>
+        </table>
+      </div>
+
+      <div class="sec">
+        <h3>跨岛脉冲航线</h3>
+        <div id="flightsBox" style="font-size:11px;color:var(--muted)">当前无在途航班。</div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+const S = {
+  state: null,
+  scene: null,
+  profile: null,
+  mapMode: 'focus', // focus | spawn | cut
+  profLine: null,   // {x0,z0,x1,z1}
+  dragCut: null,
+  dragFocus: false,
+  view3d: { yaw: 0.65, pitch: 0.42, dist: 58, hideRoof: false, wireframe: false, highlightGrounding: true },
+  drag3d: null,
+  planWallHits: [],
+};
+
+const qs = id => document.getElementById(id);
+let toastTimer = null;
+function toast(msg) {
+  if (!msg) return;
+  const el = qs('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function fitCanvas(cv) {
+  const r = cv.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(10, Math.floor(r.width * dpr));
+  const h = Math.max(10, Math.floor(r.height * dpr));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  return { ctx: cv.getContext('2d'), w, h, dpr };
+}
+
+async function apiGet(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+async function apiPost(url, obj) {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(obj),
+  });
+  const txt = await r.text();
+  let j = null;
+  try { j = JSON.parse(txt); } catch { j = { ok: false, error: txt }; }
+  if (!r.ok || j.ok === false) throw new Error(j.error || txt);
+  return j;
+}
+
+async function refreshAll(resetCut = false) {
+  try {
+    S.state = await apiGet('/api/state');
+    applyStateUI();
+    await loadScene(resetCut);
+  } catch (e) { toast('请求失败: ' + e.message); }
+}
+
+async function loadScene(resetCut = false) {
+  const sid = S.state ? S.state.selected_settlement_id : 0;
+  S.scene = await apiGet('/api/local_scene?settlement_id=' + sid);
+  if (resetCut || !S.profLine) {
+    S.profLine = Object.assign({}, S.scene.recommended_profile);
+  }
+  await loadProfile();
+  drawAll();
+}
+
+async function loadProfile() {
+  if (!S.profLine) return;
+  const p = S.profLine;
+  S.profile = await apiGet(`/api/profile?x0=${p.x0.toFixed(2)}&z0=${p.z0.toFixed(2)}&x1=${p.x1.toFixed(2)}&z1=${p.z1.toFixed(2)}&samples=160`);
+  drawProfile();
+}
+
+async function doConfig(body, resetCut = true) {
+  try {
+    S.state = await apiPost('/api/config', body);
+    applyStateUI();
+    toast(S.state.last_message);
+    await loadScene(resetCut);
+  } catch (e) { toast('配置失败: ' + e.message); }
+}
+
+async function doAction(body) {
+  try {
+    S.state = await apiPost('/api/action', body);
+    applyStateUI();
+    toast(S.state.last_message);
+    await loadScene(false);
+  } catch (e) { toast('操作失败: ' + e.message); }
+}
+
+async function runShadowCheck() {
+  try {
+    const res = await apiPost('/api/action', { action: 'shadow_check', duration_s: 2000, is_raining: !!(S.state && S.state.is_raining) });
+    if (S.state) S.state.last_shadow_check = res.shadow;
+    renderShadow();
+    toast(res.message);
+  } catch (e) { toast('对拍失败: ' + e.message); }
+}
+
+function toggleRain() {
+  if (!S.state) return;
+  doAction({ action: 'set_weather', is_raining: !S.state.is_raining });
+}
+function resetProfileToRecommended() {
+  if (S.scene && S.scene.recommended_profile) {
+    S.profLine = Object.assign({}, S.scene.recommended_profile);
+    loadProfile().then(() => drawMap());
+  }
+}
+function setMapMode(m) {
+  S.mapMode = m;
+  qs('mSelect').classList.toggle('active', m === 'focus');
+  qs('mSpawn').classList.toggle('active', m === 'spawn');
+  qs('mCut').classList.toggle('active', m === 'cut');
+}
+function toggle3D(k) {
+  S.view3d[k] = !S.view3d[k];
+  qs('btnRoof').classList.toggle('active', S.view3d.hideRoof);
+  qs('btnWire').classList.toggle('active', S.view3d.wireframe);
+  qs('btnGround').classList.toggle('active', S.view3d.highlightGrounding);
+  draw3D();
+}
+function toggleMermaid() {
+  const el = qs('mermaidSrc');
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+}
+
+function applyStateUI() {
+  const st = S.state;
+  if (!st) return;
+  const g = st.grounding_audit;
+  const bf = qs('badgeFloat'), bb = qs('badgeBury'), bd = qs('badgeDoor');
+  bf.textContent = `悬空: ${g.floating_support_count}`;
+  bf.className = 'badge ' + (g.floating_support_count === 0 ? 'ok' : 'bad');
+  bb.textContent = `埋土: ${g.buried_floor_count}`;
+  bb.className = 'badge ' + (g.buried_floor_count === 0 ? 'ok' : 'bad');
+  bd.textContent = `门户: ${st.door_audit.ok ? 'OK' : (st.door_audit.unreachable + '断')}`;
+  bd.className = 'badge ' + (st.door_audit.ok ? 'ok' : 'bad');
+  qs('badgeTime').textContent = `第 ${st.sim_days.toFixed(1)} 天`;
+  qs('btnRain').textContent = `降雨: ${st.is_raining ? '开' : '关'}`;
+  qs('btnRain').classList.toggle('active', st.is_raining);
+  qs('selTerrain').value = st.terrain_mode;
+
+  const selR = qs('selRecipe');
+  if (selR.options.length !== st.recipes.length) {
+    selR.innerHTML = st.recipes.map(r => `<option value="${r.id}">${r.name}</option>`).join('');
+  }
+  selR.value = st.recipe_id;
+
+  const ab = qs('auditBadge');
+  ab.textContent = g.ok ? 'PASS' : 'FAIL';
+  ab.className = 'pill ' + (g.ok ? 'p-Unfolded' : '');
+  if (!g.ok) { ab.style.background = 'rgba(231,76,60,.25)'; ab.style.color = '#ff8a80'; }
+  else { ab.style.background = ''; ab.style.color = ''; }
+
+  qs('auditStats').innerHTML = [
+    ['首层检查格数', g.checked_cells],
+    ['支撑点检查数', g.checked_supports],
+    ['悬空支撑数', g.floating_support_count],
+    ['埋土首层格数', g.buried_floor_count],
+    ['最大扎土深度', g.max_embed_depth_m.toFixed(3) + ' m'],
+    ['最长吊脚桩长', g.max_pillar_length_m.toFixed(3) + ' m'],
+    ['最小地板净空', g.min_floor_clearance_m === null ? '-' : (g.min_floor_clearance_m.toFixed(3) + ' m')],
+    ['地形采样缺失', g.missing_terrain_samples],
+  ].map(([k, v]) => `<div class="k">${k}</div><div class="v">${v}</div>`).join('');
+
+  renderDepGraph(st.registry);
+  qs('mermaidSrc').textContent = st.registry.mermaid;
+
+  const fs = st.fold_summary;
+  qs('foldSummaryTxt').textContent = `U:${fs.unfolded} P:${fs.periodic} S:${fs.steady} D:${fs.dormant}`;
+  qs('tblSettlements').innerHTML = st.settlements.map(s => `
+    <tr class="clickable ${s.id === st.selected_settlement_id ? 'sel' : ''}" onclick="doConfig({select_settlement_id:${s.id}}, true)">
+      <td>#${s.id}</td>
+      <td>${s.households}/${s.population}</td>
+      <td><span class="pill p-${s.fold_state}">${s.fold_state}</span></td>
+      <td>${Math.round(s.food)}/${Math.round(s.timber)}/${Math.round(s.ore)}</td>
+      <td style="color:${s.doors_ok===s.compounds?'var(--ok)':'var(--bad)'}">${s.doors_ok}/${s.compounds}</td>
+    </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">当前无聚落（荒野或点击试长）</td></tr>';
+
+  qs('debrisTxt').textContent = st.debris_piles.length ? `废墟堆:${st.debris_piles.length}` : '';
+  qs('tblFacilities').innerHTML = st.facilities.slice(0, 40).map(f => `
+    <tr>
+      <td>${f.id}</td>
+      <td title="room=${f.room_id} ${f.wait_reason}">${f.kind}</td>
+      <td>${Math.round(f.total_stock)}/${Math.round(f.capacity)}</td>
+      <td style="color:${f.rain_shield>=0.8?'var(--ok)':'var(--warn)'}">${Math.round(f.rain_shield*100)}%</td>
+      <td><span class="pill p-${f.fold_state}">${f.fold_state[0]}</span></td>
+    </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">无设施</td></tr>';
+
+  qs('flightsBox').innerHTML = st.flights.length
+    ? st.flights.map(fl => `#${fl.id}: ${fl.from} → ${fl.to} · ${fl.cargo} ×${fl.amount.toFixed(1)} (ETA ${fl.eta_s}s)`).join('<br/>')
+    : '当前无在途航班。';
+  renderShadow();
+}
+
+function renderShadow() {
+  const sh = S.state && S.state.last_shadow_check;
+  const el = qs('shadowBox');
+  if (!sh) return;
+  el.innerHTML = `<div style="color:${sh.ok?'var(--ok)':'var(--bad)'};font-weight:600;margin-bottom:3px">${sh.ok?'PASS':'FAIL'} · ${sh.note}</div>
+    <div>循环: 展开 ${sh.fine_cycles} / 折叠 ${sh.fold_cycles} · 铁锭 ${sh.fine_ingot.toFixed(3)} / ${sh.fold_ingot.toFixed(3)}</div>
+    <div>干粮: ${sh.fine_dry_grain.toFixed(3)} · 霉粮: ${sh.fine_spoil.toFixed(3)} · 最大残差: ${sh.max_residual.toExponential(2)}</div>`;
+}
+
+function renderDepGraph(reg) {
+  const svg = qs('depSvg');
+  if (!reg || !reg.graph) return;
+  const pos = {
+    world_kernel: [150, 22],
+    planet_climate: [54, 72],
+    terrain_geology: [150, 72],
+    water_hydrology: [246, 72],
+    ecology_resources: [82, 138],
+    building_settlement: [218, 138],
+  };
+  const present = new Set(reg.graph.modules.map(m => m.module_id));
+  const names = {
+    planet_climate: '气候服务',
+    terrain_geology: '地形底片',
+    water_hydrology: '水系服务',
+    ecology_resources: '生态矿脉',
+    building_settlement: '建筑聚落',
+  };
+  let html = `<defs>
+    <marker id="arrHard" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#2ecc71"/></marker>
+    <marker id="arrOpt" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#38bdf8"/></marker>
+    <marker id="arrOff" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#526477"/></marker>
+  </defs>`;
+  for (const e of reg.graph.edges) {
+    const a = pos[e.from], b = pos[e.to];
+    if (!a || !b) continue;
+    const col = e.required ? '#2ecc71' : (e.connected ? '#38bdf8' : '#526477');
+    const dash = e.required ? '' : 'stroke-dasharray="4 3"';
+    const mk = e.required ? 'arrHard' : (e.connected ? 'arrOpt' : 'arrOff');
+    html += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="${col}" stroke-width="${e.required?2:1.2}" ${dash} marker-end="url(#${mk})" opacity="0.9"/>`;
+  }
+  const drawNode = (id, label, x, y, on) => {
+    const fill = on ? '#1a2f40' : '#12181f';
+    const stroke = on ? (id==='building_settlement'?'#2ecc71':'#38bdf8') : '#3a4856';
+    const txt = on ? '#e3ecf5' : '#6c7e90';
+    return `<g>
+      <rect x="${x-38}" y="${y-13}" width="76" height="26" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="1.3"/>
+      <text x="${x}" y="${y+3}" text-anchor="middle" fill="${txt}" font-size="9.5" font-weight="600">${label}</text>
+    </g>`;
+  };
+  html += `<g><rect x="92" y="8" width="116" height="22" rx="4" fill="#18222d" stroke="#5b7a98"/>
+    <text x="150" y="22" text-anchor="middle" fill="#a8c7e4" font-size="9">WorldServiceRegistry</text></g>`;
+  for (const [id, label] of Object.entries(names)) {
+    const p = pos[id];
+    html += drawNode(id, label, p[0], p[1], present.has(id));
+  }
+  svg.innerHTML = html;
+}
+
+function drawAll() {
+  drawMap();
+  draw3D();
+  drawPlan();
+  drawProfile();
+}
+
+// ---------------- ① 全岛/试块 2D 选址与折叠图 ----------------
+function mapWorldToPx(wx, wz, w, h) {
+  const b = S.state.bounds;
+  const pad = 16;
+  const sx = (w - pad * 2) / Math.max(1, b.max_x - b.min_x);
+  const sz = (h - pad * 2) / Math.max(1, b.max_z - b.min_z);
+  const sc = Math.min(sx, sz);
+  const ox = (w - (b.max_x - b.min_x) * sc) * 0.5;
+  const oz = (h - (b.max_z - b.min_z) * sc) * 0.5;
+  return { x: ox + (wx - b.min_x) * sc, y: oz + (wz - b.min_z) * sc, sc };
+}
+function mapPxToWorld(px, py, w, h) {
+  const b = S.state.bounds;
+  const pad = 16;
+  const sc = Math.min((w - pad * 2) / Math.max(1, b.max_x - b.min_x), (h - pad * 2) / Math.max(1, b.max_z - b.min_z));
+  const ox = (w - (b.max_x - b.min_x) * sc) * 0.5;
+  const oz = (h - (b.max_z - b.min_z) * sc) * 0.5;
+  return { wx: b.min_x + (px - ox) / sc, wz: b.min_z + (py - oz) / sc };
+}
+
+function drawMap() {
+  if (!S.state) return;
+  const cv = qs('cvMap');
+  const { ctx, w, h, dpr } = fitCanvas(cv);
+  ctx.fillStyle = '#0c1218';
+  ctx.fillRect(0, 0, w, h);
+
+  const hm = S.state.heightmap_preview;
+  const b = S.state.bounds;
+  const cw = (b.max_x - b.min_x) / hm.n;
+  const cz = (b.max_z - b.min_z) / hm.n;
+  const dy = Math.max(1, hm.max_y - hm.min_y);
+  for (let iz = 0; iz < hm.n; iz++) {
+    for (let ix = 0; ix < hm.n; ix++) {
+      const idx = iz * hm.n + ix;
+      const fl = hm.flags[idx];
+      if (fl === 0) continue;
+      const p0 = mapWorldToPx(b.min_x + ix * cw, b.min_z + iz * cz, w, h);
+      const p1 = mapWorldToPx(b.min_x + (ix + 1) * cw, b.min_z + (iz + 1) * cz, w, h);
+      if (fl === 2) {
+        ctx.fillStyle = '#1f5a7a';
+      } else {
+        const t = Math.max(0, Math.min(1, (hm.heights[idx] - hm.min_y) / dy));
+        const r = Math.round(32 + 78 * t);
+        const g = Math.round(62 + 86 * t);
+        const bl = Math.round(44 + 46 * t);
+        ctx.fillStyle = `rgb(${r},${g},${bl})`;
+      }
+      ctx.fillRect(p0.x, p0.y, Math.max(1, p1.x - p0.x + 0.6), Math.max(1, p1.y - p0.y + 0.6));
+    }
+  }
+
+  // 候选落点打分
+  for (const c of S.state.candidates) {
+    const p = mapWorldToPx(c.x, c.z, w, h);
+    ctx.fillStyle = `rgba(255,215,90,${0.12 + 0.45 * Math.max(0, Math.min(1, c.suit))})`;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 2 * dpr, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // FocusWindow 圈
+  const fw = S.state.focus_window;
+  const fp = mapWorldToPx(fw.x, fw.z, w, h);
+  ctx.strokeStyle = fw.grounded ? 'rgba(56,189,248,.85)' : 'rgba(241,196,15,.7)';
+  ctx.lineWidth = 1.5 * dpr;
+  ctx.setLineDash([4 * dpr, 3 * dpr]);
+  ctx.beginPath(); ctx.arc(fp.x, fp.y, Math.max(8 * dpr, fw.radius_m * fp.sc), 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 聚落点
+  const stateCol = { Unfolded: '#2ecc71', Periodic: '#38bdf8', Steady: '#f1c40f', Dormant: '#95a5a6' };
+  for (const s of S.state.settlements) {
+    const p = mapWorldToPx(s.x, s.z, w, h);
+    const sel = s.id === S.state.selected_settlement_id;
+    ctx.fillStyle = stateCol[s.fold_state] || '#fff';
+    ctx.beginPath(); ctx.arc(p.x, p.y, (sel ? 7 : 5) * dpr, 0, Math.PI * 2); ctx.fill();
+    if (sel) {
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * dpr;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 10 * dpr, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = '#e8f1f8'; ctx.font = `${10 * dpr}px sans-serif`;
+    ctx.fillText(`#${s.id}`, p.x + 8 * dpr, p.y + 3 * dpr);
+  }
+
+  // A—B 剖面切线
+  const line = S.dragCut || S.profLine;
+  if (line) {
+    const pa = mapWorldToPx(line.x0, line.z0, w, h);
+    const pb = mapWorldToPx(line.x1, line.z1, w, h);
+    ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = 2 * dpr;
+    ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+    ctx.fillStyle = '#ff6b6b'; ctx.font = `bold ${11 * dpr}px sans-serif`;
+    ctx.fillText('A', pa.x - 10 * dpr, pa.y - 4 * dpr);
+    ctx.fillText('B', pb.x + 4 * dpr, pb.y - 4 * dpr);
+  }
+}
+
+// ---------------- ② 局部 3D 自由旋转缩放视图 ----------------
+function draw3D() {
+  if (!S.scene) return;
+  const cv = qs('cv3d');
+  const { ctx, w, h, dpr } = fitCanvas(cv);
+  ctx.fillStyle = '#0e141a';
+  ctx.fillRect(0, 0, w, h);
+
+  const sc = S.scene;
+  const v = S.view3d;
+  const tm = sc.terrain_mesh;
+  const bm = sc.building_mesh;
+
+  // 计算中心高度
+  let avgY = 0, cnt = 0;
+  for (let i = 0; i < tm.heights.length; i++) {
+    if (tm.heights[i] !== null) { avgY += tm.heights[i]; cnt++; }
+  }
+  const cy = cnt > 0 ? avgY / cnt : 0;
+  const cx = sc.center_x, cz = sc.center_z;
+
+  const cosY = Math.cos(v.yaw), sinY = Math.sin(v.yaw);
+  const cosP = Math.cos(v.pitch), sinP = Math.sin(v.pitch);
+  const fov = Math.min(w, h) * 0.92;
+
+  const proj = (wx, wy, wz) => {
+    const dx = wx - cx, dy = wy - cy, dz = wz - cz;
+    const rx = dx * cosY - dz * sinY;
+    const rz0 = dx * sinY + dz * cosY;
+    const ry = dy * cosP - rz0 * sinP;
+    const rz = dy * sinP + rz0 * cosP + v.dist;
+    if (rz <= 1.0) return null;
+    const s = fov / rz;
+    return { x: w * 0.5 + rx * s, y: h * 0.52 - ry * s, z: rz };
+  };
+
+  const polys = [];
+
+  // 地形网格（高亮接地时半透明，方便看清地下 15cm 木桩/台基！）
+  const terrainAlpha = v.highlightGrounding ? 0.52 : 0.92;
+  for (let iz = 0; iz < tm.nz - 1; iz += 2) {
+    for (let ix = 0; ix < tm.nx - 1; ix += 2) {
+      const i00 = iz * tm.nx + ix;
+      const i10 = iz * tm.nx + (ix + 2);
+      const i11 = (iz + 2) * tm.nx + (ix + 2);
+      const i01 = (iz + 2) * tm.nx + ix;
+      if (ix + 2 >= tm.nx || iz + 2 >= tm.nz) continue;
+      const h00 = tm.heights[i00], h10 = tm.heights[i10], h11 = tm.heights[i11], h01 = tm.heights[i01];
+      if (h00 === null || h10 === null || h11 === null || h01 === null) continue;
+      const x0 = tm.x0 + ix * tm.step, z0 = tm.z0 + iz * tm.step;
+      const x1 = x0 + 2 * tm.step, z1 = z0 + 2 * tm.step;
+      const p0 = proj(x0, h00, z0), p1 = proj(x1, h10, z0), p2 = proj(x1, h11, z1), p3 = proj(x0, h01, z1);
+      if (!p0 || !p1 || !p2 || !p3) continue;
+      const depth = (p0.z + p1.z + p2.z + p3.z) * 0.25;
+      const isWater = tm.flags[i00] === 2 || tm.flags[i11] === 2;
+      const shade = Math.max(0.55, Math.min(1.15, 0.85 + (h00 - h11) * 0.08));
+      const fill = isWater
+        ? `rgba(38,118,162,${terrainAlpha})`
+        : `rgba(${Math.round(52*shade)},${Math.round(88*shade)},${Math.round(58*shade)},${terrainAlpha})`;
+      polys.push({ z: depth + 0.05, pts: [p0, p1, p2, p3], fill, stroke: v.wireframe ? 'rgba(92,140,104,.5)' : 'rgba(20,30,24,.18)', lw: 0.6 * dpr });
+    }
+  }
+
+  // 建筑三角网格（类别：0地板 1台基木桩 2墙 3屋顶 4楼梯 5设施 6废墟）
+  const pos = bm.positions, col = bm.colors, idx = bm.indices, cats = bm.tri_categories;
+  for (let t = 0; t < cats.length; t++) {
+    const cat = cats[t];
+    if (v.hideRoof && cat === 3) continue;
+    const a = idx[t * 3] * 3, b = idx[t * 3 + 1] * 3, c = idx[t * 3 + 2] * 3;
+    const p0 = proj(pos[a], pos[a + 1], pos[a + 2]);
+    const p1 = proj(pos[b], pos[b + 1], pos[b + 2]);
+    const p2 = proj(pos[c], pos[c + 1], pos[c + 2]);
+    if (!p0 || !p1 || !p2) continue;
+    const depth = (p0.z + p1.z + p2.z) / 3;
+    let fill, stroke = 'rgba(0,0,0,0.28)', lw = 0.7 * dpr;
+    if (v.highlightGrounding && cat === 1) {
+      fill = 'rgba(255,193,7,0.92)';
+      stroke = '#111';
+      lw = 1.0 * dpr;
+    } else {
+      const r = Math.min(255, Math.round(col[a] * 255));
+      const g = Math.min(255, Math.round(col[a + 1] * 255));
+      const bl = Math.min(255, Math.round(col[a + 2] * 255));
+      fill = `rgba(${r},${g},${bl},${v.wireframe ? 0.14 : 0.94})`;
+      if (v.wireframe) stroke = `rgb(${Math.min(255,r+50)},${Math.min(255,g+50)},${Math.min(255,bl+50)})`;
+    }
+    polys.push({ z: depth, pts: [p0, p1, p2], fill, stroke, lw });
+  }
+
+  polys.sort((a, b) => b.z - a.z);
+  for (const poly of polys) {
+    ctx.beginPath();
+    ctx.moveTo(poly.pts[0].x, poly.pts[0].y);
+    for (let i = 1; i < poly.pts.length; i++) ctx.lineTo(poly.pts[i].x, poly.pts[i].y);
+    ctx.closePath();
+    if (!v.wireframe || poly.fill.includes('255,193,7')) { ctx.fillStyle = poly.fill; ctx.fill(); }
+    ctx.strokeStyle = poly.stroke; ctx.lineWidth = poly.lw; ctx.stroke();
+  }
+
+  // 高亮接地模式：绘制每根桩/角点扎入土层 15cm 的绿/红锚点
+  if (v.highlightGrounding && sc.grounding_supports) {
+    for (const sp of sc.grounding_supports) {
+      const pTop = proj(sp.x, sp.top_y, sp.z);
+      const pGnd = proj(sp.x, sp.ground_y, sp.z);
+      const pBot = proj(sp.x, sp.bot_y, sp.z);
+      if (pGnd && pBot) {
+        const ok = sp.bot_y <= sp.ground_y + 0.01;
+        ctx.strokeStyle = ok ? '#2ecc71' : '#e74c3c';
+        ctx.lineWidth = 2.2 * dpr;
+        ctx.beginPath(); ctx.moveTo(pGnd.x, pGnd.y); ctx.lineTo(pBot.x, pBot.y); ctx.stroke();
+        ctx.fillStyle = ok ? '#2ecc71' : '#e74c3c';
+        ctx.beginPath(); ctx.arc(pBot.x, pBot.y, 2.3 * dpr, 0, Math.PI * 2); ctx.fill();
+      }
+      if (pTop && pGnd) {
+        ctx.strokeStyle = 'rgba(255,193,7,0.45)';
+        ctx.lineWidth = 1.0 * dpr;
+        ctx.beginPath(); ctx.moveTo(pTop.x, pTop.y); ctx.lineTo(pGnd.x, pGnd.y); ctx.stroke();
+      }
+    }
+  }
+
+  ctx.fillStyle = 'rgba(227,236,245,.7)';
+  ctx.font = `${10 * dpr}px sans-serif`;
+  ctx.fillText(`拖拽旋转 · 滚轮缩放 · 构件三角:${cats.length} · 支撑点:${sc.grounding_supports.length}`, 8 * dpr, h - 8 * dpr);
+}
+
+// ---------------- ③ 2D 掀顶户型与门户图 ----------------
+function drawPlan() {
+  if (!S.scene) return;
+  const cv = qs('cvPlan');
+  const { ctx, w, h, dpr } = fitCanvas(cv);
+  ctx.fillStyle = '#0d1319';
+  ctx.fillRect(0, 0, w, h);
+
+  const fp = S.scene.floorplan;
+  const pad = 16 * dpr;
+  const cellPx = Math.max(6 * dpr, Math.min((w - pad * 2) / Math.max(1, fp.w), (h - pad * 2) / Math.max(1, fp.d)));
+  const ox = (w - fp.w * cellPx) * 0.5;
+  const oz = (h - fp.d * cellPx) * 0.5;
+
+  const gxToX = gx => ox + (gx - fp.gx0) * cellPx;
+  const gzToY = gz => oz + (gz - fp.gz0) * cellPx;
+
+  // 网格底纹
+  ctx.strokeStyle = 'rgba(42,54,68,0.4)';
+  ctx.lineWidth = 0.8 * dpr;
+  for (let i = 0; i <= fp.w; i++) {
+    ctx.beginPath(); ctx.moveTo(ox + i * cellPx, oz); ctx.lineTo(ox + i * cellPx, oz + fp.d * cellPx); ctx.stroke();
+  }
+  for (let j = 0; j <= fp.d; j++) {
+    ctx.beginPath(); ctx.moveTo(ox, oz + j * cellPx); ctx.lineTo(ox + fp.w * cellPx, oz + j * cellPx); ctx.stroke();
+  }
+
+  // 房间格着色
+  for (const c of fp.cells) {
+    const x = gxToX(c.gx), y = gzToY(c.gz);
+    if (c.kind === 'indoor') ctx.fillStyle = c.has_breach ? 'rgba(231,76,60,0.42)' : 'rgba(56,189,248,0.34)';
+    else if (c.kind === 'porch') ctx.fillStyle = 'rgba(241,196,15,0.28)';
+    else if (c.kind === 'courtyard') ctx.fillStyle = 'rgba(46,204,113,0.20)';
+    else ctx.fillStyle = 'rgba(130,145,160,0.20)';
+    ctx.fillRect(x + 1, y + 1, cellPx - 2, cellPx - 2);
+    if (c.foundation === 'stilt_piers') {
+      ctx.fillStyle = '#f59e0b';
+      const s = Math.max(1.5 * dpr, cellPx * 0.12);
+      ctx.fillRect(x + 2, y + 2, s, s);
+      ctx.fillRect(x + cellPx - 2 - s, y + 2, s, s);
+      ctx.fillRect(x + 2, y + cellPx - 2 - s, s, s);
+      ctx.fillRect(x + cellPx - 2 - s, y + cellPx - 2 - s, s, s);
+    }
+  }
+
+  // 设施与废墟
+  for (const f of fp.facilities) {
+    const x = gxToX(f.gx), y = gzToY(f.gz);
+    const sw = Math.max(1, f.span_x || 1), sd = Math.max(1, f.span_z || 1);
+    ctx.fillStyle = f.form === 2 ? '#a855f7' : (f.form === 1 ? '#d97706' : '#38bdf8');
+    ctx.fillRect(x + cellPx * 0.22, y + cellPx * 0.22, sw * cellPx - cellPx * 0.44, sd * cellPx - cellPx * 0.44);
+  }
+  for (const db of fp.debris) {
+    const x = gxToX(db.gx) + cellPx * 0.5, y = gzToY(db.gz) + cellPx * 0.5;
+    ctx.fillStyle = '#e67e22';
+    ctx.beginPath(); ctx.arc(x, y, Math.max(3 * dpr, cellPx * 0.22), 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 墙边命中表
+  S.planWallHits = [];
+  for (const wl of fp.walls) {
+    const x0 = gxToX(wl.gx), y0 = gzToY(wl.gz);
+    const x1 = wl.axis === 0 ? x0 + cellPx : x0;
+    const y1 = wl.axis === 0 ? y0 : y0 + cellPx;
+    const k = wl.effective_kind;
+    ctx.lineWidth = Math.max(2.5 * dpr, cellPx * 0.14);
+    if (k === 'solid') ctx.strokeStyle = '#cbd5e1';
+    else if (k === 'door') ctx.strokeStyle = wl.lock_mode >= 4 ? '#e74c3c' : '#2ecc71';
+    else if (k === 'window') ctx.strokeStyle = '#38bdf8';
+    else if (k === 'fence') ctx.strokeStyle = '#a3e635';
+    else if (k === 'breach') ctx.strokeStyle = '#f97316';
+    else if (k === 'passthrough') ctx.strokeStyle = '#c084fc';
+    else continue;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    S.planWallHits.push({ wl, x0, y0, x1, y1 });
+  }
+
+  ctx.fillStyle = 'rgba(227,236,245,.68)';
+  ctx.font = `${9.5 * dpr}px sans-serif`;
+  ctx.fillText('蓝=室内 黄=廊 绿=院 · 绿边=门 红边=硬锁 橙边=破墙', 8 * dpr, h - 8 * dpr);
+}
+
+// ---------------- ④ 底部 A—B 横纵接地剖面尺 ----------------
+function drawProfile() {
+  if (!S.profile) return;
+  const cv = qs('cvProfile');
+  const { ctx, w, h, dpr } = fitCanvas(cv);
+  ctx.fillStyle = '#0c1218';
+  ctx.fillRect(0, 0, w, h);
+
+  const pts = S.profile.points;
+  if (!pts || !pts.length) return;
+  let minY = Infinity, maxY = -Infinity;
+  for (const p of pts) {
+    for (const y of [p.raw_y, p.eff_y, p.floor_y, p.roof_y, p.support_bot_y]) {
+      if (y !== null && Number.isFinite(y)) {
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+  if (!Number.isFinite(minY)) { minY = 0; maxY = 10; }
+  const marginY = Math.max(1.2, (maxY - minY) * 0.14);
+  minY -= marginY; maxY += marginY;
+
+  const padL = 48 * dpr, padR = 16 * dpr, padT = 14 * dpr, padB = 22 * dpr;
+  const pw = w - padL - padR, ph = h - padT - padB;
+  const totalD = Math.max(1, S.profile.length_m);
+  const dxToX = d => padL + (d / totalD) * pw;
+  const yToPy = y => padT + (1 - (y - minY) / Math.max(0.01, maxY - minY)) * ph;
+
+  // 网格标尺
+  ctx.strokeStyle = 'rgba(42,54,68,0.65)';
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#8ea1b5';
+  ctx.font = `${9.5 * dpr}px monospace`;
+  for (let i = 0; i <= 5; i++) {
+    const yy = minY + (i / 5) * (maxY - minY);
+    const py = yToPy(yy);
+    ctx.beginPath(); ctx.moveTo(padL, py); ctx.lineTo(w - padR, py); ctx.stroke();
+    ctx.fillText(yy.toFixed(1) + 'm', 4 * dpr, py + 3 * dpr);
+  }
+  for (let i = 0; i <= 6; i++) {
+    const dd = (i / 6) * totalD;
+    const px = dxToX(dd);
+    ctx.beginPath(); ctx.moveTo(px, padT); ctx.lineTo(px, h - padB); ctx.stroke();
+    ctx.fillText(dd.toFixed(0) + 'm', px - 8 * dpr, h - 6 * dpr);
+  }
+
+  // 土体填充（有效地面以下）
+  ctx.fillStyle = 'rgba(68,94,58,0.28)';
+  ctx.beginPath();
+  let started = false;
+  for (const p of pts) {
+    if (p.eff_y === null) continue;
+    const px = dxToX(p.d), py = yToPy(p.eff_y);
+    if (!started) { ctx.moveTo(px, h - padB); ctx.lineTo(px, py); started = true; }
+    else ctx.lineTo(px, py);
+  }
+  if (started) {
+    ctx.lineTo(dxToX(pts[pts.length - 1].d), h - padB);
+    ctx.closePath(); ctx.fill();
+  }
+
+  // 建筑填充块：支撑（木桩/台基裙边扎入土面以下！） + 墙室体 + 地板 + 屋顶
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (!p.has_building) continue;
+    const x = dxToX(p.d);
+    const bw = Math.max(2 * dpr, pw / pts.length + 1);
+    if (p.has_support && p.support_bot_y !== null && p.support_top_y !== null) {
+      const yTop = yToPy(p.support_top_y), yBot = yToPy(p.support_bot_y);
+      ctx.fillStyle = p.foundation === 'stilt_piers' ? 'rgba(217,119,6,0.78)' : 'rgba(148,163,184,0.78)';
+      ctx.fillRect(x - bw * 0.5, yTop, bw, Math.max(1, yBot - yTop));
+      // 底端扎土标记点
+      if (p.eff_y !== null) {
+        ctx.fillStyle = p.support_bot_y <= p.eff_y + 0.01 ? '#2ecc71' : '#e74c3c';
+        ctx.fillRect(x - bw * 0.5, yBot - 1.5 * dpr, bw, 2.5 * dpr);
+      }
+    }
+    if (p.has_floor && p.floor_y !== null && p.roof_y !== null) {
+      ctx.fillStyle = 'rgba(56,189,248,0.18)';
+      ctx.fillRect(x - bw * 0.5, yToPy(p.roof_y), bw, Math.max(1, yToPy(p.floor_y) - yToPy(p.roof_y)));
+      ctx.fillStyle = '#e5e7eb';
+      ctx.fillRect(x - bw * 0.5, yToPy(p.floor_y) - 1.5 * dpr, bw, 2.5 * dpr);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillRect(x - bw * 0.5, yToPy(p.roof_y) - 1.2 * dpr, bw, 2.4 * dpr);
+    }
+  }
+
+  // 绿色自然地面线（在建筑之上清晰画一遍，肉眼直看木桩/台基刺入绿线以下 15cm！）
+  ctx.strokeStyle = '#38d375';
+  ctx.lineWidth = 2.0 * dpr;
+  ctx.beginPath(); started = false;
+  for (const p of pts) {
+    if (p.raw_y === null) { started = false; continue; }
+    const px = dxToX(p.d), py = yToPy(p.raw_y);
+    if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+
+  // 橙虚线改地后有效地面（仅当与原地形不同时高亮）
+  ctx.strokeStyle = '#fbbf24';
+  ctx.lineWidth = 1.6 * dpr;
+  ctx.setLineDash([4 * dpr, 3 * dpr]);
+  ctx.beginPath(); started = false;
+  for (const p of pts) {
+    if (p.eff_y === null || (p.raw_y !== null && Math.abs(p.eff_y - p.raw_y) < 0.02)) { started = false; continue; }
+    const px = dxToX(p.d), py = yToPy(p.eff_y);
+    if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  qs('profTitle').textContent = `④ A—B 剖面尺 (长 ${totalD.toFixed(1)}m · 高程 ${minY.toFixed(1)}~${maxY.toFixed(1)}m) · 绿线=原地面 橙柱/灰基=支撑扎土底脚 白=首层地板`;
+}
+
+// ---------------- 交互事件绑定 ----------------
+qs('selTerrain').addEventListener('change', e => doConfig({ terrain_mode: e.target.value }, true));
+qs('selRecipe').addEventListener('change', e => doConfig({ recipe_id: e.target.value }, true));
+
+// ① 全岛图鼠标事件
+{
+  const cv = qs('cvMap');
+  cv.addEventListener('mousedown', e => {
+    if (!S.state) return;
+    const r = cv.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const { wx, wz } = mapPxToWorld((e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr, cv.width, cv.height);
+    if (S.mapMode === 'cut') {
+      S.dragCut = { x0: wx, z0: wz, x1: wx, z1: wz };
+    } else if (S.mapMode === 'spawn') {
+      doConfig({ spawn_cluster: {
+        x: wx, z: wz,
+        households: Number(qs('inpHH').value) || 4,
+        tier: Number(qs('selTier').value) || 1,
+        earthwork_policy: Number(qs('selPolicy').value) || 1,
+      }}, true);
+    } else {
+      // 检查是否点击到已有聚落
+      const hit = S.state.settlements.find(s => {
+        const p = mapWorldToPx(s.x, s.z, cv.width, cv.height);
+        return Math.hypot(p.x - (e.clientX - r.left) * dpr, p.y - (e.clientY - r.top) * dpr) <= 12 * dpr;
+      });
+      if (hit) {
+        doConfig({ select_settlement_id: hit.id }, true);
+      } else {
+        S.dragFocus = true;
+        doAction({ action: 'move_focus', x: wx, z: wz, grounded: true, speed_mps: 0 });
+      }
+    }
+  });
+  cv.addEventListener('mousemove', e => {
+    if (!S.state) return;
+    const r = cv.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const { wx, wz } = mapPxToWorld((e.clientX - r.left) * dpr, (e.clientY - r.top) * dpr, cv.width, cv.height);
+    const tip = qs('tipMap');
+    tip.style.display = 'block';
+    tip.style.left = Math.min(r.width - 110, e.clientX - r.left + 10) + 'px';
+    tip.style.top = (e.clientY - r.top + 10) + 'px';
+    tip.textContent = `x=${wx.toFixed(0)}m\nz=${wz.toFixed(0)}m`;
+    if (S.dragCut) {
+      S.dragCut.x1 = wx; S.dragCut.z1 = wz;
+      drawMap();
+    }
+  });
+  window.addEventListener('mouseup', () => {
+    if (S.dragCut) {
+      if (Math.hypot(S.dragCut.x1 - S.dragCut.x0, S.dragCut.z1 - S.dragCut.z0) > 1.5) {
+        S.profLine = Object.assign({}, S.dragCut);
+        loadProfile();
+      }
+      S.dragCut = null;
+      drawMap();
+    }
+    S.dragFocus = false;
+  });
+  cv.addEventListener('mouseleave', () => qs('tipMap').style.display = 'none');
+}
+
+// ② 3D 视图拖拽旋转与滚轮缩放
+{
+  const cv = qs('cv3d');
+  cv.addEventListener('mousedown', e => { S.drag3d = { x: e.clientX, y: e.clientY, yaw: S.view3d.yaw, pitch: S.view3d.pitch }; });
+  window.addEventListener('mousemove', e => {
+    if (!S.drag3d) return;
+    S.view3d.yaw = S.drag3d.yaw + (e.clientX - S.drag3d.x) * 0.008;
+    S.view3d.pitch = Math.max(-0.25, Math.min(1.45, S.drag3d.pitch + (e.clientY - S.drag3d.y) * 0.008));
+    draw3D();
+  });
+  window.addEventListener('mouseup', () => S.drag3d = null);
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    S.view3d.dist = Math.max(12, Math.min(200, S.view3d.dist * (e.deltaY > 0 ? 1.12 : 0.89)));
+    draw3D();
+  }, { passive: false });
+}
+
+// ③ 2D 户型点墙交互
+{
+  const cv = qs('cvPlan');
+  cv.addEventListener('click', e => {
+    const r = cv.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const px = (e.clientX - r.left) * dpr, py = (e.clientY - r.top) * dpr;
+    let best = null, bestD = 9 * dpr;
+    for (const h of S.planWallHits) {
+      const dx = h.x1 - h.x0, dy = h.y1 - h.y0;
+      const l2 = dx * dx + dy * dy;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - h.x0) * dx + (py - h.y0) * dy) / l2)) : 0;
+      const d = Math.hypot(px - (h.x0 + t * dx), py - (h.y0 + t * dy));
+      if (d < bestD) { bestD = d; best = h.wl; }
+    }
+    if (!best) return;
+    const op = qs('selWallOp').value;
+    doAction({ action: 'edit_cell', op, gx: best.gx, gz: best.gz, story: best.story, axis: best.axis, lock_mode: 4 });
+  });
+}
+
+// ④ 剖面悬停读数
+{
+  const cv = qs('cvProfile');
+  cv.addEventListener('mousemove', e => {
+    if (!S.profile || !S.profile.points.length) return;
+    const r = cv.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const padL = 48 * dpr, padR = 16 * dpr;
+    const t = Math.max(0, Math.min(1, ((e.clientX - r.left) * dpr - padL) / Math.max(1, cv.width - padL - padR)));
+    const idx = Math.min(S.profile.points.length - 1, Math.round(t * (S.profile.points.length - 1)));
+    const p = S.profile.points[idx];
+    const tip = qs('tipProf');
+    tip.style.display = 'block';
+    tip.style.left = Math.min(r.width - 170, e.clientX - r.left + 12) + 'px';
+    tip.style.top = '10px';
+    let txt = `d=${p.d.toFixed(1)}m (${p.x.toFixed(1)}, ${p.z.toFixed(1)})\n地面=${p.eff_y === null ? '-' : p.eff_y.toFixed(2)+'m'}`;
+    if (p.has_floor) txt += `\n地板=${p.floor_y.toFixed(2)}m 净空=${(p.floor_y - p.eff_y).toFixed(2)}m`;
+    if (p.has_support) txt += `\n支撑底=${p.support_bot_y.toFixed(2)}m 扎土=${(p.eff_y - p.support_bot_y).toFixed(3)}m`;
+    tip.textContent = txt;
+  });
+  cv.addEventListener('mouseleave', () => qs('tipProf').style.display = 'none');
+}
+
+window.addEventListener('resize', drawAll);
+refreshAll(true);
+</script>
+</body>
+</html>

@@ -1390,6 +1390,53 @@ std::optional<GroupJumpLanding> GroupStream::find_landing(const Group &p_group) 
         }
     }
     if (!seat) {
+        // 纯自然无人岛群：在主岛（或首座有陆地的岛）挑一处离崖够远、平缓不淹水的自然台地做落点
+        const WorldGrid &grid = world->get_grid();
+        double best_score = 1e18;
+        double best_x = 0.0, best_y = 0.0, best_z = 0.0;
+        int best_island = -1;
+        const int stride = std::max(1, std::min(grid.rows, grid.cols) / 96);
+        for (int pass = 0; pass < 2 && best_island < 0; ++pass) {
+            const float min_shore = pass == 0 ? 48.0f : 16.0f;
+            for (int i = 1; i + 1 < grid.rows; i += stride) {
+                for (int j = 1; j + 1 < grid.cols; j += stride) {
+                    const size_t k = size_t(i) * size_t(grid.cols) + size_t(j);
+                    const int isl = grid.island[k];
+                    if (isl < 0 || grid.shore[k] < min_shore) {
+                        continue;
+                    }
+                    if (pass == 0 && isl != 0) {
+                        continue;
+                    }
+                    const double x = grid.x0 + (double(j) + 0.5) * grid.res;
+                    const double z = grid.z0 + (double(i) + 0.5) * grid.res;
+                    if (world->map_water_at(x, z)) {
+                        continue;
+                    }
+                    const double y = world->get_surface_height(x, z);
+                    if (!std::isfinite(y)) {
+                        continue;
+                    }
+                    const double dh = std::abs(double(grid.height[k + 1]) - double(grid.height[k - 1]))
+                            + std::abs(double(grid.height[k + size_t(grid.cols)]) - double(grid.height[k - size_t(grid.cols)]));
+                    const double score = dh * 8.0 + std::max(0.0, y - 350.0) * 0.15;
+                    if (score < best_score) {
+                        best_score = score;
+                        best_x = x;
+                        best_y = y;
+                        best_z = z;
+                        best_island = isl;
+                    }
+                }
+            }
+        }
+        if (best_island >= 0) {
+            return GroupJumpLanding{
+                Transform3D(Basis(), Vector3(real_t(best_x), real_t(best_y), real_t(best_z))),
+                std::nullopt,
+                vformat(String(U"岛 #%d 自然台地"), best_island)
+            };
+        }
         return std::nullopt;
     }
     // 村心可能正是堂屋。沿既有方向先查村外地面，再查村心。

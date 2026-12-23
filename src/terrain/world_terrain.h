@@ -10,12 +10,11 @@
 #include <vector>
 
 #include "cover_blend.h"
-#include "ships/dock_site.h"
+#include "surface_overlay.h"
 #include "terrain_edits.h"
 #include "support/value_noise.h"
 #include "world_grid.h"
 #include "world_river.h"
-#include "ships/yard_site.h"
 namespace skyisle::island {class WatershedGeometry;}
 namespace skyisle::island {struct ContinuousSurfaceSample;}
 struct IslandBodySnapshot;
@@ -29,10 +28,8 @@ using IslandBodySources = std::map<int, std::shared_ptr<const IslandBodySnapshot
 //   河（栅格有水文时，见 world_river.h）：构造时建好河网；河道 + 河漫滩内顶面全按横断面（挖河床、填 / 削滩），
 //     再外 blend_m 渐回原地形；河边的细节噪声同样渐隐（河谷是平顺的）。源河同一主干的邻段连续合成，几条河重叠时取最低
 //   地表（cover）：各地表类在这一点的份额，交界处几十米的过渡带（见 cover_blend.h）；地皮与散布都从这儿取，只管画，不动高度
-//   停机坪（set_pads）：顶面按 dock_pad_weight 拉向坪高——码头后面那一片是平的；河从坪上过时坪让给河（按河的影响权重）
-//   船坞坪（set_yards）：坪内全平、坪外按坡度挖 / 填方接回（yard_carve），在停机坪之后
-// 同一点无论哪一级网格来取，结果都一样，所以不同精度的地块拼得上。
-// 停机坪与船坞坪在建第一块地面之前设好、之后不再变；除此之外没有状态，取样线程安全。
+//   可选纯几何覆写叠层（set_surface_overlay）：默认 nullptr（100% 纯自然地貌）；挂上后按纯几何契约可选塑形高程、地皮与散布掩码
+// 同一点无论哪一级网格来取，结果都一样，所以不同精度的地块拼得上。取样线程安全。
 
 struct WorldIsland {
     int id = 0;
@@ -107,10 +104,7 @@ class WorldTerrain {
     TerrainSample apply_surface_works(double p_x, double p_z, TerrainSample p_sample) const;
     std::shared_ptr<const std::vector<uint8_t>> calm; // 按格：CALM_POND / CALM_RIM（要画的湖塘的范围格 / 外面一圈，set_calm_cells），0 = 照常
     CoverBlend cover_blend;
-    std::vector<DockPlan> pads;
-    std::unordered_map<int64_t, std::vector<int>> pad_buckets; // 桶 → 压着这个桶（含坪外 PAD_REACH_M）的坪
-    std::vector<YardPlan> yards;
-    YardRules yard_rules;
+    std::shared_ptr<const TerrainSurfaceOverlay> surface_overlay;
     // 改地形（切片十一，terrain_edits.h）：主线程换一份新的、后台线程（建地面块、量高、导航格）照读；锁只护着指针，
     // 外包框放在原子量里——框外的取样（绝大多数）不上锁。拷贝之间共用同一份
     struct EditSlot {
@@ -122,10 +116,6 @@ class WorldTerrain {
     std::shared_ptr<EditSlot> edit_slot = std::make_shared<EditSlot>();
 
 public:
-    static constexpr double PAD_BUCKET_M = 256.0;
-    static constexpr double PAD_REACH_M = 30.0; // near_pad 的让出最多问到坪外这么远
-    static constexpr double YARD_REACH_M = 200.0; // 船坞坪的挖 / 填方最远接到坪外这么远
-
     static constexpr double COAST_AMP_M = 28.0; // 岸线噪声幅度：岸线最多进退这么多
     static constexpr double COAST_FEATURE_M = 90.0;
 
@@ -148,8 +138,17 @@ public:
     const WorldRivers &get_rivers() const { return *rivers; }
     bool has_rivers() const { return rivers && !rivers->empty(); }
     const CoverBlend &get_cover() const { return cover_blend; }
-    // 这一点各地表类的份额；p_footprint = 取样间距（远处的粗网格传格距，过渡带跟着放宽）
-    CoverMix cover(double p_x, double p_z, double p_footprint = 0.0) const { return cover_blend.mix(p_x, p_z, p_footprint); }
+    // 这一点各地表类的份额；p_footprint = 取样间距（远处的粗网格传格距，过渡带跟着放宽）；挂有地表叠层时叠加纯几何地皮覆写
+    CoverMix cover(const CoverStencil &p_stencil, double p_x, double p_z, double p_footprint = 0.0) const {
+        CoverMix m = cover_blend.mix(p_stencil, p_x, p_z, p_footprint);
+        if (const auto ov = get_surface_overlay()) {
+            ov->shape_cover(p_x, p_z, p_footprint, m);
+        }
+        return m;
+    }
+    CoverMix cover(double p_x, double p_z, double p_footprint = 0.0) const {
+        return cover(cover_blend.stencil(p_x, p_z), p_x, p_z, p_footprint);
+    }
 
     double coast_noise(double p_x, double p_z) const; // 约 [-1, 1]
     double detail(double p_x, double p_z) const; // 米
@@ -191,19 +190,38 @@ public:
         out.island_bodies=island_body_sources();
         out.edit_slot->has_macro.store(edit_slot->has_macro.load());
         out.cover_blend=CoverBlend(p_grid,seed,cover_blend.get_rules());
-        out.pads=pads; out.pad_buckets=pad_buckets; out.yards=yards; out.yard_rules=yard_rules;
+        out.set_surface_overlay(get_surface_overlay());
         out.set_edits(get_edits());
         return out;
     }
 
-    // 停机坪：只收 ok 的；建地面之前调
-    void set_pads(const std::vector<DockPlan> &p_pads);
-    const std::vector<DockPlan> &get_pads() const { return pads; }
-    // 该点离哪个停机坪的圆心不到「坪半径 + p_margin」（p_margin ≤ PAD_REACH_M）
-    bool near_pad(double p_x, double p_z, double p_margin) const;
-    // 船坞坪：只收 present 的；在 set_pads 之后、建地面之前调
-    void set_yards(const std::vector<YardPlan> &p_yards, const YardRules &p_rules);
-    const std::vector<YardPlan> &get_yards() const { return yards; }
+    // 与业务无关的可选纯几何地表覆写叠层（nullptr = 100% 原始自然地形；支持运行时原子切换）
+    void set_surface_overlay(std::shared_ptr<const TerrainSurfaceOverlay> p_overlay) {
+        std::atomic_store(&surface_overlay, std::move(p_overlay));
+    }
+    std::shared_ptr<const TerrainSurfaceOverlay> get_surface_overlay() const {
+        return std::atomic_load(&surface_overlay);
+    }
+    bool has_surface_overlay_near(double p_x, double p_z, double p_margin = 0.0) const {
+        const auto ov = get_surface_overlay();
+        return ov && ov->active_near(p_x, p_z, p_margin);
+    }
+    bool excludes_water(double p_x, double p_z, double p_margin = 0.0) const {
+        const auto ov = get_surface_overlay();
+        return ov && ov->excludes_water(p_x, p_z, p_margin);
+    }
+    bool excludes_water_box(double p_x0, double p_z0, double p_x1, double p_z1, double p_margin = 0.0) const {
+        const auto ov = get_surface_overlay();
+        return ov && ov->excludes_water_box(p_x0, p_z0, p_x1, p_z1, p_margin);
+    }
+    uint8_t surface_zones(double p_x, double p_z, double p_margin = 0.0) const {
+        const auto ov = get_surface_overlay();
+        return ov ? ov->zone_mask(p_x, p_z, p_margin) : 0;
+    }
+    bool clears_scatter(double p_x, double p_z, double p_margin = 0.0) const {
+        const auto ov = get_surface_overlay();
+        return ov && ov->clears_scatter(p_x, p_z, p_margin);
+    }
     // 只问有没有地（比 sample 省：不算高度）
     bool is_land(double p_x, double p_z) const;
     // 只要顶面（没有地返回 false）：玩家改过的地方加上改动（切片十一），玩法都问它

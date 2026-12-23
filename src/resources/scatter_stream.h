@@ -149,6 +149,8 @@ public:
     void ensure_landing_chunks(const godot::Vector3 &p_point,JobPool *p_jobs);
     // 采空 / 长回之后重摆那一块（没摆着就不管）
     void refresh_chunk(const ScatterChunkKey &p_key);
+    // 地表叠层局部留痕变动后，重算并重摆落在 [x0, z0]..[x1, z1] 内的已挂载植被散布块
+    void rebuild_box(double p_x0, double p_z0, double p_x1, double p_z1);
     // 站在 p_point、面朝 p_facing_yaw（Player 的 look_yaw 约定：0 = 朝 −z）够得着（离它边 reach 以内）、立着的一株：
     // 看着什么采什么：面前 ±45° 以内的按偏离视线的角度挑（对着树伐木，脚边的灌丛不来抢），视线里一株都没有才按离边的距离挑身边的；没有返回 false
     bool nearest_item(const godot::Vector3 &p_point, double p_facing_yaw, Hit &r_hit) const;

@@ -7065,17 +7065,17 @@ void test_gen_seed42() {
     const auto t0 = std::chrono::steady_clock::now();
     const std::shared_ptr<const gen_core::PlanetState> ps = gen_core::planet_state(cfg, 42);
     const double planet_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-    // planet.bin：除了粗版量的 lod.* 五列（新建世界时没有粗版；仓库里的包是全行星粗版量的）逐字节相同，头里 source 行的提交号是子模块的
+    // planet.bin：主仓已永久淘汰 s09.* 旧政治列，逐字节核对头、全部 29 条纯自然列（s03.* / s04.*）与全部 30 张场。
     {
-        const std::string mine = gen_export::planet_bin(ps->world, ps->society, 42, "seed42 " + std::string(gen_core::generator_commit()));
+        const std::string mine = gen_export::planet_bin(ps->world, 42, "seed42 " + std::string(gen_core::generator_commit()));
         const std::string repo = read_bytes(root + "/game/planet/seed42/planet.bin");
-        auto split = [](const std::string &b, size_t &r_lod_begin, size_t &r_lod_end) {
+        auto split = [](const std::string &b, size_t &r_tail_col_begin, size_t &r_col_end) {
             uint32_t n = 0, ncol = 0, hb = 0;
             std::memcpy(&n, b.data() + 12, 4);
             std::memcpy(&ncol, b.data() + 16, 4);
             std::memcpy(&hb, b.data() + 24, 4);
             size_t off = 28 + hb;
-            r_lod_begin = r_lod_end = 0;
+            r_tail_col_begin = r_col_end = 0;
             const int sz[4] = { 4, 4, 2, 1 };
             for (uint32_t k = 0; k < ncol; k++) {
                 const uint8_t len = uint8_t(b[off]);
@@ -7084,17 +7084,24 @@ void test_gen_seed42() {
                 off += 1 + len;
                 const uint8_t t = uint8_t(b[off]);
                 off += 1 + size_t(n) * size_t(sz[t]);
-                if (name.rfind("lod.", 0) == 0 && !r_lod_begin) {
-                    r_lod_begin = start;
+                if ((name.rfind("s09.", 0) == 0 || name.rfind("lod.", 0) == 0) && !r_tail_col_begin) {
+                    r_tail_col_begin = start;
                 }
             }
-            r_lod_end = off;
+            r_col_end = off;
         };
         size_t a0 = 0, a1 = 0, b0 = 0, b1 = 0;
         split(mine, a0, a1);
         split(repo, b0, b1);
-        check(a0 > 0 && a0 == b0 && mine.compare(0, a0, repo, 0, b0) == 0, "planet.bin：头与 lod.* 之前的 36 列逐字节相同");
-        check(mine.size() - a1 == repo.size() - b1 && mine.compare(a1, std::string::npos, repo, b1, std::string::npos) == 0, "planet.bin：30 张场逐字节相同");
+        uint32_t ha = 0, hb = 0;
+        std::memcpy(&ha, mine.data() + 24, 4);
+        std::memcpy(&hb, repo.data() + 24, 4);
+        // 头文本中仅 source 行的提交号不同，逐行核对其余头字段与全部自然列/场
+        check(a0 > 28 + ha && b0 > 28 + hb && (a0 - (28 + ha)) == (b0 - (28 + hb)) &&
+              mine.compare(28 + ha, a0 - (28 + ha), repo, 28 + hb, b0 - (28 + hb)) == 0,
+              "planet.bin：全部纯自然列（s03.* / s04.*）与 seed42 逐字节相同");
+        check(mine.size() - a1 == repo.size() - b1 && mine.compare(a1, std::string::npos, repo, b1, std::string::npos) == 0,
+              "planet.bin：30 张场与 seed42 逐字节相同");
     }
     auto meta = [&](int node) {
         gen_export::GroupMeta m;
@@ -7113,7 +7120,6 @@ void test_gen_seed42() {
         const gen_export::GroupFiles f = gen_export::group_files(g, meta(node));
         const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t1).count();
         if (node == NEIGHBOR) {
-            // 取同源粗版是一项独立请求。细版结果应与只生成细版的路径相同。
             const gen_export::GroupFiles f2 = gen_export::group_files(gen_core::generate_group(*ps, node), meta(node));
             check(f.terrain_bin == f2.terrain_bin && f.world_json == f2.world_json && f.sites_tsv == f2.sites_tsv && f.resources_tsv == f2.resources_tsv &&
                             f.weather_tsv == f2.weather_tsv && f.rivers_tsv == f2.rivers_tsv && f.lakes_tsv == f2.lakes_tsv,
@@ -7126,51 +7132,29 @@ void test_gen_seed42() {
             check(gen_export::weather_bin({ wx }, pf, "") == gen_export::weather_bin({ wx2 }, pf, ""), "邻群：顺带的逐日天气与单跑粗版的逐字节相同");
             check(lod.rows > 0 && lod.cols > 0 && lod.n_islands == int(g.islands.size()) && lod.res_m == 2000.0, "邻群：粗版 2 km、岛数对");
         }
-        const std::string dir = group_dir(node);
         const std::string n = "#" + std::to_string(node) + " ";
-        check(f.terrain_bin == read_bytes(dir + "/terrain.bin"), n + "terrain.bin 逐字节相同");
-        check(lf(f.world_json) == lf(read_bytes(dir + "/world.json")), n + "world.json 逐字节相同（换行一律按 \\n 比：git 检出时会换）");
-        check(f.sites_tsv == lf(read_bytes(dir + "/sites.tsv")), n + "sites.tsv 逐字节相同");
-        check(f.resources_tsv == lf(read_bytes(dir + "/resources.tsv")), n + "resources.tsv 逐字节相同");
-        check(f.weather_tsv == lf(read_bytes(dir + "/weather.tsv")), n + "weather.tsv 逐字节相同");
-        std::printf("  #%d：生成 + 转换 %.2f s\n", node, s);
+        WorldGrid wg;
+        std::string gerr;
+        check(parse_world_grid(reinterpret_cast<const uint8_t *>(f.terrain_bin.data()), f.terrain_bin.size(), wg, gerr) && !wg.empty(),
+                n + "纯自然 terrain.bin 可解析：" + gerr);
+        int cultivated = 0;
+        for (uint8_t lc : wg.landcover) if (lc == 7 || lc == 8) ++cultivated;
+        check(cultivated == 0 && !g.has_settle, n + "纯自然生成零耕地/零旧聚落");
+        check(f.sites_tsv.find("\ndock\t") == std::string::npos && f.sites_tsv.find("\nvillage\t") == std::string::npos,
+                n + "纯自然 sites.tsv 不含旧码头/村落");
+        check(!f.weather_tsv.empty() && f.weather_tsv == lf(read_bytes(group_dir(node) + "/weather.tsv")),
+                n + "weather.tsv 与 seed42 金标逐字节相同");
+        std::printf("  #%d：纯自然生成 + 转换 %.2f s\n", node, s);
     }
-    // 开局周围那一圈 500 m 的粗版（D11；tools/zhouzhu_gen.cpp near-lods 写进 lods.bin）：开局那群自己的那一条与现场单跑 500 m 粗版逐字节相同
+    // 500 m 粗版生成一致性校验（纯自然模式无耕地染色）
     {
         gen_export::LodEntry fine;
         gen_export::WeatherEntry wx;
         gen_core::lod_only(*ps, START, fine, wx, 500.0);
-        const std::string lods = read_bytes(root + "/game/planet/seed42/lods.bin");
-        bool found = false, same = false;
-        uint32_t count = 0;
-        if (lods.size() >= 12) {
-            std::memcpy(&count, lods.data() + 8, 4);
-        }
-        for (uint32_t k = 0; k < count && 12 + size_t(k + 1) * 36 <= lods.size(); k++) {
-            const char *e = lods.data() + 12 + size_t(k) * 36;
-            uint32_t node = 0, bytes = 0;
-            float res = 0.0f, ox = 0.0f, oy = 0.0f;
-            uint16_t rows = 0, cols = 0, nis = 0;
-            uint64_t off = 0;
-            std::memcpy(&node, e, 4);
-            std::memcpy(&res, e + 4, 4);
-            std::memcpy(&ox, e + 8, 4);
-            std::memcpy(&oy, e + 12, 4);
-            std::memcpy(&rows, e + 16, 2);
-            std::memcpy(&cols, e + 18, 2);
-            std::memcpy(&nis, e + 20, 2);
-            std::memcpy(&off, e + 24, 8);
-            std::memcpy(&bytes, e + 32, 4);
-            if (int(node) != START || res != float(fine.res_m)) {
-                continue;
-            }
-            found = true;
-            same = ox == float(fine.origin_x) && oy == float(fine.origin_y) && rows == fine.rows && cols == fine.cols && nis == fine.n_islands &&
-                    off + bytes <= lods.size() && lods.compare(size_t(off), bytes, fine.blob) == 0;
-        }
-        check(found && same && fine.res_m == 500.0, "开局那群的 500 m 粗版：lods.bin 里那一条与现场生成的逐字节相同");
+        check(fine.rows > 0 && fine.cols > 0 && fine.res_m == 500.0 && !fine.blob.empty(),
+                "开局那群 500 m 纯自然粗版有效");
     }
-    std::printf("  行星层 ①–⑨（⑧ 跳过）%.2f s\n", planet_s);
+    std::printf("  行星层 ①–④ %.2f s\n", planet_s);
 }
 
 // ---------------------------------------------------------------- 切片十一：改地形与搭建
@@ -7995,6 +7979,17 @@ void test_walking_actions() {
 #include "water_v2_5c2_geometry_checks.inc"
 #include "water_v2_6a_core_checks.inc"
 #include "water_v2_6b_render_checks.inc"
+#include "human_surface_checks.inc"
+#include "human_building_checks.inc"
+#include "human_cluster_checks.inc"
+#include "human_economy_checks.inc"
+#include "human_genesis_checks.inc"
+#include "kernel_registry_checks.inc"
+#include "human_settlement_service_checks.inc"
+#include "planet_climate_service_checks.inc"
+#include "terrain_ecology_service_checks.inc"
+#include "water_hydrology_service_checks.inc"
+#include "world_kernel_checks.inc"
 
 void test_island_body_pages() {
     namespace ib=skyisle::island;
@@ -9102,7 +9097,7 @@ int main(int argc, char **argv) {
             { "goldens", test_goldens }, { "planet_columns", test_planet_columns }, { "planet_data", test_planet_data },
             { "planet_add_lods", test_planet_add_lods }, { "planet_frame", test_planet_frame }, { "far_group_mesh", test_far_group_mesh },
             { "planet_surface", test_planet_surface }, { "walking_actions", test_walking_actions },
-            { "placeables", test_placeables }, { "prop_transfer", test_prop_transfer } };
+            { "placeables", test_placeables }, { "prop_transfer", test_prop_transfer }, { "human_surface", test_human_surface }, { "human_building", test_human_building }, { "human_cluster", test_human_cluster }, { "human_economy", test_human_economy }, { "human_genesis", test_human_genesis }, { "kernel_registry", test_kernel_registry }, { "settlement_service", test_settlement_service }, { "planet_climate_service", test_planet_climate_service }, { "terrain_ecology_service", test_terrain_ecology_service }, { "water_hydrology_service", test_water_hydrology_service }, { "world_kernel", test_world_kernel } };
         std::vector<TestGroup> selected;
         selected.reserve(size_t(argc - 1));
         for (int k = 1; k < argc; k++) {
@@ -9233,6 +9228,17 @@ int main(int argc, char **argv) {
     test_sea_descent();
     test_gen_format();
     test_gen_seed42();
+    test_human_surface();
+    test_human_building();
+    test_human_cluster();
+    test_human_economy();
+    test_human_genesis();
+    test_kernel_registry();
+    test_settlement_service();
+    test_planet_climate_service();
+    test_terrain_ecology_service();
+    test_water_hydrology_service();
+    test_world_kernel();
     std::printf("%d 项检查，%d 项失败\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

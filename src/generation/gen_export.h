@@ -7,12 +7,10 @@
 
 #include "skyisle/island/generate.hpp"
 #include "skyisle/island/types.hpp"
-#include "skyisle/planet/civ.hpp"
 #include "skyisle/planet/planet.hpp"
 
-// 从生成器的产物到游戏文件的转换（行星计划 P6e）：tools/export_skyisle.py 与 tools/export_planet.py 的纯 C++ 版，
-// 连同生成器 Python 前端在中间做的那一步（island/engine.py 拼 island.json、decode.py 把代码译回中文、写 npz / json / csv 时的舍入与类型），
-// 直接从 C++ 核心库的结果（island::Group、planet::World / Society）写出与 Python 那条路**逐字节相同**的文件。
+// 从生成器的产物到游戏文件的转换：tools/export_skyisle.py 与 tools/export_planet.py 的纯 C++ 版，
+// 直接从主仓已吸收的纯自然核心结果（island::Group、planet::World）写出游戏数据包。
 // 格式见两个脚本开头的说明。不含 Godot 头；只做内存里的转换，写盘在 gen_core。
 namespace gen_export {
 
@@ -79,8 +77,8 @@ WeatherEntry weather_entry(int64_t p_node, const skyisle::island::Group &p_group
 // p_precip_formula：[island.climate] precip_mm_min / max / exp；p_source 空 = 不写 source 行
 std::string weather_bin(const std::vector<WeatherEntry> &p_entries, const std::array<double, 3> &p_precip_formula, const std::string &p_source);
 
-// ---------------------------------------------------------------- 行星包 planet.bin（export_planet.export_planet；新建世界时没有粗版：lod.* 列是 NaN / 0）
-std::string planet_bin(const skyisle::planet::World &p_world, const skyisle::planet::Society &p_society, uint64_t p_seed, const std::string &p_source);
+// ---------------------------------------------------------------- 行星包 planet.bin（纯自然列，不再写入旧政治社会 s09.*）
+std::string planet_bin(const skyisle::planet::World &p_world, uint64_t p_seed, const std::string &p_source);
 
 // ---------------------------------------------------------------- 小件（单测用）
 // 按生成器的汇流面积反推 D8 流向（export_skyisle.flow_directions_from_acc）：返回流向码

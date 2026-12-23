@@ -31,48 +31,11 @@ if(MSVC)
 endif()
 set_target_properties(zhouzhu_zlib PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# 生成器的提交号（写进行星包的 source、岛群包的 stamp.json）：配置时读子模块的 HEAD（子模块换了提交会重新配置）
-execute_process(
-    COMMAND git -C "${CMAKE_CURRENT_SOURCE_DIR}/extern/skyisle-gen" rev-parse --short HEAD
-    OUTPUT_VARIABLE ZHOUZHU_GENERATOR_COMMIT
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-    ERROR_QUIET
-)
-if(NOT ZHOUZHU_GENERATOR_COMMIT)
-    set(ZHOUZHU_GENERATOR_COMMIT "?")
-endif()
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/.git/modules/extern/skyisle-gen/HEAD")
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/.git/modules/extern/skyisle-gen/HEAD")
-endif()
-# HEAD 在分支快进时内容不变；同时监视实际分支引用，避免产物沿用旧提交戳。
-execute_process(COMMAND git -C "${CMAKE_CURRENT_SOURCE_DIR}/extern/skyisle-gen" symbolic-ref -q HEAD
-    OUTPUT_VARIABLE ZHOUZHU_GENERATOR_REF OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-if(ZHOUZHU_GENERATOR_REF)
-    execute_process(COMMAND git -C "${CMAKE_CURRENT_SOURCE_DIR}/extern/skyisle-gen" rev-parse --git-path "${ZHOUZHU_GENERATOR_REF}"
-        OUTPUT_VARIABLE ZHOUZHU_GENERATOR_REF_PATH OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-    get_filename_component(ZHOUZHU_GENERATOR_REF_PATH "${ZHOUZHU_GENERATOR_REF_PATH}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/extern/skyisle-gen")
-    if(EXISTS "${ZHOUZHU_GENERATOR_REF_PATH}")
-        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ZHOUZHU_GENERATOR_REF_PATH}")
-    endif()
-endif()
+# 生成器核心算法已完整吸收为主仓纯自然模块化服务，固定内置来源标识
+set(ZHOUZHU_GENERATOR_COMMIT "absorbed-modular")
 
-# 生成器的 C++ 核心库（行星计划 P6e，D16）：skyisle-gen 作子模块（extern/skyisle-gen），只编它的 core/——静态库 skyisle_core，
-# 不要 Python 扩展、不要它的自检。浮点照它自己的 CMakeLists（MSVC 默认 /fp:precise、不开 /arch:AVX2：乘加不合并成 FMA，与 numpy 逐位对得上），
-# 这边不给它加任何会改浮点结果的选项。
-# 进程内生成的转换与编排（静态库 zhouzhu_gen，cmake/zhouzhu_gen：生成器的结果 → 游戏文件，与 tools/export_skyisle.py、export_planet.py 逐字节相同）
-# 同它放在一块：Debug 配置下这两样也开 /O2（/fp:precise 不变，Debug 与 Release 写出的文件逐字节相同，验过）——
-# /Od 下生成一群要慢几倍，e2e（跑的是 Debug 的扩展）等不起。运行库照全工程的 CMAKE_MSVC_RUNTIME_LIBRARY（/MD），与别的目标一致。
-set(SKYISLE_PYTHON OFF CACHE BOOL "skyisle-gen：不编 Python 扩展" FORCE)
-set(SKYISLE_TESTS OFF CACHE BOOL "skyisle-gen：不编自检" FORCE)
-set(ZHOUZHU_SAVED_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
-if(MSVC)
-    set(CMAKE_CXX_FLAGS_DEBUG "/Zi /O2 /Ob2")
-endif()
-add_subdirectory(extern/skyisle-gen/core EXCLUDE_FROM_ALL)
-add_subdirectory(cmake/zhouzhu_gen)
-set(CMAKE_CXX_FLAGS_DEBUG "${ZHOUZHU_SAVED_CXX_FLAGS_DEBUG}")
-# 核心库的编译选项（/permissive- /W3 …）是 PUBLIC 的：只留给它自己，别传到游戏的代码上
-set_target_properties(skyisle_core PROPERTIES INTERFACE_COMPILE_OPTIONS "")
+# 进程内生成的转换与编排（静态库 zhouzhu_gen，cmake/zhouzhu_gen：纯自然核心结果 → 游戏数据包）
+# 顶层与各服务子目录均在 Debug 下启用 /O2 /Zi /fp:precise（移除 /RTC1），保证生成与运行速度且不改浮点结果。
 
 # 不含 Godot 头的纯算法文件：扩展与单元测试各编一份。
 set(ZHOUZHU_MACRO_GEOLOGY
@@ -314,6 +277,253 @@ set(ZHOUZHU_CORE_SOURCES
     src/world/story_start.h
 )
 
+# 顶层世界服务总注册表、依赖图引擎与薄地形/气候/水系/生态/叠加契约（纯 C++17，零 Godot 头文件）
+set(ZHOUZHU_KERNEL_SOURCES
+    src/kernel/climate_forcing_view.h
+    src/kernel/ecology_resource_view.h
+    src/kernel/module_contract.h
+    src/kernel/settlement_overlay_view.h
+    src/kernel/terrain_surface_view.cpp
+    src/kernel/terrain_surface_view.h
+    src/kernel/water_surface_view.h
+    src/kernel/world_service_registry.cpp
+    src/kernel/world_service_registry.h
+)
+
+# 顶层总服务 WorldKernel（纯 C++17，依赖五大服务静态库与 Human 核心，零 Godot 头文件）
+set(ZHOUZHU_WORLD_KERNEL_SOURCES
+    src/kernel/world_kernel.cpp
+    src/kernel/world_kernel.h
+)
+
+# Godot 表现层极薄只读挂载桥（仅编入 zhouzhu SHARED）
+set(ZHOUZHU_KERNEL_GODOT_SOURCES
+    src/kernel/world_kernel_node.cpp
+    src/kernel/world_kernel_node.h
+)
+
+# 独立吸收的纯 C++17 基础数值原语与行星气候服务（零 Godot、零 extern/skyisle-gen、零 ⑤–⑨ 政治逻辑）
+set(ZHOUZHU_SERVICE_CLIMATE_SOURCES
+    src/services/gen_base/config.cpp
+    src/services/gen_base/config.h
+    src/services/gen_base/flow.cpp
+    src/services/gen_base/flow.h
+    src/services/gen_base/grid.cpp
+    src/services/gen_base/grid.h
+    src/services/gen_base/json.h
+    src/services/gen_base/rng.cpp
+    src/services/gen_base/rng.h
+    src/services/planet_climate/config_tsv.cpp
+    src/services/planet_climate/config_tsv.h
+    src/services/planet_climate/graph.cpp
+    src/services/planet_climate/graph.h
+    src/services/planet_climate/local_climate.cpp
+    src/services/planet_climate/local_climate.h
+    src/services/planet_climate/planet_climate_service.cpp
+    src/services/planet_climate/planet_climate_service.h
+    src/services/planet_climate/planet_slice.cpp
+    src/services/planet_climate/planet_slice.h
+    src/services/planet_climate/planet_types.h
+    src/services/planet_climate/sphere.cpp
+    src/services/planet_climate/stage12.cpp
+    src/services/planet_climate/stage3.cpp
+    src/services/planet_climate/stage4.cpp
+)
+add_subdirectory(cmake/planet_climate)
+
+# 独立吸收的纯 C++17 地形与五层岩土服务（零 Godot、零 extern/skyisle-gen、零旧聚落/农田/水利死代码）
+set(ZHOUZHU_SERVICE_TERRAIN_SOURCES
+    src/services/terrain_geology/basin_routing.cpp
+    src/services/terrain_geology/basin_routing.h
+    src/services/terrain_geology/bedrock_processes.cpp
+    src/services/terrain_geology/bedrock_processes.h
+    src/services/terrain_geology/build_terrain.cpp
+    src/services/terrain_geology/build_terrain.h
+    src/services/terrain_geology/coast.cpp
+    src/services/terrain_geology/coast.h
+    src/services/terrain_geology/colluvial_storm.cpp
+    src/services/terrain_geology/colluvial_storm.h
+    src/services/terrain_geology/hillslope_creep.cpp
+    src/services/terrain_geology/hillslope_mesh.cpp
+    src/services/terrain_geology/hillslope_mesh.h
+    src/services/terrain_geology/landform_pass.cpp
+    src/services/terrain_geology/landform_pass.h
+    src/services/terrain_geology/layout.cpp
+    src/services/terrain_geology/layout.h
+    src/services/terrain_geology/layout_footprint.h
+    src/services/terrain_geology/strat.cpp
+    src/services/terrain_geology/strat.h
+    src/services/terrain_geology/structural_basins.cpp
+    src/services/terrain_geology/structural_basins.h
+    src/services/terrain_geology/surface.cpp
+    src/services/terrain_geology/surface.h
+    src/services/terrain_geology/terrain.cpp
+    src/services/terrain_geology/terrain.h
+    src/services/terrain_geology/terrain_geology_service.cpp
+    src/services/terrain_geology/terrain_geology_service.h
+    src/services/terrain_geology/territory.cpp
+    src/services/terrain_geology/territory.h
+    src/services/terrain_geology/territory_capacity.h
+    src/services/terrain_geology/types.h
+)
+add_subdirectory(cmake/terrain_geology)
+
+# 独立吸收的纯 C++17 生态与 16 类天然矿脉服务（零 Godot、零 extern/skyisle-gen、硬依赖 terrain_geology）
+set(ZHOUZHU_SERVICE_ECOLOGY_SOURCES
+    src/services/ecology_resources/ecology_resources_service.cpp
+    src/services/ecology_resources/ecology_resources_service.h
+    src/services/ecology_resources/landform_detect.cpp
+    src/services/ecology_resources/landform_detect.h
+    src/services/ecology_resources/resources.cpp
+    src/services/ecology_resources/resources.h
+)
+add_subdirectory(cmake/ecology_resources)
+
+# 独立吸收的纯 C++17 水系与水动力服务（含纯自然流域/河湖/ZHY1/ZIB1 与 header-only eigen，零 Godot、零旧政治/聚落/农田/水利/town）
+set(ZHOUZHU_SERVICE_WATER_SOURCES
+    src/services/water_hydrology/water_hydrology_service.cpp
+    src/services/water_hydrology/water_hydrology_service.h
+    src/services/water_hydrology/src/config.cpp
+    src/services/water_hydrology/src/flow.cpp
+    src/services/water_hydrology/src/grid.cpp
+    src/services/water_hydrology/src/island/accepted_bedload.cpp
+    src/services/water_hydrology/src/island/bank_curve.cpp
+    src/services/water_hydrology/src/island/bank_curve_bed.cpp
+    src/services/water_hydrology/src/island/bank_curve_hydraulics.cpp
+    src/services/water_hydrology/src/island/bank_curve_rock.cpp
+    src/services/water_hydrology/src/island/bank_ribbon.cpp
+    src/services/water_hydrology/src/island/bedrock_processes.cpp
+    src/services/water_hydrology/src/island/build.cpp
+    src/services/water_hydrology/src/island/channel_evolution.cpp
+    src/services/water_hydrology/src/island/channel_shape.cpp
+    src/services/water_hydrology/src/island/climate.cpp
+    src/services/water_hydrology/src/island/coast.cpp
+    src/services/water_hydrology/src/island/colluvial_storm.cpp
+    src/services/water_hydrology/src/island/contact_solution.cpp
+    src/services/water_hydrology/src/island/generate.cpp
+    src/services/water_hydrology/src/island/groundwater.cpp
+    src/services/water_hydrology/src/island/hillslope_creep.cpp
+    src/services/water_hydrology/src/island/hydro.cpp
+    src/services/water_hydrology/src/island/hydro_archive.cpp
+    src/services/water_hydrology/src/island/hydro_input.cpp
+    src/services/water_hydrology/src/island/inlet_delta.cpp
+    src/services/water_hydrology/src/island/island_body_3d.cpp
+    src/services/water_hydrology/src/island/island_body_lake.cpp
+    src/services/water_hydrology/src/island/island_body_mesh.cpp
+    src/services/water_hydrology/src/island/island_body_survey.cpp
+    src/services/water_hydrology/src/island/island_body_views.cpp
+    src/services/water_hydrology/src/island/lake_shore.cpp
+    src/services/water_hydrology/src/island/lake_storage.cpp
+    src/services/water_hydrology/src/island/lakes.cpp
+    src/services/water_hydrology/src/island/landforms.cpp
+    src/services/water_hydrology/src/island/lateral_erosion.cpp
+    src/services/water_hydrology/src/island/layout.cpp
+    src/services/water_hydrology/src/island/local_bedload.cpp
+    src/services/water_hydrology/src/island/local_catchments.cpp
+    src/services/water_hydrology/src/island/local_channels.cpp
+    src/services/water_hydrology/src/island/local_coarsen_water.cpp
+    src/services/water_hydrology/src/island/local_facet_flow.cpp
+    src/services/water_hydrology/src/island/local_flow_surface.cpp
+    src/services/water_hydrology/src/island/local_lakes.cpp
+    src/services/water_hydrology/src/island/local_passages.cpp
+    src/services/water_hydrology/src/island/local_rock_detail.cpp
+    src/services/water_hydrology/src/island/local_runout.cpp
+    src/services/water_hydrology/src/island/local_terrain_appearance.cpp
+    src/services/water_hydrology/src/island/local_terrain_projection.cpp
+    src/services/water_hydrology/src/island/local_water.cpp
+    src/services/water_hydrology/src/island/local_watershed.cpp
+    src/services/water_hydrology/src/island/reach_drainage.cpp
+    src/services/water_hydrology/src/island/reach_gravel_routing.cpp
+    src/services/water_hydrology/src/island/reach_landform.cpp
+    src/services/water_hydrology/src/island/reach_lateral_load.cpp
+    src/services/water_hydrology/src/island/reach_repose.cpp
+    src/services/water_hydrology/src/island/resources.cpp
+    src/services/water_hydrology/src/island/river.cpp
+    src/services/water_hydrology/src/island/rivercurve.cpp
+    src/services/water_hydrology/src/island/rivernet.cpp
+    src/services/water_hydrology/src/island/shore_recharge.cpp
+    src/services/water_hydrology/src/island/strat.cpp
+    src/services/water_hydrology/src/island/structural_basins.cpp
+    src/services/water_hydrology/src/island/surface.cpp
+    src/services/water_hydrology/src/island/terrain.cpp
+    src/services/water_hydrology/src/island/terrain_study.cpp
+    src/services/water_hydrology/src/island/territory.cpp
+    src/services/water_hydrology/src/island/watershed_detail.cpp
+    src/services/water_hydrology/src/island/watershed_direct.cpp
+    src/services/water_hydrology/src/island/watershed_formation.cpp
+    src/services/water_hydrology/src/island/watershed_geometry.cpp
+    src/services/water_hydrology/src/island/watershed_season.cpp
+    src/services/water_hydrology/src/planet/graph.cpp
+    src/services/water_hydrology/src/planet/sphere.cpp
+    src/services/water_hydrology/src/planet/stage12.cpp
+    src/services/water_hydrology/src/planet/stage3.cpp
+    src/services/water_hydrology/src/planet/stage4.cpp
+    src/services/water_hydrology/src/planet/view.cpp
+    src/services/water_hydrology/src/rng.cpp
+)
+add_subdirectory(cmake/water_hydrology)
+
+set(ZHOUZHU_SAVED_CXX_FLAGS_DEBUG_GEN "${CMAKE_CXX_FLAGS_DEBUG}")
+if(MSVC)
+    set(CMAKE_CXX_FLAGS_DEBUG "/Zi /O2 /Ob2")
+endif()
+add_subdirectory(cmake/zhouzhu_gen)
+set(CMAKE_CXX_FLAGS_DEBUG "${ZHOUZHU_SAVED_CXX_FLAGS_DEBUG_GEN}")
+
+# 人类影响与聚落演化核心（独立分组以降低合回 main 冲突）
+set(ZHOUZHU_HUMAN_CORE_SOURCES
+    src/human/building_settlement_service.cpp
+    src/human/building_settlement_service.h
+    src/human/building/building_command.cpp
+    src/human/building/building_command.h
+    src/human/building/building_mesh_gen.cpp
+    src/human/building/building_mesh_gen.h
+    src/human/building/building_piece.h
+    src/human/building/building_world.cpp
+    src/human/building/building_world.h
+    src/human/building/facility_shell.h
+    src/human/building/room_solver.cpp
+    src/human/building/room_solver.h
+    src/human/cluster/circulation_solver.cpp
+    src/human/cluster/circulation_solver.h
+    src/human/cluster/cluster_grower.cpp
+    src/human/cluster/cluster_grower.h
+    src/human/cluster/cluster_spec.h
+    src/human/cluster/terrain_probe.h
+    src/human/economy/local_resource_pool.h
+    src/human/economy/npc_context.cpp
+    src/human/economy/npc_context.h
+    src/human/economy/settlement_economy.cpp
+    src/human/economy/settlement_economy.h
+    src/human/economy/supply_index.cpp
+    src/human/economy/supply_index.h
+    src/human/genesis/genesis_recipe.cpp
+    src/human/genesis/genesis_recipe.h
+    src/human/genesis/world_event_queue.cpp
+    src/human/genesis/world_event_queue.h
+    src/human/shared/binary_codec.h
+    src/human/shared/focus_window.h
+    src/human/surface/human_surface.cpp
+    src/human/surface/human_surface.h
+    src/human/surface/surface_command.cpp
+    src/human/surface/surface_command.h
+    src/human/surface/surface_mark.h
+)
+set(ZHOUZHU_HUMAN_GODOT_SOURCES
+    src/human/building/human_building_node.cpp
+    src/human/building/human_building_node.h
+    src/human/cluster/human_cluster_node.cpp
+    src/human/cluster/human_cluster_node.h
+    src/human/economy/human_economy_node.cpp
+    src/human/economy/human_economy_node.h
+    src/human/genesis/human_world_host.cpp
+    src/human/genesis/human_world_host.h
+    src/human/register_human_types.cpp
+    src/human/register_human_types.h
+    src/human/surface/human_surface_node.cpp
+    src/human/surface/human_surface_node.h
+)
+
 # 和生成器一样给纯数值热循环保留 PDB 与精确浮点，同时在 Debug 构建中优化。
 # 在子目录取本地 flags，避免 /RTC1 与 /O2 冲突，不改变其他扩展、测试或 Rider 缓存的 Debug 设置。
 set(ZHOUZHU_TERRAIN_KERNELS
@@ -351,7 +561,7 @@ add_library(zhouzhu SHARED)
 target_sources(
     zhouzhu
     PRIVATE
-        ${ZHOUZHU_INLINE_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime>
+        ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_WORLD_KERNEL_SOURCES} ${ZHOUZHU_KERNEL_GODOT_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} ${ZHOUZHU_HUMAN_GODOT_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime>
         src/art/art_mesh.cpp
         src/art/art_mesh.h
         src/art/art_surface.cpp
@@ -544,7 +754,7 @@ if(MSVC)
     # Debug 增量链接曾在 skyisle_core.lib 更新后沿用旧水面函数，DLL 与同次构建的测试程序结果不同。
     target_link_options(zhouzhu PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
 endif()
-target_link_libraries(zhouzhu PRIVATE godot-cpp zhouzhu_gen)
+target_link_libraries(zhouzhu PRIVATE godot-cpp zhouzhu_gen zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources zhouzhu_water_hydrology)
 
 # godot-cpp 算好的平台后缀，例如 .windows.template_debug.x86_64
 get_target_property(GODOTCPP_SUFFIX godot-cpp GODOTCPP_SUFFIX)
@@ -575,12 +785,12 @@ set_target_properties(
 #   cmake --build build --config Debug --target zhouzhu_core_tests
 #   ctest --test-dir build -C Debug --output-on-failure
 enable_testing()
-add_executable(zhouzhu_core_tests ${ZHOUZHU_INLINE_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> tests/core_tests.cpp)
+add_executable(zhouzhu_core_tests ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_WORLD_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> tests/core_tests.cpp)
 target_include_directories(zhouzhu_core_tests PRIVATE src)
 # 有的测试读仓库里的真资产（game/planet/seed42/…：开局那群与它的邻群的细版，见 src/world/story_start.h）
 target_compile_definitions(zhouzhu_core_tests PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 set_target_properties(zhouzhu_core_tests PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
-target_link_libraries(zhouzhu_core_tests PRIVATE zhouzhu_gen)
+target_link_libraries(zhouzhu_core_tests PRIVATE zhouzhu_gen zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources zhouzhu_water_hydrology)
 if(MSVC)
     target_compile_options(zhouzhu_core_tests PRIVATE /utf-8)
     target_link_options(zhouzhu_core_tests PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
@@ -599,24 +809,43 @@ if(MSVC)
     target_compile_options(zhouzhu_gen_cli PRIVATE /utf-8)
 endif()
 
-# 生成器核心库自己的自检（行星计划 P6e：随机流对 numpy 的参考值、栅格公共件的小例子；源码在子模块里）
-add_executable(skyisle_core_selftest extern/skyisle-gen/core/tests/selftest.cpp)
-target_link_libraries(skyisle_core_selftest PRIVATE skyisle_core)
-set_target_properties(skyisle_core_selftest PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
-if(MSVC)
-    target_compile_options(skyisle_core_selftest PRIVATE /utf-8)
-endif()
-add_test(NAME skyisle_core_selftest COMMAND skyisle_core_selftest)
-
 # 岛群体检：把开局那群（src/world/story_start.h）的全部码头与村落离线铺一遍（见 tools/site_survey.cpp）
-add_executable(zhouzhu_site_survey ${ZHOUZHU_INLINE_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/site_survey.cpp)
+add_executable(zhouzhu_site_survey ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/site_survey.cpp)
 target_include_directories(zhouzhu_site_survey PRIVATE src)
-target_link_libraries(zhouzhu_site_survey PRIVATE skyisle_core)
+target_link_libraries(zhouzhu_site_survey PRIVATE zhouzhu_water_hydrology zhouzhu_zlib zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
 set_target_properties(zhouzhu_site_survey PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
 if(MSVC)
     target_compile_options(zhouzhu_site_survey PRIVATE /utf-8)
 endif()
 target_compile_definitions(zhouzhu_site_survey PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+
+# 建筑聚落服务独立网页解剖台与 CLI 巡检（纯 C++17 核心 + ws2_32，严禁链接 godot-cpp，绝不占用 zhouzhu.dll）
+add_executable(zhouzhu_settlement_lab ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/settlement_lab_main.cpp)
+target_include_directories(zhouzhu_settlement_lab PRIVATE src)
+target_link_libraries(zhouzhu_settlement_lab PRIVATE zhouzhu_water_hydrology zhouzhu_zlib zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
+if(WIN32)
+    target_link_libraries(zhouzhu_settlement_lab PRIVATE ws2_32)
+endif()
+set_target_properties(zhouzhu_settlement_lab PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
+if(MSVC)
+    target_compile_options(zhouzhu_settlement_lab PRIVATE /utf-8)
+    target_link_options(zhouzhu_settlement_lab PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
+endif()
+target_compile_definitions(zhouzhu_settlement_lab PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+
+# 全局总服务 WorldKernel 与跨模块折叠总控实验台（纯 C++17 核心 + ws2_32，严禁链接 godot-cpp）
+add_executable(zhouzhu_world_kernel_lab ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_WORLD_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/world_kernel_lab_main.cpp)
+target_include_directories(zhouzhu_world_kernel_lab PRIVATE src)
+target_link_libraries(zhouzhu_world_kernel_lab PRIVATE zhouzhu_water_hydrology zhouzhu_zlib zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
+if(WIN32)
+    target_link_libraries(zhouzhu_world_kernel_lab PRIVATE ws2_32)
+endif()
+set_target_properties(zhouzhu_world_kernel_lab PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
+if(MSVC)
+    target_compile_options(zhouzhu_world_kernel_lab PRIVATE /utf-8)
+    target_link_options(zhouzhu_world_kernel_lab PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
+endif()
+target_compile_definitions(zhouzhu_world_kernel_lab PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 add_test(NAME site_survey_start COMMAND zhouzhu_site_survey --start)
 # 行星包体检：摘要、邻群表、坐标自检、每群粗版对陆地（邻群叠没叠要 --overlap，手动跑）
 add_test(NAME site_survey_planet COMMAND zhouzhu_site_survey --planet ${CMAKE_CURRENT_SOURCE_DIR}/game/planet/seed42)

@@ -10,10 +10,6 @@
 
 namespace {
 
-int64_t pad_key(int p_i, int p_j) {
-    return (int64_t(p_i) << 32) ^ int64_t(uint32_t(p_j));
-}
-
 // Equal-spacing Fritsch–Butland slopes. Both ends of an interval stay within
 // the surveyed height range even where an adjacent steep hillside turns flat.
 double lake_profile(double a, double b, double c, double d, double t) {
@@ -360,9 +356,9 @@ TerrainSample WorldTerrain::body_sample(double p_x,double p_z,const IslandBodySn
             return s;
         }
     }
-    // 只有码头坪按岸带份额让河。保守覆盖整个码头桶，避免精简碰撞采样改变削坡。
-    const bool geometry_only=p_contact && (pad_buckets.empty() ||
-            !pad_buckets.count(pad_key(int(std::floor(p_z/PAD_BUCKET_M)),int(std::floor(p_x/PAD_BUCKET_M)))));
+    // 地表叠层可能需要岸带份额让河；叠层活跃区外直接走精简碰撞采样。
+    const auto ov = get_surface_overlay();
+    const bool geometry_only = p_contact && (!ov || !ov->active_near(p_x, p_z));
     const auto sf=geometry_only ? ib.body->sample_collision_surface(p_x,p_z) : ib.body->sample_surface(p_x,p_z);
     s.soil_m=float(sf.soil_m);
     s.surface_mat=sf.surface_mat;
@@ -493,79 +489,27 @@ TerrainSample WorldTerrain::sample_raw(double p_x, double p_z, bool p_query_stre
     return s;
 }
 
-void WorldTerrain::set_pads(const std::vector<DockPlan> &p_pads) {
-    pads.clear();
-    pad_buckets.clear();
-    for (const DockPlan &pad : p_pads) {
-        if (!pad.ok) {
-            continue;
-        }
-        const int index = int(pads.size());
-        pads.push_back(pad);
-        const double reach = pad.apron_m + PAD_REACH_M;
-        const int i0 = int(std::floor((pad.z - reach) / PAD_BUCKET_M)), i1 = int(std::floor((pad.z + reach) / PAD_BUCKET_M));
-        const int j0 = int(std::floor((pad.x - reach) / PAD_BUCKET_M)), j1 = int(std::floor((pad.x + reach) / PAD_BUCKET_M));
-        for (int i = i0; i <= i1; i++) {
-            for (int j = j0; j <= j1; j++) {
-                pad_buckets[pad_key(i, j)].push_back(index);
-            }
-        }
-    }
-}
-
 TerrainSample WorldTerrain::sample(double p_x, double p_z, bool p_query_stream, bool p_defer_hollow) const {
-    return apply_surface_works(p_x,p_z,sample_raw(p_x,p_z,p_query_stream,p_defer_hollow));
+    return apply_surface_works(p_x, p_z, sample_raw(p_x, p_z, p_query_stream, p_defer_hollow));
 }
 
 TerrainSample WorldTerrain::apply_surface_works(double p_x, double p_z, TerrainSample s) const {
-    if (s.macro_edited) return s;
-    const double source_top=s.top;
-    if (!pad_buckets.empty()) {
-        const auto found = pad_buckets.find(pad_key(int(std::floor(p_z / PAD_BUCKET_M)), int(std::floor(p_x / PAD_BUCKET_M))));
-        if (found != pad_buckets.end()) {
-            for (int index : found->second) {
-                const DockPlan &pad = pads[size_t(index)];
-                // 河从坪上过：坪在河道、河漫滩与渐回带里让给河（生成器常把码头放在河口）
-                const double w = dock_pad_weight(pad, p_x, p_z) * (1.0 - double(s.bank));
-                if (w > 0.0) {
-                    s.top += w * (pad.y - s.top);
-                }
-            }
-        }
+    if (s.macro_edited) {
+        return s;
     }
-    for (const YardPlan &yard : yards) {
-        if (std::abs(p_x - yard.x) <= 0.5 * (yard.length + yard.width) + YARD_REACH_M && std::abs(p_z - yard.z) <= 0.5 * (yard.length + yard.width) + YARD_REACH_M &&
-                yard.outside_distance(p_x, p_z) <= YARD_REACH_M) {
-            s.top = yard_carve(yard, yard_rules, p_x, p_z, s.top);
-        }
+    const auto ov = get_surface_overlay();
+    if (!ov) {
+        return s;
     }
-    if(s.top!=source_top) {s.source_surface={0,0,0,-1,0}; s.puddle_weight=0.f; s.rain_site.puddle_capacity=0.f;}
+    const double source_top = s.top;
+    s.top = ov->shape_height(p_x, p_z, s.top, s.bank);
+    if (s.top != source_top) {
+        s.source_surface = { 0, 0, 0, -1, 0 };
+        s.puddle_weight = 0.f;
+        s.rain_site.puddle_capacity = 0.f;
+    }
     s.bottom = std::min(s.bottom, s.top - MIN_THICKNESS_M);
     return s;
-}
-
-bool WorldTerrain::near_pad(double p_x, double p_z, double p_margin) const {
-    const auto found = pad_buckets.find(pad_key(int(std::floor(p_z / PAD_BUCKET_M)), int(std::floor(p_x / PAD_BUCKET_M))));
-    if (found == pad_buckets.end()) {
-        return false;
-    }
-    for (int index : found->second) {
-        const DockPlan &pad = pads[size_t(index)];
-        if (std::hypot(p_x - pad.x, p_z - pad.z) <= pad.apron_m + p_margin) {
-            return true;
-        }
-    }
-    return false;
-}
-
-void WorldTerrain::set_yards(const std::vector<YardPlan> &p_yards, const YardRules &p_rules) {
-    yards.clear();
-    yard_rules = p_rules;
-    for (const YardPlan &yard : p_yards) {
-        if (yard.present) {
-            yards.push_back(yard);
-        }
-    }
 }
 
 bool WorldTerrain::is_land(double p_x, double p_z) const {

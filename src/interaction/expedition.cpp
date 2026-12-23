@@ -291,8 +291,9 @@ void Expedition::initialize_expedition(bool p_direct_landing) {
     ship = Object::cast_to<Ship>(get_node_or_null(ship_path));
     origin_index = map->map_find_dock(origin_dock);
     destination_index = map->map_find_dock(destination_dock);
-    // 目的码头可以不配（只有一个码头的图）：那就没有航行目标、也不会「到了」
-    if (ship && origin_index < 0) {
+    // 目的码头可以不配（只有一个码头的图）：那就没有航行目标、也不会「到了」；
+    // 纯自然无人岛（map_dock_count() == 0）允许无码头野泊进场，保留空艇
+    if (ship && origin_index < 0 && map->map_dock_count() > 0) {
         ERR_PRINT(vformat("Expedition: 出发码头 #%d 不存在，空艇不上场", origin_dock));
         ship->set_visible(false);
         ship->set_process_mode(PROCESS_MODE_DISABLED);
@@ -343,6 +344,54 @@ void Expedition::initialize_expedition(bool p_direct_landing) {
         } else {
             ERR_PRINT(String(U"剧情出生坐标没有真实地面"));
             if (p_direct_landing) spawn_at_dock();
+        }
+    } else if (!has_dock) {
+        Vector3 land;
+        if (nearest_land(Vector3(0, 0, 0), land)) {
+            map->map_prepare(land);
+            const double ground = map->map_surface(land);
+            if (std::isfinite(ground)) {
+                land.y = real_t(ground + 0.1);
+            }
+            player->set_global_position(land);
+        }
+    }
+    if (ship && !has_dock) {
+        struct MapWildGround : LandingGround {
+            MapHost *host = nullptr;
+            bool height(double p_x, double p_z, double &r_y) const override { return host->map_landing_height(p_x, p_z, r_y); }
+            bool water(double p_x, double p_z) const override { return host->map_water_at(p_x, p_z); }
+        } wild_ground;
+        wild_ground.host = map;
+        const Vector3 p = player->get_global_position();
+        bool landed = false;
+        LandingRules rules;
+        for (double r = 14.0; r <= 84.0 && !landed; r += 10.0) {
+            const int dirs = 12;
+            for (int k = 0; k < dirs && !landed; ++k) {
+                const double a = Math_TAU * double(k) / double(dirs);
+                const double sx = double(p.x) + r * std::cos(a);
+                const double sz = double(p.z) + r * std::sin(a);
+                double sy = 0.0;
+                if (!wild_ground.height(sx, sz, sy) || wild_ground.water(sx, sz)) {
+                    continue;
+                }
+                const double yaw = a + Math_PI * 0.5;
+                if (!landing_corners_ok(wild_ground, ship->get_layout_model(), sx, sz, yaw, rules)) {
+                    continue;
+                }
+                const WildLanding wl = plan_wild_landing(wild_ground, ship->get_layout_model(), sx, sy + rules.deck_lift_m, sz, yaw, rules, double(p.x), double(p.z));
+                if (wl.ok) {
+                    ship->set_pose(Vector3(real_t(sx), real_t(wl.deck_y), real_t(sz)), yaw);
+                    ship->set_gangway(wl.side, wl.run, wl.rise);
+                    landed = true;
+                }
+            }
+        }
+        if (!landed) {
+            const double sy = map->map_surface(Vector3(p.x + 18.0f, 0.0f, p.z));
+            const double base_y = std::isfinite(sy) ? std::max(double(p.y), sy) : double(p.y);
+            ship->set_pose(Vector3(p.x + 18.0f, real_t(base_y + 6.5), p.z), double(player->get_look_yaw()));
         }
     }
     // Godot 递归清除角色和 CameraPivot / SpringArm3D / Camera3D 的插值历史。
@@ -1638,6 +1687,11 @@ void Expedition::respawn() {
         const int dock = nearest_open_dock(target);
         if (dock >= 0) {
             ship->place_at(map->map_dock_berth(dock));
+        } else if (map->map_dock_count() == 0) {
+            const double sy = map->map_surface(Vector3(target.x + 18.0f, 0.0f, target.z));
+            const double base_y = std::isfinite(sy) ? std::max(double(target.y), sy) : double(target.y);
+            ship->clear_gangway();
+            ship->set_pose(Vector3(target.x + 18.0f, real_t(base_y + 6.5), target.z), 0.0);
         }
     }
 }

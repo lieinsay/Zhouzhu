@@ -206,7 +206,10 @@ void WorldMap::setup(const WorldGrid &p_grid, const Dictionary &p_info, const Wa
             ? map_texture(p_background->ground) : map_texture(build_map_image(p_grid, surveyed));
 
     const Dictionary source = p_info.get("source", Dictionary());
-    title = vformat(String(U"岛群 #%d · %s · 人口 %d"), int64_t(double(source.get("node", 0))), source.get("cls_zh", ""), int64_t(double(p_info.get("population", 0))));
+    const int64_t pop = int64_t(double(p_info.get("population", 0)));
+    title = pop > 0
+            ? vformat(String(U"岛群 #%d · %s · 人口 %d"), int64_t(double(source.get("node", 0))), source.get("cls_zh", ""), pop)
+            : vformat(String(U"岛群 #%d · %s"), int64_t(double(source.get("node", 0))), source.get("cls_zh", ""));
 
     landcover_names.clear();
     const Array classes = Dictionary(p_info.get("landcover", Dictionary())).get("classes", Array());

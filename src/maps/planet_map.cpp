@@ -69,6 +69,7 @@ void PlanetMap::_bind_methods() {
     ADD_SIGNAL(MethodInfo("selection_changed", PropertyInfo(Variant::INT, "node")));
     BIND_ENUM_CONSTANT(COLOR_CLASS);
     BIND_ENUM_CONSTANT(COLOR_CLIMATE);
+    BIND_ENUM_CONSTANT(COLOR_PRECIP);
     BIND_ENUM_CONSTANT(COLOR_STATE);
 }
 
@@ -247,8 +248,22 @@ Color PlanetMap::node_color(int p_node) const {
             }
             return stops[3];
         }
-        case COLOR_STATE:
-            return n.state >= 0 ? hashed_color(n.state) : Color(0.55f, 0.55f, 0.55f);
+        case COLOR_PRECIP: {
+            const double p = n.precip;
+            const Color stops[4] = { Color(0.78f, 0.62f, 0.36f), Color(0.52f, 0.82f, 0.44f), Color(0.30f, 0.82f, 0.88f), Color(0.28f, 0.52f, 0.98f) };
+            const double at[4] = { 0.2, 0.8, 1.4, 2.2 };
+            if (p <= at[0]) {
+                return stops[0];
+            }
+            for (int k = 0; k < 3; k++) {
+                if (p <= at[k + 1]) {
+                    return stops[k].lerp(stops[k + 1], float((p - at[k]) / (at[k + 1] - at[k])));
+                }
+            }
+            return stops[3];
+        }
+        case 9999:
+            return Color(0.55f, 0.55f, 0.55f);
         case COLOR_CLASS:
         default: {
             const Color c[4] = { Color(0.98f, 0.55f, 0.3f), Color(0.45f, 0.85f, 0.45f), Color(0.4f, 0.75f, 1.0f), Color(0.95f, 0.5f, 0.95f) };
@@ -285,8 +300,8 @@ String PlanetMap::readout(int p_node) {
         where += vformat(String(U" · 离你 %s km、方位 %d°"), String::num(d / 1000.0, d < 100000.0 ? 1 : 0), int(std::lround(bearing_deg(player_lat, player_lon, n.lat, n.lon))));
     }
     lines.push_back(where);
-    lines.push_back(vformat(String(U"%s · 人口 %s · 台面 %d m 年均 %s °C、温差 %s °C、降水 %s"), n.state >= 0 ? vformat(String(U"邦 %d"), n.state) : String(U"不属哪一邦（船团 / 部落）"),
-            population_text(n.pop), int(std::lround(n.height_m)), String::num(n.temp_c, 1), String::num(n.season_range_c, 1), String::num(n.precip, 2)));
+    lines.push_back(vformat(String(U"台面 %d m · 年均 %s °C · 温差 %s °C · 降水指数 %s"), int(std::lround(n.height_m)), String::num(n.temp_c, 1), String::num(n.season_range_c, 1), String::num(n.precip, 2))); //
+    (void)&population_text;
     GroupProvider *gp = Object::cast_to<GroupProvider>(ObjectDB::get_instance(provider_id));
     if (gp) {
         const Dictionary info = gp->get_group_info(p_node);
@@ -466,7 +481,7 @@ void PlanetMap::draw_globe() {
         return; // M 地图壳提供目标卡、图例和操作提示。
     }
     // 标题、图例、读数、选中与进度
-    static const char *const MODES[3] = { "类（橙 密接 · 绿 中疏 · 蓝 稀疏 · 紫 孤悬）", "气候（台面年均温：蓝 冷 → 红 热）", "邦（一邦一色，灰 = 船团 / 部落）" };
+    static const char *const MODES[3] = { "类（橙 密接 · 绿 中疏 · 蓝 稀疏 · 紫 孤悬）", "气候（台面年均温：蓝 冷 → 红 热）", "降水（相对降水：褐 干 → 绿 润 → 蓝 多雨）" };
     text(Vector2(24, 36), vformat(String(U"行星 · %d 个岛群 · 着色：%s"), planet->node_count(), String::utf8(MODES[color_mode])), 20, Color(0.95f, 0.9f, 0.75f));
     text(Vector2(24, 62), String(U"拖动转 · 滚轮缩放 · 点一下选中 · T / 双击 瞬移过去（开发者）· H 设为航向 · C 换着色 · 白圈 = 有包 · 黄圈 = 你在的群 · Esc / F2 合上"), 15,
             Color(0.7f, 0.72f, 0.7f));

@@ -292,6 +292,8 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_build_threads"), &GroupWorld::get_build_threads);
     ClassDB::bind_method(D_METHOD("set_async_load", "value"), &GroupWorld::set_async_load);
     ClassDB::bind_method(D_METHOD("get_async_load"), &GroupWorld::get_async_load);
+    ClassDB::bind_method(D_METHOD("set_legacy_sites_enabled", "value"), &GroupWorld::set_legacy_sites_enabled);
+    ClassDB::bind_method(D_METHOD("get_legacy_sites_enabled"), &GroupWorld::get_legacy_sites_enabled);
     ClassDB::bind_method(D_METHOD("is_loading"), &GroupWorld::is_loading);
     ClassDB::bind_method(D_METHOD("get_node_id"), &GroupWorld::get_node_id);
     ClassDB::bind_method(D_METHOD("get_local_offset_hours"), &GroupWorld::get_local_offset_hours);
@@ -311,6 +313,7 @@ void GroupWorld::_bind_methods() {
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "split", PROPERTY_HINT_RANGE, "0.5,4,0.05"), "set_split", "get_split");
     ADD_PROPERTY(PropertyInfo(Variant::INT, "build_threads", PROPERTY_HINT_RANGE, "1,16,1"), "set_build_threads", "get_build_threads");
     ADD_PROPERTY(PropertyInfo(Variant::BOOL, "async_load"), "set_async_load", "get_async_load");
+    ADD_PROPERTY(PropertyInfo(Variant::BOOL, "legacy_sites"), "set_legacy_sites_enabled", "get_legacy_sites_enabled");
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "river_radius", PROPERTY_HINT_RANGE, "500,20000,100"), "set_river_radius", "get_river_radius");
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "runoff_override", PROPERTY_HINT_RANGE, "-1,8,0.05"), "set_runoff_override", "get_runoff_override");
 }
@@ -660,12 +663,22 @@ bool GroupWorld::load_data(std::string &r_error) {
         r_error = std::string("读不了 ") + data_dir.path_join("terrain.bin").utf8().get_data() + "：" + error;
         return false;
     }
+    if (!legacy_sites_enabled) {
+        restore_natural_landcover(grid);
+    }
     const Variant parsed = JSON::parse_string(FileAccess::get_file_as_string(data_dir.path_join("world.json")));
     if (parsed.get_type() != Variant::DICTIONARY) {
         r_error = std::string("读不了 ") + data_dir.path_join("world.json").utf8().get_data();
         return false;
     }
     info = parsed;
+    if (!legacy_sites_enabled) {
+        info["population"] = 0;
+        info["villages"] = Array();
+        info["hamlets"] = Array();
+        info["docks"] = Array();
+        info.erase("polity");
+    }
     const String rivers_path=data_dir.path_join("rivers.tsv");
     const String compact_rivers=data_dir.path_join("rivers.bin");
     if(FileAccess::file_exists(compact_rivers)) {
@@ -765,18 +778,30 @@ bool GroupWorld::load_data(std::string &r_error) {
     const PackedByteArray sites_bytes = FileAccess::get_file_as_bytes(sites_path);
     const std::string sites_text(reinterpret_cast<const char *>(sites_bytes.ptr()), size_t(sites_bytes.size()));
     if (sites_bytes.is_empty() || !parse_world_sites(sites_text, sites, error)) {
-        ERR_PRINT(String("World: 读不了 ") + sites_path + "：" + String::utf8(error.c_str()) + String(U"（用 tools/export_skyisle.py --sites 导出）"));
+        if (legacy_sites_enabled) {
+            ERR_PRINT(String("World: 读不了 ") + sites_path + "：" + String::utf8(error.c_str()) + String(U"（用 tools/export_skyisle.py --sites 导出）"));
+        }
         sites = WorldSites();
     }
-    works = lay_world_works(terrain, sites);
-    freight_ports = plan_freight_ports(sites);
+    if (!legacy_sites_enabled) {
+        sites.docks.clear();
+        sites.settlements.clear();
+        works = WorldWorks();
+        freight_ports.clear();
+    } else {
+        works = lay_world_works(terrain, sites);
+        freight_ports = plan_freight_ports(sites);
+    }
 
-    // 资源：码头的坪压好之后规划采场与地标（采掘面让开坪）；散布让开采场与泊地。没有 resources.tsv 就没有
+    // 资源：默认仅保留纯自然矿藏、赋存与地标（泉眼、温泉、洞穴），不挂旧人文采场；开启 legacy_sites 时恢复旧采场
     const String resources_path = data_dir.path_join("resources.tsv");
     if (FileAccess::file_exists(resources_path)) {
         const PackedByteArray res_bytes = FileAccess::get_file_as_bytes(resources_path);
         const std::string res_text(reinterpret_cast<const char *>(res_bytes.ptr()), size_t(res_bytes.size()));
         if (parse_resources(res_text, resource_data, error)) {
+            if (!legacy_sites_enabled) {
+                resource_data.workings.clear();
+            }
             resource_plan = plan_resource_sites(terrain, sites, resource_data);
             resource_stocks.assign(resource_plan.sites.size(), ResourceStock());
             scatter = ResourceScatter(terrain, sites, resource_data, resource_plan, uint64_t(terrain_seed));
@@ -1504,7 +1529,7 @@ Dictionary GroupWorld::find_river_near(double p_x, double p_z, double p_radius, 
         const RiverStem &stem = terrain.get_rivers().get_stems()[size_t(s)];
         const RiverVertex &v = stem.v[size_t(i)], &w = stem.v[size_t(i) + 1];
         const double d = std::hypot(v.x - p_x, v.z - p_z);
-        if (v.acc >= p_min_acc_km2 && d < best && !terrain.near_pad(v.x, v.z, WorldTerrain::PAD_REACH_M)) {
+        if (v.acc >= p_min_acc_km2 && d < best && (terrain.surface_zones(v.x, v.z, 260.0) & TerrainSurfaceOverlay::ZONE_APRON) == 0) {
             best = d;
             const double len = std::max(1e-6, std::hypot(w.x - v.x, w.z - v.z));
             out["x"] = v.x;
@@ -1544,7 +1569,7 @@ Dictionary GroupWorld::find_river_near(double p_x, double p_z, double p_radius, 
                         s.water.reach_wet_width_m[r][i]<=0.1) continue;
                 const double skew=0.28*st.asymmetry*st.w_bf_m;
                 const double x=st.x-skew*st.tz, z=st.z+skew*st.tx, d=std::hypot(x-p_x,z-p_z);
-                if (d>=best || terrain.near_pad(x,z,WorldTerrain::PAD_REACH_M) ||
+                if (d>=best || (terrain.surface_zones(x,z,260.0) & TerrainSurfaceOverlay::ZONE_APRON)!=0 ||
                         grid.island[grid.nearest_cell(x,z)]!=entry.first) continue;
                 Dictionary reading=get_river_at(x,z);
                 if (!bool(reading.get("wet",false)) || bool(reading.get("lake",false))) continue;
@@ -2973,6 +2998,70 @@ void GroupWorld::rebuild_tile_now(uint64_t p_packed) {
     }
 }
 
+void GroupWorld::set_surface_overlay(std::shared_ptr<const TerrainSurfaceOverlay> p_overlay, double p_min_x, double p_min_z, double p_max_x, double p_max_z) {
+    terrain.set_surface_overlay(std::move(p_overlay));
+    if (!loaded || !(p_min_x <= p_max_x && p_min_z <= p_max_z)) {
+        return;
+    }
+    drain_landfall_geometry();
+    const double pad = 4.0;
+    const double x0 = p_min_x - pad, z0 = p_min_z - pad, x1 = p_max_x + pad, z1 = p_max_z + pad;
+    const TileKey lo = layout.leaf_at(x0, z0);
+    const TileKey hi = layout.leaf_at(x1, z1);
+    std::set<TileKey> keys;
+    const int min_ix = std::min(lo.ix, hi.ix), max_ix = std::max(lo.ix, hi.ix);
+    const int min_iz = std::min(lo.iz, hi.iz), max_iz = std::max(lo.iz, hi.iz);
+    for (int iz = min_iz; iz <= max_iz; ++iz) {
+        for (int ix = min_ix; ix <= max_ix; ++ix) {
+            TileKey key{ layout.get_max_level(), ix, iz };
+            release_landing(key);
+            for (;;) {
+                keys.insert(key);
+                if (!key.level) break;
+                key = { key.level - 1, key.ix / 2, key.iz / 2 };
+            }
+        }
+    }
+    tile_ready.erase(std::remove_if(tile_ready.begin(), tile_ready.end(), [&](const auto &item) {
+        return keys.count(item->key) != 0;
+    }), tile_ready.end());
+    for (const auto &key : keys) {
+        const auto packed = key.packed();
+        ++macro_tile_revisions[packed];
+        pool->cancel(job_key(JobKind::TILE, packed));
+        auto it = tiles.find(packed);
+        if (it != tiles.end()) {
+            it->second.natural.reset();
+            it->second.water_surface_only = false;
+            if (target_has(key)) {
+                rebuild_tile_now(packed);
+            } else {
+                if (it->second.node) {
+                    remove_child(it->second.node);
+                    it->second.node->queue_free();
+                }
+                tiles.erase(it);
+            }
+        }
+    }
+    const double rchunk = river_mesh_rules.chunk_m;
+    for (int rz = int(std::floor(z0 / rchunk)); rz <= int(std::floor(z1 / rchunk)); ++rz) {
+        for (int rx = int(std::floor(x0 / rchunk)); rx <= int(std::floor(x1 / rchunk)); ++rx) {
+            const RiverChunkKey rk{ rx, rz };
+            ++river_edit_revisions[rk.packed()];
+            pool->cancel(job_key(JobKind::RIVER, river_id(rk)));
+            body_water_mesh_cache.erase(rk.packed());
+            dirty_body_water_keys.insert(rk.packed());
+        }
+    }
+    if (scatter_stream) {
+        scatter_stream->rebuild_box(x0, z0, x1, z1);
+    }
+    has_target = false;
+    river_targeted = false;
+    margins_dirty = true;
+}
+
 void GroupWorld::refresh_macro_tiles(const MacroImpact &impact) {
     drain_landfall_geometry();
     std::set<TileKey> keys;
@@ -3179,13 +3268,12 @@ std::string GroupWorld::edit_blocker(int p_i, int p_j) {
             return "水里动不了土";
         }
     }
-    if (terrain.near_pad(cx, cz, 1.0)) {
-        return "这是码头的坪";
+    const uint8_t zones = terrain.surface_zones(cx, cz, 1.0);
+    if ((zones & TerrainSurfaceOverlay::ZONE_APRON) != 0) {
+        return "这是台基或坪面";
     }
-    for (const YardPlan &yard : terrain.get_yards()) {
-        if (yard.contains(cx, cz, 1.0)) {
-            return "这是船坞的坪";
-        }
+    if ((zones & TerrainSurfaceOverlay::ZONE_BASIN) != 0) {
+        return "这是坞坪或深槽";
     }
     if (Farm *farm = host_farm()) {
         const PlotLattice &lat = farm->get_model().get_lattice();

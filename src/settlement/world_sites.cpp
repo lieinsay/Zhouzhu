@@ -3,9 +3,159 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <memory>
 #include <sstream>
+#include <unordered_map>
 
 namespace {
+
+constexpr double LEGACY_PAD_BUCKET_M = 256.0;
+constexpr double LEGACY_PAD_REACH_M = 30.0;
+constexpr double LEGACY_YARD_REACH_M = 200.0;
+
+int64_t legacy_pad_key(int p_i, int p_j) {
+    return (int64_t(p_i) << 32) ^ int64_t(uint32_t(p_j));
+}
+
+// 旧码头与船坞对地形的压平/挖坑封装在旧聚落模块内部，通过纯几何 TerrainSurfaceOverlay 注入，
+// 使自然地形模块不再依赖任何码头或船坞类型，同时保持既有旧聚落单测与体检工具兼容。
+class LegacyWorksOverlay final : public TerrainSurfaceOverlay {
+    std::vector<DockPlan> pads_;
+    std::unordered_map<int64_t, std::vector<int>> pad_buckets_;
+    std::vector<YardPlan> yards_;
+    YardRules yard_rules_;
+
+public:
+    LegacyWorksOverlay(const std::vector<DockPlan> &p_docks, const std::vector<YardPlan> &p_yards, const YardRules &p_rules) :
+            yard_rules_(p_rules) {
+        for (const DockPlan &pad : p_docks) {
+            if (!pad.ok) {
+                continue;
+            }
+            const int index = int(pads_.size());
+            pads_.push_back(pad);
+            const double reach = pad.apron_m + LEGACY_PAD_REACH_M;
+            const int i0 = int(std::floor((pad.z - reach) / LEGACY_PAD_BUCKET_M));
+            const int i1 = int(std::floor((pad.z + reach) / LEGACY_PAD_BUCKET_M));
+            const int j0 = int(std::floor((pad.x - reach) / LEGACY_PAD_BUCKET_M));
+            const int j1 = int(std::floor((pad.x + reach) / LEGACY_PAD_BUCKET_M));
+            for (int i = i0; i <= i1; ++i) {
+                for (int j = j0; j <= j1; ++j) {
+                    pad_buckets_[legacy_pad_key(i, j)].push_back(index);
+                }
+            }
+        }
+        for (const YardPlan &yard : p_yards) {
+            if (yard.present) {
+                yards_.push_back(yard);
+            }
+        }
+    }
+
+    bool active_near(double p_x, double p_z, double p_margin) const noexcept override {
+        if (!pad_buckets_.empty()) {
+            const int i = int(std::floor(p_z / LEGACY_PAD_BUCKET_M));
+            const int j = int(std::floor(p_x / LEGACY_PAD_BUCKET_M));
+            if (p_margin <= 0.0) {
+                if (pad_buckets_.count(legacy_pad_key(i, j))) {
+                    return true;
+                }
+            } else {
+                const int i0 = int(std::floor((p_z - p_margin) / LEGACY_PAD_BUCKET_M));
+                const int i1 = int(std::floor((p_z + p_margin) / LEGACY_PAD_BUCKET_M));
+                const int j0 = int(std::floor((p_x - p_margin) / LEGACY_PAD_BUCKET_M));
+                const int j1 = int(std::floor((p_x + p_margin) / LEGACY_PAD_BUCKET_M));
+                for (int ii = i0; ii <= i1; ++ii) {
+                    for (int jj = j0; jj <= j1; ++jj) {
+                        if (pad_buckets_.count(legacy_pad_key(ii, jj))) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        for (const YardPlan &yard : yards_) {
+            const double reach = 0.5 * (yard.length + yard.width) + LEGACY_YARD_REACH_M + p_margin;
+            if (std::abs(p_x - yard.x) <= reach && std::abs(p_z - yard.z) <= reach &&
+                    yard.outside_distance(p_x, p_z) <= LEGACY_YARD_REACH_M + p_margin) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    double shape_height(double p_x, double p_z, double p_natural_top, float p_river_bank) const noexcept override {
+        double top = p_natural_top;
+        if (!pad_buckets_.empty()) {
+            const auto found = pad_buckets_.find(
+                    legacy_pad_key(int(std::floor(p_z / LEGACY_PAD_BUCKET_M)), int(std::floor(p_x / LEGACY_PAD_BUCKET_M))));
+            if (found != pad_buckets_.end()) {
+                for (int index : found->second) {
+                    const DockPlan &pad = pads_[size_t(index)];
+                    const double w = dock_pad_weight(pad, p_x, p_z) * (1.0 - double(p_river_bank));
+                    if (w > 0.0) {
+                        top += w * (pad.y - top);
+                    }
+                }
+            }
+        }
+        for (const YardPlan &yard : yards_) {
+            const double reach = 0.5 * (yard.length + yard.width) + LEGACY_YARD_REACH_M;
+            if (std::abs(p_x - yard.x) <= reach && std::abs(p_z - yard.z) <= reach &&
+                    yard.outside_distance(p_x, p_z) <= LEGACY_YARD_REACH_M) {
+                top = yard_carve(yard, yard_rules_, p_x, p_z, top);
+            }
+        }
+        return top;
+    }
+
+    bool excludes_water(double p_x, double p_z, double p_margin) const noexcept override {
+        for (const YardPlan &yard : yards_) {
+            if (yard.contains(p_x, p_z, p_margin)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool excludes_water_box(double p_x0, double p_z0, double p_x1, double p_z1, double p_margin) const noexcept override {
+        for (const YardPlan &yard : yards_) {
+            const double half = 0.5 * (yard.length + yard.width) + p_margin;
+            if (!(p_x1 < yard.x - half || p_x0 > yard.x + half || p_z1 < yard.z - half || p_z0 > yard.z + half)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    uint8_t zone_mask(double p_x, double p_z, double p_margin) const noexcept override {
+        uint8_t mask = 0;
+        if (!pad_buckets_.empty()) {
+            const auto found = pad_buckets_.find(
+                    legacy_pad_key(int(std::floor(p_z / LEGACY_PAD_BUCKET_M)), int(std::floor(p_x / LEGACY_PAD_BUCKET_M))));
+            if (found != pad_buckets_.end()) {
+                for (int index : found->second) {
+                    const DockPlan &pad = pads_[size_t(index)];
+                    if (std::hypot(p_x - pad.x, p_z - pad.z) <= pad.apron_m + p_margin) {
+                        mask |= ZONE_APRON;
+                        break;
+                    }
+                }
+            }
+        }
+        for (const YardPlan &yard : yards_) {
+            if (yard.contains(p_x, p_z, p_margin)) {
+                mask |= ZONE_BASIN;
+                break;
+            }
+        }
+        return mask;
+    }
+
+    bool clears_scatter(double p_x, double p_z, double p_margin) const noexcept override {
+        return (zone_mask(p_x, p_z, p_margin) & ZONE_APRON) != 0;
+    }
+};
 
 std::vector<std::string> split_tabs(const std::string &p_line) {
     std::vector<std::string> fields;
@@ -134,7 +284,7 @@ std::vector<DockPlan> plan_world_docks(const WorldTerrain &p_terrain, const Worl
 WorldWorks lay_world_works(WorldTerrain &r_terrain, const WorldSites &p_sites) {
     WorldWorks works;
     works.docks = plan_world_docks(r_terrain, p_sites, world_dock_rules());
-    r_terrain.set_pads(works.docks);
+    r_terrain.set_surface_overlay(std::make_shared<const LegacyWorksOverlay>(works.docks, std::vector<YardPlan>{}, YardRules{}));
     const YardRules yard_rules = world_yard_rules();
     works.yards.resize(works.docks.size());
     for (size_t k = 0; k < works.docks.size(); k++) {
@@ -142,7 +292,11 @@ WorldWorks lay_world_works(WorldTerrain &r_terrain, const WorldSites &p_sites) {
             works.yards[k] = plan_world_yard(r_terrain, works.docks[k], yard_rules);
         }
     }
-    r_terrain.set_yards(works.yards, yard_rules);
+    if (works.docks.empty() && works.yards.empty()) {
+        r_terrain.set_surface_overlay(nullptr);
+    } else {
+        r_terrain.set_surface_overlay(std::make_shared<const LegacyWorksOverlay>(works.docks, works.yards, yard_rules));
+    }
     return works;
 }
 

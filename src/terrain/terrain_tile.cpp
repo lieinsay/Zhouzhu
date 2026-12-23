@@ -94,7 +94,7 @@ GroundColor ground_color(const WorldTerrain &p_terrain, const TerrainSample &p_s
     r_season.bank=p_sample.bank_surface;
     const CoverBlend &blend = p_terrain.get_cover();
     const CoverStencil st = blend.stencil(p_x, p_z);
-    const CoverMix mix = blend.mix(st, p_x, p_z, p_footprint);
+    const CoverMix mix = p_terrain.cover(st, p_x, p_z, p_footprint);
     const GroundColor exposed = surface_rock_color(p_terrain.get_grid(), p_x, p_z);
     // 季相份额：草坡、高山草甸、湿地、崖缘的草、虚空外推的地（当草坡）、有河网时的「河道」滩草都是草；可耕地、梯田是田
     double herb = mix.w[0] + 0.5 * mix.w[COVER_CLIFF_EDGE] + mix.w[COVER_ALPINE] + mix.w[COVER_GRASS] + 0.7 * mix.w[COVER_WETLAND] +
