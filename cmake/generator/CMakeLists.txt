@@ -5,8 +5,14 @@ endif()
 find_package(Threads REQUIRED)
 set(core "${PROJECT_SOURCE_DIR}/src/generator")
 
-add_library(zhouzhu_generator STATIC
+# 配置解析和身份由服务、制包及独立读取共用。
+add_library(zhouzhu_generation_config STATIC
     ${core}/src/config.cpp
+    ${PROJECT_SOURCE_DIR}/src/generation/gen_config.cpp
+    ${PROJECT_SOURCE_DIR}/src/generation/py_format.cpp)
+target_include_directories(zhouzhu_generation_config PUBLIC "${core}/include" "${PROJECT_SOURCE_DIR}/src")
+
+add_library(zhouzhu_generator STATIC
     ${core}/src/flow.cpp
     ${core}/src/grid.cpp
     ${core}/src/island/accepted_bedload.cpp
@@ -87,10 +93,12 @@ add_library(zhouzhu_generator STATIC
 target_include_directories(zhouzhu_generator
     PUBLIC "${core}/include"
     PRIVATE "${core}/src" "${core}/third_party/eigen-3.4.0" "${core}/third_party")
-target_link_libraries(zhouzhu_generator PUBLIC Threads::Threads)
-set_target_properties(zhouzhu_generator PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
-if(MSVC)
-    target_compile_options(zhouzhu_generator PRIVATE /utf-8 /fp:precise /EHsc /permissive- /W3 /wd4244 /wd4267)
-else()
-    target_compile_options(zhouzhu_generator PRIVATE -ffp-contract=off -Wall -Wno-sign-compare)
-endif()
+target_link_libraries(zhouzhu_generator PUBLIC zhouzhu_generation_config Threads::Threads)
+foreach(target IN ITEMS zhouzhu_generation_config zhouzhu_generator)
+    set_target_properties(${target} PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /utf-8 /fp:precise /EHsc /permissive- /W3 /wd4244 /wd4267)
+    else()
+        target_compile_options(${target} PRIVATE -ffp-contract=off -Wall -Wno-sign-compare)
+    endif()
+endforeach()

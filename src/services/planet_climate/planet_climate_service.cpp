@@ -304,7 +304,7 @@ std::shared_ptr<const CachedGroupWeather> PlanetClimateService::get_or_build_wea
     entry->climate = base->climate;
     entry->daily = base->daily;
     entry->season_params = base->params;
-    Rng rng = weather_rng(base->inputs, year);
+    auto rng = skyisle::island::part_rng(base->inputs, "weather:" + std::to_string(year));
     entry->weather = simulate_year(rng, base->climate, base->daily, base->params,
                                    base->inputs.height_m, island_cfg_, rim_m, base->inputs.lapse_c_per_km);
 
@@ -413,7 +413,7 @@ bool PlanetClimateService::sample_daily_weather(
 
     const double speed = wy->weather.wind_ms[idx];
     const double from_deg = wy->weather.wind_from_deg[idx];
-    const double from_rad = from_deg * (PI / 180.0);
+    const double from_rad = from_deg * (skyisle::PI / 180.0);
 
     r_out.valid = true;
     r_out.calendar_day = calendar_day;

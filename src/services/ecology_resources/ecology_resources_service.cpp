@@ -6,8 +6,7 @@
 
 #include "resources/resource_sites.h"
 #include "services/ecology_resources/landform_detect.h"
-#include "services/gen_base/grid.h"
-#include "services/terrain_geology/landform_pass.h"
+#include "skyisle/grid.hpp"
 #include "terrain/world_grid.h"
 
 namespace zhouzhu::services::ecology {

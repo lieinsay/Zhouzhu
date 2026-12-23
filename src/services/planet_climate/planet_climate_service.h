@@ -14,7 +14,6 @@
 #include "services/planet_climate/config_tsv.h"
 #include "services/planet_climate/local_climate.h"
 #include "services/planet_climate/planet_slice.h"
-#include "services/planet_climate/planet_types.h"
 #include "sim/fold_observability.h"
 
 namespace zhouzhu::services::climate {

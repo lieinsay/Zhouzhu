@@ -19,7 +19,7 @@ struct WorldGrid;
 
 namespace zhouzhu::services::ecology {
 
-// 生态与天然矿脉标准世界服务（纯 C++17，零 godot_cpp 头，零 skyisle 头）：
+// 生态与天然矿脉标准世界服务（纯 C++17，复用自然生成核心，无 Godot 依赖）：
 // - 模块 ID: MOD_ECOLOGY_RESOURCES ("ecology_resources")
 // - 硬依赖: terrain_geology (ITerrainSurfaceView)
 // - 可选借用: water_hydrology / planet_climate / building_settlement

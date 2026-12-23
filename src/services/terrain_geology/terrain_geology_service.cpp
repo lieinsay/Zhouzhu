@@ -6,7 +6,6 @@
 #include <limits>
 
 #include "services/planet_climate/planet_climate_service.h"
-#include "services/terrain_geology/landform_pass.h"
 #include "terrain/world_grid.h"
 #include "terrain/world_terrain.h"
 
@@ -125,7 +124,7 @@ void TerrainGeologyService::set_native_inputs(NodeTerrainInputs inp, TerrainPlan
 void TerrainGeologyService::set_native_climate_slice(const climate::PlanetClimateSlice &slice,
                                                      const climate::NodeClimateInputs &node_inputs,
                                                      const Config &island_cfg) {
-    set_native_inputs(make_node_terrain_inputs(node_inputs), make_terrain_planet_view(slice), island_cfg);
+    set_native_inputs(node_inputs, slice, island_cfg);
 }
 
 void TerrainGeologyService::bind_natural_pack(const WorldGrid &natural_grid, const WorldTerrain &natural_terrain, double grad_eps_m) {
@@ -190,7 +189,7 @@ bool TerrainGeologyService::genesis_step(std::string &r_error) {
 
         TerrainGroup g = build_terrain(inp, pv, island_cfg_, native_cfg_.res_m, native_cfg_.threads);
         if (native_cfg_.run_finalize) {
-            finalize_islands(g, false, 0.0);
+            skyisle::island::finalize_islands(g);
         }
         if (native_cfg_.compute_lithology) {
             compute_lith(g);

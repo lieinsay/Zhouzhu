@@ -5,8 +5,6 @@ if(MSVC)
 endif()
 set(ZHOUZHU_SRC "${PROJECT_SOURCE_DIR}/src")
 add_library(zhouzhu_gen STATIC
-    ${ZHOUZHU_SRC}/generation/gen_config.cpp
-    ${ZHOUZHU_SRC}/generation/gen_config.h
     ${ZHOUZHU_SRC}/generation/gen_core.cpp
     ${ZHOUZHU_SRC}/generation/gen_core.h
     ${ZHOUZHU_SRC}/generation/gen_export.cpp
@@ -17,8 +15,6 @@ add_library(zhouzhu_gen STATIC
     ${ZHOUZHU_SRC}/generation/watershed_archive.h
     ${ZHOUZHU_SRC}/support/inflate.cpp
     ${ZHOUZHU_SRC}/support/inflate.h
-    ${ZHOUZHU_SRC}/generation/py_format.cpp
-    ${ZHOUZHU_SRC}/generation/py_format.h
     ${ZHOUZHU_SRC}/generation/scipy_edt.cpp
     ${ZHOUZHU_SRC}/generation/scipy_edt.h
 )

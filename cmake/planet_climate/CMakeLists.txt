@@ -15,6 +15,7 @@ set_target_properties(zhouzhu_planet_climate PROPERTIES
     POSITION_INDEPENDENT_CODE ON
 )
 target_include_directories(zhouzhu_planet_climate PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_link_libraries(zhouzhu_planet_climate PUBLIC zhouzhu_generator)
 if(MSVC)
     target_compile_options(zhouzhu_planet_climate PRIVATE /utf-8 /fp:precise /EHsc /permissive- /W3 /wd4244 /wd4267)
 else()

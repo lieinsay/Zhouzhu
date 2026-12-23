@@ -19,7 +19,7 @@ class WorldTerrain;
 
 namespace zhouzhu::services::terrain {
 
-// 地形与五层岩土标准世界服务（纯 C++17，零 godot_cpp 头，零 skyisle 头）：
+// 地形与五层岩土标准世界服务（纯 C++17，复用自然生成核心，无 Godot 依赖）：
 // - 模块 ID: MOD_TERRAIN_GEOLOGY ("terrain_geology")
 // - 硬依赖: 无
 // - 可选借用: planet_climate (IClimateForcingView，创世造山时自动提取气候切片), water_hydrology, building_settlement (ISettlementOverlayProvider，反向反馈挖填贴片)

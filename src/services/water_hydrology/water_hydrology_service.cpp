@@ -41,209 +41,6 @@ double compute_manning_speed_mps(double depth_m, double slope) noexcept {
     return std::clamp(v, 0.05, 6.0);
 }
 
-skyisle::Config to_skyisle_config(const gen_base::Config &src) {
-    skyisle::Config dst;
-    dst.num = src.num;
-    dst.vec = src.vec;
-    dst.str = src.str;
-    return dst;
-}
-
-template <class DstGrid, class SrcGrid>
-DstGrid copy_grid(const SrcGrid &src) {
-    DstGrid dst;
-    dst.H = src.H;
-    dst.W = src.W;
-    dst.v = src.v;
-    return dst;
-}
-
-skyisle::island::Calendar to_skyisle_calendar(const climate::Calendar &c) {
-    skyisle::island::Calendar out;
-    out.seasons = c.seasons;
-    out.months_per_season = c.months_per_season;
-    out.days_per_month = c.days_per_month;
-    out.days_per_season = c.days_per_season;
-    out.year_days = c.year_days;
-    out.offset = c.offset;
-    return out;
-}
-
-skyisle::island::NodeInputs to_skyisle_node_inputs(const terrain::NodeTerrainInputs &src) {
-    skyisle::island::NodeInputs out;
-    out.node = src.node;
-    out.seed = src.seed;
-    out.lat = src.lat;
-    out.lon = src.lon;
-    out.area_km2 = src.area_km2;
-    out.main_area_km2 = src.main_area_km2;
-    out.height_m = src.height_m;
-    out.age = src.age;
-    out.layered = src.layered;
-    out.keel_clearance_m = src.keel_clearance_m;
-    out.area_median_km2 = src.area_median_km2;
-    out.precip = src.precip;
-    out.temp_sea = src.temp_sea;
-    out.lapse_c_per_km = src.lapse_c_per_km;
-    out.arable_frac = 0.0; // 纯自然水文服务不注入旧预设耕地份额
-    out.river_size = src.river_size;
-    out.precip_mm_ref = src.precip_mm_ref;
-    out.precip_share = src.precip_share;
-    out.has_river = src.has_river;
-    out.temp = src.temp;
-    out.storm = src.storm;
-    out.window = src.window;
-    out.season_range = src.season_range;
-    out.season_range_sea = src.season_range_sea;
-    out.temp_winter = src.temp_winter;
-    out.temp_summer = src.temp_summer;
-    out.pop = 0.0;
-    return out;
-}
-
-skyisle::island::PlanetView to_skyisle_planet_view(const climate::PlanetClimateSlice &src) {
-    skyisle::island::PlanetView out;
-    out.radius_km = src.radius_km;
-    out.surface_radius_km = src.surface_radius_km;
-    out.land_frac_cap = src.land_frac_cap;
-    out.year_s = src.year_s;
-    out.plate_grid = { src.plate_grid.lat0, src.plate_grid.dlat, src.plate_grid.lon0, src.plate_grid.dlon, src.plate_grid.nlat, src.plate_grid.nlon };
-    out.plate_K = src.plate_K;
-    out.plate_btype = src.plate_btype;
-    out.plate_lats = src.plate_lats;
-    out.plate_lons = src.plate_lons;
-    out.isl_lat = src.isl_lat;
-    out.isl_lon = src.isl_lon;
-    out.isl_area = src.isl_area;
-    out.wind_grid = { src.wind_grid.lat0, src.wind_grid.dlat, src.wind_grid.lon0, src.wind_grid.dlon, src.wind_grid.nlat, src.wind_grid.nlon };
-    out.wind_u = src.wind_u;
-    out.wind_v = src.wind_v;
-    out.cg_grid = { src.cg_grid.lat0, src.cg_grid.dlat, src.cg_grid.lon0, src.cg_grid.dlon, src.cg_grid.nlat, src.cg_grid.nlon };
-    out.cg_precip = src.cg_precip;
-    out.cg_storm = src.cg_storm;
-    out.cg_window = src.cg_window;
-    out.cg_cont = src.cg_cont;
-    out.band_lons = src.band_lons;
-    out.band_eq_n = src.band_eq_n;
-    out.band_eq_s = src.band_eq_s;
-    out.tilt_deg = src.tilt_deg;
-    out.tau_land = src.tau_land;
-    out.tau_ocean = src.tau_ocean;
-    out.alt_cont = src.alt_cont;
-    out.season_shift = src.season_shift;
-    out.band_shift_k = src.band_shift_k;
-    out.cal = to_skyisle_calendar(src.cal);
-    return out;
-}
-
-skyisle::island::StratRec to_skyisle_strat(const terrain::StratRec &s) {
-    skyisle::island::StratRec out;
-    out.on = s.on;
-    out.t_cap = s.t_cap;
-    out.t_sed = s.t_sed;
-    out.t_gab = s.t_gab;
-    out.bed_lime = s.bed_lime;
-    out.bed_marl = s.bed_marl;
-    out.bed_phase = s.bed_phase;
-    out.exhume = s.exhume;
-    out.scale = s.scale;
-    return out;
-}
-
-std::shared_ptr<skyisle::island::Group> convert_terrain_group(const terrain::TerrainGroup &tg) {
-    auto g = std::make_shared<skyisle::island::Group>();
-    g->inp = to_skyisle_node_inputs(tg.inp);
-    g->layout_changed = tg.layout_changed;
-    g->layout_fingerprint = tg.layout_fingerprint;
-    g->proposed_fingerprint = tg.proposed_fingerprint;
-    g->H = tg.H;
-    g->W = tg.W;
-    g->res_km = tg.res_km;
-    g->x0 = tg.x0;
-    g->y0 = tg.y0;
-    g->origin_x = tg.origin_x;
-    g->origin_y = tg.origin_y;
-    g->height = copy_grid<skyisle::GridD>(tg.height);
-    g->island_id = copy_grid<skyisle::Grid<int16_t>>(tg.island_id);
-    g->cliff = copy_grid<skyisle::Mask>(tg.cliff);
-    g->strat_top = copy_grid<skyisle::GridD>(tg.strat_top);
-    g->skel_top = copy_grid<skyisle::GridD>(tg.skel_top);
-    g->lith = copy_grid<skyisle::Grid<uint8_t>>(tg.lith);
-    g->loose0 = copy_grid<skyisle::GridD>(tg.loose0);
-    g->loose = copy_grid<skyisle::GridD>(tg.loose);
-    g->slide_dep = copy_grid<skyisle::GridD>(tg.slide_dep);
-    g->surface_bed_flux = copy_grid<skyisle::GridD>(tg.surface_bed_flux);
-    g->surface_fluvial_cut = copy_grid<skyisle::GridD>(tg.surface_fluvial_cut);
-    g->surface_ground = copy_grid<skyisle::GridD>(tg.surface_ground);
-    g->surface_loose = copy_grid<skyisle::GridD>(tg.surface_loose);
-    g->karst = copy_grid<skyisle::Grid<uint8_t>>(tg.karst);
-    g->karst_out = copy_grid<skyisle::GridD>(tg.karst_out);
-    g->rockwall_m = copy_grid<skyisle::GridD>(tg.rockwall_m);
-    g->rockwall_dir = copy_grid<skyisle::Grid<uint8_t>>(tg.rockwall_dir);
-    g->coast_dist = copy_grid<skyisle::GridD>(tg.coast_dist);
-    g->rims = tg.rims;
-    g->axis = tg.axis;
-    g->kernel = tg.kernel;
-    g->btype = tg.btype;
-    g->node_kind = static_cast<skyisle::island::AgeKind>(tg.node_kind);
-    g->n = tg.n;
-    g->sec_layout = tg.sec_layout;
-    g->sec_paste = tg.sec_paste;
-    g->sec_total = tg.sec_total;
-
-    g->islands.reserve(tg.islands.size());
-    for (const auto &ir : tg.islands) {
-        skyisle::island::IslandRec dst;
-        dst.id = ir.id;
-        dst.cores.reserve(ir.cores.size());
-        for (const auto &cr : ir.cores) {
-            dst.cores.push_back({ cr.seed_x, cr.seed_y, cr.strength, cr.cells, cr.peak, cr.load, cr.load_x, cr.load_y, cr.mean_above });
-        }
-        dst.gcx = ir.gcx;
-        dst.gcy = ir.gcy;
-        dst.area_cells = ir.area_cells;
-        dst.area_target = ir.area_target;
-        dst.cx = ir.cx;
-        dst.cy = ir.cy;
-        dst.surface = ir.surface;
-        dst.relief_target = ir.relief_target;
-        dst.rim = ir.rim;
-        dst.peak = ir.peak;
-        dst.keel = ir.keel;
-        dst.age = ir.age;
-        dst.fl = ir.fl;
-        dst.kind = static_cast<skyisle::island::AgeKind>(ir.kind);
-        dst.strat = to_skyisle_strat(ir.strat);
-        dst.r0 = ir.r0;
-        dst.c0 = ir.c0;
-        dst.m = ir.m;
-        dst.rim_j = ir.rim_j;
-        dst.keel_j = ir.keel_j;
-        dst.age_j = ir.age_j;
-        dst.peak_j = ir.peak_j;
-        dst.cliff_j = ir.cliff_j;
-        dst.area_j = ir.area_j;
-        dst.cx_j = ir.cx_j;
-        dst.cy_j = ir.cy_j;
-        dst.cap_ran = ir.cap_ran;
-        dst.captures = ir.captures;
-        g->islands.push_back(std::move(dst));
-    }
-    g->links.reserve(tg.links.size());
-    for (const auto &lk : tg.links) {
-        g->links.push_back({ lk.a, lk.b, lk.gap, lk.dh, lk.fallback });
-    }
-    g->masks_pos.reserve(tg.masks_pos.size());
-    for (const auto &mp : tg.masks_pos) {
-        g->masks_pos.push_back({ copy_grid<skyisle::Mask>(mp.mask), mp.r0, mp.c0 });
-    }
-    g->lim.reserve(tg.lim.size());
-    for (const auto &lm : tg.lim) {
-        g->lim.push_back({ lm.node, lm.dist_km, lm.ux, lm.uy, lm.limit_km });
-    }
-    return g;
-}
-
 } // namespace
 
 WaterHydrologyService::WaterHydrologyService() :
@@ -332,10 +129,6 @@ void WaterHydrologyService::set_synthetic_channel(SyntheticWaterChannelSpec spec
     pack_lakes_ = nullptr;
 }
 
-void WaterHydrologyService::set_native_config(gen_base::Config island_cfg, int threads, bool build_rivernet) {
-    set_native_config(to_skyisle_config(island_cfg), threads, build_rivernet);
-}
-
 void WaterHydrologyService::set_native_config(skyisle::Config island_cfg, int threads, bool build_rivernet) {
     mode_ = SourceMode::NativeGenesis;
     island_cfg_ = std::move(island_cfg);
@@ -405,7 +198,7 @@ bool WaterHydrologyService::genesis_step(std::string &r_error) {
         return false;
     }
     if (!has_island_cfg_) {
-        island_cfg_ = to_skyisle_config(terrain_service_->island_config());
+        island_cfg_ = terrain_service_->island_config();
         has_island_cfg_ = !island_cfg_.num.empty();
     }
     if (!has_island_cfg_ || island_cfg_.num.empty()) {
@@ -414,10 +207,12 @@ bool WaterHydrologyService::genesis_step(std::string &r_error) {
     }
 
     try {
-        std::shared_ptr<skyisle::island::Group> g = convert_terrain_group(terrain_service_->generated_group());
+        // 水系会修改地表，保持原服务的独立副本及禁用预设开垦的语义。
+        auto g = std::make_shared<skyisle::island::Group>(terrain_service_->generated_group());
+        g->inp.arable_frac = 0.;
         skyisle::island::PlanetView pv;
         if (climate_service_ != nullptr && climate_service_->is_generated()) {
-            pv = to_skyisle_planet_view(climate_service_->slice());
+            pv = climate_service_->slice();
         } else {
             // 安全降级：未挂载 planet_climate 时使用最小物理默认值驱动纯自然水文
             pv.radius_km = 6371.0;

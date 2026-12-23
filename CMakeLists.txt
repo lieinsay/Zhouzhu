@@ -316,77 +316,29 @@ set(ZHOUZHU_KERNEL_GODOT_SOURCES
     src/kernel/world_kernel_node.h
 )
 
-# 独立吸收的纯 C++17 基础数值原语与行星气候服务（零 Godot、零 extern/skyisle-gen、零 ⑤–⑨ 政治逻辑）
+# 旧注册表的兼容服务共用自然生成核心。
 set(ZHOUZHU_SERVICE_CLIMATE_SOURCES
-    src/services/gen_base/config.cpp
     src/services/gen_base/config.h
-    src/services/gen_base/flow.cpp
-    src/services/gen_base/flow.h
-    src/services/gen_base/grid.cpp
-    src/services/gen_base/grid.h
-    src/services/gen_base/json.h
-    src/services/gen_base/rng.cpp
-    src/services/gen_base/rng.h
     src/services/planet_climate/config_tsv.cpp
     src/services/planet_climate/config_tsv.h
-    src/services/planet_climate/graph.cpp
-    src/services/planet_climate/graph.h
-    src/services/planet_climate/local_climate.cpp
     src/services/planet_climate/local_climate.h
     src/services/planet_climate/planet_climate_service.cpp
     src/services/planet_climate/planet_climate_service.h
-    src/services/planet_climate/planet_slice.cpp
     src/services/planet_climate/planet_slice.h
-    src/services/planet_climate/planet_types.h
-    src/services/planet_climate/sphere.cpp
-    src/services/planet_climate/stage12.cpp
-    src/services/planet_climate/stage3.cpp
-    src/services/planet_climate/stage4.cpp
 )
 add_subdirectory(cmake/planet_climate)
 
-# 独立吸收的纯 C++17 地形与五层岩土服务（零 Godot、零 extern/skyisle-gen、零旧聚落/农田/水利死代码）
 set(ZHOUZHU_SERVICE_TERRAIN_SOURCES
-    src/services/terrain_geology/basin_routing.cpp
-    src/services/terrain_geology/basin_routing.h
-    src/services/terrain_geology/bedrock_processes.cpp
-    src/services/terrain_geology/bedrock_processes.h
-    src/services/terrain_geology/build_terrain.cpp
     src/services/terrain_geology/build_terrain.h
-    src/services/terrain_geology/coast.cpp
-    src/services/terrain_geology/coast.h
-    src/services/terrain_geology/colluvial_storm.cpp
-    src/services/terrain_geology/colluvial_storm.h
-    src/services/terrain_geology/hillslope_creep.cpp
-    src/services/terrain_geology/hillslope_mesh.cpp
-    src/services/terrain_geology/hillslope_mesh.h
-    src/services/terrain_geology/landform_pass.cpp
-    src/services/terrain_geology/landform_pass.h
-    src/services/terrain_geology/layout.cpp
-    src/services/terrain_geology/layout.h
-    src/services/terrain_geology/layout_footprint.h
-    src/services/terrain_geology/strat.cpp
-    src/services/terrain_geology/strat.h
-    src/services/terrain_geology/structural_basins.cpp
-    src/services/terrain_geology/structural_basins.h
-    src/services/terrain_geology/surface.cpp
-    src/services/terrain_geology/surface.h
-    src/services/terrain_geology/terrain.cpp
-    src/services/terrain_geology/terrain.h
     src/services/terrain_geology/terrain_geology_service.cpp
     src/services/terrain_geology/terrain_geology_service.h
-    src/services/terrain_geology/territory.cpp
-    src/services/terrain_geology/territory.h
-    src/services/terrain_geology/territory_capacity.h
     src/services/terrain_geology/types.h
 )
 add_subdirectory(cmake/terrain_geology)
 
-# 独立吸收的纯 C++17 生态与 16 类天然矿脉服务（零 Godot、零 extern/skyisle-gen、硬依赖 terrain_geology）
 set(ZHOUZHU_SERVICE_ECOLOGY_SOURCES
     src/services/ecology_resources/ecology_resources_service.cpp
     src/services/ecology_resources/ecology_resources_service.h
-    src/services/ecology_resources/landform_detect.cpp
     src/services/ecology_resources/landform_detect.h
     src/services/ecology_resources/resources.cpp
     src/services/ecology_resources/resources.h

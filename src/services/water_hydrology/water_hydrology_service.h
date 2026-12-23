@@ -84,7 +84,6 @@ public:
     void set_synthetic_channel(SyntheticWaterChannelSpec spec);
     void clear_synthetic_channel() noexcept { has_synthetic_channel_ = false; mode_ = SourceMode::Synthetic; }
 
-    void set_native_config(gen_base::Config island_cfg, int threads = 1, bool build_rivernet = true);
     void set_native_config(skyisle::Config island_cfg, int threads = 1, bool build_rivernet = true);
 
     void bind_natural_pack(const WorldGrid &natural_grid,
