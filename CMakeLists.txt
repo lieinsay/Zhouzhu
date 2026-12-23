@@ -39,6 +39,14 @@ set(ZHOUZHU_GENERATOR_COMMIT "absorbed-modular")
 add_subdirectory(cmake/generator)
 add_subdirectory(cmake/zhouzhu_gen)
 
+# 独立链接才能验证读包不会通过游戏、测试总集或生成入口引入其他服务。
+add_executable(zhouzhu_island_data_tests EXCLUDE_FROM_ALL tests/island_data_tests.cpp)
+target_link_libraries(zhouzhu_island_data_tests PRIVATE zhouzhu_island_data)
+set_target_properties(zhouzhu_island_data_tests PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
+if(MSVC)
+    target_compile_options(zhouzhu_island_data_tests PRIVATE /utf-8 /fp:precise)
+endif()
+
 # 进程内生成的命令行版（行星计划 P6e）：与游戏同一份代码，不要 Godot、不要 Python——逐字节对照、量速度、离线补包（见 tools/zhouzhu_gen.cpp）
 add_executable(zhouzhu_gen_cli tools/zhouzhu_gen.cpp)
 target_link_libraries(zhouzhu_gen_cli PRIVATE zhouzhu_gen)
@@ -684,7 +692,7 @@ add_test(NAME core_rejects_unknown_group COMMAND zhouzhu_core_tests __missing_co
 set_tests_properties(core_rejects_unknown_group PROPERTIES WILL_FAIL TRUE)
 
 # 岛群体检：把开局那群（src/world/story_start.h）的全部码头与村落离线铺一遍（见 tools/site_survey.cpp）
-add_executable(zhouzhu_site_survey ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/site_survey.cpp)
+add_executable(zhouzhu_site_survey ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> tools/site_survey.cpp)
 target_include_directories(zhouzhu_site_survey PRIVATE src)
 target_link_libraries(zhouzhu_site_survey PRIVATE zhouzhu_water_hydrology zhouzhu_zlib zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
 set_target_properties(zhouzhu_site_survey PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
@@ -694,7 +702,7 @@ endif()
 target_compile_definitions(zhouzhu_site_survey PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
 # 建筑聚落服务独立网页解剖台与 CLI 巡检（纯 C++17 核心 + ws2_32，严禁链接 godot-cpp，绝不占用 zhouzhu.dll）
-add_executable(zhouzhu_settlement_lab ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/settlement_lab_main.cpp)
+add_executable(zhouzhu_settlement_lab ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> tools/settlement_lab_main.cpp)
 target_include_directories(zhouzhu_settlement_lab PRIVATE src)
 target_link_libraries(zhouzhu_settlement_lab PRIVATE zhouzhu_water_hydrology zhouzhu_zlib zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
 if(WIN32)
@@ -708,7 +716,7 @@ endif()
 target_compile_definitions(zhouzhu_settlement_lab PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
 # 全局总服务 WorldKernel 与跨模块折叠总控实验台（纯 C++17 核心 + ws2_32，严禁链接 godot-cpp）
-add_executable(zhouzhu_world_kernel_lab ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_WORLD_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/world_kernel_lab_main.cpp)
+add_executable(zhouzhu_world_kernel_lab ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_WORLD_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> tools/world_kernel_lab_main.cpp)
 target_include_directories(zhouzhu_world_kernel_lab PRIVATE src)
 target_link_libraries(zhouzhu_world_kernel_lab PRIVATE zhouzhu_water_hydrology zhouzhu_zlib zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
 if(WIN32)

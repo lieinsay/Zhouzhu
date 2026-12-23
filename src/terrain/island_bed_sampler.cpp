@@ -1,6 +1,7 @@
 #include "island_bed_sampler.h"
 
 #include "island_body_view.h"
+#include "island_data/island_package.h"
 #include "skyisle/island/island_body_survey.hpp"
 #include "macro_geology.h"
 #include <stdexcept>
@@ -68,10 +69,7 @@ IslandBedSampler::IslandBedSampler(std::shared_ptr<const isl::IslandBody3D> body
 }
 
 uint64_t IslandBedSampler::archive_version(std::string_view bytes) {
-    // 用整份档案标记快照版本，不用文件时间或对象地址。格式与 CRC 校验由原读包器负责。
-    uint64_t version = 14695981039346656037ULL;
-    for (unsigned char c : bytes) version = (version ^ c) * 1099511628211ULL;
-    return version;
+    return zhouzhu::island_data::archive_version(bytes);
 }
 
 static DynamicBedSample column_bed(const ResolvedColumn &col) {

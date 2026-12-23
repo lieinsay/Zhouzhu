@@ -17,13 +17,6 @@ LocalBankSurvey::LocalBankSurvey(const LocalMesh&m):ox(INFINITY),oz(INFINITY),sp
         if(std::fabs(i-u)<1e-7 && std::fabs(j-v)<1e-7)nodes[j*columns+i]=int(k);
     }
 }
-void LocalWaterForcing::validate_antecedent() const {
-    if (antecedent_rain_mm.size() != antecedent_temp_c.size())
-        throw std::invalid_argument("watershed antecedent rain and temperature counts differ");
-    for (size_t i = 0; i < antecedent_rain_mm.size(); ++i)
-        if (!(antecedent_rain_mm[i] >= 0.) || !std::isfinite(antecedent_rain_mm[i]) || !std::isfinite(antecedent_temp_c[i]))
-            throw std::invalid_argument("watershed antecedent weather must have finite temperature and nonnegative finite rainfall");
-}
 
 double LocalBankSurvey::elevation(double x,double z,const std::vector<double>&ground)const{
     const double u=(x-ox)/spacing,v=(z-oz)/spacing;
