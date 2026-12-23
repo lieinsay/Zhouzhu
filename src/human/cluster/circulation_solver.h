@@ -24,6 +24,8 @@ struct CirculationWaypoint {
     double y = 0.0;
     double z = 0.0;
     bool over_water_bridge = false; // Tier3 跨水木栈桥段节点
+    double water_surface_y_m = 0.0; // 有水时记录真实水面标高（供桥面净空计算）
+    double water_depth_m = 0.0;
 };
 
 struct CirculationSegment {

@@ -211,6 +211,8 @@ CirculationNetwork plan_circulation_network(const NaturalTerrainProbe &p_terrain
                 double move_cost = step_horiz * (1.0 + 14.0 * seg_slope * seg_slope + 1.5 * ns.slope);
                 if (ns.water) {
                     move_cost += step_horiz * 3.5;
+                } else if (ns.floodplain_risk_01 > 0.0) {
+                    move_cost += step_horiz * 2.5 * ns.floodplain_risk_01;
                 }
                 if (built_road_cells.count(GridPt{ nix, niz })) {
                     move_cost *= 0.45;
@@ -257,6 +259,10 @@ CirculationNetwork plan_circulation_network(const NaturalTerrainProbe &p_terrain
             wp.z = wz;
             wp.y = s.height_m;
             wp.over_water_bridge = s.water && allow_bridge;
+            wp.water_depth_m = s.water_depth_m;
+            wp.water_surface_y_m = std::isfinite(s.water_surface_y_m)
+                    ? s.water_surface_y_m
+                    : (s.height_m + s.water_depth_m);
             if (wp.over_water_bridge) {
                 seg.has_wooden_bridge = true;
             }
@@ -272,14 +278,15 @@ CirculationNetwork plan_circulation_network(const NaturalTerrainProbe &p_terrain
             poly.emplace_back(wx, wz);
         }
 
-        // Tier3 跨水段生成 0 截断河槽的 StiltPiers 木桩架空桥面构件
+        // Tier3 跨水段生成 0 截断河槽的 StiltPiers 木桩架空桥面构件（借用真实水面高程保证桥底净空）
         if (seg.has_wooden_bridge) {
             double bridge_deck_y = net.hub_y + 0.6;
             for (const CirculationWaypoint &wp : seg.points) {
                 if (!wp.over_water_bridge) {
                     bridge_deck_y = std::max(bridge_deck_y, wp.y + 0.45);
                 } else {
-                    bridge_deck_y = std::max(bridge_deck_y, wp.y + wp.over_water_bridge * 0.8);
+                    const double water_top = std::max(wp.y + wp.water_depth_m, wp.water_surface_y_m);
+                    bridge_deck_y = std::max(bridge_deck_y, water_top + 0.65);
                 }
             }
             for (size_t i = 0; i + 1 < seg.points.size(); ++i) {

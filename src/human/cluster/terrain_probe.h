@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 
 #include "terrain/world_ground.h"
 #include "terrain/world_terrain.h"
@@ -18,6 +19,9 @@ struct NaturalSiteSample {
     double grad_z = 0.0;      // ∂h/∂z
     double shore_dist_m = 0.0;
     double water_depth_m = 0.0;
+    double water_surface_y_m = std::numeric_limits<double>::quiet_NaN();
+    double floodplain_risk_01 = 0.0;
+    double available_stream_power_kw = 0.0;
     int dominant_cover = 0;   // 4=林地, 5=灌丛, 6=草坡, 2=裸岩 ...
 };
 

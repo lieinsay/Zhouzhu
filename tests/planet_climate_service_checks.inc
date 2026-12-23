@@ -101,11 +101,11 @@ void test_planet_climate_service() {
     std::string err;
     check(parse_gen_config(cfg_text, legacy_cfg, err), "parse_gen_config 解析 seed42/config.tsv：" + err);
     const auto t_leg0 = std::chrono::steady_clock::now();
-    const std::shared_ptr<const gen_core::PlanetState> legacy = gen_core::planet_state(legacy_cfg, 42, false);
+    const std::shared_ptr<const gen_core::PlanetState> legacy = gen_core::planet_state(legacy_cfg, 42);
     const double leg_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_leg0).count();
-    check(legacy != nullptr && legacy->world.islands.n() == 8000, "原生成器生成 seed42 全部 8000 岛群基线");
+    check(legacy != nullptr && legacy->world.islands.n() == 8000, "主仓已吸收纯自然核心生成 seed42 全部 8000 岛群基线");
 
-    // 新吸收的纯 C++17 PlanetClimateService（零 Godot、零 skyisle_core 依赖）
+    // 新吸收的纯 C++17 PlanetClimateService（零 Godot、零外部子模块依赖）
     auto climate_svc = std::make_shared<PlanetClimateService>();
     check(climate_svc->load_config_tsv(42, cfg_text, err), "PlanetClimateService::load_config_tsv：" + err);
     const auto t_new0 = std::chrono::steady_clock::now();
@@ -183,7 +183,7 @@ void test_planet_climate_service() {
         });
         std::printf("  8000 岛群最大误差：all=%.3e (lat=%.2e lon=%.2e h=%.2e pmm=%.2e share=%.2e t0=%.2e sr0=%.2e arab=%.2e)\n",
                 max_all, max_lat_err, max_lon_err, max_h_err, max_pmm_err, max_share_err, max_td_err, max_srd_err, max_arab_err);
-        check(max_all < 1e-9, "8000 岛群全部气候字段与 skyisle_core 误差 < 1e-9");
+        check(max_all < 1e-9, "8000 岛群全部气候字段与主仓吸收基线误差 < 1e-9");
         check(river_mismatch == 0, "8000 岛群 has_river 判定 100% 一致");
     }
 

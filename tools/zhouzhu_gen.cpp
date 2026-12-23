@@ -262,7 +262,7 @@ int main(int argc, char **argv) {
     if (cmd == "planet") {
         const std::string out = a["--out"];
         const std::string source = ps->run + " " + gen_core::generator_commit();
-        if (!gen_core::write_file(out + "/planet.bin", gen_export::planet_bin(ps->world, ps->society, seed, source), error) ||
+        if (!gen_core::write_file(out + "/planet.bin", gen_export::planet_bin(ps->world, seed, source), error) ||
                 !gen_core::write_file(out + "/lods.bin", gen_export::lods_bin({}), error) ||
                 !gen_core::write_file(out + "/weather.bin",
                         gen_export::weather_bin({}, { cfg.island.get("climate.precip_mm_min", 150.0), cfg.island.get("climate.precip_mm_max", 4000.0),

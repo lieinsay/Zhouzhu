@@ -20,6 +20,7 @@
 #include "kernel/module_contract.h"
 #include "kernel/settlement_overlay_view.h"
 #include "kernel/terrain_surface_view.h"
+#include "kernel/water_surface_view.h"
 #include "sim/fold_observability.h"
 
 class ResourceData;
@@ -57,7 +58,8 @@ public:
     SurfaceViewTerrainProbe(const zhouzhu::kernel::ITerrainSurfaceView &p_base_view,
             const surface::HumanSurface *p_surface = nullptr,
             bool p_apply_grading = true,
-            double p_grad_eps_m = 1.0);
+            double p_grad_eps_m = 1.0,
+            const zhouzhu::kernel::IWaterSurfaceView *p_water_view = nullptr);
 
     static double sample_ground_y(const zhouzhu::kernel::ITerrainSurfaceView &p_base_view,
             const surface::HumanSurface *p_surface,
@@ -71,6 +73,7 @@ public:
 
 private:
     const zhouzhu::kernel::ITerrainSurfaceView *base_view_ = nullptr;
+    const zhouzhu::kernel::IWaterSurfaceView *water_view_ = nullptr;
     const surface::HumanSurface *surface_ = nullptr;
     std::shared_ptr<const TerrainSurfaceOverlay> overlay_snap_;
     bool apply_grading_ = true;
@@ -141,13 +144,16 @@ public:
     // 依赖连接态查询
     bool has_terrain_view() const noexcept { return terrain_view_ != nullptr; }
     bool has_water_borrow() const noexcept { return water_connected_; }
+    bool has_water_view() const noexcept { return water_view_ != nullptr; }
     bool has_ecology_borrow() const noexcept { return ecology_connected_; }
     bool has_ecology_view() const noexcept { return ecology_view_ != nullptr; }
     bool has_climate_borrow() const noexcept { return climate_connected_; }
     bool has_climate_view() const noexcept { return climate_view_ != nullptr; }
     const zhouzhu::kernel::ITerrainSurfaceView *terrain_view() const noexcept { return terrain_view_; }
+    const zhouzhu::kernel::IWaterSurfaceView *water_view() const noexcept { return water_view_; }
     const zhouzhu::kernel::IEcologyResourceView *ecology_view() const noexcept { return ecology_view_; }
     const zhouzhu::kernel::IClimateForcingView *climate_view() const noexcept { return climate_view_; }
+    double available_water_power_at(double x_m, double z_m, double search_radius_m = 45.0) const;
 
     // 统一高度尺子入口（选址/生长/地基网格/剖面/体检共用）
     SurfaceViewTerrainProbe make_terrain_probe(bool p_apply_grading = true) const;
@@ -204,7 +210,7 @@ private:
     };
 
     const zhouzhu::kernel::ITerrainSurfaceView *terrain_view_ = nullptr;
-    const void *water_view_ = nullptr;
+    const zhouzhu::kernel::IWaterSurfaceView *water_view_ = nullptr;
     const zhouzhu::kernel::IEcologyResourceView *ecology_view_ = nullptr;
     const zhouzhu::kernel::IClimateForcingView *climate_view_ = nullptr;
     bool water_connected_ = false;

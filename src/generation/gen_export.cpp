@@ -1547,10 +1547,9 @@ void put_name(std::string &r_out, const std::string &p_name) {
 
 } // namespace
 
-std::string planet_bin(const skyisle::planet::World &w, const skyisle::planet::Society &s, uint64_t p_seed, const std::string &p_source) {
+std::string planet_bin(const skyisle::planet::World &w, uint64_t p_seed, const std::string &p_source) {
     const skyisle::planet::Islands &I = w.islands;
     const skyisle::planet::Climate &C = w.climate;
-    const skyisle::planet::Polity &P = s.polity;
     const size_t N = I.n();
     std::vector<Column> cols;
     // s03 islands.npz（savez 的次序；xyz 是二维的，跳过）
@@ -1584,16 +1583,6 @@ std::string planet_bin(const skyisle::planet::World &w, const skyisle::planet::S
     cols.push_back(f32_column("s04.season_range", C.i_season_range));
     cols.push_back(f32_column("s04.temp_winter", C.i_temp_winter));
     cols.push_back(f32_column("s04.temp_summer", C.i_temp_summer));
-    // s09 polity.npz（仅在旧政治社会层存在时导出；纯自然世界不写入任何政区与人口列）
-    if (P.pop.size() == N) {
-        cols.push_back(f32_column("s09.pop", P.pop));
-        cols.push_back(int_column("s09.state", P.state));
-        cols.push_back(int_column("s09.polity", P.polity));
-        cols.push_back(int_column("s09.kind", P.kind));
-        cols.push_back(int_column("s09.realm", P.realm));
-        cols.push_back(int_column("s09.circle", P.circle));
-        cols.push_back(int_column("s09.fief", P.fief));
-    }
     // 粗版量的（新建世界时还没有粗版）
     const std::vector<double> nan(N, std::numeric_limits<double>::quiet_NaN());
     cols.push_back(f32_column("lod.peak_m", nan));

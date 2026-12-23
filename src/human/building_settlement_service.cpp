@@ -13,8 +13,10 @@ SurfaceViewTerrainProbe::SurfaceViewTerrainProbe(
         const zhouzhu::kernel::ITerrainSurfaceView &p_base_view,
         const surface::HumanSurface *p_surface,
         bool p_apply_grading,
-        double p_grad_eps_m) :
+        double p_grad_eps_m,
+        const zhouzhu::kernel::IWaterSurfaceView *p_water_view) :
         base_view_(&p_base_view),
+        water_view_(p_water_view),
         surface_(p_surface),
         overlay_snap_(p_surface ? p_surface->snapshot() : nullptr),
         apply_grading_(p_apply_grading),
@@ -77,6 +79,21 @@ cluster::NaturalSiteSample SurfaceViewTerrainProbe::sample(double p_x, double p_
     out.height_m = h;
     out.shore_dist_m = s.shore_dist_m;
     out.water_depth_m = s.water ? 0.8 : 0.0;
+    out.water_surface_y_m = s.water ? (h + 0.8) : std::numeric_limits<double>::quiet_NaN();
+    if (water_view_ != nullptr) {
+        const zhouzhu::kernel::WaterPointSample ws = water_view_->sample_water(p_x, p_z);
+        out.floodplain_risk_01 = std::clamp(ws.floodplain_risk_01, 0.0, 1.0);
+        out.available_stream_power_kw = std::max(0.0, ws.available_stream_power_kw);
+        if (ws.has_water) {
+            out.water = true;
+            out.water_depth_m = std::max(0.0, ws.water_depth_m);
+            out.water_surface_y_m = std::isfinite(ws.water_surface_y_m)
+                    ? ws.water_surface_y_m
+                    : (h + out.water_depth_m);
+        } else if (std::isfinite(ws.water_surface_y_m) && ws.floodplain_risk_01 > 0.0) {
+            out.water_surface_y_m = ws.water_surface_y_m;
+        }
+    }
     out.dominant_cover = 6; // 默认草坡（当上游生态服务未挂载时）
 
     if (has_overlay_here) {
@@ -172,7 +189,12 @@ void BuildingSettlementService::bind_context(const zhouzhu::kernel::KernelContex
                 zhouzhu::kernel::CONTRACT_TERRAIN_SURFACE);
     }
     water_connected_ = p_ctx.has_module(zhouzhu::kernel::MOD_WATER_HYDROLOGY);
-    water_view_ = p_ctx.find_view(zhouzhu::kernel::MOD_WATER_HYDROLOGY, zhouzhu::kernel::CONTRACT_WATER_SURFACE);
+    water_view_ = p_ctx.view_as<zhouzhu::kernel::IWaterSurfaceView>(
+            zhouzhu::kernel::MOD_WATER_HYDROLOGY, zhouzhu::kernel::CONTRACT_WATER_SURFACE);
+    if (water_view_ == nullptr) {
+        water_view_ = p_ctx.view_as<zhouzhu::kernel::IWaterSurfaceView>(
+                zhouzhu::kernel::CONTRACT_WATER_SURFACE);
+    }
     ecology_connected_ = p_ctx.has_module(zhouzhu::kernel::MOD_ECOLOGY_RESOURCES);
     ecology_view_ = p_ctx.view_as<zhouzhu::kernel::IEcologyResourceView>(
             zhouzhu::kernel::MOD_ECOLOGY_RESOURCES, zhouzhu::kernel::CONTRACT_ECOLOGY_RESOURCE);
@@ -197,13 +219,30 @@ void BuildingSettlementService::set_genesis_config(SettlementGenesisConfig p_cfg
     config_ = std::move(p_cfg);
 }
 
+double BuildingSettlementService::available_water_power_at(double x_m, double z_m, double search_radius_m) const {
+    if (water_view_ == nullptr) {
+        return 0.0;
+    }
+    const zhouzhu::kernel::WaterPointSample ws = water_view_->sample_water(x_m, z_m);
+    if (ws.available_stream_power_kw > 0.0) {
+        return ws.available_stream_power_kw;
+    }
+    if (search_radius_m > 0.0) {
+        zhouzhu::kernel::NearestChannelHit hit;
+        if (water_view_->find_nearest_channel(x_m, z_m, search_radius_m, hit)) {
+            return std::max(0.0, hit.available_stream_power_kw);
+        }
+    }
+    return 0.0;
+}
+
 SurfaceViewTerrainProbe BuildingSettlementService::make_terrain_probe(bool p_apply_grading) const {
     if (terrain_view_ == nullptr) {
         static const zhouzhu::kernel::SyntheticTerrainSurface empty_flat =
                 zhouzhu::kernel::SyntheticTerrainSurface::make_flat(0.0, 0.0);
-        return SurfaceViewTerrainProbe(empty_flat, &surface_, p_apply_grading);
+        return SurfaceViewTerrainProbe(empty_flat, &surface_, p_apply_grading, 1.0, water_view_);
     }
-    return SurfaceViewTerrainProbe(*terrain_view_, &surface_, p_apply_grading);
+    return SurfaceViewTerrainProbe(*terrain_view_, &surface_, p_apply_grading, 1.0, water_view_);
 }
 
 building::TerrainHeightFn BuildingSettlementService::make_terrain_height_fn(bool p_apply_grading) const {
@@ -357,11 +396,32 @@ bool BuildingSettlementService::apply_recipe(const std::string &p_recipe_id, uin
         }
     };
 
+    auto apply_water_to_candidates = [&](std::vector<genesis::NaturalCandidateFeatures> &r_cands) {
+        if (water_view_ == nullptr) {
+            return;
+        }
+        for (auto &f : r_cands) {
+            const zhouzhu::kernel::WaterPointSample ws = water_view_->sample_water(f.x, f.z);
+            zhouzhu::kernel::NearestChannelHit hit;
+            const bool near_ch = water_view_->find_nearest_channel(f.x, f.z, 260.0, hit);
+            if (near_ch) {
+                const double prox = std::clamp(1.0 - hit.distance_m / 260.0, 0.0, 1.0);
+                // 靠近淡水河道但位于行洪风险较低的高河阶得分最高；直接落入河心或重漫滩则压低
+                const double flood_penalty = std::clamp(ws.floodplain_risk_01, 0.0, 1.0);
+                const double safe_score = prox * (1.0 - 0.75 * flood_penalty);
+                f.freshwater_flood_safe = std::clamp(std::max(f.freshwater_flood_safe * (1.0 - 0.6 * flood_penalty), safe_score), 0.0, 1.0);
+            } else if (ws.floodplain_risk_01 > 0.0) {
+                f.freshwater_flood_safe *= std::clamp(1.0 - 0.75 * ws.floodplain_risk_01, 0.0, 1.0);
+            }
+        }
+    };
+
     if (config_.natural_grid != nullptr && config_.natural_terrain != nullptr) {
         candidates_ = genesis::survey_natural_island_candidates(
                 *config_.natural_grid, *config_.natural_terrain, config_.natural_resources,
                 config_.sample_stride_cells);
         apply_ecology_to_candidates(candidates_);
+        apply_water_to_candidates(candidates_);
     } else {
         // 原生四服务联调管线：直接经薄地形契约 ITerrainSurfaceView 扫描候选落点并借用 IEcologyResourceView
         candidates_.clear();
@@ -403,6 +463,7 @@ bool BuildingSettlementService::apply_recipe(const std::string &p_recipe_id, uin
             }
         }
         apply_ecology_to_candidates(candidates_);
+        apply_water_to_candidates(candidates_);
     }
 
     if (!recipe->inhabited) {

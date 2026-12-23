@@ -64,8 +64,8 @@ void test_terrain_ecology_service() {
     // 禁止耗时的精细流域重演，专注测岩土造山与五层岩层
     legacy_cfg.island.num["watershed.enabled"] = 0.0;
 
-    const auto legacy_planet = gen_core::planet_state(legacy_cfg, 42, false);
-    check(legacy_planet != nullptr, "原生成器行星基线就绪");
+    const auto legacy_planet = gen_core::planet_state(legacy_cfg, 42);
+    check(legacy_planet != nullptr, "主仓已吸收纯自然核心行星基线就绪");
 
     skyisle::island::NodeInputs leg_inp = skyisle::planet::node_inputs(
             legacy_planet->world.islands, legacy_planet->world.climate, NODE_6068, 42, legacy_cfg.planet);

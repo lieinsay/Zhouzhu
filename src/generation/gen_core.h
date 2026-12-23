@@ -13,16 +13,15 @@
 #include "gen_export.h"
 #include "skyisle/island/types.hpp"
 #include "skyisle/island/watershed_formation.hpp"
-#include "skyisle/planet/civ.hpp"
 #include "skyisle/planet/planet.hpp"
 
-// 进程内的生成（行星计划 P6e，docs/PLAN-PLANET.md 第 4.7–4.9 节、第五节 P6e）：生成器的 C++ 核心库（extern/skyisle-gen/core）编进游戏，
-// 新建世界、按需生成岛群与粗版都在这里做完、写出与 Python 那条路（tools/zhouzhu_gen.py）同样的文件——上层（GroupProvider、新建世界）
-// 照旧只认「交一件活、读进度、在世界的存档目录拿结果文件」。不含 Godot 头：游戏（后台任务池里跑）与命令行工具 zhouzhu_gen 共用。
+// 进程内的生成（已吸收至主仓 zhouzhu_water_hydrology 纯自然核心）：
+// 新建世界、按需生成岛群与粗版都在这里做完，彻底剔除旧行星政治 ⑤–⑨ 与旧聚落步骤 5。
+// 不含 Godot 头：游戏（后台任务池里跑）与命令行工具 zhouzhu_gen 共用。
 // 路径一律是 UTF-8 的 std::string（存档目录在「州渚」下，Windows 上按宽字符开文件）。
 namespace gen_core {
 
-// 编进来的生成器提交号（CMake 配置时读子模块 extern/skyisle-gen 的 HEAD）
+// 编进来的生成器来源标识（主仓模块化吸收后固定为内置标识）
 const char *generator_commit();
 
 // 进度（线程安全）：后台的活往里写，主线程取
@@ -57,20 +56,18 @@ private:
     std::atomic<bool> cancelled_flag{ false };
 };
 
-// 一个世界的行星层：默认仅算纯自然 ①–④（p_include_legacy_society = true 时仅用于历史归档对拍补算 ⑤–⑨）+ PlanetView。
+// 一个世界的行星层：纯自然 ①–④ + PlanetView（已永久淘汰旧政治社会 ⑤–⑨）。
 struct PlanetState {
     GenConfig config;
     uint64_t seed = 0;
-    bool legacy_society = false;
-    std::string run; // 生成器 run 目录的名字：seed<N>（岛群包 world.json 的 source.run 照写）
+    std::string run; // 运行目录名：seed<N>（岛群包 world.json 的 source.run 照写）
     skyisle::planet::World world;
-    skyisle::planet::Society society;
     skyisle::island::PlanetView view;
     double seconds = 0.0; // 算行星层用了多久
 };
-// 进程里按（配置的 SHA-1、种子、是否含旧政治层）缓存最近的两份；同一份同时要的等先来的那个算完
-std::shared_ptr<const PlanetState> planet_state(const GenConfig &p_config, uint64_t p_seed, bool p_include_legacy_society = false);
-bool has_planet_state(const GenConfig &p_config, uint64_t p_seed, bool p_include_legacy_society = false);
+// 进程里按（配置的 SHA-1、种子）缓存最近的两份；同一份同时要的等先来的那个算完
+std::shared_ptr<const PlanetState> planet_state(const GenConfig &p_config, uint64_t p_seed);
+bool has_planet_state(const GenConfig &p_config, uint64_t p_seed);
 void clear_planet_states();
 void extend_group_weather(const GenConfig &p_config, uint64_t p_seed, int p_node, double p_rim_m,
         skyisle::island::LocalWaterForcing &r_weather, size_t p_days);

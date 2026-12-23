@@ -139,9 +139,9 @@ GrownClusterResult grow_building_cluster(const NaturalTerrainProbe &p_terrain,
             fc.road_gz = gz;
             fc.grow_into = dir;
             fc.dist_from_hub_m = dist_hub;
-            // 地形优先评分：近中心、缓坡优先，带微量确定性扰动防死板对齐
+            // 地形优先评分：近中心、缓坡与避洪高河阶优先，带微量确定性扰动防死板对齐
             const double jitter = static_cast<double>(hash_mix64(p_spec.seed ^ uint64_t(gx * 73856093 ^ gz * 19349663 ^ int(dir))) & 0xFFu) * 0.01;
-            fc.score = dist_hub * 0.45 + s.slope * 28.0 + jitter;
+            fc.score = dist_hub * 0.45 + s.slope * 28.0 + s.floodplain_risk_01 * 18.0 + jitter;
             candidates.push_back(fc);
         }
     };
