@@ -1,6 +1,7 @@
 #include "human_building_node.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <string>
 
@@ -10,6 +11,7 @@
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/packed_color_array.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_vector3_array.hpp>
@@ -98,7 +100,13 @@ void HumanBuildingNode::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_suite_count"), &HumanBuildingNode::get_suite_count);
     ClassDB::bind_method(D_METHOD("get_debris_count"), &HumanBuildingNode::get_debris_count);
     ClassDB::bind_method(D_METHOD("get_room_info_at", "gx", "gz", "story"), &HumanBuildingNode::get_room_info_at);
+    ClassDB::bind_method(D_METHOD("get_room_info_at_world", "x", "y", "z"), &HumanBuildingNode::get_room_info_at_world);
     ClassDB::bind_method(D_METHOD("get_facility_info", "id"), &HumanBuildingNode::get_facility_info);
+    ClassDB::bind_method(D_METHOD("find_facilities_near", "x", "z", "radius_m"),
+            &HumanBuildingNode::find_facilities_near, DEFVAL(14.0));
+    ClassDB::bind_method(D_METHOD("smash_nearest_wall_at", "x", "y", "z", "radius_m"),
+            &HumanBuildingNode::smash_nearest_wall_at, DEFVAL(5.0));
+    ClassDB::bind_method(D_METHOD("get_debris_piles"), &HumanBuildingNode::get_debris_piles);
     ClassDB::bind_method(D_METHOD("query_walk_distance", "ax", "az", "astory", "bx", "bz", "bstory", "max_m"),
             &HumanBuildingNode::query_walk_distance, DEFVAL(80.0));
     ClassDB::bind_method(D_METHOD("save_ledger_bytes"), &HumanBuildingNode::save_ledger_bytes);
@@ -388,6 +396,84 @@ Dictionary HumanBuildingNode::get_room_info_at(int p_gx, int p_gz, int p_story) 
     return out;
 }
 
+Dictionary HumanBuildingNode::get_room_info_at_world(double p_x, double p_y, double p_z) const {
+    Dictionary out;
+    const int32_t gx = world_to_cell(p_x);
+    const int32_t gz = world_to_cell(p_z);
+
+    int16_t best_story = 0;
+    double best_dy = 1e9;
+    const CellPiece *best_cp = nullptr;
+    const RecognizedRoom *best_rm = nullptr;
+
+    for (int16_t st = -1; st <= 4; ++st) {
+        const GridCell3 gc{ gx, gz, st };
+        const CellPiece *cp = building_world_.find_cell(gc);
+        const RoomId rid = building_world_.room_at(gc);
+        const RecognizedRoom *rm = rid != 0 ? building_world_.find_room(rid) : nullptr;
+        if (!cp && !rm) {
+            continue;
+        }
+        const double floor_y = cp ? (cp->base_y_m + static_cast<double>(st) * STORY_H_M)
+                                  : (rm ? rm->floor_y_m : p_y);
+        if (p_y < floor_y - 1.0 || p_y > floor_y + STORY_H_M + 1.0) {
+            continue;
+        }
+        const double dy = std::abs(p_y - floor_y);
+        if (dy < best_dy) {
+            best_dy = dy;
+            best_story = st;
+            best_cp = cp;
+            best_rm = rm;
+        }
+    }
+
+    out["gx"] = gx;
+    out["gz"] = gz;
+    out["story"] = static_cast<int>(best_story);
+    if (best_cp) {
+        const char *fzh = "楼板/平铺";
+        if (best_cp->foundation == FoundationKind::StiltPiers) fzh = "吊脚木桩架空（0挖土）";
+        else if (best_cp->foundation == FoundationKind::PlinthBase) fzh = "实心台基接地";
+        out["foundation_zh"] = String::utf8(fzh);
+    } else {
+        out["foundation_zh"] = String::utf8("原始自然地面");
+    }
+
+    if (!best_rm) {
+        out["in_room"] = false;
+        out["room_id"] = int64_t(0);
+        out["kind_zh"] = String::utf8("室外自然空间");
+        out["suite_id"] = int64_t(0);
+        out["area_m2"] = 0.0;
+        out["rain_shield"] = 0.0;
+        out["thermal_shield"] = 0.0;
+        out["security_shield"] = 0.0;
+        out["has_breach"] = false;
+        return out;
+    }
+
+    const char *kzh = "室外空间";
+    switch (best_rm->kind) {
+        case RoomKind::EnclosedIndoor: kzh = "全封闭室内房"; break;
+        case RoomKind::CoveredPorch:   kzh = "半敞檐廊/廊棚"; break;
+        case RoomKind::OpenCourtyard:  kzh = "围合露天院落"; break;
+        default: break;
+    }
+    out["in_room"] = true;
+    out["room_id"] = static_cast<int64_t>(best_rm->id);
+    out["kind"] = static_cast<int>(best_rm->kind);
+    out["kind_zh"] = String::utf8(kzh);
+    out["suite_id"] = static_cast<int64_t>(best_rm->suite_id);
+    out["cells"] = static_cast<int64_t>(best_rm->cells.size());
+    out["area_m2"] = best_rm->area_m2();
+    out["rain_shield"] = best_rm->shield.rain_shield;
+    out["thermal_shield"] = best_rm->shield.thermal_shield;
+    out["security_shield"] = best_rm->shield.security_shield;
+    out["has_breach"] = best_rm->has_breach;
+    return out;
+}
+
 Dictionary HumanBuildingNode::get_facility_info(int64_t p_id) const {
     Dictionary out;
     const Facility *fac = building_world_.find_facility(static_cast<FacilityId>(p_id));
@@ -403,6 +489,151 @@ Dictionary HumanBuildingNode::get_facility_info(int64_t p_id) const {
     out["rain_shield"] = fac->effective_shield.rain_shield;
     out["containment_intact"] = fac->volume_containment_intact;
     return out;
+}
+
+Array HumanBuildingNode::find_facilities_near(double p_x, double p_z, double p_radius_m) const {
+    struct Hit {
+        double dist = 0.0;
+        const Facility *fac = nullptr;
+        double wx = 0.0, wy = 0.0, wz = 0.0;
+    };
+    std::vector<Hit> hits;
+    const double rad = std::max(1.0, p_radius_m);
+    for (const auto &kv : building_world_.facilities()) {
+        const Facility &f = kv.second;
+        const double wx = (static_cast<double>(f.anchor_cell.gx) + 0.5 * std::max<int16_t>(1, f.span_x)) * CELL_M;
+        const double wz = (static_cast<double>(f.anchor_cell.gz) + 0.5 * std::max<int16_t>(1, f.span_z)) * CELL_M;
+        const double wy = f.base_y_m + static_cast<double>(f.anchor_cell.story) * STORY_H_M;
+        const double d = std::hypot(wx - p_x, wz - p_z);
+        if (d <= rad) {
+            hits.push_back(Hit{ d, &f, wx, wy, wz });
+        }
+    }
+    std::sort(hits.begin(), hits.end(), [](const Hit &a, const Hit &b) { return a.dist < b.dist; });
+
+    Array arr;
+    for (const Hit &h : hits) {
+        const Facility &f = *h.fac;
+        const char *fzh = "室内器物";
+        if (f.form == FacilityForm::StandaloneStructure) fzh = "独立大构筑物";
+        else if (f.form == FacilityForm::EnclosedVolume) fzh = "体容积散装大仓";
+
+        Dictionary stocks_d;
+        for (const auto &skv : f.stocks) {
+            if (skv.second > 1e-3) {
+                stocks_d[String::utf8(skv.first.c_str())] = skv.second;
+            }
+        }
+        Dictionary d;
+        d["id"] = static_cast<int64_t>(f.id);
+        d["kind"] = String::utf8(f.kind_key.c_str());
+        d["form"] = static_cast<int>(f.form);
+        d["form_zh"] = String::utf8(fzh);
+        d["distance_m"] = h.dist;
+        d["position"] = Vector3(real_t(h.wx), real_t(h.wy), real_t(h.wz));
+        d["effective_capacity"] = f.effective_capacity();
+        d["total_stock"] = f.total_stock();
+        d["stocks"] = stocks_d;
+        d["rain_shield"] = f.effective_shield.rain_shield;
+        d["containment_intact"] = f.volume_containment_intact;
+        arr.push_back(d);
+    }
+    return arr;
+}
+
+Dictionary HumanBuildingNode::smash_nearest_wall_at(double p_x, double p_y, double p_z, double p_radius_m) {
+    Dictionary out;
+    std::set<RoomId> volume_rooms;
+    for (const auto &fkv : building_world_.facilities()) {
+        if (fkv.second.form == FacilityForm::EnclosedVolume && fkv.second.bound_room_id != 0 && fkv.second.total_stock() > 0.1) {
+            volume_rooms.insert(fkv.second.bound_room_id);
+        }
+    }
+
+    const double rad = std::max(1.0, p_radius_m);
+    bool found = false;
+    WallEdgeKey best_key{};
+    double best_score = 1e18;
+    Vector3 best_pos;
+
+    for (const auto &wkv : building_world_.walls()) {
+        const EdgeWallPiece &wp = wkv.second;
+        if (wp.effective_kind() == WallKind::BreachHole) {
+            continue;
+        }
+        const double wy = wp.base_y_m + static_cast<double>(wp.key.story) * STORY_H_M + 1.2;
+        const double wx = (wp.key.axis == WallAxis::NorthEdge)
+                ? (static_cast<double>(wp.key.gx) + 0.5) * CELL_M
+                : static_cast<double>(wp.key.gx) * CELL_M;
+        const double wz = (wp.key.axis == WallAxis::NorthEdge)
+                ? static_cast<double>(wp.key.gz) * CELL_M
+                : (static_cast<double>(wp.key.gz) + 0.5) * CELL_M;
+        const double d = std::hypot(wx - p_x, wz - p_z) + 0.45 * std::abs(wy - p_y);
+        if (d > rad) {
+            continue;
+        }
+        // 若附近就是散装大粮仓外墙，优先命中以便直观看到破壁漏粮效果
+        GridCell3 ca = { wp.key.gx, wp.key.gz, wp.key.story };
+        GridCell3 cb = (wp.key.axis == WallAxis::NorthEdge)
+                ? GridCell3{ wp.key.gx, wp.key.gz - 1, wp.key.story }
+                : GridCell3{ wp.key.gx - 1, wp.key.gz, wp.key.story };
+        const bool is_granary_wall = volume_rooms.count(building_world_.room_at(ca)) ||
+                volume_rooms.count(building_world_.room_at(cb));
+        const double score = is_granary_wall ? (d * 0.45) : d;
+        if (score < best_score) {
+            best_score = score;
+            best_key = wp.key;
+            best_pos = Vector3(real_t(wx), real_t(wy), real_t(wz));
+            found = true;
+        }
+    }
+
+    if (!found) {
+        out["ok"] = false;
+        return out;
+    }
+
+    const auto t0 = std::chrono::steady_clock::now();
+    building_world_.apply(BuildingCommand::damage_wall(best_key, 10.0f), false);
+    const BuildingFlushReport rep = building_world_.flush_dirty();
+    const double logic_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+
+    const std::vector<Chunk2> mesh_dirty = building_world_.take_dirty_mesh_chunks();
+    for (const Chunk2 &ch : mesh_dirty) {
+        rebuild_chunk_view(ch);
+    }
+
+    out["ok"] = true;
+    out["wall_pos"] = best_pos;
+    out["logic_flush_ms"] = logic_ms;
+    out["dirty_chunks_flushed"] = static_cast<int64_t>(rep.dirty_chunks_flushed);
+    out["affected_rooms"] = static_cast<int64_t>(rep.affected_rooms);
+    out["spilled_debris_piles"] = static_cast<int64_t>(rep.spilled_debris_piles);
+    out["total_debris_piles"] = get_debris_count();
+    return out;
+}
+
+Array HumanBuildingNode::get_debris_piles() const {
+    Array arr;
+    for (const auto &kv : building_world_.debris_piles()) {
+        const DebrisPile &dp = kv.second;
+        Dictionary items_d;
+        for (const auto &ikv : dp.items) {
+            if (ikv.second > 1e-3) {
+                items_d[String::utf8(ikv.first.c_str())] = ikv.second;
+            }
+        }
+        const double wx = human::building::cell_center_x(dp.cell.gx);
+        const double wz = human::building::cell_center_z(dp.cell.gz);
+        const double wy = dp.base_y_m + static_cast<double>(dp.cell.story) * STORY_H_M;
+        Dictionary d;
+        d["id"] = static_cast<int64_t>(dp.id);
+        d["position"] = Vector3(real_t(wx), real_t(wy), real_t(wz));
+        d["total_amount"] = dp.total_amount();
+        d["items"] = items_d;
+        arr.push_back(d);
+    }
+    return arr;
 }
 
 double HumanBuildingNode::query_walk_distance(int p_ax, int p_az, int p_astory, int p_bx, int p_bz, int p_bstory, double p_max_m) const {

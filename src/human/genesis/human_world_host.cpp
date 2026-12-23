@@ -33,6 +33,11 @@ void HumanWorldHost::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_recipe_info", "recipe_id"), &HumanWorldHost::get_recipe_info);
     ClassDB::bind_method(D_METHOD("apply_recipe_on_world", "recipe_id", "history_days", "seed"),
             &HumanWorldHost::apply_recipe_on_world, DEFVAL(90.0), DEFVAL(int64_t(42)));
+    ClassDB::bind_method(D_METHOD("list_settlements"), &HumanWorldHost::list_settlements);
+    ClassDB::bind_method(D_METHOD("fast_forward_world_days", "days", "enable_off_island_food_ship"),
+            &HumanWorldHost::fast_forward_world_days, DEFVAL(false));
+    ClassDB::bind_method(D_METHOD("deplete_nearest_forest_pool", "x", "z", "amount"),
+            &HumanWorldHost::deplete_nearest_forest_pool, DEFVAL(500.0));
     ClassDB::bind_method(D_METHOD("advance_world", "dt_seconds", "focus_windows", "is_raining", "temp_c"),
             &HumanWorldHost::advance_world, DEFVAL(false), DEFVAL(18.0));
     ClassDB::bind_method(D_METHOD("get_projected_npcs"), &HumanWorldHost::get_projected_npcs);
@@ -259,6 +264,124 @@ Dictionary HumanWorldHost::apply_recipe_on_world(
 
     materialize_group_settlements(w, snode, bnode);
     return get_world_summary();
+}
+
+Array HumanWorldHost::list_settlements() const {
+    Array arr;
+    const GroupWorld *w = resolve_world();
+    const int32_t target_group = (w && w->is_loaded()) ? w->get_node_id() : -1;
+
+    for (const auto &kv : world_sim_.settlements()) {
+        const CompactSettlementTruth &st = kv.second;
+        if (target_group >= 0 && st.group_node >= 0 && st.group_node != target_group) {
+            continue;
+        }
+        const char *czh = "完好兴旺";
+        if (st.condition == cluster::ClusterCondition::Weathered) czh = "风化失修";
+        else if (st.condition == cluster::ClusterCondition::RuinedWalls) czh = "残垣废墟";
+
+        bool unfolded = false;
+        int64_t active_npcs = 0;
+        int64_t sleeping_subs = 0;
+        if (auto eit = active_economies_.find(st.settlement_id); eit != active_economies_.end()) {
+            unfolded = eit->second.is_unfolded();
+            active_npcs = static_cast<int64_t>(eit->second.active_npc_poses().size());
+            sleeping_subs = static_cast<int64_t>(eit->second.supply_index().sleeping_subscription_count());
+        }
+
+        Dictionary d;
+        d["settlement_id"] = static_cast<int64_t>(st.settlement_id);
+        d["recipe_id"] = String::utf8(st.recipe_id.c_str());
+        d["island_id"] = st.island_id;
+        d["position"] = Vector3(real_t(st.x), real_t(st.y), real_t(st.z));
+        d["x"] = st.x;
+        d["y"] = st.y;
+        d["z"] = st.z;
+        d["households"] = static_cast<int>(st.households);
+        d["population"] = static_cast<int>(st.population);
+        d["expanded_rooms"] = static_cast<int>(st.expanded_rooms);
+        d["condition"] = static_cast<int>(st.condition);
+        d["condition_zh"] = String::utf8(czh);
+        d["food_stock"] = st.food_stock;
+        d["timber_stock"] = st.timber_stock;
+        d["ore_stock"] = st.ore_stock;
+        d["ingot_stock"] = st.ingot_stock;
+        d["local_forest_stock"] = st.local_forest_stock;
+        d["local_mineral_stock"] = st.local_mineral_stock;
+        d["unfolded"] = unfolded;
+        d["active_npcs"] = active_npcs;
+        d["sleeping_subs"] = sleeping_subs;
+        arr.push_back(d);
+    }
+    return arr;
+}
+
+Dictionary HumanWorldHost::fast_forward_world_days(double p_days, bool p_enable_off_island_food_ship) {
+    GroupWorld *w = resolve_world();
+    if (!w || !w->is_loaded() || world_sim_.settlement_count() == 0) {
+        return get_world_summary();
+    }
+    if (p_enable_off_island_food_ship && !world_sim_.find_settlement(9001u)) {
+        // 登记一座外岛丰产河谷农庄作为跨岛脉冲运粮贸易伙伴
+        CompactSettlementTruth partner;
+        partner.settlement_id = 9001u;
+        partner.group_node = (w->get_node_id() >= 0) ? (w->get_node_id() + 1) : 6067;
+        partner.island_id = 0;
+        partner.recipe_id = "river_valley_agrarian";
+        partner.seed = 900142ull;
+        partner.x = 0.0;
+        partner.y = 60.0;
+        partner.z = 0.0;
+        partner.households = 12;
+        partner.population = 24;
+        partner.food_stock = 960.0;
+        partner.timber_stock = 240.0;
+        partner.local_forest_stock = 280.0;
+        world_sim_.register_settlement(partner);
+        for (const auto &kv : world_sim_.settlements()) {
+            if (kv.first != 9001u) {
+                world_sim_.establish_trade_route(9001u, kv.first, 14400.0, 50.0);
+            }
+        }
+    }
+
+    if (p_days > 0.0) {
+        const HistoryFastForwardStats delta = world_sim_.fast_forward_days(p_days);
+        last_ff_stats_.simulated_days += delta.simulated_days;
+        last_ff_stats_.events_processed += delta.events_processed;
+        last_ff_stats_.trade_deliveries += delta.trade_deliveries;
+        last_ff_stats_.expansions += delta.expansions;
+        last_ff_stats_.abandonments += delta.abandonments;
+        last_ff_stats_.wall_ms = delta.wall_ms;
+    }
+
+    HumanSurfaceNode *snode = ensure_surface_node(w);
+    HumanBuildingNode *bnode = ensure_building_node(w);
+    clear_active_island_views(w);
+    materialize_group_settlements(w, snode, bnode);
+    return get_world_summary();
+}
+
+int64_t HumanWorldHost::deplete_nearest_forest_pool(double p_x, double p_z, double p_amount) {
+    uint32_t best_sid = 0;
+    double best_d = 1e18;
+    for (const auto &kv : world_sim_.settlements()) {
+        const double d = std::hypot(kv.second.x - p_x, kv.second.z - p_z);
+        if (d < best_d) {
+            best_d = d;
+            best_sid = kv.first;
+        }
+    }
+    if (best_sid == 0) {
+        return 0;
+    }
+    if (CompactSettlementTruth *st = world_sim_.find_settlement_mut(best_sid)) {
+        st->local_forest_stock = std::max(0.0, st->local_forest_stock - std::max(0.0, p_amount));
+    }
+    if (auto eit = active_economies_.find(best_sid); eit != active_economies_.end()) {
+        eit->second.deplete_resource_pool(1, p_amount);
+    }
+    return static_cast<int64_t>(best_sid);
 }
 
 Dictionary HumanWorldHost::advance_world(double p_dt_seconds, const Array &p_focus_windows,

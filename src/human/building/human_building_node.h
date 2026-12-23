@@ -87,7 +87,11 @@ public:
     int get_suite_count() const { return static_cast<int>(building_world_.suites().size()); }
     int get_debris_count() const { return static_cast<int>(building_world_.debris_piles().size()); }
     godot::Dictionary get_room_info_at(int p_gx, int p_gz, int p_story) const;
+    godot::Dictionary get_room_info_at_world(double p_x, double p_y, double p_z) const;
     godot::Dictionary get_facility_info(int64_t p_id) const;
+    godot::Array find_facilities_near(double p_x, double p_z, double p_radius_m = 14.0) const;
+    godot::Dictionary smash_nearest_wall_at(double p_x, double p_y, double p_z, double p_radius_m = 5.0);
+    godot::Array get_debris_piles() const;
     double query_walk_distance(int p_ax, int p_az, int p_astory, int p_bx, int p_bz, int p_bstory, double p_max_m = 80.0) const;
 
     godot::PackedByteArray save_ledger_bytes() const;

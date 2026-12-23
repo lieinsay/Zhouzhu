@@ -73,6 +73,9 @@ public:
 
     // 在当前纯自然岛群上应用/热切换人文成因配方，快进 p_history_days 天历史，并实例化 3D 建筑群与经济网络
     godot::Dictionary apply_recipe_on_world(const godot::String &p_recipe_id, double p_history_days = 90.0, int64_t p_seed = 42);
+    godot::Array list_settlements() const;
+    godot::Dictionary fast_forward_world_days(double p_days, bool p_enable_off_island_food_ship = false);
+    int64_t deplete_nearest_forest_pool(double p_x, double p_z, double p_amount = 500.0);
 
     // 推进全星后台离散事件与活跃岛多焦点双轨经济/情境 NPC
     godot::Dictionary advance_world(double p_dt_seconds, const godot::Array &p_focus_windows,

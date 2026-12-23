@@ -1,0 +1,12 @@
+[gd_scene load_steps=3 format=3 uid="uid://chumanrev6068"]
+
+[ext_resource type="PackedScene" path="res://world_seed42.tscn" id="1_world"]
+[ext_resource type="Script" path="res://human_review/human_settlement_review.gd" id="2_review"]
+
+[node name="HumanSettlementReview" instance=ExtResource("1_world")]
+
+[node name="GroupProvider" parent="." index="5"]
+prefetch = false
+
+[node name="HumanReview" type="Node3D" parent="." index="0"]
+script = ExtResource("2_review")
