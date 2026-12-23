@@ -92,6 +92,7 @@ void HumanBuildingNode::_bind_methods() {
     ClassDB::bind_method(D_METHOD("adjust_facility_stock", "id", "item", "delta"),
             &HumanBuildingNode::adjust_facility_stock);
     ClassDB::bind_method(D_METHOD("clear_all"), &HumanBuildingNode::clear_all);
+    ClassDB::bind_method(D_METHOD("refresh_all_views"), &HumanBuildingNode::refresh_all_views);
     ClassDB::bind_method(D_METHOD("flush_now"), &HumanBuildingNode::flush_now);
 
     ClassDB::bind_method(D_METHOD("get_revision"), &HumanBuildingNode::get_revision);
@@ -153,6 +154,11 @@ void HumanBuildingNode::_ready() {
 
 void HumanBuildingNode::_process(double p_delta) {
     (void)p_delta;
+    GroupWorld *w = resolve_world();
+    const bool terrain_ready = (w && w->is_loaded());
+    if (terrain_ready && !built_with_terrain_ && !chunk_views_.empty()) {
+        refresh_all_views();
+    }
     if (building_world_.has_dirty_topology()) {
         flush_now();
     } else {
@@ -202,9 +208,11 @@ void HumanBuildingNode::rebuild_chunk_view(Chunk2 p_chunk) {
 
     GroupWorld *w = resolve_world();
     TerrainHeightFn height_fn;
-    if (w && w->is_loaded()) {
+    const bool terrain_ready = (w && w->is_loaded());
+    if (terrain_ready) {
         height_fn = [w](double x, double z) -> double { return w->get_surface_height(x, z); };
     }
+    built_with_terrain_ = terrain_ready;
     const ChunkBuildingMesh built = build_chunk_building_mesh(building_world_, p_chunk, height_fn);
     if (built.empty()) {
         return;
@@ -356,6 +364,17 @@ void HumanBuildingNode::clear_all() {
         }
     }
     chunk_views_.clear();
+}
+
+void HumanBuildingNode::refresh_all_views() {
+    std::vector<Chunk2> chunks;
+    chunks.reserve(chunk_views_.size());
+    for (const auto &kv : chunk_views_) {
+        chunks.push_back(kv.first);
+    }
+    for (const Chunk2 &ch : chunks) {
+        rebuild_chunk_view(ch);
+    }
 }
 
 Dictionary HumanBuildingNode::flush_now() {

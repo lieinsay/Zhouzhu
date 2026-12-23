@@ -8000,6 +8000,7 @@ void test_walking_actions() {
 #include "human_economy_checks.inc"
 #include "human_genesis_checks.inc"
 #include "kernel_registry_checks.inc"
+#include "human_settlement_service_checks.inc"
 
 void test_island_body_pages() {
     namespace ib=skyisle::island;
@@ -9106,7 +9107,7 @@ int main(int argc, char **argv) {
             { "goldens", test_goldens }, { "planet_columns", test_planet_columns }, { "planet_data", test_planet_data },
             { "planet_add_lods", test_planet_add_lods }, { "planet_frame", test_planet_frame }, { "far_group_mesh", test_far_group_mesh },
             { "planet_surface", test_planet_surface }, { "walking_actions", test_walking_actions },
-            { "placeables", test_placeables }, { "prop_transfer", test_prop_transfer }, { "human_surface", test_human_surface }, { "human_building", test_human_building }, { "human_cluster", test_human_cluster }, { "human_economy", test_human_economy }, { "human_genesis", test_human_genesis }, { "kernel_registry", test_kernel_registry } };
+            { "placeables", test_placeables }, { "prop_transfer", test_prop_transfer }, { "human_surface", test_human_surface }, { "human_building", test_human_building }, { "human_cluster", test_human_cluster }, { "human_economy", test_human_economy }, { "human_genesis", test_human_genesis }, { "kernel_registry", test_kernel_registry }, { "settlement_service", test_settlement_service } };
         std::vector<TestGroup> selected;
         selected.reserve(size_t(argc - 1));
         for (int k = 1; k < argc; k++) {
@@ -9242,6 +9243,7 @@ int main(int argc, char **argv) {
     test_human_economy();
     test_human_genesis();
     test_kernel_registry();
+    test_settlement_service();
     std::printf("%d 项检查，%d 项失败\n", checks, failures);
     return failures == 0 ? 0 : 1;
 }

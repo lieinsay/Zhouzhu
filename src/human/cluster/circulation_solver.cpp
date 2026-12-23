@@ -292,9 +292,25 @@ CirculationNetwork plan_circulation_network(const NaturalTerrainProbe &p_terrain
                     const double bz = seg.points[i].z + t * (seg.points[i + 1].z - seg.points[i].z);
                     const building::GridCell3 bc{ building::world_to_cell(bx), building::world_to_cell(bz), 0 };
                     if (!emitted_bridge_cells.insert(bc).second) continue;
+                    // 逐角探查桥面占地四角与格心实际地面，避免斜坡河岸把桥面一角埋入土里
+                    const double cx0 = static_cast<double>(bc.gx) * building::CELL_M;
+                    const double cz0 = static_cast<double>(bc.gz) * building::CELL_M;
+                    const double cx1 = static_cast<double>(bc.gx + 1) * building::CELL_M;
+                    const double cz1 = static_cast<double>(bc.gz + 1) * building::CELL_M;
+                    double cell_max_y = bridge_deck_y - 0.35;
+                    const std::pair<double, double> pts[5] = {
+                        { cx0, cz0 }, { cx1, cz0 }, { cx0, cz1 }, { cx1, cz1 },
+                        { building::cell_center_x(bc.gx), building::cell_center_z(bc.gz) }
+                    };
+                    for (const auto &pt : pts) {
+                        const NaturalSiteSample ps = p_terrain.sample(pt.first, pt.second);
+                        if (ps.land && std::isfinite(ps.height_m)) {
+                            cell_max_y = std::max(cell_max_y, ps.height_m);
+                        }
+                    }
                     building::CellPiece deck;
                     deck.cell = bc;
-                    deck.base_y_m = bridge_deck_y;
+                    deck.base_y_m = std::max(bridge_deck_y, cell_max_y + 0.35);
                     deck.has_floor = true;
                     deck.foundation = building::FoundationKind::StiltPiers;
                     deck.material = building::BuildMaterial::Timber;

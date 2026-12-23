@@ -40,6 +40,7 @@ class HumanBuildingNode : public godot::Node3D {
         bool showing_detail = true;
     };
     std::map<human::building::Chunk2, ChunkView> chunk_views_;
+    bool built_with_terrain_ = false;
 
     GroupWorld *resolve_world() const;
     void ensure_material();
@@ -79,6 +80,7 @@ public:
             double p_base_y, double p_capacity);
     void adjust_facility_stock(int64_t p_id, const godot::String &p_item, double p_delta);
     void clear_all();
+    void refresh_all_views();
     godot::Dictionary flush_now();
 
     int64_t get_revision() const { return static_cast<int64_t>(building_world_.revision()); }

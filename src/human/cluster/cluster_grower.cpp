@@ -166,7 +166,7 @@ GrownClusterResult grow_building_cluster(const NaturalTerrainProbe &p_terrain,
             const double wx = out.hub_x + r * std::cos(ang);
             const double wz = out.hub_z + r * std::sin(ang);
             const NaturalSiteSample s = p_terrain.sample(wx, wz);
-            if (s.land && !s.water && s.shore_dist_m >= 10.0 && s.slope <= 0.48) {
+            if (s.land && !s.water && s.shore_dist_m >= 10.0 && s.slope <= 0.55) {
                 register_walk_point(wx, wz);
             }
         }
@@ -198,21 +198,36 @@ GrownClusterResult grow_building_cluster(const NaturalTerrainProbe &p_terrain,
                     return false;
                 }
                 if (inside) {
-                    const NaturalSiteSample s = p_terrain.sample(cell_center_x(x), cell_center_z(z));
-                    if (!s.land || s.water || s.shore_dist_m < 8.0 || s.slope > 0.78) {
-                        return false;
+                    const double cx0 = static_cast<double>(x) * CELL_M;
+                    const double cz0 = static_cast<double>(z) * CELL_M;
+                    const double cx1 = static_cast<double>(x + 1) * CELL_M;
+                    const double cz1 = static_cast<double>(z + 1) * CELL_M;
+                    const double cxm = cell_center_x(x);
+                    const double czm = cell_center_z(z);
+                    // 逐格采样四角与格心实际地面高程，确保斜坡上任意角点不 buried/悬空
+                    const std::pair<double, double> sample_pts[5] = {
+                        { cxm, czm }, { cx0, cz0 }, { cx1, cz0 }, { cx0, cz1 }, { cx1, cz1 }
+                    };
+                    double cell_avg_y = 0.0;
+                    for (int sp = 0; sp < 5; ++sp) {
+                        const NaturalSiteSample s = p_terrain.sample(sample_pts[sp].first, sample_pts[sp].second);
+                        if (!s.land || s.water || s.shore_dist_m < 8.0 || s.slope > 0.78) {
+                            return false;
+                        }
+                        r_min_y = std::min(r_min_y, s.height_m);
+                        r_max_y = std::max(r_max_y, s.height_m);
+                        cell_avg_y += s.height_m;
                     }
-                    r_min_y = std::min(r_min_y, s.height_m);
-                    r_max_y = std::max(r_max_y, s.height_m);
+                    cell_avg_y *= 0.2;
                     const bool is_back = (into_dir == CardinalDir::North && z == z0) ||
                             (into_dir == CardinalDir::South && z == z0 + d - 1) ||
                             (into_dir == CardinalDir::West && x == x0) ||
                             (into_dir == CardinalDir::East && x == x0 + w - 1);
                     if (is_back) {
-                        r_back_y += s.height_m;
+                        r_back_y += cell_avg_y;
                         ++back_n;
                     } else {
-                        r_front_y += s.height_m;
+                        r_front_y += cell_avg_y;
                         ++front_n;
                     }
                 }
@@ -290,7 +305,9 @@ GrownClusterResult grow_building_cluster(const NaturalTerrainProbe &p_terrain,
             const FoundationKind fnd = use_stilts ? FoundationKind::StiltPiers : FoundationKind::PlinthBase;
             // 山坡背山面路且高差明显，或户室需求 >= 3 间时，自动采用依山错层/二层阁楼！
             const bool use_split_upper = cd.allow_split_level && (cd.indoor_rooms >= 3 || (cd.indoor_rooms >= 2 && (back_y - front_y) > 0.85));
-            const double base_y = (use_split_upper ? std::max(step_s.height_m, front_y) : max_y) + 0.28;
+            // 严禁只取单点/前排高度定整栋楼地板高：story==0 一律高于整片占地最高地面 + 净空余量（台基 >= +0.18m，吊脚 >= +0.35m）
+            const double floor_clearance_m = use_stilts ? building::FLOOR_CLEARANCE_STILTS_M : building::FLOOR_CLEARANCE_PLINTH_M;
+            const double base_y = max_y + floor_clearance_m;
 
             // 标记占地与门前永远畅通的步入格
             reserved_walkways.insert(Cell2{ step_gx, step_gz });
@@ -511,10 +528,9 @@ GrownClusterResult grow_building_cluster(const NaturalTerrainProbe &p_terrain,
                     occupied_cells.insert(Cell2{ x, z });
                 }
             }
-            const double base_y = max_y + 0.25;
-            const FoundationKind fnd = ((p_spec.earthwork_policy == EarthworkPolicy::ZeroEarthworkStilts) || (max_y - min_y > 0.7))
-                    ? FoundationKind::StiltPiers
-                    : FoundationKind::PlinthBase;
+            const bool use_stilts = (p_spec.earthwork_policy == EarthworkPolicy::ZeroEarthworkStilts) || (max_y - min_y > 0.7);
+            const double base_y = max_y + (use_stilts ? building::FLOOR_CLEARANCE_STILTS_M : building::FLOOR_CLEARANCE_PLINTH_M);
+            const FoundationKind fnd = use_stilts ? FoundationKind::StiltPiers : FoundationKind::PlinthBase;
 
             if (sfd.use_enclosed_volume_room) {
                 for (int32_t z = z0; z < z0 + sd; ++z) {

@@ -169,6 +169,8 @@ void HumanWorldHost::materialize_group_settlements(
         p_snode->apply_core_report(srep);
     }
     p_bnode->flush_now();
+    // 地形叠层同步后强制刷新已有建筑块，确保所有台基裙边与吊脚木桩贴合最终地面高度
+    p_bnode->refresh_all_views();
 }
 
 PackedStringArray HumanWorldHost::list_builtin_recipes() const {

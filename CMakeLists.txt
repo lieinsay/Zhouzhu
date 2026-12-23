@@ -325,6 +325,8 @@ set(ZHOUZHU_KERNEL_SOURCES
 
 # 人类影响与聚落演化核心（独立分组以降低合回 main 冲突）
 set(ZHOUZHU_HUMAN_CORE_SOURCES
+    src/human/building_settlement_service.cpp
+    src/human/building_settlement_service.h
     src/human/building/building_command.cpp
     src/human/building/building_command.h
     src/human/building/building_mesh_gen.cpp
@@ -678,6 +680,20 @@ if(MSVC)
     target_compile_options(zhouzhu_site_survey PRIVATE /utf-8)
 endif()
 target_compile_definitions(zhouzhu_site_survey PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+
+# 建筑聚落服务独立网页解剖台与 CLI 巡检（纯 C++17 核心 + ws2_32，严禁链接 godot-cpp，绝不占用 zhouzhu.dll）
+add_executable(zhouzhu_settlement_lab ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/settlement_lab_main.cpp)
+target_include_directories(zhouzhu_settlement_lab PRIVATE src)
+target_link_libraries(zhouzhu_settlement_lab PRIVATE skyisle_core zhouzhu_zlib)
+if(WIN32)
+    target_link_libraries(zhouzhu_settlement_lab PRIVATE ws2_32)
+endif()
+set_target_properties(zhouzhu_settlement_lab PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
+if(MSVC)
+    target_compile_options(zhouzhu_settlement_lab PRIVATE /utf-8)
+    target_link_options(zhouzhu_settlement_lab PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
+endif()
+target_compile_definitions(zhouzhu_settlement_lab PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 add_test(NAME site_survey_start COMMAND zhouzhu_site_survey --start)
 # 行星包体检：摘要、邻群表、坐标自检、每群粗版对陆地（邻群叠没叠要 --overlap，手动跑）
 add_test(NAME site_survey_planet COMMAND zhouzhu_site_survey --planet ${CMAKE_CURRENT_SOURCE_DIR}/game/planet/seed42)
