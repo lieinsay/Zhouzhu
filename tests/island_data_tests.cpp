@@ -1,6 +1,7 @@
 // 只链接 zhouzhu_island_data。预期身份取自调用方，严禁从待验证的伴生档自证。
 #include "island_data/island_package.h"
 #include "generation/island_hydro.h"
+#include "generation/watershed_archive.h"
 
 #include <charconv>
 #include <cmath>
@@ -65,6 +66,14 @@ int main(int argc, char **argv) try {
                       read(root/(prefix+".hydro"))};
     const auto package = files.load(expected);
     const auto &w = package.weather;
+    GenConfig cfg;
+    std::string error;
+    if (!parse_gen_config(files.config, cfg, error)) throw std::runtime_error(error);
+    const auto separate = gen_export::read_watershed_weather(
+            reinterpret_cast<const uint8_t *>(files.weather.data()), files.weather.size(), id.node, cfg);
+    require(separate.rain_mm == w.rain_mm && separate.temp_c == w.temp_c &&
+            separate.antecedent_rain_mm == w.antecedent_rain_mm && separate.antecedent_temp_c == w.antecedent_temp_c,
+            "独立天气读取与整包不一致");
     const auto &h = *package.hydro;
     const auto &b = *package.body;
     const auto magic = files.weather.substr(0, 4);

@@ -259,24 +259,6 @@ std::string watershed_weather_bin(const isl::LocalWaterForcing &weather, int64_t
     }
     return pack("ZWW1",group,config,raw);
 }
-isl::LocalWaterForcing read_watershed_weather(const uint8_t *data, size_t size, int64_t group, const GenConfig &config) {
-    const bool history = data && size >= 4 && std::memcmp(data,"ZWW2",4)==0;
-    Reader r(data,size,history ? "ZWW2" : "ZWW1",group,config);
-    isl::LocalWaterForcing w;
-    w.day_seconds = r.number(); w.climate_rain_mm = r.number(); w.reference_height_m = r.number(); w.lapse_c_km = r.number();
-    w.rain_mm = r.series(); w.temp_c = r.series(); w.reference_temp_c = r.series();
-    if (history) {
-        w.antecedent_rain_mm = r.series();
-        w.antecedent_temp_c = r.series();
-        if (w.antecedent_rain_mm.empty()) throw std::invalid_argument("水文归档缺少开局前的天气");
-        w.validate_antecedent();
-    }
-    r.finish();
-    if (!(w.day_seconds>0 && w.climate_rain_mm>0) || w.rain_mm.empty() || w.rain_mm.size()!=w.temp_c.size() ||
-            w.reference_temp_c.empty() || std::any_of(w.rain_mm.begin(),w.rain_mm.end(),[](double v){return v<0;}))
-        throw std::invalid_argument("流域逐日天气无效");
-    return w;
-}
 
 uint32_t watershed_checksum(const uint8_t *data, size_t size) {
     return uint32_t(crc32(0, data, count32(size)));

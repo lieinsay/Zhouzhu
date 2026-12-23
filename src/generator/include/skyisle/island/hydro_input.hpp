@@ -16,6 +16,10 @@ struct HydroIdentity {
 
 // Only the existing ZWW file needs an inflate adapter. ZHY1 itself is uncompressed.
 using WeatherInflate = std::function<std::vector<uint8_t>(const uint8_t*, size_t, size_t)>;
+// ZWW1 / ZWW2 共用解析。普通流域可只取一段天气，ZHY1 在此基础上要求完整历年。
+LocalWaterForcing decode_water_forcing(std::string_view file, int64_t node, std::string_view island_sha1,
+                                      const WeatherInflate &inflate);
+
 struct HydroSource {
     HydroIdentity id;
     std::string zib_sha256, weather_sha256;

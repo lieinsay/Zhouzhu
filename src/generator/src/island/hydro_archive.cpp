@@ -101,12 +101,16 @@ void endian_check() {
     check(*reinterpret_cast<const uint8_t*>(&marker)==1,"little endian host required");
 }
 
-LocalWaterForcing forcing(std::string_view file,const HydroIdentity& id,const WeatherInflate& inflate) {
+} // namespace
+
+LocalWaterForcing decode_water_forcing(std::string_view file, int64_t node, std::string_view island_sha1,
+                                      const WeatherInflate &inflate) {
+    endian_check();
     Reader header{file};
     const auto magic=header.take(4);
     check(magic=="ZWW1" || magic=="ZWW2","unknown weather format");
-    header.fixed(id.node,"weather node mismatch");
-    check(header.take(40)==id.island_sha1,"weather island_sha1 mismatch");
+    header.fixed(node,"weather node mismatch");
+    check(header.take(40)==island_sha1,"weather island_sha1 mismatch");
     const auto size=header.get<uint32_t>();
     check(size>0 && size<=128u*1024*1024 && !header.rest.empty(),"invalid weather length");
     auto payload=inflate(bytes(header.rest),header.rest.size(),size);
@@ -141,13 +145,9 @@ LocalWaterForcing forcing(std::string_view file,const HydroIdentity& id,const We
         w.validate_antecedent();
     }
     r.finish();
-    check(w.day_seconds==HydroInput::day_seconds && w.climate_rain_mm>0. &&
-          w.reference_temp_c.size()==HydroInput::year_days && w.rain_mm.size()%HydroInput::year_days==0 &&
-          w.temp_c.size()==w.rain_mm.size(),"invalid weather calendar");
+    check(w.day_seconds>0. && w.climate_rain_mm>0. && w.temp_c.size()==w.rain_mm.size(),"invalid weather calendar");
     return w;
 }
-
-} // namespace
 
 struct HydroCodec {
     template<class IO,class H>
@@ -242,7 +242,9 @@ HydroSource::HydroSource(HydroIdentity expected,std::string_view zib,std::string
     Reader r{zib};
     r.text("ZIB1");
     r.fixed(uint32_t(5),"expected ZIB1 v5");
-    weather=forcing(file,id,inflate);
+    weather=decode_water_forcing(file,id.node,id.island_sha1,inflate);
+    check(weather.day_seconds==HydroInput::day_seconds && weather.reference_temp_c.size()==HydroInput::year_days &&
+          weather.rain_mm.size()%HydroInput::year_days==0,"invalid weather calendar");
     check(id.start_day>=0 && size_t(id.start_day)<weather.rain_mm.size() && id.start_seconds>=0. &&
           id.start_seconds<weather.day_seconds,"invalid starting instant");
     body=IslandBody3D::deserialize_zib1(bytes(zib),zib.size());
