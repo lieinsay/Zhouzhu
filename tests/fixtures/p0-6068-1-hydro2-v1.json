@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "baseline": "6068-1-Hydro2-V1",
+  "source_commit": "b10ea72db0a3649e8a63bc96741090f087baa4c1",
+  "water_commit": "cba108265c73b940193859ef2091a99be53af946",
+  "generator_reference": "4f7840771407fc57c292c2a164bb57bb6f94450c",
+  "seed": 42,
+  "group": 6068,
+  "island": 1,
+  "day": 85,
+  "time_s": 27000,
+  "island_sha1": "3cdf401fa9fcd039cbd3ec23219017596e6ed310",
+  "body_version": 5,
+  "hydrology": "ZHY1",
+  "weather": "ZWW1",
+  "overrides": {
+    "surface.alluvial_banks": 1.0,
+    "surface.subsurface_network": 1.0
+  },
+  "visit_6068": {
+    "budget_bytes": 536870912,
+    "island_count": 39,
+    "island_list_sha256": "222ee6dd9ef1a2f3a15176919c25972bb2d11d57a901e5ead5c3a1a4c4486f70",
+    "weather": "ZWW2",
+    "current_days": 336,
+    "antecedent_days": 336
+  },
+  "inputs": [
+    {
+      "path": "build/island-body-6068-hydro2/game/groups/6068/body3d_probes.tsv",
+      "bytes": 202298,
+      "sha256": "56c515c0f109930606f25b5794b65bdc782e487f7e811d57f15b457becd361ea"
+    },
+    {
+      "path": "build/island-body-6068-hydro2/game/groups/6068/lakes.tsv",
+      "bytes": 173555,
+      "sha256": "7b58cd6b1bc56d26d62055744e931d49e1f1a2bb239994fed00fdbd7520b0373"
+    },
+    {
+      "path": "build/island-body-6068-hydro2/game/groups/6068/resources.tsv",
+      "bytes": 129219,
+      "sha256": "58ebaca9c299667b5b891849a5afd3b4b89b78de0612ce1049ba94d9a541f196"
+    },
+    {
+      "path": "build/island-body-6068-hydro2/game/groups/6068/rivers.bin",
+      "bytes": 3306961,
+      "sha256": "9a641958225f257ed9bbb5bb4185d897228e6d5a43fa8e57b3a277b7aadaabe4"
+    },
+    {
+      "path": "build/island-body-6068-hydro2/game/groups/6068/sites.tsv",
+      "bytes": 60529,
+      "sha256": "a7b7b79b1268da6b204f00a0a0cfb775e588e2b568058166ca7793f42d775952"
+    },
+    {
+      "path": "build/island-body-6068-hydro2/game/groups/6068/stamp.json",
+      "bytes": 1225,
+      "sha256": "5322f79ba28349eb7e8f5bacbf3246f79c79f273569ad191d750002ae36b57ec"
+    },
+    {
+      "path": "build/island-body-6068-hydro2/game/groups/6068/terrain.bin",
+      "bytes": 7892949,
+      "sha256": "6b4119a22780e8965c9007babbc8f0931202ab53e74b8f13396cbd9766c36e0e"
+    },
+    {
+      "path": "build/island-body-6068-hydro2/game/groups/6068/terrain_review.json",
+      "bytes": 902415,
+      "sha256": "a437e659b30bec7e6e40961203dc10b01b0da7db9bac8841b7e11aa1b06b401e"
+    },
+    {
+      "path": "build/island-body-6068-hydro2/game/groups/6068/watershed/config.tsv",
+      "bytes": 42486,
+      "sha256": "553a7c9332d8bb021a622089c8506241919074ab8c1c10061d748ffd24012022"
+    },
+    {
+      "path": "build/island-body-6068-hydro2/game/groups/6068/watershed/island-1.hydro",
+      "bytes": 2221382,
+      "sha256": "8535bafca85c19ba73c0ee1d15d35a31c847751e8e81e50b4049a16400b18bea"
+    },
+    {
+      "path": "build/island-body-6068-hydro2/game/groups/6068/watershed/island-1.zib",
+      "bytes": 2469194,
+      "sha256": "7ab1d17f9893ae916e1bf6c34b99671706c4fbb1aefc09a0a402db8b3b7f651a"
+    },
+    {
+      "path": "build/island-body-6068-hydro2/game/groups/6068/watershed/weather.bin",
+      "bytes": 22380,
+      "sha256": "1a26da48d0162612608a4f1ecf93a77865b86d6f7dc9a0713b2ec7b331311d4f"
+    },
+    {
+      "path": "build/island-body-6068-hydro2/game/groups/6068/weather.tsv",
+      "bytes": 10257,
+      "sha256": "7b6f6a5e1300ff2a3a0b4e3a4899c6d1aa21b5457215fd21c64f7532b096bfa6"
+    },
+    {
+      "path": "build/island-body-6068-hydro2/game/groups/6068/world.json",
+      "bytes": 299196,
+      "sha256": "b3be4cacdc78b7c43adc44a75224987e8726daca9db93d3ff7fe55f8706e0017"
+    }
+  ],
+  "reference": [
+    {
+      "path": "build/island-body-6068-hydro1/game/groups/6068/watershed/island-1.zib",
+      "bytes": 2467986,
+      "sha256": "14b9798f531bd9078e286e3ecc59e6a9d88f398931e6bdb224f9d145967d159e"
+    },
+    {
+      "path": "build/island-body-6068-hydro2/body-generation.json",
+      "bytes": 1483,
+      "sha256": "0643491f646ad4fb9acbd301fa2654b41d960c42697c6af14648dd52ad2e1eb7"
+    },
+    {
+      "path": "build/island-body-6068-hydro2/hydro_audit.json",
+      "bytes": 107360,
+      "sha256": "1261a433b39dff9d96dfd924b213693aa221e6189cde4add6f27114af03b0508"
+    },
+    {
+      "path": "build/island-body-6068-phase6/config/config.resolved.toml",
+      "bytes": 30745,
+      "sha256": "694209e7bfcd59a0b97cf5600234abdf29af30655ed9268ef3faeec9f1353421"
+    },
+    {
+      "path": "build/island-body-6068-phase6/config/watershed_group.toml",
+      "bytes": 1380,
+      "sha256": "ead7be1adc05b32793a85c3ee81a72ce98c69d38d1e11e353206a4997859313c"
+    },
+    {
+      "path": "build/island-body-6068-phase6/config/watershed_terrain_sample_reach.toml",
+      "bytes": 669,
+      "sha256": "c2035db437f9f0d17ec574d368a541768408dedaa41dbcf66053de1d848ca4c5"
+    },
+    {
+      "path": "game/planet/seed42/config.tsv",
+      "bytes": 43224,
+      "sha256": "076ea9976b7e4b9a973e91b48cd8cbfc833d2b968afcf8aa5bb34b9b0459069c"
+    },
+    {
+      "path": "game/planet/seed42/planet.bin",
+      "bytes": 8336508,
+      "sha256": "ef15d1220502c3e5c7bccd6b1081e54b74c9bfbf74fac27f47196181250d22ef"
+    }
+  ]
+}

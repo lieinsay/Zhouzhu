@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <fstream>
 #include <set>
+#include <sstream>
 #include <stdexcept>
 #include <functional>
 #include <iterator>
@@ -23,6 +24,7 @@
 #include <numeric>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 #ifdef _WIN32
@@ -7054,55 +7056,101 @@ void test_gen_format() {
     }
 }
 
-// seed42：进程内生成的行星包与岛群包，与仓库里的（game/planet/seed42、它底下 groups/ 里开局那群与邻群的细版）逐字节相同。
-// 行星包原是 Python 那条路导出的；两群细版 PLAN-LAND P0 起由 tools/zhouzhu_gen.cpp 导（与 Python 那条路逐字节相同，行星计划 P6e 验过），这里守着不变
-void test_gen_seed42() {
-    std::printf("[gen_seed42]\n");
+// seed42 的发布包还保留旧政治列、已测 LOD 和四项气候数据。按 ZZPL 记录核对，
+// 保持顺序、名称、类型、坐标和数值的字节精度，避免拿两种布局的偏移量直接比较。
+void check_seed42_planet(const gen_core::PlanetState &ps, const std::string &repo) {
+    const std::string mine = gen_export::planet_bin(ps.world, 42, "seed42 " + std::string(gen_core::generator_commit()));
+    struct Fields {
+        std::string header;
+        std::vector<std::string_view> columns, grids;
+        std::map<std::string_view, std::string_view> extra;
+    } generated, published;
+    auto split = [](std::string_view b, bool release, Fields &out) {
+        auto take = [&](auto &v) {
+            if (b.size() < sizeof(v)) return false;
+            std::memcpy(&v, b.data(), sizeof(v));
+            b.remove_prefix(sizeof(v));
+            return true;
+        };
+        if (b.substr(0, 4) != "ZZPL") return false;
+        b.remove_prefix(4);
+        uint32_t version, seed, n, cols, grids, size;
+        if (!take(version) || version != 1 || !take(seed) || seed != 42 || !take(n) || n != 8000 ||
+                !take(cols) || cols != (release ? 44u : 34u) || !take(grids) || grids != (release ? 31u : 30u) ||
+                !take(size) || size > b.size()) return false;
+        std::istringstream header{std::string(b.substr(0, size))};
+        b.remove_prefix(size);
+        for (std::string line; std::getline(header, line);)
+            if (line.rfind("source ", 0) != 0) out.header += line + '\n';
+
+        constexpr size_t widths[] = {4, 4, 2, 1};
+        for (size_t i = 0; i < size_t(cols) + grids; ++i) {
+            const auto record = b;
+            uint8_t len, type;
+            if (!take(len) || !len || len > b.size()) return false;
+            const auto name = b.substr(0, len);
+            b.remove_prefix(len);
+            const bool grid = i >= cols;
+            size_t count = n;
+            if (grid) {
+                uint16_t rows, columns;
+                std::array<float, 4> axes;
+                if (!take(rows) || !take(columns) || !take(axes) || !rows || !columns) return false;
+                if (name == "s04.climate_grid.lift" && (rows != 180 || columns != 360 ||
+                        axes != std::array<float, 4>{ -89.5f, -179.5f, 1.f, 1.f })) return false;
+                count = size_t(rows) * columns;
+            }
+            if (!take(type) || type > 3 || count > b.size() / widths[type]) return false;
+            const auto values = b.substr(0, count * widths[type]);
+            b.remove_prefix(values.size());
+            if (!grid && name.substr(0, 4) == "lod.") continue;
+            if (release && !grid && name.substr(0, 4) == "s09.") continue;
+            if (release && (grid ? name == "s04.climate_grid.lift" :
+                    name == "s04.precip_mm" || name == "s04.precip_eff_mm" || name == "s04.arable_frac_eff")) {
+                if (type != 0 || !out.extra.emplace(name, values).second) return false;
+                continue;
+            }
+            (grid ? out.grids : out.columns).push_back(record.substr(0, record.size() - b.size()));
+        }
+        return b.empty();
+    };
+    const bool valid = split(mine, false, generated) && split(repo, true, published);
+    check(valid, "seed42 新生成与正式行星包的 ZZPL 记录完整");
+    if (!valid) return;
+    check(generated.header == published.header, "planet.bin 除来源标记外头字段一致");
+    check(generated.columns.size() == 29 && generated.columns == published.columns, "planet.bin 29 条公共自然列逐字节一致");
+    check(generated.grids.size() == 30 && generated.grids == published.grids, "planet.bin 30 张公共场逐字节一致");
+
+    // 新建世界没有导出这四项，直接比对同一次生成的气候计算结果。
+    const auto &c = ps.world.climate;
+    auto check_extra = [&](const std::string &key, const std::vector<double> &values) {
+        const auto it = published.extra.find(key);
+        std::vector<float> packed;
+        packed.reserve(values.size());
+        for (double x : values) packed.push_back(static_cast<float>(x));
+        const size_t bytes = packed.size() * sizeof(float);
+        check(it != published.extra.end() && bytes > 0 && it->second.size() == bytes &&
+                std::memcmp(it->second.data(), packed.data(), bytes) == 0, key + " 与正式包的浮点字节一致");
+    };
+    check_extra("s04.precip_mm", c.i_precip_mm);
+    check_extra("s04.precip_eff_mm", c.i_precip_eff_mm);
+    check_extra("s04.arable_frac_eff", c.i_arable_frac_eff);
+    check_extra("s04.climate_grid.lift", c.lift);
+}
+
+void run_gen_seed42(bool planet_only) {
+    std::printf("[gen_seed42%s]\n", planet_only ? "_planet" : "");
     const std::string root = ZHOUZHU_SOURCE_DIR;
     GenConfig cfg;
     std::string error;
-    check(parse_gen_config(read_bytes(root + "/game/planet/seed42/config.tsv"), cfg, error), "读 seed42 的 config.tsv（" + error + "）");
+    const bool valid = parse_gen_config(read_bytes(root + "/game/planet/seed42/config.tsv"), cfg, error);
+    check(valid, "读 seed42 的 config.tsv（" + error + "）");
+    if (!valid) return;
     const auto t0 = std::chrono::steady_clock::now();
     const std::shared_ptr<const gen_core::PlanetState> ps = gen_core::planet_state(cfg, 42);
     const double planet_s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
-    // planet.bin：主仓已永久淘汰 s09.* 旧政治列，逐字节核对头、全部 29 条纯自然列（s03.* / s04.*）与全部 30 张场。
-    {
-        const std::string mine = gen_export::planet_bin(ps->world, 42, "seed42 " + std::string(gen_core::generator_commit()));
-        const std::string repo = read_bytes(root + "/game/planet/seed42/planet.bin");
-        auto split = [](const std::string &b, size_t &r_tail_col_begin, size_t &r_col_end) {
-            uint32_t n = 0, ncol = 0, hb = 0;
-            std::memcpy(&n, b.data() + 12, 4);
-            std::memcpy(&ncol, b.data() + 16, 4);
-            std::memcpy(&hb, b.data() + 24, 4);
-            size_t off = 28 + hb;
-            r_tail_col_begin = r_col_end = 0;
-            const int sz[4] = { 4, 4, 2, 1 };
-            for (uint32_t k = 0; k < ncol; k++) {
-                const uint8_t len = uint8_t(b[off]);
-                const std::string name = b.substr(off + 1, len);
-                const size_t start = off;
-                off += 1 + len;
-                const uint8_t t = uint8_t(b[off]);
-                off += 1 + size_t(n) * size_t(sz[t]);
-                if ((name.rfind("s09.", 0) == 0 || name.rfind("lod.", 0) == 0) && !r_tail_col_begin) {
-                    r_tail_col_begin = start;
-                }
-            }
-            r_col_end = off;
-        };
-        size_t a0 = 0, a1 = 0, b0 = 0, b1 = 0;
-        split(mine, a0, a1);
-        split(repo, b0, b1);
-        uint32_t ha = 0, hb = 0;
-        std::memcpy(&ha, mine.data() + 24, 4);
-        std::memcpy(&hb, repo.data() + 24, 4);
-        // 头文本中仅 source 行的提交号不同，逐行核对其余头字段与全部自然列/场
-        check(a0 > 28 + ha && b0 > 28 + hb && (a0 - (28 + ha)) == (b0 - (28 + hb)) &&
-              mine.compare(28 + ha, a0 - (28 + ha), repo, 28 + hb, b0 - (28 + hb)) == 0,
-              "planet.bin：全部纯自然列（s03.* / s04.*）与 seed42 逐字节相同");
-        check(mine.size() - a1 == repo.size() - b1 && mine.compare(a1, std::string::npos, repo, b1, std::string::npos) == 0,
-              "planet.bin：30 张场与 seed42 逐字节相同");
-    }
+    check_seed42_planet(*ps, read_bytes(root + "/game/planet/seed42/planet.bin"));
+    if (planet_only) return;
     auto meta = [&](int node) {
         gen_export::GroupMeta m;
         m.node = node;
@@ -9086,7 +9134,8 @@ int main(int argc, char **argv) {
             { "map_image", test_map_image }, { "job_pool", test_job_pool },
             { "watershed_tiles", test_watershed_tiles },
             { "watershed_archive", test_watershed_archive },
-            { "gen_format", test_gen_format }, { "gen_seed42", test_gen_seed42 }, { "island_floor", test_island_floor },
+            { "gen_format", test_gen_format }, { "gen_seed42", [] { run_gen_seed42(false); } },
+            { "gen_seed42_planet", [] { run_gen_seed42(true); } }, { "island_floor", test_island_floor },
             { "scene_shapes", test_scene_shapes }, { "art_uv", test_art_uv }, { "building_mesh", test_building_mesh }, { "terrain_tiles", test_terrain_tiles }, { "terrain_edits", test_terrain_edits }, { "edit_patch", test_edit_patch }, { "earthworks", test_earthworks }, { "build_pieces", test_build_pieces },
             { "structure_styles", test_structure_styles_repo }, { "god_works", test_god_works }, { "dev_manual", test_dev_manual },
             // 读开局那群的几段（换开局、重导时逐段重记金标）
@@ -9227,7 +9276,7 @@ int main(int argc, char **argv) {
     test_planet_weather();
     test_sea_descent();
     test_gen_format();
-    test_gen_seed42();
+    run_gen_seed42(false);
     test_human_surface();
     test_human_building();
     test_human_cluster();
