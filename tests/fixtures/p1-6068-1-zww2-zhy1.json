@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "baseline": "6068-1-ZWW2-ZHY1",
+  "code_commit": "b42124c4b48ad2ec7f066fe3acf9a7c416c96b5f",
+  "seed": 42,
+  "group": 6068,
+  "island": 1,
+  "day": 85,
+  "time_s": 27000,
+  "config_sha1": "852e5c5d867535405c61224c77ee9b9700c730c7",
+  "island_sha1": "3cdf401fa9fcd039cbd3ec23219017596e6ed310",
+  "body_version": 5,
+  "hydrology": "ZHY1",
+  "weather": "ZWW2",
+  "current_days": 336,
+  "antecedent_days": 336,
+  "overrides": {
+    "surface.alluvial_banks": 1.0,
+    "surface.subsurface_network": 1.0
+  },
+  "terrain_version": "110332378472711235",
+  "hydro_version": "14979753028703323268",
+  "island_count": 39,
+  "island_list_sha256": "222ee6dd9ef1a2f3a15176919c25972bb2d11d57a901e5ead5c3a1a4c4486f70",
+  "hydro_list_sha256": "0ad99cf8858b47ac9a2838caddd8929caac6f76791e13ada2443b0ddeb2c93ff",
+  "inputs": [
+    {
+      "path": "config.tsv",
+      "bytes": 42486,
+      "sha256": "553a7c9332d8bb021a622089c8506241919074ab8c1c10061d748ffd24012022"
+    },
+    {
+      "path": "island-1.zib",
+      "bytes": 2469194,
+      "sha256": "7ab1d17f9893ae916e1bf6c34b99671706c4fbb1aefc09a0a402db8b3b7f651a"
+    },
+    {
+      "path": "weather.bin",
+      "bytes": 9304,
+      "sha256": "8a5f5e7eb4bf43519c02d997c4a6b46356aa486577f8716ac68b8513a8cd2714"
+    },
+    {
+      "path": "island-1.hydro",
+      "bytes": 2154182,
+      "sha256": "494e01aa62b1fe1a3afa2f4436076a2d88ab5dddf8dc3fa0e25b8eb5b69823a2"
+    }
+  ]
+}

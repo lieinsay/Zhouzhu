@@ -12,6 +12,21 @@ def check(ok, reason):
         raise ValueError(reason)
 
 
+def check_fixture(data, fixture, args):
+    spec = json.loads(fixture.read_bytes())
+    check(spec["schema"] == 1 and spec["seed"] == args.seed and spec["group"] == args.node and
+          spec["day"] + spec["time_s"] / 86400 == args.calendar_day, "清单身份或时间不匹配")
+    for item in spec["inputs"]:
+        path = data / item["path"]
+        check(path.stat().st_size == item["bytes"] and
+              hashlib.sha256(path.read_bytes()).hexdigest() == item["sha256"], path.name)
+    for suffix, key in (("zib", "island_list_sha256"), ("hydro", "hydro_list_sha256")):
+        paths = sorted(data.glob(f"island-*.{suffix}"))
+        rows = (f"{p.name} {p.stat().st_size} {hashlib.sha256(p.read_bytes()).hexdigest()}\n" for p in paths)
+        check(len(paths) == spec["island_count"] and
+              hashlib.sha256("".join(rows).encode("ascii")).hexdigest() == spec[key], key)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("reader", type=Path)
@@ -21,6 +36,7 @@ def main():
     parser.add_argument("--node", type=int, required=True)
     parser.add_argument("--hydro-island", required=True)
     parser.add_argument("--calendar-day", type=float, required=True)
+    parser.add_argument("--fixture", type=Path, help="额外核对固定版本的全群岛体和供水清单")
     args = parser.parse_args()
     root = args.group
     data = root / "watershed"
@@ -47,6 +63,8 @@ def main():
     check(set(data.glob("*.hydro")) == {data / f"island-{i}.hydro" for i in ids}, "供水文件不匹配")
     marker = ["ZIB5", args.node, len(all_ids), "ZHY1", len(ids), *ids]
     check((root / "visit.id").read_text().split() == list(map(str, marker)), "缓存标记不匹配")
+    if args.fixture:
+        check_fixture(data, args.fixture, args)
     day = int(args.calendar_day)
     seconds = (args.calendar_day - day) * 86400
     for i in ids:
