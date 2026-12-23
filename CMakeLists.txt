@@ -314,6 +314,15 @@ set(ZHOUZHU_CORE_SOURCES
     src/world/story_start.h
 )
 
+# 顶层世界服务总注册表、依赖图引擎与薄地形契约（纯 C++17，零 Godot 头文件）
+set(ZHOUZHU_KERNEL_SOURCES
+    src/kernel/module_contract.h
+    src/kernel/terrain_surface_view.cpp
+    src/kernel/terrain_surface_view.h
+    src/kernel/world_service_registry.cpp
+    src/kernel/world_service_registry.h
+)
+
 # 人类影响与聚落演化核心（独立分组以降低合回 main 冲突）
 set(ZHOUZHU_HUMAN_CORE_SOURCES
     src/human/building/building_command.cpp
@@ -403,7 +412,7 @@ add_library(zhouzhu SHARED)
 target_sources(
     zhouzhu
     PRIVATE
-        ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} ${ZHOUZHU_HUMAN_GODOT_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime>
+        ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} ${ZHOUZHU_HUMAN_GODOT_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime>
         src/art/art_mesh.cpp
         src/art/art_mesh.h
         src/art/art_surface.cpp
@@ -627,7 +636,7 @@ set_target_properties(
 #   cmake --build build --config Debug --target zhouzhu_core_tests
 #   ctest --test-dir build -C Debug --output-on-failure
 enable_testing()
-add_executable(zhouzhu_core_tests ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> tests/core_tests.cpp)
+add_executable(zhouzhu_core_tests ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> tests/core_tests.cpp)
 target_include_directories(zhouzhu_core_tests PRIVATE src)
 # 有的测试读仓库里的真资产（game/planet/seed42/…：开局那群与它的邻群的细版，见 src/world/story_start.h）
 target_compile_definitions(zhouzhu_core_tests PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
@@ -661,7 +670,7 @@ endif()
 add_test(NAME skyisle_core_selftest COMMAND skyisle_core_selftest)
 
 # 岛群体检：把开局那群（src/world/story_start.h）的全部码头与村落离线铺一遍（见 tools/site_survey.cpp）
-add_executable(zhouzhu_site_survey ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/site_survey.cpp)
+add_executable(zhouzhu_site_survey ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> src/support/inflate.cpp tools/site_survey.cpp)
 target_include_directories(zhouzhu_site_survey PRIVATE src)
 target_link_libraries(zhouzhu_site_survey PRIVATE skyisle_core zhouzhu_zlib)
 set_target_properties(zhouzhu_site_survey PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)

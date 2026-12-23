@@ -85,7 +85,6 @@ const std::vector<DevManualEntry> &dev_manual() {
                         "光标在房子上时 V / Z 给它换一套房屋模板；F5 把清单存盘（岛群里存成对自动铺的村子的改动），Tab / B 合上。" } },
         { SWITCH_MAP, "F2", "换地图", "任何地图",
                 { "从清单选择地图，也可按数字键切换。F2 或 Esc 合上。",
-                        "选「人文与建筑群验收台 · 6068」可按 Tab 或快捷键一键切换五套人文剧本、瞬移各聚落村口、透视脚下房间护盾与设施真库存，并现场测试砸墙漏粮与历史快进。",
                         "选「地形验收 · 6068 岛 1」，M 查看地图水深。独立 ZIB1 样板按 Alt+1 到主河深潭、Alt+2 到湖湾、Alt+3 到裸岩崖、Alt+4 到入湖口干岸。",
                         "用 tools/terrain-sample/Play-Body3D.cmd --phase5 启动独立岸线精修样板。按 Alt+1～4 回到原机位，F6 换日复查雨涨与退水。",
                         "用 tools/terrain-sample/Play-Body3D.cmd --phase6 查看湖口、深湖与宽深河槽。Alt+1 看深潭，Alt+4 看入湖口，M 核对湿岸。",
