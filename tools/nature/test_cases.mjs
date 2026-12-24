@@ -49,4 +49,19 @@ assert.equal(checkTarget(ws,groups.information(copy.id,17),key).seed,42);
 assert.throws(()=>readCase(ws,"../wrong"));
 fs.appendFileSync(path.join(root,".cases",key+".json")," ");
 assert.throws(()=>readCase(ws,key),/损坏/);
+// 服务退出时正在做的群仍属于原批次。重启后保持暂停，暂停期间可移除，不自行追跑。
+const interrupted=new Groups(ws,".");
+interrupted.buildRun=async()=>{
+  await new Promise(resolve=>interrupted.controller.signal.addEventListener("abort",resolve,{once:true}));
+  throw Error("服务退出");
+};
+interrupted.manage(copy.id,{action:"review",start:11,count:2});
+await wait(20);
+interrupted.close();
+while(interrupted.running.size)await wait(20);
+const resumed=new Groups(ws,".");
+assert.ok(resumed.catalog(copy.id).paused);
+assert.deepEqual(resumed.catalog(copy.id).groups.map(i=>[i.node,i.state]),[[11,"queued"],[12,"queued"]]);
+resumed.manage(copy.id,{action:"stop"});
+assert.equal(resumed.active(copy.id),false);
 console.log("历史输入恢复、拒绝补造、失败持久化、独立样本校验与跨版目标检查通过",root);

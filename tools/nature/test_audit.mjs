@@ -1,0 +1,91 @@
+// 轻量几何反例始终执行。--batch 使用真实自然生成器和独立输出目录。
+import fs from "node:fs";
+import path from "node:path";
+import assert from "node:assert/strict";
+import {setTimeout as sleep} from "node:timers/promises";
+import {inspectCoast} from "./audit.mjs";
+import {Workspace,repo} from "./workspace.mjs";
+import {Groups} from "./groups.mjs";
+import {listCases} from "./cases.mjs";
+
+const planet={head:{radius_km:[6371],vertical:[0]},groups:{lat:[0,0],lon:[179.999,-179.999],age:[0,1],area_km2:[1,1]}};
+const job={id:"test",input:{regions:[]}},record={node:0,overview:"mesh",count:1,ms:5};
+const square=(node,radius,height=70)=>({node,id:job.id,overview:"mesh",islands:[{id:0,loops:[
+  [-1,-1,1,-1,1,1,-1,1].flatMap((n,k)=>k%2?[n*radius,height,0]:[n*radius])
+]}]});
+const check=(shape,neighbor)=>inspectCoast(shape,planet,job,record,neighbor?[{node:1,audit:{extent:500}}]:[],()=>neighbor);
+const box=square(0,150);
+assert.equal(check(box).summary.medianM,70);
+assert.equal(check(box,square(1,50)).issues.length,0);
+assert.equal(check(box,square(1,145)).issues[0].neighbor,1);
+assert.equal(check(square(0,400),square(1,10)).issues[0].neighbor,1);
+assert.equal(check(square(0,10)).issues[0].island,0);
+assert.throws(()=>check(square(0,100,-1)),/上下界/);
+assert.throws(()=>check(square(1,100)),/对象/);
+job.input.regions=[{kind:"exclude",lat:0,lon:180,radius:.003}];
+assert.match(check(box).issues[0].reason,/无岛区/);
+console.log("跨日界线相交、相离、包含、高窄岩柱、无岛区和错误输入检查通过");
+
+if(process.argv.includes("--batch")||process.argv.includes("--limits")) {
+  const root=fs.mkdtempSync(path.join(repo,"build","nature-audit-"));
+  console.log("独立验收目录",root);
+  const ws=new Workspace(root);
+  let groups=new Groups(ws,".");
+  const output=[];
+  const start=async input=>{
+    const j=ws.start(input);
+    while(ws.active)await sleep(100);
+    assert.equal(j.status,"ready",j.error);
+    return j.id;
+  };
+  const verify=async(id,nodes)=>{
+    while(groups.active(id))await sleep(150);
+    for(const node of nodes) {
+      const info=groups.information(id,node),status=groups.status(info);
+      assert.notEqual(status.task?.state,"failed",status.task?.error);
+      const report=groups.report(info),source=groups.record(info)??groups.proof(info);
+      assert.ok(report?.islands.length>0);
+      assert.equal(report.summary.count,source.count);
+      assert.equal(groups.coast(info).overview,source.overview);
+      const row={id,node,seed:info.seed,overview:source.overview,config:source.files["config.tsv"],
+        ...report.summary,issues:report.issues,compared:report.pairs};
+      output.push(row);
+      fs.writeFileSync(path.join(root,"results.json"),JSON.stringify(output,null,2));
+      console.log(row.seed,node,row.count,row.ms,row.warnings,report.pairs,source.overview);
+    }
+  };
+  if(process.argv.includes("--batch")) {
+    for(const [seed,nodes] of [[42,[1233,3680,7513,7514]],[7,[7177,7178]],[2026,[868,869]]]) {
+      const id=await start({seed});
+      assert.throws(()=>groups.manage(id,{action:"review",center:0,radius:-1}));
+      for(const node of nodes)groups.manage(id,{action:"review",start:node,count:1});
+      await verify(id,nodes);
+      assert.ok(groups.report(groups.information(id,nodes.at(-1))).pairs.includes(nodes.at(-2)));
+      if(seed===42) {
+        const info=groups.information(id,3680);
+        const {key}=groups.manage(id,{action:"case",node:3680});
+        assert.ok(listCases(ws).some(r=>r.key===key));
+        assert.equal(groups.record(info),null);
+        groups.launch(info);
+        while(groups.active(id))await sleep(100);
+        const ready=groups.record(info);
+        assert.equal(ready?.overview,groups.proof(info).overview,groups.status(info).task.error);
+        // 在已有版本只补验这个中心，禁止连带生成远处的新群。
+        groups.manage(id,{action:"review",center:3680,radius:.0001});
+        assert.ok(!groups.active(id));
+        assert.equal(groups.record(info).run,ready.run);
+      }
+    }
+  }
+  if(process.argv.includes("--limits")) {
+    const id=await start({seed:42,tilt:27.5,regions:[{kind:"exclude",lat:32,lon:23,radius:8}]});
+    groups.manage(id,{action:"review",start:7113,count:3});
+    await verify(id,[7113,7114,7115]);
+    assert.equal(groups.report(groups.information(id,7114)).summary.count,74);
+    for(const row of output.filter(r=>r.id===id))assert.ok(!row.issues.some(q=>q.reason.includes("无岛区")||q.neighbor!=null));
+  }
+  groups.close();
+  groups=new Groups(new Workspace(root),".");
+  for(const row of output)assert.equal(groups.report(groups.information(row.id,row.node)).summary.count,row.count);
+  console.log("重启后报告身份与覆盖检查通过",output.length,"群",output.reduce((s,r)=>s+r.count,0),"岛");
+}

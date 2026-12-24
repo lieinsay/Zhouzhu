@@ -6,6 +6,9 @@ import {createInterface} from "node:readline";
 import {here,repo} from "./workspace.mjs";
 import {atomicJSON,coastlines,freeze,outline,pruneViews} from "./atlas.mjs";
 import {checkTarget,readCase,saveCase} from "./cases.mjs";
+import {inspectCoast} from "./audit.mjs";
+import {readPlanet} from "./planet.mjs";
+import {distance} from "./recipe.mjs";
 
 const read=file=>fs.readFileSync(file);
 const json=file=>JSON.parse(read(file));
@@ -25,20 +28,55 @@ const stages={
   water:"沿真实河床和湖盆裁剪湿面",saved:"校验视图"
 };
 
+function progress(task,line) {
+  const match=/^nature (\w+) (\d+) (\d+)$/.exec(line);
+  if(!match)return;
+  const [,key,done,total]=match;
+  const suffix=["outline","body","formed"].includes(key)?" · "+done+"/"+total:"";
+  task.stage=(stages[key]??key)+suffix;
+  task.log.push({stage:task.stage,ms:Date.now()-task.started});
+}
+
+// 只给串行预生成使用。每一群仍有独立目录和超时，空队列或暂停后关闭子进程。
+function batchProcess(exe,root,info,runId,signal,key) {
+  const child=spawn(exe,["nature-batch","--config",info.key+"/"+runId+"/input.tsv","--seed",String(info.seed),"--version",info.id],
+    {cwd:root,signal,windowsHide:true,stdio:["pipe","pipe","pipe"]});
+  let active,error="",ended=false;
+  const fail=e=>{error=e.message;ended=true;};
+  child.once("error",fail);
+  child.stdin.on("error",fail);
+  child.stderr.setEncoding("utf8").on("data",s=>{error=(error+s).slice(-2400);});
+  child.once("close",(code,reason)=>{
+    ended=true;clearTimeout(active?.timer);
+    active?.reject(Error(error.trim()||"批量生成退出 "+(reason??code)));
+    active=null;
+  });
+  createInterface({input:child.stdout}).on("line",line=>{
+    if(!active)return;
+    if(line==="nature complete "+active.task.node+" 0"){
+      clearTimeout(active.timer);active.resolve();active=null;
+    } else progress(active.task,line);
+  });
+  return {
+    key,usable:()=>!ended&&!active,close:()=>{ended=true;child.stdin.end();},
+    generate(task,run) {
+      return new Promise((resolve,reject)=>{
+        if(ended||active)return reject(Error("批次进程不可用"));
+        const timer=setTimeout(()=>{error="生成超时";child.kill();},480000);
+        active={task,resolve,reject,timer};
+        child.stdin.write(task.node+" "+run+"\n");
+      });
+    }
+  };
+}
+
 function run(exe,cwd,cmd,args,task,signal) {
   const child=spawn(exe,[cmd,...Object.entries(args).flatMap(([k,v])=>["--"+k,String(v)])],
     {cwd,signal,windowsHide:true,stdio:["ignore","pipe","pipe"],timeout:480000});
   return new Promise((resolve,reject)=>{
     let error="";
     child.stderr.setEncoding("utf8").on("data",line=>{error=(error+line).slice(-2400);});
-    createInterface({input:child.stdout}).on("line",line=>{
-      const match=/^nature (\w+) (\d+) (\d+)$/.exec(line);
-      if(!match) return;
-      const [_,key,done,total]=match;
-      const progress=["outline","body","formed"].includes(key)?" · "+done+"/"+total:"";
-      task.stage=(stages[key]??key)+progress;
-      task.log.push({stage:task.stage,ms:Date.now()-task.started});
-    });
+    createInterface({input:child.stdout}).on("line",line=>progress(task,line));
     child.once("error",reject);
     child.once("close",(code,reason)=>code===0?resolve():reject(Error(error.trim()||"生成器退出 "+(reason??code))));
   });
@@ -98,7 +136,7 @@ export class Groups {
         this.paused.add(j.id);
         this.catalog(j.id);
         for(const node of new Set(plan.nodes)) {
-          if(!Number.isInteger(node)||node<0||node>=j.checks.count||this.index.get(j.id).has(node))continue;
+          if(!Number.isInteger(node)||node<0||node>=j.checks.count||this.index.get(j.id).get(node)?.audit)continue;
           this.enqueue({id:j.id,node,key:j.id+"-"+node},"batch");
         }
       } catch(e) { console.error("预生成清单不可用",j.id,e.message); }
@@ -153,6 +191,28 @@ export class Groups {
     if(!record)throw Error("岛群尚未生成");
     return outline(info,record);
   }
+  planet(job) {
+    if(this.world?.hash!==job.sha256)
+      this.world={hash:job.sha256,planet:readPlanet(this.workspace.load(job.id),job.seed)};
+    return this.world.planet;
+  }
+  report(info,record=this.record(info)??this.proof(info)) {
+    const file=path.join(info.root,"review.json");
+    if(!record||!fs.existsSync(file))return null;
+    const {report,sha256}=json(file);
+    if([1,2].includes(report.schema))return null;
+    if(report.schema!==3||report.id!==info.id||report.node!==info.node||report.planetHash!==info.job.sha256||
+      report.overview!==record.overview||hash(JSON.stringify(report))!==sha256)throw Error("验收报告与岛群不符");
+    return report;
+  }
+  inspect(info,record,shape) {
+    if(!this.index.has(info.id))this.catalog(info.id);
+    const report=inspectCoast(shape,this.planet(info.job),info.job,record,this.index.get(info.id).values(),
+      n=>this.coast(this.information(info.id,n)));
+    const file=path.join(info.root,"review.json");
+    atomicJSON(file,{report,sha256:hash(JSON.stringify(report))});
+    return {...report.summary,overview:record.overview,neighbors:report.pairs};
+  }
   pinned() {
     if(!fs.existsSync(this.samples))return [];
     return fs.readdirSync(this.samples).filter(n=>/^[a-f0-9]{32}-\d+-\d+-[a-f0-9]{12}$/.test(n))
@@ -170,7 +230,11 @@ export class Groups {
           const r=this.record(info)??this.proof(info);
           const failed=this.failure(info);
           if(failed)index.set(node,failed);
-          else if(r)index.set(node,{node,count:r.count,state:r.run?"ready":"outline",comparedTo:r.comparedTo});
+          else if(r) {
+            const report=this.report(info,r);
+            index.set(node,{node,count:r.count,state:r.run?"ready":"outline",comparedTo:r.comparedTo,
+              audit:report && {...report.summary,overview:r.overview,neighbors:report.pairs}});
+          }
         } catch(e) { index.set(node,{node,state:"failed",error:e.message}); }
       }
       this.index.set(id,index);
@@ -182,13 +246,25 @@ export class Groups {
   }
   manage(id,body) {
     const job=this.information(id,0).job;
-    if(body.action==="batch") {
+    if(body.action==="batch"||body.action==="review") {
       const {start,count}=body;
-      if(!Number.isInteger(start)||!Number.isInteger(count)||start<0||count<1||start+count>job.checks.count)
-        throw Error("预生成区间超出星球范围");
+      let nodes;
+      if(body.action==="review" && body.center!==undefined) {
+        const {center,radius}=body;
+        this.information(id,center);
+        if(!Number.isFinite(radius)||radius<=0||radius>180)throw Error("请输入 0 到 180 度的正角半径");
+        const g=this.planet(job).groups,point=i=>({lat:g.lat[i],lon:g.lon[i]});
+        const origin=point(center);
+        nodes=Array.from(g.lat.keys()).filter(i=>distance(origin,point(i))<=radius);
+      } else {
+        if(!Number.isInteger(start)||!Number.isInteger(count)||start<0||count<1||start+count>job.checks.count)
+          throw Error("预生成区间超出星球范围");
+        nodes=Array.from({length:count},(_,i)=>start+i);
+      }
       this.catalog(id);
-      for(let node=start;node<start+count;node++) {
-        if(this.index.get(id).has(node))continue;
+      for(const node of nodes) {
+        const entry=this.index.get(id).get(node);
+        if(entry && (body.action==="batch"||entry.audit||entry.state==="failed"))continue;
         const key=id+"-"+node;
         if(this.tasks.get(key)?.state!=="queued"&&!this.running.has(key))
           this.enqueue({id,node,key},"batch");
@@ -214,7 +290,7 @@ export class Groups {
         }
         const source=record??this.proof(info);
         if(!source)throw Error("尚无可保存的生成记录");
-        return {key:saveCase(this.workspace,info,{stage:"已生成"},source)};
+        return {key:saveCase(this.workspace,info,{stage:"已生成"},{...source,audit:this.report(info,source)})};
       }
       if(body.action==="retest") {
         checkTarget(this.workspace,info,body.key);
@@ -226,6 +302,9 @@ export class Groups {
       if(body.action!=="prune")throw Error("未知操作");
       if(job.pinned||this.activity().some(t=>t.id===id&&t.node===body.node))throw Error("固定版本或在途任务受保护");
       return {freed:pruneViews(info,record,0)};
+    }
+    if((body.action==="pause"||body.action==="stop") && this.worker?.id===id && !this.worker.busy) {
+      this.worker.close();this.worker=null;
     }
     this.savePlan(id);
     this.pump();
@@ -286,10 +365,14 @@ export class Groups {
       task.state="failed";task.error="群 #"+item.node+" · "+e.message;task.ms=Date.now()-task.started;
     }).finally(()=>{
       this.running.delete(item.key);
-      if(batch && this.workspace.jobs.has(item.id)) {
+      if(batch && !this.controller.signal.aborted && this.workspace.jobs.has(item.id)) {
         try {this.savePlan(item.id);}catch(e){this.paused.add(item.id);console.error("写入预生成进度失败",e.message);}
       }
-      this.pump();
+      if(this.worker && !this.worker.busy && !this.queue.some(q=>q.id===this.worker.id &&
+         !this.paused.has(q.id) && this.tasks.get(q.key)?.priority==="batch")) {
+        this.worker.close();this.worker=null;
+      }
+      if(batch)setImmediate(()=>this.pump());else this.pump();
     });
   }
   async prepare(info,task,prior) {
@@ -328,11 +411,20 @@ export class Groups {
     let analysis=null, count=fixture.island_count, signatures;
     const dir=sample?path.join(this.p1,"watershed"):path.join(cwd,"group","watershed");
     const exe=this.workspace.exe,signal=this.controller.signal;
-    task.program=digest(exe);
     const proof=sample?null:this.proof(info);
+    if(task.priority==="batch" && (prior||proof)) {
+      const record=prior??proof;
+      const audit=this.inspect(info,record,outline(info,record));
+      this.index.get(id).set(node,{node,count:record.count,state:prior?"ready":"outline",audit,comparedTo:record.comparedTo});
+      task.state="ready";task.ms=Date.now()-task.started;
+      return;
+    }
+    task.program=digest(exe);
     if(sample) {
       signatures=verifySample(this.p1);
     } else {
+      if(job.layoutRevision!==2 && job.input.regions.some(c=>c.kind==="exclude"))
+        throw Error("此版沿用旧禁区布局，已展开群仍可查看，请按原参数新建后再生成");
       fs.writeFileSync(path.join(cwd,"planet.bin"),this.workspace.load(id));
       const original=read(path.join(this.workspace.root,id,"config.tsv"));
       const config=prior ? read(path.join(root,prior.run,"input.tsv")) :
@@ -342,7 +434,18 @@ export class Groups {
       const expected=prior??proof;
       if(expected && hash(config)!==expected.files["config.tsv"])throw Error("历史输入已变更，保留旧结果");
       fs.writeFileSync(path.join(cwd,"input.tsv"),config);
-      await run(exe,cwd,"nature-group",{config:"input.tsv",planet:"planet.bin",seed,node,out:"group"},task,signal);
+      if(task.priority==="batch" && (this.worker||this.queue.some(q=>q.id===id && this.tasks.get(q.key)?.priority==="batch"))) {
+        const key=[id,job.sha256,hash(config),task.program].join("/");
+        if(!this.worker?.usable()||this.worker.key!==key) {
+          this.worker?.close();
+          this.worker=batchProcess(exe,this.root,info,runId,signal,key);
+          this.worker.id=id;
+        }
+        const worker=this.worker;
+        worker.busy=true;
+        try { await worker.generate(task,runId); }
+        finally { worker.busy=false; }
+      } else await run(exe,cwd,"nature-group",{config:"input.tsv",planet:"planet.bin",seed,node,out:"group"},task,signal);
       analysis=json(path.join(cwd,"group","analysis.json"));
       count=analysis.islands.length;
       if(!count||analysis.node!==node||analysis.seed!==seed||analysis.allCenters!==job.checks.count)
@@ -363,8 +466,10 @@ export class Groups {
     if(expected && expected.overview!==record.overview) throw Error("群级投影与原记录不同，保留先前结果");
     if(!sample) this.workspace.load(id);
     const compact=!sample && task.priority==="batch" && !prior;
+    let audit;
     if(!sample) {
       const shape=coastlines(read(path.join(cwd,"overview.ng")),record);
+      audit=this.inspect(info,record,shape);
       atomicJSON(path.join(root,"outline.json"),shape);
       record.outlineHash=hash(JSON.stringify(shape));
       record.calendar=digest(path.join(cwd,"group","weather.tsv"));
@@ -378,7 +483,7 @@ export class Groups {
       atomicJSON(path.join(root,"ready.json"),record);
       task.published=true;
     }
-    this.index.get(id)?.set(node,{node,count,state:compact?"outline":"ready",comparedTo:record.comparedTo});
+    this.index.get(id)?.set(node,{node,count,state:compact?"outline":"ready",comparedTo:record.comparedTo,audit});
     task.state="ready"; task.ms=ms;
   }
   async view(info,body) {

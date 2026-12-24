@@ -110,7 +110,7 @@ export class Workspace {
     if(parent!==null && this.jobs.get(parent)?.status!=="ready") throw Error("来源版本不存在");
     if (this.active) throw new Error("已有生成任务，请等它结束");
     const id = randomUUID().replaceAll("-", "");
-    const job = {schema:2, id, seed:input.seed, input, full, parent, pinned:false,
+    const job = {schema:2, id, seed:input.seed, input, full, parent, pinned:false,layoutRevision:2,
       status:"running", started:Date.now(), log:[], rules:"planet ①–④ / atlas 2"};
     fs.mkdirSync(path.join(this.root, id));
     this.jobs.set(id, job);
@@ -213,10 +213,10 @@ export class Workspace {
   // ZZN2 只携带文本输入、身份和一份 ZZPL。没有路径、可执行内容或可写回的阶段缓存。
   export(id) {
     const bytes=this.load(id);
-    const {schema,seed,input,sha256,configHash,binaryHash}=this.jobs.get(id);
+    const {schema,seed,input,sha256,configHash,binaryHash,layoutRevision}=this.jobs.get(id);
     const config=fs.readFileSync(path.join(this.root,id,"config.tsv"),"utf8");
     const island=schema===2?this.islandRules(id,true):undefined;
-    const metadata=Buffer.from(JSON.stringify({schema,seed,input,sha256,configHash,binaryHash,config,island}));
+    const metadata=Buffer.from(JSON.stringify({schema,seed,input,sha256,configHash,binaryHash,config,island,layoutRevision}));
     const header=Buffer.alloc(72);
     header.write("ZZN2");
     header.writeUInt32LE(metadata.length,4);
@@ -229,13 +229,15 @@ export class Workspace {
     const n=bundle.readUInt32LE(4);
     const meta=bundle.subarray(72,72+n),bytes=bundle.subarray(72+n);
     if(n>128*1024 || meta.length!==n || hash(meta)!==bundle.toString("ascii",8,72)) throw Error("导入清单校验失败");
-    const {schema,seed,input,sha256,configHash,binaryHash,config,island}=JSON.parse(meta.toString("utf8"));
+    const {schema,seed,input,sha256,configHash,binaryHash,config,island,layoutRevision}=JSON.parse(meta.toString("utf8"));
     if(![1,2].includes(schema)||!Number.isInteger(seed)||typeof config!=="string"||typeof binaryHash!=="string"||
       !/^[a-f0-9]{64}$/.test(binaryHash)||hash(config)!==configHash||hash(bytes)!==sha256) throw Error("行星版本、配置或产物校验失败");
     const id=randomUUID().replaceAll("-","");
     const job={schema,id,seed,binaryHash,configHash,started:Date.now(),imported:true,pinned:true,
       status:"ready",rules:"planet ①–④ / atlas "+schema,stage:"已导入",log:[],ms:0};
     if(schema===2) {
+      if(layoutRevision!==undefined && layoutRevision!==2)throw Error("不支持的岛群布局规则");
+      job.layoutRevision=layoutRevision;
       if(island!==undefined && island!==islandRules())throw Error("岛群配置与本机生成规则不匹配");
       job.input=recipe(input);
       const canonical=configText(fs.readFileSync(path.join(here,"defaults.tsv"),"utf8"),job.input);

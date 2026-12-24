@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <stdexcept>
 #include <vector>
 #include "skyisle/island/territory.hpp"
@@ -50,6 +51,8 @@ inline double spherical_bound(double t,double distance,double gap,double radius,
     const double factor=extent/(radius*std::tan(extent/radius));
     return std::min(plain,gnomonic*(gnomonic>=0?factor:1.));
 }
+std::vector<Limit> exclusion_limits(const PlanetView& pv,size_t node,double extent_km);
+
 class CapacitySolver {
     const PlanetView& pv_;double R_,gap_,reach_,reach_km_,box_;
     size_t n_;
@@ -61,7 +64,13 @@ class CapacitySolver {
         const double limit=km/R_+1e-6;
         return km>=0 && dx*dx+dy*dy+dz*dz>limit*limit;
     }
-    std::vector<std::vector<Limit>> edges_;
+    std::vector<std::vector<Limit>> edges_,exclusions_;
+    // 单位球上分箱。箱内保留原群号，只排除两侧边界都不可能触及的整箱。
+    struct Bin {
+        std::vector<size_t> ids;
+        double x,y,z,radius=0,min_r=0,max_r=0,max_pressure=0,max_reach=0;
+    };
+    std::vector<Bin> bins_;
     CapacityModel result_;
     Limit pair(size_t i,size_t j,double d) const {
         const double dl=lon_[j]-lon_[i];
@@ -85,12 +94,30 @@ class CapacitySolver {
             clip_into(p,e.ux,e.uy,bound(i,e,own,spherical),next);
             p.swap(next);
         }
+        // 有效面积必须扣除禁区。无压力的固定边不参与邻群索引，也不向对侧转移压力。
+        // 平面外包络仍按完整邻域更新，保证球冠支撑线覆盖所有可达位置。
+        if(spherical && !exclusions_.empty())for(const auto& e:exclusions_[i]){
+            clip_into(p,e.ux,e.uy,e.limit_km,next);
+            p.swap(next);
+        }
         return p;
     }
     // 全 pair 证书：新压力或剪裁后原 reach 以外的面若能切到当前域，双方同时加入。
     int certify(bool spherical) {
         std::vector<Polygon> polys(n_);std::vector<double> extents(n_);
         for(size_t i=0;i<n_;++i){polys[i]=polygon(i,result_.pressure_km[i],spherical);extents[i]=polygon_radius(polys[i]);}
+        const auto reach0=[&](size_t i){
+            const double a=std::max(extents[i]+1e-8,spherical?result_.radius_bound_km[i]:0.);
+            return a+.5*gap_-result_.pressure_km[i];
+        };
+        // 本轮中平面只会继续裁小，初始外包络始终是上界。压力只在轮间更新。
+        for(auto& b:bins_) {
+            b.max_pressure=0.;b.max_reach=0.;
+            for(size_t j:b.ids) {
+                b.max_pressure=std::max(b.max_pressure,result_.pressure_km[j]);
+                b.max_reach=std::max(b.max_reach,reach0(j));
+            }
+        }
         int added=0;
         auto cuts=[&](size_t i,const Limit& e) {
             const double b=bound(i,e,result_.pressure_km[i],spherical);
@@ -98,7 +125,24 @@ class CapacitySolver {
             for(const auto& p:polys[i])if(p[0]*e.ux+p[1]*e.uy>b+1e-8)return true;
             return false;
         };
-        for(size_t i=0;i<n_;++i)for(size_t j=i+1;j<n_;++j) {
+        std::vector<size_t> candidates;
+        for(size_t i=0;i<n_;++i) {
+          candidates.clear();
+          for(const auto& b:bins_) {
+            if(b.ids.back()<=i)continue;
+            if(gap_>=0 && r_[i]>0 && b.min_r>0) {
+                // 对下方逐对 reach 的两项各取箱内上界。弦长下界也超过上界才跳过。
+                const double a=(1.+b.max_r/r_[i])*(reach0(i)+b.max_pressure);
+                const double c=(1.+r_[i]/b.min_r)*(b.max_reach+result_.pressure_km[i]);
+                const double limit=std::max(a,c)/R_+b.radius+2e-6;
+                const double x=x_[i]-b.x,y=y_[i]-b.y,z=sl_[i]-b.z;
+                if(x*x+y*y+z*z>limit*limit)continue;
+            }
+            for(const size_t j:b.ids)if(j>i)candidates.push_back(j);
+          }
+          // 与全量遍历的裁剪顺序一致。
+          std::sort(candidates.begin(),candidates.end());
+          for(const size_t j:candidates) {
             // 两侧的平面界都在当前多边形和球冠之外时，spherical_bound 也只返回
             // 平面界。反解两侧的最远可能切入距离，保留所有未能排除的原始节点对。
             if (r_[i]>0 && r_[j]>0 && gap_>=0) {
@@ -123,6 +167,7 @@ class CapacitySolver {
                 if(aj){polys[j]=clip_polygon(polys[j],lj.ux,lj.uy,bound(j,lj,result_.pressure_km[j],spherical));extents[j]=polygon_radius(polys[j]);}
             }
         }
+        }
         ++result_.certificates;result_.added_pairs+=added;return added;
     }
     double required(size_t i) const {
@@ -139,6 +184,15 @@ public:
         for(size_t i=0;i<n_;++i){lat_[i]=pv.isl_lat[i]*PI/180.;lon_[i]=pv.isl_lon[i]*PI/180.;sl_[i]=std::sin(lat_[i]);cl_[i]=std::cos(lat_[i]);r_[i]=std::sqrt(pv.isl_area[i]/PI);}
         x_.resize(n_);y_.resize(n_);
         for(size_t i=0;i<n_;++i){x_[i]=cl_[i]*std::cos(lon_[i]);y_[i]=cl_[i]*std::sin(lon_[i]);}
+        std::map<std::array<int,3>,size_t> lookup;
+        for(size_t i=0;i<n_;++i) {
+            const std::array<int,3> k={int(std::floor(4*x_[i])),int(std::floor(4*y_[i])),int(std::floor(4*sl_[i]))};
+            const auto [it,fresh]=lookup.emplace(k,bins_.size());
+            if(fresh)bins_.push_back({{},(k[0]+.5)/4.,(k[1]+.5)/4.,(k[2]+.5)/4.,0.,r_[i],r_[i]});
+            auto& b=bins_[it->second];b.ids.push_back(i);
+            b.min_r=std::min(b.min_r,r_[i]);b.max_r=std::max(b.max_r,r_[i]);
+            b.radius=std::max(b.radius,std::hypot(x_[i]-b.x,y_[i]-b.y,sl_[i]-b.z));
+        }
         for(size_t i=0;i<n_;++i)for(size_t j=i+1;j<n_;++j) {
             if(farther(i,j,reach_*(r_[i]+r_[j])+reach_km_))continue;
             const double d=distance(i,j);
@@ -150,7 +204,17 @@ public:
         const bool trace=std::getenv("SKYISLE_CAPACITY_TRACE")!=nullptr;
         while(true){const int added=certify(false);if(trace)std::fprintf(stderr,"capacity initial added=%d\n",added);if(!added)break;}
         // 人口稀少的独立 probe 可以是不闭合的域；完整行星须在局部半球内闭合。
-        if(n_<4){result_.boundaries=edges_;for(auto& es:result_.boundaries)for(auto& e:es)e.limit_km-=gap_*.5;return result_;}
+        if(n_<4){
+            result_.boundaries=edges_;
+            for(size_t i=0;i<n_;++i) {
+                auto& es=result_.boundaries[i];
+                for(auto& e:es)e.limit_km-=gap_*.5;
+                const auto caps=exclusion_limits(pv_,i,0.);
+                es.insert(es.end(),caps.begin(),caps.end());
+            }
+            return result_;
+        }
+        if(!pv_.exclusion_caps.empty())exclusions_.resize(n_);
         for(int outer=0;outer<64;++outer) {
             if(trace){size_t count=0;for(const auto& e:edges_)count+=e.size();std::fprintf(stderr,"capacity outer=%d edges=%zu\n",outer,count);}
             bool radius_changed=false;
@@ -158,6 +222,7 @@ public:
                 const double extent=polygon_radius(polygon(i,result_.pressure_km[i],false));
                 if(extent>=box_*.999)throw std::runtime_error("群界容量：全节点域未在局部半球闭合");
                 if(extent>result_.radius_bound_km[i]+1e-8){result_.radius_bound_km[i]=extent;radius_changed=true;}
+                if(!exclusions_.empty())exclusions_[i]=exclusion_limits(pv_,i,result_.radius_bound_km[i]);
             }
             // 同一轮球冠包络内，裁剪面积仅取决于自身与所有相邻面的压力。
             // 邻接在 certify 时成对添加；任一端压力改变即让两侧失效，仍按原节点顺序求解。
@@ -206,6 +271,7 @@ public:
                 out.erase(std::remove_if(out.begin(),out.end(),[&](const Limit& e){
                     for(const auto& p:poly)if(std::fabs(p[0]*e.ux+p[1]*e.uy-e.limit_km)<=1e-7)return false;return true;
                 }),out.end());
+                if(!exclusions_.empty())out.insert(out.end(),exclusions_[i].begin(),exclusions_[i].end());
                 out.shrink_to_fit();
             }
             // 所有式仅依赖λ差，固定 minλ=0 的规范，不改变任何共享边。

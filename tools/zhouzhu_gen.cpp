@@ -33,6 +33,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <future>
+#include <iostream>
 #include <filesystem>
 #include <limits>
 #include <map>
@@ -283,6 +284,27 @@ int main(int argc, char **argv) {
             };
             if (a["--mode"]=="overview") nature::overview(cfg,seed,node,id,a["--source"],a["--out"]);
             else nature::view(cfg,seed,node,id,a["--source"],a["--out"],a["--mode"],number("--x"),number("--z"),number("--span"));
+            return 0;
+        } catch(const std::exception &e) { std::fprintf(stderr,"%s\n",e.what()); return 1; }
+    }
+    if (cmd=="nature-batch") {
+        // 服务从 .groups 启动。进程内只复用相同行星和群界，逐行接收群号和独立运行目录编号。
+        const auto &version=a["--version"];
+        constexpr const char *hex="0123456789abcdef";
+        if(!a.count("--seed") || version.size()!=32 || version.find_first_not_of(hex)!=std::string::npos)return usage();
+        try {
+            std::string line;
+            while(std::getline(std::cin,line)) {
+                const auto pos=line.find(' ');
+                int node;
+                if(pos==std::string::npos || !parse_id(line.substr(0,pos),node) || node<0)return usage();
+                const auto run=line.substr(pos+1);
+                if(run.size()!=36 || run.find_first_not_of("0123456789abcdef-")!=std::string::npos)return usage();
+                const auto dir=version+"-"+std::to_string(node)+"/"+run+"/";
+                if(nature::read(dir+"input.tsv")!=cfg.text)throw std::runtime_error("批次内岛群配置发生变化");
+                nature::group(cfg,seed,node,dir+"planet.bin",dir+"group");
+                nature::event("complete",node,0);
+            }
             return 0;
         } catch(const std::exception &e) { std::fprintf(stderr,"%s\n",e.what()); return 1; }
     }

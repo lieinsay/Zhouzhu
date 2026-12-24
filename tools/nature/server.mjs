@@ -38,7 +38,9 @@ function serve() {
       const route = req.url.split("?")[0];
       const group=/^\/api\/groups\/(p1|[0-9a-f]{32})\/(\d{1,5})(\/view)?$/.exec(route);
       const atlas=/^\/api\/atlas\/([0-9a-f]{32})(?:\/(\d{1,5}))?$/.exec(route);
+      const audit=/^\/api\/review\/([0-9a-f]{32})\/(\d{1,5})$/.exec(route);
       if (req.method === "GET") {
+        if(audit)return send(groups.report(groups.information(audit[1],Number(audit[2]))));
         if(route==="/api/cases")return send(listCases(workspace));
         if(atlas)return send(atlas[2] ? groups.coast(groups.information(atlas[1],Number(atlas[2]))) : groups.catalog(atlas[1]));
         if(route==="/api/samples")return send(groups.pinned());
@@ -48,7 +50,7 @@ function serve() {
           return send(readFileSync(path.join(here, file)), 200, mime + "; charset=utf-8");
         }
         if(group&&!group[3]) return send(groups.status(groups.information(group[1],Number(group[2]))));
-        if (route === "/api/jobs") return send({service:"zhouzhu.nature.v2",atlas:true,jobs:workspace.list(),activity:groups.activity()});
+        if (route === "/api/jobs") return send({service:"zhouzhu.nature.v2",atlas:true,review:true,jobs:workspace.list(),activity:groups.activity()});
         const match = /^\/api\/jobs\/([0-9a-f]{32})(\/(planet\.bin|export))?$/.exec(route);
         if (match && workspace.jobs.has(match[1])) {
           if (!match[2]) return send(workspace.jobs.get(match[1]));
