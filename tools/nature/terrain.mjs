@@ -87,10 +87,26 @@ vec3 material(int id){
   if(id==9)return vec3(.60,.56,.67);
   return vec3(.29,.29,.29);
 }
+uniform int layer;
+uniform vec3 region;
+uniform bool outline;
+uniform float farPlane;
+uniform highp sampler2D nearColor,nearDepth;
+// 按同一条正交视线定位精细点。局部无覆盖时显示整岛，外圈只混合颜色。
+float localWeight(){
+  if(layer!=2)return 0.;
+  float z=texelFetch(nearDepth,ivec2(gl_FragCoord.xy),0).r;
+  if(z>=1.)return 0.;
+  float delta=(gl_FragCoord.z-z)*2.*farPlane;
+  if(delta<0. && (n.y<0. || -delta>max(20.,region.z*.08)))return 0.;
+  vec2 d=abs(point.xz+delta*front.xz-region.xy);
+  return 1.-smoothstep(.88,1.,max(d.x,d.y)/region.z);
+}
 void main(){
   if(mode==2){
     float d=floor(gl_FragCoord.z*16777215.);
     pixel=vec4(mod(d,256.),mod(floor(d/256.),256.),floor(d/65536.),floor(attrs.w+.5)+1.)/255.;
+    if(localWeight()>.5)pixel=texelFetch(nearColor,ivec2(gl_FragCoord.xy),0);
     return;
   }
   if(mode==3){pixel=vec4(1.);return;}
@@ -149,6 +165,14 @@ void main(){
   }
   float haze=clamp(-dot(local,front)/height*.16,0.,.30);
   pixel=vec4(mix(col,vec3(.55,.72,.79),haze),1.);
+  float weight=localWeight();
+  if(weight>0.)pixel=mix(pixel,texelFetch(nearColor,ivec2(gl_FragCoord.xy),0),weight);
+  if(outline && layer!=1 && n.y>=0.){
+    vec2 d=abs(point.xz-region.xy);
+    float edge=max(d.x,d.y)-region.z;
+    float px=max(fwidth(edge),.001);
+    pixel.rgb=mix(pixel.rgb,vec3(1.,.84,.46),1.-smoothstep(.65,1.65,abs(edge)/px));
+  }
 }`;
 
 const rad=Math.PI/180;
@@ -180,6 +204,22 @@ function axes(yaw,pitch) {
   const sa=Math.sin(yaw*rad),ca=Math.cos(yaw*rad),sb=Math.sin(pitch*rad),cb=Math.cos(pitch*rad);
   return [[ca,0,-sa],[-sa*sb,cb,-ca*sb],[sa*cb,sb,ca*cb]];
 }
+// 整岛索引本身按相邻地形排列。只记录连续三角形的包围盒，保留原拓扑和绘制次序。
+function batches({data,indices},start,count,water) {
+  const blocks=[];
+  for(let i=start;i<start+count;i+=6144) {
+    const end=Math.min(start+count,i+6144);
+    let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+    for(let j=i;j<end;j++){
+      const k=indices[j]*10,x=data[k],y=data[k+1]+(water?data[k+8]:0),z=data[k+2];
+      x0=Math.min(x,x0);x1=Math.max(x,x1);
+      y0=Math.min(y,y0);y1=Math.max(y,y1);
+      z0=Math.min(z,z0);z1=Math.max(z,z1);
+    }
+    blocks.push({start:i,end,x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,rx:(x1-x0)/2,ry:(y1-y0)/2,rz:(z1-z0)/2});
+  }
+  return blocks;
+}
 export function decode(buffer) {
   const dv=new DataView(buffer);
   if(dv.getUint32(0)!==0x4e334431) throw Error("视图头不符");
@@ -209,7 +249,7 @@ export class Terrain {
     if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
     this.u={};
-    for(const key of "target right up front width height farPlane stretch mode selected geology showShade shade lightView scale".split(" "))
+    for(const key of "target right up front width height farPlane stretch mode selected geology showShade shade lightView scale layer region outline nearColor nearDepth".split(" "))
       this.u[key]=gl.getUniformLocation(program,key);
     this.shadow=gl.createTexture(); this.frame=gl.createFramebuffer();
     gl.bindTexture(gl.TEXTURE_2D,this.shadow);
@@ -220,35 +260,64 @@ export class Terrain {
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,this.shadow,0);
     gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-    this.vbo=gl.createBuffer(); this.ebo=gl.createBuffer();this.shore=gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER,this.vbo);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,this.ebo);
-    for(const [index,count,offset] of [[0,3,0],[1,3,12],[2,4,24]]) {
-      gl.enableVertexAttribArray(index);
-      gl.vertexAttribPointer(index,count,gl.FLOAT,false,40,offset);
-    }
+    gl.uniform1i(this.u.nearColor,1);gl.uniform1i(this.u.nearDepth,2);
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
     this.water=true;this.geology=false;this.stretch=1;this.selected=-1;
     this.bind();
     new ResizeObserver(()=>this.schedule()).observe(canvas);
   }
-  install(mesh,pose) {
+  upload(mesh) {
     const {gl}=this;
-    this.meta=mesh.meta;
-    gl.bindBuffer(gl.ARRAY_BUFFER,this.vbo);
+    const gpu={vao:gl.createVertexArray(),vertices:gl.createBuffer(),indices:gl.createBuffer(),meta:mesh.meta};
+    gl.bindVertexArray(gpu.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER,gpu.vertices);
     gl.bufferData(gl.ARRAY_BUFFER,mesh.data,gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gpu.indices);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);
+    for(const [index,count,offset] of [[0,3,0],[1,3,12],[2,4,24]]) {
+      gl.enableVertexAttribArray(index);
+      gl.vertexAttribPointer(index,count,gl.FLOAT,false,40,offset);
+    }
     if(mesh.meta.probe) {
-      gl.bindBuffer(gl.ARRAY_BUFFER,this.shore);
+      gpu.shore=gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER,gpu.shore);
       gl.bufferData(gl.ARRAY_BUFFER,shoreDistances(mesh),gl.STATIC_DRAW);
       gl.enableVertexAttribArray(3);
       gl.vertexAttribPointer(3,1,gl.FLOAT,false,4,0);
-    } else {
-      gl.disableVertexAttribArray(3);
-      gl.vertexAttrib1f(3,24);
+    } else gl.vertexAttrib1f(3,24);
+    gl.bindVertexArray(null);
+    if(gl.getError()!==gl.NO_ERROR) {
+      this.dispose(gpu);
+      throw Error("显存不足，无法显示此三维网格");
     }
-    gl.bindBuffer(gl.ARRAY_BUFFER,this.vbo);
-    if(gl.getError()!==gl.NO_ERROR) throw Error("显存不足，无法显示此三维网格");
+    return gpu;
+  }
+  dispose(gpu) {
+    if(!gpu)return;
+    const {gl}=this;
+    gl.deleteVertexArray(gpu.vao);
+    gl.deleteBuffer(gpu.vertices);gl.deleteBuffer(gpu.indices);
+    if(gpu.shore)gl.deleteBuffer(gpu.shore);
+  }
+  setDetail(mesh,region) {
+    const next=mesh ? {...this.upload(mesh),...region} : null;
+    if(next) {
+      try { this.detailTarget(this.canvas.width,this.canvas.height); }
+      catch(e) { this.dispose(next);throw e; }
+    } else this.freeTarget();
+    this.dispose(this.detail);
+    this.detail=next;
+    this.schedule();
+  }
+  install(mesh) {
+    const base=this.upload(mesh);
+    const {ground,wet,islands}=mesh.meta;
+    if(!islands && ground>750000) {
+      base.blocks=[batches(mesh,0,ground,false),batches(mesh,ground,wet,true)];
+    }
+    this.release();
+    this.base=base;
+    this.meta=mesh.meta;
     let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity,z0=Infinity,z1=-Infinity;
     const d=mesh.data;
     for(let i=0;i<d.length;i+=10){
@@ -258,11 +327,10 @@ export class Terrain {
     }
     const ratio=this.canvas.clientWidth/Math.max(1,this.canvas.clientHeight);
     const size=this.size=Math.max(x1-x0,z1-z0,y1-y0);
-    const probe=mesh.meta.probe;
-    const target=probe?[probe.x,probe.y,probe.z]:[(x0+x1)*.5,(y0+y1)*.5,(z0+z1)*.5];
-    const span=probe ? pose.view/Math.min(1,ratio) : size*1.17/Math.min(1.08,ratio);
-    this.home={target,span,pitch:probe?pose.pitch:mesh.meta.islands?43:34,yaw:probe?pose.yaw:-18};
-    this.windowSpan=probe?pose.view:0;
+    const target=[(x0+x1)*.5,(y0+y1)*.5,(z0+z1)*.5];
+    const span=size*1.17/Math.min(1.08,ratio);
+    this.home={target,span,pitch:mesh.meta.islands?43:34,yaw:-18};
+    this.bounds={x0,x1,z0,z1};
     this.camera=structuredClone(this.home);
     this.shadowDirty=true;
     this.schedule();
@@ -275,9 +343,40 @@ export class Terrain {
     return [this.canvas.clientWidth/2+dot(basis[0])*scale,this.canvas.clientHeight/2-dot(basis[1])*scale];
   }
   release() {
+    this.dispose(this.base);this.dispose(this.detail);
+    this.base=this.detail=null;
+    this.anchor=null;
     this.meta=null;
-    this.gl.bufferData(this.gl.ARRAY_BUFFER,0,this.gl.STATIC_DRAW);
-    this.gl.bufferData(this.gl.ELEMENT_ARRAY_BUFFER,0,this.gl.STATIC_DRAW);
+    this.freeTarget();
+  }
+  freeTarget() {
+    const {gl,offscreen}=this;
+    if(!offscreen)return;
+    gl.deleteTexture(offscreen.color);gl.deleteTexture(offscreen.depth);
+    gl.deleteFramebuffer(offscreen.frame);
+    this.offscreen=null;
+  }
+  detailTarget(width,height) {
+    if(this.offscreen?.width===width&&this.offscreen.height===height)return this.offscreen;
+    this.freeTarget();
+    const {gl}=this;
+    const frame=gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
+    const attach=(format,slot)=>{
+      const texture=gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.texStorage2D(gl.TEXTURE_2D,1,format,width,height);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,slot,gl.TEXTURE_2D,texture,0);
+      gl.bindTexture(gl.TEXTURE_2D,null);
+      return texture;
+    };
+    this.offscreen={frame,width,height,color:attach(gl.RGBA8,gl.COLOR_ATTACHMENT0),depth:attach(gl.DEPTH_COMPONENT24,gl.DEPTH_ATTACHMENT)};
+    const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    if(!ok) { this.freeTarget(); throw Error("无法分配近景画面"); }
+    return this.offscreen;
   }
   schedule() {
     if(!this.meta || this.queued) return;
@@ -301,6 +400,8 @@ export class Terrain {
     gl.uniform1f(u.stretch,this.stretch);
     gl.uniform1f(u.selected,this.selected);
     gl.uniform1i(u.geology,this.geology);
+    gl.bindVertexArray(this.base.vao);
+    gl.uniform1i(u.layer,0);
     const shadows=meta.ground<4500000;
     if(this.shadowDirty&&shadows&&!pick) {
       const light=axes(-60,23),range=this.size*1.65;
@@ -318,19 +419,60 @@ export class Terrain {
     gl.bindTexture(gl.TEXTURE_2D,this.shadow);
     gl.uniform1i(u.showShade,shadows);
     const vectors=axes(c.yaw,c.pitch), farPlane=this.size*2*this.stretch;
-    if(this.windowSpan && c.pitch>15) {
-      const sa=Math.abs(Math.sin(c.yaw*rad)),ca=Math.abs(Math.cos(c.yaw*rad)), invSin=1/Math.sin(c.pitch*rad);
-      const fit=1.85*this.windowSpan/Math.max(ratio*ca+sa*invSin,ratio*sa+ca*invSin);
-      c.span=Math.min(fit,c.span);
-    }
     basis(vectors,c.span*ratio,c.span,farPlane);
     gl.viewport(0,0,width,height);
     gl.clearColor(0,0,0,0);
+    let x,y;
     if(pick) {
-      const x=Math.floor(pick.x*scale),y=height-1-Math.floor(pick.y*scale);
-      const px=new Uint8Array(4);
+      x=clamp(Math.floor(pick.x*scale),0,width-1);
+      y=clamp(height-1-Math.floor(pick.y*scale),0,height-1);
       gl.enable(gl.SCISSOR_TEST);gl.scissor(x,y,1,1);
-      gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT); draw(2,meta.ground);
+    }
+    const outside=(b,v,extent)=>Math.abs((b.x-c.target[0])*v[0]+(b.y-c.target[1])*v[1]*this.stretch+(b.z-c.target[2])*v[2])
+      >extent+Math.abs(v[0])*b.rx+Math.abs(v[1])*b.ry*this.stretch+Math.abs(v[2])*b.rz+1;
+    const visible=(gpu,mode,len,offset=0)=>{
+      if(!gpu.blocks || c.span>this.size*.4) return draw(mode,len,offset);
+      let start=-1,end=0;
+      for(const b of gpu.blocks[mode===1?1:0]) {
+        if(outside(b,vectors[0],c.span*ratio/2)||outside(b,vectors[1],c.span/2))continue;
+        if(start<0 || end!==b.start) {
+          if(start>=0)draw(mode,end-start,start);
+          start=b.start;
+        }
+        end=b.end;
+      }
+      if(start>=0)draw(mode,end-start,start);
+    };
+    const paint=(gpu,layer)=>{
+      gl.bindVertexArray(gpu.vao);
+      gl.uniform1i(u.layer,layer);
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      const {ground,wet}=gpu.meta;
+      visible(gpu,pick?2:0,ground);
+      if(!pick && this.water && wet)visible(gpu,1,wet,ground);
+    };
+    const detail=this.detail;
+    const useDetail=detail && c.span<=Math.max(2000,detail.span*8);
+    gl.uniform1i(u.outline,!!detail&&!!this.outline);
+    if(detail)gl.uniform3f(u.region,detail.x,detail.z,detail.span);
+    if(useDetail) {
+      const target=this.detailTarget(width,height);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,target.frame);
+      gl.bindTexture(gl.TEXTURE_2D,this.shadow);
+      paint(detail,1);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,target.color);
+      gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,target.depth);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    paint(this.base,useDetail?2:0);
+    if(useDetail) {
+      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,null);
+      gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,null);
+      gl.activeTexture(gl.TEXTURE0);
+    }
+    if(pick) {
+      const px=new Uint8Array(4);
       gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
       gl.disable(gl.SCISSOR_TEST);
       this.schedule();
@@ -338,15 +480,27 @@ export class Terrain {
       const dist=(1-(px[0]+px[1]*256+px[2]*65536)/16777215*2)*farPlane;
       const xyz=c.target.map((v,i)=>v+((x+.5-width/2)/height*c.span*vectors[0][i]+
         (y+.5-height/2)/height*c.span*vectors[1][i]+dist*vectors[2][i])/(i===1?this.stretch:1));
-      return {id:px[3]-1,x:xyz[0],z:xyz[2]};
+      return {id:px[3]-1,x:xyz[0],y:xyz[1],z:xyz[2]};
     }
-    gl.clear(gl.DEPTH_BUFFER_BIT|gl.COLOR_BUFFER_BIT);
-    draw(0,meta.ground);
-    if(this.water && meta.wet) draw(1,meta.wet,meta.ground);
     this.events.frame(c);
   }
-  zoom(factor) {
-    this.camera.span=clamp(this.camera.span*factor,this.home.span*.07,this.home.span*2.5);
+  zoom(factor,x=this.canvas.clientWidth/2,y=this.canvas.clientHeight/2) {
+    const c=this.camera;
+    const span=clamp(c.span*factor,this.meta.islands?this.home.span*.07:8,this.home.span*2.5);
+    // 同一次滚轮手势复用地表锚点。沿光轴同步调整旋转中心，避免拉近后仍绕岛底旋转。
+    if(!this.meta.islands && span<c.span) {
+      const a=this.anchor;
+      if(!a || a.camera!==c || Math.hypot(a.x-x,a.y-y)>6 || performance.now()-a.time>450)
+        this.anchor={x,y,camera:c,point:this.render({x,y})};
+      const p=this.anchor.point;
+      this.anchor.time=performance.now();
+      if(p) {
+        const ratio=span/c.span;
+        c.target=[p.x,p.y,p.z].map((v,i)=>v+(c.target[i]-v)*ratio);
+        this.shadowDirty=true;
+      }
+    } else this.anchor=null;
+    c.span=span;
     this.schedule();
   }
   bind() {
@@ -356,6 +510,7 @@ export class Terrain {
     el.oncontextmenu=e=>e.preventDefault();
     el.onpointerdown=e=>{
       if(!this.meta) return;
+      this.anchor=null;
       el.setPointerCapture(e.pointerId);
       held.set(e.pointerId,e);
       moved=held.size>1;
@@ -366,14 +521,20 @@ export class Terrain {
       if(!prev||!this.meta) return;
       const before=held.size===2?length():0;
       held.set(e.pointerId,e);
-      if(before){this.zoom(before/Math.max(.1,length()));return;}
+      if(before){
+        const [a,b]=held.values();
+        this.zoom(before/Math.max(.1,length()),(a.offsetX+b.offsetX)/2,(a.offsetY+b.offsetY)/2);
+        return;
+      }
       if(!moved && Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)<3)return;
       moved=true;
       const dx=e.clientX-prev.clientX,dy=e.clientY-prev.clientY;
       const c=this.camera;
       if(e.buttons===2 || e.shiftKey) {
-        const [right,up]=axes(c.yaw,c.pitch);
-        c.target=c.target.map((v,i)=>v+(-dx*right[i]+dy*up[i])*c.span/el.clientHeight);
+        const [right,up,front]=axes(c.yaw,c.pitch);
+        // 俯看时在地面平移，避免镜头中心随拖动钻进地底。
+        const horizontal=!this.meta.islands&&front[1]>.25 ? up[1]/front[1] : 0;
+        c.target=c.target.map((v,i)=>v+(-dx*right[i]+dy*(up[i]-horizontal*front[i]))*c.span/el.clientHeight);
         this.shadowDirty=true;
       } else {
         c.yaw=(c.yaw-dx*.38)%360;c.pitch=clamp(c.pitch+dy*.33,-80,89.9);
@@ -391,7 +552,7 @@ export class Terrain {
     el.onwheel=e=>{
       if(!this.meta)return;
       e.preventDefault();
-      this.zoom(Math.exp(clamp(e.deltaY,-240,240)*.0018));
+      this.zoom(Math.exp(clamp(e.deltaY,-240,240)*.0018),e.offsetX,e.offsetY);
     };
   }
 }

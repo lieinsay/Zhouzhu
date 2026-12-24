@@ -3,6 +3,7 @@
 // 「参数与约束」可改轴倾角、画球面区域或指定永暴，点击「生成新版」后生效。「版本」提供复制草稿、同坐标对照、固定与 .zzn 导入导出。
 // node tools/nature/test_workspace.mjs 复核旧人文键隔离、阶段复用和全量一致性。无岛区只核验群心，毛集水潜力不代表实测河流。
 // 自然世界第三步：从 v2 行星点选岛群生成连续岛体，或从「样本库」打开 P1 的主河长弯、湖岸、入湖口与地下剖面。
+// 单岛滚轮拉近自动查看精细地形，右键平移。右栏可选 200 米至 2 公里边长、锁定区域、显示边界，左上角显示水平比例尺。
 // node tools/nature/test_groups.mjs --replay 复查换序展开与历史河口。第 85 日 07:30 只显示静态天然水情。
 // 浮岛起拔小样：node tools/nature/detachment/run.mjs 生成 build/nature-detachment/index.html，对照合成海床的分层与穿插浮石。
 // 离水崩塌对照：node tools/nature/detachment/run.mjs --emerge 生成同目录 emergence.html，按原位置回看浸没断裂和逐步离水。

@@ -197,6 +197,7 @@
         <canvas id="relief" aria-label="拖动旋转，右键平移，滚轮缩放，点选岛屿或地形"></canvas>
         <div id="terrainMark" hidden></div>
         <div id="caption"></div>
+        <div id="mapScale" aria-label="水平比例尺"></div>
         <div class="survey-tools">
           <button id="terrainPlus" title="放大"><svg><use href="#add"/></svg></button>
           <button id="terrainMinus" title="缩小"><svg><use href="#minus"/></svg></button>
@@ -225,8 +226,23 @@
           <button id="showRock" aria-pressed="false">表层材料</button>
           <button id="showSection" aria-pressed="false">地下剖面</button>
         </div>
+        <div id="detailTools" hidden>
+          <label for="detailSize">精细区边长</label>
+          <select id="detailSize">
+            <option value="200">200 米</option>
+            <option value="500">500 米</option>
+            <option value="1000" selected>1 公里</option>
+            <option value="2000">2 公里</option>
+          </select>
+          <div class="body-actions">
+            <button id="detailLock" aria-pressed="false" title="锁定时，平移镜头不移动精细区">锁定区域</button>
+            <button id="detailOutline" aria-pressed="false">显示边界</button>
+          </div>
+          <small id="detailStatus" role="status"></small>
+          <button id="detailRetry" hidden>重试加载</button>
+        </div>
         <div id="readings"></div>
-        <button id="openWindow" hidden>查看此处近景</button>
+        <button id="openWindow" hidden>放大到此处</button>
         <div id="bodyNotes"></div>
       </aside>
     </div>
