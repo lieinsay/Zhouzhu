@@ -57,7 +57,7 @@
         </label>
       </nav>
       <div class="viewport">
-        <canvas id="sphere" tabindex="0" aria-label="三维行星，拖动或方向键旋转，滚轮缩放，点击锁定探针"></canvas>
+        <canvas id="sphere" tabindex="0" aria-label="三维行星，拖动或方向键转动，滚轮缩放，点击探测，双击聚焦，Home 复位"></canvas>
         <div id="drawGuide" hidden><span></span><button id="endDraw">取消</button></div>
         <div id="viewHud"><span id="viewPos"></span><span id="magnification"></span></div>
         <div class="controls">
@@ -194,7 +194,7 @@
     </div>
     <div class="terrain-panel">
       <section id="stage3d">
-        <canvas id="relief" aria-label="拖动旋转，右键平移，滚轮缩放，点选岛屿或地形"></canvas>
+        <canvas id="relief" tabindex="0" aria-label="左键旋转，中键或右键平移，滚轮缩放，双击聚焦，Home 复位"></canvas>
         <div id="terrainMark" hidden></div>
         <div id="caption"></div>
         <div id="mapScale" aria-label="水平比例尺"></div>
@@ -203,6 +203,7 @@
           <button id="terrainMinus" title="缩小"><svg><use href="#minus"/></svg></button>
           <button id="terrainReset" title="复位"><svg><use href="#reset"/></svg></button>
           <button id="marks" title="切换测量标记" aria-label="切换测量标记" aria-pressed="true"><svg><use href="#target"/></svg></button>
+          <button id="expandTerrain" title="展开画面或还原（Esc）" aria-label="展开画面" aria-pressed="false"><svg><use href="#expand"/></svg></button>
         </div>
         <div id="locations"></div>
         <div id="loadingBody" hidden>
@@ -221,6 +222,12 @@
           <button id="zoomIsland">定位</button><button id="seeIsland" class="primary">进入单岛</button>
         </div>
         <div id="bodyMetrics"></div>
+        <div class="body-actions" id="angles">
+          <button id="topView" title="垂直俯视（T）">俯视</button>
+          <button id="sideView" title="水平侧视（V）">侧视</button>
+          <button id="underView" title="从下方仰视（B）">仰视</button>
+          <button id="focusTerrain" title="聚焦所选位置（F）">聚焦</button>
+        </div>
         <div class="body-actions" id="viewButtons">
           <button id="showWater" aria-pressed="true">水面</button>
           <button id="showRock" aria-pressed="false">表层材料</button>

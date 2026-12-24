@@ -370,9 +370,19 @@ export class Globe {
     if(matchMedia("(prefers-reduced-motion: reduce)").matches) frame(start+550);
     else this.animation=requestAnimationFrame(frame);
   }
-  zoom(factor) {
+  zoom(factor,x=this.cx,y=this.cy,anchor=this.pick(x,y,0)) {
     this.pause();
     this.camera.zoom=clamp(this.camera.zoom*factor,.7,32);
+    // 反解正射投影，缩放时尽量将命中的经纬点留在指针下。
+    const radius=Math.min(this.w,this.h)*.474*this.camera.zoom;
+    const nx=(x-this.cx)/radius,ny=(this.cy-y)/radius;
+    const nz2=1-nx*nx-ny*ny;
+    if(anchor && nz2>0) {
+      const nz=Math.sqrt(nz2);
+      const lat=Math.asin(clamp(Math.sin(anchor.lat*deg)/Math.hypot(ny,nz),-1,1))-Math.atan2(ny,nz);
+      this.camera.lat=clamp(lat/deg,-90,90);
+      this.camera.lon=longitude(anchor.lon-Math.atan2(nx,nz*Math.cos(lat)-ny*Math.sin(lat))/deg);
+    }
     this.drawSoon(true); this.actions.changed();
   }
   pause() {
@@ -394,15 +404,21 @@ export class Globe {
   }
   bindControls() {
     const {canvas,pointers}=this;
-    const separation=() => {
+    let tap;
+    const pair=() => {
       const [a,b]=pointers.values();
-      return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);
+      return {x:(a.offsetX+b.offsetX)/2,y:(a.offsetY+b.offsetY)/2,d:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
     };
+    canvas.onauxclick=canvas.oncontextmenu=e=>e.preventDefault();
     canvas.onpointerdown = e => {
-      if(e.button!==0 || !this.planet) return;
+      if(e.button>2 || !this.planet || pointers.size>=2) return;
+      e.preventDefault();
+      canvas.focus({preventScroll:true});
       this.pause();
       this.actions.hover(null);
       if(this.drawing) {
+        if(e.button!==0)return;
+        tap=null;
         const center=this.pick(e.offsetX,e.offsetY,0);
         if(!center || this.tracing) return;
         canvas.setPointerCapture(e.pointerId);
@@ -412,7 +428,8 @@ export class Globe {
       }
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId,e);
-      this.dragged=pointers.size>1;
+      this.dragged=pointers.size>1 || e.button!==0;
+      if(this.dragged)tap=null;
       this.origin=e;
     };
     canvas.onpointermove = e => {
@@ -431,9 +448,12 @@ export class Globe {
         if(!this.spinning && e.pointerType!=="touch") this.actions.hover(this.pick(e.offsetX,e.offsetY),e);
         return;
       }
-      const before=pointers.size===2 ? separation() : 0;
+      const before=pointers.size===2 ? pair() : null;
       pointers.set(e.pointerId,e);
-      if(before) return this.zoom(separation()/before);
+      if(before) {
+        const after=pair();
+        return this.zoom(after.d/before.d,after.x,after.y,this.pick(before.x,before.y,0));
+      }
       if(Math.hypot(e.clientX-this.origin.clientX,e.clientY-this.origin.clientY)>3) this.dragged=true;
       if(!this.dragged) return;
       const factor=1/(this.radius*deg);
@@ -443,6 +463,8 @@ export class Globe {
     };
     canvas.onpointerleave = () => this.actions.hover(null);
     canvas.onpointercancel = e => { pointers.delete(e.pointerId); this.dragged=true; this.cancelDrawing(); };
+    canvas.onlostpointercapture=e=>{if(pointers.delete(e.pointerId))this.dragged=true;};
+    window.addEventListener("blur",()=>{pointers.clear();tap=null;this.dragged=true;});
     canvas.onpointerup = e => {
       if(this.tracing?.id===e.pointerId) {
         const {lat,lon,radius}=this.tracing,kind=this.drawing;
@@ -451,19 +473,33 @@ export class Globe {
         return;
       }
       if (!pointers.delete(e.pointerId)) return;
-      if(!this.dragged) this.actions.select(this.pick(e.offsetX,e.offsetY,e.pointerType==="touch"?13:7));
+      if(!this.dragged && e.button===0) {
+        const point=this.pick(e.offsetX,e.offsetY,e.pointerType==="touch"?13:7);
+        this.actions.select(point);
+        if(point && tap && e.timeStamp-tap.timeStamp<400 && Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<9) {
+          this.moveTo({lat:point.lat,lon:point.lon,zoom:Math.min(32,this.camera.zoom*2)});
+          tap=null;
+        } else tap=e;
+      } else tap=null;
       this.actions.changed();
     };
     canvas.onwheel = e => {
       if(!this.planet) return;
       e.preventDefault();
       this.actions.hover(null);
-      this.zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode?16:1),-240,240)*.0017));
+      this.zoom(Math.exp(-clamp(e.deltaY*(e.deltaMode?16:1),-240,240)*.0017),e.offsetX,e.offsetY);
     };
     canvas.onkeydown = e => {
-      if(!this.planet) return;
-      const dx=Number(e.key==="ArrowRight")-Number(e.key==="ArrowLeft");
-      const dy=Number(e.key==="ArrowUp")-Number(e.key==="ArrowDown");
+      if(!this.planet || e.ctrlKey || e.altKey || e.metaKey || this.drawing) return;
+      const k=e.key.toLowerCase();
+      if(k==="home" || k==="r") { e.preventDefault();return this.moveTo(home()); }
+      if(k==="f" && this.selection) {
+        e.preventDefault();
+        return this.moveTo({...this.selection,zoom:Math.max(this.camera.zoom,3.5)});
+      }
+      if(["+","=","-"].includes(k)) { e.preventDefault();return this.zoom(k==="-"?1/1.4:1.4); }
+      const dx=Number(k==="arrowright"||k==="d")-Number(k==="arrowleft"||k==="a");
+      const dy=Number(k==="arrowup"||k==="w")-Number(k==="arrowdown"||k==="s");
       if(!dx && !dy) return;
       e.preventDefault();
       this.pause();

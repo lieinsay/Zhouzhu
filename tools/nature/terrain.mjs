@@ -352,6 +352,7 @@ export class Terrain {
     return [this.canvas.clientWidth/2+dot(basis[0])*scale,this.canvas.clientHeight/2-dot(basis[1])*scale];
   }
   release() {
+    this.cancelGesture();
     this.dispose(this.base);this.dispose(this.detail);
     this.base=this.detail=null;
     this.anchor=null;
@@ -494,75 +495,142 @@ export class Terrain {
     }
     this.events.frame(c);
   }
+  reset() {
+    this.camera=structuredClone(this.home);
+    this.anchor=null;
+    this.shadowDirty=true;
+    this.schedule();
+  }
+  orient(pitch) {
+    if(!this.meta)return;
+    this.camera.pitch=pitch;
+    if(pitch===90)this.camera.yaw=0;
+    this.anchor=null;
+    this.schedule();
+  }
+  focus(xyz) {
+    if(!this.meta)return;
+    if(!xyz) {
+      const hit=this.render({x:this.canvas.clientWidth/2,y:this.canvas.clientHeight/2});
+      if(!hit)return;
+      xyz=[hit.x,hit.y,hit.z];
+    }
+    const c=this.camera;
+    c.target=xyz.slice();
+    c.span=Math.max(this.minSpan(),Math.min(c.span*.5,this.meta.islands?this.home.span*.25:1000));
+    this.anchor=null;
+    this.shadowDirty=true;
+    this.schedule();
+  }
+  minSpan() { return this.meta.islands ? Math.min(200,this.home.span*.01) : 8; }
+  pan(dx,dy) {
+    const c=this.camera;
+    const [right,up,front]=axes(c.yaw,c.pitch);
+    // 俯看时平移在地面上，平视时改用屏幕平面。
+    const horizontal=!this.meta.islands&&front[1]>.25 ? up[1]/front[1] : 0;
+    c.target=c.target.map((v,i)=>v+(-dx*right[i]+dy*(up[i]-horizontal*front[i]))*c.span/this.canvas.clientHeight);
+    this.anchor=null;
+    this.shadowDirty=true;
+    this.schedule();
+  }
   zoom(factor,x=this.canvas.clientWidth/2,y=this.canvas.clientHeight/2) {
     const c=this.camera;
-    const span=clamp(c.span*factor,this.meta.islands?this.home.span*.07:8,this.home.span*2.5);
-    // 同一次滚轮手势复用地表锚点。沿光轴同步调整旋转中心，避免拉近后仍绕岛底旋转。
-    if(!this.meta.islands && span<c.span) {
-      const a=this.anchor;
-      if(!a || a.camera!==c || Math.hypot(a.x-x,a.y-y)>6 || performance.now()-a.time>450)
-        this.anchor={x,y,camera:c,point:this.render({x,y})};
-      const p=this.anchor.point;
-      this.anchor.time=performance.now();
-      if(p) {
-        const ratio=span/c.span;
-        c.target=[p.x,p.y,p.z].map((v,i)=>v+(c.target[i]-v)*ratio);
-        this.shadowDirty=true;
-      }
-    } else this.anchor=null;
+    const span=clamp(c.span*factor,this.minSpan(),this.home.span*2.5);
+    if(span===c.span)return;
+    // 优先锚定指针下的真实地表。指向空白时保持目标平面上的位置。
+    const a=this.anchor;
+    if(!a || a.camera!==c || Math.hypot(a.x-x,a.y-y)>6 || performance.now()-a.time>450)
+      this.anchor={x,y,camera:c,point:this.render({x,y})};
+    const p=this.anchor.point;
+    this.anchor.time=performance.now();
+    const [right,up]=axes(c.yaw,c.pitch);
+    const dx=x-this.canvas.clientWidth*.5,dy=this.canvas.clientHeight*.5-y;
+    const fixed=p?[p.x,p.y,p.z]:c.target.map((v,i)=>v+(dx*right[i]+dy*up[i])*c.span/this.canvas.clientHeight);
+    c.target=fixed.map((v,i)=>v+(c.target[i]-v)*span/c.span);
+    this.shadowDirty=true;
     c.span=span;
     this.schedule();
   }
   bind() {
     const el=this.canvas,held=new Map();
-    let moved,start;
-    const length=()=>{const [a,b]=held.values();return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);};
-    el.oncontextmenu=e=>e.preventDefault();
+    let moved,start,tap;
+    const pair=()=>{
+      const [a,b]=held.values();
+      return {x:(a.offsetX+b.offsetX)/2,y:(a.offsetY+b.offsetY)/2,
+        distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
+    };
+    const cancel=()=>{held.clear();tap=null;this.anchor=null;el.style.cursor="";};
+    this.cancelGesture=cancel;
+    window.addEventListener("blur",cancel);
+    el.oncontextmenu=el.onauxclick=e=>e.preventDefault();
     el.onpointerdown=e=>{
-      if(!this.meta) return;
+      if(!this.meta || e.button>2 || held.size>=2)return;
+      e.preventDefault();
+      el.focus({preventScroll:true});
       this.anchor=null;
       el.setPointerCapture(e.pointerId);
       held.set(e.pointerId,e);
       moved=held.size>1;
+      if(moved || e.button!==0 || e.shiftKey)tap=null;
       start=e;
+      el.style.cursor=e.button!==0 || e.shiftKey || moved?"move":"grabbing";
     };
     el.onpointermove=e=>{
       const prev=held.get(e.pointerId);
-      if(!prev||!this.meta) return;
-      const before=held.size===2?length():0;
+      if(!prev||!this.meta)return;
+      const before=held.size===2?pair():null;
       held.set(e.pointerId,e);
-      if(before){
-        const [a,b]=held.values();
-        this.zoom(before/Math.max(.1,length()),(a.offsetX+b.offsetX)/2,(a.offsetY+b.offsetY)/2);
+      if(before) {
+        const after=pair();
+        if(Math.abs(after.distance-before.distance)>.01)this.zoom(before.distance/after.distance,before.x,before.y);
+        this.pan(after.x-before.x,after.y-before.y);
         return;
       }
       if(!moved && Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)<3)return;
-      moved=true;
+      moved=true;tap=null;
       const dx=e.clientX-prev.clientX,dy=e.clientY-prev.clientY;
+      if((e.buttons&6) || start.button!==0 || e.shiftKey)return this.pan(dx,dy);
       const c=this.camera;
-      if(e.buttons===2 || e.shiftKey) {
-        const [right,up,front]=axes(c.yaw,c.pitch);
-        // 俯看时在地面平移，避免镜头中心随拖动钻进地底。
-        const horizontal=!this.meta.islands&&front[1]>.25 ? up[1]/front[1] : 0;
-        c.target=c.target.map((v,i)=>v+(-dx*right[i]+dy*(up[i]-horizontal*front[i]))*c.span/el.clientHeight);
-        this.shadowDirty=true;
-      } else {
-        c.yaw=(c.yaw-dx*.38)%360;c.pitch=clamp(c.pitch+dy*.33,-80,89.9);
-      }
+      c.yaw=(c.yaw-dx*.38)%360;
+      c.pitch=clamp(c.pitch+dy*.33,-90,90);
       this.schedule();
     };
-    el.onpointercancel=e=>held.delete(e.pointerId);
+    el.onpointercancel=cancel;
+    el.onlostpointercapture=e=>{if(held.has(e.pointerId))cancel();};
     el.onpointerup=e=>{
       if(!held.delete(e.pointerId)||!this.meta)return;
-      if(!moved) {
-        const point=this.render({x:e.offsetX,y:e.offsetY});
-        if(point)this.events.pick(point);
+      if(!held.size)el.style.cursor="";
+      if(moved||e.button!==0||e.shiftKey||start.button!==0)return;
+      const x=e.offsetX,y=e.offsetY;
+      const point=this.render({x,y});
+      if(!point){tap=null;return;}
+      const twice=tap && e.timeStamp-tap.time<400 && Math.hypot(x-tap.x,y-tap.y)<9;
+      if(twice) {
+        this.focus([point.x,point.y,point.z]);
+        tap=null;
+      } else {
+        this.events.pick(point);
+        tap={time:e.timeStamp,x,y};
       }
     };
     el.onwheel=e=>{
       if(!this.meta)return;
       e.preventDefault();
-      this.zoom(Math.exp(clamp(e.deltaY,-240,240)*.0018),e.offsetX,e.offsetY);
+      this.zoom(Math.exp(clamp(e.deltaY*(e.deltaMode?16:1),-240,240)*.0018),e.offsetX,e.offsetY);
+    };
+    el.onkeydown=e=>{
+      if(!this.meta||e.ctrlKey||e.altKey||e.metaKey)return;
+      const key=e.key.toLowerCase(),step=e.shiftKey?120:45;
+      const dx=Number(["a","arrowleft"].includes(key))-Number(["d","arrowright"].includes(key));
+      const dy=Number(["w","arrowup"].includes(key))-Number(["s","arrowdown"].includes(key));
+      if(dx||dy)this.pan(dx*step,dy*step);
+      else if(key==="home"||key==="r")this.reset();
+      else if(key==="f")this.events.focusSelection();
+      else if(key==="+"||key==="=")this.zoom(.75);
+      else if(key==="-")this.zoom(1/.75);
+      else if(["t","v","b"].includes(key))this.orient({t:90,v:0,b:-50}[key]);
+      else return;
+      e.preventDefault();
     };
   }
 }

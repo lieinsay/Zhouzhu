@@ -42,7 +42,7 @@ export async function checkTerrain({send,evaluate,expect,click,setSize,snap,mous
   const pin=()=>evaluate("new URL(location.href).searchParams.get('lock')");
   const fixed=await pin();
   const drag=async(dx,dy,button)=>{
-    const origin={x:420,y:360,button},buttons=button==="right"?2:1;
+    const origin={x:420,y:360,button},buttons={left:1,right:2,middle:4}[button];
     const end={x:420+dx,y:360+dy,button};
     await send("Input.dispatchMouseEvent",{type:"mousePressed",...origin,buttons,clickCount:1});
     await send("Input.dispatchMouseEvent",{type:"mouseMoved",...end,buttons});
@@ -65,6 +65,18 @@ export async function checkTerrain({send,evaluate,expect,click,setSize,snap,mous
   assert.ok(low[4]<15);
   assert.equal(low[3],start[3],"低角度旋转不应改变倍率");
   await snap("island-detail-low");
+  await drag(-80,55,"middle");
+  const moved=await field();
+  assert.notDeepEqual(moved.slice(0,3),low.slice(0,3),"中键平移");
+  assert.deepEqual(moved.slice(3),low.slice(3),"中键不改变距离和朝向");
+  for(const [control,angle] of [["topView",90],["sideView",0],["underView",-50]]) {
+    await click("#"+control);
+    await expect("+new URL(location.href).searchParams.get('eye').split(',')[4]==="+angle);
+  }
+  await click("#expandTerrain");
+  await expect("document.getElementById('islands').classList.contains('expanded')");
+  await send("Input.dispatchKeyEvent",{type:"keyDown",key:"Escape",code:"Escape"});
+  await expect("!document.getElementById('islands').classList.contains('expanded')");
   await click("#detailLock");
   await click("#detailOutline");
   await click("#terrainReset");
@@ -110,6 +122,12 @@ export async function checkTerrain({send,evaluate,expect,click,setSize,snap,mous
   await expect("document.querySelector('#groupOpen')?.hidden===false");
   await click("#groupOpen");
   await visible("ordinary");
+  const groupEye=await field();
+  await drag(90,40,"middle");
+  const shifted=await field();
+  assert.notDeepEqual(groupEye.slice(0,3),shifted.slice(0,3),"群级也支持中键");
+  assert.deepEqual(groupEye.slice(3),shifted.slice(3));
+  await click("#terrainReset");
   await click("#seeIsland");
   await visible("ordinary-whole");
   await click("#locations button:first-child");

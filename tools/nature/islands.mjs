@@ -214,7 +214,7 @@ export function islands({planet,job,initial}) {
   function cameraParams(query) {
     const parts=(query.get("eye")??"").split(",").map(Number);
     if(parts.length!==6 || !parts.every(v=>Number.isFinite(v)&&Math.abs(v)<1e6) ||
-      parts[3]<1 || parts[4]<-80 || parts[4]>90) return null;
+      parts[3]<1 || parts[4]<-90 || parts[4]>90) return null;
     return {target:parts.slice(0,3),span:parts[3],pitch:parts[4],yaw:parts[5]};
   }
   function frame(c) {
@@ -240,6 +240,7 @@ export function islands({planet,job,initial}) {
   };
   function end() {
     epoch++;probeSeq++;
+    expand(false);
     cancelDetail();
     clearInterval(timer);clearTimeout(remember);
     terrain?.release();
@@ -347,7 +348,8 @@ export function islands({planet,job,initial}) {
     const metric=audit?.islands[record.id];
     $("bodyNotes").innerHTML=`<h3>${group?"同源远景":"静态天然水情"}</h3>
       <p>${group?"本岛抽样间距 "+mm(record.step,0)+" m。只画可分辨的同源湿面，查看细河与湖岸请进入单岛。":"地面和湿面来自同一岛体。点选地面查水深和高程，切换地下剖面看岩层。"}</p>
-      <p>拖动旋转，右键或按住 Shift 拖动平移，滚轮或双指缩放。</p>
+      <p>左键旋转，中键、右键或 Shift + 左键平移。滚轮缩放，双击聚焦。触屏单指旋转，双指平移或捏合。</p>
+      <small>点选画面后，方向键或 WASD 平移，+ / − 缩放，F 聚焦，T / V / B 切换视角，Home 复位。</small>
       ${lines({"河道断面":record.stations.toLocaleString(),"地下腔体":record.caves,"参考河口出流":mm(record.outflow,4)+" m³/s","相对岛龄":mm(record.age,3)})}
       <small>水情时刻为第 85 日 07:30。参考开局，不含动态推演。</small>
       <small>表层颜色用于辨形，点击地面读取实际材料。精细区随镜头平移，锁定后保留在原地。</small>
@@ -420,7 +422,24 @@ export function islands({planet,job,initial}) {
   $("showSection").onclick=section;
   $("terrainPlus").onclick=()=>terrain?.meta&&terrain.zoom(.7);
   $("terrainMinus").onclick=()=>terrain?.meta&&terrain.zoom(1.4);
-  $("terrainReset").onclick=()=>{if(terrain?.meta){terrain.camera=structuredClone(terrain.home);terrain.shadowDirty=true;terrain.schedule();}};
+  function expand(on) {
+    viewer.classList.toggle("expanded",on);
+    $("expandTerrain").setAttribute("aria-pressed",on);
+    if(on)$("relief").focus({preventScroll:true});
+  }
+  $("expandTerrain").onclick=()=>expand(!viewer.classList.contains("expanded"));
+  document.addEventListener("keydown",e=>{
+    if(!viewer.hidden && e.key==="Escape" && viewer.classList.contains("expanded"))expand(false);
+  });
+  $("terrainReset").onclick=()=>terrain?.reset();
+  for(const [button,pitch] of [["topView",90],["sideView",0],["underView",-50]])
+    $(button).onclick=()=>terrain?.orient(pitch);
+  function focusSelection() {
+    if(!terrain?.meta)return;
+    if(active.mode==="overview")$("zoomIsland").click();
+    else terrain.focus(marker?.xyz);
+  }
+  $("focusTerrain").onclick=focusSelection;
   async function display(mode,id,spot=null,restore=null,query=null) {
     const seq=++epoch;
     probeSeq++;
@@ -442,7 +461,7 @@ export function islands({planet,job,initial}) {
         point=await (await view({mode:"point",island:id,x:spot.x,z:spot.z,span:0})).json();
         if(seq!==epoch)return;
       }
-      if(!terrain)terrain=new Terrain($("relief"),{frame,pick});
+      if(!terrain)terrain=new Terrain($("relief"),{frame,pick,focusSelection});
       if(mesh) {
         terrain.install(mesh);
         terrain.water=!query?.has("dry");
