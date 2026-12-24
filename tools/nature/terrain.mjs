@@ -88,6 +88,8 @@ vec3 material(int id){
   return vec3(.29,.29,.29);
 }
 uniform int layer;
+uniform int metric;
+uniform vec2 islandStats[128];
 uniform vec3 region;
 uniform bool outline;
 uniform float farPlane;
@@ -173,6 +175,16 @@ void main(){
     if(abs(selected-attrs.w)<.2)col+=vec3(.045,.037,.012);
   }
   float haze=clamp(-dot(local,front)/height*.16,0.,.30);
+  if(metric>0){
+    vec2 info=islandStats[clamp(int(attrs.w+.5),0,127)];
+    float t=metric==1?point.y/3000.:metric==2?acos(clamp(abs(face.y),0.,1.))/1.5707963:
+      metric==3?max(0.,attrs.y)/3.:metric==4?max(0.,depth)/5.:metric==5?info.x/4000.:info.y;
+    t=clamp(t,0.,1.);
+    vec3 mid=vec3(.255,.725,.68);
+    vec3 tint=t<.5?mix(vec3(.137,.278,.475),mid,t*2.):mix(mid,vec3(1.,.89,.6),t*2.-1.);
+    if(metric==4 && (mode!=1||depth<=0.))tint=vec3(.32,.36,.37);
+    col=tint*(.67+.33*max(0.,dot(face,light)));
+  }
   pixel=vec4(mix(col,vec3(.55,.72,.79),haze),1.);
   float weight=localWeight();
   if(weight>0.)pixel=mix(pixel,texelFetch(nearColor,ivec2(gl_FragCoord.xy),0),weight);
@@ -258,7 +270,7 @@ export class Terrain {
     if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
     this.u={};
-    for(const key of "target right up front width height farPlane stretch mode selected geology showShade shade lightView scale layer region outline nearColor nearDepth sculpted".split(" "))
+    for(const key of "target right up front width height farPlane stretch mode selected geology showShade shade lightView scale layer region outline nearColor nearDepth sculpted metric islandStats".split(" "))
       this.u[key]=gl.getUniformLocation(program,key);
     this.shadow=gl.createTexture(); this.frame=gl.createFramebuffer();
     gl.bindTexture(gl.TEXTURE_2D,this.shadow);
@@ -327,6 +339,12 @@ export class Terrain {
     this.release();
     this.base=base;
     this.meta=mesh.meta;
+    const stats=new Float32Array(256);
+    for(const r of this.meta.islands??[this.meta]) {
+      stats[2*r.id]=r.rain;
+      stats[2*r.id+1]=r.age;
+    }
+    this.gl.uniform2fv(this.u.islandStats,stats);
     let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity,z0=Infinity,z1=-Infinity;
     const d=mesh.data;
     for(let i=0;i<d.length;i+=10){
@@ -411,6 +429,7 @@ export class Terrain {
     gl.uniform1f(u.selected,this.selected);
     gl.uniform1i(u.geology,this.geology);
     gl.uniform1i(u.sculpted,(meta.islands?.[0]??meta).rimProfile==="RIM1");
+    gl.uniform1i(u.metric,this.metric??0);
     gl.bindVertexArray(this.base.vao);
     gl.uniform1i(u.layer,0);
     const shadows=meta.ground<4500000;
@@ -496,6 +515,7 @@ export class Terrain {
     this.events.frame(c);
   }
   reset() {
+    this.events.turn?.();
     this.camera=structuredClone(this.home);
     this.anchor=null;
     this.shadowDirty=true;
@@ -503,6 +523,7 @@ export class Terrain {
   }
   orient(pitch) {
     if(!this.meta)return;
+    this.events.turn?.();
     this.camera.pitch=pitch;
     if(pitch===90)this.camera.yaw=0;
     this.anchor=null;
@@ -523,7 +544,8 @@ export class Terrain {
     this.schedule();
   }
   minSpan() { return this.meta.islands ? Math.min(200,this.home.span*.01) : 8; }
-  pan(dx,dy) {
+  pan(dx,dy,pinch=false) {
+    if(!pinch)this.events.turn?.();
     const c=this.camera;
     const [right,up,front]=axes(c.yaw,c.pitch);
     // 俯看时平移在地面上，平视时改用屏幕平面。
@@ -535,7 +557,7 @@ export class Terrain {
   }
   zoom(factor,x=this.canvas.clientWidth/2,y=this.canvas.clientHeight/2) {
     const c=this.camera;
-    const span=clamp(c.span*factor,this.minSpan(),this.home.span*2.5);
+    const span=clamp(c.span*factor,this.minSpan(),Math.max(this.home.span*2.5,this.exitSpan??0));
     if(span===c.span)return;
     // 优先锚定指针下的真实地表。指向空白时保持目标平面上的位置。
     const a=this.anchor;
@@ -549,6 +571,7 @@ export class Terrain {
     c.target=fixed.map((v,i)=>v+(c.target[i]-v)*span/c.span);
     this.shadowDirty=true;
     c.span=span;
+    this.events.zoom?.(factor,p,c);
     this.schedule();
   }
   bind() {
@@ -583,13 +606,14 @@ export class Terrain {
       if(before) {
         const after=pair();
         if(Math.abs(after.distance-before.distance)>.01)this.zoom(before.distance/after.distance,before.x,before.y);
-        this.pan(after.x-before.x,after.y-before.y);
+        this.pan(after.x-before.x,after.y-before.y,true);
         return;
       }
       if(!moved && Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)<3)return;
       moved=true;tap=null;
       const dx=e.clientX-prev.clientX,dy=e.clientY-prev.clientY;
       if((e.buttons&6) || start.button!==0 || e.shiftKey)return this.pan(dx,dy);
+      this.events.turn?.();
       const c=this.camera;
       c.yaw=(c.yaw-dx*.38)%360;
       c.pitch=clamp(c.pitch+dy*.33,-90,90);

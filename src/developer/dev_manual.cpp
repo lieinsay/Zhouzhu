@@ -6,6 +6,8 @@
 // 岛群及单岛左键旋转、中键或右键平移、滚轮对准指针缩放、双击聚焦。F 聚焦，Home 复位，T/V/B 俯视、侧视、仰视。
 // 单岛近景可选 200 米至 2 公里边长、锁定区域、显示边界，左上角显示水平比例尺。触屏支持双指平移和捏合。
 // node tools/nature/test_groups.mjs --replay 复查换序展开与历史河口。第 85 日 07:30 只显示静态天然水情。
+// 自然世界第四步：对准群心滚轮拉近到群和单岛，反向滚轮退回。「生成状态」「全星预生成」管理队列和缓存。
+// 单岛「固定样本」保存离线包，供液态水实验台使用。node tools/nature/test_atlas.mjs 与 node tools/nature/test_browser.mjs --flight 复核。
 // 浮岛起拔小样：node tools/nature/detachment/run.mjs 生成 build/nature-detachment/index.html，对照合成海床的分层与穿插浮石。
 // 离水崩塌对照：node tools/nature/detachment/run.mjs --emerge 生成同目录 emergence.html，按原位置回看浸没断裂和逐步离水。
 // 海床拱升对照：node tools/nature/detachment/run_flexure.mjs 生成同目录 flexure.html，对照慢加载、弹性和各方向的裂损。

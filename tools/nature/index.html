@@ -60,6 +60,7 @@
         <canvas id="sphere" tabindex="0" aria-label="三维行星，拖动或方向键转动，滚轮缩放，点击探测，双击聚焦，Home 复位"></canvas>
         <div id="drawGuide" hidden><span></span><button id="endDraw">取消</button></div>
         <div id="viewHud"><span id="viewPos"></span><span id="magnification"></span></div>
+        <div id="arrival" hidden role="status"><span></span><button id="stayPlanet">留在行星</button></div>
         <div class="controls">
           <button id="spin" aria-pressed="false" title="相机自转，只改变视角" aria-label="相机自转"><svg><use href="#rotate"/></svg><span>自转</span></button>
           <button id="resetView" title="重置镜头" aria-label="重置镜头"><svg><use href="#reset"/></svg></button>
@@ -92,6 +93,11 @@
       </div>
       <div class="scope"><i></i>行星以群心标记表示，详细岛体按群生成</div>
       <button id="groupOpen" class="primary" hidden></button>
+      <div class="body-actions" id="atlasTools" hidden>
+        <button id="coverage" aria-pressed="false">生成状态</button><button id="openAtlas">全星预生成</button>
+      </div>
+      <small id="atlasCount" hidden></small>
+      <small id="atlasKey" hidden>灰 · 未生成　蓝 · 轮廓　绿 · 已展开<br>紫 · 排队　黄 · 构建中　红 · 失败</small>
       <div id="probe"></div>
       <div id="source"></div>
       <section id="applied"></section>
@@ -185,6 +191,22 @@
       <p>冻结的 Hydro2 岛体与 ZWW2、ZHY1 供水。第 85 日 07:30 的天然水面，独立于当前行星编号。</p>
       <div id="samplePoints"></div>
     </div>
+    <div id="savedSamples"></div>
+  </dialog>
+  <dialog id="atlasDialog">
+    <h2>全星岛群<button data-close aria-label="关闭"><svg><use href="#close"/></svg></button></h2>
+    <p id="atlasSummary"></p>
+    <form id="precompute">
+      <label>起始群号<input id="rangeFrom" type="number" min="0" step="1" required></label>
+      <label>连续群数<input id="rangeCount" type="number" min="1" step="1" value="3" required></label>
+      <button type="button" id="selectAllGroups">选择全星</button>
+      <button class="primary">加入预生成</button>
+    </form>
+    <small>逐群形成后保留真实轮廓及复算凭证。进入时再展开完整数据。全星任务可能耗时数天，首次可先选少量群。</small>
+    <div class="body-actions"><button id="pauseBatch">暂停队列</button><button id="stopBatch">移除待生成任务</button></div>
+    <div id="atlasError" role="alert"></div>
+    <input id="atlasFilter" type="search" placeholder="筛选群号" aria-label="筛选群号">
+    <div id="atlasList"></div>
   </dialog>
   <section id="islands" hidden aria-label="三维岛体观察">
     <div class="island-bar">
@@ -196,6 +218,8 @@
       <section id="stage3d">
         <canvas id="relief" tabindex="0" aria-label="左键旋转，中键或右键平移，滚轮缩放，双击聚焦，Home 复位"></canvas>
         <div id="terrainMark" hidden></div>
+        <canvas id="underground" hidden aria-label="地下通路和矿脉投影"></canvas>
+        <div id="flightBanner" role="status" hidden></div>
         <div id="caption"></div>
         <div id="mapScale" aria-label="水平比例尺"></div>
         <div class="survey-tools">
@@ -222,6 +246,17 @@
           <button id="zoomIsland">定位</button><button id="seeIsland" class="primary">进入单岛</button>
         </div>
         <div id="bodyMetrics"></div>
+        <div id="staticLayers" hidden>
+          <label>观察图层<select id="terrainLayer">
+            <option value="0">天然地表</option><option value="1">海拔高程</option>
+            <option value="2">坡度</option><option value="3">覆土厚度</option>
+            <option value="4">初始水深</option><option value="5">岛均年降水</option>
+            <option value="6">相对岛龄</option>
+          </select></label>
+          <small id="terrainLegend"></small>
+          <div class="body-actions"><button id="seeInside" aria-pressed="false">通路与矿脉</button><button id="freezeIsland">固定样本</button></div>
+          <small id="insideKey" hidden></small>
+        </div>
         <div class="body-actions" id="angles">
           <button id="topView" title="垂直俯视（T）">俯视</button>
           <button id="sideView" title="水平侧视（V）">侧视</button>

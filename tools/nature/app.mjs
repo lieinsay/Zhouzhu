@@ -73,6 +73,7 @@ function viewQuery() {
     show:Object.keys(switches).filter(k=>config[k]).join(","),opacity:config.opacity});
   if(selection?.id!==undefined) params.set("group",selection.id);
   else if(selection) params.set("point",selection.lat+","+selection.lon);
+  if(scene.flight?.coverage())params.set("coverage","1");
   return "?"+params;
 }
 
@@ -92,7 +93,7 @@ function parseView(params,planet) {
   }
   camera.lat=get("lat",-90,90,camera.lat);
   camera.lon=get("lon",-180,180,camera.lon);
-  camera.zoom=get("zoom",.7,32,1);
+  camera.zoom=get("zoom",.7,planet.natural?64:32,1);
   config.opacity=get("opacity",0,1,config.opacity);
   if(params.has("show")) {
     const enabled=params.get("show").split(",");
@@ -104,7 +105,7 @@ function parseView(params,planet) {
     const id=get("group",0,count-1,-1);
     if(!Number.isInteger(id) || id===-1) throw new Error("此定位的岛群编号无效");
     selection={id,lat:g.lat[id],lon:g.lon[id]};
-    if(!params.has("lat")) Object.assign(camera,{lat:selection.lat,lon:selection.lon,zoom:3});
+    if(!params.has("lat")) Object.assign(camera,{lat:selection.lat,lon:selection.lon,zoom:params.has("zoom")?camera.zoom:3});
   } else if(params.has("point")) {
     const [lat,lon]=params.get("point").split(",").map(Number);
     if(Math.abs(lat)<=90 && Math.abs(lon)<=180) selection={lat,lon};
@@ -193,6 +194,7 @@ function updateSettings() {
 }
 
 function selectPoint(point) {
+  scene.flight?.turn();
   scene.pause(); scene.selection=point;
   $("tip").hidden=true;
   $("number").value=point?.id??"";
@@ -448,7 +450,10 @@ async function init() {
     } else if(jobs[0]?.status==="failed") errorStatus("上次任务失败 · "+jobs[0].error,jobs[0].input);
     if(service.activity) {
       const {islands}=await import("./islands.mjs");
-      syncIslands=islands({planet:scene,job:()=>current,initial});
+      const flight=service.atlas ? (await import("./flight.mjs")).flight : null;
+      if(target && params.has("coverage"))initial.set("coverage","1");
+      syncIslands=islands({planet:scene,job:()=>current,initial,flight,selectPoint});
+      if(scene.flight?.coverage())remember();
     }
   } catch(e) {
     welcome();

@@ -61,10 +61,108 @@ function crossSection(buffer) {
   $("slice").hidden=false;
 }
 
-export function islands({planet,job,initial}) {
+export function islands({planet,job,initial,flight,selectPoint}) {
   let terrain,info,ready,active,place,spots=[],selected,epoch=0,timer,backLink="",flash,remember;
   let groupPose,wholePose,probeSeq=0,marker,showMarks=true;
   const viewer=$("islands");
+  let transfer=null,worldSpan=0,islandSpan=0,overview=null,interior=null;
+  const atlas=flight?.({planet,job,initial,selectPoint,toast:flashMessage,
+    open(node,approach,island,direct){
+      const q=new URLSearchParams({v:job().id,group:node,view:island==null?"group":"island"});
+      if(island!=null)q.set("island",island);
+      enter(direct??q,true,approach);
+    }});
+  planet.flight=atlas;
+  function stopTransfer() {
+    transfer=null;
+    $("flightBanner").hidden=true;
+  }
+  function flightStatus(text) {
+    $("flightBanner").textContent=text;
+    $("flightBanner").hidden=false;
+  }
+  // 在旧画布上等待。继续拉近的距离有上限，退回、平移或转动会撤回这次进入意图。
+  function zoomLevel(factor,hit,c) {
+    if(!atlas||!active||info.sample||!$("loadingBody").hidden)return;
+    const group=active.mode==="overview";
+    if(factor>1) {
+      stopTransfer();
+      if(group && worldSpan && c.span>=worldSpan*1.08)end();
+      else if(!group && islandSpan && c.span>=islandSpan*1.25) {
+        const camera=pose();
+        islandSpan=0;
+        display("overview",selected,null,camera);
+      }
+      return;
+    }
+    if(!group)return;
+    const island=hit && active.meta.islands[hit.id];
+    if(!island) { stopTransfer();return; }
+    const {west,east,north,south}=island.bounds;
+    const enterAt=Math.max(700,Math.min(east-west,south-north)*.85);
+    if(c.span>enterAt)return;
+    c.span=Math.max(c.span,Math.min(enterAt,Math.max(400,island.step*8)));
+    if(transfer?.id===hit.id)return;
+    const token=transfer={id:hit.id};
+    flightStatus("正在展开岛 #"+hit.id+" · 可转向或拉远");
+    view({mode:"whole",island:hit.id},()=>transfer===token).then(async r=>{
+      const buf=await r.arrayBuffer();
+      if(transfer!==token)return;
+      const mesh=decode(buf);
+      if(mesh.meta.id!==hit.id || mesh.meta.terrain!==island.terrain)throw Error("单岛与当前岛群身份不同");
+      islandSpan=enterAt;
+      display("whole",hit.id,null,pose(),null,mesh);
+    }).catch(e=>{
+      if(transfer===token) {
+        stopTransfer();
+        flashMessage("岛 #"+hit.id+" 展开失败 · "+e.message);
+      }
+    });
+  }
+  function staticLayer() {
+    terrain.metric=Number($("terrainLayer").value);
+    const labels=["","0 – 3,000 m · 浮层零点","0 – 90° · 三角面坡度","0 – 3 m · 采样覆土",
+      "0 – 5 m · 灰色为干地","0 – 4,000 mm/年 · 岛均值","0 新岛 – 1 老岛"];
+    $("terrainLegend").textContent=labels[terrain.metric];
+    if(terrain.metric===4)terrain.water=true;
+    if(terrain.metric)terrain.geology=false;
+    controls();
+  }
+  $("terrainLayer").onchange=staticLayer;
+  const kinds=["地下通路","矿脉","骨架空腔"],colors=["#79e2fd","#ffac65","#d2abff"];
+  function insidePaths() {
+    const canvas=$("underground");
+    if(!interior||canvas.hidden)return;
+    const scale=Math.min(2,devicePixelRatio);
+    canvas.width=Math.round(canvas.clientWidth*scale);
+    canvas.height=Math.round(canvas.clientHeight*scale);
+    const ctx=canvas.getContext("2d");
+    ctx.scale(scale,scale);
+    for(const {points,kind} of interior) {
+      ctx.beginPath();
+      for(const xyz of points)ctx.lineTo(...terrain.project(...xyz));
+      ctx.strokeStyle="#09141ce0";ctx.lineWidth=4;ctx.stroke();
+      ctx.strokeStyle=colors[kind];ctx.lineWidth=2;ctx.stroke();
+    }
+  }
+  async function toggleInside() {
+    const button=$("seeInside"),canvas=$("underground");
+    if(!canvas.hidden) {
+      canvas.hidden=$("insideKey").hidden=true;button.setAttribute("aria-pressed",false);terrain.schedule();return;
+    }
+    const seq=epoch;
+    button.disabled=true;
+    try {
+      const result=await (await view({mode:"interior",island:selected})).json();
+      if(seq!==epoch)return;
+      interior=result.paths;
+      $("insideKey").textContent=interior.length?"透视中心线 · 青色通路 · 橙色矿脉 · 紫色骨架空腔":"本岛没有已登记的地下路径";
+      canvas.hidden=$("insideKey").hidden=false;
+      button.setAttribute("aria-pressed",true);terrain.schedule();
+    } catch(e) { if(seq===epoch)flashMessage(e.message); }
+    finally { if(seq===epoch)button.disabled=false; }
+  }
+  $("seeInside").onclick=toggleInside;
   let lock=null,wanted=null,delayDetail,requesting=false;
   const sideLength=()=>Number($("detailSize").value);
   const lengthText=m=>m>=1000?m/1000+" km":m+" m";
@@ -167,10 +265,11 @@ export function islands({planet,job,initial}) {
   }
   let inspection=0;
   async function sync() {
+    atlas?.sync();
     const ticket=++inspection;
     const b=$("groupOpen");
     const scope=document.querySelector(".scope");
-    scope.innerHTML="<i></i>行星以群心标记表示，详细岛体按群生成";
+    scope.innerHTML=atlas?"<i></i>对准群心拉近可展开岛群":"<i></i>行星以群心标记表示，详细岛体按群生成";
     b.hidden=job()?.schema!==2 || planet.selection?.id===undefined;
     if(b.hidden) return;
     const id=planet.selection.id;
@@ -179,7 +278,7 @@ export function islands({planet,job,initial}) {
       const state=await (await checked(await fetch("/api/groups/"+job().id+"/"+id))).json();
       if(inspection!==ticket)return;
       if(state.ready) {
-        scope.innerHTML="<i></i>已生成 "+state.ready.count+" 个连续岛体 · 行星仅显示群心";
+        scope.innerHTML="<i></i>已生成 "+state.ready.count+" 个连续岛体"+(atlas?" · 拉近查看真实轮廓":" · 行星仅显示群心");
         b.textContent="进入已生成岛群 #"+id+"  →";
       } else if(state.task?.state==="running") b.textContent="查看群 #"+id+" 生成进度";
       else if(state.task?.state==="failed") b.textContent="重试生成群 #"+id;
@@ -187,7 +286,11 @@ export function islands({planet,job,initial}) {
   }
   function url() {
     const params=info.sample ? new URLSearchParams({sample:"p1"}) : new URL(backLink).searchParams;
-    for(const key of ["detail","lock","outline","spot","at","section","dry","rock"])params.delete(key);
+    for(const key of ["detail","lock","outline","spot","at","section","dry","rock","metric","inside","flight","returnSpan"])params.delete(key);
+    if(terrain.metric)params.set("metric",terrain.metric);
+    if(!$("underground").hidden)params.set("inside",1);
+    if(worldSpan)params.set("flight",worldSpan.toFixed(2));
+    if(islandSpan)params.set("returnSpan",islandSpan.toFixed(2));
     if(!info.sample) { params.set("v",info.id); params.set("group",info.node); }
     params.set("view",active.mode==="overview"?"group":"island");
     params.set("island",selected);
@@ -219,7 +322,7 @@ export function islands({planet,job,initial}) {
   }
   function frame(c) {
     if(!active || viewer.hidden || !$("loadingBody").hidden)return;
-    scaleBar(c);follow(c);
+    scaleBar(c);follow(c);insidePaths();
     const title=place?.name??(active.mode==="overview"?"岛群全景":"整岛地形");
     $("caption").innerHTML=`<b>${title}</b>视野高 ${c.span>1500?mm(c.span/1000,2)+" km":mm(c.span,0)+" m"} · ${active.mode==="overview"?"同源轮廓":"第 85 日 07:30"}`;
     $("terrainMark").hidden=!showMarks||!marker;
@@ -240,6 +343,9 @@ export function islands({planet,job,initial}) {
   };
   function end() {
     epoch++;probeSeq++;
+    stopTransfer();
+    overview=null;interior=null;
+    atlas?.turn();atlas?.refresh();
     expand(false);
     cancelDetail();
     clearInterval(timer);clearTimeout(remember);
@@ -319,6 +425,7 @@ export function islands({planet,job,initial}) {
     }
   }
   function islandInfo(record) {
+    stopTransfer();
     const group=active.mode==="overview";
     selected=record.id;
     $("islandSelect").value=record.id;
@@ -341,6 +448,9 @@ export function islands({planet,job,initial}) {
       side("岛缘高程",mm(record.rim,0),"m")+side("河段",record.rivers,"段")+side("湖盆",record.lakes,"座")+'</dl>';
     $("showSection").hidden=group;
     $("detailTools").hidden=group;
+    $("staticLayers").hidden=!atlas;
+    $("seeInside").hidden=group;
+    $("freezeIsland").hidden=group||info.sample;
     detailButtons();
     $("openWindow").hidden=true;
     $("readings").innerHTML="";
@@ -352,7 +462,7 @@ export function islands({planet,job,initial}) {
       <small>点选画面后，方向键或 WASD 平移，+ / − 缩放，F 聚焦，T / V / B 切换视角，Home 复位。</small>
       ${lines({"河道断面":record.stations.toLocaleString(),"地下腔体":record.caves,"参考河口出流":mm(record.outflow,4)+" m³/s","相对岛龄":mm(record.age,3)})}
       <small>水情时刻为第 85 日 07:30。参考开局，不含动态推演。</small>
-      <small>表层颜色用于辨形，点击地面读取实际材料。精细区随镜头平移，锁定后保留在原地。</small>
+      <small>表层颜色用于辨形，点击地面读取实际材料。${group?(atlas&&!info.sample?"对准岛体继续拉近可进入单岛。":"选中岛屿后点「进入单岛」。"):"精细区随镜头平移，锁定后保留在原地。"}</small>
       <details><summary>数据与校验</summary>
       <p>供水陆地面积来自 ZHY1 的陆地集水格，扣除湖面格。整岛轮廓格面积另含湖盆。地表着色辅助辨形，探针读取连续场原值。</p>
       <p>${info.sample?"P1 独立样本 · 39 份岛体及配套供水清单已核对":"本版全星 "+audit.allCenters+" 群参与邻域计算，含 "+audit.exclusions+" 个禁区。布局指纹 "+audit.layout}</p>
@@ -417,8 +527,14 @@ export function islands({planet,job,initial}) {
     } catch(e) { flashMessage(e.message); }
     finally {$("showSection").disabled=false;}
   }
-  $("showWater").onclick=()=>{terrain.water=!terrain.water;controls();};
-  $("showRock").onclick=()=>{terrain.geology=!terrain.geology;controls();};
+  $("showWater").onclick=()=>{
+    if(terrain.metric===4){$("terrainLayer").value="0";staticLayer();}
+    terrain.water=!terrain.water;controls();
+  };
+  $("showRock").onclick=()=>{
+    $("terrainLayer").value="0";staticLayer();
+    terrain.geology=!terrain.geology;controls();
+  };
   $("showSection").onclick=section;
   $("terrainPlus").onclick=()=>terrain?.meta&&terrain.zoom(.7);
   $("terrainMinus").onclick=()=>terrain?.meta&&terrain.zoom(1.4);
@@ -440,9 +556,10 @@ export function islands({planet,job,initial}) {
     else terrain.focus(marker?.xyz);
   }
   $("focusTerrain").onclick=focusSelection;
-  async function display(mode,id,spot=null,restore=null,query=null) {
+  async function display(mode,id,spot=null,restore=null,query=null,loaded=null) {
     const seq=++epoch;
     probeSeq++;
+    stopTransfer();
     cancelDetail();
     try {
       if(!Number.isInteger(id)||id<0||id>=ready.count) throw Error("岛号超出本群范围");
@@ -454,21 +571,29 @@ export function islands({planet,job,initial}) {
       $("slice").hidden=true;
       $("locations").replaceChildren();
       viewer.scrollTop=0;
-      const mesh=same ? null : decode(await binary({mode,island:id}));
+      const mesh=same ? null : loaded ?? (mode==="overview" && overview ? overview : decode(await binary({mode,island:id})));
       if(seq!==epoch)return;
+      if(mode==="overview")overview=mesh;
       let point=null;
       if(spot && spot.key!=="basin") {
         point=await (await view({mode:"point",island:id,x:spot.x,z:spot.z,span:0})).json();
         if(seq!==epoch)return;
       }
-      if(!terrain)terrain=new Terrain($("relief"),{frame,pick,focusSelection});
+      if(!terrain)terrain=new Terrain($("relief"),{frame,pick,focusSelection,zoom:zoomLevel,turn:stopTransfer});
       if(mesh) {
+        interior=null;
+        $("underground").hidden=$("insideKey").hidden=true;
+        $("seeInside").disabled=false;$("seeInside").setAttribute("aria-pressed",false);
         terrain.install(mesh);
-        terrain.water=!query?.has("dry");
-        terrain.geology=!!query?.has("rock");
-        terrain.outline=query?.has("outline")??false;
-        const width=Number(query?.get("detail"));
-        $("detailSize").value=[200,500,1000,2000].includes(width)?String(width):"1000";
+        if(query) {
+          terrain.water=!query.has("dry");
+          terrain.geology=query.has("rock");
+          terrain.outline=query.has("outline");
+          const width=Number(query.get("detail"));
+          $("detailSize").value=[200,500,1000,2000].includes(width)?String(width):"1000";
+          const metric=query.get("metric");
+          $("terrainLayer").value=atlas && /^[0-6]$/.test(metric)?metric:"0";
+        }
         const pin=query?.get("lock")?.split(",").map(Number);
         const {x0,x1,z0,z1}=terrain.bounds;
         lock=pin?.length===2 && pin[0]>=x0 && pin[0]<=x1 && pin[1]>=z0 && pin[1]<=z1?
@@ -483,7 +608,13 @@ export function islands({planet,job,initial}) {
         spot={...lake,name:names.basin,key:"basin"};
         terrain.camera={target:[lake.x,lake.level,lake.z],span:lake.span/aspect,yaw:5,pitch:60};
       }
-      if(restore) terrain.camera=restore;
+      if(restore?.r) {
+        const {x,z,r,height}=restore;
+        worldSpan=r*height;
+        terrain.camera={target:[x*r,meta.islands[0].rim,z*r],span:worldSpan,pitch:90,yaw:0};
+      } else if(restore) terrain.camera=restore;
+      if(mode==="overview")islandSpan=0;
+      terrain.exitSpan=2*(mode==="overview"?worldSpan:islandSpan);
       terrain.shadowDirty=true;
       active={mode,island:id,meta};place=spot;
       const rec=mode==="overview"?meta.islands[id]:meta;
@@ -497,20 +628,26 @@ export function islands({planet,job,initial}) {
       trail(id);islandInfo(rec);
       if(point)showReading(point,true);
       clearInterval(timer);$("loadingBody").hidden=true;$("copyIsland").disabled=false;
-      controls();
+      staticLayer();
+      if(query?.has("inside") && atlas && mode==="whole")await toggleInside();
+      if(seq!==epoch)return;
       if(query?.has("section")||spot?.key==="cave") await section();
     } catch(e) {if(seq===epoch)error(e,()=>display(mode,id,spot,restore,query));}
   }
 
-  async function enter(params,explicit=false) {
+  async function enter(params,explicit=false,approach=null) {
     const seq=++epoch;
     cancelDetail();active=null;
+    stopTransfer();overview=null;
+    const parentSpan=k=>{const n=Number(params.get(k));return n>0&&n<1e6?n:0;};
+    worldSpan=parentSpan("flight");islandSpan=parentSpan("returnSpan");
     planet.pause();
     if(viewer.hidden) backLink=location.href;
     viewer.hidden=false;
     document.body.style.overflow="hidden";
     const sample=params.get("sample")==="p1";
     info=sample?{sample:true,id:"p1",node:6068}:{id:params.get("v"),node:Number(params.get("group"))};
+    viewer.dataset.node=info.node;
     groupPose=wholePose=null;
     $("trail").textContent=sample?"独立样本 · P1":"岛群 #"+info.node;
     $("locations").replaceChildren();
@@ -521,7 +658,7 @@ export function islands({planet,job,initial}) {
     try {
       if(!sample && (!job() || job().id!==info.id || job().schema!==2)) throw Error("此链接需要原始 v2 版本");
       let state=await status();
-      if(!state.ready && state.task?.state!=="running") {
+      if(!state.ready && !["running","queued"].includes(state.task?.state)) {
         if(!explicit&&!sample) {
           clearInterval(timer);
           $("bodyStage").textContent="本版尚未展开此群";
@@ -535,7 +672,7 @@ export function islands({planet,job,initial}) {
       }
       while(!state.ready) {
         if(seq!==epoch)return;
-        if(state.task?.state!=="running") throw Error(state.task?.error??"岛群未完成");
+        if(!["running","queued"].includes(state.task?.state)) throw Error(state.task?.error??"岛群未完成");
         $("bodyStage").textContent=state.task.stage;
         await wait(600);
         if(seq!==epoch)return;
@@ -563,7 +700,7 @@ export function islands({planet,job,initial}) {
         }
         if(!target) throw Error("该版本缺少指定观察点");
       }
-      await display(mode,id,target,cameraParams(params),params);
+      await display(mode,id,target,approach??cameraParams(params),params);
     } catch(e) { if(seq===epoch)error(e,()=>enter(params,true)); }
   }
   $("sampleOpen").hidden=false;
@@ -577,8 +714,12 @@ export function islands({planet,job,initial}) {
       enter(params,true);
     }));
   }
-  $("groupOpen").onclick=()=>enter(new URLSearchParams({v:job().id,group:planet.selection.id,view:"group"}),true);
+  $("groupOpen").onclick=()=>atlas?atlas.go(planet.selection.id):enter(new URLSearchParams({v:job().id,group:planet.selection.id,view:"group"}),true);
   sync();
-  if(initial.has("sample")||initial.has("view")) enter(initial);
+  if(initial.has("sample")||initial.has("view")) {
+    if(atlas && initial.has("group") && !initial.has("sample") && initial.get("v")===job()?.id && job().schema===2)
+      atlas.go(Number(initial.get("group")),false,false,initial);
+    else enter(initial);
+  }
   return sync;
 }

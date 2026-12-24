@@ -8,7 +8,8 @@ import path from "node:path";
 import {setTimeout as wait} from "node:timers/promises";
 import {repo,here} from "./workspace.mjs";
 
-const terrainCheck=process.argv.includes("--terrain");
+const flightCheck=process.argv.includes("--flight");
+const terrainCheck=process.argv.includes("--terrain")||flightCheck;
 const preview=process.argv.includes("--preview")||terrainCheck;
 let base="http://127.0.0.1:4195/",root,service,serviceExit;
 if(terrainCheck && process.env.NATURE_PORT) base="http://127.0.0.1:"+Number(process.env.NATURE_PORT)+"/";
@@ -141,6 +142,10 @@ async function run({send,errors}) {
   await setSize(1440,900);
   const saved=jobs.find(j=>j.seed===42 && j.schema===2 && j.status==="ready");
   if(preview) assert.ok(saved,"请先在操作台生成 v2 种子 42");
+  if(flightCheck) {
+    const {checkFlight}=await import("./test_flight.mjs");
+    return checkFlight({send,evaluate,expect,click,snap,base,saved,errors});
+  }
   if(terrainCheck) {
     const {checkTerrain}=await import("./test_terrain.mjs");
     return checkTerrain({send,evaluate,expect,click,setSize,snap,mouse,base,saved,errors});

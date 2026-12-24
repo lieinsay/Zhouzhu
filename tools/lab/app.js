@@ -58,7 +58,14 @@ async function refresh() {
   try {
     const rows = await api('/jobs');
     if (version !== request) return;
-    if (!selected && rows.length) selected = rows.some(r=>r.id===location.hash.slice(1)) ? location.hash.slice(1) : rows[0].id;
+    if (!selected && rows.length) {
+      const linked = rows.find(r=>r.id===location.hash.slice(1));
+      selected = linked?.id ?? rows[0].id;
+      if (linked && Object.hasOwn(schema.sources,linked.source)) {
+        $('source').value=linked.source;
+        $('source').onchange();
+      }
+    }
     list(rows);
     if (!selected) return;
     const row = rows.find(r=>r.id===selected);
@@ -262,8 +269,7 @@ function drawMap() {
 async function init() {
   schema=await api('');
   for(const [id,s] of Object.entries(schema.sources)) $('source').add(new Option(s.name,id));
-  const requested=new URLSearchParams(location.search).get("source");
-  $('source').value=Object.hasOwn(schema.sources,requested)?requested:'6070-43';
+  $('source').value='6070-43';
   $('source').onchange=()=>text('sourceInfo',sourceInfo(schema.sources[$('source').value]));
   $('source').onchange();
   for (const mode of ['edit','view','compare']) $(mode).onclick=()=>submit({source:$('source').value,mode});

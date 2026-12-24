@@ -98,7 +98,7 @@ export class Globe {
   pick(x,y,reach=7) {
     if (!this.planet || !this.radius) return null;
     let nearestPoint=null, best=reach*reach;
-    if (this.display.markers) {
+    if (this.display.markers || this.flight?.coverage()) {
       for (const p of this.points) {
         if (!p.visible) continue;
         const d=(p.x-x)**2+(p.y-y)**2;
@@ -171,6 +171,7 @@ export class Globe {
     if(layer.key==="band") this.edges(ctx);
     if(config.streams) this.wind(ctx);
     this.markers(ctx,config);
+    this.flight?.draw(ctx);
     this.overlays(ctx);
     ctx.restore();
     if(this.selection) this.reticle(ctx);
@@ -254,7 +255,7 @@ export class Globe {
     const {layer,camera,points}=this;
     const main=layer.key==="overview", colored=layer.group;
     const scale=clamp(Math.sqrt(camera.zoom)*Math.sqrt(this.radius/360/camera.zoom),.68,3);
-    if (config.markers) {
+    if (config.markers || this.flight?.coverage()) {
       ctx.fillStyle=main ? "#fff0aa" : "#fff6d9";
       ctx.lineWidth=colored ? 1.1 : .65;
       ctx.strokeStyle=main ? "#573711cf" : "#061526ce";
@@ -264,6 +265,7 @@ export class Globe {
         p.visible=z>.005 && x>=-6 && x<=this.w+6 && y>=-6 && y<=this.h+6;
         if(!p.visible) continue;
         p.x=x; p.y=y;
+        if(this.flight?.coverage())continue;
         const r=(colored ? 2.6 : main ? .6+p.size : .85)*scale*(.42+.58*z);
         if(colored) ctx.fillStyle=p.color;
         ctx.beginPath();
@@ -357,6 +359,7 @@ export class Globe {
     ctx.restore();
   }
   moveTo(target) {
+    this.flight?.turn();
     this.pause();
     const from={...this.camera}, delta=longitude(target.lon-from.lon);
     const start=performance.now();
@@ -372,7 +375,8 @@ export class Globe {
   }
   zoom(factor,x=this.cx,y=this.cy,anchor=this.pick(x,y,0)) {
     this.pause();
-    this.camera.zoom=clamp(this.camera.zoom*factor,.7,32);
+    const cap=this.flight && this.planet.natural && !this.drawing ? 64 : 32;
+    this.camera.zoom=clamp(this.camera.zoom*factor,.7,cap);
     // 反解正射投影，缩放时尽量将命中的经纬点留在指针下。
     const radius=Math.min(this.w,this.h)*.474*this.camera.zoom;
     const nx=(x-this.cx)/radius,ny=(this.cy-y)/radius;
@@ -383,6 +387,7 @@ export class Globe {
       this.camera.lat=clamp(lat/deg,-90,90);
       this.camera.lon=longitude(anchor.lon-Math.atan2(nx,nz*Math.cos(lat)-ny*Math.sin(lat))/deg);
     }
+    this.flight?.zoom(factor,x,y);
     this.drawSoon(true); this.actions.changed();
   }
   pause() {
@@ -391,6 +396,7 @@ export class Globe {
     this.actions.spin(false);
   }
   spin() {
+    this.flight?.turn();
     if(this.spinning) return this.pause();
     this.pause();
     this.spinning=true; this.actions.spin(true);
@@ -412,6 +418,7 @@ export class Globe {
     canvas.onauxclick=canvas.oncontextmenu=e=>e.preventDefault();
     canvas.onpointerdown = e => {
       if(e.button>2 || !this.planet || pointers.size>=2) return;
+      this.flight?.turn();
       e.preventDefault();
       canvas.focus({preventScroll:true});
       this.pause();
@@ -477,7 +484,9 @@ export class Globe {
         const point=this.pick(e.offsetX,e.offsetY,e.pointerType==="touch"?13:7);
         this.actions.select(point);
         if(point && tap && e.timeStamp-tap.timeStamp<400 && Math.hypot(e.clientX-tap.clientX,e.clientY-tap.clientY)<9) {
-          this.moveTo({lat:point.lat,lon:point.lon,zoom:Math.min(32,this.camera.zoom*2)});
+          if(this.flight && this.planet.natural && this.camera.zoom>=32 && point.id!==undefined)
+            this.flight.go(point.id,true);
+          else this.moveTo({lat:point.lat,lon:point.lon,zoom:Math.min(32,this.camera.zoom*2)});
           tap=null;
         } else tap=e;
       } else tap=null;
@@ -501,6 +510,7 @@ export class Globe {
       const dx=Number(k==="arrowright"||k==="d")-Number(k==="arrowleft"||k==="a");
       const dy=Number(k==="arrowup"||k==="w")-Number(k==="arrowdown"||k==="s");
       if(!dx && !dy) return;
+      this.flight?.turn();
       e.preventDefault();
       this.pause();
       this.camera.lon=longitude(this.camera.lon+dx*8/this.camera.zoom);
