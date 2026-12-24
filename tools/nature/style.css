@@ -1,0 +1,207 @@
+:root {
+  color-scheme:dark;
+  --text:#eef5f6; --sub:#a2b8c7; --line:#263946; --mint:#8de6d5; --gold:#f6d497;
+  --surface:#12212f; --bg:#050c15;
+  font:14px/1.55 "Segoe UI","Microsoft YaHei UI",system-ui,sans-serif;
+  color:var(--text); background:var(--bg);
+  font-variant-numeric:tabular-nums;
+}
+* {box-sizing:border-box}
+[hidden],.sprites {display:none!important}
+body {margin:0; min-height:100dvh; display:flex; flex-direction:column; background:
+  radial-gradient(ellipse at 20% 5%,#13324875,transparent 50%),
+  radial-gradient(ellipse at 64% 98%,#12244370,transparent 57%),#040912}
+#sky {position:fixed; inset:0; width:100%; height:100%; pointer-events:none}
+h1,h2,h3,p,dl,dd {margin:0}
+svg {flex:none; width:18px; height:18px; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; fill:none}
+button,select,input {font:inherit; color:inherit; min-width:0; border:1px solid #344959; border-radius:8px; background:var(--surface); padding:8px 12px}
+button,select,summary,input[type=range],input[type=checkbox] {cursor:pointer}
+button {display:inline-flex; align-items:center; justify-content:center; gap:6px; white-space:nowrap; transition:background .15s,color .15s}
+button:hover:not(:disabled),select:hover {background:#243e50; border-color:#557684}
+button:disabled {opacity:.52; cursor:default}
+button.primary {background:var(--mint); border-color:transparent; color:#042624; font-weight:650}
+button.primary:hover:not(:disabled) {background:#bcffed}
+button[aria-pressed=true] {background:#214344; color:#a0f5dd}
+:focus-visible {outline:2px solid var(--mint); outline-offset:2px}
+input {background:#08141f}
+input[type=checkbox],input[type=range] {accent-color:var(--mint); margin:0}
+small,p,dt {color:var(--sub)}
+small {display:block; font-size:12px}
+h2,h3 {display:flex; align-items:center; justify-content:space-between}
+h2 {font-size:20px; letter-spacing:.03em; font-weight:600}
+h3 {font-size:14px; font-weight:600}
+header {position:relative; display:flex; align-items:center; gap:24px; padding:14px 24px; background:#0a131ef5; border-bottom:1px solid var(--line)}
+h1 {display:flex; align-items:center; gap:11px; font-size:19px; letter-spacing:.065em; line-height:1.3; white-space:nowrap; font-weight:600}
+.brand {width:36px; height:36px; color:var(--mint); stroke-width:1.65}
+#version {max-width:100%; min-height:38px; font-size:13px; color:#cfdee5}
+#versions {min-width:0}
+.actions {display:flex; margin-left:auto; gap:10px}
+.actions button {gap:0}
+.actions svg {margin-right:7px}
+#job {position:relative; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:12px; background:#172d36; padding:7px 12px; font-size:13px; word-break:break-word; z-index:2}
+#job button {padding:4px 10px}
+progress {width:min(180px,60vw); height:6px; accent-color:var(--mint)}
+#job.failed,.error,#searchError {color:#ffae9f}
+main {display:grid; grid-template-columns:minmax(0,1fr) clamp(310px,24vw,372px); position:relative; flex:1}
+.chart {position:relative; display:flex; flex-direction:column; min-width:0; padding:18px 22px 15px}
+nav {display:flex; gap:8px; align-items:center; justify-content:center; z-index:1; font-size:13px}
+.shortcuts,.picker,.controls {display:flex; border:1px solid var(--line); background:#0c1826e6; border-radius:10px; padding:3px}
+.shortcuts button,.controls button {padding:7px 14px; border:0; background:transparent; color:var(--sub); border-radius:7px}
+.shortcuts button[aria-pressed=true],.controls button[aria-pressed=true] {background:#1c3a40; color:var(--mint)}
+.picker {position:relative; gap:7px; align-items:center; padding:10px 12px; white-space:nowrap; height:42px}
+.picker svg {color:var(--mint); width:16px}
+.picker select {position:absolute; inset:0; width:100%; opacity:0; padding:0}
+.picker:hover,.picker:focus-within {border-color:var(--mint)}
+.viewport {position:relative; flex:1; min-height:0; margin:0 -22px}
+#sphere {position:absolute; width:100%; height:100%; display:block; inset:0; cursor:grab; touch-action:none; outline-offset:-3px}
+#sphere:active {cursor:grabbing}
+.controls {position:absolute; bottom:16px; right:20px; flex-direction:column; align-items:stretch; box-shadow:0 8px 18px #0002}
+.controls button {padding:10px; color:#e0ebee}
+.controls span {display:none}
+.controls button+button {border-top:1px solid #263949}
+#viewHud {position:absolute; bottom:20px; left:24px; display:flex; gap:10px; flex-wrap:wrap; font-size:12px; color:#a7bfce; text-shadow:0 1px 3px #000; pointer-events:none}
+#viewHud span {background:#07111cb0; padding:2px 6px; border-radius:5px}
+#tip {position:absolute; max-width:235px; border-radius:9px; background:#07131ff2; box-shadow:0 8px 25px #0004; border:1px solid #75999f80; padding:10px 14px; pointer-events:none; font-size:13px; color:#d4e1e9}
+#tip b {color:var(--gold)}
+footer {display:flex; align-items:center; justify-content:space-between; gap:14px; position:relative; border-top:1px solid var(--line); min-height:60px; padding-top:12px}
+#legend {display:flex; flex:1; align-items:center; flex-wrap:wrap; gap:6px 18px; color:#c1d4df; font-size:12px}
+#legend strong {color:var(--text); font-size:14px; font-weight:500}
+.key {display:inline-flex; align-items:center; gap:5px}
+.key i,.scope i {height:9px; width:9px; display:inline-block; border-radius:50%; background:var(--gold); flex:none}
+#legend .storm {width:14px; height:14px; border:1px dashed var(--text); background:none}
+.scale {flex:1; max-width:350px; min-width:140px}
+.scale span {display:flex; justify-content:space-between; margin-top:3px}
+.scale div {height:7px; border-radius:3px}
+#settingsButton {font-size:13px}
+#settings {position:absolute; bottom:100%; right:0; background:#0e1b28; border:1px solid #354a5b; box-shadow:0 12px 35px #02070d88; border-radius:12px; width:min(320px,100%); padding:14px 18px; z-index:3}
+#settings h3 {margin-bottom:10px}
+h3 button,h2 button,#dismiss {background:none; padding:5px; border:none; color:var(--sub)}
+#switches {display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px}
+#switches label {display:flex; align-items:center; gap:8px; cursor:pointer}
+#switches label:has(:disabled) {color:var(--sub); cursor:default}
+input:disabled {cursor:default}
+#amount {float:right; color:var(--mint)}
+#opacity {width:100%; display:block; padding:6px 0}
+aside {background:#0c1621f7; border-left:1px solid var(--line); padding:22px; overflow-y:auto; scrollbar-width:thin; scrollbar-color:#344757 transparent}
+#search {display:flex; gap:8px}
+#search label {flex:1; min-width:0; display:flex; align-items:center; position:relative}
+#search label svg {position:absolute; left:11px; color:var(--sub)}
+#number {width:100%; padding-left:36px; font-size:13px; height:40px}
+#search button {padding:7px 12px; color:var(--mint)}
+#searchError {font-size:13px; margin:8px 0}
+.probeTitle {display:flex; align-items:center; justify-content:space-between; margin:24px 0 5px}
+#copyView {font-size:12px; color:var(--mint); background:none; border:none; padding:6px 0 6px 8px}
+#copyView svg {width:15px}
+#probe .intro {color:#b6c7d1; margin-top:8px; font-size:13px}
+.metrics {display:grid; grid-template-columns:1fr 1fr; gap:15px 9px; margin:19px 0}
+.metrics dt {font-size:12px; margin-bottom:3px}
+.metrics dd {font-size:21px; line-height:1.25; color:#f0f7fb; font-weight:500}
+.metrics span {color:var(--sub); font-size:12px; margin-left:4px}
+.pill {color:var(--mint); display:flex; gap:7px; align-items:center; font-size:12px}
+.pill::before {content:""; border-radius:50%; width:6px; height:6px; background:currentColor}
+.lines {display:grid; grid-template-columns:auto 1fr; gap:8px; margin:13px 0; font-size:13px}
+.lines dd {text-align:right; overflow-wrap:anywhere}
+.lines dt {max-width:145px}
+details {border-top:1px solid var(--line); padding:12px 0}
+details:last-of-type {border-bottom:1px solid var(--line)}
+summary {color:#dfeaf0; font-weight:500}
+summary::marker {color:#7698a9; font-size:12px}
+summary:hover {color:var(--mint)}
+.jump {display:flex; gap:8px; margin:12px 0}
+.jump button {font-size:13px; padding:5px 12px}
+.scope {display:flex; align-items:center; gap:9px; margin:6px 0 10px; font-size:12px; color:var(--gold)}
+.scope i {height:6px; width:6px}
+#source {padding:14px 0}
+#source h3 {font-size:13px; color:var(--mint); margin-bottom:6px}
+#source p,#source small {margin-top:6px; font-size:12px; overflow-wrap:anywhere}
+#probe .readout {color:var(--gold); font-weight:500; margin-top:9px}
+#start {margin:auto; width:min(460px,94vw); text-align:center; position:relative}
+.welcome {padding:38px 32px; border-radius:19px; background:#0e1c2bd6; border:1px solid #314b5a; box-shadow:0 0 150px #2284b21a}
+.welcome>svg {color:var(--mint); width:68px; height:68px; stroke-width:.75}
+.welcome h2 {display:block; margin:14px 0; font-size:26px}
+.welcome p {margin-bottom:25px}
+dialog {width:min(435px,95vw); background:#101e2b; padding:24px; border:1px solid #385263; color:var(--text); border-radius:14px; max-height:88dvh; overflow-wrap:anywhere}
+dialog::backdrop {background:#010811b5; backdrop-filter:blur(6px)}
+dialog p {margin:14px 0; font-size:13px}
+#generate {text-align:left}
+#generate label {display:block; margin-bottom:9px}
+#generate div {display:flex; gap:12px}
+#seed {flex:1; font-size:17px}
+#hint {margin-top:8px}
+#link {width:100%}
+#report {width:min(590px,95vw)}
+#report h3 {margin:18px 0 10px}
+#reportBody article {border-top:1px solid var(--line); padding:12px 0}
+#reportBody article button {padding:4px 12px; float:right; font-size:13px}
+#reportBody article small {margin-top:6px}
+#reportBody code {font-size:12px; color:var(--sub)}
+.passed {color:var(--mint)}
+.warning {color:var(--gold)}
+#toast {position:fixed; left:50%; transform:translateX(-50%); bottom:30px; background:#183237; border:1px solid #77d2bf; padding:10px 16px; border-radius:10px; width:max-content; max-width:90vw; z-index:5; text-align:center; pointer-events:none}
+@media (min-width:901px) {
+  body {height:100dvh; min-height:575px}
+  main {min-height:0}
+  .chart {min-height:0}
+  #spin {flex-direction:column; gap:4px}
+  #spin span {display:inline; font-size:11px}
+}
+@media (max-width:1100px) {
+  .shortcuts button {padding:7px 10px}
+  aside {padding:16px}
+  .chart {padding:12px}
+  .viewport {margin:0 -12px}
+  #viewHud {left:12px; bottom:10px}
+  .controls {right:12px; bottom:10px}
+}
+@media (max-width:900px) {
+  header {padding:11px 14px; gap:12px}
+  main {display:block}
+  .chart {height:clamp(440px,66dvh,900px)}
+  aside {border-left:none; border-top:1px solid var(--line)}
+  .metrics {grid-template-columns:repeat(4,1fr)}
+  .probeTitle {margin-top:15px}
+  #viewHud {font-size:11px}
+  .actions span {display:none}
+}
+@media (max-width:650px) {
+  header {flex-wrap:wrap; gap:8px; padding:10px 12px}
+  h1 {font-size:16px; letter-spacing:.02em; gap:6px}
+  .brand {width:27px; height:27px}
+  .actions {gap:6px}
+  .actions button {font-size:12px; padding:7px 9px}
+  .actions svg {width:15px; margin-right:3px}
+  #versions {order:3; flex:1 0 100%}
+  #version {width:100%; min-height:32px; padding:4px 9px}
+  .chart {height:clamp(383px,min(62dvh,125vw),670px); padding:10px}
+  .viewport {margin:0 -10px}
+  .shortcuts {flex:1}
+  .shortcuts button {flex:1; font-size:12px; padding:6px 3px}
+  nav {gap:5px}
+  .picker {height:37px; padding:6px 7px; font-size:12px; gap:3px}
+  .picker svg {display:none}
+  #layerName {max-width:22vw; overflow:hidden; text-overflow:ellipsis}
+  .controls {bottom:6px; right:8px; padding:2px}
+  .controls button {padding:7px}
+  .controls svg {height:16px; width:16px}
+  #viewHud {bottom:4px; left:5px; gap:3px}
+  #viewPos {display:none}
+  #settingsButton {padding:9px; margin-left:auto}
+  #settingsButton span {display:none}
+  #legend {font-size:11px; gap:3px 9px}
+  #legend strong {font-size:12px}
+  footer {padding-top:7px; min-height:46px; gap:8px}
+  .metrics {grid-template-columns:repeat(2,1fr)}
+  .metrics dd {font-size:19px}
+  .welcome {padding:25px 20px}
+  aside {padding:14px}
+  dialog {padding:18px}
+}
+@media (max-width:375px) {
+  .actions button svg {display:none}
+  .chart {padding:7px 6px}
+  .viewport {margin:0 -6px}
+  .shortcuts button {padding:6px 2px}
+  .picker {padding:6px 4px}
+  #legend strong {display:none}
+  #probe .lines {gap:6px}
+}

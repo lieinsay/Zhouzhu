@@ -12,6 +12,7 @@
 //   zhouzhu_gen lods  --config <config.tsv> --seed N --nodes a,b,c --lod-dir <粗版目录>
 //   zhouzhu_gen world --config <config.tsv> --seed N --world <世界目录> [--calendar-day <出生群的历日>]
 //   zhouzhu_gen planet --config <config.tsv> --seed N --out <目录>   （只写 planet.bin / lods.bin / weather.bin，同新建世界时的行星包）
+//   planet 加 --atlas 1 只写自然世界操作台的 planet.bin，逐阶段输出进度，种子与 ZZPL 头一致为 uint32。
 //   zhouzhu_gen near-lods --config <config.tsv> --seed N --lods <lods.bin> --near N [--near-res 500] [--near-radius 600] [--out <lods.bin>]
 //     （换行星包里「开局周围那一圈」的细一档粗版（D11）：留下每群的第一条（全行星那一档），丢掉后面的（旧的一圈），
 //       再给 --near 那一群 --near-radius km 内（群心之间的大圆距离）的每一群生成 --near-res 米一档、按节点排在后面——
@@ -260,6 +261,36 @@ int main(int argc, char **argv) {
     }
     const uint64_t seed = uint64_t(parsed_seed);
     const double t0 = now_s();
+    if (a.count("--atlas")) {
+        if (cmd != "planet" || a["--atlas"] != "1" || a["--out"].empty() || seed > UINT32_MAX) return usage();
+        // 和 planet::run 同一组纯计算。单次导出无需创建游戏缓存或准备单岛视图。
+        auto stage = [t0](int index) {
+            std::printf("atlas %d %.3f\n", index, now_s() - t0);
+            std::fflush(stdout);
+        };
+        try {
+            namespace pl = skyisle::planet;
+            pl::World w;
+            stage(1);
+            w.planet = pl::stage1(cfg.planet);
+            stage(2);
+            w.winds = pl::stage2(cfg.planet, w.planet);
+            stage(3);
+            w.islands = pl::stage3(cfg.planet, seed, w.planet, w.winds);
+            stage(4);
+            w.climate = pl::stage4(cfg.planet, seed, w.planet, w.winds, w.islands);
+            stage(5);
+            const std::string source = "seed" + std::to_string(seed) + " " + gen_core::generator_commit();
+            if (!gen_core::write_file(a["--out"] + "/planet.bin", gen_export::planet_bin(w, seed, source, &cfg.planet), error)) {
+                std::fprintf(stderr, "%s\n", error.c_str());
+                return 1;
+            }
+            return 0;
+        } catch (const std::exception &e) {
+            std::fprintf(stderr, "%s\n", e.what());
+            return 1;
+        }
+    }
     double calendar_day = 0.0;
     if ((cmd == "group" || cmd == "world") && a.count("--calendar-day")) {
         const std::string &value = a["--calendar-day"];

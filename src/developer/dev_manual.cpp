@@ -1,3 +1,5 @@
+// 自然世界生成器：构建 zhouzhu_gen_cli 后运行 node tools/nature/server.mjs，打开 http://127.0.0.1:4195/。
+// 填种子后点击「生成行星」，切换板块、降水和风带，输入岛群编号定位。关闭、复核和未覆盖项见 tools/nature/README.md。
 // 独立液态水调试台：构建 zhouzhu_water_lab_worker 后，python tools/lab/lab.py serve，打开 http://127.0.0.1:4193/。
 // python tools/lab/lab.py new 6070-43 compare 从相同开局比较连续轨与 ZHWS 恢复轨。操作、退出码见 docs/design/P3-LAB-20261224.md。
 // 独立开发者工具「舟渚·内容工坊」：见 docs/CONTENT-STUDIO.md。

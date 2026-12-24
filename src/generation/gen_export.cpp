@@ -1554,7 +1554,7 @@ void put_name(std::string &r_out, const std::string &p_name) {
 
 } // namespace
 
-std::string planet_bin(const skyisle::planet::World &w, uint64_t p_seed, const std::string &p_source) {
+std::string planet_bin(const skyisle::planet::World &w, uint64_t p_seed, const std::string &p_source, const skyisle::Config *p_atlas) {
     const skyisle::planet::Islands &I = w.islands;
     const skyisle::planet::Climate &C = w.climate;
     const size_t N = I.n();
@@ -1566,37 +1566,50 @@ std::string planet_bin(const skyisle::planet::World &w, uint64_t p_seed, const s
     cols.push_back(f32_column("s03.height_m", I.height));
     cols.push_back(f32_column("s03.territory_km2", I.territory));
     cols.push_back(f32_column("s03.land_frac", I.land_frac));
-    cols.push_back(f32_column("s03.arable_frac", I.arable_frac));
+    if (!p_atlas) cols.push_back(f32_column("s03.arable_frac", I.arable_frac));
     cols.push_back(f32_column("s03.main_frac", I.main_frac));
     cols.push_back(f32_column("s03.main_area_km2", I.main_area));
     cols.push_back(f32_column("s03.wall_m", I.wall));
     cols.push_back(f32_column("s03.age", I.age));
     cols.push_back(int_column("s03.plate", I.plate));
-    cols.push_back(int_column("s03.cls", I.cls));
+    if (!p_atlas) cols.push_back(int_column("s03.cls", I.cls));
     cols.push_back(bool_column("s03.layered", I.layered));
     cols.push_back(f32_column("s03.density_at", I.density_at));
-    cols.push_back(f32_column("s03.mean_nn_days", I.mean_nn));
+    if (!p_atlas) cols.push_back(f32_column("s03.mean_nn_days", I.mean_nn));
     // s04 climate_islands.npz
     cols.push_back(f32_column("s04.precip", C.i_precip));
     cols.push_back(f32_column("s04.temp", C.i_temp));
     cols.push_back(f32_column("s04.storm", C.i_storm));
     cols.push_back(f32_column("s04.stability", C.i_stability));
-    cols.push_back(f32_column("s04.window", C.i_window));
-    cols.push_back(f32_column("s04.catch", C.i_catch));
-    cols.push_back(bool_column("s04.has_river", C.i_has_river));
-    cols.push_back(f32_column("s04.river_size", C.i_river_size));
+    if (!p_atlas) {
+        cols.push_back(f32_column("s04.window", C.i_window));
+        cols.push_back(f32_column("s04.catch", C.i_catch));
+        cols.push_back(bool_column("s04.has_river", C.i_has_river));
+        cols.push_back(f32_column("s04.river_size", C.i_river_size));
+    }
     cols.push_back(f32_column("s04.temp_sea", C.i_temp_sea));
     cols.push_back(f32_column("s04.season_range_sea", C.i_season_range_sea));
     cols.push_back(f32_column("s04.season_range", C.i_season_range));
     cols.push_back(f32_column("s04.temp_winter", C.i_temp_winter));
     cols.push_back(f32_column("s04.temp_summer", C.i_temp_summer));
-    // 粗版量的（新建世界时还没有粗版）
-    const std::vector<double> nan(N, std::numeric_limits<double>::quiet_NaN());
-    cols.push_back(f32_column("lod.peak_m", nan));
-    cols.push_back(f32_column("lod.rim_m", nan));
-    cols.push_back(f32_column("lod.violation_km", nan));
-    cols.push_back(bool_column("lod.constrained", std::vector<uint8_t>(N, 0)));
-    cols.push_back(f32_column("lod.extent_km", nan));
+    auto season = [&](const std::vector<double> &v, size_t n, int s) {
+        if (v.size() != size_t(C.n_seasons) * n) throw std::runtime_error("行星包：季节场长度不对");
+        return std::vector<double>(v.begin() + s * n, v.begin() + (s + 1) * n);
+    };
+    if (p_atlas) {
+        cols.push_back(f32_column("s04.precip_mm", C.i_precip_mm));
+        for (int s = 0; s < C.n_seasons; ++s) {
+            cols.push_back(f32_column("s04.share" + std::to_string(s), season(C.i_precip_share, N, s)));
+        }
+    } else {
+        // 粗版量的（新建世界时还没有粗版）
+        const std::vector<double> nan(N, std::numeric_limits<double>::quiet_NaN());
+        cols.push_back(f32_column("lod.peak_m", nan));
+        cols.push_back(f32_column("lod.rim_m", nan));
+        cols.push_back(f32_column("lod.violation_km", nan));
+        cols.push_back(bool_column("lod.constrained", std::vector<uint8_t>(N, 0)));
+        cols.push_back(f32_column("lod.extent_km", nan));
+    }
     for (const Column &c : cols) {
         if (c.bytes.size() != N * (c.type == 0 || c.type == 1 ? 4 : (c.type == 2 ? 2 : 1))) {
             throw std::runtime_error("行星包：列 " + c.name + " 的长度不对");
@@ -1626,7 +1639,7 @@ std::string planet_bin(const skyisle::planet::World &w, uint64_t p_seed, const s
     grids.push_back(geo(ca, f32_column("s04.climate_grid.storm", C.storm)));
     grids.push_back(geo(ca, f32_column("s04.climate_grid.storm_no_g", C.storm_no_g)));
     grids.push_back(geo(ca, f32_column("s04.climate_grid.stability", C.stability)));
-    grids.push_back(geo(ca, f32_column("s04.climate_grid.window", C.window)));
+    if (!p_atlas) grids.push_back(geo(ca, f32_column("s04.climate_grid.window", C.window)));
     grids.push_back(geo(ca, f32_column("s04.climate_grid.q", C.q)));
     grids.push_back(geo(ca, f32_column("s04.climate_grid.uplift", C.uplift)));
     grids.push_back(geo(ca, f32_column("s04.climate_grid.conv", C.conv)));
@@ -1646,6 +1659,13 @@ std::string planet_bin(const skyisle::planet::World &w, uint64_t p_seed, const s
     // 带界 edges / dphi [8, nlon]：行是第几条带界（lats 缺省按 np.arange(−89.5, 90, 1)，形状对不上走「按经度」那一支）
     grids.push_back(Grid{ f32_column("s04.band_local.edges", C.edges), 8, ca.nlon, 0.0, ca.lons[0], 1.0, ca.lons[1] - ca.lons[0] });
     grids.push_back(Grid{ f32_column("s04.band_local.dphi", C.dphi), 8, ca.nlon, 0.0, ca.lons[0], 1.0, ca.lons[1] - ca.lons[0] });
+    if (p_atlas) {
+        grids.push_back(geo(pa, f32_column("s03.density", I.density)));
+        grids.push_back(geo(ca, f32_column("s04.climate_grid.lift", C.lift)));
+        for (int s = 0; s < C.n_seasons; ++s) {
+            grids.push_back(geo(ca, f32_column("s04.climate_grid.share" + std::to_string(s), season(C.precip_share, ca.size(), s))));
+        }
+    }
 
     // 头文本
     const skyisle::planet::Planet &pl = w.planet;
@@ -1663,6 +1683,15 @@ std::string planet_bin(const skyisle::planet::World &w, uint64_t p_seed, const s
         "g_storm " + pyfmt::repr(w.winds.g.lat) + " " + pyfmt::repr(w.winds.g.lon) + " " + pyfmt::repr(w.winds.g.radius_deg),
         "source " + p_source,
     };
+    if (p_atlas) {
+        head.push_back("atlas 1");
+        head.push_back("precip_mm_ref " + pyfmt::repr(skyisle::planet::precip_mm(1.0, *p_atlas)));
+        head.push_back("moisture_res_deg " + pyfmt::repr(p_atlas->get("s04.climate.moisture_res_deg")));
+        head.push_back("insolation_rel " + pyfmt::repr(pl.insolation_rel));
+        std::string shifts = "season_shift";
+        for (double value : C.season_shift) shifts += " " + pyfmt::repr(value);
+        head.push_back(shifts);
+    }
     if (pl.vert.present) {
         const auto &v = pl.vert;
         head.push_back("vertical " + pyfmt::repr(v.sea_level_m) + " " + pyfmt::repr(v.cloud_base_m) + " " + pyfmt::repr(v.cloud_top_m) + " " +

@@ -80,7 +80,9 @@ WeatherEntry weather_entry(int64_t p_node, const skyisle::island::Group &p_group
 std::string weather_bin(const std::vector<WeatherEntry> &p_entries, const std::array<double, 3> &p_precip_formula, const std::string &p_source);
 
 // ---------------------------------------------------------------- 行星包 planet.bin（纯自然列，不再写入旧政治社会 s09.*）
-std::string planet_bin(const skyisle::planet::World &p_world, uint64_t p_seed, const std::string &p_source);
+// 操作台显式传入本次的行星配置，取扩展自然字段；默认仍按原顺序输出游戏列。
+std::string planet_bin(const skyisle::planet::World &p_world, uint64_t p_seed, const std::string &p_source,
+        const skyisle::Config *p_atlas = nullptr);
 
 // ---------------------------------------------------------------- 小件（单测用）
 // 按生成器的汇流面积反推 D8 流向（export_skyisle.flow_directions_from_acc）：返回流向码

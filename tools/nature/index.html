@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>自然世界生成器 · 州渚</title>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.mjs"></script>
+</head>
+<body>
+  <svg class="sprites" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="add" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 8"/></symbol>
+    <symbol id="rotate" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="7" ry="9"/><path d="M4 10c-7 4 2 6 8 6s15-2 8-6m-9 3 3 3-3 3"/></symbol>
+    <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2"/><circle cx="16" cy="17" r="2"/></symbol>
+    <symbol id="notes" viewBox="0 0 24 24"><path d="M8 4H4v17h16V4h-4M8 3h8v4H8zM8 12h8m-8 4h5"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V3H4v12h1"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4.2" ry="9"/><path d="M3 12h18"/></symbol>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  </svg>
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <header>
+    <h1>
+      <svg viewBox="0 0 40 40" class="brand" aria-hidden="true">
+        <circle cx="20" cy="20" r="14"/><ellipse cx="20" cy="20" rx="20" ry="5.5" transform="rotate(-30 20 20)"/>
+        <path d="m8 24 8-9 4 4 4-7 7 8M16 31l7-4 4 1"/><circle cx="32" cy="7" r="2" fill="currentColor"/>
+      </svg>
+      <span>自然世界生成器</span>
+    </h1>
+    <label id="versions" hidden><select id="version" aria-label="切换已生成版本"></select></label>
+    <div class="actions">
+      <button id="records"><svg><use href="#notes"/></svg>任务<span>与验收</span></button>
+      <button class="primary" id="new" hidden><svg><use href="#add"/></svg>新建<span>行星</span></button>
+    </div>
+  </header>
+  <div id="job" role="status" hidden>
+    <span id="stage"></span><progress id="progress" max="7"></progress><button id="retry" hidden>重试</button>
+    <button id="dismiss" hidden aria-label="收起错误"><svg><use href="#close"/></svg></button>
+  </div>
+  <main id="world" hidden>
+    <section class="chart">
+      <nav>
+        <div class="shortcuts" id="tabs" aria-label="常用图层"></div>
+        <label class="picker"><svg><use href="#layers"/></svg><span id="layerName">全部图层</span><span>⌄</span>
+          <select aria-label="全部观测图层" id="layer"></select>
+        </label>
+      </nav>
+      <div class="viewport">
+        <canvas id="sphere" tabindex="0" aria-label="三维行星，拖动或方向键旋转，滚轮缩放，点击锁定探针"></canvas>
+        <div id="viewHud"><span id="viewPos"></span><span id="magnification"></span></div>
+        <div class="controls">
+          <button id="spin" aria-pressed="false" title="相机自转，只改变视角" aria-label="相机自转"><svg><use href="#rotate"/></svg><span>自转</span></button>
+          <button id="resetView" title="重置镜头" aria-label="重置镜头"><svg><use href="#reset"/></svg></button>
+          <button id="plus" title="放大" aria-label="放大"><svg><use href="#add"/></svg></button>
+          <button id="less" title="缩小" aria-label="缩小"><svg><use href="#minus"/></svg></button>
+          <button id="full" title="切换全屏" aria-label="切换全屏"><svg><use href="#expand"/></svg></button>
+        </div>
+        <div id="tip" hidden></div>
+      </div>
+      <footer>
+        <div id="legend"></div>
+        <button id="settingsButton" aria-label="显示设置" title="显示设置" aria-controls="settings"><svg><use href="#sliders"/></svg><span>显示</span></button>
+        <section id="settings" hidden>
+          <h3>显示设置<button id="closeSettings" aria-label="关闭显示设置"><svg><use href="#close"/></svg></button></h3>
+          <div id="switches"></div>
+          <label>图层不透明度 <output id="amount"></output><input id="opacity" type="range" min="0" max="100"></label>
+          <small id="settingNote"></small>
+        </section>
+      </footer>
+    </section>
+    <aside>
+      <form id="search">
+        <label><svg><use href="#target"/></svg><input id="number" aria-label="岛群编号" inputmode="numeric" autocomplete="off" maxlength="10"></label>
+        <button type="submit">定位<svg><use href="#arrow"/></svg></button>
+      </form>
+      <div id="searchError" role="alert" hidden></div>
+      <div class="probeTitle">
+        <h2 id="title"></h2>
+        <button id="copyView" title="复制版本、图层与镜头链接"><svg><use href="#copy"/></svg>复制定位</button>
+      </div>
+      <div class="scope"><i></i>岛群仅用标记表示，详细岛体未生成</div>
+      <div id="probe"></div>
+      <div id="source"></div>
+    </aside>
+  </main>
+  <section id="start" hidden>
+    <div class="welcome">
+      <svg><use href="#globe"/></svg>
+      <h2>从一颗种子开始</h2>
+      <p>查看浮石板块、岛群分布与全球气候。<br>每次生成都会在本机保存一个独立版本。</p>
+      <div id="first"></div>
+    </div>
+  </section>
+  <dialog id="create">
+    <h2>新建行星<button data-close aria-label="关闭"><svg><use href="#close"/></svg></button></h2>
+    <p>仅生成静态初始数据。修改草稿不会改变当前版本。</p>
+    <div id="draft">
+      <form id="generate">
+        <label for="seed">行星种子</label>
+        <div><input id="seed" value="42" inputmode="numeric" autocomplete="off" required>
+        <button class="primary" id="run" type="submit">生成行星<svg><use href="#arrow"/></svg></button></div>
+        <small id="hint">0 至 4294967295 的整数</small>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="report">
+    <h2>任务与验收<button data-close aria-label="关闭"><svg><use href="#close"/></svg></button></h2>
+    <section id="reportBody"></section>
+  </dialog>
+  <dialog id="share">
+    <h2>定位链接<button data-close aria-label="关闭"><svg><use href="#close"/></svg></button></h2>
+    <p>浏览器未授权剪贴板，请复制下方链接。</p>
+    <input id="link" readonly aria-label="定位链接">
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

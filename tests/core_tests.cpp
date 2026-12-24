@@ -7799,6 +7799,8 @@ void test_dev_manual() {
     // 独立内容工坊的说明只放在源码注释；不增加游戏内菜单或输入动作。
     std::ifstream manual_source(std::string(ZHOUZHU_SOURCE_DIR) + "/src/developer/dev_manual.cpp", std::ios::binary);
     const std::string manual_text((std::istreambuf_iterator<char>(manual_source)), std::istreambuf_iterator<char>());
+    check(manual_text.find("node tools/nature/server.mjs") != std::string::npos &&
+          manual_text.find("tools/nature/README.md") != std::string::npos, "手册提供自然世界生成器与行星复核入口");
     check(manual_text.find("res://terrain_review/terrain_sample.tscn")!=std::string::npos &&
           manual_text.find("Alt+4 到反馈截图原位")!=std::string::npos &&
           manual_text.find("tools/terrain-sample/README.md")!=std::string::npos,

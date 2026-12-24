@@ -897,7 +897,8 @@ bool write_file(const std::string &p_path, const std::string &p_data, std::strin
     }
     fs::rename(tmp, path, ec); // 目标已有就换掉
     if (ec) {
-        r_error = "改不了名 " + tmp.u8string() + "：" + ec.message();
+        // MSVC 的系统错误文本使用本机窄字符编码，不能直接拼进 UTF-8 的工具日志。
+        r_error = "改不了名 " + tmp.u8string() + " → " + path.u8string() + "：" + fs::path(ec.message()).u8string();
         return false;
     }
     return true;
