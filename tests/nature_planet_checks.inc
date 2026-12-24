@@ -1,3 +1,5 @@
+#include "generator/src/island/formation_support.hpp"
+
 void test_natural_planet() {
     namespace pl = skyisle::planet;
     std::printf("[natural_planet]\n");
@@ -6,6 +8,23 @@ void test_natural_planet() {
     const auto defaults = read_bytes(std::string(ZHOUZHU_SOURCE_DIR) + "/tools/nature/defaults.tsv");
     check(parse_gen_config(defaults, cfg, error) && pl::natural_v2(cfg.planet), "独立行星默认配置 " + error);
     auto &c = cfg.planet;
+    {
+        // 横纵方向均偏载，承载点与质量分布不同，验合力和两个力矩。
+        skyisle::island::detail::Bearing f;
+        for(int x=-2;x<=2;++x)for(int y=-1;y<=1;++y)
+            f.add(x,y,1.+.12*x,40.+4.*x-6.*y);
+        check(f.solve(),"离床承载解存在");
+        double sum=0,mx=0,my=0;
+        for(int x=-2;x<=2;++x)for(int y=-1;y<=1;++y) {
+            const double reaction=f.demand(x,y)*(1.+.12*x);
+            sum+=reaction;mx+=x*reaction;my+=y*reaction;
+        }
+        check(std::abs(sum-f.load)<1e-9 && std::abs(mx-f.mx)<1e-9 && std::abs(my-f.my)<1e-9,
+              "离床竖向合力和双轴力矩平衡");
+        skyisle::island::detail::Bearing line;
+        line.add(-1,0,1,10);line.add(1,0,1,20);
+        check(!line.solve(),"单行支承退回逐柱受力");
+    }
     auto w = pl::run(c, 42);
     const auto &i = w.islands;
     const auto &cl = w.climate;
@@ -22,6 +41,20 @@ void test_natural_planet() {
     }
     check(ok, "逐群核对自然间距分档与年降水体积量纲");
     const auto original = gen_export::planet_bin(w, 42, "test", &c);
+    auto prior=c;
+    prior.num.erase("s03.islands.source_competition");
+    const auto old=pl::stage3(prior,42,w.planet,w.winds);
+    const auto close_count=[](const auto& v) {
+        return std::count_if(v.nearest_km.begin(),v.nearest_km.end(),[](double d){return d<25.;});
+    };
+    const auto belt=[](const auto& v) {
+        return std::count_if(v.lat.begin(),v.lat.end(),[](double lat){return std::abs(lat)>=29. && std::abs(lat)<44.;});
+    };
+    double land=0.;
+    for(double area:i.area)land+=area;
+    check(i.n()==old.n() && close_count(i)<close_count(old) && std::abs(belt(i)-belt(old))<80 &&
+          std::abs(land-c.get("shared.scale.total_land_km2"))<.1,
+          "局部竞争减少近邻拥挤并保留原岛带与陆地总量");
     for (auto key : {"shared.ships.small_days", "shared.ships.big_days", "shared.ships.bridge_days",
               "shared.day_range_km", "skeleton.d_lon_west", "skeleton.d_lon_east", "skeleton.detour_arc_boost",
               "s03.islands.expedition_pairs", "shared.scale.arable_frac_mean", "s04.climate.river_capacity_bonus"})

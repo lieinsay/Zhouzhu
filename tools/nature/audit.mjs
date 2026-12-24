@@ -69,6 +69,35 @@ function project(shape,anchor,frame,radius) {
   });
 }
 
+// 只在打开报告时度量。群心可能在岛群外，间隙必须从同一切平面上的两组折线量取。
+export function shorelineGap(a,b,planet) {
+  const g=planet.groups,r=planet.head.radius_km[0]*1000-planet.head.vertical[0];
+  const pos=i=>({lat:g.lat[i],lon:g.lon[i]});
+  const frame=basis(pos(Math.min(a.node,b.node)));
+  const left=project(a,pos(a.node),frame,r),right=project(b,pos(b.node),frame,r);
+  let best=Infinity,first,second;
+  const test=(from,to)=>{
+    for(const [p] of from.edges) {
+      const dx=Math.max(0,to.x0-p[0],p[0]-to.x1),dy=Math.max(0,to.y0-p[1],p[1]-to.y1);
+      if(dx*dx+dy*dy>=best)continue;
+      for(const [u,v] of to.edges) {
+        const x=p[0]-u[0],y=p[1]-u[1],s=v[0]-u[0],t=v[1]-u[1],n=s*s+t*t;
+        const k=n?Math.max(0,Math.min(1,(s*x+t*y)/n)):0;
+        best=Math.min(best,(x-s*k)**2+(y-t*k)**2);
+      }
+    }
+  };
+  for(const u of left)for(const v of right) {
+    const dx=Math.max(0,u.x0-v.x1,v.x0-u.x1),dy=Math.max(0,u.y0-v.y1,v.y0-u.y1);
+    if(dx*dx+dy*dy>=best)continue;
+    const prev=best;
+    if(crossing(u,v))best=0;
+    else {test(u,v);test(v,u);}
+    if(best<prev){first=u.id;second=v.id;}
+  }
+  return {node:b.node,first,second,meters:Math.sqrt(best)};
+}
+
 export function inspectCoast(shape,planet,job,record,others=[],load) {
   const {node}=shape,g=planet.groups;
   if(shape.id!==job.id || node!==record.node || shape.overview!==record.overview || shape.islands.length!==record.count)

@@ -20,7 +20,7 @@ island	num	layout.surface_hi	1.0
 island	num	layout.layered_spread_m	400.0
 island	num	layout.age_jitter	0.08
 island	num	territory.enabled	1.0
-island	num	territory.gap_km	3.0
+island	num	territory.gap_km	6.0
 island	num	territory.reach	3.0
 island	num	territory.reach_km	40.0
 island	num	territory.turns	8.0
@@ -489,4 +489,7 @@ island	num	local.facet_flow	1.0
 island	num	surface.alluvial_banks	1
 island	num	surface.subsurface_network	1
 island	num	surface.sculpted_rim	1
+island	num	formation.net_lift	1.25
+island	num	formation.weathering	0.3
+island	num	formation.lift_scale_m	450.0
 engine	num	threads	4

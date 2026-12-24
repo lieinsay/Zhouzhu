@@ -15,6 +15,7 @@
 #include "skyisle/island/structural_basins.hpp"
 #include "skyisle/island/territory.hpp"
 #include "layout_footprint.hpp"
+#include "formation_support.hpp"
 
 namespace skyisle::island {
 
@@ -383,6 +384,7 @@ Group build_terrain(const NodeInputs& inp, const PlanetView& pv, const Config& c
     Grid<int16_t> island_id(H, W, -1);
     const double t_paste = now_s();
     std::vector<Sculpt> sc(n);
+    std::vector<double> settling(n,0.);
     std::vector<double> keels(n);
     const double ksf = c.get("terrain.keel_surface_frac"), cmin = c.get("terrain.cliff_min_m");
     for (int k = 0; k < n; ++k) keels[k] = std::min(keel, ksf * surfs[k]);
@@ -409,6 +411,7 @@ Group build_terrain(const NodeInputs& inp, const PlanetView& pv, const Config& c
         env.regional_fold=regional_fold && !inherited_fold;
         sc[k] = sculpt_island(rt, ss.shapes[k], ages[k], sizes[k], res_km, surfs[k], reliefs[k], keels[k] + cmin, k == 0, c,
                               specs[k].on ? &specs[k] : nullptr, &env);
+        if(float_on)settling[k]=detail::support_raft(ss.shapes[k],sc[k],keels[k],ages[k],res_km*1000.,c);
     });
     g.rims.assign(n, 0.0);
     g.islands.resize(n);
@@ -423,6 +426,12 @@ Group build_terrain(const NodeInputs& inp, const PlanetView& pv, const Config& c
             // 往下的按岸缘离下限的余量缩（余量 ≥ down_max_m 不缩）：低台面的群往下挪得少，岸缘不到下限、也不在下限上堆一摞
             if (fl < 0.0) fl *= std::min(1.0, std::max(0.0, (sc[k].rim - rim_floor) / down_max));
             fl = std::max(fl, rim_floor - sc[k].rim);              // 岸缘 + δ ≥ rim_floor_m（兜底）
+        }
+        if(settling[k]>0.) {
+            fl-=settling[k];
+            if(sc[k].rim+fl<rim_floor)throw std::runtime_error("岛 "+std::to_string(k)+" 在最低浮高仍超出浮石承载");
+        }
+        if(fl!=0.) {
             for (double& v : sc[k].h.v) v += fl;                    // 掩膜外是 NaN，加了还是 NaN
             for (double& v : sc[k].top.v) v += fl;
             for (double& v : sc[k].skel.v) v += fl;

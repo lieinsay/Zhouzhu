@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import {setTimeout as sleep} from "node:timers/promises";
-import {inspectCoast} from "./audit.mjs";
+import {inspectCoast,shorelineGap} from "./audit.mjs";
 import {Workspace,repo} from "./workspace.mjs";
 import {Groups} from "./groups.mjs";
 import {listCases} from "./cases.mjs";
@@ -17,6 +17,8 @@ const check=(shape,neighbor)=>inspectCoast(shape,planet,job,record,neighbor?[{no
 const box=square(0,150);
 assert.equal(check(box).summary.medianM,70);
 assert.equal(check(box,square(1,50)).issues.length,0);
+assert.ok(Math.abs(shorelineGap(box,square(1,50),planet).meters-22.39)<.02);
+assert.equal(shorelineGap(box,square(1,145),planet).meters,0);
 assert.equal(check(box,square(1,145)).issues[0].neighbor,1);
 assert.equal(check(square(0,400),square(1,10)).issues[0].neighbor,1);
 assert.equal(check(square(0,10)).issues[0].island,0);
@@ -87,6 +89,9 @@ if(process.argv.includes("--batch")||process.argv.includes("--limits")||process.
       for(const node of nodes)groups.manage(id,{action:"review",start:node,count:1});
       await verify(id,nodes);
       assert.ok(groups.report(groups.information(id,nodes.at(-1))).pairs.includes(nodes.at(-2)));
+      const near=groups.details(groups.information(id,nodes.at(-2)));
+      assert.ok(near.gaps.some(p=>p.node===nodes.at(-1)&&p.meters>=6000));
+      if(seed===7)assert.ok(near.islands[14].medianM<near.islands[14].spanM);
       if(seed===42) {
         const info=groups.information(id,3680);
         const {key}=groups.manage(id,{action:"case",node:3680});
@@ -107,7 +112,7 @@ if(process.argv.includes("--batch")||process.argv.includes("--limits")||process.
     const id=await start({seed:42,tilt:27.5,regions:[{kind:"exclude",lat:32,lon:23,radius:8}]});
     groups.manage(id,{action:"review",start:7113,count:3});
     await verify(id,[7113,7114,7115]);
-    assert.equal(groups.report(groups.information(id,7114)).summary.count,74);
+    assert.equal(groups.report(groups.information(id,7114)).summary.count,76);
     for(const row of output.filter(r=>r.id===id))assert.ok(!row.issues.some(q=>q.reason.includes("无岛区")||q.neighbor!=null));
   }
   groups.close();

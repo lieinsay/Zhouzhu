@@ -110,8 +110,8 @@ export class Workspace {
     if(parent!==null && this.jobs.get(parent)?.status!=="ready") throw Error("来源版本不存在");
     if (this.active) throw new Error("已有生成任务，请等它结束");
     const id = randomUUID().replaceAll("-", "");
-    const job = {schema:2, id, seed:input.seed, input, full, parent, pinned:false,layoutRevision:2,
-      status:"running", started:Date.now(), log:[], rules:"planet ①–④ / atlas 2"};
+    const job = {schema:2, id, seed:input.seed, input, full, parent, pinned:false,layoutRevision:3,
+      status:"running", started:Date.now(), log:[], rules:"planet ①–④ / atlas 2 · 集聚与承载 3"};
     fs.mkdirSync(path.join(this.root, id));
     this.jobs.set(id, job);
     this.active = new AbortController();
@@ -236,11 +236,18 @@ export class Workspace {
     const job={schema,id,seed,binaryHash,configHash,started:Date.now(),imported:true,pinned:true,
       status:"ready",rules:"planet ①–④ / atlas "+schema,stage:"已导入",log:[],ms:0};
     if(schema===2) {
-      if(layoutRevision!==undefined && layoutRevision!==2)throw Error("不支持的岛群布局规则");
+      if(layoutRevision!==undefined && ![2,3].includes(layoutRevision))throw Error("不支持的岛群布局规则");
       job.layoutRevision=layoutRevision;
-      if(island!==undefined && island!==islandRules())throw Error("岛群配置与本机生成规则不匹配");
+      const rules=islandRules();
+      // 只认已发布的两份旧表，不向旧版本追加新规则。过渡版只启用了承载。
+      const previous=rules.replace("territory.gap_km\t6.0","territory.gap_km\t3.0");
+      const legacy=previous.replace(/^island\tnum\tformation\.[^\n]*\n/gm,"");
+      if(island!==undefined && island!==previous && island!==(layoutRevision===3?rules:legacy))
+        throw Error("岛群配置与本机生成规则不匹配");
       job.input=recipe(input);
-      const canonical=configText(fs.readFileSync(path.join(here,"defaults.tsv"),"utf8"),job.input);
+      let defaults=fs.readFileSync(path.join(here,"defaults.tsv"),"utf8");
+      if(layoutRevision!==3)defaults=defaults.replace(/^planet\tnum\ts03\.islands\.source_competition\t[^\n]*\n/m,"");
+      const canonical=configText(defaults,job.input);
       if(config!==canonical) throw Error("手工输入与配置快照不同，或不是本版默认表");
     }
     inspect(job,bytes);

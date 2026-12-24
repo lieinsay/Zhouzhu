@@ -6,7 +6,7 @@ import {createInterface} from "node:readline";
 import {here,repo} from "./workspace.mjs";
 import {atomicJSON,coastlines,freeze,outline,pruneViews} from "./atlas.mjs";
 import {checkTarget,readCase,saveCase} from "./cases.mjs";
-import {inspectCoast} from "./audit.mjs";
+import {inspectCoast,shorelineGap} from "./audit.mjs";
 import {readPlanet} from "./planet.mjs";
 import {distance} from "./recipe.mjs";
 
@@ -238,6 +238,18 @@ export class Groups {
       report.overview!==record.overview||hash(JSON.stringify(report))!==sha256)throw Error("验收报告与岛群不符");
     return report;
   }
+  details(info) {
+    const report=this.report(info);
+    if(!report)return null;
+    if(!this.index.has(info.id))this.catalog(info.id);
+    const candidates=new Set(report.pairs);
+    for(const row of this.index.get(info.id).values())
+      if(row.audit?.neighbors?.includes(info.node))candidates.add(row.node);
+    if(!candidates.size)return report;
+    const current=this.coast(info),planet=this.planet(info.job);
+    const gaps=Array.from(candidates,n=>shorelineGap(current,this.coast(this.information(info.id,n)),planet));
+    return {...report,gaps:gaps.sort((a,b)=>a.meters-b.meters)};
+  }
   inspect(info,record,shape) {
     if(!this.index.has(info.id))this.catalog(info.id);
     const report=inspectCoast(shape,this.planet(info.job),info.job,record,this.index.get(info.id).values(),
@@ -456,7 +468,7 @@ export class Groups {
     if(sample) {
       signatures=verifySample(this.p1);
     } else {
-      if(job.layoutRevision!==2 && job.input.regions.some(c=>c.kind==="exclude"))
+      if(![2,3].includes(job.layoutRevision) && job.input.regions.some(c=>c.kind==="exclude"))
         throw Error("此版沿用旧禁区布局，已展开群仍可查看，请按原参数新建后再生成");
       fs.writeFileSync(path.join(cwd,"planet.bin"),this.workspace.load(id));
       const original=read(path.join(this.workspace.root,id,"config.tsv"));
