@@ -49,6 +49,7 @@ SCHEMA = {
         "POST /api/worlds/{slug}/fork": "从指定历史提交派生独立实验副本（new_slug, name, rev）",
         "POST /api/checks/equivalence": "运行「第三年甲→乙→丙转运 + 第十年首访乙岛」三路径等价对拍",
         "POST /api/checks/faults": "运行 6 环节故障注入与断电恢复全套演练",
+        "POST /api/checks/module-persistence": "运行多模块原生二进制序列化、2PC 回滚、休眠欠账与版本迁移验收",
         "POST /api/checks/seed42": "只读校验正式发布包 game/planet/seed42 天然基线",
         "POST /api/checks/migrate-demo": "在隔离目录演示旧存档只读副本迁移并校验原档 SHA-256 不变",
     },
@@ -197,6 +198,11 @@ class WorldDataLab:
         rc, data = run_cli(["check-faults", "--work-dir", str(wdir)])
         return (200 if rc == 0 else 500), data
 
+    def check_module_persistence(self) -> tuple[int, dict]:
+        wdir = self.checks_dir / "module_persistence"
+        rc, data = run_cli(["check-module-persistence", "--work-dir", str(wdir)])
+        return (200 if rc == 0 else 500), data
+
     def check_seed42(self) -> tuple[int, dict]:
         rc, data = run_cli(["inspect-planet", "--planet-dir", str(SEED42_DIR)])
         return (200 if rc == 0 else 500), data
@@ -304,6 +310,9 @@ def make_handler(lab: WorldDataLab):
                 if self.path == "/api/checks/faults":
                     status, data = lab.check_faults()
                     return self.send_payload(data, status)
+                if self.path == "/api/checks/module-persistence":
+                    status, data = lab.check_module_persistence()
+                    return self.send_payload(data, status)
                 if self.path == "/api/checks/seed42":
                     status, data = lab.check_seed42()
                     return self.send_payload(data, status)
@@ -379,6 +388,7 @@ def main():
 
     sub.add_parser("check-equivalence", help="运行跨岛转运三路径等价对拍")
     sub.add_parser("check-faults", help="运行 6 环节故障注入与恢复测试")
+    sub.add_parser("check-module-persistence", help="运行多模块序列化、2PC 与版本迁移验收")
     sub.add_parser("check-seed42", help="只读检验 seed42 正式包基线")
 
     args = parser.parse_args()
@@ -404,6 +414,8 @@ def main():
         status, data = http_call(args.port, "POST", "/api/checks/equivalence", {})
     elif args.cmd == "check-faults":
         status, data = http_call(args.port, "POST", "/api/checks/faults", {})
+    elif args.cmd == "check-module-persistence":
+        status, data = http_call(args.port, "POST", "/api/checks/module-persistence", {})
     elif args.cmd == "check-seed42":
         status, data = http_call(args.port, "POST", "/api/checks/seed42", {})
     else:

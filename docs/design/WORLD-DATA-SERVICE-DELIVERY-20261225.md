@@ -52,7 +52,9 @@ python $lab check-seed42
 - [world_identity.h](../../src/world_data/world_identity.h)：三层身份（`GenesisId` / `WorldId` / `Revision`）、`NaturalBaselineSpec`、`WorldManifest`、`inspect_planet_package_baseline`（只读核验行星包）。
 - [storage_backend.h](../../src/world_data/storage_backend.h)：`IStorageBackend`、`LocalFsStorage`（Windows `MoveFileExW` 原子落盘与路径穿越防护）、`FaultInjector`、`RebuildableCache`（预算控制 / `pinned` 保护 / FIFO 淘汰 / 安全全清）。
 - [world_state.h](../../src/world_data/world_state.h)：微秒整数权威时间轴 `WorldTimeUs`、精确空间地址 `SpatialAddress`、逻辑/生成/表现分离的 `RegionClockState`、稳定实体与天然对象墓碑 `EntityRecord`、权威在途货物 `TransitShipment`、自动转发规则 `ForwardingRule` 与 `WorldSnapshotState::logical_canonical_digest()`。
-- [world_data_service.h](../../src/world_data/world_data_service.h)：`create_world`、`open_world`（绝不消费原档、损坏自动隔离并回溯最近完整提交）、`commit_transaction`、`advance_time_to`、`fork_experiment`、`verify_natural_source`、`run_cross_island_equivalence_check`、`run_fault_injection_suite`。
+- [world_data_service.h](../../src/world_data/world_data_service.h)：`create_world`、`open_world`（绝不消费原档、损坏自动隔离并回溯最近完整提交）、`commit_transaction`、`advance_time_to`、`fork_experiment`、`verify_natural_source`、`run_cross_island_equivalence_check`、`run_fault_injection_suite`、`run_module_persistence_check`。
+- [binary_codec.h](../../src/world_data/binary_codec.h)：通用纯 C++17 小端二进制编解码底座（0 ULP `f64`、防畸形 OOM 上限、原生含 `\0` 字节流、IEEE CRC32）。
+- [module_persistence.h](../../src/world_data/module_persistence.h)：面向全系统的通用模块持久化契约（`SaveScope`、`ModuleRecordMeta`、`SchemaMigrationRegistry`、`IModuleSaveParticipant`、`WorldSaveCoordinator`），接入指南与液态水 `.zzcw` 示例见 [通用模块持久化契约](MODULE-PERSISTENCE-CONTRACT-20261225.md)。
 - [legacy_importer.h](../../src/world_data/legacy_importer.h)：`import_legacy_world_copy`（旧存档只读副本迁移，核对源目录迁移前后 SHA-256 不变，显式标注缺失字段）。
 
 ---
@@ -61,11 +63,11 @@ python $lab check-seed42
 
 ### `zhouzhu_world_data_cli.exe`（stdout 单行 JSON，stderr 诊断）
 - 退出码：`0`=成功、`1`=运行/业务/校验失败、`2`=参数错误。
-- 子命令：`create`、`inspect`、`history`、`op`、`advance`、`fork`、`inspect-planet`、`verify-source`、`migrate-legacy`、`check-equivalence`、`check-faults`。
+- 子命令：`create`、`inspect`、`history`、`op`、`advance`、`fork`、`inspect-planet`、`verify-source`、`migrate-legacy`、`check-equivalence`、`check-faults`、`check-module-persistence`。
 
 ### 本机 HTTP API（`tools/world_data_lab/world_data_lab.py`）
 - 安全边界：仅绑定 `127.0.0.1`，校验 `Host` 与同源 `Origin`（跨源返回 403），严格白名单正则限制世界目录名，响应带 `Cache-Control: no-store`、`X-Content-Type-Options: nosniff`、`Content-Security-Policy`。
-- 路由：`GET /api`、`GET /api/worlds`、`POST /api/worlds`、`GET /api/worlds/{slug}`、`POST /api/worlds/{slug}/op`、`POST /api/worlds/{slug}/advance`、`POST /api/worlds/{slug}/fork`、`POST /api/checks/equivalence`、`POST /api/checks/faults`、`POST /api/checks/seed42`、`POST /api/checks/migrate-demo`。
+- 路由：`GET /api`、`GET /api/worlds`、`POST /api/worlds`、`GET /api/worlds/{slug}`、`POST /api/worlds/{slug}/op`、`POST /api/worlds/{slug}/advance`、`POST /api/worlds/{slug}/fork`、`POST /api/checks/equivalence`、`POST /api/checks/faults`、`POST /api/checks/module-persistence`、`POST /api/checks/seed42`、`POST /api/checks/migrate-demo`。
 - 底层 100% 调用 `zhouzhu_world_data_cli.exe`，保证网页、CLI 与 AI 接入行为同源。
 
 ---
@@ -82,7 +84,7 @@ python $lab check-seed42
 
 | 检查项 | 命令 | 结果 |
 | --- | --- | --- |
-| 独立服务核心单测 | `cmake-build-debug\zhouzhu_world_data_service_tests.exe` | **8/8 通过**（含 6 项故障注入全通过、三路径 5 时刻等价对拍一致、实体 0 ULP 与墓碑防复生、可重建缓存隔离、实验分支隔离、旧档只读迁移） |
+| 独立服务核心单测 | `cmake-build-debug\zhouzhu_world_data_service_tests.exe` | **10/10 通过**（含 6 项故障注入全通过、三路径 5 时刻等价对拍一致、实体 0 ULP 与墓碑防复生、可重建缓存隔离、实验分支隔离、旧档只读迁移、通用二进制编解码边界校验、6 项多模块 2PC/休眠欠账/迁移验收全通过） |
 | W0 基准 + 联合互操作 | `cmake-build-debug\zhouzhu_world_data_tests.exe` | **8/8 通过**（保留全部 7 项 W0 基准/反例，新增 `w0_service_interop_legacy_and_seed42` 验证真实 `GroupMemory`/`GroundWorks` 迁入与 `game/planet/seed42` 只读基线 `gen_a809aeb8fe3614e1...`） |
 | CTest 回归 | `ctest --test-dir cmake-build-debug -R "^world_data" --output-on-failure` | **2/2 通过**（`world_data_w0` 2.83 s、`world_data_service` 0.42 s） |
 | 开发者手册校验 | `cmake-build-debug\zhouzhu_core_tests.exe dev_manual` | **57 项检查，0 项失败** |

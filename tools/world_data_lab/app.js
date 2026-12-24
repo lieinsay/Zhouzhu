@@ -93,6 +93,13 @@
     );
     $("#t-partitions tbody").innerHTML = ptRows.join("") || '<tr><td colspan="2" class="muted">无分区</td></tr>';
 
+    const modRows = Object.entries(s.module_records || {}).map(([k, mr]) => {
+      const scope = `${mr.scope.kind}${mr.scope.kind === "island" ? `(${mr.scope.group_node}:${mr.scope.island_id})` : (mr.scope.custom_id ? `(${mr.scope.custom_id})` : "")}`;
+      const dep = mr.dependency_digest ? `${mr.dependency_digest.slice(0, 10)}…` : "-";
+      return `<tr><td>${esc(mr.module_id)}</td><td>${esc(scope)}</td><td>${esc(mr.codec_id)} v${mr.schema_version}</td><td class="mono">${esc(dep)}</td><td>${(mr.settled_at_us / 86400e6).toFixed(2)}</td><td>${mr.payload_bytes}</td></tr>`;
+    });
+    $("#t-modules tbody").innerHTML = modRows.join("") || '<tr><td colspan="6" class="muted">暂无模块存档记录</td></tr>';
+
     const cmRows = (d.commits || []).slice().reverse().map((c) =>
       `<tr><td>rev-${c.revision}</td><td>${Number(c.world_time_days).toFixed(2)}</td><td>${esc(c.commit_note)}</td><td class="mono">${esc((c.logical_digest || "").slice(0, 16))}…</td></tr>`
     );
@@ -185,6 +192,12 @@
     const r = await api("POST", "/api/checks/faults", {});
     const rows = r.cases.map((c) => `<tr><td>${esc(c.fault_name)}</td><td>${c.passed ? "通过" : "失败"}</td><td>${c.rolled_back_to_prev ? "回退旧版" : (c.recovered_to_new_complete ? "前滚完整新版" : "-")}</td><td>${c.readonly_reopen_untouched ? "只读无损" : "-"}</td></tr>`).join("");
     showCheck(`6 环节故障注入 (${r.passed_count}/${r.total_count})`, `<table><thead><tr><th>故障点</th><th>结果</th><th>恢复状态</th><th>只读重开</th></tr></thead><tbody>${rows}</tbody></table>`);
+  }));
+
+  $("#btn-modpersist").addEventListener("click", () => runAction("多模块序列化与 2PC 验收", async () => {
+    const r = await api("POST", "/api/checks/module-persistence", {});
+    const rows = r.items.map((it) => `<tr><td>${esc(it.name)}</td><td>${it.passed ? "通过" : "失败"}</td><td>${esc(it.detail)}</td></tr>`).join("");
+    showCheck(`多模块序列化与 2PC 验收 (${r.passed_count}/${r.total_count})`, `<table><thead><tr><th>检查项</th><th>结果</th><th>说明</th></tr></thead><tbody>${rows}</tbody></table>`);
   }));
 
   $("#btn-seed42").addEventListener("click", () => runAction("只读校验 seed42", async () => {

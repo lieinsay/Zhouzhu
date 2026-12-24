@@ -18,6 +18,7 @@
 | **世界模块、自然生成与运行时分工、总服务和可选折叠** | [世界模块架构](design/DISCUSS-WORLD-MODULE-ARCHITECTURE-20261223.md) |
 | **世界数据管理系统、三层身份、存档可靠性与 W0 现状基准** | [世界数据管理定案与 W0 基准](design/DISCUSS-WORLD-DATA-MANAGEMENT-20261225.md) |
 | **世界数据管理独立服务（静态库、CLI、HTTP 控制台与验收交接）** | [世界数据管理独立服务交付](design/WORLD-DATA-SERVICE-DELIVERY-20261225.md) |
+| **全系统通用模块存档与序列化/反序列化接入规范（含液态水示例）** | [通用模块持久化契约](design/MODULE-PERSISTENCE-CONTRACT-20261225.md) |
 | **独立与联合调试台、实验复现、资源库、性能与 AI 操作** | [调试台规范](design/DISCUSS-LAB-FRAMEWORK-20261223.md) |
 | 定位某个子系统的 C++ 源码目录、状态归属与定向测试组 | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Windows Rider / CMake / Ninja 编译调试、LFS 拉取或依赖前缀排查 | [BUILD-RIDER.md](BUILD-RIDER.md) |

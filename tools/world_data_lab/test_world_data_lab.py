@@ -127,6 +127,10 @@ def main():
         faults = json.loads(raw.decode("utf-8"))
         assert st == 200 and faults["all_passed"] is True and faults["passed_count"] == 6
 
+        st, _, raw = raw_req(port, "POST", "/api/checks/module-persistence", {})
+        modp = json.loads(raw.decode("utf-8"))
+        assert st == 200 and modp["all_passed"] is True and modp["passed_count"] == 6
+
         st, _, raw = raw_req(port, "POST", "/api/checks/seed42", {})
         seed42 = json.loads(raw.decode("utf-8"))
         assert st == 200 and seed42["ok"] is True
@@ -139,6 +143,7 @@ def main():
             "ok": True,
             "equivalence": "consistent",
             "faults": f"{faults['passed_count']}/{faults['total_count']}",
+            "module_persistence": f"{modp['passed_count']}/{modp['total_count']}",
             "seed42_genesis": seed42["genesis"]["fingerprint"][:20],
             "migration_source_untouched": mig["source_untouched"],
         }, ensure_ascii=False))

@@ -40,6 +40,7 @@
         <div class="btn-stack">
           <button id="btn-eq" type="button">三路径等价对拍（甲→乙→丙）</button>
           <button id="btn-faults" type="button">6 环节故障注入与断电恢复</button>
+          <button id="btn-modpersist" type="button">多模块序列化与 2PC 验收</button>
           <button id="btn-seed42" type="button">只读校验 seed42 正式包</button>
           <button id="btn-migrate" type="button">旧存档只读副本迁移演示</button>
         </div>
@@ -103,6 +104,11 @@
             <h3>内容寻址分区</h3>
             <table id="t-partitions"><thead><tr><th>分区</th><th>Blob SHA-256</th></tr></thead><tbody></tbody></table>
           </div>
+        </section>
+
+        <section class="card">
+          <h3>通用模块存档记录（原生二进制 Blob）</h3>
+          <table id="t-modules"><thead><tr><th>模块</th><th>作用域</th><th>格式/版本</th><th>依赖指纹</th><th>已结算(天)</th><th>字节</th></tr></thead><tbody></tbody></table>
         </section>
 
         <section class="card">

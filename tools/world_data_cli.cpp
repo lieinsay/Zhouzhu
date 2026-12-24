@@ -496,6 +496,23 @@ int cmd_check_faults(const std::map<std::string, std::string> &flags) {
     return report.all_passed ? 0 : 1;
 }
 
+int cmd_check_module_persistence(const std::map<std::string, std::string> &flags) {
+    std::string wdir, err;
+    if (!need_flag(flags, "work-dir", wdir, err)) {
+        emit_error(err, 2);
+        return 2;
+    }
+    ModulePersistenceCheckReport report;
+    if (!run_module_persistence_check(fs::u8path(wdir), report, err)) {
+        emit_error(err, 1);
+        return 1;
+    }
+    JsonValue out = report.to_json();
+    out["ok"] = JsonValue::make_bool(report.all_passed);
+    emit_json(out);
+    return report.all_passed ? 0 : 1;
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -504,7 +521,7 @@ int main(int argc, char **argv) {
     SetConsoleOutputCP(CP_UTF8);
 #endif
     if (argc < 2) {
-        emit_error("用法: zhouzhu_world_data_cli <create|inspect|history|op|advance|fork|inspect-planet|verify-source|migrate-legacy|check-equivalence|check-faults> [选项]", 2);
+        emit_error("用法: zhouzhu_world_data_cli <create|inspect|history|op|advance|fork|inspect-planet|verify-source|migrate-legacy|check-equivalence|check-faults|check-module-persistence> [选项]", 2);
         return 2;
     }
     const std::string cmd = argv[1];
@@ -526,6 +543,7 @@ int main(int argc, char **argv) {
     if (cmd == "migrate-legacy") return cmd_migrate_legacy(flags);
     if (cmd == "check-equivalence") return cmd_check_equivalence(flags);
     if (cmd == "check-faults") return cmd_check_faults(flags);
+    if (cmd == "check-module-persistence") return cmd_check_module_persistence(flags);
 
     emit_error("未知子命令: " + cmd, 2);
     return 2;
