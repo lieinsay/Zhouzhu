@@ -37,8 +37,8 @@ function progress(task,line) {
   task.log.push({stage:task.stage,ms:Date.now()-task.started});
 }
 
-// 只给串行预生成使用。每一群仍有独立目录和超时，空队列或暂停后关闭子进程。
-function batchProcess(exe,root,info,runId,signal,key) {
+// 每个进程一次只处理一群。批次结束时释放，交互预取可短暂保留同一版的群界。
+function groupProcess(exe,root,info,runId,signal,key) {
   const child=spawn(exe,["nature-batch","--config",info.key+"/"+runId+"/input.tsv","--seed",String(info.seed),"--version",info.id],
     {cwd:root,signal,windowsHide:true,stdio:["pipe","pipe","pipe"]});
   let active,error="",ended=false;
@@ -58,7 +58,7 @@ function batchProcess(exe,root,info,runId,signal,key) {
     } else progress(active.task,line);
   });
   return {
-    key,usable:()=>!ended&&!active,close:()=>{ended=true;child.stdin.end();},
+    id:info.id,key,usable:()=>!ended&&!active,close:()=>{ended=true;child.stdin.end();},
     generate(task,run) {
       return new Promise((resolve,reject)=>{
         if(ended||active)return reject(Error("批次进程不可用"));
@@ -114,7 +114,7 @@ function safeId(value) {
 }
 
 export class Groups {
-  constructor(workspace,p1) {
+  constructor(workspace,p1,{idleMs=0}={}) {
     this.workspace=workspace;
     this.p1=path.resolve(p1);
     this.root=path.join(workspace.root,".groups");
@@ -123,6 +123,7 @@ export class Groups {
     this.controller=new AbortController();
     this.queue=[];
     this.running=new Set();
+    this.idleMs=idleMs;
     this.paused=new Set();
     this.samples=path.join(workspace.root,".samples");
     this.index=new Map();
@@ -149,7 +150,39 @@ export class Groups {
     fs.mkdirSync(this.root,{recursive:true});
     atomicJSON(this.planFile(id),{nodes,planetHash:this.workspace.jobs.get(id).sha256});
   }
-  close() { this.controller.abort(); }
+  close() {
+    clearTimeout(this.idleTimer);
+    this.controller.abort();
+  }
+  async form(info,task,runId,cwd,config) {
+    const {id,job,seed,node}=info,exe=this.workspace.exe,signal=this.controller.signal;
+    const batch=task.priority==="batch",slot=batch?"worker":"foreground";
+    let worker=this[slot];
+    const reuse=batch ? worker||this.queue.some(q=>q.id===id && this.tasks.get(q.key)?.priority==="batch") : this.idleMs>0;
+    // 转向后不等待旧目标。两个前台任务重叠时，后到的仍使用原来的独立进程。
+    if(!reuse || worker?.busy)
+      return run(exe,cwd,"nature-group",{config:"input.tsv",planet:"planet.bin",seed,node,out:"group"},task,signal);
+    if(!batch)clearTimeout(this.idleTimer);
+    const key=[id,job.sha256,hash(config),task.program].join("/");
+    task.reused=!!worker && worker.usable() && worker.key===key;
+    if(!task.reused) {
+      worker?.close();
+      worker=this[slot]=groupProcess(exe,this.root,info,runId,signal,key);
+    }
+    worker.busy=true;
+    try {
+      await worker.generate(task,runId);
+    } finally {
+      worker.busy=false;
+      if(!batch && !signal.aborted) {
+        this.idleTimer=setTimeout(()=>{
+          if(this.foreground===worker && !worker.busy) {
+            worker.close();this.foreground=null;
+          }
+        },this.idleMs);
+      }
+    }
+  }
   information(id,node) {
     const sample=id==="p1", job=this.workspace.jobs.get(id);
     if(!Number.isSafeInteger(node)||node<0||(sample?node!==6068:job?.schema!==2 || job.status!=="ready" || node>=job.checks.count))
@@ -434,18 +467,7 @@ export class Groups {
       const expected=prior??proof;
       if(expected && hash(config)!==expected.files["config.tsv"])throw Error("历史输入已变更，保留旧结果");
       fs.writeFileSync(path.join(cwd,"input.tsv"),config);
-      if(task.priority==="batch" && (this.worker||this.queue.some(q=>q.id===id && this.tasks.get(q.key)?.priority==="batch"))) {
-        const key=[id,job.sha256,hash(config),task.program].join("/");
-        if(!this.worker?.usable()||this.worker.key!==key) {
-          this.worker?.close();
-          this.worker=batchProcess(exe,this.root,info,runId,signal,key);
-          this.worker.id=id;
-        }
-        const worker=this.worker;
-        worker.busy=true;
-        try { await worker.generate(task,runId); }
-        finally { worker.busy=false; }
-      } else await run(exe,cwd,"nature-group",{config:"input.tsv",planet:"planet.bin",seed,node,out:"group"},task,signal);
+      await this.form(info,task,runId,cwd,config);
       analysis=json(path.join(cwd,"group","analysis.json"));
       count=analysis.islands.length;
       if(!count||analysis.node!==node||analysis.seed!==seed||analysis.allCenters!==job.checks.count)
@@ -459,7 +481,7 @@ export class Groups {
     await run(exe,cwd,"nature-view",{config:path.join(source,"config.tsv"),source,seed,node,
       island:count,mode:"overview",out:"overview.ng"},task,signal);
     const ms=Date.now()-task.started;
-    const record={id,seed,node,run:runId,count,analysis,ms,planetHash:job?.sha256,...signatures,
+    const record={id,seed,node,run:runId,count,analysis,ms,reused:!!task.reused,planetHash:job?.sha256,...signatures,
       renderer:digest(exe),overview:digest(path.join(cwd,"overview.ng")),log:task.log};
     if(task.program!==record.renderer)throw Error("生成程序在任务中途改变，请重试");
     if(task.comparedTo)record.comparedTo=task.comparedTo;

@@ -26,7 +26,7 @@ job.input.regions=[{kind:"exclude",lat:0,lon:180,radius:.003}];
 assert.match(check(box).issues[0].reason,/无岛区/);
 console.log("跨日界线相交、相离、包含、高窄岩柱、无岛区和错误输入检查通过");
 
-if(process.argv.includes("--batch")||process.argv.includes("--limits")) {
+if(process.argv.includes("--batch")||process.argv.includes("--limits")||process.argv.includes("--interactive")) {
   const root=fs.mkdtempSync(path.join(repo,"build","nature-audit-"));
   console.log("独立验收目录",root);
   const ws=new Workspace(root);
@@ -54,6 +54,32 @@ if(process.argv.includes("--batch")||process.argv.includes("--limits")) {
       console.log(row.seed,node,row.count,row.ms,row.warnings,report.pairs,source.overview);
     }
   };
+  if(process.argv.includes("--interactive")) {
+    // 同版相继打开时复用。换到相同种子的另一个版本也要重新初始化。
+    const id=await start({seed:42}),other=ws.import(ws.export(id));
+    groups=new Groups(ws,".",{idleMs:30000});
+    const open=async(version,node,priority,reused)=>{
+      const info=groups.information(version,node);
+      groups.launch(info,false,priority);
+      while(groups.active(version))await sleep(100);
+      const r=groups.record(info);
+      assert.ok(r,groups.status(info).task?.error);
+      assert.equal(r.reused,reused);
+      console.log(node,reused?"复用":"独立",r.ms,"ms");
+      return r;
+    };
+    try {
+      await open(id,3680,"camera",false);
+      const a=await open(id,1233,"open",true);
+      const b=await open(other.id,1233,"open",false);
+      assert.equal(a.overview,b.overview);
+      assert.deepEqual(a.files,b.files);
+      assert.equal(a.calendar,b.calendar);
+      await verify(id,[3680,1233]);
+      console.log("前台复用、换版隔离、交付物一致性检查通过");
+    } finally {groups.close();}
+    groups=new Groups(ws,".");
+  }
   if(process.argv.includes("--batch")) {
     for(const [seed,nodes] of [[42,[1233,3680,7513,7514]],[7,[7177,7178]],[2026,[868,869]]]) {
       const id=await start({seed});

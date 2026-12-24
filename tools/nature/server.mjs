@@ -22,7 +22,7 @@ const files = new Map(["index.html","icon.svg","style.css","app.mjs","planet.mjs
 
 function serve() {
   const workspace = new Workspace(path.resolve(values.root));
-  const groups = new Groups(workspace,values.p1);
+  const groups = new Groups(workspace,values.p1,{idleMs:30000});
   if(values.samples)groups.samples=path.resolve(values.samples);
   const server = createServer({requestTimeout:10000, headersTimeout:8000}, async (req, res) => {
     function send(payload, status = 200, type = "application/json; charset=utf-8") {
