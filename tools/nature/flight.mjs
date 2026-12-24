@@ -101,6 +101,8 @@ export function flight({planet,job,selectPoint,open,toast,initial,review,start})
       for(const entry of items.values())if(entry.audit?.neighbors?.includes(row.node))neighbors.add(entry.node);
       bit(box,"b","　#"+row.node+" · 岸线采样 · "+(neighbors.size?"已与 "+neighbors.size+" 个近邻群核对投影":"暂无相邻群投影对照"));
       bit(box,"small","群心 "+data.anchor.lat.toFixed(4)+"°, "+data.anchor.lon.toFixed(4)+"° · "+data.areaKm2.toFixed(1)+" km² · 相对岛龄 "+data.age.toFixed(2)+" · "+data.overview.slice(0,12));
+      for(const gap of data.gaps??[])bit(box,"small","本群岛 #"+gap.first+" ↔ 群 #"+gap.node+" 岛 #"+gap.second+
+        " · 两群最小投影岸距约 "+(gap.meters/1000).toFixed(2)+" km");
       const visit=island=>()=>{$("atlasDialog").close();go(row.node,false,false,
         new URLSearchParams({v:id,group:row.node,island,view:"island"}));};
       const flagged=new Set(data.issues.map(i=>i.island));

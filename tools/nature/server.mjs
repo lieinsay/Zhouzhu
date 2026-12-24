@@ -40,7 +40,7 @@ function serve() {
       const atlas=/^\/api\/atlas\/([0-9a-f]{32})(?:\/(\d{1,5}))?$/.exec(route);
       const audit=/^\/api\/review\/([0-9a-f]{32})\/(\d{1,5})$/.exec(route);
       if (req.method === "GET") {
-        if(audit)return send(groups.report(groups.information(audit[1],Number(audit[2]))));
+        if(audit)return send(groups.details(groups.information(audit[1],Number(audit[2]))));
         if(route==="/api/cases")return send(listCases(workspace));
         if(atlas)return send(atlas[2] ? groups.coast(groups.information(atlas[1],Number(atlas[2]))) : groups.catalog(atlas[1]));
         if(route==="/api/samples")return send(groups.pinned());
