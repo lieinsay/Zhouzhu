@@ -125,6 +125,12 @@ int main(int argc, char **argv) try {
     bad = files;
     bad.weather[3] = '9';
     reject(expected, bad, "ZWW version");
+    auto accepted_weather = w;
+    require(!gen_export::try_read_watershed_weather(reinterpret_cast<const uint8_t *>(bad.weather.data()),
+                bad.weather.size(), id.node, cfg, accepted_weather, error) && !error.empty() &&
+            accepted_weather.rain_mm == w.rain_mm && accepted_weather.temp_c == w.temp_c &&
+            accepted_weather.antecedent_rain_mm == w.antecedent_rain_mm,
+            "宿主拒绝错误天气时应保留已接受的天气");
     bad = files;
     bad.hydro[4] ^= 1;
     reject(expected, bad, "ZHY version");
@@ -134,6 +140,13 @@ int main(int argc, char **argv) try {
     bad = files;
     bad.hydro.back() ^= 1;
     reject(expected, bad, "ZHY CRC");
+    auto accepted_body = package.body;
+    auto accepted_input = package.hydro;
+    error.clear();
+    require(!gen_export::try_read_island_hydro(id, bad.body, bad.weather, bad.hydro,
+                accepted_body, accepted_input, error) && error.find("CRC32") != std::string::npos &&
+            accepted_body == package.body && accepted_input == package.hydro,
+            "宿主拒绝错误供水时应保留已接受的岛体和供水");
     if (argc == 12) {
         bad = files;
         bad.body = read(fs::u8path(argv[10]));

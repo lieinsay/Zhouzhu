@@ -13,4 +13,11 @@ skyisle::island::HydroInput read_island_hydro(const skyisle::island::HydroIdenti
         std::string_view zib, std::string_view weather, std::string_view hydro,
         std::shared_ptr<const skyisle::island::IslandBody3D> *validated_body = nullptr);
 
+// Godot 扩展和数据层的 MSVC 异常基类不同。解码异常在数据层转成诊断，
+// 两份输出只在整套身份、拓扑和初态校验通过后一起交接。
+bool try_read_island_hydro(const skyisle::island::HydroIdentity &expected,
+        std::string_view zib, std::string_view weather, std::string_view hydro,
+        std::shared_ptr<const skyisle::island::IslandBody3D> &body,
+        std::shared_ptr<const skyisle::island::HydroInput> &input, std::string &error);
+
 } // namespace gen_export

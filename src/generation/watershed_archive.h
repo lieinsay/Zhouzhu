@@ -14,6 +14,8 @@ std::string watershed_bed_bin(const skyisle::island::WatershedBed &bed, int64_t 
 std::string watershed_weather_bin(const skyisle::island::LocalWaterForcing &weather, int64_t group, const GenConfig &config);
 skyisle::island::WatershedBed read_watershed_bed(const uint8_t *data, size_t size, int64_t group, int island, const GenConfig &config);
 skyisle::island::LocalWaterForcing read_watershed_weather(const uint8_t *data, size_t size, int64_t group, const GenConfig &config);
+bool try_read_watershed_weather(const uint8_t *data, size_t size, int64_t group, const GenConfig &config,
+        skyisle::island::LocalWaterForcing &weather, std::string &error);
 
 // 检查点绑定到两份实际源文件，包含继续积分所需的地表、地下库存和步长。
 uint32_t watershed_checksum(const uint8_t *data, size_t size);

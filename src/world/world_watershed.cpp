@@ -218,80 +218,85 @@ struct GroupWatershedRuntime {
     }
 };
 
-bool GroupWorld::load_watershed_manifest(std::string &error) try {
+bool GroupWorld::load_watershed_manifest(std::string &error) {
     const Dictionary hydro=info.get("hydro",Dictionary());
     const bool legacy=hydro.has("watershed_source_version"), body=hydro.has("island_body_version");
     const bool supplied = hydro.has("island_hydro_version") || hydro.has("island_hydro_islands") ||
             hydro.has("island_hydro_config_sha1");
-    if (supplied && !body) throw std::invalid_argument("天然供水清单缺少岛体");
+    const auto reject = [&](const std::string &reason) {
+        error = "群 #" + std::to_string(node_id) + " " + reason;
+        return false;
+    };
+    if (supplied && !body) return reject("world.json 天然供水清单缺少岛体");
     if (!legacy && !body) return true;
     auto check_version=[&](const char *field) {
         const Variant v=hydro.get(field,Variant());
         if ((v.get_type()!=Variant::INT && v.get_type()!=Variant::FLOAT) || double(v)!=1.)
-            throw std::invalid_argument(std::string("未知的整群流域数据版本：")+field);
+            return reject(std::string("world.json 未知的整群流域数据版本：")+field);
+        return true;
     };
-    if (legacy) check_version("watershed_source_version");
-    if (body) check_version("island_body_version");
+    if (legacy && !check_version("watershed_source_version")) return false;
+    if (body && !check_version("island_body_version")) return false;
+    if (supplied && !check_version("island_hydro_version")) return false;
     auto runtime=std::make_shared<GroupWatershedRuntime>();
     runtime->dir=data_dir.path_join("watershed");
     const CharString text=FileAccess::get_file_as_string(runtime->dir.path_join("config.tsv")).utf8();
-    if (!parse_gen_config(std::string(text.get_data(),size_t(text.length())),runtime->config,error)) return false;
+    std::string detail;
+    if (!parse_gen_config(std::string(text.get_data(),size_t(text.length())),runtime->config,detail)) return reject(detail);
+    if (supplied) {
+        const Variant hash = hydro.get("island_hydro_config_sha1", Variant());
+        if (hash.get_type() != Variant::STRING || String(hash) != String::utf8(runtime->config.sha1.c_str()))
+            return reject("config.tsv 天然供水配置不匹配");
+    }
     const auto bytes=FileAccess::get_file_as_bytes(runtime->dir.path_join("weather.bin"));
     runtime->cloud_y=hydro.get("cloud_y",info.get("cloud_y",has_planet_weather()?VerticalDatum::CLOUD_TOP_Y:0.));
-    if (!std::isfinite(runtime->cloud_y)) throw std::invalid_argument("云海高度无效");
+    if (!std::isfinite(runtime->cloud_y)) return reject("world.json 云海高度无效");
     runtime->node=node_id;
     runtime->seed=uint64_t(int64_t(Dictionary(info["source"])["seed"]));
     runtime->initial_day=hydro.get("watershed_calendar_day",-1.);
     runtime->rim=hydro.get("watershed_weather_rim_m",NAN);
+    if (bytes.is_empty() || uint64_t(bytes.size()) > UINT32_MAX) return reject("weather.bin 文件长度无效");
+    if (!gen_export::try_read_watershed_weather(bytes.ptr(),size_t(bytes.size()),node_id,runtime->config,runtime->weather,detail))
+        return reject("weather.bin " + detail);
     runtime->weather_checksum=gen_export::watershed_checksum(bytes.ptr(),size_t(bytes.size()));
-    runtime->weather=gen_export::read_watershed_weather(bytes.ptr(),size_t(bytes.size()),node_id,runtime->config);
     if (body) {
-        if (runtime->weather.rain_mm.size()%runtime->weather.reference_temp_c.size()!=0)
-            throw std::invalid_argument("岛体天气没有覆盖完整历年");
+        if (runtime->weather.reference_temp_c.empty() || runtime->weather.rain_mm.size()%runtime->weather.reference_temp_c.size()!=0)
+            return reject("weather.bin 岛体天气没有覆盖完整历年");
         runtime->body_weather=runtime->weather;
         runtime->body_weather_bytes=bytes;
     }
-    runtime->sample_days=runtime->config.island.get("local.max_water_step_s")/runtime->weather.day_seconds;
-    if (!(runtime->initial_day>=0 && runtime->initial_day<double(runtime->weather.rain_mm.size()) && runtime->sample_days>0 && std::isfinite(runtime->rim)))
-        throw std::invalid_argument("整群流域缺少有效的天气和检查点时刻");
+    runtime->sample_days=runtime->config.island.get("local.max_water_step_s",0.)/runtime->weather.day_seconds;
+    if (!(runtime->sample_days>0 && std::isfinite(runtime->sample_days))) return reject("config.tsv 缺少有效的 local.max_water_step_s");
+    if (!(runtime->initial_day>=0 && runtime->initial_day<double(runtime->weather.rain_mm.size()) && std::isfinite(runtime->rim)))
+        return reject("world.json 整群流域缺少有效的天气和检查点时刻");
     const Array islands=info.get("islands",Array());
-    auto register_islands=[&](const char *field,bool zib) {
+    const auto read_ids=[&](const char *field, const auto &accept) {
         const Variant raw=hydro.get(field,Variant());
-        if (raw.get_type()!=Variant::ARRAY) throw std::invalid_argument("整群流域岛号清单无效");
+        const auto label=std::string("world.json ")+field;
+        if (raw.get_type()!=Variant::ARRAY) return reject(label+" 岛号清单无效");
         const Array ids=raw;
-        if (ids.is_empty()) throw std::invalid_argument("整群流域岛号清单为空");
+        if (ids.is_empty()) return reject(label+" 岛号清单为空");
         for (int i=0;i<ids.size();++i) {
             const Variant id=ids[i];
+            if (id.get_type()!=Variant::INT && id.get_type()!=Variant::FLOAT) return reject(label+" 岛号类型无效");
             const double v=id;
-            if ((id.get_type()!=Variant::INT && id.get_type()!=Variant::FLOAT) ||
-                    !(v>=0 && v<islands.size() && v==std::floor(v)) || !runtime->bounds.emplace(int(v),IslandBounds{}).second)
-                throw std::invalid_argument("整群流域含无效或重复的岛号");
-            if (zib) runtime->body_islands.insert(int(v));
+            if (!(v>=0 && v<islands.size() && v==std::floor(v))) return reject(label+" 岛号越界或不是整数");
+            if (!accept(int(v))) return reject(label+" 岛号不配套或重复 "+std::to_string(int(v)));
         }
+        return true;
     };
-    if (legacy) register_islands("watershed_source_islands",false);
-    if (body) register_islands("island_body_islands",true);
+    const auto register_island=[&](int id) { return runtime->bounds.emplace(id,IslandBounds{}).second; };
+    if (legacy && !read_ids("watershed_source_islands",register_island)) return false;
+    if (body && !read_ids("island_body_islands",[&](int id) {
+        return register_island(id) && runtime->body_islands.insert(id).second;
+    })) return false;
     if (supplied) {
-        check_version("island_hydro_version");
-        const Variant hash = hydro.get("island_hydro_config_sha1", Variant());
-        if (hash.get_type() != Variant::STRING || String(hash) != String::utf8(runtime->config.sha1.c_str()))
-            throw std::invalid_argument("天然供水配置不匹配");
-        const Variant raw = hydro.get("island_hydro_islands", Variant());
-        if (raw.get_type() != Variant::ARRAY) throw std::invalid_argument("缺少天然供水岛号清单");
-        const Array ids = raw;
         auto &set = runtime->supplied_islands.emplace();
-        for (int i = 0; i < ids.size(); ++i) {
-            const Variant id = ids[i];
-            if (id.get_type() != Variant::INT && id.get_type() != Variant::FLOAT)
-                throw std::invalid_argument("天然供水岛号类型无效");
-            const double v = id;
-            if (!(v >= 0 && v < islands.size() && v == std::floor(v)) ||
-                    !runtime->body_islands.count(int(v)) || !set.insert(int(v)).second)
-                throw std::invalid_argument("天然供水岛号与岛体不配套或重复");
-        }
-        if (set.empty()) throw std::invalid_argument("天然供水岛号清单为空");
+        if (!read_ids("island_hydro_islands",[&](int id) {
+            return runtime->body_islands.count(id) && set.insert(id).second;
+        })) return false;
     }
-    if (runtime->bounds.empty()) throw std::invalid_argument("整群流域缺少有源地貌的岛");
+    if (runtime->bounds.empty()) return reject("整群流域缺少有源地貌的岛");
     for (int r=0;r<grid.rows;++r) for (int c=0;c<grid.cols;++c) {
         const size_t k=grid.index(r,c);
         if (grid.shore[k]<=0) continue;
@@ -302,7 +307,8 @@ bool GroupWorld::load_watershed_manifest(std::string &error) try {
         b.west=std::min(b.west,x); b.east=std::max(b.east,x);
         b.north=std::min(b.north,z); b.south=std::max(b.south,z);
     }
-    for (const auto &entry:runtime->bounds) if (entry.second.west>entry.second.east) throw std::invalid_argument("流域索引指向无陆地的岛");
+    for (const auto &entry:runtime->bounds) if (entry.second.west>entry.second.east)
+        return reject("流域索引指向无陆地的岛 "+std::to_string(entry.first));
     // 少数过窄的陆地没有源三角网，只为那些岛保留各自的原生河网。
     std::vector<int> remap(grid.source_stems.size(),-1);
     std::vector<WorldGrid::SourceStem> other;
@@ -311,65 +317,72 @@ bool GroupWorld::load_watershed_manifest(std::string &error) try {
         if (!runtime->bounds.count(stem.island)) { remap[i]=int(other.size()); other.push_back(std::move(stem)); }
     }
     for (auto &stem:other) if (stem.down>=0) {
-        stem.down=remap.at(stem.down);
-        if (stem.down<0) throw std::invalid_argument("源河段的下游跨越不同岛屿");
+        if (size_t(stem.down)>=remap.size() || remap[stem.down]<0) return reject("源河段的下游越界或跨越不同岛屿");
+        stem.down=remap[stem.down];
     }
     grid.source_stems=std::move(other);
     lakes.lakes.erase(std::remove_if(lakes.lakes.begin(),lakes.lakes.end(),[&](const auto &lake){return runtime->bounds.count(lake.island);}),lakes.lakes.end());
     watershed_runtime=std::move(runtime);
     return true;
-} catch(const std::exception &e) { error=e.what(); return false; }
+}
 
 bool GroupWorld::load_island_bodies(std::string &error) try {
     natural_falls={};
     if (!watershed_runtime) return true;
-    auto &runtime=*watershed_runtime;
-    if (!runtime.body_islands.empty()) start_island_body_mesh_workers();
-    // 与地形、码头共同装载，失败时不安装半成品。后续换日、视距变动都不再打开 ZIB1。
+    // 后面的岛也可能拒绝加载。整群校验结束前，日历和水面都只由这次加载持有。
+    auto pending=std::move(watershed_runtime);
+    auto &runtime=*pending;
+    IslandBodySources snapshots;
     for (int id:runtime.body_islands) {
         const auto start=std::chrono::steady_clock::now();
         auto &entry=runtime.calendars[id];
         const String base=runtime.dir.path_join(String("island-")+itos(id));
+        const auto reject=[&](const std::string &reason) {
+            error="群 #"+std::to_string(node_id)+" watershed/island-"+std::to_string(id)+reason;
+            return false;
+        };
         size_t total=0;
         const String hydro_path=base+String(".hydro"), zib_path=base+String(".zib");
         const bool has_hydro = FileAccess::file_exists(hydro_path);
         if (runtime.supplied_islands && has_hydro != (runtime.supplied_islands->count(id) != 0))
-            throw std::invalid_argument("天然供水伴生档与清单不符，岛号 " + std::to_string(id));
+            return reject(has_hydro ? ".hydro 未在天然供水清单登记" : ".hydro 缺少已登记的天然供水伴生档");
+        std::string detail;
         if (has_hydro) {
             // 验签在原 GROUP_LOAD 中完成。发布给数值线程的岛体不再借用 Godot 文件句柄。
             const auto zib=FileAccess::get_file_as_bytes(zib_path);
             const auto hydro=FileAccess::get_file_as_bytes(hydro_path);
+            if (zib.is_empty()) return reject(".zib 为空或无法读取");
+            if (hydro.is_empty()) return reject(".hydro 为空或无法读取");
             const auto view=[](const PackedByteArray &data) {
-                if (data.is_empty()) throw std::invalid_argument("动态水的岛体、天气或伴生档为空");
                 return std::string_view(reinterpret_cast<const char *>(data.ptr()),size_t(data.size()));
             };
             const int day=int(runtime.initial_day);
             const isl::HydroIdentity expected{runtime.seed,node_id,id,runtime.config.island_sha1,day,
                     (runtime.initial_day-day)*runtime.weather.day_seconds};
-            entry.hydro=std::make_shared<const isl::HydroInput>(
-                    gen_export::read_island_hydro(expected,view(zib),view(runtime.body_weather_bytes),view(hydro),&entry.body));
+            if (!gen_export::try_read_island_hydro(expected,view(zib),view(runtime.body_weather_bytes),
+                    view(hydro),entry.body,entry.hydro,detail))
+                return reject(".hydro 配套校验失败，"+detail);
             entry.terrain_version=swe::IslandBedSampler::archive_version(view(zib));
             entry.hydro_version=swe::IslandBedSampler::archive_version(view(hydro));
             total=size_t(zib.size());
         } else {
             const auto file=FileAccess::open(zib_path,FileAccess::READ);
-            if (file.is_null()) throw std::invalid_argument("无法读取 ZIB1 岛体文件");
+            if (file.is_null()) return reject(".zib 无法读取");
             total=size_t(file->get_length());
             // 旧样板仍分页读取。后台任务共享游标，只串行化 seek 和读取。
             auto read=[file,guard=std::make_shared<std::mutex>()](size_t offset,size_t count) {
                 std::lock_guard<std::mutex> lock(*guard);
                 file->seek(offset);
                 const auto data=file->get_buffer(count);
-                if (size_t(data.size())!=count) throw std::invalid_argument("岛体页读取不完整");
+                // 交给 ZIB1 读包器在同一异常配置内检查长度和 CRC。
+                if (size_t(data.size())!=count) return std::vector<uint8_t>{};
                 return std::vector<uint8_t>(data.ptr(),data.ptr()+count);
             };
-            if (!open_island_body_zib1(total,std::move(read),node_id,id,entry.body,error)) return false;
+            if (!open_island_body_zib1(total,std::move(read),node_id,id,entry.body,detail)) return reject(".zib "+detail);
         }
         const auto opened=std::chrono::steady_clock::now();
         entry.archive=std::make_unique<isl::IslandWaterCalendar>(*entry.body,runtime.body_weather);
-        auto snapshot=runtime.body_snapshot(id,runtime.initial_day,river_mesh_rules.chunk_m);
-        natural_falls.add_island(*snapshot);
-        terrain.set_island_body(id,std::move(snapshot));
+        snapshots.emplace(id,runtime.body_snapshot(id,runtime.initial_day,river_mesh_rules.chunk_m));
         runtime.accepted[id]=runtime.initial_day;
         if (OS::get_singleton()->has_environment("ZHOUZHU_BODY3D_TRACE")) {
             const auto stats=entry.body->page_stats();
@@ -380,8 +393,14 @@ bool GroupWorld::load_island_bodies(std::string &error) try {
                     int(stats.grid_count),int(stats.lake_reads),int(stats.lake_count)));
         }
     }
-    prepare_natural_waterfalls();
+    if (!snapshots.empty()) start_island_body_mesh_workers();
+    for (auto &[id,snapshot]:snapshots) {
+        natural_falls.add_island(*snapshot);
+        terrain.set_island_body(id,std::move(snapshot));
+    }
     runtime.body_weather_bytes.clear();
+    watershed_runtime=std::move(pending);
+    prepare_natural_waterfalls();
     return true;
 } catch (const std::exception &e) { error=e.what(); return false; }
 
