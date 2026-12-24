@@ -7,6 +7,8 @@
 // 单岛近景可选 200 米至 2 公里边长、锁定区域、显示边界，左上角显示水平比例尺。触屏支持双指平移和捏合。
 // node tools/nature/test_groups.mjs --replay 复查换序展开与历史河口。第 85 日 07:30 只显示静态天然水情。
 // 自然世界第四步：对准群心滚轮拉近到群和单岛，反向滚轮退回。「生成状态」「全星预生成」管理队列和缓存。
+// 第五步在「预生成与验收」按群号或球面范围检查岸线，在「对照样本」按原参数新建并重验，点击逐岛表的岛号定位。
+// node tools/nature/test_cases.mjs 验证旧配置与失败留档，node tools/nature/test_audit.mjs 验证空间检查，加 --batch 复跑多种子样本。
 // 单岛「固定样本」保存离线包，供液态水实验台使用。node tools/nature/test_atlas.mjs 与 node tools/nature/test_browser.mjs --flight 复核。
 // 浮岛起拔小样：node tools/nature/detachment/run.mjs 生成 build/nature-detachment/index.html，对照合成海床的分层与穿插浮石。
 // 离水崩塌对照：node tools/nature/detachment/run.mjs --emerge 生成同目录 emergence.html，按原位置回看浸没断裂和逐步离水。

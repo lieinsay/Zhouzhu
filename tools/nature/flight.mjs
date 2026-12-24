@@ -40,11 +40,35 @@ function projectCoast(ctx,planet,p,shape) {
   }
 }
 
-export function flight({planet,job,selectPoint,open,toast,initial}) {
+export function flight({planet,job,selectPoint,open,toast,initial,review,start}) {
   let version=null,items=new Map(),show=false,paused=false,poll,revision=0;
+  let landing=review && initial.get("v")===job()?.id && !initial.has("view") && initial.get("review");
   let target=null,automatic=false,pointer=null,timer,waiting=null,blocked=false;
   const shapes=new Map(),fetching=new Set();
   const api=()=>"/api/atlas/"+version;
+  const layer=$("auditLayer"),key=$("atlasKey"),stateKey=key.innerHTML;
+  const auditColor=r=>{
+    if(layer.value==="state")return colors[r?.state]??"#657785";
+    if(r?.state==="failed")return colors.failed;
+    if(!r?.audit)return "#657785";
+    if(layer.value==="review")return r.audit.warnings?"#ffcb68":"#59ecc0";
+    const n=layer.value==="ms"?r.audit.ms/60000:r.audit.medianM/1500;
+    return "hsl("+Math.round(185-163*Math.min(1,n))+" 85% 63%)";
+  };
+  const legend=()=>{
+    layer.hidden=!review||!version||!show;
+    key.hidden=!version||!show;
+    if(layer.value==="state")key.innerHTML=stateKey;
+    else key.textContent=({review:"绿 · 采样通过　黄 · 待复核",medianM:"各岛崖高中位数的中位数 · 青 0 至橙 1500+ m",
+      ms:"整群生成与取景 · 青 0 至橙 60+ s"})[layer.value]+"　灰 · 未验　红 · 失败";
+  };
+  layer.onchange=()=>{legend();planet.drawSoon();planet.actions.changed();};
+  if(review) {
+    $("openAtlas").textContent="预生成与验收";
+    $("atlasDialog").querySelector("h2").firstChild.textContent="全星岛群 · 生成与验收";
+    $("reviewTools").hidden=$("reviewChoice").hidden=false;
+    if(["review","ms","medianM"].includes(initial.get("coverage")))layer.value=initial.get("coverage");
+  }
   const onPlanet=()=>$("islands").hidden && $("editor").hidden && !$("world").hidden;
   function banner(text) {
     $("arrival").hidden=!text;
@@ -59,7 +83,89 @@ export function flight({planet,job,selectPoint,open,toast,initial}) {
     $("atlasDialog").close();
     turn();
     selectPoint({id:node,lat:p.lat,lon:p.lon});
-    planet.moveTo({lat:p.lat,lon:p.lon,zoom:18});
+    planet.moveTo({lat:p.lat,lon:p.lon,zoom:items.get(node)?.state==="ready"?18:12});
+  };
+  const error=e=>$("atlasError").textContent=e.message;
+  const elapsed=ms=>(ms/1000).toFixed(1)+" s";
+  const bit=(el,tag,text)=>{
+    const item=document.createElement(tag);item.textContent=text;el.append(item);return item;
+  };
+  async function details(row) {
+    const id=version,box=$("auditDetail");
+    try {
+      const data=await request("/api/review/"+id+"/"+row.node);
+      if(id!==version||!data)return;
+      box.replaceChildren();box.hidden=false;$("caseList").hidden=true;
+      box.append(button("收起",()=>box.hidden=true));
+      const neighbors=new Set(data.pairs);
+      for(const entry of items.values())if(entry.audit?.neighbors?.includes(row.node))neighbors.add(entry.node);
+      bit(box,"b","　#"+row.node+" · 岸线采样 · "+(neighbors.size?"已与 "+neighbors.size+" 个近邻群核对投影":"暂无相邻群投影对照"));
+      bit(box,"small","群心 "+data.anchor.lat.toFixed(4)+"°, "+data.anchor.lon.toFixed(4)+"° · "+data.areaKm2.toFixed(1)+" km² · 相对岛龄 "+data.age.toFixed(2)+" · "+data.overview.slice(0,12));
+      const visit=island=>()=>{$("atlasDialog").close();go(row.node,false,false,
+        new URLSearchParams({v:id,group:row.node,island,view:"island"}));};
+      const flagged=new Set(data.issues.map(i=>i.island));
+      for(const issue of data.issues) {
+        const line=bit(box,"p",issue.reason+(issue.x==null?"":" · X "+issue.x.toFixed(1)+" Z "+issue.z.toFixed(1)+" m"));
+        line.prepend(button("查看岛 #"+issue.island,visit(issue.island)));
+      }
+      const table=document.createElement("table");box.append(table);
+      const head=table.insertRow();
+      for(const h of ["岛号","点数","岸长 km","跨度 m","崖高 最小 / 中位 / 最大 m","主轴 °","沿格线"])bit(head,"th",h);
+      for(const i of data.islands.sort((a,b)=>Number(flagged.has(b.id))-Number(flagged.has(a.id)))){
+        const tr=table.insertRow();
+        tr.classList.toggle("warn",flagged.has(i.id));
+        tr.insertCell().append(button("#"+i.id,visit(i.id)));
+        for(const v of [i.points,(i.perimeterM/1000).toFixed(2),Math.round(i.spanM),[i.minM,i.medianM,i.maxM].map(Math.round).join(" / "),
+          i.axisDeg.toFixed(1),(100*i.gridFraction).toFixed(1)+"%"])tr.insertCell().textContent=v;
+      }
+      bit(box,"small","主轴按岸段方向加权，从东向南计。投影相交需结合高程复核。");
+    } catch(e){error(e);}
+  }
+  async function cases() {
+    const id=version,box=$("caseList");
+    try {
+      const data=await request("/api/cases");
+      if(id!==version)return;
+      box.hidden=false;$("auditDetail").hidden=true;
+      box.replaceChildren(button("收起",()=>box.hidden=true));
+      bit(box,"small","生成失败自动留档。先按原参数新建，再打开对照样本重验。");
+      for(const c of data) {
+        if(c.invalid){bit(box,"p",c.invalid);continue;}
+        const row=bit(box,"div","");row.className="atlas-row";
+        bit(row,"span","种子 "+c.input.seed+" · "+c.id.slice(0,8)+" · #"+c.node+" · "+elapsed(c.ms));
+        row.append(button("按原参数新建",()=>{$("atlasDialog").close();start({...c.input,full:true});}));
+        if(job().sha256===c.planetHash){
+          row.append(button("定位",()=>locate(c.node)));
+          if(c.id!==version)row.append(button("在本版重验",async()=>{
+            try {
+              await request(api(),{action:"retest",key:c.key,node:c.node});
+              box.hidden=true;$("atlasFilter").value=c.node;refresh();
+            } catch(e){error(e);}
+          }));
+        }
+        bit(row,"small",c.error||"原轮廓 "+c.overview?.slice(0,12));
+        const result=items.get(c.node);
+        if(result?.comparedTo===c.key) {
+          const match=c.overview && result.audit ? (c.overview===result.audit.overview?" · 轮廓一致":" · 轮廓有变化"):"";
+          bit(row,"b","本版 · "+states[result.state]+(result.audit?" · "+elapsed(result.audit.ms):"")+match);
+        }
+      }
+    } catch(e){error(e);}
+  }
+  $("openCases").onclick=cases;
+  $("showReview").onclick=()=>{
+    show=true;layer.value="review";$("coverage").setAttribute("aria-pressed",true);
+    $("atlasDialog").close();layer.onchange();
+  };
+  $("reviewMode").onchange=()=>{
+    const region=$("reviewMode").value==="region";
+    $("rangeFrom").parentNode.firstChild.textContent=region?"中心群号":"起始群号";
+    $("rangeCount").parentNode.firstChild.textContent=region?"角半径 °":"连续群数";
+    $("rangeCount").max=region?180:planet.planet.count;
+    $("rangeCount").min=$("rangeCount").step=region ? .01 : 1;
+    $("rangeCount").value=region?1:3;
+    $("selectAllGroups").hidden=region;
+    $("submitBatch").textContent=$("reviewMode").value==="batch"?"加入预生成":"加入验收";
   };
   function status() {
     const all=[...items.values()],count=k=>all.filter(r=>r.state===k).length;
@@ -69,6 +175,14 @@ export function flight({planet,job,selectPoint,open,toast,initial}) {
     $("atlasSummary").textContent=summary;
     $("pauseBatch").textContent=paused?"继续队列":"暂停队列";
     if(!$("atlasDialog").open)return;
+    if(review) {
+      const done=all.filter(r=>r.audit),sum=k=>done.reduce((s,r)=>s+r.audit[k],0);
+      const totals=$("reviewTotals");totals.replaceChildren();
+      for(const [label,n] of [["已验群 / 岛",done.length+" / "+sum("count")],["待复核 / 失败群",done.filter(r=>r.audit.warnings).length+" / "+failed],
+          ["平均生成耗时",done.length?elapsed(sum("ms")/done.length):"—"],["轮廓占用",(sum("bytes")/1048576).toFixed(2)+" MB"]]){
+        const cell=bit(totals,"div","");bit(cell,"b",n);bit(cell,"small",label);
+      }
+    }
     const list=$("atlasList");
     const rank={failed:0,running:1,ready:2,outline:3,queued:4};
     const rows=all.sort((a,b)=>rank[a.state]-rank[b.state]||a.node-b.node);
@@ -80,6 +194,9 @@ export function flight({planet,job,selectPoint,open,toast,initial}) {
       name.textContent="#"+r.node+" · "+states[r.state]+" "+(r.error||r.stage||(r.count?r.count+" 岛":""));
       name.style.color=colors[r.state];
       el.append(name,button("定位",()=>locate(r.node)));
+      if(review && r.audit)el.append(button("逐岛",()=>details(r)),button("留样",async()=>{
+        try{await request(api(),{action:"case",node:r.node});await cases();}catch(e){error(e);}
+      }));
       if(r.state!=="running")el.append(button(r.state==="failed"?"重试":"进入",()=>{
         $("atlasDialog").close();go(r.node);
       }));
@@ -89,6 +206,8 @@ export function flight({planet,job,selectPoint,open,toast,initial}) {
           $("atlasError").textContent="已清理 "+(result.freed/1048576).toFixed(1)+" MB 可重建视图";
         } catch(e){$("atlasError").textContent=e.message;}
       }));
+      if(review && r.audit)bit(el,"small",(r.audit.warnings?"待复核 "+r.audit.warnings+" 项":"岸线采样通过")+" · 崖高中位数 "+
+        Math.round(r.audit.medianM)+" m · "+elapsed(r.audit.ms)+(r.comparedTo?" · 已重验":""));
       return el;
     }));
     if(visible.length>100)list.append("显示前 100 项，可输入群号筛选。");
@@ -102,6 +221,13 @@ export function flight({planet,job,selectPoint,open,toast,initial}) {
       if(seq!==revision || id!==version)return;
       paused=result.paused;
       items=new Map(result.groups.map(r=>[r.node,r]));
+      if(landing) {
+        const action=landing;landing=null;
+        $("openAtlas").click();
+        const selected=items.get(planet.selection?.id);
+        if(action==="cases")cases();
+        else if(selected?.audit)details(selected);
+      }
       status();planet.drawSoon();
       if(target!==null)settle();
       if(result.groups.some(r=>r.state==="running" || (!paused && r.state==="queued")))poll=setTimeout(refresh,1000);
@@ -115,7 +241,8 @@ export function flight({planet,job,selectPoint,open,toast,initial}) {
     turn();clearTimeout(poll);revision++;version=id;
     items.clear();shapes.clear();fetching.clear();
     $("atlasTools").hidden=$("atlasCount").hidden=!version;
-    $("atlasKey").hidden=!version||!show;
+    legend();
+    $("caseList").hidden=$("auditDetail").hidden=true;
     if(version)refresh();
   }
   function settle() {
@@ -181,7 +308,7 @@ export function flight({planet,job,selectPoint,open,toast,initial}) {
       if(zoom>=14 && ["ready","outline"].includes(r?.state))visible.push({p,d});
       if(show) {
         ctx.beginPath();ctx.arc(x,y,r?5:2,0,Math.PI*2);
-        ctx.fillStyle=colors[r?.state]??"#657785";ctx.fill();
+        ctx.fillStyle=auditColor(r);ctx.fill();
       }
     }
     if(planet.layer.key==="overview"||show)for(const {p} of visible.sort((a,b)=>a.d-b.d).slice(0,16)) {
@@ -207,10 +334,12 @@ export function flight({planet,job,selectPoint,open,toast,initial}) {
   }
   $("coverage").onclick=()=>{
     show=!show;$("coverage").setAttribute("aria-pressed",show);
-    $("atlasKey").hidden=!show;planet.drawSoon();planet.actions.changed();
+    legend();planet.drawSoon();planet.actions.changed();
   };
   $("openAtlas").onclick=()=>{
     $("rangeFrom").value=planet.selection?.id??0;
+    $("caseList").hidden=$("auditDetail").hidden=true;
+    $("atlasFilter").value="";
     $("atlasError").textContent="";$("atlasDialog").showModal();status();refresh();
   };
   $("atlasFilter").oninput=status;
@@ -218,11 +347,12 @@ export function flight({planet,job,selectPoint,open,toast,initial}) {
   async function manage(action) {
     try {
       $("atlasError").textContent="";
-      await request(api(),{action,start:+$("rangeFrom").value,count:+$("rangeCount").value});
+      const start=+$("rangeFrom").value,count=+$("rangeCount").value;
+      await request(api(),action==="region"?{action:"review",center:start,radius:count}:{action,start,count});
       refresh();
     } catch(e) { $("atlasError").textContent=e.message; }
   }
-  $("precompute").onsubmit=e=>{e.preventDefault();manage("batch");};
+  $("precompute").onsubmit=e=>{e.preventDefault();manage($("reviewMode").value);};
   $("pauseBatch").onclick=()=>manage(paused?"resume":"pause");
   $("stopBatch").onclick=()=>manage("stop");
   $("freezeIsland").onclick=async()=>{
@@ -248,5 +378,5 @@ export function flight({planet,job,selectPoint,open,toast,initial}) {
     show=true;
     $("coverage").setAttribute("aria-pressed",true);
   }
-  return {sync,draw,go,turn,zoom,refresh,coverage:()=>show&&!!version};
+  return {sync,draw,go,turn,zoom,refresh,coverage:()=>show&&!!version&& (layer.value==="state"?"1":layer.value)};
 }

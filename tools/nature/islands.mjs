@@ -61,12 +61,12 @@ function crossSection(buffer) {
   $("slice").hidden=false;
 }
 
-export function islands({planet,job,initial,flight,selectPoint}) {
+export function islands({planet,job,initial,flight,selectPoint,review,start}) {
   let terrain,info,ready,active,place,spots=[],selected,epoch=0,timer,backLink="",flash,remember;
   let groupPose,wholePose,probeSeq=0,marker,showMarks=true;
   const viewer=$("islands");
   let transfer=null,worldSpan=0,islandSpan=0,overview=null,interior=null;
-  const atlas=flight?.({planet,job,initial,selectPoint,toast:flashMessage,
+  const atlas=flight?.({planet,job,initial,selectPoint,review,start,toast:flashMessage,
     open(node,approach,island,direct){
       const q=new URLSearchParams({v:job().id,group:node,view:island==null?"group":"island"});
       if(island!=null)q.set("island",island);

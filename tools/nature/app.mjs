@@ -73,7 +73,7 @@ function viewQuery() {
     show:Object.keys(switches).filter(k=>config[k]).join(","),opacity:config.opacity});
   if(selection?.id!==undefined) params.set("group",selection.id);
   else if(selection) params.set("point",selection.lat+","+selection.lon);
-  if(scene.flight?.coverage())params.set("coverage","1");
+  if(scene.flight?.coverage())params.set("coverage",scene.flight.coverage());
   return "?"+params;
 }
 
@@ -451,8 +451,8 @@ async function init() {
     if(service.activity) {
       const {islands}=await import("./islands.mjs");
       const flight=service.atlas ? (await import("./flight.mjs")).flight : null;
-      if(target && params.has("coverage"))initial.set("coverage","1");
-      syncIslands=islands({planet:scene,job:()=>current,initial,flight,selectPoint});
+      if(target && params.has("coverage"))initial.set("coverage",params.get("coverage"));
+      syncIslands=islands({planet:scene,job:()=>current,initial,flight,selectPoint,review:service.review,start});
       if(scene.flight?.coverage())remember();
     }
   } catch(e) {

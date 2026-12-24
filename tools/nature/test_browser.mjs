@@ -140,7 +140,8 @@ async function run({send,errors}) {
   const jobs=await get();
   if(!preview) assert.equal(jobs.length,0,"请使用独立空工作区");
   await setSize(1440,900);
-  const saved=jobs.find(j=>j.seed===42 && j.schema===2 && j.status==="ready");
+  const selectable=jobs.filter(j=>j.seed===42 && j.schema===2 && j.status==="ready");
+  const saved=terrainCheck?selectable.find(j=>j.input?.tilt===34 && !j.input.regions.length)??selectable[0]:selectable[0];
   if(preview) assert.ok(saved,"请先在操作台生成 v2 种子 42");
   if(flightCheck) {
     const {checkFlight}=await import("./test_flight.mjs");

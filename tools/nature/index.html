@@ -98,6 +98,10 @@
       </div>
       <small id="atlasCount" hidden></small>
       <small id="atlasKey" hidden>灰 · 未生成　蓝 · 轮廓　绿 · 已展开<br>紫 · 排队　黄 · 构建中　红 · 失败</small>
+      <select id="auditLayer" hidden aria-label="生成与验收图层">
+        <option value="state">生成状态</option><option value="review">岸线验收</option>
+        <option value="medianM">岛缘崖高</option><option value="ms">生成耗时</option>
+      </select>
       <div id="probe"></div>
       <div id="source"></div>
       <section id="applied"></section>
@@ -196,11 +200,24 @@
   <dialog id="atlasDialog">
     <h2>全星岛群<button data-close aria-label="关闭"><svg><use href="#close"/></svg></button></h2>
     <p id="atlasSummary"></p>
+    <section id="reviewTools" hidden>
+      <div id="reviewTotals"></div>
+      <div class="body-actions">
+        <button id="showReview">在行星上查看验收</button>
+        <button id="openCases">对照样本</button>
+      </div>
+      <div id="caseList" hidden></div>
+      <div id="auditDetail" hidden></div>
+    </section>
     <form id="precompute">
+      <label id="reviewChoice" hidden>任务范围<select id="reviewMode">
+        <option value="batch">预生成并验收</option><option value="review">按群号补验</option>
+        <option value="region">按球面区域验收</option>
+      </select></label>
       <label>起始群号<input id="rangeFrom" type="number" min="0" step="1" required></label>
       <label>连续群数<input id="rangeCount" type="number" min="1" step="1" value="3" required></label>
       <button type="button" id="selectAllGroups">选择全星</button>
-      <button class="primary">加入预生成</button>
+      <button class="primary" id="submitBatch">加入预生成</button>
     </form>
     <small>逐群形成后保留真实轮廓及复算凭证。进入时再展开完整数据。全星任务可能耗时数天，首次可先选少量群。</small>
     <div class="body-actions"><button id="pauseBatch">暂停队列</button><button id="stopBatch">移除待生成任务</button></div>

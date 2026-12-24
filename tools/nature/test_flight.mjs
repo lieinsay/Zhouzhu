@@ -14,6 +14,15 @@ export async function checkFlight({send,evaluate,expect,click,snap,base,saved,er
   await send("Page.navigate",{url:base+"?v="+saved.id+"&group=3680&zoom=20"});
   await expect("document.querySelector('#atlasCount')?.textContent.includes('8000')");
   await click("#coverage");
+  if(service.groups.find(r=>r.node===3680)?.audit) {
+    await click("#openAtlas");
+    await evaluate("document.querySelector('#atlasFilter').value='3680';document.querySelector('#atlasFilter').dispatchEvent(new Event('input'))");
+    await expect("document.querySelector('#atlasList').textContent.includes('逐岛')");
+    await evaluate("[...document.querySelectorAll('#atlasList button')].find(b=>b.textContent==='逐岛').click()");
+    await expect("document.querySelectorAll('#auditDetail tr').length===25");
+    await click("#showReview");
+    await expect("new URL(location.href).searchParams.get('coverage')==='review'");
+  }
   await send("Page.reload",{ignoreCache:true});
   await expect("document.querySelector('#coverage')?.getAttribute('aria-pressed')==='true' && new URL(location.href).searchParams.has('coverage') && document.querySelector('#atlasCount').textContent.includes('8000')");
   await snap("flight-planet");

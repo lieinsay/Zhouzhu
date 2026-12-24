@@ -4,7 +4,25 @@
 #flightBanner {pointer-events:none;top:auto;bottom:104px}
 #atlasTools button,#staticLayers button {flex:1;padding:7px}
 #atlasCount {margin-bottom:15px}
-#atlasDialog {width:min(680px,95vw)}
+#atlasDialog {width:min(820px,95vw)}
+#reviewTools {margin:0 0 16px}
+#reviewTotals {display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:12px}
+#reviewTotals div,#auditDetail,#caseList {background:#081825;border-radius:8px;padding:12px}
+#reviewTotals b {display:block;font-size:18px;color:#9fefde;margin-bottom:5px}
+#auditDetail,#caseList {max-height:47dvh;overflow:auto;margin-top:12px;overflow-wrap:anywhere}
+#auditDetail table {width:100%;min-width:590px;font-size:12px;text-align:right;line-height:1.9;font-variant-numeric:tabular-nums;white-space:nowrap}
+#auditDetail tr:first-child {position:sticky;top:-12px;background:#081825}
+#auditDetail td button {font-size:12px;padding:5px 9px}
+#auditDetail tr.warn td,#auditDetail p {color:#ffcc76}
+#auditDetail p {margin:12px 0}
+#auditDetail p button {margin-right:10px;padding:4px 8px;color:#ffdc90}
+#atlasDialog:has(#auditDetail:not([hidden]),#caseList:not([hidden])) #reviewTools ~ :not(#atlasError) {display:none}
+#atlasDialog:has(#auditDetail:not([hidden]),#caseList:not([hidden])) #reviewTools {margin-bottom:0}
+#auditDetail th {color:#abd5e5}
+#auditLayer {width:100%;margin-bottom:10px}
+#precompute select {margin-top:5px;display:block;width:100%}
+#precompute #reviewChoice {min-width:150px}
+#atlasList .atlas-row small {flex-basis:100%}
 #atlasSummary {margin:14px 0}
 #precompute {display:flex;align-items:end;flex-wrap:wrap;gap:9px;margin-bottom:10px}
 #precompute label {flex:1;min-width:92px;color:var(--sub);font-size:12px}
