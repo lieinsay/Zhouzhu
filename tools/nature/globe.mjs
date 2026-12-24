@@ -1,6 +1,7 @@
 import {clamp, longitude, nearest, wrap} from "./planet.mjs";
 import {colorIndex, colorTable, layerData, layers} from "./layers.mjs";
 import {makeSurface, paintSphere} from "./surface.mjs";
+import {distance,regionColors} from "./recipe.mjs";
 
 const deg = Math.PI / 180, tau = Math.PI * 2;
 export const home = () => ({lat:15,lon:8,zoom:1});
@@ -52,8 +53,6 @@ export class Globe {
     const {width:w,height:h}=this.canvas.getBoundingClientRect();
     this.w=w; this.h=h;
     this.ratio=Math.min(devicePixelRatio,2);
-    this.canvas.width=w*this.ratio;
-    this.canvas.height=h*this.ratio;
     this.cx=w/2;
     this.cy=h/2;
     this.drawSoon();
@@ -65,6 +64,8 @@ export class Globe {
       return {id,lat,lon:g.lon[id],xyz:vector(lat,g.lon[id]),size:clamp(Math.sqrt(g.area_km2[id])/52,.35,2.6)};
     });
     this.pause();
+    this.cancelDrawing();
+    this.draft=null;
     Object.assign(this,{planet,surface,points,camera,config,selection});
     this.setLayer(layer);
   }
@@ -131,6 +132,9 @@ export class Globe {
     if (!(this.w>0 && this.h>0)) return;
     const {canvas,buffer,layer,camera,w,h,cx,cy,ratio}=this;
     const config=this.display;
+    // 等到本帧实际重绘时才调整底图尺寸，避免面板收放时在两帧之间清空画布。
+    if(canvas.width!==Math.round(w*ratio)) canvas.width=Math.round(w*ratio);
+    if(canvas.height!==Math.round(h*ratio)) canvas.height=Math.round(h*ratio);
     const ctx=canvas.getContext("2d");
     const radius=Math.min(w,h)*.474*camera.zoom;
     this.radius=radius;
@@ -167,6 +171,7 @@ export class Globe {
     if(layer.key==="band") this.edges(ctx);
     if(config.streams) this.wind(ctx);
     this.markers(ctx,config);
+    this.overlays(ctx);
     ctx.restore();
     if(this.selection) this.reticle(ctx);
     this.actions.drawn();
@@ -272,19 +277,62 @@ export class Globe {
     const [lat,lon,r]=this.planet.head.g_storm;
     if(!r) return;
     const [x,y,z]=this.at(lat,lon);
+    this.cap(ctx,{lat,lon,radius:r},"#fff5dbca","",true);
     if(z<.18) return;
-    ctx.beginPath();
-    for(let i=0;i<=90;i++) {
-      const a=i*tau/90;
-      const [px,py]=this.at(lat+r*Math.sin(a),lon+r*Math.cos(a)/Math.cos(lat*deg));
-      ctx.lineTo(px,py);
-    }
-    ctx.setLineDash([3,3]); ctx.strokeStyle="#fff5dbca"; ctx.lineWidth=1.25; ctx.stroke(); ctx.setLineDash([]);
     if (this.radius>190 && !this.selection) {
       ctx.font="12px system-ui"; ctx.fillStyle="#fff5dc"; ctx.shadowColor="#07131b"; ctx.shadowBlur=4;
       ctx.fillText("永暴",x+this.radius*r*deg+5,y+3);
       ctx.shadowBlur=0;
     }
+  }
+  // 正交投影真实小圆。在极区、跨 ±180° 和背半球均使用同一个三维基底。
+  cap(ctx,cap,color,label,dashed) {
+    const lat=cap.lat*deg, lon=cap.lon*deg, a=cap.radius*deg;
+    const center=vector(cap.lat,cap.lon), east=[Math.cos(lon),0,-Math.sin(lon)];
+    const north=[-Math.sin(lat)*Math.sin(lon),Math.cos(lat),-Math.sin(lat)*Math.cos(lon)];
+    const steps=Math.max(96,Math.min(720,Math.ceil(this.radius*Math.sin(a))));
+    ctx.save();
+    ctx.beginPath();
+    let visible=false;
+    for(let i=0;i<=steps;i++) {
+      const t=i*tau/steps, e=Math.sin(a)*Math.sin(t), n=Math.sin(a)*Math.cos(t);
+      const [x,y,z]=this.project(center.map((v,j)=>v*Math.cos(a)+e*east[j]+n*north[j]));
+      if(z>=0) visible?ctx.lineTo(x,y):ctx.moveTo(x,y);
+      visible=z>=0;
+    }
+    if(dashed) ctx.setLineDash(label?[7,4]:[3,3]);
+    ctx.strokeStyle=color;
+    ctx.lineWidth=label?2:1.25;
+    ctx.shadowColor="#081019"; ctx.shadowBlur=3;
+    ctx.stroke();
+    const [x,y,z]=this.project(center);
+    if(label && z>0) {
+      ctx.font="bold 12px system-ui";
+      ctx.fillStyle="#08151dec"; ctx.fillRect(x-5,y-11,ctx.measureText(label).width+12,22);
+      ctx.fillStyle=color; ctx.fillText(label,x+1,y+4);
+    }
+    ctx.restore();
+  }
+  overlays(ctx) {
+    const recipe=this.draft??this.input;
+    if(!recipe) return;
+    recipe.regions.forEach((r,i)=>this.cap(ctx,r,regionColors[r.kind],"#"+(i+1),!!this.draft));
+    if(this.draft?.storm) this.cap(ctx,this.draft.storm,regionColors.storm,"永暴草稿",true);
+    if(this.tracing) this.cap(ctx,this.tracing,regionColors[this.drawing],this.tracing.radius.toFixed(1)+"°",true);
+  }
+  cancelDrawing() {
+    this.tracing=null;
+    this.drawing=null;
+    this.canvas.classList.remove("drawing");
+    this.actions.guide?.(null);
+    this.drawSoon();
+  }
+  drawRegion(kind) {
+    this.pause();
+    this.actions.hover(null);
+    this.drawing=kind;
+    this.canvas.classList.add("drawing");
+    this.actions.guide(kind);
   }
   reticle(ctx) {
     const {lat,lon,id}=this.selection;
@@ -354,12 +402,30 @@ export class Globe {
       if(e.button!==0 || !this.planet) return;
       this.pause();
       this.actions.hover(null);
+      if(this.drawing) {
+        const center=this.pick(e.offsetX,e.offsetY,0);
+        if(!center || this.tracing) return;
+        canvas.setPointerCapture(e.pointerId);
+        this.tracing={...center,radius:this.drawing==="storm"?4:8,id:e.pointerId};
+        this.drawSoon();
+        return;
+      }
       canvas.setPointerCapture(e.pointerId);
       pointers.set(e.pointerId,e);
       this.dragged=pointers.size>1;
       this.origin=e;
     };
     canvas.onpointermove = e => {
+      if(this.drawing) {
+        if(this.tracing?.id===e.pointerId) {
+          const edge=this.pick(e.offsetX,e.offsetY,0);
+          if(edge) {
+            this.tracing.radius=Number(distance(this.tracing,edge).toFixed(2));
+            this.drawSoon(true);
+          }
+        }
+        return;
+      }
       const prev=pointers.get(e.pointerId);
       if(!prev) {
         if(!this.spinning && e.pointerType!=="touch") this.actions.hover(this.pick(e.offsetX,e.offsetY),e);
@@ -376,8 +442,14 @@ export class Globe {
       this.drawSoon(true);
     };
     canvas.onpointerleave = () => this.actions.hover(null);
-    canvas.onpointercancel = e => { pointers.delete(e.pointerId); this.dragged=true; };
+    canvas.onpointercancel = e => { pointers.delete(e.pointerId); this.dragged=true; this.cancelDrawing(); };
     canvas.onpointerup = e => {
+      if(this.tracing?.id===e.pointerId) {
+        const {lat,lon,radius}=this.tracing,kind=this.drawing;
+        this.cancelDrawing();
+        this.actions.addCap(kind,{lat:Number(lat.toFixed(4)),lon:Number(lon.toFixed(4)),radius});
+        return;
+      }
       if (!pointers.delete(e.pointerId)) return;
       if(!this.dragged) this.actions.select(this.pick(e.offsetX,e.offsetY,e.pointerType==="touch"?13:7));
       this.actions.changed();

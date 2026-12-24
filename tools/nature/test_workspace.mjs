@@ -4,13 +4,17 @@ import {spawnSync} from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import {setTimeout as wait} from "node:timers/promises";
-import {Workspace,here,repo} from "./workspace.mjs";
+import {Workspace,here,repo,legacyParameters} from "./workspace.mjs";
+import {createHash} from "node:crypto";
 import {readPlanet} from "./planet.mjs";
 import {conflicts} from "./recipe.mjs";
 
 const output=path.join(repo,"build");
 fs.mkdirSync(output,{recursive:true});
 const root=fs.mkdtempSync(path.join(output,"nature-v2-verify-"));
+const partial=Buffer.from("planet\tnum\ts02.wind.trade_speed\t9.5\r\n");
+assert.deepEqual(legacyParameters(partial,createHash("sha256").update(partial).digest("hex")),{trade:9.5});
+assert.deepEqual(legacyParameters(partial,"mismatch"),{});
 let ws=new Workspace(root);
 async function generate(input,expected="ready") {
   const job=ws.start(input);

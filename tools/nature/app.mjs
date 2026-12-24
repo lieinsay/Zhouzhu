@@ -2,6 +2,8 @@ import {clamp,readPlanet} from "./planet.mjs";
 import {categories,layers} from "./layers.mjs";
 import {Globe,home,defaults,backdrop} from "./globe.mjs";
 import {position,details,source,tooltip,legend} from "./probe.mjs";
+import {Editor,applied} from "./editor.mjs";
+import {versions,stageReport} from "./versions.mjs";
 
 const $ = id => document.getElementById(id);
 let jobs=[],current,request=0,pending,notice,pollTimer;
@@ -14,6 +16,8 @@ const escapeText = text => String(text).replaceAll("&","&amp;").replaceAll("<","
 const shortcuts = {overview:"全景",plate_id:"板块",precip:"降水",temp:"气温",speed:"风场",band:"风带"};
 const switches = {markers:"岛群标记",grid:"经纬网",atmosphere:"大气辉光",clouds:"示意云纹",plates:"板块边界",streams:"风向流线",contours:"等值线"};
 const scene=new Globe($("sphere"),{
+  guide:kind=>editor.guide(kind),
+  addCap:(kind,values)=>editor.add(kind,values,editor.replacing),
   spin:active=>$("spin").setAttribute("aria-pressed",active),
   drawn() {
     $("viewPos").textContent="中心　"+position(scene.camera.lat,scene.camera.lon,1);
@@ -31,6 +35,20 @@ const scene=new Globe($("sphere"),{
   select:selectPoint,
   changed:remember
 });
+const editor=new Editor(scene,start);
+$("editParams").onclick=()=>{
+  if($("editor").hidden) editor.open(current);
+  else editor.close();
+};
+versions({api,scene,title,stamp,toast,active:()=>current,refresh:refreshJobs,
+  open(job,params) {
+    pending=null;
+    return openVersion(job,params);
+  },
+  async copy(job) {
+    pending=null;
+    if(current?.id===job.id || await openVersion(job)) editor.open(job,true);
+  }});
 
 function toast(text) {
   $("toast").textContent=text;
@@ -101,12 +119,16 @@ async function openVersion(job,params=new URLSearchParams()) {
     if(seq!==request) return;
     const planet=readPlanet(bytes,job.seed);
     const view=parseView(params,planet);
+    editor.close();
+    scene.input=job.input;
     scene.open(planet,...view);
     current=job;
     for(const option of $("layer").options) option.hidden=option.disabled=!!layers[option.value].v2&&!planet.natural;
     $("start").hidden=true;
     $("world").hidden=false;
     $("new").hidden=false;
+    $("editParams").hidden=false;
+    $("applied").innerHTML=applied(job);
     $("number").placeholder="岛群编号 0 – "+(planet.count-1);
     $("number").value=scene.selection?.id??"";
     $("searchError").hidden=true;
@@ -119,7 +141,7 @@ async function openVersion(job,params=new URLSearchParams()) {
     return true;
   } catch(e) {
     if(seq!==request) return;
-    errorStatus("打开 "+title(job)+" 失败 · "+e.message,job.seed);
+    errorStatus("打开 "+title(job)+" 失败 · "+e.message,job.input);
     $("version").value=current?.id??"";
     if(!current) welcome();
     return false;
@@ -174,7 +196,7 @@ function selectPoint(point) {
   $("number").value=point?.id??"";
   $("searchError").hidden=true;
   scene.drawSoon(); update(); remember();
-  document.querySelector("aside").scrollTop=0;
+  $("inspect").scrollTop=0;
 }
 function focus({lat,lon}) {
   scene.moveTo({lat,lon,zoom:Math.max(scene.camera.zoom,3.5)});
@@ -256,6 +278,12 @@ function updateVersions() {
   $("version").replaceChildren(...ready.map(job=>new Option(title(job),job.id)));
   $("version").value=current?.id??"";
 }
+async function refreshJobs() {
+  jobs=(await api()).jobs;
+  if(current) current=jobs.find(j=>j.id===current.id)??current;
+  updateVersions();
+  return jobs;
+}
 function welcome() {
   $("start").hidden=false;
   $("first").append($("draft"));
@@ -263,14 +291,15 @@ function welcome() {
 function busy(value) {
   $("run").disabled=value;
   $("new").disabled=value;
+  if(!$("editor").hidden) editor.preview(editor.read());
 }
-function errorStatus(text,seed) {
+function errorStatus(text,input) {
   $("job").hidden=false;
   $("job").classList.add("failed");
   $("stage").textContent=text;
   $("progress").hidden=true;
-  $("retry").hidden=seed===undefined;
-  $("retry").onclick=()=>start(seed);
+  $("retry").hidden=!input;
+  $("retry").onclick=()=>start(input);
   $("dismiss").hidden=false;
 }
 $("dismiss").onclick=()=>{$("job").hidden=true;};
@@ -299,20 +328,20 @@ async function follow(job) {
   jobs=[job,...jobs.filter(item=>item.id!==job.id)];
   updateVersions();
   if(job.status==="failed") {
-    errorStatus("种子 "+job.seed+" · "+job.stage+"失败 · "+job.error,job.seed);
+    errorStatus("种子 "+job.seed+" · "+job.stage+"失败 · "+job.error,job.input);
   } else {
     $("job").hidden=true;
     if(activate && !(await openVersion(job))) return;
     toast(title(job)+" 已保存 · "+duration(job.ms));
   }
 }
-async function start(seed) {
+async function start(input) {
   clearTimeout(pollTimer);
   busy(true);
   // 提交也有一次往返。用户在收到任务编号之前切版同样使本次自动打开失效。
   const revision=request;
   try {
-    const job=await api("",{seed});
+    const job=await api("",input);
     pending=request===revision ? job.id : null;
     $("create").close();
     $("report").close();
@@ -321,7 +350,7 @@ async function start(seed) {
   } catch(error) {
     busy(false);
     $("create").close();
-    errorStatus(error.message,seed);
+    errorStatus(error.message,input);
   }
 }
 $("new").onclick=()=>{
@@ -338,7 +367,7 @@ $("generate").onsubmit=e=>{
     return;
   }
   $("hint").className="";
-  start(Number(value));
+  start({seed:Number(value)});
 };
 $("version").onchange=e=>{
   pending=null;
@@ -349,8 +378,7 @@ async function report() {
   const body=$("reportBody");
   if(!$("report").open) $("report").showModal();
   try {
-    jobs=(await api()).jobs;
-    updateVersions();
+    await refreshJobs();
   } catch(error) {
     body.textContent=error.message;
     return;
@@ -363,7 +391,9 @@ async function report() {
       <p>检查版本、种子、尺寸、有限值、坐标、板块引用、年降水单位与四季份额。打开时复核原包及参数 SHA-256。</p>
       <p class="warning">${current.schema===1?"旧版只读 · 旧布局规则仍影响群心分布与局地气候。":"自然规则 v2 · 已检查群心约束与毛集水单位。详细岸线未生成，无岛区只核验群心。"}</p>
       <p>未覆盖 · 真实云量、海面实温和独立雨影未导出。未生成详细岛体、河网与地下结构。本页不提供时间推演。</p>
-      <details><summary>产物、参数和来源</summary><p>主仓 C++ · ${escapeText(current.rules)} · ${escapeText(c.source)}<br>默认参数 v1，无手工干预。任务目录相对于启动时的输出目录。</p>
+      ${stageReport(current)}
+      <details><summary>产物、参数和来源</summary><p>主仓 C++ · ${escapeText(current.rules)} · ${escapeText(c.source)}<br>任务目录相对于启动时的输出目录。</p>
+      ${applied(current)}
       <code>${current.id}/<br>planet.bin · ${current.bytes} B<br>${current.sha256}<br>config.tsv<br>${current.configHash}<br>zhouzhu_gen<br>${current.binaryHash}</code></details>`;
   }
   const heading=document.createElement("h3");
@@ -375,14 +405,14 @@ async function report() {
     const status=ready?"已保存":failed?"失败":"进行中";
     article.innerHTML=`<b>${title(job)}</b><small>${stamp(job)} · ${status} · ${duration(job.ms??(Date.now()-job.started))}</small>
       <small class="error">${escapeText(job.error??"")}</small><small>${job.log.map(l=>escapeText(l.stage)+" "+l.ms+" ms").join(" → ")}</small>`;
-    if((ready||failed) && current?.id!==job.id) {
+    if((ready||(failed&&job.input)) && current?.id!==job.id) {
       const b=document.createElement("button");
       b.textContent=ready?"打开":"重试";
       b.disabled=failed && $("run").disabled;
       b.onclick=()=>{
         $("report").close();
         pending=null;
-        if(ready) openVersion(job); else start(job.seed);
+        if(ready) openVersion(job); else start(job.input);
       };
       article.prepend(b);
     }
@@ -411,7 +441,7 @@ async function init() {
     if(running) {
       if(!current) pending=running.id;
       follow(running);
-    } else if(jobs[0]?.status==="failed") errorStatus("上次任务失败 · "+jobs[0].error,jobs[0].seed);
+    } else if(jobs[0]?.status==="failed") errorStatus("上次任务失败 · "+jobs[0].error,jobs[0].input);
   } catch(e) {
     welcome();
     errorStatus("未能读取本机任务 · "+e.message);

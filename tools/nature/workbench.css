@@ -1,0 +1,99 @@
+/* 同一球面保留相机和图层，在观察与草稿之间切换。 */
+#editor {padding:0 18px; min-width:0}
+#editor:not([hidden]) {display:flex; flex-direction:column}
+#recipeForm {display:flex; flex-direction:column; flex:1}
+.edit-head {padding:18px 0 12px; border-bottom:1px solid var(--line)}
+.edit-head small {margin-top:5px; color:var(--gold)}
+.group-title {display:flex; align-items:center; justify-content:space-between; font-weight:600; margin:12px 0 9px}
+.group-title small {font-weight:400}
+.group-title button,.quiet,.cap-controls button {font-size:12px; font-weight:400; padding:4px 9px; color:var(--mint)}
+.group-title button:disabled {opacity:.5}
+#globalInputs>div {margin-bottom:9px}
+#globalInputs label {display:flex; align-items:center; justify-content:space-between; gap:7px; font-size:13px}
+#globalInputs input {max-width:49%; text-align:right; padding:5px 7px}
+#globalInputs small {margin-top:2px}
+#globalInputs small span {padding-right:5px; color:var(--mint)}
+.field-block {border-top:1px solid var(--line); margin-top:8px; padding-bottom:8px}
+.action-row,.version-tools,.version-actions {display:flex; gap:8px; align-items:center; justify-content:space-between}
+.action-row select {flex:1; font-size:13px; padding:8px}
+.action-row button {font-size:13px}
+#ruleHelp,.basis {margin:8px 0; font-size:12px}
+#addRegion {width:100%; background:none; border-style:dashed}
+#draftError {font-size:13px; max-height:16dvh; overflow:auto; padding:7px 10px; border-radius:7px; background:#44232a; border-left:3px solid #ff9079}
+#draftError:empty {display:none}
+.cap-controls.conflict, #recipeForm input[aria-invalid=true] {border-color:#ff9079}
+.edit-submit {margin-top:auto; padding:10px 0 16px; background:#0c1621; box-shadow:0 -8px 14px #0c1621; position:sticky; bottom:0; z-index:1}
+#editor {scroll-padding-bottom:calc(110px + 16dvh)}
+.edit-submit label {display:flex; align-items:center; gap:6px; font-size:12px; color:var(--sub); margin:5px 0 10px}
+.edit-submit button {flex:1; padding:8px}
+#undo {flex:.65}
+#applyDraft {flex:1.5}
+#sphere.drawing {cursor:crosshair}
+#drawGuide {display:flex; align-items:center; gap:10px; z-index:1; position:absolute; top:6px; left:50%; transform:translateX(-50%); background:#0d1c2bee; border:1px dashed var(--mint); color:var(--mint); padding:6px 10px; border-radius:9px; width:max-content; max-width:95%; font-size:13px; pointer-events:none}
+#drawGuide button {pointer-events:auto; padding:4px 7px; font-size:12px}
+.cap-controls {margin-top:10px; padding:9px 11px; background:#121f2e; border:1px solid #2b4151; border-radius:10px}
+.cap-controls h3 {font-size:13px}
+.cap-controls button[data-remove] {color:#eeb3a9; border:none}
+.cap-controls .action-row {margin-top:8px; justify-content:flex-start}
+.cap-fields {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:7px; margin:6px 0 9px}
+.cap-fields label {font-size:12px; color:var(--sub)}
+.cap-fields input {display:block; width:100%; margin-top:3px; color:var(--text); padding:6px; font-size:13px}
+.cap-description {margin:9px 0; font-size:13px}
+.cap-description small {margin-top:3px}
+#applied {margin-bottom:22px}
+#versionsDialog {width:min(720px,96vw)}
+.version-tools {margin:16px 0 10px}
+.version-tools button {color:var(--mint)}
+#versionRows article {padding:14px 0; border-top:1px solid var(--line)}
+#versionRows small {margin:4px 0 10px}
+.version-actions {justify-content:flex-start; flex-wrap:wrap; gap:7px}
+.version-actions button,.version-actions a {font-size:13px; padding:6px 12px}
+.version-actions a {text-decoration:none; border-radius:8px; border:1px solid #344959; color:var(--mint); background:var(--surface)}
+.version-actions a:hover {background:#22394c}
+.version-actions button:last-child:not(:disabled),#confirmDelete {color:#ffb29f}
+#comparison {margin:12px 0 22px}
+#comparison>h3 {color:var(--mint)}
+#comparison table {width:100%; table-layout:fixed; font-size:13px; margin:12px 0; border-collapse:collapse}
+#comparison th,#comparison td {text-align:left; padding:8px; font-weight:400; border-bottom:1px solid var(--line); overflow-wrap:anywhere}
+#comparison tr>th:first-child {width:25%; color:var(--sub)}
+#comparison thead th {color:var(--mint)}
+#comparison .different td {color:var(--gold); background:#f5bd580a}
+#sameView {font-size:13px; color:var(--mint); white-space:normal}
+.stages {font-size:13px; margin:15px 0}
+.stages>div {padding:6px 0; display:grid; grid-template-columns:1fr auto; gap:3px; border-top:1px solid var(--line)}
+.stages b {font-weight:500}
+.stages small {grid-column:1/-1}
+@media(min-width:901px) {
+  main:has(#editor:not([hidden])) {grid-template-columns:minmax(0,1fr) clamp(350px,26vw,405px)}
+}
+@media(max-width:1140px) {
+  .actions span {display:none}
+  header {gap:12px; padding:12px}
+  .actions {gap:6px}
+  .actions button {padding:8px 10px; font-size:13px}
+}
+@media(max-width:900px) {
+  .actions svg {display:none}
+  #editor {padding:0 16px; overflow:visible}
+  .edit-submit {padding-bottom:10px}
+}
+@media(max-width:760px) {
+  header {flex-wrap:wrap; gap:8px}
+  #versions {order:3; flex:1 0 100%}
+  #version {width:100%; padding:4px 9px; min-height:32px}
+  .actions button {padding:6px 9px; font-size:12px}
+  .version-actions button,.version-actions a {padding:6px 9px; font-size:12px}
+}
+@media(max-width:440px) {
+  header {padding:8px; gap:6px}
+  h1 {font-size:15px}
+  .actions {gap:4px}
+  .actions button {padding:6px; font-size:12px}
+  #comparison th,#comparison td {font-size:12px; padding:6px 4px}
+}
+@media(max-width:367px) {
+  h1 {font-size:14px}
+  .brand {width:20px}
+  .actions button {padding:5px 4px}
+  .actions {gap:2px}
+}

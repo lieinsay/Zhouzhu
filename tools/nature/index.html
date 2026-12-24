@@ -6,6 +6,7 @@
   <title>自然世界生成器 · 州渚</title>
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/workbench.css">
   <script type="module" src="/app.mjs"></script>
 </head>
 <body>
@@ -35,6 +36,8 @@
     </h1>
     <label id="versions" hidden><select id="version" aria-label="切换已生成版本"></select></label>
     <div class="actions">
+      <button id="editParams" hidden><svg><use href="#sliders"/></svg>参数<span>与约束</span></button>
+      <button id="library"><svg><use href="#layers"/></svg>版本</button>
       <button id="records"><svg><use href="#notes"/></svg>任务<span>与验收</span></button>
       <button class="primary" id="new" hidden><svg><use href="#add"/></svg>新建<span>行星</span></button>
     </div>
@@ -53,6 +56,7 @@
       </nav>
       <div class="viewport">
         <canvas id="sphere" tabindex="0" aria-label="三维行星，拖动或方向键旋转，滚轮缩放，点击锁定探针"></canvas>
+        <div id="drawGuide" hidden><span></span><button id="endDraw">取消</button></div>
         <div id="viewHud"><span id="viewPos"></span><span id="magnification"></span></div>
         <div class="controls">
           <button id="spin" aria-pressed="false" title="相机自转，只改变视角" aria-label="相机自转"><svg><use href="#rotate"/></svg><span>自转</span></button>
@@ -74,7 +78,7 @@
         </section>
       </footer>
     </section>
-    <aside>
+    <aside id="inspect">
       <form id="search">
         <label><svg><use href="#target"/></svg><input id="number" aria-label="岛群编号" inputmode="numeric" autocomplete="off" maxlength="10"></label>
         <button type="submit">定位<svg><use href="#arrow"/></svg></button>
@@ -87,6 +91,45 @@
       <div class="scope"><i></i>岛群仅用标记表示，详细岛体未生成</div>
       <div id="probe"></div>
       <div id="source"></div>
+      <section id="applied"></section>
+    </aside>
+    <aside id="editor" hidden>
+      <div class="edit-head">
+        <h2>参数与约束<button id="closeEditor" aria-label="收起草稿"><svg><use href="#close"/></svg></button></h2>
+        <small id="origin"></small>
+      </div>
+      <form id="recipeForm">
+        <div class="group-title">行星参数 <small>草稿</small></div>
+        <div id="globalInputs"></div>
+        <section class="field-block">
+          <div class="group-title">区域干预 <small>球面角半径</small></div>
+          <div class="action-row">
+            <select id="ruleKind" aria-label="区域类型">
+              <option value="exclude">无岛区 · 禁止群心</option>
+              <option value="activity">调整板块丰度</option>
+              <option value="require">至少一群</option>
+            </select>
+            <button id="draw" type="button"><svg><use href="#target"/></svg>画圈</button>
+          </div>
+          <p id="ruleHelp"></p>
+          <button class="quiet" id="addRegion" type="button">＋ 用镜头中心添加</button>
+          <div id="regionInputs"></div>
+        </section>
+        <section class="field-block">
+          <div class="group-title">特殊现象 <button id="addStorm" type="button">＋ 定点永暴</button></div>
+          <small>默认风暴由环流形成。可指定一处静态涡旋，影响风场和降水。</small>
+          <div id="stormInputs"></div>
+        </section>
+        <div class="edit-submit">
+          <div id="draftError" role="alert" class="error"></div>
+          <label><input type="checkbox" id="fullCompute"> 本次全量复算，跳过缓存</label>
+          <div class="action-row">
+            <button type="button" id="undo">撤销</button>
+            <button type="button" id="restore">恢复来源</button>
+            <button class="primary" type="submit" id="applyDraft">生成新版<svg><use href="#arrow"/></svg></button>
+          </div>
+        </div>
+      </form>
     </aside>
   </main>
   <section id="start" hidden>
@@ -112,6 +155,20 @@
   <dialog id="report">
     <h2>任务与验收<button data-close aria-label="关闭"><svg><use href="#close"/></svg></button></h2>
     <section id="reportBody"></section>
+  </dialog>
+  <dialog id="versionsDialog">
+    <h2>世界版本<button data-close aria-label="关闭"><svg><use href="#close"/></svg></button></h2>
+    <div class="version-tools"><small>群号只在本版本有效。导入和复制均保留原件。</small>
+      <button id="importBtn">导入 .zzn</button><input type="file" accept=".zzn" id="bundle" hidden>
+    </div>
+    <p id="versionError" role="alert" class="error" hidden></p>
+    <section id="comparison" hidden></section>
+    <section id="versionRows"></section>
+  </dialog>
+  <dialog id="deleteDialog">
+    <h2>删除版本<button data-close aria-label="关闭"><svg><use href="#close"/></svg></button></h2>
+    <p id="deleteText"></p>
+    <div class="action-row"><button data-close>取消</button><button id="confirmDelete">移入回收目录</button></div>
   </dialog>
   <dialog id="share">
     <h2>定位链接<button data-close aria-label="关闭"><svg><use href="#close"/></svg></button></h2>

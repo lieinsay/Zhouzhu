@@ -1,4 +1,4 @@
-// 使用独立的无头 Chrome 配置。--preview 只在指定服务首次为空时点击生成 42。
+// 使用独立的无头 Chrome 配置。--preview 只读复核 4195 上的已发布版本。
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {once} from "node:events";
@@ -137,7 +137,9 @@ async function run({send,errors}) {
   const jobs=await get();
   if(!preview) assert.equal(jobs.length,0,"请使用独立空工作区");
   await setSize(1440,900);
-  await send("Page.navigate",{url:base});
+  const saved=jobs.find(j=>j.seed===42 && j.schema===2 && j.status==="ready");
+  if(preview) assert.ok(saved,"请先在操作台生成 v2 种子 42");
+  await send("Page.navigate",{url:preview?base+"?v="+saved.id:base});
   await expect("document.querySelector('#start') && (!document.querySelector('#start').hidden || !document.querySelector('#world').hidden)");
   if(!jobs.some(j=>j.status==="ready")) {
     await snap("first");
@@ -152,8 +154,13 @@ async function run({send,errors}) {
   await ready(42);
   await snap("overview");
   console.log("打开行星",await evaluate("location.href"));
-  const ready42=(await get()).find(j=>j.seed===42 && j.status==="ready");
+  const ready42=(await get()).find(j=>j.seed===42 && j.schema===2 && j.status==="ready");
   assert.ok(ready42);
+  for(const id of ["editParams","closeEditor","editParams","closeEditor"]) {
+    await click("#"+id);
+    await wait(160);
+    await expect("(()=>{const c=document.querySelector('#sphere');return c.getContext('2d').getImageData(c.width/2,c.height/2,1,1).data[3]===255})()");
+  }
   assert.equal(await evaluate("new Set([...document.querySelectorAll('[id]')].map(e=>e.id)).size===document.querySelectorAll('[id]').length"),true);
   assert.equal(await evaluate("fetch(document.querySelector('link[rel=icon]').href).then(res=>res.status)"),200);
   const image=async()=>{
@@ -201,8 +208,137 @@ async function run({send,errors}) {
   assert.ok(await evaluate("document.querySelector('#probe').innerText.includes('群心降水由周围格点插值')"));
   await setSize(1440,900);
   await snap("group");
-  if(!preview) await verifyVersions();
+  if(!preview) {
+    await verifyVersions();
+    await verifyEditor();
+  } else {
+    const old=jobs.find(j=>j.schema===1 && j.seed===42 && j.status==="ready");
+    if(old) {
+      assert.ok(old.pinned);
+      await send("Page.navigate",{url:base+"?v="+old.id+"&group=6068"});
+      await expect("document.querySelector('#applied')?.textContent.includes('旧版')");
+      assert.ok(await evaluate("document.querySelector('#probe').innerText.includes('1182.5')"));
+      assert.ok(await evaluate("document.querySelector('#layer option[value=geometry]').disabled"));
+      await snap("legacy");
+      await click("#library");
+      await expect(`!!document.querySelector('[data-id="${old.id}"]')`);
+      assert.ok(await evaluate(`!document.querySelector('[data-id="${old.id}"]').innerText.includes('删除')`));
+      await snap("legacy-versions");
+      await click(`article[data-id="${saved.id}"] .version-actions button:nth-child(3)`);
+      await expect("!!document.querySelector('#sameView')");
+      const compared=await evaluate("Array.from(document.querySelectorAll('#comparison tbody tr'),r=>[...r.cells].map(c=>c.textContent))");
+      for(const [label,key,unit] of [["信风速度","trade","m/s"],["温度直减率","lapse","°C/km"]]) {
+        const row=compared.find(r=>r[0]===label);
+        assert.equal(row[1],old.legacy[key]+" "+unit);
+      }
+      await snap("legacy-compare");
+      console.log("只读旧链接与新版并存",old.id,saved.id);
+    }
+  }
   assert.deepEqual(errors,[]);
+
+  async function verifyEditor() {
+    await setSize(1440,900);
+    await click('[data-layer="overview"]');
+    const before=await get();
+    await click("#editParams");
+    await snap("draft");
+    const clearTilt=async()=>{
+      await evaluate(`document.querySelector('[data-field="global.tilt"]').select()`);
+      await send("Input.dispatchKeyEvent",{type:"rawKeyDown",key:"Backspace",windowsVirtualKeyCode:8});
+      await send("Input.dispatchKeyEvent",{type:"keyUp",key:"Backspace",windowsVirtualKeyCode:8});
+      assert.ok(await evaluate("document.querySelector('#draftError').textContent.includes('轴倾角') && document.querySelector('#applyDraft').disabled"));
+    };
+    const errorVisible=()=>evaluate("(()=>{const e=document.querySelector('#draftError'),r=e.getBoundingClientRect();return r.top>0 && r.bottom<innerHeight && e.contains(document.elementFromPoint(r.x+15,r.y+10))})()");
+    await clearTilt();
+    await click("#undo");
+    assert.equal(await evaluate(`document.querySelector('[data-field="global.tilt"]').value`),"34");
+    await clearTilt();
+    await enter('[data-field="global.trade"]',"7");
+    await click("#addRegion");
+    assert.ok(await errorVisible());
+    await click("#restore");
+    await enter('[data-field="global.tilt"]',"26");
+    await click("#draw");
+    const from={x:495,y:373},to={x:571,y:397};
+    await mouse("mousePressed",from);
+    await mouse("mouseMoved",{...to,buttons:1});
+    await mouse("mouseReleased",to);
+    await expect("!!document.getElementById('cap-0')");
+    await snap("drawn");
+    assert.equal((await get()).length,before.length);
+    assert.equal(await evaluate("document.querySelector('#version').value"),ready42.id);
+    await click("#undo");
+    assert.equal(await evaluate("document.querySelectorAll('#regionInputs section').length"),0);
+    await click("#addRegion");
+    await evaluate("document.querySelector('#ruleKind').value='require';document.querySelector('#ruleKind').dispatchEvent(new Event('change'))");
+    await click("#addRegion");
+    await enter('[data-field="1.radius"]',"5");
+    assert.ok(await evaluate("document.querySelector('#draftError').textContent.includes('#2') && document.querySelector('#applyDraft').disabled"));
+    assert.ok(await errorVisible(),"冲突须在提交区可见");
+    await snap("conflict");
+    await setSize(366,800);
+    await evaluate("document.querySelector('#cap-1').scrollIntoView({block:'center'})");
+    await wait(250);
+    assert.ok(await errorVisible(),"窄屏冲突须可见");
+    await snap("narrow-conflict");
+    await setSize(1440,900);
+    await click("#cap-1 [data-remove]");
+    await click("#addStorm");
+    await enter('[data-field="storm.lon"]',"-20");
+    await click("#applyDraft");
+    await expect("document.querySelector('#editor').hidden && document.querySelector('#applied').textContent.includes('0 群心')");
+    const changed=(await get())[0];
+    assert.equal(changed.parent,ready42.id);
+    assert.equal(changed.input.tilt,26);
+    assert.equal(changed.input.storm.lon,-20);
+    assert.equal(changed.checks.regions[0],0);
+    await snap("revised");
+    await click("#library");
+    await expect("document.querySelectorAll('#versionRows article').length>1");
+    await snap("versions");
+    await click("#versionRows article:nth-child(2) .version-actions button:nth-child(3)");
+    await expect("document.querySelector('#sameView')");
+    await snap("compare");
+    await click("#hideCompare");
+    await click("#versionRows article:first-child .version-actions button:nth-child(5)");
+    await expect("document.querySelector('#versionRows article:first-child')?.innerText.includes('已固定')");
+    assert.ok((await get())[0].pinned);
+    const file=path.join(root,"saved.zzn");
+    const href=await evaluate("document.querySelector('#versionRows article:first-child a').href");
+    fs.writeFileSync(file,new Uint8Array(await (await fetch(href)).arrayBuffer()));
+    const {root:doc}=await send("DOM.getDocument");
+    const {nodeId}=await send("DOM.querySelector",{nodeId:doc.nodeId,selector:"#bundle"});
+    await send("DOM.setFileInputFiles",{nodeId,files:[file]});
+    await expect("!document.querySelector('#versionsDialog').open && document.querySelector('#applied').textContent.includes('导入')");
+    const imported=(await get())[0];
+    assert.equal(imported.sha256,changed.sha256);
+    assert.ok(imported.imported && imported.pinned);
+    await click("#library");
+    await expect("document.querySelector('#versionRows article:first-child')?.innerText.includes('导入')");
+    await click("#versionRows article:first-child .version-actions button:nth-child(2)");
+    await expect("!document.querySelector('#editor').hidden");
+    assert.equal(await evaluate(`document.querySelector('[data-field="global.tilt"]').value`),"26");
+    await setSize(366,800);
+    await snap("narrow-draft");
+    assert.ok(await evaluate("document.documentElement.scrollWidth<=innerWidth"));
+    await click("#fullCompute");
+    await click("#applyDraft");
+    await expect("document.querySelector('#editor').hidden");
+    const replay=(await get())[0];
+    assert.equal(replay.sha256,changed.sha256);
+    assert.equal(replay.full,true);
+    await setSize(1440,900);
+    await click("#library");
+    await expect(`document.querySelector('#versionRows article:first-child')?.dataset.id==='${replay.id}'`);
+    await click("#versionRows article:nth-child(2) .version-actions button:nth-child(5)");
+    await expect("document.querySelector('#versionRows article:nth-child(2) button:last-child')?.disabled===false");
+    await click("#versionRows article:nth-child(2) button:last-child");
+    await click("#confirmDelete");
+    await until(async()=>!(await get()).find(v=>v.id===imported.id),"删除导入副本");
+    assert.equal((await get()).find(j=>j.id===changed.id).pinned,true);
+    console.log("参数、球面拖圈、撤销、冲突、版本对照、固定、文件导入与全量复算通过",replay.sha256);
+  }
 
   async function verifyVersions() {
     const change=async id=>{

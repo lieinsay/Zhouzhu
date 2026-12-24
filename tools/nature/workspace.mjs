@@ -4,13 +4,27 @@ import {randomUUID, createHash} from "node:crypto";
 import {spawn} from "node:child_process";
 import {createInterface} from "node:readline";
 import {readPlanet} from "./planet.mjs";
-import {recipe, configText, verifyInput} from "./recipe.mjs";
+import {recipe, configText, verifyInput,globals} from "./recipe.mjs";
 
 export const here = import.meta.dirname;
 export const repo = path.resolve(here, "../..");
 const program = path.join(repo, "cmake-build-debug", process.platform === "win32" ? "zhouzhu_gen.exe" : "zhouzhu_gen");
 const stages = ["准备独立目录", "行星与历法", "背景风与风带", "浮石板块与岛群", "环流与四季降水", "导出行星", "读回校验", "已保存"];
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
+
+// 只从校验通过的旧快照提取明确记录的参数，不用新版默认值补全，也不回写清单。
+export function legacyParameters(bytes,expectedHash) {
+  const result={};
+  if(hash(bytes)!==expectedHash) return result;
+  const rows=bytes.toString("utf8").split(/\r?\n/).map(line=>line.split("\t"));
+  for(const key of ["trade","lapse"]) {
+    const matches=rows.filter(r=>r[0]==="planet" && r[1]==="num" && r[2]===globals[key].key);
+    if(matches.length!==1 || matches[0].length!==4) continue;
+    const value=matches[0][3].trim();
+    if(value!=="" && Number.isFinite(Number(value))) result[key]=Number(value);
+  }
+  return result;
+}
 
 function runPlanet(exe, folder, job, progress, signal) {
   // 使用相对参数，避免 Windows 窄字符 argv 损坏含中文的输出路径。
@@ -60,7 +74,15 @@ export class Workspace {
   }
 
   list() {
-    return Array.from(this.jobs.values()).sort((a, b) => b.started - a.started);
+    return Array.from(this.jobs.values(),job=>{
+      if(job.schema!==1 || job.status!=="ready") return job;
+      let legacy={};
+      try {
+        const bytes=fs.readFileSync(path.join(this.root,job.id,"config.tsv"));
+        legacy=legacyParameters(bytes,job.configHash);
+      } catch { /* 目录不完整时保留记录，打开时给出具体错误。 */ }
+      return {...job,legacy};
+    }).sort((a,b)=>b.started-a.started);
   }
 
   save(job) {
