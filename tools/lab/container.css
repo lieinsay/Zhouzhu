@@ -25,6 +25,10 @@
   background:var(--bg);
   font-variant-numeric:tabular-nums;
 }
+html,body{
+  width:100%;
+  height:100%;
+}
 body{
   margin:0;
   height:100vh;
@@ -339,6 +343,8 @@ button.mini{
   border-radius:99px;
   font-size:12px;
   font-weight:650;
+  white-space:nowrap;
+  flex-shrink:0;
   background:var(--coral-soft);
   color:#b83428;
   border:1px solid rgba(217,72,59,.28);
@@ -467,27 +473,27 @@ button.mini{
   color:#9a5708;
 }
 
-.basin-bar{
+.component-bar{
   gap:4px;
   padding:4px 6px;
 }
-.basin-prefix{
+.component-prefix{
   font-size:11.5px;
   font-weight:650;
   color:var(--sub);
   padding:0 4px;
 }
-.basin-select{
+.component-select{
   font:600 12px "Segoe UI","Microsoft YaHei UI",sans-serif;
   color:var(--ink);
   background:rgba(255,255,255,.92);
   border:1px solid rgba(22,74,98,.18);
   border-radius:7px;
   padding:3px 7px;
-  max-width:210px;
+  max-width:224px;
   cursor:pointer;
 }
-.basin-select:hover{
+.component-select:hover{
   border-color:rgba(12,133,153,.4);
 }
 
@@ -580,22 +586,31 @@ button.mini{
 .time-row{
   display:flex;
   align-items:center;
-  gap:6px;
+  gap:5px;
   flex-wrap:wrap;
+}
+#btnPlay{
+  min-width:82px;
+  justify-content:center;
+}
+.time-row button.mini{
+  padding:4px 8px;
+  font-size:12px;
 }
 .time-right{
   margin-left:auto;
   display:flex;
-  gap:6px;
+  gap:5px;
 }
 .clock{
-  font:700 14px Consolas,"Microsoft YaHei UI",monospace;
+  font:700 13px Consolas,"Microsoft YaHei UI",monospace;
   color:#0a5e70;
-  padding:4px 11px;
+  padding:4px 9px;
   border-radius:8px;
   background:var(--water-soft);
   border:1px solid rgba(12,133,153,.24);
-  margin-right:2px;
+  margin-right:1px;
+  white-space:nowrap;
 }
 
 .milestones{
@@ -1050,12 +1065,14 @@ th:first-child,td:first-child{
   .hud-tl .glass-bar,.hud-tr .glass-bar{padding:4px 6px;gap:4px}
   .weather-tag{font-size:11.5px;padding:3px 7px}
   .hud-tl .glass-bar button,.hud-tr .glass-bar button,.cam-pills button{padding:4px 7px;font-size:11.5px}
-  .basin-select{font-size:11.5px;padding:2px 5px;max-width:176px}
+  .component-select{font-size:11.5px;padding:2px 5px;max-width:184px}
   .time-row{gap:4px}
+  #btnPlay{min-width:78px}
   .time-row .clock{font-size:13px;padding:3px 8px}
   .time-row button.mini{padding:4px 7px;font-size:11.5px}
 }
 @media (max-width: 1160px){
   .workspace{grid-template-columns:minmax(0,1fr) 320px}
   .milestones{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .alarm-chip{max-width:210px;overflow:hidden;text-overflow:ellipsis}
 }

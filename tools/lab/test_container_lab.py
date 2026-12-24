@@ -18,7 +18,13 @@ import water
 from workspace import Workspace
 
 TEN_YEARS_S = container_water.TEN_YEARS_S
-FORBIDDEN_WORDS = ("村庄", "村子", "淹村", "救村", "房屋", "农田", "庄稼", "聚落", "土坝", "石坝", "溃堤")
+FORBIDDEN_WORDS = (
+    "流域", "主干流域", "巨湖流域", "全岛", "主干", "巨湖",
+    "湖盆", "河段", "漫滩", "冲积漫滩", "漫滩岸坎", "主河漫滩口",
+    "暗河", "崖口", "实岛水历", "冲积",
+    "村庄", "村子", "淹村", "救村", "房屋", "农田", "庄稼", "聚落",
+    "土坝", "石坝", "溃堤",
+)
 
 
 def assert_pure_hydrology_text(text, context_label):
@@ -105,6 +111,8 @@ def main():
                 assert_pure_hydrology_text(text, f"static asset {route}")
                 if route == "/":
                     assert 'style="' not in text and "<style" not in text
+                if route.endswith(".js"):
+                    assert ".style." not in text and 'style="' not in text and "<style" not in text
             schema = cli(port, "schema")
             assert schema["module"] == "纯容器液态水"
             assert set(schema["sources"]) == {
@@ -266,7 +274,7 @@ def main():
             assert replayed["events"][-1]["a"] == end3["events"][-1]["a"]
             print("[5] Service restart readonly reopen, snapshot scene, fork & replay verified.", flush=True)
 
-            # 6. 实岛 6068 群 · 1 号岛（ZIB1 v5 + ZHY1 + ZWW2 只读）全链路端到端核验
+            # 6. 外部实测数据源 6068-1（只读纯容器水网）全链路端到端核验
             isl = cli(port, "new", "island-6068-1", "edit")
             isl_id = isl["id"]
             assert "island_sha256" in isl["identity"] and len(isl["identity"]["island_sha256"]) == 4
@@ -274,28 +282,62 @@ def main():
             assert_pure_hydrology_text(json.dumps(isl_sc0, ensure_ascii=False), "island-6068-1 scene")
             assert_scene_knots(isl_sc0, "island-6068-1 scene")
 
+            assert "basins" not in isl_sc0
             preset_meta = isl_sc0["preset"]
-            assert preset_meta["is_real_island"] is True
+            for leaked_key in ("is_real_island", "rim_direct_area_km2", "weather_note",
+                               "default_floodplain_door", "default_floodplain_container"):
+                assert leaked_key not in preset_meta, f"preset 仍残留泄露字段 {leaked_key}"
             assert preset_meta["calendar_year_days"] == 336
             assert preset_meta["opening_day"] == 85
             assert abs(preset_meta["opening_seconds"] - 27000.0) < 1e-6
-            assert preset_meta["rim_direct_area_km2"] > 100.0
-            assert len(preset_meta["weather_note"]) > 10
+            assert "6068-1" in preset_meta["data_note"] and "149.4" in preset_meta["data_note"]
+
             assert isl_sc0["component_count"] == 19
-            assert len(isl_sc0["basins"]) == 19
-            assert isl_sc0["basins"][0]["name"] == "1号主干流域"
+            assert len(isl_sc0["components"]) == 19
+            assert isl_sc0["components"][0]["label"] == "分组 #1"
+            assert isl_sc0["components"][0]["container_count"] == 83
 
-            lakes = [c for c in isl_sc0["containers"] if c.get("kind") == "lake"]
-            reaches = [c for c in isl_sc0["containers"] if c.get("kind") == "reach"]
-            fps = [c for c in isl_sc0["containers"] if c.get("kind") == "floodplain"]
-            assert len(lakes) == 30 and len(reaches) > 76 and len(fps) >= 10
-            assert all("x_m" in c and "z_m" in c for c in isl_sc0["containers"])
-            assert all(c["dormant"] is True and c["volume_m3"] == 0.0 for c in fps)
+            for c in isl_sc0["containers"]:
+                for leaked_ck in ("kind", "basin_id", "is_main_stem", "is_ephemeral"):
+                    assert leaked_ck not in c, f"container 仍残留泄露字段 {leaked_ck}"
+                assert "x_m" in c and "z_m" in c and "has_segment" in c and "width_m" in c and "wakes_from_dry" in c
+                assert c["width_m"] > 0.0
 
-            # 拉低主干漫滩岸坎 -> 推进 30 天春汛唤醒休眠漫滩 -> 存档与恢复 -> 双轨对账 -> 推进完 10 实岛历年
-            fp_door_idx = preset_meta["default_floodplain_door"]
-            fp_cont_idx = preset_meta["default_floodplain_container"]
-            assert fp_door_idx >= 0 and fp_cont_idx >= 0
+            for d in isl_sc0["doors"]:
+                for leaked_dk in ("kind", "basin_id"):
+                    assert leaked_dk not in d, f"door 仍残留泄露字段 {leaked_dk}"
+                assert "component_id" in d and "is_bypass" in d
+
+            elongated = [c for c in isl_sc0["containers"] if c["has_segment"] is True]
+            compact = [c for c in isl_sc0["containers"] if c["has_segment"] is False]
+            compact_l = [c for c in compact if c["name"].startswith("L")]
+            compact_p = [c for c in compact if c["name"].startswith("P-")]
+            assert len(elongated) > 76
+            assert all(c["name"].startswith("R") and (c["x0_m"] != c["x1_m"] or c["z0_m"] != c["z1_m"]) for c in elongated)
+            assert len(compact) == len(compact_l) + len(compact_p)
+            assert len(compact_l) == 30 and len(compact_p) >= 10
+            assert all(c["wakes_from_dry"] is True and c["dormant"] is True and c["volume_m3"] == 0.0 for c in compact_p)
+            assert any(d["is_bypass"] is True and "⇢" in d["name"] for d in isl_sc0["doors"])
+
+            # 纯通过通用 wakes_from_dry、接触边界门槛余量与上游实时水位差定位休眠干容器 -> 拉低门槛 1.2m 推进 30 天唤醒 -> 存读与双轨对账 -> 10 历年完结
+            top_comp_id = isl_sc0["components"][0]["component_id"]
+            wake_pair = None
+            for c in sorted(compact_p, key=lambda x: (x["component_id"] != top_comp_id, -x["capacity_m3"])):
+                inlet = next(
+                    (
+                        d for d in isl_sc0["doors"]
+                        if (d["b"] == c["idx"] or (d["two_way"] and d["a"] == c["idx"]))
+                        and (d["default_sill_m"] - d["min_sill_m"]) >= 1.25
+                        and (d["sill_m"] - isl_sc0["containers"][d["a"] if d["b"] == c["idx"] else d["b"]]["head_m"]) <= 0.95
+                    ),
+                    None,
+                )
+                if inlet is not None:
+                    wake_pair = (inlet["idx"], c["idx"])
+                    break
+            assert wake_pair is not None, "未找到具有 >=1.25m 门槛下调空间且紧邻上游水位的休眠干容器样本"
+            fp_door_idx, fp_cont_idx = wake_pair
+
             orig_fp_sill = isl_sc0["doors"][fp_door_idx]["default_sill_m"]
             lowered_fp_sill = max(isl_sc0["doors"][fp_door_idx]["min_sill_m"], orig_fp_sill - 1.2)
             cli(port, "do", isl_id, "set_door_sill", json.dumps({"door_idx": fp_door_idx, "sill_m": lowered_fp_sill}))
@@ -307,7 +349,7 @@ def main():
             assert isl_sc30["containers"][fp_cont_idx]["volume_m3"] > 1000.0
             assert any(ev["kind"] == "threshold_up" and ev["target_idx"] == fp_cont_idx for ev in isl_sc30["events"])
 
-            # 恢复天然岸坎、存档 ZZCW、推进再回退验证存读事务一致
+            # 恢复默认门槛、存档 ZZCW、推进再回退验证存读事务一致
             cli(port, "do", isl_id, "set_door_sill", json.dumps({"door_idx": fp_door_idx, "sill_m": orig_fp_sill}))
             isl_snap = cli(port, "do", isl_id, "save")
             isl_snap_seq = len(isl_snap["events"])
@@ -315,14 +357,14 @@ def main():
             isl_restored = cli(port, "do", isl_id, "restore", str(isl_snap_seq))
             assert abs(isl_restored["elapsed_s"] - 30 * 86400) < 1e-6
 
-            # 包含人工拉低与恢复岸坎动作的实岛双轨对账
+            # 包含人工拉低与恢复门槛动作的双轨对账
             isl_cmp = cli(port, "do", isl_id, "compare_tracks", '{"horizon":"auto"}')
             assert isl_cmp["status"] == "completed" and isl_cmp["consistent"] is True
             isl_cmp_sc = cli(port, "scene", isl_id)
             assert isl_cmp_sc["compare"]["consistent"] is True
             assert isl_cmp_sc["compare"]["event_seq_match"] is True
 
-            # 折叠快进跑完剩余 10 实岛历年（共 3360 天），核验漫滩排干归零与全域质量守恒
+            # 折叠快进跑完剩余 10 历年（共 3360 天），核验干容器排干归零与全域质量守恒
             rem_10y_s = (10 * 336 - 30) * 86400
             isl_10y = cli(port, "do", isl_id, "advance", str(rem_10y_s))
             assert isl_10y["status"] == "completed"
@@ -331,7 +373,7 @@ def main():
             assert abs(isl_sc10y["ledger"]["mass_residual_m3"]) < 1.0
             assert isl_sc10y["containers"][fp_cont_idx]["volume_m3"] == 0.0
             print(
-                f"[6] Real island 6068-1 E2E verified (speedup={isl_cmp_sc['compare']['speedup']:.1f}x, "
+                f"[6] External 6068-1 pure-container E2E verified (speedup={isl_cmp_sc['compare']['speedup']:.1f}x, "
                 f"10y_mass_res={isl_sc10y['ledger']['mass_residual_m3']:.2e} m3).",
                 flush=True,
             )

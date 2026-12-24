@@ -13,7 +13,7 @@ ROOT = HERE.parents[1]
 STATE_EXT = ".zzcw"
 MAX_IDLE_WORKERS = 8
 TEN_YEARS_S = 10.0 * 365.0 * 86400.0
-REAL_ISLAND_YEAR_DAYS = 336
+EXTERNAL_PKG_YEAR_DAYS = 336
 SOURCES_MANIFEST = json.loads((HERE / "sources.json").read_text(encoding="utf8"))
 
 FILES = {
@@ -28,15 +28,13 @@ FILES = {
 
 SOURCES = {
     "basin-net-stub": {
-        "kind": "synthetic",
         "title": "多容器水网 · 边界突发测试桩",
         "containers": 19,
         "doors": 18,
         "horizon_s": TEN_YEARS_S,
-        "summary": "含双湖双向倒流、三段阶梯河、主挡水边界外部冲刷测试桩、侧向分流槽、下渗土层、低洼干盆地、悬崖在途水与封闭移动容器",
+        "summary": "含双湖双向倒流、三段阶梯槽、主挡水边界外部冲刷测试桩、侧向分流槽、下渗土层、低洼干盆地、悬崖在途水与封闭移动容器",
     },
     "basin-net-rigid": {
-        "kind": "synthetic",
         "title": "多容器水网 · 刚性边界与侧分流",
         "containers": 19,
         "doors": 18,
@@ -44,7 +42,6 @@ SOURCES = {
         "summary": "同拓扑 10 年四季天气，主挡水边界设为刚性并开启侧向分流槽，对照低洼干盆地全程 0 积水休眠",
     },
     "pump-loop": {
-        "kind": "synthetic",
         "title": "落水驱动回抽闭环",
         "containers": 2,
         "doors": 1,
@@ -52,7 +49,6 @@ SOURCES = {
         "summary": "高位塔盆 → 落水驱动槽 → 低位承接水池 + 机械回抽端口 η=0.55，直观核验重力势能单调耗散、无永动机",
     },
     "stacked-islands": {
-        "kind": "synthetic",
         "title": "上下双浮空岛 · 500m 瀑布串联",
         "containers": 7,
         "doors": 8,
@@ -60,13 +56,12 @@ SOURCES = {
         "summary": "上岛(510~568m) 与下岛(8~28m) 锁定同一因果组，上岛主边界突发失稳经 500m 瀑布级联唤醒下岛低洼干盆地",
     },
     "island-6068-1": {
-        "kind": "real_island",
-        "island_key": "6068-1",
-        "title": "6068 群 · 1 号岛（实岛只读）",
+        "package_key": "6068-1",
+        "title": "外部实测数据 · 6068-1（只读）",
         "containers": 181,
         "doors": 201,
-        "horizon_s": 10.0 * REAL_ISLAND_YEAR_DAYS * 86400.0,
-        "summary": "ZIB1 v5 + ZHY1 水历只读接入 · 19 独立流域、30 天然湖盆、分段连续河网、岩溶暗河旁路与 18 处冲积漫滩",
+        "horizon_s": 10.0 * EXTERNAL_PKG_YEAR_DAYS * 86400.0,
+        "summary": "只读导入 6068-1 标准数据包转译的 181 容器 / 201 接触边界 / 19 独立连通分组水网，支持 10 历年折叠快进与双轨对账",
     },
 }
 
@@ -152,10 +147,10 @@ def make_import_spec(folder, seq, ev):
     return (folder / f"{seq}.zzcw", ev["sha256"], ev.get("env_sha256"))
 
 
-def resolve_island_dir(island_key="6068-1"):
-    if island_key not in SOURCES_MANIFEST:
-        raise ValueError(f"未在 sources.json 登记实岛样本: {island_key}")
-    manifest = SOURCES_MANIFEST[island_key]
+def resolve_package_dir(pkg_key="6068-1"):
+    if pkg_key not in SOURCES_MANIFEST:
+        raise ValueError(f"未在 sources.json 登记外部数据源: {pkg_key}")
+    manifest = SOURCES_MANIFEST[pkg_key]
     rel_group = manifest["group"]
     island_num = manifest["island"]
     req_files = (
@@ -171,15 +166,15 @@ def resolve_island_dir(island_key="6068-1"):
         for rel in req_files:
             fp = base_dir / rel
             if not fp.is_file():
-                raise ValueError(f"实岛只读文件缺失: {fp}")
+                raise ValueError(f"外部只读数据文件缺失: {fp}")
             actual = digest(fp)
             exp = expected_shas.get(rel)
             if exp and actual != exp:
-                raise ValueError(f"实岛只读文件 {rel} 指纹不符")
+                raise ValueError(f"外部只读数据文件 {rel} 指纹不符")
             file_shas[rel] = actual
         return base_dir.resolve(), file_shas
 
-    env_val = os.environ.get("ZHOUZHU_ISLAND_6068_DIR", "").strip() if island_key == "6068-1" else ""
+    env_val = os.environ.get("ZHOUZHU_ISLAND_6068_DIR", "").strip() if pkg_key == "6068-1" else ""
     if env_val:
         cand = Path(env_val)
         if not cand.is_dir():
@@ -199,7 +194,7 @@ def resolve_island_dir(island_key="6068-1"):
                 last_err = exc
     if last_err is not None:
         raise last_err
-    raise ValueError(f"未找到只读实岛包 {island_key} 目录（期望位于 {rel_group}）")
+    raise ValueError(f"未找到只读数据包 {pkg_key} 目录（期望位于 {rel_group}）")
 
 
 def identity(key):
@@ -209,8 +204,8 @@ def identity(key):
     if not exe.is_file():
         raise ValueError("请先构建 zhouzhu_container_water_lab_worker")
     res = dict(source=SOURCES[key], worker_sha256=digest(exe))
-    if SOURCES[key].get("kind") == "real_island":
-        _, file_shas = resolve_island_dir(SOURCES[key]["island_key"])
+    if "package_key" in SOURCES[key]:
+        _, file_shas = resolve_package_dir(SOURCES[key]["package_key"])
         res["island_sha256"] = file_shas
     return res
 
@@ -329,9 +324,9 @@ class Worker:
         if not exe.is_file():
             raise ValueError("请先构建 zhouzhu_container_water_lab_worker")
         cmd = [str(exe), "--preset", key]
-        if SOURCES[key].get("kind") == "real_island":
-            island_dir, _ = resolve_island_dir(SOURCES[key]["island_key"])
-            cmd.extend(["--island-dir", str(island_dir)])
+        if "package_key" in SOURCES[key]:
+            pkg_dir, _ = resolve_package_dir(SOURCES[key]["package_key"])
+            cmd.extend(["--island-dir", str(pkg_dir)])
         self.proc = subprocess.Popen(
             cmd,
             cwd=self.folder,

@@ -31,12 +31,23 @@
     while (node.firstChild) node.removeChild(node.firstChild);
   }
 
+  function setTextIfChanged(node, text) {
+    if (!node) return;
+    const next = String(text);
+    if (node.textContent !== next) node.textContent = next;
+  }
+
+  function setClassIfChanged(node, cls) {
+    if (!node) return;
+    if (node.className !== cls) node.className = cls;
+  }
+
   function fmtSimClock(sec, compact, presetOverride) {
-    const sc = (typeof activeScene === "function") ? activeScene() : null;
+    const sc = activeScene();
     const p = presetOverride || (sc && sc.preset) || null;
     const yearDays = (p && p.calendar_year_days > 0) ? p.calendar_year_days : 365;
     const secPerYear = yearDays * SEC_DAY;
-    const openOffset = (p && p.is_real_island)
+    const openOffset = p
       ? ((p.opening_day || 0) * SEC_DAY + (p.opening_seconds || 0))
       : 0;
 
@@ -92,22 +103,55 @@
     previewSeq: null,
     previewScene: null,
     selectedPreset: "basin-net-stub",
-    selectedBasin: null,
+    selectedComponent: null,
     viewMode: "3d",
     activeTab: "detail",
     selection: { type: "container", idx: 7 },
     playing: false,
     playRate: 86400,
     busy: false,
-    traces: new Map() // jobId -> [{t_s, volumes: [...], flows: [...]}]
+    traces: new Map(), // jobId -> [{t_s, volumes: [...], flows: [...]}]
+    lastMilestoneSig: "",
+    renderedSelectionKey: "",
+    selCardRefs: [],
+    selSubnoteRefs: null,
+    selDoorCtrlRefs: null,
+    ledgerCardRefs: [],
+    ledgerFootRefs: null
   };
 
   let view3d = null;
   let view2d = null;
   let toastTimer = null;
+  let playLoopActive = false;
+  let playStepPromise = null;
 
   function activeScene() {
     return state.previewSeq !== null && state.previewScene ? state.previewScene : state.liveScene;
+  }
+
+  function hasMultiComponentBar(sc) {
+    return Boolean(
+      sc &&
+      Array.isArray(sc.components) &&
+      sc.components.length > 1 &&
+      Array.isArray(sc.containers) &&
+      sc.containers.length > 24
+    );
+  }
+
+  function hasPresetStubRoles(sc) {
+    if (!sc || !sc.preset || !sc.preset.roles) return false;
+    const rl = sc.preset.roles;
+    return Boolean(
+      rl.main_boundary_door >= 0 ||
+      rl.bypass_door >= 0 ||
+      rl.tributary_door >= 0 ||
+      rl.inter_island_door >= 0 ||
+      rl.cliff_door >= 0 ||
+      rl.has_pump_loop ||
+      rl.has_bucket_ops
+    );
   }
 
   function isWritable() {
@@ -143,6 +187,18 @@
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || `操作被拒绝 (${res.status})`);
     return data;
+  }
+
+  function updatePlayButtonVisuals() {
+    const btnPlay = el("btnPlay");
+    const btnPause = el("btnPause");
+    if (btnPlay) {
+      setTextIfChanged(btnPlay, state.playing ? "⏸ 播放中" : "▶ 播放");
+      btnPlay.disabled = !isWritable() || state.playing;
+    }
+    if (btnPause) {
+      btnPause.disabled = !state.playing;
+    }
   }
 
   function setBusy(flag, label) {
@@ -187,7 +243,6 @@
     if (!sc || !sc.containers) return;
     if (!state.traces.has(jobId)) state.traces.set(jobId, []);
     const arr = state.traces.get(jobId);
-    // 若发生了重置或回档（当前时间小于最后采样时刻），裁掉未来残留轨迹
     while (arr.length > 0 && arr[arr.length - 1].t_s > sc.elapsed_s + 1e-6) {
       arr.pop();
     }
@@ -207,56 +262,61 @@
     }
   }
 
-  function defaultSelectionForScene(sc, basinFilter) {
+  function defaultSelectionForScene(sc, compFilter) {
     if (!sc || !Array.isArray(sc.containers) || sc.containers.length === 0) {
       return { type: "container", idx: 0 };
     }
-    if (sc.preset && sc.preset.is_real_island) {
-      if (basinFilter !== null && basinFilter !== undefined) {
-        const inBasin = sc.containers.filter((c) => c.basin_id === basinFilter);
-        const wokenFp = inBasin.find((c) => c.kind === "floodplain" && !c.dormant);
-        if (wokenFp) return { type: "container", idx: wokenFp.idx };
-        const lake = inBasin.find((c) => c.kind === "lake");
-        if (lake) return { type: "container", idx: lake.idx };
-        const stem = inBasin.find((c) => c.is_main_stem);
-        if (stem) return { type: "container", idx: stem.idx };
-        if (inBasin.length > 0) return { type: "container", idx: inBasin[0].idx };
-      }
-      const fpC = sc.preset.default_floodplain_container;
-      if (fpC >= 0 && sc.containers[fpC] && !sc.containers[fpC].dormant) {
-        return { type: "container", idx: fpC };
-      }
-      const fpD = sc.preset.default_floodplain_door;
-      if (fpD >= 0 && sc.doors[fpD]) {
-        return { type: "door", idx: fpD };
-      }
-      return { type: "container", idx: 0 };
+    if (hasPresetStubRoles(sc) && (compFilter === null || compFilter === undefined)) {
+      const rl = sc.preset.roles;
+      const defIdx = (rl.lowland_container >= 0 && sc.containers[rl.lowland_container] && sc.containers[rl.lowland_container].threshold_active)
+        ? rl.lowland_container
+        : (rl.reservoir_container >= 0 ? rl.reservoir_container : 0);
+      return { type: "container", idx: defIdx };
     }
-    const rl = sc.preset.roles;
-    const defIdx = (rl.lowland_container >= 0 && sc.containers[rl.lowland_container] && sc.containers[rl.lowland_container].threshold_active)
-      ? rl.lowland_container
-      : (rl.reservoir_container >= 0 ? rl.reservoir_container : 0);
-    return { type: "container", idx: defIdx };
+    const pool = (compFilter !== null && compFilter !== undefined)
+      ? sc.containers.filter((c) => c.component_id === compFilter)
+      : sc.containers;
+    const list = pool.length > 0 ? pool : sc.containers;
+    const wokenDry = list.find((c) => c.wakes_from_dry && c.threshold_active);
+    if (wokenDry) return { type: "container", idx: wokenDry.idx };
+    let best = list[0];
+    for (const c of list) {
+      if (!c.dormant && (best.dormant || c.capacity_m3 > best.capacity_m3)) {
+        best = c;
+      }
+    }
+    return { type: "container", idx: best.idx };
   }
 
   function ensureValidSelection(sc) {
     if (!sc) return;
-    const bf = (Array.isArray(sc.basins) && sc.basins.length > 1) ? state.selectedBasin : null;
+    const cf = hasMultiComponentBar(sc) ? state.selectedComponent : null;
     if (state.selection.type === "container") {
       const c = sc.containers[state.selection.idx];
-      if (!c || (bf !== null && c.basin_id !== bf)) {
-        state.selection = defaultSelectionForScene(sc, bf);
+      if (!c || (cf !== null && c.component_id !== cf)) {
+        state.selection = defaultSelectionForScene(sc, cf);
       }
     } else if (state.selection.type === "door") {
       const d = sc.doors[state.selection.idx];
-      if (!d || (bf !== null && d.basin_id !== bf)) {
-        state.selection = defaultSelectionForScene(sc, bf);
+      if (!d || (cf !== null && d.component_id !== cf)) {
+        state.selection = defaultSelectionForScene(sc, cf);
+      }
+    }
+  }
+
+  async function stopPlaybackAndSettle() {
+    stopPlayback();
+    if (playStepPromise) {
+      try {
+        await playStepPromise;
+      } catch (_) {
+        // 已由播放步内部捕获提示
       }
     }
   }
 
   async function openJob(jobId) {
-    stopPlayback();
+    await stopPlaybackAndSettle();
     setBusy(true, "加载实验…");
     try {
       let job = await apiGet("/jobs/" + jobId);
@@ -268,14 +328,19 @@
       state.selectedPreset = job.source;
       state.previewSeq = null;
       state.previewScene = null;
+      state.renderedSelectionKey = "";
+      state.lastMilestoneSig = "";
       if (job.grid_seq) {
         const sc = await apiGet("/jobs/" + job.id + "/map");
         state.liveScene = sc;
-        if (!(Array.isArray(sc.basins) && sc.basins.length > 1)) {
-          state.selectedBasin = null;
+        if (!hasMultiComponentBar(sc)) {
+          state.selectedComponent = null;
+        } else if (state.selectedComponent !== null &&
+            !sc.components.some((c) => c.component_id === state.selectedComponent)) {
+          state.selectedComponent = null;
         }
         recordTraceSample(job.id, sc);
-        state.selection = defaultSelectionForScene(sc, state.selectedBasin);
+        state.selection = defaultSelectionForScene(sc, state.selectedComponent);
       }
       state.jobs = await apiGet("/jobs");
       state.busy = false;
@@ -288,8 +353,10 @@
   }
 
   async function createNewExperiment(presetKey, mode) {
-    stopPlayback();
+    await stopPlaybackAndSettle();
     closeAllMenus();
+    state.renderedSelectionKey = "";
+    state.lastMilestoneSig = "";
     try {
       const created = await apiPost({ source: presetKey || state.selectedPreset, mode: mode || "edit" });
       await waitJobSettled(created, mode === "compare" ? "正在执行双轨对账…" : "正在创建实验…");
@@ -302,6 +369,7 @@
   }
 
   async function runAction(action, value, busyText) {
+    await stopPlaybackAndSettle();
     if (!state.currentJob) return null;
     if (state.previewSeq !== null && action !== "fork" && action !== "replay") {
       state.previewSeq = null;
@@ -322,7 +390,7 @@
 
   async function previewSnapshot(seq) {
     if (!state.currentJob) return;
-    stopPlayback();
+    await stopPlaybackAndSettle();
     try {
       const sc = await apiGet(`/jobs/${state.currentJob.id}/map/${seq}`);
       state.previewSeq = seq;
@@ -340,12 +408,13 @@
     renderAll();
   }
 
-  // 连续播放循环（本地平滑节拍推进，随时立即暂停）
-  let playLoopActive = false;
+  // -------------------------------------------------------------------------
+  // 零闪烁连续播放专用通道（不触发 setBusy / #taskBusyChip / 按钮禁用闪烁 / 结构重建）
+  // -------------------------------------------------------------------------
   function startPlayback() {
     if (!isWritable() || state.playing) return;
     state.playing = true;
-    updateControlStates();
+    updatePlayButtonVisuals();
     if (!playLoopActive) {
       playLoopActive = true;
       playbackStepLoop();
@@ -353,32 +422,90 @@
   }
 
   function stopPlayback() {
+    if (!state.playing) {
+      updatePlayButtonVisuals();
+      return;
+    }
     state.playing = false;
-    updateControlStates();
+    updatePlayButtonVisuals();
+  }
+
+  async function advancePlaybackStep(dt) {
+    if (!state.currentJob) return null;
+    let cur = await apiPost({
+      id: state.currentJob.id,
+      rev: state.currentJob.rev,
+      action: "advance",
+      value: dt
+    });
+    while (cur.status === "running") {
+      await new Promise((r) => setTimeout(r, 35));
+      cur = await apiGet("/jobs/" + cur.id);
+    }
+    state.currentJob = cur;
+    if (cur.status === "failed") {
+      if (cur.error) showError(cur.error);
+      return null;
+    }
+    if (cur.grid_seq) {
+      const sc = await apiGet("/jobs/" + cur.id + "/map");
+      state.liveScene = sc;
+      recordTraceSample(cur.id, sc);
+      ensureValidSelection(sc);
+      renderLiveValues(sc);
+    }
+    return cur;
   }
 
   async function playbackStepLoop() {
-    while (state.playing) {
-      if (!state.currentJob || state.currentJob.readonly || state.previewSeq !== null) {
-        state.playing = false;
-        break;
+    let advancedAny = false;
+    try {
+      while (state.playing) {
+        if (!state.currentJob || state.currentJob.readonly || state.previewSeq !== null || state.busy) {
+          state.playing = false;
+          break;
+        }
+        const sc = activeScene();
+        const horizon = (sc && sc.preset && sc.preset.horizon_s > 0) ? sc.preset.horizon_s : SEC_YEAR * 10;
+        if (sc && sc.elapsed_s >= horizon - 0.5) {
+          state.playing = false;
+          break;
+        }
+        const rem = Math.max(1.0, horizon - (sc ? sc.elapsed_s : 0));
+        const dt = Math.max(1.0, Math.min(rem, state.playRate * 0.25));
+        let res = null;
+        try {
+          playStepPromise = advancePlaybackStep(dt);
+          res = await playStepPromise;
+          if (res) advancedAny = true;
+        } catch (err) {
+          showError(err.message);
+          state.playing = false;
+          break;
+        } finally {
+          playStepPromise = null;
+        }
+        if (!res || res.status === "failed") {
+          state.playing = false;
+          break;
+        }
+        if (!state.playing) break;
+        await new Promise((r) => setTimeout(r, 95));
       }
-      const sc = activeScene();
-      const horizon = sc ? sc.preset.horizon_s : SEC_YEAR * 10;
-      if (sc && sc.elapsed_s >= horizon - 0.5) {
-        state.playing = false;
-        break;
+    } finally {
+      playLoopActive = false;
+      state.playing = false;
+      updatePlayButtonVisuals();
+      if (advancedAny && !state.busy) {
+        try {
+          state.jobs = await apiGet("/jobs");
+          renderQuickJobList();
+          renderHistoryPane();
+        } catch (_) {
+          // 忽略停止后列表后台刷新失败
+        }
       }
-      const dt = Math.max(1.0, state.playRate * 0.25);
-      const res = await runAction("advance", dt, "连续播放中…");
-      if (!res || res.status === "failed") {
-        state.playing = false;
-        break;
-      }
-      await new Promise((r) => setTimeout(r, 90));
     }
-    playLoopActive = false;
-    updateControlStates();
   }
 
   // 视图与标签切换
@@ -408,70 +535,111 @@
   function selectTarget(target) {
     if (!target) return;
     state.selection = target;
+    state.renderedSelectionKey = "";
     view3d.setSelection(target);
     view2d.setSelection(target);
-    renderDetailPane();
+    const sc = activeScene();
+    if (sc && !hasPresetStubRoles(sc)) {
+      renderQuickBoundaryBar(sc);
+    }
+    renderSelectedPanel(sc);
   }
 
   function closeAllMenus() {
     document.querySelectorAll(".dropdown-menu").forEach((m) => m.classList.add("is-hidden"));
   }
 
-  function applyBasinFilter(basinId, instantCam) {
-    const sc = activeScene();
-    const hasBasins = Boolean(sc && Array.isArray(sc.basins) && sc.basins.length > 1);
-    let next = null;
-    if (hasBasins && basinId !== null && basinId !== undefined && basinId !== "" && basinId !== "all") {
-      const parsed = Number(basinId);
-      if (Number.isInteger(parsed) && parsed >= 0 && parsed < sc.basins.length) {
-        next = parsed;
-      }
+  function resolveComponentParam(sc, rawParam) {
+    if (!hasMultiComponentBar(sc) || rawParam === null || rawParam === undefined || rawParam === "" || rawParam === "all") {
+      return null;
     }
-    state.selectedBasin = next;
-    view3d.setBasinFilter(next, Boolean(instantCam));
-    view2d.setBasinFilter(next);
+    const parsed = Number(rawParam);
+    if (!Number.isInteger(parsed) || parsed < 0) return null;
+    if (sc.components.some((c) => c.component_id === parsed)) {
+      return parsed;
+    }
+    if (parsed < sc.components.length) {
+      return sc.components[parsed].component_id;
+    }
+    return null;
+  }
+
+  function applyComponentFilter(compId, instantCam) {
+    const sc = activeScene();
+    const next = resolveComponentParam(sc, compId);
+    state.selectedComponent = next;
+    view3d.setComponentFilter(next, Boolean(instantCam));
+    view2d.setComponentFilter(next);
     if (sc) {
       ensureValidSelection(sc);
+      state.renderedSelectionKey = "";
       view3d.setSelection(state.selection);
       view2d.setSelection(state.selection);
     }
-    renderBasinBar(sc);
+    renderComponentBar(sc);
     renderCameraBar();
-    renderDetailPane();
+    if (sc && !hasPresetStubRoles(sc)) {
+      renderQuickBoundaryBar(sc);
+    }
+    renderSelectedPanel(sc);
   }
 
   // -------------------------------------------------------------------------
-  // 渲染各 UI 区块
+  // 结构化全量渲染 renderAll() vs 播放期原地数值更新 renderLiveValues(sc)
   // -------------------------------------------------------------------------
   function renderAll() {
     const sc = activeScene();
-    const hasBasins = Boolean(sc && Array.isArray(sc.basins) && sc.basins.length > 1);
-    if (!hasBasins) state.selectedBasin = null;
-    view3d.setBasinFilter(state.selectedBasin, true);
-    view2d.setBasinFilter(state.selectedBasin);
+    if (!hasMultiComponentBar(sc)) {
+      state.selectedComponent = null;
+    } else if (state.selectedComponent !== null &&
+        !sc.components.some((c) => c.component_id === state.selectedComponent)) {
+      state.selectedComponent = null;
+    }
+
+    view3d.setComponentFilter(state.selectedComponent, true);
+    view2d.setComponentFilter(state.selectedComponent);
     view3d.setScene(sc);
     view3d.setSelection(state.selection);
     view2d.setScene(sc);
     view2d.setSelection(state.selection);
 
+    state.renderedSelectionKey = "";
+    state.lastMilestoneSig = "";
+
     renderHeader(sc);
-    renderBasinBar(sc);
+    renderComponentBar(sc);
     renderCameraBar();
-    renderWeatherBar(sc);
     renderQuickBoundaryBar(sc);
-    renderTimelineAndMilestones(sc);
-    renderDetailPane();
+    renderSelectedPanel(sc);
+    renderLedgerPanel(sc);
+    renderCompareMiniCard(sc);
+    renderQuickJobList();
     renderComparePane();
     renderHistoryPane();
+    renderLiveValues(sc);
     updateControlStates();
+  }
+
+  function renderLiveValues(sc) {
+    if (!sc) return;
+    view3d.updateScene(sc);
+    view2d.updateScene(sc);
+
+    updateHydroStatusChip(sc);
+    renderWeatherBar(sc);
+    updateClockAndMilestones(sc, false);
+    updateSelectedPanelLive(sc);
+    updateLedgerPanelLive(sc);
+    if (state.currentJob) {
+      setTextIfChanged(el("revBadge"), `rev ${state.currentJob.rev}`);
+    }
   }
 
   function renderHeader(sc) {
     const sources = (state.schema && state.schema.sources) || {};
     const curSrc = sources[state.selectedPreset];
-    el("curPresetTitle").textContent = curSrc ? curSrc.title : (sc ? sc.preset.title : state.selectedPreset);
+    setTextIfChanged(el("curPresetTitle"), curSrc ? curSrc.title : (sc ? sc.preset.title : state.selectedPreset));
 
-    // 填充工况选择下拉菜单
     const pMenu = el("presetMenu");
     clearEl(pMenu);
     for (const [key, info] of Object.entries(sources)) {
@@ -486,105 +654,99 @@
       pMenu.appendChild(item);
     }
 
-    // 历史预览 / 只读记录提示横幅
     const hb = el("historyBanner");
     const backBtn = el("btnBackLive");
     if (state.previewSeq !== null && sc) {
       hb.classList.remove("is-hidden");
       backBtn.classList.remove("is-hidden");
-      el("historyBannerText").textContent = `历史快照 #${state.previewSeq} 预览中（${fmtSimClock(sc.elapsed_s, true)}）`;
+      setTextIfChanged(el("historyBannerText"), `历史快照 #${state.previewSeq} 预览中（${fmtSimClock(sc.elapsed_s, true)}）`);
     } else if (state.currentJob && state.currentJob.readonly) {
       hb.classList.remove("is-hidden");
       backBtn.classList.add("is-hidden");
-      el("historyBannerText").textContent = "只读记录 · 点「重跑副本」可新建可编辑副本";
+      setTextIfChanged(el("historyBannerText"), "只读记录 · 点「重跑副本」可新建可编辑副本");
     } else {
       hb.classList.add("is-hidden");
     }
 
-    // 右上水文状态胶囊
+    updateHydroStatusChip(sc);
+  }
+
+  function updateHydroStatusChip(sc) {
     const chip = el("hydroStatusChip");
     const txt = el("hydroStatusText");
-    chip.className = "alarm-chip ok";
     if (!sc) {
-      txt.textContent = "等待加载实验…";
+      setClassIfChanged(chip, "alarm-chip ok");
+      setTextIfChanged(txt, "等待加载实验…");
       return;
     }
 
-    const breachedDoors = sc.doors.filter((d) => d.has_stub && (d.breached || d.eroding));
-    const alarmContainers = sc.containers.filter((c) => c.threshold_active);
-    const wokenFloodplains = sc.containers.filter((c) => c.kind === "floodplain" && (c.threshold_active || c.volume_m3 > 1.0));
-    if (sc.preset && sc.preset.is_real_island) {
-      if (wokenFloodplains.length > 0) {
-        chip.className = "alarm-chip amber";
-        txt.textContent = `${wokenFloodplains[0].name}已入水唤醒 (${wokenFloodplains.length}处)`;
-      } else {
-        const spillLakes = sc.containers.filter((c) => c.kind === "lake" && c.threshold_active).length;
-        txt.textContent = `19 流域运行平稳 · ${spillLakes} 湖溢流 · 守恒正常`;
-      }
-      return;
-    }
-    if (breachedDoors.length > 0 && alarmContainers.length > 0) {
-      chip.className = "alarm-chip";
-      txt.textContent = "边界突发失稳（测试桩）· 低洼盆地越线";
-    } else if (breachedDoors.length > 0) {
-      chip.className = "alarm-chip";
-      txt.textContent = `${breachedDoors[0].name}突发失稳（外部测试桩）`;
-    } else if (alarmContainers.length > 0) {
-      chip.className = "alarm-chip amber";
-      txt.textContent = `${alarmContainers[0].name}水位越线激活`;
-    } else if (sc.preset.id === "pump-loop") {
+    const breachedStub = sc.doors.some((d) => d.has_stub && (d.breached || d.eroding));
+    const wokenDry = sc.containers.filter((c) => c.wakes_from_dry && c.threshold_active);
+
+    if (breachedStub) {
+      setClassIfChanged(chip, "alarm-chip");
+      setTextIfChanged(txt, "边界突发失稳（测试桩）");
+    } else if (wokenDry.length > 0) {
+      setClassIfChanged(chip, "alarm-chip amber");
+      setTextIfChanged(txt, `${wokenDry[0].name} 已入水唤醒 (${wokenDry.length}处)`);
+    } else if (sc.preset && sc.preset.id === "pump-loop") {
+      setClassIfChanged(chip, "alarm-chip ok");
       const ratio = sc.ledger.initial_energy_mj > 0
         ? Math.round((sc.ledger.potential_energy_mj / sc.ledger.initial_energy_mj) * 100) : 100;
-      txt.textContent = `势能单调耗散 (${ratio}%) · 零永动机`;
+      setTextIfChanged(txt, `势能单调耗散 (${ratio}%) · 零永动机`);
+    } else if (Array.isArray(sc.components) && sc.components.length > 1) {
+      setClassIfChanged(chip, "alarm-chip ok");
+      setTextIfChanged(txt, `${sc.components.length} 连通分组 · 运行平稳 · 守恒正常`);
     } else {
-      txt.textContent = "水网运行平稳 · 质量守恒正常";
+      setClassIfChanged(chip, "alarm-chip ok");
+      setTextIfChanged(txt, "水网运行平稳 · 质量守恒正常");
     }
   }
 
-  function renderBasinBar(sc) {
-    const bar = el("basinBar");
+  function renderComponentBar(sc) {
+    const bar = el("componentBar");
     if (!bar) return;
     clearEl(bar);
-    if (!sc || !Array.isArray(sc.basins) || sc.basins.length <= 1) {
+    if (!hasMultiComponentBar(sc)) {
       bar.classList.add("is-hidden");
       return;
     }
     bar.classList.remove("is-hidden");
 
-    bar.appendChild(makeEl("span", "basin-prefix", "流域"));
+    bar.appendChild(makeEl("span", "component-prefix", "连通分组"));
 
-    const addPill = (label, bid) => {
-      const active = state.selectedBasin === bid;
+    const addPill = (label, cid) => {
+      const active = state.selectedComponent === cid;
       const btn = makeEl("button", "mini " + (active ? "soft-water" : "ghost"), label);
       btn.type = "button";
-      btn.addEventListener("click", () => applyBasinFilter(bid, false));
+      btn.addEventListener("click", () => applyComponentFilter(cid, false));
       bar.appendChild(btn);
     };
 
-    addPill("全岛总览", null);
-    const quickCount = Math.min(3, sc.basins.length);
+    addPill("全部分组", null);
+    const quickCount = Math.min(3, sc.components.length);
     for (let i = 0; i < quickCount; i++) {
-      const b = sc.basins[i];
-      addPill(b.name, b.basin_id);
+      const comp = sc.components[i];
+      addPill(comp.label, comp.component_id);
     }
 
-    const sel = makeEl("select", "basin-select");
-    sel.setAttribute("aria-label", "选择独立流域");
+    const sel = makeEl("select", "component-select");
+    sel.setAttribute("aria-label", "选择连通分组");
     const optAll = document.createElement("option");
     optAll.value = "all";
-    optAll.textContent = `全岛 ${sc.basins.length} 流域总览 (${sc.containers.length}容器)`;
-    if (state.selectedBasin === null) optAll.selected = true;
+    optAll.textContent = `全部 ${sc.components.length} 分组 (${sc.containers.length}容器)`;
+    if (state.selectedComponent === null) optAll.selected = true;
     sel.appendChild(optAll);
 
-    for (const b of sc.basins) {
+    for (const comp of sc.components) {
       const opt = document.createElement("option");
-      opt.value = String(b.basin_id);
-      opt.textContent = `${b.name} (${b.catchment_area_km2.toFixed(1)} km² · ${b.container_count}容器)`;
-      if (state.selectedBasin === b.basin_id) opt.selected = true;
+      opt.value = String(comp.component_id);
+      opt.textContent = `${comp.label} (${comp.container_count}容器 · ${Math.round(comp.min_elev_m)}~${Math.round(comp.max_elev_m)}m)`;
+      if (state.selectedComponent === comp.component_id) opt.selected = true;
       sel.appendChild(opt);
     }
     sel.addEventListener("change", () => {
-      applyBasinFilter(sel.value === "all" ? null : Number(sel.value), false);
+      applyComponentFilter(sel.value === "all" ? null : Number(sel.value), false);
     });
     bar.appendChild(sel);
   }
@@ -619,22 +781,20 @@
     const isStorm = mode === "storm_24h" || w.rain_mm_hr >= 14.0;
     const isDrought = !isStorm && (mode === "drought_30d" || (w.rain_mm_hr < 0.08 && w.evap_mm_day >= 7.5));
 
-    tag.className = "weather-tag" + (isStorm ? " storm" : (isDrought ? " drought" : ""));
+    setClassIfChanged(tag, "weather-tag" + (isStorm ? " storm" : (isDrought ? " drought" : "")));
     if (isStorm) {
-      tag.textContent = `🌧 强降雨输入 · ${w.rain_mm_hr.toFixed(1)} mm/h`;
+      setTextIfChanged(tag, `🌧 强降雨输入 · ${w.rain_mm_hr.toFixed(1)} mm/h`);
     } else if (isDrought) {
-      tag.textContent = `☀ 低雨高蒸 · 蒸发 ${w.evap_mm_day.toFixed(1)} mm/d`;
-    } else if (sc.preset && sc.preset.is_real_island) {
-      tag.textContent = `⛅ 实岛水历 · 雨 ${w.rain_mm_hr.toFixed(1)} / 产流 ${w.zone1_rain_mm_hr.toFixed(2)} mm/h`;
-    } else if (Math.abs(w.zone1_rain_mm_hr - w.rain_mm_hr) > 1.0) {
-      tag.textContent = `🌦 分区降雨 · 主区 ${w.rain_mm_hr.toFixed(1)} / 姐妹湖 ${w.zone1_rain_mm_hr.toFixed(1)} mm/h`;
+      setTextIfChanged(tag, `☀ 低雨高蒸 · 蒸发 ${w.evap_mm_day.toFixed(1)} mm/d`);
+    } else if (Math.abs(w.zone1_rain_mm_hr - w.rain_mm_hr) > 0.25) {
+      setTextIfChanged(tag, `🌦 外部供水 · 主区 ${w.rain_mm_hr.toFixed(1)} / 副区 ${w.zone1_rain_mm_hr.toFixed(1)} mm/h`);
     } else {
-      tag.textContent = `⛅ 自然天气 · 降雨 ${w.rain_mm_hr.toFixed(1)} mm/h`;
+      setTextIfChanged(tag, `⛅ 外部供水 · 降雨 ${w.rain_mm_hr.toFixed(1)} mm/h`);
     }
 
-    el("btnWeatherStorm").className = "mini " + (mode === "storm_24h" ? "soft-water" : "ghost");
-    el("btnWeatherDrought").className = "mini " + (mode === "drought_30d" ? "soft-amber" : "ghost");
-    el("btnWeatherNatural").className = "mini " + (mode === "natural" ? "soft-water" : "ghost");
+    setClassIfChanged(el("btnWeatherStorm"), "mini " + (mode === "storm_24h" ? "soft-water" : "ghost"));
+    setClassIfChanged(el("btnWeatherDrought"), "mini " + (mode === "drought_30d" ? "soft-amber" : "ghost"));
+    setClassIfChanged(el("btnWeatherNatural"), "mini " + (mode === "natural" ? "soft-water" : "ghost"));
   }
 
   function renderQuickBoundaryBar(sc) {
@@ -654,151 +814,209 @@
       return b;
     };
 
-    // 0. 实岛主干漫滩岸坎唤醒与恢复快捷操作（纯水文术语）
-    if (sc.preset.is_real_island && sc.preset.default_floodplain_door >= 0 && sc.doors[sc.preset.default_floodplain_door]) {
-      const fpDoor = sc.doors[sc.preset.default_floodplain_door];
-      const loweredVal = Number(Math.max(fpDoor.min_sill_m, fpDoor.default_sill_m - 1.2).toFixed(4));
-      const isLowered = fpDoor.sill_m < fpDoor.default_sill_m - 0.05;
-
-      addBtn("ghost", "聚焦主河漫滩口", () => {
-        if (state.selectedBasin !== null && state.selectedBasin !== fpDoor.basin_id) {
-          applyBasinFilter(fpDoor.basin_id, false);
-        }
-        selectTarget({ type: "door", idx: fpDoor.idx });
-        if (state.viewMode === "3d") {
-          view3d.applyCameraPreset("floodplain", false);
-          renderCameraBar();
-        }
-      }, true);
-
-      addBtn(
-        isLowered ? "soft-amber" : "soft-water",
-        isLowered ? `漫滩岸坎已拉低 (${fpDoor.sill_m.toFixed(1)}m)` : "拉低漫滩岸坎（唤醒测试）",
-        () => {
-          selectTarget({ type: "door", idx: fpDoor.idx });
-          runAction("set_door_sill", { door_idx: fpDoor.idx, sill_m: loweredVal }, "拉低主河漫滩岸坎高程…");
-        }
-      );
-
-      const restoreBtn = addBtn(
-        "ghost",
-        "恢复天然岸坎",
-        () => {
-          selectTarget({ type: "door", idx: fpDoor.idx });
-          runAction("set_door_sill", { door_idx: fpDoor.idx, sill_m: fpDoor.default_sill_m }, "恢复天然漫滩岸坎高程…");
-        }
-      );
-      if (!isLowered) restoreBtn.disabled = true;
-    }
-
-    // 1. 主挡水边界测试桩切换
-    if (rl.main_boundary_door >= 0 && sc.doors[rl.main_boundary_door]) {
-      const md = sc.doors[rl.main_boundary_door];
-      const isRigid = md.stub_mode === "rigid";
-      addBtn(
-        isRigid ? "soft-water" : "danger",
-        isRigid ? `${md.name}：启用冲刷桩` : `${md.name}：改为刚性`,
-        () => runAction("set_boundary_stub", {
-          door_idx: md.idx,
-          mode: isRigid ? "erodible" : "rigid"
-        }, "切换外部边界响应桩…")
-      );
-    }
-
-    // 2. 侧向分流槽开关
-    if (rl.bypass_door >= 0 && sc.doors[rl.bypass_door]) {
-      const bd = sc.doors[rl.bypass_door];
-      const opened = bd.conductance > 0.1;
-      addBtn(
-        opened ? "soft-water" : "ghost",
-        opened ? "关闭侧分流槽" : "开启侧分流槽",
-        () => runAction("set_door_conductance", {
-          door_idx: bd.idx,
-          conductance: opened ? 0.0 : rl.bypass_open_conductance
-        }, "调节侧向分流槽…")
-      );
-    }
-
-    // 3. 支流取水口开度下拉菜单
-    if (rl.tributary_door >= 0 && sc.doors[rl.tributary_door]) {
-      const td = sc.doors[rl.tributary_door];
-      const wrap = makeEl("div", "dropdown-wrap");
-      const btn = makeEl("button", "mini ghost", `支流开度 ${td.conductance.toFixed(2)} ▾`);
-      btn.type = "button";
-      btn.disabled = !writable;
-      const menu = makeEl("div", "dropdown-menu align-right is-hidden");
-      const levels = [
-        { label: "关闭支流 (0.00)", val: 0.0 },
-        { label: "初始标准 (0.35)", val: 0.35 },
-        { label: "扩宽引流 (1.20)", val: 1.2 },
-        { label: "大开度引流 (3.00)", val: 3.0 }
-      ];
-      for (const lv of levels) {
-        const it = makeEl("button", "menu-item-compact" + (Math.abs(td.conductance - lv.val) < 0.02 ? " active" : ""), lv.label);
-        it.type = "button";
-        it.addEventListener("click", () => {
-          closeAllMenus();
-          runAction("set_door_conductance", { door_idx: td.idx, conductance: lv.val }, "调节支流开度…");
-        });
-        menu.appendChild(it);
+    if (!hasPresetStubRoles(sc)) {
+      // 纯通用水网边界快捷操作（无特定合成测试桩角色时自动启用）
+      const dryWakeList = sc.containers.filter((c) => c.wakes_from_dry);
+      if (dryWakeList.length > 0) {
+        addBtn("ghost", "定位休眠容器", () => {
+          const inComp = state.selectedComponent !== null
+            ? dryWakeList.filter((c) => c.component_id === state.selectedComponent)
+            : dryWakeList;
+          const pool = inComp.length > 0 ? inComp : dryWakeList;
+          // 优先挑选入口边界有 >=1m 下调余量且上游水位紧邻门槛（点击「门槛 -1m」即可进水唤醒）的大容积休眠容器
+          const pickBestDormant = (candidates) => {
+            const scored = [];
+            for (const c of candidates) {
+              const inlet = sc.doors.find((d) => d.b === c.idx || (d.two_way && d.a === c.idx));
+              if (!inlet) {
+                scored.push({ c, door: null, tier: c.dormant ? 2 : 0, cap: c.capacity_m3 || 0 });
+                continue;
+              }
+              const otherIdx = inlet.b === c.idx ? inlet.a : inlet.b;
+              const src = sc.containers[otherIdx];
+              const room = inlet.default_sill_m - inlet.min_sill_m;
+              const fb = src ? (inlet.sill_m - src.head_m) : 99;
+              let tier = c.dormant ? 1 : 0;
+              if (c.dormant && room >= 0.95 && fb <= 0.95) tier = 4;
+              else if (c.dormant && room >= 0.95) tier = 3;
+              scored.push({ c, door: inlet, tier, cap: c.capacity_m3 || 0 });
+            }
+            scored.sort((a, b) => (b.tier - a.tier) || (b.cap - a.cap));
+            return scored[0] || { c: candidates[0], door: null };
+          };
+          const picked = pickBestDormant(pool);
+          const chosen = picked.c;
+          if (state.selectedComponent !== null && chosen.component_id !== state.selectedComponent) {
+            applyComponentFilter(chosen.component_id, false);
+          }
+          const inletDoor = picked.door;
+          if (inletDoor) {
+            selectTarget({ type: "door", idx: inletDoor.idx });
+          } else {
+            selectTarget({ type: "container", idx: chosen.idx });
+          }
+          if (state.viewMode === "3d") {
+            view3d.focusSelected(false);
+            renderCameraBar();
+          } else if (typeof view2d.focusSelected === "function") {
+            view2d.focusSelected();
+          }
+        }, true);
       }
-      btn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        const wasHidden = menu.classList.contains("is-hidden");
-        closeAllMenus();
-        if (wasHidden) menu.classList.remove("is-hidden");
-      });
-      wrap.appendChild(btn);
-      wrap.appendChild(menu);
-      bar.appendChild(wrap);
+
+      if (state.selection.type === "door" && sc.doors[state.selection.idx]) {
+        const d = sc.doors[state.selection.idx];
+        const loSill = Number(Math.max(d.min_sill_m, d.sill_m - 1.0).toFixed(4));
+        const hiSill = Number(Math.min(5000.0, d.sill_m + 1.0).toFixed(4));
+        const changed = Math.abs(d.sill_m - d.default_sill_m) > 1e-3;
+
+        const btnDown = addBtn("soft-water", "门槛 -1m", () => {
+          runAction("set_door_sill", { door_idx: d.idx, sill_m: loSill }, "下调边界门槛…");
+        });
+        if (d.sill_m <= d.min_sill_m + 1e-4) {
+          btnDown.disabled = true;
+          btnDown.dataset.forceDisabled = "1";
+        }
+
+        addBtn("ghost", "门槛 +1m", () => {
+          runAction("set_door_sill", { door_idx: d.idx, sill_m: hiSill }, "上调边界门槛…");
+        });
+
+        const btnRestore = addBtn(changed ? "soft-amber" : "ghost", "恢复默认门槛", () => {
+          runAction("set_door_sill", { door_idx: d.idx, sill_m: d.default_sill_m }, "恢复默认门槛…");
+        });
+        if (!changed) {
+          btnRestore.disabled = true;
+          btnRestore.dataset.forceDisabled = "1";
+        }
+      } else if (state.selection.type === "container" && sc.containers[state.selection.idx]) {
+        const c = sc.containers[state.selection.idx];
+        const adjDoor = sc.doors.find((d) => d.a === c.idx || d.b === c.idx);
+        const btnAdj = addBtn("soft-water", "聚焦相邻边界", () => {
+          if (!adjDoor) return;
+          selectTarget({ type: "door", idx: adjDoor.idx });
+          if (state.viewMode === "3d") {
+            view3d.focusSelected(false);
+            renderCameraBar();
+          } else if (typeof view2d.focusSelected === "function") {
+            view2d.focusSelected();
+          }
+        }, true);
+        if (!adjDoor) {
+          btnAdj.disabled = true;
+          btnAdj.dataset.forceDisabled = "1";
+        }
+      }
+    } else {
+      // 1. 主挡水边界测试桩切换
+      if (rl.main_boundary_door >= 0 && sc.doors[rl.main_boundary_door]) {
+        const md = sc.doors[rl.main_boundary_door];
+        const isRigid = md.stub_mode === "rigid";
+        addBtn(
+          isRigid ? "soft-water" : "danger",
+          isRigid ? `${md.name}：启用冲刷桩` : `${md.name}：改为刚性`,
+          () => runAction("set_boundary_stub", {
+            door_idx: md.idx,
+            mode: isRigid ? "erodible" : "rigid"
+          }, "切换外部边界响应桩…")
+        );
+      }
+
+      // 2. 侧向分流槽开关
+      if (rl.bypass_door >= 0 && sc.doors[rl.bypass_door]) {
+        const bd = sc.doors[rl.bypass_door];
+        const opened = bd.conductance > 0.1;
+        addBtn(
+          opened ? "soft-water" : "ghost",
+          opened ? "关闭侧分流槽" : "开启侧分流槽",
+          () => runAction("set_door_conductance", {
+            door_idx: bd.idx,
+            conductance: opened ? 0.0 : rl.bypass_open_conductance
+          }, "调节侧向分流槽…")
+        );
+      }
+
+      // 3. 支流取水口开度下拉菜单
+      if (rl.tributary_door >= 0 && sc.doors[rl.tributary_door]) {
+        const td = sc.doors[rl.tributary_door];
+        const wrap = makeEl("div", "dropdown-wrap");
+        const btn = makeEl("button", "mini ghost", `支流开度 ${td.conductance.toFixed(2)} ▾`);
+        btn.type = "button";
+        btn.disabled = !writable;
+        const menu = makeEl("div", "dropdown-menu align-right is-hidden");
+        const levels = [
+          { label: "关闭支流 (0.00)", val: 0.0 },
+          { label: "初始标准 (0.35)", val: 0.35 },
+          { label: "扩宽引流 (1.20)", val: 1.2 },
+          { label: "大开度引流 (3.00)", val: 3.0 }
+        ];
+        for (const lv of levels) {
+          const it = makeEl("button", "menu-item-compact" + (Math.abs(td.conductance - lv.val) < 0.02 ? " active" : ""), lv.label);
+          it.type = "button";
+          it.addEventListener("click", () => {
+            closeAllMenus();
+            runAction("set_door_conductance", { door_idx: td.idx, conductance: lv.val }, "调节支流开度…");
+          });
+          menu.appendChild(it);
+        }
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const wasHidden = menu.classList.contains("is-hidden");
+          closeAllMenus();
+          if (wasHidden) menu.classList.remove("is-hidden");
+        });
+        wrap.appendChild(btn);
+        wrap.appendChild(menu);
+        bar.appendChild(wrap);
+      }
+
+      // 4. 跨岛瀑布口调流（双浮空岛工况）
+      if (rl.inter_island_door >= 0 && sc.doors[rl.inter_island_door]) {
+        const wfDoor = sc.doors[rl.inter_island_door];
+        const opened = wfDoor.conductance > 0.5;
+        addBtn(
+          opened ? "ghost" : "soft-amber",
+          opened ? "关跨岛瀑布口" : "开跨岛瀑布口",
+          () => runAction("set_door_conductance", {
+            door_idx: wfDoor.idx,
+            conductance: opened ? 0.0 : rl.inter_island_open_conductance
+          }, "调节跨岛瀑布口…")
+        );
+      }
+
+      // 5. 外部悬崖出口开关
+      if (rl.cliff_door >= 0 && sc.doors[rl.cliff_door]) {
+        const cd = sc.doors[rl.cliff_door];
+        const opened = cd.conductance > 0.1;
+        addBtn(
+          opened ? "ghost" : "soft-amber",
+          opened ? "关悬崖出口" : "开悬崖出口",
+          () => runAction("set_door_conductance", {
+            door_idx: cd.idx,
+            conductance: opened ? 0.0 : rl.cliff_open_conductance
+          }, "调节悬崖出口…")
+        );
+      }
+
+      // 6. 回抽闭环专属快捷操作
+      if (rl.has_pump_loop && rl.drive_door >= 0) {
+        const dd = sc.doors[rl.drive_door];
+        const opened = dd.conductance > 1e-4;
+        addBtn(
+          opened ? "ghost" : "soft-amber",
+          opened ? "关闭落水槽" : "开启落水槽 (0.20)",
+          () => runAction("set_door_conductance", {
+            door_idx: dd.idx,
+            conductance: opened ? 0.0 : rl.drive_open_conductance
+          }, "切换落水槽…")
+        );
+        addBtn("soft-water", "高塔补水 +100 m³",
+          () => runAction("inject_container", { container_idx: 0, volume_m3: 100.0 }, "向高位塔盆注水…")
+        );
+      }
     }
 
-    // 4. 跨岛瀑布口调流（双浮空岛工况）
-    if (rl.inter_island_door >= 0 && sc.doors[rl.inter_island_door]) {
-      const wfDoor = sc.doors[rl.inter_island_door];
-      const opened = wfDoor.conductance > 0.5;
-      addBtn(
-        opened ? "ghost" : "soft-amber",
-        opened ? "关跨岛瀑布口" : "开跨岛瀑布口",
-        () => runAction("set_door_conductance", {
-          door_idx: wfDoor.idx,
-          conductance: opened ? 0.0 : rl.inter_island_open_conductance
-        }, "调节跨岛瀑布口…")
-      );
-    }
-
-    // 5. 离岛悬崖出口开关
-    if (rl.cliff_door >= 0 && sc.doors[rl.cliff_door]) {
-      const cd = sc.doors[rl.cliff_door];
-      const opened = cd.conductance > 0.1;
-      addBtn(
-        opened ? "ghost" : "soft-amber",
-        opened ? "关悬崖出口" : "开悬崖出口",
-        () => runAction("set_door_conductance", {
-          door_idx: cd.idx,
-          conductance: opened ? 0.0 : rl.cliff_open_conductance
-        }, "调节悬崖出口…")
-      );
-    }
-
-    // 6. 回抽闭环专属快捷操作
-    if (rl.has_pump_loop && rl.drive_door >= 0) {
-      const dd = sc.doors[rl.drive_door];
-      const opened = dd.conductance > 1e-4;
-      addBtn(
-        opened ? "ghost" : "soft-amber",
-        opened ? "关闭落水槽" : "开启落水槽 (0.20)",
-        () => runAction("set_door_conductance", {
-          door_idx: dd.idx,
-          conductance: opened ? 0.0 : rl.drive_open_conductance
-        }, "切换落水槽…")
-      );
-      addBtn("soft-water", "高塔补水 +100 m³",
-        () => runAction("inject_container", { container_idx: 0, volume_m3: 100.0 }, "向高位塔盆注水…")
-      );
-    }
-
-    // 7. 封闭移动容器 & 注水下拉菜单
+    // 7. 封闭移动容器 & 快捷注水下拉菜单
     const opWrap = makeEl("div", "dropdown-wrap");
     const opBtn = makeEl("button", "mini ghost", rl.has_bucket_ops ? "移动容器 / 注水 ▾" : "快捷注水 ▾");
     opBtn.type = "button";
@@ -824,10 +1042,16 @@
       opMenu.appendChild(makeEl("div", "menu-sep"));
     }
 
-    const targetC = state.selection.type === "container"
-      ? state.selection.idx
-      : (rl.reservoir_container >= 0 ? rl.reservoir_container : 0);
-    const targetName = sc.containers[targetC] ? sc.containers[targetC].name : "主容器";
+    let targetC = 0;
+    if (state.selection.type === "container" && sc.containers[state.selection.idx]) {
+      targetC = state.selection.idx;
+    } else if (state.selection.type === "door" && sc.doors[state.selection.idx]) {
+      const sd = sc.doors[state.selection.idx];
+      targetC = (sd.b >= 0 && sc.containers[sd.b] && sc.containers[sd.b].wakes_from_dry) ? sd.b : sd.a;
+    } else if (rl.reservoir_container >= 0) {
+      targetC = rl.reservoir_container;
+    }
+    const targetName = sc.containers[targetC] ? sc.containers[targetC].name : "选中容器";
     const injVol = rl.has_pump_loop ? 100.0 : 20000.0;
     addOpItem(`向「${targetName}」注水 +${fmtVolText(injVol)}`,
       () => runAction("inject_container", { container_idx: targetC, volume_m3: injVol }, "容器单次注水…")
@@ -844,58 +1068,63 @@
     bar.appendChild(opWrap);
   }
 
-  function renderTimelineAndMilestones(sc) {
+  function updateClockAndMilestones(sc, forceRebuild) {
     if (!sc) return;
-    el("simClock").textContent = fmtSimClock(sc.elapsed_s, false);
-    el("btnSpeedMenu").textContent = `倍速 ${SPEED_LABELS[state.playRate] || "1天/秒"} ▾`;
+    setTextIfChanged(el("simClock"), fmtSimClock(sc.elapsed_s, false));
+    setTextIfChanged(el("btnSpeedMenu"), `倍速 ${SPEED_LABELS[state.playRate] || "1天/秒"} ▾`);
 
     const horizonBtn = el("btnRunHorizon");
     if (sc.preset.id === "pump-loop" && sc.elapsed_s < 24 * SEC_HOUR - 1) {
-      horizonBtn.textContent = "跑完 24 小时";
+      setTextIfChanged(horizonBtn, "跑完 24 小时");
     } else {
-      horizonBtn.textContent = "跑完 10 年";
+      setTextIfChanged(horizonBtn, "跑完 10 年");
     }
     const yearBtn = document.querySelector('[data-advance="31536000"]');
     if (yearBtn) {
-      yearBtn.textContent = (sc.preset.is_real_island && sc.preset.calendar_year_days)
-        ? `+1年(${sc.preset.calendar_year_days}天)`
-        : "+1年";
+      const yd = (sc.preset && sc.preset.calendar_year_days > 0) ? sc.preset.calendar_year_days : 365;
+      setTextIfChanged(yearBtn, yd !== 365 ? `+1年(${yd}天)` : "+1年");
     }
 
-    // 组装底部 5 张水文大事记 / 快照卡片
+    const jobEvents = (state.currentJob && state.currentJob.events) || [];
+    let snapCount = 0;
+    for (const ev of jobEvents) {
+      if (ev.sha256) snapCount++;
+    }
+    const simEvents = sc.events || [];
+    const lastEv = simEvents.length > 0 ? simEvents[simEvents.length - 1] : null;
+    const sig = `${simEvents.length}:${snapCount}:${lastEv ? `${lastEv.idx}@${lastEv.t_s}` : "none"}:${state.previewSeq === null ? "live" : state.previewSeq}`;
+    if (!forceRebuild && sig === state.lastMilestoneSig) {
+      return;
+    }
+    state.lastMilestoneSig = sig;
+
     const strip = el("milestoneStrip");
     clearEl(strip);
 
     const items = [];
-    // 先收集已保存快照帧
-    if (state.currentJob && state.currentJob.events) {
-      for (const ev of state.currentJob.events) {
-        if (ev.sha256) {
-          const tSnap = ev.a ? ev.a.elapsed_s : 0;
-          items.push({
-            kind: "snap",
-            seq: ev.seq,
-            t_s: tSnap,
-            timeText: `📷 快照 #${ev.seq} · ${fmtSimClock(tSnap, true)}`,
-            title: "点击回看该存档帧状态"
-          });
-        }
+    for (const ev of jobEvents) {
+      if (ev.sha256) {
+        const tSnap = ev.a ? ev.a.elapsed_s : 0;
+        items.push({
+          kind: "snap",
+          seq: ev.seq,
+          t_s: tSnap,
+          timeText: `📷 快照 #${ev.seq} · ${fmtSimClock(tSnap, true)}`,
+          title: "点击回看该存档帧状态"
+        });
       }
     }
 
-    // 收集关键水文事件
-    if (sc.events && sc.events.length > 0) {
-      for (const ev of sc.events) {
-        items.push({
-          kind: "event",
-          t_s: ev.t_s,
-          timeText: fmtSimClock(ev.t_s, true),
-          title: ev.title,
-          isAlarm: ev.kind.indexOf("collapsed") >= 0 || ev.kind.indexOf("breach") >= 0 || ev.kind === "threshold_up",
-          targetType: ev.target_type,
-          targetIdx: ev.target_idx
-        });
-      }
+    for (const ev of simEvents) {
+      items.push({
+        kind: "event",
+        t_s: ev.t_s,
+        timeText: fmtSimClock(ev.t_s, true),
+        title: ev.title,
+        isAlarm: ev.kind.indexOf("collapsed") >= 0 || ev.kind.indexOf("breach") >= 0 || ev.kind === "threshold_up",
+        targetType: ev.target_type,
+        targetIdx: ev.target_idx
+      });
     }
 
     items.sort((a, b) => a.t_s - b.t_s);
@@ -927,12 +1156,46 @@
           previewSnapshot(it.seq);
         } else if (it.targetType === "container" || it.targetType === "door") {
           selectTarget({ type: it.targetType, idx: it.targetIdx });
-          view3d.focusSelected();
+          view3d.focusSelected(false);
+          renderCameraBar();
           switchTab("detail");
         }
       });
       strip.appendChild(btn);
     });
+  }
+
+  function ensureMetricCardSlots(parent, refsArr, count) {
+    if (refsArr.length === count && refsArr.every((r) => r.wrap.parentNode === parent)) {
+      return refsArr;
+    }
+    clearEl(parent);
+    refsArr.length = 0;
+    for (let i = 0; i < count; i++) {
+      const wrap = makeEl("div", "m");
+      const label = makeEl("span", "", "");
+      const b = makeEl("b", "");
+      const valNode = document.createTextNode("");
+      const unitEl = makeEl("small", "is-hidden", "");
+      b.appendChild(valNode);
+      b.appendChild(unitEl);
+      wrap.appendChild(label);
+      wrap.appendChild(b);
+      parent.appendChild(wrap);
+      refsArr.push({ wrap, label, b, valNode, unitEl });
+    }
+    return refsArr;
+  }
+
+  function setMetricSlot(ref, labelText, mainText, unitText, valClass) {
+    if (!ref) return;
+    setTextIfChanged(ref.label, labelText);
+    setClassIfChanged(ref.b, valClass || "");
+    const nextMain = String(mainText);
+    if (ref.valNode.nodeValue !== nextMain) ref.valNode.nodeValue = nextMain;
+    const u = unitText || "";
+    setTextIfChanged(ref.unitEl, u);
+    ref.unitEl.classList.toggle("is-hidden", !u);
   }
 
   function addMetricCard(parent, label, mainText, unitText, valClass) {
@@ -946,63 +1209,23 @@
     parent.appendChild(m);
   }
 
-  function renderDetailPane() {
-    const sc = activeScene();
+  function renderSelectedPanel(sc) {
     if (!sc) return;
     const writable = isWritable();
-
-    const selTitle = el("selTitle");
-    const selBadge = el("selBadge");
     const selMetrics = el("selMetrics");
     const inlineCtrl = el("inlineControls");
-    clearEl(selMetrics);
+    ensureMetricCardSlots(selMetrics, state.selCardRefs, 4);
     clearEl(inlineCtrl);
+    state.selSubnoteRefs = null;
+    state.selDoorCtrlRefs = null;
 
     if (state.selection.type === "door" && sc.doors[state.selection.idx]) {
       const d = sc.doors[state.selection.idx];
-      const nameA = sc.containers[d.a] ? sc.containers[d.a].name : `#${d.a}`;
-      const nameB = d.b >= 0 && sc.containers[d.b] ? sc.containers[d.b].name : "离岛悬崖导出";
-      selTitle.textContent = `边界：${d.name} (#${d.idx})`;
+      state.renderedSelectionKey = `door:${d.idx}`;
 
-      if (d.breached) {
-        selBadge.className = "badge red";
-        selBadge.textContent = "外部桩已失稳";
-      } else if (d.eroding) {
-        selBadge.className = "badge red";
-        selBadge.textContent = "超顶冲刷中";
-      } else if (d.two_way && d.flow_m3s < -1e-4) {
-        selBadge.className = "badge amber";
-        selBadge.textContent = "双向倒流中";
-      } else if (d.conductance <= 1e-6) {
-        selBadge.className = "badge muted";
-        selBadge.textContent = "通道关闭";
-      } else if (Math.abs(d.flow_m3s) > 1e-4) {
-        selBadge.className = "badge water";
-        selBadge.textContent = "正向过流";
-      } else {
-        selBadge.className = "badge muted";
-        selBadge.textContent = "未越门槛";
-      }
-
-      addMetricCard(selMetrics, "当前有向流量", d.flow_m3s.toFixed(2), "m³/s",
-        d.flow_m3s < -1e-4 ? "txt-amber" : (d.breached ? "txt-coral" : "txt-water"));
-      addMetricCard(selMetrics, "当前门槛高程", d.sill_m.toFixed(2), "m");
-      addMetricCard(selMetrics, "通道导水开度", d.conductance.toFixed(2), "m²/s");
-      if (d.feeds_waterfall) {
-        addMetricCard(selMetrics, "悬崖空中在途", d.waterfall_inflight_m3.toFixed(2), "m³", "txt-water");
-      } else if (d.has_stub) {
-        addMetricCard(selMetrics, "外部边界测试桩",
-          d.stub_mode === "rigid" ? "刚性边界" : "可冲刷/超压桩", "",
-          d.stub_mode === "rigid" ? "txt-sm" : "txt-coral");
-      } else {
-        addMetricCard(selMetrics, "连接拓扑", `${nameA} ${d.two_way ? "↔" : "→"} ${nameB}`, "", "txt-sm");
-      }
-
-      renderDetailChart(sc, "door", d.idx);
-
-      // 边界门就地参数微调控件
       const rowSill = makeEl("div", "ctrl-row");
-      rowSill.appendChild(makeEl("label", "", `门槛 (≥${d.min_sill_m.toFixed(1)}m)`));
+      const lblSill = makeEl("label", "", `门槛 (≥${d.min_sill_m.toFixed(1)}m)`);
+      rowSill.appendChild(lblSill);
       const inpSill = document.createElement("input");
       inpSill.type = "number";
       inpSill.step = "0.2";
@@ -1041,7 +1264,8 @@
       btnToggleK.type = "button";
       btnToggleK.disabled = !writable;
       btnToggleK.addEventListener("click", () => {
-        const nextK = d.conductance > 1e-4 ? 0.0 : Math.max(1.0, d.default_conductance || 12.0);
+        const curD = activeScene() && activeScene().doors[d.idx] ? activeScene().doors[d.idx] : d;
+        const nextK = curD.conductance > 1e-4 ? 0.0 : Math.max(1.0, curD.default_conductance || 12.0);
         runAction("set_door_conductance", { door_idx: d.idx, conductance: nextK }, "开关通道…");
       });
       rowK.appendChild(inpK);
@@ -1049,66 +1273,39 @@
       rowK.appendChild(btnToggleK);
       inlineCtrl.appendChild(rowK);
 
+      let btnStub = null;
       if (d.has_stub) {
         const stubRow = makeEl("div", "ctx-actions");
         const isRigid = d.stub_mode === "rigid";
-        const btnStub = makeEl("button", isRigid ? "soft-amber" : "danger",
+        btnStub = makeEl("button", isRigid ? "soft-amber" : "danger",
           isRigid ? "启用外部冲刷测试桩并重置门槛" : "切换为刚性边界并恢复门槛");
         btnStub.type = "button";
         btnStub.disabled = !writable;
         btnStub.addEventListener("click", () => {
+          const curD = activeScene() && activeScene().doors[d.idx] ? activeScene().doors[d.idx] : d;
+          const curRigid = curD.stub_mode === "rigid";
           runAction("set_boundary_stub", {
             door_idx: d.idx,
-            mode: isRigid ? "erodible" : "rigid"
+            mode: curRigid ? "erodible" : "rigid"
           }, "切换外部边界响应桩…");
         });
         stubRow.appendChild(btnStub);
         inlineCtrl.appendChild(stubRow);
       }
+      state.selDoorCtrlRefs = { inpSill, inpK, btnToggleK, btnStub, lastSill: d.sill_m, lastK: d.conductance };
     } else {
       const idx = clampIdx(state.selection.idx, sc.containers.length);
       const c = sc.containers[idx];
-      selTitle.textContent = `选中：${c.name}（容器 #${c.idx}）`;
-
-      if (c.threshold_active) {
-        selBadge.className = "badge red";
-        selBadge.textContent = "越线唤醒";
-      } else if (c.is_movable && c.evap_factor <= 1e-6) {
-        selBadge.className = "badge water";
-        selBadge.textContent = "盖盖零蒸发";
-      } else if (c.dormant) {
-        selBadge.className = "badge muted";
-        selBadge.textContent = "干涸休眠";
-      } else {
-        selBadge.className = "badge water";
-        selBadge.textContent = "活跃蓄水";
-      }
-
-      addMetricCard(selMetrics, "当前水位", c.head_m.toFixed(2), "m");
-      const vf = fmtVolume(c.volume_m3);
-      addMetricCard(selMetrics, "当前蓄水量", vf.num, vf.unit);
-
-      if (c.has_threshold) {
-        addMetricCard(
-          selMetrics,
-          `阈值线 (${c.threshold_head_m.toFixed(2)}m)`,
-          c.threshold_active ? "已越过" : "未越过",
-          "",
-          c.threshold_active ? "txt-coral" : "txt-green"
-        );
-      } else {
-        addMetricCard(selMetrics, "参考容积占比", `${(c.fill_ratio * 100).toFixed(1)}`, "%", "txt-water");
-      }
-      addMetricCard(selMetrics, "槽体形态", describeContainerShape(c), "", "txt-sm");
-
-      renderDetailChart(sc, "container", c.idx);
+      state.renderedSelectionKey = `container:${c.idx}`;
 
       const subNote = makeEl("div", "detail-subnote");
-      subNote.appendChild(makeEl("span", "", `去向：${c.sink_desc}`));
-      subNote.appendChild(makeEl("span", "", `标高 ${c.bed_m.toFixed(1)}~${c.top_head_m.toFixed(1)}m`));
+      const sinkSpan = makeEl("span", "", `去向：${c.sink_desc}`);
+      const elevSpan = makeEl("span", "", `标高 ${c.bed_m.toFixed(1)}~${c.top_head_m.toFixed(1)}m`);
+      subNote.appendChild(sinkSpan);
+      subNote.appendChild(elevSpan);
       inlineCtrl.appendChild(subNote);
+      state.selSubnoteRefs = { sinkSpan, elevSpan };
 
-      // 查找与该容器相连的第一道代表性边界门
       const linkedDoor = sc.doors.find((d) => d.a === c.idx || d.b === c.idx);
       const actRow = makeEl("div", "ctx-actions");
 
@@ -1131,66 +1328,209 @@
       const btnFocus = makeEl("button", "ghost", "聚焦");
       btnFocus.type = "button";
       btnFocus.addEventListener("click", () => {
-        if (state.viewMode !== "3d") switchView("3d");
-        view3d.focusSelected();
-        renderCameraBar();
+        if (state.viewMode === "3d") {
+          view3d.focusSelected(false);
+          renderCameraBar();
+        } else if (typeof view2d.focusSelected === "function") {
+          view2d.focusSelected();
+        }
       });
       actRow.appendChild(btnFocus);
 
       inlineCtrl.appendChild(actRow);
     }
 
-    // 全域水账守恒卡片
-    const lg = sc.ledger;
+    updateSelectedPanelLive(sc);
+  }
+
+  function updateSelectedPanelLive(sc) {
+    if (!sc) return;
+    const isDoor = state.selection.type === "door" && Boolean(sc.doors[state.selection.idx]);
+    const targetIdx = isDoor ? state.selection.idx : clampIdx(state.selection.idx, sc.containers.length);
+    const wantKey = `${isDoor ? "door" : "container"}:${targetIdx}`;
+    if (state.renderedSelectionKey !== wantKey || state.selCardRefs.length !== 4) {
+      renderSelectedPanel(sc);
+      return;
+    }
+
+    const selTitle = el("selTitle");
+    const selBadge = el("selBadge");
+    const slots = state.selCardRefs;
+
+    if (isDoor) {
+      const d = sc.doors[targetIdx];
+      const nameA = sc.containers[d.a] ? sc.containers[d.a].name : `#${d.a}`;
+      const nameB = d.b >= 0 && sc.containers[d.b] ? sc.containers[d.b].name : "外部导出";
+      setTextIfChanged(selTitle, `边界：${d.name}`);
+
+      if (d.breached) {
+        setClassIfChanged(selBadge, "badge red");
+        setTextIfChanged(selBadge, "外部桩已失稳");
+      } else if (d.eroding) {
+        setClassIfChanged(selBadge, "badge red");
+        setTextIfChanged(selBadge, "超顶冲刷中");
+      } else if (d.two_way && d.flow_m3s < -1e-4) {
+        setClassIfChanged(selBadge, "badge amber");
+        setTextIfChanged(selBadge, "双向倒流中");
+      } else if (d.conductance <= 1e-6) {
+        setClassIfChanged(selBadge, "badge muted");
+        setTextIfChanged(selBadge, "通道关闭");
+      } else if (Math.abs(d.flow_m3s) > 1e-4) {
+        setClassIfChanged(selBadge, "badge water");
+        setTextIfChanged(selBadge, "正向过流");
+      } else {
+        setClassIfChanged(selBadge, "badge muted");
+        setTextIfChanged(selBadge, "未越门槛");
+      }
+
+      setMetricSlot(slots[0], "当前有向流量", d.flow_m3s.toFixed(2), "m³/s",
+        d.flow_m3s < -1e-4 ? "txt-amber" : (d.breached ? "txt-coral" : "txt-water"));
+      setMetricSlot(slots[1], "当前门槛高程", d.sill_m.toFixed(2), "m", "");
+      setMetricSlot(slots[2], "通道导水开度", d.conductance.toFixed(2), "m²/s", "");
+      if (d.feeds_waterfall) {
+        setMetricSlot(slots[3], "悬崖空中在途", d.waterfall_inflight_m3.toFixed(2), "m³", "txt-water");
+      } else if (d.has_stub) {
+        setMetricSlot(slots[3], "外部边界测试桩",
+          d.stub_mode === "rigid" ? "刚性边界" : "可冲刷/超压桩", "",
+          d.stub_mode === "rigid" ? "txt-sm" : "txt-coral");
+      } else {
+        setMetricSlot(slots[3], "连接拓扑", `${nameA} ${d.is_bypass ? "⇢" : (d.two_way ? "↔" : "→")} ${nameB}`, "", "txt-sm");
+      }
+
+      const dRefs = state.selDoorCtrlRefs;
+      if (dRefs) {
+        if (Math.abs(d.sill_m - dRefs.lastSill) > 1e-4 && document.activeElement !== dRefs.inpSill) {
+          dRefs.inpSill.value = d.sill_m.toFixed(2);
+          dRefs.lastSill = d.sill_m;
+        }
+        if (Math.abs(d.conductance - dRefs.lastK) > 1e-4 && document.activeElement !== dRefs.inpK) {
+          dRefs.inpK.value = d.conductance.toFixed(2);
+          dRefs.lastK = d.conductance;
+        }
+        setTextIfChanged(dRefs.btnToggleK, d.conductance > 1e-4 ? "关闭" : "开启");
+      }
+
+      renderDetailChart(sc, "door", d.idx);
+    } else {
+      const c = sc.containers[targetIdx];
+      setTextIfChanged(selTitle, `选中：${c.name}`);
+
+      const isDryWakeAlarm = Boolean(c.wakes_from_dry && c.threshold_active);
+      if (isDryWakeAlarm) {
+        setClassIfChanged(selBadge, "badge red");
+        setTextIfChanged(selBadge, "入水唤醒");
+      } else if (c.threshold_active) {
+        setClassIfChanged(selBadge, "badge amber");
+        setTextIfChanged(selBadge, "越过折点");
+      } else if (c.is_movable && c.evap_factor <= 1e-6) {
+        setClassIfChanged(selBadge, "badge water");
+        setTextIfChanged(selBadge, "盖盖零蒸发");
+      } else if (c.dormant) {
+        setClassIfChanged(selBadge, "badge muted");
+        setTextIfChanged(selBadge, "干涸休眠");
+      } else {
+        setClassIfChanged(selBadge, "badge water");
+        setTextIfChanged(selBadge, "活跃蓄水");
+      }
+
+      setMetricSlot(slots[0], "当前水位", c.head_m.toFixed(2), "m", "");
+      const vf = fmtVolume(c.volume_m3);
+      setMetricSlot(slots[1], "当前蓄水量", vf.num, vf.unit, "");
+
+      if (c.has_threshold) {
+        setMetricSlot(
+          slots[2],
+          `阈值线 (${c.threshold_head_m.toFixed(2)}m)`,
+          c.threshold_active ? "已越过" : "未越过",
+          "",
+          c.threshold_active ? (c.wakes_from_dry ? "txt-coral" : "txt-amber") : "txt-green"
+        );
+      } else {
+        setMetricSlot(slots[2], "参考容积占比", `${(c.fill_ratio * 100).toFixed(1)}`, "%", "txt-water");
+      }
+      setMetricSlot(slots[3], "槽体形态", describeContainerShape(c), "", "txt-sm");
+
+      if (state.selSubnoteRefs) {
+        setTextIfChanged(state.selSubnoteRefs.sinkSpan, `去向：${c.sink_desc}`);
+        setTextIfChanged(state.selSubnoteRefs.elevSpan, `标高 ${c.bed_m.toFixed(1)}~${c.top_head_m.toFixed(1)}m`);
+      }
+
+      renderDetailChart(sc, "container", c.idx);
+    }
+  }
+
+  function renderLedgerPanel(sc) {
     const lgMetrics = el("ledgerMetrics");
-    clearEl(lgMetrics);
+    ensureMetricCardSlots(lgMetrics, state.ledgerCardRefs, 4);
+    const foot = el("ledgerFootnote");
+    if (!state.ledgerFootRefs || !foot.contains(state.ledgerFootRefs.resSpan)) {
+      clearEl(foot);
+      const resSpan = makeEl("span", "", "");
+      const energySpan = makeEl("span", "", "");
+      const noteSpan = makeEl("span", "footnote-wide is-hidden", "");
+      foot.appendChild(resSpan);
+      foot.appendChild(energySpan);
+      foot.appendChild(noteSpan);
+      state.ledgerFootRefs = { resSpan, energySpan, noteSpan };
+    }
+    if (sc) updateLedgerPanelLive(sc);
+  }
+
+  function updateLedgerPanelLive(sc) {
+    if (!sc || !sc.ledger) return;
+    if (state.ledgerCardRefs.length !== 4 || !state.ledgerFootRefs) {
+      renderLedgerPanel(sc);
+      return;
+    }
+    const lg = sc.ledger;
     const resOk = Math.abs(lg.mass_residual_m3) < 0.1;
-    el("ledgerBadge").className = "badge " + (resOk ? "ok" : "red");
-    el("ledgerBadge").textContent = resOk ? "总账平衡" : "残差告警";
+    setClassIfChanged(el("ledgerBadge"), "badge " + (resOk ? "ok" : "red"));
+    setTextIfChanged(el("ledgerBadge"), resOk ? "总账平衡" : "残差告警");
 
     const fIn = fmtVolume(lg.rain_in_m3 + lg.external_in_m3);
     const fLoss = fmtVolume(lg.evap_out_m3 + lg.deep_seep_out_m3);
     const fExp = fmtVolume(lg.island_export_m3);
     const fSto = fmtVolume(lg.stored_m3);
 
-    addMetricCard(lgMetrics, "累计降雨与注水", fIn.num, fIn.unit);
-    addMetricCard(lgMetrics, "蒸发与深层下渗", fLoss.num, fLoss.unit);
-    addMetricCard(lgMetrics, "悬崖离岛导出", fExp.num, fExp.unit);
-    addMetricCard(lgMetrics, "当前域内存水", fSto.num, fSto.unit, "txt-water");
+    setMetricSlot(state.ledgerCardRefs[0], "累计降雨与注水", fIn.num, fIn.unit, "");
+    setMetricSlot(state.ledgerCardRefs[1], "蒸发与深层下渗", fLoss.num, fLoss.unit, "");
+    setMetricSlot(state.ledgerCardRefs[2], "边界外部导出", fExp.num, fExp.unit, "");
+    setMetricSlot(state.ledgerCardRefs[3], "当前域内存水", fSto.num, fSto.unit, "txt-water");
 
-    const foot = el("ledgerFootnote");
-    clearEl(foot);
     const eMj = lg.potential_energy_mj;
     const eTxt = Math.abs(eMj) >= 1e8
       ? `${(eMj / 1e8).toFixed(2)} 亿 MJ`
       : (Math.abs(eMj) >= 1e4 ? `${(eMj / 1e4).toFixed(1)} 万 MJ` : `${eMj.toFixed(2)} MJ`);
-    foot.appendChild(makeEl("span", "", `守恒残差: ${lg.mass_residual_m3.toExponential(2)} m³`));
-    foot.appendChild(makeEl("span", "", `重力势能: ${eTxt}`));
-    if (sc.preset && sc.preset.weather_note) {
-      foot.appendChild(makeEl("span", "footnote-wide", sc.preset.weather_note));
-    }
+    setTextIfChanged(state.ledgerFootRefs.resSpan, `守恒残差: ${lg.mass_residual_m3.toExponential(2)} m³`);
+    setTextIfChanged(state.ledgerFootRefs.energySpan, `重力势能: ${eTxt}`);
+    const dNote = (sc.preset && sc.preset.data_note) ? sc.preset.data_note : "";
+    setTextIfChanged(state.ledgerFootRefs.noteSpan, dNote);
+    state.ledgerFootRefs.noteSpan.classList.toggle("is-hidden", !dNote);
+  }
 
-    // 双轨摘要条
+  function renderCompareMiniCard(sc) {
     const miniCard = el("compareMiniCard");
     const miniTitle = el("compareMiniTitle");
     const miniSub = el("compareMiniSub");
     const miniBtn = el("btnMiniCompare");
-    if (sc.compare) {
+    if (sc && sc.compare) {
       miniCard.classList.remove("pending");
-      miniTitle.textContent = sc.compare.consistent
+      setTextIfChanged(miniTitle, sc.compare.consistent
         ? `✓ 双轨对账一致 · 提速 ${sc.compare.speedup.toFixed(1)} 倍`
-        : "⚠ 双轨对账存在偏差";
-      miniSub.textContent = `最大差 ${fmtDiffVolume(sc.compare.max_vol_abs_m3)} · ${sc.compare.events_folded_count} 条水文事件核对完成`;
-      miniBtn.textContent = "看明细";
+        : "⚠ 双轨对账存在偏差");
+      setTextIfChanged(miniSub, `最大差 ${fmtDiffVolume(sc.compare.max_vol_abs_m3)} · ${sc.compare.events_folded_count} 条水文事件核对完成`);
+      setTextIfChanged(miniBtn, "看明细");
     } else {
       miniCard.classList.add("pending");
-      miniTitle.textContent = "⇄ 尚未运行当前双轨对账";
-      miniSub.textContent = "点击右侧按钮验证持续展开 vs 折叠快进等价性";
-      miniBtn.textContent = "立即对账";
+      setTextIfChanged(miniTitle, "⇄ 尚未运行当前双轨对账");
+      setTextIfChanged(miniSub, "点击右侧按钮验证持续展开 vs 折叠快进等价性");
+      setTextIfChanged(miniBtn, "立即对账");
     }
+  }
 
-    // 快捷切换实验列表
+  function renderQuickJobList() {
     const qList = el("quickJobList");
+    if (!qList) return;
     clearEl(qList);
     const sources = (state.schema && state.schema.sources) || {};
     const topJobs = state.jobs.slice(0, 3);
@@ -1215,7 +1555,8 @@
   function describeContainerShape(c) {
     const knots = Array.isArray(c.knots) ? c.knots : [];
     const n = knots.length;
-    if (n < 2) return `${c.sink_desc || "标准槽体"}`;
+    const geomKind = c.has_segment ? "长条槽" : "容积盆";
+    if (n < 2) return `${geomKind}`;
     const last = knots[n - 1];
     const prev = knots[n - 2];
     const aTop = last[2] > 0
@@ -1235,9 +1576,11 @@
         aBot = segMean;
       }
     }
-    let prefix = "直筒";
-    if (aTop > aBot * 1.18) prefix = "上宽下窄";
-    else if (aBot > aTop * 1.18) prefix = "下宽上窄";
+    let prefix = c.has_segment ? "长条" : "直筒";
+    if (!c.has_segment) {
+      if (aTop > aBot * 1.18) prefix = "上宽下窄";
+      else if (aBot > aTop * 1.18) prefix = "下宽上窄";
+    }
     return `${prefix} ${n} 折点`;
   }
 
@@ -1251,8 +1594,12 @@
     const W = canvas.clientWidth || 306;
     const H = 84;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.round(W * dpr);
-    canvas.height = Math.round(H * dpr);
+    const wantW = Math.round(W * dpr);
+    const wantH = Math.round(H * dpr);
+    if (canvas.width !== wantW || canvas.height !== wantH) {
+      canvas.width = wantW;
+      canvas.height = wantH;
+    }
     const ctx = canvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
@@ -1263,14 +1610,14 @@
     const serverTrace = Array.isArray(sc.trace) && sc.trace.length > 0 ? sc.trace : null;
     const localTrace = state.traces.get(jobId) || [];
     const series = [];
-    if (serverTrace && serverTrace.length >= localTrace.length) {
-      for (const pt of serverTrace) {
-        const val = targetType === "door" ? ((pt.q && pt.q[idx]) || 0) : ((pt.v && pt.v[idx]) || 0);
-        series.push({ t: pt.t_s, v: val });
-      }
-    } else {
+    if (localTrace.length >= (serverTrace ? serverTrace.length : 0) && localTrace.length > 0) {
       for (const pt of localTrace) {
         const val = targetType === "door" ? (pt.flows[idx] || 0) : (pt.volumes[idx] || 0);
+        series.push({ t: pt.t_s, v: val });
+      }
+    } else if (serverTrace) {
+      for (const pt of serverTrace) {
+        const val = targetType === "door" ? ((pt.q && pt.q[idx]) || 0) : ((pt.v && pt.v[idx]) || 0);
         series.push({ t: pt.t_s, v: val });
       }
     }
@@ -1301,7 +1648,8 @@
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
-    const isAlarm = targetType === "container" && sc.containers[idx] && sc.containers[idx].threshold_active;
+    const cObj = targetType === "container" ? sc.containers[idx] : null;
+    const isAlarm = Boolean(cObj && cObj.threshold_active && (cObj.wakes_from_dry || !Number.isFinite(cObj.x_m)));
     const lineCol = isAlarm ? "#d9483b" : "#0c8599";
 
     ctx.strokeStyle = "#dfe9ee";
@@ -1396,10 +1744,11 @@
     clearEl(cBody);
     clearEl(eBody);
 
+    const defCmpDays = (sc && sc.preset) ? Math.round((sc.preset.default_compare_s || 0) / SEC_DAY) : 3650;
     if (sc && sc.preset.id === "pump-loop") {
       el("btnCmpFull").textContent = "跑 24 小时 1s 精细双轨对账";
-    } else if (sc && sc.preset.is_real_island) {
-      el("btnCmpFull").textContent = "跑 30 天春汛双轨对账";
+    } else if (sc && defCmpDays > 0 && defCmpDays < 365) {
+      el("btnCmpFull").textContent = `跑 ${defCmpDays} 天标准双轨对账`;
     } else {
       el("btnCmpFull").textContent = "跑完整 10 年双轨对账";
     }
@@ -1414,7 +1763,7 @@
       addMetricCard(metrics, "边界门槛差", "—", "");
 
       const tr = makeEl("tr", "");
-      const td = makeEl("td", "", "点击上方「核对当前进度」或「跑完整 10 年双轨对账」开始验证");
+      const td = makeEl("td", "", "点击上方「核对当前进度」或「跑全周期双轨对账」开始验证");
       td.colSpan = 4;
       tr.appendChild(td);
       cBody.appendChild(tr);
@@ -1483,7 +1832,7 @@
     mSum.textContent =
       `对账区间 [0, ${fmtSimClock(cmp.target_s, true)}]（展开基准步长 ${cmp.unfolded_dt_s}s，耗时 ${(cmp.unfolded_ms / 1000).toFixed(2)}s）：` +
       `总入水（降雨 ${fmtVolText(cmp.total_rain_in_m3)} + 注水 ${fmtVolText(cmp.total_external_in_m3)}）` +
-      `= 总出水（蒸发与深层下渗 ${fmtVolText(cmp.total_evap_out_m3 + cmp.total_deep_seep_out_m3)} + 离岛导出 ${fmtVolText(cmp.total_island_export_m3)}）` +
+      `= 总出水（蒸发与深层下渗 ${fmtVolText(cmp.total_evap_out_m3 + cmp.total_deep_seep_out_m3)} + 外部导出 ${fmtVolText(cmp.total_island_export_m3)}）` +
       `+ 域内存量变化，折叠残差 ${cmp.mass_residual_folded_m3.toExponential(2)} m³。`;
   }
 
@@ -1497,7 +1846,6 @@
     modeBadge.textContent = job.readonly ? "只读记录" : "可编辑";
     el("revBadge").textContent = `rev ${job.rev}`;
 
-    // 快照列表
     const snapList = el("snapshotList");
     clearEl(snapList);
     const snaps = (job.events || []).filter((e) => Boolean(e.sha256));
@@ -1534,7 +1882,6 @@
       }
     }
 
-    // 任务流水
     const tList = el("taskHistoryList");
     clearEl(tList);
     const tasks = (job.tasks || []).slice().reverse().slice(0, 25);
@@ -1548,7 +1895,6 @@
       tList.appendChild(item);
     }
 
-    // CLI 复现命令
     const port = location.port || "4193";
     const cliLines = [
       `python -X utf8 tools/lab/lab.py --port ${port} show ${job.id}`,
@@ -1557,7 +1903,6 @@
     ];
     el("cliCommandBox").textContent = cliLines.join("\n");
 
-    // 本机全部实验列表
     const allBox = el("allJobsList");
     clearEl(allBox);
     const sources = (state.schema && state.schema.sources) || {};
@@ -1580,8 +1925,7 @@
 
   function updateControlStates() {
     const writable = isWritable();
-    el("btnPlay").disabled = !writable || state.playing;
-    el("btnPause").disabled = !state.playing;
+    updatePlayButtonVisuals();
 
     for (const id of ["btnWeatherStorm", "btnWeatherDrought", "btnWeatherNatural", "btnRunHorizon", "btnSaveSnap", "btnHistSave", "btnHistReset", "btnHistArchive"]) {
       const b = el(id);
@@ -1591,10 +1935,12 @@
       b.disabled = !writable;
     });
     document.querySelectorAll("#quickBoundaryBar button").forEach((b) => {
-      if (b.dataset.allowReadonly === "1") {
-        b.disabled = Boolean(state.busy);
-      } else if (!writable) {
+      if (b.dataset.forceDisabled === "1") {
         b.disabled = true;
+      } else if (b.dataset.allowReadonly === "1") {
+        b.disabled = Boolean(state.busy);
+      } else {
+        b.disabled = !writable;
       }
     });
     document.querySelectorAll("#inlineControls input").forEach((inp) => {
@@ -1616,13 +1962,12 @@
       view3d.render();
       view2d.render();
       const sc = activeScene();
-      if (sc) renderDetailPane();
+      if (sc) updateSelectedPanelLive(sc);
     });
 
     el("btnCloseToast").addEventListener("click", () => el("errorToast").classList.add("is-hidden"));
     el("btnBackLive").addEventListener("click", () => exitPreview());
 
-    // 顶栏下拉菜单
     el("btnPresetMenu").addEventListener("click", (e) => {
       e.stopPropagation();
       const m = el("presetMenu");
@@ -1646,20 +1991,17 @@
     el("btnView3d").addEventListener("click", () => switchView("3d"));
     el("btnView2d").addEventListener("click", () => switchView("2d"));
 
-    // 右侧标签切换
     el("tabDetail").addEventListener("click", () => switchTab("detail"));
     el("tabCompare").addEventListener("click", () => switchTab("compare"));
     el("tabHistory").addEventListener("click", () => switchTab("history"));
 
-    // 天气快捷按钮
     document.querySelectorAll("[data-weather]").forEach((btn) => {
       btn.addEventListener("click", () => {
         stopPlayback();
-        runAction("weather_override", btn.dataset.weather, "切换天气供给…");
+        runAction("weather_override", btn.dataset.weather, "切换供水输入…");
       });
     });
 
-    // 播放与快进控制
     el("btnPlay").addEventListener("click", () => startPlayback());
     el("btnPause").addEventListener("click", () => stopPlayback());
 
@@ -1675,7 +2017,7 @@
         state.playRate = Number(btn.dataset.rate);
         closeAllMenus();
         const sc = activeScene();
-        if (sc) renderTimelineAndMilestones(sc);
+        if (sc) updateClockAndMilestones(sc, false);
       });
     });
 
@@ -1712,7 +2054,6 @@
       runAction("replay", undefined, "正在新实验按原样完整重跑…");
     });
 
-    // 双轨对账动作
     const triggerCompare = async (hz) => {
       stopPlayback();
       const res = await runAction("compare_tracks", { horizon: hz }, "正在执行展开 vs 折叠双轨对账…");
@@ -1727,7 +2068,6 @@
       else triggerCompare("auto");
     });
 
-    // 实验记录页操作
     el("btnHistSave").addEventListener("click", () => {
       stopPlayback();
       runAction("save", undefined, "保存 ZZCW 快照…");
@@ -1744,7 +2084,7 @@
       try {
         state.jobs = await apiGet("/jobs");
         renderHistoryPane();
-        renderDetailPane();
+        renderQuickJobList();
       } catch (err) {
         showError(err.message);
       }
@@ -1792,9 +2132,20 @@
         await createNewExperiment("basin-net-stub", "edit");
       }
 
-      const reqBasin = urlParams.get("basin");
-      if (reqBasin !== null && reqBasin !== "") {
-        applyBasinFilter(reqBasin === "all" ? null : Number(reqBasin), true);
+      const rawCompParam = urlParams.has("comp") ? urlParams.get("comp") : urlParams.get("basin");
+      if (rawCompParam !== null && rawCompParam !== "") {
+        const sc = activeScene();
+        if (rawCompParam === "all") {
+          applyComponentFilter(null, true);
+        } else if (hasMultiComponentBar(sc)) {
+          const parsed = Number(rawCompParam);
+          // URL 参数 ?comp=0 / ?basin=0 优先映射到排序后的第 k 个分组（分组 #1 为 0），越界时回退到 component_id
+          if (Number.isInteger(parsed) && parsed >= 0 && parsed < sc.components.length) {
+            applyComponentFilter(sc.components[parsed].component_id, true);
+          } else {
+            applyComponentFilter(parsed, true);
+          }
+        }
       }
 
       const reqCam = urlParams.get("cam");

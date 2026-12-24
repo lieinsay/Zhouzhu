@@ -286,7 +286,7 @@ public:
             const double v = st.V[static_cast<size_t>(th.local_c)];
             const double vt = th.volume_m3;
             const double dir = have_dir ? d0_by_local[static_cast<size_t>(th.local_c)] : 0.0;
-            const double band = (vt == 0.0) ? 1e-9 : (2e-9 * std::max(1.0, vt));
+            const double band = (vt == 0.0) ? 1e-9 : (1e-11 * std::max(1.0, vt));
 
             if (!act && th.trigger_on_rising) {
                 const bool strictly_above = (v > vt + band);
@@ -470,7 +470,7 @@ public:
             const double hint_v = dv_hint ? dv_hint[i] : 0.0;
             for (int32_t tidx : def.container_thresholds[static_cast<size_t>(i)]) {
                 const double vt = def.thresholds[static_cast<size_t>(tidx)].volume_m3;
-                const double eps_th = (vt == 0.0) ? 1e-11 : (2e-9 * std::max(1.0, vt));
+                const double eps_th = (vt == 0.0) ? 1e-11 : (1e-11 * std::max(1.0, vt));
                 if (cur_v < vt - eps_th || (std::abs(cur_v - vt) <= eps_th && hint_v < -1e-12)) {
                     reg.v_hi[static_cast<size_t>(pos)] = std::min(reg.v_hi[static_cast<size_t>(pos)], vt);
                 } else if (cur_v > vt + eps_th || (std::abs(cur_v - vt) <= eps_th && hint_v > 1e-12)) {
@@ -998,7 +998,7 @@ public:
                     bool near_edge = false;
                     for (int pos = 0; pos < reg.M; ++pos) {
                         const double xv = st.V[static_cast<size_t>(reg.active_ids[static_cast<size_t>(pos)])];
-                        const double tol_k = 1e-9 * std::max(1.0, std::abs(xv));
+                        const double tol_k = 1e-11 * std::max(1.0, std::abs(xv));
                         if (xv >= reg.v_hi[static_cast<size_t>(pos)] - tol_k ||
                                 xv <= reg.v_lo[static_cast<size_t>(pos)] + tol_k) {
                             near_edge = true;
@@ -1126,7 +1126,7 @@ public:
                             const size_t idx = static_cast<size_t>(pos);
                             const double up = c1 * ws.p1[idx] + c2 * ws.p2[idx] + c3 * ws.p3[idx];
                             const double dn = c1 * ws.n1[idx] + c2 * ws.n2[idx] + c3 * ws.n3[idx];
-                            const double tol = 1e-9 * std::max(1.0, std::abs(ws.x0[idx]));
+                            const double tol = 1e-11 * std::max(1.0, std::abs(ws.x0[idx]));
                             if (ws.x0[idx] + up > reg.v_hi[idx] + tol || ws.x0[idx] - dn < reg.v_lo[idx] - tol) {
                                 return false;
                             }

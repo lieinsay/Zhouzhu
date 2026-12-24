@@ -86,13 +86,13 @@
 
       <div class="hud-tl">
         <div class="glass-bar" id="weatherBar">
-          <span class="weather-tag" id="weatherReadout">⛅ 自然天气 · 0.0 mm/h</span>
+          <span class="weather-tag" id="weatherReadout">⛅ 外部供水 · 降雨 0.0 mm/h</span>
           <button type="button" class="mini ghost" data-weather="storm_24h" id="btnWeatherStorm">强降雨</button>
           <button type="button" class="mini ghost" data-weather="drought_30d" id="btnWeatherDrought">低雨高蒸</button>
           <button type="button" class="mini soft-water" data-weather="natural" id="btnWeatherNatural">自然序列</button>
         </div>
 
-        <div class="glass-bar basin-bar is-hidden" id="basinBar"></div>
+        <div class="glass-bar component-bar is-hidden" id="componentBar"></div>
 
         <div class="cam-pills" id="camBar"></div>
       </div>
@@ -106,7 +106,7 @@
         <span><i class="dot-amber"></i>堰板 = 边界门槛高度</span>
         <span><i class="dot-coral"></i>越线 / 失稳流道</span>
         <span><i class="dot-dormant"></i>空置休眠容器</span>
-        <span class="legend-tip">通用数据驱动 · 不绑定岛屿地形</span>
+        <span class="legend-tip">通用数据驱动 · 纯容器与接触边界</span>
       </div>
 
       <div class="hud-bottom">

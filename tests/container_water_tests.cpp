@@ -1078,31 +1078,59 @@ void test_real_island_6068_1_integration() {
 
     CHECK(validate_graph(model.graph, err), err);
     CHECK(validate_weather(model.weather, err), err);
-    CHECK(model.basins.size() == 19, "6068-1 应识别出 19 个独立地表流域");
+    CHECK(model.container_geom.size() == model.graph.containers.size(), "container_geom 长度须与容器数一致");
+    CHECK(model.door_geom.size() == model.graph.doors.size(), "door_geom 长度须与接触门数一致");
     CHECK(model.calendar_year_days == 336 && model.opening_day == 85);
-    CHECK(model.weather.size() == 13440, "10 实岛历年 x 336 天 x 4 段/天 = 13440 段");
+    CHECK(model.weather.size() == 13440, "10 历年 x 336 天 x 4 段/天 = 13440 段");
+    CHECK(model.data_note.find("6068-1") != std::string::npos &&
+            model.data_note.find("149.4") != std::string::npos,
+            "data_note 应记录数据源与外缘未建容器面积: " + model.data_note);
 
-    int lake_cnt = 0, reach_cnt = 0, fp_cnt = 0;
+    int compact_l_cnt = 0, seg_r_cnt = 0, parcel_p_cnt = 0, bypass_cnt = 0;
     double sum_rain_area = 0.0;
     for (size_t i = 0; i < model.graph.containers.size(); ++i) {
-        const auto &cm = model.container_meta[i];
+        const auto &cg = model.container_geom[i];
         const auto &cd = model.graph.containers[i];
         sum_rain_area += cd.rain_area_m2;
-        if (cm.kind == "lake") ++lake_cnt;
-        else if (cm.kind == "reach") ++reach_cnt;
-        else if (cm.kind == "floodplain") {
-            ++fp_cnt;
+        CHECK(std::isfinite(cg.x_m) && std::isfinite(cg.z_m) && cg.width_m > 0.0,
+                "容器空间几何坐标或宽度无效: " + cd.name);
+        if (cd.name.rfind("L", 0) == 0) {
+            ++compact_l_cnt;
+            CHECK(!cg.has_segment, "紧凑容器 L* 不应带线段端点: " + cd.name);
+        } else if (cd.name.rfind("R", 0) == 0) {
+            ++seg_r_cnt;
+            CHECK(cg.has_segment && std::hypot(cg.x1_m - cg.x0_m, cg.z1_m - cg.z0_m) > 1.0,
+                    "长条容器 R* 应携带有效起止端点: " + cd.name);
+        } else if (cd.name.rfind("P-", 0) == 0) {
+            ++parcel_p_cnt;
+            CHECK(!cg.has_segment, "侧向休眠容器 P-* 不应带线段端点: " + cd.name);
             CHECK(model.init_volumes_m3[i] == 0.0 && cd.rain_area_m2 == 0.0,
-                    "休眠漫滩初态蓄水与直接受雨面积必须严格为 0");
+                    "休眠干容器 P-* 初态蓄水与直接受雨面积必须严格为 0");
+        } else {
+            CHECK(false, "未知容器记录命名格式: " + cd.name);
+        }
+    }
+    for (size_t e = 0; e < model.graph.doors.size(); ++e) {
+        const auto &dd = model.graph.doors[e];
+        const auto &dg = model.door_geom[e];
+        if (dg.is_bypass) {
+            ++bypass_cnt;
+            CHECK(dd.name.find("⇢") != std::string::npos, "旁路通道名称应采用 A⇢B 表示: " + dd.name);
+        } else if (dd.b < 0) {
+            CHECK(dd.name.find("→OUT") != std::string::npos, "外部导出门名称应采用 A→OUT 表示: " + dd.name);
+        } else {
+            CHECK(dd.name.find(dd.two_way ? "↔" : "→") != std::string::npos,
+                    "直接接触门名称应采用纯端点表示: " + dd.name);
         }
     }
     const double expected_eff_area = (pkg.hydro->area().effective_m2 - pkg.hydro->areas().back().effective_m2) +
             pkg.hydro->area().lake_m2;
     const double area_diff = std::abs(sum_rain_area - expected_eff_area);
-    CHECK(lake_cnt == 30, "6068-1 湖盆容器数应为 30");
-    CHECK(reach_cnt > 76, "76 条河段经汇流口/跨度切分后子容器数应大于 76");
-    CHECK(fp_cnt >= 10, "冲积漫滩休眠容器数应 >= 10");
-    CHECK(area_diff < 1e-3, "内陆容器总有效汇水面积必须与 ZHY1 严格吻合 (<1e-3 m^2)");
+    CHECK(compact_l_cnt == 30, "6068-1 L* 紧凑容器数应为 30");
+    CHECK(seg_r_cnt > 76, "76 条长条记录经切分后 R* 子容器数应大于 76");
+    CHECK(parcel_p_cnt >= 10, "P-* 休眠干容器数应 >= 10");
+    CHECK(bypass_cnt >= 1, "6068-1 应包含至少 1 条旁路通道 A⇢B");
+    CHECK(area_diff < 1e-3, "容器总有效受雨面积必须与 ZHY1 严格吻合 (<1e-3 m^2)");
 
     auto world = ContainerWorld::try_create(model.graph, model.weather, {}, err);
     CHECK(world != nullptr, err);
@@ -1110,11 +1138,10 @@ void test_real_island_6068_1_integration() {
     CHECK(world->component_count() == 19, "ContainerWorld 自动连通分量数必须为 19");
 
     std::cout << "  Graph built in " << load_build_ms << " ms: containers=" << model.graph.containers.size()
-              << " (lakes=" << lake_cnt << ", reach_segs=" << reach_cnt << ", floodplains=" << fp_cnt
-              << "), doors=" << model.graph.doors.size() << ", basins=" << model.basins.size()
-              << " (B0=" << model.basins[0].catchment_area_km2 << " km2, B1=" << model.basins[1].catchment_area_km2
-              << " km2, rim=" << model.rim_direct_area_km2 << " km2), area_diff="
-              << std::scientific << area_diff << " m2\n" << std::fixed;
+              << " (L=" << compact_l_cnt << ", R=" << seg_r_cnt << ", P=" << parcel_p_cnt
+              << "), doors=" << model.graph.doors.size() << " (bypass=" << bypass_cnt
+              << "), components=" << world->component_count()
+              << ", area_diff=" << std::scientific << area_diff << " m2\n" << std::fixed;
 
     // 2. 30 天春汛（Day 85~115，含 97mm/d 强降雨）单线程 vs 8 线程逐比特一致 + 60s 展开 vs 折叠双轨等价
     const double t_30d = 30.0 * kSecPerDay;
@@ -1162,10 +1189,10 @@ void test_real_island_6068_1_integration() {
     CHECK(std::abs(res_30d) < 0.1, "实岛 30 天春汛质量守恒残差超过 0.1 m3");
     CHECK(speedup_30d > 5.0, "实岛 30 天春汛折叠加速比应大于 5x");
 
-    // 3. 休眠漫滩拉低岸坎唤醒与枯水期退干回休眠测试
-    const int32_t fp_door = model.default_floodplain_door;
-    const int32_t fp_cont = model.default_floodplain_container;
-    CHECK(fp_door >= 0 && fp_cont >= 0, "应选出默认主干漫滩岸坎与漫滩容器");
+    // 3. 休眠干容器拉低接触门槛唤醒与枯水期退干回休眠测试
+    const int32_t fp_door = model.sample_dormant_door;
+    const int32_t fp_cont = model.sample_dormant_container;
+    CHECK(fp_door >= 0 && fp_cont >= 0, "应选出代表性休眠容器接触门与容器下标");
     if (fp_door >= 0 && fp_cont >= 0) {
         auto w_fp = ContainerWorld::try_create(model.graph, model.weather, {}, err);
         WorldState st_fp;

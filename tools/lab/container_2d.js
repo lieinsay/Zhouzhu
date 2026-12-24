@@ -1,4 +1,4 @@
-// 纯容器液态水独立调试台 · 2D 水网蓝图引擎（零外部依赖，支持双向倒流反转箭头、悬崖在途水与点击拾取）
+// 纯容器液态水独立调试台 · 2D 水网蓝图引擎（零外部依赖，支持长条串联容器、双向倒流反转箭头与点击拾取）
 (function () {
   "use strict";
 
@@ -14,6 +14,14 @@
     if (av >= 0.5) return v.toFixed(2) + " m³";
     if (av >= 1e-4) return (v * 1000).toFixed(1) + " L";
     return "0 m³";
+  }
+
+  function closestPtOnSeg2D(px, py, ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 > 1e-6 ? clamp(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1) : 0;
+    return { x: ax + t * dx, y: ay + t * dy, t };
   }
 
   // 归一化图纸布局（基于 1040 x 560 逻辑画布，自动适配窗口与平移缩放）
@@ -100,12 +108,13 @@
       this.selection = null;
       this.hover = null;
       this.visible = false;
-      this.basinFilter = null;
+      this.componentFilter = null;
       this.zoom = 1.0;
       this.panX = 0;
       this.panY = 0;
       this.drag = null;
       this.pickZones = [];
+      this._lastTransform = null;
 
       this._bindEvents();
     }
@@ -120,13 +129,13 @@
       );
     }
 
-    setBasinFilter(basinId) {
-      const next = (basinId === null || basinId === undefined || basinId === "" || basinId === "all")
+    setComponentFilter(componentId) {
+      const next = (componentId === null || componentId === undefined || componentId === "" || componentId === "all")
         ? null
-        : Number(basinId);
+        : Number(componentId);
       const norm = (next !== null && Number.isInteger(next) && next >= 0) ? next : null;
-      if (this.basinFilter === norm) return;
-      this.basinFilter = norm;
+      if (this.componentFilter === norm) return;
+      this.componentFilter = norm;
       this.zoom = 1.0;
       this.panX = 0;
       this.panY = 0;
@@ -139,12 +148,19 @@
     }
 
     setScene(scene) {
-      const prev = this.scene && this.scene.preset ? this.scene.preset.id : null;
+      const prevHash = this.scene ? this.scene.schema_hash : null;
+      const curHash = scene ? scene.schema_hash : null;
       this.scene = scene;
-      const cur = scene && scene.preset ? scene.preset.id : null;
-      if (cur && cur !== prev) {
-        if (!(scene && Array.isArray(scene.basins) && scene.basins.length > 1)) {
-          this.basinFilter = null;
+      if (curHash && curHash !== prevHash) {
+        const hasMultiComp = Boolean(
+          scene &&
+          Array.isArray(scene.components) &&
+          scene.components.length > 1 &&
+          Array.isArray(scene.containers) &&
+          scene.containers.length > 24
+        );
+        if (!hasMultiComp) {
+          this.componentFilter = null;
         }
         this.zoom = 1.0;
         this.panX = 0;
@@ -153,8 +169,46 @@
       if (this.visible) this.render();
     }
 
+    updateScene(scene) {
+      if (!scene) return;
+      this.scene = scene;
+      if (this.visible) this.render();
+    }
+
     setSelection(sel) {
       this.selection = sel;
+      if (this.visible) this.render();
+    }
+
+    focusSelected() {
+      if (!this.scene || !this.selection || !this._hasGeoCoords() || !this._lastTransform) {
+        if (this.visible) this.render();
+        return;
+      }
+      const tf = this._lastTransform;
+      let tx = null, tz = null;
+      if (this.selection.type === "container" && this.scene.containers[this.selection.idx]) {
+        const c = this.scene.containers[this.selection.idx];
+        tx = c.x_m;
+        tz = c.z_m;
+      } else if (this.selection.type === "door" && this.scene.doors[this.selection.idx]) {
+        const d = this.scene.doors[this.selection.idx];
+        const ca = this.scene.containers[d.a];
+        const cb = d.b >= 0 ? this.scene.containers[d.b] : null;
+        if (ca && cb) {
+          tx = (ca.x_m + cb.x_m) * 0.5;
+          tz = (ca.z_m + cb.z_m) * 0.5;
+        } else if (ca) {
+          tx = ca.x_m;
+          tz = ca.z_m;
+        }
+      }
+      if (Number.isFinite(tx) && Number.isFinite(tz)) {
+        this.zoom = Math.max(this.zoom, 2.35);
+        const scale = tf.baseScale * this.zoom;
+        this.panX = -(tx - tf.worldCx) * scale;
+        this.panY = -(tz - tf.worldCz) * scale;
+      }
       if (this.visible) this.render();
     }
 
@@ -233,7 +287,12 @@
     _hitTest(mx, my) {
       for (let i = this.pickZones.length - 1; i >= 0; i--) {
         const z = this.pickZones[i];
-        if (mx >= z.x && mx <= z.x + z.w && my >= z.y && my <= z.y + z.h) {
+        if (z.kind === "seg") {
+          const pt = closestPtOnSeg2D(mx, my, z.x0, z.y0, z.x1, z.y1);
+          if (Math.hypot(mx - pt.x, my - pt.y) <= z.r) {
+            return z.target;
+          }
+        } else if (mx >= z.x && mx <= z.x + z.w && my >= z.y && my <= z.y + z.h) {
           return z.target;
         }
       }
@@ -263,7 +322,6 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.pickZones = [];
 
-      // 海盐白点阵工程水文蓝图底
       const bg = ctx.createLinearGradient(0, 0, 0, H);
       bg.addColorStop(0, "#eef6fa");
       bg.addColorStop(1, "#e1eff5");
@@ -283,7 +341,7 @@
       }
 
       if (this._hasGeoCoords()) {
-        this._renderGeoWaterMap(ctx, W, H);
+        this._renderSpatialContainerMap(ctx, W, H);
         ctx.restore();
         return;
       }
@@ -313,7 +371,6 @@
         });
       }
 
-      // 1. 第1层：绘制连接通道线条与流向箭头
       const edgePills = [];
       for (const e of layout.edges) {
         const na = nodeMap.get(e.from ?? e.seepFrom);
@@ -329,7 +386,6 @@
         }
       }
 
-      // 2. 第2层：绘制容器节点卡片
       for (const n of layout.nodes) {
         const box = nodeMap.get(n.special ? n.id : n.idx);
         if (n.special === "export") {
@@ -340,7 +396,6 @@
         }
       }
 
-      // 3. 第3层：在顶层绘制所有流量胶丸标签（避免被相邻节点卡片边缘遮挡）
       for (const pill of edgePills) {
         this._drawEdgePill(ctx, pill);
       }
@@ -420,7 +475,7 @@
       } else if (door.feeds_waterfall) {
         label = door.waterfall_inflight_m3 > 0.005
           ? `在途 ${door.waterfall_inflight_m3.toFixed(1)} m³`
-          : (closed ? "悬崖口关闭" : `${absQ.toFixed(1)} m³/s`);
+          : (closed ? "悬崖出口关闭" : `${absQ.toFixed(1)} m³/s`);
       } else if (closed) {
         label = alwaysLabel ? "开度 0" : "";
       } else if (alwaysLabel || sel) {
@@ -561,18 +616,71 @@
     }
 
     // -----------------------------------------------------------------------
-    // 实岛真实地理坐标 2D 水网蓝图模式（自动等比框选、19 流域过滤、6x 缩放与智能去重标注）
+    // 纯空间坐标驱动 2D 容器水网蓝图模式（长条圆角玻璃槽 + 紧凑容积盆 + 对接边界缝）
     // -----------------------------------------------------------------------
-    _renderGeoWaterMap(ctx, W, H) {
+    _facingScreenPair(gA, gB) {
+      if (gA.isSeg && gB.isSeg) {
+        const cands = [];
+        for (const ea of [gA.p0, gA.p1]) {
+          const cb = closestPtOnSeg2D(ea.x, ea.y, gB.p0.x, gB.p0.y, gB.p1.x, gB.p1.y);
+          cands.push({ a: ea, b: cb, d: Math.hypot(cb.x - ea.x, cb.y - ea.y) });
+        }
+        for (const eb of [gB.p0, gB.p1]) {
+          const ca = closestPtOnSeg2D(eb.x, eb.y, gA.p0.x, gA.p0.y, gA.p1.x, gA.p1.y);
+          cands.push({ a: ca, b: eb, d: Math.hypot(eb.x - ca.x, eb.y - ca.y) });
+        }
+        cands.sort((u, v) => u.d - v.d);
+        return { aPt: cands[0].a, bPt: cands[0].b };
+      }
+      if (gA.isSeg && !gB.isSeg) {
+        const ca = closestPtOnSeg2D(gB.cx, gB.cy, gA.p0.x, gA.p0.y, gA.p1.x, gA.p1.y);
+        const dx = gB.cx - ca.x, dy = gB.cy - ca.y;
+        const dist = Math.max(1e-3, Math.hypot(dx, dy));
+        const vx = dx / dist, vy = dy / dist;
+        const offA = (ca.t > 0.08 && ca.t < 0.92) ? gA.wPx * 0.5 : 0.0;
+        const offB = Math.min(gB.hw, gB.hh) * 0.95;
+        return {
+          aPt: { x: ca.x + vx * Math.min(offA, dist * 0.35), y: ca.y + vy * Math.min(offA, dist * 0.35) },
+          bPt: { x: gB.cx - vx * Math.min(offB, dist * 0.42), y: gB.cy - vy * Math.min(offB, dist * 0.42) }
+        };
+      }
+      if (!gA.isSeg && gB.isSeg) {
+        const cb = closestPtOnSeg2D(gA.cx, gA.cy, gB.p0.x, gB.p0.y, gB.p1.x, gB.p1.y);
+        const dx = cb.x - gA.cx, dy = cb.y - gA.cy;
+        const dist = Math.max(1e-3, Math.hypot(dx, dy));
+        const vx = dx / dist, vy = dy / dist;
+        const offA = Math.min(gA.hw, gA.hh) * 0.95;
+        const offB = (cb.t > 0.08 && cb.t < 0.92) ? gB.wPx * 0.5 : 0.0;
+        return {
+          aPt: { x: gA.cx + vx * Math.min(offA, dist * 0.42), y: gA.cy + vy * Math.min(offA, dist * 0.42) },
+          bPt: { x: cb.x - vx * Math.min(offB, dist * 0.35), y: cb.y - vy * Math.min(offB, dist * 0.35) }
+        };
+      }
+      const dx = gB.cx - gA.cx, dy = gB.cy - gA.cy;
+      const dist = Math.max(1e-3, Math.hypot(dx, dy));
+      const vx = dx / dist, vy = dy / dist;
+      const offA = Math.min(gA.hw, gA.hh) * 0.95;
+      const offB = Math.min(gB.hw, gB.hh) * 0.95;
+      return {
+        aPt: { x: gA.cx + vx * Math.min(offA, dist * 0.42), y: gA.cy + vy * Math.min(offA, dist * 0.42) },
+        bPt: { x: gB.cx - vx * Math.min(offB, dist * 0.42), y: gB.cy - vy * Math.min(offB, dist * 0.42) }
+      };
+    }
+
+    _renderSpatialContainerMap(ctx, W, H) {
       const containers = this.scene.containers || [];
       const doors = this.scene.doors || [];
-      const hasBasins = Array.isArray(this.scene.basins) && this.scene.basins.length > 1;
-      let effBasin = (hasBasins && this.basinFilter !== null) ? this.basinFilter : null;
-      if (effBasin !== null && !containers.some((c) => c.basin_id === effBasin)) {
-        effBasin = null;
+      const components = this.scene.components || [];
+      const compRankMap = new Map();
+      components.forEach((cg, i) => compRankMap.set(cg.component_id, i + 1));
+
+      const hasMultiComp = components.length > 1 && containers.length > 24;
+      let effComp = (hasMultiComp && this.componentFilter !== null) ? this.componentFilter : null;
+      if (effComp !== null && !containers.some((c) => c.component_id === effComp)) {
+        effComp = null;
       }
 
-      const visC = containers.map((c) => effBasin === null || c.basin_id === effBasin);
+      const visC = containers.map((c) => effComp === null || c.component_id === effComp);
       const visD = doors.map((d) =>
         d.a >= 0 && d.a < containers.length && visC[d.a] &&
         (d.b < 0 || (d.b < containers.length && visC[d.b]))
@@ -592,6 +700,13 @@
           maxX = Math.max(maxX, c.x_m);
           minZ = Math.min(minZ, c.z_m);
           maxZ = Math.max(maxZ, c.z_m);
+          if (c.has_segment && Number.isFinite(c.x0_m) && Number.isFinite(c.z0_m) &&
+              Number.isFinite(c.x1_m) && Number.isFinite(c.z1_m)) {
+            minX = Math.min(minX, c.x0_m, c.x1_m);
+            maxX = Math.max(maxX, c.x0_m, c.x1_m);
+            minZ = Math.min(minZ, c.z0_m, c.z1_m);
+            maxZ = Math.max(maxZ, c.z0_m, c.z1_m);
+          }
         }
       }
       if (!Number.isFinite(minX)) {
@@ -607,25 +722,23 @@
       const availH = Math.max(200, H - safeTop - safeBottom);
       const spanX = Math.max(500.0, (maxX - minX) * 1.10);
       const spanZ = Math.max(500.0, (maxZ - minZ) * 1.10);
-      const scale = Math.min(availW / spanX, availH / spanZ) * this.zoom;
+      const baseScale = Math.min(availW / spanX, availH / spanZ);
+      const scale = baseScale * this.zoom;
 
       const worldCx = (minX + maxX) * 0.5;
       const worldCz = (minZ + maxZ) * 0.5;
-      const islandCx = (allMinX + allMaxX) * 0.5;
-      const islandCz = (allMinZ + allMaxZ) * 0.5;
+      const sceneCx = (allMinX + allMaxX) * 0.5;
+      const sceneCz = (allMinZ + allMaxZ) * 0.5;
       const screenCx = W * 0.5 + this.panX;
       const screenCy = safeTop + availH * 0.5 + this.panY;
+
+      this._lastTransform = { baseScale, worldCx, worldCz, safeTop, availH };
 
       const toScreen = (xm, zm) => ({
         x: screenCx + (xm - worldCx) * scale,
         y: screenCy + (zm - worldCz) * scale
       });
 
-      const screenPts = containers.map((c) =>
-        (Number.isFinite(c.x_m) && Number.isFinite(c.z_m)) ? toScreen(c.x_m, c.z_m) : { x: screenCx, y: screenCy }
-      );
-
-      // 估算容器代表水面面积用于湖泊徽章尺寸分级
       const maxAreas = containers.map((c) => {
         if (Array.isArray(c.knots) && c.knots.length >= 2) {
           let best = 100;
@@ -637,15 +750,74 @@
         return Math.max(100, c.rain_area_m2 || 100);
       });
 
+      const zoomNodeScale = clamp(Math.pow(this.zoom, 0.28), 0.92, 1.55);
+      const cGeoms = new Array(containers.length).fill(null);
+
+      for (let i = 0; i < containers.length; i++) {
+        if (!visC[i]) continue;
+        const c = containers[i];
+        const centerPt = toScreen(c.x_m, c.z_m);
+        if (c.has_segment && Number.isFinite(c.x0_m) && Number.isFinite(c.z0_m) &&
+            Number.isFinite(c.x1_m) && Number.isFinite(c.z1_m)) {
+          const rawP0 = toScreen(c.x0_m, c.z0_m);
+          const rawP1 = toScreen(c.x1_m, c.z1_m);
+          const rawLen = Math.hypot(rawP1.x - rawP0.x, rawP1.y - rawP0.y);
+          const wPx = clamp(3.2 + Math.pow(Math.max(1, c.width_m || 10), 0.42) * 1.4 * zoomNodeScale, 6.0, 22.0);
+          if (rawLen >= 7.0) {
+            const ux = (rawP1.x - rawP0.x) / rawLen;
+            const uy = (rawP1.y - rawP0.y) / rawLen;
+            const inset = Math.min(2.5, rawLen * 0.18);
+            const p0 = { x: rawP0.x + ux * inset, y: rawP0.y + uy * inset };
+            const p1 = { x: rawP1.x - ux * inset, y: rawP1.y - uy * inset };
+            cGeoms[i] = {
+              isSeg: true,
+              cx: (p0.x + p1.x) * 0.5,
+              cy: (p0.y + p1.y) * 0.5,
+              p0,
+              p1,
+              ux,
+              uy,
+              drawLen: Math.max(2.5, rawLen - 2 * inset),
+              wPx
+            };
+            continue;
+          }
+          // 屏幕长度 < 7 px 的极短串联子段按紧凑胶囊绘制
+          const rShort = Math.max(4.5, wPx * 0.55);
+          cGeoms[i] = {
+            isSeg: false,
+            isShortSeg: true,
+            cx: centerPt.x,
+            cy: centerPt.y,
+            r: rShort,
+            hw: rShort * 1.05,
+            hh: rShort * 0.85
+          };
+        } else {
+          const r = clamp(Math.pow(maxAreas[i], 0.19) * 1.15 * zoomNodeScale, 7.2, 19.5);
+          const isDryTray = Boolean(c.wakes_from_dry && c.dormant);
+          cGeoms[i] = {
+            isSeg: false,
+            isShortSeg: false,
+            cx: centerPt.x,
+            cy: centerPt.y,
+            r,
+            hw: isDryTray ? r * 0.92 : r * 1.15,
+            hh: isDryTray ? r * 0.66 : r * 0.88
+          };
+        }
+      }
+
       const labelCandidates = [];
       const doorHoverAnchors = new Map();
+      const seamOverlays = [];
 
-      // 1. 绘制水网有向通道、岩溶暗河虚线弧、漫滩岸坎连接线与悬崖外排箭头
+      // 1. 底层绘制旁路通道虚线弧、外部导出箭头及较长间隔接触连线
       for (let e = 0; e < doors.length; e++) {
         if (!visD[e]) continue;
         const d = doors[e];
-        const pA = screenPts[d.a];
-        if (!pA) continue;
+        const gA = cGeoms[d.a];
+        if (!gA) continue;
         const target = { type: "door", idx: d.idx };
         const sel = this._isSelected(target);
         const hov = Boolean(this.hover && this.hover.type === "door" && this.hover.idx === d.idx);
@@ -654,26 +826,34 @@
         const backflow = d.two_way && q < -1e-4;
 
         if (d.b < 0) {
-          // 临空悬崖/岛缘出口外向箭头
           const cA = containers[d.a];
-          let vx = (cA.x_m || 0) - islandCx;
-          let vz = (cA.z_m || 0) - islandCz;
-          const vlen = Math.hypot(vx, vz);
-          if (vlen > 1e-3) { vx /= vlen; vz /= vlen; } else { vx = 0; vz = 1; }
-          const lenPx = clamp(20 * Math.sqrt(this.zoom), 17, 34);
-          const x2 = pA.x + vx * lenPx;
-          const y2 = pA.y + vz * lenPx;
+          let startPt = { x: gA.cx, y: gA.cy };
+          let vx = 0, vz = 1;
+          if (gA.isSeg) {
+            startPt = gA.p1;
+            vx = gA.ux;
+            vz = gA.uy;
+          } else {
+            vx = (cA.x_m || 0) - sceneCx;
+            vz = (cA.z_m || 0) - sceneCz;
+            const vlen = Math.hypot(vx, vz);
+            if (vlen > 1e-3) { vx /= vlen; vz /= vlen; } else { vx = 0; vz = 1; }
+            startPt = { x: gA.cx + vx * gA.hw * 0.85, y: gA.cy + vz * gA.hh * 0.85 };
+          }
+          const lenPx = clamp(18 * Math.sqrt(this.zoom), 15, 30);
+          const x2 = startPt.x + vx * lenPx;
+          const y2 = startPt.y + vz * lenPx;
           const col = (sel || hov) ? "#d98218" : (absQ > 1e-3 ? "#0b7285" : "#8da2ae");
 
           ctx.save();
           ctx.strokeStyle = col;
           ctx.lineWidth = (sel || hov) ? 3.2 : 2.1;
           ctx.beginPath();
-          ctx.moveTo(pA.x, pA.y);
+          ctx.moveTo(startPt.x, startPt.y);
           ctx.lineTo(x2, y2);
           ctx.stroke();
 
-          const ang = Math.atan2(y2 - pA.y, x2 - pA.x);
+          const ang = Math.atan2(y2 - startPt.y, x2 - startPt.x);
           ctx.fillStyle = col;
           ctx.beginPath();
           ctx.moveTo(x2, y2);
@@ -686,16 +866,13 @@
             ctx.strokeStyle = "rgba(21, 170, 191, 0.55)";
             ctx.lineWidth = 1.3;
             ctx.beginPath();
-            ctx.arc(x2, y2, 5.8, 0, Math.PI * 2);
+            ctx.arc(x2, y2, 5.6, 0, Math.PI * 2);
             ctx.stroke();
           }
           ctx.restore();
 
-          const mx = (pA.x + x2) * 0.5;
-          const my = (pA.y + y2) * 0.5;
           doorHoverAnchors.set(d.idx, { x: x2, y: y2 });
-          this.pickZones.push({ kind: "rect", x: x2 - 9, y: y2 - 9, w: 18, h: 18, target });
-          this.pickZones.push({ kind: "rect", x: mx - 7, y: my - 7, w: 14, h: 14, target });
+          seamOverlays.push({ kind: "export_pick", x: x2, y: y2, mx: (startPt.x + x2) * 0.5, my: (startPt.y + y2) * 0.5, target });
           if (sel || hov) {
             labelCandidates.push({
               x: x2, y: y2 - 10,
@@ -708,12 +885,13 @@
           continue;
         }
 
-        const pB = screenPts[d.b];
-        if (!pB) continue;
-        const fromPt = backflow ? pB : pA;
-        const toPt = backflow ? pA : pB;
+        const gB = cGeoms[d.b];
+        if (!gB) continue;
+        const pair = this._facingScreenPair(gA, gB);
+        const fromPt = backflow ? pair.bPt : pair.aPt;
+        const toPt = backflow ? pair.aPt : pair.bPt;
 
-        if (d.kind === "karst_bypass") {
+        if (d.is_bypass) {
           const dx = toPt.x - fromPt.x;
           const dy = toPt.y - fromPt.y;
           const dist = Math.max(1.0, Math.hypot(dx, dy));
@@ -739,20 +917,20 @@
           const ang = Math.atan2(toPt.y - fromPt.y, toPt.x - fromPt.x);
           ctx.fillStyle = col;
           ctx.beginPath();
-          ctx.moveTo(mx + 4 * Math.cos(ang), my + 4 * Math.sin(ang));
-          ctx.lineTo(mx - 5 * Math.cos(ang - 0.5), my - 5 * Math.sin(ang - 0.5));
-          ctx.lineTo(mx - 5 * Math.cos(ang + 0.5), my - 5 * Math.sin(ang + 0.5));
+          ctx.moveTo(mx + 4.5 * Math.cos(ang), my + 4.5 * Math.sin(ang));
+          ctx.lineTo(mx - 5.2 * Math.cos(ang - 0.5), my - 5.2 * Math.sin(ang - 0.5));
+          ctx.lineTo(mx - 5.2 * Math.cos(ang + 0.5), my - 5.2 * Math.sin(ang + 0.5));
           ctx.closePath();
           ctx.fill();
           ctx.restore();
 
           doorHoverAnchors.set(d.idx, { x: mx, y: my });
-          this.pickZones.push({ kind: "rect", x: mx - 10, y: my - 10, w: 20, h: 20, target });
-          if (sel || hov || this.zoom >= 1.7 || effBasin !== null) {
+          seamOverlays.push({ kind: "bypass_pick", x: mx, y: my, target });
+          if (sel || hov || this.zoom >= 1.8 || effComp !== null) {
             labelCandidates.push({
               x: mx, y: my - 9,
-              text: sel || hov ? `${d.name} · ${absQ.toFixed(1)}m³/s` : `暗河旁路 ${absQ.toFixed(1)}m³/s`,
-              theme: (sel || hov) ? "gold" : "karst",
+              text: `${d.name} · ${absQ.toFixed(1)}m³/s`,
+              theme: (sel || hov) ? "gold" : "bypass",
               priority: (sel || hov) ? 950 : 62,
               target
             });
@@ -760,212 +938,275 @@
           continue;
         }
 
-        if (d.kind === "floodplain_bank") {
-          const sillLowered = Math.abs(d.sill_m - d.default_sill_m) > 0.05;
-          const active = absQ > 1e-3 || sillLowered;
-          const col = (sel || hov) ? "#d98218" : (active ? "#d9483b" : "rgba(128, 152, 166, 0.55)");
-
+        // 直接接触边界：若两容器边缘存在明显间距（如侧向休眠干容器连接），绘制短接边并在接缝处叠加门槛短横杠与流向箭头
+        const gapDist = Math.hypot(toPt.x - fromPt.x, toPt.y - fromPt.y);
+        const sillChanged = Math.abs(d.sill_m - d.default_sill_m) > 0.05;
+        const wakeFlow = Boolean((containers[d.b] && containers[d.b].wakes_from_dry) && (absQ > 1e-3 || sillChanged));
+        if (gapDist > 4.5) {
+          const lineCol = (sel || hov)
+            ? "#d98218"
+            : (wakeFlow ? "#d9483b" : (absQ > 1e-4 ? "rgba(12, 133, 153, 0.72)" : "rgba(128, 152, 166, 0.52)"));
           ctx.save();
-          ctx.strokeStyle = col;
-          ctx.lineWidth = (sel || hov) ? 3.0 : (active ? 2.2 : 1.3);
-          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = lineCol;
+          ctx.lineWidth = (sel || hov) ? 2.8 : (wakeFlow ? 2.1 : 1.4);
+          if (absQ <= 1e-4 && !sel && !hov) ctx.setLineDash([3, 3]);
           ctx.beginPath();
           ctx.moveTo(fromPt.x, fromPt.y);
           ctx.lineTo(toPt.x, toPt.y);
           ctx.stroke();
           ctx.restore();
+        }
 
-          const mx = (fromPt.x + toPt.x) * 0.5;
-          const my = (fromPt.y + toPt.y) * 0.5;
-          doorHoverAnchors.set(d.idx, { x: mx, y: my });
-          this.pickZones.push({ kind: "rect", x: mx - 8, y: my - 8, w: 16, h: 16, target });
-          if (sel || hov || (active && absQ > 0.1)) {
+        const mx = (fromPt.x + toPt.x) * 0.5;
+        const my = (fromPt.y + toPt.y) * 0.5;
+        let dirAng = Math.atan2(toPt.y - fromPt.y, toPt.x - fromPt.x);
+        if (gapDist <= 1.2 && gA.isSeg) {
+          dirAng = Math.atan2(backflow ? -gA.uy : gA.uy, backflow ? -gA.ux : gA.ux);
+        }
+        doorHoverAnchors.set(d.idx, { x: mx, y: my });
+        seamOverlays.push({
+          kind: "seam",
+          door: d,
+          mx,
+          my,
+          dirAng,
+          absQ,
+          backflow,
+          sel,
+          hov,
+          sillChanged,
+          wakeFlow,
+          refW: gA.isSeg ? gA.wPx : (gB.isSeg ? gB.wPx : 10),
+          minSegLen: Math.min(gA.isSeg ? gA.drawLen : 99, gB.isSeg ? gB.drawLen : 99),
+          target
+        });
+
+        if (sel || hov || (wakeFlow && absQ > 0.1)) {
+          labelCandidates.push({
+            x: mx,
+            y: my - 10,
+            text: `${d.name} · ${q.toFixed(2)} m³/s`,
+            theme: (sel || hov) ? "gold" : "red",
+            priority: (sel || hov) ? 950 : 185,
+            target
+          });
+        }
+      }
+
+      // 2. 绘制长条串联容器（带旋转圆角玻璃壳与按 fill_ratio 比例填充的碧蓝水芯）与紧凑容积容器
+      const drawOrder = [];
+      for (let i = 0; i < containers.length; i++) {
+        if (visC[i] && cGeoms[i]) drawOrder.push(i);
+      }
+      drawOrder.sort((a, b) => {
+        const rank = (idx) => {
+          const c = containers[idx];
+          if (!c.has_segment && !c.dormant) return 2;
+          if (!c.has_segment) return 1;
+          return 0;
+        };
+        return rank(a) - rank(b);
+      });
+
+      for (const i of drawOrder) {
+        const c = containers[i];
+        const g = cGeoms[i];
+        const target = { type: "container", idx: i };
+        const sel = this._isSelected(target);
+        const hov = Boolean(this.hover && this.hover.type === "container" && this.hover.idx === i);
+        const alarm = Boolean(c.wakes_from_dry && c.threshold_active);
+
+        if (g.isSeg) {
+          const { cx, cy, drawLen, wPx, ux, uy, p0, p1 } = g;
+          const ang = Math.atan2(uy, ux);
+          const rr = Math.min(wPx * 0.45, drawLen * 0.42, 6.5);
+
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(ang);
+
+          ctx.fillStyle = alarm
+            ? "rgba(255, 236, 232, 0.94)"
+            : (c.dormant ? "rgba(244, 249, 251, 0.85)" : "rgba(243, 252, 254, 0.94)");
+          ctx.beginPath();
+          ctx.roundRect(-drawLen * 0.5, -wPx * 0.5, drawLen, wPx, rr);
+          ctx.fill();
+
+          if (c.volume_m3 > 1e-6) {
+            const fillRatio = clamp(c.fill_ratio || 0.25, 0.24, 1.0);
+            const pad = Math.min(1.3, wPx * 0.14);
+            const maxH = Math.max(2.2, wPx - pad * 2);
+            const fillH = Math.max(2.2, maxH * fillRatio);
+            const inW = Math.max(1.5, drawLen - pad * 1.6);
+            ctx.save();
+            ctx.beginPath();
+            ctx.roundRect(-inW * 0.5, -maxH * 0.5, inW, maxH, Math.max(1, rr - 0.8));
+            ctx.clip();
+            ctx.fillStyle = alarm ? "rgba(217, 72, 59, 0.65)" : "rgba(18, 168, 196, 0.66)";
+            ctx.fillRect(-inW * 0.5 - 1, maxH * 0.5 - fillH, inW + 2, fillH + 1);
+            ctx.restore();
+          }
+
+          ctx.strokeStyle = (sel || hov)
+            ? "#d98218"
+            : (alarm ? "#d9483b" : (c.dormant ? "rgba(120, 146, 160, 0.72)" : "#0c8599"));
+          ctx.lineWidth = (sel || hov) ? 2.3 : (alarm ? 1.85 : 1.35);
+          if (c.dormant && !sel && !hov) ctx.setLineDash([3, 2.5]);
+          ctx.beginPath();
+          ctx.roundRect(-drawLen * 0.5, -wPx * 0.5, drawLen, wPx, rr);
+          ctx.stroke();
+          ctx.restore();
+
+          this.pickZones.push({
+            kind: "seg",
+            x0: p0.x,
+            y0: p0.y,
+            x1: p1.x,
+            y1: p1.y,
+            r: Math.max(8, wPx * 0.5 + 3),
+            target
+          });
+
+          if (sel || hov || (this.zoom >= 2.2 && drawLen >= 26) || (effComp !== null && this.zoom >= 1.5 && drawLen >= 22)) {
             labelCandidates.push({
-              x: mx, y: my - 9,
-              text: `${d.name} (${d.sill_m.toFixed(1)}m)`,
-              theme: (sel || hov) ? "gold" : "red",
-              priority: (sel || hov) ? 950 : 180,
+              x: cx,
+              y: cy - wPx * 0.5 - 4,
+              text: (sel || hov) ? `${c.name} · ${c.head_m.toFixed(1)}m` : c.name,
+              theme: (sel || hov) ? "gold" : "normal",
+              priority: (sel || hov) ? 980 : 42,
               target
             });
           }
+        } else {
+          // 紧凑容积容器（L* / P-* / 极短胶囊）
+          const { cx, cy, hw, hh, r } = g;
+          const rad = g.isShortSeg ? Math.min(hw, hh) * 0.75 : (c.dormant ? 4.5 : Math.min(hw, hh) * 0.65);
+
+          ctx.save();
+          if (!c.dormant && !g.isShortSeg) {
+            ctx.shadowColor = "rgba(12, 92, 118, 0.16)";
+            ctx.shadowBlur = (sel || hov) ? 12 : 6;
+          }
+          ctx.fillStyle = alarm
+            ? "rgba(255, 234, 228, 0.95)"
+            : (c.dormant ? "rgba(245, 249, 251, 0.86)" : "#f2fbfd");
+          ctx.strokeStyle = (sel || hov)
+            ? "#d98218"
+            : (alarm ? "#d9483b" : (c.dormant ? "rgba(120, 146, 160, 0.74)" : "#0c8599"));
+          ctx.lineWidth = (sel || hov) ? 2.5 : (alarm ? 1.9 : (c.dormant ? 1.25 : 1.65));
+          if (c.dormant && !sel && !hov) ctx.setLineDash([3.5, 2.5]);
+          ctx.beginPath();
+          ctx.roundRect(cx - hw, cy - hh, hw * 2, hh * 2, rad);
+          ctx.fill();
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.shadowColor = "transparent";
+
+          if (c.volume_m3 > 1e-6) {
+            const fillFrac = clamp(c.fill_ratio || 0.4, 0.18, 1.0);
+            const fh = Math.max(2.5, (hh * 2 - 4) * fillFrac);
+            ctx.fillStyle = alarm ? "rgba(217, 72, 59, 0.42)" : "rgba(15, 156, 181, 0.40)";
+            ctx.beginPath();
+            ctx.roundRect(cx - hw + 2, cy + hh - 2 - fh, hw * 2 - 4, fh, Math.min(rad * 0.75, fh * 0.5));
+            ctx.fill();
+          }
+
+          if (!g.isShortSeg && r >= 10.0) {
+            ctx.fillStyle = (sel || hov) ? "#9c5608" : (alarm ? "#a82a1f" : "#0b4f6c");
+            ctx.font = '700 9.5px Consolas,"Microsoft YaHei UI",monospace';
+            ctx.textAlign = "center";
+            ctx.fillText(c.name, cx, cy + 3.2);
+          }
+          ctx.restore();
+
+          const hitPad = 3.0;
+          this.pickZones.push({
+            kind: "rect",
+            x: cx - hw - hitPad,
+            y: cy - hh - hitPad,
+            w: hw * 2 + hitPad * 2,
+            h: hh * 2 + hitPad * 2,
+            target
+          });
+
+          if (!g.isShortSeg) {
+            const nameInside = r >= 10.0;
+            const needPill = sel || hov || alarm || c.dormant || !nameInside;
+            if (needPill && (sel || hov || alarm || !c.dormant || this.zoom >= 1.9 || effComp !== null)) {
+              const prio = (sel || hov)
+                ? 980
+                : (alarm ? 420 : (!c.dormant ? (110 + Math.log10(10 + maxAreas[i]) * 26) : 52));
+              labelCandidates.push({
+                x: cx,
+                y: cy - hh - 4,
+                text: (sel || hov)
+                  ? `${c.name} · ${c.head_m.toFixed(1)}m (${fmtVolShort(c.volume_m3)})`
+                  : (alarm ? `★ ${c.name} · ${fmtVolShort(c.volume_m3)}` : `${c.name}${c.dormant ? " (休眠)" : ""}`),
+                theme: (sel || hov) ? "gold" : (alarm ? "red" : (c.dormant ? "dormant" : "normal")),
+                priority: prio,
+                target
+              });
+            }
+          }
+        }
+      }
+
+      // 3. 在对接缝隙处绘制紧凑门槛横杠 + 有向过流尖头，并挂载接缝拾取区
+      for (const sm of seamOverlays) {
+        if (sm.kind === "export_pick") {
+          this.pickZones.push({ kind: "rect", x: sm.x - 8, y: sm.y - 8, w: 16, h: 16, target: sm.target });
+          this.pickZones.push({ kind: "rect", x: sm.mx - 6, y: sm.my - 6, w: 12, h: 12, target: sm.target });
+          continue;
+        }
+        if (sm.kind === "bypass_pick") {
+          this.pickZones.push({ kind: "rect", x: sm.x - 9, y: sm.y - 9, w: 18, h: 18, target: sm.target });
           continue;
         }
 
-        // 河槽主干/支流/出入湖有向线段
-        const isMain = Boolean(containers[d.a] && containers[d.a].is_main_stem && containers[d.b] && containers[d.b].is_main_stem);
-        const isEphemDry = Boolean(containers[d.a] && containers[d.a].is_ephemeral && absQ < 0.01);
-        let col = isMain ? "#0b7285" : "#1598ad";
-        if (sel || hov) col = "#d98218";
-        else if (backflow) col = "#c97a16";
-        else if (isEphemDry || absQ <= 1e-4) col = "rgba(130, 156, 170, 0.58)";
-
-        const lw = (sel || hov)
-          ? 3.8
-          : (absQ <= 1e-4 ? 1.25 : clamp((isMain ? 2.1 : 1.45) + Math.log10(1 + absQ) * 0.95, 1.4, 4.8));
+        const { mx, my, dirAng, absQ, backflow, sel, hov, sillChanged, wakeFlow, refW, minSegLen, target } = sm;
+        const barHalf = clamp(refW * 0.48, 3.2, 7.5);
+        const nx = -Math.sin(dirAng);
+        const ny = Math.cos(dirAng);
+        const seamCol = (sel || hov)
+          ? "#d98218"
+          : (wakeFlow || sillChanged ? "#d9483b" : (backflow ? "#c97a16" : (absQ > 1e-4 ? "#0b5e73" : "rgba(128, 150, 164, 0.72)")));
 
         ctx.save();
-        ctx.strokeStyle = col;
-        ctx.lineWidth = lw;
-        ctx.lineCap = "round";
-        if (isEphemDry) ctx.setLineDash([4, 4]);
+        // 门槛横杠
+        ctx.strokeStyle = seamCol;
+        ctx.lineWidth = (sel || hov) ? 2.6 : 1.7;
         ctx.beginPath();
-        ctx.moveTo(fromPt.x, fromPt.y);
-        ctx.lineTo(toPt.x, toPt.y);
+        ctx.moveTo(mx - nx * barHalf, my - ny * barHalf);
+        ctx.lineTo(mx + nx * barHalf, my + ny * barHalf);
         ctx.stroke();
-        ctx.setLineDash([]);
 
-        const segLen = Math.hypot(toPt.x - fromPt.x, toPt.y - fromPt.y);
-        if (segLen >= 13 && (absQ > 1e-4 || sel || hov)) {
-          const mx = (fromPt.x + toPt.x) * 0.5;
-          const my = (fromPt.y + toPt.y) * 0.5;
-          const ang = Math.atan2(toPt.y - fromPt.y, toPt.x - fromPt.x);
-          const ah = clamp(lw * 1.65, 4.2, 7.2);
-          ctx.fillStyle = col;
+        // 过流方向尖头（双向门倒流时自动反向）
+        if (absQ > 1e-4 || sel || hov) {
+          const ah = (sel || hov) ? 5.6 : clamp(refW * 0.36, 3.6, 5.4);
+          const ux = Math.cos(dirAng);
+          const uy = Math.sin(dirAng);
+          ctx.fillStyle = seamCol;
           ctx.beginPath();
-          ctx.moveTo(mx + ah * 0.55 * Math.cos(ang), my + ah * 0.55 * Math.sin(ang));
-          ctx.lineTo(mx - ah * 0.65 * Math.cos(ang - 0.52), my - ah * 0.65 * Math.sin(ang - 0.52));
-          ctx.lineTo(mx - ah * 0.65 * Math.cos(ang + 0.52), my - ah * 0.65 * Math.sin(ang + 0.52));
+          ctx.moveTo(mx + ux * ah * 0.72, my + uy * ah * 0.72);
+          ctx.lineTo(mx - ux * ah * 0.55 - nx * ah * 0.62, my - uy * ah * 0.55 - ny * ah * 0.62);
+          ctx.lineTo(mx - ux * ah * 0.55 + nx * ah * 0.62, my - uy * ah * 0.55 + ny * ah * 0.62);
           ctx.closePath();
           ctx.fill();
         }
         ctx.restore();
 
-        const mx = (fromPt.x + toPt.x) * 0.5;
-        const my = (fromPt.y + toPt.y) * 0.5;
-        doorHoverAnchors.set(d.idx, { x: mx, y: my });
-        this.pickZones.push({ kind: "rect", x: mx - 7, y: my - 7, w: 14, h: 14, target });
-        if (sel || hov) {
-          labelCandidates.push({
-            x: mx, y: my - 10,
-            text: `${d.name} · ${q.toFixed(2)} m³/s`,
-            theme: "gold",
-            priority: 950,
-            target
-          });
-        }
+        const pickHalf = (sel || hov || this.zoom >= 1.7 || minSegLen >= 18) ? 6.0 : 4.0;
+        this.pickZones.push({
+          kind: "rect",
+          x: mx - pickHalf,
+          y: my - pickHalf,
+          w: pickHalf * 2,
+          h: pickHalf * 2,
+          target
+        });
       }
 
-      // 2. 绘制地理容器节点（先画河段节点与漫滩虚线框，最后置顶绘制湖盆徽章）
-      const drawOrder = [];
-      for (let i = 0; i < containers.length; i++) {
-        if (visC[i]) drawOrder.push(i);
-      }
-      drawOrder.sort((a, b) => {
-        const rank = (k) => k === "lake" ? 2 : (k === "floodplain" ? 1 : 0);
-        return rank(containers[a].kind) - rank(containers[b].kind);
-      });
-
-      const zoomNodeScale = clamp(Math.pow(this.zoom, 0.25), 0.92, 1.45);
-      for (const i of drawOrder) {
-        const c = containers[i];
-        const pt = screenPts[i];
-        const target = { type: "container", idx: i };
-        const sel = this._isSelected(target);
-        const hov = Boolean(this.hover && this.hover.type === "container" && this.hover.idx === i);
-
-        if (c.kind === "lake") {
-          const r = clamp(Math.pow(maxAreas[i], 0.19) * 1.15 * zoomNodeScale, 7.5, 19.5);
-          const overSpill = Boolean(c.threshold_active);
-          ctx.save();
-          ctx.shadowColor = "rgba(12, 92, 118, 0.18)";
-          ctx.shadowBlur = (sel || hov) ? 12 : 6;
-          ctx.fillStyle = overSpill ? "#e3f7fa" : "#f2fbfd";
-          ctx.strokeStyle = (sel || hov) ? "#d98218" : (overSpill ? "#0c8599" : "#1971c2");
-          ctx.lineWidth = (sel || hov) ? 2.6 : 1.75;
-          ctx.beginPath();
-          ctx.roundRect(pt.x - r * 1.15, pt.y - r * 0.88, r * 2.3, r * 1.76, r * 0.72);
-          ctx.fill();
-          ctx.stroke();
-          ctx.shadowColor = "transparent";
-
-          // 湖内液位填充
-          const fillFrac = clamp(c.fill_ratio || 0.5, 0.15, 1.0);
-          const fh = (r * 1.76 - 4) * fillFrac;
-          ctx.fillStyle = overSpill ? "rgba(15, 156, 181, 0.42)" : "rgba(25, 113, 194, 0.30)";
-          ctx.beginPath();
-          ctx.roundRect(pt.x - r * 1.15 + 2, pt.y + r * 0.88 - 2 - fh, r * 2.3 - 4, fh, Math.min(r * 0.55, fh * 0.5));
-          ctx.fill();
-
-          ctx.fillStyle = (sel || hov) ? "#9c5608" : "#0b4f6c";
-          ctx.font = '700 9.5px Consolas,"Microsoft YaHei UI",monospace';
-          ctx.textAlign = "center";
-          const shortId = `#${c.name.replace(/^[^#]*#/, "")}`;
-          ctx.fillText(shortId, pt.x, pt.y + 3.2);
-          ctx.restore();
-
-          this.pickZones.push({
-            kind: "rect",
-            x: pt.x - r * 1.2,
-            y: pt.y - r * 0.95,
-            w: r * 2.4,
-            h: r * 1.9,
-            target
-          });
-
-          const lakePrio = (sel || hov) ? 980 : (110 + Math.log10(10 + maxAreas[i]) * 26);
-          labelCandidates.push({
-            x: pt.x,
-            y: pt.y - r * 0.95 - 4,
-            text: (sel || hov) ? `${c.name} · ${c.head_m.toFixed(1)}m (${fmtVolShort(c.volume_m3)})` : `${c.name} (${c.head_m.toFixed(0)}m)`,
-            theme: (sel || hov) ? "gold" : "lake",
-            priority: lakePrio,
-            target
-          });
-        } else if (c.kind === "floodplain") {
-          const woken = !c.dormant || c.threshold_active || c.volume_m3 > 0.5;
-          const hw = (woken ? 10.5 : 8.5) * zoomNodeScale;
-          const hh = (woken ? 7.2 : 5.8) * zoomNodeScale;
-          ctx.save();
-          ctx.fillStyle = woken ? "rgba(255, 232, 226, 0.94)" : "rgba(245, 249, 251, 0.85)";
-          ctx.strokeStyle = (sel || hov) ? "#d98218" : (woken ? "#d9483b" : "rgba(120, 146, 160, 0.72)");
-          ctx.lineWidth = (sel || hov) ? 2.4 : (woken ? 1.9 : 1.2);
-          if (!woken && !sel && !hov) ctx.setLineDash([3, 2]);
-          ctx.beginPath();
-          ctx.roundRect(pt.x - hw, pt.y - hh, hw * 2, hh * 2, 4);
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
-
-          this.pickZones.push({ kind: "rect", x: pt.x - hw - 3, y: pt.y - hh - 3, w: hw * 2 + 6, h: hh * 2 + 6, target });
-          if (sel || hov || woken || this.zoom >= 1.9 || effBasin !== null) {
-            labelCandidates.push({
-              x: pt.x,
-              y: pt.y - hh - 4,
-              text: woken ? `★ ${c.name} · ${fmtVolShort(c.volume_m3)}` : `${c.name} (休眠)`,
-              theme: (sel || hov) ? "gold" : (woken ? "red" : "dormant"),
-              priority: (sel || hov) ? 980 : (woken ? 420 : 52),
-              target
-            });
-          }
-        } else {
-          // 河段断面节点
-          const r = ((c.is_main_stem ? 4.4 : 3.1) + ((sel || hov) ? 2.0 : 0)) * zoomNodeScale;
-          ctx.save();
-          ctx.fillStyle = (sel || hov) ? "#fff4e0" : (c.dormant ? "#e9f0f3" : (c.is_main_stem ? "#129ab0" : "#e3f6f9"));
-          ctx.strokeStyle = (sel || hov) ? "#d98218" : (c.is_main_stem ? "#085f73" : "#0c8599");
-          ctx.lineWidth = (sel || hov) ? 2.3 : 1.3;
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
-
-          const hitR = Math.max(7.5, r + 3.5);
-          this.pickZones.push({ kind: "rect", x: pt.x - hitR, y: pt.y - hitR, w: hitR * 2, h: hitR * 2, target });
-          if (sel || hov || (c.is_main_stem && (this.zoom >= 2.1 || (effBasin !== null && this.zoom >= 1.3)))) {
-            labelCandidates.push({
-              x: pt.x,
-              y: pt.y - r - 4,
-              text: (sel || hov) ? `${c.name} · ${c.head_m.toFixed(1)}m` : c.name,
-              theme: (sel || hov) ? "gold" : "normal",
-              priority: (sel || hov) ? 980 : 40,
-              target
-            });
-          }
-        }
-      }
-
-      // 3. 智能防碰撞标注排布（按优先级贪心占格，缩放越大自动浮现越多细节）
+      // 4. 智能防碰撞标注排布
       labelCandidates.sort((a, b) => b.priority - a.priority);
       const placedBoxes = [];
       const maxLabels = Math.round(clamp(16 + (this.zoom - 1) * 14, 16, 48));
@@ -995,12 +1236,12 @@
           ? "rgba(255, 249, 235, 0.96)"
           : (lb.theme === "red"
             ? "rgba(255, 241, 238, 0.95)"
-            : (lb.theme === "karst" ? "rgba(237, 242, 255, 0.93)" : "rgba(255, 255, 255, 0.90)"));
+            : (lb.theme === "bypass" ? "rgba(237, 242, 255, 0.93)" : "rgba(255, 255, 255, 0.90)"));
         ctx.strokeStyle = lb.theme === "gold"
           ? "#e09226"
           : (lb.theme === "red"
             ? "rgba(217, 72, 59, 0.60)"
-            : (lb.theme === "karst" ? "rgba(54, 79, 199, 0.42)" : "rgba(12, 133, 153, 0.28)"));
+            : (lb.theme === "bypass" ? "rgba(54, 79, 199, 0.42)" : "rgba(12, 133, 153, 0.28)"));
         ctx.lineWidth = lb.theme === "gold" || lb.theme === "red" ? 1.45 : 1.0;
         ctx.beginPath();
         ctx.roundRect(bx, by, tw, th, 6);
@@ -1011,7 +1252,7 @@
           ? "#9c5608"
           : (lb.theme === "red"
             ? "#b83428"
-            : (lb.theme === "karst"
+            : (lb.theme === "bypass"
               ? "#2b44a8"
               : (lb.theme === "dormant" ? "#5d7685" : "#0e3547")));
         ctx.textAlign = "center";
@@ -1023,16 +1264,16 @@
         }
       }
 
-      // 4. 右下比例尺与图例条（滚轮缩放至 6x 实时联动）
-      this._drawGeoScaleAndLegend(ctx, W, H, scale, effBasin);
+      // 5. 纯通用图例与右下动态比例尺
+      this._drawSpatialScaleAndLegend(ctx, W, H, scale, effComp, compRankMap);
 
-      // 5. 悬停即时详情浮窗
+      // 6. 悬停即时详情浮窗
       if (this.hover) {
-        this._drawGeoHoverTooltip(ctx, W, H, screenPts, doorHoverAnchors);
+        this._drawSpatialHoverTooltip(ctx, W, H, cGeoms, doorHoverAnchors, compRankMap);
       }
     }
 
-    _drawGeoScaleAndLegend(ctx, W, H, scalePxPerM, effBasin) {
+    _drawSpatialScaleAndLegend(ctx, W, H, scalePxPerM, effComp, compRankMap) {
       const niceMeters = [200, 500, 1000, 2000, 5000];
       let barM = 1000;
       for (const m of niceMeters) {
@@ -1073,12 +1314,13 @@
       ctx.fillStyle = "#123748";
       ctx.font = '650 10.5px Consolas,"Microsoft YaHei UI",monospace';
       ctx.textAlign = "center";
-      const scopeTxt = effBasin === null ? `全岛 · ${label}` : `流域 #${effBasin + 1} · ${label}`;
+      const rankNum = effComp === null ? 0 : (compRankMap.get(effComp) || (effComp + 1));
+      const scopeTxt = effComp === null ? `全部分组 · ${label}` : `分组 #${rankNum} · ${label}`;
       ctx.fillText(scopeTxt, lx0 + barPx * 0.5, ry + 13.5);
       ctx.restore();
 
-      // 左下 2D 地理水网图例胶囊（置于底部时间坞之上，动态测量宽度杜绝截断）
-      const legendTxt = "● 湖盆徽章   ─→ 干支流河段   ┄→ 岩溶暗河旁路   ▢ 休眠/唤醒漫滩   ↗ 临空崖口";
+      // 左下纯通用 2D 容器图例胶囊（动态位于 .hud-bottom 之上）
+      const legendTxt = "▢ 容积容器（填色=水位）   ▬ 长条串联容器   ─→ 接触边界   ┄→ 旁路通道   ▢ 虚线=休眠空容器   ↗ 外部导出";
       const gx = 16;
       const gy = H - dockH - 52;
       ctx.save();
@@ -1096,29 +1338,35 @@
       ctx.restore();
     }
 
-    _drawGeoHoverTooltip(ctx, W, H, screenPts, doorHoverAnchors) {
+    _drawSpatialHoverTooltip(ctx, W, H, cGeoms, doorHoverAnchors, compRankMap) {
       const h = this.hover;
       if (!h || !this.scene) return;
       let ax = W * 0.5, ay = H * 0.5;
       let line1 = "", line2 = "";
       if (h.type === "container" && this.scene.containers[h.idx]) {
         const c = this.scene.containers[h.idx];
-        const pt = screenPts[h.idx];
-        if (!pt) return;
-        ax = pt.x; ay = pt.y;
-        const kindCn = c.kind === "lake" ? "天然湖盆" : (c.kind === "floodplain" ? "冲积漫滩" : (c.is_main_stem ? "主干河槽" : "支流河槽"));
-        line1 = `${c.name} · ${kindCn} (流域 #${(c.basin_id || 0) + 1})`;
-        line2 = `水位 ${c.head_m.toFixed(2)} m · 蓄水 ${fmtVolShort(c.volume_m3)}${c.dormant ? " · 休眠" : ""}`;
+        const g = cGeoms[h.idx];
+        if (!g) return;
+        ax = g.cx;
+        ay = g.cy;
+        const compRank = compRankMap.get(c.component_id) || ((c.component_id || 0) + 1);
+        line1 = `${c.name} · 分组 #${compRank}`;
+        line2 = `水位 ${c.head_m.toFixed(2)} m · 蓄水 ${fmtVolShort(c.volume_m3)}`;
       } else if (h.type === "door" && this.scene.doors[h.idx]) {
         const d = this.scene.doors[h.idx];
         const pt = doorHoverAnchors.get(h.idx);
         if (!pt) return;
-        ax = pt.x; ay = pt.y;
-        line1 = `${d.name}`;
+        ax = pt.x;
+        ay = pt.y;
+        const compRank = compRankMap.get(d.component_id) || ((d.component_id || 0) + 1);
+        line1 = `${d.name} · 分组 #${compRank}`;
         line2 = `门槛 ${d.sill_m.toFixed(2)} m · 流量 ${d.flow_m3s.toFixed(2)} m³/s · 开度 ${d.conductance.toFixed(1)}`;
       } else {
         return;
       }
+
+      const dockEl = (typeof document !== "undefined") ? document.querySelector(".hud-bottom") : null;
+      const dockH = (dockEl && dockEl.offsetHeight > 40) ? dockEl.offsetHeight : 148;
 
       ctx.save();
       ctx.font = '700 11.5px "Microsoft YaHei UI",sans-serif';
@@ -1128,7 +1376,7 @@
       const bw = Math.max(w1, w2) + 20;
       const bh = 42;
       const bx = clamp(ax + 14, 14, Math.max(14, W - bw - 14));
-      const by = clamp(ay - bh - 10, 72, Math.max(72, H - 156 - bh));
+      const by = clamp(ay - bh - 10, 72, Math.max(72, H - dockH - 16 - bh));
 
       ctx.shadowColor = "rgba(14, 48, 66, 0.18)";
       ctx.shadowBlur = 14;
@@ -1163,7 +1411,7 @@
 
       ctx.fillStyle = "#103040";
       ctx.font = '700 12.5px "Microsoft YaHei UI",sans-serif';
-      ctx.fillText("离岛悬崖总出口", rx + 10, ry + 20);
+      ctx.fillText("悬崖外部总出口", rx + 10, ry + 20);
 
       ctx.fillStyle = "#0b7b90";
       ctx.font = '600 11px Consolas,"Microsoft YaHei UI",monospace';

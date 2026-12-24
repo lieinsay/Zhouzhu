@@ -48,18 +48,18 @@ struct UnionFind {
 bool read_file_readonly(const fs::path &path, std::string &r_bytes, std::string &r_error) {
     std::error_code ec;
     if (!fs::is_regular_file(path, ec)) {
-        r_error = "实岛只读文件不存在或不可访问: " + path.u8string();
+        r_error = "只读数据文件不存在或不可访问: " + path.u8string();
         return false;
     }
     std::ifstream in(path, std::ios::binary);
     if (!in.good()) {
-        r_error = "无法以只读方式打开实岛文件: " + path.u8string();
+        r_error = "无法以只读方式打开数据文件: " + path.u8string();
         return false;
     }
     in.seekg(0, std::ios::end);
     const std::streamoff sz = in.tellg();
     if (sz < 0) {
-        r_error = "读取实岛文件长度失败: " + path.u8string();
+        r_error = "读取数据文件长度失败: " + path.u8string();
         return false;
     }
     r_bytes.resize(static_cast<size_t>(sz));
@@ -68,19 +68,19 @@ bool read_file_readonly(const fs::path &path, std::string &r_bytes, std::string 
         in.read(&r_bytes[0], sz);
     }
     if (!in.good() && !in.eof()) {
-        r_error = "读取实岛文件字节流失败: " + path.u8string();
+        r_error = "读取数据文件字节流失败: " + path.u8string();
         return false;
     }
     return true;
 }
 
-struct ReachSegBuild {
-    int32_t reach_id = -1;
+struct ElongatedSegBuild {
+    int32_t record_id = -1;
     int32_t seg_idx = 0;
     int32_t seg_count = 1;
     int32_t st_lo = 0;
     int32_t st_hi = 0;
-    int32_t basin_id = 0;
+    int32_t group_rank = 0;
     int32_t container_idx = -1;
 
     double len_m = 20.0;
@@ -91,7 +91,7 @@ struct ReachSegBuild {
     double d_max_m = 0.8;
     double w_fp_m = 8.0;
     double bankfull_head_m = 0.8;
-    double fp_overbank_m2 = 0.0;
+    double overbank_area_m2 = 0.0;
     double k_seg = 1.0;
 
     double mid_x_m = 0.0;
@@ -100,10 +100,10 @@ struct ReachSegBuild {
     double mid_tz = 0.0;
 
     double eff_area_m2 = 0.0;
-    std::array<double, isl::SUB_MAT_COUNT> valley_mat_area_m2{};
-    bool has_side_fp = false;
-    int32_t fp_container_idx = -1;
-    int32_t fp_door_idx = -1;
+    std::array<double, isl::SUB_MAT_COUNT> low_mat_area_m2{};
+    bool has_side_parcel = false;
+    int32_t parcel_container_idx = -1;
+    int32_t parcel_door_idx = -1;
 };
 
 int32_t map_cell_station_to_seg(const std::vector<int32_t> &cuts, int32_t station) {
@@ -126,7 +126,6 @@ int32_t map_junction_station_to_seg(const std::vector<int32_t> &cuts, int32_t st
     if (s == 0) return 0;
     for (int32_t k = 1; k < k_count; ++k) {
         if (s == cuts[static_cast<size_t>(k)]) {
-            // 若汇入点恰与落水洞切分站重合，归入落水洞上游段以保持分流口径一致；否则归入以该站为起点的新河段
             if (sink_station >= 0 && s == sink_station) return k - 1;
             return k;
         }
@@ -144,11 +143,11 @@ bool load_island_package_from_dir(
         zhouzhu::island_data::IslandPackage &r_pkg,
         std::string &r_error) {
     if (spec.dir_path.empty()) {
-        r_error = "实岛数据包目录路径不能为空";
+        r_error = "外部数据包目录路径不能为空";
         return false;
     }
     if (spec.island < 0) {
-        r_error = "实岛编号不能为负";
+        r_error = "外部数据包编号不能为负";
         return false;
     }
 
@@ -175,13 +174,13 @@ bool load_island_package_from_dir(
         zhouzhu::island_data::IslandPackage cand = zhouzhu::island_data::read_island_package(
                 expected, cfg_bytes, zib_bytes, wx_bytes, hy_bytes);
         if (!cand.body || !cand.hydro) {
-            r_error = "实岛数据包解码后缺少地形体或水文输入对象";
+            r_error = "外部数据包解码后缺少几何体或水文输入对象";
             return false;
         }
         r_pkg = std::move(cand);
         return true;
     } catch (const std::exception &ex) {
-        r_error = std::string("实岛数据包校验或解码失败: ") + ex.what();
+        r_error = std::string("外部数据包校验或解码失败: ") + ex.what();
         return false;
     }
 }
@@ -197,8 +196,8 @@ bool build_island_container_model(
     }
     if (!(opts.max_reach_segment_m >= 100.0 && std::isfinite(opts.max_reach_segment_m)) ||
             opts.min_cut_spacing_stations < 1 ||
-            opts.max_floodplain_containers < 0 ||
-            !(opts.min_floodplain_area_m2 >= 0.0 && std::isfinite(opts.min_floodplain_area_m2)) ||
+            opts.max_side_parcel_containers < 0 ||
+            !(opts.min_side_parcel_area_m2 >= 0.0 && std::isfinite(opts.min_side_parcel_area_m2)) ||
             opts.sim_years < 1 || opts.sim_years > 50 ||
             !(opts.weather_seg_s >= 60.0 && std::isfinite(opts.weather_seg_s))) {
         r_error = "IslandAdapterOptions 参数超出合法范围";
@@ -210,11 +209,11 @@ bool build_island_container_model(
     const int32_t R = static_cast<int32_t>(body.reaches.size());
     const int32_t L = static_cast<int32_t>(body.lakes.size());
     if (R != hydro.reaches() || L != hydro.lakes()) {
-        r_error = "ZIB1 与 ZHY1 的河段数或湖盆数不一致";
+        r_error = "ZIB1 与 ZHY1 的长条记录数或紧凑记录数不一致";
         return false;
     }
     if (R <= 0 && L <= 0) {
-        r_error = "实岛不含任何河段或湖盆水系";
+        r_error = "外部数据包不含任何可建容器水系记录";
         return false;
     }
     if (static_cast<int32_t>(hydro.areas().size()) != R + L + 1) {
@@ -232,11 +231,11 @@ bool build_island_container_model(
     model.num_rain_zones = 2 + L;
 
     const auto &rim_area = hydro.areas().back();
-    model.rim_direct_area_km2 = (rim_area.land_m2 + rim_area.lake_m2) * 1e-6;
+    const double rim_direct_area_km2 = (rim_area.land_m2 + rim_area.lake_m2) * 1e-6;
     model.rim_effective_area_m2 = rim_area.effective_m2;
 
     // -----------------------------------------------------------------------
-    // 1. 识别天然地表水系连通流域（reaches + lakes），按汇水总面积降序排定 0..B-1
+    // 1. 内部连通分组排序（仅用于保持侧向休眠干容器抽样顺序确定性，不向外输出业务分组标签）
     // -----------------------------------------------------------------------
     UnionFind uf(R + L);
     for (int32_t r = 0; r < R; ++r) {
@@ -255,57 +254,33 @@ bool build_island_container_model(
         }
     }
 
-    struct RawBasin {
+    struct RawGroup {
         int32_t root = -1;
         double physical_area_m2 = 0.0;
         double effective_area_m2 = 0.0;
-        double max_lake_area_m2 = 0.0;
-        int32_t lake_count = 0;
-        int32_t reach_count = 0;
         int32_t min_owner = 0;
-        bool has_main_stem = false;
     };
     std::vector<int32_t> root_to_raw(static_cast<size_t>(R + L), -1);
-    std::vector<RawBasin> raw_basins;
+    std::vector<RawGroup> raw_groups;
     for (int32_t u = 0; u < R + L; ++u) {
         const int32_t rt = uf.find(u);
         int32_t idx = root_to_raw[static_cast<size_t>(rt)];
         if (idx < 0) {
-            idx = static_cast<int32_t>(raw_basins.size());
+            idx = static_cast<int32_t>(raw_groups.size());
             root_to_raw[static_cast<size_t>(rt)] = idx;
-            RawBasin rb;
-            rb.root = rt;
-            rb.min_owner = u;
-            raw_basins.push_back(rb);
+            raw_groups.push_back({rt, 0.0, 0.0, u});
         }
-        auto &rb = raw_basins[static_cast<size_t>(idx)];
+        auto &rg = raw_groups[static_cast<size_t>(idx)];
         const auto &ar = hydro.areas()[static_cast<size_t>(u)];
-        rb.physical_area_m2 += ar.land_m2 + ar.lake_m2;
-        rb.effective_area_m2 += ar.effective_m2 + ar.lake_m2;
-        if (u < R) {
-            ++rb.reach_count;
-            if (body.reaches[static_cast<size_t>(u)].is_main_stem) rb.has_main_stem = true;
-        } else {
-            ++rb.lake_count;
-            rb.max_lake_area_m2 = std::max(rb.max_lake_area_m2,
-                    body.lakes[static_cast<size_t>(u - R)].max_area_m2);
-        }
+        rg.physical_area_m2 += ar.land_m2 + ar.lake_m2;
+        rg.effective_area_m2 += ar.effective_m2 + ar.lake_m2;
     }
 
-    int32_t giant_lake_raw = -1;
-    double best_lake_area = -1.0;
-    for (size_t i = 0; i < raw_basins.size(); ++i) {
-        if (raw_basins[i].max_lake_area_m2 > best_lake_area) {
-            best_lake_area = raw_basins[i].max_lake_area_m2;
-            giant_lake_raw = static_cast<int32_t>(i);
-        }
-    }
-
-    std::vector<int32_t> basin_order(raw_basins.size());
-    std::iota(basin_order.begin(), basin_order.end(), 0);
-    std::sort(basin_order.begin(), basin_order.end(), [&](int32_t a, int32_t b) {
-        const auto &ra = raw_basins[static_cast<size_t>(a)];
-        const auto &rb = raw_basins[static_cast<size_t>(b)];
+    std::vector<int32_t> group_order(raw_groups.size());
+    std::iota(group_order.begin(), group_order.end(), 0);
+    std::sort(group_order.begin(), group_order.end(), [&](int32_t a, int32_t b) {
+        const auto &ra = raw_groups[static_cast<size_t>(a)];
+        const auto &rb = raw_groups[static_cast<size_t>(b)];
         if (std::abs(ra.physical_area_m2 - rb.physical_area_m2) > 1e-3) {
             return ra.physical_area_m2 > rb.physical_area_m2;
         }
@@ -315,67 +290,51 @@ bool build_island_container_model(
         return ra.min_owner < rb.min_owner;
     });
 
-    std::vector<int32_t> raw_to_basin(raw_basins.size(), 0);
-    model.basins.resize(basin_order.size());
-    for (size_t bi = 0; bi < basin_order.size(); ++bi) {
-        const int32_t raw_idx = basin_order[bi];
-        raw_to_basin[static_cast<size_t>(raw_idx)] = static_cast<int32_t>(bi);
-        const auto &rb = raw_basins[static_cast<size_t>(raw_idx)];
-        BasinMeta bm;
-        bm.basin_id = static_cast<int32_t>(bi);
-        if (bi == 0 && rb.has_main_stem) {
-            bm.name = "1号主干流域";
-        } else if (raw_idx == giant_lake_raw && rb.lake_count > 0) {
-            bm.name = std::to_string(bi + 1) + "号巨湖流域";
-        } else if (rb.has_main_stem) {
-            bm.name = std::to_string(bi + 1) + "号主河流域";
-        } else {
-            bm.name = std::to_string(bi + 1) + "号流域";
-        }
-        bm.catchment_area_km2 = rb.physical_area_m2 * 1e-6;
-        bm.effective_area_m2 = rb.effective_area_m2;
-        bm.lake_count = rb.lake_count;
-        bm.reach_count = rb.reach_count;
-        bm.has_main_stem = rb.has_main_stem;
-        model.basins[bi] = std::move(bm);
+    std::vector<int32_t> raw_to_rank(raw_groups.size(), 0);
+    for (size_t gi = 0; gi < group_order.size(); ++gi) {
+        raw_to_rank[static_cast<size_t>(group_order[gi])] = static_cast<int32_t>(gi);
     }
 
-    auto owner_basin = [&](int32_t owner) -> int32_t {
+    auto owner_group_rank = [&](int32_t owner) -> int32_t {
         const int32_t rt = uf.find(owner);
         const int32_t raw_idx = root_to_raw[static_cast<size_t>(rt)];
-        return raw_to_basin[static_cast<size_t>(raw_idx)];
+        return raw_to_rank[static_cast<size_t>(raw_idx)];
     };
 
-    auto add_container = [&](ContainerDef c, ContainerMeta meta, double init_vol) -> int32_t {
+    auto add_container = [&](ContainerDef c, const ContainerGeomMeta &geom, double init_vol) -> int32_t {
         const int32_t cid = static_cast<int32_t>(model.graph.containers.size());
-        model.basins[static_cast<size_t>(meta.basin_id)].container_count += 1;
-        if (meta.kind == "floodplain") {
-            model.basins[static_cast<size_t>(meta.basin_id)].floodplain_count += 1;
-        }
         model.graph.containers.push_back(std::move(c));
-        model.container_meta.push_back(std::move(meta));
+        model.container_geom.push_back(geom);
         model.init_volumes_m3.push_back(init_vol);
         return cid;
     };
 
-    auto add_door = [&](DoorDef d, DoorMeta meta) -> int32_t {
+    auto format_door_name = [&](int32_t a_idx, int32_t b_idx, bool two_way, bool is_bypass) -> std::string {
+        const std::string &na = model.graph.containers[static_cast<size_t>(a_idx)].name;
+        if (b_idx < 0) return na + "→OUT";
+        const std::string &nb = model.graph.containers[static_cast<size_t>(b_idx)].name;
+        if (is_bypass) return na + "⇢" + nb;
+        return na + (two_way ? "↔" : "→") + nb;
+    };
+
+    auto add_door = [&](DoorDef d, bool is_bypass = false) -> int32_t {
         const int32_t did = static_cast<int32_t>(model.graph.doors.size());
+        d.name = format_door_name(d.a, d.b, d.two_way, is_bypass);
         model.graph.doors.push_back(std::move(d));
-        model.door_meta.push_back(std::move(meta));
+        model.door_geom.push_back({is_bypass});
         return did;
     };
 
     // -----------------------------------------------------------------------
-    // 2. 构建 30 个成因湖盆容器（9 点原始库容曲线 + 第 10 点 +6m 洪峰裕度折点）
+    // 2. 构建紧凑蓄水容器 L0..L{L-1}（9 点原始容积折线 + 第 10 点 +6m 裕度折点）
     // -----------------------------------------------------------------------
     std::vector<int32_t> lake_container_idx(static_cast<size_t>(L), -1);
     for (int32_t l = 0; l < L; ++l) {
         const auto &lk = body.lakes[static_cast<size_t>(l)];
-        const int32_t bid = owner_basin(R + l);
         const auto &la = hydro.areas()[static_cast<size_t>(R + l)];
 
         ContainerDef cd;
-        cd.name = "湖盆 #" + std::to_string(lk.id);
+        cd.name = "L" + std::to_string(l);
         cd.knots.reserve(10);
         cd.knots.push_back({
             0.0,
@@ -408,27 +367,28 @@ bool build_island_container_model(
         cd.seep_target = -1;
         cd.rain_zone = 2 + lk.id;
         cd.is_movable = false;
-        cd.threshold_events.push_back({"越过天然溢口", 7, 0.0, true, true});
+        cd.threshold_events.push_back({"越过 7 号折点", 7, 0.0, true, true});
 
         const double v0 = (static_cast<size_t>(l) < hydro.initial().lake_volume_m3.size())
                 ? std::max(0.0, hydro.initial().lake_volume_m3[static_cast<size_t>(l)])
                 : 0.0;
 
-        ContainerMeta meta;
-        meta.x_m = lk.cx;
-        meta.z_m = lk.cz;
-        meta.kind = "lake";
-        meta.basin_id = bid;
-        meta.is_main_stem = model.basins[static_cast<size_t>(bid)].has_main_stem;
-        meta.is_ephemeral = false;
-        meta.source_id = lk.id;
+        ContainerGeomMeta geom;
+        geom.x_m = lk.cx;
+        geom.z_m = lk.cz;
+        geom.has_segment = false;
+        geom.x0_m = lk.cx;
+        geom.z0_m = lk.cz;
+        geom.x1_m = lk.cx;
+        geom.z1_m = lk.cz;
+        geom.width_m = std::sqrt(std::max(1.0, lk.max_area_m2));
 
-        lake_container_idx[static_cast<size_t>(l)] = add_container(std::move(cd), std::move(meta), v0);
+        lake_container_idx[static_cast<size_t>(l)] = add_container(std::move(cd), geom, v0);
         model.total_catchment_effective_m2 += lake_rain_area;
     }
 
     // -----------------------------------------------------------------------
-    // 3. 切分 76 条连续河段、精确归集汇水格点并抽取冲积漫滩候选
+    // 3. 切分长条容器记录 R0..R{R-1}、精确归集受雨面积并抽取侧向休眠干容器候选
     // -----------------------------------------------------------------------
     std::vector<std::vector<int32_t>> incoming_stations(static_cast<size_t>(R));
     for (int32_t r = 0; r < R; ++r) {
@@ -443,16 +403,16 @@ bool build_island_container_model(
     }
 
     std::vector<std::vector<int32_t>> reach_cuts(static_cast<size_t>(R));
-    std::vector<std::vector<ReachSegBuild>> reach_segs(static_cast<size_t>(R));
+    std::vector<std::vector<ElongatedSegBuild>> reach_segs(static_cast<size_t>(R));
 
     for (int32_t r = 0; r < R; ++r) {
         const auto &rc = body.reaches[static_cast<size_t>(r)];
         if (rc.stations.empty()) {
-            r_error = "河段 #" + std::to_string(r) + " 断面站为空";
+            r_error = "长条记录 #" + std::to_string(r) + " 断面站为空";
             return false;
         }
         const int32_t ns = static_cast<int32_t>(rc.stations.size());
-        const int32_t bid = owner_basin(r);
+        const int32_t grank = owner_group_rank(r);
 
         std::vector<int32_t> final_cuts;
         if (ns <= 1) {
@@ -515,12 +475,12 @@ bool build_island_container_model(
             const int32_t i0 = final_cuts[static_cast<size_t>(k)];
             const int32_t i1 = final_cuts[static_cast<size_t>(k + 1)];
             auto &sg = segs[static_cast<size_t>(k)];
-            sg.reach_id = r;
+            sg.record_id = r;
             sg.seg_idx = k;
             sg.seg_count = k_count;
             sg.st_lo = i0;
             sg.st_hi = i1;
-            sg.basin_id = bid;
+            sg.group_rank = grank;
 
             const auto &st_end = rc.stations[static_cast<size_t>(i1)];
             sg.bed_m = st_end.z_thalweg;
@@ -552,14 +512,14 @@ bool build_island_container_model(
                 sg.d_bf_m = std::max(0.25, int_d_bf / sum_ds);
                 sg.d_max_m = std::max(sg.d_bf_m + 0.05, int_d_max / sum_ds);
                 sg.w_fp_m = std::max(sg.w_bf_m, int_w_fp / sum_ds);
-                sg.fp_overbank_m2 = int_overbank;
+                sg.overbank_area_m2 = int_overbank;
             } else {
                 sg.len_m = std::max(20.0, rc.length_m);
                 sg.w_bf_m = std::max(1.2, st_end.w_bf_m);
                 sg.d_bf_m = std::max(0.25, st_end.d_bf_m);
                 sg.d_max_m = std::max(sg.d_bf_m + 0.05, st_end.d_max_m);
                 sg.w_fp_m = std::max(sg.w_bf_m, st_end.w_fp_m);
-                sg.fp_overbank_m2 = sg.len_m * std::max(0.0, sg.w_fp_m - sg.w_bf_m);
+                sg.overbank_area_m2 = sg.len_m * std::max(0.0, sg.w_fp_m - sg.w_bf_m);
             }
 
             const double q_ref = (st_end.q_bf_m3s >= 0.25)
@@ -583,7 +543,7 @@ bool build_island_container_model(
             }
         }
 
-        // 自出口向上游做单调床面钳制，避免深潭-浅滩局部起伏形成虚假逆坡水坝
+        // 自下游向上游做单调床面钳制，避免局部起伏形成虚假逆坡门槛
         for (int32_t k = k_count - 2; k >= 0; --k) {
             segs[static_cast<size_t>(k)].bed_m = std::max(
                     segs[static_cast<size_t>(k)].bed_m,
@@ -595,7 +555,7 @@ bool build_island_container_model(
         }
     }
 
-    // 精确划分全部陆面汇水格点至唯一河段子段（保证总有效面积与 ZHY1 逐格一致）
+    // 精确划分全部陆面汇水格点至唯一子段（保证总有效受雨面积与 ZHY1 逐格一致）
     for (const auto &cell : hydro.cells()) {
         if (cell.owner >= 0 && cell.owner < R && !cell.lake_surface) {
             const int32_t r = cell.owner;
@@ -603,7 +563,6 @@ bool build_island_container_model(
             auto &sg = reach_segs[static_cast<size_t>(r)][static_cast<size_t>(seg_k)];
             const double eff = static_cast<double>(cell.area_m2) * static_cast<double>(cell.runoff_ratio);
             sg.eff_area_m2 += eff;
-            // 仅采集真正位于河谷缓坡底床的松散层/透水层格点作为冲积漫滩底质代表，避免远端山坡隔水岩面误代冲积谷底
             if (cell.material < isl::SUB_MAT_COUNT &&
                     cell.elevation_m <= sg.bankfull_head_m + 18.0f &&
                     cell.slope_deg <= 10.0f &&
@@ -611,71 +570,70 @@ bool build_island_container_model(
                      cell.material == isl::SUB_REGOLITH ||
                      cell.material == isl::SUB_LIMESTONE ||
                      cell.material == isl::SUB_TALUS)) {
-                sg.valley_mat_area_m2[cell.material] += static_cast<double>(cell.area_m2);
+                sg.low_mat_area_m2[cell.material] += static_cast<double>(cell.area_m2);
             }
         }
     }
 
-    // 挑选最多 max_floodplain_containers 处最宽冲积河谷漫滩（兼顾 1号主干流域、2号巨湖流域与干流覆盖）
-    struct FpCandidate {
+    // 挑选最多 max_side_parcel_containers 处侧向休眠干容器候选
+    struct SideParcelCandidate {
         int32_t r = -1;
         int32_t k = -1;
-        int32_t basin_id = 0;
-        bool is_main_stem = false;
+        int32_t group_rank = 0;
         double area_m2 = 0.0;
         double score = 0.0;
     };
-    std::vector<FpCandidate> fp_cands;
+    std::vector<SideParcelCandidate> parcel_cands;
     for (int32_t r = 0; r < R; ++r) {
-        const bool is_ms = body.reaches[static_cast<size_t>(r)].is_main_stem;
+        const bool high_order = body.reaches[static_cast<size_t>(r)].is_main_stem;
         const auto &segs = reach_segs[static_cast<size_t>(r)];
         for (int32_t k = 0; k < static_cast<int32_t>(segs.size()); ++k) {
             const auto &sg = segs[static_cast<size_t>(k)];
-            if (sg.fp_overbank_m2 >= opts.min_floodplain_area_m2) {
-                const double basin_w = (sg.basin_id == 0) ? 1.35 : ((sg.basin_id == 1) ? 1.25 : 1.0);
-                const double stem_w = is_ms ? 1.60 : 1.0;
-                fp_cands.push_back({r, k, sg.basin_id, is_ms, sg.fp_overbank_m2, sg.fp_overbank_m2 * basin_w * stem_w});
+            if (sg.overbank_area_m2 >= opts.min_side_parcel_area_m2) {
+                const double gw = (sg.group_rank == 0) ? 1.35 : ((sg.group_rank == 1) ? 1.25 : 1.0);
+                const double ow = high_order ? 1.60 : 1.0;
+                parcel_cands.push_back({r, k, sg.group_rank, sg.overbank_area_m2, sg.overbank_area_m2 * gw * ow});
             }
         }
     }
-    std::sort(fp_cands.begin(), fp_cands.end(), [](const FpCandidate &a, const FpCandidate &b) {
+    std::sort(parcel_cands.begin(), parcel_cands.end(), [](const SideParcelCandidate &a, const SideParcelCandidate &b) {
         if (std::abs(a.score - b.score) > 1e-6) return a.score > b.score;
         if (a.r != b.r) return a.r < b.r;
         return a.k < b.k;
     });
 
-    std::vector<FpCandidate> selected_fps;
-    std::vector<uint8_t> cand_used(fp_cands.size(), 0);
-    std::vector<uint8_t> basin_covered(model.basins.size(), 0);
-    const int32_t first_pass_cap = opts.max_floodplain_containers / 2;
-    for (size_t i = 0; i < fp_cands.size() && static_cast<int32_t>(selected_fps.size()) < first_pass_cap; ++i) {
-        const int32_t bid = fp_cands[i].basin_id;
-        if (!basin_covered[static_cast<size_t>(bid)]) {
-            basin_covered[static_cast<size_t>(bid)] = 1;
+    std::vector<SideParcelCandidate> selected_parcels;
+    std::vector<uint8_t> cand_used(parcel_cands.size(), 0);
+    std::vector<uint8_t> group_covered(raw_groups.size(), 0);
+    const int32_t first_pass_cap = opts.max_side_parcel_containers / 2;
+    for (size_t i = 0; i < parcel_cands.size() && static_cast<int32_t>(selected_parcels.size()) < first_pass_cap; ++i) {
+        const int32_t gr = parcel_cands[i].group_rank;
+        if (!group_covered[static_cast<size_t>(gr)]) {
+            group_covered[static_cast<size_t>(gr)] = 1;
             cand_used[i] = 1;
-            selected_fps.push_back(fp_cands[i]);
+            selected_parcels.push_back(parcel_cands[i]);
         }
     }
-    for (size_t i = 0; i < fp_cands.size() && static_cast<int32_t>(selected_fps.size()) < opts.max_floodplain_containers; ++i) {
+    for (size_t i = 0; i < parcel_cands.size() && static_cast<int32_t>(selected_parcels.size()) < opts.max_side_parcel_containers; ++i) {
         if (!cand_used[i]) {
             cand_used[i] = 1;
-            selected_fps.push_back(fp_cands[i]);
+            selected_parcels.push_back(parcel_cands[i]);
         }
     }
-    std::sort(selected_fps.begin(), selected_fps.end(), [](const FpCandidate &a, const FpCandidate &b) {
-        if (a.basin_id != b.basin_id) return a.basin_id < b.basin_id;
+    std::sort(selected_parcels.begin(), selected_parcels.end(), [](const SideParcelCandidate &a, const SideParcelCandidate &b) {
+        if (a.group_rank != b.group_rank) return a.group_rank < b.group_rank;
         return a.area_m2 > b.area_m2;
     });
-    for (const auto &fp : selected_fps) {
-        reach_segs[static_cast<size_t>(fp.r)][static_cast<size_t>(fp.k)].has_side_fp = true;
+    for (const auto &sp : selected_parcels) {
+        reach_segs[static_cast<size_t>(sp.r)][static_cast<size_t>(sp.k)].has_side_parcel = true;
     }
 
     // -----------------------------------------------------------------------
-    // 4. 路由 Day 85 07:30 准稳态开局河槽流量 Q0 并生成河段容器
+    // 4. 路由 Day 85 07:30 准稳态开局流量 Q0 并生成长条容器 R*
     // -----------------------------------------------------------------------
-    std::vector<double> karst_frac(static_cast<size_t>(R), 0.0);
-    std::vector<int32_t> karst_seg_sink(static_cast<size_t>(R), -1);
-    std::vector<int32_t> karst_seg_spring(static_cast<size_t>(R), -1);
+    std::vector<double> bypass_frac(static_cast<size_t>(R), 0.0);
+    std::vector<int32_t> bypass_seg_sink(static_cast<size_t>(R), -1);
+    std::vector<int32_t> bypass_seg_spring(static_cast<size_t>(R), -1);
 
     for (const auto &tr : hydro.transfers()) {
         if (tr.cavity >= 0 && tr.from >= 0 && tr.from < R) {
@@ -703,15 +661,14 @@ bool build_island_container_model(
                     }
                 }
                 if (tr.fraction > 0.0 && seg_sk < seg_sp) {
-                    karst_frac[static_cast<size_t>(r)] = std::clamp(tr.fraction, 0.0, 0.95);
-                    karst_seg_sink[static_cast<size_t>(r)] = seg_sk;
-                    karst_seg_spring[static_cast<size_t>(r)] = seg_sp;
+                    bypass_frac[static_cast<size_t>(r)] = std::clamp(tr.fraction, 0.0, 0.95);
+                    bypass_seg_sink[static_cast<size_t>(r)] = seg_sk;
+                    bypass_seg_spring[static_cast<size_t>(r)] = seg_sp;
                 }
             }
         }
     }
 
-    // 拓扑排序 R+L 节点用于初态流量路由
     std::vector<int32_t> indeg(static_cast<size_t>(R + L), 0);
     std::vector<std::vector<int32_t>> dag_adj(static_cast<size_t>(R + L));
     for (int32_t r = 0; r < R; ++r) {
@@ -746,7 +703,7 @@ bool build_island_container_model(
         }
     }
     if (static_cast<int32_t>(topo_order.size()) != R + L) {
-        r_error = "实岛地表水系存在循环依赖，无法建立拓扑序";
+        r_error = "外部水系图存在循环依赖，无法建立拓扑序";
         return false;
     }
 
@@ -779,15 +736,15 @@ bool build_island_container_model(
         for (int32_t k = 0; k < k_count; ++k) {
             const double q_tot = seg_inflow_q0[static_cast<size_t>(r)][static_cast<size_t>(k)] +
                     yield0_ms * segs[static_cast<size_t>(k)].eff_area_m2;
-            if (karst_seg_sink[static_cast<size_t>(r)] == k) {
-                const double frac = karst_frac[static_cast<size_t>(r)];
+            if (bypass_seg_sink[static_cast<size_t>(r)] == k) {
+                const double frac = bypass_frac[static_cast<size_t>(r)];
                 const double q_byp = q_tot * frac;
                 const double q_surf = q_tot - q_byp;
                 seg_surface_q0[static_cast<size_t>(r)][static_cast<size_t>(k)] = q_surf;
                 if (k + 1 < k_count) {
                     seg_inflow_q0[static_cast<size_t>(r)][static_cast<size_t>(k + 1)] += q_surf;
                 }
-                const int32_t sp = karst_seg_spring[static_cast<size_t>(r)];
+                const int32_t sp = bypass_seg_spring[static_cast<size_t>(r)];
                 if (sp > k && sp < k_count) {
                     seg_inflow_q0[static_cast<size_t>(r)][static_cast<size_t>(sp)] += q_byp;
                 }
@@ -810,17 +767,16 @@ bool build_island_container_model(
         }
     }
 
-    // 生成全部河段子容器
+    // 生成全部长条容器 R*
     for (int32_t r = 0; r < R; ++r) {
         const auto &rc = body.reaches[static_cast<size_t>(r)];
         auto &segs = reach_segs[static_cast<size_t>(r)];
         const int32_t k_count = static_cast<int32_t>(segs.size());
-        const char *prefix = rc.is_main_stem ? "主干河 #" : (rc.is_ephemeral ? "季节溪 #" : "河道 #");
 
         for (int32_t k = 0; k < k_count; ++k) {
             auto &sg = segs[static_cast<size_t>(k)];
             ContainerDef cd;
-            cd.name = std::string(prefix) + std::to_string(rc.id);
+            cd.name = "R" + std::to_string(r);
             if (k_count > 1) {
                 cd.name += "-" + std::to_string(k + 1);
             }
@@ -836,7 +792,7 @@ bool build_island_container_model(
             const double v2 = v1 + 0.5 * (a1 + a2) * (sg.d_max_m - dh1);
 
             const double h3 = h2 + 8.0;
-            const double w3 = sg.has_side_fp ? (1.35 * sg.w_bf_m) : std::max(sg.w_bf_m * 1.20, sg.w_fp_m);
+            const double w3 = sg.has_side_parcel ? (1.35 * sg.w_bf_m) : std::max(sg.w_bf_m * 1.20, sg.w_fp_m);
             const double a3 = sg.len_m * w3;
             const double v3 = v2 + 0.5 * (a2 + a3) * 8.0;
 
@@ -862,34 +818,36 @@ bool build_island_container_model(
             }
             const double vol0 = head_to_volume(cd, head0);
 
-            ContainerMeta meta;
-            meta.x_m = sg.mid_x_m;
-            meta.z_m = sg.mid_z_m;
-            meta.kind = "reach";
-            meta.basin_id = sg.basin_id;
-            meta.is_main_stem = rc.is_main_stem;
-            meta.is_ephemeral = rc.is_ephemeral;
-            meta.source_id = rc.id;
+            const auto &st0 = rc.stations[static_cast<size_t>(sg.st_lo)];
+            const auto &st1 = rc.stations[static_cast<size_t>(sg.st_hi)];
+            ContainerGeomMeta geom;
+            geom.x_m = sg.mid_x_m;
+            geom.z_m = sg.mid_z_m;
+            geom.has_segment = (sg.st_hi > sg.st_lo) && (std::hypot(st1.x - st0.x, st1.z - st0.z) > 1e-3);
+            geom.x0_m = st0.x;
+            geom.z0_m = st0.z;
+            geom.x1_m = st1.x;
+            geom.z1_m = st1.z;
+            geom.width_m = sg.w_bf_m;
 
-            sg.container_idx = add_container(std::move(cd), std::move(meta), vol0);
+            sg.container_idx = add_container(std::move(cd), geom, vol0);
             model.total_catchment_effective_m2 += sg.eff_area_m2;
         }
     }
 
     // -----------------------------------------------------------------------
-    // 5. 生成休眠冲积漫滩容器（初态水量严格为 0.0）
+    // 5. 生成侧向休眠干容器 P-*（初态水量严格为 0.0）
     // -----------------------------------------------------------------------
-    double best_default_fp_score = -1.0;
-    for (size_t fi = 0; fi < selected_fps.size(); ++fi) {
-        const auto &fc = selected_fps[fi];
-        auto &sg = reach_segs[static_cast<size_t>(fc.r)][static_cast<size_t>(fc.k)];
-        const auto &rc = body.reaches[static_cast<size_t>(fc.r)];
+    double best_sample_dormant_score = -1.0;
+    for (size_t fi = 0; fi < selected_parcels.size(); ++fi) {
+        const auto &sc = selected_parcels[fi];
+        auto &sg = reach_segs[static_cast<size_t>(sc.r)][static_cast<size_t>(sc.k)];
 
         uint8_t dom_mat = isl::SUB_ALLUVIUM;
         double best_mat_area = 0.0;
         for (uint8_t m = 1; m < isl::SUB_MAT_COUNT; ++m) {
-            if (sg.valley_mat_area_m2[m] > best_mat_area) {
-                best_mat_area = sg.valley_mat_area_m2[m];
+            if (sg.low_mat_area_m2[m] > best_mat_area) {
+                best_mat_area = sg.low_mat_area_m2[m];
                 dom_mat = m;
             }
         }
@@ -898,28 +856,27 @@ bool build_island_container_model(
             ksat_m_day = hydro.parameters().ksat_m_day[isl::SUB_ALLUVIUM];
         }
 
-        // 自然堤后冲积洼地底高：浅谷取平岸顶下 0.35m，深槽干流洼地取至平岸顶下最多 1.35m（始终高于河槽深泓底 >= 0.15m），
-        // 既确保天然岸坎下开局严格干涸休眠，又允许在不违背双向门最低底高约束的前提下切低岸坎 1.2m 测试漫滩唤醒与退干
         const double relief = std::clamp(sg.d_max_m - 0.15, 0.35, 1.35);
-        const double fp_bed_m = std::max(sg.bed_m + 0.10, sg.bankfull_head_m - relief);
-        const double fp_area = sg.fp_overbank_m2;
+        const double parcel_bed_m = std::max(sg.bed_m + 0.10, sg.bankfull_head_m - relief);
+        const double parcel_area = sg.overbank_area_m2;
 
-        const double h1 = fp_bed_m + 0.01;
-        const double a1 = 0.15 * fp_area;
+        const double h1 = parcel_bed_m + 0.01;
+        const double a1 = 0.15 * parcel_area;
         const double v1 = 0.5 * a1 * 0.01;
 
-        const double h2 = fp_bed_m + 0.50;
-        const double a2 = fp_area;
+        const double h2 = parcel_bed_m + 0.50;
+        const double a2 = parcel_area;
         const double v2 = v1 + 0.5 * (a1 + a2) * (0.50 - 0.01);
 
-        const double h3 = fp_bed_m + 6.00;
-        const double a3 = 1.35 * fp_area;
+        const double h3 = parcel_bed_m + 6.00;
+        const double a3 = 1.35 * parcel_area;
         const double v3 = v2 + 0.5 * (a2 + a3) * (6.00 - 0.50);
 
+        const std::string seg_name = model.graph.containers[static_cast<size_t>(sg.container_idx)].name;
         ContainerDef cd;
-        cd.name = "冲积漫滩 #" + std::to_string(fi + 1) + " (河#" + std::to_string(rc.id) + ")";
+        cd.name = "P-" + seg_name;
         cd.knots = {
-            {0.0, fp_bed_m, 0.0, 0.0},
+            {0.0, parcel_bed_m, 0.0, 0.0},
             {v1, h1, a1, a1},
             {v2, h2, a2, a2},
             {v3, h3, a3, a3},
@@ -930,26 +887,27 @@ bool build_island_container_model(
         cd.seep_target = -1;
         cd.rain_zone = 0;
         cd.is_movable = false;
-        cd.threshold_events.push_back({"漫滩入水唤醒", 1, 0.0, true, true});
+        cd.threshold_events.push_back({"干容器入水唤醒", 1, 0.0, true, true});
 
         const double side_sign = (fi % 2 == 0) ? 1.0 : -1.0;
         const double nx = -sg.mid_tz * side_sign;
         const double nz = sg.mid_tx * side_sign;
 
-        ContainerMeta meta;
-        meta.x_m = sg.mid_x_m + 220.0 * nx;
-        meta.z_m = sg.mid_z_m + 220.0 * nz;
-        meta.kind = "floodplain";
-        meta.basin_id = sg.basin_id;
-        meta.is_main_stem = rc.is_main_stem;
-        meta.is_ephemeral = false;
-        meta.source_id = rc.id;
+        ContainerGeomMeta geom;
+        geom.x_m = sg.mid_x_m + 220.0 * nx;
+        geom.z_m = sg.mid_z_m + 220.0 * nz;
+        geom.has_segment = false;
+        geom.x0_m = geom.x_m;
+        geom.z0_m = geom.z_m;
+        geom.x1_m = geom.x_m;
+        geom.z1_m = geom.z_m;
+        geom.width_m = std::sqrt(std::max(1.0, parcel_area));
 
-        sg.fp_container_idx = add_container(std::move(cd), std::move(meta), 0.0);
+        sg.parcel_container_idx = add_container(std::move(cd), geom, 0.0);
     }
 
     // -----------------------------------------------------------------------
-    // 6. 构建全部接触门（河槽断面、汇流口、出入湖口、临空悬崖口、暗河旁路与漫滩岸坎）
+    // 6. 构建全部接触边界（直接接触 A→B / A↔B、旁路通道 A⇢B、外部导出 A→OUT）
     // -----------------------------------------------------------------------
     const double cliff_delay_s = std::sqrt(2.0 * std::max(10.0, body.cliff_m) / 9.81);
 
@@ -958,7 +916,7 @@ bool build_island_container_model(
         auto &segs = reach_segs[static_cast<size_t>(r)];
         const int32_t k_count = static_cast<int32_t>(segs.size());
 
-        // 6A. 同河串联子段接触门（双向顶托段按平岸水面落差校准导水度，保持任意分段数下平岸水位不变）
+        // 6A. 串联子容器接触门
         for (int32_t k = 0; k + 1 < k_count; ++k) {
             const auto &sa = segs[static_cast<size_t>(k)];
             const auto &sb = segs[static_cast<size_t>(k + 1)];
@@ -971,16 +929,15 @@ bool build_island_container_model(
                 cond = std::clamp(sa.k_seg * (sa.d_max_m / dh_bf), sa.k_seg, 600.0);
             }
             DoorDef d;
-            d.name = "河槽断面 #" + std::to_string(rc.id) + ":" + std::to_string(k + 1) + "→" + std::to_string(k + 2);
             d.a = sa.container_idx;
             d.b = sb.container_idx;
             d.sill_m = sa.bed_m;
             d.conductance = cond;
             d.two_way = tw;
-            add_door(std::move(d), {"channel", sa.basin_id, rc.id});
+            add_door(std::move(d), false);
         }
 
-        // 6B. 河末出口（下游河段 / 入湖口 / 临空悬崖出口）
+        // 6B. 末端接触门（下游长条容器 / 紧凑容器 / 外部导出）
         const auto &s_last = segs.back();
         if (rc.down_reach >= 0 && rc.down_reach < R) {
             const int32_t dr = rc.down_reach;
@@ -1000,13 +957,12 @@ bool build_island_container_model(
             }
 
             DoorDef d;
-            d.name = "汇流口 河#" + std::to_string(rc.id) + "→河#" + std::to_string(dr);
             d.a = s_last.container_idx;
             d.b = s_dst.container_idx;
             d.sill_m = std::max(s_last.bed_m, s_dst.bed_m);
             d.conductance = cond;
             d.two_way = tw;
-            add_door(std::move(d), {"channel", s_last.basin_id, rc.id});
+            add_door(std::move(d), false);
         } else if (rc.into_lake >= 0 && rc.into_lake < L) {
             const int32_t lk_cid = lake_container_idx[static_cast<size_t>(rc.into_lake)];
             const double lk_bed_m = model.graph.containers[static_cast<size_t>(lk_cid)].knots.front().head_m;
@@ -1015,16 +971,14 @@ bool build_island_container_model(
             const double cond = std::clamp(s_last.k_seg * (s_last.d_max_m / dh_bf), s_last.k_seg, 600.0);
 
             DoorDef d;
-            d.name = "入湖口 河#" + std::to_string(rc.id) + "→湖#" + std::to_string(rc.into_lake);
             d.a = s_last.container_idx;
             d.b = lk_cid;
             d.sill_m = std::max(s_last.bed_m, lk_bed_m);
             d.conductance = cond;
             d.two_way = true;
-            add_door(std::move(d), {"lake_in", s_last.basin_id, rc.id});
+            add_door(std::move(d), false);
         } else if (rc.exits_island()) {
             DoorDef d;
-            d.name = "临空悬崖河口 河#" + std::to_string(rc.id);
             d.a = s_last.container_idx;
             d.b = -1;
             d.sill_m = s_last.bed_m;
@@ -1032,49 +986,45 @@ bool build_island_container_model(
             d.two_way = false;
             d.feeds_waterfall = true;
             d.waterfall_delay_s = cliff_delay_s;
-            add_door(std::move(d), {"cliff", s_last.basin_id, rc.id});
+            add_door(std::move(d), false);
         }
 
-        // 6C. 同河岩溶暗河零蒸发单向旁路门
-        if (karst_seg_sink[static_cast<size_t>(r)] >= 0 &&
-                karst_seg_sink[static_cast<size_t>(r)] < karst_seg_spring[static_cast<size_t>(r)]) {
-            const auto &s_sk = segs[static_cast<size_t>(karst_seg_sink[static_cast<size_t>(r)])];
-            const auto &s_sp = segs[static_cast<size_t>(karst_seg_spring[static_cast<size_t>(r)])];
-            const double frac = karst_frac[static_cast<size_t>(r)];
+        // 6C. 非相邻跨段封闭单向旁路通道（A⇢B）
+        if (bypass_seg_sink[static_cast<size_t>(r)] >= 0 &&
+                bypass_seg_sink[static_cast<size_t>(r)] < bypass_seg_spring[static_cast<size_t>(r)]) {
+            const auto &s_sk = segs[static_cast<size_t>(bypass_seg_sink[static_cast<size_t>(r)])];
+            const auto &s_sp = segs[static_cast<size_t>(bypass_seg_spring[static_cast<size_t>(r)])];
+            const double frac = bypass_frac[static_cast<size_t>(r)];
 
             DoorDef d;
-            d.name = "岩溶暗河旁路 河#" + std::to_string(rc.id) + " (洞#" + std::to_string(rc.into_cavity) + ")";
             d.a = s_sk.container_idx;
             d.b = s_sp.container_idx;
             d.sill_m = s_sk.bed_m;
             d.conductance = s_sk.k_seg * frac / std::max(0.05, 1.0 - frac);
             d.two_way = false;
-            add_door(std::move(d), {"karst_bypass", s_sk.basin_id, rc.into_cavity});
+            add_door(std::move(d), true);
         }
     }
 
-    // 6D. 湖盆溢口门（接出流河段首段或直泻岛外）
+    // 6D. 紧凑容器 L* 出流接触门
     for (int32_t l = 0; l < L; ++l) {
         const auto &lk = body.lakes[static_cast<size_t>(l)];
         const int32_t lk_cid = lake_container_idx[static_cast<size_t>(l)];
         const double lk_bed_m = model.graph.containers[static_cast<size_t>(lk_cid)].knots.front().head_m;
-        const int32_t bid = owner_basin(R + l);
         const double weir_k = std::max(0.5, 1.705 * std::max(0.5, lk.outlet_width_m) * std::sqrt(0.5));
 
         if (lk.out_reach >= 0 && lk.out_reach < R) {
             const auto &s_dst = reach_segs[static_cast<size_t>(lk.out_reach)].front();
             const bool tw = (lk.spill_m - s_dst.bed_m < 2.5);
             DoorDef d;
-            d.name = "湖溢流口 湖#" + std::to_string(lk.id) + "→河#" + std::to_string(lk.out_reach);
             d.a = lk_cid;
             d.b = s_dst.container_idx;
             d.sill_m = tw ? std::max({lk.spill_m, lk_bed_m, s_dst.bed_m}) : std::max(lk.spill_m, lk_bed_m);
             d.conductance = weir_k;
             d.two_way = tw;
-            add_door(std::move(d), {"lake_out", bid, lk.id});
+            add_door(std::move(d), false);
         } else {
             DoorDef d;
-            d.name = "湖缘溢口 湖#" + std::to_string(lk.id);
             d.a = lk_cid;
             d.b = -1;
             d.sill_m = std::max(lk.spill_m, lk_bed_m);
@@ -1082,49 +1032,47 @@ bool build_island_container_model(
             d.two_way = false;
             d.feeds_waterfall = false;
             d.waterfall_delay_s = 0.0;
-            add_door(std::move(d), {"cliff", bid, lk.id});
+            add_door(std::move(d), false);
         }
     }
 
-    // 6E. 冲积漫滩双向岸坎门（并选定默认演示主河漫滩门）
-    for (size_t fi = 0; fi < selected_fps.size(); ++fi) {
-        const auto &fc = selected_fps[fi];
-        auto &sg = reach_segs[static_cast<size_t>(fc.r)][static_cast<size_t>(fc.k)];
-        const auto &rc = body.reaches[static_cast<size_t>(fc.r)];
-        const double fp_bed_m = model.graph.containers[static_cast<size_t>(sg.fp_container_idx)].knots.front().head_m;
+    // 6E. 侧向休眠干容器双向接触门（并记录自动化回归测试用代表性休眠样本下标）
+    for (size_t fi = 0; fi < selected_parcels.size(); ++fi) {
+        const auto &sc = selected_parcels[fi];
+        auto &sg = reach_segs[static_cast<size_t>(sc.r)][static_cast<size_t>(sc.k)];
+        const auto &rc = body.reaches[static_cast<size_t>(sc.r)];
+        const double parcel_bed_m = model.graph.containers[static_cast<size_t>(sg.parcel_container_idx)].knots.front().head_m;
 
         DoorDef d;
-        d.name = "漫滩岸坎 河#" + std::to_string(rc.id) + "↔漫滩#" + std::to_string(fi + 1);
         d.a = sg.container_idx;
-        d.b = sg.fp_container_idx;
-        d.sill_m = std::max({sg.bankfull_head_m, sg.bed_m, fp_bed_m});
+        d.b = sg.parcel_container_idx;
+        d.sill_m = std::max({sg.bankfull_head_m, sg.bed_m, parcel_bed_m});
         d.conductance = std::clamp(0.08 * sg.len_m, 5.0, 120.0);
         d.two_way = true;
 
-        sg.fp_door_idx = add_door(std::move(d), {"floodplain_bank", sg.basin_id, rc.id});
+        sg.parcel_door_idx = add_door(std::move(d), false);
 
-        // 优先挑选 1号主干流域中岸坎可下切空间充足（>= 1.25m）、天然春汛不误漫且漫滩面积最大的干流段作为默认唤醒测试目标
-        const double cut_room = model.graph.doors[static_cast<size_t>(sg.fp_door_idx)].sill_m -
-                std::max(sg.bed_m, fp_bed_m);
-        double def_score = sg.fp_overbank_m2;
-        if (sg.basin_id == 0) def_score *= 10.0;
+        const double cut_room = model.graph.doors[static_cast<size_t>(sg.parcel_door_idx)].sill_m -
+                std::max(sg.bed_m, parcel_bed_m);
+        double def_score = sg.overbank_area_m2;
+        if (sg.group_rank == 0) def_score *= 10.0;
         if (rc.is_main_stem) def_score *= 8.0;
         if (rc.into_lake < 0 && rc.from_lake < 0) def_score *= 4.0;
         if (cut_room >= 1.25) def_score *= 20.0;
-        if (def_score > best_default_fp_score) {
-            best_default_fp_score = def_score;
-            model.default_floodplain_door = sg.fp_door_idx;
-            model.default_floodplain_container = sg.fp_container_idx;
+        if (def_score > best_sample_dormant_score) {
+            best_sample_dormant_score = def_score;
+            model.sample_dormant_door = sg.parcel_door_idx;
+            model.sample_dormant_container = sg.parcel_container_idx;
         }
     }
 
     // -----------------------------------------------------------------------
-    // 7. 构建 10 实岛历年天气序列（锚定开局 Day 85 07:30，按 336 天历年精确积分）
+    // 7. 构建 10 历年外部供水天气序列（锚定第 85 天 07:30，按 336 天/历年精确积分）
     // -----------------------------------------------------------------------
     const double year_s = static_cast<double>(isl::HydroInput::year_days) * kSecPerDay;
     const double max_hydro_s = static_cast<double>(hydro.days().size()) * kSecPerDay;
     if (max_hydro_s + 1e-6 < year_s) {
-        r_error = "ZHY1 天气序列不足一个完整实岛历年";
+        r_error = "ZHY1 外部供水序列不足一个完整历年";
         return false;
     }
 
@@ -1134,7 +1082,7 @@ bool build_island_container_model(
             year_s);
     const double total_eff_m2 = hydro.area().effective_m2;
     if (!(total_eff_m2 > 0.0)) {
-        r_error = "ZHY1 全岛有效产流面积非正";
+        r_error = "ZHY1 全域有效产流面积非正";
         return false;
     }
 
@@ -1214,11 +1162,17 @@ bool build_island_container_model(
     }
 
     {
+        const int32_t open_min_total = static_cast<int32_t>(std::llround(model.opening_seconds / 60.0));
+        const int32_t open_hh = (open_min_total / 60) % 24;
+        const int32_t open_mm = open_min_total % 60;
         std::ostringstream note;
-        note << std::fixed << std::setprecision(1)
-             << "ZHY1 336天/年水历（锚定第" << model.opening_day << "天 07:30）；岛缘直排坡面 "
-             << model.rim_direct_area_km2 << " km² 不计入内陆容器水账";
-        model.weather_note = note.str();
+        note << "外部数据源 " << hydro.identity().node << "-" << hydro.identity().island
+             << " · " << model.calendar_year_days << " 天/历年（锚定第 " << model.opening_day << " 天 "
+             << std::setw(2) << std::setfill('0') << open_hh << ":"
+             << std::setw(2) << std::setfill('0') << open_mm << std::setfill(' ')
+             << "，未建容器外缘面积 " << std::fixed << std::setprecision(1) << rim_direct_area_km2
+             << " km² 不计入容器总账）";
+        model.data_note = note.str();
     }
 
     // -----------------------------------------------------------------------
@@ -1226,8 +1180,10 @@ bool build_island_container_model(
     // -----------------------------------------------------------------------
     if (!validate_graph(model.graph, r_error)) return false;
     if (!validate_weather(model.weather, r_error)) return false;
-    if (model.init_volumes_m3.size() != model.graph.containers.size()) {
-        r_error = "实岛初始水量数组长度与容器数不匹配";
+    if (model.init_volumes_m3.size() != model.graph.containers.size() ||
+            model.container_geom.size() != model.graph.containers.size() ||
+            model.door_geom.size() != model.graph.doors.size()) {
+        r_error = "初始水量或几何元数据数组长度与容器图不匹配";
         return false;
     }
 
