@@ -129,6 +129,10 @@ std::string serialize_state(const GraphDef &graph, const WorldState &state) {
     payload.u32(static_cast<uint32_t>(state.volumes_m3.size()));
     for (double v : state.volumes_m3) payload.f64(v);
     for (double ef : state.evap_factors) payload.f64(ef);
+    for (size_t i = 0; i < state.volumes_m3.size(); ++i) {
+        const double ps = (i < state.point_sources_m3s.size()) ? state.point_sources_m3s[i] : 0.0;
+        payload.f64(ps);
+    }
 
     payload.u32(static_cast<uint32_t>(state.doors.size()));
     for (const auto &d : state.doors) {
@@ -164,6 +168,8 @@ std::string serialize_state(const GraphDef &graph, const WorldState &state) {
     payload.f64(state.total_cliff_in_m3);
     payload.f64(state.total_waterfall_landed_m3);
     payload.f64(state.total_island_export_m3);
+    payload.f64(state.total_point_in_m3);
+    payload.f64(state.total_point_out_m3);
 
     payload.u32(static_cast<uint32_t>(state.events.size()));
     for (const auto &ev : state.events) {
@@ -241,6 +247,7 @@ bool try_deserialize_state(std::string_view bytes, const GraphDef &expected_grap
     }
     tmp.volumes_m3.resize(nv);
     tmp.evap_factors.resize(nv);
+    tmp.point_sources_m3s.resize(nv);
     for (uint32_t i = 0; i < nv; ++i) {
         if (!rd.f64(tmp.volumes_m3[i]) || !finite_nonneg(tmp.volumes_m3[i])) {
             r_error = "存档容器水量非法";
@@ -250,6 +257,13 @@ bool try_deserialize_state(std::string_view bytes, const GraphDef &expected_grap
     for (uint32_t i = 0; i < nv; ++i) {
         if (!rd.f64(tmp.evap_factors[i]) || !finite_nonneg(tmp.evap_factors[i])) {
             r_error = "存档容器蒸发系数非法";
+            return false;
+        }
+    }
+    for (uint32_t i = 0; i < nv; ++i) {
+        if (!rd.f64(tmp.point_sources_m3s[i]) || !std::isfinite(tmp.point_sources_m3s[i]) ||
+                std::abs(tmp.point_sources_m3s[i]) > 1.0e6) {
+            r_error = "存档容器持续源汇非法";
             return false;
         }
     }
@@ -330,15 +344,18 @@ bool try_deserialize_state(std::string_view bytes, const GraphDef &expected_grap
     if (!rd.f64(tmp.total_rain_in_m3) || !rd.f64(tmp.total_external_in_m3) ||
             !rd.f64(tmp.total_evap_out_m3) || !rd.f64(tmp.total_deep_seep_out_m3) ||
             !rd.f64(tmp.total_cliff_in_m3) || !rd.f64(tmp.total_waterfall_landed_m3) ||
-            !rd.f64(tmp.total_island_export_m3)) {
+            !rd.f64(tmp.total_island_export_m3) ||
+            !rd.f64(tmp.total_point_in_m3) || !rd.f64(tmp.total_point_out_m3)) {
         r_error = "存档账本字段截断";
         return false;
     }
     if (!std::isfinite(tmp.total_rain_in_m3) || !std::isfinite(tmp.total_external_in_m3) ||
             !std::isfinite(tmp.total_evap_out_m3) || !std::isfinite(tmp.total_deep_seep_out_m3) ||
             !std::isfinite(tmp.total_cliff_in_m3) || !std::isfinite(tmp.total_waterfall_landed_m3) ||
-            !std::isfinite(tmp.total_island_export_m3)) {
-        r_error = "存档账本字段包含 NaN/Inf";
+            !std::isfinite(tmp.total_island_export_m3) ||
+            !std::isfinite(tmp.total_point_in_m3) || tmp.total_point_in_m3 < -1e-9 ||
+            !std::isfinite(tmp.total_point_out_m3) || tmp.total_point_out_m3 < -1e-9) {
+        r_error = "存档账本字段包含 NaN/Inf 或非法负值";
         return false;
     }
 

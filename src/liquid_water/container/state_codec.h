@@ -8,7 +8,7 @@
 
 namespace zhouzhu::liquid_water::container {
 
-constexpr uint32_t kStateFormatVersion = 1;
+constexpr uint32_t kStateFormatVersion = 2;
 
 // 将规范状态序列化为带魔数、版本号、拓扑指纹与 CRC32 的定长小端字节流
 std::string serialize_state(const GraphDef &graph, const WorldState &state);

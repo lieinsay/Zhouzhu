@@ -36,7 +36,7 @@
       <div class="dropdown-menu is-hidden" id="newModeMenu">
         <button type="button" class="menu-item" data-new-mode="edit">
           <b>新建自由实验（可交互）</b>
-          <small>从初态开始自由推进、调门槛开度与天气</small>
+          <small>从初态开始自由推进、调门槛开度与外部通量</small>
         </button>
         <button type="button" class="menu-item" data-new-mode="compare">
           <b>新建并执行标准双轨对账</b>
@@ -84,21 +84,23 @@
       <canvas id="scene3d"></canvas>
       <canvas id="topo2d" class="is-hidden"></canvas>
 
-      <div class="hud-tl">
-        <div class="glass-bar" id="weatherBar">
-          <span class="weather-tag" id="weatherReadout">⛅ 外部供水 · 降雨 0.0 mm/h</span>
-          <button type="button" class="mini ghost" data-weather="storm_24h" id="btnWeatherStorm">强降雨</button>
-          <button type="button" class="mini ghost" data-weather="drought_30d" id="btnWeatherDrought">低雨高蒸</button>
-          <button type="button" class="mini soft-water" data-weather="natural" id="btnWeatherNatural">自然序列</button>
+      <div class="hud-top">
+        <div class="hud-tl">
+          <div class="glass-bar" id="fluxBar">
+            <span class="flux-tag" id="fluxReadout">面注入 0.0 mm/h · 面散失 0.0 mm/d</span>
+            <button type="button" class="mini ghost" data-flux="high_flux_24h" id="btnFluxHigh">高面注入脉冲</button>
+            <button type="button" class="mini ghost" data-flux="dry_loss_30d" id="btnFluxDry">零注入高散失</button>
+            <button type="button" class="mini soft-water" data-flux="source_series" id="btnFluxSource">恢复源曲线</button>
+          </div>
+
+          <div class="glass-bar component-bar is-hidden" id="componentBar"></div>
+
+          <div class="cam-pills" id="camBar"></div>
         </div>
 
-        <div class="glass-bar component-bar is-hidden" id="componentBar"></div>
-
-        <div class="cam-pills" id="camBar"></div>
-      </div>
-
-      <div class="hud-tr">
-        <div class="glass-bar" id="quickBoundaryBar"></div>
+        <div class="hud-tr">
+          <div class="glass-bar" id="quickBoundaryBar"></div>
+        </div>
       </div>
 
       <div class="hud-legend" id="legend3d">
@@ -238,7 +240,7 @@
               <span class="badge ok" id="cmpMassBadge">无凭空增减水</span>
             </div>
             <div class="mass-summary" id="cmpMassSummary">
-              点击上方对账按钮，系统将从 t = 0 按完全相同的天气序列与人工操作重跑持续展开基准轨与折叠快进轨。
+              点击上方对账按钮，系统将从 t = 0 按完全相同的外部通量序列与人工操作重跑持续展开基准轨与折叠快进轨。
             </div>
           </div>
         </section>

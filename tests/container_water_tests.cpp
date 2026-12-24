@@ -88,11 +88,14 @@ DiffReport compare_states(const GraphDef &g, const WorldState &a, const WorldSta
 }
 
 bool states_bit_exact(const WorldState &a, const WorldState &b) {
-    if (a.t_s != b.t_s || a.volumes_m3 != b.volumes_m3 || a.evap_factors != b.evap_factors) return false;
+    if (a.t_s != b.t_s || a.volumes_m3 != b.volumes_m3 || a.evap_factors != b.evap_factors ||
+            a.point_sources_m3s != b.point_sources_m3s) return false;
     if (a.threshold_active != b.threshold_active) return false;
     if (a.waterfall_inflight_m3 != b.waterfall_inflight_m3) return false;
     if (a.total_rain_in_m3 != b.total_rain_in_m3 || a.total_external_in_m3 != b.total_external_in_m3 ||
+            a.total_point_in_m3 != b.total_point_in_m3 ||
             a.total_evap_out_m3 != b.total_evap_out_m3 || a.total_deep_seep_out_m3 != b.total_deep_seep_out_m3 ||
+            a.total_point_out_m3 != b.total_point_out_m3 ||
             a.total_cliff_in_m3 != b.total_cliff_in_m3 || a.total_waterfall_landed_m3 != b.total_waterfall_landed_m3 ||
             a.total_island_export_m3 != b.total_island_export_m3) return false;
     if (a.doors.size() != b.doors.size() || a.events.size() != b.events.size()) return false;
@@ -1275,6 +1278,184 @@ void test_real_island_6068_1_integration() {
     CHECK(diff_save_cont.event_seq_match, "ZZCW 5 年存读续算事件序列不一致: " + diff_save_cont.first_event_mismatch);
 }
 
+void test_continuous_point_source_sink() {
+    std::cout << "[Test 8] Continuous Point Source/Sink (+Q wake, -Q drain clamp, dry pass-through, ZZCW v2)\n";
+    std::string err;
+
+    // 8A. 边界校验：拒绝 NaN / 超限值 / 越界容器索引
+    {
+        GraphDef g;
+        g.containers.push_back({"C0", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
+        std::string v_err;
+        CHECK(!validate_single_action(g, {0.0, ActionKind::SetPointSource, 0, -1, std::numeric_limits<double>::quiet_NaN(), 0.0, "nan"}, v_err));
+        CHECK(!validate_single_action(g, {0.0, ActionKind::SetPointSource, 0, -1, 1.5e6, 0.0, "huge_pos"}, v_err));
+        CHECK(!validate_single_action(g, {0.0, ActionKind::SetPointSource, 0, -1, -1.5e6, 0.0, "huge_neg"}, v_err));
+        CHECK(!validate_single_action(g, {0.0, ActionKind::SetPointSource, 1, -1, 1.0, 0.0, "oob"}, v_err));
+        CHECK(validate_single_action(g, {0.0, ActionKind::SetPointSource, 0, -1, -50.0, 0.0, "ok_neg"}, v_err), v_err);
+    }
+
+    // 8B. 正向持续源 +Q 唤醒休眠干容器并向下游溢流，折叠 vs 1s 展开等价
+    {
+        GraphDef g;
+        g.containers.push_back({"A", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false,
+                {{"A_wet", 0, 0.0, true, true}}});
+        g.containers.push_back({"B", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false,
+                {{"B_wet", 0, 0.0, true, true}}});
+        g.doors.push_back({"A->B", 0, 1, 11.0, 2.0, false, false, 0.0});
+        std::vector<WeatherSegment> weather = {{0.0, 3600.0, 0.0, {0.0}}};
+        std::vector<ActionDef> actions = {{10.0, ActionKind::SetPointSource, 0, -1, 2.0, 0.0, "source_on"}};
+
+        auto wf = ContainerWorld::try_create(g, weather, actions, err);
+        auto wu = ContainerWorld::try_create(g, weather, actions, err);
+        CHECK(wf && wu, err);
+
+        WorldState sf, su;
+        CHECK(wf->make_initial_state({0.0, 0.0}, sf, err), err);
+        CHECK(wu->make_initial_state({0.0, 0.0}, su, err), err);
+
+        AdvanceOptions of; of.folded = true;
+        AdvanceOptions ou; ou.folded = false; ou.unfolded_dt_s = 1.0;
+
+        const double T = 300.0;
+        CHECK(wf->advance_to(sf, T, of, err), err);
+        CHECK(wu->advance_to(su, T, ou, err), err);
+
+        const auto diff = compare_states(g, su, sf);
+        const double expected_in = 2.0 * (T - 10.0);
+        const double res = compute_mass_residual(sf, 0.0);
+        CHECK(std::abs(sf.total_point_in_m3 - expected_in) < 1e-6, "正向持续源累计注入量应严格等于 Q*dt");
+        CHECK(sf.volumes_m3[0] > 100.0 && sf.volumes_m3[1] > 100.0, "正向持续源应唤醒 A 并溢流至 B");
+        CHECK(diff.max_vol_rel < 1e-7, "8B 展开 vs 折叠相对偏差应 < 1e-7");
+        CHECK(diff.event_seq_match, "8B 事件序列应一致: " + diff.first_event_mismatch);
+        CHECK(std::abs(res) < 1e-9, "8B 质量守恒残差应 < 1e-9");
+    }
+
+    // 8C. 负向持续汇 -Q 将有水容器精确排空至 0.0（不出现负水量，不误记蒸发）
+    {
+        GraphDef g;
+        g.containers.push_back({"Tank", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false,
+                {{"Tank_empty", 0, 0.0, true, true}}});
+        std::vector<WeatherSegment> weather = {{0.0, 3600.0, 0.0, {0.0}}};
+        std::vector<ActionDef> actions = {{0.0, ActionKind::SetPointSource, 0, -1, -10.0, 0.0, "pump_out"}};
+
+        auto wf = ContainerWorld::try_create(g, weather, actions, err);
+        auto wu = ContainerWorld::try_create(g, weather, actions, err);
+        CHECK(wf && wu, err);
+
+        WorldState sf, su;
+        CHECK(wf->make_initial_state({500.0}, sf, err), err);
+        CHECK(wu->make_initial_state({500.0}, su, err), err);
+
+        AdvanceOptions of; of.folded = true;
+        AdvanceOptions ou; ou.folded = false; ou.unfolded_dt_s = 1.0;
+
+        CHECK(wf->advance_to(sf, 50.0, of, err), err);
+        CHECK(sf.volumes_m3[0] == 0.0, "t=50s 应精确排空至 0.0 m3");
+        CHECK(std::abs(sf.total_point_out_m3 - 500.0) < 1e-6, "t=50s 定点抽取应为 500 m3");
+
+        CHECK(wf->advance_to(sf, 100.0, of, err), err);
+        CHECK(wu->advance_to(su, 100.0, ou, err), err);
+        CHECK(sf.volumes_m3[0] == 0.0 && su.volumes_m3[0] == 0.0, "排空后继续负向抽取须钳位在 0.0");
+        CHECK(std::abs(sf.total_point_out_m3 - 500.0) < 1e-6, "空槽继续抽取不得虚增总账");
+        CHECK(sf.total_evap_out_m3 == 0.0 && su.total_evap_out_m3 == 0.0, "负向抽取钳位不得误计为蒸发");
+        CHECK(std::abs(compute_mass_residual(sf, 500.0)) < 1e-9, "8C 质量守恒残差应 < 1e-9");
+    }
+
+    // 8D. 干槽负源汇直通钳位：常量面注入(2 m3/s) + 上游递增门流(0 -> >3 m3/s) 进入带 -5 m3/s 汇的干槽 B，
+    //     检验入流<=5时 B 保持 0 且实际抽取=入流，入流>5后 B 平滑唤醒蓄水；同时核验 1T==4T 与展开 vs 折叠
+    {
+        GraphDef g;
+        g.containers.push_back({"Up", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
+        g.containers.push_back({"DrySink", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 200.0, 0.0, 0.0, -1, 0, false,
+                {{"DrySink_wet", 0, 0.0, true, true}}});
+        // 隔离单容器组件以测试多线程逐比特一致
+        g.containers.push_back({"IsoDry", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 200.0, 0.0, 0.0, -1, 0, false, {}});
+        g.doors.push_back({"Up->DrySink", 0, 1, 10.0, 2.0, false, false, 0.0});
+        // rain = 0.01 m/s * 200 m2 = 2.0 m3/s
+        std::vector<WeatherSegment> weather = {{0.0, 1000.0, 0.0, {0.01}}};
+        std::vector<ActionDef> actions = {
+            {0.0, ActionKind::SetPointSource, 0, -1, 4.0, 0.0, "up_in"},
+            {0.0, ActionKind::SetPointSource, 1, -1, -5.0, 0.0, "sink_extract"},
+            {0.0, ActionKind::SetPointSource, 2, -1, -5.0, 0.0, "iso_extract"},
+        };
+
+        auto wf1 = ContainerWorld::try_create(g, weather, actions, err);
+        auto wf4 = ContainerWorld::try_create(g, weather, actions, err);
+        auto wu = ContainerWorld::try_create(g, weather, actions, err);
+        CHECK(wf1 && wf4 && wu, err);
+
+        WorldState sf1, sf4, sf_mid, su;
+        CHECK(wf1->make_initial_state({0.0, 0.0, 0.0}, sf1, err), err);
+        CHECK(wf4->make_initial_state({0.0, 0.0, 0.0}, sf4, err), err);
+        CHECK(wf1->make_initial_state({0.0, 0.0, 0.0}, sf_mid, err), err);
+        CHECK(wu->make_initial_state({0.0, 0.0, 0.0}, su, err), err);
+
+        AdvanceOptions of1; of1.folded = true; of1.num_threads = 1;
+        AdvanceOptions of4; of4.folded = true; of4.num_threads = 4;
+        AdvanceOptions ou; ou.folded = false; ou.unfolded_dt_s = 1.0; ou.num_threads = 1;
+
+        // 先推进 20s：上游 q_in = 4 * (1 - exp(-0.02*20)) ≈ 1.32 m3/s < 3.0 m3/s，DrySink 应仍保持 0.0
+        CHECK(wf1->advance_to(sf_mid, 20.0, of1, err), err);
+        CHECK(sf_mid.volumes_m3[1] == 0.0, "入流<=5时干槽 DrySink 应保持 0.0");
+        CHECK(sf_mid.volumes_m3[2] == 0.0, "纯常量面注入 2.0 < 5.0 的孤立干槽 IsoDry 应保持 0.0");
+        CHECK(std::abs(compute_mass_residual(sf_mid, 0.0)) < 1e-9, "8D t=20s 质量守恒残差应 < 1e-9");
+
+        // 推进至 250s：上游 q_in -> ~4.0 m3/s，总入流 6.0 > 5.0，DrySink 应在 t≈69.3s 跨越唤醒蓄水
+        CHECK(wf1->advance_to(sf1, 250.0, of1, err), err);
+        CHECK(wf4->advance_to(sf4, 250.0, of4, err), err);
+        CHECK(wu->advance_to(su, 250.0, ou, err), err);
+
+        CHECK(states_bit_exact(sf1, sf4), "8D 单线程与 4 线程必须逐比特一致");
+        CHECK(sf1.volumes_m3[1] > 100.0, "总入流越过抽取上限后 DrySink 应唤醒蓄水");
+        CHECK(sf1.volumes_m3[2] == 0.0, "IsoDry 全程入流 2.0 < 5.0 应始终为 0.0");
+        const auto diff = compare_states(g, su, sf1);
+        const double res = compute_mass_residual(sf1, 0.0);
+        std::cout << "  DryPassThrough: V_up=" << sf1.volumes_m3[0]
+                  << " | V_sink=" << sf1.volumes_m3[1]
+                  << " | V_iso=" << sf1.volumes_m3[2]
+                  << " | point_in=" << sf1.total_point_in_m3
+                  << " | point_out=" << sf1.total_point_out_m3
+                  << " | max_rel=" << std::scientific << diff.max_vol_rel
+                  << " | MassRes=" << res << " m3\n" << std::fixed;
+        CHECK(diff.max_vol_rel < 1e-5, "8D 展开 vs 折叠相对偏差应 < 1e-5");
+        CHECK(diff.event_seq_match, "8D 事件序列应一致: " + diff.first_event_mismatch);
+        CHECK(std::abs(res) < 1e-9, "8D 质量守恒残差应 < 1e-9");
+        CHECK(wf1->point_source_m3s(sf1, 1) == -5.0, "point_source_m3s 查询应返回 -5.0");
+    }
+
+    // 8E. ZZCW v2 存读续算一致性（含运行中 SetPointSource 状态）
+    {
+        GraphDef g;
+        g.containers.push_back({"Pool", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false,
+                {{"Pool_wet", 0, 0.0, true, true}}});
+        std::vector<WeatherSegment> weather = {{0.0, 1000.0, 0.0, {0.0}}};
+        auto w_cont = ContainerWorld::try_create(g, weather, {}, err);
+        WorldState st_cont;
+        CHECK(w_cont->make_initial_state({0.0}, st_cont, err), err);
+        AdvanceOptions of; of.folded = true;
+
+        CHECK(w_cont->apply_action_now(st_cont, {0.0, ActionKind::SetPointSource, 0, -1, 3.0, 0.0, "start_in"}, err), err);
+        CHECK(w_cont->advance_to(st_cont, 100.0, of, err), err);
+        const std::string saved = w_cont->save_state(st_cont);
+
+        // 连续跑至 200s
+        CHECK(w_cont->advance_to(st_cont, 200.0, of, err), err);
+
+        // 从存档恢复至新 world 并跑至 200s（注意动作游标已过 start_in，源汇值由 ZZCW v2 完整恢复）
+        auto w_rest = ContainerWorld::try_create(g, weather, {}, err);
+        WorldState st_rest;
+        CHECK(w_rest->load_state(saved, st_rest, err), err);
+        CHECK(w_rest->point_source_m3s(st_rest, 0) == 3.0, "ZZCW v2 恢复后应完整保留 point_sources_m3s");
+        CHECK(w_rest->advance_to(st_rest, 200.0, of, err), err);
+
+        const auto diff = compare_states(g, st_cont, st_rest);
+        CHECK(diff.max_vol_rel < 1e-12, "8E ZZCW v2 续算偏差应 < 1e-12");
+        CHECK(diff.event_seq_match, "8E ZZCW v2 续算事件应一致");
+        CHECK(std::abs(st_rest.total_point_in_m3 - 600.0) < 1e-9, "8E total_point_in_m3 应严格等于 600.0");
+    }
+    std::cout << "  PASS\n\n";
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -1294,6 +1475,7 @@ int main(int argc, char **argv) {
     test_chained_sky_islands_and_large_chain();
     test_queries_and_live_interventions();
     test_real_island_6068_1_integration();
+    test_continuous_point_source_sink();
 
     if (g_failures > 0) {
         std::cerr << "FAILED: " << g_failures << " check(s) failed.\n";

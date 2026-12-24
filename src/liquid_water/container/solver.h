@@ -63,6 +63,7 @@ public:
     size_t component_count() const;
     int32_t component_of_container(int32_t container_idx) const;
     double head_m(const WorldState &state, int32_t container_idx) const;
+    double point_source_m3s(const WorldState &state, int32_t container_idx) const;
     double door_flow_rate_m3s(const WorldState &state, int32_t door_idx) const;
     WeatherSample query_weather_at(double t_s) const;
     double container_capacity_hint_m3(int32_t container_idx) const;

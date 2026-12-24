@@ -101,19 +101,28 @@ struct ComponentState {
     double t_s = 0.0;
     std::vector<double> V;
     std::vector<double> evap_factor;
+    std::vector<double> point_sources;
     std::vector<DoorState> doors;
     std::vector<uint8_t> threshold_active;
     std::vector<std::vector<WaterfallSlice>> wf_queues;
     std::vector<double> wf_inflight;
 
     double rain_in = 0.0;
+    double point_in = 0.0;
     double evap_out = 0.0;
     double deep_seep_out = 0.0;
+    double point_out = 0.0;
     double cliff_in = 0.0;
     double wf_landed = 0.0;
     double direct_export = 0.0;
 
     std::vector<TaggedEvent> events;
+};
+
+struct ExtractBound {
+    double margin = 0.0;
+    double sink_demand = 0.0;
+    std::vector<std::pair<int, double>> coeffs; // (active_pos, dq_in/dx_pos)
 };
 
 struct LinearRegime {
@@ -123,6 +132,8 @@ struct LinearRegime {
     int acc_evap = 0;
     int acc_dseep = 0;
     int acc_export = 0;
+    int acc_point_in = 0;
+    int acc_point_out = 0;
     int acc_wf_base = 0;
     int num_wf = 0;
     int total_dim = 0;
@@ -130,6 +141,7 @@ struct LinearRegime {
 
     std::vector<int32_t> active_ids;
     std::vector<int32_t> id_to_pos;
+    std::vector<ExtractBound> extract_bounds;
     DenseMatrix A;
     SparseMatrix As;
     std::vector<double> b;
@@ -153,6 +165,9 @@ struct ComponentWorkspace {
     std::vector<double> H;
     std::vector<int> dmode;
     std::vector<uint8_t> clamped_zero;
+    std::vector<uint8_t> clamped_extract;
+    std::vector<double> clamped_gross_inflow;
+    std::vector<int32_t> extract_bound_idx;
     std::vector<double> wf_x1, wf_d1, wf_d2, wf_d3;
     std::vector<double> wf_x0_local, wf_d0_local, wf_head_delta;
     LinearRegime reg;
@@ -176,6 +191,9 @@ struct ComponentWorkspace {
             props.resize(n_local);
             H.resize(n_local);
             clamped_zero.resize(n_local);
+            clamped_extract.resize(n_local);
+            clamped_gross_inflow.resize(n_local);
+            extract_bound_idx.resize(n_local);
         }
     }
 };
@@ -320,8 +338,14 @@ public:
         auto &H = ws.H;
         auto &dmode = ws.dmode;
         auto &clamped_zero = ws.clamped_zero;
+        auto &clamped_extract = ws.clamped_extract;
+        auto &clamped_gross_inflow = ws.clamped_gross_inflow;
+        auto &extract_bound_idx = ws.extract_bound_idx;
         std::fill(k_idx.begin(), k_idx.begin() + N, 0);
         std::fill(dmode.begin(), dmode.begin() + E, 0);
+        std::fill(clamped_extract.begin(), clamped_extract.begin() + N, 0);
+        std::fill(clamped_gross_inflow.begin(), clamped_gross_inflow.begin() + N, 0.0);
+        std::fill(extract_bound_idx.begin(), extract_bound_idx.begin() + N, -1);
 
         for (int i = 0; i < N; ++i) {
             const double hint = dv_hint ? dv_hint[i] : 0.0;
@@ -348,7 +372,7 @@ public:
             else if (b_ab) dmode[static_cast<size_t>(e)] = 2;
         }
 
-        // 零水量干容器固定点判定：收敛到无变化（支持任意长串联干水渠）
+        // 零水量干容器固定点判定：收敛到无变化（支持任意长串联干水渠及带负源汇抽取的干槽直通）
         for (int i = 0; i < N; ++i) {
             clamped_zero[static_cast<size_t>(i)] = (st.V[static_cast<size_t>(i)] <= 1e-12) ? 1 : 0;
         }
@@ -358,7 +382,11 @@ public:
             for (int i = 0; i < N; ++i) {
                 if (st.V[static_cast<size_t>(i)] > 1e-12) continue;
                 const auto &cd = def.containers[static_cast<size_t>(i)];
-                double inflow = (w ? rain_rate_for_zone(*w, cd.rain_zone) : 0.0) * cd.rain_area_m2;
+                const double ps = st.point_sources[static_cast<size_t>(i)];
+                double gross_inflow = (w ? rain_rate_for_zone(*w, cd.rain_zone) : 0.0) * cd.rain_area_m2;
+                if (ps > 0.0) gross_inflow += ps;
+                double d_inflow_dt_hint = 0.0;
+                bool wake_from_active_seep = false;
                 for (int e = 0; e < E; ++e) {
                     const int mode = dmode[static_cast<size_t>(e)];
                     if (mode == 0) continue;
@@ -367,19 +395,37 @@ public:
                     if (dd.b == i && (mode == 1 || mode == 3) && !clamped_zero[static_cast<size_t>(dd.a)]) {
                         const double q = (mode == 1) ? ds.conductance * (H[static_cast<size_t>(dd.a)] - ds.sill_m)
                                                      : ds.conductance * (H[static_cast<size_t>(dd.a)] - H[static_cast<size_t>(dd.b)]);
-                        if (q > 0.0) inflow += q;
+                        if (q > 0.0) {
+                            gross_inflow += q;
+                            if (dv_hint) {
+                                d_inflow_dt_hint += ds.conductance * props[static_cast<size_t>(dd.a)].dh_dv * dv_hint[dd.a];
+                            }
+                        }
                     }
                     if (dd.a == i && (mode == 2 || mode == 3) && dd.b >= 0 && !clamped_zero[static_cast<size_t>(dd.b)]) {
                         const double q = (mode == 2) ? ds.conductance * (H[static_cast<size_t>(dd.b)] - ds.sill_m)
                                                      : ds.conductance * (H[static_cast<size_t>(dd.b)] - H[static_cast<size_t>(dd.a)]);
-                        if (q > 0.0) inflow += q;
+                        if (q > 0.0) {
+                            gross_inflow += q;
+                            if (dv_hint) {
+                                d_inflow_dt_hint += ds.conductance * props[static_cast<size_t>(dd.b)].dh_dv * dv_hint[dd.b];
+                            }
+                        }
                     }
                 }
                 for (int j = 0; j < N; ++j) {
                     const auto &src = def.containers[static_cast<size_t>(j)];
-                    if (src.seep_target == i && !clamped_zero[static_cast<size_t>(j)] && st.V[static_cast<size_t>(j)] > 1e-12) {
+                    if (src.seep_target == i && !clamped_zero[static_cast<size_t>(j)] && src.seep_rate_ms > 0.0) {
                         const auto &pj = props[static_cast<size_t>(j)];
-                        inflow += src.seep_rate_ms * (pj.s0 + pj.ds_dv * st.V[static_cast<size_t>(j)]);
+                        if (st.V[static_cast<size_t>(j)] > 1e-12) {
+                            gross_inflow += src.seep_rate_ms * (pj.s0 + pj.ds_dv * st.V[static_cast<size_t>(j)]);
+                            if (dv_hint) {
+                                d_inflow_dt_hint += src.seep_rate_ms * pj.ds_dv * dv_hint[j];
+                            }
+                        } else if (pj.ds_dv > 0.0 || pj.s0 > 0.0) {
+                            // 上游容器 j 本步刚从 0 唤醒，只要本步抬升即会向 i 下渗，保留 i 在求解矩阵避免首步丢账
+                            wake_from_active_seep = true;
+                        }
                     }
                 }
                 for (int p = 0; p < P; ++p) {
@@ -391,12 +437,27 @@ public:
                     if (!clamped_zero[static_cast<size_t>(dd.a)]) {
                         const double q = st.doors[static_cast<size_t>(e)].conductance * pl.lift_ratio *
                                 (H[static_cast<size_t>(dd.a)] - st.doors[static_cast<size_t>(e)].sill_m);
-                        if (q > 0.0) inflow += q;
+                        if (q > 0.0) {
+                            gross_inflow += q;
+                            if (dv_hint) {
+                                d_inflow_dt_hint += st.doors[static_cast<size_t>(e)].conductance * pl.lift_ratio *
+                                        props[static_cast<size_t>(dd.a)].dh_dv * dv_hint[dd.a];
+                            }
+                        }
                     }
                 }
-                const uint8_t should_clamp = (inflow <= 1e-15) ? 1 : 0;
-                if (clamped_zero[static_cast<size_t>(i)] != should_clamp) {
+                const double sink_demand = (ps < 0.0) ? -ps : 0.0;
+                const double net_inflow = gross_inflow - sink_demand;
+                const bool crossing_up = (sink_demand > 0.0) &&
+                        (std::abs(net_inflow) <= 1e-12 * std::max(1.0, sink_demand)) &&
+                        (d_inflow_dt_hint > 1e-12);
+                const uint8_t should_clamp = (!wake_from_active_seep && net_inflow <= 1e-15 && !crossing_up) ? 1 : 0;
+                const uint8_t should_extract = (should_clamp && gross_inflow > 1e-15 && sink_demand > 0.0) ? 1 : 0;
+                clamped_gross_inflow[static_cast<size_t>(i)] = gross_inflow;
+                if (clamped_zero[static_cast<size_t>(i)] != should_clamp ||
+                        clamped_extract[static_cast<size_t>(i)] != should_extract) {
                     clamped_zero[static_cast<size_t>(i)] = should_clamp;
+                    clamped_extract[static_cast<size_t>(i)] = should_extract;
                     changed = true;
                 }
             }
@@ -404,6 +465,7 @@ public:
 
         reg.N = N;
         reg.active_ids.clear();
+        reg.extract_bounds.clear();
         if (reg.id_to_pos.size() < static_cast<size_t>(N)) reg.id_to_pos.resize(static_cast<size_t>(N));
         std::fill(reg.id_to_pos.begin(), reg.id_to_pos.begin() + N, -1);
         for (int i = 0; i < N; ++i) {
@@ -417,13 +479,46 @@ public:
         reg.acc_evap = reg.M + 1;
         reg.acc_dseep = reg.M + 2;
         reg.acc_export = reg.M + 3;
-        reg.acc_wf_base = reg.M + 4;
+        reg.acc_point_in = reg.M + 4;
+        reg.acc_point_out = reg.M + 5;
+        reg.acc_wf_base = reg.M + 6;
         reg.num_wf = def.num_wf_doors;
-        reg.total_dim = reg.M + 4 + reg.num_wf;
+        reg.total_dim = reg.M + 6 + reg.num_wf;
         reg.A.reset(reg.total_dim);
         reg.b.assign(static_cast<size_t>(reg.total_dim), 0.0);
         reg.v_lo.assign(static_cast<size_t>(reg.M), -1e30);
         reg.v_hi.assign(static_cast<size_t>(reg.M), 1e30);
+
+        auto add_extract_coeff = [&](int target_i, int active_pos, double coeff) {
+            if (active_pos < 0 || coeff == 0.0) return;
+            int32_t &bidx = extract_bound_idx[static_cast<size_t>(target_i)];
+            if (bidx < 0) {
+                bidx = static_cast<int32_t>(reg.extract_bounds.size());
+                ExtractBound eb;
+                eb.sink_demand = -st.point_sources[static_cast<size_t>(target_i)];
+                eb.margin = std::max(0.0, eb.sink_demand - clamped_gross_inflow[static_cast<size_t>(target_i)]);
+                reg.extract_bounds.push_back(std::move(eb));
+            }
+            auto &coeffs = reg.extract_bounds[static_cast<size_t>(bidx)].coeffs;
+            for (auto &kv : coeffs) {
+                if (kv.first == active_pos) {
+                    kv.second += coeff;
+                    return;
+                }
+            }
+            coeffs.emplace_back(active_pos, coeff);
+        };
+
+        // 对处于干槽负源汇直通模式的容器，将其降雨等常量入流直接记入 acc_rain 与 acc_point_out
+        for (int i = 0; i < N; ++i) {
+            if (!clamped_extract[static_cast<size_t>(i)]) continue;
+            const auto &cd = def.containers[static_cast<size_t>(i)];
+            const double r_in = (w ? rain_rate_for_zone(*w, cd.rain_zone) : 0.0) * cd.rain_area_m2;
+            if (r_in > 0.0) {
+                reg.b[static_cast<size_t>(reg.acc_rain)] += r_in;
+                reg.b[static_cast<size_t>(reg.acc_point_out)] += r_in;
+            }
+        }
 
         for (int pos = 0; pos < reg.M; ++pos) {
             const int i = reg.active_ids[static_cast<size_t>(pos)];
@@ -438,6 +533,15 @@ public:
             reg.b[static_cast<size_t>(pos)] += r_in;
             reg.b[static_cast<size_t>(reg.acc_rain)] += r_in;
 
+            const double ps = st.point_sources[static_cast<size_t>(i)];
+            if (ps > 0.0) {
+                reg.b[static_cast<size_t>(pos)] += ps;
+                reg.b[static_cast<size_t>(reg.acc_point_in)] += ps;
+            } else if (ps < 0.0) {
+                reg.b[static_cast<size_t>(pos)] += ps;
+                reg.b[static_cast<size_t>(reg.acc_point_out)] += -ps;
+            }
+
             const double ef = evap_rate * st.evap_factor[static_cast<size_t>(i)];
             if (ef > 0.0) {
                 reg.A(pos, pos) -= ef * p.da_dv;
@@ -451,10 +555,16 @@ public:
                 reg.A(pos, pos) -= sr * p.ds_dv;
                 reg.b[static_cast<size_t>(pos)] -= sr * p.s0;
                 if (cd.seep_target >= 0) {
-                    const int tpos = reg.id_to_pos[static_cast<size_t>(cd.seep_target)];
-                    if (tpos >= 0) {
-                        reg.A(tpos, pos) += sr * p.ds_dv;
-                        reg.b[static_cast<size_t>(tpos)] += sr * p.s0;
+                    if (clamped_extract[static_cast<size_t>(cd.seep_target)]) {
+                        reg.A(reg.acc_point_out, pos) += sr * p.ds_dv;
+                        reg.b[static_cast<size_t>(reg.acc_point_out)] += sr * p.s0;
+                        add_extract_coeff(cd.seep_target, pos, sr * p.ds_dv);
+                    } else {
+                        const int tpos = reg.id_to_pos[static_cast<size_t>(cd.seep_target)];
+                        if (tpos >= 0) {
+                            reg.A(tpos, pos) += sr * p.ds_dv;
+                            reg.b[static_cast<size_t>(tpos)] += sr * p.s0;
+                        }
                     }
                 } else {
                     reg.A(reg.acc_dseep, pos) += sr * p.ds_dv;
@@ -523,6 +633,10 @@ public:
                     const int acc_wf = reg.acc_wf_base + wf_slot;
                     reg.A(acc_wf, pa) += c_va;
                     reg.b[static_cast<size_t>(acc_wf)] += c_const;
+                } else if (dd.b >= 0 && clamped_extract[static_cast<size_t>(dd.b)]) {
+                    reg.A(reg.acc_point_out, pa) += c_va;
+                    reg.b[static_cast<size_t>(reg.acc_point_out)] += c_const;
+                    add_extract_coeff(dd.b, pa, c_va);
                 } else if (pb >= 0) {
                     reg.A(pb, pa) += c_va;
                     reg.b[static_cast<size_t>(pb)] += c_const;
@@ -537,7 +651,11 @@ public:
                 const double c_vb = K * pb_p.dh_dv;
                 reg.A(pb, pb) -= c_vb;
                 reg.b[static_cast<size_t>(pb)] -= c_const;
-                if (pa >= 0) {
+                if (clamped_extract[static_cast<size_t>(dd.a)]) {
+                    reg.A(reg.acc_point_out, pb) += c_vb;
+                    reg.b[static_cast<size_t>(reg.acc_point_out)] += c_const;
+                    add_extract_coeff(dd.a, pb, c_vb);
+                } else if (pa >= 0) {
                     reg.A(pa, pb) += c_vb;
                     reg.b[static_cast<size_t>(pa)] += c_const;
                 }
@@ -568,7 +686,8 @@ public:
             const int pa = reg.id_to_pos[static_cast<size_t>(dd.a)];
             const int psrc = reg.id_to_pos[static_cast<size_t>(pl.pump_src)];
             const int pdst = reg.id_to_pos[static_cast<size_t>(pl.pump_dst)];
-            if (pa < 0 || psrc < 0 || pdst < 0 || clamped_zero[static_cast<size_t>(dd.a)]) continue;
+            const bool dst_extract = clamped_extract[static_cast<size_t>(pl.pump_dst)] != 0;
+            if (pa < 0 || psrc < 0 || (!dst_extract && pdst < 0) || clamped_zero[static_cast<size_t>(dd.a)]) continue;
             const bool src_fed_by_drive = (pl.pump_src == dd.b);
             if (!src_fed_by_drive && clamped_zero[static_cast<size_t>(pl.pump_src)]) continue;
             pump_mask ^= (1ULL << (p % 63)) + static_cast<uint64_t>(p) * 1315423911ULL;
@@ -576,8 +695,14 @@ public:
             const double kp = ds.conductance * pl.lift_ratio;
             const double c_const = kp * (pa_p.h0 - ds.sill_m);
             const double c_va = kp * pa_p.dh_dv;
-            reg.A(pdst, pa) += c_va;
-            reg.b[static_cast<size_t>(pdst)] += c_const;
+            if (dst_extract) {
+                reg.A(reg.acc_point_out, pa) += c_va;
+                reg.b[static_cast<size_t>(reg.acc_point_out)] += c_const;
+                add_extract_coeff(pl.pump_dst, pa, c_va);
+            } else {
+                reg.A(pdst, pa) += c_va;
+                reg.b[static_cast<size_t>(pdst)] += c_const;
+            }
             reg.A(psrc, pa) -= c_va;
             reg.b[static_cast<size_t>(psrc)] -= c_const;
         }
@@ -599,6 +724,11 @@ public:
         uint64_t ev_bits = 0;
         std::memcpy(&ev_bits, &evap_rate, sizeof(ev_bits));
         mix(ev_bits);
+        for (int i = 0; i < N; ++i) {
+            const uint64_t st_bits = clamped_extract[static_cast<size_t>(i)] ? 2ULL
+                    : (clamped_zero[static_cast<size_t>(i)] ? 1ULL : 0ULL);
+            mix((static_cast<uint64_t>(i) << 2) | st_bits);
+        }
         for (int pos = 0; pos < reg.M; ++pos) {
             const int i = reg.active_ids[static_cast<size_t>(pos)];
             mix((static_cast<uint64_t>(i) << 16) ^ (static_cast<uint64_t>(k_idx[static_cast<size_t>(i)]) << 1) ^
@@ -621,11 +751,20 @@ public:
         const double t1 = t0 + dt;
         double evap_fix = 0.0;
         double dseep_fix = 0.0;
+        double point_out_fix = 0.0;
         for (int pos = 0; pos < reg.M; ++pos) {
             const int i = reg.active_ids[static_cast<size_t>(pos)];
             st.V[static_cast<size_t>(i)] += delta[pos];
             if (st.V[static_cast<size_t>(i)] < 0.0) {
-                evap_fix += st.V[static_cast<size_t>(i)];
+                double deficit = -st.V[static_cast<size_t>(i)];
+                if (st.point_sources[static_cast<size_t>(i)] < 0.0) {
+                    const double pt_adj = std::min(deficit, (-st.point_sources[static_cast<size_t>(i)]) * dt);
+                    point_out_fix -= pt_adj;
+                    deficit -= pt_adj;
+                }
+                if (deficit > 0.0) {
+                    evap_fix -= deficit;
+                }
                 st.V[static_cast<size_t>(i)] = 0.0;
             } else if (delta[pos] < 0.0 && st.V[static_cast<size_t>(i)] > 0.0 && st.V[static_cast<size_t>(i)] <= 1e-12) {
                 // 排空跌入 1e-12 休眠阈值时守恒归零，防止亚纳升残值被休眠钳制冻结在非零浮点尾数
@@ -633,6 +772,8 @@ public:
                 const auto &cd = def.containers[static_cast<size_t>(i)];
                 if (cd.seep_rate_ms > 0.0 && cd.seep_target >= 0) {
                     st.V[static_cast<size_t>(cd.seep_target)] += rem;
+                } else if (st.point_sources[static_cast<size_t>(i)] < 0.0) {
+                    point_out_fix += rem;
                 } else if (cd.seep_rate_ms > 0.0) {
                     dseep_fix += rem;
                 } else {
@@ -642,8 +783,10 @@ public:
             }
         }
         st.rain_in += delta[reg.acc_rain];
+        st.point_in += delta[reg.acc_point_in];
         st.evap_out += delta[reg.acc_evap] + evap_fix;
         st.deep_seep_out += delta[reg.acc_dseep] + dseep_fix;
+        st.point_out += delta[reg.acc_point_out] + point_out_fix;
         st.direct_export += delta[reg.acc_export];
         st.t_s = t1;
 
@@ -806,6 +949,10 @@ public:
                         idle = false;
                         break;
                     }
+                    if (st.point_sources[i] > 1e-15) {
+                        idle = false;
+                        break;
+                    }
                 }
                 if (idle) {
                     for (double wf : st.wf_inflight) {
@@ -849,6 +996,19 @@ public:
                 if ((ws.x0[static_cast<size_t>(pos)] >= reg.v_hi[static_cast<size_t>(pos)] - tol_k && ws.d0[static_cast<size_t>(pos)] > 1e-12) ||
                         (ws.x0[static_cast<size_t>(pos)] <= reg.v_lo[static_cast<size_t>(pos)] + tol_k && ws.d0[static_cast<size_t>(pos)] < -1e-12)) {
                     need_hint = true;
+                }
+            }
+            if (!need_hint && !reg.extract_bounds.empty()) {
+                for (const auto &eb : reg.extract_bounds) {
+                    const double eps_m = 1e-11 * std::max(1.0, eb.sink_demand);
+                    if (eb.margin <= eps_m) {
+                        double din = 0.0;
+                        for (const auto &kv : eb.coeffs) din += kv.second * ws.d0[static_cast<size_t>(kv.first)];
+                        if (din > 1e-12) {
+                            need_hint = true;
+                            break;
+                        }
+                    }
                 }
             }
             if (need_hint) {
@@ -896,6 +1056,9 @@ public:
                     if (wf > 0.0) { any_inflight = true; break; }
                 }
                 if (!any_inflight) {
+                    const double dt_jump = hard_limit - st.t_s;
+                    st.rain_in += reg.b[static_cast<size_t>(reg.acc_rain)] * dt_jump;
+                    st.point_out += reg.b[static_cast<size_t>(reg.acc_point_out)] * dt_jump;
                     st.t_s = hard_limit;
                     ++stats.linear_steps;
                     continue;
@@ -941,6 +1104,20 @@ public:
                             return false;
                         }
                     }
+                    for (const auto &eb : reg.extract_bounds) {
+                        double max_dq = 0.0;
+                        for (const auto &kv : eb.coeffs) {
+                            const double *row = f_mat.d.data() + static_cast<size_t>(kv.first) * n;
+                            double up = 0.0;
+                            for (int j = 0; j < m; ++j) {
+                                up += row[j] * ws.d0_pos[static_cast<size_t>(j)];
+                            }
+                            max_dq += kv.second * up;
+                        }
+                        if (max_dq > eb.margin + 1e-11 * std::max(1.0, eb.sink_demand)) {
+                            return false;
+                        }
+                    }
                 } else {
                     for (int pos = 0; pos < m; ++pos) {
                         const double *row = f_mat.d.data() + static_cast<size_t>(pos) * n;
@@ -951,6 +1128,20 @@ public:
                         const double tol = 1e-9 * std::max(1.0, std::abs(ws.x0[static_cast<size_t>(pos)]));
                         if (ws.x0[static_cast<size_t>(pos)] + rad > reg.v_hi[static_cast<size_t>(pos)] + tol ||
                                 ws.x0[static_cast<size_t>(pos)] - rad < reg.v_lo[static_cast<size_t>(pos)] - tol) {
+                            return false;
+                        }
+                    }
+                    for (const auto &eb : reg.extract_bounds) {
+                        double max_dq = 0.0;
+                        for (const auto &kv : eb.coeffs) {
+                            const double *row = f_mat.d.data() + static_cast<size_t>(kv.first) * n;
+                            double rad = 0.0;
+                            for (int j = 0; j < m; ++j) {
+                                rad += std::abs(row[j]) * std::abs(ws.d0[static_cast<size_t>(j)]);
+                            }
+                            max_dq += std::abs(kv.second) * rad;
+                        }
+                        if (max_dq > eb.margin + 1e-11 * std::max(1.0, eb.sink_demand)) {
                             return false;
                         }
                     }
@@ -1005,7 +1196,7 @@ public:
                             break;
                         }
                     }
-                    if (near_edge || any_dam_eroding()) break;
+                    if (near_edge || any_dam_eroding() || !reg.extract_bounds.empty()) break;
                 }
                 if (stepped) continue;
             }
@@ -1071,7 +1262,7 @@ public:
                         mat_vec(de->F[static_cast<size_t>(level)], ws.d0.data(), ws.delta.data());
                         commit_delta(reg, ws.delta.data(), h_use);
                         stepped = true;
-                        if (hard_limit - st.t_s <= 1e-7 || any_dam_eroding()) break;
+                        if (hard_limit - st.t_s <= 1e-7 || any_dam_eroding() || !reg.extract_bounds.empty()) break;
                     }
                 }
             } else {
@@ -1128,6 +1319,17 @@ public:
                             const double dn = c1 * ws.n1[idx] + c2 * ws.n2[idx] + c3 * ws.n3[idx];
                             const double tol = 1e-11 * std::max(1.0, std::abs(ws.x0[idx]));
                             if (ws.x0[idx] + up > reg.v_hi[idx] + tol || ws.x0[idx] - dn < reg.v_lo[idx] - tol) {
+                                return false;
+                            }
+                        }
+                        for (const auto &eb : reg.extract_bounds) {
+                            double max_dq = 0.0;
+                            for (const auto &kv : eb.coeffs) {
+                                const size_t idx = static_cast<size_t>(kv.first);
+                                const double up = c1 * ws.p1[idx] + c2 * ws.p2[idx] + c3 * ws.p3[idx];
+                                max_dq += kv.second * up;
+                            }
+                            if (max_dq > eb.margin + 1e-11 * std::max(1.0, eb.sink_demand)) {
                                 return false;
                             }
                         }
@@ -1221,6 +1423,10 @@ void apply_external_action(const GraphDef &graph, const ActionDef &act, uint32_t
                 ds.breached = false;
             }
             ds.eroding = false;
+            break;
+        }
+        case ActionKind::SetPointSource: {
+            state.point_sources_m3s[static_cast<size_t>(act.idx1)] = act.value;
             break;
         }
     }
@@ -1404,6 +1610,7 @@ bool ContainerWorld::make_initial_state(const std::vector<double> &initial_volum
     st.next_action_idx = 0;
     st.volumes_m3.resize(graph_.containers.size());
     st.evap_factors.resize(graph_.containers.size());
+    st.point_sources_m3s.assign(graph_.containers.size(), 0.0);
     for (size_t i = 0; i < graph_.containers.size(); ++i) {
         if (!std::isfinite(initial_volumes_m3[i]) || initial_volumes_m3[i] < 0.0) {
             r_error = "容器 [" + std::to_string(i) + "] 初始水量非法";
@@ -1445,6 +1652,7 @@ bool ContainerWorld::advance_to(WorldState &state, double t_target_s,
     }
     if (state.volumes_m3.size() != graph_.containers.size() ||
             state.evap_factors.size() != graph_.containers.size() ||
+            state.point_sources_m3s.size() != graph_.containers.size() ||
             state.doors.size() != graph_.doors.size() ||
             state.threshold_active.size() != impl_->total_thresholds ||
             state.waterfall_queues.size() != graph_.doors.size() ||
@@ -1482,10 +1690,12 @@ bool ContainerWorld::advance_to(WorldState &state, double t_target_s,
             cs.t_s = state.t_s;
             cs.V.resize(cd.global_containers.size());
             cs.evap_factor.resize(cd.global_containers.size());
+            cs.point_sources.resize(cd.global_containers.size());
             for (size_t lc = 0; lc < cd.global_containers.size(); ++lc) {
                 const size_t gc = static_cast<size_t>(cd.global_containers[lc]);
                 cs.V[lc] = state.volumes_m3[gc];
                 cs.evap_factor[lc] = state.evap_factors[gc];
+                cs.point_sources[lc] = state.point_sources_m3s[gc];
             }
             cs.doors.resize(cd.global_doors.size());
             cs.wf_queues.resize(cd.global_doors.size());
@@ -1555,8 +1765,10 @@ bool ContainerWorld::advance_to(WorldState &state, double t_target_s,
                 state.threshold_active[static_cast<size_t>(cd.thresholds[ti].flat_idx)] = cs.threshold_active[ti];
             }
             state.total_rain_in_m3 += cs.rain_in;
+            state.total_point_in_m3 += cs.point_in;
             state.total_evap_out_m3 += cs.evap_out;
             state.total_deep_seep_out_m3 += cs.deep_seep_out;
+            state.total_point_out_m3 += cs.point_out;
             state.total_cliff_in_m3 += cs.cliff_in;
             state.total_waterfall_landed_m3 += cs.wf_landed;
             state.total_island_export_m3 += cs.direct_export + cs.wf_landed;
@@ -1613,6 +1825,14 @@ double ContainerWorld::head_m(const WorldState &state, int32_t container_idx) co
     }
     return volume_to_head(graph_.containers[static_cast<size_t>(container_idx)],
             state.volumes_m3[static_cast<size_t>(container_idx)]);
+}
+
+double ContainerWorld::point_source_m3s(const WorldState &state, int32_t container_idx) const {
+    if (container_idx < 0 || static_cast<size_t>(container_idx) >= graph_.containers.size() ||
+            static_cast<size_t>(container_idx) >= state.point_sources_m3s.size()) {
+        return 0.0;
+    }
+    return state.point_sources_m3s[static_cast<size_t>(container_idx)];
 }
 
 double ContainerWorld::door_flow_rate_m3s(const WorldState &state, int32_t door_idx) const {
@@ -1696,6 +1916,7 @@ bool ContainerWorld::apply_action_now(WorldState &state, const ActionDef &action
     }
     if (state.volumes_m3.size() != graph_.containers.size() ||
             state.evap_factors.size() != graph_.containers.size() ||
+            state.point_sources_m3s.size() != graph_.containers.size() ||
             state.doors.size() != graph_.doors.size() ||
             state.threshold_active.size() != impl_->total_thresholds ||
             state.waterfall_queues.size() != graph_.doors.size() ||

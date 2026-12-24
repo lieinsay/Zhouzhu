@@ -840,8 +840,10 @@ struct CompareReport {
     double mass_residual_folded_m3 = 0.0;
     double total_rain_in_m3 = 0.0;
     double total_external_in_m3 = 0.0;
+    double total_point_in_m3 = 0.0;
     double total_evap_out_m3 = 0.0;
     double total_deep_seep_out_m3 = 0.0;
+    double total_point_out_m3 = 0.0;
     double total_island_export_m3 = 0.0;
     double stored_m3 = 0.0;
     bool consistent = true;
@@ -961,15 +963,17 @@ public:
         record_trace_sample();
     }
 
-    std::string active_weather_mode() const {
-        std::string mode = "natural";
+    std::string active_flux_mode() const {
+        std::string mode = "source_series";
         const double t = live.t_s;
         for (const auto &op : weather_history) {
             if (op.is_reset_from) {
-                if (op.t0_s <= t + 1e-9) mode = "natural";
+                if (op.t0_s <= t + 1e-9) mode = "source_series";
             } else {
                 if (op.t0_s <= t + 1e-9 && t < op.t1_s - 1e-9) {
-                    mode = op.preset_name;
+                    if (op.preset_name == "storm_24h" || op.preset_name == "high_flux_24h") mode = "high_flux_24h";
+                    else if (op.preset_name == "drought_30d" || op.preset_name == "dry_loss_30d") mode = "dry_loss_30d";
+                    else mode = op.preset_name;
                 }
             }
         }
@@ -1051,7 +1055,7 @@ public:
                     ActionDef a;
                     a.t_s = item.get_num("t_s");
                     const int k = item.get_int("kind");
-                    require(k >= 0 && k <= static_cast<int>(ActionKind::SetDoorBoundaryStub), "存档动作枚举越界");
+                    require(k >= 0 && k <= static_cast<int>(ActionKind::SetPointSource), "存档动作枚举越界");
                     a.kind = static_cast<ActionKind>(k);
                     a.idx1 = item.get_int("idx1");
                     a.idx2 = item.get_int("idx2");
@@ -1062,9 +1066,9 @@ public:
                 }
             }
             if (const auto *jw = env.find("weather_ops")) {
-                require(jw->type == JsonVal::Array, "存档天气记录损坏");
+                require(jw->type == JsonVal::Array, "存档外部通量记录损坏");
                 for (const auto &item : jw->arr) {
-                    require(item.type == JsonVal::Object, "存档天气条目损坏");
+                    require(item.type == JsonVal::Object, "存档外部通量条目损坏");
                     WeatherOpEntry op;
                     const auto *rb = item.find("reset");
                     op.is_reset_from = (rb && rb->type == JsonVal::Bool && rb->b);
@@ -1073,9 +1077,9 @@ public:
                     op.evap_rate_ms = item.get_num("evap_rate_ms");
                     op.preset_name = item.get_str("preset");
                     if (const auto *jr = item.find("rain_rates_ms")) {
-                        require(jr->type == JsonVal::Array, "存档降雨率数组损坏");
+                        require(jr->type == JsonVal::Array, "存档面注入率数组损坏");
                         for (const auto &rv : jr->arr) {
-                            require(rv.type == JsonVal::Number && std::isfinite(rv.num), "存档降雨率数值非法");
+                            require(rv.type == JsonVal::Number && std::isfinite(rv.num), "存档面注入率数值非法");
                             op.rain_rates_ms.push_back(rv.num);
                         }
                     }
@@ -1088,7 +1092,7 @@ public:
         auto cand_world = ContainerWorld::try_create(preset.graph, preset.base_weather, std::move(cand_actions), err);
         require(cand_world != nullptr, "存档环境校验失败: " + err);
         require(replay_weather_ops(*cand_world, preset.base_weather, cand_weather_ops, err),
-                "存档天气恢复失败: " + err);
+                "存档外部通量恢复失败: " + err);
         WorldState cand_state;
         require(cand_world->load_state(zzcw_bytes, cand_state, err), err);
 
@@ -1159,11 +1163,11 @@ public:
         apply_live_action({live.t_s, ActionKind::SetDoorBoundaryStub, door_idx, -1, erode, press, lb});
     }
 
-    void apply_weather_override(const std::string &mode) {
+    void apply_flux_override(const std::string &mode) {
         std::string err;
         const double t0 = live.t_s;
         const size_t nz = static_cast<size_t>(std::max<int32_t>(2, preset.num_rain_zones));
-        if (mode == "storm_24h") {
+        if (mode == "high_flux_24h" || mode == "storm_24h") {
             const double evap = (1.5e-3) / kSecPerDay;
             std::vector<double> rain(nz, 0.0);
             if (preset.zone_direct_rain_share.empty()) {
@@ -1180,19 +1184,35 @@ public:
                 }
             }
             require(world->set_weather_override(t0, t0 + kSecPerDay, evap, rain, err), err);
-            weather_history.push_back({false, t0, t0 + kSecPerDay, evap, std::move(rain), "storm_24h"});
-        } else if (mode == "drought_30d") {
+            weather_history.push_back({false, t0, t0 + kSecPerDay, evap, std::move(rain), "high_flux_24h"});
+        } else if (mode == "dry_loss_30d" || mode == "drought_30d") {
             const double evap = (9.5e-3) / kSecPerDay;
             std::vector<double> rain(nz, 0.0);
             require(world->set_weather_override(t0, t0 + 30.0 * kSecPerDay, evap, rain, err), err);
-            weather_history.push_back({false, t0, t0 + 30.0 * kSecPerDay, evap, std::move(rain), "drought_30d"});
-        } else if (mode == "natural") {
+            weather_history.push_back({false, t0, t0 + 30.0 * kSecPerDay, evap, std::move(rain), "dry_loss_30d"});
+        } else if (mode == "source_series" || mode == "natural") {
             require(world->replace_weather_from(t0, preset.base_weather, err), err);
-            weather_history.push_back({true, t0, 0.0, 0.0, {}, "natural"});
+            weather_history.push_back({true, t0, 0.0, 0.0, {}, "source_series"});
         } else {
-            throw std::invalid_argument("未知天气预设: " + mode);
+            throw std::invalid_argument("未知外部面通量预设: " + mode);
         }
         latest_compare.reset();
+    }
+
+    void set_point_source(int32_t container_idx, double rate_m3s) {
+        require(container_idx >= 0 && static_cast<size_t>(container_idx) < preset.graph.containers.size(), "容器编号越界");
+        require(std::isfinite(rate_m3s) && std::abs(rate_m3s) <= 1.0e5, "持续源汇流量须在 [-10万, +10万] m³/s 内");
+        const std::string &cname = preset.graph.containers[static_cast<size_t>(container_idx)].name;
+        std::ostringstream lb;
+        if (std::abs(rate_m3s) <= 1e-12) {
+            rate_m3s = 0.0;
+            lb << "关闭 " << cname << " 持续源汇 (0 m³/s)";
+        } else if (rate_m3s > 0.0) {
+            lb << std::fixed << std::setprecision(2) << "设 " << cname << " 持续源 +" << rate_m3s << " m³/s";
+        } else {
+            lb << std::fixed << std::setprecision(2) << "设 " << cname << " 持续汇 " << rate_m3s << " m³/s";
+        }
+        apply_live_action({live.t_s, ActionKind::SetPointSource, container_idx, -1, rate_m3s, 0.0, lb.str()});
     }
 
     void apply_bucket_op(const std::string &op) {
@@ -1381,8 +1401,10 @@ public:
         rep.mass_residual_folded_m3 = compute_mass_residual(st_f, init_total_m3);
         rep.total_rain_in_m3 = st_f.total_rain_in_m3;
         rep.total_external_in_m3 = st_f.total_external_in_m3;
+        rep.total_point_in_m3 = st_f.total_point_in_m3;
         rep.total_evap_out_m3 = st_f.total_evap_out_m3;
         rep.total_deep_seep_out_m3 = st_f.total_deep_seep_out_m3;
+        rep.total_point_out_m3 = st_f.total_point_out_m3;
         rep.total_island_export_m3 = st_f.total_island_export_m3;
         rep.stored_m3 = compute_total_stored_volume(st_f);
 
@@ -1414,8 +1436,10 @@ public:
         out << ",\"inflight_m3\":"; write_json_num(out, wf_sum);
         out << ",\"rain_in_m3\":"; write_json_num(out, st.total_rain_in_m3);
         out << ",\"external_in_m3\":"; write_json_num(out, st.total_external_in_m3);
+        out << ",\"point_in_m3\":"; write_json_num(out, st.total_point_in_m3);
         out << ",\"evap_out_m3\":"; write_json_num(out, st.total_evap_out_m3);
         out << ",\"deep_seep_out_m3\":"; write_json_num(out, st.total_deep_seep_out_m3);
+        out << ",\"point_out_m3\":"; write_json_num(out, st.total_point_out_m3);
         out << ",\"export_m3\":"; write_json_num(out, st.total_island_export_m3);
         out << ",\"mass_residual_m3\":"; write_json_num(out, compute_mass_residual(st, init_total_m3));
         out << ",\"energy_mj\":"; write_json_num(out, world->total_potential_energy_j(st) * 1e-6);
@@ -1444,8 +1468,10 @@ public:
         out << ",\"mass_residual_folded_m3\":"; write_json_num(out, rep.mass_residual_folded_m3);
         out << ",\"total_rain_in_m3\":"; write_json_num(out, rep.total_rain_in_m3);
         out << ",\"total_external_in_m3\":"; write_json_num(out, rep.total_external_in_m3);
+        out << ",\"total_point_in_m3\":"; write_json_num(out, rep.total_point_in_m3);
         out << ",\"total_evap_out_m3\":"; write_json_num(out, rep.total_evap_out_m3);
         out << ",\"total_deep_seep_out_m3\":"; write_json_num(out, rep.total_deep_seep_out_m3);
+        out << ",\"total_point_out_m3\":"; write_json_num(out, rep.total_point_out_m3);
         out << ",\"total_island_export_m3\":"; write_json_num(out, rep.total_island_export_m3);
         out << ",\"stored_m3\":"; write_json_num(out, rep.stored_m3);
         out << ",\"consistent\":" << (rep.consistent ? "true" : "false");
@@ -1581,10 +1607,10 @@ public:
         out << ",\"component_count\":" << world->component_count();
         out << ",\"schema_hash\":"; write_json_str(out, std::to_string(graph_schema_hash(g)));
 
-        out << ",\"weather\":{\"rain_mm_hr\":"; write_json_num(out, rain0_mm_hr);
-        out << ",\"zone1_rain_mm_hr\":"; write_json_num(out, rain1_mm_hr);
-        out << ",\"evap_mm_day\":"; write_json_num(out, evap_mm_day);
-        out << ",\"mode\":"; write_json_str(out, active_weather_mode());
+        out << ",\"flux\":{\"surface_in_mm_hr\":"; write_json_num(out, rain0_mm_hr);
+        out << ",\"zone1_surface_in_mm_hr\":"; write_json_num(out, rain1_mm_hr);
+        out << ",\"surface_loss_mm_day\":"; write_json_num(out, evap_mm_day);
+        out << ",\"mode\":"; write_json_str(out, active_flux_mode());
         out << '}';
 
         double vol_only = 0.0;
@@ -1598,8 +1624,10 @@ public:
         out << ",\"inflight_m3\":"; write_json_num(out, wf_only);
         out << ",\"rain_in_m3\":"; write_json_num(out, live.total_rain_in_m3);
         out << ",\"external_in_m3\":"; write_json_num(out, live.total_external_in_m3);
+        out << ",\"point_in_m3\":"; write_json_num(out, live.total_point_in_m3);
         out << ",\"evap_out_m3\":"; write_json_num(out, live.total_evap_out_m3);
         out << ",\"deep_seep_out_m3\":"; write_json_num(out, live.total_deep_seep_out_m3);
+        out << ",\"point_out_m3\":"; write_json_num(out, live.total_point_out_m3);
         out << ",\"island_export_m3\":"; write_json_num(out, live.total_island_export_m3);
         out << ",\"cliff_in_m3\":"; write_json_num(out, live.total_cliff_in_m3);
         out << ",\"waterfall_landed_m3\":"; write_json_num(out, live.total_waterfall_landed_m3);
@@ -1630,7 +1658,8 @@ public:
             const double top_m = cd.knots.back().head_m;
             const double r_zone = (cd.rain_zone >= 0 && static_cast<size_t>(cd.rain_zone) < ws.rain_rates_ms.size())
                     ? ws.rain_rates_ms[static_cast<size_t>(cd.rain_zone)] : 0.0;
-            const bool dormant = (vol <= 1e-9) && (r_zone * cd.rain_area_m2 <= 1e-12);
+            const double ps_m3s = world->point_source_m3s(live, static_cast<int32_t>(i));
+            const bool dormant = (vol <= 1e-9) && (r_zone * cd.rain_area_m2 <= 1e-12) && (ps_m3s <= 1e-12);
 
             bool has_th = !cd.threshold_events.empty();
             double th_vol = 0.0;
@@ -1647,15 +1676,15 @@ public:
 
             std::string sink_desc;
             if (live.evap_factors[i] <= 1e-9 && cd.seep_rate_ms <= 1e-15) {
-                sink_desc = "封闭零蒸发";
+                sink_desc = "封闭零散失";
             } else if (cd.seep_rate_ms > 0.0) {
                 if (cd.seep_target >= 0) {
-                    sink_desc = "蒸发 + 下渗至" + g.containers[static_cast<size_t>(cd.seep_target)].name;
+                    sink_desc = "表面散失 + 渗入" + g.containers[static_cast<size_t>(cd.seep_target)].name;
                 } else {
-                    sink_desc = "蒸发 + 深层下渗导出";
+                    sink_desc = "表面散失 + 深层渗出";
                 }
             } else {
-                sink_desc = "水面蒸发";
+                sink_desc = "表面散失";
             }
 
             const bool wakes_from_dry = has_th &&
@@ -1688,6 +1717,7 @@ public:
             out << ",\"top_head_m\":"; write_json_num(out, top_m);
             out << ",\"rain_area_m2\":"; write_json_num(out, cd.rain_area_m2);
             out << ",\"evap_factor\":"; write_json_num(out, live.evap_factors[i]);
+            out << ",\"point_source_m3s\":"; write_json_num(out, ps_m3s);
             out << ",\"rain_zone\":" << cd.rain_zone;
             out << ",\"seep_rate_ms\":"; write_json_num(out, cd.seep_rate_ms);
             out << ",\"seep_target\":" << cd.seep_target;
@@ -1839,8 +1869,10 @@ public:
             set_door_conductance(cmd.get_int("door_idx"), cmd.get_num("conductance"));
         } else if (op == "set_boundary_stub") {
             set_boundary_stub(cmd.get_int("door_idx"), cmd.get_str("mode"));
-        } else if (op == "weather_override") {
-            apply_weather_override(cmd.get_str("preset"));
+        } else if (op == "flux_override" || op == "weather_override") {
+            apply_flux_override(cmd.get_str("preset"));
+        } else if (op == "set_point_source") {
+            set_point_source(cmd.get_int("container_idx"), cmd.get_num("rate_m3s"));
         } else if (op == "bucket_op") {
             apply_bucket_op(cmd.get_str("bucket_op"));
         } else if (op == "inject_container") {

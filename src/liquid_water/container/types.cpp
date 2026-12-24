@@ -276,6 +276,12 @@ bool validate_single_action(const GraphDef &graph, const ActionDef &a, std::stri
             }
             break;
         }
+        case ActionKind::SetPointSource:
+            if (a.idx1 < 0 || a.idx1 >= n || !std::isfinite(a.value) || std::abs(a.value) > 1.0e6) {
+                r_error = "设置容器持续源汇参数非法（须为有限值且绝对值不超过 1e6 m³/s）";
+                return false;
+            }
+            break;
         default:
             r_error = "外部动作枚举值无效";
             return false;
@@ -426,8 +432,9 @@ double compute_total_stored_volume(const WorldState &state) {
 double compute_mass_residual(const WorldState &state, double initial_volume_m3) {
     const double cur = compute_total_stored_volume(state);
     const double lhs = cur - initial_volume_m3;
-    const double rhs = state.total_rain_in_m3 + state.total_external_in_m3 -
-            state.total_evap_out_m3 - state.total_deep_seep_out_m3 - state.total_island_export_m3;
+    const double rhs = state.total_rain_in_m3 + state.total_external_in_m3 + state.total_point_in_m3 -
+            state.total_evap_out_m3 - state.total_deep_seep_out_m3 - state.total_point_out_m3 -
+            state.total_island_export_m3;
     return lhs - rhs;
 }
 

@@ -101,6 +101,7 @@ enum class ActionKind : uint8_t {
     RebuildDam = 4,           // door = idx1，重置至初始坝顶与导水率；value 为新的 erode_rate，aux_value 为新的 pressure_limit_head_m
     SetDoorSill = 5,          // door = idx1，直接设置门槛高程 sill_m = init_sill_m = value
     SetDoorBoundaryStub = 6,  // door = idx1，恢复初始门槛与导水率并切换刚性（value=0）或外部边界响应桩（value=erode_rate, aux_value=pressure_limit_head_m）
+    SetPointSource = 7,       // target = idx1，设置持续定点源汇（value = rate_m3s，正值注入，负值抽取，0 关闭）
 };
 
 struct ActionDef {
@@ -156,6 +157,7 @@ struct WorldState {
 
     std::vector<double> volumes_m3;
     std::vector<double> evap_factors;
+    std::vector<double> point_sources_m3s;
     std::vector<DoorState> doors;
 
     // 阈值事件激活状态（平铺，长度等于所有容器 threshold_events 总数）
@@ -167,8 +169,10 @@ struct WorldState {
     // 统一质量守恒总账
     double total_rain_in_m3 = 0.0;
     double total_external_in_m3 = 0.0;
+    double total_point_in_m3 = 0.0;
     double total_evap_out_m3 = 0.0;
     double total_deep_seep_out_m3 = 0.0;
+    double total_point_out_m3 = 0.0;
     double total_cliff_in_m3 = 0.0;
     double total_waterfall_landed_m3 = 0.0;
     double total_island_export_m3 = 0.0; // 直接导出 + 已落地离岛瀑布总量

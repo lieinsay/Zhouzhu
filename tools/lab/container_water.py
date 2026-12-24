@@ -39,7 +39,7 @@ SOURCES = {
         "containers": 19,
         "doors": 18,
         "horizon_s": TEN_YEARS_S,
-        "summary": "同拓扑 10 年四季天气，主挡水边界设为刚性并开启侧向分流槽，对照低洼干盆地全程 0 积水休眠",
+        "summary": "同拓扑 10 年周期外部面通量，主挡水边界设为刚性并开启侧向分流槽，对照低洼干盆地全程 0 积水休眠",
     },
     "pump-loop": {
         "title": "落水驱动回抽闭环",
@@ -71,10 +71,12 @@ METRICS = {
     "elapsed_s": ["模拟时刻", "s"],
     "stored_m3": ["域内总存水（含在途）", "m³"],
     "inflight_m3": ["悬崖空中在途水", "m³"],
-    "rain_in_m3": ["累计降雨入账", "m³"],
+    "rain_in_m3": ["累计面注入入账", "m³"],
     "external_in_m3": ["累计外部注水", "m³"],
-    "evap_out_m3": ["累计蒸发损耗", "m³"],
+    "point_in_m3": ["累计定点源注入", "m³"],
+    "evap_out_m3": ["累计面散失出账", "m³"],
     "deep_seep_out_m3": ["累计深层下渗导出", "m³"],
+    "point_out_m3": ["累计定点汇抽取", "m³"],
     "export_m3": ["累计离岛导出", "m³"],
     "mass_residual_m3": ["全域质量守恒残差", "m³"],
     "energy_mj": ["总重力势能", "MJ"],
@@ -91,7 +93,8 @@ ACTIONS = {
     "set_door_sill": "调整接触边界门槛高度 {\"door_idx\": int, \"sill_m\": float}",
     "set_door_conductance": "调整接触边界导水开度 {\"door_idx\": int, \"conductance\": float}",
     "set_boundary_stub": "切换外部边界响应桩模式 {\"door_idx\": int, \"mode\": \"rigid\"|\"erodible\"}",
-    "weather_override": "切换天气输入 {\"preset\": \"storm_24h\"|\"drought_30d\"|\"natural\"}",
+    "flux_override": "切换外部面通量输入 {\"preset\": \"high_flux_24h\"|\"dry_loss_30d\"|\"source_series\"}",
+    "set_point_source": "设置容器定点持续源汇 {\"container_idx\": int, \"rate_m3s\": float}（正值持续注入，负值持续抽取，0 关闭）",
     "bucket_op": "封闭移动容器与干坡实验 {\"op\": \"scoop_20l\"|\"cap\"|\"uncap\"|\"pour_10l\"|\"dump_500l\"}",
     "inject_container": "向指定容器单次注水 {\"container_idx\": int, \"volume_m3\": float}",
     "compare_tracks": "执行持续展开轨 vs 折叠快进轨全历史对账（可选 auto / current / short / full_10y）",
@@ -282,11 +285,18 @@ def plan(action, value, events):
             raise ValueError(ACTIONS[action])
         return [(action, {"door_idx": value["door_idx"], "mode": value["mode"]})]
 
-    if action == "weather_override":
+    if action == "flux_override":
         preset = value.get("preset") if isinstance(value, dict) and set(value) == {"preset"} else value
-        if preset not in ("storm_24h", "drought_30d", "natural"):
+        if preset not in ("high_flux_24h", "dry_loss_30d", "source_series"):
             raise ValueError(ACTIONS[action])
         return [(action, {"preset": preset})]
+
+    if action == "set_point_source":
+        if (not isinstance(value, dict) or set(value) != {"container_idx", "rate_m3s"}
+                or not _is_int(value["container_idx"]) or value["container_idx"] < 0
+                or not _is_num(value["rate_m3s"]) or not -1.0e5 <= float(value["rate_m3s"]) <= 1.0e5):
+            raise ValueError(ACTIONS[action])
+        return [(action, {"container_idx": value["container_idx"], "rate_m3s": float(value["rate_m3s"])})]
 
     if action == "bucket_op":
         bop = value.get("op") if isinstance(value, dict) and set(value) == {"op"} else value
@@ -407,8 +417,10 @@ class Worker:
             result = self.request({"op": op, "door_idx": value["door_idx"], "conductance": value["conductance"]})
         elif op == "set_boundary_stub":
             result = self.request({"op": op, "door_idx": value["door_idx"], "mode": value["mode"]})
-        elif op == "weather_override":
+        elif op == "flux_override":
             result = self.request({"op": op, "preset": value["preset"]})
+        elif op == "set_point_source":
+            result = self.request({"op": op, "container_idx": value["container_idx"], "rate_m3s": value["rate_m3s"]})
         elif op == "bucket_op":
             result = self.request({"op": op, "bucket_op": value["op"]})
         elif op == "inject_container":

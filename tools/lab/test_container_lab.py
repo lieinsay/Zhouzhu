@@ -24,6 +24,8 @@ FORBIDDEN_WORDS = (
     "暗河", "崖口", "实岛水历", "冲积",
     "村庄", "村子", "淹村", "救村", "房屋", "农田", "庄稼", "聚落",
     "土坝", "石坝", "溃堤",
+    "强降雨", "低雨高蒸", "自然序列", "降雨", "天气", "暴雨",
+    "⛅", "🌧", "☀", "🌦",
 )
 
 
@@ -174,7 +176,7 @@ def main():
             exp = cli(port, "new", "basin-net-stub", "edit")
             uid = exp["id"]
 
-            # 推进至 121.5 天验证姐妹湖局地降雨引发双向通道负流量倒流
+            # 推进至 121.5 天验证姐妹湖局地通量输入引发双向通道负流量倒流
             exp = cli(port, "do", uid, "advance", str(121.5 * 86400))
             sc_121 = cli(port, "scene", uid)
             assert_pure_hydrology_text(json.dumps(sc_121, ensure_ascii=False), "basin-net-stub scene")
@@ -194,18 +196,32 @@ def main():
             cli(port, "do", uid2, "advance", str(30 * 86400))
             cli(port, "do", uid2, "bucket_op", '"scoop_20l"')
             cli(port, "do", uid2, "bucket_op", '"cap"')
-            cli(port, "do", uid2, "weather_override", '"storm_24h"')
+            cli(port, "do", uid2, "flux_override", '"high_flux_24h"')
             cli(port, "do", uid2, "advance", str(86400))
             cli(port, "do", uid2, "set_door_sill", '{"door_idx":13,"sill_m":24.1}')
             cli(port, "do", uid2, "set_door_conductance", '{"door_idx":13,"conductance":30.0}')
             cli(port, "do", uid2, "set_boundary_stub", '{"door_idx":7,"mode":"rigid"}')
-            cli(port, "do", uid2, "weather_override", '"drought_30d"')
+            cli(port, "do", uid2, "flux_override", '"dry_loss_30d"')
             cli(port, "do", uid2, "advance", str(10 * 86400))
-            cli(port, "do", uid2, "weather_override", '"natural"')
+            cli(port, "do", uid2, "flux_override", '"source_series"')
             cli(port, "do", uid2, "bucket_op", '"uncap"')
             cli(port, "do", uid2, "bucket_op", '"pour_10l"')
             cli(port, "do", uid2, "bucket_op", '"dump_500l"')
             cli(port, "do", uid2, "inject_container", '{"container_idx":7,"volume_m3":5000.0}')
+            # 非法定点持续源汇拒绝校验
+            cli(port, "do", uid2, "set_point_source", '{"container_idx":7,"rate_m3s":200000.0}', code=2)
+            cli(port, "do", uid2, "set_point_source", '{"container_idx":7}', code=2)
+            # 合法定点持续源汇 (+Q 注入 -> 推进 -> -Q 抽取 -> 推进 -> 归零)
+            cli(port, "do", uid2, "set_point_source", '{"container_idx":7,"rate_m3s":25.0}')
+            cli(port, "do", uid2, "advance", "100")
+            ps_sc1 = cli(port, "scene", uid2)
+            assert ps_sc1["ledger"]["point_in_m3"] >= 2499.0
+            assert abs(ps_sc1["containers"][7]["point_source_m3s"] - 25.0) < 1e-6
+            cli(port, "do", uid2, "set_point_source", '{"container_idx":7,"rate_m3s":-15.0}')
+            cli(port, "do", uid2, "advance", "100")
+            ps_sc2 = cli(port, "scene", uid2)
+            assert ps_sc2["ledger"]["point_out_m3"] >= 1499.0
+            cli(port, "do", uid2, "set_point_source", '{"container_idx":7,"rate_m3s":0.0}')
 
             # 连续播放 run & pause
             cli(port, "do", uid2, "run", "3600")
@@ -244,12 +260,21 @@ def main():
             exp3 = cli(port, "new", "basin-net-stub", "edit")
             uid3 = exp3["id"]
             cli(port, "do", uid3, "advance", str(15 * 86400))
-            cli(port, "do", uid3, "weather_override", '"storm_24h"')
+            cli(port, "do", uid3, "flux_override", '"high_flux_24h"')
             cli(port, "do", uid3, "set_door_conductance", '{"door_idx":13,"conductance":32.0}')
+            cli(port, "do", uid3, "set_point_source", '{"container_idx":14,"rate_m3s":2.0}')
             cli(port, "do", uid3, "advance", str(2 * 86400))
+            sc3_mid = cli(port, "scene", uid3)
+            assert sc3_mid["containers"][14]["volume_m3"] > 100.0
+            assert sc3_mid["ledger"]["point_in_m3"] > 1e5
+            assert abs(sc3_mid["ledger"]["mass_residual_m3"]) < 1e-4
+            cli(port, "do", uid3, "set_point_source", '{"container_idx":14,"rate_m3s":-50.0}')
             saved3 = cli(port, "do", uid3, "save")
             seq3 = len(saved3["events"])
             end3 = cli(port, "do", uid3, "advance", str(5 * 86400))
+            sc3_end = cli(port, "scene", uid3)
+            assert sc3_end["containers"][14]["volume_m3"] == 0.0, "负源汇抽取后干盆地须钳位为 0.0"
+            assert abs(sc3_end["ledger"]["mass_residual_m3"]) < 1e-4
 
         # 5. 重启服务：验证只读重开、存档帧场景读取、fork 分支复制续算与双轨一致、replay 原样重跑一致
         with service(store) as port:

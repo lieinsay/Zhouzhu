@@ -116,6 +116,7 @@
     selCardRefs: [],
     selSubnoteRefs: null,
     selDoorCtrlRefs: null,
+    selContCtrlRefs: null,
     ledgerCardRefs: [],
     ledgerFootRefs: null
   };
@@ -626,7 +627,7 @@
     view2d.updateScene(sc);
 
     updateHydroStatusChip(sc);
-    renderWeatherBar(sc);
+    renderFluxBar(sc);
     updateClockAndMilestones(sc, false);
     updateSelectedPanelLive(sc);
     updateLedgerPanelLive(sc);
@@ -773,28 +774,31 @@
     bar.appendChild(toggleBtn);
   }
 
-  function renderWeatherBar(sc) {
-    const tag = el("weatherReadout");
-    if (!sc || !sc.weather) return;
-    const w = sc.weather;
-    const mode = w.mode;
-    const isStorm = mode === "storm_24h" || w.rain_mm_hr >= 14.0;
-    const isDrought = !isStorm && (mode === "drought_30d" || (w.rain_mm_hr < 0.08 && w.evap_mm_day >= 7.5));
+  function renderFluxBar(sc) {
+    const tag = el("fluxReadout");
+    if (!sc || !sc.flux) return;
+    const f = sc.flux;
+    const mode = f.mode;
+    const inMain = Number(f.surface_in_mm_hr || 0);
+    const inZone1 = Number(f.zone1_surface_in_mm_hr || inMain);
+    const lossDay = Number(f.surface_loss_mm_day || 0);
+    const isHigh = mode === "high_flux_24h" || inMain >= 14.0;
+    const isDry = !isHigh && (mode === "dry_loss_30d" || (inMain < 0.08 && lossDay >= 7.5));
 
-    setClassIfChanged(tag, "weather-tag" + (isStorm ? " storm" : (isDrought ? " drought" : "")));
-    if (isStorm) {
-      setTextIfChanged(tag, `🌧 强降雨输入 · ${w.rain_mm_hr.toFixed(1)} mm/h`);
-    } else if (isDrought) {
-      setTextIfChanged(tag, `☀ 低雨高蒸 · 蒸发 ${w.evap_mm_day.toFixed(1)} mm/d`);
-    } else if (Math.abs(w.zone1_rain_mm_hr - w.rain_mm_hr) > 0.25) {
-      setTextIfChanged(tag, `🌦 外部供水 · 主区 ${w.rain_mm_hr.toFixed(1)} / 副区 ${w.zone1_rain_mm_hr.toFixed(1)} mm/h`);
+    setClassIfChanged(tag, "flux-tag" + (isHigh ? " high" : (isDry ? " dry" : "")));
+    if (isHigh) {
+      setTextIfChanged(tag, `高面注入 ${inMain.toFixed(1)} mm/h · 面散失 ${lossDay.toFixed(1)} mm/d`);
+    } else if (isDry) {
+      setTextIfChanged(tag, `面注入 0.0 mm/h · 高面散失 ${lossDay.toFixed(1)} mm/d`);
+    } else if (Math.abs(inZone1 - inMain) > 0.25) {
+      setTextIfChanged(tag, `面注入 主${inMain.toFixed(1)} / 副${inZone1.toFixed(1)} mm/h · 面散失 ${lossDay.toFixed(1)} mm/d`);
     } else {
-      setTextIfChanged(tag, `⛅ 外部供水 · 降雨 ${w.rain_mm_hr.toFixed(1)} mm/h`);
+      setTextIfChanged(tag, `面注入 ${inMain.toFixed(1)} mm/h · 面散失 ${lossDay.toFixed(1)} mm/d`);
     }
 
-    setClassIfChanged(el("btnWeatherStorm"), "mini " + (mode === "storm_24h" ? "soft-water" : "ghost"));
-    setClassIfChanged(el("btnWeatherDrought"), "mini " + (mode === "drought_30d" ? "soft-amber" : "ghost"));
-    setClassIfChanged(el("btnWeatherNatural"), "mini " + (mode === "natural" ? "soft-water" : "ghost"));
+    setClassIfChanged(el("btnFluxHigh"), "mini " + (mode === "high_flux_24h" ? "soft-water" : "ghost"));
+    setClassIfChanged(el("btnFluxDry"), "mini " + (mode === "dry_loss_30d" ? "soft-amber" : "ghost"));
+    setClassIfChanged(el("btnFluxSource"), "mini " + (mode === "source_series" ? "soft-water" : "ghost"));
   }
 
   function renderQuickBoundaryBar(sc) {
@@ -1218,6 +1222,7 @@
     clearEl(inlineCtrl);
     state.selSubnoteRefs = null;
     state.selDoorCtrlRefs = null;
+    state.selContCtrlRefs = null;
 
     if (state.selection.type === "door" && sc.doors[state.selection.idx]) {
       const d = sc.doors[state.selection.idx];
@@ -1305,6 +1310,49 @@
       subNote.appendChild(elevSpan);
       inlineCtrl.appendChild(subNote);
       state.selSubnoteRefs = { sinkSpan, elevSpan };
+
+      const psVal = Number(c.point_source_m3s || 0);
+      const rowPs = makeEl("div", "ctrl-row");
+      const lblPs = makeEl("label", "", "持续源汇");
+      rowPs.appendChild(lblPs);
+      const inpPs = document.createElement("input");
+      inpPs.type = "number";
+      inpPs.step = "1";
+      inpPs.id = "inpPointSource";
+      inpPs.placeholder = "±m³/s";
+      inpPs.title = "正值持续注入，负值持续抽取，单位 m³/s";
+      inpPs.value = psVal.toFixed(2);
+      inpPs.disabled = !writable;
+      const btnSetPs = makeEl("button", "mini soft-water", "设源汇");
+      btnSetPs.type = "button";
+      btnSetPs.id = "btnSetPointSource";
+      btnSetPs.disabled = !writable;
+      btnSetPs.addEventListener("click", () => {
+        const val = parseFloat(inpPs.value);
+        if (!Number.isFinite(val) || Math.abs(val) > 1e5) {
+          return showError("持续源汇须为 [-100000, +100000] m³/s 内的数值");
+        }
+        runAction("set_point_source", { container_idx: c.idx, rate_m3s: val }, "设置容器持续源汇…");
+      });
+      const btnClrPs = makeEl("button", "mini ghost", "清零");
+      btnClrPs.type = "button";
+      btnClrPs.id = "btnClearPointSource";
+      btnClrPs.disabled = !writable || Math.abs(psVal) <= 1e-9;
+      btnClrPs.addEventListener("click", () => {
+        runAction("set_point_source", { container_idx: c.idx, rate_m3s: 0.0 }, "关闭容器持续源汇…");
+      });
+      rowPs.appendChild(inpPs);
+      rowPs.appendChild(btnSetPs);
+      rowPs.appendChild(btnClrPs);
+      inlineCtrl.appendChild(rowPs);
+
+      const psNote = makeEl("div", "detail-subnote");
+      const psSpan = makeEl("span", "", "");
+      const psUnitSpan = makeEl("span", "", "正注入 · 负抽取（空槽钳位 0）");
+      psNote.appendChild(psSpan);
+      psNote.appendChild(psUnitSpan);
+      inlineCtrl.appendChild(psNote);
+      state.selContCtrlRefs = { inpPs, btnSetPs, btnClrPs, psSpan, lastPs: psVal };
 
       const linkedDoor = sc.doors.find((d) => d.a === c.idx || d.b === c.idx);
       const actRow = makeEl("div", "ctx-actions");
@@ -1414,6 +1462,7 @@
     } else {
       const c = sc.containers[targetIdx];
       setTextIfChanged(selTitle, `选中：${c.name}`);
+      const psCur = Number(c.point_source_m3s || 0);
 
       const isDryWakeAlarm = Boolean(c.wakes_from_dry && c.threshold_active);
       if (isDryWakeAlarm) {
@@ -1422,6 +1471,12 @@
       } else if (c.threshold_active) {
         setClassIfChanged(selBadge, "badge amber");
         setTextIfChanged(selBadge, "越过折点");
+      } else if (psCur > 1e-6) {
+        setClassIfChanged(selBadge, "badge water");
+        setTextIfChanged(selBadge, "持续注入中");
+      } else if (psCur < -1e-6) {
+        setClassIfChanged(selBadge, "badge amber");
+        setTextIfChanged(selBadge, "持续抽取中");
       } else if (c.is_movable && c.evap_factor <= 1e-6) {
         setClassIfChanged(selBadge, "badge water");
         setTextIfChanged(selBadge, "盖盖零蒸发");
@@ -1453,6 +1508,19 @@
       if (state.selSubnoteRefs) {
         setTextIfChanged(state.selSubnoteRefs.sinkSpan, `去向：${c.sink_desc}`);
         setTextIfChanged(state.selSubnoteRefs.elevSpan, `标高 ${c.bed_m.toFixed(1)}~${c.top_head_m.toFixed(1)}m`);
+      }
+
+      const cRefs = state.selContCtrlRefs;
+      if (cRefs) {
+        if (Math.abs(psCur - cRefs.lastPs) > 1e-6 && document.activeElement !== cRefs.inpPs) {
+          cRefs.inpPs.value = psCur.toFixed(2);
+          cRefs.lastPs = psCur;
+        }
+        cRefs.btnClrPs.disabled = !isWritable() || Math.abs(psCur) <= 1e-9;
+        const psTxt = Math.abs(psCur) <= 1e-9
+          ? "当前源汇：0 m³/s"
+          : `当前源汇：${psCur > 0 ? "+" : ""}${psCur.toFixed(1)} m³/s`;
+        setTextIfChanged(cRefs.psSpan, psTxt);
       }
 
       renderDetailChart(sc, "container", c.idx);
@@ -1487,13 +1555,13 @@
     setClassIfChanged(el("ledgerBadge"), "badge " + (resOk ? "ok" : "red"));
     setTextIfChanged(el("ledgerBadge"), resOk ? "总账平衡" : "残差告警");
 
-    const fIn = fmtVolume(lg.rain_in_m3 + lg.external_in_m3);
-    const fLoss = fmtVolume(lg.evap_out_m3 + lg.deep_seep_out_m3);
+    const fIn = fmtVolume(lg.rain_in_m3 + lg.external_in_m3 + (lg.point_in_m3 || 0));
+    const fLoss = fmtVolume(lg.evap_out_m3 + lg.deep_seep_out_m3 + (lg.point_out_m3 || 0));
     const fExp = fmtVolume(lg.island_export_m3);
     const fSto = fmtVolume(lg.stored_m3);
 
-    setMetricSlot(state.ledgerCardRefs[0], "累计降雨与注水", fIn.num, fIn.unit, "");
-    setMetricSlot(state.ledgerCardRefs[1], "蒸发与深层下渗", fLoss.num, fLoss.unit, "");
+    setMetricSlot(state.ledgerCardRefs[0], "面注入与定点注入", fIn.num, fIn.unit, "");
+    setMetricSlot(state.ledgerCardRefs[1], "面散失·下渗·抽取", fLoss.num, fLoss.unit, "");
     setMetricSlot(state.ledgerCardRefs[2], "边界外部导出", fExp.num, fExp.unit, "");
     setMetricSlot(state.ledgerCardRefs[3], "当前域内存水", fSto.num, fSto.unit, "txt-water");
 
@@ -1831,8 +1899,8 @@
     mBadge.textContent = resOk ? "无凭空增减水" : "残差超标";
     mSum.textContent =
       `对账区间 [0, ${fmtSimClock(cmp.target_s, true)}]（展开基准步长 ${cmp.unfolded_dt_s}s，耗时 ${(cmp.unfolded_ms / 1000).toFixed(2)}s）：` +
-      `总入水（降雨 ${fmtVolText(cmp.total_rain_in_m3)} + 注水 ${fmtVolText(cmp.total_external_in_m3)}）` +
-      `= 总出水（蒸发与深层下渗 ${fmtVolText(cmp.total_evap_out_m3 + cmp.total_deep_seep_out_m3)} + 外部导出 ${fmtVolText(cmp.total_island_export_m3)}）` +
+      `总入水（面注入 ${fmtVolText(cmp.total_rain_in_m3)} + 定点源 ${fmtVolText(cmp.total_point_in_m3 || 0)} + 单次注水 ${fmtVolText(cmp.total_external_in_m3)}）` +
+      `= 总出水（面散失与下渗 ${fmtVolText(cmp.total_evap_out_m3 + cmp.total_deep_seep_out_m3)} + 定点抽取 ${fmtVolText(cmp.total_point_out_m3 || 0)} + 外部导出 ${fmtVolText(cmp.total_island_export_m3)}）` +
       `+ 域内存量变化，折叠残差 ${cmp.mass_residual_folded_m3.toExponential(2)} m³。`;
   }
 
@@ -1927,7 +1995,7 @@
     const writable = isWritable();
     updatePlayButtonVisuals();
 
-    for (const id of ["btnWeatherStorm", "btnWeatherDrought", "btnWeatherNatural", "btnRunHorizon", "btnSaveSnap", "btnHistSave", "btnHistReset", "btnHistArchive"]) {
+    for (const id of ["btnFluxHigh", "btnFluxDry", "btnFluxSource", "btnRunHorizon", "btnSaveSnap", "btnHistSave", "btnHistReset", "btnHistArchive"]) {
       const b = el(id);
       if (b) b.disabled = !writable;
     }
@@ -1946,6 +2014,14 @@
     document.querySelectorAll("#inlineControls input").forEach((inp) => {
       inp.disabled = !writable;
     });
+    if (state.selContCtrlRefs) {
+      const cRefs = state.selContCtrlRefs;
+      cRefs.btnSetPs.disabled = !writable;
+      const scNow = activeScene();
+      const curC = scNow && state.selection.type === "container" ? scNow.containers[state.selection.idx] : null;
+      const curPs = curC ? Number(curC.point_source_m3s || 0) : 0;
+      cRefs.btnClrPs.disabled = !writable || Math.abs(curPs) <= 1e-9;
+    }
     const canCompare = Boolean(state.currentJob && !state.currentJob.readonly && !state.busy);
     el("btnQuickCompare").disabled = !canCompare;
     el("btnCmpCurrent").disabled = !canCompare;
@@ -1995,10 +2071,10 @@
     el("tabCompare").addEventListener("click", () => switchTab("compare"));
     el("tabHistory").addEventListener("click", () => switchTab("history"));
 
-    document.querySelectorAll("[data-weather]").forEach((btn) => {
+    document.querySelectorAll("[data-flux]").forEach((btn) => {
       btn.addEventListener("click", () => {
         stopPlayback();
-        runAction("weather_override", btn.dataset.weather, "切换供水输入…");
+        runAction("flux_override", btn.dataset.flux, "切换外部面通量…");
       });
     });
 

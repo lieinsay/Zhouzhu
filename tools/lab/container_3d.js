@@ -1371,7 +1371,10 @@
 
       let hasActiveFlow = false;
       if (this.scene) {
-        if (this.scene.weather && this.scene.weather.rain_mm_hr >= 1.2) hasActiveFlow = true;
+        if (this.scene.flux && this.scene.flux.surface_in_mm_hr >= 1.2) hasActiveFlow = true;
+        if (!hasActiveFlow && Array.isArray(this.scene.containers)) {
+          if (this.scene.containers.some((c) => Math.abs(c.point_source_m3s || 0) > 1e-6)) hasActiveFlow = true;
+        }
         if (this.scene.doors) {
           for (const d of this.scene.doors) {
             if (Math.abs(d.flow_m3s) > 0.05 || d.waterfall_inflight_m3 > 0.02) {
@@ -1577,13 +1580,13 @@
     }
 
     _drawEngineeringBackdrop(ctx, W, H) {
-      const w = this.scene ? this.scene.weather : null;
-      const rain = w ? w.rain_mm_hr : 0;
-      const evap = w ? w.evap_mm_day : 3;
-      const mode = w ? w.mode : "natural";
+      const f = this.scene ? this.scene.flux : null;
+      const rain = f ? f.surface_in_mm_hr : 0;
+      const evap = f ? f.surface_loss_mm_day : 3;
+      const mode = f ? f.mode : "source_series";
 
-      const isStorm = mode === "storm_24h" || rain >= 14.0;
-      const isDrought = !isStorm && (mode === "drought_30d" || (rain < 0.08 && evap >= 7.5));
+      const isStorm = mode === "high_flux_24h" || rain >= 14.0;
+      const isDrought = !isStorm && (mode === "dry_loss_30d" || (rain < 0.08 && evap >= 7.5));
 
       const bg = ctx.createLinearGradient(0, 0, 0, H);
       if (isStorm) {
@@ -2961,13 +2964,17 @@
           } else if (backflowDoor && c.rain_zone > 0) {
             title = `${c.name}（倒流中 ⇄）`;
           } else if (c.rain_zone > 0) {
-            title = `${c.name}（分区降雨）`;
+            title = `${c.name}（独立通量区）`;
           } else if (c.dormant && !c.is_movable) {
             title = `${c.name}（休眠）`;
           }
         }
 
         let sub = `${c.head_m.toFixed(c.has_threshold ? 2 : 1)} m · ${fmtVolShort(c.volume_m3)}`;
+        if (Math.abs(c.point_source_m3s || 0) > 1e-6) {
+          const ps = Number(c.point_source_m3s);
+          sub += ` · ${ps > 0 ? "+" : ""}${ps.toFixed(1)} m³/s`;
+        }
         if (c.is_movable) {
           sub = `${c.evap_factor <= 1e-6 ? "带盖零蒸发" : "敞口"} · ${fmtVolShort(c.volume_m3)}`;
         } else if (!alarm && c.seep_target >= 0 && isSub[c.seep_target] && !c.dormant) {
