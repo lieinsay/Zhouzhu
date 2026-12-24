@@ -294,6 +294,7 @@ int main(int argc, char **argv) {
         if(!a.count("--seed") || version.size()!=32 || version.find_first_not_of(hex)!=std::string::npos)return usage();
         try {
             std::string line;
+            auto cache=a["--cache"];
             while(std::getline(std::cin,line)) {
                 const auto pos=line.find(' ');
                 int node;
@@ -302,7 +303,8 @@ int main(int argc, char **argv) {
                 if(run.size()!=36 || run.find_first_not_of("0123456789abcdef-")!=std::string::npos)return usage();
                 const auto dir=version+"-"+std::to_string(node)+"/"+run+"/";
                 if(nature::read(dir+"input.tsv")!=cfg.text)throw std::runtime_error("批次内岛群配置发生变化");
-                nature::group(cfg,seed,node,dir+"planet.bin",dir+"group");
+                nature::group(cfg,seed,node,dir+"planet.bin",dir+"group",cache);
+                cache.clear(); // 后续群使用进程内同一份已核对的群界。
                 nature::event("complete",node,0);
             }
             return 0;
@@ -312,7 +314,7 @@ int main(int argc, char **argv) {
         int node;
         if (!parse_id(a["--node"],node) || !a.count("--planet") || !a.count("--seed") || !a.count("--out")) return usage();
         try {
-            nature::group(cfg,seed,node,a["--planet"],a["--out"]);
+            nature::group(cfg,seed,node,a["--planet"],a["--out"],a["--cache"]);
             return 0;
         } catch(const std::exception &e) { std::fprintf(stderr,"%s\n",e.what()); return 1; }
     }

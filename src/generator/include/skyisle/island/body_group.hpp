@@ -11,6 +11,6 @@ void survey_body_group(const Group& native_group, const PlanetView& pv, const Co
 // 保留普通整群的聚落、资源和天气。逐岛交付，调用方不必同时持有全群的连续体。
 using ReceiveBody = std::function<void(const IslandBody3D&, const LocalWaterForcing&, const Group&)>;
 Group generate_body_group(const NodeInputs& inp, const PlanetView& pv, const Config& cfg, int threads,
-                          const ReceiveBody& receive);
+                          const ReceiveBody& receive,const std::function<void(const Group&)>& coast_ready={});
 
 } // namespace skyisle::island

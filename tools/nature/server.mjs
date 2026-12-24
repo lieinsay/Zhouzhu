@@ -42,7 +42,7 @@ function serve() {
       if (req.method === "GET") {
         if(audit)return send(groups.details(groups.information(audit[1],Number(audit[2]))));
         if(route==="/api/cases")return send(listCases(workspace));
-        if(atlas)return send(atlas[2] ? groups.coast(groups.information(atlas[1],Number(atlas[2]))) : groups.catalog(atlas[1]));
+        if(atlas)return send(atlas[2] ? groups.displayCoast(groups.information(atlas[1],Number(atlas[2]))) : groups.catalog(atlas[1]));
         if(route==="/api/samples")return send(groups.pinned());
         if (files.has(route)) {
           const file = files.get(route);

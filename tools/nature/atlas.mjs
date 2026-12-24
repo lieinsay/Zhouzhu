@@ -13,6 +13,71 @@ export function atomicJSON(file,value) {
   fs.renameSync(tmp,file);
 }
 
+function traceLoops(id,collect,append) {
+  const edges=new Map();
+  const link=(a,b)=>{
+    if(!edges.has(a))edges.set(a,[]);
+    edges.get(a).push(b);
+  };
+  collect((a,b)=>{link(a,b);link(b,a);});
+  if(!edges.size||[...edges.values()].some(v=>v.length!==2))throw Error("岸线未闭合 · 岛 "+id);
+  const loops=[];
+  while(edges.size) {
+    const first=edges.keys().next().value,points=[];
+    let prev=-1,i=first;
+    do {
+      const pair=edges.get(i);
+      if(!pair)throw Error("岸线重复经过同一顶点");
+      append(points,i);
+      edges.delete(i);
+      const next=pair[0]===prev?pair[1]:pair[0];
+      prev=i;i=next;
+    } while(i!==first);
+    loops.push(points);
+  }
+  return loops;
+}
+
+// NXZ1 是当前任务的临时岸线。它只携带群内水平坐标，不提供推测高程和岛底。
+export function decodeFootprint(bytes,info,token) {
+  let p=4;
+  const u32=()=>{const n=bytes.readUInt32LE(p);p+=4;return n;};
+  if(bytes.toString("ascii",0,4)!=="NXZ1"||u32()!==info.seed||u32()!==info.node)throw Error("缩略图来源不符");
+  const count=u32(),islands=[];
+  if(!count||count>512)throw Error("缩略图岛数无效");
+  for(let id=0;id<count;id++){
+    const n=u32(),offset=p;
+    if(n<3||n>(bytes.length-p)/16)throw Error("缩略图顶点数量无效");
+    p+=8*n;
+    const loops=traceLoops(id,link=>{
+      for(let j=0;j<n;j++){
+        const a=u32(),b=u32();
+        if(a>=n||b>=n||a===b)throw Error("缩略图边索引错误");
+        link(a,b);
+      }
+    },(pts,i)=>{
+      const x=bytes.readFloatLE(offset+8*i),z=bytes.readFloatLE(offset+8*i+4);
+      if(!Number.isFinite(x)||!Number.isFinite(z))throw Error("缩略图坐标无效");
+      pts.push(x,z);
+    });
+    if(loops.reduce((sum,line)=>sum+line.length,0)!==2*n)throw Error("缩略图存在孤立点");
+    islands.push({id,loops});
+  }
+  if(p!==bytes.length)throw Error("缩略图有多余字节");
+  return {id:info.id,node:info.node,preview:token,islands};
+}
+
+export function checkFootprint(early,final) {
+  if(early.id!==final.id||early.node!==final.node||early.islands.length!==final.islands.length)
+    throw Error("缩略图与最终岛群不符");
+  for(const {id,loops} of early.islands) {
+    const actual=final.islands[id].loops;
+    if(loops.length!==actual.length||loops.some((line,j)=>line.length*2!==actual[j].length||
+        line.some((v,k)=>v!==actual[j][(k>>1)*4+(k&1)])))
+      throw Error("缩略图与最终岸线不一致 · 岛 #"+id);
+  }
+}
+
 export function coastlines(bytes,record) {
   if(hash(bytes)!==record.overview) throw Error("群级轮廓指纹不符");
   const buffer=bytes.byteOffset===0&&bytes.byteLength===bytes.buffer.byteLength ? bytes.buffer :
@@ -20,34 +85,18 @@ export function coastlines(bytes,record) {
   const {meta,data,indices}=decode(buffer);
   if(meta.seed!==record.seed||meta.node!==record.node||meta.islands.length!==record.count)throw Error("轮廓来源不一致");
   const islands=meta.islands.map((island,id)=>{
-    const edges=new Map();
-    const link=(a,b)=>{
-      if(!edges.has(a))edges.set(a,[]);
-      edges.get(a).push(b);
-    };
-    for(let i=island.first;i<island.first+island.count;i+=3) {
-      const a=indices[i],b=indices[i+1],c=indices[i+2];
-      // 侧壁的第一面由两只顶点和首点正下方的底点组成。
-      if((a&1)||(b&1)||c!==a+1)continue;
-      if(data[a*10+9]!==id||data[b*10+9]!==id)throw Error("轮廓串岛");
-      link(a,b);link(b,a);
-    }
-    if(!edges.size||[...edges.values()].some(v=>v.length!==2))throw Error("岸线未闭合 · 岛 "+id);
-    const loops=[];
-    while(edges.size) {
-      const first=edges.keys().next().value,points=[];
-      let prev=-1,i=first;
-      do {
-        const pair=edges.get(i);
-        if(!pair)throw Error("岸线重复经过同一顶点");
-        const k=i*10;
-        points.push(data[k],data[k+2],data[k+1],data[k+11]);
-        edges.delete(i);
-        const next=pair[0]===prev?pair[1]:pair[0];
-        prev=i;i=next;
-      } while(i!==first);
-      loops.push(points);
-    }
+    const loops=traceLoops(id,link=>{
+      for(let i=island.first;i<island.first+island.count;i+=3) {
+        const a=indices[i],b=indices[i+1],c=indices[i+2];
+        // 侧壁的第一面由两只顶点和首点正下方的底点组成。
+        if((a&1)||(b&1)||c!==a+1)continue;
+        if(data[a*10+9]!==id||data[b*10+9]!==id)throw Error("轮廓串岛");
+        link(a,b);
+      }
+    },(points,i)=>{
+      const k=i*10;
+      points.push(data[k],data[k+2],data[k+1],data[k+11]);
+    });
     return {id,rim:island.rim,loops};
   });
   return {id:record.id,node:record.node,overview:record.overview,islands};

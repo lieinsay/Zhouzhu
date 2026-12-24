@@ -66,7 +66,7 @@ export function islands({planet,job,initial,flight,selectPoint,review,start}) {
   let groupPose,wholePose,probeSeq=0,marker,showMarks=true;
   const viewer=$("islands");
   let transfer=null,worldSpan=0,islandSpan=0,overview=null,interior=null;
-  const atlas=flight?.({planet,job,initial,selectPoint,review,start,toast:flashMessage,
+  const atlas=flight?.({planet,job,initial,selectPoint,review,start,toast:flashMessage,groupStatus,
     open(node,approach,island,direct){
       const q=new URLSearchParams({v:job().id,group:node,view:island==null?"group":"island"});
       if(island!=null)q.set("island",island);
@@ -264,6 +264,17 @@ export function islands({planet,job,initial,flight,selectPoint,review,start}) {
     return "/api/groups/"+info.id+"/"+info.node;
   }
   let inspection=0;
+  function groupStatus(row) {
+    const id=planet.selection?.id;
+    if(id===undefined||row?.node!==id||$("groupOpen").hidden)return;
+    ++inspection;
+    const label={ready:"进入已生成岛群",running:"生成中，完成后进入",queued:"优先进入",failed:"重试生成群",outline:"展开已存轮廓"};
+    $("groupOpen").textContent=label[row.state]+" #"+id+" →";
+    const note=row.preview?"已显示平面岸线，完整地形生成中":row.state==="ready"?
+      "已生成 "+row.count+" 个连续岛体 · 拉近查看真实轮廓":row.state==="failed"?"生成失败，可重试":"对准群心拉近可展开岛群";
+    const scope=document.querySelector(".scope");
+    scope.replaceChildren(document.createElement("i"),note);
+  }
   async function sync() {
     atlas?.sync();
     const ticket=++inspection;

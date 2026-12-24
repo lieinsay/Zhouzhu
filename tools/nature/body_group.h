@@ -7,6 +7,7 @@
 #include "island_data/island_package.h"
 #include "skyisle/island/body_group.hpp"
 #include "skyisle/planet/view.hpp"
+#include "territory_cache.h"
 
 #include <chrono>
 #include <cstdio>
@@ -81,16 +82,21 @@ inline Json compare_native(const isl::Group &g,const isl::IslandBody3D &b) {
     return j;
 }
 
-inline void group(const GenConfig &cfg,uint64_t seed,int node,const std::string &planet,const std::string &out) {
+inline void footprint(const isl::Group&,const std::string&);
+inline void group(const GenConfig &cfg,uint64_t seed,int node,const std::string &planet,const std::string &out,
+                  const std::string& cache={}) {
     if (!skyisle::planet::natural_v2(cfg.planet) || cfg.island.num.empty() || seed>UINT32_MAX)
         throw std::invalid_argument("需指定 v2 行星、原始种子及岛体参数");
     event("verify");
     const auto ps=gen_core::planet_state(cfg,seed);
-    if (read(planet)!=gen_export::planet_bin(ps->world,seed,"seed"+std::to_string(seed)+" natural-v2",&cfg.planet))
+    const auto published=read(planet);
+    if (published!=gen_export::planet_bin(ps->world,seed,"seed"+std::to_string(seed)+" natural-v2",&cfg.planet))
         throw std::invalid_argument("按配置复算与选定版本的行星包不一致，未展开岛群");
     auto input=skyisle::planet::node_inputs(ps->world.islands,ps->world.climate,node,seed,cfg.planet);
     input.pop=0;
     fresh(out);
+    if(!cache.empty() && cfg.island.get("territory.enabled",1.)!=0)
+        event(prepare_boundaries(ps->view,cfg,seed,published,cache,out));
     const auto dir=out+"/watershed";
     Json islands=Json::arr();
     Json audit=object({{"seed",seed},{"node",node},{"lat",input.lat},{"lon",input.lon},
@@ -120,6 +126,11 @@ inline void group(const GenConfig &cfg,uint64_t seed,int node,const std::string 
             write(stem+".zib",zib);
             write(stem+".hydro",std::string(reinterpret_cast<const char*>(hydro.data()),hydro.size()));
             ++done;
+        },[&](const isl::Group& native) {
+            if(native.territory.has_violation && native.territory.violation>1.e-7)
+                throw std::runtime_error("原生岸线越界，未发布预览");
+            footprint(native,out+"/coast.nxz");
+            event("coast",int(native.islands.size()),int(native.islands.size()));
         });
     if (!done || done!=int(g.islands.size())) throw std::runtime_error("缺失岛体");
     // 独立实验还要读同一群的日历，不能拿别的岛群的 weather.tsv 配包。

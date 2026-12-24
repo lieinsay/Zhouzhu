@@ -4,7 +4,7 @@ import {createHash,randomUUID} from "node:crypto";
 import {spawn} from "node:child_process";
 import {createInterface} from "node:readline";
 import {here,repo} from "./workspace.mjs";
-import {atomicJSON,coastlines,freeze,outline,pruneViews} from "./atlas.mjs";
+import {atomicJSON,coastlines,freeze,outline,pruneViews,decodeFootprint,checkFootprint} from "./atlas.mjs";
 import {checkTarget,readCase,saveCase} from "./cases.mjs";
 import {inspectCoast,shorelineGap} from "./audit.mjs";
 import {readPlanet} from "./planet.mjs";
@@ -22,6 +22,8 @@ async function fileHash(file) {
 const cameras=json(path.join(here,"p1-cameras.json"));
 const fixture=json(path.join(repo,"tests/fixtures/p1-6068-1-zww2-zhy1.json"));
 const stages={
+  bounds_hit:"已复用全星群界",bounds_saved:"已保存全星群界",bounds_uncached:"已解算群界，未写入缓存",
+  coast:"岸线已确定，正在生成地形",
   verify:"复算行星并核对全群坐标", forming:"按邻域约束布局，构建原生岸线与地质",
   body:"写入连续岛体与静态水情",formed:"全群岛体已形成",outline:"从交付岛体提取群级轮廓",
   read:"读回岛体、前期天气和供水",triangulate:"生成整岛贴岸网格、侧壁和岛底",
@@ -32,14 +34,18 @@ function progress(task,line) {
   const match=/^nature (\w+) (\d+) (\d+)$/.exec(line);
   if(!match)return;
   const [,key,done,total]=match;
+  if(key==="coast" && task.onCoast) {
+    try { task.onCoast(); }
+    catch(e){task.previewError=e.message;}
+  }
   const suffix=["outline","body","formed"].includes(key)?" · "+done+"/"+total:"";
   task.stage=(stages[key]??key)+suffix;
   task.log.push({stage:task.stage,ms:Date.now()-task.started});
 }
 
 // 每个进程一次只处理一群。批次结束时释放，交互预取可短暂保留同一版的群界。
-function groupProcess(exe,root,info,runId,signal,key) {
-  const child=spawn(exe,["nature-batch","--config",info.key+"/"+runId+"/input.tsv","--seed",String(info.seed),"--version",info.id],
+function groupProcess(exe,root,info,runId,signal,key,cache) {
+  const child=spawn(exe,["nature-batch","--config",info.key+"/"+runId+"/input.tsv","--seed",String(info.seed),"--version",info.id,"--cache",cache],
     {cwd:root,signal,windowsHide:true,stdio:["pipe","pipe","pipe"]});
   let active,error="",ended=false;
   const fail=e=>{error=e.message;ended=true;};
@@ -127,6 +133,7 @@ export class Groups {
     this.paused=new Set();
     this.samples=path.join(workspace.root,".samples");
     this.index=new Map();
+    this.previews=new Map();
     // 只恢复用户显式排入的批次。重启后先暂停，镜头预取不跨会话追跑。
     for(const j of workspace.jobs.values()) {
       const file=this.planFile(j.id);
@@ -157,17 +164,19 @@ export class Groups {
   async form(info,task,runId,cwd,config) {
     const {id,job,seed,node}=info,exe=this.workspace.exe,signal=this.controller.signal;
     const batch=task.priority==="batch",slot=batch?"worker":"foreground";
+    const cache=path.join(this.workspace.root,".cache",task.program,id);
+    fs.mkdirSync(cache,{recursive:true});
     let worker=this[slot];
     const reuse=batch ? worker||this.queue.some(q=>q.id===id && this.tasks.get(q.key)?.priority==="batch") : this.idleMs>0;
     // 转向后不等待旧目标。两个前台任务重叠时，后到的仍使用原来的独立进程。
     if(!reuse || worker?.busy)
-      return run(exe,cwd,"nature-group",{config:"input.tsv",planet:"planet.bin",seed,node,out:"group"},task,signal);
+      return run(exe,cwd,"nature-group",{config:"input.tsv",planet:"planet.bin",seed,node,out:"group",cache:path.relative(cwd,cache)},task,signal);
     if(!batch)clearTimeout(this.idleTimer);
     const key=[id,job.sha256,hash(config),task.program].join("/");
     task.reused=!!worker && worker.usable() && worker.key===key;
     if(!task.reused) {
       worker?.close();
-      worker=this[slot]=groupProcess(exe,this.root,info,runId,signal,key);
+      worker=this[slot]=groupProcess(exe,this.root,info,runId,signal,key,path.relative(this.root,cache));
     }
     worker.busy=true;
     try {
@@ -223,6 +232,9 @@ export class Groups {
     const record=this.record(info)??this.proof(info);
     if(!record)throw Error("岛群尚未生成");
     return outline(info,record);
+  }
+  displayCoast(info) {
+    return this.previews.get(info.key)??this.coast(info);
   }
   planet(job) {
     if(this.world?.hash!==job.sha256)
@@ -286,7 +298,8 @@ export class Groups {
     }
     const list=new Map(this.index.get(id));
     for(const t of this.tasks.values()) if(t.id===id&&t.state!=="ready")
-      list.set(t.node,{node:t.node,state:t.state,stage:t.stage,error:t.error,priority:t.priority,caseKey:t.caseKey,comparedTo:t.comparedTo});
+      list.set(t.node,{node:t.node,state:t.state,stage:t.stage,error:t.error,priority:t.priority,caseKey:t.caseKey,
+        comparedTo:t.comparedTo,preview:this.previews.get(id+"-"+t.node)?.preview});
     return {id,paused:this.paused.has(id),groups:[...list.values()]};
   }
   manage(id,body) {
@@ -441,6 +454,8 @@ export class Groups {
       }
       throw e;
     } finally {
+      this.previews.delete(info.key);
+      delete task.onCoast;
       // 只处置本次创建的临时目录，历史目录及已经发布的群一律保留。
       if(!task.published && fs.existsSync(cwd)) {
         const realRoot=fs.realpathSync(root);
@@ -479,6 +494,11 @@ export class Groups {
       const expected=prior??proof;
       if(expected && hash(config)!==expected.files["config.tsv"])throw Error("历史输入已变更，保留旧结果");
       fs.writeFileSync(path.join(cwd,"input.tsv"),config);
+      if(!expected)task.onCoast=()=>{
+        const shape=decodeFootprint(read(path.join(cwd,"group","coast.nxz")),info,runId);
+        this.previews.set(info.key,shape);
+        task.previewMs=Date.now()-task.started;
+      };
       await this.form(info,task,runId,cwd,config);
       analysis=json(path.join(cwd,"group","analysis.json"));
       count=analysis.islands.length;
@@ -503,6 +523,12 @@ export class Groups {
     let audit;
     if(!sample) {
       const shape=coastlines(read(path.join(cwd,"overview.ng")),record);
+      const preview=this.previews.get(info.key);
+      if(preview) {
+        checkFootprint(preview,shape);
+        record.previewMs=task.previewMs;
+      }
+      if(task.previewError)record.previewError=task.previewError;
       audit=this.inspect(info,record,shape);
       atomicJSON(path.join(root,"outline.json"),shape);
       record.outlineHash=hash(JSON.stringify(shape));

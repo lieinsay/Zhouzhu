@@ -23,24 +23,25 @@ function projectCoast(ctx,planet,p,shape) {
   const R=planet.planet.head.radius_km[0]*1000;
   const xx=(east[0]-planet.cx)/R,xy=(east[1]-planet.cy)/R;
   const zx=(south[0]-planet.cx)/R,zy=(south[1]-planet.cy)/R;
-  for(const layer of [3,2]) {
+  const flat=!!shape.preview;
+  for(const layer of flat?[0]:[3,2]) {
     ctx.beginPath();
     for(const island of shape.islands)for(const pts of island.loops) {
-      for(let i=0;i<pts.length;i+=4) {
-        const h=pts[i+layer]/R;
+      for(let i=0;i<pts.length;i+=flat?2:4) {
+        const h=flat?0:pts[i+layer]/R;
         const px=x+xx*pts[i]+zx*pts[i+1]+(x-planet.cx)*h;
         const py=y+xy*pts[i]+zy*pts[i+1]+(y-planet.cy)*h;
         if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
       }
       ctx.closePath();
     }
-    ctx.fillStyle=layer===3?"#34404b":"#80a268";
+    ctx.fillStyle=flat?"#548b80":layer===3?"#34404b":"#80a268";
     ctx.fill("evenodd");
-    ctx.strokeStyle=layer===3?"#283443":"#dbe3a8";ctx.lineWidth=.7;ctx.stroke();
+    ctx.strokeStyle=flat?"#abe8d3":layer===3?"#283443":"#dbe3a8";ctx.lineWidth=.7;ctx.stroke();
   }
 }
 
-export function flight({planet,job,selectPoint,open,toast,initial,review,start}) {
+export function flight({planet,job,selectPoint,open,toast,initial,review,start,groupStatus}) {
   let version=null,items=new Map(),show=false,paused=false,poll,revision=0;
   let landing=review && initial.get("v")===job()?.id && !initial.has("view") && initial.get("review");
   let target=null,automatic=false,pointer=null,timer,waiting=null,blocked=false;
@@ -223,6 +224,8 @@ export function flight({planet,job,selectPoint,open,toast,initial,review,start})
       if(seq!==revision || id!==version)return;
       paused=result.paused;
       items=new Map(result.groups.map(r=>[r.node,r]));
+      groupStatus(items.get(planet.selection?.id));
+      for(const [node,shape] of shapes)if(shape.preview && shape.preview!==items.get(node)?.preview)shapes.delete(node);
       if(landing) {
         const action=landing;landing=null;
         $("openAtlas").click();
@@ -232,7 +235,10 @@ export function flight({planet,job,selectPoint,open,toast,initial,review,start})
       }
       status();planet.drawSoon();
       if(target!==null)settle();
-      if(result.groups.some(r=>r.state==="running" || (!paused && r.state==="queued")))poll=setTimeout(refresh,1000);
+      if(result.groups.some(r=>r.state==="running" || (!paused && r.state==="queued"))) {
+        const focused=items.get(target);
+        poll=setTimeout(refresh,focused?.state==="running" && !focused.preview && items.size<500?200:800);
+      }
     } catch(e) {
       if(id===version) {banner("任务状态暂不可用 · "+e.message);poll=setTimeout(refresh,3000);}
     }
@@ -261,7 +267,7 @@ export function flight({planet,job,selectPoint,open,toast,initial,review,start})
       turn();
       selectPoint({id:p.id,lat:p.lat,lon:p.lon});
       open(p.id,pose,null,token.direct);
-    } else banner("#"+r.node+" · "+(r.stage||states[r.state])+" · 可转向其他岛群");
+    } else banner("#"+r.node+" · "+(r.preview?"平面岸线预览 · ":"")+(r.stage||states[r.state])+" · 可转向其他岛群");
   }
   async function go(node,through=false,prefetch=false,direct=null) {
     if(!version || !onPlanet() || !Number.isInteger(node) || !planet.points[node])return;
@@ -307,7 +313,7 @@ export function flight({planet,job,selectPoint,open,toast,initial,review,start})
       const d=(x-px)**2+(y-py)**2;
       if(d<best){nearest=p.id;best=d;}
       const r=items.get(p.id);
-      if(zoom>=14 && ["ready","outline"].includes(r?.state))visible.push({p,d});
+      if(zoom>=14 && (r?.preview||["ready","outline"].includes(r?.state)))visible.push({p,d});
       if(show) {
         ctx.beginPath();ctx.arc(x,y,r?5:2,0,Math.PI*2);
         ctx.fillStyle=auditColor(r);ctx.fill();
@@ -320,9 +326,11 @@ export function flight({planet,job,selectPoint,open,toast,initial,review,start})
         const id=version;fetching.add(p.id);
         request(api()+"/"+p.id).then(data=>{
           if(version!==id || data.id!==id || data.node!==p.id)return;
+          if(data.preview && data.preview!==items.get(p.id)?.preview)return;
           if(shapes.size>=32)shapes.delete(shapes.keys().next().value);
           shapes.set(p.id,data);planet.drawSoon();
-        }).catch(e=>{if(version===id)banner(e.message);}).finally(()=>{if(version===id)fetching.delete(p.id);});
+        }).catch(e=>{if(version===id && items.get(p.id)?.state!=="failed")banner(e.message);})
+          .finally(()=>{if(version===id)fetching.delete(p.id);});
       }
     }
     if(!blocked && zoom>=16 && !planet.spinning && !planet.drawing && (!waiting || waiting.through))aim(nearest);

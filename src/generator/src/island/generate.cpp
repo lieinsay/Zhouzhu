@@ -242,7 +242,7 @@ WatershedReplayOptions watershed_moment(const Config& config, int day, double se
 }
 
 static GeneratedGroup generate_resolved(const NodeInputs& inp, const PlanetView& pv, const Config& c,
-                                         const GenerationOptions& options) {
+                                         const GenerationOptions& options,const std::function<void(const Group&)>& coast_ready={}) {
     const int steps = options.steps;
     if (!options.lod_resolutions_m.empty() && steps < 2) throw std::invalid_argument("LOD requires the hydro stage");
     if (options.watershed_refinement != 0 && (options.watershed_refinement < 1 || options.watershed_refinement > 64 || steps < 2)) {
@@ -285,6 +285,7 @@ static GeneratedGroup generate_resolved(const NodeInputs& inp, const PlanetView&
     GeneratedGroup result;
     result.group = build_terrain(inp, pv, c, options.res_m, options.threads);
     Group& g = result.group;
+    if(coast_ready)coast_ready(g);
     finalize_islands(g);
     if (steps >= 2) {
         build_hydro(g, pv, c, options.threads);
@@ -400,13 +401,13 @@ GeneratedGroup generate(const NodeInputs& inp, const PlanetView& pv, const Confi
 }
 
 Group generate_body_group(const NodeInputs& inp, const PlanetView& pv, const Config& cfg, int threads,
-                          const ReceiveBody& receive) {
+                          const ReceiveBody& receive,const std::function<void(const Group&)>& coast_ready) {
     if (!receive) throw std::invalid_argument("group needs an island body receiver");
     // 保留原生水域下的真实陆表分类，只绕过自动安排的另一套流域床面演化。
     GenerationOptions options;
     options.threads = std::max(1, threads);
     options.res_m = cfg.get("res_m", 100.0);
-    Group group = generate_resolved(inp, pv, cfg, options).group;
+    Group group = generate_resolved(inp, pv, cfg, options,coast_ready).group;
     if (group.islands.empty()) throw std::runtime_error("empty island group");
     auto weather = collect_watershed_weather(group, cfg, 1);
     attach_previous_weather_year(weather, group, cfg);

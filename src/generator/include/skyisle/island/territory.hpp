@@ -16,7 +16,8 @@ struct CapacityModel {
     int sweeps=0, certificates=0, added_pairs=0;
     double worst_relative=0, max_pressure_km=0;
 };
-const CapacityModel& capacity_model(const PlanetView& pv,double gap_km,double reach,double reach_km);
+const CapacityModel& capacity_model(const PlanetView& pv,double gap_km,double reach,double reach_km,
+                                    CapacityModel* verified=nullptr);
 // 岛的局部栅格（X − ox, Y − oy：相对岛的质心）上陆地在各分界线法向的最远投影
 std::vector<double> mask_support(const Shape& s, double ox, double oy, const std::vector<Limit>& lim, double res_km);
 std::vector<double> profile_support(const std::vector<double>& prof, const std::vector<Limit>& lim, double res_km);

@@ -10,7 +10,7 @@
 
 namespace skyisle::island {
 
-const CapacityModel& capacity_model(const PlanetView& pv,double gap_km,double reach,double reach_km) {
+const CapacityModel& capacity_model(const PlanetView& pv,double gap_km,double reach,double reach_km,CapacityModel* verified) {
     struct Entry {double radius,surface,cap,gap,reach,reach_km;std::vector<double> lat,lon,area;
         std::vector<std::array<double,4>> exclusions;CapacityModel model;};
     static std::mutex mutex;static std::vector<std::unique_ptr<Entry>> cache;
@@ -21,7 +21,8 @@ const CapacityModel& capacity_model(const PlanetView& pv,double gap_km,double re
     auto e=std::make_unique<Entry>();e->radius=pv.radius_km;e->surface=pv.surface_radius_km;e->cap=pv.land_frac_cap;
     e->gap=gap_km;e->reach=reach;e->reach_km=reach_km;e->lat=pv.isl_lat;e->lon=pv.isl_lon;e->area=pv.isl_area;
     e->exclusions=pv.exclusion_caps;
-    e->model=detail::CapacitySolver(pv,gap_km,reach,reach_km).solve();cache.push_back(std::move(e));return cache.back()->model;
+    e->model=verified?std::move(*verified):detail::CapacitySolver(pv,gap_km,reach,reach_km).solve();
+    cache.push_back(std::move(e));return cache.back()->model;
 }
 
 std::vector<Limit> limits(const PlanetView& pv,int64_t node,double gap_km,double reach,double reach_km) {
