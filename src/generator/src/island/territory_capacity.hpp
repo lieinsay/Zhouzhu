@@ -64,13 +64,34 @@ class CapacitySolver {
         const double limit=km/R_+1e-6;
         return km>=0 && dx*dx+dy*dy+dz*dz>limit*limit;
     }
-    std::vector<std::vector<Limit>> edges_,exclusions_;
+    std::vector<std::vector<Limit>> edges_,exclusions_,active_;
+    // 只用于构造裁剪加速表的压力包络，不限制求解。超过包络后回到全边表。
+    static constexpr double pressure_window=128.;
+    void reduce_prefixes() {
+        active_.resize(n_);
+        for(size_t i=0;i<n_;++i) {
+            Polygon outside={{-box_,-box_},{box_,-box_},{box_,box_},{-box_,box_}},next;
+            double radius=polygon_radius(outside);
+            for(const auto& e:edges_[i]) {
+                // 0 <= 双方压力 <= P。前缀各面外放 P 给出所有候选多边形的外包络。
+                // 即使本面内收 P 仍远于该包络，球面修正也不会激活它。按原次序保留其余面。
+                const double base=e.limit_km-.5*gap_;
+                if(base-pressure_window>radius+1e-6)continue;
+                active_[i].push_back(e);
+                clip_into(outside,e.ux,e.uy,base+pressure_window,next);
+                outside.swap(next);
+                radius=polygon_radius(outside);
+            }
+        }
+    }
     // 单位球上分箱。箱内保留原群号，只排除两侧边界都不可能触及的整箱。
     struct Bin {
-        std::vector<size_t> ids;
+        std::vector<size_t> ids,changed;
         double x,y,z,radius=0,min_r=0,max_r=0,max_pressure=0,max_reach=0;
     };
     std::vector<Bin> bins_;
+    std::vector<Polygon> previous_;
+    std::vector<double> previous_pressure_,previous_radius_;
     CapacityModel result_;
     Limit pair(size_t i,size_t j,double d) const {
         const double dl=lon_[j]-lon_[i];
@@ -82,7 +103,9 @@ class CapacitySolver {
     }
     bool add(size_t i,const Limit& L) {
         for(const auto& e:edges_[i])if(e.node==L.node)return false;
-        edges_[i].push_back(L);return true;
+        edges_[i].push_back(L);
+        if(!active_.empty())active_[i].push_back(L);
+        return true;
     }
     double bound(size_t i,const Limit& L,double own,bool spherical) const {
         return spherical_bound(L.limit_km+own-result_.pressure_km[L.node],L.dist_km,gap_,R_,spherical?result_.radius_bound_km[i]:0.);
@@ -90,7 +113,8 @@ class CapacitySolver {
     Polygon polygon(size_t i,double own,bool spherical) const {
         Polygon p={{-box_,-box_},{box_,-box_},{box_,box_},{-box_,box_}};
         Polygon next;
-        for(const auto& e:edges_[i]){
+        const auto& candidates=active_.empty()||own>pressure_window?edges_[i]:active_[i];
+        for(const auto& e:candidates){
             clip_into(p,e.ux,e.uy,bound(i,e,own,spherical),next);
             p.swap(next);
         }
@@ -106,6 +130,11 @@ class CapacitySolver {
     int certify(bool spherical) {
         std::vector<Polygon> polys(n_);std::vector<double> extents(n_);
         for(size_t i=0;i<n_;++i){polys[i]=polygon(i,result_.pressure_km[i],spherical);extents[i]=polygon_radius(polys[i]);}
+        // 一对群的判定只取决于双方多边形、压力和球冠包络。与上轮结束时逐项相同才复用。
+        std::vector<uint8_t> changed(n_,1);
+        if(spherical && !previous_.empty())for(size_t i=0;i<n_;++i)
+            changed[i]=result_.pressure_km[i]!=previous_pressure_[i] ||
+                       result_.radius_bound_km[i]!=previous_radius_[i] || polys[i]!=previous_[i];
         const auto reach0=[&](size_t i){
             const double a=std::max(extents[i]+1e-8,spherical?result_.radius_bound_km[i]:0.);
             return a+.5*gap_-result_.pressure_km[i];
@@ -113,7 +142,9 @@ class CapacitySolver {
         // 本轮中平面只会继续裁小，初始外包络始终是上界。压力只在轮间更新。
         for(auto& b:bins_) {
             b.max_pressure=0.;b.max_reach=0.;
+            b.changed.clear();
             for(size_t j:b.ids) {
+                if(changed[j])b.changed.push_back(j);
                 b.max_pressure=std::max(b.max_pressure,result_.pressure_km[j]);
                 b.max_reach=std::max(b.max_reach,reach0(j));
             }
@@ -129,7 +160,8 @@ class CapacitySolver {
         for(size_t i=0;i<n_;++i) {
           candidates.clear();
           for(const auto& b:bins_) {
-            if(b.ids.back()<=i)continue;
+            const auto& ids=changed[i]?b.ids:b.changed;
+            if(ids.empty()||ids.back()<=i)continue;
             if(gap_>=0 && r_[i]>0 && b.min_r>0) {
                 // 对下方逐对 reach 的两项各取箱内上界。弦长下界也超过上界才跳过。
                 const double a=(1.+b.max_r/r_[i])*(reach0(i)+b.max_pressure);
@@ -138,7 +170,7 @@ class CapacitySolver {
                 const double x=x_[i]-b.x,y=y_[i]-b.y,z=sl_[i]-b.z;
                 if(x*x+y*y+z*z>limit*limit)continue;
             }
-            for(const size_t j:b.ids)if(j>i)candidates.push_back(j);
+            for(const size_t j:ids)if(j>i)candidates.push_back(j);
           }
           // 与全量遍历的裁剪顺序一致。
           std::sort(candidates.begin(),candidates.end());
@@ -168,6 +200,11 @@ class CapacitySolver {
             }
         }
         }
+        if(spherical) {
+            previous_=std::move(polys);
+            previous_pressure_=result_.pressure_km;
+            previous_radius_=result_.radius_bound_km;
+        }
         ++result_.certificates;result_.added_pairs+=added;return added;
     }
     double required(size_t i) const {
@@ -188,7 +225,7 @@ public:
         for(size_t i=0;i<n_;++i) {
             const std::array<int,3> k={int(std::floor(4*x_[i])),int(std::floor(4*y_[i])),int(std::floor(4*sl_[i]))};
             const auto [it,fresh]=lookup.emplace(k,bins_.size());
-            if(fresh)bins_.push_back({{},(k[0]+.5)/4.,(k[1]+.5)/4.,(k[2]+.5)/4.,0.,r_[i],r_[i]});
+            if(fresh)bins_.push_back({{},{},(k[0]+.5)/4.,(k[1]+.5)/4.,(k[2]+.5)/4.,0.,r_[i],r_[i]});
             auto& b=bins_[it->second];b.ids.push_back(i);
             b.min_r=std::min(b.min_r,r_[i]);b.max_r=std::max(b.max_r,r_[i]);
             b.radius=std::max(b.radius,std::hypot(x_[i]-b.x,y_[i]-b.y,sl_[i]-b.z));
@@ -215,6 +252,7 @@ public:
             return result_;
         }
         if(!pv_.exclusion_caps.empty())exclusions_.resize(n_);
+        if(gap_>=0.)reduce_prefixes();
         for(int outer=0;outer<64;++outer) {
             if(trace){size_t count=0;for(const auto& e:edges_)count+=e.size();std::fprintf(stderr,"capacity outer=%d edges=%zu\n",outer,count);}
             bool radius_changed=false;
@@ -244,6 +282,7 @@ public:
                     while(polygon_area(polygon(i,hi,true))<target){hi=lo+2*(hi-lo);if(hi-lo>R_)throw std::runtime_error("群界容量：可用域面积不能收敛");}
                     for(int k=0;k<40;++k){const double mid=.5*(lo+hi);if(polygon_area(polygon(i,mid,true))<target)lo=mid;else hi=mid;}
                     result_.pressure_km[i]=hi;
+                    if(hi>pressure_window)active_.clear();
                     valid[i]=0;
                     for(const auto& e:edges_[i])valid[e.node]=0;
                 }
@@ -260,6 +299,7 @@ public:
             for(size_t i=0;i<n_;++i)if(polygon_radius(polygon(i,result_.pressure_km[i],false))>result_.radius_bound_km[i]+1e-8)enclosed=false;
             if(!enclosed)continue;
             (void)radius_changed;
+            active_.clear();
             for(auto& es:edges_)std::stable_sort(es.begin(),es.end(),[](const auto& a,const auto& b){return a.dist_km!=b.dist_km?a.dist_km<b.dist_km:a.node<b.node;});
             result_.boundaries=edges_;result_.usable_area_km2.resize(n_);
             for(size_t i=0;i<n_;++i) {
