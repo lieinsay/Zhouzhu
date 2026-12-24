@@ -981,7 +981,7 @@
 
       const key = `${scene.schema_hash || allC.length}:c=${effComp === null ? "all" : effComp}:n=${allC.length}`;
       if (this._cachedKey !== key || !this._cachedModel) {
-        const visibleContainerMask = allC.map((c) => effComp === null || c.component_id === effComp);
+        const visibleContainerMask = allC.map((c) => !c.retired && (effComp === null || c.component_id === effComp));
         const visibleDoorMask = allD.map((d) =>
           d.a >= 0 && d.a < allC.length && visibleContainerMask[d.a] &&
           (d.b < 0 || (d.b < allC.length && visibleContainerMask[d.b]))
@@ -1010,8 +1010,8 @@
     }
 
     setScene(scene) {
-      const prevHash = this.scene ? this.scene.schema_hash : null;
-      const curHash = scene ? scene.schema_hash : null;
+      const prevBase = this.scene ? (this.scene.base_schema_hash || this.scene.schema_hash) : null;
+      const curBase = scene ? (scene.base_schema_hash || scene.schema_hash) : null;
       const hasMultiComps = Boolean(
         scene &&
         Array.isArray(scene.components) &&
@@ -1024,7 +1024,7 @@
       }
       this.scene = scene;
       this._ensureModel(scene);
-      if (curHash && curHash !== prevHash) {
+      if (curBase && curBase !== prevBase) {
         this.applyCameraPreset("overview", true);
       }
       if (this.visible) this.render();

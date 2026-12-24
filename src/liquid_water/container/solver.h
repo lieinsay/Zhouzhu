@@ -52,12 +52,17 @@ public:
     bool advance_to(WorldState &state, double t_target_s,
             const AdvanceOptions &options, std::string &r_error);
 
-    // 事务式序列化与校验读回
+    // 事务式序列化与校验读回（save_state 在发生动态改图时自动携带活动图载荷）
     std::string save_state(const WorldState &state) const;
     bool load_state(std::string_view bytes, WorldState &r_out, std::string &r_error) const;
+    // 完整快照事务式恢复：同步恢复动态改图后的活动图、连通分量与世界状态，失败不破坏原对象
+    bool load_snapshot(std::string_view bytes, WorldState &r_out, std::string &r_error);
 
     // 查询辅助
+    const GraphDef &base_graph() const { return base_graph_; }
     const GraphDef &graph() const { return graph_; }
+    uint64_t base_graph_schema_hash() const;
+    bool is_topology_mutated() const { return topology_mutated_; }
     const std::vector<WeatherSegment> &weather() const { return weather_; }
     const std::vector<ActionDef> &actions() const { return actions_; }
     size_t component_count() const;
@@ -86,7 +91,9 @@ private:
     ContainerWorld(GraphDef graph, std::vector<WeatherSegment> weather,
             std::vector<ActionDef> actions, std::unique_ptr<Impl> impl);
 
+    GraphDef base_graph_;
     GraphDef graph_;
+    bool topology_mutated_ = false;
     std::vector<WeatherSegment> weather_;
     std::vector<ActionDef> actions_;
     SolverStats stats_;

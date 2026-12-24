@@ -69,6 +69,10 @@ bool validate_graph(const GraphDef &graph, std::string &r_error) {
             r_error = "容器 [" + std::to_string(i) + "] " + c.name + " 雨面积/蒸发系数/渗透率不能为负或非有限";
             return false;
         }
+        if (c.retired && (c.rain_area_m2 > 0.0 || c.seep_rate_ms > 0.0)) {
+            r_error = "容器 [" + std::to_string(i) + "] " + c.name + " 已填平归档，受水面积与渗透率必须为 0";
+            return false;
+        }
         if (c.rain_zone < 0) {
             r_error = "容器 [" + std::to_string(i) + "] " + c.name + " 降雨分区索引不能为负";
             return false;
@@ -198,6 +202,36 @@ bool validate_weather(const std::vector<WeatherSegment> &weather, std::string &r
     return true;
 }
 
+bool validate_knots_helper(const std::vector<Knot> &knots, const std::string &label, std::string &r_error) {
+    if (knots.size() < 2) {
+        r_error = label + " 至少需要 2 个几何折点";
+        return false;
+    }
+    if (std::abs(knots[0].volume_m3) > 1e-12) {
+        r_error = label + " 首个折点体积必须为 0";
+        return false;
+    }
+    for (size_t k = 0; k < knots.size(); ++k) {
+        const auto &kn = knots[k];
+        if (!is_finite_nonneg(kn.volume_m3) || !std::isfinite(kn.head_m) ||
+                !is_finite_nonneg(kn.area_m2) || !is_finite_nonneg(kn.seep_area_m2)) {
+            r_error = label + " 折点包含非法数值";
+            return false;
+        }
+        if (k > 0) {
+            if (!(kn.volume_m3 > knots[k - 1].volume_m3)) {
+                r_error = label + " 折点体积必须严格递增";
+                return false;
+            }
+            if (!(kn.head_m > knots[k - 1].head_m)) {
+                r_error = label + " 折点水位必须严格递增";
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 bool validate_single_action(const GraphDef &graph, const ActionDef &a, std::string &r_error) {
     const int32_t n = static_cast<int32_t>(graph.containers.size());
     const int32_t e_count = static_cast<int32_t>(graph.doors.size());
@@ -282,6 +316,93 @@ bool validate_single_action(const GraphDef &graph, const ActionDef &a, std::stri
                 return false;
             }
             break;
+        case ActionKind::ReshapeContainer: {
+            if (!a.mutation) {
+                r_error = "重塑容器形状缺少 TopologyMutation 数据";
+                return false;
+            }
+            if (a.idx1 < 0 || a.idx1 >= n || graph.containers[static_cast<size_t>(a.idx1)].retired) {
+                r_error = "重塑容器索引越界或容器已填平归档";
+                return false;
+            }
+            if (!validate_knots_helper(a.mutation->new_knots, "重塑容器 [" + std::to_string(a.idx1) + "]", r_error)) {
+                return false;
+            }
+            if (a.mutation->new_rain_area_m2 >= 0.0 && !is_finite_nonneg(a.mutation->new_rain_area_m2)) {
+                r_error = "重塑容器受水面积非法";
+                return false;
+            }
+            break;
+        }
+        case ActionKind::SplitContainer: {
+            if (!a.mutation) {
+                r_error = "拆分容器缺少 TopologyMutation 数据";
+                return false;
+            }
+            if (a.idx1 < 0 || a.idx1 >= n || graph.containers[static_cast<size_t>(a.idx1)].retired) {
+                r_error = "拆分容器索引越界或容器已填平归档";
+                return false;
+            }
+            const auto &m = *a.mutation;
+            if (!validate_knots_helper(m.split_part_a.knots, "拆分容器 A", r_error) ||
+                    !validate_knots_helper(m.split_part_b.knots, "拆分容器 B", r_error)) {
+                return false;
+            }
+            if (!is_finite_nonneg(m.split_part_a.rain_area_m2) || !is_finite_nonneg(m.split_part_a.evap_factor) ||
+                    !is_finite_nonneg(m.split_part_a.seep_rate_ms) ||
+                    !is_finite_nonneg(m.split_part_b.rain_area_m2) || !is_finite_nonneg(m.split_part_b.evap_factor) ||
+                    !is_finite_nonneg(m.split_part_b.seep_rate_ms)) {
+                r_error = "拆分后容器物理参数非法";
+                return false;
+            }
+            if (m.split_door.a != a.idx1 || m.split_door.b != n) {
+                r_error = "拆分连接门端点必须为 (idx1, N)";
+                return false;
+            }
+            if (!std::isfinite(m.split_door.sill_m) || !is_finite_nonneg(m.split_door.conductance) ||
+                    !is_finite_nonneg(m.split_door.waterfall_delay_s)) {
+                r_error = "拆分连接门门槛/导水率/延迟非法";
+                return false;
+            }
+            for (int32_t did : m.move_doors_to_b) {
+                if (did < 0 || did >= e_count) {
+                    r_error = "拆分重定向门索引越界";
+                    return false;
+                }
+                const auto &dd = graph.doors[static_cast<size_t>(did)];
+                if (dd.a != a.idx1 && dd.b != a.idx1) {
+                    r_error = "拆分重定向门未连接被拆分容器";
+                    return false;
+                }
+            }
+            break;
+        }
+        case ActionKind::AddTopology: {
+            if (!a.mutation || (a.mutation->add_containers.empty() && a.mutation->add_doors.empty())) {
+                r_error = "动态新增拓扑缺少容器或边界数据";
+                return false;
+            }
+            GraphDef cand = graph;
+            for (const auto &c : a.mutation->add_containers) cand.containers.push_back(c);
+            for (const auto &d : a.mutation->add_doors) cand.doors.push_back(d);
+            if (!validate_graph(cand, r_error)) {
+                r_error = "动态新增拓扑后容器图校验失败: " + r_error;
+                return false;
+            }
+            break;
+        }
+        case ActionKind::RetireContainer: {
+            if (a.idx1 < 0 || a.idx1 >= n || graph.containers[static_cast<size_t>(a.idx1)].retired) {
+                r_error = "填平归档容器索引越界或已归档";
+                return false;
+            }
+            if (a.idx2 != -1 && (a.idx2 < 0 || a.idx2 >= n || a.idx2 == a.idx1 ||
+                    graph.containers[static_cast<size_t>(a.idx2)].retired)) {
+                r_error = "填平归档残水去向容器索引非法或已归档";
+                return false;
+            }
+            break;
+        }
         default:
             r_error = "外部动作枚举值无效";
             return false;
@@ -290,16 +411,49 @@ bool validate_single_action(const GraphDef &graph, const ActionDef &a, std::stri
 }
 
 bool validate_actions(const GraphDef &graph, const std::vector<ActionDef> &actions, std::string &r_error) {
+    GraphDef shadow = graph;
     for (size_t i = 0; i < actions.size(); ++i) {
         const auto &a = actions[i];
         std::string sub_err;
-        if (!validate_single_action(graph, a, sub_err)) {
+        if (!validate_single_action(shadow, a, sub_err)) {
             r_error = "外部动作 [" + std::to_string(i) + "] " + sub_err;
             return false;
         }
         if (i > 0 && a.t_s < actions[i - 1].t_s - 1e-12) {
             r_error = "外部动作序列必须按时间非递减排序";
             return false;
+        }
+        // 在轻量影子图上同步拓扑变更，使后续引用新容器/新门的动作能被准确校验
+        if (a.kind == ActionKind::ReshapeContainer && a.mutation) {
+            auto &c = shadow.containers[static_cast<size_t>(a.idx1)];
+            c.knots = a.mutation->new_knots;
+            if (a.mutation->new_rain_area_m2 >= 0.0) c.rain_area_m2 = a.mutation->new_rain_area_m2;
+            const double new_bed = c.knots[0].head_m;
+            for (auto &d : shadow.doors) {
+                if (d.a == a.idx1 || (d.two_way && d.b == a.idx1)) {
+                    if (d.sill_m < new_bed) d.sill_m = new_bed;
+                    if (d.is_dam && d.base_sill_m < new_bed) d.base_sill_m = new_bed;
+                }
+            }
+        } else if (a.kind == ActionKind::SplitContainer && a.mutation) {
+            const int32_t src = a.idx1;
+            const int32_t new_idx = static_cast<int32_t>(shadow.containers.size());
+            shadow.containers[static_cast<size_t>(src)] = a.mutation->split_part_a;
+            shadow.containers.push_back(a.mutation->split_part_b);
+            for (int32_t did : a.mutation->move_doors_to_b) {
+                auto &d = shadow.doors[static_cast<size_t>(did)];
+                if (d.a == src) d.a = new_idx;
+                else if (d.b == src) d.b = new_idx;
+            }
+            shadow.doors.push_back(a.mutation->split_door);
+        } else if (a.kind == ActionKind::AddTopology && a.mutation) {
+            for (const auto &c : a.mutation->add_containers) shadow.containers.push_back(c);
+            for (const auto &d : a.mutation->add_doors) shadow.doors.push_back(d);
+        } else if (a.kind == ActionKind::RetireContainer) {
+            auto &c = shadow.containers[static_cast<size_t>(a.idx1)];
+            c.retired = true;
+            c.rain_area_m2 = 0.0;
+            c.seep_rate_ms = 0.0;
         }
     }
     return true;
@@ -323,6 +477,7 @@ uint64_t graph_schema_hash(const GraphDef &graph) {
         hash_double(h, c.seep_rate_ms);
         hash_mix(h, static_cast<uint64_t>(c.seep_target + 1));
         hash_mix(h, static_cast<uint64_t>(c.rain_zone));
+        if (c.retired) hash_mix(h, 0x52455449ULL);
         hash_mix(h, c.threshold_events.size());
         for (const auto &ev : c.threshold_events) {
             hash_mix(h, static_cast<uint64_t>(ev.knot_index + 1));

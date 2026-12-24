@@ -171,6 +171,14 @@
 
     updateScene(scene) {
       if (!scene) return;
+      const prevLen = this.scene && Array.isArray(this.scene.containers) ? this.scene.containers.length : -1;
+      const prevDLen = this.scene && Array.isArray(this.scene.doors) ? this.scene.doors.length : -1;
+      const curLen = Array.isArray(scene.containers) ? scene.containers.length : 0;
+      const curDLen = Array.isArray(scene.doors) ? scene.doors.length : 0;
+      if (curLen !== prevLen || curDLen !== prevDLen) {
+        this.setScene(scene);
+        return;
+      }
       this.scene = scene;
       if (this.visible) this.render();
     }

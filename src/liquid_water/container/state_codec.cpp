@@ -119,10 +119,174 @@ size_t total_threshold_count(const GraphDef &g) {
     return c;
 }
 
+constexpr size_t kMaxCodecCount = 1000000u;
+
+void write_graph(Writer &w, const GraphDef &g) {
+    w.u32(static_cast<uint32_t>(g.containers.size()));
+    for (const auto &c : g.containers) {
+        w.str(c.name);
+        w.u32(static_cast<uint32_t>(c.knots.size()));
+        for (const auto &k : c.knots) {
+            w.f64(k.volume_m3);
+            w.f64(k.head_m);
+            w.f64(k.area_m2);
+            w.f64(k.seep_area_m2);
+        }
+        w.f64(c.rain_area_m2);
+        w.f64(c.evap_factor);
+        w.f64(c.seep_rate_ms);
+        w.i32(c.seep_target);
+        w.i32(c.rain_zone);
+        w.u8(static_cast<uint8_t>((c.is_movable ? 1u : 0u) | (c.retired ? 2u : 0u)));
+        w.u32(static_cast<uint32_t>(c.threshold_events.size()));
+        for (const auto &ev : c.threshold_events) {
+            w.str(ev.label);
+            w.i32(ev.knot_index);
+            w.f64(ev.threshold_volume_m3);
+            w.u8(static_cast<uint8_t>((ev.trigger_on_rising ? 1u : 0u) | (ev.trigger_on_falling ? 2u : 0u)));
+        }
+    }
+    w.u32(static_cast<uint32_t>(g.doors.size()));
+    for (const auto &d : g.doors) {
+        w.str(d.name);
+        w.i32(d.a);
+        w.i32(d.b);
+        w.f64(d.sill_m);
+        w.f64(d.conductance);
+        w.u8(static_cast<uint8_t>((d.two_way ? 1u : 0u) | (d.feeds_waterfall ? 2u : 0u) | (d.is_dam ? 4u : 0u)));
+        w.f64(d.waterfall_delay_s);
+        w.f64(d.base_sill_m);
+        w.f64(d.max_conductance);
+        w.f64(d.pressure_limit_head_m);
+        w.f64(d.erode_rate);
+        w.f64(d.collapse_wear_frac);
+    }
+    w.u32(static_cast<uint32_t>(g.pumps.size()));
+    for (const auto &p : g.pumps) {
+        w.str(p.name);
+        w.i32(p.drive_door);
+        w.i32(p.pump_src);
+        w.i32(p.pump_dst);
+        w.f64(p.lift_ratio);
+    }
+    w.u32(static_cast<uint32_t>(g.causal_links.size()));
+    for (const auto &lk : g.causal_links) {
+        w.i32(lk.container_a);
+        w.i32(lk.container_b);
+    }
+}
+
+bool read_graph(Reader &rd, GraphDef &r_out, std::string &r_error) {
+    GraphDef g;
+    uint32_t nc = 0;
+    if (!rd.u32(nc) || nc == 0 || nc > kMaxCodecCount) {
+        r_error = "存档活动图容器数量非法";
+        return false;
+    }
+    g.containers.resize(nc);
+    for (uint32_t i = 0; i < nc; ++i) {
+        auto &c = g.containers[i];
+        uint32_t nk = 0;
+        uint8_t flags = 0;
+        uint32_t nt = 0;
+        if (!rd.str(c.name, 4096) || !rd.u32(nk) || nk < 2 || nk > 10000u) {
+            r_error = "存档活动图容器头或折点数量非法";
+            return false;
+        }
+        c.knots.resize(nk);
+        for (uint32_t k = 0; k < nk; ++k) {
+            auto &kn = c.knots[k];
+            if (!rd.f64(kn.volume_m3) || !rd.f64(kn.head_m) || !rd.f64(kn.area_m2) || !rd.f64(kn.seep_area_m2)) {
+                r_error = "存档活动图折点数据截断";
+                return false;
+            }
+        }
+        if (!rd.f64(c.rain_area_m2) || !rd.f64(c.evap_factor) || !rd.f64(c.seep_rate_ms) ||
+                !rd.i32(c.seep_target) || !rd.i32(c.rain_zone) || !rd.u8(flags) || !rd.u32(nt) || nt > 10000u) {
+            r_error = "存档活动图容器字段截断";
+            return false;
+        }
+        c.is_movable = (flags & 1u) != 0;
+        c.retired = (flags & 2u) != 0;
+        c.threshold_events.resize(nt);
+        for (uint32_t t = 0; t < nt; ++t) {
+            auto &ev = c.threshold_events[t];
+            uint8_t ef = 0;
+            if (!rd.str(ev.label, 4096) || !rd.i32(ev.knot_index) || !rd.f64(ev.threshold_volume_m3) || !rd.u8(ef)) {
+                r_error = "存档活动图阈值事件损坏";
+                return false;
+            }
+            ev.trigger_on_rising = (ef & 1u) != 0;
+            ev.trigger_on_falling = (ef & 2u) != 0;
+        }
+    }
+
+    uint32_t nd = 0;
+    if (!rd.u32(nd) || nd > kMaxCodecCount) {
+        r_error = "存档活动图门数量非法";
+        return false;
+    }
+    g.doors.resize(nd);
+    for (uint32_t e = 0; e < nd; ++e) {
+        auto &d = g.doors[e];
+        uint8_t flags = 0;
+        if (!rd.str(d.name, 4096) || !rd.i32(d.a) || !rd.i32(d.b) || !rd.f64(d.sill_m) ||
+                !rd.f64(d.conductance) || !rd.u8(flags) || !rd.f64(d.waterfall_delay_s) ||
+                !rd.f64(d.base_sill_m) || !rd.f64(d.max_conductance) || !rd.f64(d.pressure_limit_head_m) ||
+                !rd.f64(d.erode_rate) || !rd.f64(d.collapse_wear_frac)) {
+            r_error = "存档活动图门字段截断";
+            return false;
+        }
+        d.two_way = (flags & 1u) != 0;
+        d.feeds_waterfall = (flags & 2u) != 0;
+        d.is_dam = (flags & 4u) != 0;
+    }
+
+    uint32_t np = 0;
+    if (!rd.u32(np) || np > kMaxCodecCount) {
+        r_error = "存档活动图泵回环数量非法";
+        return false;
+    }
+    g.pumps.resize(np);
+    for (uint32_t i = 0; i < np; ++i) {
+        auto &p = g.pumps[i];
+        if (!rd.str(p.name, 4096) || !rd.i32(p.drive_door) || !rd.i32(p.pump_src) ||
+                !rd.i32(p.pump_dst) || !rd.f64(p.lift_ratio)) {
+            r_error = "存档活动图泵回环损坏";
+            return false;
+        }
+    }
+
+    uint32_t nl = 0;
+    if (!rd.u32(nl) || nl > kMaxCodecCount) {
+        r_error = "存档活动图因果组连接数量非法";
+        return false;
+    }
+    g.causal_links.resize(nl);
+    for (uint32_t i = 0; i < nl; ++i) {
+        if (!rd.i32(g.causal_links[i].container_a) || !rd.i32(g.causal_links[i].container_b)) {
+            r_error = "存档活动图因果组连接损坏";
+            return false;
+        }
+    }
+
+    if (!validate_graph(g, r_error)) {
+        r_error = "存档活动图校验失败: " + r_error;
+        return false;
+    }
+    r_out = std::move(g);
+    return true;
+}
+
 } // namespace
 
-std::string serialize_state(const GraphDef &graph, const WorldState &state) {
+std::string serialize_snapshot(const GraphDef &base_graph, const GraphDef &active_graph,
+        bool topology_mutated, const WorldState &state) {
     Writer payload;
+    payload.u8(topology_mutated ? 1u : 0u);
+    if (topology_mutated) {
+        write_graph(payload, active_graph);
+    }
     payload.f64(state.t_s);
     payload.u32(state.next_action_idx);
 
@@ -181,7 +345,7 @@ std::string serialize_state(const GraphDef &graph, const WorldState &state) {
         payload.str(ev.detail);
     }
 
-    const uint64_t schema = graph_schema_hash(graph);
+    const uint64_t schema = graph_schema_hash(base_graph);
     const uint32_t crc = crc32_local(payload.buf);
 
     Writer full;
@@ -195,8 +359,13 @@ std::string serialize_state(const GraphDef &graph, const WorldState &state) {
     return full.buf;
 }
 
-bool try_deserialize_state(std::string_view bytes, const GraphDef &expected_graph,
-        WorldState &r_out, std::string &r_error) {
+std::string serialize_state(const GraphDef &graph, const WorldState &state) {
+    return serialize_snapshot(graph, graph, false, state);
+}
+
+bool try_deserialize_snapshot_impl(std::string_view bytes, const GraphDef &expected_base_graph,
+        bool allow_mutated_graph, GraphDef &r_active_graph, bool &r_topology_mutated,
+        WorldState &r_state, std::string &r_error) {
     if (bytes.size() < kHeaderSize) {
         r_error = "存档字节过短，无法读取文件头";
         return false;
@@ -228,12 +397,31 @@ bool try_deserialize_state(std::string_view bytes, const GraphDef &expected_grap
         r_error = "存档 CRC32 校验失败";
         return false;
     }
-    if (schema != graph_schema_hash(expected_graph)) {
-        r_error = "存档拓扑指纹与当前容器图不匹配";
+    if (schema != graph_schema_hash(expected_base_graph)) {
+        r_error = "存档基准拓扑指纹与当前容器图不匹配";
         return false;
     }
 
     Reader rd(payload_view.data(), payload_view.size());
+    uint8_t mut_flag = 0;
+    if (!rd.u8(mut_flag) || mut_flag > 1) {
+        r_error = "存档动态图标记非法";
+        return false;
+    }
+    const bool has_mutated = (mut_flag != 0);
+    if (has_mutated && !allow_mutated_graph) {
+        r_error = "存档包含动态改图载荷，请调用 load_snapshot 恢复";
+        return false;
+    }
+
+    GraphDef cand_graph = expected_base_graph;
+    if (has_mutated) {
+        if (!read_graph(rd, cand_graph, r_error)) {
+            return false;
+        }
+    }
+    const GraphDef &expected_graph = cand_graph;
+
     WorldState tmp;
     if (!rd.f64(tmp.t_s) || !finite_nonneg(tmp.t_s) || !rd.u32(tmp.next_action_idx)) {
         r_error = "存档时间或动作游标损坏";
@@ -383,8 +571,24 @@ bool try_deserialize_state(std::string_view bytes, const GraphDef &expected_grap
         return false;
     }
 
-    r_out = std::move(tmp);
+    r_active_graph = std::move(cand_graph);
+    r_topology_mutated = has_mutated;
+    r_state = std::move(tmp);
     return true;
+}
+
+bool try_deserialize_snapshot(std::string_view bytes, const GraphDef &expected_base_graph,
+        GraphDef &r_active_graph, bool &r_topology_mutated, WorldState &r_state, std::string &r_error) {
+    return try_deserialize_snapshot_impl(bytes, expected_base_graph, true,
+            r_active_graph, r_topology_mutated, r_state, r_error);
+}
+
+bool try_deserialize_state(std::string_view bytes, const GraphDef &expected_graph,
+        WorldState &r_out, std::string &r_error) {
+    GraphDef unused_graph;
+    bool unused_mutated = false;
+    return try_deserialize_snapshot_impl(bytes, expected_graph, false,
+            unused_graph, unused_mutated, r_out, r_error);
 }
 
 } // namespace zhouzhu::liquid_water::container

@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -41,6 +42,7 @@ struct ContainerDef {
     int32_t rain_zone = 0;       // 降雨分区索引，支持局地暴雨差异
     bool is_movable = false;     // 移动容器标识（如水桶）
     std::vector<ThresholdEventDef> threshold_events;
+    bool retired = false;        // 填平归档标识（永久零水零输入零开销休眠，不改变容器下标）
 };
 
 // 相邻容器接触边（门）：河道交界、坝、溢洪道、河堤、闸门、悬崖口、湿膜溢流边统一表达
@@ -102,6 +104,26 @@ enum class ActionKind : uint8_t {
     SetDoorSill = 5,          // door = idx1，直接设置门槛高程 sill_m = init_sill_m = value
     SetDoorBoundaryStub = 6,  // door = idx1，恢复初始门槛与导水率并切换刚性（value=0）或外部边界响应桩（value=erode_rate, aux_value=pressure_limit_head_m）
     SetPointSource = 7,       // target = idx1，设置持续定点源汇（value = rate_m3s，正值注入，负值抽取，0 关闭）
+    ReshapeContainer = 8,     // container = idx1，替换容器几何折点表（可选同时修改 rain_area_m2），严格保持水量不变
+    SplitContainer = 9,       // container = idx1，按拆前水位守恒拆分为 part_a(idx1) 与 part_b(N)，新增 split_door 并重定向 move_doors_to_b
+    AddTopology = 10,         // 动态追加干容器与接触边界（可桥接原本不连通的分组）
+    RetireContainer = 11,     // container = idx1, drain_target = idx2（-1 要求当前已排干；否则将残水转移至 idx2 后填平归档）
+};
+
+struct TopologyMutation {
+    // ReshapeContainer (idx1 = container_idx)
+    std::vector<Knot> new_knots;
+    double new_rain_area_m2 = -1.0; // < 0 保持原值
+
+    // SplitContainer (idx1 = src_container_idx)
+    ContainerDef split_part_a;
+    ContainerDef split_part_b;
+    DoorDef split_door;
+    std::vector<int32_t> move_doors_to_b;
+
+    // AddTopology
+    std::vector<ContainerDef> add_containers;
+    std::vector<DoorDef> add_doors;
 };
 
 struct ActionDef {
@@ -112,6 +134,7 @@ struct ActionDef {
     double value = 0.0;
     double aux_value = 0.0;
     std::string label;
+    std::shared_ptr<const TopologyMutation> mutation;
 };
 
 enum class EventKind : uint8_t {

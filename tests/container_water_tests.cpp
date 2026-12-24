@@ -1456,6 +1456,175 @@ void test_continuous_point_source_sink() {
     std::cout << "  PASS\n\n";
 }
 
+void test_dynamic_topology_mutations() {
+    std::cout << "[Test 9] Dynamic Topology Mutations (Reshape, Split, Add/Merge, Retire, ZZCW v3)\n";
+    std::string err;
+
+    // 9A. ReshapeContainer（填浅抬高水位触发溢流 + 挖深降水位），水量零损失且 1s 展开 vs 折叠一致
+    {
+        GraphDef g;
+        g.containers.push_back({"Basin", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
+        g.containers.push_back({"Out", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false,
+                {{"Out_wet", 0, 0.0, true, true}}});
+        g.doors.push_back({"Basin->Out", 0, 1, 14.0, 2.0, false, false, 0.0});
+        std::vector<WeatherSegment> weather = {{0.0, 1000.0, 0.0, {0.0}}};
+
+        auto mut_fill = std::make_shared<TopologyMutation>();
+        mut_fill->new_knots = {{0, 12.0, 100.0, 0.0}, {1000.0, 22.0, 100.0, 0.0}}; // 填高 2m：300m3 水位从 13m 顶到 15m > 14m 门槛！
+        auto mut_deep = std::make_shared<TopologyMutation>();
+        mut_deep->new_knots = {{0, 8.0, 100.0, 0.0}, {1400.0, 22.0, 100.0, 0.0}}; // 挖深 4m
+
+        std::vector<ActionDef> actions = {
+            {20.0, ActionKind::ReshapeContainer, 0, -1, 2.0, 0.0, "fill_shallow", mut_fill},
+            {120.0, ActionKind::ReshapeContainer, 0, -1, 4.0, 0.0, "deepen", mut_deep},
+        };
+
+        auto wf = ContainerWorld::try_create(g, weather, actions, err);
+        auto wu = ContainerWorld::try_create(g, weather, actions, err);
+        CHECK(wf && wu, err);
+
+        WorldState sf, su;
+        CHECK(wf->make_initial_state({300.0, 0.0}, sf, err), err);
+        CHECK(wu->make_initial_state({300.0, 0.0}, su, err), err);
+
+        AdvanceOptions of; of.folded = true;
+        AdvanceOptions ou; ou.folded = false; ou.unfolded_dt_s = 1.0;
+
+        CHECK(wf->advance_to(sf, 200.0, of, err), err);
+        CHECK(wu->advance_to(su, 200.0, ou, err), err);
+
+        const auto diff = compare_states(wf->graph(), su, sf);
+        CHECK(sf.volumes_m3[1] > 50.0, "填浅抬高水位后应越过门槛溢流至 Out");
+        CHECK(std::abs(compute_mass_residual(sf, 300.0)) < 1e-9, "9A 质量守恒残差应 < 1e-9");
+        CHECK(diff.max_vol_rel < 1e-7, "9A 展开 vs 折叠相对偏差应 < 1e-7");
+        CHECK(diff.event_seq_match, "9A 事件序列应一致");
+    }
+
+    // 9B. SplitContainer（拦腰筑坝拆分为 A 与 B），按拆前水位精确守恒分水
+    {
+        GraphDef g;
+        g.containers.push_back({"Reach", {{0, 10.0, 200.0, 0.0}, {2000.0, 20.0, 200.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
+        g.containers.push_back({"Down", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
+        g.doors.push_back({"Reach->Down", 0, 1, 10.0, 1.0, false, false, 0.0});
+        std::vector<WeatherSegment> weather = {{0.0, 1000.0, 0.0, {0.0}}};
+
+        auto mut_split = std::make_shared<TopologyMutation>();
+        mut_split->split_part_a = {"Reach-A", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}};
+        mut_split->split_part_b = {"Reach-B", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}};
+        mut_split->split_door = {"A->B-Weir", 0, 2, 13.0, 2.0, false, false, 0.0};
+        mut_split->move_doors_to_b = {0}; // 原 Reach->Down 移至 B
+
+        std::vector<ActionDef> actions = {
+            {0.0, ActionKind::SetPointSource, 0, -1, 5.0, 0.0, "inflow"},
+            {60.0, ActionKind::SplitContainer, 0, -1, 0.5, 0.0, "split_weir", mut_split},
+        };
+
+        auto wf = ContainerWorld::try_create(g, weather, actions, err);
+        auto wu = ContainerWorld::try_create(g, weather, actions, err);
+        CHECK(wf && wu, err);
+
+        WorldState sf, su;
+        CHECK(wf->make_initial_state({400.0, 0.0}, sf, err), err);
+        CHECK(wu->make_initial_state({400.0, 0.0}, su, err), err);
+
+        AdvanceOptions of; of.folded = true;
+        AdvanceOptions ou; ou.folded = false; ou.unfolded_dt_s = 1.0;
+
+        CHECK(wf->advance_to(sf, 200.0, of, err), err);
+        CHECK(wu->advance_to(su, 200.0, ou, err), err);
+
+        CHECK(wf->graph().containers.size() == 3, "拆分后应有 3 个容器");
+        CHECK(wf->graph().doors[0].a == 2, "原下游门应已重定向至 B(2)");
+        CHECK(wf->head_m(sf, 0) > wf->head_m(sf, 2) + 0.5, "拦腰筑堰后上游 A 水位应高于下游 B");
+        const auto diff = compare_states(wf->graph(), su, sf);
+        CHECK(diff.max_vol_rel < 1e-6, "9B 展开 vs 折叠相对偏差应 < 1e-6");
+        CHECK(std::abs(compute_mass_residual(sf, 400.0)) < 1e-9, "9B 质量守恒残差应 < 1e-9");
+    }
+
+    // 9C. AddTopology（动态桥接两个不连通分量 2 -> 1）+ 9D. RetireContainer（有水拒删/无水归档）+ 9E. ZZCW v3 完整往返
+    {
+        GraphDef g;
+        g.containers.push_back({"Iso1", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
+        g.containers.push_back({"Iso2", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false,
+                {{"Iso2_wet", 0, 0.0, true, true}}});
+        g.containers.push_back({"DryPit", {{0, 5.0, 10.0, 0.0}, {100.0, 15.0, 10.0, 0.0}}, 100.0, 0.0, 0.0, -1, 0, false, {}});
+        std::vector<WeatherSegment> weather = {{0.0, 1000.0, 0.0, {0.0}}};
+
+        auto w = ContainerWorld::try_create(g, weather, {}, err);
+        CHECK(w != nullptr, err);
+        CHECK(w->component_count() == 3, "初始应为 3 个独立连通分组");
+
+        WorldState st;
+        CHECK(w->make_initial_state({500.0, 0.0, 0.0}, st, err), err);
+
+        // 先尝试在无排水目标时填平仍有水的 Iso1，必须拒绝且原状态完全不变
+        const auto bad_err_count_before = st.events.size();
+        std::string retire_err;
+        CHECK(!w->apply_action_now(st, {0.0, ActionKind::RetireContainer, 0, -1, 0.0, 0.0, "retire_wet_fail"}, retire_err),
+                "仍有积水且未指定去向容器时必须拒绝填平");
+        CHECK(!retire_err.empty());
+        CHECK(w->graph().containers.size() == 3 && !w->graph().containers[0].retired);
+        CHECK(st.volumes_m3[0] == 500.0 && st.events.size() == bad_err_count_before);
+
+        AdvanceOptions of; of.folded = true;
+        CHECK(w->advance_to(st, 30.0, of, err), err);
+
+        // 动态新增干渠容器(3)与两条门，桥接 Iso1(0) -> Canal(3) -> Iso2(1)
+        auto mut_add = std::make_shared<TopologyMutation>();
+        mut_add->add_containers.push_back({"Canal", {{0, 5.0, 50.0, 0.0}, {500.0, 15.0, 50.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false,
+                {{"Canal_wet", 0, 0.0, true, true}}});
+        mut_add->add_doors.push_back({"Iso1->Canal", 0, 3, 12.0, 2.0, false, false, 0.0});
+        mut_add->add_doors.push_back({"Canal->Iso2", 3, 1, 5.5, 2.0, false, false, 0.0});
+        CHECK(w->apply_action_now(st, {30.0, ActionKind::AddTopology, 0, 1, 12.0, 2.0, "dig_canal", mut_add}, err), err);
+        CHECK(w->component_count() == 2, "桥接后连通分组应从 3 合并为 2");
+        CHECK(w->is_topology_mutated());
+
+        // 填平已干的 DryPit(2)
+        CHECK(w->apply_action_now(st, {30.0, ActionKind::RetireContainer, 2, -1, 0.0, 0.0, "retire_dry"}, err), err);
+        CHECK(w->graph().containers[2].retired);
+
+        CHECK(w->advance_to(st, 100.0, of, err), err);
+        CHECK(st.volumes_m3[1] > 50.0, "新增水渠后 Iso1 的水应流入 Iso2");
+        CHECK(st.volumes_m3[2] == 0.0, "已填平归档的 DryPit 水量必须保持 0.0");
+
+        // 9E. ZZCW v3 完整快照保存与恢复续算
+        const std::string snap = w->save_state(st);
+        const uint64_t base_hash = w->base_graph_schema_hash();
+        CHECK(!snap.empty() && base_hash == graph_schema_hash(g), "ZZCW v3 头部须锚定 base_graph 指纹");
+
+        // 固定拓扑 load_state 必须拒收带动态改图载荷的快照
+        WorldState dummy_st;
+        std::string load_err;
+        CHECK(!w->load_state(snap, dummy_st, load_err), "带动态改图载荷的快照须拒收旧 load_state 接口");
+
+        // 损坏快照 load_snapshot 必须事务回滚不污染原 world
+        std::string bad_snap = snap;
+        bad_snap[bad_snap.size() - 1] ^= 0x55;
+        auto w_check = ContainerWorld::try_create(g, weather, {}, err);
+        WorldState st_before = dummy_st;
+        CHECK(!w_check->load_snapshot(bad_snap, st_before, load_err));
+        CHECK(w_check->graph().containers.size() == 3 && !w_check->is_topology_mutated());
+
+        // 正确恢复到基于 base_graph 创建的新 world 并续算至 200s
+        CHECK(w_check->load_snapshot(snap, dummy_st, err), err);
+        CHECK(w_check->graph().containers.size() == 4 && w_check->is_topology_mutated());
+        CHECK(w_check->graph().containers[2].retired);
+        CHECK(w_check->component_count() == 2);
+
+        CHECK(w->advance_to(st, 200.0, of, err), err);
+        CHECK(w_check->advance_to(dummy_st, 200.0, of, err), err);
+
+        const auto diff_v3 = compare_states(w->graph(), st, dummy_st);
+        CHECK(diff_v3.max_vol_rel < 1e-12, "9E ZZCW v3 快照恢复续算偏差应 < 1e-12");
+        CHECK(diff_v3.event_seq_match, "9E ZZCW v3 快照恢复续算事件应一致");
+        CHECK(std::abs(compute_mass_residual(dummy_st, 500.0)) < 1e-9, "9E 质量守恒残差应 < 1e-9");
+        std::cout << "  Reshape+Split+Add(3->2 comps)+Retire+ZZCWv3(" << snap.size()
+                  << " B): max_rel=" << std::scientific << diff_v3.max_vol_rel
+                  << " | MassRes=" << compute_mass_residual(dummy_st, 500.0) << " m3\n" << std::fixed;
+    }
+    std::cout << "  PASS\n\n";
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -1476,6 +1645,7 @@ int main(int argc, char **argv) {
     test_queries_and_live_interventions();
     test_real_island_6068_1_integration();
     test_continuous_point_source_sink();
+    test_dynamic_topology_mutations();
 
     if (g_failures > 0) {
         std::cerr << "FAILED: " << g_failures << " check(s) failed.\n";

@@ -920,6 +920,22 @@ button.mini{
   font-size:12px;
   padding:6px 8px;
 }
+.mut-section-label{
+  font-size:11px;
+  font-weight:650;
+  color:var(--sub);
+  margin-top:2px;
+}
+.mut-actions{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:5px;
+}
+.mut-actions button{
+  justify-content:center;
+  font-size:11.5px;
+  padding:5px 4px;
+}
 
 .compare-mini{
   display:flex;

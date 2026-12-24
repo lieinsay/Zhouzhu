@@ -380,6 +380,11 @@ public:
         for (int iter = 0; iter < N + 1 && changed; ++iter) {
             changed = false;
             for (int i = 0; i < N; ++i) {
+                if (def.containers[static_cast<size_t>(i)].retired) {
+                    clamped_zero[static_cast<size_t>(i)] = 1;
+                    clamped_extract[static_cast<size_t>(i)] = 0;
+                    continue;
+                }
                 if (st.V[static_cast<size_t>(i)] > 1e-12) continue;
                 const auto &cd = def.containers[static_cast<size_t>(i)];
                 const double ps = st.point_sources[static_cast<size_t>(i)];
@@ -943,6 +948,7 @@ public:
             if (opts.folded) {
                 bool idle = true;
                 for (size_t i = 0; i < def.containers.size(); ++i) {
+                    if (def.containers[i].retired) continue;
                     if (st.V[i] > 1e-12) { idle = false; break; }
                     if (w && def.containers[i].rain_area_m2 > 0.0 &&
                             rain_rate_for_zone(*w, def.containers[i].rain_zone) > 0.0) {
@@ -1378,6 +1384,265 @@ public:
     }
 };
 
+bool is_topology_mutation(ActionKind kind) {
+    return kind == ActionKind::ReshapeContainer ||
+            kind == ActionKind::SplitContainer ||
+            kind == ActionKind::AddTopology ||
+            kind == ActionKind::RetireContainer;
+}
+
+uint64_t comp_signature_hash(const ComponentDef &cd) {
+    uint64_t h = 0xcbf29ce484222325ULL;
+    auto mix = [&](uint64_t x) {
+        h ^= x + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+    };
+    auto mix_d = [&](double v) {
+        uint64_t bits = 0;
+        std::memcpy(&bits, &v, sizeof(bits));
+        mix(bits);
+    };
+    mix(cd.global_containers.size());
+    mix(cd.global_doors.size());
+    mix(cd.global_pumps.size());
+    for (int32_t gc : cd.global_containers) mix(static_cast<uint64_t>(gc));
+    for (const auto &c : cd.containers) {
+        mix(c.knots.size());
+        for (const auto &k : c.knots) {
+            mix_d(k.volume_m3); mix_d(k.head_m); mix_d(k.area_m2); mix_d(k.seep_area_m2);
+        }
+        mix_d(c.rain_area_m2); mix_d(c.seep_rate_ms);
+        mix(static_cast<uint64_t>(c.seep_target + 1));
+        mix(static_cast<uint64_t>(c.rain_zone));
+        mix(c.retired ? 1ULL : 0ULL);
+        mix(c.threshold_events.size());
+        for (const auto &ev : c.threshold_events) {
+            mix(static_cast<uint64_t>(ev.knot_index + 1));
+            mix_d(resolve_threshold_volume(c, ev));
+            mix((ev.trigger_on_rising ? 1ULL : 0ULL) | (ev.trigger_on_falling ? 2ULL : 0ULL));
+        }
+    }
+    for (const auto &d : cd.doors) {
+        mix(static_cast<uint64_t>(d.a));
+        mix(static_cast<uint64_t>(d.b + 1));
+        mix_d(d.sill_m); mix_d(d.waterfall_delay_s);
+        mix((d.two_way ? 1ULL : 0ULL) | (d.feeds_waterfall ? 2ULL : 0ULL) | (d.is_dam ? 4ULL : 0ULL));
+        if (d.is_dam) {
+            mix_d(d.base_sill_m); mix_d(d.max_conductance); mix_d(d.collapse_wear_frac);
+        }
+    }
+    for (const auto &p : cd.pumps) {
+        mix(static_cast<uint64_t>(p.drive_door));
+        mix(static_cast<uint64_t>(p.pump_src));
+        mix(static_cast<uint64_t>(p.pump_dst));
+        mix_d(p.lift_ratio);
+    }
+    return h;
+}
+
+std::vector<int32_t> compute_threshold_offsets(const GraphDef &g) {
+    std::vector<int32_t> offsets(g.containers.size(), 0);
+    int32_t total = 0;
+    for (size_t i = 0; i < g.containers.size(); ++i) {
+        offsets[i] = total;
+        total += static_cast<int32_t>(g.containers[i].threshold_events.size());
+    }
+    return offsets;
+}
+
+void sync_container_thresholds(const GraphDef &g, int32_t c_idx,
+        const std::vector<int32_t> &threshold_offsets, WorldState &state) {
+    if (c_idx < 0 || static_cast<size_t>(c_idx) >= g.containers.size()) return;
+    const auto &cd = g.containers[static_cast<size_t>(c_idx)];
+    const double v = state.volumes_m3[static_cast<size_t>(c_idx)];
+    const int32_t base = threshold_offsets[static_cast<size_t>(c_idx)];
+    for (size_t k = 0; k < cd.threshold_events.size(); ++k) {
+        const auto &te = cd.threshold_events[k];
+        const double vt = resolve_threshold_volume(cd, te);
+        uint8_t &active = state.threshold_active[static_cast<size_t>(base + k)];
+        if (!active && te.trigger_on_rising && ((vt == 0.0) ? (v > 1e-9) : (v > vt + 1e-9))) {
+            active = 1;
+            state.events.push_back({state.t_s, EventKind::ThresholdUp, c_idx, static_cast<int32_t>(k), v, te.label});
+        } else if (active && te.trigger_on_falling && ((vt == 0.0) ? (v <= 1e-11) : (v < vt - 1e-9))) {
+            active = 0;
+            state.events.push_back({state.t_s, EventKind::ThresholdDown, c_idx, static_cast<int32_t>(k), v, te.label});
+        }
+    }
+}
+
+bool apply_topology_mutation_checked(GraphDef &g, WorldState &state, const ActionDef &act,
+        uint32_t act_idx, std::vector<int32_t> &r_threshold_offsets, std::string &r_error) {
+    if (!validate_single_action(g, act, r_error)) return false;
+
+    GraphDef cand_g = g;
+    WorldState cand_st = state;
+
+    if (act.kind == ActionKind::ReshapeContainer) {
+        const int32_t idx = act.idx1;
+        auto &cd = cand_g.containers[static_cast<size_t>(idx)];
+        cd.knots = act.mutation->new_knots;
+        if (act.mutation->new_rain_area_m2 >= 0.0) {
+            cd.rain_area_m2 = act.mutation->new_rain_area_m2;
+        }
+        const double new_bed = cd.knots[0].head_m;
+        for (size_t e = 0; e < cand_g.doors.size(); ++e) {
+            auto &dd = cand_g.doors[e];
+            auto &ds = cand_st.doors[e];
+            if (dd.a == idx || (dd.two_way && dd.b == idx)) {
+                if (dd.sill_m < new_bed) dd.sill_m = new_bed;
+                if (ds.sill_m < new_bed) ds.sill_m = new_bed;
+                if (ds.init_sill_m < new_bed) ds.init_sill_m = new_bed;
+                if (dd.is_dam && dd.base_sill_m < new_bed) dd.base_sill_m = new_bed;
+            }
+        }
+        if (!validate_graph(cand_g, r_error)) return false;
+        // 严格保持水量不变，按新形状重判阈值事件
+        sync_container_thresholds(cand_g, idx, r_threshold_offsets, cand_st);
+    } else if (act.kind == ActionKind::SplitContainer) {
+        const int32_t src = act.idx1;
+        const int32_t new_idx = static_cast<int32_t>(cand_g.containers.size());
+        const double v_orig = cand_st.volumes_m3[static_cast<size_t>(src)];
+        const double h_before = volume_to_head(cand_g.containers[static_cast<size_t>(src)], v_orig);
+        const auto &m = *act.mutation;
+
+        cand_g.containers[static_cast<size_t>(src)] = m.split_part_a;
+        cand_g.containers.push_back(m.split_part_b);
+        for (int32_t did : m.move_doors_to_b) {
+            auto &dd = cand_g.doors[static_cast<size_t>(did)];
+            auto &ds = cand_st.doors[static_cast<size_t>(did)];
+            if (dd.a == src) dd.a = new_idx;
+            else if (dd.b == src) dd.b = new_idx;
+            if (dd.a == new_idx || (dd.two_way && dd.b == new_idx)) {
+                const double bed_b = m.split_part_b.knots[0].head_m;
+                if (dd.sill_m < bed_b) dd.sill_m = bed_b;
+                if (ds.sill_m < bed_b) ds.sill_m = bed_b;
+                if (ds.init_sill_m < bed_b) ds.init_sill_m = bed_b;
+            }
+        }
+        cand_g.doors.push_back(m.split_door);
+        const DoorDef &sd = m.split_door;
+        cand_st.doors.push_back({sd.sill_m, sd.sill_m, sd.conductance, sd.conductance,
+                sd.erode_rate, sd.pressure_limit_head_m, false, false});
+        cand_st.waterfall_queues.emplace_back();
+        cand_st.waterfall_inflight_m3.push_back(0.0);
+
+        if (!validate_graph(cand_g, r_error)) return false;
+
+        // 按拆前水位高程守恒分水，确保 va + vb == v_orig 精确无损
+        double va = 0.0;
+        double vb = 0.0;
+        if (v_orig > 0.0) {
+            const double va_nat = head_to_volume(cand_g.containers[static_cast<size_t>(src)], h_before);
+            const double vb_nat = head_to_volume(cand_g.containers[static_cast<size_t>(new_idx)], h_before);
+            if (va_nat + vb_nat > 1e-12) {
+                va = v_orig * (va_nat / (va_nat + vb_nat));
+                vb = v_orig - va;
+            } else {
+                const double aa = (m.split_part_a.knots.size() >= 2) ? m.split_part_a.knots[1].area_m2 : 0.0;
+                const double ab = (m.split_part_b.knots.size() >= 2) ? m.split_part_b.knots[1].area_m2 : 0.0;
+                const double ratio = (aa + ab > 1e-12) ? (aa / (aa + ab)) : 0.5;
+                va = v_orig * ratio;
+                vb = v_orig - va;
+            }
+        }
+        cand_st.volumes_m3[static_cast<size_t>(src)] = va;
+        cand_st.volumes_m3.push_back(vb);
+        cand_st.evap_factors.push_back(m.split_part_b.evap_factor);
+        cand_st.point_sources_m3s.push_back(0.0);
+
+        auto new_offsets = compute_threshold_offsets(cand_g);
+        const size_t new_total_th = new_offsets.empty() ? 0
+                : static_cast<size_t>(new_offsets.back()) + cand_g.containers.back().threshold_events.size();
+        std::vector<uint8_t> new_th(new_total_th, 0);
+        for (int32_t i = 0; i < new_idx; ++i) {
+            if (i == src) continue;
+            const auto &cd = cand_g.containers[static_cast<size_t>(i)];
+            const int32_t old_base = r_threshold_offsets[static_cast<size_t>(i)];
+            const int32_t new_base = new_offsets[static_cast<size_t>(i)];
+            for (size_t k = 0; k < cd.threshold_events.size(); ++k) {
+                new_th[static_cast<size_t>(new_base + k)] = cand_st.threshold_active[static_cast<size_t>(old_base + k)];
+            }
+        }
+        for (int32_t target_c : {src, new_idx}) {
+            const auto &cd = cand_g.containers[static_cast<size_t>(target_c)];
+            const double v = cand_st.volumes_m3[static_cast<size_t>(target_c)];
+            const int32_t new_base = new_offsets[static_cast<size_t>(target_c)];
+            for (size_t k = 0; k < cd.threshold_events.size(); ++k) {
+                const double vt = resolve_threshold_volume(cd, cd.threshold_events[k]);
+                new_th[static_cast<size_t>(new_base + k)] = (v > vt + 1e-9) ? 1 : 0;
+            }
+        }
+        cand_st.threshold_active = std::move(new_th);
+        r_threshold_offsets = std::move(new_offsets);
+    } else if (act.kind == ActionKind::AddTopology) {
+        const auto &m = *act.mutation;
+        for (const auto &c : m.add_containers) {
+            cand_g.containers.push_back(c);
+            cand_st.volumes_m3.push_back(0.0);
+            cand_st.evap_factors.push_back(c.evap_factor);
+            cand_st.point_sources_m3s.push_back(0.0);
+            for (size_t k = 0; k < c.threshold_events.size(); ++k) {
+                cand_st.threshold_active.push_back(0);
+            }
+        }
+        for (const auto &d : m.add_doors) {
+            cand_g.doors.push_back(d);
+            cand_st.doors.push_back({d.sill_m, d.sill_m, d.conductance, d.conductance,
+                    d.erode_rate, d.pressure_limit_head_m, false, false});
+            cand_st.waterfall_queues.emplace_back();
+            cand_st.waterfall_inflight_m3.push_back(0.0);
+        }
+        if (!validate_graph(cand_g, r_error)) return false;
+        r_threshold_offsets = compute_threshold_offsets(cand_g);
+    } else if (act.kind == ActionKind::RetireContainer) {
+        const int32_t idx = act.idx1;
+        const int32_t dst = act.idx2;
+        const double v = cand_st.volumes_m3[static_cast<size_t>(idx)];
+        if (v > 1e-9) {
+            if (dst < 0) {
+                r_error = "容器内仍有积水，请先排干或指定残水去向容器后再填平";
+                return false;
+            }
+            cand_st.volumes_m3[static_cast<size_t>(dst)] += v;
+            cand_st.volumes_m3[static_cast<size_t>(idx)] = 0.0;
+            sync_container_thresholds(cand_g, dst, r_threshold_offsets, cand_st);
+        } else if (v > 0.0) {
+            if (dst >= 0) {
+                cand_st.volumes_m3[static_cast<size_t>(dst)] += v;
+            } else {
+                cand_st.total_evap_out_m3 += v;
+            }
+            cand_st.volumes_m3[static_cast<size_t>(idx)] = 0.0;
+        }
+        auto &cd = cand_g.containers[static_cast<size_t>(idx)];
+        cd.retired = true;
+        cd.rain_area_m2 = 0.0;
+        cd.seep_rate_ms = 0.0;
+        cand_st.point_sources_m3s[static_cast<size_t>(idx)] = 0.0;
+        for (size_t e = 0; e < cand_g.doors.size(); ++e) {
+            const auto &dd = cand_g.doors[e];
+            if (dd.a == idx || dd.b == idx) {
+                cand_st.doors[e].conductance = 0.0;
+                cand_st.doors[e].eroding = false;
+            }
+        }
+        const int32_t base = r_threshold_offsets[static_cast<size_t>(idx)];
+        for (size_t k = 0; k < cd.threshold_events.size(); ++k) {
+            uint8_t &active = cand_st.threshold_active[static_cast<size_t>(base + k)];
+            if (active) {
+                active = 0;
+                cand_st.events.push_back({cand_st.t_s, EventKind::ThresholdDown, idx,
+                        static_cast<int32_t>(k), 0.0, cd.threshold_events[k].label});
+            }
+        }
+        if (!validate_graph(cand_g, r_error)) return false;
+    }
+
+    cand_st.events.push_back({cand_st.t_s, EventKind::ActionApplied, static_cast<int32_t>(act_idx), -1, act.value, act.label});
+    g = std::move(cand_g);
+    state = std::move(cand_st);
+    return true;
+}
+
 void apply_external_action(const GraphDef &graph, const ActionDef &act, uint32_t act_idx,
         const std::vector<int32_t> &threshold_offsets, WorldState &state) {
     switch (act.kind) {
@@ -1429,30 +1694,20 @@ void apply_external_action(const GraphDef &graph, const ActionDef &act, uint32_t
             state.point_sources_m3s[static_cast<size_t>(act.idx1)] = act.value;
             break;
         }
+        case ActionKind::ReshapeContainer:
+        case ActionKind::SplitContainer:
+        case ActionKind::AddTopology:
+        case ActionKind::RetireContainer:
+            // 拓扑变更动作须经 apply_topology_mutation_checked 事务应用
+            return;
     }
 
     // 外部动作即时跨越阈值时也立即更新激活状态并记事件
     if (act.kind == ActionKind::TransferVolume || act.kind == ActionKind::InjectExternalVolume) {
-        auto sync_container = [&](int32_t c_idx) {
-            if (c_idx < 0) return;
-            const auto &cd = graph.containers[static_cast<size_t>(c_idx)];
-            const double v = state.volumes_m3[static_cast<size_t>(c_idx)];
-            const int32_t base = threshold_offsets[static_cast<size_t>(c_idx)];
-            for (size_t k = 0; k < cd.threshold_events.size(); ++k) {
-                const auto &te = cd.threshold_events[k];
-                const double vt = resolve_threshold_volume(cd, te);
-                uint8_t &active = state.threshold_active[static_cast<size_t>(base + k)];
-                if (!active && te.trigger_on_rising && ((vt == 0.0) ? (v > 1e-9) : (v > vt + 1e-9))) {
-                    active = 1;
-                    state.events.push_back({state.t_s, EventKind::ThresholdUp, c_idx, static_cast<int32_t>(k), v, te.label});
-                } else if (active && te.trigger_on_falling && ((vt == 0.0) ? (v <= 1e-11) : (v < vt - 1e-9))) {
-                    active = 0;
-                    state.events.push_back({state.t_s, EventKind::ThresholdDown, c_idx, static_cast<int32_t>(k), v, te.label});
-                }
-            }
-        };
-        sync_container(act.idx1);
-        if (act.kind == ActionKind::TransferVolume && act.idx2 != act.idx1) sync_container(act.idx2);
+        sync_container_thresholds(graph, act.idx1, threshold_offsets, state);
+        if (act.kind == ActionKind::TransferVolume && act.idx2 != act.idx1) {
+            sync_container_thresholds(graph, act.idx2, threshold_offsets, state);
+        }
     }
 
     state.events.push_back({state.t_s, EventKind::ActionApplied, static_cast<int32_t>(act_idx), -1, act.value, act.label});
@@ -1574,6 +1829,24 @@ struct ContainerWorld::Impl {
 
         caches.resize(comps.size());
     }
+
+    void rebuild_components_preserving_caches(const GraphDef &g) {
+        std::unordered_map<uint64_t, ComponentCache> old_cache_map;
+        old_cache_map.reserve(comps.size());
+        for (size_t i = 0; i < comps.size(); ++i) {
+            old_cache_map.emplace(comp_signature_hash(comps[i]), std::move(caches[i]));
+        }
+        comps.clear();
+        caches.clear();
+        build_components(g);
+        for (size_t i = 0; i < comps.size(); ++i) {
+            const uint64_t sig = comp_signature_hash(comps[i]);
+            auto it = old_cache_map.find(sig);
+            if (it != old_cache_map.end()) {
+                caches[i] = std::move(it->second);
+            }
+        }
+    }
 };
 
 std::unique_ptr<ContainerWorld> ContainerWorld::try_create(
@@ -1593,7 +1866,7 @@ std::unique_ptr<ContainerWorld> ContainerWorld::try_create(
 
 ContainerWorld::ContainerWorld(GraphDef graph, std::vector<WeatherSegment> weather,
         std::vector<ActionDef> actions, std::unique_ptr<Impl> impl)
-    : graph_(std::move(graph)), weather_(std::move(weather)), actions_(std::move(actions)), impl_(std::move(impl)) {
+    : base_graph_(graph), graph_(std::move(graph)), weather_(std::move(weather)), actions_(std::move(actions)), impl_(std::move(impl)) {
     stats_.component_count = impl_->comps.size();
 }
 
@@ -1667,12 +1940,22 @@ bool ContainerWorld::advance_to(WorldState &state, double t_target_s,
     }
     // 立即执行恰好落在当前时刻的外部动作
     while (state.next_action_idx < actions_.size() && actions_[state.next_action_idx].t_s <= state.t_s + 1e-9) {
-        apply_external_action(graph_, actions_[state.next_action_idx], state.next_action_idx, impl_->threshold_offsets, state);
+        const auto &act = actions_[state.next_action_idx];
+        if (is_topology_mutation(act.kind)) {
+            if (!apply_topology_mutation_checked(graph_, state, act, state.next_action_idx, impl_->threshold_offsets, r_error)) {
+                return false;
+            }
+            topology_mutated_ = true;
+            impl_->rebuild_components_preserving_caches(graph_);
+            stats_.component_count = impl_->comps.size();
+        } else {
+            apply_external_action(graph_, act, state.next_action_idx, impl_->threshold_offsets, state);
+        }
         ++state.next_action_idx;
     }
 
-    const size_t num_comps = impl_->comps.size();
     while (state.t_s < t_target_s - 1e-7) {
+        const size_t num_comps = impl_->comps.size();
         double seg_target = t_target_s;
         if (state.next_action_idx < actions_.size()) {
             seg_target = std::min(seg_target, actions_[state.next_action_idx].t_s);
@@ -1794,7 +2077,17 @@ bool ContainerWorld::advance_to(WorldState &state, double t_target_s,
 
         // 到达精确动作时刻，依次应用外部动作
         while (state.next_action_idx < actions_.size() && actions_[state.next_action_idx].t_s <= state.t_s + 1e-9) {
-            apply_external_action(graph_, actions_[state.next_action_idx], state.next_action_idx, impl_->threshold_offsets, state);
+            const auto &act = actions_[state.next_action_idx];
+            if (is_topology_mutation(act.kind)) {
+                if (!apply_topology_mutation_checked(graph_, state, act, state.next_action_idx, impl_->threshold_offsets, r_error)) {
+                    return false;
+                }
+                topology_mutated_ = true;
+                impl_->rebuild_components_preserving_caches(graph_);
+                stats_.component_count = impl_->comps.size();
+            } else {
+                apply_external_action(graph_, act, state.next_action_idx, impl_->threshold_offsets, state);
+            }
             ++state.next_action_idx;
         }
     }
@@ -1802,11 +2095,32 @@ bool ContainerWorld::advance_to(WorldState &state, double t_target_s,
 }
 
 std::string ContainerWorld::save_state(const WorldState &state) const {
-    return serialize_state(graph_, state);
+    return serialize_snapshot(base_graph_, graph_, topology_mutated_, state);
 }
 
 bool ContainerWorld::load_state(std::string_view bytes, WorldState &r_out, std::string &r_error) const {
     return try_deserialize_state(bytes, graph_, r_out, r_error);
+}
+
+bool ContainerWorld::load_snapshot(std::string_view bytes, WorldState &r_out, std::string &r_error) {
+    GraphDef cand_graph;
+    bool cand_mutated = false;
+    WorldState cand_state;
+    if (!try_deserialize_snapshot(bytes, base_graph_, cand_graph, cand_mutated, cand_state, r_error)) {
+        return false;
+    }
+    auto cand_impl = std::make_unique<Impl>();
+    cand_impl->build_components(cand_graph);
+    graph_ = std::move(cand_graph);
+    topology_mutated_ = cand_mutated;
+    impl_ = std::move(cand_impl);
+    stats_.component_count = impl_->comps.size();
+    r_out = std::move(cand_state);
+    return true;
+}
+
+uint64_t ContainerWorld::base_graph_schema_hash() const {
+    return graph_schema_hash(base_graph_);
 }
 
 size_t ContainerWorld::component_count() const {
@@ -1944,14 +2258,27 @@ bool ContainerWorld::apply_action_now(WorldState &state, const ActionDef &action
     }
 
     WorldState next_state = state;
+    GraphDef next_graph = graph_;
+    std::vector<int32_t> next_offsets = impl_->threshold_offsets;
+    bool next_mutated = topology_mutated_;
+
     while (next_state.next_action_idx < actions_.size() &&
             actions_[next_state.next_action_idx].t_s < next_state.t_s - 1e-9) {
         ++next_state.next_action_idx;
     }
     while (next_state.next_action_idx < actions_.size() &&
             actions_[next_state.next_action_idx].t_s <= next_state.t_s + 1e-9) {
-        apply_external_action(graph_, actions_[next_state.next_action_idx],
-                next_state.next_action_idx, impl_->threshold_offsets, next_state);
+        const auto &cur_act = actions_[next_state.next_action_idx];
+        if (is_topology_mutation(cur_act.kind)) {
+            if (!apply_topology_mutation_checked(next_graph, next_state, cur_act,
+                    next_state.next_action_idx, next_offsets, r_error)) {
+                return false;
+            }
+            next_mutated = true;
+        } else {
+            apply_external_action(next_graph, cur_act,
+                    next_state.next_action_idx, next_offsets, next_state);
+        }
         ++next_state.next_action_idx;
     }
 
@@ -1967,13 +2294,27 @@ bool ContainerWorld::apply_action_now(WorldState &state, const ActionDef &action
 
     std::vector<ActionDef> next_actions = actions_;
     next_actions.insert(next_actions.begin() + static_cast<std::ptrdiff_t>(insert_pos), fixed);
-    if (!validate_actions(graph_, next_actions, r_error)) {
+    if (!validate_actions(base_graph_, next_actions, r_error)) {
         return false;
     }
 
-    apply_external_action(graph_, next_actions[insert_pos], insert_pos, impl_->threshold_offsets, next_state);
+    if (is_topology_mutation(fixed.kind)) {
+        if (!apply_topology_mutation_checked(next_graph, next_state, next_actions[insert_pos],
+                insert_pos, next_offsets, r_error)) {
+            return false;
+        }
+        next_mutated = true;
+    } else {
+        apply_external_action(next_graph, next_actions[insert_pos], insert_pos, next_offsets, next_state);
+    }
     next_state.next_action_idx = insert_pos + 1;
 
+    if (next_mutated != topology_mutated_ || is_topology_mutation(fixed.kind)) {
+        graph_ = std::move(next_graph);
+        topology_mutated_ = next_mutated;
+        impl_->rebuild_components_preserving_caches(graph_);
+        stats_.component_count = impl_->comps.size();
+    }
     actions_.swap(next_actions);
     state = std::move(next_state);
     return true;

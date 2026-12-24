@@ -1354,6 +1354,40 @@
       inlineCtrl.appendChild(psNote);
       state.selContCtrlRefs = { inpPs, btnSetPs, btnClrPs, psSpan, lastPs: psVal };
 
+      const mutLabel = makeEl("div", "mut-section-label", "容器动态改造");
+      inlineCtrl.appendChild(mutLabel);
+      const mutGrid = makeEl("div", "mut-actions");
+      const canMut = writable && !c.retired;
+      const addMutBtn = (cls, text, onClick) => {
+        const b = makeEl("button", "mini " + cls, text);
+        b.type = "button";
+        b.disabled = !canMut;
+        b.addEventListener("click", onClick);
+        mutGrid.appendChild(b);
+        return b;
+      };
+      addMutBtn("ghost", "挖深 1.5m", () => {
+        runAction("reshape_container", { container_idx: c.idx, mode: "deepen", amount: 1.5 }, "挖深容器…");
+      });
+      addMutBtn("ghost", "填浅 1.0m", () => {
+        runAction("reshape_container", { container_idx: c.idx, mode: "fill_shallow", amount: 1.0 }, "填浅容器…");
+      });
+      addMutBtn("ghost", "扩宽 ×1.5", () => {
+        runAction("reshape_container", { container_idx: c.idx, mode: "widen", amount: 1.5 }, "扩宽容器…");
+      });
+      addMutBtn("soft-water", "拦腰拆分", () => {
+        runAction("split_container", { container_idx: c.idx, split_ratio: 0.5, sill_offset_m: 0.5, conductance: 8.0 }, "按水位守恒拆分容器…");
+      });
+      addMutBtn("soft-water", "新接分流槽", () => {
+        const curC = activeScene() && activeScene().containers[c.idx] ? activeScene().containers[c.idx] : c;
+        const sillM = Math.max(curC.bed_m, Number((curC.head_m - 0.5).toFixed(2)));
+        runAction("add_branch_container", { from_container_idx: c.idx, sill_m: sillM, conductance: 12.0, to_container_idx: -1 }, "新接干分流槽…");
+      });
+      addMutBtn("danger", "填平归档", () => {
+        runAction("retire_container", { container_idx: c.idx, drain_target_idx: -1 }, "填平归档容器…");
+      });
+      inlineCtrl.appendChild(mutGrid);
+
       const linkedDoor = sc.doors.find((d) => d.a === c.idx || d.b === c.idx);
       const actRow = makeEl("div", "ctx-actions");
 
@@ -1465,7 +1499,10 @@
       const psCur = Number(c.point_source_m3s || 0);
 
       const isDryWakeAlarm = Boolean(c.wakes_from_dry && c.threshold_active);
-      if (isDryWakeAlarm) {
+      if (c.retired) {
+        setClassIfChanged(selBadge, "badge muted");
+        setTextIfChanged(selBadge, "已填平");
+      } else if (isDryWakeAlarm) {
         setClassIfChanged(selBadge, "badge red");
         setTextIfChanged(selBadge, "入水唤醒");
       } else if (c.threshold_active) {
@@ -2014,13 +2051,19 @@
     document.querySelectorAll("#inlineControls input").forEach((inp) => {
       inp.disabled = !writable;
     });
-    if (state.selContCtrlRefs) {
-      const cRefs = state.selContCtrlRefs;
-      cRefs.btnSetPs.disabled = !writable;
+    document.querySelectorAll("#inlineControls .mut-actions button").forEach((b) => {
       const scNow = activeScene();
       const curC = scNow && state.selection.type === "container" ? scNow.containers[state.selection.idx] : null;
+      b.disabled = !writable || Boolean(curC && curC.retired);
+    });
+    if (state.selContCtrlRefs) {
+      const cRefs = state.selContCtrlRefs;
+      const scNow = activeScene();
+      const curC = scNow && state.selection.type === "container" ? scNow.containers[state.selection.idx] : null;
+      const curRetired = Boolean(curC && curC.retired);
+      cRefs.btnSetPs.disabled = !writable || curRetired;
       const curPs = curC ? Number(curC.point_source_m3s || 0) : 0;
-      cRefs.btnClrPs.disabled = !writable || Math.abs(curPs) <= 1e-9;
+      cRefs.btnClrPs.disabled = !writable || curRetired || Math.abs(curPs) <= 1e-9;
     }
     const canCompare = Boolean(state.currentJob && !state.currentJob.readonly && !state.busy);
     el("btnQuickCompare").disabled = !canCompare;

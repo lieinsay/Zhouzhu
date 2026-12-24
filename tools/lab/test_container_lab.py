@@ -403,6 +403,70 @@ def main():
                 flush=True,
             )
 
+            # 7. 动态改容器四手术（改形状 / 拦腰拆分 / 新接分流与跨组桥接 / 填平归档）+ ZZCW v3 存读 & 双轨对账
+            dyn = cli(port, "new", "basin-net-stub", "edit")
+            dyn_id = dyn["id"]
+            cli(port, "do", dyn_id, "advance", str(10 * 86400))
+            sc_dyn0 = cli(port, "scene", dyn_id)
+            comps_before = sc_dyn0["component_count"]
+            v7_before = sc_dyn0["containers"][7]["volume_m3"]
+            h7_before = sc_dyn0["containers"][7]["head_m"]
+
+            # 填浅 -> 水位抬高且水量守恒；挖深 -> 水位降低；扩宽 -> 水位降低
+            cli(port, "do", dyn_id, "reshape_container", '{"container_idx":7,"mode":"fill_shallow","amount":1.0}')
+            sc_fill = cli(port, "scene", dyn_id)
+            assert abs(sc_fill["containers"][7]["volume_m3"] - v7_before) < 1e-6
+            assert sc_fill["containers"][7]["head_m"] > h7_before + 0.5
+            cli(port, "do", dyn_id, "reshape_container", '{"container_idx":7,"mode":"deepen","amount":1.5}')
+            cli(port, "do", dyn_id, "reshape_container", '{"container_idx":7,"mode":"widen","amount":1.5}')
+
+            # 拦腰拆分容器 7 -> 新增容器 19 与拆分门
+            cli(port, "do", dyn_id, "split_container", '{"container_idx":7,"split_ratio":0.5,"sill_offset_m":0.5,"conductance":10.0}')
+            sc_split = cli(port, "scene", dyn_id)
+            assert len(sc_split["containers"]) == 20
+            assert sc_split["topology_mutated"] is True
+            assert abs((sc_split["containers"][7]["volume_m3"] + sc_split["containers"][19]["volume_m3"]) - v7_before) < 1e-6
+
+            # 新接分流槽（外接 OUT）以及桥接独立干坡分组（container 7 -> container 17），验证连通分组自动合并
+            sill_br = max(sc_split["containers"][7]["bed_m"], sc_split["containers"][7]["head_m"] - 0.5)
+            cli(port, "do", dyn_id, "add_branch_container", json.dumps({"from_container_idx": 7, "sill_m": sill_br, "conductance": 12.0, "to_container_idx": 17}))
+            sc_br = cli(port, "scene", dyn_id)
+            assert len(sc_br["containers"]) == 21
+            assert sc_br["component_count"] == comps_before - 1, f"桥接后连通分组应合并: {comps_before} -> {sc_br['component_count']}"
+
+            # 对已干的 14 号容器填平归档必须成功
+            assert sc_br["containers"][14]["volume_m3"] == 0.0
+            cli(port, "do", dyn_id, "retire_container", '{"container_idx":14,"drain_target_idx":-1}')
+            sc_ret = cli(port, "scene", dyn_id)
+            assert sc_ret["containers"][14]["retired"] is True
+
+            # 保存 ZZCW v3 快照 -> 推进 1 天 -> 恢复 -> 再推进 1 天 -> 执行双轨对账
+            snap_dyn = cli(port, "do", dyn_id, "save")
+            snap_dyn_seq = len(snap_dyn["events"])
+            t_dyn_snap = snap_dyn["elapsed_s"]
+            cli(port, "do", dyn_id, "advance", "86400")
+            rest_dyn = cli(port, "do", dyn_id, "restore", str(snap_dyn_seq))
+            assert abs(rest_dyn["elapsed_s"] - t_dyn_snap) < 1e-6
+            cli(port, "do", dyn_id, "advance", "86400")
+            cmp_dyn = cli(port, "do", dyn_id, "compare_tracks", '{"horizon":"current"}')
+            assert cmp_dyn["status"] == "completed" and cmp_dyn["consistent"] is True
+
+            # 有水且未指定去向时填平必须拒绝（放在实验末尾，因工作进程拒绝后 lab 会将其冻结为只读供排查）
+            cli(port, "do", dyn_id, "retire_container", '{"container_idx":7,"drain_target_idx":-1}', code=1)
+
+            # 实岛 6068-1 动态拦腰拆分 + 3 天双轨对账验收
+            isl_d = cli(port, "new", "island-6068-1", "edit")
+            isl_d_id = isl_d["id"]
+            isl_d0 = cli(port, "scene", isl_d_id)
+            reach_idx = next(c["idx"] for c in isl_d0["containers"] if c["has_segment"] and not c["dormant"] and c["volume_m3"] > 100.0)
+            cli(port, "do", isl_d_id, "split_container", json.dumps({"container_idx": reach_idx, "split_ratio": 0.5, "sill_offset_m": 0.5, "conductance": 10.0}))
+            cli(port, "do", isl_d_id, "advance", str(3 * 86400))
+            isl_d_cmp = cli(port, "do", isl_d_id, "compare_tracks", '{"horizon":"current"}')
+            assert isl_d_cmp["status"] == "completed" and isl_d_cmp["consistent"] is True
+            isl_d_sc = cli(port, "scene", isl_d_id)
+            assert len(isl_d_sc["containers"]) == 182 and isl_d_sc["topology_mutated"] is True
+            print("[7] Dynamic container mutations (reshape/split/add+merge/retire/ZZCWv3/6068-1 split) verified!", flush=True)
+
         print(f"ALL CONTAINER LAB TESTS PASSED in {time.perf_counter() - t0:.2f}s!", flush=True)
     finally:
         shutil.rmtree(store, ignore_errors=True)

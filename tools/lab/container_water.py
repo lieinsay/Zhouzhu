@@ -95,6 +95,10 @@ ACTIONS = {
     "set_boundary_stub": "切换外部边界响应桩模式 {\"door_idx\": int, \"mode\": \"rigid\"|\"erodible\"}",
     "flux_override": "切换外部面通量输入 {\"preset\": \"high_flux_24h\"|\"dry_loss_30d\"|\"source_series\"}",
     "set_point_source": "设置容器定点持续源汇 {\"container_idx\": int, \"rate_m3s\": float}（正值持续注入，负值持续抽取，0 关闭）",
+    "reshape_container": "重塑容器形状 {\"container_idx\": int, \"mode\": \"deepen\"|\"fill_shallow\"|\"widen\", \"amount\": float}",
+    "split_container": "按拆前水位守恒拆分容器 {\"container_idx\": int, \"split_ratio\": float, \"sill_offset_m\": float, \"conductance\": float}",
+    "add_branch_container": "动态新接干分流容器并自动合并分组 {\"from_container_idx\": int, \"sill_m\": float, \"conductance\": float, \"to_container_idx\": int}",
+    "retire_container": "填平归档干容器（或将残水转至目标）{\"container_idx\": int, \"drain_target_idx\": int}",
     "bucket_op": "封闭移动容器与干坡实验 {\"op\": \"scoop_20l\"|\"cap\"|\"uncap\"|\"pour_10l\"|\"dump_500l\"}",
     "inject_container": "向指定容器单次注水 {\"container_idx\": int, \"volume_m3\": float}",
     "compare_tracks": "执行持续展开轨 vs 折叠快进轨全历史对账（可选 auto / current / short / full_10y）",
@@ -298,6 +302,45 @@ def plan(action, value, events):
             raise ValueError(ACTIONS[action])
         return [(action, {"container_idx": value["container_idx"], "rate_m3s": float(value["rate_m3s"])})]
 
+    if action == "reshape_container":
+        if (not isinstance(value, dict) or set(value) != {"container_idx", "mode", "amount"}
+                or not _is_int(value["container_idx"]) or value["container_idx"] < 0
+                or value["mode"] not in ("deepen", "fill_shallow", "widen")
+                or not _is_num(value["amount"]) or float(value["amount"]) <= 0.0):
+            raise ValueError(ACTIONS[action])
+        return [(action, {"container_idx": value["container_idx"], "mode": value["mode"], "amount": float(value["amount"])})]
+
+    if action == "split_container":
+        if (not isinstance(value, dict) or not {"container_idx"} <= set(value) <= {"container_idx", "split_ratio", "sill_offset_m", "conductance"}
+                or not _is_int(value["container_idx"]) or value["container_idx"] < 0):
+            raise ValueError(ACTIONS[action])
+        sr = float(value.get("split_ratio", 0.5))
+        so = float(value.get("sill_offset_m", 0.5))
+        cd = float(value.get("conductance", 8.0))
+        if not (_is_num(sr) and 0.15 <= sr <= 0.85 and _is_num(so) and -50.0 <= so <= 200.0 and _is_num(cd) and 0.0 <= cd <= 10000.0):
+            raise ValueError(ACTIONS[action])
+        return [(action, {"container_idx": value["container_idx"], "split_ratio": sr, "sill_offset_m": so, "conductance": cd})]
+
+    if action == "add_branch_container":
+        if (not isinstance(value, dict) or not {"from_container_idx", "sill_m"} <= set(value) <= {"from_container_idx", "sill_m", "conductance", "to_container_idx"}
+                or not _is_int(value["from_container_idx"]) or value["from_container_idx"] < 0
+                or not _is_num(value["sill_m"]) or not -500.0 <= float(value["sill_m"]) <= 5000.0):
+            raise ValueError(ACTIONS[action])
+        cd = float(value.get("conductance", 12.0))
+        to_idx = value.get("to_container_idx", -1)
+        if not (_is_num(cd) and 0.0 <= cd <= 10000.0 and _is_int(to_idx) and to_idx >= -1):
+            raise ValueError(ACTIONS[action])
+        return [(action, {"from_container_idx": value["from_container_idx"], "sill_m": float(value["sill_m"]), "conductance": cd, "to_container_idx": to_idx})]
+
+    if action == "retire_container":
+        if (not isinstance(value, dict) or not {"container_idx"} <= set(value) <= {"container_idx", "drain_target_idx"}
+                or not _is_int(value["container_idx"]) or value["container_idx"] < 0):
+            raise ValueError(ACTIONS[action])
+        dst = value.get("drain_target_idx", -1)
+        if not (_is_int(dst) and dst >= -1):
+            raise ValueError(ACTIONS[action])
+        return [(action, {"container_idx": value["container_idx"], "drain_target_idx": dst})]
+
     if action == "bucket_op":
         bop = value.get("op") if isinstance(value, dict) and set(value) == {"op"} else value
         if bop not in ("scoop_20l", "cap", "uncap", "pour_10l", "dump_500l"):
@@ -421,6 +464,14 @@ class Worker:
             result = self.request({"op": op, "preset": value["preset"]})
         elif op == "set_point_source":
             result = self.request({"op": op, "container_idx": value["container_idx"], "rate_m3s": value["rate_m3s"]})
+        elif op == "reshape_container":
+            result = self.request({"op": op, **value})
+        elif op == "split_container":
+            result = self.request({"op": op, **value})
+        elif op == "add_branch_container":
+            result = self.request({"op": op, **value})
+        elif op == "retire_container":
+            result = self.request({"op": op, **value})
         elif op == "bucket_op":
             result = self.request({"op": op, "bucket_op": value["op"]})
         elif op == "inject_container":
