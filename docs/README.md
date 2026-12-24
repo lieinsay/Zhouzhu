@@ -10,6 +10,7 @@
 | 当前要做什么 | 只读哪份文档 |
 | :--- | :--- |
 | 核对项目最新成果基线、只读红线与历史禁区 | [PROJECT-CONTEXT.md](PROJECT-CONTEXT.md) |
+| **P2 液态水静态库、合成槽、实岛无头验收与 ZHWS 续算** | [P2 独立运行与交接](design/P2-LIQUID-WATER-20261224.md) |
 | **P1 自然生成器、逐岛供水制包、独立读包与 P2 交接** | [P1 验收报告](design/P1-NATURAL-GENERATOR-20261223.md) |
 | **第一阶段 P0 基准、遗留改动去留、拆库顺序与液态水交接** | [第一阶段计划与验收](design/DISCUSS-PHASE1-DEVELOPMENT-20261223.md) |
 | **世界模块、自然生成与运行时分工、总服务和可选折叠** | [世界模块架构](design/DISCUSS-WORLD-MODULE-ARCHITECTURE-20261223.md) |
