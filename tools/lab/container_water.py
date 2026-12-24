@@ -95,9 +95,11 @@ ACTIONS = {
     "set_boundary_stub": "切换外部边界响应桩模式 {\"door_idx\": int, \"mode\": \"rigid\"|\"erodible\"}",
     "flux_override": "切换外部面通量输入 {\"preset\": \"high_flux_24h\"|\"dry_loss_30d\"|\"source_series\"}",
     "set_point_source": "设置容器定点持续源汇 {\"container_idx\": int, \"rate_m3s\": float}（正值持续注入，负值持续抽取，0 关闭）",
-    "reshape_container": "重塑容器形状 {\"container_idx\": int, \"mode\": \"deepen\"|\"fill_shallow\"|\"widen\", \"amount\": float}",
+    "reshape_container": "重塑容器形状或渗透率 {\"container_idx\": int, \"mode\": \"deepen\"|\"fill_shallow\"|\"widen\"|\"set_seep_rate\", \"amount\": float}",
     "split_container": "按拆前水位守恒拆分容器 {\"container_idx\": int, \"split_ratio\": float, \"sill_offset_m\": float, \"conductance\": float}",
-    "add_branch_container": "动态新接干分流容器并自动合并分组 {\"from_container_idx\": int, \"sill_m\": float, \"conductance\": float, \"to_container_idx\": int}",
+    "add_adjacent_container": "在锚点容器旁新建相连容器（默认盲端，可选再连至另一容器或 OUT）",
+    "add_door": "在两个已有容器之间或至外部导出新增接触边界 {\"a_idx\": int, \"b_idx\": int, \"sill_m\": float, \"conductance\": float, \"two_way\": bool}",
+    "merge_containers": "二合一合并两个活动容器 {\"keep_idx\": int, \"from_idx\": int}",
     "retire_container": "填平归档干容器（或将残水转至目标）{\"container_idx\": int, \"drain_target_idx\": int}",
     "bucket_op": "封闭移动容器与干坡实验 {\"op\": \"scoop_20l\"|\"cap\"|\"uncap\"|\"pour_10l\"|\"dump_500l\"}",
     "inject_container": "向指定容器单次注水 {\"container_idx\": int, \"volume_m3\": float}",
@@ -305,10 +307,16 @@ def plan(action, value, events):
     if action == "reshape_container":
         if (not isinstance(value, dict) or set(value) != {"container_idx", "mode", "amount"}
                 or not _is_int(value["container_idx"]) or value["container_idx"] < 0
-                or value["mode"] not in ("deepen", "fill_shallow", "widen")
-                or not _is_num(value["amount"]) or float(value["amount"]) <= 0.0):
+                or value["mode"] not in ("deepen", "fill_shallow", "widen", "set_seep_rate")
+                or not _is_num(value["amount"])):
             raise ValueError(ACTIONS[action])
-        return [(action, {"container_idx": value["container_idx"], "mode": value["mode"], "amount": float(value["amount"])})]
+        amt = float(value["amount"])
+        if value["mode"] == "set_seep_rate":
+            if not 0.0 <= amt <= 1.0e-2:
+                raise ValueError("底面渗透率须在 [0, 0.01] m/s 内")
+        elif amt <= 0.0:
+            raise ValueError(ACTIONS[action])
+        return [(action, {"container_idx": value["container_idx"], "mode": value["mode"], "amount": amt})]
 
     if action == "split_container":
         if (not isinstance(value, dict) or not {"container_idx"} <= set(value) <= {"container_idx", "split_ratio", "sill_offset_m", "conductance"}
@@ -321,16 +329,64 @@ def plan(action, value, events):
             raise ValueError(ACTIONS[action])
         return [(action, {"container_idx": value["container_idx"], "split_ratio": sr, "sill_offset_m": so, "conductance": cd})]
 
-    if action == "add_branch_container":
-        if (not isinstance(value, dict) or not {"from_container_idx", "sill_m"} <= set(value) <= {"from_container_idx", "sill_m", "conductance", "to_container_idx"}
-                or not _is_int(value["from_container_idx"]) or value["from_container_idx"] < 0
+    if action == "add_adjacent_container":
+        allowed = {
+            "anchor_idx", "sill_m", "bed_offset_m", "capacity_m3", "seep_rate_ms",
+            "conductance", "two_way", "second_target_idx", "second_sill_m",
+            "second_conductance", "second_two_way", "rain_area_shift_m2",
+        }
+        if (not isinstance(value, dict) or not {"anchor_idx", "sill_m"} <= set(value) <= allowed
+                or not _is_int(value["anchor_idx"]) or value["anchor_idx"] < 0
                 or not _is_num(value["sill_m"]) or not -500.0 <= float(value["sill_m"]) <= 5000.0):
             raise ValueError(ACTIONS[action])
-        cd = float(value.get("conductance", 12.0))
-        to_idx = value.get("to_container_idx", -1)
-        if not (_is_num(cd) and 0.0 <= cd <= 10000.0 and _is_int(to_idx) and to_idx >= -1):
+        payload = {"anchor_idx": value["anchor_idx"], "sill_m": float(value["sill_m"])}
+        for key, lo, hi, default in (
+            ("bed_offset_m", -100.0, 100.0, -0.5),
+            ("capacity_m3", 10.0, 1.0e9, 20000.0),
+            ("seep_rate_ms", 0.0, 1.0e-2, 0.0),
+            ("conductance", 0.0, 10000.0, 12.0),
+            ("second_conductance", 0.0, 10000.0, 12.0),
+            ("rain_area_shift_m2", 0.0, 1.0e9, 0.0),
+        ):
+            v = float(value.get(key, default))
+            if not (_is_num(v) and lo <= v <= hi):
+                raise ValueError(f"参数 {key} 超出范围")
+            payload[key] = v
+        if "second_sill_m" in value and value["second_sill_m"] is not None:
+            ss = float(value["second_sill_m"])
+            if not (_is_num(ss) and -500.0 <= ss <= 5000.0):
+                raise ValueError("参数 second_sill_m 超出范围")
+            payload["second_sill_m"] = ss
+        for key, default in (("two_way", True), ("second_two_way", True)):
+            bv = value.get(key, default)
+            if type(bv) is not bool:
+                raise ValueError(f"参数 {key} 须为布尔值")
+            payload[key] = bv
+        sec_t = value.get("second_target_idx", -2)
+        if not (_is_int(sec_t) and sec_t >= -2):
+            raise ValueError("参数 second_target_idx 非法")
+        payload["second_target_idx"] = sec_t
+        return [(action, payload)]
+
+    if action == "add_door":
+        if (not isinstance(value, dict) or not {"a_idx", "b_idx", "sill_m"} <= set(value) <= {"a_idx", "b_idx", "sill_m", "conductance", "two_way"}
+                or not _is_int(value["a_idx"]) or value["a_idx"] < 0
+                or not _is_int(value["b_idx"]) or value["b_idx"] < -1
+                or not _is_num(value["sill_m"]) or not -500.0 <= float(value["sill_m"]) <= 5000.0):
             raise ValueError(ACTIONS[action])
-        return [(action, {"from_container_idx": value["from_container_idx"], "sill_m": float(value["sill_m"]), "conductance": cd, "to_container_idx": to_idx})]
+        cd = float(value.get("conductance", 10.0))
+        tw = value.get("two_way", value["b_idx"] >= 0)
+        if not (_is_num(cd) and 0.0 <= cd <= 10000.0 and type(tw) is bool):
+            raise ValueError(ACTIONS[action])
+        return [(action, {"a_idx": value["a_idx"], "b_idx": value["b_idx"], "sill_m": float(value["sill_m"]), "conductance": cd, "two_way": tw})]
+
+    if action == "merge_containers":
+        if (not isinstance(value, dict) or set(value) != {"keep_idx", "from_idx"}
+                or not _is_int(value["keep_idx"]) or value["keep_idx"] < 0
+                or not _is_int(value["from_idx"]) or value["from_idx"] < 0
+                or value["keep_idx"] == value["from_idx"]):
+            raise ValueError(ACTIONS[action])
+        return [(action, {"keep_idx": value["keep_idx"], "from_idx": value["from_idx"]})]
 
     if action == "retire_container":
         if (not isinstance(value, dict) or not {"container_idx"} <= set(value) <= {"container_idx", "drain_target_idx"}
@@ -468,7 +524,11 @@ class Worker:
             result = self.request({"op": op, **value})
         elif op == "split_container":
             result = self.request({"op": op, **value})
-        elif op == "add_branch_container":
+        elif op == "add_adjacent_container":
+            result = self.request({"op": op, **value})
+        elif op == "add_door":
+            result = self.request({"op": op, **value})
+        elif op == "merge_containers":
             result = self.request({"op": op, **value})
         elif op == "retire_container":
             result = self.request({"op": op, **value})

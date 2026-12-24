@@ -126,6 +126,13 @@ struct JsonVal {
                 "字段 " + k + " 不是合法 32 位整数");
         return static_cast<int32_t>(r);
     }
+
+    bool get_bool(const std::string &k, bool def = false) const {
+        const auto *v = find(k);
+        if (!v || v->type == Null) return def;
+        require(v->type == Bool, "字段 " + k + " 需要布尔值");
+        return v->b;
+    }
 };
 
 class JsonParser {
@@ -1033,6 +1040,7 @@ void write_mutation_json(std::ostream &out, const TopologyMutation &m) {
     if (m.new_knots.empty()) out << "[]";
     else write_knots_json(out, m.new_knots);
     out << ",\"new_rain_area_m2\":"; write_json_num(out, m.new_rain_area_m2);
+    out << ",\"new_seep_rate_ms\":"; write_json_num(out, m.new_seep_rate_ms);
     out << ",\"has_split\":" << (m.split_part_a.knots.size() >= 2 ? "true" : "false");
     if (m.split_part_a.knots.size() >= 2) {
         out << ",\"part_a\":"; write_container_def_json(out, m.split_part_a);
@@ -1055,7 +1063,19 @@ void write_mutation_json(std::ostream &out, const TopologyMutation &m) {
         if (i > 0) out << ',';
         write_door_def_json(out, m.add_doors[i]);
     }
-    out << "]}";
+    out << "],\"rain_area_adjustments\":[";
+    for (size_t i = 0; i < m.rain_area_adjustments.size(); ++i) {
+        if (i > 0) out << ',';
+        out << '[' << m.rain_area_adjustments[i].first << ',';
+        write_json_num(out, m.rain_area_adjustments[i].second);
+        out << ']';
+    }
+    out << "],\"has_merged\":" << (m.merged_container.knots.size() >= 2 ? "true" : "false");
+    if (m.merged_container.knots.size() >= 2) {
+        out << ",\"merged_container\":";
+        write_container_def_json(out, m.merged_container);
+    }
+    out << '}';
 }
 
 std::shared_ptr<TopologyMutation> read_mutation_json(const JsonVal &obj) {
@@ -1067,6 +1087,7 @@ std::shared_ptr<TopologyMutation> read_mutation_json(const JsonVal &obj) {
         }
     }
     m->new_rain_area_m2 = obj.get_num("new_rain_area_m2", -1.0);
+    m->new_seep_rate_ms = obj.get_num("new_seep_rate_ms", -1.0);
     if (const auto *hs = obj.find("has_split"); hs && hs->type == JsonVal::Bool && hs->b) {
         const auto *pa = obj.find("part_a");
         const auto *pb = obj.find("part_b");
@@ -1090,6 +1111,21 @@ std::shared_ptr<TopologyMutation> read_mutation_json(const JsonVal &obj) {
     if (const auto *ad = obj.find("add_doors")) {
         require(ad->type == JsonVal::Array, "存档新增门列表损坏");
         for (const auto &dobj : ad->arr) m->add_doors.push_back(read_door_def_json(dobj));
+    }
+    if (const auto *ra = obj.find("rain_area_adjustments")) {
+        require(ra->type == JsonVal::Array, "存档受水面积划拨列表损坏");
+        for (const auto &pair : ra->arr) {
+            require(pair.type == JsonVal::Array && pair.arr.size() == 2 &&
+                    pair.arr[0].type == JsonVal::Number && pair.arr[1].type == JsonVal::Number,
+                    "存档受水面积划拨条目损坏");
+            m->rain_area_adjustments.emplace_back(
+                    static_cast<int32_t>(std::round(pair.arr[0].num)), pair.arr[1].num);
+        }
+    }
+    if (const auto *hm = obj.find("has_merged"); hm && hm->type == JsonVal::Bool && hm->b) {
+        const auto *mc = obj.find("merged_container");
+        require(mc != nullptr, "存档合并容器定义缺失");
+        m->merged_container = read_container_def_json(*mc);
     }
     return m;
 }
@@ -1274,7 +1310,7 @@ public:
                     ActionDef a;
                     a.t_s = item.get_num("t_s");
                     const int k = item.get_int("kind");
-                    require(k >= 0 && k <= static_cast<int>(ActionKind::RetireContainer), "存档动作枚举越界");
+                    require(k >= 0 && k <= static_cast<int>(ActionKind::MergeContainers), "存档动作枚举越界");
                     a.kind = static_cast<ActionKind>(k);
                     a.idx1 = item.get_int("idx1");
                     a.idx2 = item.get_int("idx2");
@@ -1530,6 +1566,11 @@ public:
             }
             mut->new_rain_area_m2 = cd.rain_area_m2 * amount;
             lb << cd.name << " 扩宽 ×" << amount;
+        } else if (mode == "set_seep_rate") {
+            require(amount >= 0.0 && amount <= 1.0e-2, "底面渗透率须在 [0, 0.01] m/s 内");
+            mut->new_knots = cd.knots;
+            mut->new_seep_rate_ms = amount;
+            lb << cd.name << " 调整底面渗透率至 " << std::scientific << amount << " m/s";
         } else {
             throw std::invalid_argument("未知容器重塑模式: " + mode);
         }
@@ -1614,89 +1655,269 @@ public:
         }
     }
 
-    void add_branch_container(int32_t from_idx, double sill_m, double conductance, int32_t to_idx) {
+    void add_adjacent_container(int32_t anchor_idx, double sill_m, double bed_offset_m,
+            double capacity_m3, double seep_rate_ms, double conductance, bool two_way,
+            int32_t second_target_idx, std::optional<double> second_sill_m,
+            double second_conductance, bool second_two_way, double rain_area_shift_m2) {
         const auto &g = world->graph();
-        require(from_idx >= 0 && static_cast<size_t>(from_idx) < g.containers.size(), "起点容器编号越界");
-        const auto &src = g.containers[static_cast<size_t>(from_idx)];
-        require(!src.retired, "已填平归档的容器不可接出新槽");
-        if (to_idx != -1) {
-            require(to_idx >= 0 && static_cast<size_t>(to_idx) < g.containers.size() && to_idx != from_idx,
-                    "目标容器编号越界或与起点相同");
-            require(!g.containers[static_cast<size_t>(to_idx)].retired, "目标容器已填平归档");
+        require(anchor_idx >= 0 && static_cast<size_t>(anchor_idx) < g.containers.size(), "锚点容器编号越界");
+        const auto &src = g.containers[static_cast<size_t>(anchor_idx)];
+        require(!src.retired, "已归档容器旁不可新建相连容器");
+        require(second_target_idx >= -2 && second_target_idx != anchor_idx &&
+                (second_target_idx < 0 || static_cast<size_t>(second_target_idx) < g.containers.size()),
+                "第二连接目标编号越界或与锚点相同");
+        if (second_target_idx >= 0) {
+            require(!g.containers[static_cast<size_t>(second_target_idx)].retired, "第二连接目标已归档");
         }
-        require(std::isfinite(sill_m) && sill_m >= -500.0 && sill_m <= 5000.0, "分流门槛高程非法");
+        require(std::isfinite(sill_m) && sill_m >= -500.0 && sill_m <= 5000.0, "门槛高程非法");
+        require(std::isfinite(bed_offset_m) && bed_offset_m >= -100.0 && bed_offset_m <= 100.0, "底高差须在 [-100, 100] m 内");
+        require(std::isfinite(capacity_m3) && capacity_m3 >= 10.0 && capacity_m3 <= 1.0e9, "容积须在 [10, 1e9] m³ 内");
+        require(std::isfinite(seep_rate_ms) && seep_rate_ms >= 0.0 && seep_rate_ms <= 1.0e-2, "底面渗透率须在 [0, 0.01] m/s 内");
         require(std::isfinite(conductance) && conductance >= 0.0 && conductance <= 10000.0, "导水开度须在 [0, 10000] 内");
+        require(std::isfinite(second_conductance) && second_conductance >= 0.0 && second_conductance <= 10000.0, "第二边界导水开度非法");
+        require(std::isfinite(rain_area_shift_m2) && rain_area_shift_m2 >= 0.0 && rain_area_shift_m2 <= 1.0e9, "受水面积划拨非法");
 
         const int32_t new_idx = static_cast<int32_t>(g.containers.size());
-        const double src_bed = src.knots.front().head_m;
-        const double use_sill = std::max(src_bed, sill_m);
-        double bed_new = std::max(0.0, use_sill - 1.5);
-        if (to_idx >= 0) {
-            const double dst_bed = g.containers[static_cast<size_t>(to_idx)].knots.front().head_m;
-            bed_new = std::min(use_sill - 0.5, std::max(dst_bed, 0.5 * (src_bed + dst_bed)));
-        }
+        const double anchor_bed = src.knots.front().head_m;
+        const double bed_new = anchor_bed + bed_offset_m;
+        const double use_sill = two_way ? std::max({sill_m, anchor_bed, bed_new}) : std::max(sill_m, anchor_bed);
 
-        const std::string cname = "B-" + src.name + "-" + std::to_string(new_idx);
+        const double v1 = capacity_m3 * 0.25;
+        const double a1 = v1 / 1.5;
+        const double a2 = std::max(a1, (capacity_m3 - v1) * 2.0 / 4.5 - a1);
+        const double shifted_rain = std::min(rain_area_shift_m2, src.rain_area_m2);
+
+        const std::string cname = "N-" + std::to_string(new_idx);
         ContainerDef nc;
         nc.name = cname;
         nc.knots = {
             {0.0, bed_new, 0.0, 0.0},
-            {4000.0, bed_new + 1.5, 4000.0, 4000.0},
-            {80000.0, bed_new + 8.0, 12000.0, 12000.0},
+            {v1, bed_new + 1.5, a1, a1},
+            {capacity_m3, bed_new + 6.0, a2, a2},
         };
-        nc.rain_area_m2 = 0.0;
+        nc.rain_area_m2 = shifted_rain;
         nc.evap_factor = 1.0;
-        nc.seep_rate_ms = 2e-6;
+        nc.seep_rate_ms = seep_rate_ms;
         nc.seep_target = -1;
-        nc.rain_zone = 0;
-        nc.threshold_events.push_back({cname + " 过水激活", 0, 0.0, true, true});
+        nc.rain_zone = src.rain_zone;
+        nc.threshold_events.push_back({cname + " 入水激活", 0, 0.0, true, true});
 
         DoorDef d_in;
-        d_in.name = src.name + "⇢" + cname;
-        d_in.a = from_idx;
+        d_in.name = src.name + (two_way ? "↔" : "→") + cname;
+        d_in.a = anchor_idx;
         d_in.b = new_idx;
         d_in.sill_m = use_sill;
         d_in.conductance = conductance;
-
-        DoorDef d_out;
-        d_out.name = (to_idx >= 0) ? (cname + "→" + g.containers[static_cast<size_t>(to_idx)].name) : (cname + "→OUT");
-        d_out.a = new_idx;
-        d_out.b = to_idx;
-        d_out.sill_m = bed_new + 0.5;
-        d_out.conductance = conductance;
+        d_in.two_way = two_way;
 
         auto mut = std::make_shared<TopologyMutation>();
+        if (shifted_rain > 0.0) {
+            mut->rain_area_adjustments.emplace_back(anchor_idx, src.rain_area_m2 - shifted_rain);
+        }
         mut->add_containers.push_back(std::move(nc));
         mut->add_doors.push_back(std::move(d_in));
-        mut->add_doors.push_back(std::move(d_out));
+
+        if (second_target_idx >= -1) {
+            const bool sec_tw = (second_target_idx >= 0) && second_two_way;
+            const double raw_s2 = second_sill_m.has_value() ? *second_sill_m : (bed_new + 0.5);
+            double s2 = std::max(bed_new, raw_s2);
+            if (sec_tw && second_target_idx >= 0) {
+                s2 = std::max(s2, g.containers[static_cast<size_t>(second_target_idx)].knots.front().head_m);
+            }
+            DoorDef d_out;
+            d_out.a = new_idx;
+            d_out.b = second_target_idx;
+            d_out.sill_m = s2;
+            d_out.conductance = second_conductance;
+            d_out.two_way = sec_tw;
+            d_out.name = (second_target_idx >= 0)
+                    ? (cname + (sec_tw ? "↔" : "→") + g.containers[static_cast<size_t>(second_target_idx)].name)
+                    : (cname + "→OUT");
+            mut->add_doors.push_back(std::move(d_out));
+        }
 
         std::ostringstream lb;
         lb << std::fixed << std::setprecision(2)
-           << "从 " << src.name << " 新接分流槽 " << cname << "（门槛 " << use_sill << "m）";
-        apply_live_action({live.t_s, ActionKind::AddTopology, from_idx, to_idx, use_sill, conductance, lb.str(), mut});
+           << "在 " << src.name << " 旁新建容器 " << cname
+           << (two_way ? "（双向" : "（单向") << "门槛 " << use_sill << "m";
+        if (second_target_idx == -2) lb << "，盲端）";
+        else if (second_target_idx == -1) lb << "，连至 OUT）";
+        else lb << "，连至 " << g.containers[static_cast<size_t>(second_target_idx)].name << "）";
 
-        if (static_cast<size_t>(from_idx) < live_container_geom.size()) {
-            const auto &gf = live_container_geom[static_cast<size_t>(from_idx)];
+        apply_live_action({live.t_s, ActionKind::AddTopology, anchor_idx, second_target_idx, use_sill, conductance, lb.str(), mut});
+
+        if (static_cast<size_t>(anchor_idx) < live_container_geom.size()) {
+            const auto &gf = live_container_geom[static_cast<size_t>(anchor_idx)];
             ContainerGeomMeta gn;
-            gn.has_segment = true;
-            gn.x0_m = gf.x_m;
-            gn.z0_m = gf.z_m;
-            if (to_idx >= 0 && static_cast<size_t>(to_idx) < live_container_geom.size()) {
-                const auto &gt = live_container_geom[static_cast<size_t>(to_idx)];
+            const double angle = 0.72 * static_cast<double>(new_idx % 9 + 1);
+            const double dist = std::max(95.0, std::min(220.0, std::sqrt(a1) * 1.1));
+            if (second_target_idx >= 0 && static_cast<size_t>(second_target_idx) < live_container_geom.size()) {
+                const auto &gt = live_container_geom[static_cast<size_t>(second_target_idx)];
+                gn.has_segment = true;
+                gn.x0_m = gf.x_m;
+                gn.z0_m = gf.z_m;
                 gn.x1_m = gt.x_m;
                 gn.z1_m = gt.z_m;
+                gn.x_m = 0.5 * (gn.x0_m + gn.x1_m);
+                gn.z_m = 0.5 * (gn.z0_m + gn.z1_m);
+                gn.width_m = std::clamp(std::sqrt(a1) * 0.25, 14.0, 48.0);
+            } else if (second_target_idx == -1) {
+                gn.has_segment = true;
+                gn.x0_m = gf.x_m;
+                gn.z0_m = gf.z_m;
+                gn.x1_m = gf.x_m + std::cos(angle) * dist * 1.3;
+                gn.z1_m = gf.z_m + std::sin(angle) * dist * 1.3;
+                gn.x_m = 0.5 * (gn.x0_m + gn.x1_m);
+                gn.z_m = 0.5 * (gn.z0_m + gn.z1_m);
+                gn.width_m = std::clamp(std::sqrt(a1) * 0.25, 14.0, 48.0);
             } else {
-                gn.x1_m = gf.x_m + 180.0;
-                gn.z1_m = gf.z_m + 110.0;
+                gn.has_segment = false;
+                gn.x_m = gf.x_m + std::cos(angle) * dist;
+                gn.z_m = gf.z_m + std::sin(angle) * dist;
+                gn.x0_m = gn.x_m;
+                gn.z0_m = gn.z_m;
+                gn.x1_m = gn.x_m;
+                gn.z1_m = gn.z_m;
+                gn.width_m = std::clamp(std::sqrt(a1) * 0.85, 22.0, 90.0);
             }
-            gn.x_m = 0.5 * (gn.x0_m + gn.x1_m);
-            gn.z_m = 0.5 * (gn.z0_m + gn.z1_m);
-            gn.width_m = 22.0;
             live_container_geom.push_back(gn);
         }
-        while (live_door_geom.size() + 2 <= world->graph().doors.size()) {
-            live_door_geom.push_back({true});
+        while (live_door_geom.size() < world->graph().doors.size()) {
             live_door_geom.push_back({false});
+        }
+    }
+
+    void add_door(int32_t a_idx, int32_t b_idx, double sill_m, double conductance, bool two_way) {
+        const auto &g = world->graph();
+        require(a_idx >= 0 && static_cast<size_t>(a_idx) < g.containers.size(), "起点容器编号越界");
+        require(b_idx >= -1 && b_idx != a_idx &&
+                (b_idx < 0 || static_cast<size_t>(b_idx) < g.containers.size()),
+                "终点容器编号越界或与起点相同");
+        require(!g.containers[static_cast<size_t>(a_idx)].retired, "起点容器已归档");
+        if (b_idx >= 0) require(!g.containers[static_cast<size_t>(b_idx)].retired, "终点容器已归档");
+        require(std::isfinite(sill_m) && sill_m >= -500.0 && sill_m <= 5000.0, "门槛高程非法");
+        require(std::isfinite(conductance) && conductance >= 0.0 && conductance <= 10000.0, "导水开度非法");
+
+        const bool use_tw = (b_idx >= 0) && two_way;
+        double use_sill = std::max(sill_m, g.containers[static_cast<size_t>(a_idx)].knots.front().head_m);
+        if (use_tw && b_idx >= 0) {
+            use_sill = std::max(use_sill, g.containers[static_cast<size_t>(b_idx)].knots.front().head_m);
+        }
+
+        DoorDef d;
+        d.a = a_idx;
+        d.b = b_idx;
+        d.sill_m = use_sill;
+        d.conductance = conductance;
+        d.two_way = use_tw;
+        const std::string &na = g.containers[static_cast<size_t>(a_idx)].name;
+        const std::string nb = (b_idx >= 0) ? g.containers[static_cast<size_t>(b_idx)].name : "OUT";
+        d.name = na + (use_tw ? "↔" : "→") + nb;
+
+        auto mut = std::make_shared<TopologyMutation>();
+        mut->add_doors.push_back(std::move(d));
+
+        std::ostringstream lb;
+        lb << std::fixed << std::setprecision(2)
+           << "新增接触边界 " << na << (use_tw ? "↔" : "→") << nb << "（门槛 " << use_sill << "m）";
+        apply_live_action({live.t_s, ActionKind::AddTopology, a_idx, b_idx, use_sill, conductance, lb.str(), mut});
+        while (live_door_geom.size() < world->graph().doors.size()) {
+            live_door_geom.push_back({false});
+        }
+    }
+
+    void merge_containers(int32_t keep_idx, int32_t from_idx) {
+        const auto &g = world->graph();
+        require(keep_idx >= 0 && static_cast<size_t>(keep_idx) < g.containers.size(), "保留容器编号越界");
+        require(from_idx >= 0 && static_cast<size_t>(from_idx) < g.containers.size() && from_idx != keep_idx,
+                "被合并容器编号越界或与保留容器相同");
+        const auto &ck = g.containers[static_cast<size_t>(keep_idx)];
+        const auto &cf = g.containers[static_cast<size_t>(from_idx)];
+        require(!ck.retired && !cf.retired, "已归档容器不可合并");
+
+        auto interp_field = [](const ContainerDef &c, double h, int field) -> double {
+            if (h <= c.knots.front().head_m) return 0.0;
+            const auto &last = c.knots.back();
+            if (h >= last.head_m) {
+                if (field == 0) {
+                    const double slope = std::max(1.0, last.area_m2);
+                    return last.volume_m3 + slope * (h - last.head_m);
+                }
+                return (field == 1) ? last.area_m2 : last.seep_area_m2;
+            }
+            for (size_t i = 1; i < c.knots.size(); ++i) {
+                const auto &k0 = c.knots[i - 1];
+                const auto &k1 = c.knots[i];
+                if (h <= k1.head_m) {
+                    const double t = (h - k0.head_m) / std::max(1e-12, k1.head_m - k0.head_m);
+                    if (field == 0) return k0.volume_m3 + t * (k1.volume_m3 - k0.volume_m3);
+                    if (field == 1) return k0.area_m2 + t * (k1.area_m2 - k0.area_m2);
+                    return k0.seep_area_m2 + t * (k1.seep_area_m2 - k0.seep_area_m2);
+                }
+            }
+            return 0.0;
+        };
+
+        std::vector<double> heads;
+        heads.reserve(ck.knots.size() + cf.knots.size());
+        for (const auto &k : ck.knots) heads.push_back(k.head_m);
+        for (const auto &k : cf.knots) heads.push_back(k.head_m);
+        std::sort(heads.begin(), heads.end());
+        std::vector<double> uniq_heads;
+        for (double h : heads) {
+            if (uniq_heads.empty() || h > uniq_heads.back() + 1e-6) uniq_heads.push_back(h);
+        }
+        require(uniq_heads.size() >= 2, "合并容器水位节点不足");
+
+        ContainerDef mc = ck;
+        mc.retired = false;
+        mc.rain_area_m2 = ck.rain_area_m2 + cf.rain_area_m2;
+        mc.evap_factor = std::max(ck.evap_factor, cf.evap_factor);
+        mc.seep_rate_ms = 0.5 * (ck.seep_rate_ms + cf.seep_rate_ms);
+        if (mc.seep_target == from_idx || mc.seep_target == keep_idx) mc.seep_target = -1;
+        mc.knots.clear();
+        for (double h : uniq_heads) {
+            const double v = interp_field(ck, h, 0) + interp_field(cf, h, 0);
+            const double a = interp_field(ck, h, 1) + interp_field(cf, h, 1);
+            const double s = interp_field(ck, h, 2) + interp_field(cf, h, 2);
+            if (!mc.knots.empty()) {
+                if (v <= mc.knots.back().volume_m3 + 1e-9) continue;
+            }
+            mc.knots.push_back({mc.knots.empty() ? 0.0 : v, h, a, s});
+        }
+        if (mc.knots.size() < 2) {
+            const double h_top = uniq_heads.back();
+            mc.knots.push_back({std::max(1.0, ck.knots.back().volume_m3 + cf.knots.back().volume_m3),
+                    std::max(h_top, mc.knots[0].head_m + 0.5),
+                    ck.knots.back().area_m2 + cf.knots.back().area_m2,
+                    ck.knots.back().seep_area_m2 + cf.knots.back().seep_area_m2});
+        }
+        // 保留阈值事件统一转为精确体积，避免合并后折点重排导致下标漂移
+        for (auto &ev : mc.threshold_events) {
+            if (ev.knot_index >= 0) {
+                ev.threshold_volume_m3 = resolve_threshold_volume(ck, ev);
+                ev.knot_index = -1;
+            }
+        }
+
+        auto mut = std::make_shared<TopologyMutation>();
+        mut->merged_container = std::move(mc);
+
+        std::ostringstream lb;
+        lb << "二合一合并 " << cf.name << " → " << ck.name;
+        apply_live_action({live.t_s, ActionKind::MergeContainers, keep_idx, from_idx, 0.0, 0.0, lb.str(), mut});
+
+        if (static_cast<size_t>(keep_idx) < live_container_geom.size() &&
+                static_cast<size_t>(from_idx) < live_container_geom.size()) {
+            auto &gk = live_container_geom[static_cast<size_t>(keep_idx)];
+            const auto &gf = live_container_geom[static_cast<size_t>(from_idx)];
+            gk.x_m = 0.5 * (gk.x_m + gf.x_m);
+            gk.z_m = 0.5 * (gk.z_m + gf.z_m);
+            gk.width_m = std::max(gk.width_m, gf.width_m) * 1.15;
+            if (gk.has_segment && gf.has_segment) {
+                gk.x1_m = gf.x1_m;
+                gk.z1_m = gf.z1_m;
+            }
         }
     }
 
@@ -2381,9 +2602,30 @@ public:
         } else if (op == "split_container") {
             split_container(cmd.get_int("container_idx"), cmd.get_num("split_ratio", 0.5),
                     cmd.get_num("sill_offset_m", 0.5), cmd.get_num("conductance", 8.0));
-        } else if (op == "add_branch_container") {
-            add_branch_container(cmd.get_int("from_container_idx"), cmd.get_num("sill_m"),
-                    cmd.get_num("conductance", 12.0), cmd.get_int("to_container_idx", -1));
+        } else if (op == "add_adjacent_container") {
+            std::optional<double> sec_sill;
+            if (const auto *sv = cmd.find("second_sill_m"); sv && sv->type == JsonVal::Number) {
+                sec_sill = sv->num;
+            }
+            add_adjacent_container(
+                    cmd.get_int("anchor_idx"),
+                    cmd.get_num("sill_m"),
+                    cmd.get_num("bed_offset_m", -0.5),
+                    cmd.get_num("capacity_m3", 20000.0),
+                    cmd.get_num("seep_rate_ms", 0.0),
+                    cmd.get_num("conductance", 12.0),
+                    cmd.get_bool("two_way", true),
+                    cmd.get_int("second_target_idx", -2),
+                    sec_sill,
+                    cmd.get_num("second_conductance", 12.0),
+                    cmd.get_bool("second_two_way", true),
+                    cmd.get_num("rain_area_shift_m2", 0.0));
+        } else if (op == "add_door") {
+            const int32_t b_idx = cmd.get_int("b_idx");
+            add_door(cmd.get_int("a_idx"), b_idx, cmd.get_num("sill_m"),
+                    cmd.get_num("conductance", 10.0), cmd.get_bool("two_way", b_idx >= 0));
+        } else if (op == "merge_containers") {
+            merge_containers(cmd.get_int("keep_idx"), cmd.get_int("from_idx"));
         } else if (op == "retire_container") {
             retire_container(cmd.get_int("container_idx"), cmd.get_int("drain_target_idx", -1));
         } else if (op == "bucket_op") {

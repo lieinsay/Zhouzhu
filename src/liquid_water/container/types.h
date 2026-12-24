@@ -108,6 +108,7 @@ enum class ActionKind : uint8_t {
     SplitContainer = 9,       // container = idx1，按拆前水位守恒拆分为 part_a(idx1) 与 part_b(N)，新增 split_door 并重定向 move_doors_to_b
     AddTopology = 10,         // 动态追加干容器与接触边界（可桥接原本不连通的分组）
     RetireContainer = 11,     // container = idx1, drain_target = idx2（-1 要求当前已排干；否则将残水转移至 idx2 后填平归档）
+    MergeContainers = 12,     // keep = idx1, from = idx2（合并两个活动容器，水量与点源精确相加，对外门重定向，from 归档）
 };
 
 struct TopologyMutation {
@@ -124,6 +125,15 @@ struct TopologyMutation {
     // AddTopology
     std::vector<ContainerDef> add_containers;
     std::vector<DoorDef> add_doors;
+
+    // ReshapeContainer 可选底面渗漏率（< 0 保持原值）
+    double new_seep_rate_ms = -1.0;
+
+    // AddTopology 可选同步划拨已有容器受水面积（{container_idx, new_rain_area_m2}）
+    std::vector<std::pair<int32_t, double>> rain_area_adjustments;
+
+    // MergeContainers (idx1 = keep_idx, idx2 = from_idx)
+    ContainerDef merged_container;
 };
 
 struct ActionDef {

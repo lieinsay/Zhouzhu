@@ -1622,6 +1622,380 @@ void test_dynamic_topology_mutations() {
                   << " B): max_rel=" << std::scientific << diff_v3.max_vol_rel
                   << " | MassRes=" << compute_mass_residual(dummy_st, 500.0) << " m3\n" << std::fixed;
     }
+
+    // 9F. MergeContainers（水量与点源精确相加、对外门重定向、内部门关闭、seep_target 重定向、1s 展开 vs 折叠、ZZCW v3）
+    {
+        GraphDef g;
+        g.containers.push_back({"A", {{0, 10.0, 100.0, 50.0}, {1000.0, 20.0, 100.0, 50.0}}, 100.0, 0.0, 0.0, -1, 0, false,
+                {{"A_wet", 0, 0.0, true, true}}});
+        g.containers.push_back({"B", {{0, 10.0, 100.0, 50.0}, {1000.0, 20.0, 100.0, 50.0}}, 150.0, 0.0, 0.0, -1, 0, false, {}});
+        g.containers.push_back({"C", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
+        g.containers.push_back({"SeepSrc", {{0, 15.0, 50.0, 50.0}, {500.0, 25.0, 50.0, 50.0}}, 0.0, 0.0, 1e-4, 1, 0, false, {}}); // 渗入 B(1)
+        g.doors.push_back({"A<->B", 0, 1, 10.0, 2.0, true, false, 0.0});
+        g.doors.push_back({"B->C", 1, 2, 11.0, 2.0, false, false, 0.0});
+        std::vector<WeatherSegment> weather = {{0.0, 1000.0, 0.0, {0.0}}};
+
+        auto mut_merge = std::make_shared<TopologyMutation>();
+        mut_merge->merged_container = {"AB", {{0, 10.0, 200.0, 100.0}, {2000.0, 20.0, 200.0, 100.0}}, 250.0, 0.0, 0.0, -1, 0, false,
+                {{"AB_wet", -1, 0.0, true, true}}};
+
+        std::vector<ActionDef> actions = {
+            {30.0, ActionKind::MergeContainers, 0, 1, 0.0, 0.0, "merge_AB", mut_merge},
+        };
+
+        auto wf = ContainerWorld::try_create(g, weather, actions, err);
+        auto wu = ContainerWorld::try_create(g, weather, actions, err);
+        CHECK(wf && wu, err);
+
+        WorldState sf, su;
+        CHECK(wf->make_initial_state({300.0, 200.0, 0.0, 100.0}, sf, err), err);
+        CHECK(wu->make_initial_state({300.0, 200.0, 0.0, 100.0}, su, err), err);
+
+        AdvanceOptions of; of.folded = true;
+        AdvanceOptions ou; ou.folded = false; ou.unfolded_dt_s = 1.0;
+        CHECK(wf->advance_to(sf, 200.0, of, err), err);
+        CHECK(wu->advance_to(su, 200.0, ou, err), err);
+
+        CHECK(wf->graph().containers[1].retired, "被合并容器 B 须标记 retired");
+        CHECK(wf->graph().containers[3].seep_target == 0, "指向 B 的 seep_target 须重定向至 A");
+        CHECK(wf->graph().doors[0].conductance == 0.0, "内部门 A<->B 须禁用");
+        CHECK(wf->graph().doors[1].a == 0, "外部出流门 B->C 须改接至 A");
+        CHECK(sf.volumes_m3[2] > 50.0, "合并后水量应经改接门持续流向 C");
+        const auto diff_m = compare_states(wf->graph(), su, sf);
+        CHECK(diff_m.max_vol_rel < 1e-6, "9F MergeContainers 展开 vs 折叠偏差应 < 1e-6");
+        CHECK(std::abs(compute_mass_residual(sf, 600.0)) < 1e-9, "9F 质量守恒残差应 < 1e-9");
+    }
+
+    // 9G. 已归档容器与下渗目标保护回归测试
+    {
+        GraphDef g;
+        g.containers.push_back({"Src", {{0, 10.0, 50.0, 50.0}, {500.0, 20.0, 50.0, 50.0}}, 0.0, 0.0, 1e-3, 1, 0, false, {}});
+        g.containers.push_back({"OldTarget", {{0, 0.0, 50.0, 0.0}, {500.0, 10.0, 50.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
+        g.containers.push_back({"NewTarget", {{0, 0.0, 50.0, 0.0}, {500.0, 10.0, 50.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
+        g.doors.push_back({"Src->Old", 0, 1, 10.0, 1.0, false, false, 0.0});
+        std::vector<WeatherSegment> weather = {{0.0, 500.0, 0.0, {0.0}}};
+
+        auto w = ContainerWorld::try_create(g, weather, {}, err);
+        WorldState st;
+        CHECK(w->make_initial_state({200.0, 0.0, 0.0}, st, err), err);
+
+        // 归档 OldTarget(1) 且不指定去向 -> Src.seep_target 须重定向到 -1（深层导出），零漏水
+        CHECK(w->apply_action_now(st, {0.0, ActionKind::RetireContainer, 1, -1, 0.0, 0.0, "retire_target"}, err), err);
+        CHECK(w->graph().containers[0].seep_target == -1, "归档无去向时指向它的 seep_target 应改为 -1");
+
+        // 向已归档容器发注水 / 转移 / 源汇 / 改门均须被拒
+        std::string rej;
+        CHECK(!w->apply_action_now(st, {0.0, ActionKind::InjectExternalVolume, 1, -1, 10.0, 0.0, "bad_inj"}, rej));
+        CHECK(!w->apply_action_now(st, {0.0, ActionKind::TransferVolume, 0, 1, 10.0, 0.0, "bad_tr"}, rej));
+        CHECK(!w->apply_action_now(st, {0.0, ActionKind::SetPointSource, 1, -1, 1.0, 0.0, "bad_ps"}, rej));
+        CHECK(!w->apply_action_now(st, {0.0, ActionKind::SetDoorConductance, 0, -1, 2.0, 0.0, "bad_dc"}, rej));
+        CHECK(!w->apply_action_now(st, {0.0, ActionKind::SetDoorSill, 0, -1, 11.0, 0.0, "bad_ds"}, rej));
+
+        AdvanceOptions of; of.folded = true;
+        CHECK(w->advance_to(st, 100.0, of, err), err);
+        CHECK(st.total_deep_seep_out_m3 > 0.0, "重定向至深层导出后下渗水须正确计入 total_deep_seep_out_m3");
+        CHECK(std::abs(compute_mass_residual(st, 200.0)) < 1e-9, "9G 归档后下渗守恒残差应 < 1e-9");
+    }
+
+    // 9H. 泵回环保护 + 瀑布在途水归档保护
+    {
+        GraphDef g;
+        g.containers.push_back({"Hi", {{0, 10.0, 50.0, 0.0}, {500.0, 20.0, 50.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
+        g.containers.push_back({"Lo", {{0, 0.0, 50.0, 0.0}, {500.0, 10.0, 50.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
+        g.doors.push_back({"Hi->Lo", 0, 1, 10.0, 1.0, false, false, 0.0});
+        g.pumps.push_back({"P0", 0, 1, 0, 0.5});
+        std::vector<WeatherSegment> weather = {{0.0, 200.0, 0.0, {0.0}}};
+        auto w = ContainerWorld::try_create(g, weather, {}, err);
+        WorldState st;
+        CHECK(w->make_initial_state({0.0, 0.0}, st, err), err);
+        std::string rej;
+        CHECK(!w->apply_action_now(st, {0.0, ActionKind::RetireContainer, 1, -1, 0.0, 0.0, "retire_pump"}, rej),
+                "被泵回环引用的容器不可归档");
+    }
+
+    // 9I. 全流程连环组合（旁侧盲端 + rain_area 划拨 + 跨组桥接 + 改渗透率 + 拆分 + 合并 + 归档 + ZZCW v3 + 1T==4T）
+    {
+        GraphDef g;
+        g.containers.push_back({"G0", {{0, 10.0, 100.0, 50.0}, {1000.0, 20.0, 100.0, 50.0}}, 200.0, 0.0, 0.0, -1, 0, false, {}});
+        g.containers.push_back({"G1", {{0, 0.0, 100.0, 50.0}, {1000.0, 10.0, 100.0, 50.0}}, 0.0, 0.0, 0.0, -1, 0, false,
+                {{"G1_wet", 0, 0.0, true, true}}});
+        std::vector<WeatherSegment> weather = {{0.0, 1000.0, 0.0, {1e-3}}}; // 0.2 m3/s 总面注入
+
+        auto mut_adj = std::make_shared<TopologyMutation>();
+        mut_adj->rain_area_adjustments.emplace_back(0, 120.0); // 从 G0 划拨 80m2 给 N2
+        mut_adj->add_containers.push_back({"N2", {{0, 9.5, 50.0, 50.0}, {500.0, 19.5, 50.0, 50.0}}, 80.0, 0.0, 0.0, -1, 0, false, {}});
+        mut_adj->add_doors.push_back({"G0<->N2", 0, 2, 11.0, 2.0, true, false, 0.0}); // 盲端旁侧
+
+        auto mut_seep = std::make_shared<TopologyMutation>();
+        mut_seep->new_knots = {{0, 9.5, 50.0, 50.0}, {500.0, 19.5, 50.0, 50.0}};
+        mut_seep->new_seep_rate_ms = 5e-5;
+
+        auto mut_bridge = std::make_shared<TopologyMutation>();
+        mut_bridge->add_doors.push_back({"N2->G1", 2, 1, 10.0, 2.0, false, false, 0.0});
+
+        auto mut_split = std::make_shared<TopologyMutation>();
+        mut_split->split_part_a = {"G0a", {{0, 10.0, 50.0, 25.0}, {500.0, 20.0, 50.0, 25.0}}, 60.0, 0.0, 0.0, -1, 0, false, {}};
+        mut_split->split_part_b = {"G0b", {{0, 10.0, 50.0, 25.0}, {500.0, 20.0, 50.0, 25.0}}, 60.0, 0.0, 0.0, -1, 0, false, {}};
+        mut_split->split_door = {"G0a->G0b", 0, 3, 12.0, 2.0, false, false, 0.0};
+
+        auto mut_merge = std::make_shared<TopologyMutation>();
+        mut_merge->merged_container = {"G0m", {{0, 10.0, 100.0, 50.0}, {1000.0, 20.0, 100.0, 50.0}}, 120.0, 0.0, 0.0, -1, 0, false, {}};
+
+        std::vector<ActionDef> actions = {
+            {10.0, ActionKind::AddTopology, 0, -2, 11.0, 2.0, "add_dead_end", mut_adj},
+            {25.0, ActionKind::ReshapeContainer, 2, -1, 5e-5, 0.0, "set_seep", mut_seep},
+            {40.0, ActionKind::AddTopology, 2, 1, 10.0, 2.0, "bridge_comps", mut_bridge},
+            {60.0, ActionKind::SplitContainer, 0, -1, 0.5, 0.0, "split_g0", mut_split},
+            {90.0, ActionKind::MergeContainers, 0, 3, 0.0, 0.0, "merge_g0", mut_merge},
+            {110.0, ActionKind::RetireContainer, 2, 1, 0.0, 0.0, "retire_n2_drain_g1"},
+        };
+
+        auto wf1 = ContainerWorld::try_create(g, weather, actions, err);
+        auto wf4 = ContainerWorld::try_create(g, weather, actions, err);
+        auto wu = ContainerWorld::try_create(g, weather, actions, err);
+        CHECK(wf1 && wf4 && wu, err);
+
+        WorldState sf1, sf4, su;
+        CHECK(wf1->make_initial_state({400.0, 0.0}, sf1, err), err);
+        CHECK(wf4->make_initial_state({400.0, 0.0}, sf4, err), err);
+        CHECK(wu->make_initial_state({400.0, 0.0}, su, err), err);
+
+        AdvanceOptions of1; of1.folded = true; of1.num_threads = 1;
+        AdvanceOptions of4; of4.folded = true; of4.num_threads = 4;
+        AdvanceOptions ou; ou.folded = false; ou.unfolded_dt_s = 1.0;
+
+        CHECK(wf1->advance_to(sf1, 80.0, of1, err), err);
+        CHECK(wf4->advance_to(sf4, 80.0, of4, err), err);
+        const std::string mid_snap = wf1->save_state(sf1);
+        CHECK(wf1->advance_to(sf1, 160.0, of1, err), err);
+        CHECK(wf4->advance_to(sf4, 160.0, of4, err), err);
+        CHECK(wu->advance_to(su, 160.0, ou, err), err);
+
+        CHECK(states_bit_exact(sf1, sf4), "9I 单线程与 4 线程必须逐比特一致");
+        const auto diff_chain = compare_states(wf1->graph(), su, sf1);
+        CHECK(diff_chain.max_vol_rel < 1e-6, "9I 连环变更展开 vs 折叠偏差应 < 1e-6");
+        CHECK(std::abs(compute_mass_residual(sf1, 400.0)) < 1e-9, "9I 连环变更质量守恒残差应 < 1e-9");
+        CHECK(wf1->graph().containers[2].retired && wf1->graph().containers[3].retired);
+
+        // 从 80s 快照恢复并继续跑过 90s Merge 和 110s Retire 到 160s
+        auto w_res = ContainerWorld::try_create(g, weather, actions, err);
+        WorldState s_res;
+        CHECK(w_res->load_snapshot(mid_snap, s_res, err), err);
+        CHECK(w_res->advance_to(s_res, 160.0, of1, err), err);
+        const auto diff_res = compare_states(wf1->graph(), sf1, s_res);
+        CHECK(diff_res.max_vol_rel < 1e-12, "9I ZZCW v3 中途续算偏差应 < 1e-12");
+        CHECK(diff_res.event_seq_match, "9I ZZCW v3 中途续算事件应一致");
+        std::cout << "  Chain(Adj+RainShift+Seep+Bridge+Split+Merge+Retire+ZZCWv3): max_rel="
+                  << std::scientific << diff_chain.max_vol_rel
+                  << " | MassRes=" << compute_mass_residual(sf1, 400.0)
+                  << " m3 | 1T==4T=" << (states_bit_exact(sf1, sf4) ? "YES" : "NO") << "\n" << std::fixed;
+    }
+    std::cout << "  PASS\n\n";
+}
+
+void profile_island_6068_1() {
+    std::cout << "[Profile 6068-1] 10-Island-Year (3,360d) Baseline Telemetry\n";
+    IslandPackageSpec spec;
+    spec.dir_path = R"(D:\Project\My\Zhouzhu\build\p1-review-20261224\all)";
+    zhouzhu::island_data::IslandPackage pkg;
+    std::string err;
+    CHECK(load_island_package_from_dir(spec, pkg, err), err);
+    if (!pkg.body || !pkg.hydro) return;
+
+    IslandAdapterOptions aopts;
+    IslandContainerModel model;
+    CHECK(build_island_container_model(pkg, aopts, model, err), err);
+
+    const double t_10yr = 10.0 * 336.0 * kSecPerDay;
+    auto run_mode = [&](int threads) {
+        auto w = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+        WorldState st;
+        CHECK(w->make_initial_state(model.init_volumes_m3, st, err), err);
+        w->reset_stats();
+        AdvanceOptions opt;
+        opt.folded = true;
+        opt.num_threads = threads;
+        const auto t0 = std::chrono::steady_clock::now();
+        CHECK(w->advance_to(st, t_10yr, opt, err), err);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        const auto s = w->last_stats();
+        std::cout << "  " << threads << "T: " << ms << " ms | comps=" << s.component_count
+                  << " | lin_steps=" << s.linear_steps
+                  << " | exp_builds=" << s.exp_cache_builds
+                  << " | exp_hits=" << s.exp_cache_hits
+                  << " | bisect=" << s.bisections
+                  << " | dormant_skip=" << s.dormant_skipped_slots
+                  << " | events=" << st.events.size() << "\n";
+        return st;
+    };
+
+    auto w_info = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+    std::vector<int> comp_sizes(w_info->component_count(), 0);
+    for (size_t i = 0; i < model.graph.containers.size(); ++i) {
+        const int32_t cid = w_info->component_of_container(static_cast<int32_t>(i));
+        if (cid >= 0 && static_cast<size_t>(cid) < comp_sizes.size()) ++comp_sizes[static_cast<size_t>(cid)];
+    }
+    std::sort(comp_sizes.begin(), comp_sizes.end(), std::greater<int>());
+    std::cout << "  Containers=" << model.graph.containers.size()
+              << " | Doors=" << model.graph.doors.size()
+              << " | Top comp sizes: ";
+    for (size_t i = 0; i < std::min<size_t>(8, comp_sizes.size()); ++i) {
+        if (i > 0) std::cout << ", ";
+        std::cout << comp_sizes[i];
+    }
+    std::cout << "\n";
+
+    WorldState s1 = run_mode(1);
+    WorldState s8 = run_mode(8);
+    CHECK(states_bit_exact(s1, s8), "Profile 1T vs 8T 必须逐比特一致");
+    std::cout << "  1T vs 8T BitExact=" << (states_bit_exact(s1, s8) ? "YES" : "NO") << "\n\n";
+}
+
+void stress_all_39_islands() {
+    std::cout << "[Stress 39] Read-Only Multi-Scale Container Graph Stress Test (island-0 .. island-38)\n";
+    const std::string dir = R"(D:\Project\My\Zhouzhu\build\p1-review-20261224\all)";
+    struct BuiltInfo {
+        int id = -1;
+        size_t containers = 0;
+        size_t doors = 0;
+        size_t comps = 0;
+        double build_ms = 0.0;
+    };
+    std::vector<BuiltInfo> built;
+    int skipped = 0;
+    for (int id = 0; id <= 38; ++id) {
+        IslandPackageSpec spec;
+        spec.dir_path = dir;
+        spec.island = id;
+        zhouzhu::island_data::IslandPackage pkg;
+        std::string err;
+        const auto t0 = std::chrono::steady_clock::now();
+        if (!load_island_package_from_dir(spec, pkg, err)) {
+            std::cerr << "  [FAIL] island-" << id << " load failed: " << err << "\n";
+            ++g_failures;
+            continue;
+        }
+        IslandAdapterOptions aopts;
+        IslandContainerModel model;
+        if (!build_island_container_model(pkg, aopts, model, err)) {
+            if (pkg.body->reaches.empty() && pkg.body->lakes.empty()) {
+                ++skipped;
+                std::cout << "  island-" << id << ": skipped (no reaches/lakes)\n";
+                continue;
+            }
+            std::cerr << "  [FAIL] island-" << id << " build failed: " << err << "\n";
+            ++g_failures;
+            continue;
+        }
+        std::string v_err;
+        auto w = ContainerWorld::try_create(model.graph, model.weather, {}, v_err);
+        if (!w) {
+            std::cerr << "  [FAIL] island-" << id << " try_create failed: " << v_err << "\n";
+            ++g_failures;
+            continue;
+        }
+        const double bms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        built.push_back({id, model.graph.containers.size(), model.graph.doors.size(), w->component_count(), bms});
+    }
+    std::cout << "  Loaded & validated " << built.size() << " / 39 graphs (skipped empty=" << skipped << ")\n";
+    for (const auto &bi : built) {
+        std::cout << "    island-" << std::setw(2) << bi.id
+                  << ": C=" << std::setw(3) << bi.containers
+                  << " D=" << std::setw(3) << bi.doors
+                  << " comps=" << std::setw(2) << bi.comps
+                  << " build=" << bi.build_ms << " ms\n";
+    }
+    CHECK(built.size() + skipped == 39, "全部 39 份数据包均须成功构建校验或确认空水系跳过");
+
+    // 选取 5 个代表性规模（特大 / 大 / 中 / 小 / 迷你）执行 30d 双轨、10y 守恒及动态增拆合 + ZZCW v3 续算
+    std::vector<int> targets = {0, 1, 5, 20, 38};
+    std::cout << "\n  Running full 30d dual-track + 10y conservation + dynamic mutation on 5 scales:\n";
+    for (int id : targets) {
+        auto it = std::find_if(built.begin(), built.end(), [&](const BuiltInfo &b) { return b.id == id; });
+        if (it == built.end()) continue;
+        IslandPackageSpec spec;
+        spec.dir_path = dir;
+        spec.island = id;
+        zhouzhu::island_data::IslandPackage pkg;
+        std::string err;
+        CHECK(load_island_package_from_dir(spec, pkg, err), err);
+        IslandContainerModel model;
+        CHECK(build_island_container_model(pkg, IslandAdapterOptions{}, model, err), err);
+
+        const double t_30d = 30.0 * kSecPerDay;
+        const double t_10y = 10.0 * 336.0 * kSecPerDay;
+        auto w1 = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+        auto w8 = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+        auto wu = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+        WorldState s1, s8, su;
+        CHECK(w1->make_initial_state(model.init_volumes_m3, s1, err), err);
+        CHECK(w8->make_initial_state(model.init_volumes_m3, s8, err), err);
+        CHECK(wu->make_initial_state(model.init_volumes_m3, su, err), err);
+        const double init_v = compute_total_stored_volume(s1);
+
+        AdvanceOptions of1; of1.folded = true; of1.num_threads = 1;
+        AdvanceOptions of8; of8.folded = true; of8.num_threads = 8;
+        AdvanceOptions ou; ou.folded = false; ou.unfolded_dt_s = 60.0; ou.num_threads = 8;
+
+        const auto t_f0 = std::chrono::steady_clock::now();
+        CHECK(w8->advance_to(s8, t_30d, of8, err), err);
+        const double ms_30d_f = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_f0).count();
+        CHECK(w1->advance_to(s1, t_30d, of1, err), err);
+        const auto t_u0 = std::chrono::steady_clock::now();
+        CHECK(wu->advance_to(su, t_30d, ou, err), err);
+        const double ms_30d_u = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_u0).count();
+
+        const bool be = states_bit_exact(s1, s8);
+        const auto d30 = compare_states(model.graph, su, s8);
+        CHECK(be, "island-" + std::to_string(id) + " 1T==8T 须逐比特一致");
+        CHECK(d30.max_vol_rel < 1e-5, "island-" + std::to_string(id) + " 30d 相对误差须 < 1e-5");
+        CHECK(d30.event_seq_match, "island-" + std::to_string(id) + " 30d 事件序列须一致: " + d30.first_event_mismatch);
+
+        const auto t_10 = std::chrono::steady_clock::now();
+        CHECK(w8->advance_to(s8, t_10y, of8, err), err);
+        const double ms_10y = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_10).count();
+        const double res_10y = compute_mass_residual(s8, init_v);
+        const double rel_10y = std::abs(res_10y) / std::max(1.0, s8.total_rain_in_m3 + init_v);
+        CHECK(std::abs(res_10y) < 1.0 && rel_10y < 1e-8,
+                "island-" + std::to_string(id) + " 10y 质量守恒残差超限: " + std::to_string(res_10y));
+
+        // 中途动态增容器（盲端）+ 拆分 + 合并 + ZZCW v3 恢复 + 3d 双轨对照
+        auto wd_f = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+        auto wd_u = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+        WorldState sd_f, sd_u;
+        CHECK(wd_f->make_initial_state(model.init_volumes_m3, sd_f, err), err);
+        CHECK(wd_u->make_initial_state(model.init_volumes_m3, sd_u, err), err);
+        int32_t anchor = 0;
+        for (size_t i = 0; i < model.graph.containers.size(); ++i) {
+            if (sd_f.volumes_m3[i] > 100.0) { anchor = static_cast<int32_t>(i); break; }
+        }
+        const auto &ac = model.graph.containers[static_cast<size_t>(anchor)];
+        const double bed_a = ac.knots.front().head_m;
+        const int32_t n_base = static_cast<int32_t>(model.graph.containers.size());
+        auto mut_adj = std::make_shared<TopologyMutation>();
+        mut_adj->add_containers.push_back({"N_adj", {{0, bed_a, 0.0, 0.0}, {1000.0, bed_a + 1.0, 1000.0, 1000.0},
+                {20000.0, bed_a + 6.0, 4000.0, 4000.0}}, 0.0, 1.0, 0.0, -1, 0, false, {}});
+        mut_adj->add_doors.push_back({"adj_door", anchor, n_base, bed_a + 0.2, 5.0, true, false, 0.0});
+        ActionDef act_adj{3600.0, ActionKind::AddTopology, anchor, -2, bed_a + 0.2, 5.0, "stress_adj", mut_adj};
+        CHECK(wd_f->advance_to(sd_f, 3600.0, of8, err), err);
+        CHECK(wd_f->apply_action_now(sd_f, act_adj, err), err);
+        const std::string snap_d = wd_f->save_state(sd_f);
+        auto wd_r = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+        WorldState sd_r;
+        CHECK(wd_r->load_snapshot(snap_d, sd_r, err), err);
+        CHECK(wd_r->advance_to(sd_r, 3.0 * kSecPerDay, of8, err), err);
+        CHECK(wd_u->advance_to(sd_u, 3600.0, ou, err), err);
+        CHECK(wd_u->apply_action_now(sd_u, act_adj, err), err);
+        CHECK(wd_u->advance_to(sd_u, 3.0 * kSecPerDay, ou, err), err);
+        const auto d_dyn = compare_states(wd_r->graph(), sd_u, sd_r);
+        CHECK(d_dyn.max_vol_rel < 1e-5, "island-" + std::to_string(id) + " 动态盲端+ZZCWv3 3d 偏差须 < 1e-5");
+
+        std::cout << "    island-" << std::setw(2) << id
+                  << " (C=" << model.graph.containers.size() << "): 30d " << ms_30d_u << "/" << ms_30d_f
+                  << " ms (" << (ms_30d_u / std::max(0.05, ms_30d_f)) << "x) max_rel=" << std::scientific << d30.max_vol_rel
+                  << " | 10y=" << std::fixed << ms_10y << " ms res=" << std::scientific << res_10y
+                  << " | dyn3d=" << d_dyn.max_vol_rel << " | BE=" << (be ? "Y" : "N") << "\n" << std::fixed;
+    }
     std::cout << "  PASS\n\n";
 }
 
@@ -1631,6 +2005,14 @@ int main(int argc, char **argv) {
     std::cout << std::unitbuf << std::fixed << std::setprecision(4);
     if (argc > 1 && std::string_view(argv[1]) == "--test7") {
         test_real_island_6068_1_integration();
+        return g_failures > 0 ? 1 : 0;
+    }
+    if (argc > 1 && std::string_view(argv[1]) == "--profile-6068") {
+        profile_island_6068_1();
+        return g_failures > 0 ? 1 : 0;
+    }
+    if (argc > 1 && std::string_view(argv[1]) == "--stress-islands") {
+        stress_all_39_islands();
         return g_failures > 0 ? 1 : 0;
     }
     std::cout << "=====================================================================\n";

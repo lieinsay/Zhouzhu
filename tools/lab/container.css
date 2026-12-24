@@ -928,13 +928,55 @@ button.mini{
 }
 .mut-actions{
   display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-template-columns:repeat(4,minmax(0,1fr));
   gap:5px;
 }
 .mut-actions button{
   justify-content:center;
+  font-size:11px;
+  padding:5px 3px;
+}
+.mut-subbox{
+  display:flex;
+  flex-direction:column;
+  gap:5px;
+  padding:7px 8px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--card-soft);
+}
+.mut-grid-2{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:5px;
+}
+.mut-grid-3{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:5px;
+}
+.mut-field{
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  font-size:10.5px;
+  color:var(--sub);
+}
+.mut-subbox select,
+.mut-subbox input{
+  width:100%;
+  min-width:0;
+  padding:4px 6px;
   font-size:11.5px;
-  padding:5px 4px;
+  border:1px solid var(--line);
+  border-radius:7px;
+  background:var(--card);
+  color:var(--text);
+}
+.mut-subbox button{
+  justify-content:center;
+  font-size:11.5px;
+  padding:5px 6px;
 }
 
 .compare-mini{

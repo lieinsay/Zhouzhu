@@ -403,7 +403,7 @@ def main():
                 flush=True,
             )
 
-            # 7. 动态改容器四手术（改形状 / 拦腰拆分 / 新接分流与跨组桥接 / 填平归档）+ ZZCW v3 存读 & 双轨对账
+            # 7. 纯容器增删改拆合（改形状/改渗透率 / 旁侧新建盲端 & 跨组桥接 / 新增边界 / 一拆二 & 二合一合并 / 归档移除）+ ZZCW v3 存读 & 双轨对账
             dyn = cli(port, "new", "basin-net-stub", "edit")
             dyn_id = dyn["id"]
             cli(port, "do", dyn_id, "advance", str(10 * 86400))
@@ -411,34 +411,85 @@ def main():
             comps_before = sc_dyn0["component_count"]
             v7_before = sc_dyn0["containers"][7]["volume_m3"]
             h7_before = sc_dyn0["containers"][7]["head_m"]
+            total_rain_before = sum(c["rain_area_m2"] for c in sc_dyn0["containers"])
 
-            # 填浅 -> 水位抬高且水量守恒；挖深 -> 水位降低；扩宽 -> 水位降低
+            # 抬高底高 -> 水位抬高且水量守恒；下调底高 -> 水位降低；扩大容积 -> 水位降低；改底面渗透率
             cli(port, "do", dyn_id, "reshape_container", '{"container_idx":7,"mode":"fill_shallow","amount":1.0}')
             sc_fill = cli(port, "scene", dyn_id)
             assert abs(sc_fill["containers"][7]["volume_m3"] - v7_before) < 1e-6
             assert sc_fill["containers"][7]["head_m"] > h7_before + 0.5
             cli(port, "do", dyn_id, "reshape_container", '{"container_idx":7,"mode":"deepen","amount":1.5}')
             cli(port, "do", dyn_id, "reshape_container", '{"container_idx":7,"mode":"widen","amount":1.5}')
+            cli(port, "do", dyn_id, "reshape_container", '{"container_idx":14,"mode":"set_seep_rate","amount":0.00001}')
+            sc_seep = cli(port, "scene", dyn_id)
+            assert abs(sc_seep["containers"][14]["seep_rate_ms"] - 1e-5) < 1e-12
 
-            # 拦腰拆分容器 7 -> 新增容器 19 与拆分门
+            # 一拆二拆分容器 7 -> 新增容器 19 与拆分门
             cli(port, "do", dyn_id, "split_container", '{"container_idx":7,"split_ratio":0.5,"sill_offset_m":0.5,"conductance":10.0}')
             sc_split = cli(port, "scene", dyn_id)
             assert len(sc_split["containers"]) == 20
+            doors_after_split = len(sc_split["doors"])
             assert sc_split["topology_mutated"] is True
             assert abs((sc_split["containers"][7]["volume_m3"] + sc_split["containers"][19]["volume_m3"]) - v7_before) < 1e-6
 
-            # 新接分流槽（外接 OUT）以及桥接独立干坡分组（container 7 -> container 17），验证连通分组自动合并
-            sill_br = max(sc_split["containers"][7]["bed_m"], sc_split["containers"][7]["head_m"] - 0.5)
-            cli(port, "do", dyn_id, "add_branch_container", json.dumps({"from_container_idx": 7, "sill_m": sill_br, "conductance": 12.0, "to_container_idx": 17}))
-            sc_br = cli(port, "scene", dyn_id)
-            assert len(sc_br["containers"]) == 21
-            assert sc_br["component_count"] == comps_before - 1, f"桥接后连通分组应合并: {comps_before} -> {sc_br['component_count']}"
+            # 旁侧新建盲端容器 20（second_target_idx=-2，验证仅增加 1 道门且绝不接 OUT）
+            sill_dead = max(sc_split["containers"][7]["bed_m"], sc_split["containers"][7]["head_m"] - 0.5)
+            cli(port, "do", dyn_id, "add_adjacent_container", json.dumps({
+                "anchor_idx": 7, "sill_m": sill_dead, "bed_offset_m": -0.5,
+                "conductance": 12.0, "two_way": True, "second_target_idx": -2,
+                "rain_area_shift_m2": 100.0
+            }))
+            sc_dead = cli(port, "scene", dyn_id)
+            assert len(sc_dead["containers"]) == 21
+            assert len(sc_dead["doors"]) == doors_after_split + 1, "盲端旁侧容器仅应新增 1 道接触边界"
+            assert sc_dead["doors"][-1]["a"] == 7 and sc_dead["doors"][-1]["b"] == 20 and sc_dead["doors"][-1]["two_way"] is True
+            assert sc_dead["doors"][-1]["b"] != -1
 
-            # 对已干的 14 号容器填平归档必须成功
-            assert sc_br["containers"][14]["volume_m3"] == 0.0
+            # 旁侧新建桥接容器 21（7 <-> 21 <-> 17），验证独立分组自动合并且受水面积总和守恒
+            total_rain_pre_bridge = sum(c["rain_area_m2"] for c in sc_dead["containers"])
+            cli(port, "do", dyn_id, "add_adjacent_container", json.dumps({
+                "anchor_idx": 7, "sill_m": sill_dead, "bed_offset_m": -0.5,
+                "conductance": 12.0, "two_way": True, "second_target_idx": 17,
+                "rain_area_shift_m2": 50.0
+            }))
+            sc_br = cli(port, "scene", dyn_id)
+            assert len(sc_br["containers"]) == 22
+            assert sc_br["component_count"] == comps_before - 1, f"桥接后连通分组应合并: {comps_before} -> {sc_br['component_count']}"
+            total_rain_post_bridge = sum(c["rain_area_m2"] for c in sc_br["containers"])
+            assert abs(total_rain_post_bridge - total_rain_pre_bridge) < 1e-6, "受水面积划拨必须守恒"
+
+            # 在两个已有容器之间直接新增边界（20 <-> 21）
+            sill_d = max(sc_br["containers"][20]["bed_m"], sc_br["containers"][21]["bed_m"])
+            doors_before_add = len(sc_br["doors"])
+            cli(port, "do", dyn_id, "add_door", json.dumps({
+                "a_idx": 20, "b_idx": 21, "sill_m": sill_d, "conductance": 8.0, "two_way": True
+            }))
+            sc_ad = cli(port, "scene", dyn_id)
+            assert len(sc_ad["doors"]) == doors_before_add + 1
+
+            # 二合一合并 19 -> 7，验证水量精确相加且 19 已归档
+            v7_pre_m = sc_ad["containers"][7]["volume_m3"]
+            v19_pre_m = sc_ad["containers"][19]["volume_m3"]
+            cli(port, "do", dyn_id, "merge_containers", '{"keep_idx":7,"from_idx":19}')
+            sc_mg = cli(port, "scene", dyn_id)
+            assert sc_mg["containers"][19]["retired"] is True
+            assert abs(sc_mg["containers"][7]["volume_m3"] - (v7_pre_m + v19_pre_m)) < 1e-6
+
+            # 归档已干的 14 号容器必须成功
+            assert sc_mg["containers"][14]["volume_m3"] == 0.0
             cli(port, "do", dyn_id, "retire_container", '{"container_idx":14,"drain_target_idx":-1}')
             sc_ret = cli(port, "scene", dyn_id)
             assert sc_ret["containers"][14]["retired"] is True
+
+            # 有水容器 20 指定残水去向 7 后归档必须成功且守恒
+            cli(port, "do", dyn_id, "inject_container", '{"container_idx":20,"volume_m3":25.0}')
+            sc_pre_ret20 = cli(port, "scene", dyn_id)
+            v7_pre_r = sc_pre_ret20["containers"][7]["volume_m3"]
+            v20_pre_r = sc_pre_ret20["containers"][20]["volume_m3"]
+            cli(port, "do", dyn_id, "retire_container", '{"container_idx":20,"drain_target_idx":7}')
+            sc_ret20 = cli(port, "scene", dyn_id)
+            assert sc_ret20["containers"][20]["retired"] is True
+            assert abs(sc_ret20["containers"][7]["volume_m3"] - (v7_pre_r + v20_pre_r)) < 1e-6
 
             # 保存 ZZCW v3 快照 -> 推进 1 天 -> 恢复 -> 再推进 1 天 -> 执行双轨对账
             snap_dyn = cli(port, "do", dyn_id, "save")
@@ -451,21 +502,37 @@ def main():
             cmp_dyn = cli(port, "do", dyn_id, "compare_tracks", '{"horizon":"current"}')
             assert cmp_dyn["status"] == "completed" and cmp_dyn["consistent"] is True
 
-            # 有水且未指定去向时填平必须拒绝（放在实验末尾，因工作进程拒绝后 lab 会将其冻结为只读供排查）
+            # 有水且未指定去向时归档必须拒绝（放在实验末尾，因工作进程拒绝后 lab 会将其冻结为只读供排查）
             cli(port, "do", dyn_id, "retire_container", '{"container_idx":7,"drain_target_idx":-1}', code=1)
 
-            # 实岛 6068-1 动态拦腰拆分 + 3 天双轨对账验收
+            # 外部实测数据 6068-1 动态旁侧新建容器（盲端）+ 一拆二 + ZZCW v3 几何持久化 + 3 天双轨对账验收
             isl_d = cli(port, "new", "island-6068-1", "edit")
             isl_d_id = isl_d["id"]
             isl_d0 = cli(port, "scene", isl_d_id)
             reach_idx = next(c["idx"] for c in isl_d0["containers"] if c["has_segment"] and not c["dormant"] and c["volume_m3"] > 100.0)
+            rc_c = isl_d0["containers"][reach_idx]
+            cli(port, "do", isl_d_id, "add_adjacent_container", json.dumps({
+                "anchor_idx": reach_idx, "sill_m": max(rc_c["bed_m"], rc_c["head_m"] - 0.3),
+                "bed_offset_m": -0.5, "conductance": 10.0, "two_way": True, "second_target_idx": -2
+            }))
             cli(port, "do", isl_d_id, "split_container", json.dumps({"container_idx": reach_idx, "split_ratio": 0.5, "sill_offset_m": 0.5, "conductance": 10.0}))
+            isl_d_mid = cli(port, "scene", isl_d_id)
+            assert "x_m" in isl_d_mid["containers"][181] and "z_m" in isl_d_mid["containers"][181]
+            x181_saved = isl_d_mid["containers"][181]["x_m"]
+            z181_saved = isl_d_mid["containers"][181]["z_m"]
+            isl_d_snap = cli(port, "do", isl_d_id, "save")
+            isl_d_snap_seq = len(isl_d_snap["events"])
+            cli(port, "do", isl_d_id, "advance", str(3 * 86400))
+            cli(port, "do", isl_d_id, "restore", str(isl_d_snap_seq))
+            isl_d_rest = cli(port, "scene", isl_d_id)
+            assert abs(isl_d_rest["containers"][181]["x_m"] - x181_saved) < 1e-6
+            assert abs(isl_d_rest["containers"][181]["z_m"] - z181_saved) < 1e-6
             cli(port, "do", isl_d_id, "advance", str(3 * 86400))
             isl_d_cmp = cli(port, "do", isl_d_id, "compare_tracks", '{"horizon":"current"}')
             assert isl_d_cmp["status"] == "completed" and isl_d_cmp["consistent"] is True
             isl_d_sc = cli(port, "scene", isl_d_id)
-            assert len(isl_d_sc["containers"]) == 182 and isl_d_sc["topology_mutated"] is True
-            print("[7] Dynamic container mutations (reshape/split/add+merge/retire/ZZCWv3/6068-1 split) verified!", flush=True)
+            assert len(isl_d_sc["containers"]) == 183 and isl_d_sc["topology_mutated"] is True
+            print("[7] Pure container mutations (reshape/seep/split/adjacent/door/merge/retire+drain/ZZCWv3/6068-1) verified!", flush=True)
 
         print(f"ALL CONTAINER LAB TESTS PASSED in {time.perf_counter() - t0:.2f}s!", flush=True)
     finally:

@@ -1301,7 +1301,8 @@
     } else {
       const idx = clampIdx(state.selection.idx, sc.containers.length);
       const c = sc.containers[idx];
-      state.renderedSelectionKey = `container:${c.idx}`;
+      const retiredCount = sc.containers.reduce((acc, x) => acc + (x.retired ? 1 : 0), 0);
+      state.renderedSelectionKey = `container:${c.idx}:${sc.containers.length}:${sc.doors.length}:${retiredCount}`;
 
       const subNote = makeEl("div", "detail-subnote");
       const sinkSpan = makeEl("span", "", `去向：${c.sink_desc}`);
@@ -1354,39 +1355,162 @@
       inlineCtrl.appendChild(psNote);
       state.selContCtrlRefs = { inpPs, btnSetPs, btnClrPs, psSpan, lastPs: psVal };
 
-      const mutLabel = makeEl("div", "mut-section-label", "容器动态改造");
+      const mutLabel = makeEl("div", "mut-section-label", "容器形状与拆分");
       inlineCtrl.appendChild(mutLabel);
       const mutGrid = makeEl("div", "mut-actions");
       const canMut = writable && !c.retired;
+      const mutButtons = [];
       const addMutBtn = (cls, text, onClick) => {
         const b = makeEl("button", "mini " + cls, text);
         b.type = "button";
         b.disabled = !canMut;
         b.addEventListener("click", onClick);
         mutGrid.appendChild(b);
+        mutButtons.push(b);
         return b;
       };
-      addMutBtn("ghost", "挖深 1.5m", () => {
-        runAction("reshape_container", { container_idx: c.idx, mode: "deepen", amount: 1.5 }, "挖深容器…");
+      addMutBtn("ghost", "底高 -1.5m", () => {
+        runAction("reshape_container", { container_idx: c.idx, mode: "deepen", amount: 1.5 }, "下调容器底高…");
       });
-      addMutBtn("ghost", "填浅 1.0m", () => {
-        runAction("reshape_container", { container_idx: c.idx, mode: "fill_shallow", amount: 1.0 }, "填浅容器…");
+      addMutBtn("ghost", "底高 +1.0m", () => {
+        runAction("reshape_container", { container_idx: c.idx, mode: "fill_shallow", amount: 1.0 }, "抬高容器底高…");
       });
-      addMutBtn("ghost", "扩宽 ×1.5", () => {
-        runAction("reshape_container", { container_idx: c.idx, mode: "widen", amount: 1.5 }, "扩宽容器…");
+      addMutBtn("ghost", "容积 ×1.5", () => {
+        runAction("reshape_container", { container_idx: c.idx, mode: "widen", amount: 1.5 }, "扩大容器容积…");
       });
-      addMutBtn("soft-water", "拦腰拆分", () => {
+      addMutBtn("soft-water", "一拆二", () => {
         runAction("split_container", { container_idx: c.idx, split_ratio: 0.5, sill_offset_m: 0.5, conductance: 8.0 }, "按水位守恒拆分容器…");
       });
-      addMutBtn("soft-water", "新接分流槽", () => {
-        const curC = activeScene() && activeScene().containers[c.idx] ? activeScene().containers[c.idx] : c;
-        const sillM = Math.max(curC.bed_m, Number((curC.head_m - 0.5).toFixed(2)));
-        runAction("add_branch_container", { from_container_idx: c.idx, sill_m: sillM, conductance: 12.0, to_container_idx: -1 }, "新接干分流槽…");
-      });
-      addMutBtn("danger", "填平归档", () => {
-        runAction("retire_container", { container_idx: c.idx, drain_target_idx: -1 }, "填平归档容器…");
-      });
       inlineCtrl.appendChild(mutGrid);
+
+      const adjBox = makeEl("div", "mut-subbox");
+      adjBox.appendChild(makeEl("div", "mut-section-label", "旁侧新建容器"));
+      const adjRow1 = makeEl("div", "mut-grid-2");
+      const selSec = document.createElement("select");
+      selSec.title = "新容器的第二连接目标";
+      const optDead = document.createElement("option");
+      optDead.value = "-2";
+      optDead.textContent = "仅连当前（盲端）";
+      selSec.appendChild(optDead);
+      const optOut = document.createElement("option");
+      optOut.value = "-1";
+      optOut.textContent = "连外部导出 OUT";
+      selSec.appendChild(optOut);
+      sc.containers.forEach((other) => {
+        if (other.idx === c.idx || other.retired) return;
+        const opt = document.createElement("option");
+        opt.value = String(other.idx);
+        opt.textContent = `连至 ${other.name}`;
+        selSec.appendChild(opt);
+      });
+      const selMode = document.createElement("select");
+      const optTw = document.createElement("option");
+      optTw.value = "1";
+      optTw.textContent = "双向 ↔";
+      const optOw = document.createElement("option");
+      optOw.value = "0";
+      optOw.textContent = "单向 →";
+      selMode.appendChild(optTw);
+      selMode.appendChild(optOw);
+      adjRow1.appendChild(selSec);
+      adjRow1.appendChild(selMode);
+      adjBox.appendChild(adjRow1);
+
+      const adjRow2 = makeEl("div", "mut-grid-3");
+      const mkField = (labelText, defVal, stepVal) => {
+        const wrap = makeEl("label", "mut-field", labelText);
+        const inp = document.createElement("input");
+        inp.type = "number";
+        inp.step = stepVal;
+        inp.value = defVal;
+        wrap.appendChild(inp);
+        adjRow2.appendChild(wrap);
+        return inp;
+      };
+      const inpBedOff = mkField("底高差 m", "-0.5", "0.5");
+      const inpNewSill = mkField("门槛 m", Math.max(c.bed_m, Number((c.head_m - 0.3).toFixed(2))).toFixed(2), "0.5");
+      const inpNewCond = mkField("开度", "12", "1");
+      adjBox.appendChild(adjRow2);
+
+      const btnAddAdj = makeEl("button", "mini soft-water", "旁侧新建容器");
+      btnAddAdj.type = "button";
+      btnAddAdj.disabled = !canMut;
+      btnAddAdj.addEventListener("click", () => {
+        const bedOff = Number(inpBedOff.value);
+        const sillM = Number(inpNewSill.value);
+        const cond = Number(inpNewCond.value);
+        const secIdx = Number(selSec.value);
+        const tw = selMode.value === "1";
+        runAction("add_adjacent_container", {
+          anchor_idx: c.idx,
+          sill_m: Number.isFinite(sillM) ? sillM : c.bed_m,
+          bed_offset_m: Number.isFinite(bedOff) ? bedOff : -0.5,
+          conductance: Number.isFinite(cond) ? cond : 12.0,
+          two_way: tw,
+          second_target_idx: secIdx,
+          second_conductance: Number.isFinite(cond) ? cond : 12.0,
+          second_two_way: tw
+        }, "在旁侧新建容器…");
+      });
+      adjBox.appendChild(btnAddAdj);
+      inlineCtrl.appendChild(adjBox);
+
+      const opBox = makeEl("div", "mut-subbox");
+      opBox.appendChild(makeEl("div", "mut-section-label", "边界 / 合并 / 归档"));
+      const selPeer = document.createElement("select");
+      selPeer.title = "目标容器（用于新增边界、合并或归档残水去向）";
+      const optNone = document.createElement("option");
+      optNone.value = "-1";
+      optNone.textContent = "目标：无（仅干归档 / OUT）";
+      selPeer.appendChild(optNone);
+      sc.containers.forEach((other) => {
+        if (other.idx === c.idx || other.retired) return;
+        const opt = document.createElement("option");
+        opt.value = String(other.idx);
+        opt.textContent = `目标：${other.name}`;
+        selPeer.appendChild(opt);
+      });
+      opBox.appendChild(selPeer);
+      const opGrid = makeEl("div", "mut-grid-3");
+      const btnAddDoor = makeEl("button", "mini ghost", "新增边界");
+      btnAddDoor.type = "button";
+      btnAddDoor.disabled = !canMut;
+      btnAddDoor.addEventListener("click", () => {
+        const peer = Number(selPeer.value);
+        const curC = activeScene() && activeScene().containers[c.idx] ? activeScene().containers[c.idx] : c;
+        runAction("add_door", {
+          a_idx: c.idx,
+          b_idx: peer,
+          sill_m: Math.max(curC.bed_m, Number((curC.head_m - 0.3).toFixed(2))),
+          conductance: 10.0,
+          two_way: peer >= 0
+        }, "新增接触边界…");
+      });
+      const btnMerge = makeEl("button", "mini soft-water", "二合一合并");
+      btnMerge.type = "button";
+      btnMerge.disabled = !canMut;
+      btnMerge.addEventListener("click", () => {
+        const peer = Number(selPeer.value);
+        if (peer < 0) {
+          showError("请先在下拉框选择要并入的目标容器");
+          return;
+        }
+        runAction("merge_containers", { keep_idx: c.idx, from_idx: peer }, "合并两个容器…");
+      });
+      const btnRetire = makeEl("button", "mini danger", "归档移除");
+      btnRetire.type = "button";
+      btnRetire.disabled = !canMut;
+      btnRetire.addEventListener("click", () => {
+        const peer = Number(selPeer.value);
+        runAction("retire_container", { container_idx: c.idx, drain_target_idx: peer }, "归档移除容器…");
+      });
+      mutButtons.push(btnAddAdj, btnAddDoor, btnMerge, btnRetire);
+      state.selContCtrlRefs.mutButtons = mutButtons;
+      opGrid.appendChild(btnAddDoor);
+      opGrid.appendChild(btnMerge);
+      opGrid.appendChild(btnRetire);
+      opBox.appendChild(opGrid);
+      inlineCtrl.appendChild(opBox);
 
       const linkedDoor = sc.doors.find((d) => d.a === c.idx || d.b === c.idx);
       const actRow = makeEl("div", "ctx-actions");
@@ -1429,7 +1553,10 @@
     if (!sc) return;
     const isDoor = state.selection.type === "door" && Boolean(sc.doors[state.selection.idx]);
     const targetIdx = isDoor ? state.selection.idx : clampIdx(state.selection.idx, sc.containers.length);
-    const wantKey = `${isDoor ? "door" : "container"}:${targetIdx}`;
+    const retiredCount = isDoor ? 0 : sc.containers.reduce((acc, x) => acc + (x.retired ? 1 : 0), 0);
+    const wantKey = isDoor
+      ? `door:${targetIdx}`
+      : `container:${targetIdx}:${sc.containers.length}:${sc.doors.length}:${retiredCount}`;
     if (state.renderedSelectionKey !== wantKey || state.selCardRefs.length !== 4) {
       renderSelectedPanel(sc);
       return;
@@ -2064,6 +2191,9 @@
       cRefs.btnSetPs.disabled = !writable || curRetired;
       const curPs = curC ? Number(curC.point_source_m3s || 0) : 0;
       cRefs.btnClrPs.disabled = !writable || curRetired || Math.abs(curPs) <= 1e-9;
+      if (Array.isArray(cRefs.mutButtons)) {
+        cRefs.mutButtons.forEach((b) => { b.disabled = !writable || curRetired; });
+      }
     }
     const canCompare = Boolean(state.currentJob && !state.currentJob.readonly && !state.busy);
     el("btnQuickCompare").disabled = !canCompare;

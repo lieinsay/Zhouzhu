@@ -200,7 +200,7 @@ struct ComponentWorkspace {
 
 struct ComponentCache {
     std::unordered_map<RegimeKey, DyadicExp, RegimeKeyHash> exp_cache;
-    std::unordered_map<RegimeKey, std::pair<double, DenseMatrix>, RegimeKeyHash> fixed_cache;
+    std::unordered_map<RegimeKey, std::pair<double, BlockF>, RegimeKeyHash> fixed_cache;
     double cached_dyadic_max_dt = -1.0;
     int cached_dyadic_levels = -1;
 
@@ -559,7 +559,7 @@ public:
                 const double sr = cd.seep_rate_ms;
                 reg.A(pos, pos) -= sr * p.ds_dv;
                 reg.b[static_cast<size_t>(pos)] -= sr * p.s0;
-                if (cd.seep_target >= 0) {
+                if (cd.seep_target >= 0 && !def.containers[static_cast<size_t>(cd.seep_target)].retired) {
                     if (clamped_extract[static_cast<size_t>(cd.seep_target)]) {
                         reg.A(reg.acc_point_out, pos) += sr * p.ds_dv;
                         reg.b[static_cast<size_t>(reg.acc_point_out)] += sr * p.s0;
@@ -1091,16 +1091,20 @@ public:
             }
 
             // 严格安全界检查：Metzler 时使用精确正负分解；非 Metzler 时退化为绝对值保守界
-            auto is_safe = [&](const DenseMatrix &f_mat) -> bool {
+            // 利用 BlockF 升序 CSR 索引跳过全部精确零项，保持 IEEE-754 加法序严格一致
+            auto is_safe = [&](const BlockF &f_mat) -> bool {
                 const int m = reg.M;
-                const int n = f_mat.n;
+                const int * __restrict rp = f_mat.nz_row_ptr.data();
+                const int * __restrict ci = f_mat.nz_col_idx.data();
+                const double * __restrict vv = f_mat.nz_val.data();
                 if (reg.is_metzler) {
                     for (int pos = 0; pos < m; ++pos) {
-                        const double *row = f_mat.d.data() + static_cast<size_t>(pos) * n;
                         double up = 0.0;
                         double dn = 0.0;
-                        for (int j = 0; j < m; ++j) {
-                            const double fij = row[j];
+                        const int end = rp[pos + 1];
+                        for (int p = rp[pos]; p < end; ++p) {
+                            const double fij = vv[p];
+                            const int j = ci[p];
                             up += fij * ws.d0_pos[static_cast<size_t>(j)];
                             dn += fij * ws.d0_neg[static_cast<size_t>(j)];
                         }
@@ -1113,10 +1117,11 @@ public:
                     for (const auto &eb : reg.extract_bounds) {
                         double max_dq = 0.0;
                         for (const auto &kv : eb.coeffs) {
-                            const double *row = f_mat.d.data() + static_cast<size_t>(kv.first) * n;
                             double up = 0.0;
-                            for (int j = 0; j < m; ++j) {
-                                up += row[j] * ws.d0_pos[static_cast<size_t>(j)];
+                            const int r = kv.first;
+                            const int end = rp[r + 1];
+                            for (int p = rp[r]; p < end; ++p) {
+                                up += vv[p] * ws.d0_pos[static_cast<size_t>(ci[p])];
                             }
                             max_dq += kv.second * up;
                         }
@@ -1126,10 +1131,10 @@ public:
                     }
                 } else {
                     for (int pos = 0; pos < m; ++pos) {
-                        const double *row = f_mat.d.data() + static_cast<size_t>(pos) * n;
                         double rad = 0.0;
-                        for (int j = 0; j < m; ++j) {
-                            rad += std::abs(row[j]) * std::abs(ws.d0[static_cast<size_t>(j)]);
+                        const int end = rp[pos + 1];
+                        for (int p = rp[pos]; p < end; ++p) {
+                            rad += std::abs(vv[p]) * std::abs(ws.d0[static_cast<size_t>(ci[p])]);
                         }
                         const double tol = 1e-9 * std::max(1.0, std::abs(ws.x0[static_cast<size_t>(pos)]));
                         if (ws.x0[static_cast<size_t>(pos)] + rad > reg.v_hi[static_cast<size_t>(pos)] + tol ||
@@ -1140,10 +1145,11 @@ public:
                     for (const auto &eb : reg.extract_bounds) {
                         double max_dq = 0.0;
                         for (const auto &kv : eb.coeffs) {
-                            const double *row = f_mat.d.data() + static_cast<size_t>(kv.first) * n;
                             double rad = 0.0;
-                            for (int j = 0; j < m; ++j) {
-                                rad += std::abs(row[j]) * std::abs(ws.d0[static_cast<size_t>(j)]);
+                            const int r = kv.first;
+                            const int end = rp[r + 1];
+                            for (int p = rp[r]; p < end; ++p) {
+                                rad += std::abs(vv[p]) * std::abs(ws.d0[static_cast<size_t>(ci[p])]);
                             }
                             max_dq += std::abs(kv.second) * rad;
                         }
@@ -1162,9 +1168,9 @@ public:
             // 展开基准轨道（零跳过步进，仅缓存固定步长 F(dt)）
             if (!opts.folded && std::abs(max_dt - opts.unfolded_dt_s) <= 1e-9) {
                 auto fit = cache.fixed_cache.find(reg.key);
-                const DenseMatrix *f_fix = nullptr;
+                const BlockF *f_fix = nullptr;
                 if (fit == cache.fixed_cache.end() || std::abs(fit->second.first - opts.unfolded_dt_s) > 1e-9) {
-                    auto [et, ft] = exact_exp_EF_sparse(reg.A, reg.As, opts.unfolded_dt_s);
+                    auto [et, ft] = exact_exp_EF_block(reg.As, reg.total_dim, reg.M, opts.unfolded_dt_s);
                     cache.fixed_cache[reg.key] = {opts.unfolded_dt_s, std::move(ft)};
                     f_fix = &cache.fixed_cache[reg.key].second;
                     ++stats.exp_cache_builds;
@@ -1188,7 +1194,7 @@ public:
                         }
                     }
                     if (!is_safe(*f_fix)) break;
-                    mat_vec(*f_fix, ws.d0.data(), ws.delta.data());
+                    f_fix->mul_vec(ws.d0.data(), ws.delta.data());
                     commit_delta(reg, ws.delta.data(), opts.unfolded_dt_s);
                     stepped = true;
 
@@ -1212,7 +1218,7 @@ public:
                 if (dexp) return dexp;
                 auto it = cache.exp_cache.find(reg.key);
                 if (it == cache.exp_cache.end()) {
-                    DyadicExp built = init_dyadic_exp(reg.A, reg.As, max_dyadic_dt, dyadic_levels);
+                    DyadicExp built = init_dyadic_exp(reg.As, reg.total_dim, reg.M, max_dyadic_dt, dyadic_levels);
                     auto [ins_it, ok] = cache.exp_cache.emplace(reg.key, std::move(built));
                     (void)ok;
                     dexp = &ins_it->second;
@@ -1265,7 +1271,7 @@ public:
                     first = false;
                     if (is_safe(de->F[static_cast<size_t>(level)])) {
                         const double h_use = std::min(cur_rem, h);
-                        mat_vec(de->F[static_cast<size_t>(level)], ws.d0.data(), ws.delta.data());
+                        de->F[static_cast<size_t>(level)].mul_vec(ws.d0.data(), ws.delta.data());
                         commit_delta(reg, ws.delta.data(), h_use);
                         stepped = true;
                         if (hard_limit - st.t_s <= 1e-7 || any_dam_eroding() || !reg.extract_bounds.empty()) break;
@@ -1290,7 +1296,7 @@ public:
                     if (h > max_dt + 1e-9) continue;
                     ++stats.bisections;
                     if (is_safe(de->F[static_cast<size_t>(level)])) {
-                        mat_vec(de->F[static_cast<size_t>(level)], ws.d0.data(), ws.delta.data());
+                        de->F[static_cast<size_t>(level)].mul_vec(ws.d0.data(), ws.delta.data());
                         commit_delta(reg, ws.delta.data(), h);
                         stepped = true;
                         break;
@@ -1368,14 +1374,14 @@ public:
                     double hi = h_cap;
                     for (int iter = 0; iter < 12; ++iter) {
                         const double mid = 0.5 * (lo + hi);
-                        auto [em, fm] = exact_exp_EF(reg.A, mid);
+                        auto [em, fm] = exact_exp_EF_block(reg.As, reg.total_dim, reg.M, mid);
                         ++stats.bisections;
                         if (is_safe(fm)) lo = mid;
                         else hi = mid;
                     }
                     const double h_step = std::min(max_dt, std::max(hi, 1e-3));
-                    auto [ef, ff] = exact_exp_EF(reg.A, h_step);
-                    mat_vec(ff, ws.d0.data(), ws.delta.data());
+                    auto [ef, ff] = exact_exp_EF_block(reg.As, reg.total_dim, reg.M, h_step);
+                    ff.mul_vec(ws.d0.data(), ws.delta.data());
                     commit_delta(reg, ws.delta.data(), h_step);
                 }
             }
@@ -1388,7 +1394,8 @@ bool is_topology_mutation(ActionKind kind) {
     return kind == ActionKind::ReshapeContainer ||
             kind == ActionKind::SplitContainer ||
             kind == ActionKind::AddTopology ||
-            kind == ActionKind::RetireContainer;
+            kind == ActionKind::RetireContainer ||
+            kind == ActionKind::MergeContainers;
 }
 
 uint64_t comp_signature_hash(const ComponentDef &cd) {
@@ -1483,6 +1490,9 @@ bool apply_topology_mutation_checked(GraphDef &g, WorldState &state, const Actio
         if (act.mutation->new_rain_area_m2 >= 0.0) {
             cd.rain_area_m2 = act.mutation->new_rain_area_m2;
         }
+        if (act.mutation->new_seep_rate_ms >= 0.0) {
+            cd.seep_rate_ms = act.mutation->new_seep_rate_ms;
+        }
         const double new_bed = cd.knots[0].head_m;
         for (size_t e = 0; e < cand_g.doors.size(); ++e) {
             auto &dd = cand_g.doors[e];
@@ -1575,6 +1585,9 @@ bool apply_topology_mutation_checked(GraphDef &g, WorldState &state, const Actio
         r_threshold_offsets = std::move(new_offsets);
     } else if (act.kind == ActionKind::AddTopology) {
         const auto &m = *act.mutation;
+        for (const auto &adj : m.rain_area_adjustments) {
+            cand_g.containers[static_cast<size_t>(adj.first)].rain_area_m2 = adj.second;
+        }
         for (const auto &c : m.add_containers) {
             cand_g.containers.push_back(c);
             cand_st.volumes_m3.push_back(0.0);
@@ -1596,6 +1609,13 @@ bool apply_topology_mutation_checked(GraphDef &g, WorldState &state, const Actio
     } else if (act.kind == ActionKind::RetireContainer) {
         const int32_t idx = act.idx1;
         const int32_t dst = act.idx2;
+        for (size_t e = 0; e < cand_g.doors.size(); ++e) {
+            const auto &dd = cand_g.doors[e];
+            if (dd.b == idx && dd.feeds_waterfall && cand_st.waterfall_inflight_m3[e] > 1e-12) {
+                r_error = "仍有在途延迟水流将落入该容器，不可填平归档";
+                return false;
+            }
+        }
         const double v = cand_st.volumes_m3[static_cast<size_t>(idx)];
         if (v > 1e-9) {
             if (dst < 0) {
@@ -1617,11 +1637,22 @@ bool apply_topology_mutation_checked(GraphDef &g, WorldState &state, const Actio
         cd.retired = true;
         cd.rain_area_m2 = 0.0;
         cd.seep_rate_ms = 0.0;
+        cd.seep_target = -1;
         cand_st.point_sources_m3s[static_cast<size_t>(idx)] = 0.0;
+        for (size_t j = 0; j < cand_g.containers.size(); ++j) {
+            if (cand_g.containers[j].seep_target == idx) {
+                cand_g.containers[j].seep_target = (dst >= 0 && dst != static_cast<int32_t>(j)) ? dst : -1;
+            }
+        }
         for (size_t e = 0; e < cand_g.doors.size(); ++e) {
-            const auto &dd = cand_g.doors[e];
+            auto &dd = cand_g.doors[e];
             if (dd.a == idx || dd.b == idx) {
+                dd.conductance = 0.0;
+                dd.erode_rate = 0.0;
+                dd.is_dam = false;
                 cand_st.doors[e].conductance = 0.0;
+                cand_st.doors[e].init_conductance = 0.0;
+                cand_st.doors[e].erode_rate = 0.0;
                 cand_st.doors[e].eroding = false;
             }
         }
@@ -1635,6 +1666,96 @@ bool apply_topology_mutation_checked(GraphDef &g, WorldState &state, const Actio
             }
         }
         if (!validate_graph(cand_g, r_error)) return false;
+    } else if (act.kind == ActionKind::MergeContainers) {
+        const int32_t keep = act.idx1;
+        const int32_t from = act.idx2;
+        const auto &m = *act.mutation;
+        for (size_t e = 0; e < cand_g.doors.size(); ++e) {
+            const auto &dd = cand_g.doors[e];
+            const bool internal = (dd.a == keep && dd.b == from) || (dd.a == from && dd.b == keep);
+            if (internal && cand_st.waterfall_inflight_m3[e] > 1e-12) {
+                r_error = "两容器内部接触边界仍有在途延迟水流，不可合并";
+                return false;
+            }
+        }
+        cand_st.volumes_m3[static_cast<size_t>(keep)] += cand_st.volumes_m3[static_cast<size_t>(from)];
+        cand_st.volumes_m3[static_cast<size_t>(from)] = 0.0;
+        cand_st.point_sources_m3s[static_cast<size_t>(keep)] += cand_st.point_sources_m3s[static_cast<size_t>(from)];
+        cand_st.point_sources_m3s[static_cast<size_t>(from)] = 0.0;
+
+        cand_g.containers[static_cast<size_t>(keep)] = m.merged_container;
+        cand_g.containers[static_cast<size_t>(keep)].retired = false;
+        cand_st.evap_factors[static_cast<size_t>(keep)] = m.merged_container.evap_factor;
+
+        auto &cf = cand_g.containers[static_cast<size_t>(from)];
+        cf.retired = true;
+        cf.rain_area_m2 = 0.0;
+        cf.seep_rate_ms = 0.0;
+        cf.seep_target = -1;
+
+        const double new_bed = cand_g.containers[static_cast<size_t>(keep)].knots[0].head_m;
+        for (size_t e = 0; e < cand_g.doors.size(); ++e) {
+            auto &dd = cand_g.doors[e];
+            auto &ds = cand_st.doors[e];
+            const bool internal = (dd.a == keep && dd.b == from) || (dd.a == from && dd.b == keep);
+            if (internal) {
+                dd.conductance = 0.0;
+                dd.erode_rate = 0.0;
+                dd.is_dam = false;
+                ds.conductance = 0.0;
+                ds.init_conductance = 0.0;
+                ds.erode_rate = 0.0;
+                ds.eroding = false;
+            } else {
+                if (dd.a == from) dd.a = keep;
+                else if (dd.b == from) dd.b = keep;
+                if (dd.a == keep || (dd.two_way && dd.b == keep)) {
+                    if (dd.sill_m < new_bed) dd.sill_m = new_bed;
+                    if (ds.sill_m < new_bed) ds.sill_m = new_bed;
+                    if (ds.init_sill_m < new_bed) ds.init_sill_m = new_bed;
+                    if (dd.is_dam && dd.base_sill_m < new_bed) dd.base_sill_m = new_bed;
+                }
+            }
+        }
+        for (size_t j = 0; j < cand_g.containers.size(); ++j) {
+            if (cand_g.containers[j].seep_target == from) {
+                cand_g.containers[j].seep_target = (static_cast<int32_t>(j) == keep) ? -1 : keep;
+            }
+        }
+        std::vector<CausalGroupLink> new_links;
+        for (auto lk : cand_g.causal_links) {
+            if (lk.container_a == from) lk.container_a = keep;
+            if (lk.container_b == from) lk.container_b = keep;
+            if (lk.container_a != lk.container_b) new_links.push_back(lk);
+        }
+        cand_g.causal_links = std::move(new_links);
+
+        if (!validate_graph(cand_g, r_error)) return false;
+
+        auto new_offsets = compute_threshold_offsets(cand_g);
+        const size_t new_total_th = new_offsets.empty() ? 0
+                : static_cast<size_t>(new_offsets.back()) + cand_g.containers.back().threshold_events.size();
+        std::vector<uint8_t> new_th(new_total_th, 0);
+        for (size_t i = 0; i < cand_g.containers.size(); ++i) {
+            if (static_cast<int32_t>(i) == keep || static_cast<int32_t>(i) == from) continue;
+            const auto &cd = cand_g.containers[i];
+            const int32_t old_base = r_threshold_offsets[i];
+            const int32_t new_base = new_offsets[i];
+            for (size_t k = 0; k < cd.threshold_events.size(); ++k) {
+                new_th[static_cast<size_t>(new_base + k)] = cand_st.threshold_active[static_cast<size_t>(old_base + k)];
+            }
+        }
+        {
+            const auto &ck = cand_g.containers[static_cast<size_t>(keep)];
+            const double vk = cand_st.volumes_m3[static_cast<size_t>(keep)];
+            const int32_t new_base = new_offsets[static_cast<size_t>(keep)];
+            for (size_t k = 0; k < ck.threshold_events.size(); ++k) {
+                const double vt = resolve_threshold_volume(ck, ck.threshold_events[k]);
+                new_th[static_cast<size_t>(new_base + k)] = (vk > vt + 1e-9) ? 1 : 0;
+            }
+        }
+        cand_st.threshold_active = std::move(new_th);
+        r_threshold_offsets = std::move(new_offsets);
     }
 
     cand_st.events.push_back({cand_st.t_s, EventKind::ActionApplied, static_cast<int32_t>(act_idx), -1, act.value, act.label});
@@ -1698,6 +1819,7 @@ void apply_external_action(const GraphDef &graph, const ActionDef &act, uint32_t
         case ActionKind::SplitContainer:
         case ActionKind::AddTopology:
         case ActionKind::RetireContainer:
+        case ActionKind::MergeContainers:
             // 拓扑变更动作须经 apply_topology_mutation_checked 事务应用
             return;
     }

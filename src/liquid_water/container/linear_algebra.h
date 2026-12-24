@@ -37,17 +37,36 @@ struct SparseMatrix {
     void from_dense(const DenseMatrix &m);
     void mul_vec(const double *x, double *y) const;
     void mul_dense_scaled(double scale, const DenseMatrix &b, DenseMatrix &out) const;
+    void mul_block_scaled(int active_m, double scale, const double *b, double *out) const;
     double infinity_norm() const;
+};
+
+// 块结构精确积分算子 F(h) = int_0^h exp(A*s) ds：
+// 利用 A 的 [active_m, n) 列恒为零的精确代数结构，仅存储左侧 n x active_m 块与标量 h，
+// 右下角恒为 h * I_(n - active_m)，同时附带严格升序 CSR 索引以加速零跳过安全界判定与矩阵向量乘。
+struct BlockF {
+    int n = 0;
+    int m = 0;
+    double h = 0.0;
+    std::vector<double> d; // 行主序 n x m
+    std::vector<int> nz_row_ptr;
+    std::vector<int> nz_col_idx;
+    std::vector<double> nz_val;
+
+    void finalize_csr();
+    void mul_vec(const double *x, double *y) const;
 };
 
 // 保留 F(h) = int_0^h exp(A*s) ds 的二进尺度缓存（支持按需惰性倍增到实际安全步长层级）
 struct DyadicExp {
     int n = 0;
+    int m = 0;
     double base_dt = 0.0;
     int max_level = 0;
     int built_level = 0;
-    DenseMatrix e_top;
-    std::vector<DenseMatrix> F; // level L 对应 h = base_dt * 2^L
+    std::vector<double> e_top; // n x m 左侧块
+    std::vector<double> tmp;   // 复用 n x m 临时矩阵
+    std::vector<BlockF> F;     // level L 对应 h = base_dt * 2^L
 };
 
 DenseMatrix mat_mul(const DenseMatrix &a, const DenseMatrix &b);
@@ -61,9 +80,10 @@ bool is_metzler_submatrix(const DenseMatrix &a, int active_m, double tol = 1e-15
 // 缩放平方 + Taylor 计算精确 E(h) = exp(A*h) 与 F(h) = int_0^h exp(A*s) ds
 std::pair<DenseMatrix, DenseMatrix> exact_exp_EF(const DenseMatrix &a, double h);
 std::pair<DenseMatrix, DenseMatrix> exact_exp_EF_sparse(const DenseMatrix &a, const SparseMatrix &as, double h);
+std::pair<std::vector<double>, BlockF> exact_exp_EF_block(const SparseMatrix &as, int n, int active_m, double h);
 
 // 构建或按需惰性扩展覆盖 [base_dt, target_max_dt] 的二进积分指数缓存
-DyadicExp init_dyadic_exp(const DenseMatrix &a, const SparseMatrix &as, double target_max_dt, int max_levels);
+DyadicExp init_dyadic_exp(const SparseMatrix &as, int n, int active_m, double target_max_dt, int max_levels);
 void extend_dyadic_exp(DyadicExp &de, int target_level);
 DyadicExp build_dyadic_exp(const DenseMatrix &a, double target_max_dt, int max_levels);
 
