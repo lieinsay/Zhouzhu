@@ -166,6 +166,10 @@ void preflight_zib1(const std::vector<uint8_t>& payload,int node,int island,uint
         const auto points=r.count(3*sizeof(float),65536);
         for (size_t j=0;j<points;++j) for (int k=0;k<3;++k) coord(r.number<float>());
     }
+    if (version>=4 && r.remaining() && ZibReader(r).read<uint32_t>()==isl::IslandBody3D::rim_profile_tag) {
+        r.skip(sizeof(uint32_t));
+        if (nl && !r.remaining()) throw std::invalid_argument("RIM1 缺少湖盆记录");
+    }
     if (r.remaining()) {
         const auto tag=r.read<uint32_t>();
         const bool packed=tag==isl::ContinuousLake::packed_lake_cache_archive_tag ||

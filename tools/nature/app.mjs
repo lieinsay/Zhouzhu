@@ -7,6 +7,7 @@ import {versions,stageReport} from "./versions.mjs";
 
 const $ = id => document.getElementById(id);
 let jobs=[],current,request=0,pending,notice,pollTimer;
+let syncIslands;
 const storage="nature.view.v1";
 const short = id => id.slice(0,8);
 const duration = ms => (ms/1000).toFixed(2)+" 秒";
@@ -72,6 +73,7 @@ function viewQuery() {
     show:Object.keys(switches).filter(k=>config[k]).join(","),opacity:config.opacity});
   if(selection?.id!==undefined) params.set("group",selection.id);
   else if(selection) params.set("point",selection.lat+","+selection.lon);
+  if(scene.flight?.coverage())params.set("coverage",scene.flight.coverage());
   return "?"+params;
 }
 
@@ -91,7 +93,7 @@ function parseView(params,planet) {
   }
   camera.lat=get("lat",-90,90,camera.lat);
   camera.lon=get("lon",-180,180,camera.lon);
-  camera.zoom=get("zoom",.7,32,1);
+  camera.zoom=get("zoom",.7,planet.natural?64:32,1);
   config.opacity=get("opacity",0,1,config.opacity);
   if(params.has("show")) {
     const enabled=params.get("show").split(",");
@@ -103,7 +105,7 @@ function parseView(params,planet) {
     const id=get("group",0,count-1,-1);
     if(!Number.isInteger(id) || id===-1) throw new Error("此定位的岛群编号无效");
     selection={id,lat:g.lat[id],lon:g.lon[id]};
-    if(!params.has("lat")) Object.assign(camera,{lat:selection.lat,lon:selection.lon,zoom:3});
+    if(!params.has("lat")) Object.assign(camera,{lat:selection.lat,lon:selection.lon,zoom:params.has("zoom")?camera.zoom:3});
   } else if(params.has("point")) {
     const [lat,lon]=params.get("point").split(",").map(Number);
     if(Math.abs(lat)<=90 && Math.abs(lon)<=180) selection={lat,lon};
@@ -153,6 +155,7 @@ function setLayer(key) {
   update(); remember();
 }
 function update() {
+  syncIslands?.();
   const {layer,selection:s}=scene;
   for(const btn of $("tabs").children) btn.setAttribute("aria-pressed",btn.dataset.layer===layer.key);
   $("layer").value=layer.key;
@@ -191,6 +194,7 @@ function updateSettings() {
 }
 
 function selectPoint(point) {
+  scene.flight?.turn();
   scene.pause(); scene.selection=point;
   $("tip").hidden=true;
   $("number").value=point?.id??"";
@@ -389,8 +393,8 @@ async function report() {
     body.innerHTML=`<h3>当前版本 · ${title(current)}</h3>
       <p class="passed">通过 · 读回 ${c.count} 群 × ${c.cols} 列，${c.plates} 个板块，${c.cells} 个格点。${c.grids} 张场表含两张按经度记录的带界表。</p>
       <p>检查版本、种子、尺寸、有限值、坐标、板块引用、年降水单位与四季份额。打开时复核原包及参数 SHA-256。</p>
-      <p class="warning">${current.schema===1?"旧版只读 · 旧布局规则仍影响群心分布与局地气候。":"自然规则 v2 · 已检查群心约束与毛集水单位。详细岸线未生成，无岛区只核验群心。"}</p>
-      <p>未覆盖 · 真实云量、海面实温和独立雨影未导出。未生成详细岛体、河网与地下结构。本页不提供时间推演。</p>
+      <p class="warning">${current.schema===1?"旧版只读 · 旧布局规则仍影响群心分布与局地气候。":"自然规则 v2 · 行星级只检查群心约束与毛集水单位。详细岸线与河湖须按群展开核验。"}</p>
+      <p>未覆盖 · 真实云量、海面实温和独立雨影未导出。未完成全星岛体核验，不提供时间推演。</p>
       ${stageReport(current)}
       <details><summary>产物、参数和来源</summary><p>主仓 C++ · ${escapeText(current.rules)} · ${escapeText(c.source)}<br>任务目录相对于启动时的输出目录。</p>
       ${applied(current)}
@@ -424,7 +428,9 @@ $("records").onclick=report;
 async function init() {
   new ResizeObserver(()=>backdrop($("sky"))).observe($("sky"));
   try {
-    jobs=(await api()).jobs;
+    const initial=new URLSearchParams(location.search);
+    const service=await api();
+    jobs=service.jobs;
     updateVersions();
     let restored;
     try { restored=localStorage.getItem(storage); } catch {}
@@ -442,6 +448,13 @@ async function init() {
       if(!current) pending=running.id;
       follow(running);
     } else if(jobs[0]?.status==="failed") errorStatus("上次任务失败 · "+jobs[0].error,jobs[0].input);
+    if(service.activity) {
+      const {islands}=await import("./islands.mjs");
+      const flight=service.atlas ? (await import("./flight.mjs")).flight : null;
+      if(target && params.has("coverage"))initial.set("coverage",params.get("coverage"));
+      syncIslands=islands({planet:scene,job:()=>current,initial,flight,selectPoint,review:service.review,start});
+      if(scene.flight?.coverage())remember();
+    }
   } catch(e) {
     welcome();
     errorStatus("未能读取本机任务 · "+e.message);

@@ -180,6 +180,39 @@ inline double compute_island_bottom(double rim_m, double cliff_m, double max_sho
     return std::max(kBottomMinY, lower(local, keel));
 }
 
+// RIM1。以板块走向采样岩带、岩台和局部裂隙，保留深部山根，沿岸分别决定崖高与收坡。
+// 直接在连续场上计算下界，岛群、整岛、剖面、洞腔及碰撞不另行移动顶点。
+inline double sculpt_bottom(const IslandBody3D& b,double x,double z,const ContinuousSurfaceSample& s) {
+    const double f=std::clamp(s.coast_dist_m/std::max(250.,b.max_shore_m),0.,1.);
+    if (f>=1.) return s.bottom_y;
+    const auto sat=[](double v){ return std::clamp(v,0.,1.); };
+    const auto field=[seed=uint32_t(b.seed^(b.seed>>32))](double x,double z,double scale) {
+        const auto hash=[seed](uint32_t ix,uint32_t iz) {
+            uint32_t h=ix*374761393u+iz*668265263u+seed;
+            h=(h^(h>>13))*1274126177u;
+            return double(h^(h>>16))/2147483648.-1.;
+        };
+        x/=scale; z/=scale;
+        const auto ix=uint32_t(int64_t(std::floor(x))),iz=uint32_t(int64_t(std::floor(z)));
+        const double a=smoothstep3(x-std::floor(x)),c=smoothstep3(z-std::floor(z));
+        return (1.-c)*((1.-a)*hash(ix,iz)+a*hash(ix+1,iz))+
+                c*((1.-a)*hash(ix,iz+1)+a*hash(ix+1,iz+1));
+    };
+    const double cs=std::cos(b.plate_axis_rad),sn=std::sin(b.plate_axis_rad);
+    const double u=x*cs+z*sn,v=z*cs-x*sn;
+    const double band=field(u,v,780.),ledge=field(.64*u,v,310.),fine=field(x,z,185.);
+    const double rise=s.ground_y-b.rim_m;
+    const double mass=sat(.48+.48*band+.26*ledge+.13*fine+(rise-30.)/620.);
+    const double shoulder=(s.ground_y-s.bottom_y)*(.19+.32*mass);
+    const double q=sat(.56*f+.44*sat((rise-17.)/246.)+f*(1.-f)*(.72*band+.54*ledge+.23*fine));
+    const double retain=std::max(smoothstep3((f-.8)/.2),
+        sat(.67*q+.19*smoothstep3((q-.26)/.18)+.14*smoothstep3((q-.70)/.16)+.09*fine*q*(1.-q)));
+    const double foot=s.ground_y-shoulder;
+    // 不削穿关乎地下水与洞腔的骨架顶面，不让薄壁岛缘再被削成刀口。
+    const double ceiling=std::min(s.ground_y-28.,s.skel_top_y-8.);
+    return std::max(s.bottom_y,std::min(ceiling,foot+(s.bottom_y-foot)*retain));
+}
+
 // 硬岩单斜层阶陡崖（在裸露山体斜坡上让硬海相石灰岩/辉长岩立出 38°~58° 有棱有角的单斜陡崖与岩台，缓坡河谷严格为 0）
 inline double structural_bedding_step(double h0, double top, double skel, const StratRec& s, double bare_rock_weight,double *dd=nullptr) {
     if (dd) *dd=0.;

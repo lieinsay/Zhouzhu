@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>浮岛初生 · 海床断裂对照</title>
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>浮岛初生 · 海床断裂对照</h1><p>合成海床 · 5.76 × 5.76 km · 60 m 网格 · 横纵等比</p></div>
+    <div class="options">
+      <div class="group" id="seed"><span>种子</span><button>42</button><button>7</button><button>2026</button></div>
+      <div class="group" id="lift"><span>浮力档位</span><button value="4">低</button><button value="6">高</button></div>
+    </div>
+  </header>
+  <div class="row toolbar">
+    <div class="group" id="mode"><button value="body">脱离岩体</button><button value="ore">带走的浮石</button><button value="source">海床原矿体</button></div>
+    <div class="group" id="angle"><span>拖动同步旋转 · 滚轮缩放</span><button value="0">侧视</button><button value="-56">仰视</button><button value="90">俯视</button><button value="reset">复位</button></div>
+  </div>
+  <div class="panes" id="models"></div>
+  <p id="overlap" class="overlap" aria-live="polite"></p>
+  <div class="row section">
+    <h2>原位剖面</h2>
+    <label>切片位置 <input type="range" id="slice" min="0" max="95" value="48" aria-label="剖面南北位置"><output id="distance" for="slice"></output></label>
+    <button id="locate">定位 C 夹岩最多处</button>
+    <label><input type="checkbox" id="mark">三维剖线</label>
+  </div>
+  <div class="panes" id="cuts"></div>
+  <div class="keys">
+    <span><i style="--c:#dbb78d"></i>普通岩石</span><span><i style="--c:#57c5b3"></i>浮石</span>
+    <span><i style="--c:#e9ffff"></i>脱离边界</span><span><i style="--c:#48535b"></i>暗色留在海床</span>
+  </div>
+  <details>
+    <summary>怎么读这次小样</summary>
+    <p>三组共用海床、断层和逐列浮石量。A 沿缓变的参考层位集中浮石，B 在每列原矿体的平均深度附近集中浮石，C 保留原有穿插。B、C 列均埋深误差最多半格。剖面显示原始网格，外形按相邻格的界面取平均顶点。</p>
+    <p>空间重合度按两组脱离岩体共同占据的格数除以合并占据的格数计算，只比较外形。升重比和近等宽段均针对脱离岩体，切换上方视图不影响这些数值。</p>
+    <p>近等宽段取水平切片占俯视投影至少 95% 的最长连续高度。夹岩列指起拔后同一列中，普通岩石被上下两段浮石夹住。中心偏距是浮力中心与重心在水平面的距离。</p>
+    <p>岩石、浮石、海水的假设密度分别为 2.7、2 和 1 t/m³。低、高档每立方米浮石分别给出相当于 4、6 吨重的升力。离水升重比仅核对全部失去海水支撑后，总升力能否负担自重。偏距会产生力矩，升重比过 1 仍可能倾覆或解体。</p>
+    <p>只算竖直起拔瞬间的受力和断裂选择。没有模拟长期拱升、离水崩塌、姿态变化、碰撞与风化。这里是独立对照，未修改任何游戏岛屿。</p>
+  </details>
+</main>
+<template id="card">
+  <article>
+    <div class="title"><h2></h2><span class="status"></span></div>
+    <div class="stage"><canvas class="model"></canvas><span class="bar">500 m</span></div>
+    <div class="numbers" aria-live="polite">
+      <span>近等宽段<strong></strong></span><span>夹岩列<strong></strong></span>
+      <span>离水升重比<strong></strong></span><span>中心偏距<strong></strong></span>
+    </div>
+  </article>
+</template>
+<script>
+const cases=/*CASES*/;
+/*VIEWER*/
+/*SCENE*/
+</script>
+</body>
+</html>

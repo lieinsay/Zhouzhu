@@ -41,6 +41,7 @@ planet	num	s02.wind.polar_outflow_speed	1.0
 planet	num	s02.wind.g_vortex_speed	0
 planet	num	s03.islands.n_islands	8000.0
 planet	num	s03.islands.knn_k	6.0
+planet	num	s03.islands.source_competition	0.55
 planet	num	s03.islands.noise_base_cells	8.0
 planet	num	s03.islands.noise_octaves	5.0
 planet	num	s03.islands.noise_persistence	0.55

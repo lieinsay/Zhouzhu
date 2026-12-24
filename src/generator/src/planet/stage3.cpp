@@ -171,6 +171,79 @@ namespace {
 
 #include "legacy_layout.inc"
 
+// 同一片浮石的集聚范围重叠时，邻近的起拔中心向各自外侧偏移。
+// 用局部六邻间距估计可汇聚的面积，以全球平均单群陆地规模作饱和尺度。
+// 只作用于原有候选，不增加随机抽取。最终地质、气候、群域、面积都按新位置计算。
+void separate_sources(const Config& cfg,const NaturalRegions& regions,double radius,
+                      std::vector<double>& lat,std::vector<double>& lon,std::vector<Vec3>& xyz) {
+    const double fraction=cfg.get("s03.islands.source_competition",0.);
+    if(fraction==0.)return;
+    if(!(fraction>0. && fraction<=1.))throw std::invalid_argument("浮石集聚竞争系数须在 0 至 1 之间");
+    const size_t n=xyz.size();
+    const int k=cfg.geti("s03.islands.knn_k");
+    if(k<1 || size_t(k)>=n)throw std::invalid_argument("近邻数须小于群数且大于零");
+    const double mean=cfg.get("shared.scale.total_land_km2")/n,cap=cfg.get("s03.islands.land_frac_cap");
+    std::vector<int64_t> indices;
+    std::vector<double> angles;
+    knn(xyz,k,indices,angles);
+    std::vector<double> reach(n);
+    for(size_t i=0;i<n;++i) {
+        const double spacing=radius*np_sum(&angles[i*k],size_t(k))/k;
+        const double local=HEX_FACTOR*spacing*spacing*cap;
+        reach[i]=std::sqrt(mean*local/(mean+local)/PI)/radius;
+    }
+    const double max_reach=*std::max_element(reach.begin(),reach.end());
+    std::vector<size_t> order(n);
+    std::iota(order.begin(),order.end(),size_t(0));
+    for(int step=0;step<4;++step) {
+        // Z 差不超过弦长，按球面坐标筛选也能跨过日期变更线，避免在极区除以 cos(纬度)。
+        std::sort(order.begin(),order.end(),[&](size_t i,size_t j){
+            return xyz[i].z!=xyz[j].z ? xyz[i].z<xyz[j].z : i<j;
+        });
+        std::vector<Vec3> move(n);
+        for(size_t a=0;a<n;++a) {
+            const size_t i=order[a];
+            const auto& u=xyz[i];
+            for(size_t b=a+1;b<n;++b) {
+                const size_t j=order[b];
+                const auto& v=xyz[j];
+                const double dx=u.x-v.x,dy=u.y-v.y,dz=u.z-v.z,range=reach[i]+reach[j];
+                if(-dz>reach[i]+max_reach)break;
+                if(dx*dx+dy*dy+dz*dz>=range*range)continue;
+                const double angle=angdist(u,v);
+                if(angle>=range)continue;
+                if(angle<=1.e-12)throw std::runtime_error("浮石集聚中心重合");
+                // 较大供给区移动更少。接近接触线时平滑衰减，避免形成一圈等距点。
+                const double overlap=1.-angle/range;
+                const double force=fraction*overlap*overlap/std::sin(angle);
+                const auto push=[&](size_t p,size_t q){
+                    auto& out=move[p];
+                    const double scale=force*reach[q],cosine=std::cos(angle);
+                    out.x+=scale*(cosine*xyz[p].x-xyz[q].x);
+                    out.y+=scale*(cosine*xyz[p].y-xyz[q].y);
+                    out.z+=scale*(cosine*xyz[p].z-xyz[q].z);
+                };
+                push(i,j);push(j,i);
+            }
+        }
+        for(size_t i=0;i<n;++i) {
+            const auto& d=move[i];
+            const double arc=std::hypot(d.x,d.y,d.z);
+            if(arc<=1.e-12)continue;
+            // 同轮同时更新。遇到显式边界时沿原方向缩短位移。
+            for(double t=std::min(arc,reach[i]);t>1.e-10;t*=.5) {
+                const auto& u=xyz[i];
+                const double f=std::sin(t)/arc,c=std::cos(t);
+                const double la=rad2deg(std::asin(clip(c*u.z+f*d.z,-1.,1.)));
+                const double lo=rad2deg(std::atan2(c*u.y+f*d.y,c*u.x+f*d.x));
+                if(!regions.can_move(u,la,lo))continue;
+                lat[i]=la;lon[i]=lo;xyz[i]=latlon_to_xyz(la,lo);
+                break;
+            }
+        }
+    }
+}
+
 }  // namespace
 
 Islands stage3(const Config& cfg, uint64_t seed, const Planet& p, const Winds& w) {
@@ -274,6 +347,7 @@ Islands stage3(const Config& cfg, uint64_t seed, const Planet& p, const Winds& w
     const size_t N = static_cast<size_t>(n_target);
     std::vector<Vec3> xyz(N);
     for (size_t q = 0; q < N; ++q) xyz[q] = latlon_to_xyz(lat[q], lon[q]);
+    if(p.natural)separate_sources(cfg,regions,p.radius_km,lat,lon,xyz);
 
     Islands I;
     I.ax = ax;

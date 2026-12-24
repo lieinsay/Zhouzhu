@@ -650,7 +650,9 @@ std::string terrain_bin(const isl::Group &g, const Raster &R, const std::vector<
     return out;
 }
 
-std::string weather_tsv(const isl::Group &g, const GroupMeta &m, const Raster &) {
+} // namespace
+
+std::string group_weather_tsv(const isl::Group &g, const GroupMeta &m) {
     const isl::Climate &cl = g.clim;
     const double ref = cl.a_ref_h;
     const double rim = g.islands[0].rim_j;
@@ -682,6 +684,8 @@ std::string weather_tsv(const isl::Group &g, const GroupMeta &m, const Raster &)
     }
     return out;
 }
+
+namespace {
 
 Json palette_json() {
     Json p = Json::arr();
@@ -873,7 +877,7 @@ GroupFiles group_files(const isl::Group &g, const GroupMeta &m) {
     }
 
     // ---- weather.tsv
-    F.weather_tsv = weather_tsv(g, m, R);
+    F.weather_tsv = group_weather_tsv(g,m);
 
     // ---- world.json
     int max_id = -1;

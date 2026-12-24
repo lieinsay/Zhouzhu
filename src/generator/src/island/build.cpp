@@ -15,6 +15,7 @@
 #include "skyisle/island/structural_basins.hpp"
 #include "skyisle/island/territory.hpp"
 #include "layout_footprint.hpp"
+#include "formation_support.hpp"
 
 namespace skyisle::island {
 
@@ -213,7 +214,18 @@ void fit_territory(const NodeInputs& inp, const PlanetView& pv, const Config& c,
     }
     if(chosen<0) {
         double best_v=INF;for(const auto& cd:cands)best_v=std::min(best_v,cd.v);
-        throw std::runtime_error("岛群置放失败：现有主岛走向、拉伸与平移候选没有完整可行布局；主岛最小越界="+std::to_string(best_v)+"km，试摆="+std::to_string(jobs.size())+"；"+last_failure);
+        const auto polygon=translation_vertices(std::vector<double>(lim.size(),0.),lim);
+        double area=0.;
+        for (size_t n=0;n<polygon.size();++n) {
+            const auto &a=polygon[n], &b=polygon[(n+1)%polygon.size()];
+            area+=a[0]*b[1]-a[1]*b[0];
+        }
+        std::string reason;
+        for(const auto &edge:lim)
+            reason+=edge.node<0 ? " 无岛区 #"+std::to_string(-edge.node) : " 邻群 #"+std::to_string(edge.node);
+        throw std::runtime_error("岛群置放失败：现有主岛走向、拉伸与平移候选没有完整可行布局；主岛最小越界="+std::to_string(best_v)+" km，试摆="+std::to_string(jobs.size())+
+            "；整群目标 "+std::to_string(inp.area_km2)+" km²，主岛目标 "+std::to_string(sizes[0])+
+            " km²，约束多边形 "+std::to_string(.5*std::abs(area))+" km²。"+reason+" "+last_failure);
     }
     Cand& ch=cands[chosen];sup[0]=ch.s0;
     double after = -INF;
@@ -372,6 +384,7 @@ Group build_terrain(const NodeInputs& inp, const PlanetView& pv, const Config& c
     Grid<int16_t> island_id(H, W, -1);
     const double t_paste = now_s();
     std::vector<Sculpt> sc(n);
+    std::vector<double> settling(n,0.);
     std::vector<double> keels(n);
     const double ksf = c.get("terrain.keel_surface_frac"), cmin = c.get("terrain.cliff_min_m");
     for (int k = 0; k < n; ++k) keels[k] = std::min(keel, ksf * surfs[k]);
@@ -398,6 +411,7 @@ Group build_terrain(const NodeInputs& inp, const PlanetView& pv, const Config& c
         env.regional_fold=regional_fold && !inherited_fold;
         sc[k] = sculpt_island(rt, ss.shapes[k], ages[k], sizes[k], res_km, surfs[k], reliefs[k], keels[k] + cmin, k == 0, c,
                               specs[k].on ? &specs[k] : nullptr, &env);
+        if(float_on)settling[k]=detail::support_raft(ss.shapes[k],sc[k],keels[k],ages[k],res_km*1000.,c);
     });
     g.rims.assign(n, 0.0);
     g.islands.resize(n);
@@ -412,6 +426,12 @@ Group build_terrain(const NodeInputs& inp, const PlanetView& pv, const Config& c
             // 往下的按岸缘离下限的余量缩（余量 ≥ down_max_m 不缩）：低台面的群往下挪得少，岸缘不到下限、也不在下限上堆一摞
             if (fl < 0.0) fl *= std::min(1.0, std::max(0.0, (sc[k].rim - rim_floor) / down_max));
             fl = std::max(fl, rim_floor - sc[k].rim);              // 岸缘 + δ ≥ rim_floor_m（兜底）
+        }
+        if(settling[k]>0.) {
+            fl-=settling[k];
+            if(sc[k].rim+fl<rim_floor)throw std::runtime_error("岛 "+std::to_string(k)+" 在最低浮高仍超出浮石承载");
+        }
+        if(fl!=0.) {
             for (double& v : sc[k].h.v) v += fl;                    // 掩膜外是 NaN，加了还是 NaN
             for (double& v : sc[k].top.v) v += fl;
             for (double& v : sc[k].skel.v) v += fl;
@@ -623,8 +643,10 @@ Group build_terrain(const NodeInputs& inp, const PlanetView& pv, const Config& c
         ctr_cells[k] = {(pyround(centers[k][0], 3) - x0) / res_km, -(pyround(centers[k][1], 3) - y0) / res_km};
         radii[k] = *std::max_element(ss.profiles[k].begin(), ss.profiles[k].end());
     }
-    const auto gaps = shoreline_gaps(g.masks_pos, res_km, ctr_cells, radii, c.get("layout.ferry_max_km"));
-    links(gaps, g.rims, n, g.links);
+    if (c.has("layout.ferry_max_km")) {
+        const auto gaps = shoreline_gaps(g.masks_pos, res_km, ctr_cells, radii, c.get("layout.ferry_max_km"));
+        links(gaps, g.rims, n, g.links);
+    }
     Mask land(g.H, g.W, 0);
     for (size_t k = 0; k < land.size(); ++k) land.v[k] = g.island_id.v[k] >= 0 ? 1 : 0;
     const Mask er = binary_erode(land, c.geti("terrain.cliff_cells"));

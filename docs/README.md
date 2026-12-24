@@ -10,12 +10,15 @@
 | 当前要做什么 | 只读哪份文档 |
 | :--- | :--- |
 | 核对项目最新成果基线、只读红线与历史禁区 | [PROJECT-CONTEXT.md](PROJECT-CONTEXT.md) |
-| **自然世界生成器、3D 星球、岛群与单岛浏览、世界版本及验收** | [行星操作台启动与复核](../tools/nature/README.md) · [八项定案](design/DISCUSS-NATURAL-WORLD-GENERATOR-20261224.md#八项定案) · [开发计划草案](design/DISCUSS-NATURAL-WORLD-GENERATOR-20261224.md#开发计划草案) |
+| **自然世界生成器、岛体承载、群间距与版本验收** | [操作手册](NATURAL-WORLD-GENERATOR.md) · [生成原理](NATURAL-WORLD-GENERATOR.md#生成原理) · [实测结果与切换判断](NATURAL-WORLD-GENERATOR.md#实测结果与切换判断) |
 | **P3 本机调试台、网页与命令行、液态水双轨实验和重启重放** | [P3 调试台与验收交接](design/P3-LAB-20261224.md) |
 | **P2 液态水静态库、合成槽、实岛无头验收与 ZHWS 续算** | [P2 独立运行与交接](design/P2-LIQUID-WATER-20261224.md) |
 | **P1 自然生成器、逐岛供水制包、独立读包与 P2 交接** | [P1 验收报告](design/P1-NATURAL-GENERATOR-20261223.md) |
 | **第一阶段 P0 基准、遗留改动去留、拆库顺序与液态水交接** | [第一阶段计划与验收](design/DISCUSS-PHASE1-DEVELOPMENT-20261223.md) |
 | **世界模块、自然生成与运行时分工、总服务和可选折叠** | [世界模块架构](design/DISCUSS-WORLD-MODULE-ARCHITECTURE-20261223.md) |
+| **世界数据管理系统、三层身份、存档可靠性与 W0 现状基准** | [世界数据管理定案与 W0 基准](design/DISCUSS-WORLD-DATA-MANAGEMENT-20261225.md) |
+| **世界数据管理独立服务（静态库、CLI、HTTP 控制台与验收交接）** | [世界数据管理独立服务交付](design/WORLD-DATA-SERVICE-DELIVERY-20261225.md) |
+| **全系统通用模块存档与序列化/反序列化接入规范（含液态水示例）** | [通用模块持久化契约](design/MODULE-PERSISTENCE-CONTRACT-20261225.md) |
 | **独立与联合调试台、实验复现、资源库、性能与 AI 操作** | [调试台规范](design/DISCUSS-LAB-FRAMEWORK-20261223.md) |
 | 定位某个子系统的 C++ 源码目录、状态归属与定向测试组 | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Windows Rider / CMake / Ninja 编译调试、LFS 拉取或依赖前缀排查 | [BUILD-RIDER.md](BUILD-RIDER.md) |

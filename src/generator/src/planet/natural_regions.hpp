@@ -65,6 +65,16 @@ public:
         }
     }
 
+    // 群心调整只能在约束内进行，至少一群的原有见证点不能在松弛过程中移出圈。
+    bool can_move(const Vec3& from,double lat,double lon) const {
+        const Vec3 v=latlon_to_xyz(lat,lon),rounded=latlon_to_xyz(f32(lat),f32(lon));
+        for(const Cap& c:caps) {
+            if(c.kind==Exclude && (c.contains(v)||c.contains(rounded)))return false;
+            if(c.kind==Require && c.contains(from) && (!c.contains(v)||!c.contains(rounded)))return false;
+        }
+        return true;
+    }
+
     void sample(Rng &rng, const std::vector<double> &density, const LatLonGrid &grid, int target,
                 std::vector<double> &lat, std::vector<double> &lon) const {
         const double peak = *std::max_element(density.begin(), density.end());

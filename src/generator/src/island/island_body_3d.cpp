@@ -1008,6 +1008,9 @@ ContinuousSurfaceSample IslandBody3D::sample_surface_impl(double x, double z, Su
     if (detail != SurfaceDetail::bed) {
         out.bottom_y = compute_island_bottom(rim_m, cliff_m, max_shore_m, std::max(0.0, out.coast_dist_m),
                                              x, z, harm, rock_base + soil_base, ground_y);
+        // 岸线二分的两个端点可能分别落在零岸距两侧，封边必须取同一条连续下界。
+        if (sculpted_rim)
+            out.bottom_y = sculpt_bottom(*this, x, z, out);
     }
     if (!surface_details) return out;
     rock_y = std::min(ground_y, std::max(out.skel_top_y, rock_y));
@@ -2218,6 +2221,10 @@ std::vector<uint8_t> IslandBody3D::serialize_zib1(bool paged) const {
         }
     }
 
+    if (sculpted_rim) {
+        if (!subsurface_network) throw std::invalid_argument("RIM1 需要地下网络");
+        pod_write(payload, rim_profile_tag);
+    }
     if (!lakes.empty()) {
         pod_write(payload, solution_bed ? ContinuousLake::solution_cache_tag : ContinuousLake::packed_lake_cache_archive_tag);
         auto write_grid = [&](const auto& grid, size_t size) {
@@ -2500,6 +2507,14 @@ IslandBody3D IslandBody3D::decode_records(const std::vector<uint8_t>& payload, u
         }
     }
 
+    if (version>=4 && pos<n) {
+        size_t next=pos;
+        if (pod_read<uint32_t>(p,n,next)==rim_profile_tag) {
+            body.sculpted_rim=true;
+            pos=next;
+            if (!body.lakes.empty() && pos==n) throw std::invalid_argument("RIM1 缺少湖盆记录");
+        }
+    }
     bool has_lake_cache = false;
     if (pos < n) {
         const auto tag = pod_read<uint32_t>(p, n, pos);

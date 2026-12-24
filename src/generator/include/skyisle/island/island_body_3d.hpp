@@ -560,6 +560,9 @@ public:
     bool solution_bed = false;
     bool alluvial_banks = false;
     bool subsurface_network = false; // ZIB1 v4，仅独立样板显式开启
+    // 可选的岛体几何记录，位于断裂线与湖盆缓存之间。老档无此记录。
+    static constexpr uint32_t rim_profile_tag = 0x314d4952; // RIM1
+    bool sculpted_rim = false;
 
     uint64_t seed = 42;
     int64_t node_id = 6068;

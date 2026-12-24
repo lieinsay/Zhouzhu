@@ -7806,8 +7806,9 @@ void test_dev_manual() {
     const std::string manual_text((std::istreambuf_iterator<char>(manual_source)), std::istreambuf_iterator<char>());
     check(manual_text.find("node tools/nature/server.mjs") != std::string::npos &&
           manual_text.find("node tools/nature/test_workspace.mjs") != std::string::npos &&
+          manual_text.find("node tools/nature/test_groups.mjs --replay") != std::string::npos &&
           manual_text.find("无岛区只核验群心") != std::string::npos &&
-          manual_text.find("tools/nature/README.md") != std::string::npos, "手册提供自然世界生成器与行星复核入口");
+          manual_text.find("docs/NATURAL-WORLD-GENERATOR.md") != std::string::npos, "手册提供自然世界生成器与行星复核入口");
     check(manual_text.find("res://terrain_review/terrain_sample.tscn")!=std::string::npos &&
           manual_text.find("Alt+4 到反馈截图原位")!=std::string::npos &&
           manual_text.find("tools/terrain-sample/README.md")!=std::string::npos,
@@ -8390,6 +8391,33 @@ void test_island_body_view() {
     std::string error;
     check(parse_island_body_zib1(bytes.data(),bytes.size(),6068,1,body,error),"解析合法的 ZIB1");
     if (!body) return;
+    check(!body->sculpted_rim,"旧档不改变岛体外形");
+    {
+        auto rim=fixture;
+        rim.subsurface_network=rim.alluvial_banks=true;
+        rim.cliff_m=900;
+        rim.ctrl_coast_m.assign(16,1);
+        rim.ctrl_skel_top_m.assign(16,740);
+        const auto old=rim.sample_surface(150,150);
+        rim.sculpted_rim=true;
+        const auto surface=rim.sample_surface(150,150);
+        check(surface.ground_y==old.ground_y && surface.bottom_y>old.bottom_y &&
+              surface.bottom_y<=surface.skel_top_y-8.,"岛缘收底保留地表与骨架");
+        for (bool paged:{false,true}) {
+            const auto file=rim.serialize_zib1(paged);
+            std::shared_ptr<const ib::IslandBody3D> loaded;
+            check(parse_island_body_zib1(file.data(),file.size(),6068,1,loaded,error) && loaded->sculpted_rim &&
+                  std::abs(loaded->sample_collision_surface(150,150).bottom_y-surface.bottom_y)<.001,
+                  "无湖岛的 RIM1 标记和碰撞下界随普通、分页档保留");
+        }
+        rim.ctrl_coast_m.assign(16,.0001f);
+        const auto inside=rim.sample_surface(150,150);
+        rim.ctrl_coast_m.assign(16,-.0001f);
+        const auto outside=rim.sample_surface(150,150);
+        // 原有龙骨在岸内 0.1 mm 处的基准变化是 25 × sqrt(0.0001) = 0.25 m。
+        check(inside.land && !outside.land && std::abs(inside.bottom_y-outside.bottom_y)<.25,
+              "零岸距两侧的岛底封边连续，避免临空竖条");
+    }
     const auto saved=body;
     check(!parse_island_body_zib1(bytes.data(),bytes.size(),6068,0,body,error) && body==saved && !error.empty(),"拒绝错误岛号并保留已持有岛体");
     bytes[0]^=0xff;

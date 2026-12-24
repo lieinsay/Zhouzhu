@@ -1,9 +1,12 @@
+#include "outlet_path.hpp"
+#include "island_coast_grid.hpp"
 #include "skyisle/island/island_body_3d.hpp"
 
 #include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <optional>
 #include <cstddef>
 #include <cstring>
 #include <deque>
@@ -345,37 +348,24 @@ IslandBody3D IslandBody3D::build_from_structural_group(const Group& g, const Gro
         throw std::invalid_argument("IslandBody3D: mismatched structural and hydro survey rasters");
     }
 
-    int r_min = g.H, r_max = -1, c_min = g.W, c_max = -1;
-    for (int r = 0; r < g.H; ++r) {
-        for (int c = 0; c < g.W; ++c) {
-            if (g.island_id(r, c) == target_island) {
-                r_min = std::min(r_min, r);
-                r_max = std::max(r_max, r);
-                c_min = std::min(c_min, c);
-                c_max = std::max(c_max, c);
-            }
-        }
-    }
-    if (r_max < r_min) throw std::invalid_argument("IslandBody3D: target island has no land cells");
-
-    constexpr int kPad = 4;
-    const int r0 = std::max(0, r_min - kPad);
-    const int r1 = std::min(g.H - 1, r_max + kPad);
-    const int c0 = std::max(0, c_min - kPad);
-    const int c1 = std::min(g.W - 1, c_max + kPad);
+    const detail::CoastGrid coast_grid(g,target_island);
+    const int r0=coast_grid.r0,c0=coast_grid.c0;
 
     IslandBody3D body;
     body.subsurface_network = cfg.get("surface.subsurface_network", 0.) > 0.;
+    body.sculpted_rim = cfg.get("surface.sculpted_rim", 0.) > 0.;
+    if (body.sculpted_rim && !body.subsurface_network)
+        throw std::invalid_argument("岛缘成形需要连续地下网络");
     body.solution_bed = body.subsurface_network;
     body.alluvial_banks = body.subsurface_network || cfg.get("surface.alluvial_banks", 0.) > 0.;
     body.seed = g.inp.seed;
     body.node_id = g.inp.node;
     body.island_id = target_island;
-    body.rows = r1 - r0 + 1;
-    body.cols = c1 - c0 + 1;
-    body.spacing_m = g.res_km * 1000.0;
-    body.x0_m = g.x0 * 1000.0 + (double(c0) + 0.5) * body.spacing_m;
-    body.z0_m = -g.y0 * 1000.0 + (double(r0) + 0.5) * body.spacing_m;
+    body.rows=coast_grid.rows;
+    body.cols=coast_grid.cols;
+    body.spacing_m=coast_grid.spacing_m;
+    body.x0_m=coast_grid.x0_m;
+    body.z0_m=coast_grid.z0_m;
 
     const auto& irec = g.islands[target_island];
     body.rim_m = irec.rim;
@@ -409,15 +399,9 @@ IslandBody3D IslandBody3D::build_from_structural_group(const Group& g, const Gro
             const size_t lk = size_t(lr) * body.cols + lc;
             const size_t gk = size_t(gr) * g.W + gc;
             const bool is_this = (g.island_id.v[gk] == target_island);
-            if (g.coast_dist.size() == g.height.size()) {
-                // 对异岛陆地视为负岸距，确保多岛邻近处不混入异岛岸线
-                const double cd = g.coast_dist.v[gk];
-                body.ctrl_coast_m[lk] = float(is_this ? std::max(5.0, cd) : -std::max(15.0, std::abs(cd)));
-                if (is_this) max_shore = std::max(max_shore, cd);
-            } else {
-                body.ctrl_coast_m[lk] = is_this ? 80.0f : -80.0f;
-            }
+            body.ctrl_coast_m[lk]=coast_grid.control(g,gk,is_this);
             if (!is_this) continue;
+            if(g.coast_dist.size()==g.height.size())max_shore=std::max(max_shore,g.coast_dist.v[gk]);
             land_mask[lk] = 1;
             const double h_raw = g.height.v[gk];
             const double loose0 = (g.loose0.size() == g.height.size() && std::isfinite(g.loose0.v[gk])) ? std::max(0.0, g.loose0.v[gk]) : 0.35;
@@ -2826,19 +2810,45 @@ IslandBody3D IslandBody3D::build_from_structural_group(const Group& g, const Gro
         }
         spline_tangents(s);
         double angle = std::atan2(s.back().tz, s.back().tx);
+        const double clearance = std::max(24., width) + .05;
+        const double limit = ds / std::max(4.*width, 2.*ds);
+        const size_t budget = std::min(size_t(body.rows+body.cols)*2, size_t(65535)-std::min<size_t>(65535,last+1));
+        std::vector<double> route;
+        std::optional<OutletDisk> disk;
+        const auto coast = [&](double x, double z) {
+            return eval_bspline(body.ctrl_coast_m, body.rows, body.cols,
+                (x-body.x0_m)/body.spacing_m, (z-body.z0_m)/body.spacing_m, body.spacing_m);
+        };
         for (;;) {
             const auto& a = s.back();
             double gx, gz;
             const double cd = eval_bspline(body.ctrl_coast_m, body.rows, body.cols,
                 (a.x-body.x0_m)/body.spacing_m, (a.z-body.z0_m)/body.spacing_m, body.spacing_m, &gx, &gz);
             // 端盖的半宽衰减和厘米量化余量全部留在崖外。
-            if (cd <= -std::max(24., width) - .05) break;
-            if (s.size() - last > size_t(body.rows + body.cols) * 2 || s.size() >= 65535)
-                throw std::runtime_error("river outlet did not reach the coast");
+            if (cd <= -clearance) break;
+            if (disk && s.size()-last-1==route.size() && disk->clear(a.x,a.z,clearance+.01,.03))break;
+            if (s.size()-last-1 >= budget || (!route.empty() && s.size()-last-1 >= route.size())) {
+                const auto& origin = s[last];
+                if (!route.empty()) throw std::runtime_error("outlet route did not reproduce its coast clearance");
+                route = outlet_headings(origin.x, origin.z, std::atan2(origin.tz, origin.tx),
+                        ds, limit, clearance, budget, coast);
+                if (route.empty()) {
+                    // 仅补救原有两次搜索都未通过的出口。为厘米坐标和 5 cm 岸距量化留出余量。
+                    disk.emplace(body);
+                    route=outlet_headings(origin.x,origin.z,std::atan2(origin.tz,origin.tx),
+                            ds,limit,clearance,budget,coast,&*disk);
+                    if(route.empty())throw std::runtime_error("河口找不到足以容纳端盖的岸外路径，岛 #"+
+                        std::to_string(body.island_id)+" 河段 #"+std::to_string(r.id)+"，要求净距 "+
+                        std::to_string(clearance)+" m，原末站有符号岸距 "+std::to_string(coast(origin.x,origin.z))+" m");
+                }
+                s.resize(last+1);
+                continue;
+            }
             // 能沿现有切线出岛就不动；擦岸或背岸时按弯曲半径约束渐转向岸外。
             const double nx = std::cos(angle), nz = std::sin(angle);
-            if (s.size() > last + 1 && gx*nx + gz*nz > -.65 * std::hypot(gx,gz)) {
-                const double limit = ds / std::max(4.*width, 2.*ds);
+            if (!route.empty()) {
+                angle = route.at(s.size()-last-1);
+            } else if (s.size() > last + 1 && gx*nx + gz*nz > -.65 * std::hypot(gx,gz)) {
                 angle += std::clamp(std::atan2(gx*nz - gz*nx, -gx*nx - gz*nz), -limit, limit);
             }
             auto p = a;

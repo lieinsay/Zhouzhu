@@ -13,6 +13,18 @@ project(zhouzhu LANGUAGES C CXX)
 
 option(ZHOUZHU_GENERATOR_ONLY "只配置自然世界生成器、数据读取与命令行工具" OFF)
 option(ZHOUZHU_WATER_ONLY "只配置液态水、岛包数据层与无头验收" OFF)
+option(ZHOUZHU_WORLD_DATA_ONLY "只配置世界数据管理独立服务与验收" OFF)
+if(ZHOUZHU_WORLD_DATA_ONLY)
+    if(ZHOUZHU_GENERATOR_ONLY OR ZHOUZHU_WATER_ONLY)
+        message(FATAL_ERROR "ZHOUZHU_WORLD_DATA_ONLY 与其他独立配置开关互斥")
+    endif()
+    enable_testing()
+    if(MSVC AND NOT DEFINED CMAKE_MSVC_RUNTIME_LIBRARY)
+        set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreadedDLL)
+    endif()
+    add_subdirectory(cmake/world_data)
+    return()
+endif()
 if(ZHOUZHU_WATER_ONLY)
     if(ZHOUZHU_GENERATOR_ONLY)
         message(FATAL_ERROR "ZHOUZHU_WATER_ONLY 与 ZHOUZHU_GENERATOR_ONLY 互斥")
@@ -73,8 +85,10 @@ if(ZHOUZHU_GENERATOR_ONLY)
     return()
 endif()
 
+enable_testing()
 include(cmake/liquid_water/support.cmake)
 add_subdirectory(cmake/liquid_water)
+add_subdirectory(cmake/world_data)
 # 不含 Godot 头的其余纯算法文件：扩展与单元测试各编一份。
 set(ZHOUZHU_CORE_SOURCES
     src/construction/build_pieces.cpp
@@ -650,6 +664,23 @@ endif()
 add_test(NAME core COMMAND zhouzhu_core_tests)
 add_test(NAME core_rejects_unknown_group COMMAND zhouzhu_core_tests __missing_core_group__)
 set_tests_properties(core_rejects_unknown_group PROPERTIES WILL_FAIL TRUE)
+
+# 世界数据管理系统独立测试与现状基准（W0 起独立演进，纯 C++17，不链 godot-cpp）
+add_executable(zhouzhu_world_data_tests
+    ${ZHOUZHU_INLINE_CORE_SOURCES}
+    ${ZHOUZHU_KERNEL_SOURCES}
+    ${ZHOUZHU_WORLD_KERNEL_SOURCES}
+    ${ZHOUZHU_HUMAN_CORE_SOURCES}
+    tests/world_data_w0_tests.cpp)
+target_include_directories(zhouzhu_world_data_tests PRIVATE src)
+target_compile_definitions(zhouzhu_world_data_tests PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+set_target_properties(zhouzhu_world_data_tests PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
+target_link_libraries(zhouzhu_world_data_tests PRIVATE zhouzhu_world_data zhouzhu_terrain_runtime zhouzhu_gen zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources zhouzhu_water_hydrology)
+if(MSVC)
+    target_compile_options(zhouzhu_world_data_tests PRIVATE /utf-8)
+    target_link_options(zhouzhu_world_data_tests PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
+endif()
+add_test(NAME world_data_w0 COMMAND zhouzhu_world_data_tests)
 
 # 岛群体检：把开局那群（src/world/story_start.h）的全部码头与村落离线铺一遍（见 tools/site_survey.cpp）
 add_executable(zhouzhu_site_survey ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} tools/site_survey.cpp)

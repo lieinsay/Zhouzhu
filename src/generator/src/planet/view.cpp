@@ -54,6 +54,11 @@ island::PlanetView planet_view(const Planet& p, const Islands& isl, const Climat
     v.isl_lat = isl.lat;
     v.isl_lon = isl.lon;
     v.isl_area = f32v(isl.area);
+    if (p.natural) {
+        const auto regions = cfg.list("s03.regions", {});
+        for (size_t i = 0; i + 4 < regions.size(); i += 5)
+            if (regions[i] == 1) v.exclusion_caps.push_back({regions[i+1], regions[i+2], regions[i+3],double(1+i/5)});
+    }
     v.wind_grid = llg(c.ax);
     v.wind_u = f32v(c.u);
     v.wind_v = f32v(c.v);

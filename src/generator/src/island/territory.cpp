@@ -10,19 +10,47 @@
 
 namespace skyisle::island {
 
-const CapacityModel& capacity_model(const PlanetView& pv,double gap_km,double reach,double reach_km) {
-    struct Entry {double radius,surface,cap,gap,reach,reach_km;std::vector<double> lat,lon,area;CapacityModel model;};
+const CapacityModel& capacity_model(const PlanetView& pv,double gap_km,double reach,double reach_km,CapacityModel* verified) {
+    struct Entry {double radius,surface,cap,gap,reach,reach_km;std::vector<double> lat,lon,area;
+        std::vector<std::array<double,4>> exclusions;CapacityModel model;};
     static std::mutex mutex;static std::vector<std::unique_ptr<Entry>> cache;
     std::lock_guard<std::mutex> lock(mutex);
     for(const auto& e:cache)if(e->radius==pv.radius_km&&e->surface==pv.surface_radius_km&&e->cap==pv.land_frac_cap&&
-      e->gap==gap_km&&e->reach==reach&&e->reach_km==reach_km&&e->lat==pv.isl_lat&&e->lon==pv.isl_lon&&e->area==pv.isl_area)return e->model;
+      e->gap==gap_km&&e->reach==reach&&e->reach_km==reach_km&&e->lat==pv.isl_lat&&e->lon==pv.isl_lon&&
+      e->area==pv.isl_area&&e->exclusions==pv.exclusion_caps)return e->model;
     auto e=std::make_unique<Entry>();e->radius=pv.radius_km;e->surface=pv.surface_radius_km;e->cap=pv.land_frac_cap;
     e->gap=gap_km;e->reach=reach;e->reach_km=reach_km;e->lat=pv.isl_lat;e->lon=pv.isl_lon;e->area=pv.isl_area;
-    e->model=detail::CapacitySolver(pv,gap_km,reach,reach_km).solve();cache.push_back(std::move(e));return cache.back()->model;
+    e->exclusions=pv.exclusion_caps;
+    e->model=verified?std::move(*verified):detail::CapacitySolver(pv,gap_km,reach,reach_km).solve();
+    cache.push_back(std::move(e));return cache.back()->model;
 }
 
 std::vector<Limit> limits(const PlanetView& pv,int64_t node,double gap_km,double reach,double reach_km) {
-    return capacity_model(pv,gap_km,reach,reach_km).boundaries.at(size_t(node));
+    const auto& capacity = capacity_model(pv,gap_km,reach,reach_km);
+    return capacity.boundaries.at(size_t(node));
+}
+
+std::vector<Limit> detail::exclusion_limits(const PlanetView& pv,size_t node,double extent_km) {
+    std::vector<Limit> result;
+    if (pv.exclusion_caps.empty()) return result;
+    // 在共同邻域内将球冠换成保守支撑线，和邻群边界一起参与放置。局部向北为正。
+    // cos(点到圈心) = cos(d) cos(t) + sin(d) sinc(t) * 沿圈心投影 / R。
+    const double R = pv.surface_radius_km > 0 ? pv.surface_radius_km : pv.radius_km;
+    const double rad = PI/180., a = pv.isl_lat[node]*rad, extent = extent_km/R;
+    for (size_t i = 0; i < pv.exclusion_caps.size(); ++i) {
+        const auto& cap = pv.exclusion_caps[i];
+        const double b = cap[0]*rad, dl = (cap[1]-pv.isl_lon[node])*rad, r = cap[2]*rad;
+        const double east = std::cos(b)*std::sin(dl);
+        const double north = std::cos(a)*std::sin(b)-std::sin(a)*std::cos(b)*std::cos(dl);
+        const double cosine = std::sin(a)*std::sin(b)+std::cos(a)*std::cos(b)*std::cos(dl);
+        const double sine = std::hypot(east,north), d = std::atan2(sine,cosine);
+        if (d > r+extent) continue;
+        if (!(d>r && sine>1e-12 && extent<PI/2)) throw std::runtime_error("无岛范围与群心或可用邻域冲突");
+        const double delta = std::cos(r)-cosine*(cosine<0 ? std::cos(extent) : 1.);
+        const double bound = R*delta/sine*(delta<0 && extent>0 ? extent/std::sin(extent) : 1.);
+        result.push_back({-int64_t(cap[3]),R*d,east/sine,north/sine,bound});
+    }
+    return result;
 }
 
 std::vector<Limit> historical_limits(const PlanetView& pv, int64_t node, double gap_km, double reach, double reach_km) {

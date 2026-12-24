@@ -1,9 +1,22 @@
 // 自然世界生成器：构建 zhouzhu_gen_cli 后运行 node tools/nature/server.mjs，打开 http://127.0.0.1:4195/。
-// 填种子后点击「生成行星」，切换板块、降水和风带，输入岛群编号定位。关闭、复核和未覆盖项见 tools/nature/README.md。
+// 填种子后点击「生成行星」，切换板块、降水和风带，输入岛群编号定位。关闭、复核和未覆盖项见 docs/NATURAL-WORLD-GENERATOR.md。
 // 「参数与约束」可改轴倾角、画球面区域或指定永暴，点击「生成新版」后生效。「版本」提供复制草稿、同坐标对照、固定与 .zzn 导入导出。
-// node tools/nature/test_workspace.mjs 复核旧人文键隔离、阶段复用和全量一致性。无岛区只核验群心，毛集水潜力不代表实测河流。
+// node tools/nature/test_workspace.mjs 复核旧人文键隔离、阶段复用和全量一致性。行星阶段的无岛区只核验群心，展开后再查岸线。
+// 从 v2 行星点选岛群生成连续岛体，或从「样本库」打开 P1 的主河长弯、湖岸、入湖口与地下剖面。
+// 岛群及单岛左键旋转、中键或右键平移、滚轮对准指针缩放、双击聚焦。F 聚焦，Home 复位，T/V/B 俯视、侧视、仰视。
+// 单岛近景可选 200 米至 2 公里边长、锁定区域、显示边界，左上角显示水平比例尺。触屏支持双指平移和捏合。
+// node tools/nature/test_groups.mjs --replay 复查换序展开与历史河口。第 85 日 07:30 只显示静态天然水情。
+// 对准群心滚轮拉近到群和单岛，反向滚轮退回。「生成状态」切换覆盖图层，「预生成与验收」管理队列和缓存。
+// 按群号或球面范围检查岸线，点「逐岛」查看近邻投影岸距或定位到岛。在「对照样本」按原参数新建并重验。
+// node tools/nature/test_cases.mjs 验证旧配置与失败留档，node tools/nature/test_audit.mjs 验证空间检查，加 --batch 复跑多种子样本。
+// 单岛「固定样本」保存离线包，供液态水实验台使用。node tools/nature/test_atlas.mjs 与 node tools/nature/test_browser.mjs --flight 复核。
+// 浮岛起拔小样：node tools/nature/detachment/run.mjs 生成 build/nature-detachment/index.html，对照合成海床的分层与穿插浮石。
+// 离水崩塌对照：node tools/nature/detachment/run.mjs --emerge 生成同目录 emergence.html，按原位置回看浸没断裂和逐步离水。
+// 海床拱升对照：node tools/nature/detachment/run_flexure.mjs 生成同目录 flexure.html，对照慢加载、弹性和各方向的裂损。
 // 独立液态水调试台：构建 zhouzhu_water_lab_worker 后，python tools/lab/lab.py serve，打开 http://127.0.0.1:4193/。
 // python tools/lab/lab.py new 6070-43 compare 从相同开局比较连续轨与 ZHWS 恢复轨。操作、退出码见 docs/design/P3-LAB-20261224.md。
+// 独立世界数据管理服务：构建 zhouzhu_world_data_cli 后，python tools/world_data_lab/world_data_lab.py serve，打开 http://127.0.0.1:4207/（默认端口被占时自动顺移）。
+// python tools/world_data_lab/world_data_lab.py check-equivalence / check-faults 运行等价与故障恢复验收，见 docs/design/WORLD-DATA-SERVICE-DELIVERY-20261225.md。
 // 独立开发者工具「舟渚·内容工坊」：见 docs/CONTENT-STUDIO.md。
 // 四岛河湖单人验收：浏览器打开 docs/water-evidence/20261128-unified-source/island-review.html，选岛看整岛地形、流域走向和开局水面；可记录「通过」「存疑」并复制结果。
 // 项目根目录启动：python tools/content-studio/server.py（浏览器访问 http://127.0.0.1:4176）。

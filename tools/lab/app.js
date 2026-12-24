@@ -49,7 +49,7 @@ function list(rows) {
       : r.error ? '失败' : (r.readonly ? '只读' : '副本') + ' · ' + tag(r);
     sub.textContent = r.id.slice(0,7) + '　' + state;
     if (r.consistent === false || r.error) sub.className = 'warn';
-    el.append(schema.sources[r.source].name,sub);
+    el.append(schema.sources[r.source]?.name ?? r.source,sub);
     return el;
   }));
 }
@@ -58,7 +58,14 @@ async function refresh() {
   try {
     const rows = await api('/jobs');
     if (version !== request) return;
-    if (!selected && rows.length) selected = rows.some(r=>r.id===location.hash.slice(1)) ? location.hash.slice(1) : rows[0].id;
+    if (!selected && rows.length) {
+      const linked = rows.find(r=>r.id===location.hash.slice(1));
+      selected = linked?.id ?? rows[0].id;
+      if (linked && Object.hasOwn(schema.sources,linked.source)) {
+        $('source').value=linked.source;
+        $('source').onchange();
+      }
+    }
     list(rows);
     if (!selected) return;
     const row = rows.find(r=>r.id===selected);
