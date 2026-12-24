@@ -14,13 +14,13 @@ function decode({n,ny,grid}) {
 
 // 每个暴露面贡献一个面心和法线给四角。共享角点局部平均，原始格用于全部量测。
 function skin({n,ny,field},mode) {
-  const inside=mode==="body" ? v=>v>=3 : mode==="source" ? v=>v===2 || v===4 : v=>v===4;
+  const inside=mode==="tracked" ? v=>v===3 || v===4 : mode==="body" ? v=>v>=3 : mode==="source" ? v=>v===2 || v===4 : v=>v===4;
   const corners=new Map(), faces=[];
   const strides=[1,n*n,n];
   for(let i=0;i<field.length;i++) {
     if(!inside(field[i])) continue;
     const xyz=[i%n,Math.floor(i/(n*n)),Math.floor(i/n)%n];
-    const ore=field[i]===4 || field[i]===2;
+    const ore=field[i]>=5 ? field[i]-3 : +(field[i]===4 || field[i]===2);
     for(let axis=0;axis<3;axis++) for(const sign of [-1,1]) {
       if(inside(field[i+sign*strides[axis]])) continue;
       const point=[xyz[0]+.5-n/2,ny/2-xyz[1]-.5,xyz[2]+.5-n/2];
@@ -96,6 +96,7 @@ void main(){
   float grain=noise(p*1.83)*.35+noise(p*.38)*.65;
   float band=noise(p*vec3(.13,1.63,.11)+noise(p*.2)*.8);
   vec3 base=mix(vec3(.84,.68,.49),vec3(.29,.78,.72),m);
+  if(m>1.5)base=m<2.5 ? vec3(.41,.66,.96) : m<3.5 ? vec3(1.,.61,.31) : vec3(1.,.37,.50);
   vec3 light=normalize(vec3(-.61,.74,.55));
   float shade=.52+.58*max(0.,dot(N,light))+.13*max(0.,N.y);
   vec3 c=base*shade*(.73+.31*grain+.20*band);
@@ -150,11 +151,11 @@ function renderer(canvas) {
   };
 }
 
-const el=id=>document.getElementById(id);
-const state={seed:"42",lift:"6",mode:"body",yaw:-18,pitch:-10,zoom:1};
-const panes=["flat","folded","diffuse"].map((key,i)=>{
+function el(id) { return document.getElementById(id); }
+const state={seed:"42",lift:"6",mode:el("mode").querySelector("button").value,formation:"diffuse",yaw:-18,pitch:-10,zoom:1};
+const panes=panelKeys.map((key,i)=>{
   const card=el("card").content.firstElementChild.cloneNode(true);
-  const title=["缓变单层","起伏单层","穿插矿体"][i];
+  const title=panelTitles[i];
   const tag="ABC"[i];
   card.querySelector("h2").innerHTML="<b>"+tag+"</b>"+title;
   el("models").append(card);
@@ -166,31 +167,6 @@ const panes=["flat","folded","diffuse"].map((key,i)=>{
   el("cuts").append(cut);
   return {key,tag,card,canvas,cut,gpu:renderer(canvas)};
 });
-
-function section({cut,record,tag}) {
-  const {n,ny,field}=record, z=Number(el("slice").value);
-  const ctx=cut.getContext("2d");
-  const w=cut.clientWidth, h=cut.clientHeight;
-  const f=Math.min(2,devicePixelRatio);
-  cut.width=Math.round(w*f); cut.height=Math.round(h*f);
-  ctx.scale(cut.width/n,cut.height/ny);
-  const palette=["#14384a","#424f58","#24645f","#dbb78d","#57c5b3"];
-  ctx.beginPath();
-  for(let y=0;y<ny;y++) for(let x=0;x<n;x++) {
-    const i=(y*n+z)*n+x;
-    ctx.fillStyle=palette[field[i]];
-    ctx.fillRect(x,y,1.05,1.05);
-    if(field[i]<3) continue;
-    for(const [d,s,t,u,v] of [[1,1,0,1,1],[-1,0,0,0,1],[n*n,0,1,1,1],[-n*n,0,0,1,0]]) {
-      if(field[i+d]>=3) continue;
-      ctx.moveTo(x+s,y+t); ctx.lineTo(x+u,y+v);
-    }
-  }
-  ctx.lineWidth=1.4*n/w;ctx.strokeStyle="#e9ffff";ctx.stroke();
-  ctx.setTransform(f,0,0,f,0,0);
-  ctx.fillStyle="#0b161de6";ctx.fillRect(8,h-31,24,23);
-  ctx.fillStyle="#f7fbfa";ctx.font="bold 13px sans-serif";ctx.fillText(tag,15,h-15);
-}
 
 function draw() {
   const a=state.yaw*Math.PI/180, b=state.pitch*Math.PI/180;
@@ -219,62 +195,19 @@ function slices() {
   panes.forEach(section);
 }
 
-// 只统计脱离后确实被两段浮石夹住的岩石，不把还在海床中的夹层计入。
-function mostInclusions({n,ny,field}) {
-  let best=-1,site=0;
-  for(let z=0;z<n;z++) {
-    let count=0;
-    for(let x=0;x<n;x++) {
-      let layers=0;
-      for(let y=0;y<ny;y++) {
-        const i=(y*n+z)*n+x;
-        if(field[i]===4 && field[i-n*n]!==4) layers++;
-      }
-      if(layers>1) count++;
-    }
-    if(count>best) { best=count; site=z; }
-  }
-  return site;
-}
-
-function loadPair() {
-  for(const pane of panes) {
-    const record=cases.find(c=>c.seed===+state.seed && c.lift===+state.lift && c.key===pane.key);
-    pane.record={...record,field:decode(record)};
-    const p=record.parts[0];
-    const text=pane.card.querySelector(".status");
-    text.classList.toggle("fail",!p || p.liftRatio<1);
-    text.textContent=!p ? "未脱离" : p.liftRatio<1 ? "离水后升力不足" : "升力足以负担自重";
-    const values=p ? [p.nearFullM+" m",p.sandwich,p.liftRatio.toFixed(3),p.offsetM.toFixed(1)+" m"] : Array(4).fill("—");
-    pane.card.querySelectorAll("strong").forEach((e,i)=>e.textContent=values[i]);
-    pane.mesh=skin(pane.record,state.mode);
-    pane.gpu.upload(pane.mesh.vertices);
-  }
-  for(const id of ["seed","lift","mode"]) for(const btn of el(id).querySelectorAll("button"))
-    btn.setAttribute("aria-pressed",(btn.value||btn.textContent)===state[id]);
-  const percent=p=>(p.record.overlapWithC*100).toFixed(1)+"%";
-  el("overlap").textContent="脱离岩体的空间重合度　 A 与 C  "+percent(panes[0])+"　 ·　 B 与 C  "+percent(panes[1]);
-  draw();slices();
-}
-
-for(const id of ["seed","lift","mode","angle"]) el(id).onclick=e=>{
+for(const group of document.querySelectorAll(".group")) group.onclick=e=>{
   if(e.target.tagName!=="BUTTON") return;
   const choice=e.target.value||e.target.textContent;
-  if(id==="angle") {
+  if(group.id==="angle") {
     const reset=choice==="reset";
     state.yaw=reset ? -18 : 0;state.pitch=reset ? -10 : Number(choice);state.zoom=1;
     draw();
   } else {
-    state[id]=choice;loadPair();
+    state[group.id]=choice;loadScene();
   }
 };
 el("slice").oninput=()=>{ slices(); if(el("mark").checked) draw(); };
 el("mark").onchange=draw;
-el("locate").onclick=()=>{
-  el("slice").value=mostInclusions(panes[2].record);
-  el("mark").checked=true;
-  slices();draw();
-};
 for(const {canvas} of panes) {
   let start;
   canvas.onpointerdown=e=>{
@@ -291,5 +224,5 @@ for(const {canvas} of panes) {
     state.zoom=Math.max(.5,Math.min(3,state.zoom*Math.exp(-.001*e.deltaY)));draw();
   };
 }
-loadPair();
+loadScene();
 new ResizeObserver(()=>{ draw();slices(); }).observe(el("models"));

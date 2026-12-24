@@ -1,7 +1,9 @@
 // 从项目根运行 node tools/nature/detachment/run.mjs。不读取或改写行星包。
 import assert from "node:assert/strict";
-import {mkdirSync, readFileSync, writeFileSync} from "node:fs";
+import {mkdirSync,writeFileSync} from "node:fs";
 import {seabed,detach,measure,density} from "./model.mjs";
+import {history} from "./emergence.mjs";
+import {report} from "./report.mjs";
 
 // 小岩柱的最优解可以手算。不能只提走埋在岩层下的浮石。
 function checkColumn() {
@@ -66,6 +68,7 @@ function encode(rock,mask) {
 }
 
 checkColumn();
+const emergence=process.argv.includes("--emerge");
 const records=[],views=[];
 const seeds=[42,7,2026], lifts=[6,4], steps=[80,60];
 for(const step of steps) for(const seed of seeds) {
@@ -83,19 +86,24 @@ for(const step of steps) for(const seed of seeds) {
       if(key==="diffuse") reference.set(lift,mask);
       else assert.ok(parts.every(part=>part.sandwich===0));
       const entry={seed,step,lift,key,...audit,gain,parts,overlapWithC:overlap(mask,reference.get(lift))};
+      let labels;
+      if(emergence) {
+        const {ids,...result}=history(bed,material,mask,lift);
+        entry.emergence=result;
+        labels=Buffer.from(ids.buffer).toString("base64");
+        const last=result.history.at(-1);
+        console.log(step,seed,key,lift,"浸没 / 离水块数",result.history[1].pieces.length,last.pieces.length,
+          "可自承体积比",(last.clear/cells).toFixed(3),"追踪块近等宽段 m",last.metrics.nearFullM);
+      }
       records.push(entry);
-      if(step===60) views.push({...entry,n:bed.n,ny:bed.ny,grid:encode(material,mask)});
+      if(step===60) views.push({...entry,n:bed.n,ny:bed.ny,grid:encode(material,mask),labels});
       const p=parts[0];
-      console.log(step,seed,key,lift,"块数",parts.length,"最大块岩石格",p?.rock??0,
+      if(!emergence) console.log(step,seed,key,lift,"块数",parts.length,"最大块岩石格",p?.rock??0,
         "近等宽段 m",p?.nearFullM??0,"离水升重比",p?.liftRatio.toFixed(3)??"—","中心偏距 m",p?.offsetM?.toFixed(1)??"—");
     }
   }
 }
 const out=new URL("../../../build/nature-detachment/",import.meta.url);
 mkdirSync(out,{recursive:true});
-writeFileSync(new URL("results.json",out),JSON.stringify({density,records},null,2));
-const source=readFileSync(new URL("viewer.html",import.meta.url),"utf8");
-const viewer=readFileSync(new URL("viewer.js",import.meta.url),"utf8");
-assert.ok(source.includes("/*CASES*/") && source.includes("/*VIEWER*/"));
-writeFileSync(new URL("index.html",out),source.replace("/*CASES*/",()=>JSON.stringify(views)).replace("/*VIEWER*/",()=>viewer));
-console.log("实验完成，打开 build/nature-detachment/index.html");
+writeFileSync(new URL(emergence?"emergence.json":"results.json",out),JSON.stringify({density,records},null,2));
+report(out,views,emergence);

@@ -5,6 +5,7 @@
 // 自然世界第三步：从 v2 行星点选岛群生成连续岛体，或从「样本库」打开 P1 的主河长弯、湖岸、入湖口与地下剖面。
 // node tools/nature/test_groups.mjs --replay 复查换序展开与历史河口。第 85 日 07:30 只显示静态天然水情。
 // 浮岛起拔小样：node tools/nature/detachment/run.mjs 生成 build/nature-detachment/index.html，对照合成海床的分层与穿插浮石。
+// 离水崩塌对照：node tools/nature/detachment/run.mjs --emerge 生成同目录 emergence.html，按原位置回看浸没断裂和逐步离水。
 // 独立液态水调试台：构建 zhouzhu_water_lab_worker 后，python tools/lab/lab.py serve，打开 http://127.0.0.1:4193/。
 // python tools/lab/lab.py new 6070-43 compare 从相同开局比较连续轨与 ZHWS 恢复轨。操作、退出码见 docs/design/P3-LAB-20261224.md。
 // 独立开发者工具「舟渚·内容工坊」：见 docs/CONTENT-STUDIO.md。

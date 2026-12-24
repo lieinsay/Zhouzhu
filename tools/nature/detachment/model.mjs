@@ -66,7 +66,7 @@ export function seabed(seed, step) {
 }
 
 // Dinic。源侧为一起向上移动的单元。整数容量便于逐项复核切断代价。
-class Cut {
+export class Cut {
   constructor(size) {
     this.s=size;
     this.t=size+1;
@@ -123,8 +123,13 @@ class Cut {
 
 // 单位水平面积、单位试探位移的功，以 0.1 吨力/m² 计。只模拟竖直起拔。
 // 轴向和面对角键分担强度，水平断面每格切断 1 根轴向键和 4 根斜键。
-const halfStencil=[[1,0,0],[0,1,0],[0,0,1],[1,1,0],[-1,1,0],
+export const halfStencil=[[1,0,0],[0,1,0],[0,0,1],[1,1,0],[-1,1,0],
                    [1,0,1],[-1,0,1],[0,1,1],[0,-1,1]];
+export function bondCapacity(strength,material,i,j,axial) {
+  const contact=material[i]!==material[j] ? .45 : 1;
+  return Math.round(Math.min(strength[i],strength[j])*contact*10000/9.81*(axial ? .5 : .125));
+}
+
 export function detach(bed, material, lift) {
   const {n,ny,area,size,strength,step}=bed;
   const g=new Cut(size);
@@ -146,9 +151,8 @@ export function detach(bed, material, lift) {
       if(x+dx<0 || x+dx>=n || z+dz<0 || z+dz>=n || y+dy>=ny) continue;
       const j=i+dx+dz*n+dy*area;
       if(!material[j]) continue;
-      const contact=m!==material[j] ? .45 : 1;
       const axial=Math.abs(dx)+Math.abs(dz)+dy===1;
-      const bond=Math.round(Math.min(strength[i],strength[j])*contact*10000/9.81*(axial ? .5 : .125));
+      const bond=bondCapacity(strength,material,i,j,axial);
       // 下格不能穿过未脱离的上格。沿向上的路径必须把上方岩柱一同带走。
       g.link(i,j,bond,dy && axial ? fixed : bond);
     }

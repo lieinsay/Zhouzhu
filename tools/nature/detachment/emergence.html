@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>浮岛初生 · 离水崩塌实验</title>
+<style>
+/*STYLE*/
+.water { display:flex; gap:14px; align-items:center; flex-wrap:wrap; margin:12px 0 5px }
+.water label { display:flex; align-items:center; gap:12px; flex:1; min-width:230px }
+.water input { width:100% }
+.stage { background:radial-gradient(ellipse at 49% 50%,#213f4e,#10232d 77%) }
+.model { height:clamp(212px,19.6vw,310px) }
+.cut { aspect-ratio:2.25 }
+.strip { display:flex; height:7px; overflow:hidden; border-radius:2px; margin:10px 0 }
+.strip i { background:var(--c) }
+#volumes { display:flex; align-items:center; flex-wrap:wrap; gap:6px 20px; color:var(--dim); font-size:13px }
+#volumes b { font-weight:500; color:var(--c) }
+.status { font-variant-numeric:tabular-nums }
+.stage .bar { background:#10232dbd; text-shadow:0 0 3px #10232d }
+@media(max-width:780px) { .water { gap:6px } .section { padding-top:8px } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>浮岛初生 · 离水崩塌</h1><p>合成海床 · 60 m 网格 · 同位置、同比例追踪一块岩体</p></div>
+    <div class="options">
+      <div class="group" id="seed"><span>种子</span><button>42</button><button>7</button><button>2026</button></div>
+      <div class="group" id="lift"><span>浮力</span><button value="4">低</button><button value="6">高</button></div>
+      <div class="group" id="formation"><span>浮石</span><button value="flat">缓变单层</button><button value="folded">起伏单层</button><button value="diffuse">穿插矿体</button></div>
+    </div>
+  </header>
+  <div class="row toolbar">
+    <div class="group" id="mode"><button value="tracked">只看追踪块</button><button value="body">所有碎块原位着色</button></div>
+    <div class="group" id="angle"><span>拖动旋转 · 滚轮缩放</span><button value="0">侧视</button><button value="-56">仰视</button><button value="90">俯视</button><button value="reset">复位</button></div>
+  </div>
+  <div class="panes" id="models"></div>
+  <div class="water">
+    <label>完全浸没 <input id="progress" aria-label="第三幅的离水进度" type="range" min="0" max="8" value="8">离水终点</label>
+    <output id="step" for="progress"></output>
+    <span id="outcome"></span>
+  </div>
+  <div class="strip" aria-hidden="true">
+    <i style="--c:#78dfc8"></i><i style="--c:#7caefa"></i><i style="--c:#ffad68"></i><i style="--c:#ff7890"></i>
+  </div>
+  <div id="volumes" aria-live="polite">
+    <span>原岩体积占比</span>
+    <span>追踪块 <b style="--c:#78dfc8"></b></span>
+    <span>其他可自承块 <b style="--c:#7caefa"></b></span>
+    <span>其他依水支撑块 <b style="--c:#ffad68"></b></span>
+    <span>其他下沉块 <b style="--c:#ff7890"></b></span>
+  </div>
+  <div class="row section">
+    <h2>原位剖面</h2>
+    <label>切片位置 <input type="range" id="slice" min="0" max="95" value="48" aria-label="剖面南北位置"><output id="distance" for="slice"></output></label>
+    <button id="locate">定位追踪块最大截面</button>
+    <label><input type="checkbox" id="mark">三维剖线</label>
+  </div>
+  <div class="panes" id="cuts"></div>
+  <div class="keys">
+    <span><i style="--c:#dbb78d"></i>普通岩石</span><span><i style="--c:#57c5b3"></i>浮石</span>
+    <span><i style="--c:#719fee"></i>其他可自承块</span><span><i style="--c:#ffad68"></i>其他依水支撑块</span><span><i style="--c:#ff7890"></i>其他下沉块</span>
+    <span><i style="--c:#8fdffc;height:2px"></i>追踪块水线</span>
+  </div>
+  <details>
+    <summary>如何看待碎裂、停升与直壁</summary>
+    <p>第一幅保留从海床脱下的整块岩体，第二幅在完全浸没时撤去围岩支撑。第三幅逐档降低各块的相对水线，到达自身浮力平衡点的碎块停止上升。进度是试验档位，不代表时间。所有碎块保留原坐标，水线只对应追踪块。</p>
+    <p>在最终能靠浮石托住自重的块中选择体积最大的一块，向前追溯它的母块。若都不能离水，就追踪最大的残块。升重比是浮石升力除以该块自重，未计海水。碎块数为该阶段全部分块的总数。体积条把追踪块单列，其余部分按承载能力划分。橙色需要海水支撑，红色即使完全浸没也会下沉。</p>
+    <p>近等宽段为水平切片面积达到本块俯视投影 95% 的最长连续高度。边缘掉块也可能使这个比例增大。剖面保留网格原值，三维视图仅在相邻格间平均界面顶点。</p>
+    <p>只测竖直方向的相对断裂。扣除自由块瞬时整体平移与转动加速度的竖直分量，沿用起拔时的岩格连接强度。未积分姿态、碰撞、破碎失浮或长期风化。可自承只表示升力够，无法证明悬浮稳定。</p>
+  </details>
+</main>
+<template id="card">
+  <article>
+    <div class="title"><h2></h2><span class="status"></span></div>
+    <div class="stage"><canvas class="model"></canvas><span class="bar">500 m</span></div>
+    <div class="numbers">
+      <span>追踪块占比<strong></strong></span><span>近等宽段<strong></strong></span>
+      <span>离水升重比<strong></strong></span><span>总块数<strong></strong></span>
+    </div>
+  </article>
+</template>
+<script>
+const cases=/*CASES*/;
+/*VIEWER*/
+/*SCENE*/
+</script>
+</body>
+</html>
