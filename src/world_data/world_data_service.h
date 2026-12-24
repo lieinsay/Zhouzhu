@@ -24,6 +24,7 @@ struct CommitSummary {
     size_t transit_count = 0;
     size_t event_count = 0;
     size_t partition_count = 0;
+    size_t module_record_count = 0;
 
     JsonValue to_json() const;
 };
@@ -57,6 +58,10 @@ struct WorldTransaction {
     // 逻辑分区载荷写入/删除（未列出的分区自动复用上一提交的 blob SHA-256）
     std::map<std::string, std::string> put_partitions;
     std::vector<std::string> delete_partitions;
+
+    // 通用模块原生二进制存档记录写入/删除（未提及的记录自动沿用上一提交的 blob SHA-256）
+    std::vector<ModuleRecordWrite> put_module_records;
+    std::vector<std::string> delete_module_records;
 
     // 实体变更
     std::vector<EntityRecord> create_entities; // entity_id 为 0 时由世界分配持久编号
@@ -210,6 +215,9 @@ public:
     bool commit_transaction(const WorldTransaction &p_tx, uint64_t &r_new_revision, std::string &r_error);
     bool advance_time_to(WorldTimeUs p_target_us, AdvanceStats &r_stats, std::string &r_error, bool p_commit = true);
     bool read_partition_bytes(const std::string &p_key, std::string &r_bytes, std::string &r_error) const;
+    bool read_module_record(const std::string &p_module_id, const SaveScope &p_scope,
+            ModuleRecordView &r_view, std::string &r_error) const;
+    std::vector<ModuleRecordMeta> list_module_records(const std::string &p_module_id_filter = "") const;
     bool list_commits(std::vector<CommitSummary> &r_commits, std::string &r_error) const;
     bool verify_natural_source(const NaturalBaselineSpec &p_candidate, std::string &r_error) const;
 
@@ -230,5 +238,9 @@ bool run_cross_island_equivalence_check(const std::filesystem::path &p_work_dir,
 // 内置验收：6 类持久化故障注入、回退恢复、损坏现场隔离与只读重开不改原档测试。
 bool run_fault_injection_suite(const std::filesystem::path &p_work_dir,
         FaultInjectionSuiteReport &r_report, std::string &r_error);
+
+// 内置验收：多模块原生二进制序列化、2PC 原子加载/回滚、未挂载模块保全、休眠欠账按需加载、格式迁移与实验分支隔离。
+bool run_module_persistence_check(const std::filesystem::path &p_work_dir,
+        ModulePersistenceCheckReport &r_report, std::string &r_error);
 
 } // namespace zhouzhu::world_data

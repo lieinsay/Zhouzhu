@@ -1,10 +1,14 @@
 set(wd_src "${PROJECT_SOURCE_DIR}/src/world_data")
 
 add_library(zhouzhu_world_data STATIC
+    ${wd_src}/binary_codec.cpp
+    ${wd_src}/binary_codec.h
     ${wd_src}/crypto_json.cpp
     ${wd_src}/crypto_json.h
     ${wd_src}/legacy_importer.cpp
     ${wd_src}/legacy_importer.h
+    ${wd_src}/module_persistence.cpp
+    ${wd_src}/module_persistence.h
     ${wd_src}/storage_backend.cpp
     ${wd_src}/storage_backend.h
     ${wd_src}/world_data_service.cpp

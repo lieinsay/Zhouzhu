@@ -3,15 +3,19 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <vector>
 
+#include "world_data/binary_codec.h"
 #include "world_data/crypto_json.h"
 #include "world_data/legacy_importer.h"
+#include "world_data/module_persistence.h"
 #include "world_data/storage_backend.h"
 #include "world_data/world_data_service.h"
 #include "world_data/world_identity.h"
@@ -390,6 +394,73 @@ bool test_w5_legacy_migration() {
     return true;
 }
 
+// 9. 通用二进制编解码底座（0 ULP / 含 '\0' / CRC32 / NaN 拒收 / 越界保护）
+bool test_binary_codec_roundtrip_and_bounds() {
+    BinaryWriter w;
+    const char magic[4] = { 'Z', 'Z', 'C', 'W' };
+    w.write_header(magic, 2, 7);
+    w.b8(true);
+    w.i32(-123456);
+    w.u64(0xFEDCBA9876543210ull);
+    const double exact_d = 123456.78901234567;
+    WD_CHECK(w.f64_finite(exact_d), "有限 double 写入失败");
+    WD_CHECK(!w.f64_finite(std::numeric_limits<double>::quiet_NaN()), "应拒绝写入 NaN");
+    const std::string bin_payload("abc\0def\xff\0xyz", 11);
+    WD_CHECK(w.bytes(bin_payload), "原生含零字节串写入失败");
+    w.append_crc32();
+
+    const std::string encoded = w.take();
+    BinaryReader r(encoded);
+    std::string err;
+    WD_CHECK(r.verify_trailing_crc32(err), err);
+    BinaryHeader hdr;
+    WD_CHECK(r.read_header(magic, hdr, err) && hdr.format_version == 2 && hdr.flags == 7, err);
+    bool bv = false;
+    int32_t iv = 0;
+    uint64_t uv = 0;
+    double dv = 0.0;
+    std::string out_bin;
+    WD_CHECK(r.b8(bv) && bv && r.i32(iv) && iv == -123456 && r.u64(uv) && uv == 0xFEDCBA9876543210ull, "标量读回不一致");
+    WD_CHECK(r.f64_finite(dv, err) && double_to_bits(dv) == double_to_bits(exact_d), "f64 必须 0 ULP 精确往返");
+    WD_CHECK(r.bytes(out_bin) && out_bin == bin_payload, "原生含零字节串读回不一致");
+    WD_CHECK(r.expect_eof(err), err);
+
+    // 位翻转必须被 CRC32 检出
+    std::string corrupted = encoded;
+    corrupted[corrupted.size() / 2] ^= 0x01;
+    BinaryReader rc(corrupted);
+    WD_CHECK(!rc.verify_trailing_crc32(err), "CRC32 必须检出字节翻转");
+
+    // 畸形超大长度必须被拒收（防 OOM）
+    BinaryWriter badw;
+    badw.u32(0xFFFFFFFFu);
+    BinaryReader badr(badw.view());
+    std::string tmp_s;
+    WD_CHECK(!badr.bytes(tmp_s, 1024), "超大长度声明必须被拒收");
+
+    // 尾随多余字节必须被 expect_eof 拒收
+    BinaryWriter trail;
+    trail.write_header(magic, 2);
+    trail.u8(42);
+    trail.append_crc32();
+    BinaryReader tr(trail.view());
+    WD_CHECK(tr.verify_trailing_crc32(err) && tr.read_header(magic, hdr, err), err);
+    WD_CHECK(!tr.expect_eof(err), "未解析的尾随字节必须被拒收");
+    return true;
+}
+
+// 10. 多模块原生二进制序列化、2PC 回滚、休眠欠账按需加载、格式迁移与实验分支隔离
+bool test_module_persistence_multi_module_2pc_and_migration() {
+    TempDir tmp("mod_persist");
+    ModulePersistenceCheckReport report;
+    std::string err;
+    WD_CHECK(run_module_persistence_check(tmp.path / "mp", report, err), err);
+    WD_CHECK(report.total_count == 6 && report.passed_count == 6 && report.all_passed,
+            "多模块持久化验收未全过: " + dump_json(report.to_json(), false));
+    std::cout << "[INFO] module_persistence_check: " << report.passed_count << "/" << report.total_count << " passed\n";
+    return true;
+}
+
 struct TestCase {
     const char *name;
     std::function<bool()> fn;
@@ -411,6 +482,8 @@ int main() {
         { "w4_cross_island_equivalence", test_w4_cross_island_equivalence },
         { "fork_experiment_isolation", test_fork_experiment_isolation },
         { "w5_legacy_migration", test_w5_legacy_migration },
+        { "binary_codec_roundtrip_and_bounds", test_binary_codec_roundtrip_and_bounds },
+        { "module_persistence_multi_module_2pc_and_migration", test_module_persistence_multi_module_2pc_and_migration },
     };
 
     int passed = 0;

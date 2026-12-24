@@ -6,10 +6,10 @@
 #include <vector>
 
 #include "world_data/crypto_json.h"
+#include "world_data/module_persistence.h"
 
 namespace zhouzhu::world_data {
 
-using WorldTimeUs = int64_t;
 constexpr WorldTimeUs kUsPerSecond = 1'000'000LL;
 constexpr WorldTimeUs kUsPerDay = 86'400LL * kUsPerSecond;
 
@@ -132,6 +132,8 @@ struct WorldSnapshotState {
     std::vector<WorldEventRecord> event_log;
     // 逻辑分区名 -> 内容寻址 blob SHA-256（未修改分区自动复用旧 blob）
     std::map<std::string, std::string> partition_blobs;
+    // 全系统通用模块存档记录（record_key -> 元数据；载荷为原生二进制 blob，绝不经 JSON 转义）
+    std::map<std::string, ModuleRecordMeta> module_records;
 
     int64_t get_stock(const IslandKey &p_island, const std::string &p_item) const noexcept;
     int64_t total_in_transit(const std::string &p_item) const noexcept;

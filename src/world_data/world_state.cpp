@@ -335,6 +335,12 @@ JsonValue WorldSnapshotState::to_json(bool p_include_presentation) const {
         parts[kv.first] = JsonValue::make_string(kv.second);
     }
     j["partition_blobs"] = std::move(parts);
+
+    JsonValue mregs = JsonValue::make_object();
+    for (const auto &kv : module_records) {
+        mregs[kv.first] = kv.second.to_json();
+    }
+    j["module_records"] = std::move(mregs);
     return j;
 }
 
@@ -433,6 +439,20 @@ bool WorldSnapshotState::from_json(const JsonValue &p_j, WorldSnapshotState &r_o
                 return false;
             }
             s.partition_blobs[kv.first] = kv.second.string_val;
+        }
+    }
+    if (const JsonValue *mregs = p_j.find("module_records"); mregs && mregs->is_object()) {
+        for (const auto &kv : mregs->object_val) {
+            ModuleRecordMeta meta;
+            if (!ModuleRecordMeta::from_json(kv.second, meta, r_error)) {
+                r_error = "module_records[" + kv.first + "] 无效: " + r_error;
+                return false;
+            }
+            if (meta.record_key() != kv.first) {
+                r_error = "module_records 键与元数据不一致: " + kv.first;
+                return false;
+            }
+            s.module_records[kv.first] = std::move(meta);
         }
     }
     r_out = std::move(s);

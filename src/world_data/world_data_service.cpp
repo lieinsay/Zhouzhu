@@ -6,6 +6,8 @@
 #include <set>
 #include <sstream>
 
+#include "world_data/binary_codec.h"
+
 namespace fs = std::filesystem;
 
 namespace zhouzhu::world_data {
@@ -56,15 +58,17 @@ bool parse_commit_summary(const JsonValue &cj, CommitSummary &out, std::string &
     }
     cj.get_string("logical_digest", out.logical_digest);
     cj.get_string("commit_note", out.commit_note);
-    uint64_t ec = 0, tc = 0, evc = 0, pc = 0;
+    uint64_t ec = 0, tc = 0, evc = 0, pc = 0, mrc = 0;
     cj.get_u64("entity_count", ec);
     cj.get_u64("transit_count", tc);
     cj.get_u64("event_count", evc);
     cj.get_u64("partition_count", pc);
+    cj.get_u64("module_record_count", mrc);
     out.entity_count = static_cast<size_t>(ec);
     out.transit_count = static_cast<size_t>(tc);
     out.event_count = static_cast<size_t>(evc);
     out.partition_count = static_cast<size_t>(pc);
+    out.module_record_count = static_cast<size_t>(mrc);
     return true;
 }
 
@@ -214,6 +218,7 @@ JsonValue CommitSummary::to_json() const {
     j["transit_count"] = JsonValue::make_int(static_cast<int64_t>(transit_count));
     j["event_count"] = JsonValue::make_int(static_cast<int64_t>(event_count));
     j["partition_count"] = JsonValue::make_int(static_cast<int64_t>(partition_count));
+    j["module_record_count"] = JsonValue::make_int(static_cast<int64_t>(module_record_count));
     return j;
 }
 
@@ -384,6 +389,20 @@ bool WorldDataService::load_commit_and_verify(uint64_t p_rev, const std::string 
         }
     }
 
+    // 校验所有通用模块存档引用的原生二进制 blob 完整且摘要匹配
+    for (const auto &kv : st.module_records) {
+        if (kv.second.payload_bytes == 0 && kv.second.payload_sha256.empty()) continue;
+        std::string mbytes;
+        if (!storage_->read_all(blob_rel_path(kv.second.payload_sha256), mbytes, r_error)) {
+            r_error = "模块存档数据块缺失 (" + kv.first + "): " + r_error;
+            return false;
+        }
+        if (mbytes.size() != kv.second.payload_bytes || sha256_hex(mbytes) != kv.second.payload_sha256) {
+            r_error = "模块存档数据块校验失败 (" + kv.first + "): " + kv.second.payload_sha256;
+            return false;
+        }
+    }
+
     r_state = std::move(st);
     r_summary = std::move(summary);
     return true;
@@ -440,6 +459,7 @@ bool WorldDataService::persist_commit_internal(const WorldSnapshotState &p_next_
     cj["transit_count"] = JsonValue::make_int(static_cast<int64_t>(p_next_state.transits.size()));
     cj["event_count"] = JsonValue::make_int(static_cast<int64_t>(p_next_state.event_log.size()));
     cj["partition_count"] = JsonValue::make_int(static_cast<int64_t>(p_next_state.partition_blobs.size()));
+    cj["module_record_count"] = JsonValue::make_int(static_cast<int64_t>(p_next_state.module_records.size()));
 
     const std::string commit_bytes = dump_json(cj, true);
     const std::string commit_sha = sha256_hex(commit_bytes);
@@ -652,6 +672,29 @@ bool WorldDataService::commit_transaction(const WorldTransaction &p_tx, uint64_t
         next.partition_blobs.erase(dk);
     }
 
+    // 通用模块存档记录变更（原生二进制 blob 写入与内容寻址去重，未提及记录原样保留）
+    for (const auto &mw : p_tx.put_module_records) {
+        ModuleRecordMeta meta = mw.meta;
+        if (meta.module_id.empty() || meta.codec_id.empty() || meta.schema_version == 0) {
+            r_error = "模块存档元数据不完整（module_id / codec_id / schema_version 必填）";
+            return false;
+        }
+        const std::string rkey = meta.record_key();
+        if (mw.raw_bytes.empty() && meta.disposition == ModuleRecordDisposition::DormantClean) {
+            meta.payload_sha256.clear();
+            meta.payload_bytes = 0;
+        } else {
+            const std::string sha = sha256_hex(mw.raw_bytes);
+            meta.payload_sha256 = sha;
+            meta.payload_bytes = static_cast<uint64_t>(mw.raw_bytes.size());
+            new_payloads["__mod__:" + rkey] = mw.raw_bytes;
+        }
+        next.module_records[rkey] = std::move(meta);
+    }
+    for (const auto &rk : p_tx.delete_module_records) {
+        next.module_records.erase(rk);
+    }
+
     // 实体创建
     for (const auto &raw_e : p_tx.create_entities) {
         EntityRecord e = raw_e;
@@ -834,6 +877,41 @@ bool WorldDataService::read_partition_bytes(const std::string &p_key, std::strin
     return true;
 }
 
+bool WorldDataService::read_module_record(const std::string &p_module_id, const SaveScope &p_scope,
+        ModuleRecordView &r_view, std::string &r_error) const {
+    const std::string rkey = ModuleRecordMeta::make_record_key(p_module_id, p_scope);
+    auto it = state_.module_records.find(rkey);
+    if (it == state_.module_records.end()) {
+        r_error = "模块存档记录不存在: " + rkey;
+        return false;
+    }
+    ModuleRecordView view;
+    view.meta = it->second;
+    if (view.meta.payload_bytes == 0 && view.meta.payload_sha256.empty()) {
+        r_view = std::move(view);
+        return true;
+    }
+    if (!storage_->read_all(blob_rel_path(view.meta.payload_sha256), view.raw_bytes, r_error)) {
+        return false;
+    }
+    if (view.raw_bytes.size() != view.meta.payload_bytes || sha256_hex(view.raw_bytes) != view.meta.payload_sha256) {
+        r_error = "模块存档数据块 SHA-256 校验失败: " + rkey;
+        return false;
+    }
+    r_view = std::move(view);
+    return true;
+}
+
+std::vector<ModuleRecordMeta> WorldDataService::list_module_records(const std::string &p_module_id_filter) const {
+    std::vector<ModuleRecordMeta> out;
+    for (const auto &kv : state_.module_records) {
+        if (p_module_id_filter.empty() || kv.second.module_id == p_module_id_filter) {
+            out.push_back(kv.second);
+        }
+    }
+    return out;
+}
+
 bool WorldDataService::list_commits(std::vector<CommitSummary> &r_commits, std::string &r_error) const {
     r_commits.clear();
     std::vector<std::string> files;
@@ -893,7 +971,7 @@ bool WorldDataService::fork_experiment(const fs::path &p_dest_dir,
         return false;
     }
 
-    // 复制 base_state 引用的所有分区块
+    // 复制 base_state 引用的所有分区块与模块存档块
     std::map<std::string, std::string> payloads;
     for (const auto &kv : base_state.partition_blobs) {
         std::string pbytes;
@@ -901,6 +979,14 @@ bool WorldDataService::fork_experiment(const fs::path &p_dest_dir,
             return false;
         }
         payloads[kv.first] = std::move(pbytes);
+    }
+    for (const auto &kv : base_state.module_records) {
+        if (kv.second.payload_bytes == 0 && kv.second.payload_sha256.empty()) continue;
+        std::string mbytes;
+        if (!storage_->read_all(blob_rel_path(kv.second.payload_sha256), mbytes, r_error)) {
+            return false;
+        }
+        payloads["__mod__:" + kv.first] = std::move(mbytes);
     }
     uint64_t rev = 0;
     if (!forked->persist_commit_internal(base_state, payloads,
@@ -1190,6 +1276,356 @@ bool run_fault_injection_suite(const fs::path &p_work_dir,
     }
 
     r_report.total_count = static_cast<int>(r_report.cases.size());
+    r_report.all_passed = (r_report.passed_count == r_report.total_count);
+    return true;
+}
+
+// ---------------------------------------------------------------- 内置验收：全系统通用模块持久化与 2PC
+
+namespace {
+
+// 模拟纯容器液态水适配器（使用 ZZCW 魔数 + v2 小端二进制 + 拓扑指纹 + IEEE CRC32 + 休眠欠账 settled_at_us）
+class MockLiquidWaterParticipant final : public IModuleSaveParticipant {
+public:
+    static constexpr char kMagic[4] = { 'Z', 'Z', 'C', 'W' };
+    struct IslandWater {
+        double volume_m3 = 0.0;
+        double head_m = 0.0;
+        std::string graph_digest;
+        WorldTimeUs settled_at_us = 0;
+        bool dirty = true;
+    };
+
+    std::map<SaveScope, IslandWater> live;
+    std::map<SaveScope, IslandWater> staging;
+    std::string expected_graph_digest;
+
+    std::string module_id() const override { return "liquid_water"; }
+    std::string codec_id() const override { return "zzcw"; }
+    uint32_t current_schema_version() const override { return 2; }
+
+    static std::string encode_v2(const IslandWater &iw) {
+        BinaryWriter w;
+        w.write_header(kMagic, 2);
+        w.str(iw.graph_digest);
+        w.f64(iw.volume_m3);
+        w.f64(iw.head_m);
+        w.i64(iw.settled_at_us);
+        // 含 '\0' 的原始二进制尾段，验证零 JSON 转义破坏
+        const uint8_t zero_tag[4] = { 0x00u, 0xFFu, 0x00u, 0xA5u };
+        w.raw(zero_tag, 4);
+        w.append_crc32();
+        return w.take();
+    }
+
+    static bool decode_v2(std::string_view bytes, IslandWater &out, std::string &r_error) {
+        BinaryReader r(bytes);
+        if (!r.verify_trailing_crc32(r_error)) return false;
+        BinaryHeader hdr;
+        if (!r.read_header(kMagic, hdr, r_error)) return false;
+        if (hdr.format_version != 2) {
+            r_error = "液态水 ZZCW 格式版本不是 v2";
+            return false;
+        }
+        uint8_t tag[4] = {};
+        if (!r.str(out.graph_digest) ||
+                !r.f64_finite(out.volume_m3, r_error) ||
+                !r.f64_finite(out.head_m, r_error) ||
+                !r.i64(out.settled_at_us) ||
+                !r.raw(tag, 4) ||
+                !r.expect_eof(r_error)) {
+            if (r_error.empty()) r_error = "液态水 ZZCW 载荷截断";
+            return false;
+        }
+        if (tag[0] != 0x00u || tag[1] != 0xFFu || tag[2] != 0x00u || tag[3] != 0xA5u) {
+            r_error = "液态水原生二进制含零字节校验失败";
+            return false;
+        }
+        out.dirty = false;
+        return true;
+    }
+
+    bool collect_save_records(const SaveContext &, std::vector<ModuleRecordWrite> &r_writes,
+            std::vector<SaveScope> &, std::string &) const override {
+        for (const auto &kv : live) {
+            if (!kv.second.dirty) continue;
+            ModuleRecordWrite w;
+            w.meta.module_id = module_id();
+            w.meta.scope = kv.first;
+            w.meta.codec_id = codec_id();
+            w.meta.schema_version = current_schema_version();
+            w.meta.dependency_digest = kv.second.graph_digest;
+            w.meta.settled_at_us = kv.second.settled_at_us;
+            w.meta.disposition = ModuleRecordDisposition::AuthoritativeSnapshot;
+            w.raw_bytes = encode_v2(kv.second);
+            r_writes.push_back(std::move(w));
+        }
+        return true;
+    }
+
+    bool prepare_load(const LoadContext &, const std::vector<ModuleRecordView> &p_records,
+            std::string &r_error) override {
+        staging.clear();
+        for (const auto &rv : p_records) {
+            IslandWater iw;
+            if (!decode_v2(rv.raw_bytes, iw, r_error)) return false;
+            if (!expected_graph_digest.empty() && iw.graph_digest != expected_graph_digest) {
+                r_error = "液态水拓扑依赖指纹不匹配，拒绝套用存档";
+                return false;
+            }
+            staging[rv.meta.scope] = std::move(iw);
+        }
+        return true;
+    }
+
+    void commit_loaded() noexcept override {
+        for (auto &kv : staging) live[kv.first] = std::move(kv.second);
+        staging.clear();
+    }
+
+    void abort_load() noexcept override { staging.clear(); }
+};
+
+class MockSimpleModuleParticipant final : public IModuleSaveParticipant {
+public:
+    std::string id;
+    std::string codec;
+    std::string live_payload;
+    std::string staging_payload;
+    bool dirty = true;
+
+    MockSimpleModuleParticipant(std::string p_id, std::string p_codec, std::string p_payload) :
+            id(std::move(p_id)), codec(std::move(p_codec)), live_payload(std::move(p_payload)) {}
+
+    std::string module_id() const override { return id; }
+    std::string codec_id() const override { return codec; }
+    uint32_t current_schema_version() const override { return 1; }
+
+    bool collect_save_records(const SaveContext &p_ctx, std::vector<ModuleRecordWrite> &r_writes,
+            std::vector<SaveScope> &, std::string &) const override {
+        if (!dirty) return true;
+        ModuleRecordWrite w;
+        w.meta.module_id = id;
+        w.meta.scope = SaveScope::global();
+        w.meta.codec_id = codec;
+        w.meta.schema_version = 1;
+        w.meta.settled_at_us = p_ctx.world_time_us;
+        w.raw_bytes = live_payload;
+        r_writes.push_back(std::move(w));
+        return true;
+    }
+
+    bool prepare_load(const LoadContext &, const std::vector<ModuleRecordView> &p_records,
+            std::string &) override {
+        staging_payload.clear();
+        if (!p_records.empty()) staging_payload = p_records.back().raw_bytes;
+        return true;
+    }
+
+    void commit_loaded() noexcept override {
+        live_payload = std::move(staging_payload);
+        staging_payload.clear();
+        dirty = false;
+    }
+
+    void abort_load() noexcept override { staging_payload.clear(); }
+};
+
+} // namespace
+
+bool run_module_persistence_check(const fs::path &p_work_dir,
+        ModulePersistenceCheckReport &r_report, std::string &r_error) {
+    r_report = ModulePersistenceCheckReport{};
+    std::error_code ec;
+    fs::remove_all(p_work_dir, ec);
+    fs::create_directories(p_work_dir, ec);
+
+    auto record = [&](const std::string &name, bool ok, const std::string &detail) {
+        r_report.items.push_back(ModulePersistenceCheckItem{ name, ok, detail });
+        if (ok) ++r_report.passed_count;
+    };
+
+    NaturalBaselineSpec spec;
+    spec.seed = 42;
+    spec.planet_digest = sha256_hex("mod_persist_planet");
+    WorldManifest m;
+    m.genesis = GenesisId::from_spec(spec);
+    m.world.id = generate_world_instance_id("mod_persist");
+    m.world.display_name = "多模块持久化验收世界";
+
+    std::unique_ptr<WorldDataService> svc;
+    if (!WorldDataService::create_world(p_work_dir / "world", m, svc, r_error)) return false;
+
+    const std::string graph_fp = sha256_hex("graph_6068_v2");
+    const SaveScope isl0 = SaveScope::island(6068, 0);
+    const SaveScope isl1 = SaveScope::island(6068, 1);
+
+    MockLiquidWaterParticipant water;
+    water.expected_graph_digest = graph_fp;
+    water.live[isl0] = { 728500.123456789, 26.015625, graph_fp, 0, true };
+    water.live[isl1] = { 12345.678901234, 14.5, graph_fp, 0, true };
+    MockSimpleModuleParticipant solid("solid_mechanics", "zsol", std::string("SOLID\0V1", 8));
+    MockSimpleModuleParticipant settle("settlement", "zset", "SETTLE_V1");
+
+    WorldSaveCoordinator coord;
+    if (!coord.register_participant(&water, r_error) ||
+            !coord.register_participant(&solid, r_error) ||
+            !coord.register_participant(&settle, r_error)) {
+        return false;
+    }
+
+    // 1. 多模块原子提交 + 原生含 '\0' 二进制 0 ULP 往返 + 未改 blob 去重
+    uint64_t rev2 = 0;
+    const bool s1_ok = coord.save_all(*svc, "多模块初始快照", rev2, r_error);
+    const std::string water_sha_before = svc->state().module_records.at("liquid_water::island/6068/0").payload_sha256;
+    const std::string solid_sha_before = svc->state().module_records.at("solid_mechanics::global").payload_sha256;
+    water.live[isl0].dirty = false;
+    water.live[isl1].dirty = false;
+    solid.dirty = false;
+    settle.live_payload = "SETTLE_V2";
+    uint64_t rev3 = 0;
+    const bool s2_ok = s1_ok && coord.save_all(*svc, "仅聚落增量保存", rev3, r_error);
+    const bool dedup_ok = s2_ok &&
+            svc->state().module_records.at("liquid_water::island/6068/0").payload_sha256 == water_sha_before &&
+            svc->state().module_records.at("solid_mechanics::global").payload_sha256 == solid_sha_before;
+
+    MockLiquidWaterParticipant w_reload;
+    w_reload.expected_graph_digest = graph_fp;
+    MockSimpleModuleParticipant s_reload("solid_mechanics", "zsol", "");
+    MockSimpleModuleParticipant p_reload("settlement", "zset", "");
+    WorldSaveCoordinator c_reload;
+    std::string lerr;
+    c_reload.register_participant(&w_reload, lerr);
+    c_reload.register_participant(&s_reload, lerr);
+    c_reload.register_participant(&p_reload, lerr);
+    const bool load_ok = c_reload.load_all(*svc, lerr);
+    const bool exact_0ulp = load_ok &&
+            double_to_bits(w_reload.live[isl0].volume_m3) == double_to_bits(728500.123456789) &&
+            s_reload.live_payload == std::string("SOLID\0V1", 8) &&
+            p_reload.live_payload == "SETTLE_V2";
+    record("multi_module_atomic_0ulp_and_dedup", dedup_ok && exact_0ulp,
+            exact_0ulp ? "3 模块原子提交、0 ULP 含零字节往返、未改块去重复用均通过" : lerr);
+
+    // 2. 2PC 原子回滚：液态水依赖指纹错配 -> solid/settlement 运行态零污染
+    MockLiquidWaterParticipant w_bad;
+    w_bad.expected_graph_digest = sha256_hex("WRONG_GRAPH");
+    MockSimpleModuleParticipant s_keep("solid_mechanics", "zsol", "KEEP_SOLID");
+    MockSimpleModuleParticipant p_keep("settlement", "zset", "KEEP_SETTLE");
+    WorldSaveCoordinator c_bad;
+    c_bad.register_participant(&s_keep, lerr);
+    c_bad.register_participant(&p_keep, lerr);
+    c_bad.register_participant(&w_bad, lerr);
+    const bool bad_rejected = !c_bad.load_all(*svc, lerr);
+    const bool no_partial_apply = bad_rejected &&
+            s_keep.live_payload == "KEEP_SOLID" && p_keep.live_payload == "KEEP_SETTLE";
+    record("two_phase_load_rollback", no_partial_apply,
+            no_partial_apply ? "液态水指纹错配导致全员 abort，其余模块运行态零污染" : lerr);
+
+    // 3. 未挂载模块记录保全：仅注册 settlement 并提交新版本，liquid_water/solid 记录不丢
+    MockSimpleModuleParticipant p_only("settlement", "zset", "SETTLE_V3");
+    WorldSaveCoordinator c_only;
+    c_only.register_participant(&p_only, lerr);
+    uint64_t rev4 = 0;
+    const bool partial_save_ok = c_only.save_all(*svc, "仅聚落参与者保存", rev4, lerr);
+    const bool unmounted_preserved = partial_save_ok &&
+            svc->state().module_records.count("liquid_water::island/6068/0") == 1 &&
+            svc->state().module_records.count("solid_mechanics::global") == 1 &&
+            svc->state().module_records.at("liquid_water::island/6068/0").payload_sha256 == water_sha_before;
+    record("unmounted_modules_preserved", unmounted_preserved,
+            unmounted_preserved ? "未挂载模块记录及原生二进制 blob 完整保留" : lerr);
+
+    // 4. 休眠欠账 + 第十年按需单岛 load_scope
+    AdvanceStats adv;
+    const WorldTimeUs t10y = 3650LL * kUsPerDay;
+    const bool adv_ok = svc->advance_time_to(t10y, adv, lerr, true);
+    MockLiquidWaterParticipant w_lazy;
+    w_lazy.expected_graph_digest = graph_fp;
+    WorldSaveCoordinator c_lazy;
+    c_lazy.register_participant(&w_lazy, lerr);
+    const bool lazy_ok = adv_ok && c_lazy.load_scope(*svc, "liquid_water", isl1, lerr) &&
+            w_lazy.live.count(isl1) == 1 && w_lazy.live.count(isl0) == 0 &&
+            w_lazy.live[isl1].settled_at_us == 0 && svc->state().world_time_us == t10y;
+    if (lazy_ok) {
+        // 模拟模块快进 10 年后回存 settled_at_us = t10y
+        w_lazy.live[isl1].settled_at_us = t10y;
+        w_lazy.live[isl1].dirty = true;
+        uint64_t rev_caught = 0;
+        c_lazy.save_all(*svc, "乙岛补演10年后落账", rev_caught, lerr);
+    }
+    const bool caught_ok = lazy_ok &&
+            svc->state().module_records.at("liquid_water::island/6068/1").settled_at_us == t10y;
+    record("dormant_island_lazy_load_scope", caught_ok,
+            caught_ok ? "10年零写入休眠岛按需单岛加载读回欠账 t=0，补演后落账 t=10y" : lerr);
+
+    // 5. 格式版本链式迁移 (v1 -> v2) 与未知高版本 (v99) 拒收
+    BinaryWriter v1w;
+    v1w.write_header(MockLiquidWaterParticipant::kMagic, 1);
+    v1w.str(graph_fp);
+    v1w.f64(500.25);
+    v1w.f64(3.5);
+    v1w.append_crc32();
+    const SaveScope isl2 = SaveScope::island(6068, 2);
+    WorldTransaction v1_tx;
+    v1_tx.note = "写入旧版 v1 液态水记录";
+    ModuleRecordWrite mw_v1;
+    mw_v1.meta.module_id = "liquid_water";
+    mw_v1.meta.scope = isl2;
+    mw_v1.meta.codec_id = "zzcw";
+    mw_v1.meta.schema_version = 1;
+    mw_v1.meta.dependency_digest = graph_fp;
+    mw_v1.raw_bytes = v1w.take();
+    v1_tx.put_module_records.push_back(std::move(mw_v1));
+    uint64_t rev_v1 = 0;
+    const bool w_v1_ok = svc->commit_transaction(v1_tx, rev_v1, lerr);
+
+    MockLiquidWaterParticipant w_mig;
+    w_mig.expected_graph_digest = graph_fp;
+    WorldSaveCoordinator c_mig;
+    c_mig.register_participant(&w_mig, lerr);
+    c_mig.migrations().register_migration("liquid_water", "zzcw", 1, 2,
+            [](std::string_view old_b, std::string &new_b, std::string &err) -> bool {
+                BinaryReader r(old_b);
+                if (!r.verify_trailing_crc32(err)) return false;
+                BinaryHeader hdr;
+                if (!r.read_header(MockLiquidWaterParticipant::kMagic, hdr, err) || hdr.format_version != 1) return false;
+                MockLiquidWaterParticipant::IslandWater iw;
+                if (!r.str(iw.graph_digest) || !r.f64_finite(iw.volume_m3, err) ||
+                        !r.f64_finite(iw.head_m, err) || !r.expect_eof(err)) {
+                    return false;
+                }
+                iw.settled_at_us = 0;
+                new_b = MockLiquidWaterParticipant::encode_v2(iw);
+                return true;
+            });
+    const bool mig_ok = w_v1_ok && c_mig.load_scope(*svc, "liquid_water", isl2, lerr) &&
+            double_to_bits(w_mig.live[isl2].volume_m3) == double_to_bits(500.25);
+
+    // 写入未知高版本 v99 并验证拒收
+    WorldTransaction v99_tx;
+    ModuleRecordWrite mw_v99;
+    mw_v99.meta.module_id = "liquid_water";
+    mw_v99.meta.scope = SaveScope::island(6068, 99);
+    mw_v99.meta.codec_id = "zzcw";
+    mw_v99.meta.schema_version = 99;
+    mw_v99.raw_bytes = "future";
+    v99_tx.put_module_records.push_back(std::move(mw_v99));
+    uint64_t rev_v99 = 0;
+    svc->commit_transaction(v99_tx, rev_v99, lerr);
+    const bool v99_rejected = !c_mig.load_scope(*svc, "liquid_water", SaveScope::island(6068, 99), lerr);
+    record("schema_migration_and_future_reject", mig_ok && v99_rejected,
+            (mig_ok && v99_rejected) ? "v1->v2 内存无损升级通过，未知高版本 v99 严格拒收" : lerr);
+
+    // 6. fork_experiment 完整复制模块二进制 blob 且互不污染
+    std::unique_ptr<WorldDataService> forked;
+    const bool fork_ok = svc->fork_experiment(p_work_dir / "forked", rev3, "模块分支", forked, lerr);
+    ModuleRecordView fview;
+    const bool fork_blob_ok = fork_ok &&
+            forked->read_module_record("liquid_water", isl0, fview, lerr) &&
+            fview.meta.payload_sha256 == water_sha_before;
+    record("fork_copies_module_blobs", fork_blob_ok,
+            fork_blob_ok ? "实验分支完整复制所有原生二进制模块块且与原世界隔离" : lerr);
+
+    r_report.total_count = static_cast<int>(r_report.items.size());
     r_report.all_passed = (r_report.passed_count == r_report.total_count);
     return true;
 }
