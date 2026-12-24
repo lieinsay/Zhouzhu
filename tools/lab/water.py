@@ -80,8 +80,8 @@ def plan(action, value, events):
         raise ValueError("请先撤窗存档建立两轨")
     if action == "compare":
         return ([("reset", None)] if len(events) > 1 else []) + COMPARE
-    if action == "advance":
-        # 可暂停边界也是重放边界。预设内两次推进与 1 s 宏观追算均不拆分。
+    if action == "advance" and events and events[-1]["fine"]:
+        # 精细窗使用可暂停段。撤窗后保留一次完整宏观调用，重现原追算步长。
         parts, rest = divmod(value, .125)
         return [("advance", .125)] * int(parts) + ([("advance", rest)] if rest > 1e-12 else [])
     return [(action, value)]

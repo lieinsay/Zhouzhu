@@ -54,15 +54,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(dict(**lab.module.SCHEMA, routes={
                     "GET /api/jobs": "实验与任务摘要", "GET /api/jobs/{id}": "操作、输入身份与结果",
                     "GET /api/jobs/{id}/map": "最近发布的空间探针",
+                    "GET /api/jobs/{id}/map/{seq}": "存档帧空间探针",
                     "POST /api/jobs": [{"source": "6070-43", "mode": "compare"},
                                        {"id": "实验 ID", "rev": 1, "action": "inject", "value": 1}]},
                     modes={"view": "只读开局", "edit": "可写副本", "compare": "新副本并运行对照"},
                     errors="400 参数、只读或版本冲突；404 未登记；运行失败见 status=failed 和 error"))
             if self.path == "/api/jobs":
                 return self.send(lab.listing())
-            match = re.fullmatch(r"/api/jobs/([0-9a-f]{32})(/map)?", self.path)
+            match = re.fullmatch(r"/api/jobs/([0-9a-f]{32})(/map(?:/([1-9][0-9]{0,3}))?)?", self.path)
             if match:
-                return self.send(lab.get(match[1], bool(match[2])))
+                return self.send(lab.get(match[1], bool(match[2]), int(match[3]) if match[3] else None))
             return self.send({"error": "未知路径"}, 404)
         except KeyError:
             self.send({"error": "未找到实验"}, 404)
@@ -99,6 +100,7 @@ def main():
     sub.add_parser("list")
     for name in ("show", "map"):
         sub.add_parser(name).add_argument("id")
+    sub.choices["map"].add_argument("seq", type=int, nargs="?")
     new = sub.add_parser("new")
     new.add_argument("source")
     new.add_argument("mode", choices=["edit", "view", "compare"], default="edit", nargs="?")
@@ -121,7 +123,10 @@ def main():
     if a.cmd in ("schema", "list"):
         result = call("" if a.cmd == "schema" else "/jobs")
     elif a.cmd in ("show", "map"):
-        result = call("/jobs/" + a.id + ("/map" if a.cmd == "map" else ""))
+        path = "/jobs/" + a.id
+        if a.cmd == "map":
+            path += "/map" + (f"/{a.seq}" if a.seq is not None else "")
+        result = call(path)
     else:
         if a.cmd == "new":
             body = dict(source=a.source, mode=a.mode)

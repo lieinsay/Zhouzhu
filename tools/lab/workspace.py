@@ -44,15 +44,19 @@ class Workspace:
         for worker in self.workers.values():
             worker.close()
 
-    def get(self, key, grid=False):
+    def get(self, key, grid=False, saved=None):
         with self.lock:
             r = self.records[key]
             if grid:
                 seq = r.get("grid_seq")
                 if not seq:
                     raise ValueError("尚无已发布地图")
+                if saved is not None:
+                    if not 1 <= saved <= seq or "sha256" not in r["events"][saved-1]:
+                        raise ValueError("只能查询已发布的存档地图")
+                    seq = saved
                 return json.loads((self.root / key / f"map-{seq}.json").read_text(encoding="utf8"))
-            return dict(r, events=r["events"].copy())
+            return dict(r, events=r["events"].copy(), tasks=r.get("tasks", []).copy())
 
     def listing(self):
         with self.lock:
@@ -98,7 +102,7 @@ class Workspace:
                 if not isinstance(key, str) or not isinstance(action, str) or "mode" in body:
                     raise ValueError("操作缺少实验或动作")
                 r = self.records[key]
-                if body.get("rev") != r["rev"]:
+                if type(body.get("rev")) != int or body["rev"] != r["rev"]:
                     raise ValueError("实验已更新，请刷新后再操作")
                 plan = self.module.plan(action, value, r["events"])
                 if action == "pause" and key in self.stops and not r["readonly"]:
@@ -133,7 +137,7 @@ class Workspace:
             if len(r["events"]) + len(plan) > 5000:
                 raise ValueError("已达实验记录上限，请从接受帧另开实验")
             self.stops[uid] = stop = threading.Event()
-            r.update(rev=r["rev"] + 1, task=action, status="running", phase="准备", updated=now(),
+            r.update(rev=r["rev"] + 1, task=action, status="running", phase="准备", updated=now(), wall_ms=None,
                      progress=0, error=None, requested=value, actual_rate=None)
             self.executor.submit(self._run, r, plan, stop, expected, imported)
             return self.get(uid)
@@ -143,6 +147,7 @@ class Workspace:
         folder = self.root / uid
         worker = self.workers.get(uid)
         start = time.perf_counter()
+        submitted, previous_grid = r["updated"], r.get("grid_seq")
         running = r["task"] == "run"
         status, error = "completed", None
         advanced = 0.
@@ -181,12 +186,12 @@ class Workspace:
                              progress=None if running else (index+1)/count,
                              actual_rate=advanced / max(.000001, time.perf_counter()-start))
                 if index+1 == count or time.perf_counter() - last_grid > .6 or "sha256" in data:
-                    self._publish_map(worker, folder, r, seq)
+                    self._publish_map(worker, folder, r, seq, previous_grid)
                     last_grid = time.perf_counter()
                 if running and r["requested"]:
                     stop.wait(max(0, advanced/r["requested"] - (time.perf_counter()-start)))
             if r["events"] and r.get("grid_seq") != len(r["events"]):
-                self._publish_map(worker, folder, r, len(r["events"]))
+                self._publish_map(worker, folder, r, len(r["events"]), previous_grid)
             if running and status != "paused":
                 status = "limit"
         except Exception as exc:
@@ -206,18 +211,30 @@ class Workspace:
                     self._release(min(idle, key=lambda k: self.records[k]["updated"]))
             if error:
                 r["readonly"] = True
-            r.update(status=status, phase=None, error=error, wall_ms=(time.perf_counter()-start)*1000, updated=now())
+            wall = time.perf_counter()-start
+            r.update(status=status, phase=None, error=error, wall_ms=wall*1000, updated=now(),
+                     actual_rate=advanced/max(.000001, wall))
+            r.setdefault("tasks", []).append(dict(submitted=submitted, finished=r["updated"], rev=r["rev"],
+                action=r["task"], requested=r["requested"], status=status, through=len(r["events"]),
+                wall_ms=r["wall_ms"], actual_rate=r["actual_rate"], error=error))
             self.stops.pop(uid)
             try:
                 write_json(folder / "record.json", r)
+                if previous_grid and previous_grid != r.get("grid_seq"):
+                    self._discard_map(folder, r, previous_grid)
             except OSError as exc:
                 r.update(status="failed", error=f"记录写入失败 {exc}")
 
-    def _publish_map(self, worker, folder, r, seq):
+    def _publish_map(self, worker, folder, r, seq, previous_grid):
         grid = worker.grid()
         write_json(folder / f"map-{seq}.json", dict(seq=seq, **grid))
         with self.lock:
             old = r.get("grid_seq")
             r["grid_seq"] = seq
-        if old and not "sha256" in r["events"][old-1]:
-            (folder / f"map-{old}.json").unlink(missing_ok=True)
+        if old and old != previous_grid:
+            self._discard_map(folder, r, old)
+
+    @staticmethod
+    def _discard_map(folder, r, seq):
+        if "sha256" not in r["events"][seq-1]:
+            (folder / f"map-{seq}.json").unlink(missing_ok=True)

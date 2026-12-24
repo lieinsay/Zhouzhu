@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>州渚 · 液态水调试台</title>
+<link rel="stylesheet" href="/lab.css">
+<script src="/app.js" defer></script>
+<aside>
+  <div class="brand"><svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 13 12 5l9 8 10-8M2 21l10-8 9 8 10-8M2 29l10-8 9 8 10-8"/></svg>州渚 <small>调试台</small></div>
+  <h3>数据源</h3>
+  <select id="source" aria-label="登记样本"></select>
+  <div id="sourceInfo"></div>
+  <div class="line"><button id="view">只读查看</button><button id="edit">新建副本</button></div>
+  <button id="compare" class="accent">新建双轨对照 →</button>
+  <p>推进 0.05 s 后注水，0.175 s 撤窗存档，两轨各追算 1 s。</p>
+  <h3>实验与后台任务 <span id="count"></span></h3>
+  <nav id="jobs"></nav>
+  <a href="/api" target="_blank">接口与单位 ↗</a>
+</aside>
+<main>
+  <div id="error" role="alert" hidden></div>
+  <header>
+    <div><div class="eyebrow">独立实验室　/　液态水</div><h1 id="title">选择样本开始实验</h1><div id="identity"></div></div>
+    <div id="state"></div>
+  </header>
+  <section id="welcome">
+    <h2>连续推进与读档续算</h2>
+    <p>选择左侧「新建双轨对照」即可从同一个开局进行两次计算。A 轨连续推进，B 轨从 ZHWS 恢复。主探针逐项比较水深、流速、水账和折叠状态。</p>
+    <p>想自己控制时间或改变注水量，可选择「新建副本」。只读查看展示发布包开局，没有连接运行中的游戏。</p>
+  </section>
+  <div id="work" hidden>
+    <section class="tools">
+      <div class="line controls">
+        <b id="clock"></b>
+        <button data-op="run" class="primary">▶ 运行</button><button data-op="pause">暂停</button>
+        <select id="rate" aria-label="请求倍率"><option>0.25</option><option selected>1</option><option>4</option><option>16</option><option value="0">不限速</option></select>×
+        <button data-op="step">单步</button>
+        <label><input id="duration" type="number" min=".001" max="60" step=".125" value="0.125"> s</label>
+        <button data-op="advance">推进</button>
+        <button data-op="macro" title="两轨各按左侧秒数宏观追算">双轨追算</button>
+        <button data-op="reset">重置</button>
+      </div>
+      <div class="line">
+        <label>主探针 <input id="flow" type="number" value="1" min="0" max="10" step=".25"> m³/s</label>
+        <button data-op="inject" title="替换中心 4 × 4 m 水源，填 0 关闭">设置注水</button>
+        <button data-op="checkpoint">撤窗建双轨</button>
+        <button data-op="save" class="primary">保存帧</button>
+        <select id="saves" aria-label="已保存帧"></select>
+        <button data-op="restore">恢复</button><button data-op="fork">复制此帧</button>
+        <button data-op="replay">重跑副本</button><button data-op="archive">归档</button>
+      </div>
+      <div id="perf"></div>
+      <progress id="progress" max="1" hidden></progress>
+    </section>
+    <div id="notice" hidden></div>
+    <div class="layout">
+      <div class="left">
+        <section class="spatial">
+          <div class="row"><h2>局部水深</h2><select id="layer" aria-label="地图图层"><option value="a">A · 主轨</option><option value="b">B · 恢复</option><option value="delta">水深差 B − A</option></select></div>
+          <canvas id="map" width="984" height="600" aria-label="局部水深与流向，点击选择探针"></canvas>
+          <div id="legend"></div>
+          <div class="row"><b id="point">选择采样点</b><button id="center">回到主探针</button></div>
+          <div id="reading"></div>
+        </section>
+        <section>
+          <div class="row"><h2>主探针曲线</h2><select id="metric" aria-label="曲线指标"></select></div>
+          <div id="chart"></div>
+        </section>
+      </div>
+      <section id="inspector">
+        <div class="row"><h2>主探针与水账</h2><button id="raw">原始精度</button></div>
+        <div id="where"></div>
+        <table><thead><tr><th>指标</th><th>A · 主轨</th><th>B · 恢复</th></tr></thead><tbody id="metrics"></tbody></table>
+        <div id="timing"></div>
+      </section>
+    </div>
+    <section>
+      <div class="row"><h2>操作时间轴</h2><button id="latest">查看最新读数</button></div>
+      <div id="timeline"></div>
+    </section>
+    <section>
+      <details><summary>来源指纹、运行参数与命令</summary><pre id="meta"></pre></details>
+      <div class="line"><code id="cmd"></code><button id="copy">复制命令</button></div>
+      <a id="record" target="_blank">实验 JSON ↗</a>
+    </section>
+  </div>
+</main>
+</html>

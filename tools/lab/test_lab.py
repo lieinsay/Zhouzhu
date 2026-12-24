@@ -94,6 +94,11 @@ if __name__ == "__main__":
         time.sleep(.3)
         paused = cli("do", uid, "pause")
         assert paused["status"] == "paused" and paused["elapsed_s"] > restored["elapsed_s"]
+        assert paused["tasks"][-1]["status"] == "paused"
+        # 只损坏本次新建的测试输出。错误必须在移交水域前被拒绝。
+        (store / uid / f"{seq}.zhws").write_bytes(b"broken")
+        cli("do", uid, "restore", seq, code=2)
+        assert cli("show", uid) == paused
         src = water.SOURCES["6070-43"]
         src["day"] = 42
         bad = cli("new", "6070-43", code=1)
@@ -117,13 +122,13 @@ if __name__ == "__main__":
         loaded = cli("show", r["id"])
         assert loaded["readonly"] and loaded["events"] == saved["events"]
         assert cli("map", r["id"])["seq"] == len(saved["events"])
+        assert cli("map", r["id"], "5")["b"][512][0] == r["events"][4]["b"]["depth_m"]
         replay = cli("do", r["id"], "replay")
         verify(dict(replay, events=replay["events"][:-1]))
         assert replay["events"][-1]["b"] == saved["events"][-1]["b"]
         fork = cli("do", r["id"], "fork", "5")
         assert fork["elapsed_s"] == .175
         continued = cli("do", fork["id"], "advance", "1")
-        print("分段续算", continued["elapsed_s"])
-        assert continued["elapsed_s"] == 1.175
+        assert continued["events"][-1]["a"] == r["events"][-1]["b"]
         assert cli("show", r["id"]) == loaded
     print("OK", store)
