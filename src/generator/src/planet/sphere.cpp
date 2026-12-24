@@ -60,26 +60,42 @@ double angdist(const Vec3& a, const Vec3& b) {
 
 void knn(const std::vector<Vec3>& xyz, int k_in, std::vector<int64_t>& idx, std::vector<double>& ang) {
     const int64_t n = static_cast<int64_t>(xyz.size());
+    if(n<2 || k_in<=0) {idx.clear();ang.clear();return;}
     const int k = static_cast<int>(std::min<int64_t>(k_in, n - 1));
     idx.assign(static_cast<size_t>(n) * k, 0);
     ang.assign(static_cast<size_t>(n) * k, 0.0);
     std::vector<double> best_d(k + 1);
     std::vector<int64_t> best_j(k + 1);
-    for (int64_t i = 0; i < n; ++i) {
-        // 前 k：键 = (−点积, 下标) 升序（与 argpartition + lexsort 同；只有第 k 名并列时 numpy 的挑法未定义）。
-        // 点积 = xyz[s:e] @ xyz.T（dgemm / syrk 同为按 k 顺序 FMA），自身记 −2
+    // 按单位球 Z 坐标排序，向两侧搜索。Z 差是弦长的下界，跨经线和极区同样成立。
+    std::vector<int64_t> order(n);
+    bool unit=true;
+    for(int64_t i=0;i<n;++i) {
+        order[i]=i;
+        if(!(std::abs(dot_gemm(xyz[i],xyz[i])-1.)<=1e-12))unit=false;
+    }
+    if(unit)std::sort(order.begin(),order.end(),[&](int64_t i,int64_t j){return xyz[i].z<xyz[j].z;});
+    for (int64_t rank=0;rank<n;++rank) {
+        const int64_t i=order[rank];
         int cnt = 0;
-        for (int64_t j = 0; j < n; ++j) {
-            const double d = j == i ? -2.0 : dot_gemm(xyz[i], xyz[j]);
-            if (cnt == k && !(d > best_d[k - 1])) continue;   // j 递增：点积相同时先来的下标小，排前
-            int pos = cnt < k ? cnt++ : k - 1;
-            while (pos > 0 && d > best_d[pos - 1]) {
-                best_d[pos] = best_d[pos - 1];
-                best_j[pos] = best_j[pos - 1];
-                --pos;
+        for(int dir:{-1,1}) {
+            for(int64_t p=rank+dir;p>=0 && p<n;p+=dir) {
+                const int64_t j=order[p];
+                const double dz=xyz[i].z-xyz[j].z;
+                // 留出双端单位长度误差和点积舍入余量。非单位向量保留完整遍历。
+                if(unit && cnt==k && dz*dz>2.*(1.-best_d[k-1])+1e-11)break;
+                const double d=dot_gemm(xyz[i],xyz[j]);
+                // 保持原来的 (-点积, 原下标) 顺序，等距结果不受访问次序影响。
+                const auto earlier=[&](int m){return d>best_d[m] || (d==best_d[m] && j<best_j[m]);};
+                if(cnt==k && !earlier(k-1))continue;
+                int pos=cnt<k?cnt++:k-1;
+                while(pos>0 && earlier(pos-1)) {
+                    best_d[pos]=best_d[pos-1];
+                    best_j[pos]=best_j[pos-1];
+                    --pos;
+                }
+                best_d[pos]=d;
+                best_j[pos]=j;
             }
-            best_d[pos] = d;
-            best_j[pos] = j;
         }
         for (int m = 0; m < k; ++m) {
             idx[static_cast<size_t>(i) * k + m] = best_j[m];

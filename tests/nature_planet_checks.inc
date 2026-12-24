@@ -1,5 +1,6 @@
 #include "generator/src/island/formation_support.hpp"
 #include "generator/src/island/outlet_path.hpp"
+#include "generator/src/island/territory_capacity.hpp"
 
 void test_natural_planet() {
     namespace pl = skyisle::planet;
@@ -9,6 +10,50 @@ void test_natural_planet() {
     const auto defaults = read_bytes(std::string(ZHOUZHU_SOURCE_DIR) + "/tools/nature/defaults.tsv");
     check(parse_gen_config(defaults, cfg, error) && pl::natural_v2(cfg.planet), "独立行星默认配置 " + error);
     auto &c = cfg.planet;
+    {
+        // 跨日界线、极区、重合与并列距离，按完整点积排序交叉核对。
+        std::vector<pl::Vec3> pts={{1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1},{1,0,0}};
+        for(double lat:{-89.99,0.,38.,89.99})for(double lon:{179.99,-179.99,0.,90.})
+            pts.push_back(pl::latlon_to_xyz(lat,lon));
+        const auto exact=[&](int k) {
+            std::vector<int64_t> index;
+            std::vector<double> angles;
+            pl::knn(pts,k,index,angles);
+            for(size_t a=0;a<pts.size();++a) {
+                std::vector<std::pair<double,size_t>> distances;
+                for(size_t b=0;b<pts.size();++b)if(a!=b)
+                    distances.emplace_back(-pl::dot_gemm(pts[a],pts[b]),b);
+                std::sort(distances.begin(),distances.end());
+                for(int m=0;m<k;++m) {
+                    const auto [neg,b]=distances[m];
+                    if(index[a*k+m]!=int64_t(b) || angles[a*k+m]!=std::acos(std::clamp(-neg,-1.,1.)))return false;
+                }
+            }
+            return true;
+        };
+        check(exact(1)&&exact(6)&&exact(int(pts.size())-1),"球面近邻与完整点积排序的岛群编号和角距相同");
+        pts.push_back({0.,0.,.98});
+        check(exact(6),"非单位输入保留完整近邻遍历");
+    }
+    {
+        // 对照原 40 次二分。覆盖扩区、靠近端点、曲线拐点及精确网格之外的回退。
+        const auto same=[](double start,double span,double value,const auto& area) {
+            double lo=start,hi=start+span;
+            const auto fast=skyisle::island::detail::pressure_for_area(lo,hi,area(lo),area(hi),value,area);
+            for(int k=0;k<40;++k){
+                const double mid=.5*(lo+hi);
+                if(area(mid)<value)lo=mid;else hi=mid;
+            }
+            return fast==hi;
+        };
+        bool match=true;
+        for(double start:{0.,0x1p-40,17.3125,490.,8193.,.1})for(double span:{1.,2.,64.}) {
+            const auto area=[=](double p){return (p-start+1.)*std::min(5.,p-start+.25);};
+            for(double q:{0x1p-39,.01,.375,.5,.8,1.-0x1p-40,1.})
+                match&=same(start,span,area(start+span*q),area);
+        }
+        check(match,"群界快速求解保持原二分精度及临界取值");
+    }
     {
         using namespace skyisle::island;
         IslandBody3D hole;
