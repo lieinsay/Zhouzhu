@@ -48,9 +48,9 @@
         { doorIdx: 5, from: 5, to: 6 },
         { doorIdx: 6, from: 6, to: 7 },
         { doorIdx: 13, from: 7, to: 11, alwaysLabel: true },
-        { doorIdx: 10, from: 7, to: 9 },
+        { doorIdx: 10, from: 7, to: 9, curveOffsetY: -135 },
         { doorIdx: 11, from: 9, to: 10 },
-        { doorIdx: 12, from: 10, to: 12 },
+        { doorIdx: 12, from: 10, to: 12, curveOffsetY: 85 },
         { doorIdx: 7, from: 7, to: 12, alwaysLabel: true },
         { doorIdx: 15, from: 12, to: 14, alwaysLabel: true },
         { doorIdx: 16, from: 12, to: "cliff_export", alwaysLabel: true },
@@ -279,7 +279,7 @@
         } else if (e.pumpIdx !== undefined) {
           this._drawPumpArc(ctx, na, nb, this.scene.pumps[e.pumpIdx], edgePills);
         } else {
-          this._drawDoorEdge(ctx, na, nb, this.scene.doors[e.doorIdx], e.alwaysLabel, edgePills);
+          this._drawDoorEdge(ctx, na, nb, this.scene.doors[e.doorIdx], e.alwaysLabel, e.curveOffsetY || 0, sy, edgePills);
         }
       }
 
@@ -318,7 +318,7 @@
       return { x1: acx, y1: a.ry, x2: bcx, y2: b.ry + b.rh };
     }
 
-    _drawDoorEdge(ctx, na, nb, door, alwaysLabel, edgePills) {
+    _drawDoorEdge(ctx, na, nb, door, alwaysLabel, curveOffsetY, sy, edgePills) {
       if (!door) return;
       const target = { type: "door", idx: door.idx };
       const sel = this._isSelected(target);
@@ -336,6 +336,8 @@
       else if (closed || absQ <= 1e-4) col = "#8da2ae";
 
       const lw = sel ? 4.4 : (closed || absQ <= 1e-4 ? 1.9 : clamp(2.3 + Math.log10(1 + absQ) * 1.15, 2.3, 5.2));
+      const cpx = (pts.x1 + pts.x2) * 0.5;
+      const cpy = (pts.y1 + pts.y2) * 0.5 + curveOffsetY * sy;
 
       ctx.save();
       ctx.strokeStyle = col;
@@ -344,11 +346,17 @@
       if (closed || absQ <= 1e-4) ctx.setLineDash([6, 5]);
       ctx.beginPath();
       ctx.moveTo(pts.x1, pts.y1);
-      ctx.lineTo(pts.x2, pts.y2);
+      if (Math.abs(curveOffsetY) > 1e-3) {
+        ctx.quadraticCurveTo(cpx, cpy, pts.x2, pts.y2);
+      } else {
+        ctx.lineTo(pts.x2, pts.y2);
+      }
       ctx.stroke();
       ctx.setLineDash([]);
 
-      const ang = Math.atan2(pts.y2 - pts.y1, pts.x2 - pts.x1);
+      const ang = Math.abs(curveOffsetY) > 1e-3
+        ? Math.atan2(pts.y2 - cpy, pts.x2 - cpx)
+        : Math.atan2(pts.y2 - pts.y1, pts.x2 - pts.x1);
       ctx.fillStyle = col;
       ctx.beginPath();
       ctx.moveTo(pts.x2, pts.y2);
@@ -375,8 +383,8 @@
         label = `${absQ.toFixed(1)} m³/s`;
       }
 
-      const mx = (pts.x1 + pts.x2) * 0.5;
-      const my = (pts.y1 + pts.y2) * 0.5;
+      const mx = Math.abs(curveOffsetY) > 1e-3 ? 0.25 * pts.x1 + 0.5 * cpx + 0.25 * pts.x2 : (pts.x1 + pts.x2) * 0.5;
+      const my = Math.abs(curveOffsetY) > 1e-3 ? 0.25 * pts.y1 + 0.5 * cpy + 0.25 * pts.y2 : (pts.y1 + pts.y2) * 0.5;
       edgePills.push({ mx, my, label, col, sel, target });
     }
 

@@ -417,11 +417,17 @@
       pMenu.appendChild(item);
     }
 
-    // 历史预览横幅
+    // 历史预览 / 只读记录提示横幅
     const hb = el("historyBanner");
+    const backBtn = el("btnBackLive");
     if (state.previewSeq !== null && sc) {
       hb.classList.remove("is-hidden");
+      backBtn.classList.remove("is-hidden");
       el("historyBannerText").textContent = `历史快照 #${state.previewSeq} 预览中（${fmtSimClock(sc.elapsed_s, true)}）`;
+    } else if (state.currentJob && state.currentJob.readonly) {
+      hb.classList.remove("is-hidden");
+      backBtn.classList.add("is-hidden");
+      el("historyBannerText").textContent = "只读记录 · 点「重跑副本」可新建可编辑副本";
     } else {
       hb.classList.add("is-hidden");
     }
@@ -1039,12 +1045,21 @@
     ctx.fillRect(0, 0, W, H);
 
     const jobId = state.currentJob ? state.currentJob.id : "";
-    const trace = state.traces.get(jobId) || [];
+    const serverTrace = Array.isArray(sc.trace) && sc.trace.length > 0 ? sc.trace : null;
+    const localTrace = state.traces.get(jobId) || [];
     const series = [];
-    for (const pt of trace) {
-      const val = targetType === "door" ? (pt.flows[idx] || 0) : (pt.volumes[idx] || 0);
-      series.push({ t: pt.t_s, v: val });
+    if (serverTrace && serverTrace.length >= localTrace.length) {
+      for (const pt of serverTrace) {
+        const val = targetType === "door" ? ((pt.q && pt.q[idx]) || 0) : ((pt.v && pt.v[idx]) || 0);
+        series.push({ t: pt.t_s, v: val });
+      }
+    } else {
+      for (const pt of localTrace) {
+        const val = targetType === "door" ? (pt.flows[idx] || 0) : (pt.volumes[idx] || 0);
+        series.push({ t: pt.t_s, v: val });
+      }
     }
+    const realCount = series.length;
     if (series.length === 0) {
       const curVal = targetType === "door" ? sc.doors[idx].flow_m3s : sc.containers[idx].volume_m3;
       series.push({ t: sc.elapsed_s, v: curVal });
@@ -1143,7 +1158,7 @@
     ctx.stroke();
 
     ctx.fillStyle = "#6b8594";
-    ctx.fillText(`采样 ${series.length} 帧`, padL, H - 5);
+    ctx.fillText(realCount <= 1 ? "初态基线" : `采样 ${realCount} 帧`, padL, H - 5);
     ctx.fillStyle = isAlarm ? "#b83428" : "#0b7285";
     ctx.textAlign = "right";
     ctx.fillText(`当前 ${targetType === "door" ? series[series.length - 1].v.toFixed(2) + " m³/s" : fmtVolText(series[series.length - 1].v)}`, W - padR, H - 5);

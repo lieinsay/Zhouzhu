@@ -1002,7 +1002,16 @@ th:first-child,td:first-child{
   word-break:break-all;
 }
 
+@media (max-width: 1380px){
+  .workspace{grid-template-columns:minmax(0,1fr) 336px}
+  .hud-tl .glass-bar,.hud-tr .glass-bar{padding:4px 6px;gap:4px}
+  .weather-tag{font-size:11.5px;padding:3px 7px}
+  .hud-tl .glass-bar button,.hud-tr .glass-bar button,.cam-pills button{padding:4px 7px;font-size:11.5px}
+  .time-row{gap:4px}
+  .time-row .clock{font-size:13px;padding:3px 8px}
+  .time-row button.mini{padding:4px 7px;font-size:11.5px}
+}
 @media (max-width: 1160px){
-  .workspace{grid-template-columns:minmax(0,1fr) 332px}
+  .workspace{grid-template-columns:minmax(0,1fr) 320px}
   .milestones{grid-template-columns:repeat(3,minmax(0,1fr))}
 }

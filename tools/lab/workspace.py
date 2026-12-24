@@ -211,7 +211,8 @@ class Workspace:
                 self.workers[uid] = worker
                 # 新输入成功后才收起旧副本，活动任务不会被挤掉。
                 idle = [k for k in self.workers if k not in self.stops]
-                if len(self.workers) > 3 and idle:
+                max_idle = getattr(self.module, "MAX_IDLE_WORKERS", 3)
+                if len(self.workers) > max_idle and idle:
                     self._release(min(idle, key=lambda k: self.records[k]["updated"]))
             if error:
                 r["readonly"] = True

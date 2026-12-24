@@ -802,16 +802,44 @@ std::string describe_event_cn(const GraphDef &g, const SimEvent &ev) {
 // ---------------------------------------------------------------------------
 class ContainerExperiment {
 public:
+    struct TraceSample {
+        double t_s = 0.0;
+        std::vector<double> volumes;
+        std::vector<double> flows;
+    };
+
     PresetBundle preset;
     std::unique_ptr<ContainerWorld> world;
     WorldState live;
     double init_total_m3 = 0.0;
     double init_energy_mj = 0.0;
     std::vector<WeatherOpEntry> weather_history;
+    std::vector<TraceSample> trace;
     std::optional<CompareReport> latest_compare;
 
     explicit ContainerExperiment(PresetBundle p) : preset(std::move(p)) {
         reset();
+    }
+
+    void record_trace_sample() {
+        TraceSample s;
+        s.t_s = live.t_s;
+        s.volumes = live.volumes_m3;
+        s.flows.resize(preset.graph.doors.size(), 0.0);
+        for (size_t e = 0; e < preset.graph.doors.size(); ++e) {
+            s.flows[e] = world->door_flow_rate_m3s(live, static_cast<int32_t>(e));
+        }
+        while (!trace.empty() && trace.back().t_s > s.t_s + 1e-6) {
+            trace.pop_back();
+        }
+        if (!trace.empty() && std::abs(trace.back().t_s - s.t_s) < 1e-6) {
+            trace.back() = std::move(s);
+        } else {
+            trace.push_back(std::move(s));
+            if (trace.size() > 96) {
+                trace.erase(trace.begin() + 1); // 保留 t=0 初态锚点，滚动淘汰最老中间采样
+            }
+        }
     }
 
     void reset() {
@@ -825,7 +853,9 @@ public:
         world = std::move(w);
         live = std::move(st);
         weather_history.clear();
+        trace.clear();
         latest_compare.reset();
+        record_trace_sample();
     }
 
     std::string active_weather_mode() const {
@@ -964,6 +994,7 @@ public:
         live = std::move(cand_state);
         weather_history = std::move(cand_weather_ops);
         latest_compare.reset();
+        record_trace_sample();
     }
 
     void advance_by(double dt_s, bool fine_step) {
@@ -979,12 +1010,14 @@ public:
         std::string err;
         require(world->advance_to(live, live.t_s + dt_s, opts, err), err);
         latest_compare.reset();
+        record_trace_sample();
     }
 
     void apply_live_action(const ActionDef &act) {
         std::string err;
         require(world->apply_action_now(live, act, err), err);
         latest_compare.reset();
+        record_trace_sample();
     }
 
     void set_door_sill(int32_t door_idx, double sill_m) {
@@ -1095,6 +1128,7 @@ public:
             opt_live.folded = true;
             std::string err;
             require(world->advance_to(live, target_s, opt_live, err), err);
+            record_trace_sample();
         }
 
         std::string err;
@@ -1525,6 +1559,25 @@ public:
             out << ",\"target_idx\":" << ev.subject_id;
             out << ",\"value\":"; write_json_num(out, ev.value);
             out << ",\"title\":"; write_json_str(out, describe_event_cn(g, ev)) << '}';
+        }
+        out << ']';
+
+        out << ",\"trace\":[";
+        for (size_t i = 0; i < trace.size(); ++i) {
+            if (i > 0) out << ',';
+            const auto &ts = trace[i];
+            out << "{\"t_s\":"; write_json_num(out, ts.t_s);
+            out << ",\"v\":[";
+            for (size_t k = 0; k < ts.volumes.size(); ++k) {
+                if (k > 0) out << ',';
+                write_json_num(out, ts.volumes[k]);
+            }
+            out << "],\"q\":[";
+            for (size_t k = 0; k < ts.flows.size(); ++k) {
+                if (k > 0) out << ',';
+                write_json_num(out, ts.flows[k]);
+            }
+            out << "]}";
         }
         out << ']';
 

@@ -10,6 +10,7 @@ import threading
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 STATE_EXT = ".zzcw"
+MAX_IDLE_WORKERS = 8
 TEN_YEARS_S = 10.0 * 365.0 * 86400.0
 
 FILES = {
