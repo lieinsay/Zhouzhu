@@ -19,9 +19,10 @@
 | **独立与联合调试台、实验复现、资源库、性能与 AI 操作** | [调试台规范](design/DISCUSS-LAB-FRAMEWORK-20261223.md) |
 | 定位某个子系统的 C++ 源码目录、状态归属与定向测试组 | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Windows Rider / CMake / Ninja 编译调试、LFS 拉取或依赖前缀排查 | [BUILD-RIDER.md](BUILD-RIDER.md) |
+| **纯容器液态水底盘、十年毫秒级快进压测与跨系统可折叠开发范式（首个样板）** | [DISCUSS-CONTAINER-FOLDING-TEMPLATE-20261224.md](design/DISCUSS-CONTAINER-FOLDING-TEMPLATE-20261224.md) |
 | **水体统一重构（当前主线 V2：河流水力统一、L0/L1 折叠、在途自由水、统一渲染与高倍速）** | **现行 V2 定案：[DISCUSS-UNIFIED-WATER-V2-20261220.md](design/DISCUSS-UNIFIED-WATER-V2-20261220.md)** · 愿景与 `WaterParcel` 扩展参考：[DISCUSS-UNIFIED-WATER-ARCHITECTURE-20261218.md](design/DISCUSS-UNIFIED-WATER-ARCHITECTURE-20261218.md) |
-| **折叠、按需展开、离岛追算与存读一致性** | [全局任意时刻等价原则](design/DISCUSS-GLOBAL-SIMULATION-FOLDING-20261218.md#任意时刻等价) · [液态水折叠验收与十年首次登岛](design/DISCUSS-UNIFIED-WATER-V2-20261220.md#液态水折叠验收) |
-| **液态水调试台验收、河流绕石、漂木轨迹和乱石河段变流** | [绕石水流与漂木验收](design/DISCUSS-UNIFIED-WATER-V2-20261220.md#绕石水流与漂木验收) |
+| **折叠、按需展开、离岛追算与存读一致性** | [全局任意时刻等价原则](design/DISCUSS-GLOBAL-SIMULATION-FOLDING-20261218.md#任意时刻等价) · [纯容器底盘与十年快进范式](design/DISCUSS-CONTAINER-FOLDING-TEMPLATE-20261224.md) · [液态水折叠验收](design/DISCUSS-UNIFIED-WATER-V2-20261220.md#液态水折叠验收) |
+| **远期可选扩展 · 河流绕石水流、漂木轨迹与乱石河段变流（非首版底盘门槛）** | [绕石水流与漂木验收](design/DISCUSS-UNIFIED-WATER-V2-20261220.md#绕石水流与漂木验收) |
 | **跨系统仿真、4 类端口、`FieldGuard`、固态三态与 `DebrisPile`** | [全局多尺度仿真与跨系统折叠规范](design/DISCUSS-GLOBAL-SIMULATION-FOLDING-20261218.md) |
 | **世界计算折叠观测服务（人 + AI 共用、样板岛/全星通用、纯只读快照与瓶颈归因、M1～M3 路线）** | [DISCUSS-FOLD-OBSERVABILITY-SERVICE-20261221.md](design/DISCUSS-FOLD-OBSERVABILITY-SERVICE-20261221.md) |
 | 查阶段一～六不可退化基线速查卡、统一 1:1 物理钟与二期 3B 四层地质边界 | [DISCUSS-DYNAMIC-HYDRO-TERRAIN-SANDBOX-20261213.md](design/DISCUSS-DYNAMIC-HYDRO-TERRAIN-SANDBOX-20261213.md) |
