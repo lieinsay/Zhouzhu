@@ -2,6 +2,7 @@
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -11,6 +12,34 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 EXE = ROOT / "cmake-build-debug/zhouzhu_water_lab_worker.exe"
 SOURCES = json.loads((HERE / "sources.json").read_text(encoding="utf8"))
+
+
+def refresh_samples():
+    """从本机固定样本目录登记，不请求自然生成器，也不接受清单提供的路径。"""
+    root = ROOT / "build/nature/.samples"
+    if not root.is_dir() or root.is_symlink():
+        return
+    for manifest in root.glob("*/source.json"):
+        key = manifest.parent.name
+        if key in SOURCES or not re.fullmatch(r"[a-f0-9]{32}-\d+-\d+-[a-f0-9]{12}", key):
+            continue
+        try:
+            if manifest.resolve().parent.parent != root.resolve() or manifest.stat().st_size > 32768:
+                continue
+            s = json.loads(manifest.read_text(encoding="utf8"))
+            if (s["key"] != key or s["weather"] != "ZWW2" or s["day"] != 85.3125 or
+                    not all(type(s[k]) is int and 0 <= s[k] <= 0xffffffff for k in ("seed", "island", "node")) or
+                    not all(re.fullmatch("[0-9a-f]{40}", s[k]) for k in ("config_sha1", "island_sha1")) or
+                    not isinstance(s["sha256"], dict)):
+                continue
+            s["group"] = manifest.parent.relative_to(ROOT).as_posix()
+            s["name"] = f"自然样本 {key[:8]} · {s['node']} 群 {s['island']} 号岛"
+            SOURCES[key] = s
+        except (OSError, ValueError, TypeError, KeyError):
+            continue
+
+
+refresh_samples()
 COMPARE = [("advance", .05), ("inject", 1), ("advance", .125), ("checkpoint", None), ("macro", 1)]
 METRICS = {
     "elapsed_s": ["模拟时刻", "s"], "depth_m": ["水深", "m"], "vx_m_s": ["流速 X", "m/s"],

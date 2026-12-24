@@ -11,6 +11,7 @@ export const repo = path.resolve(here, "../..");
 const program = path.join(repo, "cmake-build-debug", process.platform === "win32" ? "zhouzhu_gen.exe" : "zhouzhu_gen");
 const stages = ["准备独立目录", "行星与历法", "背景风与风带", "浮石板块与岛群", "环流与四季降水", "导出行星", "读回校验", "已保存"];
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
+const islandRules=()=>fs.readFileSync(path.join(here,"island.tsv"),"utf8").replaceAll("\r\n","\n");
 
 // 只从校验通过的旧快照提取明确记录的参数，不用新版默认值补全，也不回写清单。
 export function legacyParameters(bytes,expectedHash) {
@@ -132,6 +133,9 @@ export class Workspace {
       const config = configText(fs.readFileSync(path.join(here,"defaults.tsv"),"utf8"),job.input);
       fs.writeFileSync(path.join(folder, "config.tsv"), config);
       job.configHash = hash(config);
+      const island=islandRules();
+      fs.writeFileSync(path.join(folder,"island.tsv"),island);
+      job.islandHash=hash(island);
       if (!fs.existsSync(this.exe)) throw new Error("找不到生成器，请先构建 zhouzhu_gen_cli 再重试");
       job.binaryHash = hash(fs.readFileSync(this.exe));
       this.save(job);
@@ -164,6 +168,14 @@ export class Workspace {
     return next;
   }
 
+  islandRules(id) {
+    const job=this.jobs.get(id);
+    if(!job?.islandHash)return islandRules();
+    const source=fs.readFileSync(path.join(this.root,id,"island.tsv"),"utf8");
+    if(hash(source)!==job.islandHash)throw Error("岛群配置快照已变更");
+    return source;
+  }
+
   remove(id) {
     const job=this.jobs.get(id);
     if(!job || job.schema!==2 || job.pinned || job.status==="running") throw Error("固定版本、历史记录和在途任务受保护");
@@ -180,7 +192,8 @@ export class Workspace {
     const bytes=this.load(id);
     const {schema,seed,input,sha256,configHash,binaryHash}=this.jobs.get(id);
     const config=fs.readFileSync(path.join(this.root,id,"config.tsv"),"utf8");
-    const metadata=Buffer.from(JSON.stringify({schema,seed,input,sha256,configHash,binaryHash,config}));
+    const island=schema===2?this.islandRules(id):undefined;
+    const metadata=Buffer.from(JSON.stringify({schema,seed,input,sha256,configHash,binaryHash,config,island}));
     const header=Buffer.alloc(72);
     header.write("ZZN2");
     header.writeUInt32LE(metadata.length,4);
@@ -193,13 +206,14 @@ export class Workspace {
     const n=bundle.readUInt32LE(4);
     const meta=bundle.subarray(72,72+n),bytes=bundle.subarray(72+n);
     if(n>128*1024 || meta.length!==n || hash(meta)!==bundle.toString("ascii",8,72)) throw Error("导入清单校验失败");
-    const {schema,seed,input,sha256,configHash,binaryHash,config}=JSON.parse(meta.toString("utf8"));
+    const {schema,seed,input,sha256,configHash,binaryHash,config,island}=JSON.parse(meta.toString("utf8"));
     if(![1,2].includes(schema)||!Number.isInteger(seed)||typeof config!=="string"||typeof binaryHash!=="string"||
       !/^[a-f0-9]{64}$/.test(binaryHash)||hash(config)!==configHash||hash(bytes)!==sha256) throw Error("行星版本、配置或产物校验失败");
     const id=randomUUID().replaceAll("-","");
     const job={schema,id,seed,binaryHash,configHash,started:Date.now(),imported:true,pinned:true,
       status:"ready",rules:"planet ①–④ / atlas "+schema,stage:"已导入",log:[],ms:0};
     if(schema===2) {
+      if(island!==undefined && island!==islandRules())throw Error("岛群配置与本机生成规则不匹配");
       job.input=recipe(input);
       const canonical=configText(fs.readFileSync(path.join(here,"defaults.tsv"),"utf8"),job.input);
       if(config!==canonical) throw Error("手工输入与配置快照不同，或不是本版默认表");
@@ -209,6 +223,11 @@ export class Workspace {
     fs.mkdirSync(folder);
     fs.writeFileSync(path.join(folder,"planet.bin"),bytes);
     fs.writeFileSync(path.join(folder,"config.tsv"),config);
+    if(schema===2) {
+      const source=islandRules();
+      job.islandHash=hash(source);
+      fs.writeFileSync(path.join(folder,"island.tsv"),source);
+    }
     this.save(job);
     this.jobs.set(id,job);
     return job;

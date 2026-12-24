@@ -46,11 +46,15 @@ class Handler(BaseHTTPRequestHandler):
                 if (self.path != "/api/jobs" or self.headers.get_content_type() != "application/json"
                         or not 0 < size <= 4096 or self.headers.get("Transfer-Encoding")):
                     return self.send({"error": "只接受 JSON，最多 4096 字节"}, 400)
-                return self.send(lab.submit(json.loads(self.rfile.read(size).decode("utf8"))), 202)
+                body = json.loads(self.rfile.read(size).decode("utf8"))
+                if isinstance(body, dict) and "source" in body:
+                    water.refresh_samples()
+                return self.send(lab.submit(body), 202)
             if self.path in FILES:
                 file, mime = FILES[self.path]
                 return self.send((water.HERE / file).read_bytes(), mime=mime)
             if self.path == "/api":
+                water.refresh_samples()
                 return self.send(dict(**lab.module.SCHEMA, routes={
                     "GET /api/jobs": "实验与任务摘要", "GET /api/jobs/{id}": "操作、输入身份与结果",
                     "GET /api/jobs/{id}/map": "最近发布的空间探针",

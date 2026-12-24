@@ -49,7 +49,7 @@ function list(rows) {
       : r.error ? '失败' : (r.readonly ? '只读' : '副本') + ' · ' + tag(r);
     sub.textContent = r.id.slice(0,7) + '　' + state;
     if (r.consistent === false || r.error) sub.className = 'warn';
-    el.append(schema.sources[r.source].name,sub);
+    el.append(schema.sources[r.source]?.name ?? r.source,sub);
     return el;
   }));
 }
@@ -262,7 +262,8 @@ function drawMap() {
 async function init() {
   schema=await api('');
   for(const [id,s] of Object.entries(schema.sources)) $('source').add(new Option(s.name,id));
-  $('source').value='6070-43';
+  const requested=new URLSearchParams(location.search).get("source");
+  $('source').value=Object.hasOwn(schema.sources,requested)?requested:'6070-43';
   $('source').onchange=()=>text('sourceInfo',sourceInfo(schema.sources[$('source').value]));
   $('source').onchange();
   for (const mode of ['edit','view','compare']) $(mode).onclick=()=>submit({source:$('source').value,mode});

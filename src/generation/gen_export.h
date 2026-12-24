@@ -48,6 +48,7 @@ struct GroupFiles {
     std::string terrain_bin, world_json, sites_tsv, resources_tsv, weather_tsv, rivers_tsv, lakes_tsv;
 };
 GroupFiles group_files(const skyisle::island::Group &p_group, const GroupMeta &p_meta);
+std::string group_weather_tsv(const skyisle::island::Group &group,const GroupMeta &meta);
 std::string compact_terrain_bin(const std::string &grid);
 std::string compact_rivers_bin(const std::string &table);
 

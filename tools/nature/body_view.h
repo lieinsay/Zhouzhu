@@ -233,6 +233,19 @@ inline void view(const GenConfig &cfg,uint64_t seed,int node,int id,const std::s
     event("read");
     const auto pkg=load(cfg,seed,node,id,dir);
     const auto &b=*pkg.body;
+    if(mode=="interior") {
+        Json paths=Json::arr();
+        for(const auto &c:b.cavities) {
+            const auto append=[&](const auto &nodes) {
+                Json points=Json::arr();
+                for(const auto &p:nodes) points.push(Json::arr_of(std::vector<double>{p.x,p.y,p.z}));
+                paths.push(object({{"kind",c.kind},{"id",c.id},{"points",std::move(points)}}));
+            };
+            append(c.nodes);
+            for(const auto &branch:c.branches) append(branch);
+        }
+        return write(out,pyfmt::json_dumps(object({{"paths",std::move(paths)}}),0));
+    }
     const auto water=b.solve_water_moment(pkg.weather,day,seconds);
     if (mode=="inspect") return write(out,pyfmt::json_dumps(summary(pkg,water),0));
     if (mode=="section") return section(b,water,x,z,span,out);

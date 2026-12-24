@@ -122,6 +122,13 @@ inline void group(const GenConfig &cfg,uint64_t seed,int node,const std::string 
             ++done;
         });
     if (!done || done!=int(g.islands.size())) throw std::runtime_error("缺失岛体");
+    // 独立实验还要读同一群的日历，不能拿别的岛群的 weather.tsv 配包。
+    gen_export::GroupMeta meta;
+    meta.tilt_deg=ps->world.planet.axial_tilt_deg;
+    meta.lapse_c_per_km=cfg.planet.get("s04.climate.lapse_c_per_km");
+    meta.snow_temp_c=cfg.island.get("weather.snow_temp_c");
+    meta.fog_surface_max_m=cfg.island.get("weather.fog_surface_max_m");
+    write(out+"/weather.tsv",gen_export::group_weather_tsv(g,meta));
     audit.set("islands",std::move(islands));
     audit.set("layout",std::to_string(g.layout_fingerprint));
     audit.set("neighbors",g.territory.neighbours);

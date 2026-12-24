@@ -4,6 +4,7 @@ import {createHash,randomUUID} from "node:crypto";
 import {spawn} from "node:child_process";
 import {createInterface} from "node:readline";
 import {here,repo} from "./workspace.mjs";
+import {atomicJSON,coastlines,freeze,outline,pruneViews} from "./atlas.mjs";
 
 const read=file=>fs.readFileSync(file);
 const json=file=>JSON.parse(read(file));
@@ -81,11 +82,38 @@ export class Groups {
     this.tasks=new Map();
     this.views=new Map();
     this.controller=new AbortController();
+    this.queue=[];
+    this.running=new Set();
+    this.paused=new Set();
+    this.samples=path.join(workspace.root,".samples");
+    this.index=new Map();
+    // 只恢复用户显式排入的批次。重启后先暂停，镜头预取不跨会话追跑。
+    for(const j of workspace.jobs.values()) {
+      const file=this.planFile(j.id);
+      if(j.schema!==2 || j.status!=="ready" || !fs.existsSync(file))continue;
+      try {
+        const plan=json(file);
+        if(plan.planetHash!==j.sha256 || !Array.isArray(plan.nodes)||!plan.nodes.length)continue;
+        this.paused.add(j.id);
+        this.catalog(j.id);
+        for(const node of new Set(plan.nodes)) {
+          if(!Number.isInteger(node)||node<0||node>=j.checks.count||this.index.get(j.id).has(node))continue;
+          this.enqueue({id:j.id,node,key:j.id+"-"+node},"batch");
+        }
+      } catch(e) { console.error("预生成清单不可用",j.id,e.message); }
+    }
+  }
+  planFile(id) { return path.join(this.root,id+"-batch.json"); }
+  savePlan(id) {
+    const nodes=Array.from(this.tasks.values()).filter(t=>t.id===id && t.batch &&
+      (t.state==="queued"||t.state==="running")).map(t=>t.node);
+    fs.mkdirSync(this.root,{recursive:true});
+    atomicJSON(this.planFile(id),{nodes,planetHash:this.workspace.jobs.get(id).sha256});
   }
   close() { this.controller.abort(); }
   information(id,node) {
     const sample=id==="p1", job=this.workspace.jobs.get(id);
-    if(sample?node!==6068:job?.schema!==2 || job.status!=="ready" || node>=job.checks.count)
+    if(!Number.isSafeInteger(node)||node<0||(sample?node!==6068:job?.schema!==2 || job.status!=="ready" || node>=job.checks.count))
       throw Error("请打开有效的 v2 岛群或独立的 P1 样本");
     const key=id+"-"+node, root=path.join(this.root,key);
     return {key,root,id,node,seed:sample?42:job.seed,sample,job};
@@ -103,35 +131,172 @@ export class Groups {
     return {ready:ready&&{node:ready.node,count:ready.count,ms:ready.ms,lists:ready.lists,overview:ready.overview,
       analysis:ready.analysis,cameras:info.sample?cameras.points:null},task};
   }
-  active(id) {
-    return Array.from(this.tasks.values()).some(t=>t.state==="running"&&(!id||t.id===id));
+  proof(info) {
+    const file=path.join(info.root,"proof.json");
+    if(!fs.existsSync(file))return null;
+    const p=json(file);
+    if(p.id!==info.id||p.node!==info.node||p.planetHash!==info.job.sha256)throw Error("轮廓与行星版本不符");
+    return p;
   }
-  launch(info,rebuild) {
+  coast(info) {
+    const record=this.record(info)??this.proof(info);
+    if(!record)throw Error("岛群尚未生成");
+    return outline(info,record);
+  }
+  pinned() {
+    if(!fs.existsSync(this.samples))return [];
+    return fs.readdirSync(this.samples).filter(n=>/^[a-f0-9]{32}-\d+-\d+-[a-f0-9]{12}$/.test(n))
+      .map(n=>json(path.join(this.samples,n,"source.json")));
+  }
+  catalog(id) {
+    this.information(id,0);
+    if(!this.index.has(id)) {
+      const index=new Map();
+      if(fs.existsSync(this.root))for(const name of fs.readdirSync(this.root)) {
+        if(!name.startsWith(id+"-")||!/^\d+$/.test(name.slice(33)))continue;
+        const node=Number(name.slice(33));
+        try {
+          const info=this.information(id,node);
+          const r=this.record(info)??this.proof(info);
+          if(r)index.set(node,{node,count:r.count,state:r.run?"ready":"outline"});
+        } catch(e) { index.set(node,{node,state:"failed",error:e.message}); }
+      }
+      this.index.set(id,index);
+    }
+    const list=new Map(this.index.get(id));
+    for(const t of this.tasks.values()) if(t.id===id&&t.state!=="ready")
+      list.set(t.node,{node:t.node,state:t.state,stage:t.stage,error:t.error,priority:t.priority});
+    return {id,paused:this.paused.has(id),groups:[...list.values()]};
+  }
+  manage(id,body) {
+    const job=this.information(id,0).job;
+    if(body.action==="batch") {
+      const {start,count}=body;
+      if(!Number.isInteger(start)||!Number.isInteger(count)||start<0||count<1||start+count>job.checks.count)
+        throw Error("预生成区间超出星球范围");
+      this.catalog(id);
+      for(let node=start;node<start+count;node++) {
+        if(this.index.get(id).has(node))continue;
+        const key=id+"-"+node;
+        if(this.tasks.get(key)?.state!=="queued"&&!this.running.has(key))
+          this.enqueue({id,node,key},"batch");
+      }
+      this.paused.delete(id);
+    } else if(body.action==="pause")this.paused.add(id);
+    else if(body.action==="resume")this.paused.delete(id);
+    else if(body.action==="stop") {
+      this.queue=this.queue.filter(item=>{
+        if(item.id!==id||this.tasks.get(item.key).priority!=="batch")return true;
+        this.tasks.delete(item.key);return false;
+      });
+      for(const t of this.tasks.values())if(t.id===id)t.batch=false;
+      this.paused.delete(id);
+    } else {
+      const info=this.information(id,body.node);
+      const record=this.record(info);
+      if(body.action==="freeze")return freeze(info,record,body.island,this.samples);
+      if(body.action!=="prune")throw Error("未知操作");
+      if(job.pinned||this.activity().some(t=>t.id===id&&t.node===body.node))throw Error("固定版本或在途任务受保护");
+      return {freed:pruneViews(info,record,0)};
+    }
+    this.savePlan(id);
+    this.pump();
+    return this.catalog(id);
+  }
+  active(id) {
+    return Array.from(this.tasks.values()).some(t=>["running","queued"].includes(t.state)&&(!id||t.id===id));
+  }
+  enqueue({id,node,key},priority) {
+    const task={id,node,state:"queued",priority,batch:priority==="batch",stage:"排队中",log:[]};
+    this.tasks.set(key,task);
+    const item={id,node,key};
+    if(priority==="batch")this.queue.push(item);
+    else this.queue.unshift(item);
+  }
+  launch(info,rebuild,priority="open") {
+    if(!["open","camera","batch"].includes(priority))throw Error("未知生成优先级");
     const ready=this.record(info);
-    if((ready&&!rebuild)||this.tasks.get(info.key)?.state==="running") return this.status(info);
-    if(this.active()) throw Error("已有岛群正在构建，请稍候");
-    const task={id:info.id,node:info.node,state:"running",started:Date.now(),stage:info.sample?"校验 P1 冻结清单":"准备版本快照",log:[]};
-    this.tasks.set(info.key,task);
-    this.prepare(info,task,ready).catch(e=>{
-      task.state="failed"; task.error=`群 #${info.node} · ${e.message}`; task.ms=Date.now()-task.started;
-      console.error(task.error);
+    if(ready&&!rebuild)return this.status(info);
+    const current=this.tasks.get(info.key);
+    if(priority!=="batch")this.queue=this.queue.filter(q=>{
+      if(q.key===info.key)return false;
+      const pending=this.tasks.get(q.key);
+      if(pending.priority!=="camera")return true;
+      // 镜头转向时，撤回预取优先级，保留用户原先加入的批次。
+      if(pending.batch){pending.priority="batch";return true;}
+      this.tasks.delete(q.key);return false;
     });
+    if(this.running.has(info.key)) {
+      if(priority!=="batch" && current.priority!=="open")current.priority=priority;
+      return this.status(info);
+    }
+    if(current?.state==="queued") {
+      if(priority!=="batch") {
+        if(current.priority!=="open")current.priority=priority;
+        this.queue.unshift({id:info.id,node:info.node,key:info.key});
+      }
+    } else this.enqueue(info,priority);
+    this.pump();
     return this.status(info);
+  }
+  pump() {
+    if(this.controller.signal.aborted || this.running.size>=2)return;
+    // 串行预生成。前台保留一条可抢先使用的通道，已开工的群不半途丢弃。
+    const i=this.queue.findIndex(q=>this.tasks.get(q.key).priority!=="batch" ||
+      (!this.running.size && !this.paused.has(q.id)));
+    if(i<0)return;
+    const [item]=this.queue.splice(i,1);
+    const task=this.tasks.get(item.key);
+    const batch=task.batch;
+    this.running.add(item.key);
+    Object.assign(task,{state:"running",stage:"准备版本快照",started:Date.now()});
+    Promise.resolve().then(()=>{
+      const info=this.information(item.id,item.node);
+      return this.prepare(info,task,this.record(info));
+    }).catch(e=>{
+      task.state="failed";task.error="群 #"+item.node+" · "+e.message;task.ms=Date.now()-task.started;
+    }).finally(()=>{
+      this.running.delete(item.key);
+      if(batch && this.workspace.jobs.has(item.id)) {
+        try {this.savePlan(item.id);}catch(e){this.paused.add(item.id);console.error("写入预生成进度失败",e.message);}
+      }
+      this.pump();
+    });
   }
   async prepare(info,task,prior) {
     const {id,node,seed,root,sample,job}=info;
     const runId=randomUUID(), cwd=path.join(root,runId);
     fs.mkdirSync(cwd,{recursive:true});
+    try {
+      await this.buildRun(info,task,prior,runId,cwd);
+    } finally {
+      // 只处置本次创建的临时目录，历史目录及已经发布的群一律保留。
+      if(!task.published && fs.existsSync(cwd)) {
+        const realRoot=fs.realpathSync(root);
+        if(path.dirname(realRoot)!==fs.realpathSync(this.root)||fs.lstatSync(root).isSymbolicLink()||
+          path.dirname(fs.realpathSync(cwd))!==realRoot||fs.lstatSync(cwd).isSymbolicLink())
+          throw Error("临时目录超出当前岛群");
+        fs.rmSync(cwd,{recursive:true,maxRetries:3});
+      }
+    }
+  }
+  async buildRun(info,task,prior,runId,cwd) {
+    const {id,node,seed,root,sample,job}=info;
     let analysis=null, count=fixture.island_count, signatures;
     const dir=sample?path.join(this.p1,"watershed"):path.join(cwd,"group","watershed");
     const exe=this.workspace.exe,signal=this.controller.signal;
+    const proof=sample?null:this.proof(info);
     if(sample) {
       signatures=verifySample(this.p1);
     } else {
       fs.writeFileSync(path.join(cwd,"planet.bin"),this.workspace.load(id));
       const original=read(path.join(this.workspace.root,id,"config.tsv"));
-      const island=fs.readFileSync(path.join(here,"island.tsv"),"utf8").replaceAll("\r\n","\n");
-      fs.writeFileSync(path.join(cwd,"input.tsv"),original.toString().trimEnd()+"\n"+island);
+      const island=this.workspace.islandRules(id);
+      const config=prior ? read(path.join(root,prior.run,"input.tsv")) :
+        proof ? read(path.join(root,"input.tsv")) : Buffer.from(original.toString().trimEnd()+"\n"+island);
+      const expected=prior??proof;
+      if(expected && hash(config)!==expected.files["config.tsv"])throw Error("历史输入已变更，保留旧结果");
+      fs.writeFileSync(path.join(cwd,"input.tsv"),config);
       await run(exe,cwd,"nature-group",{config:"input.tsv",planet:"planet.bin",seed,node,out:"group"},task,signal);
       analysis=json(path.join(cwd,"group","analysis.json"));
       count=analysis.islands.length;
@@ -139,7 +304,8 @@ export class Groups {
         throw Error("岛群与行星身份或邻域不一致");
       signatures=snapshot(dir,count);
     }
-    if(prior && Object.keys(signatures.files).some(k=>signatures.files[k]!==prior.files[k]))
+    const expected=prior??proof;
+    if(expected && Object.keys(signatures.files).some(k=>signatures.files[k]!==expected.files[k]))
       throw Error("重建与本版本权威岛体、天气或供水不一致，保留先前结果");
     const source=path.relative(cwd,dir);
     await run(exe,cwd,"nature-view",{config:path.join(source,"config.tsv"),source,seed,node,
@@ -147,11 +313,25 @@ export class Groups {
     const ms=Date.now()-task.started;
     const record={id,seed,node,run:runId,count,analysis,ms,planetHash:job?.sha256,...signatures,
       renderer:digest(exe),overview:digest(path.join(cwd,"overview.ng")),log:task.log};
-    if(prior && prior.overview!==record.overview) throw Error("群级投影与原记录不同，保留先前结果");
+    if(expected && expected.overview!==record.overview) throw Error("群级投影与原记录不同，保留先前结果");
     if(!sample) this.workspace.load(id);
-    const temp=path.join(root,runId+".tmp");
-    fs.writeFileSync(temp,JSON.stringify(record,null,2));
-    fs.renameSync(temp,path.join(root,"ready.json"));
+    const compact=!sample && task.priority==="batch" && !prior;
+    if(!sample) {
+      const shape=coastlines(read(path.join(cwd,"overview.ng")),record);
+      atomicJSON(path.join(root,"outline.json"),shape);
+      record.outlineHash=hash(JSON.stringify(shape));
+      record.calendar=digest(path.join(cwd,"group","weather.tsv"));
+      if(expected?.calendar && record.calendar!==expected.calendar)throw Error("重建日历与原始群不一致");
+      if(compact) {
+        fs.copyFileSync(path.join(cwd,"input.tsv"),path.join(root,"input.tsv"));
+        atomicJSON(path.join(root,"proof.json"),{...record,run:null,analysis:undefined});
+      }
+    }
+    if(!compact) {
+      atomicJSON(path.join(root,"ready.json"),record);
+      task.published=true;
+    }
+    this.index.get(id)?.set(node,{node,count,state:compact?"outline":"ready"});
     task.state="ready"; task.ms=ms;
   }
   async view(info,body) {
@@ -166,13 +346,13 @@ export class Groups {
       return file;
     }
     const island=safeId(body.island);
-    if(island>=record.count || !["whole","window","section","point"].includes(mode)) throw Error("请求的岛或视图无效");
+    if(island>=record.count || !["whole","window","section","point","interior"].includes(mode)) throw Error("请求的岛或视图无效");
     const dir=sample?path.join(this.p1,"watershed"):path.join(cwd,"group","watershed");
     for(const name of ["config.tsv","weather.bin","island-"+island+".zib","island-"+island+".hydro"])
       if(digest(path.join(dir,name))!==record.files[name]) throw Error("权威输入已改变 "+name);
     const source=path.relative(cwd,dir);
     const args={source,config:path.join(source,"config.tsv"),seed,node,island,mode};
-    if(mode!=="whole") {
+    if(!["whole","interior"].includes(mode)) {
       for(const k of ["x","z","span"]) {
         if(!Number.isFinite(body[k]) || Math.abs(body[k])>500000) throw Error("视图坐标或跨度无效");
         args[k]=body[k];
