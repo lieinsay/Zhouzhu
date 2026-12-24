@@ -44,4 +44,13 @@ void test_natural_planet() {
         conflict = std::string(e.what()).find("#2") != std::string::npos && std::string(e.what()).find("#1") != std::string::npos;
     }
     check(conflict, "冲突同时指出两条约束");
+    for (double latitude : {0., -90., 90.}) {
+        c.vec["s03.regions"] = {2, latitude, -180, 1, 1, 1, latitude, latitude == 0 ? 180. : 53., 1, 1};
+        bool immediate = false;
+        try { pl::stage3(c,42,w.planet,w.winds); }
+        catch (const std::invalid_argument &e) {
+            immediate = std::string(e.what()).find("#1") != std::string::npos && std::string(e.what()).find("#2") != std::string::npos;
+        }
+        check(immediate, "经线接缝及两极的同心约束在抽样前报冲突");
+    }
 }

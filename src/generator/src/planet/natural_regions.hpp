@@ -35,13 +35,19 @@ public:
                     (code == Activity ? f >= 0.1 && f <= 4 : f == 1)))
                 throw std::invalid_argument(label(j / 5) + " 的类型、中心、半径或倍率无效");
             if (code == Exclude && r == 180) throw std::invalid_argument(label(j / 5) + " 覆盖全球，与岛群总数冲突");
-            caps.push_back({Kind(int(code)), lat, lon, deg2rad(r), f, std::cos(deg2rad(r)), latlon_to_xyz(lat, lon)});
+            // 两极经度任意，±180° 是同一经线。先规范中心，不能用放宽圈边界的容差代替。
+            const double meridian = std::abs(lat) == 90 ? 0 : (lon == 180 ? -180 : lon);
+            caps.push_back({Kind(int(code)), lat, meridian, deg2rad(r), f, std::cos(deg2rad(r)), latlon_to_xyz(lat, meridian)});
         }
         for (size_t i = 0; i < caps.size(); ++i) {
             if (caps[i].kind != Require) continue;
-            for (size_t j = 0; j < caps.size(); ++j)
-                if (caps[j].kind == Exclude && angdist(caps[i].center, caps[j].center) + caps[i].radius <= caps[j].radius)
+            for (size_t j = 0; j < caps.size(); ++j) {
+                if (caps[j].kind != Exclude) continue;
+                const bool same = caps[i].lat == caps[j].lat && caps[i].lon == caps[j].lon;
+                const double separation = same ? 0. : angdist(caps[i].center, caps[j].center);
+                if (separation + caps[i].radius <= caps[j].radius)
                     throw std::invalid_argument(label(i) + " 要求至少一群，完全落入无岛" + label(j));
+            }
         }
     }
 

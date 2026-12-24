@@ -17,8 +17,10 @@ function number(v,min,max,name) {
   return v;
 }
 export function distance(a,b) {
+  if(Math.abs(a.lat)===90 || Math.abs(b.lat)===90) return Math.abs(a.lat-b.lat);
   const d=Math.PI/180;
-  const h=Math.sin((b.lat-a.lat)*d/2)**2+Math.cos(a.lat*d)*Math.cos(b.lat*d)*Math.sin((b.lon-a.lon)*d/2)**2;
+  const delta=(b.lon-a.lon)%360;
+  const h=Math.sin((b.lat-a.lat)*d/2)**2+Math.cos(a.lat*d)*Math.cos(b.lat*d)*Math.sin(delta*d/2)**2;
   return 2*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))))/d;
 }
 

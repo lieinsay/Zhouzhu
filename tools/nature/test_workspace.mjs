@@ -6,6 +6,7 @@ import path from "node:path";
 import {setTimeout as wait} from "node:timers/promises";
 import {Workspace,here,repo} from "./workspace.mjs";
 import {readPlanet} from "./planet.mjs";
+import {conflicts} from "./recipe.mjs";
 
 const output=path.join(repo,"build");
 fs.mkdirSync(output,{recursive:true});
@@ -45,6 +46,13 @@ for(const [change,expected] of changes) {
 }
 const bad=await generate({seed:42,regions:[{...circle,kind:"require",radius:3},{...circle,kind:"exclude"}]},"failed");
 assert.match(bad.error,/#1.*#2/);
+for(const lat of [0,90,-90]) {
+  const regions=[{lat,lon:-180,radius:1,kind:"require"},{lat,lon:lat?53:180,radius:1,kind:"exclude"}];
+  assert.match(conflicts({regions})[0],/#1.*#2/);
+  assert.match((await generate({seed:42,regions},"failed")).error,/#1.*#2/);
+  regions[0].radius=1.000001;
+  assert.deepEqual(conflicts({regions}),[]);
+}
 assert.throws(()=>ws.load(bad.id));
 assert.throws(()=>ws.start({seed:42,tilt:81}));
 assert.throws(()=>ws.start({seed:42,ships:5}));
