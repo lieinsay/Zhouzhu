@@ -11,6 +11,7 @@ import subprocess
 import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -269,14 +270,15 @@ def make_handler(lab: WorldDataLab):
             if not self.check_local_origin():
                 return
             try:
-                if self.path in STATIC_FILES:
-                    fname, mime = STATIC_FILES[self.path]
+                route = urlsplit(self.path).path
+                if route in STATIC_FILES:
+                    fname, mime = STATIC_FILES[route]
                     return self.send_payload((HERE / fname).read_bytes(), 200, mime)
-                if self.path == "/api":
+                if route == "/api":
                     return self.send_payload(SCHEMA)
-                if self.path == "/api/worlds":
+                if route == "/api/worlds":
                     return self.send_payload(lab.list_worlds())
-                m = re.fullmatch(r"/api/worlds/([a-z0-9][a-z0-9_-]{0,63})", self.path)
+                m = re.fullmatch(r"/api/worlds/([a-z0-9][a-z0-9_-]{0,63})", route)
                 if m:
                     status, data = lab.inspect_world(m[1])
                     return self.send_payload(data, status)
@@ -290,11 +292,12 @@ def make_handler(lab: WorldDataLab):
             if not self.check_local_origin():
                 return
             try:
+                route = urlsplit(self.path).path
                 body = self.read_json_body()
-                if self.path == "/api/worlds":
+                if route == "/api/worlds":
                     status, data = lab.create_world(body)
                     return self.send_payload(data, status)
-                m = re.fullmatch(r"/api/worlds/([a-z0-9][a-z0-9_-]{0,63})/(op|advance|fork)", self.path)
+                m = re.fullmatch(r"/api/worlds/([a-z0-9][a-z0-9_-]{0,63})/(op|advance|fork)", route)
                 if m:
                     slug, action = m[1], m[2]
                     if action == "op":
@@ -304,19 +307,19 @@ def make_handler(lab: WorldDataLab):
                     else:
                         status, data = lab.fork_world(slug, body)
                     return self.send_payload(data, status)
-                if self.path == "/api/checks/equivalence":
+                if route == "/api/checks/equivalence":
                     status, data = lab.check_equivalence()
                     return self.send_payload(data, status)
-                if self.path == "/api/checks/faults":
+                if route == "/api/checks/faults":
                     status, data = lab.check_faults()
                     return self.send_payload(data, status)
-                if self.path == "/api/checks/module-persistence":
+                if route == "/api/checks/module-persistence":
                     status, data = lab.check_module_persistence()
                     return self.send_payload(data, status)
-                if self.path == "/api/checks/seed42":
+                if route == "/api/checks/seed42":
                     status, data = lab.check_seed42()
                     return self.send_payload(data, status)
-                if self.path == "/api/checks/migrate-demo":
+                if route == "/api/checks/migrate-demo":
                     status, data = lab.check_migrate_demo()
                     return self.send_payload(data, status)
                 return self.send_payload({"ok": False, "error": "未知路径"}, 404)
@@ -344,13 +347,29 @@ def http_call(port: int, method: str, path: str, body: dict | None = None) -> tu
             return err.code, {"ok": False, "error": raw}
 
 
-def serve(port: int, store: str):
+DEFAULT_PORT = 4207
+
+
+def serve(port: int, store: str, auto_port: bool = False):
     if not STORE_RE.fullmatch(store):
         raise ValueError("store 目录名只允许小写字母、数字、下划线和连字符")
     if not CLI_EXE.is_file():
         raise RuntimeError(f"请先构建 zhouzhu_world_data_cli：{CLI_EXE}")
     lab = WorldDataLab(ROOT / "build" / store)
-    with ThreadingHTTPServer(("127.0.0.1", port), make_handler(lab)) as server:
+    server = None
+    candidates = range(port, port + 32) if auto_port else (port,)
+    last_err = None
+    for p in candidates:
+        try:
+            server = ThreadingHTTPServer(("127.0.0.1", p), make_handler(lab))
+            break
+        except OSError as exc:
+            last_err = exc
+    if server is None:
+        if auto_port:
+            raise RuntimeError(f"端口 {port}~{port + 31} 均被占用，请使用 --port 指定空闲端口：{last_err}")
+        raise RuntimeError(f"端口 {port} 已被其他进程占用，请改用 --port <其他空闲端口>（例如 --port 4208）")
+    with server:
         print(f"http://127.0.0.1:{server.server_port}/  build/{store}", flush=True)
         try:
             server.serve_forever()
@@ -360,7 +379,7 @@ def serve(port: int, store: str):
 
 def main():
     parser = argparse.ArgumentParser(description="州渚世界数据管理独立服务与本机控制台")
-    parser.add_argument("--port", type=int, default=4197)
+    parser.add_argument("--port", type=int, default=None, help=f"监听/连接端口（默认 {DEFAULT_PORT}；启动服务未指定时自动避让占用端口）")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_serve = sub.add_parser("serve", help="启动本机 HTTP 控制台")
@@ -392,9 +411,12 @@ def main():
     sub.add_parser("check-seed42", help="只读检验 seed42 正式包基线")
 
     args = parser.parse_args()
+    auto_port = args.port is None
+    port = DEFAULT_PORT if args.port is None else args.port
     if args.cmd == "serve":
-        serve(args.port, args.store)
+        serve(port, args.store, auto_port=auto_port)
         return 0
+    args.port = port
     if args.cmd == "schema":
         status, data = http_call(args.port, "GET", "/api")
     elif args.cmd == "list":

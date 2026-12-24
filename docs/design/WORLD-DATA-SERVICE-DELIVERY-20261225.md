@@ -18,11 +18,11 @@ set VSLANG=1033
 "C:\Program Files\CMake\bin\cmake.exe" --build cmake-build-debug --target zhouzhu_world_data zhouzhu_world_data_cli zhouzhu_world_data_service_tests zhouzhu_world_data_tests --parallel 8
 ```
 
-启动本机独立 HTTP 中文控制台（Python 3.11+ 标准库，默认绑定 `127.0.0.1:4197`，工作区位于 `build/world-data-lab/`）：
+启动本机独立 HTTP 中文控制台（Python 3.11+ 标准库，默认绑定 `127.0.0.1:4207`，未指定 `--port` 且被占时自动顺移到下一个空闲端口；工作区位于 `build/world-data-lab/`）：
 
 ```powershell
 python tools/world_data_lab/world_data_lab.py serve
-# 浏览器打开 http://127.0.0.1:4197/
+# 浏览器打开 http://127.0.0.1:4207/（以启动输出的地址为准）
 ```
 
 同协议命令行调用示例（可另开终端执行）：

@@ -210,5 +210,22 @@
     showCheck("旧存档只读副本迁移演示", `<p class="${r.source_untouched ? "ok-text" : "err-text"}">原档 SHA-256 校验：${r.source_untouched ? "100% 未变" : "异常"}</p><pre class="mono">${esc(JSON.stringify(r, null, 2))}</pre>`);
   }));
 
-  refreshWorlds().catch((e) => setStatus(e.message, true));
+  async function boot() {
+    await refreshWorlds();
+    const params = new URLSearchParams(window.location.search);
+    const worldSlug = params.get("world");
+    if (worldSlug) {
+      await selectWorld(worldSlug);
+    }
+    const check = params.get("check");
+    if (check === "eq") {
+      $("#btn-eq").click();
+    } else if (check === "faults") {
+      $("#btn-faults").click();
+    } else if (check === "modpersist") {
+      $("#btn-modpersist").click();
+    }
+  }
+
+  boot().catch((e) => setStatus(e.message, true));
 })();

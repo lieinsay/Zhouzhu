@@ -513,13 +513,7 @@ int cmd_check_module_persistence(const std::map<std::string, std::string> &flags
     return report.all_passed ? 0 : 1;
 }
 
-} // namespace
-
-int main(int argc, char **argv) {
-#ifdef _WIN32
-    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
-    SetConsoleOutputCP(CP_UTF8);
-#endif
+int run_cli_utf8(int argc, char **argv) {
     if (argc < 2) {
         emit_error("用法: zhouzhu_world_data_cli <create|inspect|history|op|advance|fork|inspect-planet|verify-source|migrate-legacy|check-equivalence|check-faults|check-module-persistence> [选项]", 2);
         return 2;
@@ -548,3 +542,38 @@ int main(int argc, char **argv) {
     emit_error("未知子命令: " + cmd, 2);
     return 2;
 }
+
+#ifdef _WIN32
+std::string wide_to_utf8(const wchar_t *p_wstr) {
+    if (!p_wstr || !*p_wstr) return {};
+    const int need = WideCharToMultiByte(CP_UTF8, 0, p_wstr, -1, nullptr, 0, nullptr, nullptr);
+    if (need <= 1) return {};
+    std::string out(static_cast<size_t>(need - 1), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, p_wstr, -1, out.data(), need, nullptr, nullptr);
+    return out;
+}
+#endif
+
+} // namespace
+
+#ifdef _WIN32
+int wmain(int argc, wchar_t **wargv) {
+    SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+    SetConsoleOutputCP(CP_UTF8);
+    std::vector<std::string> utf8_args;
+    utf8_args.reserve(static_cast<size_t>(argc));
+    for (int i = 0; i < argc; ++i) {
+        utf8_args.push_back(wide_to_utf8(wargv[i]));
+    }
+    std::vector<char *> argv;
+    argv.reserve(static_cast<size_t>(argc));
+    for (auto &s : utf8_args) {
+        argv.push_back(s.data());
+    }
+    return run_cli_utf8(argc, argv.data());
+}
+#else
+int main(int argc, char **argv) {
+    return run_cli_utf8(argc, argv);
+}
+#endif
