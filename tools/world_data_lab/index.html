@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>州渚 · 世界数据管理独立服务</title>
+  <link rel="stylesheet" href="/lab.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>州渚 · 世界数据管理服务</h1>
+      <p class="subtitle">纯 C++17 核心 (`zhouzhu_world_data`) · 本机独立运行 · 零 Godot / 液态水依赖</p>
+    </div>
+    <div id="status-banner" class="badge">就绪</div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="card">
+        <h2>新建世界实例</h2>
+        <form id="create-form">
+          <label>目录标识 <input id="c-slug" required placeholder="demo-world" pattern="[a-z0-9][a-z0-9_-]{0,63}"></label>
+          <label>显示名称 <input id="c-name" required placeholder="测试世界甲"></label>
+          <label>种子 <input id="c-seed" type="number" value="42" required></label>
+          <button type="submit">创建世界</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="row-between">
+          <h2>世界列表</h2>
+          <button id="btn-refresh" type="button" class="secondary">刷新</button>
+        </div>
+        <ul id="world-list" class="world-list"></ul>
+      </section>
+
+      <section class="card">
+        <h2>标准验收检查</h2>
+        <div class="btn-stack">
+          <button id="btn-eq" type="button">三路径等价对拍（甲→乙→丙）</button>
+          <button id="btn-faults" type="button">6 环节故障注入与断电恢复</button>
+          <button id="btn-seed42" type="button">只读校验 seed42 正式包</button>
+          <button id="btn-migrate" type="button">旧存档只读副本迁移演示</button>
+        </div>
+      </section>
+    </aside>
+
+    <section class="content">
+      <div id="check-panel" class="card hidden">
+        <div class="row-between">
+          <h2 id="check-title">验收结果</h2>
+          <button id="btn-close-check" type="button" class="secondary">收起</button>
+        </div>
+        <div id="check-body"></div>
+      </div>
+
+      <div id="empty-state" class="card">
+        <h2>请选择或创建一个世界</h2>
+        <p>左侧可新建独立世界实例，或直接运行「三路径等价对拍」「6 环节故障注入」「seed42 只读校验」「旧档无损迁移演示」。</p>
+      </div>
+
+      <div id="detail-panel" class="hidden">
+        <section class="card">
+          <div class="row-between">
+            <h2 id="d-name">世界详情</h2>
+            <span id="d-rev" class="badge">rev-0</span>
+          </div>
+          <div class="kv-grid" id="d-identity"></div>
+        </section>
+
+        <section class="card">
+          <h2>快捷原子事务与时间推进</h2>
+          <div class="controls-grid">
+            <button type="button" data-quick="init-transfer">初始化甲乙丙转运示范</button>
+            <button type="button" data-quick="ship-10">第三年甲→乙发运 10 份粟</button>
+            <button type="button" data-quick="mine-chest">原子挖矿 5 份入木箱</button>
+            <button type="button" data-quick="visit-b">标记首访乙岛场景</button>
+            <button type="button" data-adv="1">推进 +1 天</button>
+            <button type="button" data-adv="365">推进 +1 年</button>
+            <button type="button" data-adv="2555">推进 +7 年</button>
+            <button type="button" id="btn-fork">派生实验副本</button>
+          </div>
+        </section>
+
+        <section class="card grid-two">
+          <div>
+            <h3>岛屿库存</h3>
+            <table id="t-stocks"><thead><tr><th>岛屿</th><th>物品</th><th>数量</th></tr></thead><tbody></tbody></table>
+          </div>
+          <div>
+            <h3>在途货物</h3>
+            <table id="t-transits"><thead><tr><th>ID</th><th>航段</th><th>物品/数量</th><th>抵港(天)</th></tr></thead><tbody></tbody></table>
+          </div>
+        </section>
+
+        <section class="card grid-two">
+          <div>
+            <h3>实体与持有关系</h3>
+            <table id="t-entities"><thead><tr><th>ID</th><th>类型</th><th>位置</th><th>持有/库存</th></tr></thead><tbody></tbody></table>
+          </div>
+          <div>
+            <h3>内容寻址分区</h3>
+            <table id="t-partitions"><thead><tr><th>分区</th><th>Blob SHA-256</th></tr></thead><tbody></tbody></table>
+          </div>
+        </section>
+
+        <section class="card">
+          <h3>提交历史（不可变版本链）</h3>
+          <table id="t-commits"><thead><tr><th>版本</th><th>时间(天)</th><th>说明</th><th>逻辑摘要</th></tr></thead><tbody></tbody></table>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
