@@ -14,6 +14,7 @@ add_library(zhouzhu_water_bed STATIC
 target_link_libraries(zhouzhu_water_bed PUBLIC zhouzhu_island_data)
 
 add_library(zhouzhu_liquid_water STATIC
+    ${PROJECT_SOURCE_DIR}/src/liquid_water/opening.cpp
     ${terrain}/waterfall_mesh.cpp
     ${terrain}/dynamic_water_runtime.cpp
     ${terrain}/dynamic_water_mesh.cpp
@@ -45,3 +46,12 @@ foreach(target IN ITEMS zhouzhu_water_bed zhouzhu_liquid_water)
         target_compile_options(${target} PRIVATE /utf-8 /fp:precise)
     endif()
 endforeach()
+
+add_executable(zhouzhu_water_check "${PROJECT_SOURCE_DIR}/tools/water_check.cpp")
+target_link_libraries(zhouzhu_water_check PRIVATE zhouzhu_liquid_water)
+set_target_properties(zhouzhu_water_check PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF
+    RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+if(MSVC)
+    target_compile_options(zhouzhu_water_check PRIVATE /utf-8 /fp:precise)
+    target_link_options(zhouzhu_water_check PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
+endif()
