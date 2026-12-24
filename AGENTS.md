@@ -17,4 +17,5 @@
 ## 数据、场景与生成器边界
 
 - **合理性优先**：生成器负责数据成因与初始状态，游戏负责还原与运行时演变；不倒推参数、不补造河宽/水量/地貌，缺失数据明确记录。聚落遵循「地形 > 合理 > 风格」，人力搬运限几十米，FeatureMap 按实际功能与验证记录。
+- **折叠与展开**遵循[任意时刻等价原则](docs/design/DISCUSS-GLOBAL-SIMULATION-FOLDING-20261218.md#任意时刻等价)。相同初态、规则和输入下，状态、事件过程、对外影响与续算都须与持续展开一致。水系统开发见[液态水折叠验收](docs/design/DISCUSS-UNIFIED-WATER-V2-20261220.md#液态水折叠验收)。
 - **涉及 `extern/skyisle-gen` 时**：先读子模块 `AGENTS.md` / `CLAUDE.md`、`docs/DESIGN-NOTES.md`、`docs/DATA-GUIDE.md` 并核对实际分支与提交；子模块旧文档不覆盖主仓撤回与契约边界（见 [docs/PROJECT-CONTEXT.md](docs/PROJECT-CONTEXT.md) 与 [docs/SEED42-RIVERS.md](docs/SEED42-RIVERS.md)）。
