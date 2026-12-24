@@ -5,6 +5,7 @@ sys.dont_write_bytecode = True
 import argparse
 import json
 import re
+import socket
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen
@@ -79,6 +80,15 @@ class Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = handle_request
 
 
+class ExclusiveHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def serve(port, store, mode="container"):
     if not re.fullmatch("p3-dev-[a-z0-9-]{1,64}", store):
         raise ValueError("目录名限 p3-dev- 后接小写字母、数字和连字符")
@@ -87,7 +97,11 @@ def serve(port, store, mode="container"):
     if not exe.is_file():
         target = "zhouzhu_water_lab_worker" if mode == "legacy" else "zhouzhu_container_water_lab_worker"
         raise ValueError(f"请先构建 {target}")
-    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+    try:
+        server = ExclusiveHTTPServer(("127.0.0.1", port), Handler)
+    except OSError as exc:
+        raise ValueError(f"端口 {port} 已被占用（可能有旧调试台未关闭），请先关闭旧服务或改用 --port {port + 1} 启动（{exc}）") from exc
+    with server:
         server.lab = Workspace(mod, mod.ROOT / "build" / store)
         print(f"http://127.0.0.1:{server.server_port}/  build/{store}  [{mode}]", flush=True)
         try:
