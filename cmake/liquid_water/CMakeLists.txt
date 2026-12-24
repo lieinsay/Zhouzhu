@@ -58,3 +58,26 @@ foreach(target IN ITEMS zhouzhu_water_check zhouzhu_water_lab_worker)
         target_link_options(${target} PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
     endif()
 endforeach()
+
+# 纯容器液态水核心库（零 Godot 依赖、零旧 2D SWE 强耦合）
+add_library(zhouzhu_container_water STATIC
+    ${PROJECT_SOURCE_DIR}/src/liquid_water/container/types.cpp
+    ${PROJECT_SOURCE_DIR}/src/liquid_water/container/linear_algebra.cpp
+    ${PROJECT_SOURCE_DIR}/src/liquid_water/container/waterfall_queue.cpp
+    ${PROJECT_SOURCE_DIR}/src/liquid_water/container/state_codec.cpp
+    ${PROJECT_SOURCE_DIR}/src/liquid_water/container/solver.cpp)
+target_include_directories(zhouzhu_container_water PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_compile_features(zhouzhu_container_water PUBLIC cxx_std_17)
+set_target_properties(zhouzhu_container_water PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(zhouzhu_container_water PRIVATE /utf-8 /fp:precise /W3)
+endif()
+
+add_executable(zhouzhu_container_water_tests "${PROJECT_SOURCE_DIR}/tests/container_water_tests.cpp")
+target_link_libraries(zhouzhu_container_water_tests PRIVATE zhouzhu_container_water)
+set_target_properties(zhouzhu_container_water_tests PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF
+    RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+if(MSVC)
+    target_compile_options(zhouzhu_container_water_tests PRIVATE /utf-8 /fp:precise /W3)
+    target_link_options(zhouzhu_container_water_tests PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
+endif()

@@ -1,0 +1,1573 @@
+#include "liquid_water/container/solver.h"
+
+#include "liquid_water/container/state_codec.h"
+#include "liquid_water/container/waterfall_queue.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <limits>
+#include <numeric>
+#include <thread>
+#include <unordered_map>
+
+namespace zhouzhu::liquid_water::container {
+namespace {
+
+struct RegimeKey {
+    uint64_t h1 = 0;
+    uint64_t h2 = 0;
+    int dim = 0;
+
+    bool operator==(const RegimeKey &o) const {
+        return h1 == o.h1 && h2 == o.h2 && dim == o.dim;
+    }
+};
+
+struct RegimeKeyHash {
+    size_t operator()(const RegimeKey &k) const {
+        return static_cast<size_t>(k.h1 ^ (k.h2 * 0x9e3779b97f4a7c15ULL));
+    }
+};
+
+struct UnionFind {
+    std::vector<int32_t> parent;
+    std::vector<int32_t> rank;
+
+    explicit UnionFind(int32_t n) : parent(static_cast<size_t>(n)), rank(static_cast<size_t>(n), 0) {
+        std::iota(parent.begin(), parent.end(), 0);
+    }
+
+    int32_t find(int32_t x) {
+        while (parent[static_cast<size_t>(x)] != x) {
+            parent[static_cast<size_t>(x)] = parent[static_cast<size_t>(parent[static_cast<size_t>(x)])];
+            x = parent[static_cast<size_t>(x)];
+        }
+        return x;
+    }
+
+    void unite(int32_t a, int32_t b) {
+        a = find(a);
+        b = find(b);
+        if (a == b) return;
+        if (rank[static_cast<size_t>(a)] < rank[static_cast<size_t>(b)]) std::swap(a, b);
+        parent[static_cast<size_t>(b)] = a;
+        if (rank[static_cast<size_t>(a)] == rank[static_cast<size_t>(b)]) ++rank[static_cast<size_t>(a)];
+    }
+};
+
+double rain_rate_for_zone(const WeatherSegment &w, int32_t zone) {
+    if (w.rain_rates_ms.empty()) return 0.0;
+    if (zone >= 0 && static_cast<size_t>(zone) < w.rain_rates_ms.size()) {
+        return w.rain_rates_ms[static_cast<size_t>(zone)];
+    }
+    return 0.0;
+}
+
+struct LocalThreshold {
+    int32_t local_c = -1;
+    int32_t global_c = -1;
+    int32_t sub_id = -1;
+    int32_t flat_idx = -1;
+    double volume_m3 = 0.0;
+    bool trigger_on_rising = true;
+    bool trigger_on_falling = true;
+    std::string label;
+};
+
+struct TaggedEvent {
+    int32_t comp_id = 0;
+    uint32_t seq = 0;
+    SimEvent ev;
+};
+
+struct ComponentDef {
+    int32_t comp_id = 0;
+    std::vector<int32_t> global_containers;
+    std::vector<int32_t> global_doors;
+    std::vector<int32_t> global_pumps;
+
+    std::vector<ContainerDef> containers;
+    std::vector<DoorDef> doors;       // a, b, seep_target 已映射至局部下标
+    std::vector<PumpLoopDef> pumps;   // drive_door, pump_src, pump_dst 已映射至局部下标
+    std::vector<int32_t> wf_door_slot; // 局部瀑布门 -> 0..num_wf-1（非瀑布延迟门为 -1）
+    int32_t num_wf_doors = 0;
+
+    std::vector<LocalThreshold> thresholds;
+    std::vector<std::vector<int32_t>> container_thresholds; // local_c -> indices in thresholds
+};
+
+struct ComponentState {
+    double t_s = 0.0;
+    std::vector<double> V;
+    std::vector<double> evap_factor;
+    std::vector<DoorState> doors;
+    std::vector<uint8_t> threshold_active;
+    std::vector<std::vector<WaterfallSlice>> wf_queues;
+    std::vector<double> wf_inflight;
+
+    double rain_in = 0.0;
+    double evap_out = 0.0;
+    double deep_seep_out = 0.0;
+    double cliff_in = 0.0;
+    double wf_landed = 0.0;
+    double direct_export = 0.0;
+
+    std::vector<TaggedEvent> events;
+};
+
+struct LinearRegime {
+    int N = 0;
+    int M = 0;
+    int acc_rain = 0;
+    int acc_evap = 0;
+    int acc_dseep = 0;
+    int acc_export = 0;
+    int acc_wf_base = 0;
+    int num_wf = 0;
+    int total_dim = 0;
+    bool is_metzler = true;
+
+    std::vector<int32_t> active_ids;
+    std::vector<int32_t> id_to_pos;
+    DenseMatrix A;
+    SparseMatrix As;
+    std::vector<double> b;
+    std::vector<double> v_lo;
+    std::vector<double> v_hi;
+    RegimeKey key;
+};
+
+struct ComponentWorkspace {
+    std::vector<double> x0;
+    std::vector<double> d0;
+    std::vector<double> d0_pos;
+    std::vector<double> d0_neg;
+    std::vector<double> delta;
+    std::vector<double> dv_hint;
+    std::vector<double> p1, p2, p3, n1, n2, n3, v1, v2, v3, v4;
+
+    // 复用 build_regime 与 commit_delta 内部临时缓冲区，主循环零堆分配
+    std::vector<int32_t> k_idx;
+    std::vector<LinearProp> props;
+    std::vector<double> H;
+    std::vector<int> dmode;
+    std::vector<uint8_t> clamped_zero;
+    std::vector<double> wf_x1, wf_d1, wf_d2, wf_d3;
+    std::vector<double> wf_x0_local, wf_d0_local, wf_head_delta;
+    LinearRegime reg;
+
+    void ensure(size_t dim, size_t n_local) {
+        if (d0.size() < dim) {
+            x0.resize(dim);
+            d0.resize(dim);
+            d0_pos.resize(dim);
+            d0_neg.resize(dim);
+            delta.resize(dim);
+            p1.resize(dim); p2.resize(dim); p3.resize(dim);
+            n1.resize(dim); n2.resize(dim); n3.resize(dim);
+            v1.resize(dim); v2.resize(dim); v3.resize(dim); v4.resize(dim);
+            wf_x1.resize(dim); wf_d1.resize(dim); wf_d2.resize(dim); wf_d3.resize(dim);
+            wf_x0_local.resize(dim); wf_d0_local.resize(dim); wf_head_delta.resize(dim);
+        }
+        if (dv_hint.size() < n_local) {
+            dv_hint.resize(n_local);
+            k_idx.resize(n_local);
+            props.resize(n_local);
+            H.resize(n_local);
+            clamped_zero.resize(n_local);
+        }
+    }
+};
+
+struct ComponentCache {
+    std::unordered_map<RegimeKey, DyadicExp, RegimeKeyHash> exp_cache;
+    std::unordered_map<RegimeKey, std::pair<double, DenseMatrix>, RegimeKeyHash> fixed_cache;
+    double cached_dyadic_max_dt = -1.0;
+    int cached_dyadic_levels = -1;
+
+    void clear() {
+        exp_cache.clear();
+        fixed_cache.clear();
+        cached_dyadic_max_dt = -1.0;
+        cached_dyadic_levels = -1;
+    }
+};
+
+class ComponentRunner {
+public:
+    const ComponentDef &def;
+    const std::vector<WeatherSegment> &weather;
+    ComponentState &st;
+    ComponentCache &cache;
+    SolverStats &stats;
+    const AdvanceOptions &opts;
+    size_t weather_cursor = 0;
+    uint32_t event_seq = 0;
+    ComponentWorkspace ws;
+
+    ComponentRunner(const ComponentDef &d, const std::vector<WeatherSegment> &w,
+            ComponentState &s, ComponentCache &c, SolverStats &st_out, const AdvanceOptions &o)
+        : def(d), weather(w), st(s), cache(c), stats(st_out), opts(o) {
+        if (cache.cached_dyadic_max_dt != opts.dyadic_max_dt_s ||
+                cache.cached_dyadic_levels != opts.dyadic_levels) {
+            cache.clear();
+            cache.cached_dyadic_max_dt = opts.dyadic_max_dt_s;
+            cache.cached_dyadic_levels = opts.dyadic_levels;
+        }
+    }
+
+    void push_event(EventKind kind, int32_t subject_id, int32_t sub_id, double value, std::string detail) {
+        st.events.push_back({def.comp_id, event_seq++, {st.t_s, kind, subject_id, sub_id, value, std::move(detail)}});
+    }
+
+    double local_head(int32_t local_c) const {
+        return volume_to_head(def.containers[static_cast<size_t>(local_c)], st.V[static_cast<size_t>(local_c)]);
+    }
+
+    // 查找 t 时刻天气与下一个硬边界时刻
+    std::pair<const WeatherSegment *, double> query_weather(double t_s, double limit_s) {
+        const size_t n = weather.size();
+        while (weather_cursor + 1 < n && weather[weather_cursor].t1_s <= t_s + 1e-9) {
+            ++weather_cursor;
+        }
+        while (weather_cursor > 0 && weather[weather_cursor].t0_s > t_s + 1e-9) {
+            --weather_cursor;
+        }
+        const WeatherSegment &w = weather[weather_cursor];
+        if (t_s < w.t0_s - 1e-9) {
+            // 位于天气首段之前或两段空白内：无雨无蒸发，直到 w.t0_s
+            return {nullptr, std::min(limit_s, w.t0_s)};
+        }
+        if (t_s >= w.t1_s - 1e-9) {
+            // 超过末段天气：保持末段天气直到 limit_s
+            return {&w, limit_s};
+        }
+        return {&w, std::min(limit_s, w.t1_s)};
+    }
+
+    bool any_dam_eroding() const {
+        for (size_t e = 0; e < def.doors.size(); ++e) {
+            const auto &dd = def.doors[e];
+            if (!dd.is_dam) continue;
+            const auto &ds = st.doors[e];
+            if (ds.breached || ds.erode_rate <= 0.0) continue;
+            if (local_head(dd.a) > ds.sill_m + 1e-9 && ds.sill_m > dd.base_sill_m + 1e-9) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void check_instant_dam_triggers() {
+        for (size_t e = 0; e < def.doors.size(); ++e) {
+            const auto &dd = def.doors[e];
+            auto &ds = st.doors[e];
+            if (!dd.is_dam || ds.breached) continue;
+            const double ha = local_head(dd.a);
+            if (ha >= ds.pressure_limit_head_m - 1e-7) {
+                ds.sill_m = dd.base_sill_m;
+                ds.conductance = dd.max_conductance;
+                ds.breached = true;
+                ds.eroding = false;
+                push_event(EventKind::DamPressureBreach, def.global_doors[e], -1, ha, dd.name);
+            } else if (ds.erode_rate > 0.0 && ha > ds.sill_m + 1e-7 && !ds.eroding) {
+                ds.eroding = true;
+                push_event(EventKind::DamOvertopStart, def.global_doors[e], -1, ha, dd.name);
+            }
+        }
+    }
+
+    // 严格根据几何阈值与瞬时方向（无 +1e-4 经验偏移）更新阈值事件
+    void check_thresholds_with_direction(const double *d0_by_local, bool have_dir) {
+        for (size_t i = 0; i < def.thresholds.size(); ++i) {
+            const auto &th = def.thresholds[i];
+            uint8_t &act = st.threshold_active[i];
+            const double v = st.V[static_cast<size_t>(th.local_c)];
+            const double vt = th.volume_m3;
+            const double dir = have_dir ? d0_by_local[static_cast<size_t>(th.local_c)] : 0.0;
+            const double band = 1e-6 * std::max(1.0, vt);
+
+            if (!act && th.trigger_on_rising) {
+                const bool strictly_above = (vt == 0.0) ? (v > 1e-9) : (v > vt + 1e-9);
+                const bool crossing_up = have_dir && (vt == 0.0 ? (v <= 1e-9 && dir > 1e-12) : (std::abs(v - vt) <= band && dir > 1e-12));
+                if (strictly_above || crossing_up) {
+                    act = 1;
+                    push_event(EventKind::ThresholdUp, th.global_c, th.sub_id, v, th.label);
+                }
+            } else if (act && th.trigger_on_falling) {
+                const bool strictly_below = (vt == 0.0) ? (v <= 1e-11) : (v < vt - 1e-9);
+                const bool crossing_down = have_dir && (vt > 0.0 && std::abs(v - vt) <= band && dir < -1e-12);
+                if (strictly_below || crossing_down) {
+                    act = 0;
+                    push_event(EventKind::ThresholdDown, th.global_c, th.sub_id, v, th.label);
+                }
+            }
+        }
+    }
+
+    void build_regime(const WeatherSegment *w, bool allow_dormant, const double *dv_hint, LinearRegime &reg) {
+        const int N = static_cast<int>(def.containers.size());
+        const int E = static_cast<int>(def.doors.size());
+        const int P = static_cast<int>(def.pumps.size());
+        const double evap_rate = w ? w->evap_rate_ms : 0.0;
+
+        ws.ensure(0, static_cast<size_t>(N));
+        if (ws.dmode.size() < static_cast<size_t>(E)) ws.dmode.resize(static_cast<size_t>(E));
+        auto &k_idx = ws.k_idx;
+        auto &props = ws.props;
+        auto &H = ws.H;
+        auto &dmode = ws.dmode;
+        auto &clamped_zero = ws.clamped_zero;
+        std::fill(k_idx.begin(), k_idx.begin() + N, 0);
+        std::fill(dmode.begin(), dmode.begin() + E, 0);
+
+        for (int i = 0; i < N; ++i) {
+            const double hint = dv_hint ? dv_hint[i] : 0.0;
+            k_idx[static_cast<size_t>(i)] = find_knot_interval(def.containers[static_cast<size_t>(i)], st.V[static_cast<size_t>(i)], hint);
+            props[static_cast<size_t>(i)] = eval_linear_prop(def.containers[static_cast<size_t>(i)], k_idx[static_cast<size_t>(i)]);
+            H[static_cast<size_t>(i)] = props[static_cast<size_t>(i)].h0 + props[static_cast<size_t>(i)].dh_dv * st.V[static_cast<size_t>(i)];
+        }
+
+        // 门模式：0=关，1=自由 a->b，2=自由 b->a，3=双向淹没顶托
+        for (int e = 0; e < E; ++e) {
+            const auto &dd = def.doors[static_cast<size_t>(e)];
+            const auto &ds = st.doors[static_cast<size_t>(e)];
+            if (ds.conductance <= 0.0) continue;
+            const double ha = H[static_cast<size_t>(dd.a)];
+            const double hb = (dd.b >= 0) ? H[static_cast<size_t>(dd.b)] : -std::numeric_limits<double>::infinity();
+            constexpr double eps = 1e-11;
+            const double ha_h = dv_hint ? dv_hint[dd.a] : 0.0;
+            const double hb_h = (dd.b >= 0 && dv_hint) ? dv_hint[dd.b] : 0.0;
+            const bool a_ab = (ha > ds.sill_m + eps) || (std::abs(ha - ds.sill_m) <= eps && ha_h > 0.0);
+            const bool b_ab = (dd.b >= 0 && dd.two_way) &&
+                    ((hb > ds.sill_m + eps) || (std::abs(hb - ds.sill_m) <= eps && hb_h > 0.0));
+            if (a_ab && b_ab) dmode[static_cast<size_t>(e)] = 3;
+            else if (a_ab) dmode[static_cast<size_t>(e)] = 1;
+            else if (b_ab) dmode[static_cast<size_t>(e)] = 2;
+        }
+
+        // 零水量干容器固定点判定：收敛到无变化（支持任意长串联干水渠）
+        for (int i = 0; i < N; ++i) {
+            clamped_zero[static_cast<size_t>(i)] = (st.V[static_cast<size_t>(i)] <= 1e-12) ? 1 : 0;
+        }
+        bool changed = true;
+        for (int iter = 0; iter < N + 1 && changed; ++iter) {
+            changed = false;
+            for (int i = 0; i < N; ++i) {
+                if (st.V[static_cast<size_t>(i)] > 1e-12) continue;
+                const auto &cd = def.containers[static_cast<size_t>(i)];
+                double inflow = (w ? rain_rate_for_zone(*w, cd.rain_zone) : 0.0) * cd.rain_area_m2;
+                for (int e = 0; e < E; ++e) {
+                    const int mode = dmode[static_cast<size_t>(e)];
+                    if (mode == 0) continue;
+                    const auto &dd = def.doors[static_cast<size_t>(e)];
+                    const auto &ds = st.doors[static_cast<size_t>(e)];
+                    if (dd.b == i && (mode == 1 || mode == 3) && !clamped_zero[static_cast<size_t>(dd.a)]) {
+                        const double q = (mode == 1) ? ds.conductance * (H[static_cast<size_t>(dd.a)] - ds.sill_m)
+                                                     : ds.conductance * (H[static_cast<size_t>(dd.a)] - H[static_cast<size_t>(dd.b)]);
+                        if (q > 0.0) inflow += q;
+                    }
+                    if (dd.a == i && (mode == 2 || mode == 3) && dd.b >= 0 && !clamped_zero[static_cast<size_t>(dd.b)]) {
+                        const double q = (mode == 2) ? ds.conductance * (H[static_cast<size_t>(dd.b)] - ds.sill_m)
+                                                     : ds.conductance * (H[static_cast<size_t>(dd.b)] - H[static_cast<size_t>(dd.a)]);
+                        if (q > 0.0) inflow += q;
+                    }
+                }
+                for (int j = 0; j < N; ++j) {
+                    const auto &src = def.containers[static_cast<size_t>(j)];
+                    if (src.seep_target == i && !clamped_zero[static_cast<size_t>(j)] && st.V[static_cast<size_t>(j)] > 1e-12) {
+                        const auto &pj = props[static_cast<size_t>(j)];
+                        inflow += src.seep_rate_ms * (pj.s0 + pj.ds_dv * st.V[static_cast<size_t>(j)]);
+                    }
+                }
+                for (int p = 0; p < P; ++p) {
+                    const auto &pl = def.pumps[static_cast<size_t>(p)];
+                    if (pl.pump_dst != i) continue;
+                    const int e = pl.drive_door;
+                    if (dmode[static_cast<size_t>(e)] != 1) continue;
+                    const auto &dd = def.doors[static_cast<size_t>(e)];
+                    if (!clamped_zero[static_cast<size_t>(dd.a)]) {
+                        const double q = st.doors[static_cast<size_t>(e)].conductance * pl.lift_ratio *
+                                (H[static_cast<size_t>(dd.a)] - st.doors[static_cast<size_t>(e)].sill_m);
+                        if (q > 0.0) inflow += q;
+                    }
+                }
+                const uint8_t should_clamp = (inflow <= 1e-15) ? 1 : 0;
+                if (clamped_zero[static_cast<size_t>(i)] != should_clamp) {
+                    clamped_zero[static_cast<size_t>(i)] = should_clamp;
+                    changed = true;
+                }
+            }
+        }
+
+        reg.N = N;
+        reg.active_ids.clear();
+        if (reg.id_to_pos.size() < static_cast<size_t>(N)) reg.id_to_pos.resize(static_cast<size_t>(N));
+        std::fill(reg.id_to_pos.begin(), reg.id_to_pos.begin() + N, -1);
+        for (int i = 0; i < N; ++i) {
+            if (!(allow_dormant && clamped_zero[static_cast<size_t>(i)])) {
+                reg.id_to_pos[static_cast<size_t>(i)] = static_cast<int32_t>(reg.active_ids.size());
+                reg.active_ids.push_back(i);
+            }
+        }
+        reg.M = static_cast<int>(reg.active_ids.size());
+        reg.acc_rain = reg.M + 0;
+        reg.acc_evap = reg.M + 1;
+        reg.acc_dseep = reg.M + 2;
+        reg.acc_export = reg.M + 3;
+        reg.acc_wf_base = reg.M + 4;
+        reg.num_wf = def.num_wf_doors;
+        reg.total_dim = reg.M + 4 + reg.num_wf;
+        reg.A.reset(reg.total_dim);
+        reg.b.assign(static_cast<size_t>(reg.total_dim), 0.0);
+        reg.v_lo.assign(static_cast<size_t>(reg.M), -1e30);
+        reg.v_hi.assign(static_cast<size_t>(reg.M), 1e30);
+
+        for (int pos = 0; pos < reg.M; ++pos) {
+            const int i = reg.active_ids[static_cast<size_t>(pos)];
+            const auto &cd = def.containers[static_cast<size_t>(i)];
+            const auto &p = props[static_cast<size_t>(i)];
+            if (clamped_zero[static_cast<size_t>(i)]) {
+                reg.v_lo[static_cast<size_t>(pos)] = -1e-12;
+                reg.v_hi[static_cast<size_t>(pos)] = 1e-12;
+                continue;
+            }
+            const double r_in = (w ? rain_rate_for_zone(*w, cd.rain_zone) : 0.0) * cd.rain_area_m2;
+            reg.b[static_cast<size_t>(pos)] += r_in;
+            reg.b[static_cast<size_t>(reg.acc_rain)] += r_in;
+
+            const double ef = evap_rate * st.evap_factor[static_cast<size_t>(i)];
+            if (ef > 0.0) {
+                reg.A(pos, pos) -= ef * p.da_dv;
+                reg.b[static_cast<size_t>(pos)] -= ef * p.a0;
+                reg.A(reg.acc_evap, pos) += ef * p.da_dv;
+                reg.b[static_cast<size_t>(reg.acc_evap)] += ef * p.a0;
+            }
+
+            if (cd.seep_rate_ms > 0.0) {
+                const double sr = cd.seep_rate_ms;
+                reg.A(pos, pos) -= sr * p.ds_dv;
+                reg.b[static_cast<size_t>(pos)] -= sr * p.s0;
+                if (cd.seep_target >= 0) {
+                    const int tpos = reg.id_to_pos[static_cast<size_t>(cd.seep_target)];
+                    if (tpos >= 0) {
+                        reg.A(tpos, pos) += sr * p.ds_dv;
+                        reg.b[static_cast<size_t>(tpos)] += sr * p.s0;
+                    }
+                } else {
+                    reg.A(reg.acc_dseep, pos) += sr * p.ds_dv;
+                    reg.b[static_cast<size_t>(reg.acc_dseep)] += sr * p.s0;
+                }
+            }
+
+            reg.v_lo[static_cast<size_t>(pos)] = p.v_lo;
+            reg.v_hi[static_cast<size_t>(pos)] = p.v_hi;
+
+            // 将本容器精确几何阈值纳入 [v_lo, v_hi] 约束边界（不加经验偏移）
+            const double cur_v = st.V[static_cast<size_t>(i)];
+            for (int32_t tidx : def.container_thresholds[static_cast<size_t>(i)]) {
+                const double vt = def.thresholds[static_cast<size_t>(tidx)].volume_m3;
+                if (cur_v < vt - 1e-12) {
+                    reg.v_hi[static_cast<size_t>(pos)] = std::min(reg.v_hi[static_cast<size_t>(pos)], vt);
+                } else if (cur_v > vt + 1e-12) {
+                    reg.v_lo[static_cast<size_t>(pos)] = std::max(reg.v_lo[static_cast<size_t>(pos)], vt);
+                }
+            }
+        }
+
+        // 填入接触门流项与门槛边界
+        for (int e = 0; e < E; ++e) {
+            const auto &dd = def.doors[static_cast<size_t>(e)];
+            const auto &ds = st.doors[static_cast<size_t>(e)];
+            if (ds.conductance <= 0.0) continue;
+
+            const int pa = reg.id_to_pos[static_cast<size_t>(dd.a)];
+            const int pb = (dd.b >= 0) ? reg.id_to_pos[static_cast<size_t>(dd.b)] : -1;
+            const int mode = dmode[static_cast<size_t>(e)];
+
+            if (pa >= 0 && !clamped_zero[static_cast<size_t>(dd.a)]) {
+                const double vsill_a = head_to_volume(def.containers[static_cast<size_t>(dd.a)], ds.sill_m);
+                const double va = st.V[static_cast<size_t>(dd.a)];
+                if (mode == 1 || mode == 3) reg.v_lo[static_cast<size_t>(pa)] = std::max(reg.v_lo[static_cast<size_t>(pa)], vsill_a);
+                else reg.v_hi[static_cast<size_t>(pa)] = std::min(reg.v_hi[static_cast<size_t>(pa)], vsill_a);
+
+                if (dd.is_dam && !ds.breached) {
+                    const double vpress = head_to_volume(def.containers[static_cast<size_t>(dd.a)], ds.pressure_limit_head_m);
+                    if (va < vpress) reg.v_hi[static_cast<size_t>(pa)] = std::min(reg.v_hi[static_cast<size_t>(pa)], vpress);
+                    if (ds.erode_rate > 0.0 && va < vsill_a) {
+                        reg.v_hi[static_cast<size_t>(pa)] = std::min(reg.v_hi[static_cast<size_t>(pa)], vsill_a);
+                    }
+                }
+            }
+            if (pb >= 0 && dd.two_way && !clamped_zero[static_cast<size_t>(dd.b)]) {
+                const double vsill_b = head_to_volume(def.containers[static_cast<size_t>(dd.b)], ds.sill_m);
+                if (mode == 2 || mode == 3) reg.v_lo[static_cast<size_t>(pb)] = std::max(reg.v_lo[static_cast<size_t>(pb)], vsill_b);
+                else reg.v_hi[static_cast<size_t>(pb)] = std::min(reg.v_hi[static_cast<size_t>(pb)], vsill_b);
+            }
+
+            if (mode == 0) continue;
+            const double K = ds.conductance;
+            if (mode == 1) {
+                if (pa < 0 || clamped_zero[static_cast<size_t>(dd.a)]) continue;
+                const auto &pa_p = props[static_cast<size_t>(dd.a)];
+                const double c_const = K * (pa_p.h0 - ds.sill_m);
+                const double c_va = K * pa_p.dh_dv;
+                reg.A(pa, pa) -= c_va;
+                reg.b[static_cast<size_t>(pa)] -= c_const;
+                const int wf_slot = def.wf_door_slot[static_cast<size_t>(e)];
+                if (wf_slot >= 0) {
+                    const int acc_wf = reg.acc_wf_base + wf_slot;
+                    reg.A(acc_wf, pa) += c_va;
+                    reg.b[static_cast<size_t>(acc_wf)] += c_const;
+                } else if (pb >= 0) {
+                    reg.A(pb, pa) += c_va;
+                    reg.b[static_cast<size_t>(pb)] += c_const;
+                } else {
+                    reg.A(reg.acc_export, pa) += c_va;
+                    reg.b[static_cast<size_t>(reg.acc_export)] += c_const;
+                }
+            } else if (mode == 2) {
+                if (pb < 0 || clamped_zero[static_cast<size_t>(dd.b)]) continue;
+                const auto &pb_p = props[static_cast<size_t>(dd.b)];
+                const double c_const = K * (pb_p.h0 - ds.sill_m);
+                const double c_vb = K * pb_p.dh_dv;
+                reg.A(pb, pb) -= c_vb;
+                reg.b[static_cast<size_t>(pb)] -= c_const;
+                if (pa >= 0) {
+                    reg.A(pa, pb) += c_vb;
+                    reg.b[static_cast<size_t>(pa)] += c_const;
+                }
+            } else if (mode == 3) {
+                if (pa < 0 || pb < 0 || clamped_zero[static_cast<size_t>(dd.a)] || clamped_zero[static_cast<size_t>(dd.b)]) continue;
+                const auto &pa_p = props[static_cast<size_t>(dd.a)];
+                const auto &pb_p = props[static_cast<size_t>(dd.b)];
+                const double c_const = K * (pa_p.h0 - pb_p.h0);
+                const double c_va = K * pa_p.dh_dv;
+                const double c_vb = K * pb_p.dh_dv;
+                reg.A(pa, pa) -= c_va;
+                reg.A(pa, pb) += c_vb;
+                reg.b[static_cast<size_t>(pa)] -= c_const;
+                reg.A(pb, pa) += c_va;
+                reg.A(pb, pb) -= c_vb;
+                reg.b[static_cast<size_t>(pb)] += c_const;
+            }
+        }
+
+        // 填入耦合水泵回抽项（若 pump_src == drive_door.b 且 lift_ratio < 1，整体仍保持 Metzler！）
+        uint64_t pump_mask = 0;
+        for (int p = 0; p < P; ++p) {
+            const auto &pl = def.pumps[static_cast<size_t>(p)];
+            const int e = pl.drive_door;
+            if (dmode[static_cast<size_t>(e)] != 1) continue;
+            const auto &dd = def.doors[static_cast<size_t>(e)];
+            const auto &ds = st.doors[static_cast<size_t>(e)];
+            const int pa = reg.id_to_pos[static_cast<size_t>(dd.a)];
+            const int psrc = reg.id_to_pos[static_cast<size_t>(pl.pump_src)];
+            const int pdst = reg.id_to_pos[static_cast<size_t>(pl.pump_dst)];
+            if (pa < 0 || psrc < 0 || pdst < 0 || clamped_zero[static_cast<size_t>(dd.a)]) continue;
+            const bool src_fed_by_drive = (pl.pump_src == dd.b);
+            if (!src_fed_by_drive && clamped_zero[static_cast<size_t>(pl.pump_src)]) continue;
+            pump_mask ^= (1ULL << (p % 63)) + static_cast<uint64_t>(p) * 1315423911ULL;
+            const auto &pa_p = props[static_cast<size_t>(dd.a)];
+            const double kp = ds.conductance * pl.lift_ratio;
+            const double c_const = kp * (pa_p.h0 - ds.sill_m);
+            const double c_va = kp * pa_p.dh_dv;
+            reg.A(pdst, pa) += c_va;
+            reg.b[static_cast<size_t>(pdst)] += c_const;
+            reg.A(psrc, pa) -= c_va;
+            reg.b[static_cast<size_t>(psrc)] -= c_const;
+        }
+
+        reg.is_metzler = is_metzler_submatrix(reg.A, reg.M);
+        reg.As.from_dense(reg.A);
+
+        // 双 64 位结构哈希（依赖 active_ids、折点、clamped、门模式、导水率、蒸发与泵激活集）
+        uint64_t h1 = 1469598103934665603ULL;
+        uint64_t h2 = 0x123456789abcdef0ULL;
+        auto mix = [&](uint64_t x) {
+            h1 ^= x;
+            h1 *= 1099511628211ULL;
+            h2 ^= (x + 0x9e3779b97f4a7c15ULL);
+            h2 = (h2 << 13) | (h2 >> 51);
+        };
+        mix(static_cast<uint64_t>(reg.total_dim));
+        mix(pump_mask);
+        uint64_t ev_bits = 0;
+        std::memcpy(&ev_bits, &evap_rate, sizeof(ev_bits));
+        mix(ev_bits);
+        for (int pos = 0; pos < reg.M; ++pos) {
+            const int i = reg.active_ids[static_cast<size_t>(pos)];
+            mix((static_cast<uint64_t>(i) << 16) ^ (static_cast<uint64_t>(k_idx[static_cast<size_t>(i)]) << 1) ^
+                    uint64_t(clamped_zero[static_cast<size_t>(i)]));
+            uint64_t ef_bits = 0;
+            std::memcpy(&ef_bits, &st.evap_factor[static_cast<size_t>(i)], sizeof(ef_bits));
+            mix(ef_bits);
+        }
+        for (int e = 0; e < E; ++e) {
+            mix((static_cast<uint64_t>(e) << 4) | static_cast<uint64_t>(dmode[static_cast<size_t>(e)]));
+            uint64_t kb = 0;
+            std::memcpy(&kb, &st.doors[static_cast<size_t>(e)].conductance, sizeof(kb));
+            mix(kb);
+        }
+        reg.key = {h1, h2, reg.total_dim};
+    }
+
+    void commit_delta(const LinearRegime &reg, const double *delta, double dt) {
+        const double t0 = st.t_s;
+        const double t1 = t0 + dt;
+        double evap_fix = 0.0;
+        for (int pos = 0; pos < reg.M; ++pos) {
+            const int i = reg.active_ids[static_cast<size_t>(pos)];
+            st.V[static_cast<size_t>(i)] += delta[pos];
+            if (st.V[static_cast<size_t>(i)] < 0.0) {
+                evap_fix += st.V[static_cast<size_t>(i)];
+                st.V[static_cast<size_t>(i)] = 0.0;
+            }
+        }
+        st.rain_in += delta[reg.acc_rain];
+        st.evap_out += delta[reg.acc_evap] + evap_fix;
+        st.deep_seep_out += delta[reg.acc_dseep];
+        st.direct_export += delta[reg.acc_export];
+        st.t_s = t1;
+
+        // 逐道瀑布延迟门独立结算尾段与滑窗落地（零串账、关闸保留在途水）
+        if (reg.num_wf > 0) {
+            ws.ensure(static_cast<size_t>(reg.total_dim), static_cast<size_t>(reg.N));
+            double norm_a = -1.0;
+            bool taylor_ready = false;
+            auto ensure_taylor = [&]() {
+                if (taylor_ready) return;
+                taylor_ready = true;
+                norm_a = reg.As.infinity_norm();
+                std::fill(ws.wf_x1.begin(), ws.wf_x1.begin() + reg.total_dim, 0.0);
+                for (int pos = 0; pos < reg.M; ++pos) {
+                    ws.wf_x1[static_cast<size_t>(pos)] = st.V[static_cast<size_t>(reg.active_ids[static_cast<size_t>(pos)])];
+                }
+                reg.As.mul_vec(ws.wf_x1.data(), ws.wf_d1.data());
+                for (int i = 0; i < reg.total_dim; ++i) {
+                    ws.wf_d1[static_cast<size_t>(i)] += reg.b[static_cast<size_t>(i)];
+                }
+                reg.As.mul_vec(ws.wf_d1.data(), ws.wf_d2.data());
+                reg.As.mul_vec(ws.wf_d2.data(), ws.wf_d3.data());
+            };
+
+            for (size_t e = 0; e < def.doors.size(); ++e) {
+                const int wf_slot = def.wf_door_slot[e];
+                if (wf_slot < 0) continue;
+                const double tau = def.doors[e].waterfall_delay_s;
+                const int acc_wf = reg.acc_wf_base + wf_slot;
+                const double wf_vol = std::max(0.0, delta[acc_wf]);
+                st.cliff_in += wf_vol;
+
+                double landed = 0.0;
+                if (dt > tau + 1e-9 && wf_vol > 0.0) {
+                    ensure_taylor();
+                    double tail_vol = 0.0;
+                    if (norm_a * tau <= 0.5) {
+                        // 8 阶稀疏 Taylor 积分尾段 [t1 - tau, t1]：
+                        // int_{t1-tau}^{t1} q(t) dt = sum_{k=1}^{8} (-1)^{k-1} * (tau^k / k!) * d^{(k)}(t1)
+                        // 当 norm_a * tau <= 0.5 时截断误差 < 0.5^9 / 9! ≈ 5.4e-9，且零矩阵指数开销
+                        double term_coeff = tau;
+                        tail_vol = term_coeff * ws.wf_d1[static_cast<size_t>(acc_wf)];
+                        term_coeff *= -tau / 2.0;
+                        tail_vol += term_coeff * ws.wf_d2[static_cast<size_t>(acc_wf)];
+                        term_coeff *= -tau / 3.0;
+                        tail_vol += term_coeff * ws.wf_d3[static_cast<size_t>(acc_wf)];
+                        if (norm_a * tau > 0.02) {
+                            // 复制 d3 至临时缓冲，避免破坏 ws.wf_d3 影响后续瀑布门
+                            std::copy(ws.wf_d3.begin(), ws.wf_d3.begin() + reg.total_dim, ws.wf_head_delta.begin());
+                            double *cur = ws.wf_head_delta.data();
+                            double *nxt = ws.wf_x0_local.data();
+                            for (int k = 4; k <= 8; ++k) {
+                                reg.As.mul_vec(cur, nxt);
+                                term_coeff *= -tau / static_cast<double>(k);
+                                const double add = term_coeff * nxt[acc_wf];
+                                tail_vol += add;
+                                if (std::abs(add) <= 1e-16 * std::max(1.0, std::abs(tail_vol))) break;
+                                std::swap(cur, nxt);
+                            }
+                        }
+                    } else {
+                        // 极端刚性时直接用精确积分拆分前段与尾段
+                        auto [e_head, f_head] = exact_exp_EF(reg.A, dt - tau);
+                        std::fill(ws.wf_x0_local.begin(), ws.wf_x0_local.begin() + reg.total_dim, 0.0);
+                        for (int pos = 0; pos < reg.M; ++pos) {
+                            ws.wf_x0_local[static_cast<size_t>(pos)] =
+                                    st.V[static_cast<size_t>(reg.active_ids[static_cast<size_t>(pos)])] - delta[pos];
+                        }
+                        reg.As.mul_vec(ws.wf_x0_local.data(), ws.wf_d0_local.data());
+                        for (int i = 0; i < reg.total_dim; ++i) {
+                            ws.wf_d0_local[static_cast<size_t>(i)] += reg.b[static_cast<size_t>(i)];
+                        }
+                        mat_vec(f_head, ws.wf_d0_local.data(), ws.wf_head_delta.data());
+                        tail_vol = wf_vol - std::clamp(ws.wf_head_delta[static_cast<size_t>(acc_wf)], 0.0, wf_vol);
+                    }
+                    tail_vol = std::clamp(tail_vol, 0.0, wf_vol);
+                    const double head_vol = wf_vol - tail_vol;
+                    landed += advance_waterfall_queue(st.wf_queues[e], st.wf_inflight[e], t0, t1 - tau, tau, head_vol);
+                    landed += advance_waterfall_queue(st.wf_queues[e], st.wf_inflight[e], t1 - tau, t1, tau, tail_vol);
+                } else {
+                    landed += advance_waterfall_queue(st.wf_queues[e], st.wf_inflight[e], t0, t1, tau, wf_vol);
+                }
+                st.wf_landed += landed;
+            }
+        }
+        check_thresholds_with_direction(nullptr, false);
+        ++stats.linear_steps;
+    }
+
+    void step_dam_breach(double dt, const WeatherSegment *w) {
+        build_regime(w, false, nullptr, ws.reg);
+        LinearRegime &reg = ws.reg;
+        ws.ensure(static_cast<size_t>(reg.total_dim), static_cast<size_t>(reg.N));
+        std::fill(ws.x0.begin(), ws.x0.begin() + reg.total_dim, 0.0);
+        for (int pos = 0; pos < reg.M; ++pos) ws.x0[static_cast<size_t>(pos)] = st.V[static_cast<size_t>(reg.active_ids[static_cast<size_t>(pos)])];
+        reg.As.mul_vec(ws.x0.data(), ws.d0.data());
+        for (int i = 0; i < reg.total_dim; ++i) ws.d0[static_cast<size_t>(i)] += reg.b[static_cast<size_t>(i)];
+
+        auto [e_mat, f_mat] = exact_exp_EF(reg.A, dt);
+        mat_vec(f_mat, ws.d0.data(), ws.delta.data());
+        commit_delta(reg, ws.delta.data(), dt);
+
+        for (size_t e = 0; e < def.doors.size(); ++e) {
+            const auto &dd = def.doors[e];
+            auto &ds = st.doors[e];
+            if (!dd.is_dam || ds.breached || ds.erode_rate <= 0.0) continue;
+            const double ha = local_head(dd.a);
+            if (ha > ds.sill_m) {
+                const double over = ha - ds.sill_m;
+                ds.sill_m -= ds.erode_rate * over * dt;
+                const double total_drop = ds.init_sill_m - dd.base_sill_m;
+                const double worn = ds.init_sill_m - ds.sill_m;
+                const double wear_frac = (total_drop > 0.0) ? (worn / total_drop) : 1.0;
+                ds.conductance = ds.init_conductance + (dd.max_conductance - ds.init_conductance) * std::clamp(wear_frac, 0.0, 1.0);
+                if (wear_frac >= dd.collapse_wear_frac || ds.sill_m <= dd.base_sill_m) {
+                    ds.sill_m = dd.base_sill_m;
+                    ds.conductance = dd.max_conductance;
+                    ds.breached = true;
+                    ds.eroding = false;
+                    push_event(EventKind::DamCollapsed, def.global_doors[e], -1, ds.sill_m, dd.name);
+                }
+            } else if (ds.eroding) {
+                ds.eroding = false;
+                push_event(EventKind::DamOvertopStopped, def.global_doors[e], -1, ds.sill_m, dd.name);
+            }
+        }
+        check_instant_dam_triggers();
+        ++stats.breach_steps;
+    }
+
+    bool advance_to(double t_target_s, std::string &r_error) {
+        const double max_dyadic_dt = opts.dyadic_max_dt_s;
+        const int dyadic_levels = opts.dyadic_levels;
+        uint64_t guard = 0;
+
+        while (st.t_s < t_target_s - 1e-7) {
+            if (++guard > 50000000ULL) {
+                r_error = "纯容器求解步数超过安全上限，疑似陷入零步长震荡";
+                return false;
+            }
+            check_instant_dam_triggers();
+            auto [w, hard_limit] = query_weather(st.t_s, t_target_s);
+            if (hard_limit <= st.t_s + 1e-9) {
+                hard_limit = t_target_s;
+            }
+
+            if (any_dam_eroding()) {
+                const double dt = std::min(opts.breach_dt_s, hard_limit - st.t_s);
+                if (dt > 1e-9) step_dam_breach(dt, w);
+                continue;
+            }
+
+            // O(1) 纯休眠快径：全分量零水、零雨、零在途水且无激活阈值待降
+            if (opts.folded) {
+                bool idle = true;
+                for (size_t i = 0; i < def.containers.size(); ++i) {
+                    if (st.V[i] > 1e-12) { idle = false; break; }
+                    if (w && def.containers[i].rain_area_m2 > 0.0 &&
+                            rain_rate_for_zone(*w, def.containers[i].rain_zone) > 0.0) {
+                        idle = false;
+                        break;
+                    }
+                }
+                if (idle) {
+                    for (double wf : st.wf_inflight) {
+                        if (wf > 0.0) { idle = false; break; }
+                    }
+                }
+                if (idle) {
+                    for (uint8_t act : st.threshold_active) {
+                        if (act) { idle = false; break; }
+                    }
+                }
+                if (idle) {
+                    stats.dormant_skipped_slots += static_cast<uint64_t>(def.containers.size());
+                    st.t_s = hard_limit;
+                    ++stats.linear_steps;
+                    continue;
+                }
+            }
+
+            build_regime(w, opts.folded, nullptr, ws.reg);
+            LinearRegime &reg = ws.reg;
+            if (opts.folded) {
+                stats.dormant_skipped_slots += static_cast<uint64_t>(reg.N - reg.M);
+            }
+
+            ws.ensure(static_cast<size_t>(reg.total_dim), static_cast<size_t>(reg.N));
+            std::fill(ws.x0.begin(), ws.x0.begin() + reg.total_dim, 0.0);
+            for (int pos = 0; pos < reg.M; ++pos) {
+                ws.x0[static_cast<size_t>(pos)] = st.V[static_cast<size_t>(reg.active_ids[static_cast<size_t>(pos)])];
+            }
+            reg.As.mul_vec(ws.x0.data(), ws.d0.data());
+            for (int i = 0; i < reg.total_dim; ++i) ws.d0[static_cast<size_t>(i)] += reg.b[static_cast<size_t>(i)];
+
+            // 检测恰好位于折点/门槛且正跨出区间，带单侧方向重建
+            bool need_hint = false;
+            std::fill(ws.dv_hint.begin(), ws.dv_hint.begin() + reg.N, 0.0);
+            for (int pos = 0; pos < reg.M; ++pos) {
+                const int id = reg.active_ids[static_cast<size_t>(pos)];
+                ws.dv_hint[static_cast<size_t>(id)] = ws.d0[static_cast<size_t>(pos)];
+                const double tol_k = 1e-7 * std::max(1.0, std::abs(ws.x0[static_cast<size_t>(pos)]));
+                if ((ws.x0[static_cast<size_t>(pos)] >= reg.v_hi[static_cast<size_t>(pos)] - tol_k && ws.d0[static_cast<size_t>(pos)] > 1e-12) ||
+                        (ws.x0[static_cast<size_t>(pos)] <= reg.v_lo[static_cast<size_t>(pos)] + tol_k && ws.d0[static_cast<size_t>(pos)] < -1e-12)) {
+                    need_hint = true;
+                }
+            }
+            if (need_hint) {
+                build_regime(w, opts.folded, ws.dv_hint.data(), ws.reg);
+                ws.ensure(static_cast<size_t>(reg.total_dim), static_cast<size_t>(reg.N));
+                std::fill(ws.x0.begin(), ws.x0.begin() + reg.total_dim, 0.0);
+                for (int pos = 0; pos < reg.M; ++pos) {
+                    ws.x0[static_cast<size_t>(pos)] = st.V[static_cast<size_t>(reg.active_ids[static_cast<size_t>(pos)])];
+                }
+                reg.As.mul_vec(ws.x0.data(), ws.d0.data());
+                for (int i = 0; i < reg.total_dim; ++i) ws.d0[static_cast<size_t>(i)] += reg.b[static_cast<size_t>(i)];
+                std::fill(ws.dv_hint.begin(), ws.dv_hint.begin() + reg.N, 0.0);
+                for (int pos = 0; pos < reg.M; ++pos) {
+                    ws.dv_hint[static_cast<size_t>(reg.active_ids[static_cast<size_t>(pos)])] = ws.d0[static_cast<size_t>(pos)];
+                }
+            }
+
+            // 在迈步前按精确瞬间方向触发几何门槛穿越事件（不晚报大步长、无经验偏移）
+            check_thresholds_with_direction(ws.dv_hint.data(), true);
+
+            // 检查可冲刷堤坝是否恰好顶到坝顶且蓄水位正在抬升
+            bool started_erosion = false;
+            for (size_t e = 0; e < def.doors.size(); ++e) {
+                const auto &dd = def.doors[e];
+                auto &ds = st.doors[e];
+                if (!dd.is_dam || ds.breached || ds.erode_rate <= 0.0) continue;
+                const int pa = reg.id_to_pos[static_cast<size_t>(dd.a)];
+                if (pa >= 0 && local_head(dd.a) >= ds.sill_m - 1e-6 && ws.d0[static_cast<size_t>(pa)] > 1e-9) {
+                    if (!ds.eroding) {
+                        ds.eroding = true;
+                        push_event(EventKind::DamOvertopStart, def.global_doors[e], -1, local_head(dd.a), dd.name);
+                    }
+                    const double dt = std::min(opts.breach_dt_s, hard_limit - st.t_s);
+                    if (dt > 1e-9) step_dam_breach(dt, w);
+                    started_erosion = true;
+                    break;
+                }
+            }
+            if (started_erosion) continue;
+
+            // 若当前分量所有容器都休眠且无任何在途瀑布水，可直接跨越整个天气段！
+            if (opts.folded && reg.M == 0) {
+                bool any_inflight = false;
+                for (double wf : st.wf_inflight) {
+                    if (wf > 0.0) { any_inflight = true; break; }
+                }
+                if (!any_inflight) {
+                    st.t_s = hard_limit;
+                    ++stats.linear_steps;
+                    continue;
+                }
+            }
+
+            for (int pos = 0; pos < reg.M; ++pos) {
+                if (reg.v_lo[static_cast<size_t>(pos)] > ws.x0[static_cast<size_t>(pos)]) {
+                    reg.v_lo[static_cast<size_t>(pos)] = ws.x0[static_cast<size_t>(pos)];
+                }
+                if (reg.v_hi[static_cast<size_t>(pos)] < ws.x0[static_cast<size_t>(pos)]) {
+                    reg.v_hi[static_cast<size_t>(pos)] = ws.x0[static_cast<size_t>(pos)];
+                }
+            }
+
+            for (int i = 0; i < reg.total_dim; ++i) {
+                if (ws.d0[static_cast<size_t>(i)] >= 0.0) {
+                    ws.d0_pos[static_cast<size_t>(i)] = ws.d0[static_cast<size_t>(i)];
+                    ws.d0_neg[static_cast<size_t>(i)] = 0.0;
+                } else {
+                    ws.d0_pos[static_cast<size_t>(i)] = 0.0;
+                    ws.d0_neg[static_cast<size_t>(i)] = -ws.d0[static_cast<size_t>(i)];
+                }
+            }
+
+            // 严格安全界检查：Metzler 时使用精确正负分解；非 Metzler 时退化为绝对值保守界
+            auto is_safe = [&](const DenseMatrix &f_mat) -> bool {
+                const int m = reg.M;
+                const int n = f_mat.n;
+                if (reg.is_metzler) {
+                    for (int pos = 0; pos < m; ++pos) {
+                        const double *row = f_mat.d.data() + static_cast<size_t>(pos) * n;
+                        double up = 0.0;
+                        double dn = 0.0;
+                        for (int j = 0; j < m; ++j) {
+                            const double fij = row[j];
+                            up += fij * ws.d0_pos[static_cast<size_t>(j)];
+                            dn += fij * ws.d0_neg[static_cast<size_t>(j)];
+                        }
+                        const double tol = 1e-7 * std::max(1.0, std::abs(ws.x0[static_cast<size_t>(pos)]));
+                        if (ws.x0[static_cast<size_t>(pos)] + up > reg.v_hi[static_cast<size_t>(pos)] + tol ||
+                                ws.x0[static_cast<size_t>(pos)] - dn < reg.v_lo[static_cast<size_t>(pos)] - tol) {
+                            return false;
+                        }
+                    }
+                } else {
+                    for (int pos = 0; pos < m; ++pos) {
+                        const double *row = f_mat.d.data() + static_cast<size_t>(pos) * n;
+                        double rad = 0.0;
+                        for (int j = 0; j < m; ++j) {
+                            rad += std::abs(row[j]) * std::abs(ws.d0[static_cast<size_t>(j)]);
+                        }
+                        const double tol = 1e-7 * std::max(1.0, std::abs(ws.x0[static_cast<size_t>(pos)]));
+                        if (ws.x0[static_cast<size_t>(pos)] + rad > reg.v_hi[static_cast<size_t>(pos)] + tol ||
+                                ws.x0[static_cast<size_t>(pos)] - rad < reg.v_lo[static_cast<size_t>(pos)] - tol) {
+                            return false;
+                        }
+                    }
+                }
+                return true;
+            };
+
+            const double rem = hard_limit - st.t_s;
+            const double max_dt = opts.folded ? rem : std::min(rem, opts.unfolded_dt_s);
+            bool stepped = false;
+
+            // 展开基准轨道（零跳过步进，仅缓存固定步长 F(dt)）
+            if (!opts.folded && std::abs(max_dt - opts.unfolded_dt_s) <= 1e-9) {
+                auto fit = cache.fixed_cache.find(reg.key);
+                const DenseMatrix *f_fix = nullptr;
+                if (fit == cache.fixed_cache.end() || std::abs(fit->second.first - opts.unfolded_dt_s) > 1e-9) {
+                    auto [et, ft] = exact_exp_EF(reg.A, opts.unfolded_dt_s);
+                    cache.fixed_cache[reg.key] = {opts.unfolded_dt_s, std::move(ft)};
+                    f_fix = &cache.fixed_cache[reg.key].second;
+                    ++stats.exp_cache_builds;
+                } else {
+                    f_fix = &fit->second.second;
+                    ++stats.exp_cache_hits;
+                }
+                while (st.t_s + opts.unfolded_dt_s <= hard_limit + 1e-9) {
+                    for (int pos = 0; pos < reg.M; ++pos) {
+                        ws.x0[static_cast<size_t>(pos)] = st.V[static_cast<size_t>(reg.active_ids[static_cast<size_t>(pos)])];
+                    }
+                    reg.As.mul_vec(ws.x0.data(), ws.d0.data());
+                    for (int i = 0; i < reg.total_dim; ++i) {
+                        ws.d0[static_cast<size_t>(i)] += reg.b[static_cast<size_t>(i)];
+                        if (ws.d0[static_cast<size_t>(i)] >= 0.0) {
+                            ws.d0_pos[static_cast<size_t>(i)] = ws.d0[static_cast<size_t>(i)];
+                            ws.d0_neg[static_cast<size_t>(i)] = 0.0;
+                        } else {
+                            ws.d0_pos[static_cast<size_t>(i)] = 0.0;
+                            ws.d0_neg[static_cast<size_t>(i)] = -ws.d0[static_cast<size_t>(i)];
+                        }
+                    }
+                    if (!is_safe(*f_fix)) break;
+                    mat_vec(*f_fix, ws.d0.data(), ws.delta.data());
+                    commit_delta(reg, ws.delta.data(), opts.unfolded_dt_s);
+                    stepped = true;
+
+                    bool near_edge = false;
+                    for (int pos = 0; pos < reg.M; ++pos) {
+                        const double xv = st.V[static_cast<size_t>(reg.active_ids[static_cast<size_t>(pos)])];
+                        const double tol_k = 1e-7 * std::max(1.0, std::abs(xv));
+                        if (xv >= reg.v_hi[static_cast<size_t>(pos)] - tol_k ||
+                                xv <= reg.v_lo[static_cast<size_t>(pos)] + tol_k) {
+                            near_edge = true;
+                            break;
+                        }
+                    }
+                    if (near_edge || any_dam_eroding()) break;
+                }
+                if (stepped) continue;
+            }
+
+            const DyadicExp *dexp = nullptr;
+            auto get_dexp = [&]() -> const DyadicExp * {
+                if (dexp) return dexp;
+                auto it = cache.exp_cache.find(reg.key);
+                if (it == cache.exp_cache.end()) {
+                    DyadicExp built = build_dyadic_exp(reg.A, max_dyadic_dt, dyadic_levels);
+                    auto [ins_it, ok] = cache.exp_cache.emplace(reg.key, std::move(built));
+                    (void)ok;
+                    dexp = &ins_it->second;
+                    ++stats.exp_cache_builds;
+                } else {
+                    dexp = &it->second;
+                    ++stats.exp_cache_hits;
+                }
+                return dexp;
+            };
+
+            // 折叠快进轨道：在缓存的二进尺度表上从大到小跃进
+            if (opts.folded) {
+                const DyadicExp *de = get_dexp();
+                bool first = true;
+                for (int level = dyadic_levels; level >= 0; --level) {
+                    const double h = de->base_dt * static_cast<double>(1 << level);
+                    const double cur_rem = hard_limit - st.t_s;
+                    if (h > cur_rem + 1e-9) continue;
+                    if (stepped) {
+                        for (int pos = 0; pos < reg.M; ++pos) {
+                            ws.x0[static_cast<size_t>(pos)] = st.V[static_cast<size_t>(reg.active_ids[static_cast<size_t>(pos)])];
+                        }
+                        reg.As.mul_vec(ws.x0.data(), ws.d0.data());
+                        for (int i = 0; i < reg.total_dim; ++i) {
+                            ws.d0[static_cast<size_t>(i)] += reg.b[static_cast<size_t>(i)];
+                            if (ws.d0[static_cast<size_t>(i)] >= 0.0) {
+                                ws.d0_pos[static_cast<size_t>(i)] = ws.d0[static_cast<size_t>(i)];
+                                ws.d0_neg[static_cast<size_t>(i)] = 0.0;
+                            } else {
+                                ws.d0_pos[static_cast<size_t>(i)] = 0.0;
+                                ws.d0_neg[static_cast<size_t>(i)] = -ws.d0[static_cast<size_t>(i)];
+                            }
+                        }
+                    }
+                    if (!first) ++stats.bisections;
+                    first = false;
+                    if (is_safe(de->F[static_cast<size_t>(level)])) {
+                        const double h_use = std::min(cur_rem, h);
+                        mat_vec(de->F[static_cast<size_t>(level)], ws.d0.data(), ws.delta.data());
+                        commit_delta(reg, ws.delta.data(), h_use);
+                        stepped = true;
+                        if (hard_limit - st.t_s <= 1e-7 || any_dam_eroding()) break;
+                    }
+                }
+            } else {
+                const DyadicExp *de = get_dexp();
+                for (int level = dyadic_levels; level >= 0; --level) {
+                    const double h = de->base_dt * static_cast<double>(1 << level);
+                    if (h > max_dt + 1e-9) continue;
+                    ++stats.bisections;
+                    if (is_safe(de->F[static_cast<size_t>(level)])) {
+                        mat_vec(de->F[static_cast<size_t>(level)], ws.d0.data(), ws.delta.data());
+                        commit_delta(reg, ws.delta.data(), h);
+                        stepped = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!stepped) {
+                const double h_cap = std::min(max_dt, max_dyadic_dt / static_cast<double>(1 << dyadic_levels));
+                const double norm_a = reg.As.infinity_norm();
+                if (norm_a * h_cap <= 0.05 && reg.is_metzler) {
+                    for (int i = 0; i < reg.total_dim; ++i) {
+                        ws.p1[static_cast<size_t>(i)] = ws.d0_pos[static_cast<size_t>(i)];
+                        ws.n1[static_cast<size_t>(i)] = ws.d0_neg[static_cast<size_t>(i)];
+                        ws.v1[static_cast<size_t>(i)] = ws.d0[static_cast<size_t>(i)];
+                    }
+                    reg.As.mul_vec(ws.p1.data(), ws.p2.data());
+                    reg.As.mul_vec(ws.p2.data(), ws.p3.data());
+                    reg.As.mul_vec(ws.n1.data(), ws.n2.data());
+                    reg.As.mul_vec(ws.n2.data(), ws.n3.data());
+                    reg.As.mul_vec(ws.v1.data(), ws.v2.data());
+                    reg.As.mul_vec(ws.v2.data(), ws.v3.data());
+                    reg.As.mul_vec(ws.v3.data(), ws.v4.data());
+
+                    auto is_safe_taylor = [&](double h) -> bool {
+                        const double c1 = h;
+                        const double c2 = 0.5 * h * h;
+                        const double c3 = (h * h * h) / 6.0;
+                        for (int pos = 0; pos < reg.M; ++pos) {
+                            const size_t idx = static_cast<size_t>(pos);
+                            const double up = c1 * ws.p1[idx] + c2 * ws.p2[idx] + c3 * ws.p3[idx];
+                            const double dn = c1 * ws.n1[idx] + c2 * ws.n2[idx] + c3 * ws.n3[idx];
+                            const double tol = 1e-7 * std::max(1.0, std::abs(ws.x0[idx]));
+                            if (ws.x0[idx] + up > reg.v_hi[idx] + tol || ws.x0[idx] - dn < reg.v_lo[idx] - tol) {
+                                return false;
+                            }
+                        }
+                        return true;
+                    };
+
+                    double h_step = h_cap;
+                    if (!is_safe_taylor(h_cap)) {
+                        double lo = 0.0;
+                        double hi = h_cap;
+                        for (int iter = 0; iter < 12; ++iter) {
+                            const double mid = 0.5 * (lo + hi);
+                            ++stats.bisections;
+                            if (is_safe_taylor(mid)) lo = mid;
+                            else hi = mid;
+                        }
+                        h_step = std::min(h_cap, std::max(hi, 1e-3));
+                    }
+                    const double c1 = h_step;
+                    const double c2 = 0.5 * h_step * h_step;
+                    const double c3 = (h_step * h_step * h_step) / 6.0;
+                    const double c4 = (c3 * h_step) * 0.25;
+                    for (int i = 0; i < reg.total_dim; ++i) {
+                        const size_t idx = static_cast<size_t>(i);
+                        ws.delta[idx] = c1 * ws.v1[idx] + c2 * ws.v2[idx] + c3 * ws.v3[idx] + c4 * ws.v4[idx];
+                    }
+                    commit_delta(reg, ws.delta.data(), h_step);
+                } else {
+                    double lo = 0.0;
+                    double hi = h_cap;
+                    for (int iter = 0; iter < 12; ++iter) {
+                        const double mid = 0.5 * (lo + hi);
+                        auto [em, fm] = exact_exp_EF(reg.A, mid);
+                        ++stats.bisections;
+                        if (is_safe(fm)) lo = mid;
+                        else hi = mid;
+                    }
+                    const double h_step = std::min(max_dt, std::max(hi, 1e-3));
+                    auto [ef, ff] = exact_exp_EF(reg.A, h_step);
+                    mat_vec(ff, ws.d0.data(), ws.delta.data());
+                    commit_delta(reg, ws.delta.data(), h_step);
+                }
+            }
+        }
+        return true;
+    }
+};
+
+void apply_external_action(const GraphDef &graph, const ActionDef &act, uint32_t act_idx,
+        const std::vector<int32_t> &threshold_offsets, WorldState &state) {
+    switch (act.kind) {
+        case ActionKind::TransferVolume: {
+            const double take = std::min(act.value, state.volumes_m3[static_cast<size_t>(act.idx1)]);
+            state.volumes_m3[static_cast<size_t>(act.idx1)] -= take;
+            state.volumes_m3[static_cast<size_t>(act.idx2)] += take;
+            break;
+        }
+        case ActionKind::SetEvapFactor: {
+            state.evap_factors[static_cast<size_t>(act.idx1)] = act.value;
+            break;
+        }
+        case ActionKind::InjectExternalVolume: {
+            state.volumes_m3[static_cast<size_t>(act.idx1)] += act.value;
+            state.total_external_in_m3 += act.value;
+            break;
+        }
+        case ActionKind::SetDoorConductance: {
+            state.doors[static_cast<size_t>(act.idx1)].conductance = act.value;
+            break;
+        }
+        case ActionKind::RebuildDam: {
+            const auto &dd = graph.doors[static_cast<size_t>(act.idx1)];
+            auto &ds = state.doors[static_cast<size_t>(act.idx1)];
+            ds.sill_m = dd.sill_m;
+            ds.init_sill_m = dd.sill_m;
+            ds.conductance = dd.conductance;
+            ds.init_conductance = dd.conductance;
+            ds.erode_rate = act.value;
+            ds.pressure_limit_head_m = act.aux_value;
+            ds.breached = false;
+            ds.eroding = false;
+            break;
+        }
+    }
+
+    // 外部动作即时跨越阈值时也立即更新激活状态并记事件
+    if (act.kind == ActionKind::TransferVolume || act.kind == ActionKind::InjectExternalVolume) {
+        auto sync_container = [&](int32_t c_idx) {
+            if (c_idx < 0) return;
+            const auto &cd = graph.containers[static_cast<size_t>(c_idx)];
+            const double v = state.volumes_m3[static_cast<size_t>(c_idx)];
+            const int32_t base = threshold_offsets[static_cast<size_t>(c_idx)];
+            for (size_t k = 0; k < cd.threshold_events.size(); ++k) {
+                const auto &te = cd.threshold_events[k];
+                const double vt = resolve_threshold_volume(cd, te);
+                uint8_t &active = state.threshold_active[static_cast<size_t>(base + k)];
+                if (!active && te.trigger_on_rising && ((vt == 0.0) ? (v > 1e-9) : (v > vt + 1e-9))) {
+                    active = 1;
+                    state.events.push_back({state.t_s, EventKind::ThresholdUp, c_idx, static_cast<int32_t>(k), v, te.label});
+                } else if (active && te.trigger_on_falling && ((vt == 0.0) ? (v <= 1e-11) : (v < vt - 1e-9))) {
+                    active = 0;
+                    state.events.push_back({state.t_s, EventKind::ThresholdDown, c_idx, static_cast<int32_t>(k), v, te.label});
+                }
+            }
+        };
+        sync_container(act.idx1);
+        if (act.kind == ActionKind::TransferVolume && act.idx2 != act.idx1) sync_container(act.idx2);
+    }
+
+    state.events.push_back({state.t_s, EventKind::ActionApplied, static_cast<int32_t>(act_idx), -1, act.value, act.label});
+}
+
+} // namespace
+
+struct ContainerWorld::Impl {
+    std::vector<int32_t> container_to_comp;
+    std::vector<int32_t> container_to_local;
+    std::vector<int32_t> threshold_offsets;
+    size_t total_thresholds = 0;
+    std::vector<ComponentDef> comps;
+    std::vector<ComponentCache> caches;
+
+    void build_components(const GraphDef &g) {
+        const int32_t n = static_cast<int32_t>(g.containers.size());
+        UnionFind uf(n);
+        for (const auto &d : g.doors) {
+            if (d.b >= 0) uf.unite(d.a, d.b);
+        }
+        for (int32_t i = 0; i < n; ++i) {
+            if (g.containers[static_cast<size_t>(i)].seep_target >= 0) {
+                uf.unite(i, g.containers[static_cast<size_t>(i)].seep_target);
+            }
+        }
+        for (const auto &p : g.pumps) {
+            const int32_t da = g.doors[static_cast<size_t>(p.drive_door)].a;
+            uf.unite(da, p.pump_src);
+            uf.unite(da, p.pump_dst);
+        }
+        for (const auto &lk : g.causal_links) {
+            uf.unite(lk.container_a, lk.container_b);
+        }
+
+        std::unordered_map<int32_t, int32_t> root_to_comp;
+        container_to_comp.assign(static_cast<size_t>(n), -1);
+        container_to_local.assign(static_cast<size_t>(n), -1);
+        for (int32_t i = 0; i < n; ++i) {
+            const int32_t r = uf.find(i);
+            auto it = root_to_comp.find(r);
+            int32_t cid = -1;
+            if (it == root_to_comp.end()) {
+                cid = static_cast<int32_t>(comps.size());
+                root_to_comp.emplace(r, cid);
+                ComponentDef cd;
+                cd.comp_id = cid;
+                comps.push_back(std::move(cd));
+            } else {
+                cid = it->second;
+            }
+            auto &comp = comps[static_cast<size_t>(cid)];
+            container_to_comp[static_cast<size_t>(i)] = cid;
+            container_to_local[static_cast<size_t>(i)] = static_cast<int32_t>(comp.global_containers.size());
+            comp.global_containers.push_back(i);
+        }
+
+        threshold_offsets.assign(static_cast<size_t>(n), 0);
+        total_thresholds = 0;
+        for (int32_t i = 0; i < n; ++i) {
+            threshold_offsets[static_cast<size_t>(i)] = static_cast<int32_t>(total_thresholds);
+            total_thresholds += g.containers[static_cast<size_t>(i)].threshold_events.size();
+        }
+
+        std::vector<int32_t> door_to_local(g.doors.size(), -1);
+        for (auto &comp : comps) {
+            comp.containers.reserve(comp.global_containers.size());
+            comp.container_thresholds.resize(comp.global_containers.size());
+            for (size_t lc = 0; lc < comp.global_containers.size(); ++lc) {
+                const int32_t gc = comp.global_containers[lc];
+                ContainerDef c = g.containers[static_cast<size_t>(gc)];
+                if (c.seep_target >= 0) {
+                    c.seep_target = container_to_local[static_cast<size_t>(c.seep_target)];
+                }
+                const int32_t flat_base = threshold_offsets[static_cast<size_t>(gc)];
+                for (size_t ti = 0; ti < c.threshold_events.size(); ++ti) {
+                    const auto &te = c.threshold_events[ti];
+                    LocalThreshold lt;
+                    lt.local_c = static_cast<int32_t>(lc);
+                    lt.global_c = gc;
+                    lt.sub_id = static_cast<int32_t>(ti);
+                    lt.flat_idx = flat_base + static_cast<int32_t>(ti);
+                    lt.volume_m3 = resolve_threshold_volume(c, te);
+                    lt.trigger_on_rising = te.trigger_on_rising;
+                    lt.trigger_on_falling = te.trigger_on_falling;
+                    lt.label = te.label;
+                    const int32_t lidx = static_cast<int32_t>(comp.thresholds.size());
+                    comp.thresholds.push_back(std::move(lt));
+                    comp.container_thresholds[lc].push_back(lidx);
+                }
+                comp.containers.push_back(std::move(c));
+            }
+        }
+
+        for (size_t e = 0; e < g.doors.size(); ++e) {
+            DoorDef d = g.doors[e];
+            const int32_t cid = container_to_comp[static_cast<size_t>(d.a)];
+            auto &comp = comps[static_cast<size_t>(cid)];
+            const int32_t le = static_cast<int32_t>(comp.global_doors.size());
+            door_to_local[e] = le;
+            comp.global_doors.push_back(static_cast<int32_t>(e));
+            d.a = container_to_local[static_cast<size_t>(d.a)];
+            if (d.b >= 0) d.b = container_to_local[static_cast<size_t>(d.b)];
+            const int32_t wf_slot = (d.feeds_waterfall && d.waterfall_delay_s > 0.0) ? comp.num_wf_doors++ : -1;
+            comp.wf_door_slot.push_back(wf_slot);
+            comp.doors.push_back(std::move(d));
+        }
+
+        for (size_t p = 0; p < g.pumps.size(); ++p) {
+            PumpLoopDef pl = g.pumps[p];
+            const int32_t cid = container_to_comp[static_cast<size_t>(pl.pump_src)];
+            auto &comp = comps[static_cast<size_t>(cid)];
+            comp.global_pumps.push_back(static_cast<int32_t>(p));
+            pl.drive_door = door_to_local[static_cast<size_t>(pl.drive_door)];
+            pl.pump_src = container_to_local[static_cast<size_t>(pl.pump_src)];
+            pl.pump_dst = container_to_local[static_cast<size_t>(pl.pump_dst)];
+            comp.pumps.push_back(std::move(pl));
+        }
+
+        caches.resize(comps.size());
+    }
+};
+
+std::unique_ptr<ContainerWorld> ContainerWorld::try_create(
+        GraphDef graph,
+        std::vector<WeatherSegment> weather,
+        std::vector<ActionDef> actions,
+        std::string &r_error) {
+    if (!validate_graph(graph, r_error)) return nullptr;
+    if (!validate_weather(weather, r_error)) return nullptr;
+    if (!validate_actions(graph, actions, r_error)) return nullptr;
+
+    auto impl = std::make_unique<Impl>();
+    impl->build_components(graph);
+    return std::unique_ptr<ContainerWorld>(new ContainerWorld(
+            std::move(graph), std::move(weather), std::move(actions), std::move(impl)));
+}
+
+ContainerWorld::ContainerWorld(GraphDef graph, std::vector<WeatherSegment> weather,
+        std::vector<ActionDef> actions, std::unique_ptr<Impl> impl)
+    : graph_(std::move(graph)), weather_(std::move(weather)), actions_(std::move(actions)), impl_(std::move(impl)) {
+    stats_.component_count = impl_->comps.size();
+}
+
+ContainerWorld::~ContainerWorld() = default;
+
+bool ContainerWorld::make_initial_state(const std::vector<double> &initial_volumes_m3,
+        WorldState &r_out, std::string &r_error) const {
+    if (initial_volumes_m3.size() != graph_.containers.size()) {
+        r_error = "初始水量数组长度与容器数量不一致";
+        return false;
+    }
+    WorldState st;
+    st.t_s = 0.0;
+    st.next_action_idx = 0;
+    st.volumes_m3.resize(graph_.containers.size());
+    st.evap_factors.resize(graph_.containers.size());
+    for (size_t i = 0; i < graph_.containers.size(); ++i) {
+        if (!std::isfinite(initial_volumes_m3[i]) || initial_volumes_m3[i] < 0.0) {
+            r_error = "容器 [" + std::to_string(i) + "] 初始水量非法";
+            return false;
+        }
+        st.volumes_m3[i] = initial_volumes_m3[i];
+        st.evap_factors[i] = graph_.containers[i].evap_factor;
+    }
+    st.doors.resize(graph_.doors.size());
+    for (size_t e = 0; e < graph_.doors.size(); ++e) {
+        const auto &dd = graph_.doors[e];
+        st.doors[e] = {dd.sill_m, dd.sill_m, dd.conductance, dd.conductance, dd.erode_rate, dd.pressure_limit_head_m, false, false};
+    }
+    st.threshold_active.assign(impl_->total_thresholds, 0);
+    for (size_t i = 0; i < graph_.containers.size(); ++i) {
+        const auto &cd = graph_.containers[i];
+        const int32_t base = impl_->threshold_offsets[i];
+        for (size_t k = 0; k < cd.threshold_events.size(); ++k) {
+            const double vt = resolve_threshold_volume(cd, cd.threshold_events[k]);
+            st.threshold_active[static_cast<size_t>(base + k)] = (st.volumes_m3[i] > vt + 1e-9) ? 1 : 0;
+        }
+    }
+    st.waterfall_queues.resize(graph_.doors.size());
+    st.waterfall_inflight_m3.assign(graph_.doors.size(), 0.0);
+    r_out = std::move(st);
+    return true;
+}
+
+bool ContainerWorld::advance_to(WorldState &state, double t_target_s,
+        const AdvanceOptions &options, std::string &r_error) {
+    if (!std::isfinite(t_target_s) || t_target_s < state.t_s - 1e-9) {
+        r_error = "目标推进时刻非法或早于当前状态时刻";
+        return false;
+    }
+    if (!(options.unfolded_dt_s > 0.0) || !(options.breach_dt_s > 0.0) ||
+            !(options.dyadic_max_dt_s > 0.0) || options.dyadic_levels < 1 || options.dyadic_levels > 24) {
+        r_error = "求解选项参数非法";
+        return false;
+    }
+    if (state.volumes_m3.size() != graph_.containers.size() ||
+            state.evap_factors.size() != graph_.containers.size() ||
+            state.doors.size() != graph_.doors.size() ||
+            state.threshold_active.size() != impl_->total_thresholds ||
+            state.waterfall_queues.size() != graph_.doors.size() ||
+            state.waterfall_inflight_m3.size() != graph_.doors.size()) {
+        r_error = "传入的世界状态与当前容器图维度不一致";
+        return false;
+    }
+
+    // 跳过早于当前时刻的历史动作游标（保持幂等）
+    while (state.next_action_idx < actions_.size() && actions_[state.next_action_idx].t_s < state.t_s - 1e-9) {
+        ++state.next_action_idx;
+    }
+    // 立即执行恰好落在当前时刻的外部动作
+    while (state.next_action_idx < actions_.size() && actions_[state.next_action_idx].t_s <= state.t_s + 1e-9) {
+        apply_external_action(graph_, actions_[state.next_action_idx], state.next_action_idx, impl_->threshold_offsets, state);
+        ++state.next_action_idx;
+    }
+
+    const size_t num_comps = impl_->comps.size();
+    while (state.t_s < t_target_s - 1e-7) {
+        double seg_target = t_target_s;
+        if (state.next_action_idx < actions_.size()) {
+            seg_target = std::min(seg_target, actions_[state.next_action_idx].t_s);
+        }
+
+        // 将全图状态切片至各个独立连通分量（无共享可变状态）
+        std::vector<ComponentState> c_states(num_comps);
+        std::vector<SolverStats> c_stats(num_comps);
+        std::vector<std::string> c_errors(num_comps);
+        std::vector<uint8_t> c_ok(num_comps, 1);
+
+        for (size_t cid = 0; cid < num_comps; ++cid) {
+            const auto &cd = impl_->comps[cid];
+            auto &cs = c_states[cid];
+            cs.t_s = state.t_s;
+            cs.V.resize(cd.global_containers.size());
+            cs.evap_factor.resize(cd.global_containers.size());
+            for (size_t lc = 0; lc < cd.global_containers.size(); ++lc) {
+                const size_t gc = static_cast<size_t>(cd.global_containers[lc]);
+                cs.V[lc] = state.volumes_m3[gc];
+                cs.evap_factor[lc] = state.evap_factors[gc];
+            }
+            cs.doors.resize(cd.global_doors.size());
+            cs.wf_queues.resize(cd.global_doors.size());
+            cs.wf_inflight.resize(cd.global_doors.size());
+            for (size_t le = 0; le < cd.global_doors.size(); ++le) {
+                const size_t ge = static_cast<size_t>(cd.global_doors[le]);
+                cs.doors[le] = state.doors[ge];
+                cs.wf_queues[le] = state.waterfall_queues[ge];
+                cs.wf_inflight[le] = state.waterfall_inflight_m3[ge];
+            }
+            cs.threshold_active.resize(cd.thresholds.size());
+            for (size_t ti = 0; ti < cd.thresholds.size(); ++ti) {
+                cs.threshold_active[ti] = state.threshold_active[static_cast<size_t>(cd.thresholds[ti].flat_idx)];
+            }
+        }
+
+        const int workers = (seg_target - state.t_s > 60.0 && num_comps > 1 && options.num_threads > 1)
+                ? static_cast<int>(std::min<size_t>(static_cast<size_t>(options.num_threads), num_comps))
+                : 1;
+
+        auto run_one = [&](size_t cid) {
+            ComponentRunner runner(impl_->comps[cid], weather_, c_states[cid], impl_->caches[cid], c_stats[cid], options);
+            if (!runner.advance_to(seg_target, c_errors[cid])) {
+                c_ok[cid] = 0;
+            }
+        };
+
+        if (workers == 1) {
+            for (size_t cid = 0; cid < num_comps; ++cid) run_one(cid);
+        } else {
+            std::vector<std::thread> threads;
+            threads.reserve(static_cast<size_t>(workers));
+            for (int w = 0; w < workers; ++w) {
+                threads.emplace_back([&, w]() {
+                    for (size_t cid = static_cast<size_t>(w); cid < num_comps; cid += static_cast<size_t>(workers)) {
+                        run_one(cid);
+                    }
+                });
+            }
+            for (auto &th : threads) th.join();
+        }
+
+        for (size_t cid = 0; cid < num_comps; ++cid) {
+            if (!c_ok[cid]) {
+                r_error = c_errors[cid];
+                return false;
+            }
+        }
+
+        // 按确定性分量下标顺序汇总回主状态，保障单核与多核 0.0000 逐比特一致
+        std::vector<TaggedEvent> merged_events;
+        for (size_t cid = 0; cid < num_comps; ++cid) {
+            const auto &cd = impl_->comps[cid];
+            auto &cs = c_states[cid];
+            for (size_t lc = 0; lc < cd.global_containers.size(); ++lc) {
+                const size_t gc = static_cast<size_t>(cd.global_containers[lc]);
+                state.volumes_m3[gc] = cs.V[lc];
+                state.evap_factors[gc] = cs.evap_factor[lc];
+            }
+            for (size_t le = 0; le < cd.global_doors.size(); ++le) {
+                const size_t ge = static_cast<size_t>(cd.global_doors[le]);
+                state.doors[ge] = cs.doors[le];
+                state.waterfall_queues[ge] = std::move(cs.wf_queues[le]);
+                state.waterfall_inflight_m3[ge] = cs.wf_inflight[le];
+            }
+            for (size_t ti = 0; ti < cd.thresholds.size(); ++ti) {
+                state.threshold_active[static_cast<size_t>(cd.thresholds[ti].flat_idx)] = cs.threshold_active[ti];
+            }
+            state.total_rain_in_m3 += cs.rain_in;
+            state.total_evap_out_m3 += cs.evap_out;
+            state.total_deep_seep_out_m3 += cs.deep_seep_out;
+            state.total_cliff_in_m3 += cs.cliff_in;
+            state.total_waterfall_landed_m3 += cs.wf_landed;
+            state.total_island_export_m3 += cs.direct_export + cs.wf_landed;
+
+            stats_.linear_steps += c_stats[cid].linear_steps;
+            stats_.breach_steps += c_stats[cid].breach_steps;
+            stats_.bisections += c_stats[cid].bisections;
+            stats_.exp_cache_builds += c_stats[cid].exp_cache_builds;
+            stats_.exp_cache_hits += c_stats[cid].exp_cache_hits;
+            stats_.dormant_skipped_slots += c_stats[cid].dormant_skipped_slots;
+
+            for (auto &te : cs.events) merged_events.push_back(std::move(te));
+        }
+
+        std::sort(merged_events.begin(), merged_events.end(), [](const TaggedEvent &a, const TaggedEvent &b) {
+            if (a.ev.t_s != b.ev.t_s) return a.ev.t_s < b.ev.t_s;
+            if (a.comp_id != b.comp_id) return a.comp_id < b.comp_id;
+            return a.seq < b.seq;
+        });
+        for (auto &te : merged_events) state.events.push_back(std::move(te.ev));
+
+        state.t_s = seg_target;
+
+        // 到达精确动作时刻，依次应用外部动作
+        while (state.next_action_idx < actions_.size() && actions_[state.next_action_idx].t_s <= state.t_s + 1e-9) {
+            apply_external_action(graph_, actions_[state.next_action_idx], state.next_action_idx, impl_->threshold_offsets, state);
+            ++state.next_action_idx;
+        }
+    }
+    return true;
+}
+
+std::string ContainerWorld::save_state(const WorldState &state) const {
+    return serialize_state(graph_, state);
+}
+
+bool ContainerWorld::load_state(std::string_view bytes, WorldState &r_out, std::string &r_error) const {
+    return try_deserialize_state(bytes, graph_, r_out, r_error);
+}
+
+size_t ContainerWorld::component_count() const {
+    return impl_->comps.size();
+}
+
+int32_t ContainerWorld::component_of_container(int32_t container_idx) const {
+    if (container_idx < 0 || static_cast<size_t>(container_idx) >= impl_->container_to_comp.size()) return -1;
+    return impl_->container_to_comp[static_cast<size_t>(container_idx)];
+}
+
+double ContainerWorld::head_m(const WorldState &state, int32_t container_idx) const {
+    return volume_to_head(graph_.containers[static_cast<size_t>(container_idx)],
+            state.volumes_m3[static_cast<size_t>(container_idx)]);
+}
+
+double ContainerWorld::total_potential_energy_j(const WorldState &state) const {
+    double energy = 0.0;
+    for (size_t i = 0; i < graph_.containers.size(); ++i) {
+        energy += container_potential_energy_j(graph_.containers[i], state.volumes_m3[i]);
+    }
+    return energy;
+}
+
+void ContainerWorld::clear_caches() {
+    for (auto &c : impl_->caches) c.clear();
+}
+
+} // namespace zhouzhu::liquid_water::container

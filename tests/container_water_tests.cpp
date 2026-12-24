@@ -1,0 +1,916 @@
+#include "liquid_water/container/solver.h"
+#include "liquid_water/container/state_codec.h"
+#include "liquid_water/container/types.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <iomanip>
+#include <iostream>
+#include <random>
+#include <string>
+#include <vector>
+
+using namespace zhouzhu::liquid_water::container;
+
+namespace {
+
+constexpr double kTenYearsSec = 10.0 * kSecPerYear;
+constexpr double kWeatherSegSec = 6.0 * kSecPerHour;
+constexpr int kTotalWeatherSegs = static_cast<int>(kTenYearsSec / kWeatherSegSec); // 14,600
+constexpr double kWaterfallDelaySec = 10.1;
+
+int g_failures = 0;
+
+void check_impl(bool cond, const char *expr, int line, const std::string &msg = "") {
+    if (!cond) {
+        ++g_failures;
+        std::cerr << "[FAIL] line " << line << ": " << expr;
+        if (!msg.empty()) std::cerr << " | " << msg;
+        std::cerr << "\n";
+    }
+}
+
+#define CHECK(cond, ...) check_impl((cond), #cond, __LINE__, ##__VA_ARGS__)
+
+struct DiffReport {
+    double max_vol_abs = 0.0;
+    double max_vol_rel = 0.0;
+    std::string worst_container;
+    double max_sill_diff = 0.0;
+    double max_event_dt = 0.0;
+    double max_inflight_diff = 0.0;
+    bool event_seq_match = true;
+    size_t events_a = 0;
+    size_t events_b = 0;
+    std::string first_event_mismatch;
+};
+
+DiffReport compare_states(const GraphDef &g, const WorldState &a, const WorldState &b) {
+    DiffReport r;
+    for (size_t i = 0; i < a.volumes_m3.size(); ++i) {
+        const double ad = std::abs(a.volumes_m3[i] - b.volumes_m3[i]);
+        const double sc = std::max({1.0, std::abs(a.volumes_m3[i]), std::abs(b.volumes_m3[i])});
+        const double rd = ad / sc;
+        if (ad > r.max_vol_abs) {
+            r.max_vol_abs = ad;
+            r.worst_container = g.containers[i].name;
+        }
+        if (rd > r.max_vol_rel) r.max_vol_rel = rd;
+    }
+    for (size_t e = 0; e < a.doors.size(); ++e) {
+        r.max_sill_diff = std::max(r.max_sill_diff, std::abs(a.doors[e].sill_m - b.doors[e].sill_m));
+        r.max_inflight_diff = std::max(r.max_inflight_diff, std::abs(a.waterfall_inflight_m3[e] - b.waterfall_inflight_m3[e]));
+    }
+    r.events_a = a.events.size();
+    r.events_b = b.events.size();
+    if (a.events.size() != b.events.size()) {
+        r.event_seq_match = false;
+        r.first_event_mismatch = "count " + std::to_string(a.events.size()) + " vs " + std::to_string(b.events.size());
+    } else {
+        for (size_t k = 0; k < a.events.size(); ++k) {
+            if (a.events[k].kind != b.events[k].kind ||
+                    a.events[k].subject_id != b.events[k].subject_id ||
+                    a.events[k].sub_id != b.events[k].sub_id) {
+                r.event_seq_match = false;
+                r.first_event_mismatch = "idx " + std::to_string(k) + ": " +
+                        event_kind_name(a.events[k].kind) + " vs " + event_kind_name(b.events[k].kind);
+                break;
+            }
+            r.max_event_dt = std::max(r.max_event_dt, std::abs(a.events[k].t_s - b.events[k].t_s));
+        }
+    }
+    return r;
+}
+
+bool states_bit_exact(const WorldState &a, const WorldState &b) {
+    if (a.t_s != b.t_s || a.volumes_m3 != b.volumes_m3 || a.evap_factors != b.evap_factors) return false;
+    if (a.threshold_active != b.threshold_active) return false;
+    if (a.waterfall_inflight_m3 != b.waterfall_inflight_m3) return false;
+    if (a.total_rain_in_m3 != b.total_rain_in_m3 || a.total_external_in_m3 != b.total_external_in_m3 ||
+            a.total_evap_out_m3 != b.total_evap_out_m3 || a.total_deep_seep_out_m3 != b.total_deep_seep_out_m3 ||
+            a.total_cliff_in_m3 != b.total_cliff_in_m3 || a.total_waterfall_landed_m3 != b.total_waterfall_landed_m3 ||
+            a.total_island_export_m3 != b.total_island_export_m3) return false;
+    if (a.doors.size() != b.doors.size() || a.events.size() != b.events.size()) return false;
+    for (size_t e = 0; e < a.doors.size(); ++e) {
+        if (a.doors[e].sill_m != b.doors[e].sill_m || a.doors[e].conductance != b.doors[e].conductance ||
+                a.doors[e].breached != b.doors[e].breached || a.doors[e].eroding != b.doors[e].eroding) return false;
+    }
+    for (size_t k = 0; k < a.events.size(); ++k) {
+        if (a.events[k].t_s != b.events[k].t_s || a.events[k].kind != b.events[k].kind ||
+                a.events[k].subject_id != b.events[k].subject_id || a.events[k].sub_id != b.events[k].sub_id ||
+                a.events[k].detail != b.events[k].detail) return false;
+    }
+    return true;
+}
+
+std::vector<WeatherSegment> generate_10yr_weather(uint64_t seed = 424242ULL) {
+    std::vector<WeatherSegment> w(kTotalWeatherSegs);
+    std::mt19937_64 rng(seed);
+    std::uniform_real_distribution<double> u01(0.0, 1.0);
+    for (int s = 0; s < kTotalWeatherSegs; ++s) {
+        const double t0 = s * kWeatherSegSec;
+        const double day = t0 / kSecPerDay;
+        const int year = static_cast<int>(day / kDaysPerYear);
+        const double doy = std::fmod(day, kDaysPerYear);
+
+        const double season = 0.5 - 0.5 * std::cos(2.0 * 3.14159265358979323846 * (doy - 30.0) / kDaysPerYear);
+        const double base_rain_mm_hr = 0.15 + 1.8 * std::pow(season, 2.2);
+        const double r = u01(rng);
+        double rain_mm_hr = (r < 0.45) ? 0.0 : base_rain_mm_hr * (0.4 + 1.8 * u01(rng));
+        double evap_mm_day = std::round(2.0 + 4.0 * (1.0 - 0.5 * season));
+
+        if (year == 6 && doy < 260.0) {
+            rain_mm_hr *= 0.05;
+            evap_mm_day = 9.0;
+        }
+        double twin_rain_mm_hr = rain_mm_hr;
+        if (year == 0 && doy >= 120.0 && doy < 122.0) {
+            twin_rain_mm_hr = 35.0;
+            rain_mm_hr = 0.0;
+        }
+        if (year == 2 && doy >= 195.0 && doy < 195.75) {
+            rain_mm_hr = 68.0;
+            twin_rain_mm_hr = 55.0;
+        }
+        if (year == 4 && doy >= 205.0 && doy < 205.5) {
+            rain_mm_hr = 38.0;
+            twin_rain_mm_hr = 38.0;
+        }
+        if (year == 7 && doy >= 188.0 && doy < 188.75) {
+            rain_mm_hr = 72.0;
+            twin_rain_mm_hr = 60.0;
+        }
+        if (year == 9 && doy >= 170.0 && doy < 170.5) {
+            rain_mm_hr = 42.0;
+            twin_rain_mm_hr = 42.0;
+        }
+
+        w[s].t0_s = t0;
+        w[s].t1_s = t0 + kWeatherSegSec;
+        w[s].evap_rate_ms = (evap_mm_day * 1e-3) / kSecPerDay;
+        w[s].rain_rates_ms = {
+            (rain_mm_hr * 1e-3) / kSecPerHour,
+            (twin_rain_mm_hr * 1e-3) / kSecPerHour
+        };
+    }
+    return w;
+}
+
+struct ComplexIslandBundle {
+    GraphDef graph;
+    std::vector<ActionDef> actions;
+    std::vector<double> init_volumes;
+    int32_t idx_upper = -1;
+    int32_t idx_reservoir = -1;
+    int32_t idx_farm = -1;
+    int32_t idx_bypass = -1;
+    int32_t idx_village = -1;
+    int32_t idx_bucket = -1;
+    int32_t idx_splash = -1;
+    int32_t idx_downhill = -1;
+    int32_t door_main_dam = -1;
+    int32_t door_cliff_main = -1;
+    int32_t door_bypass_gate = -1;
+    int32_t door_ir_gate = -1;
+};
+
+ComplexIslandBundle build_complex_island(bool stone_dam, bool dig_bypass,
+        bool stone_irrigation_canal, bool mid_run_rebuild) {
+    ComplexIslandBundle b;
+    auto add_c = [&](ContainerDef c) -> int32_t {
+        const int32_t id = static_cast<int32_t>(b.graph.containers.size());
+        b.graph.containers.push_back(std::move(c));
+        return id;
+    };
+    auto add_d = [&](DoorDef d) -> int32_t {
+        const int32_t id = static_cast<int32_t>(b.graph.doors.size());
+        b.graph.doors.push_back(std::move(d));
+        return id;
+    };
+
+    const int32_t c_hill = add_c({"HillCatchment",
+            {{0, 60, 0, 0}, {80000, 62, 200000, 200000}, {400000, 68, 500000, 500000}, {2000000, 80, 500000, 500000}},
+            2.0e6, 0.35, 1.5e-7, -1, 0, false, {}});
+    const int32_t c_upper = add_c({"UpperLake",
+            {{0, 44, 0, 0}, {150000, 48, 45000, 45000}, {300000, 50.5, 65000, 65000}, {1200000, 58, 120000, 120000}},
+            80000, 1.0, 2e-8, -1, 0, false, {}});
+    const int32_t c_tcanal = add_c({"TwinCanal",
+            {{0, 47.5, 0, 0}, {4000, 49.5, 2000, 2000}, {30000, 58, 3500, 3500}},
+            2000, 1.0, 0.0, -1, 0, false, {}});
+    const int32_t c_twin = add_c({"TwinLake",
+            {{0, 45, 0, 0}, {100000, 48, 35000, 35000}, {220000, 50.5, 50000, 50000}, {900000, 58, 90000, 90000}},
+            250000, 1.0, 2e-8, -1, 1, false, {}});
+    const int32_t c_r1a = add_c({"River1_SegA",
+            {{0, 40, 0, 0}, {8000, 41, 8000, 8000}, {60000, 44.5, 16000, 16000}, {400000, 52, 25000, 25000}},
+            12000, 1.0, 5e-8, -1, 0, false, {}});
+    const int32_t c_r1b = add_c({"River1_SegB",
+            {{0, 34, 0, 0}, {8000, 35, 8000, 8000}, {60000, 38.5, 16000, 16000}, {400000, 46, 25000, 25000}},
+            12000, 1.0, 5e-8, -1, 0, false, {}});
+    const int32_t c_r1c = add_c({"River1_SegC",
+            {{0, 28, 0, 0}, {8000, 29, 8000, 8000}, {60000, 32.5, 16000, 16000}, {400000, 40, 25000, 25000}},
+            12000, 1.0, 5e-8, -1, 0, false, {}});
+    const int32_t c_res = add_c({"DamReservoir",
+            {{0, 18, 0, 0}, {80000, 21.5, 30000, 30000}, {220000, 24.5, 55000, 55000},
+             {340000, 26.5, 70000, 70000}, {1200000, 34, 120000, 120000}},
+            60000, 1.0, 1e-8, -1, 0, false, {}});
+    const int32_t c_fsoil = add_c({"FarmSoil",
+            {{0, 12, 0, 0}, {50000, 15, 20000, 20000}, {300000, 20, 20000, 20000}},
+            0, 0.2, 4e-7, -1, 0, false, {}});
+    const int32_t c_ircan = add_c({"IrrigationCanal",
+            {{0, 21, 0, 0}, {1500, 22, 1500, 2500}, {15000, 25, 2500, 4000}},
+            1500, 1.0, stone_irrigation_canal ? 0.0 : 8e-5, c_fsoil, 0, false, {}});
+    const int32_t c_farm = add_c({"HighlandFarm",
+            {{0, 19, 0, 0}, {5000, 19.5, 10000, 10000}, {40000, 21, 25000, 25000}},
+            20000, 1.0, 2e-6, c_fsoil, 0, false, {}});
+    const int32_t c_bypass = add_c({"FloodBypassCanal",
+            {{0, 15, 0, 0}, {12000, 17, 6000, 6000}, {120000, 23, 12000, 12000}},
+            0, 1.0, 0.0, -1, 0, false,
+            {{"bypass_active", 0, 0.0, true, false}}});
+    const int32_t c_lowr = add_c({"LowerRiver",
+            {{0, 10, 0, 0}, {24000, 12, 12000, 12000}, {42000, 13, 18000, 18000},
+             {180000, 16.5, 40000, 40000}, {1000000, 24, 80000, 80000}},
+            15000, 1.0, 2e-8, -1, 0, false, {}});
+    const int32_t c_vsoil = add_c({"VillageSoil",
+            {{0, 8, 0, 0}, {80000, 10, 30000, 30000}, {400000, 14, 30000, 30000}},
+            0, 0.2, 5e-7, -1, 0, false, {}});
+    // 村子淹水/退干事件直接绑定在几何折点 1（50 m^3），零 +1e-4 经验偏移！
+    const int32_t c_village = add_c({"VillagePlain",
+            {{0, 11.2, 0, 0}, {50, 11.205, 12000, 12000}, {15000, 12.2, 25000, 25000},
+             {55000, 13.0, 50000, 50000}, {400000, 17.0, 100000, 100000}},
+            0, 1.0, 1.2e-5, c_vsoil, 0, false,
+            {{"village_flood", 1, 0.0, true, true}}});
+    const int32_t c_bucket = add_c({"PlayerBucket",
+            {{0, 100.0, 0.05, 0.0}, {0.02, 100.4, 0.05, 0.0}, {0.05, 101.0, 0.05, 0.0}},
+            0, 1.0, 0.0, -1, 0, true, {}});
+    const int32_t c_gsoil = add_c({"GroundSoil",
+            {{0, 15, 0, 0}, {100, 17, 10, 10}, {1000, 20, 10, 10}},
+            0, 0.2, 5e-6, -1, 0, false, {}});
+    const int32_t c_splash = add_c({"SplashGround",
+            {{0, 20.0, 10, 10}, {0.05, 20.005, 10, 10}, {5.0, 20.5, 10, 10}},
+            0, 1.0, 4e-5, c_gsoil, 0, false,
+            {{"splash_wet", 0, 0.0, false, true}}});
+    const int32_t c_downhill = add_c({"DownhillSlope",
+            {{0, 18.0, 15, 15}, {2.0, 18.1, 20, 20}, {50.0, 19.0, 40, 40}},
+            0, 1.0, 4e-5, c_gsoil, 0, false,
+            {{"downhill_wet", 0, 0.0, true, true}}});
+
+    add_d({"HillRunoff", c_hill, c_upper, 61.5, 6.5, false, false, 0.0});
+    add_d({"Upper_TwinCanal", c_upper, c_tcanal, 48.0, 8.0, true, false, 0.0});
+    add_d({"TwinCanal_TwinLake", c_tcanal, c_twin, 48.0, 8.0, true, false, 0.0});
+    add_d({"UpperLakeOutlet", c_upper, c_r1a, 49.0, 4.5, false, false, 0.0});
+    add_d({"River1_AB", c_r1a, c_r1b, 40.0, 6.0, false, false, 0.0});
+    add_d({"River1_BC", c_r1b, c_r1c, 34.0, 6.0, false, false, 0.0});
+    add_d({"River1_ToRes", c_r1c, c_res, 28.0, 6.0, false, false, 0.0});
+
+    DoorDef dam;
+    dam.name = stone_dam ? "StoneMainDam" : "EarthMainDam";
+    dam.a = c_res;
+    dam.b = c_lowr;
+    dam.sill_m = 26.0;
+    dam.conductance = 12.0;
+    dam.is_dam = true;
+    dam.base_sill_m = 19.0;
+    dam.max_conductance = 75.0;
+    dam.pressure_limit_head_m = stone_dam ? 33.0 : 26.8;
+    dam.erode_rate = stone_dam ? 0.0 : 0.004;
+    dam.collapse_wear_frac = 0.30;
+    const int32_t id_dam = add_d(dam);
+
+    add_d({"DamBaseCulvert", c_res, c_lowr, 20.5, 1.4, false, false, 0.0});
+    add_d({"DamSpillway", c_res, c_lowr, 24.5, 10.0, false, false, 0.0});
+    const int32_t id_ir = add_d({"IrrigationGate", c_res, c_ircan, 19.5, 0.35, false, false, 0.0});
+    add_d({"IrrigationOut", c_ircan, c_farm, 21.2, 1.5, false, false, 0.0});
+    add_d({"FarmOverflow", c_farm, c_lowr, 20.5, 2.0, false, false, 0.0});
+    const int32_t id_bypass = add_d({"FloodBypassGate", c_res, c_bypass, 23.8, dig_bypass ? 32.0 : 0.0, false, false, 0.0});
+    add_d({"BypassToCliff", c_bypass, -1, 15.0, 35.0, false, true, kWaterfallDelaySec});
+    add_d({"VillageLevee", c_lowr, c_village, 13.0, 28.0, true, false, 0.0});
+    const int32_t id_cliff = add_d({"LowerRiverCliff", c_lowr, -1, 10.2, 12.0, false, true, kWaterfallDelaySec});
+    add_d({"SplashOverflow", c_splash, c_downhill, 20.005, 0.8, false, false, 0.0});
+
+    b.actions.push_back({10.0 * kSecPerDay, ActionKind::SetEvapFactor, c_bucket, -1, 0.0, 0.0, "cap_bucket"});
+    b.actions.push_back({10.0 * kSecPerDay + 1.0, ActionKind::TransferVolume, c_upper, c_bucket, 0.020, 0.0, "scoop_20L"});
+    b.actions.push_back({210.0 * kSecPerDay, ActionKind::SetEvapFactor, c_bucket, -1, 1.0, 0.0, "uncap_bucket"});
+    b.actions.push_back({220.0 * kSecPerDay, ActionKind::TransferVolume, c_bucket, c_splash, 0.010, 0.0, "pour_10L"});
+    b.actions.push_back({(365.0 + 50.0) * kSecPerDay, ActionKind::InjectExternalVolume, c_splash, -1, 0.500, 0.0, "dump_500L"});
+    b.actions.push_back({(365.0 + 200.0) * kSecPerDay, ActionKind::SetDoorConductance, id_cliff, -1, 0.0, 0.0, "close_cliff"});
+    b.actions.push_back({(365.0 + 200.0) * kSecPerDay + 30.0, ActionKind::SetDoorConductance, id_cliff, -1, 12.0, 0.0, "open_cliff"});
+    b.actions.push_back({(6.0 * 365.0 + 60.0) * kSecPerDay, ActionKind::SetDoorConductance, id_ir, -1, 1.2, 0.0, "widen_ir_gate"});
+    if (mid_run_rebuild) {
+        b.actions.push_back({(4.0 * 365.0 + 10.0) * kSecPerDay, ActionKind::RebuildDam, id_dam, -1, 0.0, 33.0, "rebuild_stone_dam"});
+        b.actions.push_back({(4.0 * 365.0 + 10.0) * kSecPerDay, ActionKind::SetDoorConductance, id_bypass, -1, 32.0, 0.0, "open_bypass"});
+    }
+    std::stable_sort(b.actions.begin(), b.actions.end(), [](const ActionDef &x, const ActionDef &y) {
+        return x.t_s < y.t_s;
+    });
+
+    b.init_volumes.assign(b.graph.containers.size(), 0.0);
+    b.init_volumes[c_hill] = 100000.0;
+    b.init_volumes[c_upper] = 240000.0;
+    b.init_volumes[c_tcanal] = 3500.0;
+    b.init_volumes[c_twin] = 175000.0;
+    b.init_volumes[c_r1a] = 10000.0;
+    b.init_volumes[c_r1b] = 10000.0;
+    b.init_volumes[c_r1c] = 10000.0;
+    b.init_volumes[c_res] = 150000.0;
+    b.init_volumes[c_farm] = 10000.0;
+    b.init_volumes[c_lowr] = 20000.0;
+
+    b.idx_upper = c_upper;
+    b.idx_reservoir = c_res;
+    b.idx_farm = c_farm;
+    b.idx_bypass = c_bypass;
+    b.idx_village = c_village;
+    b.idx_bucket = c_bucket;
+    b.idx_splash = c_splash;
+    b.idx_downhill = c_downhill;
+    b.door_main_dam = id_dam;
+    b.door_cliff_main = id_cliff;
+    b.door_bypass_gate = id_bypass;
+    b.door_ir_gate = id_ir;
+    return b;
+}
+
+void append_basin_to_graph(GraphDef &g, std::vector<double> &init_v,
+        bool stone_dam, bool dig_bypass, bool stone_irrigation, double scale,
+        int32_t &out_dam_door, int32_t &out_village_idx, int32_t &out_farm_idx) {
+    const int32_t base_c = static_cast<int32_t>(g.containers.size());
+    auto add_c = [&](ContainerDef c) -> int32_t {
+        for (auto &k : c.knots) {
+            k.volume_m3 *= scale;
+            k.area_m2 *= scale;
+            k.seep_area_m2 *= scale;
+        }
+        c.rain_area_m2 *= scale;
+        if (c.seep_target >= 0) c.seep_target += base_c;
+        const int32_t id = static_cast<int32_t>(g.containers.size());
+        g.containers.push_back(std::move(c));
+        return id;
+    };
+    auto add_d = [&](DoorDef d) -> int32_t {
+        d.conductance *= scale;
+        d.max_conductance *= scale;
+        const int32_t id = static_cast<int32_t>(g.doors.size());
+        g.doors.push_back(std::move(d));
+        return id;
+    };
+
+    const int32_t c_hill   = add_c({"Hill",      {{0,60,0,0},{80000,62,2e5,2e5},{400000,68,5e5,5e5}}, 2.0e6, 0.35, 1.5e-7, -1, 0, false, {}});
+    const int32_t c_upper  = add_c({"UpperLake", {{0,44,0,0},{150000,48,45000,45000},{300000,50.5,65000,65000},{1.2e6,58,1.2e5,1.2e5}}, 80000, 1.0, 2e-8, -1, 0, false, {}});
+    const int32_t c_tcan   = add_c({"TwinCanal", {{0,47.5,0,0},{4000,49.5,2000,2000},{30000,58,3500,3500}}, 2000, 1.0, 0.0, -1, 0, false, {}});
+    const int32_t c_twin   = add_c({"TwinLake",  {{0,45,0,0},{100000,48,35000,35000},{220000,50.5,50000,50000},{9e5,58,90000,90000}}, 250000, 1.0, 2e-8, -1, 1, false, {}});
+    const int32_t c_trib1  = add_c({"TribHill",  {{0,55,0,0},{40000,57,1e5,1e5},{200000,63,2e5,2e5}}, 5.0e5, 0.35, 1.5e-7, -1, 0, false, {}});
+    const int32_t c_trib2  = add_c({"TribCreek", {{0,41,0,0},{5000,42.5,4000,4000},{40000,47,8000,8000}}, 6000, 1.0, 5e-8, -1, 0, false, {}});
+    const int32_t c_r1a    = add_c({"River1A",   {{0,40,0,0},{8000,41,8000,8000},{60000,44.5,16000,16000},{4e5,52,25000,25000}}, 12000, 1.0, 5e-8, -1, 0, false, {}});
+    const int32_t c_r1b    = add_c({"River1B",   {{0,34,0,0},{8000,35,8000,8000},{60000,38.5,16000,16000},{4e5,46,25000,25000}}, 12000, 1.0, 5e-8, -1, 0, false, {}});
+    const int32_t c_r1c    = add_c({"River1C",   {{0,28,0,0},{8000,29,8000,8000},{60000,32.5,16000,16000},{4e5,40,25000,25000}}, 12000, 1.0, 5e-8, -1, 0, false, {}});
+    const int32_t c_res    = add_c({"Reservoir", {{0,18,0,0},{180000,21.5,45000,45000},{350000,24.5,65000,65000},{480000,26.5,80000,80000},{1.4e6,34,1.2e5,1.2e5}}, 60000, 1.0, 1e-8, -1, 0, false, {}});
+    const int32_t c_fsoil  = add_c({"FarmSoil",  {{0,12,0,0},{50000,15,20000,20000},{300000,20,20000,20000}}, 0, 0.2, 4e-7, -1, 0, false, {}});
+    const int32_t c_ircan1 = add_c({"IrrCanalA", {{0,20,0,0},{1500,21,2000,3000},{15000,24,3000,5000}}, 1500, 1.0, stone_irrigation ? 0.0 : 1.5e-4, c_fsoil - base_c, 0, false, {}});
+    const int32_t c_ircan2 = add_c({"IrrCanalB", {{0,19.5,0,0},{1500,20.5,2000,3000},{15000,23.5,3000,5000}}, 1500, 1.0, stone_irrigation ? 0.0 : 1.5e-4, c_fsoil - base_c, 0, false, {}});
+    const int32_t c_farm   = add_c({"Farm",      {{0,18,0,0},{5000,18.5,10000,10000},{40000,20,25000,25000}}, 20000, 1.0, 2e-6, c_fsoil - base_c, 0, false, {}});
+    const int32_t c_byp    = add_c({"Bypass",    {{0,15,0,0},{12000,17,6000,6000},{120000,23,12000,12000}}, 0, 1.0, 0.0, -1, 0, false, {}});
+    const int32_t c_low1   = add_c({"LowerRivA", {{0,10,0,0},{24000,12,12000,12000},{42000,13,18000,18000},{180000,16.5,40000,40000}}, 15000, 1.0, 2e-8, -1, 0, false, {}});
+    const int32_t c_low2   = add_c({"LowerRivB", {{0,8,0,0},{20000,10,12000,12000},{150000,14,35000,35000}}, 12000, 1.0, 2e-8, -1, 0, false, {}});
+    const int32_t c_vsoil  = add_c({"VillSoil",  {{0,8,0,0},{80000,10,30000,30000},{400000,14,30000,30000}}, 0, 0.2, 5e-7, -1, 0, false, {}});
+    const int32_t c_vill   = add_c({"Village",   {{0,11.2,0,0},{50,11.205,12000,12000},{15000,12.2,25000,25000},{55000,13.0,50000,50000},{400000,17.0,1e5,1e5}}, 0, 1.0, 1.2e-5, c_vsoil - base_c, 0, false, {{"flood", 1, 0.0, true, true}}});
+    const int32_t c_pond   = add_c({"SidePond",  {{0,14,0,0},{10000,15.5,6000,6000},{50000,18,12000,12000}}, 8000, 1.0, 5e-8, -1, 0, false, {}});
+
+    add_d({"HillRunoff", c_hill, c_upper, 61.5, 6.5, false, false, 0.0});
+    add_d({"TribRunoff", c_trib1, c_trib2, 56.5, 3.0, false, false, 0.0});
+    add_d({"TribJoin", c_trib2, c_r1b, 41.2, 4.0, false, false, 0.0});
+    add_d({"TwinA", c_upper, c_tcan, 48.0, 8.0, true, false, 0.0});
+    add_d({"TwinB", c_tcan, c_twin, 48.0, 8.0, true, false, 0.0});
+    add_d({"UpperOut", c_upper, c_r1a, 49.0, 4.5, false, false, 0.0});
+    add_d({"R1AB", c_r1a, c_r1b, 40.0, 6.0, false, false, 0.0});
+    add_d({"R1BC", c_r1b, c_r1c, 34.0, 6.0, false, false, 0.0});
+    add_d({"R1Res", c_r1c, c_res, 28.0, 6.0, false, false, 0.0});
+
+    DoorDef dam;
+    dam.name = stone_dam ? "StoneDam" : "EarthDam";
+    dam.a = c_res;
+    dam.b = c_low1;
+    dam.sill_m = 26.0;
+    dam.conductance = 12.0;
+    dam.is_dam = true;
+    dam.base_sill_m = 19.0;
+    dam.max_conductance = 75.0;
+    dam.pressure_limit_head_m = stone_dam ? 33.0 : 26.8;
+    dam.erode_rate = stone_dam ? 0.0 : 0.004;
+    dam.collapse_wear_frac = 0.30;
+    out_dam_door = add_d(dam);
+
+    add_d({"Culvert", c_res, c_low1, 20.5, 1.4, false, false, 0.0});
+    add_d({"Spillway", c_res, c_low1, 24.5, 10.0, false, false, 0.0});
+    add_d({"IrrGate", c_res, c_ircan1, 18.8, 0.55, false, false, 0.0});
+    add_d({"IrrAB", c_ircan1, c_ircan2, 20.2, 2.0, false, false, 0.0});
+    add_d({"IrrOut", c_ircan2, c_farm, 19.7, 2.0, false, false, 0.0});
+    add_d({"FarmOut", c_farm, c_low2, 19.2, 2.0, false, false, 0.0});
+    add_d({"BypassGate", c_res, c_byp, 23.8, dig_bypass ? 32.0 : 0.0, false, false, 0.0});
+    add_d({"BypassCliff", c_byp, -1, 15.0, 35.0, false, false, 0.0});
+    add_d({"Levee", c_low1, c_vill, 13.0, 28.0, true, false, 0.0});
+    add_d({"LowAB", c_low1, c_low2, 10.2, 14.0, false, false, 0.0});
+    add_d({"PondOut", c_pond, c_low2, 15.8, 2.0, false, false, 0.0});
+    add_d({"CliffMain", c_low2, -1, 8.2, 14.0, false, false, 0.0});
+
+    init_v.resize(g.containers.size(), 0.0);
+    init_v[c_hill] = 100000 * scale;
+    init_v[c_upper] = 240000 * scale;
+    init_v[c_tcan] = 3500 * scale;
+    init_v[c_twin] = 175000 * scale;
+    init_v[c_trib1] = 45000 * scale;
+    init_v[c_trib2] = 4000 * scale;
+    init_v[c_r1a] = 10000 * scale;
+    init_v[c_r1b] = 10000 * scale;
+    init_v[c_r1c] = 10000 * scale;
+    init_v[c_res] = 240000 * scale;
+    init_v[c_farm] = 10000 * scale;
+    init_v[c_low1] = 20000 * scale;
+    init_v[c_low2] = 18000 * scale;
+    init_v[c_pond] = 8000 * scale;
+    out_village_idx = c_vill;
+    out_farm_idx = c_farm;
+}
+
+void test_validation_and_codec() {
+    std::cout << "[Test 1] Boundary Validation & Transactional Save/Load Codec\n";
+    auto weather = generate_10yr_weather();
+    std::string err;
+
+    // 1. 空图拒绝
+    GraphDef bad_empty;
+    CHECK(ContainerWorld::try_create(bad_empty, weather, {}, err) == nullptr, err);
+
+    // 2. 非递增折点拒绝
+    GraphDef bad_knots;
+    bad_knots.containers.push_back({"Bad", {{0, 10, 0, 0}, {0, 11, 1, 1}}, 0, 1, 0, -1, 0, false, {}});
+    CHECK(ContainerWorld::try_create(bad_knots, weather, {}, err) == nullptr, err);
+
+    // 3. 永动机水泵 lift_ratio >= 1.0 拒绝
+    GraphDef bad_pump;
+    bad_pump.containers.push_back({"Top", {{0, 20, 0, 0}, {100, 25, 20, 0}}, 0, 0, 0, -1, 0, false, {}});
+    bad_pump.containers.push_back({"Bot", {{0, 0, 0, 0}, {100, 5, 20, 0}}, 0, 0, 0, -1, 0, false, {}});
+    bad_pump.doors.push_back({"Chute", 0, 1, 20, 0.2, false, false, 0.0});
+    bad_pump.pumps.push_back({"Perpetual", 0, 1, 0, 1.0});
+    CHECK(ContainerWorld::try_create(bad_pump, weather, {}, err) == nullptr, err);
+
+    // 4. 事务式读档校验（CRC 损坏、魔数错、版本错、拓扑指纹错绝不破坏旧状态）
+    auto b = build_complex_island(false, false, false, false);
+    auto world = ContainerWorld::try_create(b.graph, weather, b.actions, err);
+    CHECK(world != nullptr, err);
+    WorldState st;
+    CHECK(world->make_initial_state(b.init_volumes, st, err), err);
+    std::string bytes = world->save_state(st);
+    CHECK(!bytes.empty());
+
+    WorldState sentinel = st;
+    sentinel.t_s = 12345.0;
+    sentinel.volumes_m3[0] = 777.0;
+
+    std::string bad_crc = bytes;
+    bad_crc.back() ^= 0x55;
+    CHECK(!world->load_state(bad_crc, sentinel, err));
+    CHECK(sentinel.t_s == 12345.0 && sentinel.volumes_m3[0] == 777.0, "CRC 失败不应污染旧状态");
+
+    std::string bad_magic = bytes;
+    bad_magic[0] = 'X';
+    CHECK(!world->load_state(bad_magic, sentinel, err));
+    CHECK(sentinel.t_s == 12345.0 && sentinel.volumes_m3[0] == 777.0);
+
+    std::string bad_ver = bytes;
+    bad_ver[4] = 99;
+    CHECK(!world->load_state(bad_ver, sentinel, err));
+    CHECK(sentinel.t_s == 12345.0 && sentinel.volumes_m3[0] == 777.0);
+
+    std::string bad_schema = bytes;
+    bad_schema[8] ^= 0x01;
+    CHECK(!world->load_state(bad_schema, sentinel, err));
+    CHECK(sentinel.t_s == 12345.0 && sentinel.volumes_m3[0] == 777.0);
+
+    CHECK(world->load_state(bytes, sentinel, err), err);
+    CHECK(sentinel.t_s == 0.0 && sentinel.volumes_m3[0] == b.init_volumes[0]);
+    std::cout << "  PASS (save size=" << bytes.size() << " bytes)\n\n";
+}
+
+void test_ten_year_complex_island_and_30d_1s() {
+    auto weather = generate_10yr_weather();
+    std::string err;
+
+    // [Test 2A] 30 天暴雨 + 溃坝窗：逐 1 秒真展开基准 vs 折叠快进
+    {
+        std::cout << "[Test 2A] 30-Day Storm & Breach: Brute-Force 1s vs Folded\n";
+        auto b = build_complex_island(false, false, false, false);
+        auto world = ContainerWorld::try_create(b.graph, weather, b.actions, err);
+        CHECK(world != nullptr, err);
+        const double t_start = (2.0 * 365.0 + 185.0) * kSecPerDay;
+        const double t_end = (2.0 * 365.0 + 215.0) * kSecPerDay;
+
+        WorldState prep;
+        CHECK(world->make_initial_state(b.init_volumes, prep, err), err);
+        AdvanceOptions opt_fold;
+        opt_fold.folded = true;
+        CHECK(world->advance_to(prep, t_start, opt_fold, err), err);
+
+        WorldState ref1s = prep;
+        AdvanceOptions opt_1s;
+        opt_1s.folded = false;
+        opt_1s.unfolded_dt_s = 1.0;
+        world->reset_stats();
+        const auto a0 = std::chrono::steady_clock::now();
+        CHECK(world->advance_to(ref1s, t_end, opt_1s, err), err);
+        const double ref_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a0).count();
+
+        WorldState folded = prep;
+        world->reset_stats();
+        const auto b0 = std::chrono::steady_clock::now();
+        CHECK(world->advance_to(folded, t_end, opt_fold, err), err);
+        const double fold_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - b0).count();
+
+        const auto diff = compare_states(b.graph, ref1s, folded);
+        std::cout << "  1s Ref: " << ref_ms << " ms | Folded: " << fold_ms << " ms ("
+                  << (ref_ms / std::max(fold_ms, 0.001)) << "x) | max_rel=" << std::scientific << diff.max_vol_rel
+                  << " | sill_diff=" << diff.max_sill_diff << " m | events="
+                  << (diff.event_seq_match ? "EXACT" : diff.first_event_mismatch)
+                  << " (dt=" << diff.max_event_dt << " s)\n" << std::fixed;
+        CHECK(folded.doors[b.door_main_dam].breached, "第 3 年土坝必须真溃坝");
+        CHECK(diff.max_vol_rel < 1e-5, "30 天溃坝相对误差过大");
+        CHECK(diff.max_sill_diff < 1e-9, "坝高差过大");
+        CHECK(diff.event_seq_match, "30 天溃坝事件序列不一致: " + diff.first_event_mismatch);
+        CHECK(diff.max_event_dt < 1.5, "30 天溃坝事件时差过大");
+    }
+
+    // [Test 2B] 完整 10 年三轨对照（放任不管）
+    {
+        std::cout << "[Test 2B] FULL 10 YEARS — 3-Track Equivalence (Unfolded 60s / Folded / 200 Random + 5 SaveLd + Cache Clear)\n";
+        auto b = build_complex_island(false, false, false, false);
+        auto world = ContainerWorld::try_create(b.graph, weather, b.actions, err);
+        CHECK(world != nullptr, err);
+        // 自动切分分量应包含：主流域、独立水桶、泼水坡地组（共 3 个独立分量！）
+        CHECK(world->component_count() == 3, "预期 3 个独立连通分量");
+
+        WorldState pathA, pathB, pathC;
+        CHECK(world->make_initial_state(b.init_volumes, pathA, err), err);
+        CHECK(world->make_initial_state(b.init_volumes, pathB, err), err);
+        CHECK(world->make_initial_state(b.init_volumes, pathC, err), err);
+        const double init_total_v = compute_total_stored_volume(pathB);
+
+        AdvanceOptions optA;
+        optA.folded = false;
+        optA.unfolded_dt_s = 60.0;
+        world->reset_stats();
+        const auto a0 = std::chrono::steady_clock::now();
+        CHECK(world->advance_to(pathA, kTenYearsSec, optA, err), err);
+        const double msA = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a0).count();
+
+        AdvanceOptions optB;
+        optB.folded = true;
+        world->reset_stats();
+        const auto b0 = std::chrono::steady_clock::now();
+        CHECK(world->advance_to(pathB, kTenYearsSec, optB, err), err);
+        const double msB = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - b0).count();
+        const SolverStats statsB = world->last_stats();
+
+        std::mt19937_64 rng(999);
+        std::uniform_real_distribution<double> u_t(1.0, kTenYearsSec - 1.0);
+        std::vector<double> probes;
+        for (int i = 0; i < 195; ++i) probes.push_back(u_t(rng));
+        probes.push_back(209.5 * kSecPerDay);
+        probes.push_back(220.0 * kSecPerDay + 5.0);
+        probes.push_back((365.0 + 200.0) * kSecPerDay + 5.0);
+        probes.push_back((365.0 + 200.0) * kSecPerDay + 11.0);
+        probes.push_back((2.0 * 365.0 + 195.4) * kSecPerDay);
+        std::sort(probes.begin(), probes.end());
+        probes.push_back(kTenYearsSec);
+
+        double bucket_after_200d = -1.0;
+        double downhill_after_10L = -1.0;
+        double wf_5s = -1.0;
+        double wf_11s = -1.0;
+        const auto c0 = std::chrono::steady_clock::now();
+        for (size_t i = 0; i < probes.size(); ++i) {
+            if (i % 5 == 0 && probes[i] - pathC.t_s > 120.0) {
+                CHECK(world->advance_to(pathC, probes[i] - 120.0, optB, err), err);
+                AdvanceOptions opt_short;
+                opt_short.folded = false;
+                opt_short.unfolded_dt_s = 10.0;
+                CHECK(world->advance_to(pathC, probes[i], opt_short, err), err);
+            } else {
+                CHECK(world->advance_to(pathC, probes[i], optB, err), err);
+            }
+            if (std::abs(probes[i] - 209.5 * kSecPerDay) < 1e-6) bucket_after_200d = pathC.volumes_m3[b.idx_bucket];
+            if (std::abs(probes[i] - (220.0 * kSecPerDay + 5.0)) < 1e-6) downhill_after_10L = pathC.volumes_m3[b.idx_downhill];
+            if (std::abs(probes[i] - ((365.0 + 200.0) * kSecPerDay + 5.0)) < 1e-6) wf_5s = pathC.waterfall_inflight_m3[b.door_cliff_main];
+            if (std::abs(probes[i] - ((365.0 + 200.0) * kSecPerDay + 11.0)) < 1e-6) wf_11s = pathC.waterfall_inflight_m3[b.door_cliff_main];
+
+            if (i == 20 || i == 60 || i == 100 || i == 140 || i == 180) {
+                std::string saved = world->save_state(pathC);
+                WorldState reloaded;
+                CHECK(world->load_state(saved, reloaded, err), err);
+                pathC = std::move(reloaded);
+                if (i == 60 || i == 140) world->clear_caches();
+            }
+        }
+        const double msC = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - c0).count();
+
+        const auto diffAB = compare_states(b.graph, pathA, pathB);
+        const auto diffAC = compare_states(b.graph, pathA, pathC);
+        const double mass_res = compute_mass_residual(pathB, init_total_v);
+
+        bool village_flooded = false, village_dried = false, downhill_woke = false, downhill_dried = false;
+        for (const auto &ev : pathB.events) {
+            if (ev.subject_id == b.idx_village && ev.kind == EventKind::ThresholdUp) village_flooded = true;
+            if (ev.subject_id == b.idx_village && ev.kind == EventKind::ThresholdDown) village_dried = true;
+            if (ev.subject_id == b.idx_downhill && ev.kind == EventKind::ThresholdUp) downhill_woke = true;
+            if (ev.subject_id == b.idx_downhill && ev.kind == EventKind::ThresholdDown) downhill_dried = true;
+        }
+
+        std::cout << "  A(60s): " << msA << " ms | B(Fold): " << msB << " ms (" << (msA / std::max(msB, 0.001))
+                  << "x) | C(200Rnd+5Save): " << msC << " ms | comps=" << world->component_count() << "\n";
+        std::cout << "  [B stats] linear=" << statsB.linear_steps << " breach=" << statsB.breach_steps
+                  << " bisections=" << statsB.bisections << " exp_builds=" << statsB.exp_cache_builds
+                  << " exp_hits=" << statsB.exp_cache_hits << "\n";
+        std::cout << "  [A vs B] max|dV|=" << std::scientific << diffAB.max_vol_abs << " m3 (rel=" << diffAB.max_vol_rel
+                  << ") | events=" << (diffAB.event_seq_match ? "EXACT" : diffAB.first_event_mismatch)
+                  << " (dt=" << diffAB.max_event_dt << " s)\n";
+        std::cout << "  [A vs C] max|dV|=" << diffAC.max_vol_abs << " m3 (rel=" << diffAC.max_vol_rel
+                  << ") | events=" << (diffAC.event_seq_match ? "EXACT" : diffAC.first_event_mismatch)
+                  << " (dt=" << diffAC.max_event_dt << " s)\n";
+        std::cout << "  Mass residual=" << mass_res << " m3 | rain_in=" << pathB.total_rain_in_m3 << " m3\n" << std::fixed;
+        std::cout << "  Bucket 199.5d=" << (bucket_after_200d * 1000.0) << " L | Splash10L downhill="
+                  << (downhill_after_10L * 1000.0) << " L | WF +5s=" << wf_5s << " m3, +11s=" << wf_11s << " m3\n\n";
+
+        CHECK(diffAB.max_vol_rel < 1e-6, "A vs B 相对误差过大");
+        CHECK(diffAC.max_vol_rel < 1e-6, "A vs C 相对误差过大");
+        CHECK(diffAB.event_seq_match, "A vs B 事件序列不一致: " + diffAB.first_event_mismatch);
+        CHECK(diffAC.event_seq_match, "A vs C 事件序列不一致: " + diffAC.first_event_mismatch);
+        CHECK(diffAB.max_event_dt < 1e-2, "A vs B 事件时差过大");
+        CHECK(diffAC.max_event_dt < 1e-2, "A vs C 事件时差过大");
+        CHECK(std::abs(mass_res) < 1e-2, "质量守恒残差过大");
+        CHECK(pathB.doors[b.door_main_dam].breached, "土坝应溃塌");
+        CHECK(village_flooded && village_dried, "村子应经历淹水与干透回休眠");
+        CHECK(std::abs(bucket_after_200d - 0.020) < 1e-12, "盖盖水桶 199.5 天应零蒸发");
+        CHECK(downhill_after_10L == 0.0, "泼 10L 不应越过 50L 湿膜门槛");
+        CHECK(downhill_woke && downhill_dried, "破 500L 罐应唤醒下坡并最终干透休眠");
+        CHECK(wf_5s > 0.1 && wf_11s == 0.0, "500m 瀑布关闸延迟异常");
+    }
+
+    // [Test 2C] 石坝 + 泄洪渠 + 石渠保村，及第 5 年中途返岛重建
+    {
+        std::cout << "[Test 2C] 10-Year Flood Protection & Mid-Run Year 5 Rebuild\n";
+        auto b_stone = build_complex_island(true, true, true, false);
+        auto w_stone = ContainerWorld::try_create(b_stone.graph, weather, b_stone.actions, err);
+        CHECK(w_stone != nullptr, err);
+        WorldState sA, sB;
+        CHECK(w_stone->make_initial_state(b_stone.init_volumes, sA, err), err);
+        CHECK(w_stone->make_initial_state(b_stone.init_volumes, sB, err), err);
+        AdvanceOptions oA; oA.folded = false; oA.unfolded_dt_s = 60.0;
+        AdvanceOptions oB; oB.folded = true;
+        CHECK(w_stone->advance_to(sA, kTenYearsSec, oA, err), err);
+        CHECK(w_stone->advance_to(sB, kTenYearsSec, oB, err), err);
+        const auto d_stone = compare_states(b_stone.graph, sA, sB);
+
+        bool vill_flooded_stone = false, bypass_woke = false;
+        for (const auto &ev : sB.events) {
+            if (ev.subject_id == b_stone.idx_village && ev.kind == EventKind::ThresholdUp) vill_flooded_stone = true;
+            if (ev.subject_id == b_stone.idx_bypass && ev.kind == EventKind::ThresholdUp) bypass_woke = true;
+        }
+        CHECK(!sB.doors[b_stone.door_main_dam].breached, "石坝应完好");
+        CHECK(bypass_woke, "泄洪渠应自动唤醒排洪");
+        CHECK(!vill_flooded_stone && sB.volumes_m3[b_stone.idx_village] == 0.0, "保村场景村子应 0 积水");
+        CHECK(d_stone.max_vol_rel < 1e-6 && d_stone.event_seq_match, "石坝场景 A vs B 不一致: " + d_stone.first_event_mismatch);
+
+        auto b_mid = build_complex_island(false, false, false, true);
+        auto w_mid = ContainerWorld::try_create(b_mid.graph, weather, b_mid.actions, err);
+        CHECK(w_mid != nullptr, err);
+        if (!w_mid) return;
+        WorldState mA, mB;
+        CHECK(w_mid->make_initial_state(b_mid.init_volumes, mA, err), err);
+        CHECK(w_mid->make_initial_state(b_mid.init_volumes, mB, err), err);
+        CHECK(w_mid->advance_to(mA, kTenYearsSec, oA, err), err);
+        CHECK(w_mid->advance_to(mB, kTenYearsSec, oB, err), err);
+        const auto d_mid = compare_states(b_mid.graph, mA, mB);
+        int village_flood_count = 0;
+        for (const auto &ev : mB.events) {
+            if (ev.subject_id == b_mid.idx_village && ev.kind == EventKind::ThresholdUp) ++village_flood_count;
+        }
+        CHECK(!mB.doors[b_mid.door_main_dam].breached, "第 5 年重修后石坝应扛住第 8 年特大暴雨");
+        CHECK(village_flood_count == 1, "第 3 年应淹一次，第 8 年不应再淹");
+        CHECK(d_mid.max_vol_rel < 1e-6 && d_mid.event_seq_match, "中途干预 A vs B 不一致: " + d_mid.first_event_mismatch);
+        std::cout << "  PASS (stone rel=" << std::scientific << d_stone.max_vol_rel
+                  << ", mid rel=" << d_mid.max_vol_rel << ")\n\n" << std::fixed;
+    }
+}
+
+void test_200_containers_multithread() {
+    std::cout << "[Test 3] 200-Container Giant Island (10 Auto-Detected Basins) x 10 Years ST vs MT Bit-Exact\n";
+    auto weather = generate_10yr_weather();
+    GraphDef g;
+    std::vector<double> init_v;
+    std::vector<int32_t> dam_doors;
+    for (int b = 0; b < 10; ++b) {
+        int32_t d_id = -1, v_id = -1, f_id = -1;
+        append_basin_to_graph(g, init_v, (b % 3 == 0), (b % 2 == 0), false, 0.6 + 0.15 * b, d_id, v_id, f_id);
+        dam_doors.push_back(d_id);
+    }
+    CHECK(g.containers.size() == 200);
+
+    std::string err;
+    auto world_st = ContainerWorld::try_create(g, weather, {}, err);
+    auto world_mt = ContainerWorld::try_create(g, weather, {}, err);
+    CHECK(world_st != nullptr && world_mt != nullptr, err);
+    CHECK(world_st->component_count() == 10, "Union-Find 应自动拆成 10 个独立流域");
+
+    WorldState st1, st10;
+    CHECK(world_st->make_initial_state(init_v, st1, err), err);
+    CHECK(world_mt->make_initial_state(init_v, st10, err), err);
+    const double init_sum = compute_total_stored_volume(st1);
+
+    AdvanceOptions opt1; opt1.folded = true; opt1.num_threads = 1;
+    AdvanceOptions opt10; opt10.folded = true; opt10.num_threads = 10;
+
+    const auto t0 = std::chrono::steady_clock::now();
+    CHECK(world_st->advance_to(st1, kTenYearsSec, opt1, err), err);
+    const double ms1 = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+
+    const auto m0 = std::chrono::steady_clock::now();
+    CHECK(world_mt->advance_to(st10, kTenYearsSec, opt10, err), err);
+    const double ms10 = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - m0).count();
+
+    CHECK(states_bit_exact(st1, st10), "单核与 10 核终态/事件/账本必须逐比特完全一致");
+    const double res = compute_mass_residual(st1, init_sum);
+    CHECK(std::abs(res) < 1e-1, "200 容器 10 年质量残差过大");
+
+    // 对前 2 个代表流域（0=石坝+泄洪渠，1=土坝无泄洪渠）跑独立单流域 60s 展开对拍
+    GraphDef g_sub;
+    std::vector<double> iv_sub;
+    int32_t sd = -1, sv = -1, sf = -1;
+    append_basin_to_graph(g_sub, iv_sub, false, false, false, 0.75, sd, sv, sf);
+    auto w_sub = ContainerWorld::try_create(g_sub, weather, {}, err);
+    WorldState rA, rB;
+    CHECK(w_sub->make_initial_state(iv_sub, rA, err), err);
+    CHECK(w_sub->make_initial_state(iv_sub, rB, err), err);
+    AdvanceOptions oA; oA.folded = false; oA.unfolded_dt_s = 60.0;
+    CHECK(w_sub->advance_to(rA, kTenYearsSec, oA, err), err);
+    CHECK(w_sub->advance_to(rB, kTenYearsSec, opt1, err), err);
+    const auto d_sub = compare_states(g_sub, rA, rB);
+    CHECK(d_sub.max_vol_rel < 1e-6 && d_sub.event_seq_match, "200 容器代表流域折展不一致");
+
+    int breached = 0;
+    for (int32_t id : dam_doors) if (st1.doors[id].breached) ++breached;
+    std::cout << "  ST=" << ms1 << " ms | MT(10T)=" << ms10 << " ms | BitExact="
+              << (states_bit_exact(st1, st10) ? "YES" : "NO")
+              << " | RepRelErr=" << std::scientific << d_sub.max_vol_rel
+              << " | MassRes=" << res << " m3 | Breached=" << breached << "/10\n\n" << std::fixed;
+}
+
+void test_pump_loop_and_non_metzler_guard() {
+    std::cout << "[Test 4] PumpLoop Monotonic Dissipation (ZERO Perpetual Motion) & Non-Metzler Guard\n";
+    std::vector<WeatherSegment> dry(1);
+    dry[0] = {0.0, kTenYearsSec, 0.0, {0.0}};
+
+    GraphDef g;
+    g.containers.push_back({"UpperTower", {{0, 20.0, 0, 0}, {500.0, 25.0, 100, 0}}, 0, 0, 0, -1, 0, false, {}});
+    g.containers.push_back({"LowerPool", {{0, 0.0, 0, 0}, {1000.0, 5.0, 200, 0}}, 0, 0, 0, -1, 0, false, {}});
+    g.doors.push_back({"WaterwheelChute", 0, 1, 20.0, 0.20, false, false, 0.0});
+    g.pumps.push_back({"WheelPump", 0, 1, 0, 0.55});
+
+    std::string err;
+    auto world = ContainerWorld::try_create(g, dry, {}, err);
+    CHECK(world != nullptr, err);
+    WorldState ref1s, folded;
+    CHECK(world->make_initial_state({500.0, 200.0}, ref1s, err), err);
+    CHECK(world->make_initial_state({500.0, 200.0}, folded, err), err);
+    const double e_init = world->total_potential_energy_j(folded);
+    double e_prev = e_init;
+    double max_dv_24h = 0.0;
+    AdvanceOptions o1; o1.folded = false; o1.unfolded_dt_s = 1.0;
+    AdvanceOptions oF; oF.folded = true;
+    for (int hr = 1; hr <= 24; ++hr) {
+        CHECK(world->advance_to(ref1s, hr * kSecPerHour, o1, err), err);
+        CHECK(world->advance_to(folded, hr * kSecPerHour, oF, err), err);
+        const double e_now = world->total_potential_energy_j(folded);
+        CHECK(e_now <= e_prev + 1e-6, "泵回环势能不得上升");
+        e_prev = e_now;
+        for (size_t i = 0; i < 2; ++i) max_dv_24h = std::max(max_dv_24h, std::abs(ref1s.volumes_m3[i] - folded.volumes_m3[i]));
+    }
+    CHECK(world->advance_to(folded, kTenYearsSec, oF, err), err);
+    const double e_final = world->total_potential_energy_j(folded);
+    const double res = compute_mass_residual(folded, 700.0);
+    CHECK(max_dv_24h < 1e-6 && e_final < e_init && std::abs(res) < 1e-8);
+
+    // 独立源池抽水（非 Metzler 负非对角元防护路径）
+    GraphDef g_nm;
+    g_nm.containers.push_back({"Top", {{0, 20, 0, 0}, {500, 25, 100, 0}}, 0, 0, 0, -1, 0, false, {}});
+    g_nm.containers.push_back({"Tail", {{0, 0, 0, 0}, {1000, 5, 200, 0}}, 0, 0, 0, -1, 0, false, {}});
+    g_nm.containers.push_back({"Well", {{0, 0, 0, 0}, {400, 4, 100, 0}}, 0, 0, 0, -1, 0, false, {}});
+    g_nm.doors.push_back({"Chute", 0, 1, 20.0, 0.20, false, false, 0.0});
+    g_nm.pumps.push_back({"RemotePump", 0, 2, 0, 0.40});
+    auto w_nm = ContainerWorld::try_create(g_nm, dry, {}, err);
+    CHECK(w_nm != nullptr, err);
+    WorldState n1, nF;
+    CHECK(w_nm->make_initial_state({400.0, 100.0, 300.0}, n1, err), err);
+    CHECK(w_nm->make_initial_state({400.0, 100.0, 300.0}, nF, err), err);
+    CHECK(w_nm->advance_to(n1, 10.0 * kSecPerHour, o1, err), err);
+    CHECK(w_nm->advance_to(nF, 10.0 * kSecPerHour, oF, err), err);
+    const auto d_nm = compare_states(g_nm, n1, nF);
+    CHECK(d_nm.max_vol_rel < 1e-6 && std::abs(compute_mass_residual(nF, 800.0)) < 1e-8);
+    std::cout << "  PASS (24h max|dV|=" << std::scientific << max_dv_24h
+              << ", E: " << std::fixed << (e_init / 1e6) << " -> " << (e_final / 1e6)
+              << " MJ, NonMetzler rel=" << std::scientific << d_nm.max_vol_rel << ")\n\n" << std::fixed;
+}
+
+void test_chained_sky_islands_and_large_chain() {
+    std::cout << "[Test 5] Chained Stacked Sky Islands (Exact Causal Group) & 40-Stage River (> MAX_N=32)\n";
+    auto weather = generate_10yr_weather();
+    std::string err;
+
+    // 5A: 上下双浮空岛串联因果组（零均速 FluxStream 涂抹）
+    GraphDef g;
+    g.containers.push_back({"HighHill",    {{0,60,0,0},{80000,62,2e5,2e5},{4e5,68,5e5,5e5}}, 2.2e6, 0.35, 1.5e-7, -1, 0, false, {}});
+    g.containers.push_back({"HighRes",     {{0,18,0,0},{180000,21.5,45000,45000},{340000,26.0,70000,70000},{1.2e6,34,1.2e5,1.2e5}}, 80000, 1.0, 1e-8, -1, 0, false, {}});
+    g.containers.push_back({"HighRiver",   {{0,10,0,0},{20000,12,12000,12000},{160000,16,35000,35000}}, 15000, 1.0, 2e-8, -1, 0, false, {}});
+    g.containers.push_back({"RecvLake",    {{0,20,0,0},{100000,22,40000,40000},{400000,28,80000,80000}}, 40000, 1.0, 2e-8, -1, 0, false, {}});
+    g.containers.push_back({"LowRiver",    {{0,10,0,0},{30000,12.5,15000,15000},{50000,13.5,20000,20000},{250000,17.5,50000,50000}}, 15000, 1.0, 2e-8, -1, 0, false, {}});
+    g.containers.push_back({"LowVillSoil", {{0,8,0,0},{80000,10,30000,30000},{4e5,14,30000,30000}}, 0, 0.2, 5e-7, -1, 0, false, {}});
+    g.containers.push_back({"LowVillage",  {{0,11.5,0,0},{50,11.505,12000,12000},{20000,12.5,25000,25000},{60000,13.5,50000,50000},{4e5,17.5,1e5,1e5}}, 0, 1.0, 1.2e-5, 5, 0, false, {{"low_flood", 1, 0.0, true, true}}});
+
+    g.doors.push_back({"HighHillOut", 0, 1, 61.5, 7.0, false, false, 0.0});
+    DoorDef hdam;
+    hdam.name = "HighEarthDam"; hdam.a = 1; hdam.b = 2; hdam.sill_m = 26.0; hdam.conductance = 12.0;
+    hdam.is_dam = true; hdam.base_sill_m = 19.0; hdam.max_conductance = 85.0;
+    hdam.pressure_limit_head_m = 26.8; hdam.erode_rate = 0.005; hdam.collapse_wear_frac = 0.30;
+    g.doors.push_back(hdam);
+    g.doors.push_back({"HighCulvert", 1, 2, 20.5, 1.5, false, false, 0.0});
+    g.doors.push_back({"HighSpill", 1, 2, 24.8, 7.0, false, false, 0.0});
+    g.doors.push_back({"InterIslandWF", 2, 3, 10.2, 22.0, false, false, 0.0});
+    g.doors.push_back({"RecvOut", 3, 4, 21.0, 18.0, false, false, 0.0});
+    g.doors.push_back({"LowLevee", 4, 6, 13.5, 30.0, true, false, 0.0});
+    g.doors.push_back({"LowCliffOut", 4, -1, 10.2, 14.0, false, false, 0.0});
+    g.causal_links.push_back({2, 3});
+
+    auto w_chain = ContainerWorld::try_create(g, weather, {}, err);
+    CHECK(w_chain != nullptr, err);
+    CHECK(w_chain->component_count() == 1, "跨岛瀑布强串联应并入同一因果组");
+    WorldState cA, cB;
+    CHECK(w_chain->make_initial_state({100000, 200000, 15000, 80000, 20000, 0, 0}, cA, err), err);
+    CHECK(w_chain->make_initial_state({100000, 200000, 15000, 80000, 20000, 0, 0}, cB, err), err);
+    AdvanceOptions oA; oA.folded = false; oA.unfolded_dt_s = 60.0;
+    AdvanceOptions oB; oB.folded = true;
+    CHECK(w_chain->advance_to(cA, kTenYearsSec, oA, err), err);
+    CHECK(w_chain->advance_to(cB, kTenYearsSec, oB, err), err);
+    const auto d_chain = compare_states(g, cA, cB);
+    bool low_flooded = false;
+    for (const auto &ev : cB.events) if (ev.subject_id == 6 && ev.kind == EventKind::ThresholdUp) low_flooded = true;
+    CHECK(low_flooded, "上层岛溃坝应引发下层岛级联洪水");
+    CHECK(d_chain.max_vol_rel < 1e-6 && d_chain.event_seq_match && d_chain.max_event_dt < 1e-2,
+            "双岛因果组 A vs B 不一致: " + d_chain.first_event_mismatch);
+
+    // 5B: 40 级串联河段（突破原型 MAX_N=32 硬限制）
+    GraphDef g40;
+    std::vector<double> iv40(40, 0.0);
+    for (int i = 0; i < 40; ++i) {
+        const double z = 100.0 - 2.0 * i;
+        g40.containers.push_back({"Seg_" + std::to_string(i),
+                {{0, z, 0, 0}, {5000, z + 1.0, 4000, 4000}, {40000, z + 4.0, 8000, 8000}},
+                (i == 0) ? 50000.0 : 1000.0, 1.0, 1e-8, -1, 0, false, {}});
+        if (i == 0) iv40[0] = 6000.0;
+        if (i > 0) g40.doors.push_back({"D_" + std::to_string(i), i - 1, i, z + 2.2, 4.0, false, false, 0.0});
+    }
+    g40.doors.push_back({"Outlet", 39, -1, 22.2, 4.0, false, false, 0.0});
+    std::vector<WeatherSegment> w30d(1, {0.0, 30.0 * kSecPerDay, 3e-8, {2e-6}});
+    auto w40 = ContainerWorld::try_create(g40, w30d, {}, err);
+    CHECK(w40 != nullptr, err);
+    WorldState s40A, s40B;
+    CHECK(w40->make_initial_state(iv40, s40A, err), err);
+    CHECK(w40->make_initial_state(iv40, s40B, err), err);
+    CHECK(w40->advance_to(s40A, 30.0 * kSecPerDay, oA, err), err);
+    CHECK(w40->advance_to(s40B, 30.0 * kSecPerDay, oB, err), err);
+    const auto d40 = compare_states(g40, s40A, s40B);
+    CHECK(d40.max_vol_rel < 1e-6 && std::abs(compute_mass_residual(s40B, 6000.0)) < 1e-5);
+    std::cout << "  PASS (chained rel=" << std::scientific << d_chain.max_vol_rel
+              << ", dt=" << d_chain.max_event_dt << " s | 40-seg rel=" << d40.max_vol_rel << ")\n\n" << std::fixed;
+}
+
+} // namespace
+
+int main() {
+    std::cout << std::unitbuf << std::fixed << std::setprecision(4);
+    std::cout << "=====================================================================\n";
+    std::cout << "  Zhouzhu Pure-Container Liquid Water Core Library Tests (Step 1)\n";
+    std::cout << "=====================================================================\n\n";
+
+    test_validation_and_codec();
+    test_ten_year_complex_island_and_30d_1s();
+    test_200_containers_multithread();
+    test_pump_loop_and_non_metzler_guard();
+    test_chained_sky_islands_and_large_chain();
+
+    if (g_failures > 0) {
+        std::cerr << "FAILED: " << g_failures << " check(s) failed.\n";
+        return 1;
+    }
+    std::cout << "ALL CHECKS PASSED!\n";
+    return 0;
+}

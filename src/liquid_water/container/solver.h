@@ -1,0 +1,83 @@
+#pragma once
+
+#include "liquid_water/container/linear_algebra.h"
+#include "liquid_water/container/types.h"
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace zhouzhu::liquid_water::container {
+
+struct AdvanceOptions {
+    bool folded = true;           // true: 折叠快进（休眠跳过 + 二进指数跃迁）；false: 持续展开基准
+    double unfolded_dt_s = 60.0;  // folded == false 时的固定细步长（秒）
+    double breach_dt_s = 1.0;     // 堤坝漫顶冲刷剧变期的规范细步长（展开与折叠共用）
+    double dyadic_max_dt_s = 6.0 * kSecPerHour; // 二进缓存最大覆盖步长（默认 6 小时）
+    int dyadic_levels = 18;       // 6h / 2^18 ≈ 0.0824 s
+    int num_threads = 1;          // > 1 时按独立连通分量并发推进，与单核逐比特一致
+};
+
+struct SolverStats {
+    uint64_t linear_steps = 0;
+    uint64_t breach_steps = 0;
+    uint64_t bisections = 0;
+    uint64_t exp_cache_builds = 0;
+    uint64_t exp_cache_hits = 0;
+    uint64_t dormant_skipped_slots = 0;
+    size_t component_count = 0;
+};
+
+// 纯容器液态水多流域求解器（零 Godot 依赖、零旧 2D SWE 耦合）
+// 职责：自动按物理连通性切分独立流域，严格维护 Metzler 包络界、守恒总账与三轨等价性。
+class ContainerWorld {
+public:
+    // 工厂构造：边界校验图、天气与外部动作，失败返回 nullptr 且填充中文错误
+    static std::unique_ptr<ContainerWorld> try_create(
+            GraphDef graph,
+            std::vector<WeatherSegment> weather,
+            std::vector<ActionDef> actions,
+            std::string &r_error);
+
+    ~ContainerWorld();
+    ContainerWorld(const ContainerWorld &) = delete;
+    ContainerWorld &operator=(const ContainerWorld &) = delete;
+
+    // 构造初始零事件规范状态（初始体积长度须等于容器数）
+    bool make_initial_state(const std::vector<double> &initial_volumes_m3,
+            WorldState &r_out, std::string &r_error) const;
+
+    // 将给定状态从 state.t_s 推进至 t_target_s；严格无全局隐藏状态，支持随时存读续算
+    bool advance_to(WorldState &state, double t_target_s,
+            const AdvanceOptions &options, std::string &r_error);
+
+    // 事务式序列化与校验读回
+    std::string save_state(const WorldState &state) const;
+    bool load_state(std::string_view bytes, WorldState &r_out, std::string &r_error) const;
+
+    // 查询辅助
+    const GraphDef &graph() const { return graph_; }
+    size_t component_count() const;
+    int32_t component_of_container(int32_t container_idx) const;
+    double head_m(const WorldState &state, int32_t container_idx) const;
+    double total_potential_energy_j(const WorldState &state) const;
+    const SolverStats &last_stats() const { return stats_; }
+    void reset_stats() { stats_ = SolverStats{}; stats_.component_count = component_count(); }
+
+    // 清理所有分量的矩阵指数缓存（用于测试缓存淘汰不改变物理结果）
+    void clear_caches();
+
+private:
+    struct Impl;
+    ContainerWorld(GraphDef graph, std::vector<WeatherSegment> weather,
+            std::vector<ActionDef> actions, std::unique_ptr<Impl> impl);
+
+    GraphDef graph_;
+    std::vector<WeatherSegment> weather_;
+    std::vector<ActionDef> actions_;
+    SolverStats stats_;
+    std::unique_ptr<Impl> impl_;
+};
+
+} // namespace zhouzhu::liquid_water::container

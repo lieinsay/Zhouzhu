@@ -1,0 +1,398 @@
+#include "liquid_water/container/types.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace zhouzhu::liquid_water::container {
+namespace {
+
+void hash_mix(uint64_t &h, uint64_t x) {
+    h ^= x + 0x9e3779b97f4a7c15ULL + (h << 6) + (h >> 2);
+}
+
+void hash_double(uint64_t &h, double v) {
+    uint64_t bits = 0;
+    std::memcpy(&bits, &v, sizeof(bits));
+    hash_mix(h, bits);
+}
+
+bool is_finite_nonneg(double v) {
+    return std::isfinite(v) && v >= 0.0;
+}
+
+} // namespace
+
+double resolve_threshold_volume(const ContainerDef &c, const ThresholdEventDef &ev) {
+    if (ev.knot_index >= 0 && static_cast<size_t>(ev.knot_index) < c.knots.size()) {
+        return c.knots[static_cast<size_t>(ev.knot_index)].volume_m3;
+    }
+    return ev.threshold_volume_m3;
+}
+
+bool validate_graph(const GraphDef &graph, std::string &r_error) {
+    if (graph.containers.empty()) {
+        r_error = "容器图不能为空";
+        return false;
+    }
+    const int32_t n = static_cast<int32_t>(graph.containers.size());
+    for (int32_t i = 0; i < n; ++i) {
+        const auto &c = graph.containers[i];
+        if (c.knots.size() < 2) {
+            r_error = "容器 [" + std::to_string(i) + "] " + c.name + " 至少需要 2 个几何折点";
+            return false;
+        }
+        if (std::abs(c.knots[0].volume_m3) > 1e-12) {
+            r_error = "容器 [" + std::to_string(i) + "] " + c.name + " 首个折点体积必须为 0";
+            return false;
+        }
+        for (size_t k = 0; k < c.knots.size(); ++k) {
+            const auto &kn = c.knots[k];
+            if (!is_finite_nonneg(kn.volume_m3) || !std::isfinite(kn.head_m) ||
+                    !is_finite_nonneg(kn.area_m2) || !is_finite_nonneg(kn.seep_area_m2)) {
+                r_error = "容器 [" + std::to_string(i) + "] " + c.name + " 折点包含非法数值";
+                return false;
+            }
+            if (k > 0) {
+                if (!(kn.volume_m3 > c.knots[k - 1].volume_m3)) {
+                    r_error = "容器 [" + std::to_string(i) + "] " + c.name + " 折点体积必须严格递增";
+                    return false;
+                }
+                if (!(kn.head_m > c.knots[k - 1].head_m)) {
+                    r_error = "容器 [" + std::to_string(i) + "] " + c.name + " 折点水位必须严格递增";
+                    return false;
+                }
+            }
+        }
+        if (!is_finite_nonneg(c.rain_area_m2) || !is_finite_nonneg(c.evap_factor) ||
+                !is_finite_nonneg(c.seep_rate_ms)) {
+            r_error = "容器 [" + std::to_string(i) + "] " + c.name + " 雨面积/蒸发系数/渗透率不能为负或非有限";
+            return false;
+        }
+        if (c.rain_zone < 0) {
+            r_error = "容器 [" + std::to_string(i) + "] " + c.name + " 降雨分区索引不能为负";
+            return false;
+        }
+        if (c.seep_target < -1 || c.seep_target >= n || c.seep_target == i) {
+            r_error = "容器 [" + std::to_string(i) + "] " + c.name + " 下渗目标索引越界或指向自身";
+            return false;
+        }
+        for (size_t t = 0; t < c.threshold_events.size(); ++t) {
+            const auto &ev = c.threshold_events[t];
+            if (ev.knot_index >= 0) {
+                if (static_cast<size_t>(ev.knot_index) >= c.knots.size()) {
+                    r_error = "容器 [" + std::to_string(i) + "] " + c.name + " 阈值事件折点下标越界";
+                    return false;
+                }
+            } else if (!is_finite_nonneg(ev.threshold_volume_m3)) {
+                r_error = "容器 [" + std::to_string(i) + "] " + c.name + " 阈值事件体积非法";
+                return false;
+            }
+        }
+    }
+
+    const int32_t e_count = static_cast<int32_t>(graph.doors.size());
+    for (int32_t e = 0; e < e_count; ++e) {
+        const auto &d = graph.doors[e];
+        if (d.a < 0 || d.a >= n) {
+            r_error = "门 [" + std::to_string(e) + "] " + d.name + " 起点容器越界";
+            return false;
+        }
+        if (d.b < -1 || d.b >= n || d.b == d.a) {
+            r_error = "门 [" + std::to_string(e) + "] " + d.name + " 终点容器越界或与起点相同";
+            return false;
+        }
+        if (d.two_way && d.b < 0) {
+            r_error = "门 [" + std::to_string(e) + "] " + d.name + " 双向门必须连接两个真实容器";
+            return false;
+        }
+        if (d.feeds_waterfall && d.b >= 0 && d.waterfall_delay_s > 0.0) {
+            r_error = "门 [" + std::to_string(e) + "] " + d.name + " 暂不支持连接内部容器的同时启用延迟队列；强串联请直接用单向门入因果组";
+            return false;
+        }
+        if (!std::isfinite(d.sill_m) || !is_finite_nonneg(d.conductance) ||
+                !is_finite_nonneg(d.waterfall_delay_s)) {
+            r_error = "门 [" + std::to_string(e) + "] " + d.name + " 门槛/导水率/延迟非法";
+            return false;
+        }
+        if (d.is_dam) {
+            if (!std::isfinite(d.base_sill_m) || d.base_sill_m > d.sill_m + 1e-12) {
+                r_error = "堤坝 [" + std::to_string(e) + "] " + d.name + " 基底高程不能高于初始坝顶";
+                return false;
+            }
+            if (!is_finite_nonneg(d.max_conductance) || d.max_conductance < d.conductance) {
+                r_error = "堤坝 [" + std::to_string(e) + "] " + d.name + " 最大溃口导水率不能小于初始导水率";
+                return false;
+            }
+            if (!is_finite_nonneg(d.erode_rate)) {
+                r_error = "堤坝 [" + std::to_string(e) + "] " + d.name + " 冲刷速率非法";
+                return false;
+            }
+            if (!(d.collapse_wear_frac > 0.0 && d.collapse_wear_frac <= 1.0)) {
+                r_error = "堤坝 [" + std::to_string(e) + "] " + d.name + " 垮塌磨损比例必须在 (0, 1] 内";
+                return false;
+            }
+            if (std::isnan(d.pressure_limit_head_m)) {
+                r_error = "堤坝 [" + std::to_string(e) + "] " + d.name + " 水压极限水位为 NaN";
+                return false;
+            }
+        }
+    }
+
+    for (size_t p = 0; p < graph.pumps.size(); ++p) {
+        const auto &pl = graph.pumps[p];
+        if (pl.drive_door < 0 || pl.drive_door >= e_count) {
+            r_error = "泵回环 [" + std::to_string(p) + "] " + pl.name + " 驱动门越界";
+            return false;
+        }
+        if (pl.pump_src < 0 || pl.pump_src >= n || pl.pump_dst < 0 || pl.pump_dst >= n) {
+            r_error = "泵回环 [" + std::to_string(p) + "] " + pl.name + " 抽水容器索引越界";
+            return false;
+        }
+        if (graph.doors[pl.drive_door].two_way) {
+            r_error = "泵回环 [" + std::to_string(p) + "] " + pl.name + " 驱动门须为单向跌水门";
+            return false;
+        }
+        if (!(std::isfinite(pl.lift_ratio) && pl.lift_ratio >= 0.0 && pl.lift_ratio < 1.0)) {
+            r_error = "泵回环 [" + std::to_string(p) + "] " + pl.name + " 回抽比例必须满足 0 <= lift_ratio < 1（防数值永动机）";
+            return false;
+        }
+    }
+
+    for (size_t i = 0; i < graph.causal_links.size(); ++i) {
+        const auto &lk = graph.causal_links[i];
+        if (lk.container_a < 0 || lk.container_a >= n || lk.container_b < 0 || lk.container_b >= n) {
+            r_error = "显式因果组绑定 [" + std::to_string(i) + "] 容器索引越界";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool validate_weather(const std::vector<WeatherSegment> &weather, std::string &r_error) {
+    if (weather.empty()) {
+        r_error = "天气序列不能为空";
+        return false;
+    }
+    for (size_t i = 0; i < weather.size(); ++i) {
+        const auto &w = weather[i];
+        if (!std::isfinite(w.t0_s) || !std::isfinite(w.t1_s) || !(w.t1_s > w.t0_s)) {
+            r_error = "天气段 [" + std::to_string(i) + "] 时间范围非法";
+            return false;
+        }
+        if (i > 0 && w.t0_s < weather[i - 1].t1_s - 1e-9) {
+            r_error = "天气段 [" + std::to_string(i) + "] 时间未按非重叠递增排列";
+            return false;
+        }
+        if (!is_finite_nonneg(w.evap_rate_ms)) {
+            r_error = "天气段 [" + std::to_string(i) + "] 蒸发速率非法";
+            return false;
+        }
+        for (double r : w.rain_rates_ms) {
+            if (!is_finite_nonneg(r)) {
+                r_error = "天气段 [" + std::to_string(i) + "] 降雨速率非法";
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool validate_actions(const GraphDef &graph, const std::vector<ActionDef> &actions, std::string &r_error) {
+    const int32_t n = static_cast<int32_t>(graph.containers.size());
+    const int32_t e_count = static_cast<int32_t>(graph.doors.size());
+    for (size_t i = 0; i < actions.size(); ++i) {
+        const auto &a = actions[i];
+        if (!std::isfinite(a.t_s) || a.t_s < 0.0) {
+            r_error = "外部动作 [" + std::to_string(i) + "] 时间戳非法";
+            return false;
+        }
+        if (i > 0 && a.t_s < actions[i - 1].t_s - 1e-12) {
+            r_error = "外部动作序列必须按时间非递减排序";
+            return false;
+        }
+        switch (a.kind) {
+            case ActionKind::TransferVolume:
+                if (a.idx1 < 0 || a.idx1 >= n || a.idx2 < 0 || a.idx2 >= n || !is_finite_nonneg(a.value)) {
+                    r_error = "外部动作 [" + std::to_string(i) + "] 转移水量参数非法";
+                    return false;
+                }
+                break;
+            case ActionKind::SetEvapFactor:
+                if (a.idx1 < 0 || a.idx1 >= n || !is_finite_nonneg(a.value)) {
+                    r_error = "外部动作 [" + std::to_string(i) + "] 设置蒸发系数参数非法";
+                    return false;
+                }
+                break;
+            case ActionKind::InjectExternalVolume:
+                if (a.idx1 < 0 || a.idx1 >= n || !is_finite_nonneg(a.value)) {
+                    r_error = "外部动作 [" + std::to_string(i) + "] 外部注水参数非法";
+                    return false;
+                }
+                break;
+            case ActionKind::SetDoorConductance:
+                if (a.idx1 < 0 || a.idx1 >= e_count || !is_finite_nonneg(a.value)) {
+                    r_error = "外部动作 [" + std::to_string(i) + "] 设置门导水率参数非法";
+                    return false;
+                }
+                break;
+            case ActionKind::RebuildDam:
+                if (a.idx1 < 0 || a.idx1 >= e_count || !is_finite_nonneg(a.value) || std::isnan(a.aux_value)) {
+                    r_error = "外部动作 [" + std::to_string(i) + "] 重建堤坝参数非法";
+                    return false;
+                }
+                break;
+            default:
+                r_error = "外部动作 [" + std::to_string(i) + "] 枚举值无效";
+                return false;
+        }
+    }
+    return true;
+}
+
+uint64_t graph_schema_hash(const GraphDef &graph) {
+    uint64_t h = 0xcbf29ce484222325ULL;
+    hash_mix(h, graph.containers.size());
+    hash_mix(h, graph.doors.size());
+    hash_mix(h, graph.pumps.size());
+    hash_mix(h, graph.causal_links.size());
+    for (const auto &c : graph.containers) {
+        hash_mix(h, c.knots.size());
+        for (const auto &k : c.knots) {
+            hash_double(h, k.volume_m3);
+            hash_double(h, k.head_m);
+            hash_double(h, k.area_m2);
+            hash_double(h, k.seep_area_m2);
+        }
+        hash_double(h, c.rain_area_m2);
+        hash_double(h, c.seep_rate_ms);
+        hash_mix(h, static_cast<uint64_t>(c.seep_target + 1));
+        hash_mix(h, static_cast<uint64_t>(c.rain_zone));
+        hash_mix(h, c.threshold_events.size());
+        for (const auto &ev : c.threshold_events) {
+            hash_mix(h, static_cast<uint64_t>(ev.knot_index + 1));
+            hash_double(h, resolve_threshold_volume(c, ev));
+            hash_mix(h, (ev.trigger_on_rising ? 1ULL : 0ULL) | (ev.trigger_on_falling ? 2ULL : 0ULL));
+        }
+    }
+    for (const auto &d : graph.doors) {
+        hash_mix(h, static_cast<uint64_t>(d.a));
+        hash_mix(h, static_cast<uint64_t>(d.b + 1));
+        hash_double(h, d.sill_m);
+        hash_double(h, d.waterfall_delay_s);
+        hash_mix(h, (d.two_way ? 1ULL : 0ULL) | (d.feeds_waterfall ? 2ULL : 0ULL) | (d.is_dam ? 4ULL : 0ULL));
+        if (d.is_dam) {
+            hash_double(h, d.base_sill_m);
+            hash_double(h, d.max_conductance);
+            hash_double(h, d.collapse_wear_frac);
+        }
+    }
+    for (const auto &p : graph.pumps) {
+        hash_mix(h, static_cast<uint64_t>(p.drive_door));
+        hash_mix(h, static_cast<uint64_t>(p.pump_src));
+        hash_mix(h, static_cast<uint64_t>(p.pump_dst));
+        hash_double(h, p.lift_ratio);
+    }
+    return h;
+}
+
+int32_t find_knot_interval(const ContainerDef &c, double volume_m3, double dv_hint) {
+    const int32_t n = static_cast<int32_t>(c.knots.size());
+    if (volume_m3 <= 0.0) return 0;
+    for (int32_t k = 0; k < n - 1; ++k) {
+        const double v_next = c.knots[static_cast<size_t>(k + 1)].volume_m3;
+        if (volume_m3 < v_next - 1e-12) return k;
+        if (std::abs(volume_m3 - v_next) <= 1e-12) {
+            if (k + 1 < n - 1 && dv_hint > 0.0) return k + 1;
+            return k;
+        }
+    }
+    return n - 2;
+}
+
+LinearProp eval_linear_prop(const ContainerDef &c, int32_t knot_idx) {
+    const int32_t n = static_cast<int32_t>(c.knots.size());
+    const Knot &k0 = c.knots[static_cast<size_t>(knot_idx)];
+    const Knot &k1 = c.knots[static_cast<size_t>(knot_idx + 1)];
+    const double dv = k1.volume_m3 - k0.volume_m3;
+    const double dh = (k1.head_m - k0.head_m) / dv;
+    const double da = (k1.area_m2 - k0.area_m2) / dv;
+    const double ds = (k1.seep_area_m2 - k0.seep_area_m2) / dv;
+    return {
+        k0.head_m - dh * k0.volume_m3, dh,
+        k0.area_m2 - da * k0.volume_m3, da,
+        k0.seep_area_m2 - ds * k0.volume_m3, ds,
+        k0.volume_m3, (knot_idx == n - 2) ? 1e30 : k1.volume_m3, knot_idx
+    };
+}
+
+double volume_to_head(const ContainerDef &c, double volume_m3) {
+    if (volume_m3 <= 0.0) return c.knots[0].head_m;
+    const int32_t k = find_knot_interval(c, volume_m3);
+    const LinearProp p = eval_linear_prop(c, k);
+    return p.h0 + p.dh_dv * volume_m3;
+}
+
+double head_to_volume(const ContainerDef &c, double head_m) {
+    const int32_t n = static_cast<int32_t>(c.knots.size());
+    if (head_m <= c.knots[0].head_m) return 0.0;
+    for (int32_t k = 0; k < n - 1; ++k) {
+        const Knot &k0 = c.knots[static_cast<size_t>(k)];
+        const Knot &k1 = c.knots[static_cast<size_t>(k + 1)];
+        if (head_m <= k1.head_m) {
+            const double frac = (head_m - k0.head_m) / (k1.head_m - k0.head_m);
+            return k0.volume_m3 + frac * (k1.volume_m3 - k0.volume_m3);
+        }
+    }
+    const Knot &k0 = c.knots[static_cast<size_t>(n - 2)];
+    const Knot &k1 = c.knots[static_cast<size_t>(n - 1)];
+    const double dh_dv = (k1.head_m - k0.head_m) / (k1.volume_m3 - k0.volume_m3);
+    return k1.volume_m3 + (head_m - k1.head_m) / dh_dv;
+}
+
+double container_potential_energy_j(const ContainerDef &c, double volume_m3) {
+    if (volume_m3 <= 0.0) return 0.0;
+    double integral = 0.0;
+    const int32_t n = static_cast<int32_t>(c.knots.size());
+    for (int32_t k = 0; k < n - 1; ++k) {
+        const double v0 = c.knots[static_cast<size_t>(k)].volume_m3;
+        const double v1 = (k == n - 2) ? volume_m3 : std::min(volume_m3, c.knots[static_cast<size_t>(k + 1)].volume_m3);
+        if (v1 <= v0) break;
+        const LinearProp p = eval_linear_prop(c, k);
+        const double h_start = p.h0 + p.dh_dv * v0;
+        const double h_end = p.h0 + p.dh_dv * v1;
+        integral += 0.5 * (h_start + h_end) * (v1 - v0);
+        if (k < n - 2 && volume_m3 <= c.knots[static_cast<size_t>(k + 1)].volume_m3) break;
+    }
+    return kWaterRhoG * integral;
+}
+
+double compute_total_stored_volume(const WorldState &state) {
+    double total = 0.0;
+    for (double v : state.volumes_m3) total += v;
+    for (double w : state.waterfall_inflight_m3) total += w;
+    return total;
+}
+
+double compute_mass_residual(const WorldState &state, double initial_volume_m3) {
+    const double cur = compute_total_stored_volume(state);
+    const double lhs = cur - initial_volume_m3;
+    const double rhs = state.total_rain_in_m3 + state.total_external_in_m3 -
+            state.total_evap_out_m3 - state.total_deep_seep_out_m3 - state.total_island_export_m3;
+    return lhs - rhs;
+}
+
+const char *event_kind_name(EventKind kind) {
+    switch (kind) {
+        case EventKind::ThresholdUp: return "THRESHOLD_UP";
+        case EventKind::ThresholdDown: return "THRESHOLD_DOWN";
+        case EventKind::DamOvertopStart: return "DAM_OVERTOP_START";
+        case EventKind::DamOvertopStopped: return "DAM_OVERTOP_STOPPED";
+        case EventKind::DamCollapsed: return "DAM_COLLAPSED";
+        case EventKind::DamPressureBreach: return "DAM_PRESSURE_BREACH";
+        case EventKind::ActionApplied: return "ACTION_APPLIED";
+    }
+    return "UNKNOWN";
+}
+
+} // namespace zhouzhu::liquid_water::container
