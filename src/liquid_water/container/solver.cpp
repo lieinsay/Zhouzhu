@@ -95,6 +95,10 @@ struct ComponentDef {
 
     std::vector<LocalThreshold> thresholds;
     std::vector<std::vector<int32_t>> container_thresholds; // local_c -> indices in thresholds
+
+    // 精确标记该分量非归档容器实际引用的 rain_zone，便于折叠态合并无差异连续天气段
+    std::vector<int32_t> active_rain_zones;
+    bool has_evap = false;
 };
 
 struct ComponentState {
@@ -142,7 +146,6 @@ struct LinearRegime {
     std::vector<int32_t> active_ids;
     std::vector<int32_t> id_to_pos;
     std::vector<ExtractBound> extract_bounds;
-    DenseMatrix A;
     SparseMatrix As;
     std::vector<double> b;
     std::vector<double> v_lo;
@@ -157,7 +160,7 @@ struct ComponentWorkspace {
     std::vector<double> d0_neg;
     std::vector<double> delta;
     std::vector<double> dv_hint;
-    std::vector<double> p1, p2, p3, n1, n2, n3, v1, v2, v3, v4;
+    std::vector<double> p1, p2, p3, p4, n1, n2, n3, n4, v1, v2, v3, v4, v5;
 
     // 复用 build_regime 与 commit_delta 内部临时缓冲区，主循环零堆分配
     std::vector<int32_t> k_idx;
@@ -168,8 +171,20 @@ struct ComponentWorkspace {
     std::vector<uint8_t> clamped_extract;
     std::vector<double> clamped_gross_inflow;
     std::vector<int32_t> extract_bound_idx;
+    struct Triplet {
+        int r = 0;
+        int c = 0;
+        double v = 0.0;
+    };
+    std::vector<Triplet> triplets;
     std::vector<double> wf_x1, wf_d1, wf_d2, wf_d3;
     std::vector<double> wf_x0_local, wf_d0_local, wf_head_delta;
+    // 复用上一轮已构建的稀疏 CSR 矩阵，当仅降雨/入流(b)变动而拓扑/折点/蒸发率/门模式全同时跳过 O(nnz log nnz) 排序
+    bool has_cached_sig = false;
+    uint64_t cached_sig1 = 0;
+    uint64_t cached_sig2 = 0;
+    int cached_total_dim = 0;
+    int cached_M = 0;
     LinearRegime reg;
 
     void ensure(size_t dim, size_t n_local) {
@@ -179,9 +194,9 @@ struct ComponentWorkspace {
             d0_pos.resize(dim);
             d0_neg.resize(dim);
             delta.resize(dim);
-            p1.resize(dim); p2.resize(dim); p3.resize(dim);
-            n1.resize(dim); n2.resize(dim); n3.resize(dim);
-            v1.resize(dim); v2.resize(dim); v3.resize(dim); v4.resize(dim);
+            p1.resize(dim); p2.resize(dim); p3.resize(dim); p4.resize(dim);
+            n1.resize(dim); n2.resize(dim); n3.resize(dim); n4.resize(dim);
+            v1.resize(dim); v2.resize(dim); v3.resize(dim); v4.resize(dim); v5.resize(dim);
             wf_x1.resize(dim); wf_d1.resize(dim); wf_d2.resize(dim); wf_d3.resize(dim);
             wf_x0_local.resize(dim); wf_d0_local.resize(dim); wf_head_delta.resize(dim);
         }
@@ -223,15 +238,31 @@ public:
     size_t weather_cursor = 0;
     uint32_t event_seq = 0;
     ComponentWorkspace ws;
+    std::vector<uint64_t> diag_true_rej;
+    std::vector<uint64_t> diag_env_rej;
 
     ComponentRunner(const ComponentDef &d, const std::vector<WeatherSegment> &w,
             ComponentState &s, ComponentCache &c, SolverStats &st_out, const AdvanceOptions &o)
         : def(d), weather(w), st(s), cache(c), stats(st_out), opts(o) {
+        if (opts.collect_diag) {
+            diag_true_rej.assign(def.containers.size(), 0);
+            diag_env_rej.assign(def.containers.size(), 0);
+        }
         if (cache.cached_dyadic_max_dt != opts.dyadic_max_dt_s ||
                 cache.cached_dyadic_levels != opts.dyadic_levels) {
             cache.clear();
             cache.cached_dyadic_max_dt = opts.dyadic_max_dt_s;
             cache.cached_dyadic_levels = opts.dyadic_levels;
+        }
+    }
+
+    void flush_diag() {
+        if (!opts.collect_diag) return;
+        for (size_t i = 0; i < def.containers.size(); ++i) {
+            const uint64_t tr = diag_true_rej[i];
+            const uint64_t er = diag_env_rej[i];
+            if (tr + er == 0) continue;
+            stats.top_rejects.push_back({def.global_containers[i], def.containers[i].name, tr + er, tr, er});
         }
     }
 
@@ -243,7 +274,15 @@ public:
         return volume_to_head(def.containers[static_cast<size_t>(local_c)], st.V[static_cast<size_t>(local_c)]);
     }
 
-    // 查找 t 时刻天气与下一个硬边界时刻
+    bool weather_equal_for_comp(const WeatherSegment &a, const WeatherSegment &b) const {
+        if (def.has_evap && a.evap_rate_ms != b.evap_rate_ms) return false;
+        for (int32_t rz : def.active_rain_zones) {
+            if (rain_rate_for_zone(a, rz) != rain_rate_for_zone(b, rz)) return false;
+        }
+        return true;
+    }
+
+    // 查找 t 时刻天气与下一个硬边界时刻（折叠模式下无损合并本分量输入完全相同的连续天气段）
     std::pair<const WeatherSegment *, double> query_weather(double t_s, double limit_s) {
         const size_t n = weather.size();
         while (weather_cursor + 1 < n && weather[weather_cursor].t1_s <= t_s + 1e-9) {
@@ -261,7 +300,18 @@ public:
             // 超过末段天气：保持末段天气直到 limit_s
             return {&w, limit_s};
         }
-        return {&w, std::min(limit_s, w.t1_s)};
+        double end_s = std::min(limit_s, w.t1_s);
+        if (opts.folded && end_s < limit_s - 1e-9) {
+            size_t k = weather_cursor;
+            while (k + 1 < n && end_s < limit_s - 1e-9 &&
+                    std::abs(weather[k + 1].t0_s - weather[k].t1_s) <= 1e-9 &&
+                    weather_equal_for_comp(w, weather[k + 1])) {
+                ++k;
+                end_s = std::min(limit_s, weather[k].t1_s);
+                if (opts.collect_diag) ++stats.weather_coalesced;
+            }
+        }
+        return {&w, end_s};
     }
 
     bool any_dam_eroding() const {
@@ -489,7 +539,56 @@ public:
         reg.acc_wf_base = reg.M + 6;
         reg.num_wf = def.num_wf_doors;
         reg.total_dim = reg.M + 6 + reg.num_wf;
-        reg.A.reset(reg.total_dim);
+        // 计算精确结构签名：仅当 active_ids、折点、clamped、蒸发、门模式、导水率或泵状态发生变化时才重排组装 CSR
+        uint64_t sig1 = 1469598103934665603ULL;
+        uint64_t sig2 = 0x123456789abcdef0ULL;
+        auto mix_sig = [&](uint64_t x) {
+            sig1 ^= x;
+            sig1 *= 1099511628211ULL;
+            sig2 ^= (x + 0x9e3779b97f4a7c15ULL);
+            sig2 = (sig2 << 13) | (sig2 >> 51);
+        };
+        auto mix_sig_d = [&](double v) {
+            uint64_t bits = 0;
+            std::memcpy(&bits, &v, sizeof(bits));
+            mix_sig(bits);
+        };
+        mix_sig(static_cast<uint64_t>(reg.M));
+        mix_sig(static_cast<uint64_t>(reg.num_wf));
+        mix_sig(static_cast<uint64_t>(E));
+        mix_sig_d(evap_rate);
+        for (int pos = 0; pos < reg.M; ++pos) {
+            const int i = reg.active_ids[static_cast<size_t>(pos)];
+            mix_sig(static_cast<uint64_t>(i));
+            mix_sig(static_cast<uint64_t>(k_idx[static_cast<size_t>(i)]));
+            mix_sig(static_cast<uint64_t>(clamped_extract[static_cast<size_t>(i)]));
+            mix_sig_d(st.evap_factor[static_cast<size_t>(i)]);
+        }
+        for (int e = 0; e < E; ++e) {
+            mix_sig(static_cast<uint64_t>(dmode[static_cast<size_t>(e)]));
+            if (dmode[static_cast<size_t>(e)] != 0) {
+                mix_sig_d(st.doors[static_cast<size_t>(e)].conductance);
+                mix_sig_d(st.doors[static_cast<size_t>(e)].sill_m);
+            }
+        }
+        for (int i = 0; i < N; ++i) {
+            if (clamped_zero[static_cast<size_t>(i)]) mix_sig(0x91e10da5c79e7b1dULL ^ static_cast<uint64_t>(i));
+        }
+        const bool reuse_csr = ws.has_cached_sig &&
+                ws.cached_sig1 == sig1 &&
+                ws.cached_sig2 == sig2 &&
+                ws.cached_total_dim == reg.total_dim &&
+                ws.cached_M == reg.M &&
+                reg.As.n == reg.total_dim &&
+                reg.As.row_ptr.size() == static_cast<size_t>(reg.total_dim) + 1;
+
+        if (!reuse_csr) {
+            ws.triplets.clear();
+            ws.triplets.reserve(static_cast<size_t>(reg.M * 4 + E * 4 + P * 2));
+        }
+        auto add_A = [&](int r, int c, double v) {
+            if (!reuse_csr && v != 0.0) ws.triplets.push_back({r, c, v});
+        };
         reg.b.assign(static_cast<size_t>(reg.total_dim), 0.0);
         reg.v_lo.assign(static_cast<size_t>(reg.M), -1e30);
         reg.v_hi.assign(static_cast<size_t>(reg.M), 1e30);
@@ -549,30 +648,30 @@ public:
 
             const double ef = evap_rate * st.evap_factor[static_cast<size_t>(i)];
             if (ef > 0.0) {
-                reg.A(pos, pos) -= ef * p.da_dv;
+                add_A(pos, pos, -ef * p.da_dv);
                 reg.b[static_cast<size_t>(pos)] -= ef * p.a0;
-                reg.A(reg.acc_evap, pos) += ef * p.da_dv;
+                add_A(reg.acc_evap, pos, ef * p.da_dv);
                 reg.b[static_cast<size_t>(reg.acc_evap)] += ef * p.a0;
             }
 
             if (cd.seep_rate_ms > 0.0) {
                 const double sr = cd.seep_rate_ms;
-                reg.A(pos, pos) -= sr * p.ds_dv;
+                add_A(pos, pos, -sr * p.ds_dv);
                 reg.b[static_cast<size_t>(pos)] -= sr * p.s0;
                 if (cd.seep_target >= 0 && !def.containers[static_cast<size_t>(cd.seep_target)].retired) {
                     if (clamped_extract[static_cast<size_t>(cd.seep_target)]) {
-                        reg.A(reg.acc_point_out, pos) += sr * p.ds_dv;
+                        add_A(reg.acc_point_out, pos, sr * p.ds_dv);
                         reg.b[static_cast<size_t>(reg.acc_point_out)] += sr * p.s0;
                         add_extract_coeff(cd.seep_target, pos, sr * p.ds_dv);
                     } else {
                         const int tpos = reg.id_to_pos[static_cast<size_t>(cd.seep_target)];
                         if (tpos >= 0) {
-                            reg.A(tpos, pos) += sr * p.ds_dv;
+                            add_A(tpos, pos, sr * p.ds_dv);
                             reg.b[static_cast<size_t>(tpos)] += sr * p.s0;
                         }
                     }
                 } else {
-                    reg.A(reg.acc_dseep, pos) += sr * p.ds_dv;
+                    add_A(reg.acc_dseep, pos, sr * p.ds_dv);
                     reg.b[static_cast<size_t>(reg.acc_dseep)] += sr * p.s0;
                 }
             }
@@ -631,22 +730,22 @@ public:
                 const auto &pa_p = props[static_cast<size_t>(dd.a)];
                 const double c_const = K * (pa_p.h0 - ds.sill_m);
                 const double c_va = K * pa_p.dh_dv;
-                reg.A(pa, pa) -= c_va;
+                add_A(pa, pa, -c_va);
                 reg.b[static_cast<size_t>(pa)] -= c_const;
                 const int wf_slot = def.wf_door_slot[static_cast<size_t>(e)];
                 if (wf_slot >= 0) {
                     const int acc_wf = reg.acc_wf_base + wf_slot;
-                    reg.A(acc_wf, pa) += c_va;
+                    add_A(acc_wf, pa, c_va);
                     reg.b[static_cast<size_t>(acc_wf)] += c_const;
                 } else if (dd.b >= 0 && clamped_extract[static_cast<size_t>(dd.b)]) {
-                    reg.A(reg.acc_point_out, pa) += c_va;
+                    add_A(reg.acc_point_out, pa, c_va);
                     reg.b[static_cast<size_t>(reg.acc_point_out)] += c_const;
                     add_extract_coeff(dd.b, pa, c_va);
                 } else if (pb >= 0) {
-                    reg.A(pb, pa) += c_va;
+                    add_A(pb, pa, c_va);
                     reg.b[static_cast<size_t>(pb)] += c_const;
                 } else {
-                    reg.A(reg.acc_export, pa) += c_va;
+                    add_A(reg.acc_export, pa, c_va);
                     reg.b[static_cast<size_t>(reg.acc_export)] += c_const;
                 }
             } else if (mode == 2) {
@@ -654,14 +753,14 @@ public:
                 const auto &pb_p = props[static_cast<size_t>(dd.b)];
                 const double c_const = K * (pb_p.h0 - ds.sill_m);
                 const double c_vb = K * pb_p.dh_dv;
-                reg.A(pb, pb) -= c_vb;
+                add_A(pb, pb, -c_vb);
                 reg.b[static_cast<size_t>(pb)] -= c_const;
                 if (clamped_extract[static_cast<size_t>(dd.a)]) {
-                    reg.A(reg.acc_point_out, pb) += c_vb;
+                    add_A(reg.acc_point_out, pb, c_vb);
                     reg.b[static_cast<size_t>(reg.acc_point_out)] += c_const;
                     add_extract_coeff(dd.a, pb, c_vb);
                 } else if (pa >= 0) {
-                    reg.A(pa, pb) += c_vb;
+                    add_A(pa, pb, c_vb);
                     reg.b[static_cast<size_t>(pa)] += c_const;
                 }
             } else if (mode == 3) {
@@ -671,11 +770,11 @@ public:
                 const double c_const = K * (pa_p.h0 - pb_p.h0);
                 const double c_va = K * pa_p.dh_dv;
                 const double c_vb = K * pb_p.dh_dv;
-                reg.A(pa, pa) -= c_va;
-                reg.A(pa, pb) += c_vb;
+                add_A(pa, pa, -c_va);
+                add_A(pa, pb, c_vb);
                 reg.b[static_cast<size_t>(pa)] -= c_const;
-                reg.A(pb, pa) += c_va;
-                reg.A(pb, pb) -= c_vb;
+                add_A(pb, pa, c_va);
+                add_A(pb, pb, -c_vb);
                 reg.b[static_cast<size_t>(pb)] += c_const;
             }
         }
@@ -701,19 +800,65 @@ public:
             const double c_const = kp * (pa_p.h0 - ds.sill_m);
             const double c_va = kp * pa_p.dh_dv;
             if (dst_extract) {
-                reg.A(reg.acc_point_out, pa) += c_va;
+                add_A(reg.acc_point_out, pa, c_va);
                 reg.b[static_cast<size_t>(reg.acc_point_out)] += c_const;
                 add_extract_coeff(pl.pump_dst, pa, c_va);
             } else {
-                reg.A(pdst, pa) += c_va;
+                add_A(pdst, pa, c_va);
                 reg.b[static_cast<size_t>(pdst)] += c_const;
             }
-            reg.A(psrc, pa) -= c_va;
+            add_A(psrc, pa, -c_va);
             reg.b[static_cast<size_t>(psrc)] -= c_const;
         }
 
-        reg.is_metzler = is_metzler_submatrix(reg.A, reg.M);
-        reg.As.from_dense(reg.A);
+        if (!reuse_csr) {
+            // O(nnz log nnz) 直接从稀疏三元组组装严格升序 CSR 与 Metzler 判定，彻底省去 O(N^2) 稠密清零与扫描
+            reg.As.n = reg.total_dim;
+            reg.As.row_ptr.assign(static_cast<size_t>(reg.total_dim) + 1, 0);
+            reg.As.col_idx.clear();
+            reg.As.val.clear();
+            reg.is_metzler = true;
+            if (!ws.triplets.empty()) {
+                std::sort(ws.triplets.begin(), ws.triplets.end(), [](const auto &a, const auto &b) {
+                    return (a.r != b.r) ? (a.r < b.r) : (a.c < b.c);
+                });
+                const size_t tsz = ws.triplets.size();
+                reg.As.col_idx.reserve(tsz);
+                reg.As.val.reserve(tsz);
+                int cur_row = 0;
+                size_t idx = 0;
+                while (idx < tsz) {
+                    const int r = ws.triplets[idx].r;
+                    const int c = ws.triplets[idx].c;
+                    double sum = ws.triplets[idx].v;
+                    ++idx;
+                    while (idx < tsz && ws.triplets[idx].r == r && ws.triplets[idx].c == c) {
+                        sum += ws.triplets[idx].v;
+                        ++idx;
+                    }
+                    if (sum == 0.0) continue;
+                    while (cur_row < r) {
+                        reg.As.row_ptr[static_cast<size_t>(cur_row + 1)] = static_cast<int>(reg.As.val.size());
+                        ++cur_row;
+                    }
+                    if (r != c && r < reg.M && c < reg.M && sum < -1e-15) {
+                        reg.is_metzler = false;
+                    }
+                    reg.As.col_idx.push_back(c);
+                    reg.As.val.push_back(sum);
+                }
+                const int total_nnz = static_cast<int>(reg.As.val.size());
+                while (cur_row < reg.total_dim) {
+                    reg.As.row_ptr[static_cast<size_t>(cur_row + 1)] = total_nnz;
+                    ++cur_row;
+                }
+            }
+            ws.has_cached_sig = true;
+            ws.cached_sig1 = sig1;
+            ws.cached_sig2 = sig2;
+            ws.cached_total_dim = reg.total_dim;
+            ws.cached_M = reg.M;
+        }
 
         // 双 64 位结构哈希（依赖 active_ids、折点、clamped、门模式、导水率、蒸发与泵激活集）
         uint64_t h1 = 1469598103934665603ULL;
@@ -854,7 +999,7 @@ public:
                         }
                     } else {
                         // 极端刚性时直接用精确积分拆分前段与尾段
-                        auto [e_head, f_head] = exact_exp_EF(reg.A, dt - tau);
+                        auto [e_head, f_head] = exact_exp_EF_block(reg.As, reg.total_dim, reg.M, dt - tau);
                         std::fill(ws.wf_x0_local.begin(), ws.wf_x0_local.begin() + reg.total_dim, 0.0);
                         for (int pos = 0; pos < reg.M; ++pos) {
                             ws.wf_x0_local[static_cast<size_t>(pos)] =
@@ -864,7 +1009,7 @@ public:
                         for (int i = 0; i < reg.total_dim; ++i) {
                             ws.wf_d0_local[static_cast<size_t>(i)] += reg.b[static_cast<size_t>(i)];
                         }
-                        mat_vec(f_head, ws.wf_d0_local.data(), ws.wf_head_delta.data());
+                        f_head.mul_vec(ws.wf_d0_local.data(), ws.wf_head_delta.data());
                         tail_vol = wf_vol - std::clamp(ws.wf_head_delta[static_cast<size_t>(acc_wf)], 0.0, wf_vol);
                     }
                     tail_vol = std::clamp(tail_vol, 0.0, wf_vol);
@@ -890,8 +1035,8 @@ public:
         reg.As.mul_vec(ws.x0.data(), ws.d0.data());
         for (int i = 0; i < reg.total_dim; ++i) ws.d0[static_cast<size_t>(i)] += reg.b[static_cast<size_t>(i)];
 
-        auto [e_mat, f_mat] = exact_exp_EF(reg.A, dt);
-        mat_vec(f_mat, ws.d0.data(), ws.delta.data());
+        auto [e_mat, f_mat] = exact_exp_EF_block(reg.As, reg.total_dim, reg.M, dt);
+        f_mat.mul_vec(ws.d0.data(), ws.delta.data());
         commit_delta(reg, ws.delta.data(), dt);
 
         for (size_t e = 0; e < def.doors.size(); ++e) {
@@ -978,7 +1123,11 @@ public:
                 }
             }
 
+            const auto td_b0 = opts.collect_diag ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
             build_regime(w, opts.folded, nullptr, ws.reg);
+            if (opts.collect_diag) {
+                stats.ms_build += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - td_b0).count();
+            }
             LinearRegime &reg = ws.reg;
             if (opts.folded) {
                 stats.dormant_skipped_slots += static_cast<uint64_t>(reg.N - reg.M);
@@ -1092,28 +1241,67 @@ public:
 
             // 严格安全界检查：Metzler 时使用精确正负分解；非 Metzler 时退化为绝对值保守界
             // 利用 BlockF 升序 CSR 索引跳过全部精确零项，保持 IEEE-754 加法序严格一致
-            auto is_safe = [&](const BlockF &f_mat) -> bool {
+            // F1: last_fail_pos 优先探查上次越界容器，失败时 O(1) 立即退出，零影响判定结果
+            int last_fail_pos = 0;
+            auto check_row_safe = [&](const BlockF &f_mat, int pos, bool record_diag) -> bool {
+                const int * __restrict rp = f_mat.nz_row_ptr.data();
+                const int * __restrict ci = f_mat.nz_col_idx.data();
+                const double * __restrict vv = f_mat.nz_val.data();
+                const int end = rp[pos + 1];
+                const double tol = 1e-9 * std::max(1.0, std::abs(ws.x0[static_cast<size_t>(pos)]));
+                if (reg.is_metzler) {
+                    double up = 0.0;
+                    double dn = 0.0;
+                    for (int p = rp[pos]; p < end; ++p) {
+                        const double fij = vv[p];
+                        const int j = ci[p];
+                        up += fij * ws.d0_pos[static_cast<size_t>(j)];
+                        dn += fij * ws.d0_neg[static_cast<size_t>(j)];
+                    }
+                    if (ws.x0[static_cast<size_t>(pos)] + up > reg.v_hi[static_cast<size_t>(pos)] + tol ||
+                            ws.x0[static_cast<size_t>(pos)] - dn < reg.v_lo[static_cast<size_t>(pos)] - tol) {
+                        if (record_diag && opts.collect_diag) {
+                            const double net = up - dn;
+                            const int lc = reg.active_ids[static_cast<size_t>(pos)];
+                            if (ws.x0[static_cast<size_t>(pos)] + net > reg.v_hi[static_cast<size_t>(pos)] + tol ||
+                                    ws.x0[static_cast<size_t>(pos)] + net < reg.v_lo[static_cast<size_t>(pos)] - tol) {
+                                ++stats.bound_true_rejects;
+                                ++diag_true_rej[static_cast<size_t>(lc)];
+                            } else {
+                                ++stats.bound_env_rejects;
+                                ++diag_env_rej[static_cast<size_t>(lc)];
+                            }
+                        }
+                        last_fail_pos = pos;
+                        return false;
+                    }
+                } else {
+                    double rad = 0.0;
+                    for (int p = rp[pos]; p < end; ++p) {
+                        rad += std::abs(vv[p]) * std::abs(ws.d0[static_cast<size_t>(ci[p])]);
+                    }
+                    if (ws.x0[static_cast<size_t>(pos)] + rad > reg.v_hi[static_cast<size_t>(pos)] + tol ||
+                            ws.x0[static_cast<size_t>(pos)] - rad < reg.v_lo[static_cast<size_t>(pos)] - tol) {
+                        last_fail_pos = pos;
+                        return false;
+                    }
+                }
+                return true;
+            };
+            auto is_safe = [&](const BlockF &f_mat, bool record_diag = false) -> bool {
                 const int m = reg.M;
                 const int * __restrict rp = f_mat.nz_row_ptr.data();
                 const int * __restrict ci = f_mat.nz_col_idx.data();
                 const double * __restrict vv = f_mat.nz_val.data();
-                if (reg.is_metzler) {
+                if (m > 0) {
+                    const int hint = (last_fail_pos >= 0 && last_fail_pos < m) ? last_fail_pos : 0;
+                    if (!check_row_safe(f_mat, hint, record_diag)) return false;
                     for (int pos = 0; pos < m; ++pos) {
-                        double up = 0.0;
-                        double dn = 0.0;
-                        const int end = rp[pos + 1];
-                        for (int p = rp[pos]; p < end; ++p) {
-                            const double fij = vv[p];
-                            const int j = ci[p];
-                            up += fij * ws.d0_pos[static_cast<size_t>(j)];
-                            dn += fij * ws.d0_neg[static_cast<size_t>(j)];
-                        }
-                        const double tol = 1e-9 * std::max(1.0, std::abs(ws.x0[static_cast<size_t>(pos)]));
-                        if (ws.x0[static_cast<size_t>(pos)] + up > reg.v_hi[static_cast<size_t>(pos)] + tol ||
-                                ws.x0[static_cast<size_t>(pos)] - dn < reg.v_lo[static_cast<size_t>(pos)] - tol) {
-                            return false;
-                        }
+                        if (pos == hint) continue;
+                        if (!check_row_safe(f_mat, pos, record_diag)) return false;
                     }
+                }
+                if (reg.is_metzler) {
                     for (const auto &eb : reg.extract_bounds) {
                         double max_dq = 0.0;
                         for (const auto &kv : eb.coeffs) {
@@ -1130,18 +1318,6 @@ public:
                         }
                     }
                 } else {
-                    for (int pos = 0; pos < m; ++pos) {
-                        double rad = 0.0;
-                        const int end = rp[pos + 1];
-                        for (int p = rp[pos]; p < end; ++p) {
-                            rad += std::abs(vv[p]) * std::abs(ws.d0[static_cast<size_t>(ci[p])]);
-                        }
-                        const double tol = 1e-9 * std::max(1.0, std::abs(ws.x0[static_cast<size_t>(pos)]));
-                        if (ws.x0[static_cast<size_t>(pos)] + rad > reg.v_hi[static_cast<size_t>(pos)] + tol ||
-                                ws.x0[static_cast<size_t>(pos)] - rad < reg.v_lo[static_cast<size_t>(pos)] - tol) {
-                            return false;
-                        }
-                    }
                     for (const auto &eb : reg.extract_bounds) {
                         double max_dq = 0.0;
                         for (const auto &kv : eb.coeffs) {
@@ -1218,7 +1394,11 @@ public:
                 if (dexp) return dexp;
                 auto it = cache.exp_cache.find(reg.key);
                 if (it == cache.exp_cache.end()) {
+                    const auto td_e0 = opts.collect_diag ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
                     DyadicExp built = init_dyadic_exp(reg.As, reg.total_dim, reg.M, max_dyadic_dt, dyadic_levels);
+                    if (opts.collect_diag) {
+                        stats.ms_exp += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - td_e0).count();
+                    }
                     auto [ins_it, ok] = cache.exp_cache.emplace(reg.key, std::move(built));
                     (void)ok;
                     dexp = &ins_it->second;
@@ -1230,27 +1410,43 @@ public:
                 return dexp;
             };
 
-            // 折叠快进轨道：从稀疏 Taylor 锚点层按需向上倍增，向下仅在命中细层时稀疏求值
+            // 折叠快进轨道：F1 从稀疏 Taylor 锚点层按需向上倍增 + 区间内自适应重复顶层步
+            DyadicExp *active_de = nullptr;
             if (opts.folded) {
                 DyadicExp *de = get_dexp();
+                active_de = de;
                 int cap_level = 0;
-                while (cap_level < dyadic_levels &&
+                while (cap_level < de->max_level &&
                         de->base_dt * static_cast<double>(1 << (cap_level + 1)) <= rem + 1e-9) {
                     ++cap_level;
                 }
                 if (!reg.is_metzler) {
+                    const auto td_e0 = opts.collect_diag ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
                     extend_dyadic_exp(*de, cap_level);
+                    if (opts.collect_diag) {
+                        stats.ms_exp += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - td_e0).count();
+                    }
                 } else {
-                    while (de->built_level < cap_level && is_safe(de->F[static_cast<size_t>(de->built_level)])) {
+                    while (de->built_level < cap_level && is_safe(de->F[static_cast<size_t>(de->built_level)], true)) {
+                        const auto td_e0 = opts.collect_diag ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
                         extend_dyadic_exp(*de, de->built_level + 1);
+                        if (opts.collect_diag) {
+                            stats.ms_exp += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - td_e0).count();
+                        }
                     }
                 }
 
                 bool first = true;
-                for (int level = std::min(cap_level, de->built_level); level >= 0; --level) {
-                    const double h = de->base_dt * static_cast<double>(1 << level);
+                const int top_avail = std::min(cap_level, de->built_level);
+                int cur_level = top_avail;
+                while (cur_level >= 0) {
                     const double cur_rem = hard_limit - st.t_s;
-                    if (h > cur_rem + 1e-9) continue;
+                    if (cur_rem <= 1e-7) break;
+                    const double h = de->base_dt * static_cast<double>(1 << cur_level);
+                    if (h > cur_rem + 1e-9) {
+                        --cur_level;
+                        continue;
+                    }
                     if (stepped) {
                         for (int pos = 0; pos < reg.M; ++pos) {
                             ws.x0[static_cast<size_t>(pos)] = st.V[static_cast<size_t>(reg.active_ids[static_cast<size_t>(pos)])];
@@ -1269,18 +1465,45 @@ public:
                     }
                     if (!first) ++stats.bisections;
                     first = false;
-                    if (is_safe(de->F[static_cast<size_t>(level)])) {
+                    const auto td_s0 = opts.collect_diag ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+                    const bool ok_safe = is_safe(de->F[static_cast<size_t>(cur_level)], true);
+                    if (opts.collect_diag) {
+                        stats.ms_safe += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - td_s0).count();
+                    }
+                    if (ok_safe) {
                         const double h_use = std::min(cur_rem, h);
-                        de->F[static_cast<size_t>(level)].mul_vec(ws.d0.data(), ws.delta.data());
+                        const auto td_m0 = opts.collect_diag ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
+                        de->F[static_cast<size_t>(cur_level)].mul_vec(ws.d0.data(), ws.delta.data());
+                        if (opts.collect_diag) {
+                            stats.ms_mul += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - td_m0).count();
+                        }
                         commit_delta(reg, ws.delta.data(), h_use);
+                        if (opts.collect_diag) ++stats.level_hist[static_cast<size_t>(std::min(cur_level, 19))];
                         stepped = true;
                         if (hard_limit - st.t_s <= 1e-7 || any_dam_eroding() || !reg.extract_bounds.empty()) break;
+                        bool near_edge = false;
+                        for (int pos = 0; pos < reg.M; ++pos) {
+                            const double xv = st.V[static_cast<size_t>(reg.active_ids[static_cast<size_t>(pos)])];
+                            const double tol_k = 1e-11 * std::max(1.0, std::abs(xv));
+                            if (xv >= reg.v_hi[static_cast<size_t>(pos)] - tol_k ||
+                                    xv <= reg.v_lo[static_cast<size_t>(pos)] + tol_k) {
+                                near_edge = true;
+                                break;
+                            }
+                        }
+                        if (near_edge) break;
+                        if (cur_level < top_avail) {
+                            --cur_level;
+                        }
+                    } else {
+                        --cur_level;
                     }
                 }
             } else {
                 DyadicExp *de = get_dexp();
+                active_de = de;
                 int cap_level = 0;
-                while (cap_level < dyadic_levels &&
+                while (cap_level < de->max_level &&
                         de->base_dt * static_cast<double>(1 << (cap_level + 1)) <= max_dt + 1e-9) {
                     ++cap_level;
                 }
@@ -1305,9 +1528,10 @@ public:
             }
 
             if (!stepped) {
-                const double h_cap = std::min(max_dt, max_dyadic_dt / static_cast<double>(1 << dyadic_levels));
+                const double h_cap = std::min(max_dt, active_de ? active_de->base_dt : (max_dyadic_dt / static_cast<double>(1 << dyadic_levels)));
                 const double norm_a = reg.As.infinity_norm();
                 if (norm_a * h_cap <= 0.05 && reg.is_metzler) {
+                    const auto td_t0 = opts.collect_diag ? std::chrono::steady_clock::now() : std::chrono::steady_clock::time_point{};
                     for (int i = 0; i < reg.total_dim; ++i) {
                         ws.p1[static_cast<size_t>(i)] = ws.d0_pos[static_cast<size_t>(i)];
                         ws.n1[static_cast<size_t>(i)] = ws.d0_neg[static_cast<size_t>(i)];
@@ -1315,20 +1539,24 @@ public:
                     }
                     reg.As.mul_vec(ws.p1.data(), ws.p2.data());
                     reg.As.mul_vec(ws.p2.data(), ws.p3.data());
+                    reg.As.mul_vec(ws.p3.data(), ws.p4.data());
                     reg.As.mul_vec(ws.n1.data(), ws.n2.data());
                     reg.As.mul_vec(ws.n2.data(), ws.n3.data());
+                    reg.As.mul_vec(ws.n3.data(), ws.n4.data());
                     reg.As.mul_vec(ws.v1.data(), ws.v2.data());
                     reg.As.mul_vec(ws.v2.data(), ws.v3.data());
                     reg.As.mul_vec(ws.v3.data(), ws.v4.data());
+                    reg.As.mul_vec(ws.v4.data(), ws.v5.data());
 
                     auto is_safe_taylor = [&](double h) -> bool {
                         const double c1 = h;
                         const double c2 = 0.5 * h * h;
                         const double c3 = (h * h * h) / 6.0;
+                        const double c4 = (c3 * h) * 0.25;
                         for (int pos = 0; pos < reg.M; ++pos) {
                             const size_t idx = static_cast<size_t>(pos);
-                            const double up = c1 * ws.p1[idx] + c2 * ws.p2[idx] + c3 * ws.p3[idx];
-                            const double dn = c1 * ws.n1[idx] + c2 * ws.n2[idx] + c3 * ws.n3[idx];
+                            const double up = c1 * ws.p1[idx] + c2 * ws.p2[idx] + c3 * ws.p3[idx] + c4 * ws.p4[idx];
+                            const double dn = c1 * ws.n1[idx] + c2 * ws.n2[idx] + c3 * ws.n3[idx] + c4 * ws.n4[idx];
                             const double tol = 1e-11 * std::max(1.0, std::abs(ws.x0[idx]));
                             if (ws.x0[idx] + up > reg.v_hi[idx] + tol || ws.x0[idx] - dn < reg.v_lo[idx] - tol) {
                                 return false;
@@ -1338,7 +1566,7 @@ public:
                             double max_dq = 0.0;
                             for (const auto &kv : eb.coeffs) {
                                 const size_t idx = static_cast<size_t>(kv.first);
-                                const double up = c1 * ws.p1[idx] + c2 * ws.p2[idx] + c3 * ws.p3[idx];
+                                const double up = c1 * ws.p1[idx] + c2 * ws.p2[idx] + c3 * ws.p3[idx] + c4 * ws.p4[idx];
                                 max_dq += kv.second * up;
                             }
                             if (max_dq > eb.margin + 1e-11 * std::max(1.0, eb.sink_demand)) {
@@ -1352,7 +1580,7 @@ public:
                     if (!is_safe_taylor(h_cap)) {
                         double lo = 0.0;
                         double hi = h_cap;
-                        for (int iter = 0; iter < 12; ++iter) {
+                        for (int iter = 0; iter < 18 && (hi - lo) > 1e-3; ++iter) {
                             const double mid = 0.5 * (lo + hi);
                             ++stats.bisections;
                             if (is_safe_taylor(mid)) lo = mid;
@@ -1364,11 +1592,17 @@ public:
                     const double c2 = 0.5 * h_step * h_step;
                     const double c3 = (h_step * h_step * h_step) / 6.0;
                     const double c4 = (c3 * h_step) * 0.25;
+                    const double c5 = (c4 * h_step) * 0.2;
                     for (int i = 0; i < reg.total_dim; ++i) {
                         const size_t idx = static_cast<size_t>(i);
-                        ws.delta[idx] = c1 * ws.v1[idx] + c2 * ws.v2[idx] + c3 * ws.v3[idx] + c4 * ws.v4[idx];
+                        ws.delta[idx] = c1 * ws.v1[idx] + c2 * ws.v2[idx] + c3 * ws.v3[idx] +
+                                c4 * ws.v4[idx] + c5 * ws.v5[idx];
                     }
                     commit_delta(reg, ws.delta.data(), h_step);
+                    if (opts.collect_diag) {
+                        ++stats.taylor_steps;
+                        stats.ms_taylor += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - td_t0).count();
+                    }
                 } else {
                     double lo = 0.0;
                     double hi = h_cap;
@@ -1896,11 +2130,106 @@ struct ContainerWorld::Impl {
 
         std::vector<int32_t> door_to_local(g.doors.size(), -1);
         for (auto &comp : comps) {
+            // F3: 按 Tarjan SCC 拓扑序重排分量内节点（上游 SCC 在前，下游 SCC 在后），
+            // 使 reg.A、E(h)、BlockF 严格呈块下三角结构，消除上三角无用计算。
+            const int cn = static_cast<int>(comp.global_containers.size());
+            if (cn > 1) {
+                std::unordered_map<int32_t, int> g2t;
+                g2t.reserve(static_cast<size_t>(cn));
+                for (int t = 0; t < cn; ++t) g2t.emplace(comp.global_containers[static_cast<size_t>(t)], t);
+                std::vector<std::vector<int>> adj(static_cast<size_t>(cn));
+                for (const auto &d : g.doors) {
+                    auto ia = g2t.find(d.a);
+                    if (ia == g2t.end() || d.b < 0) continue;
+                    auto ib = g2t.find(d.b);
+                    if (ib == g2t.end()) continue;
+                    adj[static_cast<size_t>(ia->second)].push_back(ib->second);
+                    if (d.two_way) adj[static_cast<size_t>(ib->second)].push_back(ia->second);
+                }
+                for (int t = 0; t < cn; ++t) {
+                    const int32_t gc = comp.global_containers[static_cast<size_t>(t)];
+                    const int32_t stg = g.containers[static_cast<size_t>(gc)].seep_target;
+                    if (stg >= 0) {
+                        auto ib = g2t.find(stg);
+                        if (ib != g2t.end()) adj[static_cast<size_t>(t)].push_back(ib->second);
+                    }
+                }
+                for (const auto &pl : g.pumps) {
+                    auto is = g2t.find(pl.pump_src);
+                    auto id = g2t.find(pl.pump_dst);
+                    if (is == g2t.end() || id == g2t.end()) continue;
+                    const int32_t da = g.doors[static_cast<size_t>(pl.drive_door)].a;
+                    auto ia = g2t.find(da);
+                    if (ia != g2t.end()) {
+                        adj[static_cast<size_t>(ia->second)].push_back(is->second);
+                        adj[static_cast<size_t>(is->second)].push_back(ia->second);
+                        adj[static_cast<size_t>(ia->second)].push_back(id->second);
+                        adj[static_cast<size_t>(id->second)].push_back(ia->second);
+                    }
+                }
+
+                std::vector<int> idx(static_cast<size_t>(cn), -1), low(static_cast<size_t>(cn), 0);
+                std::vector<uint8_t> on_st(static_cast<size_t>(cn), 0);
+                std::vector<int> stk;
+                int cur_idx = 0;
+                std::vector<std::vector<int>> sccs;
+                auto dfs = [&](auto &&self, int u) -> void {
+                    idx[static_cast<size_t>(u)] = low[static_cast<size_t>(u)] = cur_idx++;
+                    stk.push_back(u);
+                    on_st[static_cast<size_t>(u)] = 1;
+                    for (int v : adj[static_cast<size_t>(u)]) {
+                        if (idx[static_cast<size_t>(v)] == -1) {
+                            self(self, v);
+                            low[static_cast<size_t>(u)] = std::min(low[static_cast<size_t>(u)], low[static_cast<size_t>(v)]);
+                        } else if (on_st[static_cast<size_t>(v)]) {
+                            low[static_cast<size_t>(u)] = std::min(low[static_cast<size_t>(u)], idx[static_cast<size_t>(v)]);
+                        }
+                    }
+                    if (low[static_cast<size_t>(u)] == idx[static_cast<size_t>(u)]) {
+                        std::vector<int> scc;
+                        for (;;) {
+                            const int x = stk.back();
+                            stk.pop_back();
+                            on_st[static_cast<size_t>(x)] = 0;
+                            scc.push_back(x);
+                            if (x == u) break;
+                        }
+                        std::sort(scc.begin(), scc.end());
+                        sccs.push_back(std::move(scc));
+                    }
+                };
+                for (int t = 0; t < cn; ++t) {
+                    if (idx[static_cast<size_t>(t)] == -1) dfs(dfs, t);
+                }
+                std::reverse(sccs.begin(), sccs.end());
+                std::vector<int32_t> reordered;
+                reordered.reserve(static_cast<size_t>(cn));
+                for (const auto &scc : sccs) {
+                    for (int t : scc) reordered.push_back(comp.global_containers[static_cast<size_t>(t)]);
+                }
+                comp.global_containers = std::move(reordered);
+                for (int lc = 0; lc < cn; ++lc) {
+                    container_to_local[static_cast<size_t>(comp.global_containers[static_cast<size_t>(lc)])] = lc;
+                }
+            }
+
             comp.containers.reserve(comp.global_containers.size());
             comp.container_thresholds.resize(comp.global_containers.size());
+            std::vector<uint8_t> seen_rz;
             for (size_t lc = 0; lc < comp.global_containers.size(); ++lc) {
                 const int32_t gc = comp.global_containers[lc];
                 ContainerDef c = g.containers[static_cast<size_t>(gc)];
+                if (!c.retired) {
+                    if (c.evap_factor > 0.0) comp.has_evap = true;
+                    if (c.rain_area_m2 > 0.0 && c.rain_zone >= 0) {
+                        const size_t rz = static_cast<size_t>(c.rain_zone);
+                        if (rz >= seen_rz.size()) seen_rz.resize(rz + 1, 0);
+                        if (!seen_rz[rz]) {
+                            seen_rz[rz] = 1;
+                            comp.active_rain_zones.push_back(c.rain_zone);
+                        }
+                    }
+                }
                 if (c.seep_target >= 0) {
                     c.seep_target = container_to_local[static_cast<size_t>(c.seep_target)];
                 }
@@ -2126,6 +2455,7 @@ bool ContainerWorld::advance_to(WorldState &state, double t_target_s,
             if (!runner.advance_to(seg_target, c_errors[cid])) {
                 c_ok[cid] = 0;
             }
+            runner.flush_diag();
         };
 
         if (workers == 1) {
@@ -2184,6 +2514,17 @@ bool ContainerWorld::advance_to(WorldState &state, double t_target_s,
             stats_.exp_cache_builds += c_stats[cid].exp_cache_builds;
             stats_.exp_cache_hits += c_stats[cid].exp_cache_hits;
             stats_.dormant_skipped_slots += c_stats[cid].dormant_skipped_slots;
+            stats_.taylor_steps += c_stats[cid].taylor_steps;
+            stats_.weather_coalesced += c_stats[cid].weather_coalesced;
+            stats_.bound_true_rejects += c_stats[cid].bound_true_rejects;
+            stats_.bound_env_rejects += c_stats[cid].bound_env_rejects;
+            stats_.ms_build += c_stats[cid].ms_build;
+            stats_.ms_exp += c_stats[cid].ms_exp;
+            stats_.ms_safe += c_stats[cid].ms_safe;
+            stats_.ms_mul += c_stats[cid].ms_mul;
+            stats_.ms_taylor += c_stats[cid].ms_taylor;
+            for (int lv = 0; lv < 20; ++lv) stats_.level_hist[lv] += c_stats[cid].level_hist[lv];
+            for (auto &tr : c_stats[cid].top_rejects) stats_.top_rejects.push_back(std::move(tr));
 
             for (auto &te : cs.events) merged_events.push_back(std::move(te));
         }

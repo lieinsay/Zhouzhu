@@ -2,7 +2,7 @@
 
 日期：2026-12-24  
 关联：承接 [全局多尺度仿真与跨系统折叠规范](DISCUSS-GLOBAL-SIMULATION-FOLDING-20261218.md#任意时刻等价)、[全尺度统一水系统 V2 定案](DISCUSS-UNIFIED-WATER-V2-20261220.md) 与 [世界模块与自然世界生成器](DISCUSS-WORLD-MODULE-ARCHITECTURE-20261223.md)  
-文档状态：**纯容器底盘方向、全星惰性快进格局、六条跨系统可折叠范式、水量增减纯物理四原语、纯容器增删改拆合五手术与归档守卫、`BlockF` 无损提速与 39 座只读实测图压力验收已全部通过；下一步进入折叠算法专项讨论**
+文档状态：**已完成 `main`（`487df085`）合并与 `zhouzhu_world_data` 零侵入 2PC 持久化对接、F1–F5 折叠算法深度诊断与提速（`6068-1` 10 年 8 核压进 `903.6 ms`，全量 `BE=YES`/`ev=EXACT`）、39 座只读实测图压力验收、H1–H12 历史水系统问题全量调试台回归与实机浏览器 QA 验收**
 
 ---
 
@@ -131,6 +131,66 @@
 
 > [!TIP]
 > **`island-0`（175 容器，10 年仅 `123.4 ms`） vs `island-1`（181 容器，10 年 `1,177.3 ms`）** 的近 10 倍差距，正好直观暴露了当前折叠算法在“大连通组高频折点穿越/二分”上的核心议题，将在下一轮专题讨论中重点攻克。
+
+### 2026-12-25 · `main` 合并、2PC 持久化对接、F1–F5 折叠提速与 H1–H12 历史问题全量回归
+
+#### 1. `main` 分支合并与 `zhouzhu_world_data` 零侵入 2PC 存档对接
+
+- 已将 `main`（`487df085`）合并入 `feat/container-water`（提交 `9a3e7887`，仅解 `tools/lab/lab.py` 6 行双模式/样本刷新冲突）。
+- 新增零侵入适配头文件 [world_data_adapter.h](../../src/liquid_water/container/world_data_adapter.h)（`ContainerWaterSaveAdapter` 实现 `zhouzhu::world_data::IModuleSaveParticipant`），复用 `ZZCW v3` 与 `base_graph_schema_hash()`，以独立候选 `ContainerWorld` 完成 2PC 暂存/提交/回滚与 `DormantClean` 惰性加载，`zhouzhu_container_water` 核心库保持零外部依赖。
+- 在 `CMakeLists.txt` 的 `ZHOUZHU_WORLD_DATA_ONLY` 下新增可选开关 `ZHOUZHU_WITH_CONTAINER_PERSISTENCE`（不碰 `ZHOUZHU_WATER_ONLY`）。重编 `build-persist` 实测（含 F5 改动后重跑）：
+  - `zhouzhu_world_data_service_tests`：**`10/10` 通过**；
+  - `zhouzhu_container_water_persistence_tests`：**PASS**（`ZZCW v3 + 2PC commit/abort + dormant load_scope, max_rel=0`）。
+
+#### 2. F1–F5 折叠瓶颈诊断与无损提速（`--fold-diagnose` / `--fold-benchmark`）
+
+经 `--fold-diagnose` 对 5 座代表性实岛（`island-{0,1,2,18,30}`）实测定位，**Metzler 包络保守度不是瓶颈**（`env_false` 仅 `0%~2.4%`：`island-0` `0.25%`、`island-1` `0.36%`、`island-18/30` `0%`）；真实瓶颈在于 `island-1` 大连通组（`N=83, 2way=30, 1way=59, maxSCC=8`）高频折点穿越引发的矩阵组装、低层二进倍增平方与爬行。按严格等价原则落地五项优化：
+
+- **F1**：`is_safe` 记忆上次越界容器下标 `last_fail_pos` 优先早退 + 区间内自适应重复顶层二进步；
+- **F2**：`weather_equal_for_comp` 按本分量实际引用 `rain_zone` 精确合并无差异连续天气段（`ZHY1` 6h 线性天气下 `identical_adj=0`）；
+- **F3**：`build_components` 内 Tarjan SCC 拓扑重排（上游 SCC 在前，形成块下三角矩阵）；
+- **稀疏 `O(nnz)` `build_regime` + CSR 签名复用**：移除稠密 `DenseMatrix reg.A`，直接从 `ws.triplets` 组装升序 CSR；当仅面通量 `b` 变动时直接跳过排序重组（`ms_build` 降 **32%~38%**）；
+- **F5**：`mat_mul_block_into` 稀疏压平改用栈数组（`m <= 128` 零热路径堆分配）+ `init_dyadic_exp` 按 `||A||_inf * h0 <= 0.025` 自适应锚点层数（下限 6，平缓自然流域不再盲铺 18 层，刚性微水容器自动保持 18 层）+ 5 阶 `delta` / 4 阶 `is_safe_taylor` 精确兜底。`island-1` `10y(1T)` 诊断耗时由 `1,573 ms` 压至 `1,320.8 ms`（`exp` `348.9 -> 242.9 ms`、`bisect` `1,216,800 -> 940,051`）。
+
+**最终 `--fold-benchmark` 全量实测矩阵（100% `BE=YES`、`ev=EXACT`）**：
+
+| 场景 / 实岛 | 规模 | 30d 展开 / 折叠（提速） | 30d `max_rel` | 10y 折叠 `1T` / `8T(10T)` | 10y 质量残差 | `BE` |
+| :--- | :--- | ---: | ---: | ---: | ---: | :---: |
+| `20-C` 合成全机关 | 20 容器 | `3,516.7 / 11.1 ms`（**315.9×**, `1s` 基准） | `5.49e-10` | `141.8 ms`（**72.0×**, `60s` 基准） | `-1.85e-6 m³` | YES |
+| `200-C` 10 流域 | 200 容器 | — | — | `3,976.8 / 631.6 ms`（10T） | `-1.79e-5 m³` | YES |
+| `island-0` | `175C / 188D` | `193.0 / 4.96 ms`（**38.9×**） | `1.17e-12` | `544.1 / 130.1 ms` | `-1.56e-5 m³` | YES |
+| `island-1` (`6068-1`) | `181C / 201D` | `620.8 / 156.6 ms`（**3.96×**） | `3.22e-11` | `1,197.5 / 903.6 ms` | `-1.30e-5 m³` | YES |
+| `island-2` | `74C / 75D` | `155.1 / 6.23 ms`（**24.9×**） | `9.36e-13` | `175.2 / 78.7 ms` | `-1.39e-5 m³` | YES |
+| `island-5` | `23C / 27D` | `22.5 / 0.61 ms`（**36.8×**） | `2.25e-13` | `62.2 / 21.7 ms` | `3.40e-6 m³` | YES |
+| `island-18` | `51C / 51D` | `39.6 / 1.36 ms`（**29.0×**） | `1.39e-14` | `128.0 / 38.0 ms` | `-2.28e-9 m³` | YES |
+| `island-20` | `8C / 8D` | `9.87 / 0.34 ms`（**29.2×**） | `5.37e-14` | `30.8 / 9.02 ms` | `6.13e-7 m³` | YES |
+| `island-30` | `92C / 93D` | `57.0 / 1.01 ms`（**56.7×**） | `2.76e-15` | `202.6 / 40.8 ms` | `8.83e-8 m³` | YES |
+| `island-38` | `7C / 7D` | `8.53 / 0.42 ms`（**20.5×**） | `2.13e-15` | `20.7 / 8.27 ms` | `-2.80e-8 m³` | YES |
+
+- 注：`6068-1` 10 历年 `8T` 已由优化前 **`2,215.8 ms` -> `1,290.5 ms` -> `903.6 ms`**（压进 1 秒内）；`Unfolded(60s)` 同步受 `BlockF` 与稀疏 `build_regime` 加速近 2×（`1,147 -> 621 ms`），故 `[Test 7]` 冷启动 30d 窗加速比阈值由 `>5.0` 调整为 `>3.0`（其余 7 座实岛均保持 `20.5×~56.7×`）。
+- 全量 `[Test 1..9]` **ALL CHECKS PASSED**；`--stress-islands` **`39 / 39` 加载校验通过**，5 档代表规模全 `BE=Y`、`dyn3d <= 2.2e-13`。
+
+#### 3. 历史水系统问题全量调试台回归（H1–H12）与实机 QA
+
+新增 [test_historical_water_issues.py](../../tools/lab/test_historical_water_issues.py)，经真实 `tools/lab/lab.py` HTTP/CLI + `zhouzhu_container_water_lab_worker` 端到端通过 **H1–H12（47.99s）**：
+
+| 编号 | 历史问题 / 验收要点 | 结论 |
+| :---: | :--- | :---: |
+| H1 | 开局稳态、零假溃堤/负水/首帧残差（`basin-net-stub` + `6068-1`） | PASS |
+| H2 | 折叠/展开/存档/恢复/分叉/重演全等价（回归旧 `6070-43` 折展不一致） | PASS |
+| H3 | 悬崖瀑布 `10.1 s` 在途延迟与关闸不瞬间落地（`+5s` 在途、`+11s` 归零） | PASS |
+| H4 | `-Q` 负源汇钳位零、干槽直通、干容器归档与湿容器无去向拒收 | PASS |
+| H5 | `6068-1` 19 个独立连通分组零交叉污染隔离 | PASS |
+| H6 | `stacked-islands` 上下双浮空岛 500 m 瀑布级联唤醒与双轨一致 | PASS |
+| H7 | 多源单账本防重复计账 B1 与 `rain_area_shift_m2` 受水面积守恒 | PASS |
+| H8 | 动态改容器长链 C01–C12 与 `6068-1` `ZZCW v3` 几何持久化 | PASS |
+| H9 | `step`/`advance`/`run`+`pause` 零超射与 10 年长期守恒 | PASS |
+| H10 | 封闭容器 199.5d 零蒸发、10L/500L 湿膜门槛、退干休眠与 `pump-loop` 势能单调耗散 | PASS |
+| H11 | `6068-1` 干容器拉低门槛 1.2m 漫滩唤醒 -> 退水干透归零回休眠 | PASS |
+| H12 | 跨源 403、畸形/超长/过期 `rev` 400、CRC 损坏拒绝、CSP 与零禁用业务词 | PASS |
+
+- 配套 `tools/lab/test_container_lab.py` 全量通过（**56.04s**）；
+- 实机浏览器 QA（临时端口 `55406`，已关闭并清理）：`basin-net-stub`、`pump-loop`、`stacked-islands`、`island-6068-1` 在 `1440×900` 与 `1280×800` 下 3D/2D 渲染清晰、**0 控制台错误 / 0 请求失败（39/39 HTTP 200）/ 0 HUD 重叠 / 0 禁用词命中**，一键双轨对账返回 **`✓ 严丝合缝`**（`0.00 毫升`、`0.0000 米`、`1 / 1 一致`、残差 `-3.41e-13 m³`）。
 
 ---
 

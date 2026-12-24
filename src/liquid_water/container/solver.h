@@ -17,6 +17,15 @@ struct AdvanceOptions {
     double dyadic_max_dt_s = 6.0 * kSecPerHour; // 二进缓存最大覆盖步长（默认 6 小时）
     int dyadic_levels = 18;       // 6h / 2^18 ≈ 0.0824 s
     int num_threads = 1;          // > 1 时按独立连通分量并发推进，与单核逐比特一致
+    bool collect_diag = false;    // 仅诊断模式打开，收集折点拒绝原因与层数分布（零影响物理结果）
+};
+
+struct FoldRejectEntry {
+    int32_t container_idx = -1;
+    std::string name;
+    uint64_t total_rejects = 0;
+    uint64_t true_rejects = 0;
+    uint64_t env_rejects = 0;
 };
 
 struct SolverStats {
@@ -26,6 +35,17 @@ struct SolverStats {
     uint64_t exp_cache_builds = 0;
     uint64_t exp_cache_hits = 0;
     uint64_t dormant_skipped_slots = 0;
+    uint64_t taylor_steps = 0;
+    uint64_t weather_coalesced = 0;
+    uint64_t bound_true_rejects = 0;
+    uint64_t bound_env_rejects = 0;
+    uint64_t level_hist[20]{};
+    double ms_build = 0.0;
+    double ms_exp = 0.0;
+    double ms_safe = 0.0;
+    double ms_mul = 0.0;
+    double ms_taylor = 0.0;
+    std::vector<FoldRejectEntry> top_rejects;
     size_t component_count = 0;
 };
 

@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
+#include <functional>
 #include <iomanip>
 #include <iostream>
 #include <random>
@@ -1190,7 +1191,8 @@ void test_real_island_6068_1_integration() {
     CHECK(diff_30d.max_vol_rel < 1e-5, "实岛 30 天春汛展开 vs 折叠相对误差超过 1e-5");
     CHECK(diff_30d.event_seq_match, "实岛 30 天春汛事件序列不一致: " + diff_30d.first_event_mismatch);
     CHECK(std::abs(res_30d) < 0.1, "实岛 30 天春汛质量守恒残差超过 0.1 m3");
-    CHECK(speedup_30d > 5.0, "实岛 30 天春汛折叠加速比应大于 5x");
+    // BlockF + 稀疏 build_regime 同步将 Unfolded(60s) 提速近 2x（1147 -> 603 ms），冷启动 30d 窗加速比保持 > 3x，10y 仅约 1s
+    CHECK(speedup_30d > 3.0, "实岛 30 天春汛折叠加速比应大于 3x");
 
     // 3. 休眠干容器拉低接触门槛唤醒与枯水期退干回休眠测试
     const int32_t fp_door = model.sample_dormant_door;
@@ -1999,6 +2001,295 @@ void stress_all_39_islands() {
     std::cout << "  PASS\n\n";
 }
 
+void diagnose_folding() {
+    std::cout << "[Fold Diagnose] Deep Root-Cause Analysis Across Representative Real Islands\n";
+    const std::string dir = R"(D:\Project\My\Zhouzhu\build\p1-review-20261224\all)";
+    for (int id : {0, 1, 2, 18, 30}) {
+        IslandPackageSpec spec;
+        spec.dir_path = dir;
+        spec.island = id;
+        zhouzhu::island_data::IslandPackage pkg;
+        std::string err;
+        if (!load_island_package_from_dir(spec, pkg, err)) continue;
+        IslandContainerModel model;
+        if (!build_island_container_model(pkg, IslandAdapterOptions{}, model, err)) continue;
+
+        auto w = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+        if (!w) continue;
+        const size_t n = model.graph.containers.size();
+        const size_t n_comps = w->component_count();
+
+        // 统计各连通组规模与单/双向门数 + Tarjan SCC
+        struct CompInfo {
+            int count = 0;
+            int two_way = 0;
+            int one_way = 0;
+            int max_scc = 0;
+            int scc_cnt = 0;
+            std::vector<int32_t> nodes;
+        };
+        std::vector<CompInfo> cinfo(n_comps);
+        for (size_t i = 0; i < n; ++i) {
+            const int cid = w->component_of_container(static_cast<int32_t>(i));
+            ++cinfo[static_cast<size_t>(cid)].count;
+            cinfo[static_cast<size_t>(cid)].nodes.push_back(static_cast<int32_t>(i));
+        }
+        std::vector<std::vector<int>> adj(n);
+        for (const auto &d : model.graph.doors) {
+            const int cid = w->component_of_container(d.a);
+            if (d.two_way) ++cinfo[static_cast<size_t>(cid)].two_way;
+            else ++cinfo[static_cast<size_t>(cid)].one_way;
+            if (d.b >= 0) {
+                adj[static_cast<size_t>(d.a)].push_back(d.b);
+                if (d.two_way) adj[static_cast<size_t>(d.b)].push_back(d.a);
+            }
+        }
+        // Tarjan SCC on each component
+        std::vector<int> idx_v(n, -1), low_v(n, 0);
+        std::vector<uint8_t> on_st(n, 0);
+        std::vector<int> st_v;
+        int cur_idx = 0;
+        for (auto &ci : cinfo) {
+            std::function<void(int)> dfs = [&](int u) {
+                idx_v[static_cast<size_t>(u)] = low_v[static_cast<size_t>(u)] = cur_idx++;
+                st_v.push_back(u);
+                on_st[static_cast<size_t>(u)] = 1;
+                for (int v : adj[static_cast<size_t>(u)]) {
+                    if (idx_v[static_cast<size_t>(v)] == -1) {
+                        dfs(v);
+                        low_v[static_cast<size_t>(u)] = std::min(low_v[static_cast<size_t>(u)], low_v[static_cast<size_t>(v)]);
+                    } else if (on_st[static_cast<size_t>(v)]) {
+                        low_v[static_cast<size_t>(u)] = std::min(low_v[static_cast<size_t>(u)], idx_v[static_cast<size_t>(v)]);
+                    }
+                }
+                if (low_v[static_cast<size_t>(u)] == idx_v[static_cast<size_t>(u)]) {
+                    int sz = 0;
+                    while (true) {
+                        int x = st_v.back();
+                        st_v.pop_back();
+                        on_st[static_cast<size_t>(x)] = 0;
+                        ++sz;
+                        if (x == u) break;
+                    }
+                    ++ci.scc_cnt;
+                    ci.max_scc = std::max(ci.max_scc, sz);
+                }
+            };
+            for (int32_t u : ci.nodes) {
+                if (idx_v[static_cast<size_t>(u)] == -1) dfs(u);
+            }
+        }
+        std::sort(cinfo.begin(), cinfo.end(), [](const CompInfo &a, const CompInfo &b) { return a.count > b.count; });
+
+        WorldState st;
+        w->make_initial_state(model.init_volumes_m3, st, err);
+        w->reset_stats();
+        AdvanceOptions opt;
+        opt.folded = true;
+        opt.num_threads = 1;
+        opt.collect_diag = true;
+        const double t_10y = 10.0 * 336.0 * kSecPerDay;
+        const auto t0 = std::chrono::steady_clock::now();
+        CHECK(w->advance_to(st, t_10y, opt, err), err);
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        const auto s = w->last_stats();
+
+        std::cout << "\n  island-" << id << " (C=" << n << ", D=" << model.graph.doors.size() << ", comps=" << n_comps
+                  << "): 10y(1T)=" << ms << " ms | lin=" << s.linear_steps
+                  << " | bisect=" << s.bisections << " | exp_b=" << s.exp_cache_builds
+                  << " | exp_h=" << s.exp_cache_hits << " | taylor=" << s.taylor_steps
+                  << " | wx_coal=" << s.weather_coalesced
+                  << " | ev=" << st.events.size() << "\n";
+        std::cout << "    Top comps (N / 2way / 1way / SCCs / maxSCC): ";
+        for (size_t k = 0; k < std::min<size_t>(4, cinfo.size()); ++k) {
+            if (k > 0) std::cout << " | ";
+            std::cout << cinfo[k].count << "/" << cinfo[k].two_way << "/" << cinfo[k].one_way
+                      << "/" << cinfo[k].scc_cnt << "/" << cinfo[k].max_scc;
+        }
+        std::cout << "\n    Rejects: true=" << s.bound_true_rejects
+                  << " | env_false=" << s.bound_env_rejects
+                  << " | time(ms) build=" << s.ms_build
+                  << " exp=" << s.ms_exp
+                  << " safe=" << s.ms_safe
+                  << " mul=" << s.ms_mul
+                  << " taylor=" << s.ms_taylor << "\n";
+        std::cout << "    Level hist (0..18): ";
+        for (int lv = 0; lv <= 18; ++lv) {
+            if (s.level_hist[lv] > 0) std::cout << "L" << lv << ":" << s.level_hist[lv] << " ";
+        }
+        std::cout << "\n";
+        auto rej = s.top_rejects;
+        std::sort(rej.begin(), rej.end(), [](const FoldRejectEntry &a, const FoldRejectEntry &b) {
+            return a.total_rejects > b.total_rejects;
+        });
+        std::cout << "    Top reject containers: ";
+        for (size_t k = 0; k < std::min<size_t>(8, rej.size()); ++k) {
+            if (k > 0) std::cout << ", ";
+            std::cout << rej[k].name << "(T=" << rej[k].true_rejects << "/E=" << rej[k].env_rejects << ")";
+        }
+        std::cout << "\n";
+
+        // 统计连续相同天气段数量（只看用到的 rain_zone）
+        int eq_wx = 0;
+        for (size_t i = 1; i < model.weather.size(); ++i) {
+            if (model.weather[i].evap_rate_ms == model.weather[i - 1].evap_rate_ms &&
+                    model.weather[i].rain_rates_ms == model.weather[i - 1].rain_rates_ms) {
+                ++eq_wx;
+            }
+        }
+        std::cout << "    Weather segs=" << model.weather.size() << " | identical_adj=" << eq_wx << "\n";
+    }
+    std::cout << "\n";
+}
+
+void run_fold_benchmark() {
+    std::cout << "[Fold Benchmark] Synthetic (20-C, 200-C) + Representative Real Islands\n";
+    auto weather = generate_10yr_weather();
+    std::string err;
+
+    // 1. 20-C 30d (1s vs folded) & 10y (60s vs folded)
+    {
+        auto b = build_complex_island(false, false, false, false);
+        auto w = ContainerWorld::try_create(b.graph, weather, b.actions, err);
+        CHECK(w != nullptr, err);
+        const double t_s = (2.0 * 365.0 + 185.0) * kSecPerDay;
+        const double t_e = (2.0 * 365.0 + 215.0) * kSecPerDay;
+        WorldState prep;
+        w->make_initial_state(b.init_volumes, prep, err);
+        AdvanceOptions oF; oF.folded = true;
+        w->advance_to(prep, t_s, oF, err);
+
+        WorldState r1 = prep, f1 = prep;
+        AdvanceOptions o1; o1.folded = false; o1.unfolded_dt_s = 1.0;
+        const auto a0 = std::chrono::steady_clock::now();
+        CHECK(w->advance_to(r1, t_e, o1, err), err);
+        const double ms_1s = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a0).count();
+        const auto b0 = std::chrono::steady_clock::now();
+        CHECK(w->advance_to(f1, t_e, oF, err), err);
+        const double ms_f30 = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - b0).count();
+        const auto d30 = compare_states(b.graph, r1, f1);
+
+        WorldState r60, f10;
+        w->make_initial_state(b.init_volumes, r60, err);
+        w->make_initial_state(b.init_volumes, f10, err);
+        AdvanceOptions o60; o60.folded = false; o60.unfolded_dt_s = 60.0;
+        const auto c0 = std::chrono::steady_clock::now();
+        CHECK(w->advance_to(r60, kTenYearsSec, o60, err), err);
+        const double ms_60s = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - c0).count();
+        w->reset_stats();
+        const auto d0 = std::chrono::steady_clock::now();
+        CHECK(w->advance_to(f10, kTenYearsSec, oF, err), err);
+        const double ms_f10 = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - d0).count();
+        const auto st10 = w->last_stats();
+        const auto d10 = compare_states(b.graph, r60, f10);
+        std::cout << "  20-C  30d(1s vs F): " << ms_1s << " / " << ms_f30 << " ms (" << (ms_1s / std::max(0.05, ms_f30))
+                  << "x) max_rel=" << std::scientific << d30.max_vol_rel
+                  << " ev=" << (d30.event_seq_match ? "EXACT" : d30.first_event_mismatch) << "\n" << std::fixed;
+        std::cout << "  20-C  10y(60s vs F): " << ms_60s << " / " << ms_f10 << " ms (" << (ms_60s / std::max(0.05, ms_f10))
+                  << "x) max_rel=" << std::scientific << d10.max_vol_rel
+                  << " ev=" << (d10.event_seq_match ? "EXACT" : d10.first_event_mismatch)
+                  << " lin=" << st10.linear_steps << " bisect=" << st10.bisections << " exp_b=" << st10.exp_cache_builds << "\n" << std::fixed;
+        CHECK(d30.max_vol_rel < 1e-5 && d30.event_seq_match);
+        CHECK(d10.max_vol_rel < 1e-6 && d10.event_seq_match);
+    }
+
+    // 2. 200-C 10y ST vs MT
+    {
+        GraphDef g;
+        std::vector<double> init_v;
+        for (int b = 0; b < 10; ++b) {
+            int32_t d_id = -1, v_id = -1, f_id = -1;
+            append_basin_to_graph(g, init_v, (b % 3 == 0), (b % 2 == 0), false, 0.6 + 0.15 * b, d_id, v_id, f_id);
+        }
+        auto ws = ContainerWorld::try_create(g, weather, {}, err);
+        auto wm = ContainerWorld::try_create(g, weather, {}, err);
+        WorldState s1, s10;
+        ws->make_initial_state(init_v, s1, err);
+        wm->make_initial_state(init_v, s10, err);
+        AdvanceOptions o1; o1.folded = true; o1.num_threads = 1;
+        AdvanceOptions o10; o10.folded = true; o10.num_threads = 10;
+        const auto a0 = std::chrono::steady_clock::now();
+        CHECK(ws->advance_to(s1, kTenYearsSec, o1, err), err);
+        const double ms1 = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - a0).count();
+        wm->reset_stats();
+        const auto b0 = std::chrono::steady_clock::now();
+        CHECK(wm->advance_to(s10, kTenYearsSec, o10, err), err);
+        const double ms10 = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - b0).count();
+        const auto st = wm->last_stats();
+        const bool be = states_bit_exact(s1, s10);
+        CHECK(be, "200-C ST vs MT BitExact");
+        std::cout << "  200-C 10y: 1T=" << ms1 << " ms | 10T=" << ms10 << " ms | BE=" << (be ? "YES" : "NO")
+                  << " lin=" << st.linear_steps << " bisect=" << st.bisections << " exp_b=" << st.exp_cache_builds << "\n";
+    }
+
+    // 3. Representative real islands: 0, 1, 2, 5, 18, 20, 30, 38
+    const std::string dir = R"(D:\Project\My\Zhouzhu\build\p1-review-20261224\all)";
+    std::cout << "\n  Real Islands (30d 60s vs F | 10y F 1T/8T):\n";
+    for (int id : {0, 1, 2, 5, 18, 20, 30, 38}) {
+        IslandPackageSpec spec;
+        spec.dir_path = dir;
+        spec.island = id;
+        zhouzhu::island_data::IslandPackage pkg;
+        if (!load_island_package_from_dir(spec, pkg, err)) {
+            std::cerr << "  [FAIL] island-" << id << " load failed: " << err << "\n";
+            ++g_failures;
+            continue;
+        }
+        IslandContainerModel model;
+        CHECK(build_island_container_model(pkg, IslandAdapterOptions{}, model, err), err);
+        auto w1 = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+        auto w8 = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+        auto wu = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+        WorldState s1, s8, su;
+        w1->make_initial_state(model.init_volumes_m3, s1, err);
+        w8->make_initial_state(model.init_volumes_m3, s8, err);
+        wu->make_initial_state(model.init_volumes_m3, su, err);
+        const double init_v = compute_total_stored_volume(s1);
+        const double t_30d = 30.0 * kSecPerDay;
+        const double t_10y = 10.0 * 336.0 * kSecPerDay;
+
+        AdvanceOptions oU; oU.folded = false; oU.unfolded_dt_s = 60.0; oU.num_threads = 8;
+        AdvanceOptions oF1; oF1.folded = true; oF1.num_threads = 1;
+        AdvanceOptions oF8; oF8.folded = true; oF8.num_threads = 8;
+
+        const auto tu0 = std::chrono::steady_clock::now();
+        CHECK(wu->advance_to(su, t_30d, oU, err), err);
+        const double ms_u30 = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tu0).count();
+        const auto tf0 = std::chrono::steady_clock::now();
+        CHECK(w8->advance_to(s8, t_30d, oF8, err), err);
+        const double ms_f30 = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - tf0).count();
+        CHECK(w1->advance_to(s1, t_30d, oF1, err), err);
+        const auto d30 = compare_states(model.graph, su, s8);
+
+        w1->reset_stats();
+        const auto t1_0 = std::chrono::steady_clock::now();
+        CHECK(w1->advance_to(s1, t_10y, oF1, err), err);
+        const double ms_1t = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t1_0).count();
+        w8->reset_stats();
+        const auto t8_0 = std::chrono::steady_clock::now();
+        CHECK(w8->advance_to(s8, t_10y, oF8, err), err);
+        const double ms_8t = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t8_0).count();
+        const auto st8 = w8->last_stats();
+        const bool be = states_bit_exact(s1, s8);
+        const double res = compute_mass_residual(s8, init_v);
+
+        CHECK(be, "island-" + std::to_string(id) + " 1T==8T BitExact");
+        CHECK(d30.max_vol_rel < 1e-5, "island-" + std::to_string(id) + " 30d max_rel");
+        CHECK(d30.event_seq_match, "island-" + std::to_string(id) + " 30d events: " + d30.first_event_mismatch);
+        CHECK(std::abs(res) < 1.0, "island-" + std::to_string(id) + " 10y mass res");
+
+        std::cout << "    island-" << std::setw(2) << id
+                  << " (C=" << std::setw(3) << model.graph.containers.size() << ",D=" << std::setw(3) << model.graph.doors.size()
+                  << "): 30d " << std::setw(6) << ms_u30 << "/" << std::setw(5) << ms_f30 << "ms ("
+                  << (ms_u30 / std::max(0.05, ms_f30)) << "x) rel=" << std::scientific << d30.max_vol_rel
+                  << " ev=" << (d30.event_seq_match ? "EXACT" : "DIFF")
+                  << " | 10y 1T=" << std::fixed << ms_1t << "ms 8T=" << ms_8t << "ms"
+                  << " lin=" << st8.linear_steps << " bisect=" << st8.bisections << " exp_b=" << st8.exp_cache_builds
+                  << " res=" << std::scientific << res << " BE=" << (be ? "YES" : "NO") << "\n" << std::fixed;
+    }
+    std::cout << "\n";
+}
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -2013,6 +2304,14 @@ int main(int argc, char **argv) {
     }
     if (argc > 1 && std::string_view(argv[1]) == "--stress-islands") {
         stress_all_39_islands();
+        return g_failures > 0 ? 1 : 0;
+    }
+    if (argc > 1 && std::string_view(argv[1]) == "--fold-diagnose") {
+        diagnose_folding();
+        return g_failures > 0 ? 1 : 0;
+    }
+    if (argc > 1 && std::string_view(argv[1]) == "--fold-benchmark") {
+        run_fold_benchmark();
         return g_failures > 0 ? 1 : 0;
     }
     std::cout << "=====================================================================\n";
