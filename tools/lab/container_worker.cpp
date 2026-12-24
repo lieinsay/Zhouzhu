@@ -1485,6 +1485,18 @@ public:
             out << ",\"threshold_head_m\":"; write_json_num(out, th_head);
             out << ",\"threshold_active\":" << (th_act ? "true" : "false");
             out << ",\"threshold_label\":"; write_json_str(out, th_label);
+            out << ",\"knots\":[";
+            for (size_t k = 0; k < cd.knots.size(); ++k) {
+                if (k > 0) out << ',';
+                out << '[';
+                write_json_num(out, cd.knots[k].volume_m3);
+                out << ',';
+                write_json_num(out, cd.knots[k].head_m);
+                out << ',';
+                write_json_num(out, cd.knots[k].area_m2);
+                out << ']';
+            }
+            out << ']';
             out << '}';
         }
         out << ']';

@@ -31,7 +31,7 @@ body{
   overflow:hidden;
   display:flex;
   flex-direction:column;
-  background:#dcebf2;
+  background:#e8f2f6;
 }
 .is-hidden{display:none !important}
 
@@ -716,6 +716,17 @@ button.mini{
   display:flex;
   justify-content:space-between;
   gap:6px;
+}
+.detail-subnote{
+  font-size:11px;
+  color:var(--sub);
+  padding:5px 8px;
+  border-radius:7px;
+  background:#f4f9fb;
+  border:1px solid rgba(22,74,98,.08);
+  display:flex;
+  justify-content:space-between;
+  gap:8px;
 }
 
 .badge{

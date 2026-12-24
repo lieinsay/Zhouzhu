@@ -1,4 +1,5 @@
-// 纯容器液态水独立调试台 · 3D 水体沙盘引擎（零外部依赖，纯水文容器/边界口径，严禁任何聚落/房屋/庄稼图形）
+// 纯容器液态水独立调试台 · V4 纯抽象通用 3D 容器标高沙盘引擎
+// 100% 数据驱动（零特定场景硬编码地形/造型、零外部依赖、纯水文容器与接触边界口径）
 (function () {
   "use strict";
 
@@ -20,48 +21,817 @@
     return "0 m³";
   }
 
-  const CAM_PRESETS = {
-    "basin-net": [
-      { id: "overview", label: "全景视角", yaw: -0.58, pitch: 0.46, zoom: 1.0, tx: 0, ty: 1.5, tz: 0.4 },
-      { id: "boundary", label: "主挡水边界", yaw: -0.36, pitch: 0.42, zoom: 1.55, tx: -0.2, ty: 2.8, tz: 2.5 },
-      { id: "lowland", label: "低洼盆地", yaw: -0.72, pitch: 0.44, zoom: 1.52, tx: 4.8, ty: 1.8, tz: 5.4 },
-      { id: "cliff", label: "悬崖跌落口", yaw: -0.28, pitch: 0.30, zoom: 1.42, tx: -0.2, ty: -1.2, tz: 7.4 },
-      { id: "top", label: "正俯视", yaw: 0.0, pitch: 1.18, zoom: 0.96, tx: 0, ty: 1.5, tz: 0.5 }
-    ],
-    "stacked-islands": [
-      { id: "overview", label: "双岛全景", yaw: -0.56, pitch: 0.38, zoom: 0.96, tx: 0, ty: 0.8, tz: 0 },
-      { id: "up_boundary", label: "上岛主边界", yaw: -0.42, pitch: 0.44, zoom: 1.48, tx: -2.8, ty: 5.8, tz: -1.5 },
-      { id: "waterfall", label: "500m 跨岛瀑布", yaw: -0.35, pitch: 0.26, zoom: 1.32, tx: -0.2, ty: 1.2, tz: 0.6 },
-      { id: "low_basin", label: "下岛低洼盆地", yaw: -0.68, pitch: 0.45, zoom: 1.48, tx: 4.2, ty: -3.2, tz: 3.4 },
-      { id: "top", label: "正俯视", yaw: 0.0, pitch: 1.15, zoom: 0.94, tx: 0, ty: 0.8, tz: 0 }
-    ],
-    "pump-loop": [
-      { id: "overview", label: "全景视角", yaw: -0.52, pitch: 0.38, zoom: 1.08, tx: 0, ty: 1.6, tz: 0 },
-      { id: "wheel", label: "高塔与水车", yaw: -0.32, pitch: 0.32, zoom: 1.48, tx: -1.6, ty: 2.6, tz: 0 },
-      { id: "pool", label: "低位承接池", yaw: -0.68, pitch: 0.44, zoom: 1.42, tx: 2.8, ty: 0.6, tz: 0.4 },
-      { id: "top", label: "正俯视", yaw: 0.0, pitch: 1.16, zoom: 1.0, tx: 0, ty: 1.4, tz: 0 }
-    ]
-  };
+  // -------------------------------------------------------------------------
+  // 1. 自动标高标尺与大落差断裂带映射（支持单连续区间与任意跨岛多段高差）
+  // -------------------------------------------------------------------------
+  function chooseNiceStep(span, targetTicks) {
+    const raw = Math.max(1, span) / Math.max(2, targetTicks);
+    const steps = [1, 2, 5, 10, 15, 20, 25, 50, 100, 200, 500];
+    for (const s of steps) {
+      if (s >= raw * 0.82) return s;
+    }
+    return 500;
+  }
 
+  function buildElevationMapper(containers, doors) {
+    const intervals = [];
+    for (const c of containers) {
+      const lo = Number.isFinite(c.bed_m) ? c.bed_m : 0;
+      const hi = Number.isFinite(c.top_head_m) ? Math.max(lo + 0.2, c.top_head_m) : lo + 1;
+      intervals.push({ lo, hi });
+    }
+    for (const d of doors) {
+      if (Number.isFinite(d.sill_m)) {
+        intervals.push({ lo: d.sill_m, hi: d.sill_m + 0.1 });
+      }
+      if (Number.isFinite(d.init_sill_m)) {
+        intervals.push({ lo: d.init_sill_m, hi: d.init_sill_m + 0.1 });
+      }
+    }
+    if (intervals.length === 0) {
+      intervals.push({ lo: 0, hi: 10 });
+    }
+    intervals.sort((a, b) => a.lo - b.lo);
+
+    // 先做紧邻聚合（间距 <= 80m 视为连续高程域），再检验是否真正需要高程断裂带
+    const prelim = [{ rawLo: intervals[0].lo, rawHi: intervals[0].hi }];
+    for (let i = 1; i < intervals.length; i++) {
+      const cur = prelim[prelim.length - 1];
+      if (intervals[i].lo - cur.rawHi <= 80.0) {
+        cur.rawHi = Math.max(cur.rawHi, intervals[i].hi);
+      } else {
+        prelim.push({ rawLo: intervals[i].lo, rawHi: intervals[i].hi });
+      }
+    }
+
+    const activeSpan = prelim.reduce((s, b) => s + Math.max(2, b.rawHi - b.rawLo), 0);
+    const merged = [Object.assign({}, prelim[0])];
+    for (let i = 1; i < prelim.length; i++) {
+      const prev = merged[merged.length - 1];
+      const gap = prelim[i].rawLo - prev.rawHi;
+      // 仅当空白高差远超有效容器高度（例如跨浮空岛 500m 落差）时才启用分段断裂标尺
+      if (gap > 90.0 && gap > activeSpan * 1.05) {
+        merged.push(Object.assign({}, prelim[i]));
+      } else {
+        prev.rawHi = Math.max(prev.rawHi, prelim[i].rawHi);
+      }
+    }
+
+    const bandCount = merged.length;
+    const totalVisY = bandCount > 1 ? 10.6 : 9.6;
+    const breakVisGap = bandCount > 1 ? 2.25 : 0.0;
+    const usableVisY = Math.max(4.0, totalVisY - (bandCount - 1) * breakVisGap);
+
+    const spans = merged.map((b) => Math.max(4.0, b.rawHi - b.rawLo));
+    const sumSpans = spans.reduce((a, b) => a + b, 0);
+    const rawShares = spans.map((sp) => Math.max(2.7, (sp / sumSpans) * usableVisY));
+    const shareSum = rawShares.reduce((a, b) => a + b, 0);
+
+    let yCursor = 0.0;
+    const bands = [];
+    const breaks = [];
+
+    for (let i = 0; i < bandCount; i++) {
+      const b = merged[i];
+      const rawSpan = Math.max(2.0, b.rawHi - b.rawLo);
+      const tickStep = chooseNiceStep(rawSpan, bandCount > 1 ? 4 : 8);
+      const lo = Math.floor(b.rawLo);
+      const hi = Math.ceil(b.rawHi + Math.max(0.8, rawSpan * 0.04));
+      const visH = (rawShares[i] / shareSum) * usableVisY;
+      const y0 = yCursor;
+      const y1 = yCursor + visH;
+
+      const ticks = [];
+      const firstTick = Math.ceil(lo / tickStep) * tickStep;
+      for (let t = firstTick; t <= hi + 1e-6; t += tickStep) {
+        if (t >= lo - 1e-6 && t <= hi + 1e-6) {
+          ticks.push(t);
+        }
+      }
+
+      bands.push({
+        rawLo: b.rawLo,
+        rawHi: b.rawHi,
+        lo,
+        hi: Math.max(lo + 1, hi),
+        y0,
+        y1,
+        tickStep,
+        ticks
+      });
+
+      yCursor = y1;
+      if (i < bandCount - 1) {
+        const nextRawLo = merged[i + 1].rawLo;
+        const approxDrop = Math.max(
+          50,
+          Math.round((nextRawLo - b.rawLo) / 25) * 25
+        );
+        breaks.push({
+          h0: hi,
+          h1: Math.floor(nextRawLo),
+          y0: y1,
+          y1: y1 + breakVisGap,
+          yMid: y1 + breakVisGap * 0.5,
+          dropLabel: `// ${approxDrop}m 落差`
+        });
+        yCursor += breakVisGap;
+      }
+    }
+
+    const elevToY = (h) => {
+      if (!Number.isFinite(h)) return 0;
+      if (h <= bands[0].lo) {
+        const b0 = bands[0];
+        const slope = (b0.y1 - b0.y0) / Math.max(1, b0.hi - b0.lo);
+        return b0.y0 + (h - b0.lo) * slope;
+      }
+      for (let i = 0; i < bands.length; i++) {
+        const b = bands[i];
+        if (h <= b.hi || i === bands.length - 1) {
+          const t = (h - b.lo) / Math.max(1e-3, b.hi - b.lo);
+          return b.y0 + t * (b.y1 - b.y0);
+        }
+        const nb = bands[i + 1];
+        if (h < nb.lo) {
+          const gt = (h - b.hi) / Math.max(1e-3, nb.lo - b.hi);
+          return lerp(b.y1, nb.y0, clamp(gt, 0, 1));
+        }
+      }
+      return bands[bands.length - 1].y1;
+    };
+
+    const bandOfElev = (h) => {
+      for (let i = 0; i < bands.length; i++) {
+        if (h <= bands[i].hi + 20 || i === bands.length - 1) return i;
+      }
+      return 0;
+    };
+
+    return {
+      bands,
+      breaks,
+      gridY: bands[0].y0,
+      topY: bands[bands.length - 1].y1,
+      elevToY,
+      bandOfElev
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // 2. 基于 knots 真实折线表解析每个容器截面收放曲线与归一化尺寸
+  // -------------------------------------------------------------------------
+  function buildVesselProfiles(containers, doors) {
+    const doorDeg = new Array(containers.length).fill(0);
+    const adjList = containers.map(() => []);
+    for (const d of doors) {
+      if (d.a >= 0 && d.a < containers.length) {
+        doorDeg[d.a]++;
+        if (d.b >= 0 && d.b < containers.length) {
+          doorDeg[d.b]++;
+          adjList[d.a].push(d.b);
+          adjList[d.b].push(d.a);
+        }
+      }
+    }
+
+    const rawProfiles = containers.map((c) => {
+      const knots = Array.isArray(c.knots) && c.knots.length >= 2
+        ? c.knots
+        : [[0, c.bed_m, Math.max(1, c.rain_area_m2 || 100)], [Math.max(1, c.capacity_m3 || 100), Math.max(c.bed_m + 1, c.top_head_m), Math.max(1, c.rain_area_m2 || 100)]];
+      const n = knots.length;
+      const areas = new Array(n).fill(1);
+
+      for (let k = 1; k < n; k++) {
+        if (knots[k][2] > 0) {
+          areas[k] = knots[k][2];
+        } else {
+          const dv = Math.max(1e-6, knots[k][0] - knots[k - 1][0]);
+          const dh = Math.max(1e-4, knots[k][1] - knots[k - 1][1]);
+          areas[k] = dv / dh;
+        }
+      }
+
+      if (knots[0][2] > 0) {
+        areas[0] = knots[0][2];
+      } else {
+        let m = 1;
+        while (m < n - 1 && knots[m][1] - knots[0][1] < 1e-4) m++;
+        const segMean = Math.max(1e-6, knots[m][0] - knots[0][0]) / Math.max(1e-4, knots[m][1] - knots[0][1]);
+        const totalH = Math.max(1e-3, knots[n - 1][1] - knots[0][1]);
+        if (knots[m][2] > 0 && knots[m][1] - knots[0][1] < totalH * 0.02) {
+          areas[0] = knots[m][2];
+        } else {
+          areas[0] = Math.min(areas[m], segMean);
+        }
+      }
+
+      let maxArea = 1e-4;
+      for (const a of areas) {
+        if (a > maxArea) maxArea = a;
+      }
+
+      const knotRatios = knots.map((pt, k) => ({
+        vol: pt[0],
+        head: pt[1],
+        area: areas[k],
+        ratio: clamp(Math.sqrt(areas[k] / maxArea), 0.48, 1.0)
+      }));
+
+      // 提取视觉可见折点环（过滤紧贴底面 <7% 高度的薄水膜折点，避免折线重叠）
+      const totalH = Math.max(1e-3, knots[n - 1][1] - knots[0][1]);
+      const visRings = [knotRatios[0]];
+      for (let k = 1; k < n - 1; k++) {
+        const prevRing = visRings[visRings.length - 1];
+        const distPrev = (knotRatios[k].head - prevRing.head) / totalH;
+        const distTop = (knotRatios[n - 1].head - knotRatios[k].head) / totalH;
+        if (distPrev >= 0.12 && distTop >= 0.12) {
+          visRings.push(knotRatios[k]);
+        }
+      }
+      visRings.push(knotRatios[n - 1]);
+
+      const ratioAtHead = (h) => {
+        if (h <= knotRatios[0].head) return knotRatios[0].ratio;
+        const last = knotRatios[knotRatios.length - 1];
+        if (h >= last.head) return last.ratio;
+        for (let k = 0; k < knotRatios.length - 1; k++) {
+          const a = knotRatios[k], b = knotRatios[k + 1];
+          if (h >= a.head && h <= b.head) {
+            const t = (h - a.head) / Math.max(1e-5, b.head - a.head);
+            return lerp(a.ratio, b.ratio, t);
+          }
+        }
+        return last.ratio;
+      };
+
+      return {
+        maxArea,
+        sqrtMax: Math.sqrt(maxArea),
+        knotRatios,
+        visRings,
+        ratioAtHead
+      };
+    });
+
+    const refSqrts = rawProfiles
+      .filter((_, i) => !containers[i].is_movable && doorDeg[i] > 0)
+      .map((p) => p.sqrtMax)
+      .sort((a, b) => a - b);
+    const medianSqrt = refSqrts.length > 0
+      ? refSqrts[Math.floor(refSqrts.length * 0.5)]
+      : Math.max(1, rawProfiles[0] ? rawProfiles[0].sqrtMax : 10);
+
+    return rawProfiles.map((p, i) => {
+      const c = containers[i];
+      const norm = clamp(2.42 * Math.pow(p.sqrtMax / Math.max(1e-3, medianSqrt), 0.24), 1.02, 3.75);
+
+      let maxNeighborArea = p.maxArea;
+      for (const nb of adjList[i]) {
+        if (rawProfiles[nb].maxArea > maxNeighborArea) {
+          maxNeighborArea = rawProfiles[nb].maxArea;
+        }
+      }
+      const isNarrowChannel = !c.is_movable && doorDeg[i] >= 1 && p.maxArea < maxNeighborArea * 0.30;
+      const tw = isNarrowChannel ? norm * 1.16 : (c.is_movable ? Math.min(1.22, norm) : norm * 1.08);
+      const td = isNarrowChannel ? norm * 0.78 : (c.is_movable ? Math.min(1.22, norm) : norm * 0.90);
+
+      return {
+        maxArea: p.maxArea,
+        tw,
+        td,
+        bw: tw * p.knotRatios[0].ratio,
+        bd: td * p.knotRatios[0].ratio,
+        isNarrowChannel,
+        knotRatios: p.knotRatios,
+        visRings: p.visRings,
+        ratioAtHead: p.ratioAtHead
+      };
+    });
+  }
+
+  // -------------------------------------------------------------------------
+  // 3. 纯拓扑 + 高程分层通用自动 (x, z) 平面布局算法（预留真实世界 x_m, z_m 直通入口）
+  // -------------------------------------------------------------------------
+  function computeAutoLayout(scene, profiles) {
+    const containers = scene.containers || [];
+    const doors = scene.doors || [];
+    const pumps = scene.pumps || [];
+    const N = containers.length;
+    const coords = new Array(N);
+
+    if (N === 0) {
+      return { coords: [], bounds: { minX: -8, maxX: 8, minZ: -6, maxZ: 6 }, subsurface: [] };
+    }
+
+    // 识别纯地下下渗目标容器（无接触门、无泵连接、非移动容器、有上游容器 seep_target 指向它）
+    const doorDeg = new Array(N).fill(0);
+    const pumpDeg = new Array(N).fill(0);
+    const seepParents = Array.from({ length: N }, () => []);
+
+    for (const d of doors) {
+      if (d.a >= 0 && d.a < N) doorDeg[d.a]++;
+      if (d.b >= 0 && d.b < N) doorDeg[d.b]++;
+    }
+    for (const p of pumps) {
+      if (p.pump_src >= 0 && p.pump_src < N) pumpDeg[p.pump_src]++;
+      if (p.pump_dst >= 0 && p.pump_dst < N) pumpDeg[p.pump_dst]++;
+    }
+    for (let i = 0; i < N; i++) {
+      const st = containers[i].seep_target;
+      if (st >= 0 && st < N && st !== i) {
+        seepParents[st].push(i);
+      }
+    }
+
+    const isSubsurface = containers.map((c, i) =>
+      doorDeg[i] === 0 && pumpDeg[i] === 0 && !c.is_movable && seepParents[i].length > 0
+    );
+
+    // 入口 A：若未来实岛/自定义场景自带真实世界平面坐标 (x_m, z_m)，直接等比缩放采用
+    const withWorldXZ = containers.filter((c, i) =>
+      !isSubsurface[i] && Number.isFinite(c.x_m) && Number.isFinite(c.z_m)
+    );
+    if (withWorldXZ.length > 0 && withWorldXZ.length >= containers.filter((_, i) => !isSubsurface[i]).length) {
+      let minXm = Infinity, maxXm = -Infinity, minZm = Infinity, maxZm = -Infinity;
+      for (const c of withWorldXZ) {
+        if (c.x_m < minXm) minXm = c.x_m;
+        if (c.x_m > maxXm) maxXm = c.x_m;
+        if (c.z_m < minZm) minZm = c.z_m;
+        if (c.z_m > maxZm) maxZm = c.z_m;
+      }
+      const cxm = (minXm + maxXm) * 0.5;
+      const czm = (minZm + maxZm) * 0.5;
+      const spanM = Math.max(1.0, maxXm - minXm, (maxZm - minZm) * 1.45);
+      const scaleM = 18.0 / spanM;
+      for (let i = 0; i < N; i++) {
+        if (!isSubsurface[i]) {
+          coords[i] = {
+            x: (containers[i].x_m - cxm) * scaleM,
+            z: (containers[i].z_m - czm) * scaleM
+          };
+        }
+      }
+      placeSubsurfaceBeneathParents(containers, profiles, isSubsurface, seepParents, coords);
+      return finalizeLayoutBounds(coords, profiles, isSubsurface, seepParents);
+    }
+
+    // 入口 B：纯拓扑与标高通用自动布局
+    const surfaceNodes = [];
+    for (let i = 0; i < N; i++) {
+      if (!isSubsurface[i]) surfaceNodes.push(i);
+    }
+
+    const undirected = Array.from({ length: N }, () => new Set());
+    for (const d of doors) {
+      if (d.a >= 0 && d.b >= 0 && !isSubsurface[d.a] && !isSubsurface[d.b]) {
+        undirected[d.a].add(d.b);
+        undirected[d.b].add(d.a);
+      }
+    }
+    for (const p of pumps) {
+      if (p.pump_src >= 0 && p.pump_dst >= 0 && !isSubsurface[p.pump_src] && !isSubsurface[p.pump_dst]) {
+        undirected[p.pump_src].add(p.pump_dst);
+        undirected[p.pump_dst].add(p.pump_src);
+      }
+    }
+
+    const visited = new Array(N).fill(false);
+    const comps = [];
+    for (const u of surfaceNodes) {
+      if (visited[u]) continue;
+      const comp = [];
+      const q = [u];
+      visited[u] = true;
+      while (q.length > 0) {
+        const cur = q.shift();
+        comp.push(cur);
+        for (const nb of undirected[cur]) {
+          if (!visited[nb]) {
+            visited[nb] = true;
+            q.push(nb);
+          }
+        }
+      }
+      comps.push(comp);
+    }
+
+    comps.sort((a, b) => {
+      if (b.length !== a.length) return b.length - a.length;
+      const maxA = Math.max(...a.map((i) => containers[i].top_head_m));
+      const maxB = Math.max(...b.map((i) => containers[i].top_head_m));
+      return maxB - maxA;
+    });
+
+    // 主连通子图布局
+    layoutMainComponent(comps[0], containers, doors, profiles, coords);
+
+    // 若存在独立辅助连通分量（如独立封闭移动容器、独立小坡面测试单元），按标高由后向前排在左翼洁净通道
+    if (comps.length > 1) {
+      let mainMinX = Infinity;
+      for (const u of comps[0]) {
+        mainMinX = Math.min(mainMinX, coords[u].x - profiles[u].tw * 0.5);
+      }
+      const flankX = Math.min(-8.8, mainMinX - 2.3);
+      const auxComps = comps.slice(1).sort((a, b) => {
+        const bedA = Math.max(...a.map((i) => containers[i].bed_m));
+        const bedB = Math.max(...b.map((i) => containers[i].bed_m));
+        return bedB - bedA;
+      });
+
+      const totalAuxNodes = auxComps.reduce((s, c) => s + c.length, 0);
+      let zCursor = totalAuxNodes <= 3 ? -2.4 : -4.5;
+      for (const comp of auxComps) {
+        const sorted = comp.slice().sort((a, b) => containers[b].bed_m - containers[a].bed_m);
+        if (sorted.length === 1) {
+          coords[sorted[0]] = { x: flankX, z: zCursor };
+          zCursor += Math.max(3.6, profiles[sorted[0]].td + 2.4);
+        } else {
+          const baseZ = Math.max(zCursor, 3.6);
+          sorted.forEach((u, idx) => {
+            coords[u] = {
+              x: flankX + idx * 2.2,
+              z: baseZ + idx * 0.9
+            };
+          });
+          zCursor = baseZ + 3.2;
+        }
+      }
+    }
+
+    // 地下下渗容器自动对齐到对应地表父容器正下方
+    placeSubsurfaceBeneathParents(containers, profiles, isSubsurface, seepParents, coords);
+
+    return finalizeLayoutBounds(coords, profiles, isSubsurface, seepParents);
+  }
+
+  function layoutMainComponent(comp, containers, doors, profiles, coords) {
+    if (!comp || comp.length === 0) return;
+    if (comp.length === 1) {
+      coords[comp[0]] = { x: 0, z: 0 };
+      return;
+    }
+    if (comp.length === 2) {
+      const sorted = comp.slice().sort((a, b) => containers[b].bed_m - containers[a].bed_m);
+      coords[sorted[0]] = { x: -4.3, z: -0.7 };
+      coords[sorted[1]] = { x: 4.3, z: 0.7 };
+      return;
+    }
+
+    const inComp = new Set(comp);
+    const compDoors = doors.filter((d) => inComp.has(d.a) && inComp.has(d.b));
+
+    // 1. 将近同标高双向连通容器（two_way 且底高差 <= 10m）聚为同行水平伙伴簇
+    const parentUF = new Map();
+    for (const u of comp) parentUF.set(u, u);
+    const findUF = (x) => {
+      let r = x;
+      while (parentUF.get(r) !== r) r = parentUF.get(r);
+      let cur = x;
+      while (cur !== r) {
+        const nxt = parentUF.get(cur);
+        parentUF.set(cur, r);
+        cur = nxt;
+      }
+      return r;
+    };
+    const unionUF = (a, b) => {
+      const ra = findUF(a), rb = findUF(b);
+      if (ra !== rb) parentUF.set(rb, ra);
+    };
+
+    const twoWayAdj = new Map();
+    for (const u of comp) twoWayAdj.set(u, []);
+    for (const d of compDoors) {
+      if (d.two_way && Math.abs(containers[d.a].bed_m - containers[d.b].bed_m) <= 10.0) {
+        unionUF(d.a, d.b);
+        twoWayAdj.get(d.a).push(d.b);
+        twoWayAdj.get(d.b).push(d.a);
+      }
+    }
+
+    const clusterMap = new Map();
+    for (const u of comp) {
+      const r = findUF(u);
+      if (!clusterMap.has(r)) clusterMap.set(r, []);
+      clusterMap.get(r).push(u);
+    }
+
+    // 对每个双向伙伴簇内部按链顺序排好左 -> 右顺序
+    for (const [r, members] of clusterMap.entries()) {
+      if (members.length <= 1) continue;
+      // 优先让拥有下游单向出流的枢纽节点排在左侧（靠近主干）
+      const outWeight = (u) => compDoors
+        .filter((d) => !d.two_way && d.a === u && findUF(d.b) !== r)
+        .reduce((s, d) => s + Math.max(1, d.default_conductance || d.conductance || 1), 0);
+      const endpoints = members.filter((u) => (twoWayAdj.get(u) || []).length <= 1);
+      endpoints.sort((a, b) => (outWeight(b) - outWeight(a)) || (profiles[b].maxArea - profiles[a].maxArea));
+      const start = endpoints[0] !== undefined ? endpoints[0] : members[0];
+      const ordered = [];
+      const seen = new Set([start]);
+      const q = [start];
+      while (q.length > 0) {
+        const cur = q.shift();
+        ordered.push(cur);
+        for (const nb of twoWayAdj.get(cur) || []) {
+          if (!seen.has(nb)) {
+            seen.add(nb);
+            q.push(nb);
+          }
+        }
+      }
+      for (const m of members) {
+        if (!seen.has(m)) ordered.push(m);
+      }
+      clusterMap.set(r, ordered);
+    }
+
+    // 2. 构建簇间有向图（高 -> 低）
+    const clusterIds = Array.from(clusterMap.keys());
+    const cOut = new Map();
+    const cIn = new Map();
+    const pairCond = new Map();
+    for (const cid of clusterIds) {
+      cOut.set(cid, new Set());
+      cIn.set(cid, new Set());
+    }
+
+    const clusterBed = (cid) => {
+      const ms = clusterMap.get(cid);
+      return ms.reduce((s, u) => s + containers[u].bed_m, 0) / ms.length;
+    };
+
+    for (const d of compDoors) {
+      const ca = findUF(d.a), cb = findUF(d.b);
+      if (ca === cb) continue;
+      let from = ca, to = cb;
+      if (d.two_way && containers[d.b].bed_m > containers[d.a].bed_m + 0.5) {
+        from = cb;
+        to = ca;
+      } else if (!d.two_way && clusterBed(ca) < clusterBed(cb) - 15.0) {
+        from = cb;
+        to = ca;
+      }
+      cOut.get(from).add(to);
+      cIn.get(to).add(from);
+      const key = `${from}->${to}`;
+      const kVal = Math.max(0.5, d.default_conductance || d.conductance || 1.0);
+      pairCond.set(key, (pairCond.get(key) || 0) + kVal);
+    }
+
+    // 识别侧向末端支槽（仅 1 个上游簇、0 个下游容器簇，但上游簇还有其它下游主干）与高位单源头（汇入多节点平水湖簇）
+    const rightSatellites = new Map(); // parentCid -> [satCid...]
+    const leftHeadwaters = new Map();  // targetCid -> [srcCid...]
+    const attached = new Set();
+
+    for (const cid of clusterIds) {
+      const members = clusterMap.get(cid);
+      if (members.length !== 1) continue;
+      const ins = Array.from(cIn.get(cid));
+      const outs = Array.from(cOut.get(cid));
+      if (ins.length === 1 && outs.length === 0) {
+        const p = ins[0];
+        if (cOut.get(p).size >= 2) {
+          if (!rightSatellites.has(p)) rightSatellites.set(p, []);
+          rightSatellites.get(p).push(cid);
+          attached.add(cid);
+        }
+      } else if (ins.length === 0 && outs.length === 1) {
+        const t = outs[0];
+        if ((clusterMap.get(t) || []).length >= 2) {
+          if (!leftHeadwaters.has(t)) leftHeadwaters.set(t, []);
+          leftHeadwaters.get(t).push(cid);
+          attached.add(cid);
+        }
+      }
+    }
+
+    // 3. 对核心 DAG 簇做最长路径拓扑分层（高程由后 -Z 向前 +Z 递进）
+    const coreCids = clusterIds
+      .filter((cid) => !attached.has(cid))
+      .sort((a, b) => clusterBed(b) - clusterBed(a));
+
+    const rank = new Map();
+    for (const cid of coreCids) rank.set(cid, 0);
+    for (let pass = 0; pass < coreCids.length; pass++) {
+      let updated = false;
+      for (const u of coreCids) {
+        const ru = rank.get(u);
+        for (const v of cOut.get(u)) {
+          if (attached.has(v)) continue;
+          if (clusterBed(u) >= clusterBed(v) - 2.0 && rank.get(v) < ru + 1) {
+            rank.set(v, ru + 1);
+            updated = true;
+          }
+        }
+      }
+      if (!updated) break;
+    }
+
+    let maxRank = 0;
+    for (const r of rank.values()) {
+      if (r > maxRank) maxRank = r;
+    }
+
+    // 追踪主干流路（最大导水能力路径），其余低导水旁路分列左翼 (-X)
+    const trunkSet = new Set();
+    if (coreCids.length > 0) {
+      const topCids = coreCids.filter((c) => rank.get(c) === 0);
+      topCids.sort((a, b) => (clusterMap.get(b).length - clusterMap.get(a).length) || (clusterBed(b) - clusterBed(a)));
+      let cur = topCids[0] !== undefined ? topCids[0] : coreCids[0];
+      trunkSet.add(cur);
+      const guard = new Set([cur]);
+      while (cur !== undefined) {
+        let bestNext = undefined;
+        let bestScore = -1;
+        for (const v of cOut.get(cur)) {
+          if (attached.has(v) || guard.has(v)) continue;
+          const score = (pairCond.get(`${cur}->${v}`) || 0) + (cOut.get(v).size > 0 ? 5.0 : 0);
+          if (score > bestScore) {
+            bestScore = score;
+            bestNext = v;
+          }
+        }
+        if (bestNext === undefined) break;
+        trunkSet.add(bestNext);
+        guard.add(bestNext);
+        cur = bestNext;
+      }
+    }
+
+    const layers = Array.from({ length: maxRank + 1 }, () => []);
+    for (const cid of coreCids) {
+      layers[rank.get(cid)].push(cid);
+    }
+
+    const zSpan = clamp(maxRank * 2.45, 7.2, 11.8);
+    const zStart = -zSpan * 0.5;
+    const zStep = maxRank > 0 ? zSpan / maxRank : 0;
+
+    for (let r = 0; r <= maxRank; r++) {
+      const rowCids = layers[r];
+      if (rowCids.length === 0) continue;
+      const rowZ = zStart + r * zStep;
+      const rFrac = maxRank > 0 ? r / maxRank : 0.5;
+      // 主干带平滑自左向右推进，确保全景与正侧剖视（看高程）各阶梯容器自然展开不重叠
+      const trunkSpan = maxRank <= 5 ? 3.2 : 1.8;
+      const trunkCenterX = lerp(-trunkSpan, trunkSpan * 0.65, rFrac);
+
+      rowCids.sort((a, b) => {
+        const ta = trunkSet.has(a) ? 1 : 0;
+        const tb = trunkSet.has(b) ? 1 : 0;
+        return ta - tb; // 非主干旁路排左侧 (-X)，主干居中偏右
+      });
+
+      let nonTrunkIdx = 0;
+      for (const cid of rowCids) {
+        const members = clusterMap.get(cid);
+        const isTrunk = trunkSet.has(cid);
+        const baseX = isTrunk ? trunkCenterX : (trunkCenterX - 5.8 - nonTrunkIdx * 3.8);
+        if (!isTrunk) nonTrunkIdx++;
+
+        // 先放置左侧高位源头（若有）
+        const heads = leftHeadwaters.get(cid) || [];
+        let leftCursorX = baseX - profiles[members[0]].tw * 0.5;
+        for (const hCid of heads) {
+          const hu = clusterMap.get(hCid)[0];
+          const gap = 2.1 + profiles[hu].tw * 0.5;
+          coords[hu] = { x: leftCursorX - gap, z: rowZ - 0.15 };
+          leftCursorX = coords[hu].x - profiles[hu].tw * 0.5;
+        }
+
+        // 放置当前簇内节点（单个或水平双向伙伴串）
+        let cursorX = baseX;
+        for (let mIdx = 0; mIdx < members.length; mIdx++) {
+          const u = members[mIdx];
+          if (mIdx > 0) {
+            const prev = members[mIdx - 1];
+            cursorX += (profiles[prev].tw + profiles[u].tw) * 0.5 + 1.45;
+          }
+          coords[u] = { x: cursorX, z: rowZ };
+        }
+
+        // 放置右侧横向分流支槽卫星（若有）
+        const sats = rightSatellites.get(cid) || [];
+        for (const sCid of sats) {
+          const su = clusterMap.get(sCid)[0];
+          const prevRight = cursorX + profiles[members[members.length - 1]].tw * 0.5;
+          cursorX = prevRight + profiles[su].tw * 0.5 + 2.15;
+          coords[su] = { x: cursorX, z: rowZ };
+        }
+      }
+    }
+
+    // 4. 同层横向防碰撞微调（仅排斥同一行近同 Z 容器，绝不把上下游相邻层推成折线锯齿）
+    for (let iter = 0; iter < 12; iter++) {
+      for (let i = 0; i < comp.length; i++) {
+        for (let j = i + 1; j < comp.length; j++) {
+          const u = comp[i], v = comp[j];
+          const pu = coords[u], pv = coords[v];
+          if (!pu || !pv) continue;
+          const minDx = (profiles[u].tw + profiles[v].tw) * 0.5 + 1.35;
+          const dx = pv.x - pu.x;
+          const dz = pv.z - pu.z;
+          if (Math.abs(dz) < 0.65 && Math.abs(dx) < minDx) {
+            const pushX = (minDx - Math.abs(dx)) * 0.52;
+            if (dx >= 0) {
+              pu.x -= pushX;
+              pv.x += pushX;
+            } else {
+              pu.x += pushX;
+              pv.x -= pushX;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  function placeSubsurfaceBeneathParents(containers, profiles, isSubsurface, seepParents, coords) {
+    for (let i = 0; i < containers.length; i++) {
+      if (!isSubsurface[i]) continue;
+      const parents = seepParents[i].filter((p) => Boolean(coords[p]));
+      if (parents.length === 0) {
+        coords[i] = { x: 0, z: 0 };
+        continue;
+      }
+      // 选面积/容量最大的主渗流父容器，严格置于其正下方同一 (x, z)
+      parents.sort((a, b) => profiles[b].maxArea - profiles[a].maxArea);
+      const primary = parents[0];
+      coords[i] = { x: coords[primary].x, z: coords[primary].z };
+    }
+  }
+
+  function finalizeLayoutBounds(coords, profiles, isSubsurface, seepParents) {
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (let i = 0; i < coords.length; i++) {
+      const p = coords[i];
+      if (!p) continue;
+      const hw = profiles[i].tw * 0.5;
+      const hd = profiles[i].td * 0.5;
+      if (p.x - hw < minX) minX = p.x - hw;
+      if (p.x + hw > maxX) maxX = p.x + hw;
+      if (p.z - hd < minZ) minZ = p.z - hd;
+      if (p.z + hd > maxZ) maxZ = p.z + hd;
+    }
+
+    // 居中归一化到舒适沙盘视野范围
+    const cx = (minX + maxX) * 0.5;
+    const cz = (minZ + maxZ) * 0.5;
+    const spanX = Math.max(8.0, maxX - minX);
+    const spanZ = Math.max(6.0, maxZ - minZ);
+    const fit = Math.min(1.0, 21.5 / spanX, 13.5 / spanZ);
+
+    minX = Infinity; maxX = -Infinity; minZ = Infinity; maxZ = -Infinity;
+    for (let i = 0; i < coords.length; i++) {
+      coords[i].x = (coords[i].x - cx) * fit;
+      coords[i].z = (coords[i].z - cz) * fit;
+      const hw = profiles[i].tw * 0.5;
+      const hd = profiles[i].td * 0.5;
+      minX = Math.min(minX, coords[i].x - hw);
+      maxX = Math.max(maxX, coords[i].x + hw);
+      minZ = Math.min(minZ, coords[i].z - hd);
+      maxZ = Math.max(maxZ, coords[i].z + hd);
+    }
+
+    return {
+      coords,
+      isSubsurface,
+      seepParents,
+      bounds: {
+        minX: Math.floor(minX - 1.4),
+        maxX: Math.ceil(maxX + 1.6),
+        minZ: Math.floor(minZ - 1.4),
+        maxZ: Math.ceil(maxZ + 1.8)
+      }
+    };
+  }
+
+  // -------------------------------------------------------------------------
+  // 4. V4 纯抽象通用 3D 容器沙盘视图主类
+  // -------------------------------------------------------------------------
   class Container3DView {
     constructor(canvas, onSelect) {
       this.canvas = canvas;
       this.ctx = canvas.getContext("2d");
       this.onSelect = onSelect;
       this.scene = null;
-      this.selection = { type: "container", idx: 7 };
+      this.selection = { type: "container", idx: 0 };
       this.hover = null;
       this.showLabels = true;
       this.activeCamId = "overview";
 
-      this.cam = { yaw: -0.58, pitch: 0.46, zoom: 1.0, tx: 0, ty: 1.5, tz: 0.4, panX: 0, panY: 0 };
+      this.cam = { yaw: -0.58, pitch: 0.42, zoom: 1.0, tx: 0, ty: 4.2, tz: 0, panX: 0, panY: 0 };
       this.camGoal = Object.assign({}, this.cam);
       this.drag = null;
       this.pickZones = [];
-      this.wheelAngle = 0;
-      this.wavePhase = 0;
+      this.flowPhase = 0;
+      this.ringPhase = 0;
       this.lastTick = performance.now();
       this.visible = true;
+
+      this._cachedKey = "";
+      this._cachedModel = null;
 
       this._bindEvents();
       this._loop = this._loop.bind(this);
@@ -73,9 +843,27 @@
       if (vis) this.render();
     }
 
+    _ensureModel(scene) {
+      if (!scene) {
+        this._cachedKey = "";
+        this._cachedModel = null;
+        return null;
+      }
+      const key = `${scene.preset ? scene.preset.id : ""}:${scene.schema_hash || scene.containers.length}`;
+      if (this._cachedKey !== key || !this._cachedModel) {
+        const elev = buildElevationMapper(scene.containers || [], scene.doors || []);
+        const profiles = buildVesselProfiles(scene.containers || [], scene.doors || []);
+        const layout = computeAutoLayout(scene, profiles);
+        this._cachedKey = key;
+        this._cachedModel = { elev, profiles, layout };
+      }
+      return this._cachedModel;
+    }
+
     setScene(scene) {
       const prevPreset = this.scene && this.scene.preset ? this.scene.preset.id : null;
       this.scene = scene;
+      this._ensureModel(scene);
       const curPreset = scene && scene.preset ? scene.preset.id : null;
       if (curPreset && curPreset !== prevPreset) {
         this.applyCameraPreset("overview", true);
@@ -94,11 +882,119 @@
       return this.showLabels;
     }
 
+    _doorAnchor3D(model, doorIdx) {
+      const sc = this.scene;
+      if (!sc || !sc.doors[doorIdx]) return { x: 0, y: 3, z: 0 };
+      const d = sc.doors[doorIdx];
+      const coords = model.layout.coords;
+      const pa = coords[d.a] || { x: 0, z: 0 };
+      const pb = (d.b >= 0 && coords[d.b]) ? coords[d.b] : { x: pa.x, z: pa.z + 2.0 };
+      return {
+        x: lerp(pa.x, pb.x, 0.45),
+        y: model.elev.elevToY(d.sill_m),
+        z: lerp(pa.z, pb.z, 0.45)
+      };
+    }
+
+    _containerAnchor3D(model, cIdx) {
+      const sc = this.scene;
+      if (!sc || !sc.containers[cIdx]) return { x: 0, y: 3, z: 0 };
+      const c = sc.containers[cIdx];
+      const p = model.layout.coords[cIdx] || { x: 0, z: 0 };
+      return {
+        x: p.x,
+        y: model.elev.elevToY((c.bed_m + c.top_head_m) * 0.5),
+        z: p.z
+      };
+    }
+
     getCameraPresets() {
-      const pid = this.scene && this.scene.preset ? this.scene.preset.id : "basin-net-stub";
-      if (pid === "stacked-islands") return CAM_PRESETS["stacked-islands"];
-      if (pid === "pump-loop") return CAM_PRESETS["pump-loop"];
-      return CAM_PRESETS["basin-net"];
+      const model = this._ensureModel(this.scene);
+      const midY = model ? model.elev.topY * 0.46 : 4.4;
+      const presets = [
+        { id: "overview", label: "全景视角", yaw: -0.56, pitch: 0.42, zoom: 1.0, tx: 0, ty: midY, tz: 0.1 }
+      ];
+
+      if (this.scene && model) {
+        const rl = (this.scene.preset && this.scene.preset.roles) || {};
+        if (rl.main_boundary_door >= 0 && this.scene.doors[rl.main_boundary_door]) {
+          const pt = this._doorAnchor3D(model, rl.main_boundary_door);
+          presets.push({
+            id: "boundary",
+            label: model.elev.breaks.length > 0 ? "上岛主边界" : "主挡水边界",
+            yaw: -0.38,
+            pitch: 0.36,
+            zoom: 1.48,
+            tx: pt.x,
+            ty: pt.y,
+            tz: pt.z
+          });
+        }
+        if (rl.inter_island_door >= 0 && this.scene.doors[rl.inter_island_door]) {
+          const pt = this._doorAnchor3D(model, rl.inter_island_door);
+          presets.push({
+            id: "waterfall",
+            label: "500m 跨岛落差",
+            yaw: -0.36,
+            pitch: 0.24,
+            zoom: 1.18,
+            tx: pt.x * 0.6,
+            ty: midY,
+            tz: pt.z * 0.6
+          });
+        }
+        if (rl.lowland_container >= 0 && this.scene.containers[rl.lowland_container]) {
+          const pt = this._containerAnchor3D(model, rl.lowland_container);
+          presets.push({
+            id: "lowland",
+            label: "低洼干盆地",
+            yaw: -0.64,
+            pitch: 0.40,
+            zoom: 1.46,
+            tx: pt.x,
+            ty: pt.y + 0.4,
+            tz: pt.z
+          });
+        }
+        if (this.scene.pumps && this.scene.pumps.length > 0) {
+          const p0 = this.scene.pumps[0];
+          const pt = this._doorAnchor3D(model, p0.drive_door);
+          presets.push({
+            id: "energy_ring",
+            label: "通道取能环",
+            yaw: -0.34,
+            pitch: 0.30,
+            zoom: 1.38,
+            tx: pt.x,
+            ty: pt.y,
+            tz: pt.z
+          });
+        }
+      }
+
+      // 所有工况统一标配「正侧剖视（看高程）」与「正俯视」
+      presets.push({
+        id: "side",
+        label: "正侧剖视（看高程）",
+        yaw: -0.24,
+        pitch: 0.04,
+        zoom: 0.95,
+        tx: -0.3,
+        ty: midY,
+        tz: 0
+      });
+      presets.push({
+        id: "top",
+        label: "正俯视",
+        yaw: 0.0,
+        pitch: 1.24,
+        zoom: 0.94,
+        tx: 0,
+        ty: midY,
+        tz: 0.1
+      });
+
+      return presets;
     }
 
     applyCameraPreset(camId, instant) {
@@ -122,32 +1018,29 @@
     }
 
     focusSelected() {
-      if (!this.scene || !this.selection) return;
-      const pid = this.scene.preset.id;
-      if (pid === "basin-net-stub" || pid === "basin-net-rigid") {
-        if (this.selection.type === "container" && this.selection.idx === 14) {
-          this.applyCameraPreset("lowland", false);
-        } else if (this.selection.type === "door" && (this.selection.idx === 7 || this.selection.idx === 13)) {
-          this.applyCameraPreset("boundary", false);
-        } else if (this.selection.type === "door" && this.selection.idx === 16) {
-          this.applyCameraPreset("cliff", false);
-        } else {
-          this.applyCameraPreset("overview", false);
-        }
-      } else if (pid === "stacked-islands") {
-        if (this.selection.type === "container" && this.selection.idx === 6) {
-          this.applyCameraPreset("low_basin", false);
-        } else if (this.selection.type === "door" && this.selection.idx === 4) {
-          this.applyCameraPreset("waterfall", false);
-        } else if ((this.selection.type === "container" && this.selection.idx <= 2) ||
-                   (this.selection.type === "door" && this.selection.idx === 1)) {
-          this.applyCameraPreset("up_boundary", false);
-        } else {
-          this.applyCameraPreset("overview", false);
-        }
-      } else {
-        this.applyCameraPreset("overview", false);
+      const model = this._ensureModel(this.scene);
+      if (!this.scene || !this.selection || !model) return;
+      let pt = null;
+      if (this.selection.type === "container" && this.scene.containers[this.selection.idx]) {
+        pt = this._containerAnchor3D(model, this.selection.idx);
+      } else if (this.selection.type === "door" && this.scene.doors[this.selection.idx]) {
+        pt = this._doorAnchor3D(model, this.selection.idx);
       }
+      if (!pt) {
+        this.applyCameraPreset("overview", false);
+        return;
+      }
+      this.activeCamId = "";
+      this.camGoal = {
+        yaw: this.camGoal.yaw,
+        pitch: clamp(this.camGoal.pitch, 0.22, 0.62),
+        zoom: 1.46,
+        tx: pt.x,
+        ty: pt.y + 0.2,
+        tz: pt.z,
+        panX: 0,
+        panY: 0
+      };
     }
 
     _bindEvents() {
@@ -187,10 +1080,11 @@
             this.cam.panY = this.camGoal.panY;
           } else if (this.drag.btn === 0) {
             this.camGoal.yaw += dx * 0.0068;
-            this.camGoal.pitch = clamp(this.camGoal.pitch + dy * 0.0055, 0.14, 1.32);
+            this.camGoal.pitch = clamp(this.camGoal.pitch + dy * 0.0055, -0.05, 1.38);
             this.cam.yaw = this.camGoal.yaw;
             this.cam.pitch = this.camGoal.pitch;
             this.activeCamId = "";
+            this.render();
           }
           return;
         }
@@ -219,12 +1113,11 @@
       c.addEventListener("wheel", (e) => {
         e.preventDefault();
         const factor = e.deltaY < 0 ? 1.09 : 0.915;
-        this.camGoal.zoom = clamp(this.camGoal.zoom * factor, 0.55, 2.5);
+        this.camGoal.zoom = clamp(this.camGoal.zoom * factor, 0.52, 2.6);
       }, { passive: false });
     }
 
     _hitTest(mx, my) {
-      // 优先检测顶层浮标矩形，再按从近到远检测 3D 多边形
       for (let i = this.pickZones.length - 1; i >= 0; i--) {
         const z = this.pickZones[i];
         if (z.kind === "rect") {
@@ -260,34 +1153,39 @@
       for (const k of ["yaw", "pitch", "zoom", "tx", "ty", "tz", "panX", "panY"]) {
         const d = this.camGoal[k] - this.cam[k];
         if (Math.abs(d) > 1e-4) {
-          this.cam[k] += d * Math.min(1, dt * 11);
+          this.cam[k] += d * Math.min(1, dt * 11.5);
           moving = true;
         } else {
           this.cam[k] = this.camGoal[k];
         }
       }
 
-      this.wavePhase += dt * 1.9;
-
-      // 动态旋转水车或雨丝动画时保持轻量帧刷新
-      let animating = moving;
+      let hasActiveFlow = false;
       if (this.scene) {
-        if (this.scene.weather && this.scene.weather.rain_mm_hr >= 1.5) animating = true;
-        if (this.scene.preset.id === "pump-loop" && this.scene.doors[0] && this.scene.doors[0].flow_m3s > 1e-4) {
-          this.wheelAngle += dt * (1.2 + Math.min(6.0, this.scene.doors[0].flow_m3s * 4.5));
-          animating = true;
+        if (this.scene.weather && this.scene.weather.rain_mm_hr >= 1.2) hasActiveFlow = true;
+        if (this.scene.doors) {
+          for (const d of this.scene.doors) {
+            if (Math.abs(d.flow_m3s) > 0.05 || d.waterfall_inflight_m3 > 0.02) {
+              hasActiveFlow = true;
+              break;
+            }
+          }
         }
-        // 有活跃悬崖瀑布时驱动水纹流动
-        for (const d of this.scene.doors) {
-          if ((d.feeds_waterfall && (d.waterfall_inflight_m3 > 0.02 || d.flow_m3s > 0.02)) ||
-              (this.scene.preset.id === "stacked-islands" && d.idx === 4 && d.flow_m3s > 0.05)) {
-            animating = true;
-            break;
+        if (this.scene.pumps) {
+          for (const p of this.scene.pumps) {
+            if (p.drive_flow_m3s > 1e-4) {
+              this.ringPhase += dt * (1.2 + Math.min(4.5, p.drive_flow_m3s * 3.0));
+              hasActiveFlow = true;
+            }
           }
         }
       }
 
-      if (this.visible && animating) {
+      if (hasActiveFlow) {
+        this.flowPhase = (this.flowPhase + dt * 0.68) % 1.0;
+      }
+
+      if (this.visible && (moving || hasActiveFlow)) {
         this.render();
       }
       requestAnimationFrame(this._loop);
@@ -303,6 +1201,9 @@
         this.hover.type === target.type && this.hover.idx === target.idx);
     }
 
+    // -----------------------------------------------------------------------
+    // 核心渲染管线
+    // -----------------------------------------------------------------------
     render() {
       if (!this.visible) return;
       const canvas = this.canvas;
@@ -321,9 +1222,11 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       this.pickZones = [];
 
-      this._drawSkyAndWeather(ctx, W, H);
+      // 1. 清爽浅青白工程空间背景（仅保留极淡雨丝/暖燥氛围提示，零云海、零地形）
+      this._drawEngineeringBackdrop(ctx, W, H);
 
-      if (!this.scene) {
+      const model = this._ensureModel(this.scene);
+      if (!this.scene || !model) {
         ctx.restore();
         return;
       }
@@ -331,10 +1234,10 @@
       const cam = this.cam;
       const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
       const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
-      const fovDist = 48.0;
+      const fovDist = 56.0;
       const baseScale = Math.min(W, H) * 0.0315 * cam.zoom;
-      const ox = W * 0.495 + cam.panX;
-      const oy = H * 0.50 + cam.panY;
+      const ox = W * 0.505 + cam.panX;
+      const oy = H * 0.515 + cam.panY;
 
       const proj = (x, y, z) => {
         const dx = x - cam.tx;
@@ -344,7 +1247,7 @@
         const z1 = dx * sy + dz * cy;
         const y2 = dy * cp - z1 * sp;
         const z2 = dy * sp + z1 * cp;
-        const persp = fovDist / Math.max(6.0, fovDist - z2);
+        const persp = fovDist / Math.max(8.0, fovDist - z2);
         return {
           x: ox + x1 * baseScale * persp,
           y: oy - y2 * baseScale * persp,
@@ -352,7 +1255,13 @@
         };
       };
 
-      const faceVisible = (nx, ny, nz, mx, my, mz) => {
+      const camSpaceDist = (x, y, z) => {
+        const p = proj(x, y, z);
+        const dzCam = fovDist - p.z2;
+        return Math.sqrt(p.x1 * p.x1 + p.y2 * p.y2 + dzCam * dzCam);
+      };
+
+      const isFrontFace = (nx, ny, nz, mx, my, mz) => {
         const dx = mx - cam.tx, dy = my - cam.ty, dz = mz - cam.tz;
         const mx1 = dx * cy - dz * sy;
         const mz1 = dx * sy + dz * cy;
@@ -367,128 +1276,92 @@
         return (nx1 * (-mx1) + ny2 * (-my2) + nz2 * (fovDist - mz2)) > 0;
       };
 
-      // 云海底影
-      const sh = proj(0, -10.5, 0.5);
-      ctx.save();
-      ctx.translate(sh.x, sh.y + 18);
-      ctx.scale(1, 0.35);
-      const shR = 235 * cam.zoom;
-      const shg = ctx.createRadialGradient(0, 0, 18, 0, 0, shR);
-      shg.addColorStop(0, "rgba(64, 112, 138, 0.19)");
-      shg.addColorStop(1, "rgba(64, 112, 138, 0)");
-      ctx.fillStyle = shg;
-      ctx.beginPath();
-      ctx.arc(0, 0, shR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      // 2. 底部标高基准网格 + 左侧竖向自动标高标尺轴（含跨岛大落差断裂带）
+      const rulerInfo = this._drawDatumGridAndElevationRuler(ctx, proj, model, W);
 
-      const polys = [];
-      const arrows = [];
+      // 3. 收集全部 3D 透明折线槽体、液柱、下渗束、门槛堰板与跌落出口水柱，按相机空间深度严格排序
+      const drawItems = [];
+      const ribbons = [];
+      const pumpOverlays = [];
       const tags = [];
 
-      const addPoly = (pts3, fill, stroke, lw, layerBias, pickTarget) => {
-        const p = pts3.map((pt) => proj(pt[0], pt[1], pt[2]));
-        let sx1 = 0, sy2 = 0, sz2 = 0;
-        for (const q of p) {
-          sx1 += q.x1; sy2 += q.y2; sz2 += q.z2;
-        }
-        const inv = 1 / p.length;
-        sx1 *= inv; sy2 *= inv; sz2 *= inv;
-        const dzCam = fovDist - sz2;
-        const dist = Math.sqrt(sx1 * sx1 + sy2 * sy2 + dzCam * dzCam);
-        polys.push({
-          p, fill, stroke, lw: lw || 0.85,
-          sortKey: -dist + (layerBias || 0),
-          pickTarget: pickTarget || null
-        });
-      };
+      const vesselBoundsY = this._computeVesselVisualY(model);
 
-      const addBox = (x0, z0, x1, z1, y0, y1, colors, layerBias, pickTarget) => {
-        if (y1 <= y0 + 0.008) return;
-        const sel = this._isSelected(pickTarget);
-        const hov = this._isHovered(pickTarget);
-        const topStroke = sel ? "#e08a14" : (hov ? "#0ea5c0" : (colors.stroke || "rgba(255,255,255,.24)"));
-        const sideStroke = sel ? "rgba(224,138,20,.65)" : (colors.sideStroke || "rgba(28,55,70,.16)");
-        const topLw = sel ? 2.1 : (hov ? 1.5 : 0.95);
-        const cxm = 0.5 * (x0 + x1);
-        const cym = 0.5 * (y0 + y1);
-        const czm = 0.5 * (z0 + z1);
-        const bias = layerBias || 0;
-
-        if (faceVisible(0, 1, 0, cxm, y1, czm)) {
-          addPoly([[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]],
-            colors.top, topStroke, topLw, bias + 0.03, pickTarget);
-        }
-        if (faceVisible(0, -1, 0, cxm, y0, czm) && colors.bottom) {
-          addPoly([[x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [x0, y0, z0]],
-            colors.bottom, sideStroke, 0.65, bias - 0.03, pickTarget);
-        }
-        if (faceVisible(0, 0, 1, cxm, cym, z1)) {
-          addPoly([[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
-            colors.front || colors.right, sideStroke, 0.75, bias, pickTarget);
-        }
-        if (faceVisible(0, 0, -1, cxm, cym, z0)) {
-          addPoly([[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]],
-            colors.back || colors.right, sideStroke, 0.75, bias, pickTarget);
-        }
-        if (faceVisible(1, 0, 0, x1, cym, czm)) {
-          addPoly([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]],
-            colors.left, sideStroke, 0.75, bias, pickTarget);
-        }
-        if (faceVisible(-1, 0, 0, x0, cym, czm)) {
-          addPoly([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]],
-            colors.leftAlt || colors.left, sideStroke, 0.75, bias, pickTarget);
-        }
-      };
-
-      const pid = this.scene.preset.id;
-      if (pid === "stacked-islands") {
-        this._buildStackedIslands(addBox, addPoly, arrows, tags);
-      } else if (pid === "pump-loop") {
-        this._buildPumpLoop(addBox, addPoly, arrows, tags);
-      } else {
-        this._buildBasinNet(addBox, addPoly, arrows, tags);
+      // 3A. 容器玻璃槽体与内部液柱
+      for (let i = 0; i < this.scene.containers.length; i++) {
+        this._emitVessel3D(i, model, vesselBoundsY[i], proj, camSpaceDist, isFrontFace, drawItems);
       }
 
-      polys.sort((a, b) => a.sortKey - b.sortKey);
-      for (const poly of polys) {
-        ctx.beginPath();
-        ctx.moveTo(poly.p[0].x, poly.p[0].y);
-        for (let i = 1; i < poly.p.length; i++) ctx.lineTo(poly.p[i].x, poly.p[i].y);
-        ctx.closePath();
-        ctx.fillStyle = poly.fill;
-        ctx.fill();
-        if (poly.stroke) {
-          ctx.strokeStyle = poly.stroke;
-          ctx.lineWidth = poly.lw;
+      // 3B. 垂向虚线渗流束（seep_target >= 0）
+      this._emitSeepageBundles(model, vesselBoundsY, proj, camSpaceDist, drawItems);
+
+      // 3C. 接触边界门槛堰板、悬空流带与离岛跌落透明水柱
+      this._emitDoorsAndRibbons(model, vesselBoundsY, proj, camSpaceDist, drawItems, ribbons);
+
+      // 3D. 机械取能/回抽抽象组件（通道取能环 + 琥珀虚线回流管 + 重力势能标尺柱）
+      this._emitPumpEnergyLoops(model, vesselBoundsY, proj, camSpaceDist, isFrontFace, drawItems, pumpOverlays, tags);
+
+      // 远 -> 近画家排序绘制
+      drawItems.sort((a, b) => a.sortKey - b.sortKey);
+      for (const it of drawItems) {
+        ctx.save();
+        if (it.type === "poly") {
+          ctx.beginPath();
+          ctx.moveTo(it.p[0].x, it.p[0].y);
+          for (let k = 1; k < it.p.length; k++) ctx.lineTo(it.p[k].x, it.p[k].y);
+          ctx.closePath();
+          if (it.fill) {
+            ctx.fillStyle = it.fill;
+            ctx.fill();
+          }
+          if (it.stroke) {
+            if (it.dash) ctx.setLineDash(it.dash);
+            ctx.strokeStyle = it.stroke;
+            ctx.lineWidth = it.lw || 1.0;
+            ctx.stroke();
+          }
+          if (it.pickTarget) {
+            this.pickZones.push({
+              kind: "poly",
+              pts: it.p.map((q) => ({ x: q.x, y: q.y })),
+              target: it.pickTarget
+            });
+          }
+        } else if (it.type === "line") {
+          ctx.strokeStyle = it.stroke;
+          ctx.lineWidth = it.lw || 1.2;
+          if (it.dash) {
+            ctx.setLineDash(it.dash);
+            if (it.dashOffset) ctx.lineDashOffset = it.dashOffset;
+          }
+          ctx.beginPath();
+          ctx.moveTo(it.a.x, it.a.y);
+          ctx.lineTo(it.b.x, it.b.y);
           ctx.stroke();
         }
-        if (poly.pickTarget) {
-          this.pickZones.push({
-            kind: "poly",
-            pts: poly.p.map((q) => ({ x: q.x, y: q.y })),
-            target: poly.pickTarget
-          });
-        }
+        ctx.restore();
       }
 
-      // 瀑布底部水雾光晕
-      this._drawWaterfallMists(ctx, proj);
-
-      // 流向箭头
-      for (const ar of arrows) {
-        this._drawFlowArrow(ctx, proj, ar);
+      // 4. 绘制空间悬空有向流带（含流动光点与双向倒流反转）
+      for (const rb of ribbons) {
+        this._drawFlowRibbon(ctx, proj, rb);
       }
 
-      // 防重叠引线浮标
+      // 5. 绘制通道取能双同心环与琥珀色虚线回流管
+      for (const po of pumpOverlays) {
+        this._drawPumpOverlay(ctx, proj, po);
+      }
+
+      // 6. 自动筛选关键与当前选中标注并执行防重叠排布
       if (this.showLabels) {
-        this._drawLabels(ctx, proj, tags, W, H);
+        this._collectSalientTags(model, vesselBoundsY, tags);
+        this._drawAntiOverlapLabels(ctx, proj, tags, W, H, rulerInfo);
       }
 
       ctx.restore();
     }
 
-    _drawSkyAndWeather(ctx, W, H) {
+    _drawEngineeringBackdrop(ctx, W, H) {
       const w = this.scene ? this.scene.weather : null;
       const rain = w ? w.rain_mm_hr : 0;
       const evap = w ? w.evap_mm_day : 3;
@@ -499,714 +1372,1077 @@
 
       const bg = ctx.createLinearGradient(0, 0, 0, H);
       if (isStorm) {
-        bg.addColorStop(0, "#9abccf");
-        bg.addColorStop(0.45, "#c2dae7");
-        bg.addColorStop(0.80, "#dcebf2");
-        bg.addColorStop(1, "#bdd3e0");
+        bg.addColorStop(0, "#dfeefa");
+        bg.addColorStop(0.55, "#edf5f9");
+        bg.addColorStop(1, "#dce9f1");
       } else if (isDrought) {
-        bg.addColorStop(0, "#c8dfea");
-        bg.addColorStop(0.42, "#e8eff0");
-        bg.addColorStop(0.78, "#f5f4ec");
-        bg.addColorStop(1, "#e2e7e5");
+        bg.addColorStop(0, "#ebf3f5");
+        bg.addColorStop(0.55, "#f5f8f7");
+        bg.addColorStop(1, "#e7eff2");
       } else {
-        bg.addColorStop(0, "#b8dced");
-        bg.addColorStop(0.42, "#d8ecf5");
-        bg.addColorStop(0.78, "#eaf5f9");
-        bg.addColorStop(1, "#cfe5ef");
+        bg.addColorStop(0, "#e5f1f6");
+        bg.addColorStop(0.55, "#f1f7fa");
+        bg.addColorStop(1, "#e3eef4");
       }
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
 
-      const sun = ctx.createRadialGradient(W * 0.24, H * 0.16, 18, W * 0.24, H * 0.16, W * 0.45);
-      if (isStorm) {
-        sun.addColorStop(0, "rgba(225, 240, 248, 0.36)");
-        sun.addColorStop(1, "rgba(210, 230, 240, 0)");
-      } else if (isDrought) {
-        sun.addColorStop(0, "rgba(255, 246, 218, 0.85)");
-        sun.addColorStop(0.55, "rgba(252, 242, 220, 0.32)");
-        sun.addColorStop(1, "rgba(252, 242, 220, 0)");
-      } else {
-        sun.addColorStop(0, "rgba(255, 253, 245, 0.74)");
-        sun.addColorStop(0.55, "rgba(232, 247, 255, 0.26)");
-        sun.addColorStop(1, "rgba(232, 247, 255, 0)");
+      // 极淡暖燥氛围顶光（仅在干旱高蒸发时提示，不画任何云朵）
+      if (isDrought) {
+        const glow = ctx.createRadialGradient(W * 0.72, H * 0.12, 12, W * 0.72, H * 0.12, W * 0.36);
+        glow.addColorStop(0, "rgba(245, 194, 108, 0.13)");
+        glow.addColorStop(1, "rgba(245, 194, 108, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, W, H);
       }
-      ctx.fillStyle = sun;
-      ctx.fillRect(0, 0, W, H);
 
-      const cloudTint = isStorm ? "234, 243, 248" : "255, 255, 255";
-      const drawCloud = (cx, cy, rx, ry, alpha) => {
-        const g = ctx.createRadialGradient(cx, cy, rx * 0.08, cx, cy, rx);
-        g.addColorStop(0, `rgba(${cloudTint}, ${alpha})`);
-        g.addColorStop(0.6, `rgba(240, 249, 253, ${alpha * 0.55})`);
-        g.addColorStop(1, "rgba(240, 249, 253, 0)");
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(1, ry / rx);
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(0, 0, rx, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      };
-
-      drawCloud(W * 0.17, H * 0.28, 215, 56, isStorm ? 0.68 : 0.54);
-      drawCloud(W * 0.80, H * 0.27, 240, 60, isStorm ? 0.70 : 0.56);
-      drawCloud(W * 0.22, H * 0.74, 280, 68, 0.74);
-      drawCloud(W * 0.76, H * 0.72, 290, 72, 0.74);
-      drawCloud(W * 0.50, H * 0.81, 385, 84, 0.84);
-
+      // 极淡斜向工程雨丝提示
       if (rain >= 0.8) {
-        const count = Math.min(110, Math.round(24 + rain * 1.25));
-        const phase = (this.wavePhase * 190) % H;
+        const count = Math.min(68, Math.round(22 + rain * 0.75));
+        const shift = (this.flowPhase * H * 0.6) % (H * 0.65);
         ctx.save();
-        ctx.strokeStyle = isStorm ? "rgba(64, 130, 162, 0.25)" : "rgba(82, 148, 178, 0.16)";
-        ctx.lineWidth = isStorm ? 1.25 : 1.0;
-        let seed = 4242;
-        const rnd = () => (seed = Math.imul(seed, 16807) >>> 0, seed / 4294967296);
+        ctx.strokeStyle = isStorm ? "rgba(16, 122, 152, 0.13)" : "rgba(18, 128, 156, 0.08)";
+        ctx.lineWidth = 1.0;
         for (let i = 0; i < count; i++) {
-          const baseX = rnd() * (W + 120);
-          const baseY = rnd() * H;
-          const ry = (baseY + phase * (0.7 + rnd() * 0.5)) % (H * 0.88);
-          const rx = baseX - ry * 0.22;
-          const len = 16 + rnd() * (isStorm ? 26 : 18);
+          const rx = ((i * 131 + 37) % (W + 80)) - 20;
+          const ry = (((i * 79) % (H * 0.65)) + shift) % (H * 0.68);
           ctx.beginPath();
           ctx.moveTo(rx, ry);
-          ctx.lineTo(rx - len * 0.25, ry + len);
+          ctx.lineTo(rx - 6, ry + 22);
           ctx.stroke();
         }
         ctx.restore();
       }
     }
 
-    _drawRockUnderside(addPoly, rim, tip, layerBias) {
-      const rockShades = ["#8c8578", "#79746a", "#9c9486", "#6c6962", "#847e73", "#948c7e"];
-      const rockDeep = ["#6f6a61", "#615e57", "#7c766b", "#595751", "#68645c", "#746e64"];
-      const midY = (rim[0][1] + tip[1]) * 0.48;
-      for (let i = 0; i < rim.length; i++) {
-        const a = rim[i];
-        const b = rim[(i + 1) % rim.length];
-        const mid = [
-          lerp((a[0] + b[0]) * 0.5, tip[0], 0.42),
-          midY,
-          lerp((a[2] + b[2]) * 0.5, tip[2], 0.42)
-        ];
-        addPoly([a, b, mid], rockShades[i % rockShades.length], "rgba(255,255,255,.14)", 0.7, layerBias);
-        addPoly([a, mid, tip], rockDeep[i % rockDeep.length], "rgba(45,55,65,.12)", 0.6, layerBias - 0.1);
-        addPoly([mid, b, tip], rockDeep[(i + 2) % rockDeep.length], "rgba(45,55,65,.12)", 0.6, layerBias - 0.1);
-      }
-    }
+    _drawDatumGridAndElevationRuler(ctx, proj, model, W) {
+      const { elev, layout } = model;
+      const bnd = layout.bounds;
+      const gridY = elev.gridY;
+      const gx0 = Math.floor(bnd.minX / 2) * 2;
+      const gx1 = Math.ceil(bnd.maxX / 2) * 2;
+      const gz0 = Math.floor(bnd.minZ / 2) * 2;
+      const gz1 = Math.ceil(bnd.maxZ / 2) * 2;
 
-    _waterPalette(alarm, highlight) {
-      if (alarm) {
-        return {
-          top: "rgba(229, 104, 88, 0.80)",
-          front: "rgba(196, 80, 65, 0.85)",
-          left: "rgba(176, 68, 54, 0.88)",
-          stroke: "rgba(255, 232, 226, 0.92)"
-        };
-      }
-      if (highlight) {
-        return {
-          top: "rgba(44, 198, 224, 0.90)",
-          front: "rgba(20, 145, 174, 0.88)",
-          left: "rgba(14, 118, 148, 0.90)",
-          stroke: "rgba(235, 253, 255, 0.92)"
-        };
-      }
-      return {
-        top: "rgba(29, 182, 210, 0.86)",
-        front: "rgba(18, 134, 163, 0.86)",
-        left: "rgba(13, 110, 140, 0.90)",
-        stroke: "rgba(220, 252, 255, 0.84)"
-      };
-    }
-
-    _buildBasinNet(addBox, addPoly, arrows, tags) {
-      const C = this.scene.containers;
-      const D = this.scene.doors;
-
-      // 1. 悬空岩底浮空岛
-      this._drawRockUnderside(addPoly, [
-        [-11.5, -1.0, -7.5], [10.5, -1.0, -7.5], [11.4, -1.0, 2.0],
-        [8.2, -1.0, 8.2], [-2.5, -1.0, 9.1], [-10.6, -1.0, 5.5]
-      ], [-0.4, -8.9, 0.5], -3.0);
-
-      // 2. 纯自然阶梯水文台地（零房屋、零农田庄稼！）
-      const tBase = { top: "#9ea18d", front: "#8d897c", left: "#7b786d" };
-      addBox(-11.2, -7.2, 10.6, 8.2, -1.3, 0.45, tBase, -2.0);
-      addBox(-10.8, -6.8, -3.6, -1.2, 0.45, 6.2, { top: "#78a683", front: "#758c7c", left: "#647a6c" }, -1.5);
-      addBox(-10.2, -6.3, -4.8, -2.2, 6.2, 7.55, { top: "#87b58c", front: "#7e9985", left: "#6c8674" }, -1.2);
-      addBox(-3.6, -6.8, 10.0, -1.2, 0.45, 4.55, { top: "#86b58f", front: "#849283", left: "#718073" }, -1.5);
-      addBox(-10.5, -1.2, -4.5, 4.4, 0.45, 2.65, { top: "#8eb593", front: "#7f9482", left: "#6f8473" }, -1.4);
-      addBox(-4.5, -1.2, 4.2, 3.2, 0.45, 2.95, { top: "#91b096", front: "#859387", left: "#748278" }, -1.4);
-      addBox(4.2, -1.2, 10.2, 2.6, 0.45, 2.25, { top: "#9eb09f", front: "#8e998f", left: "#7d887e" }, -1.4);
-      addBox(-5.2, 3.2, 9.0, 7.9, 0.45, 1.32, { top: "#95b593", front: "#8c9687", left: "#7a8576" }, -1.4);
-
-      const basinSpecs = [
-        { idx: 0, x0: -9.5, z0: -5.6, x1: -5.4, z1: -2.8, y0: 7.55, maxH: 1.05, headSpan: [60, 70] },
-        { idx: 1, x0: -3.0, z0: -6.1, x1: 1.8, z1: -2.0, y0: 4.55, maxH: 1.35, headSpan: [44, 55] },
-        { idx: 2, x0: 1.8, z0: -4.6, x1: 4.4, z1: -3.5, y0: 4.55, maxH: 1.05, headSpan: [47.5, 55] },
-        { idx: 3, x0: 4.4, z0: -6.0, x1: 9.2, z1: -2.0, y0: 4.55, maxH: 1.45, headSpan: [45, 55] },
-        { idx: 4, x0: -2.2, z0: -2.0, x1: -0.8, z1: -1.0, y0: 4.05, maxH: 0.72, headSpan: [40, 48] },
-        { idx: 5, x0: -2.2, z0: -1.0, x1: -0.8, z1: -0.1, y0: 3.50, maxH: 0.72, headSpan: [34, 42] },
-        { idx: 6, x0: -2.2, z0: -0.1, x1: -0.8, z1: 0.6, y0: 3.05, maxH: 0.68, headSpan: [28, 36] },
-        { idx: 7, x0: -3.8, z0: -0.35, x1: 3.4, z1: 2.75, y0: 2.95, maxH: 1.35, headSpan: [18, 29] },
-        { idx: 9, x0: -8.6, z0: 0.15, x1: -3.8, z1: 0.90, y0: 2.65, maxH: 0.52, headSpan: [21, 25] },
-        { idx: 10, x0: -9.5, z0: 1.25, x1: -5.5, z1: 3.85, y0: 2.65, maxH: 0.68, headSpan: [19, 21.5] },
-        { idx: 11, x0: 4.5, z0: -0.25, x1: 9.8, z1: 1.35, y0: 2.25, maxH: 0.85, headSpan: [15, 23] },
-        { idx: 12, x0: -2.6, z0: 3.30, x1: 1.6, z1: 7.85, y0: 1.32, maxH: 1.15, headSpan: [10, 18] }
-      ];
-
-      const dryBedMat = { top: "#b5c2c6", front: "#99a7ac", left: "#88979c", stroke: "rgba(255,255,255,.45)" };
-
-      for (const b of basinSpecs) {
-        const c = C[b.idx];
-        if (!c) continue;
-        const target = { type: "container", idx: b.idx };
-        // 先画浅凹盆底底座（可点击拾取干涸休眠容器）
-        addBox(b.x0, b.z0, b.x1, b.z1, b.y0 - 0.08, b.y0 + 0.10, dryBedMat, 0.1, target);
-        if (c.volume_m3 > 1e-3) {
-          const frac = clamp((c.head_m - b.headSpan[0]) / (b.headSpan[1] - b.headSpan[0]), 0.12, 1.0);
-          const wy = b.y0 + 0.10 + frac * b.maxH;
-          addBox(b.x0, b.z0, b.x1, b.z1, b.y0 + 0.08, wy,
-            this._waterPalette(c.threshold_active, b.idx === 3 || b.idx === 7), 0.6, target);
-        }
-      }
-
-      // 下渗土层暗层指示块（支流下渗土层 #8 与低洼下渗土层 #13，置于侧面剖面可见可点选）
-      if (C[8]) {
-        const f8 = clamp(C[8].volume_m3 / 120000, 0.0, 1.0);
-        addBox(-10.45, 0.6, -9.65, 3.6, 1.1, 1.9,
-          f8 > 0.01 ? { top: "#5f939c", front: "#4c7d86", left: "#3e6972" } : dryBedMat,
-          0.3, { type: "container", idx: 8 });
-      }
-
-      // 3. 主挡水边界（#7）：两侧岸肩 + 中央可变门槛（随真实 sill_m 动态升降）
-      const mainDoor = D[7];
-      if (mainDoor) {
-        const dTarget = { type: "door", idx: 7 };
-        const wallMat = { top: "#9da8ac", front: "#889397", left: "#758084", stroke: "rgba(255,255,255,.45)" };
-        addBox(-3.9, 2.75, -0.95, 3.25, 2.9, 4.38, wallMat, 0.85, dTarget);
-        addBox(1.05, 2.75, 3.5, 3.25, 2.9, 4.38, wallMat, 0.85, dTarget);
-
-        // sill_m 从 19.0m 到 26.0m 映射到高度 3.18 ~ 4.25
-        const sillFrac = clamp((mainDoor.sill_m - 19.0) / 7.0, 0.0, 1.15);
-        const crestY = 3.18 + sillFrac * 1.07;
-        const stubBroken = mainDoor.breached || mainDoor.eroding;
-        const crestMat = stubBroken
-          ? { top: "rgba(229,110,85,.93)", front: "rgba(202,86,62,.94)", left: "rgba(178,68,46,.94)", stroke: "#ffe5dd" }
-          : (mainDoor.stub_mode === "rigid"
-            ? { top: "#7e8e96", front: "#6b7b83", left: "#596870", stroke: "#e4f2f7" }
-            : { top: "#b89f82", front: "#9e866b", left: "#887158", stroke: "#fff3e2" });
-        addBox(-0.95, 2.75, 1.05, 3.32, 2.9, crestY, crestMat, 0.9, dTarget);
-
-        // 过流泄水舌
-        if (mainDoor.flow_m3s > 0.5) {
-          const jetW = clamp(0.25 + mainDoor.flow_m3s / 380, 0.25, 0.92);
-          addPoly([
-            [-jetW, crestY + 0.06, 2.85], [jetW, crestY + 0.06, 2.85],
-            [jetW * 1.1, 2.05, 3.65], [-jetW * 1.1, 2.05, 3.65]
-          ], stubBroken ? "rgba(235,125,105,.78)" : "rgba(65,206,230,.78)", "rgba(255,255,255,.75)", 1.0, 1.05, dTarget);
-        }
-      }
-
-      // 4. 纯水文低洼干盆地（#14）：浅凹土坎 + 等高线环 + 越线水体（绝无任何房屋！）
-      const lowC = C[14];
-      if (lowC) {
-        const lowTarget = { type: "container", idx: 14 };
-        const rimStroke = lowC.threshold_active ? "#d9483b" : "rgba(255,255,255,.35)";
-        addBox(2.0, 3.7, 8.5, 7.7, 1.32, 1.66,
-          { top: "#8da08e", front: "#7c8d7f", left: "#6d7d70", stroke: rimStroke }, 0.35, lowTarget);
-        addBox(2.35, 4.05, 8.15, 7.35, 1.34, 1.44, dryBedMat, 0.4, lowTarget);
-        if (lowC.volume_m3 > 0.5) {
-          const lf = clamp((lowC.head_m - 11.2) / 3.8, 0.14, 1.0);
-          const lwy = 1.44 + lf * 0.85;
-          addBox(2.35, 4.05, 8.15, 7.35, 1.42, lwy,
-            this._waterPalette(lowC.threshold_active, false), 0.7, lowTarget);
-          addPoly([[3.2, lwy + 0.02, 4.7], [7.3, lwy + 0.02, 4.7], [7.3, lwy + 0.02, 6.7], [3.2, lwy + 0.02, 6.7]],
-            "rgba(255,245,235,.14)", "rgba(255,238,220,.55)", 0.9, 0.76, lowTarget);
-        } else {
-          // 休眠等高线纹理
-          addPoly([[3.2, 1.46, 4.7], [7.3, 1.46, 4.7], [7.3, 1.46, 6.7], [3.2, 1.46, 6.7]],
-            "rgba(120,145,155,.08)", "rgba(110,135,145,.36)", 0.8, 0.45, lowTarget);
-        }
-      }
-
-      // 5. 独立封闭移动容器 (#15) 与干坡浅凹台 (#17) / 下坡漫流面 (#18)
-      addBox(-9.6, 4.7, -5.6, 7.4, 0.45, 1.50,
-        { top: "#b3bca8", front: "#9ea695", left: "#8b9282", stroke: "rgba(255,255,255,.35)" }, -0.5);
-
-      if (C[17]) {
-        const spT = { type: "container", idx: 17 };
-        addBox(-7.7, 5.0, -5.9, 6.1, 1.50, 1.60, dryBedMat, 0.4, spT);
-        if (C[17].volume_m3 > 1e-4) {
-          const h17 = 1.60 + clamp(C[17].volume_m3 / 0.5, 0.08, 0.36);
-          addBox(-7.65, 5.05, -5.95, 6.05, 1.58, h17, this._waterPalette(false, true), 0.65, spT);
-        }
-      }
-      if (C[18]) {
-        const dhT = { type: "container", idx: 18 };
-        addBox(-7.7, 6.2, -5.9, 7.3, 1.38, 1.48, dryBedMat, 0.4, dhT);
-        if (C[18].volume_m3 > 1e-4) {
-          const h18 = 1.48 + clamp(C[18].volume_m3 / 1.0, 0.08, 0.32);
-          addBox(-7.65, 6.25, -5.95, 7.25, 1.46, h18, this._waterPalette(false, false), 0.65, dhT);
-        }
-      }
-      if (C[15]) {
-        const bk = C[15];
-        const bkT = { type: "container", idx: 15 };
-        const capped = bk.evap_factor <= 1e-6;
-        addBox(-9.1, 5.3, -8.1, 6.3, 1.50, 2.32,
-          { top: capped ? "#718d9e" : "#518099", front: "#587c94", left: "#476980", stroke: "#e4f7ff" }, 0.8, bkT);
-        if (!capped && bk.volume_m3 > 1e-5) {
-          addBox(-9.02, 5.38, -8.18, 6.22, 2.24, 2.34, this._waterPalette(false, true), 0.86, bkT);
-        }
-        if (capped) {
-          addBox(-9.16, 5.24, -8.04, 6.36, 2.32, 2.43,
-            { top: "#cbd9e0", front: "#9fb2bc", left: "#889ca6", stroke: "#ffffff" }, 0.9, bkT);
-        }
-      }
-
-      // 6. 离岛悬崖水帘瀑布（主河道悬崖出口 #16 与分流槽悬崖出口 #14）
-      this._addCliffWaterfall(addPoly, D[16], 16, -0.35, 2.05, 7.90, -7.8, 8.55);
-      this._addCliffWaterfall(addPoly, D[14], 14, 9.85, 2.40, 0.55, -6.5, 0.85, true);
-
-      // 7. 实时流向立体箭头
-      if (D[0] && D[0].flow_m3s > 0.05) {
-        arrows.push({ p1: [-6.6, 8.1, -4.1], p2: [-2.6, 5.8, -4.1], col: "#0a7c96", w: 2.7 });
-      }
-      // 姐妹湖双向通道：支持正向与反向倒流动态箭头！
-      const qTwin = D[1] ? D[1].flow_m3s : 0;
-      if (Math.abs(qTwin) > 0.05) {
-        if (qTwin < 0) {
-          arrows.push({ p1: [5.0, 5.95, -4.05], p2: [1.3, 5.65, -4.05], col: "#086e87", w: 3.2 });
-        } else {
-          arrows.push({ p1: [1.3, 5.65, -4.05], p2: [5.0, 5.95, -4.05], col: "#0a7c96", w: 2.8 });
-        }
-      }
-      if (D[3] && D[3].flow_m3s > 0.05) {
-        arrows.push({ p1: [-1.5, 4.9, -2.0], p2: [-1.5, 4.1, -0.2], col: "#0a7c96", w: 2.9 });
-      }
-      if (mainDoor && mainDoor.flow_m3s > 0.1) {
-        const broken = mainDoor.breached || mainDoor.eroding;
-        arrows.push({
-          p1: [0.05, 3.9, 2.25], p2: [0.05, 2.35, 4.35],
-          col: broken ? "#d9483b" : "#0a7c96", w: clamp(2.4 + mainDoor.flow_m3s / 180, 2.4, 4.6)
-        });
-      }
-      if (D[13] && D[13].flow_m3s > 0.1) {
-        arrows.push({ p1: [3.1, 3.6, 0.6], p2: [5.3, 2.9, 0.6], col: "#0c8599", w: 3.3 });
-      }
-      if (D[15] && Math.abs(D[15].flow_m3s) > 0.05) {
-        if (D[15].flow_m3s > 0) {
-          arrows.push({ p1: [1.1, 2.25, 5.6], p2: [3.0, 2.15, 5.6], col: "#d9483b", w: 3.7 });
-        } else {
-          arrows.push({ p1: [3.0, 2.15, 5.6], p2: [1.1, 2.25, 5.6], col: "#0c8599", w: 2.8 });
-        }
-      }
-
-      // 8. 浮标标签
-      tags.push({
-        pt: [-7.5, 8.1, -4.2], dx: -76, dy: -34, target: { type: "container", idx: 0 },
-        title: C[0].name, sub: `${C[0].head_m.toFixed(1)} m · ${fmtVolShort(C[0].volume_m3)}`,
-        theme: this._tagTheme({ type: "container", idx: 0 }, false, C[0].dormant)
-      });
-      tags.push({
-        pt: [-0.6, 5.6, -4.1], dx: -8, dy: -56, target: { type: "container", idx: 1 },
-        title: C[1].name, sub: `${C[1].head_m.toFixed(1)} m · ${fmtVolShort(C[1].volume_m3)}`,
-        theme: this._tagTheme({ type: "container", idx: 1 }, false, C[1].dormant)
-      });
-      tags.push({
-        pt: [6.8, 5.8, -4.1], dx: 86, dy: -44, target: { type: "container", idx: 3 },
-        title: qTwin < -0.05 ? "姐妹湖（倒流中 ⇄）" : "姐妹湖（分区降雨）",
-        sub: `${C[3].head_m.toFixed(1)} m · ${fmtVolShort(C[3].volume_m3)}`,
-        theme: this._tagTheme({ type: "container", idx: 3 }, false, C[3].dormant)
-      });
-      tags.push({
-        pt: [-0.6, 4.1, 0.9], dx: -138, dy: -22, target: { type: "container", idx: 7 },
-        title: C[7].name, sub: `${C[7].head_m.toFixed(1)} m · ${Math.round(C[7].fill_ratio * 100)}%`,
-        theme: this._tagTheme({ type: "container", idx: 7 }, false, C[7].dormant)
-      });
-      if (mainDoor) {
-        const broken = mainDoor.breached || mainDoor.eroding;
-        const stubTxt = mainDoor.stub_mode === "rigid" ? "刚性边界" : (broken ? "⚠ 主边界失稳（测试桩）" : "主挡水边界（测试桩）");
-        tags.push({
-          pt: [0.05, 3.6, 3.0], dx: -142, dy: 28, target: { type: "door", idx: 7 },
-          title: stubTxt, sub: `门槛 ${mainDoor.sill_m.toFixed(1)}m · ${mainDoor.flow_m3s.toFixed(1)} m³/s`,
-          theme: this._tagTheme({ type: "door", idx: 7 }, broken, false)
-        });
-      }
-      tags.push({
-        pt: [7.3, 2.5, 0.5], dx: 112, dy: -16, target: { type: "container", idx: 11 },
-        title: C[11].dormant ? "侧向分流槽（休眠）" : "侧向分流槽（过流）",
-        sub: `开度 ${D[13].conductance.toFixed(0)} · ${fmtVolShort(C[11].volume_m3)}`,
-        theme: this._tagTheme({ type: "container", idx: 11 }, false, C[11].dormant)
-      });
-      tags.push({
-        pt: [-7.5, 3.1, 2.5], dx: -112, dy: 22, target: { type: "container", idx: 10 },
-        title: C[10].name, sub: `${C[10].head_m.toFixed(1)} m · 下渗土层`,
-        theme: this._tagTheme({ type: "container", idx: 10 }, false, C[10].dormant)
-      });
-      tags.push({
-        pt: [5.3, 2.1, 5.7], dx: 120, dy: 34, target: { type: "container", idx: 14 },
-        title: lowC.threshold_active ? "★ 低洼干盆地（越线）" : "低洼干盆地（休眠）",
-        sub: `${lowC.head_m.toFixed(2)} m · ${fmtVolShort(lowC.volume_m3)}`,
-        theme: this._tagTheme({ type: "container", idx: 14 }, lowC.threshold_active, lowC.dormant)
-      });
-      tags.push({
-        pt: [-0.3, -2.0, 8.2], dx: 96, dy: 12, target: { type: "door", idx: 16 },
-        title: "悬崖跌落口",
-        sub: `空中在途 ${D[16].waterfall_inflight_m3.toFixed(2)} m³`,
-        theme: this._tagTheme({ type: "door", idx: 16 }, false, D[16].conductance <= 0 && D[16].waterfall_inflight_m3 <= 0.01)
-      });
-      tags.push({
-        pt: [-8.4, 2.3, 5.9], dx: -92, dy: 48, target: { type: "container", idx: 15 },
-        title: "封闭容器 & 干坡",
-        sub: `${C[15].evap_factor <= 1e-6 ? "盖盖" : "敞口"} ${(C[15].volume_m3 * 1000).toFixed(1)}L / ${C[17].dormant ? "干坡休眠" : "湿润"}`,
-        theme: this._tagTheme({ type: "container", idx: 15 }, false, C[15].volume_m3 <= 1e-6 && C[17].dormant)
-      });
-    }
-
-    _buildStackedIslands(addBox, addPoly, arrows, tags) {
-      const C = this.scene.containers;
-      const D = this.scene.doors;
-      const dryBedMat = { top: "#b5c2c6", front: "#99a7ac", left: "#88979c", stroke: "rgba(255,255,255,.45)" };
-
-      // 上层浮空岛（左上方高空 y = 4.2 ~ 9.2）
-      this._drawRockUnderside(addPoly, [
-        [-9.6, 3.8, -5.8], [-0.4, 3.8, -5.8], [0.5, 3.8, 0.8],
-        [-1.8, 3.8, 3.6], [-8.8, 3.8, 2.8]
-      ], [-4.8, -0.4, -1.2], -2.2);
-
-      addBox(-9.3, -5.4, 0.2, 3.2, 3.8, 4.7, { top: "#8fb392", front: "#7b917e", left: "#6b806e" }, -1.2);
-      addBox(-9.0, -5.1, -4.8, -1.2, 4.7, 7.2, { top: "#7ea986", front: "#6e8874", left: "#5e7764" }, -1.0);
-
-      // 上岛容器 #0 高地汇水盆、#1 主蓄水盆、#2 出流河段
-      const upSpecs = [
-        { idx: 0, x0: -8.6, z0: -4.6, x1: -5.2, z1: -1.7, y0: 7.2, maxH: 1.0, span: [560, 570] },
-        { idx: 1, x0: -4.4, z0: -4.2, x1: -0.3, z1: -0.4, y0: 4.7, maxH: 1.35, span: [518, 529] },
-        { idx: 2, x0: -3.2, z0: 0.2, x1: -0.2, z1: 3.05, y0: 4.7, maxH: 0.85, span: [510, 518] }
-      ];
-      for (const b of upSpecs) {
-        const c = C[b.idx];
-        const t = { type: "container", idx: b.idx };
-        addBox(b.x0, b.z0, b.x1, b.z1, b.y0 - 0.05, b.y0 + 0.08, dryBedMat, 0.1, t);
-        if (c && c.volume_m3 > 1) {
-          const f = clamp((c.head_m - b.span[0]) / (b.span[1] - b.span[0]), 0.14, 1.0);
-          addBox(b.x0, b.z0, b.x1, b.z1, b.y0 + 0.06, b.y0 + 0.08 + f * b.maxH,
-            this._waterPalette(false, b.idx === 1), 0.6, t);
-        }
-      }
-
-      // 上岛主挡水边界 (#1)
-      const upDoor = D[1];
-      if (upDoor) {
-        const dt = { type: "door", idx: 1 };
-        const wallMat = { top: "#9da8ac", front: "#889397", left: "#758084" };
-        addBox(-4.4, -0.4, -2.5, 0.15, 4.7, 6.1, wallMat, 0.85, dt);
-        addBox(-1.1, -0.4, -0.2, 0.15, 4.7, 6.1, wallMat, 0.85, dt);
-        const sf = clamp((upDoor.sill_m - 519.0) / 7.0, 0.0, 1.15);
-        const cy = 4.95 + sf * 1.05;
-        const br = upDoor.breached || upDoor.eroding;
-        addBox(-2.5, -0.4, -1.1, 0.2, 4.7, cy,
-          br ? { top: "#e46e55", front: "#c6543d", left: "#ac432e" }
-             : { top: "#87979f", front: "#71828a", left: "#5e6e76" }, 0.9, dt);
-      }
-
-      // 下层浮空岛（右下方低空 y = -5.2 ~ -1.8）
-      this._drawRockUnderside(addPoly, [
-        [-2.2, -5.4, -1.2], [9.6, -5.4, -1.2], [10.2, -5.4, 6.8],
-        [3.5, -5.4, 8.2], [-2.5, -5.4, 6.2]
-      ], [3.8, -10.8, 3.2], -3.2);
-
-      addBox(-2.0, -1.0, 9.5, 7.2, -5.4, -4.1, { top: "#90b291", front: "#7d907d", left: "#6c7e6d" }, -1.8);
-
-      // 下岛容器 #3 瀑布承接湖、#4 下岛主河道、#6 下岛低洼干盆地
-      const dnSpecs = [
-        { idx: 3, x0: -1.4, z0: -0.3, x1: 2.8, z1: 2.9, y0: -4.1, maxH: 1.25, span: [20, 30] },
-        { idx: 4, x0: -0.8, z0: 3.3, x1: 3.2, z1: 7.05, y0: -4.1, maxH: 1.05, span: [10, 19] }
-      ];
-      for (const b of dnSpecs) {
-        const c = C[b.idx];
-        const t = { type: "container", idx: b.idx };
-        addBox(b.x0, b.z0, b.x1, b.z1, b.y0 - 0.05, b.y0 + 0.08, dryBedMat, 0.1, t);
-        if (c && c.volume_m3 > 1) {
-          const f = clamp((c.head_m - b.span[0]) / (b.span[1] - b.span[0]), 0.15, 1.0);
-          addBox(b.x0, b.z0, b.x1, b.z1, b.y0 + 0.06, b.y0 + 0.08 + f * b.maxH,
-            this._waterPalette(false, b.idx === 3), 0.6, t);
-        }
-      }
-
-      // 下岛低洼干盆地 (#6，纯凹盆，零房屋)
-      const low6 = C[6];
-      if (low6) {
-        const lt = { type: "container", idx: 6 };
-        addBox(3.7, 3.2, 8.9, 6.9, -4.1, -3.72,
-          { top: "#8da08e", front: "#7c8d7f", left: "#6d7d70", stroke: low6.threshold_active ? "#d9483b" : "rgba(255,255,255,.35)" },
-          0.35, lt);
-        addBox(4.0, 3.5, 8.6, 6.6, -4.08, -3.96, dryBedMat, 0.4, lt);
-        if (low6.volume_m3 > 0.5) {
-          const lf = clamp((low6.head_m - 11.5) / 4.0, 0.15, 1.0);
-          addBox(4.0, 3.5, 8.6, 6.6, -3.98, -3.96 + lf * 0.88,
-            this._waterPalette(low6.threshold_active, false), 0.7, lt);
-        }
-      }
-
-      // 跨岛 500m 垂直大瀑布（门 #4：从上岛出流河口 (-1.5, 4.9, 3.05) 倾泻至下岛承接湖 (0.5, -3.2, 1.2)）
-      const interWf = D[4];
-      if (interWf && interWf.flow_m3s > 0.05) {
-        const wfTarget = { type: "door", idx: 4 };
-        const hw = clamp(0.35 + interWf.flow_m3s / 240, 0.35, 1.35);
-        addPoly([
-          [-1.2 - hw, 4.95, 2.9], [-1.2 + hw, 4.95, 2.9],
-          [0.4 + hw * 1.15, -3.2, 1.3], [0.4 - hw * 1.15, -3.2, 1.3]
-        ], "rgba(62, 206, 232, 0.74)", "rgba(255,255,255,0.85)", 1.3, 1.2, wfTarget);
-        addPoly([
-          [-1.2 - hw * 0.52, 4.92, 2.95], [-1.2 + hw * 0.52, 4.92, 2.95],
-          [0.4 + hw * 0.58, -3.2, 1.35], [0.4 - hw * 0.58, -3.2, 1.35]
-        ], "rgba(244, 253, 255, 0.76)", null, 0, 1.26, wfTarget);
-      }
-
-      // 下岛离岛悬崖瀑布 (#7)
-      this._addCliffWaterfall(addPoly, D[7], 7, 1.2, -3.3, 7.1, -10.6, 7.6);
-
-      if (upDoor && upDoor.flow_m3s > 0.1) {
-        arrows.push({
-          p1: [-1.8, 5.7, -0.8], p2: [-1.8, 5.4, 1.2],
-          col: (upDoor.breached || upDoor.eroding) ? "#d9483b" : "#0a7c96", w: 3.4
-        });
-      }
-      if (D[6] && D[6].flow_m3s > 0.1) {
-        arrows.push({ p1: [2.8, -3.1, 5.0], p2: [4.5, -3.2, 5.0], col: "#d9483b", w: 3.6 });
-      }
-
-      tags.push({
-        pt: [-6.9, 8.0, -3.1], dx: -86, dy: -32, target: { type: "container", idx: 0 },
-        title: C[0].name, sub: `${C[0].head_m.toFixed(1)} m · ${fmtVolShort(C[0].volume_m3)}`,
-        theme: this._tagTheme({ type: "container", idx: 0 }, false, false)
-      });
-      tags.push({
-        pt: [-2.3, 5.9, -2.3], dx: 82, dy: -46, target: { type: "container", idx: 1 },
-        title: C[1].name, sub: `${C[1].head_m.toFixed(1)} m · ${fmtVolShort(C[1].volume_m3)}`,
-        theme: this._tagTheme({ type: "container", idx: 1 }, false, false)
-      });
-      if (upDoor) {
-        const br = upDoor.breached || upDoor.eroding;
-        tags.push({
-          pt: [-1.8, 5.5, 0.0], dx: -140, dy: 16, target: { type: "door", idx: 1 },
-          title: br ? "⚠ 上岛主边界失稳(桩)" : "上岛主挡水边界",
-          sub: `门槛 ${upDoor.sill_m.toFixed(1)}m · ${upDoor.flow_m3s.toFixed(1)} m³/s`,
-          theme: this._tagTheme({ type: "door", idx: 1 }, br, false)
-        });
-      }
-      tags.push({
-        pt: [-0.4, 0.9, 2.1], dx: -135, dy: 0, target: { type: "door", idx: 4 },
-        title: "跨岛 500m 瀑布（同因果组）",
-        sub: `实时倾泻 ${D[4].flow_m3s.toFixed(1)} m³/s`,
-        theme: this._tagTheme({ type: "door", idx: 4 }, false, D[4].flow_m3s <= 0.02)
-      });
-      tags.push({
-        pt: [0.7, -3.0, 1.3], dx: 118, dy: -32, target: { type: "container", idx: 3 },
-        title: C[3].name, sub: `${C[3].head_m.toFixed(1)} m · ${fmtVolShort(C[3].volume_m3)}`,
-        theme: this._tagTheme({ type: "container", idx: 3 }, false, false)
-      });
-      tags.push({
-        pt: [6.3, -3.4, 5.0], dx: 118, dy: 28, target: { type: "container", idx: 6 },
-        title: low6.threshold_active ? "★ 下岛低洼干盆地（越线）" : "下岛低洼干盆地（休眠）",
-        sub: `${low6.head_m.toFixed(2)} m · ${fmtVolShort(low6.volume_m3)}`,
-        theme: this._tagTheme({ type: "container", idx: 6 }, low6.threshold_active, low6.dormant)
-      });
-    }
-
-    _buildPumpLoop(addBox, addPoly, arrows, tags) {
-      const C = this.scene.containers;
-      const D = this.scene.doors;
-      const P = this.scene.pumps;
-      const ledger = this.scene.ledger;
-
-      // 基座岛盘
-      this._drawRockUnderside(addPoly, [
-        [-9.2, -1.2, -5.5], [9.2, -1.2, -5.5], [9.6, -1.2, 5.5], [-9.2, -1.2, 5.5]
-      ], [0.0, -7.8, 0.0], -2.5);
-      addBox(-9.0, -5.2, 9.0, 5.2, -1.2, 0.0, { top: "#97ab97", front: "#818f81", left: "#6f7d70" }, -1.5);
-
-      // 高位石塔底座 + 高位蓄水塔盆 (#0)
-      const stoneMat = { top: "#9fa8ab", front: "#879195", left: "#737d81" };
-      addBox(-7.4, -3.0, -2.6, 3.0, 0.0, 4.8, stoneMat, -0.5);
-      const t0 = { type: "container", idx: 0 };
-      addBox(-7.1, -2.7, -2.9, 2.7, 4.8, 6.8,
-        { top: "#b5c2c6", front: "#8d9ba0", left: "#7a898e", stroke: "rgba(255,255,255,.5)" }, 0.1, t0);
-      if (C[0] && C[0].volume_m3 > 0.05) {
-        const f0 = clamp((C[0].head_m - 20.0) / 5.5, 0.06, 1.0);
-        addBox(-6.95, -2.55, -3.05, 2.55, 4.86, 4.86 + f0 * 1.85,
-          this._waterPalette(false, true), 0.65, t0);
-      }
-
-      // 低位承接水池 (#1)
-      const t1 = { type: "container", idx: 1 };
-      addBox(0.8, -3.4, 7.6, 3.4, 0.0, 1.9,
-        { top: "#b5c2c6", front: "#8d9ba0", left: "#7a898e", stroke: "rgba(255,255,255,.5)" }, 0.1, t1);
-      if (C[1] && C[1].volume_m3 > 0.05) {
-        const f1 = clamp((C[1].head_m - 0.0) / 5.5, 0.08, 1.0);
-        addBox(0.98, -3.22, 7.42, 3.22, 0.08, 0.08 + f1 * 1.72,
-          this._waterPalette(false, false), 0.65, t1);
-      }
-
-      // 落水驱动槽 (#0)
-      const chuteDoor = D[0];
-      const dt0 = { type: "door", idx: 0 };
-      const qDrive = chuteDoor ? chuteDoor.flow_m3s : 0;
-      addPoly([[-2.9, 5.1, -0.7], [0.6, 2.6, -0.7], [0.6, 2.6, 0.7], [-2.9, 5.1, 0.7]],
-        qDrive > 1e-3 ? "rgba(44, 198, 224, 0.88)" : "#9aaab0", "rgba(255,255,255,.75)", 1.1, 0.85, dt0);
-
-      // 3D 旋转水车轮（8 桨叶，随 qDrive 实时转动）
-      const wx = -0.7, wy = 2.9, wz = 0.0, wr = 1.65;
-      for (let k = 0; k < 8; k++) {
-        const a = this.wheelAngle + (k * Math.PI) / 4;
-        const px = wx + Math.cos(a) * wr;
-        const py = wy + Math.sin(a) * wr;
-        const ix = wx + Math.cos(a) * 0.35;
-        const iy = wy + Math.sin(a) * 0.35;
-        addPoly([
-          [ix, iy, wz - 0.55], [px, py, wz - 0.55],
-          [px, py, wz + 0.55], [ix, iy, wz + 0.55]
-        ], k % 2 === 0 ? "#c88636" : "#b07125", "rgba(255,244,225,.75)", 0.9, 1.0, dt0);
-      }
-      addBox(wx - 0.32, wz - 0.8, wx + 0.32, wz + 0.8, wy - 0.32, wy + 0.32,
-        { top: "#657780", front: "#52636b", left: "#44545c" }, 1.05, dt0);
-
-      // 机械回抽斜管（η = 0.55）
-      const qPump = (P && P[0]) ? P[0].pump_flow_m3s : 0;
-      addPoly([[1.6, 0.9, -2.1], [-3.2, 5.7, -2.1], [-3.2, 5.7, -1.55], [1.6, 0.9, -1.55]],
-        qPump > 1e-3 ? "rgba(217, 138, 36, 0.86)" : "#8c9ba1", "rgba(255,255,255,.65)", 1.0, 0.8);
-
-      // 后方重力势能实时衰减柱（下半实心琥珀柱 + 上半已耗散透明刻度槽，无遮挡）
-      const eRatio = ledger && ledger.initial_energy_mj > 0
-        ? clamp(ledger.potential_energy_mj / ledger.initial_energy_mj, 0.05, 1.0) : 1.0;
-      const fillTop = 0.04 + eRatio * 5.08;
-      addBox(5.72, -4.48, 7.08, -3.82, 0.04, fillTop,
-        { top: "#e59a28", front: "#cf8318", left: "#b6700f", stroke: "#fff5df" }, 0.55);
-      if (fillTop < 5.08) {
-        addBox(5.72, -4.48, 7.08, -3.82, fillTop, 5.12,
-          { top: "rgba(215,232,240,.30)", front: "rgba(195,216,228,.22)", left: "rgba(180,204,218,.22)", stroke: "rgba(12,133,153,.32)" }, 0.56);
-      }
-
-      if (qDrive > 1e-3) {
-        arrows.push({ p1: [-2.6, 5.4, 0.0], p2: [0.5, 3.0, 0.0], col: "#0a7c96", w: 3.4 });
-      }
-      if (qPump > 1e-3) {
-        arrows.push({ p1: [1.2, 1.5, -1.85], p2: [-2.6, 5.3, -1.85], col: "#c97a16", w: 3.0 });
-      }
-
-      tags.push({
-        pt: [-5.0, 6.8, 0.0], dx: -95, dy: -36, target: t0,
-        title: C[0].name, sub: `${C[0].head_m.toFixed(2)} m · ${C[0].volume_m3.toFixed(1)} m³`,
-        theme: this._tagTheme(t0, false, C[0].volume_m3 <= 0.1)
-      });
-      tags.push({
-        pt: [-0.7, 4.5, 0.0], dx: 0, dy: -46, target: dt0,
-        title: "落水槽 & 耦合回抽 (η=0.55)",
-        sub: `落水 ${qDrive.toFixed(2)} / 回抽 ${qPump.toFixed(2)} m³/s`,
-        theme: this._tagTheme(dt0, false, qDrive <= 1e-4)
-      });
-      tags.push({
-        pt: [4.2, 1.8, 1.2], dx: 85, dy: 34, target: t1,
-        title: C[1].name, sub: `${C[1].head_m.toFixed(2)} m · ${C[1].volume_m3.toFixed(1)} m³`,
-        theme: this._tagTheme(t1, false, false)
-      });
-      tags.push({
-        pt: [6.4, 5.3, -4.1], dx: 76, dy: -26, target: t0,
-        title: "总重力势能（单调耗散）",
-        sub: `${ledger.potential_energy_mj.toFixed(2)} MJ (${Math.round(eRatio * 100)}%)`,
-        theme: "normal"
-      });
-    }
-
-    _addCliffWaterfall(addPoly, door, doorIdx, cx, yTop, zTop, yBot, zBot, alongX) {
-      if (!door) return;
-      const active = door.flow_m3s > 0.02 || door.waterfall_inflight_m3 > 0.01;
-      if (!active) return;
-      const target = { type: "door", idx: doorIdx };
-      const strength = clamp((door.flow_m3s / 24) + (door.waterfall_inflight_m3 / 12), 0.22, 1.15);
-      const hw = 0.35 + 0.85 * strength;
-      if (alongX) {
-        addPoly([
-          [cx, yTop, zTop - hw], [cx, yTop, zTop + hw],
-          [cx + 0.7, yBot, zBot + hw * 0.85], [cx + 0.7, yBot, zBot - hw * 0.85]
-        ], "rgba(72, 210, 232, 0.68)", "rgba(255, 255, 255, 0.75)", 1.2, 1.2, target);
-      } else {
-        addPoly([
-          [cx - hw, yTop, zTop], [cx + hw, yTop, zTop],
-          [cx + hw * 0.85, yBot, zBot], [cx - hw * 0.85, yBot, zBot]
-        ], "rgba(72, 210, 232, 0.68)", "rgba(255, 255, 255, 0.75)", 1.2, 1.2, target);
-        addPoly([
-          [cx - hw * 0.48, yTop - 0.05, zTop + 0.05], [cx + hw * 0.48, yTop - 0.05, zTop + 0.05],
-          [cx + hw * 0.40, yBot - 0.3, zBot + 0.05], [cx - hw * 0.40, yBot - 0.3, zBot + 0.05]
-        ], "rgba(242, 253, 255, 0.70)", null, 0, 1.25, target);
-      }
-    }
-
-    _drawWaterfallMists(ctx, proj) {
-      const pid = this.scene.preset.id;
-      const drawMist = (pt3, rx, ry) => {
-        const p = proj(pt3[0], pt3[1], pt3[2]);
-        const g = ctx.createRadialGradient(p.x, p.y, rx * 0.1, p.x, p.y, rx);
-        g.addColorStop(0, "rgba(255, 255, 255, 0.86)");
-        g.addColorStop(0.6, "rgba(238, 250, 255, 0.48)");
-        g.addColorStop(1, "rgba(238, 250, 255, 0)");
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.scale(1, ry / rx);
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(0, 0, rx, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      };
-
-      if (pid === "stacked-islands") {
-        if (this.scene.doors[4] && this.scene.doors[4].flow_m3s > 0.05) {
-          drawMist([0.4, -3.1, 1.3], 64, 24);
-        }
-        if (this.scene.doors[7] && (this.scene.doors[7].flow_m3s > 0.02 || this.scene.doors[7].waterfall_inflight_m3 > 0.01)) {
-          drawMist([1.2, -9.8, 7.5], 68, 26);
-        }
-      } else if (pid !== "pump-loop") {
-        const d16 = this.scene.doors[16];
-        if (d16 && (d16.flow_m3s > 0.02 || d16.waterfall_inflight_m3 > 0.01)) {
-          drawMist([-0.35, -6.6, 8.4], 76, 28);
-        }
-      }
-    }
-
-    _drawFlowArrow(ctx, proj, ar) {
-      const a = proj(ar.p1[0], ar.p1[1], ar.p1[2]);
-      const b = proj(ar.p2[0], ar.p2[1], ar.p2[2]);
       ctx.save();
-      ctx.strokeStyle = "rgba(255,255,255,.82)";
-      ctx.lineWidth = ar.w + 2.3;
+      ctx.strokeStyle = "rgba(20, 92, 120, 0.10)";
+      ctx.lineWidth = 1;
+      for (let gx = gx0; gx <= gx1; gx += 2) {
+        const a = proj(gx, gridY, gz0);
+        const b = proj(gx, gridY, gz1);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      for (let gz = gz0; gz <= gz1; gz += 2) {
+        const a = proj(gx0, gridY, gz);
+        const b = proj(gx1, gridY, gz);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+
+      // 左侧竖向自动标高标尺轴
+      const axisX = gx0 - 0.8;
+      const axisZ = gz0;
+      let rulerMaxScreenX = 0;
+
+      ctx.font = '600 10.5px Consolas,"Microsoft YaHei UI",monospace';
+      ctx.textAlign = "right";
+
+      for (let bi = 0; bi < elev.bands.length; bi++) {
+        const band = elev.bands[bi];
+        const pBot = proj(axisX, band.y0, axisZ);
+        const pTop = proj(axisX, band.y1, axisZ);
+        rulerMaxScreenX = Math.max(rulerMaxScreenX, pBot.x, pTop.x);
+
+        ctx.strokeStyle = "rgba(16, 94, 122, 0.38)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(pBot.x, pBot.y);
+        ctx.lineTo(pTop.x, pTop.y);
+        ctx.stroke();
+
+        for (const hm of band.ticks) {
+          const yh = elev.elevToY(hm);
+          const pt = proj(axisX, yh, axisZ);
+          const tickEnd = proj(axisX + 0.55, yh, axisZ);
+
+          ctx.strokeStyle = "rgba(16, 94, 122, 0.38)";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(pt.x, pt.y);
+          ctx.lineTo(tickEnd.x, tickEnd.y);
+          ctx.stroke();
+
+          // 背板水平等高虚线参考线
+          const backEnd = proj(gx1, yh, axisZ);
+          ctx.save();
+          ctx.strokeStyle = "rgba(18, 92, 120, 0.068)";
+          ctx.lineWidth = 1.0;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(pt.x, pt.y);
+          ctx.lineTo(backEnd.x, backEnd.y);
+          ctx.stroke();
+          ctx.restore();
+
+          ctx.fillStyle = "#486b7d";
+          ctx.fillText(`${hm}m`, pt.x - 7, pt.y + 3.5);
+        }
+      }
+
+      // 大跨度高差断裂带标识（如 // 500m 落差）
+      for (const brk of elev.breaks) {
+        const p0 = proj(axisX, brk.y0, axisZ);
+        const p1 = proj(axisX, brk.y1, axisZ);
+        const pMid = proj(axisX, brk.yMid, axisZ);
+        const wallMidEnd = proj(gx1, brk.yMid, axisZ);
+
+        // 断裂虚线轴段
+        ctx.save();
+        ctx.strokeStyle = "rgba(201, 122, 22, 0.55)";
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.stroke();
+
+        // 背板断裂波段提示线
+        ctx.strokeStyle = "rgba(201, 122, 22, 0.16)";
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.moveTo(pMid.x, pMid.y);
+        ctx.lineTo(wallMidEnd.x, wallMidEnd.y);
+        ctx.stroke();
+        ctx.restore();
+
+        // 双斜杠断裂记号 //
+        ctx.strokeStyle = "#c97a16";
+        ctx.lineWidth = 1.8;
+        for (const dy of [-3.5, 3.5]) {
+          ctx.beginPath();
+          ctx.moveTo(pMid.x - 6, pMid.y + dy + 3);
+          ctx.lineTo(pMid.x + 6, pMid.y + dy - 3);
+          ctx.stroke();
+        }
+
+        // 落差胶囊签
+        ctx.save();
+        ctx.font = '650 10.5px Consolas,"Microsoft YaHei UI",monospace';
+        const tw = ctx.measureText(brk.dropLabel).width + 12;
+        const bx = Math.max(8, pMid.x - tw - 8);
+        const by = pMid.y - 10;
+        ctx.fillStyle = "rgba(255, 248, 235, 0.94)";
+        ctx.strokeStyle = "rgba(201, 122, 22, 0.48)";
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, tw, 20, 6);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#9c5808";
+        ctx.textAlign = "center";
+        ctx.fillText(brk.dropLabel, bx + tw * 0.5, by + 13.5);
+        ctx.restore();
+      }
+
+      const axTop = proj(axisX, elev.topY, axisZ);
+      ctx.fillStyle = "#0c7c91";
+      ctx.font = '700 11px "Microsoft YaHei UI",sans-serif';
+      ctx.textAlign = "right";
+      ctx.fillText("标高(m)", axTop.x + 4, axTop.y - 10);
+
+      ctx.restore();
+      return {
+        maxX: Math.min(W * 0.34, rulerMaxScreenX + 6),
+        headX: axTop.x - 18,
+        headY: axTop.y - 14,
+        headW: 62,
+        headH: 26
+      };
+    }
+
+    _computeVesselVisualY(model) {
+      const containers = this.scene.containers;
+      const { elev, layout } = model;
+      const boundsY = new Array(containers.length);
+
+      // 先计算所有地表容器真实标高 Y
+      for (let i = 0; i < containers.length; i++) {
+        if (layout.isSubsurface[i]) continue;
+        const c = containers[i];
+        const y0 = elev.elevToY(c.bed_m);
+        const rawTop = elev.elevToY(c.top_head_m);
+        // 保证极浅薄壁容器（如 50L 移动水桶或浅凹台）底标高严格精确，同时顶框留出最小可读玻璃厚度
+        const yTop = Math.max(rawTop, y0 + 0.36);
+        const frac = clamp((c.head_m - c.bed_m) / Math.max(1e-4, c.top_head_m - c.bed_m), 0, 1);
+        const yHead = (rawTop >= y0 + 0.36) ? elev.elevToY(c.head_m) : lerp(y0, yTop, frac);
+        const tf = c.has_threshold
+          ? clamp((c.threshold_head_m - c.bed_m) / Math.max(1e-4, c.top_head_m - c.bed_m), 0, 1)
+          : 0;
+        const yThresh = (rawTop >= y0 + 0.36) ? elev.elevToY(c.threshold_head_m) : lerp(y0, yTop, tf);
+        boundsY[i] = { y0, yTop, yHead, yThresh, scaleModified: rawTop < y0 + 0.36 };
+      }
+
+      // 再计算正下方地下土层容器：底标高精确对齐，顶盖不超过父容器底面（留出清晰垂向渗流束间隙）
+      for (let i = 0; i < containers.length; i++) {
+        if (!layout.isSubsurface[i]) continue;
+        const c = containers[i];
+        const parents = layout.seepParents[i].filter((p) => Boolean(boundsY[p]));
+        let ceilingY = Infinity;
+        for (const p of parents) {
+          ceilingY = Math.min(ceilingY, boundsY[p].y0 - 0.24);
+        }
+        let y0 = elev.elevToY(c.bed_m);
+        let yTop = elev.elevToY(c.top_head_m);
+        let modified = false;
+        if (yTop > ceilingY) {
+          yTop = ceilingY;
+          modified = true;
+        }
+        if (yTop < y0 + 0.28) {
+          y0 = Math.min(y0, yTop - 0.28);
+          yTop = y0 + 0.28;
+          modified = true;
+        }
+        const frac = clamp((c.head_m - c.bed_m) / Math.max(1e-4, c.top_head_m - c.bed_m), 0, 1);
+        const yHead = modified ? lerp(y0, yTop, frac) : elev.elevToY(c.head_m);
+        const tf = c.has_threshold
+          ? clamp((c.threshold_head_m - c.bed_m) / Math.max(1e-4, c.top_head_m - c.bed_m), 0, 1)
+          : 0;
+        const yThresh = modified ? lerp(y0, yTop, tf) : elev.elevToY(c.threshold_head_m);
+        boundsY[i] = { y0, yTop, yHead, yThresh, scaleModified: modified };
+      }
+
+      return boundsY;
+    }
+
+    _emitVessel3D(idx, model, vy, proj, camSpaceDist, isFrontFace, drawItems) {
+      const c = this.scene.containers[idx];
+      const prof = model.profiles[idx];
+      const pos = model.layout.coords[idx];
+      if (!c || !prof || !pos || !vy) return;
+
+      const target = { type: "container", idx };
+      const sel = this._isSelected(target);
+      const hov = this._isHovered(target);
+      const alarm = Boolean(c.threshold_active);
+      const dormant = Boolean(c.dormant);
+      const hasLid = c.evap_factor <= 1e-6 && !model.layout.isSubsurface[idx];
+
+      const gx = pos.x, gz = pos.z;
+      const gridY = model.elev.gridY;
+      const y0 = vy.y0, yTop = vy.yTop;
+      const baseKey = -camSpaceDist(gx, (y0 + yTop) * 0.5, gz);
+
+      const mapElevInVessel = (h) => {
+        if (!vy.scaleModified) return model.elev.elevToY(h);
+        const f = clamp((h - c.bed_m) / Math.max(1e-4, c.top_head_m - c.bed_m), 0, 1);
+        return lerp(y0, yTop, f);
+      };
+
+      const makeRing = (yVal, ratio, shrink) => {
+        const rx = prof.tw * 0.5 * ratio * (shrink || 1);
+        const rz = prof.td * 0.5 * ratio * (shrink || 1);
+        return [
+          [gx - rx, yVal, gz - rz],
+          [gx + rx, yVal, gz - rz],
+          [gx + rx, yVal, gz + rz],
+          [gx - rx, yVal, gz + rz]
+        ];
+      };
+
+      // 1. 底到基准网格的淡虚线垂柱与投影底框（非地下土层才落基准投影，避免与上方父容器投影重影）
+      if (!model.layout.isSubsurface[idx]) {
+        const bRatio = prof.visRings[0].ratio;
+        const projRing = makeRing(gridY, bRatio, 1.0);
+        drawItems.push({
+          type: "poly",
+          p: projRing.map((pt) => proj(pt[0], pt[1], pt[2])),
+          fill: alarm ? "rgba(217, 72, 59, 0.065)" : (sel ? "rgba(217, 130, 24, 0.07)" : "rgba(14, 112, 140, 0.048)"),
+          stroke: alarm ? "rgba(217, 72, 59, 0.18)" : "rgba(18, 92, 120, 0.11)",
+          lw: 0.75,
+          sortKey: -camSpaceDist(gx, gridY, gz) - 3.0
+        });
+
+        if (y0 > gridY + 0.08) {
+          drawItems.push({
+            type: "line",
+            a: proj(gx, gridY, gz),
+            b: proj(gx, y0, gz),
+            stroke: dormant ? "rgba(122, 146, 160, 0.24)" : "rgba(14, 120, 148, 0.24)",
+            lw: 1.15,
+            dash: [3, 3],
+            sortKey: -camSpaceDist(gx, (gridY + y0) * 0.5, gz) - 1.2
+          });
+        }
+      }
+
+      // 2. 构建多折点玻璃环序列
+      const glassRings = prof.visRings.map((vr, rIdx) => {
+        const yVal = rIdx === 0 ? y0 : (rIdx === prof.visRings.length - 1 ? yTop : mapElevInVessel(vr.head));
+        return makeRing(yVal, vr.ratio, 1.0);
+      });
+
+      const frameCol = sel
+        ? "#d98218"
+        : (hov ? "#0ea5c0" : (alarm ? "rgba(217, 72, 59, 0.78)" : (dormant ? "rgba(128, 150, 164, 0.46)" : "rgba(14, 122, 148, 0.44)")));
+      const baseFill = dormant
+        ? "rgba(210, 222, 228, 0.36)"
+        : (alarm ? "rgba(255, 224, 218, 0.52)" : "rgba(210, 236, 245, 0.48)");
+      const glassFillBack = dormant ? "rgba(226, 236, 240, 0.18)" : "rgba(228, 246, 252, 0.24)";
+      const glassFillFront = dormant ? "rgba(232, 240, 244, 0.12)" : "rgba(236, 249, 253, 0.15)";
+
+      // 槽底玻璃板
+      drawItems.push({
+        type: "poly",
+        p: glassRings[0].map((pt) => proj(pt[0], pt[1], pt[2])),
+        fill: baseFill,
+        stroke: frameCol,
+        lw: sel ? 1.8 : 1.0,
+        sortKey: baseKey - 0.32,
+        pickTarget: target
+      });
+
+      const sideNormals = [
+        [0, 0, -1],
+        [1, 0, 0],
+        [0, 0, 1],
+        [-1, 0, 0]
+      ];
+
+      // 逐折线段绘制四面半透明玻璃槽壁（背向面在液柱前绘制，正向面在液柱后绘制）
+      for (let seg = 0; seg < glassRings.length - 1; seg++) {
+        const rLo = glassRings[seg];
+        const rHi = glassRings[seg + 1];
+        for (let f = 0; f < 4; f++) {
+          const nf = (f + 1) % 4;
+          const quad = [rLo[f], rLo[nf], rHi[nf], rHi[f]];
+          const mx = (quad[0][0] + quad[1][0] + quad[2][0] + quad[3][0]) * 0.25;
+          const my = (quad[0][1] + quad[1][1] + quad[2][1] + quad[3][1]) * 0.25;
+          const mz = (quad[0][2] + quad[1][2] + quad[2][2] + quad[3][2]) * 0.25;
+          const nrm = sideNormals[f];
+          const front = isFrontFace(nrm[0], nrm[1], nrm[2], mx, my, mz);
+
+          drawItems.push({
+            type: "poly",
+            p: quad.map((pt) => proj(pt[0], pt[1], pt[2])),
+            fill: front ? glassFillFront : glassFillBack,
+            stroke: frameCol,
+            lw: sel ? 1.25 : 0.82,
+            dash: dormant && seg === glassRings.length - 2 ? [4, 3] : null,
+            sortKey: baseKey + (front ? 0.20 : -0.22) + seg * 0.004,
+            pickTarget: target
+          });
+        }
+
+        // 中间折点浅色水平折痕环，直观展现分段容积折线形态
+        if (seg > 0) {
+          for (let f = 0; f < 4; f++) {
+            const nf = (f + 1) % 4;
+            drawItems.push({
+              type: "line",
+              a: proj(rLo[f][0], rLo[f][1], rLo[f][2]),
+              b: proj(rLo[nf][0], rLo[nf][1], rLo[nf][2]),
+              stroke: alarm ? "rgba(217, 72, 59, 0.24)" : "rgba(14, 122, 148, 0.20)",
+              lw: 0.75,
+              dash: [2, 3],
+              sortKey: baseKey + 0.21
+            });
+          }
+        }
+      }
+
+      // 3. 内部实时碧蓝/告警液柱（严格跟随折线表插值截面）
+      const hasWater = c.volume_m3 > 1e-6 && vy.yHead > y0 + 0.015;
+      if (hasWater) {
+        const wRings = [{ y: y0 + 0.012, ratio: prof.visRings[0].ratio }];
+        for (let k = 1; k < prof.visRings.length - 1; k++) {
+          const rk = prof.visRings[k];
+          if (rk.head < c.head_m - 1e-4) {
+            const yk = mapElevInVessel(rk.head);
+            if (yk > y0 + 0.02 && yk < vy.yHead - 0.01) {
+              wRings.push({ y: yk, ratio: rk.ratio });
+            }
+          }
+        }
+        wRings.push({ y: Math.min(yTop - 0.01, vy.yHead), ratio: prof.ratioAtHead(c.head_m) });
+
+        const liqTop = alarm ? "rgba(235, 102, 86, 0.76)" : "rgba(28, 186, 214, 0.78)";
+        const liqSideLight = alarm ? "rgba(208, 78, 64, 0.58)" : "rgba(18, 150, 180, 0.56)";
+        const liqSideShade = alarm ? "rgba(184, 62, 50, 0.64)" : "rgba(12, 122, 152, 0.62)";
+        const liqEdge = alarm ? "rgba(255, 228, 220, 0.94)" : "rgba(222, 253, 255, 0.94)";
+
+        for (let seg = 0; seg < wRings.length - 1; seg++) {
+          const rA = makeRing(wRings[seg].y, wRings[seg].ratio, 0.955);
+          const rB = makeRing(wRings[seg + 1].y, wRings[seg + 1].ratio, 0.955);
+          for (let f = 0; f < 4; f++) {
+            const nf = (f + 1) % 4;
+            const quad = [rA[f], rA[nf], rB[nf], rB[f]];
+            const mx = (quad[0][0] + quad[1][0] + quad[2][0] + quad[3][0]) * 0.25;
+            const my = (quad[0][1] + quad[1][1] + quad[2][1] + quad[3][1]) * 0.25;
+            const mz = (quad[0][2] + quad[1][2] + quad[2][2] + quad[3][2]) * 0.25;
+            const nrm = sideNormals[f];
+            const front = isFrontFace(nrm[0], nrm[1], nrm[2], mx, my, mz);
+            drawItems.push({
+              type: "poly",
+              p: quad.map((pt) => proj(pt[0], pt[1], pt[2])),
+              fill: f % 2 === 0 ? liqSideLight : liqSideShade,
+              stroke: null,
+              lw: 0,
+              sortKey: baseKey + (front ? 0.04 : -0.06) + seg * 0.003,
+              pickTarget: target
+            });
+          }
+        }
+
+        const topWaterRing = makeRing(wRings[wRings.length - 1].y, wRings[wRings.length - 1].ratio, 0.955);
+        drawItems.push({
+          type: "poly",
+          p: topWaterRing.map((pt) => proj(pt[0], pt[1], pt[2])),
+          fill: liqTop,
+          stroke: liqEdge,
+          lw: 1.35,
+          sortKey: baseKey + 0.11,
+          pickTarget: target
+        });
+      }
+
+      // 4. 阈值警戒水平红环（has_threshold）
+      if (c.has_threshold) {
+        const thRatio = prof.ratioAtHead(c.threshold_head_m);
+        const rTh = makeRing(clamp(vy.yThresh, y0 + 0.03, yTop - 0.02), thRatio, 0.99);
+        for (let f = 0; f < 4; f++) {
+          const nf = (f + 1) % 4;
+          drawItems.push({
+            type: "line",
+            a: proj(rTh[f][0], rTh[f][1], rTh[f][2]),
+            b: proj(rTh[nf][0], rTh[nf][1], rTh[nf][2]),
+            stroke: "#d9483b",
+            lw: alarm ? 1.8 : 1.4,
+            dash: [4, 3],
+            sortKey: baseKey + 0.25
+          });
+        }
+      }
+
+      // 5. 顶口边框或封闭零蒸发半透明盖板
+      const topRing = glassRings[glassRings.length - 1];
+      if (hasLid) {
+        drawItems.push({
+          type: "poly",
+          p: topRing.map((pt) => proj(pt[0], pt[1], pt[2])),
+          fill: "rgba(116, 156, 176, 0.62)",
+          stroke: sel ? "#d98218" : "#0c8599",
+          lw: sel ? 2.1 : 1.5,
+          sortKey: baseKey + 0.29,
+          pickTarget: target
+        });
+        const capInner = makeRing(yTop + 0.02, prof.visRings[prof.visRings.length - 1].ratio, 0.36);
+        drawItems.push({
+          type: "poly",
+          p: capInner.map((pt) => proj(pt[0], pt[1], pt[2])),
+          fill: "rgba(235, 247, 252, 0.78)",
+          stroke: "#0c8599",
+          lw: 1.1,
+          sortKey: baseKey + 0.31,
+          pickTarget: target
+        });
+      } else {
+        for (let f = 0; f < 4; f++) {
+          const nf = (f + 1) % 4;
+          drawItems.push({
+            type: "line",
+            a: proj(topRing[f][0], topRing[f][1], topRing[f][2]),
+            b: proj(topRing[nf][0], topRing[nf][1], topRing[nf][2]),
+            stroke: frameCol,
+            lw: sel ? 2.1 : (hov ? 1.6 : 1.08),
+            dash: dormant ? [4, 3] : null,
+            sortKey: baseKey + 0.28
+          });
+        }
+      }
+    }
+
+    _emitSeepageBundles(model, vesselBoundsY, proj, camSpaceDist, drawItems) {
+      const containers = this.scene.containers;
+      const coords = model.layout.coords;
+
+      for (let i = 0; i < containers.length; i++) {
+        const c = containers[i];
+        if (c.seep_target < 0 || c.seep_target >= containers.length || c.seep_rate_ms <= 0) continue;
+        const dst = c.seep_target;
+        const pSrc = coords[i], pDst = coords[dst];
+        const vySrc = vesselBoundsY[i], vyDst = vesselBoundsY[dst];
+        if (!pSrc || !pDst || !vySrc || !vyDst) continue;
+
+        const active = c.volume_m3 > 1e-4;
+        const col = c.threshold_active
+          ? (active ? "rgba(217, 72, 59, 0.62)" : "rgba(217, 72, 59, 0.28)")
+          : (active ? "rgba(12, 133, 153, 0.58)" : "rgba(120, 148, 162, 0.30)");
+
+        const offsets = Math.hypot(pSrc.x - pDst.x, pSrc.z - pDst.z) < 0.25
+          ? [[-0.26, 0], [0, 0], [0.26, 0]]
+          : [[0, 0]];
+
+        const sk = -camSpaceDist((pSrc.x + pDst.x) * 0.5, (vySrc.y0 + vyDst.yTop) * 0.5, (pSrc.z + pDst.z) * 0.5) + 0.12;
+        for (const [ox, oz] of offsets) {
+          drawItems.push({
+            type: "line",
+            a: proj(pSrc.x + ox, vySrc.y0, pSrc.z + oz),
+            b: proj(pDst.x + ox * 0.6, vyDst.yTop, pDst.z + oz * 0.6),
+            stroke: col,
+            lw: active ? 1.45 : 1.05,
+            dash: [3, 3],
+            dashOffset: active ? -this.flowPhase * 18 : 0,
+            sortKey: sk
+          });
+        }
+      }
+    }
+
+    _emitDoorsAndRibbons(model, vesselBoundsY, proj, camSpaceDist, drawItems, ribbons) {
+      const containers = this.scene.containers;
+      const doors = this.scene.doors;
+      const coords = model.layout.coords;
+      const profiles = model.profiles;
+      const elev = model.elev;
+
+      // 统计并联接触门以便横向错开排布，确保每道并联边界堰板和流带清晰独立
+      const pairGroups = new Map();
+      for (const d of doors) {
+        const key = d.b >= 0 ? `${Math.min(d.a, d.b)}:${Math.max(d.a, d.b)}` : `exit:${d.a}:${d.idx}`;
+        if (!pairGroups.has(key)) pairGroups.set(key, []);
+        pairGroups.get(key).push(d);
+      }
+      for (const grp of pairGroups.values()) {
+        if (grp.length > 1) {
+          // 让带测试桩的主挡水边界居中
+          grp.sort((a, b) => (a.sill_m - b.sill_m));
+          const stubIdx = grp.findIndex((x) => x.has_stub);
+          if (stubIdx >= 0 && stubIdx !== Math.floor(grp.length / 2)) {
+            const mid = Math.floor(grp.length / 2);
+            const tmp = grp[mid];
+            grp[mid] = grp[stubIdx];
+            grp[stubIdx] = tmp;
+          }
+        }
+      }
+
+      const parallelSlot = new Map();
+      for (const grp of pairGroups.values()) {
+        grp.forEach((d, idx) => {
+          parallelSlot.set(d.idx, { slot: idx - (grp.length - 1) * 0.5, count: grp.length });
+        });
+      }
+
+      for (const d of doors) {
+        const cA = containers[d.a];
+        const pA = coords[d.a];
+        const vyA = vesselBoundsY[d.a];
+        if (!cA || !pA || !vyA) continue;
+
+        const target = { type: "door", idx: d.idx };
+        const sel = this._isSelected(target);
+        const hov = this._isHovered(target);
+        const broken = d.has_stub && (d.breached || d.eroding || d.sill_m < d.init_sill_m - 0.05);
+        const closed = d.conductance <= 1e-6;
+
+        // 情况 A：离岛 / 跌落无边出口（b == -1）
+        if (d.b < 0) {
+          // 选择容器朝外侧法向（优先正前 +Z，若在右翼极端则朝 +X）
+          const goRight = pA.x > model.layout.bounds.maxX - 3.6 && Math.abs(pA.z) < 3.2;
+          const dirX = goRight ? 1 : 0;
+          const dirZ = goRight ? 0 : 1;
+          const perpX = -dirZ, perpZ = dirX;
+
+          const lipX = pA.x + dirX * (profiles[d.a].tw * 0.5 + 0.16);
+          const lipZ = pA.z + dirZ * (profiles[d.a].td * 0.5 + 0.16);
+          const yBase = vyA.y0;
+          const ySill = clamp(elev.elevToY(d.sill_m), yBase + 0.12, vyA.yTop);
+          const hw = 0.52;
+
+          // 出口门槛堰板
+          const platePts = [
+            [lipX - perpX * hw, yBase, lipZ - perpZ * hw],
+            [lipX + perpX * hw, yBase, lipZ + perpZ * hw],
+            [lipX + perpX * hw, ySill, lipZ + perpZ * hw],
+            [lipX - perpX * hw, ySill, lipZ - perpZ * hw]
+          ];
+          drawItems.push({
+            type: "poly",
+            p: platePts.map((pt) => proj(pt[0], pt[1], pt[2])),
+            fill: closed ? "rgba(140, 162, 174, 0.30)" : "rgba(217, 130, 24, 0.28)",
+            stroke: sel ? "#d98218" : (closed ? "#7e96a4" : "#c97a16"),
+            lw: sel ? 2.0 : 1.2,
+            dash: closed ? [3, 2] : null,
+            sortKey: -camSpaceDist(lipX, (yBase + ySill) * 0.5, lipZ) + 0.34,
+            pickTarget: target
+          });
+
+          // 垂向透明跌落水柱（随 waterfall_inflight_m3 与实时流量动态缩放，归零自动消失）
+          const activeDrop = d.waterfall_inflight_m3 > 1e-3 || d.flow_m3s > 1e-3;
+          if (activeDrop) {
+            const strength = clamp(
+              Math.log10(1 + d.waterfall_inflight_m3 * 0.08 + d.flow_m3s * 0.45) * 0.52,
+              0.16,
+              0.72
+            );
+            const yOut = Math.max(ySill, Math.min(vyA.yHead, vyA.yTop));
+            const yDrop = elev.gridY - 1.15;
+            const colX = lipX + dirX * 0.22;
+            const colZ = lipZ + dirZ * 0.22;
+            const botX = colX + dirX * 0.25;
+            const botZ = colZ + dirZ * 0.25;
+
+            const outerCol = [
+              [colX - perpX * strength, yOut, colZ - perpZ * strength],
+              [colX + perpX * strength, yOut, colZ + perpZ * strength],
+              [botX + perpX * strength * 0.72, yDrop, botZ + perpZ * strength * 0.72],
+              [botX - perpX * strength * 0.72, yDrop, botZ - perpZ * strength * 0.72]
+            ];
+            const sk = -camSpaceDist(colX, (yOut + yDrop) * 0.5, colZ) + 0.40;
+            drawItems.push({
+              type: "poly",
+              p: outerCol.map((pt) => proj(pt[0], pt[1], pt[2])),
+              fill: "rgba(26, 188, 218, 0.52)",
+              stroke: sel ? "#d98218" : "rgba(255, 255, 255, 0.82)",
+              lw: sel ? 1.8 : 1.15,
+              sortKey: sk,
+              pickTarget: target
+            });
+
+            // 水柱内部流动高光束
+            drawItems.push({
+              type: "line",
+              a: proj(colX, yOut - 0.05, colZ),
+              b: proj(botX, yDrop + 0.08, botZ),
+              stroke: "rgba(240, 253, 255, 0.85)",
+              lw: Math.max(1.4, strength * 3.2),
+              dash: [5, 5],
+              dashOffset: -this.flowPhase * 30,
+              sortKey: sk + 0.02
+            });
+          }
+          continue;
+        }
+
+        // 情况 B：容器间接触边界（a <-> b）
+        const cB = containers[d.b];
+        const pB = coords[d.b];
+        const vyB = vesselBoundsY[d.b];
+        if (!cB || !pB || !vyB) continue;
+
+        const dx = pB.x - pA.x;
+        const dz = pB.z - pA.z;
+        const len = Math.max(1e-3, Math.hypot(dx, dz));
+        const ux = dx / len, uz = dz / len;
+        const px = -uz, pz = ux;
+
+        const slotInfo = parallelSlot.get(d.idx) || { slot: 0, count: 1 };
+        const latShift = slotInfo.slot * 0.82;
+
+        // 堰板安放在上游容器出流侧（约 42% 间距处）
+        const wx = lerp(pA.x, pB.x, 0.42) + px * latShift;
+        const wz = lerp(pA.z, pB.z, 0.42) + pz * latShift;
+        const floorM = d.has_stub && d.base_sill_m > 0
+          ? Math.min(cA.bed_m, d.base_sill_m)
+          : (d.two_way ? Math.max(cA.bed_m, cB.bed_m) : cA.bed_m);
+        const yBase = elev.elevToY(floorM);
+        const ySill = Math.max(yBase + 0.14, elev.elevToY(d.sill_m));
+        const plateHalfW = d.has_stub ? (slotInfo.count > 1 ? 0.58 : 1.05) : (slotInfo.count > 1 ? 0.34 : 0.56);
+        const skPlate = -camSpaceDist(wx, (yBase + ySill) * 0.5, wz) + 0.36;
+
+        // 测试桩失稳时同时绘制原 init_sill_m 淡红虚影堰板与当前 sill_m 实心红板
+        if (broken && d.init_sill_m > d.sill_m + 0.04) {
+          const yOrig = Math.max(ySill + 0.12, elev.elevToY(d.init_sill_m));
+          const ghostPts = [
+            [wx - px * plateHalfW, yBase, wz - pz * plateHalfW],
+            [wx + px * plateHalfW, yBase, wz + pz * plateHalfW],
+            [wx + px * plateHalfW, yOrig, wz + pz * plateHalfW],
+            [wx - px * plateHalfW, yOrig, wz - pz * plateHalfW]
+          ];
+          drawItems.push({
+            type: "poly",
+            p: ghostPts.map((pt) => proj(pt[0], pt[1], pt[2])),
+            fill: "rgba(217, 72, 59, 0.10)",
+            stroke: "rgba(217, 72, 59, 0.55)",
+            lw: 1.15,
+            dash: [4, 3],
+            sortKey: skPlate - 0.02,
+            pickTarget: target
+          });
+        }
+
+        const plateFill = broken
+          ? "rgba(217, 72, 59, 0.42)"
+          : (sel ? "rgba(217, 130, 24, 0.40)" : (d.has_stub ? "rgba(217, 130, 24, 0.28)" : (closed ? "rgba(140, 162, 174, 0.26)" : "rgba(217, 130, 24, 0.20)")));
+        const plateStroke = sel
+          ? "#d98218"
+          : (hov ? "#0ea5c0" : (broken ? "#d9483b" : (closed ? "#7e96a4" : "#c97a16")));
+
+        const sillPts = [
+          [wx - px * plateHalfW, yBase, wz - pz * plateHalfW],
+          [wx + px * plateHalfW, yBase, wz + pz * plateHalfW],
+          [wx + px * plateHalfW, ySill, wz + pz * plateHalfW],
+          [wx - px * plateHalfW, ySill, wz - pz * plateHalfW]
+        ];
+        drawItems.push({
+          type: "poly",
+          p: sillPts.map((pt) => proj(pt[0], pt[1], pt[2])),
+          fill: plateFill,
+          stroke: plateStroke,
+          lw: (sel || broken) ? 1.85 : 1.15,
+          dash: closed ? [3, 2] : null,
+          sortKey: skPlate,
+          pickTarget: target
+        });
+
+        // 悬空流带起止三维锚点（支持双向通道负流量自动反转方向）
+        const q = d.flow_m3s;
+        const backflow = d.two_way && q < -1e-4;
+        const srcIdx = backflow ? d.b : d.a;
+        const dstIdx = backflow ? d.a : d.b;
+        const pSrc = coords[srcIdx], pDst = coords[dstIdx];
+        const vySrc = vesselBoundsY[srcIdx], vyDst = vesselBoundsY[dstIdx];
+        const profSrc = profiles[srcIdx], profDst = profiles[dstIdx];
+        const fDirX = backflow ? -ux : ux;
+        const fDirZ = backflow ? -uz : uz;
+
+        const rOut = Math.min(profSrc.tw, profSrc.td) * 0.44;
+        const rIn = Math.min(profDst.tw, profDst.td) * 0.44;
+        const start3 = [
+          pSrc.x + fDirX * rOut + px * latShift * 0.72,
+          clamp(Math.max(ySill, vySrc.yHead), vySrc.y0 + 0.08, vySrc.yTop),
+          pSrc.z + fDirZ * rOut + pz * latShift * 0.72
+        ];
+        const end3 = [
+          pDst.x - fDirX * rIn + px * latShift * 0.72,
+          clamp(Math.max(vyDst.yHead, vyDst.y0 + 0.12), vyDst.y0 + 0.08, vyDst.yTop),
+          pDst.z - fDirZ * rIn + pz * latShift * 0.72
+        ];
+
+        const crossBandDrop = Math.abs(containers[srcIdx].bed_m - containers[dstIdx].bed_m) > 85.0;
+        const dstAlarm = Boolean(containers[dstIdx].threshold_active);
+
+        ribbons.push({
+          door: d,
+          target,
+          start3,
+          weir3: [wx, Math.max(ySill, Math.min(vySrc.yHead, vySrc.yTop)), wz],
+          end3,
+          absQ: Math.abs(q),
+          backflow,
+          closed,
+          broken: broken || (dstAlarm && Math.abs(q) > 0.05),
+          crossBandDrop,
+          sel
+        });
+      }
+    }
+
+    _emitPumpEnergyLoops(model, vesselBoundsY, proj, camSpaceDist, isFrontFace, drawItems, pumpOverlays, tags) {
+      const pumps = this.scene.pumps || [];
+      if (pumps.length === 0) return;
+
+      const coords = model.layout.coords;
+      const profiles = model.profiles;
+      const elev = model.elev;
+
+      for (const pump of pumps) {
+        const dDoor = this.scene.doors[pump.drive_door];
+        const pSrc = coords[pump.pump_src];
+        const pDst = coords[pump.pump_dst];
+        const vySrc = vesselBoundsY[pump.pump_src];
+        const vyDst = vesselBoundsY[pump.pump_dst];
+        if (!dDoor || !pSrc || !pDst || !vySrc || !vyDst) continue;
+
+        const pa = coords[dDoor.a], pb = coords[dDoor.b];
+        const vya = vesselBoundsY[dDoor.a], vyb = vesselBoundsY[dDoor.b];
+        if (!pa || !pb || !vya || !vyb) continue;
+
+        // 驱动流道中点上的抽象「通道取能环」锚点
+        const ring3 = [
+          lerp(pa.x, pb.x, 0.52),
+          lerp(Math.max(elev.elevToY(dDoor.sill_m), vya.yHead), vyb.yHead, 0.48) + 0.25,
+          lerp(pa.z, pb.z, 0.52)
+        ];
+
+        // 琥珀色虚线回流管三维弧线控制点（绕到后侧，不遮挡正面驱动流带）
+        const backZ = Math.min(pSrc.z, pDst.z) - 2.1;
+        const retStart3 = [pSrc.x, clamp(vySrc.yHead, vySrc.y0 + 0.1, vySrc.yTop), pSrc.z - profiles[pump.pump_src].td * 0.42];
+        const retCtrl3 = [lerp(pSrc.x, pDst.x, 0.5), Math.max(vySrc.yTop, vyDst.yTop) + 1.05, backZ];
+        const retEnd3 = [pDst.x, vyDst.yTop - 0.05, pDst.z - profiles[pump.pump_dst].td * 0.42];
+
+        pumpOverlays.push({
+          pump,
+          doorTarget: { type: "door", idx: dDoor.idx },
+          ring3,
+          retStart3,
+          retCtrl3,
+          retEnd3
+        });
+
+        tags.push({
+          pt: ring3,
+          target: { type: "door", idx: dDoor.idx },
+          title: `通道取能环 (η=${Math.round(pump.lift_ratio * 100)}%)`,
+          sub: `取能流 ${pump.drive_flow_m3s.toFixed(2)} → 回流 ${pump.pump_flow_m3s.toFixed(2)} m³/s`,
+          theme: this._tagTheme({ type: "door", idx: dDoor.idx }, false, pump.drive_flow_m3s <= 1e-4),
+          priority: 100
+        });
+      }
+
+      // 右后侧通用「重力势能标尺柱」（直观核验单调耗散 η < 1）
+      const ledger = this.scene.ledger;
+      if (ledger && ledger.initial_energy_mj > 0) {
+        const bnd = model.layout.bounds;
+        const px = bnd.maxX - 0.8;
+        const pz = bnd.minZ + 0.8;
+        const yBot = elev.gridY;
+        const yMax = elev.gridY + Math.min(6.2, elev.topY * 0.72);
+        const eRatio = clamp(ledger.potential_energy_mj / ledger.initial_energy_mj, 0.0, 1.0);
+        const yFill = lerp(yBot, yMax, eRatio);
+        const rx = 0.46, rz = 0.40;
+        const sk = -camSpaceDist(px, (yBot + yMax) * 0.5, pz);
+
+        const ring = (yVal, s) => [
+          [px - rx * s, yVal, pz - rz * s],
+          [px + rx * s, yVal, pz - rz * s],
+          [px + rx * s, yVal, pz + rz * s],
+          [px - rx * s, yVal, pz + rz * s]
+        ];
+        const r0 = ring(yBot, 1.0);
+        const r1 = ring(yMax, 1.0);
+        const sideNormals = [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0]];
+
+        for (let f = 0; f < 4; f++) {
+          const nf = (f + 1) % 4;
+          const quad = [r0[f], r0[nf], r1[nf], r1[f]];
+          const front = isFrontFace(sideNormals[f][0], 0, sideNormals[f][2], px, (yBot + yMax) * 0.5, pz);
+          drawItems.push({
+            type: "poly",
+            p: quad.map((pt) => proj(pt[0], pt[1], pt[2])),
+            fill: "rgba(255, 248, 232, 0.22)",
+            stroke: "rgba(201, 122, 22, 0.42)",
+            lw: 0.9,
+            sortKey: sk + (front ? 0.18 : -0.18)
+          });
+        }
+
+        if (eRatio > 0.005) {
+          const rf0 = ring(yBot + 0.02, 0.92);
+          const rf1 = ring(yFill, 0.92);
+          for (let f = 0; f < 4; f++) {
+            const nf = (f + 1) % 4;
+            drawItems.push({
+              type: "poly",
+              p: [rf0[f], rf0[nf], rf1[nf], rf1[f]].map((pt) => proj(pt[0], pt[1], pt[2])),
+              fill: f % 2 === 0 ? "rgba(224, 142, 32, 0.65)" : "rgba(196, 118, 18, 0.70)",
+              stroke: null,
+              sortKey: sk + 0.02
+            });
+          }
+          drawItems.push({
+            type: "poly",
+            p: rf1.map((pt) => proj(pt[0], pt[1], pt[2])),
+            fill: "rgba(242, 168, 52, 0.86)",
+            stroke: "rgba(255, 246, 225, 0.95)",
+            lw: 1.2,
+            sortKey: sk + 0.08
+          });
+        }
+
+        tags.push({
+          pt: [px, yMax + 0.15, pz],
+          target: null,
+          title: "势能标尺柱（单调耗散）",
+          sub: `${ledger.potential_energy_mj.toFixed(2)} MJ (${Math.round(eRatio * 100)}%)`,
+          theme: "normal",
+          priority: 85
+        });
+      }
+    }
+
+    _drawFlowRibbon(ctx, proj, rb) {
+      const a = proj(rb.start3[0], rb.start3[1], rb.start3[2]);
+      const w = proj(rb.weir3[0], rb.weir3[1], rb.weir3[2]);
+      const b = proj(rb.end3[0], rb.end3[1], rb.end3[2]);
+
+      const active = !rb.closed && rb.absQ > 1e-4;
+      // 跨岛大落差瀑布流带走折线悬垂曲线，常规流带走拱起抛物流带
+      const cpx = rb.crossBandDrop ? lerp(a.x, b.x, 0.32) : (w.x * 0.6 + (a.x + b.x) * 0.2);
+      const cpy = rb.crossBandDrop ? lerp(a.y, b.y, 0.22) : (Math.min(a.y, w.y) - (active ? 9 : 4));
+
+      let col = "#0c92ab";
+      if (rb.sel) col = "#d98218";
+      else if (rb.broken) col = "#d9483b";
+      else if (rb.backflow) col = "#086e87";
+      else if (!active) col = "rgba(138, 162, 176, 0.52)";
+
+      const lw = !active
+        ? 1.4
+        : clamp(2.1 + Math.log10(1 + rb.absQ) * (rb.crossBandDrop ? 1.55 : 1.15), 2.1, 5.6);
+
+      ctx.save();
+      if (active) {
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.80)";
+        ctx.lineWidth = lw + 2.4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.quadraticCurveTo(cpx, cpy, b.x, b.y);
+        ctx.stroke();
+      } else {
+        ctx.setLineDash([5, 4]);
+      }
+
+      ctx.strokeStyle = col;
+      ctx.lineWidth = lw;
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
+      ctx.quadraticCurveTo(cpx, cpy, b.x, b.y);
       ctx.stroke();
+      ctx.setLineDash([]);
 
-      ctx.strokeStyle = ar.col;
-      ctx.lineWidth = ar.w;
+      // 实时流动光点（流速越快光点越亮）
+      if (active) {
+        const dotCount = rb.crossBandDrop ? 4 : 2;
+        for (let k = 0; k < dotCount; k++) {
+          const t = (this.flowPhase + k / dotCount) % 1.0;
+          const omt = 1 - t;
+          const qx = omt * omt * a.x + 2 * omt * t * cpx + t * t * b.x;
+          const qy = omt * omt * a.y + 2 * omt * t * cpy + t * t * b.y;
+          ctx.fillStyle = rb.broken ? "#ffe6e2" : "#e6fcff";
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          ctx.arc(qx, qy, clamp(lw * 0.48, 1.8, 3.0), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      // 末端有向箭头
+      if (active || rb.sel || rb.door.has_stub) {
+        const ang = Math.atan2(b.y - cpy, b.x - cpx);
+        const headLen = active ? 8.8 : 6.8;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - headLen * Math.cos(ang - 0.40), b.y - headLen * Math.sin(ang - 0.40));
+        ctx.lineTo(b.x - headLen * Math.cos(ang + 0.40), b.y - headLen * Math.sin(ang + 0.40));
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 流带中点可点击拾取对应接触门
+      const midX = 0.25 * a.x + 0.5 * cpx + 0.25 * b.x;
+      const midY = 0.25 * a.y + 0.5 * cpy + 0.25 * b.y;
+      this.pickZones.push({
+        kind: "rect",
+        x: midX - 11,
+        y: midY - 11,
+        w: 22,
+        h: 22,
+        target: rb.target
+      });
+    }
+
+    _drawPumpOverlay(ctx, proj, po) {
+      const { pump, doorTarget, ring3, retStart3, retCtrl3, retEnd3 } = po;
+      const active = pump.pump_flow_m3s > 1e-4;
+
+      // 1. 琥珀色虚线回流管 + 动态回流脉冲点
+      const s = proj(retStart3[0], retStart3[1], retStart3[2]);
+      const c = proj(retCtrl3[0], retCtrl3[1], retCtrl3[2]);
+      const e = proj(retEnd3[0], retEnd3[1], retEnd3[2]);
+
+      ctx.save();
+      ctx.strokeStyle = active ? "#c97a16" : "rgba(140, 158, 168, 0.55)";
+      ctx.lineWidth = active ? 2.6 : 1.7;
+      ctx.setLineDash([7, 5]);
+      if (active) ctx.lineDashOffset = -this.flowPhase * 28;
       ctx.beginPath();
-      ctx.moveTo(a.x, a.y);
-      ctx.lineTo(b.x, b.y);
+      ctx.moveTo(s.x, s.y);
+      ctx.quadraticCurveTo(c.x, c.y, e.x, e.y);
       ctx.stroke();
+      ctx.setLineDash([]);
 
-      const ang = Math.atan2(b.y - a.y, b.x - a.x);
-      ctx.fillStyle = ar.col;
+      if (active) {
+        for (let k = 0; k < 2; k++) {
+          const t = (this.flowPhase + k * 0.5) % 1.0;
+          const omt = 1 - t;
+          const qx = omt * omt * s.x + 2 * omt * t * c.x + t * t * e.x;
+          const qy = omt * omt * s.y + 2 * omt * t * c.y + t * t * e.y;
+          ctx.fillStyle = "#fff6e3";
+          ctx.strokeStyle = "#c97a16";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.arc(qx, qy, 2.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+
+      const ang = Math.atan2(e.y - c.y, e.x - c.x);
+      ctx.fillStyle = active ? "#c97a16" : "rgba(140, 158, 168, 0.7)";
       ctx.beginPath();
-      ctx.moveTo(b.x, b.y);
-      ctx.lineTo(b.x - 9.5 * Math.cos(ang - 0.42), b.y - 9.5 * Math.sin(ang - 0.42));
-      ctx.lineTo(b.x - 9.5 * Math.cos(ang + 0.42), b.y - 9.5 * Math.sin(ang + 0.42));
+      ctx.moveTo(e.x, e.y);
+      ctx.lineTo(e.x - 8.5 * Math.cos(ang - 0.4), e.y - 8.5 * Math.sin(ang - 0.4));
+      ctx.lineTo(e.x - 8.5 * Math.cos(ang + 0.4), e.y - 8.5 * Math.sin(ang + 0.4));
       ctx.closePath();
       ctx.fill();
+
+      // 2. 抽象「通道取能环（双同心环）」
+      const rp = proj(ring3[0], ring3[1], ring3[2]);
+      const rOuter = clamp(18 * rp.persp * this.cam.zoom, 13, 28);
+      const rInner = rOuter * 0.62;
+      const sel = this._isSelected(doorTarget);
+
+      ctx.shadowColor = "rgba(12, 133, 153, 0.18)";
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = "rgba(255, 255, 255, 0.86)";
+      ctx.strokeStyle = sel ? "#d98218" : (active ? "#0c8599" : "#8ba1ae");
+      ctx.lineWidth = sel ? 2.4 : 2.0;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rOuter, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowColor = "transparent";
+
+      // 内层旋转相位虚线环（代表取能增阻与功率输出）
+      ctx.save();
+      ctx.translate(rp.x, rp.y);
+      ctx.rotate(this.ringPhase);
+      ctx.strokeStyle = active ? "#c97a16" : "#9ab0bc";
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, rInner, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
       ctx.restore();
+
+      ctx.fillStyle = active ? "#0c8599" : "#8ba1ae";
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      this.pickZones.push({
+        kind: "rect",
+        x: rp.x - rOuter,
+        y: rp.y - rOuter,
+        w: rOuter * 2,
+        h: rOuter * 2,
+        target: doorTarget
+      });
     }
 
     _tagTheme(target, isRed, isDormant) {
@@ -1216,102 +2452,337 @@
       return "normal";
     }
 
-    _drawLabels(ctx, proj, tags, W, H) {
-      const boxes = tags.map((t) => {
-        const anchor = proj(t.pt[0], t.pt[1], t.pt[2]);
-        ctx.font = '650 12px "Microsoft YaHei UI",sans-serif';
-        const w1 = ctx.measureText(t.title).width;
-        ctx.font = '600 11px Consolas,"Microsoft YaHei UI",monospace';
-        const w2 = t.sub ? ctx.measureText(t.sub).width : 0;
-        const bw = Math.max(w1, w2) + 22;
-        const bh = t.sub ? 38 : 24;
-        return {
-          tag: t,
-          ax: anchor.x,
-          ay: anchor.y,
-          x: anchor.x + t.dx,
-          y: anchor.y + t.dy,
-          bw,
-          bh
-        };
-      });
+    // -----------------------------------------------------------------------
+    // 纯数据驱动显著性标注自动筛选与径向防重叠排布
+    // -----------------------------------------------------------------------
+    _collectSalientTags(model, vesselBoundsY, tags) {
+      const containers = this.scene.containers;
+      const doors = this.scene.doors;
+      const coords = model.layout.coords;
+      const isSub = model.layout.isSubsurface;
+      const addedKeys = new Set(tags.map((t) => t.target ? `${t.target.type}:${t.target.idx}` : ""));
 
-      // 屏幕空间防重叠排斥与安全区约束
-      const minX = 18, maxX = W - 18;
-      const minY = 92, maxY = H - 162;
-      for (let iter = 0; iter < 18; iter++) {
-        for (let i = 0; i < boxes.length; i++) {
-          for (let j = i + 1; j < boxes.length; j++) {
-            const a = boxes[i], b = boxes[j];
-            const ox = (a.bw + b.bw) * 0.5 + 8 - Math.abs(a.x - b.x);
-            const oy = (a.bh + b.bh) * 0.5 + 6 - Math.abs(a.y - b.y);
-            if (ox > 0 && oy > 0) {
-              if (ox < oy) {
-                const s = a.x < b.x ? -0.5 * ox : 0.5 * ox;
-                a.x += s; b.x -= s;
-              } else {
-                const s = a.y < b.y ? -0.5 * oy : 0.5 * oy;
-                a.y += s; b.y -= s;
-              }
+      // 1. 关键接触边界标注：带测试桩边界、跨高程带瀑布门、最主要的离岛跌落出口、以及当前选中/悬停门
+      let primaryExitDoor = null;
+      for (const d of doors) {
+        if (d.b < 0) {
+          if (!primaryExitDoor ||
+              d.waterfall_inflight_m3 > primaryExitDoor.waterfall_inflight_m3 + 0.1 ||
+              (d.default_conductance || d.conductance) > (primaryExitDoor.default_conductance || primaryExitDoor.conductance) && d.conductance > 0) {
+            // 优先选活跃或主河道常开跌落口
+            if (!primaryExitDoor || d.flow_m3s > 0.01 || d.waterfall_inflight_m3 > 0.01 || primaryExitDoor.conductance <= 0) {
+              primaryExitDoor = d;
             }
           }
         }
-        for (const b of boxes) {
-          b.x = clamp(b.x, minX + b.bw * 0.5, Math.max(minX + b.bw * 0.5, maxX - b.bw * 0.5));
-          b.y = clamp(b.y, minY + b.bh * 0.5, Math.max(minY + b.bh * 0.5, maxY - b.bh * 0.5));
+      }
+
+      for (const d of doors) {
+        const target = { type: "door", idx: d.idx };
+        const tKey = `door:${d.idx}`;
+        if (addedKeys.has(tKey)) continue;
+
+        const isSelOrHov = this._isSelected(target) || this._isHovered(target);
+        const isCrossBand = d.b >= 0 && Math.abs(containers[d.a].bed_m - containers[d.b].bed_m) > 85.0;
+        const isPrimaryExit = primaryExitDoor && primaryExitDoor.idx === d.idx;
+
+        if (!d.has_stub && !isCrossBand && !isPrimaryExit && !isSelOrHov) continue;
+
+        if (d.b < 0) {
+          const pA = coords[d.a];
+          const vyA = vesselBoundsY[d.a];
+          const pt = [pA.x, Math.max(model.elev.gridY - 0.3, vyA.y0 - 0.2), pA.z + model.profiles[d.a].td * 0.5 + 0.35];
+          const sub = d.feeds_waterfall
+            ? `空中在途 ${d.waterfall_inflight_m3.toFixed(1)} m³`
+            : `门槛 ${d.sill_m.toFixed(1)}m · ${d.flow_m3s.toFixed(1)} m³/s`;
+          tags.push({
+            pt,
+            target,
+            title: isPrimaryExit ? "跌落出口" : d.name,
+            sub,
+            theme: this._tagTheme(target, false, d.conductance <= 1e-6 && d.waterfall_inflight_m3 <= 1e-3),
+            priority: isSelOrHov ? 120 : 75
+          });
+          addedKeys.add(tKey);
+        } else {
+          const pA = coords[d.a], pB = coords[d.b];
+          const broken = d.has_stub && (d.breached || d.eroding || d.sill_m < d.init_sill_m - 0.05);
+          const yMid = isCrossBand
+            ? lerp(vesselBoundsY[d.a].y0, vesselBoundsY[d.b].yTop, 0.5)
+            : model.elev.elevToY(d.sill_m);
+          const pt = [lerp(pA.x, pB.x, 0.45), yMid, lerp(pA.z, pB.z, 0.45)];
+
+          let title = d.name;
+          let sub = `门槛 ${d.sill_m.toFixed(1)}m · ${d.flow_m3s.toFixed(1)} m³/s`;
+          if (d.has_stub) {
+            if (broken) {
+              title = `⚠ ${d.name}（测试桩失稳）`;
+              sub = `门槛 ${d.init_sill_m.toFixed(0)}m→${d.sill_m.toFixed(1)}m · ${d.flow_m3s.toFixed(1)} m³/s`;
+            } else if (d.stub_mode === "rigid") {
+              title = `${d.name}（刚性）`;
+            } else {
+              title = `${d.name}（测试桩）`;
+            }
+          } else if (isCrossBand) {
+            sub = `实时倾泻 ${d.flow_m3s.toFixed(1)} m³/s`;
+          }
+
+          tags.push({
+            pt,
+            target,
+            title,
+            sub,
+            theme: this._tagTheme(target, broken, d.conductance <= 1e-6 && Math.abs(d.flow_m3s) <= 1e-4),
+            priority: isSelOrHov ? 120 : (broken ? 105 : 88)
+          });
+          addedKeys.add(tKey);
         }
       }
 
+      // 2. 容器显著性评分自动挑选（无需写死下标，大库盆/越线/分区降雨/移动容器/当前选中自动上榜）
+      const candidates = [];
+      for (let i = 0; i < containers.length; i++) {
+        const c = containers[i];
+        const target = { type: "container", idx: i };
+        const isSelOrHov = this._isSelected(target) || this._isHovered(target);
+
+        if (isSub[i] && !isSelOrHov) continue;
+
+        // 跳过夹在主湖盆之间的细小串联阶梯短槽（除非被用户选中或悬停）
+        const inDoors = doors.filter((d) => d.b === i);
+        const outDoors = doors.filter((d) => d.a === i && d.b >= 0);
+        const isMinorSerialStep = !isSelOrHov && !c.has_threshold && !c.is_movable && c.rain_zone === 0 &&
+          inDoors.length === 1 && outDoors.length === 1 && model.profiles[i].isNarrowChannel;
+        if (isMinorSerialStep) continue;
+
+        let score = Math.log10(10 + model.profiles[i].maxArea) * 14;
+        if (isSelOrHov) score += 500;
+        if (c.threshold_active) score += 170;
+        else if (c.has_threshold && model.profiles[i].maxArea >= 500) score += 48;
+        if (c.rain_zone > 0) score += 70;
+        if (c.is_movable) score += 68;
+        if (c.seep_target >= 0 && isSub[c.seep_target] && model.profiles[i].maxArea >= 500) score += 32;
+
+        candidates.push({ idx: i, score, isSelOrHov });
+      }
+
+      candidates.sort((a, b) => b.score - a.score);
+      const maxContainerTags = Math.min(8, candidates.length);
+
+      for (let k = 0; k < candidates.length; k++) {
+        const cand = candidates[k];
+        if (k >= maxContainerTags && !cand.isSelOrHov) continue;
+        const i = cand.idx;
+        const c = containers[i];
+        const target = { type: "container", idx: i };
+        const pos = coords[i];
+        const vy = vesselBoundsY[i];
+
+        // 检查是否有反向双向倒流关联门
+        const backflowDoor = doors.find((d) => d.two_way && (d.a === i || d.b === i) && d.flow_m3s < -0.05);
+
+        let title = c.name;
+        if (c.threshold_active) {
+          title = `★ ${c.name}（越线）`;
+        } else if (backflowDoor && c.rain_zone > 0) {
+          title = `${c.name}（倒流中 ⇄）`;
+        } else if (c.rain_zone > 0) {
+          title = `${c.name}（分区降雨）`;
+        } else if (c.dormant && !c.is_movable) {
+          title = `${c.name}（休眠）`;
+        }
+
+        let sub = `${c.head_m.toFixed(c.has_threshold ? 2 : 1)} m · ${fmtVolShort(c.volume_m3)}`;
+        if (c.is_movable) {
+          sub = `${c.evap_factor <= 1e-6 ? "带盖零蒸发" : "敞口"} · ${fmtVolShort(c.volume_m3)}`;
+        } else if (!c.threshold_active && c.seep_target >= 0 && isSub[c.seep_target] && !c.dormant) {
+          sub = `${c.head_m.toFixed(1)} m · 垂向下渗`;
+        } else if (c.dormant) {
+          const inDoor = doors.find((d) => d.b === i);
+          if (inDoor && inDoor.conductance <= 1e-6) {
+            sub = "开度 0 · 空槽";
+          }
+        }
+
+        tags.push({
+          pt: [pos.x, vy.yTop, pos.z],
+          target,
+          title,
+          sub,
+          theme: this._tagTheme(target, c.threshold_active, c.dormant),
+          priority: cand.score
+        });
+      }
+    }
+
+    _drawAntiOverlapLabels(ctx, proj, tags, W, H, rulerInfo) {
+      if (tags.length === 0) return;
+
+      const projected = tags.map((t) => {
+        const anchor = proj(t.pt[0], t.pt[1], t.pt[2]);
+        ctx.font = '650 11.5px "Microsoft YaHei UI",sans-serif';
+        const w1 = ctx.measureText(t.title).width;
+        ctx.font = '600 10.5px Consolas,"Microsoft YaHei UI",monospace';
+        const w2 = t.sub ? ctx.measureText(t.sub).width : 0;
+        const bw = Math.max(w1, w2) + 20;
+        const bh = t.sub ? 36 : 23;
+        return { tag: t, ax: anchor.x, ay: anchor.y, bw, bh };
+      });
+
+      // 计算锚点屏幕重心，按径向外推初始标签方位（自动适配全景视角、正侧剖视与任意 360° 旋转角）
+      let cx = 0, cy = 0;
+      for (const p of projected) {
+        cx += p.ax;
+        cy += p.ay;
+      }
+      cx /= projected.length;
+      cy /= projected.length;
+
+      const minX = Math.max(20, (rulerInfo ? rulerInfo.maxX : 0) + 14);
+      const maxX = W - 18;
+      const minY = 96;
+      const maxY = H - 158;
+
+      const boxes = projected.map((p) => {
+        let vx = p.ax - cx;
+        let vy = p.ay - cy;
+        const vLen = Math.hypot(vx, vy);
+        if (vLen < 12) {
+          vx = p.ax >= W * 0.5 ? 1 : -1;
+          vy = -0.8;
+        } else {
+          vx /= vLen;
+          vy /= vLen;
+        }
+        const tx = clamp(
+          p.ax + vx * (p.bw * 0.42 + 34),
+          minX + p.bw * 0.5,
+          Math.max(minX + p.bw * 0.5, maxX - p.bw * 0.5)
+        );
+        const ty = clamp(
+          p.ay + vy * 34 - 16,
+          minY + p.bh * 0.5,
+          Math.max(minY + p.bh * 0.5, maxY - p.bh * 0.5)
+        );
+        return {
+          tag: p.tag,
+          ax: p.ax,
+          ay: p.ay,
+          tx,
+          ty,
+          x: tx,
+          y: ty,
+          bw: p.bw,
+          bh: p.bh
+        };
+      });
+
+      // 多轮迭代排斥：既避开相邻标签框，也避开其它对象的锚点圆点
+      for (let iter = 0; iter < 42; iter++) {
+        for (let i = 0; i < boxes.length; i++) {
+          for (let j = i + 1; j < boxes.length; j++) {
+            const a = boxes[i], b = boxes[j];
+            const overlapX = (a.bw + b.bw) * 0.5 + 10 - Math.abs(a.x - b.x);
+            const overlapY = (a.bh + b.bh) * 0.5 + 8 - Math.abs(a.y - b.y);
+            if (overlapX > 0 && overlapY > 0) {
+              if (overlapX < overlapY * 1.25) {
+                const dir = a.x === b.x ? (i % 2 === 0 ? -1 : 1) : (a.x < b.x ? -1 : 1);
+                const push = overlapX * 0.52 * dir;
+                a.x += push;
+                b.x -= push;
+              } else {
+                const dir = a.y === b.y ? (i % 2 === 0 ? -1 : 1) : (a.y < b.y ? -1 : 1);
+                const push = overlapY * 0.52 * dir;
+                a.y += push;
+                b.y -= push;
+              }
+            }
+          }
+
+          // 轻度推离其它锚点并柔性回拉向理想外推点
+          const bi = boxes[i];
+          for (let j = 0; j < boxes.length; j++) {
+            if (i === j) continue;
+            const aj = boxes[j];
+            const dx = bi.x - aj.ax;
+            const dy = bi.y - aj.ay;
+            if (Math.abs(dx) < bi.bw * 0.5 + 8 && Math.abs(dy) < bi.bh * 0.5 + 8) {
+              bi.y += (dy >= 0 ? 1 : -1) * 3.5;
+            }
+          }
+          // 避开标高标尺轴顶部「标高(m)」字样区域
+          if (rulerInfo && rulerInfo.headW) {
+            const ox = (bi.bw + rulerInfo.headW) * 0.5 + 8 - Math.abs(bi.x - rulerInfo.headX);
+            const oy = (bi.bh + rulerInfo.headH) * 0.5 + 6 - Math.abs(bi.y - rulerInfo.headY);
+            if (ox > 0 && oy > 0) {
+              bi.x += ox * 0.55;
+            }
+          }
+          bi.x = lerp(bi.x, bi.tx, 0.04);
+          bi.y = lerp(bi.y, bi.ty, 0.04);
+          bi.x = clamp(bi.x, minX + bi.bw * 0.5, Math.max(minX + bi.bw * 0.5, maxX - bi.bw * 0.5));
+          bi.y = clamp(bi.y, minY + bi.bh * 0.5, Math.max(minY + bi.bh * 0.5, maxY - bi.bh * 0.5));
+        }
+      }
+
+      // 绘制引线与悬浮玻璃标牌
       for (const b of boxes) {
         const theme = b.tag.theme;
         const bx = b.x - b.bw * 0.5;
         const by = b.y - b.bh * 0.5;
         const lx = clamp(b.ax, bx, bx + b.bw);
         const ly = clamp(b.ay, by, by + b.bh);
-        const lineCol = theme === "red" ? "#d9483b" : theme === "gold" ? "#d98218" : theme === "dormant" ? "#7d95a3" : "#0c8599";
+        const lineCol = theme === "red"
+          ? "#d9483b"
+          : (theme === "gold" ? "#d98218" : (theme === "dormant" ? "#7e96a4" : "#0c8599"));
 
         ctx.save();
         ctx.strokeStyle = lineCol;
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = 1.3;
         ctx.beginPath();
         ctx.moveTo(b.ax, b.ay);
         ctx.lineTo(lx, ly);
         ctx.stroke();
 
-        ctx.fillStyle = "#fff";
+        ctx.fillStyle = "#ffffff";
         ctx.strokeStyle = lineCol;
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
-        ctx.arc(b.ax, b.ay, 3.5, 0, Math.PI * 2);
+        ctx.arc(b.ax, b.ay, 3.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        ctx.shadowColor = "rgba(17,57,78,.14)";
-        ctx.shadowBlur = 11;
+        ctx.shadowColor = "rgba(17, 57, 78, 0.11)";
+        ctx.shadowBlur = 10;
         ctx.shadowOffsetY = 3;
-        ctx.fillStyle = theme === "red" ? "rgba(255,244,242,.95)"
-          : theme === "gold" ? "rgba(255,250,238,.97)"
-          : theme === "dormant" ? "rgba(244,248,250,.91)"
-          : "rgba(255,255,255,.93)";
-        ctx.strokeStyle = theme === "red" ? "rgba(217,72,59,.65)"
-          : theme === "gold" ? "#e09024"
-          : theme === "dormant" ? "rgba(125,149,163,.42)"
-          : "rgba(12,133,153,.32)";
-        ctx.lineWidth = (theme === "gold" || theme === "red") ? 1.7 : 1.1;
+        ctx.fillStyle = theme === "red"
+          ? "rgba(255, 244, 242, 0.95)"
+          : (theme === "gold"
+            ? "rgba(255, 250, 238, 0.97)"
+            : (theme === "dormant" ? "rgba(244, 248, 250, 0.92)" : "rgba(255, 255, 255, 0.94)"));
+        ctx.strokeStyle = theme === "red"
+          ? "rgba(217, 72, 59, 0.62)"
+          : (theme === "gold"
+            ? "#e09226"
+            : (theme === "dormant" ? "rgba(126, 150, 164, 0.42)" : "rgba(12, 133, 153, 0.32)"));
+        ctx.lineWidth = (theme === "gold" || theme === "red") ? 1.6 : 1.08;
         ctx.beginPath();
-        ctx.roundRect(bx, by, b.bw, b.bh, 9);
+        ctx.roundRect(bx, by, b.bw, b.bh, 8);
         ctx.fill();
         ctx.stroke();
         ctx.shadowColor = "transparent";
 
         ctx.textAlign = "center";
-        ctx.font = '650 12px "Microsoft YaHei UI",sans-serif';
-        ctx.fillStyle = theme === "red" ? "#b83428" : theme === "gold" ? "#9c5608" : theme === "dormant" ? "#5d7685" : "#103040";
-        ctx.fillText(b.tag.title, b.x, by + 16);
+        ctx.font = '650 11.5px "Microsoft YaHei UI",sans-serif';
+        ctx.fillStyle = theme === "red"
+          ? "#b83428"
+          : (theme === "gold" ? "#9c5608" : (theme === "dormant" ? "#5d7685" : "#103040"));
+        ctx.fillText(b.tag.title, b.x, by + 15);
+
         if (b.tag.sub) {
-          ctx.font = '600 11px Consolas,"Microsoft YaHei UI",monospace';
-          ctx.fillStyle = theme === "red" ? "#c94638" : theme === "dormant" ? "#7a92a1" : "#0b7b90";
-          ctx.fillText(b.tag.sub, b.x, by + 31);
+          ctx.font = '600 10.5px Consolas,"Microsoft YaHei UI",monospace';
+          ctx.fillStyle = theme === "red" ? "#c94638" : (theme === "dormant" ? "#7a92a1" : "#0b7b90");
+          ctx.fillText(b.tag.sub, b.x, by + 29.5);
         }
         ctx.restore();
 

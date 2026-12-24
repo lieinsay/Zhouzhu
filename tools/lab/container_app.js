@@ -925,9 +925,14 @@
       } else {
         addMetricCard(selMetrics, "参考容积占比", `${(c.fill_ratio * 100).toFixed(1)}`, "%", "txt-water");
       }
-      addMetricCard(selMetrics, "蒸发与去向", c.sink_desc, "", "txt-sm");
+      addMetricCard(selMetrics, "槽体形态", describeContainerShape(c), "", "txt-sm");
 
       renderDetailChart(sc, "container", c.idx);
+
+      const subNote = makeEl("div", "detail-subnote");
+      subNote.appendChild(makeEl("span", "", `去向：${c.sink_desc}`));
+      subNote.appendChild(makeEl("span", "", `标高 ${c.bed_m.toFixed(1)}~${c.top_head_m.toFixed(1)}m`));
+      inlineCtrl.appendChild(subNote);
 
       // 查找与该容器相连的第一道代表性边界门
       const linkedDoor = sc.doors.find((d) => d.a === c.idx || d.b === c.idx);
@@ -1024,6 +1029,35 @@
       });
       qList.appendChild(row);
     }
+  }
+
+  function describeContainerShape(c) {
+    const knots = Array.isArray(c.knots) ? c.knots : [];
+    const n = knots.length;
+    if (n < 2) return `${c.sink_desc || "标准槽体"}`;
+    const last = knots[n - 1];
+    const prev = knots[n - 2];
+    const aTop = last[2] > 0
+      ? last[2]
+      : (last[0] - prev[0]) / Math.max(1e-3, last[1] - prev[1]);
+    let aBot = knots[0][2];
+    if (!(aBot > 0)) {
+      let m = 1;
+      while (m < n - 1 && knots[m][1] - knots[0][1] < 1e-4) m++;
+      const segMean = (knots[m][0] - knots[0][0]) / Math.max(1e-4, knots[m][1] - knots[0][1]);
+      const spanH = Math.max(1e-3, last[1] - knots[0][1]);
+      if (knots[m][2] > 0 && knots[m][1] - knots[0][1] < spanH * 0.02) {
+        aBot = knots[m][2];
+      } else if (knots[m][2] > 0) {
+        aBot = Math.min(knots[m][2], segMean);
+      } else {
+        aBot = segMean;
+      }
+    }
+    let prefix = "直筒";
+    if (aTop > aBot * 1.18) prefix = "上宽下窄";
+    else if (aBot > aTop * 1.18) prefix = "下宽上窄";
+    return `${prefix} ${n} 折点`;
   }
 
   function clampIdx(i, len) {
@@ -1564,6 +1598,17 @@
         await openJob(state.jobs[0].id);
       } else {
         await createNewExperiment("basin-net-stub", "edit");
+      }
+
+      const reqCam = urlParams.get("cam");
+      if (reqCam && view3d) {
+        view3d.applyCameraPreset(reqCam, true);
+        renderCameraBar();
+        view3d.render();
+      }
+      if (urlParams.get("labels") === "0" && view3d && view3d.showLabels) {
+        view3d.toggleLabels();
+        renderCameraBar();
       }
     } catch (err) {
       showError("初始化连接失败: " + err.message);

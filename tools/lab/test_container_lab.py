@@ -26,6 +26,22 @@ def assert_pure_hydrology_text(text, context_label):
         assert w not in text, f"{context_label} 出现了跨模块禁用词汇: {w}"
 
 
+def assert_scene_knots(scene, context_label):
+    containers = scene.get("containers", [])
+    assert len(containers) >= 2, f"{context_label} 容器列表异常为空"
+    for c in containers:
+        knots = c.get("knots")
+        assert isinstance(knots, list) and len(knots) >= 2, f"{context_label} 容器 {c.get('name')} 缺少有效 knots 数组"
+        prev_h = None
+        for pt in knots:
+            assert isinstance(pt, list) and len(pt) == 3, f"{context_label} knots 元素须为 [vol, head, area] 三元组"
+            vol, head, area = pt
+            assert vol >= 0.0 and area >= 0.0, f"{context_label} knots 体积或面积非法: {pt}"
+            if prev_h is not None:
+                assert head > prev_h, f"{context_label} knots 标高未严格递增: {knots}"
+            prev_h = head
+
+
 @contextmanager
 def service(store_dir, mod=container_water):
     with lab.ThreadingHTTPServer(("127.0.0.1", 0), lab.Handler) as http:
@@ -112,6 +128,7 @@ def main():
             assert pump["status"] == "completed" and pump["consistent"] is True
             pump_sc = cli(port, "scene", pump["id"])
             assert_pure_hydrology_text(json.dumps(pump_sc, ensure_ascii=False), "pump-loop scene")
+            assert_scene_knots(pump_sc, "pump-loop scene")
             assert pump_sc["ledger"]["potential_energy_mj"] < pump_sc["ledger"]["initial_energy_mj"] * 0.5
             assert abs(pump_sc["ledger"]["mass_residual_m3"]) < 1e-6
 
@@ -120,6 +137,7 @@ def main():
             stacked = cli(port, "do", stacked["id"], "advance", str(TEN_YEARS_S))
             stacked_sc = cli(port, "scene", stacked["id"])
             assert_pure_hydrology_text(json.dumps(stacked_sc, ensure_ascii=False), "stacked-islands scene")
+            assert_scene_knots(stacked_sc, "stacked-islands scene")
             assert stacked_sc["component_count"] == 1
             assert stacked_sc["doors"][1]["breached"] is True
             assert any(ev["kind"] == "threshold_up" and ev["target_idx"] == 6 for ev in stacked_sc["events"])
@@ -131,6 +149,7 @@ def main():
             assert rigid["status"] == "completed" and rigid["consistent"] is True
             rigid_sc = cli(port, "scene", rigid["id"])
             assert_pure_hydrology_text(json.dumps(rigid_sc, ensure_ascii=False), "basin-net-rigid scene")
+            assert_scene_knots(rigid_sc, "basin-net-rigid scene")
             assert rigid_sc["doors"][7]["breached"] is False
             assert rigid_sc["containers"][14]["volume_m3"] == 0.0
             assert not any(ev["kind"] == "threshold_up" and ev["target_idx"] == 14 for ev in rigid_sc["events"])
@@ -144,6 +163,7 @@ def main():
             exp = cli(port, "do", uid, "advance", str(121.5 * 86400))
             sc_121 = cli(port, "scene", uid)
             assert_pure_hydrology_text(json.dumps(sc_121, ensure_ascii=False), "basin-net-stub scene")
+            assert_scene_knots(sc_121, "basin-net-stub scene")
             assert sc_121["doors"][1]["flow_m3s"] < -0.5, "双向通道应测得 b -> a 负值倒流"
 
             # 过期 rev 冲突拒绝
