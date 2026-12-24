@@ -57,6 +57,8 @@ struct GroupClimateSummary {
     double temp_surface_c = 0.0;            // 台面年均温（°C）
     double season_range_surface_c = 0.0;    // 台面全年温差（°C）
     double storm = 0.0;                     // 风暴强度（0..1）
+    double catchment_m3_year = 0.0;          // v2 岛群毛集水潜力，未扣损失
+    bool natural_v2 = false;                 // 下列旧摘要只在历史配置中有效
     double window = 0.0;                    // 航行窗口比例（0..1）
     double arable_frac_eff = 0.0;           // 降水线后可耕率
     bool has_river = false;

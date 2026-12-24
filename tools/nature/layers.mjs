@@ -2,6 +2,7 @@ import {clamp} from "./planet.mjs";
 
 export const bands = ["赤道风暴带","北信风带","北静风带","北西风带","北极地风带","南信风带","南静风带","南西风带","南极地风带"];
 export const boundaries = ["汇聚","离散","转换"];
+export const geometry = ["紧密","邻近","分散","孤立"];
 const palette = {
   water:"473547 ab7050 e4c380 75cec4 258db5 224985 352557",
   heat:"364783 4599ce 91d7da efe0ad ed9958 c74748",
@@ -13,13 +14,13 @@ const palette = {
   light:"1b3356 288ca8 64dbd3 fde98e f5974b",
   bands:"bb675f 379f95 e2bd6d 517bc4 9765af 379f95 e2bd6d 517bc4 9765af",
   faults:"ff9567 61ebe2 d4adff",
+  geometry:"ffe599 56e4c0 69acff dcb0ff",
   plates:"367b93 a56360 547cac b18e55 6a6199 338984 a96785 627e56 875f9c 477cbd 9c8151 4a9c8a b56649 7566ac 427f66 99627a 50718b 879052 955557 306a82 b1827a 4e968a 9177b2 ab7348 517896 957063 53857e 7171ac"
 };
 const grid = (key, title, unit, range, colors, step, note) => ({key,title,unit,range,colors,step,note});
 const group = (...args) => ({...grid(...args), group:true});
 const index = "指数";
 const unit = "倍";
-const legacy = "分布沿用旧布局规则，暂不能据此判断自然成因。";
 const season = ["第 1 季","第 2 季","第 3 季","第 4 季"];
 
 export const categories = {
@@ -29,11 +30,16 @@ export const categories = {
     {key:"btype",title:"板块边界",colors:"faults",labels:boundaries,note:"最近两个板块的边界类型，亮度表示边界影响强度。"},
     grid("boundary_kernel","边界影响",index,[0,1],"light",.2,"离板块交界越近，指数越高。"),
     grid("conv_kernel","汇聚强度",index,[0,1],"fire",.2,"仅汇聚边界有值。"),
-    grid("factor","板块丰度",unit,[0,3],"light",.5,"板块对分布密度的乘数。" + legacy),
+    grid("factor","板块丰度",unit,[0,3],"light",.5,"板块对分布密度的乘数。"),
     grid("age","相对岛龄",index,[0,1],"age",.2,"0 最新、1 最老，无绝对年代。选群查看群心值。"),
-    grid("density","分布密度","权重",[0,1.5],"sea",.25,legacy)
+    grid("density","分布密度","权重",[0,1.5],"sea",.25,"群心抽样的基础权重，结果约束在抽样时另行检查。")
   ],
   "岛群标记":[
+    {key:"geometry",title:"群间几何分类",labels:geometry,colors:"geometry",group:true,v2:true,note:"按最近距与两群等面积圆半径之和的比值分档。分界为 1、2、4，未测岸线距离。"},
+    {...group("nearest_km","最近群心距","km",[0,250],"light",0,"与最近一群的大圆距离。"),v2:true},
+    {...group("spacing_km","近邻平均间距","km",[0,350],"sea",0,"最近六群的平均大圆距离。"),v2:true},
+    {...group("separation","相对间距","倍",[0,6],"light",0,"最近群心距除以两群的等面积圆半径之和。"),v2:true},
+    {...group("catchment_m3_year","毛集水潜力","亿 m³/年",[0,120],"water",0,"陆地面积 × 群心年雨量，未扣蒸散、下渗。不能据此判定河网或可用水量。"),v2:true},
     group("area_km2","陆地面积","km²",[0,10000],"light",0,"群内陆地总量，点径辅助表示面积。"),
     group("height_m","浮高","m",[0,3000],"light",0,"相对浮层零点的群台面高度。"),
     group("island_age","岛群岛龄",index,[0,1],"age",0,"按每群实际插值着色。0 最新、1 最老。"),
@@ -99,6 +105,7 @@ export function layerData(planet, key) {
     case "background": return f.u_bg.map((v,i) => Math.hypot(v,f.v_bg[i]));
     case "speed": return f.u.map((v,i) => Math.hypot(v,f.v[i]));
     case "land_frac": return g.land_frac.map(v => v*100);
+    case "catchment_m3_year": return g.catchment_m3_year.map(v=>v/1e8);
     case "lift": case "share0": case "share1": case "share2": case "share3":
       return f[key].map(v => v*100);
     default: return layers[key].group ? g[key] : f[key];

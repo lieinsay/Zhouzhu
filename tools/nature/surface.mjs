@@ -42,14 +42,14 @@ export function makeSurface({fields:f,axis,head}) {
       const x0=(i+width)%width, x1=(i+1)%width;
       const at = field => sample(field,top,bottom,x0,x1,fx,fy);
       const q=at(f.q), storm=at(f.storm), rain=at(f.precip), land=at(f.land);
-      const d=(lon-stormLon)*dx, r=Math.sqrt(d*d+dy*dy)/radius;
+      const d=((lon-stormLon+540)%360-180)*dx, r=radius>0?Math.sqrt(d*d+dy*dy)/radius:Infinity;
       const vortex=Math.exp(-r*r*.3);
       const warp = noise(u,v*.8,16)-.5;
       const a = u + .05*warp + at(f.u)*.0005;
       const b = v + .024*warp + .01*(noise(u,v,32)-.5) + .001*at(f.v);
       const grain = noise(a,b,64)*.31 + noise(a,b*1.8,128)*.23 +
         noise(a,b*1.8,256)*.18 + noise(a,b*1.65,512)*.15 + noise(a*2,b*3,512)*.13;
-      const spiral = vortex*Math.sin(Math.atan2(d,dy)*3 + r*10 + grain*4);
+      const spiral = vortex ? vortex*Math.sin(Math.atan2(d,dy)*3 + r*10 + grain*4) : 0;
       const polar = Math.max(0,(Math.abs(lat)-60)/30);
       const clouds = clamp((grain-.55)*2.25 + .42*storm + .32*rain + .18*q + .27*polar +
         vortex*.48 + spiral*.23 - .15,0,1) * (1-Math.exp(-r*r*65));

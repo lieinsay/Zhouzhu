@@ -98,15 +98,17 @@ island::NodeInputs node_inputs(const Islands& isl, const Climate& c, int64_t nod
     x.precip = f32(c.i_precip[q]);
     x.temp_sea = f32(c.i_temp_sea[q]);
     x.lapse_c_per_km = cfg.get("s04.climate.lapse_c_per_km");
-    x.arable_frac = c.i_arable_frac_eff.empty() ? f32(isl.arable_frac[q]) : f32(c.i_arable_frac_eff[q]);   // A3 起是降水线之后的
+    if (!natural_v2(cfg)) {
+        x.arable_frac = c.i_arable_frac_eff.empty() ? f32(isl.arable_frac[q]) : f32(c.i_arable_frac_eff[q]);
+        x.river_size = f32(c.i_river_size[q]);
+        x.has_river = c.i_has_river[q] != 0;
+        x.window = f32(c.i_window[q]);
+    }
     x.precip_mm_ref = cfg.get("s04.climate.precip_mm_ref", 4000.0);
     if (!c.i_precip_share.empty())
         for (int k = 0; k < c.n_seasons; ++k) x.precip_share.push_back(f32(c.i_precip_share[static_cast<size_t>(k) * isl.n() + q]));
-    x.river_size = f32(c.i_river_size[q]);
-    x.has_river = c.i_has_river[q] != 0;
     x.temp = f32(c.i_temp[q]);
     x.storm = f32(c.i_storm[q]);
-    x.window = f32(c.i_window[q]);
     x.season_range = f32(c.i_season_range[q]);
     x.season_range_sea = f32(c.i_season_range_sea[q]);
     x.temp_winter = f32(c.i_temp_winter[q]);

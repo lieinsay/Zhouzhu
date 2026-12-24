@@ -33,7 +33,7 @@ async function stop() {
   if(!service || service.exitCode!==null) return;
   try {
     await fetch(base+"api/stop",{method:"POST",headers:{"content-type":"application/json"},
-      body:JSON.stringify({service:"zhouzhu.nature.v1"})});
+      body:JSON.stringify({service:"zhouzhu.nature.v2"})});
   } finally {
     if(!(await Promise.race([serviceExit.then(()=>true),wait(2500,false)]))) service.kill();
     await serviceExit;
@@ -65,7 +65,8 @@ function native(job,id) {
     p+=stride*n;
   }
   assert.equal(p,bytes.length);
-  assert.equal(Object.keys(cells).some(k=>/arable|cls|window|river|catch|s0[5-9]|lod\./.test(k)),false);
+  assert.equal(Object.keys(cells).some(k=>/arable|cls|window|river|\.catch$|s0[5-9]|lod\.|mean_nn_days/.test(k)),false);
+  assert.ok(Math.abs(cells["s04.catchment_m3_year"]/(cells["s03.area_km2"]*cells["s04.precip_mm"]*1000)-1)<1e-5);
   return cells;
 }
 
@@ -301,7 +302,7 @@ async function run({send,errors}) {
       }
       return menu.options.length;
     })()`);
-    assert.equal(layerCount,41);
+    assert.equal(layerCount,46);
     await setSize(320,720);
     for(const key of ["overview","plate_id","band","share0"]) {
       await evaluate(`document.querySelector('#layer').value='${key}';document.querySelector('#layer').dispatchEvent(new Event('change'))`);

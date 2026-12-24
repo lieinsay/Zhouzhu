@@ -1,3 +1,4 @@
+#include "world/start_location.h"
 #include "world_session.h"
 
 #include <algorithm>
@@ -224,7 +225,7 @@ bool WorldMaker::start(int p_seed, String &r_error, const String &p_name, Planet
     return process.start_cpp(p_jobs, -1.0, [cfg, s, dir, calendar_day](gen_core::GenStatus &st) {
         gen_core::WorldResult r;
         std::string err;
-        if (!gen_core::make_world(*cfg, s, dir, &st, r, err, calendar_day)) {
+        if (!gen_core::make_world(*cfg, s, dir, &st, r, err, calendar_day, world_start::choose)) {
             st.fail(err);
             return;
         }

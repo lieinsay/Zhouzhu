@@ -1,13 +1,10 @@
-# 行星默认值 v1，主仓 17603a6 的 ①–④ 配置子集。独立运行不读取游戏包。
-planet	num	shared.day_range_km	500.0
+# 自然世界 v2 行星级完整默认参数。手工规则由控制台单独记录。
+planet	num	natural.version	2
+planet	num	s02.storm.lat_deg	0
+planet	num	s02.storm.lon_deg	0
+planet	num	s02.storm.radius_deg	0
 planet	num	shared.grid_res_deg	1.0
 planet	num	shared.scale.total_land_km2	25000000.0
-planet	num	skeleton.d_lon_west	-30.0
-planet	num	skeleton.d_lon_east	10.0
-planet	num	skeleton.d_density_mult	0.05
-planet	num	skeleton.eq_core_halfwidth_deg	6.0
-planet	num	skeleton.g_delta_deg	-1.5
-planet	num	skeleton.g_radius_deg	4.0
 planet	num	s01.planet.rotation_period_hr	24.0
 planet	num	s01.planet.axial_tilt_deg	34.0
 planet	num	s01.planet.insolation_rel	1.0
@@ -41,10 +38,9 @@ planet	num	s02.wind.polar_speed	4.0
 planet	num	s02.wind.hadley_inflow_speed	2.0
 planet	num	s02.wind.ferrel_outflow_speed	1.5
 planet	num	s02.wind.polar_outflow_speed	1.0
-planet	num	s02.wind.g_vortex_speed	25.0
+planet	num	s02.wind.g_vortex_speed	0
 planet	num	s03.islands.n_islands	8000.0
 planet	num	s03.islands.knn_k	6.0
-planet	num	s03.islands.n_far	3.0
 planet	num	s03.islands.noise_base_cells	8.0
 planet	num	s03.islands.noise_octaves	5.0
 planet	num	s03.islands.noise_persistence	0.55
@@ -133,34 +129,8 @@ planet	num	s04.localwind.shift_max_deg	3.5
 planet	num	s04.localwind.storm_k	0.15
 planet	num	s04.localwind.local_wind_max	4.0
 planet	num	s04.localwind.local_land_ref	0.3
-planet	vec	skeleton.d_lat_range	6.0,62.0
 planet	vec	s03.islands.main_frac_range	0.2,0.9
 planet	vec	s03.islands.lat_density.lat	0.0,8.0,14.0,24.0,27.0,29.0,44.0,48.0,53.0,62.0,68.0,90.0
 planet	vec	s03.islands.lat_density.density	0.2,0.2,0.25,0.25,0.35,1.0,1.0,0.25,0.05,0.04,0.012,0.012
 planet	vec	s04.climate.storm_shear_amp	0.35,0.3,0.12,0.35
-planet	str	skeleton.g_anchor_edge	calm_top_deg
 planet	str	s01.calendar.mode	calendar_to_orbit
-
-# 旧核心 ③④ 内部必需的兼容键。绕道增密仍影响布局，分类、集水和河流判定不导出。
-planet	num	shared.ships.bridge_days	0.15
-planet	num	shared.ships.small_days	1.0
-planet	num	shared.ships.big_days	3.0
-planet	num	shared.scale.arable_frac_mean	0.1
-planet	num	skeleton.detour_arc_gap_deg	2.0
-planet	num	skeleton.detour_arc_halfwidth_deg	1.5
-planet	num	skeleton.detour_arc_boost	4.0
-planet	num	s03.islands.arable_frac_sigma	0.35
-planet	num	s03.islands.expedition_pairs	6.0
-planet	num	s03.islands.expedition_min_lon_sep_deg	30.0
-planet	num	s04.climate.river_main_area_km2	300.0
-planet	num	s04.climate.river_height_m	0.0
-planet	num	s04.climate.river_min_mm	400.0
-planet	num	s04.climate.river_capacity_bonus	0.0
-planet	num	s04.climate.dormant_rain_eff	0.5
-planet	vec	s03.islands.arable_frac_range	0.03,0.3
-planet	vec	s04.climate.grow_temp_c	5.0,12.0
-planet	vec	s04.climate.rain_line_mm	250.0,400.0,600.0
-planet	vec	s04.climate.rain_line_frac	0.15,0.5,1.0
-
-# GenConfig 要求两表均非空，行星阶段不生成单岛，未使用此项。
-island	num	res_m	100.0

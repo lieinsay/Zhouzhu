@@ -270,6 +270,7 @@ export class Globe {
     }
     if(!["overview","storm","speed"].includes(layer.key)) return;
     const [lat,lon,r]=this.planet.head.g_storm;
+    if(!r) return;
     const [x,y,z]=this.at(lat,lon);
     if(z<.18) return;
     ctx.beginPath();

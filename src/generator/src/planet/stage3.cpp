@@ -1,7 +1,8 @@
 // ③ 岛群分布（s03_islands.py）与浮石板块（tectonics.py）。
 // 随机数只从 stage_rng(seed, 3) 取，抽取次序与 Python 版相同：板块（种子、丰度、边界类型表、热点）→ 残余噪声 → 撒点 → 高度噪声 → 高度抖动
-// → 叠层 → 陆地占比抖动 → 可用地率 → 主岛占比。
+// → 叠层 → 陆地占比抖动 → （仅旧版可用地率）→ 主岛占比。
 #include "skyisle/planet/planet.hpp"
+#include "natural_regions.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -15,7 +16,6 @@ namespace skyisle::planet {
 namespace {
 
 constexpr int CONVERGENT = 0, DIVERGENT = 1, TRANSFORM = 2;
-constexpr int KIND_KNN = 0, KIND_FAR = 1, KIND_EXPEDITION = 2, KIND_FALLBACK = 3;
 constexpr double HEX_FACTOR = 0.866;
 
 std::vector<Vec3> random_points(Rng& rng, int n, double lat_max = 90.0) {
@@ -169,48 +169,13 @@ Tectonics plate_fields(Rng& rng, const Axes& ax, const Config& cfg, const std::v
 
 namespace {
 
-struct EdgeRec {
-    double d;
-    int kind;
-};
-
-// 无向（弱）连通分量：分量号按最小成员排（graph.weak_components 的并查集总把大根挂到小根下，根 = 最小成员，与边的次序无关）
-std::vector<int64_t> weak_components(int64_t n, const std::map<std::pair<int64_t, int64_t>, EdgeRec>& edges, int64_t& n_comp) {
-    std::vector<int64_t> parent(n);
-    std::iota(parent.begin(), parent.end(), 0);
-    auto find = [&](int64_t x) {
-        int64_t r = x;
-        while (parent[r] != r) r = parent[r];
-        while (parent[x] != r) {
-            const int64_t nx = parent[x];
-            parent[x] = r;
-            x = nx;
-        }
-        return r;
-    };
-    for (const auto& kv : edges) {
-        const int64_t ra = find(kv.first.first), rb = find(kv.first.second);
-        if (ra != rb) {
-            if (ra < rb) parent[rb] = ra;
-            else parent[ra] = rb;
-        }
-    }
-    std::vector<int64_t> label(n, -1), comp(n);
-    n_comp = 0;
-    for (int64_t i = 0; i < n; ++i) {
-        const int64_t r = find(i);
-        if (label[r] < 0) label[r] = n_comp++;   // 根 = 最小成员，按 i 升序首次遇到即 np.unique 的次序
-        comp[i] = label[r];
-    }
-    return comp;
-}
+#include "legacy_layout.inc"
 
 }  // namespace
 
 Islands stage3(const Config& cfg, uint64_t seed, const Planet& p, const Winds& w) {
     Rng rng = stage_rng(seed, 3);
-    const double km_per_rad = p.radius_km;
-    const double days_per_rad = km_per_rad / p.day_range_km;
+    const NaturalRegions regions(cfg);
     const GInfo& gi = w.g;
 
     // ---------------- 密度场（_density_grid）
@@ -231,21 +196,9 @@ Islands stage3(const Config& cfg, uint64_t seed, const Planet& p, const Winds& w
             for (int j = 0; j < W; ++j) a[static_cast<size_t>(i) * W + j] = std::fabs(ax.lats[i]);
         base = np_interp(a, knots, vals);
     }
-    const double lon_w = cfg.get("skeleton.d_lon_west"), lon_e = cfg.get("skeleton.d_lon_east");
-    const std::vector<double>& dlr = cfg.list("skeleton.d_lat_range");
-    const double d_lo = dlr[0] * p.band_scale, d_hi = dlr[1] * p.band_scale;
-    const double lon_span = pymod(lon_e - lon_w, 360.0);
-    const Vec3 g_xyz = latlon_to_xyz(gi.lat, gi.lon);
-    std::vector<uint8_t> d_mask(M), skel(M);
-    std::vector<double> dg(M);
-    for (int i = 0; i < H; ++i)
-        for (int j = 0; j < W; ++j) {
-            const size_t k = static_cast<size_t>(i) * W + j;
-            const double la = ax.lats[i], lo = ax.lons[j];
-            d_mask[k] = (la >= d_lo && la <= d_hi) && (pymod(lo - lon_w, 360.0) <= lon_span);
-            dg[k] = rad2deg(angdist(latlon_to_xyz(la, lo), g_xyz));
-            skel[k] = d_mask[k] || (dg[k] < 3.0 * gi.radius_deg);
-        }
+    LegacyMask legacy;
+    std::vector<uint8_t> skel(M, 0);
+    if (!p.natural) legacy.init(cfg, p, ax, gi, skel);
     // 板块逻辑：② 的风（npz 存 float32）
     const std::vector<double> wu = f32v(w.u), wv = f32v(w.v);
     Tectonics tect = plate_fields(rng, ax, cfg, &wu, &wv);
@@ -256,30 +209,26 @@ Islands stage3(const Config& cfg, uint64_t seed, const Planet& p, const Winds& w
         const double fm = std::max(1e-9, np_sum(dom.data(), dom.size()) / static_cast<double>(dom.size()));
         for (size_t k = 0; k < M; ++k) tect.factor[k] = skel[k] ? 1.0 : tect.factor[k] / fm;
     }
+    if (p.natural) regions.apply_activity(tect, ax);
     const std::vector<double> noise = fractal_noise(rng, H, W, cfg.geti("s03.islands.noise_base_cells"), cfg.geti("s03.islands.noise_octaves"),
                                                     cfg.get("s03.islands.noise_persistence"));
     const double gamma = cfg.get("s03.islands.noise_gamma");
-    const double core = cfg.get("skeleton.eq_core_halfwidth_deg");
-    const double d_mult = cfg.get("skeleton.d_density_mult");
-    const double arc_r = gi.radius_deg + cfg.get("skeleton.detour_arc_gap_deg");
-    const double arc_hw = cfg.get("skeleton.detour_arc_halfwidth_deg"), arc_boost = cfg.get("skeleton.detour_arc_boost");
     std::vector<double> dens(M);
     for (int i = 0; i < H; ++i)
         for (int j = 0; j < W; ++j) {
             const size_t k = static_cast<size_t>(i) * W + j;
             double d = base[k] * tect.factor[k] * std::exp(gamma * noise[k]);
-            if (std::fabs(ax.lats[i]) < core) d = 0.0;
-            if (d_mask[k]) d *= d_mult;
-            if (std::fabs(dg[k] - arc_r) < arc_hw && d_mask[k]) d *= arc_boost;
-            if (dg[k] < gi.radius_deg) d = 0.0;
-            dens[k] = d;
+            dens[k] = p.natural ? d : legacy.adjust(d, k, ax.lats[i], gi);
         }
     const LatLonGrid G = llg(ax);
 
     // ---------------- 撒点（_sample_islands）
     const int n_target = cfg.geti("s03.islands.n_islands");
     std::vector<double> lat, lon;
-    {
+    if (p.natural) {
+        if (n_target < 17 || n_target > 20000) throw std::invalid_argument("岛群总数超出 17 至 20000");
+        regions.sample(rng, dens, G, n_target, lat, lon);
+    } else {
         const double dmax = *std::max_element(dens.begin(), dens.end());
         int64_t n = 0;
         while (n < n_target) {
@@ -292,8 +241,8 @@ Islands stage3(const Config& cfg, uint64_t seed, const Planet& p, const Winds& w
                 const double la = rad2deg(std::asin(z[q]));
                 const double dd = grid_interp(dens, G, la, lo[q]);
                 bool ok = u[q] < dd / dmax;
-                ok = ok && std::fabs(la) >= core;
-                ok = ok && rad2deg(angdist(latlon_to_xyz(la, lo[q]), g_xyz)) >= gi.radius_deg;
+                ok = ok && std::fabs(la) >= legacy.core;
+                ok = ok && rad2deg(angdist(latlon_to_xyz(la, lo[q]), legacy.g_xyz)) >= gi.radius_deg;
                 if (ok) {
                     lat.push_back(la);
                     lon.push_back(lo[q]);
@@ -369,29 +318,30 @@ Islands stage3(const Config& cfg, uint64_t seed, const Planet& p, const Winds& w
         I.plate[q] = tect.plate_id[static_cast<size_t>(ii) * W + jj];
     }
 
-    // ---------------- kNN 与候选边
+    // ---------------- 近邻几何
     const int k = cfg.geti("s03.islands.knn_k");
-    const int n_far = cfg.geti("s03.islands.n_far");
+    if (k < 1 || k >= n_target) throw std::invalid_argument("近邻数须小于群数且大于零");
+    const int n_far = p.natural ? 0 : cfg.geti("s03.islands.n_far");
     std::vector<int64_t> idx;
     std::vector<double> ang;
     knn(xyz, k + n_far, idx, ang);
     const int kk = static_cast<int>(std::min<int64_t>(k + n_far, static_cast<int64_t>(N) - 1));
-    const double big = cfg.get("shared.ships.big_days");
-    std::vector<double> dnn(ang.size());
-    for (size_t q = 0; q < ang.size(); ++q) dnn[q] = ang[q] * days_per_rad;
-    I.mean_nn.resize(N);
-    for (size_t q = 0; q < N; ++q) {
-        I.mean_nn[q] = np_sum(&dnn[q * kk], static_cast<size_t>(k)) / static_cast<double>(k);   // mean(axis=1)：行内成对求和
-    }
+    const double scale = p.natural ? p.radius_km : p.radius_km / p.day_range_km;
+    std::vector<double> distances(ang.size());
+    for (size_t q = 0; q < ang.size(); ++q) distances[q] = ang[q] * scale;
+    auto &spacing = p.natural ? I.spacing_km : I.mean_nn;
+    spacing.resize(N);
+    for (size_t q = 0; q < N; ++q)
+        spacing[q] = np_sum(&distances[q * kk], static_cast<size_t>(k)) / static_cast<double>(k);
 
-    // ---------------- 陆地（_land）：势力范围 × 陆地占比，f0 二分反解
+    // ---------------- 陆地（_land）：群域面积 × 陆地占比，f0 二分反解
     {
         const double alpha = cfg.get("s03.islands.land_frac_alpha"), cap = cfg.get("s03.islands.land_frac_cap"),
                      sigma = cfg.get("s03.islands.land_frac_sigma"), target = cfg.get("shared.scale.total_land_km2");
         I.territory.resize(N);
         std::vector<double> rho(N), shape(N);
         for (size_t q = 0; q < N; ++q) {
-            const double sp = I.mean_nn[q] * p.day_range_km;
+            const double sp = p.natural ? spacing[q] : spacing[q] * p.day_range_km;
             I.territory[q] = HEX_FACTOR * (sp * sp);
             rho[q] = np_maximum(I.density_at[q], 1e-9);
         }
@@ -418,123 +368,27 @@ Islands stage3(const Config& cfg, uint64_t seed, const Planet& p, const Winds& w
             I.area[q] = I.territory[q] * I.land_frac[q];
         }
     }
-    // ---------------- 可用地率（R9）
-    {
-        const std::vector<double>& ar = cfg.list("s03.islands.arable_frac_range");
-        const double sig = cfg.get("s03.islands.arable_frac_sigma"), mean = cfg.get("shared.scale.arable_frac_mean");
-        I.arable_frac.resize(N);
-        for (size_t q = 0; q < N; ++q) I.arable_frac[q] = clip(mean * std::exp(rng.normal(-0.5 * sig * sig, sig)), ar[0], ar[1]);
-    }
-
-    // ---------------- 候选边：kNN ∪ 远程（≤ 大船航程）
-    std::map<std::pair<int64_t, int64_t>, EdgeRec> edges;
-    auto add_edge = [&](int64_t a, int64_t b, double d, int kind) {
-        const auto key = a < b ? std::make_pair(a, b) : std::make_pair(b, a);
-        auto it = edges.find(key);
-        if (it == edges.end()) {
-            edges.emplace(key, EdgeRec{d, kind});
-        } else if (d < it->second.d - 1e-12 || (std::fabs(d - it->second.d) <= 1e-12 && kind < it->second.kind)) {
-            it->second = EdgeRec{d, kind};
-        }
-    };
-    for (size_t q = 0; q < N; ++q)
-        for (int m = 0; m < kk; ++m) {
-            const double d = dnn[q * kk + m];
-            if (d <= big) add_edge(static_cast<int64_t>(q), idx[q * kk + m], d, m < k ? KIND_KNN : KIND_FAR);
-        }
-    // G 邻域几何弦
-    {
-        const double reach = gi.radius_deg + cfg.get("skeleton.detour_arc_gap_deg") + cfg.get("skeleton.detour_arc_halfwidth_deg") + 1.0;
-        std::vector<int64_t> near_g;
-        for (size_t q = 0; q < N; ++q)
-            if (rad2deg(angdist(xyz[q], g_xyz)) <= reach) near_g.push_back(static_cast<int64_t>(q));
-        if (near_g.size() >= 2)
-            for (size_t a = 0; a < near_g.size(); ++a)
-                for (size_t b = a + 1; b < near_g.size(); ++b) {
-                    const double d = angdist(xyz[near_g[a]], xyz[near_g[b]]) * days_per_rad;
-                    if (d <= big) {
-                        add_edge(near_g[a], near_g[b], d, KIND_FAR);
-                        ++I.n_chord;
-                    }
-                }
-    }
-    // 跨赤道远征边
-    {
-        const double eq_top = p.eq_storm_top;
-        std::vector<int64_t> ni, si;
+    if (p.natural) {
+        // 等面积圆只用于定义无量纲间距，不把它当实际岛形或海岸间距。
+        I.nearest_km.resize(N);
+        I.separation.resize(N);
+        I.geometry.resize(N);
         for (size_t q = 0; q < N; ++q) {
-            if (lat[q] > 0 && lat[q] < eq_top + 2.0) ni.push_back(static_cast<int64_t>(q));
-            if (lat[q] < 0 && lat[q] > -eq_top - 2.0) si.push_back(static_cast<int64_t>(q));
+            const size_t neighbor = size_t(idx[q * kk]);
+            I.nearest_km[q] = distances[q * kk];
+            const double radii = std::sqrt(I.area[q] / PI) + std::sqrt(I.area[neighbor] / PI);
+            const double ratio = I.separation[q] = I.nearest_km[q] / radii;
+            I.geometry[q] = ratio < 1 ? 0 : ratio < 2 ? 1 : ratio < 4 ? 2 : 3;
         }
-        if (!ni.empty() && !si.empty()) {
-            const size_t ns = si.size();
-            std::vector<double> dd(ni.size() * ns);
-            for (size_t a = 0; a < ni.size(); ++a)
-                for (size_t b = 0; b < ns; ++b) dd[a * ns + b] = angdist(xyz[ni[a]], xyz[si[b]]) * days_per_rad;
-            std::vector<size_t> flat(dd.size());
-            std::iota(flat.begin(), flat.end(), 0);
-            std::stable_sort(flat.begin(), flat.end(), [&](size_t x, size_t y) { return dd[x] < dd[y]; });
-            std::vector<double> chosen;
-            const double min_sep = cfg.get("s03.islands.expedition_min_lon_sep_deg");
-            const int pairs = cfg.geti("s03.islands.expedition_pairs");
-            for (size_t f : flat) {
-                if (I.n_exp >= pairs) break;
-                const int64_t a = ni[f / ns], b = si[f % ns];
-                const double lon_mid = lon[a];
-                bool ok = true;
-                for (double c : chosen)
-                    if (!(std::fabs(pymod(lon_mid - c + 180.0, 360.0) - 180.0) >= min_sep)) {
-                        ok = false;
-                        break;
-                    }
-                if (ok) {
-                    add_edge(a, b, dd[f], KIND_EXPEDITION);
-                    chosen.push_back(lon_mid);
-                    ++I.n_exp;
-                }
-            }
-        }
-    }
-    // 连通性回退（原则己）
-    while (true) {
-        int64_t n_comp = 0;
-        const std::vector<int64_t> comp = weak_components(static_cast<int64_t>(N), edges, n_comp);
-        if (n_comp == 1) break;
-        std::vector<int64_t> sizes(n_comp, 0);
-        for (int64_t c : comp) ++sizes[c];
-        const int64_t c_small = std::min_element(sizes.begin(), sizes.end()) - sizes.begin();
-        std::vector<int64_t> inside, outside;
-        for (size_t q = 0; q < N; ++q) (comp[q] == c_small ? inside : outside).push_back(static_cast<int64_t>(q));
-        double best = INF;
-        int64_t ba = -1, bb = -1;
-        for (int64_t a : inside)
-            for (int64_t b : outside) {
-                const double d = angdist(xyz[a], xyz[b]);
-                if (d < best) {
-                    best = d;
-                    ba = a;
-                    bb = b;
-                }
-            }
-        add_edge(ba, bb, best * days_per_rad, KIND_FALLBACK);
-        ++I.n_fallback;
-    }
-    for (const auto& kv : edges) {
-        I.src.push_back(kv.first.first);
-        I.dst.push_back(kv.first.second);
-        I.dist_days.push_back(kv.second.d);
-        I.kind.push_back(static_cast<int8_t>(kv.second.kind));
+    } else {
+        legacy_links(cfg, p, gi, rng, I, xyz, k, kk, idx, distances);
     }
 
     // ---------------- 分类与叠层
-    const double bridge = cfg.get("shared.ships.bridge_days"), small = cfg.get("shared.ships.small_days");
-    I.cls.resize(N);
     I.layered.resize(N);
     const double lay_thr = cfg.get("s03.islands.layered_height_std_m");
     std::vector<double> row(k + 1);
     for (size_t q = 0; q < N; ++q) {
-        const double mn = I.mean_nn[q];
-        I.cls[q] = static_cast<int8_t>(mn < bridge ? 0 : mn < small ? 1 : mn < big ? 2 : 3);
         for (int m = 0; m < k; ++m) row[m] = height[idx[q * kk + m]];
         row[k] = height[q];
         const double mean = np_sum(row.data(), row.size()) / static_cast<double>(k + 1);   // np.std(axis=1)

@@ -40,6 +40,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall SetErrorMode(unsigned l
 #include "construction/piece_mesh.h"
 #include "construction/structure_styles.h"
 #include "developer/dev_manual.h"
+#include "world/start_location.h"
 #include "interaction/input_actions.h"
 #include "interaction/walking_actions.h"
 #include "placement/prop_transfer.h"
@@ -7056,9 +7057,13 @@ void test_gen_format() {
     }
 }
 
+#include "nature_planet_checks.inc"
+
 // seed42 的发布包还保留旧政治列、已测 LOD 和四项气候数据。按 ZZPL 记录核对，
 // 保持顺序、名称、类型、坐标和数值的字节精度，避免拿两种布局的偏移量直接比较。
 void check_seed42_planet(const gen_core::PlanetState &ps, const std::string &repo) {
+    std::string reason;
+    check(world_start::choose(ps, reason) == 3745, "旧游戏开局选址迁至玩法侧后保持历史结果");
     const std::string mine = gen_export::planet_bin(ps.world, 42, "seed42 " + std::string(gen_core::generator_commit()));
     struct Fields {
         std::string header;
@@ -9164,7 +9169,7 @@ int main(int argc, char **argv) {
             { "map_image", test_map_image }, { "job_pool", test_job_pool },
             { "watershed_tiles", test_watershed_tiles },
             { "watershed_archive", test_watershed_archive },
-            { "gen_format", test_gen_format }, { "gen_seed42", [] { run_gen_seed42(false); } },
+            { "natural_planet", test_natural_planet }, { "gen_format", test_gen_format }, { "gen_seed42", [] { run_gen_seed42(false); } },
             { "gen_seed42_planet", [] { run_gen_seed42(true); } }, { "island_floor", test_island_floor },
             { "scene_shapes", test_scene_shapes }, { "art_uv", test_art_uv }, { "building_mesh", test_building_mesh }, { "terrain_tiles", test_terrain_tiles }, { "terrain_edits", test_terrain_edits }, { "edit_patch", test_edit_patch }, { "earthworks", test_earthworks }, { "build_pieces", test_build_pieces },
             { "structure_styles", test_structure_styles_repo }, { "god_works", test_god_works }, { "dev_manual", test_dev_manual },
@@ -9306,6 +9311,7 @@ int main(int argc, char **argv) {
     test_planet_weather();
     test_sea_descent();
     test_gen_format();
+    test_natural_planet();
     run_gen_seed42(false);
     test_human_surface();
     test_human_building();

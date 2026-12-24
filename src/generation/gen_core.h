@@ -109,11 +109,9 @@ struct WorldResult {
     std::string spawn_reason;
     std::vector<std::pair<std::string, double>> seconds;
 };
+using SpawnSelector = int64_t (*)(const PlanetState &, std::string &);
 bool make_world(const GenConfig &p_config, uint64_t p_seed, const std::string &p_world_dir, GenStatus *p_status, WorldResult &r_result,
-        std::string &r_error, double p_calendar_day);
-
-// 出生的岛群：生成器 ⑨ 开局候选 A（边陲小邦）第一个邦的都城（D1：世界设计由生成器定）；没有就挑人口最多的中疏群
-int64_t pick_spawn(const PlanetState &p_planet, std::string &r_reason);
+        std::string &r_error, double p_calendar_day, SpawnSelector p_select);
 
 // 文件（UTF-8 路径）：先写 <路径>.tmp 再改名
 bool write_file(const std::string &p_path, const std::string &p_data, std::string &r_error);

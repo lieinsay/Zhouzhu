@@ -165,6 +165,7 @@ Vertical derive_vertical(const Config& cfg) {
 
 Planet stage1(const Config& cfg) {
     Planet p;
+    p.natural = natural_v2(cfg);
     p.rotation_period_hr = cfg.get("s01.planet.rotation_period_hr");
     double scale = 1.0;
     if (cfg.get("s01.planet.held_hou_scaling", 0.0) != 0.0)   // Held–Hou：哈德莱圈宽度 ∝ Ω^-1（取平方根缓和）
@@ -178,8 +179,12 @@ Planet stage1(const Config& cfg) {
     p.axial_tilt_deg = cfg.get("s01.planet.axial_tilt_deg");
     p.insolation_rel = cfg.get("s01.planet.insolation_rel");
     p.radius_km = cfg.get("s01.planet.radius_km");
-    p.day_range_km = cfg.get("shared.day_range_km");
-    p.circumference_days = 2 * PI * p.radius_km / p.day_range_km;
+    if (!p.natural) {
+        p.day_range_km = cfg.get("shared.day_range_km");
+        p.circumference_days = 2 * PI * p.radius_km / p.day_range_km;
+    } else if (!(p.axial_tilt_deg >= 0 && p.axial_tilt_deg <= 75)) {
+        throw std::invalid_argument("轴倾角须在 0° 至 75° 之间");
+    }
     p.cal = derive_calendar(cfg);
     p.vert = derive_vertical(cfg);
     return p;
@@ -223,6 +228,11 @@ void wind_profile(const std::vector<double>& lat_eff, const Config& cfg, const P
 }
 
 void g_vortex(const Axes& ax, double g_lat, double g_lon, double g_r_deg, double vmax, std::vector<double>& du, std::vector<double>& dv) {
+    if (g_r_deg == 0) {
+        du.assign(ax.size(), 0.0);
+        dv.assign(ax.size(), 0.0);
+        return;
+    }
     const double g_r = deg2rad(g_r_deg);
     const Vec3 g = latlon_to_xyz(g_lat, g_lon);
     const double cg = std::cos(deg2rad(g_lat));
@@ -250,11 +260,22 @@ Winds stage2(const Config& cfg, const Planet& p) {
     for (int i = 0; i < ax.nlat; ++i)
         for (int j = 0; j < ax.nlon; ++j) lat[static_cast<size_t>(i) * ax.nlon + j] = ax.lats[i];
     wind_profile(lat, cfg, p, w.u, w.v);
-    // 定点永暴 G：纬度 = 锚定带界 − δ（skeleton.g_latitude），经度 = D 的中央
-    w.g.edge = cfg.gets("skeleton.g_anchor_edge", "trades_top_deg");
-    w.g.lat = p.band(w.g.edge) - cfg.get("skeleton.g_delta_deg");
-    w.g.lon = 0.5 * (cfg.get("skeleton.d_lon_west") + cfg.get("skeleton.d_lon_east"));
-    w.g.radius_deg = cfg.get("skeleton.g_radius_deg");
+    if (p.natural) {
+        // 常规风暴由环流计算。仅显式指定时叠加固定涡旋，不改变岛群禁区。
+        w.g.lat = cfg.get("s02.storm.lat_deg");
+        w.g.lon = cfg.get("s02.storm.lon_deg");
+        w.g.radius_deg = cfg.get("s02.storm.radius_deg");
+        const double speed = cfg.get("s02.wind.g_vortex_speed");
+        if (!(std::abs(w.g.lat) <= 85 && std::abs(w.g.lon) <= 180 &&
+                ((w.g.radius_deg == 0 && speed == 0) ||
+                (w.g.radius_deg >= 1 && w.g.radius_deg <= 20 && speed >= 5 && speed <= 50))))
+            throw std::invalid_argument("定点永暴的中心、角半径或峰值风速无效");
+    } else {
+        w.g.edge = cfg.gets("skeleton.g_anchor_edge", "trades_top_deg");
+        w.g.lat = p.band(w.g.edge) - cfg.get("skeleton.g_delta_deg");
+        w.g.lon = 0.5 * (cfg.get("skeleton.d_lon_west") + cfg.get("skeleton.d_lon_east"));
+        w.g.radius_deg = cfg.get("skeleton.g_radius_deg");
+    }
     std::vector<double> du, dv;
     g_vortex(ax, w.g.lat, w.g.lon, w.g.radius_deg, cfg.get("s02.wind.g_vortex_speed"), du, dv);
     w.band.resize(ax.size());

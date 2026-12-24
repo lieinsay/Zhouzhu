@@ -16,6 +16,11 @@
 
 namespace skyisle::planet {
 
+// 无版本的旧表只用于既有游戏包与固定实验。新版不根据某个字段是否缺失降级。
+inline bool natural_v2(const Config& cfg) {
+    return cfg.get("natural.version", 1.0) == 2.0;
+}
+
 inline double f32(double x) { return static_cast<double>(static_cast<float>(x)); }
 // np.maximum / np.minimum：相等时取第二个（与 x86 的 maxpd / minpd 同），±0 的符号跟着走；Python 内置 max / min 与 std::max / min 同（相等取第一个）
 inline double np_maximum(double a, double b) { return a > b ? a : b; }
@@ -94,6 +99,7 @@ struct Vertical {
 Vertical derive_vertical(const Config& cfg);
 
 struct Planet {                   // planet.json
+    bool natural = false;
     double rotation_period_hr = 24, axial_tilt_deg = 0, insolation_rel = 1, radius_km = 6371, band_scale = 1;
     double eq_storm_top = 0, trades_top = 0, calm_top = 0, westerlies_top = 0;   // bands（*_deg）
     double day_range_km = 500, circumference_days = 0;
@@ -125,6 +131,9 @@ Winds stage2(const Config& cfg, const Planet& p);
 
 // ---------------------------------------------------------------- ③ 岛群分布、板块、候选边（s03_islands.py、tectonics.py）
 struct Islands {
+    // v2：最近群心大圆距离、k 近邻平均距离、与最近邻等面积半径之和的比值及其分档。
+    std::vector<double> nearest_km, spacing_km, separation;
+    std::vector<uint8_t> geometry;
     // islands.npz：lat / lon / xyz 存 float64，其余浮点存 float32
     std::vector<double> lat, lon, xyz, area, height, territory, land_frac, arable_frac, main_frac, main_area, wall, age, density_at,
         mean_nn;
@@ -159,6 +168,8 @@ Islands stage3(const Config& cfg, uint64_t seed, const Planet& p, const Winds& w
 // ---------------------------------------------------------------- ④ 局地风与气候（s04_climate.py、localwind.py、moisture.py、skeleton.season_range）
 extern const char* const EDGE_KEYS[8];   // eq_n trades_n calm_n west_n eq_s trades_s calm_s west_s
 struct Climate {
+    // v2：按群心年降水与群内陆地面积估算的毛集水潜力，不扣蒸散、下渗，不判定河流。
+    std::vector<double> catchment_m3_year;
     Axes ax;
     // wind_local.npz（浮点存 float32）
     std::vector<double> u, v, u_bg, v_bg, v_local, obstacle, land, wake, lat_eff;

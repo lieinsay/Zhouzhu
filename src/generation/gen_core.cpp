@@ -97,7 +97,7 @@ gen_export::GroupMeta meta_of(const PlanetState &p_planet, int64_t p_node) {
     m.node = p_node;
     m.seed = p_planet.seed;
     m.run = p_planet.run;
-    m.cls = int(p_planet.world.islands.cls[size_t(p_node)]);
+    m.cls = int(p_planet.world.islands.cls.at(size_t(p_node)));
     m.tilt_deg = p_planet.world.planet.axial_tilt_deg;
     m.lapse_c_per_km = p_planet.config.planet.get("s04.climate.lapse_c_per_km", 6.0);
     m.snow_temp_c = p_planet.config.island.get("weather.snow_temp_c", 0.5);
@@ -797,32 +797,12 @@ bool make_lod(const PlanetState &p_planet, int64_t p_node, const std::string &p_
 
 // ---------------------------------------------------------------- 新建世界
 
-int64_t pick_spawn(const PlanetState &p_planet, std::string &r_reason) {
-    // 纯自然选点：在气候温润、有水系的中疏岛群（cls == 1）中按可生长平原与陆地规模挑选自然宜居岛群
-    const pln::Islands &I = p_planet.world.islands;
-    const pln::Climate &C = p_planet.world.climate;
-    int64_t best = 0;
-    double best_score = -1.0;
-    for (size_t k = 0; k < I.n(); k++) {
-        if (I.cls[k] != 1) {
-            continue;
-        }
-        const double arable_eff = !C.i_arable_frac_eff.empty() ? C.i_arable_frac_eff[k] : I.arable_frac[k];
-        const double temp_c = !C.i_temp.empty() ? C.i_temp[k] : 15.0;
-        const double temp_fit = std::max(0.1, 1.0 - std::abs(temp_c - 15.0) / 22.0);
-        const double river_bonus = (!C.i_has_river.empty() && C.i_has_river[k]) ? 1.25 : 0.75;
-        const double score = I.area[k] * std::max(0.02, arable_eff) * temp_fit * river_bonus;
-        if (score > best_score) {
-            best_score = score;
-            best = int64_t(k);
-        }
-    }
-    r_reason = "自然温润宜居中疏岛群";
-    return best;
-}
-
 bool make_world(const GenConfig &p_config, uint64_t p_seed, const std::string &p_world_dir, GenStatus *p_status, WorldResult &r_result,
-        std::string &r_error, double p_calendar_day) {
+        std::string &r_error, double p_calendar_day, SpawnSelector p_select) {
+    if (!p_select || pln::natural_v2(p_config.planet)) {
+        r_error = "游戏开局需提供玩法选址与可生成完整岛体的配置";
+        return false;
+    }
     const double t0 = now_s();
     const fs::path world = upath(p_world_dir);
     std::error_code ec;
@@ -847,7 +827,7 @@ bool make_world(const GenConfig &p_config, uint64_t p_seed, const std::string &p
             return false;
         }
         r_result.seconds.push_back({ "export_planet", now_s() - t1 });
-        r_result.spawn = pick_spawn(*ps, r_result.spawn_reason);
+        r_result.spawn = p_select(*ps, r_result.spawn_reason);
         if (p_status) {
             p_status->progress("spawn", 0.55, "出生的岛群：#" + std::to_string(r_result.spawn) + "（" + r_result.spawn_reason + "）");
         }

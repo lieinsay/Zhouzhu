@@ -123,7 +123,11 @@ bool parse_gen_config(const std::string &p_raw, GenConfig &r_config, std::string
             island_lines += '\n';
         }
     }
-    if (c.planet.num.empty() || c.island.num.empty()) {
+    if (c.planet.has("natural.version") && c.planet.get("natural.version") != 2.0) {
+        r_error = "不支持的自然世界规则版本";
+        return false;
+    }
+    if (c.planet.num.empty() || (!c.planet.has("natural.version") && c.island.num.empty())) {
         r_error = "config.tsv 里没有 planet / island 表";
         return false;
     }

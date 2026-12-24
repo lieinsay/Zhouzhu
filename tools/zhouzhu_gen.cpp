@@ -12,12 +12,14 @@
 //   zhouzhu_gen lods  --config <config.tsv> --seed N --nodes a,b,c --lod-dir <粗版目录>
 //   zhouzhu_gen world --config <config.tsv> --seed N --world <世界目录> [--calendar-day <出生群的历日>]
 //   zhouzhu_gen planet --config <config.tsv> --seed N --out <目录>   （只写 planet.bin / lods.bin / weather.bin，同新建世界时的行星包）
-//   planet 加 --atlas 1 只写自然世界操作台的 planet.bin，逐阶段输出进度，种子与 ZZPL 头一致为 uint32。
+//   planet 加 --atlas 2 使用自然世界规则。--atlas 1 仅供历史配置对照。种子与 ZZPL 头一致为 uint32。
 //   zhouzhu_gen near-lods --config <config.tsv> --seed N --lods <lods.bin> --near N [--near-res 500] [--near-radius 600] [--out <lods.bin>]
 //     （换行星包里「开局周围那一圈」的细一档粗版（D11）：留下每群的第一条（全行星那一档），丢掉后面的（旧的一圈），
 //       再给 --near 那一群 --near-radius km 内（群心之间的大圆距离）的每一群生成 --near-res 米一档、按节点排在后面——
 //       同 tools/export_planet.py --near N --near-res 500 --near-radius 600 写出的 lods.bin；--out 缺省就地改写）
 // 输出（stdout）一行一件：节点、各段用时（秒）。
+#include "world/start_location.h"
+#include "planet_cache.h"
 #include <chrono>
 #include <charconv>
 #include <cmath>
@@ -261,8 +263,13 @@ int main(int argc, char **argv) {
     }
     const uint64_t seed = uint64_t(parsed_seed);
     const double t0 = now_s();
-    if (a.count("--atlas")) {
-        if (cmd != "planet" || a["--atlas"] != "1" || a["--out"].empty() || seed > UINT32_MAX) return usage();
+    const bool natural = skyisle::planet::natural_v2(cfg.planet);
+    if (natural || a.count("--atlas")) {
+        if (cmd != "planet" || (a.count("--atlas") && a["--atlas"] != (natural ? "2" : "1")) ||
+                a["--out"].empty() || seed > UINT32_MAX) {
+            std::fprintf(stderr, "请核对行星命令和规则版本，atlas 2 仅接受 natural.version=2 的行星配置\n");
+            return 2;
+        }
         // 和 planet::run 同一组纯计算。单次导出无需创建游戏缓存或准备单岛视图。
         auto stage = [t0](int index) {
             std::printf("atlas %d %.3f\n", index, now_s() - t0);
@@ -270,6 +277,15 @@ int main(int argc, char **argv) {
         };
         try {
             namespace pl = skyisle::planet;
+            if (natural) {
+                const std::string bytes = planet_cache::run(cfg.planet, seed, a["--cache"],
+                    [t0](int index, const std::string &state, const std::string &key) {
+                        std::printf("atlas %d %.3f %s %s\n", index, now_s()-t0, state.c_str(), key.c_str());
+                        std::fflush(stdout);
+                    });
+                if (!gen_core::write_file(a["--out"] + "/planet.bin", bytes, error)) throw std::runtime_error(error);
+                return 0;
+            }
             pl::World w;
             stage(1);
             w.planet = pl::stage1(cfg.planet);
@@ -300,7 +316,7 @@ int main(int argc, char **argv) {
     }
     if (cmd == "world") {
         gen_core::WorldResult r;
-        if (!gen_core::make_world(cfg, seed, a["--world"], nullptr, r, error, calendar_day)) {
+        if (!gen_core::make_world(cfg, seed, a["--world"], nullptr, r, error, calendar_day, world_start::choose)) {
             std::fprintf(stderr, "%s\n", error.c_str());
             return 1;
         }

@@ -167,7 +167,6 @@ bool PlanetClimateService::genesis_step(std::string &r_error) {
             gs.main_area_km2 = w.islands.main_area[q];
             gs.precip_rel = w.climate.i_precip[q];
             gs.precip_mm = !w.climate.i_precip_mm.empty() ? w.climate.i_precip_mm[q] : precip_mm(gs.precip_rel, planet_cfg_);
-            gs.precip_eff_mm = !w.climate.i_precip_eff_mm.empty() ? w.climate.i_precip_eff_mm[q] : gs.precip_mm;
             gs.precip_share.fill(0.0);
             const int ns = std::min(4, w.climate.n_seasons);
             if (!w.climate.i_precip_share.empty() && ns > 0) {
@@ -182,9 +181,15 @@ bool PlanetClimateService::genesis_step(std::string &r_error) {
             gs.temp_surface_c = w.climate.i_temp[q];
             gs.season_range_surface_c = w.climate.i_season_range[q];
             gs.storm = w.climate.i_storm[q];
-            gs.window = w.climate.i_window[q];
-            gs.arable_frac_eff = !w.climate.i_arable_frac_eff.empty() ? w.climate.i_arable_frac_eff[q] : w.islands.arable_frac[q];
-            gs.has_river = !w.climate.i_has_river.empty() && (w.climate.i_has_river[q] != 0);
+            gs.natural_v2 = w.planet.natural;
+            if (gs.natural_v2) {
+                gs.catchment_m3_year = w.climate.catchment_m3_year[q];
+            } else {
+                gs.precip_eff_mm = w.climate.i_precip_eff_mm[q];
+                gs.window = w.climate.i_window[q];
+                gs.arable_frac_eff = w.climate.i_arable_frac_eff[q];
+                gs.has_river = w.climate.i_has_river[q] != 0;
+            }
             summaries[q] = gs;
         }
 

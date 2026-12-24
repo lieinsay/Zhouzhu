@@ -9,7 +9,7 @@ const storage="nature.view.v1";
 const short = id => id.slice(0,8);
 const duration = ms => (ms/1000).toFixed(2)+" 秒";
 const stamp = job => new Date(job.started).toLocaleString("zh-CN",{hour12:false});
-const title = job => "种子 "+job.seed+"  ·  "+short(job.id);
+const title = job => "种子 "+job.seed+" · "+short(job.id)+(job.schema===1?" · 旧版只读":job.pinned?" · 已固定":"");
 const escapeText = text => String(text).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 const shortcuts = {overview:"全景",plate_id:"板块",precip:"降水",temp:"气温",speed:"风场",band:"风带"};
 const switches = {markers:"岛群标记",grid:"经纬网",atmosphere:"大气辉光",clouds:"示意云纹",plates:"板块边界",streams:"风向流线",contours:"等值线"};
@@ -79,7 +79,7 @@ function parseView(params,planet) {
     const enabled=params.get("show").split(",");
     for(const k of Object.keys(switches)) config[k]=enabled.includes(k);
   }
-  const layer=Object.hasOwn(layers,params.get("layer"))?params.get("layer"):"overview";
+  const layer=Object.hasOwn(layers,params.get("layer")) && (!layers[params.get("layer")].v2||planet.natural)?params.get("layer"):"overview";
   let selection=null;
   if(params.has("group")) {
     const id=get("group",0,count-1,-1);
@@ -103,6 +103,7 @@ async function openVersion(job,params=new URLSearchParams()) {
     const view=parseView(params,planet);
     scene.open(planet,...view);
     current=job;
+    for(const option of $("layer").options) option.hidden=option.disabled=!!layers[option.value].v2&&!planet.natural;
     $("start").hidden=true;
     $("world").hidden=false;
     $("new").hidden=false;
@@ -134,7 +135,7 @@ function update() {
   for(const btn of $("tabs").children) btn.setAttribute("aria-pressed",btn.dataset.layer===layer.key);
   $("layer").value=layer.key;
   $("layerName").textContent=Object.hasOwn(shortcuts,layer.key)?"全部图层":layer.title;
-  $("legend").innerHTML=legend(layer);
+  $("legend").innerHTML=legend(layer,scene.planet);
   $("title").textContent=s?.id!==undefined ? "岛群 #"+s.id : s ? "格点探针" : "行星概览";
   $("probe").innerHTML=details(scene);
   $("source").innerHTML=source(scene,current);
@@ -143,7 +144,7 @@ function update() {
     $("clear").onclick=()=>selectPoint(null);
   } else {
     $("check").onclick=report;
-    $("stormFocus").onclick=()=>{
+    if($("stormFocus")) $("stormFocus").onclick=()=>{
       const [lat,lon]=scene.planet.head.g_storm;
       selectPoint({lat,lon});
       focus({lat,lon});
@@ -360,7 +361,7 @@ async function report() {
     body.innerHTML=`<h3>当前版本 · ${title(current)}</h3>
       <p class="passed">通过 · 读回 ${c.count} 群 × ${c.cols} 列，${c.plates} 个板块，${c.cells} 个格点。${c.grids} 张场表含两张按经度记录的带界表。</p>
       <p>检查版本、种子、尺寸、有限值、坐标、板块引用、年降水单位与四季份额。打开时复核原包及参数 SHA-256。</p>
-      <p class="warning">待核 · 旧布局规则仍影响群心分布、面积与局地气候。只呈现本次计算结果，尚未验收自然成因。</p>
+      <p class="warning">${current.schema===1?"旧版只读 · 旧布局规则仍影响群心分布与局地气候。":"自然规则 v2 · 已检查群心约束与毛集水单位。详细岸线未生成，无岛区只核验群心。"}</p>
       <p>未覆盖 · 真实云量、海面实温和独立雨影未导出。未生成详细岛体、河网与地下结构。本页不提供时间推演。</p>
       <details><summary>产物、参数和来源</summary><p>主仓 C++ · ${escapeText(current.rules)} · ${escapeText(c.source)}<br>默认参数 v1，无手工干预。任务目录相对于启动时的输出目录。</p>
       <code>${current.id}/<br>planet.bin · ${current.bytes} B<br>${current.sha256}<br>config.tsv<br>${current.configHash}<br>zhouzhu_gen<br>${current.binaryHash}</code></details>`;

@@ -8,12 +8,12 @@ import {here, repo, Workspace} from "./workspace.mjs";
 
 const {values} = parseArgs({options:{
   port:{type:"string", default:"4195"}, root:{type:"string", default:path.join(repo, "build/nature")},
-  stop:{type:"boolean"}, seed:{type:"string"}, help:{type:"boolean"}
+  stop:{type:"boolean"}, seed:{type:"string"}, input:{type:"string"}, full:{type:"boolean"}, help:{type:"boolean"}
 }});
 const port = Number(values.port);
 const host = "127.0.0.1:" + port;
 const url = "http://" + host;
-const files = new Map(["index.html","icon.svg","style.css","app.mjs","planet.mjs","layers.mjs","globe.mjs","surface.mjs","probe.mjs"].map(name =>
+const files = new Map(["index.html","icon.svg","style.css","app.mjs","planet.mjs","layers.mjs","globe.mjs","surface.mjs","probe.mjs","recipe.mjs","editor.mjs","versions.mjs","workbench.css"].map(name =>
   [name === "index.html" ? "/" : "/" + name, name]));
 
 function serve() {
@@ -36,26 +36,39 @@ function serve() {
           const mime = {html:"text/html",css:"text/css",mjs:"text/javascript",svg:"image/svg+xml"}[file.split(".")[1]];
           return send(readFileSync(path.join(here, file)), 200, mime + "; charset=utf-8");
         }
-        if (route === "/api/jobs") return send({service:"zhouzhu.nature.v1", jobs:workspace.list()});
-        const match = /^\/api\/jobs\/([0-9a-f]{32})(\/planet\.bin)?$/.exec(route);
+        if (route === "/api/jobs") return send({service:"zhouzhu.nature.v2", jobs:workspace.list()});
+        const match = /^\/api\/jobs\/([0-9a-f]{32})(\/(planet\.bin|export))?$/.exec(route);
         if (match && workspace.jobs.has(match[1])) {
           if (!match[2]) return send(workspace.jobs.get(match[1]));
+          if(match[3]==="export") {
+            const bundle=workspace.export(match[1]);
+            res.setHeader("Content-Disposition","attachment; filename=planet-"+match[1]+".zzn");
+            return send(bundle,200,"application/octet-stream");
+          }
           return send(workspace.load(match[1]), 200, "application/octet-stream");
         }
       }
       if (req.method === "POST") {
         const size = Number(req.headers["content-length"]);
-        if (!(size > 0 && size <= 256) || req.headers["transfer-encoding"] || req.headers["content-type"] !== "application/json")
-          return send({error:"只接受小型 JSON 请求"}, 400);
+        const importing=route==="/api/import";
+        if (!(size>0 && size<=(importing?16*1024*1024:16384)) || req.headers["transfer-encoding"] ||
+            req.headers["content-type"]!==(importing?"application/octet-stream":"application/json"))
+          return send({error:"请求格式或大小不符"}, 400);
         const parts = [];
         for await (const chunk of req) parts.push(chunk);
+        if(importing) return send(workspace.import(Buffer.concat(parts)),201);
         const body = JSON.parse(Buffer.concat(parts));
         if (route === "/api/jobs") {
-          if (Object.keys(body).join() !== "seed") throw new Error("只接受种子");
           if (workspace.active) return send({error:"已有生成任务"}, 409);
-          return send(workspace.start(body.seed), 202);
+          return send(workspace.start(body), 202);
         }
-        if (route === "/api/stop" && body.service === "zhouzhu.nature.v1") {
+        const action=/^\/api\/jobs\/([a-f0-9]{32})\/(pin|delete)$/.exec(route);
+        if(action && action[2]==="pin") return send(workspace.pin(action[1],body.pinned));
+        if(action && action[2]==="delete" && body.confirm===action[1]) {
+          workspace.remove(action[1]);
+          return send({deleted:action[1]});
+        }
+        if (route === "/api/stop" && body.service === "zhouzhu.nature.v2") {
           send({stopping:true});
           return stop();
         }
@@ -84,10 +97,13 @@ async function client() {
     return data;
   }
   const {service} = await api("/api/jobs");
-  if (service !== "zhouzhu.nature.v1") throw new Error("该端口并非自然世界生成器");
+  if (service !== "zhouzhu.nature.v2") throw new Error("该端口并非新版自然世界生成器");
   if (values.stop) return api("/api/stop", {service});
-  if (!/^\d{1,10}$/.test(values.seed)) throw new Error("请输入整数种子");
-  let job = await api("/api/jobs", {seed:Number(values.seed)});
+  if(values.input!==undefined && values.seed!==undefined) throw Error("请选择种子或参数文件之一");
+  if(values.input===undefined && !/^\d{1,10}$/.test(values.seed)) throw new Error("请输入整数种子");
+  const request=values.input!==undefined ? JSON.parse(readFileSync(values.input,"utf8")) : {seed:Number(values.seed)};
+  if(values.full) request.full=true;
+  let job = await api("/api/jobs",request);
   while (job.status === "running") {
     await delay(150);
     job = await api("/api/jobs/" + job.id);
@@ -97,10 +113,10 @@ async function client() {
 }
 
 if (values.help) {
-  console.log("node tools/nature/server.mjs [--port 4195] [--root build/nature] [--seed 42 | --stop]");
+  console.log("node tools/nature/server.mjs [--port 4195] [--root build/nature] [--seed 42 | --input recipe.json | --stop] [--full]");
 } else if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error("端口无效");
-} else if (values.stop || values.seed !== undefined) {
+} else if (values.stop || values.seed !== undefined || values.input !== undefined) {
   await client();
 } else {
   serve();

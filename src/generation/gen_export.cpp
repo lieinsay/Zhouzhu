@@ -1555,6 +1555,8 @@ void put_name(std::string &r_out, const std::string &p_name) {
 } // namespace
 
 std::string planet_bin(const skyisle::planet::World &w, uint64_t p_seed, const std::string &p_source, const skyisle::Config *p_atlas) {
+    if (w.planet.natural != (p_atlas && skyisle::planet::natural_v2(*p_atlas)))
+        throw std::invalid_argument("自然规则与行星导出版本不匹配");
     const skyisle::planet::Islands &I = w.islands;
     const skyisle::planet::Climate &C = w.climate;
     const size_t N = I.n();
@@ -1598,6 +1600,13 @@ std::string planet_bin(const skyisle::planet::World &w, uint64_t p_seed, const s
     };
     if (p_atlas) {
         cols.push_back(f32_column("s04.precip_mm", C.i_precip_mm));
+        if (w.planet.natural) {
+            cols.push_back(f32_column("s03.nearest_km", I.nearest_km));
+            cols.push_back(f32_column("s03.spacing_km", I.spacing_km));
+            cols.push_back(f32_column("s03.separation", I.separation));
+            cols.push_back(int_column("s03.geometry", I.geometry));
+            cols.push_back(f32_column("s04.catchment_m3_year", C.catchment_m3_year));
+        }
         for (int s = 0; s < C.n_seasons; ++s) {
             cols.push_back(f32_column("s04.share" + std::to_string(s), season(C.i_precip_share, N, s)));
         }
@@ -1684,7 +1693,7 @@ std::string planet_bin(const skyisle::planet::World &w, uint64_t p_seed, const s
         "source " + p_source,
     };
     if (p_atlas) {
-        head.push_back("atlas 1");
+        head.push_back(pl.natural ? "atlas 2" : "atlas 1");
         head.push_back("precip_mm_ref " + pyfmt::repr(skyisle::planet::precip_mm(1.0, *p_atlas)));
         head.push_back("moisture_res_deg " + pyfmt::repr(p_atlas->get("s04.climate.moisture_res_deg")));
         head.push_back("insolation_rel " + pyfmt::repr(pl.insolation_rel));

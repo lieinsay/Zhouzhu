@@ -4,6 +4,7 @@ import {randomUUID, createHash} from "node:crypto";
 import {spawn} from "node:child_process";
 import {createInterface} from "node:readline";
 import {readPlanet} from "./planet.mjs";
+import {recipe, configText, verifyInput} from "./recipe.mjs";
 
 export const here = import.meta.dirname;
 export const repo = path.resolve(here, "../..");
@@ -11,17 +12,19 @@ const program = path.join(repo, "cmake-build-debug", process.platform === "win32
 const stages = ["准备独立目录", "行星与历法", "背景风与风带", "浮石板块与岛群", "环流与四季降水", "导出行星", "读回校验", "已保存"];
 const hash = bytes => createHash("sha256").update(bytes).digest("hex");
 
-function runPlanet(exe, folder, seed, progress, signal) {
+function runPlanet(exe, folder, job, progress, signal) {
   // 使用相对参数，避免 Windows 窄字符 argv 损坏含中文的输出路径。
-  const child = spawn(exe, ["planet", "--atlas", "1", "--config", "config.tsv", "--seed", String(seed), "--out", "."],
+  const args=["planet","--atlas","2","--config","config.tsv","--seed",String(job.seed),"--out","."];
+  if(!job.full) args.push("--cache","../.cache/"+job.binaryHash);
+  const child = spawn(exe, args,
     {cwd:folder, windowsHide:true, stdio:["ignore","pipe","pipe"], timeout:180000, signal});
   return new Promise((resolve, reject) => {
     let error = "";
     child.stderr.setEncoding("utf8").on("data", data => { error = (error + data).slice(-2048); });
     const lines = createInterface({input:child.stdout});
     lines.on("line", line => {
-      const match = /^atlas ([1-5]) ([\d.]+)$/.exec(line);
-      if (match) progress(Number(match[1]), Number(match[2]));
+      const match = /^atlas ([1-5]) ([\d.]+) (derive|hit|miss|invalid|full|write) ([0-9a-f]*)$/.exec(line);
+      if (match) progress(Number(match[1]), Number(match[2]),match[3],match[4]);
     });
     child.once("error", reject);
     child.once("close", (code, reason) => {
@@ -41,7 +44,9 @@ export class Workspace {
       if (!dir.isDirectory() || !/^[0-9a-f]{32}$/.test(dir.name)) continue;
       try {
         const record = JSON.parse(fs.readFileSync(path.join(root, dir.name, "job.json"), "utf8"));
-        if (record.id !== dir.name || record.schema !== 1) throw new Error("无效任务清单");
+        if (record.id !== dir.name || ![1,2].includes(record.schema) || !Number.isInteger(record.seed)) throw new Error("无效任务清单");
+        if(record.schema===1) record.pinned=true;
+        if(record.schema===2 && record.input) record.input=recipe(record.input);
         if (record.status === "running") {
           // 旧进程未完成提交，半包不参与版本列表。
           record.status = "failed";
@@ -75,11 +80,15 @@ export class Workspace {
     return bytes;
   }
 
-  start(seed) {
-    if (!Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) throw new Error("种子须为 0 至 4294967295 的整数");
+  start(body) {
+    const {full=false,parent=null,...raw}=body;
+    const input=recipe(raw);
+    if(typeof full!=="boolean") throw Error("全量开关无效");
+    if(parent!==null && this.jobs.get(parent)?.status!=="ready") throw Error("来源版本不存在");
     if (this.active) throw new Error("已有生成任务，请等它结束");
     const id = randomUUID().replaceAll("-", "");
-    const job = {schema:1, id, seed, status:"running", started:Date.now(), log:[], rules:"planet ①–④ / atlas 1"};
+    const job = {schema:2, id, seed:input.seed, input, full, parent, pinned:false,
+      status:"running", started:Date.now(), log:[], rules:"planet ①–④ / atlas 2"};
     fs.mkdirSync(path.join(this.root, id));
     this.jobs.set(id, job);
     this.active = new AbortController();
@@ -91,27 +100,24 @@ export class Workspace {
     const folder = path.join(this.root, job.id);
     const start = performance.now();
     const elapsed = () => Math.round(performance.now() - start);
-    const progress = (step, nativeSeconds) => {
+    const progress = (step, nativeSeconds, cache, key) => {
       job.step = step;
       job.stage = stages[step];
-      job.log.push({step, stage:job.stage, ms:elapsed(), nativeSeconds});
+      job.log.push({step, stage:job.stage, ms:elapsed(), nativeSeconds,cache,key});
     };
     try {
       progress(0);
-      const config = fs.readFileSync(path.join(here, "defaults.tsv"));
+      const config = configText(fs.readFileSync(path.join(here,"defaults.tsv"),"utf8"),job.input);
       fs.writeFileSync(path.join(folder, "config.tsv"), config);
       job.configHash = hash(config);
       if (!fs.existsSync(this.exe)) throw new Error("找不到生成器，请先构建 zhouzhu_gen_cli 再重试");
       job.binaryHash = hash(fs.readFileSync(this.exe));
       this.save(job);
-      await runPlanet(this.exe, folder, job.seed, progress, signal);
+      await runPlanet(this.exe, folder, job, progress, signal);
       if (signal.aborted) throw new Error("任务已取消");
       progress(6);
       const bytes = fs.readFileSync(path.join(folder, "planet.bin"));
-      const {count, cols, grids, plates, head, axis} = readPlanet(bytes, job.seed);
-      job.sha256 = hash(bytes);
-      job.bytes = bytes.length;
-      job.checks = {count, cols, grids, plates, cells:axis.width * axis.rows, source:head.source};
+      inspect(job,bytes);
       progress(7);
       job.ms = elapsed();
       job.status = "ready";
@@ -126,4 +132,73 @@ export class Workspace {
       this.active = null;
     }
   }
+
+  pin(id,pinned) {
+    const job=this.jobs.get(id);
+    if(job?.status!=="ready" || job.schema!==2 || typeof pinned!=="boolean") throw Error("仅可固定或解除新版成品");
+    const next={...job,pinned};
+    this.save(next);
+    this.jobs.set(id,next);
+    return next;
+  }
+
+  remove(id) {
+    const job=this.jobs.get(id);
+    if(!job || job.schema!==2 || job.pinned || job.status==="running") throw Error("固定版本、历史记录和在途任务受保护");
+    const source=path.resolve(this.root,id), trash=path.resolve(this.root,".trash");
+    fs.mkdirSync(trash,{recursive:true});
+    const valid=p=>path.dirname(fs.realpathSync(p))===fs.realpathSync(this.root) && !fs.lstatSync(p).isSymbolicLink();
+    if(!valid(source) || !valid(trash)) throw Error("输出路径不在当前工作区");
+    fs.renameSync(source,path.join(trash,id));
+    this.jobs.delete(id);
+  }
+
+  // ZZN2 只携带文本输入、身份和一份 ZZPL。没有路径、可执行内容或可写回的阶段缓存。
+  export(id) {
+    const bytes=this.load(id);
+    const {schema,seed,input,sha256,configHash,binaryHash}=this.jobs.get(id);
+    const config=fs.readFileSync(path.join(this.root,id,"config.tsv"),"utf8");
+    const metadata=Buffer.from(JSON.stringify({schema,seed,input,sha256,configHash,binaryHash,config}));
+    const header=Buffer.alloc(72);
+    header.write("ZZN2");
+    header.writeUInt32LE(metadata.length,4);
+    header.write(hash(metadata),8);
+    return Buffer.concat([header,metadata,bytes]);
+  }
+
+  import(bundle) {
+    if(bundle.length<72 || bundle.toString("ascii",0,4)!=="ZZN2") throw Error("请选择 .zzn 行星文件");
+    const n=bundle.readUInt32LE(4);
+    const meta=bundle.subarray(72,72+n),bytes=bundle.subarray(72+n);
+    if(n>128*1024 || meta.length!==n || hash(meta)!==bundle.toString("ascii",8,72)) throw Error("导入清单校验失败");
+    const {schema,seed,input,sha256,configHash,binaryHash,config}=JSON.parse(meta.toString("utf8"));
+    if(![1,2].includes(schema)||!Number.isInteger(seed)||typeof config!=="string"||typeof binaryHash!=="string"||
+      !/^[a-f0-9]{64}$/.test(binaryHash)||hash(config)!==configHash||hash(bytes)!==sha256) throw Error("行星版本、配置或产物校验失败");
+    const id=randomUUID().replaceAll("-","");
+    const job={schema,id,seed,binaryHash,configHash,started:Date.now(),imported:true,pinned:true,
+      status:"ready",rules:"planet ①–④ / atlas "+schema,stage:"已导入",log:[],ms:0};
+    if(schema===2) {
+      job.input=recipe(input);
+      const canonical=configText(fs.readFileSync(path.join(here,"defaults.tsv"),"utf8"),job.input);
+      if(config!==canonical) throw Error("手工输入与配置快照不同，或不是本版默认表");
+    }
+    inspect(job,bytes);
+    const folder=path.join(this.root,id);
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder,"planet.bin"),bytes);
+    fs.writeFileSync(path.join(folder,"config.tsv"),config);
+    this.save(job);
+    this.jobs.set(id,job);
+    return job;
+  }
+}
+
+function inspect(job,bytes) {
+  const planet=readPlanet(bytes,job.seed);
+  const {count,cols,grids,plates,head,axis}=planet;
+  if(head.atlas[0]!==job.schema) throw Error("规则版本与文件头不一致");
+  const regions=job.schema===2?verifyInput(planet,job.input):[];
+  job.sha256=hash(bytes);
+  job.bytes=bytes.length;
+  job.checks={count,cols,grids,plates,cells:axis.width*axis.rows,source:head.source,regions};
 }

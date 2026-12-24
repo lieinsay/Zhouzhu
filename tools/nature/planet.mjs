@@ -34,20 +34,23 @@ export function readPlanet(bytes, expectedSeed) {
   })) {
     requireValue(head[key]?.length === length && head[key].every(Number.isFinite), "缺少或无效头字段 " + key);
   }
-  requireValue(head.atlas[0] === 1 && head.source?.startsWith("seed" + seed + " ") &&
+  const natural=head.atlas[0]===2;
+  requireValue((natural || head.atlas[0]===1) && head.source?.startsWith("seed" + seed + " ") &&
     head.calendar[1] === 4 && head.precip_mm_ref[0] > 0 && head.radius_km[0] > 0, "操作台版本或来源不符");
+  requireValue(grids===35 && cols===(natural?32:27) && count<=20000, "列数与规则不符");
 
   const groups = Object.create(null), fields = Object.create(null), names = Object.create(null);
   let axis;
   function readColumn(isGrid) {
     const name = text(u8()), key = name.split(".").at(-1);
+    requireValue(/^s0[34]\.[a-z0-9_.]+$/.test(name),"列名不合法");
     const target = isGrid ? fields : groups;
     requireValue(!Object.hasOwn(target, key), "重复字段 " + name);
     let n = count;
     if (isGrid) {
       const rows = u16(), width = u16(), lat0 = f32(), lon0 = f32(), dy = f32(), dx = f32();
       const edge = name.startsWith("s04.band_local.");
-      requireValue(width * dx === 360 && lon0 === -180 + dx / 2 &&
+      requireValue(width===360 && dx===1 && lon0 === -180 + dx / 2 &&
         (edge ? rows === 8 && lat0 === 0 && dy === 1 : rows * dy === 180 && lat0 === -90 + dy / 2),
         "网格范围异常 " + name);
       if (!axis && !edge) axis = {rows, width, lat0, lon0, dx, dy};
@@ -78,10 +81,19 @@ export function readPlanet(bytes, expectedSeed) {
       }
     }
   }
-  validate(groups, "lat lon area_km2 height_m territory_km2 land_frac main_frac main_area_km2 wall_m age plate layered density_at precip_mm temp_sea season_range_sea temp_winter temp_summer", count);
+  validate(groups, "lat lon area_km2 height_m territory_km2 land_frac main_frac main_area_km2 wall_m age plate layered density_at precip_mm temp_sea season_range_sea temp_winter temp_summer"+
+    (natural?" nearest_km spacing_km separation geometry catchment_m3_year":""), count);
   validate(fields, "plate_id btype boundary_kernel conv_kernel age factor density storm_no_g q uplift conv eps continentality u v u_bg v_bg v_local obstacle land wake lat_eff band edges dphi lift", axis.rows * axis.width);
   const plates = new Set(fields.plate_id);
   for (let i = 0; i < count; i++) {
+    if(natural) {
+      const r=groups.separation[i], type=r<1?0:r<2?1:r<4?2:3;
+      const volume=groups.area_km2[i]*groups.precip_mm[i]*1000;
+      if(groups.nearest_km[i]<=0 || groups.spacing_km[i]<groups.nearest_km[i] || r<0 ||
+        (type!==groups.geometry[i] && ![1,2,4].some(t=>Math.abs(r-t)<1e-6)) ||
+        Math.abs(groups.catchment_m3_year[i]-volume)>volume*1e-5)
+        throw Error("岛群 #"+i+" 间距、几何分类或毛集水潜力不符");
+    }
     if (Math.abs(groups.lat[i]) > 90 || Math.abs(groups.lon[i]) > 180 || !plates.has(groups.plate[i]) ||
         groups.area_km2[i] <= 0 || groups.age[i] < 0 || groups.age[i] > 1 ||
         Math.abs(groups.precip_mm[i] - groups.precip[i] * head.precip_mm_ref[0]) > 0.001) {
@@ -92,7 +104,7 @@ export function readPlanet(bytes, expectedSeed) {
     if (fields.band[i] < 0 || fields.band[i] > 8 || fields.btype[i] < 0 || fields.btype[i] > 2)
       throw new Error("风带或边界分类异常 @" + i);
   }
-  return {seed, count, cols, grids, head, groups, fields, axis, names, plates: plates.size};
+  return {seed, count, cols, grids, head, groups, fields, axis, names, natural, plates: plates.size};
 }
 
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));

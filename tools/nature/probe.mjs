@@ -1,5 +1,5 @@
 import {nearest,wrap} from "./planet.mjs";
-import {bands,boundaries,formatValue,colors} from "./layers.mjs";
+import {bands,boundaries,geometry,formatValue,colors} from "./layers.mjs";
 
 const num = (v,d=1) => v.toFixed(d);
 const pct = v => num(v*100)+"%";
@@ -72,11 +72,11 @@ export function details(scene) {
     metrics([["岛群总数",planet.count.toLocaleString("zh-CN"),"群"],["浮石板块",planet.plates,"块"],
              ["行星半径",h.radius_km[0].toLocaleString("zh-CN"),"km"],["轴倾角",num(h.tilt_deg[0]),"°"]])+
     `<p class="intro">拖动旋转，滚轮或双指缩放。悬停读数，点击标记查看岛群，点击空白球面锁定格点。</p>
-    <div class="jump"><button id="stormFocus">定位永暴</button><button id="check">查看验收</button></div>`+
+    <div class="jump">${r?'<button id="stormFocus">定位永暴</button>':""}<button id="check">查看验收</button></div>`+
     section("行星与大气",{
       "相对日照":h.insolation_rel[0]+" 倍","自转周期":h.rotation_hr[0]+" h","历法":year+" 日 · "+n+" 季",
       "每季":m+" 月 × "+d+" 日","海面高度":sea+" m","云带高度":base+" 至 "+top+" m","岛底间距下限":gap+" m",
-      "零点气压":p0+" atm","标高":height+" km","氧气占比":pct(oxygen),"定点永暴":position(slat,slon,1),"永暴角半径":r+"°"
+      "零点气压":p0+" atm","标高":height+" km","氧气占比":pct(oxygen),"定点永暴":r?position(slat,slon,1)+" · "+r+"°":"未指定"
     },true)+section("网格与季节统计",{
       "经纬网格":axis.width+" × "+axis.rows,"格距":axis.dx+"° × "+axis.dy+"°","水汽求解格距":h.moisture_res_deg[0]+"°",
       "年降水基准":h.precip_mm_ref[0]+" mm/年",...Object.fromEntries(h.season_shift.map((value,i)=>["第 "+(i+1)+" 季带界位移",num(value,2)+"°"]))
@@ -91,6 +91,11 @@ export function details(scene) {
     ["风速",num(Math.hypot(f.u[i],f.v[i]),2),"m/s"],["来向",wind(f,i)[0]]])+gridInfo(planet,i,true)+season;
   return intro+metrics([["陆地面积",num(g.area_km2[k]),"km²"],["浮高",num(g.height_m[k]),"m"],
     ["岛上年均温",num(g.temp[k]),"°C"],["群心年降水",num(g.precip_mm[k]),"mm/年"]])+
+    (planet.natural ? section("群间几何与毛集水",{
+      "几何分类":geometry[g.geometry[k]],"最近群心距":num(g.nearest_km[k],2)+" km",
+      "六邻平均间距":num(g.spacing_km[k],2)+" km","相对间距":idx(g.separation[k])+" 倍",
+      "毛集水潜力":num(g.catchment_m3_year[k],0)+" m³/年"
+    },true)+'<small class="basis">相对间距按最近邻两群等面积圆半径之和折算。毛集水为陆地年受雨体积，未扣损失，河网尚未生成。</small>':"")+
     section("群心 · 地理",{
       "浮石板块":"#"+g.plate[k],"相对岛龄":idx(g.age[k]),"主岛面积":num(g.main_area_km2[k])+" km²",
       "主岛占比":pct(g.main_frac[k]),"群域估算":num(g.territory_km2[k])+" km²","陆地占比":pct(g.land_frac[k]),
@@ -102,14 +107,14 @@ export function details(scene) {
     },true)+season+gridInfo(planet,i,false);
 }
 
-export function legend(layer) {
+export function legend(layer,planet) {
   const title="<strong>"+layer.title+"</strong>";
   const chip=(name,color)=>`<span class="key"><i style="background:${color}"></i>${name}</span>`;
   if(layer.key==="overview") return title+chip("岛群 · 点径随面积变化","#ffeca9")+
-    '<span class="key"><i class="storm"></i>定点永暴</span>';
+    (planet.head.g_storm[2]?'<span class="key"><i class="storm"></i>定点永暴</span>':"");
   if(layer.key==="plate_id") return title+'<span>同色同编号 · 悬停查编号</span>'+chip("板块边界","#ffe8ac");
   if(layer.labels) {
-    const labels=layer.key==="band"?["赤道风暴","信风","静风","西风","极地"]:boundaries;
+    const labels=layer.key==="band"?["赤道风暴","信风","静风","西风","极地"]:layer.labels;
     return title+labels.map((t,i)=>chip(t,colors[layer.colors][i])).join("");
   }
   const [a,b]=layer.range;
@@ -126,5 +131,5 @@ export function source(scene,job) {
       island_temp:"s04.temp",island_age:"s03.age"})[key];
   return `<h3>${layer.title} · ${layer.group?"群心":grid}</h3><p>${layer.note}</p>
     <small>planet.bin · ${name}</small><small>${group?"群心为原生 s03 / s04 列，":"全球场按最近格读数，"}连续色带按格心插值。无单位指数为相对值。高度以浮层零点为准。</small>
-    <small>版本 ${job.id.slice(0,8)} · 行星数据已校验<br>旧布局对密度等结果仍有影响，成因待核。</small>`;
+    <small>版本 ${job.id.slice(0,8)} · 行星数据已校验<br>${planet.natural?"自然规则 v2 · 群号仅在本版本内有效。":"历史只读 v1 · 旧布局对密度等结果仍有影响。"}</small>`;
 }
