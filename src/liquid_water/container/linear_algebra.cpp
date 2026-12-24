@@ -34,6 +34,28 @@ void SparseMatrix::mul_vec(const double *x, double *y) const {
     }
 }
 
+void SparseMatrix::mul_dense_scaled(double scale, const DenseMatrix &b, DenseMatrix &out) const {
+    const size_t total = static_cast<size_t>(n) * static_cast<size_t>(n);
+    if (out.n != n || out.d.size() != total) {
+        out.reset(n);
+    } else {
+        std::fill(out.d.begin(), out.d.end(), 0.0);
+    }
+    const double * __restrict pb = b.d.data();
+    double * __restrict po = out.d.data();
+    for (int i = 0; i < n; ++i) {
+        double * __restrict out_row = po + static_cast<size_t>(i) * n;
+        const int end = row_ptr[static_cast<size_t>(i + 1)];
+        for (int p = row_ptr[static_cast<size_t>(i)]; p < end; ++p) {
+            const double aik = val[static_cast<size_t>(p)] * scale;
+            const double * __restrict b_row = pb + static_cast<size_t>(col_idx[static_cast<size_t>(p)]) * n;
+            for (int j = 0; j < n; ++j) {
+                out_row[j] += aik * b_row[j];
+            }
+        }
+    }
+}
+
 double SparseMatrix::infinity_norm() const {
     double best = 0.0;
     for (int i = 0; i < n; ++i) {
@@ -55,14 +77,50 @@ void mat_mul_into(const DenseMatrix &a, const DenseMatrix &b, DenseMatrix &out) 
     } else {
         std::fill(out.d.begin(), out.d.end(), 0.0);
     }
+    if (n <= 0) return;
+
+    const double * __restrict pa = a.d.data();
+    const double * __restrict pb = b.d.data();
+    double * __restrict po = out.d.data();
+
+    // 预扫描右矩阵每行非零列区间 [col_lo, col_hi]，树状流域水网可跳过 ~80% 全零尾段且保持 IEEE-754 严格一致
+    int stack_lo[128];
+    int stack_hi[128];
+    std::vector<int> heap_bounds;
+    int *col_lo = stack_lo;
+    int *col_hi = stack_hi;
+    if (n > 128) {
+        heap_bounds.resize(static_cast<size_t>(n) * 2);
+        col_lo = heap_bounds.data();
+        col_hi = heap_bounds.data() + n;
+    }
+    for (int k = 0; k < n; ++k) {
+        const double *row = pb + static_cast<size_t>(k) * n;
+        int lo = 0;
+        while (lo < n && row[lo] == 0.0) ++lo;
+        if (lo == n) {
+            col_lo[k] = 1;
+            col_hi[k] = 0;
+        } else {
+            int hi = n - 1;
+            while (hi > lo && row[hi] == 0.0) --hi;
+            col_lo[k] = lo;
+            col_hi[k] = hi;
+        }
+    }
+
     for (int i = 0; i < n; ++i) {
         const size_t i_off = static_cast<size_t>(i) * n;
+        double * __restrict out_row = po + i_off;
         for (int k = 0; k < n; ++k) {
-            const double aik = a.d[i_off + k];
+            const double aik = pa[i_off + k];
             if (aik == 0.0) continue;
-            const size_t k_off = static_cast<size_t>(k) * n;
-            for (int j = 0; j < n; ++j) {
-                out.d[i_off + j] += aik * b.d[k_off + j];
+            const int lo = col_lo[k];
+            const int hi = col_hi[k];
+            if (lo > hi) continue;
+            const double * __restrict b_row = pb + static_cast<size_t>(k) * n;
+            for (int j = lo; j <= hi; ++j) {
+                out_row[j] += aik * b_row[j];
             }
         }
     }
@@ -76,9 +134,10 @@ DenseMatrix mat_mul(const DenseMatrix &a, const DenseMatrix &b) {
 
 void mat_vec(const DenseMatrix &a, const double *x, double *y) {
     const int n = a.n;
+    const double * __restrict pa = a.d.data();
     for (int i = 0; i < n; ++i) {
         double s = 0.0;
-        const double *row = a.d.data() + static_cast<size_t>(i) * n;
+        const double * __restrict row = pa + static_cast<size_t>(i) * n;
         for (int j = 0; j < n; ++j) s += row[j] * x[j];
         y[i] = s;
     }
@@ -86,9 +145,10 @@ void mat_vec(const DenseMatrix &a, const double *x, double *y) {
 
 void mat_vec_abs(const DenseMatrix &a, const double *x, double *y) {
     const int n = a.n;
+    const double * __restrict pa = a.d.data();
     for (int i = 0; i < n; ++i) {
         double s = 0.0;
-        const double *row = a.d.data() + static_cast<size_t>(i) * n;
+        const double * __restrict row = pa + static_cast<size_t>(i) * n;
         for (int j = 0; j < n; ++j) s += std::abs(row[j]) * std::abs(x[j]);
         y[i] = s;
     }
@@ -119,10 +179,10 @@ double dense_infinity_norm(const DenseMatrix &a) {
 
 } // namespace
 
-std::pair<DenseMatrix, DenseMatrix> exact_exp_EF(const DenseMatrix &a, double h) {
+std::pair<DenseMatrix, DenseMatrix> exact_exp_EF_sparse(const DenseMatrix &a, const SparseMatrix &as, double h) {
     const int n = a.n;
     const size_t total = static_cast<size_t>(n) * static_cast<size_t>(n);
-    const double norm_a = dense_infinity_norm(a);
+    const double norm_a = as.infinity_norm();
 
     int halvings = 0;
     double h0 = h;
@@ -140,21 +200,21 @@ std::pair<DenseMatrix, DenseMatrix> exact_exp_EF(const DenseMatrix &a, double h)
         term(i, i) = 1.0;
     }
 
-    DenseMatrix ah(n);
     DenseMatrix tmp(n);
-    for (size_t i = 0; i < total; ++i) ah.d[i] = a.d[i] * h0;
-
     for (int k = 1; k <= 12; ++k) {
-        mat_mul_into(term, ah, tmp);
+        as.mul_dense_scaled(h0, term, tmp);
         std::swap(term, tmp);
         const double inv_k = 1.0 / static_cast<double>(k);
         const double inv_k1 = 1.0 / static_cast<double>(k + 1);
         double max_t = 0.0;
+        double * __restrict pt = term.d.data();
+        double * __restrict pe = e0.d.data();
+        double * __restrict pf = f0.d.data();
         for (size_t i = 0; i < total; ++i) {
-            term.d[i] *= inv_k;
-            e0.d[i] += term.d[i];
-            f0.d[i] += term.d[i] * h0 * inv_k1;
-            const double av = std::abs(term.d[i]);
+            pt[i] *= inv_k;
+            pe[i] += pt[i];
+            pf[i] += pt[i] * h0 * inv_k1;
+            const double av = std::abs(pt[i]);
             if (av > max_t) max_t = av;
         }
         if (max_t < 1e-18) break;
@@ -162,35 +222,64 @@ std::pair<DenseMatrix, DenseMatrix> exact_exp_EF(const DenseMatrix &a, double h)
 
     for (int s = 0; s < halvings; ++s) {
         mat_mul_into(e0, f0, tmp);
-        for (size_t i = 0; i < total; ++i) f0.d[i] += tmp.d[i];
+        double * __restrict pf = f0.d.data();
+        const double * __restrict ptmp = tmp.d.data();
+        for (size_t i = 0; i < total; ++i) pf[i] += ptmp[i];
         mat_mul_into(e0, e0, tmp);
         std::swap(e0, tmp);
     }
     return {std::move(e0), std::move(f0)};
 }
 
-DyadicExp build_dyadic_exp(const DenseMatrix &a, double target_max_dt, int max_levels) {
+std::pair<DenseMatrix, DenseMatrix> exact_exp_EF(const DenseMatrix &a, double h) {
+    SparseMatrix as;
+    as.from_dense(a);
+    return exact_exp_EF_sparse(a, as, h);
+}
+
+DyadicExp init_dyadic_exp(const DenseMatrix &a, const SparseMatrix &as, double target_max_dt, int max_levels) {
     const double h0 = target_max_dt / static_cast<double>(1 << max_levels);
-    auto [e_cur, f_cur] = exact_exp_EF(a, h0);
-    const size_t total = static_cast<size_t>(a.n) * static_cast<size_t>(a.n);
-    DenseMatrix tmp(a.n);
+    auto [e_cur, f_cur] = exact_exp_EF_sparse(a, as, h0);
 
     DyadicExp res;
     res.n = a.n;
     res.base_dt = h0;
     res.max_level = max_levels;
+    res.built_level = 0;
+    res.e_top = std::move(e_cur);
     res.F.resize(static_cast<size_t>(max_levels) + 1);
-    res.F[0] = f_cur;
+    res.F[0] = std::move(f_cur);
+    return res;
+}
 
-    for (int level = 1; level <= max_levels; ++level) {
-        mat_mul_into(e_cur, f_cur, tmp);
-        for (size_t i = 0; i < total; ++i) f_cur.d[i] += tmp.d[i];
-        res.F[static_cast<size_t>(level)] = f_cur;
-        if (level < max_levels) {
-            mat_mul_into(e_cur, e_cur, tmp);
-            std::swap(e_cur, tmp);
+void extend_dyadic_exp(DyadicExp &de, int target_level) {
+    const int cap = std::min(target_level, de.max_level);
+    if (de.built_level >= cap) return;
+    const size_t total = static_cast<size_t>(de.n) * static_cast<size_t>(de.n);
+    DenseMatrix tmp(de.n);
+    while (de.built_level < cap) {
+        const int next_lv = de.built_level + 1;
+        DenseMatrix f_next = de.F[static_cast<size_t>(de.built_level)];
+        mat_mul_into(de.e_top, f_next, tmp);
+        double * __restrict pf = f_next.d.data();
+        const double * __restrict ptmp = tmp.d.data();
+        for (size_t i = 0; i < total; ++i) pf[i] += ptmp[i];
+        de.F[static_cast<size_t>(next_lv)] = std::move(f_next);
+        if (next_lv < de.max_level) {
+            mat_mul_into(de.e_top, de.e_top, tmp);
+            std::swap(de.e_top, tmp);
+        } else {
+            de.e_top = DenseMatrix{};
         }
+        de.built_level = next_lv;
     }
+}
+
+DyadicExp build_dyadic_exp(const DenseMatrix &a, double target_max_dt, int max_levels) {
+    SparseMatrix as;
+    as.from_dense(a);
+    DyadicExp res = init_dyadic_exp(a, as, target_max_dt, max_levels);
+    extend_dyadic_exp(res, max_levels);
     return res;
 }
 

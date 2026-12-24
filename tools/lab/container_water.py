@@ -2,6 +2,7 @@
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -12,6 +13,8 @@ ROOT = HERE.parents[1]
 STATE_EXT = ".zzcw"
 MAX_IDLE_WORKERS = 8
 TEN_YEARS_S = 10.0 * 365.0 * 86400.0
+REAL_ISLAND_YEAR_DAYS = 336
+SOURCES_MANIFEST = json.loads((HERE / "sources.json").read_text(encoding="utf8"))
 
 FILES = {
     "/": ("container.html", "text/html"),
@@ -55,6 +58,15 @@ SOURCES = {
         "doors": 8,
         "horizon_s": TEN_YEARS_S,
         "summary": "上岛(510~568m) 与下岛(8~28m) 锁定同一因果组，上岛主边界突发失稳经 500m 瀑布级联唤醒下岛低洼干盆地",
+    },
+    "island-6068-1": {
+        "kind": "real_island",
+        "island_key": "6068-1",
+        "title": "6068 群 · 1 号岛（实岛只读）",
+        "containers": 181,
+        "doors": 201,
+        "horizon_s": 10.0 * REAL_ISLAND_YEAR_DAYS * 86400.0,
+        "summary": "ZIB1 v5 + ZHY1 水历只读接入 · 19 独立流域、30 天然湖盆、分段连续河网、岩溶暗河旁路与 18 处冲积漫滩",
     },
 }
 
@@ -140,13 +152,67 @@ def make_import_spec(folder, seq, ev):
     return (folder / f"{seq}.zzcw", ev["sha256"], ev.get("env_sha256"))
 
 
+def resolve_island_dir(island_key="6068-1"):
+    if island_key not in SOURCES_MANIFEST:
+        raise ValueError(f"未在 sources.json 登记实岛样本: {island_key}")
+    manifest = SOURCES_MANIFEST[island_key]
+    rel_group = manifest["group"]
+    island_num = manifest["island"]
+    req_files = (
+        "watershed/config.tsv",
+        "watershed/weather.bin",
+        f"watershed/island-{island_num}.zib",
+        f"watershed/island-{island_num}.hydro",
+    )
+    expected_shas = manifest.get("sha256", {})
+
+    def check_dir(base_dir):
+        file_shas = {}
+        for rel in req_files:
+            fp = base_dir / rel
+            if not fp.is_file():
+                raise ValueError(f"实岛只读文件缺失: {fp}")
+            actual = digest(fp)
+            exp = expected_shas.get(rel)
+            if exp and actual != exp:
+                raise ValueError(f"实岛只读文件 {rel} 指纹不符")
+            file_shas[rel] = actual
+        return base_dir.resolve(), file_shas
+
+    env_val = os.environ.get("ZHOUZHU_ISLAND_6068_DIR", "").strip() if island_key == "6068-1" else ""
+    if env_val:
+        cand = Path(env_val)
+        if not cand.is_dir():
+            raise ValueError(f"ZHOUZHU_ISLAND_6068_DIR 目录不存在: {cand}")
+        return check_dir(cand)
+
+    candidates = [
+        ROOT / rel_group,
+        ROOT.parent / "Zhouzhu" / rel_group,
+    ]
+    last_err = None
+    for cand in candidates:
+        if cand.is_dir():
+            try:
+                return check_dir(cand)
+            except ValueError as exc:
+                last_err = exc
+    if last_err is not None:
+        raise last_err
+    raise ValueError(f"未找到只读实岛包 {island_key} 目录（期望位于 {rel_group}）")
+
+
 def identity(key):
     if key not in SOURCES:
         raise ValueError("未知预设工况")
     exe = resolve_exe()
     if not exe.is_file():
         raise ValueError("请先构建 zhouzhu_container_water_lab_worker")
-    return dict(source=SOURCES[key], worker_sha256=digest(exe))
+    res = dict(source=SOURCES[key], worker_sha256=digest(exe))
+    if SOURCES[key].get("kind") == "real_island":
+        _, file_shas = resolve_island_dir(SOURCES[key]["island_key"])
+        res["island_sha256"] = file_shas
+    return res
 
 
 def run_step(requested):
@@ -262,8 +328,12 @@ class Worker:
         exe = resolve_exe()
         if not exe.is_file():
             raise ValueError("请先构建 zhouzhu_container_water_lab_worker")
+        cmd = [str(exe), "--preset", key]
+        if SOURCES[key].get("kind") == "real_island":
+            island_dir, _ = resolve_island_dir(SOURCES[key]["island_key"])
+            cmd.extend(["--island-dir", str(island_dir)])
         self.proc = subprocess.Popen(
-            [str(exe), "--preset", key],
+            cmd,
             cwd=self.folder,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,

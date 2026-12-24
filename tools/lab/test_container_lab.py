@@ -102,11 +102,18 @@ def main():
                 csp = hdrs.get("Content-Security-Policy", "")
                 assert "default-src 'self'" in csp
                 text = raw.decode("utf8")
+                assert_pure_hydrology_text(text, f"static asset {route}")
                 if route == "/":
                     assert 'style="' not in text and "<style" not in text
             schema = cli(port, "schema")
             assert schema["module"] == "纯容器液态水"
-            assert set(schema["sources"]) == {"basin-net-stub", "basin-net-rigid", "pump-loop", "stacked-islands"}
+            assert set(schema["sources"]) == {
+                "basin-net-stub",
+                "basin-net-rigid",
+                "pump-loop",
+                "stacked-islands",
+                "island-6068-1",
+            }
             assert_pure_hydrology_text(json.dumps(schema, ensure_ascii=False), "SCHEMA")
             print("[1] Static assets, CSP & pure-hydrology schema verified.", flush=True)
 
@@ -258,6 +265,76 @@ def main():
             assert replayed["status"] == "completed"
             assert replayed["events"][-1]["a"] == end3["events"][-1]["a"]
             print("[5] Service restart readonly reopen, snapshot scene, fork & replay verified.", flush=True)
+
+            # 6. 实岛 6068 群 · 1 号岛（ZIB1 v5 + ZHY1 + ZWW2 只读）全链路端到端核验
+            isl = cli(port, "new", "island-6068-1", "edit")
+            isl_id = isl["id"]
+            assert "island_sha256" in isl["identity"] and len(isl["identity"]["island_sha256"]) == 4
+            isl_sc0 = cli(port, "scene", isl_id)
+            assert_pure_hydrology_text(json.dumps(isl_sc0, ensure_ascii=False), "island-6068-1 scene")
+            assert_scene_knots(isl_sc0, "island-6068-1 scene")
+
+            preset_meta = isl_sc0["preset"]
+            assert preset_meta["is_real_island"] is True
+            assert preset_meta["calendar_year_days"] == 336
+            assert preset_meta["opening_day"] == 85
+            assert abs(preset_meta["opening_seconds"] - 27000.0) < 1e-6
+            assert preset_meta["rim_direct_area_km2"] > 100.0
+            assert len(preset_meta["weather_note"]) > 10
+            assert isl_sc0["component_count"] == 19
+            assert len(isl_sc0["basins"]) == 19
+            assert isl_sc0["basins"][0]["name"] == "1号主干流域"
+
+            lakes = [c for c in isl_sc0["containers"] if c.get("kind") == "lake"]
+            reaches = [c for c in isl_sc0["containers"] if c.get("kind") == "reach"]
+            fps = [c for c in isl_sc0["containers"] if c.get("kind") == "floodplain"]
+            assert len(lakes) == 30 and len(reaches) > 76 and len(fps) >= 10
+            assert all("x_m" in c and "z_m" in c for c in isl_sc0["containers"])
+            assert all(c["dormant"] is True and c["volume_m3"] == 0.0 for c in fps)
+
+            # 拉低主干漫滩岸坎 -> 推进 30 天春汛唤醒休眠漫滩 -> 存档与恢复 -> 双轨对账 -> 推进完 10 实岛历年
+            fp_door_idx = preset_meta["default_floodplain_door"]
+            fp_cont_idx = preset_meta["default_floodplain_container"]
+            assert fp_door_idx >= 0 and fp_cont_idx >= 0
+            orig_fp_sill = isl_sc0["doors"][fp_door_idx]["default_sill_m"]
+            lowered_fp_sill = max(isl_sc0["doors"][fp_door_idx]["min_sill_m"], orig_fp_sill - 1.2)
+            cli(port, "do", isl_id, "set_door_sill", json.dumps({"door_idx": fp_door_idx, "sill_m": lowered_fp_sill}))
+            cli(port, "do", isl_id, "advance", str(30 * 86400))
+
+            isl_sc30 = cli(port, "scene", isl_id)
+            assert_pure_hydrology_text(json.dumps(isl_sc30, ensure_ascii=False), "island-6068-1 30d scene")
+            assert len(isl_sc30["trace"]) <= 48
+            assert isl_sc30["containers"][fp_cont_idx]["volume_m3"] > 1000.0
+            assert any(ev["kind"] == "threshold_up" and ev["target_idx"] == fp_cont_idx for ev in isl_sc30["events"])
+
+            # 恢复天然岸坎、存档 ZZCW、推进再回退验证存读事务一致
+            cli(port, "do", isl_id, "set_door_sill", json.dumps({"door_idx": fp_door_idx, "sill_m": orig_fp_sill}))
+            isl_snap = cli(port, "do", isl_id, "save")
+            isl_snap_seq = len(isl_snap["events"])
+            cli(port, "do", isl_id, "advance", str(5 * 86400))
+            isl_restored = cli(port, "do", isl_id, "restore", str(isl_snap_seq))
+            assert abs(isl_restored["elapsed_s"] - 30 * 86400) < 1e-6
+
+            # 包含人工拉低与恢复岸坎动作的实岛双轨对账
+            isl_cmp = cli(port, "do", isl_id, "compare_tracks", '{"horizon":"auto"}')
+            assert isl_cmp["status"] == "completed" and isl_cmp["consistent"] is True
+            isl_cmp_sc = cli(port, "scene", isl_id)
+            assert isl_cmp_sc["compare"]["consistent"] is True
+            assert isl_cmp_sc["compare"]["event_seq_match"] is True
+
+            # 折叠快进跑完剩余 10 实岛历年（共 3360 天），核验漫滩排干归零与全域质量守恒
+            rem_10y_s = (10 * 336 - 30) * 86400
+            isl_10y = cli(port, "do", isl_id, "advance", str(rem_10y_s))
+            assert isl_10y["status"] == "completed"
+            assert abs(isl_10y["elapsed_s"] - 10 * 336 * 86400) < 1e-6
+            isl_sc10y = cli(port, "scene", isl_id)
+            assert abs(isl_sc10y["ledger"]["mass_residual_m3"]) < 1.0
+            assert isl_sc10y["containers"][fp_cont_idx]["volume_m3"] == 0.0
+            print(
+                f"[6] Real island 6068-1 E2E verified (speedup={isl_cmp_sc['compare']['speedup']:.1f}x, "
+                f"10y_mass_res={isl_sc10y['ledger']['mass_residual_m3']:.2e} m3).",
+                flush=True,
+            )
 
         print(f"ALL CONTAINER LAB TESTS PASSED in {time.perf_counter() - t0:.2f}s!", flush=True)
     finally:

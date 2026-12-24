@@ -26,7 +26,7 @@
   // -------------------------------------------------------------------------
   function chooseNiceStep(span, targetTicks) {
     const raw = Math.max(1, span) / Math.max(2, targetTicks);
-    const steps = [1, 2, 5, 10, 15, 20, 25, 50, 100, 200, 500];
+    const steps = [1, 2, 5, 10, 15, 20, 25, 50, 100, 200, 250, 500];
     for (const s of steps) {
       if (s >= raw * 0.82) return s;
     }
@@ -181,13 +181,29 @@
   // -------------------------------------------------------------------------
   // 2. 基于 knots 真实折线表解析每个容器截面收放曲线与归一化尺寸
   // -------------------------------------------------------------------------
-  function buildVesselProfiles(containers, doors) {
+  function buildVesselProfiles(containers, doors, visibleMask) {
+    const isVis = (i) => !visibleMask || Boolean(visibleMask[i]);
+    let visibleCount = 0;
+    let hasWorldCoords = false;
+    for (let i = 0; i < containers.length; i++) {
+      if (isVis(i)) {
+        visibleCount++;
+        if (Number.isFinite(containers[i].x_m) && Number.isFinite(containers[i].z_m)) {
+          hasWorldCoords = true;
+        }
+      }
+    }
+    const largeGeoMode = hasWorldCoords && (visibleCount > 24 || containers.length > 24);
+    const densityScale = largeGeoMode
+      ? clamp(Math.sqrt(16.0 / Math.max(6, visibleCount)), 0.24, 0.86)
+      : 1.0;
+
     const doorDeg = new Array(containers.length).fill(0);
     const adjList = containers.map(() => []);
     for (const d of doors) {
-      if (d.a >= 0 && d.a < containers.length) {
+      if (d.a >= 0 && d.a < containers.length && isVis(d.a)) {
         doorDeg[d.a]++;
-        if (d.b >= 0 && d.b < containers.length) {
+        if (d.b >= 0 && d.b < containers.length && isVis(d.b)) {
           doorDeg[d.b]++;
           adjList[d.a].push(d.b);
           adjList[d.b].push(d.a);
@@ -275,7 +291,7 @@
     });
 
     const refSqrts = rawProfiles
-      .filter((_, i) => !containers[i].is_movable && doorDeg[i] > 0)
+      .filter((_, i) => isVis(i) && !containers[i].is_movable && doorDeg[i] > 0)
       .map((p) => p.sqrtMax)
       .sort((a, b) => a - b);
     const medianSqrt = refSqrts.length > 0
@@ -293,8 +309,24 @@
         }
       }
       const isNarrowChannel = !c.is_movable && doorDeg[i] >= 1 && p.maxArea < maxNeighborArea * 0.30;
-      const tw = isNarrowChannel ? norm * 1.16 : (c.is_movable ? Math.min(1.22, norm) : norm * 1.08);
-      const td = isNarrowChannel ? norm * 0.78 : (c.is_movable ? Math.min(1.22, norm) : norm * 0.90);
+      let tw = isNarrowChannel ? norm * 1.16 : (c.is_movable ? Math.min(1.22, norm) : norm * 1.08);
+      let td = isNarrowChannel ? norm * 0.78 : (c.is_movable ? Math.min(1.22, norm) : norm * 0.90);
+
+      if (largeGeoMode) {
+        if (c.kind === "lake") {
+          tw = norm * densityScale * 1.32;
+          td = norm * densityScale * 1.24;
+        } else if (c.kind === "floodplain") {
+          tw = norm * densityScale * 0.94;
+          td = norm * densityScale * 0.72;
+        } else {
+          const stemScale = c.is_main_stem ? 0.76 : 0.58;
+          tw = norm * densityScale * stemScale;
+          td = norm * densityScale * stemScale * 0.78;
+        }
+        tw = Math.max(0.24, tw);
+        td = Math.max(0.22, td);
+      }
 
       return {
         maxArea: p.maxArea,
@@ -302,7 +334,7 @@
         td,
         bw: tw * p.knotRatios[0].ratio,
         bd: td * p.knotRatios[0].ratio,
-        isNarrowChannel,
+        isNarrowChannel: largeGeoMode ? c.kind === "reach" : isNarrowChannel,
         knotRatios: p.knotRatios,
         visRings: p.visRings,
         ratioAtHead: p.ratioAtHead
@@ -313,12 +345,13 @@
   // -------------------------------------------------------------------------
   // 3. 纯拓扑 + 高程分层通用自动 (x, z) 平面布局算法（预留真实世界 x_m, z_m 直通入口）
   // -------------------------------------------------------------------------
-  function computeAutoLayout(scene, profiles) {
+  function computeAutoLayout(scene, profiles, visibleMask) {
     const containers = scene.containers || [];
     const doors = scene.doors || [];
     const pumps = scene.pumps || [];
     const N = containers.length;
     const coords = new Array(N);
+    const isVis = (i) => !visibleMask || Boolean(visibleMask[i]);
 
     if (N === 0) {
       return { coords: [], bounds: { minX: -8, maxX: 8, minZ: -6, maxZ: 6 }, subsurface: [] };
@@ -348,11 +381,10 @@
       doorDeg[i] === 0 && pumpDeg[i] === 0 && !c.is_movable && seepParents[i].length > 0
     );
 
-    // 入口 A：若未来实岛/自定义场景自带真实世界平面坐标 (x_m, z_m)，直接等比缩放采用
-    const withWorldXZ = containers.filter((c, i) =>
-      !isSubsurface[i] && Number.isFinite(c.x_m) && Number.isFinite(c.z_m)
-    );
-    if (withWorldXZ.length > 0 && withWorldXZ.length >= containers.filter((_, i) => !isSubsurface[i]).length) {
+    // 入口 A：实岛/自定义场景自带真实世界平面坐标 (x_m, z_m)，按当前可见流域等比居中映射
+    const visSurface = containers.filter((_, i) => isVis(i) && !isSubsurface[i]);
+    const withWorldXZ = visSurface.filter((c) => Number.isFinite(c.x_m) && Number.isFinite(c.z_m));
+    if (withWorldXZ.length > 0 && withWorldXZ.length >= visSurface.length) {
       let minXm = Infinity, maxXm = -Infinity, minZm = Infinity, maxZm = -Infinity;
       for (const c of withWorldXZ) {
         if (c.x_m < minXm) minXm = c.x_m;
@@ -362,18 +394,20 @@
       }
       const cxm = (minXm + maxXm) * 0.5;
       const czm = (minZm + maxZm) * 0.5;
-      const spanM = Math.max(1.0, maxXm - minXm, (maxZm - minZm) * 1.45);
-      const scaleM = 18.0 / spanM;
+      const spanM = Math.max(200.0, maxXm - minXm, (maxZm - minZm) * 1.35);
+      const scaleM = 19.5 / spanM;
       for (let i = 0; i < N; i++) {
-        if (!isSubsurface[i]) {
+        if (!isSubsurface[i] && Number.isFinite(containers[i].x_m) && Number.isFinite(containers[i].z_m)) {
           coords[i] = {
             x: (containers[i].x_m - cxm) * scaleM,
             z: (containers[i].z_m - czm) * scaleM
           };
+        } else if (!isSubsurface[i]) {
+          coords[i] = { x: 0, z: 0 };
         }
       }
       placeSubsurfaceBeneathParents(containers, profiles, isSubsurface, seepParents, coords);
-      return finalizeLayoutBounds(coords, profiles, isSubsurface, seepParents);
+      return finalizeLayoutBounds(coords, profiles, isSubsurface, seepParents, visibleMask);
     }
 
     // 入口 B：纯拓扑与标高通用自动布局
@@ -762,9 +796,11 @@
     }
   }
 
-  function finalizeLayoutBounds(coords, profiles, isSubsurface, seepParents) {
+  function finalizeLayoutBounds(coords, profiles, isSubsurface, seepParents, visibleMask) {
+    const isVis = (i) => !visibleMask || Boolean(visibleMask[i]);
     let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (let i = 0; i < coords.length; i++) {
+      if (!isVis(i)) continue;
       const p = coords[i];
       if (!p) continue;
       const hw = profiles[i].tw * 0.5;
@@ -774,18 +810,23 @@
       if (p.z - hd < minZ) minZ = p.z - hd;
       if (p.z + hd > maxZ) maxZ = p.z + hd;
     }
+    if (!Number.isFinite(minX)) {
+      minX = -8; maxX = 8; minZ = -6; maxZ = 6;
+    }
 
     // 居中归一化到舒适沙盘视野范围
     const cx = (minX + maxX) * 0.5;
     const cz = (minZ + maxZ) * 0.5;
     const spanX = Math.max(8.0, maxX - minX);
     const spanZ = Math.max(6.0, maxZ - minZ);
-    const fit = Math.min(1.0, 21.5 / spanX, 13.5 / spanZ);
+    const fit = Math.min(1.0, 21.5 / spanX, 14.5 / spanZ);
 
     minX = Infinity; maxX = -Infinity; minZ = Infinity; maxZ = -Infinity;
     for (let i = 0; i < coords.length; i++) {
+      if (!coords[i]) coords[i] = { x: 0, z: 0 };
       coords[i].x = (coords[i].x - cx) * fit;
       coords[i].z = (coords[i].z - cz) * fit;
+      if (!isVis(i)) continue;
       const hw = profiles[i].tw * 0.5;
       const hd = profiles[i].td * 0.5;
       minX = Math.min(minX, coords[i].x - hw);
@@ -820,6 +861,7 @@
       this.hover = null;
       this.showLabels = true;
       this.activeCamId = "overview";
+      this.basinFilter = null;
 
       this.cam = { yaw: -0.58, pitch: 0.42, zoom: 1.0, tx: 0, ty: 4.2, tz: 0, panX: 0, panY: 0 };
       this.camGoal = Object.assign({}, this.cam);
@@ -843,28 +885,70 @@
       if (vis) this.render();
     }
 
+    setBasinFilter(basinId, instant) {
+      const next = (basinId === null || basinId === undefined || basinId === "" || basinId === "all")
+        ? null
+        : Number(basinId);
+      const norm = (next !== null && Number.isInteger(next) && next >= 0) ? next : null;
+      if (this.basinFilter === norm) return;
+      this.basinFilter = norm;
+      this._cachedKey = "";
+      this._ensureModel(this.scene);
+      const keepMode = (this.activeCamId === "side" || this.activeCamId === "top") ? this.activeCamId : "overview";
+      this.applyCameraPreset(keepMode, Boolean(instant));
+      this.render();
+    }
+
     _ensureModel(scene) {
       if (!scene) {
         this._cachedKey = "";
         this._cachedModel = null;
         return null;
       }
-      const key = `${scene.preset ? scene.preset.id : ""}:${scene.schema_hash || scene.containers.length}`;
+      const allC = scene.containers || [];
+      const allD = scene.doors || [];
+      const hasMultiBasins = Array.isArray(scene.basins) && scene.basins.length > 1;
+      let effBasin = (hasMultiBasins && this.basinFilter !== null) ? this.basinFilter : null;
+      if (effBasin !== null && !allC.some((c) => c.basin_id === effBasin)) {
+        effBasin = null;
+        this.basinFilter = null;
+      }
+
+      const key = `${scene.preset ? scene.preset.id : ""}:${scene.schema_hash || allC.length}:b=${effBasin === null ? "all" : effBasin}`;
       if (this._cachedKey !== key || !this._cachedModel) {
-        const elev = buildElevationMapper(scene.containers || [], scene.doors || []);
-        const profiles = buildVesselProfiles(scene.containers || [], scene.doors || []);
-        const layout = computeAutoLayout(scene, profiles);
+        const visibleContainerMask = allC.map((c) => effBasin === null || c.basin_id === effBasin);
+        const visibleDoorMask = allD.map((d) =>
+          d.a >= 0 && d.a < allC.length && visibleContainerMask[d.a] &&
+          (d.b < 0 || (d.b < allC.length && visibleContainerMask[d.b]))
+        );
+        const visContainers = allC.filter((_, i) => visibleContainerMask[i]);
+        const visDoors = allD.filter((_, e) => visibleDoorMask[e]);
+        const elev = buildElevationMapper(visContainers, visDoors);
+        const profiles = buildVesselProfiles(allC, allD, visibleContainerMask);
+        const layout = computeAutoLayout(scene, profiles, visibleContainerMask);
         this._cachedKey = key;
-        this._cachedModel = { elev, profiles, layout };
+        this._cachedModel = {
+          elev,
+          profiles,
+          layout,
+          visibleContainerMask,
+          visibleDoorMask,
+          visibleCount: visContainers.length
+        };
       }
       return this._cachedModel;
     }
 
     setScene(scene) {
       const prevPreset = this.scene && this.scene.preset ? this.scene.preset.id : null;
+      const curPreset = scene && scene.preset ? scene.preset.id : null;
+      if (curPreset && curPreset !== prevPreset) {
+        if (!(scene && Array.isArray(scene.basins) && scene.basins.length > 1)) {
+          this.basinFilter = null;
+        }
+      }
       this.scene = scene;
       this._ensureModel(scene);
-      const curPreset = scene && scene.preset ? scene.preset.id : null;
       if (curPreset && curPreset !== prevPreset) {
         this.applyCameraPreset("overview", true);
       }
@@ -965,6 +1049,21 @@
             yaw: -0.34,
             pitch: 0.30,
             zoom: 1.38,
+            tx: pt.x,
+            ty: pt.y,
+            tz: pt.z
+          });
+        }
+        const fpDoorIdx = this.scene.preset ? this.scene.preset.default_floodplain_door : -1;
+        if (fpDoorIdx >= 0 && this.scene.doors[fpDoorIdx] &&
+            (!model.visibleDoorMask || model.visibleDoorMask[fpDoorIdx])) {
+          const pt = this._doorAnchor3D(model, fpDoorIdx);
+          presets.push({
+            id: "floodplain",
+            label: "主河漫滩口",
+            yaw: -0.46,
+            pitch: 0.44,
+            zoom: 1.95,
             tx: pt.x,
             ty: pt.y,
             tz: pt.z
@@ -1289,6 +1388,7 @@
 
       // 3A. 容器玻璃槽体与内部液柱
       for (let i = 0; i < this.scene.containers.length; i++) {
+        if (model.visibleContainerMask && !model.visibleContainerMask[i]) continue;
         this._emitVessel3D(i, model, vesselBoundsY[i], proj, camSpaceDist, isFrontFace, drawItems);
       }
 
@@ -1629,7 +1729,7 @@
       const target = { type: "container", idx };
       const sel = this._isSelected(target);
       const hov = this._isHovered(target);
-      const alarm = Boolean(c.threshold_active);
+      const alarm = Boolean(c.threshold_active) && c.kind !== "lake";
       const dormant = Boolean(c.dormant);
       const hasLid = c.evap_factor <= 1e-6 && !model.layout.isSubsurface[idx];
 
@@ -1872,15 +1972,18 @@
       const coords = model.layout.coords;
 
       for (let i = 0; i < containers.length; i++) {
+        if (model.visibleContainerMask && !model.visibleContainerMask[i]) continue;
         const c = containers[i];
         if (c.seep_target < 0 || c.seep_target >= containers.length || c.seep_rate_ms <= 0) continue;
+        if (model.visibleContainerMask && !model.visibleContainerMask[c.seep_target]) continue;
         const dst = c.seep_target;
         const pSrc = coords[i], pDst = coords[dst];
         const vySrc = vesselBoundsY[i], vyDst = vesselBoundsY[dst];
         if (!pSrc || !pDst || !vySrc || !vyDst) continue;
 
         const active = c.volume_m3 > 1e-4;
-        const col = c.threshold_active
+        const isAlarmSrc = Boolean(c.threshold_active) && c.kind !== "lake";
+        const col = isAlarmSrc
           ? (active ? "rgba(217, 72, 59, 0.62)" : "rgba(217, 72, 59, 0.28)")
           : (active ? "rgba(12, 133, 153, 0.58)" : "rgba(120, 148, 162, 0.30)");
 
@@ -1914,6 +2017,7 @@
       // 统计并联接触门以便横向错开排布，确保每道并联边界堰板和流带清晰独立
       const pairGroups = new Map();
       for (const d of doors) {
+        if (model.visibleDoorMask && !model.visibleDoorMask[d.idx]) continue;
         const key = d.b >= 0 ? `${Math.min(d.a, d.b)}:${Math.max(d.a, d.b)}` : `exit:${d.a}:${d.idx}`;
         if (!pairGroups.has(key)) pairGroups.set(key, []);
         pairGroups.get(key).push(d);
@@ -1939,7 +2043,9 @@
         });
       }
 
+      const denseMode = (model.visibleCount || containers.length) > 36;
       for (const d of doors) {
+        if (model.visibleDoorMask && !model.visibleDoorMask[d.idx]) continue;
         const cA = containers[d.a];
         const pA = coords[d.a];
         const vyA = vesselBoundsY[d.a];
@@ -2090,16 +2196,20 @@
           [wx + px * plateHalfW, ySill, wz + pz * plateHalfW],
           [wx - px * plateHalfW, ySill, wz - pz * plateHalfW]
         ];
-        drawItems.push({
-          type: "poly",
-          p: sillPts.map((pt) => proj(pt[0], pt[1], pt[2])),
-          fill: plateFill,
-          stroke: plateStroke,
-          lw: (sel || broken) ? 1.85 : 1.15,
-          dash: closed ? [3, 2] : null,
-          sortKey: skPlate,
-          pickTarget: target
-        });
+        const showWeirPlate = !denseMode || sel || hov || broken || d.has_stub ||
+          d.kind === "lake_out" || d.kind === "floodplain_bank";
+        if (showWeirPlate) {
+          drawItems.push({
+            type: "poly",
+            p: sillPts.map((pt) => proj(pt[0], pt[1], pt[2])),
+            fill: plateFill,
+            stroke: plateStroke,
+            lw: (sel || broken) ? 1.85 : 1.15,
+            dash: closed ? [3, 2] : null,
+            sortKey: skPlate,
+            pickTarget: target
+          });
+        }
 
         // 悬空流带起止三维锚点（支持双向通道负流量自动反转方向）
         const q = d.flow_m3s;
@@ -2280,6 +2390,8 @@
       let col = "#0c92ab";
       if (rb.sel) col = "#d98218";
       else if (rb.broken) col = "#d9483b";
+      else if (rb.door.kind === "karst_bypass") col = "#3b5bdb";
+      else if (rb.door.kind === "floodplain_bank") col = active ? "#d9483b" : "rgba(138, 162, 176, 0.36)";
       else if (rb.backflow) col = "#086e87";
       else if (!active) col = "rgba(138, 162, 176, 0.52)";
 
@@ -2460,11 +2572,15 @@
       const doors = this.scene.doors;
       const coords = model.layout.coords;
       const isSub = model.layout.isSubsurface;
+      const visC = model.visibleContainerMask;
+      const visD = model.visibleDoorMask;
+      const largeMode = (model.visibleCount || containers.length) > 24;
       const addedKeys = new Set(tags.map((t) => t.target ? `${t.target.type}:${t.target.idx}` : ""));
 
       // 1. 关键接触边界标注：带测试桩边界、跨高程带瀑布门、最主要的离岛跌落出口、以及当前选中/悬停门
       let primaryExitDoor = null;
       for (const d of doors) {
+        if (visD && !visD[d.idx]) continue;
         if (d.b < 0) {
           if (!primaryExitDoor ||
               d.waterfall_inflight_m3 > primaryExitDoor.waterfall_inflight_m3 + 0.1 ||
@@ -2478,15 +2594,18 @@
       }
 
       for (const d of doors) {
+        if (visD && !visD[d.idx]) continue;
         const target = { type: "door", idx: d.idx };
         const tKey = `door:${d.idx}`;
         if (addedKeys.has(tKey)) continue;
 
         const isSelOrHov = this._isSelected(target) || this._isHovered(target);
-        const isCrossBand = d.b >= 0 && Math.abs(containers[d.a].bed_m - containers[d.b].bed_m) > 85.0;
+        const isCrossBand = !largeMode && d.b >= 0 && Math.abs(containers[d.a].bed_m - containers[d.b].bed_m) > 85.0;
         const isPrimaryExit = primaryExitDoor && primaryExitDoor.idx === d.idx;
+        const isActiveFpDoor = largeMode && d.kind === "floodplain_bank" &&
+          (Math.abs(d.flow_m3s) > 0.05 || Math.abs(d.sill_m - d.default_sill_m) > 0.05);
 
-        if (!d.has_stub && !isCrossBand && !isPrimaryExit && !isSelOrHov) continue;
+        if (!d.has_stub && !isCrossBand && !isPrimaryExit && !isActiveFpDoor && !isSelOrHov) continue;
 
         if (d.b < 0) {
           const pA = coords[d.a];
@@ -2542,11 +2661,28 @@
       // 2. 容器显著性评分自动挑选（无需写死下标，大库盆/越线/分区降雨/移动容器/当前选中自动上榜）
       const candidates = [];
       for (let i = 0; i < containers.length; i++) {
+        if (visC && !visC[i]) continue;
         const c = containers[i];
         const target = { type: "container", idx: i };
         const isSelOrHov = this._isSelected(target) || this._isHovered(target);
 
         if (isSub[i] && !isSelOrHov) continue;
+
+        if (largeMode) {
+          // 大规模实岛去噪：仅在选中/悬停、越线唤醒漫滩、主要湖盆与干流节点挑选，杜绝百条文字重叠成汤
+          const wokenFp = c.kind === "floodplain" && (c.threshold_active || c.volume_m3 > 1.0);
+          if (!isSelOrHov && !wokenFp && c.kind !== "lake" && !c.is_main_stem) continue;
+          if (!isSelOrHov && c.kind === "reach" && (model.visibleCount || 0) > 45) continue;
+
+          let score = Math.log10(10 + model.profiles[i].maxArea) * 18;
+          if (isSelOrHov) score += 800;
+          if (wokenFp) score += 420;
+          else if (c.threshold_active && c.kind === "floodplain") score += 350;
+          if (c.kind === "lake") score += 90;
+          if (c.is_main_stem) score += 25;
+          candidates.push({ idx: i, score, isSelOrHov });
+          continue;
+        }
 
         // 跳过夹在主湖盆之间的细小串联阶梯短槽（除非被用户选中或悬停）
         const inDoors = doors.filter((d) => d.b === i);
@@ -2567,7 +2703,7 @@
       }
 
       candidates.sort((a, b) => b.score - a.score);
-      const maxContainerTags = Math.min(8, candidates.length);
+      const maxContainerTags = Math.min(largeMode ? 7 : 8, candidates.length);
 
       for (let k = 0; k < candidates.length; k++) {
         const cand = candidates[k];
@@ -2583,10 +2719,10 @@
 
         let title = c.name;
         if (c.threshold_active) {
-          title = `★ ${c.name}（越线）`;
-        } else if (backflowDoor && c.rain_zone > 0) {
+          title = c.kind === "lake" ? `${c.name}（溢流）` : `★ ${c.name}（越线）`;
+        } else if (!largeMode && backflowDoor && c.rain_zone > 0) {
           title = `${c.name}（倒流中 ⇄）`;
-        } else if (c.rain_zone > 0) {
+        } else if (!largeMode && c.rain_zone > 0) {
           title = `${c.name}（分区降雨）`;
         } else if (c.dormant && !c.is_movable) {
           title = `${c.name}（休眠）`;
@@ -2609,7 +2745,7 @@
           target,
           title,
           sub,
-          theme: this._tagTheme(target, c.threshold_active, c.dormant),
+          theme: this._tagTheme(target, Boolean(c.threshold_active) && c.kind !== "lake", c.dormant),
           priority: cand.score
         });
       }
@@ -2640,8 +2776,9 @@
 
       const minX = Math.max(20, (rulerInfo ? rulerInfo.maxX : 0) + 14);
       const maxX = W - 18;
-      const minY = 96;
-      const maxY = H - 158;
+      const largeLabels = Boolean(this.scene && this.scene.containers && this.scene.containers.length > 24);
+      const minY = largeLabels ? 128 : 96;
+      const maxY = largeLabels ? H - 178 : H - 158;
 
       const boxes = projected.map((p) => {
         let vx = p.ax - cx;
@@ -2678,21 +2815,21 @@
       });
 
       // 多轮迭代排斥：既避开相邻标签框，也避开其它对象的锚点圆点
-      for (let iter = 0; iter < 42; iter++) {
+      for (let iter = 0; iter < 84; iter++) {
         for (let i = 0; i < boxes.length; i++) {
           for (let j = i + 1; j < boxes.length; j++) {
             const a = boxes[i], b = boxes[j];
             const overlapX = (a.bw + b.bw) * 0.5 + 10 - Math.abs(a.x - b.x);
-            const overlapY = (a.bh + b.bh) * 0.5 + 8 - Math.abs(a.y - b.y);
+            const overlapY = (a.bh + b.bh) * 0.5 + 10 - Math.abs(a.y - b.y);
             if (overlapX > 0 && overlapY > 0) {
               if (overlapX < overlapY * 1.25) {
                 const dir = a.x === b.x ? (i % 2 === 0 ? -1 : 1) : (a.x < b.x ? -1 : 1);
-                const push = overlapX * 0.52 * dir;
+                const push = overlapX * 0.54 * dir;
                 a.x += push;
                 b.x -= push;
               } else {
                 const dir = a.y === b.y ? (i % 2 === 0 ? -1 : 1) : (a.y < b.y ? -1 : 1);
-                const push = overlapY * 0.52 * dir;
+                const push = overlapY * 0.54 * dir;
                 a.y += push;
                 b.y -= push;
               }
@@ -2723,6 +2860,31 @@
           bi.x = clamp(bi.x, minX + bi.bw * 0.5, Math.max(minX + bi.bw * 0.5, maxX - bi.bw * 0.5));
           bi.y = clamp(bi.y, minY + bi.bh * 0.5, Math.max(minY + bi.bh * 0.5, maxY - bi.bh * 0.5));
         }
+      }
+
+      // 末轮无回拉硬排斥：彻底杜绝拥挤侧视角度下标签两两压盖
+      for (let iter = 0; iter < 24; iter++) {
+        let moved = false;
+        for (let i = 0; i < boxes.length; i++) {
+          for (let j = i + 1; j < boxes.length; j++) {
+            const a = boxes[i], b = boxes[j];
+            const overlapX = (a.bw + b.bw) * 0.5 + 6 - Math.abs(a.x - b.x);
+            const overlapY = (a.bh + b.bh) * 0.5 + 6 - Math.abs(a.y - b.y);
+            if (overlapX > 0 && overlapY > 0) {
+              moved = true;
+              if (overlapX < overlapY * 1.45) {
+                const dir = a.x === b.x ? (i % 2 === 0 ? -1 : 1) : (a.x < b.x ? -1 : 1);
+                a.x = clamp(a.x + overlapX * 0.56 * dir, minX + a.bw * 0.5, Math.max(minX + a.bw * 0.5, maxX - a.bw * 0.5));
+                b.x = clamp(b.x - overlapX * 0.56 * dir, minX + b.bw * 0.5, Math.max(minX + b.bw * 0.5, maxX - b.bw * 0.5));
+              } else {
+                const dir = a.y === b.y ? (i % 2 === 0 ? -1 : 1) : (a.y < b.y ? -1 : 1);
+                a.y = clamp(a.y + overlapY * 0.56 * dir, minY + a.bh * 0.5, Math.max(minY + a.bh * 0.5, maxY - a.bh * 0.5));
+                b.y = clamp(b.y - overlapY * 0.56 * dir, minY + b.bh * 0.5, Math.max(minY + b.bh * 0.5, maxY - b.bh * 0.5));
+              }
+            }
+          }
+        }
+        if (!moved) break;
       }
 
       // 绘制引线与悬浮玻璃标牌

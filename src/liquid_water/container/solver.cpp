@@ -278,7 +278,7 @@ public:
         }
     }
 
-    // 严格根据几何阈值与瞬时方向（无 +1e-4 经验偏移）更新阈值事件
+    // 严格根据几何阈值与瞬时方向（无 +1e-4 经验偏移）更新阈值事件；容差带与步进停止界严格对齐杜绝大库容震荡
     void check_thresholds_with_direction(const double *d0_by_local, bool have_dir) {
         for (size_t i = 0; i < def.thresholds.size(); ++i) {
             const auto &th = def.thresholds[i];
@@ -286,17 +286,18 @@ public:
             const double v = st.V[static_cast<size_t>(th.local_c)];
             const double vt = th.volume_m3;
             const double dir = have_dir ? d0_by_local[static_cast<size_t>(th.local_c)] : 0.0;
-            const double band = 1e-6 * std::max(1.0, vt);
+            const double band = (vt == 0.0) ? 1e-9 : (2e-9 * std::max(1.0, vt));
 
             if (!act && th.trigger_on_rising) {
-                const bool strictly_above = (vt == 0.0) ? (v > 1e-9) : (v > vt + 1e-9);
-                const bool crossing_up = have_dir && (vt == 0.0 ? (v <= 1e-9 && dir > 1e-12) : (std::abs(v - vt) <= band && dir > 1e-12));
+                const bool strictly_above = (v > vt + band);
+                const bool crossing_up = have_dir &&
+                        ((vt == 0.0) ? (v <= band && dir > 1e-12) : (std::abs(v - vt) <= band && dir > 1e-12));
                 if (strictly_above || crossing_up) {
                     act = 1;
                     push_event(EventKind::ThresholdUp, th.global_c, th.sub_id, v, th.label);
                 }
             } else if (act && th.trigger_on_falling) {
-                const bool strictly_below = (vt == 0.0) ? (v <= 1e-11) : (v < vt - 1e-9);
+                const bool strictly_below = (vt == 0.0) ? (v <= 1e-11) : (v < vt - band);
                 const bool crossing_down = have_dir && (vt > 0.0 && std::abs(v - vt) <= band && dir < -1e-12);
                 if (strictly_below || crossing_down) {
                     act = 0;
@@ -464,13 +465,15 @@ public:
             reg.v_lo[static_cast<size_t>(pos)] = p.v_lo;
             reg.v_hi[static_cast<size_t>(pos)] = p.v_hi;
 
-            // 将本容器精确几何阈值纳入 [v_lo, v_hi] 约束边界（不加经验偏移）
+            // 将本容器精确几何阈值纳入 [v_lo, v_hi] 约束边界（不加经验偏移，到达容差带后按瞬时方向单侧放行）
             const double cur_v = st.V[static_cast<size_t>(i)];
+            const double hint_v = dv_hint ? dv_hint[i] : 0.0;
             for (int32_t tidx : def.container_thresholds[static_cast<size_t>(i)]) {
                 const double vt = def.thresholds[static_cast<size_t>(tidx)].volume_m3;
-                if (cur_v < vt - 1e-12) {
+                const double eps_th = (vt == 0.0) ? 1e-11 : (2e-9 * std::max(1.0, vt));
+                if (cur_v < vt - eps_th || (std::abs(cur_v - vt) <= eps_th && hint_v < -1e-12)) {
                     reg.v_hi[static_cast<size_t>(pos)] = std::min(reg.v_hi[static_cast<size_t>(pos)], vt);
-                } else if (cur_v > vt + 1e-12) {
+                } else if (cur_v > vt + eps_th || (std::abs(cur_v - vt) <= eps_th && hint_v > 1e-12)) {
                     reg.v_lo[static_cast<size_t>(pos)] = std::max(reg.v_lo[static_cast<size_t>(pos)], vt);
                 }
             }
@@ -617,17 +620,30 @@ public:
         const double t0 = st.t_s;
         const double t1 = t0 + dt;
         double evap_fix = 0.0;
+        double dseep_fix = 0.0;
         for (int pos = 0; pos < reg.M; ++pos) {
             const int i = reg.active_ids[static_cast<size_t>(pos)];
             st.V[static_cast<size_t>(i)] += delta[pos];
             if (st.V[static_cast<size_t>(i)] < 0.0) {
                 evap_fix += st.V[static_cast<size_t>(i)];
                 st.V[static_cast<size_t>(i)] = 0.0;
+            } else if (delta[pos] < 0.0 && st.V[static_cast<size_t>(i)] > 0.0 && st.V[static_cast<size_t>(i)] <= 1e-12) {
+                // 排空跌入 1e-12 休眠阈值时守恒归零，防止亚纳升残值被休眠钳制冻结在非零浮点尾数
+                const double rem = st.V[static_cast<size_t>(i)];
+                const auto &cd = def.containers[static_cast<size_t>(i)];
+                if (cd.seep_rate_ms > 0.0 && cd.seep_target >= 0) {
+                    st.V[static_cast<size_t>(cd.seep_target)] += rem;
+                } else if (cd.seep_rate_ms > 0.0) {
+                    dseep_fix += rem;
+                } else {
+                    evap_fix += rem;
+                }
+                st.V[static_cast<size_t>(i)] = 0.0;
             }
         }
         st.rain_in += delta[reg.acc_rain];
         st.evap_out += delta[reg.acc_evap] + evap_fix;
-        st.deep_seep_out += delta[reg.acc_dseep];
+        st.deep_seep_out += delta[reg.acc_dseep] + dseep_fix;
         st.direct_export += delta[reg.acc_export];
         st.t_s = t1;
 
@@ -829,7 +845,7 @@ public:
             for (int pos = 0; pos < reg.M; ++pos) {
                 const int id = reg.active_ids[static_cast<size_t>(pos)];
                 ws.dv_hint[static_cast<size_t>(id)] = ws.d0[static_cast<size_t>(pos)];
-                const double tol_k = 1e-7 * std::max(1.0, std::abs(ws.x0[static_cast<size_t>(pos)]));
+                const double tol_k = 1e-9 * std::max(1.0, std::abs(ws.x0[static_cast<size_t>(pos)]));
                 if ((ws.x0[static_cast<size_t>(pos)] >= reg.v_hi[static_cast<size_t>(pos)] - tol_k && ws.d0[static_cast<size_t>(pos)] > 1e-12) ||
                         (ws.x0[static_cast<size_t>(pos)] <= reg.v_lo[static_cast<size_t>(pos)] + tol_k && ws.d0[static_cast<size_t>(pos)] < -1e-12)) {
                     need_hint = true;
@@ -919,7 +935,7 @@ public:
                             up += fij * ws.d0_pos[static_cast<size_t>(j)];
                             dn += fij * ws.d0_neg[static_cast<size_t>(j)];
                         }
-                        const double tol = 1e-7 * std::max(1.0, std::abs(ws.x0[static_cast<size_t>(pos)]));
+                        const double tol = 1e-9 * std::max(1.0, std::abs(ws.x0[static_cast<size_t>(pos)]));
                         if (ws.x0[static_cast<size_t>(pos)] + up > reg.v_hi[static_cast<size_t>(pos)] + tol ||
                                 ws.x0[static_cast<size_t>(pos)] - dn < reg.v_lo[static_cast<size_t>(pos)] - tol) {
                             return false;
@@ -932,7 +948,7 @@ public:
                         for (int j = 0; j < m; ++j) {
                             rad += std::abs(row[j]) * std::abs(ws.d0[static_cast<size_t>(j)]);
                         }
-                        const double tol = 1e-7 * std::max(1.0, std::abs(ws.x0[static_cast<size_t>(pos)]));
+                        const double tol = 1e-9 * std::max(1.0, std::abs(ws.x0[static_cast<size_t>(pos)]));
                         if (ws.x0[static_cast<size_t>(pos)] + rad > reg.v_hi[static_cast<size_t>(pos)] + tol ||
                                 ws.x0[static_cast<size_t>(pos)] - rad < reg.v_lo[static_cast<size_t>(pos)] - tol) {
                             return false;
@@ -951,7 +967,7 @@ public:
                 auto fit = cache.fixed_cache.find(reg.key);
                 const DenseMatrix *f_fix = nullptr;
                 if (fit == cache.fixed_cache.end() || std::abs(fit->second.first - opts.unfolded_dt_s) > 1e-9) {
-                    auto [et, ft] = exact_exp_EF(reg.A, opts.unfolded_dt_s);
+                    auto [et, ft] = exact_exp_EF_sparse(reg.A, reg.As, opts.unfolded_dt_s);
                     cache.fixed_cache[reg.key] = {opts.unfolded_dt_s, std::move(ft)};
                     f_fix = &cache.fixed_cache[reg.key].second;
                     ++stats.exp_cache_builds;
@@ -982,7 +998,7 @@ public:
                     bool near_edge = false;
                     for (int pos = 0; pos < reg.M; ++pos) {
                         const double xv = st.V[static_cast<size_t>(reg.active_ids[static_cast<size_t>(pos)])];
-                        const double tol_k = 1e-7 * std::max(1.0, std::abs(xv));
+                        const double tol_k = 1e-9 * std::max(1.0, std::abs(xv));
                         if (xv >= reg.v_hi[static_cast<size_t>(pos)] - tol_k ||
                                 xv <= reg.v_lo[static_cast<size_t>(pos)] + tol_k) {
                             near_edge = true;
@@ -994,12 +1010,12 @@ public:
                 if (stepped) continue;
             }
 
-            const DyadicExp *dexp = nullptr;
-            auto get_dexp = [&]() -> const DyadicExp * {
+            DyadicExp *dexp = nullptr;
+            auto get_dexp = [&]() -> DyadicExp * {
                 if (dexp) return dexp;
                 auto it = cache.exp_cache.find(reg.key);
                 if (it == cache.exp_cache.end()) {
-                    DyadicExp built = build_dyadic_exp(reg.A, max_dyadic_dt, dyadic_levels);
+                    DyadicExp built = init_dyadic_exp(reg.A, reg.As, max_dyadic_dt, dyadic_levels);
                     auto [ins_it, ok] = cache.exp_cache.emplace(reg.key, std::move(built));
                     (void)ok;
                     dexp = &ins_it->second;
@@ -1011,11 +1027,24 @@ public:
                 return dexp;
             };
 
-            // 折叠快进轨道：在缓存的二进尺度表上从大到小跃进
+            // 折叠快进轨道：从稀疏 Taylor 锚点层按需向上倍增，向下仅在命中细层时稀疏求值
             if (opts.folded) {
-                const DyadicExp *de = get_dexp();
+                DyadicExp *de = get_dexp();
+                int cap_level = 0;
+                while (cap_level < dyadic_levels &&
+                        de->base_dt * static_cast<double>(1 << (cap_level + 1)) <= rem + 1e-9) {
+                    ++cap_level;
+                }
+                if (!reg.is_metzler) {
+                    extend_dyadic_exp(*de, cap_level);
+                } else {
+                    while (de->built_level < cap_level && is_safe(de->F[static_cast<size_t>(de->built_level)])) {
+                        extend_dyadic_exp(*de, de->built_level + 1);
+                    }
+                }
+
                 bool first = true;
-                for (int level = dyadic_levels; level >= 0; --level) {
+                for (int level = std::min(cap_level, de->built_level); level >= 0; --level) {
                     const double h = de->base_dt * static_cast<double>(1 << level);
                     const double cur_rem = hard_limit - st.t_s;
                     if (h > cur_rem + 1e-9) continue;
@@ -1046,8 +1075,20 @@ public:
                     }
                 }
             } else {
-                const DyadicExp *de = get_dexp();
-                for (int level = dyadic_levels; level >= 0; --level) {
+                DyadicExp *de = get_dexp();
+                int cap_level = 0;
+                while (cap_level < dyadic_levels &&
+                        de->base_dt * static_cast<double>(1 << (cap_level + 1)) <= max_dt + 1e-9) {
+                    ++cap_level;
+                }
+                if (!reg.is_metzler) {
+                    extend_dyadic_exp(*de, cap_level);
+                } else {
+                    while (de->built_level < cap_level && is_safe(de->F[static_cast<size_t>(de->built_level)])) {
+                        extend_dyadic_exp(*de, de->built_level + 1);
+                    }
+                }
+                for (int level = std::min(cap_level, de->built_level); level >= 0; --level) {
                     const double h = de->base_dt * static_cast<double>(1 << level);
                     if (h > max_dt + 1e-9) continue;
                     ++stats.bisections;
@@ -1085,7 +1126,7 @@ public:
                             const size_t idx = static_cast<size_t>(pos);
                             const double up = c1 * ws.p1[idx] + c2 * ws.p2[idx] + c3 * ws.p3[idx];
                             const double dn = c1 * ws.n1[idx] + c2 * ws.n2[idx] + c3 * ws.n3[idx];
-                            const double tol = 1e-7 * std::max(1.0, std::abs(ws.x0[idx]));
+                            const double tol = 1e-9 * std::max(1.0, std::abs(ws.x0[idx]));
                             if (ws.x0[idx] + up > reg.v_hi[idx] + tol || ws.x0[idx] - dn < reg.v_lo[idx] - tol) {
                                 return false;
                             }

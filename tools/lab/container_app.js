@@ -31,11 +31,21 @@
     while (node.firstChild) node.removeChild(node.firstChild);
   }
 
-  function fmtSimClock(sec, compact) {
-    if (!Number.isFinite(sec) || sec < 0) return "第 0 年 · 第 0 天 00:00";
-    const totalSec = Math.floor(sec + 1e-6);
-    const year = Math.floor(totalSec / SEC_YEAR);
-    const remYear = totalSec - year * SEC_YEAR;
+  function fmtSimClock(sec, compact, presetOverride) {
+    const sc = (typeof activeScene === "function") ? activeScene() : null;
+    const p = presetOverride || (sc && sc.preset) || null;
+    const yearDays = (p && p.calendar_year_days > 0) ? p.calendar_year_days : 365;
+    const secPerYear = yearDays * SEC_DAY;
+    const openOffset = (p && p.is_real_island)
+      ? ((p.opening_day || 0) * SEC_DAY + (p.opening_seconds || 0))
+      : 0;
+
+    if (!Number.isFinite(sec) || sec < 0) {
+      return compact ? "第0年 · 0天 00:00" : "第 0 年 · 第 0 天 00:00";
+    }
+    const totalSec = Math.floor(sec + openOffset + 1e-6);
+    const year = Math.floor(totalSec / secPerYear);
+    const remYear = totalSec - year * secPerYear;
     const day = Math.floor(remYear / SEC_DAY);
     const remDay = remYear - day * SEC_DAY;
     const hh = String(Math.floor(remDay / 3600)).padStart(2, "0");
@@ -44,7 +54,7 @@
     if (compact) {
       return `第${year}年 · ${day}天 ${hh}:${mm}`;
     }
-    if (ss > 0 && totalSec < 7 * SEC_DAY) {
+    if (ss > 0 && sec < 7 * SEC_DAY) {
       return `第 ${year} 年 · 第 ${day} 天 ${hh}:${mm}:${String(ss).padStart(2, "0")}`;
     }
     return `第 ${year} 年 · 第 ${day} 天 ${hh}:${mm}`;
@@ -82,6 +92,7 @@
     previewSeq: null,
     previewScene: null,
     selectedPreset: "basin-net-stub",
+    selectedBasin: null,
     viewMode: "3d",
     activeTab: "detail",
     selection: { type: "container", idx: 7 },
@@ -196,18 +207,50 @@
     }
   }
 
+  function defaultSelectionForScene(sc, basinFilter) {
+    if (!sc || !Array.isArray(sc.containers) || sc.containers.length === 0) {
+      return { type: "container", idx: 0 };
+    }
+    if (sc.preset && sc.preset.is_real_island) {
+      if (basinFilter !== null && basinFilter !== undefined) {
+        const inBasin = sc.containers.filter((c) => c.basin_id === basinFilter);
+        const wokenFp = inBasin.find((c) => c.kind === "floodplain" && !c.dormant);
+        if (wokenFp) return { type: "container", idx: wokenFp.idx };
+        const lake = inBasin.find((c) => c.kind === "lake");
+        if (lake) return { type: "container", idx: lake.idx };
+        const stem = inBasin.find((c) => c.is_main_stem);
+        if (stem) return { type: "container", idx: stem.idx };
+        if (inBasin.length > 0) return { type: "container", idx: inBasin[0].idx };
+      }
+      const fpC = sc.preset.default_floodplain_container;
+      if (fpC >= 0 && sc.containers[fpC] && !sc.containers[fpC].dormant) {
+        return { type: "container", idx: fpC };
+      }
+      const fpD = sc.preset.default_floodplain_door;
+      if (fpD >= 0 && sc.doors[fpD]) {
+        return { type: "door", idx: fpD };
+      }
+      return { type: "container", idx: 0 };
+    }
+    const rl = sc.preset.roles;
+    const defIdx = (rl.lowland_container >= 0 && sc.containers[rl.lowland_container] && sc.containers[rl.lowland_container].threshold_active)
+      ? rl.lowland_container
+      : (rl.reservoir_container >= 0 ? rl.reservoir_container : 0);
+    return { type: "container", idx: defIdx };
+  }
+
   function ensureValidSelection(sc) {
     if (!sc) return;
+    const bf = (Array.isArray(sc.basins) && sc.basins.length > 1) ? state.selectedBasin : null;
     if (state.selection.type === "container") {
-      if (state.selection.idx < 0 || state.selection.idx >= sc.containers.length) {
-        const defIdx = sc.preset.roles.lowland_container >= 0
-          ? sc.preset.roles.lowland_container
-          : (sc.preset.roles.reservoir_container >= 0 ? sc.preset.roles.reservoir_container : 0);
-        state.selection = { type: "container", idx: defIdx };
+      const c = sc.containers[state.selection.idx];
+      if (!c || (bf !== null && c.basin_id !== bf)) {
+        state.selection = defaultSelectionForScene(sc, bf);
       }
     } else if (state.selection.type === "door") {
-      if (state.selection.idx < 0 || state.selection.idx >= sc.doors.length) {
-        state.selection = { type: "container", idx: 0 };
+      const d = sc.doors[state.selection.idx];
+      if (!d || (bf !== null && d.basin_id !== bf)) {
+        state.selection = defaultSelectionForScene(sc, bf);
       }
     }
   }
@@ -228,13 +271,11 @@
       if (job.grid_seq) {
         const sc = await apiGet("/jobs/" + job.id + "/map");
         state.liveScene = sc;
+        if (!(Array.isArray(sc.basins) && sc.basins.length > 1)) {
+          state.selectedBasin = null;
+        }
         recordTraceSample(job.id, sc);
-        // 按工况挑选最有代表性的默认选中容器
-        const rl = sc.preset.roles;
-        const defC = (rl.lowland_container >= 0 && sc.containers[rl.lowland_container].threshold_active)
-          ? rl.lowland_container
-          : (rl.reservoir_container >= 0 ? rl.reservoir_container : 0);
-        state.selection = { type: "container", idx: defC };
+        state.selection = defaultSelectionForScene(sc, state.selectedBasin);
       }
       state.jobs = await apiGet("/jobs");
       state.busy = false;
@@ -376,17 +417,45 @@
     document.querySelectorAll(".dropdown-menu").forEach((m) => m.classList.add("is-hidden"));
   }
 
+  function applyBasinFilter(basinId, instantCam) {
+    const sc = activeScene();
+    const hasBasins = Boolean(sc && Array.isArray(sc.basins) && sc.basins.length > 1);
+    let next = null;
+    if (hasBasins && basinId !== null && basinId !== undefined && basinId !== "" && basinId !== "all") {
+      const parsed = Number(basinId);
+      if (Number.isInteger(parsed) && parsed >= 0 && parsed < sc.basins.length) {
+        next = parsed;
+      }
+    }
+    state.selectedBasin = next;
+    view3d.setBasinFilter(next, Boolean(instantCam));
+    view2d.setBasinFilter(next);
+    if (sc) {
+      ensureValidSelection(sc);
+      view3d.setSelection(state.selection);
+      view2d.setSelection(state.selection);
+    }
+    renderBasinBar(sc);
+    renderCameraBar();
+    renderDetailPane();
+  }
+
   // -------------------------------------------------------------------------
   // 渲染各 UI 区块
   // -------------------------------------------------------------------------
   function renderAll() {
     const sc = activeScene();
+    const hasBasins = Boolean(sc && Array.isArray(sc.basins) && sc.basins.length > 1);
+    if (!hasBasins) state.selectedBasin = null;
+    view3d.setBasinFilter(state.selectedBasin, true);
+    view2d.setBasinFilter(state.selectedBasin);
     view3d.setScene(sc);
     view3d.setSelection(state.selection);
     view2d.setScene(sc);
     view2d.setSelection(state.selection);
 
     renderHeader(sc);
+    renderBasinBar(sc);
     renderCameraBar();
     renderWeatherBar(sc);
     renderQuickBoundaryBar(sc);
@@ -443,6 +512,17 @@
 
     const breachedDoors = sc.doors.filter((d) => d.has_stub && (d.breached || d.eroding));
     const alarmContainers = sc.containers.filter((c) => c.threshold_active);
+    const wokenFloodplains = sc.containers.filter((c) => c.kind === "floodplain" && (c.threshold_active || c.volume_m3 > 1.0));
+    if (sc.preset && sc.preset.is_real_island) {
+      if (wokenFloodplains.length > 0) {
+        chip.className = "alarm-chip amber";
+        txt.textContent = `${wokenFloodplains[0].name}已入水唤醒 (${wokenFloodplains.length}处)`;
+      } else {
+        const spillLakes = sc.containers.filter((c) => c.kind === "lake" && c.threshold_active).length;
+        txt.textContent = `19 流域运行平稳 · ${spillLakes} 湖溢流 · 守恒正常`;
+      }
+      return;
+    }
     if (breachedDoors.length > 0 && alarmContainers.length > 0) {
       chip.className = "alarm-chip";
       txt.textContent = "边界突发失稳（测试桩）· 低洼盆地越线";
@@ -459,6 +539,54 @@
     } else {
       txt.textContent = "水网运行平稳 · 质量守恒正常";
     }
+  }
+
+  function renderBasinBar(sc) {
+    const bar = el("basinBar");
+    if (!bar) return;
+    clearEl(bar);
+    if (!sc || !Array.isArray(sc.basins) || sc.basins.length <= 1) {
+      bar.classList.add("is-hidden");
+      return;
+    }
+    bar.classList.remove("is-hidden");
+
+    bar.appendChild(makeEl("span", "basin-prefix", "流域"));
+
+    const addPill = (label, bid) => {
+      const active = state.selectedBasin === bid;
+      const btn = makeEl("button", "mini " + (active ? "soft-water" : "ghost"), label);
+      btn.type = "button";
+      btn.addEventListener("click", () => applyBasinFilter(bid, false));
+      bar.appendChild(btn);
+    };
+
+    addPill("全岛总览", null);
+    const quickCount = Math.min(3, sc.basins.length);
+    for (let i = 0; i < quickCount; i++) {
+      const b = sc.basins[i];
+      addPill(b.name, b.basin_id);
+    }
+
+    const sel = makeEl("select", "basin-select");
+    sel.setAttribute("aria-label", "选择独立流域");
+    const optAll = document.createElement("option");
+    optAll.value = "all";
+    optAll.textContent = `全岛 ${sc.basins.length} 流域总览 (${sc.containers.length}容器)`;
+    if (state.selectedBasin === null) optAll.selected = true;
+    sel.appendChild(optAll);
+
+    for (const b of sc.basins) {
+      const opt = document.createElement("option");
+      opt.value = String(b.basin_id);
+      opt.textContent = `${b.name} (${b.catchment_area_km2.toFixed(1)} km² · ${b.container_count}容器)`;
+      if (state.selectedBasin === b.basin_id) opt.selected = true;
+      sel.appendChild(opt);
+    }
+    sel.addEventListener("change", () => {
+      applyBasinFilter(sel.value === "all" ? null : Number(sel.value), false);
+    });
+    bar.appendChild(sel);
   }
 
   function renderCameraBar() {
@@ -496,6 +624,8 @@
       tag.textContent = `🌧 强降雨输入 · ${w.rain_mm_hr.toFixed(1)} mm/h`;
     } else if (isDrought) {
       tag.textContent = `☀ 低雨高蒸 · 蒸发 ${w.evap_mm_day.toFixed(1)} mm/d`;
+    } else if (sc.preset && sc.preset.is_real_island) {
+      tag.textContent = `⛅ 实岛水历 · 雨 ${w.rain_mm_hr.toFixed(1)} / 产流 ${w.zone1_rain_mm_hr.toFixed(2)} mm/h`;
     } else if (Math.abs(w.zone1_rain_mm_hr - w.rain_mm_hr) > 1.0) {
       tag.textContent = `🌦 分区降雨 · 主区 ${w.rain_mm_hr.toFixed(1)} / 姐妹湖 ${w.zone1_rain_mm_hr.toFixed(1)} mm/h`;
     } else {
@@ -514,14 +644,52 @@
     const rl = sc.preset.roles;
     const writable = isWritable();
 
-    const addBtn = (cls, text, onClick) => {
+    const addBtn = (cls, text, onClick, allowReadonly) => {
       const b = makeEl("button", "mini " + cls, text);
       b.type = "button";
-      b.disabled = !writable;
+      b.disabled = allowReadonly ? Boolean(state.busy) : !writable;
+      if (allowReadonly) b.dataset.allowReadonly = "1";
       b.addEventListener("click", onClick);
       bar.appendChild(b);
       return b;
     };
+
+    // 0. 实岛主干漫滩岸坎唤醒与恢复快捷操作（纯水文术语）
+    if (sc.preset.is_real_island && sc.preset.default_floodplain_door >= 0 && sc.doors[sc.preset.default_floodplain_door]) {
+      const fpDoor = sc.doors[sc.preset.default_floodplain_door];
+      const loweredVal = Number(Math.max(fpDoor.min_sill_m, fpDoor.default_sill_m - 1.2).toFixed(4));
+      const isLowered = fpDoor.sill_m < fpDoor.default_sill_m - 0.05;
+
+      addBtn("ghost", "聚焦主河漫滩口", () => {
+        if (state.selectedBasin !== null && state.selectedBasin !== fpDoor.basin_id) {
+          applyBasinFilter(fpDoor.basin_id, false);
+        }
+        selectTarget({ type: "door", idx: fpDoor.idx });
+        if (state.viewMode === "3d") {
+          view3d.applyCameraPreset("floodplain", false);
+          renderCameraBar();
+        }
+      }, true);
+
+      addBtn(
+        isLowered ? "soft-amber" : "soft-water",
+        isLowered ? `漫滩岸坎已拉低 (${fpDoor.sill_m.toFixed(1)}m)` : "拉低漫滩岸坎（唤醒测试）",
+        () => {
+          selectTarget({ type: "door", idx: fpDoor.idx });
+          runAction("set_door_sill", { door_idx: fpDoor.idx, sill_m: loweredVal }, "拉低主河漫滩岸坎高程…");
+        }
+      );
+
+      const restoreBtn = addBtn(
+        "ghost",
+        "恢复天然岸坎",
+        () => {
+          selectTarget({ type: "door", idx: fpDoor.idx });
+          runAction("set_door_sill", { door_idx: fpDoor.idx, sill_m: fpDoor.default_sill_m }, "恢复天然漫滩岸坎高程…");
+        }
+      );
+      if (!isLowered) restoreBtn.disabled = true;
+    }
 
     // 1. 主挡水边界测试桩切换
     if (rl.main_boundary_door >= 0 && sc.doors[rl.main_boundary_door]) {
@@ -686,6 +854,12 @@
       horizonBtn.textContent = "跑完 24 小时";
     } else {
       horizonBtn.textContent = "跑完 10 年";
+    }
+    const yearBtn = document.querySelector('[data-advance="31536000"]');
+    if (yearBtn) {
+      yearBtn.textContent = (sc.preset.is_real_island && sc.preset.calendar_year_days)
+        ? `+1年(${sc.preset.calendar_year_days}天)`
+        : "+1年";
     }
 
     // 组装底部 5 张水文大事记 / 快照卡片
@@ -986,8 +1160,15 @@
 
     const foot = el("ledgerFootnote");
     clearEl(foot);
+    const eMj = lg.potential_energy_mj;
+    const eTxt = Math.abs(eMj) >= 1e8
+      ? `${(eMj / 1e8).toFixed(2)} 亿 MJ`
+      : (Math.abs(eMj) >= 1e4 ? `${(eMj / 1e4).toFixed(1)} 万 MJ` : `${eMj.toFixed(2)} MJ`);
     foot.appendChild(makeEl("span", "", `守恒残差: ${lg.mass_residual_m3.toExponential(2)} m³`));
-    foot.appendChild(makeEl("span", "", `重力势能: ${lg.potential_energy_mj.toFixed(2)} MJ`));
+    foot.appendChild(makeEl("span", "", `重力势能: ${eTxt}`));
+    if (sc.preset && sc.preset.weather_note) {
+      foot.appendChild(makeEl("span", "footnote-wide", sc.preset.weather_note));
+    }
 
     // 双轨摘要条
     const miniCard = el("compareMiniCard");
@@ -1217,6 +1398,8 @@
 
     if (sc && sc.preset.id === "pump-loop") {
       el("btnCmpFull").textContent = "跑 24 小时 1s 精细双轨对账";
+    } else if (sc && sc.preset.is_real_island) {
+      el("btnCmpFull").textContent = "跑 30 天春汛双轨对账";
     } else {
       el("btnCmpFull").textContent = "跑完整 10 年双轨对账";
     }
@@ -1408,7 +1591,11 @@
       b.disabled = !writable;
     });
     document.querySelectorAll("#quickBoundaryBar button").forEach((b) => {
-      b.disabled = !writable;
+      if (b.dataset.allowReadonly === "1") {
+        b.disabled = Boolean(state.busy);
+      } else if (!writable) {
+        b.disabled = true;
+      }
     });
     document.querySelectorAll("#inlineControls input").forEach((inp) => {
       inp.disabled = !writable;
@@ -1495,7 +1682,11 @@
     document.querySelectorAll("[data-advance]").forEach((btn) => {
       btn.addEventListener("click", () => {
         stopPlayback();
-        const dt = Number(btn.dataset.advance);
+        let dt = Number(btn.dataset.advance);
+        const sc = activeScene();
+        if (dt === 31536000 && sc && sc.preset && sc.preset.calendar_year_days > 0) {
+          dt = sc.preset.calendar_year_days * SEC_DAY;
+        }
         runAction("advance", dt, `折叠快进 +${btn.textContent.replace("+", "")}…`);
       });
     });
@@ -1504,9 +1695,10 @@
       stopPlayback();
       const sc = activeScene();
       if (!sc) return;
+      const horizonS = (sc.preset && sc.preset.horizon_s > 0) ? sc.preset.horizon_s : SEC_YEAR * 10;
       const goal = (sc.preset.id === "pump-loop" && sc.elapsed_s < 24 * SEC_HOUR - 1)
         ? 24 * SEC_HOUR
-        : SEC_YEAR * 10;
+        : horizonS;
       const rem = Math.max(1.0, goal - sc.elapsed_s);
       runAction("advance", rem, "折叠快进跑完全周期…");
     });
@@ -1598,6 +1790,11 @@
         await openJob(state.jobs[0].id);
       } else {
         await createNewExperiment("basin-net-stub", "edit");
+      }
+
+      const reqBasin = urlParams.get("basin");
+      if (reqBasin !== null && reqBasin !== "") {
+        applyBasinFilter(reqBasin === "all" ? null : Number(reqBasin), true);
       }
 
       const reqCam = urlParams.get("cam");

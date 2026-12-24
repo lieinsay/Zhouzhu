@@ -1,3 +1,4 @@
+#include "liquid_water/container/island_adapter.h"
 #include "liquid_water/container/solver.h"
 #include "liquid_water/container/state_codec.h"
 #include "liquid_water/container/types.h"
@@ -7,6 +8,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <filesystem>
 #include <iomanip>
 #include <iostream>
 #include <random>
@@ -1012,10 +1014,248 @@ void test_queries_and_live_interventions() {
     CHECK(std::abs(mass_res) < 1e-2, "中途干预后质量守恒残差过大");
 }
 
+void test_real_island_6068_1_integration() {
+    std::cout << "[Test 7] Real Island 6068-1 (ZIB1 v5 + ZHY1 v1 + ZWW2) Read-Only Pure-Container Integration\n";
+    namespace fs = std::filesystem;
+
+    fs::path island_dir;
+    std::string env_str;
+#ifdef _MSC_VER
+    char *env_buf = nullptr;
+    size_t env_len = 0;
+    if (_dupenv_s(&env_buf, &env_len, "ZHOUZHU_ISLAND_6068_DIR") == 0 && env_buf != nullptr) {
+        env_str = env_buf;
+        std::free(env_buf);
+    }
+#else
+    if (const char *p = std::getenv("ZHOUZHU_ISLAND_6068_DIR")) env_str = p;
+#endif
+    if (!env_str.empty()) {
+        island_dir = fs::u8path(env_str);
+        CHECK(fs::is_directory(island_dir), "环境变量 ZHOUZHU_ISLAND_6068_DIR 指向的目录不存在: " + env_str);
+        if (!fs::is_directory(island_dir)) return;
+    } else {
+        const std::vector<fs::path> probes = {
+            fs::u8path("build/p1-review-20261224/all"),
+            fs::u8path("../Zhouzhu/build/p1-review-20261224/all"),
+            fs::u8path("../build/p1-review-20261224/all"),
+            fs::u8path("../../Zhouzhu/build/p1-review-20261224/all"),
+        };
+        for (const auto &cand : probes) {
+            std::error_code ec;
+            if (fs::is_regular_file(cand / "watershed" / "island-1.hydro", ec)) {
+                island_dir = cand;
+                break;
+            }
+        }
+        if (island_dir.empty()) {
+            std::cout << "  SKIP (未找到只读实岛包 6068-1 目录)\n\n";
+            return;
+        }
+    }
+
+    // 1. 只读加载、失败回滚保护与纯内存容器图构建校验
+    IslandPackageSpec spec;
+    spec.dir_path = island_dir.u8string();
+    zhouzhu::island_data::IslandPackage pkg;
+    std::string err;
+    const auto t_load0 = std::chrono::steady_clock::now();
+    CHECK(load_island_package_from_dir(spec, pkg, err), err);
+    if (!pkg.body || !pkg.hydro) return;
+
+    const auto *body_ptr_before = pkg.body.get();
+    IslandPackageSpec bad_spec = spec;
+    bad_spec.dir_path = (island_dir / "__nonexistent__").u8string();
+    std::string bad_err;
+    CHECK(!load_island_package_from_dir(bad_spec, pkg, bad_err));
+    CHECK(!bad_err.empty() && pkg.body.get() == body_ptr_before, "读包失败不得破坏既有 IslandPackage");
+
+    IslandContainerModel model;
+    IslandAdapterOptions aopts;
+    CHECK(build_island_container_model(pkg, aopts, model, err), err);
+    const double load_build_ms = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - t_load0).count();
+
+    CHECK(validate_graph(model.graph, err), err);
+    CHECK(validate_weather(model.weather, err), err);
+    CHECK(model.basins.size() == 19, "6068-1 应识别出 19 个独立地表流域");
+    CHECK(model.calendar_year_days == 336 && model.opening_day == 85);
+    CHECK(model.weather.size() == 13440, "10 实岛历年 x 336 天 x 4 段/天 = 13440 段");
+
+    int lake_cnt = 0, reach_cnt = 0, fp_cnt = 0;
+    double sum_rain_area = 0.0;
+    for (size_t i = 0; i < model.graph.containers.size(); ++i) {
+        const auto &cm = model.container_meta[i];
+        const auto &cd = model.graph.containers[i];
+        sum_rain_area += cd.rain_area_m2;
+        if (cm.kind == "lake") ++lake_cnt;
+        else if (cm.kind == "reach") ++reach_cnt;
+        else if (cm.kind == "floodplain") {
+            ++fp_cnt;
+            CHECK(model.init_volumes_m3[i] == 0.0 && cd.rain_area_m2 == 0.0,
+                    "休眠漫滩初态蓄水与直接受雨面积必须严格为 0");
+        }
+    }
+    const double expected_eff_area = (pkg.hydro->area().effective_m2 - pkg.hydro->areas().back().effective_m2) +
+            pkg.hydro->area().lake_m2;
+    const double area_diff = std::abs(sum_rain_area - expected_eff_area);
+    CHECK(lake_cnt == 30, "6068-1 湖盆容器数应为 30");
+    CHECK(reach_cnt > 76, "76 条河段经汇流口/跨度切分后子容器数应大于 76");
+    CHECK(fp_cnt >= 10, "冲积漫滩休眠容器数应 >= 10");
+    CHECK(area_diff < 1e-3, "内陆容器总有效汇水面积必须与 ZHY1 严格吻合 (<1e-3 m^2)");
+
+    auto world = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+    CHECK(world != nullptr, err);
+    if (!world) return;
+    CHECK(world->component_count() == 19, "ContainerWorld 自动连通分量数必须为 19");
+
+    std::cout << "  Graph built in " << load_build_ms << " ms: containers=" << model.graph.containers.size()
+              << " (lakes=" << lake_cnt << ", reach_segs=" << reach_cnt << ", floodplains=" << fp_cnt
+              << "), doors=" << model.graph.doors.size() << ", basins=" << model.basins.size()
+              << " (B0=" << model.basins[0].catchment_area_km2 << " km2, B1=" << model.basins[1].catchment_area_km2
+              << " km2, rim=" << model.rim_direct_area_km2 << " km2), area_diff="
+              << std::scientific << area_diff << " m2\n" << std::fixed;
+
+    // 2. 30 天春汛（Day 85~115，含 97mm/d 强降雨）单线程 vs 8 线程逐比特一致 + 60s 展开 vs 折叠双轨等价
+    const double t_30d = 30.0 * kSecPerDay;
+    WorldState st_1t, st_8t, st_unfold;
+    CHECK(world->make_initial_state(model.init_volumes_m3, st_1t, err), err);
+    CHECK(world->make_initial_state(model.init_volumes_m3, st_8t, err), err);
+    CHECK(world->make_initial_state(model.init_volumes_m3, st_unfold, err), err);
+    const double init_total_v = compute_total_stored_volume(st_8t);
+
+    AdvanceOptions opt_1t; opt_1t.folded = true; opt_1t.num_threads = 1;
+    AdvanceOptions opt_8t; opt_8t.folded = true; opt_8t.num_threads = 8;
+    AdvanceOptions opt_u60; opt_u60.folded = false; opt_u60.unfolded_dt_s = 60.0; opt_u60.num_threads = 8;
+
+    auto w_st = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+    auto w_mt = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+    auto w_uf = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+    CHECK(w_st && w_mt && w_uf);
+
+    const auto t_st0 = std::chrono::steady_clock::now();
+    CHECK(w_st->advance_to(st_1t, t_30d, opt_1t, err), err);
+    const double ms_30d_1t = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_st0).count();
+
+    const auto t_mt0 = std::chrono::steady_clock::now();
+    CHECK(w_mt->advance_to(st_8t, t_30d, opt_8t, err), err);
+    const double ms_30d_8t = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_mt0).count();
+
+    CHECK(states_bit_exact(st_1t, st_8t), "实岛 30 天推进单线程与 8 线程必须逐比特一致");
+
+    const auto t_uf0 = std::chrono::steady_clock::now();
+    CHECK(w_uf->advance_to(st_unfold, t_30d, opt_u60, err), err);
+    const double ms_30d_uf = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_uf0).count();
+
+    const auto diff_30d = compare_states(model.graph, st_unfold, st_8t);
+    const double res_30d = compute_mass_residual(st_8t, init_total_v);
+    const double speedup_30d = ms_30d_uf / std::max(0.05, ms_30d_8t);
+    std::cout << "  30d Spring Flood: Unfolded(60s)=" << ms_30d_uf << " ms | Folded(1T)=" << ms_30d_1t
+              << " ms | Folded(8T)=" << ms_30d_8t << " ms (" << speedup_30d << "x) | BitExact(1T==8T)="
+              << (states_bit_exact(st_1t, st_8t) ? "YES" : "NO")
+              << " | max_rel=" << std::scientific << diff_30d.max_vol_rel
+              << " | events=" << st_8t.events.size() << " (" << (diff_30d.event_seq_match ? "EXACT" : diff_30d.first_event_mismatch)
+              << ", dt=" << diff_30d.max_event_dt << " s) | MassRes=" << res_30d << " m3\n" << std::fixed;
+
+    CHECK(diff_30d.max_vol_rel < 1e-5, "实岛 30 天春汛展开 vs 折叠相对误差超过 1e-5");
+    CHECK(diff_30d.event_seq_match, "实岛 30 天春汛事件序列不一致: " + diff_30d.first_event_mismatch);
+    CHECK(std::abs(res_30d) < 0.1, "实岛 30 天春汛质量守恒残差超过 0.1 m3");
+    CHECK(speedup_30d > 5.0, "实岛 30 天春汛折叠加速比应大于 5x");
+
+    // 3. 休眠漫滩拉低岸坎唤醒与枯水期退干回休眠测试
+    const int32_t fp_door = model.default_floodplain_door;
+    const int32_t fp_cont = model.default_floodplain_container;
+    CHECK(fp_door >= 0 && fp_cont >= 0, "应选出默认主干漫滩岸坎与漫滩容器");
+    if (fp_door >= 0 && fp_cont >= 0) {
+        auto w_fp = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+        WorldState st_fp;
+        CHECK(w_fp->make_initial_state(model.init_volumes_m3, st_fp, err), err);
+        const double orig_sill = st_fp.doors[static_cast<size_t>(fp_door)].sill_m;
+        const double lowered_sill = orig_sill - 1.2;
+        CHECK(w_fp->apply_action_now(st_fp,
+                {st_fp.t_s, ActionKind::SetDoorSill, fp_door, -1, lowered_sill, 0.0, "lower_fp_sill"}, err), err);
+
+        double peak_fp_vol = 0.0;
+        for (int day = 1; day <= 30; ++day) {
+            CHECK(w_fp->advance_to(st_fp, static_cast<double>(day) * kSecPerDay, opt_8t, err), err);
+            peak_fp_vol = std::max(peak_fp_vol, st_fp.volumes_m3[static_cast<size_t>(fp_cont)]);
+        }
+
+        bool woke_up = false;
+        for (const auto &ev : st_fp.events) {
+            if (ev.kind == EventKind::ThresholdUp && ev.subject_id == fp_cont) woke_up = true;
+        }
+        CHECK(peak_fp_vol > 1000.0, "拉低主河岸坎 1.2m 后漫滩洪峰进水量应 > 1000 m3，实测=" + std::to_string(peak_fp_vol));
+        CHECK(woke_up, "漫滩入水应触发 ThresholdUp 唤醒事件");
+
+        // 恢复天然岸坎高度并推进跨越完整实岛旱季（至第 1 历年枯水期结束 +240d = Day 325），验证积水完全回排/下渗/蒸发归零回休眠
+        CHECK(w_fp->apply_action_now(st_fp,
+                {st_fp.t_s, ActionKind::SetDoorSill, fp_door, -1, orig_sill, 0.0, "restore_fp_sill"}, err), err);
+        double min_dry_vol = peak_fp_vol;
+        for (int day = 31; day <= 240; ++day) {
+            CHECK(w_fp->advance_to(st_fp, static_cast<double>(day) * kSecPerDay, opt_8t, err), err);
+            min_dry_vol = std::min(min_dry_vol, st_fp.volumes_m3[static_cast<size_t>(fp_cont)]);
+        }
+        const double dry_fp_vol = st_fp.volumes_m3[static_cast<size_t>(fp_cont)];
+        bool fell_back = false;
+        for (const auto &ev : st_fp.events) {
+            if (ev.kind == EventKind::ThresholdDown && ev.subject_id == fp_cont) fell_back = true;
+        }
+        std::cout << "  Floodplain Wake & Reclaim (" << model.graph.containers[static_cast<size_t>(fp_cont)].name
+                  << "): sill " << orig_sill << " -> " << lowered_sill
+                  << " m | peak_V=" << peak_fp_vol << " m3 | min_dry_V=" << min_dry_vol
+                  << " m3 | 240d_V=" << dry_fp_vol
+                  << " m3 | woke=" << (woke_up ? "YES" : "NO") << " | reclaimed=" << (fell_back ? "YES" : "NO") << "\n";
+        CHECK(dry_fp_vol == 0.0, "恢复岸坎进入枯水期后漫滩残水应彻底下渗/蒸发归 0.0 m3");
+        CHECK(fell_back, "漫滩排干后应触发 ThresholdDown 回休眠事件");
+    }
+
+    // 4. 完整 10 实岛历年（3,360 天）折叠快进 + ZZCW 中途存读续算一致性
+    const double t_5yr = 5.0 * 336.0 * kSecPerDay;
+    const double t_10yr = 10.0 * 336.0 * kSecPerDay;
+
+    auto w_10y = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+    WorldState st_10y;
+    CHECK(w_10y->make_initial_state(model.init_volumes_m3, st_10y, err), err);
+    const auto t_10y0 = std::chrono::steady_clock::now();
+    CHECK(w_10y->advance_to(st_10y, t_10yr, opt_8t, err), err);
+    const double ms_10yr = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t_10y0).count();
+    const double res_10yr = compute_mass_residual(st_10y, init_total_v);
+    const double rel_res_10yr = std::abs(res_10yr) / std::max(1.0, st_10y.total_rain_in_m3 + init_total_v);
+
+    auto w_half1 = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+    WorldState st_half;
+    CHECK(w_half1->make_initial_state(model.init_volumes_m3, st_half, err), err);
+    CHECK(w_half1->advance_to(st_half, t_5yr, opt_8t, err), err);
+    const std::string saved_5yr = w_half1->save_state(st_half);
+    CHECK(!saved_5yr.empty());
+
+    auto w_half2 = ContainerWorld::try_create(model.graph, model.weather, {}, err);
+    WorldState st_restored;
+    CHECK(w_half2->load_state(saved_5yr, st_restored, err), err);
+    CHECK(w_half2->advance_to(st_restored, t_10yr, opt_8t, err), err);
+
+    const auto diff_save_cont = compare_states(model.graph, st_10y, st_restored);
+    std::cout << "  10-Island-Year (3,360d) Folded(8T): " << ms_10yr << " ms | ZZCW=" << saved_5yr.size()
+              << " B | MassRes=" << std::scientific << res_10yr << " m3 (rel=" << rel_res_10yr
+              << ") | Save/Restore Cont max_rel=" << diff_save_cont.max_vol_rel
+              << " | events=" << st_10y.events.size() << " (" << (diff_save_cont.event_seq_match ? "EXACT" : diff_save_cont.first_event_mismatch)
+              << ")\n\n" << std::fixed;
+
+    CHECK(std::abs(res_10yr) < 1.0, "10 实岛年绝对质量守恒残差超过 1.0 m3");
+    CHECK(rel_res_10yr < 1e-8, "10 实岛年相对质量守恒残差超过 1e-8");
+    CHECK(diff_save_cont.max_vol_rel < 1e-6, "ZZCW 5 年存读续算与连续 10 年结果偏差超过 1e-6");
+    CHECK(diff_save_cont.event_seq_match, "ZZCW 5 年存读续算事件序列不一致: " + diff_save_cont.first_event_mismatch);
+}
+
 } // namespace
 
-int main() {
+int main(int argc, char **argv) {
     std::cout << std::unitbuf << std::fixed << std::setprecision(4);
+    if (argc > 1 && std::string_view(argv[1]) == "--test7") {
+        test_real_island_6068_1_integration();
+        return g_failures > 0 ? 1 : 0;
+    }
     std::cout << "=====================================================================\n";
     std::cout << "  Zhouzhu Pure-Container Liquid Water Core Library Tests (Step 1)\n";
     std::cout << "=====================================================================\n\n";
@@ -1026,6 +1266,7 @@ int main() {
     test_pump_loop_and_non_metzler_guard();
     test_chained_sky_islands_and_large_chain();
     test_queries_and_live_interventions();
+    test_real_island_6068_1_integration();
 
     if (g_failures > 0) {
         std::cerr << "FAILED: " << g_failures << " check(s) failed.\n";

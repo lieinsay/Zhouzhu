@@ -1,5 +1,6 @@
 // 纯容器液态水独立调试台后端工作进程（零 Godot 依赖、零旧 2D SWE 依赖）。
 // 遵循私有逐行 JSON 协议：一个进程只持有一个实验目录，存档只接受正整数帧序号 {seq}.zzcw。
+#include "liquid_water/container/island_adapter.h"
 #include "liquid_water/container/solver.h"
 #include "liquid_water/container/state_codec.h"
 #include "liquid_water/container/types.h"
@@ -22,6 +23,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -361,7 +363,7 @@ std::vector<WeatherSegment> generate_10yr_weather(uint64_t seed = 424242ULL) {
 }
 
 // ---------------------------------------------------------------------------
-// 4 个纯液态水预设工况定义（严格遵循方案 A：零人文/聚落/建筑跨模块概念）
+// 5 个纯液态水预设工况定义（严格遵循方案 A：零外部跨模块概念）
 // ---------------------------------------------------------------------------
 struct PresetRoles {
     int32_t main_boundary_door = -1;
@@ -403,11 +405,25 @@ struct PresetBundle {
     double horizon_s = kTenYearsSec;
     double default_compare_s = kTenYearsSec;
 
+    bool is_real_island = false;
+    int32_t calendar_year_days = 365;
+    int32_t opening_day = 0;
+    double opening_seconds = 0.0;
+    double rim_direct_area_km2 = 0.0;
+    std::string weather_note;
+    int32_t default_floodplain_door = -1;
+    int32_t default_floodplain_container = -1;
+    int32_t num_rain_zones = 2;
+    std::vector<double> lake_direct_rain_share; // 实岛湖泊分区 (2+l) 中直接湖面受雨面积占比
+
     GraphDef graph;
     std::vector<WeatherSegment> base_weather;
     std::vector<ActionDef> preset_actions;
     std::vector<double> init_volumes;
     std::vector<DoorStubDefaults> door_stub_defaults;
+    std::vector<BasinMeta> basins;
+    std::vector<ContainerMeta> container_meta;
+    std::vector<DoorMeta> door_meta;
     PresetRoles roles;
 };
 
@@ -684,11 +700,102 @@ PresetBundle build_stacked_islands_preset() {
     return p;
 }
 
-PresetBundle make_preset(std::string_view key) {
+PresetBundle build_real_island_6068_1_preset(std::string_view explicit_island_dir) {
+    fs::path resolved_dir;
+    if (!explicit_island_dir.empty()) {
+        resolved_dir = fs::u8path(explicit_island_dir);
+    } else {
+        std::string env_str;
+#ifdef _MSC_VER
+        char *env_buf = nullptr;
+        size_t env_len = 0;
+        if (_dupenv_s(&env_buf, &env_len, "ZHOUZHU_ISLAND_6068_DIR") == 0 && env_buf != nullptr) {
+            env_str = env_buf;
+            std::free(env_buf);
+        }
+#else
+        if (const char *ep = std::getenv("ZHOUZHU_ISLAND_6068_DIR")) env_str = ep;
+#endif
+        if (!env_str.empty()) {
+            resolved_dir = fs::u8path(env_str);
+        } else {
+            const std::vector<fs::path> probes = {
+                fs::u8path("build/p1-review-20261224/all"),
+                fs::u8path("../Zhouzhu/build/p1-review-20261224/all"),
+                fs::u8path("../../build/p1-review-20261224/all"),
+                fs::u8path("../../../Zhouzhu/build/p1-review-20261224/all"),
+            };
+            for (const auto &cand : probes) {
+                std::error_code ec;
+                if (fs::is_regular_file(cand / "watershed" / "island-1.hydro", ec)) {
+                    resolved_dir = cand;
+                    break;
+                }
+            }
+        }
+    }
+    require(!resolved_dir.empty(), "未指定或未找到 6068-1 只读实岛包目录（请通过 --island-dir 传入）");
+
+    IslandPackageSpec spec;
+    spec.dir_path = resolved_dir.u8string();
+    spec.seed = 42;
+    spec.node = 6068;
+    spec.island = 1;
+    spec.start_day = 85;
+    spec.start_seconds = 27000.0;
+    spec.config_sha1 = "852e5c5d867535405c61224c77ee9b9700c730c7";
+    spec.island_sha1 = "3cdf401fa9fcd039cbd3ec23219017596e6ed310";
+
+    zhouzhu::island_data::IslandPackage pkg;
+    std::string err;
+    require(load_island_package_from_dir(spec, pkg, err), err);
+
+    IslandContainerModel model;
+    IslandAdapterOptions opts;
+    require(build_island_container_model(pkg, opts, model, err), err);
+
+    PresetBundle p;
+    p.id = "island-6068-1";
+    p.title = "6068 群 · 1 号岛（实岛只读）";
+    p.subtitle = "19 独立流域 · 30 天然湖盆 + 分段连续河网 + 18 处冲积漫滩 · ZIB1 v5 + ZHY1 水历只读驱动";
+    p.horizon_s = model.horizon_s;
+    p.default_compare_s = 30.0 * kSecPerDay;
+    p.is_real_island = true;
+    p.calendar_year_days = model.calendar_year_days;
+    p.opening_day = model.opening_day;
+    p.opening_seconds = model.opening_seconds;
+    p.rim_direct_area_km2 = model.rim_direct_area_km2;
+    p.weather_note = model.weather_note;
+    p.default_floodplain_door = model.default_floodplain_door;
+    p.default_floodplain_container = model.default_floodplain_container;
+    p.num_rain_zones = model.num_rain_zones;
+
+    const int32_t R = pkg.hydro->reaches();
+    const int32_t L = pkg.hydro->lakes();
+    p.lake_direct_rain_share.assign(static_cast<size_t>(L), 0.0);
+    for (int32_t l = 0; l < L; ++l) {
+        const auto &la = pkg.hydro->areas()[static_cast<size_t>(R + l)];
+        const double denom = la.effective_m2 + la.lake_m2;
+        p.lake_direct_rain_share[static_cast<size_t>(l)] = (denom > 0.0) ? (la.lake_m2 / denom) : -1.0;
+    }
+
+    p.graph = std::move(model.graph);
+    p.base_weather = std::move(model.weather);
+    p.init_volumes = std::move(model.init_volumes_m3);
+    p.door_stub_defaults.resize(p.graph.doors.size());
+    p.basins = std::move(model.basins);
+    p.container_meta = std::move(model.container_meta);
+    p.door_meta = std::move(model.door_meta);
+    // 实岛不使用合成工况专用角色按钮索引（保持全 -1 防止误触错位下标）
+    return p;
+}
+
+PresetBundle make_preset(std::string_view key, std::string_view island_dir = "") {
     if (key == "basin-net-stub") return build_basin_net_preset(false);
     if (key == "basin-net-rigid") return build_basin_net_preset(true);
     if (key == "pump-loop") return build_pump_loop_preset();
     if (key == "stacked-islands") return build_stacked_islands_preset();
+    if (key == "island-6068-1") return build_real_island_6068_1_preset(island_dir);
     throw std::invalid_argument("未知预设工况: " + std::string(key));
 }
 
@@ -836,7 +943,8 @@ public:
             trace.back() = std::move(s);
         } else {
             trace.push_back(std::move(s));
-            if (trace.size() > 96) {
+            const size_t max_trace = preset.graph.containers.size() > 50 ? 48 : 96;
+            if (trace.size() > max_trace) {
                 trace.erase(trace.begin() + 1); // 保留 t=0 初态锚点，滚动淘汰最老中间采样
             }
         }
@@ -997,10 +1105,18 @@ public:
         record_trace_sample();
     }
 
+    int solver_threads() const {
+        if (!world || world->component_count() <= 1) return 1;
+        const unsigned hc = std::thread::hardware_concurrency();
+        return static_cast<int>(std::clamp<unsigned>(hc == 0 ? 4u : hc, 1u, 8u));
+    }
+
     void advance_by(double dt_s, bool fine_step) {
-        require(std::isfinite(dt_s) && dt_s >= 1e-3 && dt_s <= kTenYearsSec + 1.0,
+        const double max_allow = std::max(kTenYearsSec, preset.horizon_s) + 1.0;
+        require(std::isfinite(dt_s) && dt_s >= 1e-3 && dt_s <= max_allow,
                 "推进时长须在 0.001 秒至 10 年之间");
         AdvanceOptions opts;
+        opts.num_threads = solver_threads();
         if (fine_step) {
             opts.folded = false;
             opts.unfolded_dt_s = std::min(1.0, dt_s);
@@ -1051,16 +1167,30 @@ public:
     void apply_weather_override(const std::string &mode) {
         std::string err;
         const double t0 = live.t_s;
+        const size_t nz = static_cast<size_t>(std::max<int32_t>(2, preset.num_rain_zones));
         if (mode == "storm_24h") {
             const double evap = (1.5e-3) / kSecPerDay;
-            const std::vector<double> rain = {(68.0e-3) / kSecPerHour, (58.0e-3) / kSecPerHour};
+            std::vector<double> rain(nz, 0.0);
+            if (!preset.is_real_island) {
+                rain[0] = (68.0e-3) / kSecPerHour;
+                rain[1] = (58.0e-3) / kSecPerHour;
+            } else {
+                const double rain_ms = (68.0e-3) / kSecPerHour;
+                const double yield_ms = (26.0e-3) / kSecPerHour;
+                rain[0] = rain_ms;
+                rain[1] = yield_ms;
+                for (size_t l = 0; l < preset.lake_direct_rain_share.size() && (2 + l) < nz; ++l) {
+                    const double sh = preset.lake_direct_rain_share[l];
+                    rain[2 + l] = (sh < 0.0) ? 0.0 : ((1.0 - sh) * yield_ms + sh * rain_ms);
+                }
+            }
             require(world->set_weather_override(t0, t0 + kSecPerDay, evap, rain, err), err);
-            weather_history.push_back({false, t0, t0 + kSecPerDay, evap, rain, "storm_24h"});
+            weather_history.push_back({false, t0, t0 + kSecPerDay, evap, std::move(rain), "storm_24h"});
         } else if (mode == "drought_30d") {
             const double evap = (9.5e-3) / kSecPerDay;
-            const std::vector<double> rain = {0.0, 0.0};
+            std::vector<double> rain(nz, 0.0);
             require(world->set_weather_override(t0, t0 + 30.0 * kSecPerDay, evap, rain, err), err);
-            weather_history.push_back({false, t0, t0 + 30.0 * kSecPerDay, evap, rain, "drought_30d"});
+            weather_history.push_back({false, t0, t0 + 30.0 * kSecPerDay, evap, std::move(rain), "drought_30d"});
         } else if (mode == "natural") {
             require(world->replace_weather_from(t0, preset.base_weather, err), err);
             weather_history.push_back({true, t0, 0.0, 0.0, {}, "natural"});
@@ -1109,7 +1239,9 @@ public:
             if (live.t_s > 0.0) {
                 target_s = live.t_s;
             } else {
-                target_s = (preset.id == "pump-loop") ? (24.0 * kSecPerHour) : ((2.0 * 365.0 + 215.0) * kSecPerDay);
+                target_s = preset.is_real_island
+                        ? preset.default_compare_s
+                        : ((preset.id == "pump-loop") ? (24.0 * kSecPerHour) : ((2.0 * 365.0 + 215.0) * kSecPerDay));
                 advance_live_too = true;
             }
         } else if (horizon == "auto" || horizon == "current" || horizon.empty()) {
@@ -1123,9 +1255,11 @@ public:
             throw std::invalid_argument("未知双轨对账范围: " + horizon);
         }
 
+        const int n_threads = solver_threads();
         if (advance_live_too) {
             AdvanceOptions opt_live;
             opt_live.folded = true;
+            opt_live.num_threads = n_threads;
             std::string err;
             require(world->advance_to(live, target_s, opt_live, err), err);
             record_trace_sample();
@@ -1142,12 +1276,20 @@ public:
 
         AdvanceOptions opt_u;
         opt_u.folded = false;
-        if (target_s <= 3.0 * kSecPerDay) opt_u.unfolded_dt_s = 1.0;
-        else if (target_s <= 45.0 * kSecPerDay) opt_u.unfolded_dt_s = 10.0;
-        else opt_u.unfolded_dt_s = 60.0;
+        opt_u.num_threads = n_threads;
+        if (preset.is_real_island) {
+            if (target_s <= 2.0 * kSecPerDay) opt_u.unfolded_dt_s = 1.0;
+            else if (target_s <= 7.0 * kSecPerDay) opt_u.unfolded_dt_s = 10.0;
+            else opt_u.unfolded_dt_s = 60.0;
+        } else {
+            if (target_s <= 3.0 * kSecPerDay) opt_u.unfolded_dt_s = 1.0;
+            else if (target_s <= 45.0 * kSecPerDay) opt_u.unfolded_dt_s = 10.0;
+            else opt_u.unfolded_dt_s = 60.0;
+        }
 
         AdvanceOptions opt_f;
         opt_f.folded = true;
+        opt_f.num_threads = n_threads;
 
         const auto t_u0 = Clock::now();
         require(w_unfold->advance_to(st_u, target_s, opt_u, err), "持续展开轨失败: " + err);
@@ -1358,6 +1500,14 @@ public:
         out << ",\"subtitle\":"; write_json_str(out, preset.subtitle);
         out << ",\"horizon_s\":"; write_json_num(out, preset.horizon_s);
         out << ",\"default_compare_s\":"; write_json_num(out, preset.default_compare_s);
+        out << ",\"is_real_island\":" << (preset.is_real_island ? "true" : "false");
+        out << ",\"calendar_year_days\":" << preset.calendar_year_days;
+        out << ",\"opening_day\":" << preset.opening_day;
+        out << ",\"opening_seconds\":"; write_json_num(out, preset.opening_seconds);
+        out << ",\"rim_direct_area_km2\":"; write_json_num(out, preset.rim_direct_area_km2);
+        out << ",\"weather_note\":"; write_json_str(out, preset.weather_note);
+        out << ",\"default_floodplain_door\":" << preset.default_floodplain_door;
+        out << ",\"default_floodplain_container\":" << preset.default_floodplain_container;
         const auto &rl = preset.roles;
         out << ",\"roles\":{\"main_boundary_door\":" << rl.main_boundary_door
             << ",\"bypass_door\":" << rl.bypass_door
@@ -1381,6 +1531,22 @@ public:
             << ",\"lower_pool_container\":" << rl.lower_pool_container
             << ",\"has_bucket_ops\":" << (rl.has_bucket_ops ? "true" : "false")
             << ",\"has_pump_loop\":" << (rl.has_pump_loop ? "true" : "false") << "}}";
+
+        out << ",\"basins\":[";
+        for (size_t bi = 0; bi < preset.basins.size(); ++bi) {
+            if (bi > 0) out << ',';
+            const auto &bm = preset.basins[bi];
+            out << "{\"basin_id\":" << bm.basin_id
+                << ",\"name\":"; write_json_str(out, bm.name);
+            out << ",\"catchment_area_km2\":"; write_json_num(out, bm.catchment_area_km2);
+            out << ",\"effective_area_m2\":"; write_json_num(out, bm.effective_area_m2);
+            out << ",\"lake_count\":" << bm.lake_count
+                << ",\"reach_count\":" << bm.reach_count
+                << ",\"container_count\":" << bm.container_count
+                << ",\"floodplain_count\":" << bm.floodplain_count
+                << ",\"has_main_stem\":" << (bm.has_main_stem ? "true" : "false") << '}';
+        }
+        out << ']';
 
         out << ",\"elapsed_s\":"; write_json_num(out, live.t_s);
         out << ",\"component_count\":" << world->component_count();
@@ -1464,7 +1630,22 @@ public:
             }
 
             out << "{\"idx\":" << i << ",\"name\":"; write_json_str(out, cd.name);
-            out << ",\"component_id\":" << world->component_of_container(static_cast<int32_t>(i));
+            const int32_t comp_id = world->component_of_container(static_cast<int32_t>(i));
+            out << ",\"component_id\":" << comp_id;
+            if (i < preset.container_meta.size()) {
+                const auto &cm = preset.container_meta[i];
+                if (std::isfinite(cm.x_m) && std::isfinite(cm.z_m)) {
+                    out << ",\"x_m\":"; write_json_num(out, cm.x_m);
+                    out << ",\"z_m\":"; write_json_num(out, cm.z_m);
+                }
+                out << ",\"kind\":"; write_json_str(out, cm.kind);
+                out << ",\"basin_id\":" << cm.basin_id;
+                out << ",\"is_main_stem\":" << (cm.is_main_stem ? "true" : "false");
+                out << ",\"is_ephemeral\":" << (cm.is_ephemeral ? "true" : "false");
+            } else {
+                out << ",\"kind\":\"synthetic\",\"basin_id\":" << comp_id
+                    << ",\"is_main_stem\":false,\"is_ephemeral\":false";
+            }
             out << ",\"volume_m3\":"; write_json_num(out, vol);
             out << ",\"capacity_m3\":"; write_json_num(out, cap);
             out << ",\"display_capacity_m3\":"; write_json_num(out, display_cap);
@@ -1517,6 +1698,14 @@ public:
 
             out << "{\"idx\":" << e << ",\"name\":"; write_json_str(out, dd.name);
             out << ",\"a\":" << dd.a << ",\"b\":" << dd.b;
+            if (e < preset.door_meta.size()) {
+                const auto &dm = preset.door_meta[e];
+                out << ",\"kind\":"; write_json_str(out, dm.kind);
+                out << ",\"basin_id\":" << dm.basin_id;
+            } else {
+                out << ",\"kind\":"; write_json_str(out, dd.b < 0 ? "cliff" : "channel");
+                out << ",\"basin_id\":" << world->component_of_container(dd.a);
+            }
             out << ",\"two_way\":" << (dd.two_way ? "true" : "false");
             out << ",\"feeds_waterfall\":" << (dd.feeds_waterfall ? "true" : "false");
             out << ",\"waterfall_delay_s\":"; write_json_num(out, dd.waterfall_delay_s);
@@ -1668,9 +1857,21 @@ public:
 } // namespace
 
 int main(int argc, char **argv) try {
-    require(argc == 3 && std::string_view(argv[1]) == "--preset",
-            "参数错误，用法: zhouzhu_container_water_lab_worker --preset <preset_id>");
-    ContainerExperiment exp(make_preset(argv[2]));
+    std::string preset_id;
+    std::string island_dir;
+    for (int i = 1; i < argc; ++i) {
+        const std::string_view arg(argv[i]);
+        if (arg == "--preset" && i + 1 < argc) {
+            preset_id = argv[++i];
+        } else if (arg == "--island-dir" && i + 1 < argc) {
+            island_dir = argv[++i];
+        } else {
+            throw std::invalid_argument("参数错误，用法: zhouzhu_container_water_lab_worker --preset <preset_id> [--island-dir <path>]");
+        }
+    }
+    require(!preset_id.empty(),
+            "参数错误，用法: zhouzhu_container_water_lab_worker --preset <preset_id> [--island-dir <path>]");
+    ContainerExperiment exp(make_preset(preset_id, island_dir));
 
     // 启动首帧自动输出 open 结果
     {
