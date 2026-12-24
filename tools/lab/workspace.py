@@ -1,0 +1,223 @@
+"""本机实验工作区。后台线程独占可写域，HTTP 只读最后一次发布的结果。"""
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import threading
+import time
+import uuid
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def write_json(path, data):
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":")), encoding="utf8")
+    temp.replace(path)
+
+
+class Workspace:
+    def __init__(self, module, root):
+        self.module = module
+        self.root = Path(root)
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.lock = threading.RLock()
+        self.executor = ThreadPoolExecutor(max_workers=3)
+        self.workers = {}
+        self.stops = {}
+        self.records = {}
+        self.closing = False
+        for path in sorted(self.root.glob("*/record.json")):
+            record = json.loads(path.read_text(encoding="utf8"))
+            if record["id"] == path.parent.name and uuid.UUID(hex=record["id"]).hex == record["id"]:
+                record.update(readonly=True)
+                self.records[record["id"]] = record
+
+    def close(self):
+        with self.lock:
+            self.closing = True
+            for stop in self.stops.values():
+                stop.set()
+        self.executor.shutdown(wait=True)
+        for worker in self.workers.values():
+            worker.close()
+
+    def get(self, key, grid=False):
+        with self.lock:
+            r = self.records[key]
+            if grid:
+                seq = r.get("grid_seq")
+                if not seq:
+                    raise ValueError("尚无已发布地图")
+                return json.loads((self.root / key / f"map-{seq}.json").read_text(encoding="utf8"))
+            return dict(r, events=r["events"].copy())
+
+    def listing(self):
+        with self.lock:
+            fields = ("id", "source", "mode", "created", "readonly", "task", "status", "rev",
+                      "progress", "consistent", "error", "elapsed_s", "updated")
+            return sorted(({k: r.get(k) for k in fields} for r in self.records.values()),
+                          key=lambda r: r["created"], reverse=True)
+
+    def _release(self, key):
+        self.records[key]["readonly"] = True
+        worker = self.workers.pop(key, None)
+        if worker:
+            self.executor.submit(worker.close)
+
+    def _new(self, key, mode, parent=None):
+        if not isinstance(key, str) or key not in self.module.SOURCES or mode not in ("view", "edit", "compare"):
+            raise ValueError("未知登记样本或模式")
+        if len(self.stops) >= 3:
+            raise ValueError("已有三个后台任务，请稍后再试")
+        uid = uuid.uuid4().hex
+        (self.root / uid).mkdir()
+        r = dict(id=uid, source=key, mode=mode, created=now(), rev=0, events=[], readonly=mode == "view",
+                 parent=parent, status="ready", consistent=None)
+        self.records[uid] = r
+        return r
+
+    def submit(self, body):
+        if not isinstance(body, dict) or set(body) - {"source", "mode", "id", "action", "value", "rev"}:
+            raise ValueError("未知请求字段")
+        with self.lock:
+            if self.closing:
+                raise ValueError("服务正在关闭")
+            expected = imported = None
+            if "source" in body:
+                if set(body) - {"source", "mode"}:
+                    raise ValueError("创建实验字段错误")
+                mode = body.get("mode", "edit")
+                r = self._new(body["source"], mode)
+                action, value = mode, None
+                plan = [("open", None)] + (self.module.COMPARE if mode == "compare" else [])
+            else:
+                key, action, value = body.get("id"), body.get("action"), body.get("value")
+                if not isinstance(key, str) or not isinstance(action, str) or "mode" in body:
+                    raise ValueError("操作缺少实验或动作")
+                r = self.records[key]
+                if body.get("rev") != r["rev"]:
+                    raise ValueError("实验已更新，请刷新后再操作")
+                plan = self.module.plan(action, value, r["events"])
+                if action == "pause" and key in self.stops and not r["readonly"]:
+                    self.stops[key].set()
+                    r["phase"] = "等待当前段完成"
+                    return self.get(key)
+                if key in self.stops or action == "pause":
+                    raise ValueError("任务冲突或已暂停")
+                if action in ("replay", "fork"):
+                    if not r["events"]:
+                        raise ValueError("没有可用的接受帧")
+                    expected = r["identity"]
+                    if action == "fork":
+                        plan = [("open", None), ("import", None)]
+                        imported = (self.root / key / f"{value}.zhws", r["events"][value-1]["sha256"])
+                    else:
+                        plan = [(e["op"], e["value"]) for e in r["events"]]
+                        for e in r["events"]:
+                            if e["op"] == "import":
+                                imported = (self.root / key / f"{e['seq']}.zhws", e["sha256"])
+                    r = self._new(r["source"], "edit", key)
+                elif r["readonly"]:
+                    raise ValueError("现场或归档只读，可在新实验重跑或从存档复制")
+                elif action == "restore":
+                    self.module.verify_frame(self.root / key, value, r["events"])
+                elif action == "archive":
+                    self._release(key)
+                    r["rev"] += 1
+                    write_json(self.root / key / "record.json", r)
+                    return self.get(key)
+            uid = r["id"]
+            if len(r["events"]) + len(plan) > 5000:
+                raise ValueError("已达实验记录上限，请从接受帧另开实验")
+            self.stops[uid] = stop = threading.Event()
+            r.update(rev=r["rev"] + 1, task=action, status="running", phase="准备", updated=now(),
+                     progress=0, error=None, requested=value, actual_rate=None)
+            self.executor.submit(self._run, r, plan, stop, expected, imported)
+            return self.get(uid)
+
+    def _run(self, r, plan, stop, expected, imported):
+        uid, key = r["id"], r["source"]
+        folder = self.root / uid
+        worker = self.workers.get(uid)
+        start = time.perf_counter()
+        running = r["task"] == "run"
+        status, error = "completed", None
+        advanced = 0.
+        try:
+            if not worker:
+                identity = self.module.identity(key)
+                if expected and identity != expected:
+                    raise ValueError("原实验与当前输入或求解器指纹不一致，保留原记录")
+                with self.lock:
+                    r["identity"] = identity
+                    r["phase"] = "装载开局"
+                worker = self.module.Worker(folder, key)
+            count = 5000 - len(r["events"]) if running else len(plan)
+            last_grid = 0
+            for index in range(count):
+                if stop.is_set() and r["events"]:
+                    status = "paused"
+                    break
+                op, value = ("advance", .125) if running else plan[index]
+                seq = len(r["events"]) + 1
+                with self.lock:
+                    r["phase"] = op
+                before = time.perf_counter()
+                data = worker.execute(op, value, seq, r["events"], imported)
+                event = dict(seq=seq, op=op, value=value, at=now(), task_rev=r["rev"], task=r["task"],
+                             requested=r["requested"], wall_ms=(time.perf_counter()-before)*1000, **data)
+                if op in ("advance", "step", "macro"):
+                    advanced += data["a"]["elapsed_s"] - r["elapsed_s"]
+                with self.lock:
+                    r["events"].append(event)
+                    if data.get("consistent") is False:
+                        r["consistent"] = False
+                    elif "consistent" in data and r["consistent"] is None:
+                        r["consistent"] = True
+                    r.update(elapsed_s=data["a"]["elapsed_s"], updated=event["at"],
+                             progress=None if running else (index+1)/count,
+                             actual_rate=advanced / max(.000001, time.perf_counter()-start))
+                if index+1 == count or time.perf_counter() - last_grid > .6 or "sha256" in data:
+                    self._publish_map(worker, folder, r, seq)
+                    last_grid = time.perf_counter()
+                if running and r["requested"]:
+                    stop.wait(max(0, advanced/r["requested"] - (time.perf_counter()-start)))
+            if r["events"] and r.get("grid_seq") != len(r["events"]):
+                self._publish_map(worker, folder, r, len(r["events"]))
+            if running and status != "paused":
+                status = "limit"
+        except Exception as exc:
+            status, error = "failed", str(exc)
+        with self.lock:
+            if worker and (error or r["readonly"] or self.closing):
+                self.workers.pop(uid, None)
+                if self.closing:
+                    worker.close()
+                else:
+                    self.executor.submit(worker.close)
+            elif worker:
+                self.workers[uid] = worker
+                # 新输入成功后才收起旧副本，活动任务不会被挤掉。
+                idle = [k for k in self.workers if k not in self.stops]
+                if len(self.workers) > 3 and idle:
+                    self._release(min(idle, key=lambda k: self.records[k]["updated"]))
+            if error:
+                r["readonly"] = True
+            r.update(status=status, phase=None, error=error, wall_ms=(time.perf_counter()-start)*1000, updated=now())
+            self.stops.pop(uid)
+            try:
+                write_json(folder / "record.json", r)
+            except OSError as exc:
+                r.update(status="failed", error=f"记录写入失败 {exc}")
+
+    def _publish_map(self, worker, folder, r, seq):
+        grid = worker.grid()
+        write_json(folder / f"map-{seq}.json", dict(seq=seq, **grid))
+        with self.lock:
+            old = r.get("grid_seq")
+            r["grid_seq"] = seq
+        if old and not "sha256" in r["events"][old-1]:
+            (folder / f"map-{old}.json").unlink(missing_ok=True)

@@ -1,0 +1,97 @@
+{
+  "tank": {
+    "name": "人工水槽 · 128 × 32 m",
+    "weather": "tank",
+    "day": 0
+  },
+  "6070-43": {
+    "name": "6070 群 · 43 号岛",
+    "group": "build/p2-audit-20261224/6070-43",
+    "seed": 7,
+    "node": 6070,
+    "island": 43,
+    "day": 42.5,
+    "weather": "ZWW2",
+    "config_sha1": "852e5c5d867535405c61224c77ee9b9700c730c7",
+    "island_sha1": "3cdf401fa9fcd039cbd3ec23219017596e6ed310",
+    "sha256": {
+      "weather.tsv": "d076c941a0ce76afbfa7c32f083e43aa057e25c228c23836cd40ac5f1a5e9f5a",
+      "watershed/config.tsv": "553a7c9332d8bb021a622089c8506241919074ab8c1c10061d748ffd24012022",
+      "watershed/weather.bin": "f521efc4a28d0f25e2ca41056a332a857420b27fab4012b99b12d789444732b1",
+      "watershed/island-43.zib": "6c56af79ff336265506f3d941478885a625dafa07f3e670eddaff61f408618a4",
+      "watershed/island-43.hydro": "88f273ef8869be3fdd78eb7827d26cbad72074f796b5bff08a675a50acafc691"
+    }
+  },
+  "6070-1": {
+    "name": "6070 群 · 1 号岛",
+    "group": "build/p1-review-20261224/other-seed",
+    "seed": 7,
+    "node": 6070,
+    "island": 1,
+    "day": 42.5,
+    "weather": "ZWW2",
+    "config_sha1": "852e5c5d867535405c61224c77ee9b9700c730c7",
+    "island_sha1": "3cdf401fa9fcd039cbd3ec23219017596e6ed310",
+    "sha256": {
+      "weather.tsv": "d076c941a0ce76afbfa7c32f083e43aa057e25c228c23836cd40ac5f1a5e9f5a",
+      "watershed/config.tsv": "553a7c9332d8bb021a622089c8506241919074ab8c1c10061d748ffd24012022",
+      "watershed/weather.bin": "f521efc4a28d0f25e2ca41056a332a857420b27fab4012b99b12d789444732b1",
+      "watershed/island-1.zib": "6636bccda047d0de4e2714d76b291b88633393c735672360a2b9675f09f2b848",
+      "watershed/island-1.hydro": "faec263e91d333020006c937d928b47f80481eff5a184f5a3a2ebe57e70439e7"
+    }
+  },
+  "6068-1": {
+    "name": "6068 群 · 1 号岛",
+    "group": "build/p1-review-20261224/all",
+    "seed": 42,
+    "node": 6068,
+    "island": 1,
+    "day": 85.3125,
+    "weather": "ZWW2",
+    "config_sha1": "852e5c5d867535405c61224c77ee9b9700c730c7",
+    "island_sha1": "3cdf401fa9fcd039cbd3ec23219017596e6ed310",
+    "sha256": {
+      "weather.tsv": "7b6f6a5e1300ff2a3a0b4e3a4899c6d1aa21b5457215fd21c64f7532b096bfa6",
+      "watershed/config.tsv": "553a7c9332d8bb021a622089c8506241919074ab8c1c10061d748ffd24012022",
+      "watershed/weather.bin": "8a5f5e7eb4bf43519c02d997c4a6b46356aa486577f8716ac68b8513a8cd2714",
+      "watershed/island-1.zib": "7ab1d17f9893ae916e1bf6c34b99671706c4fbb1aefc09a0a402db8b3b7f651a",
+      "watershed/island-1.hydro": "494e01aa62b1fe1a3afa2f4436076a2d88ab5dddf8dc3fa0e25b8eb5b69823a2"
+    }
+  },
+  "6068-0": {
+    "name": "6068 群 · 0 号岛",
+    "group": "build/p1-review-20261224/one",
+    "seed": 42,
+    "node": 6068,
+    "island": 0,
+    "day": 85.31319444444445,
+    "weather": "ZWW2",
+    "config_sha1": "852e5c5d867535405c61224c77ee9b9700c730c7",
+    "island_sha1": "3cdf401fa9fcd039cbd3ec23219017596e6ed310",
+    "sha256": {
+      "weather.tsv": "7b6f6a5e1300ff2a3a0b4e3a4899c6d1aa21b5457215fd21c64f7532b096bfa6",
+      "watershed/config.tsv": "553a7c9332d8bb021a622089c8506241919074ab8c1c10061d748ffd24012022",
+      "watershed/weather.bin": "8a5f5e7eb4bf43519c02d997c4a6b46356aa486577f8716ac68b8513a8cd2714",
+      "watershed/island-0.zib": "7ac74c21a9c6f21045ff2f08aeff17851397b449e647fe436b138990fe7a28dd",
+      "watershed/island-0.hydro": "f86a734a1d1b05dcebe0068f112d108d78f80a80a460177809d0a0e25e926dc5"
+    }
+  },
+  "hydro2": {
+    "name": "Hydro2 · 6068 群 1 号岛",
+    "group": "build/island-body-6068-hydro2/game/groups/6068",
+    "seed": 42,
+    "node": 6068,
+    "island": 1,
+    "day": 85.3125,
+    "weather": "ZWW1",
+    "config_sha1": "852e5c5d867535405c61224c77ee9b9700c730c7",
+    "island_sha1": "3cdf401fa9fcd039cbd3ec23219017596e6ed310",
+    "sha256": {
+      "weather.tsv": "7b6f6a5e1300ff2a3a0b4e3a4899c6d1aa21b5457215fd21c64f7532b096bfa6",
+      "watershed/config.tsv": "553a7c9332d8bb021a622089c8506241919074ab8c1c10061d748ffd24012022",
+      "watershed/weather.bin": "1a26da48d0162612608a4f1ecf93a77865b86d6f7dc9a0713b2ec7b331311d4f",
+      "watershed/island-1.zib": "7ab1d17f9893ae916e1bf6c34b99671706c4fbb1aefc09a0a402db8b3b7f651a",
+      "watershed/island-1.hydro": "8535bafca85c19ba73c0ee1d15d35a31c847751e8e81e50b4049a16400b18bea"
+    }
+  }
+}
