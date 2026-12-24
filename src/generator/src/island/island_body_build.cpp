@@ -1,3 +1,4 @@
+#include "outlet_path.hpp"
 #include "skyisle/island/island_body_3d.hpp"
 
 #include <algorithm>
@@ -2826,19 +2827,37 @@ IslandBody3D IslandBody3D::build_from_structural_group(const Group& g, const Gro
         }
         spline_tangents(s);
         double angle = std::atan2(s.back().tz, s.back().tx);
+        const double clearance = std::max(24., width) + .05;
+        const double limit = ds / std::max(4.*width, 2.*ds);
+        const size_t budget = std::min(size_t(body.rows+body.cols)*2, size_t(65535)-std::min<size_t>(65535,last+1));
+        std::vector<double> route;
+        const auto coast = [&](double x, double z) {
+            return eval_bspline(body.ctrl_coast_m, body.rows, body.cols,
+                (x-body.x0_m)/body.spacing_m, (z-body.z0_m)/body.spacing_m, body.spacing_m);
+        };
         for (;;) {
             const auto& a = s.back();
             double gx, gz;
             const double cd = eval_bspline(body.ctrl_coast_m, body.rows, body.cols,
                 (a.x-body.x0_m)/body.spacing_m, (a.z-body.z0_m)/body.spacing_m, body.spacing_m, &gx, &gz);
             // 端盖的半宽衰减和厘米量化余量全部留在崖外。
-            if (cd <= -std::max(24., width) - .05) break;
-            if (s.size() - last > size_t(body.rows + body.cols) * 2 || s.size() >= 65535)
-                throw std::runtime_error("river outlet did not reach the coast");
+            if (cd <= -clearance) break;
+            if (s.size()-last-1 >= budget || (!route.empty() && s.size()-last-1 >= route.size())) {
+                const auto& origin = s[last];
+                if (!route.empty()) throw std::runtime_error("outlet route did not reproduce its coast clearance");
+                route = outlet_headings(origin.x, origin.z, std::atan2(origin.tz, origin.tx),
+                        ds, limit, clearance, budget, coast);
+                if (route.empty())
+                    throw std::runtime_error("river outlet did not reach the coast: island=" + std::to_string(body.island_id)
+                            + " reach=" + std::to_string(r.id) + " clearance_m=" + std::to_string(clearance));
+                s.resize(last+1);
+                continue;
+            }
             // 能沿现有切线出岛就不动；擦岸或背岸时按弯曲半径约束渐转向岸外。
             const double nx = std::cos(angle), nz = std::sin(angle);
-            if (s.size() > last + 1 && gx*nx + gz*nz > -.65 * std::hypot(gx,gz)) {
-                const double limit = ds / std::max(4.*width, 2.*ds);
+            if (!route.empty()) {
+                angle = route.at(s.size()-last-1);
+            } else if (s.size() > last + 1 && gx*nx + gz*nz > -.65 * std::hypot(gx,gz)) {
                 angle += std::clamp(std::atan2(gx*nz - gz*nx, -gx*nx - gz*nz), -limit, limit);
             }
             auto p = a;
