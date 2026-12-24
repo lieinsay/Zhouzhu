@@ -1,0 +1,364 @@
+"""纯容器液态水独立调试台模块（方案 A：纯水文容器、接触边界与双轨对账）。"""
+import hashlib
+import json
+import math
+from pathlib import Path
+import shutil
+import subprocess
+import threading
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+STATE_EXT = ".zzcw"
+TEN_YEARS_S = 10.0 * 365.0 * 86400.0
+
+FILES = {
+    "/": ("container.html", "text/html"),
+    "/favicon.svg": ("favicon.svg", "image/svg+xml"),
+    "/favicon.ico": ("favicon.svg", "image/svg+xml"),
+    "/container.css": ("container.css", "text/css"),
+    "/container_3d.js": ("container_3d.js", "text/javascript"),
+    "/container_2d.js": ("container_2d.js", "text/javascript"),
+    "/container_app.js": ("container_app.js", "text/javascript"),
+}
+
+SOURCES = {
+    "basin-net-stub": {
+        "kind": "synthetic",
+        "title": "多容器水网 · 边界突发测试桩",
+        "containers": 19,
+        "doors": 18,
+        "horizon_s": TEN_YEARS_S,
+        "summary": "含双湖双向倒流、三段阶梯河、主挡水边界外部冲刷测试桩、侧向分流槽、下渗土层、低洼干盆地、悬崖在途水与封闭移动容器",
+    },
+    "basin-net-rigid": {
+        "kind": "synthetic",
+        "title": "多容器水网 · 刚性边界与侧分流",
+        "containers": 19,
+        "doors": 18,
+        "horizon_s": TEN_YEARS_S,
+        "summary": "同拓扑 10 年四季天气，主挡水边界设为刚性并开启侧向分流槽，对照低洼干盆地全程 0 积水休眠",
+    },
+    "pump-loop": {
+        "kind": "synthetic",
+        "title": "落水驱动回抽闭环",
+        "containers": 2,
+        "doors": 1,
+        "horizon_s": 86400.0,
+        "summary": "高位塔盆 → 落水驱动槽 → 低位承接水池 + 机械回抽端口 η=0.55，直观核验重力势能单调耗散、无永动机",
+    },
+    "stacked-islands": {
+        "kind": "synthetic",
+        "title": "上下双浮空岛 · 500m 瀑布串联",
+        "containers": 7,
+        "doors": 8,
+        "horizon_s": TEN_YEARS_S,
+        "summary": "上岛(510~568m) 与下岛(8~28m) 锁定同一因果组，上岛主边界突发失稳经 500m 瀑布级联唤醒下岛低洼干盆地",
+    },
+}
+
+COMPARE = [("compare_tracks", {"horizon": "auto"})]
+
+METRICS = {
+    "elapsed_s": ["模拟时刻", "s"],
+    "stored_m3": ["域内总存水（含在途）", "m³"],
+    "inflight_m3": ["悬崖空中在途水", "m³"],
+    "rain_in_m3": ["累计降雨入账", "m³"],
+    "external_in_m3": ["累计外部注水", "m³"],
+    "evap_out_m3": ["累计蒸发损耗", "m³"],
+    "deep_seep_out_m3": ["累计深层下渗导出", "m³"],
+    "export_m3": ["累计离岛导出", "m³"],
+    "mass_residual_m3": ["全域质量守恒残差", "m³"],
+    "energy_mj": ["总重力势能", "MJ"],
+    "event_count": ["水文事件累计数", "条"],
+    "breached_count": ["已失稳边界数", "处"],
+    "alarm_count": ["越线激活阈值数", "处"],
+}
+
+ACTIONS = {
+    "step": "推进一个精细观测步（默认 1.0 s，可选 0.001~60 s）",
+    "advance": "折叠快进指定时长（0.001 s ~ 10 年 315360000 s）",
+    "run": "连续倍速播放（倍率 s/s，0 表示不限速）",
+    "pause": "请求在下一段边界暂停播放",
+    "set_door_sill": "调整接触边界门槛高度 {\"door_idx\": int, \"sill_m\": float}",
+    "set_door_conductance": "调整接触边界导水开度 {\"door_idx\": int, \"conductance\": float}",
+    "set_boundary_stub": "切换外部边界响应桩模式 {\"door_idx\": int, \"mode\": \"rigid\"|\"erodible\"}",
+    "weather_override": "切换天气输入 {\"preset\": \"storm_24h\"|\"drought_30d\"|\"natural\"}",
+    "bucket_op": "封闭移动容器与干坡实验 {\"op\": \"scoop_20l\"|\"cap\"|\"uncap\"|\"pour_10l\"|\"dump_500l\"}",
+    "inject_container": "向指定容器单次注水 {\"container_idx\": int, \"volume_m3\": float}",
+    "compare_tracks": "执行持续展开轨 vs 折叠快进轨全历史对账（可选 auto / current / short / full_10y）",
+    "compare": "从开局运行标准双轨对账（已有操作时先重置）",
+    "reset": "重置实验至原始开局初态",
+    "save": "保存当前规范状态快照（ZZCW）",
+    "restore": "事务式恢复到指定存档序号",
+    "archive": "归档为只读实验记录",
+    "replay": "在新实验中按完整操作历史原样重跑",
+    "fork": "从指定快照序号分支复制出可写新实验",
+}
+
+SCHEMA = dict(
+    module="纯容器液态水",
+    sources=SOURCES,
+    metrics=METRICS,
+    actions=ACTIONS,
+    compare=COMPARE,
+    fields="a 为当前折叠轨状态摘要；执行 compare_tracks 后附带 b（持续展开轨摘要）与 compare_summary；完整容器/边界/事件/对账明细通过 GET /api/jobs/{id}/scene（或 /map）读取。",
+    verdict="consistent 同时核验全量水文事件顺序与时差、逐容器相对误差(<1e-5)、边界门槛高度差(<1e-6 m)及全域质量守恒残差。",
+)
+
+
+def resolve_exe():
+    primary = ROOT / "build-water/zhouzhu_container_water_lab_worker.exe"
+    if primary.is_file():
+        return primary
+    fallback = ROOT / "cmake-build-debug/zhouzhu_container_water_lab_worker.exe"
+    return fallback
+
+
+EXE = resolve_exe()
+
+
+def digest(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def verify_frame(folder, seq, events):
+    ev = events[seq - 1]
+    path = folder / f"{seq}.zzcw"
+    if not path.is_file() or digest(path) != ev["sha256"]:
+        raise ValueError("存档缺失或指纹不符")
+    env_sha = ev.get("env_sha256")
+    if env_sha is not None:
+        env_file = folder / f"{seq}.env.json"
+        if not env_file.is_file() or digest(env_file) != env_sha:
+            raise ValueError("存档环境元数据缺失或指纹不符")
+
+
+def make_import_spec(folder, seq, ev):
+    return (folder / f"{seq}.zzcw", ev["sha256"], ev.get("env_sha256"))
+
+
+def identity(key):
+    if key not in SOURCES:
+        raise ValueError("未知预设工况")
+    exe = resolve_exe()
+    if not exe.is_file():
+        raise ValueError("请先构建 zhouzhu_container_water_lab_worker")
+    return dict(source=SOURCES[key], worker_sha256=digest(exe))
+
+
+def run_step(requested):
+    rate = float(requested) if isinstance(requested, (int, float)) and requested > 0 else 86400.0
+    dt = max(1.0, min(TEN_YEARS_S, rate * 0.125))
+    return ("advance", dt)
+
+
+def _is_num(x):
+    return type(x) in (int, float) and math.isfinite(x)
+
+
+def _is_int(x):
+    return type(x) is int and -2147483647 <= x <= 2147483647
+
+
+def plan(action, value, events):
+    if action not in ACTIONS:
+        raise ValueError("未知操作")
+
+    if action in ("pause", "reset", "save", "archive", "replay"):
+        if value is not None:
+            raise ValueError("该操作不接受多余参数")
+        return [(action, None)]
+
+    if action == "compare":
+        if value is not None:
+            raise ValueError("compare 不接受参数，指定范围请用 compare_tracks")
+        return ([("reset", None)] if len(events) > 1 else []) + COMPARE
+
+    if action == "step":
+        if value is None:
+            return [("step", 1.0)]
+        if not _is_num(value) or not 0.001 <= float(value) <= 60.0:
+            raise ValueError("step 步长须在 0.001 ~ 60 秒之间")
+        return [("step", float(value))]
+
+    if action == "advance":
+        dt = value.get("dt") if isinstance(value, dict) and set(value) == {"dt"} else value
+        if not _is_num(dt) or not 0.001 <= float(dt) <= TEN_YEARS_S:
+            raise ValueError("advance 时长须在 0.001 秒 ~ 10 年之间")
+        return [("advance", float(dt))]
+
+    if action == "run":
+        if not _is_num(value) or not (value == 0 or 0.1 <= float(value) <= 30.0 * 86400.0):
+            raise ValueError("run 倍速须为 0 或 0.1 ~ 2592000 秒/秒")
+        return [("run", float(value))]
+
+    if action in ("restore", "fork"):
+        if not _is_int(value) or not 1 <= value <= len(events) or "sha256" not in events[value - 1]:
+            raise ValueError("需指定有效 ZZCW 快照序号")
+        return [(action, value)]
+
+    if action == "set_door_sill":
+        if (not isinstance(value, dict) or set(value) != {"door_idx", "sill_m"}
+                or not _is_int(value["door_idx"]) or value["door_idx"] < 0
+                or not _is_num(value["sill_m"]) or not -500.0 <= float(value["sill_m"]) <= 5000.0):
+            raise ValueError(ACTIONS[action])
+        return [(action, {"door_idx": value["door_idx"], "sill_m": float(value["sill_m"])})]
+
+    if action == "set_door_conductance":
+        if (not isinstance(value, dict) or set(value) != {"door_idx", "conductance"}
+                or not _is_int(value["door_idx"]) or value["door_idx"] < 0
+                or not _is_num(value["conductance"]) or not 0.0 <= float(value["conductance"]) <= 10000.0):
+            raise ValueError(ACTIONS[action])
+        return [(action, {"door_idx": value["door_idx"], "conductance": float(value["conductance"])})]
+
+    if action == "set_boundary_stub":
+        if (not isinstance(value, dict) or set(value) != {"door_idx", "mode"}
+                or not _is_int(value["door_idx"]) or value["door_idx"] < 0
+                or value["mode"] not in ("rigid", "erodible")):
+            raise ValueError(ACTIONS[action])
+        return [(action, {"door_idx": value["door_idx"], "mode": value["mode"]})]
+
+    if action == "weather_override":
+        preset = value.get("preset") if isinstance(value, dict) and set(value) == {"preset"} else value
+        if preset not in ("storm_24h", "drought_30d", "natural"):
+            raise ValueError(ACTIONS[action])
+        return [(action, {"preset": preset})]
+
+    if action == "bucket_op":
+        bop = value.get("op") if isinstance(value, dict) and set(value) == {"op"} else value
+        if bop not in ("scoop_20l", "cap", "uncap", "pour_10l", "dump_500l"):
+            raise ValueError(ACTIONS[action])
+        return [(action, {"op": bop})]
+
+    if action == "inject_container":
+        if (not isinstance(value, dict) or set(value) != {"container_idx", "volume_m3"}
+                or not _is_int(value["container_idx"]) or value["container_idx"] < 0
+                or not _is_num(value["volume_m3"]) or not 0.0 < float(value["volume_m3"]) <= 5.0e6):
+            raise ValueError(ACTIONS[action])
+        return [(action, {"container_idx": value["container_idx"], "volume_m3": float(value["volume_m3"])})]
+
+    if action == "compare_tracks":
+        if value is None:
+            hz = "auto"
+        elif isinstance(value, str):
+            hz = value
+        elif isinstance(value, dict) and set(value) <= {"horizon"}:
+            hz = value.get("horizon", "auto")
+        else:
+            raise ValueError(ACTIONS[action])
+        if hz not in ("auto", "current", "short", "full_10y"):
+            raise ValueError("双轨对账范围仅支持 auto / current / short / full_10y")
+        return [(action, {"horizon": hz})]
+
+    raise ValueError("未知操作")
+
+
+class Worker:
+    def __init__(self, folder, key):
+        self.folder = Path(folder)
+        exe = resolve_exe()
+        if not exe.is_file():
+            raise ValueError("请先构建 zhouzhu_container_water_lab_worker")
+        self.proc = subprocess.Popen(
+            [str(exe), "--preset", key],
+            cwd=self.folder,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            encoding="utf8",
+            errors="replace",
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        self._initial_open = None
+
+    def close(self):
+        if self.proc.stdin and not self.proc.stdin.closed:
+            self.proc.stdin.close()
+        try:
+            self.proc.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            self.proc.wait()
+        if self.proc.stdout:
+            self.proc.stdout.close()
+        if self.proc.stderr:
+            self.proc.stderr.close()
+
+    def _read_line(self):
+        line = self.proc.stdout.readline()
+        if not line:
+            err = self.proc.stderr.read().strip() if self.proc.stderr else ""
+            raise RuntimeError(err or f"纯容器水工作进程中断或超时，退出码 {self.proc.wait()}")
+        res = json.loads(line)
+        if isinstance(res, dict) and res.get("ok") is False:
+            raise ValueError(res.get("error") or "工作进程拒绝该操作")
+        return res
+
+    def request(self, payload):
+        p = self.proc
+        timer = threading.Timer(150, p.kill)
+        timer.start()
+        try:
+            if payload.get("op") == "open" and self._initial_open is None:
+                self._initial_open = True
+                return self._read_line()
+            p.stdin.write(json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")) + "\n")
+            p.stdin.flush()
+            return self._read_line()
+        finally:
+            timer.cancel()
+
+    def execute(self, op, value, seq, history, imported):
+        if op == "import":
+            zpath, sha, env_sha = imported
+            target = self.folder / f"{seq}.zzcw"
+            shutil.copyfile(zpath, target)
+            if digest(target) != sha:
+                raise ValueError("复制的 ZZCW 快照指纹不符")
+            src_env = zpath.with_suffix(".env.json")
+            dst_env = self.folder / f"{seq}.env.json"
+            if env_sha is not None:
+                if not src_env.is_file():
+                    raise ValueError("源快照环境元数据缺失")
+                shutil.copyfile(src_env, dst_env)
+                if digest(dst_env) != env_sha:
+                    raise ValueError("复制的快照环境元数据指纹不符")
+            result = self.request({"op": "restore", "seq": seq})
+        elif op in ("open", "reset"):
+            result = self.request({"op": op})
+        elif op in ("advance", "step"):
+            result = self.request({"op": op, "dt": float(value)})
+        elif op == "save":
+            result = self.request({"op": "save", "seq": seq})
+        elif op == "restore":
+            verify_frame(self.folder, value, history)
+            result = self.request({"op": "restore", "seq": int(value)})
+        elif op == "set_door_sill":
+            result = self.request({"op": op, "door_idx": value["door_idx"], "sill_m": value["sill_m"]})
+        elif op == "set_door_conductance":
+            result = self.request({"op": op, "door_idx": value["door_idx"], "conductance": value["conductance"]})
+        elif op == "set_boundary_stub":
+            result = self.request({"op": op, "door_idx": value["door_idx"], "mode": value["mode"]})
+        elif op == "weather_override":
+            result = self.request({"op": op, "preset": value["preset"]})
+        elif op == "bucket_op":
+            result = self.request({"op": op, "bucket_op": value["op"]})
+        elif op == "inject_container":
+            result = self.request({"op": op, "container_idx": value["container_idx"], "volume_m3": value["volume_m3"]})
+        elif op == "compare_tracks":
+            hz = value["horizon"] if isinstance(value, dict) else "auto"
+            result = self.request({"op": op, "horizon": hz})
+        else:
+            raise ValueError(f"未定义工作进程动作 {op}")
+
+        if op in ("save", "import"):
+            result["sha256"] = digest(self.folder / f"{seq}.zzcw")
+            env_file = self.folder / f"{seq}.env.json"
+            if env_file.is_file():
+                result["env_sha256"] = digest(env_file)
+        return result
+
+    def grid(self):
+        return self.request({"op": "scene"})

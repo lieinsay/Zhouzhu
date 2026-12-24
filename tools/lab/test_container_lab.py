@@ -1,0 +1,248 @@
+"""纯容器液态水独立调试台无头接口、双轨对账、存档生命周期与安全边界回归测试。"""
+import sys
+sys.dont_write_bytecode = True
+
+from contextlib import contextmanager
+import json
+import shutil
+import subprocess
+import threading
+import time
+from urllib.error import HTTPError
+from urllib.request import Request, urlopen
+import uuid
+
+import container_water
+import lab
+import water
+from workspace import Workspace
+
+TEN_YEARS_S = container_water.TEN_YEARS_S
+FORBIDDEN_WORDS = ("村庄", "村子", "淹村", "救村", "房屋", "农田", "庄稼", "聚落", "土坝", "石坝", "溃堤")
+
+
+def assert_pure_hydrology_text(text, context_label):
+    for w in FORBIDDEN_WORDS:
+        assert w not in text, f"{context_label} 出现了跨模块禁用词汇: {w}"
+
+
+@contextmanager
+def service(store_dir, mod=container_water):
+    with lab.ThreadingHTTPServer(("127.0.0.1", 0), lab.Handler) as http:
+        http.lab = Workspace(mod, store_dir)
+        thread = threading.Thread(target=http.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield http.server_port
+        finally:
+            http.shutdown()
+            thread.join()
+            http.lab.close()
+
+
+def cli(port, *args, code=0):
+    cmd = [sys.executable, "-X", "utf8", str(container_water.HERE / "lab.py"), "--port", str(port), *args]
+    result = subprocess.run(cmd, capture_output=True, encoding="utf8", timeout=180)
+    print("CLI:", *args, "-> exit", result.returncode, flush=True)
+    assert result.returncode == code, f"expected {code}, got {result.returncode}\nSTDERR: {result.stderr}\nSTDOUT: {result.stdout[-1500:]}"
+    return json.loads(result.stdout) if code != 2 and result.stdout.strip() else None
+
+
+def http_get_raw(port, path, headers=None):
+    req = Request(f"http://127.0.0.1:{port}{path}", headers=headers or {})
+    with urlopen(req, timeout=10) as resp:
+        return resp.status, dict(resp.headers), resp.read()
+
+
+def expect_reject(port, body, status=400, headers=None, raw_bytes=None):
+    hdrs = {"Content-Type": "application/json"}
+    if headers:
+        hdrs.update(headers)
+    payload = raw_bytes if raw_bytes is not None else json.dumps(body).encode("utf8")
+    req = Request(f"http://127.0.0.1:{port}/api/jobs", headers=hdrs, data=payload, method="POST")
+    try:
+        urlopen(req, timeout=5)
+        raise AssertionError(f"非法请求未被拒绝: {body}")
+    except HTTPError as e:
+        assert e.code == status, f"期望 HTTP {status}，实际 {e.code}: {e.read().decode('utf8', 'replace')}"
+
+
+def main():
+    t0 = time.perf_counter()
+    # 0. 验证旧版 water.py 模块导入与 SCHEMA 零回归破坏
+    assert water.SCHEMA["module"] == "液态水"
+    assert "tank" in water.SOURCES and "inject" in water.ACTIONS
+    print("[0] Legacy water.py module & SCHEMA intact.", flush=True)
+
+    store_name = "p3-dev-container-test-" + uuid.uuid4().hex[:10]
+    store = container_water.ROOT / "build" / store_name
+
+    try:
+        with service(store) as port:
+            # 1. 静态资源、CSP 头与纯水文口径检查
+            for route in ("/", "/container.css", "/container_3d.js", "/container_2d.js", "/container_app.js"):
+                st, hdrs, raw = http_get_raw(port, route)
+                assert st == 200 and len(raw) > 200
+                csp = hdrs.get("Content-Security-Policy", "")
+                assert "default-src 'self'" in csp
+                text = raw.decode("utf8")
+                if route == "/":
+                    assert 'style="' not in text and "<style" not in text
+            schema = cli(port, "schema")
+            assert schema["module"] == "纯容器液态水"
+            assert set(schema["sources"]) == {"basin-net-stub", "basin-net-rigid", "pump-loop", "stacked-islands"}
+            assert_pure_hydrology_text(json.dumps(schema, ensure_ascii=False), "SCHEMA")
+            print("[1] Static assets, CSP & pure-hydrology schema verified.", flush=True)
+
+            # 2. 安全边界拒绝测试
+            expect_reject(port, {"source": "basin-net-stub"}, status=403, headers={"Origin": "https://evil.example"})
+            expect_reject(port, {"source": "../etc/passwd"}, status=400)
+            expect_reject(port, {"source": "basin-net-stub", "extra": 1}, status=400)
+            expect_reject(port, {}, status=400, raw_bytes=b"{bad json")
+            expect_reject(port, {}, status=400, raw_bytes=b'{"a":"' + b"x" * 4200 + b'"}')
+
+            ro = cli(port, "new", "pump-loop", "view")
+            assert ro["readonly"] is True
+            cli(port, "do", ro["id"], "step", code=2)
+            print("[2] Cross-origin, invalid JSON, oversize & readonly rejections verified.", flush=True)
+
+            # 3. 4 个工况完整建实验、推进与标准双轨对账
+            # 3A: pump-loop（24h 精细 1s 展开 vs 折叠 + 势能严格单调衰减）
+            pump = cli(port, "new", "pump-loop", "compare")
+            assert pump["status"] == "completed" and pump["consistent"] is True
+            pump_sc = cli(port, "scene", pump["id"])
+            assert_pure_hydrology_text(json.dumps(pump_sc, ensure_ascii=False), "pump-loop scene")
+            assert pump_sc["ledger"]["potential_energy_mj"] < pump_sc["ledger"]["initial_energy_mj"] * 0.5
+            assert abs(pump_sc["ledger"]["mass_residual_m3"]) < 1e-6
+
+            # 3B: stacked-islands（上下双岛同一因果组 + 10 年折叠快进与双轨对账）
+            stacked = cli(port, "new", "stacked-islands", "edit")
+            stacked = cli(port, "do", stacked["id"], "advance", str(TEN_YEARS_S))
+            stacked_sc = cli(port, "scene", stacked["id"])
+            assert_pure_hydrology_text(json.dumps(stacked_sc, ensure_ascii=False), "stacked-islands scene")
+            assert stacked_sc["component_count"] == 1
+            assert stacked_sc["doors"][1]["breached"] is True
+            assert any(ev["kind"] == "threshold_up" and ev["target_idx"] == 6 for ev in stacked_sc["events"])
+            stacked_cmp = cli(port, "do", stacked["id"], "compare_tracks", '{"horizon":"short"}')
+            assert stacked_cmp["consistent"] is True
+
+            # 3C: basin-net-rigid（10 年刚性边界 + 侧向分流，低洼干盆地全程 0 积水 + 完整 10 年双轨一致）
+            rigid = cli(port, "new", "basin-net-rigid", "compare")
+            assert rigid["status"] == "completed" and rigid["consistent"] is True
+            rigid_sc = cli(port, "scene", rigid["id"])
+            assert_pure_hydrology_text(json.dumps(rigid_sc, ensure_ascii=False), "basin-net-rigid scene")
+            assert rigid_sc["doors"][7]["breached"] is False
+            assert rigid_sc["containers"][14]["volume_m3"] == 0.0
+            assert not any(ev["kind"] == "threshold_up" and ev["target_idx"] == 14 for ev in rigid_sc["events"])
+            print("[3] All presets (pump-loop, stacked-islands, basin-net-rigid) verified.", flush=True)
+
+            # 4. basin-net-stub 运行中途全套人工交互 + 双向倒流观测 + 干预后双轨对账 + 存档/损坏拒绝/恢复
+            exp = cli(port, "new", "basin-net-stub", "edit")
+            uid = exp["id"]
+
+            # 推进至 121.5 天验证姐妹湖局地降雨引发双向通道负流量倒流
+            exp = cli(port, "do", uid, "advance", str(121.5 * 86400))
+            sc_121 = cli(port, "scene", uid)
+            assert_pure_hydrology_text(json.dumps(sc_121, ensure_ascii=False), "basin-net-stub scene")
+            assert sc_121["doors"][1]["flow_m3s"] < -0.5, "双向通道应测得 b -> a 负值倒流"
+
+            # 过期 rev 冲突拒绝
+            expect_reject(port, {"id": uid, "rev": exp["rev"] - 1, "action": "step"}, status=400)
+
+            # 非法门槛（低于基底高程 19.0m）在业务边界拒绝且不污染状态
+            bad_sill_job = cli(port, "do", uid, "set_door_sill", '{"door_idx":7,"sill_m":15.0}', code=1)
+            assert bad_sill_job["status"] == "failed"
+
+            # 开新建可写实验做全套合法干预 + 双轨对账 + 快照测试
+            exp2 = cli(port, "new", "basin-net-stub", "edit")
+            uid2 = exp2["id"]
+            cli(port, "do", uid2, "advance", str(30 * 86400))
+            cli(port, "do", uid2, "bucket_op", '"scoop_20l"')
+            cli(port, "do", uid2, "bucket_op", '"cap"')
+            cli(port, "do", uid2, "weather_override", '"storm_24h"')
+            cli(port, "do", uid2, "advance", str(86400))
+            cli(port, "do", uid2, "set_door_sill", '{"door_idx":13,"sill_m":24.1}')
+            cli(port, "do", uid2, "set_door_conductance", '{"door_idx":13,"conductance":30.0}')
+            cli(port, "do", uid2, "set_boundary_stub", '{"door_idx":7,"mode":"rigid"}')
+            cli(port, "do", uid2, "weather_override", '"drought_30d"')
+            cli(port, "do", uid2, "advance", str(10 * 86400))
+            cli(port, "do", uid2, "weather_override", '"natural"')
+            cli(port, "do", uid2, "bucket_op", '"uncap"')
+            cli(port, "do", uid2, "bucket_op", '"pour_10l"')
+            cli(port, "do", uid2, "bucket_op", '"dump_500l"')
+            cli(port, "do", uid2, "inject_container", '{"container_idx":7,"volume_m3":5000.0}')
+
+            # 连续播放 run & pause
+            cli(port, "do", uid2, "run", "3600")
+            time.sleep(0.25)
+            paused = cli(port, "do", uid2, "pause")
+            assert paused["status"] == "paused"
+
+            # 保存完好快照 snap_good（供后续重启 fork 测试）
+            snap_good = cli(port, "do", uid2, "save")
+            seq_good = len(snap_good["events"])
+            t_at_good = snap_good["elapsed_s"]
+
+            # 再推进一段，验证中途全套修改后的双轨对账一致！
+            cli(port, "do", uid2, "advance", str(3.0 * 365 * 86400))
+            cmp_res = cli(port, "do", uid2, "compare_tracks", '{"horizon":"current"}')
+            assert cmp_res["status"] == "completed" and cmp_res["consistent"] is True
+            cmp_scene = cli(port, "scene", uid2)
+            assert cmp_scene["compare"]["consistent"] is True
+            assert cmp_scene["compare"]["event_seq_match"] is True
+            print(f"[4] Mid-run interventions compare_tracks PASSED (speedup={cmp_scene['compare']['speedup']:.1f}x, max_diff_ml={cmp_scene['compare']['max_vol_abs_ml']:.3f} mL).", flush=True)
+
+            # 测试恢复至 snap_good
+            restored = cli(port, "do", uid2, "restore", str(seq_good))
+            assert abs(restored["elapsed_s"] - t_at_good) < 1e-6
+
+            # 再保存一个快照 snap_corrupt，故意篡改损坏字节，验证恢复被拒且不污染实验状态
+            snap_corrupt = cli(port, "do", uid2, "save")
+            seq_corrupt = len(snap_corrupt["events"])
+            cli(port, "do", uid2, "advance", "3600")
+            before_bad_restore = cli(port, "show", uid2)
+            (store / uid2 / f"{seq_corrupt}.zzcw").write_bytes(b"corrupted-zzcw-bytes")
+            cli(port, "do", uid2, "restore", str(seq_corrupt), code=2)
+            assert cli(port, "show", uid2) == before_bad_restore
+
+            # 再存一个最终完好快照用于重启后只读查询、fork 与 replay（先恢复回完好帧 seq_good 以消除损坏文件帧后重新线性推进，确保 replay 全程帧完好）
+            exp3 = cli(port, "new", "basin-net-stub", "edit")
+            uid3 = exp3["id"]
+            cli(port, "do", uid3, "advance", str(15 * 86400))
+            cli(port, "do", uid3, "weather_override", '"storm_24h"')
+            cli(port, "do", uid3, "set_door_conductance", '{"door_idx":13,"conductance":32.0}')
+            cli(port, "do", uid3, "advance", str(2 * 86400))
+            saved3 = cli(port, "do", uid3, "save")
+            seq3 = len(saved3["events"])
+            end3 = cli(port, "do", uid3, "advance", str(5 * 86400))
+
+        # 5. 重启服务：验证只读重开、存档帧场景读取、fork 分支复制续算与双轨一致、replay 原样重跑一致
+        with service(store) as port:
+            reopened = cli(port, "show", uid3)
+            assert reopened["readonly"] is True
+            assert reopened["elapsed_s"] == end3["elapsed_s"]
+            cli(port, "do", uid3, "step", code=2)
+
+            snap_scene = cli(port, "scene", uid3, str(seq3))
+            assert abs(snap_scene["elapsed_s"] - saved3["elapsed_s"]) < 1e-6
+
+            forked = cli(port, "do", uid3, "fork", str(seq3))
+            assert forked["readonly"] is False
+            assert abs(forked["elapsed_s"] - saved3["elapsed_s"]) < 1e-6
+            forked_cont = cli(port, "do", forked["id"], "advance", str(5 * 86400))
+            assert abs(forked_cont["events"][-1]["a"]["stored_m3"] - end3["events"][-1]["a"]["stored_m3"]) < 1e-6
+            forked_cmp = cli(port, "do", forked["id"], "compare_tracks", '{"horizon":"current"}')
+            assert forked_cmp["consistent"] is True
+
+            replayed = cli(port, "do", uid3, "replay")
+            assert replayed["status"] == "completed"
+            assert replayed["events"][-1]["a"] == end3["events"][-1]["a"]
+            print("[5] Service restart readonly reopen, snapshot scene, fork & replay verified.", flush=True)
+
+        print(f"ALL CONTAINER LAB TESTS PASSED in {time.perf_counter() - t0:.2f}s!", flush=True)
+    finally:
+        shutil.rmtree(store, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

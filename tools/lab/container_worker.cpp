@@ -1,0 +1,1644 @@
+// 纯容器液态水独立调试台后端工作进程（零 Godot 依赖、零旧 2D SWE 依赖）。
+// 遵循私有逐行 JSON 协议：一个进程只持有一个实验目录，存档只接受正整数帧序号 {seq}.zzcw。
+#include "liquid_water/container/solver.h"
+#include "liquid_water/container/state_codec.h"
+#include "liquid_water/container/types.h"
+
+#include <algorithm>
+#include <cctype>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <iomanip>
+#include <iostream>
+#include <limits>
+#include <map>
+#include <optional>
+#include <random>
+#include <sstream>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace {
+
+namespace fs = std::filesystem;
+using Clock = std::chrono::steady_clock;
+using namespace zhouzhu::liquid_water::container;
+
+constexpr double kTenYearsSec = 10.0 * kSecPerYear;
+constexpr double kWeatherSegSec = 6.0 * kSecPerHour;
+constexpr int kTotalWeatherSegs = static_cast<int>(kTenYearsSec / kWeatherSegSec);
+constexpr double kWaterfallDelaySec = 10.1;
+
+void require(bool cond, const std::string &msg) {
+    if (!cond) throw std::invalid_argument(msg);
+}
+
+double elapsed_ms(Clock::time_point start) {
+    return std::chrono::duration<double, std::milli>(Clock::now() - start).count();
+}
+
+std::string json_escape(std::string_view s) {
+    std::string out;
+    out.reserve(s.size() + 8);
+    for (unsigned char c : s) {
+        switch (c) {
+            case '"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\b': out += "\\b"; break;
+            case '\f': out += "\\f"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default:
+                if (c < 0x20) {
+                    char buf[8];
+                    std::snprintf(buf, sizeof(buf), "\\u%04x", static_cast<unsigned>(c));
+                    out += buf;
+                } else {
+                    out.push_back(static_cast<char>(c));
+                }
+                break;
+        }
+    }
+    return out;
+}
+
+std::ostream &write_json_str(std::ostream &out, std::string_view s) {
+    return out << '"' << json_escape(s) << '"';
+}
+
+std::ostream &write_json_num(std::ostream &out, double v) {
+    if (!std::isfinite(v)) {
+        out << (v > 0.0 ? "1e300" : "0");
+    } else if (std::abs(v) < 1e-300) {
+        out << '0';
+    } else {
+        out << v;
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------------------
+// 极简边界 JSON 解析器（仅服务本地 stdin 命令与伴随 .env.json 快照读回）
+// ---------------------------------------------------------------------------
+struct JsonVal {
+    enum Type { Null, Bool, Number, String, Array, Object } type = Null;
+    bool b = false;
+    double num = 0.0;
+    std::string str;
+    std::vector<JsonVal> arr;
+    std::map<std::string, JsonVal> obj;
+
+    const JsonVal *find(const std::string &k) const {
+        if (type != Object) return nullptr;
+        auto it = obj.find(k);
+        return it == obj.end() ? nullptr : &it->second;
+    }
+
+    std::string get_str(const std::string &k, const std::string &def = "") const {
+        const auto *v = find(k);
+        if (!v || v->type == Null) return def;
+        require(v->type == String, "字段 " + k + " 需要字符串");
+        return v->str;
+    }
+
+    double get_num(const std::string &k, double def = 0.0) const {
+        const auto *v = find(k);
+        if (!v || v->type == Null) return def;
+        require(v->type == Number && std::isfinite(v->num), "字段 " + k + " 需要有限数值");
+        return v->num;
+    }
+
+    int32_t get_int(const std::string &k, int32_t def = 0) const {
+        const auto *v = find(k);
+        if (!v || v->type == Null) return def;
+        require(v->type == Number && std::isfinite(v->num), "字段 " + k + " 需要整数");
+        const double r = std::round(v->num);
+        require(std::abs(v->num - r) <= 1e-9 && r >= -2147483647.0 && r <= 2147483647.0,
+                "字段 " + k + " 不是合法 32 位整数");
+        return static_cast<int32_t>(r);
+    }
+};
+
+class JsonParser {
+public:
+    std::string_view src;
+    size_t pos = 0;
+
+    explicit JsonParser(std::string_view s) : src(s) {}
+
+    void skip_ws() {
+        while (pos < src.size() && std::isspace(static_cast<unsigned char>(src[pos]))) ++pos;
+    }
+
+    char peek() {
+        skip_ws();
+        require(pos < src.size(), "JSON 意外结束");
+        return src[pos];
+    }
+
+    bool consume_if(char c) {
+        skip_ws();
+        if (pos < src.size() && src[pos] == c) {
+            ++pos;
+            return true;
+        }
+        return false;
+    }
+
+    void expect(char c) {
+        require(consume_if(c), std::string("JSON 缺少字符 ") + c);
+    }
+
+    std::string parse_string() {
+        expect('"');
+        std::string out;
+        while (pos < src.size()) {
+            char c = src[pos++];
+            if (c == '"') return out;
+            if (c == '\\') {
+                require(pos < src.size(), "JSON 转义不完整");
+                char esc = src[pos++];
+                switch (esc) {
+                    case '"': out.push_back('"'); break;
+                    case '\\': out.push_back('\\'); break;
+                    case '/': out.push_back('/'); break;
+                    case 'b': out.push_back('\b'); break;
+                    case 'f': out.push_back('\f'); break;
+                    case 'n': out.push_back('\n'); break;
+                    case 'r': out.push_back('\r'); break;
+                    case 't': out.push_back('\t'); break;
+                    case 'u': {
+                        require(pos + 4 <= src.size(), "JSON unicode 转义截断");
+                        unsigned code = 0;
+                        for (int i = 0; i < 4; ++i) {
+                            char h = src[pos++];
+                            code <<= 4;
+                            if (h >= '0' && h <= '9') code |= unsigned(h - '0');
+                            else if (h >= 'a' && h <= 'f') code |= unsigned(10 + h - 'a');
+                            else if (h >= 'A' && h <= 'F') code |= unsigned(10 + h - 'A');
+                            else throw std::invalid_argument("非法 unicode 十六进制位");
+                        }
+                        if (code < 0x80) out.push_back(static_cast<char>(code));
+                        else if (code < 0x800) {
+                            out.push_back(static_cast<char>(0xc0 | (code >> 6)));
+                            out.push_back(static_cast<char>(0x80 | (code & 0x3f)));
+                        } else {
+                            out.push_back(static_cast<char>(0xe0 | (code >> 12)));
+                            out.push_back(static_cast<char>(0x80 | ((code >> 6) & 0x3f)));
+                            out.push_back(static_cast<char>(0x80 | (code & 0x3f)));
+                        }
+                        break;
+                    }
+                    default: throw std::invalid_argument("未知 JSON 转义符");
+                }
+            } else {
+                out.push_back(c);
+            }
+        }
+        throw std::invalid_argument("JSON 字符串未闭合");
+    }
+
+    JsonVal parse_val(int depth = 0) {
+        require(depth < 16, "JSON 嵌套过深");
+        char c = peek();
+        if (c == '"') {
+            JsonVal v;
+            v.type = JsonVal::String;
+            v.str = parse_string();
+            return v;
+        }
+        if (c == '{') {
+            ++pos;
+            JsonVal v;
+            v.type = JsonVal::Object;
+            if (consume_if('}')) return v;
+            for (;;) {
+                std::string k = parse_string();
+                expect(':');
+                v.obj[std::move(k)] = parse_val(depth + 1);
+                if (consume_if('}')) break;
+                expect(',');
+            }
+            return v;
+        }
+        if (c == '[') {
+            ++pos;
+            JsonVal v;
+            v.type = JsonVal::Array;
+            if (consume_if(']')) return v;
+            for (;;) {
+                v.arr.push_back(parse_val(depth + 1));
+                if (consume_if(']')) break;
+                expect(',');
+            }
+            return v;
+        }
+        if (src.substr(pos, 4) == "true") {
+            pos += 4;
+            JsonVal v; v.type = JsonVal::Bool; v.b = true; return v;
+        }
+        if (src.substr(pos, 5) == "false") {
+            pos += 5;
+            JsonVal v; v.type = JsonVal::Bool; v.b = false; return v;
+        }
+        if (src.substr(pos, 4) == "null") {
+            pos += 4;
+            return JsonVal{};
+        }
+        // Number
+        size_t start = pos;
+        if (pos < src.size() && (src[pos] == '-' || src[pos] == '+')) ++pos;
+        while (pos < src.size() && (std::isdigit(static_cast<unsigned char>(src[pos])) ||
+                src[pos] == '.' || src[pos] == 'e' || src[pos] == 'E' ||
+                src[pos] == '+' || src[pos] == '-')) {
+            ++pos;
+        }
+        require(pos > start, "非法 JSON 值");
+        std::string token(src.substr(start, pos - start));
+        char *endp = nullptr;
+        const double val = std::strtod(token.c_str(), &endp);
+        require(endp == token.c_str() + token.size() && std::isfinite(val), "非法 JSON 数字: " + token);
+        JsonVal v;
+        v.type = JsonVal::Number;
+        v.num = val;
+        return v;
+    }
+};
+
+JsonVal parse_json(std::string_view text) {
+    JsonParser p(text);
+    JsonVal v = p.parse_val();
+    p.skip_ws();
+    require(p.pos == text.size(), "JSON 尾部包含多余字符");
+    return v;
+}
+
+fs::path zzcw_path(int seq) {
+    require(seq > 0 && seq <= 100000, "无效存档序号");
+    return fs::path(std::to_string(seq) + ".zzcw");
+}
+
+fs::path env_path(int seq) {
+    require(seq > 0 && seq <= 100000, "无效存档序号");
+    return fs::path(std::to_string(seq) + ".env.json");
+}
+
+std::string read_binary_file(const fs::path &p) {
+    std::ifstream in(p, std::ios::binary);
+    require(in.good(), "无法读取文件: " + p.string());
+    return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+void write_binary_file_checked(const fs::path &p, const std::string &bytes) {
+    require(!fs::exists(p), "存档帧文件已存在: " + p.string());
+    std::ofstream out(p, std::ios::binary);
+    out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    out.close();
+    require(out.good() && read_binary_file(p) == bytes, "存档写入或回读核验失败: " + p.string());
+}
+
+// ---------------------------------------------------------------------------
+// 10 年自然天气生成器（与 container_water_tests 物理口径严格一致）
+// ---------------------------------------------------------------------------
+std::vector<WeatherSegment> generate_10yr_weather(uint64_t seed = 424242ULL) {
+    std::vector<WeatherSegment> w(kTotalWeatherSegs);
+    std::mt19937_64 rng(seed);
+    std::uniform_real_distribution<double> u01(0.0, 1.0);
+    for (int s = 0; s < kTotalWeatherSegs; ++s) {
+        const double t0 = s * kWeatherSegSec;
+        const double day = t0 / kSecPerDay;
+        const int year = static_cast<int>(day / kDaysPerYear);
+        const double doy = std::fmod(day, kDaysPerYear);
+
+        const double season = 0.5 - 0.5 * std::cos(2.0 * 3.14159265358979323846 * (doy - 30.0) / kDaysPerYear);
+        const double base_rain_mm_hr = 0.15 + 1.8 * std::pow(season, 2.2);
+        const double r = u01(rng);
+        double rain_mm_hr = (r < 0.45) ? 0.0 : base_rain_mm_hr * (0.4 + 1.8 * u01(rng));
+        double evap_mm_day = std::round(2.0 + 4.0 * (1.0 - 0.5 * season));
+
+        if (year == 6 && doy < 260.0) {
+            rain_mm_hr *= 0.05;
+            evap_mm_day = 9.0;
+        }
+        double twin_rain_mm_hr = rain_mm_hr;
+        if (year == 0 && doy >= 120.0 && doy < 122.0) {
+            twin_rain_mm_hr = 35.0;
+            rain_mm_hr = 0.0;
+        }
+        if (year == 2 && doy >= 195.0 && doy < 195.75) {
+            rain_mm_hr = 68.0;
+            twin_rain_mm_hr = 55.0;
+        }
+        if (year == 4 && doy >= 205.0 && doy < 205.5) {
+            rain_mm_hr = 38.0;
+            twin_rain_mm_hr = 38.0;
+        }
+        if (year == 7 && doy >= 188.0 && doy < 188.75) {
+            rain_mm_hr = 72.0;
+            twin_rain_mm_hr = 60.0;
+        }
+        if (year == 9 && doy >= 170.0 && doy < 170.5) {
+            rain_mm_hr = 42.0;
+            twin_rain_mm_hr = 42.0;
+        }
+
+        w[s].t0_s = t0;
+        w[s].t1_s = t0 + kWeatherSegSec;
+        w[s].evap_rate_ms = (evap_mm_day * 1e-3) / kSecPerDay;
+        w[s].rain_rates_ms = {
+            (rain_mm_hr * 1e-3) / kSecPerHour,
+            (twin_rain_mm_hr * 1e-3) / kSecPerHour
+        };
+    }
+    return w;
+}
+
+// ---------------------------------------------------------------------------
+// 4 个纯液态水预设工况定义（严格遵循方案 A：零人文/聚落/建筑跨模块概念）
+// ---------------------------------------------------------------------------
+struct PresetRoles {
+    int32_t main_boundary_door = -1;
+    int32_t bypass_door = -1;
+    double bypass_open_conductance = 32.0;
+    int32_t tributary_door = -1;
+    int32_t cliff_door = -1;
+    double cliff_open_conductance = 12.0;
+    int32_t inter_island_door = -1;
+    double inter_island_open_conductance = 22.0;
+    int32_t drive_door = -1;
+    double drive_open_conductance = 0.20;
+
+    int32_t upper_lake_container = -1;
+    int32_t twin_lake_container = -1;
+    int32_t reservoir_container = -1;
+    int32_t lowland_container = -1;
+    int32_t bucket_container = -1;
+    int32_t splash_container = -1;
+    int32_t downhill_container = -1;
+    int32_t recv_lake_container = -1;
+    int32_t upper_tower_container = -1;
+    int32_t lower_pool_container = -1;
+
+    bool has_bucket_ops = false;
+    bool has_pump_loop = false;
+};
+
+struct DoorStubDefaults {
+    double erodible_rate = 0.004;
+    double erodible_pressure_head_m = 26.8;
+    double rigid_pressure_head_m = 33.0;
+};
+
+struct PresetBundle {
+    std::string id;
+    std::string title;
+    std::string subtitle;
+    double horizon_s = kTenYearsSec;
+    double default_compare_s = kTenYearsSec;
+
+    GraphDef graph;
+    std::vector<WeatherSegment> base_weather;
+    std::vector<ActionDef> preset_actions;
+    std::vector<double> init_volumes;
+    std::vector<DoorStubDefaults> door_stub_defaults;
+    PresetRoles roles;
+};
+
+PresetBundle build_basin_net_preset(bool rigid_mode) {
+    PresetBundle p;
+    p.id = rigid_mode ? "basin-net-rigid" : "basin-net-stub";
+    p.title = rigid_mode ? "多容器水网 · 刚性边界与侧分流" : "多容器水网 · 边界突发测试桩";
+    p.subtitle = rigid_mode
+            ? "19 容器 / 18 接触边界 · 刚性主边界 + 侧向分流开启 · 低洼干盆地全程休眠"
+            : "19 容器 / 18 接触边界 · 含双向倒流、外部边界冲刷桩、悬崖延迟与移动封闭容器";
+    p.horizon_s = kTenYearsSec;
+    p.default_compare_s = kTenYearsSec;
+    p.base_weather = generate_10yr_weather(424242ULL);
+
+    auto add_c = [&](ContainerDef c) -> int32_t {
+        const int32_t id = static_cast<int32_t>(p.graph.containers.size());
+        p.graph.containers.push_back(std::move(c));
+        return id;
+    };
+    auto add_d = [&](DoorDef d, DoorStubDefaults stub = {}) -> int32_t {
+        const int32_t id = static_cast<int32_t>(p.graph.doors.size());
+        p.graph.doors.push_back(std::move(d));
+        p.door_stub_defaults.push_back(stub);
+        return id;
+    };
+
+    const int32_t c_hill = add_c({"高地汇水盆",
+            {{0, 60, 0, 0}, {80000, 62, 200000, 200000}, {400000, 68, 500000, 500000}, {2000000, 80, 500000, 500000}},
+            2.0e6, 0.35, 1.5e-7, -1, 0, false, {}});
+    const int32_t c_upper = add_c({"上湖",
+            {{0, 44, 0, 0}, {150000, 48, 45000, 45000}, {300000, 50.5, 65000, 65000}, {1200000, 58, 120000, 120000}},
+            80000, 1.0, 2e-8, -1, 0, false, {}});
+    const int32_t c_tcanal = add_c({"湖间连通槽",
+            {{0, 47.5, 0, 0}, {4000, 49.5, 2000, 2000}, {30000, 58, 3500, 3500}},
+            2000, 1.0, 0.0, -1, 0, false, {}});
+    const int32_t c_twin = add_c({"姐妹湖",
+            {{0, 45, 0, 0}, {100000, 48, 35000, 35000}, {220000, 50.5, 50000, 50000}, {900000, 58, 90000, 90000}},
+            250000, 1.0, 2e-8, -1, 1, false, {}});
+    const int32_t c_r1a = add_c({"上游阶梯河段一",
+            {{0, 40, 0, 0}, {8000, 41, 8000, 8000}, {60000, 44.5, 16000, 16000}, {400000, 52, 25000, 25000}},
+            12000, 1.0, 5e-8, -1, 0, false, {}});
+    const int32_t c_r1b = add_c({"上游阶梯河段二",
+            {{0, 34, 0, 0}, {8000, 35, 8000, 8000}, {60000, 38.5, 16000, 16000}, {400000, 46, 25000, 25000}},
+            12000, 1.0, 5e-8, -1, 0, false, {}});
+    const int32_t c_r1c = add_c({"上游阶梯河段三",
+            {{0, 28, 0, 0}, {8000, 29, 8000, 8000}, {60000, 32.5, 16000, 16000}, {400000, 40, 25000, 25000}},
+            12000, 1.0, 5e-8, -1, 0, false, {}});
+    const int32_t c_res = add_c({"主蓄水盆",
+            {{0, 18, 0, 0}, {80000, 21.5, 30000, 30000}, {220000, 24.5, 55000, 55000},
+             {340000, 26.5, 70000, 70000}, {1200000, 34, 120000, 120000}},
+            60000, 1.0, 1e-8, -1, 0, false, {}});
+    const int32_t c_tsoil = add_c({"支流下渗土层",
+            {{0, 12, 0, 0}, {50000, 15, 20000, 20000}, {300000, 20, 20000, 20000}},
+            0, 0.2, 4e-7, -1, 0, false, {}});
+    const int32_t c_tcan = add_c({"支流渗水通道",
+            {{0, 21, 0, 0}, {1500, 22, 1500, 2500}, {15000, 25, 2500, 4000}},
+            1500, 1.0, rigid_mode ? 0.0 : 8e-5, c_tsoil, 0, false, {}});
+    const int32_t c_tbasin = add_c({"支流高地盆地",
+            {{0, 19, 0, 0}, {5000, 19.5, 10000, 10000}, {40000, 21, 25000, 25000}},
+            20000, 1.0, 2e-6, c_tsoil, 0, false, {}});
+    const int32_t c_bypass = add_c({"侧向分流槽",
+            {{0, 15, 0, 0}, {12000, 17, 6000, 6000}, {120000, 23, 12000, 12000}},
+            0, 1.0, 0.0, -1, 0, false,
+            {{"侧向分流槽过水激活", 0, 0.0, true, false}}});
+    const int32_t c_lowr = add_c({"下游河道",
+            {{0, 10, 0, 0}, {24000, 12, 12000, 12000}, {42000, 13, 18000, 18000},
+             {180000, 16.5, 40000, 40000}, {1000000, 24, 80000, 80000}},
+            15000, 1.0, 2e-8, -1, 0, false, {}});
+    const int32_t c_lsoil = add_c({"低洼下渗土层",
+            {{0, 8, 0, 0}, {80000, 10, 30000, 30000}, {400000, 14, 30000, 30000}},
+            0, 0.2, 5e-7, -1, 0, false, {}});
+    const int32_t c_lowland = add_c({"低洼干盆地",
+            {{0, 11.2, 0, 0}, {50, 11.205, 12000, 12000}, {15000, 12.2, 25000, 25000},
+             {55000, 13.0, 50000, 50000}, {400000, 17.0, 100000, 100000}},
+            0, 1.0, 1.2e-5, c_lsoil, 0, false,
+            {{"低洼干盆地越线", 1, 0.0, true, true}}});
+    const int32_t c_bucket = add_c({"封闭移动容器",
+            {{0, 100.0, 0.05, 0.0}, {0.02, 100.4, 0.05, 0.0}, {0.05, 101.0, 0.05, 0.0}},
+            0, 1.0, 0.0, -1, 0, true, {}});
+    const int32_t c_gsoil = add_c({"坡地下渗土层",
+            {{0, 15, 0, 0}, {100, 17, 10, 10}, {1000, 20, 10, 10}},
+            0, 0.2, 5e-6, -1, 0, false, {}});
+    const int32_t c_splash = add_c({"干坡浅凹台",
+            {{0, 20.0, 10, 10}, {0.05, 20.005, 10, 10}, {5.0, 20.5, 10, 10}},
+            0, 1.0, 4e-5, c_gsoil, 0, false,
+            {{"干坡浅凹台退干", 0, 0.0, false, true}}});
+    const int32_t c_downhill = add_c({"下坡漫流面",
+            {{0, 18.0, 15, 15}, {2.0, 18.1, 20, 20}, {50.0, 19.0, 40, 40}},
+            0, 1.0, 4e-5, c_gsoil, 0, false,
+            {{"下坡漫流面漫水", 0, 0.0, true, true}}});
+
+    add_d({"高地汇流口", c_hill, c_upper, 61.5, 6.5, false, false, 0.0});
+    add_d({"上湖连通口", c_upper, c_tcanal, 48.0, 8.0, true, false, 0.0});
+    add_d({"姐妹湖连通口", c_tcanal, c_twin, 48.0, 8.0, true, false, 0.0});
+    add_d({"上湖溢流口", c_upper, c_r1a, 49.0, 4.5, false, false, 0.0});
+    add_d({"阶梯河跌水口一", c_r1a, c_r1b, 40.0, 6.0, false, false, 0.0});
+    add_d({"阶梯河跌水口二", c_r1b, c_r1c, 34.0, 6.0, false, false, 0.0});
+    add_d({"阶梯河入盆口", c_r1c, c_res, 28.0, 6.0, false, false, 0.0});
+
+    DoorDef main_boundary;
+    main_boundary.name = "主挡水边界";
+    main_boundary.a = c_res;
+    main_boundary.b = c_lowr;
+    main_boundary.sill_m = 26.0;
+    main_boundary.conductance = 12.0;
+    main_boundary.is_dam = true;
+    main_boundary.base_sill_m = 19.0;
+    main_boundary.max_conductance = 75.0;
+    main_boundary.pressure_limit_head_m = rigid_mode ? 33.0 : 26.8;
+    main_boundary.erode_rate = rigid_mode ? 0.0 : 0.004;
+    main_boundary.collapse_wear_frac = 0.30;
+    const int32_t id_main_boundary = add_d(main_boundary, {0.004, 26.8, 33.0});
+
+    add_d({"主盆底孔通道", c_res, c_lowr, 20.5, 1.4, false, false, 0.0});
+    add_d({"主盆表层溢流口", c_res, c_lowr, 24.5, 10.0, false, false, 0.0});
+    const int32_t id_trib = add_d({"支流取水口", c_res, c_tcan, 19.5, 0.35, false, false, 0.0});
+    add_d({"支流末端出口", c_tcan, c_tbasin, 21.2, 1.5, false, false, 0.0});
+    add_d({"支流高地回流口", c_tbasin, c_lowr, 20.5, 2.0, false, false, 0.0});
+    const int32_t id_bypass = add_d({"侧向分流入口", c_res, c_bypass, 23.8, rigid_mode ? 32.0 : 0.0, false, false, 0.0});
+    add_d({"分流槽悬崖出口", c_bypass, -1, 15.0, 35.0, false, true, kWaterfallDelaySec});
+    add_d({"低洼盆地漫流边", c_lowr, c_lowland, 13.0, 28.0, true, false, 0.0});
+    const int32_t id_cliff = add_d({"主河道悬崖出口", c_lowr, -1, 10.2, 12.0, false, true, kWaterfallDelaySec});
+    add_d({"干坡浅凹溢流边", c_splash, c_downhill, 20.005, 0.8, false, false, 0.0});
+
+    p.preset_actions.push_back({10.0 * kSecPerDay, ActionKind::SetEvapFactor, c_bucket, -1, 0.0, 0.0, "封闭容器盖盖（零蒸发）"});
+    p.preset_actions.push_back({10.0 * kSecPerDay + 1.0, ActionKind::TransferVolume, c_upper, c_bucket, 0.020, 0.0, "封闭容器从上湖装水 20L"});
+    p.preset_actions.push_back({210.0 * kSecPerDay, ActionKind::SetEvapFactor, c_bucket, -1, 1.0, 0.0, "封闭容器开盖（恢复蒸发）"});
+    p.preset_actions.push_back({220.0 * kSecPerDay, ActionKind::TransferVolume, c_bucket, c_splash, 0.010, 0.0, "向干坡浅凹台泼水 10L"});
+    p.preset_actions.push_back({(365.0 + 50.0) * kSecPerDay, ActionKind::InjectExternalVolume, c_splash, -1, 0.500, 0.0, "向干坡浅凹台倾倒 500L"});
+    p.preset_actions.push_back({(365.0 + 200.0) * kSecPerDay, ActionKind::SetDoorConductance, id_cliff, -1, 0.0, 0.0, "关闭主河道悬崖出口"});
+    p.preset_actions.push_back({(365.0 + 200.0) * kSecPerDay + 30.0, ActionKind::SetDoorConductance, id_cliff, -1, 12.0, 0.0, "重开主河道悬崖出口"});
+    p.preset_actions.push_back({(6.0 * 365.0 + 60.0) * kSecPerDay, ActionKind::SetDoorConductance, id_trib, -1, 1.2, 0.0, "调大支流取水口开度至 1.2"});
+    std::stable_sort(p.preset_actions.begin(), p.preset_actions.end(),
+            [](const ActionDef &x, const ActionDef &y) { return x.t_s < y.t_s; });
+
+    p.init_volumes.assign(p.graph.containers.size(), 0.0);
+    p.init_volumes[c_hill] = 100000.0;
+    p.init_volumes[c_upper] = 240000.0;
+    p.init_volumes[c_tcanal] = 3500.0;
+    p.init_volumes[c_twin] = 175000.0;
+    p.init_volumes[c_r1a] = 10000.0;
+    p.init_volumes[c_r1b] = 10000.0;
+    p.init_volumes[c_r1c] = 10000.0;
+    p.init_volumes[c_res] = 150000.0;
+    p.init_volumes[c_tbasin] = 10000.0;
+    p.init_volumes[c_lowr] = 20000.0;
+
+    p.roles.main_boundary_door = id_main_boundary;
+    p.roles.bypass_door = id_bypass;
+    p.roles.bypass_open_conductance = 32.0;
+    p.roles.tributary_door = id_trib;
+    p.roles.cliff_door = id_cliff;
+    p.roles.cliff_open_conductance = 12.0;
+    p.roles.upper_lake_container = c_upper;
+    p.roles.twin_lake_container = c_twin;
+    p.roles.reservoir_container = c_res;
+    p.roles.lowland_container = c_lowland;
+    p.roles.bucket_container = c_bucket;
+    p.roles.splash_container = c_splash;
+    p.roles.downhill_container = c_downhill;
+    p.roles.has_bucket_ops = true;
+    return p;
+}
+
+PresetBundle build_pump_loop_preset() {
+    PresetBundle p;
+    p.id = "pump-loop";
+    p.title = "落水驱动回抽闭环";
+    p.subtitle = "高位蓄水塔盆 → 落水驱动槽 → 低位承接水池 + 机械回抽端口 (η=0.55) · 严格单调耗散无永动";
+    p.horizon_s = kTenYearsSec;
+    p.default_compare_s = 24.0 * kSecPerHour;
+    p.base_weather = {{0.0, kTenYearsSec, 0.0, {0.0, 0.0}}};
+
+    p.graph.containers.push_back({"高位蓄水塔盆",
+            {{0, 20.0, 0, 0}, {500.0, 25.0, 100.0, 0.0}, {1200.0, 32.0, 120.0, 0.0}},
+            800.0, 1.0, 0.0, -1, 0, false,
+            {{"高位塔盆低水位线 (50m³)", -1, 50.0, true, true}}});
+    p.graph.containers.push_back({"低位承接水池",
+            {{0, 0.0, 0, 0}, {1000.0, 5.0, 200.0, 0.0}, {2400.0, 12.0, 250.0, 0.0}},
+            1200.0, 1.0, 0.0, -1, 0, false, {}});
+
+    p.graph.doors.push_back({"落水驱动槽", 0, 1, 20.0, 0.20, false, false, 0.0});
+    p.door_stub_defaults.push_back({});
+    p.graph.pumps.push_back({"水力机械回抽端口 (η=0.55)", 0, 1, 0, 0.55});
+
+    p.init_volumes = {500.0, 200.0};
+    p.roles.drive_door = 0;
+    p.roles.drive_open_conductance = 0.20;
+    p.roles.upper_tower_container = 0;
+    p.roles.lower_pool_container = 1;
+    p.roles.reservoir_container = 0;
+    p.roles.has_pump_loop = true;
+    return p;
+}
+
+PresetBundle build_stacked_islands_preset() {
+    PresetBundle p;
+    p.id = "stacked-islands";
+    p.title = "上下双浮空岛 · 500m 瀑布串联";
+    p.subtitle = "上岛(510~568m) 与下岛(8~28m) 绑定同一因果组 · 上岛主边界突发失稳经 500m 瀑布级联唤醒下岛低洼盆地";
+    p.horizon_s = kTenYearsSec;
+    p.default_compare_s = kTenYearsSec;
+    p.base_weather = generate_10yr_weather(424242ULL);
+
+    auto add_c = [&](ContainerDef c) -> int32_t {
+        const int32_t id = static_cast<int32_t>(p.graph.containers.size());
+        p.graph.containers.push_back(std::move(c));
+        return id;
+    };
+    auto add_d = [&](DoorDef d, DoorStubDefaults stub = {}) -> int32_t {
+        const int32_t id = static_cast<int32_t>(p.graph.doors.size());
+        p.graph.doors.push_back(std::move(d));
+        p.door_stub_defaults.push_back(stub);
+        return id;
+    };
+
+    const int32_t c_up_hill = add_c({"上岛高地汇水盆",
+            {{0, 560, 0, 0}, {80000, 562, 2e5, 2e5}, {4e5, 568, 5e5, 5e5}, {1.6e6, 578, 5e5, 5e5}},
+            2.2e6, 0.35, 1.5e-7, -1, 0, false, {}});
+    const int32_t c_up_res = add_c({"上岛主蓄水盆",
+            {{0, 518, 0, 0}, {180000, 521.5, 45000, 45000}, {340000, 526.0, 70000, 70000}, {1.2e6, 534, 1.2e5, 1.2e5}},
+            80000, 1.0, 1e-8, -1, 0, false, {}});
+    const int32_t c_up_riv = add_c({"上岛出流河段",
+            {{0, 510, 0, 0}, {20000, 512, 12000, 12000}, {160000, 516, 35000, 35000}, {600000, 522, 60000, 60000}},
+            15000, 1.0, 2e-8, -1, 0, false, {}});
+    const int32_t c_dn_recv = add_c({"下岛瀑布承接湖",
+            {{0, 20, 0, 0}, {100000, 22, 40000, 40000}, {400000, 28, 80000, 80000}, {1.2e6, 35, 1.2e5, 1.2e5}},
+            40000, 1.0, 2e-8, -1, 0, false, {}});
+    const int32_t c_dn_riv = add_c({"下岛主河道",
+            {{0, 10, 0, 0}, {30000, 12.5, 15000, 15000}, {50000, 13.5, 20000, 20000}, {250000, 17.5, 50000, 50000}, {900000, 24, 80000, 80000}},
+            15000, 1.0, 2e-8, -1, 0, false, {}});
+    const int32_t c_dn_soil = add_c({"下岛下渗土层",
+            {{0, 8, 0, 0}, {80000, 10, 30000, 30000}, {4e5, 14, 30000, 30000}},
+            0, 0.2, 5e-7, -1, 0, false, {}});
+    const int32_t c_dn_low = add_c({"下岛低洼干盆地",
+            {{0, 11.5, 0, 0}, {50, 11.505, 12000, 12000}, {20000, 12.5, 25000, 25000}, {60000, 13.5, 50000, 50000}, {4e5, 17.5, 1e5, 1e5}},
+            0, 1.0, 1.2e-5, c_dn_soil, 0, false,
+            {{"下岛低洼干盆地越线", 1, 0.0, true, true}}});
+
+    add_d({"上岛汇流口", c_up_hill, c_up_res, 561.5, 7.0, false, false, 0.0});
+
+    DoorDef hboundary;
+    hboundary.name = "上岛主挡水边界";
+    hboundary.a = c_up_res;
+    hboundary.b = c_up_riv;
+    hboundary.sill_m = 526.0;
+    hboundary.conductance = 12.0;
+    hboundary.is_dam = true;
+    hboundary.base_sill_m = 519.0;
+    hboundary.max_conductance = 85.0;
+    hboundary.pressure_limit_head_m = 526.8;
+    hboundary.erode_rate = 0.005;
+    hboundary.collapse_wear_frac = 0.30;
+    const int32_t id_up_boundary = add_d(hboundary, {0.005, 526.8, 533.0});
+
+    add_d({"上岛底孔通道", c_up_res, c_up_riv, 520.5, 1.5, false, false, 0.0});
+    add_d({"上岛溢流口", c_up_res, c_up_riv, 524.8, 7.0, false, false, 0.0});
+    const int32_t id_wf = add_d({"跨岛 500m 悬崖瀑布口", c_up_riv, c_dn_recv, 510.2, 22.0, false, false, 0.0});
+    add_d({"承接湖出流口", c_dn_recv, c_dn_riv, 21.0, 18.0, false, false, 0.0});
+    add_d({"下岛低洼漫流边", c_dn_riv, c_dn_low, 13.5, 30.0, true, false, 0.0});
+    const int32_t id_cliff = add_d({"下岛离岛悬崖口", c_dn_riv, -1, 10.2, 14.0, false, true, kWaterfallDelaySec});
+
+    p.graph.causal_links.push_back({c_up_riv, c_dn_recv});
+    p.init_volumes = {100000.0, 200000.0, 15000.0, 80000.0, 20000.0, 0.0, 0.0};
+
+    p.roles.main_boundary_door = id_up_boundary;
+    p.roles.inter_island_door = id_wf;
+    p.roles.inter_island_open_conductance = 22.0;
+    p.roles.cliff_door = id_cliff;
+    p.roles.cliff_open_conductance = 14.0;
+    p.roles.reservoir_container = c_up_res;
+    p.roles.recv_lake_container = c_dn_recv;
+    p.roles.lowland_container = c_dn_low;
+    return p;
+}
+
+PresetBundle make_preset(std::string_view key) {
+    if (key == "basin-net-stub") return build_basin_net_preset(false);
+    if (key == "basin-net-rigid") return build_basin_net_preset(true);
+    if (key == "pump-loop") return build_pump_loop_preset();
+    if (key == "stacked-islands") return build_stacked_islands_preset();
+    throw std::invalid_argument("未知预设工况: " + std::string(key));
+}
+
+// ---------------------------------------------------------------------------
+// 天气覆盖操作日志与双轨对账数据结构
+// ---------------------------------------------------------------------------
+struct WeatherOpEntry {
+    bool is_reset_from = false;
+    double t0_s = 0.0;
+    double t1_s = 0.0;
+    double evap_rate_ms = 0.0;
+    std::vector<double> rain_rates_ms;
+    std::string preset_name;
+};
+
+struct ContainerDiffItem {
+    int32_t idx = -1;
+    std::string name;
+    double unfolded_m3 = 0.0;
+    double folded_m3 = 0.0;
+    double diff_m3 = 0.0;
+    double rel_diff = 0.0;
+    bool is_movable = false;
+    bool is_inflight = false;
+};
+
+struct EventDiffItem {
+    size_t seq = 0;
+    std::string title;
+    std::string kind;
+    double unfolded_t_s = 0.0;
+    double folded_t_s = 0.0;
+    double dt_s = 0.0;
+    bool match = true;
+};
+
+struct CompareReport {
+    double target_s = 0.0;
+    double unfolded_dt_s = 60.0;
+    double unfolded_ms = 0.0;
+    double folded_ms = 0.0;
+    double speedup = 1.0;
+    double max_vol_abs_m3 = 0.0;
+    double max_vol_rel = 0.0;
+    std::string worst_container;
+    double max_sill_diff_m = 0.0;
+    double max_inflight_diff_m3 = 0.0;
+    double max_event_dt_s = 0.0;
+    size_t events_unfolded_count = 0;
+    size_t events_folded_count = 0;
+    bool event_seq_match = true;
+    double mass_residual_unfolded_m3 = 0.0;
+    double mass_residual_folded_m3 = 0.0;
+    double total_rain_in_m3 = 0.0;
+    double total_external_in_m3 = 0.0;
+    double total_evap_out_m3 = 0.0;
+    double total_deep_seep_out_m3 = 0.0;
+    double total_island_export_m3 = 0.0;
+    double stored_m3 = 0.0;
+    bool consistent = true;
+    std::vector<std::string> reasons;
+    std::vector<ContainerDiffItem> containers;
+    std::vector<EventDiffItem> events;
+    WorldState unfolded_end;
+};
+
+const char *pure_water_event_kind(EventKind k) {
+    switch (k) {
+        case EventKind::ThresholdUp: return "threshold_up";
+        case EventKind::ThresholdDown: return "threshold_down";
+        case EventKind::DamOvertopStart: return "boundary_overtop_start";
+        case EventKind::DamOvertopStopped: return "boundary_overtop_stopped";
+        case EventKind::DamCollapsed: return "boundary_stub_collapsed";
+        case EventKind::DamPressureBreach: return "boundary_stub_pressure_breach";
+        case EventKind::ActionApplied: return "action_applied";
+    }
+    return "unknown";
+}
+
+std::string describe_event_cn(const GraphDef &g, const SimEvent &ev) {
+    switch (ev.kind) {
+        case EventKind::ThresholdUp: {
+            const std::string cname = (ev.subject_id >= 0 && static_cast<size_t>(ev.subject_id) < g.containers.size())
+                    ? g.containers[static_cast<size_t>(ev.subject_id)].name : "容器";
+            return cname + " 水位越线唤醒";
+        }
+        case EventKind::ThresholdDown: {
+            const std::string cname = (ev.subject_id >= 0 && static_cast<size_t>(ev.subject_id) < g.containers.size())
+                    ? g.containers[static_cast<size_t>(ev.subject_id)].name : "容器";
+            return cname + " 退干回落休眠";
+        }
+        case EventKind::DamOvertopStart:
+            return ev.detail + " 超顶漫流（外部桩响应）";
+        case EventKind::DamOvertopStopped:
+            return ev.detail + " 超顶停止";
+        case EventKind::DamCollapsed: {
+            std::ostringstream os;
+            os << std::fixed << std::setprecision(1) << ev.detail << " 门槛冲刷失稳跌至 " << ev.value << "m（外部桩）";
+            return os.str();
+        }
+        case EventKind::DamPressureBreach:
+            return ev.detail + " 超压突发失稳（外部桩）";
+        case EventKind::ActionApplied:
+            return ev.detail.empty() ? "执行外部干预动作" : ev.detail;
+    }
+    return ev.detail;
+}
+
+// ---------------------------------------------------------------------------
+// 实验实例：持有单轨实时交互状态，并支持随时从 t=0 双轨重演对账与事务式存读
+// ---------------------------------------------------------------------------
+class ContainerExperiment {
+public:
+    PresetBundle preset;
+    std::unique_ptr<ContainerWorld> world;
+    WorldState live;
+    double init_total_m3 = 0.0;
+    double init_energy_mj = 0.0;
+    std::vector<WeatherOpEntry> weather_history;
+    std::optional<CompareReport> latest_compare;
+
+    explicit ContainerExperiment(PresetBundle p) : preset(std::move(p)) {
+        reset();
+    }
+
+    void reset() {
+        std::string err;
+        auto w = ContainerWorld::try_create(preset.graph, preset.base_weather, preset.preset_actions, err);
+        require(w != nullptr, "初始化容器图失败: " + err);
+        WorldState st;
+        require(w->make_initial_state(preset.init_volumes, st, err), "初始化容器状态失败: " + err);
+        init_total_m3 = compute_total_stored_volume(st);
+        init_energy_mj = w->total_potential_energy_j(st) * 1e-6;
+        world = std::move(w);
+        live = std::move(st);
+        weather_history.clear();
+        latest_compare.reset();
+    }
+
+    std::string active_weather_mode() const {
+        std::string mode = "natural";
+        const double t = live.t_s;
+        for (const auto &op : weather_history) {
+            if (op.is_reset_from) {
+                if (op.t0_s <= t + 1e-9) mode = "natural";
+            } else {
+                if (op.t0_s <= t + 1e-9 && t < op.t1_s - 1e-9) {
+                    mode = op.preset_name;
+                }
+            }
+        }
+        return mode;
+    }
+
+    static bool replay_weather_ops(ContainerWorld &w, const std::vector<WeatherSegment> &base_weather,
+            const std::vector<WeatherOpEntry> &ops, std::string &r_error) {
+        for (const auto &op : ops) {
+            if (op.is_reset_from) {
+                if (!w.replace_weather_from(op.t0_s, base_weather, r_error)) return false;
+            } else {
+                if (!w.set_weather_override(op.t0_s, op.t1_s, op.evap_rate_ms, op.rain_rates_ms, r_error)) return false;
+            }
+        }
+        return true;
+    }
+
+    void save(int seq) const {
+        const fs::path zp = zzcw_path(seq);
+        const fs::path ep = env_path(seq);
+        const std::string bytes = world->save_state(live);
+        write_binary_file_checked(zp, bytes);
+
+        std::ostringstream env;
+        env << std::setprecision(17);
+        env << "{\"actions\":[";
+        const auto &acts = world->actions();
+        for (size_t i = 0; i < acts.size(); ++i) {
+            if (i > 0) env << ',';
+            const auto &a = acts[i];
+            env << "{\"t_s\":" << a.t_s
+                << ",\"kind\":" << static_cast<int>(a.kind)
+                << ",\"idx1\":" << a.idx1
+                << ",\"idx2\":" << a.idx2
+                << ",\"value\":";
+            write_json_num(env, a.value);
+            env << ",\"aux_value\":";
+            write_json_num(env, a.aux_value);
+            env << ",\"label\":";
+            write_json_str(env, a.label);
+            env << '}';
+        }
+        env << "],\"weather_ops\":[";
+        for (size_t i = 0; i < weather_history.size(); ++i) {
+            if (i > 0) env << ',';
+            const auto &op = weather_history[i];
+            env << "{\"reset\":" << (op.is_reset_from ? "true" : "false")
+                << ",\"t0_s\":" << op.t0_s
+                << ",\"t1_s\":" << op.t1_s
+                << ",\"evap_rate_ms\":" << op.evap_rate_ms
+                << ",\"preset\":";
+            write_json_str(env, op.preset_name);
+            env << ",\"rain_rates_ms\":[";
+            for (size_t k = 0; k < op.rain_rates_ms.size(); ++k) {
+                if (k > 0) env << ',';
+                env << op.rain_rates_ms[k];
+            }
+            env << "]}";
+        }
+        env << "]}";
+        write_binary_file_checked(ep, env.str());
+    }
+
+    void restore(int seq) {
+        const std::string zzcw_bytes = read_binary_file(zzcw_path(seq));
+        std::vector<ActionDef> cand_actions = preset.preset_actions;
+        std::vector<WeatherOpEntry> cand_weather_ops;
+
+        const fs::path ep = env_path(seq);
+        if (fs::exists(ep)) {
+            const JsonVal env = parse_json(read_binary_file(ep));
+            require(env.type == JsonVal::Object, "存档环境元数据格式损坏");
+            if (const auto *ja = env.find("actions")) {
+                require(ja->type == JsonVal::Array, "存档动作清单损坏");
+                cand_actions.clear();
+                for (const auto &item : ja->arr) {
+                    require(item.type == JsonVal::Object, "存档动作条目损坏");
+                    ActionDef a;
+                    a.t_s = item.get_num("t_s");
+                    const int k = item.get_int("kind");
+                    require(k >= 0 && k <= static_cast<int>(ActionKind::SetDoorBoundaryStub), "存档动作枚举越界");
+                    a.kind = static_cast<ActionKind>(k);
+                    a.idx1 = item.get_int("idx1");
+                    a.idx2 = item.get_int("idx2");
+                    a.value = item.get_num("value");
+                    a.aux_value = item.get_num("aux_value");
+                    a.label = item.get_str("label");
+                    cand_actions.push_back(std::move(a));
+                }
+            }
+            if (const auto *jw = env.find("weather_ops")) {
+                require(jw->type == JsonVal::Array, "存档天气记录损坏");
+                for (const auto &item : jw->arr) {
+                    require(item.type == JsonVal::Object, "存档天气条目损坏");
+                    WeatherOpEntry op;
+                    const auto *rb = item.find("reset");
+                    op.is_reset_from = (rb && rb->type == JsonVal::Bool && rb->b);
+                    op.t0_s = item.get_num("t0_s");
+                    op.t1_s = item.get_num("t1_s");
+                    op.evap_rate_ms = item.get_num("evap_rate_ms");
+                    op.preset_name = item.get_str("preset");
+                    if (const auto *jr = item.find("rain_rates_ms")) {
+                        require(jr->type == JsonVal::Array, "存档降雨率数组损坏");
+                        for (const auto &rv : jr->arr) {
+                            require(rv.type == JsonVal::Number && std::isfinite(rv.num), "存档降雨率数值非法");
+                            op.rain_rates_ms.push_back(rv.num);
+                        }
+                    }
+                    cand_weather_ops.push_back(std::move(op));
+                }
+            }
+        }
+
+        std::string err;
+        auto cand_world = ContainerWorld::try_create(preset.graph, preset.base_weather, std::move(cand_actions), err);
+        require(cand_world != nullptr, "存档环境校验失败: " + err);
+        require(replay_weather_ops(*cand_world, preset.base_weather, cand_weather_ops, err),
+                "存档天气恢复失败: " + err);
+        WorldState cand_state;
+        require(cand_world->load_state(zzcw_bytes, cand_state, err), err);
+
+        // 事务提交点：全部校验通过才替换当前持有状态
+        world = std::move(cand_world);
+        live = std::move(cand_state);
+        weather_history = std::move(cand_weather_ops);
+        latest_compare.reset();
+    }
+
+    void advance_by(double dt_s, bool fine_step) {
+        require(std::isfinite(dt_s) && dt_s >= 1e-3 && dt_s <= kTenYearsSec + 1.0,
+                "推进时长须在 0.001 秒至 10 年之间");
+        AdvanceOptions opts;
+        if (fine_step) {
+            opts.folded = false;
+            opts.unfolded_dt_s = std::min(1.0, dt_s);
+        } else {
+            opts.folded = true;
+        }
+        std::string err;
+        require(world->advance_to(live, live.t_s + dt_s, opts, err), err);
+        latest_compare.reset();
+    }
+
+    void apply_live_action(const ActionDef &act) {
+        std::string err;
+        require(world->apply_action_now(live, act, err), err);
+        latest_compare.reset();
+    }
+
+    void set_door_sill(int32_t door_idx, double sill_m) {
+        require(door_idx >= 0 && static_cast<size_t>(door_idx) < preset.graph.doors.size(), "接触边界编号越界");
+        std::ostringstream lb;
+        lb << std::fixed << std::setprecision(2)
+           << "调节 " << preset.graph.doors[static_cast<size_t>(door_idx)].name << " 门槛至 " << sill_m << "m";
+        apply_live_action({live.t_s, ActionKind::SetDoorSill, door_idx, -1, sill_m, 0.0, lb.str()});
+    }
+
+    void set_door_conductance(int32_t door_idx, double conductance) {
+        require(door_idx >= 0 && static_cast<size_t>(door_idx) < preset.graph.doors.size(), "接触边界编号越界");
+        std::ostringstream lb;
+        lb << std::fixed << std::setprecision(2)
+           << "调节 " << preset.graph.doors[static_cast<size_t>(door_idx)].name << " 开度至 " << conductance;
+        apply_live_action({live.t_s, ActionKind::SetDoorConductance, door_idx, -1, conductance, 0.0, lb.str()});
+    }
+
+    void set_boundary_stub(int32_t door_idx, const std::string &mode) {
+        require(door_idx >= 0 && static_cast<size_t>(door_idx) < preset.graph.doors.size(), "接触边界编号越界");
+        require(mode == "rigid" || mode == "erodible", "边界响应桩模式仅支持 rigid 或 erodible");
+        const auto &dd = preset.graph.doors[static_cast<size_t>(door_idx)];
+        require(dd.is_dam, "该边界未配置外部冲刷测试桩基底参数");
+        const auto &stub = preset.door_stub_defaults[static_cast<size_t>(door_idx)];
+        const double erode = (mode == "rigid") ? 0.0 : stub.erodible_rate;
+        const double press = (mode == "rigid") ? stub.rigid_pressure_head_m : stub.erodible_pressure_head_m;
+        const std::string lb = dd.name + (mode == "rigid" ? " 切换为刚性边界并恢复门槛" : " 启用外部冲刷测试桩并恢复门槛");
+        apply_live_action({live.t_s, ActionKind::SetDoorBoundaryStub, door_idx, -1, erode, press, lb});
+    }
+
+    void apply_weather_override(const std::string &mode) {
+        std::string err;
+        const double t0 = live.t_s;
+        if (mode == "storm_24h") {
+            const double evap = (1.5e-3) / kSecPerDay;
+            const std::vector<double> rain = {(68.0e-3) / kSecPerHour, (58.0e-3) / kSecPerHour};
+            require(world->set_weather_override(t0, t0 + kSecPerDay, evap, rain, err), err);
+            weather_history.push_back({false, t0, t0 + kSecPerDay, evap, rain, "storm_24h"});
+        } else if (mode == "drought_30d") {
+            const double evap = (9.5e-3) / kSecPerDay;
+            const std::vector<double> rain = {0.0, 0.0};
+            require(world->set_weather_override(t0, t0 + 30.0 * kSecPerDay, evap, rain, err), err);
+            weather_history.push_back({false, t0, t0 + 30.0 * kSecPerDay, evap, rain, "drought_30d"});
+        } else if (mode == "natural") {
+            require(world->replace_weather_from(t0, preset.base_weather, err), err);
+            weather_history.push_back({true, t0, 0.0, 0.0, {}, "natural"});
+        } else {
+            throw std::invalid_argument("未知天气预设: " + mode);
+        }
+        latest_compare.reset();
+    }
+
+    void apply_bucket_op(const std::string &op) {
+        require(preset.roles.has_bucket_ops, "当前工况不含独立封闭移动容器与干坡组件");
+        const int32_t cb = preset.roles.bucket_container;
+        const int32_t cu = preset.roles.upper_lake_container;
+        const int32_t cs = preset.roles.splash_container;
+        if (op == "scoop_20l") {
+            apply_live_action({live.t_s, ActionKind::TransferVolume, cu, cb, 0.020, 0.0, "封闭容器从上湖装水 20L"});
+        } else if (op == "cap") {
+            apply_live_action({live.t_s, ActionKind::SetEvapFactor, cb, -1, 0.0, 0.0, "封闭容器盖盖（零蒸发）"});
+        } else if (op == "uncap") {
+            apply_live_action({live.t_s, ActionKind::SetEvapFactor, cb, -1, 1.0, 0.0, "封闭容器开盖（恢复蒸发）"});
+        } else if (op == "pour_10l") {
+            apply_live_action({live.t_s, ActionKind::TransferVolume, cb, cs, 0.010, 0.0, "向干坡浅凹台泼水 10L"});
+        } else if (op == "dump_500l") {
+            apply_live_action({live.t_s, ActionKind::InjectExternalVolume, cs, -1, 0.500, 0.0, "向干坡浅凹台倾倒 500L"});
+        } else {
+            throw std::invalid_argument("未知移动容器动作: " + op);
+        }
+    }
+
+    void inject_container(int32_t container_idx, double volume_m3) {
+        require(container_idx >= 0 && static_cast<size_t>(container_idx) < preset.graph.containers.size(), "容器编号越界");
+        require(std::isfinite(volume_m3) && volume_m3 > 0.0 && volume_m3 <= 5.0e6, "单次注水量须在 (0, 500万] m³ 内");
+        std::ostringstream lb;
+        lb << std::fixed << std::setprecision(1)
+           << "向 " << preset.graph.containers[static_cast<size_t>(container_idx)].name << " 注水 " << volume_m3 << " m³";
+        apply_live_action({live.t_s, ActionKind::InjectExternalVolume, container_idx, -1, volume_m3, 0.0, lb.str()});
+    }
+
+    void run_compare(const std::string &horizon) {
+        double target_s = live.t_s;
+        bool advance_live_too = false;
+        if (horizon == "full_10y") {
+            target_s = std::max(live.t_s, preset.default_compare_s);
+            if (live.t_s < target_s - 1e-7) advance_live_too = true;
+        } else if (horizon == "short") {
+            if (live.t_s > 0.0) {
+                target_s = live.t_s;
+            } else {
+                target_s = (preset.id == "pump-loop") ? (24.0 * kSecPerHour) : ((2.0 * 365.0 + 215.0) * kSecPerDay);
+                advance_live_too = true;
+            }
+        } else if (horizon == "auto" || horizon == "current" || horizon.empty()) {
+            if (live.t_s <= 1e-9) {
+                target_s = preset.default_compare_s;
+                advance_live_too = true;
+            } else {
+                target_s = live.t_s;
+            }
+        } else {
+            throw std::invalid_argument("未知双轨对账范围: " + horizon);
+        }
+
+        if (advance_live_too) {
+            AdvanceOptions opt_live;
+            opt_live.folded = true;
+            std::string err;
+            require(world->advance_to(live, target_s, opt_live, err), err);
+        }
+
+        std::string err;
+        auto w_unfold = ContainerWorld::try_create(preset.graph, world->weather(), world->actions(), err);
+        auto w_fold = ContainerWorld::try_create(preset.graph, world->weather(), world->actions(), err);
+        require(w_unfold != nullptr && w_fold != nullptr, "构建双轨对照世界失败: " + err);
+
+        WorldState st_u, st_f;
+        require(w_unfold->make_initial_state(preset.init_volumes, st_u, err), err);
+        require(w_fold->make_initial_state(preset.init_volumes, st_f, err), err);
+
+        AdvanceOptions opt_u;
+        opt_u.folded = false;
+        if (target_s <= 3.0 * kSecPerDay) opt_u.unfolded_dt_s = 1.0;
+        else if (target_s <= 45.0 * kSecPerDay) opt_u.unfolded_dt_s = 10.0;
+        else opt_u.unfolded_dt_s = 60.0;
+
+        AdvanceOptions opt_f;
+        opt_f.folded = true;
+
+        const auto t_u0 = Clock::now();
+        require(w_unfold->advance_to(st_u, target_s, opt_u, err), "持续展开轨失败: " + err);
+        const double ms_u = elapsed_ms(t_u0);
+
+        const auto t_f0 = Clock::now();
+        require(w_fold->advance_to(st_f, target_s, opt_f, err), "折叠快进轨失败: " + err);
+        const double ms_f = elapsed_ms(t_f0);
+
+        CompareReport rep;
+        rep.target_s = target_s;
+        rep.unfolded_dt_s = opt_u.unfolded_dt_s;
+        rep.unfolded_ms = ms_u;
+        rep.folded_ms = ms_f;
+        rep.speedup = ms_u / std::max(0.05, ms_f);
+
+        for (size_t i = 0; i < preset.graph.containers.size(); ++i) {
+            const double vu = st_u.volumes_m3[i];
+            const double vf = st_f.volumes_m3[i];
+            const double ad = std::abs(vu - vf);
+            const double sc = std::max({1.0, std::abs(vu), std::abs(vf)});
+            const double rd = ad / sc;
+            if (ad > rep.max_vol_abs_m3) {
+                rep.max_vol_abs_m3 = ad;
+                rep.worst_container = preset.graph.containers[i].name;
+            }
+            if (rd > rep.max_vol_rel) rep.max_vol_rel = rd;
+            rep.containers.push_back({
+                static_cast<int32_t>(i),
+                preset.graph.containers[i].name,
+                vu, vf, ad, rd,
+                preset.graph.containers[i].is_movable,
+                false
+            });
+        }
+
+        for (size_t e = 0; e < preset.graph.doors.size(); ++e) {
+            rep.max_sill_diff_m = std::max(rep.max_sill_diff_m, std::abs(st_u.doors[e].sill_m - st_f.doors[e].sill_m));
+            const double wf_diff = std::abs(st_u.waterfall_inflight_m3[e] - st_f.waterfall_inflight_m3[e]);
+            rep.max_inflight_diff_m3 = std::max(rep.max_inflight_diff_m3, wf_diff);
+            if (preset.graph.doors[e].feeds_waterfall && preset.graph.doors[e].waterfall_delay_s > 0.0) {
+                const double wu = st_u.waterfall_inflight_m3[e];
+                const double wf = st_f.waterfall_inflight_m3[e];
+                rep.containers.push_back({
+                    static_cast<int32_t>(e),
+                    preset.graph.doors[e].name + "（空中在途）",
+                    wu, wf, wf_diff, wf_diff / std::max({1.0, wu, wf}),
+                    false, true
+                });
+            }
+        }
+
+        rep.events_unfolded_count = st_u.events.size();
+        rep.events_folded_count = st_f.events.size();
+        const size_t max_ev = std::max(st_u.events.size(), st_f.events.size());
+        if (st_u.events.size() != st_f.events.size()) {
+            rep.event_seq_match = false;
+        }
+        for (size_t k = 0; k < max_ev; ++k) {
+            EventDiffItem item;
+            item.seq = k + 1;
+            if (k < st_u.events.size() && k < st_f.events.size()) {
+                const auto &eu = st_u.events[k];
+                const auto &ef = st_f.events[k];
+                item.title = describe_event_cn(preset.graph, ef);
+                item.kind = pure_water_event_kind(ef.kind);
+                item.unfolded_t_s = eu.t_s;
+                item.folded_t_s = ef.t_s;
+                item.dt_s = std::abs(eu.t_s - ef.t_s);
+                item.match = (eu.kind == ef.kind && eu.subject_id == ef.subject_id && eu.sub_id == ef.sub_id);
+                if (!item.match) rep.event_seq_match = false;
+                else rep.max_event_dt_s = std::max(rep.max_event_dt_s, item.dt_s);
+            } else if (k < st_u.events.size()) {
+                const auto &eu = st_u.events[k];
+                item.title = describe_event_cn(preset.graph, eu) + "（折叠缺失）";
+                item.kind = pure_water_event_kind(eu.kind);
+                item.unfolded_t_s = eu.t_s;
+                item.folded_t_s = -1.0;
+                item.match = false;
+                rep.event_seq_match = false;
+            } else {
+                const auto &ef = st_f.events[k];
+                item.title = describe_event_cn(preset.graph, ef) + "（展开缺失）";
+                item.kind = pure_water_event_kind(ef.kind);
+                item.unfolded_t_s = -1.0;
+                item.folded_t_s = ef.t_s;
+                item.match = false;
+                rep.event_seq_match = false;
+            }
+            rep.events.push_back(std::move(item));
+        }
+
+        rep.mass_residual_unfolded_m3 = compute_mass_residual(st_u, init_total_m3);
+        rep.mass_residual_folded_m3 = compute_mass_residual(st_f, init_total_m3);
+        rep.total_rain_in_m3 = st_f.total_rain_in_m3;
+        rep.total_external_in_m3 = st_f.total_external_in_m3;
+        rep.total_evap_out_m3 = st_f.total_evap_out_m3;
+        rep.total_deep_seep_out_m3 = st_f.total_deep_seep_out_m3;
+        rep.total_island_export_m3 = st_f.total_island_export_m3;
+        rep.stored_m3 = compute_total_stored_volume(st_f);
+
+        if (!rep.event_seq_match) rep.reasons.push_back("水文事件触发顺序或条数不一致");
+        if (rep.max_vol_rel >= 1e-5) rep.reasons.push_back("容器水量相对偏差超过 1e-5");
+        if (rep.max_sill_diff_m >= 1e-6) rep.reasons.push_back("边界门槛高度偏差超过 1e-6 m");
+        if (rep.max_event_dt_s >= 2.0) rep.reasons.push_back("水文事件触发时刻偏差超过 2.0 s");
+        if (std::abs(rep.mass_residual_folded_m3) >= 0.1) rep.reasons.push_back("全域质量守恒残差超过 0.1 m³");
+        rep.consistent = rep.reasons.empty();
+        rep.unfolded_end = std::move(st_u);
+
+        latest_compare = std::move(rep);
+    }
+
+    void write_state_metrics(std::ostream &out, const WorldState &st) const {
+        double vol_sum = 0.0;
+        for (double v : st.volumes_m3) vol_sum += v;
+        double wf_sum = 0.0;
+        for (double w : st.waterfall_inflight_m3) wf_sum += w;
+        int breached_cnt = 0;
+        for (size_t e = 0; e < st.doors.size(); ++e) {
+            if (preset.graph.doors[e].is_dam && st.doors[e].breached) ++breached_cnt;
+        }
+        int alarm_cnt = 0;
+        for (uint8_t a : st.threshold_active) if (a) ++alarm_cnt;
+
+        out << "{\"elapsed_s\":"; write_json_num(out, st.t_s);
+        out << ",\"stored_m3\":"; write_json_num(out, vol_sum + wf_sum);
+        out << ",\"inflight_m3\":"; write_json_num(out, wf_sum);
+        out << ",\"rain_in_m3\":"; write_json_num(out, st.total_rain_in_m3);
+        out << ",\"external_in_m3\":"; write_json_num(out, st.total_external_in_m3);
+        out << ",\"evap_out_m3\":"; write_json_num(out, st.total_evap_out_m3);
+        out << ",\"deep_seep_out_m3\":"; write_json_num(out, st.total_deep_seep_out_m3);
+        out << ",\"export_m3\":"; write_json_num(out, st.total_island_export_m3);
+        out << ",\"mass_residual_m3\":"; write_json_num(out, compute_mass_residual(st, init_total_m3));
+        out << ",\"energy_mj\":"; write_json_num(out, world->total_potential_energy_j(st) * 1e-6);
+        out << ",\"event_count\":" << st.events.size();
+        out << ",\"breached_count\":" << breached_cnt;
+        out << ",\"alarm_count\":" << alarm_cnt << '}';
+    }
+
+    void write_compare_json(std::ostream &out, const CompareReport &rep) const {
+        out << "{\"target_s\":"; write_json_num(out, rep.target_s);
+        out << ",\"unfolded_dt_s\":"; write_json_num(out, rep.unfolded_dt_s);
+        out << ",\"unfolded_ms\":"; write_json_num(out, rep.unfolded_ms);
+        out << ",\"folded_ms\":"; write_json_num(out, rep.folded_ms);
+        out << ",\"speedup\":"; write_json_num(out, rep.speedup);
+        out << ",\"max_vol_abs_m3\":"; write_json_num(out, rep.max_vol_abs_m3);
+        out << ",\"max_vol_abs_ml\":"; write_json_num(out, rep.max_vol_abs_m3 * 1.0e6);
+        out << ",\"max_vol_rel\":"; write_json_num(out, rep.max_vol_rel);
+        out << ",\"worst_container\":"; write_json_str(out, rep.worst_container);
+        out << ",\"max_sill_diff_m\":"; write_json_num(out, rep.max_sill_diff_m);
+        out << ",\"max_inflight_diff_m3\":"; write_json_num(out, rep.max_inflight_diff_m3);
+        out << ",\"max_event_dt_s\":"; write_json_num(out, rep.max_event_dt_s);
+        out << ",\"events_unfolded_count\":" << rep.events_unfolded_count;
+        out << ",\"events_folded_count\":" << rep.events_folded_count;
+        out << ",\"event_seq_match\":" << (rep.event_seq_match ? "true" : "false");
+        out << ",\"mass_residual_unfolded_m3\":"; write_json_num(out, rep.mass_residual_unfolded_m3);
+        out << ",\"mass_residual_folded_m3\":"; write_json_num(out, rep.mass_residual_folded_m3);
+        out << ",\"total_rain_in_m3\":"; write_json_num(out, rep.total_rain_in_m3);
+        out << ",\"total_external_in_m3\":"; write_json_num(out, rep.total_external_in_m3);
+        out << ",\"total_evap_out_m3\":"; write_json_num(out, rep.total_evap_out_m3);
+        out << ",\"total_deep_seep_out_m3\":"; write_json_num(out, rep.total_deep_seep_out_m3);
+        out << ",\"total_island_export_m3\":"; write_json_num(out, rep.total_island_export_m3);
+        out << ",\"stored_m3\":"; write_json_num(out, rep.stored_m3);
+        out << ",\"consistent\":" << (rep.consistent ? "true" : "false");
+        out << ",\"reasons\":[";
+        for (size_t i = 0; i < rep.reasons.size(); ++i) {
+            if (i > 0) out << ',';
+            write_json_str(out, rep.reasons[i]);
+        }
+        out << "],\"containers\":[";
+        for (size_t i = 0; i < rep.containers.size(); ++i) {
+            if (i > 0) out << ',';
+            const auto &c = rep.containers[i];
+            out << "{\"idx\":" << c.idx << ",\"name\":"; write_json_str(out, c.name);
+            out << ",\"unfolded_m3\":"; write_json_num(out, c.unfolded_m3);
+            out << ",\"folded_m3\":"; write_json_num(out, c.folded_m3);
+            out << ",\"diff_m3\":"; write_json_num(out, c.diff_m3);
+            out << ",\"diff_ml\":"; write_json_num(out, c.diff_m3 * 1.0e6);
+            out << ",\"rel_diff\":"; write_json_num(out, c.rel_diff);
+            out << ",\"is_movable\":" << (c.is_movable ? "true" : "false");
+            out << ",\"is_inflight\":" << (c.is_inflight ? "true" : "false") << '}';
+        }
+        out << "],\"events\":[";
+        for (size_t i = 0; i < rep.events.size(); ++i) {
+            if (i > 0) out << ',';
+            const auto &ev = rep.events[i];
+            out << "{\"seq\":" << ev.seq << ",\"title\":"; write_json_str(out, ev.title);
+            out << ",\"kind\":"; write_json_str(out, ev.kind);
+            out << ",\"unfolded_t_s\":"; write_json_num(out, ev.unfolded_t_s);
+            out << ",\"folded_t_s\":"; write_json_num(out, ev.folded_t_s);
+            out << ",\"dt_ms\":"; write_json_num(out, ev.dt_s * 1000.0);
+            out << ",\"match\":" << (ev.match ? "true" : "false") << '}';
+        }
+        out << "]}";
+    }
+
+    void write_scene_json(std::ostream &out) const {
+        const auto start = Clock::now();
+        const auto &g = preset.graph;
+        const WeatherSample ws = world->query_weather_at(live.t_s);
+        const double rain0_mm_hr = ws.rain_rates_ms.empty() ? 0.0 : (ws.rain_rates_ms[0] * kSecPerHour * 1000.0);
+        const double rain1_mm_hr = ws.rain_rates_ms.size() > 1
+                ? (ws.rain_rates_ms[1] * kSecPerHour * 1000.0) : rain0_mm_hr;
+        const double evap_mm_day = ws.evap_rate_ms * kSecPerDay * 1000.0;
+
+        out << "{\"preset\":{\"id\":"; write_json_str(out, preset.id);
+        out << ",\"title\":"; write_json_str(out, preset.title);
+        out << ",\"subtitle\":"; write_json_str(out, preset.subtitle);
+        out << ",\"horizon_s\":"; write_json_num(out, preset.horizon_s);
+        out << ",\"default_compare_s\":"; write_json_num(out, preset.default_compare_s);
+        const auto &rl = preset.roles;
+        out << ",\"roles\":{\"main_boundary_door\":" << rl.main_boundary_door
+            << ",\"bypass_door\":" << rl.bypass_door
+            << ",\"bypass_open_conductance\":"; write_json_num(out, rl.bypass_open_conductance);
+        out << ",\"tributary_door\":" << rl.tributary_door
+            << ",\"cliff_door\":" << rl.cliff_door
+            << ",\"cliff_open_conductance\":"; write_json_num(out, rl.cliff_open_conductance);
+        out << ",\"inter_island_door\":" << rl.inter_island_door
+            << ",\"inter_island_open_conductance\":"; write_json_num(out, rl.inter_island_open_conductance);
+        out << ",\"drive_door\":" << rl.drive_door
+            << ",\"drive_open_conductance\":"; write_json_num(out, rl.drive_open_conductance);
+        out << ",\"upper_lake_container\":" << rl.upper_lake_container
+            << ",\"twin_lake_container\":" << rl.twin_lake_container
+            << ",\"reservoir_container\":" << rl.reservoir_container
+            << ",\"lowland_container\":" << rl.lowland_container
+            << ",\"bucket_container\":" << rl.bucket_container
+            << ",\"splash_container\":" << rl.splash_container
+            << ",\"downhill_container\":" << rl.downhill_container
+            << ",\"recv_lake_container\":" << rl.recv_lake_container
+            << ",\"upper_tower_container\":" << rl.upper_tower_container
+            << ",\"lower_pool_container\":" << rl.lower_pool_container
+            << ",\"has_bucket_ops\":" << (rl.has_bucket_ops ? "true" : "false")
+            << ",\"has_pump_loop\":" << (rl.has_pump_loop ? "true" : "false") << "}}";
+
+        out << ",\"elapsed_s\":"; write_json_num(out, live.t_s);
+        out << ",\"component_count\":" << world->component_count();
+        out << ",\"schema_hash\":"; write_json_str(out, std::to_string(graph_schema_hash(g)));
+
+        out << ",\"weather\":{\"rain_mm_hr\":"; write_json_num(out, rain0_mm_hr);
+        out << ",\"zone1_rain_mm_hr\":"; write_json_num(out, rain1_mm_hr);
+        out << ",\"evap_mm_day\":"; write_json_num(out, evap_mm_day);
+        out << ",\"mode\":"; write_json_str(out, active_weather_mode());
+        out << '}';
+
+        double vol_only = 0.0;
+        for (double v : live.volumes_m3) vol_only += v;
+        double wf_only = 0.0;
+        for (double w : live.waterfall_inflight_m3) wf_only += w;
+
+        out << ",\"ledger\":{\"initial_m3\":"; write_json_num(out, init_total_m3);
+        out << ",\"stored_m3\":"; write_json_num(out, vol_only + wf_only);
+        out << ",\"containers_m3\":"; write_json_num(out, vol_only);
+        out << ",\"inflight_m3\":"; write_json_num(out, wf_only);
+        out << ",\"rain_in_m3\":"; write_json_num(out, live.total_rain_in_m3);
+        out << ",\"external_in_m3\":"; write_json_num(out, live.total_external_in_m3);
+        out << ",\"evap_out_m3\":"; write_json_num(out, live.total_evap_out_m3);
+        out << ",\"deep_seep_out_m3\":"; write_json_num(out, live.total_deep_seep_out_m3);
+        out << ",\"island_export_m3\":"; write_json_num(out, live.total_island_export_m3);
+        out << ",\"cliff_in_m3\":"; write_json_num(out, live.total_cliff_in_m3);
+        out << ",\"waterfall_landed_m3\":"; write_json_num(out, live.total_waterfall_landed_m3);
+        out << ",\"mass_residual_m3\":"; write_json_num(out, compute_mass_residual(live, init_total_m3));
+        out << ",\"potential_energy_mj\":"; write_json_num(out, world->total_potential_energy_j(live) * 1e-6);
+        out << ",\"initial_energy_mj\":"; write_json_num(out, init_energy_mj);
+        out << '}';
+
+        // 容器列表
+        out << ",\"containers\":[";
+        size_t th_cursor = 0;
+        for (size_t i = 0; i < g.containers.size(); ++i) {
+            if (i > 0) out << ',';
+            const auto &cd = g.containers[i];
+            const double vol = live.volumes_m3[i];
+            const double head = world->head_m(live, static_cast<int32_t>(i));
+            const double cap = world->container_capacity_hint_m3(static_cast<int32_t>(i));
+            // 选取展示参考容量：若有多折点且末折点远大于常见工作段（>= 3 倍倒数第二折点），同时提供工作段参考占比使液位条层次更清晰
+            double display_cap = cap;
+            if (cd.knots.size() >= 3) {
+                const double prev_v = cd.knots[cd.knots.size() - 2].volume_m3;
+                if (prev_v > 0.0 && cap >= prev_v * 2.6) {
+                    display_cap = std::max(vol, prev_v * 1.32);
+                }
+            }
+            const double fill = (display_cap > 0.0) ? std::clamp(vol / display_cap, 0.0, 1.0) : 0.0;
+            const double bed_m = cd.knots.front().head_m;
+            const double top_m = cd.knots.back().head_m;
+            const double r_zone = (cd.rain_zone >= 0 && static_cast<size_t>(cd.rain_zone) < ws.rain_rates_ms.size())
+                    ? ws.rain_rates_ms[static_cast<size_t>(cd.rain_zone)] : 0.0;
+            const bool dormant = (vol <= 1e-9) && (r_zone * cd.rain_area_m2 <= 1e-12);
+
+            bool has_th = !cd.threshold_events.empty();
+            double th_vol = 0.0;
+            double th_head = bed_m;
+            bool th_act = false;
+            std::string th_label;
+            if (has_th) {
+                th_vol = resolve_threshold_volume(cd, cd.threshold_events[0]);
+                th_head = volume_to_head(cd, th_vol);
+                th_act = live.threshold_active[th_cursor] != 0;
+                th_label = cd.threshold_events[0].label;
+            }
+            th_cursor += cd.threshold_events.size();
+
+            std::string sink_desc;
+            if (live.evap_factors[i] <= 1e-9 && cd.seep_rate_ms <= 1e-15) {
+                sink_desc = "封闭零蒸发";
+            } else if (cd.seep_rate_ms > 0.0) {
+                if (cd.seep_target >= 0) {
+                    sink_desc = "蒸发 + 下渗至" + g.containers[static_cast<size_t>(cd.seep_target)].name;
+                } else {
+                    sink_desc = "蒸发 + 深层下渗导出";
+                }
+            } else {
+                sink_desc = "水面蒸发";
+            }
+
+            out << "{\"idx\":" << i << ",\"name\":"; write_json_str(out, cd.name);
+            out << ",\"component_id\":" << world->component_of_container(static_cast<int32_t>(i));
+            out << ",\"volume_m3\":"; write_json_num(out, vol);
+            out << ",\"capacity_m3\":"; write_json_num(out, cap);
+            out << ",\"display_capacity_m3\":"; write_json_num(out, display_cap);
+            out << ",\"fill_ratio\":"; write_json_num(out, fill);
+            out << ",\"head_m\":"; write_json_num(out, head);
+            out << ",\"bed_m\":"; write_json_num(out, bed_m);
+            out << ",\"top_head_m\":"; write_json_num(out, top_m);
+            out << ",\"rain_area_m2\":"; write_json_num(out, cd.rain_area_m2);
+            out << ",\"evap_factor\":"; write_json_num(out, live.evap_factors[i]);
+            out << ",\"rain_zone\":" << cd.rain_zone;
+            out << ",\"seep_rate_ms\":"; write_json_num(out, cd.seep_rate_ms);
+            out << ",\"seep_target\":" << cd.seep_target;
+            out << ",\"sink_desc\":"; write_json_str(out, sink_desc);
+            out << ",\"is_movable\":" << (cd.is_movable ? "true" : "false");
+            out << ",\"dormant\":" << (dormant ? "true" : "false");
+            out << ",\"has_threshold\":" << (has_th ? "true" : "false");
+            out << ",\"threshold_vol_m3\":"; write_json_num(out, th_vol);
+            out << ",\"threshold_head_m\":"; write_json_num(out, th_head);
+            out << ",\"threshold_active\":" << (th_act ? "true" : "false");
+            out << ",\"threshold_label\":"; write_json_str(out, th_label);
+            out << '}';
+        }
+        out << ']';
+
+        // 接触边界（门）列表
+        out << ",\"doors\":[";
+        for (size_t e = 0; e < g.doors.size(); ++e) {
+            if (e > 0) out << ',';
+            const auto &dd = g.doors[e];
+            const auto &ds = live.doors[e];
+            const double flow = world->door_flow_rate_m3s(live, static_cast<int32_t>(e));
+            double min_sill = g.containers[static_cast<size_t>(dd.a)].knots[0].head_m;
+            if (dd.two_way && dd.b >= 0) {
+                min_sill = std::max(min_sill, g.containers[static_cast<size_t>(dd.b)].knots[0].head_m);
+            }
+            if (dd.is_dam) min_sill = std::max(min_sill, dd.base_sill_m);
+            const std::string stub_mode = !dd.is_dam ? "none" : (ds.erode_rate > 0.0 ? "erodible" : "rigid");
+
+            out << "{\"idx\":" << e << ",\"name\":"; write_json_str(out, dd.name);
+            out << ",\"a\":" << dd.a << ",\"b\":" << dd.b;
+            out << ",\"two_way\":" << (dd.two_way ? "true" : "false");
+            out << ",\"feeds_waterfall\":" << (dd.feeds_waterfall ? "true" : "false");
+            out << ",\"waterfall_delay_s\":"; write_json_num(out, dd.waterfall_delay_s);
+            out << ",\"sill_m\":"; write_json_num(out, ds.sill_m);
+            out << ",\"init_sill_m\":"; write_json_num(out, ds.init_sill_m);
+            out << ",\"default_sill_m\":"; write_json_num(out, dd.sill_m);
+            out << ",\"base_sill_m\":"; write_json_num(out, dd.base_sill_m);
+            out << ",\"min_sill_m\":"; write_json_num(out, min_sill);
+            out << ",\"conductance\":"; write_json_num(out, ds.conductance);
+            out << ",\"default_conductance\":"; write_json_num(out, dd.conductance);
+            out << ",\"max_conductance\":"; write_json_num(out, dd.max_conductance);
+            out << ",\"flow_m3s\":"; write_json_num(out, flow);
+            out << ",\"waterfall_inflight_m3\":"; write_json_num(out, live.waterfall_inflight_m3[e]);
+            out << ",\"has_stub\":" << (dd.is_dam ? "true" : "false");
+            out << ",\"stub_mode\":"; write_json_str(out, stub_mode);
+            out << ",\"erode_rate\":"; write_json_num(out, ds.erode_rate);
+            out << ",\"pressure_limit_head_m\":"; write_json_num(out, ds.pressure_limit_head_m);
+            out << ",\"eroding\":" << (ds.eroding ? "true" : "false");
+            out << ",\"breached\":" << (ds.breached ? "true" : "false") << '}';
+        }
+        out << ']';
+
+        // 水泵回抽端口列表
+        out << ",\"pumps\":[";
+        for (size_t i = 0; i < g.pumps.size(); ++i) {
+            if (i > 0) out << ',';
+            const auto &pl = g.pumps[i];
+            const double q_drive = std::max(0.0, world->door_flow_rate_m3s(live, pl.drive_door));
+            const double q_pump = q_drive * pl.lift_ratio;
+            out << "{\"idx\":" << i << ",\"name\":"; write_json_str(out, pl.name);
+            out << ",\"drive_door\":" << pl.drive_door
+                << ",\"pump_src\":" << pl.pump_src
+                << ",\"pump_dst\":" << pl.pump_dst
+                << ",\"lift_ratio\":"; write_json_num(out, pl.lift_ratio);
+            out << ",\"drive_flow_m3s\":"; write_json_num(out, q_drive);
+            out << ",\"pump_flow_m3s\":"; write_json_num(out, q_pump) << '}';
+        }
+        out << ']';
+
+        // 水文事件流
+        out << ",\"events\":[";
+        const size_t ev_start = live.events.size() > 200 ? live.events.size() - 200 : 0;
+        for (size_t i = ev_start; i < live.events.size(); ++i) {
+            if (i > ev_start) out << ',';
+            const auto &ev = live.events[i];
+            const char *target_type = "action";
+            if (ev.kind == EventKind::ThresholdUp || ev.kind == EventKind::ThresholdDown) target_type = "container";
+            else if (ev.kind != EventKind::ActionApplied) target_type = "door";
+            out << "{\"idx\":" << i << ",\"t_s\":"; write_json_num(out, ev.t_s);
+            out << ",\"kind\":"; write_json_str(out, pure_water_event_kind(ev.kind));
+            out << ",\"target_type\":"; write_json_str(out, target_type);
+            out << ",\"target_idx\":" << ev.subject_id;
+            out << ",\"value\":"; write_json_num(out, ev.value);
+            out << ",\"title\":"; write_json_str(out, describe_event_cn(g, ev)) << '}';
+        }
+        out << ']';
+
+        out << ",\"compare\":";
+        if (latest_compare.has_value()) {
+            write_compare_json(out, *latest_compare);
+        } else {
+            out << "null";
+        }
+        out << ",\"map_ms\":"; write_json_num(out, elapsed_ms(start)) << '}';
+    }
+
+    void handle_command(const JsonVal &cmd, std::ostream &out) {
+        const auto start = Clock::now();
+        const std::string op = cmd.get_str("op");
+        if (op == "scene" || op == "map") {
+            write_scene_json(out);
+            return;
+        }
+
+        if (op == "open" || op == "reset") {
+            reset();
+        } else if (op == "advance") {
+            advance_by(cmd.get_num("dt"), false);
+        } else if (op == "step") {
+            advance_by(cmd.get_num("dt", 1.0), true);
+        } else if (op == "set_door_sill") {
+            set_door_sill(cmd.get_int("door_idx"), cmd.get_num("sill_m"));
+        } else if (op == "set_door_conductance") {
+            set_door_conductance(cmd.get_int("door_idx"), cmd.get_num("conductance"));
+        } else if (op == "set_boundary_stub") {
+            set_boundary_stub(cmd.get_int("door_idx"), cmd.get_str("mode"));
+        } else if (op == "weather_override") {
+            apply_weather_override(cmd.get_str("preset"));
+        } else if (op == "bucket_op") {
+            apply_bucket_op(cmd.get_str("bucket_op"));
+        } else if (op == "inject_container") {
+            inject_container(cmd.get_int("container_idx"), cmd.get_num("volume_m3"));
+        } else if (op == "compare_tracks") {
+            run_compare(cmd.get_str("horizon", "auto"));
+        } else if (op == "save") {
+            save(cmd.get_int("seq"));
+        } else if (op == "restore") {
+            restore(cmd.get_int("seq"));
+        } else {
+            throw std::invalid_argument("未知操作命令: " + op);
+        }
+
+        const auto observed = Clock::now();
+        out << "{\"preset\":"; write_json_str(out, preset.id);
+        out << ",\"fine\":false";
+        out << ",\"a\":"; write_state_metrics(out, live);
+        if (op == "compare_tracks" && latest_compare.has_value()) {
+            const auto &rep = *latest_compare;
+            out << ",\"b\":"; write_state_metrics(out, rep.unfolded_end);
+            out << ",\"consistent\":" << (rep.consistent ? "true" : "false");
+            out << ",\"differences\":[";
+            for (size_t i = 0; i < rep.reasons.size(); ++i) {
+                if (i > 0) out << ',';
+                write_json_str(out, rep.reasons[i]);
+            }
+            out << "],\"compare_summary\":{\"target_s\":"; write_json_num(out, rep.target_s);
+            out << ",\"unfolded_ms\":"; write_json_num(out, rep.unfolded_ms);
+            out << ",\"folded_ms\":"; write_json_num(out, rep.folded_ms);
+            out << ",\"speedup\":"; write_json_num(out, rep.speedup);
+            out << ",\"max_vol_abs_ml\":"; write_json_num(out, rep.max_vol_abs_m3 * 1.0e6);
+            out << ",\"max_sill_diff_m\":"; write_json_num(out, rep.max_sill_diff_m);
+            out << ",\"max_event_dt_s\":"; write_json_num(out, rep.max_event_dt_s);
+            out << ",\"events_count\":" << rep.events_folded_count << '}';
+        }
+        out << ",\"action_ms\":"; write_json_num(out, std::chrono::duration<double, std::milli>(observed - start).count());
+        out << ",\"observe_ms\":"; write_json_num(out, elapsed_ms(observed)) << '}';
+    }
+};
+
+} // namespace
+
+int main(int argc, char **argv) try {
+    require(argc == 3 && std::string_view(argv[1]) == "--preset",
+            "参数错误，用法: zhouzhu_container_water_lab_worker --preset <preset_id>");
+    ContainerExperiment exp(make_preset(argv[2]));
+
+    // 启动首帧自动输出 open 结果
+    {
+        std::ostringstream out;
+        out << std::setprecision(17);
+        JsonVal open_cmd;
+        open_cmd.type = JsonVal::Object;
+        JsonVal opv; opv.type = JsonVal::String; opv.str = "open";
+        open_cmd.obj["op"] = std::move(opv);
+        exp.handle_command(open_cmd, out);
+        std::cout << out.str() << std::endl;
+    }
+
+    std::string line;
+    while (std::getline(std::cin, line)) {
+        if (line.empty()) continue;
+        std::ostringstream out;
+        out << std::setprecision(17);
+        try {
+            const JsonVal cmd = parse_json(line);
+            require(cmd.type == JsonVal::Object, "请求顶层须为 JSON 对象");
+            exp.handle_command(cmd, out);
+        } catch (const std::exception &ex) {
+            out.str("");
+            out.clear();
+            out << "{\"ok\":false,\"error\":";
+            write_json_str(out, ex.what());
+            out << '}';
+        }
+        std::cout << out.str() << std::endl;
+    }
+    return 0;
+} catch (const std::exception &e) {
+    std::cerr << e.what() << std::endl;
+    return 1;
+}

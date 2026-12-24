@@ -58,12 +58,24 @@ public:
 
     // 查询辅助
     const GraphDef &graph() const { return graph_; }
+    const std::vector<WeatherSegment> &weather() const { return weather_; }
+    const std::vector<ActionDef> &actions() const { return actions_; }
     size_t component_count() const;
     int32_t component_of_container(int32_t container_idx) const;
     double head_m(const WorldState &state, int32_t container_idx) const;
+    double door_flow_rate_m3s(const WorldState &state, int32_t door_idx) const;
+    WeatherSample query_weather_at(double t_s) const;
+    double container_capacity_hint_m3(int32_t container_idx) const;
     double total_potential_energy_j(const WorldState &state) const;
     const SolverStats &last_stats() const { return stats_; }
     void reset_stats() { stats_ = SolverStats{}; stats_.component_count = component_count(); }
+
+    // 运行期事务式外部干预（与双轨重演共用同一套天气与动作机制，失败不污染原状态）
+    bool apply_action_now(WorldState &state, const ActionDef &action, std::string &r_error);
+    bool set_weather_override(double t0_s, double t1_s, double evap_rate_ms,
+            const std::vector<double> &rain_rates_ms, std::string &r_error);
+    bool replace_weather_from(double t_from_s, const std::vector<WeatherSegment> &source_weather,
+            std::string &r_error);
 
     // 清理所有分量的矩阵指数缓存（用于测试缓存淘汰不改变物理结果）
     void clear_caches();

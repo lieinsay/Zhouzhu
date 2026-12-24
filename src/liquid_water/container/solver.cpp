@@ -1157,7 +1157,8 @@ void apply_external_action(const GraphDef &graph, const ActionDef &act, uint32_t
             state.doors[static_cast<size_t>(act.idx1)].conductance = act.value;
             break;
         }
-        case ActionKind::RebuildDam: {
+        case ActionKind::RebuildDam:
+        case ActionKind::SetDoorBoundaryStub: {
             const auto &dd = graph.doors[static_cast<size_t>(act.idx1)];
             auto &ds = state.doors[static_cast<size_t>(act.idx1)];
             ds.sill_m = dd.sill_m;
@@ -1167,6 +1168,17 @@ void apply_external_action(const GraphDef &graph, const ActionDef &act, uint32_t
             ds.erode_rate = act.value;
             ds.pressure_limit_head_m = act.aux_value;
             ds.breached = false;
+            ds.eroding = false;
+            break;
+        }
+        case ActionKind::SetDoorSill: {
+            const auto &dd = graph.doors[static_cast<size_t>(act.idx1)];
+            auto &ds = state.doors[static_cast<size_t>(act.idx1)];
+            ds.sill_m = act.value;
+            ds.init_sill_m = act.value;
+            if (dd.is_dam && ds.breached && act.value > dd.base_sill_m + 1e-9) {
+                ds.breached = false;
+            }
             ds.eroding = false;
             break;
         }
@@ -1554,8 +1566,78 @@ int32_t ContainerWorld::component_of_container(int32_t container_idx) const {
 }
 
 double ContainerWorld::head_m(const WorldState &state, int32_t container_idx) const {
+    if (container_idx < 0 || static_cast<size_t>(container_idx) >= graph_.containers.size() ||
+            static_cast<size_t>(container_idx) >= state.volumes_m3.size()) {
+        return 0.0;
+    }
     return volume_to_head(graph_.containers[static_cast<size_t>(container_idx)],
             state.volumes_m3[static_cast<size_t>(container_idx)]);
+}
+
+double ContainerWorld::door_flow_rate_m3s(const WorldState &state, int32_t door_idx) const {
+    if (door_idx < 0 || static_cast<size_t>(door_idx) >= graph_.doors.size() ||
+            state.volumes_m3.size() != graph_.containers.size() ||
+            state.doors.size() != graph_.doors.size()) {
+        return 0.0;
+    }
+    const auto &dd = graph_.doors[static_cast<size_t>(door_idx)];
+    const auto &ds = state.doors[static_cast<size_t>(door_idx)];
+    if (!(ds.conductance > 0.0)) return 0.0;
+
+    const double va = state.volumes_m3[static_cast<size_t>(dd.a)];
+    const double ha = volume_to_head(graph_.containers[static_cast<size_t>(dd.a)], va);
+    const double vb = (dd.b >= 0) ? state.volumes_m3[static_cast<size_t>(dd.b)] : 0.0;
+    const double hb = (dd.b >= 0)
+            ? volume_to_head(graph_.containers[static_cast<size_t>(dd.b)], vb)
+            : -std::numeric_limits<double>::infinity();
+
+    constexpr double eps = 1e-11;
+    const bool a_ab = (va > 1e-12) && (ha > ds.sill_m + eps);
+    const bool b_ab = (dd.b >= 0 && dd.two_way) && (vb > 1e-12) && (hb > ds.sill_m + eps);
+    if (a_ab && b_ab) {
+        return ds.conductance * (ha - hb);
+    }
+    if (a_ab) {
+        return ds.conductance * (ha - ds.sill_m);
+    }
+    if (b_ab) {
+        return -ds.conductance * (hb - ds.sill_m);
+    }
+    return 0.0;
+}
+
+WeatherSample ContainerWorld::query_weather_at(double t_s) const {
+    WeatherSample out;
+    if (weather_.empty() || !std::isfinite(t_s)) return out;
+    if (t_s < weather_.front().t0_s - 1e-9) return out;
+    if (t_s >= weather_.back().t1_s - 1e-9) {
+        out.evap_rate_ms = weather_.back().evap_rate_ms;
+        out.rain_rates_ms = weather_.back().rain_rates_ms;
+        return out;
+    }
+    auto it = std::upper_bound(weather_.begin(), weather_.end(), t_s + 1e-9,
+            [](double t_probe, const WeatherSegment &seg) {
+                return t_probe < seg.t1_s;
+            });
+    if (it == weather_.end()) {
+        out.evap_rate_ms = weather_.back().evap_rate_ms;
+        out.rain_rates_ms = weather_.back().rain_rates_ms;
+        return out;
+    }
+    if (t_s < it->t0_s - 1e-9) {
+        return out;
+    }
+    out.evap_rate_ms = it->evap_rate_ms;
+    out.rain_rates_ms = it->rain_rates_ms;
+    return out;
+}
+
+double ContainerWorld::container_capacity_hint_m3(int32_t container_idx) const {
+    if (container_idx < 0 || static_cast<size_t>(container_idx) >= graph_.containers.size()) {
+        return 0.0;
+    }
+    const auto &knots = graph_.containers[static_cast<size_t>(container_idx)].knots;
+    return knots.empty() ? 0.0 : knots.back().volume_m3;
 }
 
 double ContainerWorld::total_potential_energy_j(const WorldState &state) const {
@@ -1564,6 +1646,175 @@ double ContainerWorld::total_potential_energy_j(const WorldState &state) const {
         energy += container_potential_energy_j(graph_.containers[i], state.volumes_m3[i]);
     }
     return energy;
+}
+
+bool ContainerWorld::apply_action_now(WorldState &state, const ActionDef &action, std::string &r_error) {
+    if (!std::isfinite(state.t_s) || state.t_s < 0.0) {
+        r_error = "当前世界状态时刻非法";
+        return false;
+    }
+    if (state.volumes_m3.size() != graph_.containers.size() ||
+            state.evap_factors.size() != graph_.containers.size() ||
+            state.doors.size() != graph_.doors.size() ||
+            state.threshold_active.size() != impl_->total_thresholds ||
+            state.waterfall_queues.size() != graph_.doors.size() ||
+            state.waterfall_inflight_m3.size() != graph_.doors.size()) {
+        r_error = "传入的世界状态与当前容器图维度不一致";
+        return false;
+    }
+    if (!std::isfinite(action.t_s) || action.t_s < 0.0) {
+        r_error = "实时外部动作时间戳非法";
+        return false;
+    }
+    if (action.t_s > 0.0 && std::abs(action.t_s - state.t_s) > 1e-6) {
+        r_error = "实时外部动作时间戳与当前状态时刻不一致";
+        return false;
+    }
+
+    ActionDef fixed = action;
+    fixed.t_s = state.t_s;
+    if (!validate_single_action(graph_, fixed, r_error)) {
+        return false;
+    }
+    if (state.next_action_idx > actions_.size()) {
+        r_error = "世界状态动作游标越界";
+        return false;
+    }
+
+    WorldState next_state = state;
+    while (next_state.next_action_idx < actions_.size() &&
+            actions_[next_state.next_action_idx].t_s < next_state.t_s - 1e-9) {
+        ++next_state.next_action_idx;
+    }
+    while (next_state.next_action_idx < actions_.size() &&
+            actions_[next_state.next_action_idx].t_s <= next_state.t_s + 1e-9) {
+        apply_external_action(graph_, actions_[next_state.next_action_idx],
+                next_state.next_action_idx, impl_->threshold_offsets, next_state);
+        ++next_state.next_action_idx;
+    }
+
+    const uint32_t insert_pos = next_state.next_action_idx;
+    if (insert_pos > 0 && fixed.t_s < actions_[insert_pos - 1].t_s) {
+        if (actions_[insert_pos - 1].t_s - fixed.t_s <= 1e-9) {
+            fixed.t_s = actions_[insert_pos - 1].t_s;
+        } else {
+            r_error = "实时外部动作时刻早于已执行动作历史";
+            return false;
+        }
+    }
+
+    std::vector<ActionDef> next_actions = actions_;
+    next_actions.insert(next_actions.begin() + static_cast<std::ptrdiff_t>(insert_pos), fixed);
+    if (!validate_actions(graph_, next_actions, r_error)) {
+        return false;
+    }
+
+    apply_external_action(graph_, next_actions[insert_pos], insert_pos, impl_->threshold_offsets, next_state);
+    next_state.next_action_idx = insert_pos + 1;
+
+    actions_.swap(next_actions);
+    state = std::move(next_state);
+    return true;
+}
+
+bool ContainerWorld::set_weather_override(double t0_s, double t1_s, double evap_rate_ms,
+        const std::vector<double> &rain_rates_ms, std::string &r_error) {
+    if (!std::isfinite(t0_s) || !std::isfinite(t1_s) || t0_s < 0.0 || !(t1_s > t0_s + 1e-9)) {
+        r_error = "天气覆盖区间非法（要求 0 <= t0 < t1）";
+        return false;
+    }
+    WeatherSegment over;
+    over.t0_s = t0_s;
+    over.t1_s = t1_s;
+    over.evap_rate_ms = evap_rate_ms;
+    over.rain_rates_ms = rain_rates_ms;
+    if (!validate_weather({over}, r_error)) {
+        return false;
+    }
+
+    std::vector<WeatherSegment> next;
+    next.reserve(weather_.size() + 2);
+    bool inserted = false;
+    for (const auto &seg : weather_) {
+        if (seg.t1_s <= t0_s + 1e-9) {
+            WeatherSegment clipped = seg;
+            if (clipped.t1_s > t0_s) clipped.t1_s = t0_s;
+            if (clipped.t1_s > clipped.t0_s + 1e-9) next.push_back(std::move(clipped));
+            continue;
+        }
+        if (seg.t0_s >= t1_s - 1e-9) {
+            if (!inserted) {
+                next.push_back(over);
+                inserted = true;
+            }
+            WeatherSegment clipped = seg;
+            if (clipped.t0_s < t1_s) clipped.t0_s = t1_s;
+            if (clipped.t1_s > clipped.t0_s + 1e-9) next.push_back(std::move(clipped));
+            continue;
+        }
+        if (seg.t0_s < t0_s - 1e-9) {
+            next.push_back({seg.t0_s, t0_s, seg.evap_rate_ms, seg.rain_rates_ms});
+        }
+        if (!inserted) {
+            next.push_back(over);
+            inserted = true;
+        }
+        if (seg.t1_s > t1_s + 1e-9) {
+            next.push_back({t1_s, seg.t1_s, seg.evap_rate_ms, seg.rain_rates_ms});
+        }
+    }
+    if (!inserted) {
+        next.push_back(over);
+    }
+
+    if (!validate_weather(next, r_error)) {
+        return false;
+    }
+    weather_.swap(next);
+    clear_caches();
+    return true;
+}
+
+bool ContainerWorld::replace_weather_from(double t_from_s,
+        const std::vector<WeatherSegment> &source_weather, std::string &r_error) {
+    if (!std::isfinite(t_from_s) || t_from_s < 0.0) {
+        r_error = "天气恢复起始时刻非法";
+        return false;
+    }
+    if (!validate_weather(source_weather, r_error)) {
+        return false;
+    }
+
+    std::vector<WeatherSegment> next;
+    next.reserve(weather_.size() + source_weather.size());
+    for (const auto &seg : weather_) {
+        if (seg.t1_s <= t_from_s + 1e-9) {
+            WeatherSegment clipped = seg;
+            if (clipped.t1_s > t_from_s) clipped.t1_s = t_from_s;
+            if (clipped.t1_s > clipped.t0_s + 1e-9) next.push_back(std::move(clipped));
+        } else if (seg.t0_s < t_from_s - 1e-9) {
+            next.push_back({seg.t0_s, t_from_s, seg.evap_rate_ms, seg.rain_rates_ms});
+        }
+    }
+    for (const auto &seg : source_weather) {
+        if (seg.t1_s <= t_from_s + 1e-9) continue;
+        if (seg.t0_s < t_from_s) {
+            if (seg.t1_s > t_from_s + 1e-9) {
+                next.push_back({t_from_s, seg.t1_s, seg.evap_rate_ms, seg.rain_rates_ms});
+            }
+        } else {
+            next.push_back(seg);
+        }
+    }
+    if (next.empty()) {
+        next = source_weather;
+    }
+    if (!validate_weather(next, r_error)) {
+        return false;
+    }
+    weather_.swap(next);
+    clear_caches();
+    return true;
 }
 
 void ContainerWorld::clear_caches() {

@@ -87,12 +87,20 @@ struct WeatherSegment {
     std::vector<double> rain_rates_ms; // 按 rain_zone 下标取值；缺省取下标 0 或 0
 };
 
+// 指定时刻天气只读采样结果
+struct WeatherSample {
+    double evap_rate_ms = 0.0;
+    std::vector<double> rain_rates_ms;
+};
+
 enum class ActionKind : uint8_t {
     TransferVolume = 0,       // src_idx -> dst_idx，最多搬运 value（如舀水/倒水）
     SetEvapFactor = 1,        // target = idx1，evap_factor = value（如盖盖/开盖）
     InjectExternalVolume = 2, // target = idx1，注入 value 并计入 total_external_in_m3
     SetDoorConductance = 3,   // door = idx1，conductance = value（开关闸/挖渠口）
     RebuildDam = 4,           // door = idx1，重置至初始坝顶与导水率；value 为新的 erode_rate，aux_value 为新的 pressure_limit_head_m
+    SetDoorSill = 5,          // door = idx1，直接设置门槛高程 sill_m = init_sill_m = value
+    SetDoorBoundaryStub = 6,  // door = idx1，恢复初始门槛与导水率并切换刚性（value=0）或外部边界响应桩（value=erode_rate, aux_value=pressure_limit_head_m）
 };
 
 struct ActionDef {
@@ -192,6 +200,7 @@ struct LinearProp {
 // 边界校验：验证全部几何、拓扑、单位、泵效上限与阈值引用，失败返回中文原因
 bool validate_graph(const GraphDef &graph, std::string &r_error);
 bool validate_weather(const std::vector<WeatherSegment> &weather, std::string &r_error);
+bool validate_single_action(const GraphDef &graph, const ActionDef &action, std::string &r_error);
 bool validate_actions(const GraphDef &graph, const std::vector<ActionDef> &actions, std::string &r_error);
 
 // 拓扑结构指纹：用于存档读回时防止错图载入

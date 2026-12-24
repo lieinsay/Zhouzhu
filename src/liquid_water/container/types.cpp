@@ -198,53 +198,102 @@ bool validate_weather(const std::vector<WeatherSegment> &weather, std::string &r
     return true;
 }
 
-bool validate_actions(const GraphDef &graph, const std::vector<ActionDef> &actions, std::string &r_error) {
+bool validate_single_action(const GraphDef &graph, const ActionDef &a, std::string &r_error) {
     const int32_t n = static_cast<int32_t>(graph.containers.size());
     const int32_t e_count = static_cast<int32_t>(graph.doors.size());
+    if (!std::isfinite(a.t_s) || a.t_s < 0.0) {
+        r_error = "外部动作时间戳非法";
+        return false;
+    }
+    switch (a.kind) {
+        case ActionKind::TransferVolume:
+            if (a.idx1 < 0 || a.idx1 >= n || a.idx2 < 0 || a.idx2 >= n || !is_finite_nonneg(a.value)) {
+                r_error = "转移水量参数非法";
+                return false;
+            }
+            break;
+        case ActionKind::SetEvapFactor:
+            if (a.idx1 < 0 || a.idx1 >= n || !is_finite_nonneg(a.value)) {
+                r_error = "设置蒸发系数参数非法";
+                return false;
+            }
+            break;
+        case ActionKind::InjectExternalVolume:
+            if (a.idx1 < 0 || a.idx1 >= n || !is_finite_nonneg(a.value)) {
+                r_error = "外部注水参数非法";
+                return false;
+            }
+            break;
+        case ActionKind::SetDoorConductance:
+            if (a.idx1 < 0 || a.idx1 >= e_count || !is_finite_nonneg(a.value)) {
+                r_error = "设置门导水率参数非法";
+                return false;
+            }
+            break;
+        case ActionKind::RebuildDam:
+            if (a.idx1 < 0 || a.idx1 >= e_count || !is_finite_nonneg(a.value) || std::isnan(a.aux_value)) {
+                r_error = "重置挡水边界参数非法";
+                return false;
+            }
+            break;
+        case ActionKind::SetDoorSill: {
+            if (a.idx1 < 0 || a.idx1 >= e_count || !std::isfinite(a.value)) {
+                r_error = "设置门槛高程参数非法";
+                return false;
+            }
+            const auto &dd = graph.doors[static_cast<size_t>(a.idx1)];
+            const double min_a = graph.containers[static_cast<size_t>(dd.a)].knots[0].head_m;
+            if (a.value < min_a - 1e-9) {
+                r_error = "门槛高程不能低于起点容器最低底高";
+                return false;
+            }
+            if (dd.two_way && dd.b >= 0) {
+                const double min_b = graph.containers[static_cast<size_t>(dd.b)].knots[0].head_m;
+                if (a.value < min_b - 1e-9) {
+                    r_error = "双向通道门槛高程不能低于任一相连容器最低底高";
+                    return false;
+                }
+            }
+            if (dd.is_dam && a.value < dd.base_sill_m - 1e-9) {
+                r_error = "门槛高程不能低于边界冲刷基底高程";
+                return false;
+            }
+            break;
+        }
+        case ActionKind::SetDoorBoundaryStub: {
+            if (a.idx1 < 0 || a.idx1 >= e_count) {
+                r_error = "设置外部边界响应桩门索引越界";
+                return false;
+            }
+            const auto &dd = graph.doors[static_cast<size_t>(a.idx1)];
+            if (!dd.is_dam) {
+                r_error = "该接触边界未配置外部冲刷测试桩基底参数";
+                return false;
+            }
+            if (!is_finite_nonneg(a.value) || std::isnan(a.aux_value) || !(a.aux_value > dd.base_sill_m)) {
+                r_error = "外部边界响应桩冲刷率或水压上限参数非法";
+                return false;
+            }
+            break;
+        }
+        default:
+            r_error = "外部动作枚举值无效";
+            return false;
+    }
+    return true;
+}
+
+bool validate_actions(const GraphDef &graph, const std::vector<ActionDef> &actions, std::string &r_error) {
     for (size_t i = 0; i < actions.size(); ++i) {
         const auto &a = actions[i];
-        if (!std::isfinite(a.t_s) || a.t_s < 0.0) {
-            r_error = "外部动作 [" + std::to_string(i) + "] 时间戳非法";
+        std::string sub_err;
+        if (!validate_single_action(graph, a, sub_err)) {
+            r_error = "外部动作 [" + std::to_string(i) + "] " + sub_err;
             return false;
         }
         if (i > 0 && a.t_s < actions[i - 1].t_s - 1e-12) {
             r_error = "外部动作序列必须按时间非递减排序";
             return false;
-        }
-        switch (a.kind) {
-            case ActionKind::TransferVolume:
-                if (a.idx1 < 0 || a.idx1 >= n || a.idx2 < 0 || a.idx2 >= n || !is_finite_nonneg(a.value)) {
-                    r_error = "外部动作 [" + std::to_string(i) + "] 转移水量参数非法";
-                    return false;
-                }
-                break;
-            case ActionKind::SetEvapFactor:
-                if (a.idx1 < 0 || a.idx1 >= n || !is_finite_nonneg(a.value)) {
-                    r_error = "外部动作 [" + std::to_string(i) + "] 设置蒸发系数参数非法";
-                    return false;
-                }
-                break;
-            case ActionKind::InjectExternalVolume:
-                if (a.idx1 < 0 || a.idx1 >= n || !is_finite_nonneg(a.value)) {
-                    r_error = "外部动作 [" + std::to_string(i) + "] 外部注水参数非法";
-                    return false;
-                }
-                break;
-            case ActionKind::SetDoorConductance:
-                if (a.idx1 < 0 || a.idx1 >= e_count || !is_finite_nonneg(a.value)) {
-                    r_error = "外部动作 [" + std::to_string(i) + "] 设置门导水率参数非法";
-                    return false;
-                }
-                break;
-            case ActionKind::RebuildDam:
-                if (a.idx1 < 0 || a.idx1 >= e_count || !is_finite_nonneg(a.value) || std::isnan(a.aux_value)) {
-                    r_error = "外部动作 [" + std::to_string(i) + "] 重建堤坝参数非法";
-                    return false;
-                }
-                break;
-            default:
-                r_error = "外部动作 [" + std::to_string(i) + "] 枚举值无效";
-                return false;
         }
     }
     return true;

@@ -115,14 +115,17 @@ class Workspace:
                     if not r["events"]:
                         raise ValueError("没有可用的接受帧")
                     expected = r["identity"]
+                    ext = getattr(self.module, "STATE_EXT", ".zhws")
+                    make_imp = getattr(self.module, "make_import_spec",
+                                       lambda folder, seq, ev: (folder / f"{seq}{ext}", ev["sha256"]))
                     if action == "fork":
                         plan = [("open", None), ("import", None)]
-                        imported = (self.root / key / f"{value}.zhws", r["events"][value-1]["sha256"])
+                        imported = make_imp(self.root / key, value, r["events"][value-1])
                     else:
                         plan = [(e["op"], e["value"]) for e in r["events"]]
                         for e in r["events"]:
                             if e["op"] == "import":
-                                imported = (self.root / key / f"{e['seq']}.zhws", e["sha256"])
+                                imported = make_imp(self.root / key, e["seq"], e)
                     r = self._new(r["source"], "edit", key)
                 elif r["readonly"]:
                     raise ValueError("现场或归档只读，可在新实验重跑或从存档复制")
@@ -161,12 +164,13 @@ class Workspace:
                     r["phase"] = "装载开局"
                 worker = self.module.Worker(folder, key)
             count = 5000 - len(r["events"]) if running else len(plan)
+            run_step = getattr(self.module, "run_step", lambda req: ("advance", .125))
             last_grid = 0
             for index in range(count):
                 if stop.is_set() and r["events"]:
                     status = "paused"
                     break
-                op, value = ("advance", .125) if running else plan[index]
+                op, value = run_step(r["requested"]) if running else plan[index]
                 seq = len(r["events"]) + 1
                 with self.lock:
                     r["phase"] = op
@@ -174,8 +178,8 @@ class Workspace:
                 data = worker.execute(op, value, seq, r["events"], imported)
                 event = dict(seq=seq, op=op, value=value, at=now(), task_rev=r["rev"], task=r["task"],
                              requested=r["requested"], wall_ms=(time.perf_counter()-before)*1000, **data)
-                if op in ("advance", "step", "macro"):
-                    advanced += data["a"]["elapsed_s"] - r["elapsed_s"]
+                if op in ("advance", "step", "macro", "compare_tracks"):
+                    advanced += max(0., data["a"]["elapsed_s"] - r.get("elapsed_s", 0.))
                 with self.lock:
                     r["events"].append(event)
                     if data.get("consistent") is False:

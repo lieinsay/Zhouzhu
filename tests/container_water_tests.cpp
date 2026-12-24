@@ -893,6 +893,125 @@ void test_chained_sky_islands_and_large_chain() {
               << ", dt=" << d_chain.max_event_dt << " s | 40-seg rel=" << d40.max_vol_rel << ")\n\n" << std::fixed;
 }
 
+void test_queries_and_live_interventions() {
+    std::cout << "[Test 6] Read-Only Queries, Transactional Rollback & Mid-Run Live Interventions Equivalence\n";
+    const auto base_weather = generate_10yr_weather();
+    std::string err;
+
+    auto b = build_complex_island(false, false, false, false);
+    auto live_world = ContainerWorld::try_create(b.graph, base_weather, b.actions, err);
+    CHECK(live_world != nullptr, err);
+
+    WorldState live_st;
+    CHECK(live_world->make_initial_state(b.init_volumes, live_st, err), err);
+    const double init_v = compute_total_stored_volume(live_st);
+
+    // 1. 只读查询接口核对
+    CHECK(std::abs(live_world->container_capacity_hint_m3(b.idx_reservoir) - 1200000.0) < 1e-9);
+    CHECK(std::abs(live_world->container_capacity_hint_m3(b.idx_bucket) - 0.05) < 1e-12);
+    CHECK(live_world->container_capacity_hint_m3(-1) == 0.0);
+    CHECK(live_world->container_capacity_hint_m3(999) == 0.0);
+
+    const auto w_y0_d121 = live_world->query_weather_at(121.0 * kSecPerDay);
+    CHECK(w_y0_d121.rain_rates_ms.size() == 2);
+    CHECK(std::abs(w_y0_d121.rain_rates_ms[0]) < 1e-15);
+    CHECK(std::abs(w_y0_d121.rain_rates_ms[1] - (35.0e-3 / kSecPerHour)) < 1e-12);
+    CHECK(live_world->query_weather_at(-10.0).evap_rate_ms == 0.0);
+
+    // 推进至第 0 年第 121.5 天（姐妹湖局地暴雨触发双向通道 b -> a 倒流）
+    AdvanceOptions opt_fold;
+    opt_fold.folded = true;
+    CHECK(live_world->advance_to(live_st, 121.5 * kSecPerDay, opt_fold, err), err);
+    const double q_twin_backflow = live_world->door_flow_rate_m3s(live_st, 1); // Upper_TwinCanal (Upper <-> TwinCanal)
+    CHECK(q_twin_backflow < -0.5, "姐妹湖暴雨期间双向通道应测得负值倒流 (b -> a)");
+    CHECK(live_world->door_flow_rate_m3s(live_st, b.door_bypass_gate) == 0.0, "关闭的侧分流门流量必须为 0");
+    CHECK(live_world->door_flow_rate_m3s(live_st, -1) == 0.0);
+
+    // 2. 非法参数事务回滚校验（失败绝不污染 WorldState / actions / weather）
+    const WorldState snap_st = live_st;
+    const size_t snap_act_count = live_world->actions().size();
+    const size_t snap_weather_count = live_world->weather().size();
+
+    // 门槛低于冲刷基底高程（base_sill_m = 19.0）
+    CHECK(!live_world->apply_action_now(live_st,
+            {live_st.t_s, ActionKind::SetDoorSill, b.door_main_dam, -1, 15.0, 0.0, "bad_sill"}, err));
+    // 对非测试桩普通门启用外部边界冲刷桩
+    CHECK(!live_world->apply_action_now(live_st,
+            {live_st.t_s, ActionKind::SetDoorBoundaryStub, b.door_bypass_gate, -1, 0.004, 28.0, "bad_stub"}, err));
+    // 负导水率
+    CHECK(!live_world->apply_action_now(live_st,
+            {live_st.t_s, ActionKind::SetDoorConductance, b.door_bypass_gate, -1, -1.0, 0.0, "bad_k"}, err));
+    // 错位时间戳
+    CHECK(!live_world->apply_action_now(live_st,
+            {live_st.t_s + 500.0, ActionKind::InjectExternalVolume, b.idx_reservoir, -1, 100.0, 0.0, "bad_t"}, err));
+    // 非法天气覆盖区间与负降雨
+    CHECK(!live_world->set_weather_override(200.0, 100.0, 0.0, {0.0}, err));
+    CHECK(!live_world->set_weather_override(live_st.t_s, live_st.t_s + 3600.0, 0.0, {-1e-5}, err));
+
+    CHECK(states_bit_exact(live_st, snap_st), "非法操作失败后 WorldState 必须逐比特保持原状");
+    CHECK(live_world->actions().size() == snap_act_count, "非法动作失败后 actions 列表不得被污染");
+    CHECK(live_world->weather().size() == snap_weather_count, "非法天气覆盖失败后 weather 列表不得被污染");
+
+    // 3. 运行中途连续混合实时干预（调门槛 + 改天气 + 开分流 + 切换刚性边界桩 + 干旱 + 恢复自然天气）
+    // 3a: 在 121.5d 手动抬高侧分流门槛至 24.2m 并开启开度 28.0，同时触发 24h 强降雨
+    CHECK(live_world->apply_action_now(live_st,
+            {0.0, ActionKind::SetDoorSill, b.door_bypass_gate, -1, 24.2, 0.0, "manual_bypass_sill"}, err), err);
+    CHECK(live_world->apply_action_now(live_st,
+            {live_st.t_s, ActionKind::SetDoorConductance, b.door_bypass_gate, -1, 28.0, 0.0, "manual_bypass_open"}, err), err);
+    CHECK(live_world->set_weather_override(live_st.t_s, live_st.t_s + kSecPerDay,
+            1.5e-3 / kSecPerDay, {68.0e-3 / kSecPerHour, 58.0e-3 / kSecPerHour}, err), err);
+    CHECK(std::abs(live_world->query_weather_at(live_st.t_s + 100.0).rain_rates_ms[0] - (68.0e-3 / kSecPerHour)) < 1e-12);
+
+    // 推进至第 2 年第 100 天，切换主挡水边界为刚性（抑制第 3 年特大暴雨冲刷失稳）
+    CHECK(live_world->advance_to(live_st, (2.0 * 365.0 + 100.0) * kSecPerDay, opt_fold, err), err);
+    CHECK(live_world->apply_action_now(live_st,
+            {live_st.t_s, ActionKind::SetDoorBoundaryStub, b.door_main_dam, -1, 0.0, 35.0, "stub_to_rigid"}, err), err);
+
+    // 推进至第 2 年第 150 天，先覆盖 30 天低雨高蒸，跑 10 天后在 160 天切回自然天气序列
+    CHECK(live_world->advance_to(live_st, (2.0 * 365.0 + 150.0) * kSecPerDay, opt_fold, err), err);
+    CHECK(live_world->set_weather_override(live_st.t_s, live_st.t_s + 30.0 * kSecPerDay,
+            9.5e-3 / kSecPerDay, {0.0, 0.0}, err), err);
+    CHECK(live_world->advance_to(live_st, (2.0 * 365.0 + 160.0) * kSecPerDay, opt_fold, err), err);
+    CHECK(live_world->replace_weather_from(live_st.t_s, base_weather, err), err);
+
+    // 推进至第 3 年结束（跨越第 3 年第 195 天强降雨期）
+    const double t_target = 3.5 * kSecPerYear;
+    CHECK(live_world->advance_to(live_st, t_target, opt_fold, err), err);
+    CHECK(!live_st.doors[b.door_main_dam].breached, "切换刚性边界并开侧分流后主边界应保持不失稳");
+
+    // 4. 双轨重演对账：用 live_world 累积的完整 weather() 与 actions() 从 t=0 分别跑持续展开轨与折叠快进轨
+    auto replay_unfolded_world = ContainerWorld::try_create(b.graph, live_world->weather(), live_world->actions(), err);
+    auto replay_folded_world = ContainerWorld::try_create(b.graph, live_world->weather(), live_world->actions(), err);
+    CHECK(replay_unfolded_world != nullptr && replay_folded_world != nullptr, err);
+
+    WorldState st_unfolded, st_folded;
+    CHECK(replay_unfolded_world->make_initial_state(b.init_volumes, st_unfolded, err), err);
+    CHECK(replay_folded_world->make_initial_state(b.init_volumes, st_folded, err), err);
+
+    AdvanceOptions opt_unfold;
+    opt_unfold.folded = false;
+    opt_unfold.unfolded_dt_s = 60.0;
+    CHECK(replay_unfolded_world->advance_to(st_unfolded, t_target, opt_unfold, err), err);
+    CHECK(replay_folded_world->advance_to(st_folded, t_target, opt_fold, err), err);
+
+    const auto diff_live_vs_unfold = compare_states(b.graph, st_unfolded, live_st);
+    const auto diff_fold_vs_unfold = compare_states(b.graph, st_unfolded, st_folded);
+    const auto diff_live_vs_fold = compare_states(b.graph, st_folded, live_st);
+    const double mass_res = compute_mass_residual(live_st, init_v);
+
+    std::cout << "  Live vs Unfolded(60s): max_rel=" << std::scientific << diff_live_vs_unfold.max_vol_rel
+              << " | Live vs ReplayFold: max|dV|=" << diff_live_vs_fold.max_vol_abs
+              << " | events=" << (diff_live_vs_unfold.event_seq_match ? "EXACT" : diff_live_vs_unfold.first_event_mismatch)
+              << " (dt=" << diff_live_vs_unfold.max_event_dt << " s) | MassRes=" << mass_res << " m3\n\n" << std::fixed;
+
+    CHECK(diff_live_vs_unfold.max_vol_rel < 1e-6, "中途实时干预轨 vs 持续展开轨相对误差过大");
+    CHECK(diff_fold_vs_unfold.max_vol_rel < 1e-6, "重放折叠轨 vs 持续展开轨相对误差过大");
+    CHECK(diff_live_vs_fold.max_vol_rel < 1e-9, "中途实时干预轨 vs 重放折叠轨应高度重合");
+    CHECK(diff_live_vs_unfold.event_seq_match, "中途干预后事件序列不一致: " + diff_live_vs_unfold.first_event_mismatch);
+    CHECK(diff_live_vs_unfold.max_event_dt < 1e-2, "中途干预后事件时差过大");
+    CHECK(std::abs(mass_res) < 1e-2, "中途干预后质量守恒残差过大");
+}
+
 } // namespace
 
 int main() {
@@ -906,6 +1025,7 @@ int main() {
     test_200_containers_multithread();
     test_pump_loop_and_non_metzler_guard();
     test_chained_sky_islands_and_large_chain();
+    test_queries_and_live_interventions();
 
     if (g_failures > 0) {
         std::cerr << "FAILED: " << g_failures << " check(s) failed.\n";
