@@ -1,3 +1,5 @@
+// 独立液态水调试台：构建 zhouzhu_water_lab_worker 后，python tools/lab/lab.py serve，打开 http://127.0.0.1:4193/。
+// python tools/lab/lab.py new 6070-43 compare 从相同开局比较连续轨与 ZHWS 恢复轨。操作、退出码见 docs/design/P3-LAB-20261224.md。
 // 独立开发者工具「舟渚·内容工坊」：见 docs/CONTENT-STUDIO.md。
 // 四岛河湖单人验收：浏览器打开 docs/water-evidence/20261128-unified-source/island-review.html，选岛看整岛地形、流域走向和开局水面；可记录「通过」「存疑」并复制结果。
 // 项目根目录启动：python tools/content-studio/server.py（浏览器访问 http://127.0.0.1:4176）。
