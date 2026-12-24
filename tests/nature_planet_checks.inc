@@ -1,4 +1,5 @@
 #include "generator/src/island/formation_support.hpp"
+#include "generator/src/island/outlet_path.hpp"
 
 void test_natural_planet() {
     namespace pl = skyisle::planet;
@@ -8,6 +9,25 @@ void test_natural_planet() {
     const auto defaults = read_bytes(std::string(ZHOUZHU_SOURCE_DIR) + "/tools/nature/defaults.tsv");
     check(parse_gen_config(defaults, cfg, error) && pl::natural_v2(cfg.planet), "独立行星默认配置 " + error);
     auto &c = cfg.planet;
+    {
+        using namespace skyisle::island;
+        IslandBody3D hole;
+        hole.rows=hole.cols=13;
+        hole.x0_m=hole.z0_m=-60.;
+        hole.spacing_m=10.;
+        // 模拟狭窄空隙内被平滑的岸距。中心场值绝对值不足 24，实际岸线约在 35 m 外。
+        for(int z=-6;z<=6;++z)for(int x=-6;x<=6;++x)
+            hole.ctrl_coast_m.push_back(float(.3*(10.*std::hypot(x,z)-35.)));
+        const OutletDisk disk(hole);
+        check(disk.clear(0.,0.,24.05,.03) && !disk.clear(15.,0.,24.05,.03),
+              "河口端盖按整个圆盘核对，拒绝部分压岸的端盖");
+        const auto field=[&](double x,double z){
+            return body_geometry::eval_bspline(hole.ctrl_coast_m,13,13,6.+x/10.,6.+z/10.,10.);
+        };
+        check(outlet_headings(-48.,0.,0.,8.,.5,24.05,32,field).empty() &&
+              !outlet_headings(-48.,0.,0.,8.,.5,24.05,32,field,&disk).empty(),
+              "标量岸距搜索失败后，保留步长和曲率找到完整出岸路径");
+    }
     {
         // 横纵方向均偏载，承载点与质量分布不同，验合力和两个力矩。
         skyisle::island::detail::Bearing f;

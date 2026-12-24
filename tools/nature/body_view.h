@@ -1,6 +1,7 @@
 #pragma once
 
 #include "body_group.h"
+#include "generator/src/island/outlet_path.hpp"
 #include <array>
 #include <fstream>
 #include <cstring>
@@ -125,7 +126,24 @@ inline Json summary(const zhouzhu::island_data::IslandPackage &pkg,const Water &
         if (!r.exits_island()) continue;
         const auto &p=r.stations.back();
         const auto end=b.sample_surface(p.x,p.z);
-        outlets.push(object({{"reach",r.id},{"clearance",-end.coast_dist_m},{"required",std::max(24.,p.w_bf_m)}}));
+        const double required=std::max(24.,p.w_bf_m);
+        const double field=-end.coast_dist_m;
+        if(field>=required) {
+            outlets.push(object({{"reach",r.id},{"clearance",field},{"required",required}}));
+        } else {
+            // 对交付档独立复核。保留原读数，另记保守验证通过的圆盘半径。
+            const isl::OutletDisk disk(b);
+            if(!disk.clear(p.x,p.z,required))throw std::runtime_error("读回后河口净距不足，岛 #"+
+                    std::to_string(b.island_id)+" 河段 #"+std::to_string(r.id));
+            double lo=required,hi=2.*required;
+            for(int i=0;i<12;++i) {
+                const double mid=(lo+hi)*.5;
+                if(disk.clear(p.x,p.z,mid))lo=mid;
+                else hi=mid;
+            }
+            outlets.push(object({{"reach",r.id},{"clearance",lo},{"required",required},
+                    {"fieldClearance",field},{"method","disk"}}));
+        }
     }
     auto result=object({{"id",b.island_id},{"terrain",std::to_string(pkg.terrain_version)},{"hydro",std::to_string(pkg.hydro_version)},
         {"rivers",b.reaches.size()},{"stations",stations},{"lakes",b.lakes.size()},{"caves",b.cavities.size()},
