@@ -36,7 +36,7 @@ in float shore;
 uniform vec3 front;
 uniform int mode;
 uniform float height,selected;
-uniform bool geology,showShade;
+uniform bool geology,showShade,sculpted;
 uniform highp sampler2D shade;
 uniform mat3 lightView;
 uniform float scale;
@@ -133,11 +133,12 @@ void main(){
     col*=.46+.56*sunlight;
   } else {
     vec3 normal=normalize(n);
-    if(normal.y*face.y<0.)face=-face;
+    if(sculpted ? dot(normal,face)<0. : normal.y*face.y<0.)face=-face;
     float rock=smoothstep(.24,.63,1.-abs(face.y));
     float wall=1.-smoothstep(.04,.33,abs(face.y));
     float steep=1.-smoothstep(.56,.94,normal.y);
-    normal=normalize(mix(normal,face,max(rock*.85,wall)));
+    float blend=sculpted && normal.y<-.1 ? max(.24*rock,.29*wall) : max(rock*.85,wall);
+    normal=normalize(mix(normal,face,blend));
     float soil=attrs.y;
     int mat=int(floor(attrs.x+.5));
     float unit=clamp(height/1200.,.72,100.);
@@ -155,7 +156,15 @@ void main(){
     ground=mix(ground,stone,bare);
     ground*=.84+.21*grain+.10*broad;
     if(geology)ground=material(mat)*(.88+.24*grain);
-    if(!geology && normal.y<-.1)ground=stone*.76;
+    if(sculpted && wall>.0){
+      // 陡壁用连续岩面法线，避免封边各层的插值法线在同一高度突然翻转。
+      vec2 plane=vec2(dot(point.xz,vec2(.78,.63)),point.y);
+      vec2 fissure=vec2(fbm(plane*vec2(.014,.004)),fbm(plane*vec2(.006,.019)+8.))-.5;
+      vec3 relief=normalize(face+vec3(face.z*fissure.x,fissure.y*.62,-face.x*fissure.x));
+      normal=normalize(mix(normal,relief,wall));
+    }
+    if(!geology && normal.y<-.1 && !sculpted)ground=stone*.76;
+    if(!geology && sculpted)ground=mix(ground,stone*.76,1.-smoothstep(-.42,.14,normal.y));
     vec3 shadeNormal=normalize(mix(normal,face,.19)*vec3(1.,.55,1.));
     float diffuse=.36+.98*max(0.,dot(shadeNormal,light))+.18*max(0.,normal.y);
     float edge=1.-smoothstep(.02,2.,shore);
@@ -249,7 +258,7 @@ export class Terrain {
     if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
     this.u={};
-    for(const key of "target right up front width height farPlane stretch mode selected geology showShade shade lightView scale layer region outline nearColor nearDepth".split(" "))
+    for(const key of "target right up front width height farPlane stretch mode selected geology showShade shade lightView scale layer region outline nearColor nearDepth sculpted".split(" "))
       this.u[key]=gl.getUniformLocation(program,key);
     this.shadow=gl.createTexture(); this.frame=gl.createFramebuffer();
     gl.bindTexture(gl.TEXTURE_2D,this.shadow);
@@ -400,6 +409,7 @@ export class Terrain {
     gl.uniform1f(u.stretch,this.stretch);
     gl.uniform1f(u.selected,this.selected);
     gl.uniform1i(u.geology,this.geology);
+    gl.uniform1i(u.sculpted,(meta.islands?.[0]??meta).rimProfile==="RIM1");
     gl.bindVertexArray(this.base.vao);
     gl.uniform1i(u.layer,0);
     const shadows=meta.ground<4500000;

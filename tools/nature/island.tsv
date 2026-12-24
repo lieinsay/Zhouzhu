@@ -488,4 +488,5 @@ island	num	watershed.compact_files	1.0
 island	num	local.facet_flow	1.0
 island	num	surface.alluvial_banks	1
 island	num	surface.subsurface_network	1
+island	num	surface.sculpted_rim	1
 engine	num	threads	4

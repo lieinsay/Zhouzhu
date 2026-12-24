@@ -23,7 +23,7 @@ inline Mesh silhouette(const zhouzhu::island_data::IslandPackage &pkg) {
     auto vertex=[&](double x,double z,const isl::ContinuousSurfaceSample &s) {
         const double depth=b.evaluate_continuous_water(x,z,s,w).second;
         auto top=mesh.add(x,s.ground_y,z,s.nx,s.ny,s.nz,s.surface_mat,s.soil_m,depth,b.island_id);
-        mesh.add(x,s.bottom_y,z,0,-1,0,isl::SUB_PUMICE,0,-25,b.island_id);
+        mesh.add(x,s.bottom_y,z,0,b.sculpted_rim?0:-1,0,isl::SUB_PUMICE,0,-25,b.island_id);
         return top;
     };
     for(int i=0;i<rows;++i) for(int j=0;j<cols;++j) {
@@ -76,6 +76,17 @@ inline Mesh silhouette(const zhouzhu::island_data::IslandPackage &pkg) {
         for(int t=2;t<n;t++) {
             const auto a=roof[0],c=roof[t-1],d=roof[t];
             mesh.ground.insert(mesh.ground.end(),{a,c,d,a+1,d+1,c+1});
+            if(b.sculpted_rim) {
+                // 按底面真实三角形的面积累加法线，方向与顶面相反。
+                const auto &p=mesh.v[a+1], &q=mesh.v[d+1], &r=mesh.v[c+1];
+                const double ux=q[0]-p[0],uy=q[1]-p[1],uz=q[2]-p[2];
+                const double vx=r[0]-p[0],vy=r[1]-p[1],vz=r[2]-p[2];
+                for(auto id:{a+1,c+1,d+1}) {
+                    mesh.v[id][3]+=float(uy*vz-uz*vy);
+                    mesh.v[id][4]+=float(uz*vx-ux*vz);
+                    mesh.v[id][5]+=float(ux*vy-uy*vx);
+                }
+            }
             if (supported(a,c,d)) mesh.wet.insert(mesh.wet.end(),{a,c,d});
         }
         if(e==2) {
@@ -89,6 +100,12 @@ inline Mesh silhouette(const zhouzhu::island_data::IslandPackage &pkg) {
         triangle(k-cols-1,k,k-cols);
     }
     if(mesh.ground.empty()) throw std::runtime_error("连续体未检出可显示的岸线，岛号 "+std::to_string(b.island_id));
+    if(b.sculpted_rim) for(size_t i=1;i<mesh.v.size();i+=2) {
+        auto &p=mesh.v[i];
+        const double len=std::hypot(p[3],p[4],p[5]);
+        if(len>0.) for(int k=3;k<6;k++) p[k]=float(p[k]/len);
+        else p[4]=-1;
+    }
     return mesh;
 }
 

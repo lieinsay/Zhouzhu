@@ -127,10 +127,12 @@ inline Json summary(const zhouzhu::island_data::IslandPackage &pkg,const Water &
         const auto end=b.sample_surface(p.x,p.z);
         outlets.push(object({{"reach",r.id},{"clearance",-end.coast_dist_m},{"required",std::max(24.,p.w_bf_m)}}));
     }
-    return object({{"id",b.island_id},{"terrain",std::to_string(pkg.terrain_version)},{"hydro",std::to_string(pkg.hydro_version)},
+    auto result=object({{"id",b.island_id},{"terrain",std::to_string(pkg.terrain_version)},{"hydro",std::to_string(pkg.hydro_version)},
         {"rivers",b.reaches.size()},{"stations",stations},{"lakes",b.lakes.size()},{"caves",b.cavities.size()},
         {"age",b.island_age},{"rim",b.rim_m},{"area",pkg.hydro->area().land_m2/1.e6},{"outflow",pkg.hydro->initial().river_out_m3s},
         {"outlets",outlets},{"rain",pkg.hydro->parameters().mean_rain_mm},{"spots",features(b,water)}});
+    if(b.sculpted_rim) result.set("rimProfile","RIM1");
+    return result;
 }
 
 inline void window_mesh(Mesh &mesh,const Body &b,const Water &water,double x,double z,double span) {

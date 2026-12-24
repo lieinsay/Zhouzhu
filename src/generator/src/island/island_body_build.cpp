@@ -367,6 +367,9 @@ IslandBody3D IslandBody3D::build_from_structural_group(const Group& g, const Gro
 
     IslandBody3D body;
     body.subsurface_network = cfg.get("surface.subsurface_network", 0.) > 0.;
+    body.sculpted_rim = cfg.get("surface.sculpted_rim", 0.) > 0.;
+    if (body.sculpted_rim && !body.subsurface_network)
+        throw std::invalid_argument("岛缘成形需要连续地下网络");
     body.solution_bed = body.subsurface_network;
     body.alluvial_banks = body.subsurface_network || cfg.get("surface.alluvial_banks", 0.) > 0.;
     body.seed = g.inp.seed;
