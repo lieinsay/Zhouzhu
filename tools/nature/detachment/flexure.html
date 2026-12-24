@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>浮岛初生 · 海床拱升与断裂</title>
+<style>
+/*STYLE*/
+.model { height:clamp(210px,18vw,300px) }
+.toolbar { margin-top:12px }
+.cut { aspect-ratio:2.3 }
+.readout { color:var(--ice); font-weight:500 }
+.stage .bar { text-shadow:0 0 3px #10232d }
+.attached .stage:after { content:"岩体仍与海床相连"; position:absolute; inset:0; display:grid; place-items:center; color:var(--dim); pointer-events:none }
+button:disabled { opacity:.48; cursor:default }
+.section { padding:11px 0 8px }
+.section label { flex:1; min-width:235px; gap:8px }
+.section input { min-width:80px; width:100% }
+.section output { min-width:65px }
+.section button { flex:none }
+.sections { margin-top:18px; padding-top:12px; border-top:1px solid var(--line) }
+.caption { margin:6px 0 0; color:var(--dim); font-size:12px }
+.controls { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.controls span { flex:none }
+#compare { color:#c1dce5 }
+.keys { margin:10px 0; justify-content:flex-start; gap:6px 18px }
+figure { margin:0; min-width:0 }
+figcaption { font-weight:500; margin:4px 0 7px }
+#stats { color:var(--dim) }
+@media(max-width:780px) { .panes {gap:12px} .caption {font-size:13px} }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>海床拱升与断裂</h1><p>5.76 km 合成海床 · 240 m 变形网格 · 60 m 断裂网格</p></div>
+    <div class="options">
+      <div class="group" id="seed"><span>种子</span><button>42</button><button>7</button><button>2026</button></div>
+      <div class="group" id="formation"><span>浮石</span><button value="flat">缓变单层</button><button value="folded">起伏单层</button><button value="diffuse">穿插矿体</button></div>
+      <div class="group" id="mode"><span>岩体响应</span><button value="slow">缓慢加载</button><button value="elastic">纯弹性</button></div>
+    </div>
+  </header>
+  <div class="row toolbar">
+    <div class="group" id="lift" data-initial="onset"><span>同载荷起拔试验</span><button value="onset">C 首次脱离</button><button value="4">低档</button><button value="6">高档</button></div>
+    <label><input type="checkbox" id="mark">三维剖线</label>
+    <div class="group" id="angle"><span>拖动旋转 · 滚轮缩放</span><button value="0">侧视</button><button value="-56">仰视</button><button value="90">俯视</button><button value="reset">复位</button></div>
+  </div>
+  <div class="panes" id="models"></div>
+  <div class="row" style="margin-top:10px">
+    <span id="compare" aria-live="polite"></span>
+    <small>统一使用原岩坐标 · 三维横纵等比</small>
+  </div>
+  <div class="row sections">
+    <h2>断裂前的加载过程</h2>
+    <span id="stats" aria-live="polite"></span>
+  </div>
+  <div class="row section">
+    <label>加载档位 <input id="load" type="range" min="0" max="1" value="1" step="1"><output id="progress" for="load"></output></label>
+    <label>切片位置 <input id="slice" type="range" min="0" max="95" value="48"><output id="distance" for="slice"></output></label>
+    <div class="controls"><button id="focus">最大损伤处</button><button id="diff">最大差异处</button></div>
+  </div>
+  <div class="panes" id="cuts"></div>
+  <div class="keys">
+    <span><i style="--c:#dbb78d"></i>普通岩石</span><span><i style="--c:#57c5b3"></i>浮石</span>
+    <span><i style="--c:#fe7357"></i>受损区域</span>
+    <span><i style="--c:#d6f4ff"></i>基准断口</span>
+    <span><i style="--c:#ffbe59"></i>定向裂损后差异</span>
+    <span class="hint">加载档位控制位移和损伤图，断口与三维保留终点对照。</span>
+  </div>
+  <details>
+    <summary>对照条件和测量方法</summary>
+    <p>浮石升力从零逐档增加。根据三向位移计算九个方向上的张拉和剪切，超过局部承载能力就降低相应连接的强度。每档重新求平衡，首次有岩体能挣脱即停止。时间以假设的松弛时间计，未换算成年代。</p>
+    <p>冻结 C 首次挣脱时的损伤，在未损伤、同位置等量分摊损伤、保留方向损伤的三份原始材料网格上以相同浮力测试。A 或 B 若还连在海床上，显示未脱离。另两档沿用第一轮浮力。各档独立，三维模型显示原始坐标中被带走的岩格。</p>
+    <p>外缘直壁取俯视外缘上与留床岩体相接的竖向断面高度均值。近等宽段取达到俯视面积 95% 的最长连续高度。持续内收指沿同一条剖线，上下各隔 240 m，边界在两个高度区间内都向下收进至少一格的侧壁样点比例。差异格包含新带走和新留下的部分。</p>
+    <p>剖面显示岩格及粗网格损伤所在位置，红色深浅表示九方向中最大的强度损失。上拱量是单独的米制曲线。取样误差和竖直起拔条件都会影响断口，未模拟大变形、侧向滑脱与长期侵蚀。</p>
+  </details>
+</main>
+<template id="card">
+  <article>
+    <div class="title"><h2></h2><span class="status"></span></div>
+    <div class="stage"><canvas class="model"></canvas><span class="bar">500 m</span></div>
+    <div class="numbers">
+      <span>外缘直壁<strong></strong></span><span>近等宽段<strong></strong></span>
+      <span>持续内收<strong></strong></span><span>差异格数<strong></strong></span>
+    </div>
+  </article>
+</template>
+<script>
+const cases=/*CASES*/;
+/*VIEWER*/
+/*SCENE*/
+</script>
+</body>
+</html>

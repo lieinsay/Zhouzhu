@@ -152,7 +152,7 @@ function renderer(canvas) {
 }
 
 function el(id) { return document.getElementById(id); }
-const state={seed:"42",lift:"6",mode:el("mode").querySelector("button").value,formation:"diffuse",yaw:-18,pitch:-10,zoom:1};
+const state={seed:"42",lift:el("lift").dataset.initial??"6",mode:el("mode").querySelector("button").value,formation:"diffuse",yaw:-18,pitch:-10,zoom:1};
 const panes=panelKeys.map((key,i)=>{
   const card=el("card").content.firstElementChild.cloneNode(true);
   const title=panelTitles[i];

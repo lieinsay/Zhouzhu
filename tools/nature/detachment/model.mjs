@@ -130,7 +130,7 @@ export function bondCapacity(strength,material,i,j,axial) {
   return Math.round(Math.min(strength[i],strength[j])*contact*10000/9.81*(axial ? .5 : .125));
 }
 
-export function detach(bed, material, lift) {
+export function detach(bed, material, lift, loss=null) {
   const {n,ny,area,size,strength,step}=bed;
   const g=new Cut(size);
   const fixed=1e9;
@@ -147,12 +147,15 @@ export function detach(bed, material, lift) {
       g.link(g.s,i,net);
       available+=net;
     } else g.link(i,g.t,-net);
+    let link=i*halfStencil.length;
     for(const [dx,dz,dy] of halfStencil) {
+      const reduction=loss ? loss[link++] : 0;
       if(x+dx<0 || x+dx>=n || z+dz<0 || z+dz>=n || y+dy>=ny) continue;
       const j=i+dx+dz*n+dy*area;
       if(!material[j]) continue;
       const axial=Math.abs(dx)+Math.abs(dz)+dy===1;
-      const bond=bondCapacity(strength,material,i,j,axial);
+      const bond=bondCapacity(strength,material,i,j,axial)-reduction;
+      if(bond<0) throw Error("损伤超过原连接强度");
       // 下格不能穿过未脱离的上格。沿向上的路径必须把上方岩柱一同带走。
       g.link(i,j,bond,dy && axial ? fixed : bond);
     }

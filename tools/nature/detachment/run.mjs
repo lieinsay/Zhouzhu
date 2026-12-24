@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdirSync,writeFileSync} from "node:fs";
 import {seabed,detach,measure,density} from "./model.mjs";
 import {history} from "./emergence.mjs";
-import {report} from "./report.mjs";
+import {report,encode} from "./report.mjs";
 
 // 小岩柱的最优解可以手算。不能只提走埋在岩层下的浮石。
 function checkColumn() {
@@ -55,18 +55,6 @@ function overlap(a,b) {
   return union ? common/union : null;
 }
 
-// 保存实际岩格和起拔结果，剖面及外表面读取同一份单元。按深度层行优先游程编码。
-function encode(rock,mask) {
-  const bytes=[];
-  for(let i=0;i<rock.length;) {
-    let count=1;
-    while(count<255 && rock[i+count]===rock[i] && mask[i+count]===mask[i]) count++;
-    bytes.push(count,rock[i]+2*mask[i]);
-    i+=count;
-  }
-  return Buffer.from(bytes).toString("base64");
-}
-
 checkColumn();
 const emergence=process.argv.includes("--emerge");
 const records=[],views=[];
@@ -106,4 +94,4 @@ for(const step of steps) for(const seed of seeds) {
 const out=new URL("../../../build/nature-detachment/",import.meta.url);
 mkdirSync(out,{recursive:true});
 writeFileSync(new URL(emergence?"emergence.json":"results.json",out),JSON.stringify({density,records},null,2));
-report(out,views,emergence);
+report(out,views,emergence ? "emergence" : "seabed");
