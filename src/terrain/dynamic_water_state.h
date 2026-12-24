@@ -1,7 +1,7 @@
 #pragma once
 
 #include "tiled_macro_water.h"
-#include <string_view>
+#include "support/water_crc.h"
 
 namespace swe {
 
@@ -54,7 +54,6 @@ struct DynamicWaterState {
 };
 
 constexpr size_t water_file_limit = 256ull<<20;
-uint32_t water_crc32(std::string_view bytes);
 void validate_water_state(const DynamicWaterState &state,const WaterIdentity &expected);
 std::string encode_water_state(const DynamicWaterState &state);
 DynamicWaterState decode_water_state(std::string_view bytes,const WaterIdentity &expected);

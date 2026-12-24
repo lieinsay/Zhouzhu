@@ -1,6 +1,6 @@
 #include "macro_terrain_edits.h"
 
-#include "dynamic_water_state.h" // 共用存档 CRC32
+#include "support/water_crc.h"
 #include "planet/planet_frame.h"
 #include "skyisle/island/island_body_3d.hpp"
 #include "terrain_edits.h"

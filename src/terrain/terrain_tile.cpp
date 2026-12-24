@@ -353,12 +353,6 @@ bool TileLayout::may_have_land(const TileKey &p_key, double p_margin) const {
     return at(r1 + 1, c1 + 1) - at(r0, c1 + 1) - at(r1 + 1, c0) + at(r0, c0) > 0;
 }
 
-TileKey TileLayout::leaf_at(double p_x, double p_z) const {
-    const double s = size(max_level);
-    const int n = 1 << max_level;
-    return { max_level, std::clamp(int(std::floor((p_x - x0) / s)), 0, n - 1), std::clamp(int(std::floor((p_z - z0) / s)), 0, n - 1) };
-}
-
 EditGrid TileLayout::edit_grid() const {
     EditGrid g;
     g.x0 = x0;

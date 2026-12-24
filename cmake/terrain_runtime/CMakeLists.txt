@@ -1,13 +1,12 @@
 if(MSVC)
     set(CMAKE_CXX_FLAGS_DEBUG "/Zi /O2 /Ob2")
 endif()
-# 在途水、竖孔和统一渲染快照与贴床水共用同一份优化对象。
-list(APPEND ZHOUZHU_TERRAIN_KERNELS ${ZHOUZHU_FLIGHT_KERNELS} ${ZHOUZHU_MACRO_GEOLOGY})
+# 地形网格、地面与地图等游戏侧适配，直接链接对象目标以传递水库依赖。
 list(TRANSFORM ZHOUZHU_TERRAIN_KERNELS PREPEND "${PROJECT_SOURCE_DIR}/")
 add_library(zhouzhu_terrain_runtime OBJECT ${ZHOUZHU_TERRAIN_KERNELS})
 set_target_properties(zhouzhu_terrain_runtime PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
 target_include_directories(zhouzhu_terrain_runtime PRIVATE "${PROJECT_SOURCE_DIR}/src")
-target_link_libraries(zhouzhu_terrain_runtime PRIVATE zhouzhu_island_data)
+target_link_libraries(zhouzhu_terrain_runtime PUBLIC zhouzhu_liquid_water)
 if(MSVC)
     target_compile_options(zhouzhu_terrain_runtime PRIVATE /utf-8 /fp:precise)
 endif()
@@ -26,6 +25,7 @@ endif()
 set(SWE_SUPPORT ${ZHOUZHU_INLINE_CORE_SOURCES})
 list(TRANSFORM SWE_SUPPORT PREPEND "${PROJECT_SOURCE_DIR}/")
 add_executable(zhouzhu_swe_bench EXCLUDE_FROM_ALL "${PROJECT_SOURCE_DIR}/tools/swe_bench.cpp" ${SWE_SUPPORT})
+zhouzhu_embed_water_support(zhouzhu_swe_bench)
 target_link_libraries(zhouzhu_swe_bench PRIVATE zhouzhu_terrain_runtime zhouzhu_gen)
 target_compile_definitions(zhouzhu_swe_bench PRIVATE ZHOUZHU_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 set_target_properties(zhouzhu_swe_bench PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF

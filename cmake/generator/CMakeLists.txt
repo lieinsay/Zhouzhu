@@ -31,6 +31,20 @@ add_library(zhouzhu_island_data STATIC
 target_link_libraries(zhouzhu_island_data PUBLIC zhouzhu_generation_config Threads::Threads)
 target_include_directories(zhouzhu_island_data PRIVATE "${core}/src")
 
+function(configure_natural_library target)
+    set_target_properties(${target} PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /utf-8 /fp:precise /EHsc /permissive- /W3 /wd4244 /wd4267)
+    else()
+        target_compile_options(${target} PRIVATE -ffp-contract=off -Wall -Wno-sign-compare)
+    endif()
+endfunction()
+configure_natural_library(zhouzhu_generation_config)
+configure_natural_library(zhouzhu_island_data)
+if(ZHOUZHU_WATER_ONLY)
+    return()
+endif()
+
 add_library(zhouzhu_generator STATIC
     ${core}/src/island/island_body_build.cpp
     ${core}/src/flow.cpp
@@ -105,11 +119,4 @@ target_include_directories(zhouzhu_generator
     PUBLIC "${core}/include"
     PRIVATE "${core}/src" "${core}/third_party/eigen-3.4.0" "${core}/third_party")
 target_link_libraries(zhouzhu_generator PUBLIC zhouzhu_island_data)
-foreach(target IN ITEMS zhouzhu_generation_config zhouzhu_island_data zhouzhu_generator)
-    set_target_properties(${target} PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
-    if(MSVC)
-        target_compile_options(${target} PRIVATE /utf-8 /fp:precise /EHsc /permissive- /W3 /wd4244 /wd4267)
-    else()
-        target_compile_options(${target} PRIVATE -ffp-contract=off -Wall -Wno-sign-compare)
-    endif()
-endforeach()
+configure_natural_library(zhouzhu_generator)

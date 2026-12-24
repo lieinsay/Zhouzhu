@@ -51,16 +51,6 @@ size_t bytes(const std::vector<T> &v) { return sizeof(T)*v.capacity(); }
 
 } // namespace
 
-TileKey TileKey::at(double x,double z) {
-    const auto axis = [](double p) {
-        const double t = std::floor(p/span);
-        if (!(t > std::numeric_limits<int>::min() && t < std::numeric_limits<int>::max()))
-            throw std::out_of_range("SWE: invalid tile address");
-        return int(t);
-    };
-    return {axis(x),axis(z)};
-}
-
 TileKey neighbor(TileKey k, Side s) {
     if (s == Side::west) --k.tx;
     if (s == Side::east) ++k.tx;

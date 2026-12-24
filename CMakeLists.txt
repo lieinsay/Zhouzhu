@@ -12,6 +12,20 @@ cmake_minimum_required(VERSION 3.22)
 project(zhouzhu LANGUAGES C CXX)
 
 option(ZHOUZHU_GENERATOR_ONLY "只配置自然世界生成器、数据读取与命令行工具" OFF)
+option(ZHOUZHU_WATER_ONLY "只配置液态水、岛包数据层与无头验收" OFF)
+if(ZHOUZHU_WATER_ONLY)
+    if(ZHOUZHU_GENERATOR_ONLY)
+        message(FATAL_ERROR "ZHOUZHU_WATER_ONLY 与 ZHOUZHU_GENERATOR_ONLY 互斥")
+    endif()
+    # 独立配置不加载 godot-cpp，同样默认沿用游戏的 /MD。
+    if(MSVC AND NOT DEFINED CMAKE_MSVC_RUNTIME_LIBRARY)
+        set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreadedDLL)
+    endif()
+    add_subdirectory(cmake/generator)
+    include(cmake/liquid_water/support.cmake)
+    add_subdirectory(cmake/liquid_water)
+    return()
+endif()
 if(NOT ZHOUZHU_GENERATOR_ONLY)
     add_subdirectory(extern/godot-cpp)
 endif()
@@ -59,10 +73,9 @@ if(ZHOUZHU_GENERATOR_ONLY)
     return()
 endif()
 
-# 不含 Godot 头的纯算法文件：扩展与单元测试各编一份。
-set(ZHOUZHU_MACRO_GEOLOGY
-    src/terrain/macro_terrain_edits.cpp
-    src/terrain/macro_geology.cpp)
+include(cmake/liquid_water/support.cmake)
+add_subdirectory(cmake/liquid_water)
+# 不含 Godot 头的其余纯算法文件：扩展与单元测试各编一份。
 set(ZHOUZHU_CORE_SOURCES
     src/construction/build_pieces.cpp
     src/construction/build_pieces.h
@@ -96,7 +109,6 @@ set(ZHOUZHU_CORE_SOURCES
     src/developer/stream_meter.cpp
     src/developer/stream_meter.h
 
-    src/environment/almanac.cpp
     src/environment/almanac.h
     src/environment/cloud_band.cpp
     src/environment/cloud_band.h
@@ -190,12 +202,10 @@ set(ZHOUZHU_CORE_SOURCES
     src/ships/yard_site.h
 
     src/sim/fold_contract.h
-    src/sim/fold_observability.cpp
     src/sim/fold_observability.h
     src/sim/sim_ports.h
     src/sim/water_parcel.h
 
-    src/support/job_pool.cpp
     src/support/job_pool.h
     src/support/mesh_kit.h
     src/support/rng.h
@@ -206,23 +216,15 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/cover_blend.h
     src/terrain/dynamic_bed_sampler.h
     src/terrain/dynamic_water_runtime.h
-    src/terrain/dynamic_water_runtime.cpp
     src/terrain/dynamic_water_mesh.h
     src/terrain/water_render_frame.h
     src/terrain/waterfall_mesh.h
     src/terrain/flight_water.h
-    src/terrain/flight_water.cpp src/terrain/tiled_water_flight.cpp
-    src/terrain/vertical_drain.cpp
-    src/terrain/waterfall_mesh.cpp
-    src/terrain/dynamic_water_mesh.cpp
-    src/terrain/water_render_frame.cpp
     src/terrain/water_works.h
-    src/terrain/water_works.cpp
     src/terrain/finite_grid_faces.h
     src/terrain/flat_ground.cpp
     src/terrain/flat_ground.h
     src/terrain/ground_query.h
-    src/terrain/hydraulic_table.cpp
     src/terrain/hydraulic_table.h
     src/terrain/island_field.cpp
     src/terrain/island_field.h
@@ -230,48 +232,28 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/island_ground.h
     src/terrain/island_river.cpp
     src/terrain/island_river.h
-    src/terrain/macro_water.cpp
     src/terrain/macro_water.h
-    src/terrain/hydro_recalc.cpp
     src/terrain/hydro_recalc.h
     src/terrain/conduit.h
-    src/terrain/conduit.cpp
     src/terrain/macro_flow.h
-    src/terrain/macro_tile.cpp
     src/terrain/macro_tile.h
-    src/terrain/macro_tile_cache.cpp
     src/terrain/macro_tile_cache.h
-    src/terrain/tiled_macro_water.cpp
     src/terrain/tiled_macro_water.h
     src/terrain/water_time_folding.h
-    src/terrain/hydraulic_graph.cpp
-    src/terrain/water_time_folding.cpp
     src/terrain/tiled_macro_state.h
     src/terrain/river_network_1d.h
-    src/terrain/river_network_1d.cpp
-    src/terrain/lake_basin_state.cpp
-    src/terrain/tiled_water_frame.cpp
-    src/terrain/tiled_water_drains.cpp
-    src/terrain/tiled_water_works.cpp
-    src/terrain/dynamic_water_state.cpp
     src/terrain/dynamic_water_state.h
     src/terrain/steady_water.h
-    src/terrain/steady_water.cpp
     src/terrain/wet_shore.h
-    src/terrain/wet_shore.cpp
-    src/terrain/tiled_water_patch.cpp
-    src/terrain/tiled_water_reconstruction.cpp
     src/terrain/map_ground.cpp
     src/terrain/map_ground.h
     src/terrain/river_mesh.cpp
     src/terrain/river_mesh.h
-    src/terrain/shallow_water.cpp
     src/terrain/shallow_water.h
     src/terrain/drain_shaft.h
     src/terrain/swe_parallel.h
     src/terrain/terrain_edits.cpp
     src/terrain/terrain_edits.h
-    ${ZHOUZHU_MACRO_GEOLOGY}
     src/terrain/macro_terrain_edits.h
     src/terrain/macro_geology.h
     src/terrain/terrain_tile.cpp
@@ -279,7 +261,6 @@ set(ZHOUZHU_CORE_SOURCES
     src/terrain/watershed_view.cpp
     src/terrain/island_body_view.cpp
     src/terrain/island_body_view.h
-    src/terrain/island_bed_sampler.cpp
     src/terrain/island_bed_sampler.h
     src/terrain/world_grid.cpp
     src/terrain/world_grid.h
@@ -417,41 +398,20 @@ set(ZHOUZHU_HUMAN_GODOT_SOURCES
 # 和生成器一样给纯数值热循环保留 PDB 与精确浮点，同时在 Debug 构建中优化。
 # 在子目录取本地 flags，避免 /RTC1 与 /O2 冲突，不改变其他扩展、测试或 Rider 缓存的 Debug 设置。
 set(ZHOUZHU_TERRAIN_KERNELS
-    src/terrain/waterfall_mesh.cpp
-    src/terrain/dynamic_water_runtime.cpp
-    src/terrain/dynamic_water_mesh.cpp
-    src/terrain/water_render_frame.cpp
-    src/terrain/water_works.cpp
-    src/terrain/island_bed_sampler.cpp
-    src/terrain/hydraulic_table.cpp src/terrain/macro_water.cpp
-    src/terrain/hydro_recalc.cpp
-    src/terrain/conduit.cpp
-    src/terrain/macro_tile.cpp src/terrain/macro_tile_cache.cpp src/terrain/tiled_macro_water.cpp
-    src/terrain/tiled_water_frame.cpp src/terrain/tiled_water_patch.cpp
-    src/terrain/hydraulic_graph.cpp
-    src/terrain/water_time_folding.cpp
-    src/terrain/river_network_1d.cpp src/terrain/lake_basin_state.cpp
-    src/terrain/tiled_water_drains.cpp
-    src/terrain/tiled_water_reconstruction.cpp
-    src/terrain/tiled_water_works.cpp src/terrain/dynamic_water_state.cpp
-    src/terrain/steady_water.cpp
-    src/terrain/wet_shore.cpp
-    src/terrain/shallow_water.cpp
     src/terrain/island_body_view.cpp src/terrain/terrain_tile.cpp src/terrain/world_terrain.cpp
     src/terrain/world_ground.cpp src/terrain/cover_blend.cpp src/resources/resource_scatter.cpp
-    src/maps/map_image.cpp src/environment/sea_state.cpp src/planet/planet_data.cpp
-    src/support/job_pool.cpp) # 岛体按行及水面子窗共享的任务队列
-set(ZHOUZHU_FLIGHT_KERNELS src/terrain/flight_water.cpp src/terrain/tiled_water_flight.cpp src/terrain/vertical_drain.cpp)
+    src/maps/map_image.cpp src/environment/sea_state.cpp src/planet/planet_data.cpp)
 set(ZHOUZHU_INLINE_CORE_SOURCES ${ZHOUZHU_CORE_SOURCES})
-list(REMOVE_ITEM ZHOUZHU_INLINE_CORE_SOURCES ${ZHOUZHU_FLIGHT_KERNELS} ${ZHOUZHU_TERRAIN_KERNELS} ${ZHOUZHU_MACRO_GEOLOGY})
+list(REMOVE_ITEM ZHOUZHU_INLINE_CORE_SOURCES ${ZHOUZHU_TERRAIN_KERNELS})
 add_subdirectory(cmake/terrain_runtime)
 
 add_library(zhouzhu SHARED)
+zhouzhu_embed_water_support(zhouzhu)
 
 target_sources(
     zhouzhu
     PRIVATE
-        ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_WORLD_KERNEL_SOURCES} ${ZHOUZHU_KERNEL_GODOT_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} ${ZHOUZHU_HUMAN_GODOT_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime>
+        ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_WORLD_KERNEL_SOURCES} ${ZHOUZHU_KERNEL_GODOT_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} ${ZHOUZHU_HUMAN_GODOT_SOURCES}
         src/art/art_mesh.cpp
         src/art/art_mesh.h
         src/art/art_surface.cpp
@@ -644,7 +604,7 @@ if(MSVC)
     # Debug 增量链接曾在 skyisle_core.lib 更新后沿用旧水面函数，DLL 与同次构建的测试程序结果不同。
     target_link_options(zhouzhu PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
 endif()
-target_link_libraries(zhouzhu PRIVATE godot-cpp zhouzhu_gen zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources zhouzhu_water_hydrology)
+target_link_libraries(zhouzhu PRIVATE zhouzhu_terrain_runtime godot-cpp zhouzhu_gen zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources zhouzhu_water_hydrology)
 
 # godot-cpp 算好的平台后缀，例如 .windows.template_debug.x86_64
 get_target_property(GODOTCPP_SUFFIX godot-cpp GODOTCPP_SUFFIX)
@@ -675,12 +635,12 @@ set_target_properties(
 #   cmake --build build --config Debug --target zhouzhu_core_tests
 #   ctest --test-dir build -C Debug --output-on-failure
 enable_testing()
-add_executable(zhouzhu_core_tests ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_WORLD_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> tests/core_tests.cpp)
+add_executable(zhouzhu_core_tests ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_WORLD_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} tests/core_tests.cpp)
 target_include_directories(zhouzhu_core_tests PRIVATE src)
 # 有的测试读仓库里的真资产（game/planet/seed42/…：开局那群与它的邻群的细版，见 src/world/story_start.h）
 target_compile_definitions(zhouzhu_core_tests PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 set_target_properties(zhouzhu_core_tests PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
-target_link_libraries(zhouzhu_core_tests PRIVATE zhouzhu_gen zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources zhouzhu_water_hydrology)
+target_link_libraries(zhouzhu_core_tests PRIVATE zhouzhu_terrain_runtime zhouzhu_gen zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources zhouzhu_water_hydrology)
 if(MSVC)
     target_compile_options(zhouzhu_core_tests PRIVATE /utf-8)
     target_link_options(zhouzhu_core_tests PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
@@ -692,9 +652,9 @@ add_test(NAME core_rejects_unknown_group COMMAND zhouzhu_core_tests __missing_co
 set_tests_properties(core_rejects_unknown_group PROPERTIES WILL_FAIL TRUE)
 
 # 岛群体检：把开局那群（src/world/story_start.h）的全部码头与村落离线铺一遍（见 tools/site_survey.cpp）
-add_executable(zhouzhu_site_survey ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> tools/site_survey.cpp)
+add_executable(zhouzhu_site_survey ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} tools/site_survey.cpp)
 target_include_directories(zhouzhu_site_survey PRIVATE src)
-target_link_libraries(zhouzhu_site_survey PRIVATE zhouzhu_water_hydrology zhouzhu_zlib zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
+target_link_libraries(zhouzhu_site_survey PRIVATE zhouzhu_terrain_runtime zhouzhu_water_hydrology zhouzhu_zlib zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
 set_target_properties(zhouzhu_site_survey PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
 if(MSVC)
     target_compile_options(zhouzhu_site_survey PRIVATE /utf-8)
@@ -702,9 +662,9 @@ endif()
 target_compile_definitions(zhouzhu_site_survey PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
 # 建筑聚落服务独立网页解剖台与 CLI 巡检（纯 C++17 核心 + ws2_32，严禁链接 godot-cpp，绝不占用 zhouzhu.dll）
-add_executable(zhouzhu_settlement_lab ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> tools/settlement_lab_main.cpp)
+add_executable(zhouzhu_settlement_lab ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} tools/settlement_lab_main.cpp)
 target_include_directories(zhouzhu_settlement_lab PRIVATE src)
-target_link_libraries(zhouzhu_settlement_lab PRIVATE zhouzhu_water_hydrology zhouzhu_zlib zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
+target_link_libraries(zhouzhu_settlement_lab PRIVATE zhouzhu_terrain_runtime zhouzhu_water_hydrology zhouzhu_zlib zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
 if(WIN32)
     target_link_libraries(zhouzhu_settlement_lab PRIVATE ws2_32)
 endif()
@@ -716,9 +676,9 @@ endif()
 target_compile_definitions(zhouzhu_settlement_lab PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 
 # 全局总服务 WorldKernel 与跨模块折叠总控实验台（纯 C++17 核心 + ws2_32，严禁链接 godot-cpp）
-add_executable(zhouzhu_world_kernel_lab ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_WORLD_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} $<TARGET_OBJECTS:zhouzhu_terrain_runtime> tools/world_kernel_lab_main.cpp)
+add_executable(zhouzhu_world_kernel_lab ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_WORLD_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} tools/world_kernel_lab_main.cpp)
 target_include_directories(zhouzhu_world_kernel_lab PRIVATE src)
-target_link_libraries(zhouzhu_world_kernel_lab PRIVATE zhouzhu_water_hydrology zhouzhu_zlib zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
+target_link_libraries(zhouzhu_world_kernel_lab PRIVATE zhouzhu_terrain_runtime zhouzhu_water_hydrology zhouzhu_zlib zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources)
 if(WIN32)
     target_link_libraries(zhouzhu_world_kernel_lab PRIVATE ws2_32)
 endif()
