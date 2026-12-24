@@ -194,7 +194,7 @@ Climate build_climate(const NodeInputs& inp, const PlanetView& pv, const Config&
         ls[s] = v;
         rp[s] = grid_interp(pv.cg_precip, pv.cg_grid, v, lon);
         rs[s] = grid_interp(pv.cg_storm, pv.cg_grid, v, lon);
-        rw[s] = grid_interp(pv.cg_window, pv.cg_grid, v, lon);
+        if (!pv.cg_window.empty()) rw[s] = grid_interp(pv.cg_window, pv.cg_grid, v, lon);
         ru[s] = grid_interp(pv.wind_u, pv.wind_grid, v, lon);
         rv[s] = grid_interp(pv.wind_v, pv.wind_grid, v, lon);
     }
@@ -205,7 +205,7 @@ Climate build_climate(const NodeInputs& inp, const PlanetView& pv, const Config&
     else
         precip = match_mean(rp, inp.precip, 0.0, 1.0);
     const std::vector<double> storm = mean4(rs) > 1e-9 ? match_mean(rs, inp.storm, 0.0, 1.0) : std::vector<double>(n_s, inp.storm);
-    const std::vector<double> window = match_mean(rw, inp.window, 0.03, 1.0);
+    const std::vector<double> window = pv.cg_window.empty() ? std::vector<double>(n_s,0.) : match_mean(rw, inp.window, 0.03, 1.0);
     const double sgn = south ? -1.0 : 1.0;
     const double amp_isl = 0.5 * inp.season_range, amp_sea = 0.5 * inp.season_range_sea;
     std::vector<double> t_isl(n_s), t_sea(n_s), p_rate(n_s), p_mm(n_s);
@@ -223,7 +223,8 @@ Climate build_climate(const NodeInputs& inp, const PlanetView& pv, const Config&
     const double wn_diff = *std::max_element(window.begin(), window.end()) - *std::min_element(window.begin(), window.end());
     const double sc_temp = r_t / c.get("climate.two_season_range_c");
     const double sc_rain = pr_ratio / c.get("climate.wet_dry_ratio");
-    const double sc_storm = std::max(st_diff / c.get("climate.storm_season_diff"), wn_diff / c.get("climate.window_season_diff"));
+    const double sc_storm = std::max(st_diff / c.get("climate.storm_season_diff"),
+            pv.cg_window.empty() ? 0. : wn_diff / c.get("climate.window_season_diff"));
     std::string stype;
     if (r_t >= c.get("climate.four_season_range_c")) {
         stype = "four";
@@ -515,10 +516,12 @@ WeatherYear simulate_year(Rng& rng, const Climate& clim, const Daily& daily, con
         Y.snow[d] = (snowy && wet[d]) ? 1 : 0;
     }
     Y.sailable.resize(n);
-    const double smax = c.get("weather.sail_wind_max_ms");
-    for (int d = 0; d < n; ++d) {
-        const double uu = rng.uniform(0.0, 1.0);
-        Y.sailable[d] = (!storm[d] && speed[d] < smax && uu < params[season[d]].p_calm) ? 1 : 0;
+    if (c.has("weather.sail_wind_max_ms")) {
+        const double smax = c.get("weather.sail_wind_max_ms");
+        for (int d = 0; d < n; ++d) {
+            const double uu = rng.uniform(0.0, 1.0);
+            Y.sailable[d] = (!storm[d] && speed[d] < smax && uu < params[season[d]].p_calm) ? 1 : 0;
+        }
     }
     Y.day.resize(n);
     Y.season.resize(n);

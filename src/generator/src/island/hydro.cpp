@@ -861,7 +861,7 @@ void build_hydro(Group& g, const PlanetView& pv, const Config& c, int threads) {
     }
     // ---------- 可耕地：适宜度分位 ----------
     std::vector<double> suit(N, -1.0);
-    {
+    if (c.has("landcover.arable_patch_km")) {
         Rng ra = entity_rng(inp.seed, ISLAND_STREAM, "island:" + std::to_string(inp.node) + ":arable");
         FractalNoise fn(ra, Xk[0], Yk[H - 1], Xk[W - 1], Yk[0], c.get("landcover.arable_patch_km"), 3, 0.5);
         const double pamp = c.get("landcover.arable_patch_amp"), smax = c.get("landcover.arable_slope_max_deg"), tmin = c.get("landcover.arable_temp_min_c");

@@ -70,6 +70,7 @@ struct PlanetView {
     std::vector<int32_t> plate_btype;
     std::vector<double> plate_lats, plate_lons;
     std::vector<double> isl_lat, isl_lon, isl_area;   // 全体群：势力范围
+    std::vector<std::array<double,4>> exclusion_caps; // 禁区纬度、经度、角半径（度）和配置序号
     LatLonGrid wind_grid;
     std::vector<double> wind_u, wind_v;
     // ④ 的气候网格与带界（5.4 四季）、行星常数

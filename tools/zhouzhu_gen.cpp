@@ -13,6 +13,9 @@
 //   zhouzhu_gen world --config <config.tsv> --seed N --world <世界目录> [--calendar-day <出生群的历日>]
 //   zhouzhu_gen planet --config <config.tsv> --seed N --out <目录>   （只写 planet.bin / lods.bin / weather.bin，同新建世界时的行星包）
 //   planet 加 --atlas 2 使用自然世界规则。--atlas 1 仅供历史配置对照。种子与 ZZPL 头一致为 uint32。
+//   nature-group --config 组合配置 --planet 原行星包 --seed N --node N --out 新目录
+//   nature-view --config 群配置 --source 供水目录 --seed N --node N --island 岛号 --mode whole|window|section|point|inspect --out 文件
+//     window / section / point 使用 --x --z --span（群坐标米），overview 模式的 --island 参数为本群岛数。
 //   zhouzhu_gen near-lods --config <config.tsv> --seed N --lods <lods.bin> --near N [--near-res 500] [--near-radius 600] [--out <lods.bin>]
 //     （换行星包里「开局周围那一圈」的细一档粗版（D11）：留下每群的第一条（全行星那一档），丢掉后面的（旧的一圈），
 //       再给 --near 那一群 --near-radius km 内（群心之间的大圆距离）的每一群生成 --near-res 米一档、按节点排在后面——
@@ -20,6 +23,9 @@
 // 输出（stdout）一行一件：节点、各段用时（秒）。
 #include "world/start_location.h"
 #include "planet_cache.h"
+#include "nature/body_group.h"
+#include "nature/body_view.h"
+#include "nature/body_overview.h"
 #include <chrono>
 #include <charconv>
 #include <cmath>
@@ -262,6 +268,32 @@ int main(int argc, char **argv) {
         if (r.ec != std::errc{} || r.ptr != value.data() + value.size()) return usage();
     }
     const uint64_t seed = uint64_t(parsed_seed);
+    if (cmd=="nature-view") {
+        int node,id;
+        if (!parse_id(a["--node"],node) || !parse_id(a["--island"],id) || !a.count("--source") ||
+            !a.count("--seed") || !a.count("--out") || !a.count("--mode")) return usage();
+        try {
+            auto number=[&](const std::string &key) {
+                if (!a.count(key)) return 0.;
+                const auto &v=a.at(key);
+                size_t pos;
+                const double value=std::stod(v,&pos);
+                if (pos!=v.size() || !std::isfinite(value)) throw std::invalid_argument("坐标或跨度无效");
+                return value;
+            };
+            if (a["--mode"]=="overview") nature::overview(cfg,seed,node,id,a["--source"],a["--out"]);
+            else nature::view(cfg,seed,node,id,a["--source"],a["--out"],a["--mode"],number("--x"),number("--z"),number("--span"));
+            return 0;
+        } catch(const std::exception &e) { std::fprintf(stderr,"%s\n",e.what()); return 1; }
+    }
+    if (cmd=="nature-group") {
+        int node;
+        if (!parse_id(a["--node"],node) || !a.count("--planet") || !a.count("--seed") || !a.count("--out")) return usage();
+        try {
+            nature::group(cfg,seed,node,a["--planet"],a["--out"]);
+            return 0;
+        } catch(const std::exception &e) { std::fprintf(stderr,"%s\n",e.what()); return 1; }
+    }
     const double t0 = now_s();
     const bool natural = skyisle::planet::natural_v2(cfg.planet);
     if (natural || a.count("--atlas")) {

@@ -22,7 +22,27 @@ const CapacityModel& capacity_model(const PlanetView& pv,double gap_km,double re
 }
 
 std::vector<Limit> limits(const PlanetView& pv,int64_t node,double gap_km,double reach,double reach_km) {
-    return capacity_model(pv,gap_km,reach,reach_km).boundaries.at(size_t(node));
+    const auto& capacity = capacity_model(pv,gap_km,reach,reach_km);
+    auto result = capacity.boundaries.at(size_t(node));
+    if (pv.exclusion_caps.empty()) return result;
+    // 在共同邻域内将球冠换成保守支撑线，和邻群边界一起参与放置。局部向北为正。
+    // cos(点到圈心) = cos(d) cos(t) + sin(d) sinc(t) * 沿圈心投影 / R。
+    const double R = pv.surface_radius_km > 0 ? pv.surface_radius_km : pv.radius_km;
+    const double rad = PI/180., a = pv.isl_lat[node]*rad, extent = capacity.radius_bound_km.at(node)/R;
+    for (size_t i = 0; i < pv.exclusion_caps.size(); ++i) {
+        const auto& cap = pv.exclusion_caps[i];
+        const double b = cap[0]*rad, dl = (cap[1]-pv.isl_lon[node])*rad, r = cap[2]*rad;
+        const double east = std::cos(b)*std::sin(dl);
+        const double north = std::cos(a)*std::sin(b)-std::sin(a)*std::cos(b)*std::cos(dl);
+        const double cosine = std::sin(a)*std::sin(b)+std::cos(a)*std::cos(b)*std::cos(dl);
+        const double sine = std::hypot(east,north), d = std::atan2(sine,cosine);
+        if (d > r+extent) continue;
+        if (!(d>r && sine>1e-12 && extent<PI/2)) throw std::runtime_error("无岛范围与群心或可用邻域冲突");
+        const double delta = std::cos(r)-cosine*(cosine<0 ? std::cos(extent) : 1.);
+        const double bound = R*delta/sine*(delta<0 && extent>0 ? extent/std::sin(extent) : 1.);
+        result.push_back({-int64_t(cap[3]),R*d,east/sine,north/sine,bound});
+    }
+    return result;
 }
 
 std::vector<Limit> historical_limits(const PlanetView& pv, int64_t node, double gap_km, double reach, double reach_km) {

@@ -213,7 +213,18 @@ void fit_territory(const NodeInputs& inp, const PlanetView& pv, const Config& c,
     }
     if(chosen<0) {
         double best_v=INF;for(const auto& cd:cands)best_v=std::min(best_v,cd.v);
-        throw std::runtime_error("岛群置放失败：现有主岛走向、拉伸与平移候选没有完整可行布局；主岛最小越界="+std::to_string(best_v)+"km，试摆="+std::to_string(jobs.size())+"；"+last_failure);
+        const auto polygon=translation_vertices(std::vector<double>(lim.size(),0.),lim);
+        double area=0.;
+        for (size_t n=0;n<polygon.size();++n) {
+            const auto &a=polygon[n], &b=polygon[(n+1)%polygon.size()];
+            area+=a[0]*b[1]-a[1]*b[0];
+        }
+        std::string reason;
+        for(const auto &edge:lim)
+            reason+=edge.node<0 ? " 无岛区 #"+std::to_string(-edge.node) : " 邻群 #"+std::to_string(edge.node);
+        throw std::runtime_error("岛群置放失败：现有主岛走向、拉伸与平移候选没有完整可行布局；主岛最小越界="+std::to_string(best_v)+" km，试摆="+std::to_string(jobs.size())+
+            "；整群目标 "+std::to_string(inp.area_km2)+" km²，主岛目标 "+std::to_string(sizes[0])+
+            " km²，约束多边形 "+std::to_string(.5*std::abs(area))+" km²。"+reason+" "+last_failure);
     }
     Cand& ch=cands[chosen];sup[0]=ch.s0;
     double after = -INF;
@@ -623,8 +634,10 @@ Group build_terrain(const NodeInputs& inp, const PlanetView& pv, const Config& c
         ctr_cells[k] = {(pyround(centers[k][0], 3) - x0) / res_km, -(pyround(centers[k][1], 3) - y0) / res_km};
         radii[k] = *std::max_element(ss.profiles[k].begin(), ss.profiles[k].end());
     }
-    const auto gaps = shoreline_gaps(g.masks_pos, res_km, ctr_cells, radii, c.get("layout.ferry_max_km"));
-    links(gaps, g.rims, n, g.links);
+    if (c.has("layout.ferry_max_km")) {
+        const auto gaps = shoreline_gaps(g.masks_pos, res_km, ctr_cells, radii, c.get("layout.ferry_max_km"));
+        links(gaps, g.rims, n, g.links);
+    }
     Mask land(g.H, g.W, 0);
     for (size_t k = 0; k < land.size(); ++k) land.v[k] = g.island_id.v[k] >= 0 ? 1 : 0;
     const Mask er = binary_erode(land, c.geti("terrain.cliff_cells"));
