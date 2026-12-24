@@ -2,6 +2,7 @@
 import {createServer} from "node:http";
 import {readFileSync,createReadStream,statSync} from "node:fs";
 import {Groups} from "./groups.mjs";
+import {listCases} from "./cases.mjs";
 import path from "node:path";
 import {parseArgs} from "node:util";
 import {setTimeout as delay} from "node:timers/promises";
@@ -38,6 +39,7 @@ function serve() {
       const group=/^\/api\/groups\/(p1|[0-9a-f]{32})\/(\d{1,5})(\/view)?$/.exec(route);
       const atlas=/^\/api\/atlas\/([0-9a-f]{32})(?:\/(\d{1,5}))?$/.exec(route);
       if (req.method === "GET") {
+        if(route==="/api/cases")return send(listCases(workspace));
         if(atlas)return send(atlas[2] ? groups.coast(groups.information(atlas[1],Number(atlas[2]))) : groups.catalog(atlas[1]));
         if(route==="/api/samples")return send(groups.pinned());
         if (files.has(route)) {

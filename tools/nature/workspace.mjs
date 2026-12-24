@@ -168,9 +168,32 @@ export class Workspace {
     return next;
   }
 
-  islandRules(id) {
+  islandRules(id,allowMissing=false) {
     const job=this.jobs.get(id);
-    if(!job?.islandHash)return islandRules();
+    if(job?.schema!==2 || job.status!=="ready")throw Error("未发布的自然版本");
+    if(!job.islandHash) {
+      // 早期 v2 未另存岛体参数。只相信同一行星上已验过的合并输入，不回写旧任务。
+      const dir=path.join(this.root,".groups");
+      const prefix=fs.readFileSync(path.join(this.root,id,"config.tsv"),"utf8").trimEnd()+"\n";
+      let rules;
+      if(fs.existsSync(dir))for(const name of fs.readdirSync(dir)) {
+        if(!name.startsWith(id+"-")||!/^\d+$/.test(name.slice(33)))continue;
+        const group=path.join(dir,name);
+        for(const file of ["ready.json","proof.json"]) {
+          if(!fs.existsSync(path.join(group,file)))continue;
+          const rec=JSON.parse(fs.readFileSync(path.join(group,file)));
+          if(rec.id!==id||rec.planetHash!==job.sha256||rec.node!==Number(name.slice(33))||
+             (file==="ready.json"?!/^[a-f0-9-]{36}$/.test(rec.run):rec.run!==null))throw Error("历史群身份不符");
+          const merged=fs.readFileSync(path.join(group,rec.run??"","input.tsv"),"utf8");
+          if(hash(merged)!==rec.files["config.tsv"] || !merged.startsWith(prefix))throw Error("历史合并输入校验失败");
+          const candidate=merged.slice(prefix.length);
+          if(rules!==undefined && rules!==candidate)throw Error("历史群配置不一致，请复制为新版后展开");
+          rules=candidate;
+        }
+      }
+      if(!rules&&!allowMissing)throw Error("此旧版缺少可核实的岛群参数，请复制为新版后展开");
+      return rules;
+    }
     const source=fs.readFileSync(path.join(this.root,id,"island.tsv"),"utf8");
     if(hash(source)!==job.islandHash)throw Error("岛群配置快照已变更");
     return source;
@@ -192,7 +215,7 @@ export class Workspace {
     const bytes=this.load(id);
     const {schema,seed,input,sha256,configHash,binaryHash}=this.jobs.get(id);
     const config=fs.readFileSync(path.join(this.root,id,"config.tsv"),"utf8");
-    const island=schema===2?this.islandRules(id):undefined;
+    const island=schema===2?this.islandRules(id,true):undefined;
     const metadata=Buffer.from(JSON.stringify({schema,seed,input,sha256,configHash,binaryHash,config,island}));
     const header=Buffer.alloc(72);
     header.write("ZZN2");
@@ -223,10 +246,9 @@ export class Workspace {
     fs.mkdirSync(folder);
     fs.writeFileSync(path.join(folder,"planet.bin"),bytes);
     fs.writeFileSync(path.join(folder,"config.tsv"),config);
-    if(schema===2) {
-      const source=islandRules();
-      job.islandHash=hash(source);
-      fs.writeFileSync(path.join(folder,"island.tsv"),source);
+    if(schema===2 && island!==undefined) {
+      job.islandHash=hash(island);
+      fs.writeFileSync(path.join(folder,"island.tsv"),island);
     }
     this.save(job);
     this.jobs.set(id,job);
