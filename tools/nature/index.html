@@ -7,6 +7,7 @@
   <link rel="icon" type="image/svg+xml" href="/icon.svg">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/workbench.css">
+  <link rel="stylesheet" href="/islands.css">
   <script type="module" src="/app.mjs"></script>
 </head>
 <body>
@@ -36,6 +37,7 @@
     </h1>
     <label id="versions" hidden><select id="version" aria-label="切换已生成版本"></select></label>
     <div class="actions">
+      <button id="sampleOpen" hidden>样本库</button>
       <button id="editParams" hidden><svg><use href="#sliders"/></svg>参数<span>与约束</span></button>
       <button id="library"><svg><use href="#layers"/></svg>版本</button>
       <button id="records"><svg><use href="#notes"/></svg>任务<span>与验收</span></button>
@@ -88,7 +90,8 @@
         <h2 id="title"></h2>
         <button id="copyView" title="复制版本、图层与镜头链接"><svg><use href="#copy"/></svg>复制定位</button>
       </div>
-      <div class="scope"><i></i>岛群仅用标记表示，详细岛体未生成</div>
+      <div class="scope"><i></i>行星以群心标记表示，详细岛体按群生成</div>
+      <button id="groupOpen" class="primary" hidden></button>
       <div id="probe"></div>
       <div id="source"></div>
       <section id="applied"></section>
@@ -176,5 +179,58 @@
     <input id="link" readonly aria-label="定位链接">
   </dialog>
   <div id="toast" role="status" hidden></div>
+  <dialog id="sampleLibrary">
+    <h2>独立样本库<button data-close aria-label="关闭"><svg><use href="#close"/></svg></button></h2>
+    <div class="sample-card"><h3>P1 · 6068 群 1 号岛</h3>
+      <p>冻结的 Hydro2 岛体与 ZWW2、ZHY1 供水。第 85 日 07:30 的天然水面，独立于当前行星编号。</p>
+      <div id="samplePoints"></div>
+    </div>
+  </dialog>
+  <section id="islands" hidden aria-label="三维岛体观察">
+    <div class="island-bar">
+      <button id="leaveIsland">← 行星</button>
+      <div id="trail"></div>
+      <button id="copyIsland"><svg><use href="#copy"/></svg>复制定位</button>
+    </div>
+    <div class="terrain-panel">
+      <section id="stage3d">
+        <canvas id="relief" aria-label="拖动旋转，右键平移，滚轮缩放，点选岛屿或地形"></canvas>
+        <div id="terrainMark" hidden></div>
+        <div id="caption"></div>
+        <div class="survey-tools">
+          <button id="terrainPlus" title="放大"><svg><use href="#add"/></svg></button>
+          <button id="terrainMinus" title="缩小"><svg><use href="#minus"/></svg></button>
+          <button id="terrainReset" title="复位"><svg><use href="#reset"/></svg></button>
+          <button id="marks" title="切换测量标记" aria-label="切换测量标记" aria-pressed="true"><svg><use href="#target"/></svg></button>
+        </div>
+        <div id="locations"></div>
+        <div id="loadingBody" hidden>
+          <div><h2 id="bodyStage"></h2><p id="bodyElapsed"></p><button id="bodyRetry" hidden>重新尝试</button></div>
+        </div>
+      </section>
+      <section id="slice" hidden>
+        <div class="slice-label">地下剖面 · 西 → 东<span id="sliceValue"></span></div>
+        <canvas id="sectionImage"></canvas><div id="sectionKey"></div>
+      </section>
+      <aside id="islandInfo">
+        <div class="pill" id="bodySource"></div>
+        <h2 id="bodyTitle"></h2>
+        <div class="body-actions">
+          <select id="islandSelect" aria-label="按岛号选择"></select>
+          <button id="zoomIsland">定位</button><button id="seeIsland" class="primary">进入单岛</button>
+        </div>
+        <div id="bodyMetrics"></div>
+        <div class="body-actions" id="viewButtons">
+          <button id="showWater" aria-pressed="true">水面</button>
+          <button id="showRock" aria-pressed="false">表层材料</button>
+          <button id="showSection" aria-pressed="false">地下剖面</button>
+        </div>
+        <div id="readings"></div>
+        <button id="openWindow" hidden>查看此处近景</button>
+        <div id="bodyNotes"></div>
+      </aside>
+    </div>
+    <div id="islandToast" hidden role="status"></div>
+  </section>
 </body>
 </html>

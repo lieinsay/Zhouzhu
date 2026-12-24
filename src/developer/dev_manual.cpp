@@ -2,6 +2,8 @@
 // 填种子后点击「生成行星」，切换板块、降水和风带，输入岛群编号定位。关闭、复核和未覆盖项见 tools/nature/README.md。
 // 「参数与约束」可改轴倾角、画球面区域或指定永暴，点击「生成新版」后生效。「版本」提供复制草稿、同坐标对照、固定与 .zzn 导入导出。
 // node tools/nature/test_workspace.mjs 复核旧人文键隔离、阶段复用和全量一致性。无岛区只核验群心，毛集水潜力不代表实测河流。
+// 自然世界第三步：从 v2 行星点选岛群生成连续岛体，或从「样本库」打开 P1 的主河长弯、湖岸、入湖口与地下剖面。
+// node tools/nature/test_groups.mjs --replay 复查换序展开与历史河口。第 85 日 07:30 只显示静态天然水情。
 // 独立液态水调试台：构建 zhouzhu_water_lab_worker 后，python tools/lab/lab.py serve，打开 http://127.0.0.1:4193/。
 // python tools/lab/lab.py new 6070-43 compare 从相同开局比较连续轨与 ZHWS 恢复轨。操作、退出码见 docs/design/P3-LAB-20261224.md。
 // 独立开发者工具「舟渚·内容工坊」：见 docs/CONTENT-STUDIO.md。

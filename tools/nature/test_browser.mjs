@@ -8,8 +8,10 @@ import path from "node:path";
 import {setTimeout as wait} from "node:timers/promises";
 import {repo,here} from "./workspace.mjs";
 
-const preview=process.argv.includes("--preview");
+const terrainCheck=process.argv.includes("--terrain");
+const preview=process.argv.includes("--preview")||terrainCheck;
 let base="http://127.0.0.1:4195/",root,service,serviceExit;
+if(terrainCheck && process.env.NATURE_PORT) base="http://127.0.0.1:"+Number(process.env.NATURE_PORT)+"/";
 const output=path.resolve(repo,"build/nature-browser");
 const chrome=process.env.CHROME_BIN || (process.platform==="win32" ?
   path.join(process.env.ProgramFiles,"Google/Chrome/Application/chrome.exe") : "chromium");
@@ -139,6 +141,10 @@ async function run({send,errors}) {
   await setSize(1440,900);
   const saved=jobs.find(j=>j.seed===42 && j.schema===2 && j.status==="ready");
   if(preview) assert.ok(saved,"请先在操作台生成 v2 种子 42");
+  if(terrainCheck) {
+    const {checkTerrain}=await import("./test_terrain.mjs");
+    return checkTerrain({send,evaluate,expect,click,setSize,snap,mouse,base,saved,errors});
+  }
   await send("Page.navigate",{url:preview?base+"?v="+saved.id:base});
   await expect("document.querySelector('#start') && (!document.querySelector('#start').hidden || !document.querySelector('#world').hidden)");
   if(!jobs.some(j=>j.status==="ready")) {
@@ -450,6 +456,7 @@ async function run({send,errors}) {
 }
 const profile=fs.mkdtempSync(path.join(output,"chrome-"));
 const child=spawn(chrome,["--headless=new","--no-first-run","--disable-background-networking","--disable-sync",
+  ...(terrainCheck?["--enable-unsafe-swiftshader"]:[]),
   "--remote-debugging-port=0","--user-data-dir="+profile,"about:blank"],{windowsHide:true,stdio:"ignore"});
 const closed=once(child,"close");
 let page;
