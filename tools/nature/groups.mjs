@@ -100,7 +100,7 @@ function snapshot(dir,count) {
 
 function verifySample(sample) {
   const dir=path.join(sample,"watershed");
-  if(!fs.existsSync(dir)) throw Error("缺少 P1 冻结样本。请核对 --p1 目录，复现入口见 tools/nature/README.md");
+  if(!fs.existsSync(dir)) throw Error("缺少 P1 冻结样本。请核对 --p1 目录，复现入口见 docs/NATURAL-WORLD-GENERATOR.md");
   const check=snapshot(dir,fixture.island_count);
   for(const f of fixture.inputs) if(check.files[f.path]!==f.sha256) throw Error("冻结输入校验失败 "+f.path);
   if(check.lists.zib!==fixture.island_list_sha256 || check.lists.hydro!==fixture.hydro_list_sha256 ||

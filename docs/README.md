@@ -10,7 +10,7 @@
 | 当前要做什么 | 只读哪份文档 |
 | :--- | :--- |
 | 核对项目最新成果基线、只读红线与历史禁区 | [PROJECT-CONTEXT.md](PROJECT-CONTEXT.md) |
-| **自然世界生成器、3D 星球、岛群与单岛浏览、世界版本及验收** | [行星操作台启动与复核](../tools/nature/README.md) · [八项定案](design/DISCUSS-NATURAL-WORLD-GENERATOR-20261224.md#八项定案) · [开发计划草案](design/DISCUSS-NATURAL-WORLD-GENERATOR-20261224.md#开发计划草案) |
+| **自然世界生成器、岛体承载、群间距与版本验收** | [操作手册](NATURAL-WORLD-GENERATOR.md) · [生成原理](NATURAL-WORLD-GENERATOR.md#生成原理) · [实测结果与切换判断](NATURAL-WORLD-GENERATOR.md#实测结果与切换判断) |
 | **P3 本机调试台、网页与命令行、液态水双轨实验和重启重放** | [P3 调试台与验收交接](design/P3-LAB-20261224.md) |
 | **P2 液态水静态库、合成槽、实岛无头验收与 ZHWS 续算** | [P2 独立运行与交接](design/P2-LIQUID-WATER-20261224.md) |
 | **P1 自然生成器、逐岛供水制包、独立读包与 P2 交接** | [P1 验收报告](design/P1-NATURAL-GENERATOR-20261223.md) |

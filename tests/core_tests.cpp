@@ -7808,7 +7808,7 @@ void test_dev_manual() {
           manual_text.find("node tools/nature/test_workspace.mjs") != std::string::npos &&
           manual_text.find("node tools/nature/test_groups.mjs --replay") != std::string::npos &&
           manual_text.find("无岛区只核验群心") != std::string::npos &&
-          manual_text.find("tools/nature/README.md") != std::string::npos, "手册提供自然世界生成器与行星复核入口");
+          manual_text.find("docs/NATURAL-WORLD-GENERATOR.md") != std::string::npos, "手册提供自然世界生成器与行星复核入口");
     check(manual_text.find("res://terrain_review/terrain_sample.tscn")!=std::string::npos &&
           manual_text.find("Alt+4 到反馈截图原位")!=std::string::npos &&
           manual_text.find("tools/terrain-sample/README.md")!=std::string::npos,
