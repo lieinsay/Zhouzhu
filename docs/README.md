@@ -16,6 +16,7 @@
 | **P1 自然生成器、逐岛供水制包、独立读包与 P2 交接** | [P1 验收报告](design/P1-NATURAL-GENERATOR-20261223.md) |
 | **第一阶段 P0 基准、遗留改动去留、拆库顺序与液态水交接** | [第一阶段计划与验收](design/DISCUSS-PHASE1-DEVELOPMENT-20261223.md) |
 | **世界模块、自然生成与运行时分工、总服务和可选折叠** | [世界模块架构](design/DISCUSS-WORLD-MODULE-ARCHITECTURE-20261223.md) |
+| **世界数据管理系统、三层身份、存档可靠性与 W0 现状基准** | [世界数据管理定案与 W0 基准](design/DISCUSS-WORLD-DATA-MANAGEMENT-20261225.md) |
 | **独立与联合调试台、实验复现、资源库、性能与 AI 操作** | [调试台规范](design/DISCUSS-LAB-FRAMEWORK-20261223.md) |
 | 定位某个子系统的 C++ 源码目录、状态归属与定向测试组 | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Windows Rider / CMake / Ninja 编译调试、LFS 拉取或依赖前缀排查 | [BUILD-RIDER.md](BUILD-RIDER.md) |
