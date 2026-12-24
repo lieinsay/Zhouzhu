@@ -27,6 +27,10 @@
 #include "settlement/world_ledger.h"
 #include "world/group_memory.h"
 #include "world/visit_cache.h"
+#include "world_data/legacy_importer.h"
+#include "world_data/storage_backend.h"
+#include "world_data/world_data_service.h"
+#include "world_data/world_identity.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -523,6 +527,73 @@ bool test_w0_defect_natural_v2_and_kernel_time_reset() {
     return true;
 }
 
+// ---------------------------------------------------------------- 8. 与新独立服务联合互操作（旧账本迁移 + seed42 只读检验）
+
+bool test_w0_service_interop_legacy_and_seed42() {
+    TempDir tmp("interop");
+    const fs::path legacy_dir = tmp.path / "legacy";
+
+    GroupMemory mem;
+    mem.ledgers_at = 5432.5;
+    mem.ledgers[0] = "village=0\nfood=77.5";
+    mem.has_world = true;
+    mem.plots_at = 5400.0;
+    Plot p;
+    p.state = PlotState::GROWING;
+    p.growth = 0.5;
+    p.crop = catalog::crop("millet");
+    mem.plots.push_back({ 3003ull, p });
+    mem.stocks.push_back(ResourceStock{ 9.5, 4.0 });
+    const std::string mem_text = save_group_memory(mem);
+
+    EditGrid grid;
+    grid.x0 = -128.0;
+    grid.z0 = -64.0;
+    GroundWorks gw;
+    gw.edits = std::make_shared<const TerrainEdits>(TerrainEdits(grid).with_steps({ { 0, 0, 2 }, { 1, 1, -1 } }));
+    const std::string gw_text = save_ground_works(gw);
+
+    W0_CHECK(write_bytes_file(legacy_dir / "world.json", "{\"name\":\"联合迁移样本\",\"seed\":42}"), "写入旧 world.json 失败");
+    W0_CHECK(write_bytes_file(legacy_dir / "memory" / "6068.txt", mem_text), "写入旧 memory/6068.txt 失败");
+    W0_CHECK(write_bytes_file(legacy_dir / "works" / "6068.txt", gw_text), "写入旧 works/6068.txt 失败");
+
+    zhouzhu::world_data::LegacyMigrationReport report;
+    std::string err;
+    W0_CHECK(zhouzhu::world_data::import_legacy_world_copy(legacy_dir, tmp.path / "new_world", report, err), err);
+    W0_CHECK(report.source_untouched, "源旧档目录不得发生变动");
+
+    std::unique_ptr<zhouzhu::world_data::WorldDataService> svc;
+    zhouzhu::world_data::OpenRecoveryReport rec;
+    W0_CHECK(zhouzhu::world_data::WorldDataService::open_world(tmp.path / "new_world", svc, rec, err), err);
+
+    std::string read_mem, read_gw;
+    W0_CHECK(svc->read_partition_bytes("legacy_memory/6068", read_mem, err), err);
+    W0_CHECK(svc->read_partition_bytes("legacy_works/6068", read_gw, err), err);
+
+    GroupMemory loaded_mem;
+    GroundWorks loaded_gw;
+    W0_CHECK(load_group_memory(read_mem, loaded_mem, err), "迁移后 GroupMemory 解码失败: " + err);
+    W0_CHECK(load_ground_works(read_gw, loaded_gw, err), "迁移后 GroundWorks 解码失败: " + err);
+    W0_CHECK(loaded_mem.ledgers_at == mem.ledgers_at && loaded_mem.plots.size() == 1, "迁移后 GroupMemory 内容不一致");
+    W0_CHECK(loaded_gw.edits && loaded_gw.edits->cell_count() == 2 && loaded_gw.edits->step_at(0, 0) == 2,
+            "迁移后 GroundWorks 内容不一致");
+
+    // 只读核验正式发布包 game/planet/seed42
+    const fs::path seed42_dir = fs::path(ZHOUZHU_SOURCE_DIR) / "game" / "planet" / "seed42";
+    std::string before_seed42, after_seed42;
+    zhouzhu::world_data::NaturalBaselineSpec seed42_spec;
+    W0_CHECK(zhouzhu::world_data::inspect_planet_package_baseline(seed42_dir, seed42_spec, err),
+            "只读检查 seed42 失败: " + err);
+    const auto gid = zhouzhu::world_data::GenesisId::from_spec(seed42_spec);
+    W0_CHECK(!gid.fingerprint.empty() && !seed42_spec.planet_digest.empty(), "seed42 摘要为空");
+    (void)before_seed42;
+    (void)after_seed42;
+
+    std::cout << "[INTEROP] legacy_roundtrip_ok=true missing_fields=" << report.missing_fields.size()
+              << " seed42_genesis=" << gid.fingerprint.substr(0, 20) << "...\n";
+    return true;
+}
+
 struct TestCase {
     const char *name;
     std::function<bool()> fn;
@@ -544,6 +615,7 @@ int main() {
         { "w0_defect_human_sim_step_splitting", test_w0_defect_human_sim_step_splitting },
         { "w0_defect_human_sim_archive_precision_and_replay", test_w0_defect_human_sim_archive_precision_and_replay },
         { "w0_defect_natural_v2_and_kernel_time_reset", test_w0_defect_natural_v2_and_kernel_time_reset },
+        { "w0_service_interop_legacy_and_seed42", test_w0_service_interop_legacy_and_seed42 },
     };
 
     int passed = 0;
