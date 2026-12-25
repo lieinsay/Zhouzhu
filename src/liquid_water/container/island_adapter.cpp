@@ -366,7 +366,6 @@ bool build_island_container_model(
         cd.seep_rate_ms = 0.0;
         cd.seep_target = -1;
         cd.rain_zone = 2 + lk.id;
-        cd.is_movable = false;
         cd.threshold_events.push_back({"越过 7 号折点", 7, 0.0, true, true});
 
         const double v0 = (static_cast<size_t>(l) < hydro.initial().lake_volume_m3.size())
@@ -807,7 +806,6 @@ bool build_island_container_model(
             cd.seep_rate_ms = 0.0;
             cd.seep_target = -1;
             cd.rain_zone = 1;
-            cd.is_movable = false;
 
             const double q0 = seg_surface_q0[static_cast<size_t>(r)][static_cast<size_t>(k)];
             double head0 = sg.bed_m + std::min(0.85 * sg.d_max_m, std::max(0.0, q0) / sg.k_seg);
@@ -886,7 +884,6 @@ bool build_island_container_model(
         cd.seep_rate_ms = ksat_m_day / kSecPerDay;
         cd.seep_target = -1;
         cd.rain_zone = 0;
-        cd.is_movable = false;
         cd.threshold_events.push_back({"干容器入水唤醒", 1, 0.0, true, true});
 
         const double side_sign = (fi % 2 == 0) ? 1.0 : -1.0;

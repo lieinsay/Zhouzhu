@@ -123,51 +123,62 @@ bool validate_graph(const GraphDef &graph, std::string &r_error) {
             r_error = "门 [" + std::to_string(e) + "] " + d.name + " 门槛/导水率/延迟非法";
             return false;
         }
-        if (d.is_dam) {
+        if (d.retired) {
+            if (d.conductance != 0.0 || d.erodible_boundary || d.erode_rate != 0.0) {
+                r_error = "已归档门 [" + std::to_string(e) + "] " + d.name + " 导水率/侵蚀率必须为 0";
+                return false;
+            }
+            continue;
+        }
+        if (d.erodible_boundary) {
             if (!std::isfinite(d.base_sill_m) || d.base_sill_m > d.sill_m + 1e-12) {
-                r_error = "堤坝 [" + std::to_string(e) + "] " + d.name + " 基底高程不能高于初始坝顶";
+                r_error = "可变门槛边界 [" + std::to_string(e) + "] " + d.name + " 基底高程不能高于初始门槛";
                 return false;
             }
             if (!is_finite_nonneg(d.max_conductance) || d.max_conductance < d.conductance) {
-                r_error = "堤坝 [" + std::to_string(e) + "] " + d.name + " 最大溃口导水率不能小于初始导水率";
+                r_error = "可变门槛边界 [" + std::to_string(e) + "] " + d.name + " 最大导水率不能小于初始导水率";
                 return false;
             }
             if (!is_finite_nonneg(d.erode_rate)) {
-                r_error = "堤坝 [" + std::to_string(e) + "] " + d.name + " 冲刷速率非法";
+                r_error = "可变门槛边界 [" + std::to_string(e) + "] " + d.name + " 下切速率非法";
                 return false;
             }
             if (!(d.collapse_wear_frac > 0.0 && d.collapse_wear_frac <= 1.0)) {
-                r_error = "堤坝 [" + std::to_string(e) + "] " + d.name + " 垮塌磨损比例必须在 (0, 1] 内";
+                r_error = "可变门槛边界 [" + std::to_string(e) + "] " + d.name + " 失稳磨损比例必须在 (0, 1] 内";
                 return false;
             }
             if (std::isnan(d.pressure_limit_head_m)) {
-                r_error = "堤坝 [" + std::to_string(e) + "] " + d.name + " 水压极限水位为 NaN";
+                r_error = "可变门槛边界 [" + std::to_string(e) + "] " + d.name + " 压力屈服水位为 NaN";
                 return false;
             }
         }
     }
 
-    for (size_t p = 0; p < graph.pumps.size(); ++p) {
-        const auto &pl = graph.pumps[p];
+    for (size_t p = 0; p < graph.return_edges.size(); ++p) {
+        const auto &pl = graph.return_edges[p];
         if (pl.drive_door < 0 || pl.drive_door >= e_count) {
-            r_error = "泵回环 [" + std::to_string(p) + "] " + pl.name + " 驱动门越界";
+            r_error = "耗散回流耦合边 [" + std::to_string(p) + "] " + pl.name + " 驱动门越界";
             return false;
         }
-        if (pl.pump_src < 0 || pl.pump_src >= n || pl.pump_dst < 0 || pl.pump_dst >= n) {
-            r_error = "泵回环 [" + std::to_string(p) + "] " + pl.name + " 抽水容器索引越界";
+        if (graph.doors[static_cast<size_t>(pl.drive_door)].retired) {
+            r_error = "耗散回流耦合边 [" + std::to_string(p) + "] " + pl.name + " 不可引用已归档门";
             return false;
         }
-        if (graph.containers[static_cast<size_t>(pl.pump_src)].retired ||
-                graph.containers[static_cast<size_t>(pl.pump_dst)].retired) {
-            r_error = "泵回环 [" + std::to_string(p) + "] " + pl.name + " 不可引用已填平归档容器";
+        if (pl.src_container < 0 || pl.src_container >= n || pl.dst_container < 0 || pl.dst_container >= n) {
+            r_error = "耗散回流耦合边 [" + std::to_string(p) + "] " + pl.name + " 抽水容器索引越界";
+            return false;
+        }
+        if (graph.containers[static_cast<size_t>(pl.src_container)].retired ||
+                graph.containers[static_cast<size_t>(pl.dst_container)].retired) {
+            r_error = "耗散回流耦合边 [" + std::to_string(p) + "] " + pl.name + " 不可引用已填平归档容器";
             return false;
         }
         if (graph.doors[pl.drive_door].two_way) {
-            r_error = "泵回环 [" + std::to_string(p) + "] " + pl.name + " 驱动门须为单向跌水门";
+            r_error = "耗散回流耦合边 [" + std::to_string(p) + "] " + pl.name + " 驱动门须为单向跌水门";
             return false;
         }
-        if (!(std::isfinite(pl.lift_ratio) && pl.lift_ratio >= 0.0 && pl.lift_ratio < 1.0)) {
-            r_error = "泵回环 [" + std::to_string(p) + "] " + pl.name + " 回抽比例必须满足 0 <= lift_ratio < 1（防数值永动机）";
+        if (!(std::isfinite(pl.return_ratio) && pl.return_ratio >= 0.0 && pl.return_ratio < 1.0)) {
+            r_error = "耗散回流耦合边 [" + std::to_string(p) + "] " + pl.name + " 回流比例必须满足 0 <= return_ratio < 1（防数值永动机）";
             return false;
         }
     }
@@ -182,12 +193,8 @@ bool validate_graph(const GraphDef &graph, std::string &r_error) {
     return true;
 }
 
-bool validate_weather(const std::vector<WeatherSegment> &weather, std::string &r_error) {
-    if (weather.empty()) {
-        r_error = "天气序列不能为空";
-        return false;
-    }
-    for (size_t i = 0; i < weather.size(); ++i) {
+bool validate_weather_span(WeatherSpan weather, std::string &r_error) {
+    for (size_t i = 0; i < weather.count; ++i) {
         const auto &w = weather[i];
         if (!std::isfinite(w.t0_s) || !std::isfinite(w.t1_s) || !(w.t1_s > w.t0_s)) {
             r_error = "天气段 [" + std::to_string(i) + "] 时间范围非法";
@@ -209,6 +216,20 @@ bool validate_weather(const std::vector<WeatherSegment> &weather, std::string &r
         }
     }
     return true;
+}
+
+bool validate_weather(const std::vector<WeatherSegment> &weather, std::string &r_error) {
+    if (weather.empty()) {
+        r_error = "天气序列不能为空";
+        return false;
+    }
+    return validate_weather_span(WeatherSpan{weather.data(), weather.size()}, r_error);
+}
+
+std::vector<SimEvent> take_events(WorldState &state) {
+    std::vector<SimEvent> out = std::move(state.events);
+    state.events.clear();
+    return out;
 }
 
 bool validate_knots_helper(const std::vector<Knot> &knots, const std::string &label, std::string &r_error) {
@@ -286,22 +307,9 @@ bool validate_single_action(const GraphDef &graph, const ActionDef &a, std::stri
                 return false;
             }
             const auto &dd = graph.doors[static_cast<size_t>(a.idx1)];
-            if (graph.containers[static_cast<size_t>(dd.a)].retired ||
+            if (dd.retired || graph.containers[static_cast<size_t>(dd.a)].retired ||
                     (dd.b >= 0 && graph.containers[static_cast<size_t>(dd.b)].retired)) {
                 r_error = "不可修改连接已填平归档容器的边界导水率";
-                return false;
-            }
-            break;
-        }
-        case ActionKind::RebuildDam: {
-            if (a.idx1 < 0 || a.idx1 >= e_count || !is_finite_nonneg(a.value) || std::isnan(a.aux_value)) {
-                r_error = "重置挡水边界参数非法";
-                return false;
-            }
-            const auto &dd = graph.doors[static_cast<size_t>(a.idx1)];
-            if (graph.containers[static_cast<size_t>(dd.a)].retired ||
-                    (dd.b >= 0 && graph.containers[static_cast<size_t>(dd.b)].retired)) {
-                r_error = "不可重置连接已填平归档容器的挡水边界";
                 return false;
             }
             break;
@@ -312,7 +320,7 @@ bool validate_single_action(const GraphDef &graph, const ActionDef &a, std::stri
                 return false;
             }
             const auto &dd = graph.doors[static_cast<size_t>(a.idx1)];
-            if (graph.containers[static_cast<size_t>(dd.a)].retired ||
+            if (dd.retired || graph.containers[static_cast<size_t>(dd.a)].retired ||
                     (dd.b >= 0 && graph.containers[static_cast<size_t>(dd.b)].retired)) {
                 r_error = "不可修改连接已填平归档容器的边界门槛";
                 return false;
@@ -329,29 +337,29 @@ bool validate_single_action(const GraphDef &graph, const ActionDef &a, std::stri
                     return false;
                 }
             }
-            if (dd.is_dam && a.value < dd.base_sill_m - 1e-9) {
-                r_error = "门槛高程不能低于边界冲刷基底高程";
+            if (dd.erodible_boundary && a.value < dd.base_sill_m - 1e-9) {
+                r_error = "门槛高程不能低于可变边界基底高程";
                 return false;
             }
             break;
         }
         case ActionKind::SetDoorBoundaryStub: {
             if (a.idx1 < 0 || a.idx1 >= e_count) {
-                r_error = "设置外部边界响应桩门索引越界";
+                r_error = "设置可变边界响应参数门索引越界";
                 return false;
             }
             const auto &dd = graph.doors[static_cast<size_t>(a.idx1)];
-            if (graph.containers[static_cast<size_t>(dd.a)].retired ||
+            if (dd.retired || graph.containers[static_cast<size_t>(dd.a)].retired ||
                     (dd.b >= 0 && graph.containers[static_cast<size_t>(dd.b)].retired)) {
-                r_error = "不可修改连接已填平归档容器的外部边界响应桩";
+                r_error = "不可修改连接已填平归档容器的可变边界响应参数";
                 return false;
             }
-            if (!dd.is_dam) {
-                r_error = "该接触边界未配置外部冲刷测试桩基底参数";
+            if (!dd.erodible_boundary) {
+                r_error = "该接触边界未配置可变门槛基底参数";
                 return false;
             }
             if (!is_finite_nonneg(a.value) || std::isnan(a.aux_value) || !(a.aux_value > dd.base_sill_m)) {
-                r_error = "外部边界响应桩冲刷率或水压上限参数非法";
+                r_error = "可变边界下切速率或压力屈服上限参数非法";
                 return false;
             }
             break;
@@ -424,8 +432,8 @@ bool validate_single_action(const GraphDef &graph, const ActionDef &a, std::stri
                     return false;
                 }
                 const auto &dd = graph.doors[static_cast<size_t>(did)];
-                if (dd.a != a.idx1 && dd.b != a.idx1) {
-                    r_error = "拆分重定向门未连接被拆分容器";
+                if (dd.retired || (dd.a != a.idx1 && dd.b != a.idx1)) {
+                    r_error = "拆分重定向门无效或未连接被拆分容器";
                     return false;
                 }
             }
@@ -448,8 +456,58 @@ bool validate_single_action(const GraphDef &graph, const ActionDef &a, std::stri
                 }
                 cand.containers[static_cast<size_t>(adj.first)].rain_area_m2 = adj.second;
             }
-            for (const auto &c : a.mutation->add_containers) cand.containers.push_back(c);
+            // 按 reuse_retired_slots 推演容器与门落位槽位（纯静态图校验，在途水守卫在运行时复核）
+            auto is_c_reusable = [&](int32_t ci) {
+                if (!cand.containers[static_cast<size_t>(ci)].retired) return false;
+                for (const auto &oc : cand.containers) {
+                    if (!oc.retired && oc.seep_target == ci) return false;
+                }
+                for (const auto &re : cand.return_edges) {
+                    if (re.src_container == ci || re.dst_container == ci) return false;
+                }
+                for (const auto &lk : cand.causal_links) {
+                    if (lk.container_a == ci || lk.container_b == ci) return false;
+                }
+                for (const auto &od : cand.doors) {
+                    if (!od.retired && (od.a == ci || od.b == ci)) return false;
+                }
+                return true;
+            };
+            auto is_d_reusable = [&](int32_t di) {
+                if (!cand.doors[static_cast<size_t>(di)].retired) return false;
+                for (const auto &re : cand.return_edges) {
+                    if (re.drive_door == di) return false;
+                }
+                return true;
+            };
+            int32_t c_cursor = 0;
+            for (const auto &c : a.mutation->add_containers) {
+                if (c.retired) {
+                    r_error = "动态新增容器不可直接标记为已归档";
+                    return false;
+                }
+                int32_t slot = -1;
+                if (a.mutation->reuse_retired_slots) {
+                    while (c_cursor < static_cast<int32_t>(graph.containers.size())) {
+                        if (is_c_reusable(c_cursor)) {
+                            slot = c_cursor++;
+                            break;
+                        }
+                        ++c_cursor;
+                    }
+                }
+                if (slot >= 0) {
+                    cand.containers[static_cast<size_t>(slot)] = c;
+                } else {
+                    cand.containers.push_back(c);
+                }
+            }
+            int32_t d_cursor = 0;
             for (const auto &d : a.mutation->add_doors) {
+                if (d.retired) {
+                    r_error = "动态新增接触边界不可直接标记为已归档";
+                    return false;
+                }
                 if (d.a >= 0 && static_cast<size_t>(d.a) < cand.containers.size() &&
                         cand.containers[static_cast<size_t>(d.a)].retired) {
                     r_error = "新增接触边界起点不可为已填平归档容器";
@@ -460,7 +518,21 @@ bool validate_single_action(const GraphDef &graph, const ActionDef &a, std::stri
                     r_error = "新增接触边界终点不可为已填平归档容器";
                     return false;
                 }
-                cand.doors.push_back(d);
+                int32_t dslot = -1;
+                if (a.mutation->reuse_retired_slots) {
+                    while (d_cursor < static_cast<int32_t>(graph.doors.size())) {
+                        if (is_d_reusable(d_cursor)) {
+                            dslot = d_cursor++;
+                            break;
+                        }
+                        ++d_cursor;
+                    }
+                }
+                if (dslot >= 0) {
+                    cand.doors[static_cast<size_t>(dslot)] = d;
+                } else {
+                    cand.doors.push_back(d);
+                }
             }
             if (!validate_graph(cand, r_error)) {
                 r_error = "动态新增拓扑后容器图校验失败: " + r_error;
@@ -478,10 +550,10 @@ bool validate_single_action(const GraphDef &graph, const ActionDef &a, std::stri
                 r_error = "填平归档残水去向容器索引非法或已归档";
                 return false;
             }
-            for (const auto &pl : graph.pumps) {
+            for (const auto &pl : graph.return_edges) {
                 const auto &dd = graph.doors[static_cast<size_t>(pl.drive_door)];
-                if (pl.pump_src == a.idx1 || pl.pump_dst == a.idx1 || dd.a == a.idx1 || dd.b == a.idx1) {
-                    r_error = "该容器或其接触边界仍被泵回环引用，不可填平归档";
+                if (pl.src_container == a.idx1 || pl.dst_container == a.idx1 || dd.a == a.idx1 || dd.b == a.idx1) {
+                    r_error = "该容器或其接触边界仍被耗散回流耦合边引用，不可填平归档";
                     return false;
                 }
             }
@@ -522,11 +594,11 @@ bool validate_single_action(const GraphDef &graph, const ActionDef &a, std::stri
                 r_error = "合并结果容器下渗目标不可指向已归档容器";
                 return false;
             }
-            for (const auto &pl : graph.pumps) {
+            for (const auto &pl : graph.return_edges) {
                 const auto &dd = graph.doors[static_cast<size_t>(pl.drive_door)];
                 const bool internal = (dd.a == a.idx1 && dd.b == a.idx2) || (dd.a == a.idx2 && dd.b == a.idx1);
-                if (pl.pump_src == a.idx2 || pl.pump_dst == a.idx2 || internal) {
-                    r_error = "被合并容器或内部边界仍被泵回环引用，不可合并";
+                if (pl.src_container == a.idx2 || pl.dst_container == a.idx2 || internal) {
+                    r_error = "被合并容器或内部边界仍被耗散回流耦合边引用，不可合并";
                     return false;
                 }
             }
@@ -560,9 +632,9 @@ bool validate_actions(const GraphDef &graph, const std::vector<ActionDef> &actio
             if (a.mutation->new_seep_rate_ms >= 0.0) c.seep_rate_ms = a.mutation->new_seep_rate_ms;
             const double new_bed = c.knots[0].head_m;
             for (auto &d : shadow.doors) {
-                if (d.a == a.idx1 || (d.two_way && d.b == a.idx1)) {
+                if (!d.retired && (d.a == a.idx1 || (d.two_way && d.b == a.idx1))) {
                     if (d.sill_m < new_bed) d.sill_m = new_bed;
-                    if (d.is_dam && d.base_sill_m < new_bed) d.base_sill_m = new_bed;
+                    if (d.erodible_boundary && d.base_sill_m < new_bed) d.base_sill_m = new_bed;
                 }
             }
         } else if (a.kind == ActionKind::SplitContainer && a.mutation) {
@@ -580,8 +652,61 @@ bool validate_actions(const GraphDef &graph, const std::vector<ActionDef> &actio
             for (const auto &adj : a.mutation->rain_area_adjustments) {
                 shadow.containers[static_cast<size_t>(adj.first)].rain_area_m2 = adj.second;
             }
-            for (const auto &c : a.mutation->add_containers) shadow.containers.push_back(c);
-            for (const auto &d : a.mutation->add_doors) shadow.doors.push_back(d);
+            const int32_t orig_nc = static_cast<int32_t>(shadow.containers.size());
+            const int32_t orig_nd = static_cast<int32_t>(shadow.doors.size());
+            auto is_c_reusable = [&](int32_t ci) {
+                if (!shadow.containers[static_cast<size_t>(ci)].retired) return false;
+                for (const auto &oc : shadow.containers) {
+                    if (!oc.retired && oc.seep_target == ci) return false;
+                }
+                for (const auto &re : shadow.return_edges) {
+                    if (re.src_container == ci || re.dst_container == ci) return false;
+                }
+                for (const auto &lk : shadow.causal_links) {
+                    if (lk.container_a == ci || lk.container_b == ci) return false;
+                }
+                for (const auto &od : shadow.doors) {
+                    if (!od.retired && (od.a == ci || od.b == ci)) return false;
+                }
+                return true;
+            };
+            auto is_d_reusable = [&](int32_t di) {
+                if (!shadow.doors[static_cast<size_t>(di)].retired) return false;
+                for (const auto &re : shadow.return_edges) {
+                    if (re.drive_door == di) return false;
+                }
+                return true;
+            };
+            int32_t c_cursor = 0;
+            for (const auto &c : a.mutation->add_containers) {
+                int32_t slot = -1;
+                if (a.mutation->reuse_retired_slots) {
+                    while (c_cursor < orig_nc) {
+                        if (is_c_reusable(c_cursor)) {
+                            slot = c_cursor++;
+                            break;
+                        }
+                        ++c_cursor;
+                    }
+                }
+                if (slot >= 0) shadow.containers[static_cast<size_t>(slot)] = c;
+                else shadow.containers.push_back(c);
+            }
+            int32_t d_cursor = 0;
+            for (const auto &d : a.mutation->add_doors) {
+                int32_t dslot = -1;
+                if (a.mutation->reuse_retired_slots) {
+                    while (d_cursor < orig_nd) {
+                        if (is_d_reusable(d_cursor)) {
+                            dslot = d_cursor++;
+                            break;
+                        }
+                        ++d_cursor;
+                    }
+                }
+                if (dslot >= 0) shadow.doors[static_cast<size_t>(dslot)] = d;
+                else shadow.doors.push_back(d);
+            }
         } else if (a.kind == ActionKind::RetireContainer) {
             auto &c = shadow.containers[static_cast<size_t>(a.idx1)];
             c.retired = true;
@@ -595,9 +720,10 @@ bool validate_actions(const GraphDef &graph, const std::vector<ActionDef> &actio
             }
             for (auto &d : shadow.doors) {
                 if (d.a == a.idx1 || d.b == a.idx1) {
+                    d.retired = true;
                     d.conductance = 0.0;
                     d.erode_rate = 0.0;
-                    d.is_dam = false;
+                    d.erodible_boundary = false;
                 }
             }
         } else if (a.kind == ActionKind::MergeContainers && a.mutation) {
@@ -614,15 +740,16 @@ bool validate_actions(const GraphDef &graph, const std::vector<ActionDef> &actio
             for (auto &d : shadow.doors) {
                 const bool internal = (d.a == keep && d.b == from) || (d.a == from && d.b == keep);
                 if (internal) {
+                    d.retired = true;
                     d.conductance = 0.0;
                     d.erode_rate = 0.0;
-                    d.is_dam = false;
+                    d.erodible_boundary = false;
                 } else {
                     if (d.a == from) d.a = keep;
                     else if (d.b == from) d.b = keep;
-                    if (d.a == keep || (d.two_way && d.b == keep)) {
+                    if (!d.retired && (d.a == keep || (d.two_way && d.b == keep))) {
                         if (d.sill_m < new_bed) d.sill_m = new_bed;
-                        if (d.is_dam && d.base_sill_m < new_bed) d.base_sill_m = new_bed;
+                        if (d.erodible_boundary && d.base_sill_m < new_bed) d.base_sill_m = new_bed;
                     }
                 }
             }
@@ -647,7 +774,7 @@ uint64_t graph_schema_hash(const GraphDef &graph) {
     uint64_t h = 0xcbf29ce484222325ULL;
     hash_mix(h, graph.containers.size());
     hash_mix(h, graph.doors.size());
-    hash_mix(h, graph.pumps.size());
+    hash_mix(h, graph.return_edges.size());
     hash_mix(h, graph.causal_links.size());
     for (const auto &c : graph.containers) {
         hash_mix(h, c.knots.size());
@@ -674,18 +801,19 @@ uint64_t graph_schema_hash(const GraphDef &graph) {
         hash_mix(h, static_cast<uint64_t>(d.b + 1));
         hash_double(h, d.sill_m);
         hash_double(h, d.waterfall_delay_s);
-        hash_mix(h, (d.two_way ? 1ULL : 0ULL) | (d.feeds_waterfall ? 2ULL : 0ULL) | (d.is_dam ? 4ULL : 0ULL));
-        if (d.is_dam) {
+        hash_mix(h, (d.two_way ? 1ULL : 0ULL) | (d.feeds_waterfall ? 2ULL : 0ULL) |
+                (d.erodible_boundary ? 4ULL : 0ULL) | (d.retired ? 8ULL : 0ULL));
+        if (d.erodible_boundary) {
             hash_double(h, d.base_sill_m);
             hash_double(h, d.max_conductance);
             hash_double(h, d.collapse_wear_frac);
         }
     }
-    for (const auto &p : graph.pumps) {
+    for (const auto &p : graph.return_edges) {
         hash_mix(h, static_cast<uint64_t>(p.drive_door));
-        hash_mix(h, static_cast<uint64_t>(p.pump_src));
-        hash_mix(h, static_cast<uint64_t>(p.pump_dst));
-        hash_double(h, p.lift_ratio);
+        hash_mix(h, static_cast<uint64_t>(p.src_container));
+        hash_mix(h, static_cast<uint64_t>(p.dst_container));
+        hash_double(h, p.return_ratio);
     }
     return h;
 }
@@ -781,10 +909,10 @@ const char *event_kind_name(EventKind kind) {
     switch (kind) {
         case EventKind::ThresholdUp: return "THRESHOLD_UP";
         case EventKind::ThresholdDown: return "THRESHOLD_DOWN";
-        case EventKind::DamOvertopStart: return "DAM_OVERTOP_START";
-        case EventKind::DamOvertopStopped: return "DAM_OVERTOP_STOPPED";
-        case EventKind::DamCollapsed: return "DAM_COLLAPSED";
-        case EventKind::DamPressureBreach: return "DAM_PRESSURE_BREACH";
+        case EventKind::BoundaryOvertopStart: return "BOUNDARY_OVERTOP_START";
+        case EventKind::BoundaryOvertopStopped: return "BOUNDARY_OVERTOP_STOPPED";
+        case EventKind::BoundaryYieldCollapsed: return "BOUNDARY_YIELD_COLLAPSED";
+        case EventKind::BoundaryPressureYield: return "BOUNDARY_PRESSURE_YIELD";
         case EventKind::ActionApplied: return "ACTION_APPLIED";
     }
     return "UNKNOWN";

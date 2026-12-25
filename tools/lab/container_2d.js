@@ -49,8 +49,8 @@
       ],
       edges: [
         { doorIdx: 0, from: 0, to: 1 },
-        { doorIdx: 1, from: 1, to: 2 },
-        { doorIdx: 2, from: 2, to: 3 },
+        { doorIdx: 1, from: 1, to: 2, pillOffsetY: 44 },
+        { doorIdx: 2, from: 2, to: 3, pillOffsetY: 44 },
         { doorIdx: 3, from: 1, to: 4 },
         { doorIdx: 4, from: 4, to: 5 },
         { doorIdx: 5, from: 5, to: 6 },
@@ -390,7 +390,7 @@
         } else if (e.pumpIdx !== undefined) {
           this._drawPumpArc(ctx, na, nb, this.scene.pumps[e.pumpIdx], edgePills);
         } else {
-          this._drawDoorEdge(ctx, na, nb, this.scene.doors[e.doorIdx], e.alwaysLabel, e.curveOffsetY || 0, sy, edgePills);
+          this._drawDoorEdge(ctx, na, nb, this.scene.doors[e.doorIdx], e.alwaysLabel, e.curveOffsetY || 0, e.pillOffsetY || 0, sy, edgePills);
         }
       }
 
@@ -427,7 +427,7 @@
       return { x1: acx, y1: a.ry, x2: bcx, y2: b.ry + b.rh };
     }
 
-    _drawDoorEdge(ctx, na, nb, door, alwaysLabel, curveOffsetY, sy, edgePills) {
+    _drawDoorEdge(ctx, na, nb, door, alwaysLabel, curveOffsetY, pillOffsetY, sy, edgePills) {
       if (!door) return;
       const target = { type: "door", idx: door.idx };
       const sel = this._isSelected(target);
@@ -493,7 +493,7 @@
       }
 
       const mx = Math.abs(curveOffsetY) > 1e-3 ? 0.25 * pts.x1 + 0.5 * cpx + 0.25 * pts.x2 : (pts.x1 + pts.x2) * 0.5;
-      const my = Math.abs(curveOffsetY) > 1e-3 ? 0.25 * pts.y1 + 0.5 * cpy + 0.25 * pts.y2 : (pts.y1 + pts.y2) * 0.5;
+      const my = (Math.abs(curveOffsetY) > 1e-3 ? 0.25 * pts.y1 + 0.5 * cpy + 0.25 * pts.y2 : (pts.y1 + pts.y2) * 0.5) + (pillOffsetY || 0) * sy;
       edgePills.push({ mx, my, label, col, sel, target });
     }
 

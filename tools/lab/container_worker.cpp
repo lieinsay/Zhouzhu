@@ -454,67 +454,67 @@ PresetBundle build_basin_net_preset(bool rigid_mode) {
 
     const int32_t c_hill = add_c({"高地汇水盆",
             {{0, 60, 0, 0}, {80000, 62, 200000, 200000}, {400000, 68, 500000, 500000}, {2000000, 80, 500000, 500000}},
-            2.0e6, 0.35, 1.5e-7, -1, 0, false, {}});
+            2.0e6, 0.35, 1.5e-7, -1, 0, {}});
     const int32_t c_upper = add_c({"上湖",
             {{0, 44, 0, 0}, {150000, 48, 45000, 45000}, {300000, 50.5, 65000, 65000}, {1200000, 58, 120000, 120000}},
-            80000, 1.0, 2e-8, -1, 0, false, {}});
+            80000, 1.0, 2e-8, -1, 0, {}});
     const int32_t c_tcanal = add_c({"湖间连通槽",
             {{0, 47.5, 0, 0}, {4000, 49.5, 2000, 2000}, {30000, 58, 3500, 3500}},
-            2000, 1.0, 0.0, -1, 0, false, {}});
+            2000, 1.0, 0.0, -1, 0, {}});
     const int32_t c_twin = add_c({"姐妹湖",
             {{0, 45, 0, 0}, {100000, 48, 35000, 35000}, {220000, 50.5, 50000, 50000}, {900000, 58, 90000, 90000}},
-            250000, 1.0, 2e-8, -1, 1, false, {}});
+            250000, 1.0, 2e-8, -1, 1, {}});
     const int32_t c_r1a = add_c({"上游阶梯槽段一",
             {{0, 40, 0, 0}, {8000, 41, 8000, 8000}, {60000, 44.5, 16000, 16000}, {400000, 52, 25000, 25000}},
-            12000, 1.0, 5e-8, -1, 0, false, {}});
+            12000, 1.0, 5e-8, -1, 0, {}});
     const int32_t c_r1b = add_c({"上游阶梯槽段二",
             {{0, 34, 0, 0}, {8000, 35, 8000, 8000}, {60000, 38.5, 16000, 16000}, {400000, 46, 25000, 25000}},
-            12000, 1.0, 5e-8, -1, 0, false, {}});
+            12000, 1.0, 5e-8, -1, 0, {}});
     const int32_t c_r1c = add_c({"上游阶梯槽段三",
             {{0, 28, 0, 0}, {8000, 29, 8000, 8000}, {60000, 32.5, 16000, 16000}, {400000, 40, 25000, 25000}},
-            12000, 1.0, 5e-8, -1, 0, false, {}});
+            12000, 1.0, 5e-8, -1, 0, {}});
     const int32_t c_res = add_c({"主蓄水盆",
             {{0, 18, 0, 0}, {80000, 21.5, 30000, 30000}, {220000, 24.5, 55000, 55000},
              {340000, 26.5, 70000, 70000}, {1200000, 34, 120000, 120000}},
-            60000, 1.0, 1e-8, -1, 0, false, {}});
+            60000, 1.0, 1e-8, -1, 0, {}});
     const int32_t c_tsoil = add_c({"支流下渗土层",
             {{0, 12, 0, 0}, {50000, 15, 20000, 20000}, {300000, 20, 20000, 20000}},
-            0, 0.2, 4e-7, -1, 0, false, {}});
+            0, 0.2, 4e-7, -1, 0, {}});
     const int32_t c_tcan = add_c({"支流渗水通道",
             {{0, 21, 0, 0}, {1500, 22, 1500, 2500}, {15000, 25, 2500, 4000}},
-            1500, 1.0, rigid_mode ? 0.0 : 8e-5, c_tsoil, 0, false, {}});
+            1500, 1.0, rigid_mode ? 0.0 : 8e-5, c_tsoil, 0, {}});
     const int32_t c_tbasin = add_c({"支流高地盆地",
             {{0, 19, 0, 0}, {5000, 19.5, 10000, 10000}, {40000, 21, 25000, 25000}},
-            20000, 1.0, 2e-6, c_tsoil, 0, false, {}});
+            20000, 1.0, 2e-6, c_tsoil, 0, {}});
     const int32_t c_bypass = add_c({"侧向分流槽",
             {{0, 15, 0, 0}, {12000, 17, 6000, 6000}, {120000, 23, 12000, 12000}},
-            0, 1.0, 0.0, -1, 0, false,
+            0, 1.0, 0.0, -1, 0,
             {{"侧向分流槽过水激活", 0, 0.0, true, false}}});
     const int32_t c_lowr = add_c({"下游河道",
             {{0, 10, 0, 0}, {24000, 12, 12000, 12000}, {42000, 13, 18000, 18000},
              {180000, 16.5, 40000, 40000}, {1000000, 24, 80000, 80000}},
-            15000, 1.0, 2e-8, -1, 0, false, {}});
+            15000, 1.0, 2e-8, -1, 0, {}});
     const int32_t c_lsoil = add_c({"低洼下渗土层",
             {{0, 8, 0, 0}, {80000, 10, 30000, 30000}, {400000, 14, 30000, 30000}},
-            0, 0.2, 5e-7, -1, 0, false, {}});
+            0, 0.2, 5e-7, -1, 0, {}});
     const int32_t c_lowland = add_c({"低洼干盆地",
             {{0, 11.2, 0, 0}, {50, 11.205, 12000, 12000}, {15000, 12.2, 25000, 25000},
              {55000, 13.0, 50000, 50000}, {400000, 17.0, 100000, 100000}},
-            0, 1.0, 1.2e-5, c_lsoil, 0, false,
+            0, 1.0, 1.2e-5, c_lsoil, 0,
             {{"低洼干盆地越线", 1, 0.0, true, true}}});
     const int32_t c_bucket = add_c({"封闭移动容器",
             {{0, 100.0, 0.05, 0.0}, {0.02, 100.4, 0.05, 0.0}, {0.05, 101.0, 0.05, 0.0}},
-            0, 1.0, 0.0, -1, 0, true, {}});
+            0, 1.0, 0.0, -1, 0, {}});
     const int32_t c_gsoil = add_c({"坡地下渗土层",
             {{0, 15, 0, 0}, {100, 17, 10, 10}, {1000, 20, 10, 10}},
-            0, 0.2, 5e-6, -1, 0, false, {}});
+            0, 0.2, 5e-6, -1, 0, {}});
     const int32_t c_splash = add_c({"干坡浅凹台",
             {{0, 20.0, 10, 10}, {0.05, 20.005, 10, 10}, {5.0, 20.5, 10, 10}},
-            0, 1.0, 4e-5, c_gsoil, 0, false,
+            0, 1.0, 4e-5, c_gsoil, 0,
             {{"干坡浅凹台退干", 0, 0.0, false, true}}});
     const int32_t c_downhill = add_c({"下坡漫流面",
             {{0, 18.0, 15, 15}, {2.0, 18.1, 20, 20}, {50.0, 19.0, 40, 40}},
-            0, 1.0, 4e-5, c_gsoil, 0, false,
+            0, 1.0, 4e-5, c_gsoil, 0,
             {{"下坡漫流面漫水", 0, 0.0, true, true}}});
 
     add_d({"高地汇流口", c_hill, c_upper, 61.5, 6.5, false, false, 0.0});
@@ -531,7 +531,7 @@ PresetBundle build_basin_net_preset(bool rigid_mode) {
     main_boundary.b = c_lowr;
     main_boundary.sill_m = 26.0;
     main_boundary.conductance = 12.0;
-    main_boundary.is_dam = true;
+    main_boundary.erodible_boundary = true;
     main_boundary.base_sill_m = 19.0;
     main_boundary.max_conductance = 75.0;
     main_boundary.pressure_limit_head_m = rigid_mode ? 33.0 : 26.8;
@@ -601,15 +601,15 @@ PresetBundle build_pump_loop_preset() {
 
     p.graph.containers.push_back({"高位蓄水塔盆",
             {{0, 20.0, 0, 0}, {500.0, 25.0, 100.0, 0.0}, {1200.0, 32.0, 120.0, 0.0}},
-            800.0, 1.0, 0.0, -1, 0, false,
+            800.0, 1.0, 0.0, -1, 0,
             {{"高位塔盆低水位线 (50m³)", -1, 50.0, true, true}}});
     p.graph.containers.push_back({"低位承接水池",
             {{0, 0.0, 0, 0}, {1000.0, 5.0, 200.0, 0.0}, {2400.0, 12.0, 250.0, 0.0}},
-            1200.0, 1.0, 0.0, -1, 0, false, {}});
+            1200.0, 1.0, 0.0, -1, 0, {}});
 
     p.graph.doors.push_back({"落水驱动槽", 0, 1, 20.0, 0.20, false, false, 0.0});
     p.door_stub_defaults.push_back({});
-    p.graph.pumps.push_back({"水力机械回抽端口 (η=0.55)", 0, 1, 0, 0.55});
+    p.graph.return_edges.push_back({"水力机械回抽端口 (η=0.55)", 0, 1, 0, 0.55});
 
     p.init_volumes = {500.0, 200.0};
     p.roles.drive_door = 0;
@@ -644,25 +644,25 @@ PresetBundle build_stacked_islands_preset() {
 
     const int32_t c_up_hill = add_c({"上岛高地汇水盆",
             {{0, 560, 0, 0}, {80000, 562, 2e5, 2e5}, {4e5, 568, 5e5, 5e5}, {1.6e6, 578, 5e5, 5e5}},
-            2.2e6, 0.35, 1.5e-7, -1, 0, false, {}});
+            2.2e6, 0.35, 1.5e-7, -1, 0, {}});
     const int32_t c_up_res = add_c({"上岛主蓄水盆",
             {{0, 518, 0, 0}, {180000, 521.5, 45000, 45000}, {340000, 526.0, 70000, 70000}, {1.2e6, 534, 1.2e5, 1.2e5}},
-            80000, 1.0, 1e-8, -1, 0, false, {}});
+            80000, 1.0, 1e-8, -1, 0, {}});
     const int32_t c_up_riv = add_c({"上岛出流槽段",
             {{0, 510, 0, 0}, {20000, 512, 12000, 12000}, {160000, 516, 35000, 35000}, {600000, 522, 60000, 60000}},
-            15000, 1.0, 2e-8, -1, 0, false, {}});
+            15000, 1.0, 2e-8, -1, 0, {}});
     const int32_t c_dn_recv = add_c({"下岛瀑布承接湖",
             {{0, 20, 0, 0}, {100000, 22, 40000, 40000}, {400000, 28, 80000, 80000}, {1.2e6, 35, 1.2e5, 1.2e5}},
-            40000, 1.0, 2e-8, -1, 0, false, {}});
+            40000, 1.0, 2e-8, -1, 0, {}});
     const int32_t c_dn_riv = add_c({"下岛主河道",
             {{0, 10, 0, 0}, {30000, 12.5, 15000, 15000}, {50000, 13.5, 20000, 20000}, {250000, 17.5, 50000, 50000}, {900000, 24, 80000, 80000}},
-            15000, 1.0, 2e-8, -1, 0, false, {}});
+            15000, 1.0, 2e-8, -1, 0, {}});
     const int32_t c_dn_soil = add_c({"下岛下渗土层",
             {{0, 8, 0, 0}, {80000, 10, 30000, 30000}, {4e5, 14, 30000, 30000}},
-            0, 0.2, 5e-7, -1, 0, false, {}});
+            0, 0.2, 5e-7, -1, 0, {}});
     const int32_t c_dn_low = add_c({"下岛低洼干盆地",
             {{0, 11.5, 0, 0}, {50, 11.505, 12000, 12000}, {20000, 12.5, 25000, 25000}, {60000, 13.5, 50000, 50000}, {4e5, 17.5, 1e5, 1e5}},
-            0, 1.0, 1.2e-5, c_dn_soil, 0, false,
+            0, 1.0, 1.2e-5, c_dn_soil, 0,
             {{"下岛低洼干盆地越线", 1, 0.0, true, true}}});
 
     add_d({"上岛汇流口", c_up_hill, c_up_res, 561.5, 7.0, false, false, 0.0});
@@ -673,7 +673,7 @@ PresetBundle build_stacked_islands_preset() {
     hboundary.b = c_up_riv;
     hboundary.sill_m = 526.0;
     hboundary.conductance = 12.0;
-    hboundary.is_dam = true;
+    hboundary.erodible_boundary = true;
     hboundary.base_sill_m = 519.0;
     hboundary.max_conductance = 85.0;
     hboundary.pressure_limit_head_m = 526.8;
@@ -864,10 +864,10 @@ const char *pure_water_event_kind(EventKind k) {
     switch (k) {
         case EventKind::ThresholdUp: return "threshold_up";
         case EventKind::ThresholdDown: return "threshold_down";
-        case EventKind::DamOvertopStart: return "boundary_overtop_start";
-        case EventKind::DamOvertopStopped: return "boundary_overtop_stopped";
-        case EventKind::DamCollapsed: return "boundary_stub_collapsed";
-        case EventKind::DamPressureBreach: return "boundary_stub_pressure_breach";
+        case EventKind::BoundaryOvertopStart: return "boundary_overtop_start";
+        case EventKind::BoundaryOvertopStopped: return "boundary_overtop_stopped";
+        case EventKind::BoundaryYieldCollapsed: return "boundary_stub_collapsed";
+        case EventKind::BoundaryPressureYield: return "boundary_stub_pressure_breach";
         case EventKind::ActionApplied: return "action_applied";
     }
     return "unknown";
@@ -891,16 +891,16 @@ std::string describe_event_cn(const GraphDef &g, const SimEvent &ev) {
                     ? g.containers[static_cast<size_t>(ev.subject_id)].name : "容器";
             return cname + " 水位回落阈值以下";
         }
-        case EventKind::DamOvertopStart:
+        case EventKind::BoundaryOvertopStart:
             return ev.detail + " 超顶漫流（外部桩响应）";
-        case EventKind::DamOvertopStopped:
+        case EventKind::BoundaryOvertopStopped:
             return ev.detail + " 超顶停止";
-        case EventKind::DamCollapsed: {
+        case EventKind::BoundaryYieldCollapsed: {
             std::ostringstream os;
             os << std::fixed << std::setprecision(1) << ev.detail << " 门槛冲刷失稳跌至 " << ev.value << "m（外部桩）";
             return os.str();
         }
-        case EventKind::DamPressureBreach:
+        case EventKind::BoundaryPressureYield:
             return ev.detail + " 超压突发失稳（外部桩）";
         case EventKind::ActionApplied:
             return ev.detail.empty() ? "执行外部干预动作" : ev.detail;
@@ -954,7 +954,7 @@ void write_container_def_json(std::ostream &out, const ContainerDef &c) {
     out << ",\"seep_rate_ms\":"; write_json_num(out, c.seep_rate_ms);
     out << ",\"seep_target\":" << c.seep_target;
     out << ",\"rain_zone\":" << c.rain_zone;
-    out << ",\"is_movable\":" << (c.is_movable ? "true" : "false");
+    out << ",\"is_movable\":" << (false ? "true" : "false");
     out << ",\"retired\":" << (c.retired ? "true" : "false");
     out << ",\"thresholds\":[";
     for (size_t i = 0; i < c.threshold_events.size(); ++i) {
@@ -981,7 +981,7 @@ ContainerDef read_container_def_json(const JsonVal &obj) {
     c.seep_rate_ms = obj.get_num("seep_rate_ms");
     c.seep_target = obj.get_int("seep_target", -1);
     c.rain_zone = obj.get_int("rain_zone", 0);
-    if (const auto *b = obj.find("is_movable")) c.is_movable = (b->type == JsonVal::Bool && b->b);
+    if (const auto *b = obj.find("is_movable")) (void)b;
     if (const auto *b = obj.find("retired")) c.retired = (b->type == JsonVal::Bool && b->b);
     if (const auto *jt = obj.find("thresholds")) {
         require(jt->type == JsonVal::Array, "存档容器阈值数组损坏");
@@ -1007,12 +1007,13 @@ void write_door_def_json(std::ostream &out, const DoorDef &d) {
     out << ",\"two_way\":" << (d.two_way ? "true" : "false");
     out << ",\"feeds_waterfall\":" << (d.feeds_waterfall ? "true" : "false");
     out << ",\"waterfall_delay_s\":"; write_json_num(out, d.waterfall_delay_s);
-    out << ",\"is_dam\":" << (d.is_dam ? "true" : "false");
+    out << ",\"is_dam\":" << (d.erodible_boundary ? "true" : "false");
     out << ",\"base_sill_m\":"; write_json_num(out, d.base_sill_m);
     out << ",\"max_conductance\":"; write_json_num(out, d.max_conductance);
     out << ",\"pressure_limit_head_m\":"; write_json_num(out, d.pressure_limit_head_m);
     out << ",\"erode_rate\":"; write_json_num(out, d.erode_rate);
-    out << ",\"collapse_wear_frac\":"; write_json_num(out, d.collapse_wear_frac) << '}';
+    out << ",\"collapse_wear_frac\":"; write_json_num(out, d.collapse_wear_frac);
+    out << ",\"retired\":" << (d.retired ? "true" : "false") << '}';
 }
 
 DoorDef read_door_def_json(const JsonVal &obj) {
@@ -1026,12 +1027,13 @@ DoorDef read_door_def_json(const JsonVal &obj) {
     if (const auto *b = obj.find("two_way")) d.two_way = (b->type == JsonVal::Bool && b->b);
     if (const auto *b = obj.find("feeds_waterfall")) d.feeds_waterfall = (b->type == JsonVal::Bool && b->b);
     d.waterfall_delay_s = obj.get_num("waterfall_delay_s");
-    if (const auto *b = obj.find("is_dam")) d.is_dam = (b->type == JsonVal::Bool && b->b);
+    if (const auto *b = obj.find("is_dam")) d.erodible_boundary = (b->type == JsonVal::Bool && b->b);
     d.base_sill_m = obj.get_num("base_sill_m");
     d.max_conductance = obj.get_num("max_conductance");
     d.pressure_limit_head_m = obj.get_num("pressure_limit_head_m", std::numeric_limits<double>::infinity());
     d.erode_rate = obj.get_num("erode_rate");
     d.collapse_wear_frac = obj.get_num("collapse_wear_frac", 0.30);
+    if (const auto *b = obj.find("retired")) d.retired = (b->type == JsonVal::Bool && b->b);
     return d;
 }
 
@@ -1444,7 +1446,7 @@ public:
         require(door_idx >= 0 && static_cast<size_t>(door_idx) < g.doors.size(), "接触边界编号越界");
         require(mode == "rigid" || mode == "erodible", "边界响应桩模式仅支持 rigid 或 erodible");
         const auto &dd = g.doors[static_cast<size_t>(door_idx)];
-        require(dd.is_dam, "该边界未配置外部冲刷测试桩基底参数");
+        require(dd.erodible_boundary, "该边界未配置外部冲刷测试桩基底参数");
         const DoorStubDefaults stub = (static_cast<size_t>(door_idx) < preset.door_stub_defaults.size())
                 ? preset.door_stub_defaults[static_cast<size_t>(door_idx)] : DoorStubDefaults{};
         const double erode = (mode == "rigid") ? 0.0 : stub.erodible_rate;
@@ -2056,7 +2058,7 @@ public:
                 static_cast<int32_t>(i),
                 end_g.containers[i].name,
                 vu, vf, ad, rd,
-                end_g.containers[i].is_movable,
+                (static_cast<int32_t>(i) == preset.roles.bucket_container),
                 false
             });
         }
@@ -2147,7 +2149,7 @@ public:
         int breached_cnt = 0;
         const auto &g = world->graph();
         for (size_t e = 0; e < st.doors.size() && e < g.doors.size(); ++e) {
-            if (g.doors[e].is_dam && st.doors[e].breached) ++breached_cnt;
+            if (g.doors[e].erodible_boundary && st.doors[e].breached) ++breached_cnt;
         }
         int alarm_cnt = 0;
         for (uint8_t a : st.threshold_active) if (a) ++alarm_cnt;
@@ -2445,7 +2447,7 @@ public:
             out << ",\"seep_rate_ms\":"; write_json_num(out, cd.seep_rate_ms);
             out << ",\"seep_target\":" << cd.seep_target;
             out << ",\"sink_desc\":"; write_json_str(out, sink_desc);
-            out << ",\"is_movable\":" << (cd.is_movable ? "true" : "false");
+            out << ",\"is_movable\":" << ((static_cast<int32_t>(i) == preset.roles.bucket_container) ? "true" : "false");
             out << ",\"retired\":" << (cd.retired ? "true" : "false");
             out << ",\"dormant\":" << (dormant ? "true" : "false");
             out << ",\"has_threshold\":" << (has_th ? "true" : "false");
@@ -2480,8 +2482,8 @@ public:
             if (dd.two_way && dd.b >= 0) {
                 min_sill = std::max(min_sill, g.containers[static_cast<size_t>(dd.b)].knots[0].head_m);
             }
-            if (dd.is_dam) min_sill = std::max(min_sill, dd.base_sill_m);
-            const std::string stub_mode = !dd.is_dam ? "none" : (ds.erode_rate > 0.0 ? "erodible" : "rigid");
+            if (dd.erodible_boundary) min_sill = std::max(min_sill, dd.base_sill_m);
+            const std::string stub_mode = !dd.erodible_boundary ? "none" : (ds.erode_rate > 0.0 ? "erodible" : "rigid");
 
             out << "{\"idx\":" << e << ",\"name\":"; write_json_str(out, dd.name);
             out << ",\"a\":" << dd.a << ",\"b\":" << dd.b;
@@ -2501,7 +2503,7 @@ public:
             out << ",\"max_conductance\":"; write_json_num(out, dd.max_conductance);
             out << ",\"flow_m3s\":"; write_json_num(out, flow);
             out << ",\"waterfall_inflight_m3\":"; write_json_num(out, live.waterfall_inflight_m3[e]);
-            out << ",\"has_stub\":" << (dd.is_dam ? "true" : "false");
+            out << ",\"has_stub\":" << (dd.erodible_boundary ? "true" : "false");
             out << ",\"stub_mode\":"; write_json_str(out, stub_mode);
             out << ",\"erode_rate\":"; write_json_num(out, ds.erode_rate);
             out << ",\"pressure_limit_head_m\":"; write_json_num(out, ds.pressure_limit_head_m);
@@ -2512,16 +2514,16 @@ public:
 
         // 水泵回抽端口列表
         out << ",\"pumps\":[";
-        for (size_t i = 0; i < g.pumps.size(); ++i) {
+        for (size_t i = 0; i < g.return_edges.size(); ++i) {
             if (i > 0) out << ',';
-            const auto &pl = g.pumps[i];
+            const auto &pl = g.return_edges[i];
             const double q_drive = std::max(0.0, world->door_flow_rate_m3s(live, pl.drive_door));
-            const double q_pump = q_drive * pl.lift_ratio;
+            const double q_pump = q_drive * pl.return_ratio;
             out << "{\"idx\":" << i << ",\"name\":"; write_json_str(out, pl.name);
             out << ",\"drive_door\":" << pl.drive_door
-                << ",\"pump_src\":" << pl.pump_src
-                << ",\"pump_dst\":" << pl.pump_dst
-                << ",\"lift_ratio\":"; write_json_num(out, pl.lift_ratio);
+                << ",\"pump_src\":" << pl.src_container
+                << ",\"pump_dst\":" << pl.dst_container
+                << ",\"lift_ratio\":"; write_json_num(out, pl.return_ratio);
             out << ",\"drive_flow_m3s\":"; write_json_num(out, q_drive);
             out << ",\"pump_flow_m3s\":"; write_json_num(out, q_pump) << '}';
         }

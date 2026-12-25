@@ -49,10 +49,32 @@ struct SolverStats {
     size_t component_count = 0;
 };
 
+// 单个物理连通分量当前的只读折展状态摘要（绝不修改物理态）
+enum class ComponentFoldMode : uint8_t {
+    Dormant = 0,   // 全干无入流无在途，零算力休眠
+    Folded = 1,    // 平稳区间，二进指数跃迁快进
+    Transient = 2, // 存在激活的可变门槛下切，按细步长推进
+};
+
+struct ComponentFoldSummary {
+    int32_t comp_id = 0;
+    ComponentFoldMode mode = ComponentFoldMode::Dormant;
+    uint32_t active_containers = 0;
+    uint32_t total_containers = 0;
+    double stored_volume_m3 = 0.0;
+    double inflight_volume_m3 = 0.0;
+    bool has_eroding_boundary = false;
+};
+
 // 纯容器液态水多流域求解器（零 Godot 依赖、零旧 2D SWE 耦合）
 // 职责：自动按物理连通性切分独立流域，严格维护 Metzler 包络界、守恒总账与三轨等价性。
 class ContainerWorld {
 public:
+    // 无预设天气/无预设动作的轻量化构造（推荐用于外部事件驱动与全星按需懒加载）
+    static std::unique_ptr<ContainerWorld> try_create(
+            GraphDef graph,
+            std::string &r_error);
+
     // 工厂构造：边界校验图、天气与外部动作，失败返回 nullptr 且填充中文错误
     static std::unique_ptr<ContainerWorld> try_create(
             GraphDef graph,
@@ -67,6 +89,11 @@ public:
     // 构造初始零事件规范状态（初始体积长度须等于容器数）
     bool make_initial_state(const std::vector<double> &initial_volumes_m3,
             WorldState &r_out, std::string &r_error) const;
+
+    // 外部只读天气切片推进（推荐：水核心无需囤积 10 年天气表，空切片表示零降雨零蒸发）
+    bool advance_to(WorldState &state, double t_target_s,
+            WeatherSpan external_weather,
+            const AdvanceOptions &options, std::string &r_error);
 
     // 将给定状态从 state.t_s 推进至 t_target_s；严格无全局隐藏状态，支持随时存读续算
     bool advance_to(WorldState &state, double t_target_s,
@@ -95,6 +122,17 @@ public:
     double total_potential_energy_j(const WorldState &state) const;
     const SolverStats &last_stats() const { return stats_; }
     void reset_stats() { stats_ = SolverStats{}; stats_.component_count = component_count(); }
+
+    // 严格只读的各连通分量折展摘要（供外置 fold_adapter.h 接入 sim::IFoldProvider）
+    std::vector<ComponentFoldSummary> inspect_fold_summary(const WorldState &state,
+            WeatherSpan external_weather = {}) const;
+
+    // 查询可复用的已归档空槽（无引用且无在途水），无则返回 -1
+    int32_t find_reusable_container_slot(const WorldState &state) const;
+    int32_t find_reusable_door_slot(const WorldState &state) const;
+
+    // 纯外部事件驱动干预：在 state.t_s 处事务式立即生效，不依赖也不改写 actions_ / next_action_idx
+    bool apply_event_now(WorldState &state, const ActionDef &action, std::string &r_error);
 
     // 运行期事务式外部干预（与双轨重演共用同一套天气与动作机制，失败不污染原状态）
     bool apply_action_now(WorldState &state, const ActionDef &action, std::string &r_error);

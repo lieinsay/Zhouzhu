@@ -85,11 +85,11 @@ struct ComponentDef {
     int32_t comp_id = 0;
     std::vector<int32_t> global_containers;
     std::vector<int32_t> global_doors;
-    std::vector<int32_t> global_pumps;
+    std::vector<int32_t> global_return_edges;
 
     std::vector<ContainerDef> containers;
-    std::vector<DoorDef> doors;       // a, b, seep_target 已映射至局部下标
-    std::vector<PumpLoopDef> pumps;   // drive_door, pump_src, pump_dst 已映射至局部下标
+    std::vector<DoorDef> doors;                // a, b, seep_target 已映射至局部下标
+    std::vector<DissipativeReturnEdge> return_edges; // drive_door, src_container, dst_container 已映射至局部下标
     std::vector<int32_t> wf_door_slot; // 局部瀑布门 -> 0..num_wf-1（非瀑布延迟门为 -1）
     int32_t num_wf_doors = 0;
 
@@ -230,7 +230,7 @@ struct ComponentCache {
 class ComponentRunner {
 public:
     const ComponentDef &def;
-    const std::vector<WeatherSegment> &weather;
+    WeatherSpan weather;
     ComponentState &st;
     ComponentCache &cache;
     SolverStats &stats;
@@ -241,7 +241,7 @@ public:
     std::vector<uint64_t> diag_true_rej;
     std::vector<uint64_t> diag_env_rej;
 
-    ComponentRunner(const ComponentDef &d, const std::vector<WeatherSegment> &w,
+    ComponentRunner(const ComponentDef &d, WeatherSpan w,
             ComponentState &s, ComponentCache &c, SolverStats &st_out, const AdvanceOptions &o)
         : def(d), weather(w), st(s), cache(c), stats(st_out), opts(o) {
         if (opts.collect_diag) {
@@ -284,7 +284,10 @@ public:
 
     // 查找 t 时刻天气与下一个硬边界时刻（折叠模式下无损合并本分量输入完全相同的连续天气段）
     std::pair<const WeatherSegment *, double> query_weather(double t_s, double limit_s) {
-        const size_t n = weather.size();
+        if (weather.empty()) {
+            return {nullptr, limit_s};
+        }
+        const size_t n = weather.count;
         while (weather_cursor + 1 < n && weather[weather_cursor].t1_s <= t_s + 1e-9) {
             ++weather_cursor;
         }
@@ -317,7 +320,7 @@ public:
     bool any_dam_eroding() const {
         for (size_t e = 0; e < def.doors.size(); ++e) {
             const auto &dd = def.doors[e];
-            if (!dd.is_dam) continue;
+            if (dd.retired || !dd.erodible_boundary) continue;
             const auto &ds = st.doors[e];
             if (ds.breached || ds.erode_rate <= 0.0) continue;
             if (local_head(dd.a) > ds.sill_m + 1e-9 && ds.sill_m > dd.base_sill_m + 1e-9) {
@@ -331,17 +334,17 @@ public:
         for (size_t e = 0; e < def.doors.size(); ++e) {
             const auto &dd = def.doors[e];
             auto &ds = st.doors[e];
-            if (!dd.is_dam || ds.breached) continue;
+            if (dd.retired || !dd.erodible_boundary || ds.breached) continue;
             const double ha = local_head(dd.a);
             if (ha >= ds.pressure_limit_head_m - 1e-7) {
                 ds.sill_m = dd.base_sill_m;
                 ds.conductance = dd.max_conductance;
                 ds.breached = true;
                 ds.eroding = false;
-                push_event(EventKind::DamPressureBreach, def.global_doors[e], -1, ha, dd.name);
+                push_event(EventKind::BoundaryPressureYield, def.global_doors[e], -1, ha, dd.name);
             } else if (ds.erode_rate > 0.0 && ha > ds.sill_m + 1e-7 && !ds.eroding) {
                 ds.eroding = true;
-                push_event(EventKind::DamOvertopStart, def.global_doors[e], -1, ha, dd.name);
+                push_event(EventKind::BoundaryOvertopStart, def.global_doors[e], -1, ha, dd.name);
             }
         }
     }
@@ -378,7 +381,7 @@ public:
     void build_regime(const WeatherSegment *w, bool allow_dormant, const double *dv_hint, LinearRegime &reg) {
         const int N = static_cast<int>(def.containers.size());
         const int E = static_cast<int>(def.doors.size());
-        const int P = static_cast<int>(def.pumps.size());
+        const int P = static_cast<int>(def.return_edges.size());
         const double evap_rate = w ? w->evap_rate_ms : 0.0;
 
         ws.ensure(0, static_cast<size_t>(N));
@@ -484,18 +487,18 @@ public:
                     }
                 }
                 for (int p = 0; p < P; ++p) {
-                    const auto &pl = def.pumps[static_cast<size_t>(p)];
-                    if (pl.pump_dst != i) continue;
+                    const auto &pl = def.return_edges[static_cast<size_t>(p)];
+                    if (pl.dst_container != i) continue;
                     const int e = pl.drive_door;
                     if (dmode[static_cast<size_t>(e)] != 1) continue;
                     const auto &dd = def.doors[static_cast<size_t>(e)];
                     if (!clamped_zero[static_cast<size_t>(dd.a)]) {
-                        const double q = st.doors[static_cast<size_t>(e)].conductance * pl.lift_ratio *
+                        const double q = st.doors[static_cast<size_t>(e)].conductance * pl.return_ratio *
                                 (H[static_cast<size_t>(dd.a)] - st.doors[static_cast<size_t>(e)].sill_m);
                         if (q > 0.0) {
                             gross_inflow += q;
                             if (dv_hint) {
-                                d_inflow_dt_hint += st.doors[static_cast<size_t>(e)].conductance * pl.lift_ratio *
+                                d_inflow_dt_hint += st.doors[static_cast<size_t>(e)].conductance * pl.return_ratio *
                                         props[static_cast<size_t>(dd.a)].dh_dv * dv_hint[dd.a];
                             }
                         }
@@ -709,7 +712,7 @@ public:
                 if (mode == 1 || mode == 3) reg.v_lo[static_cast<size_t>(pa)] = std::max(reg.v_lo[static_cast<size_t>(pa)], vsill_a);
                 else reg.v_hi[static_cast<size_t>(pa)] = std::min(reg.v_hi[static_cast<size_t>(pa)], vsill_a);
 
-                if (dd.is_dam && !ds.breached) {
+                if (dd.erodible_boundary && !ds.breached) {
                     const double vpress = head_to_volume(def.containers[static_cast<size_t>(dd.a)], ds.pressure_limit_head_m);
                     if (va < vpress) reg.v_hi[static_cast<size_t>(pa)] = std::min(reg.v_hi[static_cast<size_t>(pa)], vpress);
                     if (ds.erode_rate > 0.0 && va < vsill_a) {
@@ -779,30 +782,30 @@ public:
             }
         }
 
-        // 填入耦合水泵回抽项（若 pump_src == drive_door.b 且 lift_ratio < 1，整体仍保持 Metzler！）
+        // 填入通用线性耗散回流耦合边项（若 src_container == drive_door.b 且 return_ratio < 1，整体仍保持 Metzler）
         uint64_t pump_mask = 0;
         for (int p = 0; p < P; ++p) {
-            const auto &pl = def.pumps[static_cast<size_t>(p)];
+            const auto &pl = def.return_edges[static_cast<size_t>(p)];
             const int e = pl.drive_door;
             if (dmode[static_cast<size_t>(e)] != 1) continue;
             const auto &dd = def.doors[static_cast<size_t>(e)];
             const auto &ds = st.doors[static_cast<size_t>(e)];
             const int pa = reg.id_to_pos[static_cast<size_t>(dd.a)];
-            const int psrc = reg.id_to_pos[static_cast<size_t>(pl.pump_src)];
-            const int pdst = reg.id_to_pos[static_cast<size_t>(pl.pump_dst)];
-            const bool dst_extract = clamped_extract[static_cast<size_t>(pl.pump_dst)] != 0;
+            const int psrc = reg.id_to_pos[static_cast<size_t>(pl.src_container)];
+            const int pdst = reg.id_to_pos[static_cast<size_t>(pl.dst_container)];
+            const bool dst_extract = clamped_extract[static_cast<size_t>(pl.dst_container)] != 0;
             if (pa < 0 || psrc < 0 || (!dst_extract && pdst < 0) || clamped_zero[static_cast<size_t>(dd.a)]) continue;
-            const bool src_fed_by_drive = (pl.pump_src == dd.b);
-            if (!src_fed_by_drive && clamped_zero[static_cast<size_t>(pl.pump_src)]) continue;
+            const bool src_fed_by_drive = (pl.src_container == dd.b);
+            if (!src_fed_by_drive && clamped_zero[static_cast<size_t>(pl.src_container)]) continue;
             pump_mask ^= (1ULL << (p % 63)) + static_cast<uint64_t>(p) * 1315423911ULL;
             const auto &pa_p = props[static_cast<size_t>(dd.a)];
-            const double kp = ds.conductance * pl.lift_ratio;
+            const double kp = ds.conductance * pl.return_ratio;
             const double c_const = kp * (pa_p.h0 - ds.sill_m);
             const double c_va = kp * pa_p.dh_dv;
             if (dst_extract) {
                 add_A(reg.acc_point_out, pa, c_va);
                 reg.b[static_cast<size_t>(reg.acc_point_out)] += c_const;
-                add_extract_coeff(pl.pump_dst, pa, c_va);
+                add_extract_coeff(pl.dst_container, pa, c_va);
             } else {
                 add_A(pdst, pa, c_va);
                 reg.b[static_cast<size_t>(pdst)] += c_const;
@@ -1042,7 +1045,7 @@ public:
         for (size_t e = 0; e < def.doors.size(); ++e) {
             const auto &dd = def.doors[e];
             auto &ds = st.doors[e];
-            if (!dd.is_dam || ds.breached || ds.erode_rate <= 0.0) continue;
+            if (dd.retired || !dd.erodible_boundary || ds.breached || ds.erode_rate <= 0.0) continue;
             const double ha = local_head(dd.a);
             if (ha > ds.sill_m) {
                 const double over = ha - ds.sill_m;
@@ -1056,11 +1059,11 @@ public:
                     ds.conductance = dd.max_conductance;
                     ds.breached = true;
                     ds.eroding = false;
-                    push_event(EventKind::DamCollapsed, def.global_doors[e], -1, ds.sill_m, dd.name);
+                    push_event(EventKind::BoundaryYieldCollapsed, def.global_doors[e], -1, ds.sill_m, dd.name);
                 }
             } else if (ds.eroding) {
                 ds.eroding = false;
-                push_event(EventKind::DamOvertopStopped, def.global_doors[e], -1, ds.sill_m, dd.name);
+                push_event(EventKind::BoundaryOvertopStopped, def.global_doors[e], -1, ds.sill_m, dd.name);
             }
         }
         check_instant_dam_triggers();
@@ -1189,12 +1192,12 @@ public:
             for (size_t e = 0; e < def.doors.size(); ++e) {
                 const auto &dd = def.doors[e];
                 auto &ds = st.doors[e];
-                if (!dd.is_dam || ds.breached || ds.erode_rate <= 0.0) continue;
+                if (dd.retired || !dd.erodible_boundary || ds.breached || ds.erode_rate <= 0.0) continue;
                 const int pa = reg.id_to_pos[static_cast<size_t>(dd.a)];
                 if (pa >= 0 && local_head(dd.a) >= ds.sill_m - 1e-6 && ws.d0[static_cast<size_t>(pa)] > 1e-9) {
                     if (!ds.eroding) {
                         ds.eroding = true;
-                        push_event(EventKind::DamOvertopStart, def.global_doors[e], -1, local_head(dd.a), dd.name);
+                        push_event(EventKind::BoundaryOvertopStart, def.global_doors[e], -1, local_head(dd.a), dd.name);
                     }
                     const double dt = std::min(opts.breach_dt_s, hard_limit - st.t_s);
                     if (dt > 1e-9) step_dam_breach(dt, w);
@@ -1644,7 +1647,7 @@ uint64_t comp_signature_hash(const ComponentDef &cd) {
     };
     mix(cd.global_containers.size());
     mix(cd.global_doors.size());
-    mix(cd.global_pumps.size());
+    mix(cd.global_return_edges.size());
     for (int32_t gc : cd.global_containers) mix(static_cast<uint64_t>(gc));
     for (const auto &c : cd.containers) {
         mix(c.knots.size());
@@ -1666,16 +1669,17 @@ uint64_t comp_signature_hash(const ComponentDef &cd) {
         mix(static_cast<uint64_t>(d.a));
         mix(static_cast<uint64_t>(d.b + 1));
         mix_d(d.sill_m); mix_d(d.waterfall_delay_s);
-        mix((d.two_way ? 1ULL : 0ULL) | (d.feeds_waterfall ? 2ULL : 0ULL) | (d.is_dam ? 4ULL : 0ULL));
-        if (d.is_dam) {
+        mix((d.two_way ? 1ULL : 0ULL) | (d.feeds_waterfall ? 2ULL : 0ULL) |
+                (d.erodible_boundary ? 4ULL : 0ULL) | (d.retired ? 8ULL : 0ULL));
+        if (d.erodible_boundary) {
             mix_d(d.base_sill_m); mix_d(d.max_conductance); mix_d(d.collapse_wear_frac);
         }
     }
-    for (const auto &p : cd.pumps) {
+    for (const auto &p : cd.return_edges) {
         mix(static_cast<uint64_t>(p.drive_door));
-        mix(static_cast<uint64_t>(p.pump_src));
-        mix(static_cast<uint64_t>(p.pump_dst));
-        mix_d(p.lift_ratio);
+        mix(static_cast<uint64_t>(p.src_container));
+        mix(static_cast<uint64_t>(p.dst_container));
+        mix_d(p.return_ratio);
     }
     return h;
 }
@@ -1735,7 +1739,7 @@ bool apply_topology_mutation_checked(GraphDef &g, WorldState &state, const Actio
                 if (dd.sill_m < new_bed) dd.sill_m = new_bed;
                 if (ds.sill_m < new_bed) ds.sill_m = new_bed;
                 if (ds.init_sill_m < new_bed) ds.init_sill_m = new_bed;
-                if (dd.is_dam && dd.base_sill_m < new_bed) dd.base_sill_m = new_bed;
+                if (dd.erodible_boundary && dd.base_sill_m < new_bed) dd.base_sill_m = new_bed;
             }
         }
         if (!validate_graph(cand_g, r_error)) return false;
@@ -1822,24 +1826,111 @@ bool apply_topology_mutation_checked(GraphDef &g, WorldState &state, const Actio
         for (const auto &adj : m.rain_area_adjustments) {
             cand_g.containers[static_cast<size_t>(adj.first)].rain_area_m2 = adj.second;
         }
+        auto is_c_reusable = [&](int32_t ci) {
+            if (!cand_g.containers[static_cast<size_t>(ci)].retired) return false;
+            for (const auto &oc : cand_g.containers) {
+                if (!oc.retired && oc.seep_target == ci) return false;
+            }
+            for (const auto &re : cand_g.return_edges) {
+                if (re.src_container == ci || re.dst_container == ci) return false;
+            }
+            for (const auto &lk : cand_g.causal_links) {
+                if (lk.container_a == ci || lk.container_b == ci) return false;
+            }
+            for (size_t e = 0; e < cand_g.doors.size(); ++e) {
+                const auto &od = cand_g.doors[e];
+                if (!od.retired && (od.a == ci || od.b == ci)) return false;
+                if (od.b == ci && cand_st.waterfall_inflight_m3[e] > 1e-12) return false;
+            }
+            return true;
+        };
+        auto is_d_reusable = [&](int32_t di) {
+            if (!cand_g.doors[static_cast<size_t>(di)].retired) return false;
+            if (cand_st.waterfall_inflight_m3[static_cast<size_t>(di)] > 1e-12) return false;
+            for (const auto &re : cand_g.return_edges) {
+                if (re.drive_door == di) return false;
+            }
+            return true;
+        };
+
+        const int32_t orig_nc = static_cast<int32_t>(cand_g.containers.size());
+        const int32_t orig_nd = static_cast<int32_t>(cand_g.doors.size());
+        bool reused_any_container = false;
+        int32_t c_cursor = 0;
         for (const auto &c : m.add_containers) {
-            cand_g.containers.push_back(c);
-            cand_st.volumes_m3.push_back(0.0);
-            cand_st.evap_factors.push_back(c.evap_factor);
-            cand_st.point_sources_m3s.push_back(0.0);
-            for (size_t k = 0; k < c.threshold_events.size(); ++k) {
-                cand_st.threshold_active.push_back(0);
+            int32_t slot = -1;
+            if (m.reuse_retired_slots) {
+                while (c_cursor < orig_nc) {
+                    if (is_c_reusable(c_cursor)) {
+                        slot = c_cursor++;
+                        break;
+                    }
+                    ++c_cursor;
+                }
+            }
+            if (slot >= 0) {
+                cand_g.containers[static_cast<size_t>(slot)] = c;
+                cand_st.volumes_m3[static_cast<size_t>(slot)] = 0.0;
+                cand_st.evap_factors[static_cast<size_t>(slot)] = c.evap_factor;
+                cand_st.point_sources_m3s[static_cast<size_t>(slot)] = 0.0;
+                reused_any_container = true;
+            } else {
+                cand_g.containers.push_back(c);
+                cand_st.volumes_m3.push_back(0.0);
+                cand_st.evap_factors.push_back(c.evap_factor);
+                cand_st.point_sources_m3s.push_back(0.0);
+                for (size_t k = 0; k < c.threshold_events.size(); ++k) {
+                    cand_st.threshold_active.push_back(0);
+                }
             }
         }
+        int32_t d_cursor = 0;
         for (const auto &d : m.add_doors) {
-            cand_g.doors.push_back(d);
-            cand_st.doors.push_back({d.sill_m, d.sill_m, d.conductance, d.conductance,
-                    d.erode_rate, d.pressure_limit_head_m, false, false});
-            cand_st.waterfall_queues.emplace_back();
-            cand_st.waterfall_inflight_m3.push_back(0.0);
+            int32_t dslot = -1;
+            if (m.reuse_retired_slots) {
+                while (d_cursor < orig_nd) {
+                    if (is_d_reusable(d_cursor)) {
+                        dslot = d_cursor++;
+                        break;
+                    }
+                    ++d_cursor;
+                }
+            }
+            if (dslot >= 0) {
+                cand_g.doors[static_cast<size_t>(dslot)] = d;
+                cand_st.doors[static_cast<size_t>(dslot)] = {d.sill_m, d.sill_m, d.conductance, d.conductance,
+                        d.erode_rate, d.pressure_limit_head_m, false, false};
+                cand_st.waterfall_queues[static_cast<size_t>(dslot)].clear();
+                cand_st.waterfall_inflight_m3[static_cast<size_t>(dslot)] = 0.0;
+            } else {
+                cand_g.doors.push_back(d);
+                cand_st.doors.push_back({d.sill_m, d.sill_m, d.conductance, d.conductance,
+                        d.erode_rate, d.pressure_limit_head_m, false, false});
+                cand_st.waterfall_queues.emplace_back();
+                cand_st.waterfall_inflight_m3.push_back(0.0);
+            }
         }
         if (!validate_graph(cand_g, r_error)) return false;
-        r_threshold_offsets = compute_threshold_offsets(cand_g);
+        auto new_offsets = compute_threshold_offsets(cand_g);
+        if (reused_any_container) {
+            const size_t new_total_th = new_offsets.empty() ? 0
+                    : static_cast<size_t>(new_offsets.back()) + cand_g.containers.back().threshold_events.size();
+            std::vector<uint8_t> new_th(new_total_th, 0);
+            for (int32_t i = 0; i < orig_nc; ++i) {
+                const auto &old_c = g.containers[static_cast<size_t>(i)];
+                const auto &new_c = cand_g.containers[static_cast<size_t>(i)];
+                if (old_c.retired && !new_c.retired) {
+                    continue; // 复用槽位从 0 水开始，新阈值初始均为未激活
+                }
+                const int32_t old_base = r_threshold_offsets[static_cast<size_t>(i)];
+                const int32_t new_base = new_offsets[static_cast<size_t>(i)];
+                for (size_t k = 0; k < new_c.threshold_events.size(); ++k) {
+                    new_th[static_cast<size_t>(new_base + k)] = cand_st.threshold_active[static_cast<size_t>(old_base + k)];
+                }
+            }
+            cand_st.threshold_active = std::move(new_th);
+        }
+        r_threshold_offsets = std::move(new_offsets);
     } else if (act.kind == ActionKind::RetireContainer) {
         const int32_t idx = act.idx1;
         const int32_t dst = act.idx2;
@@ -1881,9 +1972,10 @@ bool apply_topology_mutation_checked(GraphDef &g, WorldState &state, const Actio
         for (size_t e = 0; e < cand_g.doors.size(); ++e) {
             auto &dd = cand_g.doors[e];
             if (dd.a == idx || dd.b == idx) {
+                dd.retired = true;
                 dd.conductance = 0.0;
                 dd.erode_rate = 0.0;
-                dd.is_dam = false;
+                dd.erodible_boundary = false;
                 cand_st.doors[e].conductance = 0.0;
                 cand_st.doors[e].init_conductance = 0.0;
                 cand_st.doors[e].erode_rate = 0.0;
@@ -1933,9 +2025,10 @@ bool apply_topology_mutation_checked(GraphDef &g, WorldState &state, const Actio
             auto &ds = cand_st.doors[e];
             const bool internal = (dd.a == keep && dd.b == from) || (dd.a == from && dd.b == keep);
             if (internal) {
+                dd.retired = true;
                 dd.conductance = 0.0;
                 dd.erode_rate = 0.0;
-                dd.is_dam = false;
+                dd.erodible_boundary = false;
                 ds.conductance = 0.0;
                 ds.init_conductance = 0.0;
                 ds.erode_rate = 0.0;
@@ -1943,11 +2036,11 @@ bool apply_topology_mutation_checked(GraphDef &g, WorldState &state, const Actio
             } else {
                 if (dd.a == from) dd.a = keep;
                 else if (dd.b == from) dd.b = keep;
-                if (dd.a == keep || (dd.two_way && dd.b == keep)) {
+                if (!dd.retired && (dd.a == keep || (dd.two_way && dd.b == keep))) {
                     if (dd.sill_m < new_bed) dd.sill_m = new_bed;
                     if (ds.sill_m < new_bed) ds.sill_m = new_bed;
                     if (ds.init_sill_m < new_bed) ds.init_sill_m = new_bed;
-                    if (dd.is_dam && dd.base_sill_m < new_bed) dd.base_sill_m = new_bed;
+                    if (dd.erodible_boundary && dd.base_sill_m < new_bed) dd.base_sill_m = new_bed;
                 }
             }
         }
@@ -2020,7 +2113,6 @@ void apply_external_action(const GraphDef &graph, const ActionDef &act, uint32_t
             state.doors[static_cast<size_t>(act.idx1)].conductance = act.value;
             break;
         }
-        case ActionKind::RebuildDam:
         case ActionKind::SetDoorBoundaryStub: {
             const auto &dd = graph.doors[static_cast<size_t>(act.idx1)];
             auto &ds = state.doors[static_cast<size_t>(act.idx1)];
@@ -2039,7 +2131,7 @@ void apply_external_action(const GraphDef &graph, const ActionDef &act, uint32_t
             auto &ds = state.doors[static_cast<size_t>(act.idx1)];
             ds.sill_m = act.value;
             ds.init_sill_m = act.value;
-            if (dd.is_dam && ds.breached && act.value > dd.base_sill_m + 1e-9) {
+            if (dd.erodible_boundary && ds.breached && act.value > dd.base_sill_m + 1e-9) {
                 ds.breached = false;
             }
             ds.eroding = false;
@@ -2083,17 +2175,17 @@ struct ContainerWorld::Impl {
         const int32_t n = static_cast<int32_t>(g.containers.size());
         UnionFind uf(n);
         for (const auto &d : g.doors) {
-            if (d.b >= 0) uf.unite(d.a, d.b);
+            if (!d.retired && d.b >= 0) uf.unite(d.a, d.b);
         }
         for (int32_t i = 0; i < n; ++i) {
             if (g.containers[static_cast<size_t>(i)].seep_target >= 0) {
                 uf.unite(i, g.containers[static_cast<size_t>(i)].seep_target);
             }
         }
-        for (const auto &p : g.pumps) {
+        for (const auto &p : g.return_edges) {
             const int32_t da = g.doors[static_cast<size_t>(p.drive_door)].a;
-            uf.unite(da, p.pump_src);
-            uf.unite(da, p.pump_dst);
+            uf.unite(da, p.src_container);
+            uf.unite(da, p.dst_container);
         }
         for (const auto &lk : g.causal_links) {
             uf.unite(lk.container_a, lk.container_b);
@@ -2139,6 +2231,7 @@ struct ContainerWorld::Impl {
                 for (int t = 0; t < cn; ++t) g2t.emplace(comp.global_containers[static_cast<size_t>(t)], t);
                 std::vector<std::vector<int>> adj(static_cast<size_t>(cn));
                 for (const auto &d : g.doors) {
+                    if (d.retired) continue;
                     auto ia = g2t.find(d.a);
                     if (ia == g2t.end() || d.b < 0) continue;
                     auto ib = g2t.find(d.b);
@@ -2154,9 +2247,9 @@ struct ContainerWorld::Impl {
                         if (ib != g2t.end()) adj[static_cast<size_t>(t)].push_back(ib->second);
                     }
                 }
-                for (const auto &pl : g.pumps) {
-                    auto is = g2t.find(pl.pump_src);
-                    auto id = g2t.find(pl.pump_dst);
+                for (const auto &pl : g.return_edges) {
+                    auto is = g2t.find(pl.src_container);
+                    auto id = g2t.find(pl.dst_container);
                     if (is == g2t.end() || id == g2t.end()) continue;
                     const int32_t da = g.doors[static_cast<size_t>(pl.drive_door)].a;
                     auto ia = g2t.find(da);
@@ -2267,15 +2360,15 @@ struct ContainerWorld::Impl {
             comp.doors.push_back(std::move(d));
         }
 
-        for (size_t p = 0; p < g.pumps.size(); ++p) {
-            PumpLoopDef pl = g.pumps[p];
-            const int32_t cid = container_to_comp[static_cast<size_t>(pl.pump_src)];
+        for (size_t p = 0; p < g.return_edges.size(); ++p) {
+            DissipativeReturnEdge pl = g.return_edges[p];
+            const int32_t cid = container_to_comp[static_cast<size_t>(pl.src_container)];
             auto &comp = comps[static_cast<size_t>(cid)];
-            comp.global_pumps.push_back(static_cast<int32_t>(p));
+            comp.global_return_edges.push_back(static_cast<int32_t>(p));
             pl.drive_door = door_to_local[static_cast<size_t>(pl.drive_door)];
-            pl.pump_src = container_to_local[static_cast<size_t>(pl.pump_src)];
-            pl.pump_dst = container_to_local[static_cast<size_t>(pl.pump_dst)];
-            comp.pumps.push_back(std::move(pl));
+            pl.src_container = container_to_local[static_cast<size_t>(pl.src_container)];
+            pl.dst_container = container_to_local[static_cast<size_t>(pl.dst_container)];
+            comp.return_edges.push_back(std::move(pl));
         }
 
         caches.resize(comps.size());
@@ -2299,6 +2392,17 @@ struct ContainerWorld::Impl {
         }
     }
 };
+
+std::unique_ptr<ContainerWorld> ContainerWorld::try_create(
+        GraphDef graph,
+        std::string &r_error) {
+    if (!validate_graph(graph, r_error)) return nullptr;
+
+    auto impl = std::make_unique<Impl>();
+    impl->build_components(graph);
+    return std::unique_ptr<ContainerWorld>(new ContainerWorld(
+            std::move(graph), {}, {}, std::move(impl)));
+}
 
 std::unique_ptr<ContainerWorld> ContainerWorld::try_create(
         GraphDef graph,
@@ -2365,6 +2469,13 @@ bool ContainerWorld::make_initial_state(const std::vector<double> &initial_volum
 
 bool ContainerWorld::advance_to(WorldState &state, double t_target_s,
         const AdvanceOptions &options, std::string &r_error) {
+    return advance_to(state, t_target_s, WeatherSpan{weather_.data(), weather_.size()}, options, r_error);
+}
+
+bool ContainerWorld::advance_to(WorldState &state, double t_target_s,
+        WeatherSpan external_weather,
+        const AdvanceOptions &options, std::string &r_error) {
+    if (!validate_weather_span(external_weather, r_error)) return false;
     if (!std::isfinite(t_target_s) || t_target_s < state.t_s - 1e-9) {
         r_error = "目标推进时刻非法或早于当前状态时刻";
         return false;
@@ -2451,7 +2562,7 @@ bool ContainerWorld::advance_to(WorldState &state, double t_target_s,
                 : 1;
 
         auto run_one = [&](size_t cid) {
-            ComponentRunner runner(impl_->comps[cid], weather_, c_states[cid], impl_->caches[cid], c_stats[cid], options);
+            ComponentRunner runner(impl_->comps[cid], external_weather, c_states[cid], impl_->caches[cid], c_stats[cid], options);
             if (!runner.advance_to(seg_target, c_errors[cid])) {
                 c_ok[cid] = 0;
             }
@@ -2684,6 +2795,177 @@ double ContainerWorld::total_potential_energy_j(const WorldState &state) const {
         energy += container_potential_energy_j(graph_.containers[i], state.volumes_m3[i]);
     }
     return energy;
+}
+
+std::vector<ComponentFoldSummary> ContainerWorld::inspect_fold_summary(
+        const WorldState &state, WeatherSpan external_weather) const {
+    const WeatherSpan span = external_weather.empty()
+            ? WeatherSpan{weather_.data(), weather_.size()}
+            : external_weather;
+
+    const WeatherSegment *cur_w = nullptr;
+    if (!span.empty() && std::isfinite(state.t_s)) {
+        if (state.t_s >= span[span.count - 1].t1_s - 1e-9) {
+            cur_w = &span[span.count - 1];
+        } else if (state.t_s >= span[0].t0_s - 1e-9) {
+            for (size_t i = 0; i < span.count; ++i) {
+                if (state.t_s >= span[i].t0_s - 1e-9 && state.t_s < span[i].t1_s - 1e-9) {
+                    cur_w = &span[i];
+                    break;
+                }
+            }
+        }
+    }
+
+    std::vector<ComponentFoldSummary> out;
+    out.reserve(impl_->comps.size());
+    for (const auto &cd : impl_->comps) {
+        ComponentFoldSummary s;
+        s.comp_id = cd.comp_id;
+        s.total_containers = static_cast<uint32_t>(cd.global_containers.size());
+        bool has_active_input = false;
+        for (size_t lc = 0; lc < cd.global_containers.size(); ++lc) {
+            const int32_t gc = cd.global_containers[lc];
+            const auto &cdef = graph_.containers[static_cast<size_t>(gc)];
+            if (cdef.retired) continue;
+            ++s.active_containers;
+            const double v = (static_cast<size_t>(gc) < state.volumes_m3.size())
+                    ? state.volumes_m3[static_cast<size_t>(gc)] : 0.0;
+            s.stored_volume_m3 += v;
+            if (v > 1e-12) has_active_input = true;
+            if (static_cast<size_t>(gc) < state.point_sources_m3s.size() &&
+                    state.point_sources_m3s[static_cast<size_t>(gc)] > 1e-15) {
+                has_active_input = true;
+            }
+            if (cur_w && cdef.rain_area_m2 > 0.0 && rain_rate_for_zone(*cur_w, cdef.rain_zone) > 0.0) {
+                has_active_input = true;
+            }
+        }
+        for (size_t le = 0; le < cd.global_doors.size(); ++le) {
+            const int32_t ge = cd.global_doors[le];
+            if (static_cast<size_t>(ge) < state.waterfall_inflight_m3.size()) {
+                s.inflight_volume_m3 += state.waterfall_inflight_m3[static_cast<size_t>(ge)];
+            }
+            const auto &ddef = graph_.doors[static_cast<size_t>(ge)];
+            if (!ddef.retired && ddef.erodible_boundary && static_cast<size_t>(ge) < state.doors.size()) {
+                const auto &dst = state.doors[static_cast<size_t>(ge)];
+                if (!dst.breached && dst.eroding) {
+                    s.has_eroding_boundary = true;
+                }
+            }
+        }
+        if (s.active_containers == 0 && s.inflight_volume_m3 <= 1e-12) {
+            continue; // 纯已归档空槽不作为活流域分量上报
+        }
+        if (s.has_eroding_boundary) {
+            s.mode = ComponentFoldMode::Transient;
+        } else if (has_active_input || s.inflight_volume_m3 > 1e-12) {
+            s.mode = ComponentFoldMode::Folded;
+        } else {
+            s.mode = ComponentFoldMode::Dormant;
+        }
+        out.push_back(s);
+    }
+    return out;
+}
+
+int32_t ContainerWorld::find_reusable_container_slot(const WorldState &state) const {
+    for (int32_t i = 0; i < static_cast<int32_t>(graph_.containers.size()); ++i) {
+        if (!graph_.containers[static_cast<size_t>(i)].retired) continue;
+        bool busy = false;
+        for (const auto &oc : graph_.containers) {
+            if (!oc.retired && oc.seep_target == i) { busy = true; break; }
+        }
+        if (busy) continue;
+        for (const auto &re : graph_.return_edges) {
+            if (re.src_container == i || re.dst_container == i) { busy = true; break; }
+        }
+        if (busy) continue;
+        for (const auto &lk : graph_.causal_links) {
+            if (lk.container_a == i || lk.container_b == i) { busy = true; break; }
+        }
+        if (busy) continue;
+        for (size_t e = 0; e < graph_.doors.size(); ++e) {
+            const auto &od = graph_.doors[e];
+            if (!od.retired && (od.a == i || od.b == i)) { busy = true; break; }
+            if (od.b == i && e < state.waterfall_inflight_m3.size() && state.waterfall_inflight_m3[e] > 1e-12) {
+                busy = true;
+                break;
+            }
+        }
+        if (!busy) return i;
+    }
+    return -1;
+}
+
+int32_t ContainerWorld::find_reusable_door_slot(const WorldState &state) const {
+    for (int32_t e = 0; e < static_cast<int32_t>(graph_.doors.size()); ++e) {
+        if (!graph_.doors[static_cast<size_t>(e)].retired) continue;
+        if (static_cast<size_t>(e) < state.waterfall_inflight_m3.size() &&
+                state.waterfall_inflight_m3[static_cast<size_t>(e)] > 1e-12) {
+            continue;
+        }
+        bool busy = false;
+        for (const auto &re : graph_.return_edges) {
+            if (re.drive_door == e) { busy = true; break; }
+        }
+        if (!busy) return e;
+    }
+    return -1;
+}
+
+bool ContainerWorld::apply_event_now(WorldState &state, const ActionDef &action, std::string &r_error) {
+    if (!std::isfinite(state.t_s) || state.t_s < 0.0) {
+        r_error = "当前世界状态时刻非法";
+        return false;
+    }
+    if (state.volumes_m3.size() != graph_.containers.size() ||
+            state.evap_factors.size() != graph_.containers.size() ||
+            state.point_sources_m3s.size() != graph_.containers.size() ||
+            state.doors.size() != graph_.doors.size() ||
+            state.threshold_active.size() != impl_->total_thresholds ||
+            state.waterfall_queues.size() != graph_.doors.size() ||
+            state.waterfall_inflight_m3.size() != graph_.doors.size()) {
+        r_error = "传入的世界状态与当前容器图维度不一致";
+        return false;
+    }
+    if (!std::isfinite(action.t_s) || action.t_s < 0.0) {
+        r_error = "外部事件时间戳非法";
+        return false;
+    }
+    if (action.t_s > 0.0 && std::abs(action.t_s - state.t_s) > 1e-6) {
+        r_error = "外部事件时间戳与当前状态时刻不一致";
+        return false;
+    }
+
+    ActionDef fixed = action;
+    fixed.t_s = state.t_s;
+    if (!validate_single_action(graph_, fixed, r_error)) {
+        return false;
+    }
+
+    WorldState next_state = state;
+    GraphDef next_graph = graph_;
+    std::vector<int32_t> next_offsets = impl_->threshold_offsets;
+    bool next_mutated = topology_mutated_;
+
+    if (is_topology_mutation(fixed.kind)) {
+        if (!apply_topology_mutation_checked(next_graph, next_state, fixed, 0, next_offsets, r_error)) {
+            return false;
+        }
+        next_mutated = true;
+    } else {
+        apply_external_action(next_graph, fixed, 0, next_offsets, next_state);
+    }
+
+    if (next_mutated != topology_mutated_ || is_topology_mutation(fixed.kind)) {
+        graph_ = std::move(next_graph);
+        topology_mutated_ = next_mutated;
+        impl_->rebuild_components_preserving_caches(graph_);
+        stats_.component_count = impl_->comps.size();
+    }
+    state = std::move(next_state);
+    return true;
 }
 
 bool ContainerWorld::apply_action_now(WorldState &state, const ActionDef &action, std::string &r_error) {

@@ -199,68 +199,68 @@ ComplexIslandBundle build_complex_island(bool stone_dam, bool dig_bypass,
 
     const int32_t c_hill = add_c({"HillCatchment",
             {{0, 60, 0, 0}, {80000, 62, 200000, 200000}, {400000, 68, 500000, 500000}, {2000000, 80, 500000, 500000}},
-            2.0e6, 0.35, 1.5e-7, -1, 0, false, {}});
+            2.0e6, 0.35, 1.5e-7, -1, 0, {}});
     const int32_t c_upper = add_c({"UpperLake",
             {{0, 44, 0, 0}, {150000, 48, 45000, 45000}, {300000, 50.5, 65000, 65000}, {1200000, 58, 120000, 120000}},
-            80000, 1.0, 2e-8, -1, 0, false, {}});
+            80000, 1.0, 2e-8, -1, 0, {}});
     const int32_t c_tcanal = add_c({"TwinCanal",
             {{0, 47.5, 0, 0}, {4000, 49.5, 2000, 2000}, {30000, 58, 3500, 3500}},
-            2000, 1.0, 0.0, -1, 0, false, {}});
+            2000, 1.0, 0.0, -1, 0, {}});
     const int32_t c_twin = add_c({"TwinLake",
             {{0, 45, 0, 0}, {100000, 48, 35000, 35000}, {220000, 50.5, 50000, 50000}, {900000, 58, 90000, 90000}},
-            250000, 1.0, 2e-8, -1, 1, false, {}});
+            250000, 1.0, 2e-8, -1, 1, {}});
     const int32_t c_r1a = add_c({"River1_SegA",
             {{0, 40, 0, 0}, {8000, 41, 8000, 8000}, {60000, 44.5, 16000, 16000}, {400000, 52, 25000, 25000}},
-            12000, 1.0, 5e-8, -1, 0, false, {}});
+            12000, 1.0, 5e-8, -1, 0, {}});
     const int32_t c_r1b = add_c({"River1_SegB",
             {{0, 34, 0, 0}, {8000, 35, 8000, 8000}, {60000, 38.5, 16000, 16000}, {400000, 46, 25000, 25000}},
-            12000, 1.0, 5e-8, -1, 0, false, {}});
+            12000, 1.0, 5e-8, -1, 0, {}});
     const int32_t c_r1c = add_c({"River1_SegC",
             {{0, 28, 0, 0}, {8000, 29, 8000, 8000}, {60000, 32.5, 16000, 16000}, {400000, 40, 25000, 25000}},
-            12000, 1.0, 5e-8, -1, 0, false, {}});
+            12000, 1.0, 5e-8, -1, 0, {}});
     const int32_t c_res = add_c({"DamReservoir",
             {{0, 18, 0, 0}, {80000, 21.5, 30000, 30000}, {220000, 24.5, 55000, 55000},
              {340000, 26.5, 70000, 70000}, {1200000, 34, 120000, 120000}},
-            60000, 1.0, 1e-8, -1, 0, false, {}});
+            60000, 1.0, 1e-8, -1, 0, {}});
     const int32_t c_fsoil = add_c({"FarmSoil",
             {{0, 12, 0, 0}, {50000, 15, 20000, 20000}, {300000, 20, 20000, 20000}},
-            0, 0.2, 4e-7, -1, 0, false, {}});
+            0, 0.2, 4e-7, -1, 0, {}});
     const int32_t c_ircan = add_c({"IrrigationCanal",
             {{0, 21, 0, 0}, {1500, 22, 1500, 2500}, {15000, 25, 2500, 4000}},
-            1500, 1.0, stone_irrigation_canal ? 0.0 : 8e-5, c_fsoil, 0, false, {}});
+            1500, 1.0, stone_irrigation_canal ? 0.0 : 8e-5, c_fsoil, 0, {}});
     const int32_t c_farm = add_c({"HighlandFarm",
             {{0, 19, 0, 0}, {5000, 19.5, 10000, 10000}, {40000, 21, 25000, 25000}},
-            20000, 1.0, 2e-6, c_fsoil, 0, false, {}});
+            20000, 1.0, 2e-6, c_fsoil, 0, {}});
     const int32_t c_bypass = add_c({"FloodBypassCanal",
             {{0, 15, 0, 0}, {12000, 17, 6000, 6000}, {120000, 23, 12000, 12000}},
-            0, 1.0, 0.0, -1, 0, false,
+            0, 1.0, 0.0, -1, 0,
             {{"bypass_active", 0, 0.0, true, false}}});
     const int32_t c_lowr = add_c({"LowerRiver",
             {{0, 10, 0, 0}, {24000, 12, 12000, 12000}, {42000, 13, 18000, 18000},
              {180000, 16.5, 40000, 40000}, {1000000, 24, 80000, 80000}},
-            15000, 1.0, 2e-8, -1, 0, false, {}});
+            15000, 1.0, 2e-8, -1, 0, {}});
     const int32_t c_vsoil = add_c({"VillageSoil",
             {{0, 8, 0, 0}, {80000, 10, 30000, 30000}, {400000, 14, 30000, 30000}},
-            0, 0.2, 5e-7, -1, 0, false, {}});
+            0, 0.2, 5e-7, -1, 0, {}});
     // 村子淹水/退干事件直接绑定在几何折点 1（50 m^3），零 +1e-4 经验偏移！
     const int32_t c_village = add_c({"VillagePlain",
             {{0, 11.2, 0, 0}, {50, 11.205, 12000, 12000}, {15000, 12.2, 25000, 25000},
              {55000, 13.0, 50000, 50000}, {400000, 17.0, 100000, 100000}},
-            0, 1.0, 1.2e-5, c_vsoil, 0, false,
+            0, 1.0, 1.2e-5, c_vsoil, 0,
             {{"village_flood", 1, 0.0, true, true}}});
     const int32_t c_bucket = add_c({"PlayerBucket",
             {{0, 100.0, 0.05, 0.0}, {0.02, 100.4, 0.05, 0.0}, {0.05, 101.0, 0.05, 0.0}},
-            0, 1.0, 0.0, -1, 0, true, {}});
+            0, 1.0, 0.0, -1, 0, {}});
     const int32_t c_gsoil = add_c({"GroundSoil",
             {{0, 15, 0, 0}, {100, 17, 10, 10}, {1000, 20, 10, 10}},
-            0, 0.2, 5e-6, -1, 0, false, {}});
+            0, 0.2, 5e-6, -1, 0, {}});
     const int32_t c_splash = add_c({"SplashGround",
             {{0, 20.0, 10, 10}, {0.05, 20.005, 10, 10}, {5.0, 20.5, 10, 10}},
-            0, 1.0, 4e-5, c_gsoil, 0, false,
+            0, 1.0, 4e-5, c_gsoil, 0,
             {{"splash_wet", 0, 0.0, false, true}}});
     const int32_t c_downhill = add_c({"DownhillSlope",
             {{0, 18.0, 15, 15}, {2.0, 18.1, 20, 20}, {50.0, 19.0, 40, 40}},
-            0, 1.0, 4e-5, c_gsoil, 0, false,
+            0, 1.0, 4e-5, c_gsoil, 0,
             {{"downhill_wet", 0, 0.0, true, true}}});
 
     add_d({"HillRunoff", c_hill, c_upper, 61.5, 6.5, false, false, 0.0});
@@ -277,7 +277,7 @@ ComplexIslandBundle build_complex_island(bool stone_dam, bool dig_bypass,
     dam.b = c_lowr;
     dam.sill_m = 26.0;
     dam.conductance = 12.0;
-    dam.is_dam = true;
+    dam.erodible_boundary = true;
     dam.base_sill_m = 19.0;
     dam.max_conductance = 75.0;
     dam.pressure_limit_head_m = stone_dam ? 33.0 : 26.8;
@@ -305,7 +305,7 @@ ComplexIslandBundle build_complex_island(bool stone_dam, bool dig_bypass,
     b.actions.push_back({(365.0 + 200.0) * kSecPerDay + 30.0, ActionKind::SetDoorConductance, id_cliff, -1, 12.0, 0.0, "open_cliff"});
     b.actions.push_back({(6.0 * 365.0 + 60.0) * kSecPerDay, ActionKind::SetDoorConductance, id_ir, -1, 1.2, 0.0, "widen_ir_gate"});
     if (mid_run_rebuild) {
-        b.actions.push_back({(4.0 * 365.0 + 10.0) * kSecPerDay, ActionKind::RebuildDam, id_dam, -1, 0.0, 33.0, "rebuild_stone_dam"});
+        b.actions.push_back({(4.0 * 365.0 + 10.0) * kSecPerDay, ActionKind::SetDoorBoundaryStub, id_dam, -1, 0.0, 33.0, "rebuild_stone_dam"});
         b.actions.push_back({(4.0 * 365.0 + 10.0) * kSecPerDay, ActionKind::SetDoorConductance, id_bypass, -1, 32.0, 0.0, "open_bypass"});
     }
     std::stable_sort(b.actions.begin(), b.actions.end(), [](const ActionDef &x, const ActionDef &y) {
@@ -363,26 +363,26 @@ void append_basin_to_graph(GraphDef &g, std::vector<double> &init_v,
         return id;
     };
 
-    const int32_t c_hill   = add_c({"Hill",      {{0,60,0,0},{80000,62,2e5,2e5},{400000,68,5e5,5e5}}, 2.0e6, 0.35, 1.5e-7, -1, 0, false, {}});
-    const int32_t c_upper  = add_c({"UpperLake", {{0,44,0,0},{150000,48,45000,45000},{300000,50.5,65000,65000},{1.2e6,58,1.2e5,1.2e5}}, 80000, 1.0, 2e-8, -1, 0, false, {}});
-    const int32_t c_tcan   = add_c({"TwinCanal", {{0,47.5,0,0},{4000,49.5,2000,2000},{30000,58,3500,3500}}, 2000, 1.0, 0.0, -1, 0, false, {}});
-    const int32_t c_twin   = add_c({"TwinLake",  {{0,45,0,0},{100000,48,35000,35000},{220000,50.5,50000,50000},{9e5,58,90000,90000}}, 250000, 1.0, 2e-8, -1, 1, false, {}});
-    const int32_t c_trib1  = add_c({"TribHill",  {{0,55,0,0},{40000,57,1e5,1e5},{200000,63,2e5,2e5}}, 5.0e5, 0.35, 1.5e-7, -1, 0, false, {}});
-    const int32_t c_trib2  = add_c({"TribCreek", {{0,41,0,0},{5000,42.5,4000,4000},{40000,47,8000,8000}}, 6000, 1.0, 5e-8, -1, 0, false, {}});
-    const int32_t c_r1a    = add_c({"River1A",   {{0,40,0,0},{8000,41,8000,8000},{60000,44.5,16000,16000},{4e5,52,25000,25000}}, 12000, 1.0, 5e-8, -1, 0, false, {}});
-    const int32_t c_r1b    = add_c({"River1B",   {{0,34,0,0},{8000,35,8000,8000},{60000,38.5,16000,16000},{4e5,46,25000,25000}}, 12000, 1.0, 5e-8, -1, 0, false, {}});
-    const int32_t c_r1c    = add_c({"River1C",   {{0,28,0,0},{8000,29,8000,8000},{60000,32.5,16000,16000},{4e5,40,25000,25000}}, 12000, 1.0, 5e-8, -1, 0, false, {}});
-    const int32_t c_res    = add_c({"Reservoir", {{0,18,0,0},{180000,21.5,45000,45000},{350000,24.5,65000,65000},{480000,26.5,80000,80000},{1.4e6,34,1.2e5,1.2e5}}, 60000, 1.0, 1e-8, -1, 0, false, {}});
-    const int32_t c_fsoil  = add_c({"FarmSoil",  {{0,12,0,0},{50000,15,20000,20000},{300000,20,20000,20000}}, 0, 0.2, 4e-7, -1, 0, false, {}});
-    const int32_t c_ircan1 = add_c({"IrrCanalA", {{0,20,0,0},{1500,21,2000,3000},{15000,24,3000,5000}}, 1500, 1.0, stone_irrigation ? 0.0 : 1.5e-4, c_fsoil - base_c, 0, false, {}});
-    const int32_t c_ircan2 = add_c({"IrrCanalB", {{0,19.5,0,0},{1500,20.5,2000,3000},{15000,23.5,3000,5000}}, 1500, 1.0, stone_irrigation ? 0.0 : 1.5e-4, c_fsoil - base_c, 0, false, {}});
-    const int32_t c_farm   = add_c({"Farm",      {{0,18,0,0},{5000,18.5,10000,10000},{40000,20,25000,25000}}, 20000, 1.0, 2e-6, c_fsoil - base_c, 0, false, {}});
-    const int32_t c_byp    = add_c({"Bypass",    {{0,15,0,0},{12000,17,6000,6000},{120000,23,12000,12000}}, 0, 1.0, 0.0, -1, 0, false, {}});
-    const int32_t c_low1   = add_c({"LowerRivA", {{0,10,0,0},{24000,12,12000,12000},{42000,13,18000,18000},{180000,16.5,40000,40000}}, 15000, 1.0, 2e-8, -1, 0, false, {}});
-    const int32_t c_low2   = add_c({"LowerRivB", {{0,8,0,0},{20000,10,12000,12000},{150000,14,35000,35000}}, 12000, 1.0, 2e-8, -1, 0, false, {}});
-    const int32_t c_vsoil  = add_c({"VillSoil",  {{0,8,0,0},{80000,10,30000,30000},{400000,14,30000,30000}}, 0, 0.2, 5e-7, -1, 0, false, {}});
-    const int32_t c_vill   = add_c({"Village",   {{0,11.2,0,0},{50,11.205,12000,12000},{15000,12.2,25000,25000},{55000,13.0,50000,50000},{400000,17.0,1e5,1e5}}, 0, 1.0, 1.2e-5, c_vsoil - base_c, 0, false, {{"flood", 1, 0.0, true, true}}});
-    const int32_t c_pond   = add_c({"SidePond",  {{0,14,0,0},{10000,15.5,6000,6000},{50000,18,12000,12000}}, 8000, 1.0, 5e-8, -1, 0, false, {}});
+    const int32_t c_hill   = add_c({"Hill",      {{0,60,0,0},{80000,62,2e5,2e5},{400000,68,5e5,5e5}}, 2.0e6, 0.35, 1.5e-7, -1, 0, {}});
+    const int32_t c_upper  = add_c({"UpperLake", {{0,44,0,0},{150000,48,45000,45000},{300000,50.5,65000,65000},{1.2e6,58,1.2e5,1.2e5}}, 80000, 1.0, 2e-8, -1, 0, {}});
+    const int32_t c_tcan   = add_c({"TwinCanal", {{0,47.5,0,0},{4000,49.5,2000,2000},{30000,58,3500,3500}}, 2000, 1.0, 0.0, -1, 0, {}});
+    const int32_t c_twin   = add_c({"TwinLake",  {{0,45,0,0},{100000,48,35000,35000},{220000,50.5,50000,50000},{9e5,58,90000,90000}}, 250000, 1.0, 2e-8, -1, 1, {}});
+    const int32_t c_trib1  = add_c({"TribHill",  {{0,55,0,0},{40000,57,1e5,1e5},{200000,63,2e5,2e5}}, 5.0e5, 0.35, 1.5e-7, -1, 0, {}});
+    const int32_t c_trib2  = add_c({"TribCreek", {{0,41,0,0},{5000,42.5,4000,4000},{40000,47,8000,8000}}, 6000, 1.0, 5e-8, -1, 0, {}});
+    const int32_t c_r1a    = add_c({"River1A",   {{0,40,0,0},{8000,41,8000,8000},{60000,44.5,16000,16000},{4e5,52,25000,25000}}, 12000, 1.0, 5e-8, -1, 0, {}});
+    const int32_t c_r1b    = add_c({"River1B",   {{0,34,0,0},{8000,35,8000,8000},{60000,38.5,16000,16000},{4e5,46,25000,25000}}, 12000, 1.0, 5e-8, -1, 0, {}});
+    const int32_t c_r1c    = add_c({"River1C",   {{0,28,0,0},{8000,29,8000,8000},{60000,32.5,16000,16000},{4e5,40,25000,25000}}, 12000, 1.0, 5e-8, -1, 0, {}});
+    const int32_t c_res    = add_c({"Reservoir", {{0,18,0,0},{180000,21.5,45000,45000},{350000,24.5,65000,65000},{480000,26.5,80000,80000},{1.4e6,34,1.2e5,1.2e5}}, 60000, 1.0, 1e-8, -1, 0, {}});
+    const int32_t c_fsoil  = add_c({"FarmSoil",  {{0,12,0,0},{50000,15,20000,20000},{300000,20,20000,20000}}, 0, 0.2, 4e-7, -1, 0, {}});
+    const int32_t c_ircan1 = add_c({"IrrCanalA", {{0,20,0,0},{1500,21,2000,3000},{15000,24,3000,5000}}, 1500, 1.0, stone_irrigation ? 0.0 : 1.5e-4, c_fsoil - base_c, 0, {}});
+    const int32_t c_ircan2 = add_c({"IrrCanalB", {{0,19.5,0,0},{1500,20.5,2000,3000},{15000,23.5,3000,5000}}, 1500, 1.0, stone_irrigation ? 0.0 : 1.5e-4, c_fsoil - base_c, 0, {}});
+    const int32_t c_farm   = add_c({"Farm",      {{0,18,0,0},{5000,18.5,10000,10000},{40000,20,25000,25000}}, 20000, 1.0, 2e-6, c_fsoil - base_c, 0, {}});
+    const int32_t c_byp    = add_c({"Bypass",    {{0,15,0,0},{12000,17,6000,6000},{120000,23,12000,12000}}, 0, 1.0, 0.0, -1, 0, {}});
+    const int32_t c_low1   = add_c({"LowerRivA", {{0,10,0,0},{24000,12,12000,12000},{42000,13,18000,18000},{180000,16.5,40000,40000}}, 15000, 1.0, 2e-8, -1, 0, {}});
+    const int32_t c_low2   = add_c({"LowerRivB", {{0,8,0,0},{20000,10,12000,12000},{150000,14,35000,35000}}, 12000, 1.0, 2e-8, -1, 0, {}});
+    const int32_t c_vsoil  = add_c({"VillSoil",  {{0,8,0,0},{80000,10,30000,30000},{400000,14,30000,30000}}, 0, 0.2, 5e-7, -1, 0, {}});
+    const int32_t c_vill   = add_c({"Village",   {{0,11.2,0,0},{50,11.205,12000,12000},{15000,12.2,25000,25000},{55000,13.0,50000,50000},{400000,17.0,1e5,1e5}}, 0, 1.0, 1.2e-5, c_vsoil - base_c, 0, {{"flood", 1, 0.0, true, true}}});
+    const int32_t c_pond   = add_c({"SidePond",  {{0,14,0,0},{10000,15.5,6000,6000},{50000,18,12000,12000}}, 8000, 1.0, 5e-8, -1, 0, {}});
 
     add_d({"HillRunoff", c_hill, c_upper, 61.5, 6.5, false, false, 0.0});
     add_d({"TribRunoff", c_trib1, c_trib2, 56.5, 3.0, false, false, 0.0});
@@ -400,7 +400,7 @@ void append_basin_to_graph(GraphDef &g, std::vector<double> &init_v,
     dam.b = c_low1;
     dam.sill_m = 26.0;
     dam.conductance = 12.0;
-    dam.is_dam = true;
+    dam.erodible_boundary = true;
     dam.base_sill_m = 19.0;
     dam.max_conductance = 75.0;
     dam.pressure_limit_head_m = stone_dam ? 33.0 : 26.8;
@@ -451,15 +451,15 @@ void test_validation_and_codec() {
 
     // 2. 非递增折点拒绝
     GraphDef bad_knots;
-    bad_knots.containers.push_back({"Bad", {{0, 10, 0, 0}, {0, 11, 1, 1}}, 0, 1, 0, -1, 0, false, {}});
+    bad_knots.containers.push_back({"Bad", {{0, 10, 0, 0}, {0, 11, 1, 1}}, 0, 1, 0, -1, 0, {}});
     CHECK(ContainerWorld::try_create(bad_knots, weather, {}, err) == nullptr, err);
 
     // 3. 永动机水泵 lift_ratio >= 1.0 拒绝
     GraphDef bad_pump;
-    bad_pump.containers.push_back({"Top", {{0, 20, 0, 0}, {100, 25, 20, 0}}, 0, 0, 0, -1, 0, false, {}});
-    bad_pump.containers.push_back({"Bot", {{0, 0, 0, 0}, {100, 5, 20, 0}}, 0, 0, 0, -1, 0, false, {}});
+    bad_pump.containers.push_back({"Top", {{0, 20, 0, 0}, {100, 25, 20, 0}}, 0, 0, 0, -1, 0, {}});
+    bad_pump.containers.push_back({"Bot", {{0, 0, 0, 0}, {100, 5, 20, 0}}, 0, 0, 0, -1, 0, {}});
     bad_pump.doors.push_back({"Chute", 0, 1, 20, 0.2, false, false, 0.0});
-    bad_pump.pumps.push_back({"Perpetual", 0, 1, 0, 1.0});
+    bad_pump.return_edges.push_back({"Perpetual", 0, 1, 0, 1.0});
     CHECK(ContainerWorld::try_create(bad_pump, weather, {}, err) == nullptr, err);
 
     // 4. 事务式读档校验（CRC 损坏、魔数错、版本错、拓扑指纹错绝不破坏旧状态）
@@ -777,10 +777,10 @@ void test_pump_loop_and_non_metzler_guard() {
     dry[0] = {0.0, kTenYearsSec, 0.0, {0.0}};
 
     GraphDef g;
-    g.containers.push_back({"UpperTower", {{0, 20.0, 0, 0}, {500.0, 25.0, 100, 0}}, 0, 0, 0, -1, 0, false, {}});
-    g.containers.push_back({"LowerPool", {{0, 0.0, 0, 0}, {1000.0, 5.0, 200, 0}}, 0, 0, 0, -1, 0, false, {}});
+    g.containers.push_back({"UpperTower", {{0, 20.0, 0, 0}, {500.0, 25.0, 100, 0}}, 0, 0, 0, -1, 0, {}});
+    g.containers.push_back({"LowerPool", {{0, 0.0, 0, 0}, {1000.0, 5.0, 200, 0}}, 0, 0, 0, -1, 0, {}});
     g.doors.push_back({"WaterwheelChute", 0, 1, 20.0, 0.20, false, false, 0.0});
-    g.pumps.push_back({"WheelPump", 0, 1, 0, 0.55});
+    g.return_edges.push_back({"WheelPump", 0, 1, 0, 0.55});
 
     std::string err;
     auto world = ContainerWorld::try_create(g, dry, {}, err);
@@ -808,11 +808,11 @@ void test_pump_loop_and_non_metzler_guard() {
 
     // 独立源池抽水（非 Metzler 负非对角元防护路径）
     GraphDef g_nm;
-    g_nm.containers.push_back({"Top", {{0, 20, 0, 0}, {500, 25, 100, 0}}, 0, 0, 0, -1, 0, false, {}});
-    g_nm.containers.push_back({"Tail", {{0, 0, 0, 0}, {1000, 5, 200, 0}}, 0, 0, 0, -1, 0, false, {}});
-    g_nm.containers.push_back({"Well", {{0, 0, 0, 0}, {400, 4, 100, 0}}, 0, 0, 0, -1, 0, false, {}});
+    g_nm.containers.push_back({"Top", {{0, 20, 0, 0}, {500, 25, 100, 0}}, 0, 0, 0, -1, 0, {}});
+    g_nm.containers.push_back({"Tail", {{0, 0, 0, 0}, {1000, 5, 200, 0}}, 0, 0, 0, -1, 0, {}});
+    g_nm.containers.push_back({"Well", {{0, 0, 0, 0}, {400, 4, 100, 0}}, 0, 0, 0, -1, 0, {}});
     g_nm.doors.push_back({"Chute", 0, 1, 20.0, 0.20, false, false, 0.0});
-    g_nm.pumps.push_back({"RemotePump", 0, 2, 0, 0.40});
+    g_nm.return_edges.push_back({"RemotePump", 0, 2, 0, 0.40});
     auto w_nm = ContainerWorld::try_create(g_nm, dry, {}, err);
     CHECK(w_nm != nullptr, err);
     WorldState n1, nF;
@@ -834,18 +834,18 @@ void test_chained_sky_islands_and_large_chain() {
 
     // 5A: 上下双浮空岛串联因果组（零均速 FluxStream 涂抹）
     GraphDef g;
-    g.containers.push_back({"HighHill",    {{0,60,0,0},{80000,62,2e5,2e5},{4e5,68,5e5,5e5}}, 2.2e6, 0.35, 1.5e-7, -1, 0, false, {}});
-    g.containers.push_back({"HighRes",     {{0,18,0,0},{180000,21.5,45000,45000},{340000,26.0,70000,70000},{1.2e6,34,1.2e5,1.2e5}}, 80000, 1.0, 1e-8, -1, 0, false, {}});
-    g.containers.push_back({"HighRiver",   {{0,10,0,0},{20000,12,12000,12000},{160000,16,35000,35000}}, 15000, 1.0, 2e-8, -1, 0, false, {}});
-    g.containers.push_back({"RecvLake",    {{0,20,0,0},{100000,22,40000,40000},{400000,28,80000,80000}}, 40000, 1.0, 2e-8, -1, 0, false, {}});
-    g.containers.push_back({"LowRiver",    {{0,10,0,0},{30000,12.5,15000,15000},{50000,13.5,20000,20000},{250000,17.5,50000,50000}}, 15000, 1.0, 2e-8, -1, 0, false, {}});
-    g.containers.push_back({"LowVillSoil", {{0,8,0,0},{80000,10,30000,30000},{4e5,14,30000,30000}}, 0, 0.2, 5e-7, -1, 0, false, {}});
-    g.containers.push_back({"LowVillage",  {{0,11.5,0,0},{50,11.505,12000,12000},{20000,12.5,25000,25000},{60000,13.5,50000,50000},{4e5,17.5,1e5,1e5}}, 0, 1.0, 1.2e-5, 5, 0, false, {{"low_flood", 1, 0.0, true, true}}});
+    g.containers.push_back({"HighHill",    {{0,60,0,0},{80000,62,2e5,2e5},{4e5,68,5e5,5e5}}, 2.2e6, 0.35, 1.5e-7, -1, 0, {}});
+    g.containers.push_back({"HighRes",     {{0,18,0,0},{180000,21.5,45000,45000},{340000,26.0,70000,70000},{1.2e6,34,1.2e5,1.2e5}}, 80000, 1.0, 1e-8, -1, 0, {}});
+    g.containers.push_back({"HighRiver",   {{0,10,0,0},{20000,12,12000,12000},{160000,16,35000,35000}}, 15000, 1.0, 2e-8, -1, 0, {}});
+    g.containers.push_back({"RecvLake",    {{0,20,0,0},{100000,22,40000,40000},{400000,28,80000,80000}}, 40000, 1.0, 2e-8, -1, 0, {}});
+    g.containers.push_back({"LowRiver",    {{0,10,0,0},{30000,12.5,15000,15000},{50000,13.5,20000,20000},{250000,17.5,50000,50000}}, 15000, 1.0, 2e-8, -1, 0, {}});
+    g.containers.push_back({"LowVillSoil", {{0,8,0,0},{80000,10,30000,30000},{4e5,14,30000,30000}}, 0, 0.2, 5e-7, -1, 0, {}});
+    g.containers.push_back({"LowVillage",  {{0,11.5,0,0},{50,11.505,12000,12000},{20000,12.5,25000,25000},{60000,13.5,50000,50000},{4e5,17.5,1e5,1e5}}, 0, 1.0, 1.2e-5, 5, 0, {{"low_flood", 1, 0.0, true, true}}});
 
     g.doors.push_back({"HighHillOut", 0, 1, 61.5, 7.0, false, false, 0.0});
     DoorDef hdam;
     hdam.name = "HighEarthDam"; hdam.a = 1; hdam.b = 2; hdam.sill_m = 26.0; hdam.conductance = 12.0;
-    hdam.is_dam = true; hdam.base_sill_m = 19.0; hdam.max_conductance = 85.0;
+    hdam.erodible_boundary = true; hdam.base_sill_m = 19.0; hdam.max_conductance = 85.0;
     hdam.pressure_limit_head_m = 26.8; hdam.erode_rate = 0.005; hdam.collapse_wear_frac = 0.30;
     g.doors.push_back(hdam);
     g.doors.push_back({"HighCulvert", 1, 2, 20.5, 1.5, false, false, 0.0});
@@ -880,7 +880,7 @@ void test_chained_sky_islands_and_large_chain() {
         const double z = 100.0 - 2.0 * i;
         g40.containers.push_back({"Seg_" + std::to_string(i),
                 {{0, z, 0, 0}, {5000, z + 1.0, 4000, 4000}, {40000, z + 4.0, 8000, 8000}},
-                (i == 0) ? 50000.0 : 1000.0, 1.0, 1e-8, -1, 0, false, {}});
+                (i == 0) ? 50000.0 : 1000.0, 1.0, 1e-8, -1, 0, {}});
         if (i == 0) iv40[0] = 6000.0;
         if (i > 0) g40.doors.push_back({"D_" + std::to_string(i), i - 1, i, z + 2.2, 4.0, false, false, 0.0});
     }
@@ -1287,7 +1287,7 @@ void test_continuous_point_source_sink() {
     // 8A. 边界校验：拒绝 NaN / 超限值 / 越界容器索引
     {
         GraphDef g;
-        g.containers.push_back({"C0", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
+        g.containers.push_back({"C0", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, {}});
         std::string v_err;
         CHECK(!validate_single_action(g, {0.0, ActionKind::SetPointSource, 0, -1, std::numeric_limits<double>::quiet_NaN(), 0.0, "nan"}, v_err));
         CHECK(!validate_single_action(g, {0.0, ActionKind::SetPointSource, 0, -1, 1.5e6, 0.0, "huge_pos"}, v_err));
@@ -1299,9 +1299,9 @@ void test_continuous_point_source_sink() {
     // 8B. 正向持续源 +Q 唤醒休眠干容器并向下游溢流，折叠 vs 1s 展开等价
     {
         GraphDef g;
-        g.containers.push_back({"A", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false,
+        g.containers.push_back({"A", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0,
                 {{"A_wet", 0, 0.0, true, true}}});
-        g.containers.push_back({"B", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false,
+        g.containers.push_back({"B", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0,
                 {{"B_wet", 0, 0.0, true, true}}});
         g.doors.push_back({"A->B", 0, 1, 11.0, 2.0, false, false, 0.0});
         std::vector<WeatherSegment> weather = {{0.0, 3600.0, 0.0, {0.0}}};
@@ -1335,7 +1335,7 @@ void test_continuous_point_source_sink() {
     // 8C. 负向持续汇 -Q 将有水容器精确排空至 0.0（不出现负水量，不误记蒸发）
     {
         GraphDef g;
-        g.containers.push_back({"Tank", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false,
+        g.containers.push_back({"Tank", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0,
                 {{"Tank_empty", 0, 0.0, true, true}}});
         std::vector<WeatherSegment> weather = {{0.0, 3600.0, 0.0, {0.0}}};
         std::vector<ActionDef> actions = {{0.0, ActionKind::SetPointSource, 0, -1, -10.0, 0.0, "pump_out"}};
@@ -1367,11 +1367,11 @@ void test_continuous_point_source_sink() {
     //     检验入流<=5时 B 保持 0 且实际抽取=入流，入流>5后 B 平滑唤醒蓄水；同时核验 1T==4T 与展开 vs 折叠
     {
         GraphDef g;
-        g.containers.push_back({"Up", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
-        g.containers.push_back({"DrySink", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 200.0, 0.0, 0.0, -1, 0, false,
+        g.containers.push_back({"Up", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, {}});
+        g.containers.push_back({"DrySink", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 200.0, 0.0, 0.0, -1, 0,
                 {{"DrySink_wet", 0, 0.0, true, true}}});
         // 隔离单容器组件以测试多线程逐比特一致
-        g.containers.push_back({"IsoDry", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 200.0, 0.0, 0.0, -1, 0, false, {}});
+        g.containers.push_back({"IsoDry", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 200.0, 0.0, 0.0, -1, 0, {}});
         g.doors.push_back({"Up->DrySink", 0, 1, 10.0, 2.0, false, false, 0.0});
         // rain = 0.01 m/s * 200 m2 = 2.0 m3/s
         std::vector<WeatherSegment> weather = {{0.0, 1000.0, 0.0, {0.01}}};
@@ -1428,7 +1428,7 @@ void test_continuous_point_source_sink() {
     // 8E. ZZCW v2 存读续算一致性（含运行中 SetPointSource 状态）
     {
         GraphDef g;
-        g.containers.push_back({"Pool", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false,
+        g.containers.push_back({"Pool", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0,
                 {{"Pool_wet", 0, 0.0, true, true}}});
         std::vector<WeatherSegment> weather = {{0.0, 1000.0, 0.0, {0.0}}};
         auto w_cont = ContainerWorld::try_create(g, weather, {}, err);
@@ -1465,8 +1465,8 @@ void test_dynamic_topology_mutations() {
     // 9A. ReshapeContainer（填浅抬高水位触发溢流 + 挖深降水位），水量零损失且 1s 展开 vs 折叠一致
     {
         GraphDef g;
-        g.containers.push_back({"Basin", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
-        g.containers.push_back({"Out", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false,
+        g.containers.push_back({"Basin", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, {}});
+        g.containers.push_back({"Out", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0,
                 {{"Out_wet", 0, 0.0, true, true}}});
         g.doors.push_back({"Basin->Out", 0, 1, 14.0, 2.0, false, false, 0.0});
         std::vector<WeatherSegment> weather = {{0.0, 1000.0, 0.0, {0.0}}};
@@ -1505,14 +1505,14 @@ void test_dynamic_topology_mutations() {
     // 9B. SplitContainer（拦腰筑坝拆分为 A 与 B），按拆前水位精确守恒分水
     {
         GraphDef g;
-        g.containers.push_back({"Reach", {{0, 10.0, 200.0, 0.0}, {2000.0, 20.0, 200.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
-        g.containers.push_back({"Down", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
+        g.containers.push_back({"Reach", {{0, 10.0, 200.0, 0.0}, {2000.0, 20.0, 200.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, {}});
+        g.containers.push_back({"Down", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, {}});
         g.doors.push_back({"Reach->Down", 0, 1, 10.0, 1.0, false, false, 0.0});
         std::vector<WeatherSegment> weather = {{0.0, 1000.0, 0.0, {0.0}}};
 
         auto mut_split = std::make_shared<TopologyMutation>();
-        mut_split->split_part_a = {"Reach-A", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}};
-        mut_split->split_part_b = {"Reach-B", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}};
+        mut_split->split_part_a = {"Reach-A", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, {}};
+        mut_split->split_part_b = {"Reach-B", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, {}};
         mut_split->split_door = {"A->B-Weir", 0, 2, 13.0, 2.0, false, false, 0.0};
         mut_split->move_doors_to_b = {0}; // 原 Reach->Down 移至 B
 
@@ -1546,10 +1546,10 @@ void test_dynamic_topology_mutations() {
     // 9C. AddTopology（动态桥接两个不连通分量 2 -> 1）+ 9D. RetireContainer（有水拒删/无水归档）+ 9E. ZZCW v3 完整往返
     {
         GraphDef g;
-        g.containers.push_back({"Iso1", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
-        g.containers.push_back({"Iso2", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false,
+        g.containers.push_back({"Iso1", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, {}});
+        g.containers.push_back({"Iso2", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0,
                 {{"Iso2_wet", 0, 0.0, true, true}}});
-        g.containers.push_back({"DryPit", {{0, 5.0, 10.0, 0.0}, {100.0, 15.0, 10.0, 0.0}}, 100.0, 0.0, 0.0, -1, 0, false, {}});
+        g.containers.push_back({"DryPit", {{0, 5.0, 10.0, 0.0}, {100.0, 15.0, 10.0, 0.0}}, 100.0, 0.0, 0.0, -1, 0, {}});
         std::vector<WeatherSegment> weather = {{0.0, 1000.0, 0.0, {0.0}}};
 
         auto w = ContainerWorld::try_create(g, weather, {}, err);
@@ -1573,7 +1573,7 @@ void test_dynamic_topology_mutations() {
 
         // 动态新增干渠容器(3)与两条门，桥接 Iso1(0) -> Canal(3) -> Iso2(1)
         auto mut_add = std::make_shared<TopologyMutation>();
-        mut_add->add_containers.push_back({"Canal", {{0, 5.0, 50.0, 0.0}, {500.0, 15.0, 50.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false,
+        mut_add->add_containers.push_back({"Canal", {{0, 5.0, 50.0, 0.0}, {500.0, 15.0, 50.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0,
                 {{"Canal_wet", 0, 0.0, true, true}}});
         mut_add->add_doors.push_back({"Iso1->Canal", 0, 3, 12.0, 2.0, false, false, 0.0});
         mut_add->add_doors.push_back({"Canal->Iso2", 3, 1, 5.5, 2.0, false, false, 0.0});
@@ -1628,17 +1628,17 @@ void test_dynamic_topology_mutations() {
     // 9F. MergeContainers（水量与点源精确相加、对外门重定向、内部门关闭、seep_target 重定向、1s 展开 vs 折叠、ZZCW v3）
     {
         GraphDef g;
-        g.containers.push_back({"A", {{0, 10.0, 100.0, 50.0}, {1000.0, 20.0, 100.0, 50.0}}, 100.0, 0.0, 0.0, -1, 0, false,
+        g.containers.push_back({"A", {{0, 10.0, 100.0, 50.0}, {1000.0, 20.0, 100.0, 50.0}}, 100.0, 0.0, 0.0, -1, 0,
                 {{"A_wet", 0, 0.0, true, true}}});
-        g.containers.push_back({"B", {{0, 10.0, 100.0, 50.0}, {1000.0, 20.0, 100.0, 50.0}}, 150.0, 0.0, 0.0, -1, 0, false, {}});
-        g.containers.push_back({"C", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
-        g.containers.push_back({"SeepSrc", {{0, 15.0, 50.0, 50.0}, {500.0, 25.0, 50.0, 50.0}}, 0.0, 0.0, 1e-4, 1, 0, false, {}}); // 渗入 B(1)
+        g.containers.push_back({"B", {{0, 10.0, 100.0, 50.0}, {1000.0, 20.0, 100.0, 50.0}}, 150.0, 0.0, 0.0, -1, 0, {}});
+        g.containers.push_back({"C", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, {}});
+        g.containers.push_back({"SeepSrc", {{0, 15.0, 50.0, 50.0}, {500.0, 25.0, 50.0, 50.0}}, 0.0, 0.0, 1e-4, 1, 0, {}}); // 渗入 B(1)
         g.doors.push_back({"A<->B", 0, 1, 10.0, 2.0, true, false, 0.0});
         g.doors.push_back({"B->C", 1, 2, 11.0, 2.0, false, false, 0.0});
         std::vector<WeatherSegment> weather = {{0.0, 1000.0, 0.0, {0.0}}};
 
         auto mut_merge = std::make_shared<TopologyMutation>();
-        mut_merge->merged_container = {"AB", {{0, 10.0, 200.0, 100.0}, {2000.0, 20.0, 200.0, 100.0}}, 250.0, 0.0, 0.0, -1, 0, false,
+        mut_merge->merged_container = {"AB", {{0, 10.0, 200.0, 100.0}, {2000.0, 20.0, 200.0, 100.0}}, 250.0, 0.0, 0.0, -1, 0,
                 {{"AB_wet", -1, 0.0, true, true}}};
 
         std::vector<ActionDef> actions = {
@@ -1671,9 +1671,9 @@ void test_dynamic_topology_mutations() {
     // 9G. 已归档容器与下渗目标保护回归测试
     {
         GraphDef g;
-        g.containers.push_back({"Src", {{0, 10.0, 50.0, 50.0}, {500.0, 20.0, 50.0, 50.0}}, 0.0, 0.0, 1e-3, 1, 0, false, {}});
-        g.containers.push_back({"OldTarget", {{0, 0.0, 50.0, 0.0}, {500.0, 10.0, 50.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
-        g.containers.push_back({"NewTarget", {{0, 0.0, 50.0, 0.0}, {500.0, 10.0, 50.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
+        g.containers.push_back({"Src", {{0, 10.0, 50.0, 50.0}, {500.0, 20.0, 50.0, 50.0}}, 0.0, 0.0, 1e-3, 1, 0, {}});
+        g.containers.push_back({"OldTarget", {{0, 0.0, 50.0, 0.0}, {500.0, 10.0, 50.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, {}});
+        g.containers.push_back({"NewTarget", {{0, 0.0, 50.0, 0.0}, {500.0, 10.0, 50.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, {}});
         g.doors.push_back({"Src->Old", 0, 1, 10.0, 1.0, false, false, 0.0});
         std::vector<WeatherSegment> weather = {{0.0, 500.0, 0.0, {0.0}}};
 
@@ -1702,10 +1702,10 @@ void test_dynamic_topology_mutations() {
     // 9H. 泵回环保护 + 瀑布在途水归档保护
     {
         GraphDef g;
-        g.containers.push_back({"Hi", {{0, 10.0, 50.0, 0.0}, {500.0, 20.0, 50.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
-        g.containers.push_back({"Lo", {{0, 0.0, 50.0, 0.0}, {500.0, 10.0, 50.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, false, {}});
+        g.containers.push_back({"Hi", {{0, 10.0, 50.0, 0.0}, {500.0, 20.0, 50.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, {}});
+        g.containers.push_back({"Lo", {{0, 0.0, 50.0, 0.0}, {500.0, 10.0, 50.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, {}});
         g.doors.push_back({"Hi->Lo", 0, 1, 10.0, 1.0, false, false, 0.0});
-        g.pumps.push_back({"P0", 0, 1, 0, 0.5});
+        g.return_edges.push_back({"P0", 0, 1, 0, 0.5});
         std::vector<WeatherSegment> weather = {{0.0, 200.0, 0.0, {0.0}}};
         auto w = ContainerWorld::try_create(g, weather, {}, err);
         WorldState st;
@@ -1718,14 +1718,14 @@ void test_dynamic_topology_mutations() {
     // 9I. 全流程连环组合（旁侧盲端 + rain_area 划拨 + 跨组桥接 + 改渗透率 + 拆分 + 合并 + 归档 + ZZCW v3 + 1T==4T）
     {
         GraphDef g;
-        g.containers.push_back({"G0", {{0, 10.0, 100.0, 50.0}, {1000.0, 20.0, 100.0, 50.0}}, 200.0, 0.0, 0.0, -1, 0, false, {}});
-        g.containers.push_back({"G1", {{0, 0.0, 100.0, 50.0}, {1000.0, 10.0, 100.0, 50.0}}, 0.0, 0.0, 0.0, -1, 0, false,
+        g.containers.push_back({"G0", {{0, 10.0, 100.0, 50.0}, {1000.0, 20.0, 100.0, 50.0}}, 200.0, 0.0, 0.0, -1, 0, {}});
+        g.containers.push_back({"G1", {{0, 0.0, 100.0, 50.0}, {1000.0, 10.0, 100.0, 50.0}}, 0.0, 0.0, 0.0, -1, 0,
                 {{"G1_wet", 0, 0.0, true, true}}});
         std::vector<WeatherSegment> weather = {{0.0, 1000.0, 0.0, {1e-3}}}; // 0.2 m3/s 总面注入
 
         auto mut_adj = std::make_shared<TopologyMutation>();
         mut_adj->rain_area_adjustments.emplace_back(0, 120.0); // 从 G0 划拨 80m2 给 N2
-        mut_adj->add_containers.push_back({"N2", {{0, 9.5, 50.0, 50.0}, {500.0, 19.5, 50.0, 50.0}}, 80.0, 0.0, 0.0, -1, 0, false, {}});
+        mut_adj->add_containers.push_back({"N2", {{0, 9.5, 50.0, 50.0}, {500.0, 19.5, 50.0, 50.0}}, 80.0, 0.0, 0.0, -1, 0, {}});
         mut_adj->add_doors.push_back({"G0<->N2", 0, 2, 11.0, 2.0, true, false, 0.0}); // 盲端旁侧
 
         auto mut_seep = std::make_shared<TopologyMutation>();
@@ -1736,12 +1736,12 @@ void test_dynamic_topology_mutations() {
         mut_bridge->add_doors.push_back({"N2->G1", 2, 1, 10.0, 2.0, false, false, 0.0});
 
         auto mut_split = std::make_shared<TopologyMutation>();
-        mut_split->split_part_a = {"G0a", {{0, 10.0, 50.0, 25.0}, {500.0, 20.0, 50.0, 25.0}}, 60.0, 0.0, 0.0, -1, 0, false, {}};
-        mut_split->split_part_b = {"G0b", {{0, 10.0, 50.0, 25.0}, {500.0, 20.0, 50.0, 25.0}}, 60.0, 0.0, 0.0, -1, 0, false, {}};
+        mut_split->split_part_a = {"G0a", {{0, 10.0, 50.0, 25.0}, {500.0, 20.0, 50.0, 25.0}}, 60.0, 0.0, 0.0, -1, 0, {}};
+        mut_split->split_part_b = {"G0b", {{0, 10.0, 50.0, 25.0}, {500.0, 20.0, 50.0, 25.0}}, 60.0, 0.0, 0.0, -1, 0, {}};
         mut_split->split_door = {"G0a->G0b", 0, 3, 12.0, 2.0, false, false, 0.0};
 
         auto mut_merge = std::make_shared<TopologyMutation>();
-        mut_merge->merged_container = {"G0m", {{0, 10.0, 100.0, 50.0}, {1000.0, 20.0, 100.0, 50.0}}, 120.0, 0.0, 0.0, -1, 0, false, {}};
+        mut_merge->merged_container = {"G0m", {{0, 10.0, 100.0, 50.0}, {1000.0, 20.0, 100.0, 50.0}}, 120.0, 0.0, 0.0, -1, 0, {}};
 
         std::vector<ActionDef> actions = {
             {10.0, ActionKind::AddTopology, 0, -2, 11.0, 2.0, "add_dead_end", mut_adj},
@@ -1976,7 +1976,7 @@ void stress_all_39_islands() {
         const int32_t n_base = static_cast<int32_t>(model.graph.containers.size());
         auto mut_adj = std::make_shared<TopologyMutation>();
         mut_adj->add_containers.push_back({"N_adj", {{0, bed_a, 0.0, 0.0}, {1000.0, bed_a + 1.0, 1000.0, 1000.0},
-                {20000.0, bed_a + 6.0, 4000.0, 4000.0}}, 0.0, 1.0, 0.0, -1, 0, false, {}});
+                {20000.0, bed_a + 6.0, 4000.0, 4000.0}}, 0.0, 1.0, 0.0, -1, 0, {}});
         mut_adj->add_doors.push_back({"adj_door", anchor, n_base, bed_a + 0.2, 5.0, true, false, 0.0});
         ActionDef act_adj{3600.0, ActionKind::AddTopology, anchor, -2, bed_a + 0.2, 5.0, "stress_adj", mut_adj};
         CHECK(wd_f->advance_to(sd_f, 3600.0, of8, err), err);
@@ -2292,6 +2292,128 @@ void run_fold_benchmark() {
 
 } // namespace
 
+void test_external_event_driven_and_slot_reuse() {
+    std::cout << "[Test 10] External Event-Driven API, WeatherSpan, Slot Reuse (200 cycles), take_events & FoldSummary\n";
+    std::string err;
+
+    // 1. 无预设天气/无预设动作轻量构造 + 外部 WeatherSpan 推进，与预装模式完全等价
+    GraphDef g;
+    g.containers.push_back({"BasinA", {{0, 10.0, 100.0, 20.0}, {1000.0, 20.0, 100.0, 20.0}},
+            150.0, 1.0, 0.0, -1, 0, {{"A_wet", 0, 0.0, true, true}}});
+    g.containers.push_back({"BasinB", {{0, 0.0, 100.0, 20.0}, {1000.0, 10.0, 100.0, 20.0}},
+            0.0, 1.0, 0.0, -1, 0, {{"B_wet", 0, 0.0, true, true}}});
+    g.doors.push_back({"A->B", 0, 1, 11.0, 2.0, false, false, 0.0});
+
+    std::vector<WeatherSegment> wx = {
+        {0.0, 300.0, 1.0e-7, {2.0e-3}},
+        {300.0, 900.0, 2.0e-7, {0.0}},
+    };
+
+    auto w_pre = ContainerWorld::try_create(g, wx, {}, err);
+    CHECK(w_pre != nullptr, err);
+    WorldState s_pre;
+    CHECK(w_pre->make_initial_state({200.0, 0.0}, s_pre, err), err);
+
+    auto w_ext = ContainerWorld::try_create(g, err);
+    CHECK(w_ext != nullptr, err);
+    WorldState s_ext;
+    CHECK(w_ext->make_initial_state({200.0, 0.0}, s_ext, err), err);
+
+    AdvanceOptions opt;
+    opt.folded = true;
+    CHECK(w_pre->advance_to(s_pre, 900.0, opt, err), err);
+    CHECK(w_ext->advance_to(s_ext, 300.0, WeatherSpan{wx.data(), 1}, opt, err), err);
+    CHECK(w_ext->advance_to(s_ext, 900.0, WeatherSpan{wx.data() + 1, 1}, opt, err), err);
+    double max_rel = 0.0;
+    for (size_t i = 0; i < s_pre.volumes_m3.size(); ++i) {
+        const double d = std::abs(s_pre.volumes_m3[i] - s_ext.volumes_m3[i]);
+        const double sc = std::max({1.0, std::abs(s_pre.volumes_m3[i]), std::abs(s_ext.volumes_m3[i])});
+        max_rel = std::max(max_rel, d / sc);
+    }
+    CHECK(max_rel < 1e-12, "外部 WeatherSpan 分片推进应与预装天气等价");
+    CHECK(s_ext.next_action_idx == 0, "外部事件驱动路径不依赖脚本游标");
+
+    // 2. 空切片 WeatherSpan（零雨零蒸发）+ 只读折叠摘要 Dormant / Folded / Transient
+    auto w_sum = ContainerWorld::try_create(g, err);
+    CHECK(w_sum != nullptr, err);
+    WorldState s_sum;
+    CHECK(w_sum->make_initial_state({0.0, 0.0}, s_sum, err), err);
+    auto fs0 = w_sum->inspect_fold_summary(s_sum);
+    CHECK(fs0.size() == 1 && fs0[0].mode == ComponentFoldMode::Dormant, "全干零入流应报告 Dormant");
+    auto fs_rain = w_sum->inspect_fold_summary(s_sum, WeatherSpan{wx.data(), 1});
+    CHECK(fs_rain.size() == 1 && fs_rain[0].mode == ComponentFoldMode::Folded, "有外部降雨切片应报告 Folded");
+
+    // 验证 Transient 摘要（可变门槛边界处于侵蚀中）
+    GraphDef gd;
+    gd.containers.push_back({"Hi", {{0, 10.0, 100.0, 0.0}, {1000.0, 20.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, {}});
+    gd.containers.push_back({"Lo", {{0, 0.0, 100.0, 0.0}, {1000.0, 10.0, 100.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, {}});
+    DoorDef ed;
+    ed.name = "ErodibleEdge"; ed.a = 0; ed.b = 1; ed.sill_m = 12.0; ed.conductance = 5.0;
+    ed.erodible_boundary = true; ed.base_sill_m = 10.0; ed.max_conductance = 20.0;
+    ed.pressure_limit_head_m = 19.0; ed.erode_rate = 0.01; ed.collapse_wear_frac = 0.5;
+    gd.doors.push_back(ed);
+    auto wd = ContainerWorld::try_create(gd, err);
+    CHECK(wd != nullptr, err);
+    WorldState sd;
+    CHECK(wd->make_initial_state({400.0, 0.0}, sd, err), err);
+    CHECK(wd->advance_to(sd, 1.0, WeatherSpan{}, opt, err), err);
+    auto fsd = wd->inspect_fold_summary(sd);
+    CHECK(fsd.size() == 1 && fsd[0].mode == ComponentFoldMode::Transient, "激活侵蚀边界应报告 Transient");
+
+    // 3. 模拟水魔法 200 轮：建临时容器（reuse_retired_slots=true）-> 转移水 -> 推进 -> 倒回并归档
+    GraphDef gm;
+    gm.containers.push_back({"Lake", {{0, 0.0, 500.0, 0.0}, {5000.0, 10.0, 500.0, 0.0}}, 0.0, 0.0, 0.0, -1, 0, {}});
+    auto wm = ContainerWorld::try_create(gm, err);
+    CHECK(wm != nullptr, err);
+    WorldState sm;
+    CHECK(wm->make_initial_state({1000.0}, sm, err), err);
+    const double init_v = compute_total_stored_volume(sm);
+
+    size_t peak_c = 0;
+    size_t peak_d = 0;
+    for (int iter = 0; iter < 200; ++iter) {
+        const int32_t cslot = wm->find_reusable_container_slot(sm);
+        const int32_t dslot = wm->find_reusable_door_slot(sm);
+        const int32_t tmp_idx = (cslot >= 0) ? cslot : static_cast<int32_t>(wm->graph().containers.size());
+        if (iter > 0) {
+            CHECK(cslot == 1, "第 2 轮起必须复用容器空槽 1，避免墓碑膨胀");
+            CHECK(dslot == 0, "第 2 轮起必须复用门空槽 0，避免墓碑膨胀");
+        }
+        auto mut = std::make_shared<TopologyMutation>();
+        mut->reuse_retired_slots = true;
+        mut->add_containers.push_back({"SpellOrb",
+                {{0, 5.0, 10.0, 0.0}, {100.0, 15.0, 10.0, 0.0}},
+                0.0, 0.0, 0.0, -1, 0, {{"orb_wet", 0, 0.0, true, true}}});
+        mut->add_doors.push_back({"OrbLink", tmp_idx, 0, 10.0, 0.5, false, false, 0.0});
+        CHECK(wm->apply_event_now(sm, {sm.t_s, ActionKind::AddTopology, -1, -1, 0.0, 0.0, "spawn_orb", mut}, err), err);
+        CHECK(wm->apply_event_now(sm, {sm.t_s, ActionKind::TransferVolume, 0, tmp_idx, 50.0, 0.0, "lift"}, err), err);
+        CHECK(wm->advance_to(sm, sm.t_s + 5.0, WeatherSpan{}, opt, err), err);
+        CHECK(wm->apply_event_now(sm, {sm.t_s, ActionKind::RetireContainer, tmp_idx, 0, 0.0, 0.0, "dismiss_orb"}, err), err);
+        auto drained = take_events(sm);
+        CHECK(!drained.empty() && sm.events.empty(), "take_events 应取出并清空增量事件");
+        peak_c = std::max(peak_c, wm->graph().containers.size());
+        peak_d = std::max(peak_d, wm->graph().doors.size());
+    }
+    CHECK(wm->graph().containers.size() == 2 && peak_c == 2, "200 轮建毁后容器数组大小必须恒定为 2");
+    CHECK(wm->graph().doors.size() == 1 && peak_d == 1, "200 轮建毁后门数组大小必须恒定为 1");
+    const double res = compute_mass_residual(sm, init_v);
+    CHECK(std::abs(res) < 1e-11, "200 轮空槽复用后质量守恒残差须 < 1e-11");
+
+    // 4. 空槽复用状态经 ZZCW v3 快照存读续算验证
+    const std::string snap = wm->save_state(sm);
+    auto wm2 = ContainerWorld::try_create(gm, err);
+    CHECK(wm2 != nullptr, err);
+    WorldState sm2;
+    CHECK(wm2->load_snapshot(snap, sm2, err), err);
+    CHECK(wm2->graph().containers.size() == 2 && wm2->graph().containers[1].retired, "ZZCW v3 须恢复已归档容器槽");
+    CHECK(wm2->graph().doors.size() == 1 && wm2->graph().doors[0].retired, "ZZCW v3 须恢复已归档门槽");
+    CHECK(wm2->find_reusable_container_slot(sm2) == 1 && wm2->find_reusable_door_slot(sm2) == 0,
+            "恢复后须继续可复用空槽");
+
+    std::cout << "  PASS (max_rel=" << max_rel << ", 200 cycles containers=" << peak_c
+              << ", doors=" << peak_d << ", res=" << res << ", snap=" << snap.size() << " B)\n";
+}
+
 int main(int argc, char **argv) {
     std::cout << std::unitbuf << std::fixed << std::setprecision(4);
     if (argc > 1 && std::string_view(argv[1]) == "--test7") {
@@ -2327,6 +2449,7 @@ int main(int argc, char **argv) {
     test_real_island_6068_1_integration();
     test_continuous_point_source_sink();
     test_dynamic_topology_mutations();
+    test_external_event_driven_and_slot_reuse();
 
     if (g_failures > 0) {
         std::cerr << "FAILED: " << g_failures << " check(s) failed.\n";

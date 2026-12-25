@@ -40,12 +40,11 @@ struct ContainerDef {
     double seep_rate_ms = 0.0;   // m/s（乘以 seep_area_m2 得到 m^3/s）
     int32_t seep_target = -1;    // -1 表示渗入深层地下总账导出
     int32_t rain_zone = 0;       // 降雨分区索引，支持局地暴雨差异
-    bool is_movable = false;     // 移动容器标识（如水桶）
     std::vector<ThresholdEventDef> threshold_events;
-    bool retired = false;        // 填平归档标识（永久零水零输入零开销休眠，不改变容器下标）
+    bool retired = false;        // 填平归档标识（休眠并允许 reuse_retired_slots 时回收复用下标）
 };
 
-// 相邻容器接触边（门）：河道交界、坝、溢洪道、河堤、闸门、悬崖口、湿膜溢流边统一表达
+// 相邻容器接触边（门）：河道交界、溢洪口、河堤、闸门、悬崖口、湿膜溢流边统一表达
 struct DoorDef {
     std::string name;
     int32_t a = -1;
@@ -56,23 +55,24 @@ struct DoorDef {
     bool feeds_waterfall = false;
     double waterfall_delay_s = 0.0; // >0 时按刚性自由落体延迟结算落地与在途水
 
-    // 可选堤坝冲刷/水压溃坝参数
-    bool is_dam = false;
+    // 可选可变门槛边界响应参数（超顶线性下切 / 压力屈服）
+    bool erodible_boundary = false;
     double base_sill_m = 0.0;
     double max_conductance = 0.0;
     double pressure_limit_head_m = std::numeric_limits<double>::infinity();
     double erode_rate = 0.0;     // m/s per m 超顶水头
     double collapse_wear_frac = 0.30;
+    bool retired = false;        // 已随容器归档的失效门（允许 reuse_retired_slots 时回收复用下标）
 };
 
-// 耦合机械回环端口（PowerPort）：水车落水驱动水泵回抽
-// 约束：0 <= lift_ratio < 1.0，确保严格单调耗散、杜绝数值永动机
-struct PumpLoopDef {
+// 通用线性耗散回流耦合边：由驱动门过流驱动反向抽取回流
+// 约束：0 <= return_ratio < 1.0，确保严格单调耗散、杜绝数值永动机
+struct DissipativeReturnEdge {
     std::string name;
     int32_t drive_door = -1;
-    int32_t pump_src = -1;
-    int32_t pump_dst = -1;
-    double lift_ratio = 0.0;
+    int32_t src_container = -1;
+    int32_t dst_container = -1;
+    double return_ratio = 0.0;
 };
 
 // 显式因果组绑定（例如把跨岛强串联的上下两岛容器锁进同一个求解组，杜绝均速涂抹）
@@ -89,6 +89,15 @@ struct WeatherSegment {
     std::vector<double> rain_rates_ms; // 按 rain_zone 下标取值；缺省取下标 0 或 0
 };
 
+// 外部只读天气切片（零拷贝传入 advance_to，允许为空表示零降雨零蒸发）
+struct WeatherSpan {
+    const WeatherSegment *data = nullptr;
+    size_t count = 0;
+
+    bool empty() const noexcept { return data == nullptr || count == 0; }
+    const WeatherSegment &operator[](size_t idx) const noexcept { return data[idx]; }
+};
+
 // 指定时刻天气只读采样结果
 struct WeatherSample {
     double evap_rate_ms = 0.0;
@@ -96,18 +105,17 @@ struct WeatherSample {
 };
 
 enum class ActionKind : uint8_t {
-    TransferVolume = 0,       // src_idx -> dst_idx，最多搬运 value（如舀水/倒水）
-    SetEvapFactor = 1,        // target = idx1，evap_factor = value（如盖盖/开盖）
+    TransferVolume = 0,       // src_idx -> dst_idx，最多搬运 value（瞬时转移）
+    SetEvapFactor = 1,        // target = idx1，evap_factor = value（如封闭/开启蒸发）
     InjectExternalVolume = 2, // target = idx1，注入 value 并计入 total_external_in_m3
-    SetDoorConductance = 3,   // door = idx1，conductance = value（开关闸/挖渠口）
-    RebuildDam = 4,           // door = idx1，重置至初始坝顶与导水率；value 为新的 erode_rate，aux_value 为新的 pressure_limit_head_m
+    SetDoorConductance = 3,   // door = idx1，conductance = value（开关闸/导水开度）
     SetDoorSill = 5,          // door = idx1，直接设置门槛高程 sill_m = init_sill_m = value
-    SetDoorBoundaryStub = 6,  // door = idx1，恢复初始门槛与导水率并切换刚性（value=0）或外部边界响应桩（value=erode_rate, aux_value=pressure_limit_head_m）
+    SetDoorBoundaryStub = 6,  // door = idx1，恢复初始门槛与导水率并切换刚性（value=0）或可变门槛响应（value=erode_rate, aux_value=pressure_limit_head_m）
     SetPointSource = 7,       // target = idx1，设置持续定点源汇（value = rate_m3s，正值注入，负值抽取，0 关闭）
     ReshapeContainer = 8,     // container = idx1，替换容器几何折点表（可选同时修改 rain_area_m2），严格保持水量不变
     SplitContainer = 9,       // container = idx1，按拆前水位守恒拆分为 part_a(idx1) 与 part_b(N)，新增 split_door 并重定向 move_doors_to_b
-    AddTopology = 10,         // 动态追加干容器与接触边界（可桥接原本不连通的分组）
-    RetireContainer = 11,     // container = idx1, drain_target = idx2（-1 要求当前已排干；否则将残水转移至 idx2 后填平归档）
+    AddTopology = 10,         // 动态追加或复用归档空槽创建容器与接触边界（可桥接原本不连通的分组）
+    RetireContainer = 11,     // container = idx1, drain_target = idx2（-1 要求当前已排干；否则将残水转移至 idx2 后归档并回收相连门）
     MergeContainers = 12,     // keep = idx1, from = idx2（合并两个活动容器，水量与点源精确相加，对外门重定向，from 归档）
 };
 
@@ -125,6 +133,7 @@ struct TopologyMutation {
     // AddTopology
     std::vector<ContainerDef> add_containers;
     std::vector<DoorDef> add_doors;
+    bool reuse_retired_slots = false; // true 时优先复用已归档且无引用的容器/门空槽，防止高频临时建毁导致数组膨胀
 
     // ReshapeContainer 可选底面渗漏率（< 0 保持原值）
     double new_seep_rate_ms = -1.0;
@@ -150,10 +159,10 @@ struct ActionDef {
 enum class EventKind : uint8_t {
     ThresholdUp = 0,
     ThresholdDown = 1,
-    DamOvertopStart = 2,
-    DamOvertopStopped = 3,
-    DamCollapsed = 4,
-    DamPressureBreach = 5,
+    BoundaryOvertopStart = 2,
+    BoundaryOvertopStopped = 3,
+    BoundaryYieldCollapsed = 4,
+    BoundaryPressureYield = 5,
     ActionApplied = 6,
 };
 
@@ -217,7 +226,7 @@ struct WorldState {
 struct GraphDef {
     std::vector<ContainerDef> containers;
     std::vector<DoorDef> doors;
-    std::vector<PumpLoopDef> pumps;
+    std::vector<DissipativeReturnEdge> return_edges;
     std::vector<CausalGroupLink> causal_links;
 };
 
@@ -234,11 +243,15 @@ struct LinearProp {
     int32_t knot_idx = 0;
 };
 
-// 边界校验：验证全部几何、拓扑、单位、泵效上限与阈值引用，失败返回中文原因
+// 边界校验：验证全部几何、拓扑、单位、回流耗散上限与阈值引用，失败返回中文原因
 bool validate_graph(const GraphDef &graph, std::string &r_error);
+bool validate_weather_span(WeatherSpan weather, std::string &r_error);
 bool validate_weather(const std::vector<WeatherSegment> &weather, std::string &r_error);
 bool validate_single_action(const GraphDef &graph, const ActionDef &action, std::string &r_error);
 bool validate_actions(const GraphDef &graph, const std::vector<ActionDef> &actions, std::string &r_error);
+
+// 取出并清空已产生的增量事件流，便于宿主消费后避免长期存档无限膨胀
+std::vector<SimEvent> take_events(WorldState &state);
 
 // 拓扑结构指纹：用于存档读回时防止错图载入
 uint64_t graph_schema_hash(const GraphDef &graph);

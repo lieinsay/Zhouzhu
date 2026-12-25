@@ -137,7 +137,7 @@ void write_graph(Writer &w, const GraphDef &g) {
         w.f64(c.seep_rate_ms);
         w.i32(c.seep_target);
         w.i32(c.rain_zone);
-        w.u8(static_cast<uint8_t>((c.is_movable ? 1u : 0u) | (c.retired ? 2u : 0u)));
+        w.u8(static_cast<uint8_t>(c.retired ? 2u : 0u));
         w.u32(static_cast<uint32_t>(c.threshold_events.size()));
         for (const auto &ev : c.threshold_events) {
             w.str(ev.label);
@@ -153,7 +153,8 @@ void write_graph(Writer &w, const GraphDef &g) {
         w.i32(d.b);
         w.f64(d.sill_m);
         w.f64(d.conductance);
-        w.u8(static_cast<uint8_t>((d.two_way ? 1u : 0u) | (d.feeds_waterfall ? 2u : 0u) | (d.is_dam ? 4u : 0u)));
+        w.u8(static_cast<uint8_t>((d.two_way ? 1u : 0u) | (d.feeds_waterfall ? 2u : 0u) |
+                (d.erodible_boundary ? 4u : 0u) | (d.retired ? 8u : 0u)));
         w.f64(d.waterfall_delay_s);
         w.f64(d.base_sill_m);
         w.f64(d.max_conductance);
@@ -161,13 +162,13 @@ void write_graph(Writer &w, const GraphDef &g) {
         w.f64(d.erode_rate);
         w.f64(d.collapse_wear_frac);
     }
-    w.u32(static_cast<uint32_t>(g.pumps.size()));
-    for (const auto &p : g.pumps) {
+    w.u32(static_cast<uint32_t>(g.return_edges.size()));
+    for (const auto &p : g.return_edges) {
         w.str(p.name);
         w.i32(p.drive_door);
-        w.i32(p.pump_src);
-        w.i32(p.pump_dst);
-        w.f64(p.lift_ratio);
+        w.i32(p.src_container);
+        w.i32(p.dst_container);
+        w.f64(p.return_ratio);
     }
     w.u32(static_cast<uint32_t>(g.causal_links.size()));
     for (const auto &lk : g.causal_links) {
@@ -206,7 +207,6 @@ bool read_graph(Reader &rd, GraphDef &r_out, std::string &r_error) {
             r_error = "存档活动图容器字段截断";
             return false;
         }
-        c.is_movable = (flags & 1u) != 0;
         c.retired = (flags & 2u) != 0;
         c.threshold_events.resize(nt);
         for (uint32_t t = 0; t < nt; ++t) {
@@ -239,20 +239,21 @@ bool read_graph(Reader &rd, GraphDef &r_out, std::string &r_error) {
         }
         d.two_way = (flags & 1u) != 0;
         d.feeds_waterfall = (flags & 2u) != 0;
-        d.is_dam = (flags & 4u) != 0;
+        d.erodible_boundary = (flags & 4u) != 0;
+        d.retired = (flags & 8u) != 0;
     }
 
     uint32_t np = 0;
     if (!rd.u32(np) || np > kMaxCodecCount) {
-        r_error = "存档活动图泵回环数量非法";
+        r_error = "存档活动图耗散回流耦合边数量非法";
         return false;
     }
-    g.pumps.resize(np);
+    g.return_edges.resize(np);
     for (uint32_t i = 0; i < np; ++i) {
-        auto &p = g.pumps[i];
-        if (!rd.str(p.name, 4096) || !rd.i32(p.drive_door) || !rd.i32(p.pump_src) ||
-                !rd.i32(p.pump_dst) || !rd.f64(p.lift_ratio)) {
-            r_error = "存档活动图泵回环损坏";
+        auto &p = g.return_edges[i];
+        if (!rd.str(p.name, 4096) || !rd.i32(p.drive_door) || !rd.i32(p.src_container) ||
+                !rd.i32(p.dst_container) || !rd.f64(p.return_ratio)) {
+            r_error = "存档活动图耗散回流耦合边损坏";
             return false;
         }
     }
