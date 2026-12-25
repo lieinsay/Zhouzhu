@@ -632,6 +632,10 @@ bool ContainerWaterIslandHost::load_island(
         dam_seq_ = 0;
         barrel_seq_ = 0;
         loaded_ = true;
+        ++surface_topo_ver_;
+        ++canal_topo_ver_;
+        ++struct_topo_ver_;
+        reset_mesh_sync_cache_locked();
 
         rebuild_fast_lookup_locked();
         select_sample_station_locked();
@@ -1616,6 +1620,7 @@ bool ContainerWaterIslandHost::execute_dig_canal(
             0.5 * prev.length_m + width_m);
     registry_.set_water_binding({eid, new_cidx, new_didx});
     registry_.set_terrain_edit({eid, x0_m, z0_m, x1_m, z1_m, prev.bed_y_m, width_m, depth_m, false, 0.0});
+    ++canal_topo_ver_;
 
     r_entity_id = eid;
     return true;
@@ -1792,6 +1797,8 @@ bool ContainerWaterIslandHost::execute_place_earth_dam(
         true,
         crest_raise_m,
     });
+    ++surface_topo_ver_;
+    ++struct_topo_ver_;
 
     r_entity_id = eid;
     return true;
@@ -1870,6 +1877,7 @@ bool ContainerWaterIslandHost::execute_place_water_barrel(
             kRecipeWaterBarrel, scope_key_, x_m, ground_y_m, z_m, std::max(0.5, outer_r));
     registry_.set_water_binding({eid, new_cidx, -1});
     registry_.set_portable({eid, false, catch_m2});
+    ++struct_topo_ver_;
 
     r_entity_id = eid;
     return true;
@@ -1910,6 +1918,7 @@ bool ContainerWaterIslandHost::execute_tip_water_barrel(
     const double barrel_vol = state_.volumes_m3[static_cast<size_t>(barrel_cidx)];
 
     if (barrel_vol <= 0.0) {
+        ++struct_topo_ver_;
         r_transferred_m3 = 0.0;
         return true;
     }
@@ -1966,6 +1975,7 @@ bool ContainerWaterIslandHost::execute_tip_water_barrel(
     }
 
     r_transferred_m3 = barrel_vol - state_.volumes_m3[static_cast<size_t>(barrel_cidx)];
+    ++struct_topo_ver_;
     return true;
 }
 
@@ -2490,11 +2500,306 @@ bool ContainerWaterIslandHost::load_snapshot_from_dir(const std::string &save_di
         dam_seq_ = 0;
         barrel_seq_ = 0;
         loaded_ = true;
+        ++surface_topo_ver_;
+        ++canal_topo_ver_;
+        ++struct_topo_ver_;
+        reset_mesh_sync_cache_locked();
 
         rebuild_fast_lookup_locked();
         select_sample_station_locked();
     }
     return true;
+}
+
+void ContainerWaterIslandHost::reset_mesh_sync_cache_locked() noexcept {
+    synced_surface_topo_ver_ = 0;
+    synced_canal_topo_ver_ = 0;
+    synced_struct_topo_ver_ = 0;
+    synced_surface_heads_m_.clear();
+    synced_canal_vols_m3_.clear();
+    synced_fall_flows_m3s_.clear();
+    synced_struct_sig_.clear();
+}
+
+void ContainerWaterIslandHost::collect_surface_heads_locked(std::vector<double> &r_heads) const {
+    r_heads.clear();
+    if (!loaded_ || !world_) return;
+    const auto &g = world_->graph();
+    r_heads.reserve(topo_binding_.reach_spans.size() + topo_binding_.lake_containers.size());
+
+    auto eval_cid_head = [&](int32_t cid) -> double {
+        if (cid < 0 || static_cast<size_t>(cid) >= g.containers.size() ||
+                static_cast<size_t>(cid) >= state_.volumes_m3.size()) {
+            return std::numeric_limits<double>::quiet_NaN();
+        }
+        const auto &cd = g.containers[static_cast<size_t>(cid)];
+        if (cd.retired || cd.knots.empty()) {
+            return std::numeric_limits<double>::quiet_NaN();
+        }
+        const double vol = state_.volumes_m3[static_cast<size_t>(cid)];
+        const double head = world_->head_m(state_, cid);
+        const double bed = cd.knots.front().head_m;
+        if (vol <= 1e-6 || (head - bed) <= 1e-4) {
+            return std::numeric_limits<double>::quiet_NaN();
+        }
+        return head;
+    };
+
+    for (const auto &sp : topo_binding_.reach_spans) {
+        r_heads.push_back(eval_cid_head(sp.container_idx));
+    }
+    for (int32_t lcid : topo_binding_.lake_containers) {
+        r_heads.push_back(eval_cid_head(lcid));
+    }
+}
+
+void ContainerWaterIslandHost::collect_canal_vols_locked(std::vector<double> &r_vols) const {
+    r_vols.clear();
+    if (!loaded_ || !world_) return;
+    const auto &g = world_->graph();
+    for (const auto &tr : registry_.transforms().dense()) {
+        EntityKind kind = EntityKind::RiverSegment;
+        if (!registry_.try_get_kind(tr.entity_id, kind) || kind != EntityKind::ExcavatedCanal) continue;
+        const WaterBindingEntry *wb = registry_.find_water_binding(tr.entity_id);
+        double vol = 0.0;
+        if (wb && wb->container_idx >= 0 &&
+                static_cast<size_t>(wb->container_idx) < g.containers.size() &&
+                static_cast<size_t>(wb->container_idx) < state_.volumes_m3.size() &&
+                !g.containers[static_cast<size_t>(wb->container_idx)].retired) {
+            vol = state_.volumes_m3[static_cast<size_t>(wb->container_idx)];
+        }
+        r_vols.push_back(vol);
+    }
+}
+
+void ContainerWaterIslandHost::collect_fall_flows_locked(std::vector<SyncedFallFlow> &r_falls) const {
+    r_falls.clear();
+    if (!loaded_ || !world_) return;
+    const auto &g = world_->graph();
+    for (size_t e = 0; e < g.doors.size(); ++e) {
+        const auto &dd = g.doors[e];
+        if (!dd.feeds_waterfall || dd.retired) continue;
+        const double q_now = std::max(0.0, world_->door_flow_rate_m3s(state_, static_cast<int32_t>(e)));
+        const double inflight = (e < state_.waterfall_inflight_m3.size()) ? state_.waterfall_inflight_m3[e] : 0.0;
+        if (!(q_now > 1e-4 || inflight > 1e-6)) continue;
+        const double q_eff = std::max(q_now, inflight / std::max(1.0, dd.waterfall_delay_s));
+        r_falls.push_back({static_cast<int32_t>(e), q_eff, inflight});
+    }
+}
+
+void ContainerWaterIslandHost::collect_struct_sig_locked(std::vector<SyncedStructureSig> &r_sigs) const {
+    r_sigs.clear();
+    if (!loaded_ || !world_) return;
+    const auto &g = world_->graph();
+    for (const auto &tr : registry_.transforms().dense()) {
+        EntityKind kind = EntityKind::RiverSegment;
+        if (!registry_.try_get_kind(tr.entity_id, kind)) continue;
+        if (kind == EntityKind::EarthDam) {
+            const WaterBindingEntry *wb = registry_.find_water_binding(tr.entity_id);
+            double sill_m = tr.y_m;
+            double breached = 0.0;
+            if (wb && wb->primary_door_idx >= 0 &&
+                    static_cast<size_t>(wb->primary_door_idx) < state_.doors.size()) {
+                const auto &ds = state_.doors[static_cast<size_t>(wb->primary_door_idx)];
+                sill_m = ds.sill_m;
+                breached = ds.breached ? 1.0 : 0.0;
+            }
+            r_sigs.push_back({tr.entity_id, kind, sill_m, breached});
+        } else if (kind == EntityKind::WaterBarrel) {
+            const WaterBindingEntry *wb = registry_.find_water_binding(tr.entity_id);
+            double vol = 0.0;
+            double head = tr.y_m;
+            if (wb && wb->container_idx >= 0 &&
+                    static_cast<size_t>(wb->container_idx) < g.containers.size() &&
+                    static_cast<size_t>(wb->container_idx) < state_.volumes_m3.size() &&
+                    !g.containers[static_cast<size_t>(wb->container_idx)].retired) {
+                vol = state_.volumes_m3[static_cast<size_t>(wb->container_idx)];
+                head = world_->head_m(state_, wb->container_idx);
+            }
+            r_sigs.push_back({tr.entity_id, kind, vol, head});
+        }
+    }
+}
+
+void ContainerWaterIslandHost::sync_static_surface_cache_locked() const {
+    collect_surface_heads_locked(synced_surface_heads_m_);
+    synced_surface_topo_ver_ = surface_topo_ver_;
+}
+
+void ContainerWaterIslandHost::sync_dynamic_overlay_cache_locked() const {
+    collect_canal_vols_locked(synced_canal_vols_m3_);
+    collect_fall_flows_locked(synced_fall_flows_m3s_);
+    collect_struct_sig_locked(synced_struct_sig_);
+    synced_canal_topo_ver_ = canal_topo_ver_;
+    synced_struct_topo_ver_ = struct_topo_ver_;
+}
+
+MeshDirtyFlags ContainerWaterIslandHost::check_mesh_dirty(
+        double surface_head_tol_m,
+        double fall_rel_tol,
+        double dyn_vol_tol_m3) const {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    MeshDirtyFlags flags;
+    if (!loaded_ || !world_ || !pkg_.body) {
+        return flags;
+    }
+
+    const double head_tol = std::max(0.0, std::isfinite(surface_head_tol_m) ? surface_head_tol_m : 0.02);
+    const double rel_tol = std::max(0.0, std::isfinite(fall_rel_tol) ? fall_rel_tol : 0.08);
+    const double vol_tol = std::max(0.0, std::isfinite(dyn_vol_tol_m3) ? dyn_vol_tol_m3 : 0.001);
+
+    // 1. 静态河湖大水面水位与拓扑检查
+    std::vector<double> cur_heads;
+    collect_surface_heads_locked(cur_heads);
+    if (synced_surface_topo_ver_ != surface_topo_ver_ ||
+            cur_heads.size() != synced_surface_heads_m_.size()) {
+        flags.surface_changed = true;
+    }
+    const size_t common_heads = std::min(cur_heads.size(), synced_surface_heads_m_.size());
+    const auto &g = world_->graph();
+    for (size_t i = 0; i < common_heads; ++i) {
+        const double cur_h = cur_heads[i];
+        const double prev_h = synced_surface_heads_m_[i];
+        const bool cur_dry = std::isnan(cur_h);
+        const bool prev_dry = std::isnan(prev_h);
+        if (cur_dry && prev_dry) {
+            continue;
+        }
+        if (cur_dry != prev_dry) {
+            flags.surface_changed = true;
+            int32_t cid = -1;
+            if (i < topo_binding_.reach_spans.size()) {
+                cid = topo_binding_.reach_spans[i].container_idx;
+            } else {
+                const size_t li = i - topo_binding_.reach_spans.size();
+                if (li < topo_binding_.lake_containers.size()) {
+                    cid = topo_binding_.lake_containers[li];
+                }
+            }
+            double bed = 0.0;
+            if (cid >= 0 && static_cast<size_t>(cid) < g.containers.size() &&
+                    !g.containers[static_cast<size_t>(cid)].knots.empty()) {
+                bed = g.containers[static_cast<size_t>(cid)].knots.front().head_m;
+            }
+            const double wet_h = cur_dry ? prev_h : cur_h;
+            flags.max_head_delta_m = std::max(flags.max_head_delta_m, std::max(0.0, wet_h - bed));
+        } else {
+            const double dh = std::abs(cur_h - prev_h);
+            flags.max_head_delta_m = std::max(flags.max_head_delta_m, dh);
+            if (dh >= head_tol) {
+                flags.surface_changed = true;
+            }
+        }
+    }
+
+    // 2. 动态水渠检查
+    std::vector<double> cur_canals;
+    collect_canal_vols_locked(cur_canals);
+    if (synced_canal_topo_ver_ != canal_topo_ver_ ||
+            cur_canals.size() != synced_canal_vols_m3_.size()) {
+        flags.dynamic_changed = true;
+    } else {
+        for (size_t i = 0; i < cur_canals.size(); ++i) {
+            const bool cur_wet = (cur_canals[i] > 1e-6);
+            const bool prev_wet = (synced_canal_vols_m3_[i] > 1e-6);
+            if (cur_wet != prev_wet ||
+                    std::abs(cur_canals[i] - synced_canal_vols_m3_[i]) >= vol_tol) {
+                flags.dynamic_changed = true;
+                break;
+            }
+        }
+    }
+
+    // 3. 活跃悬崖瀑布检查
+    std::vector<SyncedFallFlow> cur_falls;
+    collect_fall_flows_locked(cur_falls);
+    if (cur_falls.size() != synced_fall_flows_m3s_.size()) {
+        flags.waterfall_changed = true;
+    } else {
+        for (size_t i = 0; i < cur_falls.size(); ++i) {
+            if (cur_falls[i].door_idx != synced_fall_flows_m3s_[i].door_idx) {
+                flags.waterfall_changed = true;
+                break;
+            }
+            const double max_q = std::max({
+                1e-4,
+                cur_falls[i].eff_flow_m3s,
+                synced_fall_flows_m3s_[i].eff_flow_m3s,
+            });
+            const double rel_q = std::abs(cur_falls[i].eff_flow_m3s - synced_fall_flows_m3s_[i].eff_flow_m3s) / max_q;
+            const double max_inf = std::max(cur_falls[i].inflight_m3, synced_fall_flows_m3s_[i].inflight_m3);
+            const double rel_inf = (max_inf > 1e-3)
+                    ? (std::abs(cur_falls[i].inflight_m3 - synced_fall_flows_m3s_[i].inflight_m3) / max_inf)
+                    : 0.0;
+            if (rel_q >= rel_tol || rel_inf >= rel_tol) {
+                flags.waterfall_changed = true;
+                break;
+            }
+        }
+    }
+
+    // 4. 土坝与露天接雨木桶状态检查
+    std::vector<SyncedStructureSig> cur_structs;
+    collect_struct_sig_locked(cur_structs);
+    if (synced_struct_topo_ver_ != struct_topo_ver_ ||
+            cur_structs.size() != synced_struct_sig_.size()) {
+        flags.structures_changed = true;
+    } else {
+        const double barrel_vol_tol = std::min(vol_tol, 1e-4);
+        for (size_t i = 0; i < cur_structs.size(); ++i) {
+            const auto &cs = cur_structs[i];
+            const auto &ps = synced_struct_sig_[i];
+            if (cs.entity_id != ps.entity_id || cs.kind != ps.kind) {
+                flags.structures_changed = true;
+                break;
+            }
+            if (cs.kind == EntityKind::EarthDam) {
+                if (std::abs(cs.value_a - ps.value_a) >= 0.005 || cs.value_b != ps.value_b) {
+                    flags.structures_changed = true;
+                    break;
+                }
+            } else if (cs.kind == EntityKind::WaterBarrel) {
+                const bool cur_wet = (cs.value_a > 1e-6);
+                const bool prev_wet = (ps.value_a > 1e-6);
+                if (cur_wet != prev_wet ||
+                        std::abs(cs.value_a - ps.value_a) >= barrel_vol_tol ||
+                        std::abs(cs.value_b - ps.value_b) >= 0.002) {
+                    flags.structures_changed = true;
+                    break;
+                }
+            }
+        }
+    }
+
+    return flags;
+}
+
+void ContainerWaterIslandHost::build_static_water_surface_mesh(WaterSurfaceMeshData &r_surface) const {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    if (!loaded_ || !world_ || !pkg_.body) {
+        r_surface.clear();
+        return;
+    }
+    zhouzhu::world_compose::build_static_water_surface_mesh(
+            *pkg_.body, model_, *world_, state_, registry_, r_surface, &topo_binding_);
+    sync_static_surface_cache_locked();
+}
+
+void ContainerWaterIslandHost::build_dynamic_overlay_meshes(
+        WaterSurfaceMeshData &r_canal_surface,
+        WaterfallMeshData &r_falls,
+        StructureOverlayMeshData &r_structures) const {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    if (!loaded_ || !world_ || !pkg_.body) {
+        r_canal_surface.clear();
+        r_falls.clear();
+        r_structures.clear();
+        return;
+    }
+    zhouzhu::world_compose::build_dynamic_overlay_meshes(
+            *pkg_.body, model_, *world_, state_, registry_,
+            r_canal_surface, r_falls, r_structures, &topo_binding_);
+    sync_dynamic_overlay_cache_locked();
 }
 
 void ContainerWaterIslandHost::build_meshes(
@@ -2511,6 +2816,8 @@ void ContainerWaterIslandHost::build_meshes(
     build_container_water_meshes(
             *pkg_.body, model_, *world_, state_, registry_,
             r_surface, r_falls, r_structures, &topo_binding_);
+    sync_static_surface_cache_locked();
+    sync_dynamic_overlay_cache_locked();
 }
 
 HostStats ContainerWaterIslandHost::get_stats() const {

@@ -91,6 +91,14 @@ struct HostStats {
     double sample_station_bed_y = 0.0;
 };
 
+struct MeshDirtyFlags {
+    bool surface_changed = false;     // 天然河湖水位变化 >= tol 或拓扑版本号改变
+    bool dynamic_changed = false;     // 动态水渠水量/水位变化 >= tol 或水渠拓扑改变
+    bool waterfall_changed = false;   // 活跃瀑布流量/在途变化 >= rel_tol 或增删
+    bool structures_changed = false;  // 土坝/木桶数量、水位或溃决状态变化
+    double max_head_delta_m = 0.0;
+};
+
 class ContainerWaterIslandHost final : public zhouzhu::kernel::IWaterSurfaceView {
 public:
     ContainerWaterIslandHost();
@@ -158,7 +166,19 @@ public:
     bool save_snapshot_to_dir(const std::string &save_dir, std::string &r_error) const;
     bool load_snapshot_from_dir(const std::string &save_dir, std::string &r_error);
 
-    // 只读三维网格生成与统计查询
+    // 只读三维网格脏检查、分层生成与统计查询
+    MeshDirtyFlags check_mesh_dirty(
+            double surface_head_tol_m = 0.02,
+            double fall_rel_tol = 0.08,
+            double dyn_vol_tol_m3 = 0.001) const;
+
+    void build_static_water_surface_mesh(WaterSurfaceMeshData &r_surface) const;
+
+    void build_dynamic_overlay_meshes(
+            WaterSurfaceMeshData &r_canal_surface,
+            WaterfallMeshData &r_falls,
+            StructureOverlayMeshData &r_structures) const;
+
     void build_meshes(
             WaterSurfaceMeshData &r_surface,
             WaterfallMeshData &r_falls,
@@ -228,8 +248,28 @@ private:
         double stream_power_kw = 0.0;
     };
 
+    struct SyncedFallFlow {
+        int32_t door_idx = -1;
+        double eff_flow_m3s = 0.0;
+        double inflight_m3 = 0.0;
+    };
+
+    struct SyncedStructureSig {
+        EntityId entity_id = kInvalidEntityId;
+        EntityKind kind = EntityKind::RiverSegment;
+        double value_a = 0.0; // WaterBarrel: volume_m3; EarthDam: door sill_m
+        double value_b = 0.0; // WaterBarrel: head_m;    EarthDam: breached (1.0/0.0)
+    };
+
     void rebuild_fast_lookup_locked();
     void select_sample_station_locked();
+    void reset_mesh_sync_cache_locked() noexcept;
+    void collect_surface_heads_locked(std::vector<double> &r_heads) const;
+    void collect_canal_vols_locked(std::vector<double> &r_vols) const;
+    void collect_fall_flows_locked(std::vector<SyncedFallFlow> &r_falls) const;
+    void collect_struct_sig_locked(std::vector<SyncedStructureSig> &r_sigs) const;
+    void sync_static_surface_cache_locked() const;
+    void sync_dynamic_overlay_cache_locked() const;
 
     CanalPreview preview_dig_canal_locked(
             double x0_m, double z0_m,
@@ -280,6 +320,18 @@ private:
 
     std::unordered_map<int32_t, size_t> container_to_reach_span_;
     std::unordered_map<int32_t, int32_t> container_to_lake_id_;
+
+    uint64_t surface_topo_ver_ = 1;
+    uint64_t canal_topo_ver_ = 1;
+    uint64_t struct_topo_ver_ = 1;
+
+    mutable uint64_t synced_surface_topo_ver_ = 0;
+    mutable uint64_t synced_canal_topo_ver_ = 0;
+    mutable uint64_t synced_struct_topo_ver_ = 0;
+    mutable std::vector<double> synced_surface_heads_m_;
+    mutable std::vector<double> synced_canal_vols_m3_;
+    mutable std::vector<SyncedFallFlow> synced_fall_flows_m3s_;
+    mutable std::vector<SyncedStructureSig> synced_struct_sig_;
 
     std::unique_ptr<LiveServerImpl> live_server_;
 };

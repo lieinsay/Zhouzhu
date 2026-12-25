@@ -74,8 +74,13 @@ private:
     void ensure_render_nodes();
     void sync_world_shading();
     void rebuild_meshes_now();
+    void rebuild_static_surface_now();
+    void rebuild_dynamic_overlays_now();
 
-    void upload_surface_mesh(const zhouzhu::world_compose::WaterSurfaceMeshData &p_data);
+    void upload_water_mesh(
+            MeshInstance3D *p_node,
+            const zhouzhu::world_compose::WaterSurfaceMeshData &p_data,
+            int64_t &r_count);
     void upload_waterfall_mesh(const zhouzhu::world_compose::WaterfallMeshData &p_data);
     void upload_structures_mesh(const zhouzhu::world_compose::StructureOverlayMeshData &p_data);
 
@@ -83,6 +88,7 @@ private:
     ObjectID bound_world_id_;
 
     MeshInstance3D *surface_mesh_node_ = nullptr;
+    MeshInstance3D *canal_mesh_node_ = nullptr;
     MeshInstance3D *waterfall_mesh_node_ = nullptr;
     MeshInstance3D *structures_mesh_node_ = nullptr;
 
@@ -91,14 +97,21 @@ private:
     Ref<StandardMaterial3D> structures_material_;
 
     zhouzhu::world_compose::WaterSurfaceMeshData surface_buf_;
+    zhouzhu::world_compose::WaterSurfaceMeshData canal_buf_;
     zhouzhu::world_compose::WaterfallMeshData waterfall_buf_;
     zhouzhu::world_compose::StructureOverlayMeshData structures_buf_;
 
-    double mesh_refresh_interval_s_ = 0.08;
-    double mesh_refresh_accum_s_ = 0.0;
+    double mesh_refresh_interval_s_ = 0.15;
+    uint64_t last_surface_refresh_usec_ = 0;
+    uint64_t last_dynamic_refresh_usec_ = 0;
+    double last_step_ms_ = 0.0;
+
     int64_t surface_vertex_count_ = 0;
+    int64_t canal_vertex_count_ = 0;
     int64_t waterfall_vertex_count_ = 0;
     int64_t structure_vertex_count_ = 0;
+    int64_t surface_rebuilds_ = 0;
+    int64_t dynamic_rebuilds_ = 0;
     int64_t mesh_rebuilds_ = 0;
     String last_error_;
 };

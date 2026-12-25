@@ -24,6 +24,7 @@ var current_station_idx := 0
 var last_barrel_id: int = 0
 var last_action_msg := "就绪"
 var last_clock_day := 0.0
+var sim_accum_s := 0.0
 var hud_accum_s := 0.0
 
 var prior_day_seconds := 0.0
@@ -221,17 +222,21 @@ func _process(delta: float) -> void:
 
 	var clock := get_node_or_null("/root/GameClock") as WorldClock
 	if auto_step and clock != null and not get_tree().paused:
-		var now_day := clock.get_calendar_day()
-		var dt_s := (now_day - last_clock_day) * 86400.0
-		last_clock_day = now_day
-		if dt_s > 1e-4:
-			if not water_host.step_simulation(minf(dt_s, 3600.0)):
-				last_action_msg = "步进警告: " + water_host.get_last_error()
+		sim_accum_s += delta
+		if sim_accum_s >= 0.05:
+			sim_accum_s = 0.0
+			var now_day := clock.get_calendar_day()
+			var dt_s := (now_day - last_clock_day) * 86400.0
+			last_clock_day = now_day
+			if dt_s > 1e-4:
+				if not water_host.step_simulation(minf(dt_s, 3600.0)):
+					last_action_msg = "步进警告: " + water_host.get_last_error()
 	elif clock != null:
+		sim_accum_s = 0.0
 		last_clock_day = clock.get_calendar_day()
 
 	hud_accum_s += delta
-	if hud_accum_s >= 0.15:
+	if hud_accum_s >= 0.30:
 		hud_accum_s = 0.0
 		_update_hud()
 

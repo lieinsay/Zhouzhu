@@ -442,6 +442,8 @@ void project_to_seg2d(double px, double pz, double ax, double az, double bx, dou
 }
 
 struct LakeCorner {
+    int32_t c = 0;
+    int32_t r = 0;
     double x = 0.0;
     double z = 0.0;
     double ground_d = -1.0; // 真实光学水深 head_m - ground_y
@@ -449,46 +451,22 @@ struct LakeCorner {
     bool wet = false;
 };
 
+template <typename GetWetVertFn, typename GetShoreVertFn>
 void emit_marching_lake_triangle(
         WaterSurfaceMeshData &r_surface,
         const LakeCorner &a,
         const LakeCorner &b,
         const LakeCorner &c,
-        double head_m,
         const Vec3f &up_nrm,
-        const Vec4f &lake_tan) {
+        GetWetVertFn &&get_wet_v,
+        GetShoreVertFn &&get_shore_v) {
     const int wet_cnt = (a.wet ? 1 : 0) + (b.wet ? 1 : 0) + (c.wet ? 1 : 0);
     if (wet_cnt == 0) return;
 
-    const float yf = static_cast<float>(head_m);
-    const float y_shore = static_cast<float>(head_m - 0.04); // 岸线微沉 4cm 防漏光
-
-    auto make_wet_v = [&](const LakeCorner &p) -> int32_t {
-        return add_surface_vert(
-                r_surface,
-                {static_cast<float>(p.x), yf, static_cast<float>(p.z)},
-                up_nrm,
-                lake_tan,
-                {0.0f, 0.0f, 1.0f, static_cast<float>(std::max(0.005, p.ground_d))});
-    };
-
-    auto make_shore_v = [&](const LakeCorner &w, const LakeCorner &dry) -> int32_t {
-        const double denom = w.d - dry.d;
-        const double t = (std::abs(denom) > 1e-9) ? std::clamp(w.d / denom, 0.0, 1.0) : 0.5;
-        const float sx = static_cast<float>(w.x + t * (dry.x - w.x));
-        const float sz = static_cast<float>(w.z + t * (dry.z - w.z));
-        return add_surface_vert(
-                r_surface,
-                {sx, y_shore, sz},
-                up_nrm,
-                lake_tan,
-                {0.0f, 0.0f, 1.0f, 0.0f});
-    };
-
     if (wet_cnt == 3) {
-        const int32_t i0 = make_wet_v(a);
-        const int32_t i1 = make_wet_v(b);
-        const int32_t i2 = make_wet_v(c);
+        const int32_t i0 = get_wet_v(a);
+        const int32_t i1 = get_wet_v(b);
+        const int32_t i2 = get_wet_v(c);
         emit_tri_facing(r_surface.positions, r_surface.indices, i0, i1, i2, up_nrm);
         return;
     }
@@ -499,9 +477,9 @@ void emit_marching_lake_triangle(
         const LakeCorner &w = *pts[static_cast<size_t>(wi)];
         const LakeCorner &d1 = *pts[static_cast<size_t>((wi + 1) % 3)];
         const LakeCorner &d2 = *pts[static_cast<size_t>((wi + 2) % 3)];
-        const int32_t iw = make_wet_v(w);
-        const int32_t is1 = make_shore_v(w, d1);
-        const int32_t is2 = make_shore_v(w, d2);
+        const int32_t iw = get_wet_v(w);
+        const int32_t is1 = get_shore_v(w, d1);
+        const int32_t is2 = get_shore_v(w, d2);
         emit_tri_facing(r_surface.positions, r_surface.indices, iw, is1, is2, up_nrm);
         return;
     }
@@ -511,10 +489,10 @@ void emit_marching_lake_triangle(
     const LakeCorner &dry = *pts[static_cast<size_t>(di)];
     const LakeCorner &w1 = *pts[static_cast<size_t>((di + 1) % 3)];
     const LakeCorner &w2 = *pts[static_cast<size_t>((di + 2) % 3)];
-    const int32_t iw1 = make_wet_v(w1);
-    const int32_t is1 = make_shore_v(w1, dry);
-    const int32_t is2 = make_shore_v(w2, dry);
-    const int32_t iw2 = make_wet_v(w2);
+    const int32_t iw1 = get_wet_v(w1);
+    const int32_t is1 = get_shore_v(w1, dry);
+    const int32_t is2 = get_shore_v(w2, dry);
+    const int32_t iw2 = get_wet_v(w2);
     emit_quad_facing(r_surface.positions, r_surface.indices, iw1, is1, is2, iw2, up_nrm);
 }
 
@@ -1014,130 +992,411 @@ MeshTopoBinding build_mesh_topo_binding(
     return out;
 }
 
-void build_container_water_meshes(
-        const isl::IslandBody3D &body,
-        const cw::IslandContainerModel &model,
-        const cw::ContainerWorld &world,
-        const cw::WorldState &state,
-        const EntityRegistry &registry,
-        WaterSurfaceMeshData &r_surface,
-        WaterfallMeshData &r_falls,
-        StructureOverlayMeshData &r_structures,
-        const MeshTopoBinding *topo_binding) {
-    r_surface.clear();
-    r_falls.clear();
-    r_structures.clear();
+namespace {
 
+// 记录各外流河道末跨最后一个有效贴岸断面的实时几何，供悬崖瀑布崖唇零缝隙衔接
+struct LiveReachTerminal {
+    bool valid = false;
+    double lip_x = 0.0;
+    double lip_y = 0.0;
+    double lip_z = 0.0;
+    double dir_x = 1.0;
+    double dir_z = 0.0;
+    double wet_w = 0.0;
+};
+
+struct SpanHydraulics {
+    double head_m = 0.0;
+    double h_local = 0.0;
+    double h_up = 0.0;
+    double s_start = 0.0;
+    double s_span = 1.0;
+    int32_t st_lo = 0;
+    int32_t st_hi = 0;
+    bool has_dam_here = false;
+};
+
+struct SolvedReachSection {
+    double bed_floor_y = 0.0;
+    double y_surf = 0.0;
+    double depth_m = 0.0;
+    double left_offset = 0.0;
+    double right_offset = 0.0;
+    double wet_w = 0.0;
+    double half_max_w = 4.0;
+    double tx = 1.0;
+    double tz = 0.0;
+    double lx = 0.0;
+    double lz = 1.0;
+};
+
+bool valid_world_state_for_mesh(const cw::ContainerWorld &world, const cw::WorldState &state) noexcept {
     const auto &g = world.graph();
-    if (g.containers.empty() || state.volumes_m3.size() != g.containers.size() ||
-            state.doors.size() != g.doors.size()) {
-        return;
-    }
+    return !g.containers.empty() &&
+            state.volumes_m3.size() == g.containers.size() &&
+            state.doors.size() == g.doors.size();
+}
 
-    MeshTopoBinding local_topo;
-    const MeshTopoBinding &topo = topo_binding ? *topo_binding : (local_topo = build_mesh_topo_binding(body, model));
-
-    const Vec3f kUpNormal{0.0f, 1.0f, 0.0f};
-
-    // 预扫描已有夯土坝拦截的河段容器集合（允许该容器在岸坡约束内呈现真实库区雍水）
-    std::unordered_set<int32_t> dammed_containers;
+std::unordered_set<int32_t> collect_dammed_containers(const EntityRegistry &registry) {
+    std::unordered_set<int32_t> dammed;
     for (const auto &tr : registry.transforms().dense()) {
         EntityKind kind = EntityKind::RiverSegment;
         if (!registry.try_get_kind(tr.entity_id, kind) || kind != EntityKind::EarthDam) continue;
         if (const WaterBindingEntry *wb = registry.find_water_binding(tr.entity_id)) {
             if (wb->container_idx >= 0) {
-                dammed_containers.insert(wb->container_idx);
+                dammed.insert(wb->container_idx);
+            }
+        }
+    }
+    return dammed;
+}
+
+bool resolve_span_hydraulics(
+        const isl::IslandBody3D &body,
+        const cw::ContainerWorld &world,
+        const cw::WorldState &state,
+        const MeshTopoBinding &topo,
+        const std::unordered_set<int32_t> &dammed_containers,
+        size_t si,
+        SpanHydraulics &r_out) {
+    const auto &g = world.graph();
+    const auto &sp = topo.reach_spans[si];
+    if (sp.record_id < 0 || static_cast<size_t>(sp.record_id) >= body.reaches.size()) return false;
+    if (sp.container_idx < 0 || static_cast<size_t>(sp.container_idx) >= g.containers.size()) return false;
+    const auto &cdef = g.containers[static_cast<size_t>(sp.container_idx)];
+    if (cdef.retired || cdef.knots.empty()) return false;
+
+    const double vol = state.volumes_m3[static_cast<size_t>(sp.container_idx)];
+    const double head_m = world.head_m(state, sp.container_idx);
+    const double c_bed_m = cdef.knots.front().head_m;
+    const double h_local = head_m - c_bed_m;
+    if (vol <= 1e-6 || h_local <= 1e-4) {
+        return false;
+    }
+
+    const auto &rc = body.reaches[static_cast<size_t>(sp.record_id)];
+    if (rc.stations.size() < 2) return false;
+    const int32_t st_lo = std::clamp<int32_t>(sp.st_lo, 0, static_cast<int32_t>(rc.stations.size()) - 1);
+    const int32_t st_hi = std::clamp<int32_t>(sp.st_hi, st_lo, static_cast<int32_t>(rc.stations.size()) - 1);
+    if (st_hi <= st_lo) return false;
+
+    // 仅当上游串联子容器与本段之间未被土坝/关闸隔断时才平滑继承交界水深，保留坝前坝后真实水位落差
+    double h_up = h_local;
+    if (si > 0 && topo.reach_spans[si - 1].record_id == sp.record_id &&
+            topo.reach_spans[si - 1].st_hi == st_lo) {
+        const auto &prev_sp = topo.reach_spans[si - 1];
+        const int32_t prev_cid = prev_sp.container_idx;
+        bool prev_door_dammed = (dammed_containers.count(prev_cid) > 0);
+        if (!prev_door_dammed && prev_sp.downstream_door_idx >= 0 &&
+                static_cast<size_t>(prev_sp.downstream_door_idx) < g.doors.size()) {
+            const auto &pdd = g.doors[static_cast<size_t>(prev_sp.downstream_door_idx)];
+            const auto &pds = state.doors[static_cast<size_t>(prev_sp.downstream_door_idx)];
+            if (pdd.erodible_boundary || pds.conductance <= 1e-3) {
+                prev_door_dammed = true;
+            }
+        }
+        if (!prev_door_dammed && prev_cid >= 0 &&
+                static_cast<size_t>(prev_cid) < g.containers.size() &&
+                !g.containers[static_cast<size_t>(prev_cid)].retired &&
+                state.volumes_m3[static_cast<size_t>(prev_cid)] > 1e-6) {
+            const double prev_head = world.head_m(state, prev_cid);
+            const double prev_bed = g.containers[static_cast<size_t>(prev_cid)].knots.front().head_m;
+            const double prev_h = prev_head - prev_bed;
+            if (prev_h > 1e-4) {
+                h_up = prev_h;
             }
         }
     }
 
-    // 记录各外流河道末跨最后一个有效贴岸断面的实时几何，供悬崖瀑布崖唇零缝隙衔接
-    struct LiveReachTerminal {
-        bool valid = false;
-        double lip_x = 0.0;
-        double lip_y = 0.0;
-        double lip_z = 0.0;
-        double dir_x = 1.0;
-        double dir_z = 0.0;
-        double wet_w = 0.0;
-    };
-    std::vector<LiveReachTerminal> reach_terminals(body.reaches.size());
-    std::unordered_map<int32_t, size_t> container_to_span_idx;
-    container_to_span_idx.reserve(topo.reach_spans.size());
-    for (size_t si = 0; si < topo.reach_spans.size(); ++si) {
-        if (topo.reach_spans[si].container_idx >= 0) {
-            container_to_span_idx[topo.reach_spans[si].container_idx] = si;
+    const bool has_dam_here = (dammed_containers.count(sp.container_idx) > 0) ||
+            (sp.downstream_door_idx >= 0 &&
+             static_cast<size_t>(sp.downstream_door_idx) < g.doors.size() &&
+             (g.doors[static_cast<size_t>(sp.downstream_door_idx)].erodible_boundary ||
+              state.doors[static_cast<size_t>(sp.downstream_door_idx)].conductance <= 1e-3));
+
+    r_out.head_m = head_m;
+    r_out.h_local = h_local;
+    r_out.h_up = h_up;
+    r_out.s_start = rc.stations[static_cast<size_t>(st_lo)].s_m;
+    r_out.s_span = std::max(1e-3, rc.stations[static_cast<size_t>(st_hi)].s_m - r_out.s_start);
+    r_out.st_lo = st_lo;
+    r_out.st_hi = st_hi;
+    r_out.has_dam_here = has_dam_here;
+    return true;
+}
+
+bool solve_reach_station_section(
+        const isl::ContinuousReach &rc,
+        const ReachSegMeshSpan &sp,
+        const ReachCrossSectionCache &cs,
+        const SpanHydraulics &hyd,
+        SolvedReachSection &r_sec) noexcept {
+    const int32_t j = cs.station_idx;
+    const auto &st = rc.stations[static_cast<size_t>(j)];
+    const double u = std::clamp((st.s_m - hyd.s_start) / hyd.s_span, 0.0, 1.0);
+    const double h_slope = hyd.h_up + (hyd.h_local - hyd.h_up) * u;
+
+    // 内槽实测最低地面（防止局部样条/交汇端盖地面略高于 z_thalweg 时薄水钻入地下）
+    double inner_min_gy = std::numeric_limits<double>::infinity();
+    for (int col = 3; col <= 5; ++col) {
+        if ((cs.land_mask & static_cast<uint16_t>(1u << col)) != 0 &&
+                cs.coast_dist_m[static_cast<size_t>(col)] > 0.0f) {
+            inner_min_gy = std::min(inner_min_gy, static_cast<double>(cs.ground_y[static_cast<size_t>(col)]));
         }
     }
+    double bed_floor_y = static_cast<double>(cs.center_bed_y);
+    if (std::isfinite(inner_min_gy) && inner_min_gy > bed_floor_y &&
+            inner_min_gy <= st.z_thalweg + std::max(0.60, st.d_max_m * 1.25)) {
+        bed_floor_y = inner_min_gy;
+    }
+
+    double y_surf = bed_floor_y + std::min(h_slope, std::max(0.25, st.d_max_m));
+
+    // 仅在土坝雍水区、真实漫岸涨水或入湖缓流回水区允许受两岸真实山体约束的水位抬升（严禁陡坡悬空水桥）
+    const bool allow_backwater = hyd.has_dam_here ||
+            (hyd.h_local > st.d_max_m * 1.05 && st.slope < 0.025) ||
+            (sp.seg_idx == sp.seg_count - 1 && rc.into_lake >= 0 && st.slope < 0.018);
+    if (allow_backwater && hyd.head_m > y_surf) {
+        double left_rim = bed_floor_y;
+        double right_rim = bed_floor_y;
+        for (int col = 0; col <= 4; ++col) {
+            if ((cs.land_mask & static_cast<uint16_t>(1u << col)) != 0) {
+                left_rim = std::max(left_rim, static_cast<double>(cs.ground_y[static_cast<size_t>(col)]));
+            }
+        }
+        for (int col = 4; col <= 8; ++col) {
+            if ((cs.land_mask & static_cast<uint16_t>(1u << col)) != 0) {
+                right_rim = std::max(right_rim, static_cast<double>(cs.ground_y[static_cast<size_t>(col)]));
+            }
+        }
+        const double valley_rim_y = std::min(left_rim, right_rim);
+        const double max_backwater_y = bed_floor_y + std::max(st.d_max_m * 2.5, hyd.h_local);
+        const double bank_cap_y = std::max(y_surf, valley_rim_y - 0.02);
+        y_surf = std::max(y_surf, std::min({hyd.head_m, max_backwater_y, bank_cap_y}));
+    }
+
+    const double half_max_w = static_cast<double>(cs.half_max_w);
+    auto col_is_valid_land = [&](int col) noexcept -> bool {
+        return ((cs.land_mask & static_cast<uint16_t>(1u << col)) != 0) &&
+                (cs.coast_dist_m[static_cast<size_t>(col)] > 0.0f);
+    };
+
+    // 定位河心或内槽最湿种子列
+    int seed_col = -1;
+    if (col_is_valid_land(4) && (y_surf - static_cast<double>(cs.ground_y[4])) > 1e-3) {
+        seed_col = 4;
+    } else {
+        double best_seed_d = 1e-3;
+        for (int cand : {3, 5, 2, 6}) {
+            if (!col_is_valid_land(cand)) continue;
+            if (std::abs(cross_col_offset_m(cand, half_max_w)) > 0.65 * st.w_bf_m + 1.2) continue;
+            const double d_cand = y_surf - static_cast<double>(cs.ground_y[static_cast<size_t>(cand)]);
+            if (d_cand > best_seed_d) {
+                best_seed_d = d_cand;
+                seed_col = cand;
+            }
+        }
+    }
+    if (seed_col < 0) {
+        return false;
+    }
+
+    // 向左扫描干湿交界（含离岛崖缘截断与河岸背坡下坠防悬空保护）
+    double left_offset = cross_col_offset_m(seed_col, half_max_w);
+    double peak_left_gy = static_cast<double>(cs.ground_y[static_cast<size_t>(seed_col)]);
+    for (int col = seed_col - 1; col >= 0; --col) {
+        const double off_prev = cross_col_offset_m(col + 1, half_max_w);
+        const double off_cur = cross_col_offset_m(col, half_max_w);
+        if (!col_is_valid_land(col)) {
+            const double cd_prev = std::max(0.0, static_cast<double>(cs.coast_dist_m[static_cast<size_t>(col + 1)]));
+            const double cd_cur = static_cast<double>(cs.coast_dist_m[static_cast<size_t>(col)]);
+            const double denom = cd_prev - cd_cur;
+            const double t = (denom > 1e-6) ? std::clamp((cd_prev - 0.30) / denom, 0.0, 0.85) : 0.0;
+            left_offset = off_prev + t * (off_cur - off_prev);
+            break;
+        }
+        const double gy_cur = static_cast<double>(cs.ground_y[static_cast<size_t>(col)]);
+        if (std::abs(off_cur) > 0.55 * st.w_bf_m && gy_cur < peak_left_gy - 0.20) {
+            left_offset = off_prev;
+            break;
+        }
+        peak_left_gy = std::max(peak_left_gy, gy_cur);
+
+        const double d_prev = y_surf - static_cast<double>(cs.ground_y[static_cast<size_t>(col + 1)]);
+        const double d_cur = y_surf - gy_cur;
+        if (d_cur <= 0.0) {
+            const double denom = d_prev - d_cur;
+            const double t = (denom > 1e-9) ? std::clamp(d_prev / denom, 0.0, 1.0) : 0.5;
+            left_offset = off_prev + t * (off_cur - off_prev);
+            break;
+        }
+        left_offset = off_cur;
+    }
+
+    // 向右扫描干湿交界（含离岛崖缘截断与河岸背坡下坠防悬空保护）
+    double right_offset = cross_col_offset_m(seed_col, half_max_w);
+    double peak_right_gy = static_cast<double>(cs.ground_y[static_cast<size_t>(seed_col)]);
+    for (int col = seed_col + 1; col < ReachCrossSectionCache::kCols; ++col) {
+        const double off_prev = cross_col_offset_m(col - 1, half_max_w);
+        const double off_cur = cross_col_offset_m(col, half_max_w);
+        if (!col_is_valid_land(col)) {
+            const double cd_prev = std::max(0.0, static_cast<double>(cs.coast_dist_m[static_cast<size_t>(col - 1)]));
+            const double cd_cur = static_cast<double>(cs.coast_dist_m[static_cast<size_t>(col)]);
+            const double denom = cd_prev - cd_cur;
+            const double t = (denom > 1e-6) ? std::clamp((cd_prev - 0.30) / denom, 0.0, 0.85) : 0.0;
+            right_offset = off_prev + t * (off_cur - off_prev);
+            break;
+        }
+        const double gy_cur = static_cast<double>(cs.ground_y[static_cast<size_t>(col)]);
+        if (std::abs(off_cur) > 0.55 * st.w_bf_m && gy_cur < peak_right_gy - 0.20) {
+            right_offset = off_prev;
+            break;
+        }
+        peak_right_gy = std::max(peak_right_gy, gy_cur);
+
+        const double d_prev = y_surf - static_cast<double>(cs.ground_y[static_cast<size_t>(col - 1)]);
+        const double d_cur = y_surf - gy_cur;
+        if (d_cur <= 0.0) {
+            const double denom = d_prev - d_cur;
+            const double t = (denom > 1e-9) ? std::clamp(d_prev / denom, 0.0, 1.0) : 0.5;
+            right_offset = off_prev + t * (off_cur - off_prev);
+            break;
+        }
+        right_offset = off_cur;
+    }
+
+    if (right_offset - left_offset < 0.25) {
+        const double mid_off = 0.5 * (left_offset + right_offset);
+        left_offset = std::max(-half_max_w, mid_off - 0.14);
+        right_offset = std::min(half_max_w, mid_off + 0.14);
+    }
+    const double wet_w = right_offset - left_offset;
+    if (wet_w < 0.10) {
+        return false;
+    }
+
+    double tx = 1.0;
+    double tz = 0.0;
+    station_unit_tangent(rc, j, tx, tz);
+
+    r_sec.bed_floor_y = bed_floor_y;
+    r_sec.y_surf = y_surf;
+    r_sec.depth_m = std::max(0.02, y_surf - bed_floor_y);
+    r_sec.left_offset = left_offset;
+    r_sec.right_offset = right_offset;
+    r_sec.wet_w = wet_w;
+    r_sec.half_max_w = half_max_w;
+    r_sec.tx = tx;
+    r_sec.tz = tz;
+    r_sec.lx = -tz;
+    r_sec.lz = tx;
+    return true;
+}
+
+LiveReachTerminal eval_reach_terminal_fast(
+        const isl::IslandBody3D &body,
+        const cw::ContainerWorld &world,
+        const cw::WorldState &state,
+        const MeshTopoBinding &topo,
+        const std::unordered_set<int32_t> &dammed_containers,
+        size_t span_idx) {
+    LiveReachTerminal term;
+    SpanHydraulics hyd;
+    if (!resolve_span_hydraulics(body, world, state, topo, dammed_containers, span_idx, hyd)) {
+        return term;
+    }
+    const auto &sp = topo.reach_spans[span_idx];
+    const auto &rc = body.reaches[static_cast<size_t>(sp.record_id)];
+
+    std::vector<ReachCrossSectionCache> fallback_sections;
+    const std::vector<ReachCrossSectionCache> *sections_ptr = &sp.cross_sections;
+    if (sections_ptr->empty()) {
+        uint32_t dummy_calls = 0;
+        for (int32_t j = hyd.st_lo; j <= hyd.st_hi; ++j) {
+            fallback_sections.push_back(sample_station_cross_section(body, rc, j, dummy_calls));
+        }
+        sections_ptr = &fallback_sections;
+    }
+
+    double last_term_depth_m = 0.2;
+    for (const auto &cs : *sections_ptr) {
+        const int32_t j = cs.station_idx;
+        if (j < hyd.st_lo || j > hyd.st_hi) continue;
+        if (!cs.center_land || cs.center_coast_dist_m <= 0.28f) {
+            if (sp.seg_idx == sp.seg_count - 1 && rc.exits_island()) {
+                break;
+            }
+            continue;
+        }
+        SolvedReachSection sec;
+        if (!solve_reach_station_section(rc, sp, cs, hyd, sec)) {
+            continue;
+        }
+        const auto &st = rc.stations[static_cast<size_t>(j)];
+        const double mid_off = 0.5 * (sec.left_offset + sec.right_offset);
+        term.valid = true;
+        term.lip_x = st.x + sec.lx * mid_off;
+        term.lip_y = sec.y_surf;
+        term.lip_z = st.z + sec.lz * mid_off;
+        term.dir_x = sec.tx;
+        term.dir_z = sec.tz;
+        term.wet_w = sec.wet_w;
+        last_term_depth_m = sec.depth_m;
+    }
+
+    if (term.valid && static_cast<size_t>(sp.record_id) < topo.reach_lips.size()) {
+        const auto &wlc = topo.reach_lips[static_cast<size_t>(sp.record_id)];
+        if (wlc.valid) {
+            const double ext_dist = std::hypot(wlc.lip_x - term.lip_x, wlc.lip_z - term.lip_z);
+            if (ext_dist > 0.5 && ext_dist <= 45.0) {
+                const double h_keep = std::clamp(last_term_depth_m, 0.08, 2.5);
+                const double lip_target_y = std::clamp(term.lip_y, wlc.lip_bed_y + 0.06, wlc.lip_bed_y + h_keep);
+                term.lip_x = wlc.lip_x;
+                term.lip_y = lip_target_y;
+                term.lip_z = wlc.lip_z;
+                term.dir_x = wlc.dir_x;
+                term.dir_z = wlc.dir_z;
+            }
+        }
+    }
+    return term;
+}
+
+void append_static_water_surface(
+        const isl::IslandBody3D &body,
+        const cw::IslandContainerModel &model,
+        const cw::ContainerWorld &world,
+        const cw::WorldState &state,
+        const EntityRegistry &registry,
+        const MeshTopoBinding &topo,
+        WaterSurfaceMeshData &r_surface,
+        std::vector<LiveReachTerminal> *r_reach_terminals) {
+    const auto &g = world.graph();
+    const Vec3f kUpNormal{0.0f, 1.0f, 0.0f};
+    const std::unordered_set<int32_t> dammed_containers = collect_dammed_containers(registry);
+
+    std::vector<LiveReachTerminal> local_terminals;
+    std::vector<LiveReachTerminal> &reach_terminals = r_reach_terminals ? *r_reach_terminals : local_terminals;
+    reach_terminals.assign(body.reaches.size(), LiveReachTerminal{});
 
     // -----------------------------------------------------------------------
     // 1. 天然河道（R*）：9 列预缓存地形裁岸 + 精确 d=0 干湿交界插值 + 7 列光滑贴岸网格
     // -----------------------------------------------------------------------
     for (size_t si = 0; si < topo.reach_spans.size(); ++si) {
-        const auto &sp = topo.reach_spans[si];
-        if (sp.record_id < 0 || static_cast<size_t>(sp.record_id) >= body.reaches.size()) continue;
-        if (sp.container_idx < 0 || static_cast<size_t>(sp.container_idx) >= g.containers.size()) continue;
-        const auto &cdef = g.containers[static_cast<size_t>(sp.container_idx)];
-        if (cdef.retired || cdef.knots.empty()) continue;
-
-        const double vol = state.volumes_m3[static_cast<size_t>(sp.container_idx)];
-        const double head_m = world.head_m(state, sp.container_idx);
-        const double c_bed_m = cdef.knots.front().head_m;
-        const double h_local = head_m - c_bed_m;
-        if (vol <= 1e-6 || h_local <= 1e-4) {
+        SpanHydraulics hyd;
+        if (!resolve_span_hydraulics(body, world, state, topo, dammed_containers, si, hyd)) {
             continue;
         }
-
+        const auto &sp = topo.reach_spans[si];
         const auto &rc = body.reaches[static_cast<size_t>(sp.record_id)];
-        if (rc.stations.size() < 2) continue;
-        const int32_t st_lo = std::clamp<int32_t>(sp.st_lo, 0, static_cast<int32_t>(rc.stations.size()) - 1);
-        const int32_t st_hi = std::clamp<int32_t>(sp.st_hi, st_lo, static_cast<int32_t>(rc.stations.size()) - 1);
-        if (st_hi <= st_lo) continue;
-
-        // 仅当上游串联子容器与本段之间未被土坝/关闸隔断时才平滑继承交界水深，保留坝前坝后真实水位落差
-        double h_up = h_local;
-        if (si > 0 && topo.reach_spans[si - 1].record_id == sp.record_id &&
-                topo.reach_spans[si - 1].st_hi == st_lo) {
-            const auto &prev_sp = topo.reach_spans[si - 1];
-            const int32_t prev_cid = prev_sp.container_idx;
-            bool prev_door_dammed = (dammed_containers.count(prev_cid) > 0);
-            if (!prev_door_dammed && prev_sp.downstream_door_idx >= 0 &&
-                    static_cast<size_t>(prev_sp.downstream_door_idx) < g.doors.size()) {
-                const auto &pdd = g.doors[static_cast<size_t>(prev_sp.downstream_door_idx)];
-                const auto &pds = state.doors[static_cast<size_t>(prev_sp.downstream_door_idx)];
-                if (pdd.erodible_boundary || pds.conductance <= 1e-3) {
-                    prev_door_dammed = true;
-                }
-            }
-            if (!prev_door_dammed && prev_cid >= 0 &&
-                    static_cast<size_t>(prev_cid) < g.containers.size() &&
-                    !g.containers[static_cast<size_t>(prev_cid)].retired &&
-                    state.volumes_m3[static_cast<size_t>(prev_cid)] > 1e-6) {
-                const double prev_head = world.head_m(state, prev_cid);
-                const double prev_bed = g.containers[static_cast<size_t>(prev_cid)].knots.front().head_m;
-                const double prev_h = prev_head - prev_bed;
-                if (prev_h > 1e-4) {
-                    h_up = prev_h;
-                }
-            }
-        }
-
-        const bool has_dam_here = (dammed_containers.count(sp.container_idx) > 0) ||
-                (sp.downstream_door_idx >= 0 &&
-                 static_cast<size_t>(sp.downstream_door_idx) < g.doors.size() &&
-                 (g.doors[static_cast<size_t>(sp.downstream_door_idx)].erodible_boundary ||
-                  state.doors[static_cast<size_t>(sp.downstream_door_idx)].conductance <= 1e-3));
-
         const double q_eff = compute_container_effective_flow_m3s(
                 world, state, model, sp.container_idx, sp.downstream_door_idx);
-        const double s_start = rc.stations[static_cast<size_t>(st_lo)].s_m;
-        const double s_span = std::max(1e-3, rc.stations[static_cast<size_t>(st_hi)].s_m - s_start);
 
         std::vector<ReachCrossSectionCache> fallback_sections;
         const std::vector<ReachCrossSectionCache> *sections_ptr = &sp.cross_sections;
         if (sections_ptr->empty()) {
             uint32_t dummy_calls = 0;
-            for (int32_t j = st_lo; j <= st_hi; ++j) {
+            for (int32_t j = hyd.st_lo; j <= hyd.st_hi; ++j) {
                 fallback_sections.push_back(sample_station_cross_section(body, rc, j, dummy_calls));
             }
             sections_ptr = &fallback_sections;
@@ -1153,7 +1412,7 @@ void build_container_water_meshes(
 
         for (const auto &cs : *sections_ptr) {
             const int32_t j = cs.station_idx;
-            if (j < st_lo || j > st_hi) continue;
+            if (j < hyd.st_lo || j > hyd.st_hi) continue;
 
             // 严禁悬空越崖：离开陆地或临近悬崖外缘 <= 0.28m 立即截断河道水面带
             if (!cs.center_land || cs.center_coast_dist_m <= 0.28f) {
@@ -1164,186 +1423,41 @@ void build_container_water_meshes(
                 continue;
             }
 
+            SolvedReachSection sec;
+            if (!solve_reach_station_section(rc, sp, cs, hyd, sec)) {
+                has_prev_row = false;
+                continue;
+            }
+
             const auto &st = rc.stations[static_cast<size_t>(j)];
-            const double u = std::clamp((st.s_m - s_start) / s_span, 0.0, 1.0);
-            const double h_slope = h_up + (h_local - h_up) * u;
-
-            // 内槽实测最低地面（防止局部样条/交汇端盖地面略高于 z_thalweg 时薄水钻入地下）
-            double inner_min_gy = std::numeric_limits<double>::infinity();
-            for (int col = 3; col <= 5; ++col) {
-                if ((cs.land_mask & static_cast<uint16_t>(1u << col)) != 0 &&
-                        cs.coast_dist_m[static_cast<size_t>(col)] > 0.0f) {
-                    inner_min_gy = std::min(inner_min_gy, static_cast<double>(cs.ground_y[static_cast<size_t>(col)]));
-                }
-            }
-            double bed_floor_y = static_cast<double>(cs.center_bed_y);
-            if (std::isfinite(inner_min_gy) && inner_min_gy > bed_floor_y &&
-                    inner_min_gy <= st.z_thalweg + std::max(0.60, st.d_max_m * 1.25)) {
-                bed_floor_y = inner_min_gy;
-            }
-
-            double y_surf = bed_floor_y + std::min(h_slope, std::max(0.25, st.d_max_m));
-
-            // 仅在土坝雍水区、真实漫岸涨水或入湖缓流回水区允许受两岸真实山体约束的水位抬升（严禁陡坡悬空水桥）
-            const bool allow_backwater = has_dam_here ||
-                    (h_local > st.d_max_m * 1.05 && st.slope < 0.025) ||
-                    (sp.seg_idx == sp.seg_count - 1 && rc.into_lake >= 0 && st.slope < 0.018);
-            if (allow_backwater && head_m > y_surf) {
-                double left_rim = bed_floor_y;
-                double right_rim = bed_floor_y;
-                for (int col = 0; col <= 4; ++col) {
-                    if ((cs.land_mask & static_cast<uint16_t>(1u << col)) != 0) {
-                        left_rim = std::max(left_rim, static_cast<double>(cs.ground_y[static_cast<size_t>(col)]));
-                    }
-                }
-                for (int col = 4; col <= 8; ++col) {
-                    if ((cs.land_mask & static_cast<uint16_t>(1u << col)) != 0) {
-                        right_rim = std::max(right_rim, static_cast<double>(cs.ground_y[static_cast<size_t>(col)]));
-                    }
-                }
-                const double valley_rim_y = std::min(left_rim, right_rim);
-                const double max_backwater_y = bed_floor_y + std::max(st.d_max_m * 2.5, h_local);
-                const double bank_cap_y = std::max(y_surf, valley_rim_y - 0.02);
-                y_surf = std::max(y_surf, std::min({head_m, max_backwater_y, bank_cap_y}));
-            }
-
-            const double half_max_w = static_cast<double>(cs.half_max_w);
-            auto col_is_valid_land = [&](int col) noexcept -> bool {
-                return ((cs.land_mask & static_cast<uint16_t>(1u << col)) != 0) &&
-                        (cs.coast_dist_m[static_cast<size_t>(col)] > 0.0f);
-            };
-
-            // 定位河心或内槽最湿种子列
-            int seed_col = -1;
-            if (col_is_valid_land(4) && (y_surf - static_cast<double>(cs.ground_y[4])) > 1e-3) {
-                seed_col = 4;
-            } else {
-                double best_seed_d = 1e-3;
-                for (int cand : {3, 5, 2, 6}) {
-                    if (!col_is_valid_land(cand)) continue;
-                    if (std::abs(cross_col_offset_m(cand, half_max_w)) > 0.65 * st.w_bf_m + 1.2) continue;
-                    const double d_cand = y_surf - static_cast<double>(cs.ground_y[static_cast<size_t>(cand)]);
-                    if (d_cand > best_seed_d) {
-                        best_seed_d = d_cand;
-                        seed_col = cand;
-                    }
-                }
-            }
-            if (seed_col < 0) {
-                has_prev_row = false;
-                continue;
-            }
-
-            // 向左扫描干湿交界（含离岛崖缘截断与河岸背坡下坠防悬空保护）
-            double left_offset = cross_col_offset_m(seed_col, half_max_w);
-            double peak_left_gy = static_cast<double>(cs.ground_y[static_cast<size_t>(seed_col)]);
-            for (int col = seed_col - 1; col >= 0; --col) {
-                const double off_prev = cross_col_offset_m(col + 1, half_max_w);
-                const double off_cur = cross_col_offset_m(col, half_max_w);
-                if (!col_is_valid_land(col)) {
-                    const double cd_prev = std::max(0.0, static_cast<double>(cs.coast_dist_m[static_cast<size_t>(col + 1)]));
-                    const double cd_cur = static_cast<double>(cs.coast_dist_m[static_cast<size_t>(col)]);
-                    const double denom = cd_prev - cd_cur;
-                    const double t = (denom > 1e-6) ? std::clamp((cd_prev - 0.30) / denom, 0.0, 0.85) : 0.0;
-                    left_offset = off_prev + t * (off_cur - off_prev);
-                    break;
-                }
-                const double gy_cur = static_cast<double>(cs.ground_y[static_cast<size_t>(col)]);
-                if (std::abs(off_cur) > 0.55 * st.w_bf_m && gy_cur < peak_left_gy - 0.20) {
-                    left_offset = off_prev;
-                    break;
-                }
-                peak_left_gy = std::max(peak_left_gy, gy_cur);
-
-                const double d_prev = y_surf - static_cast<double>(cs.ground_y[static_cast<size_t>(col + 1)]);
-                const double d_cur = y_surf - gy_cur;
-                if (d_cur <= 0.0) {
-                    const double denom = d_prev - d_cur;
-                    const double t = (denom > 1e-9) ? std::clamp(d_prev / denom, 0.0, 1.0) : 0.5;
-                    left_offset = off_prev + t * (off_cur - off_prev);
-                    break;
-                }
-                left_offset = off_cur;
-            }
-
-            // 向右扫描干湿交界（含离岛崖缘截断与河岸背坡下坠防悬空保护）
-            double right_offset = cross_col_offset_m(seed_col, half_max_w);
-            double peak_right_gy = static_cast<double>(cs.ground_y[static_cast<size_t>(seed_col)]);
-            for (int col = seed_col + 1; col < ReachCrossSectionCache::kCols; ++col) {
-                const double off_prev = cross_col_offset_m(col - 1, half_max_w);
-                const double off_cur = cross_col_offset_m(col, half_max_w);
-                if (!col_is_valid_land(col)) {
-                    const double cd_prev = std::max(0.0, static_cast<double>(cs.coast_dist_m[static_cast<size_t>(col - 1)]));
-                    const double cd_cur = static_cast<double>(cs.coast_dist_m[static_cast<size_t>(col)]);
-                    const double denom = cd_prev - cd_cur;
-                    const double t = (denom > 1e-6) ? std::clamp((cd_prev - 0.30) / denom, 0.0, 0.85) : 0.0;
-                    right_offset = off_prev + t * (off_cur - off_prev);
-                    break;
-                }
-                const double gy_cur = static_cast<double>(cs.ground_y[static_cast<size_t>(col)]);
-                if (std::abs(off_cur) > 0.55 * st.w_bf_m && gy_cur < peak_right_gy - 0.20) {
-                    right_offset = off_prev;
-                    break;
-                }
-                peak_right_gy = std::max(peak_right_gy, gy_cur);
-
-                const double d_prev = y_surf - static_cast<double>(cs.ground_y[static_cast<size_t>(col - 1)]);
-                const double d_cur = y_surf - gy_cur;
-                if (d_cur <= 0.0) {
-                    const double denom = d_prev - d_cur;
-                    const double t = (denom > 1e-9) ? std::clamp(d_prev / denom, 0.0, 1.0) : 0.5;
-                    right_offset = off_prev + t * (off_cur - off_prev);
-                    break;
-                }
-                right_offset = off_cur;
-            }
-
-            if (right_offset - left_offset < 0.25) {
-                const double mid_off = 0.5 * (left_offset + right_offset);
-                left_offset = std::max(-half_max_w, mid_off - 0.14);
-                right_offset = std::min(half_max_w, mid_off + 0.14);
-            }
-            const double wet_w = right_offset - left_offset;
-            if (wet_w < 0.10) {
-                has_prev_row = false;
-                continue;
-            }
-
-            double tx = 1.0;
-            double tz = 0.0;
-            station_unit_tangent(rc, j, tx, tz);
-            const double lx = -tz;
-            const double lz = tx;
-
-            const double depth_m = std::max(0.02, y_surf - bed_floor_y);
-            const double speed = std::clamp(q_eff / std::max(0.25, wet_w * depth_m), 0.0, 12.0);
-            const Vec4f tan{static_cast<float>(tx), 0.0f, static_cast<float>(tz), 1.0f};
+            const double speed = std::clamp(q_eff / std::max(0.25, sec.wet_w * sec.depth_m), 0.0, 12.0);
+            const Vec4f tan{static_cast<float>(sec.tx), 0.0f, static_cast<float>(sec.tz), 1.0f};
 
             std::array<int32_t, kRenderCrossCols> cur_row{};
             for (int k = 0; k < kRenderCrossCols; ++k) {
                 const double u_lat = static_cast<double>(k) / static_cast<double>(kRenderCrossCols - 1);
-                const double off_k = left_offset + u_lat * wet_w;
+                const double off_k = sec.left_offset + u_lat * sec.wet_w;
                 const bool is_shore = (k == 0 || k == kRenderCrossCols - 1);
 
-                const float px = static_cast<float>(st.x + lx * off_k);
-                const float py = static_cast<float>(is_shore ? (y_surf - 0.05) : y_surf);
-                const float pz = static_cast<float>(st.z + lz * off_k);
+                const float px = static_cast<float>(st.x + sec.lx * off_k);
+                const float py = static_cast<float>(is_shore ? (sec.y_surf - 0.05) : sec.y_surf);
+                const float pz = static_cast<float>(st.z + sec.lz * off_k);
 
                 float d_vert = 0.0f;
                 if (!is_shore) {
-                    const double f_col = std::clamp(((off_k / half_max_w) + 1.0) * 4.0, 0.0, 8.0);
+                    const double f_col = std::clamp(((off_k / sec.half_max_w) + 1.0) * 4.0, 0.0, 8.0);
                     const int c0 = std::min(7, static_cast<int>(std::floor(f_col)));
                     const double alpha = f_col - static_cast<double>(c0);
                     const double gy_interp =
                             (1.0 - alpha) * static_cast<double>(cs.ground_y[static_cast<size_t>(c0)]) +
                             alpha * static_cast<double>(cs.ground_y[static_cast<size_t>(c0 + 1)]);
-                    d_vert = static_cast<float>(std::max(0.015, y_surf - gy_interp));
+                    d_vert = static_cast<float>(std::max(0.015, sec.y_surf - gy_interp));
                 }
 
                 // 近岸流速柔和衰减、主槽保持真实流速
                 const double vel_profile = is_shore ? 0.55 : (0.75 + 0.30 * std::sin(kPi * u_lat));
-                const float vx = static_cast<float>(tx * speed * vel_profile);
-                const float vz = static_cast<float>(tz * speed * vel_profile);
+                const float vx = static_cast<float>(sec.tx * speed * vel_profile);
+                const float vz = static_cast<float>(sec.tz * speed * vel_profile);
 
                 cur_row[static_cast<size_t>(k)] = add_surface_vert(
                         r_surface,
@@ -1370,19 +1484,19 @@ void build_container_water_meshes(
             has_prev_row = true;
 
             if (sp.seg_idx == sp.seg_count - 1) {
-                const double mid_off = 0.5 * (left_offset + right_offset);
+                const double mid_off = 0.5 * (sec.left_offset + sec.right_offset);
                 auto &term = reach_terminals[static_cast<size_t>(sp.record_id)];
                 term.valid = true;
-                term.lip_x = st.x + lx * mid_off;
-                term.lip_y = y_surf;
-                term.lip_z = st.z + lz * mid_off;
-                term.dir_x = tx;
-                term.dir_z = tz;
-                term.wet_w = wet_w;
+                term.lip_x = st.x + sec.lx * mid_off;
+                term.lip_y = sec.y_surf;
+                term.lip_z = st.z + sec.lz * mid_off;
+                term.dir_x = sec.tx;
+                term.dir_z = sec.tz;
+                term.wet_w = sec.wet_w;
                 has_last_term_row = true;
                 last_term_row = cur_row;
-                last_term_bed_y = bed_floor_y;
-                last_term_depth_m = depth_m;
+                last_term_bed_y = sec.bed_floor_y;
+                last_term_depth_m = sec.depth_m;
                 last_term_speed = speed;
             }
         }
@@ -1474,7 +1588,7 @@ void build_container_water_meshes(
     }
 
     // -----------------------------------------------------------------------
-    // 2. 天然湖泊（L*）：真实湖盆 Marching Triangles 等值线贴岸
+    // 2. 天然湖泊（L*）：真实湖盆 Marching Triangles 等值线贴岸（局部顶点缓存精确去重）
     // -----------------------------------------------------------------------
     const Vec4f kLakeTangent{1.0f, 0.0f, 0.0f, 1.0f};
 
@@ -1499,9 +1613,19 @@ void build_container_water_meshes(
                     lg.ground_y.size() == grid_total &&
                     lg.land.size() == grid_total) {
                 const bool has_barrier = (lg.barrier_y.size() == grid_total);
+                const float yf = static_cast<float>(head_m);
+                const float y_shore = static_cast<float>(head_m - 0.04); // 岸线微沉 4cm 防漏光
+
+                std::vector<int32_t> wet_vid(grid_total, -1);
+                std::vector<int32_t> edge_h_vid(grid_total, -1);
+                std::vector<int32_t> edge_v_vid(grid_total, -1);
+                std::vector<int32_t> edge_d_vid(grid_total, -1);
+
                 auto eval_corner = [&](int32_t c, int32_t r) noexcept -> LakeCorner {
                     const size_t gi = static_cast<size_t>(r) * static_cast<size_t>(lg.cols) + static_cast<size_t>(c);
                     LakeCorner out_c;
+                    out_c.c = c;
+                    out_c.r = r;
                     out_c.x = lg.west_m + static_cast<double>(c) * lg.step_x_m;
                     out_c.z = lg.north_m + static_cast<double>(r) * lg.step_z_m;
                     if (!lg.land[gi]) {
@@ -1518,19 +1642,80 @@ void build_container_water_meshes(
                     return out_c;
                 };
 
+                auto get_wet_v = [&](const LakeCorner &p) -> int32_t {
+                    const size_t gi = static_cast<size_t>(p.r) * static_cast<size_t>(lg.cols) +
+                            static_cast<size_t>(p.c);
+                    int32_t &slot = wet_vid[gi];
+                    if (slot < 0) {
+                        slot = add_surface_vert(
+                                r_surface,
+                                {static_cast<float>(p.x), yf, static_cast<float>(p.z)},
+                                kUpNormal,
+                                kLakeTangent,
+                                {0.0f, 0.0f, 1.0f, static_cast<float>(std::max(0.005, p.ground_d))});
+                    }
+                    return slot;
+                };
+
+                auto get_shore_v = [&](const LakeCorner &w, const LakeCorner &dry) -> int32_t {
+                    const int32_t min_c = std::min(w.c, dry.c);
+                    const int32_t min_r = std::min(w.r, dry.r);
+                    const int32_t dc = std::abs(w.c - dry.c);
+                    const int32_t dr = std::abs(w.r - dry.r);
+                    const size_t ei = static_cast<size_t>(min_r) * static_cast<size_t>(lg.cols) +
+                            static_cast<size_t>(min_c);
+
+                    int32_t *slot_ptr = nullptr;
+                    if (dr == 0 && dc == 1) {
+                        slot_ptr = &edge_h_vid[ei];
+                    } else if (dc == 0 && dr == 1) {
+                        slot_ptr = &edge_v_vid[ei];
+                    } else if (dc == 1 && dr == 1 && (w.c - dry.c) == (w.r - dry.r)) {
+                        slot_ptr = &edge_d_vid[ei];
+                    }
+                    if (slot_ptr && *slot_ptr >= 0) {
+                        return *slot_ptr;
+                    }
+
+                    const double denom = w.d - dry.d;
+                    const double t = (std::abs(denom) > 1e-9) ? std::clamp(w.d / denom, 0.0, 1.0) : 0.5;
+                    const float sx = static_cast<float>(w.x + t * (dry.x - w.x));
+                    const float sz = static_cast<float>(w.z + t * (dry.z - w.z));
+                    const int32_t vid = add_surface_vert(
+                            r_surface,
+                            {sx, y_shore, sz},
+                            kUpNormal,
+                            kLakeTangent,
+                            {0.0f, 0.0f, 1.0f, 0.0f});
+                    if (slot_ptr) {
+                        *slot_ptr = vid;
+                    }
+                    return vid;
+                };
+
+                std::vector<LakeCorner> row_top(static_cast<size_t>(lg.cols));
+                std::vector<LakeCorner> row_bot(static_cast<size_t>(lg.cols));
+                for (int32_t c = 0; c < lg.cols; ++c) {
+                    row_top[static_cast<size_t>(c)] = eval_corner(c, 0);
+                }
+
                 for (int32_t r = 0; r + 1 < lg.rows; ++r) {
+                    for (int32_t c = 0; c < lg.cols; ++c) {
+                        row_bot[static_cast<size_t>(c)] = eval_corner(c, r + 1);
+                    }
                     for (int32_t c = 0; c + 1 < lg.cols; ++c) {
-                        const LakeCorner p00 = eval_corner(c, r);
-                        const LakeCorner p10 = eval_corner(c + 1, r);
-                        const LakeCorner p11 = eval_corner(c + 1, r + 1);
-                        const LakeCorner p01 = eval_corner(c, r + 1);
+                        const LakeCorner &p00 = row_top[static_cast<size_t>(c)];
+                        const LakeCorner &p10 = row_top[static_cast<size_t>(c + 1)];
+                        const LakeCorner &p11 = row_bot[static_cast<size_t>(c + 1)];
+                        const LakeCorner &p01 = row_bot[static_cast<size_t>(c)];
 
                         if (!p00.wet && !p10.wet && !p11.wet && !p01.wet) {
                             continue;
                         }
-                        emit_marching_lake_triangle(r_surface, p00, p10, p11, head_m, kUpNormal, kLakeTangent);
-                        emit_marching_lake_triangle(r_surface, p00, p11, p01, head_m, kUpNormal, kLakeTangent);
+                        emit_marching_lake_triangle(r_surface, p00, p10, p11, kUpNormal, get_wet_v, get_shore_v);
+                        emit_marching_lake_triangle(r_surface, p00, p11, p01, kUpNormal, get_wet_v, get_shore_v);
                     }
+                    std::swap(row_top, row_bot);
                 }
             }
         }
@@ -1569,9 +1754,42 @@ void build_container_water_meshes(
             }
         }
     }
+}
+
+void append_dynamic_overlays(
+        const isl::IslandBody3D &body,
+        const cw::IslandContainerModel &model,
+        const cw::ContainerWorld &world,
+        const cw::WorldState &state,
+        const EntityRegistry &registry,
+        const MeshTopoBinding &topo,
+        const std::vector<LiveReachTerminal> *opt_reach_terminals,
+        WaterSurfaceMeshData &r_canal_surface,
+        WaterfallMeshData &r_falls,
+        StructureOverlayMeshData &r_structures) {
+    const auto &g = world.graph();
+    const Vec3f kUpNormal{0.0f, 1.0f, 0.0f};
+
+    std::unordered_map<int32_t, size_t> container_to_span_idx;
+    std::vector<int32_t> reach_last_span_idx;
+    if (!opt_reach_terminals) {
+        reach_last_span_idx.assign(body.reaches.size(), -1);
+    }
+    container_to_span_idx.reserve(topo.reach_spans.size());
+    for (size_t si = 0; si < topo.reach_spans.size(); ++si) {
+        const auto &sp = topo.reach_spans[si];
+        if (sp.container_idx >= 0) {
+            container_to_span_idx[sp.container_idx] = si;
+        }
+        if (!opt_reach_terminals && sp.record_id >= 0 &&
+                static_cast<size_t>(sp.record_id) < reach_last_span_idx.size() &&
+                sp.seg_idx == sp.seg_count - 1) {
+            reach_last_span_idx[static_cast<size_t>(sp.record_id)] = static_cast<int32_t>(si);
+        }
+    }
 
     // -----------------------------------------------------------------------
-    // 3. 动态开挖水渠（ExcavatedCanal）：5 列贴合梯形渠槽（平底 width_m + 两侧 1.5m 斜坡护岸）+ 进水口 2.0m 插河衔接
+    // 1. 动态开挖水渠（ExcavatedCanal）：5 列贴合梯形渠槽（平底 width_m + 两侧 1.5m 斜坡护岸）+ 进水口 2.0m 插河衔接
     // -----------------------------------------------------------------------
     for (const auto &tr : registry.transforms().dense()) {
         EntityKind kind = EntityKind::RiverSegment;
@@ -1724,7 +1942,7 @@ void build_container_water_meshes(
                     d_col,
                 };
                 cur_cols[static_cast<size_t>(c)] = add_surface_vert(
-                        r_surface,
+                        r_canal_surface,
                         {static_cast<float>(cx + lx * off), py, static_cast<float>(cz + lz * off)},
                         kUpNormal,
                         tan,
@@ -1734,8 +1952,8 @@ void build_container_water_meshes(
             if (has_prev) {
                 for (int c = 0; c + 1 < kCanalCrossCols; ++c) {
                     emit_quad_facing(
-                            r_surface.positions,
-                            r_surface.indices,
+                            r_canal_surface.positions,
+                            r_canal_surface.indices,
                             prev_cols[static_cast<size_t>(c)],
                             prev_cols[static_cast<size_t>(c + 1)],
                             cur_cols[static_cast<size_t>(c + 1)],
@@ -1749,11 +1967,42 @@ void build_container_water_meshes(
     }
 
     // -----------------------------------------------------------------------
-    // 4. 悬崖外流瀑布水帘：真实崖唇零缝隙衔接 + 前 4 步圆弧翻唇 + 5 列拱形水帘 + 地形撞击截断 + 底部溅雾带
+    // 2. 悬崖外流瀑布水帘：真实崖唇零缝隙衔接 + 前 4 步圆弧翻唇 + 5 列拱形水帘 + 地形撞击截断 + 底部溅雾带
     // -----------------------------------------------------------------------
     constexpr int kFallSteps = 28;
     const double island_cx = body.x0_m + 0.5 * static_cast<double>(std::max(1, body.cols)) * body.spacing_m;
     const double island_cz = body.z0_m + 0.5 * static_cast<double>(std::max(1, body.rows)) * body.spacing_m;
+
+    bool dammed_ready = false;
+    std::unordered_set<int32_t> lazy_dammed;
+    std::unordered_map<int32_t, LiveReachTerminal> lazy_terminals;
+
+    auto lookup_reach_terminal = [&](int32_t rid) -> const LiveReachTerminal * {
+        if (rid < 0) return nullptr;
+        if (opt_reach_terminals) {
+            if (static_cast<size_t>(rid) < opt_reach_terminals->size()) {
+                return &(*opt_reach_terminals)[static_cast<size_t>(rid)];
+            }
+            return nullptr;
+        }
+        auto it = lazy_terminals.find(rid);
+        if (it != lazy_terminals.end()) {
+            return &it->second;
+        }
+        LiveReachTerminal computed;
+        if (static_cast<size_t>(rid) < reach_last_span_idx.size()) {
+            const int32_t si = reach_last_span_idx[static_cast<size_t>(rid)];
+            if (si >= 0) {
+                if (!dammed_ready) {
+                    lazy_dammed = collect_dammed_containers(registry);
+                    dammed_ready = true;
+                }
+                computed = eval_reach_terminal_fast(
+                        body, world, state, topo, lazy_dammed, static_cast<size_t>(si));
+            }
+        }
+        return &lazy_terminals.emplace(rid, computed).first->second;
+    };
 
     for (size_t e = 0; e < g.doors.size(); ++e) {
         const auto &dd = g.doors[e];
@@ -1788,15 +2037,14 @@ void build_container_water_meshes(
                 lip_y = lip_cache->lip_bed_y + 0.15;
                 resolved_lip = true;
             }
-            if (static_cast<size_t>(rid) < reach_terminals.size() &&
-                    reach_terminals[static_cast<size_t>(rid)].valid) {
-                const auto &term = reach_terminals[static_cast<size_t>(rid)];
-                lip_x = term.lip_x;
-                lip_y = term.lip_y; // 精确等于河道末站实际水面高程 y_surf（零缝隙）
-                lip_z = term.lip_z;
-                dir_x = term.dir_x;
-                dir_z = term.dir_z;
-                live_wet_w = term.wet_w;
+            const LiveReachTerminal *term_ptr = lookup_reach_terminal(rid);
+            if (term_ptr && term_ptr->valid) {
+                lip_x = term_ptr->lip_x;
+                lip_y = term_ptr->lip_y; // 精确等于河道末站实际水面高程 y_surf（零缝隙）
+                lip_z = term_ptr->lip_z;
+                dir_x = term_ptr->dir_x;
+                dir_z = term_ptr->dir_z;
+                live_wet_w = term_ptr->wet_w;
                 resolved_lip = true;
             } else if (!resolved_lip && static_cast<size_t>(rid) < body.reaches.size() &&
                     !body.reaches[static_cast<size_t>(rid)].stations.empty()) {
@@ -2373,6 +2621,71 @@ void build_container_water_meshes(
             }
         }
     }
+}
+
+} // namespace
+
+void build_static_water_surface_mesh(
+        const isl::IslandBody3D &body,
+        const cw::IslandContainerModel &model,
+        const cw::ContainerWorld &world,
+        const cw::WorldState &state,
+        const EntityRegistry &registry,
+        WaterSurfaceMeshData &r_static_surface,
+        const MeshTopoBinding *topo_binding) {
+    r_static_surface.clear();
+    if (!valid_world_state_for_mesh(world, state)) {
+        return;
+    }
+    MeshTopoBinding local_topo;
+    const MeshTopoBinding &topo = topo_binding ? *topo_binding : (local_topo = build_mesh_topo_binding(body, model));
+    append_static_water_surface(body, model, world, state, registry, topo, r_static_surface, nullptr);
+}
+
+void build_dynamic_overlay_meshes(
+        const isl::IslandBody3D &body,
+        const cw::IslandContainerModel &model,
+        const cw::ContainerWorld &world,
+        const cw::WorldState &state,
+        const EntityRegistry &registry,
+        WaterSurfaceMeshData &r_canal_surface,
+        WaterfallMeshData &r_falls,
+        StructureOverlayMeshData &r_structures,
+        const MeshTopoBinding *topo_binding) {
+    r_canal_surface.clear();
+    r_falls.clear();
+    r_structures.clear();
+    if (!valid_world_state_for_mesh(world, state)) {
+        return;
+    }
+    MeshTopoBinding local_topo;
+    const MeshTopoBinding &topo = topo_binding ? *topo_binding : (local_topo = build_mesh_topo_binding(body, model));
+    append_dynamic_overlays(body, model, world, state, registry, topo, nullptr, r_canal_surface, r_falls, r_structures);
+}
+
+void build_container_water_meshes(
+        const isl::IslandBody3D &body,
+        const cw::IslandContainerModel &model,
+        const cw::ContainerWorld &world,
+        const cw::WorldState &state,
+        const EntityRegistry &registry,
+        WaterSurfaceMeshData &r_surface,
+        WaterfallMeshData &r_falls,
+        StructureOverlayMeshData &r_structures,
+        const MeshTopoBinding *topo_binding) {
+    r_surface.clear();
+    r_falls.clear();
+    r_structures.clear();
+    if (!valid_world_state_for_mesh(world, state)) {
+        return;
+    }
+    MeshTopoBinding local_topo;
+    const MeshTopoBinding &topo = topo_binding ? *topo_binding : (local_topo = build_mesh_topo_binding(body, model));
+
+    std::vector<LiveReachTerminal> reach_terminals;
+    append_static_water_surface(body, model, world, state, registry, topo, r_surface, &reach_terminals);
+    append_dynamic_overlays(
+            body, model, world, state, registry, topo, &reach_terminals, r_surface, r_falls, r_structures);
 }
 
 } // namespace zhouzhu::world_compose

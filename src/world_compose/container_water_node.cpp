@@ -3,6 +3,7 @@
 #include "world/world.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
 #include <set>
@@ -19,6 +20,7 @@
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/shader.hpp>
+#include <godot_cpp/classes/time.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/core/object.hpp>
 #include <godot_cpp/variant/aabb.hpp>
@@ -41,6 +43,17 @@ namespace fs = std::filesystem;
 constexpr const char *kSurfaceShaderPath = "res://shaders/island_water.gdshader";
 constexpr const char *kWaterfallShaderPath = "res://shaders/container_waterfall.gdshader";
 constexpr real_t kPlanetCurveCullMarginM = 2000.0f;
+constexpr uint64_t kSurfaceRefreshIntervalUsec = 1000000ULL; // 1.0s 真实挂钟时间
+constexpr uint64_t kDynamicRefreshIntervalUsec = 150000ULL;  // 0.15s 真实挂钟时间
+
+uint64_t query_ticks_usec() noexcept {
+    if (auto *t = Time::get_singleton()) {
+        return t->get_ticks_usec();
+    }
+    const auto now = std::chrono::steady_clock::now().time_since_epoch();
+    return static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(now).count());
+}
 
 std::string to_utf8_std(const String &p_str) {
     const CharString cs = p_str.utf8();
@@ -256,6 +269,7 @@ void ContainerWaterHost::ensure_render_nodes() {
     };
 
     make_child(surface_mesh_node_, "SurfaceMesh", false);
+    make_child(canal_mesh_node_, "CanalMesh", false);
     make_child(waterfall_mesh_node_, "WaterfallMesh", false);
     make_child(structures_mesh_node_, "StructuresMesh", true);
 }
@@ -316,6 +330,10 @@ bool ContainerWaterHost::load_island_package(const String &p_package_dir, int p_
     }
 
     last_error_ = String();
+    surface_rebuilds_ = 0;
+    dynamic_rebuilds_ = 0;
+    mesh_rebuilds_ = 0;
+    last_step_ms_ = 0.0;
     ensure_render_nodes();
     sync_world_shading();
     rebuild_meshes_now();
@@ -323,16 +341,28 @@ bool ContainerWaterHost::load_island_package(const String &p_package_dir, int p_
 }
 
 bool ContainerWaterHost::step_simulation(double p_dt_s) {
+    const uint64_t t0_usec = query_ticks_usec();
     std::string err;
-    if (!host_->advance(p_dt_s, err)) {
+    const bool ok = host_->advance(p_dt_s, err);
+    const uint64_t t1_usec = query_ticks_usec();
+    last_step_ms_ = static_cast<double>(t1_usec >= t0_usec ? (t1_usec - t0_usec) : 0ULL) * 1.0e-3;
+    if (!ok) {
         last_error_ = String::utf8(err.c_str(), static_cast<int64_t>(err.size()));
         return false;
     }
     last_error_ = String();
     if (p_dt_s > 0.0) {
-        mesh_refresh_accum_s_ += p_dt_s;
-        if (mesh_refresh_interval_s_ <= 0.0 || mesh_refresh_accum_s_ >= mesh_refresh_interval_s_) {
-            rebuild_meshes_now();
+        const wc::MeshDirtyFlags dirty = host_->check_mesh_dirty(0.02, 0.08, 0.001);
+        const uint64_t now_usec = query_ticks_usec();
+        if (dirty.surface_changed &&
+                (last_surface_refresh_usec_ == 0 ||
+                 now_usec >= last_surface_refresh_usec_ + kSurfaceRefreshIntervalUsec)) {
+            rebuild_static_surface_now();
+        }
+        if ((dirty.dynamic_changed || dirty.waterfall_changed || dirty.structures_changed) &&
+                (last_dynamic_refresh_usec_ == 0 ||
+                 now_usec >= last_dynamic_refresh_usec_ + kDynamicRefreshIntervalUsec)) {
+            rebuild_dynamic_overlays_now();
         }
     }
     return true;
@@ -541,7 +571,8 @@ Dictionary ContainerWaterHost::dig_canal(
             } catch (...) {
             }
         }
-        rebuild_meshes_now();
+        rebuild_dynamic_overlays_now();
+        last_dynamic_refresh_usec_ = 0; // 允许紧接着的首步进水零延迟立即呈现渠面
     } else {
         last_error_ = String::utf8(err.c_str(), static_cast<int64_t>(err.size()));
     }
@@ -567,7 +598,8 @@ Dictionary ContainerWaterHost::place_earth_dam(double p_x, double p_z, double p_
     const bool ok = host_->execute_place_earth_dam(p_x, p_z, p_crest_raise_m, eid, err);
     if (ok) {
         last_error_ = String();
-        rebuild_meshes_now();
+        rebuild_dynamic_overlays_now();
+        last_surface_refresh_usec_ = 0;
     } else {
         last_error_ = String::utf8(err.c_str(), static_cast<int64_t>(err.size()));
     }
@@ -594,7 +626,7 @@ Dictionary ContainerWaterHost::place_water_barrel(double p_x, double p_z, double
     const bool ok = host_->execute_place_water_barrel(p_x, p_z, ground_y, eid, err);
     if (ok) {
         last_error_ = String();
-        rebuild_meshes_now();
+        rebuild_dynamic_overlays_now();
     } else {
         last_error_ = String::utf8(err.c_str(), static_cast<int64_t>(err.size()));
     }
@@ -612,7 +644,7 @@ Dictionary ContainerWaterHost::tip_water_barrel(int64_t p_entity_id) {
     const bool ok = host_->execute_tip_water_barrel(eid, transferred, err);
     if (ok) {
         last_error_ = String();
-        rebuild_meshes_now();
+        rebuild_dynamic_overlays_now();
     } else {
         last_error_ = String::utf8(err.c_str(), static_cast<int64_t>(err.size()));
     }
@@ -686,11 +718,16 @@ Dictionary ContainerWaterHost::get_stats() const {
     d["sample_station_z"] = st.sample_station_z;
     d["sample_station_bed_y"] = st.sample_station_bed_y;
 
-    d["surface_vertex_count"] = surface_vertex_count_;
+    d["surface_vertex_count"] = surface_vertex_count_ + canal_vertex_count_;
+    d["static_surface_vertex_count"] = surface_vertex_count_;
+    d["canal_vertex_count"] = canal_vertex_count_;
     d["waterfall_vertex_count"] = waterfall_vertex_count_;
     d["structure_vertex_count"] = structure_vertex_count_;
     d["last_error"] = last_error_;
-    d["mesh_rebuilds"] = mesh_rebuilds_;
+    d["surface_rebuilds"] = surface_rebuilds_;
+    d["dynamic_rebuilds"] = dynamic_rebuilds_;
+    d["mesh_rebuilds"] = surface_rebuilds_ + dynamic_rebuilds_;
+    d["last_step_ms"] = last_step_ms_;
     d["legacy_water_suppressed"] = world ? world->get_suppress_legacy_water() : false;
     return d;
 }
@@ -707,25 +744,48 @@ void ContainerWaterHost::set_mesh_refresh_interval(double p_s) {
     }
 }
 
-void ContainerWaterHost::rebuild_meshes_now() {
+void ContainerWaterHost::rebuild_static_surface_now() {
     ensure_render_nodes();
     sync_world_shading();
 
     surface_buf_.clear();
+    host_->build_static_water_surface_mesh(surface_buf_);
+    upload_water_mesh(surface_mesh_node_, surface_buf_, surface_vertex_count_);
+
+    last_surface_refresh_usec_ = std::max<uint64_t>(1ULL, query_ticks_usec());
+    ++surface_rebuilds_;
+    mesh_rebuilds_ = surface_rebuilds_ + dynamic_rebuilds_;
+}
+
+void ContainerWaterHost::rebuild_dynamic_overlays_now() {
+    ensure_render_nodes();
+    sync_world_shading();
+
+    canal_buf_.clear();
     waterfall_buf_.clear();
     structures_buf_.clear();
-    host_->build_meshes(surface_buf_, waterfall_buf_, structures_buf_);
+    host_->build_dynamic_overlay_meshes(canal_buf_, waterfall_buf_, structures_buf_);
 
-    upload_surface_mesh(surface_buf_);
+    upload_water_mesh(canal_mesh_node_, canal_buf_, canal_vertex_count_);
     upload_waterfall_mesh(waterfall_buf_);
     upload_structures_mesh(structures_buf_);
 
-    mesh_refresh_accum_s_ = 0.0;
-    ++mesh_rebuilds_;
+    last_dynamic_refresh_usec_ = std::max<uint64_t>(1ULL, query_ticks_usec());
+    ++dynamic_rebuilds_;
+    mesh_rebuilds_ = surface_rebuilds_ + dynamic_rebuilds_;
 }
 
-void ContainerWaterHost::upload_surface_mesh(const wc::WaterSurfaceMeshData &p_data) {
-    if (!surface_mesh_node_) {
+void ContainerWaterHost::rebuild_meshes_now() {
+    rebuild_static_surface_now();
+    rebuild_dynamic_overlays_now();
+}
+
+void ContainerWaterHost::upload_water_mesh(
+        MeshInstance3D *p_node,
+        const wc::WaterSurfaceMeshData &p_data,
+        int64_t &r_count) {
+    if (!p_node) {
+        r_count = 0;
         return;
     }
     const size_t v_count = p_data.positions.size();
@@ -734,8 +794,8 @@ void ContainerWaterHost::upload_surface_mesh(const wc::WaterSurfaceMeshData &p_d
             p_data.tangents.size() != v_count ||
             p_data.custom0.size() != v_count ||
             p_data.custom1.size() != v_count) {
-        surface_mesh_node_->set_mesh(Ref<Mesh>());
-        surface_vertex_count_ = 0;
+        p_node->set_mesh(Ref<Mesh>());
+        r_count = 0;
         return;
     }
 
@@ -807,8 +867,8 @@ void ContainerWaterHost::upload_surface_mesh(const wc::WaterSurfaceMeshData &p_d
         mesh->surface_set_material(0, surface_material_);
     }
     mesh->set_custom_aabb(expand_for_planet_curve(mesh->get_aabb()));
-    surface_mesh_node_->set_mesh(mesh);
-    surface_vertex_count_ = static_cast<int64_t>(v_count);
+    p_node->set_mesh(mesh);
+    r_count = static_cast<int64_t>(v_count);
 }
 
 void ContainerWaterHost::upload_waterfall_mesh(const wc::WaterfallMeshData &p_data) {

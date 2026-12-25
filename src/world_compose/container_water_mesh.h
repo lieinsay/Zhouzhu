@@ -3,7 +3,7 @@
 // 纯容器液态水只读三维网格生成（零 Godot 头文件）。
 // 输入：只读 IslandBody3D + IslandContainerModel + ContainerWorld + WorldState + EntityRegistry
 // 输出：
-//   - WaterSurfaceMeshData     （天然河道 R* + 天然湖泊 L* + 动态开挖水渠 ExcavatedCanal）
+//   - WaterSurfaceMeshData     （静态天然河道 R* + 天然湖泊 L*，以及动态开挖水渠 ExcavatedCanal）
 //   - WaterfallMeshData        （所有在流或在途的悬崖外流门抛物线水帘）
 //   - StructureOverlayMeshData （动态夯土拦河坝 EarthDam + 露天接雨木桶桶身与桶内实时水面圆盘）
 
@@ -155,6 +155,28 @@ MeshTopoBinding build_mesh_topo_binding(
         const skyisle::island::IslandBody3D &body,
         const liquid_water::container::IslandContainerModel &model,
         const liquid_water::container::IslandAdapterOptions &opts = {});
+
+// 纯只读构建天然静态水体（天然河道 R* + 天然湖泊 L*）水面网格
+void build_static_water_surface_mesh(
+        const skyisle::island::IslandBody3D &body,
+        const liquid_water::container::IslandContainerModel &model,
+        const liquid_water::container::ContainerWorld &world,
+        const liquid_water::container::WorldState &state,
+        const EntityRegistry &registry,
+        WaterSurfaceMeshData &r_static_surface,
+        const MeshTopoBinding *topo_binding = nullptr);
+
+// 纯只读构建高频动态叠加网格（动态开挖水渠 ExcavatedCanal + 活跃悬崖瀑布 + 土坝/接雨木桶）
+void build_dynamic_overlay_meshes(
+        const skyisle::island::IslandBody3D &body,
+        const liquid_water::container::IslandContainerModel &model,
+        const liquid_water::container::ContainerWorld &world,
+        const liquid_water::container::WorldState &state,
+        const EntityRegistry &registry,
+        WaterSurfaceMeshData &r_canal_surface,
+        WaterfallMeshData &r_falls,
+        StructureOverlayMeshData &r_structures,
+        const MeshTopoBinding *topo_binding = nullptr);
 
 // 纯只读构建当前时刻的全部水面、悬崖瀑布与动态水工结构物网格
 void build_container_water_meshes(
