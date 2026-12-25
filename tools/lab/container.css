@@ -1094,6 +1094,54 @@ th:first-child,td:first-child{
   max-height:190px;
   overflow-y:auto;
 }
+.observe-banner{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:4px 8px;
+  border-radius:999px;
+  background:#fff7e6;
+  border:1px solid #f0c060;
+  color:#7a4b00;
+  font-size:11.5px;
+  font-weight:650;
+  white-space:nowrap;
+}
+.observe-banner.is-live{
+  background:#e6f7fa;
+  border-color:#68b8c9;
+  color:#0a5263;
+}
+.observe-dot{
+  width:8px;
+  height:8px;
+  border-radius:50%;
+  background:#d98218;
+  flex-shrink:0;
+}
+.observe-banner.is-live .observe-dot{
+  background:#0e95ab;
+}
+.menu-section-label{
+  padding:6px 10px 3px;
+  font-size:10.5px;
+  font-weight:700;
+  color:#5b7786;
+  letter-spacing:.3px;
+  border-bottom:1px solid #ebf2f5;
+  margin-bottom:3px;
+}
+.menu-divider{
+  height:1px;
+  background:#e6eff3;
+  margin:5px 0;
+}
+.menu-item.observe-item b{
+  color:#0a5f70;
+}
+.menu-item.is-offline{
+  opacity:.72;
+}
 .snap-item{
   display:flex;
   justify-content:space-between;

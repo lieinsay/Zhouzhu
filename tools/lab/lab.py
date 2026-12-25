@@ -8,6 +8,7 @@ import re
 import socket
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
@@ -43,35 +44,80 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({"error": "仅允许本机同源"}, 403)
         lab = self.server.lab
         try:
+            parsed = urlsplit(self.path)
+            path = parsed.path
+            qs = parse_qs(parsed.query)
             if self.command == "POST":
                 size = int(self.headers.get("Content-Length", "0"))
-                if (self.path != "/api/jobs" or self.headers.get_content_type() != "application/json"
+                if (self.headers.get_content_type() != "application/json"
                         or not 0 < size <= 4096 or self.headers.get("Transfer-Encoding")):
                     return self.send({"error": "只接受 JSON，最多 4096 字节"}, 400)
-                body = json.loads(self.rfile.read(size).decode("utf8"))
-                if isinstance(body, dict) and "source" in body and hasattr(lab.module, "refresh_samples"):
-                    lab.module.refresh_samples()
-                return self.send(lab.submit(body), 202)
+                if path == "/api/jobs":
+                    body = json.loads(self.rfile.read(size).decode("utf8"))
+                    if isinstance(body, dict) and "source" in body and hasattr(lab.module, "refresh_samples"):
+                        lab.module.refresh_samples()
+                    return self.send(lab.submit(body), 202)
+                if path == "/api/observe/capture" and hasattr(lab.module, "capture_live_snapshot"):
+                    body = json.loads(self.rfile.read(size).decode("utf8"))
+                    if not isinstance(body, dict):
+                        return self.send({"error": "抓取参数须为 JSON 对象"}, 400)
+                    kind = body.get("kind")
+                    if kind == "live":
+                        port = body.get("port", lab.module.DEFAULT_LIVE_PORT)
+                        scope = body.get("scope")
+                        pid, tmp_path, sha, label = lab.module.capture_live_snapshot(port, scope)
+                    elif kind == "archive":
+                        pid, tmp_path, sha, label = lab.module.capture_archive_snapshot(
+                            body.get("world"), body.get("scope"))
+                    else:
+                        return self.send({"error": "抓取来源 kind 仅支持 live 或 archive"}, 400)
+                    try:
+                        return self.send(lab.import_external(pid, tmp_path, sha, label), 202)
+                    finally:
+                        tmp_path.unlink(missing_ok=True)
+                return self.send({"error": "未知路径"}, 404)
             files = getattr(lab.module, "FILES", FILES)
             here = getattr(lab.module, "HERE", water.HERE)
-            route_key = "/" if self.path.startswith("/?") else self.path
-            if route_key in files:
-                file, mime = files[route_key]
+            if path in files:
+                file, mime = files[path]
                 return self.send((here / file).read_bytes(), mime=mime)
-            if self.path == "/api":
+            if path == "/api":
                 if hasattr(lab.module, "refresh_samples"):
                     lab.module.refresh_samples()
-                return self.send(dict(**lab.module.SCHEMA, routes={
+                routes = {
                     "GET /api/jobs": "实验与任务摘要", "GET /api/jobs/{id}": "操作、输入身份与结果",
                     "GET /api/jobs/{id}/map": "最近发布的空间/场景探针（同 /scene）",
                     "GET /api/jobs/{id}/map/{seq}": "存档帧空间/场景探针（同 /scene/{seq}）",
                     "POST /api/jobs": [{"source": next(iter(lab.module.SOURCES)), "mode": "compare"},
-                                       {"id": "实验 ID", "rev": 1, "action": "advance", "value": 10}]},
+                                       {"id": "实验 ID", "rev": 1, "action": "advance", "value": 10}],
+                }
+                if hasattr(lab.module, "observe_live_status"):
+                    routes.update({
+                        "GET /api/observe/live/status": "探测运行中进程本机只读实况口（默认 4194）",
+                        "GET /api/observe/live/scene": "只读获取实时作用域场景 JSON（可选 ?port=&scope=）",
+                        "GET /api/observe/archives": "只读列出真实 world_data 存档及其液态水作用域",
+                        "GET /api/observe/archive/scene": "只读打开存档作用域场景 JSON（?world=&scope=）",
+                        "POST /api/observe/capture": "一键抓取实时现场或存档作用域为独立离线实验",
+                    })
+                return self.send(dict(**lab.module.SCHEMA, routes=routes,
                     modes={"view": "只读开局", "edit": "可写副本", "compare": "新副本并运行双轨对照"},
                     errors="400 参数、只读或版本冲突；404 未登记；运行失败见 status=failed 和 error"))
-            if self.path == "/api/jobs":
+            if path == "/api/observe/live/status" and hasattr(lab.module, "observe_live_status"):
+                port = qs.get("port", [lab.module.DEFAULT_LIVE_PORT])[0]
+                return self.send(lab.module.observe_live_status(port))
+            if path == "/api/observe/live/scene" and hasattr(lab.module, "observe_live_scene"):
+                port = qs.get("port", [lab.module.DEFAULT_LIVE_PORT])[0]
+                scope = qs.get("scope", [None])[0]
+                return self.send(lab.module.observe_live_scene(port, scope))
+            if path == "/api/observe/archives" and hasattr(lab.module, "observe_archives"):
+                return self.send(lab.module.observe_archives())
+            if path == "/api/observe/archive/scene" and hasattr(lab.module, "observe_archive_scene"):
+                world = qs.get("world", [""])[0]
+                scope = qs.get("scope", [""])[0]
+                return self.send(lab.module.observe_archive_scene(world, scope))
+            if path == "/api/jobs":
                 return self.send(lab.listing())
-            match = re.fullmatch(r"/api/jobs/([0-9a-f]{32})(/(?:map|scene)(?:/([1-9][0-9]{0,3}))?)?", self.path)
+            match = re.fullmatch(r"/api/jobs/([0-9a-f]{32})(/(?:map|scene)(?:/([1-9][0-9]{0,3}))?)?", path)
             if match:
                 return self.send(lab.get(match[1], bool(match[2]), int(match[3]) if match[3] else None))
             return self.send({"error": "未知路径"}, 404)

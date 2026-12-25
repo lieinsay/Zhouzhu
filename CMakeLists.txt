@@ -117,6 +117,23 @@ if(MSVC)
     target_link_options(zhouzhu_container_water_persistence_tests PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
 endif()
 add_test(NAME container_water_persistence COMMAND zhouzhu_container_water_persistence_tests)
+
+# 方案 A：纯容器液态水实况桥接进程（实时只读观察 + 真实 world_data 存档只读解析）
+add_executable(zhouzhu_container_live_bridge
+    tools/lab/container_live_bridge.cpp
+    src/sim/fold_observability.cpp)
+target_link_libraries(zhouzhu_container_live_bridge PRIVATE
+    zhouzhu_container_water
+    zhouzhu_container_island_adapter
+    zhouzhu_world_data
+    $<$<BOOL:${WIN32}>:ws2_32>)
+set_target_properties(zhouzhu_container_live_bridge PROPERTIES
+    CXX_STANDARD 17 CXX_EXTENSIONS OFF
+    RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+if(MSVC)
+    target_compile_options(zhouzhu_container_live_bridge PRIVATE /utf-8 /fp:precise /W3)
+    target_link_options(zhouzhu_container_live_bridge PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
+endif()
 # 不含 Godot 头的其余纯算法文件：扩展与单元测试各编一份。
 set(ZHOUZHU_CORE_SOURCES
     src/construction/build_pieces.cpp

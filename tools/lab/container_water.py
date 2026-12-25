@@ -1,12 +1,18 @@
 """纯容器液态水独立调试台模块（方案 A：纯水文容器、接触边界与双轨对账）。"""
+import base64
 import hashlib
 import json
 import math
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
+import tempfile
 import threading
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -130,6 +136,188 @@ def resolve_exe():
         return primary
     fallback = ROOT / "cmake-build-debug/zhouzhu_container_water_lab_worker.exe"
     return fallback
+
+
+def resolve_bridge_exe():
+    primary = ROOT / "build-water/zhouzhu_container_live_bridge.exe"
+    if primary.is_file():
+        return primary
+    fallback = ROOT / "cmake-build-debug/zhouzhu_container_live_bridge.exe"
+    return fallback
+
+
+DEFAULT_LIVE_PORT = 4194
+_WORLD_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+
+
+def _validate_live_port(port):
+    try:
+        p = int(port)
+    except (TypeError, ValueError):
+        raise ValueError("实况观察端口须为整数")
+    if not 1024 <= p <= 65535:
+        raise ValueError("实况观察端口须在 1024..65535 内")
+    return p
+
+
+def _archive_roots():
+    roots = []
+    env_dir = os.environ.get("ZHOUZHU_WORLD_DATA_DIR", "").strip()
+    if env_dir:
+        roots.append(Path(env_dir))
+    roots.append(ROOT / "build" / "world-data-lab")
+    return roots
+
+
+def _resolve_world_dir(world_slug):
+    if not isinstance(world_slug, str) or not _WORLD_SLUG_RE.fullmatch(world_slug):
+        raise ValueError("世界存档标识格式非法")
+    for base in _archive_roots():
+        cand = base / world_slug
+        if (cand / "manifest.json").is_file():
+            return cand
+    raise ValueError(f"未找到世界存档: {world_slug}")
+
+
+def _live_get_json(port, path_and_query, timeout_s=0.6):
+    p = _validate_live_port(port)
+    req = Request(f"http://127.0.0.1:{p}{path_and_query}", headers={"Accept": "application/json"})
+    with urlopen(req, timeout=timeout_s) as resp:
+        return json.loads(resp.read().decode("utf8"))
+
+
+def observe_live_status(port=DEFAULT_LIVE_PORT):
+    p = _validate_live_port(port)
+    try:
+        data = _live_get_json(p, "/api/live/status", timeout_s=0.6)
+        data["connected"] = True
+        data["port"] = p
+        return data
+    except (HTTPError, URLError, OSError, TimeoutError, ValueError):
+        return {"connected": False, "port": p, "active_scopes": [], "dormant_scopes": []}
+
+
+def observe_live_scene(port=DEFAULT_LIVE_PORT, scope=None):
+    p = _validate_live_port(port)
+    qs = ("?" + urlencode({"scope": scope})) if scope else ""
+    try:
+        return _live_get_json(p, "/api/live/scene" + qs, timeout_s=2.0)
+    except HTTPError as exc:
+        raw = exc.read().decode("utf8", errors="replace")
+        try:
+            err = json.loads(raw).get("error", raw)
+        except json.JSONDecodeError:
+            err = raw
+        raise ValueError(f"实时观察口返回错误: {err}") from exc
+    except (URLError, OSError, TimeoutError) as exc:
+        raise ValueError(f"未连接到运行中进程 127.0.0.1:{p}") from exc
+
+
+def _run_bridge_json(args, timeout_s=30):
+    exe = resolve_bridge_exe()
+    if not exe.is_file():
+        raise ValueError("请先构建 zhouzhu_container_live_bridge")
+    proc = subprocess.run(
+        [str(exe)] + args,
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        encoding="utf8",
+        errors="replace",
+        timeout=timeout_s,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    line = proc.stdout.strip().splitlines()[-1] if proc.stdout.strip() else ""
+    if not line:
+        raise RuntimeError(proc.stderr.strip() or f"桥接程序无输出，退出码 {proc.returncode}")
+    data = json.loads(line)
+    if proc.returncode != 0 or (isinstance(data, dict) and data.get("ok") is False):
+        raise ValueError(data.get("error") or proc.stderr.strip() or "桥接程序拒绝该请求")
+    return data
+
+
+def _optional_island_args():
+    try:
+        d, _ = resolve_package_dir("6068-1")
+        return ["--island-dir", str(d)]
+    except ValueError:
+        return []
+
+
+def observe_archives():
+    items = []
+    seen = set()
+    isl_args = _optional_island_args()
+    for base in _archive_roots():
+        if not base.is_dir():
+            continue
+        for child in sorted(base.iterdir()):
+            if not child.is_dir() or not (child / "manifest.json").is_file():
+                continue
+            slug = child.name
+            if not _WORLD_SLUG_RE.fullmatch(slug) or slug in seen:
+                continue
+            seen.add(slug)
+            try:
+                info = _run_bridge_json(["inspect-archive", "--world-dir", str(child)] + isl_args, timeout_s=15)
+                items.append({
+                    "slug": slug,
+                    "display_name": info.get("display_name", slug),
+                    "world_id": info.get("world_id", ""),
+                    "revision": info.get("revision", 0),
+                    "records": info.get("records", []),
+                })
+            except (ValueError, RuntimeError, OSError, json.JSONDecodeError) as exc:
+                items.append({"slug": slug, "display_name": slug, "error": str(exc), "records": []})
+    return {"archives": items}
+
+
+def observe_archive_scene(world_slug, scope_key):
+    wdir = _resolve_world_dir(world_slug)
+    if not isinstance(scope_key, str) or not 1 <= len(scope_key) <= 128:
+        raise ValueError("存档作用域标识非法")
+    args = ["export-archive-scene", "--world-dir", str(wdir), "--scope", scope_key] + _optional_island_args()
+    return _run_bridge_json(args, timeout_s=30)
+
+
+def capture_live_snapshot(port=DEFAULT_LIVE_PORT, scope=None):
+    p = _validate_live_port(port)
+    qs = ("?" + urlencode({"scope": scope})) if scope else ""
+    try:
+        snap = _live_get_json(p, "/api/live/snapshot" + qs, timeout_s=5.0)
+    except (HTTPError, URLError, OSError, TimeoutError) as exc:
+        raise ValueError(f"抓取实时快照失败: {exc}") from exc
+    preset_id = snap.get("preset_id") or ""
+    if preset_id not in SOURCES:
+        raise ValueError(f"该实时作用域的预设类型暂不支持转为离线实验: {preset_id}")
+    raw = base64.b64decode(snap.get("zzcw_b64") or "")
+    if not raw:
+        raise ValueError("实时快照载荷为空")
+    fd, tmp_name = tempfile.mkstemp(prefix="zz_live_cap_", suffix=".zzcw")
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    tmp_path.write_bytes(raw)
+    sha = digest(tmp_path)
+    label = f"live:{p}:{snap.get('scope_id', '')}"
+    return preset_id, tmp_path, sha, label
+
+
+def capture_archive_snapshot(world_slug, scope_key):
+    wdir = _resolve_world_dir(world_slug)
+    if not isinstance(scope_key, str) or not 1 <= len(scope_key) <= 128:
+        raise ValueError("存档作用域标识非法")
+    fd, tmp_name = tempfile.mkstemp(prefix="zz_arc_cap_", suffix=".zzcw")
+    os.close(fd)
+    tmp_path = Path(tmp_name)
+    args = ["export-archive-scene", "--world-dir", str(wdir), "--scope", scope_key,
+            "--dump-zzcw", str(tmp_path)] + _optional_island_args()
+    scene = _run_bridge_json(args, timeout_s=30)
+    preset_id = (scene.get("preset") or {}).get("id") or ""
+    if preset_id not in SOURCES:
+        raise ValueError(f"该存档作用域的预设类型暂不支持转为离线实验: {preset_id}")
+    sha = digest(tmp_path)
+    label = f"archive:{world_slug}:{scope_key}"
+    return preset_id, tmp_path, sha, label
 
 
 EXE = resolve_exe()

@@ -47,9 +47,21 @@
 
 复用[只读折叠观测](DISCUSS-FOLD-OBSERVABILITY-SERVICE-20261221.md)。同一份采集数据可供调试台、调度器和 AI 使用，采集本身不发控制命令。默认轻量计数，按需查看阶段耗时、峰值、分位数、内存、活动单元、热点、切换事件和原因。深度跟踪按需打开并报告监控开销。分开统计模拟、折叠转换、等待、数据交接、显示准备和渲染。无头缺失的 GPU 或帧率数据标为不可用。
 
+## 已定 · 本机只读实时观察与存档查看协议（2026-12-25）
+
+1. **开发/调试专用本机只读口**：运行中进程（当前为独立实况桥接进程 `zhouzhu_container_live_bridge serve-demo`，后续由 `WorldKernel` 开发模式挂载同款 `LiveObserverServer`）仅绑定 `127.0.0.1`（默认 `4194` 端口），严格校验 `Host` 头（非本机返回 `403`），仅接受 `GET`（非 `GET` 返回 `405`），暴露三条纯只读路径：
+   - `GET /api/live/status`：服务身份、模拟时刻、活跃作用域与休眠作用域列表及 `fold_summary`；
+   - `GET /api/live/scene?scope=...`：导出与独立调试台同构的只读场景 JSON（带 `observation.readonly=true` 溯源块）；
+   - `GET /api/live/snapshot?scope=...`：导出 Base64 编码的 `ZZCW v3` 瞬间快照（供调试台一键抓取现场为独立离线实验）。
+2. **三条不妥协红线**：
+   - 无人连接时 0 开销（仅收到请求时调用只读回调）；
+   - 绝不唤醒休眠岛、绝不改写运行态（开关监控前后物理结果逐比特一致）；
+   - 观察页「暂停画面」仅冻结前端刷新，不影响运行中的进程。
+3. **真实世界存档只读查看**：调试台通过 `GET /api/observe/archives` 与 `GET /api/observe/archive/scene` 只读调用 `WorldDataService::open_world` + `ContainerWaterSaveAdapter` 按需懒加载查看活跃快照与 `DormantClean` 休眠洁净岛，支持 `POST /api/observe/capture` 复制为独立实验；**原存档全部文件字节保持 100% 不变。**
+
 ## 仍在讨论
 
-页面布局、通用工具的具体组合、前端框架、快照保留策略、实验分支存储、实时连接方式和细粒度权限随实用反馈决定。AI 适配器可以后加。
+页面布局、通用工具的具体组合、前端框架、快照保留策略、实验分支存储与细粒度权限随实用反馈决定。AI 适配器可以后加。
 
 ## 待验证
 

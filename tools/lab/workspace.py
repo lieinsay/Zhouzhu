@@ -145,6 +145,24 @@ class Workspace:
             self.executor.submit(self._run, r, plan, stop, expected, imported)
             return self.get(uid)
 
+    def import_external(self, source_key, zzcw_path, sha256, origin_label=None):
+        """将只读观察抓取到的外部 ZZCW 快照同步拷贝进新实验目录，并启动后台导入。"""
+        import shutil
+        with self.lock:
+            if self.closing:
+                raise ValueError("服务正在关闭")
+            r = self._new(source_key, "edit", origin_label)
+            uid = r["id"]
+            staged = self.root / uid / "_captured.zzcw"
+            shutil.copyfile(zzcw_path, staged)
+            plan = [("open", None), ("import", None)]
+            imported = (staged, sha256, None)
+            self.stops[uid] = stop = threading.Event()
+            r.update(rev=r["rev"] + 1, task="capture", status="running", phase="抓取现场", updated=now(),
+                     wall_ms=None, progress=0, error=None, requested=origin_label, actual_rate=None)
+            self.executor.submit(self._run, r, plan, stop, None, imported)
+            return self.get(uid)
+
     def _run(self, r, plan, stop, expected, imported):
         uid, key = r["id"], r["source"]
         folder = self.root / uid

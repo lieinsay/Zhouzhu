@@ -102,6 +102,9 @@
     liveScene: null,
     previewSeq: null,
     previewScene: null,
+    observe: null, // { mode: "live"|"archive", port, world, scope, title, paused, scene }
+    liveStatus: { connected: false, port: 4194, active_scopes: [], dormant_scopes: [] },
+    archivesList: [],
     selectedPreset: "basin-net-stub",
     selectedComponent: null,
     viewMode: "3d",
@@ -126,8 +129,155 @@
   let toastTimer = null;
   let playLoopActive = false;
   let playStepPromise = null;
+  let observeTimer = null;
+  let observeFetching = false;
+
+  function stopObservePolling() {
+    if (observeTimer) {
+      clearInterval(observeTimer);
+      observeTimer = null;
+    }
+  }
+
+  async function refreshObserveCatalog() {
+    try {
+      const [ls, ar] = await Promise.all([
+        apiGet("/observe/live/status").catch(() => ({ connected: false, port: 4194, active_scopes: [], dormant_scopes: [] })),
+        apiGet("/observe/archives").catch(() => ({ archives: [] }))
+      ]);
+      state.liveStatus = ls || { connected: false, port: 4194, active_scopes: [], dormant_scopes: [] };
+      state.archivesList = (ar && Array.isArray(ar.archives)) ? ar.archives : [];
+      renderHeader(activeScene());
+    } catch (_err) {
+      // 探测失败不打断离线实验
+    }
+  }
+
+  async function fetchLiveObserveFrame(firstLoad) {
+    if (!state.observe || state.observe.mode !== "live" || state.observe.paused || observeFetching) return;
+    observeFetching = true;
+    try {
+      const qs = new URLSearchParams();
+      if (state.observe.port) qs.set("port", String(state.observe.port));
+      if (state.observe.scope) qs.set("scope", state.observe.scope);
+      const sc = await apiGet("/observe/live/scene?" + qs.toString());
+      if (!state.observe || state.observe.mode !== "live") return;
+      state.observe.scene = sc;
+      if (sc && sc.preset && sc.preset.id) state.selectedPreset = sc.preset.id;
+      if (firstLoad) {
+        ensureValidSelection(sc);
+        renderAll();
+      } else {
+        view3d.updateScene(sc);
+        view2d.updateScene(sc);
+        renderLiveValues(sc);
+        updateObserveBanner(sc);
+      }
+    } catch (err) {
+      if (firstLoad) showError(err.message);
+    } finally {
+      observeFetching = false;
+    }
+  }
+
+  async function enterLiveObserve(port, scope, title) {
+    await stopPlaybackAndSettle();
+    stopObservePolling();
+    closeAllMenus();
+    state.previewSeq = null;
+    state.previewScene = null;
+    state.observe = { mode: "live", port: port || 4194, scope: scope || "", title: title || "实时模拟", paused: false, scene: null };
+    setBusy(true, "正在连接本机只读实况口…");
+    try {
+      await fetchLiveObserveFrame(true);
+      observeTimer = setInterval(() => fetchLiveObserveFrame(false), 500);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function enterArchiveObserve(worldSlug, scopeKey, title) {
+    await stopPlaybackAndSettle();
+    stopObservePolling();
+    closeAllMenus();
+    state.previewSeq = null;
+    state.previewScene = null;
+    setBusy(true, "正在只读打开世界存档…");
+    try {
+      const qs = new URLSearchParams({ world: worldSlug, scope: scopeKey });
+      const sc = await apiGet("/observe/archive/scene?" + qs.toString());
+      state.observe = { mode: "archive", world: worldSlug, scope: scopeKey, title: title || scopeKey, paused: true, scene: sc };
+      if (sc && sc.preset && sc.preset.id) state.selectedPreset = sc.preset.id;
+      ensureValidSelection(sc);
+      renderAll();
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function exitObserveMode() {
+    stopObservePolling();
+    state.observe = null;
+    if (state.liveScene && state.liveScene.preset) {
+      state.selectedPreset = state.liveScene.preset.id;
+    }
+    renderAll();
+  }
+
+  async function captureObserveToExperiment() {
+    if (!state.observe) return;
+    const obs = state.observe;
+    setBusy(true, "正在抓取现场为独立实验…");
+    try {
+      const payload = obs.mode === "live"
+        ? { kind: "live", port: obs.port || 4194, scope: obs.scope || "" }
+        : { kind: "archive", world: obs.world, scope: obs.scope };
+      const res = await fetch("/api/observe/capture", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `抓取失败 (${res.status})`);
+      stopObservePolling();
+      state.observe = null;
+      await waitJobSettled(data, "正在装载抓取的现场副本…");
+    } catch (err) {
+      setBusy(false);
+      showError(err.message);
+    }
+  }
+
+  function updateObserveBanner(sc) {
+    const ob = el("observeBanner");
+    const txt = el("observeBannerText");
+    const pBtn = el("btnObservePause");
+    if (!ob) return;
+    if (!state.observe) {
+      ob.classList.add("is-hidden");
+      return;
+    }
+    ob.classList.remove("is-hidden");
+    const isLive = state.observe.mode === "live";
+    ob.classList.toggle("is-live", isLive);
+    pBtn.classList.toggle("is-hidden", !isLive);
+    setTextIfChanged(pBtn, state.observe.paused ? "▶ 继续刷新" : "⏸ 暂停画面");
+    const obsMeta = sc && sc.observation ? sc.observation : null;
+    const clockText = sc ? fmtSimClock(sc.elapsed_s, true) : "连接中";
+    if (isLive) {
+      const tag = obsMeta && obsMeta.dormant_clean ? "休眠零算力" : "只读实时";
+      setTextIfChanged(txt, `● ${tag} · ${state.observe.title} · ${clockText}${state.observe.paused ? " (画面已暂停)" : ""}`);
+    } else {
+      const tag = obsMeta && obsMeta.dormant_clean ? "休眠洁净" : "快照只读";
+      const rev = obsMeta && obsMeta.archive_revision ? ` rev ${obsMeta.archive_revision}` : "";
+      setTextIfChanged(txt, `存档${tag} · ${state.observe.title}${rev} · ${clockText}`);
+    }
+  }
 
   function activeScene() {
+    if (state.observe && state.observe.scene) return state.observe.scene;
     return state.previewSeq !== null && state.previewScene ? state.previewScene : state.liveScene;
   }
 
@@ -156,6 +306,7 @@
   }
 
   function isWritable() {
+    if (state.observe) return false;
     return Boolean(
       state.currentJob &&
       !state.currentJob.readonly &&
@@ -355,6 +506,8 @@
 
   async function createNewExperiment(presetKey, mode) {
     await stopPlaybackAndSettle();
+    stopObservePolling();
+    state.observe = null;
     closeAllMenus();
     state.renderedSelectionKey = "";
     state.lastMilestoneSig = "";
@@ -639,12 +792,75 @@
   function renderHeader(sc) {
     const sources = (state.schema && state.schema.sources) || {};
     const curSrc = sources[state.selectedPreset];
-    setTextIfChanged(el("curPresetTitle"), curSrc ? curSrc.title : (sc ? sc.preset.title : state.selectedPreset));
+    if (state.observe) {
+      const modeTag = state.observe.mode === "live" ? "实时观察" : "存档观察";
+      setTextIfChanged(el("curPresetTitle"), `${modeTag} · ${state.observe.title}`);
+    } else {
+      setTextIfChanged(el("curPresetTitle"), curSrc ? curSrc.title : (sc ? sc.preset.title : state.selectedPreset));
+    }
 
     const pMenu = el("presetMenu");
     clearEl(pMenu);
+
+    // 真实世界观察（只读）分组
+    pMenu.appendChild(makeEl("div", "menu-section-label", "真实世界观察（只读 · 不改原世界）"));
+    const ls = state.liveStatus || { connected: false, port: 4194, active_scopes: [], dormant_scopes: [] };
+    if (ls.connected && Array.isArray(ls.active_scopes) && ls.active_scopes.length > 0) {
+      for (const s of ls.active_scopes) {
+        const isCur = Boolean(state.observe && state.observe.mode === "live" && state.observe.scope === s.scope_id);
+        const item = makeEl("button", "menu-item observe-item" + (isCur ? " active" : ""));
+        item.type = "button";
+        item.appendChild(makeEl("b", "", `● 实时监控：${s.title || s.scope_id}`));
+        item.appendChild(makeEl("small", "", `127.0.0.1:${ls.port} · ${s.scope_id} · ${fmtSimClock(s.t_s || 0, true)}`));
+        item.addEventListener("click", () => enterLiveObserve(ls.port, s.scope_id, s.title || s.scope_id));
+        pMenu.appendChild(item);
+      }
+      for (const s of (ls.dormant_scopes || [])) {
+        const item = makeEl("button", "menu-item observe-item");
+        item.type = "button";
+        item.appendChild(makeEl("b", "", `○ 休眠作用域：${s.title || s.scope_id}`));
+        item.appendChild(makeEl("small", "", `零算力休眠 · 查看不会唤醒（${s.scope_id}）`));
+        item.addEventListener("click", () => enterLiveObserve(ls.port, s.scope_id, s.title || s.scope_id));
+        pMenu.appendChild(item);
+      }
+    } else {
+      const offItem = makeEl("button", "menu-item is-offline");
+      offItem.type = "button";
+      offItem.appendChild(makeEl("b", "", "○ 实时监控：未检测到运行中进程"));
+      offItem.appendChild(makeEl("small", "", `默认探测 127.0.0.1:${ls.port || 4194}（打开本菜单自动重探）`));
+      offItem.addEventListener("click", async () => {
+        await refreshObserveCatalog();
+        if (state.liveStatus && state.liveStatus.connected && state.liveStatus.active_scopes.length > 0) {
+          const first = state.liveStatus.active_scopes[0];
+          enterLiveObserve(state.liveStatus.port, first.scope_id, first.title || first.scope_id);
+        } else {
+          showError(`未在 127.0.0.1:${ls.port || 4194} 检测到运行中的实时观察服务`);
+        }
+      });
+      pMenu.appendChild(offItem);
+    }
+
+    if (Array.isArray(state.archivesList) && state.archivesList.length > 0) {
+      for (const arc of state.archivesList) {
+        for (const rec of (arc.records || [])) {
+          const isDorm = rec.disposition === "dormant_clean";
+          const isCur = Boolean(state.observe && state.observe.mode === "archive" &&
+            state.observe.world === arc.slug && state.observe.scope === rec.scope_key);
+          const item = makeEl("button", "menu-item observe-item" + (isCur ? " active" : ""));
+          item.type = "button";
+          item.appendChild(makeEl("b", "", `存档：${arc.display_name} · ${rec.scope_key}`));
+          item.appendChild(makeEl("small", "", `rev ${arc.revision} · ${isDorm ? "休眠洁净" : "权威快照"} · ${Math.round((rec.settled_at_us || 0) / 1e6)}s`));
+          item.addEventListener("click", () => enterArchiveObserve(arc.slug, rec.scope_key, `${arc.display_name} / ${rec.scope_key}`));
+          pMenu.appendChild(item);
+        }
+      }
+    }
+
+    pMenu.appendChild(makeEl("div", "menu-divider"));
+    pMenu.appendChild(makeEl("div", "menu-section-label", "独立离线实验预设（可写副本）"));
+
     for (const [key, info] of Object.entries(sources)) {
-      const item = makeEl("button", "menu-item" + (key === state.selectedPreset ? " active" : ""));
+      const item = makeEl("button", "menu-item" + (!state.observe && key === state.selectedPreset ? " active" : ""));
       item.type = "button";
       item.appendChild(makeEl("b", "", info.title));
       item.appendChild(makeEl("small", "", info.summary));
@@ -655,9 +871,13 @@
       pMenu.appendChild(item);
     }
 
+    updateObserveBanner(sc);
+
     const hb = el("historyBanner");
     const backBtn = el("btnBackLive");
-    if (state.previewSeq !== null && sc) {
+    if (state.observe) {
+      hb.classList.add("is-hidden");
+    } else if (state.previewSeq !== null && sc) {
       hb.classList.remove("is-hidden");
       backBtn.classList.remove("is-hidden");
       setTextIfChanged(el("historyBannerText"), `历史快照 #${state.previewSeq} 预览中（${fmtSimClock(sc.elapsed_s, true)}）`);
@@ -2195,11 +2415,11 @@
         cRefs.mutButtons.forEach((b) => { b.disabled = !writable || curRetired; });
       }
     }
-    const canCompare = Boolean(state.currentJob && !state.currentJob.readonly && !state.busy);
+    const canCompare = Boolean(!state.observe && state.currentJob && !state.currentJob.readonly && !state.busy);
     el("btnQuickCompare").disabled = !canCompare;
     el("btnCmpCurrent").disabled = !canCompare;
     el("btnCmpFull").disabled = !canCompare;
-    el("btnReplayCopy").disabled = !state.currentJob || state.busy;
+    el("btnReplayCopy").disabled = Boolean(state.observe) || !state.currentJob || state.busy;
   }
 
   // -------------------------------------------------------------------------
@@ -2216,13 +2436,24 @@
 
     el("btnCloseToast").addEventListener("click", () => el("errorToast").classList.add("is-hidden"));
     el("btnBackLive").addEventListener("click", () => exitPreview());
+    el("btnObservePause").addEventListener("click", () => {
+      if (!state.observe || state.observe.mode !== "live") return;
+      state.observe.paused = !state.observe.paused;
+      updateObserveBanner(activeScene());
+      if (!state.observe.paused) fetchLiveObserveFrame(false);
+    });
+    el("btnObserveCapture").addEventListener("click", () => captureObserveToExperiment());
+    el("btnObserveExit").addEventListener("click", () => exitObserveMode());
 
     el("btnPresetMenu").addEventListener("click", (e) => {
       e.stopPropagation();
       const m = el("presetMenu");
       const hidden = m.classList.contains("is-hidden");
       closeAllMenus();
-      if (hidden) m.classList.remove("is-hidden");
+      if (hidden) {
+        m.classList.remove("is-hidden");
+        refreshObserveCatalog();
+      }
     });
 
     el("btnNewEdit").addEventListener("click", () => createNewExperiment(state.selectedPreset, "edit"));
@@ -2407,6 +2638,7 @@
         view3d.toggleLabels();
         renderCameraBar();
       }
+      refreshObserveCatalog();
     } catch (err) {
       showError("初始化连接失败: " + err.message);
     }
