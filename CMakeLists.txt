@@ -14,6 +14,7 @@ project(zhouzhu LANGUAGES C CXX)
 option(ZHOUZHU_GENERATOR_ONLY "只配置自然世界生成器、数据读取与命令行工具" OFF)
 option(ZHOUZHU_WATER_ONLY "只配置液态水、岛包数据层与无头验收" OFF)
 option(ZHOUZHU_WORLD_DATA_ONLY "只配置世界数据管理独立服务与验收" OFF)
+option(ZHOUZHU_WITH_CONTAINER_PERSISTENCE "构建纯容器液态水与世界数据管理 2PC 联调测试" OFF)
 if(ZHOUZHU_WORLD_DATA_ONLY)
     if(ZHOUZHU_GENERATOR_ONLY OR ZHOUZHU_WATER_ONLY)
         message(FATAL_ERROR "ZHOUZHU_WORLD_DATA_ONLY 与其他独立配置开关互斥")
@@ -23,6 +24,28 @@ if(ZHOUZHU_WORLD_DATA_ONLY)
         set(CMAKE_MSVC_RUNTIME_LIBRARY MultiThreadedDLL)
     endif()
     add_subdirectory(cmake/world_data)
+    if(ZHOUZHU_WITH_CONTAINER_PERSISTENCE)
+        add_library(zhouzhu_container_water_p STATIC
+            src/liquid_water/container/types.cpp
+            src/liquid_water/container/linear_algebra.cpp
+            src/liquid_water/container/waterfall_queue.cpp
+            src/liquid_water/container/state_codec.cpp
+            src/liquid_water/container/solver.cpp)
+        target_include_directories(zhouzhu_container_water_p PUBLIC "${PROJECT_SOURCE_DIR}/src")
+        target_compile_features(zhouzhu_container_water_p PUBLIC cxx_std_17)
+        set_target_properties(zhouzhu_container_water_p PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF)
+        add_executable(zhouzhu_container_water_persistence_tests tests/container_water_persistence_tests.cpp)
+        target_link_libraries(zhouzhu_container_water_persistence_tests PRIVATE zhouzhu_container_water_p zhouzhu_world_data)
+        set_target_properties(zhouzhu_container_water_persistence_tests PROPERTIES
+            CXX_STANDARD 17 CXX_EXTENSIONS OFF
+            RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+        if(MSVC)
+            target_compile_options(zhouzhu_container_water_p PRIVATE /utf-8 /fp:precise /W3)
+            target_compile_options(zhouzhu_container_water_persistence_tests PRIVATE /utf-8 /fp:precise /W3)
+            target_link_options(zhouzhu_container_water_persistence_tests PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
+        endif()
+        add_test(NAME container_water_persistence COMMAND zhouzhu_container_water_persistence_tests)
+    endif()
     return()
 endif()
 if(ZHOUZHU_WATER_ONLY)

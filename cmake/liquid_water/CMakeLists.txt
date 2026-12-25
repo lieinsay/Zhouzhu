@@ -58,3 +58,40 @@ foreach(target IN ITEMS zhouzhu_water_check zhouzhu_water_lab_worker)
         target_link_options(${target} PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
     endif()
 endforeach()
+
+# 纯容器液态水核心库（零 Godot 依赖、零旧 2D SWE 强耦合）
+add_library(zhouzhu_container_water STATIC
+    ${PROJECT_SOURCE_DIR}/src/liquid_water/container/types.cpp
+    ${PROJECT_SOURCE_DIR}/src/liquid_water/container/linear_algebra.cpp
+    ${PROJECT_SOURCE_DIR}/src/liquid_water/container/waterfall_queue.cpp
+    ${PROJECT_SOURCE_DIR}/src/liquid_water/container/state_codec.cpp
+    ${PROJECT_SOURCE_DIR}/src/liquid_water/container/solver.cpp)
+target_include_directories(zhouzhu_container_water PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_compile_features(zhouzhu_container_water PUBLIC cxx_std_17)
+set_target_properties(zhouzhu_container_water PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(zhouzhu_container_water PRIVATE /utf-8 /fp:precise /W3)
+endif()
+
+# 实岛（ZIB1 + ZHY1 + ZWW2）只读薄适配层（独立于纯容器核心，可供未来总服务直接复用）
+add_library(zhouzhu_container_island_adapter STATIC
+    ${PROJECT_SOURCE_DIR}/src/liquid_water/container/island_adapter.cpp)
+target_include_directories(zhouzhu_container_island_adapter PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_compile_features(zhouzhu_container_island_adapter PUBLIC cxx_std_17)
+target_link_libraries(zhouzhu_container_island_adapter PUBLIC zhouzhu_container_water zhouzhu_island_data)
+set_target_properties(zhouzhu_container_island_adapter PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON)
+if(MSVC)
+    target_compile_options(zhouzhu_container_island_adapter PRIVATE /utf-8 /fp:precise /W3)
+endif()
+
+add_executable(zhouzhu_container_water_tests "${PROJECT_SOURCE_DIR}/tests/container_water_tests.cpp")
+add_executable(zhouzhu_container_water_lab_worker "${PROJECT_SOURCE_DIR}/tools/lab/container_worker.cpp")
+foreach(target IN ITEMS zhouzhu_container_water_tests zhouzhu_container_water_lab_worker)
+    target_link_libraries(${target} PRIVATE zhouzhu_container_water zhouzhu_container_island_adapter)
+    set_target_properties(${target} PROPERTIES CXX_STANDARD 17 CXX_EXTENSIONS OFF
+        RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /utf-8 /fp:precise /W3)
+        target_link_options(${target} PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
+    endif()
+endforeach()

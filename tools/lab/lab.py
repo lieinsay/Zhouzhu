@@ -5,11 +5,13 @@ sys.dont_write_bytecode = True
 import argparse
 import json
 import re
+import socket
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
+import container_water
 import water
 from workspace import Workspace
 
@@ -47,25 +49,29 @@ class Handler(BaseHTTPRequestHandler):
                         or not 0 < size <= 4096 or self.headers.get("Transfer-Encoding")):
                     return self.send({"error": "只接受 JSON，最多 4096 字节"}, 400)
                 body = json.loads(self.rfile.read(size).decode("utf8"))
-                if isinstance(body, dict) and "source" in body:
-                    water.refresh_samples()
+                if isinstance(body, dict) and "source" in body and hasattr(lab.module, "refresh_samples"):
+                    lab.module.refresh_samples()
                 return self.send(lab.submit(body), 202)
-            if self.path in FILES:
-                file, mime = FILES[self.path]
-                return self.send((water.HERE / file).read_bytes(), mime=mime)
+            files = getattr(lab.module, "FILES", FILES)
+            here = getattr(lab.module, "HERE", water.HERE)
+            route_key = "/" if self.path.startswith("/?") else self.path
+            if route_key in files:
+                file, mime = files[route_key]
+                return self.send((here / file).read_bytes(), mime=mime)
             if self.path == "/api":
-                water.refresh_samples()
+                if hasattr(lab.module, "refresh_samples"):
+                    lab.module.refresh_samples()
                 return self.send(dict(**lab.module.SCHEMA, routes={
                     "GET /api/jobs": "实验与任务摘要", "GET /api/jobs/{id}": "操作、输入身份与结果",
-                    "GET /api/jobs/{id}/map": "最近发布的空间探针",
-                    "GET /api/jobs/{id}/map/{seq}": "存档帧空间探针",
-                    "POST /api/jobs": [{"source": "6070-43", "mode": "compare"},
-                                       {"id": "实验 ID", "rev": 1, "action": "inject", "value": 1}]},
-                    modes={"view": "只读开局", "edit": "可写副本", "compare": "新副本并运行对照"},
+                    "GET /api/jobs/{id}/map": "最近发布的空间/场景探针（同 /scene）",
+                    "GET /api/jobs/{id}/map/{seq}": "存档帧空间/场景探针（同 /scene/{seq}）",
+                    "POST /api/jobs": [{"source": next(iter(lab.module.SOURCES)), "mode": "compare"},
+                                       {"id": "实验 ID", "rev": 1, "action": "advance", "value": 10}]},
+                    modes={"view": "只读开局", "edit": "可写副本", "compare": "新副本并运行双轨对照"},
                     errors="400 参数、只读或版本冲突；404 未登记；运行失败见 status=failed 和 error"))
             if self.path == "/api/jobs":
                 return self.send(lab.listing())
-            match = re.fullmatch(r"/api/jobs/([0-9a-f]{32})(/map(?:/([1-9][0-9]{0,3}))?)?", self.path)
+            match = re.fullmatch(r"/api/jobs/([0-9a-f]{32})(/(?:map|scene)(?:/([1-9][0-9]{0,3}))?)?", self.path)
             if match:
                 return self.send(lab.get(match[1], bool(match[2]), int(match[3]) if match[3] else None))
             return self.send({"error": "未知路径"}, 404)
@@ -79,14 +85,30 @@ class Handler(BaseHTTPRequestHandler):
     do_GET = do_POST = handle_request
 
 
-def serve(port, store):
+class ExclusiveHTTPServer(ThreadingHTTPServer):
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
+def serve(port, store, mode="container"):
     if not re.fullmatch("p3-dev-[a-z0-9-]{1,64}", store):
         raise ValueError("目录名限 p3-dev- 后接小写字母、数字和连字符")
-    if not water.EXE.is_file():
-        raise ValueError("请先构建 zhouzhu_water_lab_worker")
-    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
-        server.lab = Workspace(water, water.ROOT / "build" / store)
-        print(f"http://127.0.0.1:{server.server_port}/  build/{store}", flush=True)
+    mod = water if mode == "legacy" else container_water
+    exe = mod.resolve_exe() if hasattr(mod, "resolve_exe") else mod.EXE
+    if not exe.is_file():
+        target = "zhouzhu_water_lab_worker" if mode == "legacy" else "zhouzhu_container_water_lab_worker"
+        raise ValueError(f"请先构建 {target}")
+    try:
+        server = ExclusiveHTTPServer(("127.0.0.1", port), Handler)
+    except OSError as exc:
+        raise ValueError(f"端口 {port} 已被占用（可能有旧调试台未关闭），请先关闭旧服务或改用 --port {port + 1} 启动（{exc}）") from exc
+    with server:
+        server.lab = Workspace(mod, mod.ROOT / "build" / store)
+        print(f"http://127.0.0.1:{server.server_port}/  build/{store}  [{mode}]", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
@@ -98,37 +120,43 @@ def serve(port, store):
 def main():
     parser = argparse.ArgumentParser(description="州渚 · 本机调试台")
     parser.add_argument("--port", type=int, default=4193)
+    parser.add_argument("--mode", choices=["container", "legacy"], default=None,
+                        help="服务模式：默认 container（纯容器液态水台），legacy 切回旧版 P3 液态水台")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("serve").add_argument("--store", default="p3-dev-lab")
+    sub.add_parser("serve").add_argument("--store", default=None)
     sub.add_parser("schema")
     sub.add_parser("list")
-    for name in ("show", "map"):
+    for name in ("show", "map", "scene"):
         sub.add_parser(name).add_argument("id")
-    sub.choices["map"].add_argument("seq", type=int, nargs="?")
+    for name in ("map", "scene"):
+        sub.choices[name].add_argument("seq", type=int, nargs="?")
     new = sub.add_parser("new")
     new.add_argument("source")
     new.add_argument("mode", choices=["edit", "view", "compare"], default="edit", nargs="?")
     do = sub.add_parser("do")
     do.add_argument("id")
-    do.add_argument("action", choices=water.ACTIONS)
+    all_actions = sorted(set(container_water.ACTIONS) | set(water.ACTIONS))
+    do.add_argument("action", choices=all_actions)
     do.add_argument("value", nargs="?", type=json.loads)
     for p in (new, do):
         p.add_argument("--async", dest="background", action="store_true")
     a = parser.parse_args()
     if a.cmd == "serve":
-        return serve(a.port, a.store)
+        srv_mode = a.mode or "container"
+        default_store = "p3-dev-lab" if srv_mode == "legacy" else "p3-dev-container-lab"
+        return serve(a.port, a.store or default_store, srv_mode)
 
     def call(path, body=None):
         req = Request(f"http://127.0.0.1:{a.port}/api" + path, headers={"Content-Type": "application/json"},
                       data=None if body is None else json.dumps(body, allow_nan=False).encode())
-        with urlopen(req, timeout=10) as response:
+        with urlopen(req, timeout=15) as response:
             return json.load(response)
 
     if a.cmd in ("schema", "list"):
         result = call("" if a.cmd == "schema" else "/jobs")
-    elif a.cmd in ("show", "map"):
+    elif a.cmd in ("show", "map", "scene"):
         path = "/jobs/" + a.id
-        if a.cmd == "map":
+        if a.cmd in ("map", "scene"):
             path += "/map" + (f"/{a.seq}" if a.seq is not None else "")
         result = call(path)
     else:

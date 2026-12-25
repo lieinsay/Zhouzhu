@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>州渚 · 液态水独立调试台</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/container.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg width="25" height="25" viewBox="0 0 36 36" fill="none" stroke="#0c8599" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 13 12 6l9 7 12-7M3 21l9-7 9 7 12-7M3 29l9-7 9 7 12-7"/>
+      </svg>
+      <span>州渚</span>
+      <span class="brand-badge">液态水台</span>
+    </div>
+
+    <span class="vsep"></span>
+
+    <div class="dropdown-wrap" id="presetMenuWrap">
+      <button type="button" class="pill-select" id="btnPresetMenu">
+        <span class="pill-prefix">工况</span>
+        <b id="curPresetTitle">多容器水网 · 边界突发测试桩</b>
+        <span class="caret">▾</span>
+      </button>
+      <div class="dropdown-menu is-hidden" id="presetMenu"></div>
+    </div>
+
+    <div class="dropdown-wrap" id="newExpWrap">
+      <div class="split-btn">
+        <button type="button" class="mini ghost split-main" id="btnNewEdit">+ 新建实验</button>
+        <button type="button" class="mini ghost split-arrow" id="btnNewMore" title="更多新建模式">▾</button>
+      </div>
+      <div class="dropdown-menu is-hidden" id="newModeMenu">
+        <button type="button" class="menu-item" data-new-mode="edit">
+          <b>新建自由实验（可交互）</b>
+          <small>从初态开始自由推进、调门槛开度与外部通量</small>
+        </button>
+        <button type="button" class="menu-item" data-new-mode="compare">
+          <b>新建并执行标准双轨对账</b>
+          <small>自动运行持续展开轨 vs 折叠快进轨核验</small>
+        </button>
+        <button type="button" class="menu-item" data-new-mode="view">
+          <b>新建只读基准开局</b>
+          <small>锁定初态用于对照或复制分支</small>
+        </button>
+      </div>
+    </div>
+
+    <div class="seg" role="tablist" aria-label="视图模式">
+      <button type="button" id="btnView3d" class="active">3D 抽象容器沙盘</button>
+      <button type="button" id="btnView2d">2D 水网蓝图</button>
+    </div>
+
+    <div class="header-right">
+      <div class="history-banner is-hidden" id="historyBanner">
+        <span id="historyBannerText">历史快照 #1 预览中</span>
+        <button type="button" class="mini soft-water" id="btnBackLive">回到最新</button>
+      </div>
+
+      <div class="status-pill is-hidden" id="taskBusyChip">
+        <span class="spinner"></span>
+        <span id="taskBusyText">求解推进中…</span>
+      </div>
+
+      <div class="alarm-chip ok" id="hydroStatusChip">
+        <i></i>
+        <span id="hydroStatusText">水网平稳 · 质量守恒正常</span>
+      </div>
+
+      <button type="button" class="primary" id="btnQuickCompare">⇄ 一键双轨对账</button>
+    </div>
+  </header>
+
+  <div class="error-toast is-hidden" id="errorToast">
+    <span id="errorToastText"></span>
+    <button type="button" class="mini ghost" id="btnCloseToast">关闭</button>
+  </div>
+
+  <div class="workspace">
+    <main class="stage" id="stageContainer">
+      <canvas id="scene3d"></canvas>
+      <canvas id="topo2d" class="is-hidden"></canvas>
+
+      <div class="hud-top">
+        <div class="hud-tl">
+          <div class="glass-bar" id="fluxBar">
+            <span class="flux-tag" id="fluxReadout">面注入 0.0 mm/h · 面散失 0.0 mm/d</span>
+            <button type="button" class="mini ghost" data-flux="high_flux_24h" id="btnFluxHigh">高面注入脉冲</button>
+            <button type="button" class="mini ghost" data-flux="dry_loss_30d" id="btnFluxDry">零注入高散失</button>
+            <button type="button" class="mini soft-water" data-flux="source_series" id="btnFluxSource">恢复源曲线</button>
+          </div>
+
+          <div class="glass-bar component-bar is-hidden" id="componentBar"></div>
+
+          <div class="cam-pills" id="camBar"></div>
+        </div>
+
+        <div class="hud-tr">
+          <div class="glass-bar" id="quickBoundaryBar"></div>
+        </div>
+      </div>
+
+      <div class="hud-legend" id="legend3d">
+        <span><i class="dot-water"></i>透明槽体 = 容器真实容积与标高</span>
+        <span><i class="dot-amber"></i>堰板 = 边界门槛高度</span>
+        <span><i class="dot-coral"></i>越线 / 失稳流道</span>
+        <span><i class="dot-dormant"></i>空置休眠容器</span>
+        <span class="legend-tip">通用数据驱动 · 纯容器与接触边界</span>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="time-row">
+          <span class="clock" id="simClock">第 0 年 · 第 0 天 00:00</span>
+          <button type="button" class="primary mini" id="btnPlay">▶ 播放</button>
+          <button type="button" class="mini ghost" id="btnPause">暂停</button>
+
+          <div class="dropdown-wrap" id="speedMenuWrap">
+            <button type="button" class="mini ghost" id="btnSpeedMenu">倍速 1天/秒 ▾</button>
+            <div class="dropdown-menu drop-up is-hidden" id="speedMenu">
+              <button type="button" class="menu-item-compact" data-rate="10">倍速 10秒/秒</button>
+              <button type="button" class="menu-item-compact" data-rate="600">倍速 10分钟/秒</button>
+              <button type="button" class="menu-item-compact" data-rate="3600">倍速 1小时/秒</button>
+              <button type="button" class="menu-item-compact" data-rate="21600">倍速 6小时/秒</button>
+              <button type="button" class="menu-item-compact" data-rate="86400">倍速 1天/秒</button>
+              <button type="button" class="menu-item-compact" data-rate="1296000">倍速 15天/秒</button>
+            </div>
+          </div>
+
+          <span class="vsep"></span>
+
+          <button type="button" class="mini ghost" data-advance="10">+10秒</button>
+          <button type="button" class="mini ghost" data-advance="3600">+1小时</button>
+          <button type="button" class="mini ghost" data-advance="86400">+1天</button>
+          <button type="button" class="mini ghost" data-advance="2592000">+30天</button>
+          <button type="button" class="mini ghost" data-advance="31536000">+1年</button>
+          <button type="button" class="mini soft-water" id="btnRunHorizon">跑完 10 年</button>
+
+          <div class="time-right">
+            <button type="button" class="mini ghost" id="btnSaveSnap">保存快照</button>
+            <button type="button" class="mini ghost" id="btnReplayCopy">重跑副本</button>
+          </div>
+        </div>
+
+        <div class="milestones" id="milestoneStrip"></div>
+      </div>
+    </main>
+
+    <aside class="side-dock">
+      <div class="tabs" role="tablist">
+        <button type="button" id="tabDetail" class="active">对象详情</button>
+        <button type="button" id="tabCompare">双轨对账</button>
+        <button type="button" id="tabHistory">实验记录 (<span id="jobCountNum">0</span>)</button>
+      </div>
+
+      <div class="tab-scroll">
+        <section id="paneDetail" class="tab-pane">
+          <div class="panel" id="selectedPanel">
+            <div class="panel-head">
+              <h3 id="selTitle">选中：主蓄水盆</h3>
+              <span class="badge water" id="selBadge">活跃蓄水</span>
+            </div>
+            <div class="metrics" id="selMetrics"></div>
+
+            <div class="chart-box" id="chartWrap">
+              <canvas id="detailChart" width="306" height="84"></canvas>
+            </div>
+
+            <div id="inlineControls" class="inline-controls"></div>
+          </div>
+
+          <div class="panel" id="ledgerPanel">
+            <div class="panel-head">
+              <h3>全域水账守恒</h3>
+              <span class="badge ok" id="ledgerBadge">总账平衡</span>
+            </div>
+            <div class="metrics" id="ledgerMetrics"></div>
+            <div class="panel-footnote" id="ledgerFootnote"></div>
+          </div>
+
+          <div class="compare-mini" id="compareMiniCard">
+            <div>
+              <b id="compareMiniTitle">⇄ 随时检验展开 vs 折叠双轨等价</b>
+              <small id="compareMiniSub">核对包含全部手动干预后的水量、门槛与水文事件</small>
+            </div>
+            <button type="button" class="mini ghost" id="btnMiniCompare">看明细</button>
+          </div>
+
+          <div class="panel compact-panel">
+            <div class="panel-head compact-head">
+              <h3>快捷切换实验</h3>
+              <span class="badge water">网页 / AI 互通</span>
+            </div>
+            <div id="quickJobList"></div>
+          </div>
+        </section>
+
+        <section id="paneCompare" class="tab-pane is-hidden">
+          <div class="panel">
+            <div class="panel-head">
+              <h3>双轨对账：持续展开 vs 折叠快进</h3>
+              <span class="badge water" id="cmpVerdictBadge">待运行</span>
+            </div>
+            <div class="ctx-actions top-gap-0">
+              <button type="button" class="soft-water" id="btnCmpCurrent">核对当前进度</button>
+              <button type="button" class="ghost" id="btnCmpFull">跑全周期双轨对账</button>
+            </div>
+            <div class="metrics top-gap-9" id="cmpSummaryMetrics"></div>
+            <div id="cmpReasonBox" class="reason-box is-hidden"></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>容器 / 在途水</th><th>持续展开</th><th>折叠快进</th><th>差值</th></tr>
+                </thead>
+                <tbody id="cmpContainerBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3>水文事件顺序核对</h3>
+              <span class="badge ok" id="cmpEventBadge">0 / 0 一致</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>水文事件</th><th>展开时刻</th><th>时差</th></tr>
+                </thead>
+                <tbody id="cmpEventBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3>全域质量守恒核验</h3>
+              <span class="badge ok" id="cmpMassBadge">无凭空增减水</span>
+            </div>
+            <div class="mass-summary" id="cmpMassSummary">
+              点击上方对账按钮，系统将从 t = 0 按完全相同的外部通量序列与人工操作重跑持续展开基准轨与折叠快进轨。
+            </div>
+          </div>
+        </section>
+
+        <section id="paneHistory" class="tab-pane is-hidden">
+          <div class="panel">
+            <div class="panel-head">
+              <h3>当前实验快照与生命周期</h3>
+              <span class="badge water" id="curExpModeBadge">可编辑</span>
+            </div>
+            <div class="ctx-actions top-gap-0">
+              <button type="button" class="soft-water" id="btnHistSave">保存快照</button>
+              <button type="button" class="ghost" id="btnHistReset">重置初态</button>
+              <button type="button" class="ghost" id="btnHistArchive">归档只读</button>
+            </div>
+            <div id="snapshotList" class="snap-list"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3>操作与任务流水</h3>
+              <span class="badge muted" id="revBadge">rev 0</span>
+            </div>
+            <div id="taskHistoryList" class="task-list"></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3>命令行 (CLI) 互通复现</h3>
+              <button type="button" class="mini ghost" id="btnCopyCli">复制命令</button>
+            </div>
+            <pre class="cli-box" id="cliCommandBox"></pre>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3>本机全部实验记录</h3>
+              <button type="button" class="mini ghost" id="btnRefreshJobs">刷新</button>
+            </div>
+            <div id="allJobsList"></div>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <script src="/container_3d.js"></script>
+  <script src="/container_2d.js"></script>
+  <script src="/container_app.js"></script>
+</body>
+</html>
