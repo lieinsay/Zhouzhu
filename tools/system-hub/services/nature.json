@@ -1,0 +1,10 @@
+{
+  "name": "自然世界生成器",
+  "description": "生成行星、岛群与天然水系",
+  "port": 4195,
+  "command": ["node", "tools/nature/server.mjs", "--port", "{port}"],
+  "binaries": ["cmake-build-debug/zhouzhu_gen.exe"],
+  "target": "zhouzhu_gen_cli",
+  "probe": ["/api/jobs", "service", "zhouzhu.nature.v2"],
+  "jobs": "/api/jobs"
+}

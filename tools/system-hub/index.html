@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>州渚 · 系统管理台</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header><div class="wrap bar">
+    <img src="/mark.svg" alt="" width="36" height="36">
+    <strong>州渚</strong><span class="divider"></span><h1>系统管理台</h1>
+    <div class="host"><i id="lamp" class="dot"></i><span id="host">正在连接</span></div>
+    <button id="quit" class="plain" title="停止托管系统并退出管理台"><span data-icon="power"></span>退出管理台</button>
+  </div></header>
+  <main class="wrap">
+    <section id="overview" aria-label="运行概览">
+      <div class="stats">
+        <div><span>已登记</span><b id="total">—</b></div>
+        <div><span><i class="dot on"></i>运行中</span><b id="online">—</b></div>
+        <div><span><i class="dot"></i>未启动</span><b id="idle">—</b></div>
+        <div><span><i class="dot warn"></i>需关注</span><b id="issues">—</b></div>
+      </div>
+    </section>
+    <div id="notice" role="alert" hidden></div>
+    <section class="panel">
+      <div class="toolbar">
+        <h2>系统列表</h2>
+        <button id="refresh" class="plain" title="重新读取接入配置与运行状态"><span data-icon="refresh"></span>刷新</button>
+        <div class="choices">
+          <select id="groups" aria-label="操作范围"><option value="">全部系统</option></select>
+          <button id="edit" class="square" title="管理启动组合" aria-label="管理启动组合"><span data-icon="tune"></span></button>
+        </div>
+        <div class="actions">
+          <button id="start" class="primary" disabled><span data-icon="play"></span><span>全部启动</span></button>
+          <button id="restart" disabled><span data-icon="restart"></span><span>全部重启</span></button>
+          <button id="stop" class="danger" disabled><span data-icon="stop"></span><span>全部停止</span></button>
+        </div>
+      </div>
+      <div class="grid headings" aria-hidden="true"><span>系统名称</span><span>状态</span><span>端口</span>
+        <span title="Windows 服务主进程，不包含计算子进程">CPU / 内存</span><span>运行任务</span><span>操作</span>
+      </div>
+      <div id="rows"><p class="empty">正在读取系统状态…</p></div>
+    </section>
+    <section class="panel activity">
+      <div class="toolbar">
+        <h2><span data-icon="history"></span>操作记录</h2>
+        <span class="update" id="updated"></span>
+      </div>
+      <div id="events"></div>
+    </section>
+    <footer><span>仅管理本机服务，外部启动的系统可直接进入。</span><span>关闭网页后，管理台和服务继续运行。</span></footer>
+  </main>
+  <dialog id="config">
+    <form id="editor">
+      <div class="dialog-title"><h2>启动组合</h2><button type="button" class="square close" aria-label="关闭"><span data-icon="close"></span></button></div>
+      <p>选择一起使用的系统。组合保存在当前浏览器中。</p>
+      <label>组合名称<input id="groupName" autocomplete="off" maxlength="24" placeholder="例如：水文实验" required></label>
+      <div id="checks"></div>
+      <div class="end"><button type="button" id="remove" class="danger">删除组合</button>
+        <button type="button" id="create">新建组合</button><button type="submit" class="primary">保存组合</button></div>
+    </form>
+  </dialog>
+  <dialog id="confirm">
+    <form method="dialog">
+      <h2 id="question"></h2><p id="explain"></p>
+      <div class="end"><button value="no" autofocus>取消</button><button class="primary" value="yes" id="agree">确定</button></div>
+    </form>
+  </dialog>
+  <dialog id="detail">
+    <div class="dialog-title"><h2 id="logtitle"></h2><button class="square close" aria-label="关闭"><span data-icon="close"></span></button></div>
+    <p id="info"></p>
+    <div class="logbar">最近一次托管日志<button class="plain" id="read"><span data-icon="refresh"></span>刷新</button></div>
+    <pre id="log"></pre>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

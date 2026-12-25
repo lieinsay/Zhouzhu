@@ -1,0 +1,9 @@
+{
+  "name": "世界数据管理",
+  "description": "管理世界实例、存档与恢复",
+  "port": 4207,
+  "command": ["python", "tools/world_data_lab/world_data_lab.py", "--port", "{port}", "serve"],
+  "binaries": ["cmake-build-debug/zhouzhu_world_data_cli.exe"],
+  "target": "zhouzhu_world_data_cli",
+  "probe": ["/api", "service", "zhouzhu-world-data-lab"]
+}

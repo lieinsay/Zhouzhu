@@ -1,0 +1,10 @@
+{
+  "name": "液态水系统",
+  "description": "纯容器水流实验与双轨对照",
+  "port": 4193,
+  "command": ["python", "tools/lab/lab.py", "--mode", "container", "--port", "{port}", "serve"],
+  "binaries": ["build-water/zhouzhu_container_water_lab_worker.exe", "cmake-build-debug/zhouzhu_container_water_lab_worker.exe"],
+  "target": "zhouzhu_container_water_lab_worker",
+  "probe": ["/api", "module", "纯容器液态水"],
+  "jobs": "/api/jobs"
+}

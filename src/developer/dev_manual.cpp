@@ -1,3 +1,6 @@
+// 双击仓库根目录「州渚系统管理台.cmd」，从 http://127.0.0.1:4191/ 启动并进入自然世界生成器、纯容器液态水或世界数据管理。
+// 选择启动组合可批量启停。外部实例只提供入口。关网页保留服务，退出管理台会停止托管的服务。
+// python -X utf8 tools/system-hub/hub.py check 检查入口与构建产物。新系统按 tools/system-hub/README.md 在 services 下登记。
 // 自然世界生成器：构建 zhouzhu_gen_cli 后运行 node tools/nature/server.mjs，打开 http://127.0.0.1:4195/。
 // 填种子后点击「生成行星」，切换板块、降水和风带，输入岛群编号定位。关闭、复核和未覆盖项见 docs/NATURAL-WORLD-GENERATOR.md。
 // 「参数与约束」可改轴倾角、画球面区域或指定永暴，点击「生成新版」后生效。「版本」提供复制草稿、同坐标对照、固定与 .zzn 导入导出。
