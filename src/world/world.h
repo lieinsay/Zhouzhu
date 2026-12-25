@@ -146,6 +146,7 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     double retarget_distance = 12.0; // 焦点挪了这么远才重新选块
     bool async_load = false; // 在后台载入（GroupStream 建的邻群）
     bool legacy_sites_enabled = false; // 默认 false：进岛为 100% 纯净自然岛，不加载旧码头/船坞/旧聚落与烘死农田
+    bool suppress_legacy_water = false; // 默认 false：开启后彻底抑制旧河湖/流域/SWE 动态水与旧瀑布创建，仅保留实岛地形与碰撞
     bool loading = false; // 后台正在读
     bool physics_on = true; // 锚群才有碰撞
     int node_id = -1; // world.json 的 source.node（生成器的节点号）
@@ -706,6 +707,8 @@ public:
     bool get_async_load() const { return async_load; }
     void set_legacy_sites_enabled(bool p_value) { legacy_sites_enabled = p_value; }
     bool get_legacy_sites_enabled() const { return legacy_sites_enabled; }
+    void set_suppress_legacy_water(bool p_value);
+    bool get_suppress_legacy_water() const { return suppress_legacy_water; }
     void set_surface_overlay(std::shared_ptr<const TerrainSurfaceOverlay> p_overlay, double p_min_x, double p_min_z, double p_max_x, double p_max_z);
     void set_river_radius(double p_value) { river_radius = p_value; }
     double get_river_radius() const { return river_radius; }

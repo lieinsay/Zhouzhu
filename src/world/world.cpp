@@ -294,6 +294,8 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_async_load"), &GroupWorld::get_async_load);
     ClassDB::bind_method(D_METHOD("set_legacy_sites_enabled", "value"), &GroupWorld::set_legacy_sites_enabled);
     ClassDB::bind_method(D_METHOD("get_legacy_sites_enabled"), &GroupWorld::get_legacy_sites_enabled);
+    ClassDB::bind_method(D_METHOD("set_suppress_legacy_water", "value"), &GroupWorld::set_suppress_legacy_water);
+    ClassDB::bind_method(D_METHOD("get_suppress_legacy_water"), &GroupWorld::get_suppress_legacy_water);
     ClassDB::bind_method(D_METHOD("is_loading"), &GroupWorld::is_loading);
     ClassDB::bind_method(D_METHOD("get_node_id"), &GroupWorld::get_node_id);
     ClassDB::bind_method(D_METHOD("get_local_offset_hours"), &GroupWorld::get_local_offset_hours);
@@ -314,6 +316,7 @@ void GroupWorld::_bind_methods() {
     ADD_PROPERTY(PropertyInfo(Variant::INT, "build_threads", PROPERTY_HINT_RANGE, "1,16,1"), "set_build_threads", "get_build_threads");
     ADD_PROPERTY(PropertyInfo(Variant::BOOL, "async_load"), "set_async_load", "get_async_load");
     ADD_PROPERTY(PropertyInfo(Variant::BOOL, "legacy_sites"), "set_legacy_sites_enabled", "get_legacy_sites_enabled");
+    ADD_PROPERTY(PropertyInfo(Variant::BOOL, "suppress_legacy_water"), "set_suppress_legacy_water", "get_suppress_legacy_water");
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "river_radius", PROPERTY_HINT_RANGE, "500,20000,100"), "set_river_radius", "get_river_radius");
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "runoff_override", PROPERTY_HINT_RANGE, "-1,8,0.05"), "set_runoff_override", "get_runoff_override");
 }
@@ -478,6 +481,48 @@ void GroupWorld::finish_loading_now() {
     emit_signal("rebuilt");
 }
 
+void GroupWorld::set_suppress_legacy_water(bool p_value) {
+    if (suppress_legacy_water == p_value) {
+        return;
+    }
+    suppress_legacy_water = p_value;
+    if (!suppress_legacy_water) {
+        return;
+    }
+    if (!loading) {
+        stop_watersheds();
+        clear_waterfalls();
+    }
+    if (pool) {
+        pool->cancel_kind(JobKind::RIVER, lane);
+        pool->cancel_kind(JobKind::WATERSHED, lane);
+    }
+    if (landfall_pool) {
+        landfall_pool->cancel_kind(JobKind::RIVER, lane);
+    }
+    river_ready.clear();
+    body_water_mesh_cache.clear();
+    dirty_body_water_keys.clear();
+    river_lods.clear();
+    for (auto &entry : river_nodes) {
+        if (entry.second) {
+            if (entry.second->get_parent()) {
+                entry.second->get_parent()->remove_child(entry.second);
+            }
+            entry.second->queue_free();
+        }
+    }
+    river_nodes.clear();
+    river_chunk_keys.clear();
+    group_water_chunks.clear();
+    group_water_keys.clear();
+    island_body_water_keys.clear();
+    river_material.unref();
+    lake_material.unref();
+    body_water_material.unref();
+    far_water_material.unref();
+}
+
 void GroupWorld::install() {
     const uint64_t trace_t0 = Time::get_singleton()->get_ticks_usec();
     struct Done {
@@ -508,61 +553,65 @@ void GroupWorld::install() {
         m->set_flag(BaseMaterial3D::FLAG_SRGB_VERTEX_COLOR, true);
         ground_material = m;
     }
-    if (terrain.has_rivers() || terrain.has_watershed() || terrain.has_island_body() || watershed_runtime) {
-        const Ref<Shader> shader = ResourceLoader::get_singleton()->load(RIVER_SHADER);
-        if (shader.is_valid()) {
-            const RiverRules &rr = terrain.get_rivers().get_rules();
-            river_material.instantiate();
-            basin_runoff_texture.unref();
-            river_material->set_shader(shader);
-            river_material->set_shader_parameter("source_rivers",grid.source_rivers);
-            river_material->set_shader_parameter("source_snapshot",!terrain.uses_group_rivers());
-            river_material->set_shader_parameter("station_width_exp",grid.station_width_exp);
-            river_material->set_shader_parameter("station_depth_exp",grid.station_depth_exp);
-            river_material->set_shader_parameter("bankfull_ratio", rr.bankfull_ratio);
-            river_material->set_shader_parameter("stage_exp", rr.stage_exp);
-            river_material->set_shader_parameter("flood_max", rr.flood_max);
-            river_material->set_shader_parameter("floodplain_slope", rr.floodplain_slope);
-            river_material->set_shader_parameter("bed_flat", rr.bed_flat);
-            river_material->set_shader_parameter("wet_depth", rr.wet_depth_m);
-            river_material->set_shader_parameter("fall_length", river_mesh_rules.fall_m);
-        } else {
-            ERR_PRINT(String("World: 读不了水面着色器 ") + RIVER_SHADER + String(U"，河只凿河道、不画水"));
-        }
-    }
-    if (!lakes.empty() || terrain.has_watershed() || terrain.has_island_body() || watershed_runtime) {
-        const Ref<Shader> shader = ResourceLoader::get_singleton()->load(LAKE_SHADER);
-        if (shader.is_valid()) {
-            lake_material.instantiate();
-            lake_material->set_shader(shader);
-        } else {
-            ERR_PRINT(String("World: 读不了湖面着色器 ") + LAKE_SHADER + String(U"，不画湖塘"));
-        }
-    }
-    if (terrain.has_island_body() || watershed_runtime) {
-        const Ref<Shader> shader=ResourceLoader::get_singleton()->load(ISLAND_WATER_SHADER);
-        if (shader.is_valid()) {
-            body_water_material.instantiate();
-            body_water_material->set_shader(shader);
-            body_water_material->set_shader_parameter("dynamic_water_clip",dynamic_draw.clip);
-            const Ref<Shader> far_shader=ResourceLoader::get_singleton()->load("res://shaders/island_water_far.gdshader");
-            if (far_shader.is_valid()) {
-                far_water_material.instantiate();
-                far_water_material->set_shader(far_shader);
-                far_water_material->set_shader_parameter("dynamic_water_clip",dynamic_draw.clip);
+    if (!suppress_legacy_water) {
+        if (terrain.has_rivers() || terrain.has_watershed() || terrain.has_island_body() || watershed_runtime) {
+            const Ref<Shader> shader = ResourceLoader::get_singleton()->load(RIVER_SHADER);
+            if (shader.is_valid()) {
+                const RiverRules &rr = terrain.get_rivers().get_rules();
+                river_material.instantiate();
+                basin_runoff_texture.unref();
+                river_material->set_shader(shader);
+                river_material->set_shader_parameter("source_rivers",grid.source_rivers);
+                river_material->set_shader_parameter("source_snapshot",!terrain.uses_group_rivers());
+                river_material->set_shader_parameter("station_width_exp",grid.station_width_exp);
+                river_material->set_shader_parameter("station_depth_exp",grid.station_depth_exp);
+                river_material->set_shader_parameter("bankfull_ratio", rr.bankfull_ratio);
+                river_material->set_shader_parameter("stage_exp", rr.stage_exp);
+                river_material->set_shader_parameter("flood_max", rr.flood_max);
+                river_material->set_shader_parameter("floodplain_slope", rr.floodplain_slope);
+                river_material->set_shader_parameter("bed_flat", rr.bed_flat);
+                river_material->set_shader_parameter("wet_depth", rr.wet_depth_m);
+                river_material->set_shader_parameter("fall_length", river_mesh_rules.fall_m);
+            } else {
+                ERR_PRINT(String("World: 读不了水面着色器 ") + RIVER_SHADER + String(U"，河只凿河道、不画水"));
             }
-        } else {
-            ERR_PRINT(String::utf8("无法加载岛体水面着色器 ")+ISLAND_WATER_SHADER);
+        }
+        if (!lakes.empty() || terrain.has_watershed() || terrain.has_island_body() || watershed_runtime) {
+            const Ref<Shader> shader = ResourceLoader::get_singleton()->load(LAKE_SHADER);
+            if (shader.is_valid()) {
+                lake_material.instantiate();
+                lake_material->set_shader(shader);
+            } else {
+                ERR_PRINT(String("World: 读不了湖面着色器 ") + LAKE_SHADER + String(U"，不画湖塘"));
+            }
+        }
+        if (terrain.has_island_body() || watershed_runtime) {
+            const Ref<Shader> shader=ResourceLoader::get_singleton()->load(ISLAND_WATER_SHADER);
+            if (shader.is_valid()) {
+                body_water_material.instantiate();
+                body_water_material->set_shader(shader);
+                body_water_material->set_shader_parameter("dynamic_water_clip",dynamic_draw.clip);
+                const Ref<Shader> far_shader=ResourceLoader::get_singleton()->load("res://shaders/island_water_far.gdshader");
+                if (far_shader.is_valid()) {
+                    far_water_material.instantiate();
+                    far_water_material->set_shader(far_shader);
+                    far_water_material->set_shader_parameter("dynamic_water_clip",dynamic_draw.clip);
+                }
+            } else {
+                ERR_PRINT(String::utf8("无法加载岛体水面着色器 ")+ISLAND_WATER_SHADER);
+            }
         }
     }
     loaded = true;
     track_shading(ground_material);
-    track_shading(body_water_material);
-    track_shading(far_water_material);
-    track_shading(river_material);
-    track_shading(lake_material);
-    install_waterfalls();
-    update_runoff();
+    if (!suppress_legacy_water) {
+        track_shading(body_water_material);
+        track_shading(far_water_material);
+        track_shading(river_material);
+        track_shading(lake_material);
+        install_waterfalls();
+        update_runoff();
+    }
     if (!player_works) {
         player_works = std::make_shared<GroundWorks>(); // 场景里单独摆的 World（没有 GroupStream 交账）：自己一份，只在这一局
     }
@@ -817,6 +866,7 @@ bool GroupWorld::load_data(std::string &r_error) {
 
 void GroupWorld::index_group_water_chunks() {
     group_water_chunks.clear(); group_water_keys.clear();
+    if (suppress_legacy_water) return;
     if (!terrain.uses_group_rivers()) return;
     if (terrain.uses_group_rivers() && terrain.has_rivers()) {
         group_water_chunks=river_chunks(terrain,river_mesh_rules);
@@ -827,6 +877,11 @@ void GroupWorld::index_group_water_chunks() {
 }
 
 void GroupWorld::index_water_chunks() {
+    if (suppress_legacy_water) {
+        river_chunk_keys.clear();
+        island_body_water_keys.clear();
+        return;
+    }
     river_chunk_keys=group_water_chunks;
     island_body_water_keys.clear();
     {
@@ -857,6 +912,7 @@ void GroupWorld::index_water_chunks() {
 }
 
 bool GroupWorld::apply_watershed_moment(WorldMap *p_panel) {
+    if (suppress_legacy_water) return false;
     if (!loaded || !terrain.has_watershed() || !terrain.uses_group_rivers()) return false;
     const Variant meta = JSON::parse_string(FileAccess::get_file_as_string(data_dir.path_join("world.json")));
     if (meta.get_type() != Variant::DICTIONARY) return false;
@@ -940,6 +996,9 @@ void GroupWorld::set_runoff_override(double p_value) {
 }
 
 void GroupWorld::update_runoff() {
+    if (suppress_legacy_water) {
+        return;
+    }
     if (runoff_override >= 0.0) {
         runoff = runoff_override;
     } else {
@@ -1108,6 +1167,9 @@ int GroupWorld::river_lod(const RiverChunkKey &key) const {
 }
 
 void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
+    if (suppress_legacy_water) {
+        return;
+    }
     const RiverArrays &m = *p_river;
     const auto edit=river_edit_revisions.find(m.key.packed());
     if (m.water_revision!=body_water_revision || m.edit_revision!=(edit==river_edit_revisions.end() ? 0 : edit->second)) {
@@ -1250,7 +1312,7 @@ void GroupWorld::adopt_river(std::unique_ptr<RiverArrays> p_river) {
 }
 
 void GroupWorld::stream_rivers(bool p_all,bool p_landing) {
-    if (river_chunk_keys.empty()) {
+    if (suppress_legacy_water || river_chunk_keys.empty()) {
         return;
     }
     if (p_landing) {
@@ -1337,6 +1399,10 @@ void GroupWorld::stream_rivers(bool p_all,bool p_landing) {
 }
 
 void GroupWorld::adopt_ready_rivers() {
+    if (suppress_legacy_water) {
+        river_ready.clear();
+        return;
+    }
     std::vector<JobPool::Done> done;
     pool->collect(JobKind::RIVER, done, lane);
     if (landfall_pool) landfall_pool->collect(JobKind::RIVER, done, lane);
@@ -2049,12 +2115,14 @@ void GroupWorld::_process(double /* p_delta */) {
     if (!loaded) {
         return;
     }
-    update_watersheds(false);
-    update_runoff();
+    if (!suppress_legacy_water) {
+        update_watersheds(false);
+        update_runoff();
+    }
     update_shading();
     const auto frame=Engine::get_singleton()->get_process_frames();
     if (frame==landed_frame && !has_target && !river_targeted) return;
-    {
+    if (!suppress_legacy_water) {
         StreamTimer timer(this, StreamChannel::RIVERS);
         if (!river_targeted || Vector2(focus.x - river_focus.x, focus.z - river_focus.z).length() > RIVER_RETARGET_M) {
             river_focus = focus;
@@ -2068,6 +2136,9 @@ void GroupWorld::_process(double /* p_delta */) {
             }
         }
         adopt_ready_rivers();
+    } else {
+        river_targeted = true;
+        defer_near_water = false;
     }
     StreamTimer timer(this, StreamChannel::TILES);
     if (!has_target || Vector2(focus.x - targeted_focus.x, focus.z - targeted_focus.z).length() > retarget_distance) {
@@ -2246,7 +2317,7 @@ bool GroupWorld::prefetch_landing(const Vector3 &point) {
         const auto *clock=WorldClock::get_singleton();
         request.day=clock ? clock->get_calendar_day() : here->calendar_day;
         request.water=solve_landing_water(here,true);
-        if (!dynamic_source(here->island) && request.day!=here->calendar_day && !request.water.valid()) {
+        if (!suppress_legacy_water && !dynamic_source(here->island) && request.day!=here->calendar_day && !request.water.valid()) {
             pending_landing.reset();
             return true; // 远年或不能开线程时仍走完整同步入口。
         }
@@ -2266,7 +2337,7 @@ bool GroupWorld::prefetch_landing(const Vector3 &point) {
     // 快速连按时只确认最新目的地。不允许前一个圆裁出的几何被同一叶块里的另一落点复用。
     const auto *clock=WorldClock::get_singleton();
     if (request.target!=target_xz || request.revision!=body_water_revision ||
-            (!dynamic_source(here->island) && clock && std::abs(request.day-clock->get_calendar_day())>=.002)) {
+            (!suppress_legacy_water && !dynamic_source(here->island) && clock && std::abs(request.day-clock->get_calendar_day())>=.002)) {
         for (const auto id:request.tickets) if (jobs.state(id)==JobPool::State::RUNNING) return false;
         discard_pending_landing();
         return false;
@@ -2353,16 +2424,18 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p
     auto warm=prefetched ? std::move(pending_landing) : nullptr;
     if (!prefetched) discard_pending_landing();
     if (p_landing) landed_frame=Engine::get_singleton()->get_process_frames();
-    if (local && !prefetched) {
+    if (!suppress_legacy_water && local && !prefetched) {
         water = solve_landing_water(here);
         // 同步落脚不让出主线程。取回新水情之前不会验收旧网格，可提前让上一站的
         // 干湿细分归还工人，而不必等求解与实床碰撞都完成。
         if (water.valid()) obsolete_water_mesh->store(true,std::memory_order_relaxed);
     }
     if (!prefetched && !water.valid()) {
-        const auto previous_water = body_water_revision;
-        update_watersheds(true);
-        if (p_radius <= 0.0 && previous_water != body_water_revision && is_ready_at(p_point)) return;
+        if (!suppress_legacy_water) {
+            const auto previous_water = body_water_revision;
+            update_watersheds(true);
+            if (p_radius <= 0.0 && previous_water != body_water_revision && is_ready_at(p_point)) return;
+        }
         if (here && scatter_stream) scatter_stream->queue_landing_chunks(p_point, landfall_jobs());
     }
     if (p_landing) {
@@ -2392,7 +2465,7 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p
     }
     std::vector<RiverChunkKey> urgent_water;
     // 地图瞬移只要求实床碰撞与真实水情即时可用，水面和材质在同一历日快照上排队。
-    if (!local && p_radius>0. && terrain.has_island_body()) for (const auto &key:river_chunk_keys) {
+    if (!suppress_legacy_water && !local && p_radius>0. && terrain.has_island_body()) for (const auto &key:river_chunk_keys) {
         const double d=river_distance(key);
         // 碰撞准备范围内的水块随落脚同步，外围由已有流式队列补齐。
         if (d>p_radius || !island_body_water_keys.count(key.packed())) continue;
@@ -3217,7 +3290,7 @@ int GroupWorld::set_edit_steps(const std::vector<EditCellStep> &p_cells) {
     const uint64_t edit_start=Time::get_singleton()->get_ticks_usec();
     refresh_edit_chunks(chunks);
     const uint64_t edit_ground=Time::get_singleton()->get_ticks_usec();
-    if (terrain.has_island_body()) {
+    if (!suppress_legacy_water && terrain.has_island_body()) {
         const auto &edit_grid=player_works->edits->get_grid();
         const double chunk=river_mesh_rules.chunk_m, margin=2.;
         const auto index=[&](double v){return int(std::floor(v/chunk));};

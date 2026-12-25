@@ -458,6 +458,7 @@ void GroupWorld::apply_water(const std::shared_ptr<const PreparedWater> &packet,
 }
 
 void GroupWorld::install_waterfalls() {
+    if (suppress_legacy_water) return;
     if (natural_falls.falls.empty() && !watershed_runtime) return;
     const auto load=[&](WaterDraw &draw,const char *path) {
         Ref<Shader> shader=ResourceLoader::get_singleton()->load(path);
@@ -478,6 +479,7 @@ void GroupWorld::install_waterfalls() {
 }
 
 void GroupWorld::prepare_natural_waterfalls() {
+    if (suppress_legacy_water) return;
     // 静态岛仅初始化天然口的负时历史。激活后无条件使用运行时在途库存。
     swe::FlightWater water;
     double history=0.;

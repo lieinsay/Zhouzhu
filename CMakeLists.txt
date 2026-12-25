@@ -105,6 +105,7 @@ enable_testing()
 include(cmake/liquid_water/support.cmake)
 add_subdirectory(cmake/liquid_water)
 add_subdirectory(cmake/world_data)
+add_subdirectory(cmake/world_compose)
 add_executable(zhouzhu_container_water_persistence_tests
     tests/container_water_persistence_tests.cpp
     src/sim/fold_observability.cpp)
@@ -652,6 +653,8 @@ target_sources(
         src/world/world.h
         src/world/world_session.cpp
         src/world/world_session.h
+        src/world_compose/container_water_node.cpp
+        src/world_compose/container_water_node.h
 )
 
 target_include_directories(zhouzhu PRIVATE src)
@@ -663,7 +666,7 @@ if(MSVC)
     # Debug 增量链接曾在 skyisle_core.lib 更新后沿用旧水面函数，DLL 与同次构建的测试程序结果不同。
     target_link_options(zhouzhu PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
 endif()
-target_link_libraries(zhouzhu PRIVATE zhouzhu_terrain_runtime godot-cpp zhouzhu_gen zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources zhouzhu_water_hydrology)
+target_link_libraries(zhouzhu PRIVATE zhouzhu_terrain_runtime godot-cpp zhouzhu_gen zhouzhu_planet_climate zhouzhu_terrain_geology zhouzhu_ecology_resources zhouzhu_water_hydrology zhouzhu_world_compose)
 
 # godot-cpp 算好的平台后缀，例如 .windows.template_debug.x86_64
 get_target_property(GODOTCPP_SUFFIX godot-cpp GODOTCPP_SUFFIX)
@@ -726,6 +729,22 @@ if(MSVC)
     target_link_options(zhouzhu_world_data_tests PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
 endif()
 add_test(NAME world_data_w0 COMMAND zhouzhu_world_data_tests)
+
+# 世界组合层（DOD 注册表 + 纯容器液态水实岛宿主桥接 + 2PC 持久化）独立单元测试（纯 C++17，不链 godot-cpp）
+add_executable(zhouzhu_world_compose_tests
+    tests/world_compose_tests.cpp)
+target_include_directories(zhouzhu_world_compose_tests PRIVATE src)
+target_compile_definitions(zhouzhu_world_compose_tests PRIVATE ZHOUZHU_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+set_target_properties(zhouzhu_world_compose_tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_EXTENSIONS OFF
+    RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}")
+target_link_libraries(zhouzhu_world_compose_tests PRIVATE zhouzhu_world_compose)
+if(MSVC)
+    target_compile_options(zhouzhu_world_compose_tests PRIVATE /utf-8 /fp:precise /W3)
+    target_link_options(zhouzhu_world_compose_tests PRIVATE "$<$<CONFIG:Debug>:/INCREMENTAL:NO>")
+endif()
+add_test(NAME world_compose COMMAND zhouzhu_world_compose_tests)
 
 # 岛群体检：把开局那群（src/world/story_start.h）的全部码头与村落离线铺一遍（见 tools/site_survey.cpp）
 add_executable(zhouzhu_site_survey ${ZHOUZHU_INLINE_CORE_SOURCES} ${ZHOUZHU_KERNEL_SOURCES} ${ZHOUZHU_HUMAN_CORE_SOURCES} tools/site_survey.cpp)

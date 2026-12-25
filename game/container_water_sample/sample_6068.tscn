@@ -1,0 +1,20 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://world_seed42.tscn" id="1_world"]
+[ext_resource type="Script" path="res://container_water_sample/sample_6068.gd" id="2_sample"]
+
+[node name="ContainerWaterSample6068" instance=ExtResource("1_world")]
+
+[node name="World" parent="." index="4"]
+data_dir = "../build/island-body-6068-hydro2/game/groups/6068"
+suppress_legacy_water = true
+
+[node name="GroupProvider" parent="." index="5"]
+repo_dir = "../build/island-body-6068-hydro2/game/groups"
+prefetch = false
+
+[node name="ContainerWaterHost" type="ContainerWaterHost" parent="."]
+
+[node name="SampleController" type="Node" parent="." index="0"]
+process_mode = 3
+script = ExtResource("2_sample")
