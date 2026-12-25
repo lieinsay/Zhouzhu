@@ -233,20 +233,25 @@ void ContainerWaterHost::ensure_render_nodes() {
     }
 
     auto make_child = [this](MeshInstance3D *&r_slot, const char *p_name, bool p_shadows) {
+        const auto shadow_mode = p_shadows
+                ? GeometryInstance3D::SHADOW_CASTING_SETTING_ON
+                : GeometryInstance3D::SHADOW_CASTING_SETTING_OFF;
         if (r_slot) {
+            r_slot->set_cast_shadows_setting(shadow_mode);
             return;
         }
         if (auto *existing = Object::cast_to<MeshInstance3D>(get_node_or_null(p_name))) {
             r_slot = existing;
+            r_slot->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
+            r_slot->set_extra_cull_margin(kPlanetCurveCullMarginM);
+            r_slot->set_cast_shadows_setting(shadow_mode);
             return;
         }
         r_slot = memnew(MeshInstance3D);
         r_slot->set_name(p_name);
         r_slot->set_physics_interpolation_mode(Node::PHYSICS_INTERPOLATION_MODE_OFF);
         r_slot->set_extra_cull_margin(kPlanetCurveCullMarginM);
-        r_slot->set_cast_shadows_setting(p_shadows
-                        ? GeometryInstance3D::SHADOW_CASTING_SETTING_ON
-                        : GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+        r_slot->set_cast_shadows_setting(shadow_mode);
         add_child(r_slot);
     };
 
@@ -418,6 +423,15 @@ Dictionary ContainerWaterHost::dig_canal(
         };
     }
 
+    // 在开挖登记新水渠实体前先预览精确渠底高程与长度，并定位连通水源侧河口方向
+    const wc::CanalPreview prev = host_->preview_dig_canal(
+            p_x0, p_z0, p_x1, p_z1, p_width_m, p_depth_m, ground_fn);
+    zhouzhu::kernel::NearestChannelHit hit0;
+    zhouzhu::kernel::NearestChannelHit hit1;
+    const bool found0 = host_->find_nearest_channel(p_x0, p_z0, 32768.0, hit0);
+    const bool found1 = host_->find_nearest_channel(p_x1, p_z1, 32768.0, hit1);
+    const bool mouth_at_end1 = found1 && (!found0 || hit1.distance_m + 1e-6 < hit0.distance_m);
+
     wc::EntityId eid = wc::kInvalidEntityId;
     std::string err;
     const bool ok = host_->execute_dig_canal(
@@ -425,29 +439,104 @@ Dictionary ContainerWaterHost::dig_canal(
 
     if (ok) {
         last_error_ = String();
-        if (world && world->is_loaded()) {
-            // 沿渠线尝试轻量地表压槽，任何边界或地形未挂块情况均不阻断纯容器创建
+        if (world && world->is_loaded() && prev.valid) {
+            // 沿渠线开挖真实 3D 梯形截面凹槽（平底 + 两侧斜坡护岸 + 向河槽延伸 2m 打通河口）
             try {
-                const double len = std::hypot(p_x1 - p_x0, p_z1 - p_z0);
-                const int samples = std::clamp(static_cast<int>(std::ceil(len / 2.0)), 1, 64);
-                const int target_depress = -std::clamp(static_cast<int>(std::lround(p_depth_m * 0.5)), 1, 3);
-                std::set<std::pair<int, int>> visited;
-                std::vector<EditCellStep> edits;
-                for (int s = 0; s <= samples; ++s) {
-                    const double u = static_cast<double>(s) / static_cast<double>(samples);
-                    const double sx = p_x0 + (p_x1 - p_x0) * u;
-                    const double sz = p_z0 + (p_z1 - p_z0) * u;
-                    int ci = 0;
-                    int cj = 0;
-                    if (world->edit_cell_at(sx, sz, ci, cj) && visited.emplace(ci, cj).second) {
-                        const int cur = world->get_edit_step(ci, cj);
-                        if (target_depress < cur) {
-                            edits.push_back({ci, cj, target_depress});
+                if (!world->get_player_works()) {
+                    world->set_player_works(std::make_shared<GroundWorks>());
+                }
+                const double mouth_x = mouth_at_end1 ? p_x1 : p_x0;
+                const double mouth_z = mouth_at_end1 ? p_z1 : p_z0;
+                const double tail_x = mouth_at_end1 ? p_x0 : p_x1;
+                const double tail_z = mouth_at_end1 ? p_z0 : p_z1;
+                const double raw_len = std::hypot(tail_x - mouth_x, tail_z - mouth_z);
+                const double canal_len = std::max(1.0, prev.length_m > 0.0 ? prev.length_m : raw_len);
+
+                if (raw_len > 1e-4) {
+                    const double ax = (tail_x - mouth_x) / raw_len;
+                    const double az = (tail_z - mouth_z) / raw_len;
+                    const double lx = -az;
+                    const double lz = ax;
+
+                    constexpr double kMouthBreachM = 2.0;
+                    constexpr double kSlopeWidthM = 1.5;
+                    constexpr double kStepHeightM = EditGrid::STEP_M; // 0.5m / step
+                    const int max_down_steps = EarthRules().max_down; // 16
+
+                    const double half_w = 0.5 * std::max(0.4, p_width_m);
+                    const double outer_half_w = half_w + kSlopeWidthM;
+                    const double canal_bed_y_m = prev.bed_y_m;
+
+                    const int along_steps = std::clamp(
+                            static_cast<int>(std::ceil((canal_len + kMouthBreachM) / 1.0)), 1, 10004);
+                    const int lat_steps = std::clamp(
+                            static_cast<int>(std::ceil((2.0 * outer_half_w) / 1.0)), 2, 512);
+
+                    std::set<std::pair<int, int>> visited;
+                    std::vector<EditCellStep> edits;
+
+                    for (int sa = 0; sa <= along_steps; ++sa) {
+                        const double along_s = -kMouthBreachM +
+                                (canal_len + kMouthBreachM) * (static_cast<double>(sa) / static_cast<double>(along_steps));
+                        for (int sl = 0; sl <= lat_steps; ++sl) {
+                            const double lat_s = -outer_half_w +
+                                    (2.0 * outer_half_w) * (static_cast<double>(sl) / static_cast<double>(lat_steps));
+                            const double sx = mouth_x + ax * along_s + lx * lat_s;
+                            const double sz = mouth_z + az * along_s + lz * lat_s;
+                            int base_i = 0;
+                            int base_j = 0;
+                            if (!world->edit_cell_at(sx, sz, base_i, base_j)) {
+                                continue;
+                            }
+                            for (int di = -1; di <= 1; ++di) {
+                                for (int dj = -1; dj <= 1; ++dj) {
+                                    const int ci = base_i + di;
+                                    const int cj = base_j + dj;
+                                    if (!visited.emplace(ci, cj).second) {
+                                        continue;
+                                    }
+                                    const Vector3 cell_center = world->get_edit_cell_center(ci, cj);
+                                    const double cx = cell_center.x;
+                                    const double cz = cell_center.z;
+                                    const double rel_x = cx - mouth_x;
+                                    const double rel_z = cz - mouth_z;
+                                    const double cell_along = rel_x * ax + rel_z * az;
+                                    const double cell_lat = std::abs(rel_x * lx + rel_z * lz);
+                                    if (cell_along < -kMouthBreachM - 1e-4 ||
+                                            cell_along > canal_len + 1e-4 ||
+                                            cell_lat > outer_half_w + 1e-4) {
+                                        continue;
+                                    }
+
+                                    const int cur_step = world->get_edit_step(ci, cj);
+                                    const double cur_y = world->get_surface_height(cx, cz);
+                                    if (!std::isfinite(cur_y)) {
+                                        continue;
+                                    }
+                                    // 还原该格未开挖前的原地面高程，避免已改过的格重复叠加偏差
+                                    const double orig_y = cur_y - static_cast<double>(cur_step) * kStepHeightM;
+                                    double target_y = canal_bed_y_m;
+                                    if (cell_lat > half_w) {
+                                        const double ramp_t = std::clamp((cell_lat - half_w) / kSlopeWidthM, 0.0, 1.0);
+                                        target_y = canal_bed_y_m + std::max(0.0, orig_y - canal_bed_y_m) * ramp_t;
+                                    }
+
+                                    if (cur_y > target_y + 1e-4) {
+                                        const int delta_steps = static_cast<int>(
+                                                std::ceil((cur_y - target_y) / kStepHeightM));
+                                        const int new_step = std::clamp(cur_step - delta_steps, -max_down_steps, 0);
+                                        if (new_step < cur_step) {
+                                            edits.push_back({ci, cj, new_step});
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
-                }
-                if (!edits.empty()) {
-                    world->set_edit_steps(edits);
+
+                    if (!edits.empty()) {
+                        world->set_edit_steps(edits);
+                    }
                 }
             } catch (...) {
             }
@@ -461,6 +550,14 @@ Dictionary ContainerWaterHost::dig_canal(
     d["ok"] = ok;
     d["entity_id"] = static_cast<int64_t>(eid);
     d["error"] = ok ? String() : last_error_;
+    if (prev.valid) {
+        d["length_m"] = prev.length_m;
+        d["width_m"] = p_width_m;
+        d["depth_m"] = p_depth_m;
+        d["bed_y_m"] = prev.bed_y_m;
+        d["source_head_m"] = prev.source_head_m;
+        d["will_receive_water_immediately"] = prev.will_receive_water_immediately;
+    }
     return d;
 }
 
@@ -782,6 +879,7 @@ void ContainerWaterHost::upload_waterfall_mesh(const wc::WaterfallMeshData &p_da
     if (waterfall_material_.is_valid()) {
         mesh->surface_set_material(0, waterfall_material_);
     }
+    waterfall_mesh_node_->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
     mesh->set_custom_aabb(expand_for_planet_curve(mesh->get_aabb()));
     waterfall_mesh_node_->set_mesh(mesh);
     waterfall_vertex_count_ = static_cast<int64_t>(v_count);

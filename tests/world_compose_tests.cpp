@@ -687,9 +687,25 @@ void test_4_dig_canal_preview_execute_inflow_and_mesh(const cw::IslandPackageSpe
     wc::WaterfallMeshData falls_after;
     wc::StructureOverlayMeshData struct_after;
     host.build_meshes(surf_after, falls_after, struct_after);
-    CHECK_ZH(surf_after.positions.size() > surf_before.positions.size() &&
-             surf_after.indices.size() > surf_before.indices.size(),
-            "新水渠进水后三维水面网格顶点数与索引数必须增加");
+    // 全岛河湖采用动态贴岸 Marching Triangles，推进 300s 后远端湖岸顶点数会随水位微调；
+    // 这里精确核验新水渠包围盒内确实生成了带正水深且贴合新渠底的三维水面顶点。
+    size_t canal_wet_verts = 0;
+    const double min_cx = std::min(x0, x1) - 4.0;
+    const double max_cx = std::max(x0, x1) + 4.0;
+    const double min_cz = std::min(z0, z1) - 4.0;
+    const double max_cz = std::max(z0, z1) + 4.0;
+    for (size_t vi = 0; vi < surf_after.positions.size(); ++vi) {
+        const auto &p = surf_after.positions[vi];
+        const auto &c0 = surf_after.custom0[vi];
+        if (p[0] >= min_cx && p[0] <= max_cx &&
+            p[2] >= min_cz && p[2] <= max_cz &&
+            std::abs(p[1] - canal_head) < 0.15 &&
+            c0[3] > 0.0f) {
+            ++canal_wet_verts;
+        }
+    }
+    CHECK_ZH(canal_wet_verts >= 6u && surf_after.indices.size() > 0u,
+            "新水渠进水后渠线范围内必须生成贴槽正水深水面顶点 (>=6)，实测=" + std::to_string(canal_wet_verts));
     CHECK_ZH(all_vec_finite(surf_after.positions) && all_vec_finite(surf_after.custom0),
             "包含新水渠的三维水面网格顶点与 custom0 必须全部有限");
 
@@ -705,7 +721,7 @@ void test_4_dig_canal_preview_execute_inflow_and_mesh(const cw::IslandPackageSpe
     std::cout << "  PASS (canal_id=" << canal_id
               << ", canal_vol=" << canal_vol << " m3"
               << ", canal_depth=" << (canal_head - preview.bed_y_m) << " m"
-              << ", +verts=" << (surf_after.positions.size() - surf_before.positions.size()) << ")\n";
+              << ", canal_wet_verts=" << canal_wet_verts << ")\n";
 }
 
 // ---------------------------------------------------------------------------

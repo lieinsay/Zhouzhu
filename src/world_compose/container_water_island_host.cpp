@@ -66,6 +66,110 @@ double container_area_at_volume(const cw::ContainerDef &cd, double vol_m3) {
     return std::max(0.0, p.a0 + p.da_dv * vol_m3);
 }
 
+struct CachedRiverBedEval {
+    bool on_land = true;
+    double bed_floor_y = 0.0;
+    double valley_rim_y = 1.0e9;
+};
+
+CachedRiverBedEval eval_cached_river_bed_at(
+        const ReachSegMeshSpan &sp,
+        double station_pos_f,
+        double interp_thalweg,
+        double interp_dmax) noexcept {
+    CachedRiverBedEval res;
+    res.bed_floor_y = interp_thalweg;
+    res.valley_rim_y = interp_thalweg + std::max(2.0, interp_dmax * 4.0);
+    if (sp.cross_sections.empty()) {
+        return res;
+    }
+
+    auto section_metrics = [&](const ReachCrossSectionCache &cs, double &r_bed, double &r_rim, bool &r_land) noexcept {
+        r_land = cs.center_land && (cs.center_coast_dist_m > 0.28f);
+        double inner_min_gy = std::numeric_limits<double>::infinity();
+        for (int col = 3; col <= 5; ++col) {
+            if ((cs.land_mask & static_cast<uint16_t>(1u << col)) != 0 &&
+                    cs.coast_dist_m[static_cast<size_t>(col)] > 0.0f) {
+                inner_min_gy = std::min(inner_min_gy, static_cast<double>(cs.ground_y[static_cast<size_t>(col)]));
+            }
+        }
+        r_bed = static_cast<double>(cs.center_bed_y);
+        if (std::isfinite(inner_min_gy) && inner_min_gy > r_bed &&
+                inner_min_gy <= interp_thalweg + std::max(0.60, interp_dmax * 1.25)) {
+            r_bed = inner_min_gy;
+        }
+        double left_rim = r_bed;
+        double right_rim = r_bed;
+        for (int col = 0; col <= 4; ++col) {
+            if ((cs.land_mask & static_cast<uint16_t>(1u << col)) != 0) {
+                left_rim = std::max(left_rim, static_cast<double>(cs.ground_y[static_cast<size_t>(col)]));
+            }
+        }
+        for (int col = 4; col <= 8; ++col) {
+            if ((cs.land_mask & static_cast<uint16_t>(1u << col)) != 0) {
+                right_rim = std::max(right_rim, static_cast<double>(cs.ground_y[static_cast<size_t>(col)]));
+            }
+        }
+        r_rim = std::min(left_rim, right_rim);
+    };
+
+    const auto &arr = sp.cross_sections;
+    auto it = std::lower_bound(arr.begin(), arr.end(), station_pos_f,
+            [](const ReachCrossSectionCache &cs, double pos) {
+                return static_cast<double>(cs.station_idx) < pos;
+            });
+    if (it == arr.begin()) {
+        section_metrics(*it, res.bed_floor_y, res.valley_rim_y, res.on_land);
+        return res;
+    }
+    if (it == arr.end()) {
+        section_metrics(arr.back(), res.bed_floor_y, res.valley_rim_y, res.on_land);
+        return res;
+    }
+
+    const auto &ca = *(it - 1);
+    const auto &cb = *it;
+    double ba = 0.0, ra = 0.0;
+    double bb = 0.0, rb = 0.0;
+    bool la = false, lb = false;
+    section_metrics(ca, ba, ra, la);
+    section_metrics(cb, bb, rb, lb);
+
+    const double span = std::max(1.0, static_cast<double>(cb.station_idx - ca.station_idx));
+    const double alpha = std::clamp((station_pos_f - static_cast<double>(ca.station_idx)) / span, 0.0, 1.0);
+    if (!la && !lb) {
+        res.on_land = false;
+    } else if (la && lb) {
+        res.on_land = true;
+    } else {
+        res.on_land = la ? (alpha < 0.5) : (alpha >= 0.5);
+    }
+    res.bed_floor_y = (1.0 - alpha) * ba + alpha * bb;
+    res.valley_rim_y = (1.0 - alpha) * ra + alpha * rb;
+    return res;
+}
+
+double eval_river_surface_y(
+        double bed_floor_y,
+        double valley_rim_y,
+        double h_local,
+        double head_m,
+        double d_max_m,
+        double slope,
+        bool has_dam_or_closed_gate,
+        bool is_lake_backwater_seg) noexcept {
+    double y_surf = bed_floor_y + std::min(h_local, std::max(0.25, d_max_m));
+    const bool allow_backwater = has_dam_or_closed_gate ||
+            (h_local > d_max_m * 1.05 && slope < 0.025) ||
+            (is_lake_backwater_seg && slope < 0.018);
+    if (allow_backwater && head_m > y_surf) {
+        const double max_backwater_y = bed_floor_y + std::max(d_max_m * 2.5, h_local);
+        const double bank_cap_y = std::max(y_surf, valley_rim_y - 0.02);
+        y_surf = std::max(y_surf, std::min({head_m, max_backwater_y, bank_cap_y}));
+    }
+    return y_surf;
+}
+
 void write_container_def(wd::BinaryWriter &w, const cw::ContainerDef &c) {
     w.str(c.name, 4096u);
     w.u32(static_cast<uint32_t>(c.knots.size()));
@@ -447,8 +551,13 @@ bool ContainerWaterIslandHost::load_island(
         if (cidx < 0) continue;
         const auto &lk = body.lakes[l];
         const double area_r = std::sqrt(std::max(1.0, lk.max_area_m2) / kPi);
-        const double box_r = 0.5 * std::hypot(lk.east - lk.west, lk.south - lk.north);
-        const double radius = std::max({8.0, area_r, box_r});
+        const double corner_r = std::max({
+            std::hypot(lk.west - lk.cx, lk.north - lk.cz),
+            std::hypot(lk.east - lk.cx, lk.north - lk.cz),
+            std::hypot(lk.west - lk.cx, lk.south - lk.cz),
+            std::hypot(lk.east - lk.cx, lk.south - lk.cz),
+        }) + 18.0;
+        const double radius = std::max({8.0, area_r, corner_r});
 
         int32_t primary_door = -1;
         for (size_t e = 0; e < cand_model.graph.doors.size(); ++e) {
@@ -590,13 +699,16 @@ void ContainerWaterIslandHost::select_sample_station_locked() {
         if (rc.stations.empty()) continue;
         const int32_t mid = std::clamp<int32_t>((sp.st_lo + sp.st_hi) / 2, 0, static_cast<int32_t>(rc.stations.size()) - 1);
         const auto &st = rc.stations[static_cast<size_t>(mid)];
+        const CachedRiverBedEval bed_ev = eval_cached_river_bed_at(
+                sp, static_cast<double>(mid), st.z_thalweg, st.d_max_m);
+        if (!bed_ev.on_land) continue;
         double score = std::max(0.1, st.q_mean_m3s) * (rc.is_main_stem ? 10.0 : 1.0);
         if (st.z_thalweg > 5.0) score *= 1.5; // 优先避开贴海悬崖口末站，便于挖渠/筑坝交互测试
         if (score > best_score) {
             best_score = score;
             sample_station_x_ = st.x;
             sample_station_z_ = st.z;
-            sample_station_bed_y_ = st.z_thalweg;
+            sample_station_bed_y_ = bed_ev.bed_floor_y;
         }
     }
 }
@@ -681,28 +793,13 @@ bool ContainerWaterIslandHost::find_nearest_channel_internal_locked(
     const auto &g = world_->graph();
     const auto &body = *pkg_.body;
 
-    auto outgoing_flow_of = [&](int32_t cidx, int32_t primary_door) -> double {
-        double q_sum = 0.0;
-        bool any = false;
-        for (size_t e = 0; e < g.doors.size(); ++e) {
-            const auto &dd = g.doors[e];
-            if (dd.retired) continue;
-            if (e < model_.door_geom.size() && model_.door_geom[e].is_bypass) continue;
-            if (dd.a == cidx) {
-                const double q = world_->door_flow_rate_m3s(state_, static_cast<int32_t>(e));
-                if (q > 0.0) q_sum += q;
-                any = true;
-            } else if (dd.two_way && dd.b == cidx) {
-                const double q = -world_->door_flow_rate_m3s(state_, static_cast<int32_t>(e));
-                if (q > 0.0) q_sum += q;
-                any = true;
-            }
+    auto is_door_dam_or_closed = [&](int32_t door_idx) noexcept -> bool {
+        if (door_idx < 0 || static_cast<size_t>(door_idx) >= g.doors.size() ||
+                static_cast<size_t>(door_idx) >= state_.doors.size()) {
+            return false;
         }
-        if (!any && primary_door >= 0 && static_cast<size_t>(primary_door) < g.doors.size() &&
-                !g.doors[static_cast<size_t>(primary_door)].retired) {
-            q_sum = std::abs(world_->door_flow_rate_m3s(state_, primary_door));
-        }
-        return q_sum;
+        return g.doors[static_cast<size_t>(door_idx)].erodible_boundary ||
+                (state_.doors[static_cast<size_t>(door_idx)].conductance <= 1e-3);
     };
 
     for (const EntityId eid : candidates) {
@@ -737,6 +834,7 @@ bool ContainerWaterIslandHost::find_nearest_channel_internal_locked(
             double best_cx = 0.0, best_cz = 0.0;
             double best_bed = c_bed_m, best_w = 4.0, best_dmax = 0.8, best_slope = 0.002;
             double best_tx = 1.0, best_tz = 0.0;
+            double best_st_pos = static_cast<double>(i0);
 
             if (i0 == i1) {
                 const auto &st = rc.stations[static_cast<size_t>(i0)];
@@ -749,6 +847,7 @@ bool ContainerWaterIslandHost::find_nearest_channel_internal_locked(
                 best_slope = st.slope;
                 best_tx = st.tx;
                 best_tz = st.tz;
+                best_st_pos = static_cast<double>(i0);
             } else {
                 for (int32_t j = i0; j < i1; ++j) {
                     const auto &sa = rc.stations[static_cast<size_t>(j)];
@@ -762,6 +861,7 @@ bool ContainerWaterIslandHost::find_nearest_channel_internal_locked(
                         best_w = sa.w_bf_m + (sb.w_bf_m - sa.w_bf_m) * pj.t_01;
                         best_dmax = sa.d_max_m + (sb.d_max_m - sa.d_max_m) * pj.t_01;
                         best_slope = sa.slope + (sb.slope - sa.slope) * pj.t_01;
+                        best_st_pos = static_cast<double>(j) + pj.t_01;
                         double tx = sb.x - sa.x;
                         double tz = sb.z - sa.z;
                         const double tn = std::hypot(tx, tz);
@@ -778,12 +878,29 @@ bool ContainerWaterIslandHost::find_nearest_channel_internal_locked(
 
             if (best_d > radius_m || best_d >= r_hit.distance_m) continue;
 
+            const CachedRiverBedEval bed_ev = eval_cached_river_bed_at(sp, best_st_pos, best_bed, best_dmax);
+            if (!bed_ev.on_land) continue;
+            best_bed = bed_ev.bed_floor_y;
+
+            const bool lake_bw = (sp.seg_idx == sp.seg_count - 1 && rc.into_lake >= 0);
             const double surf_y = is_wet
-                    ? std::max(head_m, best_bed + std::min(h_local, std::max(0.25, best_dmax)))
+                    ? eval_river_surface_y(
+                              best_bed,
+                              bed_ev.valley_rim_y,
+                              h_local,
+                              head_m,
+                              best_dmax,
+                              best_slope,
+                              is_door_dam_or_closed(wb->primary_door_idx),
+                              lake_bw)
                     : best_bed;
             const double depth = is_wet ? std::max(0.0, surf_y - best_bed) : 0.0;
-            const double q = is_wet ? outgoing_flow_of(cidx, wb->primary_door_idx) : 0.0;
-            const double speed = is_wet ? std::clamp(q / std::max(0.05, best_w * std::max(0.05, depth)), 0.0, 12.0) : 0.0;
+            const double q = is_wet
+                    ? compute_container_effective_flow_m3s(*world_, state_, model_, cidx, wb->primary_door_idx)
+                    : 0.0;
+            const double speed = is_wet
+                    ? std::clamp(q / std::max(0.25, best_w * depth), 0.0, 12.0)
+                    : 0.0;
             const double span_len = std::max(10.0,
                     rc.stations[static_cast<size_t>(i1)].s_m - rc.stations[static_cast<size_t>(i0)].s_m);
             const double head_drop = std::max(depth, std::clamp(best_slope, 1e-4, 0.25) * std::min(span_len, 120.0));
@@ -828,7 +945,9 @@ bool ContainerWaterIslandHost::find_nearest_channel_internal_locked(
                     !g.doors[static_cast<size_t>(wb->primary_door_idx)].retired) {
                 q = std::abs(world_->door_flow_rate_m3s(state_, wb->primary_door_idx));
             }
-            const double speed = is_wet ? std::clamp(q / std::max(0.05, te->width_m * std::max(0.05, depth)), 0.0, 8.0) : 0.0;
+            const double trench_d = std::max(0.2, te->depth_m);
+            const double eff_w = std::max(0.4, te->width_m) + 1.5 * std::clamp(depth / trench_d, 0.0, 1.05);
+            const double speed = is_wet ? std::clamp(q / std::max(0.10, eff_w * depth), 0.0, 8.0) : 0.0;
             const double power_kw = is_wet ? ((cw::kWaterRhoG * 1e-3) * q * depth) : 0.0;
 
             r_hit.found = true;
@@ -851,19 +970,86 @@ bool ContainerWaterIslandHost::find_nearest_channel_internal_locked(
             if (!is_wet) continue;
             const auto lkit = container_to_lake_id_.find(cidx);
             if (lkit == container_to_lake_id_.end()) continue;
-            const auto &lk = body.lakes[static_cast<size_t>(lkit->second)];
+            const int32_t lid = lkit->second;
+            const auto &lk = body.lakes[static_cast<size_t>(lid)];
             const double area_m2 = container_area_at_volume(cdef, vol);
             const double eff_r = std::sqrt(std::max(1.0, area_m2) / kPi);
-            const double dc = std::hypot(x_m - lk.cx, z_m - lk.cz);
-            const double shore_d = std::max(0.0, dc - eff_r);
-            if (shore_d > radius_m || shore_d >= r_hit.distance_m) continue;
 
+            double shore_d = std::numeric_limits<double>::infinity();
             double cx = x_m;
             double cz = z_m;
-            if (dc > eff_r && dc > 1e-6) {
-                cx = lk.cx + (x_m - lk.cx) * (eff_r / dc);
-                cz = lk.cz + (z_m - lk.cz) * (eff_r / dc);
+            double hit_depth = h_local;
+
+            bool used_grid = false;
+            if (lid >= 0 && static_cast<size_t>(lid) < topo_binding_.lake_grids.size()) {
+                const auto &lg = topo_binding_.lake_grids[static_cast<size_t>(lid)];
+                const size_t grid_total = static_cast<size_t>(lg.rows) * static_cast<size_t>(lg.cols);
+                if (lg.cols >= 2 && lg.rows >= 2 && lg.ground_y.size() == grid_total && lg.land.size() == grid_total) {
+                    used_grid = true;
+                    const bool has_barrier = (lg.barrier_y.size() == grid_total);
+                    // 若查询点已在真实湖盆门槛以内 (head_m > barrier_y) 则距离为 0；否则在湖盆格网中定位最近湿润岸线格点
+                    if (x_m >= lg.west_m && x_m <= lg.east_m && z_m >= lg.north_m && z_m <= lg.south_m) {
+                        const double fx = std::clamp((x_m - lg.west_m) / lg.step_x_m, 0.0, static_cast<double>(lg.cols - 1));
+                        const double fz = std::clamp((z_m - lg.north_m) / lg.step_z_m, 0.0, static_cast<double>(lg.rows - 1));
+                        const int32_t c0 = std::min(lg.cols - 2, static_cast<int32_t>(std::floor(fx)));
+                        const int32_t r0 = std::min(lg.rows - 2, static_cast<int32_t>(std::floor(fz)));
+                        const double ax = fx - static_cast<double>(c0);
+                        const double az = fz - static_cast<double>(r0);
+                        auto corner_barrier_d = [&](int32_t cc, int32_t rr) noexcept -> double {
+                            const size_t gi = static_cast<size_t>(rr) * static_cast<size_t>(lg.cols) + static_cast<size_t>(cc);
+                            if (!lg.land[gi]) return -1.0;
+                            const double by = has_barrier ? static_cast<double>(lg.barrier_y[gi]) : static_cast<double>(lg.ground_y[gi]);
+                            return head_m - by;
+                        };
+                        auto corner_ground_d = [&](int32_t cc, int32_t rr) noexcept -> double {
+                            const size_t gi = static_cast<size_t>(rr) * static_cast<size_t>(lg.cols) + static_cast<size_t>(cc);
+                            return lg.land[gi] ? (head_m - static_cast<double>(lg.ground_y[gi])) : -1.0;
+                        };
+                        const double b_bi = (1.0 - az) * ((1.0 - ax) * corner_barrier_d(c0, r0) + ax * corner_barrier_d(c0 + 1, r0)) +
+                                az * ((1.0 - ax) * corner_barrier_d(c0, r0 + 1) + ax * corner_barrier_d(c0 + 1, r0 + 1));
+                        if (b_bi > 1e-3) {
+                            const double g_bi = (1.0 - az) * ((1.0 - ax) * corner_ground_d(c0, r0) + ax * corner_ground_d(c0 + 1, r0)) +
+                                    az * ((1.0 - ax) * corner_ground_d(c0, r0 + 1) + ax * corner_ground_d(c0 + 1, r0 + 1));
+                            shore_d = 0.0;
+                            cx = x_m;
+                            cz = z_m;
+                            hit_depth = std::max(b_bi, g_bi);
+                        }
+                    }
+                    if (shore_d > 0.0) {
+                        for (int32_t rr = 0; rr < lg.rows; ++rr) {
+                            const double gz = lg.north_m + static_cast<double>(rr) * lg.step_z_m;
+                            for (int32_t cc = 0; cc < lg.cols; ++cc) {
+                                const size_t gi = static_cast<size_t>(rr) * static_cast<size_t>(lg.cols) + static_cast<size_t>(cc);
+                                if (!lg.land[gi]) continue;
+                                const double gy = static_cast<double>(lg.ground_y[gi]);
+                                const double by = has_barrier ? static_cast<double>(lg.barrier_y[gi]) : gy;
+                                const double d_bar = head_m - by;
+                                if (d_bar <= 1e-3) continue;
+                                const double gx = lg.west_m + static_cast<double>(cc) * lg.step_x_m;
+                                const double dist = std::hypot(x_m - gx, z_m - gz);
+                                if (dist < shore_d) {
+                                    shore_d = dist;
+                                    cx = gx;
+                                    cz = gz;
+                                    hit_depth = std::max(d_bar, head_m - gy);
+                                }
+                            }
+                        }
+                    }
+                }
             }
+
+            if (!used_grid || !std::isfinite(shore_d)) {
+                const double dc = std::hypot(x_m - lk.cx, z_m - lk.cz);
+                shore_d = std::max(0.0, dc - eff_r);
+                if (dc > eff_r && dc > 1e-6) {
+                    cx = lk.cx + (x_m - lk.cx) * (eff_r / dc);
+                    cz = lk.cz + (z_m - lk.cz) * (eff_r / dc);
+                }
+            }
+
+            if (shore_d > radius_m || shore_d >= r_hit.distance_m) continue;
 
             r_hit.found = true;
             r_hit.entity_id = eid;
@@ -875,7 +1061,7 @@ bool ContainerWaterIslandHost::find_nearest_channel_internal_locked(
             r_hit.distance_m = shore_d;
             r_hit.bed_y_m = c_bed_m;
             r_hit.surface_y_m = head_m;
-            r_hit.depth_m = h_local;
+            r_hit.depth_m = hit_depth;
             r_hit.width_m = 2.0 * eff_r;
             r_hit.tx = 0.0;
             r_hit.tz = 0.0;
@@ -900,6 +1086,15 @@ kernel::WaterPointSample ContainerWaterIslandHost::sample_water(double x_m, doub
 
     const auto &g = world_->graph();
     const auto &body = *pkg_.body;
+
+    auto is_door_dam_or_closed = [&](int32_t door_idx) noexcept -> bool {
+        if (door_idx < 0 || static_cast<size_t>(door_idx) >= g.doors.size() ||
+                static_cast<size_t>(door_idx) >= state_.doors.size()) {
+            return false;
+        }
+        return g.doors[static_cast<size_t>(door_idx)].erodible_boundary ||
+                (state_.doors[static_cast<size_t>(door_idx)].conductance <= 1e-3);
+    };
 
     for (const EntityId eid : candidates) {
         EntityKind kind = EntityKind::RiverSegment;
@@ -927,6 +1122,7 @@ kernel::WaterPointSample ContainerWaterIslandHost::sample_water(double x_m, doub
             double best_d = std::numeric_limits<double>::infinity();
             double best_bed = c_bed_m, best_w_bf = 4.0, best_w_fp = 12.0, best_dmax = 0.8, best_slope = 0.002;
             double best_tx = 1.0, best_tz = 0.0;
+            double best_st_pos = static_cast<double>(i0);
 
             if (i0 == i1) {
                 const auto &st = rc.stations[static_cast<size_t>(i0)];
@@ -938,6 +1134,7 @@ kernel::WaterPointSample ContainerWaterIslandHost::sample_water(double x_m, doub
                 best_slope = st.slope;
                 best_tx = st.tx;
                 best_tz = st.tz;
+                best_st_pos = static_cast<double>(i0);
             } else {
                 for (int32_t j = i0; j < i1; ++j) {
                     const auto &sa = rc.stations[static_cast<size_t>(j)];
@@ -950,6 +1147,7 @@ kernel::WaterPointSample ContainerWaterIslandHost::sample_water(double x_m, doub
                         best_w_fp = sa.w_fp_m + (sb.w_fp_m - sa.w_fp_m) * pj.t_01;
                         best_dmax = sa.d_max_m + (sb.d_max_m - sa.d_max_m) * pj.t_01;
                         best_slope = sa.slope + (sb.slope - sa.slope) * pj.t_01;
+                        best_st_pos = static_cast<double>(j) + pj.t_01;
                         const double dx = sb.x - sa.x;
                         const double dz = sb.z - sa.z;
                         const double dn = std::hypot(dx, dz);
@@ -964,6 +1162,10 @@ kernel::WaterPointSample ContainerWaterIslandHost::sample_water(double x_m, doub
                 }
             }
 
+            const CachedRiverBedEval bed_ev = eval_cached_river_bed_at(sp, best_st_pos, best_bed, best_dmax);
+            if (!bed_ev.on_land) continue;
+            best_bed = bed_ev.bed_floor_y;
+
             // 行洪/漫滩风险系数（河槽内最高，漫滩外递减至 0）
             const double half_bf = 0.5 * std::max(1.2, best_w_bf);
             const double half_fp = std::max(half_bf + 1.0, 0.5 * best_w_fp);
@@ -976,7 +1178,16 @@ kernel::WaterPointSample ContainerWaterIslandHost::sample_water(double x_m, doub
 
             if (vol <= 1e-6 || h_local <= 1e-4) continue;
 
-            const double surf_y = std::max(head_m, best_bed + std::min(h_local, std::max(0.25, best_dmax)));
+            const bool lake_bw = (sp.seg_idx == sp.seg_count - 1 && rc.into_lake >= 0);
+            const double surf_y = eval_river_surface_y(
+                    best_bed,
+                    bed_ev.valley_rim_y,
+                    h_local,
+                    head_m,
+                    best_dmax,
+                    best_slope,
+                    is_door_dam_or_closed(wb->primary_door_idx),
+                    lake_bw);
             const double center_depth = std::max(0.0, surf_y - best_bed);
             if (center_depth <= 1e-4) continue;
 
@@ -984,21 +1195,17 @@ kernel::WaterPointSample ContainerWaterIslandHost::sample_water(double x_m, doub
             const double w_scale = (center_depth <= d_ref)
                     ? (0.40 + 0.60 * (center_depth / d_ref))
                     : std::min(1.8, 1.0 + 0.35 * ((center_depth - d_ref) / d_ref));
-            const double wet_half_w = 0.5 * (std::clamp(best_w_bf * w_scale, 0.8,
-                    std::max(1.2, std::max(best_w_bf * 1.25, best_w_fp))) + 0.4);
+            const double wet_w = std::clamp(best_w_bf * w_scale, 0.8,
+                    std::max(1.2, std::max(best_w_bf * 1.25, best_w_fp))) + 0.4;
+            const double wet_half_w = 0.5 * wet_w;
             if (best_d > wet_half_w) continue;
 
             const double lat_frac = best_d / std::max(0.2, wet_half_w);
             const double local_depth = center_depth * std::max(0.05, 1.0 - 0.65 * lat_frac * lat_frac);
             if (!out.has_water || surf_y > out.water_surface_y_m) {
-                double q = 0.0;
-                for (size_t e = 0; e < g.doors.size(); ++e) {
-                    const auto &dd = g.doors[e];
-                    if (!dd.retired && dd.a == cidx && !(e < model_.door_geom.size() && model_.door_geom[e].is_bypass)) {
-                        q += std::max(0.0, world_->door_flow_rate_m3s(state_, static_cast<int32_t>(e)));
-                    }
-                }
-                const double speed = std::clamp(q / std::max(0.05, (2.0 * wet_half_w) * center_depth), 0.0, 12.0);
+                const double q_eff = compute_container_effective_flow_m3s(
+                        *world_, state_, model_, cidx, wb->primary_door_idx);
+                const double speed = std::clamp(q_eff / std::max(0.25, wet_w * center_depth), 0.0, 12.0);
                 const double span_len = std::max(10.0,
                         rc.stations[static_cast<size_t>(i1)].s_m - rc.stations[static_cast<size_t>(i0)].s_m);
                 const double head_drop = std::max(center_depth, std::clamp(best_slope, 1e-4, 0.25) * std::min(span_len, 120.0));
@@ -1009,15 +1216,29 @@ kernel::WaterPointSample ContainerWaterIslandHost::sample_water(double x_m, doub
                 out.flow_speed_mps = speed;
                 out.flow_dir_x = best_tx;
                 out.flow_dir_z = best_tz;
-                out.available_stream_power_kw = (cw::kWaterRhoG * 1e-3) * q * head_drop;
+                out.available_stream_power_kw = (cw::kWaterRhoG * 1e-3) * q_eff * head_drop;
             }
         } else if (kind == EntityKind::ExcavatedCanal) {
             const TerrainEditEntry *te = registry_.find_terrain_edit(eid);
             if (!te || vol <= 1e-6) continue;
             const double depth = head_m - te->bed_y_m;
             if (depth <= 1e-4) continue;
+
+            const double bed_w = std::max(0.4, te->width_m);
+            const double half_bed_w = 0.5 * bed_w;
+            const double trench_d = std::max(0.2, te->depth_m);
+            const double bank_fill_01 = std::clamp(depth / trench_d, 0.0, 1.05);
+            const double half_wet_w = half_bed_w + 1.5 * bank_fill_01;
+
             const auto pj = project_point_to_segment(x_m, z_m, te->x0_m, te->z0_m, te->x1_m, te->z1_m);
-            if (pj.dist_m > 0.5 * std::max(0.4, te->width_m)) continue;
+            if (pj.dist_m > half_wet_w) continue;
+
+            double local_depth = depth;
+            if (pj.dist_m > half_bed_w && half_wet_w > half_bed_w + 1e-6) {
+                const double bank_u = std::clamp((pj.dist_m - half_bed_w) / (half_wet_w - half_bed_w), 0.0, 1.0);
+                local_depth = depth * (1.0 - bank_u);
+                if (local_depth <= 1e-4) continue;
+            }
 
             double tx = te->x1_m - te->x0_m;
             double tz = te->z1_m - te->z0_m;
@@ -1040,12 +1261,13 @@ kernel::WaterPointSample ContainerWaterIslandHost::sample_water(double x_m, doub
                 tz = -tz;
             }
             const double q_abs = std::abs(q_signed);
-            const double speed = std::clamp(q_abs / std::max(0.05, te->width_m * depth), 0.0, 8.0);
+            const double wet_area = std::max(0.10, (bed_w + 1.5 * bank_fill_01) * depth);
+            const double speed = std::clamp(q_abs / wet_area, 0.0, 8.0);
 
             if (!out.has_water || head_m > out.water_surface_y_m) {
                 out.has_water = true;
                 out.water_surface_y_m = head_m;
-                out.water_depth_m = depth;
+                out.water_depth_m = local_depth;
                 out.flow_speed_mps = speed;
                 out.flow_dir_x = tx;
                 out.flow_dir_z = tz;
@@ -1056,14 +1278,56 @@ kernel::WaterPointSample ContainerWaterIslandHost::sample_water(double x_m, doub
             if (vol <= 1e-6 || h_local <= 1e-4) continue;
             const auto lkit = container_to_lake_id_.find(cidx);
             if (lkit == container_to_lake_id_.end()) continue;
-            const auto &lk = body.lakes[static_cast<size_t>(lkit->second)];
-            const double area_m2 = container_area_at_volume(cdef, vol);
-            const double eff_r = std::sqrt(std::max(1.0, area_m2) / kPi);
-            const double dc = std::hypot(x_m - lk.cx, z_m - lk.cz);
-            if (dc > eff_r) continue;
+            const int32_t lid = lkit->second;
+            const auto &lk = body.lakes[static_cast<size_t>(lid)];
 
-            const double frac = dc / std::max(0.5, eff_r);
-            const double local_depth = std::max(0.01, h_local * (1.0 - 0.82 * frac * frac));
+            double local_depth = -1.0;
+            bool used_grid = false;
+            if (lid >= 0 && static_cast<size_t>(lid) < topo_binding_.lake_grids.size()) {
+                const auto &lg = topo_binding_.lake_grids[static_cast<size_t>(lid)];
+                const size_t grid_total = static_cast<size_t>(lg.rows) * static_cast<size_t>(lg.cols);
+                if (lg.cols >= 2 && lg.rows >= 2 && lg.ground_y.size() == grid_total && lg.land.size() == grid_total) {
+                    used_grid = true;
+                    const bool has_barrier = (lg.barrier_y.size() == grid_total);
+                    if (x_m >= lg.west_m && x_m <= lg.east_m && z_m >= lg.north_m && z_m <= lg.south_m) {
+                        const double fx = std::clamp((x_m - lg.west_m) / lg.step_x_m, 0.0, static_cast<double>(lg.cols - 1));
+                        const double fz = std::clamp((z_m - lg.north_m) / lg.step_z_m, 0.0, static_cast<double>(lg.rows - 1));
+                        const int32_t c0 = std::min(lg.cols - 2, static_cast<int32_t>(std::floor(fx)));
+                        const int32_t r0 = std::min(lg.rows - 2, static_cast<int32_t>(std::floor(fz)));
+                        const double ax = fx - static_cast<double>(c0);
+                        const double az = fz - static_cast<double>(r0);
+                        auto corner_barrier_d = [&](int32_t cc, int32_t rr) noexcept -> double {
+                            const size_t gi = static_cast<size_t>(rr) * static_cast<size_t>(lg.cols) + static_cast<size_t>(cc);
+                            if (!lg.land[gi]) return -1.0;
+                            const double by = has_barrier ? static_cast<double>(lg.barrier_y[gi]) : static_cast<double>(lg.ground_y[gi]);
+                            return head_m - by;
+                        };
+                        auto corner_ground_d = [&](int32_t cc, int32_t rr) noexcept -> double {
+                            const size_t gi = static_cast<size_t>(rr) * static_cast<size_t>(lg.cols) + static_cast<size_t>(cc);
+                            return lg.land[gi] ? (head_m - static_cast<double>(lg.ground_y[gi])) : -1.0;
+                        };
+                        const double barrier_d = (1.0 - az) * ((1.0 - ax) * corner_barrier_d(c0, r0) + ax * corner_barrier_d(c0 + 1, r0)) +
+                                az * ((1.0 - ax) * corner_barrier_d(c0, r0 + 1) + ax * corner_barrier_d(c0 + 1, r0 + 1));
+                        if (barrier_d > 1e-3) {
+                            const double ground_d = (1.0 - az) * ((1.0 - ax) * corner_ground_d(c0, r0) + ax * corner_ground_d(c0 + 1, r0)) +
+                                    az * ((1.0 - ax) * corner_ground_d(c0, r0 + 1) + ax * corner_ground_d(c0 + 1, r0 + 1));
+                            local_depth = std::max(barrier_d, ground_d);
+                        }
+                    }
+                }
+            }
+
+            if (!used_grid) {
+                const double area_m2 = container_area_at_volume(cdef, vol);
+                const double eff_r = std::sqrt(std::max(1.0, area_m2) / kPi);
+                const double dc = std::hypot(x_m - lk.cx, z_m - lk.cz);
+                if (dc <= eff_r) {
+                    const double frac = dc / std::max(0.5, eff_r);
+                    local_depth = std::max(0.01, h_local * (1.0 - 0.82 * frac * frac));
+                }
+            }
+            if (local_depth <= 1e-3) continue;
+
             if (!out.has_water || head_m > out.water_surface_y_m) {
                 out.has_water = true;
                 out.water_surface_y_m = head_m;
@@ -1524,7 +1788,7 @@ bool ContainerWaterIslandHost::execute_place_earth_dam(
         hit.closest_z_m + lz * half_span,
         hit.bed_y_m,
         dam_thick,
-        crest_raise_m,
+        std::max(0.8, hit.depth_m),
         true,
         crest_raise_m,
     });
