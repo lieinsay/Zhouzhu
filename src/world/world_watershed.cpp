@@ -395,17 +395,17 @@ bool GroupWorld::load_island_bodies(std::string &error) try {
     }
     if (!suppress_legacy_water && !snapshots.empty()) start_island_body_mesh_workers();
     for (auto &[id,snapshot]:snapshots) {
-        if (!suppress_legacy_water) natural_falls.add_island(*snapshot);
+        if (!suppress_legacy_water && !external_water_driven) natural_falls.add_island(*snapshot);
         terrain.set_island_body(id,std::move(snapshot));
     }
     runtime.body_weather_bytes.clear();
     watershed_runtime=std::move(pending);
-    if (!suppress_legacy_water) prepare_natural_waterfalls();
+    if (!suppress_legacy_water && !external_water_driven) prepare_natural_waterfalls();
     return true;
 } catch (const std::exception &e) { error=e.what(); return false; }
 
 void GroupWorld::sync_body_weather_year(double day) {
-    if (suppress_legacy_water || !watershed_runtime) return;
+    if (suppress_legacy_water || external_water_driven || !watershed_runtime) return;
     auto &runtime=*watershed_runtime;
     const size_t year_days=runtime.body_weather.reference_temp_c.size();
     const int year=int(size_t(day)/year_days);
@@ -419,7 +419,7 @@ void GroupWorld::sync_body_weather_year(double day) {
 
 std::future<std::shared_ptr<const IslandBodySnapshot>> GroupWorld::solve_landing_water(
         const std::shared_ptr<const IslandBodySnapshot> &p_current, bool archive_only) {
-    if (suppress_legacy_water) return {};
+    if (suppress_legacy_water || external_water_driven) return {};
     const auto runtime = watershed_runtime;
     const auto *clock = WorldClock::get_singleton();
     if (!runtime || !clock || dynamic_source(p_current->island) || runtime->body_islands.size() != runtime->bounds.size()) return {};
@@ -437,7 +437,7 @@ std::future<std::shared_ptr<const IslandBodySnapshot>> GroupWorld::solve_landing
 }
 
 void GroupWorld::publish_island_body_water(int island,std::shared_ptr<const IslandBodySnapshot> snapshot) {
-    if (suppress_legacy_water || dynamic_source(island)) return;
+    if (suppress_legacy_water || external_water_driven || dynamic_source(island)) return;
     const auto old=terrain.get_island_body_at(island);
     if (!old || old->body!=snapshot->body) return;
     sync_body_weather_year(snapshot->calendar_day);
@@ -494,8 +494,95 @@ void GroupWorld::publish_island_body_water(int island,std::shared_ptr<const Isla
     river_targeted=false; has_target=false;
 }
 
+bool GroupWorld::publish_external_water_moment(
+        int p_island,
+        const skyisle::island::WaterMomentState &p_water,
+        double p_calendar_day,
+        bool p_refresh_waterfalls) {
+    if (!external_water_driven || suppress_legacy_water) return false;
+    const auto old = terrain.get_island_body_at(p_island);
+    if (!old || !old->body) return false;
+
+    std::shared_ptr<IslandBodySnapshot> snap = std::make_shared<IslandBodySnapshot>(*old);
+    snap->water = p_water;
+    snap->calendar_day = p_calendar_day;
+    index_island_body_water(*snap);
+
+    if (landfall_pool) landfall_pool->cancel_kind(JobKind::RIVER, lane);
+    obsolete_water_mesh->store(true, std::memory_order_relaxed);
+    obsolete_water_mesh = std::make_shared<std::atomic_bool>(false);
+    ++body_water_revision;
+    if (pool) {
+        pool->cancel_kind(JobKind::TILE, lane);
+        pool->cancel_kind(JobKind::RIVER, lane);
+    }
+    tile_ready.clear();
+    river_ready.clear();
+    terrain.set_island_body(p_island, snap);
+    if (watershed_runtime) {
+        watershed_runtime->accepted[p_island] = p_calendar_day;
+    }
+    for (auto &entry : tiles) {
+        auto &tile = entry.second;
+        if (!tile.needs_surface_refresh) tile.water_surface_only = true;
+        tile.needs_surface_refresh = true;
+    }
+
+    const auto &prior = old->water_chunks;
+    const auto &next = snap->water_chunks;
+    const bool single_body_island = watershed_runtime ? (watershed_runtime->body_islands.size() == 1) : true;
+    if (single_body_island && std::equal(prior.begin(), prior.end(), next.begin(), next.end(),
+            [](const auto &a, const auto &b) { return a.packed() == b.packed(); })) {
+        for (const auto &node : river_nodes) {
+            if (island_body_water_keys.count(node.first)) dirty_body_water_keys.insert(node.first);
+        }
+    } else {
+        std::set<int64_t> affected;
+        for (const auto &key : old->water_chunks) affected.insert(key.packed());
+        for (const auto &key : snap->water_chunks) affected.insert(key.packed());
+        for (const auto &edit : river_edit_revisions) affected.insert(edit.first);
+        index_water_chunks();
+        std::set<int64_t> still_indexed;
+        for (const auto &key : river_chunk_keys) still_indexed.insert(key.packed());
+        for (int64_t key : affected) {
+            const auto it = river_nodes.find(key);
+            if (it == river_nodes.end()) continue;
+            if (still_indexed.count(key)) {
+                dirty_body_water_keys.insert(key);
+            } else {
+                body_water_mesh_cache.erase(key);
+                if (it->second) {
+                    remove_child(it->second);
+                    it->second->queue_free();
+                }
+                river_lods.erase(key);
+                river_nodes.erase(it);
+                dirty_body_water_keys.erase(key);
+            }
+        }
+    }
+    river_targeted = false;
+    has_target = false;
+
+    if (p_refresh_waterfalls) {
+        natural_falls = {};
+        natural_falls.add_island(*snap);
+        if (loaded) {
+            prepare_natural_waterfalls();
+            if (!waterfall_draw.material.is_valid() || !mist_draw.material.is_valid()) {
+                install_waterfalls();
+            } else if (water_view) {
+                apply_water(water_view, false);
+            }
+        }
+    }
+
+    ++external_water_publish_count;
+    return true;
+}
+
 bool GroupWorld::set_hydraulic_overrides(int island,const Array &values) try {
-    if (suppress_legacy_water || !loaded || !watershed_runtime || dynamic_source(island)) return false;
+    if (suppress_legacy_water || external_water_driven || !loaded || !watershed_runtime || dynamic_source(island)) return false;
     const auto old=terrain.get_island_body_at(island);
     if (!old) return false;
     auto next=std::make_shared<std::vector<isl::HydraulicNodeOverride>>();
@@ -569,7 +656,7 @@ String GroupWorld::get_dynamic_water_slot() const {
 }
 
 bool GroupWorld::save_dynamic_water_file(const String &path) try {
-    if (suppress_legacy_water) return false;
+    if (suppress_legacy_water || external_water_driven) return false;
     if (!dynamic_water || dynamic_candidate || !dynamic_frame || !dynamic_frame->error.empty() ||
         dynamic_frame->window_id!=dynamic_window || dynamic_frame->works_revision!=dynamic_water->works()->revision)
         throw SlotError{"ZHWS pending changes"};
@@ -625,7 +712,7 @@ bool GroupWorld::clear_dynamic_water_file(const String &path) try {
 }
 
 bool GroupWorld::load_dynamic_water_file(const String &path,bool revisit) try {
-    if (suppress_legacy_water) return false;
+    if (suppress_legacy_water || external_water_driven) return false;
     if (!loaded || !watershed_runtime || dynamic_candidate) throw SlotError{"ZHWS not ready"};
     const auto file=water_path(path.is_empty()?get_dynamic_water_slot():path);
     const auto f=FileAccess::open(file,FileAccess::READ);
@@ -657,7 +744,7 @@ bool GroupWorld::load_dynamic_water_file(const String &path,bool revisit) try {
 }
 
 bool GroupWorld::catchup_dynamic_water(double seconds) try {
-    if (suppress_legacy_water) return false;
+    if (suppress_legacy_water || external_water_driven) return false;
     if (!dynamic_water || !dynamic_frame || dynamic_candidate || !(seconds>0 && std::isfinite(seconds)) ||
         dynamic_frame->works_revision!=dynamic_water->works()->revision || dynamic_frame->window_id!=dynamic_window)
         throw SlotError{"ZHWS catchup unavailable"};
@@ -747,7 +834,7 @@ Dictionary GroupWorld::get_macro_catchment_summary() const {
 }
 
 bool GroupWorld::stage_water_state(swe::DynamicWaterState state,double absence) {
-    if (suppress_legacy_water) return false;
+    if (suppress_legacy_water || external_water_driven) return false;
     auto *clock=WorldClock::get_singleton();
     if (!clock || !clock->is_external_pace()) throw SlotError{"ZHWS physical clock required"};
     const int id=state.id.island;
@@ -809,14 +896,14 @@ void GroupWorld::poll_water_state() {
 }
 
 void GroupWorld::set_dynamic_water_follow(bool follow) {
-    if (suppress_legacy_water || dynamic_candidate) return;
+    if (suppress_legacy_water || external_water_driven || dynamic_candidate) return;
     dynamic_follow=follow;
     dynamic_moved_at=0;
     if (follow) follow_water_focus(true);
 }
 
 void GroupWorld::set_dynamic_water_steady_cache(bool enabled) {
-    if (suppress_legacy_water || dynamic_candidate || dynamic_steady_enabled==enabled) return;
+    if (suppress_legacy_water || external_water_driven || dynamic_candidate || dynamic_steady_enabled==enabled) return;
     dynamic_steady_enabled=enabled;
     if (dynamic_water && watershed_runtime) {
         const auto &entry=watershed_runtime->calendars.at(dynamic_island);
@@ -825,7 +912,7 @@ void GroupWorld::set_dynamic_water_steady_cache(bool enabled) {
 }
 
 bool GroupWorld::wake_dynamic_water() {
-    return !suppress_legacy_water && !dynamic_candidate && dynamic_water && dynamic_water->wake_steady();
+    return !suppress_legacy_water && !external_water_driven && !dynamic_candidate && dynamic_water && dynamic_water->wake_steady();
 }
 
 std::shared_ptr<const swe::DynamicWaterSnapshot> GroupWorld::steady_water_frame() const {
@@ -857,7 +944,7 @@ void GroupWorld::follow_water_focus(bool force) {
 }
 
 bool GroupWorld::restore_group_water(const String &directory) {
-    if (suppress_legacy_water || directory.is_empty() || !loaded || !watershed_runtime || dynamic_candidate) return false;
+    if (suppress_legacy_water || external_water_driven || directory.is_empty() || !loaded || !watershed_runtime || dynamic_candidate) return false;
     for (const auto &[id,entry]:watershed_runtime->calendars) if (entry.hydro) {
         const auto file=directory.path_join("dynamic_water").path_join("node-"+itos(node_id)+"-island-"+itos(id)+".zhws");
         if (FileAccess::file_exists(file)) return load_dynamic_water_file(file,true);
@@ -870,12 +957,12 @@ bool GroupWorld::dynamic_source(int island) const {
 }
 
 bool GroupWorld::set_dynamic_water_center(double x, double z) {
-    if (suppress_legacy_water) return false;
+    if (suppress_legacy_water || external_water_driven) return false;
     return relocate_dynamic_water_center(x,z,false);
 }
 
 bool GroupWorld::relocate_dynamic_water_center(double x, double z, bool keep_view) try {
-    if (suppress_legacy_water || !loaded || loading || dynamic_candidate || !std::isfinite(x) || !std::isfinite(z) || !watershed_runtime ||
+    if (suppress_legacy_water || external_water_driven || !loaded || loading || dynamic_candidate || !std::isfinite(x) || !std::isfinite(z) || !watershed_runtime ||
             watershed_runtime->stopping.load()) return false;
     const auto *clock = WorldClock::get_singleton();
     if (!clock || !clock->is_external_pace() || clock->get_day_seconds() != PhysicalPace::day_seconds) return false;
@@ -1713,7 +1800,7 @@ double GroupWorld::accepted_watershed_day(int island) const {
 }
 
 void GroupWorld::update_watersheds(bool immediate) {
-    if (suppress_legacy_water) return;
+    if (suppress_legacy_water || external_water_driven) return;
     const auto runtime=watershed_runtime;
     if (!runtime) return;
     const WorldClock *clock=WorldClock::get_singleton();

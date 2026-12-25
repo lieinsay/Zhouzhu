@@ -459,7 +459,7 @@ void GroupWorld::apply_water(const std::shared_ptr<const PreparedWater> &packet,
 
 void GroupWorld::install_waterfalls() {
     if (suppress_legacy_water) return;
-    if (natural_falls.falls.empty() && !watershed_runtime) return;
+    if (natural_falls.falls.empty() && !watershed_runtime && !external_water_driven) return;
     const auto load=[&](WaterDraw &draw,const char *path) {
         Ref<Shader> shader=ResourceLoader::get_singleton()->load(path);
         ERR_FAIL_COND_V(shader.is_null(),false);
@@ -674,12 +674,14 @@ Dictionary GroupWorld::get_dynamic_wet_shore_at(double x,double z) const {
 void GroupWorld::publish_pending_water_view() {
     if (!water_view_pending) return;
     water_view_pending=false;
+    if (suppress_legacy_water || external_water_driven) return;
     if (!is_inside_tree() || !dynamic_water || !dynamic_frame || dynamic_frame->window_id!=dynamic_window) return;
     const auto works=dynamic_water->works();
     if (works && dynamic_frame->works_revision==works->revision) refresh_dynamic_water_view(*works);
 }
 
 void GroupWorld::refresh_dynamic_water_view(const swe::WaterWorks &works) {
+    if (suppress_legacy_water || external_water_driven) return;
     // 水面、液幕和坝均关闭物理插值。移窗时在绘制帧开始一起换绑，防止
     // 物理帧重新显示实例时把旧网格的变换推给渲染器。物理接受与授时不等绘制。
     if (Engine::get_singleton()->is_in_physics_frame() &&

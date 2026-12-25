@@ -654,6 +654,19 @@ public:
     // 毫秒级多历日水情求解与主河深水段统计（支持可选动态人工水工节点覆写）
     WaterMomentState solve_water_moment(const LocalWaterForcing& weather, int day, double seconds = 27000.0,
                                         const std::vector<HydraulicNodeOverride>* overrides = nullptr) const;
+
+    // 由外部水文求解器（如纯容器液态水）提供的湖泊水位/库容/面积/出流及各河段断面流量，
+    // 复用既有回水/临界堰/河宽/流速剖面算法，生成无缝的 2m 连续渲染用 WaterMomentState。
+    WaterMomentState synthesize_water_moment_from_flows(
+            int day, double seconds,
+            const std::vector<double>& lake_stage_m,
+            const std::vector<double>& lake_volume_m3,
+            const std::vector<double>& lake_area_m2,
+            const std::vector<double>& lake_outflow_m3s,
+            const std::vector<std::vector<double>>& reach_flow_m3s,
+            double topsoil_saturation = 0.0,
+            const std::vector<HydraulicNodeOverride>* overrides = nullptr) const;
+
     std::vector<DeepReachMetric> measure_deep_reaches(const WaterMomentState& water, double depth_threshold_m = 3.0) const;
 
     // 共享顶点连续水位求值（含横断面分水干脊阻隔校验，返回 {stage_m, signed_depth_m}）
@@ -698,6 +711,8 @@ private:
     friend class IslandWaterCalendar;
     WaterMomentState solve_calendar_day(const LocalWaterForcing& weather, int day, double seconds,
         const std::vector<HydraulicNodeOverride>* overrides, IslandWaterCalendar* calendar) const;
+    void finalize_water_moment_profiles(WaterMomentState& state,
+        const std::vector<HydraulicNodeOverride>* overrides) const;
     enum class SurfaceDetail { bed, hydraulic, full, collision };
     ContinuousSurfaceSample sample_surface_impl(double x, double z, SurfaceDetail detail) const;
     GeologyPoint3D geology_in_column(double x, double y, double z, const ContinuousSurfaceSample& surf,

@@ -166,6 +166,9 @@ public:
     bool save_snapshot_to_dir(const std::string &save_dir, std::string &r_error) const;
     bool load_snapshot_from_dir(const std::string &save_dir, std::string &r_error);
 
+    // 只读水情投影导出：将纯容器实时湖泊水位/库容/出流、河段过流与夯土拦河坝覆写投影为连续渲染用 WaterMomentState
+    bool export_water_moment_state(skyisle::island::WaterMomentState &r_out, double &r_calendar_day) const;
+
     // 只读三维网格脏检查、分层生成与统计查询
     MeshDirtyFlags check_mesh_dirty(
             double surface_head_tol_m = 0.02,
@@ -173,6 +176,10 @@ public:
             double dyn_vol_tol_m3 = 0.001) const;
 
     void build_static_water_surface_mesh(WaterSurfaceMeshData &r_surface) const;
+
+    void build_canal_and_structure_meshes(
+            WaterSurfaceMeshData &r_canal_surface,
+            StructureOverlayMeshData &r_structures) const;
 
     void build_dynamic_overlay_meshes(
             WaterSurfaceMeshData &r_canal_surface,

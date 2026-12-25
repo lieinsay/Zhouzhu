@@ -1,5 +1,5 @@
 extends SceneTree
-## 6068-1 纯容器液态水样板自动化 GPU 实机视觉截图脚本（1280×720 × 5 张）。
+## 6068-1 纯容器液态水 × 2m 流式表现自动化 GPU 实机 6 机位对比截图脚本（1280×720 × 6 张）。
 ## 用法（须在 GPU 渲染模式下运行，禁止 --headless）：
 ##   godot --path game --resolution 1280x720 -s res://container_water_sample/capture_container_water_6068.gd [-- --out-dir=...]
 
@@ -9,7 +9,7 @@ const TARGET_SIZE := Vector2i(1280, 720)
 const SUNNY_DAY := 94
 const SUNNY_HOUR := 11.0
 const READY_TIMEOUT_MS := 60000
-const TILE_TIMEOUT_MS := 30000
+const TILE_TIMEOUT_MS := 35000
 
 var out_dir := DEFAULT_OUT_DIR
 var active_water_host: ContainerWaterHost = null
@@ -63,152 +63,122 @@ func _ensure_sight_clear(world: World, eye: Vector3, target: Vector3, min_cleara
 	return adjusted
 
 
-func _fetch_live_scene_summary(port: int) -> Dictionary:
-	var http := HTTPClient.new()
-	if http.connect_to_host("127.0.0.1", port) != OK:
-		return {}
-	var deadline := Time.get_ticks_msec() + 3000
-	while http.get_status() == HTTPClient.STATUS_CONNECTING or http.get_status() == HTTPClient.STATUS_RESOLVING:
-		http.poll()
-		if Time.get_ticks_msec() > deadline:
-			return {}
-		await process_frame
-	if http.get_status() != HTTPClient.STATUS_CONNECTED:
-		return {}
-	if http.request(HTTPClient.METHOD_GET, "/api/live/scene", ["Accept: application/json"]) != OK:
-		return {}
-	var chunks := PackedByteArray()
-	while http.get_status() == HTTPClient.STATUS_REQUESTING or http.get_status() == HTTPClient.STATUS_BODY:
-		http.poll()
-		if http.get_status() == HTTPClient.STATUS_BODY:
-			var part := http.read_response_body_chunk()
-			if part.size() > 0:
-				chunks.append_array(part)
-		if Time.get_ticks_msec() > deadline:
-			break
-		await process_frame
-	http.close()
-	if chunks.is_empty():
-		return {}
-	var parsed: Variant = JSON.parse_string(chunks.get_string_from_utf8())
-	return parsed if parsed is Dictionary else {}
+func _line_obstruction_penalty(world: World, eye: Vector3, target: Vector3, clearance_m: float = 1.6) -> float:
+	var pen := 0.0
+	var eg := world.get_surface_height(eye.x, eye.z)
+	if is_finite(eg) and eg + 2.5 > eye.y:
+		pen += (eg + 2.5 - eye.y) * 2.5
+	for i in range(1, 10):
+		var t := float(i) / 10.0
+		var p := eye.lerp(target, t)
+		var gy := world.get_surface_height(p.x, p.z)
+		if is_finite(gy) and gy + clearance_m > p.y:
+			pen += (gy + clearance_m - p.y)
+	return pen
 
 
-func _locate_best_active_waterfall(water_host: ContainerWaterHost, world: World) -> Dictionary:
-	var fall_node := water_host.get_node_or_null("WaterfallMesh") as MeshInstance3D
-	if fall_node != null and fall_node.mesh != null and fall_node.mesh.get_surface_count() > 0:
-		var arrays := fall_node.mesh.surface_get_arrays(0)
-		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX] if arrays.size() > Mesh.ARRAY_VERTEX else PackedVector3Array()
-		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] if arrays.size() > Mesh.ARRAY_TEX_UV else PackedVector2Array()
-		var custom0: PackedFloat32Array = arrays[Mesh.ARRAY_CUSTOM0] if arrays.size() > Mesh.ARRAY_CUSTOM0 else PackedFloat32Array()
+func _pick_best_oblique_eye(
+	world: World,
+	center: Vector3,
+	extra_targets: Array[Vector3],
+	horiz_dist_m: float,
+	height_above_m: float,
+	prefer_dir: Vector2 = Vector2.ZERO
+) -> Vector3:
+	var best_eye := center + Vector3(horiz_dist_m * 0.7, height_above_m, horiz_dist_m * 0.7)
+	var best_score := 1.0e12
+	for k in range(16):
+		var ang := float(k) * (TAU / 16.0)
+		var dir := Vector2(cos(ang), sin(ang))
+		var ex := center.x + dir.x * horiz_dist_m
+		var ez := center.z + dir.y * horiz_dist_m
+		var eg := _safe_ground_y(world, ex, ez, center.y)
+		var ey := maxf(center.y + height_above_m, eg + 5.0)
+		var cand := Vector3(ex, ey, ez)
+		var score := _line_obstruction_penalty(world, cand, center, 1.8) * 14.0
+		for t_pt in extra_targets:
+			score += _line_obstruction_penalty(world, cand, t_pt, 1.4) * 6.0
+		score += maxf(0.0, ey - (center.y + height_above_m)) * 1.6
+		if prefer_dir.length() > 0.1:
+			score -= dir.dot(prefer_dir.normalized()) * 3.5
+		if score < best_score:
+			best_score = score
+			best_eye = cand
+	return best_eye
 
-		var clusters: Array = []
-		var v_count := verts.size()
-		var has_uv := uvs.size() == v_count
-		var has_c0 := custom0.size() == v_count * 4
 
-		for i in range(v_count):
-			var flow := 1.0
-			var width_m := 4.0
-			var drop_m := 40.0
-			if has_c0:
-				flow = custom0[i * 4 + 1]
-				width_m = custom0[i * 4 + 2]
-				drop_m = custom0[i * 4 + 3]
-				if drop_m < 0.0:
-					continue # 跳过底部水雾片，仅用主水帘几何定位崖口与落点
+func _local_river_chunks_ready(world: World, focus_pt: Vector3, target_pt: Vector3) -> bool:
+	var dyn := world.get_dynamic_water_stats()
+	var expected_rev := int(dyn.get("body_water_revision", 0))
+	var pts: Array[Vector3] = [focus_pt, target_pt]
+	for p in pts:
+		var ix := floori(p.x / 512.0)
+		var iz := floori(p.z / 512.0)
+		for dz in range(-1, 2):
+			for dx in range(-1, 2):
+				var rname := "River_%d_%d" % [ix + dx, iz + dz]
+				var rnode := world.get_node_or_null(rname)
+				if rnode != null:
+					if bool(rnode.get_meta("near_water_only", false)):
+						return false
+					var rev := int(rnode.get_meta("water_revision", expected_rev))
+					if rev != expected_rev:
+						return false
+	return world.get_river_chunk_count() > 0
 
-			var p := verts[i]
-			var uv := uvs[i] if has_uv else Vector2(0.5, 0.5)
-			var matched := -1
-			for ci in range(clusters.size()):
-				var c: Dictionary = clusters[ci]
-				var ref_xz: Vector2 = c["center_xz"]
-				if ref_xz.distance_to(Vector2(p.x, p.z)) <= 120.0:
-					matched = ci
-					break
 
-			if matched < 0:
-				clusters.append({
-					"center_xz": Vector2(p.x, p.z),
-					"sum_pos": p,
-					"count": 1,
-					"lip_sum": p if uv.y <= 0.12 else Vector3.ZERO,
-					"lip_cnt": 1 if uv.y <= 0.12 else 0,
-					"base_sum": p if uv.y >= 0.85 else Vector3.ZERO,
-					"base_cnt": 1 if uv.y >= 0.85 else 0,
-					"max_y": p.y,
-					"min_y": p.y,
-					"top_pos": p,
-					"bot_pos": p,
-					"max_flow": flow,
-					"max_width": width_m,
-					"drop_m": drop_m,
-				})
-			else:
-				var c: Dictionary = clusters[matched]
-				var new_cnt := int(c["count"]) + 1
-				var new_sum: Vector3 = (c["sum_pos"] as Vector3) + p
-				c["count"] = new_cnt
-				c["sum_pos"] = new_sum
-				c["center_xz"] = Vector2(new_sum.x / float(new_cnt), new_sum.z / float(new_cnt))
-				if uv.y <= 0.12:
-					c["lip_sum"] = (c["lip_sum"] as Vector3) + p
-					c["lip_cnt"] = int(c["lip_cnt"]) + 1
-				if uv.y >= 0.85:
-					c["base_sum"] = (c["base_sum"] as Vector3) + p
-					c["base_cnt"] = int(c["base_cnt"]) + 1
-				if p.y > float(c["max_y"]):
-					c["max_y"] = p.y
-					c["top_pos"] = p
-				if p.y < float(c["min_y"]):
-					c["min_y"] = p.y
-					c["bot_pos"] = p
-				c["max_flow"] = maxf(float(c["max_flow"]), flow)
-				c["max_width"] = maxf(float(c["max_width"]), width_m)
-				c["drop_m"] = maxf(float(c["drop_m"]), drop_m)
-				clusters[matched] = c
+func _locate_best_active_waterfall(world: World) -> Dictionary:
+	var wf_stats := world.get_waterfall_stats()
+	var falls: Array = wf_stats.get("falls", [])
+	var best_real: Dictionary = {}
+	var best_real_flow := -1.0
+	var best_any: Dictionary = {}
+	var best_any_flow := -1.0
 
-		var best: Dictionary = {}
-		var best_score := -1.0
-		for item in clusters:
-			var c: Dictionary = item
-			var c_flow := float(c["max_flow"])
-			var c_width := maxf(1.0, float(c["max_width"]))
-			var c_drop := maxf(float(c["drop_m"]), float(c["max_y"]) - float(c["min_y"]))
-			var drop_tier := 4.0 if c_drop >= 30.0 else 0.3
-			var score := c_flow * drop_tier * clampf(c_drop / 60.0, 0.25, 2.5) * (0.8 + 0.2 * clampf(c_width / 6.0, 0.5, 2.0))
-			if score > best_score:
-				best_score = score
-				best = c
+	for item in falls:
+		if not (item is Dictionary):
+			continue
+		var f: Dictionary = item
+		var flow := float(f.get("flow_m3s", 0.0))
+		var drop := float(f.get("drop_m", 0.0))
+		var width := float(f.get("width_m", 0.0))
+		if flow <= 0.0 or width <= 0.0:
+			continue
+		if flow > best_any_flow:
+			best_any_flow = flow
+			best_any = f
+		if drop >= 8.0 and flow > best_real_flow:
+			best_real_flow = flow
+			best_real = f
 
-		if not best.is_empty():
-			var lip_pos: Vector3 = (
-				(best["lip_sum"] as Vector3) / float(best["lip_cnt"])
-				if int(best["lip_cnt"]) > 0
-				else (best["top_pos"] as Vector3)
-			)
-			var base_pos: Vector3 = (
-				(best["base_sum"] as Vector3) / float(best["base_cnt"])
-				if int(best["base_cnt"]) > 0
-				else (best["bot_pos"] as Vector3)
-			)
-			var out_vec := Vector2(base_pos.x - lip_pos.x, base_pos.z - lip_pos.z)
-			if out_vec.length() < 0.25:
-				out_vec = Vector2(lip_pos.x - 30000.0, lip_pos.z + 26000.0)
-			out_vec = out_vec.normalized()
-			var best_drop := maxf(float(best["drop_m"]), lip_pos.y - base_pos.y)
-			return {
-				"found": true,
-				"lip": lip_pos,
-				"base": base_pos,
-				"out_dir": out_vec,
-				"flow_m3s": float(best["max_flow"]),
-				"width_m": maxf(2.0, float(best["max_width"])),
-				"drop_m": maxf(12.0, best_drop),
-			}
+	var chosen := best_real if not best_real.is_empty() else best_any
+	if not chosen.is_empty():
+		var lx := float(chosen.get("x", 0.0))
+		var ly := float(chosen.get("y", 0.0))
+		var lz := float(chosen.get("z", 0.0))
+		var out_vec := Vector2(float(chosen.get("nx", 0.0)), float(chosen.get("nz", 0.0)))
+		if out_vec.length() < 0.1:
+			out_vec = Vector2(lx - 30000.0, lz + 26000.0)
+		out_vec = out_vec.normalized()
+		var drop_m := maxf(12.0, float(chosen.get("drop_m", 60.0)))
+		var width_m := maxf(2.0, float(chosen.get("width_m", 6.0)))
+		var lip_pos := Vector3(lx, ly, lz)
+		var base_reach := clampf(drop_m * 0.16, 4.0, 18.0)
+		var base_pos := Vector3(
+			lx + out_vec.x * base_reach,
+			ly - drop_m,
+			lz + out_vec.y * base_reach
+		)
+		return {
+			"found": true,
+			"lip": lip_pos,
+			"base": base_pos,
+			"out_dir": out_vec,
+			"flow_m3s": float(chosen.get("flow_m3s", 0.0)),
+			"width_m": width_m,
+			"drop_m": drop_m,
+		}
 
-	# 兜底：按已知 6068-1 陡崖坐标回退定位
 	var fallback_xz := Vector2(36587.0, -22594.0)
 	var fy := _safe_ground_y(world, fallback_xz.x, fallback_xz.y, 2220.0)
 	return {
@@ -237,19 +207,25 @@ func _capture_shot(
 	if player != null:
 		player.global_position = ground_focus
 	world.set_focus(ground_focus)
-	world.prepare_at(ground_focus, 180.0)
-	world.prepare_at(target, 0.0)
+	world.prepare_at(ground_focus, 320.0)
 
 	var deadline := Time.get_ticks_msec() + TILE_TIMEOUT_MS
 	var steady_frames := 0
-	while steady_frames < 6 and Time.get_ticks_msec() < deadline:
+	var prev_rivers := -1
+	while steady_frames < 12 and Time.get_ticks_msec() < deadline:
 		await process_frame
-		if world.get_pending_count() == 0:
+		var cur_rivers := world.get_river_chunk_count()
+		if (
+			world.get_pending_count() == 0
+			and _local_river_chunks_ready(world, ground_focus, target)
+			and cur_rivers == prev_rivers
+		):
 			steady_frames += 1
 		else:
 			steady_frames = 0
+		prev_rivers = cur_rivers
 
-	var clear_eye := _ensure_sight_clear(world, eye, target, 1.5)
+	var clear_eye := _ensure_sight_clear(world, eye, target, 1.6)
 	camera.fov = fov_deg
 	camera.global_position = clear_eye
 	camera.look_at(target, Vector3.UP)
@@ -274,8 +250,10 @@ func _capture_shot(
 		push_error("[Capture6068] 保存 PNG 失败 (%d): %s" % [err, out_path])
 		return false
 
-	print("[Capture6068] 已保存 %s (%dx%d) | eye=%s -> target=%s | %s" % [
-		out_path, img.get_width(), img.get_height(), str(clear_eye), str(target), note
+	print("[Capture6068] 已保存 %s (%dx%d) | Tiles=%d Rivers=%d | eye=%s -> target=%s | %s" % [
+		out_path, img.get_width(), img.get_height(),
+		world.get_tile_count(), world.get_river_chunk_count(),
+		str(clear_eye), str(target), note
 	])
 	return true
 
@@ -362,114 +340,169 @@ func _run() -> void:
 		return
 
 	var stats := water_host.get_stats()
-	var live_scene := await _fetch_live_scene_summary(CAPTURE_LIVE_PORT)
-	print("[Capture6068] 样板就绪: 容器=%d 活跃瀑布门=%d 观察口14196响应=%s" % [
+	var wf_count := (world.get_waterfall_stats().get("falls", []) as Array).size()
+	print("[Capture6068] 样板就绪: external_water_driven=%s 发布=%d 容器=%d 光学瀑布=%d" % [
+		str(world.external_water_driven),
+		world.get_external_water_publish_count(),
 		int(stats.get("container_count", 0)),
-		int(stats.get("active_waterfall_doors", 0)),
-		"OK" if not live_scene.is_empty() else "跳过",
+		wf_count,
 	])
 
 	# -----------------------------------------------------------------------
-	# 1. 01_river_bank.png：主河道代表测站 sample_station 岸边斜俯近景
+	# 1. 01_canyon_bend.png：峡谷急弯 (22900, -36500) 附近活跃河段弯道斜俯
 	# -----------------------------------------------------------------------
-	var st_x := float(stats.get("sample_station_x", 23207.5))
-	var st_z := float(stats.get("sample_station_z", -34777.2))
-	world.prepare_at(Vector3(st_x, 0.0, st_z), 160.0)
-	var near_river := water_host.find_nearest_channel(st_x, st_z, 256.0)
-	var r_cx := float(near_river.get("channel_x_m", st_x))
-	var r_cz := float(near_river.get("channel_z_m", st_z))
-	var r_wy := float(near_river.get("water_surface_y_m", _safe_ground_y(world, r_cx, r_cz, 1124.7)))
-	var r_depth := float(near_river.get("water_depth_m", 0.0))
-	var r_width := clampf(float(near_river.get("width_m", 8.0)), 4.0, 28.0)
-	var r_wq := water_host.query_water_at(r_cx, r_cz)
-	var st_wq := water_host.query_water_at(st_x, st_z)
-	print("[Capture6068] 01 主河测站核验: st=(%.1f, %.1f) chan=(%.1f, %.1f) is_lake=%s r_wy=%.2fm r_depth=%.2fm st_depth=%.2fm" % [
-		st_x, st_z, r_cx, r_cz, str(near_river.get("is_lake", false)), r_wy, r_depth, float(st_wq.get("water_depth_m", 0.0))
-	])
-	var flow_dir := Vector2(float(r_wq.get("flow_dir_x", 1.0)), float(r_wq.get("flow_dir_z", 0.0)))
-	if flow_dir.length() < 0.1:
-		flow_dir = Vector2(1.0, 0.0)
-	flow_dir = flow_dir.normalized()
-	var side_a := Vector2(-flow_dir.y, flow_dir.x)
-	var side_dist := r_width * 0.80 + 8.0
-	var gy_a := _safe_ground_y(world, r_cx + side_a.x * side_dist, r_cz + side_a.y * side_dist, r_wy + 2.0)
-	var gy_b := _safe_ground_y(world, r_cx - side_a.x * side_dist, r_cz - side_a.y * side_dist, r_wy + 2.0)
-	var bank_side := side_a if absf((gy_a - r_wy) - 2.2) <= absf((gy_b - r_wy) - 2.2) else -side_a
-	var river_eye_xz := Vector2(r_cx, r_cz) + bank_side * side_dist - flow_dir * (r_width * 0.65 + 7.5)
-	var river_eye_y := maxf(r_wy + 5.2, _safe_ground_y(world, river_eye_xz.x, river_eye_xz.y, r_wy + 1.5) + 2.8)
-	var river_target := Vector3(r_cx + flow_dir.x * 5.5, r_wy - 0.15, r_cz + flow_dir.y * 5.5)
+	var canyon_probe := Vector2(22900.0, -36500.0)
+	world.set_focus(Vector3(canyon_probe.x, 0.0, canyon_probe.y))
+	world.prepare_at(Vector3(canyon_probe.x, 0.0, canyon_probe.y), 260.0)
+	var near_canyon := water_host.find_nearest_channel(canyon_probe.x, canyon_probe.y, 800.0)
+
+	# 在最近活跃河道附近沿 ±120m 扫描曲率最显著且有水的急弯顶点
+	var cb_x := float(near_canyon.get("channel_x_m", canyon_probe.x))
+	var cb_z := float(near_canyon.get("channel_z_m", canyon_probe.y))
+	var cb_wy := float(near_canyon.get("water_surface_y_m", _safe_ground_y(world, cb_x, cb_z, 1080.0)))
+	var cb_wq0 := water_host.query_water_at(cb_x, cb_z)
+	var cb_dir0 := Vector2(float(cb_wq0.get("flow_dir_x", 0.0)), float(cb_wq0.get("flow_dir_z", -1.0)))
+	if cb_dir0.length() < 0.1:
+		cb_dir0 = Vector2(0.0, -1.0)
+	cb_dir0 = cb_dir0.normalized()
+
+	var best_bend_score := -1.0
+	var best_bend_up := Vector3(cb_x - cb_dir0.x * 36.0, cb_wy, cb_z - cb_dir0.y * 36.0)
+	var best_bend_dn := Vector3(cb_x + cb_dir0.x * 36.0, cb_wy, cb_z + cb_dir0.y * 36.0)
+	var best_bisector := Vector2(-cb_dir0.y, cb_dir0.x)
+	for s_k in [-100.0, -75.0, -50.0, -25.0, 0.0, 25.0, 50.0, 75.0, 100.0]:
+		var sp := Vector2(cb_x, cb_z) + cb_dir0 * float(s_k)
+		var h_mid := water_host.find_nearest_channel(sp.x, sp.y, 160.0)
+		if not bool(h_mid.get("found", false)) or bool(h_mid.get("is_lake", false)):
+			continue
+		var mx := float(h_mid["channel_x_m"])
+		var mz := float(h_mid["channel_z_m"])
+		var mwy := float(h_mid["water_surface_y_m"])
+		var mwq := water_host.query_water_at(mx, mz)
+		var mdir := Vector2(float(mwq.get("flow_dir_x", cb_dir0.x)), float(mwq.get("flow_dir_z", cb_dir0.y)))
+		if mdir.length() < 0.1:
+			mdir = cb_dir0
+		mdir = mdir.normalized()
+		var h_up := water_host.find_nearest_channel(mx - mdir.x * 38.0, mz - mdir.y * 38.0, 120.0)
+		var h_dn := water_host.find_nearest_channel(mx + mdir.x * 38.0, mz + mdir.y * 38.0, 120.0)
+		if not bool(h_up.get("found", false)) or not bool(h_dn.get("found", false)):
+			continue
+		var p_mid := Vector2(mx, mz)
+		var p_up := Vector2(float(h_up["channel_x_m"]), float(h_up["channel_z_m"]))
+		var p_dn := Vector2(float(h_dn["channel_x_m"]), float(h_dn["channel_z_m"]))
+		var v_up := (p_up - p_mid)
+		var v_dn := (p_dn - p_mid)
+		if v_up.length() < 8.0 or v_dn.length() < 8.0:
+			continue
+		v_up = v_up.normalized()
+		v_dn = v_dn.normalized()
+		var turnness := 1.0 + v_up.dot(v_dn) # 180°直道=0，急弯>0.3
+		var prox := 1.0 / (1.0 + p_mid.distance_to(canyon_probe) / 140.0)
+		var b_score := (0.25 + turnness * 2.5) * prox * maxf(0.2, float(h_mid.get("water_depth_m", 0.5)))
+		if b_score > best_bend_score:
+			best_bend_score = b_score
+			cb_x = mx
+			cb_z = mz
+			cb_wy = mwy
+			best_bend_up = Vector3(p_up.x, float(h_up.get("water_surface_y_m", mwy)), p_up.y)
+			best_bend_dn = Vector3(p_dn.x, float(h_dn.get("water_surface_y_m", mwy)), p_dn.y)
+			var bis := v_up + v_dn
+			best_bisector = bis.normalized() if bis.length() > 0.1 else Vector2(-mdir.y, mdir.x)
+
+	var canyon_center := Vector3(cb_x, cb_wy, cb_z)
+	world.set_focus(canyon_center)
+	world.prepare_at(canyon_center, 300.0)
+	var canyon_target := Vector3(cb_x, cb_wy - 0.2, cb_z)
+	var canyon_extra: Array[Vector3] = [best_bend_up, best_bend_dn]
+	var canyon_eye := _pick_best_oblique_eye(world, canyon_target, canyon_extra, 44.0, 28.0, best_bisector)
 
 	if not await _capture_shot(
-		"01_river_bank.png",
-		Vector3(river_eye_xz.x, river_eye_y, river_eye_xz.y),
-		river_target,
-		Vector3(r_cx, r_wy, r_cz),
-		50.0,
-		world, player, atmosphere, camera,
-		"主河道代表测站岸边斜俯近景（水深 %.2fm, 流速 %.2fm/s）" % [
-			float(near_river.get("water_depth_m", 0.0)),
-			float(near_river.get("flow_speed_mps", 0.0)),
-		]
-	):
-		_fail("01_river_bank.png 拍摄失败")
-		return
-
-	# -----------------------------------------------------------------------
-	# 2. 02_lake_shore.png：6068-1 真实湖泊岸边 / 半岛俯瞰
-	# -----------------------------------------------------------------------
-	var lake_probes: Array = []
-	for item in ctrl.stations:
-		if item is Dictionary and str(item.get("name", "")).contains("湖"):
-			lake_probes.append(Vector2(float(item["x"]), float(item["z"])))
-	lake_probes.append(Vector2(23405.0, -34745.0))
-	lake_probes.append(Vector2(44713.0, -20622.0))
-
-	var lake_hit := {}
-	var lake_probe_origin := Vector2(23405.0, -34745.0)
-	for p_xz in lake_probes:
-		var cand_xz: Vector2 = p_xz
-		var hit := water_host.find_nearest_channel(cand_xz.x, cand_xz.y, 2400.0)
-		if bool(hit.get("found", false)) and bool(hit.get("is_lake", false)):
-			lake_hit = hit
-			lake_probe_origin = cand_xz
-			break
-		if lake_hit.is_empty() and bool(hit.get("found", false)):
-			lake_hit = hit
-			lake_probe_origin = cand_xz
-
-	var lk_shore_x := float(lake_hit.get("channel_x_m", lake_probe_origin.x))
-	var lk_shore_z := float(lake_hit.get("channel_z_m", lake_probe_origin.y))
-	world.prepare_at(Vector3(lk_shore_x, 0.0, lk_shore_z), 200.0)
-	var lk_wy := float(lake_hit.get("water_surface_y_m", _safe_ground_y(world, lk_shore_x, lk_shore_z, 1126.5)))
-	var lk_diam := clampf(float(lake_hit.get("width_m", 160.0)), 36.0, 480.0)
-	var outward_shore := lake_probe_origin - Vector2(lk_shore_x, lk_shore_z)
-	if outward_shore.length() < 1.0:
-		outward_shore = Vector2(-0.7, 0.7)
-	outward_shore = outward_shore.normalized()
-	var tangent_shore := Vector2(-outward_shore.y, outward_shore.x)
-
-	var lake_back := clampf(lk_diam * 0.22, 26.0, 68.0)
-	var lake_eye_xz := Vector2(lk_shore_x, lk_shore_z) + outward_shore * lake_back + tangent_shore * (lake_back * 0.55)
-	var lake_eye_y := maxf(lk_wy + clampf(lake_back * 0.62, 18.0, 44.0), _safe_ground_y(world, lake_eye_xz.x, lake_eye_xz.y, lk_wy + 4.0) + 12.0)
-	var lake_target_xz := Vector2(lk_shore_x, lk_shore_z) - outward_shore * clampf(lk_diam * 0.18, 18.0, 55.0)
-	var lake_target := Vector3(lake_target_xz.x, lk_wy - 0.2, lake_target_xz.y)
-
-	if not await _capture_shot(
-		"02_lake_shore.png",
-		Vector3(lake_eye_xz.x, lake_eye_y, lake_eye_xz.y),
-		lake_target,
-		Vector3(lk_shore_x, lk_wy, lk_shore_z),
+		"01_canyon_bend.png",
+		canyon_eye,
+		canyon_target,
+		canyon_center,
 		54.0,
 		world, player, atmosphere, camera,
-		"湖泊岸缘与湖湾俯瞰（湖面水位 %.2fm, 跨度 %.1fm）" % [lk_wy, lk_diam]
+		"峡谷急弯 (%.1f, %.1f) 2m 连续水面贴弯斜俯（水位 %.2fm）" % [cb_x, cb_z, cb_wy]
 	):
-		_fail("02_lake_shore.png 拍摄失败")
+		_fail("01_canyon_bend.png 拍摄失败")
 		return
 
 	# -----------------------------------------------------------------------
-	# 3. 03_waterfall.png：从 WaterfallMesh 直接定位最大流量活跃瀑布外侧 3/4 近景
+	# 2. 02_lake_outlet.png：湖口与河道交界 (23060, -35780) 湖河无缝融合斜俯
 	# -----------------------------------------------------------------------
-	var wf := _locate_best_active_waterfall(water_host, world)
+	var outlet_probe := Vector2(23060.0, -35780.0)
+	world.set_focus(Vector3(outlet_probe.x, 0.0, outlet_probe.y))
+	world.prepare_at(Vector3(outlet_probe.x, 0.0, outlet_probe.y), 280.0)
+
+	var lake_pts: Array[Dictionary] = []
+	var river_pts: Array[Dictionary] = []
+	for gz in range(-4, 5):
+		for gx in range(-4, 5):
+			var px := outlet_probe.x + float(gx) * 24.0
+			var pz := outlet_probe.y + float(gz) * 24.0
+			var h := water_host.find_nearest_channel(px, pz, 96.0)
+			if not bool(h.get("found", false)):
+				continue
+			if bool(h.get("is_lake", false)):
+				lake_pts.append(h)
+			else:
+				river_pts.append(h)
+
+	var lo_near := water_host.find_nearest_channel(outlet_probe.x, outlet_probe.y, 600.0)
+	var jx := float(lo_near.get("channel_x_m", outlet_probe.x))
+	var jz := float(lo_near.get("channel_z_m", outlet_probe.y))
+	var jwy := float(lo_near.get("water_surface_y_m", _safe_ground_y(world, jx, jz, 1110.0)))
+	var lo_extra: Array[Vector3] = []
+
+	if not lake_pts.is_empty() and not river_pts.is_empty():
+		var best_pair_d := 1.0e9
+		var best_lk := lake_pts[0]
+		var best_rv := river_pts[0]
+		for lk in lake_pts:
+			var lpos := Vector2(float(lk["channel_x_m"]), float(lk["channel_z_m"]))
+			for rv in river_pts:
+				var rpos := Vector2(float(rv["channel_x_m"]), float(rv["channel_z_m"]))
+				var d := lpos.distance_to(rpos) + 0.15 * lpos.distance_to(outlet_probe)
+				if d < best_pair_d:
+					best_pair_d = d
+					best_lk = lk
+					best_rv = rv
+		var lk_v := Vector3(float(best_lk["channel_x_m"]), float(best_lk["water_surface_y_m"]), float(best_lk["channel_z_m"]))
+		var rv_v := Vector3(float(best_rv["channel_x_m"]), float(best_rv["water_surface_y_m"]), float(best_rv["channel_z_m"]))
+		var mid_v := lk_v.lerp(rv_v, 0.5)
+		jx = mid_v.x
+		jz = mid_v.z
+		jwy = mid_v.y
+		lo_extra = [lk_v, rv_v]
+
+	var lo_center := Vector3(jx, jwy, jz)
+	world.set_focus(lo_center)
+	world.prepare_at(lo_center, 300.0)
+	var lo_target := Vector3(jx, jwy - 0.2, jz)
+	var lo_pref := Vector2.ZERO
+	if lo_extra.size() == 2:
+		var axis2 := Vector2(lo_extra[1].x - lo_extra[0].x, lo_extra[1].z - lo_extra[0].z)
+		if axis2.length() > 0.5:
+			lo_pref = Vector2(-axis2.y, axis2.x).normalized()
+	var lo_eye := _pick_best_oblique_eye(world, lo_target, lo_extra, 52.0, 30.0, lo_pref)
+
+	if not await _capture_shot(
+		"02_lake_outlet.png",
+		lo_eye,
+		lo_target,
+		lo_center,
+		54.0,
+		world, player, atmosphere, camera,
+		"湖口与河道交界 (%.1f, %.1f) 湖河无缝融合斜俯（水位 %.2fm）" % [jx, jz, jwy]
+	):
+		_fail("02_lake_outlet.png 拍摄失败")
+		return
+
+	# -----------------------------------------------------------------------
+	# 3. 03_waterfall.png：world.get_waterfall_stats() 最大流量活跃光学瀑布外侧 3/4 近景
+	# -----------------------------------------------------------------------
+	var wf := _locate_best_active_waterfall(world)
 	var lip_pos: Vector3 = wf["lip"]
 	var base_pos: Vector3 = wf["base"]
 	var wf_out: Vector2 = wf["out_dir"]
@@ -477,16 +510,13 @@ func _run() -> void:
 	var wf_width := float(wf["width_m"])
 	var wf_drop := float(wf["drop_m"])
 
-	world.prepare_at(lip_pos, 220.0)
-	# 相机置于悬崖外侧略高于崖唇的 3/4 俯视视角，一次性收入「临崖河道来水 → 圆弧翻唇水舌 → 透明水缕直泻悬崖」
-	var frame_drop := minf(wf_drop, clampf(wf_width * 9.5, 42.0, 96.0))
-	var wf_dist := clampf(frame_drop * 0.84, 32.0, 86.0)
-	var target_ratio := clampf((frame_drop * 0.36) / maxf(1.0, wf_drop), 0.14, 0.46)
-	var wf_target := lip_pos.lerp(base_pos, target_ratio)
-	var wf_eye_y := lip_pos.y + clampf(frame_drop * 0.15, 5.5, 13.0)
+	world.set_focus(lip_pos)
+	world.prepare_at(lip_pos, 260.0)
+	var wf_dist := 62.0
+	var wf_target := Vector3(lip_pos.x + wf_out.x * 6.0, lip_pos.y - 26.0, lip_pos.z + wf_out.y * 6.0)
+	var wf_eye_y := lip_pos.y + 10.0
 
-	# 从两侧 3/4 外崖方位中择优选取视线全程无岬角遮挡（避免 _ensure_sight_clear 跨崖抬升过猛）的机位
-	var lat_candidates := [0.52, -0.52, 0.36, -0.36, 0.22, -0.22]
+	var lat_candidates := [0.60, -0.60, 0.42, -0.42, 0.24, -0.24]
 	var wf_eye := Vector3(
 		lip_pos.x + wf_out.x * (wf_dist * 0.80) + wf_lat.x * (wf_dist * 0.52),
 		wf_eye_y,
@@ -501,21 +531,8 @@ func _run() -> void:
 			wf_eye_y,
 			lip_pos.z + wf_out.y * (wf_dist * fwd_r) + wf_lat.y * (wf_dist * lr)
 		)
-		var obs := 0.0
-		var c_gy := world.get_surface_height(cand.x, cand.z)
-		if is_finite(c_gy) and c_gy + 3.0 > cand.y:
-			obs += (c_gy + 3.0 - cand.y) * 2.0
-		for si in range(1, 10):
-			var st_t := float(si) / 10.0
-			var p_tgt := cand.lerp(wf_target, st_t)
-			var g_tgt := world.get_surface_height(p_tgt.x, p_tgt.z)
-			if is_finite(g_tgt) and g_tgt + 1.6 > p_tgt.y:
-				obs += (g_tgt + 1.6 - p_tgt.y)
-			if si <= 8:
-				var p_lip := cand.lerp(lip_pos, st_t)
-				var g_lip := world.get_surface_height(p_lip.x, p_lip.z)
-				if is_finite(g_lip) and g_lip + 1.2 > p_lip.y:
-					obs += (g_lip + 1.2 - p_lip.y)
+		var obs := _line_obstruction_penalty(world, cand, wf_target, 1.6)
+		obs += _line_obstruction_penalty(world, cand, lip_pos, 1.2)
 		if obs < best_obstruction - 0.05:
 			best_obstruction = obs
 			wf_eye = cand
@@ -529,7 +546,7 @@ func _run() -> void:
 		lip_pos,
 		52.0,
 		world, player, atmosphere, camera,
-		"悬崖活跃瀑布外侧 3/4 近景（流量 %.2fm³/s, 宽 %.1fm, 落差 %.1fm）" % [
+		"光学液核+水雾活跃瀑布外侧 3/4 近景（流量 %.2fm³/s, 宽 %.1fm, 落差 %.1fm）" % [
 			float(wf["flow_m3s"]), wf_width, wf_drop
 		]
 	):
@@ -537,72 +554,151 @@ func _run() -> void:
 		return
 
 	# -----------------------------------------------------------------------
-	# 4. 04_canal_excavated.png：主河道岸边智能开挖引水渠 + 推进 120s 灌满 + 梯形凹槽特写
+	# 4. 04_river_bank.png：主河代表测站 (sample_station_x, sample_station_z) 岸边近景
 	# -----------------------------------------------------------------------
-	ctrl.visit_station(0)
-	var main_focus := Vector3(r_cx, r_wy, r_cz)
+	var st_x := float(stats.get("sample_station_x", 23207.5))
+	var st_z := float(stats.get("sample_station_z", -34777.2))
+	world.set_focus(Vector3(st_x, 0.0, st_z))
+	world.prepare_at(Vector3(st_x, 0.0, st_z), 240.0)
+	var near_river := water_host.find_nearest_channel(st_x, st_z, 256.0)
+	var r_cx := float(near_river.get("channel_x_m", st_x))
+	var r_cz := float(near_river.get("channel_z_m", st_z))
+	var r_wy := float(near_river.get("water_surface_y_m", _safe_ground_y(world, r_cx, r_cz, 1124.7)))
+	var r_width := clampf(float(near_river.get("width_m", 8.0)), 4.0, 28.0)
+	var r_wq := water_host.query_water_at(r_cx, r_cz)
+	var flow_dir := Vector2(float(r_wq.get("flow_dir_x", 1.0)), float(r_wq.get("flow_dir_z", 0.0)))
+	if flow_dir.length() < 0.1:
+		flow_dir = Vector2(1.0, 0.0)
+	flow_dir = flow_dir.normalized()
+	var side_a := Vector2(-flow_dir.y, flow_dir.x)
+	var side_dist := r_width * 0.80 + 8.0
+	var gy_a := _safe_ground_y(world, r_cx + side_a.x * side_dist, r_cz + side_a.y * side_dist, r_wy + 2.0)
+	var gy_b := _safe_ground_y(world, r_cx - side_a.x * side_dist, r_cz - side_a.y * side_dist, r_wy + 2.0)
+	var bank_side := side_a if absf((gy_a - r_wy) - 2.2) <= absf((gy_b - r_wy) - 2.2) else -side_a
+	var river_eye_xz := Vector2(r_cx, r_cz) + bank_side * side_dist - flow_dir * (r_width * 0.65 + 7.5)
+	var river_eye_y := maxf(r_wy + 5.2, _safe_ground_y(world, river_eye_xz.x, river_eye_xz.y, r_wy + 1.5) + 2.8)
+	var river_target := Vector3(r_cx + flow_dir.x * 5.5, r_wy - 0.15, r_cz + flow_dir.y * 5.5)
+
+	if not await _capture_shot(
+		"04_river_bank.png",
+		Vector3(river_eye_xz.x, river_eye_y, river_eye_xz.y),
+		river_target,
+		Vector3(r_cx, r_wy, r_cz),
+		50.0,
+		world, player, atmosphere, camera,
+		"主河道代表测站岸边近景（2m 光学水面与湿岸渐变，水深 %.2fm, 流速 %.2fm/s）" % [
+			float(near_river.get("water_depth_m", 0.0)),
+			float(near_river.get("flow_speed_mps", 0.0)),
+		]
+	):
+		_fail("04_river_bank.png 拍摄失败")
+		return
+
+	# -----------------------------------------------------------------------
+	# 5. 05_canal_excavated.png：主河/湖口附近低缓干河岸开挖自然引水渠 + 推进 120s 进水特写
+	# -----------------------------------------------------------------------
+	var canal_search_anchors: Array[Vector2] = [
+		Vector2(r_cx, r_cz),
+		Vector2(23453.86, -34623.93),
+		Vector2(23060.0, -35780.0),
+		Vector2(jx, jz),
+		Vector2(r_cx, r_cz) - flow_dir * 80.0,
+		Vector2(r_cx, r_cz) + flow_dir * 90.0,
+		Vector2(44712.98, -20621.51),
+	]
+	var chosen_gentle := {}
+	var chosen_anchor := Vector2(r_cx, r_cz)
+	for cand_a in canal_search_anchors:
+		world.set_focus(Vector3(cand_a.x, 0.0, cand_a.y))
+		world.prepare_at(Vector3(cand_a.x, 0.0, cand_a.y), 200.0)
+		var cand: Dictionary = ctrl.find_gentle_canal_near(water_host, cand_a, Vector2.ZERO, 60.0)
+		if not cand.is_empty():
+			if chosen_gentle.is_empty() or float(cand["max_cut_m"]) < float(chosen_gentle["max_cut_m"]) - 0.25:
+				chosen_gentle = cand
+				chosen_anchor = cand_a
+				if float(cand["max_cut_m"]) <= 2.8:
+					break
+
+	if chosen_gentle.is_empty():
+		_fail("未能找到满足 max_cut_m <= 4.5m 的低缓河岸挖渠位置")
+		return
+
+	var anchor_gy := _safe_ground_y(world, chosen_anchor.x, chosen_anchor.y, r_wy + 1.0)
 	if player != null:
-		player.global_position = main_focus
-	world.set_focus(main_focus)
-	world.prepare_at(main_focus, 180.0)
+		player.global_position = Vector3(chosen_anchor.x, anchor_gy, chosen_anchor.y)
+	world.set_focus(Vector3(chosen_anchor.x, anchor_gy, chosen_anchor.y))
+	world.prepare_at(Vector3(chosen_anchor.x, anchor_gy, chosen_anchor.y), 240.0)
 	for _i in range(4):
 		await process_frame
 
 	var canal_res: Dictionary = ctrl.action_dig_canal()
 	if not bool(canal_res.get("ok", false)):
-		_fail("自动开挖引水渠失败: " + str(canal_res.get("error", "")))
-		return
+		# 若玩家相机朝向微调导致偏移，直接按已验证的低缓方案开挖
+		var bx0 := float(chosen_gentle["x0"])
+		var bz0 := float(chosen_gentle["z0"])
+		var bx1 := float(chosen_gentle["x1"])
+		var bz1 := float(chosen_gentle["z1"])
+		var bw := float(chosen_gentle["width_m"])
+		var bd := float(chosen_gentle["depth_m"])
+		canal_res = water_host.dig_canal(bx0, bz0, bx1, bz1, bw, bd)
+		canal_res["x0_m"] = bx0
+		canal_res["z0_m"] = bz0
+		canal_res["x1_m"] = bx1
+		canal_res["z1_m"] = bz1
+		canal_res["depth_m"] = bd
+		canal_res["max_cut_m"] = float(chosen_gentle["max_cut_m"])
+		canal_res["source_head_m"] = float((chosen_gentle["preview"] as Dictionary).get("source_head_m", r_wy))
+		if not bool(canal_res.get("ok", false)):
+			_fail("低缓河岸开挖引水渠失败: " + str(canal_res.get("error", "")))
+			return
 
 	if not water_host.step_simulation(120.0):
 		_fail("引水渠灌水推进 120s 失败: " + water_host.get_last_error())
 		return
 
-	var cx0 := float(canal_res.get("x0_m", r_cx))
-	var cz0 := float(canal_res.get("z0_m", r_cz))
-	var cx1 := float(canal_res.get("x1_m", r_cx + 24.0))
-	var cz1 := float(canal_res.get("z1_m", r_cz))
+	var cx0 := float(canal_res.get("x0_m", chosen_anchor.x))
+	var cz0 := float(canal_res.get("z0_m", chosen_anchor.y))
+	var cx1 := float(canal_res.get("x1_m", chosen_anchor.x + 20.0))
+	var cz1 := float(canal_res.get("z1_m", chosen_anchor.y))
 	var c_mid := Vector2(0.5 * (cx0 + cx1), 0.5 * (cz0 + cz1))
 	var c_wq := water_host.query_water_at(c_mid.x, c_mid.y)
 	var c_wy := float(c_wq.get("water_surface_y_m", float(canal_res.get("source_head_m", r_wy))))
 	if not bool(c_wq.get("has_water", false)):
 		c_wy = float(canal_res.get("source_head_m", r_wy))
-	var c_depth := float(c_wq.get("water_depth_m", 0.0))
-	print("[Capture6068] 04 引水渠核验: mouth=(%.1f, %.1f) -> tail=(%.1f, %.1f) bed_y=%.2fm c_wy=%.2fm c_depth=%.2fm dig_depth=%.2fm" % [
-		cx0, cz0, cx1, cz1, float(canal_res.get("bed_y_m", 0.0)), c_wy, c_depth, float(canal_res.get("depth_m", 2.0))
-	])
 
 	var c_dir := (Vector2(cx1 - cx0, cz1 - cz0)).normalized()
 	if c_dir.length() < 0.1:
 		c_dir = Vector2(1.0, 0.0)
 	var c_side := Vector2(-c_dir.y, c_dir.x)
-	var c_eye_a := Vector2(cx1, cz1) + c_dir * 5.5 + c_side * 8.5
-	var c_eye_b := Vector2(cx1, cz1) + c_dir * 5.5 - c_side * 8.5
+	var c_eye_a := Vector2(cx1, cz1) + c_dir * 5.2 + c_side * 7.8
+	var c_eye_b := Vector2(cx1, cz1) + c_dir * 5.2 - c_side * 7.8
 	var c_gy_a := _safe_ground_y(world, c_eye_a.x, c_eye_a.y, c_wy + 1.5)
 	var c_gy_b := _safe_ground_y(world, c_eye_b.x, c_eye_b.y, c_wy + 1.5)
 	var c_eye_xz := c_eye_a if c_gy_a <= c_gy_b else c_eye_b
-	var c_eye_y := maxf(c_wy + 7.2, _safe_ground_y(world, c_eye_xz.x, c_eye_xz.y, c_wy + 1.5) + 4.8)
-	var c_look_xz := Vector2(cx0, cz0).lerp(Vector2(cx1, cz1), 0.38)
-	var c_target := Vector3(c_look_xz.x, c_wy - 0.15, c_look_xz.y)
+	var c_eye_y := maxf(c_wy + 6.2, _safe_ground_y(world, c_eye_xz.x, c_eye_xz.y, c_wy + 1.2) + 4.2)
+	var c_look_xz := Vector2(cx0, cz0).lerp(Vector2(cx1, cz1), 0.36)
+	var c_target := Vector3(c_look_xz.x, c_wy - 0.12, c_look_xz.y)
 
 	if not await _capture_shot(
-		"04_canal_excavated.png",
+		"05_canal_excavated.png",
 		Vector3(c_eye_xz.x, c_eye_y, c_eye_xz.y),
 		c_target,
 		Vector3(c_mid.x, c_wy, c_mid.y),
 		48.0,
 		world, player, atmosphere, camera,
-		"3D 梯形压槽引水渠与主河连通特写（渠内水深 %.2fm, 挖深 %.2fm）" % [
+		"低缓河岸自然引水渠进水特写（渠内水深 %.2fm, 挖深 %.2fm, 最大切高 %.2fm）" % [
 			float(c_wq.get("water_depth_m", 0.0)),
-			float(canal_res.get("depth_m", 2.0)),
+			float(canal_res.get("depth_m", 1.5)),
+			float(canal_res.get("max_cut_m", 0.0)),
 		]
 	):
-		_fail("04_canal_excavated.png 拍摄失败")
+		_fail("05_canal_excavated.png 拍摄失败")
 		return
 
 	# -----------------------------------------------------------------------
-	# 5. 05_dam_and_barrel.png：跨河夯土拦河坝 + 岸边露天接雨木桶同框近景
+	# 6. 06_dam_and_barrel.png：跨河筑土坝（同步触发 2m 流式水面真实雍高！）与岸边接雨木桶同框特写
 	# -----------------------------------------------------------------------
-	var dam_probe_xz := Vector2(r_cx, r_cz) + flow_dir * 34.0
+	var dam_probe_xz := Vector2(r_cx, r_cz) + flow_dir * 42.0
 	var near_dam := water_host.find_nearest_channel(dam_probe_xz.x, dam_probe_xz.y, 256.0)
 	var dam_cx := float(near_dam.get("channel_x_m", dam_probe_xz.x))
 	var dam_cz := float(near_dam.get("channel_z_m", dam_probe_xz.y))
@@ -615,9 +711,9 @@ func _run() -> void:
 	dam_flow = dam_flow.normalized()
 	var dam_lat := Vector2(-dam_flow.y, dam_flow.x)
 
-	world.prepare_at(Vector3(dam_cx, dam_wy, dam_cz), 160.0)
+	world.set_focus(Vector3(dam_cx, dam_wy, dam_cz))
+	world.prepare_at(Vector3(dam_cx, dam_wy, dam_cz), 260.0)
 
-	# 先在坝端岸肩干地放置接雨木桶并推进春雨接水，再筑造跨河夯土坝并推进坝前蓄水，使桶内可见真实雨水且新坝完整高耸
 	var half_span := maxf(3.0, 0.75 * dam_rw)
 	var barrel_offset := half_span + 1.8
 	var b_cand_a := Vector2(dam_cx, dam_cz) + dam_lat * barrel_offset - dam_flow * 2.4
@@ -639,12 +735,13 @@ func _run() -> void:
 		_fail("露天木桶承接雨水推进失败: " + water_host.get_last_error())
 		return
 
-	var dam_res := water_host.place_earth_dam(dam_cx, dam_cz, 1.8)
+	var pub_before_dam := world.get_external_water_publish_count()
+	var dam_res := water_host.place_earth_dam(dam_cx, dam_cz, 0.65)
 	if not bool(dam_res.get("ok", false)):
 		_fail("筑造夯土坝失败: " + str(dam_res.get("error", "")))
 		return
 
-	# 推进 60s 让坝前蓄水壅高（坝体保持完好干舷高出水面）
+	# 推进 60s 让坝前蓄水真实壅高并同步推入 GroupWorld 重建 2m 流式水面
 	if not water_host.step_simulation(60.0):
 		_fail("土坝与木桶联动推进失败: " + water_host.get_last_error())
 		return
@@ -652,34 +749,33 @@ func _run() -> void:
 	var post_dam_wq := water_host.query_water_at(dam_cx - dam_flow.x * 4.0, dam_cz - dam_flow.y * 4.0)
 	var post_barrel_wq := water_host.query_water_at(barrel_xz.x, barrel_xz.y)
 	var impounded_wy := float(post_dam_wq.get("water_surface_y_m", dam_wy)) if bool(post_dam_wq.get("has_water", false)) else dam_wy
-	print("[Capture6068] 05 土坝与木桶核验: dam_wy=%.2fm->%.2fm barrel_gy=%.2fm barrel_has_water=%s barrel_depth=%.4fm" % [
-		dam_wy, impounded_wy, barrel_gy,
-		str(post_barrel_wq.get("has_water", false)),
-		float(post_barrel_wq.get("water_depth_m", 0.0))
+	print("[Capture6068] 06 土坝与木桶核验: 水位 %.2fm -> %.2fm (World发布 %d -> %d) 木桶水深=%.4fm" % [
+		dam_wy, impounded_wy, pub_before_dam, world.get_external_water_publish_count(),
+		float(post_barrel_wq.get("water_depth_m", 0.0)),
 	])
 
-	# 相机相对木桶再后退约 3.5m（水平距离 ~10.2m）并微调俯高与注视点，确保整只木桶（桶身+桶口+内水面）与跨河夯土坝完整同框不切底边
 	var db_eye_xz := barrel_xz + chosen_lat * 6.0 - dam_flow * 8.2
 	var db_eye_y := maxf(barrel_gy + 5.2, _safe_ground_y(world, db_eye_xz.x, db_eye_xz.y, barrel_gy) + 3.2)
 	var db_target_xz := barrel_xz.lerp(Vector2(dam_cx, dam_cz), 0.46)
 	var db_target_y := lerpf(barrel_gy + 0.45, impounded_wy + 1.05, 0.48)
 
 	if not await _capture_shot(
-		"05_dam_and_barrel.png",
+		"06_dam_and_barrel.png",
 		Vector3(db_eye_xz.x, db_eye_y, db_eye_xz.y),
 		Vector3(db_target_xz.x, db_target_y, db_target_xz.y),
 		Vector3(dam_cx, impounded_wy, dam_cz),
 		52.0,
 		world, player, atmosphere, camera,
-		"跨河夯土坝 #%d 与露天接雨木桶 #%d 同框近景" % [
+		"跨河夯土坝 #%d（坝前水位 %.2fm->%.2fm）与露天接雨木桶 #%d 同框特写" % [
 			int(dam_res.get("entity_id", 0)),
+			dam_wy, impounded_wy,
 			int(barrel_res.get("entity_id", 0)),
 		]
 	):
-		_fail("05_dam_and_barrel.png 拍摄失败")
+		_fail("06_dam_and_barrel.png 拍摄失败")
 		return
 
 	water_host.stop_live_observer()
 	active_water_host = null
-	print("[Capture6068] 全部 5 张 1280x720 实机视觉截图已完成 -> " + out_dir)
+	print("[Capture6068] 全部 6 张 1280x720 实机对比截图已完成 -> " + out_dir)
 	quit(0)

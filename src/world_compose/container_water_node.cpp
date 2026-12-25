@@ -1,5 +1,6 @@
 #include "world_compose/container_water_node.h"
 
+#include "skyisle/island/island_body_3d.hpp"
 #include "world/world.h"
 
 #include <algorithm>
@@ -211,6 +212,44 @@ GroupWorld *ContainerWaterHost::resolve_bound_world() const {
     return Object::cast_to<GroupWorld>(ObjectDB::get_instance(bound_world_id_));
 }
 
+bool ContainerWaterHost::uses_world_streaming_water() const {
+    const GroupWorld *world = resolve_bound_world();
+    return world != nullptr && world->get_external_water_driven() && !world->get_suppress_legacy_water();
+}
+
+void ContainerWaterHost::clear_standalone_water_meshes() {
+    surface_buf_.clear();
+    waterfall_buf_.clear();
+    if (surface_mesh_node_) {
+        surface_mesh_node_->set_mesh(Ref<Mesh>());
+    }
+    if (waterfall_mesh_node_) {
+        waterfall_mesh_node_->set_mesh(Ref<Mesh>());
+    }
+    surface_vertex_count_ = 0;
+    waterfall_vertex_count_ = 0;
+}
+
+bool ContainerWaterHost::publish_water_moment_to_world(bool p_refresh_waterfalls) {
+    GroupWorld *world = resolve_bound_world();
+    if (!world || !uses_world_streaming_water() || !host_ || !host_->is_loaded()) {
+        return false;
+    }
+    skyisle::island::WaterMomentState wm;
+    double cal_day = 0.0;
+    if (!host_->export_water_moment_state(wm, cal_day)) {
+        return false;
+    }
+    const int island_id = host_->package_spec().island > 0 ? host_->package_spec().island : loaded_island_id_;
+    if (!world->publish_external_water_moment(island_id, wm, cal_day, p_refresh_waterfalls)) {
+        return false;
+    }
+    last_surface_refresh_usec_ = std::max<uint64_t>(1ULL, query_ticks_usec());
+    ++surface_rebuilds_;
+    mesh_rebuilds_ = surface_rebuilds_ + dynamic_rebuilds_;
+    return true;
+}
+
 void ContainerWaterHost::ensure_render_nodes() {
     if (surface_material_.is_null()) {
         const Ref<Shader> sh = ResourceLoader::get_singleton()->load(kSurfaceShaderPath);
@@ -301,6 +340,9 @@ void ContainerWaterHost::bind_world(Node *p_world) {
     bound_world_id_ = ObjectID(world->get_instance_id());
     ensure_render_nodes();
     sync_world_shading();
+    if (host_ && host_->is_loaded() && uses_world_streaming_water()) {
+        rebuild_meshes_now();
+    }
 }
 
 bool ContainerWaterHost::load_island_package(const String &p_package_dir, int p_island_id, int p_live_port) {
@@ -330,6 +372,7 @@ bool ContainerWaterHost::load_island_package(const String &p_package_dir, int p_
     }
 
     last_error_ = String();
+    loaded_island_id_ = p_island_id;
     surface_rebuilds_ = 0;
     dynamic_rebuilds_ = 0;
     mesh_rebuilds_ = 0;
@@ -354,15 +397,28 @@ bool ContainerWaterHost::step_simulation(double p_dt_s) {
     if (p_dt_s > 0.0) {
         const wc::MeshDirtyFlags dirty = host_->check_mesh_dirty(0.02, 0.08, 0.001);
         const uint64_t now_usec = query_ticks_usec();
-        if (dirty.surface_changed &&
-                (last_surface_refresh_usec_ == 0 ||
-                 now_usec >= last_surface_refresh_usec_ + kSurfaceRefreshIntervalUsec)) {
-            rebuild_static_surface_now();
-        }
-        if ((dirty.dynamic_changed || dirty.waterfall_changed || dirty.structures_changed) &&
-                (last_dynamic_refresh_usec_ == 0 ||
-                 now_usec >= last_dynamic_refresh_usec_ + kDynamicRefreshIntervalUsec)) {
-            rebuild_dynamic_overlays_now();
+        if (uses_world_streaming_water()) {
+            if ((dirty.surface_changed || dirty.waterfall_changed) &&
+                    (last_surface_refresh_usec_ == 0 ||
+                     now_usec >= last_surface_refresh_usec_ + kSurfaceRefreshIntervalUsec)) {
+                publish_water_moment_to_world(dirty.waterfall_changed);
+            }
+            if ((dirty.dynamic_changed || dirty.structures_changed) &&
+                    (last_dynamic_refresh_usec_ == 0 ||
+                     now_usec >= last_dynamic_refresh_usec_ + kDynamicRefreshIntervalUsec)) {
+                rebuild_dynamic_overlays_now();
+            }
+        } else {
+            if (dirty.surface_changed &&
+                    (last_surface_refresh_usec_ == 0 ||
+                     now_usec >= last_surface_refresh_usec_ + kSurfaceRefreshIntervalUsec)) {
+                rebuild_static_surface_now();
+            }
+            if ((dirty.dynamic_changed || dirty.waterfall_changed || dirty.structures_changed) &&
+                    (last_dynamic_refresh_usec_ == 0 ||
+                     now_usec >= last_dynamic_refresh_usec_ + kDynamicRefreshIntervalUsec)) {
+                rebuild_dynamic_overlays_now();
+            }
         }
     }
     return true;
@@ -598,6 +654,9 @@ Dictionary ContainerWaterHost::place_earth_dam(double p_x, double p_z, double p_
     const bool ok = host_->execute_place_earth_dam(p_x, p_z, p_crest_raise_m, eid, err);
     if (ok) {
         last_error_ = String();
+        if (uses_world_streaming_water()) {
+            publish_water_moment_to_world(true);
+        }
         rebuild_dynamic_overlays_now();
         last_surface_refresh_usec_ = 0;
     } else {
@@ -627,6 +686,7 @@ Dictionary ContainerWaterHost::place_water_barrel(double p_x, double p_z, double
     if (ok) {
         last_error_ = String();
         rebuild_dynamic_overlays_now();
+        last_dynamic_refresh_usec_ = 0;
     } else {
         last_error_ = String::utf8(err.c_str(), static_cast<int64_t>(err.size()));
     }
@@ -729,6 +789,8 @@ Dictionary ContainerWaterHost::get_stats() const {
     d["mesh_rebuilds"] = surface_rebuilds_ + dynamic_rebuilds_;
     d["last_step_ms"] = last_step_ms_;
     d["legacy_water_suppressed"] = world ? world->get_suppress_legacy_water() : false;
+    d["external_water_driven"] = uses_world_streaming_water();
+    d["external_water_publishes"] = world ? world->get_external_water_publish_count() : int64_t(0);
     return d;
 }
 
@@ -748,6 +810,12 @@ void ContainerWaterHost::rebuild_static_surface_now() {
     ensure_render_nodes();
     sync_world_shading();
 
+    if (uses_world_streaming_water()) {
+        clear_standalone_water_meshes();
+        publish_water_moment_to_world(true);
+        return;
+    }
+
     surface_buf_.clear();
     host_->build_static_water_surface_mesh(surface_buf_);
     upload_water_mesh(surface_mesh_node_, surface_buf_, surface_vertex_count_);
@@ -762,13 +830,19 @@ void ContainerWaterHost::rebuild_dynamic_overlays_now() {
     sync_world_shading();
 
     canal_buf_.clear();
-    waterfall_buf_.clear();
     structures_buf_.clear();
-    host_->build_dynamic_overlay_meshes(canal_buf_, waterfall_buf_, structures_buf_);
-
-    upload_water_mesh(canal_mesh_node_, canal_buf_, canal_vertex_count_);
-    upload_waterfall_mesh(waterfall_buf_);
-    upload_structures_mesh(structures_buf_);
+    if (uses_world_streaming_water()) {
+        clear_standalone_water_meshes();
+        host_->build_canal_and_structure_meshes(canal_buf_, structures_buf_);
+        upload_water_mesh(canal_mesh_node_, canal_buf_, canal_vertex_count_);
+        upload_structures_mesh(structures_buf_);
+    } else {
+        waterfall_buf_.clear();
+        host_->build_dynamic_overlay_meshes(canal_buf_, waterfall_buf_, structures_buf_);
+        upload_water_mesh(canal_mesh_node_, canal_buf_, canal_vertex_count_);
+        upload_waterfall_mesh(waterfall_buf_);
+        upload_structures_mesh(structures_buf_);
+    }
 
     last_dynamic_refresh_usec_ = std::max<uint64_t>(1ULL, query_ticks_usec());
     ++dynamic_rebuilds_;

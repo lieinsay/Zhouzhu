@@ -1,14 +1,16 @@
 extends Node
-## 6068-1 纯容器液态水零旧水样板控制器：
-## 1. 在 _enter_tree 抑制 GroupWorld 全部旧河湖/流域/SWE 动态水，对齐 WorldClock 开局历日；
-## 2. 在 _ready 绑定 World 并加载 6068-1 四件套至 ContainerWaterHost，开启本机只读 HTTP 观察口；
-## 3. 提供实时中文 HUD 与 Stage B 交互热键（F5 挖渠 / F6 筑坝 / F7 放桶 / Shift+F7 倒桶 / F8 存盘 / Shift+F8 读盘 / Alt+1..9 跳站）。
+## 6068-1 纯容器液态水驱动 2m 流式水面样板控制器：
+## 1. 在 _enter_tree 开启 GroupWorld.external_water_driven = true（禁用旧 SWE/旧日历自动求解，保留 512m 分块 2m 连续水面 + 光学瀑布）；
+## 2. 在 _ready 绑定 World 并加载 6068-1 四件套至 ContainerWaterHost，将首帧水情推入 World 并开启本机只读 HTTP 观察口；
+## 3. 提供实时紧凑中文 HUD（H 键一键显隐）与 Stage B 交互热键（F5 低缓河岸挖渠 / F6 筑坝 / F7 放桶 / Shift+F7 倒桶 / F8 存盘 / Shift+F8 读盘 / Alt+1..9 跳站）。
 
 const HYDRO2_REL := "../build/island-body-6068-hydro2/game/groups/6068"
 const P1_ALL_REL := "../build/p1-review-20261224/all"
 const FALLBACK_GROUP := "res://planet/terrain-sample-v3/groups/6068"
 const DEFAULT_STATIONS_JSON := "res://terrain_review/terrain_sample_points.json"
 const DEFAULT_SAVE_DIR := "user://container_water_6068_snapshot"
+const MAX_GENTLE_CANAL_CUT_M := 4.5
+const GENTLE_BANK_SEARCH_RADIUS_M := 60.0
 
 var override_package_dir := ""
 var override_live_port := -1
@@ -99,7 +101,8 @@ func _enter_tree() -> void:
 
 	var world := get_node("../World") as World
 	world.data_dir = package_dir
-	world.suppress_legacy_water = true
+	world.suppress_legacy_water = false
+	world.external_water_driven = true
 	world.async_load = true
 
 	var provider := get_node("../GroupProvider") as GroupProvider
@@ -150,16 +153,16 @@ func _ready() -> void:
 	hud_panel = PanelContainer.new()
 	hud_panel.name = "HudPanel"
 	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color(0.05, 0.08, 0.11, 0.68)
-	panel_style.border_color = Color(0.32, 0.54, 0.66, 0.36)
+	panel_style.bg_color = Color(0.04, 0.07, 0.10, 0.64)
+	panel_style.border_color = Color(0.30, 0.52, 0.64, 0.34)
 	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(8)
-	panel_style.content_margin_left = 14.0
-	panel_style.content_margin_right = 14.0
-	panel_style.content_margin_top = 10.0
-	panel_style.content_margin_bottom = 10.0
+	panel_style.set_corner_radius_all(6)
+	panel_style.content_margin_left = 12.0
+	panel_style.content_margin_right = 12.0
+	panel_style.content_margin_top = 8.0
+	panel_style.content_margin_bottom = 8.0
 	hud_panel.add_theme_stylebox_override("panel", panel_style)
-	hud_panel.position = Vector2(18.0, 148.0)
+	hud_panel.position = Vector2(14.0, 128.0)
 	hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(hud_panel)
 
@@ -168,14 +171,14 @@ func _ready() -> void:
 	var font := load("res://art/hud_font.tres") as Font
 	if font:
 		hud_label.add_theme_font_override("font", font)
-	hud_label.add_theme_font_size_override("font_size", 14)
-	hud_label.add_theme_constant_override("line_spacing", 3)
+	hud_label.add_theme_font_size_override("font_size", 13)
+	hud_label.add_theme_constant_override("line_spacing", 2)
 	hud_label.add_theme_color_override("font_color", Color(0.93, 0.97, 1.0, 1.0))
 	hud_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.78))
-	hud_label.add_theme_constant_override("outline_size", 3)
+	hud_label.add_theme_constant_override("outline_size", 2)
 	hud_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hud_panel.add_child(hud_label)
-	hud_label.text = "正在载入 6068-1 实岛地形与纯容器液态水网络…"
+	hud_label.text = "正在载入 6068-1 实岛地形与纯容器 2m 流式水系…"
 
 	var world := get_node("../World") as World
 	if not world.is_loaded():
@@ -209,7 +212,7 @@ func _ready() -> void:
 	var clock := get_node_or_null("/root/GameClock") as WorldClock
 	last_clock_day = clock.get_calendar_day() if clock else 0.0
 	host_ready = true
-	last_action_msg = "6068-1 纯容器水系已就绪（零旧水隔离开启）"
+	last_action_msg = "6068-1 纯容器水系已就绪（2m 流式水面 + 光学瀑布驱动）"
 	_update_hud()
 
 
@@ -271,6 +274,7 @@ func _update_hud() -> void:
 	var water_host := get_node_or_null("../ContainerWaterHost") as ContainerWaterHost
 	if water_host == null:
 		return
+	var world := get_node_or_null("../World") as World
 	var st := water_host.get_stats()
 	var probe := _current_probe_xz()
 	var wq := water_host.query_water_at(probe.x, probe.y)
@@ -281,22 +285,23 @@ func _update_hud() -> void:
 
 	var live_str := "未开启"
 	if bool(st.get("live_running", false)):
-		live_str = "http://127.0.0.1:%d （只读监听中）" % int(st.get("live_port", 0))
+		live_str = "127.0.0.1:%d" % int(st.get("live_port", 0))
 
 	var water_desc := "干地"
 	if bool(wq.get("has_water", false)):
-		water_desc = "水深 %.3f m · 水位 %.2f m · 流速 %.2f m/s · 水力 %.2f kW" % [
+		water_desc = "深 %.2f m · 水位 %.2f m · 流速 %.2f m/s · 水力 %.2f kW" % [
 			float(wq.get("water_depth_m", 0.0)),
 			float(wq.get("water_surface_y_m", 0.0)),
 			float(wq.get("flow_speed_mps", 0.0)),
 			float(wq.get("available_stream_power_kw", 0.0)),
 		]
 
+	var river_chunks := world.get_river_chunk_count() if world != null else 0
 	var lines := PackedStringArray()
-	lines.append("【6068-1 纯容器液态水样板】 站点：%s (X %.1f, Z %.1f)  |  观察口：%s" % [
+	lines.append("【6068-1 容器液态水 × 2m 流式表现】 %s (%.0f, %.0f) | 观察口 %s" % [
 		st_name, probe.x, probe.y, live_str
 	])
-	lines.append("模拟 %.1f s  |  总蓄水 %.1f m³（容器 %.1f + 瀑布在途 %.1f）  |  外排 %.1f m³  |  守恒残差 %.6f m³" % [
+	lines.append("模拟 %.1f s | 总蓄水 %.1f m³（容器 %.1f + 瀑布 %.1f） | 外排 %.1f m³ | 残差 %.6f m³" % [
 		float(st.get("sim_time_s", 0.0)),
 		float(st.get("total_volume_m3", 0.0)),
 		float(st.get("containers_volume_m3", 0.0)),
@@ -304,7 +309,7 @@ func _update_hud() -> void:
 		float(st.get("total_export_m3", 0.0)),
 		float(st.get("mass_residual_m3", 0.0)),
 	])
-	lines.append("容器 %d（活跃 %d / 休眠 %d）  |  实体 %d（河段 %d · 湖 %d · 渠 %d · 坝 %d · 桶 %d）  |  网格顶点 水面 %d / 瀑布 %d / 水工 %d" % [
+	lines.append("容器 %d（活 %d / 眠 %d） | 实体 %d（河 %d·湖 %d·渠 %d·坝 %d·桶 %d） | 2m 水块 %d（发布 %d） | 叠加顶点 渠 %d / 水工 %d" % [
 		int(st.get("container_count", 0)),
 		int(st.get("active_containers", 0)),
 		int(st.get("dormant_containers", 0)),
@@ -314,12 +319,13 @@ func _update_hud() -> void:
 		int(st.get("canal_count", 0)),
 		int(st.get("dam_count", 0)),
 		int(st.get("barrel_count", 0)),
-		int(st.get("surface_vertex_count", 0)),
-		int(st.get("waterfall_vertex_count", 0)),
+		river_chunks,
+		int(st.get("external_water_publishes", 0)),
+		int(st.get("canal_vertex_count", 0)),
 		int(st.get("structure_vertex_count", 0)),
 	])
-	lines.append("测点水情：%s  |  操作：%s" % [water_desc, last_action_msg])
-	lines.append("热键：F5 挖渠  F6 筑土坝  F7 放接水桶  Shift+F7 倒水桶  F8 存盘  Shift+F8 读盘  M 地图")
+	lines.append("测点：%s | 操作：%s" % [water_desc, last_action_msg])
+	lines.append("热键：H 显隐面板  F5 挖渠  F6 筑土坝  F7 放桶  Shift+F7 倒桶  F8 存盘  Shift+F8 读盘  M 地图")
 	lines.append("跳站：" + _station_shortcuts_text())
 	hud_label.text = "\n".join(lines)
 
@@ -402,6 +408,167 @@ func _select_canal_anchor(water_host: ContainerWaterHost) -> Dictionary:
 	}
 
 
+func find_gentle_canal_near(
+	water_host: ContainerWaterHost,
+	anchor: Vector2,
+	pref_dir_hint: Vector2 = Vector2.ZERO,
+	search_radius_m: float = GENTLE_BANK_SEARCH_RADIUS_M
+) -> Dictionary:
+	var near0 := water_host.find_nearest_channel(anchor.x, anchor.y, search_radius_m + 32.0)
+	if not bool(near0.get("found", false)):
+		return {}
+
+	var chan0 := Vector2(float(near0.get("channel_x_m", anchor.x)), float(near0.get("channel_z_m", anchor.y)))
+	var wq0 := water_host.query_water_at(chan0.x, chan0.y)
+	var flow0 := Vector2(float(wq0.get("flow_dir_x", 1.0)), float(wq0.get("flow_dir_z", 0.0)))
+	if flow0.length() < 0.1:
+		flow0 = Vector2(1.0, 0.0)
+	flow0 = flow0.normalized()
+
+	var pref_dir := pref_dir_hint
+	if pref_dir.length() < 0.1:
+		pref_dir = anchor - chan0
+	if pref_dir.length() < 0.1:
+		pref_dir = Vector2(-flow0.y, flow0.x)
+	pref_dir = pref_dir.normalized()
+	var base_angle := atan2(pref_dir.y, pref_dir.x)
+
+	var probes: Array[Vector2] = [anchor, chan0]
+	for s_off in [-14.0, 14.0, -28.0, 28.0, -42.0, 42.0, -56.0, 56.0]:
+		probes.append(chan0 + flow0 * float(s_off))
+	for ai in range(8):
+		var a_rad := float(ai) * (PI * 0.25)
+		probes.append(anchor + Vector2(cos(a_rad), sin(a_rad)) * minf(36.0, search_radius_m * 0.65))
+
+	var visited_sites := {}
+	var best_choice := {}
+	var canal_width := 2.4
+
+	for p_probe in probes:
+		var hit := water_host.find_nearest_channel(p_probe.x, p_probe.y, search_radius_m + 24.0)
+		if not bool(hit.get("found", false)):
+			continue
+		var c_pos := Vector2(float(hit.get("channel_x_m", p_probe.x)), float(hit.get("channel_z_m", p_probe.y)))
+		var c_width := maxf(1.6, float(hit.get("width_m", 6.0)))
+		var is_lake := bool(hit.get("is_lake", false))
+		if c_pos.distance_to(anchor) > search_radius_m + minf(24.0, c_width * 0.5) + 8.0:
+			continue
+
+		var site_key := "%d_%d" % [roundi(c_pos.x / 6.0), roundi(c_pos.y / 6.0)]
+		if visited_sites.has(site_key):
+			continue
+		visited_sites[site_key] = true
+
+		var candidate_dirs: Array[Vector2] = []
+		if is_lake:
+			var out_base := p_probe - c_pos
+			if out_base.length() < 0.2:
+				out_base = anchor - c_pos
+			if out_base.length() < 0.2:
+				out_base = pref_dir
+			out_base = out_base.normalized()
+			for k in range(8):
+				candidate_dirs.append(out_base.rotated(float(k) * (PI * 0.25)))
+		else:
+			var wq_c := water_host.query_water_at(c_pos.x, c_pos.y)
+			var ft := Vector2(float(wq_c.get("flow_dir_x", flow0.x)), float(wq_c.get("flow_dir_z", flow0.y)))
+			if ft.length() < 0.1:
+				ft = flow0
+			ft = ft.normalized()
+			var n_left := Vector2(-ft.y, ft.x)
+			var n_right := -n_left
+			for base_n in [n_left, n_right]:
+				var bn: Vector2 = base_n
+				candidate_dirs.append(bn)
+				candidate_dirs.append(bn.rotated(0.48))
+				candidate_dirs.append(bn.rotated(-0.48))
+
+		for dir in candidate_dirs:
+			var max_march := clampf(c_width * 0.90 + 14.0, 8.0, 44.0)
+			var found_shore := false
+			var saw_water := bool(water_host.query_water_at(c_pos.x, c_pos.y).get("has_water", false))
+			var start_offset := 1.5
+			var d_probe := 1.0
+			while d_probe <= max_march:
+				var has_w := bool(water_host.query_water_at(
+					c_pos.x + dir.x * d_probe,
+					c_pos.y + dir.y * d_probe
+				).get("has_water", false))
+				if has_w:
+					saw_water = true
+				elif saw_water:
+					start_offset = maxf(1.2, d_probe - 0.5)
+					found_shore = true
+					break
+				d_probe += 1.0
+
+			if not found_shore:
+				continue
+
+			var mouth := c_pos + dir * start_offset
+			var anchor_dist := mouth.distance_to(anchor)
+			if anchor_dist > search_radius_m:
+				continue
+
+			for canal_len in [20.0, 15.0]:
+				var clen := float(canal_len)
+				var tail := mouth + dir * clen
+				var mid := mouth + dir * (clen * 0.5)
+				if bool(water_host.query_water_at(mid.x, mid.y).get("has_water", false)):
+					continue
+				if bool(water_host.query_water_at(tail.x, tail.y).get("has_water", false)):
+					continue
+
+				var probe := water_host.preview_dig_canal(mouth.x, mouth.y, tail.x, tail.y, canal_width, 1.2)
+				if not bool(probe.get("valid", false)):
+					continue
+				if float(probe.get("source_distance_m", 1e9)) > 26.0:
+					continue
+
+				var min_g := float(probe.get("min_ground_y_m", 0.0))
+				var max_g := float(probe.get("max_ground_y_m", 0.0))
+				var src_head := float(probe.get("source_head_m", 0.0))
+				if (max_g - src_head) > MAX_GENTLE_CANAL_CUT_M - 0.35:
+					continue
+
+				# 目标渠底低于水源水位约 0.65m（浅而自然且立即进水）；接近 4.5m 上界时收浅至 0.42m
+				var cand_depth := clampf((min_g - src_head) + 0.65, 0.75, 3.8)
+				if (max_g - (min_g - cand_depth)) > MAX_GENTLE_CANAL_CUT_M:
+					cand_depth = clampf((min_g - src_head) + 0.42, 0.60, 3.8)
+
+				var preview := water_host.preview_dig_canal(mouth.x, mouth.y, tail.x, tail.y, canal_width, cand_depth)
+				if not bool(preview.get("valid", false)):
+					continue
+				if not bool(preview.get("will_receive_water_immediately", false)):
+					continue
+
+				var bed_y := float(preview.get("bed_y_m", min_g - cand_depth))
+				var max_cut_m := float(preview.get("max_ground_y_m", max_g)) - bed_y
+				if max_cut_m > MAX_GENTLE_CANAL_CUT_M:
+					continue
+
+				var excav_vol := float(preview.get("excavated_volume_m3", 0.0))
+				var ang := atan2(dir.y, dir.x)
+				var ang_diff := absf(wrapf(ang - base_angle, -PI, PI))
+				var len_penalty := 0.0 if clen >= 19.0 else 3.5
+				var score := max_cut_m * 18.0 + anchor_dist * 0.45 + excav_vol * 0.14 + ang_diff * 4.0 + len_penalty
+
+				if best_choice.is_empty() or score < float(best_choice["score"]):
+					best_choice = {
+						"score": score,
+						"x0": mouth.x,
+						"z0": mouth.y,
+						"x1": tail.x,
+						"z1": tail.y,
+						"width_m": canal_width,
+						"depth_m": cand_depth,
+						"max_cut_m": max_cut_m,
+						"preview": preview,
+					}
+
+	return best_choice
+
+
 func action_dig_canal() -> Dictionary:
 	var water_host := get_node("../ContainerWaterHost") as ContainerWaterHost
 	var ctx := _select_canal_anchor(water_host)
@@ -410,12 +577,9 @@ func action_dig_canal() -> Dictionary:
 	var use_player_yaw := bool(ctx.get("use_player_yaw", false))
 
 	var chan_pos := anchor
-	var chan_width := 6.0
 	if bool(near.get("found", false)):
 		chan_pos = Vector2(float(near.get("channel_x_m", anchor.x)), float(near.get("channel_z_m", anchor.y)))
-		chan_width = maxf(1.6, float(near.get("width_m", 6.0)))
 
-	# 计算优先参考外伸角：优先贴近玩家朝向/站立岸侧，回退至河道法向
 	var pref_dir := anchor - chan_pos
 	if use_player_yaw:
 		var player := get_parent().get_node_or_null("Player") as Player
@@ -429,110 +593,12 @@ func action_dig_canal() -> Dictionary:
 					pref_dir = (bank_dir * 0.65 + cam_fwd2 * 0.35) if bank_dir.dot(cam_fwd2) >= -0.25 else bank_dir
 				else:
 					pref_dir = cam_fwd2
-	if pref_dir.length() < 0.25:
-		var wq := water_host.query_water_at(chan_pos.x, chan_pos.y)
-		pref_dir = Vector2(-float(wq.get("flow_dir_z", 0.0)), float(wq.get("flow_dir_x", 1.0)))
-		if pref_dir.length() < 0.1:
-			pref_dir = Vector2(1.0, 0.0)
-	pref_dir = pref_dir.normalized()
-	var base_angle := atan2(pref_dir.y, pref_dir.x)
 
-	var canal_len := 24.0
-	var canal_width := 2.5
-	var best_choice := {}
-	var fallback_reject := "未找到满足引水高程的有效路线"
-
-	# 评估 8 个候选外伸方向（间隔 45°），选出 valid && will_receive_water_immediately 且地形最平缓/挖方最小的路线
-	for k in range(8):
-		var ang := base_angle + float(k) * (PI * 0.25)
-		var dir := Vector2(cos(ang), sin(ang))
-
-		# 从河心向外探测湿岸线交界点，确保渠口衔接水边且渠身伸入干岸陆地
-		var max_march := clampf(chan_width * 0.85 + 6.0, 5.0, 32.0)
-		var start_offset := clampf(chan_width * 0.45, 1.5, 10.0)
-		var found_shore := false
-		var d_probe := 1.5
-		while d_probe <= max_march:
-			var wq_p := water_host.query_water_at(chan_pos.x + dir.x * d_probe, chan_pos.y + dir.y * d_probe)
-			if not bool(wq_p.get("has_water", false)):
-				start_offset = maxf(1.5, d_probe - 0.5)
-				found_shore = true
-				break
-			d_probe += 1.0
-
-		var x0 := chan_pos.x + dir.x * start_offset
-		var z0 := chan_pos.y + dir.y * start_offset
-		var x1 := x0 + dir.x * canal_len
-		var z1 := z0 + dir.y * canal_len
-
-		var wq_mid := water_host.query_water_at(x0 + dir.x * (canal_len * 0.5), z0 + dir.y * (canal_len * 0.5))
-		var wq_end := water_host.query_water_at(x1, z1)
-		var dry_route := found_shore and (not bool(wq_mid.get("has_water", false))) and (not bool(wq_end.get("has_water", false)))
-
-		var probe := water_host.preview_dig_canal(x0, z0, x1, z1, canal_width, 2.0)
-		if not bool(probe.get("valid", false)):
-			fallback_reject = str(probe.get("reject_reason", fallback_reject))
-			continue
-
-		var min_g := float(probe.get("min_ground_y_m", 0.0))
-		var max_g := float(probe.get("max_ground_y_m", 0.0))
-		var src_head := float(probe.get("source_head_m", 0.0))
-
-		# 优先保证渠底 <= 水源水位 - 0.85m；若沿线地面高出水面 <= 5.5m 则自适应加深确保全渠贯通
-		var need_bed_depth := (min_g - src_head) + 0.90
-		var cand_depth := clampf(maxf(2.0, need_bed_depth), 2.0, 7.0)
-		if (max_g - src_head) <= 5.5:
-			var auto_depth := clampf((max_g - src_head) + 1.1, 2.0, 7.0)
-			cand_depth = clampf(maxf(cand_depth, auto_depth), 2.0, 7.0)
-
-		var preview := water_host.preview_dig_canal(x0, z0, x1, z1, canal_width, cand_depth)
-		if not bool(preview.get("valid", false)):
-			fallback_reject = str(preview.get("reject_reason", fallback_reject))
-			continue
-
-		if not bool(preview.get("will_receive_water_immediately", false)):
-			var retry_depth := clampf(maxf((min_g - src_head) + 1.45, cand_depth + 0.8), 2.0, 7.0)
-			if retry_depth > cand_depth + 0.05:
-				var p_retry := water_host.preview_dig_canal(x0, z0, x1, z1, canal_width, retry_depth)
-				if bool(p_retry.get("valid", false)) and bool(p_retry.get("will_receive_water_immediately", false)):
-					cand_depth = retry_depth
-					preview = p_retry
-
-		var immediate := bool(preview.get("will_receive_water_immediately", false))
-		var bed_y := float(preview.get("bed_y_m", min_g - cand_depth))
-		var within_earth_limit := (max_g - bed_y) <= 8.0
-		var excav_vol := float(preview.get("excavated_volume_m3", 0.0))
-		var ang_diff := absf(wrapf(ang - base_angle, -PI, PI))
-
-		# 分级择优：1) 立即来水 + 干岸外伸 + 压槽不触顶；2) 立即来水 + 干岸外伸；3) 立即来水；4) 仅合法保底
-		var tier := 4
-		if immediate and dry_route and within_earth_limit:
-			tier = 1
-		elif immediate and dry_route:
-			tier = 2
-		elif immediate:
-			tier = 3
-
-		var score := excav_vol + 22.0 * maxf(0.0, max_g - src_head) + 7.5 * ang_diff
-		if best_choice.is_empty() or tier < int(best_choice["tier"]) or (
-			tier == int(best_choice["tier"]) and score < float(best_choice["score"])
-		):
-			best_choice = {
-				"tier": tier,
-				"score": score,
-				"x0": x0,
-				"z0": z0,
-				"x1": x1,
-				"z1": z1,
-				"width_m": canal_width,
-				"depth_m": cand_depth,
-				"preview": preview,
-			}
-
+	var best_choice := find_gentle_canal_near(water_host, anchor, pref_dir, GENTLE_BANK_SEARCH_RADIUS_M)
 	if best_choice.is_empty():
-		last_action_msg = "挖渠预览拒绝: " + fallback_reject
+		last_action_msg = "F5 当前河岸过陡过高（>4.5m），请移至低缓河岸再按 F5"
 		_update_hud()
-		return {"ok": false, "error": last_action_msg}
+		return {"ok": false, "steep_bank": true, "error": last_action_msg}
 
 	var bx0 := float(best_choice["x0"])
 	var bz0 := float(best_choice["z0"])
@@ -540,16 +606,15 @@ func action_dig_canal() -> Dictionary:
 	var bz1 := float(best_choice["z1"])
 	var bw := float(best_choice["width_m"])
 	var bd := float(best_choice["depth_m"])
+	var max_cut := float(best_choice["max_cut_m"])
 	var bprev: Dictionary = best_choice["preview"]
-	var immediate_inflow := bool(bprev.get("will_receive_water_immediately", false))
-	var actual_len := float(bprev.get("length_m", canal_len))
+	var actual_len := float(bprev.get("length_m", 20.0))
 
 	var res := water_host.dig_canal(bx0, bz0, bx1, bz1, bw, bd)
 	if bool(res.get("ok", false)):
 		var eid := int(res.get("entity_id", 0))
-		var inflow_str := "立即来水" if immediate_inflow else "待涨水进流"
-		last_action_msg = "F5 已开挖引水渠 #%d（长 %.1f m · 深 %.2f m · %s）" % [
-			eid, actual_len, bd, inflow_str
+		last_action_msg = "F5 已开挖低缓引水渠 #%d（长 %.1f m · 挖深 %.2f m · 最大切高 %.2f m · 立即来水）" % [
+			eid, actual_len, bd, max_cut
 		]
 		res["x0_m"] = bx0
 		res["z0_m"] = bz0
@@ -557,10 +622,11 @@ func action_dig_canal() -> Dictionary:
 		res["z1_m"] = bz1
 		res["width_m"] = bw
 		res["depth_m"] = bd
+		res["max_cut_m"] = max_cut
 		res["length_m"] = actual_len
 		res["bed_y_m"] = float(bprev.get("bed_y_m", 0.0))
 		res["source_head_m"] = float(bprev.get("source_head_m", 0.0))
-		res["will_receive_water_immediately"] = immediate_inflow
+		res["will_receive_water_immediately"] = true
 		last_canal_info = res.duplicate(true)
 	else:
 		last_action_msg = "F5 挖渠失败: " + str(res.get("error", ""))
@@ -644,6 +710,11 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	match key.keycode:
+		KEY_H:
+			if not key.ctrl_pressed and not key.meta_pressed and get_viewport().gui_get_focus_owner() == null:
+				if hud_panel != null:
+					hud_panel.visible = not hud_panel.visible
+				get_viewport().set_input_as_handled()
 		KEY_F5:
 			action_dig_canal()
 			get_viewport().set_input_as_handled()

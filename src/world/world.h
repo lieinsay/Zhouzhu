@@ -133,6 +133,7 @@ struct RiverArrays : JobResult {
 //   在相机处取线性近似），地面块照样建碰撞体但撤出物理（physics_on = false）。剔除、自己按视锥剔都按全局变换算。
 // World（下面）是它的兼容名：场景里摆的、只有一个群的那种。
 struct GroupWatershedRuntime;
+namespace skyisle::island { struct WaterMomentState; }
 namespace swe { class DynamicWaterRuntime; struct DynamicWaterSnapshot; struct WaterRenderPayload; struct WaterWorks; struct DynamicWaterState; }
 class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     GDCLASS(GroupWorld, godot::Node3D)
@@ -147,6 +148,8 @@ class GroupWorld : public godot::Node3D, public GroundHost, public MapHost {
     bool async_load = false; // 在后台载入（GroupStream 建的邻群）
     bool legacy_sites_enabled = false; // 默认 false：进岛为 100% 纯净自然岛，不加载旧码头/船坞/旧聚落与烘死农田
     bool suppress_legacy_water = false; // 默认 false：开启后彻底抑制旧河湖/流域/SWE 动态水与旧瀑布创建，仅保留实岛地形与碰撞
+    bool external_water_driven = false; // 默认 false：纯表现模式，禁用旧 SWE/旧日历自动求解，由外部水系推入水情驱动 2m 流式水面与光学瀑布
+    int64_t external_water_publish_count = 0;
     bool loading = false; // 后台正在读
     bool physics_on = true; // 锚群才有碰撞
     int node_id = -1; // world.json 的 source.node（生成器的节点号）
@@ -709,6 +712,14 @@ public:
     bool get_legacy_sites_enabled() const { return legacy_sites_enabled; }
     void set_suppress_legacy_water(bool p_value);
     bool get_suppress_legacy_water() const { return suppress_legacy_water; }
+    void set_external_water_driven(bool p_value);
+    bool get_external_water_driven() const { return external_water_driven; }
+    int64_t get_external_water_publish_count() const { return external_water_publish_count; }
+    bool publish_external_water_moment(
+            int p_island,
+            const skyisle::island::WaterMomentState &p_water,
+            double p_calendar_day,
+            bool p_refresh_waterfalls = true);
     void set_surface_overlay(std::shared_ptr<const TerrainSurfaceOverlay> p_overlay, double p_min_x, double p_min_z, double p_max_x, double p_max_z);
     void set_river_radius(double p_value) { river_radius = p_value; }
     double get_river_radius() const { return river_radius; }

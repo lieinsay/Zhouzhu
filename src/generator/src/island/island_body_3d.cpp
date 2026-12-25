@@ -1420,20 +1420,12 @@ WaterMomentState IslandBody3D::solve_calendar_day(const LocalWaterForcing& weath
     // 3. 求解全岛每条连续河段沿程流量与「正常流 + 浅滩槛托水 + 下游回水曲线」连续水位
     const size_t nr = reaches.size();
     state.reach_flow_m3s.resize(nr);
-    state.reach_stage_m.resize(nr);
-    state.reach_max_depth_m.resize(nr);
-    state.reach_wet_width_m.resize(nr);
-    state.reach_velocity_ms.resize(nr);
     std::vector<double> crest_s(nr, 0.0);
 
     for (size_t r = 0; r < nr; ++r) {
         const auto& rc = reaches[r];
         const size_t ns = rc.stations.size();
         state.reach_flow_m3s[r].resize(ns);
-        state.reach_stage_m[r].resize(ns);
-        state.reach_max_depth_m[r].resize(ns);
-        state.reach_wet_width_m[r].resize(ns);
-        state.reach_velocity_ms[r].resize(ns);
 
         const double lake_q_add = (rc.from_lake >= 0) ? state.lake_outflow_m3s[rc.from_lake] : 0.0;
         const auto* source = rc.from_lake >= 0 ? &lakes[rc.from_lake] : nullptr;
@@ -1471,6 +1463,141 @@ WaterMomentState IslandBody3D::solve_calendar_day(const LocalWaterForcing& weath
             const double flow = fraction * *std::min_element(q.begin()+r.sink_station, q.begin()+r.spring_station);
             state.cavity_flow_m3s[r.into_cavity] = flow;
             for (int j=r.sink_station; j<r.spring_station; ++j) q[j] -= flow;
+        }
+    }
+
+    finalize_water_moment_profiles(state, overrides);
+    return state;
+}
+
+WaterMomentState IslandBody3D::synthesize_water_moment_from_flows(
+        int day, double seconds,
+        const std::vector<double>& lake_stage_m,
+        const std::vector<double>& lake_volume_m3,
+        const std::vector<double>& lake_area_m2,
+        const std::vector<double>& lake_outflow_m3s,
+        const std::vector<std::vector<double>>& reach_flow_m3s,
+        double topsoil_saturation,
+        const std::vector<HydraulicNodeOverride>* overrides) const {
+    WaterMomentState state;
+    state.day = day;
+    state.seconds = std::isfinite(seconds) ? std::max(0.0, seconds) : 0.0;
+    state.topsoil_saturation = std::isfinite(topsoil_saturation)
+            ? std::clamp(topsoil_saturation, 0.0, 1.0)
+            : 0.0;
+
+    const size_t nl = lakes.size();
+    state.lake_stage_m.resize(nl);
+    state.lake_volume_m3.resize(nl, 0.0);
+    state.lake_area_m2.resize(nl, 0.0);
+    state.lake_outflow_m3s.resize(nl, 0.0);
+    for (size_t l = 0; l < nl; ++l) {
+        state.lake_stage_m[l] = (l < lake_stage_m.size() && std::isfinite(lake_stage_m[l]))
+                ? lake_stage_m[l]
+                : lakes[l].floor_m;
+        if (l < lake_volume_m3.size() && std::isfinite(lake_volume_m3[l]) && lake_volume_m3[l] > 0.0) {
+            state.lake_volume_m3[l] = lake_volume_m3[l];
+        }
+        if (l < lake_area_m2.size() && std::isfinite(lake_area_m2[l]) && lake_area_m2[l] > 0.0) {
+            state.lake_area_m2[l] = lake_area_m2[l];
+        }
+        if (l < lake_outflow_m3s.size() && std::isfinite(lake_outflow_m3s[l]) && lake_outflow_m3s[l] > 0.0) {
+            state.lake_outflow_m3s[l] = lake_outflow_m3s[l];
+        }
+    }
+
+    const size_t nr = reaches.size();
+    state.reach_flow_m3s.resize(nr);
+    double sum_q_now = 0.0;
+    double sum_q_mean = 0.0;
+    for (size_t r = 0; r < nr; ++r) {
+        const auto& rc = reaches[r];
+        const size_t ns = rc.stations.size();
+        state.reach_flow_m3s[r].assign(ns, 0.0);
+        if (r < reach_flow_m3s.size()) {
+            const auto& src_q = reach_flow_m3s[r];
+            const size_t copy_n = std::min(ns, src_q.size());
+            for (size_t i = 0; i < copy_n; ++i) {
+                if (std::isfinite(src_q[i]) && src_q[i] > 0.0) {
+                    state.reach_flow_m3s[r][i] = src_q[i];
+                }
+            }
+            if (copy_n > 0 && copy_n < ns) {
+                const double tail_q = state.reach_flow_m3s[r][copy_n - 1];
+                for (size_t i = copy_n; i < ns; ++i) {
+                    state.reach_flow_m3s[r][i] = tail_q;
+                }
+            }
+        }
+        if (!rc.is_ephemeral) {
+            for (size_t i = 0; i < ns; ++i) {
+                sum_q_now += state.reach_flow_m3s[r][i];
+                sum_q_mean += std::max(0.0, rc.stations[i].q_mean_m3s);
+            }
+        }
+    }
+
+    const double est_factor = (sum_q_mean > 1e-4)
+            ? std::clamp(sum_q_now / sum_q_mean, 0.04, 8.0)
+            : 1.0;
+    state.runoff_factor = est_factor;
+    state.baseflow_factor = std::clamp(0.24 + 0.76 * est_factor, 0.24, 4.0);
+
+    state.cavity_flow_m3s.assign(cavities.size(), 0.0);
+    if (subsurface_network) {
+        for (size_t r = 0; r < nr; ++r) {
+            const auto& rc = reaches[r];
+            if (rc.into_cavity < 0 || size_t(rc.into_cavity) >= cavities.size()) continue;
+            if (rc.sink_station < 0 || size_t(rc.sink_station) >= rc.stations.size()) continue;
+            const size_t ref_idx = (rc.sink_station > 0) ? size_t(rc.sink_station - 1) : size_t(rc.sink_station);
+            const double ref_mean = rc.stations[ref_idx].q_mean_m3s;
+            if (ref_mean > 1e-6) {
+                const double frac = cavities[rc.into_cavity].flow_mean_m3s / ref_mean;
+                state.cavity_flow_m3s[rc.into_cavity] = std::max(0.0, frac * state.reach_flow_m3s[r][ref_idx]);
+            }
+        }
+    } else {
+        for (size_t c = 0; c < cavities.size(); ++c) {
+            if (cavities[c].kind == 0) {
+                state.cavity_flow_m3s[c] = cavities[c].flow_mean_m3s *
+                        (0.65 * state.baseflow_factor + 0.35 * state.runoff_factor);
+            }
+        }
+    }
+
+    finalize_water_moment_profiles(state, overrides);
+    return state;
+}
+
+void IslandBody3D::finalize_water_moment_profiles(
+        WaterMomentState& state,
+        const std::vector<HydraulicNodeOverride>* overrides) const {
+    const size_t nr = reaches.size();
+    state.reach_flow_m3s.resize(nr);
+    state.reach_stage_m.resize(nr);
+    state.reach_max_depth_m.resize(nr);
+    state.reach_wet_width_m.resize(nr);
+    state.reach_velocity_ms.resize(nr);
+    state.reach_overbank_extra_m.clear();
+    state.dam_controls.clear();
+    state.reach_dam_influence.clear();
+    state.max_overbank_extra_m = 0.0;
+    state.total_outflow_m3s = 0.0;
+    state.total_surface_water_m3 = 0.0;
+
+    std::vector<double> crest_s(nr, 0.0);
+    for (size_t r = 0; r < nr; ++r) {
+        const auto& rc = reaches[r];
+        const size_t ns = rc.stations.size();
+        if (state.reach_flow_m3s[r].size() != ns) {
+            state.reach_flow_m3s[r].resize(ns, 0.0);
+        }
+        state.reach_stage_m[r].assign(ns, 0.0);
+        state.reach_max_depth_m[r].assign(ns, 0.0);
+        state.reach_wet_width_m[r].assign(ns, 0.0);
+        state.reach_velocity_ms[r].assign(ns, 0.0);
+        if (rc.from_lake >= 0 && size_t(rc.from_lake) < lakes.size() && !rc.stations.empty()) {
+            crest_s[r] = rc.stations[lake_crest_station(rc, lakes[rc.from_lake])].s_m;
         }
     }
 
@@ -1517,25 +1644,65 @@ WaterMomentState IslandBody3D::solve_calendar_day(const LocalWaterForcing& weath
         }
     }
 
-    // 自下游干流向上游支流反推回水顶托连续水位（保证汇口与湖口处水位 100% 连续无跌落断崖！）
+    // 确保按自下游干流向上游支流的拓扑序遍历（天然生成的 reaches 本身已满足 down_reach < r，保持原序逐比特零偏差）
+    std::vector<size_t> reach_order(nr);
+    std::iota(reach_order.begin(), reach_order.end(), size_t(0));
+    bool already_downstream_first = true;
     for (size_t r = 0; r < nr; ++r) {
+        const int dr = reaches[r].down_reach;
+        if (dr >= 0 && size_t(dr) < nr && size_t(dr) >= r) {
+            already_downstream_first = false;
+            break;
+        }
+    }
+    if (!already_downstream_first) {
+        std::vector<uint8_t> visit_state(nr, 0);
+        std::vector<size_t> sorted;
+        sorted.reserve(nr);
+        std::function<void(size_t)> visit_downstream = [&](size_t u) {
+            visit_state[u] = 1;
+            const int dr = reaches[u].down_reach;
+            if (dr >= 0 && size_t(dr) < nr && visit_state[size_t(dr)] == 0) {
+                visit_downstream(size_t(dr));
+            }
+            visit_state[u] = 2;
+            sorted.push_back(u);
+        };
+        for (size_t r = 0; r < nr; ++r) {
+            if (visit_state[r] == 0) visit_downstream(r);
+        }
+        reach_order = std::move(sorted);
+    }
+
+    // 自下游干流向上游支流反推回水顶托连续水位（保证汇口与湖口处水位 100% 连续无跌落断崖！）
+    for (size_t r : reach_order) {
         const auto& rc = reaches[r];
         const size_t ns = rc.stations.size();
-        const ContinuousLake* source = rc.from_lake >= 0 ? &lakes[rc.from_lake] : nullptr;
-        const double source_stage = source ? state.lake_stage_m[rc.from_lake] : -1e9;
-        const double source_flow = source ? state.lake_outflow_m3s[rc.from_lake] : 0.0;
+        const ContinuousLake* source = (rc.from_lake >= 0 && size_t(rc.from_lake) < lakes.size())
+                ? &lakes[rc.from_lake]
+                : nullptr;
+        const double source_stage = (source && size_t(rc.from_lake) < state.lake_stage_m.size())
+                ? state.lake_stage_m[rc.from_lake]
+                : -1e9;
+        const double source_flow = (source && size_t(rc.from_lake) < state.lake_outflow_m3s.size())
+                ? state.lake_outflow_m3s[rc.from_lake]
+                : 0.0;
         const double outlet_s = crest_s[r];
+        const bool has_into_lake = (rc.into_lake >= 0 &&
+                size_t(rc.into_lake) < lakes.size() &&
+                size_t(rc.into_lake) < state.lake_stage_m.size());
         double down_stage = -1e9;
         int dam = -1;
-        if (rc.into_lake >= 0) {
+        if (has_into_lake) {
             down_stage = state.lake_stage_m[rc.into_lake];
-        } else if (rc.down_reach >= 0 && rc.down_station >= 0 && !state.reach_stage_m[rc.down_reach].empty()) {
+        } else if (rc.down_reach >= 0 && size_t(rc.down_reach) < nr &&
+                rc.down_station >= 0 && size_t(rc.down_station) < state.reach_stage_m[rc.down_reach].size()) {
             down_stage = state.reach_stage_m[rc.down_reach][rc.down_station];
             if (!state.reach_dam_influence.empty()) dam = state.reach_dam_influence[rc.down_reach][rc.down_station];
         }
 
         const double receiving_stage = down_stage;
-        bool bay = rc.into_lake >= 0;
+        bool bay = has_into_lake;
         for (int i = int(ns) - 1; i >= 0; --i) {
             const auto& st = rc.stations[i];
             const double q = state.reach_flow_m3s[r][i];
@@ -1556,7 +1723,7 @@ WaterMomentState IslandBody3D::solve_calendar_day(const LocalWaterForcing& weath
                                              ? (st.z_thalweg - 0.45)
                                              : ((st.z_sill > st.z_thalweg + 0.15) ? (st.z_sill - 0.02) : (st.z_thalweg - 0.05));
                 stage_local = dry_stage;
-            } else if ((rc.into_lake >= 0 || joined || free_outlet) && dam < 0 && !terminal) {
+            } else if ((has_into_lake || joined || free_outlet) && dam < 0 && !terminal) {
                 // 河口和支流汇口从已知尾水位逐段解复合断面摩阻。
                 const double ds = rc.stations[i + 1].s_m - st.s_m;
                 backwater = true;
@@ -1601,7 +1768,7 @@ WaterMomentState IslandBody3D::solve_calendar_day(const LocalWaterForcing& weath
                     }
                 }
             }
-            if (rc.into_lake >= 0) {
+            if (has_into_lake) {
                 if (source && dam < 0) stage = std::min(source_stage, stage);
                 stage = bay ? receiving_stage : std::max(down_stage, stage);
             }
@@ -1627,7 +1794,7 @@ WaterMomentState IslandBody3D::solve_calendar_day(const LocalWaterForcing& weath
             const double decay = std::clamp(-std::expm1(-step_s / backwater_len), 0.04, 0.45);
             // 自由排向岛缘的常流河也受下一站实水面顶托。衰减的是人工壅水
             // 的附加影响，不能让同一深潭的上游水位反低于下游。
-            down_stage = rc.into_lake >= 0 || joined || free_outlet || (!rc.is_ephemeral && dam < 0)
+            down_stage = has_into_lake || joined || free_outlet || (!rc.is_ephemeral && dam < 0)
                 ? stage : stage - std::max(0.0, stage - stage_local) * decay;
 
             const double d_max = std::max(0.0, state.reach_stage_m[r][i] - st.z_thalweg);
@@ -1680,7 +1847,6 @@ WaterMomentState IslandBody3D::solve_calendar_day(const LocalWaterForcing& weath
         }
     }
     for (double lv : state.lake_volume_m3) state.total_surface_water_m3 += lv;
-    return state;
 }
 
 std::vector<DeepReachMetric> IslandBody3D::measure_deep_reaches(const WaterMomentState& water, double depth_threshold_m) const {

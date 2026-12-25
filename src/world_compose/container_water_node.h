@@ -71,6 +71,9 @@ protected:
 
 private:
     GroupWorld *resolve_bound_world() const;
+    bool uses_world_streaming_water() const;
+    bool publish_water_moment_to_world(bool p_refresh_waterfalls);
+    void clear_standalone_water_meshes();
     void ensure_render_nodes();
     void sync_world_shading();
     void rebuild_meshes_now();
@@ -86,6 +89,7 @@ private:
 
     std::unique_ptr<zhouzhu::world_compose::ContainerWaterIslandHost> host_;
     ObjectID bound_world_id_;
+    int loaded_island_id_ = 1;
 
     MeshInstance3D *surface_mesh_node_ = nullptr;
     MeshInstance3D *canal_mesh_node_ = nullptr;

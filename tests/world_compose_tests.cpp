@@ -7,6 +7,7 @@
 //   Test 5: Stage B 筑造可冲刷夯土拦河坝、结构物网格生成与上游蓄水雍高对照
 //   Test 6: Stage B 放置露天接雨木桶、实岛降雨接水与倾倒全系统严格质量守恒
 //   Test 7: Stage B world_data 原子两阶段（2PC）快照存读一致性（max_diff == 0）与续算等价
+//   Test 8: 纯容器实时状态 -> WaterMomentState 只读投影精度、悬崖出流与筑坝雍高联动
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -1039,6 +1040,221 @@ void test_7_world_data_2pc_persistence_and_continuation(const cw::IslandPackageS
     CHECK_ZH(!fs::exists(removed_path_probe, ec), "退出作用域后临时存档目录必须自动清理干净");
 }
 
+// ---------------------------------------------------------------------------
+// Test 8: 纯容器 -> WaterMomentState 只读投影精度、悬崖末站出流与筑坝雍高联动
+// ---------------------------------------------------------------------------
+void test_8_export_water_moment_state(const cw::IslandPackageSpec &spec) {
+    std::cout << "[Test 8] 纯容器 -> WaterMomentState 只读投影精度、悬崖出流与筑坝雍高联动\n";
+
+    wc::ContainerWaterIslandHost host;
+    std::string err;
+    CHECK_ZH(host.load_island(spec, cw::IslandAdapterOptions{}, 0, err),
+            "加载 6068-1 失败: " + err);
+    if (!host.is_loaded()) return;
+
+    CHECK_ZH(host.advance(60.0, err), "推进 60s 失败: " + err);
+
+    const auto body_ptr = host.island_body_ptr();
+    CHECK_ZH(body_ptr != nullptr, "加载后 island_body_ptr() 不能为空");
+    if (!body_ptr) return;
+    const auto &body = *body_ptr;
+
+    const wc::HostStats stats_before = host.get_stats();
+    skyisle::island::WaterMomentState wm;
+    double cal_day = -1.0;
+    const bool exported = host.export_water_moment_state(wm, cal_day);
+    const wc::HostStats stats_after = host.get_stats();
+
+    CHECK_ZH(exported, "export_water_moment_state 必须返回 true");
+    if (!exported) return;
+    CHECK_ZH(std::isfinite(cal_day) && cal_day > 0.0,
+            "导出的连续历日 cal_day 必须为有限正值，实测=" + std::to_string(cal_day));
+    CHECK_ZH(stats_before.sim_time_s == stats_after.sim_time_s &&
+             stats_before.total_volume_m3 == stats_after.total_volume_m3 &&
+             stats_before.dormant_containers == stats_after.dormant_containers,
+            "export_water_moment_state 必须严格只读，不得改动时钟、总水量或休眠容器数");
+    CHECK_ZH(std::isfinite(wm.topsoil_saturation) &&
+             wm.topsoil_saturation >= 0.0 && wm.topsoil_saturation <= 1.0,
+            "topsoil_saturation 必须落在 [0, 1] 合法范围内");
+
+    // 1. 断言湖泊与河道各剖面数组维度严格匹配 IslandBody3D
+    const size_t n_lakes = body.lakes.size();
+    const size_t n_reaches = body.reaches.size();
+    CHECK_ZH(wm.lake_stage_m.size() == n_lakes &&
+             wm.lake_volume_m3.size() == n_lakes &&
+             wm.lake_area_m2.size() == n_lakes &&
+             wm.lake_outflow_m3s.size() == n_lakes,
+            "导出的 lake_* 四个数组长度必须严格等于 body.lakes.size()");
+    CHECK_ZH(wm.reach_flow_m3s.size() == n_reaches &&
+             wm.reach_stage_m.size() == n_reaches &&
+             wm.reach_max_depth_m.size() == n_reaches &&
+             wm.reach_wet_width_m.size() == n_reaches &&
+             wm.reach_velocity_ms.size() == n_reaches,
+            "导出的 reach_* 五个二维数组外层长度必须严格等于 body.reaches.size()");
+
+    bool all_stations_match = true;
+    for (size_t r = 0; r < n_reaches; ++r) {
+        const size_t ns = body.reaches[r].stations.size();
+        if (wm.reach_flow_m3s[r].size() != ns ||
+                wm.reach_stage_m[r].size() != ns ||
+                wm.reach_max_depth_m[r].size() != ns ||
+                wm.reach_wet_width_m[r].size() != ns ||
+                wm.reach_velocity_ms[r].size() != ns) {
+            all_stations_match = false;
+            break;
+        }
+    }
+    CHECK_ZH(all_stations_match, "每条河段的 reach_* 内层长度均必须严格等于对应 stations.size()");
+
+    // 2. 逐湖断言 wm.lake_stage_m[l] 与纯容器实时水位 container_head_m 精确相等 (<= 1e-9)
+    const wc::EntityRegistry reg = host.snapshot_registry();
+    std::vector<wc::EntityId> lake_eids;
+    for (const auto &tr : reg.transforms().dense()) {
+        wc::EntityKind kind = wc::EntityKind::RiverSegment;
+        if (reg.try_get_kind(tr.entity_id, kind) && kind == wc::EntityKind::LakeBasin) {
+            lake_eids.push_back(tr.entity_id);
+        }
+    }
+    CHECK_ZH(lake_eids.size() == n_lakes,
+            "注册表中 LakeBasin 实体数应等于 body.lakes.size()");
+
+    double max_lake_head_diff = 0.0;
+    for (size_t l = 0; l < n_lakes; ++l) {
+        const auto &lk = body.lakes[l];
+        wc::EntityId matched_eid = wc::kInvalidEntityId;
+        double best_dist = std::numeric_limits<double>::infinity();
+        for (wc::EntityId eid : lake_eids) {
+            const auto *tr = reg.find_transform(eid);
+            if (!tr) continue;
+            const double d = std::hypot(tr->x_m - lk.cx, tr->z_m - lk.cz);
+            if (d < best_dist) {
+                best_dist = d;
+                matched_eid = eid;
+            }
+        }
+        CHECK_ZH(matched_eid != wc::kInvalidEntityId && best_dist <= 1e-6,
+                "第 " + std::to_string(l) + " 号湖泊必须匹配对应的 LakeBasin 实体");
+        if (matched_eid == wc::kInvalidEntityId) continue;
+
+        double container_vol_m3 = 0.0;
+        double container_head_m = 0.0;
+        CHECK_ZH(host.query_entity_water(matched_eid, container_vol_m3, container_head_m),
+                "查询第 " + std::to_string(l) + " 号湖泊容器实时水位失败");
+        const double diff = std::abs(wm.lake_stage_m[l] - container_head_m);
+        max_lake_head_diff = std::max(max_lake_head_diff, diff);
+        CHECK_ZH(diff <= 1e-9,
+                "第 " + std::to_string(l) + " 号湖泊导出水位必须与纯容器 head_m 精确相等 (<= 1e-9)，实测 diff=" +
+                std::to_string(diff));
+    }
+
+    // 3. 定位主河代表测站所在河段，断言 reach_stage_m / reach_max_depth_m / reach_flow_m3s 全有限且有正水深正流量
+    int sample_reach_id = -1;
+    int sample_station_id = -1;
+    double best_st_dist = std::numeric_limits<double>::infinity();
+    for (size_t r = 0; r < n_reaches; ++r) {
+        const auto &rc = body.reaches[r];
+        for (size_t i = 0; i < rc.stations.size(); ++i) {
+            const double d = std::hypot(
+                    rc.stations[i].x - stats_before.sample_station_x,
+                    rc.stations[i].z - stats_before.sample_station_z);
+            if (d < best_st_dist) {
+                best_st_dist = d;
+                sample_reach_id = static_cast<int>(r);
+                sample_station_id = static_cast<int>(i);
+            }
+        }
+    }
+    CHECK_ZH(sample_reach_id >= 0 && sample_station_id >= 0 && best_st_dist <= 1e-3,
+            "必须在 body.reaches 中精确定位到代表性测站 sample_station");
+
+    if (sample_reach_id >= 0 && sample_station_id >= 0) {
+        const size_t sr = static_cast<size_t>(sample_reach_id);
+        const size_t ss = static_cast<size_t>(sample_station_id);
+        bool all_finite = true;
+        for (size_t i = 0; i < body.reaches[sr].stations.size(); ++i) {
+            if (!std::isfinite(wm.reach_stage_m[sr][i]) ||
+                    !std::isfinite(wm.reach_max_depth_m[sr][i]) ||
+                    !std::isfinite(wm.reach_flow_m3s[sr][i]) ||
+                    !std::isfinite(wm.reach_wet_width_m[sr][i]) ||
+                    !std::isfinite(wm.reach_velocity_ms[sr][i])) {
+                all_finite = false;
+                break;
+            }
+        }
+        CHECK_ZH(all_finite, "代表测站所在主河段全线剖面物理量必须全部为有限浮点数");
+        CHECK_ZH(wm.reach_max_depth_m[sr][ss] > 0.0 && wm.reach_flow_m3s[sr][ss] > 0.0,
+                "代表测站处必须具有正水深与正流量，实测 depth=" +
+                std::to_string(wm.reach_max_depth_m[sr][ss]) + ", q=" +
+                std::to_string(wm.reach_flow_m3s[sr][ss]));
+    }
+
+    // 4. 断言至少一条活跃外流悬崖河段末站 reach_flow_m3s.back() > 1e-4
+    size_t active_exit_reaches = 0;
+    for (size_t r = 0; r < n_reaches; ++r) {
+        if (body.reaches[r].exits_island() &&
+                !wm.reach_flow_m3s[r].empty() &&
+                wm.reach_flow_m3s[r].back() > 1e-4) {
+            ++active_exit_reaches;
+        }
+    }
+    CHECK_ZH(active_exit_reaches >= 1u,
+            "至少应有一条活跃外流悬崖河段末站 reach_flow_m3s.back() > 1e-4，实测条数=" +
+            std::to_string(active_exit_reaches));
+
+    // 5. 在 sample_station 筑 1.5m 土坝后再导出 wm_dam，验证 dam_controls 非空、上游水位真实雍高及轻量叠加网格接口
+    wc::EntityId dam_id = wc::kInvalidEntityId;
+    const bool placed = host.execute_place_earth_dam(
+            stats_before.sample_station_x, stats_before.sample_station_z, 1.5, dam_id, err);
+    CHECK_ZH(placed && dam_id != wc::kInvalidEntityId,
+            "Test 8 在 sample_station 筑 1.5m 土坝失败: " + err);
+    if (!placed) return;
+
+    skyisle::island::WaterMomentState wm_dam;
+    double cal_day_dam = -1.0;
+    CHECK_ZH(host.export_water_moment_state(wm_dam, cal_day_dam),
+            "筑坝后再次调用 export_water_moment_state 必须成功");
+    CHECK_ZH(!wm_dam.dam_controls.empty(),
+            "筑造 1.5m 土坝后导出的 wm_dam.dam_controls 不能为空");
+
+    double max_upstream_stage_rise_m = 0.0;
+    if (!wm_dam.dam_controls.empty()) {
+        const auto &dc = wm_dam.dam_controls.front();
+        CHECK_ZH(dc.reach_id >= 0 && static_cast<size_t>(dc.reach_id) < n_reaches,
+                "dam_controls.reach_id 必须在合法河段范围内");
+        if (dc.reach_id >= 0 && static_cast<size_t>(dc.reach_id) < n_reaches) {
+            const size_t dr = static_cast<size_t>(dc.reach_id);
+            const int max_si = std::min(dc.station_id, static_cast<int>(wm_dam.reach_stage_m[dr].size()) - 1);
+            const int min_si = std::max(0, max_si - 8);
+            for (int si = min_si; si <= max_si; ++si) {
+                const double rise = wm_dam.reach_stage_m[dr][static_cast<size_t>(si)] -
+                        wm.reach_stage_m[dr][static_cast<size_t>(si)];
+                max_upstream_stage_rise_m = std::max(max_upstream_stage_rise_m, rise);
+            }
+            const int up_probe = std::max(0, max_si - 1);
+            const double probe_rise = wm_dam.reach_stage_m[dr][static_cast<size_t>(up_probe)] -
+                    wm.reach_stage_m[dr][static_cast<size_t>(up_probe)];
+            CHECK_ZH(max_upstream_stage_rise_m > 0.25 && probe_rise > 0.05,
+                    "筑坝后被拦河段坝前及上游断面 reach_stage_m 必须较筑坝前真实雍高，实测 max_rise=" +
+                    std::to_string(max_upstream_stage_rise_m) + ", upstream_probe_rise=" +
+                    std::to_string(probe_rise));
+        }
+    }
+
+    wc::WaterSurfaceMeshData canal_only;
+    wc::StructureOverlayMeshData struct_only;
+    host.build_canal_and_structure_meshes(canal_only, struct_only);
+    CHECK_ZH(canal_only.empty() && !struct_only.empty() &&
+             all_vec_finite(struct_only.positions) &&
+             all_indices_valid(struct_only.indices, struct_only.positions.size()),
+            "build_canal_and_structure_meshes 应跳过瀑布建网并生成合法的土坝结构网格");
+
+    std::cout << "  PASS (cal_day=" << cal_day
+              << ", max_lake_head_diff=" << std::scientific << max_lake_head_diff << std::fixed
+              << ", active_exit_reaches=" << active_exit_reaches
+              << ", dam_controls=" << wm_dam.dam_controls.size()
+              << ", upstream_rise=" << max_upstream_stage_rise_m << " m)\n";
+}
+
 } // namespace
 
 int main() {
@@ -1065,11 +1281,12 @@ int main() {
     test_5_place_earth_dam_impoundment(spec);
     test_6_water_barrel_rain_catch_and_tip_conservation(spec);
     test_7_world_data_2pc_persistence_and_continuation(spec);
+    test_8_export_water_moment_state(spec);
 
     if (g_failures > 0) {
         std::cerr << "\n世界组合全链路测试失败: 共 " << g_failures << " 项断言未通过。\n";
         return 1;
     }
-    std::cout << "\nALL WORLD_COMPOSE TESTS PASSED (7/7)!\n";
+    std::cout << "\nALL WORLD_COMPOSE TESTS PASSED (8/8)!\n";
     return 0;
 }

@@ -17,6 +17,7 @@
 #include "world_data/world_data_service.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <sstream>
@@ -64,6 +65,461 @@ double container_area_at_volume(const cw::ContainerDef &cd, double vol_m3) {
     const int32_t k = cw::find_knot_interval(cd, vol_m3);
     const cw::LinearProp p = cw::eval_linear_prop(cd, k);
     return std::max(0.0, p.a0 + p.da_dv * vol_m3);
+}
+
+using OverlayVec3f = std::array<float, 3>;
+using OverlayVec4f = std::array<float, 4>;
+
+OverlayVec3f overlay_cross3(const OverlayVec3f &a, const OverlayVec3f &b) noexcept {
+    return {
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    };
+}
+
+OverlayVec3f overlay_sub3(const OverlayVec3f &a, const OverlayVec3f &b) noexcept {
+    return {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+}
+
+float overlay_dot3(const OverlayVec3f &a, const OverlayVec3f &b) noexcept {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+OverlayVec3f overlay_normalize3(double x, double y, double z) noexcept {
+    const double n = std::sqrt(x * x + y * y + z * z);
+    if (n <= 1e-9) return {0.0f, 1.0f, 0.0f};
+    return {static_cast<float>(x / n), static_cast<float>(y / n), static_cast<float>(z / n)};
+}
+
+void overlay_emit_tri_facing(
+        const std::vector<OverlayVec3f> &positions,
+        std::vector<int32_t> &indices,
+        int32_t i0, int32_t i1, int32_t i2,
+        const OverlayVec3f &desired_normal) {
+    const OverlayVec3f e1 = overlay_sub3(positions[static_cast<size_t>(i1)], positions[static_cast<size_t>(i0)]);
+    const OverlayVec3f e2 = overlay_sub3(positions[static_cast<size_t>(i2)], positions[static_cast<size_t>(i0)]);
+    const OverlayVec3f godot_face_n = overlay_cross3(e2, e1);
+    if (overlay_dot3(godot_face_n, desired_normal) < 0.0f) {
+        indices.push_back(i0);
+        indices.push_back(i2);
+        indices.push_back(i1);
+    } else {
+        indices.push_back(i0);
+        indices.push_back(i1);
+        indices.push_back(i2);
+    }
+}
+
+void overlay_emit_quad_facing(
+        const std::vector<OverlayVec3f> &positions,
+        std::vector<int32_t> &indices,
+        int32_t i0, int32_t i1, int32_t i2, int32_t i3,
+        const OverlayVec3f &desired_normal) {
+    overlay_emit_tri_facing(positions, indices, i0, i1, i2, desired_normal);
+    overlay_emit_tri_facing(positions, indices, i0, i2, i3, desired_normal);
+}
+
+int32_t overlay_add_surface_vert(
+        WaterSurfaceMeshData &m,
+        const OverlayVec3f &pos,
+        const OverlayVec3f &nrm,
+        const OverlayVec4f &tan,
+        const OverlayVec4f &c0) {
+    const int32_t idx = static_cast<int32_t>(m.positions.size());
+    m.positions.push_back(pos);
+    m.normals.push_back(nrm);
+    m.tangents.push_back(tan);
+    m.custom0.push_back(c0);
+    m.custom1.push_back({0.0f, 0.0f, 0.0f, 1.0f});
+    return idx;
+}
+
+int32_t overlay_add_struct_vert(
+        StructureOverlayMeshData &m,
+        const OverlayVec3f &pos,
+        const OverlayVec3f &nrm,
+        const OverlayVec4f &col) {
+    const int32_t idx = static_cast<int32_t>(m.positions.size());
+    m.positions.push_back(pos);
+    m.normals.push_back(nrm);
+    m.colors.push_back(col);
+    return idx;
+}
+
+void overlay_emit_struct_quad(
+        StructureOverlayMeshData &m,
+        const OverlayVec3f &p0, const OverlayVec3f &p1,
+        const OverlayVec3f &p2, const OverlayVec3f &p3,
+        const OverlayVec3f &outward_hint,
+        const OverlayVec4f &c0, const OverlayVec4f &c1,
+        const OverlayVec4f &c2, const OverlayVec4f &c3) {
+    OverlayVec3f n = overlay_cross3(overlay_sub3(p2, p0), overlay_sub3(p1, p0));
+    if (overlay_dot3(n, outward_hint) < 0.0f) {
+        n = {-n[0], -n[1], -n[2]};
+    }
+    n = overlay_normalize3(n[0], n[1], n[2]);
+    const int32_t i0 = overlay_add_struct_vert(m, p0, n, c0);
+    const int32_t i1 = overlay_add_struct_vert(m, p1, n, c1);
+    const int32_t i2 = overlay_add_struct_vert(m, p2, n, c2);
+    const int32_t i3 = overlay_add_struct_vert(m, p3, n, c3);
+    overlay_emit_quad_facing(m.positions, m.indices, i0, i1, i2, i3, n);
+}
+
+void build_canal_and_structure_overlays_only(
+        const isl::IslandBody3D &body,
+        const cw::IslandContainerModel &model,
+        const cw::ContainerWorld &world,
+        const cw::WorldState &state,
+        const EntityRegistry &registry,
+        const MeshTopoBinding &topo,
+        const std::unordered_map<int32_t, size_t> &container_to_span_idx,
+        WaterSurfaceMeshData &r_canal_surface,
+        StructureOverlayMeshData &r_structures) {
+    r_canal_surface.clear();
+    r_structures.clear();
+    const auto &g = world.graph();
+    if (g.containers.empty() ||
+            state.volumes_m3.size() != g.containers.size() ||
+            state.doors.size() != g.doors.size()) {
+        return;
+    }
+
+    constexpr int kCanalCrossCols = 5;
+    const OverlayVec3f kUpNormal{0.0f, 1.0f, 0.0f};
+    const OverlayVec4f kDamCrestColor{0.55f, 0.42f, 0.27f, 1.0f};
+    const OverlayVec4f kDamBaseColor{0.42f, 0.31f, 0.19f, 1.0f};
+    const OverlayVec4f kBarrelWoodTop{0.62f, 0.43f, 0.24f, 1.0f};
+    const OverlayVec4f kBarrelWoodBot{0.48f, 0.32f, 0.17f, 1.0f};
+    const OverlayVec4f kBarrelWaterColor{0.22f, 0.62f, 0.88f, 0.88f};
+
+    for (const auto &tr : registry.transforms().dense()) {
+        EntityKind kind = EntityKind::RiverSegment;
+        if (!registry.try_get_kind(tr.entity_id, kind)) continue;
+
+        if (kind == EntityKind::ExcavatedCanal) {
+            const TerrainEditEntry *edit = registry.find_terrain_edit(tr.entity_id);
+            const WaterBindingEntry *wb = registry.find_water_binding(tr.entity_id);
+            if (!edit || !wb || wb->container_idx < 0 ||
+                    static_cast<size_t>(wb->container_idx) >= g.containers.size()) {
+                continue;
+            }
+            const auto &cdef = g.containers[static_cast<size_t>(wb->container_idx)];
+            if (cdef.retired) continue;
+
+            const double vol = state.volumes_m3[static_cast<size_t>(wb->container_idx)];
+            const double head_m = world.head_m(state, wb->container_idx);
+            const double depth_m = head_m - edit->bed_y_m;
+            if (vol <= 1e-6 || depth_m <= 1e-4) continue;
+
+            double x0 = edit->x0_m;
+            double z0 = edit->z0_m;
+            double x1 = edit->x1_m;
+            double z1 = edit->z1_m;
+            double dx = x1 - x0;
+            double dz = z1 - z0;
+            double len = std::hypot(dx, dz);
+            if (len <= 1e-3) continue;
+
+            const double tx = dx / len;
+            const double tz = dz / len;
+
+            int32_t src_cidx = -1;
+            double q_signed = 0.0;
+            if (wb->primary_door_idx >= 0 &&
+                    static_cast<size_t>(wb->primary_door_idx) < g.doors.size() &&
+                    !g.doors[static_cast<size_t>(wb->primary_door_idx)].retired) {
+                const auto &pdoor = g.doors[static_cast<size_t>(wb->primary_door_idx)];
+                q_signed = world.door_flow_rate_m3s(state, wb->primary_door_idx);
+                src_cidx = (pdoor.a == wb->container_idx) ? pdoor.b : pdoor.a;
+            }
+
+            bool extend_at_start = true;
+            if (src_cidx >= 0) {
+                double d0 = std::numeric_limits<double>::infinity();
+                double d1 = std::numeric_limits<double>::infinity();
+                const auto spit = container_to_span_idx.find(src_cidx);
+                if (spit != container_to_span_idx.end() && spit->second < topo.reach_spans.size()) {
+                    const auto &src_sp = topo.reach_spans[spit->second];
+                    if (src_sp.record_id >= 0 && static_cast<size_t>(src_sp.record_id) < body.reaches.size()) {
+                        const auto &src_rc = body.reaches[static_cast<size_t>(src_sp.record_id)];
+                        if (!src_rc.stations.empty()) {
+                            const int32_t i0 = std::clamp<int32_t>(
+                                    src_sp.st_lo, 0, static_cast<int32_t>(src_rc.stations.size()) - 1);
+                            const int32_t i1 = std::clamp<int32_t>(
+                                    src_sp.st_hi, i0, static_cast<int32_t>(src_rc.stations.size()) - 1);
+                            if (i0 == i1) {
+                                const auto &st = src_rc.stations[static_cast<size_t>(i0)];
+                                d0 = std::hypot(x0 - st.x, z0 - st.z);
+                                d1 = std::hypot(x1 - st.x, z1 - st.z);
+                            } else {
+                                for (int32_t j = i0; j < i1; ++j) {
+                                    const auto &sa = src_rc.stations[static_cast<size_t>(j)];
+                                    const auto &sb = src_rc.stations[static_cast<size_t>(j + 1)];
+                                    d0 = std::min(d0, project_point_to_segment(x0, z0, sa.x, sa.z, sb.x, sb.z).dist_m);
+                                    d1 = std::min(d1, project_point_to_segment(x1, z1, sa.x, sa.z, sb.x, sb.z).dist_m);
+                                }
+                            }
+                        }
+                    }
+                } else if (static_cast<size_t>(src_cidx) < model.container_geom.size()) {
+                    const auto &cg = model.container_geom[static_cast<size_t>(src_cidx)];
+                    if (cg.has_segment) {
+                        d0 = project_point_to_segment(x0, z0, cg.x0_m, cg.z0_m, cg.x1_m, cg.z1_m).dist_m;
+                        d1 = project_point_to_segment(x1, z1, cg.x0_m, cg.z0_m, cg.x1_m, cg.z1_m).dist_m;
+                    } else if (std::isfinite(cg.x_m) && std::isfinite(cg.z_m)) {
+                        d0 = std::hypot(x0 - cg.x_m, z0 - cg.z_m);
+                        d1 = std::hypot(x1 - cg.x_m, z1 - cg.z_m);
+                    }
+                }
+                if (d1 < d0) {
+                    extend_at_start = false;
+                }
+            }
+
+            if (extend_at_start) {
+                x0 -= tx * 2.0;
+                z0 -= tz * 2.0;
+            } else {
+                x1 += tx * 2.0;
+                z1 += tz * 2.0;
+            }
+            dx = x1 - x0;
+            dz = z1 - z0;
+            len = std::hypot(dx, dz);
+
+            const double lx = -tz;
+            const double lz = tx;
+            constexpr double kCanalSlopeRunM = 1.5;
+            const double bed_w = std::max(0.4, edit->width_m);
+            const double half_bed_w = 0.5 * bed_w;
+            const double trench_depth_m = std::max(0.2, edit->depth_m);
+            const double bank_fill_01 = std::clamp(depth_m / trench_depth_m, 0.0, 1.05);
+            const double half_wet_w = half_bed_w + kCanalSlopeRunM * bank_fill_01;
+            const double inner_toe_w = std::min(half_bed_w, 0.88 * half_wet_w);
+
+            const double wet_area_m2 = std::max(0.10, (bed_w + kCanalSlopeRunM * bank_fill_01) * depth_m);
+            const double flow_sign = extend_at_start ? 1.0 : -1.0;
+            const double speed = std::clamp((q_signed * flow_sign) / wet_area_m2, -8.0, 8.0);
+            const OverlayVec4f tan{static_cast<float>(tx), 0.0f, static_cast<float>(tz), 1.0f};
+
+            const std::array<double, kCanalCrossCols> col_offsets = {
+                -half_wet_w,
+                -inner_toe_w,
+                0.0,
+                inner_toe_w,
+                half_wet_w,
+            };
+
+            const int steps = std::clamp(static_cast<int>(std::ceil(len / 3.5)), 1, 140);
+            bool has_prev = false;
+            std::array<int32_t, kCanalCrossCols> prev_cols{};
+
+            for (int s = 0; s <= steps; ++s) {
+                const double u = static_cast<double>(s) / static_cast<double>(steps);
+                const double cx = x0 + dx * u;
+                const double cz = z0 + dz * u;
+
+                std::array<int32_t, kCanalCrossCols> cur_cols{};
+                for (int c = 0; c < kCanalCrossCols; ++c) {
+                    const bool is_shore = (c == 0 || c == kCanalCrossCols - 1);
+                    const double off = col_offsets[static_cast<size_t>(c)];
+                    const float py = static_cast<float>(is_shore ? (head_m - 0.03) : head_m);
+                    const float d_col = is_shore ? 0.0f : static_cast<float>(depth_m);
+                    const double v_scale = is_shore ? 0.60 : 1.0;
+                    const OverlayVec4f c0{
+                        static_cast<float>(tx * speed * v_scale),
+                        static_cast<float>(tz * speed * v_scale),
+                        0.0f,
+                        d_col,
+                    };
+                    cur_cols[static_cast<size_t>(c)] = overlay_add_surface_vert(
+                            r_canal_surface,
+                            {static_cast<float>(cx + lx * off), py, static_cast<float>(cz + lz * off)},
+                            kUpNormal,
+                            tan,
+                            c0);
+                }
+
+                if (has_prev) {
+                    for (int c = 0; c + 1 < kCanalCrossCols; ++c) {
+                        overlay_emit_quad_facing(
+                                r_canal_surface.positions,
+                                r_canal_surface.indices,
+                                prev_cols[static_cast<size_t>(c)],
+                                prev_cols[static_cast<size_t>(c + 1)],
+                                cur_cols[static_cast<size_t>(c + 1)],
+                                cur_cols[static_cast<size_t>(c)],
+                                kUpNormal);
+                    }
+                }
+                prev_cols = cur_cols;
+                has_prev = true;
+            }
+        } else if (kind == EntityKind::EarthDam) {
+            const TerrainEditEntry *edit = registry.find_terrain_edit(tr.entity_id);
+            const WaterBindingEntry *wb = registry.find_water_binding(tr.entity_id);
+
+            double x0 = tr.x_m - 4.0;
+            double z0 = tr.z_m;
+            double x1 = tr.x_m + 4.0;
+            double z1 = tr.z_m;
+            double bed_y = tr.y_m;
+            double crest_y = tr.y_m + 2.0;
+            double thick_base = 5.0;
+
+            double intact_01 = 1.0;
+            double gate_sill_y = -std::numeric_limits<double>::infinity();
+            if (wb && wb->primary_door_idx >= 0 &&
+                    static_cast<size_t>(wb->primary_door_idx) < state.doors.size() &&
+                    static_cast<size_t>(wb->primary_door_idx) < g.doors.size()) {
+                const auto &ds = state.doors[static_cast<size_t>(wb->primary_door_idx)];
+                const auto &dd = g.doors[static_cast<size_t>(wb->primary_door_idx)];
+                gate_sill_y = ds.sill_m;
+                if (ds.breached) {
+                    intact_01 = 0.15;
+                } else if (dd.erodible_boundary && ds.init_sill_m > dd.base_sill_m + 1e-4) {
+                    intact_01 = std::clamp(
+                            (ds.sill_m - dd.base_sill_m) / (ds.init_sill_m - dd.base_sill_m),
+                            0.15,
+                            1.0);
+                }
+            }
+
+            if (edit) {
+                x0 = edit->x0_m;
+                z0 = edit->z0_m;
+                x1 = edit->x1_m;
+                z1 = edit->z1_m;
+                bed_y = edit->bed_y_m;
+                const double local_crest_y = bed_y +
+                        (std::max(0.8, edit->depth_m) + std::max(0.35, edit->crest_raise_m)) * intact_01;
+                crest_y = std::isfinite(gate_sill_y) ? std::max(local_crest_y, gate_sill_y) : local_crest_y;
+                thick_base = std::max(2.4, edit->width_m);
+            } else if (std::isfinite(gate_sill_y)) {
+                crest_y = std::max(bed_y + 0.15, gate_sill_y);
+            }
+
+            double ax = x1 - x0;
+            double az = z1 - z0;
+            double alen = std::hypot(ax, az);
+            if (alen <= 1e-3) {
+                x0 = tr.x_m - 4.0;
+                x1 = tr.x_m + 4.0;
+                z0 = z1 = tr.z_m;
+                ax = 8.0;
+                az = 0.0;
+                alen = 8.0;
+            }
+            ax /= alen;
+            az /= alen;
+            const double nx = -az;
+            const double nz = ax;
+            const double hb = 0.5 * thick_base;
+            const double ht = 0.28 * thick_base;
+            const float yb = static_cast<float>(bed_y - 0.55);
+            const float yt = static_cast<float>(crest_y);
+
+            const OverlayVec3f b00{static_cast<float>(x0 - nx * hb), yb, static_cast<float>(z0 - nz * hb)};
+            const OverlayVec3f b01{static_cast<float>(x0 + nx * hb), yb, static_cast<float>(z0 + nz * hb)};
+            const OverlayVec3f b11{static_cast<float>(x1 + nx * hb), yb, static_cast<float>(z1 + nz * hb)};
+            const OverlayVec3f b10{static_cast<float>(x1 - nx * hb), yb, static_cast<float>(z1 - nz * hb)};
+
+            const OverlayVec3f t00{static_cast<float>(x0 - nx * ht), yt, static_cast<float>(z0 - nz * ht)};
+            const OverlayVec3f t01{static_cast<float>(x0 + nx * ht), yt, static_cast<float>(z0 + nz * ht)};
+            const OverlayVec3f t11{static_cast<float>(x1 + nx * ht), yt, static_cast<float>(z1 + nz * ht)};
+            const OverlayVec3f t10{static_cast<float>(x1 - nx * ht), yt, static_cast<float>(z1 - nz * ht)};
+
+            overlay_emit_struct_quad(r_structures, t00, t01, t11, t10, kUpNormal,
+                    kDamCrestColor, kDamCrestColor, kDamCrestColor, kDamCrestColor);
+            overlay_emit_struct_quad(r_structures, b00, b10, t10, t00,
+                    overlay_normalize3(-nx, 0.35, -nz),
+                    kDamBaseColor, kDamBaseColor, kDamCrestColor, kDamCrestColor);
+            overlay_emit_struct_quad(r_structures, b01, b11, t11, t01,
+                    overlay_normalize3(nx, 0.35, nz),
+                    kDamBaseColor, kDamBaseColor, kDamCrestColor, kDamCrestColor);
+            overlay_emit_struct_quad(r_structures, b00, b01, t01, t00,
+                    overlay_normalize3(-ax, 0.0, -az),
+                    kDamBaseColor, kDamBaseColor, kDamCrestColor, kDamCrestColor);
+            overlay_emit_struct_quad(r_structures, b10, b11, t11, t10,
+                    overlay_normalize3(ax, 0.0, az),
+                    kDamBaseColor, kDamBaseColor, kDamCrestColor, kDamCrestColor);
+        } else if (kind == EntityKind::WaterBarrel) {
+            const PortableEntry *port = registry.find_portable(tr.entity_id);
+            const WaterBindingEntry *wb = registry.find_water_binding(tr.entity_id);
+            const RecipeDef &rec = RecipeCatalog::instance().by_kind(EntityKind::WaterBarrel);
+
+            const double catch_area = (port && port->catch_area_m2 > 0.0) ? port->catch_area_m2 : rec.catch_area_m2;
+            const double outer_r = std::sqrt(std::max(0.08, catch_area) / kPi);
+            const double inner_r = outer_r * 0.86;
+            const double height_m = std::max(0.3, rec.default_depth_m);
+            const double y0 = tr.y_m;
+            const double y1 = tr.y_m + height_m;
+
+            constexpr int kBarrelSegs = 12;
+            for (int s = 0; s < kBarrelSegs; ++s) {
+                const double a0 = (2.0 * kPi * static_cast<double>(s)) / static_cast<double>(kBarrelSegs);
+                const double a1 = (2.0 * kPi * static_cast<double>(s + 1)) / static_cast<double>(kBarrelSegs);
+                const double c0 = std::cos(a0), s0 = std::sin(a0);
+                const double c1 = std::cos(a1), s1 = std::sin(a1);
+                const double cm = std::cos(0.5 * (a0 + a1)), sm = std::sin(0.5 * (a0 + a1));
+
+                const OverlayVec3f ob0{static_cast<float>(tr.x_m + outer_r * c0), static_cast<float>(y0), static_cast<float>(tr.z_m + outer_r * s0)};
+                const OverlayVec3f ob1{static_cast<float>(tr.x_m + outer_r * c1), static_cast<float>(y0), static_cast<float>(tr.z_m + outer_r * s1)};
+                const OverlayVec3f ot1{static_cast<float>(tr.x_m + outer_r * c1), static_cast<float>(y1), static_cast<float>(tr.z_m + outer_r * s1)};
+                const OverlayVec3f ot0{static_cast<float>(tr.x_m + outer_r * c0), static_cast<float>(y1), static_cast<float>(tr.z_m + outer_r * s0)};
+
+                const OverlayVec3f ib0{static_cast<float>(tr.x_m + inner_r * c0), static_cast<float>(y0 + 0.04), static_cast<float>(tr.z_m + inner_r * s0)};
+                const OverlayVec3f ib1{static_cast<float>(tr.x_m + inner_r * c1), static_cast<float>(y0 + 0.04), static_cast<float>(tr.z_m + inner_r * s1)};
+                const OverlayVec3f it1{static_cast<float>(tr.x_m + inner_r * c1), static_cast<float>(y1), static_cast<float>(tr.z_m + inner_r * s1)};
+                const OverlayVec3f it0{static_cast<float>(tr.x_m + inner_r * c0), static_cast<float>(y1), static_cast<float>(tr.z_m + inner_r * s0)};
+
+                overlay_emit_struct_quad(r_structures, ob0, ob1, ot1, ot0,
+                        overlay_normalize3(cm, 0.0, sm),
+                        kBarrelWoodBot, kBarrelWoodBot, kBarrelWoodTop, kBarrelWoodTop);
+                overlay_emit_struct_quad(r_structures, ib0, ib1, it1, it0,
+                        overlay_normalize3(-cm, 0.0, -sm),
+                        kBarrelWoodBot, kBarrelWoodBot, kBarrelWoodTop, kBarrelWoodTop);
+                overlay_emit_struct_quad(r_structures, it0, it1, ot1, ot0,
+                        kUpNormal,
+                        kBarrelWoodTop, kBarrelWoodTop, kBarrelWoodTop, kBarrelWoodTop);
+
+                const int32_t bc = overlay_add_struct_vert(r_structures,
+                        {static_cast<float>(tr.x_m), static_cast<float>(y0 + 0.04), static_cast<float>(tr.z_m)},
+                        kUpNormal, kBarrelWoodBot);
+                const int32_t b0 = overlay_add_struct_vert(r_structures, ib0, kUpNormal, kBarrelWoodBot);
+                const int32_t b1 = overlay_add_struct_vert(r_structures, ib1, kUpNormal, kBarrelWoodBot);
+                overlay_emit_tri_facing(r_structures.positions, r_structures.indices, bc, b0, b1, kUpNormal);
+            }
+
+            if (wb && wb->container_idx >= 0 &&
+                    static_cast<size_t>(wb->container_idx) < g.containers.size() &&
+                    !g.containers[static_cast<size_t>(wb->container_idx)].retired) {
+                const double vol = state.volumes_m3[static_cast<size_t>(wb->container_idx)];
+                if (vol > 1e-6) {
+                    const double head_m = world.head_m(state, wb->container_idx);
+                    const float wy = static_cast<float>(std::clamp(head_m, y0 + 0.045, y1 - 0.005));
+                    const double wr = inner_r * 0.99;
+                    const int32_t wc_idx = overlay_add_struct_vert(r_structures,
+                            {static_cast<float>(tr.x_m), wy, static_cast<float>(tr.z_m)},
+                            kUpNormal, kBarrelWaterColor);
+                    const int32_t ring0 = static_cast<int32_t>(r_structures.positions.size());
+                    for (int s = 0; s < kBarrelSegs; ++s) {
+                        const double ang = (2.0 * kPi * static_cast<double>(s)) / static_cast<double>(kBarrelSegs);
+                        overlay_add_struct_vert(r_structures,
+                                {static_cast<float>(tr.x_m + wr * std::cos(ang)), wy,
+                                 static_cast<float>(tr.z_m + wr * std::sin(ang))},
+                                kUpNormal, kBarrelWaterColor);
+                    }
+                    for (int s = 0; s < kBarrelSegs; ++s) {
+                        const int s_next = (s + 1) % kBarrelSegs;
+                        overlay_emit_tri_facing(r_structures.positions, r_structures.indices,
+                                wc_idx, ring0 + s, ring0 + s_next, kUpNormal);
+                    }
+                }
+            }
+        }
+    }
 }
 
 struct CachedRiverBedEval {
@@ -2774,6 +3230,419 @@ MeshDirtyFlags ContainerWaterIslandHost::check_mesh_dirty(
     return flags;
 }
 
+bool ContainerWaterIslandHost::export_water_moment_state(
+        isl::WaterMomentState &r_out,
+        double &r_calendar_day) const {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    if (!loaded_ || !world_ || !pkg_.body) {
+        return false;
+    }
+
+    const auto &g = world_->graph();
+    const auto &body = *pkg_.body;
+    const size_t n_cont = g.containers.size();
+    const size_t n_doors = g.doors.size();
+    if (state_.volumes_m3.size() != n_cont || state_.doors.size() != n_doors) {
+        return false;
+    }
+
+    r_calendar_day = static_cast<double>(model_.opening_day) +
+            (model_.opening_seconds + state_.t_s) / 86400.0;
+    const int day = static_cast<int>(std::floor(r_calendar_day));
+    const double sec = (r_calendar_day - static_cast<double>(day)) * 86400.0;
+
+    // 1. O(E) 一次性汇总全部非退休、非旁路、非侧向干滩接触门的实时入流/出流
+    std::vector<double> door_q(n_doors, 0.0);
+    std::vector<double> c_q_in(n_cont, 0.0);
+    std::vector<double> c_q_out(n_cont, 0.0);
+    std::vector<uint8_t> c_has_out_door(n_cont, 0u);
+
+    auto is_side_parcel_cid = [&](int32_t cid) noexcept -> bool {
+        return cid >= 0 && static_cast<size_t>(cid) < n_cont &&
+                g.containers[static_cast<size_t>(cid)].name.rfind("P-", 0) == 0;
+    };
+
+    for (size_t e = 0; e < n_doors; ++e) {
+        const auto &dd = g.doors[e];
+        if (dd.retired) continue;
+        if (e < model_.door_geom.size() && model_.door_geom[e].is_bypass) continue;
+
+        const double q = world_->door_flow_rate_m3s(state_, static_cast<int32_t>(e));
+        door_q[e] = std::isfinite(q) ? q : 0.0;
+
+        if (dd.a >= 0 && static_cast<size_t>(dd.a) < n_cont && !is_side_parcel_cid(dd.b)) {
+            c_has_out_door[static_cast<size_t>(dd.a)] = 1u;
+            if (door_q[e] > 0.0) {
+                c_q_out[static_cast<size_t>(dd.a)] += door_q[e];
+            } else if (dd.two_way && door_q[e] < 0.0) {
+                c_q_in[static_cast<size_t>(dd.a)] += (-door_q[e]);
+            }
+        }
+        if (dd.b >= 0 && static_cast<size_t>(dd.b) < n_cont && !is_side_parcel_cid(dd.a)) {
+            if (door_q[e] > 0.0) {
+                c_q_in[static_cast<size_t>(dd.b)] += door_q[e];
+            } else if (dd.two_way && door_q[e] < 0.0) {
+                c_has_out_door[static_cast<size_t>(dd.b)] = 1u;
+                c_q_out[static_cast<size_t>(dd.b)] += (-door_q[e]);
+            }
+        }
+    }
+
+    auto eval_q_eff = [&](int32_t cidx, int32_t primary_door_idx) noexcept -> double {
+        if (cidx < 0 || static_cast<size_t>(cidx) >= n_cont ||
+                g.containers[static_cast<size_t>(cidx)].retired) {
+            return 0.0;
+        }
+        const double q_in = c_q_in[static_cast<size_t>(cidx)];
+        const double q_out = c_q_out[static_cast<size_t>(cidx)];
+        const bool has_out = c_has_out_door[static_cast<size_t>(cidx)] != 0u;
+        if (primary_door_idx >= 0 && static_cast<size_t>(primary_door_idx) < n_doors) {
+            const auto &pd_def = g.doors[static_cast<size_t>(primary_door_idx)];
+            const auto &pd_st = state_.doors[static_cast<size_t>(primary_door_idx)];
+            const bool door_blocked = pd_def.retired ||
+                    (pd_st.conductance <= 1e-3) ||
+                    (pd_def.erodible_boundary && q_out <= 1e-4);
+            if (door_blocked && q_out <= 1e-4) {
+                return std::max(0.0, q_out);
+            }
+        } else if (!has_out && q_out <= 1e-4) {
+            return std::max(0.0, q_out);
+        }
+        if (q_out > 1e-4 && q_in > 1e-4) {
+            return 0.5 * (q_in + q_out);
+        }
+        return std::max(q_in, q_out);
+    };
+
+    // 2. 查询当前时刻天气切片（支持超过 10 历年 horizon_s 的周期无缝环绕）并映射表土饱和度 [0.28, 0.72]
+    std::vector<double> cur_rain_rates_ms;
+    if (!model_.weather.empty()) {
+        const double horizon_s = model_.weather.back().t1_s;
+        double probe_t = std::max(0.0, state_.t_s);
+        if (horizon_s > 0.0 && probe_t >= horizon_s) {
+            probe_t = std::fmod(probe_t, horizon_s);
+        }
+        auto it = std::upper_bound(model_.weather.begin(), model_.weather.end(), probe_t,
+                [](double t, const cw::WeatherSegment &seg) { return t < seg.t1_s; });
+        if (it == model_.weather.end()) {
+            it = model_.weather.end() - 1;
+        }
+        if (probe_t >= it->t0_s - 1e-9 && probe_t <= it->t1_s + 1e-9) {
+            cur_rain_rates_ms = it->rain_rates_ms;
+        }
+    }
+    const double rain_ms = (!cur_rain_rates_ms.empty() && std::isfinite(cur_rain_rates_ms[0]))
+            ? std::max(0.0, cur_rain_rates_ms[0])
+            : 0.0;
+    const double yield_ms = (cur_rain_rates_ms.size() > 1u && std::isfinite(cur_rain_rates_ms[1]))
+            ? std::max(0.0, cur_rain_rates_ms[1])
+            : rain_ms;
+    const double rain_mm_day = rain_ms * 86400.0 * 1000.0;
+    const double yield_mm_day = yield_ms * 86400.0 * 1000.0;
+    const double rain_norm = 1.0 - std::exp(-rain_mm_day / 18.0);
+    const double yield_norm = std::clamp(yield_mm_day / 12.0, 0.0, 1.0);
+    const double topsoil_sat = std::clamp(0.28 + 0.34 * rain_norm + 0.10 * yield_norm, 0.28, 0.72);
+
+    // 3. 湖泊数组 (L0..L{L-1})：水位与纯容器 head_m 严格相等
+    const size_t n_lakes = body.lakes.size();
+    std::vector<double> lake_stage_m(n_lakes, 0.0);
+    std::vector<double> lake_volume_m3(n_lakes, 0.0);
+    std::vector<double> lake_area_m2(n_lakes, 0.0);
+    std::vector<double> lake_outflow_m3s(n_lakes, 0.0);
+
+    for (size_t l = 0; l < n_lakes; ++l) {
+        const int32_t cidx = (l < topo_binding_.lake_containers.size())
+                ? topo_binding_.lake_containers[l]
+                : -1;
+        if (cidx < 0 || static_cast<size_t>(cidx) >= n_cont ||
+                g.containers[static_cast<size_t>(cidx)].retired) {
+            lake_stage_m[l] = body.lakes[l].floor_m;
+            continue;
+        }
+        const auto &cdef = g.containers[static_cast<size_t>(cidx)];
+        const double vol = std::max(0.0, state_.volumes_m3[static_cast<size_t>(cidx)]);
+        lake_stage_m[l] = world_->head_m(state_, cidx);
+        lake_volume_m3[l] = vol;
+        lake_area_m2[l] = (vol > 1e-6) ? container_area_at_volume(cdef, vol) : 0.0;
+        lake_outflow_m3s[l] = std::max(0.0, c_q_out[static_cast<size_t>(cidx)]);
+    }
+
+    // 4. 收集活跃夯土拦河坝（EarthDam）所在的 (reach_id, station_idx) 与完好度
+    struct ActiveDamInfo {
+        int32_t reach_id = -1;
+        int32_t station_idx = -1;
+        int32_t container_idx = -1;
+        double intact_01 = 1.0;
+        double gate_sill_m = -1.0e9;
+        double crest_raise_m = 0.0;
+        double edit_bed_y_m = 0.0;
+        double edit_depth_m = 0.0;
+        bool has_edit = false;
+    };
+    std::vector<ActiveDamInfo> active_dams;
+    std::unordered_map<int32_t, int32_t> dam_station_by_container;
+
+    for (const auto &tr : registry_.transforms().dense()) {
+        EntityKind kind = EntityKind::RiverSegment;
+        if (!registry_.try_get_kind(tr.entity_id, kind) || kind != EntityKind::EarthDam) continue;
+        const WaterBindingEntry *wb = registry_.find_water_binding(tr.entity_id);
+        const TerrainEditEntry *edit = registry_.find_terrain_edit(tr.entity_id);
+        if (!wb || wb->container_idx < 0 || static_cast<size_t>(wb->container_idx) >= n_cont) continue;
+        if (wb->primary_door_idx < 0 || static_cast<size_t>(wb->primary_door_idx) >= n_doors) continue;
+
+        const auto &dd = g.doors[static_cast<size_t>(wb->primary_door_idx)];
+        const auto &ds = state_.doors[static_cast<size_t>(wb->primary_door_idx)];
+        if (dd.retired || ds.breached) continue;
+
+        double intact_01 = 1.0;
+        if (dd.erodible_boundary && ds.init_sill_m > dd.base_sill_m + 1e-4) {
+            intact_01 = std::clamp(
+                    (ds.sill_m - dd.base_sill_m) / (ds.init_sill_m - dd.base_sill_m),
+                    0.0,
+                    1.0);
+        }
+        if (intact_01 <= 1e-3) continue;
+
+        const auto spit = container_to_reach_span_.find(wb->container_idx);
+        if (spit == container_to_reach_span_.end() || spit->second >= topo_binding_.reach_spans.size()) {
+            continue;
+        }
+        const auto &sp = topo_binding_.reach_spans[spit->second];
+        if (sp.record_id < 0 || static_cast<size_t>(sp.record_id) >= body.reaches.size()) continue;
+        const auto &rc = body.reaches[static_cast<size_t>(sp.record_id)];
+        if (rc.stations.empty()) continue;
+
+        const int32_t ns = static_cast<int32_t>(rc.stations.size());
+        const int32_t i0 = std::clamp<int32_t>(sp.st_lo, 0, ns - 1);
+        const int32_t i1 = std::clamp<int32_t>(sp.st_hi, i0, ns - 1);
+        const double dam_x = edit ? (0.5 * (edit->x0_m + edit->x1_m)) : tr.x_m;
+        const double dam_z = edit ? (0.5 * (edit->z0_m + edit->z1_m)) : tr.z_m;
+
+        int32_t best_st = i0;
+        double best_d2 = std::numeric_limits<double>::infinity();
+        for (int32_t j = i0; j <= i1; ++j) {
+            const double dx = rc.stations[static_cast<size_t>(j)].x - dam_x;
+            const double dz = rc.stations[static_cast<size_t>(j)].z - dam_z;
+            const double d2 = dx * dx + dz * dz;
+            if (d2 < best_d2) {
+                best_d2 = d2;
+                best_st = j;
+            }
+        }
+
+        ActiveDamInfo info;
+        info.reach_id = sp.record_id;
+        info.station_idx = best_st;
+        info.container_idx = wb->container_idx;
+        info.intact_01 = intact_01;
+        info.gate_sill_m = ds.sill_m;
+        info.crest_raise_m = (edit && edit->crest_raise_m > 0.0)
+                ? edit->crest_raise_m
+                : std::max(0.35, ds.init_sill_m - dd.base_sill_m);
+        if (edit) {
+            info.has_edit = true;
+            info.edit_bed_y_m = edit->bed_y_m;
+            info.edit_depth_m = std::max(0.0, edit->depth_m);
+        }
+        active_dams.push_back(info);
+
+        auto dit = dam_station_by_container.find(wb->container_idx);
+        if (dit == dam_station_by_container.end() || best_st < dit->second) {
+            dam_station_by_container[wb->container_idx] = best_st;
+        }
+    }
+
+    // 5. 河道流量数组 (reach_flow_m3s[r][i])：按 seg_idx 升序沿弧长平滑插值，末段外流门与 natural_falls 精确对齐
+    const size_t n_reaches = body.reaches.size();
+    std::vector<std::vector<double>> reach_flow_m3s(n_reaches);
+    std::vector<std::vector<size_t>> spans_by_reach(n_reaches);
+
+    for (size_t si = 0; si < topo_binding_.reach_spans.size(); ++si) {
+        const int32_t rid = topo_binding_.reach_spans[si].record_id;
+        if (rid >= 0 && static_cast<size_t>(rid) < n_reaches) {
+            spans_by_reach[static_cast<size_t>(rid)].push_back(si);
+        }
+    }
+
+    for (size_t r = 0; r < n_reaches; ++r) {
+        const auto &rc = body.reaches[r];
+        const size_t ns = rc.stations.size();
+        reach_flow_m3s[r].assign(ns, 0.0);
+        if (ns == 0) continue;
+
+        auto &sp_indices = spans_by_reach[r];
+        if (sp_indices.size() > 1u) {
+            std::sort(sp_indices.begin(), sp_indices.end(), [&](size_t a, size_t b) {
+                return topo_binding_.reach_spans[a].seg_idx < topo_binding_.reach_spans[b].seg_idx;
+            });
+        }
+
+        double prev_q_out = 0.0;
+        int32_t max_covered_hi = -1;
+
+        for (size_t si : sp_indices) {
+            const auto &sp = topo_binding_.reach_spans[si];
+            const int32_t i0 = std::clamp<int32_t>(sp.st_lo, 0, static_cast<int32_t>(ns) - 1);
+            const int32_t i1 = std::clamp<int32_t>(sp.st_hi, i0, static_cast<int32_t>(ns) - 1);
+            max_covered_hi = std::max(max_covered_hi, i1);
+
+            const int32_t cidx = sp.container_idx;
+            if (cidx < 0 || static_cast<size_t>(cidx) >= n_cont ||
+                    g.containers[static_cast<size_t>(cidx)].retired) {
+                for (int32_t j = i0; j <= i1; ++j) {
+                    reach_flow_m3s[r][static_cast<size_t>(j)] = 0.0;
+                }
+                prev_q_out = 0.0;
+                continue;
+            }
+
+            const double vol = state_.volumes_m3[static_cast<size_t>(cidx)];
+            if (vol <= 1e-6) {
+                for (int32_t j = i0; j <= i1; ++j) {
+                    reach_flow_m3s[r][static_cast<size_t>(j)] = 0.0;
+                }
+                prev_q_out = 0.0;
+                continue;
+            }
+
+            const double q_in = c_q_in[static_cast<size_t>(cidx)];
+            double q_out = c_q_out[static_cast<size_t>(cidx)];
+            const int32_t pdoor = sp.downstream_door_idx;
+
+            bool door_blocked = false;
+            if (pdoor >= 0 && static_cast<size_t>(pdoor) < n_doors) {
+                const auto &pd_def = g.doors[static_cast<size_t>(pdoor)];
+                const auto &pd_st = state_.doors[static_cast<size_t>(pdoor)];
+                door_blocked = pd_def.retired ||
+                        (pd_st.conductance <= 1e-3) ||
+                        (pd_def.erodible_boundary && q_out <= 1e-4);
+            }
+            if (door_blocked && q_out <= 1e-4) {
+                q_out = 0.0;
+            }
+
+            const double q_eff = eval_q_eff(cidx, pdoor);
+            double q_start = (sp.seg_idx == 0) ? q_in : (0.5 * (prev_q_out + q_in));
+            if (q_in <= 1e-4) {
+                q_start = q_eff;
+                if (door_blocked && q_start <= 1e-4) {
+                    const auto &cd = g.containers[static_cast<size_t>(cidx)];
+                    const double r_zone = (cd.rain_zone >= 0 &&
+                            static_cast<size_t>(cd.rain_zone) < cur_rain_rates_ms.size())
+                            ? cur_rain_rates_ms[static_cast<size_t>(cd.rain_zone)]
+                            : 0.0;
+                    const double q_supply = std::max(0.0, r_zone * cd.rain_area_m2 +
+                            world_->point_source_m3s(state_, cidx));
+                    const double head_now = world_->head_m(state_, cidx);
+                    const double bed_now = cd.knots.empty() ? head_now : cd.knots.front().head_m;
+                    if (q_supply > 1e-4) {
+                        q_start = q_supply;
+                    } else if (head_now > bed_now + 1e-3) {
+                        q_start = 1e-3;
+                    }
+                }
+            }
+
+            double q_end = 0.0;
+            if (rc.exits_island() && sp.seg_idx == sp.seg_count - 1) {
+                if (pdoor >= 0 && static_cast<size_t>(pdoor) < n_doors &&
+                        !g.doors[static_cast<size_t>(pdoor)].retired) {
+                    q_end = std::max(0.0, door_q[static_cast<size_t>(pdoor)]);
+                } else {
+                    q_end = std::max(0.0, q_out);
+                }
+            } else if (door_blocked && q_out <= 1e-4) {
+                q_end = 0.0;
+            } else {
+                q_end = (q_out > 1e-4) ? q_out : q_eff;
+            }
+
+            const auto dit = dam_station_by_container.find(cidx);
+            if (door_blocked && q_out <= 1e-4 && dit != dam_station_by_container.end() &&
+                    dit->second >= i0 && dit->second <= i1) {
+                const int32_t dam_st = dit->second;
+                const double clean_up_q = (std::isfinite(q_start) && q_start > 0.0) ? q_start : 0.0;
+                for (int32_t j = i0; j <= dam_st; ++j) {
+                    reach_flow_m3s[r][static_cast<size_t>(j)] = clean_up_q;
+                }
+                for (int32_t j = dam_st + 1; j <= i1; ++j) {
+                    reach_flow_m3s[r][static_cast<size_t>(j)] = 0.0;
+                }
+            } else {
+                const double s0 = rc.stations[static_cast<size_t>(i0)].s_m;
+                const double s_span = rc.stations[static_cast<size_t>(i1)].s_m - s0;
+                for (int32_t j = i0; j <= i1; ++j) {
+                    const double u = (s_span > 1e-6)
+                            ? std::clamp((rc.stations[static_cast<size_t>(j)].s_m - s0) / s_span, 0.0, 1.0)
+                            : 1.0;
+                    const double q_interp = (1.0 - u) * q_start + u * q_end;
+                    reach_flow_m3s[r][static_cast<size_t>(j)] =
+                            (std::isfinite(q_interp) && q_interp > 0.0) ? q_interp : 0.0;
+                }
+            }
+
+            prev_q_out = q_out;
+        }
+
+        if (max_covered_hi >= 0 && static_cast<size_t>(max_covered_hi + 1) < ns) {
+            const double tail_q = reach_flow_m3s[r][static_cast<size_t>(max_covered_hi)];
+            for (size_t j = static_cast<size_t>(max_covered_hi + 1); j < ns; ++j) {
+                reach_flow_m3s[r][j] = tail_q;
+            }
+        }
+    }
+
+    // 6. 将活跃土坝映射为 HydraulicNodeOverride（结合当地河床/水深与完好度 intact_01 计算控制槛高程）
+    std::vector<isl::HydraulicNodeOverride> overrides;
+    overrides.reserve(active_dams.size());
+    for (const auto &dam : active_dams) {
+        const auto &rc = body.reaches[static_cast<size_t>(dam.reach_id)];
+        const auto &st = rc.stations[static_cast<size_t>(dam.station_idx)];
+        const double q_st = reach_flow_m3s[static_cast<size_t>(dam.reach_id)][static_cast<size_t>(dam.station_idx)];
+
+        const double local_bed_y = dam.has_edit ? std::max(st.z_thalweg, dam.edit_bed_y_m) : st.z_thalweg;
+        const double q_bf = std::max(0.05, st.q_bf_m3s);
+        const double q_ratio = std::max(0.0, q_st) / q_bf;
+        const double pool_excess = std::max(0.0, st.d_max_m - st.d_bf_m);
+        const double d_norm = (q_ratio <= 1.0)
+                ? (st.d_bf_m * std::pow(q_ratio, 0.432) + pool_excess)
+                : (st.d_max_m + 0.52 * st.d_bf_m * (std::pow(q_ratio, 0.60) - 1.0));
+        const double sill_b = std::max(1.25, 0.60 * st.w_bf_m);
+        const double h_over_sill = (q_st > 1e-4) ? std::pow(q_st / (1.55 * sill_b), 2.0 / 3.0) : 0.0;
+        const double base_stage_y = std::max({
+            local_bed_y + dam.edit_depth_m,
+            st.z_thalweg + d_norm,
+            st.z_sill + h_over_sill,
+        });
+
+        double crest_elev_m = base_stage_y + dam.crest_raise_m * dam.intact_01;
+        if (std::isfinite(dam.gate_sill_m)) {
+            crest_elev_m = std::max(crest_elev_m, dam.gate_sill_m);
+        }
+
+        isl::HydraulicNodeOverride ov;
+        ov.reach_id = dam.reach_id;
+        ov.station_id = dam.station_idx;
+        ov.crest_elev_m = crest_elev_m;
+        overrides.push_back(ov);
+    }
+
+    // 7. 复用 IslandBody3D 纯函数水情合成核心输出无缝连续 WaterMomentState
+    r_out = body.synthesize_water_moment_from_flows(
+            day,
+            sec,
+            lake_stage_m,
+            lake_volume_m3,
+            lake_area_m2,
+            lake_outflow_m3s,
+            reach_flow_m3s,
+            topsoil_sat,
+            overrides.empty() ? nullptr : &overrides);
+    sync_static_surface_cache_locked();
+    collect_fall_flows_locked(synced_fall_flows_m3s_);
+    return true;
+}
+
 void ContainerWaterIslandHost::build_static_water_surface_mesh(WaterSurfaceMeshData &r_surface) const {
     std::lock_guard<std::mutex> lock(state_mutex_);
     if (!loaded_ || !world_ || !pkg_.body) {
@@ -2783,6 +3652,25 @@ void ContainerWaterIslandHost::build_static_water_surface_mesh(WaterSurfaceMeshD
     zhouzhu::world_compose::build_static_water_surface_mesh(
             *pkg_.body, model_, *world_, state_, registry_, r_surface, &topo_binding_);
     sync_static_surface_cache_locked();
+}
+
+void ContainerWaterIslandHost::build_canal_and_structure_meshes(
+        WaterSurfaceMeshData &r_canal_surface,
+        StructureOverlayMeshData &r_structures) const {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    if (!loaded_ || !world_ || !pkg_.body) {
+        r_canal_surface.clear();
+        r_structures.clear();
+        return;
+    }
+    build_canal_and_structure_overlays_only(
+            *pkg_.body, model_, *world_, state_, registry_,
+            topo_binding_, container_to_reach_span_,
+            r_canal_surface, r_structures);
+    collect_canal_vols_locked(synced_canal_vols_m3_);
+    collect_struct_sig_locked(synced_struct_sig_);
+    synced_canal_topo_ver_ = canal_topo_ver_;
+    synced_struct_topo_ver_ = struct_topo_ver_;
 }
 
 void ContainerWaterIslandHost::build_dynamic_overlay_meshes(

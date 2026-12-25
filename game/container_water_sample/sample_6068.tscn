@@ -7,7 +7,8 @@
 
 [node name="World" parent="." index="4"]
 data_dir = "../build/island-body-6068-hydro2/game/groups/6068"
-suppress_legacy_water = true
+suppress_legacy_water = false
+external_water_driven = true
 
 [node name="GroupProvider" parent="." index="5"]
 repo_dir = "../build/island-body-6068-hydro2/game/groups"

@@ -296,6 +296,9 @@ void GroupWorld::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_legacy_sites_enabled"), &GroupWorld::get_legacy_sites_enabled);
     ClassDB::bind_method(D_METHOD("set_suppress_legacy_water", "value"), &GroupWorld::set_suppress_legacy_water);
     ClassDB::bind_method(D_METHOD("get_suppress_legacy_water"), &GroupWorld::get_suppress_legacy_water);
+    ClassDB::bind_method(D_METHOD("set_external_water_driven", "value"), &GroupWorld::set_external_water_driven);
+    ClassDB::bind_method(D_METHOD("get_external_water_driven"), &GroupWorld::get_external_water_driven);
+    ClassDB::bind_method(D_METHOD("get_external_water_publish_count"), &GroupWorld::get_external_water_publish_count);
     ClassDB::bind_method(D_METHOD("is_loading"), &GroupWorld::is_loading);
     ClassDB::bind_method(D_METHOD("get_node_id"), &GroupWorld::get_node_id);
     ClassDB::bind_method(D_METHOD("get_local_offset_hours"), &GroupWorld::get_local_offset_hours);
@@ -317,6 +320,7 @@ void GroupWorld::_bind_methods() {
     ADD_PROPERTY(PropertyInfo(Variant::BOOL, "async_load"), "set_async_load", "get_async_load");
     ADD_PROPERTY(PropertyInfo(Variant::BOOL, "legacy_sites"), "set_legacy_sites_enabled", "get_legacy_sites_enabled");
     ADD_PROPERTY(PropertyInfo(Variant::BOOL, "suppress_legacy_water"), "set_suppress_legacy_water", "get_suppress_legacy_water");
+    ADD_PROPERTY(PropertyInfo(Variant::BOOL, "external_water_driven"), "set_external_water_driven", "get_external_water_driven");
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "river_radius", PROPERTY_HINT_RANGE, "500,20000,100"), "set_river_radius", "get_river_radius");
     ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "runoff_override", PROPERTY_HINT_RANGE, "-1,8,0.05"), "set_runoff_override", "get_runoff_override");
 }
@@ -521,6 +525,30 @@ void GroupWorld::set_suppress_legacy_water(bool p_value) {
     lake_material.unref();
     body_water_material.unref();
     far_water_material.unref();
+}
+
+void GroupWorld::set_external_water_driven(bool p_value) {
+    if (external_water_driven == p_value) {
+        return;
+    }
+    external_water_driven = p_value;
+    if (!external_water_driven || loading) {
+        return;
+    }
+    if (dynamic_candidate) {
+        dynamic_candidate->stop();
+        dynamic_candidate.reset();
+    }
+    if (dynamic_water) {
+        clear_dynamic_water_view();
+        dynamic_water->stop();
+        dynamic_water.reset();
+        dynamic_frame.reset();
+        water_test_reference.reset();
+        water_waiting_display.reset();
+        dynamic_island = -1;
+        dynamic_window = 0;
+    }
 }
 
 void GroupWorld::install() {
@@ -866,7 +894,7 @@ bool GroupWorld::load_data(std::string &r_error) {
 
 void GroupWorld::index_group_water_chunks() {
     group_water_chunks.clear(); group_water_keys.clear();
-    if (suppress_legacy_water) return;
+    if (suppress_legacy_water || external_water_driven) return;
     if (!terrain.uses_group_rivers()) return;
     if (terrain.uses_group_rivers() && terrain.has_rivers()) {
         group_water_chunks=river_chunks(terrain,river_mesh_rules);
@@ -912,7 +940,7 @@ void GroupWorld::index_water_chunks() {
 }
 
 bool GroupWorld::apply_watershed_moment(WorldMap *p_panel) {
-    if (suppress_legacy_water) return false;
+    if (suppress_legacy_water || external_water_driven) return false;
     if (!loaded || !terrain.has_watershed() || !terrain.uses_group_rivers()) return false;
     const Variant meta = JSON::parse_string(FileAccess::get_file_as_string(data_dir.path_join("world.json")));
     if (meta.get_type() != Variant::DICTIONARY) return false;
@@ -2116,7 +2144,9 @@ void GroupWorld::_process(double /* p_delta */) {
         return;
     }
     if (!suppress_legacy_water) {
-        update_watersheds(false);
+        if (!external_water_driven) {
+            update_watersheds(false);
+        }
         update_runoff();
     }
     update_shading();
@@ -2317,7 +2347,7 @@ bool GroupWorld::prefetch_landing(const Vector3 &point) {
         const auto *clock=WorldClock::get_singleton();
         request.day=clock ? clock->get_calendar_day() : here->calendar_day;
         request.water=solve_landing_water(here,true);
-        if (!suppress_legacy_water && !dynamic_source(here->island) && request.day!=here->calendar_day && !request.water.valid()) {
+        if (!suppress_legacy_water && !external_water_driven && !dynamic_source(here->island) && request.day!=here->calendar_day && !request.water.valid()) {
             pending_landing.reset();
             return true; // 远年或不能开线程时仍走完整同步入口。
         }
@@ -2337,7 +2367,7 @@ bool GroupWorld::prefetch_landing(const Vector3 &point) {
     // 快速连按时只确认最新目的地。不允许前一个圆裁出的几何被同一叶块里的另一落点复用。
     const auto *clock=WorldClock::get_singleton();
     if (request.target!=target_xz || request.revision!=body_water_revision ||
-            (!suppress_legacy_water && !dynamic_source(here->island) && clock && std::abs(request.day-clock->get_calendar_day())>=.002)) {
+            (!suppress_legacy_water && !external_water_driven && !dynamic_source(here->island) && clock && std::abs(request.day-clock->get_calendar_day())>=.002)) {
         for (const auto id:request.tickets) if (jobs.state(id)==JobPool::State::RUNNING) return false;
         discard_pending_landing();
         return false;
@@ -2424,14 +2454,14 @@ void GroupWorld::prepare_ground_at(const Vector3 &p_point,double p_radius,bool p
     auto warm=prefetched ? std::move(pending_landing) : nullptr;
     if (!prefetched) discard_pending_landing();
     if (p_landing) landed_frame=Engine::get_singleton()->get_process_frames();
-    if (!suppress_legacy_water && local && !prefetched) {
+    if (!suppress_legacy_water && !external_water_driven && local && !prefetched) {
         water = solve_landing_water(here);
         // 同步落脚不让出主线程。取回新水情之前不会验收旧网格，可提前让上一站的
         // 干湿细分归还工人，而不必等求解与实床碰撞都完成。
         if (water.valid()) obsolete_water_mesh->store(true,std::memory_order_relaxed);
     }
     if (!prefetched && !water.valid()) {
-        if (!suppress_legacy_water) {
+        if (!suppress_legacy_water && !external_water_driven) {
             const auto previous_water = body_water_revision;
             update_watersheds(true);
             if (p_radius <= 0.0 && previous_water != body_water_revision && is_ready_at(p_point)) return;
